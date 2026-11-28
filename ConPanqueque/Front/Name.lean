@@ -67,34 +67,45 @@ def NmPost (C : Ctx) (jN cap : Nat) (st : StateD) (i : Nat) :
 
 /-- `str pre s` at index `i`: `fU` the prefix's index, `kQ` the string's first byte in the buffer,
 `kN` its length, `kBA` the buffer's address. -/
-def nmStrP (C : Ctx) : ProgHOL 64 :=
+def nmStrGP (C : Ctx) (lp : ProgHOL 64) : ProgHOL 64 :=
   tblGetP fy (vv fTN) (vv fCap) (vv fU)
     (tblFreshP fx (vv fTN) (vv fCap) (vv fI)
       (allocP C kKA0 (.shift .lsl (.op .add [vv kN, .const 1]) (.const 3))
         (.seq (.assign .local kKA (.op .add [vv kKA0, .const 8]))
         (.seq (.assign .local kK (.const 0))
         (.seq (.store (vv kKA0) (vv fy))
-        (.seq kcLoop
+        (.seq lp
         (.seq (.assign .local kL1 (.op .add [vv kN, .const 1]))
         (.seq (.call (some (some (.local, fh), none)) fInternNStr [vv kKA0, vv kL1, vv fy, vv kN])
           (tblSetP (vv fTN) (vv fI) (vv fh) (.return (.const 0)))))))))))
 
-theorem nmStr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
+/-- The key's bytes copied from the buffer. -/
+def nmStrP (C : Ctx) : ProgHOL 64 := nmStrGP C kcLoop
+
+/-- What a key-filling loop for `str pre s` must do, from any image extending `C`'s: fill the cells
+after the prefix's with the string's bytes, one per word. -/
+def NmFill (C : Ctx) (s : AState) (Γ : Env) (D : List MlS) (lp : ProgHOL 64) (str : String) (xs : List MlS) : Prop :=
+  ∀ (H2 : List (BitVec 64)) (o1 : Nat) (Γ0 : Env), C.H <+: H2 → C.H.length < o1 →
+    o1 + str.toByteArray.data.toList.length ≤ H2.length → 8 * (o1 + str.toByteArray.data.toList.length) < 2 ^ 64 →
+    Γ0.get kKA = some (cellA C o1) → Γ0.get kK = some 0 →
+    Γ0.get kN = some (BitVec.ofNat 64 str.toByteArray.data.toList.length) →
+    (∀ y, y ∉ xs → Γ0.get y = Γ.get y) →
+    KeyFill (σ := σ) lp (ctxH C H2) s Γ0 D o1 str.toByteArray.data.toList.length (Enc.strW str)
+
+theorem nmStrG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
     (hcN : C.code.lookup fInternNStr = some ([(pKeyN, .one), (lEn, .one), (lEp, .one), (lHn, .one)], nameStrBody, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [fx, fy, fh, kKA0, kKA, kK, kC, kS, kW, kJ, kL1], x ∈ D)
     (st : StateD) (jN cap : Nat) (hrel : TblRel C.H jN cap st.names) (hcap : 8 * cap < 2 ^ 64)
-    (bufJ q len : Nat) (bs : List UInt8) (hpk : Packed C.H bufJ bs) (hqn : q + len ≤ bs.length)
-    (hbl : bs.length < 2 ^ 59) (hbuf : bufJ + bs.length / 8 < C.H.length)
+    (len : Nat) (hlen : len < 2 ^ 59)
     (i pre : Nat) (str : String) (hi : i < 2 ^ 64) (hpre : pre < 2 ^ 64)
-    (hstr : str.toByteArray.data.toList = (bs.drop q).take len)
+    (hsl : str.toByteArray.data.toList.length = len) (lp : ProgHOL 64) (hfill : NmFill (σ := σ) C s Γ D lp str [kK, kKA, kKA0, fx, fy])
     (hTN : Γ.get fTN = some (cellA C jN)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hI : Γ.get fI = some (BitVec.ofNat 64 i)) (hU : Γ.get fU = some (BitVec.ofNat 64 pre))
-    (hQ : Γ.get kQ = some (BitVec.ofNat 64 q)) (hN : Γ.get kN = some (BitVec.ofNat 64 len))
-    (hBA : Γ.get kBA = some (cellA C bufJ)) :
-    SpecR (Inv (σ := σ) C s Γ M D) (nmStrP C) s (parseNameEntryD st i (.str pre str)) (NmPost C jN cap st i) := by
+    (hN : Γ.get kN = some (BitVec.ofNat 64 len)) :
+    SpecR (Inv (σ := σ) C s Γ M D) (nmStrGP C lp) s (parseNameEntryD st i (.str pre str)) (NmPost C jN cap st i) := by
   have hlay := hok.heapLay
-  unfold nmStrP
+  unfold nmStrGP
   refine specR_tblGetI fy (hD fy (by simp)) jN cap st.names hrel hcap (vv fTN) (vv fCap) (vv fU)
     (by simpa [sev, vv] using hTN) (by simpa [sev, vv] using hC) pre hpre (by simpa [sev, vv] using hU)
     (fun p hp => ?_)
@@ -121,9 +132,6 @@ theorem nmStr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   let o := H'.length
   let C1 := ctxH C (H' ++ ws)
   have hl1 : (H' ++ ws).length = H'.length + (len + 1) := by simp [hwl]
-  have g3 : ∀ y, y ≠ kKA0 → y ≠ fx → y ≠ fy →
-      Env.get ((kKA0, cellA C o) :: (fx, 0) :: (fy, Enc.idxW p) :: (fy, Enc.idxW p + 1) :: Γ) y = Env.get Γ y :=
-    fun y h1 h2 h3 => by simp only [Env.get_cons, ite_eq_right h1, ite_eq_right h2, ite_eq_right h3]
   refine specR_assignI kKA _ (cellA C (o + 1)) (hD kKA (by simp))
     (by simp [sev, vv, Env.get_cons]; exact cellA_add8 C o) ?_
   refine specR_assignI kK (.const 0) 0 (hD kK (by simp)) rfl ?_
@@ -134,31 +142,24 @@ theorem nmStr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   let H2 := (H' ++ ws).set o (Enc.idxW p)
   have hl2 : H2.length = H'.length + (len + 1) := by simp [H2, hl1]
   have hp2 : C.H <+: H2 := prefix_set_ge (hpre'.trans (List.prefix_append _ _)) o hCH _
-  let wsb := (bs.drop q).map (fun b => BitVec.ofNat 64 b.toNat)
-  have g5 : ∀ y, y ∉ [kK, kKA, kKA0, fx, fy] →
-      Env.get ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: (fy, Enc.idxW p) ::
-        (fy, Enc.idxW p + 1) :: Γ) y = Env.get Γ y := by
+  let Γ0 : Env := (kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: (fy, Enc.idxW p) ::
+    (fy, Enc.idxW p + 1) :: Γ
+  have g5 : ∀ y, y ∉ [kK, kKA, kKA0, fx, fy] → Env.get Γ0 y = Env.get Γ y := by
     intro y hy
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
-    simp only [Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1, ite_eq_right hy.2.2.2.2]
-  refine kc_spec (C := ctxH C1 H2) (ctxOK_H hok _) (fun x hx => hD x (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
-      rcases hx with rfl|rfl|rfl|rfl|rfl <;> simp)) bufJ (o + 1) q len bs
-    (packed_prefix hpk hp2) hqn (by omega) (by simp only [ctxH]; have := hp2.length_le; omega)
-    (by simp only [ctxH]; omega) (by have := hok.heapLay; omega)
-    (fun k hk i' hi' => by have := Nat.div_le_div_right (c := 8) (Nat.le_of_lt hi'); omega)
-    (by rw [g5 _ (by decide)]; exact hBA)
-    (by simp only [Env.get_cons, show (kKA = kK) = False from by decide, ite_false, ite_true]; rfl)
-    (by rw [g5 _ (by decide)]; exact hQ)
-    (by simp only [Env.get_cons, ite_true]) (by rw [g5 _ (by decide)]; exact hN) ?_
+    simp only [Γ0, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2.1, ite_eq_right hy.2.2.2.2]
+  have hCHo : C.H.length < o + 1 := by omega
+  refine hfill H2 (o + 1) Γ0 hp2 hCHo (by rw [hsl]; show o + 1 + len ≤ H2.length; omega) (by rw [hsl]; omega)
+    (by simp only [Γ0, Env.get_cons, show (kKA = kK) = False from by decide, ite_false, ite_true])
+    (by simp only [Γ0, Env.get_cons, ite_true])
+    (by rw [g5 _ (by decide), hsl]; exact hN) g5 _ _ _ _ (fun Γ' hΓ' => ?_)
+  rw [hsl]
   -- the key is in place
-  let H3 := kcH H2 (o + 1) wsb len
-  change SpecR (Inv (ctxH (ctxH C1 H2) H3) s (kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) ::
-    (fx, 0) :: (fy, Enc.idxW p) :: (fy, Enc.idxW p + 1) :: Γ) H2 bufJ (o + 1) q wsb len) [] D) _ s _ _
-  have hsl : str.toByteArray.data.toList.length = len := by rw [hstr]; simp; omega
+  let H3 := kcH H2 (o + 1) (Enc.strW str) len
+  change SpecR (Inv (ctxH (ctxH C1 H2) H3) s Γ' [] D) _ s _ _
   have hkl : (Enc.encStr ⟨p, str⟩).length = len + 1 := by simp [Enc.encStr, Enc.strW, hsl]
   have hl3 : H3.length = H'.length + (len + 1) := by simp [H3, kcH_length, hl2]
-  have hp3 : C.H <+: H3 := prefix_kcH hp2 (o + 1) (by omega) wsb len
+  have hp3 : C.H <+: H3 := prefix_kcH hp2 (o + 1) (by omega) _ len
   have hkey : ∀ j (hj : j < (Enc.encStr ⟨p, str⟩).length), H3[o + j]? = some ((Enc.encStr ⟨p, str⟩)[j]) := by
     intro j hj
     rw [hkl] at hj
@@ -171,33 +172,21 @@ theorem nmStr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
       show H'.length < H'.length + (len + 1); omega
     | succ k =>
       rw [ite_eq_left ⟨by omega, by omega, by omega⟩]
-      have hk1 : k < str.toByteArray.data.toList.length := by omega
-      simp only [Enc.encStr, List.getElem_cons_succ, Enc.strW, List.getElem_map]
-      simp only [wsb, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_drop,
-        show o + (k + 1) - (o + 1) = k by omega]
-      rw [List.getElem?_eq_getElem (by omega)]
-      simp only [Option.map_some, Option.getD_some, Option.some.injEq]
-      congr 2
-      have := congrArg (fun l => l[k]?) hstr
-      simp only [List.getElem?_take, ite_eq_left (show k < len by omega), List.getElem?_drop] at this
-      rw [List.getElem?_eq_getElem hk1, List.getElem?_eq_getElem (by omega)] at this
-      exact (Option.some.inj this).symm
-  have gG : ∀ y, y ∉ [kK, kC, kS, kW, kJ] → y ∉ [kK, kKA, kKA0, fx, fy] →
-      Env.get (kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: (fy, Enc.idxW p) ::
-        (fy, Enc.idxW p + 1) :: Γ) H2 bufJ (o + 1) q wsb len) y = Env.get Γ y :=
-    fun y h1 h2 => by rw [kcG_get _ _ _ _ _ _ y h1 len]; exact g5 y h2
+      simp only [Enc.encStr, List.getElem_cons_succ, show o + (k + 1) - (o + 1) = k by omega]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [Enc.strW, hsl]; omega)]
+      rfl
+  have gG : ∀ y, y ∉ [kK, kC, kS, kW, kJ] → y ∉ [kK, kKA, kKA0, fx, fy] → Env.get Γ' y = Env.get Γ y :=
+    fun y h1 h2 => by rw [hΓ' y h1]; exact g5 y h2
   refine specR_assignI kL1 (.op .add [vv kN, .const 1]) (BitVec.ofNat 64 (len + 1)) (hD kL1 (by simp))
     (by simp only [sev, vv]; rw [gG _ (by decide) (by decide), hN]; simp only [Option.bind_eq_bind,
           Option.bind_some, Option.pure_def]; congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]) ?_
-  have hfy : Env.get (kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: (fy, Enc.idxW p) ::
-        (fy, Enc.idxW p + 1) :: Γ) H2 bufJ (o + 1) q wsb len) fy = some (Enc.idxW p) := by
-    rw [kcG_get _ _ _ _ _ _ fy (by decide) len]
-    simp only [Env.get_cons, show (fy = kK) = False from by decide, show (fy = kKA) = False from by decide,
+  have hfy : Env.get Γ' fy = some (Enc.idxW p) := by
+    rw [hΓ' fy (by decide)]
+    simp only [Γ0, Env.get_cons, show (fy = kK) = False from by decide, show (fy = kKA) = False from by decide,
       show (fy = kKA0) = False from by decide, show (fy = fx) = False from by decide, ite_false, ite_true]
-  have hka0 : Env.get (kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: (fy, Enc.idxW p) ::
-        (fy, Enc.idxW p + 1) :: Γ) H2 bufJ (o + 1) q wsb len) kKA0 = some (cellA C o) := by
-    rw [kcG_get _ _ _ _ _ _ kKA0 (by decide) len]
-    simp only [Env.get_cons, show (kKA0 = kK) = False from by decide, show (kKA0 = kKA) = False from by decide,
+  have hka0 : Env.get Γ' kKA0 = some (cellA C o) := by
+    rw [hΓ' kKA0 (by decide)]
+    simp only [Γ0, Env.get_cons, show (kKA0 = kK) = False from by decide, show (kKA0 = kKA) = False from by decide,
       ite_false, ite_true]
   refine specR_callNIA fh fInternNStr [pKeyN, lEn, lEp, lHn] [vv kKA0, vv kL1, vv fy, vv kN] nameStrBody
     [cellA C o, BitVec.ofNat 64 (len + 1), Enc.idxW p, BitVec.ofNat 64 len] (by decide) rfl (hD fh (by simp)) hcN
@@ -220,9 +209,7 @@ theorem nmStr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   have eC : ctxH (ctxH (ctxH C1 H2) H3) C.H = C := ctxH_self C
   rw [eC]
   have gF : ∀ y, y ∉ [fh, kL1] → y ∉ [kK, kC, kS, kW, kJ] → y ∉ [kK, kKA, kKA0, fx, fy] →
-      Env.get ((fh, Enc.idxW h) :: (kL1, BitVec.ofNat 64 (len + 1)) ::
-        kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: (fy, Enc.idxW p) ::
-        (fy, Enc.idxW p + 1) :: Γ) H2 bufJ (o + 1) q wsb len) y = Env.get Γ y := by
+      Env.get ((fh, Enc.idxW h) :: (kL1, BitVec.ofNat 64 (len + 1)) :: Γ') y = Env.get Γ y := by
     intro y h0 h1 h2
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at h0
     simp only [Env.get_cons, ite_eq_right h0.1, ite_eq_right h0.2]; exact gG y h1 h2
@@ -231,6 +218,32 @@ theorem nmStr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (by simp only [sev, vv]; rw [gF _ (by decide) (by decide) (by decide)]; exact hI)
     (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
+
+/-- The plain string's fill: the buffer copy (`kcLoop`) from byte `q` of the buffer. -/
+theorem nmFill_kc (C : Ctx) (hok : CtxOK C) (s : AState) (Γ : Env) (D : List MlS)
+    (hD : ∀ x ∈ [kK, kC, kS, kW, kJ], x ∈ D)
+    (bufJ q : Nat) (bs : List UInt8) (hpk : Packed C.H bufJ bs) (str : String)
+    (hqn : q + str.toByteArray.data.toList.length ≤ bs.length)
+    (hbl : bs.length < 2 ^ 59) (hbuf : bufJ + bs.length / 8 < C.H.length)
+    (hstr : str.toByteArray.data.toList = (bs.drop q).take str.toByteArray.data.toList.length)
+    (hQ : Γ.get kQ = some (BitVec.ofNat 64 q)) (hBA : Γ.get kBA = some (cellA C bufJ)) (xs : List MlS)
+    (hxQ : kQ ∉ xs) (hxB : kBA ∉ xs) :
+    NmFill (σ := σ) C s Γ D kcLoop str xs := by
+  intro H2 o1 Γ0 hp2 ho1 hko hon hKA hK0 hN0 g5
+  have hlay := hok.heapLay
+  refine kcFill (C := ctxH C H2) (s := s) (Γ0 := Γ0) (ctxOK_H hok _) hD bufJ o1 q _ bs (packed_prefix hpk hp2) hqn (by omega)
+    (by simp only [ctxH]; have := hp2.length_le; omega) hko hon
+    (fun k hk i' hi' => by have := Nat.div_le_div_right (c := 8) (Nat.le_of_lt hi'); omega)
+    (by rw [g5 _ hxB]; exact hBA) hKA (by rw [g5 _ hxQ]; exact hQ) hK0 hN0 (Enc.strW str)
+    (fun i' hi' => ?_)
+  simp only [Enc.strW, List.getD_eq_getElem?_getD, List.getElem?_map]
+  rw [List.getElem?_eq_getElem (by simpa using hi')]
+  simp only [Option.map_some, Option.getD_some]
+  congr 2
+  have := congrArg (fun l => l[i']?) hstr
+  simp only [List.getElem?_take, ite_eq_left hi', List.getElem?_drop] at this
+  rw [List.getElem?_eq_getElem (by simpa using hi'), List.getElem?_eq_getElem (by omega)] at this
+  exact Option.some.inj this
 
 theorem limbs_zero : Enc.limbs 0 = [] := by rw [Enc.limbs]; simp
 

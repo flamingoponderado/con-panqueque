@@ -142,11 +142,11 @@ def ScanCodes (t : PanSemStateFiniteExact 64 σ) : Prop :=
   t.code.lookup fKeyEnd = some ([(sB, .one), (sN, .one), (sI, .one)], keFun, .one) ∧
   t.code.lookup fValueAt = some ([(sB, .one), (sN, .one), (sI, .one), (sK, .one)], vaFun, .one) ∧
   t.code.lookup fKeyAt = some ([(sB, .one), (sN, .one), (sI, .one), (sL, .one)], kaFun, .one) ∧
-  t.code.lookup fHints = some ([(sB, .one), (sN, .one), (sI, .one)], hiFun, .one)
+  t.code.lookup fHints = some ([(sB, .one), (sN, .one), (sI, .one)], hiFun, .one) ∧ DecCode t
 
 theorem ScanCodes.congr {t u : PanSemStateFiniteExact 64 σ} (h : ScanCodes t) (hc : u.code = t.code) :
     ScanCodes u := by
-  unfold ScanCodes SkipWsCode SkipDigitsCode SkipKeyCode SkipPlainCode NumEndCode at *
+  unfold ScanCodes SkipWsCode SkipDigitsCode SkipKeyCode SkipPlainCode NumEndCode DecCode at *
   rw [hc]; exact h
 
 theorem ScanCodes.entry {t s : PanSemStateFiniteExact 64 σ} (h : ScanCodes t) (hc : s.code = t.code)
@@ -712,7 +712,7 @@ theorem act_hints (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (
   obtain ⟨e0, le0⟩ := hk.scratch sE2 (by simp)
   have hcall := call3_retP u sE2 fHints sB sN sI hiFun (vv sB) (vv sN) (vv sV) A
     (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) e0 _
-    (by decide) (by decide) (by decide) hcu.2.2.2.2.2.2.2.2.2.2.2.2.2 (eval_vv u sB _ hk.lb) (eval_vv u sN _ hk.ln)
+    (by decide) (by decide) (by decide) hcu.2.2.2.2.2.2.2.2.2.2.2.2.2.1 (eval_vv u sB _ hk.lb) (eval_vv u sN _ hk.ln)
     (eval_vv u sV _ hk.lv) le0
     (fun callee h1 h2 h3 => hiFun_sound (callEntryStateHOLFinite u callee) A b hp
       (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) (hcu.entry rfl callee).hint v hk.hv
@@ -910,7 +910,7 @@ theorem act_str (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A 
       (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) v hk.hv
       (hcu.entry rfl callee).2.2.2.1 h1 h2 h3)
   simp only [actCode, callTo]
-  rcases hcall with hs | ⟨w, u1, ⟨e, rfl, hel, str, hss, -⟩, hu1, m1, d1, g1, k1, b1, le1', lo1⟩
+  rcases hcall with hs | ⟨w, u1, ⟨e, rfl, hel, str, hss⟩, hu1, m1, d1, g1, k1, b1, le1', lo1⟩
   · exact Or.inl (seq_stop u _ _ hs)
   rw [seq_normal _ hu1]
   have he1 : (e + 1).toNat = e.toNat + 1 := ConLeche.Frontend.usizeStep b e ((hp.lt_iff e).mpr hel)

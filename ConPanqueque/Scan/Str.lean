@@ -1,4 +1,4 @@
-import ConPanqueque.Scan.Utf8
+import ConPanqueque.Scan.EscLoop
 
 /-! # Strings, soundly restricted
 
@@ -131,6 +131,64 @@ theorem scanString_str {b : ByteArray} (hp : Plat b) (i e : USize) (hi : i.toNat
     apply beq_eq_false_iff_ne.mpr; intro h; rw [h] at hie; simp at hie
   simp only [hne, Bool.false_eq_true, ↓reduceIte, String.fromUTF8?, dite_eq_left hval]
 
+theorem extract_toList' (b : ByteArray) (a e : Nat) :
+    (b.extract a e).data.toList = (b.data.toList.drop a).take (e - a) := by
+  rw [ByteArray.data_extract, Array.toList_extract, List.extract_eq_take_drop]
+
+/-- **con-leche's `scanString` on a walked body**: the opening quote at `i`, a walk from `i + 1` to
+the closing quote at `e`; the string's bytes are the walk's decoding. -/
+theorem scanString_walk {b : ByteArray} (hp : Plat b) (i e : USize) (hi : i.toNat < b.size)
+    (he : e.toNat < b.size)
+    (hq0 : b.data.toList[i.toNat]'(by simpa using hi) = 34)
+    (hqe : b.data.toList[e.toNat]'(by simpa using he) = 34)
+    {out : List UInt8} (hw : Walk b.data.toList (i.toNat + 1) e.toNat out) :
+    ∃ s, ConLeche.Frontend.scanString b i = .ok s (e + 1) ∧ s.toUTF8.data.toList = out := by
+  have hS := hp.size
+  have hi1 : (i + 1).toNat = i.toNat + 1 := ConLeche.Frontend.usizeStep b i ((hp.lt_iff i).mpr hi)
+  have hie := hw.le
+  by_cases hl : out.length = e.toNat - (i.toNat + 1)
+  · obtain ⟨hout, hseg⟩ := hw.plain hl
+    obtain ⟨s, h1, h2⟩ := scanString_str hp i e hi he hie hq0 hqe (fun k hk h1 h2 => hseg.2 k hk h1 h2)
+      (ValidL.isValid _ (by rw [extract_toList', hi1]; exact hseg.1))
+    exact ⟨s, h1, by rw [h2, extract_toList', hi1, hout]⟩
+  have hlt : out.length < e.toNat - (i.toNat + 1) := Nat.lt_of_le_of_ne hw.length hl
+  obtain ⟨k, hk1, hk2, hk3⟩ := hw.backslash hlt
+  have hkb : k < b.data.toList.length := by simp; omega
+  have hiU : USize.ofNat (i.toNat + 1) = i + 1 := USize.toNat_inj.mp (by rw [uN_toNat hp (by omega), hi1])
+  have heU : USize.ofNat e.toNat = e := USize.toNat_inj.mp (by rw [uN_toNat hp (by omega)])
+  have hclose : ConLeche.Frontend.strClose b (i + 1) = e := by
+    have := sc_walk hp hw he (by rw [hqe]; rfl)
+    rwa [hiU, heU] at this
+  have hesc : ConLeche.Frontend.hasEscape b (i + 1) e = true := by
+    have := he_true hp k e.toNat hk2 (by omega) (by rw [getElem_of_bAtL hkb]; exact hk3) (k - (i.toNat + 1))
+      (i.toNat + 1) rfl hk1
+    rwa [hiU, heU] at this
+  let body := b.extract (i + 1).toNat e.toNat
+  have hbs : body.size = e.toNat - (i.toNat + 1) := by
+    simp only [body, ByteArray.size_extract, hi1]; omega
+  have hpB : Plat body := ⟨hp.bits, by omega, by have := hp.room; omega⟩
+  have hBL : ∀ t (ht : t < body.size), (body.data.toList[t]'(by simpa using ht)).toNat =
+      bAtL b.data.toList (i.toNat + 1 + t) := by
+    intro t ht
+    rw [bAtL_eq (by simp; omega)]
+    congr 1
+    simp only [body, extract_toList', hi1, List.getElem_take, List.getElem_drop]
+  have hU := unesc_walk hpB b.data.toList (i.toNat + 1) e.toNat hbs hBL hw 0 (by omega) ByteArray.empty
+  have hval : ByteArray.IsValidUTF8 (ByteArray.empty ++ out.toByteArray) := by
+    apply ValidL.isValid
+    have : (ByteArray.empty ++ out.toByteArray).data.toList = out := by
+      simp [ByteArray.data_append, List.data_toByteArray]
+    rw [this]; exact hw.valid
+  refine ⟨String.fromUTF8 _ hval, ?_, by
+    show (ByteArray.empty ++ out.toByteArray).data.toList = out
+    simp [ByteArray.data_append, List.data_toByteArray]⟩
+  rw [ConLeche.Frontend.scanString, byteAt_eq hp, List.getElem?_eq_getElem (by simpa using hi)]
+  simp only [Option.getD_some, hq0, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, hclose, hesc]
+  have hne : (e == 0) = false := by
+    apply beq_eq_false_iff_ne.mpr; intro h; rw [h] at hie; simp at hie
+  simp only [hne, Bool.false_eq_true, ↓reduceIte]
+  rw [show (0 : USize) = USize.ofNat 0 from rfl, hU, String.fromUTF8?, dite_eq_left hval]
+
 theorem isStrN_of_plain {c : Nat} (h : isPlainN c = true) : isStrN c = true := by
   simp only [isPlainN, Bool.and_eq_true, decide_eq_true_eq] at h
   simp only [isStrN, Bool.and_eq_true, decide_eq_true_eq]; exact ⟨⟨h.1.1.1, h.1.2⟩, h.2⟩
@@ -176,18 +234,37 @@ def fSkipPlain := ofString "skipPlain"
 def SkipPlainCode {σ : Type} (t : PanSemStateFiniteExact 64 σ) : Prop :=
   t.code.lookup fSkipPlain = some ([(sB, .one), (sN, .one), (sI, .one)], skFun plainTest, .one)
 
-/-- `scanString(b, n, i)`: the closing quote of the escape-free string at `i`, its body walked one
-UTF-8 character at a time (`u8Loop`); any other string is rejected (`hang`). -/
-def ssFun : ProgHOL 64 :=
-  .dec sY .one (.const 0) (.dec sE2 .one (.const 0) (.dec sG .one (.const 1) (.dec sC .one (.const 0)
-    (.dec sU1 .one (.const 0) (.dec sU2 .one (.const 0) (.dec sU3 .one (.const 0) (.dec sUK .one (.const 0)
-      (.seq (bAt sY (vv sI))
-        (.ite (.cmp .equal (vv sY) (.const 34))
-          (.seq (.assign .local sE2 (.op .add [vv sI, .const 1]))
-            (.seq u8Loop
-              (.seq (bAt sY (vv sE2))
-                (.ite (.cmp .equal (vv sY) (.const 34)) (.return (vv sE2)) hang))))
-          hang)))))))))
+/-- The string scanner's and the decoder's common body: the opening quote at `i`, the walk (`dLoop`)
+from `i + 1`, the closing quote where it stops (anything else is rejected, `hang`), then `fin`. -/
+def strCore (fin : ProgHOL 64) : ProgHOL 64 :=
+  .seq (bAt sY (vv sI))
+    (.ite (.cmp .equal (vv sY) (.const 34))
+      (.seq (.assign .local sE2 (.op .add [vv sI, .const 1]))
+        (.seq dLoop
+          (.seq (bAt sY (vv sE2))
+            (.ite (.cmp .equal (vv sY) (.const 34)) fin hang))))
+      hang)
+
+/-- The walk's locals, declared. -/
+def strDecs (body : ProgHOL 64) : ProgHOL 64 :=
+  .dec sY .one (kc 0) (.dec sE2 .one (kc 0) (.dec sG .one (kc 1) (.dec sC .one (kc 0)
+    (.dec sU1 .one (kc 0) (.dec sU2 .one (kc 0) (.dec sU3 .one (kc 0) (.dec sU4 .one (kc 0)
+    (.dec sU5 .one (kc 0) (.dec sUK .one (kc 0) (.dec sDl .one (kc 0) (.dec sDw .one (kc 0)
+    (.dec sXv .one (kc 0) (.dec sOc .one (kc 0) (.dec sRb .one (kc 0) body))))))))))))))
+
+/-- `scanString(b, n, i)`: the closing quote of the string at `i` (escapes decoded on the way,
+`Scan/Esc.lean`); any string the walk does not accept is rejected (`hang`). -/
+def ssFun : ProgHOL 64 := .dec sKk .one (kc 0) (strDecs (strCore (.return (vv sE2))))
+
+def fDec := ofString "strDecode"
+
+/-- `strDecode(b, n, i, kk)`: the decoded byte number `kk` of the string at `i`, or its decoded
+length when `kk` is past the end. -/
+def decFun : ProgHOL 64 :=
+  strDecs (strCore (.ite (.cmp .lower (vv sKk) (vv sOc)) (.return (vv sRb)) (.return (vv sOc))))
+
+def DecCode {σ : Type} (t : PanSemStateFiniteExact 64 σ) : Prop :=
+  t.code.lookup fDec = some ([(sB, .one), (sN, .one), (sI, .one), (sKk, .one)], decFun, .one)
 
 section
 variable {σ : Type}
@@ -241,33 +318,41 @@ theorem retP_dec {u : PanSemStateFiniteExact 64 σ} {x : MlS} {e : ExpHOL 64} {b
   rw [dec_word_eq u x e w body he]
   exact h
 
-/-- What a returning `ssFun` knows, on the list. -/
-def StrBody (bs : List UInt8) (i e : Nat) : Prop :=
-  i < bs.length ∧ e < bs.length ∧ i + 1 ≤ e ∧ bs[i]? = some 34 ∧ bs[e]? = some 34 ∧ SegOK bs (i + 1) e
+/-- Where the walk ended: the opening quote at `i0`, a walk from `i0 + 1` to the closing quote at
+`e`, decoding to `out`. -/
+def StrEnd (bs : List UInt8) (i0 e : Nat) (out : List UInt8) : Prop :=
+  i0 < bs.length ∧ e < bs.length ∧ bs[i0]? = some 34 ∧ bs[e]? = some 34 ∧ Walk bs (i0 + 1) e out
 
-/-- The body of `ssFun` after its declarations. -/
-def ssCore : ProgHOL 64 :=
-  .seq (bAt sY (vv sI))
-    (.ite (.cmp .equal (vv sY) (.const 34))
-      (.seq (.assign .local sE2 (.op .add [vv sI, .const 1]))
-        (.seq u8Loop
-          (.seq (bAt sY (vv sE2))
-            (.ite (.cmp .equal (vv sY) (.const 34)) (.return (vv sE2)) hang))))
-      hang)
+theorem byteL_34 {bs : List UInt8} {p : Nat} (h : (byteL bs p).toNat = 34) : p < bs.length ∧ bs[p]? = some 34 := by
+  by_cases hp : p < bs.length
+  · refine ⟨hp, ?_⟩
+    rw [List.getElem?_eq_getElem hp]; congr 1; apply UInt8.toNat_inj.mp
+    simp [byteL, List.getElem?_eq_getElem hp] at h; simpa using h
+  · simp [byteL, List.getElem?_eq_none (by omega : bs.length ≤ p)] at h
 
-theorem ssCore_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 : Nat)
-    (hb : BytesAt t A bs) (hi0 : i0 ≤ bs.length) (hroom : bs.length + 4 < 2 ^ 64)
+theorem strCore_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 kk : Nat)
+    (hb : BytesAt t A bs) (hi0 : i0 ≤ bs.length) (hroom : bs.length + 8 < 2 ^ 64) (hk : kk < 2 ^ 64)
+    (fin : ProgHOL 64) (P : BitVec 64 → Prop)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i0))))
-    (ly : t.locals.lookup sY = some (.val (.word 0))) (le : t.locals.lookup sE2 = some (.val (.word 0)))
-    (lg : t.locals.lookup sG = some (.val (.word 1))) (lc : t.locals.lookup sC = some (.val (.word 0)))
-    (l1 : t.locals.lookup sU1 = some (.val (.word 0))) (l2 : t.locals.lookup sU2 = some (.val (.word 0)))
-    (l3 : t.locals.lookup sU3 = some (.val (.word 0))) (lK : t.locals.lookup sUK = some (.val (.word 0))) :
-    RetP t ssCore (fun w => ∃ e, w = BitVec.ofNat 64 e ∧ StrBody bs i0 e) := by
+    (lK : t.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk))))
+    (hwd : ∀ x ∈ sY :: sE2 :: sG :: tokXs, ∃ w, t.locals.lookup x = some (.val (.word w)))
+    (lo0 : t.locals.lookup sOc = some (.val (.word (BitVec.ofNat 64 0))))
+    (lr0 : t.locals.lookup sRb = some (.val (.word (BitVec.ofNat 64 0))))
+    (hfin : ∀ (u : PanSemStateFiniteExact 64 σ) (e r : Nat) (out : List UInt8),
+      u.memory = t.memory → u.memaddrs = t.memaddrs → u.globals = t.globals → u.code = t.code → u.be = t.be →
+      StrEnd bs i0 e out → u.locals.lookup sE2 = some (.val (.word (BitVec.ofNat 64 e))) →
+      u.locals.lookup sOc = some (.val (.word (BitVec.ofNat 64 out.length))) →
+      u.locals.lookup sRb = some (.val (.word (BitVec.ofNat 64 r))) → r < 256 →
+      (∀ (h : kk < out.length), r = (out[kk]'h).toNat) →
+      u.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk))) → RetP u fin P) :
+    RetP t (strCore fin) P := by
   have hL : bs.length < 2 ^ 64 := by omega
-  unfold ssCore
-  have e1 := bAt_spec t A bs sY (vv sI) i0 hb (by omega) 0 ly lb ln (eval_vv t sI _ li)
+  obtain ⟨wy, ly⟩ := hwd sY (by decide)
+  obtain ⟨we, le⟩ := hwd sE2 (by decide)
+  unfold strCore
+  have e1 := bAt_spec t A bs sY (vv sI) i0 hb (by omega) wy ly lb ln (eval_vv t sI _ li)
   refine retP_seq e1 ?_ rfl rfl rfl rfl rfl
   let t3 := setVarHOLFinite sY (.val (.word (BitVec.ofNat 64 (byteL bs i0).toNat))) t
   have hcmp := ConsLoop.eval_cmp_of t3 .equal (vv sY) (.const 34) (BitVec.ofNat 64 (byteL bs i0).toNat)
@@ -276,31 +361,33 @@ theorem ssCore_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Lis
   refine retP_ite hcmp (fun hw => ?_) (fun _ => retP_hang _ _)
   have hq0 : (byteL bs i0).toNat = 34 := by
     cases hh : decide ((byteL bs i0).toNat = 34) <;> simp_all [bw]
-  have hi : i0 < bs.length := by
-    by_cases h : i0 < bs.length
-    · exact h
-    · simp [byteL, List.getElem?_eq_none (by omega : bs.length ≤ i0)] at hq0
-  have ha := ConsLoop.assign_local t3 sE2 (.op .add [vv sI, .const 1]) (BitVec.ofNat 64 (i0 + 1)) 0
+  obtain ⟨hi, hq0'⟩ := byteL_34 hq0
+  have ha := ConsLoop.assign_local t3 sE2 (.op .add [vv sI, .const 1]) (BitVec.ofNat 64 (i0 + 1)) we
     (by rw [eval_add_c t3 sI _ _ (by lk [t3]; exact li)]; congr 3; apply BitVec.eq_of_toNat_eq
         simp [BitVec.toNat_add])
     (by lk [t3]; exact le)
   refine retP_seq ha ?_ rfl rfl rfl rfl rfl
   let t4 := setVarHOLFinite sE2 (.val (.word (BitVec.ofNat 64 (i0 + 1)))) t3
-  have hI : U8I t A bs (i0 + 1) t4 := ⟨rfl, rfl, rfl, rfl, rfl, by lk [t4, t3]; exact lb,
-    by lk [t4, t3]; exact ln, ⟨0, by lk [t4, t3]; exact lc⟩, ⟨0, by lk [t4, t3]; exact l1⟩,
-    ⟨0, by lk [t4, t3]; exact l2⟩, ⟨0, by lk [t4, t3]; exact l3⟩, ⟨0, by lk [t4, t3]; exact lK⟩,
-    ⟨1, by lk [t4, t3]; exact lg⟩,
-    ⟨BitVec.ofNat 64 (byteL bs i0).toNat, by lk [t4, t3]⟩, i0 + 1, Nat.le_refl _, by omega, by lk [t4],
-    segOK_refl bs (i0 + 1)⟩
-  rcases u8Loop_spec t A bs (i0 + 1) hroom hb t4 hI with hs | ⟨hn, hI'⟩
+  have hI : DI t A bs (i0 + 1) kk t4 := by
+    refine ⟨rfl, rfl, rfl, rfl, rfl, by lk [t4, t3]; exact lb, by lk [t4, t3]; exact ln, by lk [t4, t3]; exact lK, hk,
+      fun x hx => ?_, by obtain ⟨w, h⟩ := hwd sG (by decide); exact ⟨w, by lk [t4, t3]; exact h⟩, ⟨_, by lk [t4, t3] <;> rfl⟩,
+      ⟨i0 + 1, [], 0, Walk.nil _, by omega, by lk [t4], by lk [t4, t3]; exact lo0, by lk [t4, t3]; exact lr0,
+        by decide, fun h => absurd h (by simp)⟩⟩
+    obtain ⟨w, hw⟩ := hwd x (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ (List.mem_cons_of_mem _ hx)))
+    have h12 : x ≠ sE2 ∧ x ≠ sY := by
+      simp only [tokXs, List.mem_cons, List.not_mem_nil, or_false] at hx
+      rcases hx with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> decide
+    obtain ⟨h1, h2⟩ := h12
+    exact ⟨w, by lk [t4, t3]; exact hw⟩
+  rcases dLoop_spec t A bs (i0 + 1) kk hroom hb t4 hI with hs | ⟨hn, hI'⟩
   · left; exact seq_stop t4 _ _ hs
-  generalize hu : evaluateHOLFiniteState t4 u8Loop = r at hn hI'
+  generalize hu : evaluateHOLFiniteState t4 dLoop = r at hn hI'
   obtain ⟨r1, u⟩ := r
   simp only at hn hI'
   subst hn
-  obtain ⟨m1, d1, c1, g1, b1, lb1, ln1, -, -, -, -, -, -, ⟨wy, ly1⟩, E, hE1, hE2, le1, hseg⟩ := hI'
+  obtain ⟨m1, d1, c1, g1, b1, lb1, ln1, lK1, -, -, -, ⟨wy1, ly1⟩, E, out, rb, hw, hE, le1, lo1, lr1, hrb, hrk⟩ := hI'
   refine retP_seq hu ?_ m1 d1 g1 c1 b1
-  have e2 := bAt_spec u A bs sY (vv sE2) E (bytesAt_congr hb m1 d1 b1) (by omega) wy ly1 lb1 ln1
+  have e2 := bAt_spec u A bs sY (vv sE2) E (bytesAt_congr hb m1 d1 b1) (by omega) wy1 ly1 lb1 ln1
     (eval_vv u sE2 _ le1)
   refine retP_seq e2 ?_ rfl rfl rfl rfl rfl
   let u2 := setVarHOLFinite sY (.val (.word (BitVec.ofNat 64 (byteL bs E).toNat))) u
@@ -310,66 +397,150 @@ theorem ssCore_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Lis
   refine retP_ite hcmp2 (fun hw2 => ?_) (fun _ => retP_hang _ _)
   have hqe : (byteL bs E).toNat = 34 := by
     cases hh : decide ((byteL bs E).toNat = 34) <;> simp_all [bw]
-  have hEl : E < bs.length := by
-    by_cases h : E < bs.length
-    · exact h
-    · simp [byteL, List.getElem?_eq_none (by omega : bs.length ≤ E)] at hqe
-  obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u2 sE2 _ (by lk [u2]; exact le1)
-  refine Or.inr ⟨_, r1, ⟨E, rfl, hi, hEl, hE1, ?_, ?_, hseg⟩, r2, r3, r4, r5, r6⟩
-  · have : bs[i0]? = some bs[i0] := List.getElem?_eq_getElem hi
-    rw [this]; congr 1; apply UInt8.toNat_inj.mp; simp [byteL, this] at hq0; simpa using hq0
-  · have : bs[E]? = some bs[E] := List.getElem?_eq_getElem hEl
-    rw [this]; congr 1; apply UInt8.toNat_inj.mp; simp [byteL, this] at hqe; simpa using hqe
+  obtain ⟨hEl, hqe'⟩ := byteL_34 hqe
+  exact hfin u2 E rb out m1 d1 g1 c1 b1 ⟨hi, hEl, hq0', hqe', hw⟩ (by lk [u2]; exact le1) (by lk [u2]; exact lo1)
+    (by lk [u2]; exact lr1) hrb hrk (by lk [u2]; exact lK1)
+
+/-- The state after `strDecs`' declarations. -/
+def declState (u : PanSemStateFiniteExact 64 σ) : PanSemStateFiniteExact 64 σ :=
+  setVarHOLFinite sRb (.val (.word (BitVec.ofNat 64 0))) (setVarHOLFinite sOc (.val (.word (BitVec.ofNat 64 0)))
+      (setVarHOLFinite sXv (.val (.word (BitVec.ofNat 64 0))) (setVarHOLFinite sDw (.val (.word (BitVec.ofNat 64 0)))
+      (setVarHOLFinite sDl (.val (.word (BitVec.ofNat 64 0))) (setVarHOLFinite sUK (.val (.word (BitVec.ofNat 64 0)))
+      (setVarHOLFinite sU5 (.val (.word (BitVec.ofNat 64 0))) (setVarHOLFinite sU4 (.val (.word (BitVec.ofNat 64 0)))
+      (setVarHOLFinite sU3 (.val (.word (BitVec.ofNat 64 0))) (setVarHOLFinite sU2 (.val (.word (BitVec.ofNat 64 0)))
+      (setVarHOLFinite sU1 (.val (.word (BitVec.ofNat 64 0))) (setVarHOLFinite sC (.val (.word (BitVec.ofNat 64 0)))
+      (setVarHOLFinite sG (.val (.word (BitVec.ofNat 64 1))) (setVarHOLFinite sE2 (.val (.word (BitVec.ofNat 64 0)))
+      (setVarHOLFinite sY (.val (.word (BitVec.ofNat 64 0))) u))))))))))))))
+
+theorem decls_ok {body : ProgHOL 64} {u : PanSemStateFiniteExact 64 σ} {P : BitVec 64 → Prop}
+    (h : RetP (declState u) body P) :
+    RetP u (strDecs body) P := by
+  unfold strDecs
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 1) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  exact h
+
+theorem strCore_decl (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 kk : Nat)
+    (hb : BytesAt t A bs) (hi0 : i0 ≤ bs.length) (hroom : bs.length + 8 < 2 ^ 64) (hk : kk < 2 ^ 64)
+    (fin : ProgHOL 64) (P : BitVec 64 → Prop)
+    (lb : t.locals.lookup sB = some (.val (.word A)))
+    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
+    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i0))))
+    (lK : t.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk))))
+    (hfin : ∀ (u : PanSemStateFiniteExact 64 σ) (e r : Nat) (out : List UInt8),
+      u.memory = t.memory → u.memaddrs = t.memaddrs → u.globals = t.globals → u.code = t.code → u.be = t.be →
+      StrEnd bs i0 e out → u.locals.lookup sE2 = some (.val (.word (BitVec.ofNat 64 e))) →
+      u.locals.lookup sOc = some (.val (.word (BitVec.ofNat 64 out.length))) →
+      u.locals.lookup sRb = some (.val (.word (BitVec.ofNat 64 r))) → r < 256 →
+      (∀ (h : kk < out.length), r = (out[kk]'h).toNat) →
+      u.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk))) → RetP u fin P) :
+    RetP t (strDecs (strCore fin)) P := by
+  refine decls_ok ?_
+  refine strCore_spec (declState t) A bs i0 kk (bytesAt_congr hb rfl rfl rfl) hi0 hroom hk fin P
+    (by lk [declState]; exact lb) (by lk [declState]; exact ln)
+    (by lk [declState]; exact li) (by lk [declState]; exact lK) (fun x hx => ?_) (by lk [declState]) (by lk [declState])
+    (fun u e r out m d g c b => hfin u e r out m d g c b)
+  simp only [tokXs, List.mem_cons, List.not_mem_nil, or_false] at hx
+  rcases hx with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> exact ⟨_, by lk [declState] <;> rfl⟩
 
 theorem ssFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 : Nat)
-    (hb : BytesAt t A bs) (hi0 : i0 ≤ bs.length) (hroom : bs.length + 4 < 2 ^ 64)
+    (hb : BytesAt t A bs) (hi0 : i0 ≤ bs.length) (hroom : bs.length + 8 < 2 ^ 64)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i0)))) :
-    RetP t ssFun (fun w => ∃ e, w = BitVec.ofNat 64 e ∧ StrBody bs i0 e) := by
+    RetP t ssFun (fun w => ∃ e out, w = BitVec.ofNat 64 e ∧ StrEnd bs i0 e out) := by
   unfold ssFun
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  refine retP_dec (w := 1) (by simp [evalHOLExact]) ?_
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  exact ssCore_spec _ A bs i0 (bytesAt_congr hb rfl rfl rfl) hi0 hroom (by lk; exact lb) (by lk; exact ln)
-    (by lk; exact li) (by lk) (by lk) (by lk) (by lk) (by lk) (by lk) (by lk) (by lk)
+  refine retP_dec (w := BitVec.ofNat 64 0) (by simp [kc, evalHOLExact]) ?_
+  refine strCore_decl (setVarHOLFinite sKk (.val (.word (BitVec.ofNat 64 0))) t) A bs i0 0
+    (bytesAt_congr hb rfl rfl rfl) hi0 hroom (by decide) _ _ (by lk; exact lb)
+    (by lk; exact ln) (by lk; exact li) (by lk) (fun u e r out _ _ _ _ _ hend le _ _ _ _ _ => ?_)
+  obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u sE2 _ le
+  exact Or.inr ⟨_, r1, ⟨e, out, rfl, hend⟩, r2, r3, r4, r5, r6⟩
+
+theorem decFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 kk : Nat)
+    (hb : BytesAt t A bs) (hi0 : i0 ≤ bs.length) (hroom : bs.length + 8 < 2 ^ 64) (hk : kk < 2 ^ 64)
+    (lb : t.locals.lookup sB = some (.val (.word A)))
+    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
+    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i0))))
+    (lK : t.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk)))) :
+    RetP t decFun (fun w => ∃ e out, StrEnd bs i0 e out ∧
+      w = BitVec.ofNat 64 (if h : kk < out.length then (out[kk]'h).toNat else out.length)) := by
+  unfold decFun
+  refine strCore_decl t A bs i0 kk hb hi0 hroom hk _ _ lb ln li lK
+    (fun u e r out _ _ _ _ _ hend le lo lr hr hrk lK' => ?_)
+  have hol := hend.2.2.2.2.length
+  have hel : e < bs.length := hend.2.1
+  refine retP_ite (eval_lower u (vv sKk) (vv sOc) kk out.length hk (by omega) (eval_vv u sKk _ lK') (eval_vv u sOc _ lo))
+    (fun hw => ?_) (fun hw => ?_)
+  · have hlt : kk < out.length := by
+      by_cases h : kk < out.length
+      · exact h
+      · simp [bw, h] at hw
+    obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u sRb _ lr
+    exact Or.inr ⟨_, r1, ⟨e, out, hend, by rw [dif_pos hlt, ← hrk hlt]⟩, r2, r3, r4, r5, r6⟩
+  · have hlt : ¬ kk < out.length := by intro h; simp [bw, h] at hw
+    obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u sOc _ lo
+    exact Or.inr ⟨_, r1, ⟨e, out, hend, by rw [dif_neg hlt]⟩, r2, r3, r4, r5, r6⟩
 
 theorem extract_toList (b : ByteArray) (a e : Nat) :
-    (b.extract a e).data.toList = (b.data.toList.drop a).take (e - a) := by
-  rw [ByteArray.data_extract, Array.toList_extract, List.extract_eq_take_drop]
+    (b.extract a e).data.toList = (b.data.toList.drop a).take (e - a) := extract_toList' b a e
+
+theorem scanString_pos_lt {b : ByteArray} (hp : Plat b) {p e : USize} {x : String}
+    (h : ConLeche.Frontend.scanString b p = .ok x e) : p.toNat < b.size := by
+  rw [ConLeche.Frontend.scanString] at h
+  split at h
+  · simp at h
+  · rename_i hb
+    by_cases hl : p.toNat < b.size
+    · exact hl
+    · have : ConLeche.Frontend.byteAt b p = 0 := by
+        rw [byteAt_eq hp p]; simp [List.getElem?_eq_none (by simp; omega : b.data.toList.length ≤ p.toNat)]
+      rw [this] at hb; simp at hb
+
+/-- From the list end of a walk to con-leche's `scanString`. -/
+theorem strEnd_scan {b : ByteArray} (hp : Plat b) (i : USize) {e : Nat} {out : List UInt8}
+    (hend : StrEnd b.data.toList i.toNat e out) :
+    ∃ eU : USize, eU.toNat = e ∧ e < b.size ∧ i.toNat + 1 ≤ e ∧ ∃ s,
+      ConLeche.Frontend.scanString b i = .ok s (eU + 1) ∧ s.toUTF8.data.toList = out := by
+  obtain ⟨hi', he, hq0, hqe, hw⟩ := hend
+  have heU : (USize.ofNat e).toNat = e := uN_toNat hp (by have := hp.size; simp at he; omega)
+  have hi : i.toNat < b.size := by simpa using hi'
+  have he' : (USize.ofNat e).toNat < b.size := by rw [heU]; simpa using he
+  have hie := hw.le
+  obtain ⟨s, h1, h2⟩ := scanString_walk hp i (USize.ofNat e) hi he'
+    (by rw [List.getElem?_eq_getElem (by simpa using hi)] at hq0; exact Option.some.inj hq0)
+    (by rw [List.getElem?_eq_getElem he] at hqe; simp only [heU]; exact Option.some.inj hqe)
+    (by rw [heU]; exact hw)
+  exact ⟨USize.ofNat e, heU, by simpa using he, hie, s, h1, h2⟩
 
 /-- **The Pancake string scanner is sound for con-leche's `scanString`**: when it returns `e`, the
-string at `i` is accepted by `scanString` with the body `[i+1, e)` as its bytes. -/
+string at `i` is accepted by `scanString`, ending at `e`. -/
 theorem ssFun_sound2 (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
     (hb : BytesAt t A b.data.toList) (i : USize) (hi0 : i.toNat ≤ b.size) (_hc : SkipPlainCode t)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat)))) :
     RetP t ssFun (fun w => ∃ e : USize, w = BitVec.ofNat 64 e.toNat ∧ e.toNat < b.size ∧
-      i.toNat + 1 ≤ e.toNat ∧ ∃ s,
-      ConLeche.Frontend.scanString b i = .ok s (e + 1) ∧ s.toUTF8 = b.extract (i + 1).toNat e.toNat) := by
-  have hroom : b.data.toList.length + 4 < 2 ^ 64 := by have := hp.room; simp; omega
+      i.toNat + 1 ≤ e.toNat ∧ ∃ s, ConLeche.Frontend.scanString b i = .ok s (e + 1)) := by
+  have hroom : b.data.toList.length + 8 < 2 ^ 64 := by have := hp.room; simp; omega
   rcases ssFun_spec t A b.data.toList i.toNat hb (by simpa using hi0) hroom lb (by simpa using ln) li with
-    hs | ⟨w, r1, ⟨e, rfl, hi', he, hie, hq0, hqe, hseg⟩, r2⟩
+    hs | ⟨w, r1, ⟨e, out, rfl, hend⟩, r2⟩
   · exact Or.inl hs
-  · have heU : (USize.ofNat e).toNat = e := by
-      rw [USize.toNat_ofNat']
-      simp only [USize.size_eq_two_pow, hp.bits]; apply Nat.mod_eq_of_lt; have := hp.size; simp at he; omega
-    refine Or.inr ⟨_, r1, ⟨USize.ofNat e, by rw [heU], by rw [heU]; simpa using he, by rw [heU]; exact hie, ?_⟩, r2⟩
-    have he' : (USize.ofNat e).toNat < b.size := by rw [heU]; simpa using he
-    have hi : i.toNat < b.size := by simpa using hi'
-    have hi1 : (i + 1).toNat = i.toNat + 1 := ConLeche.Frontend.usizeStep b i ((hp.lt_iff i).mpr hi)
-    exact scanString_str hp i (USize.ofNat e) hi he' (by rw [heU]; omega)
-      (by rw [List.getElem?_eq_getElem (by simpa using hi)] at hq0; exact Option.some.inj hq0)
-      (by rw [List.getElem?_eq_getElem he] at hqe
-          simp only [heU]; exact Option.some.inj hqe)
-      (fun k hk h1 h2 => hseg.2 k hk h1 (by rw [heU] at h2; exact h2))
-      (ValidL.isValid _ (by rw [extract_toList, hi1, heU]; exact hseg.1))
+  · obtain ⟨eU, heU, he, hie, s, h1, -⟩ := strEnd_scan hp i hend
+    exact Or.inr ⟨_, r1, ⟨eU, by rw [heU], by rw [heU]; exact he, by rw [heU]; exact hie, s, h1⟩, r2⟩
 
 theorem ssFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
     (hb : BytesAt t A b.data.toList) (i : USize) (hi0 : i.toNat ≤ b.size) (hc : SkipPlainCode t)
@@ -377,10 +548,37 @@ theorem ssFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat)))) :
     RetP t ssFun (fun w => ∃ e : USize, w = BitVec.ofNat 64 e.toNat ∧ e.toNat < b.size ∧ ∃ s,
-      ConLeche.Frontend.scanString b i = .ok s (e + 1) ∧ s.toUTF8 = b.extract (i + 1).toNat e.toNat) := by
+      ConLeche.Frontend.scanString b i = .ok s (e + 1)) := by
   rcases ssFun_sound2 t A b hp hb i hi0 hc lb ln li with hs | ⟨w, r1, ⟨e, h1, h2, -, h4⟩, r2⟩
   · exact Or.inl hs
   · exact Or.inr ⟨w, r1, ⟨e, h1, h2, h4⟩, r2⟩
+
+/-- **The decoder is sound for con-leche's `scanString`**: when it returns, the string at `i` is
+accepted, and the word is its byte number `kk` (or its length, `kk` past the end); a string as long
+as its body is its body. -/
+theorem decFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
+    (hb : BytesAt t A b.data.toList) (i : USize) (hi0 : i.toNat ≤ b.size) (kk : Nat) (hk : kk < 2 ^ 64)
+    (lb : t.locals.lookup sB = some (.val (.word A)))
+    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
+    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))))
+    (lK : t.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk)))) :
+    RetP t decFun (fun w => ∃ (e : USize) (s : String), ConLeche.Frontend.scanString b i = .ok s (e + 1) ∧
+      e.toNat < b.size ∧ i.toNat + 1 ≤ e.toNat ∧
+      w = BitVec.ofNat 64 (if h : kk < s.toUTF8.data.toList.length then (s.toUTF8.data.toList[kk]'h).toNat
+        else s.toUTF8.data.toList.length) ∧
+      (s.toUTF8.data.toList.length = e.toNat - (i.toNat + 1) →
+        s.toUTF8.data.toList = (b.data.toList.drop (i.toNat + 1)).take (e.toNat - (i.toNat + 1))) ∧
+      s.toUTF8.data.toList.length ≤ e.toNat - (i.toNat + 1)) := by
+  have hroom : b.data.toList.length + 8 < 2 ^ 64 := by have := hp.room; simp; omega
+  rcases decFun_spec t A b.data.toList i.toNat kk hb (by simpa using hi0) hroom hk lb (by simpa using ln) li lK with
+    hs | ⟨w, r1, ⟨e, out, hend, rfl⟩, r2⟩
+  · exact Or.inl hs
+  · have hw := hend.2.2.2.2
+    obtain ⟨eU, heU, he, hie, s, h1, h2⟩ := strEnd_scan hp i hend
+    refine Or.inr ⟨_, r1, ⟨eU, s, h1, by rw [heU]; exact he, by rw [heU]; exact hie, ?_, fun hl => ?_, ?_⟩, r2⟩
+    · simp only [h2]
+    · rw [h2] at hl ⊢; rw [heU] at hl ⊢; exact (hw.plain hl).1
+    · rw [h2, heU]; exact hw.length
 
 /-- `x = f(a1, a2, a3)` at a callee specified in the soundness form. -/
 theorem call3_retP (s : PanSemStateFiniteExact 64 σ) (x f x1 x2 x3 : MlS) (body : ProgHOL 64)

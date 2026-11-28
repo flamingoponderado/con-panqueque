@@ -616,6 +616,11 @@ import ConPanqueque.T.Ind.PiCount
 import ConPanqueque.T.Ind.EraseFVars
 import ConPanqueque.T.Ind.KindDecode
 import ConPanqueque.T.Ind.MotiveSlot
+import ConPanqueque.T.Ind.RecPinsAll
+import ConPanqueque.T.Ind.FormerTys
+import ConPanqueque.T.Ind.StreamTail
+import ConPanqueque.T.Ind.CheckBlockLoops
+import ConPanqueque.T.Ind.SplitCheck
 import ConPanqueque.T.Ind.K53
 import ConPanqueque.T.Ind.ClassCtorRec
 import ConPanqueque.T.Ind.BlockTeles

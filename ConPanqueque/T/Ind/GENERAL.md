@@ -718,3 +718,77 @@ What remains for k > 1 (ordered):
    entries (`tmn`) and allocates the former-type block `[ms0.cvT.type]`; generalize to `formerTysC`.
 3. **`cts`** over the output list (`streamKCheck`/`streamRecsCheck`/`blockRecInfosTF`), §13 item 5.
 4. **`cbk`** (§13 item 6) and the **front end** (§13 item 7; the 29 mutual fixtures die there, `f_line23` 7673).
+
+## 15. Mutual blocks, round 9: the checker side over every member, class and recursor (progress log)
+
+Items 1–4 of §14's plan are done: from `cbk` down, every procedure on the block path is stated and proved over the
+member, class and recursor lists (unnested blocks).  The front end (§14 item 5) is unchanged: it still hangs unless
+the line has one type and one recursor, so the mutual fixtures still die there (`f_line23`).
+
+1. **`gb` over the lists** (`GenRecCheck`).  `gbParams` lost class 0's constructor block, its count, `nIdx` and the
+   recursor record (`gb_oc`, `gb_nc`, `gb_ni`, `gb_orr`); the body returns `cfk`'s whole output block.  `gb_spec`
+   answers `genRecB mode C.fe p g0 (p.recs.map (·.cvR)) recCls` for any class generator, recursor list and class
+   list, with `PostGRK` (the output list as triple records).  Its premises are per recursor (`hlr`, `hks`), per
+   class (`hxb`), the class list's bound (`hrcb`), and `hcvd` over `classRecTysOk`'s output list.
+   `classRecTysOk_lps` (every generated constant carries some record's level parameters) feeds `cfk`'s `CVDen`/name
+   premises.
+2. **`ga` over class lists** (`GenRecHead`).  New procedures:
+   * `trk` "targetRecPinsAll" (`RecPinsAll`): the twin's `targetRecPins` at any member/recursor count.  `trl`
+     "recPinsLoop" checks every record's level parameters (`lpsEq` against member 0's, `elim ::` in front at the
+     large eliminator), target below the member count (an auxiliary recursor hangs), and the four reserved pin
+     ranges; `trw` "recWantFill" interns `T_m.rec` in member order into a block (`strStepP`, the twin's interning
+     order), `trg` "recNamesFill" copies the records' names into a block, `bai` "blkAllIn" checks both inclusions
+     (`ndh`), `ndg` the records' names distinct; the record count must equal the member count.  `trkM`/`trk_twin`:
+     past the per-record facts the twin's run is the interning and the set test (`blockRecNamesUnreserved_true`,
+     the auxiliary list empty, `SplitOK`'s split).  Recursor records may come in any order (the fixtures list them
+     sorted by name, not by member).
+   * `cft` "classFormerTys" (`FormerTys`): class `i`'s member (record word, an outside class hangs) and that
+     member's former type into cell `i` of a block: `ms.mapM (classFormerTy mode fe p.formers)`.
+   `ga`'s parameters lost every class-0 field (`ga_orr`, `ga_oq`, `ga_nq`, `ga_lv`, `ga_ty0`, `ga_pa`, `ga_nd`,
+   `ga_nm`, `ga_ni`, `ga_ind`, `ga_npc`); it calls `trk`, `csr`, `lgd`, `cns`, `ccs` (dead words `0`), `sll`, `cmc`,
+   allocates the former-type block and fills it with `cft`, `elv`, then `gb` with the class block, the block of
+   constructor blocks and the former-type block.  `ga_spec` answers `genRecCheck … cls block` for any class list
+   with `PostGRK`; `hcvd` is stated over `gaPreL` (the list form of `gaPre`, `gaPre_eq`) and `classRecTysOk`.
+   `classesCtors_props`/`classesCtors_len_eq` bound the generated constructor lists.
+3. **`cts`/`ctb` over the output list** (`StreamTail`, `BlockTail`).  `sqk` "streamKChecks": per record, its
+   generated major's member word (an outside major hangs), constructor count (`< 2^58`, else hang), `kx`, the
+   record's K flag; answers `streamKCheck` and learns `OutOK` of every output triple.  `sqr` "streamRecsChecks": per
+   record, the rules' shape (`srs`), the types (hash-consed equal, else hang), the right-hand sides' count, `rP < 2^62`
+   (else hang), the rules (`srr`), at any environment.  `cts` (params `[out, shape, Q]`): equal counts, `sqk`, the
+   flush, `sqr`, the flush, `cq`; `blockRecInfosTF_pure` (every major a member) and `tail_fe` at `recInfosL`.
+   `ctb` lost every class-0/member-0 parameter (17 params); `ctb_spec` is stated over the member list
+   (constructor counts, `CVDen`, the flattened names distinct, freshness, `nIdx`), the class list, the recursor
+   list (`hlr`, `hks`, rule counts) and `hcvd` over `gaPreL`/`classRecTysOk`.
+4. **`cbk` over all members** (`CheckBlockK`, `CheckBlockLoops`, `SplitCheck`, `IndArm2`, `IndRun`).
+   * The body: member count `< 2^55` (guard) and non-zero, recursor count non-zero, `cnk`, `mok`, `rmFill`, the
+     flush, `blockIsRec`, `cps`, `cfa`, `bta`, the pass's pieces read, `ccm` "classesAtMembers" (every class at a
+     member, its parameters `< 2^58`), `kf3`, `rtk` "recsAtMembers" (every target a member: the container bit is
+     `false`), `cct` (the total constructor count, the block's `numCtors`), `ctb`, `cbkInst` over every recursor.
+     The tests `nm0 = 1`, `nrl = 1`, `ncl = 1`, `nrc = 1`, `rc0 = 0`, slot 0 a motive, class at member 0, `tgt = 0`
+     are gone.
+   * `CBKFacts` (now in `CheckBlockK`) is per member (`CBKMember`) and per recursor (`CBKRec`), plus the split,
+     `nP`, the recursor count and every member at the block's level parameters (`lps`); `CBKRun.crt` is stated over
+     `gaPreL`/`classRecTysOk` and discharged by `crt_discharge` through con-ron's `classRecTysOk_spec`.
+     `cbk_spec_any` is `cbk_spec`.
+   * `SplitOK`'s last conjunct (the members' constructors, flattened, are the block's constructor records in order)
+     does not follow from `readBlock` at k > 1 (`blockGroups` filters by `ctorMember?`).  The fold's inductive arm
+     (`ki`) now checks it at run time right after `readBlock`: `spk` "splitCheck" (`spm` "splitMembers", `spc`
+     "splitCtors") compares the members' constructor names with the block's records from index `k` on and the
+     block's length with `k + #ctors + #recs`; `blockSplit_layout` and `splitOK_of` turn that and
+     `readBlock_facts` (`SplitPre`: the split, one type record per member, one recursor record per recursor; every
+     member at `p.lps`) into `SplitOK`.  `IndRun` now gives `BRFacts ∧ SplitPre ∧ (SplitOK → CBKFacts)`;
+     `indRun_of_front` derives every member/recursor fact from `IndBoundsP` as before (`readBlock_splitOK`, the
+     one-member lemma, is no longer used).
+
+The statement of `main_pipeline_prelude` is unchanged.  New procedures in the code table: `targetRecPinsAll`,
+`recPinsLoop`, `recWantFill`, `recNamesFill`, `blkAllIn`, `classFormerTys`, `streamKChecks`, `streamRecsChecks`,
+`classesAtMembers`, `recsAtMembers`, `splitCheck`, `splitMembers`, `splitCtors`; `targetRecPins` (the one-member
+`trp`) is no longer called.
+
+What remains for k > 1 end to end:
+1. **The front end** (`Front/IndLine*`, `IndTwin`), §1 "Front end": a type loop writing `k` `indInfo` records (every
+   `numParams` against `tys[0]`, unsafe/nested tests per type), the constructor loop per type at a running offset
+   (the twin's `orderBlockCtorsD`), the flattened names distinct, a recursor loop (`numMotives = k`, `numMinors` =
+   the constructor total, the `numIndices` check of `checkRecIndicesD` against the type the name prefixes), and the
+   block layout `types ++ ctors ++ recs`; `IndShape`/`IndBounds` restated for lists.
+2. Nested blocks (§2), and blocks with more than one projection table (`bta` still hangs on two).

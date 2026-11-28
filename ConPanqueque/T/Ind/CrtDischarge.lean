@@ -41,23 +41,23 @@ theorem classStreamRecs_out {mode : ConLeche.CheckMode} {fe : IFEnv} :
 
 set_option maxHeartbeats 4000000 in
 theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p₀P : ConLeche.BlockShape}
-    {block : List IConstantInfo} {b : List ConLeche.ConstantInfo} {rc : RecShape}
+    {block : List IConstantInfo} {b : List ConLeche.ConstantInfo}
     {s0 s s5 s6 s3 s7 s1 s' : AState} {ms : List MemberShape} {isRec : Bool} {q : BlockPass}
-    {Q : List IProjTable} {m : TargetMajor} {g0 : ClassGen} {cvRis : List IConstantVal} {pre : List EIdx}
-    {cv : IConstantVal}
+    {Q : List IProjTable} {g0 : ClassGen} {cvRis : List IConstantVal} {pre : List EIdx}
+    {cvs : List IConstantVal}
     (hd : ∀ ms ∈ p₀P.members, ms.declared = ms.cvT)
     (hck : CheckOK false env fe s0) (henv : ConLeche.EnvWF env) (hrel : ConRon.Bridge.Inductives.EnvRel env fe s0.store)
     (hp : dShape s0.store p₀ = some p₀P) (hb : Frontend.denoteCIList s0.store block = some b)
     (hpre : cbkPre .verified fe p₀ s0 = .ok ((ms, isRec), s))
     (hpass : checkBlockPass .verified fe { p₀ with members := ms } isRec s = .ok (q, s5))
-    (htab : blockTables p₀ p₀.members s5 = .ok (some Q, s6)) (hm : m ∈ q.cls) (hrc : rc ∈ q.p.recs)
+    (htab : blockTables p₀ p₀.members s5 = .ok (some Q, s6))
     (hctb : ctbPre .verified q.env1 q.p s6 = .ok ((), s3))
-    (hga : gaPre .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p q.params q.tbl q.rd m block s3 =
+    (hga : gaPreL .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p q.params q.tbl q.rd q.cls block s3 =
       .ok ((g0, cvRis), s7))
     (hpb : g0.prefixBinders s7 = .ok (some pre, s1))
-    (hcro : classRecTyOk .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) { g0 with pre := pre } q.p.k rc rc.cvR 0
-      s1 = .ok (cv, s')) :
-    (denoteE s'.store cv.type).isSome = true := by
+    (hcro : classRecTysOk .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) { g0 with pre := pre } q.p.k q.p.recs
+      cvRis q.rd.recCls s1 = .ok (cvs, s')) :
+    ∀ cv ∈ cvs, (denoteE s'.store cv.type).isSome = true := by
   have hk : CoreSpec checkFuel := CoreSpec.of_core
   -- the members at their telescopes, the flush, `is_rec`
   obtain ⟨hms₀, -⟩ := dShape_inv hp
@@ -115,8 +115,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   have x03 : Ext s0.store s3.store := by rw [hs6]; exact x06.trans c5.ext
   -- the generator's data
   have hcvT := dShape_formers (dShape_ext (c5.ext.trans x43) _ _ hsh)
-  obtain ⟨mP, hmP, hdm⟩ := mapM_some_mem' hcl m hm
-  unfold gaPre at hga
+  unfold gaPreL at hga
   obtain ⟨u0, t1, k1, z1⟩ := AM.bind_ok hga
   obtain ⟨pp1, -⟩ := targetRecPins_spec q.p pP block b s3 t1 u0 c6.state c6.pins
     ⟨dShape_ext (c5.ext.trans x43) _ _ hsh, denoteCIList_mono x03 _ _ hb⟩ k1
@@ -144,12 +143,10 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
     intro t ht
     obtain ⟨cv, hcv, rfl⟩ := List.mem_map.mp ht
     exact hT cv hcv
-  have hmM : [m].mapM (dMajor t3.store) = some [mP] := by
-    have h := dMajor_ext ((c5.ext.trans x43).trans x3t3) _ _ hdm
-    simp [h]
+  have hmM := dMajor_ext.list ((c5.ext.trans x43).trans x3t3) _ _ hcl
   obtain ⟨ms2, t4, k4, z4⟩ := AM.bind_ok z3
   obtain ⟨cc4, Ms2P, ⟨hms2, hMs2⟩, -⟩ := classesNfs_spec fe₂ hk henv₂ q.p pP _ _ q.tbl tblP.toList hformer
-    [m] [mP] (fun M hM => by rw [List.mem_singleton] at hM; rw [hM]; exact (hMs mP hmP).1) t3 t4 ms2 cc3.ok
+    q.cls clsP (fun M hM => (hMs M hM).1) t3 t4 ms2 cc3.ok
     ⟨dShape_ext ((c5.ext.trans x43).trans x3t3) _ _ hsh,
       GR.types_denote (dExt_denoteCV.list x3t3 _ _ hcvT),
       dCtorNf_ext.list ((c5.ext.trans x43).trans x3t3) _ _ htb, hmM⟩ k4
@@ -203,19 +200,12 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   have hg := dClassGen_pre (dClassGen_ext p9.ext _ _ hg0) hpre'
   have c9 := p9.toCore c8.ok
   have x69 : Ext s6.store s1.store := x68.trans p9.ext
-  obtain ⟨rcP, -, hdr⟩ := mapM_some_mem' (dRec_ext.list x69 _ _ hrecs) rc hrc
-  have hcvR := (dRec_inv hdr).1
   have xt2s1 : Ext t2.store s1.store :=
     cc3.ext.trans (cc4.ext.trans (cc5.ext.trans (c7.ext.trans (p8.ext.trans p9.ext))))
-  have hRi : ConLeche.Expr.WScoped 0 rcP.cvR.type := by
-    have hmem : rc.cvR ∈ cvRis := by rw [hcvRout]; exact List.mem_map_of_mem hrc
-    obtain ⟨v, hv, hdv⟩ := mapM_some_mem' hcvRis rc.cvR hmem
-    have e := denoteCV_ext hdv xt2s1
-    rw [hcvR] at e
-    obtain rfl := Option.some.inj e
-    exact hwRis _ hv
-  obtain ⟨-, v, ⟨hv, -, -⟩, -⟩ := classRecTyOk_spec fe₂ hk henv₂ _ _ q.p.k rc rcP rc.cvR rcP.cvR 0 hRi s1 s' cv
-    c9.ok ⟨hg, hdr, hcvR⟩ hcro
-  rw [denoteCV_type hv]; rfl
+  obtain ⟨-, v, ⟨hv, -⟩, -⟩ := classRecTysOk_spec fe₂ hk henv₂ _ _ q.p.k q.p.recs pP.recs _ cvRisP
+    q.rd.recCls hwRis s1 s' cvs c9.ok ⟨hg, dRec_ext.list x69 _ _ hrecs, dExt_denoteCV.list xt2s1 _ _ hcvRis⟩ hcro
+  intro cv hcv
+  obtain ⟨y, -, hy⟩ := mapM_some_mem' hv cv hcv
+  rw [denoteCV_type hy]; rfl
 
 end ConPanqueque.T.Ind

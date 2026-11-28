@@ -676,7 +676,7 @@ theorem lact_str (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
       (fun callee h1 h2 h3 => ssFun_sound (callEntryStateHOLFinite u callee) A b hp
         (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) v hk.hv
         (hcu.entry rfl callee).2.2.2.1 h1 h2 h3)
-    rcases hcall with hs | ⟨w, u0, ⟨e, rfl, hel, str, hss, -⟩, hu0, m0', d0', g0', k0', b0', le0', lo0⟩
+    rcases hcall with hs | ⟨w, u0, ⟨e, rfl, hel, str, hss⟩, hu0, m0', d0', g0', k0', b0', le0', lo0⟩
     · exact Or.inl (seq_stop u _ _ hs)
     rw [seq_normal _ hu0]
     have he1 : (e + 1).toNat = e.toNat + 1 := ConLeche.Frontend.usizeStep b e ((hp.lt_iff e).mpr hel)

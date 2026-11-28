@@ -11,6 +11,7 @@ import ConPanqueque.T.Ind.BlockIsRec
 import ConPanqueque.T.Ind.CheckBlockInst
 import ConPanqueque.T.Ind.PassCls
 import ConPanqueque.T.Ind.BlockTablesAll
+import ConPanqueque.T.Ind.CheckBlockLoops
 
 /-!
 # `checkBlock` (one member, one recursor at it, unnested)
@@ -100,20 +101,22 @@ def cbkT := ofString "cbk_t"
 def cbkTn := ofString "cbk_tn"
 def fCbk := ofString "checkBlock"
 
+def cbkCcm := ofString "cbk_ccm"
+def cbkNct2 := ofString "cbk_nct2"
+
 def cbkParams : List MlS := [cbkSh]
-def cbkLocals : List MlS := [cbkOm, cbkNm0, cbkOmr, cbkOc, cbkNm, cbkOd, cbkDnm, cbkOct, cbkNct, cbkOrl, cbkNrl, cbkOrr, cbkX, cbkBt, cbkBf, cbkY, cbkIr, cbkQ, cbkO1, cbkNp, cbkTq, cbkOm1, cbkOmr1, cbkOc1, cbkOlw, cbkTy0, cbkNm1, cbkOr1, cbkOrr1, cbkOb, cbkOpp, cbkNpp, cbkOcb, cbkOrd, cbkOs, cbkNsl, cbkOrc, cbkNrc, cbkRc0, cbkS0p, cbkTag, cbkOms, cbkNcl, cbkOp, cbkNi, cbkOq, cbkNq, cbkMb, cbkOa, cbkInd, cbkLv, cbkPa, cbkNd, cbkNpc, cbkOcp, cbkOo, cbkNoo, cbkOn, cbkNtb, cbkTgt, cbkNp1, cbkRs1, cbkNqq, cbkR, cbkT, cbkTn, lJ0]
+def cbkLocals : List MlS := [cbkOm, cbkNm0, cbkOrl, cbkNrl, cbkX, cbkBt, cbkBf, cbkIr, cbkQ, cbkO1, cbkNp, cbkTq,
+  cbkOm1, cbkOmr1, cbkOc1, cbkOlw, cbkOr1, cbkOb, cbkOpp, cbkNpp, cbkOcb, cbkOrd, cbkOs, cbkNsl, cbkOrc, cbkOms,
+  cbkNcl, cbkOcp, cbkOo, cbkNoo, cbkOn, cbkNtb, cbkNp1, cbkRs1, cbkNqq, cbkR, cbkT, cbkTn, cbkY, cbkNct2, lJ0]
 
 def cbkBody (C : Ctx) : ProgHOL 64 := prologue cbkLocals
   (.seq (.assign .local cbkOm (.load .one (vv cbkSh)))
   (.seq (.assign .local cbkNm0 (.load .one (vv cbkOm)))
-  (.ite (.cmp .equal (vv cbkNm0) (.const 1))
-  (.seq (.assign .local cbkOmr (.load .one (.op .add [vv cbkOm, .const 8])))
-  (.seq (.assign .local cbkOct (.load .one (.op .add [vv cbkOmr, .const 24])))
-  (.seq (.assign .local cbkNct (.load .one (vv cbkOct)))
+  (guardP cbkNm0 55
+  (.ite (.cmp .equal (vv cbkNm0) (.const 0)) hang
   (.seq (.assign .local cbkOrl (.load .one (.op .add [vv cbkSh, .const 8])))
   (.seq (.assign .local cbkNrl (.load .one (vv cbkOrl)))
-  (.ite (.cmp .equal (vv cbkNrl) (.const 1))
-  (.seq (.assign .local cbkOrr (.load .one (.op .add [vv cbkOrl, .const 8])))
+  (.ite (.cmp .equal (vv cbkNrl) (.const 0)) hang
   (.seq (.call (some (some (.local, cbkX), none)) fCnk [vv cbkOm, vv cbkNm0])
   (.ite (.cmp .equal (vv cbkX) (.const 0)) hang
   (.seq (.assign .local cbkBt (.load .one (.const (ecell C (C.PO + PIN_BOOL_TRUE)))))
@@ -131,10 +134,7 @@ def cbkBody (C : Ctx) : ProgHOL 64 := prologue cbkLocals
   (.seq (.assign .local cbkOmr1 (.load .one (.op .add [vv cbkOm1, .const 8])))
   (.seq (.assign .local cbkOc1 (.load .one (vv cbkOmr1)))
   (.seq (.assign .local cbkOlw (.load .one (.op .add [vv cbkOc1, .const 8])))
-  (.seq (.assign .local cbkTy0 (.load .one (.op .add [vv cbkOc1, .const 16])))
-  (.seq (.assign .local cbkNm1 (.load .one (vv cbkOc1)))
   (.seq (.assign .local cbkOr1 (.load .one (.op .add [vv cbkO1, .const 8])))
-  (.seq (.assign .local cbkOrr1 (.load .one (.op .add [vv cbkOr1, .const 8])))
   (.seq (.assign .local cbkOb (.load .one (.op .add [vv cbkQ, .const 8])))
   (.seq (.assign .local cbkOpp (.load .one (vv cbkOb)))
   (.seq (.assign .local cbkNpp (.load .one (vv cbkOpp)))
@@ -145,32 +145,10 @@ def cbkBody (C : Ctx) : ProgHOL 64 := prologue cbkLocals
   (.seq (.assign .local cbkNsl (.load .one (vv cbkOs)))
   (guardP cbkNsl 56
   (.seq (.assign .local cbkOrc (.load .one (.op .add [vv cbkOrd, .const 8])))
-  (.seq (.assign .local cbkNrc (.load .one (vv cbkOrc)))
-  (.ite (.cmp .equal (vv cbkNrc) (.const 1))
-  (.seq (.assign .local cbkRc0 (.load .one (.op .add [vv cbkOrc, .const 8])))
-  (.ite (.cmp .equal (vv cbkRc0) (.const 0))
-  (.ite (.cmp .equal (vv cbkNsl) (.const 0)) hang
-  (.seq (.assign .local cbkS0p (.load .one (.op .add [vv cbkOs, .const 8])))
-  (.seq (.assign .local cbkTag (.load .one (vv cbkS0p)))
-  (.ite (.cmp .equal (vv cbkTag) (.const 0))
   (.seq (.assign .local cbkOms (.load .one (.op .add [vv cbkOcb, .const 8])))
   (.seq (.assign .local cbkNcl (.load .one (vv cbkOms)))
-  (.ite (.cmp .equal (vv cbkNcl) (.const 1))
-  (.seq (.assign .local cbkOp (.load .one (.op .add [vv cbkOms, .const 8])))
-  (.seq (.assign .local cbkNi (.load .one (vv cbkOp)))
-  (guardP cbkNi 56
-  (.seq (.assign .local cbkOq (.load .one (.op .add [vv cbkOp, .const 8])))
-  (.seq (.assign .local cbkNq (.load .one (vv cbkOq)))
-  (.seq (.assign .local cbkMb (.load .one (.op .add [vv cbkOp, .const 16])))
-  (.ite (.cmp .equal (vv cbkMb) (.const 1))
-  (.seq (.assign .local cbkOa (.load .one (.op .add [vv cbkOp, .const 24])))
-  (.seq (.assign .local cbkInd (.load .one (vv cbkOa)))
-  (.seq (.assign .local cbkLv (.load .one (.op .add [vv cbkOa, .const 8])))
-  (.seq (.assign .local cbkPa (.load .one (.op .add [vv cbkOa, .const 16])))
-  (.seq (.assign .local cbkNd (.load .one (vv cbkPa)))
-  (guardP cbkNd 56
-  (.seq (.assign .local cbkNpc (.load .one (.op .add [vv cbkOa, .const 24])))
-  (guardP cbkNpc 62
+  (guardP cbkNcl 58
+  (.seq (.call (some (some (.local, cbkX), none)) fCcm [vv cbkOms, .const 0, vv cbkNcl])
   (.seq (.assign .local cbkOcp (.load .one (.op .add [vv cbkQ, .const 24])))
   (.seq (.assign .local cbkOo (.load .one (vv cbkOcp)))
   (.seq (.assign .local cbkNoo (.load .one (vv cbkOo)))
@@ -178,28 +156,24 @@ def cbkBody (C : Ctx) : ProgHOL 64 := prologue cbkLocals
   (.seq (.assign .local cbkOn (.load .one (.op .add [vv cbkOcp, .const 8])))
   (.seq (.assign .local cbkNtb (.load .one (vv cbkOn)))
   (guardP cbkNtb 58
-  (.seq (.assign .local cbkTgt (.load .one (.op .add [vv cbkOrr1, .const 24])))
-  (.ite (.cmp .equal (vv cbkTgt) (.const 0))
+  (.seq (.call (some (some (.local, cbkX), none)) fRtk [vv cbkOr1, .const 0, vv cbkNrl, vv cbkNm0])
   (.seq (.assign .local cbkNp1 (.load .one (.op .add [vv cbkO1, .const 16])))
   (.seq (.assign .local cbkRs1 (.load .one (.op .add [vv cbkO1, .const 32])))
+  (.seq (.call (some (some (.local, cbkNct2), none)) fCct [vv cbkOm, .const 0, vv cbkNm0])
   (.seq (.assign .local cbkNqq (.load .one (vv cbkTq)))
   (guardP cbkNqq 1
-  (.seq (.call (some (some (.local, cbkR), none)) fCtb [vv cbkO1, vv cbkOrr1, vv cbkOpp, vv cbkOn, vv cbkNtb, vv cbkOq, vv cbkNq, vv cbkLv, vv cbkOlw, vv cbkTy0, vv cbkOpp, vv cbkNpp, vv cbkPa, vv cbkNd, vv cbkNm1, vv cbkOs, vv cbkNsl, vv cbkOm1, vv cbkNct, vv cbkNi, vv cbkInd, vv cbkNpc, vv cbkNp1, vv cbkRs1, vv cbkTq, vv cbkOms, vv cbkNcl, vv cbkOrc])
-  (cbkInst C))))))
-  hang)))))))))))))))))
-  hang)))))))
-  hang)))
-  hang))))
-  hang))
-  hang))))))))))))))))))))))))))))))))))
-  hang))))))
-  hang)))
+  (.seq (.call (some (some (.local, cbkR), none)) fCtb [vv cbkO1, vv cbkOpp, vv cbkOn, vv cbkNtb, vv cbkOlw,
+      vv cbkOpp, vv cbkNpp, vv cbkOs, vv cbkNsl, vv cbkOm1, vv cbkNct2, vv cbkNp1, vv cbkRs1, vv cbkTq, vv cbkOms,
+      vv cbkNcl, vv cbkOrc])
+  (cbkInst C))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 structure CBKCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   cnn : CNNCodes C
   cnk : CNKCodes C
   mok : MOKCodes C
   cfa : C.code.lookup fCfa = some (cfaParams.map (fun p => (p, ShapeHOL.one)), cfaBody, .one)
+  ccm : C.code.lookup fCcm = some (ccmParams.map (fun p => (p, ShapeHOL.one)), ccmBody, .one)
+  rtk : C.code.lookup fRtk = some (rtkParams.map (fun p => (p, ShapeHOL.one)), rtkBody, .one)
   fs : C.code.lookup WC.fFs = some ([(WC.fsT, ShapeHOL.one)], WC.fsBody, .one)
   pir : C.code.lookup ExM.fPir = some ([(pFu, .one), (pH, .one)], ExM.pirBody, .one)
   rm : C.code.lookup fRmFill = some (rmParams.map (fun p => (p, ShapeHOL.one)), rmBody C, .one)
@@ -240,30 +214,59 @@ theorem pairsRep_len {H : List (BitVec 64)} {o : Nat} {ps : List (Nat × Nat)} (
 /-- **The twin-run facts** `checkBlock` relies on, each at the twin's states the port's run reaches: the walk's
 context at a well-formed store, the pass after `cbkPre` from a checking state (con-ron's `CheckOK` at a
 well-formed environment related to the index), the tables at a well-formed store. -/
-structure CBKRun (mode : ConLeche.CheckMode) (C : Ctx) (block : List IConstantInfo) (p₀ : BlockShape) (ms0 : MemberShape) (rc : RecShape) : Prop where
+structure CBKRun (mode : ConLeche.CheckMode) (C : Ctx) (block : List IConstantInfo) (p₀ : BlockShape) : Prop where
   bn : ∀ (s0 : LIdx) (ip : Bool) (s s1 : AState) (ctx : NestCtx) (holes : List EIdx), StateOK s → Ext C.St s.store →
     (denoteL s.store.ls s0).isSome = true →
     blockNestCtx { p₀ with resSort := s0, isProp := ip } s = .ok ((ctx, holes), s1) →
     (∃ vs, denoteLs s1.store.lss ctx.lvls = some vs) ∧ ctx.params.length < 2 ^ 56 ∧ holes.length < 2 ^ 56
-  /-- The generated recursor type denotes, along the twin's run from a checking state (`crt_discharge`). -/
+  /-- The generated recursor types denote, along the twin's run from a checking state (`crt_discharge`). -/
   crt : ∀ (env : ConLeche.Env) (s0 : AState) (ms : List MemberShape) (isRec : Bool) (s : AState) (q : BlockPass)
-    (s5 : AState) (Q : List IProjTable) (s6 s3 : AState) (m : TargetMajor) (g0 : ClassGen) (cvRis : List IConstantVal)
-    (s7 : AState) (pre : List EIdx) (s1 s' : AState) (cv : IConstantVal),
+    (s5 : AState) (Q : List IProjTable) (s6 s3 : AState) (g0 : ClassGen) (cvRis : List IConstantVal)
+    (s7 : AState) (pre : List EIdx) (s1 s' : AState) (cvs : List IConstantVal),
     CheckOK false env C.fe s0 → ConLeche.EnvWF env → ConRon.Bridge.Inductives.EnvRel env C.fe s0.store →
     Ext C.St s0.store → cbkPre mode C.fe p₀ s0 = .ok ((ms, isRec), s) →
     checkBlockPass mode C.fe { p₀ with members := ms } isRec s = .ok (q, s5) →
-    blockTables p₀ p₀.members s5 = .ok (some Q, s6) → m ∈ q.cls → rc ∈ q.p.recs →
+    blockTables p₀ p₀.members s5 = .ok (some Q, s6) →
     ctbPre mode q.env1 q.p s6 = .ok ((), s3) →
-    gaPre mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p q.params q.tbl q.rd m block s3 =
+    gaPreL mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p q.params q.tbl q.rd q.cls block s3 =
       .ok ((g0, cvRis), s7) →
     g0.prefixBinders s7 = .ok (some pre, s1) →
-    classRecTyOk mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) { g0 with pre := pre } q.p.k rc rc.cvR 0 s1 =
-      .ok (cv, s') → (denoteE s'.store cv.type).isSome = true
+    classRecTysOk mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) { g0 with pre := pre } q.p.k q.p.recs cvRis
+      q.rd.recCls s1 = .ok (cvs, s') → ∀ cv ∈ cvs, (denoteE s'.store cv.type).isSome = true
   tables : ∀ (s : AState) (Q : List IProjTable) (s' : AState), StateOK s → Ext C.St s.store →
     blockTables p₀ p₀.members s = .ok (some Q, s') → ∀ t ∈ Q, NewTblDen t s'.store ∧
       (∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
         ∀ j (hj : j < t.levelParams.length), denoteN s'.store.ns t.levelParams[j] = some (ks[j]'(by rw [hkl]; exact hj))) ∧
       t.levelParams.length < 2 ^ 59 ∧ t.numParams < 2 ^ 62 ∧ t.numFields < 2 ^ 63 ∧ t.bodies.size < 2 ^ 58
+
+/-- What `checkBlock` needs of one member. -/
+def CBKMember (C : Ctx) (nP : Nat) (ms : MemberShape) : Prop :=
+  ms.cvT.levelParams.length < 2 ^ 58 ∧ ms.nIdx < 2 ^ 56 ∧ ms.ctors.length < 2 ^ 58 ∧
+  (∀ c ∈ ms.ctors, nP + c.2 < 2 ^ 56) ∧
+  (∃ ks : List ConLeche.Name, ∃ hkl : ks.length = ms.cvT.levelParams.length,
+    ∀ j (hj : j < ms.cvT.levelParams.length), denoteN C.St.ns ms.cvT.levelParams[j] = some (ks[j]'(by omega))) ∧
+  CVDen ms.declared C.St ∧ ∀ c ∈ ms.ctors, CVDen c.1 C.St ∧ SumCtorOK C nP c
+
+/-- What `checkBlock` needs of one recursor record. -/
+def CBKRec (C : Ctx) (rc : RecShape) : Prop :=
+  rc.mI < 2 ^ 56 ∧ rc.rP < 2 ^ 61 ∧ rc.rules.length < 2 ^ 58 ∧ rc.cvR.levelParams.length < 2 ^ 59 ∧
+  (∃ kr : List ConLeche.Name, ∃ hkr : kr.length = rc.cvR.levelParams.length,
+    ∀ j (hj : j < rc.cvR.levelParams.length), denoteN C.St.ns rc.cvR.levelParams[j] = some (kr[j]'(by omega))) ∧
+  CVDen rc.cvR C.St
+
+/-- The facts `cbk_spec` takes of a block. -/
+structure CBKFacts (mode : ConLeche.CheckMode) (C : Ctx) (block : List IConstantInfo) (p₀ : BlockShape) : Prop where
+  sp : SplitOK p₀ block
+  nP : p₀.nP < 2 ^ 55
+  rl : p₀.recs.length < 2 ^ 58
+  lps : ∀ ms ∈ p₀.members, p₀.lps = ms.cvT.levelParams
+  mem : ∀ ms ∈ p₀.members, CBKMember C p₀.nP ms
+  recs : ∀ rc ∈ p₀.recs, CBKRec C rc
+  run : CBKRun mode C block p₀
+
+theorem numCtorsOf_flat : ∀ ms : List MemberShape, numCtorsOf ms = (flatCtors ms).length
+  | [] => rfl
+  | m :: ms => by simp [numCtorsOf, flatCtors_cons, numCtorsOf_flat ms]
 
 section
 variable {σ : Type}
@@ -273,7 +276,7 @@ theorem cbk_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C cbkLocals cbkParams vals (by decide) (by decide)
 
 set_option maxHeartbeats 64000000 in
-/-- **`checkBlock`**: one member, one recursor at it, unnested. -/
+/-- **`checkBlock`** of an unnested block: any member and recursor count. -/
 theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hs : C.side = false) (hpl : C.saved = none) (hc : CBKCodes mode C) (hf : ConPanqueque.Front.FrontOK C)
     (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
@@ -281,74 +284,69 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (lu lv : ConLeche.Level), denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C' H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
         (fun o w s' st => LLeq.PostOB (ctxH C' H) o w s' st))
-    (block : List IConstantInfo) (p₀ : BlockShape) (ms0 : MemberShape) (hms : p₀.members = [ms0]) (rc : RecShape)
-    (hrecs : p₀.recs = [rc]) (hsp : SplitOK p₀ block) (osh : Nat) (hsh : ShapeRep C C.H osh p₀)
-    (hnP : p₀.nP < 2 ^ 55) (hlp : ms0.cvT.levelParams.length < 2 ^ 58) (hni : ms0.nIdx < 2 ^ 56)
-    (hcl : ms0.ctors.length < 2 ^ 58) (hnf : ∀ c ∈ ms0.ctors, p₀.nP + c.2 < 2 ^ 56)
-    (hmI : rc.mI < 2 ^ 56) (hrP : rc.rP < 2 ^ 61) (hrl : rc.rules.length < 2 ^ 58)
-    (hrlp : rc.cvR.levelParams.length < 2 ^ 59)
-    (ks : List ConLeche.Name) (hkl : ks.length = ms0.cvT.levelParams.length)
-    (hks : ∀ j (hj : j < ms0.cvT.levelParams.length), denoteN C.St.ns ms0.cvT.levelParams[j] = some (ks[j]'(by omega)))
-    (kr : List ConLeche.Name) (hkr : kr.length = rc.cvR.levelParams.length)
-    (hkrs : ∀ j (hj : j < rc.cvR.levelParams.length), denoteN C.St.ns rc.cvR.levelParams[j] = some (kr[j]'(by omega)))
-    (hdd : CVDen ms0.declared C.St) (hcs : ∀ c ∈ ms0.ctors, CVDen c.1 C.St ∧ SumCtorOK C p₀.nP c)
-    (hrd : CVDen rc.cvR C.St) (hrun : CBKRun mode C block p₀ ms0 rc) (s : AState)
+    (block : List IConstantInfo) (p₀ : BlockShape) (osh : Nat) (hsh : ShapeRep C C.H osh p₀)
+    (hfa : CBKFacts mode C block p₀) (s : AState)
     (hck : ∃ env, CheckOK false env C.fe s ∧ ConLeche.EnvWF env ∧
       ConRon.Bridge.Inductives.EnvRel env C.fe s.store) :
     SpecR (σ := σ) (Pre C s (cbkParams.zip [cellA C osh])) (cbkBody C) s (checkBlock mode C.fe block p₀) (PostBlk C) := by
   refine specR_prologue (postBlk_locals C) (cbk_none C _) ?_
+  obtain ⟨hsp, hnP, hrl58, hlpsA, hmemA, hrecA, hrun⟩ := hfa
   refine specR_atEntry fun t00 ht00 => ?_
   have hx00 : Ext C.St s.store := ht00.sr.floor
   obtain ⟨env, hck0, henv0, hrel0⟩ := hck
   simp only [checkBlock]
   obtain ⟨⟨om, hom, hM⟩, ⟨orl, horl, hR⟩, hnP0, hel0, hrs0, hlg0, hip0⟩ := hsh
-  have hM0 := hM
-  obtain ⟨hml0, hmp⟩ := hM0
-  obtain ⟨omr, homr, hmr⟩ := hmp 0 (by simp [hms])
-  simp only [hms, List.getElem_cons_zero] at hmr hml0
-  have hmr0 := hmr
-  obtain ⟨⟨oc, hoc, hcv⟩, ⟨od, hod, hcvd⟩, hni0, ⟨oct, hoct, hctr⟩⟩ := hmr0
-  have hR0 := hR
-  obtain ⟨hrl0, hrp⟩ := hR0
-  obtain ⟨orr, horr, hrr⟩ := hrp 0 (by simp [hrecs])
-  simp only [hrecs, List.getElem_cons_zero] at hrr hrl0
   refine UD.specR_heapLoadI' (C := C) cbkOm _ osh _ hom (by decide) (by simp +decide [sev, Env.get, cbkParams, ctxEnv]) ?_
-  refine UD.specR_heapLoadI' (C := C) cbkNm0 (vv cbkOm) om _ hml0 (by decide) (by simp [sev, Env.get_cons]) ?_
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-    (fun _ => ?_) (fun h => absurd h (by decide))
-  refine UD.specR_heapLoadI' (C := C) cbkOmr _ (om + 1 + 0) _ homr (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C om) ?_
-  refine UD.specR_heapLoadI' (C := C) cbkOct _ (omr + 3) _ hoct (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C omr 3) ?_
-  refine UD.specR_heapLoadI' (C := C) cbkNct (vv cbkOct) oct _ hctr.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+  refine UD.specR_heapLoadI' (C := C) cbkNm0 (vv cbkOm) om _ hM.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+  refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN0 => ?_)
+  have hml61 : p₀.members.length < 2 ^ 61 := by
+    have hlay := hok.heapLay
+    have : C.H.length ≤ C.HN := hHN0
+    rcases Nat.eq_zero_or_pos p₀.members.length with h0 | hpos
+    · omega
+    · obtain ⟨oi, h1', -⟩ := hM.2 (p₀.members.length - 1) (by omega)
+      have := (List.getElem?_eq_some_iff.mp h1').1; omega
+  refine specR_guardI cbkNm0 p₀.members.length 55 (by decide) (by simp [Env.get_cons]) (by omega) (fun hml55 => ?_)
+  rcases hmm : p₀.members with _ | ⟨ms0, mrest⟩
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hmm])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  have hne : p₀.members ≠ [] := by rw [hmm]; simp
+  rw [← hmm]
+  have hpos0 : 0 < p₀.members.length := by rw [hmm]; simp
+  refine specR_ifI _ 0 (by
+      simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+      intro h; have := congrArg BitVec.toNat h; simp at this; omega)
+    (fun h => absurd rfl h) (fun _ => ?_)
   refine UD.specR_heapLoadI' (C := C) cbkOrl _ (osh + 1) _ horl (by decide)
     (by simp +decide [sev, Env.get_cons, Env.get, cbkParams, ctxEnv]; exact cellA_add8 C osh) ?_
-  refine UD.specR_heapLoadI' (C := C) cbkNrl (vv cbkOrl) orl _ hrl0 (by decide) (by simp [sev, Env.get_cons]) ?_
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-    (fun _ => ?_) (fun h => absurd h (by decide))
-  refine UD.specR_heapLoadI' (C := C) cbkOrr _ (orl + 1 + 0) _ horr (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C orl) ?_
-  have hcl0 : ∀ m ∈ p₀.members, m.ctors.length < 2 ^ 58 := fun m hm => by
-    simp only [hms, List.mem_singleton] at hm; subst hm; exact hcl
+  refine UD.specR_heapLoadI' (C := C) cbkNrl (vv cbkOrl) orl _ hR.1 (by decide) (by simp [sev, Env.get_cons]) ?_
+  rcases hrr0 : p₀.recs with _ | ⟨rc0, rrest⟩
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hrr0])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  rw [← hrr0]
+  have hrrl : p₀.recs.length < 2 ^ 58 := hrl58
+  have hposr : 0 < p₀.recs.length := by rw [hrr0]; simp
+  refine specR_ifI _ 0 (by
+      simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+      intro h; have := congrArg BitVec.toNat h; simp at this; omega)
+    (fun h => absurd rfl h) (fun _ => ?_)
+  have hcl0 : ∀ m ∈ p₀.members, m.ctors.length < 2 ^ 58 := fun m hm => (hmemA m hm).2.2.1
   refine specR_congr (m' := (pure (nameNodup ((flatCtors p₀.members).map (·.1.name)) &&
       nameNodup (p₀.members.map (·.cvT.name))) : AM Bool) >>= fun b =>
       if (!b) = true then fail (CheckError.invalid "direct rec: duplicate constructor") else _)
     (by rw [pure_bind, Bool.not_and]; rfl) ?_
   refine specR_callNIH (C := C) cbkX fCnk cnkParams [vv cbkOm, vv cbkNm0] (cnkBody C)
-    [cellA C om, BitVec.ofNat 64 1] (by decide) rfl (by decide) hc.cnk.self
+    [cellA C om, BitVec.ofNat 64 p₀.members.length] (by decide) rfl (by decide) hc.cnk.self
     ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
     (fun a w s' st => (pure (nameNodup ((flatCtors p₀.members).map (·.1.name)) &&
       nameNodup (p₀.members.map (·.cvT.name))) : AM Bool) s = .ok (a, s') ∧ PostB C a w s' st)
     (fun r w s' _ => r = (nameNodup ((flatCtors p₀.members).map (·.1.name)) &&
       nameNodup (p₀.members.map (·.cvT.name))) ∧ s' = s ∧ w = boolW r)
-    (fun r w s' st ⟨hrun, H', hp', hw, hsr⟩ => by
-      obtain ⟨e1, e2⟩ := AM.pure_ok hrun
+    (fun r w s' st ⟨hrun', H', hp', hw, hsr⟩ => by
+      obtain ⟨e1, e2⟩ := AM.pure_ok hrun'
       exact ⟨H', hp', ⟨e1, e2, hw⟩, hsr⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu cnkParams _ rfl hlk)
-      (by
-        have h := cnk_spec (σ := σ) C hok hc.cnk p₀.members om hM (by simp [hms]) hcl0 C.H (List.prefix_refl _) s
-        simp only [hms, List.length_singleton] at h ⊢
-        exact h)))
+      (cnk_spec (σ := σ) C hok hc.cnk p₀.members om hM (by omega) hcl0 C.H (List.prefix_refl _) s)))
     (fun b w s1 H1 hp1 ⟨eb, es1, hw⟩ => ?_)
   subst hw es1
   have hp1' : C.H <+: H1 := hp1
@@ -357,44 +355,42 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (fun _ => specR_hangI) (fun h => absurd h (by decide))
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, boolW])
     (fun h => absurd rfl h) (fun _ => ?_)
-  have hnd : (ms0.ctors.map (·.1.name)).Nodup := by
+  have hnd : ((p₀.members.map (·.ctors)).flatten.map (·.1.name)).Nodup := by
     have h1 : nameNodup ((flatCtors p₀.members).map (·.1.name)) = true := by
       rw [eb] at hb; exact (Bool.and_eq_true _ _ ▸ hb).1
-    rw [hms, flatCtors_cons] at h1
-    simpa [flatCtors] using nameNodup_nodup h1
+    exact nameNodup_nodup h1
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
   have hok1 := ctxOK_H hok H1
   simp only [pinBoolTrue, pinBoolFalse, bind_assoc]
   refine specR_pinAtI hok1 PIN_BOOL_TRUE (by decide) cbkBt (by decide) ?_
   refine specR_pinAtI hok1 PIN_BOOL_FALSE (by decide) cbkBf (by decide) ?_
   refine specR_callPure (C := ctxH C H1) cbkX fMok mokParams [vv cbkOm, .const 0, vv cbkNm0, vv cbkBt, vv cbkBf]
-    (mokBody C) [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 [ms0].length,
+    (mokBody C) [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 p₀.members.length,
       Enc.idxW ((ctxH C H1).pins.names[PIN_BOOL_TRUE]'(by rw [hok1.pinsRel.1]; decide)),
       Enc.idxW ((ctxH C H1).pins.names[PIN_BOOL_FALSE]'(by rw [hok1.pinsRel.1]; decide))] () (by decide) rfl
     (by decide) (by ctx_tr hc.mok.self)
     ⟨by simp +decide [sev, Env.get_cons], by simp [sev], by simp +decide [sev, Env.get_cons],
       by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
     (PostKF (ctxH C H1) s1 (MembersOk (ctxH C H1).fe ((ctxH C H1).pins.names[PIN_BOOL_TRUE]'(by rw [hok1.pinsRel.1]; decide))
-      ((ctxH C H1).pins.names[PIN_BOOL_FALSE]'(by rw [hok1.pinsRel.1]; decide)) ([ms0].drop 0)))
+      ((ctxH C H1).pins.names[PIN_BOOL_FALSE]'(by rw [hok1.pinsRel.1]; decide)) (p₀.members.drop 0)))
     (fun _ _ _ H' => H' = H1 ∧ MembersOk C.fe ((ctxH C H1).pins.names[PIN_BOOL_TRUE]'(by rw [hok1.pinsRel.1]; decide))
       ((ctxH C H1).pins.names[PIN_BOOL_FALSE]'(by rw [hok1.pinsRel.1]; decide)) p₀.members)
-    (fun a w s' st ⟨_, hP, hsr⟩ => ⟨H1, List.prefix_refl _, ⟨rfl, by rw [hms]; exact hP⟩, hsr⟩)
+    (fun a w s' st ⟨_, hP, hsr⟩ => ⟨H1, List.prefix_refl _, ⟨rfl, by simp only [List.drop_zero] at hP; exact hP⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mokParams _ rfl hlk)
-      (mok_spec (ctxH C H1) hok1 (by ctx_tr hc.mok) [ms0] om (by rw [← hms]; exact ptrsRep_mono hp1' (fun _ _ h => memberRep_mono hp1' h) hM)
-        (by simp) _ _ _ 0 s1 rfl (Nat.zero_le _)))
+      (mok_spec (ctxH C H1) hok1 (by ctx_tr hc.mok) p₀.members om (ptrsRep_mono hp1' (fun _ _ h => memberRep_mono hp1' h) hM)
+        (by omega) _ _ _ 0 s1 rfl (Nat.zero_le _)))
     (fun w H1' hpH ⟨eH, hmok⟩ => ?_)
   subst H1'
   rw [membersOk_contains hmok]
   simp only [Bool.false_eq_true, ↓reduceIte]
-  have hfresh : C.fe.find? ms0.declared.name = none := (hmok ms0 (by simp [hms])).2.2
-  simp only [hms]
+  have hfresh : ∀ ms ∈ p₀.members, C.fe.find? ms.declared.name = none := fun ms hm => (hmok ms hm).2.2
   have hrm := rm_spec (σ := σ) mode C.fe p₀.nP C hok hpl hc.fs hc.pir hc.rm p₀.members om hM _ 0 H1 s1 rfl (by omega) hp1'
-  simp only [hms, List.drop_zero, List.length_singleton] at hrm
+  simp only [List.drop_zero] at hrm
   refine specR_callNIH (C := ctxH C H1) cbkX fRmFill rmParams [vv cbkOm, .const 0, vv cbkNm0] (rmBody C)
-    [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 1] (by decide) rfl (by decide) (by ctx_tr hc.rm)
+    [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 p₀.members.length] (by decide) rfl (by decide) (by ctx_tr hc.rm)
     ⟨by simp +decide [sev, Env.get_cons], by simp [sev], by simp +decide [sev, Env.get_cons], trivial⟩
-    (fun r _ s' st => reduceMembers mode C.fe p₀.nP [ms0] s1 = .ok (r, s') ∧ r = [ms0] ∧ ∃ H', H1 <+: H' ∧ SR (ctxH C H') s' st)
-    (fun r _ s' _ => reduceMembers mode C.fe p₀.nP [ms0] s1 = .ok (r, s') ∧ r = [ms0])
+    (fun r _ s' st => reduceMembers mode C.fe p₀.nP p₀.members s1 = .ok (r, s') ∧ r = p₀.members ∧ ∃ H', H1 <+: H' ∧ SR (ctxH C H') s' st)
+    (fun r _ s' _ => reduceMembers mode C.fe p₀.nP p₀.members s1 = .ok (r, s') ∧ r = p₀.members)
     (fun r w s' st ⟨hrr, hr, H', hp', hsr⟩ => ⟨H', hp', ⟨hrr, hr⟩, hsr⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu rmParams _ rfl hlk)
       hrm))
@@ -405,9 +401,8 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine specR_flushTopI hok2 hpl false flushCaches rfl (by decide) ?_
   generalize hsF : flushedS false s2 = s3
   have hbi := bi_spec (σ := σ) C hok hc.bi hc.nm p₀ om hM H2 (hp1'.trans hp2') s3
-  simp only [hms, List.length_singleton] at hbi
   refine specR_callNIH (C := ctxH C H2) cbkIr fBlockIsRec biParams [vv cbkOm, vv cbkNm0] (biBody C)
-    [cellA C om, BitVec.ofNat 64 1] (by decide) rfl (by decide) (by ctx_tr hc.biS)
+    [cellA C om, BitVec.ofNat 64 p₀.members.length] (by decide) rfl (by decide) (by ctx_tr hc.biS)
     ⟨by simp +decide [sev, Env.get_cons, Env.kill], by simp +decide [sev, Env.get_cons, Env.kill], trivial⟩
     (fun r w s' st => blockIsRec p₀ s3 = .ok (r, s') ∧ PostB (ctxH C H2) r w s' st)
     (fun r w s' _ => blockIsRec p₀ s3 = .ok (r, s') ∧ w = boolW r)
@@ -418,10 +413,10 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   subst hw
   have hpre : cbkPre mode C.fe p₀ s1 = .ok ((p₀.members, isRec), s4) := by
     unfold cbkPre
-    rw [hms, am_bind_run hrmr, am_bind_run (show flushCaches s2 = .ok ((), s3) by rw [← hsF]; rfl), am_bind_run hbir]
+    rw [am_bind_run hrmr, am_bind_run (show flushCaches s2 = .ok ((), s3) by rw [← hsF]; rfl), am_bind_run hbir]
     rfl
   have hp4' : H2 <+: H4 := hp4
-  rw [show ({ p₀ with members := [ms0] } : BlockShape) = p₀ by rw [← hms]]
+  rw [show ({ p₀ with members := p₀.members } : BlockShape) = p₀ from rfl]
   have hp14 : C.H <+: H4 := hp1'.trans (hp2'.trans hp4')
   have hok4 := ctxOK_H hok H4
   refine specR_atEntry fun t4 ht4 => ?_
@@ -444,12 +439,12 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         q.kinds = nestOutKinds outs ∧ H[ocp + 1]? = some (cellA C on) ∧ PRep C H on (NfRep C) q.tbl))
     (fun a w s' st ⟨hrun', EH, envM, H, o, h1, h2, h3, h4, h5⟩ => ⟨_, ⟨hrun', EH, envM, H, o, rfl, h1, h2, h3, h5⟩, h4⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu cpsParams _ rfl hlk)
-      (cps_spec mode ra (ctxH C H4) hok4 hs hpl (by ctx_tr hc.cps) hg hF hL heqS p₀ (by simp [hms]) osh hsh4 isRec
-        hnP (by simp [hms]) (by simp [hrecs])
+      (cps_spec mode ra (ctxH C H4) hok4 hs hpl (by ctx_tr hc.cps) hg hF hL heqS p₀ hne osh hsh4 isRec
+        hnP hml55 (by omega)
         (fun ms hm => by
-          simp only [hms, List.mem_singleton] at hm; subst hm
-          exact ⟨by omega, hni, hcl, ⟨ks, hkl, hks⟩, hdd, hfresh, hcs⟩)
-        (fun r hr => by simp only [hrecs, List.mem_singleton] at hr; subst hr; exact ⟨hmI, hrP⟩) hrun.bn s4)))
+          obtain ⟨a1, a2, a3, -, a5, a6, a7⟩ := hmemA ms hm
+          exact ⟨by omega, a2, a3, a5, a6, hfresh ms hm, a7⟩)
+        (fun r hr => ⟨(hrecA r hr).1, (hrecA r hr).2.1⟩) hrun.bn s4)))
     (fun q w s5 C5 ⟨hqrun, EH5, envM5, H5, o, eC, hpE5, hp5, hok5, hg5, hF5, hL5, hf5, ew, ⟨o1, ho1, hsh1⟩,
       ⟨s0, ip, hqp, l0, hl0⟩, ⟨ob, opp, hob, hopp, hppb⟩, ⟨ocb, ord, oms, hocb, hord, hcrd, homs, htm⟩,
       ⟨ocp, oo, on, outs, hocp, hoo, houts, hkinds, hon, htbl⟩⟩ => ?_)
@@ -458,10 +453,13 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN5 => ?_)
   have hH5 : H5.length < 2 ^ 61 := by
     have := hok.heapLay; have h' : H5.length ≤ C.HN := hHN5; omega
+  have hqpm : q.p.members = p₀.members := by rw [hqp]
+  have hqpr : q.p.recs = p₀.recs := by rw [hqp]
   have hrd5 := checkBlockPass_rd hqrun
-  rw [hqp] at hrd5
-  have hrdB := hrd5 rc (by simp [hrecs])
-  have hrcB : ∀ c ∈ q.rd.recCls, c < 2 ^ 63 := fun c hc => by have := hrdB.1 c hc; omega
+  have hrc0m : rc0 ∈ q.p.recs := by rw [hqpr, hrr0]; exact List.mem_cons_self
+  have hrdB := hrd5 rc0 (by rw [hqpr, hrr0]; rfl)
+  have hrP0 := (hrecA rc0 (by rw [hrr0]; exact List.mem_cons_self)).2.1
+  have hrcB : ∀ c ∈ q.rd.recCls, c < 2 ^ 63 := fun c hc' => by have := hrdB.1 c hc'; omega
   have hcb : ∀ sl ∈ q.rd.slots, ∀ c C' ihs, sl = .minor c C' ihs → c < 2 ^ 63 ∧ ihs.length < 2 ^ 63 := by
     intro sl hsl c C' ihs hm
     refine ⟨by have := hrdB.2 sl hsl c C' ihs hm; omega, ?_⟩
@@ -480,17 +478,16 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   have hpC5 : C.H <+: H5 := hp14.trans hp5'
   set C5 := ctxNew (ctxH C H4) q.env1 EH5 envM5 H5 with hC5
   refine specR_callPure (C := C5) cbkX fCfa cfaParams [vv cbkOm, .const 0, vv cbkNm0] cfaBody
-    [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 [ms0].length] () (by decide) rfl (by decide)
+    [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 p₀.members.length] () (by decide) rfl (by decide)
     (by ctx_tr hc.cfa)
     ⟨by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv], by simp [sev],
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv], trivial⟩
-    (PostKF C5 s5 (∀ m ∈ [ms0].drop 0, ∀ c ∈ m.ctors, C5.fe.find? c.1.name = none))
-    (fun _ _ _ H' => H' = H5 ∧ ∀ c ∈ ms0.ctors, q.env1.find? c.1.name = none)
-    (fun a w s' st ⟨_, hP, hsr⟩ => ⟨H5, List.prefix_refl _, ⟨rfl, fun c hc' => hP ms0 (by simp) c hc'⟩, hsr⟩)
+    (PostKF C5 s5 (∀ m ∈ p₀.members.drop 0, ∀ c ∈ m.ctors, C5.fe.find? c.1.name = none))
+    (fun _ _ _ H' => H' = H5 ∧ ∀ m ∈ p₀.members, ∀ c ∈ m.ctors, q.env1.find? c.1.name = none)
+    (fun a w s' st ⟨_, hP, hsr⟩ => ⟨H5, List.prefix_refl _, ⟨rfl, by simp only [List.drop_zero] at hP; exact hP⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cfaParams _ rfl hlk)
-      (cfa_spec C5 hok5 ⟨by ctx_tr hc.cfh, by ctx_tr hc.cfa⟩ [ms0] om
-        (by rw [← hms]; exact ptrsRep_mono hpC5 (fun _ _ h => memberRep_mono hpC5 h) hM) (by simp)
-        (fun m hm => by simp only [List.mem_singleton] at hm; subst hm; exact hcl) _ 0 s5 rfl (Nat.zero_le _)))
+      (cfa_spec C5 hok5 ⟨by ctx_tr hc.cfh, by ctx_tr hc.cfa⟩ p₀.members om
+        (ptrsRep_mono hpC5 (fun _ _ h => memberRep_mono hpC5 h) hM) (by omega) hcl0 _ 0 s5 rfl (Nat.zero_le _)))
     (fun w H' _ ⟨eH, hcnew⟩ => ?_)
   subst H'
   refine specR_atEntry fun t5 ht5 => ?_
@@ -501,20 +498,19 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine UD.specR_heapLoadI' (C := C5') cbkNp _ (osh + 2) _ (ConPanqueque.T.Decl.get_prefix hnP0.1 hpC5) (by decide)
     (by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv]; exact cellA_add_ofNat C osh 2) ?_
   have hbt := bta_spec (σ := σ) ra C5' hok5' ⟨by ctx_tr hc.bt, by ctx_tr hc.bta⟩ p₀ om
-    (ptrsRep_mono hpC5 (fun _ _ h => memberRep_mono hpC5 h) hM) (by rw [hms]; simp) (by omega)
-    (fun ms hm => by rw [hms, List.mem_singleton] at hm; subst hm; simp [BlockShape.lps, hms])
-    (fun ms hm => by rw [hms, List.mem_singleton] at hm; subst hm; omega)
-    (fun ms hm => by rw [hms, List.mem_singleton] at hm; subst hm; exact fun c hc' => by have := hnf c hc'; omega)
-    (fun ms hm => by rw [hms, List.mem_singleton] at hm; subst hm; omega) _ 0 C5'.H s5 rfl (Nat.zero_le _)
+    (ptrsRep_mono hpC5 (fun _ _ h => memberRep_mono hpC5 h) hM) (by omega) (by omega) hlpsA
+    (fun ms hm => by have := (hmemA ms hm).2.1; omega)
+    (fun ms hm => fun c hc' => by have := (hmemA ms hm).2.2.2.1 c hc'; omega)
+    (fun ms hm => by have := (hmemA ms hm).2.2.1; omega) _ 0 C5'.H s5 rfl (Nat.zero_le _)
     (List.prefix_refl _)
-  rw [List.drop_zero, show blockTables p₀ p₀.members = blockTables p₀ [ms0] by rw [hms]] at hbt
+  rw [List.drop_zero] at hbt
   refine specR_callNIH (C := C5') cbkTq fBta btaParams [vv cbkOm, .const 0, vv cbkNm0, vv cbkNp] (btaBody C)
     [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 p₀.members.length, BitVec.ofNat 64 p₀.nP] (by decide) rfl
     (by decide) (by ctx_tr hc.bta)
     ⟨by simp +decide [sev, Env.get_cons, Env.kill] <;> rfl, by simp +decide [sev, Env.get_cons, Env.kill],
-      by simp +decide [sev, Env.get_cons, Env.kill, hms] <;> rfl, by simp +decide [sev, Env.get_cons, Env.kill], trivial⟩
-    (fun a w s' st => blockTables p₀ [ms0] s5 = .ok (a, s') ∧ PostBTb C5' a w s' st)
-    (fun o w s' H' => blockTables p₀ [ms0] s5 = .ok (o, s') ∧ ∃ Q ob, o = some Q ∧ w = cellA C ob ∧
+      by simp +decide [sev, Env.get_cons, Env.kill] <;> rfl, by simp +decide [sev, Env.get_cons, Env.kill], trivial⟩
+    (fun a w s' st => blockTables p₀ p₀.members s5 = .ok (a, s') ∧ PostBTb C5' a w s' st)
+    (fun o w s' H' => blockTables p₀ p₀.members s5 = .ok (o, s') ∧ ∃ Q ob, o = some Q ∧ w = cellA C ob ∧
       PRep C H' ob (fun H o t => TblVRep C H o t) Q)
     (fun a w s' st ⟨hr, Q, H', ob, h1, h2, h3, h4, h5⟩ => ⟨H', h2, ⟨hr, Q, ob, h1, h3, h4⟩, h5⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu btaParams _ rfl hlk) hbt))
@@ -530,22 +526,15 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   set C6 := ctxSt (ctxH C5' H6) s6.store with hC6
   have hok6 : CtxOK C6 := ctxOK_St (ctxOK_H hok5' H6) _
   have hx6 : Ext C.St s6.store := hx5.trans hx56
-  have htab := hrun.tables s5 Q s6 ⟨ht5.sr.twf⟩ hx5 (by rw [hms]; exact hbrun)
-  have hqpm : q.p.members = [ms0] := by rw [hqp]; exact hms
-  have hmc : ∀ m ∈ q.cls, m.member = some 0 → m.ctors = ms0.ctors := fun m hm h0 => by
-    obtain ⟨ms, hms', he⟩ := checkBlockPass_cls hqrun m hm 0 h0
-    rw [hqpm] at hms'
-    simp only [List.getElem?_cons_zero, Option.some.injEq] at hms'
-    rw [he, hms']
-  have hqpr : q.p.recs = [rc] := by rw [hqp]; exact hrecs
+  have htab := hrun.tables s5 Q s6 ⟨ht5.sr.twf⟩ hx5 hbrun
   have hsh6 := shapeRep_mono hp6' hsh1
   obtain ⟨⟨om1, hom1, hM1⟩, ⟨or1, hor1, hR1⟩, hnP1, hel1, hrs1, hlg1, hip1⟩ := hsh6
-  obtain ⟨omr1, homr1, hmr1⟩ := hM1.2 0 (by simp [hqpm])
-  simp only [hqpm, List.getElem_cons_zero] at hmr1
+  obtain ⟨omr1, homr1, hmr1⟩ := hM1.2 0 (by rw [hqpm, hmm]; simp)
+  have hm0 : q.p.members[0]'(by rw [hqpm, hmm]; simp) = ms0 := by simp [hqpm, hmm]
+  rw [hm0] at hmr1
   obtain ⟨⟨oc1, hoc1, hcv1⟩, -, -, -⟩ := hmr1
   obtain ⟨wl1, hwl1, olp1, hwo1, hlpb1⟩ := hcv1.2.1
-  obtain ⟨orr1, horr1, hrr1⟩ := hR1.2 0 (by simp [hqpr])
-  simp only [hqpr, List.getElem_cons_zero] at hrr1
+  have hlpq : q.p.lps = ms0.cvT.levelParams := by rw [hqp]; simp [BlockShape.lps, hmm]
   refine UD.specR_heapLoadI' (C := C6) cbkO1 (vv cbkQ) o _ (ConPanqueque.T.Decl.get_prefix ho1 hp6') (by decide)
     (by simp +decide [sev, Env.get_cons, Env.kill] <;> rfl) ?_
   refine UD.specR_heapLoadI' (C := C6) cbkOm1 (vv cbkO1) o1 _ hom1 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
@@ -555,13 +544,8 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine UD.specR_heapLoadI' (C := C6) cbkOlw _ (oc1 + 1) _ hwl1 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oc1) ?_
   rw [hwo1]
-  refine UD.specR_heapLoadI' (C := C6) cbkTy0 _ (oc1 + 2) _ hcv1.2.2 (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oc1 2) ?_
-  refine UD.specR_heapLoadI' (C := C6) cbkNm1 (vv cbkOc1) oc1 _ hcv1.1 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
   refine UD.specR_heapLoadI' (C := C6) cbkOr1 _ (o1 + 1) _ hor1 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C o1) ?_
-  refine UD.specR_heapLoadI' (C := C6) cbkOrr1 _ (or1 + 1 + 0) _ horr1 (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C or1) ?_
   refine UD.specR_heapLoadI' (C := C6) cbkOb _ (o + 1) _ (ConPanqueque.T.Decl.get_prefix hob hp6') (by decide)
     (by simp +decide [sev, Env.get_cons, Env.kill]; exact cellA_add8 C o) ?_
   refine UD.specR_heapLoadI' (C := C6) cbkOpp (vv cbkOb) ob _ (ConPanqueque.T.Decl.get_prefix hopp hp6') (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
@@ -585,140 +569,25 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine specR_guardI cbkNsl q.rd.slots.length 56 (by decide) (by simp [Env.get_cons]) (by omega) (fun hsl => ?_)
   refine UD.specR_heapLoadI' (C := C6) cbkOrc _ (ord + 1) _ horc (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ord) ?_
-  have hnrc : H6[orc]? = some (BitVec.ofNat 64 q.rd.recCls.length) := by simpa using hrcb.1
-  refine UD.specR_heapLoadI' (C := C6) cbkNrc (vv cbkOrc) orc _ hnrc (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
-  have hbrc := blkAt_len hok6 hHN hrcb
-  simp only [List.length_map] at hbrc
-  by_cases hrc1 : q.rd.recCls.length = 1
-  swap
-  · refine specR_ifI _ 0 (by
-      simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-      intro h; apply hrc1
-      have := congrArg BitVec.toNat h
-      simp only [BitVec.toNat_ofNat] at this
-      rw [Nat.mod_eq_of_lt (by omega)] at this
-      simpa using this) (fun h => absurd rfl h) (fun _ => specR_hangI)
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hrc1])
-    (fun _ => ?_) (fun h => absurd h (by decide))
-  have hrc0w := hrcb.2 0 (by simp [hrc1])
-  simp only [List.getElem_map] at hrc0w
-  refine UD.specR_heapLoadI' (C := C6) cbkRc0 _ (orc + 1 + 0) _ hrc0w (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C orc) ?_
-  have hrc0b : q.rd.recCls[0]'(by omega) < 2 ^ 63 := hrcB _ (List.getElem_mem _)
-  by_cases h0 : q.rd.recCls[0]'(by omega) = 0
-  swap
-  · refine specR_ifI _ 0 (by
-      simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-      intro h; apply h0
-      have := congrArg BitVec.toNat h
-      simp only [BitVec.toNat_ofNat] at this
-      rw [Nat.mod_eq_of_lt (by omega)] at this
-      simpa using this) (fun h => absurd rfl h) (fun _ => specR_hangI)
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h0])
-    (fun _ => ?_) (fun h => absurd h (by decide))
-  have hrc0 : q.rd.recCls = [0] := by
-    apply List.ext_getElem (by simp [hrc1])
-    intro i h1 h2
-    have : i = 0 := by simp at h2; omega
-    subst this; simpa using h0
-  by_cases hsl0 : q.rd.slots.length = 0
-  · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hsl0])
-      (fun _ => specR_hangI) (fun h => absurd h (by decide))
-  refine specR_ifI _ 0 (by
-      simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-      intro h; apply hsl0
-      have := congrArg BitVec.toNat h
-      simp only [BitVec.toNat_ofNat] at this
-      rw [Nat.mod_eq_of_lt (by omega)] at this
-      simpa using this) (fun h => absurd rfl h) (fun _ => ?_)
-  have hsp0 := hspb.2 0 (by simp [hspl]; omega)
-  simp only [List.getElem_map] at hsp0
-  refine UD.specR_heapLoadI' (C := C6) cbkS0p _ (os + 1 + 0) _ hsp0 (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C os) ?_
-  obtain ⟨op0, hop0, hsrep⟩ := hspr 0 (by omega)
-  have hop0' : sps[0]'(by omega) = op0 := by simpa [List.getElem?_eq_getElem (show 0 < sps.length by omega)] using hop0
-  rw [hop0'] at hsp0 ⊢
-  rcases hsle : q.rd.slots[0]'(by omega) with k0 | ⟨cm, cn, ihs⟩
-  swap
-  · rw [hsle] at hsrep
-    refine UD.specR_heapLoadI' (C := C6) cbkTag (vv cbkS0p) op0 _ hsrep.1 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
-    exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun h => absurd rfl h) (fun _ => specR_hangI)
-  rw [hsle] at hsrep
-  refine UD.specR_heapLoadI' (C := C6) cbkTag (vv cbkS0p) op0 _ hsrep.1 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-    (fun _ => ?_) (fun h => absurd h (by decide))
-  have hsl0' : q.rd.slots[0]? = some (.motive k0) := by rw [List.getElem?_eq_getElem (by omega), hsle]
   refine UD.specR_heapLoadI' (C := C6) cbkOms _ (ocb + 1) _ (ConPanqueque.T.Decl.get_prefix homs hp6') (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ocb) ?_
-  obtain ⟨tps, htpl, htpb, htpr⟩ := tmBlk_mono hp6' htm
+  have htm6 := tmBlk_mono hp6' htm
+  obtain ⟨tps, htpl, htpb, htpr⟩ := htm6
   have hncl : H6[oms]? = some (BitVec.ofNat 64 q.cls.length) := by simpa [htpl] using htpb.1
   refine UD.specR_heapLoadI' (C := C6) cbkNcl (vv cbkOms) oms _ hncl (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
   have hbcl := blkAt_len hok6 hHN htpb
   simp only [List.length_map] at hbcl
-  by_cases hcl1 : q.cls.length = 1
-  swap
-  · refine specR_ifI _ 0 (by
-      simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-      intro h; apply hcl1
-      have := congrArg BitVec.toNat h
-      simp only [BitVec.toNat_ofNat] at this
-      rw [Nat.mod_eq_of_lt (by omega)] at this
-      simpa using this) (fun h => absurd rfl h) (fun _ => specR_hangI)
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hcl1])
-    (fun _ => ?_) (fun h => absurd h (by decide))
-  have htp0 := htpb.2 0 (by simp [htpl]; omega)
-  simp only [List.getElem_map] at htp0
-  refine UD.specR_heapLoadI' (C := C6) cbkOp _ (oms + 1 + 0) _ htp0 (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oms) ?_
-  obtain ⟨op, hop, htmr, hpfv, hnfs⟩ := htpr 0 (by omega)
-  have hop' : tps[0]'(by omega) = op := by simpa [List.getElem?_eq_getElem (show 0 < tps.length by omega)] using hop
-  rw [hop'] at htp0 ⊢
-  set m := q.cls[0]'(by omega) with hm
-  have hcls : q.cls = [m] := by
-    apply List.ext_getElem (by simp [hcl1])
-    intro i h1 h2
-    have : i = 0 := by simp at h2; omega
-    subst this; simp [hm]
-  obtain ⟨oa, hoa, hind, hlv, ⟨od, hod, hdb⟩, hnpc, hni1, ⟨ocq, hocq, hcrq⟩, hmem, hmemb⟩ := htmr
-  refine UD.specR_heapLoadI' (C := C6) cbkNi (vv cbkOp) op _ hni1.1 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
-  refine specR_guardI cbkNi m.nIdx 56 (by decide) (by simp [Env.get_cons]) (by have := hni1.2; omega) (fun hni56 => ?_)
-  refine UD.specR_heapLoadI' (C := C6) cbkOq _ (op + 1) _ hocq (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C op) ?_
-  refine UD.specR_heapLoadI' (C := C6) cbkNq (vv cbkOq) ocq _ hcrq.1 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
-  refine UD.specR_heapLoadI' (C := C6) cbkMb _ (op + 2) _ hmem (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C op 2) ?_
-  rcases hmm0 : m.member with _ | t
-  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, optNatW, hmm0])
-      (fun h => absurd rfl h) (fun _ => specR_hangI)
-  have ht62 := hmemb t hmm0
-  by_cases ht0 : t = 0
-  swap
-  · refine specR_ifI _ 0 (by
-      simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, optNatW, hmm0]
-      intro h; apply ht0
-      have := congrArg BitVec.toNat h
-      simp only [BitVec.toNat_ofNat] at this
-      rw [Nat.mod_eq_of_lt (by omega)] at this
-      omega) (fun h => absurd rfl h) (fun _ => specR_hangI)
-  subst ht0
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, optNatW, hmm0])
-    (fun _ => ?_) (fun h => absurd h (by decide))
-  refine UD.specR_heapLoadI' (C := C6) cbkOa _ (op + 3) _ hoa (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C op 3) ?_
-  refine UD.specR_heapLoadI' (C := C6) cbkInd (vv cbkOa) oa _ hind (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
-  refine UD.specR_heapLoadI' (C := C6) cbkLv _ (oa + 1) _ hlv (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oa) ?_
-  refine UD.specR_heapLoadI' (C := C6) cbkPa _ (oa + 2) _ hod (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oa 2) ?_
-  have hnd0 : H6[od]? = some (BitVec.ofNat 64 m.ds.length) := by simpa using hdb.1
-  refine UD.specR_heapLoadI' (C := C6) cbkNd (vv cbkPa) od _ hnd0 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
-  have hbd0 := blkAt_len hok6 hHN hdb
-  simp only [List.length_map] at hbd0
-  refine specR_guardI cbkNd m.ds.length 56 (by decide) (by simp [Env.get_cons]) (by omega) (fun hdl => ?_)
-  refine UD.specR_heapLoadI' (C := C6) cbkNpc _ (oa + 3) _ hnpc.1 (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oa 3) ?_
-  refine specR_guardI cbkNpc m.nPc 62 (by decide) (by simp [Env.get_cons]) (by have := hnpc.2; omega) (fun hnpc62 => ?_)
+  refine specR_guardI cbkNcl q.cls.length 58 (by decide) (by simp [Env.get_cons]) (by omega) (fun hclsl => ?_)
+  refine specR_callPure (C := C6) cbkX fCcm ccmParams [vv cbkOms, .const 0, vv cbkNcl] ccmBody
+    [cellA C oms, BitVec.ofNat 64 0, BitVec.ofNat 64 q.cls.length] () (by decide) rfl (by decide) (by ctx_tr hc.ccm)
+    ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp [sev], by simp +decide [sev, Env.get_cons], trivial⟩
+    (PostKF C6 s6 (∀ m ∈ q.cls.drop 0, (∃ t, m.member = some t) ∧ m.ds.length < 2 ^ 58))
+    (fun _ _ _ H' => H' = H6 ∧ ∀ m ∈ q.cls, (∃ t, m.member = some t) ∧ m.ds.length < 2 ^ 58)
+    (fun a w s' st ⟨_, hP, hsr⟩ => ⟨H6, List.prefix_refl _, ⟨rfl, by simpa using hP⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccmParams _ rfl hlk)
+      (ccm_spec C6 hok6 (by ctx_tr hc.ccm) q.cls oms (tmBlkR_of_tmBlk ⟨tps, htpl, htpb, htpr⟩) _ 0 s6 rfl (Nat.zero_le _)))
+    (fun w H' _ ⟨eH, hclsF⟩ => ?_)
+  subst H'
   refine UD.specR_heapLoadI' (C := C6) cbkOcp _ (o + 3) _ (ConPanqueque.T.Decl.get_prefix hocp hp6') (by decide)
     (by simp +decide [sev, Env.get_cons, Env.kill]; exact cellA_add_ofNat C o 3) ?_
   refine UD.specR_heapLoadI' (C := C6) cbkOo (vv cbkOcp) ocp _ (ConPanqueque.T.Decl.get_prefix hoo hp6') (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
@@ -745,25 +614,36 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   have hbtb := blkAt_len hok6 hHN htbl_b
   simp only [List.length_map] at hbtb
   refine specR_guardI cbkNtb q.tbl.length 58 (by decide) (by simp [Env.get_cons]) (by omega) (fun htl => ?_)
-  have hrr1k := hrr1
-  obtain ⟨⟨ocr1, hocr1, hcvr1⟩, hrp1, hmi1, htg1, -, -⟩ := hrr1
-  refine UD.specR_heapLoadI' (C := C6) cbkTgt _ (orr1 + 3) _ htg1.1 (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C orr1 3) ?_
-  by_cases htg0 : rc.tgt = 0
-  swap
-  · refine specR_ifI _ 0 (by
-      simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-      intro h; apply htg0
-      have := congrArg BitVec.toNat h
-      simp only [BitVec.toNat_ofNat] at this
-      rw [Nat.mod_eq_of_lt (by have := htg1.2; omega)] at this
-      simpa using this) (fun h => absurd rfl h) (fun _ => specR_hangI)
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, htg0])
-    (fun _ => ?_) (fun h => absurd h (by decide))
+  have hR1' : PtrsRep C H6 or1 (RecRep C H6) p₀.recs := by rw [← hqpr]; exact hR1
+  refine specR_callPure (C := C6) cbkX fRtk rtkParams [vv cbkOr1, .const 0, vv cbkNrl, vv cbkNm0] rtkBody
+    [cellA C or1, BitVec.ofNat 64 0, BitVec.ofNat 64 p₀.recs.length, BitVec.ofNat 64 p₀.members.length] () (by decide)
+    rfl (by decide) (by ctx_tr hc.rtk)
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl, by simp [sev],
+      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
+      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl, trivial⟩
+    (PostKF C6 s6 (∀ rc ∈ p₀.recs.drop 0, rc.tgt < p₀.members.length))
+    (fun _ _ _ H' => H' = H6 ∧ ∀ rc ∈ p₀.recs, rc.tgt < p₀.members.length)
+    (fun a w s' st ⟨_, hP, hsr⟩ => ⟨H6, List.prefix_refl _, ⟨rfl, by simpa using hP⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rtkParams _ rfl hlk)
+      (rtk_spec C6 hok6 (by ctx_tr hc.rtk) p₀.recs or1 hR1' p₀.members.length (by omega) _ 0 s6 rfl (Nat.zero_le _)))
+    (fun w H' _ ⟨eH, htgk⟩ => ?_)
+  subst H'
   refine UD.specR_heapLoadI' (C := C6) cbkNp1 _ (o1 + 2) _ hnP1.1 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C o1 2) ?_
   refine UD.specR_heapLoadI' (C := C6) cbkRs1 _ (o1 + 4) _ hrs1 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C o1 4) ?_
+  have hM6 : PtrsRep C H6 om (MemberRep C H6) p₀.members := ptrsRep_mono hpC6 (fun _ _ h => memberRep_mono hpC6 h) hM
+  refine specR_pureBind () ?_
+  refine specR_callNIM (C := C6) cbkNct2 fCct cctParams [vv cbkOm, .const 0, vv cbkNm0] cctBody
+    [cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 p₀.members.length] (by decide) rfl (by decide) (by ctx_tr hc.cnk.cct)
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl, rfl,
+      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl, trivial⟩
+    (PostCnt C6 s6 (flatCtors (p₀.members.drop 0)).length) (fun _ _ _ _ h => h.2.2.2)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cctParams _ rfl hlk)
+      (cct_spec C6 (by ctx_tr hc.cnk.cct) p₀.members om hM6 (by omega) hcl0 _ 0 s6 rfl (Nat.zero_le _)))
+    (fun _ w s6' st ⟨hs6', hlt, hw, _⟩ => ?_)
+  subst s6' hw
+  simp only [List.drop_zero] at hlt
   obtain ⟨qps, hqQl, hqQb, hqQr⟩ := hqQ
   have hnqq : H6[oQ]? = some (BitVec.ofNat 64 Q.length) := by simpa [hqQl] using hqQb.1
   refine UD.specR_heapLoadI' (C := C6) cbkNqq (vv cbkTq) oQ _ hnqq (by decide)
@@ -771,8 +651,14 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   have hbq := blkAt_len hok6 hHN hqQb
   simp only [List.length_map] at hbq
   refine specR_guardI cbkNqq Q.length 1 (by decide) (by simp [Env.get_cons]) (by omega) (fun hQ1 => ?_)
-  have hnc_eq : q.p.numCtors = ms0.ctors.length := by simp [BlockShape.numCtors, numCtorsOf, hqpm]
-  have hmc' : m.ctors = ms0.ctors := hmc m (by rw [hcls]; simp) hmm0
+  have hnc_eq : q.p.numCtors = (flatCtors p₀.members).length := by
+    simp only [BlockShape.numCtors, hqpm]; exact numCtorsOf_flat _
+  have hclsC : ∀ m ∈ q.cls, ∃ ms ∈ p₀.members, m.ctors = ms.ctors := by
+    intro m hm
+    obtain ⟨⟨t, ht⟩, -⟩ := hclsF m hm
+    obtain ⟨ms, hms', he⟩ := checkBlockPass_cls hqrun m hm t ht
+    rw [hqpm] at hms'
+    exact ⟨ms, List.mem_of_getElem? hms', he⟩
   have hnest : blockNestedBit q.p q.kinds = false := by
     have hfl : nestKindsFlat q.kinds = true := by
       rw [hkinds]
@@ -784,20 +670,18 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         | (intro k hk; exact hflat x hx y hy k hk)
     unfold blockNestedBit
     rw [hfl, hqpr]
-    simp [htg0, BlockShape.k, hqpm]
+    simp only [ite_true, List.any_eq_false, Bool.not_eq_true', decide_eq_false_iff_not, not_not]
+    intro rc hrc
+    simpa [BlockShape.k, hqpm] using htgk rc hrc
   have hcF : CTBCodes mode ({ C with fe := q.env1, EH := EH5, envM := envM5, H := H6, St := s6.store } : Ctx) := by
     ctx_tr hc.ctb
   refine specR_callNC (C := C6) cbkR fCtb ctbParams
-    [vv cbkO1, vv cbkOrr1, vv cbkOpp, vv cbkOn, vv cbkNtb, vv cbkOq, vv cbkNq, vv cbkLv, vv cbkOlw, vv cbkTy0, vv cbkOpp,
-      vv cbkNpp, vv cbkPa, vv cbkNd, vv cbkNm1, vv cbkOs, vv cbkNsl, vv cbkOm1, vv cbkNct, vv cbkNi, vv cbkInd, vv cbkNpc,
-      vv cbkNp1, vv cbkRs1, vv cbkTq, vv cbkOms, vv cbkNcl, vv cbkOrc] (ctbBody C)
-    ([cellA C o1, cellA C orr1, cellA C opp, cellA C on,
-        BitVec.ofNat 64 q.tbl.length, cellA C ocq, BitVec.ofNat 64 m.ctors.length, Enc.idxW m.lvls, cellA C olp1,
-        Enc.idxW ms0.cvT.type, cellA C opp, BitVec.ofNat 64 m.pfvs.length, cellA C od, BitVec.ofNat 64 m.ds.length,
-        Enc.idxW ms0.cvT.name, cellA C os, BitVec.ofNat 64 q.rd.slots.length, cellA C om1, BitVec.ofNat 64 q.p.numCtors,
-        BitVec.ofNat 64 m.nIdx, Enc.idxW m.ind, BitVec.ofNat 64 m.nPc] ++
-        [BitVec.ofNat 64 q.p.nP, Enc.idxW q.p.resSort, cellA C oQ, cellA C oms, BitVec.ofNat 64 q.cls.length,
-          cellA C orc]) (by decide) rfl (by decide) hcF.self
+    [vv cbkO1, vv cbkOpp, vv cbkOn, vv cbkNtb, vv cbkOlw, vv cbkOpp, vv cbkNpp, vv cbkOs, vv cbkNsl, vv cbkOm1,
+      vv cbkNct2, vv cbkNp1, vv cbkRs1, vv cbkTq, vv cbkOms, vv cbkNcl, vv cbkOrc] (ctbBody C)
+    [cellA C o1, cellA C opp, cellA C on, BitVec.ofNat 64 q.tbl.length, cellA C olp1, cellA C opp,
+      BitVec.ofNat 64 q.params.length, cellA C os, BitVec.ofNat 64 q.rd.slots.length, cellA C om1,
+      BitVec.ofNat 64 q.p.numCtors, BitVec.ofNat 64 q.p.nP, Enc.idxW q.p.resSort, cellA C oQ, cellA C oms,
+      BitVec.ofNat 64 q.cls.length, cellA C orc] (by decide) rfl (by decide) hcF.self
     ⟨by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
@@ -808,18 +692,7 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv, hpfv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv, hnc_eq] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
@@ -834,28 +707,42 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (fun a w s' st ⟨EH, envM, H, h1, h2, h3, h4, h5⟩ => ⟨_, ⟨EH, envM, H, rfl, h1, h2, h3, h5⟩, h4⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ctbParams _ rfl hlk)
       (ctb_spec mode ra C6 hok6 hs hpl hcF (by obtain ⟨⟩ := hf; constructor <;> assumption) hg5 hF5 hL5
-        (heqS C6 rfl hok6) q q.p rfl rfl ms0 hqpm block (by rw [hqp]; exact hsp) o1 (shapeRep_mono hp6' hsh1) hlp
-        (by rw [hqpr]; simpa using hrlp) rc hqpr orr1 hrr1k (by omega) hrl kr hkr
-        (fun j hj => hx6.lss.ls.ns _ _ (hkrs j hj)) l0
+        (heqS C6 rfl hok6) q q.p rfl rfl (by rw [hqpm]; exact hne) (by rw [hqpm]; omega) block
+        (by rw [hqp]; exact hsp) o1 (shapeRep_mono hp6' hsh1)
+        (by rw [hlpq]; exact (hmemA ms0 (by rw [hmm]; exact List.mem_cons_self)).1)
+        (fun rc hrc => by rw [hqpr] at hrc; exact (hrecA rc hrc).2.2.2.1)
+        (fun rc hrc => by
+          rw [hqpr] at hrc
+          obtain ⟨kr, hkr, hkrs⟩ := (hrecA rc hrc).2.2.2.2.1
+          exact ⟨kr, hkr, fun j hj => hx6.lss.ls.ns _ _ (hkrs j hj)⟩)
+        (fun rc hrc => by rw [hqpr] at hrc; exact (hrecA rc hrc).2.2.1) (by rw [hqpr]; exact hrl58) l0
         (by show denoteL s6.store.ls q.p.resSort = _; rw [hqp]; exact denoteL_ext hl0 hx56)
         (by rw [hnc_eq]; omega) (by rw [hqp]; show p₀.nP < _; omega) opp hppb6 hpml on
-        (pRep_mono hp6' (fun _ _ h => nfRep_mono hp6' h) htbl) htl hel m hcls hmm0 hmc' ocq hcrq (by rw [hmc']; omega)
-        (by rw [hmc']; intro c hc'; have := hnf c hc'; omega) (fun c hc' => cvDen_ext (hcs c hc').1 hx6) hnd hcnew
-        olp1 hlpb1 opp (by rw [hpfv]; exact hppb6) (by rw [hpfv]; omega) od hdb hdl os ⟨sps, hspl, hspb, hspr⟩ hsl hcb k0
-        hsl0' om1 hM1 (by rw [hqp]; simp [BlockShape.k, hms]; omega) hni56 hnpc62 hni
-        hrc0 orc hrcb hnest oms (tmBlk_mono hp6' htm) Q (by omega) oQ ⟨qps, hqQl, hqQb, hqQr⟩
+        (pRep_mono hp6' (fun _ _ h => nfRep_mono hp6' h) htbl) htl hel hclsl (fun m hm => (hclsF m hm).1)
+        (fun m hm => by
+          obtain ⟨ms, hms', he⟩ := hclsC m hm
+          exact ⟨by rw [he]; exact hcl0 ms hms', (hclsF m hm).2⟩)
+        (fun m hm c hc' => by
+          obtain ⟨ms, hms', he⟩ := hclsC m hm
+          rw [he] at hc'; have := (hmemA ms hms').2.2.2.1 c hc'; omega)
+        (by rw [hqpm]; exact hcl0)
+        (by rw [hqpm]; exact fun ms hm c hc' => cvDen_ext ((hmemA ms hm).2.2.2.2.2.2 c hc').1 hx6)
+        (by rw [hqpm]; exact hnd) (by rw [hqpm]; exact hcnew)
+        (by rw [hqpm]; exact fun ms hm => (hmemA ms hm).2.1)
+        olp1 (by rw [hlpq]; exact hlpb1) opp hppb6 (by omega) os ⟨sps, hspl, hspb, hspr⟩ hsl hcb
+        om1 hM1 (by rw [hqp]; simp only [BlockShape.k]; omega) orc hrcb hrcB hnest oms ⟨tps, htpl, htpb, htpr⟩ Q
+        (by omega) oQ ⟨qps, hqQl, hqQb, hqQr⟩
         (fun t ht => (htab t ht).2.1)
         (fun t ht => by obtain ⟨-, -, b1, b2, b3, b4⟩ := htab t ht; exact ⟨by omega, b2, by omega, b4⟩) s6
-        (fun s3 g0 cvRis s7 pre s1' s' cv hc3 hga hpb h => by
+        (fun s3 g0 cvRis s7 pre s1' s' cvs hc3 hga hpb h => by
           rw [show C6.fe = q.env1 from rfl] at hga h
-          exact hrun.crt env s1 p₀.members isRec s4 q s5 Q s6 s3 m g0 cvRis s7
-            pre s1' s' cv hck0 henv0 hrel0 hx00 hpre hqrun' (by rw [hms]; exact hbrun) (by rw [hcls]; simp)
-            (by rw [hqpr]; simp) hc3 hga hpb h)))
+          exact hrun.crt env s1 p₀.members isRec s4 q s5 Q s6 s3 g0 cvRis s7
+            pre s1' s' cvs hck0 henv0 hrel0 hx00 hpre hqrun' hbrun hc3 hga hpb h)))
     (fun fe₂ w s7 C7 ⟨EH7, envM7, H7, eC, hpE7, hp7, hok7, hg7, hF7, hL7, hf7, ht7⟩ => ?_)
   subst eC
   have hp7' : H6 <+: H7 := hp7
-  simp only [hrecs, blockRecs, recFire, BlockShape.k, hms, htg0, List.length_singleton, Nat.zero_lt_one, ↓reduceIte,
-    pure_bind, IFEnv.pushDelta, IFEnv.pushAll]
+  rw [blockRecs_plain p₀ p₀.recs (fun rc hrc => by simpa [BlockShape.k] using htgk rc hrc)]
+  simp only [pure_bind, IFEnv.pushDelta]
   let CF7 : Ctx := { C with fe := fe₂, EH := EH7, envM := envM7, H := H7, St := s6.store }
   have hcR : RIACodes CF7 := ⟨by ctx_tr hc.rin, by ctx_tr hc.ria⟩
   have hcT : CF7.code.lookup fTw = some (twParams.map (fun p => (p, ShapeHOL.one)), twBody CF7, .one) := by
@@ -864,10 +751,10 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   have hqQF : PRep CF7 CF7.H oQ (fun H o t => TblVRep CF7 H o t) Q :=
     pRep_mono (hp7' : H6 <+: H7) (fun _ _ h => tblVRep_mono hp7' h) ⟨qps, hqQl, hqQb, hqQr⟩
   refine specR_mono (P := Inv CF7 s7 _ [] _) (R := PostBlk CF7)
-    (ci_spec CF7 hok7F hcR hcT hc.cp hc.ms hc.mi hc.cfh.g hc.cfh.p hg7 hF7 hL7 [rc] or1
-      (by rw [← hqpr]; exact ptrsRep_mono hp7' (fun _ _ h => recRep_mono hp7' h) hR1) (by simp)
-      (fun r hr => by simp only [List.mem_singleton] at hr; subst hr; omega)
-      (fun r hr => by simp only [List.mem_singleton] at hr; subst hr; exact cvDen_ext hrd hx6) Q (by omega) oQ hqQF
+    (ci_spec CF7 hok7F hcR hcT hc.cp hc.ms hc.mi hc.cfh.g hc.cfh.p hg7 hF7 hL7 p₀.recs or1
+      (ptrsRep_mono hp7' (fun _ _ h => recRep_mono hp7' h) hR1') (by omega)
+      (fun r hr => by have := (hrecA r hr).2.2.2.1; omega)
+      (fun r hr => cvDen_ext (hrecA r hr).2.2.2.2.2 hx6) Q (by omega) oQ hqQF
       (fun t ht => by obtain ⟨b0, -, b1, b2, b3, b4⟩ := htab t ht; exact ⟨b0, by omega, by omega, by omega, b3⟩)
       s7 _ _ (by decide) (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl)
       (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl)
@@ -877,6 +764,7 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (fun t ht => ht)
     (fun a w s' t ⟨EH, envM, tblM, H, h1, h2, h3, h4, h5⟩ =>
       ⟨EH, envM, tblM, H, hpE5.trans (hpE7.trans h1), hpC6.trans (hp7'.trans h2), h3, h4, h5⟩)
+
 
 end
 

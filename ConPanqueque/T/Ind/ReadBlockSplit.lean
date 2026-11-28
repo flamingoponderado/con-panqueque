@@ -1,6 +1,7 @@
 import ConPanqueque.T.Ind.ReadBlock
 import ConPanqueque.T.Ind.RecPins
 import ConRon.Bridge.Pers
+import ConPanqueque.T.Ind.SplitCheck
 
 /-! # `readBlock`'s split, at a one-member block
 
@@ -160,5 +161,74 @@ theorem readBlock_splitOK {nPd : Nat} {block : List IConstantInfo} {s s' : AStat
       match nIdxs, hnl with
       | [n0], _ => exact ⟨n0, rfl⟩
     simp [BlockShape.allCtors, hpm]
+
+/-- **What `readBlock` shows at any member count**: the split (one type record per member, one recursor record
+per recursor) and every member at the block's level parameters. -/
+theorem readBlock_facts {nPd : Nat} {block : List IConstantInfo} {s s' : AState} {p : BlockShape}
+    (h : readBlock nPd block s = .ok (.ok p, s')) :
+    SplitPre p block ∧ ∀ ms ∈ p.members, p.lps = ms.cvT.levelParams := by
+  have hu := unwrapE_of_ok h
+  have hspl : ∃ c0 cs cs3 r0 rs, blockSplit block = some (c0 :: cs, cs3, r0 :: rs) := by
+    unfold readBlock at h
+    cases hsp : blockSplit block with
+    | none => simp only [hsp] at h; obtain ⟨e, -⟩ := pure_ok_eq h; cases e
+    | some q =>
+    obtain ⟨cvTs, cs, rs⟩ := q
+    simp only [hsp] at h
+    cases cvTs with
+    | nil => obtain ⟨e, -⟩ := pure_ok_eq h; cases e
+    | cons c0 cs' =>
+    cases rs with
+    | nil => obtain ⟨e, -⟩ := pure_ok_eq h; cases e
+    | cons r0 rs' => exact ⟨c0, cs', cs, r0, rs', rfl⟩
+  obtain ⟨c0, cs, cs3, r0, rs, hsp⟩ := hspl
+  rw [rb_twin' nPd block c0 cs cs3 r0 rs hsp] at hu
+  obtain ⟨nIdxs, s1, h1, h2⟩ := bind_ok_inv' hu
+  have hnl := bmc_length _ _ _ _ _ _ _ _ _ _ h1
+  split at h2
+  · exact absurd h2 (fun hc => ConRon.Bridge.AM.fail_ok hc)
+  rename_i hall
+  split at h2
+  · exact absurd h2 (fun hc => ConRon.Bridge.AM.fail_ok hc)
+  split at h2
+  · split at h2 <;> exact absurd h2 (fun hc => ConRon.Bridge.AM.fail_ok hc)
+  unfold rbTail at h2
+  obtain ⟨_, s2, -, h3⟩ := bind_ok_inv' h2
+  obtain ⟨_, s3, -, h4⟩ := bind_ok_inv' h3
+  obtain ⟨_, s4, -, h5⟩ := bind_ok_inv' h4
+  obtain ⟨groups, s5, hg, h6⟩ := bind_ok_inv' h5
+  obtain ⟨recsL, s6, hr, h7⟩ := bind_ok_inv' h6
+  have hrl := mapM_len _ _ _ _ _ hr
+  obtain ⟨-, hgl⟩ := blockGroups_out hg
+  have hp : p.members = (((c0 :: cs).zip nIdxs).zip groups).map (fun a => (⟨a.1.1, a.1.1, a.1.2, a.2⟩ : MemberShape)) ∧
+      p.recs = recsL := by
+    split at h7
+    · obtain ⟨rfl, -⟩ := pure_ok_eq h7; exact ⟨rfl, rfl⟩
+    · obtain ⟨_, s7, -, h8⟩ := bind_ok_inv' h7
+      obtain ⟨rfl, -⟩ := pure_ok_eq h8; exact ⟨rfl, rfl⟩
+  obtain ⟨hpm, hpr⟩ := hp
+  have hk : p.members.length = (c0 :: cs).length := by
+    rw [hpm]; simp [hnl, hgl] <;> omega
+  refine ⟨⟨c0 :: cs, cs3, r0 :: rs, hsp, hk.symm, by rw [hpr, hrl]⟩, ?_⟩
+  have hall' : ∀ c ∈ c0 :: cs, c.levelParams = c0.levelParams := by
+    intro c hc
+    simp only [Bool.not_eq_true', Bool.not_eq_false', List.all_eq_true, beq_iff_eq] at hall
+    rcases List.mem_cons.mp hc with rfl | hc'
+    · rfl
+    · first | exact hall c (List.mem_cons_of_mem _ hc') | exact hall c hc' | (simp at hall; exact hall c hc')
+  have hmem : ∀ ms ∈ p.members, ms.cvT ∈ c0 :: cs := by
+    intro ms hms
+    rw [hpm] at hms
+    obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hms
+    exact List.of_mem_zip (List.of_mem_zip ha).1 |>.1
+  have hlps : p.lps = c0.levelParams := by
+    unfold BlockShape.lps
+    cases hm : p.members with
+    | nil => rw [hm] at hk; simp at hk
+    | cons m0 rest =>
+      have := hall' m0.cvT (hmem m0 (by rw [hm]; exact List.mem_cons_self))
+      simpa using this
+  intro ms hms
+  rw [hlps, hall' ms.cvT (hmem ms hms)]
 
 end ConPanqueque.T.Ind

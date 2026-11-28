@@ -219,4 +219,40 @@ theorem kc_spec {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env} {
     simp only [hwv']
     exact hq
 
+/-! ## Filling a key, abstractly -/
+
+/-- `lp` fills the key cells `o, …, o + n - 1` with `ws`, writing only the locals `kK kC kS kW kJ`. -/
+def KeyFill (lp : ProgHOL 64) (C : Ctx) (s : AState) (Γ0 : Env) (D : List MlS) (o n : Nat)
+    (ws : List (BitVec 64)) : Prop :=
+  ∀ (α : Type) (rest : ProgHOL 64) (m : AM α) (R : α → BitVec 64 → AState → PState σ → Prop),
+    (∀ Γ' : Env, (∀ y, y ∉ [kK, kC, kS, kW, kJ] → Γ'.get y = Γ0.get y) →
+      SpecR (Inv (ctxH C (kcH C.H o ws n)) s Γ' [] D) rest s m R) →
+    SpecR (Inv C s Γ0 [] D) (.seq lp rest) s m R
+
+theorem kcH_congr (H : List (BitVec 64)) (o : Nat) (ws ws' : List (BitVec 64)) :
+    ∀ n, (∀ i, i < n → ws.getD i 0 = ws'.getD i 0) → kcH H o ws n = kcH H o ws' n
+  | 0, _ => rfl
+  | n + 1, h => by
+    simp only [kcH]; rw [kcH_congr H o ws ws' n (fun i hi => h i (by omega)), h n (by omega)]
+
+/-- **The buffer copy fills a key** with the buffer's bytes from `q`. -/
+theorem kcFill {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env} {D : List MlS}
+    (hD : ∀ x ∈ [kK, kC, kS, kW, kJ], x ∈ D)
+    (bufJ o q n : Nat) (bs : List UInt8) (hpk : Packed C.H bufJ bs) (hqn : q + n ≤ bs.length)
+    (hbl : bs.length < 2 ^ 60) (hbuf : bufJ + bs.length / 8 < C.H.length)
+    (hko : o + n ≤ C.H.length) (hon : 8 * (o + n) < 2 ^ 64)
+    (hdis : ∀ k, k < n → ∀ i, i < bs.length → o + k ≠ bufJ + i / 8)
+    (hBA : Γ0.get kBA = some (cellA C bufJ)) (hKA : Γ0.get kKA = some (cellA C o))
+    (hQ : Γ0.get kQ = some (BitVec.ofNat 64 q)) (hK0 : Γ0.get kK = some 0)
+    (hN : Γ0.get kN = some (BitVec.ofNat 64 n)) (ws : List (BitVec 64))
+    (hws : ∀ i (hi : i < n), ws.getD i 0 = BitVec.ofNat 64 (bs[q + i]'(by omega)).toNat) :
+    KeyFill (σ := σ) kcLoop C s Γ0 D o n ws := by
+  intro α rest m R hr
+  refine kc_spec hok hD bufJ o q n bs hpk hqn hbl hbuf hko hon hdis hBA hKA hQ hK0 hN ?_
+  rw [kcH_congr C.H o _ ws n (fun i hi => by
+    rw [hws i hi]
+    simp only [List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_drop]
+    rw [List.getElem?_eq_getElem (by omega)]; rfl)]
+  exact hr _ (fun y hy => kcG_get Γ0 C.H bufJ o q _ y hy n)
+
 end ConPanqueque.Front

@@ -208,6 +208,7 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
       by rw [hrP]; exact h2, by rw [denoteRules_length hrules]; exact h3⟩
   have hnPa : p.nP = nP := by rw [hnPD, hnPP]
   have hnP55 : nP < 2 ^ 55 := hB.np
+  obtain ⟨hspre, hlpsA⟩ := readBlock_facts hrun
   have hsum : (p.members.map (·.ctors.length)).sum < 2 ^ 58 := by
     have e := mapM_sum_eq (f := ConRon.Bridge.Inductives.dMember s'.store) (fun m => m.ctors.length)
       (fun m => m.ctors.length) (fun x y hxy => by
@@ -223,18 +224,13 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
       fun rc hrc => (HRb rc hrc).1⟩,
     fun sa sb fs hst hpo hxa hfr => (recFires_den p.recs pP.recs sa sb fs hst hpo
       (ConRon.Bridge.Inductives.dShape_ext hxa _ _ hdsh)
-      (ConRon.Bridge.Inductives.dRec_ext.list hxa _ _ hrsD) hfr).2⟩, fun C' hSt hcode ms0 rc hm hr => ?_⟩
-  have hsp : SplitOK p block := readBlock_splitOK hrun (by rw [hm]; rfl)
-  have hms0 : ms0 ∈ p.members := by rw [hm]; exact List.mem_singleton_self _
-  have hrc0 : rc ∈ p.recs := by rw [hr]; exact List.mem_singleton_self _
-  obtain ⟨hni, hcvT, hdd, hlT, -, hcts⟩ := HMb ms0 hms0
-  obtain ⟨hrd, hlR, hmI, hrP, hrl⟩ := HRb rc hrc0
-  obtain ⟨mP, -, hdm⟩ := HM ms0 hms0
-  obtain ⟨hcvT', -, -, -⟩ := ConRon.Bridge.Inductives.dMember_inv hdm
-  obtain ⟨rcP, -, hdr⟩ := HR rc hrc0
-  obtain ⟨hcvR', -, -, -, -, -⟩ := ConRon.Bridge.Inductives.dRec_inv hdr
-  have hcl : ms0.ctors.length < 2 ^ 58 := by
-    have := hsum; rw [hm] at this; simp at this; omega
+      (ConRon.Bridge.Inductives.dRec_ext.list hxa _ _ hrsD) hfr).2⟩, hspre, fun C' hSt hcode hsp => ?_⟩
+  have hmlen : p.members.length < 2 ^ 55 + 2 ∧ p.recs.length < 2 ^ 55 + 2 := by
+    obtain ⟨cvTs, cs, rs, hbs, hk, hr⟩ := hspre
+    obtain ⟨-, hl⟩ := blockSplit_layout _ _ _ _ hbs
+    have hk' : cvTs.length = p.members.length := hk
+    have := hB.len
+    omega
   have hbn : ∀ (s0 : LIdx) (ip : Bool) (s₁ s₂ : AState) (ctx : NestCtx) (holes : List EIdx), StateOK s₁ →
       Ext C'.St s₁.store → (denoteL s₁.store.ls s0).isSome = true →
       blockNestCtx { p with resSort := s0, isProp := ip } s₁ = .ok ((ctx, holes), s₂) →
@@ -246,7 +242,7 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
     obtain ⟨h1, h2, h3⟩ := blockNestCtx_facts hst hp' hbnr
     refine ⟨h1, ?_, ?_⟩
     · rw [h2]; show p.nP < _; omega
-    · rw [h3]; show p.members.length < _; rw [hm]; simp
+    · rw [h3]; show p.members.length < _; omega
   have htb : ∀ (s₁ : AState) (Q : List IProjTable) (s₂ : AState), StateOK s₁ → Ext C'.St s₁.store →
       blockTables p p.members s₁ = .ok (some Q, s₂) → ∀ t ∈ Q, ConPanqueque.T.Decl.NewTblDen t s₂.store ∧
         (∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
@@ -284,15 +280,28 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
       rw [denoteNList_get hl j hj (by omega)]; rfl
     · obtain ⟨ys, hys⟩ := Option.isSome_iff_exists.mp hbd
       exact denoteEList_get hys x hx
-  refine ⟨hsp, by omega, by omega, by omega, hcl, fun c hc => ?_, hmI, by omega, by omega, by omega,
-    by rw [hSt]; exact ks_of_denote hcvT', by rw [hSt]; exact ks_of_denote hcvR', by rw [hSt]; exact hdd,
-    fun c hc => ?_, by rw [hSt]; exact hrd, ⟨hbn, fun env' s0 ms isRec s₁ q s5 Q s6 s3 m g0 cvRis s7 pre s₂ s'' cv hck henv hrel hx0 hpre hpass htab hm hrc
+  have hsum_le : ∀ (l : List MemberShape) (m : MemberShape), m ∈ l → m.ctors.length ≤ (l.map (·.ctors.length)).sum := by
+    intro l m hm
+    induction l with
+    | nil => cases hm
+    | cons a l ih =>
+      simp only [List.map_cons, List.sum_cons]
+      rcases List.mem_cons.mp hm with rfl | hm
+      · omega
+      · have := ih hm; omega
+  refine ⟨hsp, by omega, by omega, hlpsA, fun ms hms => ?_, fun rc hrc => ?_,
+    ⟨hbn, fun env' s0 ms isRec s₁ q s5 Q s6 s3 g0 cvRis s7 pre s₂ s'' cvs hck henv hrel hx0 hpre hpass htab
       hctb hga hpb hcro => crt_discharge (ConLeche.readBlock_declared hpPr) hck henv hrel
         (ConRon.Bridge.Inductives.dShape_ext (by rw [hSt] at hx0; exact hx0) _ _ hdsh)
         (ConRon.Bridge.denoteCIList_mono (hps.ext.trans (by rw [hSt] at hx0; exact hx0)) _ _ hb0')
-        hpre hpass htab hm hrc hctb hga hpb hcro, htb⟩⟩
-  · have := (hcts c hc).2.2; omega
-  · obtain ⟨hcd, hcl', hc2⟩ := hcts c hc
+        hpre hpass htab hctb hga hpb hcro, htb⟩⟩
+  · obtain ⟨hni, hcvT, hdd, hlT, -, hcts⟩ := HMb ms hms
+    obtain ⟨mP, -, hdm⟩ := HM ms hms
+    obtain ⟨hcvT', -, -, -⟩ := ConRon.Bridge.Inductives.dMember_inv hdm
+    have hcl : ms.ctors.length < 2 ^ 58 := by have := hsum_le _ ms hms; omega
+    refine ⟨by omega, hni, hcl, fun c hc => by have := (hcts c hc).2.2; omega,
+      by rw [hSt]; exact ks_of_denote hcvT', by rw [hSt]; exact hdd, fun c hc => ?_⟩
+    obtain ⟨hcd, hcl', hc2⟩ := hcts c hc
     refine ⟨by rw [hSt]; exact hcd, by omega, by omega, ?_⟩
     obtain ⟨cP, -, hdc⟩ := mapM_some_mem (ConRon.Bridge.Inductives.dMember_inv hdm).2.2.1 c hc
     simp only [ConRon.Bridge.Inductives.dCtor, Option.map_eq_some_iff] at hdc
@@ -300,5 +309,9 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
     obtain ⟨ks, hkl, hks⟩ := ks_of_denote hcv
     refine ⟨ks, hkl, fun j hj => ?_⟩
     rw [hSt, hks j hj, List.getElem?_eq_getElem]
+  · obtain ⟨hrd, hlR, hmI, hrP, hrl⟩ := HRb rc hrc
+    obtain ⟨rcP, -, hdr⟩ := HR rc hrc
+    obtain ⟨hcvR', -, -, -, -, -⟩ := ConRon.Bridge.Inductives.dRec_inv hdr
+    exact ⟨hmI, by omega, by omega, by omega, by rw [hSt]; exact ks_of_denote hcvR', by rw [hSt]; exact hrd⟩
 
 end ConPanqueque.Front

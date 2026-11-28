@@ -7,6 +7,7 @@ import ConPanqueque.Bridge.SeqFold
 import ConPanqueque.T.Ind.NodeCount
 import ConPanqueque.T.Ind.BasisHit
 import ConPanqueque.T.Ind.AndPin
+import ConPanqueque.T.Ind.SplitCheck
 
 /-!
 # The record of an inductive block (`checkDeclStep` at `.indDecl`)
@@ -67,13 +68,14 @@ def kiBody (C : Ctx) : ProgHOL 64 := prologue kiLocals
   (.seq (.call (some (some (.local, kiOk), none)) fIpo [vv kiOb, .const 0, vv kiN, vv kiNp])
   (.ite (.cmp .equal (vv kiOk) (.const 0)) hang
   (.seq (.call (some (some (.local, kiSh), none)) fReadBlock [vv kiOb, vv kiNp])
+  (.seq (.call (some (some (.local, kiX), none)) fSpk [vv kiSh, vv kiOb, vv kiN])
   (.seq (.call (some (some (.local, kiRd), none)) fBlockReadsAt [vv kiSh])
   (.seq (.call (some (some (.local, kiFe), none)) fCbk [vv kiSh])
   (.ite (.cmp .equal (vv kiRd) (.const 0)) hang
   (flushCode C (flushRegions false)
   (offCheckP C
   (.ite (.cmp .equal (vv kiK) (.const 0)) (.return (.const 0))
-    (.seq (.call (some (some (.local, kiX), none)) fBpn [vv kiOb, vv kiK]) (.return (.const 0))))))))))))))))))))))
+    (.seq (.call (some (some (.local, kiX), none)) fBpn [vv kiOb, vv kiK]) (.return (.const 0)))))))))))))))))))))))
 
 structure KICodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   bh : BHCodes C
@@ -85,6 +87,7 @@ structure KICodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   br : BRCodes C
   brS : C.code.lookup fBlockReadsAt = some (brParams.map (fun p => (p, ShapeHOL.one)), brBody C, .one)
   cbk : CBKCodes mode C
+  spk : SPKCodes C
   bsq : BSQCodes C
   self : C.code.lookup fKi = some (kiParams.map (fun p => (p, ShapeHOL.one)), kiBody C, .one)
 
@@ -106,8 +109,8 @@ def IndRun (C : Ctx) (block : List IConstantInfo) (nP : Nat) : Prop :=
   ∀ (env : ConLeche.Env) (fe : IFEnv) (b : List ConLeche.ConstantInfo) (s : AState) (p : BlockShape) (s' : AState),
     FoldOK env fe s → Ext C.St s.store → s.store.nodeCount < 2 ^ 55 → Frontend.denoteCIList s.store block = some b →
     readBlock nP block s = .ok (.ok p, s') →
-    BRFacts p s'.store ∧ ∀ C' : Ctx, C'.St = s'.store → C'.code = C.code →
-      ∀ ms0 rc, p.members = [ms0] → p.recs = [rc] → CBKFacts .verified C' block p ms0 rc
+    BRFacts p s'.store ∧ SplitPre p block ∧ ∀ C' : Ctx, C'.St = s'.store → C'.code = C.code →
+      SplitOK p block → CBKFacts .verified C' block p
 
 /-- The bridge's invariant between records, at a flushed state: con-ron's `FoldOK`. -/
 theorem seqOK_flushed {env : ConLeche.Env} {fe : IFEnv} {s : AState} (h : ConPanqueque.Bridge.SeqOK env fe s)
@@ -412,7 +415,24 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
   subst hw hrp
   simp only
   have hp3' : C.H <+: H3 := hp2'.trans hp3
-  obtain ⟨hbrf, hcbkf⟩ := hrun env C.fe bP s2 p s3 hF2 hx2 (sr_nodeCount ht2.sr) hbP2 (unwrapE_ok hrb)
+  obtain ⟨hbrf, hspre, hcbkf⟩ := hrun env C.fe bP s2 p s3 hF2 hx2 (sr_nodeCount ht2.sr) hbP2 (unwrapE_ok hrb)
+  refine specR_callPure (C := ctxH C H3) kiX fSpk spkParams [vv kiSh, vv kiOb, vv kiN] spkBody
+    [cellA C osh, cellA C ob, BitVec.ofNat 64 block.length] () (by decide) rfl (by decide) (by ctx_tr hc.spk.self)
+    ⟨by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl,
+      by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl,
+      by simp +decide [sev, Env.get_cons, Env.kill, ConPanqueque.T.ExP.Env.get_kill_of_not_mem] <;> rfl, trivial⟩
+    (PostKF (ctxH C H3) s3 ((flatCtors p.members).map (·.1.name) =
+        ((block.drop p.members.length).take (flatCtors p.members).length).map (·.name) ∧
+        p.members.length + (flatCtors p.members).length + p.recs.length = block.length))
+    (fun _ _ _ H' => H' = H3 ∧ ((flatCtors p.members).map (·.1.name) =
+        ((block.drop p.members.length).take (flatCtors p.members).length).map (·.name) ∧
+        p.members.length + (flatCtors p.members).length + p.recs.length = block.length))
+    (fun a w s' st ⟨_, hP, hsr⟩ => ⟨H3, List.prefix_refl _, ⟨rfl, hP⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu spkParams _ rfl hlk)
+      (spk_spec (ctxH C H3) (ctxOK_H hok H3) (by ctx_tr hc.spk) p osh hsh hbrf.2.2.2.2.2.1 block ob (indBlk_mono hblk hp3') s3))
+    (fun wspk H' _ ⟨eH, hspk1, hspk2⟩ => ?_)
+  subst H'
+  have hspOK : SplitOK p block := splitOK_of hspre hspk1 hspk2
   obtain ⟨hps3, hrb3⟩ := ConRon.Bridge.Inductives.readBlock_run nP block bP s2 s3 (.ok p) hF2.check hbP2 (unwrapE_ok hrb)
   obtain ⟨pP, -, hdsh3⟩ := hrb3
   have hF3 : FoldOK env C.fe s3 := hF2.ofCore (hps3.toCore hF2.check)
@@ -466,7 +486,7 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cbkParams _ rfl hlk)
       (cbk_spec_any .verified ra C5 hok5 hs hpl hcK (by obtain ⟨⟩ := hf; constructor <;> assumption) hg5 hF5 hL5
         (fun C' hcode => heqS C' hcode) block p osh (shapeRep_mono hp4' hsh)
-        (fun ms0 rc hm hr => hcbkf C5 rfl rfl ms0 rc hm hr) s4 ⟨env, c4, hF3.envWF, hrel4⟩))
+        (hcbkf C5 rfl rfl hspOK) s4 ⟨env, c4, hF3.envWF, hrel4⟩))
     (fun fe' w s5 C6 ⟨EH6, envM6, tblM6, H6, eC, hpE6, hp6, hok6, hg6, hF6, hL6⟩ => ?_)
   subst eC
   cases reads

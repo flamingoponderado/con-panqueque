@@ -1316,11 +1316,11 @@ theorem sll_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- A natural-number answer, the state unchanged. -/
 def PostSLL (C : Ctx) (s : AState) (r : Nat) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
-  s' = s ∧ w = BitVec.ofNat 64 r ∧ SR C s' st
+  s' = s ∧ w = BitVec.ofNat 64 r ∧ SR C s' st ∧ r < 2 ^ 62
 
 theorem postSLL_locals (C : Ctx) (s : AState) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
     PostSLL C s a w s' st → PostSLL C s a w s' { st with locals := L } :=
-  fun _ _ _ _ _ ⟨h1, h2, h3⟩ => ⟨h1, h2, sr_of_eq h3 rfl rfl rfl rfl⟩
+  fun _ _ _ _ _ ⟨h1, h2, h3, h4⟩ => ⟨h1, h2, sr_of_eq h3 rfl rfl rfl rfl, h4⟩
 
 /-- **The summed lengths** of a block of blocks from block `i` on, added to `acc` (a sum reaching `2 ^ 62` hangs). -/
 theorem sll_spec (C : Ctx) (hok : CtxOK C)
@@ -1343,7 +1343,7 @@ theorem sll_spec (C : Ctx) (hok : CtxOK C)
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length]
     exact specR_returnI _ (BitVec.ofNat 64 acc) (by simp +decide [sev, Env.get, sllParams, ctxEnv])
-      (fun t ht => ⟨rfl, by simp, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      (fun t ht => ⟨rfl, by simp, sr_of_eq ht.sr rfl rfl rfl rfl, by simpa using ha⟩)
   | succ f ih =>
     intro i acc s hf hi ha
     have hin : i < xss.length := by omega
@@ -1377,12 +1377,12 @@ theorem sll_spec (C : Ctx) (hok : CtxOK C)
       ⟨by simp +decide [sev, Env.get_cons, Env.get, sllParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, sllParams, ctxEnv]; exact word_add1_eq i,
         by simp +decide [sev, Env.get_cons, Env.get, sllParams, ctxEnv], by simp +decide [sev, Env.get_cons], trivial⟩
-      (PostSLL (ctxH C H) s) (fun _ _ _ _ h => h.2.2)
+      (PostSLL (ctxH C H) s) (fun _ _ _ _ h => h.2.2.1)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sllParams _ rfl hlk)
         (ih (i + 1) (acc + xss[i].length) s (by omega) (by omega) hlt))
-      (fun r w s1 st ⟨hs1, hw, _⟩ => ?_)
+      (fun r w s1 st ⟨hs1, hw, _, hb⟩ => ?_)
     subst hs1 hw
-    exact specR_returnI _ _ (by simp [Env.get]) (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ _ (by simp [Env.get]) (fun t ht => ⟨rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl, hb⟩)
 
 end
 

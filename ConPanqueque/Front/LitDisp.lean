@@ -1,6 +1,7 @@
 import ConPanqueque.Front.LitBig
 import ConPanqueque.Front.LitStr
 import ConPanqueque.T.Str.LitW
+import ConPanqueque.Front.StrDec
 
 /-! # Literal lines (`strVal`, `natVal`)
 
@@ -24,33 +25,33 @@ variable {σ : Type}
 /-! ## `strVal` -/
 
 /-- `strVal s` at index `i`: `kQ` the string's first byte in the buffer, `kN` its length. -/
-def exStrVP (C : Ctx) : ProgHOL 64 :=
+def exStrVGP (C : Ctx) (lp : ProgHOL 64) : ProgHOL 64 :=
   tblFreshP fx (vv fTE) (vv fCap) (vv fI)
     (allocP C kKA0 (.shift .lsl (.op .add [vv kN, .const 1]) (.const 3))
       (.seq (.assign .local kKA (.op .add [vv kKA0, .const 8]))
       (.seq (.assign .local kK (.const 0))
       (.seq (.store (vv kKA0) (.const 1))
-      (.seq kcLoop
+      (.seq lp
       (.seq (.assign .local kL1 (.op .add [vv kN, .const 1]))
       (.seq (.call (some (some (.local, fh), none)) fInternLitStr [vv kKA0, vv kL1, vv kN])
         (tblSetP (vv fTE) (vv fI) (vv fh) (.return (.const 0))))))))))
 
-theorem exStrV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+/-- The literal's bytes copied from the buffer. -/
+def exStrVP (C : Ctx) : ProgHOL 64 := exStrVGP C kcLoop
+
+theorem exStrVG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hcN : C.code.lookup fInternLitStr = some ([(pKeyN, .one), (lEn, .one), (lHn, .one)], litStrBody, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [fx, fh, kKA0, kKA, kK, kC, kS, kW, kJ, kL1], x ∈ D)
     (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
-    (bufJ q len : Nat) (bs : List UInt8) (hpk : Packed C.H bufJ bs) (hqn : q + len ≤ bs.length)
-    (hbl : bs.length < 2 ^ 59) (hbuf : bufJ + bs.length / 8 < C.H.length)
-    (i : Nat) (str : String) (hi : i < 2 ^ 64)
-    (hstr : str.toByteArray.data.toList = (bs.drop q).take len)
+    (len : Nat) (hlen : len < 2 ^ 59) (i : Nat) (str : String) (hi : i < 2 ^ 64)
+    (hsl : str.toByteArray.data.toList.length = len) (lp : ProgHOL 64)
+    (hfill : NmFill (σ := σ) C s Γ D lp str [kK, kKA, kKA0, fx])
     (hTE : Γ.get fTE = some (cellA C jE)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
-    (hI : Γ.get fI = some (BitVec.ofNat 64 i))
-    (hQ : Γ.get kQ = some (BitVec.ofNat 64 q)) (hN : Γ.get kN = some (BitVec.ofNat 64 len))
-    (hBA : Γ.get kBA = some (cellA C bufJ)) :
-    SpecR (Inv (σ := σ) C s Γ M D) (exStrVP C) s (parseExprEntryD st i (.strVal str)) (ExPost C jE cap st i) := by
+    (hI : Γ.get fI = some (BitVec.ofNat 64 i)) (hN : Γ.get kN = some (BitVec.ofNat 64 len)) :
+    SpecR (Inv (σ := σ) C s Γ M D) (exStrVGP C lp) s (parseExprEntryD st i (.strVal str)) (ExPost C jE cap st i) := by
   have hlay := hok.heapLay
-  unfold exStrVP
+  unfold exStrVGP
   refine specR_tblFreshI fx (hD fx (by simp)) jE cap st.exprs hrel hcap (vv fTE) (vv fCap) (vv fI)
     (by simpa [sev, vv] using hTE) (by simpa [sev, vv] using hC) i hi (by simpa [sev, vv] using hI)
     (fun hic hg => ?_)
@@ -79,30 +80,23 @@ theorem exStrV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   let H2 := (H' ++ ws).set o 1
   have hl2 : H2.length = H'.length + (len + 1) := by simp [H2, hl1]
   have hp2 : C.H <+: H2 := prefix_set_ge (hpre'.trans (List.prefix_append _ _)) o hCH _
-  let wsb := (bs.drop q).map (fun b => BitVec.ofNat 64 b.toNat)
-  have g5 : ∀ y, y ∉ [kK, kKA, kKA0, fx] →
-      Env.get ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: Γ) y = Env.get Γ y := by
+  let Γ0 : Env := (kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: Γ
+  have g5 : ∀ y, y ∉ [kK, kKA, kKA0, fx] → Env.get Γ0 y = Env.get Γ y := by
     intro y hy
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
-    simp only [Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2]
-  refine kc_spec (C := ctxH C1 H2) (ctxOK_H hok _) (fun x hx => hD x (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
-      rcases hx with rfl|rfl|rfl|rfl|rfl <;> simp)) bufJ (o + 1) q len bs
-    (packed_prefix hpk hp2) hqn (by omega) (by simp only [ctxH]; have := hp2.length_le; omega)
-    (by simp only [ctxH]; omega) (by have := hok.heapLay; omega)
-    (fun k hk i' hi' => by have := Nat.div_le_div_right (c := 8) (Nat.le_of_lt hi'); omega)
-    (by rw [g5 _ (by decide)]; exact hBA)
-    (by simp only [Env.get_cons, show (kKA = kK) = False from by decide, ite_false, ite_true]; rfl)
-    (by rw [g5 _ (by decide)]; exact hQ)
-    (by simp only [Env.get_cons, ite_true]) (by rw [g5 _ (by decide)]; exact hN) ?_
+    simp only [Γ0, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1, ite_eq_right hy.2.2.2]
+  have hCHo : C.H.length < o + 1 := by omega
+  refine hfill H2 (o + 1) Γ0 hp2 hCHo (by rw [hsl]; show o + 1 + len ≤ H2.length; omega) (by rw [hsl]; omega)
+    (by simp only [Γ0, Env.get_cons, show (kKA = kK) = False from by decide, ite_false, ite_true])
+    (by simp only [Γ0, Env.get_cons, ite_true])
+    (by rw [g5 _ (by decide), hsl]; exact hN) g5 _ _ _ _ (fun Γ' hΓ' => ?_)
+  rw [hsl]
   -- the key is in place
-  let H3 := kcH H2 (o + 1) wsb len
-  change SpecR (Inv (ctxH (ctxH C1 H2) H3) s (kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) ::
-    (fx, 0) :: Γ) H2 bufJ (o + 1) q wsb len) [] D) _ s _ _
-  have hsl : str.toByteArray.data.toList.length = len := by rw [hstr]; simp; omega
+  let H3 := kcH H2 (o + 1) (Enc.strW str) len
+  change SpecR (Inv (ctxH (ctxH C1 H2) H3) s Γ' [] D) _ s _ _
   have hkl : (Enc.encLit ⟨.strVal str⟩).length = len + 1 := by simp [Enc.encLit, Enc.strW, hsl]
   have hl3 : H3.length = H'.length + (len + 1) := by simp [H3, kcH_length, hl2]
-  have hp3 : C.H <+: H3 := prefix_kcH hp2 (o + 1) (by omega) wsb len
+  have hp3 : C.H <+: H3 := prefix_kcH hp2 (o + 1) (by omega) _ len
   have hkey : ∀ j (hj : j < (Enc.encLit ⟨.strVal str⟩).length), H3[o + j]? = some ((Enc.encLit ⟨.strVal str⟩)[j]) := by
     intro j hj
     rw [hkl] at hj
@@ -115,28 +109,17 @@ theorem exStrV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       show H'.length < H'.length + (len + 1); omega
     | succ k =>
       rw [ite_eq_left ⟨by omega, by omega, by omega⟩]
-      have hk1 : k < str.toByteArray.data.toList.length := by omega
-      simp only [Enc.encLit, List.getElem_cons_succ, Enc.strW, List.getElem_map]
-      simp only [wsb, List.getD_eq_getElem?_getD, List.getElem?_map, List.getElem?_drop,
-        show o + (k + 1) - (o + 1) = k by omega]
-      rw [List.getElem?_eq_getElem (by omega)]
-      simp only [Option.map_some, Option.getD_some, Option.some.injEq]
-      congr 2
-      have := congrArg (fun l => l[k]?) hstr
-      simp only [List.getElem?_take, ite_eq_left (show k < len by omega), List.getElem?_drop] at this
-      rw [List.getElem?_eq_getElem hk1, List.getElem?_eq_getElem (by omega)] at this
-      exact (Option.some.inj this).symm
-  have gG : ∀ y, y ∉ [kK, kC, kS, kW, kJ] → y ∉ [kK, kKA, kKA0, fx] →
-      Env.get (kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: Γ) H2 bufJ (o + 1) q wsb len) y
-        = Env.get Γ y :=
-    fun y h1 h2 => by rw [kcG_get _ _ _ _ _ _ y h1 len]; exact g5 y h2
+      simp only [Enc.encLit, List.getElem_cons_succ, show o + (k + 1) - (o + 1) = k by omega]
+      rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by simp [Enc.strW, hsl]; omega)]
+      rfl
+  have gG : ∀ y, y ∉ [kK, kC, kS, kW, kJ] → y ∉ [kK, kKA, kKA0, fx] → Env.get Γ' y = Env.get Γ y :=
+    fun y h1 h2 => by rw [hΓ' y h1]; exact g5 y h2
   refine specR_assignI kL1 (.op .add [vv kN, .const 1]) (BitVec.ofNat 64 (len + 1)) (hD kL1 (by simp))
     (by simp only [sev, vv]; rw [gG _ (by decide) (by decide), hN]; simp only [Option.bind_eq_bind,
           Option.bind_some, Option.pure_def]; congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]) ?_
-  have hka0 : Env.get (kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: Γ) H2 bufJ (o + 1) q
-      wsb len) kKA0 = some (cellA C o) := by
-    rw [kcG_get _ _ _ _ _ _ kKA0 (by decide) len]
-    simp only [Env.get_cons, show (kKA0 = kK) = False from by decide, show (kKA0 = kKA) = False from by decide,
+  have hka0 : Env.get Γ' kKA0 = some (cellA C o) := by
+    rw [hΓ' kKA0 (by decide)]
+    simp only [Γ0, Env.get_cons, show (kKA0 = kK) = False from by decide, show (kKA0 = kKA) = False from by decide,
       ite_false, ite_true]
   refine specR_callNIA fh fInternLitStr [pKeyN, lEn, lHn] [vv kKA0, vv kL1, vv kN] litStrBody
     [cellA C o, BitVec.ofNat 64 (len + 1), BitVec.ofNat 64 len] (by decide) rfl (hD fh (by simp)) hcN
@@ -158,9 +141,7 @@ theorem exStrV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   have eC : ctxH (ctxH (ctxH C1 H2) H3) C.H = C := ctxH_self C
   rw [eC]
   have gF : ∀ y, y ∉ [fh, kL1] → y ∉ [kK, kC, kS, kW, kJ] → y ∉ [kK, kKA, kKA0, fx] →
-      Env.get ((fh, Enc.idxW h) :: (kL1, BitVec.ofNat 64 (len + 1)) ::
-        kcG ((kK, 0) :: (kKA, cellA C (o + 1)) :: (kKA0, cellA C o) :: (fx, 0) :: Γ) H2 bufJ (o + 1) q wsb len) y
-        = Env.get Γ y := by
+      Env.get ((fh, Enc.idxW h) :: (kL1, BitVec.ofNat 64 (len + 1)) :: Γ') y = Env.get Γ y := by
     intro y h0 h1 h2
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at h0
     simp only [Env.get_cons, ite_eq_right h0.1, ite_eq_right h0.2]; exact gG y h1 h2
@@ -170,13 +151,16 @@ theorem exStrV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
   exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
-/-- A `strVal` line: the string scanner gives the closing quote, then `kQ`/`kN` are the body's start
-and length. -/
+/-- A `strVal` line: the string scanner gives the closing quote, so `kN` is the body's length, and the
+decoder the string's length; equal lengths: the body, copied from the buffer (`kQ` its first byte);
+otherwise (an escape) the decoder fills the key. -/
 def strVLineP (C : Ctx) : ProgHOL 64 :=
   .seq (callTo kSE fStr [vv kBA, vv kBN, vv kPos])
-    (.seq (.assign .local kQ (.op .add [vv kPos, .const 1]))
-      (.seq (.assign .local kN (.op .sub [vv kSE, vv kQ]))
-        (capG fI (exStrVP C))))
+    (.seq (.assign .local kN (.op .sub [.op .sub [vv kSE, vv kPos], .const 1]))
+      (.seq (callTo kSE fDec [vv kBA, vv kBN, vv kPos, .const (BitVec.ofNat 64 (2 ^ 63))])
+        (.ite (.cmp .equal (vv kSE) (vv kN))
+          (.seq (.assign .local kQ (.op .add [vv kPos, .const 1])) (capG fI (exStrVP C)))
+          (.seq (.assign .local kN (vv kSE)) (.seq (.assign .local kQ (vv kPos)) (capG fI (exStrVGP C dcLoop)))))))
 
 theorem strVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hcN : C.code.lookup fInternLitStr = some ([(pKeyN, .one), (lEn, .one), (lHn, .one)], litStrBody, .one))
@@ -201,38 +185,113 @@ theorem strVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     (by simpa [sev, vv] using hBA) (by simpa [sev, vv] using hBN) (by simpa [sev, vv] using hP)
     (fun t callee ht c1 c2 c3 => slotCall (s := s) (D := D) hok hbuf hsc pos ssFun _ (fun u hb hc l1 l2 l3 =>
       ssFun_sound2 u (cellA C bufJ) b hplat hb pos (Nat.le_of_lt hpb) hc.2.2.2.1 l1 l2 l3) t callee _ _ ht c1 c2 c3)
-    (fun w3 ⟨ee, hw3, hee, hpe, s', hs', hutf⟩ => ?_)
+    (fun w3 ⟨ee, hw3, hee, hpe, s', hs'⟩ => ?_)
   have hstr : str = s' := scanString_det hr hs'
+  subst hstr
   let Γ3 : Env := (kSE, w3) :: Γ
   have g3 : ∀ y, y ≠ kSE → Γ3.get y = Γ.get y := fun y h0 => by simp only [Γ3, Env.get_cons, ite_eq_right h0]
-  refine specR_assignI kQ _ (BitVec.ofNat 64 (pos.toNat + 1)) (hD _ (by simp))
-    (by simp only [sev, vv]; rw [g3 _ (by decide), hP]
-        simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
-        rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, ofNat_add64]) ?_
-  let Γ4 : Env := (kQ, BitVec.ofNat 64 (pos.toNat + 1)) :: Γ3
+  -- the body's length
   refine specR_assignI kN _ (BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1))) (hD _ (by simp))
-    (by simp only [sev, vv, Γ4, Γ3, Env.get_cons, ite_eq_right (show kSE ≠ kQ by decide), ite_eq_left, hw3]
+    (by simp only [sev, vv, Γ3, Env.get_cons, ite_eq_right (show kPos ≠ kSE by decide), ite_eq_left, hw3, hP]
         simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
-        rw [BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]) ?_
-  let Γ5 : Env := (kN, BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1))) :: Γ4
-  have g5 : ∀ y, y ≠ kN → y ≠ kQ → y ≠ kSE → Γ5.get y = Γ.get y := fun y hn hq hs => by
-    simp only [Γ5, Γ4, Env.get_cons, ite_eq_right hn, ite_eq_right hq]; exact g3 y hs
-  refine specR_capG fI i (by rw [g5 _ (by decide) (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
+        rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega),
+          BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]
+        rw [Nat.sub_sub]) ?_
+  let Γ4 : Env := (kN, BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1))) :: Γ3
+  have g4 : ∀ y, y ≠ kN → y ≠ kSE → Γ4.get y = Γ.get y := fun y hn h0 => by
+    simp only [Γ4, Env.get_cons, ite_eq_right hn]; exact g3 y h0
+  -- the string's length
+  refine specR_retP4' kSE fDec sB sN sI sKk decFun (vv kBA) (vv kBN) (vv kPos) (.const (BitVec.ofNat 64 (2 ^ 63)))
+    (cellA C bufJ) (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 pos.toNat) (BitVec.ofNat 64 (2 ^ 63)) _ (by decide)
+    (hD _ (by simp)) (fun t ht => (hsc t ht.sr.code).2.2.2.2.2.2.2.2.2.2.2.2.2.2)
+    (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide)]; exact hBA)
+    (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide)]; exact hBN)
+    (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide)]; exact hP) rfl
+    (fun t callee ht c1 c2 c3 c4 => decFun_sound (callEntryStateHOLFinite t callee) _ b hplat
+      (bytesAt_congr (bufOK_bytes (H := C.H) (t := t) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk (Nat.le_refl _)) rfl rfl rfl)
+      pos (Nat.le_of_lt hpb) (2 ^ 63) (by decide) c1 c2 c3 c4)
+    (fun w4 ⟨e4, s4, hs4, he4, hpe4, hw4, hpl4, hle4⟩ => ?_)
+  have hss : str = s4 ∧ ee + 1 = e4 + 1 := by
+    have := hs'.symm.trans hs4; simp only [ConLeche.Frontend.ScanRes.ok.injEq] at this; exact this
+  obtain ⟨rfl, he⟩ := hss
+  have hee4 : ee = e4 := by
+    apply USize.toNat_inj.mp
+    have h1 := ConLeche.Frontend.usizeStep b ee ((hplat.lt_iff ee).mpr hee)
+    have h2 := ConLeche.Frontend.usizeStep b e4 ((hplat.lt_iff e4).mpr he4)
+    have := congrArg USize.toNat he; omega
+  subst hee4
+  have hsz : b.size < 2 ^ 59 := hsmall
+  let len := str.toByteArray.data.toList.length
+  have hlen : len ≤ ee.toNat - (pos.toNat + 1) := hle4
+  have hw4' : w4 = BitVec.ofNat 64 len := by
+    rw [hw4]; congr 1; exact dif_neg (by omega)
+  subst hw4'
+  let Γ5 : Env := (kSE, BitVec.ofNat 64 len) :: Γ4
+  have g5 : ∀ y, y ≠ kSE → y ≠ kN → Γ5.get y = Γ.get y := fun y h0 hn => by
+    simp only [Γ5, Env.get_cons, ite_eq_right h0]; exact g4 y hn h0
+  have hN5 : Γ5.get kN = some (BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1))) := by
+    simp only [Γ5, Γ4, Env.get_cons, ite_eq_right (show kN ≠ kSE by decide), ite_eq_left]
   have := natCap_lt
-  have hp1 : (pos + 1).toNat = pos.toNat + 1 := ConLeche.Frontend.usizeStep b pos ((hplat.lt_iff pos).mpr hpb)
-  refine exStrV_spec ra C hok hcN s _ M D (fun x hx => hD x (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp))
-    st jE cap hrel hcap bufJ (pos.toNat + 1) (ee.toNat - (pos.toNat + 1)) b.data.toList hbuf.pk
-    (by simp; omega) (by simpa using hsmall) (by simpa using hbuf.len) i str (by omega) ?_
-    (by rw [g5 _ (by decide) (by decide) (by decide)]; exact hTE)
-    (by rw [g5 _ (by decide) (by decide) (by decide)]; exact hC) hI'
-    (by simp only [Γ5, Γ4, Env.get_cons, ite_eq_right (show kQ ≠ kN by decide), ite_eq_left])
-    (by simp only [Γ5, Env.get_cons, ite_eq_left])
-    (by rw [g5 _ (by decide) (by decide) (by decide)]; exact hBA)
-  rw [hstr]
-  show s'.toUTF8.data.toList = _
-  rw [hutf, extract_toList, hp1]
+  refine specR_ifI _ _ (sev_eq2 Γ5 kSE kN (BitVec.ofNat 64 len) _ (by simp only [Γ5, Env.get_cons, ite_eq_left]) hN5)
+    (fun heq => ?_) (fun hne => ?_)
+  · -- the body is the string: copied from the buffer
+    have hl : len = ee.toNat - (pos.toNat + 1) := by
+      have : BitVec.ofNat 64 len = BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1)) := by
+        by_cases h : BitVec.ofNat 64 len = BitVec.ofNat 64 (ee.toNat - (pos.toNat + 1))
+        · exact h
+        · simp [bw, h] at heq
+      exact (Scan.ofNat_inj _ _ (by omega) (by omega)).mp this
+    have hbody := hpl4 hl
+    refine specR_assignI kQ _ (BitVec.ofNat 64 (pos.toNat + 1)) (hD _ (by simp))
+      (by simp only [sev, vv]; rw [g5 _ (by decide) (by decide), hP]
+          simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+          rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, ofNat_add64]) ?_
+    let Γ6 : Env := (kQ, BitVec.ofNat 64 (pos.toNat + 1)) :: Γ5
+    have g6 : ∀ y, y ≠ kQ → y ≠ kSE → y ≠ kN → Γ6.get y = Γ.get y := fun y hq h0 hn => by
+      simp only [Γ6, Env.get_cons, ite_eq_right hq]; exact g5 y h0 hn
+    refine specR_capG fI i (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
+    refine exStrVG_spec ra C hok hcN s _ M D (fun x hx => hD x (by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp))
+      st jE cap hrel hcap len (by omega) i str (by omega) rfl kcLoop ?_
+      (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hTE)
+      (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hC) hI'
+      (by rw [show Γ6.get kN = Γ5.get kN from by simp only [Γ6, Env.get_cons, ite_eq_right (show kN ≠ kQ by decide)], hN5, hl])
+    refine nmFill_kc C hok s _ D (fun x hx => hD x (by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
+        rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp))
+      bufJ (pos.toNat + 1) b.data.toList hbuf.pk str
+      (by have h1 : str.toByteArray.data.toList.length ≤ ee.toNat - (pos.toNat + 1) := hlen
+          have h2 : b.data.toList.length = b.size := by simp
+          omega) (by simpa using hsmall)
+      (by simpa using hbuf.len)
+      (by rw [show str.toByteArray.data.toList.length = ee.toNat - (pos.toNat + 1) from hl]; exact hbody) (by simp only [Γ6, Env.get_cons, ite_eq_left])
+      (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hBA) _ (by decide) (by decide)
+  · -- an escape: the decoder fills the key
+    refine specR_assignI kN _ (BitVec.ofNat 64 len) (hD _ (by simp))
+      (by simp only [sev, vv, Γ5, Env.get_cons, ite_eq_left]) ?_
+    refine specR_assignI kQ _ (BitVec.ofNat 64 pos.toNat) (hD _ (by simp))
+      (by simp only [sev, vv]
+          rw [show Env.get ((kN, BitVec.ofNat 64 len) :: Γ5) kPos = Γ5.get kPos from by
+            simp only [Env.get_cons, ite_eq_right (show kPos ≠ kN by decide)], g5 _ (by decide) (by decide)]
+          exact hP) ?_
+    let Γ6 : Env := (kQ, BitVec.ofNat 64 pos.toNat) :: (kN, BitVec.ofNat 64 len) :: Γ5
+    have g6 : ∀ y, y ≠ kQ → y ≠ kN → y ≠ kSE → Γ6.get y = Γ.get y := fun y hq hn h0 => by
+      simp only [Γ6, Env.get_cons, ite_eq_right hq, ite_eq_right hn]; exact g5 y h0 hn
+    refine specR_capG fI i (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hI) (fun hiN hI' => ?_)
+    refine exStrVG_spec ra C hok hcN s _ M D (fun x hx => hD x (by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
+        rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp))
+      st jE cap hrel hcap len (by omega) i str (by omega) rfl dcLoop ?_
+      (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hTE)
+      (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hC) hI'
+      (by simp only [Γ6, Env.get_cons, ite_eq_right (show kN ≠ kQ by decide), ite_eq_left])
+    exact nmFill_dc hok (fun x hx => hD x (by
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
+        rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp)) hsc bufJ b hbuf pos (ee + 1) str hs'
+      (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hBA)
+      (by rw [g6 _ (by decide) (by decide) (by decide)]; exact hBN)
+      (by simp only [Γ6, Env.get_cons, ite_eq_left]) _ (by decide) (by decide) (by decide)
 
 /-! ## `natVal` -/
 
