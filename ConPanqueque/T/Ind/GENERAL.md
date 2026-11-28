@@ -792,3 +792,64 @@ What remains for k > 1 end to end:
    the constructor total, the `numIndices` check of `checkRecIndicesD` against the type the name prefixes), and the
    block layout `types ++ ctors ++ recs`; `IndShape`/`IndBounds` restated for lists.
 2. Nested blocks (§2), and blocks with more than one projection table (`bta` still hangs on two).
+
+## 16. Mutual blocks, round 10: the front end over every type and recursor (progress log)
+
+Item 1 of §15's "What remains" is done: the inductive line (`Front/IndLine.lean`, `indLineG_spec`) is stated and
+proved for any number of type, constructor and recursor records (unnested).  The one-type line (`indLine_spec`,
+`IndShape`, `IndBounds`, `typePart`/`ctorPart`/`recP`) is gone; `IndLineA`–`H` stay as the library of pieces
+(`cvP`, `distP`, `ctorBody`, the rule loop, the robust-record lemmas).  New files:
+
+1. **`IndGTwin`** (pure twin): `processIndG_ok` — `processLineCoreD st (.ind tys cts rcs)` pushes
+   `indBlockG st tys cts rcs Ts = types ++ (ctorsOf tys Ts cts) ++ recs` when the types are safe, unnested, at one
+   `numParams`; type `i`'s constructors sit at `tyOff tys i` (`tyOff` = the running offset) and carry `CtorTw`
+   (`cidx`, `induct`, the telescope); the flattened names are distinct; every recursor carries `RecTw` (counts,
+   the index test against every type whose name handle is the recursor name's prefix).  The twin's three loops
+   (`orderBlockCtorsD` outer/inner, `checkRecRecordsD`/`checkRecIndicesD`) are proved by induction
+   (`outerG_ok`, `innerG_ok`, `recsG_ok`, `recIdxList_ok`); `installG_ok` for the three `mapM`s.
+2. **`IndGCtor`**: `indCtorLoopG` (`ctorBodyG`/`ctorCoreG`): as `ctorBody`, but constructor record `G = O + J`
+   (running offset `O`) is the type's `J`-th: record index and pointer slot by `G`, name slot and `cidx` by `J`.
+   `CtorFactsG` keeps every cell outside the constructor slots.
+3. **`IndGName`**: `namePrefixOf(h)` (`nmpreBody`, `specR_nmpreI`): view a name handle, hang unless a string node,
+   answer its prefix handle; the store is only read.
+4. **`IndGRecIdx`**: `indRecIdxLoop` (`rxCore`): for every type record whose stored name word is the prefix,
+   `fPiSortTele` of its stored type must be absent or `nP + numIndices` long (the type records are read back
+   through the pointer block: name at `o + 1`, type at `o + 3`).
+5. **`IndGRec`**: `recRulesG` (the rules, the record `[5, …]` with `mi`/`rp` from `nP + nT + nC`, the pointer in
+   recursor slot `Ri`), `recBodyG` (fields, `cvP`, `namePrefixOf`, `numParams = nP`, `numMotives = nT`,
+   `numMinors = nC`, the index loop), `indRecLoop` (`recCoreG`, `RecFactsG`, `RecOKG`).
+6. **`IndGType`**: `indTypeLoop` (`tyCoreG`): type record `I` (safe, unnested, `numParams = ilP`), its record and
+   pointer slot, its constructor-name block (`lstBlk`), the fit check `|fb| + L ≤ nC`, the constructor loop at
+   offset `|fb| = tyOff tys I`, the names appended to `fb` (`appendBlock`; `catF_spec` adds that the answer is
+   the old block or fresh, so `fb` stays above the robustness bound), then itself.  `TyFactsG`/`TyOKG`.
+7. **`IndLine`** (rewritten): `indLinePG` — the three counts (`nT ≠ 0`, `nT + nC + nR < 2⁵⁵`), `nP` of type 0,
+   the pointer block (`nT + nC + nR` slots; types at `ob + 1 + i`, constructors at `ob + 1 + nT + g`, recursors
+   at `ob + 1 + nT + nC + r`), the empty block, the empty name block, the type loop, the name count `= nC`,
+   `distP` over the flattened names, the recursor loop, the record `[4, nP, ob]` and the push.  `indTailG_spec`
+   assembles `processIndG_ok`, `IndBoundsP` (`indBlockG_bounds`) and `IndBlk` (`indBlk_cells`).
+   `indLineP C := indLinePG C`; `ILCodesG` = `ILCodes` + the five new lookups + `CatCodes` (in `FrontCodes.ilc`,
+   the one changed line of `Apply.lean`; discharged by `front_ok`'s `code_auto'`).
+
+Code table: new procedures `indCtorLoopG`, `indTypeLoop`, `indRecLoop`, `indRecIdxLoop`, `namePrefixOf`
+(`appendBlock` was already there); `indCtorLoop` (the one-type loop) is still required by `FrontCodes.cCL`
+but no longer called.  `main_pipeline_prelude` is unchanged.
+
+**Binary (re-emitted, cake `--reg_alg=4`, heap 4000, 6 min):** 124/612 fixtures accepted (117 expected-accept,
+r9: 112); no expected-reject/decline/error fixture is accepted (the 7 `cmp_*_s` stream halves have no standalone
+expectation and were accepted before).  Newly accepted: `ind_mutual_three`, `ind_mutual_zero_ctor`,
+`ind_mutual_param_defeq`, `corner_prop_mutual_small`, `restrict_a12_mutual_indexed`.  The front end's die
+(`f_line23`) is gone; the line now dies only where it should:
+
+| die (instrumented numbering) | where | expected-accept fixtures | what |
+|---|---|---|---|
+| 7704 | `f_indTypeLoop` | 122 (all nested blocks) | `numNested ≠ 0` (nested blocks, §2) |
+| 3614 | `f_streamRecsChecks` | 35 (6 mutual) | the stream recursor's type is not hash-cons equal to the generated one; the twin then runs `recTyCheck` (defeq up to the telescope), the port hangs (`sqr`) |
+| 2274 | `f_checkDefn` | 16 | Nat-op pins (the other agent's) |
+| 2907 | `f_reduceMembers` | 10 (`ind_defhead_mutual`) | a member's type stored at a definition |
+| 3310 | `f_blockTablesAll` | 8 (5 mutual: `ind_mutual_sort_defeq`, `ind_mutual_wide_telescope`, `mutual_struct_proj`, `tower_mutual`, `corner_unitcaps_mutual_free`) | more than one projection table in a block (`bta`) |
+| 7694 | `f_indCtorLoopG` | 1 (`ind_ctor_order`) | constructor records not in block order (the twin reorders them by name) |
+
+What remains for mutual blocks: (1) `recTyCheck` in `sqr` (stream recursor types equal only up to defeq);
+(2) `bta`/`cbkInst` over several projection tables; (3) `rmFill` reducing members stored at definitions;
+(4) nested blocks (§2), which now die at the type loop's `numNested` test; (5) constructor records in any order
+(a name lookup instead of the positional test).

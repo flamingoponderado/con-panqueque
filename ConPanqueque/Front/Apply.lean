@@ -82,7 +82,7 @@ structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   l18 : C.code.lookup (fLine 18) = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue pairL (lvPairLineP fInternLMax), .one)
   l19 : C.code.lookup (fLine 19) = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue pairL (lvPairLineP fInternLImax), .one)
   cLnKB : C.code.lookup fLnKB = some ([(sB, .one), (sN, .one), (sI, .one)], lineFunKB, .one)
-  ilc : ILCodes σ C
+  ilc : ILCodesG σ C
   cCL : C.code.lookup fCtorLoop = some (ctorPs.map (fun p => (p, ShapeHOL.one)), prologue ctorL (ctorCore C), .one)
   cRL : C.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C), .one)
   l23 : C.code.lookup (fLine 23) = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue indL (indLineP C), .one)

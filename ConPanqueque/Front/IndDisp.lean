@@ -17,19 +17,15 @@ open ConLeche.Frontend (ExprRec LevelRec NameRec LineRec LinePayload ScanRes byt
 
 variable {σ : Type}
 
-/-- The inductive line function's locals (`indMods` without the parameter `fU`). -/
-def indL : List MlS := [ilTp, ilCp, ilRp, ilN, ilQ, ilP, ilNc, ilRq, ilE, ilOB, ilTh, ilTy, ilCB, ilA, ilB, ilX, ilY, fW3, fV2, ilD, ilK, ilRl, ilNu, ilRP, ilZ, ilR, kR, kCnt, fy, fz, ilT, ilL, kK, kG2, kX, kY, kKA0, kKA, kN]
+/-- The inductive line function's locals. -/
+def indL : List MlS := indModsG
 
 theorem indL_none (C : Ctx) (jN jL jE cap : Nat) (wi ws0 : BitVec 64) (bufJ bsz rb capD : Nat) :
     ∀ y, y ∈ indL → (lineEnv C jN jL jE cap wi ws0 bufJ bsz rb capD).get y = none := by
-  intro y hy; simp only [indL, List.mem_cons, List.not_mem_nil, or_false] at hy
-  rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [lineEnv, ctxEnv, linePs, lineVs, Env.get]
+  intro y hy; simp only [indL, indModsG, List.mem_cons, List.not_mem_nil, or_false] at hy
+  rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [lineEnv, ctxEnv, linePs, lineVs, Env.get]
 
-theorem indMods_sub : ∀ x ∈ indMods, x ∈ fU :: (ctxLocals ++ indL) := by
-  intro x hx
-  simp only [indMods, distMods, recMods, cvMods, lbMods, List.cons_append, List.nil_append, List.mem_cons,
-    List.not_mem_nil, or_false] at hx
-  rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [indL, ctxLocals]
+theorem indMods_sub : ∀ x ∈ indModsG, x ∈ fU :: (ctxLocals ++ indL) := fun x hx => by simp [indL, hx]
 
 theorem scanIndDecl_ind {b : ByteArray} {i e : USize} {r : DeclRec} (h : scanIndDecl b i = .ok r e) :
     ∃ tys cts rcs, r = .ind tys cts rcs := by
@@ -50,7 +46,7 @@ theorem tag_23 {k : Key} {a : LActP} (hm : (k, a) ∈ lineTblP) (ht : a.tag = 23
   rcases hm with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> (simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h) <;>
     first | rfl | (simp [LActP.tag] at ht)
 
-theorem indCore (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
+theorem indCore (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (hcL : C.code.lookup fCtorLoop = some (ctorPs.map (fun p => (p, ShapeHOL.one)), prologue ctorL (ctorCore C), .one))
     (hrL : C.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C), .one))
     (s : AState) (st : StateD) (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray)
@@ -63,16 +59,16 @@ theorem indCore (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
       bufJ b.size rb capD) [] (ctxLocals ++ indL)) (indLineP C) s (processLineCoreD st d)
       (fun a w s' t' => ∃ d, DeclPost C F rb capD C.H st d a w s' t') := by
   obtain ⟨tys, cts, rcs, rfl⟩ := scanIndDecl_ind hd
-  exact specR_declAdd fU _ (lineEnv_U ..) (specR_mono (indLine_spec C hok cc hcL hrL s _ [] _ indMods_sub
+  exact specR_declAdd fU _ (lineEnv_U ..) (specR_mono (indLineG_spec C hok cc hrL s _ [] _ indMods_sub
     st F rb capD jN jE cap bufJ b hreln hrele hcap hcapN hbuf hdr hcapD pos e hpos tys cts rcs hd
     (lineEnv_TN ..) (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)
-    (lineEnv_RB ..) (lineEnv_CD ..)) (fun u hu => hu) (fun a w s' u ⟨_, _, hp, _⟩ => ⟨_, hp⟩))
+    (lineEnv_RB ..) (lineEnv_CD ..)) (fun u hu => hu) (fun a w s' u ⟨_, _, hp⟩ => ⟨_, hp⟩))
 
 section
 variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray}
 
 theorem brInd {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
-    {rest : ProgHOL 64} (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
+    {rest : ProgHOL 64} (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (hcL : C.code.lookup fCtorLoop = some (ctorPs.map (fun p => (p, ShapeHOL.one)), prologue ctorL (ctorCore C), .one))
     (hrL : C.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C), .one))
     (fL : MlS) (hcF : C.code.lookup fL =
