@@ -23,7 +23,7 @@ def indL : List MlS := indModsG
 theorem indL_none (C : Ctx) (jN jL jE cap : Nat) (wi ws0 : BitVec 64) (bufJ bsz rb capD : Nat) :
     ∀ y, y ∈ indL → (lineEnv C jN jL jE cap wi ws0 bufJ bsz rb capD).get y = none := by
   intro y hy; simp only [indL, indModsG, List.mem_cons, List.not_mem_nil, or_false] at hy
-  rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [lineEnv, ctxEnv, linePs, lineVs, Env.get]
+  rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp +decide [lineEnv, ctxEnv, linePs, lineVs, Env.get]
 
 theorem indMods_sub : ∀ x ∈ indModsG, x ∈ fU :: (ctxLocals ++ indL) := fun x hx => by simp [indL, hx]
 

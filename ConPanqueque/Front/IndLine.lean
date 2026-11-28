@@ -1,4 +1,4 @@
-import ConPanqueque.Front.IndGType
+import ConPanqueque.Front.IndGNest
 
 /-! # The inductive line, general
 
@@ -74,9 +74,10 @@ structure ILCodesG (σ : Type) (C : Ctx) : Prop where
   cX : C.code.lookup fRecIdx = some (rxPs.map (fun p => (p, ShapeHOL.one)), prologue rxL rxCore, .one)
   cNP : C.code.lookup T.Ind.fNmPre = some ([(T.Ex.pH, .one)], T.Ind.nmpreBody, .one)
   cat : T.Ind.CatCodes C
+  cN : C.code.lookup fNestAny = some (naPs.map (fun p => (p, ShapeHOL.one)), prologue naL naCore, .one)
 
 theorem ILCodesG.toH {C : Ctx} (cc : ILCodesG σ C) (H : List (BitVec 64)) : ILCodesG σ (ctxH C H) :=
-  ⟨cc.il.toH H, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self⟩⟩
+  ⟨cc.il.toH H, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self⟩, cc.cN⟩
 
 
 /-- After the type loop: the names fit, are distinct; the recursors; the record and the push. -/
@@ -85,8 +86,9 @@ def indTailG (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local ilNL (.load .one (vv ilCB)))
   (.ite (.cmp .notEqual (vv ilNL) (vv ilNc)) hang
   (distP
+  (.seq (.call (some (some (.local, ilNs), none)) fNestAny [vv kBA, vv kBN, vv ilTpz, .const 0, vv ilNt])
   (.seq (.call (some (some (.local, ilZ), none)) fRecLoop (recArgsG (.const 0)))
-  (allocWr C kR [.const 4, vv ilP, vv ilOT] regPushP)))))
+  (allocWr C kR [.const 4, vv ilP, vv ilOT] regPushP))))))
 
 /-- The pointer block, the empty block, the empty name block, the bases; the type loop. -/
 def indAllocG (C : Ctx) : ProgHOL 64 :=
@@ -118,7 +120,7 @@ def indLinePG (C : Ctx) : ProgHOL 64 :=
     hang)))))))
 
 def indModsG : List MlS := [ilTpz, ilCp, ilRpz, ilNt, ilQ, ilP, ilNc, ilNr, ilX, ilOT, ilEz, ilFB, ilOB, ilOR, ilZ,
-  ilCB, ilNL, ilA, ilB, ilY, kR, kCnt]
+  ilCB, ilNL, ilA, ilB, ilY, kR, kCnt, ilNs]
 
 /-! ## The block -/
 
@@ -189,6 +191,7 @@ theorem indBlockG_bounds (st : StateD) (tys : List IndTypeRec) (cts : List IndCt
 
 /-! ## After the type loop -/
 
+set_option maxHeartbeats 800000 in
 theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (hrL : C.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C), .one))
     (s : AState) (Γ : Env) (D : List MlS) (hD : ∀ x ∈ indModsG, x ∈ D)
@@ -197,7 +200,8 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (hcapN : cap ≤ natCap) (hbuf : BufOK C bufJ b) (hdr : DeclsRel C F rb capD C.H st.decls)
     (hcapD : 8 * (rb + 1 + capD) < 2 ^ 64)
     (tys : List IndTypeRec) (cts : List IndCtorRec) (rcs : List IndRecRec) (pR eRs : USize)
-    (hpR : scanIndRecs b pR = .ok rcs eRs) (nP : Nat) (hne : tys ≠ []) (hnP : nP < B55)
+    (hpR : scanIndRecs b pR = .ok rcs eRs) (pT eT : USize) (hpT : scanIndTypes b pT = .ok tys eT)
+    (nP : Nat) (hne : tys ≠ []) (hnP : nP < B55)
     (hK : tys.length + cts.length + rcs.length < B55)
     (H : List (BitVec 64)) (hp0 : C.H <+: H) (ob ofb X : Nat) (hob : C.H.length ≤ ob)
     (hX : X = ob + 1 + tys.length + cts.length + rcs.length) (hXH : X ≤ H.length)
@@ -217,7 +221,7 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (hNr : Γ.get ilNr = some (BitVec.ofNat 64 rcs.length)) (hNt : Γ.get ilNt = some (BitVec.ofNat 64 tys.length))
     (hNc : Γ.get ilNc = some (BitVec.ofNat 64 cts.length)) (hP : Γ.get ilP = some (BitVec.ofNat 64 nP))
     (hOT : Γ.get ilOT = some (cellA C ob)) (hOR : Γ.get ilOR = some (cellA C (ob + tys.length + cts.length)))
-    (hZ : Γ.get ilZ = some (cellA C ofb)) :
+    (hZ : Γ.get ilZ = some (cellA C ofb)) (hTp : Γ.get ilTpz = some (BitVec.ofNat 64 pT.toNat)) :
     SpecR (Inv (σ := σ) (ctxH C H) s Γ [] D) (indTailG C) s (processLineCoreD st (.ind tys cts rcs))
       (fun a w s' t' => ∃ blk nP', DeclPost C F rb capD C.H st (.indDecl blk nP') a w s' t') := by
   have hB : B55 = 2 ^ 55 := rfl
@@ -260,24 +264,45 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     · simpa [Ts, tyName, hT, cvOfD, IConstantInfo.toConstantVal] using h1
     · have := h3; simp only [IConstantInfo.toConstantVal, cvOfD, hty, Option.getD_some] at this
       simpa [tyhs, hty, Nat.add_assoc] using this
+  -- the nested bit
+  refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => processLineCoreD st (.ind tys cts rcs)) rfl ?_
+  refine specR_protoCall (C := ctxH C H) ilNs fNestAny naPs (by decide) naL naCore
+    [vv kBA, vv kBN, vv ilTpz, .const 0, vv ilNt] (naVals (ctxH C H) bufJ b.size pT.toNat 0 tys.length) rfl
+    (hD ilNs (by decide)) cc.cN ?_ (naL_none (ctxH C H) bufJ b.size pT.toNat 0 tys.length)
+    (NaPost (ctxH C H) s tys 0)
+    (fun _ _ _ _ _ ⟨h0, h1, h2⟩ => ⟨h0, sr_of_eq h1 rfl rfl rfl rfl, h2⟩)
+    (naCore_spec (ctxH C H) hokH (cc.il.toH H) cc.cN s bufJ b (bufOK_prefix hbuf hp0) tys pT eT hpT hnT
+      tys.length 0 (by omega) (Nat.zero_le _))
+    (fun _ w s'' H'' => s'' = s ∧ H'' = H ∧ w = bw (nestFrom tys 0 = true))
+    (fun a w s'' u ⟨h0, h1, h2⟩ => ⟨H, ⟨h0, rfl, h2⟩, by rw [ctxH_ctxH, h0]; exact h1⟩) ?_
+  · simp only [EvAll, naVals, sev, vv]
+    refine ⟨?_, ?_, ?_, rfl, ?_, trivial⟩ <;> rw [g2 _ (by decide) (by decide)] <;> assumption
+  intro a w s'' H' ⟨h0, h1, h2⟩
+  subst s''; subst H'; subst w
+  rw [ctxH_ctxH]
+  let Γ3 : Env := (ilNs, bw (nestFrom tys 0 = true)) :: Γ2
+  have g3 : ∀ y, y ∉ distMods → y ∉ [ilNs, ilNL, ilCB] → Γ3.get y = Γ.get y := fun y h1 h2 => by
+    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at h2
+    simp only [Γ3, ConPanqueque.T.Env.get_cons, ite_eq_right h2.1]
+    exact g2 y h1 (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact h2.2)
   -- the recursors
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => processLineCoreD st (.ind tys cts rcs)) rfl ?_
   refine specR_protoCall (C := ctxH C H) ilZ fRecLoop recPsG (by decide) recLG (recCoreG C) (recArgsG (.const 0))
     (recValsG (ctxH C H) bufJ b.size jN jE cap pR.toNat 0 rcs.length tys.length cts.length nP ob
-      (ob + tys.length + cts.length)) rfl (hD ilZ (by decide)) cc.cR ?_
+      (ob + tys.length + cts.length) (nestFrom tys 0)) rfl (hD ilZ (by decide)) cc.cR ?_
     (recLG_none (ctxH C H) bufJ b.size jN jE cap pR.toNat 0 rcs.length tys.length cts.length nP ob
-      (ob + tys.length + cts.length))
-    (RecPostG (ctxH C H) s st Ts tyhs nP tys.length cts.length rcs (ob + tys.length + cts.length) X 0)
+      (ob + tys.length + cts.length) (nestFrom tys 0))
+    (RecPostG (ctxH C H) s st Ts tyhs nP tys.length cts.length (nestFrom tys 0) rcs (ob + tys.length + cts.length) X 0)
     (fun _ _ _ _ _ ⟨h0, H'', h1, h2⟩ => ⟨h0, H'', sr_of_eq h1 rfl rfl rfl rfl, h2⟩)
     (recCoreG_spec C hok cc.il hrL cc.cX cc.cNP cc.cR s st jN jE cap bufJ b hreln hrele hcap hcapN hbuf Ts tyhs nP
-      tys.length cts.length hTl hyl hnP hnT hnC rcs pR eRs hpR hnR ob (ob + tys.length + cts.length) X (by omega)
+      tys.length cts.length (nestFrom tys 0) hTl hyl hnP hnT hnC rcs pR eRs hpR hnR ob (ob + tys.length + cts.length) X (by omega)
       (by omega) (by omega) rcs.length 0 H (by omega) (Nat.zero_le _) hp0 hXH hcell)
-    (fun _ _ s'' H'' => s'' = s ∧ RecFactsG (ctxH C H) s st Ts tyhs nP tys.length cts.length rcs
+    (fun _ _ s'' H'' => s'' = s ∧ RecFactsG (ctxH C H) s st Ts tyhs nP tys.length cts.length (nestFrom tys 0) rcs
       (ob + tys.length + cts.length) X 0 H'')
     (fun a w s'' u ⟨h0, H'', h1, h2⟩ => ⟨H'', ⟨h0, h2⟩, by rw [h0]; exact h1⟩) ?_
   · simp only [EvAll, recArgsG, recValsG, sev, vv]
-    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩ <;>
-    rw [g2 _ (by decide) (by decide)] <;> assumption
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, rfl, ?_, ?_, ?_, ?_, ?_, ?_, by envg, trivial⟩ <;>
+    rw [g3 _ (by decide) (by decide)] <;> assumption
   intro a w s'' H1 ⟨h0, hl1, hpres1, hrecs1⟩
   subst s''
   have hl1' : H.length ≤ H1.length := hl1
@@ -296,9 +321,9 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     simp only [List.getElem_cons_succ, List.getElem_cons_zero, List.getD_cons_succ, List.getD_cons_zero, sev, vv]
     · rfl
     · rw [ConPanqueque.T.Env.get_cons, ite_eq_right (by decide), ConPanqueque.T.Env.get_cons, ite_eq_right (by decide),
-        g2 _ (by decide) (by decide)]; exact hP
+        g3 _ (by decide) (by decide)]; exact hP
     · rw [ConPanqueque.T.Env.get_cons, ite_eq_right (by decide), ConPanqueque.T.Env.get_cons, ite_eq_right (by decide),
-        g2 _ (by decide) (by decide)]; exact hOT
+        g3 _ (by decide) (by decide)]; exact hOT
   have hp2' : H1 <+: H2 := hp2
   have hr2' : H1.length ≤ r0 := hr2
   have hp02 : C.H <+: H2 := hp01.trans hp2'
@@ -326,14 +351,13 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     have := flatten_tyOff (fun t => t.ctors.map fun x => (st.names.get? x).getD default) (fun t => by simp) tys i hi j hj hg
     simpa using this
   have hrecs : ∀ R (hR : R < rcs.length), ∃ o, X ≤ o ∧ H1[ob + tys.length + cts.length + 1 + R]? = some (cellA C o) ∧
-      RCIE X C H1 o (recInfoT st rcs[R]) ∧ RecOKG st s Ts tyhs nP tys.length cts.length rcs[R] :=
+      RCIE X C H1 o (recInfoT st rcs[R]) ∧ RecOKG st s Ts tyhs nP tys.length cts.length (nestFrom tys 0) rcs[R] :=
     fun R hR => hrecs1 R (Nat.zero_le _) hR
   have hm : processLineCoreD st (.ind tys cts rcs) s =
       (pure (.inl { st with decls := st.decls.push (.indDecl (indBlockG st tys cts rcs Ts) nP) }) :
         AM (StateD ⊕ RecordVerdict)) s := by
     rw [processIndG_ok st s tys cts rcs Ts tyhs ns nP hne
       (fun t ht => by obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht; exact (htys i hi).choose_spec.2.2.2.u)
-      (fun t ht => by obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht; exact (htys i hi).choose_spec.2.2.2.nest)
       (fun t ht => by obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht; exact (htys i hi).choose_spec.2.2.2.np)
       hTl hyl
       (fun i hi => by
@@ -358,7 +382,7 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
       (fun r hr => by
         obtain ⟨R, hR, rfl⟩ := List.getElem_of_mem hr
         obtain ⟨-, -, -, -, hrk⟩ := hrecs R hR
-        exact ⟨hrk.tw, hrk.ty, hrk.lps, hrk.rules⟩)]
+        exact ⟨fun h => hrk.tw (by simpa [nestFrom] using h), hrk.nm, hrk.ty, hrk.lps, hrk.rules⟩)]
     rfl
   refine specR_congr hm ?_
   -- the record's encoding
@@ -594,7 +618,7 @@ theorem indLineG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     rw [hv, hpres5' c v (getElem?_prefix hp04 hv) (Or.inl (by omega)) (Or.inl (by omega))])
   simp only [List.nil_append] at hb5
   refine indTailG_spec C hok cc hrL s _ D hD st F rb capD jN jE cap bufJ b hreln hrele hcap hcapN hbuf hdr hcapD tys cts
-    rcs pRs eRs hpRs tys[0].numParams hne hnP hK H5 hp05 ob o5 X hob (by simp only [X, K]; omega) (by omega)
+    rcs pRs eRs hpRs pT eT hpT tys[0].numParams hne hnP hK H5 hp05 ob o5 X hob (by simp only [X, K]; omega) (by omega)
     (hpres5' _ _ (getElem?_prefix (hp3'.trans hp4') hob2) (Or.inl (by omega)) (Or.inl (by omega))) hb5 hfit5
     (fun i hi => htys5 i (Nat.zero_le _) hi)
     (fun i hi j hj hg => by
@@ -604,7 +628,7 @@ theorem indLineG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
       exact hsl)
     (by envg; exact hBA) (by envg; exact hBN) (by envg; exact hTN) (by envg; exact hTE) (by envg; exact hC)
     (by envg; exact hRB) (by envg; exact hCD) (by envg) (by envg) (by envg) (by envg) (by envg) (by envg; rfl)
-    (by envg; congr 2; omega) (by envg)
+    (by envg; congr 2; omega) (by envg) (by envg)
 
 /-- The inductive line's procedure. -/
 def indLineP (C : Ctx) : ProgHOL 64 := indLinePG C
@@ -612,6 +636,6 @@ def indLineP (C : Ctx) : ProgHOL 64 := indLinePG C
 theorem ILCodesG.toSt {C : Ctx} (cc : ILCodesG σ C) (St : EStore) : ILCodesG σ (ctxSt C St) :=
   ⟨⟨cc.il.nc, cc.il.sc, cc.il.ic, cc.il.cN, cc.il.cI, cc.il.cP, cc.il.cV, cc.il.rulesN, cc.il.ctorsN, cc.il.recsN,
     cc.il.typesN, cc.il.rulesAt, cc.il.ctorsAt, cc.il.recsAt, cc.il.typesAt, cc.il.declF, cc.il.typeF, cc.il.ctorF,
-    cc.il.recF, cc.il.ruleF⟩, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self⟩⟩
+    cc.il.recF, cc.il.ruleF⟩, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self⟩, cc.cN⟩
 
 end ConPanqueque.Front

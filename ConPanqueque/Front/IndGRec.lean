@@ -21,8 +21,12 @@ variable {σ : Type}
 
 def ilOR := ofString "il_or"
 def ilRi := ofString "il_ri"
+def ilRpP := ofString "il_rpp"
+def ilRpM := ofString "il_rpm"
+def ilRpN := ofString "il_rpn"
 
-def recModsG : List MlS := [fU, fW3, fV2, ilX, ilA, ilD, ilY, ilK, ilRl, ilNu, ilRP, ilZ, ilB, ilR] ++ cvMods
+def recModsG : List MlS := [fU, fW3, fV2, ilX, ilA, ilD, ilY, ilK, ilRl, ilNu, ilRP, ilZ, ilB, ilR, ilRpP, ilRpM, ilRpN] ++
+  cvMods
 
 def recRulesG (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (callTo ilK (fIrF 1) [vv kBA, vv kBN, vv ilRq])
@@ -32,7 +36,7 @@ def recRulesG (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
     (allocP C ilRP (.shift .lsl (.op .add [vv ilNu, .const 1]) (.const 3))
     (.seq (.store (vv ilRP) (vv ilNu))
     (.seq (.call (some (some (.local, ilZ), none)) fRuleLoop (ruleArgs (.const 0)))
-    (.seq (.assign .local ilA (.op .add [.op .add [vv ilP, vv ilNt], vv ilNc]))
+    (.seq (.assign .local ilA (.op .add [.op .add [vv ilRpP, vv ilRpM], vv ilRpN]))
     (.seq (.assign .local ilB (.op .add [vv ilA, vv ilD]))
     (.ite (.cmp .lower (vv ilB) (.const b56W))
     (allocWr C ilR [.const 5, vv fy, vv kKA0, vv fz, vv ilB, vv ilA, vv ilK, vv ilRP]
@@ -44,10 +48,9 @@ theorem recRulesG_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ 
     (st : StateD) (jN jE cap bufJ : Nat) (b : ByteArray)
     (hreln : TblRel C0.H jN cap st.names) (hrele : TblRel C0.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
     (hcapN : cap ≤ natCap) (hbuf : BufOK C0 bufJ b)
-    (nP nT nC : Nat) (r : IndRecRec) (qR eR : USize) (hqR : qR.toNat ≤ b.size)
+    (r : IndRecRec) (qR eR : USize) (hqR : qR.toNat ≤ b.size)
     (hsR : scanIndRec b qR = .ok r eR)
-    (hnP : nP < B55) (hnT : nT < B55) (hnC : nC < B55) (hrp : r.numParams = nP) (hrm : r.numMotives = nT)
-    (hrmin : r.numMinors = nC) (hni : r.numIndices < B55)
+    (hnP : r.numParams < B55) (hnT : r.numMotives < B55) (hnC : r.numMinors < B55) (hni : r.numIndices < B55)
     (Hc : List (BitVec 64)) (hpc0 : C0.H <+: Hc) (X oR0 Ri : Nat) (hXc : X ≤ Hc.length) (hslotX : oR0 + 1 + Ri < X)
     (hRi : Ri < B55)
     (rn : NIdx) (rty : EIdx) (hrn : st.names.get? r.cv.name = some rn) (hrty : st.exprs.get? r.cv.type = some rty)
@@ -55,9 +58,9 @@ theorem recRulesG_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ 
     (hBA : Γ.get kBA = some (cellA C0 bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size))
     (hTN : Γ.get fTN = some (cellA C0 jN)) (hTE : Γ.get fTE = some (cellA C0 jE))
     (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
-    (hRq : Γ.get ilRq = some (BitVec.ofNat 64 qR.toNat)) (hP : Γ.get ilP = some (BitVec.ofNat 64 nP))
-    (hNt : Γ.get ilNt = some (BitVec.ofNat 64 nT))
-    (hNc : Γ.get ilNc = some (BitVec.ofNat 64 nC)) (hOR : Γ.get ilOR = some (cellA C0 oR0))
+    (hRq : Γ.get ilRq = some (BitVec.ofNat 64 qR.toNat)) (hP : Γ.get ilRpP = some (BitVec.ofNat 64 r.numParams))
+    (hNt : Γ.get ilRpM = some (BitVec.ofNat 64 r.numMotives))
+    (hNc : Γ.get ilRpN = some (BitVec.ofNat 64 r.numMinors)) (hOR : Γ.get ilOR = some (cellA C0 oR0))
     (hRiw : Γ.get ilRi = some (BitVec.ofNat 64 Ri))
     (hDd : Γ.get ilD = some (BitVec.ofNat 64 r.numIndices))
     (hy : Γ.get fy = some (Enc.idxW rn)) (hz : Γ.get fz = some (Enc.idxW rty)) (hK0 : Γ.get kKA0 = some (cellA C0 ol))
@@ -169,31 +172,32 @@ theorem recRulesG_spec {α : Type} (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ 
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
     simp only [Γ5, ConPanqueque.T.Env.get_cons, ite_eq_right hy.1]
     exact g4 y (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact hy.2)
-  refine specR_assignI ilA (.op .add [.op .add [vv ilP, vv ilNt], vv ilNc])
-    (BitVec.ofNat 64 (nP + nT + nC)) (hD ilA (by simp [recModsG])) (by
+  refine specR_assignI ilA (.op .add [.op .add [vv ilRpP, vv ilRpM], vv ilRpN])
+    (BitVec.ofNat 64 (r.numParams + r.numMotives + r.numMinors)) (hD ilA (by simp [recModsG])) (by
       simp only [sev, vv, Γ5, Γ4, Γ3]; envg; rw [hP, hNt, hNc]
       simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
       congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]) ?_
   refine specR_assignI ilB (.op .add [vv ilA, vv ilD])
-    (BitVec.ofNat 64 (nP + nT + nC + r.numIndices)) (hD ilB (by simp [recModsG])) (by
+    (BitVec.ofNat 64 (r.numParams + r.numMotives + r.numMinors + r.numIndices)) (hD ilB (by simp [recModsG])) (by
       simp only [sev, vv]; envg; rw [hDd]
       simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
       congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]) ?_
-  refine specR_ltGuardI ilB (BitVec.ofNat 64 (nP + nT + nC + r.numIndices)) b56W (by envg)
+  refine specR_ltGuardI ilB (BitVec.ofNat 64 (r.numParams + r.numMotives + r.numMinors + r.numIndices)) b56W (by envg)
     (fun hlB => ?_)
   -- the recursor's record
   have hcvR := cvOfD_eq st r.cv rn rty hrn hrty
-  have hmi : r.numParams + r.numMotives + r.numMinors + r.numIndices = nP + nT + nC + r.numIndices := by
-    rw [hrp, hrm, hrmin]
+  have hmi : r.numParams + r.numMotives + r.numMinors + r.numIndices =
+      r.numParams + r.numMotives + r.numMinors + r.numIndices := rfl
   have hmi56 : r.numParams + r.numMotives + r.numMinors + r.numIndices < 2 ^ 56 := by
     rw [hmi]
     rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at hlB
     exact hlB
-  have hrp' : r.numParams + r.numMotives + r.numMinors = nP + nT + nC := by rw [hrp, hrm, hrmin]
+  have hrp' : r.numParams + r.numMotives + r.numMinors = r.numParams + r.numMotives + r.numMinors := rfl
   refine specR_allocWrI (ctxH C0 H5) (ctxOK_H hok H5) ilR (hD ilR (by simp [recModsG]))
     [.const 5, vv fy, vv kKA0, vv fz, vv ilB, vv ilA, vv ilK, vv ilRP]
-    [BitVec.ofNat 64 5, Enc.idxW rn, cellA C0 ol, Enc.idxW rty, BitVec.ofNat 64 (nP + nT + nC + r.numIndices),
-      BitVec.ofNat 64 (nP + nT + nC), bw (r.k = true), cellA C0 rp] rfl (by simp)
+    [BitVec.ofNat 64 5, Enc.idxW rn, cellA C0 ol, Enc.idxW rty,
+      BitVec.ofNat 64 (r.numParams + r.numMotives + r.numMinors + r.numIndices),
+      BitVec.ofNat 64 (r.numParams + r.numMotives + r.numMinors), bw (r.k = true), cellA C0 rp] rfl (by simp)
     (fun v i hi => ?_) (fun H6 oR hp6 hr6 hlen6 hw6 => ?_)
   · simp only [List.length_cons, List.length_nil] at hi
     rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 by omega) with
@@ -255,29 +259,41 @@ set_option autoImplicit false
 
 variable {σ : Type}
 
+def ilNs := ofString "il_ns"
+
+/-- The count checks at an unnested block (`ilNs = 0`), then the rules and the record. -/
+def recChkG (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
+  .ite (.cmp .notEqual (vv ilNs) (.const 0)) (recRulesG C rest)
+  (.ite (.cmp .notEqual (vv ilRpP) (vv ilP)) hang
+  (.ite (.cmp .notEqual (vv ilRpM) (vv ilNt)) hang
+  (.ite (.cmp .notEqual (vv ilRpN) (vv ilNc)) hang
+  (.seq (.assign .local ilY (.op .add [.op .add [vv ilP, vv ilD], .const 1]))
+  (.seq (.call (some (some (.local, ilZ), none)) fRecIdx [vv ilOT, .const 0, vv ilNt, vv ilX, vv ilY])
+    (recRulesG C rest))))))
+
 def recBodyG (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (callTo fU (fIrF 3) [vv kBA, vv kBN, vv ilRq])
   (.seq (callTo fW3 (fIrF 9) [vv kBA, vv kBN, vv ilRq])
   (.seq (callTo fV2 (fIrF 2) [vv kBA, vv kBN, vv ilRq])
   (cvP C
   (.seq (.call (some (some (.local, ilX), none)) T.Ind.fNmPre [vv fy])
-  (.seq (callTo ilA (fIrF 7) [vv kBA, vv kBN, vv ilRq])
-  (.ite (.cmp .notEqual (vv ilA) (vv ilP)) hang
-  (.seq (callTo ilA (fIrF 6) [vv kBA, vv kBN, vv ilRq])
-  (.ite (.cmp .notEqual (vv ilA) (vv ilNt)) hang
-  (.seq (callTo ilA (fIrF 5) [vv kBA, vv kBN, vv ilRq])
-  (.ite (.cmp .notEqual (vv ilA) (vv ilNc)) hang
+  (.seq (callTo ilRpP (fIrF 7) [vv kBA, vv kBN, vv ilRq])
+  (.ite (.cmp .lower (vv ilRpP) (.const b55W))
+  (.seq (callTo ilRpM (fIrF 6) [vv kBA, vv kBN, vv ilRq])
+  (.ite (.cmp .lower (vv ilRpM) (.const b55W))
+  (.seq (callTo ilRpN (fIrF 5) [vv kBA, vv kBN, vv ilRq])
+  (.ite (.cmp .lower (vv ilRpN) (.const b55W))
   (.seq (callTo ilD (fIrF 4) [vv kBA, vv kBN, vv ilRq])
-  (.ite (.cmp .lower (vv ilD) (.const b55W))
-    (.seq (.assign .local ilY (.op .add [.op .add [vv ilP, vv ilD], .const 1]))
-    (.seq (.call (some (some (.local, ilZ), none)) fRecIdx [vv ilOT, .const 0, vv ilNt, vv ilX, vv ilY])
-      (recRulesG C rest)))
-    hang))))))))))))
+  (.ite (.cmp .lower (vv ilD) (.const b55W)) (recChkG C rest) hang))
+  hang))
+  hang))
+  hang))))))
 
-/-- A recursor record's twin facts and bounds. -/
-structure RecOKG (st : StateD) (s : AState) (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat) (r : IndRecRec) :
-    Prop where
-  tw : RecTw st s Ts tyhs nP nT nC r
+/-- A recursor record's twin facts and bounds (the count facts only at an unnested block). -/
+structure RecOKG (st : StateD) (s : AState) (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat) (ns : Bool)
+    (r : IndRecRec) : Prop where
+  tw : ns = false → RecTw st s Ts tyhs nP nT nC r
+  nm : (st.names.get? r.cv.name).isSome
   ty : (st.exprs.get? r.cv.type).isSome
   lps : ∀ x ∈ r.cv.levelParams, (st.names.get? x).isSome
   rules : ∀ ru ∈ r.rules, (st.names.get? ru.ctor).isSome ∧ (st.exprs.get? ru.rhs).isSome
@@ -295,7 +311,7 @@ theorem recBodyG_spec {α : Type} (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
     (st : StateD) (jN jE cap bufJ : Nat) (b : ByteArray)
     (hreln : TblRel C.H jN cap st.names) (hrele : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
     (hcapN : cap ≤ natCap) (hbuf : BufOK C bufJ b)
-    (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat) (hTl : Ts.length = nT) (hyl : tyhs.length = nT)
+    (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat) (ns : Bool) (hTl : Ts.length = nT) (hyl : tyhs.length = nT)
     (r : IndRecRec) (qR eR : USize) (hqR : qR.toNat ≤ b.size) (hsR : scanIndRec b qR = .ok r eR)
     (hnP : nP < B55) (hnT : nT < B55) (hnC : nC < B55)
     (ob oR0 Ri : Nat) (hslot : oR0 + 1 + Ri < C.H.length) (hRi : Ri < B55)
@@ -307,12 +323,12 @@ theorem recBodyG_spec {α : Type} (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
     (hRq : Γ.get ilRq = some (BitVec.ofNat 64 qR.toNat)) (hP : Γ.get ilP = some (BitVec.ofNat 64 nP))
     (hNt : Γ.get ilNt = some (BitVec.ofNat 64 nT)) (hNc : Γ.get ilNc = some (BitVec.ofNat 64 nC))
     (hOT : Γ.get ilOT = some (cellA C ob)) (hOR : Γ.get ilOR = some (cellA C oR0))
-    (hRiw : Γ.get ilRi = some (BitVec.ofNat 64 Ri))
+    (hRiw : Γ.get ilRi = some (BitVec.ofNat 64 Ri)) (hNs : Γ.get ilNs = some (bw (ns = true)))
     {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (rest : ProgHOL 64)
     (hk : ∀ (H' : List (BitVec 64)) (Γ' : Env) (o : Nat),
       (∀ c v, C.H[c]? = some v → c ≠ oR0 + 1 + Ri → H'[c]? = some v) → C.H.length ≤ H'.length →
       C.H.length ≤ o → H'[oR0 + 1 + Ri]? = some (cellA C o) → RCIE C.H.length C H' o (recInfoT st r) →
-      RecOKG st s Ts tyhs nP nT nC r →
+      RecOKG st s Ts tyhs nP nT nC ns r →
       (∀ y, y ∉ recModsG → Γ'.get y = Γ.get y) →
       SpecR (Inv (ctxH C H') s Γ' [] D) rest s m R) :
     SpecR (Inv (σ := σ) C s Γ [] D) (recBodyG C rest) s m R := by
@@ -352,33 +368,34 @@ theorem recBodyG_spec {α : Type} (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
     simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy'
     rw [ConPanqueque.T.Env.get_cons, ite_eq_right hy'.1]
     exact g1 y hy (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact hy'.2)
-  refine specR_scan3 hokc2 bufJ b hbufc2 ilA (fIrF 7) ilRq _ qR.toNat _ (hD ilA (by simp [recModsG]))
+  -- the four counts, each below `2 ^ 55`
+  refine specR_scan3 hokc2 bufJ b hbufc2 ilRpP (fIrF 7) ilRq _ qR.toNat _ (hD ilRpP (by simp [recModsG]))
     (cc.recF 7 (by decide)) ((gg _ (by decide) (by decide)).trans hBA) ((gg _ (by decide) (by decide)).trans hBN)
     ((gg _ (by decide) (by decide)).trans hRq)
     (fun u hb hu l1 l2 l3 => indRecField_sound u _ b hplat hb (cc.sc u hu) (cc.ic u hu) qR hqR l1 l2 l3 7 (by decide) _ eR hsR)
     (fun w7 hw7 => ?_)
   simp only [IndRecField] at hw7; subst hw7
-  refine specR_eqGuardI ilA ilP (Scan.natW r.numParams) (BitVec.ofNat 64 nP) (by envg)
-    (by envg; exact (gg _ (by decide) (by decide)).trans hP) (fun he7 => ?_)
-  have hrp : r.numParams = nP := natW_eq_small hnP he7
-  refine specR_scan3 hokc2 bufJ b hbufc2 ilA (fIrF 6) ilRq _ qR.toNat _ (hD ilA (by simp [recModsG]))
+  refine specR_ltGuardI ilRpP (Scan.natW r.numParams) b55W (by envg) (fun hl7 => ?_)
+  obtain ⟨hrpB, hrpw⟩ := natW_small (by rw [b55W_toNat] at hl7; exact hl7)
+  rw [hrpw]
+  refine specR_scan3 hokc2 bufJ b hbufc2 ilRpM (fIrF 6) ilRq _ qR.toNat _ (hD ilRpM (by simp [recModsG]))
     (cc.recF 6 (by decide)) (by envg; exact (gg _ (by decide) (by decide)).trans hBA)
     (by envg; exact (gg _ (by decide) (by decide)).trans hBN) (by envg; exact (gg _ (by decide) (by decide)).trans hRq)
     (fun u hb hu l1 l2 l3 => indRecField_sound u _ b hplat hb (cc.sc u hu) (cc.ic u hu) qR hqR l1 l2 l3 6 (by decide) _ eR hsR)
     (fun w6 hw6 => ?_)
   simp only [IndRecField] at hw6; subst hw6
-  refine specR_eqGuardI ilA ilNt (Scan.natW r.numMotives) (BitVec.ofNat 64 nT) (by envg)
-    (by envg; exact (gg _ (by decide) (by decide)).trans hNt) (fun he6 => ?_)
-  have hrm : r.numMotives = nT := natW_eq_small hnT he6
-  refine specR_scan3 hokc2 bufJ b hbufc2 ilA (fIrF 5) ilRq _ qR.toNat _ (hD ilA (by simp [recModsG]))
+  refine specR_ltGuardI ilRpM (Scan.natW r.numMotives) b55W (by envg) (fun hl6 => ?_)
+  obtain ⟨hrmB, hrmw⟩ := natW_small (by rw [b55W_toNat] at hl6; exact hl6)
+  rw [hrmw]
+  refine specR_scan3 hokc2 bufJ b hbufc2 ilRpN (fIrF 5) ilRq _ qR.toNat _ (hD ilRpN (by simp [recModsG]))
     (cc.recF 5 (by decide)) (by envg; exact (gg _ (by decide) (by decide)).trans hBA)
     (by envg; exact (gg _ (by decide) (by decide)).trans hBN) (by envg; exact (gg _ (by decide) (by decide)).trans hRq)
     (fun u hb hu l1 l2 l3 => indRecField_sound u _ b hplat hb (cc.sc u hu) (cc.ic u hu) qR hqR l1 l2 l3 5 (by decide) _ eR hsR)
     (fun w5 hw5 => ?_)
   simp only [IndRecField] at hw5; subst hw5
-  refine specR_eqGuardI ilA ilNc (Scan.natW r.numMinors) (BitVec.ofNat 64 nC) (by envg)
-    (by envg; exact (gg _ (by decide) (by decide)).trans hNc) (fun he5 => ?_)
-  have hrmin : r.numMinors = nC := natW_eq_small hnC he5
+  refine specR_ltGuardI ilRpN (Scan.natW r.numMinors) b55W (by envg) (fun hl5 => ?_)
+  obtain ⟨hrnB, hrnw⟩ := natW_small (by rw [b55W_toNat] at hl5; exact hl5)
+  rw [hrnw]
   refine specR_scan3 hokc2 bufJ b hbufc2 ilD (fIrF 4) ilRq _ qR.toNat _ (hD ilD (by simp [recModsG]))
     (cc.recF 4 (by decide)) (by envg; exact (gg _ (by decide) (by decide)).trans hBA)
     (by envg; exact (gg _ (by decide) (by decide)).trans hBN) (by envg; exact (gg _ (by decide) (by decide)).trans hRq)
@@ -389,20 +406,80 @@ theorem recBodyG_spec {α : Type} (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
   obtain ⟨hni, hniw⟩ := natW_small (by rw [b55W_toNat] at hl4; exact hl4)
   rw [hniw]
   have hB : B55 = 2 ^ 55 := rfl
+  let Γ5 : Env := (ilD, BitVec.ofNat 64 r.numIndices) :: (ilRpN, BitVec.ofNat 64 r.numMinors) ::
+      (ilRpM, BitVec.ofNat 64 r.numMotives) :: (ilRpP, BitVec.ofNat 64 r.numParams) ::
+      (ilX, Enc.idxW P) :: Γ1
+  have gq : ∀ y, y ∉ cvMods → y ∉ [ilD, ilRpN, ilRpM, ilRpP, ilX, fV2, fW3, fU] → Γ5.get y = Γ.get y :=
+    fun y hy hy' => by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy'
+      simp only [Γ5, ConPanqueque.T.Env.get_cons, ite_eq_right hy'.1, ite_eq_right hy'.2.1, ite_eq_right hy'.2.2.1,
+        ite_eq_right hy'.2.2.2.1]
+      exact gg y hy (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact hy'.2.2.2.2)
+  have hpc2 : C.H <+: H2 := hpc.trans hp2'
+  -- the rules and the record, from any image extending `H2` and any environment keeping `Γ5`'s words
+  have fin : ∀ (H3 : List (BitVec 64)) (Γ' : Env), H2 <+: H3 →
+      (∀ y, y ∉ recModsG → Γ'.get y = Γ.get y) →
+      Γ'.get ilRpP = some (BitVec.ofNat 64 r.numParams) → Γ'.get ilRpM = some (BitVec.ofNat 64 r.numMotives) →
+      Γ'.get ilRpN = some (BitVec.ofNat 64 r.numMinors) → Γ'.get ilD = some (BitVec.ofNat 64 r.numIndices) →
+      Γ'.get fy = some (Enc.idxW rn) → Γ'.get fz = some (Enc.idxW rty) → Γ'.get kKA0 = some (cellA C ol) →
+      (ns = false → RecTw st s Ts tyhs nP nT nC r) →
+      SpecR (Inv (ctxH C H3) s Γ' [] D) (recRulesG C rest) s m R := by
+    intro H3 Γ' hp3 hmods e1 e2 e3 e4 e5 e6 e7 tw
+    have hpc3 : C.H <+: H3 := hpc2.trans hp3
+    exact recRulesG_spec C hok cc hrL s _ D hD st jN jE cap bufJ b hreln hrele hcap hcapN hbuf r qR eR hqR hsR
+      hrpB hrmB hrnB hni H3 hpc3 C.H.length oR0 Ri hpc3.length_le hslot hRi rn rty hrn hrty ol hol
+      (blkAt_mono hblk (hp2'.trans hp3)) ((hmods _ (by decide)).trans hBA) ((hmods _ (by decide)).trans hBN)
+      ((hmods _ (by decide)).trans hTN) ((hmods _ (by decide)).trans hTE) ((hmods _ (by decide)).trans hC)
+      ((hmods _ (by decide)).trans hRq) e1 e2 e3 ((hmods _ (by decide)).trans hOR) ((hmods _ (by decide)).trans hRiw)
+      e4 e5 e6 e7 rest
+      (fun H' Γ'' o hpres hlen ho hsl hrc hru hnu hmi hΓ => hk H' Γ'' o
+        (fun c v hc hne => hpres c v (getElem?_prefix hpc3 hc) hne) (by have := hpc3.length_le; omega)
+        (by have := hpc3.length_le; omega) hsl hrc
+        ⟨tw, by simp [hrn], by simp [hrty], fun x hx => by obtain ⟨j, hj, e⟩ := List.getElem_of_mem hx; rw [← e]; exact hlps j hj,
+          fun ru hru' => ⟨(hru ru hru').ctor, (hru ru hru').rhs⟩, hni, hnu, fun ru hru' => (hru ru hru').nf, hlpl, hmi⟩
+        (fun y hy => (hΓ y hy).trans (hmods y hy)))
+  have m5 : ∀ y, y ∉ recModsG → Γ5.get y = Γ.get y := fun y hy =>
+    gq y (fun hc => hy (by simp [recModsG, hc])) (by
+      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
+      exact ⟨fun e => hy (by rw [e]; simp [recModsG]), fun e => hy (by rw [e]; simp [recModsG]),
+        fun e => hy (by rw [e]; simp [recModsG]), fun e => hy (by rw [e]; simp [recModsG]),
+        fun e => hy (by rw [e]; simp [recModsG]), fun e => hy (by rw [e]; simp [recModsG]),
+        fun e => hy (by rw [e]; simp [recModsG]), fun e => hy (by rw [e]; simp [recModsG])⟩)
+  have q1 : Γ5.get ilRpP = some (BitVec.ofNat 64 r.numParams) := by simp only [Γ5]; envg
+  have q2 : Γ5.get ilRpM = some (BitVec.ofNat 64 r.numMotives) := by simp only [Γ5]; envg
+  have q3 : Γ5.get ilRpN = some (BitVec.ofNat 64 r.numMinors) := by simp only [Γ5]; envg
+  have q4 : Γ5.get ilD = some (BitVec.ofNat 64 r.numIndices) := by simp only [Γ5]; envg
+  have q5 : Γ5.get fy = some (Enc.idxW rn) := by simp only [Γ5]; envg; exact h1y
+  have q6 : Γ5.get fz = some (Enc.idxW rty) := by simp only [Γ5]; envg; exact h1z
+  have q7 : Γ5.get kKA0 = some (cellA C ol) := by simp only [Γ5]; envg; exact h1K
+  unfold recChkG
+  refine specR_ifI _ (bw (bw (ns = true) ≠ 0)) (sev_ne_c _ ilNs _ 0 ((m5 _ (by decide)).trans hNs))
+    (fun hw => ?_) (fun hw => ?_)
+  · -- a nested block: no count checks
+    have hns : ns = true := bw_ne0 (bw_ne0 hw)
+    exact fin H2 Γ5 (List.prefix_refl _) m5 q1 q2 q3 q4 q5 q6 q7 (fun h => by rw [h] at hns; cases hns)
+  have hns : ns = false := by
+    have h1 : ¬ (bw (ns = true) ≠ 0) := bw_eq0 hw
+    have h2 : ¬ (ns = true) := bw_eq0 (by simpa using h1)
+    simpa using h2
+  refine specR_eqGuardI ilRpP ilP (BitVec.ofNat 64 r.numParams) (BitVec.ofNat 64 nP) q1
+    ((m5 _ (by decide)).trans hP) (fun he7 => ?_)
+  have hrp : r.numParams = nP := natW_eq_small hnP (by rw [hrpw]; exact he7)
+  refine specR_eqGuardI ilRpM ilNt (BitVec.ofNat 64 r.numMotives) (BitVec.ofNat 64 nT) q2
+    ((m5 _ (by decide)).trans hNt) (fun he6 => ?_)
+  have hrm : r.numMotives = nT := natW_eq_small hnT (by rw [hrmw]; exact he6)
+  refine specR_eqGuardI ilRpN ilNc (BitVec.ofNat 64 r.numMinors) (BitVec.ofNat 64 nC) q3
+    ((m5 _ (by decide)).trans hNc) (fun he5 => ?_)
+  have hrmin : r.numMinors = nC := natW_eq_small hnC (by rw [hrnw]; exact he5)
   refine specR_assignI ilY (.op .add [.op .add [vv ilP, vv ilD], .const 1])
     (BitVec.ofNat 64 (nP + r.numIndices + 1)) (hD ilY (by simp [recModsG])) (by
-      simp only [sev, vv]; envg; rw [(g1 _ (by decide) (by decide)).trans hP]
+      simp only [sev, vv]; rw [(m5 _ (by decide)).trans hP, q4]
       simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
       congr 1; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]) ?_
-  let Γ5 : Env := (ilY, BitVec.ofNat 64 (nP + r.numIndices + 1)) :: (ilD, BitVec.ofNat 64 r.numIndices) ::
-      (ilA, Scan.natW r.numMinors) :: (ilA, Scan.natW r.numMotives) :: (ilA, Scan.natW r.numParams) ::
-      (ilX, Enc.idxW P) :: Γ1
-  have gq : ∀ y, y ∉ cvMods → y ∉ [ilY, ilX, ilD, ilA, fV2, fW3, fU] → Γ5.get y = Γ.get y := fun y hy hy' => by
-    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy'
-    simp only [Γ5, ConPanqueque.T.Env.get_cons, ite_eq_right hy'.1, ite_eq_right hy'.2.1, ite_eq_right hy'.2.2.1,
-      ite_eq_right hy'.2.2.2.1]
-    exact g1 y hy (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact hy'.2.2.2.2)
-  have hpc2 : C.H <+: H2 := hpc.trans hp2'
+  let Γ6 : Env := (ilY, BitVec.ofNat 64 (nP + r.numIndices + 1)) :: Γ5
+  have m6 : ∀ y, y ∉ recModsG → Γ6.get y = Γ.get y := fun y hy => by
+    have h0 : y ≠ ilY := fun e => hy (by rw [e]; simp [recModsG])
+    simp only [Γ6, ConPanqueque.T.Env.get_cons, ite_eq_right h0]; exact m5 y hy
   -- the index counts against the types the name prefixes
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => m) rfl ?_
   refine specR_protoCall (C := ctxH C H2) ilZ fRecIdx rxPs (by decide) rxL rxCore
@@ -416,11 +493,10 @@ theorem recBodyG_spec {α : Type} (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
       Ts[i] = P → ∃ o, piSortTeleLen? (s.store.nodeCount + 1) tyhs[i] s = .ok (o, s) ∧ ∀ n, o = some n → nP + r.numIndices = n)
     (fun a w s'' u ⟨h0, ⟨H'', h1, h2⟩, h3⟩ => ⟨H'', ⟨h0, h1, h3⟩, by rw [h0]; exact h2⟩) ?_
   · simp only [EvAll, rxVals, sev, vv]
-    refine ⟨(gq _ (by decide) (by decide)).trans hOT, rfl, (gq _ (by decide) (by decide)).trans hNt, by envg,
+    refine ⟨(m6 _ (by decide)).trans hOT, rfl, (m6 _ (by decide)).trans hNt, by envg,
       by envg, trivial⟩
   intro a w s'' H3 ⟨h0, hp3, hidx⟩
   subst s''
-  have hpc3 : C.H <+: H3 := hpc2.trans hp3
   have tw : RecTw st s Ts tyhs nP nT nC r := by
     refine ⟨⟨rn, _, hrn, hview, fun T x hv p hp hpT => ?_⟩, hrp, hrm, hrmin⟩
     simp only [NNodeView.str.injEq] at hv
@@ -429,29 +505,15 @@ theorem recBodyG_spec {α : Type} (C : Ctx) (hok : CtxOK C) (cc : ILCodes σ C)
     simp only [List.length_zip] at hi
     simp only [List.getElem_zip] at hpT ⊢
     exact hidx i (Nat.zero_le _) (by omega) (by omega) hpT
-  have hmods : ∀ y, y ∉ recModsG → Env.get ((ilZ, w) :: Γ5) y = Γ.get y := fun y hy => by
+  have m7 : ∀ y, y ∉ recModsG → Env.get ((ilZ, w) :: Γ6) y = Γ.get y := fun y hy => by
     have h0 : y ≠ ilZ := fun e => hy (by rw [e]; simp [recModsG])
-    rw [ConPanqueque.T.Env.get_cons, ite_eq_right h0]
-    exact gq y (fun hc => hy (by simp [recModsG, hc])) (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]
-      exact ⟨fun e => hy (by rw [e]; simp [recModsG]), fun e => hy (by rw [e]; simp [recModsG]),
-        fun e => hy (by rw [e]; simp [recModsG]), fun e => hy (by rw [e]; simp [recModsG]),
-        fun e => hy (by rw [e]; simp [recModsG]), fun e => hy (by rw [e]; simp [recModsG]),
-        fun e => hy (by rw [e]; simp [recModsG])⟩)
-  refine recRulesG_spec C hok cc hrL s _ D hD st jN jE cap bufJ b hreln hrele hcap hcapN hbuf nP nT nC r qR eR hqR hsR
-    hnP hnT hnC hrp hrm hrmin hni H3 hpc3 C.H.length oR0 Ri hpc3.length_le hslot hRi rn rty hrn hrty ol hol
-    (blkAt_mono hblk (hp2'.trans hp3)) ((hmods _ (by decide)).trans hBA) ((hmods _ (by decide)).trans hBN)
-    ((hmods _ (by decide)).trans hTN) ((hmods _ (by decide)).trans hTE) ((hmods _ (by decide)).trans hC)
-    ((hmods _ (by decide)).trans hRq) ((hmods _ (by decide)).trans hP) ((hmods _ (by decide)).trans hNt)
-    ((hmods _ (by decide)).trans hNc) ((hmods _ (by decide)).trans hOR) ((hmods _ (by decide)).trans hRiw)
-    (by simp only [Γ5]; envg) (by simp only [Γ5]; envg; exact h1y) (by simp only [Γ5]; envg; exact h1z)
-    (by simp only [Γ5]; envg; exact h1K) rest
-    (fun H' Γ' o hpres hlen ho hsl hrc hru hnu hmi hΓ => hk H' Γ' o
-      (fun c v hc hne => hpres c v (getElem?_prefix hpc3 hc) hne) (by have := hpc3.length_le; omega)
-      (by have := hpc3.length_le; omega) hsl hrc
-      ⟨tw, by simp [hrty], fun x hx => by obtain ⟨j, hj, e⟩ := List.getElem_of_mem hx; rw [← e]; exact hlps j hj,
-        fun ru hru' => ⟨(hru ru hru').ctor, (hru ru hru').rhs⟩, hni, hnu, fun ru hru' => (hru ru hru').nf, hlpl, hmi⟩
-      (fun y hy => (hΓ y hy).trans (hmods y hy)))
+    rw [ConPanqueque.T.Env.get_cons, ite_eq_right h0]; exact m6 y hy
+  have r7 : ∀ y, y ≠ ilZ → y ≠ ilY → Env.get ((ilZ, w) :: Γ6) y = Γ5.get y := fun y h1 h2 => by
+    simp only [Γ6, ConPanqueque.T.Env.get_cons, ite_eq_right h1, ite_eq_right h2]
+  exact fin H3 _ hp3 m7 ((r7 _ (by decide) (by decide)).trans q1) ((r7 _ (by decide) (by decide)).trans q2)
+    ((r7 _ (by decide) (by decide)).trans q3) ((r7 _ (by decide) (by decide)).trans q4)
+    ((r7 _ (by decide) (by decide)).trans q5) ((r7 _ (by decide) (by decide)).trans q6)
+    ((r7 _ (by decide) (by decide)).trans q7) (fun _ => tw)
 
 /-! ## The recursor loop -/
 
@@ -459,11 +521,11 @@ def fRecLoop := ofString "indRecLoop"
 def ilNr := ofString "il_nr"
 def ilRpz := ofString "il_rpz"
 
-def recPsG : List MlS := [kBA, kBN, fTN, fTE, fCap, ilRpz, ilRi, ilNr, ilNt, ilNc, ilP, ilOT, ilOR]
+def recPsG : List MlS := [kBA, kBN, fTN, fTE, fCap, ilRpz, ilRi, ilNr, ilNt, ilNc, ilP, ilOT, ilOR, ilNs]
 def recLG : List MlS := ilRq :: recModsG
 
 def recArgsG (eR : ExpHOL 64) : List (ExpHOL 64) :=
-  [vv kBA, vv kBN, vv fTN, vv fTE, vv fCap, vv ilRpz, eR, vv ilNr, vv ilNt, vv ilNc, vv ilP, vv ilOT, vv ilOR]
+  [vv kBA, vv kBN, vv fTN, vv fTE, vv fCap, vv ilRpz, eR, vv ilNr, vv ilNt, vv ilNc, vv ilP, vv ilOT, vv ilOR, vv ilNs]
 
 def recCoreG (C : Ctx) : ProgHOL 64 :=
   .ite (.cmp .lower (vv ilRi) (vv ilNr))
@@ -472,50 +534,51 @@ def recCoreG (C : Ctx) : ProgHOL 64 :=
       (.return (vv ilZ)))))
     (.return (.const 0))
 
-def recValsG (C : Ctx) (bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 : Nat) : List (BitVec 64) :=
+def recValsG (C : Ctx) (bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 : Nat) (ns : Bool) : List (BitVec 64) :=
   [cellA C bufJ, BitVec.ofNat 64 bsz, cellA C jN, cellA C jE, BitVec.ofNat 64 cap, BitVec.ofNat 64 pR,
     BitVec.ofNat 64 Ri, BitVec.ofNat 64 nR, BitVec.ofNat 64 nT, BitVec.ofNat 64 nC, BitVec.ofNat 64 nP, cellA C ob,
-    cellA C oR0]
+    cellA C oR0, bw (ns = true)]
 
 section
-variable (C : Ctx) (bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 : Nat)
+variable (C : Ctx) (bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 : Nat) (ns : Bool)
 
-abbrev recEnvG : Env := ctxEnv C ++ recPsG.zip (recValsG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0)
+abbrev recEnvG : Env := ctxEnv C ++ recPsG.zip (recValsG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns)
 
 theorem recEnvG_get :
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get kBA = some (cellA C bufJ) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get kBN = some (BitVec.ofNat 64 bsz) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get fTN = some (cellA C jN) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get fTE = some (cellA C jE) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get fCap = some (BitVec.ofNat 64 cap) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get ilRpz = some (BitVec.ofNat 64 pR) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get ilRi = some (BitVec.ofNat 64 Ri) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get ilNr = some (BitVec.ofNat 64 nR) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get ilNt = some (BitVec.ofNat 64 nT) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get ilNc = some (BitVec.ofNat 64 nC) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get ilP = some (BitVec.ofNat 64 nP) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get ilOT = some (cellA C ob) ∧
-    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get ilOR = some (cellA C oR0) := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get kBA = some (cellA C bufJ) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get kBN = some (BitVec.ofNat 64 bsz) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get fTN = some (cellA C jN) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get fTE = some (cellA C jE) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get fCap = some (BitVec.ofNat 64 cap) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilRpz = some (BitVec.ofNat 64 pR) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilRi = some (BitVec.ofNat 64 Ri) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilNr = some (BitVec.ofNat 64 nR) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilNt = some (BitVec.ofNat 64 nT) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilNc = some (BitVec.ofNat 64 nC) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilP = some (BitVec.ofNat 64 nP) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilOT = some (cellA C ob) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilOR = some (cellA C oR0) ∧
+    (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get ilNs = some (bw (ns = true)) := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
   simp +decide [recEnvG, ctxEnv, recPsG, recValsG, Env.get]
 
-theorem recLG_none : ∀ y, y ∈ recLG → (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0).get y = none :=
+theorem recLG_none : ∀ y, y ∈ recLG → (recEnvG C bufJ bsz jN jE cap pR Ri nR nT nC nP ob oR0 ns).get y = none :=
   Knot.params_none C recLG recPsG _ (by decide) (by decide)
 
 end
 
 /-- After the loop from `R`: an image keeping every cell outside the recursor slots `R …`, and the recursors
 `R …` stored with their twin facts. -/
-def RecFactsG (C : Ctx) (s : AState) (st : StateD) (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat)
+def RecFactsG (C : Ctx) (s : AState) (st : StateD) (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat) (ns : Bool)
     (rcs : List IndRecRec) (oR0 X R : Nat) (H' : List (BitVec 64)) : Prop :=
   C.H.length ≤ H'.length ∧
     (∀ c v, C.H[c]? = some v → (c < oR0 + 1 + R ∨ oR0 + 1 + rcs.length ≤ c) → H'[c]? = some v) ∧
     ∀ j (hj : R ≤ j) (hjn : j < rcs.length), ∃ o, X ≤ o ∧ H'[oR0 + 1 + j]? = some (cellA C o) ∧
-      RCIE X C H' o (recInfoT st rcs[j]) ∧ RecOKG st s Ts tyhs nP nT nC rcs[j]
+      RCIE X C H' o (recInfoT st rcs[j]) ∧ RecOKG st s Ts tyhs nP nT nC ns rcs[j]
 
-def RecPostG (C : Ctx) (s : AState) (st : StateD) (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat)
+def RecPostG (C : Ctx) (s : AState) (st : StateD) (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat) (ns : Bool)
     (rcs : List IndRecRec) (oR0 X R : Nat) : Unit → BitVec 64 → AState → PState σ → Prop :=
-  fun _ _ s' u => s' = s ∧ ∃ H', SR (ctxH C H') s u ∧ RecFactsG C s st Ts tyhs nP nT nC rcs oR0 X R H'
+  fun _ _ s' u => s' = s ∧ ∃ H', SR (ctxH C H') s u ∧ RecFactsG C s st Ts tyhs nP nT nC ns rcs oR0 X R H'
 
 theorem recCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     (hrL : C0.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C0), .one))
@@ -525,16 +588,16 @@ theorem recCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     (s : AState) (st : StateD) (jN jE cap bufJ : Nat) (b : ByteArray)
     (hreln : TblRel C0.H jN cap st.names) (hrele : TblRel C0.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
     (hcapN : cap ≤ natCap) (hbuf : BufOK C0 bufJ b)
-    (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat) (hTl : Ts.length = nT) (hyl : tyhs.length = nT)
+    (Ts : List NIdx) (tyhs : List EIdx) (nP nT nC : Nat) (ns : Bool) (hTl : Ts.length = nT) (hyl : tyhs.length = nT)
     (hnP : nP < B55) (hnT : nT < B55) (hnC : nC < B55)
     (rcs : List IndRecRec) (pR eRs : USize) (hpR : scanIndRecs b pR = .ok rcs eRs) (hnR : rcs.length < B55)
     (ob oR0 X : Nat) (hob : C0.H.length ≤ oR0) (hoR : ob + nT ≤ oR0) (hXR : oR0 + 1 + rcs.length ≤ X) :
     ∀ n Ri (H : List (BitVec 64)), rcs.length - Ri = n → Ri ≤ rcs.length → C0.H <+: H → X ≤ H.length →
       (∀ i (hi : i < nT), ∃ o, X ≤ o ∧ H[ob + 1 + i]? = some (cellA C0 o) ∧
         H[o + 1]? = some (Enc.idxW (Ts[i]'(by omega))) ∧ H[o + 3]? = some (Enc.idxW (tyhs[i]'(by omega)))) →
-      SpecR (Inv (σ := σ) (ctxH C0 H) s (recEnvG (ctxH C0 H) bufJ b.size jN jE cap pR.toNat Ri rcs.length nT nC nP ob oR0)
+      SpecR (Inv (σ := σ) (ctxH C0 H) s (recEnvG (ctxH C0 H) bufJ b.size jN jE cap pR.toNat Ri rcs.length nT nC nP ob oR0 ns)
           [] (ctxLocals ++ recLG)) (recCoreG C0) s (pure ())
-        (RecPostG (ctxH C0 H) s st Ts tyhs nP nT nC rcs oR0 X Ri) := by
+        (RecPostG (ctxH C0 H) s st Ts tyhs nP nT nC ns rcs oR0 X Ri) := by
   have hplat := hbuf.plat
   have hpRb : pR.toNat ≤ b.size := Nat.le_of_lt (objListOpen_pos hplat (by rw [← scanIndRecs_objList]; exact hpR))
   intro n
@@ -543,8 +606,8 @@ theorem recCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     intro Ri H hn hRi hp hX hcell
     have hRi' : Ri = rcs.length := by omega
     subst hRi'
-    obtain ⟨-, -, -, -, -, -, gR, gN, -⟩ := recEnvG_get (ctxH C0 H) bufJ b.size jN jE cap pR.toNat rcs.length
-      rcs.length nT nC nP ob oR0
+    obtain ⟨-, -, -, -, -, -, gR, gN, -, -, -, -, -, -⟩ := recEnvG_get (ctxH C0 H) bufJ b.size jN jE cap pR.toNat rcs.length
+      rcs.length nT nC nP ob oR0 ns
     unfold recCoreG
     refine specR_ifI _ _ (sev_lower_nat _ ilRi ilNr _ _ gR gN (by unfold B55 at hnR; omega) (by unfold B55 at hnR; omega))
       (fun hw => absurd (bw_ne0 hw) (Nat.lt_irrefl _)) (fun _ => ?_)
@@ -553,8 +616,8 @@ theorem recCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
   | succ n ih =>
     intro Ri H hn hRi hp hX hcell
     have hRn : Ri < rcs.length := by omega
-    obtain ⟨gBA, gBN, gTN, gTE, gC, gRp, gR, gN, gNt, gNc, gP, gOT, gOR⟩ := recEnvG_get (ctxH C0 H) bufJ b.size jN jE
-      cap pR.toNat Ri rcs.length nT nC nP ob oR0
+    obtain ⟨gBA, gBN, gTN, gTE, gC, gRp, gR, gN, gNt, gNc, gP, gOT, gOR, gNs⟩ := recEnvG_get (ctxH C0 H) bufJ b.size jN jE
+      cap pR.toNat Ri rcs.length nT nC nP ob oR0 ns
     unfold recCoreG
     refine specR_ifI _ _ (sev_lower_nat _ ilRi ilNr _ _ gR gN (by unfold B55 at hnR; omega) (by unfold B55 at hnR; omega))
       (fun _ => ?_) (fun hw => absurd hRn (bw_eq0 hw))
@@ -567,18 +630,19 @@ theorem recCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
         (by unfold B55 at hnR; omega) l1 l2 l3 l4) (fun wq hq => ?_)
     obtain ⟨qR, eR, rfl, hqR, hsR⟩ := hq hRn
     let Γ0 : Env := (ilRq, BitVec.ofNat 64 qR.toNat) ::
-      recEnvG (ctxH C0 H) bufJ b.size jN jE cap pR.toNat Ri rcs.length nT nC nP ob oR0
+      recEnvG (ctxH C0 H) bufJ b.size jN jE cap pR.toNat Ri rcs.length nT nC nP ob oR0 ns
     have g0 : ∀ y, y ≠ ilRq → Γ0.get y =
-        (recEnvG (ctxH C0 H) bufJ b.size jN jE cap pR.toNat Ri rcs.length nT nC nP ob oR0).get y := fun y h => by
+        (recEnvG (ctxH C0 H) bufJ b.size jN jE cap pR.toNat Ri rcs.length nT nC nP ob oR0 ns).get y := fun y h => by
       simp only [Γ0, ConPanqueque.T.Env.get_cons, ite_eq_right h]
     refine recBodyG_spec (ctxH C0 H) hokH (cc.toH H) hrL hcX hcNP s Γ0 _ (fun x hx => hD x (by simp [recLG, hx])) st
-      jN jE cap bufJ b (tblRel_prefix hreln hp) (tblRel_prefix hrele hp) hcap hcapN hbufH Ts tyhs nP nT nC hTl hyl
+      jN jE cap bufJ b (tblRel_prefix hreln hp) (tblRel_prefix hrele hp) hcap hcapN hbufH Ts tyhs nP nT nC ns hTl hyl
       rcs[Ri] qR eR hqR hsR hnP hnT hnC ob oR0 Ri (by show oR0 + 1 + Ri < H.length; omega) (by unfold B55 at *; omega)
       (fun i hi => let ⟨o, _, h1, h2, h3⟩ := hcell i hi; ⟨o, h1, h2, h3⟩)
       ((g0 _ (by decide)).trans gBA) ((g0 _ (by decide)).trans gBN) ((g0 _ (by decide)).trans gTN)
       ((g0 _ (by decide)).trans gTE) ((g0 _ (by decide)).trans gC) (by simp [Γ0, Env.get_cons])
       ((g0 _ (by decide)).trans gP) ((g0 _ (by decide)).trans gNt) ((g0 _ (by decide)).trans gNc)
-      ((g0 _ (by decide)).trans gOT) ((g0 _ (by decide)).trans gOR) ((g0 _ (by decide)).trans gR) _
+      ((g0 _ (by decide)).trans gOT) ((g0 _ (by decide)).trans gOR) ((g0 _ (by decide)).trans gR)
+      ((g0 _ (by decide)).trans gNs) _
       (fun H1 Γ' o hpres hlen1 ho hslot hrc hrok hΓ => ?_)
     have hpres1 : ∀ c v, H[c]? = some v → c ≠ oR0 + 1 + Ri → H1[c]? = some v := hpres
     have hp1 : C0.H <+: H1 := prefix_of_agree (by have := hp.length_le; simp only [ctxH] at hlen1; omega)
@@ -587,23 +651,23 @@ theorem recCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
         obtain ⟨v, hv'⟩ : ∃ v, C0.H[c]? = some v := ⟨C0.H[c], List.getElem?_eq_getElem hc⟩
         rw [hv', hpres1 c v (by rw [hv, hv']) (by omega)])
     have look : ∀ y, y ∉ recLG → Γ'.get y =
-        (recEnvG (ctxH C0 H) bufJ b.size jN jE cap pR.toNat Ri rcs.length nT nC nP ob oR0).get y := fun y hy => by
+        (recEnvG (ctxH C0 H) bufJ b.size jN jE cap pR.toNat Ri rcs.length nT nC nP ob oR0 ns).get y := fun y hy => by
       rw [hΓ y (fun h => hy (by simp [recLG, h]))]; exact g0 y (fun e => hy (by rw [e]; simp [recLG]))
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) rfl ?_
     refine specR_protoCall (C := ctxH (ctxH C0 H) H1) ilZ fRecLoop recPsG (by decide) recLG (recCoreG C0)
       (recArgsG (.op .add [vv ilRi, .const 1]))
-      (recValsG (ctxH C0 H1) bufJ b.size jN jE cap pR.toNat (Ri + 1) rcs.length nT nC nP ob oR0) rfl
+      (recValsG (ctxH C0 H1) bufJ b.size jN jE cap pR.toNat (Ri + 1) rcs.length nT nC nP ob oR0 ns) rfl
       (by simp [recLG, recModsG]) hcR ?_
-      (recLG_none (ctxH C0 H1) bufJ b.size jN jE cap pR.toNat (Ri + 1) rcs.length nT nC nP ob oR0)
-      (RecPostG (ctxH C0 H1) s st Ts tyhs nP nT nC rcs oR0 X (Ri + 1))
+      (recLG_none (ctxH C0 H1) bufJ b.size jN jE cap pR.toNat (Ri + 1) rcs.length nT nC nP ob oR0 ns)
+      (RecPostG (ctxH C0 H1) s st Ts tyhs nP nT nC ns rcs oR0 X (Ri + 1))
       (fun _ _ _ _ _ ⟨h0, H'', h1, h2⟩ => ⟨h0, H'', sr_of_eq h1 rfl rfl rfl rfl, h2⟩)
       (ih (Ri + 1) H1 (by omega) (by omega) hp1 (by simp only [ctxH] at hlen1; omega)
         (fun i hi => let ⟨o, hXo, h1, h2, h3⟩ := hcell i hi
           ⟨o, hXo, hpres1 _ _ h1 (by omega), hpres1 _ _ h2 (by omega), hpres1 _ _ h3 (by omega)⟩))
-      (fun _ _ s'' H'' => s'' = s ∧ RecFactsG (ctxH C0 H1) s st Ts tyhs nP nT nC rcs oR0 X (Ri + 1) H'')
+      (fun _ _ s'' H'' => s'' = s ∧ RecFactsG (ctxH C0 H1) s st Ts tyhs nP nT nC ns rcs oR0 X (Ri + 1) H'')
       (fun a w s'' u ⟨h0, H'', h1, h2⟩ => ⟨H'', ⟨h0, h2⟩, by rw [h0]; exact h1⟩) ?_
     · simp only [EvAll, recArgsG, recValsG, sev, vv]
-      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
+      refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, trivial⟩
       · rw [look _ (by decide)]; exact gBA
       · rw [look _ (by decide)]; exact gBN
       · rw [look _ (by decide)]; exact gTN
@@ -619,6 +683,7 @@ theorem recCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
       · rw [look _ (by decide)]; exact gP
       · rw [look _ (by decide)]; exact gOT
       · rw [look _ (by decide)]; exact gOR
+      · rw [look _ (by decide)]; exact gNs
     · intro a w s'' H'' ⟨h0, hl2, hpres2, hall2⟩
       subst s''
       refine specR_returnI (vv ilZ) w (by simp [sev, vv, ConPanqueque.T.Env.get_cons]) (fun u hu => ?_)

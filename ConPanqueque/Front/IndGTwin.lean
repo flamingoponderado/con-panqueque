@@ -3,7 +3,7 @@ import ConPanqueque.Front.IndTwin
 /-! # The twin's inductive record at any number of types and recursors
 
 `processIndG_ok`: `processLineCoreD st (.ind tys cts rcs)` pushes `indBlockG st tys cts rcs Ts` when every type
-record is safe and unnested at the same parameter count, the constructor records come in block order
+record is safe at the same parameter count, the constructor records come in block order
 (type `i`'s constructors at the running offset `tyOff tys i`), their names are distinct, and every record's
 redundant fields agree.  The general form of `processInd_ok` (one type, one recursor). -/
 
@@ -372,7 +372,7 @@ theorem flatten_names (st : StateD) (tys : List IndTypeRec) (ns : List NIdx) (hl
 
 theorem processIndG_ok (st : StateD) (s : AState) (tys : List IndTypeRec) (cts : List IndCtorRec)
     (rcs : List IndRecRec) (Ts : List NIdx) (tyhs : List EIdx) (ns : List NIdx) (nPd : Nat)
-    (hne : tys ≠ []) (hu : ∀ t ∈ tys, t.isUnsafe = false) (hnest : ∀ t ∈ tys, t.numNested = 0)
+    (hne : tys ≠ []) (hu : ∀ t ∈ tys, t.isUnsafe = false)
     (hnp : ∀ t ∈ tys, t.numParams = nPd)
     (hTl : Ts.length = tys.length) (hyl : tyhs.length = tys.length)
     (hT : ∀ i (hi : i < tys.length), st.names.get? tys[i].cv.name = some (Ts[i]'(by omega)) ∧
@@ -384,7 +384,8 @@ theorem processIndG_ok (st : StateD) (s : AState) (tys : List IndTypeRec) (cts :
     (hcn : ∀ g (hg : g < cts.length), st.names.get? cts[g].cv.name = some (ns[g]'(by omega)) ∧
       (st.exprs.get? cts[g].cv.type).isSome ∧ ∀ x ∈ cts[g].cv.levelParams, (st.names.get? x).isSome)
     (hnd : ns.Nodup)
-    (hR : ∀ r ∈ rcs, RecTw st s Ts tyhs nPd tys.length cts.length r ∧ (st.exprs.get? r.cv.type).isSome ∧
+    (hR : ∀ r ∈ rcs, (tys.any (·.numNested != 0) = false → RecTw st s Ts tyhs nPd tys.length cts.length r) ∧
+      (st.names.get? r.cv.name).isSome ∧ (st.exprs.get? r.cv.type).isSome ∧
       (∀ x ∈ r.cv.levelParams, (st.names.get? x).isSome) ∧
       ∀ ru ∈ r.rules, (st.names.get? ru.ctor).isSome ∧ (st.exprs.get? ru.rhs).isSome) :
     processLineCoreD st (.ind tys cts rcs) s =
@@ -396,8 +397,6 @@ theorem processIndG_ok (st : StateD) (s : AState) (tys : List IndTypeRec) (cts :
     rintro _ ⟨t, ht, rfl⟩; simp [hnp t ht]
   have hany : (t0 :: ts0).any (·.isUnsafe) = false := by
     simp only [List.any_eq_false]; intro t ht; simp [hu t ht]
-  have hanyN : (t0 :: ts0).any (·.numNested != 0) = false := by
-    simp only [List.any_eq_false]; intro t ht; simp [hnest t ht]
   generalize hL : t0 :: ts0 = tys at *
   have hTn : tys.mapM (fun t => st.name t.cv.name) = pure Ts :=
     mapM_name_idx st (fun t => t.cv.name) tys Ts hTl.symm (fun i hi => (hT i hi).1)
@@ -457,10 +456,13 @@ theorem processIndG_ok (st : StateD) (s : AState) (tys : List IndTypeRec) (cts :
     rw [bind_ok _ _ s _ (rfl : storeFuel s = .ok (s.store.nodeCount + 1, s))]
     rw [bind_ok _ _ s _ hout]
     dsimp only
-    rw [hanyN]
-    simp only [Bool.false_eq_true, ↓reduceIte]
+    have hrl : ∀ r ∈ (if (tys.any fun t => t.numNested != 0) = true then [] else rcs),
+        RecTw st s Ts tyhs nPd tys.length cts.length r := by
+      cases hN : tys.any (fun t => t.numNested != 0)
+      · intro r hr; simp only [Bool.false_eq_true, ↓reduceIte] at hr; exact (hR r hr).1 hN
+      · intro r hr; simp at hr
     rw [hctsO]
-    rw [bind_ok _ _ s _ (recsG_ok st s Ts tyhs nPd tys.length cts.length rcs (fun r hr => (hR r hr).1))]
+    rw [bind_ok _ _ s _ (recsG_ok st s Ts tyhs nPd tys.length cts.length _ hrl)]
     simp [pure_run]
   unfold processLineCoreD
   dsimp only
@@ -476,8 +478,8 @@ theorem processIndG_ok (st : StateD) (s : AState) (tys : List IndTypeRec) (cts :
       obtain ⟨h1, h2, h3⟩ := hcn g hg
       rw [← e]; exact ⟨by simp [h1], h2, h3⟩)
     (fun r hr => by
-      obtain ⟨⟨⟨rn, v, hrn, -⟩, -⟩, h2, h3, h4⟩ := hR r hr
-      exact ⟨by simp [hrn], h2, h3, h4⟩)]
+      obtain ⟨-, h1, h2, h3, h4⟩ := hR r hr
+      exact ⟨h1, h2, h3, h4⟩)]
   rfl
 
 end ConPanqueque.Front

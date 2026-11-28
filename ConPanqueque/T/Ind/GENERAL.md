@@ -853,3 +853,98 @@ What remains for mutual blocks: (1) `recTyCheck` in `sqr` (stream recursor types
 (2) `bta`/`cbkInst` over several projection tables; (3) `rmFill` reducing members stored at definitions;
 (4) nested blocks (§2), which now die at the type loop's `numNested` test; (5) constructor records in any order
 (a name lookup instead of the positional test).
+
+## 17. Nested blocks, round 1: the front end accepts `numNested ≠ 0` (progress log)
+
+Goal of the milestone: nested blocks (`inductive T | mk : List T → T`) end to end.  The twin's nested
+machinery is in `Arena/Inductives/{RecCheck,GenRec,Positivity,BlockInstall,StreamRecs}.lean`; every piece below
+names the twin function it must refine.
+
+### Step 1 (done): the front end
+
+The twin (`validateIndD`) computes `nested := tys.any (·.numNested != 0)` and then skips the recursor records'
+count checks (`numParams`/`numMotives`/`numMinors`/the index test); every record is still installed, and a
+recursor's `mi`/`rp` are its OWN `numParams + numMotives + numMinors (+ numIndices)` (an auxiliary recursor
+`T.rec_1` has more motives and minors than the block has types and constructors).
+
+* `IndGType`: the type loop no longer reads `numNested` (`TyOKG.nest` dropped).
+* New `Front/IndGNest.lean`: `indNestAny(kba, kbn, tpz, I, nT)` (`naCore`, `naCore_spec`) answers
+  `bw (nestFrom tys I)`, `nestFrom tys I = (tys.drop I).any (·.numNested != 0)`; heap and state untouched.
+* `IndGRec`: `recBodyG` reads the record's `numParams`/`numMotives`/`numMinors`/`numIndices` into
+  `il_rpp`/`il_rpm`/`il_rpn`/`il_d` (each guarded `< 2^55`), then `recChkG`: at `il_ns ≠ 0` straight to
+  `recRulesG`, else the three equalities and the index loop first.  `recRulesG` computes `mi`/`rp` from
+  `il_rpp + il_rpm + il_rpn` (its spec takes those words instead of `nP`/`nT`/`nC`, so `hmi`/`hrp'` are `rfl`).
+  The rec loop has a new last parameter `il_ns`; `RecOKG`/`RecFactsG`/`RecPostG` take `ns : Bool` and
+  `RecOKG.tw : ns = false → RecTw …` (plus the new field `nm`, the name's table entry).
+* `IndGTwin.processIndG_ok`: no `numNested = 0` premise; `hR` asks `RecTw` only when
+  `tys.any (·.numNested != 0) = false`.
+* `IndLine`: `indTailG` calls `fNestAny` after `distP` and passes `il_ns` to the rec loop; `indTailG_spec`
+  takes `pT`/`hpT`/`hTp` (the type list), `ILCodesG` gained `cN` (the `fNestAny` lookup).
+  `IndDisp.indL_none` follows `indModsG` (+`ilNs`).  Code table regenerated (`fNestAny` new).
+
+### Where a nested block dies now (diagnostic binary, front end patched as above)
+
+Running the 151 fixtures that died at `f_indTypeLoop` through an instrumented binary with the step-1 front end:
+122 (103 expected-accept, 19 expected-reject) die at **`f_targetMajorOf`** (`tmo`, the outside branch: an
+auxiliary recursor's major `List T` is no member); 12 reach `f_streamRecsChecks` (the `sqr` defeq gap, owned by
+another agent; do not edit `StreamTail.lean` without coordinating), 5 `f_blockTablesAll`, 3 `f_reduceMembers`,
+the rest are expected rejects dying in the core checker.  (The patch script: scratchpad `n1/`; patching the
+emitted `.pnk` is a cheap way to look past a hang before proving anything.)
+
+### The remaining plan, in pipeline order (each step a green build)
+
+2. **`nestContainer`** (twin `Positivity.nestContainer`/`nestCtorEntry`): a new procedure: `envFindP` of `C`,
+   tag `3`, `caps.ctors` (env-heap `ENList` at `o + 8`), `caps.nparams` (`o + 6`); per constructor name
+   `envFindP`, tag `4`, `stripPis (nPc + nF)` of its type, `getAppFn`, `viewConst`, name `== C`; answer
+   `(nPc, [(cv, nF)])`, or `(caps.nparams, [])` when no constructor qualifies.  The answer's constructors must be a
+   `CtorsRep` in the VALUE heap: the stored `cv` lives in the environment heap (`CIE C.EB`), so its level-parameter
+   list has to be copied (`EnvCopy.specR_copyEI`) and a fresh `[name, lps, type]` record written.  Needed by step 3
+   and by the positivity walk's container frames (step 5).
+   **Started** (`T/Ind/NestCont.lean`, imported from `ConPanqueque.lean`, not yet in the code table since nothing
+   calls it): `nceBody`/`fNce` "nestCtorEntry" with `nce_spec` (refines `nestEntryOf fe c n := match fe.find? n
+   with | some ci => nestCtorEntry c ci | none => pure none`, answer `PostNE`: `0`, or a fresh `[cv, nPc, nF]` whose
+   `cv` is a value-heap `CVRep` — the level-parameter block copied with `specR_envBlkCopyI`), and `prepend2P`
+   (`prepend2_spec`: a `PairBlk` `[n, w₀ … w₂ₙ₋₁]` with a pair in front, a fresh block — the `CtorsRep` shape).
+   Remaining for step 2: the loop over `caps.ctors` (env-heap `ENList`, element `i` at `os + 1 + i`): per name
+   `fNce`, recurse, then on a hit `prepend2P` the pair `(cv, nF)` and keep the first hit's `nPc`; the twin side is
+   `(l.drop i).filterMapM (nestEntryOf fe c)` (`List.filterMapM_cons`; rewrite it to `f a >>= fun o => rest >>=
+   fun cs => pure (match o with | none => cs | some b => b :: cs)` to match the program order); then the outer
+   procedure (`envFindP c`, tag `3`, `caps.nparams` at `o + 6`, `caps.ctors` at `o + 8`; `[] ↦ (nparams, [])`).
+3. **`targetMajorOf`'s outside branch** (`TargetMajor.tmo`; twin `RecCheck.targetMajorOf`, `none` arm): `pinQuot`
+   comparison; `nestContainer`; `ds := args.take nPc` with the length test; each `d` closed (`bvarB = 0`,
+   `fvarB ≤ nP`); `nestOcc names 0 0` true for some `d` (`NestOcc`); `targetOutsideInst`: `familyTelescope` (the
+   port may hang when `formerDefHeaded`), `instLPFast` at the major's levels, `instPisWith ds`, `piBinders`, the
+   sort; `lvlEq? sI p.resSort = some true`.  The record is the same `TMRep` with member word `0`
+   (`optNatW none`); `CtorsRep` from step 2.  `tmo_spec` must stop claiming `m.member = some _`.
+4. **`checkBlockClasses` over outside classes** (`cmj`, `PassCls`): exactly one class per member already only
+   counts members; check that nothing downstream reads `member.get!` (the generator's class walk: `cro`, `ccl`,
+   `mih`/`cgo` read the class's member to find its former; an outside class instead uses `targetCtorAt`'s
+   `instLPFast` of the outside constructor type, and its former is the outside inductive's instantiated type).
+   Several procedures hang at member word `0` today (`cro` and others, §15) — list them with the diagnostic
+   binary once step 3 passes.
+5. **Positivity through containers** (`CheckPos`/`NestPos`/`NestCtors`/`NestRoot`; twin `nestPos`'s
+   `nestCont`, `nestContKey`, `nestContNew`, `nestFrame`, the `NestState` keys/active list and `ctorNfs`): today
+   the frame stack is empty and `nestCont` hangs.  This is the largest piece (L).  `nestUniform` is already
+   ported (`NestUniform`).
+6. **Seeds** (`Seeds`, twin `classSeeds`/`nestSeedOf`, `nestSeeds`): one seed per outside class, then the
+   seeds' walk adds their constructors' normal forms to the table.
+7. **`blockNestedBit`/`KindsFlat`**: drop the unnested assumption (`kf*`), carry `nested`;
+   `blockLargeElimAllowed` at `nested = true` (`LargeElim`).
+8. **The generator at outside classes** (`ga`/`gb`: `ClassCtorRec`, `K53`, `GenPre`, `GenRule`, `FeR`,
+   `RuleCheck`): `targetCtorAt`'s outside arm, `classLeafAt`, the major/motive of an outside class, the rules'
+   `auxRuleFire` (`.nested lvls pins`, `IotaRead`), `targetMajorPins` (`familyKeyCheck`).
+9. **`targetRecPins`'s auxiliary names** (`RecPins`/`RecPinsAll`): `T_0.rec_1 … rec_n` as a set.
+10. **Stream checks** (`StreamChk`, `StreamRecsAll`; twin `streamNestedOk`, `streamRecsCheck`'s `.nested`
+    fire): coordinate with the owner of `StreamTail.lean`.
+11. **Install** (`cbkInst`/`ria`): `blockRecs` with `.nested` firing for `tgt ≥ k` (`recFire` is general; `ria`
+    currently uses `blockRecs_plain`, which assumes every `tgt < k`).
+
+### Binary after step 1 (cake `--reg_alg=4`, heap 4000)
+
+135/612 fixtures accepted (122 expected-accept; r10: 124/117).  The front-end change itself changes no verdict
+(the nested blocks now die in the checker instead of the type loop).  The other 11 new accepts come from the
+Nat-op pin work committed in e496911 (`nat_ops`, `nat_ops_edge`, `nat_size_limit_mul_ok`, `direct_fix_vec`,
+`sorry_unused`, …) — but **three expected-reject fixtures are now accepted**: `nat_size_limit_mul_big`,
+`nat_size_limit_pow_big`, `nat_size_limit_pow_huge_exp` (con-leche rejects them on its literal size limit).  This
+is the Nat-op path, not the inductive path; it needs the owner of `T/Decl/NatPin.lean` (the size guard of the
+certified Nat operations).  The 3 `nat_*_bad_base` and 7 `cmp_*_s` accepts have no expectation line.

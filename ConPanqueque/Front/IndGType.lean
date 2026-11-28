@@ -4,7 +4,7 @@ import ConPanqueque.T.Core.IotaBody
 
 /-! # The inductive line, general: the type loop
 
-`indTypeLoop(…, I, …, fb)`: type record `I` (`fIndTypesAt`): safe, unnested, at the block's parameter count
+`indTypeLoop(…, I, …, fb)`: type record `I` (`fIndTypesAt`): safe, at the block's parameter count
 (`ilP`); its stored constant `[3, name, lps, type, 0, ∅, 0, 0, ∅, 0]` and the pointer to it in slot `I + 1`
 of the pointer block at `ilOT`; its constructors' names (a block), checked to fit after the `|fb|`
 constructors stored so far; its constructors (`indCtorLoopG` at offset `|fb|`, type name `ilTh`); then
@@ -58,8 +58,6 @@ def tyBodyG (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (callTo ilQ fIndTypesAt [vv kBA, vv kBN, vv ilTpz, vv ilI])
   (.seq (callTo ilX (fItF 3) [vv kBA, vv kBN, vv ilQ])
   (.ite (.cmp .notEqual (vv ilX) (.const 0)) hang
-  (.seq (callTo ilX (fItF 7) [vv kBA, vv kBN, vv ilQ])
-  (.ite (.cmp .notEqual (vv ilX) (.const 0)) hang
   (.seq (callTo ilX (fItF 8) [vv kBA, vv kBN, vv ilQ])
   (.ite (.cmp .notEqual (vv ilX) (vv ilP)) hang
   (.seq (callTo fU (fItF 5) [vv kBA, vv kBN, vv ilQ])
@@ -69,7 +67,7 @@ def tyBodyG (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
     (allocWr C ilR [.const 3, vv fy, vv kKA0, vv fz, .const 0, vv ilEz, .const 0, .const 0, vv ilEz, .const 0]
     (.seq (.store (slotE ilOT ilI 1) (vv ilR))
     (.seq (.assign .local ilTh (vv fy))
-    (tyCtorsG C rest))))))))))))))
+    (tyCtorsG C rest))))))))))))
 
 def tyCoreG (C : Ctx) : ProgHOL 64 :=
   .ite (.cmp .lower (vv ilI) (vv ilNt)) (tyBodyG C tyTailG) (.return (vv ilFB))
@@ -118,7 +116,6 @@ def namesFrom (st : StateD) (tys : List IndTypeRec) (I : Nat) : List (BitVec 64)
 /-- A type record's twin facts and bounds. -/
 structure TyOKG (st : StateD) (nP : Nat) (t : IndTypeRec) : Prop where
   u : t.isUnsafe = false
-  nest : t.numNested = 0
   np : t.numParams = nP
   nm : (st.names.get? t.cv.name).isSome
   ty : (st.exprs.get? t.cv.type).isSome
@@ -313,14 +310,7 @@ theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     refine specR_eqcGuardI ilX (bw (tys[I].isUnsafe = true)) 0 (by envg) (fun hu0 => ?_)
     have hu : tys[I].isUnsafe = false := by cases h : tys[I].isUnsafe <;> simp_all [bw]
     have k2 := keepL_cons k1 ilX (bw (tys[I].isUnsafe = true)) (by decide)
-    refine specR_scan3 hokH bufJ b hbufH ilX (fItF 7) ilQ _ q.toNat _ (hD ilX (by decide)) (cc.typeF 7 (by decide))
-      ((k2 _ (by decide)).trans gBA) ((k2 _ (by decide)).trans gBN) (by envg)
-      (fun u hb hu l1 l2 l3 => indTypeField_sound u _ b hplat hb (cc.sc u hu) q hqb l1 l2 l3 7 (by decide) _ eq hsq)
-      (fun w7 hw7 => ?_)
-    simp only [IndTypeField] at hw7; subst hw7
-    refine specR_eqcGuardI ilX (Scan.natW tys[I].numNested) 0 (by envg) (fun hn0 => ?_)
-    have hnest : tys[I].numNested = 0 := natW_eq_small (n := 0) (by unfold B55; decide) hn0
-    have k3 := keepL_cons k2 ilX (Scan.natW tys[I].numNested) (by decide)
+    have k3 := k2
     refine specR_scan3 hokH bufJ b hbufH ilX (fItF 8) ilQ _ q.toNat _ (hD ilX (by decide)) (cc.typeF 8 (by decide))
       ((k3 _ (by decide)).trans gBA) ((k3 _ (by decide)).trans gBN) (by envg)
       (fun u hb hu l1 l2 l3 => indTypeField_sound u _ b hplat hb (cc.sc u hu) q hqb l1 l2 l3 8 (by decide) _ eq hsq)
@@ -514,7 +504,7 @@ theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     obtain ⟨hsl4, hrc4⟩ : H4[ob + 1 + I]? = some (cellA C0 oT) ∧ RCIE X C0 H4 oT (.indInfo (cvOfD st tys[I].cv) {}) :=
       ⟨hpres4' _ _ (getElem?_prefix hp3' hslotT) (Or.inl (by omega)),
         rcie_keep (rcie_keep hrT (keepsAbove_prefix hp3')) (fun c hc v hv => hpres4' c v hv (Or.inr (by omega)))⟩
-    have htok : TyOKG st nP tys[I] := ⟨hu, hnest, hnp, by simp [hT], by simp [hty],
+    have htok : TyOKG st nP tys[I] := ⟨hu, hnp, by simp [hT], by simp [hty],
       fun x hx => by obtain ⟨j, hj, e⟩ := List.getElem_of_mem hx; rw [← e]; exact hlpT j hj, hlplT, hallC⟩
     -- the rest of the types
     unfold tyTailG
