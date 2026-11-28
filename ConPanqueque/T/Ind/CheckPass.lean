@@ -1,6 +1,7 @@
 import ConPanqueque.T.SameLay
 import ConPanqueque.T.Ind.CheckInds
 import ConPanqueque.T.Ind.ClassPass
+import ConPanqueque.T.Ind.ClassMajors
 import ConPanqueque.T.Ind.KindsFlat
 import ConPanqueque.T.Ind.SumCtorsAll
 
@@ -66,7 +67,7 @@ def cpsBody (C : Ctx) : ProgHOL 64 := prologue cpsLocals
   (.seq (.call (some (some (.local, cpsBn), none)) fBlockNestCtx [vv cpsOm, vv cpsNp])
   (.seq (.assign .local cpsPp (.load .one (vv cpsBn)))
   (.seq (.assign .local cpsOrr (.load .one (.op .add [vv cpsS1, .const 8])))
-  (.seq (.call (some (some (.local, cpsCb), none)) fCheckBlockClasses [vv cpsOm, vv cpsNp, vv cpsOrr, vv cpsOlw, vv cpsPp])
+  (.seq (.call (some (some (.local, cpsCb), none)) fCheckBlockClasses [vv cpsOm, vv cpsNp, vv cpsOrr, vv cpsOlw, vv cpsPp, vv cpsRs])
   (.seq (.call (some (some (.local, cpsCp), none)) fCbp [vv cpsOm, vv cpsNp, vv cpsRs])
   (.seq (.assign .local cpsOms (.load .one (.op .add [vv cpsCb, .const 8])))
   (.seq (.assign .local cpsNcl (.load .one (vv cpsOms)))
@@ -266,23 +267,26 @@ theorem cps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine UD.specR_heapLoadI' (C := ctxH C2 H4) cpsPp (vv cpsBn) orb _ hpp4 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C2 H4) cpsOrr _ (o1 + 1) _ (ConPanqueque.T.Decl.get_prefix hor hp14) (by decide)
     (by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cpsParams, ctxEnv]; exact cellA_add8 C o1) ?_
-  refine specR_callNIH (C := ctxH C2 H4) cpsCb fCheckBlockClasses cbcParams [vv cpsOm, vv cpsNp, vv cpsOrr, vv cpsOlw, vv cpsPp]
-    (cbcBody C) [cellA C om, BitVec.ofNat 64 p₁.nP, cellA C or_, cellA C olp, cellA C opp] (by decide) rfl (by decide)
-    (by ctx_tr hc.cbc.self)
+  refine specR_callNIH (C := ctxH C2 H4) cpsCb fCheckBlockClasses cbcParams
+    [vv cpsOm, vv cpsNp, vv cpsOrr, vv cpsOlw, vv cpsPp, vv cpsRs]
+    (cbcBody C) [cellA C om, BitVec.ofNat 64 p₁.nP, cellA C or_, cellA C olp, cellA C opp, Enc.idxW p₁.resSort] (by decide) rfl
+    (by decide) (by ctx_tr hc.cbc.self)
     ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons] <;> rfl,
-      by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
+      by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl,
+      by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
     (PostCBC (ctxH C2 H4) ctx.params)
     (fun r w s' H' => ∃ ocb ord oms, w = cellA C ocb ∧ H'[ocb]? = some (cellA C ord) ∧ ClassReadRep C H' ord r.1 ∧
       H'[ocb + 1]? = some (cellA C oms) ∧ TMBlk C H' oms ctx.params r.2)
     (fun r w s' st ⟨H', o, ord, oms, hp', hw, h1, h2, h3, h4, hs⟩ => ⟨H', hp', ⟨o, ord, oms, hw, h1, h2, h3, h4⟩, hs⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cbcParams _ rfl hlk)
-      (cbc_spec ra C2 hok2 (by ctx_tr hc.cbc) mode p₁ ctx.params om or_ olp opp H4 hp14
+      (cbc_spec ra C2 hok2 (by ctx_tr hc.cbc) mode (heqS C2 rfl hok2) p₁ ctx.params om or_ olp opp H4 hp14
         (ptrsRep_mono hp14 (fun _ _ h => memberRep_mono hp14 h) hM) (ptrsRep_mono hp14 (fun _ _ h => recRep_mono hp14 h) hR)
         (by omega) (by show p₀.nP < _; omega) hrl
         (fun i hi => (hrecs _ (List.getElem_mem hi)).1)
         (fun i hi => (hrecs _ (List.getElem_mem hi)).2)
         (fun i hi => by have := (hmem _ (List.getElem_mem hi)).2.1; omega)
-        (by rw [hlp1]; exact eblk_mono hlpb hp14) (by rw [hlp1]; omega) hppb s4))
+        (by rw [hlp1]; exact eblk_mono hlpb hp14) (by rw [hlp1]; omega) hppb l0
+        (by show denoteL sF.store.ls s0 = _; rw [hstF]; exact hl0) s4))
     (fun cbr w s5 H5 hp5 ⟨ocb, ord, oms, ew, hcb5, hrd5, hms5, htm5⟩ => ?_)
   subst ew
   obtain ⟨rd, cls⟩ := cbr

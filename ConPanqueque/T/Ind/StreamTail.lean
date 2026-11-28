@@ -1,5 +1,6 @@
 import ConPanqueque.T.Ind.StreamChk
 import ConPanqueque.T.Ind.EnvRules
+import ConPanqueque.T.Ind.StreamRules2
 
 /-!
 # The stream's recursor records against the generated family (any recursor count, unnested)
@@ -83,14 +84,20 @@ def OutOK (t : IConstantVal × TargetMajor × List EIdx) : Prop :=
 section
 variable {σ : Type}
 
-def PostSQK (C : Ctx) (s : AState) (out : List (IConstantVal × TargetMajor × List EIdx)) (_ : Unit) (_ : BitVec 64)
+def PostSQK (C : Ctx) (p : BlockShape) (s : AState) (rcs : List RecShape)
+    (out : List (IConstantVal × TargetMajor × List EIdx)) (_ : Unit) (_ : BitVec 64)
     (s' : AState) (st : PState σ) : Prop :=
-  s' = s ∧ SR C s' st ∧ ∀ t ∈ out, OutOK t
+  s' = s ∧ SR C s' st ∧ (∀ t ∈ out, OutOK t) ∧ List.Forall₂ (fun rc t => rc.isK = recKExpected p t.2.1) rcs out
 
-theorem postSQK_locals (C : Ctx) (s : AState) (out : List (IConstantVal × TargetMajor × List EIdx)) :
+theorem postSQK_locals (C : Ctx) (p : BlockShape) (s : AState) (rcs : List RecShape)
+    (out : List (IConstantVal × TargetMajor × List EIdx)) :
     ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
-    PostSQK C s out a w s' st → PostSQK C s out a w s' { st with locals := L } :=
-  fun _ _ _ _ _ ⟨h0, h1, h2⟩ => ⟨h0, sr_of_eq h1 rfl rfl rfl rfl, h2⟩
+    PostSQK C p s rcs out a w s' st → PostSQK C p s rcs out a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨h0, h1, h2, h3⟩ => ⟨h0, sr_of_eq h1 rfl rfl rfl rfl, h2, h3⟩
+
+theorem pure_ok_sq {α : Type} {a b : α} {s s' : AState} (h : (pure a : AM α) s = .ok (b, s')) : a = b ∧ s = s' := by
+  simp only [pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
+  exact h
 
 theorem sqk_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ sqkLocals → (ctxEnv C ++ sqkParams.zip vals).get x = none :=
@@ -106,14 +113,14 @@ theorem sqk_spec (C : Ctx) (hok : CtxOK C) (hc : SQKCodes C) (p : BlockShape) (o
     (hlen : rcs.length = out.length) :
     ∀ f i (s : AState), rcs.length - i = f → i ≤ rcs.length →
       SpecR (σ := σ) (Pre C s (sqkParams.zip [cellA C orr, cellA C oo, BitVec.ofNat 64 i, BitVec.ofNat 64 rcs.length,
-        cellA C osh])) sqkBody s (streamKCheck p (rcs.drop i) (out.drop i)) (PostSQK C s (out.drop i)) := by
+        cellA C osh])) sqkBody s (streamKCheck p (rcs.drop i) (out.drop i)) (PostSQK C p s (rcs.drop i) (out.drop i)) := by
   intro f
   induction f with
   | zero =>
     intro i s hf hi
     have hin : i = rcs.length := by omega
     subst hin
-    refine specR_prologue (postSQK_locals _ _ _) (sqk_none _ _) ?_
+    refine specR_prologue (postSQK_locals _ _ _ _ _) (sqk_none _ _) ?_
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
     have hlay := hok.heapLay
     have hrl : rcs.length < 2 ^ 61 := by
@@ -127,12 +134,12 @@ theorem sqk_spec (C : Ctx) (hok : CtxOK C) (hc : SQKCodes C) (p : BlockShape) (o
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, sqkParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length, hlen, List.drop_length]
-    exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl, by simp⟩)
+    exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl, by simp, List.Forall₂.nil⟩)
   | succ f ih =>
     intro i s hf hi
     have hil : i < rcs.length := by omega
     have hio : i < out.length := by omega
-    refine specR_prologue (postSQK_locals _ _ _) (sqk_none _ _) ?_
+    refine specR_prologue (postSQK_locals _ _ _ _ _) (sqk_none _ _) ?_
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
     have hHN' : C.H.length ≤ C.HN := hHN
     have hlay := hok.heapLay
@@ -185,11 +192,12 @@ theorem sqk_spec (C : Ctx) (hok : CtxOK C) (hc : SQKCodes C) (p : BlockShape) (o
       (by simp only [pure_bind]; split <;> first | rfl | simp) ?_
     refine specR_callNIH (C := C) sqkB fKexp kxParams [vv sqkSh, vv sqkOq] kxBody [cellA C osh, cellA C oc] (by decide) rfl
       (by decide) hc.kx ⟨by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv], by simp +decide [sev, Env.get_cons], trivial⟩
-      (PostKX C s) (fun b w s' H' => s = s' ∧ H' = C.H ∧ w = boolW b)
-      (fun a w s' st ⟨h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, ⟨h1.symm, rfl, h2⟩, h3⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kxParams _ rfl hlk)
-        (kx_spec C p osh hip om hom hkm hkb out[i].2.1 tt hmem oc hcr (by omega) s))
-      (fun b w s1 H1 _ ⟨e1, e2, e3⟩ => ?_)
+      (fun b w s' st => (pure (recKExpected p out[i].2.1) : AM Bool) s = .ok (b, s') ∧ PostKX C s b w s' st)
+      (fun b w s' H' => s = s' ∧ H' = C.H ∧ w = boolW b ∧ recKExpected p out[i].2.1 = b)
+      (fun a w s' st ⟨hr, h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, ⟨h1.symm, rfl, h2, (pure_ok_sq hr).1⟩, h3⟩)
+      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu kxParams _ rfl hlk)
+        (kx_spec C p osh hip om hom hkm hkb out[i].2.1 tt hmem oc hcr (by omega) s)))
+      (fun b w s1 H1 _ ⟨e1, e2, e3, hbK⟩ => ?_)
     subst e1 e2 e3
     obtain ⟨-, -, -, -, -, hisk⟩ := hrr
     refine UD.specR_heapLoadI' (C := ctxH C C.H) sqkKi _ (ori + 5) _ hisk (by decide)
@@ -212,16 +220,18 @@ theorem sqk_spec (C : Ctx) (hok : CtxOK C) (hc : SQKCodes C) (p : BlockShape) (o
       ⟨by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv]; exact word_add1_eq i,
         by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv], trivial⟩
-      (PostSQK C s (out.drop (i + 1))) (fun _ _ s' H' => s' = s ∧ H' = C.H ∧ ∀ t ∈ out.drop (i + 1), OutOK t)
-      (fun a w s' st ⟨h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, ⟨h1, rfl, h3⟩, h2⟩)
+      (PostSQK C p s (rcs.drop (i + 1)) (out.drop (i + 1)))
+      (fun _ _ s' H' => s' = s ∧ H' = C.H ∧ (∀ t ∈ out.drop (i + 1), OutOK t) ∧
+        List.Forall₂ (fun rc t => rc.isK = recKExpected p t.2.1) (rcs.drop (i + 1)) (out.drop (i + 1)))
+      (fun a w s' st ⟨h1, h2, h3, h4⟩ => ⟨C.H, List.prefix_refl _, ⟨h1, rfl, h3, h4⟩, h2⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sqkParams _ rfl hlk)
         (ih (i + 1) s (by omega) (by omega)))
-      (fun _ w s2 H2 _ ⟨e1, e2, hr⟩ => ?_)
+      (fun _ w s2 H2 _ ⟨e1, e2, hr, hr2⟩ => ?_)
     subst e1 e2
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl, fun t' ht' => by
       rcases List.mem_cons.mp ht' with rfl | ht'
       · exact ⟨⟨tt, hmem⟩, hc58⟩
-      · exact hr t' ht'⟩)
+      · exact hr t' ht', List.Forall₂.cons hbK.symm hr2⟩)
 
 end
 
@@ -246,11 +256,14 @@ def sqrTyG := ofString "sqr_tyg"
 def sqrOrh := ofString "sqr_orh"
 def sqrNh := ofString "sqr_nh"
 def sqrRp := ofString "sqr_rp"
+def sqrLg := ofString "sqr_lg"
+def sqrLr := ofString "sqr_lr"
+def sqrMi := ofString "sqr_mi"
 def fSqr := ofString "streamRecsChecks"
 
 def sqrParams : List MlS := [sqrOr, sqrR, sqrI, sqrN]
 def sqrLocals : List MlS := [sqrRr, sqrT, sqrOm, sqrOq, sqrNc, sqrRl, sqrNr, sqrX, sqrRcv, sqrTyR, sqrGcv, sqrTyG,
-  sqrOrh, sqrNh, sqrRp]
+  sqrOrh, sqrNh, sqrRp, sqrLg, sqrLr, sqrMi]
 
 def sqrBody : ProgHOL 64 := prologue sqrLocals
   (.ite (.cmp .lower (vv sqrI) (vv sqrN))
@@ -267,29 +280,40 @@ def sqrBody : ProgHOL 64 := prologue sqrLocals
       (.seq (.assign .local sqrTyR (.load .one (.op .add [vv sqrRcv, .const 16])))
       (.seq (.assign .local sqrGcv (.load .one (.op .add [vv sqrT, .const 8])))
       (.seq (.assign .local sqrTyG (.load .one (.op .add [vv sqrGcv, .const 16])))
-      (.ite (.cmp .equal (vv sqrTyR) (vv sqrTyG))
+      (.seq (.assign .local sqrLg (.load .one (.op .add [vv sqrGcv, .const 8])))
+      (.seq (.assign .local sqrLr (.load .one (.op .add [vv sqrRcv, .const 8])))
+      (.seq (.assign .local sqrMi (.load .one (.op .add [vv sqrRr, .const 16])))
+      (.seq (.call (some (some (.local, sqrX), none)) fRtq [vv sqrTyR, vv sqrTyG, vv sqrLg, vv sqrLr, vv sqrMi])
         (.seq (.assign .local sqrOrh (.load .one (vv sqrT)))
         (.seq (.assign .local sqrNh (.load .one (vv sqrOrh)))
         (.ite (.cmp .equal (vv sqrNh) (vv sqrNc))
           (.seq (.assign .local sqrRp (.load .one (.op .add [vv sqrRr, .const 8])))
           (.ite (.cmp .lower (vv sqrRp) (.const (BitVec.ofNat 64 (2 ^ 62))))
-            (.seq (.call (some (some (.local, sqrX), none)) fSrr [vv sqrRl, vv sqrOrh, .const 0, vv sqrNc, vv sqrRp])
+            (.seq (.call (some (some (.local, sqrX), none)) fSr2 [vv sqrRl, vv sqrOrh, .const 0, vv sqrNc, vv sqrRp, vv sqrLg, vv sqrLr])
             (.seq (.call (some (some (.local, sqrX), none)) fSqr [vv sqrOr, vv sqrR, .op .add [vv sqrI, .const 1], vv sqrN])
               (.return (.const 0))))
             hang))
-          hang)))
-        hang))))))
+          hang))))))))))))
       hang))))))))
     (.return (.const 0)))
 
-structure SQRCodes (C : Ctx) : Prop where
+structure SQRCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
+  rtq : RTQCodes mode C
   srs : C.code.lookup fSrs = some (srsParams.map (fun p => (p, ShapeHOL.one)), srsBody, .one)
   sl : C.code.lookup fStripLams = some ([(pFu, .one), (pH, .one)], stripBody C fStripLams 5, .one)
-  srr : C.code.lookup fSrr = some (srrParams.map (fun p => (p, ShapeHOL.one)), srrBody, .one)
+  sr2 : C.code.lookup fSr2 = some (sr2Params.map (fun p => (p, ShapeHOL.one)), sr2Body, .one)
+  rag : RAGCodes mode C
   self : C.code.lookup fSqr = some (sqrParams.map (fun p => (p, ShapeHOL.one)), sqrBody, .one)
 
 section
 variable {σ : Type}
+
+theorem streamRecCompare_eq (mode : ConLeche.CheckMode) (fe : IFEnv) (rc : RecShape)
+    (g : IConstantVal × TargetMajor × List EIdx) :
+    streamRecCompare mode fe rc g = (unless rc.cvR.type == g.1.type do
+      recTyCheck mode fe g.1.levelParams (rc.mI + 1) rc.cvR.type g.1.type) >>= fun _ =>
+      streamRulesCheck mode fe g.1.levelParams rc.rP rc.rules g.2.2 := by
+  unfold streamRecCompare; split <;> simp
 
 theorem sqr_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ sqrLocals → (ctxEnv C ++ sqrParams.zip vals).get x = none :=
@@ -297,13 +321,17 @@ theorem sqr_none (C : Ctx) (vals : List (BitVec 64)) :
 
 set_option maxHeartbeats 32000000 in
 /-- **The records against the generated recursors** from record `i` on, at any environment. -/
-theorem sqr_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc : SQRCodes C) (fe : IFEnv)
+theorem sqr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+    (hs : C.side = false) (hc : SQRCodes mode C)
     (rcs : List RecShape) (orr : Nat) (hR : PtrsRep C C.H orr (RecRep C C.H) rcs)
     (out : List (IConstantVal × TargetMajor × List EIdx)) (oo : Nat) (hO : PRep C C.H oo (fun H o t => RRRep C H o t) out)
-    (hlen : rcs.length = out.length) (hout : ∀ t ∈ out, OutOK t) (hrl : ∀ rc ∈ rcs, rc.rules.length < 2 ^ 58) :
+    (hlen : rcs.length = out.length) (hout : ∀ t ∈ out, OutOK t) (hrl : ∀ rc ∈ rcs, rc.rules.length < 2 ^ 58)
+    (hlr : ∀ rc ∈ rcs, rc.cvR.levelParams.length < 2 ^ 59)
+    (hks : ∀ rc ∈ rcs, ∃ ks : List ConLeche.Name, ∃ _ : ks.length = rc.cvR.levelParams.length,
+      ∀ j (hj : j < rc.cvR.levelParams.length), denoteN C.St.ns rc.cvR.levelParams[j] = some (ks[j]'(by omega))) :
     ∀ f i (H : List (BitVec 64)) (s : AState), rcs.length - i = f → i ≤ rcs.length → C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (sqrParams.zip [cellA C orr, cellA C oo, BitVec.ofNat 64 i,
-        BitVec.ofNat 64 rcs.length])) sqrBody s (streamRecsCheck mode fe (rcs.drop i) (out.drop i))
+        BitVec.ofNat 64 rcs.length])) sqrBody s (streamRecsCheck mode C.fe (rcs.drop i) (out.drop i))
         (Decl.PostU (ctxH C H)) := by
   intro f
   induction f with
@@ -350,7 +378,7 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc : SQR
       have := hosb.2 i (by simp; omega); simpa [List.getElem_map] using this
     obtain ⟨orh, ocv, omj, horh, hrh, hocv, hcv, hom2, htm⟩ := hosr i hio hio'
     obtain ⟨oa, -, -, -, -, -, -, ⟨oc, hoc, hcr⟩, -, -⟩ := htm
-    obtain ⟨⟨ocr, hocr, hcvr⟩, hrp, -, -, ⟨wr, hwr, hrls⟩, -⟩ := hrr
+    obtain ⟨⟨ocr, hocr, hcvr⟩, hrp, hmi, -, ⟨wr, hwr, hrls⟩, -⟩ := hrr
     obtain ⟨orl, rfl, hrl0, hrlr⟩ := rulesE_len hrls
     obtain ⟨⟨tt, hmem⟩, hc58⟩ := hout out[i] (List.getElem_mem hio)
     have hrli := hrl rcs[i] (List.getElem_mem hil)
@@ -380,7 +408,7 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc : SQR
         exact this) (fun h => absurd rfl h) (fun _ => specR_hangI)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlen1])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    simp only [streamRecsCheck, streamRecCheck, generatedFire, hmem, streamNestedOk, streamRecCompare, bind_assoc,
+    simp only [streamRecsCheck, streamRecCheck, generatedFire, hmem, streamNestedOk, bind_assoc,
       pure_bind, ↓reduceIte]
     have hcrH := ctorsRep_mono hp hcr
     refine specR_callNIH (C := ctxH C H) sqrX fSrs srsParams [vv sqrRl, vv sqrOq, .const 0, vv sqrNc] srsBody
@@ -403,24 +431,41 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc : SQR
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C os[i]) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) sqrTyG _ (ocv + 2) _ (get_prefix hcv.2.2 hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ocv 2) ?_
-    by_cases hty : rcs[i].cvR.type = out[i].1.type
-    swap
-    · refine specR_ifI _ 0 (by
-        simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-        exact fun h => hty (Enc.idxW_inj h)) (fun h => absurd rfl h) (fun _ => specR_hangI)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hty])
-      (fun _ => ?_) (fun h => absurd h (by decide))
-    simp only [hty, beq_self_eq_true, ↓reduceIte]
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrOrh _ os[i] _ (get_prefix horh hp) (by decide)
+    obtain ⟨wg, hwg, hlg⟩ := hcv.2.1
+    obtain ⟨wlr, hwlr, hllr⟩ := hcvr.2.1
+    refine UD.specR_heapLoadI' (C := ctxH C H) sqrLg _ (ocv + 1) _ (get_prefix hwg hp) (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ocv) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H) sqrLr _ (ocr + 1) _ (get_prefix hwlr hp) (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ocr) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H) sqrMi _ (ori + 2) _ (get_prefix hmi.1 hp) (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ori 2) ?_
+    rw [streamRecCompare_eq, bind_assoc]
+    obtain ⟨ks, hkl, hksi⟩ := hks rcs[i] (List.getElem_mem hil)
+    refine specR_callNIH (C := ctxH C H) sqrX fRtq rtqParams [vv sqrTyR, vv sqrTyG, vv sqrLg, vv sqrLr, vv sqrMi]
+      rtqBody [Enc.idxW rcs[i].cvR.type, Enc.idxW out[i].1.type, wg, wlr, BitVec.ofNat 64 rcs[i].mI]
+      (by decide) rfl (by decide) hc.rtq.self
+      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
+        by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+      (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rtqParams _ rfl hlk)
+        (rtq_spec mode ra (ctxH C H) (ctxOK_H hok H) hs (by ctx_tr hc.rtq) out[i].1.levelParams
+          rcs[i].cvR.levelParams wg wlr (enlist_mono hp hlg) (enlist_mono hp hllr)
+          (hlr rcs[i] (List.getElem_mem hil)) ks hkl hksi rcs[i].mI hmi.2 rcs[i].cvR.type out[i].1.type s))
+      (fun _ w s3' H0 hp0 _ => ?_)
+    have hp0' : H <+: H0 := hp0
+    have hpC0 : C.H <+: H0 := hp.trans hp0'
+    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN0 => ?_)
+    have hHN0' : H0.length ≤ C.HN := hHN0
+    refine UD.specR_heapLoadI' (C := ctxH C H0) sqrOrh _ os[i] _ (get_prefix horh hpC0) (by decide)
       (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
-    have hnh : H[orh]? = some (BitVec.ofNat 64 out[i].2.2.length) := by simpa using get_prefix hrh.1 hp
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrNh (vv sqrOrh) orh _ hnh (by decide) (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
+    have hnh : H0[orh]? = some (BitVec.ofNat 64 out[i].2.2.length) := by simpa using get_prefix hrh.1 hpC0
+    refine UD.specR_heapLoadI' (C := ctxH C H0) sqrNh (vv sqrOrh) orh _ hnh (by decide) (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
     have hrhb : out[i].2.2.length < 2 ^ 61 := by
       rcases Nat.eq_zero_or_pos out[i].2.2.length with h0 | hpos
       · omega
       · have h1 := hrh.2 (out[i].2.2.length - 1) (by simp; omega)
         have := (List.getElem?_eq_some_iff.mp h1).1
-        have := hp.length_le
+        have := hpC0.length_le
         omega
     by_cases hlen2 : out[i].2.2.length = out[i].2.1.ctors.length
     swap
@@ -433,7 +478,7 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc : SQR
         exact this) (fun h => absurd rfl h) (fun _ => specR_hangI)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlen2])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrRp _ (ori + 1) _ (get_prefix hrp.1 hp) (by decide)
+    refine UD.specR_heapLoadI' (C := ctxH C H0) sqrRp _ (ori + 1) _ (get_prefix hrp.1 hpC0) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ori) ?_
     have hrpb := hrp.2
     have hlt := nd_lt_iff rcs[i].rP (2 ^ 62) (by omega) (by omega)
@@ -443,20 +488,24 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc : SQR
         (fun h => absurd rfl h) (fun _ => specR_hangI)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (try rw [Nat.mod_eq_of_lt (by omega)]) <;> omega)
       (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_callNIH (C := ctxH C H) sqrX fSrr srrParams [vv sqrRl, vv sqrOrh, .const 0, vv sqrNc, vv sqrRp] srrBody
-      [cellA C orl, cellA C orh, BitVec.ofNat 64 0, BitVec.ofNat 64 out[i].2.2.length, BitVec.ofNat 64 rcs[i].rP]
-      (by decide) rfl (by decide) hc.srr
+    refine specR_callNIH (C := ctxH C H0) sqrX fSr2 sr2Params
+      [vv sqrRl, vv sqrOrh, .const 0, vv sqrNc, vv sqrRp, vv sqrLg, vv sqrLr] sr2Body
+      [cellA C orl, cellA C orh, BitVec.ofNat 64 0, BitVec.ofNat 64 out[i].2.2.length, BitVec.ofNat 64 rcs[i].rP, wg, wlr]
+      (by decide) rfl (by decide) hc.sr2
       ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons], by simp [sev],
-        by simp +decide [sev, Env.get_cons, hlen2], by simp +decide [sev, Env.get_cons], trivial⟩
-      (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True)
+        by simp +decide [sev, Env.get_cons, hlen2], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
+        by simp +decide [sev, Env.get_cons], trivial⟩
+      (Decl.PostU (ctxH C H0)) (fun _ _ _ _ => True)
       (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu srrParams _ rfl hlk)
-        (srr_spec (ctxH C H) (ctxOK_H hok H) hc.sl hc.srr mode fe out[i].1.levelParams rcs[i].rP hrp62 rcs[i].rules orl
-          (fun j hj => let ⟨q, h1, h2⟩ := hrlr j hj; ⟨q, get_prefix h1 hp, ruleE_mono' hp h2⟩)
-          out[i].2.2 orh (blkAt_mono hrh hp) (by omega) (by omega) _ 0 H s rfl (by omega) (List.prefix_refl _)))
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sr2Params _ rfl hlk)
+        (sr2_spec ra (ctxH C H0) (ctxOK_H hok H0) hs hc.sl hc.sr2 mode (by ctx_tr hc.rag) out[i].1.levelParams
+          rcs[i].cvR.levelParams wg wlr (enlist_mono hpC0 hlg) (enlist_mono hpC0 hllr) (hlr rcs[i] (List.getElem_mem hil))
+          ks hkl hksi rcs[i].rP hrp62 rcs[i].rules orl
+          (fun j hj => let ⟨q, h1, h2⟩ := hrlr j hj; ⟨q, get_prefix h1 hpC0, ruleE_mono' hpC0 h2⟩)
+          out[i].2.2 orh (blkAt_mono hrh hpC0) (by omega) (by omega) _ 0 H0 s3' rfl (by omega) (List.prefix_refl _)))
       (fun _ w s4 H4 hp4 _ => ?_)
-    have hp4' : H <+: H4 := hp4
-    refine specR_congr (m' := streamRecsCheck mode fe (rcs.drop (i + 1)) (out.drop (i + 1)) >>= fun r => pure r)
+    have hp4' : H0 <+: H4 := hp4
+    refine specR_congr (m' := streamRecsCheck mode C.fe (rcs.drop (i + 1)) (out.drop (i + 1)) >>= fun r => pure r)
       (by rw [bind_pure]) ?_
     refine specR_callNIH (C := ctxH C H4) sqrX fSqr sqrParams
       [vv sqrOr, vv sqrR, .op .add [vv sqrI, .const 1], vv sqrN] sqrBody
@@ -467,9 +516,9 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc : SQR
       (Decl.PostU (ctxH C H4)) (fun _ _ _ _ => True)
       (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sqrParams _ rfl hlk)
-        (ih (i + 1) H4 s4 (by omega) (by omega) (hp.trans hp4')))
+        (ih (i + 1) H4 s4 (by omega) (by omega) (hpC0.trans hp4')))
       (fun _ w s5 H5 hp5 _ => ?_)
-    exact specR_returnI _ 0 rfl (fun t ht => ⟨H5, hp4'.trans hp5, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ 0 rfl (fun t ht => ⟨H5, hp0'.trans (hp4'.trans hp5), sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 
