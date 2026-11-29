@@ -615,4 +615,119 @@ theorem tmp_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
 
 end
 
+
+/-! ## `familyKeyChecks` -/
+
+def fksD := ofString "fks_d"
+def fksUs := ofString "fks_us"
+def fksA := ofString "fks_a"
+def fksN := ofString "fks_n"
+def fksC := ofString "fks_c"
+def fksI := ofString "fks_i"
+def fksM := ofString "fks_m"
+def fksX := ofString "fks_x"
+def fksZ1 := ofString "fks_z1"
+def fksZ2 := ofString "fks_z2"
+def fFamilyKeyChecks := ofString "familyKeyChecks"
+
+def fksParams : List MlS := [fksD, fksUs, fksA, fksN, fksC, fksI, fksM]
+def fksLocals : List MlS := [fksX, fksZ1, fksZ2]
+
+def fksBody : ProgHOL 64 := prologue fksLocals
+  (.ite (.cmp .lower (vv fksI) (vv fksM))
+    (.seq (.assign .local fksX (.load .one (.op .add [vv fksC, .op .add [.panop .mul [vv fksI, .const 8], .const 8]])))
+    (.seq (.call (some (some (.local, fksZ1), none)) fFamilyKeyCheck [vv fksD, vv fksX, vv fksUs, vv fksA, vv fksN])
+    (.seq (.call (some (some (.local, fksZ2), none)) fFamilyKeyChecks
+        [vv fksD, vv fksUs, vv fksA, vv fksN, vv fksC, .op .add [vv fksI, .const 1], vv fksM])
+      (.return (.const 0)))))
+    (.return (.const 0)))
+
+/-- The code `familyKeyChecks` runs besides the knot. -/
+structure FKSCodes (C : Ctx) : Prop where
+  self : C.code.lookup fFamilyKeyChecks = some (fksParams.map (fun p => (p, ShapeHOL.one)), fksBody, .one)
+  fkc : FKCCodes C
+
+section
+variable {σ : Type}
+
+theorem fks_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ fksLocals → (ctxEnv C ++ fksParams.zip vals).get x = none :=
+  Knot.params_none C fksLocals fksParams vals (by decide) (by decide)
+
+set_option maxHeartbeats 8000000 in
+/-- **`familyKeyChecks`** from name `i`: every family of `cs` at the key `(us, ds)`. -/
+theorem fks_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+    (hs : C.side = false) (hk : KCodes C Comp.kBodies) (hac : Comp.AllCodes mode C) (hc : FKSCodes C)
+    (us : LsIdx) (ds : List EIdx) (cs : List NIdx) (pa pc d : Nat) (hd : d < 2 ^ 62) (H0 : List (BitVec 64))
+    (hA : BlkAt H0 pa (ds.map Enc.idxW)) (hC : BlkAt H0 pc (cs.map Enc.idxW)) :
+    ∀ f i (H : List (BitVec 64)) (s : AState), cs.length - i = f → i ≤ cs.length → C.H <+: H → H0 <+: H →
+      SpecR (σ := σ) (Pre (ctxH C H) s (fksParams.zip [BitVec.ofNat 64 d, Enc.idxW us, cellA C pa,
+        BitVec.ofNat 64 ds.length, cellA C pc, BitVec.ofNat 64 i, BitVec.ofNat 64 cs.length])) fksBody s
+        (familyKeyChecks mode C.fe d us ds (cs.drop i)) (Decl.PostU (ctxH C H)) := by
+  intro f
+  induction f with
+  | zero =>
+    intro i H s hf hi hp h0
+    have hin : i = cs.length := by omega
+    subst hin
+    refine specR_prologue (Decl.postU_locals _) (fks_none _ _) ?_
+    have hcl := blkAt_len_le (blkAt_mono hC h0)
+    simp only [List.length_map] at hcl
+    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
+    have hHN' : H.length ≤ C.HN := hHN
+    have hlay := hok.heapLay
+    have hlw := nd_lt_iff cs.length cs.length (by omega) (by omega)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, fksParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    rw [List.drop_length, familyKeyChecks]
+    exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  | succ f ih =>
+    intro i H s hf hi hp h0
+    have hin : i < cs.length := by omega
+    refine specR_prologue (Decl.postU_locals _) (fks_none _ _) ?_
+    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
+    have hHN' : H.length ≤ C.HN := hHN
+    have hlay := hok.heapLay
+    have hcl := blkAt_len_le (blkAt_mono hC h0)
+    simp only [List.length_map] at hcl
+    have hlw := nd_lt_iff i cs.length (by omega) (by omega)
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, fksParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    rw [List.drop_eq_getElem_cons hin, familyKeyChecks]
+    have hx := (blkAt_mono hC h0).2 i (by simp; omega)
+    simp only [List.getElem_map] at hx
+    refine UD.specR_heapLoadI' (C := ctxH C H) fksX _ (pc + 1 + i) _ hx (by decide)
+      (by simp +decide [sev, Env.get, fksParams, ctxEnv]; exact cellA_mulIdx C pc i (by omega)) ?_
+    refine specR_callNIH (C := ctxH C H) fksZ1 fFamilyKeyCheck fkcParams
+      [vv fksD, vv fksX, vv fksUs, vv fksA, vv fksN] (fkcBody C)
+      [BitVec.ofNat 64 d, Enc.idxW cs[i], Enc.idxW us, cellA C pa, BitVec.ofNat 64 ds.length] (by decide) rfl
+      (by decide) hc.fkc.self
+      ⟨by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv], by simp +decide [sev, Env.get_cons],
+        by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv], trivial⟩
+      (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True)
+      (fun (_ : Unit) (_ : BitVec 64) (_ : AState) (_ : PState σ) ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu fkcParams _ rfl hlk)
+        (fkc_spec mode ra C hok hs hk hac hc.fkc cs[i] us ds pa d hd H (blkAt_mono hA h0) s))
+      (fun _ w s1 H1 hp1 _ => ?_)
+    have hp1' : H <+: H1 := hp1
+    refine specR_congr (m' := familyKeyChecks mode C.fe d us ds (cs.drop (i + 1)) >>= fun _ => pure ()) (by simp) ?_
+    refine specR_callNIH (C := ctxH C H1) fksZ2 fFamilyKeyChecks fksParams
+      [vv fksD, vv fksUs, vv fksA, vv fksN, vv fksC, .op .add [vv fksI, .const 1], vv fksM] fksBody
+      [BitVec.ofNat 64 d, Enc.idxW us, cellA C pa, BitVec.ofNat 64 ds.length, cellA C pc, BitVec.ofNat 64 (i + 1),
+        BitVec.ofNat 64 cs.length] (by decide) rfl (by decide) hc.self
+      ⟨by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [sev, Env.get_cons, Env.get, fksParams, ctxEnv], trivial⟩
+      (Decl.PostU (ctxH C H1)) (fun _ _ _ _ => True)
+      (fun (_ : Unit) (_ : BitVec 64) (_ : AState) (_ : PState σ) ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu fksParams _ rfl hlk)
+        (ih (i + 1) H1 s1 (by omega) (by omega) (hp.trans hp1') (h0.trans hp1')))
+      (fun _ w s2 H2 hp2 _ => ?_)
+    exact specR_returnI _ 0 rfl (fun tt htt => ⟨H2, hp1'.trans hp2, sr_of_eq htt.sr rfl rfl rfl rfl⟩)
+
+end
+
 end ConPanqueque.T.Ind
