@@ -141,28 +141,6 @@ structure NCTCodes (C : Ctx) : Prop where
   ens : C.code.lookup fEns = some (kParams.map (fun p => (p, ShapeHOL.one)), ensBody, .one)
   self : C.code.lookup fNct = some (nctParams.map (fun p => (p, ShapeHOL.one)), nctBody C, .one)
 
-/-- A list as a block of pointers to its elements' records. -/
-def PRep {α : Type} (C : Ctx) (H : List (BitVec 64)) (o : Nat) (Rep : List (BitVec 64) → Nat → α → Prop)
-    (xs : List α) : Prop :=
-  ∃ os : List Nat, os.length = xs.length ∧ BlkAt H o (os.map (cellA C)) ∧
-    ∀ i (hi : i < xs.length) (ho : i < os.length), Rep H os[i] xs[i]
-
-theorem pRep_mono {α : Type} {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') {o : Nat}
-    {Rep : List (BitVec 64) → Nat → α → Prop} (hR : ∀ oi a, Rep H oi a → Rep H' oi a) {xs : List α}
-    (h : PRep C H o Rep xs) : PRep C H' o Rep xs :=
-  let ⟨os, h1, h2, h3⟩ := h; ⟨os, h1, blkAt_mono h2 hp, fun i hi ho => hR _ _ (h3 i hi ho)⟩
-
-theorem pRep_snoc {α : Type} {C : Ctx} {H : List (BitVec 64)} {o' onew : Nat}
-    {Rep : List (BitVec 64) → Nat → α → Prop} {xs : List α} {x : α} (os : List Nat) (h1 : os.length = xs.length)
-    (h3 : ∀ i (hi : i < xs.length) (ho : i < os.length), Rep H os[i] xs[i]) (hx : Rep H onew x)
-    (hb : BlkAt H o' (os.map (cellA C) ++ [cellA C onew])) : PRep C H o' Rep (xs ++ [x]) := by
-  refine ⟨os ++ [onew], by simp [h1], by simpa using hb, fun i hi ho => ?_⟩
-  by_cases hil : i < xs.length
-  · rw [List.getElem_append_left (by omega), List.getElem_append_left hil]; exact h3 i hil (by omega)
-  · have hi' : i = xs.length := by simp at hi; omega
-    subst hi'
-    rw [List.getElem_append_right (by omega), List.getElem_append_right (by omega)]
-    simp [h1]; exact hx
 
 /-- An output `(kinds, closed)` at `o`. -/
 def OutRep (C : Ctx) (H : List (BitVec 64)) (o : Nat) (p : List NestFieldKind × EIdx) : Prop :=
