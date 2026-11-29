@@ -526,6 +526,8 @@ import ConPanqueque.T.Ind.NestOcc
 import ConPanqueque.T.Ind.DepthWalk
 import ConPanqueque.T.Ind.CloseTele
 import ConPanqueque.T.Ind.NestPos
+import ConPanqueque.T.Ind.NestInst
+import ConPanqueque.T.Ind.NestKeys
 import ConPanqueque.T.Ind.NestFields
 import ConPanqueque.T.Ind.ReplaceApps
 import ConPanqueque.T.Ind.ReplaceAppsGo
