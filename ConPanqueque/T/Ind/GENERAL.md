@@ -948,3 +948,26 @@ Nat-op pin work committed in e496911 (`nat_ops`, `nat_ops_edge`, `nat_size_limit
 `nat_size_limit_pow_big`, `nat_size_limit_pow_huge_exp` (con-leche rejects them on its literal size limit).  This
 is the Nat-op path, not the inductive path; it needs the owner of `T/Decl/NatPin.lean` (the size guard of the
 certified Nat operations).  The 3 `nat_*_bad_base` and 7 `cmp_*_s` accepts have no expectation line.
+
+### Progress after round 2 (commits 445d2cf, 3314be3)
+
+- **Step 3 done** (`ClassMajors.lean`): `targetOutsideInst`, `targetMajorOut`; `tmo` calls the outside branch when no
+  member matches.
+- **Step 4 done** (`FamilyKey.lean`): `targetPinTys` (`tpt`), `checkSpineAt` (`csa`), `familyKeyCheck` (`fkc`; a
+  former stored at a definition hangs, `reducedFormer` not ported), `targetMajorPins` (`tmp`, a procedure taking the
+  `TMRep` record and `rP`).  `classMajors` calls `fTargetMajorPins` in place of the old member-word hang;
+  `cmj_spec`/`cbc_spec` gained `hs`, `hk`, `hac` (from `CPSCodes.k`/`.ac` in `CheckPass`), `cmj_spec`'s `hpnP` is now
+  `< 2^62`.  Code table: 808 entries.
+- **Binary after step 4** (instrumented run `scratchpad/s4`): 158 expected-accept accepted (unchanged); the nested
+  fixtures moved from `f_targetMajorOf` to **`f_nestPos` (109)**.  Others: `f_reduceMembers` 14, `f_blockTablesAll`
+  14, `f_checkDefn` 11, `f_classSeedsNone` 5.  No new unexpected accept.
+
+### Step 5 scope (next)
+
+The twin's nested positivity is the mutual block `nestFields`/`nestCtors`/`nestFrame`/`nestContNew`/`nestContKey`/
+`nestCont`/`nestPos` (`Positivity.lean` ~900–1230) over a `NestState` (`keys : Array NestKey`, `active : List NestKey`,
+`ctorNfs : Array NestCtorNf`), with helpers `nestGroupCtors`, `nestBlockOf`, `nestFrameMates`, `nestGrowGroup`,
+`nestAcceptGroup`, `nestWalkStack`.  The port's `nestPos` (`NestPos.lean`) is stateless and hangs at a container
+application.  Needed: a heap representation of `NestState` (key records `[ind, us, ds]`, an active list, a
+constructor-normal-form list), the per-function procedures with SpecR proofs (one mutual fuel induction, like
+`Inst1`/`ExI`), and threading the state's `ctorNfs` out to `classSeeds`/`nestSeeds` (step 6).  Largest remaining piece.
