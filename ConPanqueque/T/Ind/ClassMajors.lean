@@ -23,6 +23,661 @@ namespace ConPanqueque.T.Ind
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.ExS ConPanqueque.T.ExI ConPanqueque.T.ExSP
 open ConPanqueque.T.ExG ConPanqueque.T.ExPre ConPanqueque.T.ExA ConPanqueque.T.Decl ConPanqueque.T.WC
 
+/-! ## `targetOutsideInst`: an outside major's instantiated type former -/
+
+/-- `specR_viewI`, the continuation told the store's view. -/
+theorem specR_viewIs {σ β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
+    {k : ENodeView → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
+    (h : EIdx)
+    (hdh : Γ.get lDh = some (Enc.idxW h)) (hfl : Γ.get lFl = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR)
+    (hD : lDt ∈ D ∧ lDg ∈ D ∧ lDi ∈ D ∧ lRp ∈ D ∧ lRn ∈ D)
+    (hk : ∀ v P, s.store.view h = some v → v.tagN = h.tag.toNat → (encEView v).length < 2 ^ 61 → SpecR (Inv C s ((lRp, P) ::
+      (lRn, BitVec.ofNat 64 (encEView v).length) :: (lDt, BitVec.ofNat 64 h.tier.toNat) ::
+      (lDg, BitVec.ofNat 64 v.tagN) :: (lDi, BitVec.ofNat 64 h.idxNat) :: Γ)
+      (wordsAt P (encEView v) ++ M) D) rest s (k v) R) :
+    SpecR (Inv C s Γ M D) (.seq eViewP rest) s (ConRon.Arena.view h >>= k) R := by
+  intro t ht
+  rcases eView_spec t C.L C.FLe s.store ht.sr.rep.e h (ht.env _ _ hdh) (ht.env _ _ hdir) (ht.env _ _ hfl)
+      (ht.decl _ hD.1) (ht.decl _ hD.2.1) (ht.decl _ hD.2.2.1) (ht.decl _ hD.2.2.2.1) (ht.decl _ hD.2.2.2.2) with
+    hs | ⟨v, hv, htg, hr⟩
+  · exact Or.inl (seq_stop t _ _ hs)
+  obtain ⟨hn, hm, hd, hc, hg, _, ⟨P, hrp, hW⟩, hrn, hsh, hdt, hdg, hdi, hfr⟩ := hr
+  have e : evaluateHOLFiniteState t eViewP = (none, (evaluateHOLFiniteState t eViewP).2) := by rw [← hn]
+  rw [seq_normal rest e]
+  have hInv : Inv C s ((lRp, P) :: (lRn, BitVec.ofNat 64 (encEView v).length) ::
+      (lDt, BitVec.ofNat 64 h.tier.toNat) :: (lDg, BitVec.ofNat 64 v.tagN) :: (lDi, BitVec.ofNat 64 h.idxNat) :: Γ)
+      (wordsAt P (encEView v) ++ M) D (evaluateHOLFiniteState t eViewP).2 := by
+    refine ⟨sr_of_eq ht.sr hm hd hg hc, fun y w hy => ?_, fun b w hb => ?_, fun y hy => ?_⟩
+    · simp only [Env.get] at hy
+      split at hy
+      · rename_i e; subst e; simp at hy; subst hy; exact hrp
+      split at hy
+      · rename_i e; subst e; simp at hy; subst hy; exact hrn
+      split at hy
+      · rename_i e; subst e; simp at hy; subst hy; exact hdt
+      split at hy
+      · rename_i e; subst e; simp at hy; subst hy; rw [htg]; exact hdg
+      split at hy
+      · rename_i e; subst e; simp at hy; subst hy; exact hdi
+      rename_i e1 e2 e3 e4 e5
+      rw [hfr y e1 e2 e3 e4 e5]; exact ht.env y w hy
+    · simp only [List.mem_append] at hb
+      rcases hb with hb | hb
+      · rw [hm, hd]; exact wordsAt_mem hW b w hb
+      · rw [hm, hd]; exact ht.mem b w hb
+    · by_cases e1 : y = lRp
+      · subst e1; exact ⟨P, hrp⟩
+      by_cases e2 : y = lRn
+      · subst e2; exact ⟨_, hrn⟩
+      by_cases e3 : y = lDt
+      · subst e3; exact ⟨_, hdt⟩
+      by_cases e4 : y = lDg
+      · subst e4; exact ⟨_, hdg⟩
+      by_cases e5 : y = lDi
+      · subst e5; exact ⟨_, hdi⟩
+      obtain ⟨w, hw⟩ := ht.decl y hy; exact ⟨w, by rw [hfr y e1 e2 e3 e4 e5]; exact hw⟩
+  rcases hk v P hv htg hsh _ hInv with hs | ⟨w, hr', a, s', hk', hR⟩
+  · exact Or.inl hs
+  refine Or.inr ⟨w, hr', a, s', ?_, hR⟩
+  show (do let r ← ConRon.Arena.view h s; match r with | (a, s) => k a s) = _
+  rw [view_run, hv]; exact hk'
+
+
+/-- `piBinders` read through `piTele`, when the continuation looks at the binder count and the body. -/
+theorem specR_piBinders2 {σ β : Type} {P : PState σ → Prop} {c : ProgHOL 64} {s : AState}
+    {R : β → BitVec 64 → AState → PState σ → Prop} (fuel : Nat) (h : EIdx) (k : List EIdx × EIdx → AM β)
+    (hk : ∀ bs e, k (bs, e) = k (List.replicate bs.length default, e))
+    (hs : SpecR P c s (piTele fuel h >>= fun r => k (List.replicate r.1 default, r.2)) R) :
+    SpecR P c s (piBinders fuel h >>= k) R := by
+  refine specR_okMono (fun a s' hrun => ?_) hs
+  obtain ⟨r, s1, h1, h2⟩ := WC.bind_ok_inv hrun
+  obtain ⟨n, e⟩ := r
+  obtain ⟨bs, hb, hl⟩ := piTele_piBinders fuel h s n e s1 h1
+  simp only [bind, StateT.bind, hb]
+  show k (bs, e) s1 = _
+  rw [hk, hl]; exact h2
+
+def tooI := ofString "too_i"
+def tooUs := ofString "too_us"
+def tooD := ofString "too_d"
+def tooN := ofString "too_n"
+def tooW := ofString "too_w"
+def tooQ := ofString "too_q"
+def tooT := ofString "too_t"
+def tooTy := ofString "too_ty"
+def tooR := ofString "too_r"
+def tooLw := ofString "too_lw"
+def tooLb := ofString "too_lb"
+def tooTl := ofString "too_tl"
+def tooX := ofString "too_x"
+def tooPt := ofString "too_pt"
+def tooNn := ofString "too_nn"
+def tooE := ofString "too_e"
+def tooLv := ofString "too_lv"
+def tooZ := ofString "too_z"
+def fTargetOutsideInst := ofString "targetOutsideInst"
+
+def tooParams : List MlS := [tooI, tooUs, tooD, tooN]
+def tooLocals : List MlS := [tooW, tooQ, tooT, tooTy, tooR, tooLw, tooLb, tooTl, tooX, tooPt, tooNn, tooE, tooLv, tooZ,
+  lCn, lSrc, lDst, lCi, lCz, lFl, lDh, lDt, lDg, lDi, lRp, lRn]
+
+def tooTail (C : Ctx) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, tooTl), none)) ILP.fInstLPF
+      [.const (BitVec.ofNat 64 coreWalkFuel), vv tooTy, vv tooLb, vv tooUs])
+  (.seq (.call (some (some (.local, tooX), none)) fInstPis [vv tooD, .const 0, vv tooN, vv tooTl])
+  (.seq (.call (some (some (.local, tooPt), none)) fPiTele [.const (BitVec.ofNat 64 coreWalkFuel), vv tooX])
+  (.seq (.assign .local tooNn (.load .one (vv tooPt)))
+  (.seq (.assign .local tooE (.load .one (.op .add [vv tooPt, .const 8])))
+  (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv tooE)) (.seq eViewP
+  (.ite (.cmp .equal (vv lDg) (.const 2))
+    (.seq (.assign .local tooLv (.load .one (vv lRp)))
+      (alloc2 C tooZ (vv tooNn) (vv tooLv) (.return (vv tooZ))))
+    hang))))))))
+
+def tooInd (C : Ctx) : ProgHOL 64 :=
+  .seq (.assign .local tooTy (.load .one (.op .add [vv tooQ, .const 24])))
+  (.seq (.call (some (some (.local, tooR), none)) WC.fFs [vv tooTy])
+  (.ite (.cmp .equal (vv tooR) (.const 0)) hang
+  (.seq (.assign .local tooLw (.load .one (.op .add [vv tooQ, .const 16])))
+  (envBlkCopyP C tooLb tooLw (tooTail C)))))
+
+def tooBody (C : Ctx) : ProgHOL 64 := prologue tooLocals
+  (.seq (.assign .local lDh (vv tooUs)) (.seq (.assign .local lFl (vv lFls)) (.seq lsViewP
+  (envFindP C tooW (vv tooI)
+    (.ite (.cmp .equal (vv tooW) (.const 0)) hang
+    (.seq (.assign .local tooQ (.op .sub [vv tooW, .const 1]))
+    (.seq (.assign .local tooT (.load .one (vv tooQ)))
+    (.ite (.cmp .equal (vv tooT) (.const 3)) (tooInd C) hang))))))))
+
+/-- The code `targetOutsideInst` runs. -/
+structure TOOCodes (C : Ctx) : Prop where
+  self : C.code.lookup fTargetOutsideInst = some (tooParams.map (fun p => (p, ShapeHOL.one)), tooBody C, .one)
+  mg : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one)
+  mp : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one)
+  fs : C.code.lookup WC.fFs = some ([(WC.fsT, ShapeHOL.one)], WC.fsBody, .one)
+  pir : C.code.lookup ExM.fPir = some ([(pFu, .one), (pH, .one)], ExM.pirBody, .one)
+  ilpf : C.code.lookup ILP.fInstLPF = some (ILP.ilpParams.map (fun p => (p, ShapeHOL.one)), ILP.ilpfBody C, .one)
+  ilp : ILP.CodesILP C (ILP.ilpBody C)
+  ipw : C.code.lookup fInstPis = some (ipwParams.map (fun p => (p, ShapeHOL.one)), ipwBody, .one)
+  i1f : C.code.lookup fInst1F = some ([(pFu, .one), (pH, .one), (pV, .one), (pD, .one)], fastBody C, .one)
+  ci : Codes C (ExI.body C)
+  pt : C.code.lookup fPiTele = some ([(pFu, .one), (pH, .one)], ptBody C fPiTele, .one)
+
+section
+variable {σ : Type}
+
+theorem too_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ tooLocals → (ctxEnv C ++ tooParams.zip vals).get x = none :=
+  Knot.params_none C tooLocals tooParams vals (by decide) (by decide)
+
+/-- An outside instantiation: a fresh record `[nIdx, sI]`, the level valid. -/
+def PostTOO (C : Ctx) (a : Nat × LIdx) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ H' r, C.H <+: H' ∧ w = cellA C r ∧ NatE H' r a.1 ∧ H'[r + 1]? = some (Enc.idxW a.2) ∧
+    (denoteL s'.store.ls a.2).isSome = true ∧ SR (ctxH C H') s' st
+
+theorem postTOO_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
+    PostTOO (σ := σ) C a w s' st → PostTOO C a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨H', r, hp, hw, h1, h2, h3, hs⟩ => ⟨H', r, hp, hw, h1, h2, h3, sr_of_eq hs rfl rfl rfl rfl⟩
+
+/-- The twin, with `familyTelescope` at a former that shows its telescope. -/
+theorem targetOutsideInst_eq (mode : ConLeche.CheckMode) (fe : IFEnv) (I : NIdx) (us : LsIdx) (ds : List EIdx) :
+    targetOutsideInst mode fe I us ds = (match fe.find? I with
+      | some (.indInfo cvI capsI) => formerResSort cvI.type >>= fun r =>
+          (match r with
+           | some _ => pure cvI.type
+           | none => do let cvR ← reducedFormer mode fe cvI (capsI.nparams + capsI.nIdx); pure cvR.type) >>= fun tyI =>
+          instLPFast coreWalkFuel cvI.levelParams us tyI >>= fun tl =>
+          instPisWith (ds.drop 0) tl >>= fun o =>
+          match o with
+          | none => fail (.invalid "target rec: the major's type former does not bind its \
+              parameters (official: ill-formed inductive type)")
+          | some ty => piBinders coreWalkFuel ty >>= fun q =>
+              view q.2 >>= fun v =>
+              match v with
+              | .sort l => pure (q.1.length, l)
+              | _ => fail (.invalid "target rec: the major's type former is not a telescope ending \
+                  in a sort (official: type expected)")
+      | _ => fail (.invalid "target rec: the recursor's major is not a stored inductive")) := by
+  unfold targetOutsideInst familyTelescope formerDefHeaded
+  simp only [List.drop_zero]
+  rcases fe.find? I with _ | ci
+  · rfl
+  · cases ci <;> try rfl
+    simp only [bind_assoc]
+    congr 1; funext r; cases r <;> simp [bind_assoc] <;> rfl
+
+
+set_option maxHeartbeats 16000000 in
+/-- **`targetOutsideInst`** (a former stored at a definition halts: the twin reduces it). -/
+theorem too_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : TOOCodes C)
+    (mode : ConLeche.CheckMode) (I : NIdx) (us : LsIdx) (ds : List EIdx) (od : Nat) (H : List (BitVec 64))
+    (hds : BlkAt H od (ds.map Enc.idxW)) (s : AState) :
+    SpecR (σ := σ) (Pre (ctxH C H) s (tooParams.zip [Enc.idxW I, Enc.idxW us, cellA C od, BitVec.ofNat 64 ds.length]))
+      (tooBody C) s (targetOutsideInst mode C.fe I us ds) (PostTOO (ctxH C H)) := by
+  refine specR_prologue (postTOO_locals _) (too_none _ _) ?_
+  rw [targetOutsideInst_eq]
+  have hokH := ctxOK_H hok H
+  refine specR_assignI lDh (vv tooUs) (Enc.idxW us) (by decide) (by simp +decide [Env.get, tooParams, ctxEnv]) ?_
+  refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [Env.get, tooParams, ctxEnv] <;> rfl) ?_
+  refine specR_lsviewPI us (by simp +decide) (by simp +decide <;> rfl)
+    (by simp +decide [Env.get, tooParams, ctxEnv] <;> rfl) ⟨by decide, by decide, by decide, by decide, by decide⟩
+    (fun v0 P0 hv0 _ _ => ?_)
+  refine specR_atEntry fun t0 ht0 => ?_
+  obtain ⟨vsL, hus⟩ := Option.isSome_iff_exists.mp (denoteLs_total' (sr_lswf ht0.sr) (by rw [hv0]; rfl))
+  have hst := sr_stateOK ht0.sr
+  have hcn := ht0.sr.cok.rn
+  have hcl := ht0.sr.cok.rl
+  have hcls := ht0.sr.cok.rls
+  refine specR_dropMem ?_
+  refine specR_envFindI hokH hc.mg hc.mp tooW (vv tooI) I (by decide)
+    (by simp +decide [sev, Env.get_cons, Env.get, tooParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, ctxEnv]) ?_
+  have hrel := find_rel hokH I
+  revert hrel
+  show (match C.fe.find? I with
+    | none => C.envM[I]? = none
+    | some ci => ∃ o, C.envM[I]? = some (ecell C o) ∧ CIE C.EB C.EH o ci) → _
+  rcases hfind : C.fe.find? I with _ | ci
+  · intro hrel; simp only at hrel
+    rw [show (ctxH C H).envM = C.envM from rfl, hrel]
+    exact specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  intro ⟨o, hm, hci⟩
+  rw [show (ctxH C H).envM = C.envM from rfl, hm]
+  refine specR_atEntry fun t ht => ?_
+  have hoE : o < C.EN := Nat.lt_of_lt_of_le (cie_lt hci) ht.sr.env.1.len
+  refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact ecell_succ_ne hok hoE)
+    (fun h => absurd rfl h) (fun _ => ?_)
+  refine specR_assignI tooQ _ (ecell C o) (by decide) (by simp [sev, optWG]; exact ecell_succ_sub C o) ?_
+  refine specR_envLoadI (C := ctxH C H) tooT (vv tooQ) o _ (by decide) (by simp; rfl) (UD.cie_tag hci) ?_
+  cases ci
+  case indInfo cvI capsI =>
+    obtain ⟨hcv, -⟩ := id hci
+    obtain ⟨-, ⟨wl, hwl, olp, rfl, hlpb⟩, hty⟩ := hcv
+    obtain ⟨ks, hks⟩ := sr_lpDen ht.sr I _ hfind
+    have hden := sr_tyDen ht.sr I _ hfind
+    simp only [IConstantInfo.toConstantVal] at hks hden
+    dsimp only
+    refine specR_ifI _ 1 (by simp +decide [sev, UD.ciTag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    unfold tooInd
+    refine specR_envLoadI (C := ctxH C H) tooTy _ (o + 3) _ (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact ecell_addk C o 3) (by show C.EH[o + 3]? = _; simpa [Nat.add_assoc] using hty) ?_
+    refine specR_callNIH (C := ctxH C H) tooR WC.fFs [WC.fsT] [vv tooTy] WC.fsBody [Enc.idxW cvI.type] (by decide) rfl (by decide)
+      hc.fs ⟨by simp +decide [sev, Env.get_cons]; rfl, trivial⟩
+      (fun a w s' st => formerResSort cvI.type s = .ok (a, s') ∧ PostOL (ctxH C H) s a w s' st)
+      (fun a w s' _ => formerResSort cvI.type s = .ok (a, s') ∧ s' = s ∧ w = optWG Enc.idxW a)
+      (fun a w s' st ⟨hrun, h1, h2, H', hp, h3⟩ => ⟨H', hp, ⟨hrun, h1, h2⟩, by subst h1; exact h3⟩)
+      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu [WC.fsT] _ rfl hlk)
+        (WC.fs_spec (ctxH C H) hc.pir s cvI.type)))
+      (fun r w s1 H1 hp1 ⟨_, hs1, hw⟩ => ?_)
+    subst s1 hw
+    have hp1' : H <+: H1 := hp1
+    rcases r with _ | u
+    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun _ => specR_hangI) (fun h => absurd h (by decide))
+    have hne : ¬ Enc.idxW u + 1 = 0 := lidxW_add_one_ne u
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
+      (fun h => absurd rfl h) (fun _ => ?_)
+    simp only [pure_bind]
+    refine specR_envLoadI (C := ctxH C H1) tooLw _ (o + 2) _ (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact ecell_addk C o 2) (by show C.EH[o + 2]? = _; simpa [Nat.add_assoc] using hwl) ?_
+    refine specR_envBlkCopyI (ctxOK_H hok H1) tooLb tooLw olp (cvI.levelParams.map Enc.idxW)
+      ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ (by simp +decide [Env.get_cons]; rfl) hlpb
+      (by simp +decide [Env.get_cons]; exact too_none _ _ lCz (by decide)) (by decide) (by decide)
+      (fun H4 o4 hp4 _ hb4 => ?_)
+    have hp4' : H1 <+: H4 := hp4
+    unfold tooTail
+    refine specR_callNIH (C := ctxH C H4) tooTl ILP.fInstLPF ILP.ilpParams
+      [.const (BitVec.ofNat 64 coreWalkFuel), vv tooTy, vv tooLb, vv tooUs] (ILP.ilpfBody C)
+      [BitVec.ofNat 64 coreWalkFuel, Enc.idxW cvI.type, cellA C o4, Enc.idxW us] (by decide) rfl (by decide) hc.ilpf
+      ⟨rfl, by simp +decide [sev, Env.get_cons]; rfl, by simp +decide [sev, Env.get_cons]; rfl,
+        by simp +decide [sev, Env.get_cons, Env.get, tooParams, ctxEnv], trivial⟩
+      (fun a w s' st => instLPFast coreWalkFuel cvI.levelParams us cvI.type s = .ok (a, s') ∧
+        ILP.PostILP (ctxH C H4) a w s' st)
+      (fun a w s' _ => instLPFast coreWalkFuel cvI.levelParams us cvI.type s = .ok (a, s') ∧ w = Enc.idxW a)
+      (fun a w s' st ⟨hrun, H'', hp, hw, hsr⟩ => ⟨H'', hp, ⟨hrun, hw⟩, hsr⟩)
+      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu ILP.ilpParams _ rfl hlk)
+        (ILP.ilpf_spec ra C hok hc.ilp coreWalkFuel CV.coreWalkFuel_lt o4 cvI.levelParams ks us vsL H4 s cvI.type
+          hks hus hst hcn hcl hcls hden hb4)))
+      (fun tl w s2 H2 hp2 ⟨_, hw⟩ => ?_)
+    subst hw
+    have hp2' : H4 <+: H2 := hp2
+    have hp02 : H <+: H2 := hp1'.trans (hp4'.trans hp2')
+    refine specR_callNIH (C := ctxH C H2) tooX fInstPis ipwParams [vv tooD, .const 0, vv tooN, vv tooTl] ipwBody
+      [cellA C od, BitVec.ofNat 64 0, BitVec.ofNat 64 ds.length, Enc.idxW tl] (by decide) rfl (by decide) hc.ipw
+      ⟨by simp +decide [sev, Env.get_cons, Env.get, tooParams, ctxEnv], rfl,
+        by simp +decide [sev, Env.get_cons, Env.get, tooParams, ctxEnv], by simp +decide [sev, Env.get_cons], trivial⟩
+      (PostSome (ctxH C H2)) (fun o w _ H' => H' = H2 ∧ ∃ t, o = some t ∧ w = Enc.idxW t)
+      (fun o w s' st ⟨t, h1, h2, h3⟩ => ⟨H2, List.prefix_refl _, ⟨rfl, t, h1, h2⟩, h3⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ipwParams _ rfl hlk)
+        (ipw_spec ra C hok hc.ipw hc.i1f hc.ci ds od H2 (blkAt_mono hds hp02) _ 0 s2 tl rfl (by omega)))
+      (fun ox w s3 H3 hp3 ⟨e3, x, hox, hw⟩ => ?_)
+    subst e3 hox hw
+    simp only
+    refine specR_piBinders2 coreWalkFuel x _ (fun bs e => by simp) ?_
+    refine specR_callNIH (C := ctxH C H3) tooPt fPiTele [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv tooX]
+      (ptBody C fPiTele) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW x] (by decide) rfl (by decide) hc.pt
+      ⟨rfl, by simp +decide [sev, Env.get_cons], trivial⟩
+      (PostPT (ctxH C H3) coreWalkFuel) (fun a w _ H' => a.1 < coreWalkFuel ∧
+        ∃ ob, w = cellA C ob ∧ H'[ob]? = some (BitVec.ofNat 64 a.1) ∧ H'[ob + 1]? = some (Enc.idxW a.2))
+      (fun a w s' st ⟨H', hp', hs', h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hs'⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pFu, pH] _ rfl hlk)
+        (pt_spec C hok hc.pt coreWalkFuel coreWalkFuel_lt63 H3 s3 x))
+      (fun q w s4 H5 hp5 ⟨hq1, ob, hw, hq2, hq3⟩ => ?_)
+    subst hw
+    have hp5' : H3 <+: H5 := hp5
+    refine UD.specR_heapLoadI' (C := ctxH C H5) tooNn (vv tooPt) ob _ hq2 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H5) tooE _ (ob + 1) _ hq3 (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ob) ?_
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get_cons, Env.get, tooParams, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lDh (vv tooE) (Enc.idxW q.2) (by decide) (by simp +decide [sev, Env.get_cons]) ?_
+    refine specR_viewIs q.2 (by simp) (by simp +decide [Env.get_cons, Env.get, tooParams, ctxEnv] <;> rfl)
+      (by simp +decide [Env.get_cons, Env.get, tooParams, ctxEnv] <;> rfl) (by decide) (fun vw P hv htg hsh => ?_)
+    have htl : vw.tagN < 2 ^ 64 := by cases vw <;> simp [ENodeView.tagN]
+    refine specR_ifI _ (if vw.tagN = 2 then 1 else 0)
+      (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
+        ofNat_eq_c_iff _ 2 htl (by decide)]) (fun hw2 => ?_) (fun hw2 => ?_)
+    · have h2 : vw.tagN = 2 := by split at hw2 <;> simp_all
+      cases vw with
+      | sort l =>
+        simp only
+        refine specR_loadI' tooLv (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW l) (by decide)
+          (by simp [sev, Env.get_cons]) (by simp)
+          (by simpa [encEView, Enc.encSort] using wordsAt_mem0 P (Enc.idxW l) [] []) ?_
+        refine specR_dropMem ?_
+        refine specR_atEntry fun t5 ht5 => ?_
+        obtain ⟨lv, hlv⟩ := sr_sortDen ht5.sr q.2 l hv
+        refine specR_alloc2I (ctxOK_H hok H5) tooZ (vv tooNn) (vv tooLv) (BitVec.ofNat 64 q.1) (Enc.idxW l) (by decide)
+          (fun _ => by simp +decide [sev, Env.get_cons]) (fun _ => by simp +decide [sev, Env.get_cons])
+          (fun H6 ws6 hp6 hws6 => ?_)
+        obtain ⟨k0, k1⟩ := img2_get H6 ws6 (BitVec.ofNat 64 q.1) (Enc.idxW l) hws6
+        have h6 := img2_prefix H6 ws6 (BitVec.ofNat 64 q.1) (Enc.idxW l) hws6
+        have hp56 : H5 <+: _ := (hp6 : H5 <+: H6).trans h6
+        refine specR_returnI (vv tooZ) (cellA C H6.length) (by simp [sev, Env.get_cons]; rfl) (fun tt htt => ?_)
+        refine ⟨_, H6.length, hp02.trans (hp3.trans (hp5'.trans hp56)), rfl,
+          ⟨by simpa using k0, by simp only [List.length_replicate]; have := coreWalkFuel_lt63; omega⟩, k1, by rw [hlv]; rfl, sr_of_eq htt.sr rfl rfl rfl rfl⟩
+      | _ => revert h2; simp [ENodeView.tagN]
+    · have h2 : vw.tagN ≠ 2 := by intro c; simp [c] at hw2
+      cases vw with
+      | sort _ => revert h2; simp [ENodeView.tagN]
+      | _ => exact specR_hangI
+  all_goals
+    dsimp only
+    refine specR_ifI _ 0 (by simp +decide [sev, UD.ciTag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    exact specR_hangI
+
+end
+
+
+/-! ## `targetMajorOf`'s outside branch (a nested block's container) -/
+
+/-- The twin's `none` arm of `targetMajorOf`: an outside inductive at one of the block's auxiliary types. -/
+def targetMajorOutside (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (pfvs args : List EIdx) (I : NIdx)
+    (us : LsIdx) : AM TargetMajor := do
+        let q ← pinQuot
+        if I == q then
+          fail (.invalid "target rec: the recursor's major is Quot, which is no inductive")
+        else
+          match ← targetCtorsOf fe I with
+          | none => fail (.invalid "target rec: the recursor's major is not a stored inductive")
+          | some (nPc, ctors) => do
+            let ds := args.take nPc
+            if ds.length != nPc then
+              fail (.invalid "target rec: the major's parameters mention more than the \
+                recursor's parameters")
+            else
+              let closed ← ds.allM fun x => do
+                if (← bvarB coreWalkFuel x) != 0 then pure false
+                else pure (decide ((← fvarB coreWalkFuel x) ≤ p.nP))
+              if !closed then
+                fail (.invalid "target rec: the major's parameters mention more than the \
+                  recursor's parameters")
+              else
+                let names := p.memberNames
+                unless ← ds.anyM (fun x => nestOcc names 0 0 x) do
+                  fail (.invalid "target rec: the recursor's major is an outside inductive \
+                    at an instantiation that is no auxiliary type of the block (official \
+                    generates no such auxiliary recursor: `elim_nested_inductive`, \
+                    `is_nested`)")
+                let (nIdx, sI) ← targetOutsideInst mode fe I us ds
+                unless ← liftFueled "level comparison" (← lvlEq? sI p.resSort) do
+                  fail (.invalid "target rec: the recursor's major lives in another \
+                    universe than the block (Q1)")
+                pure { ind := I, lvls := us, ds := ds, nPc := nPc, nIdx := nIdx,
+                       ctors := ctors, member := none, nfs := [], pfvs := pfvs }
+
+def tmxM := ofString "tmx_m"
+def tmxP := ofString "tmx_p"
+def tmxI := ofString "tmx_i"
+def tmxUs := ofString "tmx_us"
+def tmxA := ofString "tmx_a"
+def tmxRs := ofString "tmx_rs"
+def tmxQ := ofString "tmx_q"
+def tmxNc := ofString "tmx_nc"
+def tmxNp := ofString "tmx_np"
+def tmxCs := ofString "tmx_cs"
+def tmxAl := ofString "tmx_al"
+def tmxDs := ofString "tmx_ds"
+def tmxB := ofString "tmx_b"
+def tmxO := ofString "tmx_o"
+def tmxTi := ofString "tmx_ti"
+def tmxNi := ofString "tmx_ni"
+def tmxSi := ofString "tmx_si"
+def tmxE := ofString "tmx_e"
+def tmxRa := ofString "tmx_ra"
+def tmxW := ofString "tmx_w"
+def fTargetMajorOut := ofString "targetMajorOut"
+
+def tmxParams : List MlS := [tmxM, tmxP, tmxI, tmxUs, tmxA, tmxRs]
+def tmxLocals : List MlS := [tmxQ, tmxNc, tmxNp, tmxCs, tmxAl, tmxDs, tmxB, tmxO, tmxTi, tmxNi, tmxSi, tmxE, tmxRa, tmxW]
+
+def tmxInst (C : Ctx) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, tmxTi), none)) fTargetOutsideInst [vv tmxI, vv tmxUs, vv tmxDs, vv tmxNp])
+  (.seq (.assign .local tmxNi (.load .one (vv tmxTi)))
+  (.seq (.assign .local tmxSi (.load .one (.op .add [vv tmxTi, .const 8])))
+  (.seq (.call (some (some (.local, tmxE), none)) LLeq.fEqv [vv tmxSi, vv tmxRs])
+  (.ite (.cmp .equal (vv tmxE) (.const 2))
+    (alloc4 C tmxRa (vv tmxI) (vv tmxUs) (vv tmxDs) (vv tmxNp)
+    (alloc4 C tmxW (vv tmxNi) (vv tmxCs) (.const 0) (vv tmxRa) (.return (vv tmxW))))
+    hang))))
+
+def tmxDsP (C : Ctx) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, tmxDs), none)) fTkb [vv tmxA, .const 0, vv tmxNp])
+  (.seq (.call (some (some (.local, tmxB), none)) fClosedAll [vv tmxDs, .const 0, vv tmxNp, vv tmxP])
+  (.ite (.cmp .equal (vv tmxB) (.const 0)) hang
+  (.seq (.call (some (some (.local, tmxO), none)) fAnyNoc [vv tmxDs, .const 0, vv tmxM, .const 0, .const 0])
+  (.ite (.cmp .equal (vv tmxO) (.const 0)) hang (tmxInst C)))))
+
+def tmxBody (C : Ctx) : ProgHOL 64 := prologue tmxLocals
+  (.seq (.assign .local tmxQ (.load .one (.const (ecell C (C.PO + PIN_QUOT)))))
+  (.ite (.cmp .equal (vv tmxI) (vv tmxQ)) hang
+  (.seq (.call (some (some (.local, tmxNc), none)) fNestContainer [vv tmxI])
+  (.ite (.cmp .equal (vv tmxNc) (.const 0)) hang
+  (.seq (.assign .local tmxNp (.load .one (vv tmxNc)))
+  (.seq (.assign .local tmxCs (.load .one (.op .add [vv tmxNc, .const 8])))
+  (.seq (.assign .local tmxAl (.load .one (vv tmxA)))
+  (.ite (.cmp .lower (vv tmxAl) (vv tmxNp)) hang (tmxDsP C)))))))))
+
+/-- The code `targetMajorOut` runs. -/
+structure TMXCodes (C : Ctx) : Prop where
+  self : C.code.lookup fTargetMajorOut = some (tmxParams.map (fun p => (p, ShapeHOL.one)), tmxBody C, .one)
+  nct : NTCCodes C
+  tkb : C.code.lookup fTkb = some (tkbParams.map (fun p => (p, ShapeHOL.one)), tkbBody C, .one)
+  ckl : C.code.lookup fClosedAll = some (cklParams.map (fun p => (p, ShapeHOL.one)), cklBody, .one)
+  cB : ExB.CodesB C (ExB.bodyB C)
+  bvb : C.code.lookup ExB.fBvarB = some ([(pFu, .one), (pH, .one)], ExB.bvbBody C, .one)
+  cF : ExF.CodesF C (ExF.bodyF C)
+  fvb : C.code.lookup ExF.fFvarB = some ([(pFu, .one), (pH, .one)], ExF.fvbBody C, .one)
+  nt : NTCodes C
+  too : TOOCodes C
+  eqv : C.code.lookup LLeq.fEqv = some ([LEq.pLa, LEq.pLb].map (fun p => (p, ShapeHOL.one)), LLeq.eqvBody, .one)
+
+section
+variable {σ : Type}
+
+theorem tmx_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ tmxLocals → (ctxEnv C ++ tmxParams.zip vals).get x = none :=
+  Knot.params_none C tmxLocals tmxParams vals (by decide) (by decide)
+
+set_option maxHeartbeats 32000000 in
+/-- **`targetMajorOf`'s outside branch**: an outside inductive at one of the block's auxiliary types. -/
+theorem tmx_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : TMXCodes C)
+    (mode : ConLeche.CheckMode)
+    (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
+      denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
+      SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
+        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+    (p : BlockShape) (pfvs args : List EIdx) (I : NIdx) (us : LsIdx) (om oa : Nat) (H : List (BitVec 64))
+    (hp : C.H <+: H) (hM : PtrsRep C H om (MemberRep C H) p.members) (hml : p.members.length < 2 ^ 59)
+    (hpnP : p.nP < 2 ^ 63) (hba : BlkAt H oa (args.map Enc.idxW)) (lrs : ConLeche.Level)
+    (hSd : denoteL C.St.ls p.resSort = some lrs) (s : AState) :
+    SpecR (σ := σ) (Pre (ctxH C H) s (tmxParams.zip [cellA C om, BitVec.ofNat 64 p.nP, Enc.idxW I, Enc.idxW us,
+      cellA C oa, Enc.idxW p.resSort])) (tmxBody C) s (targetMajorOutside mode C.fe p pfvs args I us)
+      (PostTM (ctxH C H) pfvs) := by
+  refine specR_prologue (postTM_locals _ _) (tmx_none _ _) ?_
+  unfold targetMajorOutside
+  have hokH := ctxOK_H hok H
+  rw [show (pinQuot : AM NIdx) = pinAt PIN_QUOT from rfl]
+  refine specR_pinAtI hokH PIN_QUOT (by decide) tmxQ (by decide) ?_
+  generalize (ctxH C H).pins.names[PIN_QUOT]'(by rw [hokH.pinsRel.1]; decide) = q
+  by_cases hq : I = q
+  · subst hq
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv,
+      Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    simp only [beq_self_eq_true, ite_true]
+    exact specR_hangI
+  have hne : Enc.idxW I ≠ Enc.idxW q := fun e => hq (Enc.idxW_inj e)
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv,
+    Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]) (fun h => absurd rfl h) (fun _ => ?_)
+  rw [if_neg (by simpa using hq)]
+  unfold targetCtorsOf
+  refine specR_callNIH (C := ctxH C H) tmxNc fNestContainer ntcParams [vv tmxI] (ntcBody C) [Enc.idxW I] (by decide) rfl
+    (by decide) hc.nct.self ⟨by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv], trivial⟩
+    (PostNC (ctxH C H)) (fun o w _ H' => (o = none → w = 0) ∧ ∀ np cs, o = some (np, cs) → ∃ r op, w = cellA C r ∧
+      NatE H' r np ∧ H'[r + 1]? = some (cellA C op) ∧ CtorsRep C H' op cs)
+    (fun o w s' st ⟨H', hp', hs', h1, h2⟩ => ⟨H', hp', ⟨h1, fun np cs h => by
+      obtain ⟨r, op, a, b, c, d⟩ := h2 np cs h; exact ⟨r, op, a, b, c, d⟩⟩, hs'⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ntcParams _ rfl hlk) (ntc_spec C hok hc.nct I H s))
+    (fun o w s1 H1 hp1 ⟨hn1, hs1⟩ => ?_)
+  have hp1' : H <+: H1 := hp1
+  rcases o with _ | ⟨np, cs⟩
+  · rw [hn1 rfl]
+    exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  obtain ⟨r, op, rfl, hnp, hr1, hcs⟩ := hs1 np cs rfl
+  refine specR_fact (fun t ht' => inv_heapLen ht') (fun hHN => ?_)
+  have hHN' : H1.length ≤ C.HN := hHN
+  have hrl : r < H1.length := (List.getElem?_eq_some_iff.mp hnp.1).1
+  have hne0 : cellA C r ≠ 0 := cellA_ne0 C hok r (by omega)
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne0)
+    (fun h => absurd rfl h) (fun _ => ?_)
+  simp only
+  refine UD.specR_heapLoadI' (C := ctxH C H1) tmxNp (vv tmxNc) r _ hnp.1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H1) tmxCs _ (r + 1) _ hr1 (by decide)
+    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C r) ?_
+  have hba1 := blkAt_mono hba hp1'
+  refine UD.specR_heapLoadI' (C := ctxH C H1) tmxAl (vv tmxA) oa _ hba1.1 (by decide)
+    (by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv]; rfl) ?_
+  refine specR_atEntry fun t1 ht1 => ?_
+  have hal := Big.blk_small0 (ctxOK_H hok H1) ht1.sr hba1
+  simp only [List.length_map] at hal
+  have hnp63 := hnp.2
+  have hlw := ConPanqueque.T.Decl.nd_lt_iff args.length np (by omega) (by omega)
+  by_cases hge : np ≤ args.length
+  swap
+  · have hb : ((args.take np).length != np) = true := by simp; omega
+    rw [if_pos hb]
+    exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv,
+        Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr (by omega)]) (fun _ => specR_hangI)
+      (fun h => absurd h (by decide))
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv,
+    Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega) (fun h => absurd rfl h) (fun _ => ?_)
+  have htl : (args.take np).length = np := by simp; omega
+  rw [if_neg (by simp [htl])]
+  unfold tmxDsP
+  refine specR_callPure (C := ctxH C H1) tmxDs fTkb tkbParams [vv tmxA, .const 0, vv tmxNp] (tkbBody C)
+    [cellA C oa, BitVec.ofNat 64 0, BitVec.ofNat 64 np] ((args.take np).drop 0) (by decide) rfl (by decide) hc.tkb
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons], trivial⟩
+    (PostA (ctxH C H1)) (fun rs w _ H' => ∃ o, w = cellA C o ∧ BlkAt H' o (rs.map Enc.idxW))
+    (fun rs w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu tkbParams _ rfl hlk)
+      (tkb_spec C hok hc.tkb args oa np hge (by omega) H1 (hp.trans hp1') (elemsAt_of_blk (ys := []) (by simpa using hba1))
+        np 0 H1 s1 (by omega) (by omega) (List.prefix_refl _)))
+    (fun w H2 hp2 ⟨od, hw, hds⟩ => ?_)
+  subst hw
+  simp only [List.drop_zero] at hds
+  have hp2' : H1 <+: H2 := hp2
+  refine specR_callNIH (C := ctxH C H2) tmxB fClosedAll cklParams [vv tmxDs, .const 0, vv tmxNp, vv tmxP] cklBody
+    [cellA C od, BitVec.ofNat 64 0, BitVec.ofNat 64 (args.take np).length, BitVec.ofNat 64 p.nP] (by decide) rfl
+    (by decide) hc.ckl
+    ⟨by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons, htl],
+      by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv], trivial⟩
+    (PostB (ctxH C H2)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cklParams _ rfl hlk)
+      (by
+        have h := ckl_spec (σ := σ) C hok hc.ckl hc.cB hc.bvb hc.cF hc.fvb (args.take np) od p.nP hpnP H2 hds _ 0 s1 rfl (by omega)
+        simp only [List.drop_zero] at h; exact h))
+    (fun b w s3 H3 hp3 hw => ?_)
+  subst hw
+  have hp3' : H2 <+: H3 := hp3
+  cases b
+  · simp only [Bool.not_false, ite_true]
+    exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+    (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [Bool.not_true, Bool.false_eq_true, ite_false, BlockShape.memberNames]
+  have hp13 : H1 <+: H3 := hp2'.trans hp3'
+  have hM3 : PtrsRep C H3 om (MemberRep C H3) p.members :=
+    ptrsRep_mono (hp1'.trans hp13) (fun _ _ h => memberRep_mono (hp1'.trans hp13) h) hM
+  have hds3 := blkAt_mono hds hp3'
+  refine specR_callNIH (C := ctxH C H3) tmxO fAnyNoc ayParams [vv tmxDs, .const 0, vv tmxM, .const 0, .const 0] ayBody
+    [cellA C od, BitVec.ofNat 64 0, cellA C om, BitVec.ofNat 64 0, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.nt.any
+    ⟨by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv], rfl, rfl,
+      trivial⟩
+    (PostB (ctxH C H3)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ayParams _ rfl hlk)
+      (by
+        have h := ay_spec (σ := σ) (ctxH C H3) (ctxOK_H hok H3) (by ctx_tr hc.nt) p.members om hM3 hml 0 0 (by decide) (by decide)
+          (args.take np) od (by omega) _ 0 H3 s3 rfl (by omega) (List.prefix_refl _) hds3
+        simp only [List.drop_zero] at h; exact h))
+    (fun b w s4 H4 hp4 hw => ?_)
+  subst hw
+  have hp4' : H3 <+: H4 := hp4
+  cases b
+  · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+    (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [ite_true, pure_bind]
+  unfold tmxInst
+  have hds4 := blkAt_mono hds3 hp4'
+  refine specR_callNIH (C := ctxH C H4) tmxTi fTargetOutsideInst tooParams [vv tmxI, vv tmxUs, vv tmxDs, vv tmxNp]
+    (tooBody C) [Enc.idxW I, Enc.idxW us, cellA C od, BitVec.ofNat 64 (args.take np).length] (by decide) rfl (by decide)
+    hc.too.self
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv],
+      by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, htl], trivial⟩
+    (PostTOO (ctxH C H4)) (fun a w s' H' => ∃ rt, w = cellA C rt ∧ NatE H' rt a.1 ∧ H'[rt + 1]? = some (Enc.idxW a.2) ∧
+      (denoteL s'.store.ls a.2).isSome = true)
+    (fun a w s' st ⟨H', rt, hp', hw, h1, h2, h3, hsr⟩ => ⟨H', hp', ⟨rt, hw, h1, h2, h3⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu tooParams _ rfl hlk)
+      (too_spec ra C hok hc.too mode I us (args.take np) od H4 hds4 s4))
+    (fun ti w s5 H5 hp5 ⟨rt, hw, hni, hsi, hsd⟩ => ?_)
+  subst hw
+  have hp5' : H4 <+: H5 := hp5
+  obtain ⟨nI, sI⟩ := ti
+  simp only at hni hsi hsd ⊢
+  refine UD.specR_heapLoadI' (C := ctxH C H5) tmxNi (vv tmxTi) rt _ hni.1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H5) tmxSi _ (rt + 1) _ hsi (by decide)
+    (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C rt) ?_
+  refine specR_atEntry fun t5 ht5 => ?_
+  obtain ⟨lsI, hlsI⟩ := Option.isSome_iff_exists.mp hsd
+  have hrsD : denoteL s5.store.ls p.resSort = some lrs := ConRon.Bridge.denoteL_ext hSd ht5.sr.floor
+  refine specR_callNIH (C := ctxH C H5) tmxE LLeq.fEqv [LEq.pLa, LEq.pLb] [vv tmxSi, vv tmxRs] LLeq.eqvBody
+    [Enc.idxW sI, Enc.idxW p.resSort] (by decide) rfl (by decide) hc.eqv
+    ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv], trivial⟩
+    (LLeq.PostOB (ctxH C H5)) (fun o w s' H' => H' = H5 ∧ w = LLeq.obW o)
+    (fun o w s' st ⟨hw, hsr⟩ => ⟨H5, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
+      (heqS H5 sI p.resSort s5 lsI lrs hlsI hrsD ht5.sr.cok))
+    (fun o w s6 H6 hp6 ⟨eH6, hw⟩ => ?_)
+  subst hw; subst eH6
+  rcases o with _ | ⟨_ | _⟩
+  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => specR_hangI)
+  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => specR_hangI)
+  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+    (fun _ => ?_) (fun h => absurd h (by decide))
+  simp only [liftFueled, pure_bind, ite_true]
+  refine specR_alloc4I (ctxOK_H hok H6) tmxRa (vv tmxI) (vv tmxUs) (vv tmxDs) (vv tmxNp)
+    (Enc.idxW I) (Enc.idxW us) (cellA C od) (BitVec.ofNat 64 np) (by decide)
+    (fun _ => by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv])
+    (fun _ => by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv])
+    (fun _ => by simp +decide [sev, Env.get_cons]) (fun _ => by simp +decide [sev, Env.get_cons])
+    (fun H7 ws7 hp7 hws7 _ => ?_)
+  obtain ⟨a0, a1, a2, a3⟩ := img4_get H7 ws7 (Enc.idxW I) (Enc.idxW us) (cellA C od) (BitVec.ofNat 64 np) hws7
+  have h7 := img4_prefix H7 ws7 (Enc.idxW I) (Enc.idxW us) (cellA C od) (BitVec.ofNat 64 np) hws7
+  have hp67 : H6 <+: _ := (hp7 : H6 <+: H7).trans h7
+  refine specR_alloc4I (ctxOK_H hok _) tmxW (vv tmxNi) (vv tmxCs) (.const 0) (vv tmxRa)
+    (BitVec.ofNat 64 nI) (cellA C op) 0 (cellA C H7.length) (by decide)
+    (fun _ => by simp +decide [sev, Env.get_cons]) (fun _ => by simp +decide [sev, Env.get_cons])
+    (fun _ => rfl) (fun _ => by simp +decide [sev, Env.get_cons]; rfl) (fun H8 ws8 hp8 hws8 _ => ?_)
+  obtain ⟨b0, b1, b2, b3⟩ := img4_get H8 ws8 (BitVec.ofNat 64 nI) (cellA C op) 0 (cellA C H7.length) hws8
+  have h8 := img4_prefix H8 ws8 (BitVec.ofNat 64 nI) (cellA C op) 0 (cellA C H7.length) hws8
+  have hp78 : _ <+: _ := (hp8 : _ <+: H8).trans h8
+  have hp18 : H1 <+: _ := hp13.trans (hp4'.trans (hp5'.trans (hp6.trans (hp67.trans hp78))))
+  refine specR_returnI (vv tmxW) (cellA C H8.length) (by simp [sev, Env.get_cons]; rfl) (fun tt htt => ?_)
+  refine ⟨_, H8.length, hp1'.trans hp18, rfl, ⟨H7.length, b3, get_prefix a0 hp78, get_prefix a1 hp78,
+    ⟨od, get_prefix a2 hp78, blkAt_mono hds (hp3'.trans (hp4'.trans (hp5'.trans (hp6.trans (hp67.trans hp78)))))⟩,
+    ⟨get_prefix a3 hp78, hnp63⟩, ⟨b0, hni.2⟩,
+    ⟨op, b1, ctorsRep_mono hp18 hcs⟩, by simpa [optNatW] using b2, fun t' ht' => by simp at ht'⟩,
+    rfl, rfl, sr_of_eq htt.sr rfl rfl rfl rfl⟩
+
+end
+
+
 /-! ## `targetMajorOf` -/
 
 def tmoM := ofString "tmo_m"
@@ -68,7 +723,9 @@ def tmoArgs (C : Ctx) : ProgHOL 64 :=
 def tmoMember (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local tmoK (.load .one (vv tmoM)))
   (.seq (.call (some (some (.local, tmoTi), none)) fMemFindIdx [vv tmoM, vv tmoI, .const 0, vv tmoK])
-  (.ite (.cmp .equal (vv tmoTi) (.const 0)) hang
+  (.ite (.cmp .equal (vv tmoTi) (.const 0))
+    (.seq (.call (some (some (.local, tmoW), none)) fTargetMajorOut [vv tmoM, vv tmoP, vv tmoI, vv tmoUs, vv tmoA, vv tmoRs])
+      (.return (vv tmoW)))
   (.seq (.assign .local tmoTi (.op .sub [vv tmoTi, .const 1]))
   (.seq (.assign .local tmoMp (.load .one (.op .add [vv tmoM, .op .add [.panop .mul [vv tmoTi, .const 8], .const 8]])))
   (.seq (.assign .local tmoNx (.load .one (.op .add [vv tmoMp, .const 16])))
@@ -88,6 +745,7 @@ def tmoBody (C : Ctx) : ProgHOL 64 := prologue tmoLocals
 /-- The code `targetMajorOf` runs. -/
 structure TMOCodes (C : Ctx) : Prop where
   self : C.code.lookup fTargetMajor = some (tmoParams.map (fun p => (p, ShapeHOL.one)), tmoBody C, .one)
+  tmx : TMXCodes C
   gaa : C.code.lookup ExG.fGaa = some ([(pFu, .one), (pH, .one)], ExG.gaaBody C, .one)
   gf : C.code.lookup fGetAppFn = some ([(pFu, .one), (pH, .one)], getAppFnBody, .one)
   mfi : C.code.lookup fMemFindIdx = some (mfiParams.map (fun p => (p, ShapeHOL.one)), mfiBody, .one)
@@ -190,8 +848,23 @@ theorem tmo_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   subst hw; subst hs2
   rw [hra]
   rcases a with _ | t
-  · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    refine specR_congr (m' := targetMajorOutside mode C.fe p pfvs args iName us >>= fun r => pure r)
+      (by rw [bind_pure]; rfl) ?_
+    refine specR_callNIH (C := ctxH C H1) tmoW fTargetMajorOut tmxParams [vv tmoM, vv tmoP, vv tmoI, vv tmoUs, vv tmoA, vv tmoRs]
+      (tmxBody C) [cellA C om, BitVec.ofNat 64 p.nP, Enc.idxW iName, Enc.idxW us, cellA C oa, Enc.idxW p.resSort]
+      (by decide) rfl (by decide) hc.tmx.self
+      ⟨by simp +decide [sev, Env.get_cons, Env.get, tmoParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, tmoParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
+        by simp +decide [sev, Env.get_cons, Env.get, tmoParams, ctxEnv], trivial⟩
+      (PostTM (ctxH C H1) pfvs) (fun m w _ H' => ∃ o, w = cellA C o ∧ TMRep C H' o m ∧ m.pfvs = pfvs ∧ m.nfs = [])
+      (fun m w s' st ⟨H', o, hp', hw, h1, h2, h3, hsr⟩ => ⟨H', hp', ⟨o, hw, h1, h2, h3⟩, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu tmxParams _ rfl hlk)
+        (tmx_spec ra C hok hc.tmx mode heqS p pfvs args iName us om oa H1 (hp.trans hp1') hM1 hml hpnP hba lrs hSd s1))
+      (fun m w s3 H3 hp3 ⟨o3, hw3, h1, h2, h3⟩ => ?_)
+    exact specR_returnI _ _ (by simp [Env.get]) (fun tt htt => ⟨H3, o3, hp1'.trans (hp3 : H1 <+: H3), hw3, h1, h2, h3,
+      sr_of_eq htt.sr rfl rfl rfl rfl⟩)
   have ht63 := hb t rfl
   have htl : t < p.members.length := by
     have h1 : ((p.members.map (·.cvT.name)).drop 0).findIdx? (· == iName) = some t := by
