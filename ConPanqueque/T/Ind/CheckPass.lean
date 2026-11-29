@@ -279,7 +279,7 @@ theorem cps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       H'[ocb + 1]? = some (cellA C oms) ∧ TMBlk C H' oms ctx.params r.2)
     (fun r w s' st ⟨H', o, ord, oms, hp', hw, h1, h2, h3, h4, hs⟩ => ⟨H', hp', ⟨o, ord, oms, hw, h1, h2, h3, h4⟩, hs⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cbcParams _ rfl hlk)
-      (cbc_spec ra C2 hok2 (by ctx_tr hc.cbc) mode (heqS C2 rfl hok2) p₁ ctx.params om or_ olp opp H4 hp14
+      (cbc_spec ra C2 hok2 (by ctx_tr hc.cbc) mode hs (by ctx_tr hc.k) (by ctx_tr hc.ac) (heqS C2 rfl hok2) p₁ ctx.params om or_ olp opp H4 hp14
         (ptrsRep_mono hp14 (fun _ _ h => memberRep_mono hp14 h) hM) (ptrsRep_mono hp14 (fun _ _ h => recRep_mono hp14 h) hR)
         (by omega) (by show p₀.nP < _; omega) hrl
         (fun i hi => (hrecs _ (List.getElem_mem hi)).1)

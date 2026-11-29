@@ -1,4 +1,5 @@
 import ConPanqueque.T.Ind.NestCont
+import ConPanqueque.T.Ind.FamilyKey
 import ConPanqueque.T.Ind.NestPos
 import ConPanqueque.T.Ind.K53
 import ConPanqueque.T.Ind.NestCtx
@@ -1012,11 +1013,10 @@ def cmjBody (C : Ctx) : ProgHOL 64 := prologue cmjLocals
     (.seq (.assign .local cmjDn (.load .one (vv cmjDs)))
     (.seq (.call (some (some (.local, cmjMt), none)) ExK.fMka [vv cmjHd, vv cmjDs, .const 0, vv cmjDn])
     (.seq (.call (some (some (.local, cmjR), none)) fTargetMajor [vv cmjM, vv cmjP, vv cmjL, vv cmjF, vv cmjMt, vv cmjRs])
-    (.seq (.assign .local cmjMb (.load .one (.op .add [vv cmjR, .const 16])))
-    (.ite (.cmp .equal (vv cmjMb) (.const 0)) hang
+    (.seq (.call (some (some (.local, cmjMb), none)) fTargetMajorPins [vv cmjR, vv cmjP])
     (.seq (.call (some (some (.local, ExS.lY), none)) fClassMajors
         [vv cmjK, .op .add [vv cmjI, .const 1], vv cmjN, vv cmjM, vv cmjP, vv cmjL, vv cmjF, vv cmjRs])
-      (prependP C cmjR))))))))))))
+      (prependP C cmjR)))))))))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
 /-- The code `classMajors` runs. -/
@@ -1026,6 +1026,7 @@ structure CMJCodes (C : Ctx) : Prop where
   ic : C.code.lookup fInternConst = some ([(lEn, .one), (lEus, .one)], constBody, .one)
   mka : C.code.lookup ExK.fMka = some ([(ExK.pF, .one), (ExK.pP, .one), (ExK.pI, .one), (ExK.pN, .one)], ExK.mkaBody, .one)
   app : C.code.lookup fInternApp = some ([(lEf, .one), (lEa, .one)], internAppBody, .one)
+  tmp : TMPCodes C
 
 section
 variable {σ : Type}
@@ -1048,14 +1049,14 @@ theorem classMajors_drop (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShap
 set_option maxHeartbeats 8000000 in
 /-- **`classMajors`** from key `i` (a non-member class halts). -/
 theorem cmj_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CMJCodes C)
-    (mode : ConLeche.CheckMode)
+    (mode : ConLeche.CheckMode) (hs : C.side = false) (hk : KCodes C Comp.kBodies) (hac : Comp.AllCodes mode C)
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
         (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
     (p : BlockShape) (pfvs : List EIdx) (keys : List ClassKey)
     (ok om ol pf : Nat) (H0 : List (BitVec 64)) (hK : KeyBlk C H0 ok keys) (hM : PtrsRep C H0 om (MemberRep C H0) p.members)
-    (hml : p.members.length < 2 ^ 59) (hpnP : p.nP < 2 ^ 63)
+    (hml : p.members.length < 2 ^ 59) (hpnP : p.nP < 2 ^ 62)
     (hnI : ∀ i (hi : i < p.members.length), p.members[i].nIdx < 2 ^ 63)
     (hlps : EBlk H0 ol (p.lps.map Enc.idxW)) (hlpl : p.lps.length < 2 ^ 59) (hpf : BlkAt H0 pf (pfvs.map Enc.idxW))
     (hkl : keys.length < 2 ^ 59) (lrs : ConLeche.Level) (hSd : denoteL C.St.ls p.resSort = some lrs) :
@@ -1131,25 +1132,22 @@ theorem cmj_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (PostTM (ctxH C H) pfvs) (fun m w _ H' => ∃ o, w = cellA C o ∧ TMRep C H' o m ∧ m.pfvs = pfvs ∧ m.nfs = [])
       (fun m w s' st ⟨H', o, hp', hw, h1, h2, h3, hsr⟩ => ⟨H', hp', ⟨o, hw, h1, h2, h3⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu tmoParams _ rfl hlk)
-        (tmo_spec ra C hok hc.tmo mode heqS p pfvs mty om ol pf H hp hM' hml hpnP hnI (eblk_mono hlps h0) hlpl
+        (tmo_spec ra C hok hc.tmo mode heqS p pfvs mty om ol pf H hp hM' hml (by omega) hnI (eblk_mono hlps h0) hlpl
           (blkAt_mono hpf h0) lrs hSd s2))
       (fun m w s3 H3 hp3 ⟨om3, hw, htm, hpv, hnf⟩ => ?_)
     subst hw
-    have hp3' : H <+: H3 := hp3
-    obtain ⟨-, -, -, -, -, -, -, -, hmb, -⟩ := id htm
-    refine UD.specR_heapLoadI' (C := ctxH C H3) cmjMb _ (om3 + 2) _ hmb (by decide)
-      (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C om3 2) ?_
-    rcases hmm : m.member with _ | t
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-        (fun _ => specR_hangI) (fun h => absurd h (by decide))
-    by_cases hz : optNatW (some t) = 0#64
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, hz, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-        (fun _ => specR_hangI) (fun h => absurd h (by decide))
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hz)
-      (fun h => absurd rfl h) (fun _ => ?_)
-    have hpins : targetMajorPins mode C.fe p.nP m = pure () := by unfold targetMajorPins; rw [hmm]
-    rw [hpins, pure_bind]
-    refine specR_callNIH (C := ctxH C H3) ExS.lY fClassMajors cmjParams
+    have hp3a : H <+: H3 := hp3
+    refine specR_callNIH (C := ctxH C H3) cmjMb fTargetMajorPins tmpParams [vv cmjR, vv cmjP] tmpBody
+      [cellA C om3, BitVec.ofNat 64 p.nP] (by decide) rfl (by decide) hc.tmp.self
+      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, cmjParams, ctxEnv], trivial⟩
+      (Decl.PostU (ctxH C H3)) (fun _ _ _ _ => True)
+      (fun (_ : Unit) (_ : BitVec 64) (_ : AState) (_ : PState σ) ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu tmpParams _ rfl hlk)
+        (tmp_spec mode ra C hok hs hk hac hc.tmp m om3 p.nP hpnP H3 htm s3))
+      (fun _ w s3b H3b hp3b _ => ?_)
+    have hp3b' : H3 <+: H3b := hp3b
+    have hp3' : H <+: H3b := hp3a.trans hp3b'
+    refine specR_callNIH (C := ctxH C H3b) ExS.lY fClassMajors cmjParams
       [vv cmjK, .op .add [vv cmjI, .const 1], vv cmjN, vv cmjM, vv cmjP, vv cmjL, vv cmjF, vv cmjRs] (cmjBody C)
       [cellA C ok, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 keys.length, cellA C om, BitVec.ofNat 64 p.nP, cellA C ol,
         cellA C pf, Enc.idxW p.resSort] (by decide) rfl (by decide) hc.self
@@ -1159,20 +1157,20 @@ theorem cmj_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         by simp +decide [sev, Env.get_cons, Env.get, cmjParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, cmjParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, cmjParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, cmjParams, ctxEnv],
         trivial⟩
-      (PostTMs (ctxH C H3) pfvs) (fun ms w _ H' => ∃ o, w = cellA C o ∧ TMBlk C H' o pfvs ms)
+      (PostTMs (ctxH C H3b) pfvs) (fun ms w _ H' => ∃ o, w = cellA C o ∧ TMBlk C H' o pfvs ms)
       (fun ms w s' st ⟨H', o, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨o, hw, hb⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cmjParams _ rfl hlk)
-        (ih (i + 1) H3 s3 (by omega) (by omega) (hp.trans hp3') (h0.trans hp3')))
+        (ih (i + 1) H3b s3b (by omega) (by omega) (hp.trans hp3') (h0.trans hp3')))
       (fun ms w s4 H4 hp4 ⟨o4, hw, hb4⟩ => ?_)
     subst hw
-    have hp4' : H3 <+: H4 := hp4
+    have hp4' : H3b <+: H4 := hp4
     obtain ⟨qs, hql, hqb, hqr⟩ := hb4
     refine ExPre.prepend_spec C hok (H := H4) cmjR (cellA C om3) o4 (qs.map (cellA C)) (by decide)
       (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hqb (by decide)
       (by simp +decide [Env.get_cons, Env.get, cmjParams, ctxEnv]) (by decide) (fun H' o t hp' hb hsr => ?_)
     exact ⟨H', o, (hp3'.trans hp4').trans hp', rfl, ⟨om3 :: qs, by simp [hql], by simp only [List.map_cons]; exact hb, fun k hk => by
       cases k with
-      | zero => exact ⟨om3, rfl, tmRep_mono (hp4'.trans hp') htm, hpv, hnf⟩
+      | zero => exact ⟨om3, rfl, tmRep_mono ((hp3b'.trans hp4').trans hp') htm, hpv, hnf⟩
       | succ k =>
         obtain ⟨op, h1, h2, h3, h4⟩ := hqr k (by simpa using hk)
         exact ⟨op, by simpa using h1, tmRep_mono hp' h2, h3, h4⟩⟩, hsr⟩
@@ -1257,7 +1255,7 @@ variable {σ : Type}
 set_option maxHeartbeats 16000000 in
 /-- **`checkBlockClasses`** (an off-shape family, an outside class, or a member not of exactly one class halts). -/
 theorem cbc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CBCCodes C)
-    (mode : ConLeche.CheckMode)
+    (mode : ConLeche.CheckMode) (hs : C.side = false) (hk : KCodes C Comp.kBodies) (hac : Comp.AllCodes mode C)
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
@@ -1352,7 +1350,7 @@ theorem cbc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (PostTMs (ctxH C H3) pfvs) (fun ms w _ H' => ∃ o, w = cellA C o ∧ TMBlk C H' o pfvs ms)
     (fun ms w s' st ⟨H', o, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨o, hw, hb⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cmjParams _ rfl hlk)
-      (cmj_spec ra C hok hc.cmj mode heqS p pfvs keys oky om ol pp H3 hky (ptrsRep_mono hpH3 (fun _ _ h => memberRep_mono hpH3 h) hM)
+      (cmj_spec ra C hok hc.cmj mode hs hk hac heqS p pfvs keys oky om ol pp H3 hky (ptrsRep_mono hpH3 (fun _ _ h => memberRep_mono hpH3 h) hM)
         hml (by omega) hnI (eblk_mono hlps hpH3) hlpl (blkAt_mono hpf hpH3) (by omega) lrs hSd _ 0 H3 s3 rfl (by omega)
         (hp.trans hpH3) (List.prefix_refl _)))
     (fun ms w s4 H4 hp4 ⟨oms, hw, hms⟩ => ?_)
