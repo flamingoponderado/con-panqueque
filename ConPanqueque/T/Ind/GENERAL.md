@@ -1078,3 +1078,16 @@ Step 6 (`classSeeds` + `nestSeeds`, twin `BlockTail.checkBlockPass`), new file `
    threaded state (`NCKSpec` from `nqf_all`'s chain at every good context).
 4. `CheckPos` returns the state block (not only `ctorNfs`); `CheckPass` calls `csf`/`nsf` and reads the table from the
    final state's third word.
+
+### Step 6 done (95dfd65, 4e50194)
+
+`SeedsF.lean` (`sdo`/`csf`/`sfl`/`nsf`, all proved) is wired: `CheckPos` returns the whole state block (`PostCBP`
+has `NSRep`); `CheckPass` (`cps`) builds the `params ++ holes` block (two `cat`s), runs `classSeedsF` over the
+classes and `nestSeedsF` from the positivity state (guard: seed count `< 2^58`), and returns `[outs, ctorNfs]` as
+its positivity pair.  The proof raises the store floor right after `blockNestCtx` (context `C3`) so the walk
+context's levels denote at the floor (`NGood` built at `ctxH C3 H6`, lifted with `nGood_H`).  `ctx_tr` to a
+`set`-bound heap can time out: transport at a plain context first, or use a generic lemma (`sdCodes_H`).
+
+Binary: the same verdicts (186 accepted, 168/329 expected-accepts); the 118 nested blocks now die in `ccm`
+("classesAtMembers", every class at a member) inside `cbk` instead of in the seeds.  Next: `ccm` over outside
+classes together with step 7 (`kf*`) and step 8 (the generator at outside classes).
