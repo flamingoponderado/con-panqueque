@@ -895,4 +895,349 @@ theorem cat_spec (C : Ctx) (hok : CtxOK C) (hc : CatCodes C) (ys : List (BitVec 
 end
 
 
+
+/-! ## `nestGroupCtors` -/
+
+/-- A `(constant, field count)` record `[cv, nF]` at `o`. -/
+def CtorRec (C : Ctx) (H : List (BitVec 64)) (o : Nat) (c : IConstantVal × Nat) : Prop :=
+  ∃ oc, H[o]? = some (cellA C oc) ∧ CVRep C H oc c.1 ∧ NatE H (o + 1) c.2
+
+theorem ctorRec_mono {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') {o : Nat} {c : IConstantVal × Nat}
+    (h : CtorRec C H o c) : CtorRec C H' o c :=
+  let ⟨oc, h1, h2, h3⟩ := h; ⟨oc, get_prefix h1 hp, cvRep_mono hp h2, natE_mono hp h3⟩
+
+def cpuO := ofString "cpu_o"
+def cpuS := ofString "cpu_s"
+def cpuJ := ofString "cpu_j"
+def cpuN := ofString "cpu_n"
+def cpuV := ofString "cpu_v"
+def cpuF := ofString "cpu_f"
+def cpuR := ofString "cpu_r"
+def cpuO2 := ofString "cpu_o2"
+def cpuZ := ofString "cpu_z"
+def fCtorsPush := ofString "ctorsPush"
+
+def cpuParams : List MlS := [cpuO, cpuS, cpuJ, cpuN]
+def cpuLocals : List MlS := [cpuV, cpuF, cpuR, cpuO2, cpuZ]
+
+def cpuBody (C : Ctx) : ProgHOL 64 := prologue cpuLocals
+  (.ite (.cmp .lower (vv cpuJ) (vv cpuN))
+    (.seq (.assign .local cpuV (.load .one (.op .add [vv cpuS, .op .add [.panop .mul [vv cpuJ, .const 16], .const 8]])))
+    (.seq (.assign .local cpuF (.load .one (.op .add [vv cpuS, .op .add [.panop .mul [vv cpuJ, .const 16], .const 16]])))
+    (alloc2 C cpuR (vv cpuV) (vv cpuF)
+    (.seq (.call (some (some (.local, cpuO2), none)) ExPre.fAppend [vv cpuO, vv cpuR])
+    (.seq (.call (some (some (.local, cpuZ), none)) fCtorsPush [vv cpuO2, vv cpuS, .op .add [vv cpuJ, .const 1], vv cpuN])
+      (.return (vv cpuZ)))))))
+    (.return (vv cpuO)))
+
+/-- The code `ctorsPush` runs. -/
+structure CPUCodes (C : Ctx) : Prop where
+  self : C.code.lookup fCtorsPush = some (cpuParams.map (fun p => (p, ShapeHOL.one)), cpuBody C, .one)
+  app : C.code.lookup ExPre.fAppend = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.appBody C, .one)
+
+section
+variable {σ : Type}
+
+theorem cpu_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ cpuLocals → (ctxEnv C ++ cpuParams.zip vals).get x = none :=
+  Knot.params_none C cpuLocals cpuParams vals (by decide) (by decide)
+
+/-- A constructor list as a block of records. -/
+def PostCRs (C : Ctx) (cs : List (IConstantVal × Nat)) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ H' o, C.H <+: H' ∧ w = cellA C o ∧ PRep C H' o (CtorRec C) cs ∧ SR (ctxH C H') s' st
+
+theorem postCRs_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
+    PostCRs C a w s' st → PostCRs C a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨H', o, hp, hw, h1, hs⟩ => ⟨H', o, hp, hw, h1, sr_of_eq hs rfl rfl rfl rfl⟩
+
+theorem cellA_pair0 (C : Ctx) (o j : Nat) (hj : j < 2 ^ 60) :
+    cellA C o + (BitVec.ofNat 64 j * 16#64 + 8#64) = cellA C (o + 1 + 2 * j) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [cellA, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
+
+theorem cellA_pairSnd (C : Ctx) (o j : Nat) (hj : j < 2 ^ 60) :
+    cellA C o + (BitVec.ofNat 64 j * 16#64 + 16#64) = cellA C (o + 2 + 2 * j) := by
+  apply BitVec.eq_of_toNat_eq
+  simp only [cellA, BitVec.toNat_add, BitVec.toNat_mul, BitVec.toNat_ofNat]; omega
+
+set_option maxHeartbeats 8000000 in
+/-- **`ctorsPush`**: the pairs of a `CtorsRep` from `j`, appended as records. -/
+theorem cpu_spec (C : Ctx) (hok : CtxOK C) (hc : CPUCodes C) (cs : List (IConstantVal × Nat)) (ps : Nat)
+    (H0 : List (BitVec 64)) (hS : CtorsRep C H0 ps cs) (hcl : cs.length < 2 ^ 60) :
+    ∀ f j (H : List (BitVec 64)) (s : AState) (out : List (IConstantVal × Nat)) (po : Nat), cs.length - j = f →
+      j ≤ cs.length → H0 <+: H → PRep C H po (CtorRec C) out →
+      SpecR (σ := σ) (Pre (ctxH C H) s (cpuParams.zip [cellA C po, cellA C ps, BitVec.ofNat 64 j,
+        BitVec.ofNat 64 cs.length])) (cpuBody C) s (pure (out ++ cs.drop j)) (PostCRs (ctxH C H)) := by
+  intro f
+  induction f with
+  | zero =>
+    intro j H s out po hf hj h0 hO
+    have hjn : j = cs.length := by omega
+    subst hjn
+    refine specR_prologue (postCRs_locals _) (cpu_none _ _) ?_
+    have hlw := nd_lt_iff cs.length cs.length (by omega) (by omega)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, cpuParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    rw [List.drop_length, List.append_nil]
+    exact specR_returnI _ (cellA C po) (by simp +decide [sev, Env.get, cpuParams, ctxEnv])
+      (fun t ht => ⟨H, po, List.prefix_refl _, rfl, hO, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  | succ f ih =>
+    intro j H s out po hf hj h0 hO
+    have hjn : j < cs.length := by omega
+    refine specR_prologue (postCRs_locals _) (cpu_none _ _) ?_
+    have hlw := nd_lt_iff j cs.length (by omega) (by omega)
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, cpuParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hjn])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    obtain ⟨oc, hv, hcv, hnf⟩ := (ctorsRep_mono h0 hS).2 j hjn
+    refine UD.specR_heapLoadI' (C := ctxH C H) cpuV _ (ps + 1 + 2 * j) _ hv (by decide)
+      (by simp +decide [sev, Env.get, cpuParams, ctxEnv]; exact cellA_pair0 C ps j (by omega)) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H) cpuF _ (ps + 2 + 2 * j) _ hnf.1 (by decide)
+      (by simp +decide [sev, Env.get_cons, Env.get, cpuParams, ctxEnv]; exact cellA_pairSnd C ps j (by omega)) ?_
+    refine specR_alloc2I (ctxOK_H hok H) cpuR (vv cpuV) (vv cpuF) (cellA C oc) (BitVec.ofNat 64 cs[j].2) (by decide)
+      (fun _ => by simp +decide [sev, Env.get_cons]) (fun _ => by simp +decide [sev, Env.get_cons])
+      (fun H2 ws hp2 hws => ?_)
+    obtain ⟨g0, g1⟩ := img2_get H2 ws (cellA C oc) (BitVec.ofNat 64 cs[j].2) hws
+    have hp2' := (hp2 : H <+: H2).trans (img2_prefix H2 ws (cellA C oc) (BitVec.ofNat 64 cs[j].2) hws)
+    have hrec : CtorRec C _ H2.length cs[j] := ⟨oc, g0, cvRep_mono hp2' hcv, g1, hnf.2⟩
+    obtain ⟨os2, hl2, hb2, hr2⟩ := pRep_mono hp2' (fun _ _ h => ctorRec_mono hp2' h) hO
+    refine specR_appendI hok hc.app _ cpuO2 (vv cpuO) (vv cpuR) (os2.map (cellA C)) (cellA C H2.length) po hb2
+      (by decide) (by simp +decide [sev, Env.get_cons, Env.get, cpuParams, ctxEnv]) (by simp +decide [sev, Env.get_cons]; rfl)
+      (fun H3 po2 hp3 hb3 => ?_)
+    have hO3 : PRep C H3 po2 (CtorRec C) (out ++ [cs[j]]) :=
+      pRep_snoc os2 hl2 (fun i hi ho => ctorRec_mono hp3 (hr2 i hi ho)) (ctorRec_mono hp3 hrec) hb3
+    have heq : out ++ cs.drop j = (out ++ [cs[j]]) ++ cs.drop (j + 1) := by
+      rw [List.drop_eq_getElem_cons hjn]; simp
+    rw [heq]
+    refine specR_congr (m' := pure ((out ++ [cs[j]]) ++ cs.drop (j + 1)) >>= fun r => pure r) (by simp) ?_
+    refine specR_callNIH (C := ctxH C H3) cpuZ fCtorsPush cpuParams
+      [vv cpuO2, vv cpuS, .op .add [vv cpuJ, .const 1], vv cpuN] (cpuBody C)
+      [cellA C po2, cellA C ps, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 cs.length] (by decide) rfl (by decide) hc.self
+      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, cpuParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, cpuParams, ctxEnv]; exact word_add1_eq j,
+        by simp +decide [sev, Env.get_cons, Env.get, cpuParams, ctxEnv], trivial⟩
+      (PostCRs (ctxH C H3)) (fun r w _ H' => ∃ o, w = cellA C o ∧ PRep C H' o (CtorRec C) r)
+      (fun r w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cpuParams _ rfl hlk)
+        (ih (j + 1) H3 s _ po2 (by omega) (by omega) ((h0.trans hp2').trans hp3) hO3))
+      (fun r w s4 H4 hp4 ⟨o4, hw4, hr4⟩ => ?_)
+    subst hw4
+    exact specR_returnI _ _ (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨H4, o4, (hp2'.trans hp3).trans hp4, rfl, hr4,
+      sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+end
+
+
+def ngcN := ofString "ngc_n"
+def ngcI := ofString "ngc_i"
+def ngcM := ofString "ngc_m"
+def ngcP := ofString "ngc_p"
+def ngcO := ofString "ngc_o"
+def ngcC := ofString "ngc_c"
+def ngcR := ofString "ngc_r"
+def ngcNp := ofString "ngc_np"
+def ngcCb := ofString "ngc_cb"
+def ngcK := ofString "ngc_k"
+def ngcO2 := ofString "ngc_o2"
+def ngcZ := ofString "ngc_z"
+def fNestGroupCtors := ofString "nestGroupCtors"
+
+def ngcParams : List MlS := [ngcN, ngcI, ngcM, ngcP, ngcO]
+def ngcLocals : List MlS := [ngcC, ngcR, ngcNp, ngcCb, ngcK, ngcO2, ngcZ]
+
+def ngcTail : ProgHOL 64 :=
+  .seq (.call (some (some (.local, ngcO2), none)) fCtorsPush [vv ngcO, vv ngcCb, .const 0, vv ngcK])
+  (.seq (.call (some (some (.local, ngcZ), none)) fNestGroupCtors
+      [vv ngcN, .op .add [vv ngcI, .const 1], vv ngcM, vv ngcP, vv ngcO2]) (.return (vv ngcZ)))
+
+def ngcBody : ProgHOL 64 := prologue ngcLocals
+  (.ite (.cmp .lower (vv ngcI) (vv ngcM))
+    (.seq (.assign .local ngcC (.load .one (.op .add [vv ngcN, .op .add [.panop .mul [vv ngcI, .const 8], .const 8]])))
+    (.seq (.call (some (some (.local, ngcR), none)) fNestContainer [vv ngcC])
+    (.ite (.cmp .equal (vv ngcR) (.const 0)) hang
+    (.seq (.assign .local ngcNp (.load .one (vv ngcR)))
+    (.seq (.assign .local ngcCb (.load .one (.op .add [vv ngcR, .const 8])))
+    (.seq (.assign .local ngcK (.load .one (vv ngcCb)))
+    (.ite (.cmp .equal (vv ngcNp) (vv ngcP)) ngcTail
+      (.ite (.cmp .equal (vv ngcK) (.const 0)) ngcTail hang))))))))
+    (.return (vv ngcO)))
+
+/-- The code `nestGroupCtors` runs. -/
+structure NGCCodes (C : Ctx) : Prop where
+  self : C.code.lookup fNestGroupCtors = some (ngcParams.map (fun p => (p, ShapeHOL.one)), ngcBody, .one)
+  ntc : NTCCodes C
+  cpu : CPUCodes C
+
+section
+variable {σ : Type}
+
+theorem ngc_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ ngcLocals → (ctxEnv C ++ ngcParams.zip vals).get x = none :=
+  Knot.params_none C ngcLocals ngcParams vals (by decide) (by decide)
+
+set_option maxHeartbeats 16000000 in
+/-- **`nestGroupCtors`** from name `i`. -/
+theorem ngc_spec (C : Ctx) (hok : CtxOK C) (hc : NGCCodes C) (names : List NIdx) (pn nPc : Nat) (hnPc : nPc < 2 ^ 63)
+    (H0 : List (BitVec 64)) (hN : BlkAt H0 pn (names.map Enc.idxW)) :
+    ∀ f i (H : List (BitVec 64)) (s : AState) (out : List (IConstantVal × Nat)) (po : Nat), names.length - i = f →
+      i ≤ names.length → H0 <+: H → PRep C H po (CtorRec C) out →
+      SpecR (σ := σ) (Pre (ctxH C H) s (ngcParams.zip [cellA C pn, BitVec.ofNat 64 i, BitVec.ofNat 64 names.length,
+        BitVec.ofNat 64 nPc, cellA C po])) ngcBody s (nestGroupCtors C.fe nPc (names.drop i) out)
+        (PostCRs (ctxH C H)) := by
+  intro f
+  induction f with
+  | zero =>
+    intro i H s out po hf hil h0 hO
+    have hin : i = names.length := by omega
+    subst hin
+    refine specR_prologue (postCRs_locals _) (ngc_none _ _) ?_
+    have hnl := blkAt_len_le (blkAt_mono hN h0)
+    simp only [List.length_map] at hnl
+    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
+    have hHN' : H.length ≤ C.HN := hHN
+    have hlay := hok.heapLay
+    have hlw := nd_lt_iff names.length names.length (by omega) (by omega)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ngcParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    rw [List.drop_length, nestGroupCtors]
+    exact specR_returnI _ (cellA C po) (by simp +decide [sev, Env.get, ngcParams, ctxEnv])
+      (fun t ht => ⟨H, po, List.prefix_refl _, rfl, hO, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  | succ f ih =>
+    intro i H s out po hf hil h0 hO
+    have hin : i < names.length := by omega
+    refine specR_prologue (postCRs_locals _) (ngc_none _ _) ?_
+    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
+    have hHN' : H.length ≤ C.HN := hHN
+    have hlay := hok.heapLay
+    have hnl := blkAt_len_le (blkAt_mono hN h0)
+    simp only [List.length_map] at hnl
+    have hlw := nd_lt_iff i names.length (by omega) (by omega)
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ngcParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    rw [List.drop_eq_getElem_cons hin, nestGroupCtors]
+    have hx := (blkAt_mono hN h0).2 i (by simp; omega)
+    simp only [List.getElem_map] at hx
+    refine UD.specR_heapLoadI' (C := ctxH C H) ngcC _ (pn + 1 + i) _ hx (by decide)
+      (by simp +decide [sev, Env.get, ngcParams, ctxEnv]; exact cellA_mulIdx C pn i (by omega)) ?_
+    refine specR_callNIH (C := ctxH C H) ngcR fNestContainer ntcParams [vv ngcC] (ntcBody C) [Enc.idxW names[i]]
+      (by decide) rfl (by decide) hc.ntc.self ⟨by simp +decide [sev, Env.get_cons], trivial⟩
+      (PostNC (ctxH C H)) (fun o w _ H' => (o = none → w = 0) ∧ ∀ np cs, o = some (np, cs) → ∃ r op, w = cellA C r ∧
+        NatE H' r np ∧ H'[r + 1]? = some (cellA C op) ∧ CtorsRep C H' op cs)
+      (fun o w s' st ⟨H', hp', hsr, h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ntcParams _ rfl hlk) (ntc_spec C hok hc.ntc names[i] H s))
+      (fun oc w s1 H1 hp1 ⟨hn1, hs1⟩ => ?_)
+    have hp1' : H <+: H1 := hp1
+    rcases oc with _ | ⟨np2, ctors⟩
+    · rw [hn1 rfl]
+      exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun _ => specR_hangI) (fun h => absurd h (by decide))
+    obtain ⟨r, op, rfl, hnp, hr1, hcs⟩ := hs1 np2 ctors rfl
+    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN1 => ?_)
+    have hHN1' : H1.length ≤ C.HN := hHN1
+    have hrl : r < H1.length := (List.getElem?_eq_some_iff.mp hnp.1).1
+    have hne : cellA C r ≠ 0 := cellA_ne0 C hok r (by omega)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
+      (fun h => absurd rfl h) (fun _ => ?_)
+    refine UD.specR_heapLoadI' (C := ctxH C H1) ngcNp (vv ngcR) r _ hnp.1 (by decide)
+      (by simp +decide [sev, Env.get_cons]; rfl) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H1) ngcCb _ (r + 1) _ hr1 (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C r) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H1) ngcK (vv ngcCb) op _ hcs.1 (by decide)
+      (by simp +decide [sev, Env.get_cons]; rfl) ?_
+    have hcl : ctors.length < 2 ^ 60 := by
+      rcases Nat.eq_zero_or_pos ctors.length with h | h
+      · omega
+      obtain ⟨oc, hoc, -, -⟩ := hcs.2 (ctors.length - 1) (by omega)
+      have := (List.getElem?_eq_some_iff.mp hoc).1
+      omega
+    have hnpl : np2 < 2 ^ 63 := hnp.2
+    by_cases hnp2 : np2 = nPc
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hnp2])
+        (fun _ => ?_) (fun h => absurd h (by decide))
+      subst np2
+      simp only [beq_self_eq_true, Bool.true_or, Bool.not_true, Bool.false_eq_true, ite_false]
+      unfold ngcTail
+      refine specR_congr (m' := (pure (out ++ ctors.drop 0) : AM (List (IConstantVal × Nat))) >>= fun o2 =>
+        nestGroupCtors C.fe nPc (names.drop (i + 1)) o2) (by simp) ?_
+      refine specR_callNIH (C := ctxH C H1) ngcO2 fCtorsPush cpuParams [vv ngcO, vv ngcCb, .const 0, vv ngcK] (cpuBody C)
+        [cellA C po, cellA C op, BitVec.ofNat 64 0, BitVec.ofNat 64 ctors.length] (by decide) rfl (by decide) hc.cpu.self
+        ⟨by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv], by simp +decide [sev, Env.get_cons], rfl,
+          by simp +decide [sev, Env.get_cons], trivial⟩
+        (PostCRs (ctxH C H1)) (fun r w _ H' => ∃ o, w = cellA C o ∧ PRep C H' o (CtorRec C) r)
+        (fun (r : List (IConstantVal × Nat)) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', o, hp', hw, hr, hsr⟩ =>
+          ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
+        (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cpuParams _ rfl hlk)
+          (cpu_spec (σ := σ) C hok hc.cpu ctors op H1 hcs hcl ctors.length 0 H1 s1 out po (by omega) (by omega)
+            (List.prefix_refl _) (pRep_mono hp1' (fun _ _ h => ctorRec_mono hp1' h) hO)))
+        (fun o2 w s2 H2 hp2 ⟨po2, hw2, hO2⟩ => ?_)
+      subst hw2
+      have hp2' : H1 <+: H2 := hp2
+      refine specR_congr (m' := nestGroupCtors C.fe nPc (names.drop (i + 1)) o2 >>= fun r => pure r) (by simp) ?_
+      refine specR_callNIH (C := ctxH C H2) ngcZ fNestGroupCtors ngcParams
+        [vv ngcN, .op .add [vv ngcI, .const 1], vv ngcM, vv ngcP, vv ngcO2] ngcBody
+        [cellA C pn, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 names.length, BitVec.ofNat 64 nPc, cellA C po2]
+        (by decide) rfl (by decide) hc.self
+        ⟨by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv],
+          by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv],
+          by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv],
+          by simp +decide [sev, Env.get_cons], trivial⟩
+        (PostCRs (ctxH C H2)) (fun r w _ H' => ∃ o, w = cellA C o ∧ PRep C H' o (CtorRec C) r)
+        (fun (r : List (IConstantVal × Nat)) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', o, hp', hw, hr, hsr⟩ =>
+          ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
+        (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ngcParams _ rfl hlk)
+          (ih (i + 1) H2 s2 o2 po2 (by omega) (by omega) ((h0.trans hp1').trans hp2') hO2))
+        (fun r w s4 H4 hp4 ⟨o4, hw4, hr4⟩ => ?_)
+      subst hw4
+      exact specR_returnI _ _ (by simp [sev, Env.get_cons]; rfl) (fun tt htt => ⟨H4, o4, (hp1'.trans hp2').trans hp4, rfl,
+        hr4, sr_of_eq htt.sr rfl rfl rfl rfl⟩)
+    have hwne : BitVec.ofNat 64 np2 ≠ BitVec.ofNat 64 nPc := fun e => hnp2 ((word_eq_iff np2 nPc (by omega) (by omega)).mp e)
+    refine specR_ifI _ 0 (by
+        simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+        exact hwne) (fun h => absurd rfl h) (fun _ => ?_)
+    by_cases hk : ctors.length = 0
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hk])
+        (fun _ => ?_) (fun h => absurd h (by decide))
+      have hb : (ctors.length == 0) = true := by simp [hk]
+      simp only [hb, Bool.or_true, Bool.not_true, Bool.false_eq_true, ite_false]
+      unfold ngcTail
+      refine specR_congr (m' := (pure (out ++ ctors.drop 0) : AM (List (IConstantVal × Nat))) >>= fun o2 =>
+        nestGroupCtors C.fe nPc (names.drop (i + 1)) o2) (by simp) ?_
+      refine specR_callNIH (C := ctxH C H1) ngcO2 fCtorsPush cpuParams [vv ngcO, vv ngcCb, .const 0, vv ngcK] (cpuBody C)
+        [cellA C po, cellA C op, BitVec.ofNat 64 0, BitVec.ofNat 64 ctors.length] (by decide) rfl (by decide) hc.cpu.self
+        ⟨by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv], by simp +decide [sev, Env.get_cons], rfl,
+          by simp +decide [sev, Env.get_cons], trivial⟩
+        (PostCRs (ctxH C H1)) (fun r w _ H' => ∃ o, w = cellA C o ∧ PRep C H' o (CtorRec C) r)
+        (fun (r : List (IConstantVal × Nat)) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', o, hp', hw, hr, hsr⟩ =>
+          ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
+        (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cpuParams _ rfl hlk)
+          (cpu_spec (σ := σ) C hok hc.cpu ctors op H1 hcs hcl ctors.length 0 H1 s1 out po (by omega) (by omega)
+            (List.prefix_refl _) (pRep_mono hp1' (fun _ _ h => ctorRec_mono hp1' h) hO)))
+        (fun o2 w s2 H2 hp2 ⟨po2, hw2, hO2⟩ => ?_)
+      subst hw2
+      have hp2' : H1 <+: H2 := hp2
+      refine specR_congr (m' := nestGroupCtors C.fe nPc (names.drop (i + 1)) o2 >>= fun r => pure r) (by simp) ?_
+      refine specR_callNIH (C := ctxH C H2) ngcZ fNestGroupCtors ngcParams
+        [vv ngcN, .op .add [vv ngcI, .const 1], vv ngcM, vv ngcP, vv ngcO2] ngcBody
+        [cellA C pn, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 names.length, BitVec.ofNat 64 nPc, cellA C po2]
+        (by decide) rfl (by decide) hc.self
+        ⟨by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv],
+          by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv],
+          by simp +decide [sev, Env.get_cons, Env.get, ngcParams, ctxEnv],
+          by simp +decide [sev, Env.get_cons], trivial⟩
+        (PostCRs (ctxH C H2)) (fun r w _ H' => ∃ o, w = cellA C o ∧ PRep C H' o (CtorRec C) r)
+        (fun (r : List (IConstantVal × Nat)) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', o, hp', hw, hr, hsr⟩ =>
+          ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
+        (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ngcParams _ rfl hlk)
+          (ih (i + 1) H2 s2 o2 po2 (by omega) (by omega) ((h0.trans hp1').trans hp2') hO2))
+        (fun r w s4 H4 hp4 ⟨o4, hw4, hr4⟩ => ?_)
+      subst hw4
+      exact specR_returnI _ _ (by simp [sev, Env.get_cons]; rfl) (fun tt htt => ⟨H4, o4, (hp1'.trans hp2').trans hp4, rfl,
+        hr4, sr_of_eq htt.sr rfl rfl rfl rfl⟩)
+    have hkw : BitVec.ofNat 64 ctors.length ≠ 0#64 := by
+      intro e; have := congrArg BitVec.toNat e; simp at this; omega
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hkw)
+      (fun h => absurd rfl h) (fun _ => specR_hangI)
+end
+
 end ConPanqueque.T.Ind
