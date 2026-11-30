@@ -986,15 +986,14 @@ constructor-normal-form list), the per-function procedures with SpecR proofs (on
 | `nestFrameMates` | `nmmBody` (`nameMem`), `fgBody` (`frameMatesGo` = `nestFrameMates.go`), `nfmBody` | `NestGroup.lean` |
 | `nestGrowGroup` | `nggBody`/`ngg_spec`, a group = `[names block, types block]` (`PostGrp`) | `NestGroup.lean` |
 | — | `appendBlock` (`cat`) moved here from `CheckPos` | `NestGroup.lean` |
+| `nestGroupCtors` | `cpuBody` (`ctorsPush`), `ngcBody`/`ngc_spec`; frame constructors = `PRep … CtorRec` of `[cv, nF]` records (`PostCRs`) | `NestGroup.lean` |
 
 Import layering: `FamilyKey` is below `NestPos`/`NestCtors`; `NestKeys` → `NestPos` → … ; `NestInst` (imports `NestPos`,
 `FamilyKey`, `BlockTele`) → `NestGroup` (imports `NestFields`) → `CheckPos`; `ClassMajors` imports `NestInst`.  The
 mutual group must live in a new file above `NestGroup` and below `CheckPos` (the root caller).
 
 Remaining for step 5, in order:
-1. `nestGroupCtors` (`nestContainer` per group name, `nPc2 == nPc || ctors = []`, `out ++ ctors`): `nestContainer`
-   answers a `CtorsRep` (pair block, length = #pairs), so either a pair-append procedure (fresh block + copy loop, as
-   `prepend_spec`) looped over the second list, or a word-block representation for the frame's constructors.
+1. ~~`nestGroupCtors`~~ done (9e473a6).
 2. `nestHoleAt` / the frame stack: a `NestHole` record `[cname, lvls, dsBlk, base, nIdx]`, `prog` a `PRep`; root holes
    computed from `ctx`.
 3. `nestWalkStack` (= `fvClosedAll` then `[]` or `prog`).
