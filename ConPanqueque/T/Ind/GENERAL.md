@@ -1007,3 +1007,17 @@ Remaining for step 5, in order:
    termination measure `(root?1:0, fuel, tag, size)` — model on `Knot`/`Inst1`.
 5. Rewire `CheckPos`/`NestRoot` to the new group; the old frameless `NestPos`/`NestFields`/`NestCtors` become the
    group's root case or are deleted.
+
+### Members stored at a definition (`f_reduceMembers`, 14 expected-accept fixtures)
+
+Done (c735b45, `ReduceMember.lean`, proved, not wired): `whnfTelescope` (`wtBody`/`wt_spec`, `PostWT` with the
+domains' count) and `reducedFormer`'s type (`rdfBody`/`rdf_spec` against `reducedTy`, `reducedFormer_eq`).
+Remaining:
+1. `reduceMember` (twin `BlockTail.reduceMember`): `formerDefHeaded` (`fFs`); the declined names
+   `[pinStringOfList, pinListNil, pinListCons, pinCharOfNat, pinBool]` (pin slots `PIN_STRING_OF_LIST` … in
+   `Pins.lean`; read them off `C.pins` like `AndPin`'s pin reads) — a hit hangs; `checkConstantVal` (the defn arm's
+   `cc` procedure); `reducedFormer`; the knot's `isDefEq` of the declared type against the reduct (false hangs); a
+   fresh member record with `cvT := { cvT with type := ty }` (copy the `CVRep` record with the new type word).
+2. `rmFill` must then return a FRESH members block (`PtrsRep … MemberRep`) instead of `r = ms.drop i`; `cbk_spec`
+   (CheckBlockK.lean ~387) currently relies on the members being unchanged and must switch to the new block from
+   there on (the reduced members are what every later check reads).
