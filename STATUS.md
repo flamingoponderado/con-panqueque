@@ -49,13 +49,16 @@ Axioms: `propext`, `Classical.choice`, `Quot.sound`. The proof uses no
   checker (`Cached.checkDecls`) at `natOpPinSets`. The theorem reaches the pure checker at
   the pin list `[]` only.
 - **Completeness.** The direction "con-leche accepts ⇒ port accepts" is not proved.
-- **Coverage.** The fold's dispatcher still rejects inductive lines, and the prelude is
-  mostly inductive blocks, so the program accepts nothing yet. The override pass compares
-  value records only; comparing a stream block with a prelude block (and detecting a
-  stream block that declares a prelude key) is future work — it hangs on stream blocks.
+- **Coverage.** Not yet accepted (the port hangs, which is sound): nested inductive blocks
+  (the stateful positivity walk, `T/Ind/GENERAL.md` §17), inductive members stored at a
+  definition (`reduceMember` is proved but not wired), the `Nat` division-family pins (they
+  need the theorem's pin list changed), and surrogate `\u` escapes.
 
 ## Executable evidence (not proofs)
 
 - 394 translated functions round-trip.
-- End-to-end run over the 612 fixtures: 2 accepted (both expected), 610 rejected,
-  0 accepted unexpectedly.
+- End-to-end run over the 612 con-leche e2e fixtures (commit 7f2cbac, `cake --pancake
+  --reg_alg=4`): 186 accepted, 168 of them expected-accept (of 329). The other 18 accepts
+  have no standalone reject expectation that applies: 12 `cmp_*_s` compare halves, 3
+  `nat_*_bad_base` unpatched bases, and 3 `nat_size_limit_*` that con-leche rejects only under
+  `--max-nat-size=16`. No fixture expected to reject, decline or error is accepted otherwise.
