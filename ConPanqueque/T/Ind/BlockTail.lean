@@ -375,13 +375,13 @@ theorem cts_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         exact h))
     (fun _ w s1 H1 _ ⟨e1, e2, hout, hisK⟩ => ?_)
   subst e1 e2
-  rw [blockRecInfosTF_pure p out 0 hout, pure_bind]
-  obtain ⟨hf3, ht3, hb3, hn3, hs3, hr3⟩ := tail_fe (recInfosL p 0 out) C.fe
-  generalize ((List.foldr (fun (x : NIdx × Option IConstantInfo) acc => acc.popTemp x.1 x.2)
-    (consBlockRecsTemp (recInfosL p 0 out) C.fe []).1
-    (consBlockRecsTemp (recInfosL p 0 out) C.fe []).2).setFlags C.fe.natLit C.fe.strLit) = fe₃ at hf3 ht3 hb3 hn3 hs3 hr3 ⊢
-  refine specR_congr (m' := gpsM mode p out 0 C.fe >>= fun _ => (do flushCaches; checkBlockTables fe₃ Q; pure fe₃))
-    (by simp only [gpsM, List.drop_zero, bind_assoc]) ?_
+  refine specR_congr (m' := gpsM mode p out 0 C.fe >>= fun infos =>
+      (do flushCaches
+          checkBlockTables ((List.foldr (fun (x : NIdx × Option IConstantInfo) acc => acc.popTemp x.1 x.2)
+            (consBlockRecsTemp infos C.fe []).1 (consBlockRecsTemp infos C.fe []).2).setFlags C.fe.natLit C.fe.strLit) Q
+          pure ((List.foldr (fun (x : NIdx × Option IConstantInfo) acc => acc.popTemp x.1 x.2)
+            (consBlockRecsTemp infos C.fe []).1 (consBlockRecsTemp infos C.fe []).2).setFlags C.fe.natLit C.fe.strLit)))
+    (by simp only [gpsM, List.drop_zero, bind_assoc, pure_bind]) ?_
   refine specR_callNC (C := C) ctsX fGps gpsParams [vv ctsOr, vv ctsR, .const 0, vv ctsNr] (gpsBody C)
     [cellA C or_, cellA C oo, BitVec.ofNat 64 0, BitVec.ofNat 64 out.length] (by decide) rfl (by decide) hc.gps.self
     ⟨by simp +decide [sev, Env.get_cons, Env.get, ctsParams, ctxEnv],
@@ -394,8 +394,12 @@ theorem cts_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu gpsParams _ rfl hlk)
       (gps_spec (σ := σ) mode ra p out or_ oo hl hout hisK hrl hlr _ 0 C s rfl (Nat.zero_le _) hok hs hpl hc.gps
         hg hF hL hks hR hO))
-    (fun _ w s4 C4 ⟨EH4, envM4, H4, eC, hpE4, hp4, hm4, hok4⟩ => ?_)
+    (fun infos w s4 C4 ⟨EH4, envM4, H4, eC, hpE4, hp4, hm4, hok4⟩ => ?_)
   subst eC
+  obtain ⟨hf3, ht3, hb3, hn3, hs3, hr3⟩ := tail_fe infos C.fe
+  generalize ((List.foldr (fun (x : NIdx × Option IConstantInfo) acc => acc.popTemp x.1 x.2)
+    (consBlockRecsTemp infos C.fe []).1
+    (consBlockRecsTemp infos C.fe []).2).setFlags C.fe.natLit C.fe.strLit) = fe₃ at hf3 ht3 hb3 hn3 hs3 hr3 ⊢
   refine specR_flushTopI hok4 hpl false flushCaches rfl (by decide) ?_
   generalize flushedS false _ = s5
   refine specR_atEntry fun t5 ht5 => ?_
