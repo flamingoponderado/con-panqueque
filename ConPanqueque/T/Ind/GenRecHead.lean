@@ -475,6 +475,7 @@ structure GACodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   sll : C.code.lookup fSll = some (sllParams.map (fun p => (p, ShapeHOL.one)), sllBody, .one)
   cmc : C.code.lookup fCmc = some (cmcParams.map (fun p => (p, ShapeHOL.one)), cmcBody, .one)
   cft : C.code.lookup fCft = some (cftParams.map (fun p => (p, ShapeHOL.one)), cftBody, .one)
+  cfo : CFOCodes C
   lp : C.code.lookup fInternLParam = some ([(lEn, .one)], internLParamBody, .one)
   lz : C.code.lookup fInternLZero = some ([], internLZeroBody, .one)
   elv : C.code.lookup fElv = some (elvParams.map (fun p => (p, ShapeHOL.one)), elvBody, .one)
@@ -757,7 +758,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
       ∀ j (hj : j < r.length), H'[H7.length + 1 + 0 + j]? = some (Enc.idxW r[j]))
     (fun r w s' st ⟨hr, H', hp', hs', hl', hc'⟩ => ⟨H', ⟨hr, hp', hl', hc'⟩, hs'⟩)
     (fun u hu _ hlk => by
-      have h := cft_spec (σ := σ) mode C hok hc.cft C.fe p.members ms2 oms om H7.length C.H hT2 hM hml (by omega)
+      have h := cft_spec (σ := σ) mode ra C hok hc.cft hc.cfo p.members ms2 oms om H7.length C.H hT2 hM hml (by omega)
         _ 0 B Hc s6 rfl (Nat.zero_le _) hpCc (by simp [Hc]) hpcB (by omega)
       exact specR_run (Knot.specR_of_pre u (pre_of_lookups hu cftParams _ rfl hlk) h))
     (fun fTC w s7 H8 ⟨hftrun, hp8, hfl, hfc⟩ => ?_)
