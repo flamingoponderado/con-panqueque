@@ -97,7 +97,7 @@ def cbpBody (C : Ctx) : ProgHOL 64 := prologue cbpLocals
         vv cbpSr])
   (.seq (.assign .local cbpOuts (.load .one (vv cbpR2)))
   (.seq (.assign .local cbpNs1 (.load .one (.op .add [vv cbpR2, .const 8])))
-  (.seq (.assign .local cbpNs (.load .one (.op .add [vv cbpNs1, .const 16])))
+  (.seq (.assign .local cbpNs (vv cbpNs1))
     (cbpTail C))))))))))))))))))))))
 
 structure CBPCodes (C : Ctx) : Prop where
@@ -120,7 +120,7 @@ theorem cbp_none (C : Ctx) (vals : List (BitVec 64)) :
 def PostCBP (C : Ctx) (r : List (List (List NestFieldKind × EIdx)) × NestState) (w : BitVec 64) (s' : AState)
     (st : PState σ) : Prop :=
   ∃ H' o oo on, C.H <+: H' ∧ w = cellA C o ∧ H'[o]? = some (cellA C oo) ∧ PRep C H' oo (OutsRep C) r.1 ∧
-    H'[o + 1]? = some (cellA C on) ∧ PRep C H' on (NfRep C) r.2.ctorNfs.toList ∧ SR (ctxH C H') s' st
+    H'[o + 1]? = some (cellA C on) ∧ NSRep C H' on r.2 ∧ SR (ctxH C H') s' st
 
 theorem postCBP_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
     PostCBP C a w s' st → PostCBP C a w s' { st with locals := L } :=
@@ -320,9 +320,7 @@ theorem cbp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   refine UD.specR_heapLoadI' (C := ctxH C1 H6) cbpOuts (vv cbpR2) o6 _ h60 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C1 H6) cbpNs1 _ (o6 + 1) _ h61 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C o6) ?_
-  obtain ⟨-, -, ⟨on6, hn6, hns6⟩⟩ := hnsr6
-  refine UD.specR_heapLoadI' (C := ctxH C1 H6) cbpNs _ (ons6 + 2) _ hn6 (by decide)
-    (by simp +decide [sev, Env.get_cons]; exact cellA_add16F C ons6) ?_
+  refine specR_assignI cbpNs (vv cbpNs1) (cellA C ons6) (by decide) (by simp +decide [sev, Env.get_cons]) ?_
   have hpm : p.members ≠ [] := by
     intro he; rw [blockNestCtx] at hr; simp only [BlockShape.formers, he, List.map_nil] at hr; exact AM.fail_ok hr
   obtain ⟨m0, mrest, hm0⟩ : ∃ m0 mrest, p.members = m0 :: mrest := by
@@ -350,7 +348,7 @@ theorem cbp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   subst hw; subst H7
   -- `isProp`, then the sorts
   have hrest : ∀ (ip : Bool), (o == some true) = ip → ∀ (Γ : Env) (M : Mem),
-      Γ.get cbpIp = some (boolW ip) → Γ.get cbpOuts = some (cellA C oo6) → Γ.get cbpNs = some (cellA C on6) →
+      Γ.get cbpIp = some (boolW ip) → Γ.get cbpOuts = some (cellA C oo6) → Γ.get cbpNs = some (cellA C ons6) →
       Γ.get cbpMs = some (cellA C om) → Γ.get cbpHi = some (BitVec.ofNat 64 (p.nP + p.members.length)) →
       Γ.get cbpSr = some (Enc.idxW p.resSort) →
       SpecR (σ := σ) (Inv (ctxH C1 H6) s7 Γ M (ctxLocals ++ cbpLocals)) (cbpTail.cbpSorts C) s7
@@ -411,17 +409,17 @@ theorem cbp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
           (by omega) _ 0 H6 s7 rfl (by omega) (List.prefix_refl _)))
       (fun _ w s8 H8 hp8 _ => ?_)
     have hp8' : H6 <+: H8 := hp8
-    refine specR_alloc2I (ctxOK_H hok1 H8) cbpR3 (vv cbpOuts) (vv cbpNs) (cellA C oo6) (cellA C on6) (by decide)
+    refine specR_alloc2I (ctxOK_H hok1 H8) cbpR3 (vv cbpOuts) (vv cbpNs) (cellA C oo6) (cellA C ons6) (by decide)
       (fun _ => by simp +decide [sev, Env.get_cons, gO]) (fun _ => by simp +decide [sev, Env.get_cons, gN])
       (fun H9 ws9 hp9 hws9 => ?_)
-    obtain ⟨k0, k1⟩ := img2_get H9 ws9 (cellA C oo6) (cellA C on6) hws9
-    have h9 := img2_prefix H9 ws9 (cellA C oo6) (cellA C on6) hws9
+    obtain ⟨k0, k1⟩ := img2_get H9 ws9 (cellA C oo6) (cellA C ons6) hws9
+    have h9 := img2_prefix H9 ws9 (cellA C oo6) (cellA C ons6) hws9
     have hp9' : H8 <+: _ := (hp9 : H8 <+: H9).trans h9
     have hp69 : H6 <+: _ := hp8'.trans hp9'
     exact specR_returnI (vv cbpR3) (cellA C H9.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht =>
-      ⟨_, H9.length, oo6, on6, hp16.trans hp69, rfl, k0,
+      ⟨_, H9.length, oo6, ons6, hp16.trans hp69, rfl, k0,
         ⟨os6, hos6l, blkAt_mono hos6b hp69, fun i hi ho => outsRep_mono hp69 (hos6r i hi ho)⟩, k1,
-        pRep_mono hp69 (fun _ _ => nfRep_mono hp69) hns6, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+        nsRep_mono hp69 hnsr6, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   by_cases ho : o = some true
   · subst ho
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
