@@ -5,8 +5,8 @@ import ConPanqueque.T.Ind.CallG
 /-!
 # `targetParamsDefEq` (single-member blocks)
 
-Each pair closed over the openers, moved to them, member-abstracted, then equal or inferred and defeq.  Every
-`false` of the twin hangs, so the port answers only `true`.
+Each pair closed over the openers, moved to them, member-abstracted, then equal or inferred and defeq; the
+twin's `false` answers are returned as `0`.
 -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -57,10 +57,10 @@ def tpdBody : ProgHOL 64 := prologue tpdLocals
   (.ite (.cmp .equal (vv tpdV) (.const 0))
   (.seq (.call (some (some (.local, tpdV), none)) ExF.fFvarB [(.const (BitVec.ofNat 64 coreWalkFuel)), vv tpdX])
   (.ite (.cmp .lower (vv tpdPn) (vv tpdV))
-  hang
+  (.return (.const 0))
   (.seq (.call (some (some (.local, tpdV), none)) ExF.fFvarB [(.const (BitVec.ofNat 64 coreWalkFuel)), vv tpdY])
   (.ite (.cmp .lower (vv tpdPn) (vv tpdV))
-  hang
+  (.return (.const 0))
   (.seq (.call (some (some (.local, tpdXc), none)) fTcp [vv tpdX, vv tpdP])
   (.seq (.call (some (some (.local, tpdXa), none)) fTa [vv tpdXc, vv tpdMs, vv tpdUs, vv tpdHb])
   (.seq (.call (some (some (.local, tpdYc), none)) fTcp [vv tpdY, vv tpdP])
@@ -71,10 +71,10 @@ def tpdBody : ProgHOL 64 := prologue tpdLocals
   (.seq (.call (some (some (.local, tpdT), none)) fI [(.const (BitVec.ofNat 64 checkFuel)), vv tpdD, vv tpdYa])
   (.seq (.call (some (some (.local, tpdT), none)) fD [(.const (BitVec.ofNat 64 checkFuel)), vv tpdD, vv tpdXa, vv tpdYa])
   (.ite (.cmp .equal (vv tpdT) (.const 0))
-  hang
+  (.return (.const 0))
   tpdRec)))))))))))))
-  hang))
-  hang))))
+  (.return (.const 0))))
+  (.return (.const 0))))))
   (.return (.const 1)))
 
 structure TPDCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
@@ -98,7 +98,7 @@ theorem tpd_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C tpdLocals tpdParams vals (by decide) (by decide)
 
 set_option maxHeartbeats 16000000 in
-/-- **`targetParamsDefEq`** from pair `i` on (only `true` returns). -/
+/-- **`targetParamsDefEq`** from pair `i` on. -/
 theorem tpd_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hs : C.side = false) (hc : TPDCodes mode C) (d : Nat) (hd : d < 2 ^ 63) (ms : List MemberShape) (om : Nat)
     (tus : LsIdx) (holes : List EIdx) (ohb : Nat)
@@ -154,8 +154,10 @@ theorem tpd_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     by_cases hb0 : b1 = 0
     swap
     · have hw0 : natW b1 ≠ 0#64 := by intro e; have := congrArg BitVec.toNat e; simp [natW] at this; omega
-      exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hw0)
-        (fun h => absurd rfl h) (fun _ => specR_hangI)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hw0)
+        (fun h => absurd rfl h) (fun _ => ?_)
+      simp only [show (b1 != 0) = true by simpa using hb0, ↓reduceIte, pure_bind, Bool.not_false]
+      exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     subst hb0
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, natW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
@@ -171,8 +173,10 @@ theorem tpd_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     by_cases hb0 : b2 = 0
     swap
     · have hw0 : natW b2 ≠ 0#64 := by intro e; have := congrArg BitVec.toNat e; simp [natW] at this; omega
-      exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hw0)
-        (fun h => absurd rfl h) (fun _ => specR_hangI)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hw0)
+        (fun h => absurd rfl h) (fun _ => ?_)
+      simp only [show (b2 != 0) = true by simpa using hb0, ↓reduceIte, pure_bind, Bool.not_false]
+      exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     subst hb0
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, natW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
@@ -188,8 +192,10 @@ theorem tpd_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hlwa := ConPanqueque.T.Decl.nd_lt_iff pfvs.length fa (by omega) (by omega)
     by_cases hlea : fa ≤ pfvs.length
     swap
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv, natW,
-          Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlwa.mpr (by omega)]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv, natW,
+          Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlwa.mpr (by omega)]) (fun _ => ?_) (fun h => absurd h (by decide))
+      simp only [gt_iff_lt, show pfvs.length < fa by omega, decide_true, ↓reduceIte, pure_bind, Bool.not_false]
+      exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv, natW,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega) (fun h => absurd rfl h) (fun _ => ?_)
     have hgt : ¬ (fa > pfvs.length) := by omega
@@ -205,8 +211,10 @@ theorem tpd_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hlwb := ConPanqueque.T.Decl.nd_lt_iff pfvs.length fb (by omega) (by omega)
     by_cases hleb : fb ≤ pfvs.length
     swap
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv, natW,
-          Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlwb.mpr (by omega)]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv, natW,
+          Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlwb.mpr (by omega)]) (fun _ => ?_) (fun h => absurd h (by decide))
+      simp only [pure_bind, hleb, decide_false, Bool.not_false, ↓reduceIte]
+      exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv, natW,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [pure_bind, decide_eq_true_eq, hleb, Bool.not_true, Bool.false_eq_true, ite_false, bind_assoc]
@@ -308,8 +316,12 @@ theorem tpd_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (Comp.defeqTop ra mode (ctxOK_H hok H7) hk7 (allCodes_H hc.ac H7) hs _ d hd ytpdXa ytpdYa)
       (fun b s8 H8 hp8 _ => ?_)
     cases b
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI)
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
         (fun h => absurd h (by decide))
+      simp only [Bool.false_eq_true, ↓reduceIte]
+      exact specR_returnI _ 0 rfl (fun t ht => ⟨H8, (hpH1 : H <+: H1).trans ((hpH2 : H1 <+: H2).trans
+        ((hpH3 : H2 <+: H3).trans ((hpH4 : H3 <+: H4).trans ((hp6 : H4 <+: H6).trans ((hp7 : H6 <+: H7).trans hp8))))),
+        rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     simp only [↓reduceIte]
     exact hrec H8 _ _ ((hp6 : H4 <+: H6).trans ((hp7 : H6 <+: H7).trans hp8)) (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv]) (by simp +decide [sev, Env.get_cons, Env.get, tpdParams, ctxEnv])
@@ -458,7 +470,7 @@ theorem thf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
 
 end
 
-/-! ## `targetClassMatch` (only `true` returns) -/
+/-! ## `targetClassMatch` -/
 
 def tccU := ofString "tcc_u"
 def tccL := ofString "tcc_l"
@@ -481,7 +493,7 @@ def fTcc := ofString "targetClassMatch"
 def tccParams : List MlS := [tccU, tccL, tccLp, tccMs, tccP, tccPn, tccA, tccB, tccN]
 def tccLocals : List MlS := [tccO, tccUs, tccX, tccNb, tccR, tccK, tccHb]
 
-/-- The levels compared (else hang), the block's levels, every member's hole into a fresh block, then the
+/-- The levels compared (else `0`), the block's levels, every member's hole into a fresh block, then the
 parameters pairwise (`tpd`) at depth `pn + k`. -/
 def tccBody (C : Ctx) : ProgHOL 64 := prologue tccLocals
   (.seq (.call (some (some (.local, tccO), none)) LLeq.fLsGo [vv tccU, vv tccL, .const 0])
@@ -498,7 +510,7 @@ def tccBody (C : Ctx) : ProgHOL 64 := prologue tccLocals
             .op .add [vv tccPn, vv tccK]])
         (.return (vv tccR)))
       hang)))))))
-    hang))
+    (.return (.const 0))))
 
 structure TCCCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   ls : Comp.LsCodes C
@@ -518,7 +530,7 @@ theorem tcc_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C tccLocals tccParams vals (by decide) (by decide)
 
 set_option maxHeartbeats 16000000 in
-/-- **`targetClassMatch`** at the block's formers (only `true` returns). -/
+/-- **`targetClassMatch`** at the block's formers. -/
 theorem tcc_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hs : C.side = false) (hc : TCCCodes mode C) (p : BlockShape) (fts : List EIdx)
     (hfts : fts = p.formers.map (·.type)) (pfvs ds eds : List EIdx) (us lvls : LsIdx) (olp om pp pa pb : Nat)
@@ -546,8 +558,12 @@ theorem tcc_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (fun o w s1 H1 hp1 ⟨eH, hw⟩ => ?_)
   subst hw; subst H1
   rcases o with _ | ⟨_ | _⟩
-  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => specR_hangI)
-  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => specR_hangI)
+  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => specR_returnI _ 0 rfl (fun t ht => ⟨H0, List.prefix_refl _, rfl,
+        sr_of_eq ht.sr rfl rfl rfl rfl⟩))
+  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => specR_returnI _ 0 rfl (fun t ht => ⟨H0, List.prefix_refl _, rfl,
+        sr_of_eq ht.sr rfl rfl rfl rfl⟩))
   refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
   simp only
   refine specR_callNIH (C := ctxH C H0) tccUs fParamLevels plParams [vv tccLp] (plBody C) [cellA C olp]

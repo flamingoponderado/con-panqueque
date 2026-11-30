@@ -404,6 +404,7 @@ theorem classesCtors_len_eq {mode : ConLeche.CheckMode} {fe : IFEnv} {p : BlockS
 def gaSh := ofString "ga_sh"
 def gaPm := ofString "ga_pm"
 def gaOt := ofString "ga_ot"
+def gaNf := ofString "ga_nf"
 def gaNt := ofString "ga_nt"
 def gaOlp := ofString "ga_olp"
 def gaPp := ofString "ga_pp"
@@ -437,7 +438,7 @@ def fGa := ofString "genRecCheck"
 
 def gaParams : List MlS := [gaSh, gaPm, gaOt, gaNt, gaOlp, gaPp, gaNpp, gaOsl, gaNsl, gaOm, gaNc, gaOms, gaNcl, gaOrc, gaNb]
 def gaLocals : List MlS := [gaX, gaLg, gaRsrt, gaNp, gaNk, gaMc, gaEl, gaEv, gaRs, gaK, gaOrl, gaNrl, gaCss, gaSum,
-  gaFts, gaAo, gaNb2]
+  gaFts, gaAo, gaNb2, gaNf]
 
 def gaBody (C : Ctx) : ProgHOL 64 := prologue gaLocals
   (.seq (.call (some (some (.local, gaX), none)) fTrk [vv gaSh])
@@ -450,10 +451,10 @@ def gaBody (C : Ctx) : ProgHOL 64 := prologue gaLocals
   (.seq (.call (some (some (.local, gaAo), none)) fAno [vv gaOms, .const 0, vv gaNcl])
   (.seq (.assign .local gaNb2 (.op .or [vv gaNb, vv gaAo]))
   (.seq (.call (some (some (.local, gaX), none)) fLgd [vv gaLg, vv gaRsrt, vv gaNc, vv gaK, vv gaNb2])
-  (.seq (.call (some (some (.local, gaX), none)) fCns [vv gaOms, .const 0, vv gaNcl, vv gaOt, vv gaNt, vv gaOlp, vv gaOm, vv gaPp, vv gaNpp])
+  (.seq (.call (some (some (.local, gaNf), none)) fCns [vv gaOms, .const 0, vv gaNcl, vv gaOt, vv gaNt, vv gaOlp, vv gaOm, vv gaPp, vv gaNpp])
   (.seq (.assign .local gaNp (.load .one (.op .add [vv gaSh, .const 16])))
   (.seq (.assign .local gaNk (.op .add [vv gaNp, vv gaK]))
-  (.seq (.call (some (some (.local, gaCss), none)) fCcs [vv gaOms, .const 0, vv gaNcl, vv gaOt, vv gaNt, vv gaOsl, vv gaNsl,
+  (.seq (.call (some (some (.local, gaCss), none)) fCcs [vv gaOms, .const 0, vv gaNcl, vv gaNf, vv gaNcl, vv gaOsl, vv gaNsl,
       vv gaNk, vv gaOm, vv gaOlp, .const 0, vv gaPp, vv gaNpp, .const 0])
   (.seq (.call (some (some (.local, gaSum), none)) fSll [vv gaCss, .const 0, vv gaNcl, .const 0])
   (.seq (.call (some (some (.local, gaMc), none)) fCmc [vv gaOsl, .const 0, vv gaNsl])
@@ -618,42 +619,50 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
   have hp3' : H2 <+: H3 := hp3
   have hpC3 : C.H <+: H3 := hpC2.trans hp3'
   have hcnsC : CNSCodes mode C := hc.cns
-  refine specR_callNIH (C := ctxH C H3) gaX fCns cnsParams
+  refine specR_callNIH (C := ctxH C H3) gaNf fCns cnsParams
     [vv gaOms, .const 0, vv gaNcl, vv gaOt, vv gaNt, vv gaOlp, vv gaOm, vv gaPp, vv gaNpp]
-    cnsBody [cellA C oms, BitVec.ofNat 64 0, BitVec.ofNat 64 cls.length, cellA C ot, BitVec.ofNat 64 tbl.length,
+    (cnsBody C) [cellA C oms, BitVec.ofNat 64 0, BitVec.ofNat 64 cls.length, cellA C ot, BitVec.ofNat 64 tbl.length,
       cellA C olp, cellA C om, cellA C pp, BitVec.ofNat 64 params.length] (by decide) rfl (by decide) hcnsC.self
     ⟨by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], rfl,
       by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv],
       by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv],
       by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv],
       by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], trivial⟩
-    (fun r w s' st => classesNfs mode C.fe p (p.formers.map (·.type)) tbl (cls.drop 0) s3 = .ok (r, s') ∧
-      r = (cls.drop 0).map (fun m => { m with nfs := tbl.filter (fun e => m.ctors.any (·.1.name == e.ctor)) }) ∧
-      Decl.PostU (ctxH C H3) () w s' st)
-    (fun r _ s' _ => classesNfs mode C.fe p (p.formers.map (·.type)) tbl cls s3 = .ok (r, s') ∧
-      r = cls.map (fun m => { m with nfs := tbl.filter (fun e => m.ctors.any (·.1.name == e.ctor)) }))
-    (fun r w s' st ⟨hrr, hr, H', hp', hsr⟩ => ⟨H', hp', ⟨by simpa using hrr, by simpa using hr⟩, hsr⟩)
-    (fun u hu _ hlk => specR_run <| Knot.specR_of_pre u (pre_of_lookups hu cnsParams _ rfl hlk)
-      (cns_spec mode ra C hok hs hcnsC p (p.formers.map (·.type)) rfl params cls tbl oms olp om pp ot
+    (fun r w s' st => classesNfs mode C.fe p (p.formers.map (·.type)) tbl cls s3 = .ok (r, s') ∧
+      PostCns (ctxH C H3) cls r w s' st)
+    (fun r w s' H' => classesNfs mode C.fe p (p.formers.map (·.type)) tbl cls s3 = .ok (r, s') ∧
+      ∃ o, w = cellA C o ∧ r.length = cls.length ∧
+        (∀ j (h1 : j < r.length) (h2 : j < cls.length), r[j] = { cls[j] with nfs := r[j].nfs }) ∧
+        PRep C H' o (fun H o es => PRep C H o (fun H o nf => NfRep C H o nf) es) (r.map (·.nfs)))
+    (fun r w s' st ⟨hrr, H', o, hp', hw, hl, hag, hb, hsr⟩ => ⟨H', hp', ⟨hrr, o, hw, hl, hag, by exact hb⟩, hsr⟩)
+    (fun u hu _ hlk => specR_run <| Knot.specR_of_pre u (pre_of_lookups hu cnsParams _ rfl hlk) (by
+      have h := cns_spec (σ := σ) mode ra C hok hs hcnsC p (p.formers.map (·.type)) rfl params cls tbl oms olp om pp ot
         (by omega) hml hppl htl hel hclsl hmsb
-        C.H (List.prefix_refl _) hT hlp hM hpf htb cls.length 0 H3 s3 (by simp) (by simp) hpC3))
-    (fun es w s4 H4 hp4 ⟨htmnr, hes⟩ => ?_)
-  subst es
-  generalize hms2 : cls.map (fun m => { m with nfs := tbl.filter (fun e => m.ctors.any (·.1.name == e.ctor)) }) = ms2
-    at htmnr
+        C.H (List.prefix_refl _) hT hlp hM hpf htb cls.length 0 H3 s3 (by simp) (by simp) hpC3
+      rw [List.drop_zero] at h
+      exact h))
+    (fun ms2 w s4 H4 hp4 ⟨htmnr, onf, hw, hms2l, hag, hnfb⟩ => ?_)
+  subst hw
   have hT2 : TMBlkR C C.H oms ms2 := by
-    rw [← hms2]; exact tmBlkR_nfs (fun m => tbl.filter (fun e => m.ctors.any (·.1.name == e.ctor))) (tmBlkR_of_tmBlk hT)
-  have hms2l : ms2.length = cls.length := by rw [← hms2]; simp
+    obtain ⟨ps, hl, hb, hr⟩ := tmBlkR_of_tmBlk hT
+    refine ⟨ps, by omega, hb, fun k hk => ?_⟩
+    obtain ⟨op, h1, h2⟩ := hr k (by omega)
+    refine ⟨op, h1, ?_⟩
+    rw [hag k hk (by omega)]; exact h2
   have hmem2 : ∀ m ∈ ms2, True ∧ m.pfvs = params ∧ (m.ctors.length < 2 ^ 58 ∧ m.ds.length < 2 ^ 58) ∧
-      (∀ c ∈ m.ctors, c.2 < 2 ^ 56) ∧
-      (∀ c ∈ m.ctors, m.nfs.filter (·.ctor == c.1.name) = tbl.filter (·.ctor == c.1.name)) := by
+      (∀ c ∈ m.ctors, c.2 < 2 ^ 56) := by
     intro m hm
-    rw [← hms2] at hm
-    obtain ⟨m0, hm0, rfl⟩ := List.mem_map.mp hm
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm
+    have hi' : i < cls.length := by omega
+    rw [hag i hi hi']
     obtain ⟨ps, hpsl, -, hpsr⟩ := hT
-    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm0
-    obtain ⟨-, -, -, hpf0, -⟩ := hpsr i hi
-    exact ⟨trivial, hpf0, hmsb cls[i] hm0, hnfc cls[i] hm0, fun c hc => nfs_filter_ctor tbl _ c hc⟩
+    obtain ⟨-, -, -, hpf0, -⟩ := hpsr i hi'
+    exact ⟨trivial, hpf0, hmsb cls[i] (List.getElem_mem hi'), hnfc cls[i] (List.getElem_mem hi')⟩
+  have hnfl : ∀ t ∈ ms2.map (·.nfs), t.length < 2 ^ 58 := by
+    intro t ht
+    obtain ⟨m, hm, rfl⟩ := List.mem_map.mp ht
+    have := classesNfs_len mode C.fe p (p.formers.map (·.type)) tbl cls s3 ms2 s4 htmnr m hm
+    omega
   have hp4' : H3 <+: H4 := hp4
   have hpC4 : C.H <+: H4 := hpC3.trans hp4'
   refine UD.specR_heapLoadI' (C := ctxH C H4) gaNp _ (osh + 2) _ (get_prefix hnPw hpC4) (by decide)
@@ -661,23 +670,27 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
   refine specR_assignI gaNk _ (BitVec.ofNat 64 (p.nP + p.k)) (by decide)
     (by simp +decide [sev, Env.get_cons]; rw [BitVec.ofNat_add]; rfl) ?_
   refine specR_callNIH (C := ctxH C H4) gaCss fCcs ccsParams
-    [vv gaOms, .const 0, vv gaNcl, vv gaOt, vv gaNt, vv gaOsl, vv gaNsl, vv gaNk, vv gaOm, vv gaOlp, .const 0, vv gaPp,
+    [vv gaOms, .const 0, vv gaNcl, vv gaNf, vv gaNcl, vv gaOsl, vv gaNsl, vv gaNk, vv gaOm, vv gaOlp, .const 0, vv gaPp,
       vv gaNpp, .const 0] (ccsBody C)
-    [cellA C oms, BitVec.ofNat 64 0, BitVec.ofNat 64 ms2.length, cellA C ot, BitVec.ofNat 64 tbl.length, cellA C osl,
+    [cellA C oms, BitVec.ofNat 64 0, BitVec.ofNat 64 ms2.length, cellA C onf, BitVec.ofNat 64 (ms2.map (·.nfs)).length, cellA C osl,
       BitVec.ofNat 64 rd.slots.length, BitVec.ofNat 64 (p.nP + p.k), cellA C om, cellA C olp, 0,
       cellA C pp, BitVec.ofNat 64 params.length, 0] (by decide) rfl (by decide) hc.ccs.self
-    ⟨by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv, hms2l], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], rfl, trivial⟩
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv, hms2l], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv, hms2l], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], rfl, trivial⟩
     (fun a w s' st => classesCtors mode C.fe p (p.formers.map (·.type)) rd ms2 0 (ms2.drop 0) s4 = .ok (a, s') ∧
       PostCCss (ctxH C H4) a w s' st)
     (fun xss w s' H' => classesCtors mode C.fe p (p.formers.map (·.type)) rd ms2 0 (ms2.drop 0) s4 = .ok (xss, s') ∧
       ∃ o, w = cellA C o ∧ PRep C H' o (fun H o xs => PRep C H o (fun H o cc => CCRep C H o cc) xs) xss)
     (fun a w s' st ⟨hrun, H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨hrun, o, hw, hr⟩, hsr⟩)
-    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu ccsParams _ rfl hlk)
-      (ccs_spec mode ra C hok hs hc.ccs p (p.formers.map (·.type)) rfl hml 0 0
-        rd ms2 oms hT2 params (fun m hm => (hmem2 m hm).2.1) (by omega)
-        (fun m hm => (hmem2 m hm).2.2.1) (fun m hm => (hmem2 m hm).2.2.2.1)
-        om hM ot osl tbl htl htb (fun m hm => (hmem2 m hm).2.2.2.2) (by omega) hcb hsb hnk
-        olp pp (by omega) hppl hlp hpf ms2.length 0 H4 s4 (by simp) (by simp) hpC4)))
+    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu ccsParams _ rfl hlk) (by
+      have h := ccs_spec (σ := σ) mode ra (ctxH C H4) (ctxOK_H hok H4) hs (by ctx_tr hc.ccs) p
+        (p.formers.map (·.type)) rfl hml 0 0
+        rd ms2 oms (tmBlkR_mono hpC4 hT2) params (fun m hm => (hmem2 m hm).2.1) (by omega)
+        (fun m hm => (hmem2 m hm).2.2.1) (fun m hm => (hmem2 m hm).2.2.2)
+        om (ptrsRep_mono hpC4 (fun _ _ h => memberRep_mono hpC4 h) hM) onf osl (ms2.map (·.nfs)) (by simp) hnfl (by exact hnfb)
+        (fun j hj hj' c hc => by simp) (by omega) hcb (slotBlk_mono hpC4 hsb) hnk
+        olp pp (by omega) hppl (eblk_mono hlp hpC4) (blkAt_mono hpf hpC4) ms2.length 0 H4 s4 (by simp) (by simp)
+        (List.prefix_refl _)
+      exact h)))
     (fun xss w s5 H5 hp5 ⟨hrunS, ocss, hw, hcss⟩ => ?_)
   subst hw
   rw [List.drop_zero] at hrunS
@@ -689,7 +702,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     obtain ⟨m, hm, hl, hn⟩ := hxprops xs hx
     refine ⟨by rw [hl]; exact (hmem2 m hm).2.2.1.1, fun x hx' => ?_⟩
     obtain ⟨ct, hct, he⟩ := hn x hx'
-    rw [he]; exact (hmem2 m hm).2.2.2.1 ct hct
+    rw [he]; exact (hmem2 m hm).2.2.2 ct hct
   have hxssl : xss.length = ms2.length := by
     obtain ⟨os, hosl, -, -⟩ := hcss
     have := classesCtors_len_eq hrunS

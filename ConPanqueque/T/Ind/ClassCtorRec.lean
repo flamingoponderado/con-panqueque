@@ -1317,11 +1317,14 @@ def ccsOd := ofString "ccs_od"
 def ccsNd := ofString "ccs_nd"
 def ccsNpc := ofString "ccs_npc"
 def ccsX := ofString "ccs_x"
+def ccsTi := ofString "ccs_ti"
+def ccsTn := ofString "ccs_tn"
 def fCcs := ofString "classesCtors"
 
 def ccsParams : List MlS := [ccsMs, ccsI, ccsK, ccsTb, ccsTk, ccsSl, ccsSk, ccsNk, ccsOm, ccsOlp, ccsTy0, ccsPp, ccsPn,
   ccsNm]
-def ccsLocals : List MlS := gaaLocals ++ [ccsQ, ccsOc, ccsNc, ccsOa, ccsInd, ccsLv, ccsOd, ccsNd, ccsNpc, ccsX]
+def ccsLocals : List MlS := gaaLocals ++ [ccsQ, ccsOc, ccsNc, ccsOa, ccsInd, ccsLv, ccsOd, ccsNd, ccsNpc, ccsX, ccsTi,
+  ccsTn]
 
 def ccsBody (C : Ctx) : ProgHOL 64 := prologue ccsLocals
   (.ite (.cmp .lower (vv ccsI) (vv ccsK))
@@ -1334,13 +1337,15 @@ def ccsBody (C : Ctx) : ProgHOL 64 := prologue ccsLocals
     (.seq (.assign .local ccsOd (.load .one (.op .add [vv ccsOa, .const 16])))
     (.seq (.assign .local ccsNd (.load .one (vv ccsOd)))
     (.seq (.assign .local ccsNpc (.load .one (.op .add [vv ccsOa, .const 24])))
+    (.seq (.assign .local ccsTi (.load .one (.op .add [vv ccsTb, .op .add [.panop .mul [vv ccsI, .const 8], .const 8]])))
+    (.seq (.assign .local ccsTn (.load .one (vv ccsTi)))
     (.seq (.call (some (some (.local, ccsX), none)) fCcl
-        [vv ccsOc, .const 0, vv ccsNc, vv ccsTb, vv ccsTk, vv ccsSl, vv ccsSk, vv ccsNk, vv ccsOm, vv ccsOd, vv ccsNd,
+        [vv ccsOc, .const 0, vv ccsNc, vv ccsTi, vv ccsTn, vv ccsSl, vv ccsSk, vv ccsNk, vv ccsOm, vv ccsOd, vv ccsNd,
           vv ccsInd, vv ccsNpc, vv ccsLv, vv ccsOlp, vv ccsTy0, vv ccsPp, vv ccsPn, vv ccsNm, vv ccsI, vv ccsMs, vv ccsK])
     (.seq (.call (some (some (.local, ExS.lY), none)) fCcs
         [vv ccsMs, .op .add [vv ccsI, .const 1], vv ccsK, vv ccsTb, vv ccsTk, vv ccsSl, vv ccsSk, vv ccsNk, vv ccsOm,
           vv ccsOlp, vv ccsTy0, vv ccsPp, vv ccsPn, vv ccsNm])
-      (prependP C ccsX))))))))))))
+      (prependP C ccsX))))))))))))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
 structure CCSCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
@@ -1372,15 +1377,17 @@ theorem ccs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (hpfv : ∀ m ∈ ms, m.pfvs = pfvs) (hmsl : ms.length < 2 ^ 58)
     (hmsb : ∀ m ∈ ms, m.ctors.length < 2 ^ 58 ∧ m.ds.length < 2 ^ 58) (hnf : ∀ m ∈ ms, ∀ c ∈ m.ctors, c.2 < 2 ^ 56)
     (om : Nat) (hM : PtrsRep C C.H om (MemberRep C C.H) p.members)
-    (ot osl : Nat) (tbl : List NestCtorNf) (htl : tbl.length < 2 ^ 58)
-    (htb : PRep C C.H ot (fun H o nf => NfRep C H o nf) tbl)
-    (hnfs : ∀ m ∈ ms, ∀ c ∈ m.ctors, m.nfs.filter (·.ctor == c.1.name) = tbl.filter (·.ctor == c.1.name))
+    (ot osl : Nat) (tbls : List (List NestCtorNf)) (htsl : tbls.length = ms.length)
+    (htl : ∀ t ∈ tbls, t.length < 2 ^ 58)
+    (htb : PRep C C.H ot (fun H o t => PRep C H o (fun H o nf => NfRep C H o nf) t) tbls)
+    (hnfs : ∀ j (hj : j < ms.length) (hj' : j < tbls.length), ∀ c ∈ ms[j].ctors,
+      ms[j].nfs.filter (·.ctor == c.1.name) = tbls[j].filter (·.ctor == c.1.name))
     (hsl : rd.slots.length < 2 ^ 58) (hcb : ∀ sl ∈ rd.slots, ∀ c C' ihs, sl = .minor c C' ihs → c < 2 ^ 63 ∧ ihs.length < 2 ^ 63)
     (hsb : SlotBlk C C.H osl rd.slots) (hnk : p.nP + p.k < 2 ^ 56) (olp pp : Nat) (hlpl : p.lps.length < 2 ^ 59)
     (hpl : pfvs.length < 2 ^ 58) (hlp : EBlk C.H olp (p.lps.map Enc.idxW)) (hpf : BlkAt C.H pp (pfvs.map Enc.idxW)) :
     ∀ f i (H : List (BitVec 64)) (s : AState), ms.length - i = f → i ≤ ms.length → C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (ccsParams.zip [cellA C oms, BitVec.ofNat 64 i, BitVec.ofNat 64 ms.length,
-        cellA C ot, BitVec.ofNat 64 tbl.length, cellA C osl, BitVec.ofNat 64 rd.slots.length,
+        cellA C ot, BitVec.ofNat 64 tbls.length, cellA C osl, BitVec.ofNat 64 rd.slots.length,
         BitVec.ofNat 64 (p.nP + p.k), cellA C om, cellA C olp, wty, cellA C pp, BitVec.ofNat 64 pfvs.length, wnm]))
         (ccsBody C) s (classesCtors mode C.fe p fts rd ms i (ms.drop i)) (PostCCss (ctxH C H)) := by
   have hT0 := hT
@@ -1438,13 +1445,26 @@ theorem ccs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (by simp +decide [sev, Env.get_cons]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) ccsNpc _ (oa + 3) _ (get_prefix hnpcE.1 hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oa 3) ?_
+    obtain ⟨ots, hotsl, hotsb, hotsr⟩ := htb
+    have hit : i < tbls.length := by omega
+    have hito : i < ots.length := by omega
+    have hti := hotsb.2 i (by simp; omega)
+    simp only [List.getElem_map] at hti
+    have hTi := hotsr i hit hito
+    have htil := hTi.choose_spec.2.1.1
+    simp only [List.length_map] at htil
+    rw [hTi.choose_spec.1] at htil
+    refine UD.specR_heapLoadI' (C := ctxH C H) ccsTi _ (ot + 1 + i) _ (get_prefix hti hp) (by decide)
+      (by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv]; exact cellA_mulIdx C ot i (by omega)) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H) ccsTn (vv ccsTi) ots[i] _ (get_prefix htil hp) (by decide)
+      (by simp +decide [sev, Env.get_cons]; rfl) ?_
     rw [List.drop_eq_getElem_cons hin]
     simp only [classesCtors, bind_assoc]
     refine specR_callNIH (C := ctxH C H) ccsX fCcl cclParams
-      [vv ccsOc, .const 0, vv ccsNc, vv ccsTb, vv ccsTk, vv ccsSl, vv ccsSk, vv ccsNk, vv ccsOm, vv ccsOd, vv ccsNd,
+      [vv ccsOc, .const 0, vv ccsNc, vv ccsTi, vv ccsTn, vv ccsSl, vv ccsSk, vv ccsNk, vv ccsOm, vv ccsOd, vv ccsNd,
         vv ccsInd, vv ccsNpc, vv ccsLv, vv ccsOlp, vv ccsTy0, vv ccsPp, vv ccsPn, vv ccsNm, vv ccsI, vv ccsMs, vv ccsK]
       (cclBody C)
-      [cellA C oc, BitVec.ofNat 64 0, BitVec.ofNat 64 ms[i].ctors.length, cellA C ot, BitVec.ofNat 64 tbl.length,
+      [cellA C oc, BitVec.ofNat 64 0, BitVec.ofNat 64 ms[i].ctors.length, cellA C ots[i], BitVec.ofNat 64 tbls[i].length,
         cellA C osl, BitVec.ofNat 64 rd.slots.length, BitVec.ofNat 64 (p.nP + p.k), cellA C om, cellA C od,
         BitVec.ofNat 64 ms[i].ds.length, Enc.idxW ms[i].ind, BitVec.ofNat 64 ms[i].nPc, Enc.idxW ms[i].lvls, cellA C olp,
         wty, cellA C pp, BitVec.ofNat 64 pfvs.length, wnm, BitVec.ofNat 64 i, cellA C oms, BitVec.ofNat 64 ms.length]
@@ -1460,7 +1480,8 @@ theorem ccs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cclParams _ rfl hlk)
         (by have h := ccl_spec (σ := σ) mode ra C hok hs hc.ccl p fts hfts hml wty wnm rd ms i (by omega) ms[i]
               (List.getElem?_eq_getElem hin) oms hT (fun m' hm' => (hpfv m' hm').trans hpfc.symm) hmsl om hM
-              ms[i].ctors oc hcr hmb.1 (hnf ms[i] hmi) ot osl od tbl htl htb (hnfs ms[i] hmi) hsl hcb hsb hmb.2 hdb hnk
+              ms[i].ctors oc hcr hmb.1 (hnf ms[i] hmi) ots[i] osl od tbls[i] (htl _ (List.getElem_mem hit)) hTi
+              (hnfs i hin hit) hsl hcb hsb hmb.2 hdb hnk
               olp pp hlpl (by rw [hpfc]; exact hpl) hlp (by rw [hpfc]; exact hpf) hnpcE.2 ms[i].ctors.length 0 H s
               (by omega) (by omega) hp
             simp only [List.drop_zero] at h; rw [hpfc] at h; exact h))
@@ -1470,7 +1491,7 @@ theorem ccs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine specR_callNIH (C := ctxH C H1) ExS.lY fCcs ccsParams
       [vv ccsMs, .op .add [vv ccsI, .const 1], vv ccsK, vv ccsTb, vv ccsTk, vv ccsSl, vv ccsSk, vv ccsNk, vv ccsOm,
         vv ccsOlp, vv ccsTy0, vv ccsPp, vv ccsPn, vv ccsNm] (ccsBody C)
-      [cellA C oms, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length, cellA C ot, BitVec.ofNat 64 tbl.length,
+      [cellA C oms, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length, cellA C ot, BitVec.ofNat 64 tbls.length,
         cellA C osl, BitVec.ofNat 64 rd.slots.length, BitVec.ofNat 64 (p.nP + p.k), cellA C om, cellA C olp, wty,
         cellA C pp, BitVec.ofNat 64 pfvs.length, wnm] (by decide) rfl (by decide) hc.self
       ⟨by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv]; exact word_add1_eq i, by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, ccsParams, ctxEnv], trivial⟩
