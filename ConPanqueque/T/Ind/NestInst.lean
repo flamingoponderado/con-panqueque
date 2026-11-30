@@ -394,11 +394,11 @@ theorem nit_none (C : Ctx) (vals : List (BitVec 64)) :
 /-- An instantiation's former: a fresh `[nI, ty]`. -/
 def PostNIT (C : Ctx) (a : Nat × EIdx) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
   ∃ H' o, C.H <+: H' ∧ w = cellA C o ∧ H'[o]? = some (BitVec.ofNat 64 a.1) ∧ H'[o + 1]? = some (Enc.idxW a.2) ∧
-    SR (ctxH C H') s' st
+    a.1 < 2 ^ 62 ∧ SR (ctxH C H') s' st
 
 theorem postNIT_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
     PostNIT C a w s' st → PostNIT C a w s' { st with locals := L } :=
-  fun _ _ _ _ _ ⟨H', o, hp, hw, h1, h2, hs⟩ => ⟨H', o, hp, hw, h1, h2, sr_of_eq hs rfl rfl rfl rfl⟩
+  fun _ _ _ _ _ ⟨H', o, hp, hw, h1, h2, h3, hs⟩ => ⟨H', o, hp, hw, h1, h2, h3, sr_of_eq hs rfl rfl rfl rfl⟩
 
 set_option maxHeartbeats 16000000 in
 /-- **`nestInstType`** (a former stored at a definition halts: the twin reduces it). -/
@@ -662,7 +662,7 @@ theorem nit_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         have hp8' := (hp8 : H6 <+: H8).trans (img2_prefix H8 ws8 (BitVec.ofNat 64 (bs.map Enc.idxW).length) (Enc.idxW x) hws8)
         refine specR_returnI _ (cellA C H8.length) (by simp [sev, Env.get_cons]; rfl) (fun tt htt => ?_)
         exact ⟨_, H8.length, hp03.trans (hp5'.trans (hp6'.trans hp8')), rfl, by simpa using g0, g1,
-          sr_of_eq htt.sr rfl rfl rfl rfl⟩
+          by have h4 : coreWalkFuel = 4000000000 := rfl; omega, sr_of_eq htt.sr rfl rfl rfl rfl⟩
       | _ => revert h2; simp [ENodeView.tagN]
     · have h2 : vw.tagN ≠ 2 := by intro c; simp [c] at hw2
       cases vw with

@@ -752,7 +752,7 @@ theorem ngg_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
         trivial⟩
       (PostNIT (ctxH C H)) (fun a w _ H' => ∃ o, w = cellA C o ∧ H'[o + 1]? = some (Enc.idxW a.2))
-      (fun a w s' st ⟨H', o, hp', hw, _, h2, hsr⟩ => ⟨H', hp', ⟨o, hw, h2⟩, hsr⟩)
+      (fun a w s' st ⟨H', o, hp', hw, _, h2, _, hsr⟩ => ⟨H', hp', ⟨o, hw, h2⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nitParams _ rfl hlk)
         (nit_spec mode ra C hok hc.nit heqS ctx ms om hM hml hnames hnp hi hhi lsrt hSd ⟨mates[i], us, ds⟩ od H
           (hp0.trans h0) (blkAt_mono hds h0) s))

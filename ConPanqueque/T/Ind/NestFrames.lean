@@ -537,6 +537,7 @@ def ncfBody (C : Ctx) : ProgHOL 64 := prologue ncfLocals
   (.seq (.call (some (some (.local, ncfC), none)) fNestContainer [vv ncfN])
   (.ite (.cmp .equal (vv ncfC) (.const 0)) hang
   (.seq (.assign .local ncfNpc (.load .one (vv ncfC)))
+  (.ite (.cmp .notLower (vv ncfNpc) (.const (BitVec.ofNat 64 (2 ^ 56)))) hang
   (.seq (.assign .local ncfLm (.load .one (vv ncfMs)))
   (.seq (.assign .local ncfLp (.load .one (vv ncfPg)))
   (.seq (.assign .local ncfHp (.op .add [.op .add [vv ncfNp, vv ncfLm], vv ncfLp]))
@@ -553,13 +554,14 @@ def ncfBody (C : Ctx) : ProgHOL 64 := prologue ncfLocals
         [vv ncfN, vv ncfUs, vv ncfDs, vv ncfNpc, vv ncfMs, vv ncfNp, vv ncfHp, vv ncfSrt])
     (.seq (.assign .local ncfNI (.load .one (vv ncfNi)))
     (.seq (.assign .local ncfCty (.load .one (.op .add [vv ncfNi, .const 8])))
+    (.ite (.cmp .notLower (vv ncfNI) (.const (BitVec.ofNat 64 (2 ^ 56)))) hang
     (.ite (.cmp .equal (vv ncfLa) (.op .add [vv ncfNpc, vv ncfNI]))
       (.seq (.call (some (some (.local, ncfR), none)) fNck
           ([vv ncfFu, vv ncfKb, vv ncfN, vv ncfUs, vv ncfDs, vv ncfNpc, vv ncfCty, vv ncfPg, vv ncfNs] ++
             cxArgs ncfMs ncfNp ncfLv ncfPp ncfSrt))
         (.return (vv ncfR)))
-      hang)))))))))
-    hang))))))))))
+      hang))))))))))
+    hang)))))))))))
 
 def nckRet (C : Ctx) (n : ExpHOL 64) : ProgHOL 64 :=
   .ite (.cmp .equal (vv nckKb) (.const 0)) (alloc2 C nckR (.const 7) n (.return (vv nckR)))
