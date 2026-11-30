@@ -1091,3 +1091,25 @@ context's levels denote at the floor (`NGood` built at `ctxH C3 H6`, lifted with
 Binary: the same verdicts (186 accepted, 168/329 expected-accepts); the 118 nested blocks now die in `ccm`
 ("classesAtMembers", every class at a member) inside `cbk` instead of in the seeds.  Next: `ccm` over outside
 classes together with step 7 (`kf*`) and step 8 (the generator at outside classes).
+
+### Steps 7–8 progress (deee66c, d07d106, b35c791)
+
+Done (proved, wired, binary unchanged until `ccm` goes):
+- `cfo` (`ClassFormerOut.lean`): an outside class's former type; `cft` calls it (no hang on member word 0).
+- `cco` outside branch: the constructor's stored record found by name, its type/level parameters checked equal to
+  the class's copy (runtime check, so `sr_tyDen`/`sr_lpDen` give the denotations without threading `EnvCV`
+  facts), `instLPFast` at the class's levels.  `ccl`/`ccs` no longer need classes at members.
+- `ano` (`AnyOutside.lean`); `lea`/`lgd` take the nested bit; `ga_spec` is stated over `genRecCheck … nb …`
+  (`genRecCheck_eq` general; `genRecA`/`gaPreL` take `nb`).  `ctb` still passes `0`.
+
+Remaining for nested blocks end to end (in order):
+1. `sqk` (StreamTail): outside major → expected K `false` (no hang); `OutOK` keeps only the constructor bound.
+2. Rule infos at outside majors: a procedure for `auxRuleFire` (`viewLs` of the class's levels into a heap block,
+   `abstractPrefixList rP ds` via `abstractRangeFast`), `generatedRules`/`blockRecInfosTF` no longer pure
+   (`blockRecInfosTF_pure` only at member outputs); the heap rule records carry `.nested lvls pins`.
+3. `sqr`: `generatedFire` + `streamNestedOk`/`streamNestedDom` (`liftLooseBVarsFast`, bvar interning, block
+   compares) before `streamRecCompare`.
+4. `StreamPush`/install (`cbkInst`/`ria`): `blockRecs` with `.nested` fires for `tgt ≥ k`.
+5. `cbk`: drop `ccm`/`kf3`/`rtk` hangs; compute `blockNestedBit` (kinds flat ? some `tgt ≥ k` : true) and pass it
+   to `ctb`/`ga`; the class facts for outside classes' constructors (`hnfc`, `hmsb`, `hclsC`) from the class
+   block itself (constructor counts/fields are stored in the class record) instead of from members.
