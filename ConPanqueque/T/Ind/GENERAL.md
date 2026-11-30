@@ -1027,3 +1027,37 @@ Remaining:
    `{ p₀ with members := ms }` to `checkBlockPass` only (`blockIsRec`/`blockTables` keep `p₀`), so the port needs a fresh
    members block and a fresh shape record for `cps`, `cps_spec`'s `CPSMemberOK` facts for the reduced constants, and
    `cbk_spec`'s later facts restated for the reduced shape.
+
+### Step 5: the mutual group — concrete design (for the next round)
+
+All helpers are proved (`NestKeys`, `NestInst`, `NestGroup`, `FamilyKey`, `ReduceMember`).  New file `NestFrames.lean`
+(imports `NestGroup`, `ClassMajors`-free; above `NestGroup`, below `CheckPos`).
+
+**Data.**  A `NestState` is a fresh 3-word block `[keys, active, nfs]`: `keys`/`active` are `PRep … NKRep`, `nfs` is
+`PRep … NfRep` (the existing `NestCtors` representation).  `prog` is `PRep … HoleRep`.  The context is passed as
+`ms` (members pointer: names and `nIdx`), `nP`, `lvls`, `params` block, `sort`; `hiAt n = nP + ms.length + n`.
+
+**Procedures** (each mirrors the twin function of the same name; every twin `fail` is a hang):
+1. `npF(fu, dep, kb, e, ctx…, prog, ns)` → `[kindW, expr, ns']`: as `npBody` (whnf; `nestOcc` at `hi = hiAt |prog|`;
+   forall arm recursing at `fu-1`), the fvar arm via `holeAt` (root hole `i < hiAt 0` → recursive/reflexive kind,
+   frame hole → `inProgress` = 3; index count compared with `holeAt`'s answer), the const arm: hang when the name is a
+   member (`fMemFindIdx`), else `ncF` at `fu-1` and the kind it answers.
+2. `ncF` (`nestCont`): `nestContainer`; `|args| < nPc` hangs; `anyNestOcc` from `nPc` (`ay` takes a start index);
+   `pinQuot` comparison; `ds` = `blockSlice` (`fTkb`) of the first `nPc`; `closedAll` (`ckl`, hangs on false = the
+   twin's fail); `nestInstType`; `|args| ≠ nPc + nI` hangs; then `nckF`.
+3. `nckF` (`nestContKey`): `keyMem` on `active` (hit hangs); `fvClosedAll ds (hiAt 0)`; closed and `keyMem` on `keys`
+   → answer `.nested (kb ≠ 0)` (kind word 11 / 7) with `ns`; else `ncnF`.
+4. `ncnF` (`nestContNew`): `wp := closed ? [] : prog` (`nestWalkStack`); `nestFrameMates`; `hw := hiAt |wp|`;
+   `nestGrowGroup` from `[(n, cty)]`; new procedure `keysOf(gn, us, ds)` (key records) `cat` `active`; `nfrF`;
+   `nestAcceptGroup` when closed; answer `[kind, [keys, ns.active, ns2.nfs]]`.
+5. `nfrF` (`nestFrame`): `familyKeyChecks`; new `framesOf(gn, gt, us, ds, hi)` (hole records, `nIdx` from
+   `piBindersBlk`'s count); `prog2 := cat prog frames`; `nestGroupCtors`; new `holesOf(gt, hi)` (`internFVarE (hi+i)`);
+   `nctF` non-root at `hi + |grp|` with `names = gn`; answer its state.
+6. `nctF` (`nestCtors`, root and non-root): generalise `NestCtors.nctBody` — names/holes/prog/`us`/`ds` as
+   parameters, the fuel `whnfWalkFuel crest` at the root and the caller's `fu` otherwise, constructors from a
+   `PRep … CtorRec` block (`nestGroupCtors`' output) or the root's `CtorsRep`; `nestCtorNf` at `prog`.
+7. `nfF` (`nestFields`): generalise `NestFields.nfBody` with `prog`/`ns` threading, calling `npF`.
+
+**Proof.**  One induction on `fuel` proving all seven specs at once (at level `k+1`: `npF` uses `ncF` at `k`; then
+`nfF`, `nctF`(non-root), `nfrF`, `ncnF`, `nckF`, `ncF` at `k+1` in that order, inner inductions on `nF`/`cs`); the
+root `nctF` afterwards at any fuel.  Then `CheckPos`/`NestRoot` call `nctF` root instead of the frameless chain.
