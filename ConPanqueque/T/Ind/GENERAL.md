@@ -1143,3 +1143,14 @@ Step 9 plan: `trk` hangs unless records = members and every target < k (`trl`). 
 = records with `tgt < k` against `T_m.rec` (as now, over `own`), `aux` = the rest against `n₀.rec_{i+1}`
 (`i < |aux|`, needs a decimal `Nat.repr` procedure to build the string `rec_<i+1>` and intern it), both as sets
 (`bai` both ways + counts), all names distinct (`ndg`), level parameters/reserved names over every record.
+
+Step 9 done (2fa9f15): `T/Ind/RecAux.lean` — `ran` (intern `.str p "rec_<d>"`, `d < 100` from digits `t`,`u`;
+bytes by `decide` over `d < 100`), `tra` (aux names `n₀.rec_{i+1}` into a block; carries the digits; hangs past
+`rec_99`), `trf` (record names selected by `tgt < k == f`, returns the count).  `trk`: `trl` drops the target
+check; `trkSel` builds own/aux name blocks, `tra` the wanted aux names; checks own count = k, `bai` both ways for
+each kind, `ndg` over all names; `nr < 2^58` guard replaces `nr = k`.  `trkM`/`trk_twin` follow the twin
+(`n₀` = first member's name, loaded as `trkN0`).  Binary: nested fixtures (106) then die in `classRecTyOk` at an
+outside class (member word 0).
+
+Step 10 (uncommitted at time of writing): `cro` compares the record's target with `croTgE = mb - 1 + (mb == 0)·(k+1)`
+(= `member.getD k`); `k` plumbed `ga → gb (gbK) → crs (crsK) → cro (croK)`.

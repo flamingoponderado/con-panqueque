@@ -32,9 +32,10 @@ def crsQ := ofString "crs_q"
 def crsR := ofString "crs_r"
 def crsC := ofString "crs_c"
 def crsX := ofString "crs_x"
+def crsK := ofString "crs_k"
 def fCrs := ofString "classRecTysOk"
 
-def crsParams : List MlS := [crsOr, crsI, crsN, crsOc, crsNS, crsPre, crsPrl, crsNP, crsOms, crsFts, crsOsl]
+def crsParams : List MlS := [crsOr, crsI, crsN, crsOc, crsNS, crsPre, crsPrl, crsNP, crsOms, crsFts, crsOsl, crsK]
 def crsLocals : List MlS := gaaLocals ++ [crsQ, crsR, crsC, crsX]
 
 def crsBody (C : Ctx) : ProgHOL 64 := prologue crsLocals
@@ -44,10 +45,10 @@ def crsBody (C : Ctx) : ProgHOL 64 := prologue crsLocals
     (.seq (.assign .local crsR (.load .one (.op .add [vv crsOr, .op .add [.panop .mul [vv crsI, .const 8], .const 8]])))
     (.seq (.assign .local crsC (.load .one (.op .add [vv crsOc, .op .add [.panop .mul [vv crsI, .const 8], .const 8]])))
     (.seq (.call (some (some (.local, crsX), none)) fCro
-      [vv crsR, vv crsNS, vv crsPre, vv crsPrl, vv crsNP, vv crsOms, vv crsFts, vv crsOsl, vv crsC])
+      [vv crsR, vv crsNS, vv crsPre, vv crsPrl, vv crsNP, vv crsOms, vv crsFts, vv crsOsl, vv crsC, vv crsK])
     (.seq (.call (some (some (.local, ExS.lY), none)) fCrs
       [vv crsOr, .op .add [vv crsI, .const 1], vv crsN, vv crsOc, vv crsNS, vv crsPre, vv crsPrl, vv crsNP, vv crsOms,
-        vv crsFts, vv crsOsl])
+        vv crsFts, vv crsOsl, vv crsK])
     (prependP C crsX)))))
     hang))
     (alloc1 C lW (.const 0) (.return (vv lW))))
@@ -90,7 +91,7 @@ theorem crs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (hprl : g.pre.length < 2 ^ 56) (hpre : BlkAt C.H opre (g.pre.map Enc.idxW))
     (oms fts osl : Nat) (hT : TMBlkR C C.H oms g.cls) (hfts : BlkAt C.H fts (g.formerTys.map Enc.idxW))
     (hsb : SlotBlk C C.H osl g.slots) (hnP : g.nP < 2 ^ 56)
-    (hsll : g.slots.length < 2 ^ 56) (kk : Nat) (rcs : List RecShape) (orl : Nat)
+    (hsll : g.slots.length < 2 ^ 56) (kk : Nat) (hkk : kk < 2 ^ 62) (rcs : List RecShape) (orl : Nat)
     (hR : PtrsRep C C.H orl (RecRep C C.H) rcs) (recCls : List Nat) (orc : Nat)
     (hRC : BlkAt C.H orc (recCls.map (BitVec.ofNat 64))) (hcb : ∀ c ∈ recCls, c < 2 ^ 63)
     (hrl : ∀ rc ∈ rcs, rc.cvR.levelParams.length < 2 ^ 62)
@@ -99,7 +100,7 @@ theorem crs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     ∀ f i (H : List (BitVec 64)) (s : AState), rcs.length - i = f → i ≤ rcs.length → C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (crsParams.zip [cellA C orl, BitVec.ofNat 64 i, BitVec.ofNat 64 rcs.length,
         cellA C orc, BitVec.ofNat 64 (g.nP + g.slots.length), cellA C opre, BitVec.ofNat 64 g.pre.length,
-        BitVec.ofNat 64 g.nP, cellA C oms, cellA C fts, cellA C osl])) (crsBody C) s
+        BitVec.ofNat 64 g.nP, cellA C oms, cellA C fts, cellA C osl, BitVec.ofNat 64 kk])) (crsBody C) s
         (classRecTysOk mode C.fe g kk (rcs.drop i) ((rcs.map (·.cvR)).drop i) (recCls.drop i)) (PostCVGs (ctxH C H)) := by
   intro f
   induction f with
@@ -157,35 +158,37 @@ theorem crs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     obtain ⟨ks, hkl, hks'⟩ := hks _ hmem
     have hcl := hcb _ (List.getElem_mem hic)
     refine specR_callNIH (C := ctxH C H) crsX fCro croParams
-      [vv crsR, vv crsNS, vv crsPre, vv crsPrl, vv crsNP, vv crsOms, vv crsFts, vv crsOsl, vv crsC] (croBody C)
+      [vv crsR, vv crsNS, vv crsPre, vv crsPrl, vv crsNP, vv crsOms, vv crsFts, vv crsOsl, vv crsC, vv crsK] (croBody C)
       [cellA C orr, BitVec.ofNat 64 (g.nP + g.slots.length), cellA C opre, BitVec.ofNat 64 g.pre.length,
-        BitVec.ofNat 64 g.nP, cellA C oms, cellA C fts, cellA C osl, BitVec.ofNat 64 recCls[i]] (by decide) rfl
+        BitVec.ofNat 64 g.nP, cellA C oms, cellA C fts, cellA C osl, BitVec.ofNat 64 recCls[i], BitVec.ofNat 64 kk]
+      (by decide) rfl
       (by decide) hc.cro.self
       ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons], trivial⟩
+        by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], trivial⟩
       (PostCVG (ctxH C H)) (fun cv w _ H' => ∃ o, w = cellA C o ∧ CVRep C H' o cv)
       (fun cv w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu croParams _ rfl hlk)
         (cro_spec mode ra (ctxH C H) (ctxOK_H hok H) hs (by ctx_tr hc.cro) g recCls[i] hcl opre hprl (blkAt_mono hpre hp)
-          oms fts osl (tmBlkR_mono hp hT) (blkAt_mono hfts hp) (slotBlk_mono hp hsb) hnP hsll kk rcs[i] orr
+          oms fts osl (tmBlkR_mono hp hT) (blkAt_mono hfts hp) (slotBlk_mono hp hsb) hnP hsll kk hkk rcs[i] orr
           (recRep_mono hp hrr) (hrl _ hmem) ks hkl hks' s))
       (fun cvG w s1 H1 hp1 ⟨ox, hw, hcvx⟩ => ?_)
     subst hw
     have hp1' : H <+: H1 := hp1
     refine specR_callNIH (C := ctxH C H1) ExS.lY fCrs crsParams
       [vv crsOr, .op .add [vv crsI, .const 1], vv crsN, vv crsOc, vv crsNS, vv crsPre, vv crsPrl, vv crsNP, vv crsOms,
-        vv crsFts, vv crsOsl] (crsBody C)
+        vv crsFts, vv crsOsl, vv crsK] (crsBody C)
       [cellA C orl, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rcs.length, cellA C orc,
         BitVec.ofNat 64 (g.nP + g.slots.length), cellA C opre, BitVec.ofNat 64 g.pre.length, BitVec.ofNat 64 g.nP,
-        cellA C oms, cellA C fts, cellA C osl] (by decide) rfl (by decide) hc.self
+        cellA C oms, cellA C fts, cellA C osl, BitVec.ofNat 64 kk] (by decide) rfl (by decide) hc.self
       ⟨by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv]; exact word_add1_eq i,
         by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, crsParams, ctxEnv], trivial⟩
       (PostCVGs (ctxH C H1))
       (fun cvs w _ H' => ∃ o, w = cellA C o ∧ PRep C H' o (fun H o cv => CVRep C H o cv) cvs)

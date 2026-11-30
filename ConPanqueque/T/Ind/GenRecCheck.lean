@@ -93,9 +93,10 @@ def gbOrl := ofString "gb_orl"
 def gbOrc := ofString "gb_orc"
 def gbNr := ofString "gb_nr"
 def gbCs := ofString "gb_cs"
+def gbK := ofString "gb_k"
 def fGb := ofString "genRecB"
 
-def gbParams : List MlS := [gbOpp, gbOsl, gbNsl, gbNp, gbEl, gbOms, gbCss, gbFts, gbOrl, gbOrc]
+def gbParams : List MlS := [gbOpp, gbOsl, gbNsl, gbNp, gbEl, gbOms, gbCss, gbFts, gbOrl, gbOrc, gbK]
 def gbLocals : List MlS := [gbPr, gbPl, gbN0, gbRs, gbNr, gbCs]
 
 def gbBody : ProgHOL 64 := prologue gbLocals
@@ -106,7 +107,7 @@ def gbBody : ProgHOL 64 := prologue gbLocals
   (.seq (.assign .local gbN0 (.op .add [vv gbNp, vv gbNsl]))
   (.seq (.assign .local gbNr (.load .one (vv gbOrl)))
   (.seq (.call (some (some (.local, gbCs), none)) fCrs
-      [vv gbOrl, .const 0, vv gbNr, vv gbOrc, vv gbN0, vv gbPr, vv gbPl, vv gbNp, vv gbOms, vv gbFts, vv gbOsl])
+      [vv gbOrl, .const 0, vv gbNr, vv gbOrc, vv gbN0, vv gbPr, vv gbPl, vv gbNp, vv gbOms, vv gbFts, vv gbOsl, vv gbK])
   (.seq (.call (some (some (.local, gbRs), none)) fCfk
       [vv gbCs, vv gbOrl, vv gbOrc, vv gbCss, vv gbOms, vv gbPl, vv gbNp, vv gbOpp, vv gbOsl, vv gbPr, vv gbN0])
     (.return (vv gbRs))))))
@@ -157,7 +158,7 @@ set_option maxHeartbeats 64000000 in
 theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hs : C.side = false) (hpl : C.saved = none) (hc : GBCodes mode C)
     (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
-    (p : BlockShape) (hlr : ∀ rc ∈ p.recs, rc.cvR.levelParams.length < 2 ^ 59)
+    (p : BlockShape) (hk62 : p.k < 2 ^ 62) (hlr : ∀ rc ∈ p.recs, rc.cvR.levelParams.length < 2 ^ 59)
     (hks : ∀ rc ∈ p.recs, ∃ ks : List ConLeche.Name, ∃ _ : ks.length = rc.cvR.levelParams.length,
       ∀ j (hj : j < rc.cvR.levelParams.length), denoteN C.St.ns rc.cvR.levelParams[j] = some (ks[j]'(by omega)))
     (g0 : ClassGen)
@@ -174,7 +175,8 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
       classRecTysOk mode C.fe { g0 with pre := pre } p.k p.recs (p.recs.map (·.cvR)) recCls s1 = .ok (cvs, s') →
       ∀ cv ∈ cvs, (denoteE s'.store cv.type).isSome = true) :
     SpecR (σ := σ) (Pre C s (gbParams.zip [cellA C opp, cellA C osl, BitVec.ofNat 64 g0.slots.length,
-        BitVec.ofNat 64 g0.nP, Enc.idxW g0.elim, cellA C oms, cellA C ocss, cellA C fts, cellA C orl, cellA C orc]))
+        BitVec.ofNat 64 g0.nP, Enc.idxW g0.elim, cellA C oms, cellA C ocss, cellA C fts, cellA C orl, cellA C orc,
+        BitVec.ofNat 64 p.k]))
       gbBody s (genRecB mode C.fe p g0 (p.recs.map (·.cvR)) recCls) (PostGRK C) := by
   refine specR_prologue (postGRK_locals C) (gb_none C _) ?_
   unfold genRecB
@@ -216,15 +218,17 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv]; rfl) ?_
   have hok1 := ctxOK_H hok H1
   refine specR_callNIH (C := ctxH C H1) gbCs fCrs crsParams
-    [vv gbOrl, .const 0, vv gbNr, vv gbOrc, vv gbN0, vv gbPr, vv gbPl, vv gbNp, vv gbOms, vv gbFts, vv gbOsl] (crsBody C)
+    [vv gbOrl, .const 0, vv gbNr, vv gbOrc, vv gbN0, vv gbPr, vv gbPl, vv gbNp, vv gbOms, vv gbFts, vv gbOsl, vv gbK]
+    (crsBody C)
     [cellA C orl, BitVec.ofNat 64 0, BitVec.ofNat 64 p.recs.length, cellA C orc,
       BitVec.ofNat 64 (g0.nP + g0.slots.length), cellA C opr, BitVec.ofNat 64 pre.length, BitVec.ofNat 64 g0.nP,
-      cellA C oms, cellA C fts, cellA C osl] (by decide) rfl (by decide) hc.crs.self
+      cellA C oms, cellA C fts, cellA C osl, BitVec.ofNat 64 p.k] (by decide) rfl (by decide) hc.crs.self
     ⟨by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons],
       by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons],
       by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
       by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv],
-      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], trivial⟩
+      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv],
+      by simp +decide [sev, Env.get_cons, Env.get, gbParams, ctxEnv], trivial⟩
     (fun a w s' st => classRecTysOk mode C.fe { g0 with pre := pre } p.k p.recs (p.recs.map (·.cvR)) recCls s1 = .ok (a, s') ∧
       PostCVGs (ctxH C H1) a w s' st)
     (fun cvs w s' H' => classRecTysOk mode C.fe { g0 with pre := pre } p.k p.recs (p.recs.map (·.cvR)) recCls s1 = .ok (cvs, s') ∧
@@ -233,7 +237,7 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu crsParams _ rfl hlk)
       (by
         have h := crs_spec (σ := σ) mode ra (ctxH C H1) hok1 hs (by ctx_tr hc.crs) { g0 with pre := pre } opr hpl56 hpr
-          oms fts osl (tmBlkR_mono hp1' hT) (blkAt_mono hfts hp1') (slotBlk_mono hp1' hsb) hnP hsll p.k p.recs orl
+          oms fts osl (tmBlkR_mono hp1' hT) (blkAt_mono hfts hp1') (slotBlk_mono hp1' hsb) hnP hsll p.k hk62 p.recs orl
           (ptrsRep_mono hp1' (fun _ _ => recRep_mono hp1') hR) recCls orc (blkAt_mono hRC hp1') hrcb
           (fun rc' hm => by have := hlr rc' hm; omega)
           hks

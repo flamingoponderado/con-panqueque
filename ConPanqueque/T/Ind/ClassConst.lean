@@ -74,8 +74,9 @@ def fCro := ofString "classRecTyOk"
 
 def croCl := ofString "cro_cl"
 def croMb := ofString "cro_mb"
+def croK := ofString "cro_k"
 
-def croParams : List MlS := [croRr, croNS, croPre, croPrl, croNP, croOms, croFts, croOsl, croCl]
+def croParams : List MlS := [croRr, croNS, croPre, croPrl, croNP, croOms, croFts, croOsl, croCl, croK]
 def croLocals : List MlS := [croTg, croRp, croMi, croG, croCv, croNm, croLp, croTy0, croQ, croU, croB, croNi, croMb]
 
 /-- The checks after the class's record and the member test. -/
@@ -98,6 +99,10 @@ def croTail (C : Ctx) : ProgHOL 64 :=
   hang))
   hang))
 
+/-- The class's recursor target: its member, or `k` at an outside class (member word 0). -/
+def croTgE : ExpHOL 64 :=
+  .op .add [.op .sub [vv croMb, .const 1], .panop .mul [.cmp .equal (vv croMb) (.const 0), .op .add [vv croK, .const 1]]]
+
 def croBody (C : Ctx) : ProgHOL 64 := prologue croLocals
   (.seq (.assign .local croQ (.load .one (vv croOms)))
   (.ite (.cmp .lower (vv croCl) (vv croQ))
@@ -105,12 +110,10 @@ def croBody (C : Ctx) : ProgHOL 64 := prologue croLocals
   (.seq (.assign .local croNi (.load .one (vv croQ)))
   (.seq (.assign .local croMb (.load .one (.op .add [vv croQ, .const 16])))
   (Ind.guardP croNi 56
-  (.ite (.cmp .equal (vv croMb) (.const 0))
-  hang
   (.seq (.assign .local croTg (.load .one (.op .add [vv croRr, .const 24])))
-  (.ite (.cmp .equal (vv croTg) (.op .sub [vv croMb, .const 1]))
+  (.ite (.cmp .equal (vv croTg) (croTgE))
   (croTail C)
-  hang)))))))
+  hang))))))
   hang))
 
 section
@@ -318,21 +321,22 @@ theorem postCVG_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMap
   fun _ _ _ _ _ ⟨H', o, h1, h2, h3, h4⟩ => ⟨H', o, h1, h2, h3, sr_of_eq h4 rfl rfl rfl rfl⟩
 
 set_option maxHeartbeats 16000000 in
-/-- **`classRecTyOk g k rc rc.cvR cl`**: class `cl`'s record read off the class block (a class past the block, or
-an outside class, hangs). -/
+/-- **`classRecTyOk g k rc rc.cvR cl`**: class `cl`'s record read off the class block (a class past the block
+hangs); the record's target against the class's member, or `k` at an outside class. -/
 theorem cro_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hs : C.side = false) (hc : CROCodes mode C)
     (g : ClassGen) (cl : Nat) (hcl : cl < 2 ^ 63) (opre : Nat)
     (hprl : g.pre.length < 2 ^ 56) (hpre : BlkAt C.H opre (g.pre.map Enc.idxW))
     (oms fts osl : Nat) (hT : Ind.TMBlkR C C.H oms g.cls) (hfts : BlkAt C.H fts (g.formerTys.map Enc.idxW))
     (hsb : Ind.SlotBlk C C.H osl g.slots) (hnP : g.nP < 2 ^ 56)
-    (hsll : g.slots.length < 2 ^ 56) (kk : Nat) (rc : RecShape) (orr : Nat) (hrr : Ind.RecRep C C.H orr rc)
+    (hsll : g.slots.length < 2 ^ 56) (kk : Nat) (hkk : kk < 2 ^ 62) (rc : RecShape) (orr : Nat)
+    (hrr : Ind.RecRep C C.H orr rc)
     (hrl : rc.cvR.levelParams.length < 2 ^ 62) (ks : List ConLeche.Name) (hkl : ks.length = rc.cvR.levelParams.length)
     (hks : ∀ j (hj : j < rc.cvR.levelParams.length), denoteN C.St.ns rc.cvR.levelParams[j] = some (ks[j]'(by omega)))
     (s : AState) :
     SpecR (σ := σ) (Pre C s (croParams.zip [cellA C orr, BitVec.ofNat 64 (g.nP + g.slots.length), cellA C opre,
         BitVec.ofNat 64 g.pre.length, BitVec.ofNat 64 g.nP, cellA C oms, cellA C fts,
-        cellA C osl, BitVec.ofNat 64 cl])) (croBody C) s
+        cellA C osl, BitVec.ofNat 64 cl, BitVec.ofNat 64 kk])) (croBody C) s
       (classRecTyOk mode C.fe g kk rc rc.cvR cl) (PostCVG C) := by
   refine specR_prologue (postCVG_locals _) (cro_none _ _) ?_
   obtain ⟨⟨ocv, hocv, hcv⟩, hrP, hmI, htgE, -, -⟩ := hrr
@@ -371,27 +375,42 @@ theorem cro_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C op 2) ?_
   refine Ind.specR_guardI croNi m.nIdx 56 (by decide) (by simp +decide [Env.get_cons]) (by have := hniE.2; omega)
     (fun hni => ?_)
-  rcases hmem : m.member with _ | t
-  · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Ind.optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun _ => specR_hangI) (fun h => absurd h (by decide))
-  have ht62 := hmb62 t hmem
-  have hne0 : Ind.optNatW (some t) ≠ 0#64 := by
-    simp only [Ind.optNatW]; intro e; have := congrArg BitVec.toNat e; simp at this; omega
-  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne0)
-    (fun h => absurd rfl h) (fun _ => ?_)
-  have hsub : Ind.optNatW (some t) - 1#64 = BitVec.ofNat 64 t := by
-    simp only [Ind.optNatW]; exact ConPanqueque.T.Ex.ofNat_succ_sub_one t
-  simp only [Option.getD_some]
   refine UD.specR_heapLoadI' (C := ctxH C C.H) croTg _ (orr + 3) _ htgE.1 (by decide)
     (by simp +decide [sev, Env.get_cons, Env.get, croParams, ctxEnv]; exact cellA_add_ofNat C orr 3) ?_
-  by_cases htg : rc.tgt = t
+  have hE : ∀ Γ : Env, Γ.get croMb = some (Ind.optNatW m.member) → Γ.get croK = some (BitVec.ofNat 64 kk) →
+      sev Γ croTgE = some (BitVec.ofNat 64 (m.member.getD kk)) := by
+    intro Γ g1 g2
+    simp only [croTgE, sev, sev_vv, g1, g2]
+    rcases hmem : m.member with _ | t
+    · simp [Ind.optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+      apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; omega
+    · have ht62 := hmb62 t hmem
+      have hne0 : BitVec.ofNat 64 (t + 1) ≠ 0#64 := by
+        intro e; have := congrArg BitVec.toNat e; simp at this; omega
+      simp [Ind.optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne0]
+      exact ConPanqueque.T.Ex.ofNat_succ_sub_one t
+  have hgd : m.member.getD kk < 2 ^ 62 := by
+    rcases hmem : m.member with _ | t
+    · simpa using hkk
+    · simpa using hmb62 t hmem
+  by_cases htg : rc.tgt = m.member.getD kk
   swap
-  · have hne : BitVec.ofNat 64 rc.tgt ≠ BitVec.ofNat 64 t := fun e => htg (by
+  · have hne : BitVec.ofNat 64 rc.tgt ≠ BitVec.ofNat 64 (m.member.getD kk) := fun e => htg (by
       have h1 := htgE.2; have h2 := congrArg BitVec.toNat e; simp only [BitVec.toNat_ofNat] at h2
       rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at h2; omega)
-    exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hsub]; exact hne)
+    exact specR_ifI _ 0 (by
+        simp only [sev, sev_vv]
+        rw [hE]
+        · simp +decide [Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne
+        · simp +decide [Env.get_cons]
+        · simp +decide [Env.get_cons, Env.get, croParams, ctxEnv])
       (fun h => absurd rfl h) (fun _ => specR_hangI)
-  refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hsub, htg])
+  refine specR_ifI _ 1 (by
+      simp only [sev, sev_vv]
+      rw [hE]
+      · simp +decide [Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, htg]
+      · simp +decide [Env.get_cons]
+      · simp +decide [Env.get_cons, Env.get, croParams, ctxEnv])
     (fun _ => ?_) (fun h => absurd h (by decide))
   unfold croTail
   refine UD.specR_heapLoadI' (C := ctxH C C.H) croRp _ (orr + 1) _ hrP.1 (by decide)

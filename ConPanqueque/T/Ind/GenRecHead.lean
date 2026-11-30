@@ -464,7 +464,7 @@ def gaBody (C : Ctx) : ProgHOL 64 := prologue gaLocals
   (.seq (.assign .local gaEl (.load .one (.op .add [vv gaSh, .const 24])))
   (.seq (.call (some (some (.local, gaEv), none)) fElv [vv gaLg, vv gaEl])
   (.seq (.call (some (some (.local, gaRs), none)) fGb [vv gaPm, vv gaOsl, vv gaNsl, vv gaNp, vv gaEv, vv gaOms,
-      vv gaCss, vv gaFts, vv gaOrl, vv gaOrc])
+      vv gaCss, vv gaFts, vv gaOrl, vv gaOrc, vv gaK])
   (.return (vv gaRs))))))))
   hang)))))))))))))))))
 
@@ -818,15 +818,15 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     rw [am_bind_run hftrun', am_bind_run helvr]; rfl
   refine specR_congr (m' := _ >>= fun r => pure r) (by rw [bind_pure]) ?_
   refine specR_callNC (C := ctxH C H9) (D := ctxLocals ++ gaLocals) gaRs fGb gbParams
-    [vv gaPm, vv gaOsl, vv gaNsl, vv gaNp, vv gaEv, vv gaOms, vv gaCss, vv gaFts, vv gaOrl, vv gaOrc] gbBody
+    [vv gaPm, vv gaOsl, vv gaNsl, vv gaNp, vv gaEv, vv gaOms, vv gaCss, vv gaFts, vv gaOrl, vv gaOrc, vv gaK] gbBody
     [cellA C opm, cellA C osl, BitVec.ofNat 64 rd.slots.length, BitVec.ofNat 64 p.nP, Enc.idxW elim, cellA C oms,
-      cellA C ocss, cellA C H7.length, cellA C orl, cellA C orc] (by decide) rfl (by decide)
+      cellA C ocss, cellA C H7.length, cellA C orl, cellA C orc, BitVec.ofNat 64 p.k] (by decide) rfl (by decide)
     hc.gb.self
     ⟨by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv],
       by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons],
       by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv],
       by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons]; rfl, by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], trivial⟩
+      by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons]; rfl, trivial⟩
     (PostGRK (ctxH C H9))
     (fun r w s' C' => ∃ EH envM H o, C' = ctxNew (ctxH C H9) r.1 EH envM H ∧ C.EH <+: EH ∧ H9 <+: H ∧
       CtxOK (ctxNew (ctxH C H9) r.1 EH envM H) ∧ TblGate r.1 ∧ FlagsOK r.1 ∧ LitsPinned r.1 C.pins ∧
@@ -834,7 +834,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
       w = cellA C o ∧ PRep C H o (fun H o t => RRRep C H o t) r.2)
     (fun r w s' st ⟨EH, envM, H, o, h1, h2, h3, h4, h5⟩ => ⟨_, ⟨EH, envM, H, o, rfl, h1, h2, h3, h5⟩, h4⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu gbParams _ rfl hlk)
-      (gb_spec mode ra (ctxH C H9) (ctxOK_H hok H9) hs hpl (by ctx_tr hc.gb) hg hF hL p hlr hks
+      (gb_spec mode ra (ctxH C H9) (ctxOK_H hok H9) hs hpl (by ctx_tr hc.gb) hg hF hL p (by unfold BlockShape.k; omega) hlr hks
         ⟨p.nP, params, ms2, fTC, rd.slots, xss, elim, []⟩ opm osl hpml (blkAt_mono hpm hpC9) hsl
         (slotBlk_mono hpC9 hsb) hxb (by show p.nP < _; omega)
         (fun sl h c C' ihs e => (hcb sl h c C' ihs e).1) oms (tmBlkR_mono hpC9 hT2)
