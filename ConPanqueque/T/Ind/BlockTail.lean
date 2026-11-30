@@ -29,15 +29,33 @@ def fCq := ofString "checkBlockTables"
 def cqParams : List MlS := [cqQ]
 def cqLocals : List MlS := [cqN, cqT, cqX]
 
+def cqlQ := ofString "cql_q"
+def cqlI := ofString "cql_i"
+def cqlN := ofString "cql_n"
+def cqlT := ofString "cql_t"
+def cqlX := ofString "cql_x"
+def cqlR := ofString "cql_r"
+def fCql := ofString "checkBlockTablesFrom"
+
+def cqlParams : List MlS := [cqlQ, cqlI, cqlN]
+def cqlLocals : List MlS := [cqlT, cqlX, cqlR]
+
+def cqlBody : ProgHOL 64 := prologue cqlLocals
+  (.ite (.cmp .lower (vv cqlI) (vv cqlN))
+    (.seq (.assign .local cqlT (.load .one (.op .add [vv cqlQ, .op .add [.panop .mul [vv cqlI, .const 8], .const 8]])))
+    (.seq (.call (some (some (.local, cqlX), none)) fCst [vv cqlT])
+    (.seq (.call (some (some (.local, cqlR), none)) fCql [vv cqlQ, .op .add [vv cqlI, .const 1], vv cqlN])
+      (.return (.const 0)))))
+    (.return (.const 0)))
+
 def cqBody : ProgHOL 64 := prologue cqLocals
   (.seq (.assign .local cqN (.load .one (vv cqQ)))
-  (.ite (.cmp .equal (vv cqN) (.const 0)) (.return (.const 0))
-    (.seq (.assign .local cqT (.load .one (.op .add [vv cqQ, .const 8])))
-    (.seq (.call (some (some (.local, cqX), none)) fCst [vv cqT]) (.return (.const 0))))))
+  (.seq (.call (some (some (.local, cqX), none)) fCql [vv cqQ, .const 0, vv cqN]) (.return (.const 0))))
 
 structure CQCodes (C : Ctx) : Prop where
   cst : CSTCodes C
   self : C.code.lookup fCq = some (cqParams.map (fun p => (p, ShapeHOL.one)), cqBody, .one)
+  cql : C.code.lookup fCql = some (cqlParams.map (fun p => (p, ShapeHOL.one)), cqlBody, .one)
 
 /-- `checkBlockTail` after the generated recursor stage. -/
 def tailS (mode : ConLeche.CheckMode) (p : BlockShape) (Q : List IProjTable)
@@ -183,8 +201,71 @@ theorem cq_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ cqLocals → (ctxEnv C ++ cqParams.zip vals).get x = none :=
   Knot.params_none C cqLocals cqParams vals (by decide) (by decide)
 
-/-- **`checkBlockTables`** on at most one table. -/
-theorem cq_spec (C : Ctx) (hok : CtxOK C) (hc : CQCodes C) (Q : List IProjTable) (hQ : Q.length ≤ 1) (oq : Nat)
+theorem cql_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ cqlLocals → (ctxEnv C ++ cqlParams.zip vals).get x = none :=
+  Knot.params_none C cqlLocals cqlParams vals (by decide) (by decide)
+
+set_option maxHeartbeats 8000000 in
+/-- **`checkBlockTables`** from table `i`. -/
+theorem cql_spec (C : Ctx) (hok : CtxOK C) (hc : CQCodes C) (Q : List IProjTable) (oq : Nat)
+    (hq : PRep C C.H oq (fun H o t => TblVRep C H o t) Q) (hQl : Q.length < 2 ^ 58)
+    (hden : ∀ t ∈ Q, ∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
+      ∀ j (hj : j < t.levelParams.length), denoteN C.St.ns t.levelParams[j] = some (ks[j]'(by rw [hkl]; exact hj)))
+    (hbd : ∀ t ∈ Q, t.levelParams.length < 2 ^ 62 ∧ t.numParams < 2 ^ 62 ∧ t.numFields < 2 ^ 64 ∧ t.bodies.size < 2 ^ 58) :
+    ∀ f i (H : List (BitVec 64)) (s : AState), Q.length - i = f → i ≤ Q.length → C.H <+: H →
+      SpecR (σ := σ) (Pre (ctxH C H) s (cqlParams.zip [cellA C oq, BitVec.ofNat 64 i, BitVec.ofNat 64 Q.length]))
+        cqlBody s (checkBlockTables C.fe (Q.drop i)) (Decl.PostU (ctxH C H)) := by
+  obtain ⟨os, hosl, hosb, hosr⟩ := hq
+  intro f
+  induction f with
+  | zero =>
+    intro i H s hf hi hp
+    have hin : i = Q.length := by omega
+    subst hin
+    refine specR_prologue (Decl.postU_locals _) (cql_none _ _) ?_
+    have hlw := nd_lt_iff Q.length Q.length (by omega) (by omega)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, cqlParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    rw [List.drop_length, checkBlockTables]
+    exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  | succ f ih =>
+    intro i H s hf hi hp
+    have hin : i < Q.length := by omega
+    refine specR_prologue (Decl.postU_locals _) (cql_none _ _) ?_
+    have hlw := nd_lt_iff i Q.length (by omega) (by omega)
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, cqlParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    rw [List.drop_eq_getElem_cons hin, checkBlockTables]
+    have hx := hosb.2 i (by simp [hosl]; omega)
+    simp only [List.getElem_map] at hx
+    refine UD.specR_heapLoadI' (C := ctxH C H) cqlT _ (oq + 1 + i) _ (get_prefix hx hp) (by decide)
+      (by simp +decide [sev, Env.get, cqlParams, ctxEnv]; exact cellA_mulIdx C oq i (by omega)) ?_
+    have htv : TblVRep C H (os[i]'(by omega)) Q[i] := tblVRep_mono hp (hosr i hin (by omega))
+    obtain ⟨ks, hkl, hks⟩ := hden Q[i] (List.getElem_mem hin)
+    obtain ⟨b1, b2, b3, b4⟩ := hbd Q[i] (List.getElem_mem hin)
+    refine specR_callNIH (C := ctxH C H) cqlX fCst cstParams [vv cqlT] (cstBody C) [cellA C (os[i]'(by omega))]
+      (by decide) rfl (by decide) (by ctx_tr hc.cst.self) ⟨by simp +decide [sev, Env.get_cons], trivial⟩
+      (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True)
+      (fun (a : Unit) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cstParams _ rfl hlk)
+        (cst_spec (ctxH C H) (ctxOK_H hok H) (by ctx_tr hc.cst) Q[i] _ htv ks hkl hks b1 b2 b3 b4 s))
+      (fun _ w s1 H1 hp1 _ => ?_)
+    have hp1' : H <+: H1 := hp1
+    refine specR_congr (m' := checkBlockTables C.fe (Q.drop (i + 1)) >>= fun _ => pure ()) (by simp) ?_
+    refine specR_callNIH (C := ctxH C H1) cqlR fCql cqlParams [vv cqlQ, .op .add [vv cqlI, .const 1], vv cqlN] cqlBody
+      [cellA C oq, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 Q.length] (by decide) rfl (by decide) (by ctx_tr hc.cql)
+      ⟨by simp +decide [sev, Env.get_cons, Env.get, cqlParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, cqlParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [sev, Env.get_cons, Env.get, cqlParams, ctxEnv], trivial⟩
+      (Decl.PostU (ctxH C H1)) (fun _ _ _ _ => True)
+      (fun (a : Unit) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cqlParams _ rfl hlk)
+        (ih (i + 1) H1 s1 (by omega) (by omega) (hp.trans hp1')))
+      (fun _ w s2 H2 hp2 _ => ?_)
+    exact specR_returnI _ 0 rfl (fun tt htt => ⟨H2, hp1'.trans hp2, sr_of_eq htt.sr rfl rfl rfl rfl⟩)
+
+/-- **`checkBlockTables`**. -/
+theorem cq_spec (C : Ctx) (hok : CtxOK C) (hc : CQCodes C) (Q : List IProjTable) (hQ : Q.length < 2 ^ 58) (oq : Nat)
     (hq : PRep C C.H oq (fun H o t => TblVRep C H o t) Q)
     (hden : ∀ t ∈ Q, ∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
       ∀ j (hj : j < t.levelParams.length), denoteN C.St.ns t.levelParams[j] = some (ks[j]'(by rw [hkl]; exact hj)))
@@ -192,36 +273,23 @@ theorem cq_spec (C : Ctx) (hok : CtxOK C) (hc : CQCodes C) (Q : List IProjTable)
     (s : AState) :
     SpecR (σ := σ) (Pre C s (cqParams.zip [cellA C oq])) cqBody s (checkBlockTables C.fe Q) (Decl.PostU C) := by
   refine specR_prologue (Decl.postU_locals C) (cq_none C _) ?_
+  have hq0 := hq
   obtain ⟨os, hosl, hosb, hosr⟩ := hq
   have hn : C.H[oq]? = some (BitVec.ofNat 64 Q.length) := by simpa [hosl] using hosb.1
   refine UD.specR_heapLoadI' (C := C) cqN _ oq _ hn (by decide) (by simp +decide [sev, Env.get, cqParams, ctxEnv]) ?_
-  rcases hQs : Q with _ | ⟨t, _ | ⟨t', Q'⟩⟩
-  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
-      (fun h => absurd h (by decide))
-    simp only [checkBlockTables]
-    exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun h => absurd rfl h) (fun _ => ?_)
-    subst hQs
-    obtain ⟨o0, rfl⟩ : ∃ o0, os = [o0] := by
-      match os, hosl with
-      | [o0], _ => exact ⟨o0, rfl⟩
-    have hp0' : C.H[oq + 1 + 0]? = some (cellA C o0) := by simpa using hosb.2 0 (by simp)
-    refine UD.specR_heapLoadI' (C := C) cqT _ (oq + 1 + 0) _ hp0' (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, cqParams, ctxEnv]; exact cellA_add8 C oq) ?_
-    have htv : TblVRep C C.H o0 t := by simpa using hosr 0 (by simp) (by simp)
-    obtain ⟨ks, hkl, hks⟩ := hden t (by simp)
-    obtain ⟨b1, b2, b3, b4⟩ := hbd t (by simp)
-    simp only [checkBlockTables, bind_assoc]
-    refine specR_congr (m' := checkStructProjTable t C.fe >>= fun _ => pure ()) (by simp) ?_
-    refine specR_callNIH (C := C) cqX fCst cstParams [vv cqT] (cstBody C) [cellA C o0] (by decide) rfl (by decide)
-      hc.cst.self ⟨by simp +decide [sev, Env.get_cons], trivial⟩ (Decl.PostU C) (fun _ _ _ _ => True)
-      (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cstParams _ rfl hlk)
-        (cst_spec C hok hc.cst t o0 htv ks hkl hks b1 b2 b3 b4 s))
-      (fun _ w s1 H1 hp1 _ => ?_)
-    exact specR_returnI _ 0 rfl (fun t' ht => ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · subst hQs; simp at hQ
+  refine specR_congr (m' := checkBlockTables C.fe (Q.drop 0) >>= fun _ => pure ()) (by simp) ?_
+  refine specR_callNIH (C := C) cqX fCql cqlParams [vv cqQ, .const 0, vv cqN] cqlBody
+    [cellA C oq, BitVec.ofNat 64 0, BitVec.ofNat 64 Q.length] (by decide) rfl (by decide) hc.cql
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, cqParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons], trivial⟩
+    (Decl.PostU C) (fun _ _ _ _ => True)
+    (fun (a : Unit) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cqlParams _ rfl hlk)
+      (by
+        have h := cql_spec (σ := σ) C hok hc Q oq hq0 hQ hden hbd Q.length 0 C.H s (by omega) (by omega)
+          (List.prefix_refl _)
+        exact h))
+    (fun _ w s1 H1 hp1 _ => ?_)
+  exact specR_returnI _ 0 rfl (fun t' ht => ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem cts_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ ctsLocals → (ctxEnv C ++ ctsParams.zip vals).get x = none :=
@@ -252,7 +320,7 @@ theorem cts_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (hks : ∀ rc ∈ p.recs, ∃ ks : List ConLeche.Name, ∃ _ : ks.length = rc.cvR.levelParams.length,
       ∀ j (hj : j < rc.cvR.levelParams.length), denoteN C.St.ns rc.cvR.levelParams[j] = some (ks[j]'(by omega)))
     (out : List (IConstantVal × TargetMajor × List EIdx)) (oo : Nat) (hO : PRep C C.H oo (fun H o t => RRRep C H o t) out)
-    (Q : List IProjTable) (hQ : Q.length ≤ 1) (oQ : Nat)
+    (Q : List IProjTable) (hQ : Q.length < 2 ^ 58) (oQ : Nat)
     (hq : PRep C C.H oQ (fun H o t => TblVRep C H o t) Q)
     (hden : ∀ t ∈ Q, ∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
       ∀ j (hj : j < t.levelParams.length), denoteN C.St.ns t.levelParams[j] = some (ks[j]'(by rw [hkl]; exact hj)))
@@ -394,7 +462,7 @@ theorem ctb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (om : Nat) (hM : PtrsRep C C.H om (MemberRep C C.H) p.members) (hnk : p.nP + p.k < 2 ^ 56)
     (orc : Nat) (hRC : BlkAt C.H orc (q.rd.recCls.map (BitVec.ofNat 64))) (hrcb : ∀ c ∈ q.rd.recCls, c < 2 ^ 63)
     (hnest : blockNestedBit p q.kinds = false)
-    (oms : Nat) (hT : TMBlk C C.H oms q.params q.cls) (Q : List IProjTable) (hQ : Q.length ≤ 1) (oQ : Nat)
+    (oms : Nat) (hT : TMBlk C C.H oms q.params q.cls) (Q : List IProjTable) (hQ : Q.length < 2 ^ 58) (oQ : Nat)
     (hqQ : PRep C C.H oQ (fun H o t => TblVRep C H o t) Q)
     (hden : ∀ t ∈ Q, ∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
       ∀ j (hj : j < t.levelParams.length), denoteN C.St.ns t.levelParams[j] = some (ks[j]'(by rw [hkl]; exact hj)))

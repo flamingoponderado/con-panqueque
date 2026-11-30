@@ -1,5 +1,6 @@
 import ConPanqueque.T.Ind.BlockTables
 import ConPanqueque.T.Ind.IndParams
+import ConPanqueque.T.Ind.NestGroup
 
 /-!
 # `blockTables` at any number of members
@@ -95,12 +96,14 @@ def btaBody (C : Ctx) : ProgHOL 64 := prologue btaLocals
     (.seq (.assign .local btaNb (.load .one (vv btaB)))
     (.ite (.cmp .equal (vv btaNb) (.const 0)) (.return (vv btaR))
       (.seq (.assign .local btaNr (.load .one (vv btaR)))
-      (.ite (.cmp .equal (vv btaNr) (.const 0)) (.return (vv btaB)) hang)))))))
+      (.ite (.cmp .equal (vv btaNr) (.const 0)) (.return (vv btaB))
+        (.seq (.call (some (some (.local, lW), none)) fCat [vv btaB, vv btaR, .const 0]) (.return (vv lW))))))))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
 structure BTACodes (C : Ctx) : Prop where
   bt : BTCodes C
   self : C.code.lookup fBta = some (btaParams.map (fun p => (p, ShapeHOL.one)), btaBody C, .one)
+  cat : CatCodes C
 
 section
 variable {σ : Type}
@@ -131,7 +134,7 @@ theorem ofNat_ne_zero_of_ne_nil {α : Type} {xs : List α} (h : xs ≠ []) (hl :
   exact List.eq_nil_of_length_eq_zero (by omega))
 
 set_option maxHeartbeats 32000000 in
-/-- **`blockTables`** over the members from `i` on (at most one table in all, else a hang). -/
+/-- **`blockTables`** over the members from `i` on. -/
 theorem bta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : BTACodes C)
     (p : BlockShape) (om : Nat) (hM : PtrsRep C C.H om (MemberRep C C.H) p.members)
     (hml : p.members.length < 2 ^ 58) (hnP : p.nP < 2 ^ 57)
@@ -221,8 +224,38 @@ theorem bta_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       exact specR_returnI _ (cellA C ob) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨Q1, H2, ob, by simp,
         hp1'.trans hp2', rfl, hq1', sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     have hw2 : BitVec.ofNat 64 Q2.length ≠ 0#64 := ofNat_ne_zero_of_ne_nil h2 (by omega)
-    exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw2])
-      (fun h => absurd rfl h) (fun _ => specR_hangI)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw2])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    obtain ⟨os1, hl1, hb1, hr1⟩ := hq1'
+    obtain ⟨os2, hl2, hb2, hr2⟩ := hq2
+    refine specR_pureBind ((os1.map (cellA C)) ++ (os2.map (cellA C)).drop 0) ?_
+    refine specR_callNIH (C := ctxH C H2) lW fCat catParams [vv btaB, vv btaR, .const 0] catBody
+      [cellA C ob, cellA C ob2, BitVec.ofNat 64 0] (by decide) rfl (by decide) (by ctx_tr hc.cat.self)
+      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], rfl, trivial⟩
+      (fun r w s' st => (pure ((os1.map (cellA C)) ++ (os2.map (cellA C)).drop 0) : AM (List (BitVec 64))) s2 = .ok (r, s') ∧
+        ∃ H' o, H2 <+: H' ∧ s' = s2 ∧ w = cellA C o ∧ BlkAt H' o r ∧ SR (ctxH C H') s' st)
+      (fun r w s' H' => (pure ((os1.map (cellA C)) ++ (os2.map (cellA C)).drop 0) : AM (List (BitVec 64))) s2 = .ok (r, s') ∧
+        s' = s2 ∧ ∃ o, w = cellA C o ∧ BlkAt H' o r)
+      (fun r w s' st ⟨hrun, H', o, hp', hs', hw, hb, hsr⟩ => ⟨H', hp', ⟨hrun, hs', o, hw, hb⟩, hsr⟩)
+      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu catParams _ rfl hlk)
+        (cat_spec (ctxH C H2) (ctxOK_H hok H2) (by ctx_tr hc.cat) (os2.map (cellA C)) ob2 (by simp; omega)
+          (os2.map (cellA C)).length 0 (os1.map (cellA C)) ob H2 s2 (by simp) (by omega) hb1 hb2)))
+      (fun r w s3 H3 hp3 ⟨hrun3, es3, o3, hw3, hb3⟩ => ?_)
+    simp only [pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hrun3
+    obtain ⟨hr3, -⟩ := hrun3
+    subst hw3 hr3
+    have hp3' : H2 <+: H3 := hp3
+    refine specR_returnI _ (cellA C o3) (by simp [sev, Env.get_cons]) (fun t ht => ?_)
+    refine ⟨Q1 ++ Q2, H3, o3, by simp, (hp1'.trans hp2').trans hp3', rfl, ⟨os1 ++ os2, by simp [hl1, hl2], ?_, ?_⟩,
+      sr_of_eq ht.sr rfl rfl rfl rfl⟩
+    · rw [List.map_append]; exact hb3
+    · intro k hk ho
+      by_cases hk1 : k < Q1.length
+      · rw [List.getElem_append_left (by omega), List.getElem_append_left hk1]
+        exact tblVRep_mono hp3' (hr1 k hk1 (by omega))
+      · rw [List.getElem_append_right (by omega), List.getElem_append_right (by omega)]
+        simp only [hl1]
+        exact tblVRep_mono hp3' (hr2 (k - Q1.length) (by simp at hk; omega) (by simp at ho; omega))
 
 end
 

@@ -161,7 +161,7 @@ def cbkBody (C : Ctx) : ProgHOL 64 := prologue cbkLocals
   (.seq (.assign .local cbkRs1 (.load .one (.op .add [vv cbkO1, .const 32])))
   (.seq (.call (some (some (.local, cbkNct2), none)) fCct [vv cbkOm, .const 0, vv cbkNm0])
   (.seq (.assign .local cbkNqq (.load .one (vv cbkTq)))
-  (guardP cbkNqq 1
+  (guardP cbkNqq 58
   (.seq (.call (some (some (.local, cbkR), none)) fCtb [vv cbkO1, vv cbkOpp, vv cbkOn, vv cbkNtb, vv cbkOlw,
       vv cbkOpp, vv cbkNpp, vv cbkOs, vv cbkNsl, vv cbkOm1, vv cbkNct2, vv cbkNp1, vv cbkRs1, vv cbkTq, vv cbkOms,
       vv cbkNcl, vv cbkOrc])
@@ -194,6 +194,8 @@ structure CBKCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   ms : C.code.lookup fMemoSet = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoSetBody, .one)
   mi : C.code.lookup fMemoIns = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoInsBody, .one)
   tw : C.code.lookup fTw = some (twParams.map (fun p => (p, ShapeHOL.one)), twBody C, .one)
+  ti : TICodes C
+  btaCat : CatCodes C
   self : C.code.lookup fCbk = some (cbkParams.map (fun p => (p, ShapeHOL.one)), cbkBody C, .one)
 
 /-- The twin's steps of `checkBlock` before the pass: the members at their telescopes, the flush, official's
@@ -497,7 +499,7 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   have hok5' : CtxOK C5' := ctxOK_St hok5 _
   refine UD.specR_heapLoadI' (C := C5') cbkNp _ (osh + 2) _ (ConPanqueque.T.Decl.get_prefix hnP0.1 hpC5) (by decide)
     (by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv]; exact cellA_add_ofNat C osh 2) ?_
-  have hbt := bta_spec (σ := σ) ra C5' hok5' ⟨by ctx_tr hc.bt, by ctx_tr hc.bta⟩ p₀ om
+  have hbt := bta_spec (σ := σ) ra C5' hok5' ⟨by ctx_tr hc.bt, by ctx_tr hc.bta, by ctx_tr hc.btaCat⟩ p₀ om
     (ptrsRep_mono hpC5 (fun _ _ h => memberRep_mono hpC5 h) hM) (by omega) (by omega) hlpsA
     (fun ms hm => by have := (hmemA ms hm).2.1; omega)
     (fun ms hm => fun c hc' => by have := (hmemA ms hm).2.2.2.1 c hc'; omega)
@@ -650,7 +652,7 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (by simp +decide [sev, Env.get_cons, Env.kill] <;> rfl) ?_
   have hbq := blkAt_len hok6 hHN hqQb
   simp only [List.length_map] at hbq
-  refine specR_guardI cbkNqq Q.length 1 (by decide) (by simp [Env.get_cons]) (by omega) (fun hQ1 => ?_)
+  refine specR_guardI cbkNqq Q.length 58 (by decide) (by simp [Env.get_cons]) (by omega) (fun hQ1 => ?_)
   have hnc_eq : q.p.numCtors = (flatCtors p₀.members).length := by
     simp only [BlockShape.numCtors, hqpm]; exact numCtorsOf_flat _
   have hclsC : ∀ m ∈ q.cls, ∃ ms ∈ p₀.members, m.ctors = ms.ctors := by
@@ -731,7 +733,7 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         (by rw [hqpm]; exact fun ms hm => (hmemA ms hm).2.1)
         olp1 (by rw [hlpq]; exact hlpb1) opp hppb6 (by omega) os ⟨sps, hspl, hspb, hspr⟩ hsl hcb
         om1 hM1 (by rw [hqp]; simp only [BlockShape.k]; omega) orc hrcb hrcB hnest oms ⟨tps, htpl, htpb, htpr⟩ Q
-        (by omega) oQ ⟨qps, hqQl, hqQb, hqQr⟩
+        hQ1 oQ ⟨qps, hqQl, hqQb, hqQr⟩
         (fun t ht => (htab t ht).2.1)
         (fun t ht => by obtain ⟨-, -, b1, b2, b3, b4⟩ := htab t ht; exact ⟨by omega, b2, by omega, b4⟩) s6
         (fun s3 g0 cvRis s7 pre s1' s' cvs hc3 hga hpb h => by
@@ -745,16 +747,16 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   simp only [pure_bind, IFEnv.pushDelta]
   let CF7 : Ctx := { C with fe := fe₂, EH := EH7, envM := envM7, H := H7, St := s6.store }
   have hcR : RIACodes CF7 := ⟨by ctx_tr hc.rin, by ctx_tr hc.ria⟩
-  have hcT : CF7.code.lookup fTw = some (twParams.map (fun p => (p, ShapeHOL.one)), twBody CF7, .one) := by
-    ctx_tr hc.tw
+  have hti : TICodes CF7 :=
+    ⟨by ctx_tr hc.ti.self, by ctx_tr hc.ti.tw, hc.ti.cp, hc.ti.mS, hc.ti.mI, hc.ti.mG, hc.ti.mP⟩
   have hok7F : CtxOK CF7 := hok7
   have hqQF : PRep CF7 CF7.H oQ (fun H o t => TblVRep CF7 H o t) Q :=
     pRep_mono (hp7' : H6 <+: H7) (fun _ _ h => tblVRep_mono hp7' h) ⟨qps, hqQl, hqQb, hqQr⟩
   refine specR_mono (P := Inv CF7 s7 _ [] _) (R := PostBlk CF7)
-    (ci_spec CF7 hok7F hcR hcT hc.cp hc.ms hc.mi hc.cfh.g hc.cfh.p hg7 hF7 hL7 p₀.recs or1
+    (ci_spec CF7 hok7F hcR hti hc.cp hc.ms hc.mi hc.cfh.g hc.cfh.p hg7 hF7 hL7 p₀.recs or1
       (ptrsRep_mono hp7' (fun _ _ h => recRep_mono hp7' h) hR1') (by omega)
       (fun r hr => by have := (hrecA r hr).2.2.2.1; omega)
-      (fun r hr => cvDen_ext (hrecA r hr).2.2.2.2.2 hx6) Q (by omega) oQ hqQF
+      (fun r hr => cvDen_ext (hrecA r hr).2.2.2.2.2 hx6) Q hQ1 oQ hqQF
       (fun t ht => by obtain ⟨b0, -, b1, b2, b3, b4⟩ := htab t ht; exact ⟨b0, by omega, by omega, by omega, b3⟩)
       s7 _ _ (by decide) (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl)
       (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl)
