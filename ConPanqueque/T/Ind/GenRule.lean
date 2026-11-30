@@ -373,6 +373,8 @@ def cgoBody (C : Ctx) : ProgHOL 64 := prologue cgoLocals
     (.seq (.assign .local cgoQ (.load .one (vv cgoRnb)))
     (.ite (.cmp .lower (vv cgoC) (vv cgoQ))
     (.seq (.assign .local cgoRn (.load .one (.op .add [vv cgoRnb, .op .add [.panop .mul [vv cgoC, .const 8], .const 8]])))
+    (.ite (.cmp .equal (vv cgoRn) (.const 0)) hang
+    (.seq (.assign .local cgoRn (.op .sub [vv cgoRn, .const 1]))
     (.ite (.cmp .lower (vv cgoI) (vv cgoWn))
     (.ite (.cmp .lower (vv cgoI) (vv cgoFn))
     (.seq (.assign .local cgoK (.op .sub [.op .and [vv cgoK, .const (BitVec.ofNat 64 (2 ^ 32 - 1))], .const 1]))
@@ -406,7 +408,7 @@ def cgoBody (C : Ctx) : ProgHOL 64 := prologue cgoLocals
     hang)))
     hang))))))))))
     hang)
-    hang))
+    hang))))
     hang))))))
     hang)))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
@@ -446,10 +448,10 @@ set_option maxHeartbeats 64000000 in
 /-- **`classGenRule.callsGo`** over the fields from field `i` on (recursive fields at class `0`). -/
 theorem cgo_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CGOCodes C)
     (g : ClassGen) (oms : Nat) (recCls : List Nat) (cvGs : List IConstantVal)
-    (rlvls : LsIdx) (rns : List NIdx) (prn : Nat) (hrns : ∀ t (ht : t < rns.length), classRecOf recCls cvGs t = some rns[t])
+    (rlvls : LsIdx) (rns : List (Option NIdx)) (prn : Nat) (hrns : ∀ t (ht : t < rns.length), classRecOf recCls cvGs t = rns[t])
     (x : ClassCtor) (rP : Nat) (fvs ws pvars : List EIdx) (pk pf pw pv : Nat) (hko : KindsOK x.kinds)
     (hkl : x.kinds.length = x.nF) (hnf : x.nF < 2 ^ 56) (hrP : rP + x.nF < 2 ^ 61)
-    (H0 : List (BitVec 64)) (hp0 : C.H <+: H0) (hT : TMBlkR C H0 oms g.cls) (hrnb : BlkAt H0 prn (rns.map Enc.idxW))
+    (H0 : List (BitVec 64)) (hp0 : C.H <+: H0) (hT : TMBlkR C H0 oms g.cls) (hrnb : BlkAt H0 prn (rns.map (optWG Enc.idxW)))
     (hkb : BlkAt H0 pk (x.kinds.map cfKindW))
     (hfb : BlkAt H0 pf (fvs.map Enc.idxW)) (hwb : BlkAt H0 pw (ws.map Enc.idxW)) (hpv : BlkAt H0 pv (pvars.map Enc.idxW)) :
     ∀ f i (H : List (BitVec 64)) (s : AState), x.nF - i = f → i ≤ x.nF → H0 <+: H →
@@ -580,6 +582,16 @@ theorem cgo_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (by simp +decide [sev, Env.get_cons, Env.get, cgoParams, ctxEnv]; exact cellA_mulIdx C prn c (by omega)) ?_
     have hrn := hrns c hcr
     generalize rns[c] = rn at hrn ⊢
+    rcases rn with _ | rn
+    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun _ => specR_hangI) (fun h => absurd h (by decide))
+    have hne : optWG Enc.idxW (some rn) ≠ 0 := by
+      simp only [optWG]; intro e
+      have h32 := idxW_lt32 rn
+      have := congrArg BitVec.toNat e; simp [BitVec.toNat_add] at this; omega
+    refine specR_ifI _ 0 (by simp [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
+      (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_assignI cgoRn _ (Enc.idxW rn) (by decide) (by simp [sev, Env.get_cons, optWG, BitVec.add_sub_cancel]) ?_
     have hwl : ws.length < 2 ^ 61 := by
       rcases Nat.eq_zero_or_pos ws.length with h0 | hpos
       · omega
@@ -963,8 +975,8 @@ set_option maxHeartbeats 32000000 in
 theorem cgr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CGRCodes C)
     (g : ClassGen) (recCls : List Nat) (cvGs : List IConstantVal) (rlvls : LsIdx)
     (cl oms : Nat) (hcl : cl < 2 ^ 63) (hT : TMBlkR C C.H oms g.cls)
-    (rns : List NIdx) (prn : Nat) (hrnb : BlkAt C.H prn (rns.map Enc.idxW))
-    (hrns : ∀ t (ht : t < rns.length), classRecOf recCls cvGs t = some rns[t])
+    (rns : List (Option NIdx)) (prn : Nat) (hrnb : BlkAt C.H prn (rns.map (optWG Enc.idxW)))
+    (hrns : ∀ t (ht : t < rns.length), classRecOf recCls cvGs t = rns[t])
     (x : ClassCtor) (oc : Nat) (hcc : CCRep C C.H oc x) (hnf : x.nF < 2 ^ 56)
     (opm : Nat) (hpm : BlkAt C.H opm (g.params.map Enc.idxW)) (hpml : g.params.length < 2 ^ 56)
     (os : Nat) (hsb : SlotBlk C C.H os g.slots) (hsl : g.slots.length < 2 ^ 56)

@@ -126,6 +126,7 @@ def cfrX := ofString "cfr_x"
 def cfrRi := ofString "cfr_ri"
 def cfrFl := ofString "cfr_fl"
 def cfrPb := ofString "cfr_pb"
+def cfrPo := ofString "cfr_po"
 def cfrRs := ofString "cfr_rs"
 def cfrNpc := ofString "cfr_npc"
 def cfrOms := ofString "cfr_oms"
@@ -133,7 +134,7 @@ def fCfr := ofString "genRules"
 
 def cfrParams : List MlS := [cfrQ, cfrRc, cfrCs, cfrK, cfrRpL, cfrNp, cfrPm, cfrSl, cfrPr, cfrN0, cfrOms]
 def cfrO := ofString "cfr_o"
-def cfrLocals : List MlS := [cfrNm, cfrLp, cfrLn, cfrY, cfrRb, cfrMi, cfrRp, cfrX, cfrRi, cfrFl, cfrPb, cfrRs, cfrO, lJ0]
+def cfrLocals : List MlS := [cfrNm, cfrLp, cfrLn, cfrY, cfrRb, cfrMi, cfrRp, cfrX, cfrRi, cfrFl, cfrPb, cfrRs, cfrO, lJ0, cfrPo]
 
 def cfrBody (C : Ctx) : ProgHOL 64 := prologue cfrLocals
   (.seq (.assign .local cfrNm (.load .one (vv cfrQ)))
@@ -149,11 +150,12 @@ def cfrBody (C : Ctx) : ProgHOL 64 := prologue cfrLocals
   (.seq (.call (some (some (.local, cfrFl), none)) fFlags [])
   (flushCode C (flushRegions false)
   (alloc2 C cfrPb (.const 1) (vv cfrNm)
-  (.seq (.call (some (some (.local, cfrRs), none)) fCrl [vv cfrCs, .const 0, vv cfrK, vv cfrRpL, vv cfrNp, vv cfrPm, vv cfrSl, vv cfrPr, vv cfrLp, vv cfrLn, vv cfrN0, vv cfrPb, .const 1, vv cfrOms, vv cfrPb, .const 0])
+  (alloc2 C cfrPo (.const 1) (.op .add [vv cfrNm, .const 1])
+  (.seq (.call (some (some (.local, cfrRs), none)) fCrl [vv cfrCs, .const 0, vv cfrK, vv cfrRpL, vv cfrNp, vv cfrPm, vv cfrSl, vv cfrPr, vv cfrLp, vv cfrLn, vv cfrN0, vv cfrPb, .const 1, vv cfrOms, vv cfrPo, .const 0])
   (undoCode (C.mg .env) (vv cfrNm)
   (.seq (.call (some (some (.local, cfrFl), none)) fFlags [])
   (flushCode C (flushRegions false)
-  (alloc2 C cfrO (vv cfrRs) (vv cfrQ) (.return (vv cfrO))))))))))))))))))))
+  (alloc2 C cfrO (vv cfrRs) (vv cfrQ) (.return (vv cfrO)))))))))))))))))))))
 
 
 structure CFRCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
@@ -302,23 +304,33 @@ theorem cfr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine specR_alloc2I hokF cfrPb (.const 1) (vv cfrNm) 1 (Enc.idxW cvG.name) (by decide) (fun _ => rfl)
     (fun _ => by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cfrParams, ctxEnv]) (fun H7 ws7 hp7 hws7 => ?_)
   obtain ⟨k0, k1⟩ := img2_get H7 ws7 (1 : BitVec 64) (Enc.idxW cvG.name) hws7
-  have hp7' : H6 <+: _ := (hp7 : H6 <+: H7).trans (img2_prefix H7 ws7 (1 : BitVec 64) (Enc.idxW cvG.name) hws7)
-  set H7' := ((H7 ++ ws7).set H7.length (1 : BitVec 64)).set (H7.length + 1) (Enc.idxW cvG.name) with hH7'
+  have hp7a : H6 <+: _ := (hp7 : H6 <+: H7).trans (img2_prefix H7 ws7 (1 : BitVec 64) (Enc.idxW cvG.name) hws7)
+  set H7a := ((H7 ++ ws7).set H7.length (1 : BitVec 64)).set (H7.length + 1) (Enc.idxW cvG.name) with hH7a
+  refine specR_alloc2I (ctxOK_H hokF H7a) cfrPo (.const 1) (.op .add [vv cfrNm, .const 1]) 1
+    (optWG Enc.idxW (some cvG.name)) (by decide) (fun _ => rfl)
+    (fun _ => by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cfrParams, ctxEnv, optWG])
+    (fun H7b ws7b hp7b hws7b => ?_)
+  obtain ⟨k0b, k1b⟩ := img2_get H7b ws7b (1 : BitVec 64) (optWG Enc.idxW (some cvG.name)) hws7b
+  have hp7b' : H7a <+: _ := (hp7b : H7a <+: H7b).trans (img2_prefix H7b ws7b (1 : BitVec 64)
+    (optWG Enc.idxW (some cvG.name)) hws7b)
+  set H7' := ((H7b ++ ws7b).set H7b.length (1 : BitVec 64)).set (H7b.length + 1) (optWG Enc.idxW (some cvG.name))
+    with hH7'
+  have hp7' : H6 <+: H7' := hp7a.trans hp7b'
   have hpC7 : C.H <+: H7' := hpC6.trans hp7'
   have hel : Elems H7' H7.length [cvG.name] := fun j hj => by
     have : j = 0 := by simp at hj; omega
-    subst this; simpa using k1
-  have hrnb : BlkAt H7' H7.length ([cvG.name].map Enc.idxW) :=
-    ⟨by simpa using k0, fun i hi => by simp at hi; subst hi; simpa using k1⟩
+    subst this; simpa using get_prefix k1 hp7b'
+  have hrnb : BlkAt H7' H7b.length ([some cvG.name].map (optWG Enc.idxW)) :=
+    ⟨by simpa using k0b, fun i hi => by simp at hi; subst hi; simpa using k1b⟩
   simp only [classRecsRulesOk, hxs, hcls, targetMajorAt, List.getElem?_cons_zero, pure_bind, bind_assoc]
   refine specR_callNIH (C := ctxH (ctxFe (ctxH (ctxIns (ctxE C EH1) ((C.fe.push ci).setFlags C.fe.natLit C.fe.strLit)
       EH2 (C.envM.insert ci.name (ecell C ox))) H6) (C.fe.push ci)) H7') cfrRs fCrl crlParams
     [vv cfrCs, .const 0, vv cfrK, vv cfrRpL, vv cfrNp, vv cfrPm, vv cfrSl, vv cfrPr, vv cfrLp, vv cfrLn, vv cfrN0, vv cfrPb,
-      .const 1, vv cfrOms, vv cfrPb, .const 0] (crlBody C)
+      .const 1, vv cfrOms, vv cfrPo, .const 0] (crlBody C)
     [cellA C ocs, BitVec.ofNat 64 0, BitVec.ofNat 64 xs.length, BitVec.ofNat 64 g.pre.length, BitVec.ofNat 64 g.nP,
       cellA C opm, cellA C os, cellA C opr, cellA C ol, BitVec.ofNat 64 cvG.levelParams.length,
       BitVec.ofNat 64 (g.nP + g.slots.length), cellA C H7.length, BitVec.ofNat 64 [cvG.name].length,
-      cellA C oms, cellA C H7.length, BitVec.ofNat 64 0]
+      cellA C oms, cellA C H7b.length, BitVec.ofNat 64 0]
     (by decide) rfl (by decide) hc.crl.self
     ⟨by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cfrParams, ctxEnv], rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cfrParams, ctxEnv],
@@ -339,7 +351,7 @@ theorem cfr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (fun rs w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu crlParams _ rfl hlk)
       (crl_spec mode ra _ hokF hs hpl (by ctx_tr hc.crl) g [0] [cvG] 0 oms (by decide) (tmBlkR_mono hpC6 hT)
-        [cvG.name] H7.length (fun t ht => by
+        [some cvG.name] H7b.length (fun t ht => by
           have : t = 0 := by simp at ht; omega
           subst this; simp [classRecOf]) opm
         (blkAt_mono hpm hpC6) hpml os

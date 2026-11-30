@@ -458,8 +458,8 @@ theorem crl_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (hs : C.side = false) (hpl : C.saved = none) (hc : CRLCodes mode C)
     (g : ClassGen) (recCls : List Nat) (cvGs : List IConstantVal)
     (cl oms : Nat) (hcl : cl < 2 ^ 63) (hT : TMBlkR C C.H oms g.cls)
-    (rns : List NIdx) (prn : Nat)
-    (hrns : ∀ t (ht : t < rns.length), classRecOf recCls cvGs t = some rns[t])
+    (rns : List (Option NIdx)) (prn : Nat)
+    (hrns : ∀ t (ht : t < rns.length), classRecOf recCls cvGs t = rns[t])
     (opm : Nat) (hpm : BlkAt C.H opm (g.params.map Enc.idxW)) (hpml : g.params.length < 2 ^ 56)
     (os : Nat) (hsb : SlotBlk C C.H os g.slots) (hsl : g.slots.length < 2 ^ 56)
     (hcb : ∀ sl ∈ g.slots, ∀ c C' ihs, sl = .minor c C' ihs → c < 2 ^ 63)
@@ -471,7 +471,7 @@ theorem crl_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (xs : List ClassCtor) (ocs : Nat) (hcs : PRep C C.H ocs (fun H o cc => CCRep C H o cc) xs)
     (hxl : xs.length < 2 ^ 58) (hnf : ∀ x ∈ xs, x.nF < 2 ^ 56) :
     ∀ f i (H : List (BitVec 64)) (s : AState), xs.length - i = f → i ≤ xs.length → C.H <+: H → Elems H pn pushed →
-      BlkAt H prn (rns.map Enc.idxW) →
+      BlkAt H prn (rns.map (optWG Enc.idxW)) →
       SpecR (σ := σ) (Pre (ctxH C H) s (crlParams.zip [cellA C ocs, BitVec.ofNat 64 i, BitVec.ofNat 64 xs.length,
         BitVec.ofNat 64 g.pre.length, BitVec.ofNat 64 g.nP, cellA C opm, cellA C os, cellA C opr, cellA C o,
         BitVec.ofNat 64 cvR.levelParams.length, BitVec.ofNat 64 (g.nP + g.slots.length), cellA C pn,

@@ -158,7 +158,7 @@ set_option maxHeartbeats 64000000 in
 recursors `0 … i-1` pushed. -/
 theorem gpr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions)
     (p : BlockShape) (g : ClassGen) (recCls : List Nat) (cvGs : List IConstantVal) (pushed : List NIdx)
-    (rns : List NIdx) (hrns : ∀ t (ht : t < rns.length), classRecOf recCls cvGs t = some rns[t])
+    (rns : List (Option NIdx)) (hrns : ∀ t (ht : t < rns.length), classRecOf recCls cvGs t = rns[t])
     (hpml : g.params.length < 2 ^ 56) (hsl : g.slots.length < 2 ^ 56)
     (hcb : ∀ sl ∈ g.slots, ∀ c C' ihs, sl = .minor c C' ihs → c < 2 ^ 63)
     (hprl : g.pre.length < 2 ^ 56) (hnP : g.nP < 2 ^ 56) (hpsl : pushed.length < 2 ^ 59)
@@ -174,7 +174,7 @@ theorem gpr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       BlkAt C.H orc (recCls.map (BitVec.ofNat 64)) →
       PRep C C.H ocss (fun H o xs => PRep C H o (fun H o cc => CCRep C H o cc) xs) g.ctors →
       TMBlkR C C.H oms g.cls → BlkAt C.H opm (g.params.map Enc.idxW) → SlotBlk C C.H os g.slots →
-      BlkAt C.H opr (g.pre.map Enc.idxW) → Elems C.H pn pushed → BlkAt C.H prn (rns.map Enc.idxW) →
+      BlkAt C.H opr (g.pre.map Enc.idxW) → Elems C.H pn pushed → BlkAt C.H prn (rns.map (optWG Enc.idxW)) →
       SpecR (σ := σ) (Pre C s (gprParams.zip [cellA C ocv, cellA C orl, BitVec.ofNat 64 i,
         BitVec.ofNat 64 cvGs.length, cellA C orc, cellA C ocss, cellA C oms, BitVec.ofNat 64 g.pre.length,
         BitVec.ofNat 64 g.nP, cellA C opm, cellA C os, cellA C opr, BitVec.ofNat 64 (g.nP + g.slots.length),

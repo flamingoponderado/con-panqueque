@@ -211,8 +211,8 @@ theorem cfk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     ⟨by simp +decide [sev, Env.get_cons, Env.get, cfkParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, cfkParams, ctxEnv],
       rfl, by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
     (PostRNB (ctxH C H1) recCls cvGs 0 g.cls.length)
-    (fun _ w _ H' => ∃ o, ∃ rns : List NIdx, w = cellA C o ∧ BlkAt H' o (rns.map Enc.idxW) ∧
-      ∀ j (hj : j < rns.length), classRecOf recCls cvGs (0 + j) = some rns[j])
+    (fun _ w _ H' => ∃ o, ∃ rns : List (Option NIdx), w = cellA C o ∧ BlkAt H' o (rns.map (optWG Enc.idxW)) ∧
+      ∀ j (hj : j < rns.length), classRecOf recCls cvGs (0 + j) = rns[j])
     (fun a w s' st ⟨H', o, rns, hp', hw, hb, hl, hr, hsr⟩ => ⟨H', hp', ⟨o, rns, hw, hb, hr⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rnbParams _ rfl hlk)
       (rnb_spec C hok hc.rnb recCls orc hRC hrcb cvGs ocv hcv (by omega) g.cls.length (by omega)

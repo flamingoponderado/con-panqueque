@@ -5,7 +5,8 @@ import ConPanqueque.T.Ind.RecRules
 
 `cvnBody`: the names of a block of constant records, as a block (the pushed names `cvGs.map (·.name)`).
 `frcBody`: the first recursor at class `t` (`recCls[r] = t`), or the recursor count.  `rnbBody`: for every class
-`t < k`, the name of its first recursor (`classRecOf recCls cvGs t`); a class with no recursor hangs.
+`t < k`, its first recursor's name as an option word (`optWG Enc.idxW (classRecOf recCls cvGs t)`, `0` at a class with
+no recursor).
 -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -176,6 +177,18 @@ theorem classRecOf_of_first (recCls : List Nat) (cvGs : List IConstantVal) (t : 
     simp only [Option.getD_some, Option.map_some]
     simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h']
 
+theorem classRecOf_none_of_first (recCls : List Nat) (cvGs : List IConstantVal) (t : Nat)
+    (h : ¬ firstRecFrom recCls t cvGs.length 0 < cvGs.length) : classRecOf recCls cvGs t = none := by
+  unfold classRecOf
+  have e : List.range cvGs.length = List.range' 0 (cvGs.length - 0) := by rw [List.range_eq_range', Nat.sub_zero]
+  rw [e]
+  revert h
+  unfold firstRecFrom
+  rcases hf : (List.range' 0 (cvGs.length - 0)).find? (fun r => recCls.getD r 0 == t) with _ | r
+  · intro _; simp
+  · intro h
+    have := List.mem_range'_1.mp (List.mem_of_find?_eq_some hf); simp at h; omega
+
 section
 variable {σ : Type}
 
@@ -266,15 +279,20 @@ def fRnb := ofString "classRecNames"
 def rnbParams : List MlS := [rnbO, rnbCv, rnbT, rnbK, rnbN]
 def rnbLocals : List MlS := gaaLocals ++ [rnbR, rnbQ, rnbX]
 
+/-- The rest's names (into `lY`), then the name word in `rnbX` prepended. -/
+def rnbTail (C : Ctx) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, ExS.lY), none)) fRnb [vv rnbO, vv rnbCv, .op .add [vv rnbT, .const 1], vv rnbK, vv rnbN])
+    (prependP C rnbX)
+
 def rnbBody (C : Ctx) : ProgHOL 64 := prologue rnbLocals
   (.ite (.cmp .lower (vv rnbT) (vv rnbK))
     (.seq (.call (some (some (.local, rnbR), none)) fFrc [vv rnbO, vv rnbT, .const 0, vv rnbN])
     (.ite (.cmp .lower (vv rnbR) (vv rnbN))
       (.seq (.assign .local rnbQ (.load .one (.op .add [vv rnbCv, .op .add [.panop .mul [vv rnbR, .const 8], .const 8]])))
       (.seq (.assign .local rnbX (.load .one (vv rnbQ)))
-      (.seq (.call (some (some (.local, ExS.lY), none)) fRnb [vv rnbO, vv rnbCv, .op .add [vv rnbT, .const 1], vv rnbK, vv rnbN])
-      (prependP C rnbX))))
-      hang))
+      (.seq (.assign .local rnbX (.op .add [vv rnbX, .const 1]))
+        (rnbTail C))))
+      (.seq (.assign .local rnbX (.const 0)) (rnbTail C))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
 structure RNBCodes (C : Ctx) : Prop where
@@ -291,8 +309,8 @@ theorem rnb_none (C : Ctx) (vals : List (BitVec 64)) :
 /-- The recursor names of classes `t0 … k-1`, as a block. -/
 def PostRNB (C : Ctx) (recCls : List Nat) (cvGs : List IConstantVal) (t0 k : Nat) (_ : Unit) (w : BitVec 64)
     (s' : AState) (st : PState σ) : Prop :=
-  ∃ H' o, ∃ rns : List NIdx, C.H <+: H' ∧ w = cellA C o ∧ BlkAt H' o (rns.map Enc.idxW) ∧ rns.length = k - t0 ∧
-    (∀ j (hj : j < rns.length), classRecOf recCls cvGs (t0 + j) = some rns[j]) ∧ SR (ctxH C H') s' st
+  ∃ H' o, ∃ rns : List (Option NIdx), C.H <+: H' ∧ w = cellA C o ∧ BlkAt H' o (rns.map (optWG Enc.idxW)) ∧
+    rns.length = k - t0 ∧ (∀ j (hj : j < rns.length), classRecOf recCls cvGs (t0 + j) = rns[j]) ∧ SR (ctxH C H') s' st
 
 theorem postRNB_locals (C : Ctx) (recCls : List Nat) (cvGs : List IConstantVal) (t0 k : Nat) :
     ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
@@ -300,7 +318,7 @@ theorem postRNB_locals (C : Ctx) (recCls : List Nat) (cvGs : List IConstantVal) 
   fun _ _ _ _ _ ⟨H', o, rns, h1, h2, h3, h4, h5, h6⟩ => ⟨H', o, rns, h1, h2, h3, h4, h5, sr_of_eq h6 rfl rfl rfl rfl⟩
 
 set_option maxHeartbeats 16000000 in
-/-- **Every class's recursor name from class `t` on** (`|cvGs| ≤ |recCls|`; a class with no recursor hangs). -/
+/-- **Every class's recursor name from class `t` on**, as option words (`|cvGs| ≤ |recCls|`). -/
 theorem rnb_spec (C : Ctx) (hok : CtxOK C) (hc : RNBCodes C)
     (recCls : List Nat) (orc : Nat) (hRC : BlkAt C.H orc (recCls.map (BitVec.ofNat 64))) (hrcb : ∀ c ∈ recCls, c < 2 ^ 63)
     (cvGs : List IConstantVal) (ocv : Nat) (hcv : PRep C C.H ocv (fun H o cv => CVRep C H o cv) cvGs)
@@ -351,10 +369,50 @@ theorem rnb_spec (C : Ctx) (hok : CtxOK C) (hc : RNBCodes C)
       · simp
       · have := List.mem_range'_1.mp (List.mem_of_find?_eq_some hf); simp; omega
     have hlw2 := nd_lt_iff (firstRecFrom recCls t cvGs.length 0) cvGs.length (by omega) (by omega)
+    -- the tail at any name word
+    have htail : ∀ (Γ : Env) (xo : Option NIdx) (H1 : List (BitVec 64)), H <+: H1 →
+        classRecOf recCls cvGs t = xo →
+        Γ.get rnbO = some (cellA C orc) → Γ.get rnbCv = some (cellA C ocv) → Γ.get rnbT = some (BitVec.ofNat 64 t) →
+        Γ.get rnbK = some (BitVec.ofNat 64 k) → Γ.get rnbN = some (BitVec.ofNat 64 cvGs.length) →
+        Γ.get rnbX = some (optWG Enc.idxW xo) → Γ.get lCz = none →
+        SpecR (σ := σ) (Inv (ctxH C H1) s1 Γ [] (ctxLocals ++ rnbLocals)) (rnbTail C) s1 (pure ())
+          (PostRNB (ctxH C H) recCls cvGs t k) := by
+      intro Γ xo H1 hp1 hxo g1 g2 g3 g4 g5 g6 g7
+      unfold rnbTail
+      refine specR_congr (m' := pure () >>= fun _ => pure ()) (by rw [pure_bind]) ?_
+      refine specR_callNIH (C := ctxH C H1) ExS.lY fRnb rnbParams
+        [vv rnbO, vv rnbCv, .op .add [vv rnbT, .const 1], vv rnbK, vv rnbN]
+        (rnbBody C) [cellA C orc, cellA C ocv, BitVec.ofNat 64 (t + 1), BitVec.ofNat 64 k, BitVec.ofNat 64 cvGs.length]
+        (by decide) rfl (by decide) hc.self
+        ⟨by simp [sev, g1], by simp [sev, g2], by simp [sev, g3]; exact word_add1_eq t, by simp [sev, g4],
+          by simp [sev, g5], trivial⟩
+        (PostRNB (ctxH C H1) recCls cvGs (t + 1) k)
+        (fun _ w _ H' => ∃ o, ∃ rns : List (Option NIdx), w = cellA C o ∧ BlkAt H' o (rns.map (optWG Enc.idxW)) ∧
+          rns.length = k - (t + 1) ∧ ∀ j (hj : j < rns.length), classRecOf recCls cvGs (t + 1 + j) = rns[j])
+        (fun a w s' st ⟨H', o, rns, hp', hw, hb, hl, hr, hsr⟩ => ⟨H', hp', ⟨o, rns, hw, hb, hl, hr⟩, hsr⟩)
+        (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rnbParams _ rfl hlk)
+          (ih (t + 1) H1 s1 (by omega) (by omega) (hp.trans hp1)))
+        (fun _ w s2 H2 hp2 ⟨oy, rns, hw, hry, hrl, hrr⟩ => ?_)
+      subst hw
+      have hp2' : H1 <+: H2 := hp2
+      refine ExPre.prepend_spec C hok (H := H2) rnbX (optWG Enc.idxW xo) oy (rns.map (optWG Enc.idxW)) (by decide)
+        (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, g6]) hry (by decide)
+        (by simp +decide [Env.get_cons, g7]) (by decide) (fun H' o t' hp' hb hsr => ?_)
+      refine ⟨H', o, xo :: rns, hp1.trans (hp2'.trans hp'), rfl, by simpa using hb, by simp; omega, fun j hj => ?_, hsr⟩
+      rcases j with _ | j
+      · simpa using hxo
+      · have := hrr j (by simpa using hj)
+        rw [show t + (j + 1) = t + 1 + j by omega]; simpa using this
     by_cases hfd : firstRecFrom recCls t cvGs.length 0 < cvGs.length
     swap
-    · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]; omega)
-        (fun h => absurd rfl h) (fun _ => specR_hangI)
+    · refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)]; omega)
+        (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_assignI rnbX (.const 0) 0 (by decide) rfl ?_
+      exact htail _ none H (List.prefix_refl _) (classRecOf_none_of_first recCls cvGs t hfd)
+        (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv])
+        (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv])
+        (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv]) (by simp +decide [Env.get_cons, optWG])
+        (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv])
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv]; simp +decide [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw2.mpr hfd]) (fun _ => ?_) (fun h => absurd h (by decide))
     have hcro := classRecOf_of_first recCls cvGs t hfd
     generalize firstRecFrom recCls t cvGs.length 0 = r at hfd hcro
@@ -365,30 +423,13 @@ theorem rnb_spec (C : Ctx) (hok : CtxOK C) (hc : RNBCodes C)
       (by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv]; exact cellA_mulIdx C ocv r (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) rnbX (vv rnbQ) ovs[r] _ (get_prefix hcvi.1 hp) (by decide)
       (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
-    refine specR_congr (m' := pure () >>= fun _ => pure ()) (by rw [pure_bind]) ?_
-    refine specR_callNIH (C := ctxH C H) ExS.lY fRnb rnbParams [vv rnbO, vv rnbCv, .op .add [vv rnbT, .const 1], vv rnbK, vv rnbN]
-      (rnbBody C) [cellA C orc, cellA C ocv, BitVec.ofNat 64 (t + 1), BitVec.ofNat 64 k, BitVec.ofNat 64 cvGs.length]
-      (by decide) rfl (by decide) hc.self
-      ⟨by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv]; exact word_add1_eq t,
-        by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rnbParams, ctxEnv], trivial⟩
-      (PostRNB (ctxH C H) recCls cvGs (t + 1) k)
-      (fun _ w _ H' => ∃ o, ∃ rns : List NIdx, w = cellA C o ∧ BlkAt H' o (rns.map Enc.idxW) ∧ rns.length = k - (t + 1) ∧
-        ∀ j (hj : j < rns.length), classRecOf recCls cvGs (t + 1 + j) = some rns[j])
-      (fun a w s' st ⟨H', o, rns, hp', hw, hb, hl, hr, hsr⟩ => ⟨H', hp', ⟨o, rns, hw, hb, hl, hr⟩, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rnbParams _ rfl hlk)
-        (ih (t + 1) H s1 (by omega) (by omega) hp))
-      (fun _ w s2 H2 hp2 ⟨oy, rns, hw, hry, hrl, hrr⟩ => ?_)
-    subst hw
-    have hp2' : H <+: H2 := hp2
-    refine ExPre.prepend_spec C hok (H := H2) rnbX (Enc.idxW cvGs[r].name) oy (rns.map Enc.idxW) (by decide)
-      (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hry (by decide)
-      (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv]) (by decide) (fun H' o t' hp' hb hsr => ?_)
-    refine ⟨H', o, cvGs[r].name :: rns, hp2'.trans hp', rfl, by simpa using hb, by simp; omega, fun j hj => ?_, hsr⟩
-    rcases j with _ | j
-    · simpa using hcro
-    · have := hrr j (by simpa using hj)
-      rw [show t + (j + 1) = t + 1 + j by omega]; simpa using this
+    refine specR_assignI rnbX _ (optWG Enc.idxW (some cvGs[r].name)) (by decide)
+      (by simp +decide [sev, Env.get_cons, optWG]) ?_
+    exact htail _ (some cvGs[r].name) H (List.prefix_refl _) hcro
+      (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv])
+      (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv])
+      (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv]) (by simp +decide [Env.get_cons])
+      (by simp +decide [Env.get_cons, Env.get, rnbParams, ctxEnv])
 
 end
 
