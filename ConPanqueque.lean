@@ -542,6 +542,7 @@ import ConPanqueque.T.Ind.NestFramesCont
 import ConPanqueque.T.Ind.NestFramesPos
 import ConPanqueque.T.Ind.NestFramesAll
 import ConPanqueque.T.Ind.NestRootF
+import ConPanqueque.T.Ind.SeedsF
 import ConPanqueque.T.Ind.K53Tkb
 import ConPanqueque.T.Ind.ReduceMember
 import ConPanqueque.T.Ind.NestFields
