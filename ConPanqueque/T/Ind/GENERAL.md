@@ -1120,3 +1120,14 @@ whose rules' fires denote), `rgw`/`grq` take fire words, `gps` pushes each gener
 `gpsM` effectful in `blockRecInfosTF` (returns the infos; `cts` applies `tail_fe` to them).  Still member-only
 upstream: `sqk` hangs on an outside major (so `OutOK` keeps its member part), `sqr` simplifies `generatedFire` with
 it.  Next: `sno`/`snd` (`generatedFire` + `streamNestedOk`/`streamNestedDom`) in `sqr`, then `sqk`/`OutOK`.
+
+Progress (edde76b): items 1 and 3 done — `StreamNested.lean` (`liftPinsFill`, `snd` = `streamNestedOk` at a nested
+fire, `sno` = `generatedFire >>= streamNestedOk`), `sqr` calls `sno` (guards `rP`, `mI` < 2^62), `sqk` takes an
+outside major's K as `false`, `OutOK` is only the constructor bound.
+
+Item 4 plan (install): `rin` computes the fire with `fx` (`recFire`, params `[tgt, k, mI, rP, ty]`; `rin` gains
+`k`), writes the record at that fire (`rq_spec` already takes any heap `FireE`), pushes with `specR_idxInsIF`; the
+`FireDenL` comes from a hypothesis `∀ sa sb f, StateOK sa → PinsOK sa → Ext C.St sa.store → recFire p rc sa =
+.ok (f, sb) → FireDen f sb.store` (as `br_spec`'s `hRD`, discharged in `IndRun` by `recFires_den`) plus the level
+count bound from the heap record.  `ria`/`cbkInst` are restated over `blockRecs p rcs >>= pushAll` (per-element
+bind; pushes are pure), `CheckBlockK` drops `blockRecs_plain`.
