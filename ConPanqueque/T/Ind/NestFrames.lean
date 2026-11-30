@@ -1,6 +1,6 @@
 import ConPanqueque.T.Ind.RFFrame
 import ConPanqueque.T.Ind.NestCtors
-import ConPanqueque.T.Ind.K53
+import ConPanqueque.T.Ind.K53Tkb
 import ConPanqueque.T.Ex.BinderPair
 
 /-!
