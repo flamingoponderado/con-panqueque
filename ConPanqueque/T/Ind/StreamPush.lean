@@ -52,6 +52,18 @@ theorem sumRules_plain : ∀ (cs : List (IConstantVal × Nat)) (rhss : List EIdx
 
 /-! ## The rules' environment records -/
 
+theorem sumRules_fire_getElem (cs : List (IConstantVal × Nat)) (rhss : List EIdx) (h : rhss.length = cs.length)
+    (f : IRecRuleFire) (j : Nat) (hj : j < cs.length) :
+    ((sumRules cs rhss).map (fun r => { r with fire := f }))[j]'(by rw [List.length_map, sumRules_length cs rhss h]; exact hj) =
+      { ctor := cs[j].1.name, nfields := cs[j].2, fire := f, rhs := rhss[j]'(by omega) } := by
+  simp only [List.getElem_map]; rw [sumRules_getElem cs rhss h j hj]
+
+theorem sumRules_map_plain : ∀ (cs : List (IConstantVal × Nat)) (rhss : List EIdx),
+    (sumRules cs rhss).map (fun r => { r with fire := .plain }) = sumRules cs rhss
+  | c :: cs, r :: rhss => by simp only [sumRules, List.map_cons, sumRules_map_plain cs rhss]
+  | [], _ => rfl
+  | _ :: _, [] => rfl
+
 def rgC := ofString "rg_c"
 def rgH := ofString "rg_h"
 def rgD := ofString "rg_d"
@@ -63,9 +75,12 @@ def rgNf := ofString "rg_nf"
 def rgRh := ofString "rg_rh"
 def rgX := ofString "rg_x"
 def rgR := ofString "rg_r"
+def rgTg := ofString "rg_tg"
+def rgLv := ofString "rg_lv"
+def rgPs := ofString "rg_ps"
 def fRgw := ofString "genRulesEnvFill"
 
-def rgwParams : List MlS := [rgC, rgH, rgD, rgI, rgN]
+def rgwParams : List MlS := [rgC, rgH, rgD, rgI, rgN, rgTg, rgLv, rgPs]
 def rgwLocals : List MlS := [rgQ, rgCt, rgNf, rgRh, rgX, rgR]
 
 /-- Rule `i` from the constructor block at `rgC` (pointer, field count pairs) and the right-hand sides at `rgH`, as an
@@ -76,10 +91,10 @@ def rgwBody (C : Ctx) : ProgHOL 64 := prologue rgwLocals
     (.seq (.assign .local rgCt (.load .one (vv rgQ)))
     (.seq (.assign .local rgNf (.load .one (.op .add [vv rgC, .op .add [.panop .mul [vv rgI, .const 16], .const 16]])))
     (.seq (.assign .local rgRh (.load .one (.op .add [vv rgH, .op .add [.panop .mul [vv rgI, .const 8], .const 8]])))
-    (envRecP C rgX [vv rgCt, vv rgNf, .const 0, .const 0, .const 0, vv rgRh]
+    (envRecP C rgX [vv rgCt, vv rgNf, vv rgTg, vv rgLv, vv rgPs, vv rgRh]
     (.seq (.store (.op .add [vv rgD, .op .add [.panop .mul [vv rgI, .const 8], .const 8]]) (vv rgX))
     (.seq (.call (some (some (.local, rgR), none)) fRgw
-      [vv rgC, vv rgH, vv rgD, .op .add [vv rgI, .const 1], vv rgN])
+      [vv rgC, vv rgH, vv rgD, .op .add [vv rgI, .const 1], vv rgN, vv rgTg, vv rgLv, vv rgPs])
       (.return (.const 0)))))))))
     (.return (.const 0)))
 
@@ -87,14 +102,14 @@ section
 variable {σ : Type}
 
 def PostRG (C : Ctx) (Hc EH : List (BitVec 64)) (od : Nat) (cs : List (IConstantVal × Nat)) (rhss : List EIdx)
-    (i : Nat) (_ : Unit) (_ : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+    (f : IRecRuleFire) (i : Nat) (_ : Unit) (_ : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
   ∃ H' EH', Hc <+: H' ∧ EH <+: EH' ∧ SR (ctxE (ctxH C H') EH') s' st ∧
     ∀ j (hj : j < cs.length) (hj' : j < rhss.length), i ≤ j → ∃ q, H'[od + 1 + j]? = some (ecell C q) ∧
-      RuleE C.EB EH' q { ctor := cs[j].1.name, nfields := cs[j].2, fire := .plain, rhs := rhss[j] }
+      RuleE C.EB EH' q { ctor := cs[j].1.name, nfields := cs[j].2, fire := f, rhs := rhss[j] }
 
 theorem postRG_locals (C : Ctx) (Hc EH : List (BitVec 64)) (od : Nat) (cs : List (IConstantVal × Nat))
-    (rhss : List EIdx) (i : Nat) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
-    PostRG C Hc EH od cs rhss i a w s' st → PostRG C Hc EH od cs rhss i a w s' { st with locals := L } :=
+    (rhss : List EIdx) (f : IRecRuleFire) (i : Nat) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
+    PostRG C Hc EH od cs rhss f i a w s' st → PostRG C Hc EH od cs rhss f i a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨H', EH', h1, h2, h3, h4⟩ => ⟨H', EH', h1, h2, sr_of_eq h3 rfl rfl rfl rfl, h4⟩
 
 theorem rgw_none (C : Ctx) (vals : List (BitVec 64)) :
@@ -107,16 +122,18 @@ theorem rgw_spec (C : Ctx) (hok : CtxOK C)
     (hcode : C.code.lookup fRgw = some (rgwParams.map (fun p => (p, ShapeHOL.one)), rgwBody C, .one))
     (cs : List (IConstantVal × Nat)) (rhss : List EIdx) (oc orh od : Nat) (H0 : List (BitVec 64))
     (hcs : CtorsRep C H0 oc cs) (hrh : BlkAt H0 orh (rhss.map Enc.idxW)) (hlen : rhss.length = cs.length)
-    (hcl : cs.length < 2 ^ 58) :
+    (hcl : cs.length < 2 ^ 58) (f : IRecRuleFire) (tg lvw psw : BitVec 64) :
     ∀ k i (H Hc EH : List (BitVec 64)) (s : AState), cs.length - i = k → i ≤ cs.length → H0 <+: Hc →
       Hc.length ≤ od + 1 + i → Hc <+: H → od + 1 + cs.length ≤ H.length → C.EH <+: EH →
+      FireW C.EB EH tg lvw psw f →
       SpecR (Pre (σ := σ) (ctxE (ctxH C H) EH) s (rgwParams.zip [cellA C oc, cellA C orh, cellA C od,
-        BitVec.ofNat 64 i, BitVec.ofNat 64 cs.length])) (rgwBody C) s (pure ()) (PostRG C Hc EH od cs rhss i) := by
+        BitVec.ofNat 64 i, BitVec.ofNat 64 cs.length, tg, lvw, psw])) (rgwBody C) s (pure ())
+        (PostRG C Hc EH od cs rhss f i) := by
   intro k
   induction k with
   | zero =>
-    intro i H Hc EH s hk hi h0 hHc hp hl hpe
-    refine specR_prologue (postRG_locals _ _ _ _ _ _ _) (rgw_none _ _) ?_
+    intro i H Hc EH s hk hi h0 hHc hp hl hpe hfw
+    refine specR_prologue (postRG_locals _ _ _ _ _ _ _ _) (rgw_none _ _) ?_
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
     have hHN' : H.length ≤ C.HN := hHN
     have hlay := hok.heapLay
@@ -126,9 +143,9 @@ theorem rgw_spec (C : Ctx) (hok : CtxOK C)
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H, EH, hp, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl,
       fun j hj _ hij => by omega⟩)
   | succ k ih =>
-    intro i H Hc EH s hk hi h0 hHc hp hl hpe
+    intro i H Hc EH s hk hi h0 hHc hp hl hpe hfw
     have hil : i < cs.length := by omega
-    refine specR_prologue (postRG_locals _ _ _ _ _ _ _) (rgw_none _ _) ?_
+    refine specR_prologue (postRG_locals _ _ _ _ _ _ _ _) (rgw_none _ _) ?_
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
     have hHN' : H.length ≤ C.HN := hHN
     have hlay := hok.heapLay
@@ -148,18 +165,20 @@ theorem rgw_spec (C : Ctx) (hok : CtxOK C)
     refine UD.specR_heapLoadI' (C := ctxE (ctxH C H) EH) rgRh _ (orh + 1 + i) _ (get_prefix hrhi h0H) (by decide)
       (by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv]; exact cellA_mulIdx C orh i (by omega)) ?_
     have hokE : CtxOK (ctxE (ctxH C H) EH) := ctxOK_E (ctxOK_H hok H) hpe
-    refine specR_envRecI hokE rgX [vv rgCt, vv rgNf, .const 0, .const 0, .const 0, vv rgRh]
-      [Enc.idxW cs[i].1.name, BitVec.ofNat 64 cs[i].2, 0, 0, 0, Enc.idxW (rhss[i]'(by omega))]
+    refine specR_envRecI hokE rgX [vv rgCt, vv rgNf, vv rgTg, vv rgLv, vv rgPs, vv rgRh]
+      [Enc.idxW cs[i].1.name, BitVec.ofNat 64 cs[i].2, tg, lvw, psw, Enc.idxW (rhss[i]'(by omega))]
       (by decide) rfl (by decide)
       (fun w j hj hj' => by
         rcases j with _ | _ | _ | _ | _ | _ | j <;>
           first | (simp +decide [sev, Env.get, rgwParams, ctxEnv]; done) | (simp at hj; omega))
       (fun EH1 hp1 hl1 hv1 => ?_)
     have hq0 : ∀ j (hj : j < 6), EH1[EH.length + j]? = some ([Enc.idxW cs[i].1.name, BitVec.ofNat 64 cs[i].2,
-        0, 0, 0, Enc.idxW (rhss[i]'(by omega))] : List (BitVec 64))[j] := fun j hj => hv1 j (by simpa using hj)
+        tg, lvw, psw, Enc.idxW (rhss[i]'(by omega))] : List (BitVec 64))[j] := fun j hj => hv1 j (by simpa using hj)
     have hrE : RuleE C.EB EH1 EH.length
-        { ctor := cs[i].1.name, nfields := cs[i].2, fire := .plain, rhs := rhss[i]'(by omega) } :=
-      ⟨hq0 0 (by decide), ⟨hq0 1 (by decide), hcnf.2⟩, hq0 2 (by decide), hq0 5 (by decide)⟩
+        { ctor := cs[i].1.name, nfields := cs[i].2, fire := f, rhs := rhss[i]'(by omega) } :=
+      ⟨hq0 0 (by decide), ⟨hq0 1 (by decide), hcnf.2⟩,
+        fireE_of_fireW (hq0 2 (by decide)) (hq0 3 (by decide)) (hq0 4 (by decide)) (fireW_mono hp1 hfw),
+        hq0 5 (by decide)⟩
     have hj : od + 1 + i < (ctxH (ctxE (ctxH C H) EH1) H).H.length := by show od + 1 + i < H.length; omega
     refine specR_heapStoreI (ctxOK_E (ctxOK_H hok H) (hpe.trans hp1)) _ (vv rgX) (od + 1 + i) hj (ecell C EH.length)
       (by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv]; exact cellA_mulIdx C od i (by omega))
@@ -180,13 +199,13 @@ theorem rgw_spec (C : Ctx) (hok : CtxOK C)
       exact get_prefix (List.getElem?_eq_getElem hj) hpB
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNC (C := ctxE (ctxH C B) EH1) rgR fRgw rgwParams
-      [vv rgC, vv rgH, vv rgD, .op .add [vv rgI, .const 1], vv rgN] (rgwBody C)
-      [cellA C oc, cellA C orh, cellA C od, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 cs.length]
+      [vv rgC, vv rgH, vv rgD, .op .add [vv rgI, .const 1], vv rgN, vv rgTg, vv rgLv, vv rgPs] (rgwBody C)
+      [cellA C oc, cellA C orh, cellA C od, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 cs.length, tg, lvw, psw]
       (by decide) rfl (by decide) hcode ?_
-      (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧ PostRG C Hc' EH1 od cs rhss (i + 1) a w s' st)
+      (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧ PostRG C Hc' EH1 od cs rhss f (i + 1) a w s' st)
       (fun a w s' C' => s' = s ∧ ∃ H' EH', C' = ctxE (ctxH C H') EH' ∧ Hc' <+: H' ∧ EH1 <+: EH' ∧
         ∀ j (hj : j < cs.length) (hj' : j < rhss.length), i + 1 ≤ j → ∃ q, H'[od + 1 + j]? = some (ecell C q) ∧
-          RuleE C.EB EH' q { ctor := cs[j].1.name, nfields := cs[j].2, fire := .plain, rhs := rhss[j] })
+          RuleE C.EB EH' q { ctor := cs[j].1.name, nfields := cs[j].2, fire := f, rhs := rhss[j] })
       (fun a w s' st ⟨hr, H', EH', hp', hpe', hs', hc'⟩ => by
         simp only [pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hr
         obtain ⟨-, rfl⟩ := hr
@@ -194,12 +213,15 @@ theorem rgw_spec (C : Ctx) (hok : CtxOK C)
       (fun u hu _ hlk => specR_run (fun w hw => by
         subst hw
         exact ih (i + 1) B Hc' EH1 s (by omega) (by omega) (h0.trans hHcc) (by simp [Hc']; omega) hpc' (by omega)
-          (hpe.trans hp1) _ (pre_of_lookups hu rgwParams _ rfl hlk)))
+          (hpe.trans hp1) (fireW_mono hp1 hfw) _ (pre_of_lookups hu rgwParams _ rfl hlk)))
       (fun a w s' C' ⟨hs', H', EH', eC, hp', hpe', hc'⟩ => ?_)
     · exact ⟨by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, rgwParams, ctxEnv], trivial⟩
     subst eC hs'
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H', EH', hHcc.trans hp', hp1.trans hpe', sr_of_eq ht.sr rfl rfl rfl rfl,
@@ -227,16 +249,19 @@ def gqD := ofString "gq_d"
 def gqX := ofString "gq_x"
 def gqB := ofString "gq_b"
 def gqO := ofString "gq_o"
+def gqTg := ofString "gq_tg"
+def gqLv := ofString "gq_lv"
+def gqPs := ofString "gq_ps"
 def fGrq := ofString "genRecRecW"
 
-def grqParams : List MlS := [gqCv, gqMi, gqRp, gqIk, gqC, gqH, gqN]
+def grqParams : List MlS := [gqCv, gqMi, gqRp, gqIk, gqC, gqH, gqN, gqTg, gqLv, gqPs]
 def grqLocals : List MlS := [gqD, gqX, gqB, gqO]
 
 def grqBody (C : Ctx) : ProgHOL 64 := prologue grqLocals
   (guardP gqN 58
   (allocP C gqD (.shift .lsl (.op .add [vv gqN, .const 1]) (.const 3))
   (.seq (.store (vv gqD) (vv gqN))
-  (.seq (.call (some (some (.local, gqX), none)) fRgw [vv gqC, vv gqH, vv gqD, .const 0, vv gqN])
+  (.seq (.call (some (some (.local, gqX), none)) fRgw [vv gqC, vv gqH, vv gqD, .const 0, vv gqN, vv gqTg, vv gqLv, vv gqPs])
   (envBlkP C gqB gqD gqN gqX
   (.seq (.call (some (some (.local, gqO), none)) fConstRec
     [vv gqCv, .const 5, vv gqMi, vv gqRp, vv gqIk, vv gqB, .const 0, .const 0])
@@ -258,10 +283,11 @@ theorem grq_spec (C : Ctx) (hok : CtxOK C)
     (cv : IConstantVal) (ocv : Nat) (hcv : CVRep C C.H ocv cv) (hlps : cv.levelParams.length < 2 ^ 60)
     (mI rP : Nat) (hmI : mI < 2 ^ 63) (hrP : rP < 2 ^ 63) (isK : Bool)
     (cs : List (IConstantVal × Nat)) (rhss : List EIdx) (oc orh : Nat) (hcs : CtorsRep C C.H oc cs)
-    (hrh : BlkAt C.H orh (rhss.map Enc.idxW)) (hlen : rhss.length = cs.length) (s : AState) :
+    (hrh : BlkAt C.H orh (rhss.map Enc.idxW)) (hlen : rhss.length = cs.length)
+    (f : IRecRuleFire) (tg lvw psw : BitVec 64) (hfw : FireW C.EB C.EH tg lvw psw f) (s : AState) :
     SpecR (σ := σ) (Pre C s (grqParams.zip [cellA C ocv, BitVec.ofNat 64 mI, BitVec.ofNat 64 rP, boolW isK,
-      cellA C oc, cellA C orh, BitVec.ofNat 64 cs.length])) (grqBody C) s (pure ())
-      (PostRQ C (.recInfo cv mI rP isK (sumRules cs rhss)) s) := by
+      cellA C oc, cellA C orh, BitVec.ofNat 64 cs.length, tg, lvw, psw])) (grqBody C) s (pure ())
+      (PostRQ C (.recInfo cv mI rP isK ((sumRules cs rhss).map (fun r => { r with fire := f }))) s) := by
   refine specR_prologue (postRQ_locals _ _ _) (grq_none _ _) ?_
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
   have hHN' : C.H.length ≤ C.HN := hHN
@@ -297,34 +323,37 @@ theorem grq_spec (C : Ctx) (hok : CtxOK C)
   -- the rules
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
   refine specR_callNC (C := ctxE (ctxH C B) C.EH) gqX fRgw rgwParams
-    [vv gqC, vv gqH, vv gqD, .const 0, vv gqN] (rgwBody C)
-    [cellA C oc, cellA C orh, cellA C H2.length, BitVec.ofNat 64 0, BitVec.ofNat 64 cs.length]
+    [vv gqC, vv gqH, vv gqD, .const 0, vv gqN, vv gqTg, vv gqLv, vv gqPs] (rgwBody C)
+    [cellA C oc, cellA C orh, cellA C H2.length, BitVec.ofNat 64 0, BitVec.ofNat 64 cs.length, tg, lvw, psw]
     (by decide) rfl (by decide) hcr
     ⟨by simp +decide [sev, Env.get, grqParams, ctxEnv], by simp +decide [sev, Env.get, grqParams, ctxEnv],
-      by simp +decide [sev, Env.get] <;> rfl, rfl, by simp +decide [sev, Env.get, grqParams, ctxEnv], trivial⟩
-    (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧ PostRG C Hc C.EH H2.length cs rhss 0 a w s' st)
+      by simp +decide [sev, Env.get] <;> rfl, rfl, by simp +decide [sev, Env.get, grqParams, ctxEnv],
+      by simp +decide [sev, Env.get, grqParams, ctxEnv], by simp +decide [sev, Env.get, grqParams, ctxEnv],
+      by simp +decide [sev, Env.get, grqParams, ctxEnv], trivial⟩
+    (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧ PostRG C Hc C.EH H2.length cs rhss f 0 a w s' st)
     (fun a w s' C' => s' = s ∧ ∃ H3 EH2, C' = ctxE (ctxH C H3) EH2 ∧ Hc <+: H3 ∧ C.EH <+: EH2 ∧
       ∀ j (hj : j < cs.length) (hj' : j < rhss.length), 0 ≤ j → ∃ q, H3[H2.length + 1 + j]? = some (ecell C q) ∧
-        RuleE C.EB EH2 q { ctor := cs[j].1.name, nfields := cs[j].2, fire := .plain, rhs := rhss[j] })
+        RuleE C.EB EH2 q { ctor := cs[j].1.name, nfields := cs[j].2, fire := f, rhs := rhss[j] })
     (fun a w s' st ⟨hr, H3, EH2, h1, h2, h3, h4⟩ =>
       ⟨_, ⟨pure_run_unit _ _ _ hr, H3, EH2, rfl, h1, h2, h4⟩, h3⟩)
     (fun u hu _ hlk => specR_run (fun w' hw' => by
       subst hw'
-      exact rgw_spec C hok hcr cs rhss oc orh H2.length C.H hcs hrh hlen hn58 _ 0 B Hc C.EH s rfl (Nat.zero_le _)
-        (hp2'.trans hpc) (by simp [Hc]) (List.take_prefix _ _) (by omega) (List.prefix_refl _) _
+      exact rgw_spec C hok hcr cs rhss oc orh H2.length C.H hcs hrh hlen hn58 f tg lvw psw _ 0 B Hc C.EH s rfl (Nat.zero_le _)
+        (hp2'.trans hpc) (by simp [Hc]) (List.take_prefix _ _) (by omega) (List.prefix_refl _) hfw _
         (pre_of_lookups hu rgwParams _ rfl hlk)))
     (fun _ w4 s2 C2 ⟨hs2, H3, EH2, eC2, hp3, hpe2, hrs3⟩ => ?_)
   subst eC2; subst s2
-  have hrsl := sumRules_length cs rhss hlen
+  have hrsl : ((sumRules cs rhss).map (fun r => { r with fire := f })).length = cs.length := by
+    rw [List.length_map]; exact sumRules_length cs rhss hlen
   -- the pointer block, copied
   let xs : List (BitVec 64) := (List.range cs.length).map (fun j => (H3[H2.length + 1 + j]?).getD 0)
   have hxsl : xs.length = cs.length := by simp [xs]
   have hxs : ∀ j (hj : j < xs.length), ∃ q, xs[j] = ecell C q ∧
-      RuleE C.EB EH2 q ((sumRules cs rhss)[j]'(by omega)) := by
+      RuleE C.EB EH2 q (((sumRules cs rhss).map (fun r => { r with fire := f }))[j]'(by omega)) := by
     intro j hj
     obtain ⟨q, hq, hre⟩ := hrs3 j (by omega) (by omega) (Nat.zero_le _)
     refine ⟨q, by simp [xs, hq], ?_⟩
-    rw [sumRules_getElem cs rhss hlen j (by omega)]; exact hre
+    rw [sumRules_fire_getElem cs rhss hlen f j (by omega)]; exact hre
   have hbx : BlkAt H3 H2.length xs := by
     refine ⟨by rw [hxsl]; exact get_prefix hHc0 hp3, fun j hj => ?_⟩
     obtain ⟨q, hq, -⟩ := hrs3 j (by omega) (by omega) (Nat.zero_le _)
@@ -486,7 +515,7 @@ def gpsStep (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local gsMi (.load .one (.op .add [vv gsRr, .const 16])))
   (.seq (.assign .local gsIk (.load .one (.op .add [vv gsRr, .const 40])))
   (.seq (.call (some (some (.local, gsX), none)) fGrq
-      [vv gsOcv, vv gsMi, vv gsRp, vv gsIk, vv gsOc, vv gsOrh, vv gsNc])
+      [vv gsOcv, vv gsMi, vv gsRp, vv gsIk, vv gsOc, vv gsOrh, vv gsNc, .const 0, .const 0, .const 0])
   (idxInsP C (vv gsNm) (vv gsX) gsRi
   (.seq (.call (some (some (.local, gsFl), none)) fFlags [])
   (.seq (.call (some (some (.local, gsR), none)) fGps
@@ -710,13 +739,13 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         (sumRules out[i].2.1.ctors out[i].2.2)) = ci := by rw [hci, hmaj, hrpe, hKi]
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => _) (by rw [pure_bind]) ?_
     refine specR_callNC (C := C) (D := ctxLocals ++ gpsLocals) gsX fGrq grqParams
-      [vv gsOcv, vv gsMi, vv gsRp, vv gsIk, vv gsOc, vv gsOrh, vv gsNc] (grqBody C)
+      [vv gsOcv, vv gsMi, vv gsRp, vv gsIk, vv gsOc, vv gsOrh, vv gsNc, .const 0, .const 0, .const 0] (grqBody C)
       [cellA C ocv, BitVec.ofNat 64 p.recs[i].mI, BitVec.ofNat 64 p.recs[i].rP, boolW p.recs[i].isK, cellA C oc,
-        cellA C orh, BitVec.ofNat 64 out[i].2.1.ctors.length]
+        cellA C orh, BitVec.ofNat 64 out[i].2.1.ctors.length, 0, 0, 0]
       (by decide) rfl (by decide) hc.grq
       ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
         by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
-        by simp +decide [sev, Env.get_cons], trivial⟩
+        by simp +decide [sev, Env.get_cons], rfl, rfl, rfl, trivial⟩
       (PostRQ C ci s)
       (fun _ w s' C' => s' = s ∧ ∃ H' EH o, C' = ctxE (ctxH C H') EH ∧ C.H <+: H' ∧ C.EH <+: EH ∧ w = ecell C o ∧
         CIE C.EB EH o ci)
@@ -726,8 +755,8 @@ theorem gps_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         (by
           have h := grq_spec (σ := σ) C hok (by ctx_tr hc.csc.cp) hc.rgw (by ctx_tr hc.csc.cw) out[i].1 ocv hcv
             (by rw [hlpsE]; omega) p.recs[i].mI p.recs[i].rP hmi.2 hrp.2 p.recs[i].isK out[i].2.1.ctors out[i].2.2 oc orh hcr
-            hrh hlen1 s
-          rw [hciE] at h
+            hrh hlen1 .plain 0 0 0 rfl s
+          rw [sumRules_map_plain, hciE] at h
           exact h))
       (fun _ w s3 C3 ⟨hs3, H2, EH2, ox, eC, hpH2, hpE2, hw, hcie⟩ => ?_)
     subst eC hw s3
