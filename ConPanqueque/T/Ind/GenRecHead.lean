@@ -650,7 +650,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (fun a w s' st ⟨hrun, H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨hrun, o, hw, hr⟩, hsr⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu ccsParams _ rfl hlk)
       (ccs_spec mode ra C hok hs hc.ccs p (p.formers.map (·.type)) rfl hml 0 0
-        rd ms2 oms hT2 params (fun m hm => (hmem2 m hm).2.1) (by omega) (fun m hm => (hmem2 m hm).1)
+        rd ms2 oms hT2 params (fun m hm => (hmem2 m hm).2.1) (by omega)
         (fun m hm => (hmem2 m hm).2.2.1) (fun m hm => (hmem2 m hm).2.2.2.1)
         om hM ot osl tbl htl htb (fun m hm => (hmem2 m hm).2.2.2.2) (by omega) hcb hsb hnk
         olp pp (by omega) hppl hlp hpf ms2.length 0 H4 s4 (by simp) (by simp) hpC4)))
