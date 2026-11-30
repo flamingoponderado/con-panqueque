@@ -1240,4 +1240,167 @@ theorem ngc_spec (C : Ctx) (hok : CtxOK C) (hc : NGCCodes C) (names : List NIdx)
       (fun h => absurd rfl h) (fun _ => specR_hangI)
 end
 
+
+/-! ## The frame stack: `nestHoleAt` -/
+
+/-- A hole entry `[cname, lvls, ds, base, nIdx]` at `o`. -/
+def HoleRep (C : Ctx) (H : List (BitVec 64)) (o : Nat) (h : NestHole) : Prop :=
+  NKRep C H o h.key ∧ NatE H (o + 3) h.base ∧ NatE H (o + 4) h.nIdx
+
+theorem holeRep_mono {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') {o : Nat} {h : NestHole}
+    (hh : HoleRep C H o h) : HoleRep C H' o h :=
+  ⟨nkRep_mono hp hh.1, natE_mono hp hh.2.1, natE_mono hp hh.2.2⟩
+
+def hlaI := ofString "hla_i"
+def hlaNp := ofString "hla_np"
+def hlaMs := ofString "hla_ms"
+def hlaPg := ofString "hla_pg"
+def hlaT := ofString "hla_t"
+def hlaL := ofString "hla_l"
+def hlaP := ofString "hla_p"
+def hlaX := ofString "hla_x"
+def hlaU := ofString "hla_u"
+def fHoleAt := ofString "holeAt"
+
+def hlaParams : List MlS := [hlaI, hlaNp, hlaMs, hlaPg]
+def hlaLocals : List MlS := [hlaT, hlaL, hlaP, hlaX, hlaU]
+
+def hlaBody : ProgHOL 64 := prologue hlaLocals
+  (.ite (.cmp .lower (vv hlaI) (vv hlaNp)) (.return (.const 0))
+  (.seq (.assign .local hlaT (.op .sub [vv hlaI, vv hlaNp]))
+  (.seq (.assign .local hlaL (.load .one (vv hlaMs)))
+  (.ite (.cmp .lower (vv hlaT) (vv hlaL))
+    (.seq (.assign .local hlaP (.load .one (.op .add [vv hlaMs, .op .add [.panop .mul [vv hlaT, .const 8], .const 8]])))
+    (.seq (.assign .local hlaX (.load .one (.op .add [vv hlaP, .const 16])))
+      (.return (.op .add [vv hlaX, .const 1]))))
+    (.seq (.assign .local hlaU (.op .sub [vv hlaT, vv hlaL]))
+    (.seq (.assign .local hlaL (.load .one (vv hlaPg)))
+    (.ite (.cmp .lower (vv hlaU) (vv hlaL))
+      (.seq (.assign .local hlaP (.load .one (.op .add [vv hlaPg, .op .add [.panop .mul [vv hlaU, .const 8], .const 8]])))
+      (.seq (.assign .local hlaX (.load .one (.op .add [vv hlaP, .const 32])))
+        (.return (.op .add [vv hlaX, .const 1]))))
+      (.return (.const 0)))))))))
+
+section
+variable {σ : Type}
+
+theorem hla_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ hlaLocals → (ctxEnv C ++ hlaParams.zip vals).get x = none :=
+  Knot.params_none C hlaLocals hlaParams vals (by decide) (by decide)
+
+/-- An optional index count as a word. -/
+def PostOW (C : Ctx) (o : Option Nat) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ H', C.H <+: H' ∧ w = optNatW o ∧ SR (ctxH C H') s' st
+
+theorem postOW_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
+    PostOW C a w s' st → PostOW C a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨H', hp, hw, hs⟩ => ⟨H', hp, hw, sr_of_eq hs rfl rfl rfl rfl⟩
+
+theorem nestHoleAt_nIdx (ctx : NestCtx) (prog : List NestHole) (i : Nat) (hk : ctx.nIdxs.length = ctx.names.length) :
+    (nestHoleAt ctx prog i).map (·.nIdx) =
+      if ctx.nP ≤ i then
+        (if i - ctx.nP < ctx.names.length then ctx.nIdxs[i - ctx.nP]?
+         else (prog[i - ctx.nP - ctx.names.length]?).map (·.nIdx))
+      else none := by
+  unfold nestHoleAt NestCtx.rootHoles
+  split
+  · split
+    · rename_i h1 h2
+      rw [List.getElem?_append_left (by simp; omega)]
+      simp [List.getElem?_mapIdx, List.getD_eq_getElem?_getD, show i - ctx.nP < ctx.nIdxs.length by omega]
+      exact ⟨_, List.getElem?_eq_getElem (by omega)⟩
+    · rename_i h1 h2
+      rw [List.getElem?_append_right (by simp; omega)]
+      simp
+  · rfl
+
+set_option maxHeartbeats 8000000 in
+/-- **`holeAt`**: the hole `i`'s index count, `0` off the holes. -/
+theorem hla_spec (C : Ctx) (hok : CtxOK C) (ctx : NestCtx) (ms : List MemberShape) (om : Nat) (prog : List NestHole)
+    (pg : Nat) (H : List (BitVec 64)) (hM : PtrsRep C H om (MemberRep C H) ms) (hP : PRep C H pg (HoleRep C) prog)
+    (hnames : ctx.names = ms.map (·.cvT.name)) (hnidx : ctx.nIdxs = ms.map (·.nIdx)) (hnp : ctx.nP < 2 ^ 63)
+    (hmI : ∀ m ∈ ms, m.nIdx < 2 ^ 62) (hpI : ∀ h ∈ prog, h.nIdx < 2 ^ 62)
+    (i : Nat) (hi : i < 2 ^ 63) (s : AState) :
+    SpecR (σ := σ) (Pre (ctxH C H) s (hlaParams.zip [BitVec.ofNat 64 i, BitVec.ofNat 64 ctx.nP, cellA C om, cellA C pg]))
+      hlaBody s (pure ((nestHoleAt ctx prog i).map (·.nIdx))) (PostOW (ctxH C H)) := by
+  refine specR_prologue (postOW_locals _) (hla_none _ _) ?_
+  have hk : ctx.nIdxs.length = ctx.names.length := by rw [hnidx, hnames]; simp
+  rw [nestHoleAt_nIdx ctx prog i hk]
+  refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
+  have hHN' : H.length ≤ C.HN := hHN
+  have hlay := hok.heapLay
+  have hlw := nd_lt_iff i ctx.nP (by omega) (by omega)
+  by_cases hge : ctx.nP ≤ i
+  swap
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, hlaParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
+        hlw.mpr (by omega)]) (fun _ => ?_) (fun h => absurd h (by decide))
+    simp only [hge, if_false]
+    exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get, hlaParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega)
+    (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [hge, if_true]
+  have hsub : BitVec.ofNat 64 i - BitVec.ofNat 64 ctx.nP = BitVec.ofNat 64 (i - ctx.nP) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
+  refine specR_assignI hlaT _ (BitVec.ofNat 64 (i - ctx.nP)) (by decide)
+    (by simp +decide [sev, Env.get, hlaParams, ctxEnv]; exact hsub) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H) hlaL (vv hlaMs) om _ hM.1 (by decide)
+    (by simp +decide [sev, Env.get_cons, Env.get, hlaParams, ctxEnv]; rfl) ?_
+  have hmsl : ms.length < 2 ^ 61 := by
+    rcases Nat.eq_zero_or_pos ms.length with h | h
+    · omega
+    obtain ⟨oi, hoi, -⟩ := hM.2 (ms.length - 1) (by omega)
+    have := (List.getElem?_eq_some_iff.mp hoi).1; omega
+  have hlw2 := nd_lt_iff (i - ctx.nP) ms.length (by omega) (by omega)
+  have hnl : ctx.names.length = ms.length := by rw [hnames]; simp
+  rw [hnl]
+  by_cases hroot : i - ctx.nP < ms.length
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw2.mpr hroot])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    simp only [hroot, if_true]
+    obtain ⟨oi, hoi, hmr⟩ := hM.2 (i - ctx.nP) hroot
+    refine UD.specR_heapLoadI' (C := ctxH C H) hlaP _ (om + 1 + (i - ctx.nP)) _ hoi (by decide)
+      (by simp +decide [sev, Env.get_cons, Env.get, hlaParams, ctxEnv]; exact cellA_mulIdx C om _ (by omega)) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H) hlaX _ (oi + 2) _ hmr.2.2.1 (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C oi 2) ?_
+    have hmi := hmI _ (List.getElem_mem hroot)
+    refine specR_returnI _ (optNatW (some ms[i - ctx.nP].nIdx))
+      (by simp +decide [sev, Env.get_cons, optNatW]; exact word_add1_eq _) (fun t ht => ⟨H, List.prefix_refl _, ?_,
+        sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    rw [hnidx]; simp [List.getElem?_map, hroot]
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega)
+    (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [hroot, if_false]
+  have hsub2 : BitVec.ofNat 64 (i - ctx.nP) - BitVec.ofNat 64 ms.length = BitVec.ofNat 64 (i - ctx.nP - ms.length) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
+  refine specR_assignI hlaU _ (BitVec.ofNat 64 (i - ctx.nP - ms.length)) (by decide)
+    (by simp +decide [sev, Env.get_cons]; exact hsub2) ?_
+  obtain ⟨os, hol, hob, hor⟩ := hP
+  have hpl := blkAt_len_le hob
+  simp only [List.length_map] at hpl
+  refine UD.specR_heapLoadI' (C := ctxH C H) hlaL (vv hlaPg) pg _ hob.1 (by decide)
+    (by simp +decide [sev, Env.get_cons, Env.get, hlaParams, ctxEnv]; rfl) ?_
+  have hlw3 := nd_lt_iff (i - ctx.nP - ms.length) os.length (by omega) (by omega)
+  by_cases hin : i - ctx.nP - ms.length < prog.length
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, List.length_map, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
+        hlw3.mpr (by omega)]) (fun _ => ?_) (fun h => absurd h (by decide))
+    have hq := hob.2 (i - ctx.nP - ms.length) (by simp; omega)
+    simp only [List.getElem_map] at hq
+    refine UD.specR_heapLoadI' (C := ctxH C H) hlaP _ (pg + 1 + (i - ctx.nP - ms.length)) _ hq (by decide)
+      (by simp +decide [sev, Env.get_cons, Env.get, hlaParams, ctxEnv]; exact cellA_mulIdx C pg _ (by omega)) ?_
+    have hhr := hor (i - ctx.nP - ms.length) hin (by omega)
+    refine UD.specR_heapLoadI' (C := ctxH C H) hlaX _ (os[i - ctx.nP - ms.length] + 4) _ hhr.2.2.1 (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C _ 4) ?_
+    have hpi := hpI _ (List.getElem_mem hin)
+    refine specR_returnI _ (optNatW (some prog[i - ctx.nP - ms.length].nIdx))
+      (by simp +decide [sev, Env.get_cons, optNatW]; exact word_add1_eq _) (fun t ht => ⟨H, List.prefix_refl _, ?_,
+        sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    simp [List.getElem?_eq_getElem hin]
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, List.length_map, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega)
+    (fun h => absurd rfl h) (fun _ => ?_)
+  have hnone : prog[i - ctx.nP - ms.length]? = none := List.getElem?_eq_none (by omega)
+  exact specR_returnI _ 0 rfl (fun t ht => ⟨H, List.prefix_refl _, by rw [hnone]; rfl,
+    sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+end
+
 end ConPanqueque.T.Ind
