@@ -1154,3 +1154,10 @@ outside class (member word 0).
 
 Step 10 (uncommitted at time of writing): `cro` compares the record's target with `croTgE = mb - 1 + (mb == 0)·(k+1)`
 (= `member.getD k`); `k` plumbed `ga → gb (gbK) → crs (crsK) → cro (croK)`.
+
+Step 10 done (4d9220e): binary 271/329 expected-accept.  Step 11 done (4cb3990): `tpd`/`tcc` answer `false`;
+`tmn` returns the class's matching entries as a block, `cns` a block of per-class blocks (`PostCns`), `ccs`
+reads class `i`'s table from it (`tbls`, per-class `hnfs`), `ga` instantiates `ccs_spec` at `ctxH C H4`.
+Binary 283/329.  Remaining expected-accept rejects: reduceMembers 14, checkDefn 11 (Nat div pins: user
+decision), prelude override with renamed copies (main 352/326/323, 6; needs frontOf-style move semantics in
+OverPass + bridge), hoist (main 385, 4), classRecNames 3, internApp 3, misc 6.
