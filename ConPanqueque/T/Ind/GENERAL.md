@@ -971,3 +971,40 @@ The twin's nested positivity is the mutual block `nestFields`/`nestCtors`/`nestF
 application.  Needed: a heap representation of `NestState` (key records `[ind, us, ds]`, an active list, a
 constructor-normal-form list), the per-function procedures with SpecR proofs (one mutual fuel induction, like
 `Inst1`/`ExI`), and threading the state's `ctorNfs` out to `classSeeds`/`nestSeeds` (step 6).  Largest remaining piece.
+
+### Step 5 progress (commits b2a94ca … be7b3b3; all proved, none wired yet)
+
+| Twin | Port | File |
+|---|---|---|
+| `familyKeyChecks` | `fksBody`/`fks_spec` | `FamilyKey.lean` |
+| `ds.allM (fvarB ≤ b)` | `fclBody`/`fcl_spec` (`fvClosedAll`, 1/0) | `NestKeys.lean` |
+| `NestKey ==`, `keys.contains` | `beq`/`bq`/`ke`/`km` (`NKRep`, `nestKey_beq_iff`); `PRep` moved here | `NestKeys.lean` |
+| `piBinders` with the binders as a block | `pbbBody`/`pbb_spec`, `ppBody` (`prependBlk`) | `NestInst.lean` |
+| `nestOcc`/`anyM` leave the state alone | `Pres`, `nestOccGo_pres`, `nestOcc_pres`, `anyM_pres` | `NestInst.lean` |
+| `nestInstType` | `nitBody`/`nit_spec` (`PostNIT`: `[nI, ty]`) | `NestInst.lean` |
+| `nestAcceptGroup` | `nagBody`/`nag_spec` over `acceptL` (`nestAcceptGroup_toList`) | `NestGroup.lean` |
+| `nestFrameMates` | `nmmBody` (`nameMem`), `fgBody` (`frameMatesGo` = `nestFrameMates.go`), `nfmBody` | `NestGroup.lean` |
+| `nestGrowGroup` | `nggBody`/`ngg_spec`, a group = `[names block, types block]` (`PostGrp`) | `NestGroup.lean` |
+| — | `appendBlock` (`cat`) moved here from `CheckPos` | `NestGroup.lean` |
+
+Import layering: `FamilyKey` is below `NestPos`/`NestCtors`; `NestKeys` → `NestPos` → … ; `NestInst` (imports `NestPos`,
+`FamilyKey`, `BlockTele`) → `NestGroup` (imports `NestFields`) → `CheckPos`; `ClassMajors` imports `NestInst`.  The
+mutual group must live in a new file above `NestGroup` and below `CheckPos` (the root caller).
+
+Remaining for step 5, in order:
+1. `nestGroupCtors` (`nestContainer` per group name, `nPc2 == nPc || ctors = []`, `out ++ ctors`): `nestContainer`
+   answers a `CtorsRep` (pair block, length = #pairs), so either a pair-append procedure (fresh block + copy loop, as
+   `prepend_spec`) looped over the second list, or a word-block representation for the frame's constructors.
+2. `nestHoleAt` / the frame stack: a `NestHole` record `[cname, lvls, dsBlk, base, nIdx]`, `prog` a `PRep`; root holes
+   computed from `ctx`.
+3. `nestWalkStack` (= `fvClosedAll` then `[]` or `prog`).
+4. The mutual group in one file: non-root `nestCtors` (copy `NestCtors.lean`'s root version, frame names/holes
+   abstracted with `nestCrest`, fuel the walk's), `nestFields` (copy `NestFields.lean`), `nestPos` with the container arm
+   (`nestCont` → `nestContainer`, idx `anyNestOcc`, `pinQuot`, params closed via `bvarB`/`fvarB`, `nestInstType`, full
+   application, `nestContKey`: `keyMem` on `active` (hang on hit) and on `keys` when closed, else `nestContNew`:
+   `nestWalkStack`, `nestFrameMates`, `nestGrowGroup`, active pushed, `nestFrame` (`familyKeyChecks`, holes via
+   `piBinders`/`internFVarE`, `nestGroupCtors`, non-root `nestCtors`), `nestAcceptGroup` when closed, active restored).
+   `NestState` in the heap: `[keys PRep, active PRep, ctorNfs PRep]`.  One proof by strong induction on the twin's
+   termination measure `(root?1:0, fuel, tag, size)` — model on `Knot`/`Inst1`.
+5. Rewire `CheckPos`/`NestRoot` to the new group; the old frameless `NestPos`/`NestFields`/`NestCtors` become the
+   group's root case or are deleted.
