@@ -28,12 +28,13 @@ def ciTq := ofString "cbk_tq"
 def ciT := ofString "cbk_t"
 def ciTn := ofString "cbk_tn"
 def ciY := ofString "cbk_y"
+def ciK := ofString "cbk_nm0"
 
 def fTablesInstall := ofString "tablesInstall"
 
 /-- The install: the recursors, then every table. -/
 def cbkInst (C : Ctx) : ProgHOL 64 :=
-  .seq (.call (some (some (.local, ciX), none)) fRia [vv ciOr1, .const 0, vv ciNrl])
+  .seq (.call (some (some (.local, ciX), none)) fRia [vv ciOr1, .const 0, vv ciNrl, vv ciK])
   (.seq (.call (some (some (.local, ciY), none)) fTablesInstall [vv ciTq, .const 0, vv ciNqq]) (.return (.const 0)))
 
 /-- The context with an environment, its heap, constant table, table memo and value heap replaced. -/
@@ -213,7 +214,7 @@ end
 
 set_option maxHeartbeats 8000000 in
 /-- **The block's install** at a plain context. -/
-theorem ci_spec (K : Ctx) (hok : CtxOK K) (hcR : RIACodes K)
+theorem ci_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (K : Ctx) (hok : CtxOK K) (hcR : RIACodes K)
     (hti : TICodes K)
     (hcp : K.code.lookup fCpy = some (Decl.cpParams.map (fun p => (p, ShapeHOL.one)), cpyBody, .one))
     (hcS : K.code.lookup fMemoSet = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoSetBody, .one))
@@ -221,56 +222,59 @@ theorem ci_spec (K : Ctx) (hok : CtxOK K) (hcR : RIACodes K)
     (hcG : K.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
     (hcP : K.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
     (hg : TblGate K.fe) (hF : FlagsOK K.fe) (hL : LitsPinned K.fe K.pins)
+    (p : BlockShape) (hkb : p.k < 2 ^ 63)
     (rcs : List RecShape) (or1 : Nat) (hR : PtrsRep K K.H or1 (RecRep K K.H) rcs) (hrl : rcs.length < 2 ^ 58)
+    (hfd : ∀ rc ∈ rcs, ∀ sa sb f, StateOK sa → sa.pins = K.pins → Ext K.St sa.store → recFire p rc sa = .ok (f, sb) →
+      FireDen f sb.store)
     (hlps : ∀ rc ∈ rcs, rc.cvR.levelParams.length < 2 ^ 60) (hden : ∀ rc ∈ rcs, CVDen rc.cvR K.St) (Q : List IProjTable) (hQl : Q.length < 2 ^ 58) (oQ : Nat)
     (hqQ : PRep K K.H oQ (fun H o t => TblVRep K H o t) Q)
     (htab : ∀ t ∈ Q, NewTblDen t K.St ∧ t.levelParams.length < 2 ^ 60 ∧ t.bodies.size < 2 ^ 60 ∧
       t.numParams < 2 ^ 63 ∧ t.numFields < 2 ^ 63)
     (s : AState) (Γ : Env) (D : List MlS) (hD : ciX ∈ D ∧ ciT ∈ D ∧ ciTn ∈ D ∧ ciY ∈ D)
     (hor : Γ.get ciOr1 = some (cellA K or1)) (hnr : Γ.get ciNrl = some (BitVec.ofNat 64 rcs.length)) (htq : Γ.get ciTq = some (cellA K oQ))
-    (hnq : Γ.get ciNqq = some (BitVec.ofNat 64 Q.length)) (hkb : Γ.get lKb = some K.KB) :
-    SpecR (σ := σ) (Inv K s Γ [] D) (cbkInst K) s (pure (IFEnv.pushTables Q (IFEnv.pushAll (rcs.map plainRec) K.fe))) (PostBlk K) := by
+    (hnq : Γ.get ciNqq = some (BitVec.ofNat 64 Q.length)) (hkb' : Γ.get lKb = some K.KB)
+    (hk : Γ.get ciK = some (BitVec.ofNat 64 p.k)) :
+    SpecR (σ := σ) (Inv K s Γ [] D) (cbkInst K) s
+      (blockRecs p rcs >>= fun recs => pure (IFEnv.pushTables Q (IFEnv.pushAll recs K.fe))) (PostBlk K) := by
   obtain ⟨hdX, hdT, hdTn, hdY⟩ := hD
   unfold cbkInst
-  refine specR_congr (m' := (pure (IFEnv.pushAll (rcs.map plainRec) K.fe) : AM IFEnv) >>= fun fe' => pure (IFEnv.pushTables Q fe'))
-    (by rw [pure_bind]) ?_
-  refine specR_callNC (C := K) ciX fRia riaParams [vv ciOr1, .const 0, vv ciNrl] riaBody
-    [cellA K or1, BitVec.ofNat 64 0, BitVec.ofNat 64 rcs.length]
-    (by decide) rfl hdX hcR.self ⟨by simp [sev, hor], by simp [sev], by simp [sev, hnr], trivial⟩
-    (fun a w s' st => (pure (IFEnv.pushAll (rcs.map plainRec) K.fe) : AM IFEnv) s = .ok (a, s') ∧ PostEnv K a w s' st)
-    (fun r w s' C' => r = IFEnv.pushAll (rcs.map plainRec) K.fe ∧ s' = s ∧ ∃ EH envM H, C' = ctxNew K r EH envM H ∧
+  refine specR_congr (m' := (blockRecs p rcs >>= fun recs => pure (IFEnv.pushAll recs K.fe) : AM IFEnv) >>=
+      fun fe' => pure (IFEnv.pushTables Q fe')) (by simp only [bind_assoc, pure_bind]) ?_
+  refine specR_callNC (C := K) ciX fRia riaParams [vv ciOr1, .const 0, vv ciNrl, vv ciK] riaBody
+    [cellA K or1, BitVec.ofNat 64 0, BitVec.ofNat 64 rcs.length, BitVec.ofNat 64 p.k]
+    (by decide) rfl hdX hcR.self ⟨by simp [sev, hor], by simp [sev], by simp [sev, hnr], by simp [sev, hk], trivial⟩
+    (PostEnv K)
+    (fun r w s' C' => ∃ EH envM H, C' = ctxNew K r EH envM H ∧
       K.EH <+: EH ∧ K.H <+: H ∧ CtxOK (ctxNew K r EH envM H) ∧ TblGate r ∧ FlagsOK r ∧ LitsPinned r K.pins)
-    (fun a w s' st ⟨hrun, EH, envM, H, h1, h2, h3, h4, h5, h6, h7⟩ => by
-      obtain ⟨e1, e2⟩ := AM.pure_ok hrun
-      exact ⟨_, ⟨e1, e2, EH, envM, H, rfl, h1, h2, h3, h5, h6, h7⟩, h4⟩)
-    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu riaParams _ rfl hlk)
+    (fun a w s' st ⟨EH, envM, H, h1, h2, h3, h4, h5, h6, h7⟩ =>
+      ⟨_, ⟨EH, envM, H, rfl, h1, h2, h3, h5, h6, h7⟩, h4⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu riaParams _ rfl hlk)
       (by
-        have h := ria_spec (σ := σ) K hcR rcs or1 hR hrl hlps hden _ 0 K.fe K.EH K.envM K.H s rfl (Nat.zero_le _)
-          (List.prefix_refl _) (List.prefix_refl _) hok hg hF hL
+        have h := ria_spec (σ := σ) ra K hcR p hkb rcs or1 hR hrl hlps hden hfd _ 0 K.fe K.EH K.envM K.H s rfl
+          (Nat.zero_le _) (List.prefix_refl _) (List.prefix_refl _) hok hg hF hL
         rw [List.drop_zero] at h
-        exact h)))
-    (fun fe' w s8 C8 ⟨efe, es8, EH8, envM8, H8, eC, hpE8, hp8, hok8, hg8, hF8, hL8⟩ => ?_)
-  subst eC efe
-  subst s8
+        exact h))
+    (fun fe' w s8 C8 ⟨EH8, envM8, H8, eC, hpE8, hp8, hok8, hg8, hF8, hL8⟩ => ?_)
+  subst eC
   have hp8' : K.H <+: H8 := hp8
-  have hti8 : TICodes (ctxNew K (IFEnv.pushAll (rcs.map plainRec) K.fe) EH8 envM8 H8) :=
+  have hti8 : TICodes (ctxNew K fe' EH8 envM8 H8) :=
     ⟨by ctx_tr hti.self, by ctx_tr hti.tw, hti.cp, hti.mS, hti.mI, hti.mG, hti.mP⟩
   obtain ⟨qps, hqQl, hqQb, hqQr⟩ := hqQ
-  have hqQ8 : PRep (ctxNew K (IFEnv.pushAll (rcs.map plainRec) K.fe) EH8 envM8 H8) H8 oQ
+  have hqQ8 : PRep (ctxNew K fe' EH8 envM8 H8) H8 oQ
       (fun H o t => TblVRep K H o t) Q :=
     ⟨qps, hqQl, blkAt_mono hqQb hp8', fun j hj ho => tblVRep_mono hp8' (hqQr j hj ho)⟩
-  refine specR_congr (m' := (pure (IFEnv.pushTables (Q.drop 0) (IFEnv.pushAll (rcs.map plainRec) K.fe)) : AM IFEnv) >>=
+  refine specR_congr (m' := (pure (IFEnv.pushTables (Q.drop 0) fe') : AM IFEnv) >>=
     fun a => pure a) (by simp) ?_
-  refine specR_callNC (C := ctxNew K (IFEnv.pushAll (rcs.map plainRec) K.fe) EH8 envM8 H8) ciY fTablesInstall tiParams
+  refine specR_callNC (C := ctxNew K fe' EH8 envM8 H8) ciY fTablesInstall tiParams
     [vv ciTq, .const 0, vv ciNqq] (tiBody K) [cellA K oQ, BitVec.ofNat 64 0, BitVec.ofNat 64 Q.length] (by decide) rfl
     hdY hti.self ⟨by simp +decide [sev, Env.get_cons, htq], rfl, by simp +decide [sev, Env.get_cons, hnq], trivial⟩
-    (PostBlk (ctxNew K (IFEnv.pushAll (rcs.map plainRec) K.fe) EH8 envM8 H8))
+    (PostBlk (ctxNew K fe' EH8 envM8 H8))
     (fun a w s' C' => ∃ EH envM tblM H, C' = ctxNT K a EH envM tblM H ∧ K.EH <+: EH ∧ K.H <+: H ∧
       CtxOK (ctxNT K a EH envM tblM H) ∧ TblGate a ∧ FlagsOK a ∧ LitsPinned a K.pins)
     (fun (a : IFEnv) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨EH, envM, tblM, H, h1, h2, h3, h4, h5⟩ =>
       ⟨ctxNT K a EH envM tblM H, ⟨EH, envM, tblM, H, rfl, hpE8.trans h1, hp8'.trans h2, h3, h5⟩, h4⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu tiParams _ rfl hlk)
-      (ti_spec Q oQ hQl Q.length 0 _ s (by omega) (by omega) hok8 hti8 hg8 hF8 hL8 hqQ8 htab))
+      (ti_spec Q oQ hQl Q.length 0 _ s8 (by omega) (by omega) hok8 hti8 hg8 hF8 hL8 hqQ8 htab))
     (fun a w s10 C10 ⟨EH, envM, tblM, H, eC, h1, h2, h3, h4, h5, h6⟩ => ?_)
   subst eC
   exact specR_returnI _ 0 rfl (fun t' ht => ⟨EH, envM, tblM, H, h1, h2, h3, sr_of_eq ht.sr rfl rfl rfl rfl, h4, h5, h6⟩)

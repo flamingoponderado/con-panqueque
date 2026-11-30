@@ -240,6 +240,9 @@ structure CBKRun (mode : ConLeche.CheckMode) (C : Ctx) (block : List IConstantIn
       (∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
         ∀ j (hj : j < t.levelParams.length), denoteN s'.store.ns t.levelParams[j] = some (ks[j]'(by rw [hkl]; exact hj))) ∧
       t.levelParams.length < 2 ^ 59 ∧ t.numParams < 2 ^ 62 ∧ t.numFields < 2 ^ 63 ∧ t.bodies.size < 2 ^ 58
+  /-- The install's firing modes denote, along the twin's run (`recFires_den`). -/
+  fires : ∀ rc ∈ p₀.recs, ∀ (sa sb : AState) (f : IRecRuleFire), StateOK sa → PinsOK sa → Ext C.St sa.store →
+    recFire p₀ rc sa = .ok (f, sb) → FireDen f sb.store
 
 /-- What `checkBlock` needs of one member. -/
 def CBKMember (C : Ctx) (nP : Nat) (ms : MemberShape) : Prop :=
@@ -289,7 +292,8 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (block : List IConstantInfo) (p₀ : BlockShape) (osh : Nat) (hsh : ShapeRep C C.H osh p₀)
     (hfa : CBKFacts mode C block p₀) (s : AState)
     (hck : ∃ env, CheckOK false env C.fe s ∧ ConLeche.EnvWF env ∧
-      ConRon.Bridge.Inductives.EnvRel env C.fe s.store) :
+      ConRon.Bridge.Inductives.EnvRel env C.fe s.store)
+    (hpa : ∀ sa : AState, sa.pins = C.pins → Ext C.St sa.store → PinsOK sa) :
     SpecR (σ := σ) (Pre C s (cbkParams.zip [cellA C osh])) (cbkBody C) s (checkBlock mode C.fe block p₀) (PostBlk C) := by
   refine specR_prologue (postBlk_locals C) (cbk_none C _) ?_
   obtain ⟨hsp, hnP, hrl58, hlpsA, hmemA, hrecA, hrun⟩ := hfa
@@ -743,8 +747,7 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (fun fe₂ w s7 C7 ⟨EH7, envM7, H7, eC, hpE7, hp7, hok7, hg7, hF7, hL7, hf7, ht7⟩ => ?_)
   subst eC
   have hp7' : H6 <+: H7 := hp7
-  rw [blockRecs_plain p₀ p₀.recs (fun rc hrc => by simpa [BlockShape.k] using htgk rc hrc)]
-  simp only [pure_bind, IFEnv.pushDelta]
+  simp only [IFEnv.pushDelta]
   let CF7 : Ctx := { C with fe := fe₂, EH := EH7, envM := envM7, H := H7, St := s6.store }
   have hcR : RIACodes CF7 := ⟨by ctx_tr hc.rin, by ctx_tr hc.ria⟩
   have hti : TICodes CF7 :=
@@ -753,8 +756,11 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   have hqQF : PRep CF7 CF7.H oQ (fun H o t => TblVRep CF7 H o t) Q :=
     pRep_mono (hp7' : H6 <+: H7) (fun _ _ h => tblVRep_mono hp7' h) ⟨qps, hqQl, hqQb, hqQr⟩
   refine specR_mono (P := Inv CF7 s7 _ [] _) (R := PostBlk CF7)
-    (ci_spec CF7 hok7F hcR hti hc.cp hc.ms hc.mi hc.cfh.g hc.cfh.p hg7 hF7 hL7 p₀.recs or1
+    (ci_spec ra CF7 hok7F hcR hti hc.cp hc.ms hc.mi hc.cfh.g hc.cfh.p hg7 hF7 hL7 p₀ (by simp [BlockShape.k]; omega)
+      p₀.recs or1
       (ptrsRep_mono hp7' (fun _ _ h => recRep_mono hp7' h) hR1') (by omega)
+      (fun rc hrc sa sb f hst hpins hx h =>
+        hrun.fires rc hrc sa sb f hst (hpa sa hpins (hx6.trans hx)) (hx6.trans hx) h)
       (fun r hr => by have := (hrecA r hr).2.2.2.1; omega)
       (fun r hr => cvDen_ext (hrecA r hr).2.2.2.2.2 hx6) Q hQ1 oQ hqQF
       (fun t ht => by obtain ⟨b0, -, b1, b2, b3, b4⟩ := htab t ht; exact ⟨b0, by omega, by omega, by omega, b3⟩)
@@ -762,7 +768,8 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl)
       (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl)
       (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl)
-      (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl))
+      (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl)
+      (by simp +decide [Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv, BlockShape.k] <;> rfl))
     (fun t ht => ht)
     (fun a w s' t ⟨EH, envM, tblM, H, h1, h2, h3, h4, h5⟩ =>
       ⟨EH, envM, tblM, H, hpE5.trans (hpE7.trans h1), hpC6.trans (hp7'.trans h2), h3, h4, h5⟩)

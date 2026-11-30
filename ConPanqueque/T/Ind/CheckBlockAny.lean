@@ -29,9 +29,10 @@ theorem cbk_spec_any (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.Runtime
         (fun o w s' st => LLeq.PostOB (ctxH C' H) o w s' st))
     (block : List IConstantInfo) (p₀ : BlockShape) (osh : Nat) (hsh : ShapeRep C C.H osh p₀)
     (hfacts : CBKFacts mode C block p₀) (s : AState)
-    (hck : ∃ env, CheckOK false env C.fe s ∧ ConLeche.EnvWF env ∧ ConRon.Bridge.Inductives.EnvRel env C.fe s.store) :
+    (hck : ∃ env, CheckOK false env C.fe s ∧ ConLeche.EnvWF env ∧ ConRon.Bridge.Inductives.EnvRel env C.fe s.store)
+    (hpa : ∀ sa : AState, sa.pins = C.pins → Ext C.St sa.store → PinsOK sa) :
     SpecR (σ := σ) (Pre C s (cbkParams.zip [cellA C osh])) (cbkBody C) s (checkBlock mode C.fe block p₀) (PostBlk C) :=
-  cbk_spec mode ra C hok hs hpl hc hf hg hF hL heqS block p₀ osh hsh hfacts s hck
+  cbk_spec mode ra C hok hs hpl hc hf hg hF hL heqS block p₀ osh hsh hfacts s hck hpa
 
 end
 

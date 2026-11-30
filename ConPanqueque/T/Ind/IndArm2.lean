@@ -486,7 +486,8 @@ theorem ki_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : Con
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cbkParams _ rfl hlk)
       (cbk_spec_any .verified ra C5 hok5 hs hpl hcK (by obtain ⟨⟩ := hf; constructor <;> assumption) hg5 hF5 hL5
         (fun C' hcode => heqS C' hcode) block p osh (shapeRep_mono hp4' hsh)
-        (hcbkf C5 rfl rfl hspOK) s4 ⟨env, c4, hF3.envWF, hrel4⟩))
+        (hcbkf C5 rfl rfl hspOK) s4 ⟨env, c4, hF3.envWF, hrel4⟩
+        (fun sa hpa hxa => hF3.check.pins.mono hxa (by rw [hpa, hpin3]))))
     (fun fe' w s5 C6 ⟨EH6, envM6, tblM6, H6, eC, hpE6, hp6, hok6, hg6, hF6, hL6⟩ => ?_)
   subst eC
   cases reads

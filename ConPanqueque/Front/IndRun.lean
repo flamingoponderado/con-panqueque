@@ -294,7 +294,13 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
       hctb hga hpb hcro => crt_discharge (ConLeche.readBlock_declared hpPr) hck henv hrel
         (ConRon.Bridge.Inductives.dShape_ext (by rw [hSt] at hx0; exact hx0) _ _ hdsh)
         (ConRon.Bridge.denoteCIList_mono (hps.ext.trans (by rw [hSt] at hx0; exact hx0)) _ _ hb0')
-        hpre hpass htab hctb hga hpb hcro, htb⟩⟩
+        hpre hpass htab hctb hga hpb hcro, htb, fun rc hrc sa sb f hst hpo hxa hfr => by
+      rw [hSt] at hxa
+      obtain ⟨rcP, -, hdr⟩ := HR rc hrc
+      have hrun1 : [rc].mapM (recFire p) sa = .ok ([f], sb) := by
+        simp only [List.mapM_cons, List.mapM_nil]; rw [am_bind_run hfr]; rfl
+      exact (recFires_den [rc] [rcP] sa sb [f] hst hpo (ConRon.Bridge.Inductives.dShape_ext hxa _ _ hdsh)
+        (by simp [ConRon.Bridge.Inductives.dRec_ext hxa _ _ hdr]) hrun1).2 f (List.mem_singleton_self _)⟩⟩
   · obtain ⟨hni, hcvT, hdd, hlT, -, hcts⟩ := HMb ms hms
     obtain ⟨mP, -, hdm⟩ := HM ms hms
     obtain ⟨hcvT', -, -, -⟩ := ConRon.Bridge.Inductives.dMember_inv hdm
