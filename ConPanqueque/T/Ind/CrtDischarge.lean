@@ -44,7 +44,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
     {block : List IConstantInfo} {b : List ConLeche.ConstantInfo}
     {s0 s s5 s6 s3 s7 s1 s' : AState} {ms : List MemberShape} {isRec : Bool} {q : BlockPass}
     {Q : List IProjTable} {g0 : ClassGen} {cvRis : List IConstantVal} {pre : List EIdx}
-    {cvs : List IConstantVal}
+    {cvs : List IConstantVal} {nb : Bool}
     (hd : ∀ ms ∈ p₀P.members, ms.declared = ms.cvT)
     (hck : CheckOK false env fe s0) (henv : ConLeche.EnvWF env) (hrel : ConRon.Bridge.Inductives.EnvRel env fe s0.store)
     (hp : dShape s0.store p₀ = some p₀P) (hb : Frontend.denoteCIList s0.store block = some b)
@@ -52,7 +52,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
     (hpass : checkBlockPass .verified fe { p₀ with members := ms } isRec s = .ok (q, s5))
     (htab : blockTables p₀ p₀.members s5 = .ok (some Q, s6))
     (hctb : ctbPre .verified q.env1 q.p s6 = .ok ((), s3))
-    (hga : gaPreL .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p false q.params q.tbl q.rd q.cls block s3 =
+    (hga : gaPreL .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p nb q.params q.tbl q.rd q.cls block s3 =
       .ok ((g0, cvRis), s7))
     (hpb : g0.prefixBinders s7 = .ok (some pre, s1))
     (hcro : classRecTysOk .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) { g0 with pre := pre } q.p.k q.p.recs
@@ -130,7 +130,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
     by_cases hL : q.p.large = true
     · rw [if_pos hL] at k3
       obtain ⟨la, t, k, z⟩ := AM.bind_ok k3
-      obtain ⟨c, -⟩ := blockLargeElimAllowed_cspec fe₂ q.p pP false t2 t la cc2.ok
+      obtain ⟨c, -⟩ := blockLargeElimAllowed_cspec fe₂ q.p pP nb t2 t la cc2.ok
         (dShape_ext (hx3t1.trans cc2.ext) _ _ hsh) k
       split at z
       · obtain ⟨-, rfl⟩ := AM.pure_ok z; exact c

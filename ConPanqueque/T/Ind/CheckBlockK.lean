@@ -164,7 +164,7 @@ def cbkBody (C : Ctx) : ProgHOL 64 := prologue cbkLocals
   (guardP cbkNqq 58
   (.seq (.call (some (some (.local, cbkR), none)) fCtb [vv cbkO1, vv cbkOpp, vv cbkOn, vv cbkNtb, vv cbkOlw,
       vv cbkOpp, vv cbkNpp, vv cbkOs, vv cbkNsl, vv cbkOm1, vv cbkNct2, vv cbkNp1, vv cbkRs1, vv cbkTq, vv cbkOms,
-      vv cbkNcl, vv cbkOrc])
+      vv cbkNcl, vv cbkOrc, .const 0])
   (cbkInst C))))))))))))))))))))))))))))))))))))))))))))))))))))))
 
 structure CBKCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
@@ -222,7 +222,7 @@ structure CBKRun (mode : ConLeche.CheckMode) (C : Ctx) (block : List IConstantIn
     blockNestCtx { p₀ with resSort := s0, isProp := ip } s = .ok ((ctx, holes), s1) →
     (∃ vs, denoteLs s1.store.lss ctx.lvls = some vs) ∧ ctx.params.length < 2 ^ 56 ∧ holes.length < 2 ^ 56
   /-- The generated recursor types denote, along the twin's run from a checking state (`crt_discharge`). -/
-  crt : ∀ (env : ConLeche.Env) (s0 : AState) (ms : List MemberShape) (isRec : Bool) (s : AState) (q : BlockPass)
+  crt : ∀ (nb : Bool) (env : ConLeche.Env) (s0 : AState) (ms : List MemberShape) (isRec : Bool) (s : AState) (q : BlockPass)
     (s5 : AState) (Q : List IProjTable) (s6 s3 : AState) (g0 : ClassGen) (cvRis : List IConstantVal)
     (s7 : AState) (pre : List EIdx) (s1 s' : AState) (cvs : List IConstantVal),
     CheckOK false env C.fe s0 → ConLeche.EnvWF env → ConRon.Bridge.Inductives.EnvRel env C.fe s0.store →
@@ -230,7 +230,7 @@ structure CBKRun (mode : ConLeche.CheckMode) (C : Ctx) (block : List IConstantIn
     checkBlockPass mode C.fe { p₀ with members := ms } isRec s = .ok (q, s5) →
     blockTables p₀ p₀.members s5 = .ok (some Q, s6) →
     ctbPre mode q.env1 q.p s6 = .ok ((), s3) →
-    gaPreL mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p false q.params q.tbl q.rd q.cls block s3 =
+    gaPreL mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p nb q.params q.tbl q.rd q.cls block s3 =
       .ok ((g0, cvRis), s7) →
     g0.prefixBinders s7 = .ok (some pre, s1) →
     classRecTysOk mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) { g0 with pre := pre } q.p.k q.p.recs cvRis
@@ -683,11 +683,11 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     ctx_tr hc.ctb
   refine specR_callNC (C := C6) cbkR fCtb ctbParams
     [vv cbkO1, vv cbkOpp, vv cbkOn, vv cbkNtb, vv cbkOlw, vv cbkOpp, vv cbkNpp, vv cbkOs, vv cbkNsl, vv cbkOm1,
-      vv cbkNct2, vv cbkNp1, vv cbkRs1, vv cbkTq, vv cbkOms, vv cbkNcl, vv cbkOrc] (ctbBody C)
+      vv cbkNct2, vv cbkNp1, vv cbkRs1, vv cbkTq, vv cbkOms, vv cbkNcl, vv cbkOrc, .const 0] (ctbBody C)
     [cellA C o1, cellA C opp, cellA C on, BitVec.ofNat 64 q.tbl.length, cellA C olp1, cellA C opp,
       BitVec.ofNat 64 q.params.length, cellA C os, BitVec.ofNat 64 q.rd.slots.length, cellA C om1,
       BitVec.ofNat 64 q.p.numCtors, BitVec.ofNat 64 q.p.nP, Enc.idxW q.p.resSort, cellA C oQ, cellA C oms,
-      BitVec.ofNat 64 q.cls.length, cellA C orc] (by decide) rfl (by decide) hcF.self
+      BitVec.ofNat 64 q.cls.length, cellA C orc, boolW (blockNestedBit q.p q.kinds)] (by decide) rfl (by decide) hcF.self
     ⟨by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
@@ -704,7 +704,7 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
       by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl,
-      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl, trivial⟩
+      by simp +decide [sev, Env.get_cons, Env.get, Env.kill, cbkParams, ctxEnv] <;> rfl, by simp [sev, hnest, boolW], trivial⟩
     (PostCB C6 (consBlockCtors q.p.nP q.p.ctorGroups C6.fe))
     (fun fe₂ w s' C' => ∃ EH envM H, C' = ctxNew C6 fe₂ EH envM H ∧ C6.EH <+: EH ∧ C6.H <+: H ∧
       CtxOK (ctxNew C6 fe₂ EH envM H) ∧ TblGate fe₂ ∧ FlagsOK fe₂ ∧ LitsPinned fe₂ C6.pins ∧
@@ -724,7 +724,7 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         (fun rc hrc => by rw [hqpr] at hrc; exact (hrecA rc hrc).2.2.1) (by rw [hqpr]; exact hrl58) l0
         (by show denoteL s6.store.ls q.p.resSort = _; rw [hqp]; exact denoteL_ext hl0 hx56)
         (by rw [hnc_eq]; omega) (by rw [hqp]; show p₀.nP < _; omega) opp hppb6 hpml on
-        (pRep_mono hp6' (fun _ _ h => nfRep_mono hp6' h) htbl) htl hel hclsl (fun m hm => (hclsF m hm).1)
+        (pRep_mono hp6' (fun _ _ h => nfRep_mono hp6' h) htbl) htl hel hclsl
         (fun m hm => by
           obtain ⟨ms, hms', he⟩ := hclsC m hm
           exact ⟨by rw [he]; exact hcl0 ms hms', (hclsF m hm).2⟩)
@@ -736,13 +736,13 @@ theorem cbk_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         (by rw [hqpm]; exact hnd) (by rw [hqpm]; exact hcnew)
         (by rw [hqpm]; exact fun ms hm => (hmemA ms hm).2.1)
         olp1 (by rw [hlpq]; exact hlpb1) opp hppb6 (by omega) os ⟨sps, hspl, hspb, hspr⟩ hsl hcb
-        om1 hM1 (by rw [hqp]; simp only [BlockShape.k]; omega) orc hrcb hrcB hnest oms ⟨tps, htpl, htpb, htpr⟩ Q
+        om1 hM1 (by rw [hqp]; simp only [BlockShape.k]; omega) orc hrcb hrcB oms ⟨tps, htpl, htpb, htpr⟩ Q
         hQ1 oQ ⟨qps, hqQl, hqQb, hqQr⟩
         (fun t ht => (htab t ht).2.1)
         (fun t ht => by obtain ⟨-, -, b1, b2, b3, b4⟩ := htab t ht; exact ⟨by omega, b2, by omega, b4⟩) s6
         (fun s3 g0 cvRis s7 pre s1' s' cvs hc3 hga hpb h => by
           rw [show C6.fe = q.env1 from rfl] at hga h
-          exact hrun.crt env s1 p₀.members isRec s4 q s5 Q s6 s3 g0 cvRis s7
+          exact hrun.crt _ env s1 p₀.members isRec s4 q s5 Q s6 s3 g0 cvRis s7
             pre s1' s' cvs hck0 henv0 hrel0 hx00 hpre hqrun' hbrun hc3 hga hpb h)))
     (fun fe₂ w s7 C7 ⟨EH7, envM7, H7, eC, hpE7, hp7, hok7, hg7, hF7, hL7, hf7, ht7⟩ => ?_)
   subst eC

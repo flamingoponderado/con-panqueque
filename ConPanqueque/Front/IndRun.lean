@@ -290,7 +290,7 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
       · omega
       · have := ih hm; omega
   refine ⟨hsp, by omega, by omega, hlpsA, fun ms hms => ?_, fun rc hrc => ?_,
-    ⟨hbn, fun env' s0 ms isRec s₁ q s5 Q s6 s3 g0 cvRis s7 pre s₂ s'' cvs hck henv hrel hx0 hpre hpass htab
+    ⟨hbn, fun nb env' s0 ms isRec s₁ q s5 Q s6 s3 g0 cvRis s7 pre s₂ s'' cvs hck henv hrel hx0 hpre hpass htab
       hctb hga hpb hcro => crt_discharge (ConLeche.readBlock_declared hpPr) hck henv hrel
         (ConRon.Bridge.Inductives.dShape_ext (by rw [hSt] at hx0; exact hx0) _ _ hdsh)
         (ConRon.Bridge.denoteCIList_mono (hps.ext.trans (by rw [hSt] at hx0; exact hx0)) _ _ hb0')
