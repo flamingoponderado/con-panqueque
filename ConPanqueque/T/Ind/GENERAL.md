@@ -1113,3 +1113,10 @@ Remaining for nested blocks end to end (in order):
 5. `cbk`: drop `ccm`/`kf3`/`rtk` hangs; compute `blockNestedBit` (kinds flat ? some `tgt ≥ k` : true) and pass it
    to `ctb`/`ga`; the class facts for outside classes' constructors (`hnfc`, `hmsb`, `hclsC`) from the class
    block itself (constructor counts/fields are stored in the class record) instead of from members.
+
+Progress (8cf6ab1, 524bca5, 949c58a): item 2 done — `AuxFire.lean` (`apFill`, `arf` = `auxRuleFire`, `viewAllE`,
+`FireDenL`), `GenFire.lean` (`gfw` = `generatedFire` as environment words, `specR_idxInsIF`: pushes a recursor
+whose rules' fires denote), `rgw`/`grq` take fire words, `gps` pushes each generated recursor at `gfw`'s fire,
+`gpsM` effectful in `blockRecInfosTF` (returns the infos; `cts` applies `tail_fe` to them).  Still member-only
+upstream: `sqk` hangs on an outside major (so `OutOK` keeps its member part), `sqr` simplifies `generatedFire` with
+it.  Next: `sno`/`snd` (`generatedFire` + `streamNestedOk`/`streamNestedDom`) in `sqr`, then `sqk`/`OutOK`.
