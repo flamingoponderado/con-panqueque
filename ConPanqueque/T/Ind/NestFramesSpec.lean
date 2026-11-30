@@ -99,7 +99,7 @@ def NQFSpec (n : Nat) : Prop :=
 /-- **`nestContF`** at fuel `n` (the walk's own, one lower). -/
 def NCFSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons kb : Nat) (c : NIdx) (us : LsIdx) (args : List EIdx)
-    (oa : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H → ProgOK C H pg prog → NSRep C H ons ns →
+    (oa : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) → ProgOK C H pg prog → NSRep C H ons ns →
     BlkAt H oa (args.map Enc.idxW) → args.length < 2 ^ 58 → kb + n < 2 ^ 62 →
     SpecR (σ := σ) (Pre (ctxH C H) s (ncfParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 kb, Enc.idxW c, Enc.idxW us,
       cellA C oa, cellA C pg, cellA C ons] ++ cxW C om ctx pp))) (ncfBody C) s
@@ -108,7 +108,7 @@ def NCFSpec (n : Nat) : Prop :=
 /-- **`nestContKeyF`** at fuel `n`. -/
 def NCKSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons kb : Nat) (c : NIdx) (us : LsIdx) (ds : List EIdx)
-    (od nPc : Nat) (cty : EIdx) (H : List (BitVec 64)) (s : AState), C.H <+: H → ProgOK C H pg prog →
+    (od nPc : Nat) (cty : EIdx) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) → ProgOK C H pg prog →
     NSRep C H ons ns → BlkAt H od (ds.map Enc.idxW) → ds.length < 2 ^ 56 → nPc < 2 ^ 56 → kb + n < 2 ^ 62 →
     SpecR (σ := σ) (Pre (ctxH C H) s (nckParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 kb, Enc.idxW c, Enc.idxW us,
       cellA C od, BitVec.ofNat 64 nPc, Enc.idxW cty, cellA C pg, cellA C ons] ++ cxW C om ctx pp))) (nckBody C) s
@@ -117,7 +117,7 @@ def NCKSpec (n : Nat) : Prop :=
 /-- **`nestContNewF`** at fuel `n`. -/
 def NCNSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons kb : Nat) (c : NIdx) (us : LsIdx) (ds : List EIdx)
-    (od nPc : Nat) (cty : EIdx) (H : List (BitVec 64)) (s : AState), C.H <+: H → ProgOK C H pg prog →
+    (od nPc : Nat) (cty : EIdx) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) → ProgOK C H pg prog →
     NSRep C H ons ns → BlkAt H od (ds.map Enc.idxW) → ds.length < 2 ^ 56 → nPc < 2 ^ 56 → kb + n < 2 ^ 62 →
     SpecR (σ := σ) (Pre (ctxH C H) s (ncnParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 kb, Enc.idxW c, Enc.idxW us,
       cellA C od, BitVec.ofNat 64 nPc, Enc.idxW cty, cellA C pg, cellA C ons] ++ cxW C om ctx pp))) (ncnBody C) s
@@ -126,7 +126,7 @@ def NCNSpec (n : Nat) : Prop :=
 /-- **`nestFrameF`** at fuel `n`: the group `grp` as its name and type blocks. -/
 def NFRSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons hi : Nat) (us : LsIdx) (ds : List EIdx)
-    (od nPc : Nat) (grp : List (NIdx × EIdx)) (gn gt : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H →
+    (od nPc : Nat) (grp : List (NIdx × EIdx)) (gn gt : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) →
     ProgOK C H pg prog → NSRep C H ons ns → BlkAt H od (ds.map Enc.idxW) → ds.length < 2 ^ 56 → nPc < 2 ^ 56 →
     BlkAt H gn (grp.map (fun p => Enc.idxW p.1)) → BlkAt H gt (grp.map (fun p => Enc.idxW p.2)) →
     hi = ctx.hiAt prog.length → n < 2 ^ 58 →
@@ -139,7 +139,7 @@ members-shaped block, `ds ++ holes` as one block. -/
 def NCGSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons : Nat) (outs : List (List NestFieldKind × EIdx))
     (oouts hi : Nat) (us : LsIdx) (ds holes : List EIdx) (od pdh : Nat) (names : List NIdx) (onm : Nat)
-    (cs : List (IConstantVal × Nat)) (ol j : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H →
+    (cs : List (IConstantVal × Nat)) (ol j : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) →
     ProgOK C H pg prog → NSRep C H ons ns → PRep C H oouts (OutRep C) outs → BlkAt H od (ds.map Enc.idxW) →
     BlkAt H pdh ((ds ++ holes).map Enc.idxW) → ds.length < 2 ^ 56 → PtrsRep C H onm (NameRep C H) names →
     names.length < 2 ^ 56 → CtorsRep C H ol cs → cs.length < 2 ^ 56 → (∀ c ∈ cs, CVDen c.1 C.St ∧ c.2 < 2 ^ 56) →

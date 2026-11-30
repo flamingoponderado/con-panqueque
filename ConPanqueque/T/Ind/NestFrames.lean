@@ -684,7 +684,22 @@ def ncgTail (C : Ctx) : ProgHOL 64 :=
       (.return (vv ncgR)))))))))))))
     hang))))
 
-/-- One constructor's walk up to U4. -/
+/-- After the fuel: the fields walked, the telescope closed, U4, then the tail. -/
+def ncgAfter (C : Ctx) : ProgHOL 64 :=
+  .ite (.cmp .notLower (vv ncgFu2) (.const (BitVec.ofNat 64 (2 ^ 58)))) hang
+  (alloc1 C ncgK0 (.const 0) (alloc1 C ncgN0 (.const 0)
+  (.seq (.call (some (some (.local, ncgR3), none)) fNfg
+      ([vv ncgFu2, vv ncgHi, vv ncgNF, .const 0, vv ncgCr, vv ncgK0, vv ncgN0, vv ncgPg, vv ncgNs] ++
+        cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt))
+  (.seq (.assign .local ncgKs (.load .one (vv ncgR3)))
+  (.seq (.assign .local ncgNds (.load .one (.op .add [vv ncgR3, .const 8])))
+  (.seq (.assign .local ncgCur (.load .one (.op .add [vv ncgR3, .const 16])))
+  (.seq (.assign .local ncgNs2 (.load .one (.op .add [vv ncgR3, .const 24])))
+  (.seq (.call (some (some (.local, ncgCl), none)) fCtg [vv ncgHi, .const 0, vv ncgNds, .const 0, vv ncgCur])
+  (.seq (.call (some (some (.local, ncgU4), none)) fU4 [vv ncgKs, .const 0, vv ncgNF, vv ncgCl])
+  (.ite (.cmp .equal (vv ncgU4) (.const 0)) (ncgTail C) hang))))))))))
+
+/-- One constructor's walk up to its fuel. -/
 def ncgStep (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local ncgQ (.load .one (.op .add [.op .add [vv ncgCs, .const 8], .shift .lsl (vv ncgJ) (.const 4)])))
   (.seq (.assign .local ncgNF (.load .one (.op .add [.op .add [vv ncgCs, .const 16], .shift .lsl (vv ncgJ) (.const 4)])))
@@ -698,20 +713,8 @@ def ncgStep (C : Ctx) : ProgHOL 64 :=
   (.seq (.call (some (some (.local, ncgCr), none)) fNcr [vv ncgNmb, vv ncgUs, vv ncgDn, vv ncgDh, vv ncgCty])
   (.seq (.call (some (some (.local, ncgTy), none)) fI [.const (BitVec.ofNat 64 checkFuel), vv ncgHi, vv ncgCr])
   (.seq (.call (some (some (.local, ncgU), none)) fEns [.const (BitVec.ofNat 64 checkFuel), vv ncgHi, vv ncgTy])
-  (.seq (.ite (.cmp .equal (vv ncgRt) (.const 0)) (.assign .local ncgFu2 (vv ncgFu))
-      (.call (some (some (.local, ncgFu2), none)) fWwf [vv ncgCr]))
-  (.ite (.cmp .notLower (vv ncgFu2) (.const (BitVec.ofNat 64 (2 ^ 58)))) hang
-  (alloc1 C ncgK0 (.const 0) (alloc1 C ncgN0 (.const 0)
-  (.seq (.call (some (some (.local, ncgR3), none)) fNfg
-      ([vv ncgFu2, vv ncgHi, vv ncgNF, .const 0, vv ncgCr, vv ncgK0, vv ncgN0, vv ncgPg, vv ncgNs] ++
-        cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt))
-  (.seq (.assign .local ncgKs (.load .one (vv ncgR3)))
-  (.seq (.assign .local ncgNds (.load .one (.op .add [vv ncgR3, .const 8])))
-  (.seq (.assign .local ncgCur (.load .one (.op .add [vv ncgR3, .const 16])))
-  (.seq (.assign .local ncgNs2 (.load .one (.op .add [vv ncgR3, .const 24])))
-  (.seq (.call (some (some (.local, ncgCl), none)) fCtg [vv ncgHi, .const 0, vv ncgNds, .const 0, vv ncgCur])
-  (.seq (.call (some (some (.local, ncgU4), none)) fU4 [vv ncgKs, .const 0, vv ncgNF, vv ncgCl])
-  (.ite (.cmp .equal (vv ncgU4) (.const 0)) (ncgTail C) hang))))))))))))))))))))))
+  (.ite (.cmp .equal (vv ncgRt) (.const 0)) (.seq (.assign .local ncgFu2 (vv ncgFu)) (ncgAfter C))
+    (.seq (.call (some (some (.local, ncgFu2), none)) fWwf [vv ncgCr]) (ncgAfter C)))))))))))))
 
 /-- **`nestCtors`**, root (`rt ≠ 0`: each constructor at its own walk fuel) or a container frame's. -/
 def ncgBody (C : Ctx) : ProgHOL 64 := prologue ncgLocals
