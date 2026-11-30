@@ -138,16 +138,16 @@ theorem postRA_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapE
   fun _ _ _ _ _ ⟨H', op, mw', hp, hw, h1, h2, h3, hs⟩ => ⟨H', op, mw', hp, hw, h1, h2, h3, sr_of_eq hs rfl rfl rfl rfl⟩
 
 /-- The walk at fuel `n`. -/
-def RARec (C : Ctx) (ms : List MemberShape) (om : Nat) (us : LsIdx) (bb nn n : Nat) : Prop :=
+def RARec (C : Ctx) (names : List NIdx) (om : Nat) (us : LsIdx) (bb nn n : Nat) : Prop :=
   ∀ (h : EIdx) (memo : Std.HashMap EIdx EIdx) (mw : BitVec 64) (H : List (BitVec 64)) (s : AState), C.H <+: H →
     MemoRep C.HB H mw memo →
     SpecR (σ := σ) (Pre (ctxH C H) s (rapParams.zip [BitVec.ofNat 64 n, Enc.idxW h, mw, cellA C om, Enc.idxW us,
       BitVec.ofNat 64 bb, BitVec.ofNat 64 nn])) (rapBody C) s
-      (replaceAppsGo (ms.map (·.cvT.name)) us bb nn memo n h) (PostRA (ctxH C H))
+      (replaceAppsGo names us bb nn memo n h) (PostRA (ctxH C H))
 
 /-- One child walked (`rapCall`). -/
-theorem rap_call {β : Type} (C : Ctx) (hc : RAPCodes C) (ms : List MemberShape) (om : Nat) (us : LsIdx) (bb nn n : Nat)
-    (ih : RARec (σ := σ) C ms om us bb nn n)
+theorem rap_call {β : Type} (C : Ctx) (hc : RAPCodes C) (names : List NIdx) (om : Nat) (us : LsIdx) (bb nn n : Nat)
+    (ih : RARec (σ := σ) C names om us bb nn n)
     {s : AState} {Γ : Env} {M : Mem} {rest : ProgHOL 64} {k : EIdx × Std.HashMap EIdx EIdx → AM β}
     {R : β → BitVec 64 → AState → PState σ → Prop} (H : List (BitVec 64)) (hp : C.H <+: H)
     (x child memo y m' : MlS)
@@ -163,7 +163,7 @@ theorem rap_call {β : Type} (C : Ctx) (hc : RAPCodes C) (ms : List MemberShape)
       SpecR (Inv (ctxH C H') s' ((m', mw') :: (y, Enc.idxW r.1) :: (x, cellA C op) :: Γ) [] (ctxLocals ++ rapLocals))
         rest s' (k r) R) :
     SpecR (Inv (ctxH C H) s Γ M (ctxLocals ++ rapLocals)) (rapCall x child memo y m' rest) s
-      (replaceAppsGo (ms.map (·.cvT.name)) us bb nn memo0 n c >>= k) R := by
+      (replaceAppsGo names us bb nn memo0 n c >>= k) R := by
   unfold rapCall
   refine specR_callNIH (C := ctxH C H) x fRepApps rapParams [.op .sub [vv pFu, .const 1], vv child, vv memo, vv rapMs, vv rapUs, vv rapBb, vv rapNn]
     (rapBody C) [BitVec.ofNat 64 n, Enc.idxW c, mw, cellA C om, Enc.idxW us, BitVec.ofNat 64 bb, BitVec.ofNat 64 nn] (by decide) rfl hx.1 hc.self
@@ -235,8 +235,8 @@ variable {σ : Type}
 set_option maxHeartbeats 16000000 in
 /-- **`replaceAppsGo`**. -/
 theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : RAPCodes C)
-    (ms : List MemberShape) (om : Nat) (hml : ms.length < 2 ^ 59) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
-    (us : LsIdx) (bb nn : Nat) (hbn : bb + nn < 2 ^ 62) : ∀ n, n < 2 ^ 64 → RARec (σ := σ) C ms om us bb nn n := by
+    (names : List NIdx) (om : Nat) (hml : names.length < 2 ^ 59) (hM : PtrsRep C C.H om (NameRep C C.H) names)
+    (us : LsIdx) (bb nn : Nat) (hbn : bb + nn < 2 ^ 62) : ∀ n, n < 2 ^ 64 → RARec (σ := σ) C names om us bb nn n := by
   intro n
   induction n with
   | zero =>
@@ -339,7 +339,7 @@ theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         ⟨by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], trivial⟩
         (PostOEH (ctxH C H)) (fun o w _ _ => w = optWG Enc.idxW o) (fun o w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ahParams _ rfl hlk)
-          (ah_spec ra C hok hc.ah ms om hml hM us bb nn hbn h H hp s))
+          (ah_spec ra C hok hc.ah names om hml hM us bb nn hbn h H hp s))
         (fun o wo s0 H0 hp0 hwo => ?_)
       subst hwo
       have hp0' : H <+: H0 := hp0
@@ -394,7 +394,7 @@ theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         ⟨by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, rapParams, ctxEnv], trivial⟩
         (PostOEH (ctxH C H)) (fun o w _ _ => w = optWG Enc.idxW o) (fun o w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ahParams _ rfl hlk)
-          (ah_spec ra C hok hc.ah ms om hml hM us bb nn hbn h H hp s))
+          (ah_spec ra C hok hc.ah names om hml hM us bb nn hbn h H hp s))
         (fun o wo s0 H0 hp0 hwo => ?_)
       subst hwo
       have hp0' : H <+: H0 := hp0
@@ -413,11 +413,11 @@ theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       try simp only
       unfold rapBin
       try simp only [bind_assoc]
-      refine rap_call C hc ms om us bb nn n ih' H0 (hp.trans hp0') rapQ rapA1 rapM rapY rapM1 (by decide) (by decide) a memo mw (memoRep_mono hp0' hm)
+      refine rap_call C hc names om us bb nn n ih' H0 (hp.trans hp0') rapQ rapA1 rapM rapY rapM1 (by decide) (by decide) a memo mw (memoRep_mono hp0' hm)
         (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r1 H1 op1 mw1 s1 hp1 hm1 => ?_)
       obtain ⟨a2, m1⟩ := r1
       simp only
-      refine rap_call C hc ms om us bb nn n ih' H1 ((hp.trans hp0').trans hp1) rapQ rapA2 rapM1 rapZ rapM2 (by decide)
+      refine rap_call C hc names om us bb nn n ih' H1 ((hp.trans hp0').trans hp1) rapQ rapA2 rapM1 rapZ rapM2 (by decide)
         (by decide) b m1 mw1 hm1 (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r2 H2 op2 mw2 s2 hp2 hm2 => ?_)
       obtain ⟨b2, m2⟩ := r2
       simp only
@@ -449,11 +449,11 @@ theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         (fun _ => ?_) (fun h => absurd h (by decide))
       unfold rapBin
       simp only [bind_assoc]
-      refine rap_call C hc ms om us bb nn n ih' H hp rapQ rapA1 rapM rapY rapM1 (by decide) (by decide) a memo mw hm
+      refine rap_call C hc names om us bb nn n ih' H hp rapQ rapA1 rapM rapY rapM1 (by decide) (by decide) a memo mw hm
         (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r1 H1 op1 mw1 s1 hp1 hm1 => ?_)
       obtain ⟨a2, m1⟩ := r1
       simp only
-      refine rap_call C hc ms om us bb nn n ih' H1 (hp.trans hp1) rapQ rapA2 rapM1 rapZ rapM2 (by decide)
+      refine rap_call C hc names om us bb nn n ih' H1 (hp.trans hp1) rapQ rapA2 rapM1 rapZ rapM2 (by decide)
         (by decide) b m1 mw1 hm1 (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r2 H2 op2 mw2 s2 hp2 hm2 => ?_)
       obtain ⟨b2, m2⟩ := r2
       simp only
@@ -485,11 +485,11 @@ theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         (fun h => absurd rfl h) (fun _ => ?_)
       unfold rapBin
       simp only [bind_assoc]
-      refine rap_call C hc ms om us bb nn n ih' H hp rapQ rapA1 rapM rapY rapM1 (by decide) (by decide) a memo mw hm
+      refine rap_call C hc names om us bb nn n ih' H hp rapQ rapA1 rapM rapY rapM1 (by decide) (by decide) a memo mw hm
         (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r1 H1 op1 mw1 s1 hp1 hm1 => ?_)
       obtain ⟨a2, m1⟩ := r1
       simp only
-      refine rap_call C hc ms om us bb nn n ih' H1 (hp.trans hp1) rapQ rapA2 rapM1 rapZ rapM2 (by decide)
+      refine rap_call C hc names om us bb nn n ih' H1 (hp.trans hp1) rapQ rapA2 rapM1 rapZ rapM2 (by decide)
         (by decide) b m1 mw1 hm1 (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r2 H2 op2 mw2 s2 hp2 hm2 => ?_)
       obtain ⟨b2, m2⟩ := r2
       simp only
@@ -517,15 +517,15 @@ theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       refine hmemo _ _ _ _ (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun _ => ?_)
       unfold rapLet
       simp only [bind_assoc]
-      refine rap_call C hc ms om us bb nn n ih' H hp rapQ rapA1 rapM rapY rapM1 (by decide) (by decide) ty memo mw hm
+      refine rap_call C hc names om us bb nn n ih' H hp rapQ rapA1 rapM rapY rapM1 (by decide) (by decide) ty memo mw hm
         (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r1 H1 op1 mw1 s1 hp1 hm1 => ?_)
       obtain ⟨t2, m1⟩ := r1
       simp only
-      refine rap_call C hc ms om us bb nn n ih' H1 (hp.trans hp1) rapQ rapA2 rapM1 rapZ rapM2 (by decide)
+      refine rap_call C hc names om us bb nn n ih' H1 (hp.trans hp1) rapQ rapA2 rapM1 rapZ rapM2 (by decide)
         (by decide) v m1 mw1 hm1 (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r2 H2 op2 mw2 s2 hp2 hm2 => ?_)
       obtain ⟨v2, m2⟩ := r2
       simp only
-      refine rap_call C hc ms om us bb nn n ih' H2 ((hp.trans hp1).trans hp2) rapQ rapA3 rapM2
+      refine rap_call C hc names om us bb nn n ih' H2 ((hp.trans hp1).trans hp2) rapQ rapA3 rapM2
         rapV rapM3 (by decide) (by decide) b m2 mw2 hm2 (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r3 H3 op3 mw3 s3 hp3 hm3 => ?_)
       obtain ⟨b2, m3⟩ := r3
       simp only
@@ -561,7 +561,7 @@ theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> omega)
           (fun h => absurd rfl h) (fun _ => ?_)
         simp only [bind_assoc]
-        refine rap_call C hc ms om us bb nn n ih' H hp rapQ rapA2 rapM rapY rapM1 (by decide) (by decide) e memo mw hm
+        refine rap_call C hc names om us bb nn n ih' H hp rapQ rapA2 rapM rapY rapM1 (by decide) (by decide) e memo mw hm
           (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r1 H1 op1 mw1 s1 hp1 hm1 => ?_)
         obtain ⟨u2, m1⟩ := r1
         simp only
@@ -588,7 +588,7 @@ theorem rap_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
           refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> omega)
             (fun h => absurd rfl h) (fun _ => ?_)
           simp only [bind_assoc]
-          refine rap_call C hc ms om us bb nn n ih' H hp rapQ rapA2 rapM rapY rapM1 (by decide) (by decide) e memo mw hm
+          refine rap_call C hc names om us bb nn n ih' H hp rapQ rapA2 rapM rapY rapM1 (by decide) (by decide) e memo mw hm
             (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, rapParams, ctxEnv]) (fun r1 H1 op1 mw1 s1 hp1 hm1 => ?_)
           obtain ⟨u2, m1⟩ := r1
           simp only

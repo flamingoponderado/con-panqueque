@@ -55,43 +55,55 @@ theorem findIdx_drop_name (xs : List NIdx) (q : NIdx) (i : Nat) (hi : i < xs.len
   · simp [h]
   · simp [h, Option.map_map, Function.comp_def]; congr 1; funext x; omega
 
-/-- **`memberFindIdx`** from member `i`: the first member named `x`, as `optNatW`. -/
-theorem mfi_spec (C : Ctx) (hok : CtxOK C)
+/-- An entry at `o` whose first word points to a record named `n` (a member's view through its constant). -/
+def NameRep (C : Ctx) (H : List (BitVec 64)) (o : Nat) (n : NIdx) : Prop :=
+  ∃ oc, H[o]? = some (cellA C oc) ∧ H[oc]? = some (Enc.idxW n)
+
+theorem nameRep_mono {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') {o : Nat} {n : NIdx}
+    (h : NameRep C H o n) : NameRep C H' o n :=
+  let ⟨oc, h1, h2⟩ := h; ⟨oc, get_prefix h1 hp, get_prefix h2 hp⟩
+
+/-- A members block names its members. -/
+theorem ptrsRep_names {C : Ctx} {H : List (BitVec 64)} {om : Nat} {ms : List MemberShape}
+    (hM : PtrsRep C H om (MemberRep C H) ms) : PtrsRep C H om (NameRep C H) (ms.map (·.cvT.name)) :=
+  ⟨by simpa using hM.1, fun i hi => by
+    obtain ⟨oi, h1, ⟨oc, hoc, hcv⟩, -⟩ := hM.2 i (by simpa using hi)
+    exact ⟨oi, h1, oc, hoc, by simpa using hcv.1⟩⟩
+
+/-- **`memberFindIdx`** from entry `i` over a block of named entries: the first named `x`, as `optNatW`. -/
+theorem mfi_specN (C : Ctx) (hok : CtxOK C)
     (hc : C.code.lookup fMemFindIdx = some (mfiParams.map (fun p => (p, ShapeHOL.one)), mfiBody, .one))
-    (ms : List MemberShape) (x : NIdx) (om : Nat) (H : List (BitVec 64)) (hM : PtrsRep C H om (MemberRep C H) ms)
-    (hml : ms.length < 2 ^ 59) :
-    ∀ f i (s : AState), ms.length - i = f → i ≤ ms.length →
-      SpecR (σ := σ) (Pre (ctxH C H) s (mfiParams.zip [cellA C om, Enc.idxW x, BitVec.ofNat 64 i, BitVec.ofNat 64 ms.length]))
-        mfiBody s (pure ((((ms.map (·.cvT.name)).drop i).findIdx? (· == x)).map (· + i))) (PostON (ctxH C H)) := by
+    (names : List NIdx) (x : NIdx) (om : Nat) (H : List (BitVec 64)) (hM : PtrsRep C H om (NameRep C H) names)
+    (hml : names.length < 2 ^ 59) :
+    ∀ f i (s : AState), names.length - i = f → i ≤ names.length →
+      SpecR (σ := σ) (Pre (ctxH C H) s (mfiParams.zip [cellA C om, Enc.idxW x, BitVec.ofNat 64 i, BitVec.ofNat 64 names.length]))
+        mfiBody s (pure (((names.drop i).findIdx? (· == x)).map (· + i))) (PostON (ctxH C H)) := by
   intro f
   induction f with
   | zero =>
     intro i s hf hi
-    have hin : i = ms.length := by omega
+    have hin : i = names.length := by omega
     subst hin
     refine specR_prologue (postON_locals _) (mfi_none _ _) ?_
-    have hlw := nd_lt_iff ms.length ms.length (by omega) (by omega)
+    have hlw := nd_lt_iff names.length names.length (by omega) (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, mfiParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
-    rw [show (ms.map (·.cvT.name)).drop ms.length = [] by simp]
+    rw [show names.drop names.length = [] by simp]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, (fun _ h => by simp at h), sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
     intro i s hf hi
-    have hin : i < ms.length := by omega
+    have hin : i < names.length := by omega
     refine specR_prologue (postON_locals _) (mfi_none _ _) ?_
-    have hlw := nd_lt_iff i ms.length (by omega) (by omega)
+    have hlw := nd_lt_iff i names.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, mfiParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    rw [findIdx_drop_name (ms.map (·.cvT.name)) x i (by simpa using hin)]
-    obtain ⟨omi, hmi, hrep⟩ := hM.2 i hin
-    obtain ⟨⟨oc, hoc, hcv⟩, -⟩ := hrep
-    obtain ⟨hnm, -, -⟩ := hcv
+    rw [findIdx_drop_name names x i (by simpa using hin)]
+    obtain ⟨omi, hmi, oc, hoc, hnm⟩ := hM.2 i hin
     refine UD.specR_heapLoadI' (C := ctxH C H) mfiP _ (om + 1 + i) _ hmi (by decide)
       (by simp +decide [sev, Env.get, mfiParams, ctxEnv]; exact cellA_mulIdx C om i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) mfiC (vv mfiP) omi _ hoc (by decide) (by simp +decide [sev, Env.get_cons]; rfl) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) mfiY (vv mfiC) oc _ hnm (by decide) (by simp +decide [sev, Env.get_cons]; rfl) ?_
-    simp only [List.getElem_map]
-    by_cases he : ms[i].cvT.name = x
+    by_cases he : names[i] = x
     · rw [if_pos he]
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, mfiParams, ctxEnv,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL, he]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -99,13 +111,13 @@ theorem mfi_spec (C : Ctx) (hok : CtxOK C)
         (by simp +decide [sev, Env.get_cons, Env.get, mfiParams, ctxEnv]; exact word_add1_eq i)
         (fun t ht => ⟨rfl, (fun p hp => by cases hp; omega), sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     rw [if_neg he]
-    have hw : Enc.idxW ms[i].cvT.name ≠ Enc.idxW x := fun e => he (Enc.idxW_inj e)
+    have hw : Enc.idxW names[i] ≠ Enc.idxW x := fun e => he (Enc.idxW_inj e)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, mfiParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_congr (m' := (pure ((((ms.map (·.cvT.name)).drop (i + 1)).findIdx? (· == x)).map (· + (i + 1))) :
+    refine specR_congr (m' := (pure (((names.drop (i + 1)).findIdx? (· == x)).map (· + (i + 1))) :
       AM (Option Nat)) >>= fun r => pure r) (by simp) ?_
     refine specR_callNIM mfiR fMemFindIdx mfiParams [vv mfiM, vv mfiX, .op .add [vv mfiI, .const 1], vv mfiN] mfiBody
-      [cellA C om, Enc.idxW x, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 ms.length] (by decide) rfl (by decide) hc
+      [cellA C om, Enc.idxW x, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 names.length] (by decide) rfl (by decide) hc
       ⟨by simp +decide [sev, Env.get_cons, Env.get, mfiParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, mfiParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, mfiParams, ctxEnv]; exact word_add1_eq i,
         by simp +decide [sev, Env.get_cons, Env.get, mfiParams, ctxEnv], trivial⟩
@@ -114,6 +126,20 @@ theorem mfi_spec (C : Ctx) (hok : CtxOK C)
       (fun r w s1 st ⟨hw', hb, _⟩ => ?_)
     subst hw'
     exact specR_returnI _ _ (by simp [Env.get]) (fun t ht => ⟨rfl, hb, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+
+/-- **`memberFindIdx`** from member `i`: the first member named `x`, as `optNatW`. -/
+theorem mfi_spec (C : Ctx) (hok : CtxOK C)
+    (hc : C.code.lookup fMemFindIdx = some (mfiParams.map (fun p => (p, ShapeHOL.one)), mfiBody, .one))
+    (ms : List MemberShape) (x : NIdx) (om : Nat) (H : List (BitVec 64)) (hM : PtrsRep C H om (MemberRep C H) ms)
+    (hml : ms.length < 2 ^ 59) :
+    ∀ f i (s : AState), ms.length - i = f → i ≤ ms.length →
+      SpecR (σ := σ) (Pre (ctxH C H) s (mfiParams.zip [cellA C om, Enc.idxW x, BitVec.ofNat 64 i, BitVec.ofNat 64 ms.length]))
+        mfiBody s (pure ((((ms.map (·.cvT.name)).drop i).findIdx? (· == x)).map (· + i))) (PostON (ctxH C H)) := by
+  intro f i s hf hi
+  have h := mfi_specN (σ := σ) C hok hc (ms.map (·.cvT.name)) x om H (ptrsRep_names hM) (by simpa using hml) f i s
+    (by simpa using hf) (by simpa using hi)
+  simpa only [List.length_map] using h
 
 end
 

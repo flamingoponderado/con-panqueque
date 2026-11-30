@@ -169,10 +169,10 @@ theorem ncr_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- **`replaceApps`**. -/
 theorem rpt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CrestCodes C)
-    (ms : List MemberShape) (om : Nat) (hml : ms.length < 2 ^ 59) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
+    (names : List NIdx) (om : Nat) (hml : names.length < 2 ^ 59) (hM : PtrsRep C C.H om (NameRep C C.H) names)
     (us : LsIdx) (bb nn : Nat) (hbn : bb + nn < 2 ^ 62) (e : EIdx) (H : List (BitVec 64)) (hp : C.H <+: H) (s : AState) :
     SpecR (σ := σ) (Pre (ctxH C H) s (rptParams.zip [Enc.idxW e, cellA C om, Enc.idxW us, BitVec.ofNat 64 bb,
-      BitVec.ofNat 64 nn])) rptBody s (replaceApps (ms.map (·.cvT.name)) us bb nn e) (PostK (ctxH C H)) := by
+      BitVec.ofNat 64 nn])) rptBody s (replaceApps names us bb nn e) (PostK (ctxH C H)) := by
   refine specR_prologue (postK_locals _) (rpt_none _ _) ?_
   unfold replaceApps
   have hm0 : MemoRep C.HB H 0 ∅ := ⟨[], rfl, fun k => by simp⟩
@@ -185,7 +185,7 @@ theorem rpt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       H'[op + 1]? = some mw' ∧ MemoRep C.HB H' mw' r.2)
     (fun r w s' st ⟨H', op, mw', hp', hw, h1, h2, h3, hsr⟩ => ⟨H', hp', ⟨op, mw', hw, h1, h2, by exact h3⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rapParams _ rfl hlk)
-      (rap_spec ra C hok hc.rap ms om hml hM us bb nn hbn coreWalkFuel CV.coreWalkFuel_lt e ∅ 0 H s hp hm0))
+      (rap_spec ra C hok hc.rap names om hml hM us bb nn hbn coreWalkFuel CV.coreWalkFuel_lt e ∅ 0 H s hp hm0))
     (fun r w s1 H1 hp1 ⟨op, mw', hw, h1, _, _⟩ => ?_)
   subst hw
   refine UD.specR_heapLoadI' (C := ctxH C H1) rptR (vv rptQ) op _ h1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
@@ -258,10 +258,10 @@ theorem postSomeH_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteM
 
 /-- **`nestCanonCrest`** (a type not binding the parameters hangs). -/
 theorem ncc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CrestCodes C)
-    (ms : List MemberShape) (om : Nat) (hml : ms.length < 2 ^ 59) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
+    (names : List NIdx) (om : Nat) (hml : names.length < 2 ^ 59) (hM : PtrsRep C C.H om (NameRep C C.H) names)
     (us : LsIdx) (n : Nat) (hn : n < 2 ^ 58) (cty : EIdx) (H : List (BitVec 64)) (hp : C.H <+: H) (s : AState) :
     SpecR (σ := σ) (Pre (ctxH C H) s (nccParams.zip [cellA C om, Enc.idxW us, BitVec.ofNat 64 n, Enc.idxW cty]))
-      (nccBody C) s (nestCanonCrest (ms.map (·.cvT.name)) us n cty) (PostSomeH (ctxH C H)) := by
+      (nccBody C) s (nestCanonCrest names us n cty) (PostSomeH (ctxH C H)) := by
   refine specR_prologue (postSomeH_locals _) (ncc_none _ _) ?_
   rw [nestCanonCrest, nestPhs_eq]
   refine specR_alloc1I (ctxOK_H hok H) nccA0 (.const 0) 0 (by decide) (fun _ => rfl) (fun H0 ws hp0 hws => ?_)
@@ -298,7 +298,7 @@ theorem ncc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     ⟨by simp [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, nccParams, ctxEnv], (by simp +decide [sev, Env.get_cons, Env.get, nccParams, ctxEnv]), rfl, (by simp +decide [sev, Env.get_cons, Env.get, nccParams, ctxEnv]), trivial⟩
     (PostK (ctxH C H2)) (fun r w _ _ => w = Enc.idxW r) (fun r w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rptParams _ rfl hlk)
-      (rpt_spec ra C hok hc ms om hml hM us 0 n (by omega) t H2 ((hp.trans hp1').trans hp2') s2))
+      (rpt_spec ra C hok hc names om hml hM us 0 n (by omega) t H2 ((hp.trans hp1').trans hp2') s2))
     (fun r w s3 H3 hp3 hw => ?_)
   subst hw
   exact specR_returnI _ (Enc.idxW r) (by simp [sev, Env.get_cons])
@@ -306,11 +306,11 @@ theorem ncc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
 
 /-- **`nestCrest`** at a key whose parameters and holes form one block (a `none` hangs). -/
 theorem ncr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CrestCodes C)
-    (ms : List MemberShape) (om : Nat) (hml : ms.length < 2 ^ 59) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
+    (names : List NIdx) (om : Nat) (hml : names.length < 2 ^ 59) (hM : PtrsRep C C.H om (NameRep C C.H) names)
     (us : LsIdx) (ds holes : List EIdx) (hdl : ds.length < 2 ^ 58) (pdh : Nat) (cty : EIdx) (H : List (BitVec 64))
     (hp : C.H <+: H) (hdh : BlkAt H pdh ((ds ++ holes).map Enc.idxW)) (s : AState) :
     SpecR (σ := σ) (Pre (ctxH C H) s (ncrParams.zip [cellA C om, Enc.idxW us, BitVec.ofNat 64 ds.length, cellA C pdh,
-      Enc.idxW cty])) ncrBody s (nestCrest (ms.map (·.cvT.name)) us ds holes cty) (PostSomeH (ctxH C H)) := by
+      Enc.idxW cty])) ncrBody s (nestCrest names us ds holes cty) (PostSomeH (ctxH C H)) := by
   refine specR_prologue (postSomeH_locals _) (ncr_none _ _) ?_
   rw [nestCrest]
   refine specR_callNIH (C := ctxH C H) ncrX fNcc nccParams [vv ncrMs, vv ncrUs, vv ncrN, vv ncrT] (nccBody C)
@@ -319,7 +319,7 @@ theorem ncr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (PostSomeH (ctxH C H)) (fun o w _ _ => ∃ t, o = some t ∧ w = Enc.idxW t)
     (fun o w s' st ⟨H', t, hp', ho, hw, hsr⟩ => ⟨H', hp', ⟨t, ho, hw⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nccParams _ rfl hlk)
-      (ncc_spec ra C hok hc ms om hml hM us ds.length hdl cty H hp s))
+      (ncc_spec ra C hok hc names om hml hM us ds.length hdl cty H hp s))
     (fun o w s1 H1 hp1 ⟨c, ho, hw⟩ => ?_)
   subst ho; subst hw
   have hp1' : H <+: H1 := hp1
@@ -334,6 +334,28 @@ theorem ncr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   subst hw
   exact specR_returnI _ (Enc.idxW r) (by simp [sev, Env.get_cons])
     (fun tt ht => ⟨H2, r, hp1'.trans hp2, rfl, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+
+/-- `nestCanonCrest` at the members' names. -/
+theorem ncc_specM (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CrestCodes C)
+    (ms : List MemberShape) (om : Nat) (hml : ms.length < 2 ^ 59) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
+    (us : LsIdx) (n : Nat) (hn : n < 2 ^ 58) (cty : EIdx) (H : List (BitVec 64)) (hp : C.H <+: H) (s : AState) :
+    SpecR (σ := σ) (Pre (ctxH C H) s (nccParams.zip [cellA C om, Enc.idxW us, BitVec.ofNat 64 n, Enc.idxW cty]))
+      (nccBody C) s (nestCanonCrest (ms.map (·.cvT.name)) us n cty) (PostSomeH (ctxH C H)) := by
+  have h1 := ptrsRep_names hM
+  have h2 : (ms.map (·.cvT.name)).length < 2 ^ 59 := by rw [List.length_map]; exact hml
+  exact ncc_spec (σ := σ) ra C hok hc _ om h2 h1 us n hn cty H hp s
+
+/-- `nestCrest` at the members' names. -/
+theorem ncr_specM (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : CrestCodes C)
+    (ms : List MemberShape) (om : Nat) (hml : ms.length < 2 ^ 59) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
+    (us : LsIdx) (ds holes : List EIdx) (hdl : ds.length < 2 ^ 58) (pdh : Nat) (cty : EIdx) (H : List (BitVec 64))
+    (hp : C.H <+: H) (hdh : BlkAt H pdh ((ds ++ holes).map Enc.idxW)) (s : AState) :
+    SpecR (σ := σ) (Pre (ctxH C H) s (ncrParams.zip [cellA C om, Enc.idxW us, BitVec.ofNat 64 ds.length, cellA C pdh,
+      Enc.idxW cty])) ncrBody s (nestCrest (ms.map (·.cvT.name)) us ds holes cty) (PostSomeH (ctxH C H)) := by
+  have h1 := ptrsRep_names hM
+  have h2 : (ms.map (·.cvT.name)).length < 2 ^ 59 := by rw [List.length_map]; exact hml
+  exact ncr_spec (σ := σ) ra C hok hc _ om h2 h1 us ds holes hdl pdh cty H hp hdh s
 
 end
 

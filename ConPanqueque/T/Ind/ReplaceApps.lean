@@ -299,10 +299,10 @@ theorem ncs_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- **`nestCanonSub`** at the members' names. -/
 theorem ncs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : NCSCodes C)
-    (ms : List MemberShape) (om : Nat) (hml : ms.length < 2 ^ 59) (us : LsIdx) (n : Nat) (hn : n < 2 ^ 62)
-    (c : NIdx) (v : LsIdx) (H : List (BitVec 64)) (hM : PtrsRep C H om (MemberRep C H) ms) (s : AState) :
+    (names : List NIdx) (om : Nat) (hml : names.length < 2 ^ 59) (us : LsIdx) (n : Nat) (hn : n < 2 ^ 62)
+    (c : NIdx) (v : LsIdx) (H : List (BitVec 64)) (hM : PtrsRep C H om (NameRep C H) names) (s : AState) :
     SpecR (σ := σ) (Pre (ctxH C H) s (ncsParams.zip [cellA C om, Enc.idxW us, BitVec.ofNat 64 n, Enc.idxW c,
-      Enc.idxW v])) (ncsBody C) s (nestCanonSub (ms.map (·.cvT.name)) us n c v) (PostOE (ctxH C H)) := by
+      Enc.idxW v])) (ncsBody C) s (nestCanonSub names us n c v) (PostOE (ctxH C H)) := by
   refine specR_prologue (postOE_locals _) (ncs_none _ _) ?_
   rw [nestCanonSub]
   by_cases hv : v = us
@@ -317,17 +317,17 @@ theorem ncs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (fun _ => ?_) (fun h => absurd h (by decide))
   refine UD.specR_heapLoadI' (C := ctxH C H) ncsK (vv ncsMs) om _ hM.1 (by decide)
     (by simp +decide [sev, Env.get, ncsParams, ctxEnv]; rfl) ?_
-  have hfi : (ms.map (·.cvT.name)).findIdx? (· == c) =
-      (((ms.map (·.cvT.name)).drop 0).findIdx? (· == c)).map (· + 0) := by simp
+  have hfi : names.findIdx? (· == c) =
+      ((names.drop 0).findIdx? (· == c)).map (· + 0) := by simp
   rw [hfi]
-  refine specR_pureBind ((((ms.map (·.cvT.name)).drop 0).findIdx? (· == c)).map (· + 0)) ?_
+  refine specR_pureBind (((names.drop 0).findIdx? (· == c)).map (· + 0)) ?_
   refine specR_callNIM ncsX fMemFindIdx mfiParams [vv ncsMs, vv ncsC, .const 0, vv ncsK] mfiBody
-    [cellA C om, Enc.idxW c, BitVec.ofNat 64 0, BitVec.ofNat 64 ms.length] (by decide) rfl (by decide) hc.mfi
+    [cellA C om, Enc.idxW c, BitVec.ofNat 64 0, BitVec.ofNat 64 names.length] (by decide) rfl (by decide) hc.mfi
     ⟨(by simp +decide [sev, Env.get_cons, Env.get, ncsParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncsParams, ctxEnv]), rfl, by simp +decide [sev, Env.get_cons], trivial⟩
-    (fun a w s' st => (pure ((((ms.map (·.cvT.name)).drop 0).findIdx? (· == c)).map (· + 0)) : AM (Option Nat)) s =
+    (fun a w s' st => (pure (((names.drop 0).findIdx? (· == c)).map (· + 0)) : AM (Option Nat)) s =
       .ok (a, s') ∧ PostON (ctxH C H) a w s' st) (fun _ _ _ _ h => h.2.2.2)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu mfiParams _ rfl hlk)
-      (mfi_spec C hok hc.mfi ms c om H hM hml _ 0 s rfl (by omega))))
+      (mfi_specN C hok hc.mfi names c om H hM hml _ 0 s rfl (by omega))))
     (fun a w s2 st ⟨hrun, hw, hb, _⟩ => ?_)
   simp only [pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hrun
   obtain ⟨hra, hs2⟩ := hrun
@@ -336,8 +336,8 @@ theorem ncs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   rcases a with _ | m
   · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => specR_returnI _ 0 rfl (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)) (fun h => absurd h (by decide))
-  have hml' : m < ms.length := by
-    have h1 : ((ms.map (·.cvT.name)).drop 0).findIdx? (· == c) = some m := by
+  have hml' : m < names.length := by
+    have h1 : (names.drop 0).findIdx? (· == c) = some m := by
       have := hra; simp only [Option.map_eq_some_iff] at this; obtain ⟨a, ha, he⟩ := this; simp at he; rw [← he]; exact ha
     have := List.findIdx?_eq_some_iff_getElem.mp h1
     obtain ⟨hlt, -⟩ := this; simpa using hlt
@@ -404,10 +404,10 @@ theorem postOEH_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMap
 
 /-- **`appHole?`** at the members' names. -/
 theorem ah_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : AHCodes C)
-    (ms : List MemberShape) (om : Nat) (hml : ms.length < 2 ^ 59) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
+    (names : List NIdx) (om : Nat) (hml : names.length < 2 ^ 59) (hM : PtrsRep C C.H om (NameRep C C.H) names)
     (us : LsIdx) (b n : Nat) (hb : b + n < 2 ^ 62) (e : EIdx) (H : List (BitVec 64)) (hp : C.H <+: H) (s : AState) :
     SpecR (σ := σ) (Pre (ctxH C H) s (ahParams.zip [BitVec.ofNat 64 b, Enc.idxW e, BitVec.ofNat 64 n, cellA C om,
-      Enc.idxW us])) ahBody s (appHole? (ms.map (·.cvT.name)) us b n e) (PostOEH (ctxH C H)) := by
+      Enc.idxW us])) ahBody s (appHole? names us b n e) (PostOEH (ctxH C H)) := by
   refine specR_prologue (postOEH_locals _) (ah_none _ _) ?_
   rw [appHole?]
   refine specR_callNIH (C := ctxH C H) ahP fPhApp phqParams [vv ahB, vv ahE, vv ahN] (phqBody C)
@@ -432,15 +432,15 @@ theorem ah_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine UD.specR_heapLoadI' (C := ctxH C H1) ahV _ (oc + 1) _ h1 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oc) ?_
   simp only
-  refine specR_congr (m' := nestCanonSub (ms.map (·.cvT.name)) us n c v >>= fun r => pure r) (by simp) ?_
-  have hM1 : PtrsRep C H1 om (MemberRep C H1) ms := ptrsRep_mono (hp.trans hp1') (fun _ _ => memberRep_mono (hp.trans hp1')) hM
+  refine specR_congr (m' := nestCanonSub names us n c v >>= fun r => pure r) (by simp) ?_
+  have hM1 : PtrsRep C H1 om (NameRep C H1) names := ptrsRep_mono (hp.trans hp1') (fun _ _ => nameRep_mono (hp.trans hp1')) hM
   refine specR_callNIM ahR fNcs ncsParams [vv ahMs, vv ahUs, vv ahN, vv ahC, vv ahV] (ncsBody C)
     [cellA C om, Enc.idxW us, BitVec.ofNat 64 n, Enc.idxW c, Enc.idxW v] (by decide) rfl (by decide) hc.ncs.self
     ⟨by simp +decide [sev, Env.get_cons, Env.get, ahParams, ctxEnv], (by simp +decide [sev, Env.get_cons, Env.get, ahParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ahParams, ctxEnv]), by simp +decide [sev, Env.get_cons],
       by simp +decide [sev, Env.get_cons], trivial⟩
     (PostOE (ctxH C H1)) (fun _ _ _ _ h => h.2)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ncsParams _ rfl hlk)
-      (ncs_spec ra C hok hc.ncs ms om hml us n (by omega) c v H1 hM1 s1))
+      (ncs_spec ra C hok hc.ncs names om hml us n (by omega) c v H1 hM1 s1))
     (fun r w2 s2 st ⟨hw2, _⟩ => ?_)
   subst hw2
   exact specR_returnI _ _ (by simp [sev, Env.get_cons]) (fun t ht => ⟨H1, hp1', rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)

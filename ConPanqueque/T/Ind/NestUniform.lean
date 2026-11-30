@@ -234,7 +234,7 @@ theorem nuo_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (PostSomeH (ctxH C H2)) (fun o w _ _ => ∃ t, o = some t ∧ w = Enc.idxW t)
     (fun o w s' st ⟨H', t, hp', ho, hw, hsr⟩ => ⟨H', hp', ⟨t, ho, hw⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nccParams _ rfl hlk)
-      (ncc_spec ra C hok hc.crest ms om (by omega) hM ctx.lvls nP (by omega) t H2 hpH2 s2))
+      (ncc_specM ra C hok hc.crest ms om (by omega) hM ctx.lvls nP (by omega) t H2 hpH2 s2))
     (fun o w s3 H3 hp3 ⟨cr, ho, hw⟩ => ?_)
   subst ho; subst hw
   have hp3' : H2 <+: H3 := hp3

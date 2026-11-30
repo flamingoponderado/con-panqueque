@@ -297,7 +297,7 @@ theorem nct_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       (PostSomeH (ctxH C H2)) (fun o w _ _ => ∃ t, o = some t ∧ w = Enc.idxW t)
       (fun o w s' st ⟨H', t, hp', ho, hw, hsr⟩ => ⟨H', hp', ⟨t, ho, hw⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ncrParams _ rfl hlk)
-        (ncr_spec ra C hok hc.crest ms om (by omega) hM ctx.lvls ctx.params holes (by omega) pdh cty H2 hpH2
+        (ncr_specM ra C hok hc.crest ms om (by omega) hM ctx.lvls ctx.params holes (by omega) pdh cty H2 hpH2
           (blkAt_mono hdh hpH2) s2))
       (fun o w s3 H3 hp3 ⟨cr, ho, hw⟩ => ?_)
     subst ho; subst hw
