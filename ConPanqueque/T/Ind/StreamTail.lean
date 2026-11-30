@@ -1,6 +1,7 @@
 import ConPanqueque.T.Ind.StreamChk
 import ConPanqueque.T.Ind.EnvRules
 import ConPanqueque.T.Ind.StreamRules2
+import ConPanqueque.T.Ind.StreamNested
 
 /-!
 # The stream's recursor records against the generated family (any recursor count, unnested)
@@ -53,33 +54,37 @@ def fSqk := ofString "streamKChecks"
 def sqkParams : List MlS := [sqkOr, sqkR, sqkI, sqkN, sqkSh]
 def sqkLocals : List MlS := [sqkRr, sqkT, sqkOm, sqkMw, sqkOq, sqkNc, sqkB, sqkKi, sqkX]
 
+/-- The record's K flag against `sqkB`, then the rest. -/
+def sqkTail : ProgHOL 64 :=
+  .seq (.assign .local sqkKi (.load .one (.op .add [vv sqkRr, .const 40])))
+  (.ite (.cmp .equal (vv sqkB) (vv sqkKi))
+    (.seq (.call (some (some (.local, sqkX), none)) fSqk
+        [vv sqkOr, vv sqkR, .op .add [vv sqkI, .const 1], vv sqkN, vv sqkSh])
+      (.return (.const 0)))
+    hang)
+
 def sqkBody : ProgHOL 64 := prologue sqkLocals
   (.ite (.cmp .lower (vv sqkI) (vv sqkN))
     (.seq (.assign .local sqkRr (.load .one (.op .add [vv sqkOr, .op .add [.panop .mul [vv sqkI, .const 8], .const 8]])))
     (.seq (.assign .local sqkT (.load .one (.op .add [vv sqkR, .op .add [.panop .mul [vv sqkI, .const 8], .const 8]])))
     (.seq (.assign .local sqkOm (.load .one (.op .add [vv sqkT, .const 16])))
     (.seq (.assign .local sqkMw (.load .one (.op .add [vv sqkOm, .const 16])))
-    (.ite (.cmp .equal (vv sqkMw) (.const 0)) hang
     (.seq (.assign .local sqkOq (.load .one (.op .add [vv sqkOm, .const 8])))
     (.seq (.assign .local sqkNc (.load .one (vv sqkOq)))
     (.ite (.cmp .lower (vv sqkNc) (.const (BitVec.ofNat 64 (2 ^ 58))))
-      (.seq (.call (some (some (.local, sqkB), none)) fKexp [vv sqkSh, vv sqkOq])
-      (.seq (.assign .local sqkKi (.load .one (.op .add [vv sqkRr, .const 40])))
-      (.ite (.cmp .equal (vv sqkB) (vv sqkKi))
-        (.seq (.call (some (some (.local, sqkX), none)) fSqk
-            [vv sqkOr, vv sqkR, .op .add [vv sqkI, .const 1], vv sqkN, vv sqkSh])
-          (.return (.const 0)))
-        hang)))
-      hang))))))))
+      (.ite (.cmp .equal (vv sqkMw) (.const 0))
+        (.seq (.assign .local sqkB (.const 0)) sqkTail)
+        (.seq (.call (some (some (.local, sqkB), none)) fKexp [vv sqkSh, vv sqkOq]) sqkTail))
+      hang)))))))
     (.return (.const 0)))
 
 structure SQKCodes (C : Ctx) : Prop where
   kx : C.code.lookup fKexp = some (kxParams.map (fun p => (p, ShapeHOL.one)), kxBody, .one)
   self : C.code.lookup fSqk = some (sqkParams.map (fun p => (p, ShapeHOL.one)), sqkBody, .one)
 
-/-- What the K loop learnt of a generated recursor: its major is a member, with a bounded constructor count. -/
+/-- What the K loop learnt of a generated recursor: a bounded constructor count. -/
 def OutOK (t : IConstantVal × TargetMajor × List EIdx) : Prop :=
-  (∃ tt, t.2.1.member = some tt) ∧ t.2.1.ctors.length < 2 ^ 58
+  t.2.1.ctors.length < 2 ^ 58
 
 section
 variable {σ : Type}
@@ -165,15 +170,6 @@ theorem sqk_spec (C : Ctx) (hok : CtxOK C) (hc : SQKCodes C) (p : BlockShape) (o
     refine UD.specR_heapLoadI' (C := C) sqkMw _ (omj + 2) _ hmw (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C omj 2) ?_
     rw [List.drop_eq_getElem_cons hil, List.drop_eq_getElem_cons hio]
-    generalize hmem : out[i].2.1.member = mb at hmw hmb
-    rcases mb with _ | tt
-    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-        (fun _ => specR_hangI) (fun h => absurd h (by decide))
-    have htb := hmb tt rfl
-    refine specR_ifI _ 0 (by
-        simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;>
-        (intro h; have := congrArg BitVec.toNat h; simp at this; omega))
-      (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := C) sqkOq _ (omj + 1) _ hoc (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C omj) ?_
     refine UD.specR_heapLoadI' (C := C) sqkNc (vv sqkOq) oc _ hcr.1 (by decide)
@@ -186,6 +182,53 @@ theorem sqk_spec (C : Ctx) (hok : CtxOK C) (hc : SQKCodes C) (p : BlockShape) (o
         (fun h => absurd rfl h) (fun _ => specR_hangI)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> (try rw [Nat.mod_eq_of_lt (by omega)]) <;> omega)
       (fun _ => ?_) (fun h => absurd h (by decide))
+    generalize hmem : out[i].2.1.member = mb at hmw hmb
+    rcases mb with _ | tt
+    · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun _ => ?_) (fun h => absurd h (by decide))
+      have hbK : recKExpected p out[i].2.1 = false := by simp [recKExpected, hmem]
+      refine specR_assignI sqkB (.const 0) (boolW false) (by decide) rfl ?_
+      simp only [streamKCheck]
+      rw [hbK]
+      unfold sqkTail
+      obtain ⟨-, -, -, -, -, hisk⟩ := hrr
+      refine UD.specR_heapLoadI' (C := ctxH C C.H) sqkKi _ (ori + 5) _ hisk (by decide)
+        (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ori 5) ?_
+      by_cases hK : false = rcs[i].isK
+      swap
+      · refine specR_ifI _ 0 (by
+          simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+          exact fun h => hK (by cases hb : rcs[i].isK <;> simp_all [boolW])) (fun h => absurd rfl h) (fun _ => specR_hangI)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ← hK])
+        (fun _ => ?_) (fun h => absurd h (by decide))
+      rw [← hK]
+      simp only [beq_self_eq_true, ite_true, pure_bind]
+      refine specR_congr (m' := streamKCheck p (rcs.drop (i + 1)) (out.drop (i + 1)) >>= fun r => pure r)
+        (by rw [bind_pure]) ?_
+      refine specR_callNIH (C := ctxH C C.H) sqkX fSqk sqkParams
+        [vv sqkOr, vv sqkR, .op .add [vv sqkI, .const 1], vv sqkN, vv sqkSh] sqkBody
+        [cellA C orr, cellA C oo, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rcs.length, cellA C osh] (by decide) rfl
+        (by decide) hc.self
+        ⟨by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv],
+          by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv]; exact word_add1_eq i,
+          by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, sqkParams, ctxEnv], trivial⟩
+        (PostSQK C p s (rcs.drop (i + 1)) (out.drop (i + 1)))
+        (fun _ _ s' H' => s' = s ∧ H' = C.H ∧ (∀ t ∈ out.drop (i + 1), OutOK t) ∧
+          List.Forall₂ (fun rc t => rc.isK = recKExpected p t.2.1) (rcs.drop (i + 1)) (out.drop (i + 1)))
+        (fun a w s' st ⟨h1, h2, h3, h4⟩ => ⟨C.H, List.prefix_refl _, ⟨h1, rfl, h3, h4⟩, h2⟩)
+        (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sqkParams _ rfl hlk)
+          (ih (i + 1) s (by omega) (by omega)))
+        (fun _ w s2 H2 _ ⟨e1, e2, hr, hr2⟩ => ?_)
+      subst e1 e2
+      exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl, fun t' ht' => by
+        rcases List.mem_cons.mp ht' with rfl | ht'
+        · exact hc58
+        · exact hr t' ht', List.Forall₂.cons (by rw [hbK]; exact hK.symm) hr2⟩)
+    have htb := hmb tt rfl
+    refine specR_ifI _ 0 (by
+        simp +decide [sev, Env.get_cons, optNatW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;>
+        (intro h; have := congrArg BitVec.toNat h; simp at this; omega))
+      (fun h => absurd rfl h) (fun _ => ?_)
     simp only [streamKCheck]
     refine specR_congr (m' := pure (recKExpected p out[i].2.1) >>= fun b => (if (rcs[i].isK == b) = true then pure () else
         ((fail (CheckError.invalid "recursor  declares k := ; the generated recursor of this block is K-like") : AM Unit) >>= fun _ => (pure () : AM Unit))) >>= fun _ => streamKCheck p (rcs.drop (i + 1)) (out.drop (i + 1)))
@@ -199,6 +242,7 @@ theorem sqk_spec (C : Ctx) (hok : CtxOK C) (hc : SQKCodes C) (p : BlockShape) (o
         (kx_spec C p osh hip om hom hkm hkb out[i].2.1 tt hmem oc hcr (by omega) s)))
       (fun b w s1 H1 _ ⟨e1, e2, e3, hbK⟩ => ?_)
     subst e1 e2 e3
+    unfold sqkTail
     obtain ⟨-, -, -, -, -, hisk⟩ := hrr
     refine UD.specR_heapLoadI' (C := ctxH C C.H) sqkKi _ (ori + 5) _ hisk (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ori 5) ?_
@@ -230,7 +274,7 @@ theorem sqk_spec (C : Ctx) (hok : CtxOK C) (hc : SQKCodes C) (p : BlockShape) (o
     subst e1 e2
     exact specR_returnI _ 0 rfl (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl, fun t' ht' => by
       rcases List.mem_cons.mp ht' with rfl | ht'
-      · exact ⟨⟨tt, hmem⟩, hc58⟩
+      · exact hc58
       · exact hr t' ht', List.Forall₂.cons hbK.symm hr2⟩)
 
 end
@@ -259,11 +303,16 @@ def sqrRp := ofString "sqr_rp"
 def sqrLg := ofString "sqr_lg"
 def sqrLr := ofString "sqr_lr"
 def sqrMi := ofString "sqr_mi"
+def sqrRp0 := ofString "sqr_rp0"
+def sqrMi0 := ofString "sqr_mi0"
+def sqrCv0 := ofString "sqr_cv0"
+def sqrTy0 := ofString "sqr_ty0"
+def sqrNo := ofString "sqr_no"
 def fSqr := ofString "streamRecsChecks"
 
 def sqrParams : List MlS := [sqrOr, sqrR, sqrI, sqrN]
 def sqrLocals : List MlS := [sqrRr, sqrT, sqrOm, sqrOq, sqrNc, sqrRl, sqrNr, sqrX, sqrRcv, sqrTyR, sqrGcv, sqrTyG,
-  sqrOrh, sqrNh, sqrRp, sqrLg, sqrLr, sqrMi]
+  sqrOrh, sqrNh, sqrRp, sqrLg, sqrLr, sqrMi, sqrRp0, sqrMi0, sqrCv0, sqrTy0, sqrNo]
 
 def sqrBody : ProgHOL 64 := prologue sqrLocals
   (.ite (.cmp .lower (vv sqrI) (vv sqrN))
@@ -276,6 +325,13 @@ def sqrBody : ProgHOL 64 := prologue sqrLocals
     (.seq (.assign .local sqrNr (.load .one (vv sqrRl)))
     (.ite (.cmp .equal (vv sqrNr) (vv sqrNc))
       (.seq (.call (some (some (.local, sqrX), none)) fSrs [vv sqrRl, vv sqrOq, .const 0, vv sqrNc])
+      (.seq (.assign .local sqrRp0 (.load .one (.op .add [vv sqrRr, .const 8])))
+      (.seq (.assign .local sqrMi0 (.load .one (.op .add [vv sqrRr, .const 16])))
+      (.seq (.assign .local sqrCv0 (.load .one (vv sqrRr)))
+      (.seq (.assign .local sqrTy0 (.load .one (.op .add [vv sqrCv0, .const 16])))
+      (guardP sqrRp0 62 (guardP sqrMi0 62
+      (.seq (.call (some (some (.local, sqrNo), none)) fSno [vv sqrOm, vv sqrRp0, vv sqrTy0, vv sqrMi0])
+      (.ite (.cmp .equal (vv sqrNo) (.const 0)) hang
       (.seq (.assign .local sqrRcv (.load .one (vv sqrRr)))
       (.seq (.assign .local sqrTyR (.load .one (.op .add [vv sqrRcv, .const 16])))
       (.seq (.assign .local sqrGcv (.load .one (.op .add [vv sqrT, .const 8])))
@@ -293,7 +349,7 @@ def sqrBody : ProgHOL 64 := prologue sqrLocals
             (.seq (.call (some (some (.local, sqrX), none)) fSqr [vv sqrOr, vv sqrR, .op .add [vv sqrI, .const 1], vv sqrN])
               (.return (.const 0))))
             hang))
-          hang))))))))))))
+          hang))))))))))))))))))))
       hang))))))))
     (.return (.const 0)))
 
@@ -303,6 +359,7 @@ structure SQRCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   sl : C.code.lookup fStripLams = some ([(pFu, .one), (pH, .one)], stripBody C fStripLams 5, .one)
   sr2 : C.code.lookup fSr2 = some (sr2Params.map (fun p => (p, ShapeHOL.one)), sr2Body, .one)
   rag : RAGCodes mode C
+  sno : SNOCodes C
   self : C.code.lookup fSqr = some (sqrParams.map (fun p => (p, ShapeHOL.one)), sqrBody, .one)
 
 section
@@ -377,10 +434,10 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     have hot : C.H[oo + 1 + i]? = some (cellA C os[i]) := by
       have := hosb.2 i (by simp; omega); simpa [List.getElem_map] using this
     obtain ⟨orh, ocv, omj, horh, hrh, hocv, hcv, hom2, htm⟩ := hosr i hio hio'
-    obtain ⟨oa, -, -, -, -, -, -, ⟨oc, hoc, hcr⟩, -, -⟩ := htm
+    obtain ⟨oa, -, -, -, -, -, -, ⟨oc, hoc, hcr⟩, -, -⟩ := id htm
     obtain ⟨⟨ocr, hocr, hcvr⟩, hrp, hmi, -, ⟨wr, hwr, hrls⟩, -⟩ := hrr
     obtain ⟨orl, rfl, hrl0, hrlr⟩ := rulesE_len hrls
-    obtain ⟨⟨tt, hmem⟩, hc58⟩ := hout out[i] (List.getElem_mem hio)
+    have hc58 : out[i].2.1.ctors.length < 2 ^ 58 := hout out[i] (List.getElem_mem hio)
     have hrli := hrl rcs[i] (List.getElem_mem hil)
     refine UD.specR_heapLoadI' (C := ctxH C H) sqrRr _ (orr + 1 + i) _ (get_prefix hori hp) (by decide)
       (by simp +decide [sev, Env.get, sqrParams, ctxEnv]; exact cellA_mulIdx C orr i (by omega)) ?_
@@ -408,8 +465,7 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         exact this) (fun h => absurd rfl h) (fun _ => specR_hangI)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlen1])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    simp only [streamRecsCheck, streamRecCheck, generatedFire, hmem, streamNestedOk, bind_assoc,
-      pure_bind, ↓reduceIte]
+    simp only [streamRecsCheck, streamRecCheck, bind_assoc]
     have hcrH := ctorsRep_mono hp hcr
     refine specR_callNIH (C := ctxH C H) sqrX fSrs srsParams [vv sqrRl, vv sqrOq, .const 0, vv sqrNc] srsBody
       [cellA C orl, cellA C oc, BitVec.ofNat 64 0, BitVec.ofNat 64 out[i].2.1.ctors.length] (by decide) rfl (by decide)
@@ -423,37 +479,69 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
           out[i].2.1.ctors oc hcrH hlen1 hc58 _ 0 s rfl (by omega)))
       (fun _ w s3 H3 _ ⟨e1, e2⟩ => ?_)
     subst e1 e2
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrRcv _ ori _ (get_prefix hocr hp) (by decide)
+    refine UD.specR_heapLoadI' (C := ctxH C H) sqrRp0 _ (ori + 1) _ (get_prefix hrp.1 hp) (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ori) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H) sqrMi0 _ (ori + 2) _ (get_prefix hmi.1 hp) (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ori 2) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H) sqrCv0 _ ori _ (get_prefix hocr hp) (by decide)
       (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrTyR _ (ocr + 2) _ (get_prefix hcvr.2.2 hp) (by decide)
+    refine UD.specR_heapLoadI' (C := ctxH C H) sqrTy0 _ (ocr + 2) _ (get_prefix hcvr.2.2 hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ocr 2) ?_
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrGcv _ (os[i] + 1) _ (get_prefix hocv hp) (by decide)
+    have hrpb0 := hrp.2
+    have hmib0 := hmi.2
+    refine specR_guardI sqrRp0 rcs[i].rP 62 (by decide) (by simp +decide [Env.get_cons]) (by omega) (fun hrp62' => ?_)
+    refine specR_guardI sqrMi0 rcs[i].mI 62 (by decide) (by simp +decide [Env.get_cons]) (by omega) (fun hmi62 => ?_)
+    rw [← bind_assoc]
+    refine specR_callNIH (C := ctxH C H) sqrNo fSno snoParams [vv sqrOm, vv sqrRp0, vv sqrTy0, vv sqrMi0] snoBody
+      [cellA C omj, BitVec.ofNat 64 rcs[i].rP, Enc.idxW rcs[i].cvR.type, BitVec.ofNat 64 rcs[i].mI] (by decide) rfl
+      (by decide) hc.sno.self
+      ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons],
+        by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+      (PostB (ctxH C H)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu snoParams _ rfl hlk)
+        (sno_spec ra (ctxH C H) (ctxOK_H hok H) (by ctx_tr hc.sno) out[i].2.1 omj (tmRep_mono hp htm) rcs[i].rP
+          rcs[i].mI hrp62' hmi62 rcs[i].cvR.type s))
+      (fun b w s1 H1 hp1 hw => ?_)
+    subst hw
+    have hp1' : H <+: H1 := hp1
+    have hpH1 : C.H <+: H1 := hp.trans hp1'
+    cases b
+    · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun _ => specR_hangI) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    simp only [Bool.not_true, Bool.false_eq_true, ite_false, ↓reduceIte, pure_bind]
+    refine UD.specR_heapLoadI' (C := ctxH C H1) sqrRcv _ ori _ (get_prefix hocr hpH1) (by decide)
+      (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H1) sqrTyR _ (ocr + 2) _ (get_prefix hcvr.2.2 hpH1) (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ocr 2) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H1) sqrGcv _ (os[i] + 1) _ (get_prefix hocv hpH1) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C os[i]) ?_
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrTyG _ (ocv + 2) _ (get_prefix hcv.2.2 hp) (by decide)
+    refine UD.specR_heapLoadI' (C := ctxH C H1) sqrTyG _ (ocv + 2) _ (get_prefix hcv.2.2 hpH1) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ocv 2) ?_
     obtain ⟨wg, hwg, hlg⟩ := hcv.2.1
     obtain ⟨wlr, hwlr, hllr⟩ := hcvr.2.1
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrLg _ (ocv + 1) _ (get_prefix hwg hp) (by decide)
+    refine UD.specR_heapLoadI' (C := ctxH C H1) sqrLg _ (ocv + 1) _ (get_prefix hwg hpH1) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ocv) ?_
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrLr _ (ocr + 1) _ (get_prefix hwlr hp) (by decide)
+    refine UD.specR_heapLoadI' (C := ctxH C H1) sqrLr _ (ocr + 1) _ (get_prefix hwlr hpH1) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C ocr) ?_
-    refine UD.specR_heapLoadI' (C := ctxH C H) sqrMi _ (ori + 2) _ (get_prefix hmi.1 hp) (by decide)
+    refine UD.specR_heapLoadI' (C := ctxH C H1) sqrMi _ (ori + 2) _ (get_prefix hmi.1 hpH1) (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add_ofNat C ori 2) ?_
     rw [streamRecCompare_eq, bind_assoc]
     obtain ⟨ks, hkl, hksi⟩ := hks rcs[i] (List.getElem_mem hil)
-    refine specR_callNIH (C := ctxH C H) sqrX fRtq rtqParams [vv sqrTyR, vv sqrTyG, vv sqrLg, vv sqrLr, vv sqrMi]
+    refine specR_callNIH (C := ctxH C H1) sqrX fRtq rtqParams [vv sqrTyR, vv sqrTyG, vv sqrLg, vv sqrLr, vv sqrMi]
       rtqBody [Enc.idxW rcs[i].cvR.type, Enc.idxW out[i].1.type, wg, wlr, BitVec.ofNat 64 rcs[i].mI]
       (by decide) rfl (by decide) hc.rtq.self
       ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
         by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
-      (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+      (Decl.PostU (ctxH C H1)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rtqParams _ rfl hlk)
-        (rtq_spec mode ra (ctxH C H) (ctxOK_H hok H) hs (by ctx_tr hc.rtq) out[i].1.levelParams
-          rcs[i].cvR.levelParams wg wlr (enlist_mono hp hlg) (enlist_mono hp hllr)
-          (hlr rcs[i] (List.getElem_mem hil)) ks hkl hksi rcs[i].mI hmi.2 rcs[i].cvR.type out[i].1.type s))
+        (rtq_spec mode ra (ctxH C H1) (ctxOK_H hok H1) hs (by ctx_tr hc.rtq) out[i].1.levelParams
+          rcs[i].cvR.levelParams wg wlr (enlist_mono hpH1 hlg) (enlist_mono hpH1 hllr)
+          (hlr rcs[i] (List.getElem_mem hil)) ks hkl hksi rcs[i].mI hmi.2 rcs[i].cvR.type out[i].1.type s1))
       (fun _ w s3' H0 hp0 _ => ?_)
-    have hp0' : H <+: H0 := hp0
-    have hpC0 : C.H <+: H0 := hp.trans hp0'
+    have hp0' : H1 <+: H0 := hp0
+    have hpC0 : C.H <+: H0 := hpH1.trans hp0'
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN0 => ?_)
     have hHN0' : H0.length ≤ C.HN := hHN0
     refine UD.specR_heapLoadI' (C := ctxH C H0) sqrOrh _ os[i] _ (get_prefix horh hpC0) (by decide)
@@ -518,7 +606,7 @@ theorem sqr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu sqrParams _ rfl hlk)
         (ih (i + 1) H4 s4 (by omega) (by omega) (hpC0.trans hp4')))
       (fun _ w s5 H5 hp5 _ => ?_)
-    exact specR_returnI _ 0 rfl (fun t ht => ⟨H5, hp0'.trans (hp4'.trans hp5), sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ 0 rfl (fun t ht => ⟨H5, hp1'.trans (hp0'.trans (hp4'.trans hp5)), sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

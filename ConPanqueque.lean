@@ -644,6 +644,7 @@ import ConPanqueque.T.Ind.ClassFormerOut
 import ConPanqueque.T.Ind.AnyOutside
 import ConPanqueque.T.Ind.AuxFire
 import ConPanqueque.T.Ind.GenFire
+import ConPanqueque.T.Ind.StreamNested
 import ConPanqueque.T.Ind.StreamTail
 import ConPanqueque.T.Ind.CheckBlockLoops
 import ConPanqueque.T.Ind.SplitCheck

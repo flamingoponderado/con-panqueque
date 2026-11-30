@@ -184,16 +184,6 @@ theorem generatedRules_some {rP : Nat} {M : TargetMajor} {rhss : List EIdx} {tt 
     generatedRules rP M rhss = pure (sumRules M.ctors rhss) := by
   unfold generatedRules; simp [h]
 
-theorem blockRecInfosTF_pure (p : BlockShape) : ∀ (out : List (IConstantVal × TargetMajor × List EIdx)) (m : Nat),
-    (∀ t ∈ out, OutOK t) → blockRecInfosTF p m out = pure (recInfosL p m out)
-  | [], m, _ => rfl
-  | (cv, M, rhss) :: rest, m, h => by
-    obtain ⟨⟨tt, hmm⟩, -⟩ := h _ List.mem_cons_self
-    simp only [blockRecInfosTF]
-    rw [generatedRules_some hmm, pure_bind]
-    rw [blockRecInfosTF_pure p rest (m + 1) (fun t ht => h t (List.mem_cons_of_mem _ ht))]
-    simp [recInfosL]
-
 section
 variable {σ : Type}
 
