@@ -1,6 +1,7 @@
 import ConPanqueque.T.Ind.StreamTail
 import ConPanqueque.T.Ind.RecInstall
 import ConPanqueque.T.Ind.RecPush
+import ConPanqueque.T.Ind.GenFire
 
 /-!
 # The generated family pushed around the stream's recursor checks
@@ -57,12 +58,6 @@ theorem sumRules_fire_getElem (cs : List (IConstantVal × Nat)) (rhss : List EId
     ((sumRules cs rhss).map (fun r => { r with fire := f }))[j]'(by rw [List.length_map, sumRules_length cs rhss h]; exact hj) =
       { ctor := cs[j].1.name, nfields := cs[j].2, fire := f, rhs := rhss[j]'(by omega) } := by
   simp only [List.getElem_map]; rw [sumRules_getElem cs rhss h j hj]
-
-theorem sumRules_map_plain : ∀ (cs : List (IConstantVal × Nat)) (rhss : List EIdx),
-    (sumRules cs rhss).map (fun r => { r with fire := .plain }) = sumRules cs rhss
-  | c :: cs, r :: rhss => by simp only [sumRules, List.map_cons, sumRules_map_plain cs rhss]
-  | [], _ => rfl
-  | _ :: _, [] => rfl
 
 def rgC := ofString "rg_c"
 def rgH := ofString "rg_h"
