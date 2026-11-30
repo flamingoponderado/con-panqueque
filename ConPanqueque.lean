@@ -529,6 +529,7 @@ import ConPanqueque.T.Ind.NestPos
 import ConPanqueque.T.Ind.NestInst
 import ConPanqueque.T.Ind.NestKeys
 import ConPanqueque.T.Ind.NestGroup
+import ConPanqueque.T.Ind.RFFrame
 import ConPanqueque.T.Ind.ReduceMember
 import ConPanqueque.T.Ind.NestFields
 import ConPanqueque.T.Ind.ReplaceApps
