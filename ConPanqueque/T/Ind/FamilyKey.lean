@@ -3,11 +3,8 @@ import ConPanqueque.T.Ind.NestCtx
 import ConPanqueque.T.Ind.SumCtor
 import ConPanqueque.T.Core.FormerSort
 import ConPanqueque.T.InstLPFast
-import ConPanqueque.T.Ind.NestPos
-import ConPanqueque.T.Ind.K53
-import ConPanqueque.T.Ind.PiTele
-import ConPanqueque.T.LvlEqQ
 import ConPanqueque.T.Ind.TargetMajor
+import ConPanqueque.T.Ind.RuleReads
 
 /-!
 # An outside major's pins: `targetPinTys`, `checkSpineAt`, `familyKeyCheck`
