@@ -1061,3 +1061,20 @@ All helpers are proved (`NestKeys`, `NestInst`, `NestGroup`, `FamilyKey`, `Reduc
 **Proof.**  One induction on `fuel` proving all seven specs at once (at level `k+1`: `npF` uses `ncF` at `k`; then
 `nfF`, `nctF`(non-root), `nfrF`, `ncnF`, `nckF`, `ncF` at `k+1` in that order, inner inductions on `nF`/`cs`); the
 root `nctF` afterwards at any fuel.  Then `CheckPos`/`NestRoot` call `nctF` root instead of the frameless chain.
+
+### Step 5 done (68545a7, 08f933e); step 6 design
+
+Step 5 is proved and wired: `NestFrames*.lean` (the group, `NestFramesAll.nqf_all`/`ncg_root`), `NestRootF` replaces
+`nestRoot` in `CheckPos`.  On the fixtures every nested block now passes positivity and stops at `classSeedsNone`.
+
+Step 6 (`classSeeds` + `nestSeeds`, twin `BlockTail.checkBlockPass`), new file `SeedsF.lean` above `NestFramesAll`:
+1. `sdo` (`nestSeedOf`): the key `[I, us, ds2]` with `ds2 = ds.mapM (replaceApps names lvls 0 nP ; targetCanonParams
+   (params ++ holes))` (`rpt_spec` with the members block as names, `tcp_spec` with the `ds ++ holes` block; `rf_keyMap`),
+   and `nPc`.
+2. `csf` (`classSeeds`): over the class block (`TMBlk`), member word `0` → a seed, else skip; a `PRep` of seed records.
+3. `nsf` (`nestSeeds`): per seed, the fuel `foldl max (whnfWalkFuel d) fuelSlack` (`wwf` loop), a runtime `lsViewP` of
+   the key's levels (hang if dangling; the view gives `denoteLs` at the current store, then the floor is raised),
+   `nestInstType` at `hiAt 0`, guards (fuel `< 2^58`, `nPc`/`|ds| < 2^56`), `nestContKeyF` at the empty stack with the
+   threaded state (`NCKSpec` from `nqf_all`'s chain at every good context).
+4. `CheckPos` returns the state block (not only `ctorNfs`); `CheckPass` calls `csf`/`nsf` and reads the table from the
+   final state's third word.
