@@ -434,27 +434,29 @@ theorem fro_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- Hole records, the heap extended. -/
 def PostHoles (C : Ctx) (r : List NestHole) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
-  ∃ H' o, C.H <+: H' ∧ w = cellA C o ∧ PRep C H' o (HoleRep C) r ∧ SR (ctxH C H') s' st
+  ∃ H' o, C.H <+: H' ∧ w = cellA C o ∧ PRep C H' o (HoleRep C) r ∧
+    (∀ k (hk : k < r.length), r[k].key.ds.length < 2 ^ 56 ∧ r[k].nIdx < 2 ^ 62) ∧ SR (ctxH C H') s' st
 
 theorem postHoles_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
     PostHoles C a w s' st → PostHoles C a w s' { st with locals := L } :=
-  fun _ _ _ _ _ ⟨H', o, hp, hw, h1, hs⟩ => ⟨H', o, hp, hw, h1, sr_of_eq hs rfl rfl rfl rfl⟩
+  fun _ _ _ _ _ ⟨H', o, hp, hw, h1, h2, hs⟩ => ⟨H', o, hp, hw, h1, h2, sr_of_eq hs rfl rfl rfl rfl⟩
 
 set_option maxHeartbeats 8000000 in
 /-- **`nestFramesOf`** from entry `i`: `acc ++ framesOf us ds hi grp[i:]`. -/
 theorem fro_spec (C : Ctx) (hok : CtxOK C) (hc : NFRCodes C) (us : LsIdx) (ds : List EIdx) (hi : Nat)
     (hhi : hi < 2 ^ 63) (grp : List (NIdx × EIdx)) (gn gt pd : Nat) (H0 : List (BitVec 64))
     (hgn : BlkAt H0 gn (grp.map (fun p => Enc.idxW p.1))) (hgt : BlkAt H0 gt (grp.map (fun p => Enc.idxW p.2)))
-    (hD : BlkAt H0 pd (ds.map Enc.idxW)) :
+    (hD : BlkAt H0 pd (ds.map Enc.idxW)) (hdl : ds.length < 2 ^ 56) :
     ∀ f i (H : List (BitVec 64)) (s : AState) (acc : List NestHole) (pa : Nat), grp.length - i = f →
       i ≤ grp.length → H0 <+: H → PRep C H pa (HoleRep C) acc →
+      (∀ k (hk : k < acc.length), acc[k].key.ds.length < 2 ^ 56 ∧ acc[k].nIdx < 2 ^ 62) →
       SpecR (σ := σ) (Pre (ctxH C H) s (froParams.zip [cellA C gn, cellA C gt, BitVec.ofNat 64 i, cellA C pa,
         Enc.idxW us, cellA C pd, BitVec.ofNat 64 hi])) (froBody C) s
         (framesOf us ds hi (grp.drop i) >>= fun r => pure (acc ++ r)) (PostHoles (ctxH C H)) := by
   intro f
   induction f with
   | zero =>
-    intro i H s acc pa hf hil h0 hA
+    intro i H s acc pa hf hil h0 hA hAb
     have hin : i = grp.length := by omega
     subst hin
     refine specR_prologue (postHoles_locals _) (fro_none _ _) ?_
@@ -471,9 +473,9 @@ theorem fro_spec (C : Ctx) (hok : CtxOK C) (hc : NFRCodes C) (us : LsIdx) (ds : 
     rw [List.drop_length]
     simp only [framesOf, List.mapM_nil, pure_bind, List.append_nil]
     exact specR_returnI _ (cellA C pa) (by simp +decide [sev, Env.get_cons, Env.get, froParams, ctxEnv])
-      (fun t ht => ⟨H, pa, List.prefix_refl _, rfl, hA, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      (fun t ht => ⟨H, pa, List.prefix_refl _, rfl, hA, hAb, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
-    intro i H s acc pa hf hil h0 hA
+    intro i H s acc pa hf hil h0 hA hAb
     have hin : i < grp.length := by omega
     refine specR_prologue (postHoles_locals _) (fro_none _ _) ?_
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
@@ -547,14 +549,20 @@ theorem fro_spec (C : Ctx) (hok : CtxOK C) (hc : NFRCodes C) (us : LsIdx) (ds : 
         by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, froParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, froParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, froParams, ctxEnv],
         trivial⟩
-      (PostHoles (ctxH C H3)) (fun r w _ H' => ∃ o, w = cellA C o ∧ PRep C H' o (HoleRep C) r)
-      (fun r w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
+      (PostHoles (ctxH C H3)) (fun r w _ H' => ∃ o, w = cellA C o ∧ PRep C H' o (HoleRep C) r ∧
+        ∀ k (hk : k < r.length), r[k].key.ds.length < 2 ^ 56 ∧ r[k].nIdx < 2 ^ 62)
+      (fun r w s' st ⟨H', o, hp', hw, hr, hb, hsr⟩ => ⟨H', hp', ⟨o, hw, hr, hb⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu froParams _ rfl hlk)
-        (ih (i + 1) H3 s1 _ pa2 (by omega) (by omega) ((h0.trans hp02).trans hp3) hA3))
-      (fun r w s4 H4 hp4 ⟨o4, hw4, hr4⟩ => ?_)
+        (ih (i + 1) H3 s1 _ pa2 (by omega) (by omega) ((h0.trans hp02).trans hp3) hA3 (fun k hk => by
+          by_cases hka : k < acc.length
+          · rw [List.getElem_append_left hka]; exact hAb k hka
+          · have hk1 : k = acc.length := by simp at hk; omega
+            subst hk1; simp only [List.getElem_append_right (Nat.le_refl _), Nat.sub_self, List.getElem_cons_zero]
+            exact ⟨hdl, by have h4 : coreWalkFuel = 4000000000 := rfl; omega⟩)))
+      (fun r w s4 H4 hp4 ⟨o4, hw4, hr4, hb4⟩ => ?_)
     subst hw4
     exact specR_returnI _ _ (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨H4, o4, (hp02.trans hp3).trans hp4, rfl,
-      hr4, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      hr4, hb4, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

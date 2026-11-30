@@ -142,7 +142,7 @@ def NCGSpec (n : Nat) : Prop :=
     (cs : List (IConstantVal × Nat)) (ol j : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) →
     ProgOK C H pg prog → NSRep C H ons ns → PRep C H oouts (OutRep C) outs → BlkAt H od (ds.map Enc.idxW) →
     BlkAt H pdh ((ds ++ holes).map Enc.idxW) → ds.length < 2 ^ 56 → PtrsRep C H onm (NameRep C H) names →
-    names.length < 2 ^ 56 → CtorsRep C H ol cs → cs.length < 2 ^ 56 → (∀ c ∈ cs, CVDen c.1 C.St ∧ c.2 < 2 ^ 56) →
+    names.length < 2 ^ 58 → CtorsRep C H ol cs → cs.length < 2 ^ 58 → (∀ c ∈ cs, CVDen c.1 C.St) →
     j ≤ cs.length → hi = ctx.hiAt prog.length → n < 2 ^ 58 →
     SpecR (σ := σ) (Pre (ctxH C H) s (ncgParams.zip ([cellA C ol, BitVec.ofNat 64 j, cellA C ons, cellA C oouts,
       BitVec.ofNat 64 hi, Enc.idxW us, cellA C od, cellA C pdh, BitVec.ofNat 64 ds.length, cellA C onm, cellA C pg,

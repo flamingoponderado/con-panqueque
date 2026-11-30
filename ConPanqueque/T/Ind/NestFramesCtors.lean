@@ -40,8 +40,8 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (ds holes : List EIdx) (od pdh : Nat) (names : List NIdx) (onm : Nat) (cs : List (IConstantVal × Nat)) (ol : Nat)
     (H0 : List (BitVec 64)) (hp0 : C.H <+: H0) (hpg : ProgOK C H0 pg prog) (hod : BlkAt H0 od (ds.map Enc.idxW))
     (hdh : BlkAt H0 pdh ((ds ++ holes).map Enc.idxW)) (hdl : ds.length < 2 ^ 56)
-    (hnm : PtrsRep C H0 onm (NameRep C H0) names) (hnml : names.length < 2 ^ 56)
-    (hcs : CtorsRep C H0 ol cs) (hcsl : cs.length < 2 ^ 56) (hcv : ∀ c ∈ cs, CVDen c.1 C.St ∧ c.2 < 2 ^ 56)
+    (hnm : PtrsRep C H0 onm (NameRep C H0) names) (hnml : names.length < 2 ^ 58)
+    (hcs : CtorsRep C H0 ol cs) (hcsl : cs.length < 2 ^ 58) (hcv : ∀ c ∈ cs, CVDen c.1 C.St)
     (hhi : hi = ctx.hiAt prog.length) :
     ∀ f j (ns : NestState) (ons : Nat) (outs : List (List NestFieldKind × EIdx)) (oouts : Nat) (H : List (BitVec 64))
       (s : AState), cs.length - j = f → j ≤ cs.length → H0 <+: H → NSRep C H ons ns → PRep C H oouts (OutRep C) outs →
@@ -98,6 +98,13 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]; exact cellA_ctor_ptr C ol j (by omega)) ?_
     refine UD.specR_heapLoadI' (C := ctxH C H) ncgNF _ (ol + 2 + 2 * j) _ (get_prefix hnfe.1 hp) (by decide)
       (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]; exact cellA_ctor_nf C ol j (by omega)) ?_
+    have hnF63 : nF < 2 ^ 63 := hnfe.2
+    by_cases hnF : nF < 2 ^ 56
+    swap
+    · exact specR_ifI _ 1 (by simp only [sev, sev_vv]; simp +decide [Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; rw [Nat.mod_eq_of_lt (by omega)]; omega)
+        (fun _ => specR_hangI) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp only [sev, sev_vv]; simp +decide [Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; rw [Nat.mod_eq_of_lt (by omega)]; omega)
+      (fun h => absurd rfl h) (fun _ => ?_)
     obtain ⟨hcn, ⟨wl, hwl, olp, hwlo, hlpb⟩, hct⟩ := hcvr
     subst hwlo
     refine UD.specR_heapLoadI' (C := ctxH C H) ncgLp _ (oc + 1) _ (get_prefix hwl hp) (by decide)
@@ -105,7 +112,7 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     refine UD.specR_heapLoadI' (C := ctxH C H) ncgLn (vv ncgLp) olp _ (get_prefix hlpb.1 hp) (by decide)
       (by simp +decide [sev, Env.get_cons]; rfl) ?_
     simp only at hcvj
-    have hlpl : cv.levelParams.length < 2 ^ 62 := by have := hcvj.1.2.2; omega
+    have hlpl : cv.levelParams.length < 2 ^ 62 := by have := hcvj.2.2; omega
     have hlpH : BlkAt H olp (cv.levelParams.map Enc.idxW) := blkAt_mono hlpb hp
     refine specR_callPure (C := ctxH C H) ncgNd fNdg ndgParams [vv ncgLp, .const 0, vv ncgLn] ndgBody
       [cellA C olp, BitVec.ofNat 64 0, BitVec.ofNat 64 cv.levelParams.length] (nameNodup (cv.levelParams.drop 0))
@@ -132,7 +139,7 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       ⟨rfl, by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons]; rfl, (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), trivial⟩
       (ILP.PostILP (ctxH C H1)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => by
-        have hcvs := cvDen_ext hcvj.1 hu.floor
+        have hcvs := cvDen_ext hcvj hu.floor
         obtain ⟨ks, hks⟩ := denoteNList_total' cv.levelParams hcvs.1
         exact Knot.specR_of_pre u (pre_of_lookups hu ILP.ilpParams _ rfl hlk)
           (ILP.ilpf_spec ra C hok hc.ilp coreWalkFuel CV.coreWalkFuel_lt olp cv.levelParams ks us vsU H1 s cv.type
@@ -217,7 +224,7 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           ⟨H', hp', ⟨o, ok, on, ons, hw, h1, h2, h3, h4, h5, h6, h7⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfgParams _ rfl hlk)
           (hnf prog pg ns ons hi nF 0 cr [] [] Ha.length Hb.length _ s5 hpH7
-            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by have := hcvj.2; omega)))
+            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by omega)))
         (fun r w s7 H7 hp7 ⟨o7, ok, on, ons7, hw7, h70, hks, h71, hnds, h72, h73, hns2⟩ => ?_)
       subst hw7
       obtain ⟨ks, nds, cur, ns2⟩ := r
@@ -451,7 +458,7 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           ⟨H', hp', ⟨o, ok, on, ons, hw, h1, h2, h3, h4, h5, h6, h7⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfgParams _ rfl hlk)
           (hnf prog pg ns ons hi nF 0 cr [] [] Ha.length Hb.length _ s6 hpH7
-            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by have := hcvj.2; omega)))
+            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by omega)))
         (fun r w s7 H7 hp7 ⟨o7, ok, on, ons7, hw7, h70, hks, h71, hnds, h72, h73, hns2⟩ => ?_)
       subst hw7
       obtain ⟨ks, nds, cur, ns2⟩ := r
@@ -634,7 +641,6 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       exact specR_returnI _ (cellA C o18) (by simp [sev, Env.get_cons])
         (fun t ht => ⟨H18, o18, oo18, on18, hH17.trans hp18, rfl, h1, h2, h3, h4, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-
 /-- **`nestCtorsF`** at a container frame, from `nestFieldsF` at the same fuel. -/
 theorem ncg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
     (hs : C.side = false) (hk : KCodes C Comp.kBodies) (hac : Comp.AllCodes mode C) (hc : NFRCodes C)
@@ -646,6 +652,7 @@ theorem ncg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     (fun _ => hn) prog pg hi us hus ds holes od pdh names onm cs ol H hp hpg hod hdh hdl hnm hnml hcs hcsl hcv hhi
     (cs.length - j) j ns ons outs oouts H s rfl hj (List.prefix_refl _) hns houts
   exact h
+
 
 end
 
