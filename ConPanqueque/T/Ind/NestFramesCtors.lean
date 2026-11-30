@@ -224,7 +224,7 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           ⟨H', hp', ⟨o, ok, on, ons, hw, h1, h2, h3, h4, h5, h6, h7⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfgParams _ rfl hlk)
           (hnf prog pg ns ons hi nF 0 cr [] [] Ha.length Hb.length _ s5 hpH7
-            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by omega)))
+            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by omega) (by omega)))
         (fun r w s7 H7 hp7 ⟨o7, ok, on, ons7, hw7, h70, hks, h71, hnds, h72, h73, hns2⟩ => ?_)
       subst hw7
       obtain ⟨ks, nds, cur, ns2⟩ := r
@@ -458,7 +458,7 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           ⟨H', hp', ⟨o, ok, on, ons, hw, h1, h2, h3, h4, h5, h6, h7⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfgParams _ rfl hlk)
           (hnf prog pg ns ons hi nF 0 cr [] [] Ha.length Hb.length _ s6 hpH7
-            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by omega)))
+            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by omega) (by omega)))
         (fun r w s7 H7 hp7 ⟨o7, ok, on, ons7, hw7, h70, hks, h71, hnds, h72, h73, hns2⟩ => ?_)
       subst hw7
       obtain ⟨ks, nds, cur, ns2⟩ := r

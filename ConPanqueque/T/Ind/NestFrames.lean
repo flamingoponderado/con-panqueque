@@ -589,15 +589,16 @@ def nckBody (C : Ctx) : ProgHOL 64 := prologue nckLocals
       (.ite (.cmp .equal (vv nckM2) (.const 0)) nckNew (nckRet C (vv nckNs)))))))))))
     hang))))
 
-/-- **`nestContNew`** under the frames: the group grown, its frame walked, the group cached when closed. -/
-def ncnBody (C : Ctx) : ProgHOL 64 := prologue ncnLocals
-  (.seq (.assign .local ncnLm (.load .one (vv ncnMs)))
-  (.seq (.assign .local ncnHi0 (.op .add [vv ncnNp, vv ncnLm]))
-  (.seq (.assign .local ncnDl (.load .one (vv ncnDs)))
-  (.seq (.call (some (some (.local, ncnCl), none)) fFvClosedAll [vv ncnDs, .const 0, vv ncnDl, vv ncnHi0])
-  (.seq (.ite (.cmp .equal (vv ncnCl) (.const 0)) (.assign .local ncnWp (vv ncnPg))
-      (alloc1 C ncnWp (.const 0) .skip))
-  (.seq (.call (some (some (.local, ncnMt), none)) fNestFrameMates [vv ncnN])
+/-- `nestContNew`'s end: the state `[keys, active, ctorNfs]` and the kind. -/
+def ncnEnd (C : Ctx) : ProgHOL 64 :=
+  .seq (.assign .local ncnNfs2 (.load .one (.op .add [vv ncnNs2, .const 16])))
+  (alloc3 C ncnNs3 (vv ncnKy3) (vv ncnAct) (vv ncnNfs2)
+  (.ite (.cmp .equal (vv ncnKb) (.const 0)) (alloc2 C ncnR (.const 7) (vv ncnNs3) (.return (vv ncnR)))
+    (alloc2 C ncnR (.const 11) (vv ncnNs3) (.return (vv ncnR)))))
+
+/-- `nestContNew` from the walk stack `wp` on: the group grown, its frame walked, its keys accepted when closed. -/
+def ncnMid (C : Ctx) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, ncnMt), none)) fNestFrameMates [vv ncnN])
   (.seq (.assign .local ncnLw (.load .one (vv ncnWp)))
   (.seq (.assign .local ncnHw (.op .add [vv ncnHi0, vv ncnLw]))
   (alloc2 C ncnG0n (.const 1) (vv ncnN) (alloc2 C ncnG0t (.const 1) (vv ncnCty)
@@ -621,14 +622,20 @@ def ncnBody (C : Ctx) : ProgHOL 64 := prologue ncnLocals
         cxArgs ncnMs ncnNp ncnLv ncnPp ncnSrt))
   (.seq (.call (some (some (.local, ncnCl2), none)) fFvClosedAll [vv ncnDs, .const 0, vv ncnDl, vv ncnHi0])
   (.seq (.assign .local ncnKy2 (.load .one (vv ncnNs2)))
-  (.seq (.ite (.cmp .equal (vv ncnCl2) (.const 0)) (.assign .local ncnKy3 (vv ncnKy2))
-      (.seq (.assign .local ncnLg (.load .one (vv ncnGn)))
-        (.call (some (some (.local, ncnKy3), none)) fNestAcceptGroup
-          [vv ncnGn, .const 0, vv ncnLg, vv ncnUs, vv ncnDs, vv ncnKy2])))
-  (.seq (.assign .local ncnNfs2 (.load .one (.op .add [vv ncnNs2, .const 16])))
-  (alloc3 C ncnNs3 (vv ncnKy3) (vv ncnAct) (vv ncnNfs2)
-  (.ite (.cmp .equal (vv ncnKb) (.const 0)) (alloc2 C ncnR (.const 7) (vv ncnNs3) (.return (vv ncnR)))
-    (alloc2 C ncnR (.const 11) (vv ncnNs3) (.return (vv ncnR)))))))))))))))))))))))))))))))))
+  (.ite (.cmp .equal (vv ncnCl2) (.const 0)) (.seq (.assign .local ncnKy3 (vv ncnKy2)) (ncnEnd C))
+    (.seq (.assign .local ncnLg (.load .one (vv ncnGn)))
+    (.seq (.call (some (some (.local, ncnKy3), none)) fNestAcceptGroup
+        [vv ncnGn, .const 0, vv ncnLg, vv ncnUs, vv ncnDs, vv ncnKy2]) (ncnEnd C))))))))))))))))))))))))
+
+/-- **`nestContNew`** under the frames: the walk stack (`[]` when the parameters mention no frame hole), then the
+group. -/
+def ncnBody (C : Ctx) : ProgHOL 64 := prologue ncnLocals
+  (.seq (.assign .local ncnLm (.load .one (vv ncnMs)))
+  (.seq (.assign .local ncnHi0 (.op .add [vv ncnNp, vv ncnLm]))
+  (.seq (.assign .local ncnDl (.load .one (vv ncnDs)))
+  (.seq (.call (some (some (.local, ncnCl), none)) fFvClosedAll [vv ncnDs, .const 0, vv ncnDl, vv ncnHi0])
+  (.ite (.cmp .equal (vv ncnCl) (.const 0)) (.seq (.assign .local ncnWp (vv ncnPg)) (ncnMid C))
+    (alloc1 C ncnWp (.const 0) (ncnMid C)))))))
 
 /-- **`nestFrame`** under the frames `wp`: the group's former checks, its holes and constructors, all walked. -/
 def nfrBody (C : Ctx) : ProgHOL 64 := prologue nfrLocals

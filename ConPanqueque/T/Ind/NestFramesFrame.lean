@@ -123,27 +123,44 @@ theorem envCV_den {fe : IFEnv} {st : EStore} (h : ConstDen fe st) {cv : IConstan
   exact ⟨h1, h2, h3⟩
 
 
+/-- Level equivalence by the port at every context of `C`'s layout. -/
+def EqvS (σ : Type) (C : Ctx) : Prop :=
+  ∀ (C' : Ctx), SameLay C C' → CtxOK C' → ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState)
+    (lu lv : ConLeche.Level), denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
+    SpecR (σ := σ) (Pre (ctxH C' H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
+      (fun o w s' st => LLeq.PostOB (ctxH C' H) o w s' st)
+
+theorem eqvS_H {σ : Type} {C : Ctx} (h : EqvS σ C) (H : List (BitVec 64)) : EqvS σ (ctxH C H) :=
+  fun C' hl => h C' hl
+
+theorem eqvS_St {σ : Type} {C : Ctx} (h : EqvS σ C) (St : EStore) : EqvS σ (ctxSt C St) :=
+  fun C' hl => h C' hl
+
 /-- The walk's standing assumptions at a context. -/
-structure NGood (mode : ConLeche.CheckMode) (C : Ctx) (ms : List MemberShape) (om : Nat) (ctx : NestCtx) (pp : Nat) :
-    Prop where
+structure NGood (σ : Type) (mode : ConLeche.CheckMode) (C : Ctx) (ms : List MemberShape) (om : Nat) (ctx : NestCtx)
+    (pp : Nat) : Prop where
   hok : CtxOK C
   hs : C.side = false
   hk : KCodes C Comp.kBodies
   hac : Comp.AllCodes mode C
   hc : NFRCodes C
   hE : NEnv C ms om ctx pp
+  heq : EqvS σ C
 
-theorem nGood_H {mode : ConLeche.CheckMode} {C : Ctx} {ms : List MemberShape} {om : Nat} {ctx : NestCtx} {pp : Nat}
-    (h : NGood mode C ms om ctx pp) (H : List (BitVec 64)) (hp : C.H <+: H) : NGood mode (ctxH C H) ms om ctx pp :=
+theorem nGood_H {σ : Type} {mode : ConLeche.CheckMode} {C : Ctx} {ms : List MemberShape} {om : Nat} {ctx : NestCtx}
+    {pp : Nat} (h : NGood σ mode C ms om ctx pp) (H : List (BitVec 64)) (hp : C.H <+: H) :
+    NGood σ mode (ctxH C H) ms om ctx pp :=
   ⟨ctxOK_H h.hok H, h.hs, by ctx_tr h.hk, by ctx_tr h.hac, by ctx_tr h.hc,
     ⟨ptrsRep_mono hp (fun _ _ => memberRep_mono hp) h.hE.hM, h.hE.hml, h.hE.hnP, h.hE.hN, h.hE.hI, h.hE.hnI,
-      blkAt_mono h.hE.hpp hp, h.hE.hpl, h.hE.hSd, h.hE.hlv⟩⟩
+      blkAt_mono h.hE.hpp hp, h.hE.hpl, h.hE.hSd, h.hE.hlv⟩, eqvS_H h.heq H⟩
 
-theorem nGood_St {mode : ConLeche.CheckMode} {C : Ctx} {ms : List MemberShape} {om : Nat} {ctx : NestCtx} {pp : Nat}
-    (h : NGood mode C ms om ctx pp) (St : EStore) (hx : Ext C.St St) : NGood mode (ctxSt C St) ms om ctx pp :=
+theorem nGood_St {σ : Type} {mode : ConLeche.CheckMode} {C : Ctx} {ms : List MemberShape} {om : Nat} {ctx : NestCtx}
+    {pp : Nat} (h : NGood σ mode C ms om ctx pp) (St : EStore) (hx : Ext C.St St) :
+    NGood σ mode (ctxSt C St) ms om ctx pp :=
   ⟨ctxOK_St h.hok St, h.hs, by ctx_tr h.hk, by ctx_tr h.hac, by ctx_tr h.hc,
     ⟨h.hE.hM, h.hE.hml, h.hE.hnP, h.hE.hN, h.hE.hI, h.hE.hnI, h.hE.hpp, h.hE.hpl,
-      let ⟨l, hl⟩ := h.hE.hSd; ⟨l, denoteL_ext hl hx⟩, let ⟨l, hl⟩ := h.hE.hlv; ⟨l, denoteLs_ext hl hx⟩⟩⟩
+      let ⟨l, hl⟩ := h.hE.hSd; ⟨l, denoteL_ext hl hx⟩, let ⟨l, hl⟩ := h.hE.hlv; ⟨l, denoteLs_ext hl hx⟩⟩,
+    eqvS_St h.heq St⟩
 
 theorem pRep_append {α : Type} {C : Ctx} {H : List (BitVec 64)} {o : Nat} {Rep : List (BitVec 64) → Nat → α → Prop}
     {xs ys : List α} (os1 os2 : List Nat) (hl1 : os1.length = xs.length) (hl2 : os2.length = ys.length)
@@ -185,8 +202,8 @@ theorem postNS_lower {C : Ctx} {St : EStore} (hx : Ext C.St St) :
 set_option maxHeartbeats 64000000 in
 /-- **`nestFrameF`** at fuel `n`, from `nestCtorsF` (a container frame) at `n` at every good context. -/
 theorem nfr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (C : Ctx)
-    (ms : List MemberShape) (om : Nat) (ctx : NestCtx) (pp : Nat) (hG : NGood mode C ms om ctx pp) (n : Nat)
-    (hncg : ∀ C', NGood mode C' ms om ctx pp → NCGSpec (σ := σ) mode C' om ctx pp n) :
+    (ms : List MemberShape) (om : Nat) (ctx : NestCtx) (pp : Nat) (hG : NGood σ mode C ms om ctx pp) (n : Nat)
+    (hncg : ∀ C', NGood σ mode C' ms om ctx pp → NCGSpec (σ := σ) mode C' om ctx pp n) :
     NFRSpec (σ := σ) mode C om ctx pp n := by
   intro prog pg ns ons hi us ds od nPc grp gn gt H s hp hus hpg hns hod hdl hnPc hgn hgt hhi hn
   have hok := hG.hok
@@ -424,7 +441,7 @@ theorem nfr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   refine specR_invRaise (R' := PostNS (ctxSt (ctxH C H) s6.store)) ?_
     (fun a w s' t hx hpost => postNS_lower (C := ctxH C H) hx a w s' t hpost)
   set C2 := ctxSt (ctxH C H9) s6.store with hC2
-  have hG2 : NGood mode C2 ms om ctx pp := nGood_St (nGood_H hG H9 (hp.trans hpH9)) s6.store hx9
+  have hG2 : NGood σ mode C2 ms om ctx pp := nGood_St (nGood_H hG H9 (hp.trans hpH9)) s6.store hx9
   refine specR_callNIH (C := C2) nfrR fNcg ncgParams
     ([vv nfrCs, .const 0, vv nfrNs, vv nfrO0, vv nfrHi2, vv nfrUs, vv nfrDs, vv nfrDh, vv nfrDl, vv nfrNmb,
       vv nfrPg2, vv nfrFu, .const 0] ++ cxArgs nfrMs nfrNp nfrLv nfrPp nfrSrt) (ncgBody C)

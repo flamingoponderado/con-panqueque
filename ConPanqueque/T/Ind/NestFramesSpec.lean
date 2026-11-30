@@ -91,7 +91,7 @@ variable (mode : ConLeche.CheckMode) (C : Ctx) (ms : List MemberShape) (om : Nat
 /-- **`nestPosF`** at fuel `n`. -/
 def NQFSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons dep kb : Nat) (e : EIdx) (H : List (BitVec 64))
-    (s : AState), C.H <+: H → ProgOK C H pg prog → NSRep C H ons ns → dep + n < 2 ^ 62 → kb + n < 2 ^ 62 →
+    (s : AState), C.H <+: H → ProgOK C H pg prog → NSRep C H ons ns → dep + n < 2 ^ 62 → kb + n < 2 ^ 62 → n < 2 ^ 58 →
     SpecR (σ := σ) (Pre (ctxH C H) s (nqfParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 dep, BitVec.ofNat 64 kb,
       Enc.idxW e, cellA C pg, cellA C ons] ++ cxW C om ctx pp))) (nqfBody C) s
       (nestPos mode C.fe ctx n prog dep kb e ns) (PostNQF (ctxH C H))
@@ -100,7 +100,7 @@ def NQFSpec (n : Nat) : Prop :=
 def NCFSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons kb : Nat) (c : NIdx) (us : LsIdx) (args : List EIdx)
     (oa : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) → ProgOK C H pg prog → NSRep C H ons ns →
-    BlkAt H oa (args.map Enc.idxW) → args.length < 2 ^ 58 → kb + n < 2 ^ 62 →
+    BlkAt H oa (args.map Enc.idxW) → args.length < 2 ^ 58 → kb + n < 2 ^ 62 → n < 2 ^ 58 →
     SpecR (σ := σ) (Pre (ctxH C H) s (ncfParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 kb, Enc.idxW c, Enc.idxW us,
       cellA C oa, cellA C pg, cellA C ons] ++ cxW C om ctx pp))) (ncfBody C) s
       (nestCont mode C.fe ctx n prog kb c us args ns) (PostKNS (ctxH C H))
@@ -109,7 +109,7 @@ def NCFSpec (n : Nat) : Prop :=
 def NCKSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons kb : Nat) (c : NIdx) (us : LsIdx) (ds : List EIdx)
     (od nPc : Nat) (cty : EIdx) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) → ProgOK C H pg prog →
-    NSRep C H ons ns → BlkAt H od (ds.map Enc.idxW) → ds.length < 2 ^ 56 → nPc < 2 ^ 56 → kb + n < 2 ^ 62 →
+    NSRep C H ons ns → BlkAt H od (ds.map Enc.idxW) → ds.length < 2 ^ 56 → nPc < 2 ^ 56 → kb + n < 2 ^ 62 → n < 2 ^ 58 →
     SpecR (σ := σ) (Pre (ctxH C H) s (nckParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 kb, Enc.idxW c, Enc.idxW us,
       cellA C od, BitVec.ofNat 64 nPc, Enc.idxW cty, cellA C pg, cellA C ons] ++ cxW C om ctx pp))) (nckBody C) s
       (nestContKey mode C.fe ctx n prog kb c us ds nPc cty ns) (PostKNS (ctxH C H))
@@ -118,7 +118,7 @@ def NCKSpec (n : Nat) : Prop :=
 def NCNSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons kb : Nat) (c : NIdx) (us : LsIdx) (ds : List EIdx)
     (od nPc : Nat) (cty : EIdx) (H : List (BitVec 64)) (s : AState), C.H <+: H → (∃ vsU, denoteLs C.St.lss us = some vsU) → ProgOK C H pg prog →
-    NSRep C H ons ns → BlkAt H od (ds.map Enc.idxW) → ds.length < 2 ^ 56 → nPc < 2 ^ 56 → kb + n < 2 ^ 62 →
+    NSRep C H ons ns → BlkAt H od (ds.map Enc.idxW) → ds.length < 2 ^ 56 → nPc < 2 ^ 56 → kb + n < 2 ^ 62 → n < 2 ^ 58 →
     SpecR (σ := σ) (Pre (ctxH C H) s (ncnParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 kb, Enc.idxW c, Enc.idxW us,
       cellA C od, BitVec.ofNat 64 nPc, Enc.idxW cty, cellA C pg, cellA C ons] ++ cxW C om ctx pp))) (ncnBody C) s
       (nestContNew mode C.fe ctx n prog kb c us ds nPc cty ns) (PostKNS (ctxH C H))
@@ -154,7 +154,7 @@ def NFGSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons base nF j : Nat) (cur : EIdx)
     (ks : List NestFieldKind) (nds : List EIdx) (oks onds : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H →
     ProgOK C H pg prog → NSRep C H ons ns → BlkAt H oks (ks.map kindW) → BlkAt H onds (nds.map Enc.idxW) →
-    base + j + nF + n < 2 ^ 62 →
+    base + j + nF + n < 2 ^ 62 → n < 2 ^ 58 →
     SpecR (σ := σ) (Pre (ctxH C H) s (nfgParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 base, BitVec.ofNat 64 nF,
       BitVec.ofNat 64 j, Enc.idxW cur, cellA C oks, cellA C onds, cellA C pg, cellA C ons] ++ cxW C om ctx pp)))
       (nfgBody C) s (nestFields mode C.fe ctx n prog base nF j cur ns ks nds) (PostNFG (ctxH C H))

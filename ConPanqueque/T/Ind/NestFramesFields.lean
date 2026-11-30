@@ -41,7 +41,7 @@ theorem nfg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   intro prog pg ns ons base nF
   induction nF generalizing ns ons with
   | zero =>
-    intro j cur ks nds oks onds H s hp hpg hns hks hnds hb
+    intro j cur ks nds oks onds H s hp hpg hns hks hnds hb hn58
     refine specR_prologue (postNFG_locals _) (nfg_none _ _) ?_
     rw [nestFields]
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, nfgParams, cxW, ctxEnv,
@@ -59,7 +59,7 @@ theorem nfg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       ⟨_, H4.length, oks, onds, ons, hp4', rfl, k0, blkAt_mono hks hp4', k1, blkAt_mono hnds hp4', k2, k3,
         nsRep_mono hp4' hns, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ nF ih =>
-    intro j cur ks nds oks onds H s hp hpg hns hks hnds hb
+    intro j cur ks nds oks onds H s hp hpg hns hks hnds hb hn58
     refine specR_prologue (postNFG_locals _) (nfg_none _ _) ?_
     rw [nestFields]
     have hne : BitVec.ofNat 64 (nF + 1) ≠ 0#64 := ofNat_ne_zero (nF + 1) (by omega) (by omega)
@@ -109,7 +109,7 @@ theorem nfg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         H'[op + 1]? = some (Enc.idxW r.2.1) ∧ H'[op + 2]? = some (cellA C on) ∧ NSRep C H' on r.2.2)
       (fun r w s' st ⟨H', op, on, hp', hw, h1, h2, h3, h4, hsr⟩ => ⟨H', hp', ⟨op, on, hw, h1, h2, h3, h4⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nqfParams _ rfl hlk)
-        (hnq prog pg ns ons (base + j) 0 a H s hp hpg hns (by omega) (by omega)))
+        (hnq prog pg ns ons (base + j) 0 a H s hp hpg hns (by omega) (by omega) hn58))
       (fun r wq s1 H1 hp1 ⟨oq, on2, hwq, hq0, hq1, hq2, hns2⟩ => ?_)
     obtain ⟨k, nd, ns2⟩ := r
     simp only at hq0 hq1 hq2 hns2
@@ -167,7 +167,7 @@ theorem nfg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfgParams _ rfl hlk)
         (ih ns2 on2 (j + 1) b2 (ks ++ [k]) (nds ++ [nd]) oks2 onds2 H3 s3 ((hp.trans hp1').trans hp13)
           (progOK_mono (hp1'.trans hp13) hpg) (nsRep_mono hp13 hns2) (by simpa using blkAt_mono hks2 hp3)
-          (by simpa using hnds2) (by omega)))
+          (by simpa using hnds2) (by omega) hn58))
       (fun r w s4 H4 hp4 ⟨o, ok, on, ons4, hw, h1, h2, h3, h4, h5, h6, h7⟩ => ?_)
     subst hw
     exact specR_returnI _ (cellA C o) (by simp [sev, Env.get_cons])
