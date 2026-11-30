@@ -52,7 +52,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
     (hpass : checkBlockPass .verified fe { p₀ with members := ms } isRec s = .ok (q, s5))
     (htab : blockTables p₀ p₀.members s5 = .ok (some Q, s6))
     (hctb : ctbPre .verified q.env1 q.p s6 = .ok ((), s3))
-    (hga : gaPreL .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p q.params q.tbl q.rd q.cls block s3 =
+    (hga : gaPreL .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p false q.params q.tbl q.rd q.cls block s3 =
       .ok ((g0, cvRis), s7))
     (hpb : g0.prefixBinders s7 = .ok (some pre, s1))
     (hcro : classRecTysOk .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) { g0 with pre := pre } q.p.k q.p.recs

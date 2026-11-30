@@ -230,7 +230,7 @@ structure CBKRun (mode : ConLeche.CheckMode) (C : Ctx) (block : List IConstantIn
     checkBlockPass mode C.fe { p₀ with members := ms } isRec s = .ok (q, s5) →
     blockTables p₀ p₀.members s5 = .ok (some Q, s6) →
     ctbPre mode q.env1 q.p s6 = .ok ((), s3) →
-    gaPreL mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p q.params q.tbl q.rd q.cls block s3 =
+    gaPreL mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p false q.params q.tbl q.rd q.cls block s3 =
       .ok ((g0, cvRis), s7) →
     g0.prefixBinders s7 = .ok (some pre, s1) →
     classRecTysOk mode (consBlockCtors q.p.nP q.p.ctorGroups q.env1) { g0 with pre := pre } q.p.k q.p.recs cvRis

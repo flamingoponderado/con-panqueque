@@ -27,17 +27,19 @@ def leaS := ofString "lea_s"
 def leaN := ofString "lea_n"
 def leaX := ofString "lea_x"
 def leaK := ofString "lea_k"
+def leaNb := ofString "lea_nb"
 def fLea := ofString "largeElimGuard"
 
-def leaParams : List MlS := [leaS, leaN, leaK]
+def leaParams : List MlS := [leaS, leaN, leaK, leaNb]
 def leaLocals : List MlS := [leaX]
 
 def leaBody : ProgHOL 64 := prologue leaLocals
   (.seq (.call (some (some (.local, leaX), none)) fNz0 [vv leaS])
   (.ite (.cmp .equal (vv leaX) (.const 0))
+    (.ite (.cmp .notEqual (vv leaNb) (.const 0)) hang
     (.ite (.cmp .equal (vv leaK) (.const 1))
       (.ite (.cmp .lower (vv leaN) (.const 2)) (.return (.const 0)) hang)
-      hang)
+      hang))
     (.return (.const 0))))
 
 section
@@ -50,9 +52,9 @@ theorem lea_none (C : Ctx) (vals : List (BitVec 64)) :
 /-- **The guard** on a large unnested block of any member count, its sort denoting at the floor. -/
 theorem lea_spec (C : Ctx) (hcz : C.code.lookup fNz0 = some ([(nzU, ShapeHOL.one)], nzBody, .one))
     (p : BlockShape) (hlg : p.large = true) (hkb : p.k < 2 ^ 63) (lsr : ConLeche.Level)
-    (hSd : denoteL C.St.ls p.resSort = some lsr) (hnc : p.numCtors < 2 ^ 63) (X : CheckError) (s : AState) :
-    SpecR (σ := σ) (Pre C s (leaParams.zip [Enc.idxW p.resSort, BitVec.ofNat 64 p.numCtors, BitVec.ofNat 64 p.k])) leaBody s
-      (blockLargeElimAllowed p false >>= fun b => if b then pure () else fail X) (Decl.PostU C) := by
+    (hSd : denoteL C.St.ls p.resSort = some lsr) (hnc : p.numCtors < 2 ^ 63) (X : CheckError) (nb : Bool) (s : AState) :
+    SpecR (σ := σ) (Pre C s (leaParams.zip [Enc.idxW p.resSort, BitVec.ofNat 64 p.numCtors, BitVec.ofNat 64 p.k, boolW nb]))
+      leaBody s (blockLargeElimAllowed p nb >>= fun b => if b then pure () else fail X) (Decl.PostU C) := by
   refine specR_prologue (Decl.postU_locals _) (lea_none _ _) ?_
   refine specR_atEntry fun t0 ht0 => ?_
   have hwf := sr_lwf ht0.sr
@@ -63,7 +65,7 @@ theorem lea_spec (C : Ctx) (hcz : C.code.lookup fNz0 = some ([(nzU, ShapeHOL.one
   refine specR_quiet hx rfl rfl ⟨rfl, rfl, rfl, rfl, rfl⟩ rfl (fun hc => cachesOK_readLC hc Xc hX) ?_
   rw [← nz_isNeverZero]
   refine specR_congr (m' := (pure (nz lsr) : AM Bool) >>= fun z =>
-    (if z = true then pure true else if false = true then pure false
+    (if z = true then pure true else if nb = true then pure false
       else pure (p.large && p.k == 1 && (p.numCtors == 0 || p.numCtors == 1))) >>= fun b =>
       if b = true then pure () else fail X) (by simp only [pure_bind]) ?_
   refine specR_callNIH (C := ctxH C C.H) leaX fNz0 [nzU] [vv leaS] nzBody [Enc.idxW p.resSort]
@@ -78,6 +80,12 @@ theorem lea_spec (C : Ctx) (hcz : C.code.lookup fNz0 = some ([(nzU, ShapeHOL.one
   cases b
   · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
+    cases nb
+    case true =>
+      exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, leaParams, ctxEnv, boolW,
+          Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, leaParams, ctxEnv, boolW,
+        Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     by_cases hk' : ¬ p.k = 1
     · have hk := hk'
       have hne : BitVec.ofNat 64 p.k ≠ 1#64 := fun e => hk (by

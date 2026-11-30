@@ -5,6 +5,8 @@ import ConPanqueque.T.Ind.StreamRecsAll
 import ConPanqueque.T.Ind.RecPinsAll
 import ConPanqueque.T.Ind.FormerTys
 
+import ConPanqueque.T.Ind.AnyOutside
+
 /-!
 # `genRecCheck`'s head (one member, one recursor, one class)
 
@@ -197,14 +199,15 @@ def lgdR := ofString "lgd_r"
 def lgdN := ofString "lgd_n"
 def lgdX := ofString "lgd_x"
 def lgdK := ofString "lgd_k"
+def lgdNb := ofString "lgd_nb"
 def fLgd := ofString "largeGuard"
 
-def lgdParams : List MlS := [lgdL, lgdR, lgdN, lgdK]
+def lgdParams : List MlS := [lgdL, lgdR, lgdN, lgdK, lgdNb]
 def lgdLocals : List MlS := [lgdX]
 
 def lgdBody : ProgHOL 64 := prologue lgdLocals
   (.ite (.cmp .notEqual (vv lgdL) (.const 0))
-    (.seq (.call (some (some (.local, lgdX), none)) fLea [vv lgdR, vv lgdN, vv lgdK]) (.return (.const 0)))
+    (.seq (.call (some (some (.local, lgdX), none)) fLea [vv lgdR, vv lgdN, vv lgdK, vv lgdNb]) (.return (.const 0)))
     (.return (.const 0)))
 
 def elvL := ofString "elv_l"
@@ -235,10 +238,10 @@ theorem elv_none (C : Ctx) (vals : List (BitVec 64)) :
 theorem lgd_spec (C : Ctx) (hcz : C.code.lookup fNz0 = some ([(nzU, ShapeHOL.one)], nzBody, .one))
     (hcl : C.code.lookup fLea = some (leaParams.map (fun p => (p, ShapeHOL.one)), leaBody, .one))
     (p : BlockShape) (hkb : p.k < 2 ^ 63) (lsr : ConLeche.Level)
-    (hSd : denoteL C.St.ls p.resSort = some lsr) (hnc : p.numCtors < 2 ^ 63) (X : CheckError) (s : AState) :
+    (hSd : denoteL C.St.ls p.resSort = some lsr) (hnc : p.numCtors < 2 ^ 63) (X : CheckError) (nb : Bool) (s : AState) :
     SpecR (σ := σ) (Pre C s (lgdParams.zip [boolW p.large, Enc.idxW p.resSort, BitVec.ofNat 64 p.numCtors,
-        BitVec.ofNat 64 p.k])) lgdBody s
-      (if p.large then (blockLargeElimAllowed p false >>= fun b => if b then pure () else fail X) else pure ())
+        BitVec.ofNat 64 p.k, boolW nb])) lgdBody s
+      (if p.large then (blockLargeElimAllowed p nb >>= fun b => if b then pure () else fail X) else pure ())
       (Decl.PostU C) := by
   refine specR_prologue (Decl.postU_locals C) (lgd_none C _) ?_
   cases hl : p.large
@@ -248,15 +251,15 @@ theorem lgd_spec (C : Ctx) (hcz : C.code.lookup fNz0 = some ([(nzU, ShapeHOL.one
   refine specR_ifI _ 1 (by simp +decide [sev, Env.get, lgdParams, ctxEnv, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
     (fun _ => ?_) (fun h => absurd h (by decide))
   simp only [ite_true]
-  refine specR_congr (m' := (blockLargeElimAllowed p false >>= fun b => if b then pure () else fail X) >>= fun r => pure r)
+  refine specR_congr (m' := (blockLargeElimAllowed p nb >>= fun b => if b then pure () else fail X) >>= fun r => pure r)
     (by simp only [bind_pure]) ?_
-  refine specR_callNIH (C := C) lgdX fLea leaParams [vv lgdR, vv lgdN, vv lgdK] leaBody
-    [Enc.idxW p.resSort, BitVec.ofNat 64 p.numCtors, BitVec.ofNat 64 p.k] (by decide) rfl (by decide) hcl
+  refine specR_callNIH (C := C) lgdX fLea leaParams [vv lgdR, vv lgdN, vv lgdK, vv lgdNb] leaBody
+    [Enc.idxW p.resSort, BitVec.ofNat 64 p.numCtors, BitVec.ofNat 64 p.k, boolW nb] (by decide) rfl (by decide) hcl
     ⟨by simp +decide [sev, Env.get, lgdParams, ctxEnv], by simp +decide [sev, Env.get, lgdParams, ctxEnv],
-      by simp +decide [sev, Env.get, lgdParams, ctxEnv], trivial⟩
+      by simp +decide [sev, Env.get, lgdParams, ctxEnv], by simp +decide [sev, Env.get, lgdParams, ctxEnv], trivial⟩
     (Decl.PostU C) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu leaParams _ rfl hlk)
-      (lea_spec C hcz p hl hkb lsr hSd hnc X s))
+      (lea_spec C hcz p hl hkb lsr hSd hnc X nb s))
     (fun _ w s1 H1 hp1 _ => ?_)
   exact specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -290,12 +293,12 @@ end
 
 /-! ## The head -/
 
-def genRecA (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (params : List EIdx) (tbl : List NestCtorNf)
-    (rd : ClassRead) (cls : List TargetMajor) (block : List IConstantInfo) :
+def genRecA (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (nb : Bool) (params : List EIdx)
+    (tbl : List NestCtorNf) (rd : ClassRead) (cls : List TargetMajor) (block : List IConstantInfo) :
     AM (IFEnv × List (IConstantVal × TargetMajor × List EIdx)) := do
   targetRecPins p block
   let cvRis ← classStreamRecs mode fe p.recs
-  (if p.large then (blockLargeElimAllowed p false >>= fun b => if b then pure () else
+  (if p.large then (blockLargeElimAllowed p nb >>= fun b => if b then pure () else
     fail (.invalid "generated recursor: large eliminator on a block whose sort may be Prop (official: elim_only_at_universe_zero)"))
     else pure ())
   let ms2 ← classesNfs mode fe p (p.formers.map (·.type)) tbl cls
@@ -322,17 +325,15 @@ def gaPre (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (params : Li
   let elim ← structElimLevel p.elim p.large
   pure (⟨p.nP, params, ms2, formerTysC, rd.slots, ctors, elim, []⟩, cvRis)
 
-/-- `genRecCheck` of an unnested block with at least one member, every class at a member. -/
-theorem genRecCheck_eq (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (params : List EIdx)
+/-- `genRecCheck` of a block with at least one member, the guard's nested bit `nestedBit || some class outside`. -/
+theorem genRecCheck_eq (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (nestedBit : Bool) (params : List EIdx)
     (tbl : List NestCtorNf) (rd : ClassRead) (cls : List TargetMajor) (block : List IConstantInfo)
-    (hk : p.k ≠ 0) (hmm : ∀ m ∈ cls, m.member.isSome = true) :
-    genRecCheck mode fe p false params tbl rd cls block = genRecA mode fe p params tbl rd cls block := by
+    (hk : p.k ≠ 0) :
+    genRecCheck mode fe p nestedBit params tbl rd cls block =
+      genRecA mode fe p (nestedBit || cls.any (·.member.isNone)) params tbl rd cls block := by
   have hk0 : (p.k == 0) = false := by simp [hk]
-  have hnb : (false || cls.any fun x => x.member.isNone) = false := by
-    simp only [Bool.false_or, List.any_eq_false, Option.isNone_iff_eq_none]
-    intro x hx he; have := hmm x hx; rw [he] at this; exact absurd this (by decide)
   unfold genRecCheck genRecA genRecB genRules
-  simp only [hk0, hnb, Bool.false_eq_true, ite_false, pure_bind]
+  simp only [hk0, Bool.false_eq_true, ite_false, pure_bind]
   congr 1; funext _; congr 1; funext cvRis
   cases p.large
   · simp only [Bool.false_eq_true, ite_false, pure_bind]
@@ -348,11 +349,12 @@ theorem genRecCheck_eq (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape)
 
 
 /-- `gaPre` over any class list. -/
-def gaPreL (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (params : List EIdx) (tbl : List NestCtorNf)
-    (rd : ClassRead) (cls : List TargetMajor) (block : List IConstantInfo) : AM (ClassGen × List IConstantVal) := do
+def gaPreL (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (nb : Bool) (params : List EIdx)
+    (tbl : List NestCtorNf) (rd : ClassRead) (cls : List TargetMajor) (block : List IConstantInfo) :
+    AM (ClassGen × List IConstantVal) := do
   targetRecPins p block
   let cvRis ← classStreamRecs mode fe p.recs
-  (if p.large then (blockLargeElimAllowed p false >>= fun b => if b then pure () else
+  (if p.large then (blockLargeElimAllowed p nb >>= fun b => if b then pure () else
     fail (.invalid "generated recursor: large eliminator on a block whose sort may be Prop (official: elim_only_at_universe_zero)"))
     else pure ())
   let ms2 ← classesNfs mode fe p (p.formers.map (·.type)) tbl cls
@@ -365,7 +367,7 @@ def gaPreL (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (params : L
 
 theorem gaPre_eq (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape) (params : List EIdx) (tbl : List NestCtorNf)
     (rd : ClassRead) (m : TargetMajor) (block : List IConstantInfo) :
-    gaPre mode fe p params tbl rd m block = gaPreL mode fe p params tbl rd [m] block := rfl
+    gaPre mode fe p params tbl rd m block = gaPreL mode fe p false params tbl rd [m] block := rfl
 
 theorem classesCtors_props {mode : ConLeche.CheckMode} {fe : IFEnv} {p : BlockShape} {fts : List EIdx}
     {rd : ClassRead} {ms : List TargetMajor} : ∀ (l : List TargetMajor) (c : Nat) {s s' : AState}
@@ -427,12 +429,15 @@ def gaNcl := ofString "ga_ncl"
 def gaCss := ofString "ga_css"
 def gaSum := ofString "ga_sum"
 def gaFts := ofString "ga_fts"
+def gaNb := ofString "ga_nb"
+def gaAo := ofString "ga_ao"
+def gaNb2 := ofString "ga_nb2"
 def gaOrc := ofString "ga_orc"
 def fGa := ofString "genRecCheck"
 
-def gaParams : List MlS := [gaSh, gaPm, gaOt, gaNt, gaOlp, gaPp, gaNpp, gaOsl, gaNsl, gaOm, gaNc, gaOms, gaNcl, gaOrc]
+def gaParams : List MlS := [gaSh, gaPm, gaOt, gaNt, gaOlp, gaPp, gaNpp, gaOsl, gaNsl, gaOm, gaNc, gaOms, gaNcl, gaOrc, gaNb]
 def gaLocals : List MlS := [gaX, gaLg, gaRsrt, gaNp, gaNk, gaMc, gaEl, gaEv, gaRs, gaK, gaOrl, gaNrl, gaCss, gaSum,
-  gaFts]
+  gaFts, gaAo, gaNb2]
 
 def gaBody (C : Ctx) : ProgHOL 64 := prologue gaLocals
   (.seq (.call (some (some (.local, gaX), none)) fTrk [vv gaSh])
@@ -442,7 +447,9 @@ def gaBody (C : Ctx) : ProgHOL 64 := prologue gaLocals
   (.seq (.assign .local gaLg (.load .one (.op .add [vv gaSh, .const 40])))
   (.seq (.assign .local gaRsrt (.load .one (.op .add [vv gaSh, .const 32])))
   (.seq (.assign .local gaK (.load .one (vv gaOm)))
-  (.seq (.call (some (some (.local, gaX), none)) fLgd [vv gaLg, vv gaRsrt, vv gaNc, vv gaK])
+  (.seq (.call (some (some (.local, gaAo), none)) fAno [vv gaOms, .const 0, vv gaNcl])
+  (.seq (.assign .local gaNb2 (.op .or [vv gaNb, vv gaAo]))
+  (.seq (.call (some (some (.local, gaX), none)) fLgd [vv gaLg, vv gaRsrt, vv gaNc, vv gaK, vv gaNb2])
   (.seq (.call (some (some (.local, gaX), none)) fCns [vv gaOms, .const 0, vv gaNcl, vv gaOt, vv gaNt, vv gaOlp, vv gaOm, vv gaPp, vv gaNpp])
   (.seq (.assign .local gaNp (.load .one (.op .add [vv gaSh, .const 16])))
   (.seq (.assign .local gaNk (.op .add [vv gaNp, vv gaK]))
@@ -459,7 +466,7 @@ def gaBody (C : Ctx) : ProgHOL 64 := prologue gaLocals
   (.seq (.call (some (some (.local, gaRs), none)) fGb [vv gaPm, vv gaOsl, vv gaNsl, vv gaNp, vv gaEv, vv gaOms,
       vv gaCss, vv gaFts, vv gaOrl, vv gaOrc])
   (.return (vv gaRs))))))))
-  hang)))))))))))))))
+  hang)))))))))))))))))
 
 structure GACodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   trk : TRKCodes C
@@ -476,6 +483,7 @@ structure GACodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   cmc : C.code.lookup fCmc = some (cmcParams.map (fun p => (p, ShapeHOL.one)), cmcBody, .one)
   cft : C.code.lookup fCft = some (cftParams.map (fun p => (p, ShapeHOL.one)), cftBody, .one)
   cfo : CFOCodes C
+  ano : C.code.lookup fAno = some (anoParams.map (fun p => (p, ShapeHOL.one)), anoBody, .one)
   lp : C.code.lookup fInternLParam = some ([(lEn, .one)], internLParamBody, .one)
   lz : C.code.lookup fInternLZero = some ([], internLZeroBody, .one)
   elv : C.code.lookup fElv = some (elvParams.map (fun p => (p, ShapeHOL.one)), elvBody, .one)
@@ -499,7 +507,7 @@ set_option maxHeartbeats 64000000 in
 theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hs : C.side = false) (hpl : C.saved = none) (hc : GACodes mode C) (hf : ConPanqueque.Front.FrontOK C)
     (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
-    (p : BlockShape) (hne : p.members ≠ []) (hml : p.members.length < 2 ^ 58) (block : List IConstantInfo)
+    (p : BlockShape) (hne : p.members ≠ []) (hml : p.members.length < 2 ^ 58) (block : List IConstantInfo) (nb : Bool)
     (hsp : SplitOK p block) (osh : Nat) (hsh : ShapeRep C C.H osh p)
     (hlq : p.lps.length < 2 ^ 58) (hlr : ∀ rc ∈ p.recs, rc.cvR.levelParams.length < 2 ^ 59)
     (hrl58 : p.recs.length < 2 ^ 58)
@@ -509,7 +517,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (params : List EIdx) (opm : Nat) (hpm : BlkAt C.H opm (params.map Enc.idxW)) (hpml : params.length < 2 ^ 56)
     (tbl : List NestCtorNf) (ot : Nat) (htb : PRep C C.H ot (fun H o nf => NfRep C H o nf) tbl)
     (htl : tbl.length < 2 ^ 58) (hel : ∀ e ∈ tbl, e.ds.length < 2 ^ 61)
-    (cls : List TargetMajor) (hclsl : cls.length < 2 ^ 58) (hmem : ∀ m ∈ cls, ∃ t, m.member = some t)
+    (cls : List TargetMajor) (hclsl : cls.length < 2 ^ 58)
     (hmsb : ∀ m ∈ cls, m.ctors.length < 2 ^ 58 ∧ m.ds.length < 2 ^ 58) (hnfc : ∀ m ∈ cls, ∀ c ∈ m.ctors, c.2 < 2 ^ 56)
     (olp : Nat) (hlp : EBlk C.H olp (p.lps.map Enc.idxW)) (pp : Nat)
     (hpf : BlkAt C.H pp (params.map Enc.idxW)) (hppl : params.length < 2 ^ 58)
@@ -519,17 +527,17 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (orc : Nat) (hRC : BlkAt C.H orc (rd.recCls.map (BitVec.ofNat 64))) (hrcb : ∀ c ∈ rd.recCls, c < 2 ^ 63)
     (oms : Nat) (hT : TMBlk C C.H oms params cls) (s : AState) (hpins : s.pins = C.pins)
     (hcvd : ∀ (g0 : ClassGen) (cvRis : List IConstantVal) (s7 : AState) (pre : List EIdx) s1 s' cvs,
-      gaPreL mode C.fe p params tbl rd cls block s = .ok ((g0, cvRis), s7) → g0.prefixBinders s7 = .ok (some pre, s1) →
+      gaPreL mode C.fe p (nb || cls.any (·.member.isNone)) params tbl rd cls block s = .ok ((g0, cvRis), s7) → g0.prefixBinders s7 = .ok (some pre, s1) →
       classRecTysOk mode C.fe { g0 with pre := pre } p.k p.recs cvRis rd.recCls s1 = .ok (cvs, s') →
       ∀ cv ∈ cvs, (denoteE s'.store cv.type).isSome = true) :
     SpecR (σ := σ) (Pre C s (gaParams.zip [cellA C osh, cellA C opm, cellA C ot,
         BitVec.ofNat 64 tbl.length, cellA C olp, cellA C pp, BitVec.ofNat 64 params.length,
         cellA C osl, BitVec.ofNat 64 rd.slots.length, cellA C om, BitVec.ofNat 64 p.numCtors,
-        cellA C oms, BitVec.ofNat 64 cls.length, cellA C orc])) (gaBody C) s
-      (genRecCheck mode C.fe p false params tbl rd cls block) (PostGRK C) := by
+        cellA C oms, BitVec.ofNat 64 cls.length, cellA C orc, boolW nb])) (gaBody C) s
+      (genRecCheck mode C.fe p nb params tbl rd cls block) (PostGRK C) := by
   refine specR_prologue (postGRK_locals C) (ga_none C _) ?_
   have hk : p.k ≠ 0 := by simp [BlockShape.k]; exact hne
-  rw [genRecCheck_eq mode C.fe p params tbl rd cls block hk (fun m hm => by obtain ⟨t, ht⟩ := hmem m hm; simp [ht])]
+  rw [genRecCheck_eq mode C.fe p nb params tbl rd cls block hk]
   unfold genRecA
   refine specR_callNIH (C := C) gaX fTrk trkParams [vv gaSh] (trkBody C) [cellA C osh] (by decide) rfl (by decide) hc.trk.self
     ⟨by simp +decide [sev, Env.get, gaParams, ctxEnv], trivial⟩
@@ -577,19 +585,35 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
   refine UD.specR_heapLoadI' (C := ctxH C H2) gaK (vv gaOm) om _ (get_prefix hM.1 hpC2) (by decide)
     (by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv]; rfl) ?_
   have hkb : p.k < 2 ^ 63 := by omega
-  refine specR_callNIH (C := ctxH C H2) gaX fLgd lgdParams [vv gaLg, vv gaRsrt, vv gaNc, vv gaK] lgdBody
-    [boolW p.large, Enc.idxW p.resSort, BitVec.ofNat 64 p.numCtors, BitVec.ofNat 64 p.k] (by decide) rfl (by decide) hc.lgd
+  refine specR_callPure (C := ctxH C H2) gaAo fAno anoParams [vv gaOms, .const 0, vv gaNcl] anoBody
+    [cellA C oms, BitVec.ofNat 64 0, BitVec.ofNat 64 cls.length] ((cls.drop 0).any (·.member.isNone)) (by decide) rfl
+    (by decide) hc.ano
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], rfl,
+      by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], trivial⟩
+    (PostBH (ctxH C H2)) (fun a w _ H' => H2 = H' ∧ w = boolW a)
+    (fun a w s' st ⟨hw, hsr⟩ => ⟨H2, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu anoParams _ rfl hlk)
+      (ano_spec C hok hc.ano cls oms H2 (tmBlkR_mono hpC2 (tmBlkR_of_tmBlk hT)) (by omega) cls.length 0 s2
+        (by omega) (by omega)))
+    (fun w H2' _ ⟨eH, hw⟩ => ?_)
+  subst eH hw
+  refine specR_assignI gaNb2 _ (boolW (nb || cls.any (·.member.isNone))) (by decide)
+    (by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv, List.drop_zero, boolW_or]) ?_
+  refine specR_callNIH (C := ctxH C H2) gaX fLgd lgdParams [vv gaLg, vv gaRsrt, vv gaNc, vv gaK, vv gaNb2] lgdBody
+    [boolW p.large, Enc.idxW p.resSort, BitVec.ofNat 64 p.numCtors, BitVec.ofNat 64 p.k,
+      boolW (nb || cls.any (·.member.isNone))] (by decide) rfl (by decide) hc.lgd
     ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
-      by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons]; rfl, trivial⟩
-    (fun a w s' st => (if p.large then (blockLargeElimAllowed p false >>= fun b => if b then pure () else
+      by simp +decide [sev, Env.get_cons, Env.get, gaParams, ctxEnv], by simp +decide [sev, Env.get_cons]; rfl,
+      by simp +decide [sev, Env.get_cons], trivial⟩
+    (fun a w s' st => (if p.large then (blockLargeElimAllowed p (nb || cls.any (·.member.isNone)) >>= fun b => if b then pure () else
       fail (.invalid "generated recursor: large eliminator on a block whose sort may be Prop (official: elim_only_at_universe_zero)"))
       else pure ()) s2 = .ok (a, s') ∧ Decl.PostU (ctxH C H2) a w s' st)
-    (fun a _ s' _ => (if p.large then (blockLargeElimAllowed p false >>= fun b => if b then pure () else
+    (fun a _ s' _ => (if p.large then (blockLargeElimAllowed p (nb || cls.any (·.member.isNone)) >>= fun b => if b then pure () else
       fail (.invalid "generated recursor: large eliminator on a block whose sort may be Prop (official: elim_only_at_universe_zero)"))
       else pure ()) s2 = .ok (a, s'))
     (fun a w s' st ⟨hr, H', hp', hsr⟩ => ⟨H', hp', hr, hsr⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu lgdParams _ rfl hlk)
-      (lgd_spec (ctxH C H2) hc.nz hc.lea p hkb lsr hSd hnc _ s2)))
+      (lgd_spec (ctxH C H2) hc.nz hc.lea p hkb lsr hSd hnc _ _ s2)))
     (fun _ w s3 H3 hp3 hlgdr => ?_)
   have hp3' : H2 <+: H3 := hp3
   have hpC3 : C.H <+: H3 := hpC2.trans hp3'
@@ -620,7 +644,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
   have hT2 : TMBlkR C C.H oms ms2 := by
     rw [← hms2]; exact tmBlkR_nfs (fun m => tbl.filter (fun e => m.ctors.any (·.1.name == e.ctor))) (tmBlkR_of_tmBlk hT)
   have hms2l : ms2.length = cls.length := by rw [← hms2]; simp
-  have hmem2 : ∀ m ∈ ms2, (∃ t, m.member = some t) ∧ m.pfvs = params ∧ (m.ctors.length < 2 ^ 58 ∧ m.ds.length < 2 ^ 58) ∧
+  have hmem2 : ∀ m ∈ ms2, True ∧ m.pfvs = params ∧ (m.ctors.length < 2 ^ 58 ∧ m.ds.length < 2 ^ 58) ∧
       (∀ c ∈ m.ctors, c.2 < 2 ^ 56) ∧
       (∀ c ∈ m.ctors, m.nfs.filter (·.ctor == c.1.name) = tbl.filter (·.ctor == c.1.name)) := by
     intro m hm
@@ -629,7 +653,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     obtain ⟨ps, hpsl, -, hpsr⟩ := hT
     obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hm0
     obtain ⟨-, -, -, hpf0, -⟩ := hpsr i hi
-    exact ⟨hmem cls[i] hm0, hpf0, hmsb cls[i] hm0, hnfc cls[i] hm0, fun c hc => nfs_filter_ctor tbl _ c hc⟩
+    exact ⟨trivial, hpf0, hmsb cls[i] hm0, hnfc cls[i] hm0, fun c hc => nfs_filter_ctor tbl _ c hc⟩
   have hp4' : H3 <+: H4 := hp4
   have hpC4 : C.H <+: H4 := hpC3.trans hp4'
   refine UD.specR_heapLoadI' (C := ctxH C H4) gaNp _ (osh + 2) _ (get_prefix hnPw hpC4) (by decide)
@@ -783,7 +807,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
   have hp9' : H8 <+: H9 := hp9
   have hpC9 : C.H <+: H9 := hpC8.trans hp9'
   have hp59 : H5 <+: H9 := hp8'.trans hp9'
-  have hgaPre : gaPreL mode C.fe p params tbl rd cls block s =
+  have hgaPre : gaPreL mode C.fe p (nb || cls.any (·.member.isNone)) params tbl rd cls block s =
       .ok ((⟨p.nP, params, ms2, fTC, rd.slots, xss, elim, []⟩, p.recs.map (·.cvR)), s8) := by
     have hcnt : ((rd.slots.filter ClassSlot.isMinor).length == (xss.map List.length).sum) = true := by
       obtain ⟨e, -⟩ := AM.pure_ok hrun; rw [← hce]; simpa using e.symm
