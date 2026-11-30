@@ -1021,3 +1021,9 @@ Remaining:
 2. `rmFill` must then return a FRESH members block (`PtrsRep … MemberRep`) instead of `r = ms.drop i`; `cbk_spec`
    (CheckBlockK.lean ~387) currently relies on the members being unchanged and must switch to the new block from
    there on (the reduced members are what every later check reads).
+   **Update:** `reduceMember` is done as `rmcBody`/`rmc_spec` against `reducedCv` (`reduceMember_eq`): the
+   declined-pin checks (`specR_pimSkip` over `pinNameMem` at slots 6, 8–9, 12, 29), `ccv_full`, `rdf_spec`, the knot's
+   defeq at depth 0, and a fresh `CVRep` record with the reduct as type.  Remaining is item 2: the twin passes
+   `{ p₀ with members := ms }` to `checkBlockPass` only (`blockIsRec`/`blockTables` keep `p₀`), so the port needs a fresh
+   members block and a fresh shape record for `cps`, `cps_spec`'s `CPSMemberOK` facts for the reduced constants, and
+   `cbk_spec`'s later facts restated for the reduced shape.

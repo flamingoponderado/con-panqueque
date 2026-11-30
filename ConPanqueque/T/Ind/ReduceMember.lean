@@ -1,5 +1,6 @@
 import ConPanqueque.T.Ind.NestFields
 import ConPanqueque.T.EIntern2
+import ConPanqueque.T.Ind.BlockTele
 
 /-!
 # A member stored at a definition: `whnfTelescope`, `reducedFormer`, `reduceMember` (GENERAL.md §17)
@@ -309,6 +310,262 @@ theorem rdf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   subst hw3
   exact specR_returnI _ _ (by simp [sev, Env.get_cons]) (fun tt htt => ⟨H3, (hp1'.trans hp2').trans hp3, rfl,
     sr_of_eq htt.sr rfl rfl rfl rfl⟩)
+
+end
+
+
+/-! ## `reduceMember` -/
+
+/-- The twin's `reduceMember`, on the member's constant. -/
+def reducedCv (mode : ConLeche.CheckMode) (fe : IFEnv) (cv : IConstantVal) (n : Nat) : AM IConstantVal := do
+  if ← formerDefHeaded cv then
+    if (← declinedAtDefinition).contains cv.name then
+      fail (.notImplemented "this family stored at a definition")
+    else do
+      checkConstantVal mode fe cv false false false
+      let cvR ← reducedFormer mode fe cv n
+      unless ← isDefEqCore mode fe checkFuel 0 cv.type cvR.type do
+        fail (.invalid "direct sum: a type former's declared type and its reduct differ")
+      pure cvR
+  else pure cv
+
+theorem reduceMember_eq (mode : ConLeche.CheckMode) (fe : IFEnv) (ms : MemberShape) (nP : Nat) :
+    reduceMember mode fe ms nP = (do let cv ← reducedCv mode fe ms.cvT (nP + ms.nIdx); pure { ms with cvT := cv }) := by
+  unfold reduceMember reducedCv
+  simp only [bind_assoc]
+  congr 1; funext b
+  cases b
+  · simp only [Bool.false_eq_true, ite_false, pure_bind]
+  · simp only [ite_true, bind_assoc]
+    congr 1; funext l
+    split
+    · simp only [fail_bind']
+    · simp only [bind_assoc, pure_bind]
+      congr 1; funext u; congr 1; funext cvR; congr 1; funext d
+      split <;> simp only [pure_bind, fail_bind']
+
+theorem declinedAtDefinition_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) :
+    declinedAtDefinition s = .ok ([C.pins.names[6]!, C.pins.names[8]!, C.pins.names[9]!, C.pins.names[12]!,
+      C.pins.names[29]!], s) := by
+  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
+  simp only [declinedAtDefinition, pinStringOfList, pinListNil, pinListCons, pinCharOfNat, pinBool, PIN_STRING_OF_LIST,
+    PIN_LIST_NIL, PIN_LIST_CONS, PIN_CHAR_OF_NAT, PIN_BOOL]
+  simp [bind, StateT.bind, Except.bind, h _ (show 6 < pinCount by decide), h _ (show 8 < pinCount by decide),
+    h _ (show 9 < pinCount by decide), h _ (show 12 < pinCount by decide), h _ (show 29 < pinCount by decide),
+    pure, StateT.pure, Except.pure]
+
+theorem declined_contains (C : Ctx) (n : NIdx) :
+    [C.pins.names[6]!, C.pins.names[8]!, C.pins.names[9]!, C.pins.names[12]!, C.pins.names[29]!].contains n =
+      (pinIn C 6 7 n || pinIn C 8 10 n || pinIn C 12 13 n || pinIn C 29 30 n) := by
+  rw [Bool.eq_iff_iff]; simp [pinIn, List.range', or_assoc]
+
+
+def rmcQ := ofString "rmc_q"
+def rmcN := ofString "rmc_n"
+def rmcT := ofString "rmc_t"
+def rmcR := ofString "rmc_r"
+def rmcNm := ofString "rmc_nm"
+def rmcH := ofString "rmc_h"
+def rmcY := ofString "rmc_y"
+def rmcTy := ofString "rmc_ty"
+def rmcB := ofString "rmc_b"
+def rmcL := ofString "rmc_l"
+def rmcZ := ofString "rmc_z"
+def fReduceMember := ofString "reduceMember"
+
+def rmcParams : List MlS := [rmcQ, rmcN]
+def rmcLocals : List MlS := [rmcT, rmcR, rmcNm, rmcH, rmcY, rmcTy, rmcB, rmcL, rmcZ]
+
+def rmcPin (C : Ctx) (i e : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, rmcH), none)) fPim [vv rmcNm, .const (BitVec.ofNat 64 i), .const (BitVec.ofNat 64 e)])
+  (.ite (.cmp .notEqual (vv rmcH) (.const 0)) hang rest)
+
+def rmcBody (C : Ctx) : ProgHOL 64 := prologue rmcLocals
+  (.seq (.assign .local rmcT (.load .one (.op .add [vv rmcQ, .const 16])))
+  (.seq (.call (some (some (.local, rmcR), none)) WC.fFs [vv rmcT])
+  (.ite (.cmp .notEqual (vv rmcR) (.const 0)) (.return (vv rmcQ))
+  (.seq (.assign .local rmcNm (.load .one (vv rmcQ)))
+  (rmcPin C 6 7 (rmcPin C 8 10 (rmcPin C 12 13 (rmcPin C 29 30
+  (.seq (.call (some (some (.local, rmcY), none)) fCcv [vv rmcQ, .const 0, .const 0, .const 0])
+  (.seq (.call (some (some (.local, rmcTy), none)) fReducedTy [vv rmcT, vv rmcN])
+  (.seq (.call (some (some (.local, rmcB), none)) fD [.const (BitVec.ofNat 64 checkFuel), .const 0, vv rmcT, vv rmcTy])
+  (.ite (.cmp .equal (vv rmcB) (.const 0)) hang
+  (.seq (.assign .local rmcL (.load .one (.op .add [vv rmcQ, .const 8])))
+    (alloc3 C rmcZ (vv rmcNm) (vv rmcL) (vv rmcTy) (.return (vv rmcZ))))))))))))))))
+
+/-- The code `reduceMember` runs besides the knot. -/
+structure RMCCodes (C : Ctx) : Prop where
+  self : C.code.lookup fReduceMember = some (rmcParams.map (fun p => (p, ShapeHOL.one)), rmcBody C, .one)
+  fs : C.code.lookup WC.fFs = some ([(WC.fsT, ShapeHOL.one)], WC.fsBody, .one)
+  pir : C.code.lookup ExM.fPir = some ([(pFu, .one), (pH, .one)], ExM.pirBody, .one)
+  rdf : RDFCodes C
+
+section
+variable {σ : Type}
+
+theorem rmc_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ rmcLocals → (ctxEnv C ++ rmcParams.zip vals).get x = none :=
+  Knot.params_none C rmcLocals rmcParams vals (by decide) (by decide)
+
+/-- A pin check that only goes on when the name is not at the pins `i … e`. -/
+theorem specR_pimSkip {β : Type} {C : Ctx} (hok : CtxOK C)
+    (hpim : C.code.lookup fPim = some (Decl.pmParams.map (fun p => (p, ShapeHOL.one)), pimBody C, .one))
+    {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64} {m : AM β}
+    {R : β → BitVec 64 → AState → PState σ → Prop} (hpH : C.H <+: H) (n : NIdx) (i e : Nat) (he : e ≤ pinCount)
+    (hie : i ≤ e) (hx : rmcH ∈ D) (hen : Γ.get rmcNm = some (Enc.idxW n))
+    (hk : pinIn C i e n = false → ∀ H', H <+: H' →
+      SpecR (Inv (ctxH C H') s ((rmcH, 0) :: Γ) [] D) rest s m R) :
+    SpecR (Inv (ctxH C H) s Γ M D) (rmcPin C i e rest) s m R := by
+  unfold rmcPin
+  refine specR_pureBind (pinIn C i e n) ?_
+  refine specR_callNIH (C := ctxH C H) rmcH fPim Decl.pmParams
+    [vv rmcNm, .const (BitVec.ofNat 64 i), .const (BitVec.ofNat 64 e)] (pimBody C)
+    [Enc.idxW n, BitVec.ofNat 64 i, BitVec.ofNat 64 e] (by decide) rfl hx hpim
+    ⟨by simp [sev, hen], rfl, rfl, trivial⟩
+    (fun r w s' st => (pure (pinIn C i e n) : AM Bool) s = .ok (r, s') ∧ PostB (ctxH C H) r w s' st)
+    (fun r w s' _ => (pure (pinIn C i e n) : AM Bool) s = .ok (r, s') ∧ w = boolW r)
+    (fun r w s' st ⟨hrun, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hrun, hw⟩, hsr⟩)
+    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu Decl.pmParams _ rfl hlk)
+      (pim_spec (σ := σ) C hok hpim s n e he (e - i) i H hpH rfl hie)))
+    (fun r w s1 H1 hp1 ⟨hrun, hw⟩ => ?_)
+  simp only [pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hrun
+  obtain ⟨hr, hs1⟩ := hrun
+  subst hw hr hs1
+  cases hpin : pinIn C i e n
+  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, hpin, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    have := hk hpin H1 hp1
+    simp only [boolW, Bool.false_eq_true, ite_false]
+    exact this
+  · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, hpin, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+
+end
+
+
+section
+variable {σ : Type}
+
+/-- The member's constant after the reduction: a record, fresh when it changed. -/
+def PostRMC (C : Ctx) (cv : IConstantVal) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ H' o, C.H <+: H' ∧ w = cellA C o ∧ CVRep C H' o cv ∧ SR (ctxH C H') s' st
+
+theorem postRMC_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
+    PostRMC C a w s' st → PostRMC C a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨H', o, hp, hw, h1, hs⟩ => ⟨H', o, hp, hw, h1, sr_of_eq hs rfl rfl rfl rfl⟩
+
+set_option maxHeartbeats 32000000 in
+/-- **`reduceMember`**, on the member's constant record. -/
+theorem rmc_spec (mode : ConLeche.CheckMode) (fe : IFEnv) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
+    (hok : CtxOK C) (hs : C.side = false) (hcc : CcvCodes mode C) (hc : RMCCodes C)
+    (hW : ∀ (H : List (BitVec 64)) s1, C.H <+: H → ∀ d e', d < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
+      [BitVec.ofNat 64 checkFuel, BitVec.ofNat 64 d, Enc.idxW e'] (whnfE C fWB) s1 (whnf mode C.fe checkFuel d e')
+      (PostK (ctxH C H)))
+    (hfe : fe = C.fe) (cv : IConstantVal) (q n : Nat) (hn : n < 2 ^ 58) (H : List (BitVec 64)) (hp : C.H <+: H)
+    (hcv : CVRep C H q cv) (hlen : cv.levelParams.length < 2 ^ 62) (ks : List ConLeche.Name)
+    (hkl : ks.length = cv.levelParams.length)
+    (hks : ∀ j (hj : j < cv.levelParams.length), denoteN C.St.ns cv.levelParams[j] = some (ks[j]'(by omega)))
+    (s : AState) :
+    SpecR (σ := σ) (Pre (ctxH C H) s (rmcParams.zip [cellA C q, BitVec.ofNat 64 n])) (rmcBody C) s
+      (reducedCv mode fe cv n) (PostRMC (ctxH C H)) := by
+  subst hfe
+  refine specR_prologue (postRMC_locals _) (rmc_none _ _) ?_
+  have hcv0 := hcv
+  obtain ⟨hn0, ⟨wl, hwl, ol, hwlo, hebl⟩, hty⟩ := hcv
+  have hbl : BlkAt H ol (cv.levelParams.map Enc.idxW) := hebl
+  have hokH := ctxOK_H hok H
+  refine UD.specR_heapLoadI' (C := ctxH C H) rmcT _ (q + 2) _ hty (by decide)
+    (by simp +decide [sev, Env.get, rmcParams, ctxEnv]; exact cellA_add_ofNat C q 2) ?_
+  unfold reducedCv formerDefHeaded
+  simp only [bind_assoc]
+  refine specR_callNIH (C := ctxH C H) rmcR WC.fFs [WC.fsT] [vv rmcT] WC.fsBody [Enc.idxW cv.type] (by decide) rfl
+    (by decide) hc.fs ⟨by simp +decide [sev, Env.get_cons], trivial⟩
+    (fun a w s' st => formerResSort cv.type s = .ok (a, s') ∧ PostOL (ctxH C H) s a w s' st)
+    (fun a w s' _ => formerResSort cv.type s = .ok (a, s') ∧ s' = s ∧ w = optWG Enc.idxW a)
+    (fun a w s' st ⟨hrun, h1, h2, H', hp', h3⟩ => ⟨H', hp', ⟨hrun, h1, h2⟩, by subst h1; exact h3⟩)
+    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu [WC.fsT] _ rfl hlk)
+      (WC.fs_spec (ctxH C H) hc.pir s cv.type)))
+    (fun r w s1 H1 hp1 ⟨_, hs1, hw⟩ => ?_)
+  subst s1 hw
+  have hp1' : H <+: H1 := hp1
+  rcases r with _ | u
+  swap
+  · have hne2 : ¬ Enc.idxW u + 1 = 0 := lidxW_add_one_ne u
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne2)
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    simp only [pure_bind, Bool.false_eq_true, ite_false]
+    exact specR_returnI _ (cellA C q) (by simp +decide [sev, Env.get, rmcParams, ctxEnv])
+      (fun tt htt => ⟨H1, q, hp1', rfl, cvRep_mono hp1' hcv0, sr_of_eq htt.sr rfl rfl rfl rfl⟩)
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+    (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [pure_bind, ite_true]
+  refine specR_atEntry fun t1 ht1 => ?_
+  refine specR_runBind (declinedAtDefinition_run hok ht1.sr.pins) ?_
+  rw [declined_contains]
+  refine UD.specR_heapLoadI' (C := ctxH C H1) rmcNm (vv rmcQ) q _ (get_prefix hn0 hp1') (by decide)
+    (by simp +decide [sev, Env.get_cons, Env.get, rmcParams, ctxEnv]; rfl) ?_
+  have hpH1 : C.H <+: H1 := hp.trans hp1'
+  refine specR_pimSkip hok hcc.pim hpH1 cv.name 6 7 (by decide) (by decide) (by decide) (by simp +decide [Env.get_cons])
+    (fun h1 H2 hp2 => ?_)
+  refine specR_pimSkip hok hcc.pim (hpH1.trans hp2) cv.name 8 10 (by decide) (by decide) (by decide)
+    (by simp +decide [Env.get_cons]) (fun h2 H3 hp3 => ?_)
+  refine specR_pimSkip hok hcc.pim ((hpH1.trans hp2).trans hp3) cv.name 12 13 (by decide) (by decide) (by decide)
+    (by simp +decide [Env.get_cons]) (fun h3 H4 hp4 => ?_)
+  refine specR_pimSkip hok hcc.pim (((hpH1.trans hp2).trans hp3).trans hp4) cv.name 29 30 (by decide) (by decide)
+    (by decide) (by simp +decide [Env.get_cons]) (fun h4 H5 hp5 => ?_)
+  simp only [h1, h2, h3, h4, Bool.false_or, Bool.false_eq_true, ite_false]
+  have hp05 : H <+: H5 := hp1'.trans (hp2.trans (hp3.trans (hp4.trans hp5)))
+  refine specR_callNIH (C := ctxH C H5) rmcY fCcv ccvParams [vv rmcQ, .const 0, .const 0, .const 0] (ccvBody C)
+    [cellA C q, boolW false, boolW false, boolW false] (by decide) rfl (by decide) hcc.ccv
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, rmcParams, ctxEnv], rfl, rfl, rfl, trivial⟩
+    (Decl.PostU (ctxH C H5)) (fun _ _ _ _ => True)
+    (fun (a : Unit) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
+      (ccv_full mode (ctxH C H5) (ctxOK_H hok H5) hcc.g hcc.pr hcc.pim ra hs (by ctx_tr hcc.k) (by ctx_tr hcc.ac) hcc.cl
+        (by ctx_tr hcc.lso) hcc.ndh hcc.ndg hcc.lbb (by ctx_tr hcc.cB) hcc.bvb hcc.hf (by ctx_tr hcc.cF) hcc.fvb hcc.atl
+        (by ctx_tr hcc.al) hcc.crff (by ctx_tr hcc.crf) hcc.ens C.fe rfl cv false false false q ol (get_prefix hn0 hp05)
+        (by show H5[q + 1]? = _; rw [get_prefix hwl hp05, hwlo]; rfl) (get_prefix hty hp05) (blkAt_mono hbl hp05) hlen ks
+        hkl hks s))
+    (fun _ w s6 H6 hp6 _ => ?_)
+  have hp6' : H5 <+: H6 := hp6
+  rw [reducedFormer_eq]
+  simp only [bind_assoc, pure_bind]
+  refine specR_callNIH (C := ctxH C H6) rmcTy fReducedTy rdfParams [vv rmcT, vv rmcN] (rdfBody C)
+    [Enc.idxW cv.type, BitVec.ofNat 64 n] (by decide) rfl (by decide) hc.rdf.self
+    ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, rmcParams, ctxEnv], trivial⟩
+    (PostK (ctxH C H6)) (fun a w _ _ => w = Enc.idxW a)
+    (fun (a : EIdx) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rdfParams _ rfl hlk)
+      (rdf_spec ra mode C hok hc.rdf hW cv.type n hn H6 (hp.trans (hp05.trans hp6')) s6))
+    (fun ty w s7 H7 hp7 hw7 => ?_)
+  subst hw7
+  have hp7' : H6 <+: H7 := hp7
+  have hok7 := ctxOK_H hok H7
+  have hk7 := kcodes_H hcc.k H7
+  refine specR_callCB (C := ctxH C H7) rmcB fD dParams
+    [.const (BitVec.ofNat 64 checkFuel), .const 0, vv rmcT, vv rmcTy]
+    (dE (ctxH C H7)) [BitVec.ofNat 64 checkFuel, BitVec.ofNat 64 0, Enc.idxW cv.type, Enc.idxW ty] (by decide) rfl
+    (by decide) hk7.ed
+    ⟨rfl, rfl, by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+    (Comp.defeqTop ra mode hok7 hk7 (allCodes_H hcc.ac H7) hs s7 0 (by decide) cv.type ty) (fun bq s8 H8 hp8 _ => ?_)
+  have hp8' : H7 <+: H8 := hp8
+  have hp08 : H <+: H8 := hp05.trans (hp6'.trans (hp7'.trans hp8'))
+  cases bq
+  · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+    (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [ite_true]
+  refine UD.specR_heapLoadI' (C := ctxH C H8) rmcL _ (q + 1) _ (get_prefix hwl hp08) (by decide)
+    (by simp +decide [sev, Env.get_cons, Env.get, rmcParams, ctxEnv]; exact cellA_add8 C q) ?_
+  refine specR_alloc3I (ctxOK_H hok H8) rmcZ (vv rmcNm) (vv rmcL) (vv rmcTy) (Enc.idxW cv.name) wl (Enc.idxW ty)
+    (by decide) (fun _ => by simp +decide [sev, Env.get_cons]) (fun _ => by simp +decide [sev, Env.get_cons])
+    (fun _ => by simp +decide [sev, Env.get_cons]) (fun H9 ws hp9 hws => ?_)
+  obtain ⟨g0, g1, g2⟩ := img3_get H9 ws (Enc.idxW cv.name) wl (Enc.idxW ty) hws
+  have hp9' := (hp9 : H8 <+: H9).trans (img3_prefix H9 ws (Enc.idxW cv.name) wl (Enc.idxW ty) hws)
+  refine specR_returnI _ (cellA C H9.length) (by simp [sev, Env.get_cons]; rfl) (fun tt htt => ?_)
+  exact ⟨_, H9.length, hp08.trans hp9', rfl, ⟨g0, ⟨wl, g1, ol, hwlo, eblk_mono hebl (hp08.trans hp9')⟩, g2⟩,
+    sr_of_eq htt.sr rfl rfl rfl rfl⟩
 
 end
 
