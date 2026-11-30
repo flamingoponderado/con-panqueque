@@ -53,6 +53,14 @@ Axioms: `propext`, `Classical.choice`, `Quot.sound`. The proof uses no
   (the stateful positivity walk, `T/Ind/GENERAL.md` §17), inductive members stored at a
   definition (`reduceMember` is proved but not wired), the `Nat` division-family pins (they
   need the theorem's pin list changed), and surrogate `\u` escapes.
+- **Prelude override with a differing stream copy.** con-leche's `preparePrelude` (`frontOf`)
+  puts the stream's own copy of a prelude declaration in the prelude's position whatever it
+  says; the port's override pass (`Prelude/OverPass.lean`) only drops identical copies and
+  hangs otherwise (fixtures `basis_eq_other_names`, `basis_quot_other_names`, … — main's exits
+  323/326/352).  Supporting it: write the stream record's pointer into the prelude slot of the
+  second registry instead of requiring `eqP`, and re-prove `OverW`/`DeclsRel` against
+  `frontOf`.  Exit 385 (4 fixtures: `natop_order`, `nat_size`, …) is the hoist pass
+  (`hoistNatOpGround` must be the identity in the port).
 
 ## Executable evidence (not proofs)
 
