@@ -7,6 +7,8 @@ open Flapjack Flapjack.Pancake.PanLang
 namespace ConPanqueque.Code
 
 def codeEntries (C : ConPanqueque.T.Ctx) : List (MlS × (List (MlS × ShapeHOL) × ProgHOL 64 × ShapeHOL)) := [
+  (ConPanqueque.T.fMemoGet, ([(ConPanqueque.T.pG, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.T.pLen, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.memoGetBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
+  (ConPanqueque.T.fMemoProbe, ([(ConPanqueque.T.pG, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.T.pLen, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.memoProbeBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.fMemoSet, ([(ConPanqueque.T.pG, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.T.pLen, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.T.pVal, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.memoSetBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.fMemoIns, ([(ConPanqueque.T.pG, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.T.pLen, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.T.pVal, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.memoInsBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Knot.fWC, (ConPanqueque.T.Knot.pmap ConPanqueque.T.Knot.wcParams, ConPanqueque.T.Knot.wcE, Flapjack.Pancake.PanLang.ShapeHOL.one)),
@@ -54,8 +56,6 @@ def codeEntries (C : ConPanqueque.T.Ctx) : List (MlS × (List (MlS × ShapeHOL) 
   (ConPanqueque.T.Big.fNbShr, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Big.nbParams, ConPanqueque.T.Big.nbShrBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.UD.fUnfold, (ConPanqueque.T.Knot.pmap [ConPanqueque.T.UD.uE], ConPanqueque.T.UD.ufBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.ILP.fInstLP, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.ILP.ilpParams, ConPanqueque.T.ILP.ilpBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
-  (ConPanqueque.T.fMemoGet, ([(ConPanqueque.T.pG, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.T.pLen, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.memoGetBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
-  (ConPanqueque.T.fMemoProbe, ([(ConPanqueque.T.pG, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.T.pLen, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.memoProbeBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.fInternApp, ([(ConPanqueque.V.lEf, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.V.lEa, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.internAppBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.fInternLam, ([(ConPanqueque.V.lEf, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.V.lEa, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.bin2Body ConPanqueque.V.lamDataE 14, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.fInternForallE, ([(ConPanqueque.V.lEf, Flapjack.Pancake.PanLang.ShapeHOL.one), (ConPanqueque.V.lEa, Flapjack.Pancake.PanLang.ShapeHOL.one)], ConPanqueque.T.bin2Body ConPanqueque.V.forDataE 15, Flapjack.Pancake.PanLang.ShapeHOL.one)),
@@ -591,6 +591,9 @@ def codeEntries (C : ConPanqueque.T.Ctx) : List (MlS × (List (MlS × ShapeHOL) 
   (ConPanqueque.T.Ind.fTrw, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Ind.trwParams, ConPanqueque.T.Ind.trwBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Ind.fTrg, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Ind.trgParams, ConPanqueque.T.Ind.trgBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Ind.fBai, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Ind.baiParams, ConPanqueque.T.Ind.baiBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
+  (ConPanqueque.T.Ind.fRan, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Ind.ranParams, ConPanqueque.T.Ind.ranBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
+  (ConPanqueque.T.Ind.fTra, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Ind.traParams, ConPanqueque.T.Ind.traBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
+  (ConPanqueque.T.Ind.fTrf, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Ind.trfParams, ConPanqueque.T.Ind.trfBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Ind.fTrk, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Ind.trkParams, ConPanqueque.T.Ind.trkBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Decl.fGcc, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Decl.gccParams, ConPanqueque.T.Decl.gccBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Ind.fCsr, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Ind.csrParams, ConPanqueque.T.Ind.csrBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),

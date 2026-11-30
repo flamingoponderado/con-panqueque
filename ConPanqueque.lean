@@ -638,6 +638,7 @@ import ConPanqueque.T.Ind.PiCount
 import ConPanqueque.T.Ind.EraseFVars
 import ConPanqueque.T.Ind.KindDecode
 import ConPanqueque.T.Ind.MotiveSlot
+import ConPanqueque.T.Ind.RecAux
 import ConPanqueque.T.Ind.RecPinsAll
 import ConPanqueque.T.Ind.FormerTys
 import ConPanqueque.T.Ind.ClassFormerOut
