@@ -1131,3 +1131,15 @@ Item 4 plan (install): `rin` computes the fire with `fx` (`recFire`, params `[tg
 .ok (f, sb) → FireDen f sb.store` (as `br_spec`'s `hRD`, discharged in `IndRun` by `recFires_den`) plus the level
 count bound from the heap record.  `ria`/`cbkInst` are restated over `blockRecs p rcs >>= pushAll` (per-element
 bind; pushes are pure), `CheckBlockK` drops `blockRecs_plain`.
+
+Progress (cf71f2b, f6b26ec, 3192c3c): items 4 and 5 done — install at `recFire` fires (`rin` calls `fx`,
+`specR_idxInsIF`, `ria`/`cbkInst` over `blockRecs`, `CBKRun.fires` via `recFires_den`, `cbk` takes `hpa`);
+`ctb` takes the nested bit (`CBKRun.crt`/`crt_discharge` at any bit); `kf*` decide flatness, `rtk` decides "some
+target ≥ k", `cbk` passes `!flat || outer` = `blockNestedBit`; `ccm` checks bounds (`cfb`: constructor fields
+< 2^56) instead of membership.  Binary (851 table entries): 186 accepted (unchanged); the 116 nested fixtures now
+die in `targetRecPinsAll` (step 9).
+
+Step 9 plan: `trk` hangs unless records = members and every target < k (`trl`).  Generalize to the twin: `own`
+= records with `tgt < k` against `T_m.rec` (as now, over `own`), `aux` = the rest against `n₀.rec_{i+1}`
+(`i < |aux|`, needs a decimal `Nat.repr` procedure to build the string `rec_<i+1>` and intern it), both as sets
+(`bai` both ways + counts), all names distinct (`ndg`), level parameters/reserved names over every record.
