@@ -619,4 +619,185 @@ theorem nfm_spec (C : Ctx) (hok : CtxOK C) (hc : NFMCodes C) (c : NIdx) (H : Lis
 
 end
 
+
+/-! ## `nestGrowGroup` -/
+
+def nggM := ofString "ngg_m"
+def nggI := ofString "ngg_i"
+def nggN := ofString "ngg_n"
+def nggMs := ofString "ngg_ms"
+def nggNp := ofString "ngg_np"
+def nggHi := ofString "ngg_hi"
+def nggSrt := ofString "ngg_srt"
+def nggUs := ofString "ngg_us"
+def nggDs := ofString "ngg_ds"
+def nggDn := ofString "ngg_dn"
+def nggGn := ofString "ngg_gn"
+def nggGt := ofString "ngg_gt"
+def nggC := ofString "ngg_c"
+def nggT := ofString "ngg_t"
+def nggTy := ofString "ngg_ty"
+def nggGn2 := ofString "ngg_gn2"
+def nggGt2 := ofString "ngg_gt2"
+def nggR := ofString "ngg_r"
+def nggZ := ofString "ngg_z"
+def fNestGrowGroup := ofString "nestGrowGroup"
+
+def nggParams : List MlS := [nggM, nggI, nggN, nggMs, nggNp, nggHi, nggSrt, nggUs, nggDs, nggDn, nggGn, nggGt]
+def nggLocals : List MlS := [nggC, nggT, nggTy, nggGn2, nggGt2, nggR, nggZ]
+
+def nggBody (C : Ctx) : ProgHOL 64 := prologue nggLocals
+  (.ite (.cmp .lower (vv nggI) (vv nggN))
+    (.seq (.assign .local nggC (.load .one (.op .add [vv nggM, .op .add [.panop .mul [vv nggI, .const 8], .const 8]])))
+    (.seq (.call (some (some (.local, nggT), none)) fNestInstType
+        [vv nggC, vv nggUs, vv nggDs, vv nggDn, vv nggMs, vv nggNp, vv nggHi, vv nggSrt])
+    (.seq (.assign .local nggTy (.load .one (.op .add [vv nggT, .const 8])))
+    (.seq (.call (some (some (.local, nggGn2), none)) ExPre.fAppend [vv nggGn, vv nggC])
+    (.seq (.call (some (some (.local, nggGt2), none)) ExPre.fAppend [vv nggGt, vv nggTy])
+    (.seq (.call (some (some (.local, nggR), none)) fNestGrowGroup
+        [vv nggM, .op .add [vv nggI, .const 1], vv nggN, vv nggMs, vv nggNp, vv nggHi, vv nggSrt, vv nggUs, vv nggDs,
+          vv nggDn, vv nggGn2, vv nggGt2])
+      (.return (vv nggR))))))))
+    (alloc2 C nggZ (vv nggGn) (vv nggGt) (.return (vv nggZ))))
+
+/-- The code `nestGrowGroup` runs. -/
+structure NGGCodes (C : Ctx) : Prop where
+  self : C.code.lookup fNestGrowGroup = some (nggParams.map (fun p => (p, ShapeHOL.one)), nggBody C, .one)
+  nit : NITCodes C
+  app : C.code.lookup ExPre.fAppend = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.appBody C, .one)
+
+section
+variable {σ : Type}
+
+theorem ngg_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ nggLocals → (ctxEnv C ++ nggParams.zip vals).get x = none :=
+  Knot.params_none C nggLocals nggParams vals (by decide) (by decide)
+
+/-- A group as a pair `[names block, types block]`. -/
+def PostGrp (C : Ctx) (g : List (NIdx × EIdx)) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ H' o on ot, C.H <+: H' ∧ w = cellA C o ∧ H'[o]? = some (cellA C on) ∧ H'[o + 1]? = some (cellA C ot) ∧
+    BlkAt H' on (g.map (fun p => Enc.idxW p.1)) ∧ BlkAt H' ot (g.map (fun p => Enc.idxW p.2)) ∧ SR (ctxH C H') s' st
+
+theorem postGrp_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
+    PostGrp C a w s' st → PostGrp C a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨H', o, on, ot, hp, hw, h1, h2, h3, h4, hs⟩ => ⟨H', o, on, ot, hp, hw, h1, h2, h3, h4, sr_of_eq hs rfl rfl rfl rfl⟩
+
+set_option maxHeartbeats 16000000 in
+/-- **`nestGrowGroup`** from mate `i`. -/
+theorem ngg_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+    (hc : NGGCodes C)
+    (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
+      denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
+      SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
+        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+    (ctx : NestCtx) (ms : List MemberShape) (om : Nat) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
+    (hml : ms.length < 2 ^ 59) (hnames : ctx.names = ms.map (·.cvT.name)) (hnp : ctx.nP < 2 ^ 63) (hi : Nat)
+    (hhi : hi < 2 ^ 63) (lsrt : ConLeche.Level) (hSd : denoteL C.St.ls ctx.sort = some lsrt)
+    (us : LsIdx) (ds : List EIdx) (mates : List NIdx) (pm od : Nat) (H0 : List (BitVec 64)) (hp0 : C.H <+: H0)
+    (hMt : BlkAt H0 pm (mates.map Enc.idxW)) (hds : BlkAt H0 od (ds.map Enc.idxW)) :
+    ∀ f i (H : List (BitVec 64)) (s : AState) (grp : List (NIdx × EIdx)) (gn gt : Nat), mates.length - i = f →
+      i ≤ mates.length → H0 <+: H → BlkAt H gn (grp.map (fun p => Enc.idxW p.1)) →
+      BlkAt H gt (grp.map (fun p => Enc.idxW p.2)) →
+      SpecR (σ := σ) (Pre (ctxH C H) s (nggParams.zip [cellA C pm, BitVec.ofNat 64 i, BitVec.ofNat 64 mates.length,
+        cellA C om, BitVec.ofNat 64 ctx.nP, BitVec.ofNat 64 hi, Enc.idxW ctx.sort, Enc.idxW us, cellA C od,
+        BitVec.ofNat 64 ds.length, cellA C gn, cellA C gt])) (nggBody C) s
+        (nestGrowGroup mode C.fe ctx hi us ds (mates.drop i) grp) (PostGrp (ctxH C H)) := by
+  intro f
+  induction f with
+  | zero =>
+    intro i H s grp gn gt hf hil h0 hGn hGt
+    have hin : i = mates.length := by omega
+    subst hin
+    refine specR_prologue (postGrp_locals _) (ngg_none _ _) ?_
+    have hml' := blkAt_len_le (blkAt_mono hMt h0)
+    simp only [List.length_map] at hml'
+    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
+    have hHN' : H.length ≤ C.HN := hHN
+    have hlay := hok.heapLay
+    have hlw := nd_lt_iff mates.length mates.length (by omega) (by omega)
+    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, nggParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    rw [List.drop_length, nestGrowGroup]
+    refine specR_alloc2I (ctxOK_H hok H) nggZ (vv nggGn) (vv nggGt) (cellA C gn) (cellA C gt) (by decide)
+      (fun _ => by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv])
+      (fun _ => by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv]) (fun H2 ws hp2 hws => ?_)
+    obtain ⟨g0, g1⟩ := img2_get H2 ws (cellA C gn) (cellA C gt) hws
+    have hp2' := (hp2 : H <+: H2).trans (img2_prefix H2 ws (cellA C gn) (cellA C gt) hws)
+    exact specR_returnI _ _ (by simp +decide [sev, Env.get_cons] <;> rfl) (fun t ht => ⟨_, H2.length, gn, gt, hp2', rfl,
+      g0, g1, blkAt_mono hGn hp2', blkAt_mono hGt hp2', sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  | succ f ih =>
+    intro i H s grp gn gt hf hil h0 hGn hGt
+    have hin : i < mates.length := by omega
+    refine specR_prologue (postGrp_locals _) (ngg_none _ _) ?_
+    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
+    have hHN' : H.length ≤ C.HN := hHN
+    have hlay := hok.heapLay
+    have hml' := blkAt_len_le (blkAt_mono hMt h0)
+    simp only [List.length_map] at hml'
+    have hlw := nd_lt_iff i mates.length (by omega) (by omega)
+    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, nggParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    rw [List.drop_eq_getElem_cons hin, nestGrowGroup]
+    have hx := (blkAt_mono hMt h0).2 i (by simp; omega)
+    simp only [List.getElem_map] at hx
+    refine UD.specR_heapLoadI' (C := ctxH C H) nggC _ (pm + 1 + i) _ hx (by decide)
+      (by simp +decide [sev, Env.get, nggParams, ctxEnv]; exact cellA_mulIdx C pm i (by omega)) ?_
+    refine specR_callNIH (C := ctxH C H) nggT fNestInstType nitParams
+      [vv nggC, vv nggUs, vv nggDs, vv nggDn, vv nggMs, vv nggNp, vv nggHi, vv nggSrt] (nitBody C)
+      [Enc.idxW mates[i], Enc.idxW us, cellA C od, BitVec.ofNat 64 ds.length, cellA C om, BitVec.ofNat 64 ctx.nP,
+        BitVec.ofNat 64 hi, Enc.idxW ctx.sort] (by decide) rfl (by decide) hc.nit.self
+      ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        trivial⟩
+      (PostNIT (ctxH C H)) (fun a w _ H' => ∃ o, w = cellA C o ∧ H'[o + 1]? = some (Enc.idxW a.2))
+      (fun a w s' st ⟨H', o, hp', hw, _, h2, hsr⟩ => ⟨H', hp', ⟨o, hw, h2⟩, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nitParams _ rfl hlk)
+        (nit_spec mode ra C hok hc.nit heqS ctx ms om hM hml hnames hnp hi hhi lsrt hSd ⟨mates[i], us, ds⟩ od H
+          (hp0.trans h0) (blkAt_mono hds h0) s))
+      (fun a w s1 H1 hp1 ⟨o1, hw1, ha1⟩ => ?_)
+    subst hw1
+    have hp1' : H <+: H1 := hp1
+    obtain ⟨nI, cty⟩ := a
+    simp only at ha1 ⊢
+    refine UD.specR_heapLoadI' (C := ctxH C H1) nggTy _ (o1 + 1) _ ha1 (by decide)
+      (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C o1) ?_
+    refine specR_appendI hok hc.app H1 nggGn2 (vv nggGn) (vv nggC) (grp.map (fun p => Enc.idxW p.1)) (Enc.idxW mates[i]) gn
+      (blkAt_mono hGn hp1') (by decide) (by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv])
+      (by simp +decide [sev, Env.get_cons]) (fun H2 gn2 hp2 hb2 => ?_)
+    refine specR_appendI hok hc.app H2 nggGt2 (vv nggGt) (vv nggTy) (grp.map (fun p => Enc.idxW p.2)) (Enc.idxW cty) gt
+      (blkAt_mono hGt (hp1'.trans hp2)) (by decide) (by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv])
+      (by simp +decide [sev, Env.get_cons]) (fun H3 gt2 hp3 hb3 => ?_)
+    have hb2' : BlkAt H3 gn2 ((grp ++ [(mates[i], cty)]).map (fun p => Enc.idxW p.1)) := by
+      simpa using blkAt_mono hb2 hp3
+    have hb3' : BlkAt H3 gt2 ((grp ++ [(mates[i], cty)]).map (fun p => Enc.idxW p.2)) := by simpa using hb3
+    refine specR_congr (m' := nestGrowGroup mode C.fe ctx hi us ds (mates.drop (i + 1)) (grp ++ [(mates[i], cty)]) >>=
+      fun r => pure r) (by simp) ?_
+    refine specR_callNIH (C := ctxH C H3) nggR fNestGrowGroup nggParams
+      [vv nggM, .op .add [vv nggI, .const 1], vv nggN, vv nggMs, vv nggNp, vv nggHi, vv nggSrt, vv nggUs, vv nggDs,
+        vv nggDn, vv nggGn2, vv nggGt2] (nggBody C)
+      [cellA C pm, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 mates.length, cellA C om, BitVec.ofNat 64 ctx.nP,
+        BitVec.ofNat 64 hi, Enc.idxW ctx.sort, Enc.idxW us, cellA C od, BitVec.ofNat 64 ds.length, cellA C gn2, cellA C gt2]
+      (by decide) rfl (by decide) hc.self
+      ⟨by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, nggParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
+      (PostGrp (ctxH C H3)) (fun g w _ H' => ∃ o on ot, w = cellA C o ∧ H'[o]? = some (cellA C on) ∧
+        H'[o + 1]? = some (cellA C ot) ∧ BlkAt H' on (g.map (fun p => Enc.idxW p.1)) ∧
+        BlkAt H' ot (g.map (fun p => Enc.idxW p.2)))
+      (fun g w s' st ⟨H', o, on, ot, hp', hw, h1, h2, h3, h4, hsr⟩ => ⟨H', hp', ⟨o, on, ot, hw, h1, h2, h3, h4⟩, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nggParams _ rfl hlk)
+        (ih (i + 1) H3 s1 _ gn2 gt2 (by omega) (by omega) ((h0.trans hp1').trans (hp2.trans hp3)) hb2' hb3'))
+      (fun g w s4 H4 hp4 ⟨o4, on4, ot4, hw4, h1, h2, h3, h4⟩ => ?_)
+    subst hw4
+    exact specR_returnI _ _ (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨H4, o4, on4, ot4,
+      ((hp1'.trans hp2).trans hp3).trans hp4, rfl, h1, h2, h3, h4, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+end
+
 end ConPanqueque.T.Ind
