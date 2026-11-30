@@ -371,18 +371,15 @@ def namLocals : List MlS := [namL, namC, namOc, namOt, namLa, namAcc2, namR]
 
 def rcvCs := ofString "rcv_cs"
 def rcvI := ofString "rcv_i"
-def rcvAcc := ofString "rcv_acc"
 def rcvL := ofString "rcv_l"
 def rcvRc := ofString "rcv_rc"
 def rcvCv := ofString "rcv_cv"
 def rcvNf := ofString "rcv_nf"
-def rcvLa := ofString "rcv_la"
-def rcvAcc1 := ofString "rcv_acc1"
-def rcvAcc2 := ofString "rcv_acc2"
+def rcvRest := ofString "rcv_rest"
 def rcvR := ofString "rcv_r"
 def fRcv := ofString "recsToCtors"
-def rcvParams : List MlS := [rcvCs, rcvI, rcvAcc]
-def rcvLocals : List MlS := [rcvL, rcvRc, rcvCv, rcvNf, rcvLa, rcvAcc1, rcvAcc2, rcvR]
+def rcvParams : List MlS := [rcvCs, rcvI]
+def rcvLocals : List MlS := [rcvL, rcvRc, rcvCv, rcvNf, rcvRest, rcvR]
 /-- Element `i` of the block at `b`. -/
 def elemE (b i : MlS) : ExpHOL 64 := .load .one (.op .add [.op .add [vv b, .const 8], .shift .lsl (vv i) (.const 3)])
 
@@ -438,18 +435,17 @@ def namBody (C : Ctx) : ProgHOL 64 := prologue namLocals
       (.return (vv namR)))))))
     (.return (vv namAcc))))
 
-/-- Constructor records `[cv, nF]` (pointed to) flattened into a constructor pair block. -/
-def rcvBody : ProgHOL 64 := prologue rcvLocals
+/-- Constructor records `[cv, nF]` (pointed to) from entry `i`, as a constructor pair block (fresh). -/
+def rcvBody (C : Ctx) : ProgHOL 64 := prologue rcvLocals
   (.seq (.assign .local rcvL (.load .one (vv rcvCs)))
   (.ite (.cmp .lower (vv rcvI) (vv rcvL))
+    (.seq (.call (some (some (.local, rcvRest), none)) fRcv [vv rcvCs, .op .add [vv rcvI, .const 1]])
     (.seq (.assign .local rcvRc (elemE rcvCs rcvI))
     (.seq (.assign .local rcvCv (.load .one (vv rcvRc)))
     (.seq (.assign .local rcvNf (.load .one (.op .add [vv rcvRc, .const 8])))
-    (.seq (.call (some (some (.local, rcvAcc1), none)) ExPre.fAppend [vv rcvAcc, vv rcvCv])
-    (.seq (.call (some (some (.local, rcvAcc2), none)) ExPre.fAppend [vv rcvAcc1, vv rcvNf])
-    (.seq (.call (some (some (.local, rcvR), none)) fRcv [vv rcvCs, .op .add [vv rcvI, .const 1], vv rcvAcc2])
-      (.return (vv rcvR))))))))
-    (.return (vv rcvAcc))))
+    (.seq (.call (some (some (.local, rcvR), none)) fPrependPair [vv rcvCv, vv rcvNf, vv rcvRest])
+      (.return (vv rcvR)))))))
+    (alloc1 C rcvR (.const 0) (.return (vv rcvR)))))
 
 /-! ## The mutual group -/
 
@@ -648,8 +644,7 @@ def nfrBody (C : Ctx) : ProgHOL 64 := prologue nfrLocals
   (.seq (.call (some (some (.local, nfrPg2), none)) fCat [vv nfrWp, vv nfrFr, .const 0])
   (alloc1 C nfrC0 (.const 0)
   (.seq (.call (some (some (.local, nfrCr), none)) fNestGroupCtors [vv nfrGn, .const 0, vv nfrLg, vv nfrNpc, vv nfrC0])
-  (alloc1 C nfrM0 (.const 0)
-  (.seq (.call (some (some (.local, nfrCs), none)) fRcv [vv nfrCr, .const 0, vv nfrM0])
+  (.seq (.call (some (some (.local, nfrCs), none)) fRcv [vv nfrCr, .const 0])
   (alloc1 C nfrH0 (.const 0)
   (.seq (.call (some (some (.local, nfrHs), none)) fHlf [vv nfrGt, .const 0, vv nfrH0, vv nfrHi])
   (.seq (.assign .local nfrLh (.load .one (vv nfrHs)))
@@ -663,7 +658,7 @@ def nfrBody (C : Ctx) : ProgHOL 64 := prologue nfrLocals
       ([vv nfrCs, .const 0, vv nfrNs, vv nfrO0, vv nfrHi2, vv nfrUs, vv nfrDs, vv nfrDh, vv nfrDl, vv nfrNmb,
         vv nfrPg2, vv nfrFu, .const 0] ++ cxArgs nfrMs nfrNp nfrLv nfrPp nfrSrt))
   (.seq (.assign .local nfrNs2 (.load .one (.op .add [vv nfrR, .const 8])))
-    (.return (vv nfrNs2)))))))))))))))))))))))))
+    (.return (vv nfrNs2))))))))))))))))))))))))
 
 /-- The tail of one constructor's walk: the result head and indices, the record, the outputs, the next. -/
 def ncgTail (C : Ctx) : ProgHOL 64 :=
@@ -761,7 +756,8 @@ structure NFRCodes (C : Ctx) : Prop where
   fro : C.code.lookup fFro = some (froParams.map (fun p => (p, ShapeHOL.one)), froBody C, .one)
   hlf : C.code.lookup fHlf = some (hlfParams.map (fun p => (p, ShapeHOL.one)), hlfBody, .one)
   nam : C.code.lookup fNam = some (namParams.map (fun p => (p, ShapeHOL.one)), namBody C, .one)
-  rcv : C.code.lookup fRcv = some (rcvParams.map (fun p => (p, ShapeHOL.one)), rcvBody, .one)
+  rcv : C.code.lookup fRcv = some (rcvParams.map (fun p => (p, ShapeHOL.one)), rcvBody C, .one)
+  ppr : C.code.lookup fPrependPair = some (pprParams.map (fun p => (p, ShapeHOL.one)), pprBody C, .one)
   -- the walk
   nt : NTCodes C
   w : C.code.lookup fW = some (pmap kParams, whnfE C fWB, .one)
