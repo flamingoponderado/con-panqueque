@@ -1236,3 +1236,12 @@ the prelude's parses the buffer is scratch (the override pass later uses `j0 + 4
 Done so far: pin records are opaques (157bb60; the front end takes axioms only at pinned names); C driver
 `ffireadpins` (pancake/ffi_checker.c).  The debug driver (scratchpad/cake3/ffi_dbg.c) needs the same function once
 the program calls it.
+* **Correction:** the pin read cannot sit inside `restP3`: `SpecR`'s twin is fixed before the run, and the twin
+  must parse the pin bytes.  So read the pins at top level, right after the stream read (`core_verdict3`, which
+  already does `read_step` before `rest_spec3`), into the TOP `LwP = 2^18` words of the input buffer (2 MB; the
+  pin text is 1.4 MB): the stream read's length becomes `8 * (Lw - LwP)` (its buffer `[j0, j0 + Lw - LwP)`; the
+  prelude stores at `j0 + 1 …` and the override pass's second registry at `j0 + 4096 … j0 + 4097 + capD` stay below
+  `j0 + Lw - LwP`), the pin read writes `[j0 + Lw - LwP, j0 + Lw)` (`read_step` is stated over `kRA`/`kRL`:
+  reassign them around the second call, or generalise it to two fresh locals).  `rest_spec3` then takes both byte
+  lists and `twin3 s b bP` parses `bP` (after the prelude, `parseP2` from `bufJ = j0 + Lw - LwP + 1`) before the
+  override pass; `F = j0 + Lw` is unchanged.
