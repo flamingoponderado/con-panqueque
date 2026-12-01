@@ -1203,3 +1203,27 @@ pass, decodes the new records into in-heap pin-set records (`decodePinsI`'s port
 the fold never sees them — `twin3` gains `feedAll … pinBytes` and `decodePinsI`, `Post3`/`main_pipeline_prelude`
 the pin read and `∃ pins, decodePins rP.decls.toList = some pins ∧ PureRun pins …`; (b) `checkDivModPin` reading
 those records (a pointer to them in the fold's context).
+
+### Nat pins step (a): concrete design (Rest3/Main4)
+
+Layout facts: the input buffer is `[j0, j0 + Lw)` and the heap frontier is `F = j0 + Lw`, so after the stream's and
+the prelude's parses the buffer is scratch (the override pass later uses `j0 + 4096 …` for its second registry).
+`preludeP` becomes
+    kNQ := |registry|; preStoreP (capP (parseP2 (kNP := |registry|; readPinsP (capP (parseP2
+      (decodePinsP (resetRegP (overP (hoistP foldCallP))))))))
+* `readPinsP`: `extCall fReadPins` into `[j0, j0 + Lw)` (the stream read's `read_step` is generic in the FFI name),
+  the length guard, `kBA`/`kBN` as `restP3` sets them; `BufOK` of the pin bytes as `rest_spec3` gets it from
+  `writeH`.
+* the second `parseP2` appends the pin records (twin: `feedAll (stPre s0 st2.decls) pinBytes`, `feedAll_withPre`).
+* `decodePinsP`: walks registry entries `[kNP, |registry|)`, compares each record's name handle with the handles of
+  `tc`/`pin`/`proof`/`tpin` (interned once with `strStepP`; hash-consing makes handle equality name equality,
+  `declares_denote`), checks a `tc` type is a `strVal` node, and builds the pin-set records in the heap
+  (`PinSetRep`: the sixteen term words, the eight proof blocks, the eight type-pin blocks; the toolchain string
+  is not represented) — hang wherever `decodePinsI` is `none`.  Twin: `decodePinsI s3.store (st3.decls.drop
+  st2.size) = some ips` (plus the role interns, which are hits).
+* `resetRegP`: the registry count back to `kNP` (`DeclsRel` of the prefix: a `declsRel_take` lemma).
+* `foldCall_spec ips …` with `PinsDenote s3.store ips pinsP` from `decodePinsI_denote`; `seq_bridge'` at `ips`.
+* `Post3`/`Verdict3`: the pin read event, `∃ rPin, parseBytes pinBytes = .ok rPin ∧ ∃ pins, decodePins
+  rPin.decls.toList = some pins ∧ PureRun pins …`; `main_pipeline_prelude` likewise.
+* C driver: `ffireadpins` reads the file named by `$CONPANQUEQUE_PINS` (default `pins/pins.ndjson`) with the
+  same length-header convention; `scratchpad/lit/run.sh` sets it.
