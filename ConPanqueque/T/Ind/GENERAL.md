@@ -1193,3 +1193,13 @@ separate registry (never folded); then `internPinSets` builds the in-store pin s
 gains the second read event and concludes `∃ rP, parseChunks [pinBytes] = .ok rP ∧ ∃ pins, decodePins
 rP.decls.toList = some pins ∧ … PureRun pins …`.  The C driver (`pancake/` FFI) concatenates or sequences the two
 inputs; `make -C pancake checker` and `scratchpad/lit/run.sh` pass the pin file.
+
+Nat pins progress (99feb96): `Prelude/PinsI.lean` `decodePinsI st ds` (the parsed records' handles as con-ron
+`INatOpPinSet`s) and `decodePinsI_denote` (records denoting `dsP` ⇒ `PinsDenote st ips (decodePins dsP)`), proved.
+Finding: `fold_spec`/`step_spec` are already generic in the twin's `pins : List INatOpPinSet` (the port never reads
+them; it hangs at the division family), so step 4 (threading) is free at the twin level.  Remaining: (a) the program
+reads the pin file (second FFI read into the input buffer after the prelude's parse), parses it with a `parseP2`-style
+pass, decodes the new records into in-heap pin-set records (`decodePinsI`'s port), and resets the registry count so
+the fold never sees them — `twin3` gains `feedAll … pinBytes` and `decodePinsI`, `Post3`/`main_pipeline_prelude`
+the pin read and `∃ pins, decodePins rP.decls.toList = some pins ∧ PureRun pins …`; (b) `checkDivModPin` reading
+those records (a pointer to them in the fold's context).
