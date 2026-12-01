@@ -1161,3 +1161,23 @@ reads class `i`'s table from it (`tbls`, per-class `hnfs`), `ga` instantiates `c
 Binary 283/329.  Remaining expected-accept rejects: reduceMembers 14, checkDefn 11 (Nat div pins: user
 decision), prelude override with renamed copies (main 352/326/323, 6; needs frontOf-style move semantics in
 OverPass + bridge), hoist (main 385, 4), classRecNames 3, internApp 3, misc 6.
+
+## Nat operation pins, con-ron's way (USER DECISION 2026-12-01)
+
+The theorem stops fixing `pins = []`: like con-ron's `Capstone` (`hpins : decode text = ok pins`, con-leche's
+theorems hold at every pin list), `main_pipeline_prelude` will conclude
+`∃ pins, decodePins pinText = some pins ∧ PureRun pins (preparePrelude pre r.decls) Env.empty E`.  Nothing proves the
+embedded data equals con-leche's `natOpPinSets`.  Plan:
+1. **Pin text.**  An offline script turns con-leche's four JSON dumps (`deps/con-leche/pins/*.json`, ~650 KB each,
+   newest first) into a text the existing scanner reads: the pin expressions as export lines (`in`/`ie`/`il` …),
+   then one record line per pin set (toolchain string, the eight value pins, the proof lists, the type pins).
+   `decodePins` (Lean) = `parseChunks` of the text + the record layer; the program parses it at startup through
+   the proved front end, after the prelude (`Prelude/Text.lean` shows how a large text is embedded).
+2. **Interning** (`internPinSets`, con-ron `Checker.lean:149`): the records into `INatOpPinSet`s in the store.
+3. **The gate**: port `checkDivModPin` and its parts (con-ron `Arena/DeclCheck.lean` ~180–745: `divModPinGuard`,
+   `groundGuards`, `typePinsGuard`, `divModCertsGuard`, `checkDivModCerts` with `substConstAll`/`substConst0`,
+   `checkTypePins`, `checkDivModPinValue`, the variant loop) into `T/Decl/NatPin` in place of the hang at pins
+   21–28.
+4. **Threading**: the fold's pin list from the startup records instead of `[]` (`PureRun`, `checkDecl` pins
+   argument through `fold_spec`/`step_spec`/`Main4`).
+5. Restate `main_pipeline_prelude` (and `_P`, `_D`).
