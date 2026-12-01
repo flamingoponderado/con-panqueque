@@ -11,8 +11,8 @@ result equals con-leche's `natOpPinSets`: con-leche's theorems hold at every pin
 The records are axioms whose single-component name gives the role: `tc` (the toolchain, a string
 literal type) starts a pin set; `pin` starts the next operation (in `NatOpPinSet`'s field order
 `div, mod, gcd, land, lor, xor, shiftLeft, shiftRight`) with its pinned value as the type; `proof`
-adds a certificate proof to the current operation; `tpin` adds a type pin `(n, ty)` given as the
-type `app (const n []) ty`. -/
+adds a certificate proof to the current operation; `tpin` adds a type pin `(n, ty)`: the type `ty`,
+the single level parameter `n`. -/
 
 namespace ConPanqueque.Prelude
 
@@ -29,10 +29,10 @@ structure PinAcc where
   toolchain : String
   ops : List PinOp := []
 
-/-- The role of a record: its name's single string component. -/
-def pinRole (d : Declaration) : Option (String × Expr) :=
+/-- The role of a record (its name's single string component), its level parameters and its type. -/
+def pinRole (d : Declaration) : Option (String × List Name × Expr) :=
   match d with
-  | .axiomDecl ⟨.str .anonymous r, [], ty⟩ => some (r, ty)
+  | .axiomDecl ⟨.str .anonymous r, lps, ty⟩ => some (r, lps, ty)
   | _ => none
 
 /-- A finished set: exactly eight operations, in field order. -/
@@ -64,16 +64,16 @@ def decodePinsGo (done : List NatOpPinSet) (cur : Option PinAcc) : List Declarat
     | some a => a.finish.map (done ++ [·])
   | d :: ds =>
     match pinRole d with
-    | some ("tc", .lit (.strVal s)) =>
+    | some ("tc", [], .lit (.strVal s)) =>
       match cur with
       | none => decodePinsGo done (some { toolchain := s }) ds
       | some a => a.finish.bind fun ps => decodePinsGo (done ++ [ps]) (some { toolchain := s }) ds
-    | some ("pin", ty) =>
+    | some ("pin", [], ty) =>
       cur.bind fun a => decodePinsGo done (some { a with ops := a.ops ++ [{ pin := ty }] }) ds
-    | some ("proof", ty) =>
+    | some ("proof", [], ty) =>
       (cur.bind fun a => a.mapLast fun o => { o with proofs := o.proofs ++ [ty] }).bind
         fun a => decodePinsGo done (some a) ds
-    | some ("tpin", .app (.const n []) ty) =>
+    | some ("tpin", [n], ty) =>
       (cur.bind fun a => a.mapLast fun o => { o with typePins := o.typePins ++ [(n, ty)] }).bind
         fun a => decodePinsGo done (some a) ds
     | _ => none

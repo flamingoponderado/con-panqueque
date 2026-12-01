@@ -12,7 +12,7 @@ names mark their role:
     tc     type = the toolchain as a string literal
     pin    type = the operation's pinned value              (one per operation)
     proof  type = one certificate proof                      (the operation's, in order)
-    tpin   type = app (const n []) ty: a type pin (n, ty)    (the operation's, in order)
+    tpin   type = ty, level parameters [n]: a type pin (n, ty) (the operation's, in order)
 The operations come in `NatOpPinSet`'s field order: div, mod, gcd, land, lor, xor, shiftLeft,
 shiftRight.  Run from the repository root:
     python3 scripts/gen_pins_text.py
@@ -154,22 +154,20 @@ for path in DUMPS:
     ops = {o['op']: o for o in d['ops']}
     assert sorted(ops) == sorted(OPS), list(ops)
     tc = ex(('lst', d['toolchain']), {"strVal": d['toolchain']})
-    records.append(('tc', tc))
+    records.append(('tc', tc, None))
     for op in OPS:
         o = ops[op]
-        records.append(('pin', blob(o['pin'])))
+        records.append(('pin', blob(o['pin']), None))
         for p in o['proofs']:
-            records.append(('proof', blob(p)))
+            records.append(('proof', blob(p), None))
         for tp in o['typePins']:
             ty = blob(tp['type'])
-            n = name_of_string(tp['name'])
-            c = ex(('c', n, ()), {"const": {"name": n, "us": []}})
-            records.append(('tpin', ex(('a', c, ty), {"app": {"arg": ty, "fn": c}})))
+            records.append(('tpin', ty, name_of_string(tp['name'])))
 
 role = {r: name_str(0, r) for r in ['tc', 'pin', 'proof', 'tpin']}
-for r, t in records:
-    lines.append(json.dumps({"axiom": {"isUnsafe": False, "levelParams": [], "name": role[r], "type": t}},
-                            separators=(',', ':')))
+for r, t, lp in records:
+    lines.append(json.dumps({"axiom": {"isUnsafe": False, "levelParams": [] if lp is None else [lp],
+                                       "name": role[r], "type": t}}, separators=(',', ':')))
 
 open(OUT, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print(len(lines), 'lines,', len(records), 'records,', sum(len(l.encode()) + 1 for l in lines), 'bytes')
