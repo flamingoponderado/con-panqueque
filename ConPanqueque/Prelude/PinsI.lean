@@ -27,7 +27,7 @@ structure PinAccI where
 /-- A parsed record's role (its name's single component, read through the store), its level
 parameters and its type. -/
 def pinRoleI (st : EStore) : IDeclaration → Option (String × List NIdx × EIdx)
-  | .axiomDecl cv =>
+  | .opaqueDecl cv _ =>
     match denoteN st.ns cv.name with
     | some (.str .anonymous r) => some (r, cv.levelParams, cv.type)
     | _ => none
@@ -178,20 +178,24 @@ theorem pinRole_rel (st : EStore) (d : IDeclaration) (d' : Declaration) (hd : Fr
     ∃ lps' ty', pinRole d' = some (r, lps', ty') ∧ Frontend.denoteNList st.ns lps = some lps' ∧
       denoteE st ty = some ty' := by
   cases d with
-  | axiomDecl cv =>
+  | opaqueDecl cv v =>
     simp only [pinRoleI] at h
     split at h
     · rename_i r0 hn
       simp only [Option.some.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, rfl, rfl⟩ := h
-      simp only [Frontend.denoteDecl, Frontend.denoteCV, Option.map_eq_some_iff] at hd
-      obtain ⟨cv', hcv, rfl⟩ := hd
-      split at hcv
-      · rename_i n lps' ty' h1 h2 h3
-        simp only [Option.some.injEq] at hcv; subst hcv
-        rw [hn] at h1; cases h1
-        exact ⟨lps', ty', rfl, h2, h3⟩
-      · cases hcv
+      simp only [Frontend.denoteDecl] at hd
+      split at hd
+      · rename_i cv' x hcv hx
+        simp only [Option.some.injEq] at hd; subst hd
+        simp only [Frontend.denoteCV] at hcv
+        split at hcv
+        · rename_i n lps' ty' h1 h2 h3
+          simp only [Option.some.injEq] at hcv; subst hcv
+          rw [hn] at h1; cases h1
+          exact ⟨lps', ty', rfl, h2, h3⟩
+        · cases hcv
+      · cases hd
     · cases h
   | _ => simp [pinRoleI] at h
 

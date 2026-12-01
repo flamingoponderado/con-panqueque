@@ -166,8 +166,9 @@ for path in DUMPS:
 
 role = {r: name_str(0, r) for r in ['tc', 'pin', 'proof', 'tpin']}
 for r, t, lp in records:
-    lines.append(json.dumps({"axiom": {"isUnsafe": False, "levelParams": [] if lp is None else [lp],
-                                       "name": role[r], "type": t}}, separators=(',', ':')))
+    lines.append(json.dumps({"opaque": {"all": [role[r]], "isUnsafe": False,
+                                        "levelParams": [] if lp is None else [lp], "name": role[r], "type": t,
+                                        "value": t}}, separators=(',', ':')))
 
 open(OUT, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
 print(len(lines), 'lines,', len(records), 'records,', sum(len(l.encode()) + 1 for l in lines), 'bytes')

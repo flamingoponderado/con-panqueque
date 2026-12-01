@@ -8,7 +8,7 @@ dumps) through its own front end at startup.  `decodePins` turns the parsed reco
 `NatOpPinSet`s.  As in con-ron's capstone (`hpins : decode text = ok pins`), nothing proves the
 result equals con-leche's `natOpPinSets`: con-leche's theorems hold at every pin list.
 
-The records are axioms whose single-component name gives the role: `tc` (the toolchain, a string
+The records are opaques (type = value = the payload) whose single-component name gives the role: `tc` (the toolchain, a string
 literal type) starts a pin set; `pin` starts the next operation (in `NatOpPinSet`'s field order
 `div, mod, gcd, land, lor, xor, shiftLeft, shiftRight`) with its pinned value as the type; `proof`
 adds a certificate proof to the current operation; `tpin` adds a type pin `(n, ty)`: the type `ty`,
@@ -32,7 +32,7 @@ structure PinAcc where
 /-- The role of a record (its name's single string component), its level parameters and its type. -/
 def pinRole (d : Declaration) : Option (String × List Name × Expr) :=
   match d with
-  | .axiomDecl ⟨.str .anonymous r, lps, ty⟩ => some (r, lps, ty)
+  | .opaqueDecl ⟨.str .anonymous r, lps, ty⟩ _ => some (r, lps, ty)
   | _ => none
 
 /-- A finished set: exactly eight operations, in field order. -/
