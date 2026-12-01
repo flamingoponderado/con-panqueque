@@ -7,6 +7,9 @@
      read  : the whole of stdin into a[0..alen): bytes 0..7 hold its length n (little-endian),
              the input follows from byte 8. An input that does not fit gets the length
              2^64-1, which the program's guard rejects (no verdict).
+     readpins: the pin file (con-leche's Nat-operation pins, pins/pins.ndjson, or the file named by
+             $CONPANQUEQUE_PINS) into a[0..alen), with read's length header; a missing file has
+             length 0 (no pin set: the division family then declines, as at pins []).
      reject: the program's rejecting exit (any failed check or exhausted resource); prints
              "reject" and exits 1.  The accepting exit is `main` returning (cml_exit(0)).
    Any other end (out of fuel, out of space, a rejected record) is not an acceptance. */
@@ -29,6 +32,24 @@ void ffiread(unsigned char *c, long clen, unsigned char *a, long alen) {
   while ((ch = getchar()) != EOF) {
     if (n == cap) { n = ~0UL; break; }
     a[8 + n++] = (unsigned char)ch;
+  }
+  memcpy(a, &n, 8);
+}
+
+void ffireadpins(unsigned char *c, long clen, unsigned char *a, long alen) {
+  (void)c; (void)clen;
+  if (alen < 16) exit(4);
+  const char *path = getenv("CONPANQUEQUE_PINS");
+  if (!path) path = "pins/pins.ndjson";
+  unsigned long cap = (unsigned long)alen - 8, n = 0;
+  FILE *f = fopen(path, "rb");
+  if (f) {
+    int ch;
+    while ((ch = fgetc(f)) != EOF) {
+      if (n == cap) { n = ~0UL; break; }
+      a[8 + n++] = (unsigned char)ch;
+    }
+    fclose(f);
   }
   memcpy(a, &n, 8);
 }
