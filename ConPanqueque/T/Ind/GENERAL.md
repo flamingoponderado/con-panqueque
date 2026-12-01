@@ -1181,3 +1181,15 @@ embedded data equals con-leche's `natOpPinSets`.  Plan:
 4. **Threading**: the fold's pin list from the startup records instead of `[]` (`PureRun`, `checkDecl` pins
    argument through `fold_spec`/`step_spec`/`Main4`).
 5. Restate `main_pipeline_prelude` (and `_P`, `_D`).
+
+Step 1 done (ebc8b09): `scripts/gen_pins_text.py` → `pins/pins.ndjson` (1.4 MB, 132 axiom records), `Prelude/Pins.lean`
+`decodePins`; checked with con-leche's own `parseChunks` that it decodes to exactly `natOpPinSets` (4 sets).
+
+Step 2 design (not started): the prelude is embedded as ~2 000 word stores (`preStoreP`) and parsed by `parseP2`
+(fresh tables, registry kept); the pin text is ~90× larger, so embedding it as stores would blow up the CakeML
+compile.  Read it through the FFI instead, as con-ron's `--pins FILE`: a second `fRead` (length-prefixed, like the
+stream) into its own buffer before the stream's, parsed by a third `parseP2`-style pass whose records go to a
+separate registry (never folded); then `internPinSets` builds the in-store pin sets from those records.  The theorem
+gains the second read event and concludes `∃ rP, parseChunks [pinBytes] = .ok rP ∧ ∃ pins, decodePins
+rP.decls.toList = some pins ∧ … PureRun pins …`.  The C driver (`pancake/` FFI) concatenates or sequences the two
+inputs; `make -C pancake checker` and `scratchpad/lit/run.sh` pass the pin file.
