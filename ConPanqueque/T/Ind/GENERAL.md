@@ -1227,3 +1227,12 @@ the prelude's parses the buffer is scratch (the override pass later uses `j0 + 4
   rPin.decls.toList = some pins ∧ PureRun pins …`; `main_pipeline_prelude` likewise.
 * C driver: `ffireadpins` reads the file named by `$CONPANQUEQUE_PINS` (default `pins/pins.ndjson`) with the
   same length-header convention; `scratchpad/lit/run.sh` sets it.
+* Simplification: the theorem need not name the pin read's FFI event (con-leche's theorems hold at every pin
+  list, as con-ron's `hpins` is a free premise): `Verdict3` gains `∃ pinBytes rPin pins, parseBytes pinBytes = .ok
+  rPin ∧ decodePins rPin.decls.toList = some pins ∧ PureRun pins …`, so `Post3` needs no ioEvents.  The pin read
+  is `read_step` at `fReadPins` (Stop, or the buffer written: `header_value`, `bufOK_of_read` as in `rest_spec3`),
+  then `capP_spec` and `parseP2_spec` as for the prelude; `DeclsRel` survives the buffer write by
+  `declsRel_agree` (the registry ends below `j0 + 1`, records start at `F = j0 + Lw`).
+Done so far: pin records are opaques (157bb60; the front end takes axioms only at pinned names); C driver
+`ffireadpins` (pancake/ffi_checker.c).  The debug driver (scratchpad/cake3/ffi_dbg.c) needs the same function once
+the program calls it.
