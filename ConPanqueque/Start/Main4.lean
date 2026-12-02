@@ -32,7 +32,8 @@ set_option maxRecDepth 100000
 
 open ConPanqueque.Prelude in
 def mainLocals3 : List MlS := [ConPanqueque.Prelude.kNQ, ConPanqueque.Prelude.kNP, ConPanqueque.Prelude.kPN,
-  ConPanqueque.Prelude.kPA, ConPanqueque.Prelude.kRP, ConPanqueque.Prelude.kRPM] ++ ovVars ++ hsVars ++ mainLocals2
+  ConPanqueque.Prelude.kPA, ConPanqueque.Prelude.kRP, ConPanqueque.Prelude.kRPM, ConPanqueque.Prelude.kSB,
+  ConPanqueque.Prelude.kPM, ConPanqueque.Prelude.kPS] ++ ovVars ++ hsVars ++ mainLocals2
 
 /-- The body after the declarations. -/
 theorem cellA_aligned_add (C : Ctx) (j k : Nat) (hal : (cellA C j).toNat % 8 = 0)
@@ -315,7 +316,7 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
           simp only [ConPanqueque.Prelude.rest3Vars, List.mem_append] at hx
           rcases hx with ((hx | hx) | hx) | hx
           · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-            rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+            rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
           · exact h1 x hx
           · exact h2 x hx
           · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx; subst hx; decide)

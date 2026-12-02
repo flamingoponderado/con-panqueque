@@ -16,7 +16,7 @@ open ConPanqueque.T ConPanqueque.T.Decl
 
 variable {σ : Type}
 
-def mainP : ProgHOL 64 := parseP foldCallP
+def mainP : ProgHOL 64 := parseP (foldCallP (.const 0))
 
 set_option maxRecDepth 8000 in
 theorem foldCodes_ctxH {mode : ConLeche.CheckMode} {C : Ctx} (hc : FoldCodes mode C) (H : List (BitVec 64)) :
@@ -70,7 +70,8 @@ theorem main_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssu
     hs hpl hfe s' (ConRon.Bridge.denoteN_ext hA hstep.ext) Γ'' D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp)) st'
     (frontSt_ctxH H' hfs) hd hlen (by rw [hag _ (by decide) (by decide)]; exact hRB)
-    (hpo.mono hstep.ext hstep.pins) (hpp.mono hstep.pins) pinsP (PinsDenote.mono hstep.ext _ _ hpins) hbi)) (fun t ht => ht)
+    (hpo.mono hstep.ext hstep.pins) (hpp.mono hstep.pins) pinsP (PinsDenote.mono hstep.ext _ _ hpins) hbi
+    (.const 0) 0 (fun _ => rfl) (Or.inl rfl))) (fun t ht => ht)
     (fun a w s'' t ⟨hm, _⟩ => ⟨st', s', hrun, hval, hm⟩)
 
 /-- **The verdict**: when the program returns, con-leche's parse of the input succeeds and its

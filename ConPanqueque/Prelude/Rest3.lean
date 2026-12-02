@@ -3,6 +3,7 @@ import ConPanqueque.Prelude.OverPass
 import ConPanqueque.Prelude.HoistPass
 import ConPanqueque.Prelude.Final
 import ConPanqueque.Prelude.PinsI
+import ConPanqueque.Prelude.PinSlots
 
 /-! # The program after the stream's parse: the prelude, the passes, the fold
 
@@ -34,6 +35,10 @@ def kRPM := ofString "krpm"
 def kPA := ofString "kpa"
 def kPN := ofString "kpn"
 def kNP := ofString "knp"
+/-- The pin records' slot base and count, and the decoded pin sets. -/
+def kSB := ofString "ksb"
+def kPM := ofString "kpm"
+def kPS := ofString "kps"
 
 /-- The pin file's parse: the registry count saved in `kNP`, the pin bytes as the buffer, their
 tables, `parseP2` into the same registry, then the count reset to `kNP`. -/
@@ -41,11 +46,19 @@ def pinsParseP (capM : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local kNP (.load .one (vv kRB)))
   (.seq (.assign .local kBA (vv kPA))
   (.seq (.assign .local kBN (vv kPN))
-  (capP capM (parseP2 (.seq (.store (vv kRB) (vv kNP)) rest)))))
+  (capP capM (parseP2
+    (.seq (.assign .local kPM (.load .one (vv kRB)))
+    (.seq (.assign .local kPM (.op .sub [vv kPM, vv kNP]))
+    (.seq (.assign .local kSB (.op .add [vv kRB, .panop .mul [vv kNP, .const 8]]))
+    (.seq (.store (vv kRB) (vv kNP)) rest))))))))
+
+/-- The pin sets decoded into the value heap, their word in `kPS`. -/
+def decodeP (rest : ProgHOL 64) : ProgHOL 64 :=
+  callX kPS fSets [vv kSB, vv kPM, .const 0] rest
 
 def preludeP (capM : Nat) : ProgHOL 64 :=
   .seq (.assign .local kNQ (.load .one (vv kRB)))
-  (preStoreP (capP capM (parseP2 (pinsParseP capM (overP (hoistP foldCallP))))))
+  (preStoreP (capP capM (parseP2 (pinsParseP capM (overP (hoistP (decodeP (foldCallP (vv kPS)))))))))
 
 def mainP3 (capM : Nat) : ProgHOL 64 := parseP (preludeP capM)
 
@@ -114,7 +127,8 @@ open ConPanqueque.Front ConPanqueque.T ConPanqueque.T.Decl ConPanqueque.Start
 variable {σ : Type}
 
 /-- The locals the program after the read needs. -/
-def rest3Vars : List MlS := [kZ, kR0, kN0, kR1, fCap, kZn, fTL, fTE, kBN, kNQ, kRB, kNP, kBA, kPN, kPA] ++ ovVars ++ hsVars
+def rest3Vars : List MlS := [kZ, kR0, kN0, kR1, fCap, kZn, fTL, fTE, kBN, kNQ, kRB, kNP, kBA, kPN, kPA, kSB, kPM, kPS] ++
+  ovVars ++ hsVars
 
 set_option maxRecDepth 200000 in
 set_option maxHeartbeats 2000000 in
@@ -303,10 +317,29 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     rw [g9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hRB
   have hRA9 : Γ9.get kRA = some (cellA C j0) := by
     rw [g9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hRA
+  have hsz3 : st3.decls.size = n2 + stP3.decls.size := by rw [hdecls3]; simp [n2]
+  have hps5 : PinSlots (ctxH C3 H5) F H5 (rb + n2) stP3.decls.toList := by
+    have h := hfs3.dr; rw [hdecls3] at h; exact pinSlots_of_declsRel h
   show SpecR _ _ s3 (get >>= _) _
   refine specR_get ?_
+  -- the pin records' count and slot base
+  refine specR_loadW kPM (vv kRB) rb _ (hfs3.dr.1 : (ctxH C3 H5).H[rb]? = _) (hD' _ (by simp [rest3Vars]))
+    (by simp only [sev, vv]; rw [hRB9]; rfl) ?_
+  refine specR_assignI kPM (.op .sub [vv kPM, vv kNP]) (BitVec.ofNat 64 stP3.decls.size) (hD' _ (by simp [rest3Vars]))
+    (by simp +decide [sev, vv, T.Env.get_cons, hNP9, hsz3, ofNat_add_sub]) ?_
+  refine specR_assignI kSB (.op .add [vv kRB, .panop .mul [vv kNP, .const 8]]) (cellA C (rb + n2))
+    (hD' _ (by simp [rest3Vars]))
+    (by simp +decide [sev, vv, T.Env.get_cons, hNP9, hRB9]; first | exact cellA_mul8 C rb n2 | rfl) ?_
+  have hRB10 : ∀ a b c, T.Env.get ((kSB, a) :: (kPM, b) :: (kPM, c) :: Γ9) kRB = some (cellA C rb) := fun a b c => by
+    simp +decide [T.Env.get_cons, hRB9]
+  have hNP10 : ∀ a b c, T.Env.get ((kSB, a) :: (kPM, b) :: (kPM, c) :: Γ9) kNP = some (BitVec.ofNat 64 n2) := fun a b c => by
+    simp +decide [T.Env.get_cons, hNP9]
+  have hNQ10 : ∀ a b c, T.Env.get ((kSB, a) :: (kPM, b) :: (kPM, c) :: Γ9) kNQ = some (BitVec.ofNat 64 nq) := fun a b c => by
+    simp +decide [T.Env.get_cons, hNQ9]
+  have hRA10 : ∀ a b c, T.Env.get ((kSB, a) :: (kPM, b) :: (kPM, c) :: Γ9) kRA = some (cellA C j0) := fun a b c => by
+    simp +decide [T.Env.get_cons, hRA9]
   refine specR_heapStoreI (C := ctxH C3 H5) (ctxOK_ctxH (ctxOK_ctxH (ctxOK_ctxH (ctxOK_ctxH hok)))) (vv kRB) (vv kNP)
-    rb hrbH5 (BitVec.ofNat 64 n2) (by simp only [sev, vv]; rw [hRB9]; rfl) (by simp only [sev, vv]; rw [hNP9]) ?_
+    rb hrbH5 (BitVec.ofNat 64 n2) (by simp only [sev, vv]; rw [hRB10 _ _ _]; rfl) (by simp only [sev, vv]; rw [hNP10 _ _ _]) ?_
   let H6 := H5.set rb (BitVec.ofNat 64 n2)
   have hdr6 : DeclsRel (ctxH C H6) F rb capD H6 st2.decls := by
     have h := hfs3.dr; rw [hdecls3] at h; exact declsRel_prefix h
@@ -314,7 +347,7 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   -- the override pass
   refine overP_spec (C := ctxH C H6) (ctxOK_ctxH hok)
     (fun x hx => hD' x (by simp [rest3Vars, hx])) (hD' _ (by simp [rest3Vars])) (j0 := j0) (nq := nq)
-    hdr6 (by omega) (by omega) (by omega) hcapD8 hRB9 hNQ9 hRA9
+    hdr6 (by omega) (by omega) (by omega) hcapD8 (hRB10 _ _ _) (hNQ10 _ _ _) (hRA10 _ _ _)
     (fun H4 Γ6 hA4 hag6 hRB6 hOW hdr4 => ?_)
   -- the hoist check
   have hEB4 : ∀ j, ecell (ctxH C H4) j = ecb j := fun j => hEB j
@@ -381,8 +414,39 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     | some ips =>
       obtain ⟨ps, -, hps⟩ := decodePinsI_denote s3.store _ _ hden3 ips hdec
       exact ⟨ps, hps⟩
-  have hFC := foldCall_spec (σ := σ) (pinsOf s3.store st2 st3) ra (ctxH C H4) hokC hcC hfC hsC hplC hfeC s3 hA3
-    Γ7 D hDC stF hfsF hd hlen hRB7 hpo3 hpp3 pinsP hpinsD hbi
+  -- the pin sets, decoded into the value heap
+  have hcapS : n2 + stP3.decls.size ≤ capD := by rw [← hsz3]; exact hfs3.dr.2.1
+  have hFr : rb + 1 + capD ≤ F := hfs3.dr.2.2.1
+  have hps6 : PinSlots (ctxH C H6) F H6 (rb + n2) stP3.decls.toList :=
+    pinSlots_keep hps5 (fun k hk => by
+        show (H5.set rb _)[_]? = _; rw [List.getElem?_set_ne (by omega)])
+      (fun c hc v hv => by show (H5.set rb _)[c]? = _; rw [List.getElem?_set_ne (by omega)]; exact hv)
+  have hps4 : PinSlots (ctxH C H4) F H4 (rb + n2) stP3.decls.toList :=
+    pinSlots_keep hps6 (fun k hk => by simp at hk; rw [hA4.2 _ (Or.inl (by omega))]; rfl)
+      (fun c hc v hv => by rw [hA4.2 c (Or.inr (by omega))]; exact hv)
+  have hRR := regRd_of_pinSlots hps4
+  have hm : stP3.decls.toList.length < 2 ^ 61 := by simp; omega
+  have hSB7 : Γ7.get kSB = some (cellA C (rb + n2)) := by
+    rw [hag7 _ (by decide), hag6 _ (by decide)]; simp +decide [T.Env.get_cons]
+  have hPM7 : Γ7.get kPM = some (BitVec.ofNat 64 stP3.decls.size) := by
+    rw [hag7 _ (by decide), hag6 _ (by decide)]; simp +decide [T.Env.get_cons]
+  refine ConPanqueque.T.WC.specR_callPure (C := ctxH C H4) kPS fSets setParams [vv kSB, vv kPM, .const 0] (setsBody (ctxH C H4))
+    [cellA C (rb + n2), BitVec.ofNat 64 stP3.decls.toList.length, BitVec.ofNat 64 0]
+    (decSetsI s3.store stP3.decls.toList 0) (by decide) rfl (hD' _ (by simp [rest3Vars])) hcC.dec.sets
+    ⟨by simp only [sev, vv]; rw [hSB7], by simp only [sev, vv]; rw [hPM7]; simp, rfl, trivial⟩
+    (PostSets (ctxH C H4)) (fun r w _ H' => ∃ ps, r = some ps ∧ SetsRep C.HB H' w ps)
+    (fun r w s' st ⟨ps, hr', H', hp', hl', hsr⟩ => ⟨H', hp', ⟨ps, hr', hl'⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu setParams _ rfl hlk)
+      (sets_spec (ctxH C H4) hokC hcC.dec (rb + n2) stP3.decls.toList hm 0 H4 s3 (List.prefix_refl _) hRR
+        (by omega)))
+    (fun wPS H7 hp7 ⟨ps, hps, hrep⟩ => ?_)
+  have hpinsEq : pinsOf s3.store st2 st3 = ps := by
+    unfold pinsOf; rw [hdrop3, decSetsI_decode s3.store _ hA3 (denoteDecls_isSome hden3) ps hps]; rfl
+  have hfsF7 := frontSt_prefix (C := C) H4 hfsF hp7
+  have hFC := foldCall_spec (σ := σ) (pinsOf s3.store st2 st3) ra (ctxH C H7) (ctxOK_ctxH hok) (foldCodes_ctxH hc H7)
+    (frontOK_ctxH hf) hsC hplC hfeC s3 hA3
+    ((kPS, wPS) :: Γ7) D hDC stF hfsF7 hd hlen (by rw [get_cons_ne _ _ _ _ (by decide)]; exact hRB7) hpo3 hpp3 pinsP
+    hpinsD hbi (vv kPS) wPS (fun v => by simp +decide [sev, vv, T.Env.get_cons]) (Or.inr (by rw [hpinsEq]; exact hrep))
   refine specR_mono (specR_run hFC) (fun t ht => ht)
     (fun a w s4 t ⟨hm, _⟩ => ⟨stQ, s1, st2, s2, st3, s3, hrun1, hrun2, hrun3, hOW, hHW, hval, hm⟩)
 

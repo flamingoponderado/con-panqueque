@@ -32,7 +32,7 @@ theorem fold_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
     (hden : denoteDecls s.store (rs.map Prod.snd) = some dsP)
     (hval : ∀ pd ∈ rs.map Prod.snd, ConPanqueque.Bridge.IsValueDecl pd)
     (t : PState σ)
-    (ht : Pre C s (foParams.zip [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length]) t) :
+    (ht : Pre C s (foParams.zip [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length, 0]) t) :
     Stop (evaluateHOLFiniteState t foldBody).1 ∨
       ((∃ w, (evaluateHOLFiniteState t foldBody).1 = some (.returned (.val (.word w)))) ∧
         ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pinsP dsP
@@ -45,7 +45,7 @@ theorem fold_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
     refine ⟨⟨_, by simpa using hd⟩, ConPanqueque.Bridge.isChecked_of_value (hval _ ?_)⟩
     exact List.mem_map_of_mem (f := Prod.snd) (List.getElem_mem hj)
   rcases checkDeclsPure_spec (σ := σ) .verified pins ra rs ob hlenR C s hok hc hfr hA hs hpl hfe hp hb hrec rfl
-      hst hpo hpp pinsP hpins hdd t ht
+      hst hpo hpp pinsP hpins hdd 0 (Or.inl rfl) t ht
     with hstop | ⟨w, hw, a, s', hm, -⟩
   · exact Or.inl hstop
   · exact Or.inr ⟨⟨w, hw⟩, ConPanqueque.Bridge.seq_bridge' hst hpo hpp hpins hden (fun pd h => ConPanqueque.Bridge.isChecked_of_value (hval pd h)) hm⟩

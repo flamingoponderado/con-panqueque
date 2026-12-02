@@ -1262,3 +1262,31 @@ the program calls it.
   (`pinX_set`, `pinX_agree` in `frontSt_set*`/`frontSt_decl`).  `initP_spec`/`initP2_spec`/`parseP_spec`/
   `parseP2_spec` take `pX` and `hpin`; the dispatchers carry `pX` as an auto-bound implicit.
 * The program does not yet build in-heap pin sets (step (b) will need `decodePinsI`'s port and a pointer for the fold).
+
+### Nat pins step (b): the division family's gate (progress note)
+
+* **The gate** (con-ron `checkDivModPin` and its parts), all SpecR-proved against the twin:
+  `T/Decl/DmEnv` (`divModEnvGuard` + the stored value at the pushed environment, `dmgBody`; `nbBody` now runs
+  the `Bool`-constructor conjunct at the eight names instead of stopping), `DmGuards` (`groundGuards`,
+  `typePinGuard`/`typePinsGuard`, the heap shapes `EList`/`TPList`/`OpsRep`/`SetsRep`), `DmSubst`
+  (`substConstAll`), `DmCert`…`DmCert4`, `DmEq` (`substConst0List`, `constsResolveAll`, `divModCertGuard`,
+  `divModCertsGuardGo`, `divModCertApplied`, `checkDivModCerts`, `checkTypePins`, `eqAt1`), `DmStmts`…`DmStmts3`
+  (`certCtx` and the seven branches of `divModCertStmts`, interns in the twin's order), `DmSel` (the selectors'
+  comparison chain computed once, `dmIdx`, and the walk to the operation), `DmLoop` (`checkDivModPinLoop`),
+  `DmTop` (`checkDivModPin`, and `divModPinAt`, the gate at a definition).  `checkDefn` calls `divModPinAt`
+  where it used to stop at pins 21–28.
+* **The pin sets in the heap**: `T/Decl/PinDec`…`PinDec3` decode the pin file's records (the registry slots past
+  the prelude's) into `SetsRep` cells: each record's role off its name node (`.str 0 x`, the bytes compared, the
+  level-parameter count), the scans, the proof and type-pin lists, the operations and the sets.  The pure model
+  is `Prelude/PinsDec` (`decSetsI`, `decSetsI_decode`: when it succeeds, `decodePinsI` gives the same sets);
+  the program hangs wherever the model is `none`, so its result is exactly `pinsOf …`.  No interns: the roles
+  are read off the name nodes, so `twin3` is unchanged.
+* **Threading**: the pin-set word is a procedure parameter (fold `foS`, step `stS`, `checkDefn` `kdS` —
+  `kddParams`; `foldCallP` takes it as an expression).  A `Ctx` field is a compile-time constant of the code, a
+  global would add a conjunct to `SR` and to every frame lemma, an environment-image cell would move the pin
+  block's layout; a parameter touches four procedures and their specs.  The word `0` means no sets (the loop
+  stops at once), so the older pipelines (`mainP`, `mainP2`) pass `.const 0` and stay generic in their pins.
+* **Placement**: the decoding runs after the hoist pass, right before the fold.  The registry count is cut back
+  before the override pass, but the slots and the records stay (`Prelude/PinSlots`: `PinSlots`, kept through the
+  count's store and the override pass's `Agree` by `pinSlots_keep`), so the pin-set cells are allocated after
+  every pass that rewrites the image and only the fold's prefix growth follows.

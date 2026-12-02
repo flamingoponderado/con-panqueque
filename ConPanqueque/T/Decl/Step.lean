@@ -1,4 +1,5 @@
 import ConPanqueque.T.Decl.StepRuns
+import ConPanqueque.T.Decl.StepKd
 import ConPanqueque.T.Ind.IndArm2
 import ConPanqueque.T.Decl.Axiom
 import ConPanqueque.T.Quot.KqSpec
@@ -58,11 +59,12 @@ def fKd := ofString "checkDefn"
 def fKt := ofString "checkThm"
 def fKo := ofString "checkOpaque"
 def fStep := ofString "checkDeclStep"
+def stS := ofString "st_s"
 def stLocals : List MlS := [stT, stN, stA, stB, stV, stH, stR, lJ0]
 
 /-- `andPinOk` at a one-constant record, then the flush, then the kind's check `kf` (value word at `o + 4`,
 hint at `o + 5` when `hint`). -/
-def stepKind (C : Ctx) (kf : MlS) (hint : Bool) : ProgHOL 64 :=
+def stepKind (C : Ctx) (kf : MlS) (hint : Bool) (ex : List (ExpHOL 64) := []) : ProgHOL 64 :=
   .seq (.assign .local stN (.load .one (.op .add [vv stQ, .const 8])))
   (.seq (.call (some (some (.local, stA), none)) fPim [vv stN, .const 11, .const 12])
   (.seq (.call (some (some (.local, stB), none)) fPim [vv stN, .const 48, .const 50])
@@ -70,12 +72,12 @@ def stepKind (C : Ctx) (kf : MlS) (hint : Bool) : ProgHOL 64 :=
   (flushCode C (flushRegions true)
   (.seq (.assign .local stV (.load .one (.op .add [vv stQ, .const 32])))
   (.seq (.assign .local stH (if hint then .load .one (.op .add [vv stQ, .const 40]) else .const 0))
-  (.seq (.call (some (some (.local, stR), none)) kf [.op .add [vv stQ, .const 8], vv stV, vv stH])
+  (.seq (.call (some (some (.local, stR), none)) kf (.op .add [vv stQ, .const 8] :: vv stV :: vv stH :: ex))
   (.return (vv stR)))))))))
 
 def stepBody (C : Ctx) : ProgHOL 64 := prologue stLocals
   (.seq (.assign .local stT (.load .one (vv stQ)))
-  (.ite (.cmp .equal (vv stT) (.const 1)) (stepKind C fKd true)
+  (.ite (.cmp .equal (vv stT) (.const 1)) (stepKind C fKd true [vv stS])
   (.ite (.cmp .equal (vv stT) (.const 2)) (stepKind C fKt false)
   (.ite (.cmp .equal (vv stT) (.const 3)) (stepKind C fKo false)
   (.ite (.cmp .equal (vv stT) (.const 4))
@@ -90,8 +92,8 @@ section
 variable {σ : Type}
 
 theorem st_none (C : Ctx) (vals : List (BitVec 64)) :
-    ∀ x, x ∈ stLocals → (ctxEnv C ++ [stQ].zip vals).get x = none :=
-  Knot.params_none C stLocals [stQ] vals (by decide) (by decide)
+    ∀ x, x ∈ stLocals → (ctxEnv C ++ [stQ, stS].zip vals).get x = none :=
+  Knot.params_none C stLocals [stQ, stS] vals (by decide) (by decide)
 
 theorem or_bw (a b : Bool) : (boolW a ||| boolW b) = boolW (a || b) := by cases a <;> cases b <;> decide
 
@@ -104,9 +106,9 @@ structure IndCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
 set_option maxRecDepth 8000 in
 /-- **One record** of the fold. -/
 theorem step_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx) (hok : CtxOK C)
-    (hc : DeclCodes mode C) (ra : ConPanqueque.Hash.RuntimeAssumptions) (hs : C.side = false)
+    (hc : DeclCodes mode C) (hdk : DmKdCodes mode C) (ra : ConPanqueque.Hash.RuntimeAssumptions) (hs : C.side = false)
     (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
-    (hkd : C.code.lookup fKd = some (kdParams.map (fun p => (p, ShapeHOL.one)), kdBody C, .one))
+    (hkd : C.code.lookup fKd = some (kddParams.map (fun p => (p, ShapeHOL.one)), kdBody C, .one))
     (hkt : C.code.lookup fKt = some (kdParams.map (fun p => (p, ShapeHOL.one)), ktBody C, .one))
     (hko : C.code.lookup fKo = some (kdParams.map (fun p => (p, ShapeHOL.one)), koBody C, .one))
     (hka : C.code.lookup fKa = some (kdParams.map (fun p => (p, ShapeHOL.one)), kaBody C, .one))
@@ -127,9 +129,11 @@ theorem step_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ct
       SpecR (σ := σ) (Pre (ctxH C H) s1 [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s1 (lvlEq? u v)
         (LLeq.PostOB (ctxH C H)))
     (o : Nat) (d : IDeclaration) (hrec : RecOK C o d) (s : AState) (hmode : mode = .verified) (env : ConLeche.Env)
-    (hseq : ConPanqueque.Bridge.SeqOK env C.fe s) (hden : ∃ d', Frontend.denoteDecl s.store d = some d') :
-    SpecR (σ := σ) (Pre C s [(stQ, cellA C o)]) (stepBody C) s (checkDeclStep mode pins C.fe d) (PostStep C) := by
-  refine specR_prologue (postStep_locals C) (st_none C [cellA C o]) ?_
+    (hseq : ConPanqueque.Bridge.SeqOK env C.fe s) (hden : ∃ d', Frontend.denoteDecl s.store d = some d')
+    (wS : BitVec 64) (hS : wS = 0 ∨ SetsRep C.HB C.H wS pins) :
+    SpecR (σ := σ) (Pre C s ([stQ, stS].zip [cellA C o, wS])) (stepBody C) s (checkDeclStep mode pins C.fe d)
+      (PostStep C) := by
+  refine specR_prologue (postStep_locals C) (st_none C [cellA C o, wS]) ?_
   cases d
   case defnDecl cv v hint =>
     obtain ⟨h1, ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩, hv, hh, hhint, hvD⟩ := hrec
@@ -182,21 +186,22 @@ theorem step_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ct
     refine UD.specR_heapLoadI' (C := ctxH C H2) stH _ (o + 5) _ (get_prefix hh hp12) (by decide)
       (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ctxEnv]; exact cellA_add_ofNat C o 5) ?_
     refine specR_congr (m' := checkDecl mode pins C.fe (.defnDecl cv v hint) >>= fun fe => pure fe) (by simp) ?_
-    refine specR_callNC (C := ctxH C H2) (D := ctxLocals ++ stLocals) stR fKd kdParams
-      [.op .add [vv stQ, .const 8], vv stV, vv stH] (kdBody C)
-      [cellA C (o + 1), Enc.idxW v, BitVec.ofNat 64 (hintN hint)] (by decide) rfl (by decide) hkd ?_
+    refine specR_callNC (C := ctxH C H2) (D := ctxLocals ++ stLocals) stR fKd kddParams
+      [.op .add [vv stQ, .const 8], vv stV, vv stH, vv stS] (kdBody C)
+      [cellA C (o + 1), Enc.idxW v, BitVec.ofNat 64 (hintN hint), wS] (by decide) rfl (by decide) hkd ?_
       (PostStep (ctxH C H2))
       (fun a w s' C' => ∃ EH envM tblM H, C' = ctxNewT C a EH envM tblM H ∧ C.EH <+: EH ∧ C.H <+: H ∧ CtxOK C' ∧
         TblGate a ∧ FlagsOK a ∧ LitsPinned a C.pins)
       (fun a w s' st ⟨EH, envM, tblM, H, hpE, hpH, hokN, hsr, hgt, hfl, hlp⟩ =>
         ⟨ctxNewT C a EH envM tblM H, ⟨EH, envM, tblM, H, rfl, hpE, hp12.trans hpH, hokN, hgt, hfl, hlp⟩, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kdParams _ rfl hlk)
-        (kd_spec mode pins (ctxH C H2) hok2 (by ctx_tr hc) ra hs hpl hg hF hL cv v hint (o + 1) ol
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kddParams _ rfl hlk)
+        (kd_spec mode pins (ctxH C H2) hok2 (by ctx_tr hc) (by ctx_tr hdk) ra hs hpl hg hF hL cv v hint (o + 1) ol
           (get_prefix hn hp12) (get_prefix hl hp12) (get_prefix ht hp12) (blkAt_mono hb hp12) hlen ks hkl hks htyD hvD
-          hhint _))
+          hhint _ wS (hS.imp id (setsRep_mono hp12 pins wS))))
       (fun a w s5 C5 ⟨EH, envM, tblM, H, eC, hpE, hpH, hokN, hgt, hfl, hlp⟩ => ?_)
     · exact ⟨by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ctxEnv]; exact cellA_add8 C o,
-        by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
+        by simp +decide [Env.get], by simp +decide [Env.get],
+        by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ctxEnv], trivial⟩
     subst eC
     exact specR_returnI _ w (by simp +decide [Env.get])
       (fun t ht => ⟨EH, envM, tblM, H, hpE, hpH, hokN, sr_of_eq ht.sr rfl rfl rfl rfl, hgt, hfl, hlp⟩)

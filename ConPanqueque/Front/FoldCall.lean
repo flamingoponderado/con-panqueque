@@ -54,9 +54,9 @@ theorem declsRel_value {C : Ctx} {F rb capD : Nat} {H : List (BitVec 64)} {ds : 
   cases hx : ds[k] <;> rw [hx] at hr <;> first | trivial | exact hr.elim | exact hr.2.2.2.2 | exact hr.1
 
 /-- After the parse: the record count, then the fold over the registry block. -/
-def foldCallP : ProgHOL 64 :=
+def foldCallP (ePS : ExpHOL 64) : ProgHOL 64 :=
   .seq (.assign .local kN0 (.load .one (vv kRB)))
-    (.seq (.call (some (some (.local, kR1), none)) fFold [vv kRB, .const 0, vv kN0]) (.return (vv kR1)))
+    (.seq (.call (some (some (.local, kR1), none)) fFold [vv kRB, .const 0, vv kN0, ePS]) (.return (vv kR1)))
 
 set_option maxRecDepth 8000 in
 theorem foldCodes_St {mode : ConLeche.CheckMode} {C : Ctx} (hc : FoldCodes mode C) (St : EStore) :
@@ -83,8 +83,10 @@ theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
     (hd : ∀ k (hk : k < st.decls.size), (denoteDecl s.store st.decls[k]).isSome)
     (hlen : st.decls.size < 2 ^ 62) (hRB : Γ.get kRB = some (cellA C rb))
     (hpo : ConRon.Bridge.PinsOK s) (hpp : ConRon.Bridge.PersPins s) (pinsP : List ConLeche.NatOpPinSet)
-    (hpins : ConRon.Bridge.PinsDenote s.store pins pinsP) (hbi : BasisInv C) :
-    SpecR (Inv (σ := σ) C s Γ [] D) foldCallP s (checkDeclsPure .verified pins st.decls.toList)
+    (hpins : ConRon.Bridge.PinsDenote s.store pins pinsP) (hbi : BasisInv C)
+    (ePS : ExpHOL 64) (wPS : BitVec 64) (hePS : ∀ v, sev ((kN0, v) :: Γ) ePS = some wPS)
+    (hPS : wPS = 0 ∨ SetsRep C.HB C.H wPS pins) :
+    SpecR (Inv (σ := σ) C s Γ [] D) (foldCallP ePS) s (checkDeclsPure .verified pins st.decls.toList)
       (fun (_ : IFEnv) (_ : BitVec 64) (_ : AState) (_ : PState σ) => True) := by
   refine specR_atEntry fun t0 ht0 => ?_
   have hx0 : Ext C.St s.store := ht0.sr.floor
@@ -110,18 +112,19 @@ theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
   have hcnt : C'.H[rb] = BitVec.ofNat 64 rs.length := by
     rw [hlenR]; show C.H[rb] = _
     rw [List.getElem?_eq_getElem (by omega)] at h1; exact Option.some.inj h1
-  refine specR_callRet (C := C') kR1 fFold foParams [vv kRB, .const 0, vv kN0] foldBody
-    [cellA C' rb, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length] (by decide) rfl (hD _ (by simp))
+  refine specR_callRet (C := C') kR1 fFold foParams [vv kRB, .const 0, vv kN0, ePS] foldBody
+    [cellA C' rb, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length, wPS] (by decide) rfl (hD _ (by simp))
     (foldCodes_St hc s.store).fold ?_ PostFold (fun u hu hlk t ht => ?_)
-  · simp only [EvAll, sev, vv, Env.get_cons, ite_eq_right (show kRB ≠ kN0 by decide), ite_eq_left, hcnt]
-    exact ⟨by rw [hRB]; rfl, rfl, trivial, trivial⟩
+  · refine ⟨?_, rfl, ?_, hePS _, trivial⟩
+    · simp only [sev, vv, Env.get_cons, ite_eq_right (show kRB ≠ kN0 by decide)]; rw [hRB] <;> rfl
+    · simp only [sev, vv, Env.get_cons, ite_eq_left, hcnt] <;> rfl
   · subst ht
     exact checkDeclsPure_spec .verified pins ra rs rb (by omega) C' s (ctxOK_St hok _) (foldCodes_St hc s.store)
       (by ctx_tr hfr) hA hs hpl hfe hu.pins hb hrec' rfl ⟨hu.twf⟩ hpo hpp pinsP hpins
       (fun j hj => by
         obtain ⟨hx, hf⟩ := hdd0 _ (List.mem_map_of_mem (f := Prod.snd) (List.getElem_mem hj))
         refine ⟨hx, ConPanqueque.Bridge.isChecked_of_front hpo ?_⟩
-        rw [hu.pins]; exact hf) t ⟨hu, env_zip_get foParams _ rfl hlk⟩
+        rw [hu.pins]; exact hf) wPS hPS t ⟨hu, env_zip_get foParams _ rfl hlk⟩
 
 end
 

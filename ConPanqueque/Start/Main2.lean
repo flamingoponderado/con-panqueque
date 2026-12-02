@@ -20,7 +20,7 @@ variable {σ : Type}
 /-- The cells the pass compares against: the 52 pinned names, the 16 reserved names, `Bool.rec`. -/
 def cellsF : List Nat := (List.range 52).map (64 + ·) ++ (List.range 16).map (122 + ·) ++ [138]
 
-def mainP2 : ProgHOL 64 := parseP (forbidP cellsF foldCallP)
+def mainP2 : ProgHOL 64 := parseP (forbidP cellsF (foldCallP (.const 0)))
 
 section
 variable {F rb capD jN cap bufJ : Nat} {b : ByteArray}
@@ -73,7 +73,8 @@ theorem main_spec2 (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAss
     hs hpl hfe s' (ConRon.Bridge.denoteN_ext hA hstep.ext) Γ' D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp)) st'
     (frontSt_ctxH H' hfs) hd hlen (by rw [hag' _ (by decide)]; exact hRB'')
-    (hpo.mono hstep.ext hstep.pins) (hpp.mono hstep.pins) pinsP (PinsDenote.mono hstep.ext _ _ hpins) hbi)) (fun t ht => ht)
+    (hpo.mono hstep.ext hstep.pins) (hpp.mono hstep.pins) pinsP (PinsDenote.mono hstep.ext _ _ hpins) hbi
+    (.const 0) 0 (fun _ => rfl) (Or.inl rfl))) (fun t ht => ht)
     (fun a w s'' t ⟨hm, _⟩ => ⟨st', s', hrun, hval, hm, hforb⟩)
 
 end
