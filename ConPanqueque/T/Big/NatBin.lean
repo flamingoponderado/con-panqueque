@@ -22,11 +22,9 @@ def fAdd := ofString "bigAdd"
 def fSub := ofString "bigSub"
 def fCmp := ofString "bigCmp"
 def fShr := ofString "bigShr"
-def fGcd := ofString "bigGcd"
 def fShl := ofString "bigShl"
 def fBit : BitOp → MlS
   | .and => ofString "bigAnd" | .or => ofString "bigOr" | .xor => ofString "bigXor"
-def fDm (isMod : Bool) : MlS := if isMod then ofString "bigMod" else ofString "bigDiv"
 
 /-- The code the literal operations call. -/
 structure BigCodes (C : Ctx) : Prop where
@@ -258,7 +256,8 @@ theorem nbGcd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     SpecR (σ := σ) (Pre C s (nbParams.zip [cellA C px, cellA C py])) (nbGcdBody C) s
       (natBinOpResult .gcd a b) (UD.PostO C) :=
   nb_one ra hok hc fGcd dmParams (gcdBody C) Nat.gcd a b px py (by decide) rfl (fun _ => hc.gcd)
-    (fun H ox oy _ hbx hby => gcd_spec (ctxH C H) (ctxOK_H hok _) s a b ox oy hbx hby) hbx0 hby0
+    (fun H ox oy _ hbx hby => gcd_spec (ctxH C H) (ctxOK_H hok _) (by rw [dmBody_H]; exact hc.dm true) hc.gcd s a b
+      ox oy hbx hby) hbx0 hby0
 
 /-! ## `sub` -/
 

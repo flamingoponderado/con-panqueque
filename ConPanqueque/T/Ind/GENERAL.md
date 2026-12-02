@@ -1481,3 +1481,45 @@ still had no verdict at 600 s, at about 2 GB: unary Nat peeling, ~4 s in con-lec
   array (512 MiB) is fully touched after ~130k random inserts. Per-kind geometry would cut RSS.
 - Input ≤ 16 GiB (`Lw`), registry ≤ 2^24 declarations, env heap 8 GiB: raise in `InitCtx`/`Layout`
   (then `PNK_LAYOUT_MIB` and `SZ_mib`).
+
+## General multi-limb `Nat` div, mod and gcd (progress note, 2026-12-02)
+
+The real `Init` export (lean4export 4.33, 58k declarations) died at `f_bigMod`: `dmCore` only divided
+operands of at most one limb (`wdivLoop`), and `UInt8.size_dvd_usizeSize` (decl 6975) reduces
+`USize.size % 256` with `USize.size = 2^64` (two limbs). `nat_div_declined` died for the same reason.
+`Gcd.lean` had the same limit.
+
+- `T/Big/DivMath.lean`: the arithmetic. `shc` (carry of the in-place `2 r + c`), `shl1_digit`/`shc_succ`,
+  `ld_step` (with `P e = a / 2^e`: `P e % b` and `P e / b` from `P (e+1)` and bit `e`), `bit_limb`,
+  `qw_step`, `dg_add_top`/`bor_top`/`dg_sub_top` (the borrow of `(t + B^w) - b` over `w` limbs is `t < b`),
+  `div_digit`.
+- `T/Big/Div.lean`: `dmBody C isMod` is binary long division over raw limbs, for operands of any length.
+  `dm_spec` is unchanged (`pure (dmRes isMod a b)`, `PostH`). With `w = limbs b + 1`, one call allocates
+  `T` (w+1), the divisor padded to `w` digits, `R` (w+1) and `Q` (limbs a + 1): O(limbs), nothing per bit.
+  For each limb of `a` from the top (`dvLimbLoop`) and each of its bits (`ldBitLoop`, bit `63 - m` by a
+  variable shift): `shLoop` doubles `R` in place and brings the bit in, `sbLoop` writes `R - b` to `T`
+  (`sdigitP`, the borrow chain of `Sub.lean`), `copyLoop` copies `T` back when there was no borrow, and the
+  verdict is shifted into the quotient word, stored when the limb is done. Both blocks are trimmed by
+  `subLoop3` and get their headers (`fin_spec`). The middle and outer loops use `step_forH`, a counted loop
+  whose invariant fixes the image and locals only up to a predicate (`DLay` layout + `dvRaw` digit runs +
+  `dvQD` written quotient digits); the inner loops are `step_forI` over `fillI` images.
+- `T/Big/Gcd.lean`: recursive Euclid, `gcd(x, y) = y = 0 ? x : gcd(y, bigMod(x, y))`, by strong induction
+  on `y` (`gcd_spec_aux`). `gcd_spec` gained the two code hypotheses (`fDm true`, `fGcd`); `fDm`/`fGcd`
+  moved from `NatBin.lean` to `Gcd.lean` (same namespace). `nbGcd_spec` passes `hc.dm true`, `hc.gcd`.
+- Cost: `64 · limbs a` bit steps of `O(limbs b)` each; gcd recursion depth is the number of Euclid steps.
+
+### Results (d21, `pipe21.sh`)
+
+Full build EXIT 0, no errors, no `sorry`. Fixtures 318/329 expected accepts (d20: 317): the only change is
+`nat_div_declined` (was `f_bigDiv`), which now accepts. The 19 unexpected accepts are the same as before.
+Real `Init`: the instrumented binary gets past `UInt8.size_dvd_usizeSize` and now stops at **`f_checkOpaque`**
+(83 s, 9.4 GB) on the opaque `Lean.reduceNat` (decl 19968; `Lean.reduceBool` is decl 56725). `koBody`
+hangs at every name among pins 43 and 44 (`rejectP`), where the twin runs
+`checkReducePin` (`ConRon/Arena/DeclCheck.lean`). That gate checks that `reduceStoredOk` holds at the pushed
+environment, then `checkReducePinPre` at `feBack`: `reduceElemOk`, `reducePinGuard`, `isDefEqCore value pin`, and
+`isDefEqCore (value x) x` with `x = fvar 0 : Nat/Bool`. An exploration-only binary with that one die patched to
+`skip` (`lit/x21`, unsound, not for use) **accepts the whole `Init` export in 176.5 s at 16.3 GB peak RSS**, so
+the reduce-opaque gate is the last blocker found. To port it, follow the division gate (`DmTop.lean`): an
+`rpmBody` gate at the opaque arm, like `dmmBody`, and `kd_spec`'s handling of `dmm` for the arm. The pieces exist: `findTagP`/`pinP`/`cmpEP`/`cmpRP`
+(`T/Quot/Arm.lean`, used by `ofRedP` for the same `reduceStoredOk`/`reduceElemOk` reads); `genE` interns the pinned
+`fun b => b`; the value guards (`vg_spec`) and the defeq procedure handle the rest.
