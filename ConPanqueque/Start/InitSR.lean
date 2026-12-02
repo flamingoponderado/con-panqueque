@@ -20,7 +20,7 @@ theorem tab_empty {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier : 
     (h0 : 2 * k + tier ≠ 0) (h6 : 2 * k + tier ≠ 6) {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
     (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (mkI : Nat → ι) :
     TabAt (tI t) layout k tier enc dW (Tbl.empty : Tbl α ι δ) mkI :=
-  tabAt_empty _ _ _ _ _ _ _ (descV_store hm k tier hk ht) (by simp [geo_eq, geoAt])
+  tabAt_empty _ _ _ _ _ _ _ (descV_store hm k tier hk ht) (by simp [geo_eq, geoAt, gN, gB, gCap, gKcap])
     (by rw [geo_eq]; exact emptyMem_store hm _ (by omega) h0 h6)
 
 /-- The four scratch-flag words are not written. -/
@@ -78,7 +78,7 @@ theorem srep_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
     pz := by
       rw [show bootStore.lss.ls.pers = _ from bootStore_lsP]
       exact tabAt_one _ _ _ _ _ _ _ ZeroNode.mk rfl _ (descV_store hm 3 0 (by decide) (by decide))
-        (by simp [geo_eq, geoAt]) (by rw [geo_eq]; exact oneMem_store hm 6 (by decide) _ rfl)
+        (by simp [geo_eq, geoAt, gN, gB, gCap, gKcap]) (by rw [geo_eq]; exact oneMem_store hm 6 (by decide) _ rfl)
     ps := by rw [show bootStore.lss.ls.pers = _ from bootStore_lsP]; exact tab_empty hm 4 0 (by decide) (by decide) (by decide) (by decide) _ _ _
     pm := by rw [show bootStore.lss.ls.pers = _ from bootStore_lsP]; exact tab_empty hm 5 0 (by decide) (by decide) (by decide) (by decide) _ _ _
     pi := by rw [show bootStore.lss.ls.pers = _ from bootStore_lsP]; exact tab_empty hm 6 0 (by decide) (by decide) (by decide) (by decide) _ _ _
@@ -93,7 +93,7 @@ theorem srep_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
     pa := by
       rw [show bootStore.lss.ls.ns.pers = _ from bootStore_nsP]
       exact tabAt_one _ _ _ _ _ _ _ AnonNode.mk rfl _ (descV_store hm 0 0 (by decide) (by decide))
-        (by simp [geo_eq, geoAt]) (by rw [geo_eq]; exact oneMem_store hm 0 (by decide) _ rfl)
+        (by simp [geo_eq, geoAt, gN, gB, gCap, gKcap]) (by rw [geo_eq]; exact oneMem_store hm 0 (by decide) _ rfl)
     ps := by rw [show bootStore.lss.ls.ns.pers = _ from bootStore_nsP]; exact tab_empty hm 1 0 (by decide) (by decide) (by decide) (by decide) _ _ _
     pn := by rw [show bootStore.lss.ls.ns.pers = _ from bootStore_nsP]; exact tab_empty hm 2 0 (by decide) (by decide) (by decide) (by decide) _ _ _
     sa := by rw [show bootStore.lss.ls.ns.scr = _ from bootStore_nsS]; exact tab_empty hm 0 1 (by decide) (by decide) (by decide) (by decide) _ _ _

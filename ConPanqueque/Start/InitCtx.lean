@@ -18,10 +18,12 @@ set_option maxRecDepth 100000
 
 /-- The frontend's area in the value heap: the three name/level/expression tables (`cap` each),
 the declaration registry (`capD`), then the input buffer (`Lw` words): the stream in its low
-`Lw - LwP` words, the pin file in its top `LwP` words from `jP` (each a length header first). -/
-def capF : Nat := 2 ^ 20
-def capD : Nat := 2 ^ 18
-def Lw : Nat := 2 ^ 24
+`Lw - LwP` words, the pin file in its top `LwP` words from `jP` (each a length header first).
+The id tables are zeroed only up to `min capF (len / 16 + 2)` (`capP`), so their size costs nothing
+on small inputs; the input buffer takes streams up to `8·(Lw - LwP) - 16` bytes (16 GiB). -/
+def capF : Nat := 2 ^ 28
+def capD : Nat := 2 ^ 24
+def Lw : Nat := 2 ^ 31
 def LwP : Nat := 2 ^ 18
 def rbF : Nat := 3 * capF
 def j0F : Nat := rbF + capD
@@ -55,7 +57,7 @@ theorem Himg_get (i : Nat) (h : i < Himg.length) : Himg[i] = 0 := List.getElem_r
 
 set_option hygiene false in
 macro "addr_tac'" : tactic => `(tactic| (
-    try simp only [Himg_length, NH, jP, j0F, rbF, capF, capD, Lw, LwP, ENw, PO0, PO1, descAddr, layout, geoAt, w64, addr_add,
+    try simp only [Himg_length, NH, jP, j0F, rbF, capF, capD, Lw, LwP, ENw, PO0, PO1, descAddr, layout, geoAt, gN, gB, gCap, gKcap, w64, addr_add,
       base, T0, TW, M0, E0, H0, HNw, SZ, BitVec.ofNat_eq_ofNat] at *
     try simp (disch := omega) only [toNat_addr] at *
     try simp only [BitVec.toNat_ofNat] at *
@@ -79,7 +81,7 @@ theorem memoR {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code) 
     MemoAtG enc valW (tI t) ((C0 code).mG r) ((C0 code).mg r) (∅ : Std.HashMap K V) := by
   have hi := rIdx_lt r
   simp only [C0, ctxOf, Nat.mod_eq_of_lt hi]
-  exact memoAtG_empty _ _ _ _ _ (by simpa [w64] using descV_memo hm _ hi) (by simp [geoAt]) (by simp [geoAt])
+  exact memoAtG_empty _ _ _ _ _ (by simpa [w64] using descV_memo hm _ hi) (by simp [geoAt, gN, gB, gCap, gKcap]) (by simp [geoAt, gN, gB, gCap, gKcap])
     (emptyMem_memo hm _ hi)
 
 theorem heapEx_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code) (hg : InitGlobals t code) :

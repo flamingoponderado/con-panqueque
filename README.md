@@ -53,8 +53,9 @@ pancake/build/checker < deps/con-leche/tests/e2e/wide_ok.ndjson
 
 It reads a lean4export NDJSON file on stdin and prints `accept` (exit 0) or `reject` (exit 1). Only `accept`
 carries the theorem's guarantee. A rejection may also mean an unsupported feature (inductives, axioms,
-quotients) or an exhausted resource. Set `PNK_MEM_SIZE` / `PNK_STACK_SIZE` (MiB) to change the memory the
-harness maps.
+quotients) or an exhausted resource. The harness maps the layout's whole extent (564 GiB of address
+space, `MAP_NORESERVE`: only touched pages use memory); `PNK_MEM_SIZE` / `PNK_STACK_SIZE` (MiB) change the
+mapping (a smaller one turns an access past it into a crash, never an acceptance).
 
 **Platform.** The Makefile fetches the x86-64 CakeML compiler (`cake-x64-64`) and builds an x86-64 binary,
 so the checker currently runs on x86-64 Linux only. CakeML's Pancake compiler also targets RISC-V and ARM

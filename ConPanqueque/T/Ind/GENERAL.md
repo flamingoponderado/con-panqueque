@@ -1398,3 +1398,86 @@ the reorder.
   `nat_size_limit_mul_big`/`pow_big`/`pow_huge_exp` (the port runs at the default size limit).  The other 18
   unexpected accepts are unchanged.  Remaining expected-accept rejects: `f_internApp` ×8, `f_targetOutsideInst` ×2,
   `f_feed` ×3, `f_indCtorLoopG`, `f_skipBraced`, `f_bigDiv`, `f_nbPow`.
+
+## Capacities raised for scale (progress note, 2026-12-02)
+
+Goal: millions of names and expressions and multi-GB exports without hitting a fixed capacity (a
+capacity hit is a sound `reject`/no verdict, but useless at scale). Only the concrete layout and the
+start-up constants changed: every procedure reads its table geometry from the descriptors and its
+heap bounds from `Ctx`, so no `T/` or `V/` proof was touched (only `Code/Layout.lean` and
+`Start/{InitCtx,InitMem,InitSR}.lean` rebuild, plus the regenerated code table).
+
+### Limits before and after
+
+| what | where | before | after |
+|---|---|---|---|
+| hash slots per table / memo (`gN = 2^gB`) | `Code/Layout.lean` | 2^17 | 2^26 |
+| rows per table / memo (`gCap`, handle index `< 2^26`) | same | 2^17 (load 1.0 when full) | 2^25 (load ≤ 1/2) |
+| key heap per table (`gKcap`, words) | same | 2^20 | 2^27 |
+| band per table/memo (`TW`), 38 + 37 bands | same | 16 MiB | 4 GiB |
+| env heap (`ENw`, words) | same | 2^24 | 2^30 |
+| value heap (`HNw`, words; also `appendWord`'s blocks) | same | 2^28 (2 GiB) | 2^35 (256 GiB) |
+| frontend id tables (`capF`, each) | `Start/InitCtx.lean` | 2^20 | 2^28 |
+| declaration registry (`capD`) | same | 2^18 | 2^24 |
+| input buffer (`Lw` words; stream ≤ `8·(Lw−LwP)−16` bytes) | same | 2^24 (≈126 MiB) | 2^31 (≈16 GiB) |
+| harness mapping (`PNK_MEM_SIZE` default) | `pancake/ffi_checker.c` | 4096 MiB | 577552 + 1024 MiB |
+
+The geometry now lives in one place (`gB`, `gN`, `gCap`, `gKcap`, `TW`, `ENw`, `HNw` in
+`Code/Layout.lean`); `InitMem.SZ_mib : SZ = 577552 * 2^20` pins the extent that `ffi_checker.c`'s
+`PNK_LAYOUT_MIB` must match. The mapping is `MAP_NORESERVE` anonymous memory: 564 GiB of address space,
+only touched pages cost memory, fresh pages read zero (`InitMem`). `inR_geoAt`'s band bound went from
+`2^34` to `2^40`.
+
+### Scale results (instrumented binary, `gen.py SHAPE N`, 900 s timeout, 8 runs in parallel)
+
+| shape N | stream | before (d19) | after |
+|---|---|---|---|
+| chain 10000 | 2 MB | accept 0.22 s | accept 0.37 s |
+| chain 100000 | 20 MB | accept 2.80 s | accept 2.57 s |
+| chain 1000000 | 206 MB | die `main` (input > 126 MiB) | accept 23.6 s, 3.1 GB |
+| spine 5000 | 1 MB | accept 0.46 s | accept 0.50 s |
+| spine 16000 | 4 MB | die `f_appendWord` (value heap) | accept 3.8 s, 6.2 GB |
+| spine 100000 | 20 MB | die `f_appendWord` | killed at 58 GB RSS (quadratic `appendWord`) |
+| many 300000 | 46 MB | die `f_internNStr` (key heap) | accept 5.9 s |
+| many 1000000 | 153 MB | die `main` (input) | accept 21.5 s, 1.6 GB |
+| telescope 20000 | 4 MB | die `f_appendWord` | accept 4.7 s, 6.5 GB |
+| telescope 160000 | 30 MB | die `f_internBVar` (table full) | stopped (quadratic heap, est. > 300 GB) |
+| dag 6400 | 0.5 MB | accept 0.07 s | accept 0.15 s |
+| delta 32000 | 8 MB | accept 5.22 s | accept 1.17 s |
+| delta 100000 | 24 MB | accept 47.0 s | accept 3.13 s |
+| ctors 1000 | 79 MB | die `f_internLam` (table full) | accept 37.2 s, 21.7 GB |
+| ctors 2000 | 321 MB | die `main` (input) | killed at 89 GB RSS |
+| fields 8000 | 5 MB | die `f_appendWord` | accept 12.2 s, 10.8 GB |
+| fanout 32000 | 9 MB | die `f_appendWord` | accept 11.2 s, 8.7 GB |
+| fanout 320000 | 89 MB | die `f_internNStr` | killed at 92 GB RSS |
+| lets 32000 | 3 MB | accept 0.20 s | accept 0.26 s |
+| lets 100000 | 8 MB | die `f_internLet` (table full, 54 s) | accept 0.58 s |
+| lparams 32000 | 4 MB | accept 112 s | accept 96 s |
+| thm 64000 | 3 MB | accept 18.3 s | accept 0.27 s |
+| thm 200000 | 8 MB | die `f_internApp` (table full) | accept 0.87 s |
+| many 5000000 (release binary) | 778 MB | die `main` (input) | accept 98 s, 7.1 GB |
+
+Linear probing at load ≤ 1/2 instead of a full 2^17 table removes the slowdowns near full
+(delta, thm, lets). Fixtures: 317/329 expected accepts (d19: 312); the 5 new accepts died in
+`f_internApp` before. Three expected accepts that died in `f_internApp` (`eager_open_nat_control`,
+`natmul_deep_major`, `strict_succ_counter`) now run past the 60 s fixture timeout (the first two
+still had no verdict at 600 s, at about 2 GB: unary Nat peeling, ~4 s in con-leche, a speed gap rather than a capacity limit); `whnf_core_loop` and
+`whnf_delta_loop` (expected 124) now time out instead of dying on a full table.
+
+### Remaining limits
+
+- **Quadratic `appendWord`** (`inferSpine`, `inferLams`/`inferPis`, `getAppSpine`, the binder
+  telescopes): each step copies the accumulated block into a fresh one, so an n-argument spine or an
+  n-binder telescope allocates ~n²/2 words of value heap that is never reclaimed. spine/fanout/fields
+  ~30000 and telescope ~40000 need tens of GB. Fix: an amortized buffer (doubling, in-place push when the
+  block is at the heap top) proved against the same twin, or a per-declaration heap reset; both change
+  procedures under `T/Core` that `cbk_spec` imports.
+- **Bump-only value heap**: nothing is reclaimed across declarations; a full mathlib run needs its total
+  allocation below 256 GiB *and* below physical memory. A per-declaration mark/reset would need a
+  frame argument for every cached handle into the heap.
+- **Handles**: 26-bit index field (`V/EIntern.lean` `cap < 2^26`, `ESort` `≤ 2^26`), so `gCap ≤ 2^25`
+  per kind and tier with the current load factor; more needs a wider handle word.
+- **Uniform geometry**: every one of the 75 bands has the same 2.5 GiB table; a busy table's slot
+  array (512 MiB) is fully touched after ~130k random inserts. Per-kind geometry would cut RSS.
+- Input ≤ 16 GiB (`Lw`), registry ≤ 2^24 declarations, env heap 8 GiB: raise in `InitCtx`/`Layout`
+  (then `PNK_LAYOUT_MIB` and `SZ_mib`).

@@ -17,26 +17,39 @@ open Flapjack Flapjack.Pancake.PanLang ConPanqueque.T ConPanqueque.V ConRon.Aren
 namespace ConPanqueque.Code
 
 def base : Nat := 2 ^ 32
-def TW : Nat := 2 ^ 24
+
+/-! ## Capacities, in one place
+
+Every store table and memo region has the same geometry: `gN = 2^gB` hash slots, `gCap` rows and a
+`gKcap`-word key heap.  The rows stay below `gN / 2` (linear probing at load ≤ 1/2), and `gCap < 2^26`
+(a handle's index field, `V/EIntern.lean`'s `LayoutOK.cap`).  A table spans
+`16 + 8·gN + 32·gCap + 8·gKcap` bytes (2.5 GiB), inside its `TW` band.  The program's whole extent,
+`H0 + 8·HNw` bytes past `base`, is mapped by `pancake/ffi_checker.c` (`PNK_MEM_SIZE`) without
+reserving it: only touched pages cost memory, and fresh pages read zero. -/
+def gB : Nat := 26
+def gN : Nat := 2 ^ gB
+def gCap : Nat := 2 ^ 25
+def gKcap : Nat := 2 ^ 27
+def TW : Nat := 2 ^ 32
 def T0 : Nat := 2 ^ 24
 def M0 : Nat := T0 + 38 * TW
 def E0 : Nat := M0 + 37 * TW
-def ENw : Nat := 2 ^ 24
+def ENw : Nat := 2 ^ 30
 def H0 : Nat := E0 + 8 * ENw
-def HNw : Nat := 2 ^ 28
+def HNw : Nat := 2 ^ 35
 
-/-- A table's geometry in the band starting at offset `o`: header, `2^17` slots, `2^17` rows, the
-derived words, a `2^20`-word key heap. -/
+/-- A table's geometry in the band starting at offset `o`: header, `gN` slots, `gCap` rows, the
+derived words, a `gKcap`-word key heap. -/
 def geoAt (o : Nat) : VGeo where
-  n := 2 ^ 17
-  b := 17
-  cap := 2 ^ 17
-  kcap := 2 ^ 20
+  n := gN
+  b := gB
+  cap := gCap
+  kcap := gKcap
   C := BitVec.ofNat 64 (base + o)
   S := BitVec.ofNat 64 (base + o + 16)
-  R := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 17)
-  D := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 17 + 16 * 2 ^ 17)
-  KH := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 17 + 32 * 2 ^ 17)
+  R := BitVec.ofNat 64 (base + o + 16 + 8 * gN)
+  D := BitVec.ofNat 64 (base + o + 16 + 8 * gN + 16 * gCap)
+  KH := BitVec.ofNat 64 (base + o + 16 + 8 * gN + 32 * gCap)
 
 def mIdx : MemoK → Nat
   | .inst1 => 0 | .instL => 1 | .lift => 2 | .abs1 => 3 | .inst1L => 4 | .instLP => 5
@@ -149,17 +162,18 @@ theorem addr_add (x y : Nat) : BitVec.ofNat 64 x + BitVec.ofNat 64 y = BitVec.of
   ConPanqueque.Scan.ofNat_add64 x y
 
 /-- Membership in a band's table, as arithmetic on offsets. -/
-theorem inR_geoAt (o a : Nat) (ho : o + TW ≤ 2 ^ 34) (ha : a < 2 ^ 64) :
-    ConPanqueque.V.inR (geoAt o) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 16 + 8 * 2 ^ 17 + 32 * 2 ^ 17 + 8 * 2 ^ 20 := by
+theorem inR_geoAt (o a : Nat) (ho : o + TW ≤ 2 ^ 40) (ha : a < 2 ^ 64) :
+    ConPanqueque.V.inR (geoAt o) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 16 + 8 * gN + 32 * gCap + 8 * gKcap := by
   unfold ConPanqueque.V.inR geoAt
   simp only
-  rw [toNat_addr _ (by unfold base TW at *; omega), toNat_addr _ ha, toNat_addr _ (by unfold base TW at *; omega)]
+  rw [toNat_addr _ (by simp only [base, TW, gN, gB, gCap] at *; omega), toNat_addr _ ha,
+    toNat_addr _ (by simp only [base, TW, gN, gB, gCap] at *; omega)]
 
 set_option hygiene false in
 /-- A layout clause: unfold the concrete addresses, then linear arithmetic. -/
 macro "lay_tac" : tactic => `(tactic| (
     intros
-    simp only [ctxOf, layout, inR, inAny, geoAt, descAddr, ecell, base,
+    simp only [ctxOf, layout, inR, inAny, geoAt, gN, gB, gCap, gKcap, descAddr, ecell, base,
       M0, T0, TW, E0, H0, ENw, HNw, addr_add, not_exists, not_and, ne_eq, ← BitVec.toNat_inj] at *
     intros
     try simp (disch := omega) only [toNat_addr] at *
@@ -168,8 +182,8 @@ macro "lay_tac" : tactic => `(tactic| (
 theorem sepK_layout (w k : Nat) (hw : w ≤ 4) (hk : k < 19) :
     SepK layout (BitVec.ofNat 64 (base + 4096)) (BitVec.ofNat 64 (base + 4104)) (BitVec.ofNat 64 (base + 4112))
       (BitVec.ofNat 64 (base + 4120)) (BitVec.ofNat 64 (base + 8192)) w k where
-  pow := fun tier _ => by simp [layout, geoAt]
-  cap := fun tier _ => by simp [layout, geoAt]
+  pow := fun tier _ => by simp [layout, geoAt, gN, gB]
+  cap := fun tier _ => by simp [layout, geoAt, gCap]
   dis := by lay_tac
   kbo := by lay_tac
   oth := by lay_tac
@@ -201,7 +215,7 @@ theorem ctxOK_ctxOf (code H saved St fe EH envM tblM pins PO)
     intro r r' c hne h1 h2
     have hne' : rIdx r % 37 ≠ rIdx r' % 37 := by
       rw [Nat.mod_eq_of_lt (rIdx_lt r), Nat.mod_eq_of_lt (rIdx_lt r')]; exact fun h => hne (rIdx_inj h)
-    simp only [ctxOf, inR, geoAt, base, M0, T0, TW] at h1 h2
+    simp only [ctxOf, inR, geoAt, gN, gB, gCap, gKcap, base, M0, T0, TW] at h1 h2
     have := rIdx_lt r; have := rIdx_lt r'
     simp (disch := omega) only [toNat_addr] at h1 h2
     omega

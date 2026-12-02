@@ -19,6 +19,9 @@ set_option maxRecDepth 100000
 
 def SZ : Nat := H0 + 8 * HNw
 
+/-- The extent in MiB: `pancake/ffi_checker.c`'s `PNK_LAYOUT_MIB` must be this number. -/
+theorem SZ_mib : SZ = 577552 * 2 ^ 20 := by decide
+
 structure InitMem (t : PanSemStateFiniteExact 64 σ) : Prop where
   zero : ∀ a : BitVec 64, a.toNat % 8 = 0 → base ≤ a.toNat → a.toNat < base + SZ →
     t.memaddrs a ∧ t.memory a = .word 0
@@ -47,7 +50,7 @@ theorem tI_dom {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (a : BitVec 6
 
 /-- A store table's slots past slot 0 are not written. -/
 theorem clear_slots : ∀ i, i < 38 → ∀ p ∈ initL,
-    ¬ (base + T0 + i * TW + 24 ≤ p.1.toNat ∧ p.1.toNat < base + T0 + i * TW + 16 + 8 * 2 ^ 17) := by
+    ¬ (base + T0 + i * TW + 24 ≤ p.1.toNat ∧ p.1.toNat < base + T0 + i * TW + 16 + 8 * gN) := by
   decide +kernel
 
 /-- An empty store table's count word and slot 0 are not written. -/
@@ -57,20 +60,20 @@ theorem clear_head : ∀ i, i < 38 → i ≠ 0 → i ≠ 6 → ∀ p ∈ initL,
 
 /-- The bootstrap rows' length words (and the anonymous name's second derived word) are not written. -/
 theorem clear_row : ∀ p ∈ initL,
-    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * 2 ^ 17 + 8 ∧ p.1.toNat ≠ base + T0 + 6 * TW + 16 + 8 * 2 ^ 17 + 8 ∧
-    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * 2 ^ 17 + 16 * 2 ^ 17 + 8 := by
+    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * gN + 8 ∧ p.1.toNat ≠ base + T0 + 6 * TW + 16 + 8 * gN + 8 ∧
+    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * gN + 16 * gCap + 8 := by
   decide +kernel
 
 /-- A memo table's count word and slots are not written. -/
 theorem clear_memo : ∀ i, i < 37 → ∀ p ∈ initL, p.1.toNat ≠ base + M0 + i * TW ∧
-    ¬ (base + M0 + i * TW + 16 ≤ p.1.toNat ∧ p.1.toNat < base + M0 + i * TW + 16 + 8 * 2 ^ 17) := by
+    ¬ (base + M0 + i * TW + 16 ≤ p.1.toNat ∧ p.1.toNat < base + M0 + i * TW + 16 + 8 * gN) := by
   decide +kernel
 
 /-! ## Address arithmetic -/
 
 set_option hygiene false in
 macro "addr_tac" : tactic => `(tactic| (
-    simp only [descAddr, layout, geoAt, w64, addr_add, base, T0, TW, M0, E0, H0, HNw, SZ, BitVec.ofNat_eq_ofNat] at *
+    simp only [descAddr, layout, geoAt, gN, gB, gCap, gKcap, w64, addr_add, base, T0, TW, M0, E0, H0, HNw, SZ, BitVec.ofNat_eq_ofNat] at *
     try simp (disch := omega) only [toNat_addr] at *
     try simp only [BitVec.toNat_ofNat] at *
     all_goals omega))
@@ -127,21 +130,21 @@ theorem mem_memoTbl (i : Nat) (hi : i < 37) :
 theorem emptyMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 38) (h0 : i ≠ 0)
     (h6 : i ≠ 6) : EmptyMem (tI t) (geoAt (T0 + i * TW)) where
   slot j hj := by
-    simp only [geoAt] at hj
+    simp only [geoAt, gN, gB, gCap, gKcap] at hj
     refine tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => ?_)
     have c1 := clear_slots i hi p hp
     have c2 := (clear_head i hi h0 h6 p hp).2
-    simp only [geoAt] at e
+    simp only [geoAt, gN, gB, gCap, gKcap] at e
     rw [e] at c1 c2
     rcases Nat.eq_zero_or_pos j with rfl | hj0
     · exact c2 (by addr_tac)
     · exact c1 ⟨by addr_tac, by addr_tac⟩
   room i' hi' := by
-    simp only [geoAt] at hi' ⊢
+    simp only [geoAt, gN, gB, gCap, gKcap] at hi' ⊢
     exact ⟨tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac), tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac),
       tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac), tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac)⟩
   hroom k hk := by
-    simp only [geoAt] at hk ⊢
+    simp only [geoAt, gN, gB, gCap, gKcap] at hk ⊢
     exact tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac)
   cnt := tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => (clear_head i hi h0 h6 p hp).1 (by
     rw [e]; addr_tac))
@@ -152,7 +155,7 @@ theorem emptyMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : 
   layR := by addr_tac
   layD := by addr_tac
   layK := by addr_tac
-  pos := by simp [geoAt]
+  pos := by simp [geoAt, gN, gB, gCap, gKcap]
   pow := rfl
 
 theorem oneMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i = 0 ∨ i = 6)
@@ -161,11 +164,11 @@ theorem oneMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Na
   slot0 := tI_in hm _ _ (by rcases hi with rfl | rfl <;> addr_tac) (by rcases hi with rfl | rfl <;> addr_tac)
     (by rcases hi with rfl | rfl <;> addr_tac) (mem_storeTbl i (by omega) _ (by rcases hi with rfl | rfl <;> simp [tblL]))
   slot j hj0 hj := by
-    simp only [geoAt] at hj
+    simp only [geoAt, gN, gB, gCap, gKcap] at hj
     refine tI_out hm _ (by rcases hi with rfl | rfl <;> addr_tac) (by rcases hi with rfl | rfl <;> addr_tac)
       (by rcases hi with rfl | rfl <;> addr_tac) (fun p hp e => ?_)
     have c1 := clear_slots i (by omega) p hp
-    simp only [geoAt] at e
+    simp only [geoAt, gN, gB, gCap, gKcap] at e
     rw [e] at c1
     exact c1 ⟨by rcases hi with rfl | rfl <;> addr_tac, by rcases hi with rfl | rfl <;> addr_tac⟩
   row := by
@@ -193,12 +196,12 @@ theorem oneMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Na
         (tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac)
         (mem_storeTbl 6 (by omega) _ (by simp [tblL]))).2⟩
   room i' hi' := by
-    simp only [geoAt] at hi' ⊢
+    simp only [geoAt, gN, gB, gCap, gKcap] at hi' ⊢
     rcases hi with rfl | rfl <;>
     exact ⟨tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac), tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac),
       tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac), tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac)⟩
   hroom k hk := by
-    simp only [geoAt] at hk ⊢
+    simp only [geoAt, gN, gB, gCap, gKcap] at hk ⊢
     rcases hi with rfl | rfl <;> exact tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac)
   cnt := tI_in hm _ _ (by rcases hi with rfl | rfl <;> addr_tac) (by rcases hi with rfl | rfl <;> addr_tac)
     (by rcases hi with rfl | rfl <;> addr_tac) (mem_storeTbl i (by omega) _ (by rcases hi with rfl | rfl <;> simp [tblL]))
@@ -209,25 +212,25 @@ theorem oneMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Na
   layR := by addr_tac
   layD := by addr_tac
   layK := by rcases hi with rfl | rfl <;> addr_tac
-  pos := by simp [geoAt]
-  cap1 := by simp [geoAt]
+  pos := by simp [geoAt, gN, gB, gCap, gKcap]
+  cap1 := by simp [geoAt, gN, gB, gCap, gKcap]
   pow := rfl
 
 theorem emptyMem_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) :
     EmptyMem (tI t) (geoAt (M0 + i * TW)) where
   slot j hj := by
-    simp only [geoAt] at hj
+    simp only [geoAt, gN, gB, gCap, gKcap] at hj
     refine tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => ?_)
     have c1 := (clear_memo i hi p hp).2
-    simp only [geoAt] at e
+    simp only [geoAt, gN, gB, gCap, gKcap] at e
     rw [e] at c1
     exact c1 ⟨by addr_tac, by addr_tac⟩
   room i' hi' := by
-    simp only [geoAt] at hi' ⊢
+    simp only [geoAt, gN, gB, gCap, gKcap] at hi' ⊢
     exact ⟨tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac), tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac),
       tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac), tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac)⟩
   hroom k hk := by
-    simp only [geoAt] at hk ⊢
+    simp only [geoAt, gN, gB, gCap, gKcap] at hk ⊢
     exact tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac)
   cnt := tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => (clear_memo i hi p hp).1 (by
     rw [e]; addr_tac))
@@ -237,7 +240,7 @@ theorem emptyMem_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : N
   layR := by addr_tac
   layD := by addr_tac
   layK := by addr_tac
-  pos := by simp [geoAt]
+  pos := by simp [geoAt, gN, gB, gCap, gKcap]
   pow := rfl
 
 end ConPanqueque.Start

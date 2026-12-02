@@ -85,9 +85,16 @@ static unsigned long env_mib(const char *name, unsigned long dflt) {
   return s ? strtoul(s, NULL, 10) : dflt;
 }
 
+/* The layout's extent (ConPanqueque/Code/Layout.lean, `SZ = H0 + 8 * HNw` bytes past PNK_BASE):
+   16 MiB of descriptors, 75 table/memo bands of TW = 4 GiB, an 8 GiB environment heap and a
+   256 GiB value heap: 577552 MiB.  The default maps that plus 1 GiB of slack.  MAP_NORESERVE
+   reserves no memory up front (only touched pages count), and fresh anonymous pages read zero,
+   as the proofs' initial memory (`InitMem`) assumes. */
+#define PNK_LAYOUT_MIB 577552UL
+
 int main(void) {
   const unsigned long mib = 1024UL * 1024UL;
-  unsigned long mem = env_mib("PNK_MEM_SIZE", 4096) * mib;
+  unsigned long mem = env_mib("PNK_MEM_SIZE", PNK_LAYOUT_MIB + 1024) * mib;
   unsigned long stack = env_mib("PNK_STACK_SIZE", 1024) * mib;
   char *m = mmap(PNK_BASE, mem + stack, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
