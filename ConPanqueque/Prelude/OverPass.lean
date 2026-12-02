@@ -1,20 +1,22 @@
 import ConPanqueque.Prelude.BlkEq
 
-/-! # The override pass
+/-! # The override pass: the stream's own copy of each prelude declaration moves into its slot
 
 The registry at `kRB` holds the stream's records `Q` (the first `nq = kNQ`) and then the prelude's
-`P`.  `overP`:
+`P` (`np` records).  `overP` builds a second registry at `kRA + 8·4096`, the way con-leche's `frontOf`
+prepares the stream:
 
-1. copies `P`'s record pointers into a second registry at `kRA + 8·4096` (checking every prelude
-   record has a key);
-2. walks `Q`: a record declaring some prelude record's key (`declP`: a value record's name, any
-   member's name of a block) must be that record (`eqP`: `recEqP`, or `blkEqP` for a block) and the
-   only stream record declaring that key (`scanP`), and is dropped; any other record is appended to
-   the second registry;
-3. points `kRB` at the second registry: `P` followed by the kept stream records.
+1. its slots `np + k` (`k < nq`) are cleared: they hold the marks of the stream records moved so far;
+2. for each prelude record `j`, in order (`frontBody`): its key (`keyP`, hanging on an empty block), then
+   the first unmarked stream record declaring the key (`declP`: a value record's name, any member's
+   name of a block) is marked and its pointer goes into slot `j` (`pickBody`); if there is none, the
+   prelude record's own pointer does;
+3. the unmarked stream records are appended after the `np` prelude slots, in order (`restBody`; the
+   slot written never lies above the mark read);
+4. `kRB` points at the second registry.
 
-`overP_spec`: the continuation runs with the second registry (`DeclsRel`) and the facts the bridge
-needs (`OverW`). -/
+`overP_spec`: the continuation runs with the second registry holding `frontW P Q` (front, then rest:
+con-leche's `frontSpec` on handles, by `frontW_idx`) and every prelude record keyed (`KeyW`). -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
@@ -29,66 +31,68 @@ variable {σ : Type}
 /-- The stream's record count, saved before the prelude's parse. -/
 def kNQ := ofString "knq"
 
-/-- Hang if a stream record before index `ovK` declares the key in `ovKey`. -/
-def scanP : ProgHOL 64 :=
-  .seq (.assign .local ovI (.const 0))
-  (.while (.cmp .lower (vv ovI) (vv ovK))
-    (.seq (.assign .local ovX (.load .one (slotE kRB ovI 1)))
-    (.seq declP
-    (.seq (.ite (.cmp .equal (vv ovFL) (.const 0)) .skip hang)
-      (.assign .local ovI (.op .add [vv ovI, .const 1]))))))
+/-- Clear mark `k` (slot `np + k` of the second registry). -/
+def clearBody : ProgHOL 64 :=
+  .seq (.assign .local ovT (.op .add [vv ovNP, vv ovK]))
+  (.seq (.store (slotE ovR2 ovT 1) (.const 0))
+    (.assign .local ovK (.op .add [vv ovK, .const 1])))
 
-/-- Hang unless the stream record at `ovD` is the record at `ovP` (a block word by word, member by member). -/
-def eqP : ProgHOL 64 :=
-  .seq (.assign .local ovT (.load .one (vv ovD))) (.ite (.cmp .equal (vv ovT) (.const 4)) blkEqP recEqP)
-
-/-- One prelude record against the stream record at `ovD`. -/
-def innerBody : ProgHOL 64 :=
-  .seq (.assign .local ovT (.op .add [vv kNQ, vv ovJ]))
-  (.seq (.assign .local ovP (.load .one (slotE kRB ovT 1)))
-  (.seq keyP
-  (.seq (.assign .local ovX (vv ovD))
-  (.seq declP
-  (.seq (.ite (.cmp .equal (vv ovFL) (.const 0)) .skip
-           (.seq scanP (.seq eqP (.assign .local ovDrop (.const 1)))))
-    (.assign .local ovJ (.op .add [vv ovJ, .const 1])))))))
-
-/-- One stream record. -/
-def streamBody : ProgHOL 64 :=
-  .seq (.assign .local ovD (.load .one (slotE kRB ovK 1)))
-  (.seq (.assign .local ovDrop (.const 0))
-  (.seq (.assign .local ovJ (.const 0))
-  (.seq (.while (.cmp .lower (vv ovJ) (vv ovNP)) innerBody)
+/-- Stream record `k` against the key in `ovKey`: the first unmarked one declaring it is taken
+(`ovD`, `ovDrop := 1`) and marked. -/
+def pickBody : ProgHOL 64 :=
+  .seq (.assign .local ovT (.op .add [vv ovNP, vv ovK]))
+  (.seq (.assign .local ovA (.load .one (slotE ovR2 ovT 1)))
   (.seq (.ite (.cmp .equal (vv ovDrop) (.const 0))
-           (.seq (.assign .local ovT (.op .add [vv ovNP, vv ovW]))
-           (.seq (.store (slotE ovR2 ovT 1) (vv ovD))
-             (.assign .local ovW (.op .add [vv ovW, .const 1]))))
-           .skip)
-    (.assign .local ovK (.op .add [vv ovK, .const 1]))))))
+      (.ite (.cmp .equal (vv ovA) (.const 0))
+        (.seq (.assign .local ovX (.load .one (slotE kRB ovK 1)))
+        (.seq declP
+          (.ite (.cmp .equal (vv ovFL) (.const 0)) .skip
+            (.seq (.assign .local ovD (vv ovX))
+            (.seq (.assign .local ovDrop (.const 1))
+              (.store (slotE ovR2 ovT 1) (.const 1)))))))
+        .skip)
+      .skip)
+    (.assign .local ovK (.op .add [vv ovK, .const 1]))))
 
-/-- One prelude record copied (its key checked). -/
-def copyBody : ProgHOL 64 :=
+/-- Prelude record `j`'s slot: the first unmarked stream record declaring its key, else itself. -/
+def frontBody : ProgHOL 64 :=
   .seq (.assign .local ovT (.op .add [vv kNQ, vv ovJ]))
   (.seq (.assign .local ovP (.load .one (slotE kRB ovT 1)))
   (.seq keyP
-  (.seq (.store (slotE ovR2 ovJ 1) (vv ovP))
-    (.assign .local ovJ (.op .add [vv ovJ, .const 1])))))
+  (.seq (.assign .local ovD (vv ovP))
+  (.seq (.assign .local ovDrop (.const 0))
+  (.seq (.assign .local ovK (.const 0))
+  (.seq (.while (.cmp .lower (vv ovK) (vv kNQ)) pickBody)
+  (.seq (.store (slotE ovR2 ovJ 1) (vv ovD))
+    (.assign .local ovJ (.op .add [vv ovJ, .const 1])))))))))
+
+/-- Stream record `k`, appended unless marked. -/
+def restBody : ProgHOL 64 :=
+  .seq (.assign .local ovT (.op .add [vv ovNP, vv ovK]))
+  (.seq (.assign .local ovA (.load .one (slotE ovR2 ovT 1)))
+  (.seq (.ite (.cmp .equal (vv ovA) (.const 0))
+      (.seq (.assign .local ovX (.load .one (slotE kRB ovK 1)))
+      (.seq (.assign .local ovT (.op .add [vv ovNP, vv ovW]))
+      (.seq (.store (slotE ovR2 ovT 1) (vv ovX))
+        (.assign .local ovW (.op .add [vv ovW, .const 1])))))
+      .skip)
+    (.assign .local ovK (.op .add [vv ovK, .const 1]))))
 
 /-- **The override pass.** -/
 def overP (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local ovN (.load .one (vv kRB)))
   (.seq (.assign .local ovNP (.op .sub [vv ovN, vv kNQ]))
   (.seq (.assign .local ovR2 (offE kRA 4096))
+  (.seq (.assign .local ovK (.const 0))
+  (.seq (.while (.cmp .lower (vv ovK) (vv kNQ)) clearBody)
   (.seq (.assign .local ovJ (.const 0))
-  (.seq (.while (.cmp .lower (vv ovJ) (vv ovNP)) copyBody)
+  (.seq (.while (.cmp .lower (vv ovJ) (vv ovNP)) frontBody)
   (.seq (.assign .local ovK (.const 0))
   (.seq (.assign .local ovW (.const 0))
-  (.seq (.while (.cmp .lower (vv ovK) (vv kNQ)) streamBody)
+  (.seq (.while (.cmp .lower (vv ovK) (vv kNQ)) restBody)
   (.seq (.assign .local ovT (.op .add [vv ovNP, vv ovW]))
   (.seq (.store (vv ovR2) (vv ovT))
-  (.seq (.assign .local kRB (vv ovR2)) rest))))))))))
-
-/-! ## What the pass establishes -/
+  (.seq (.assign .local kRB (vv ovR2)) rest))))))))))))
 
 end ConPanqueque.Prelude
 
@@ -97,80 +101,8 @@ namespace ConPanqueque.Prelude
 open ConPanqueque.Front ConPanqueque.T
 
 variable {σ : Type}
-
-theorem take_filter_eq {α : Type} [Inhabited α] (a : Array α) (p : α → Bool) : ∀ n, n ≤ a.size →
-    (a.toList.take n).filter p = ((List.range n).filter (fun k => p a[k]!)).map (fun k => a[k]!)
-  | 0, _ => by simp
-  | n + 1, hn => by
-    rw [List.take_succ, List.range_succ, List.filter_append, List.filter_append, List.map_append,
-      take_filter_eq a p n (by omega)]
-    congr 1
-    rw [List.getElem?_eq_getElem (by simp; omega), Option.toList_some]
-    have e : a[n]! = a[n] := getElem!_pos a n (by omega)
-    simp only [List.filter_cons, List.filter_nil, e, Array.getElem_toList]
-    split <;> simp [e]
-
-theorem recEnc_ctxH {C : Ctx} {F : Nat} {H H' : List (BitVec 64)} {o : Nat} {d : IDeclaration}
-    (h : RecEnc C F H o d) : RecEnc (ctxH C H') F H o d := h
 
 @[simp] theorem cellA_ctxH (C : Ctx) (H : List (BitVec 64)) (j : Nat) : cellA (ctxH C H) j = cellA C j := rfl
-
-def scanMods : List MlS := [ovI, ovX, ovY] ++ declMods
-
-/-- `scanP`: it returns only if no stream record before `k` declares `key`. -/
-theorem scanP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
-    {F rb capD : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
-    (hcap : 8 * (rb + 1 + capD) < 2 ^ 64) (hRB : Γ.get kRB = some (cellA C rb)) (k : Nat) (hk : k ≤ decls.size)
-    (hK : Γ.get ovK = some (BitVec.ofNat 64 k)) (key : NIdx) (hKey : Γ.get ovKey = some (Enc.idxW key)) :
-    Step (Inv (σ := σ) C s Γ [] D) scanP (fun t => (∀ k' (hk' : k' < k), (decls[k']'(by omega)).names.contains key = false) ∧
-      ∃ Γ', (∀ y, y ∉ scanMods → Γ'.get y = Γ.get y) ∧ Inv C s Γ' [] D t) := by
-  have hle : decls.size ≤ capD := hdr.2.1
-  refine step_seq (step_assignI ovI (.const 0) 0 (hD _ (by simp [ovVars])) rfl) ?_
-  refine fun t ht => (step_whileCE (s := s) (D := D) _ _
-    (fun C' Γ' => C' = C ∧ ∃ i, ∃ hik : i ≤ k, Γ'.get ovI = some (BitVec.ofNat 64 i) ∧
-      (∀ k' (hk' : k' < i), (decls[k']'(by omega)).names.contains key = false) ∧ (∀ y, y ∉ scanMods → Γ'.get y = Γ.get y))
-    (fun C' Γ' => C' = C ∧ (∀ k' (hk' : k' < k), (decls[k']'(by omega)).names.contains key = false) ∧
-      (∀ y, y ∉ scanMods → Γ'.get y = Γ.get y))
-    C _ ⟨rfl, 0, Nat.zero_le _, by simp (config := {decide := true}) [T.Env.get_cons], fun k' h => absurd h (by omega),
-      frame_cons (fun _ _ => rfl) ovI (by decide) _⟩ ?_ t ht).imp id
-    (fun ⟨hn, C', Γ', ⟨hC, hall, hag⟩, hq⟩ => by subst C'; exact ⟨hn, hall, Γ', hag, hq⟩)
-  intro C' Γ' ⟨hC, i, hi, gI, hdone, hag⟩
-  subst C'
-  have gK : Γ'.get ovK = some (BitVec.ofNat 64 k) := frame_get hag (by decide) hK
-  refine ⟨bw (i < k), sev_lowerV _ _ _ _ _ gI gK (by omega) (by omega), fun h0 => ?_, fun h1 => ?_⟩
-  · have : i = k := by have := bw_eq0' h0; omega
-    subst this; exact ⟨rfl, hdone, hag⟩
-  · have hlt := bw_ne0' h1
-    obtain ⟨o, ho, hro⟩ := regAt hdr i (by omega)
-    refine step_seq (step_loadW ovX (slotE kRB ovI 1) _ _ ho (hD _ (by simp [ovVars]))
-      (by rw [sev_slot _ C kRB ovI rb i 1 (frame_get hag (by decide) hRB) gI (by omega)])) ?_
-    have f1 := frame_cons hag ovX (by decide) (cellA C o)
-    refine step_cont (declP_step hD hro (by simp (config := {decide := true}) [T.Env.get_cons]) key
-      (frame_get f1 (by decide) hKey)) (fun t ⟨Γ2, gF, hag2, ht2⟩ => step_here ?_ ht2)
-    have f2 : ∀ y, y ∉ scanMods → Γ2.get y = Γ.get y := fun y hy =>
-      (hag2 y (fun h => hy (List.mem_append_right _ h))).trans (f1 y hy)
-    refine step_seq (Q := fun t => decls[i].names.contains key = false ∧ Inv C s Γ2 [] D t)
-      (step_ifI _ _ (sev_eqC _ ovFL 0 _ gF) (fun he => fun t ht => (step_skipI t ht).imp id (fun ⟨a, b⟩ => ⟨a, by
-          cases e : decls[i].names.contains key
-          · rfl
-          · rw [e] at he; exact absurd (ite10_ne he) (by decide), b⟩))
-        (fun _ => step_hangI)) ?_
-    intro t ⟨hne, ht⟩
-    have gI2 : Γ2.get ovI = some (BitVec.ofNat 64 i) := by rw [hag2 _ (by decide)]; simp (config := {decide := true}) [T.Env.get_cons, gI]
-    refine (step_assignI ovI (.op .add [vv ovI, .const 1]) _ (hD _ (by simp [ovVars])) (sev_succV _ ovI i gI2)
-      t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, C, _, ⟨rfl, i + 1, by omega,
-        by simp (config := {decide := true}) [T.Env.get_cons], fun k' hk' => ?_, frame_cons f2 ovI (by decide) _⟩, hq⟩)
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hk' with h | rfl
-    · exact hdone k' h
-    · exact hne
-
-end ConPanqueque.Prelude
-
-namespace ConPanqueque.Prelude
-
-open ConPanqueque.Front ConPanqueque.T
-
-variable {σ : Type}
 
 /-- The values the pass keeps fixed. -/
 structure OvFix (C : Ctx) (rb nq np r2 : Nat) (Γ : Env) : Prop where
@@ -204,14 +136,6 @@ theorem sev_addV (Γ : Env) (x y : MlS) (a b : Nat) (hx : Γ.get x = some (BitVe
   simp only [sev, vv, hx, hy, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
   rw [ConPanqueque.Code.addr_add]
 
-/-- The keys of the first `j` prelude records (the prelude starts at index `nq`). -/
-def keysUpTo (decls : Array IDeclaration) (nq j : Nat) : List NIdx :=
-  (List.range j).map (fun j' => keyOf decls[nq + j']!)
-
-theorem keysUpTo_succ (decls : Array IDeclaration) (nq j : Nat) :
-    keysUpTo decls nq (j + 1) = keysUpTo decls nq j ++ [keyOf decls[nq + j]!] := by
-  simp [keysUpTo, List.range_succ]
-
 /-- The registry is unchanged where the pass does not write. -/
 theorem declsRel_agree {C : Ctx} {F rb capD a b : Nat} {H H' : List (BitVec 64)} {decls : Array IDeclaration}
     (h : DeclsRel C F rb capD H decls) (ha : Agree a b H H') (hrb : rb + 1 + capD ≤ a) (hbF : b ≤ F) :
@@ -221,172 +145,37 @@ theorem declsRel_agree {C : Ctx} {F rb capD a b : Nat} {H H' : List (BitVec 64)}
   obtain ⟨o, ho, hr⟩ := h5 k hk
   exact ⟨o, by rw [ha.2 _ (Or.inl (by omega))]; exact ho, recEnc_keeps hr (agree_keeps ha hbF)⟩
 
-def eqMods : List MlS := ovT :: (blkMods ++ recMods)
+theorem agree_mono {a b a' b' : Nat} {H H' : List (BitVec 64)} (h : Agree a b H H') (ha : a' ≤ a) (hb : b ≤ b') :
+    Agree a' b' H H' := ⟨h.1, fun c hc => h.2 c (by omega)⟩
 
-/-- `eqP`: it returns only if the stream record at `ovD` is the record at `ovP`. -/
-theorem eqP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
-    (hHL : C.H.length < 2 ^ 61) {F od op : Nat} {d p : IDeclaration} (hrd : RecEnc C F C.H od d)
-    (hrp : RecEnc C F C.H op p) (hd : Γ.get ovD = some (cellA C od)) (hp : Γ.get ovP = some (cellA C op)) :
-    Step (Inv (σ := σ) C s Γ [] D) eqP (fun t => d = p ∧ ∃ Γ', (∀ y, y ∉ eqMods → Γ'.get y = Γ.get y) ∧
-      Inv C s Γ' [] D t) := by
-  refine step_seq (step_loadW ovT (vv ovD) od _ (recEnc_tag hrd) (hD _ (by simp [ovVars]))
-    (by simpa [sev, vv] using hd)) ?_
-  have f0 : ∀ y, y ∉ eqMods → T.Env.get ((ovT, BitVec.ofNat 64 (tagOf d)) :: Γ) y = Γ.get y :=
-    frame_cons (fun _ _ => rfl) ovT (by decide) _
-  have hd0 : T.Env.get ((ovT, BitVec.ofNat 64 (tagOf d)) :: Γ) ovD = some (cellA C od) := frame_get f0 (by decide) hd
-  have hp0 : T.Env.get ((ovT, BitVec.ofNat 64 (tagOf d)) :: Γ) ovP = some (cellA C op) := frame_get f0 (by decide) hp
-  refine step_ifI _ _ (sev_eqC _ ovT 4 (BitVec.ofNat 64 (tagOf d)) (by simp (config := {decide := true}) [T.Env.get_cons]))
-    (fun h4 => ?_) (fun h4 => ?_)
-  · have ht4 : tagOf d = 4 := tagOf_inj (tagOf_lt d) (by omega) (ite10_ne h4)
-    cases d with
-    | indDecl block nP =>
-      exact fun t ht => (blkEqP_step hD hHL hrd hrp hd0 hp0 t ht).imp id (fun ⟨hn, e, Γ', hag, hq⟩ =>
-        ⟨hn, e, Γ', fun y hy => (hag y (fun h => hy (List.mem_cons_of_mem _ (List.mem_append_left _ h)))).trans (f0 y hy), hq⟩)
-    | _ => simp [tagOf] at ht4
-  · have hv : isVal d = true := isVal_of_tag (fun e => ite10_eq h4 (by rw [e]))
-    exact fun t ht => (recEqP_step hD hrd hrp hv hd0 hp0 t ht).imp id (fun ⟨hn, e, Γ', hag, hq⟩ =>
-      ⟨hn, e, Γ', fun y hy => (hag y (fun h => hy (List.mem_cons_of_mem _ (List.mem_append_right _ h)))).trans (f0 y hy), hq⟩)
+theorem bw_mark0 {b : Bool} (h : bw (b = true) = 0) : b = false := by
+  cases b
+  · rfl
+  · exact absurd h (by decide)
 
-/-- The locals the inner loop writes. -/
-def innerMods0 : List MlS := [ovT, ovP, ovB, ovO, ovKey, ovDrop] ++ scanMods ++ eqMods
-def innerMods : List MlS := ovJ :: innerMods0
+theorem bw_mark1 {b : Bool} (h : bw (b = true) ≠ 0) : b = true := by
+  cases b
+  · exact absurd rfl h
+  · rfl
 
-theorem im0 {y : MlS} (h : y ∉ innerMods) : y ∉ innerMods0 := fun h' => h (List.mem_cons_of_mem _ h')
+theorem ite10_bw {b : Bool} (h : (if bw (b = true) = BitVec.ofNat 64 0 then (1 : BitVec 64) else 0) ≠ 0) : b = false :=
+  bw_mark0 (ite10_ne h)
 
-/-- The keys among the first `j` declared by `d`. -/
-def anyKey (decls : Array IDeclaration) (nq j : Nat) (d : IDeclaration) : Bool :=
-  (keysUpTo decls nq j).any (fun key => d.names.contains key)
+theorem ite10_bw' {b : Bool} (h : (if bw (b = true) = BitVec.ofNat 64 0 then (1 : BitVec 64) else 0) = 0) : b = true :=
+  bw_mark1 (ite10_eq h)
 
-/-- The inner loop: the stream record `d` at `od` (index `k`) against the prelude's records. -/
-theorem inner_step {C : Ctx} {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D) (hHL : C.H.length < 2 ^ 61)
-    {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
-    (hsz : decls.size = nq + np) (hcap : 8 * (rb + 1 + capD) < 2 ^ 64)
-    (k : Nat) (hk : k < nq) (od : Nat) (hrd : RecEnc C F C.H od decls[k]) (Γ0 : Env) (hfix : OvFix C rb nq np r2 Γ0)
-    (hK : Γ0.get ovK = some (BitVec.ofNat 64 k)) (hDd : Γ0.get ovD = some (cellA C od)) :
-    Step (Inv (σ := σ) C s ((ovJ, 0) :: (ovDrop, 0) :: Γ0) [] D) (.while (.cmp .lower (vv ovJ) (vv ovNP)) innerBody)
-      (fun t => ∃ Γ', Γ'.get ovDrop = some (if anyKey decls nq np decls[k] then 1 else 0) ∧
-        (∀ j (hj : j < np), decls[k].names.contains (keyOf (decls[nq + j]'(by omega))) = true →
-          decls[k] = decls[nq + j]'(by omega)) ∧
-        (∀ j (hj : j < np), decls[k].names.contains (keyOf (decls[nq + j]'(by omega))) = true →
-          ∀ k' (hk' : k' < k), (decls[k']'(by omega)).names.contains (keyOf (decls[nq + j]'(by omega))) = false) ∧
-        (∀ y, y ∉ innerMods → Γ'.get y = Γ0.get y) ∧ Inv C s Γ' [] D t) := by
-  have hle : decls.size ≤ capD := hdr.2.1
-  let d := decls[k]
-  let I : Ctx → Env → Prop := fun C' Γ' => C' = C ∧ ∃ j, ∃ hjn : j ≤ np, Γ'.get ovJ = some (BitVec.ofNat 64 j) ∧
-    Γ'.get ovDrop = some (if anyKey decls nq j d then 1 else 0) ∧
-    (∀ j' (hj' : j' < j), d.names.contains (keyOf (decls[nq + j']'(by omega))) = true → d = decls[nq + j']'(by omega)) ∧
-    (∀ j' (hj' : j' < j), d.names.contains (keyOf (decls[nq + j']'(by omega))) = true →
-      ∀ k' (hk' : k' < k), (decls[k']'(by omega)).names.contains (keyOf (decls[nq + j']'(by omega))) = false) ∧
-    (∀ y, y ∉ innerMods → Γ'.get y = Γ0.get y)
-  have f00 : ∀ y, y ∉ innerMods → T.Env.get ((ovJ, 0) :: (ovDrop, 0) :: Γ0) y = Γ0.get y :=
-    frame_cons (frame_cons (fun _ _ => rfl) ovDrop (by decide) 0) ovJ (by decide) 0
-  refine fun t ht => (step_whileCE (s := s) (D := D) _ _ I
-    (fun C' Γ' => C' = C ∧ I C' Γ' ∧ Γ'.get ovJ = some (BitVec.ofNat 64 np)) C _ ⟨rfl, 0, Nat.zero_le _,
-      by simp (config := {decide := true}) [T.Env.get_cons],
-      by simp (config := {decide := true}) [T.Env.get_cons, anyKey, keysUpTo], fun j' h => absurd h (by omega),
-      fun j' h => absurd h (by omega), f00⟩ ?_ t ht).imp id (fun ⟨hn, C', Γ', ⟨hC, ⟨_, j2, hj2, gJ, gDrop, heq,
-        hscan, hag⟩, gJ'⟩, hq⟩ => by
-      subst C'
-      have : j2 = np := by
-        rw [gJ] at gJ'; exact ofNat_inj63 (by omega) (by omega) (Option.some.inj gJ')
-      subst this
-      exact ⟨hn, Γ', gDrop, heq, hscan, hag, hq⟩)
-  intro C' Γ' hI
-  obtain ⟨hC, j, hj, gJ, gDrop, heq, hscan, hag⟩ := hI
-  subst C'
-  have hfx : OvFix C rb nq np r2 Γ' := ovFix_agree hfix (fun y hy => by
-    rcases hy with rfl | rfl | rfl | rfl <;> exact hag _ (by decide))
-  refine ⟨bw (j < np), sev_lowerV _ _ _ _ _ gJ hfx.np (by omega) (by omega), fun h0 => ?_, fun h1 => ?_⟩
-  · have : j = np := by have := bw_eq0' h0; omega
-    subst this
-    exact ⟨rfl, ⟨rfl, j, hj, gJ, gDrop, heq, hscan, hag⟩, gJ⟩
-  · have hlt := bw_ne0' h1
-    obtain ⟨op, hop, hrp⟩ := regAt hdr (nq + j) (by omega)
-    refine step_seq (step_assignI ovT (.op .add [vv kNQ, vv ovJ]) _ (hD _ (by simp [ovVars]))
-      (sev_addV _ _ _ nq j hfx.nq gJ)) ?_
-    have f1 : ∀ y, y ∉ innerMods0 → T.Env.get ((ovT, BitVec.ofNat 64 (nq + j)) :: Γ') y = Γ'.get y :=
-      frame_cons (fun _ _ => rfl) ovT (by decide) _
-    refine step_seq (step_loadW ovP (slotE kRB ovT 1) _ _ hop (hD _ (by simp [ovVars]))
-      (by rw [sev_slot _ C kRB ovT rb (nq + j) 1 (frame_get f1 (by decide) hfx.rb)
-        (by simp (config := {decide := true}) [T.Env.get_cons]) (by omega)])) ?_
-    have f2 := frame_cons f1 ovP (by decide) (cellA C op)
-    refine step_cont (keyP_step hD hrp (by simp (config := {decide := true}) [T.Env.get_cons]))
-      (fun t ⟨key, Γ3, hkey, hag3, gKey, ht3⟩ => step_here ?_ ht3)
-    have hkeyOf : keyOf decls[nq + j] = key := by simp [keyOf, hkey]
-    have f3 : ∀ y, y ∉ innerMods0 → Γ3.get y = Γ'.get y := fun y hy =>
-      (hag3 y (fun e => hy (by simp [e, innerMods0])) (fun e => hy (by simp [e, innerMods0]))
-        (fun e => hy (by simp [e, innerMods0])) (fun e => hy (by simp [e, innerMods0]))).trans (f2 y hy)
-    have gP3 : Γ3.get ovP = some (cellA C op) := by
-      rw [hag3 _ (by decide) (by decide) (by decide) (by decide)]; simp (config := {decide := true}) [T.Env.get_cons]
-    have gD3 : Γ3.get ovD = some (cellA C od) := frame_get f3 (by decide) (frame_get hag (by decide) hDd)
-    refine step_seq (step_assignI ovX (vv ovD) (cellA C od) (hD _ (by simp [ovVars]))
-      (by simp only [sev, vv]; exact gD3)) ?_
-    have f4 := frame_cons f3 ovX (by decide) (cellA C od)
-    refine step_cont (declP_step hD hrd (by simp (config := {decide := true}) [T.Env.get_cons]) key
-      (by rw [get_cons_ne _ _ _ _ (by decide)]; exact gKey)) (fun t ⟨Γ5, gF, hag5, ht5⟩ => step_here ?_ ht5)
-    have f5 : ∀ y, y ∉ innerMods0 → Γ5.get y = Γ'.get y := fun y hy =>
-      (hag5 y (fun h => hy (List.mem_append_left _ (List.mem_append_right _ (List.mem_append_right _ h))))).trans (f4 y hy)
-    have g5 : ∀ y, y ∉ declMods → y ≠ ovX → Γ5.get y = Γ3.get y := fun y h1 h2 => by
-      rw [hag5 y h1, get_cons_ne _ _ _ _ h2]
-    have hcK : (keysUpTo decls nq (j + 1)) = keysUpTo decls nq j ++ [key] := by
-      rw [keysUpTo_succ, getElem!_pos decls (nq + j) (by omega), hkeyOf]
-    -- the comparison
-    refine step_seq (Q := fun t => ∃ Γ6, Γ6.get ovDrop = some (if anyKey decls nq (j + 1) d then 1 else 0) ∧
-        (d.names.contains key = true → d = decls[nq + j]) ∧
-        (d.names.contains key = true → ∀ k' (hk' : k' < k), (decls[k']'(by omega)).names.contains key = false) ∧
-        (∀ y, y ∉ innerMods0 → Γ6.get y = Γ'.get y) ∧ Inv C s Γ6 [] D t)
-      (step_ifI _ _ (sev_eqC _ ovFL 0 _ gF) (fun he => ?_) (fun he => ?_)) ?_
-    · have hnc : d.names.contains key = false := by
-        cases e : d.names.contains key
-        · rfl
-        · simp only [d] at e; rw [e] at he; exact absurd (ite10_ne he) (by decide)
-      have e : anyKey decls nq (j + 1) d = anyKey decls nq j d := by
-        have hnc' : decls[k].names.contains key = false := hnc
-        rw [anyKey, anyKey, hcK, List.any_append]
-        simp only [List.any_cons, List.any_nil, Bool.or_false, hnc, hnc']
-      have gD5 : Γ5.get ovDrop = some (if anyKey decls nq j d then 1 else 0) := by
-        rw [g5 _ (by decide) (by decide), hag3 _ (by decide) (by decide) (by decide) (by decide)]
-        simp (config := {decide := true}) only [T.Env.get_cons, ite_false]; exact gDrop
-      refine fun t ht => (step_skipI t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, Γ5, by rw [e]; exact gD5,
-        fun h => absurd (h.symm.trans hnc) (by decide), fun h => absurd (h.symm.trans hnc) (by decide), f5, hq⟩)
-    · have hc : d.names.contains key = true := by
-        cases e : d.names.contains key
-        · simp only [d] at e; rw [e] at he; exact absurd he (by decide)
-        · rfl
-      have gR5 : Γ5.get kRB = some (cellA C rb) := frame_get f5 (by decide) hfx.rb
-      have gK5 : Γ5.get ovKey = some (Enc.idxW key) := by
-        rw [g5 _ (by decide) (by decide)]; exact gKey
-      refine step_cont (scanP_step hD hdr hcap gR5 k (by omega) (frame_get f5 (by decide) (frame_get hag (by decide) hK))
-        key gK5) (fun t ⟨hsc, Γ6, hag6, ht6⟩ => step_here ?_ ht6)
-      have f6 : ∀ y, y ∉ innerMods0 → Γ6.get y = Γ'.get y := fun y hy =>
-        (hag6 y (fun h => hy (List.mem_append_left _ (List.mem_append_right _ h)))).trans (f5 y hy)
-      have gP6 : Γ6.get ovP = some (cellA C op) := by
-        rw [hag6 _ (by decide), g5 _ (by decide) (by decide)]; exact gP3
-      refine step_cont (eqP_step hD hHL hrd hrp (frame_get f6 (by decide) (frame_get hag (by decide) hDd)) gP6)
-        (fun t ⟨hdp, Γ7, hag7, ht7⟩ => step_here ?_ ht7)
-      have f7 : ∀ y, y ∉ innerMods0 → Γ7.get y = Γ'.get y := fun y hy =>
-        (hag7 y (fun h => hy (List.mem_append_right _ h))).trans (f6 y hy)
-      have e : anyKey decls nq (j + 1) d = true := by
-        have hc' : decls[k].names.contains key = true := hc
-        rw [anyKey, hcK, List.any_append]
-        simp only [List.any_cons, List.any_nil, Bool.or_false, hc, hc', Bool.or_true]
-      refine fun t ht => (step_assignI ovDrop (.const 1) 1 (hD _ (by simp [ovVars])) rfl t ht).imp id (fun ⟨hn, hq⟩ =>
-        ⟨hn, _, by rw [e]; simp (config := {decide := true}) [T.Env.get_cons], fun _ => hdp, fun _ => hsc,
-          frame_cons f7 ovDrop (by decide) 1, hq⟩)
-    · intro t ⟨Γ6, gDrop6, heq6, hsc6, hag6, ht6⟩
-      have gJ6 : Γ6.get ovJ = some (BitVec.ofNat 64 j) := frame_get hag6 (by decide) gJ
-      refine (step_assignI ovJ (.op .add [vv ovJ, .const 1]) _ (hD _ (by simp [ovVars])) (sev_succV _ ovJ j gJ6)
-        t ht6).imp id (fun ⟨hn, hq⟩ => ⟨hn, C, _, ⟨rfl, j + 1, by omega, by simp (config := {decide := true}) [T.Env.get_cons],
-          by rw [get_cons_ne _ _ _ _ (by decide)]; exact gDrop6, fun j' hj' hc' => ?_, fun j' hj' hc' => ?_,
-          fun y hy => ?_⟩, hq⟩)
-      · rcases Nat.lt_succ_iff_lt_or_eq.mp hj' with h | rfl
-        · exact heq j' h hc'
-        · exact heq6 (hkeyOf ▸ hc')
-      · rcases Nat.lt_succ_iff_lt_or_eq.mp hj' with h | rfl
-        · exact hscan j' h hc'
-        · simp only [hkeyOf] at hc' ⊢; exact hsc6 hc'
-      · have h0 : y ≠ ovJ := fun e => hy (by simp [e, innerMods])
-        rw [get_cons_ne _ _ _ _ h0, hag6 y (im0 hy)]; exact hag y hy
+/-- The stream's records, by index. -/
+def qOf (decls : Array IDeclaration) : Nat → IDeclaration := fun k => decls[k]!
+
+/-- The prelude's records, by index (from `nq`). -/
+def pOf (decls : Array IDeclaration) (nq : Nat) : Nat → IDeclaration := fun j => decls[nq + j]!
+
+theorem find_range_succ (g : Nat → Bool) (i : Nat) :
+    (List.range (i + 1)).find? g = ((List.range i).find? g).or (if g i then some i else none) := by
+  rw [List.range_succ, List.find?_append]
+  congr 1
+  simp only [List.find?_cons, List.find?_nil]
+  split <;> simp_all
 
 end ConPanqueque.Prelude
 
@@ -396,278 +185,59 @@ open ConPanqueque.Front ConPanqueque.T
 
 variable {σ : Type}
 
-/-- The kept stream indices below `k`. -/
-def keptIdx (decls : Array IDeclaration) (keys : List NIdx) (k : Nat) : List Nat :=
-  (List.range k).filter (fun k' => keepW keys decls[k']!)
-
-theorem keptIdx_succ (decls : Array IDeclaration) (keys : List NIdx) (k : Nat) :
-    keptIdx decls keys (k + 1) = keptIdx decls keys k ++ (if keepW keys decls[k]! then [k] else []) := by
-  simp only [keptIdx, List.range_succ, List.filter_append, List.filter_cons, List.filter_nil]
-  try (split <;> simp_all)
-
-theorem keptIdx_lt (decls : Array IDeclaration) (keys : List NIdx) (k : Nat) :
-    ∀ x ∈ keptIdx decls keys k, x < k := by
-  intro x hx; simp only [keptIdx, List.mem_filter, List.mem_range] at hx; exact hx.1
-
-/-- The stream loop's invariant at record `k`, image `H'`. -/
-structure StreamInv (C : Ctx) (F rb capD nq np r2 : Nat) (decls : Array IDeclaration) (H' : List (BitVec 64))
-    (k : Nat) : Prop where
-  agree : Agree r2 (r2 + 1 + capD) C.H H'
-  pre : ∀ j, j < np → H'[r2 + 1 + j]? = C.H[rb + 1 + nq + j]?
-  kept : ∀ i, i < (keptIdx decls (keysUpTo decls nq np) k).length →
-    ∃ x, (keptIdx decls (keysUpTo decls nq np) k)[i]? = some x ∧ H'[r2 + 1 + np + i]? = C.H[rb + 1 + x]?
-  eq : ∀ k' (hk' : k' < k) (hs : k' < decls.size) j (hj : nq + j < decls.size), j < np →
-    decls[k'].names.contains (keyOf decls[nq + j]) = true → decls[k'] = decls[nq + j]
-  uniq : ∀ k1 k2 (h1 : k1 < decls.size) (h2 : k2 < decls.size), k1 < k2 → k2 < k →
-    ∀ j (hj : nq + j < decls.size), j < np → decls[k1].names.contains (keyOf decls[nq + j]) = true →
-      decls[k2].names.contains (keyOf decls[nq + j]) = true → False
-
-end ConPanqueque.Prelude
-
-namespace ConPanqueque.Prelude
-
-open ConPanqueque.Front ConPanqueque.T
-
-variable {σ : Type}
-
-theorem streamInv_step {C : Ctx} {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} {H' H'' : List (BitVec 64)}
-    {k : Nat} (hk : k < decls.size) (hI : StreamInv C F rb capD nq np r2 decls H' k)
-    (heq : ∀ j (hj : j < np) (hj' : nq + j < decls.size), decls[k].names.contains (keyOf decls[nq + j]) = true →
-      decls[k] = decls[nq + j])
-    (hscan : ∀ j (hj : j < np) (hj' : nq + j < decls.size), decls[k].names.contains (keyOf decls[nq + j]) = true →
-      ∀ k' (hk' : k' < k), (decls[k']'(by omega)).names.contains (keyOf decls[nq + j]) = false)
-    (hagree : Agree r2 (r2 + 1 + capD) C.H H'') (hpre : ∀ j, j < np → H''[r2 + 1 + j]? = H'[r2 + 1 + j]?)
-    (hkept : ∀ i, i < (keptIdx decls (keysUpTo decls nq np) (k + 1)).length →
-      ∃ x, (keptIdx decls (keysUpTo decls nq np) (k + 1))[i]? = some x ∧ H''[r2 + 1 + np + i]? = C.H[rb + 1 + x]?) :
-    StreamInv C F rb capD nq np r2 decls H'' (k + 1) where
-  agree := hagree
-  pre j hj := (hpre j hj).trans (hI.pre j hj)
-  kept := hkept
-  eq k' hk' hs j hj h := by
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hk' with h' | rfl
-    · exact hI.eq k' h' hs j hj h
-    · exact heq j h hj
-  uniq k1 k2 h1 h2 h12 hk2 j hj hjn hc1 hc2 := by
-    rcases Nat.lt_succ_iff_lt_or_eq.mp hk2 with h | rfl
-    · exact hI.uniq k1 k2 h1 h2 h12 h j hj hjn hc1 hc2
-    · have := hscan j hjn hj hc2 k1 h12
-      rw [hc1] at this; cases this
-
-theorem inv_hlen {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {t : PState σ}
-    (ht : Inv C s Γ M D t) : C.H.length < 2 ^ 61 := by
-  obtain ⟨H', hp, ha⟩ := ht.sr.heap
-  have := ha.len; have := hp.length_le; have := hok.heapLay; omega
-
-theorem streamBody_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
+/-- The clearing loop: every mark slot `np + k` (`k < nq`) holds `0`. -/
+theorem clear_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
     {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
-    (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64) (hrb : rb + 1 + capD ≤ r2)
-    (hF : r2 + 1 + capD ≤ F) (hHL0 : C.H.length < 2 ^ 61)
-    (k : Nat) (hk : k < nq) (H' : List (BitVec 64)) (hI : StreamInv C F rb capD nq np r2 decls H' k)
-    (Γ0 Γ : Env) (hfix : OvFix C rb nq np r2 Γ) (hK : Γ.get ovK = some (BitVec.ofNat 64 k))
-    (hW : Γ.get ovW = some (BitVec.ofNat 64 (keptIdx decls (keysUpTo decls nq np) k).length))
-    (hag : ∀ y, y ∉ ovVars → Γ.get y = Γ0.get y) :
-    Step (Inv (σ := σ) (ctxH C H') s Γ [] D) streamBody (fun t => ∃ H'' Γ', StreamInv C F rb capD nq np r2 decls H'' (k + 1) ∧
-      OvFix C rb nq np r2 Γ' ∧ Γ'.get ovK = some (BitVec.ofNat 64 (k + 1)) ∧
-      Γ'.get ovW = some (BitVec.ofNat 64 (keptIdx decls (keysUpTo decls nq np) (k + 1)).length) ∧
-      (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y) ∧ Inv (ctxH C H'') s Γ' [] D t) := by
-  have hHL : (ctxH C H').H.length < 2 ^ 61 := by show H'.length < _; rw [hI.agree.1]; exact hHL0
-  have hle : decls.size ≤ capD := hdr.2.1
-  have hdr' : DeclsRel (ctxH C H') F rb capD (ctxH C H').H decls := declsRel_agree hdr hI.agree (by omega) hF
-  obtain ⟨od, hod, hrd⟩ := regAt hdr' k (by omega)
-  have hfix' := ovFix_ctxH hfix H'
-  refine step_seq (step_loadW ovD (slotE kRB ovK 1) _ _ hod (hD _ (by simp [ovVars]))
-    (by rw [sev_slot _ _ kRB ovK rb k 1 hfix'.rb hK (by omega)])) ?_
-  refine step_seq (step_assignI ovDrop (.const 0) 0 (hD _ (by simp [ovVars])) rfl) ?_
-  refine step_seq (step_assignI ovJ (.const 0) 0 (hD _ (by simp [ovVars])) rfl) ?_
-  let Γ1 : Env := (ovD, cellA C od) :: Γ
-  have hfix1 : OvFix (ctxH C H') rb nq np r2 Γ1 := ovFix_cons hfix' _ (by decide) _
-  refine step_cont (inner_step hD hHL hdr' hsz (by omega) k hk od hrd Γ1 hfix1
-    ((by simp (config := {decide := true}) [Γ1, T.Env.get_cons, hK])) (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]))
-    (fun t ⟨Γ2, gDrop, heq, hscan, hag2, ht2⟩ => ?_)
-  have hfix2 : OvFix (ctxH C H') rb nq np r2 Γ2 := ovFix_agree hfix1 (fun y hy => by
-    rcases hy with rfl | rfl | rfl | rfl <;> exact hag2 _ (by decide))
-  have gK2 : Γ2.get ovK = some (BitVec.ofNat 64 k) := by
-    rw [hag2 _ (by decide)]; simp (config := {decide := true}) [Γ1, T.Env.get_cons, hK]
-  have gD2 : Γ2.get ovD = some (cellA C od) := by
-    rw [hag2 _ (by decide)]; simp (config := {decide := true}) [Γ1, T.Env.get_cons]
-  have g2 : ∀ y, y ∉ ovVars → Γ2.get y = Γ0.get y := by
-    intro y hy
-    have hy' : y ∉ innerMods := fun h => hy (by
-      have : ∀ z ∈ innerMods, z ∈ ovVars := by decide
-      exact this y h)
-    rw [hag2 y hy']
-    have h3 : y ≠ ovD := fun e => hy (by simp [e, ovVars])
-    simp only [Γ1, get_cons_ne _ _ _ _ h3]; exact hag y hy
-  have gW2 : Γ2.get ovW = some (BitVec.ofNat 64 (keptIdx decls (keysUpTo decls nq np) k).length) := by
-    rw [hag2 _ (by decide)]; simp only [Γ1, get_cons_ne _ _ _ _ (show ovW ≠ ovD by decide)]; exact hW
-  let keys := keysUpTo decls nq np
-  let w := (keptIdx decls keys k).length
-  have hwk : w ≤ k := by
-    have := List.Sublist.length_le (List.filter_sublist (p := fun k' => keepW keys decls[k']!) (l := List.range k))
-    simpa [keptIdx, w] using this
-  have heq' : ∀ j (hj : j < np) (hj' : nq + j < decls.size), decls[k].names.contains (keyOf decls[nq + j]) = true →
-      decls[k] = decls[nq + j] := fun j hj _ h => heq j hj h
-  have hscan' : ∀ j (hj : j < np) (hj' : nq + j < decls.size), decls[k].names.contains (keyOf decls[nq + j]) = true →
-      ∀ k' (hk' : k' < k), (decls[k']'(by omega)).names.contains (keyOf decls[nq + j]) = false :=
-    fun j hj _ h => hscan j hj h
-  refine step_here ?_ ht2
-  refine step_seq (Q := fun t => ∃ H'' Γ3, StreamInv C F rb capD nq np r2 decls H'' (k + 1) ∧
-      OvFix C rb nq np r2 Γ3 ∧ Γ3.get ovK = some (BitVec.ofNat 64 k) ∧
-      Γ3.get ovW = some (BitVec.ofNat 64 (keptIdx decls keys (k + 1)).length) ∧
-      (∀ y, y ∉ ovVars → Γ3.get y = Γ0.get y) ∧ Inv (ctxH C H'') s Γ3 [] D t)
-    (step_ifI _ _ (sev_eqC _ ovDrop 0 _ gDrop) (fun h0 => ?_) (fun h0 => ?_)) ?_
-  · -- kept
-    have h' := ite10_ne h0
-    have hkeep : keepW keys decls[k] = true := by
-      have : anyKey decls nq np decls[k] = false := by
-        cases e : anyKey decls nq np decls[k]
-        · rfl
-        · exfalso; rw [e] at h'; exact absurd h' (by decide)
-      show (!(anyKey decls nq np decls[k])) = true
-      rw [this]; rfl
-    have hkk : keptIdx decls keys (k + 1) = keptIdx decls keys k ++ [k] := by
-      rw [keptIdx_succ, getElem!_pos decls k (by omega), if_pos hkeep]
-    refine step_seq (step_assignI ovT (.op .add [vv ovNP, vv ovW]) _ (hD _ (by simp [ovVars]))
-      (sev_addV _ _ _ np w hfix2.np gW2)) ?_
-    have hj : r2 + 1 + (np + w) < (ctxH C H').H.length := by
-      show _ < H'.length; rw [hI.agree.1]; have := hdr.2.2.2.1; omega
-    refine step_seq (T.step_heapStoreI (ctxOK_ctxH hok) (slotE ovR2 ovT 1) (vv ovD) (r2 + 1 + (np + w)) hj (cellA C od)
-      (by rw [sev_slot _ _ ovR2 ovT r2 (np + w) 1 (ovFix_cons hfix2 ovT (by decide) _).r2
-        (by simp (config := {decide := true}) [T.Env.get_cons]) (by omega)]; try rfl)
-      ((by simp (config := {decide := true}) [sev, vv, T.Env.get_cons, gD2]))) ?_
-    refine fun t ht => (step_assignI ovW (.op .add [vv ovW, .const 1]) _ (hD _ (by simp [ovVars]))
-      (sev_succV _ ovW w (by rw [get_cons_ne _ _ _ _ (by decide)]; exact gW2)) t ht).imp id (fun ⟨hn, hq⟩ =>
-        ⟨hn, H'.set (r2 + 1 + (np + w)) (cellA C od), _, ?_, ovFix_cons (ovFix_cons (ovFix_of_ctxH hfix2) _ (by decide) _) _ (by decide) _,
-          (by simp (config := {decide := true}) [T.Env.get_cons, gK2]),
-          (by simp (config := {decide := true}) [T.Env.get_cons, hkk, w]), fun y hy => ?_, hq⟩)
-    · have hrbk : H'[rb + 1 + k]? = C.H[rb + 1 + k]? := hI.agree.2 _ (Or.inl (by omega))
-      refine streamInv_step (by omega) hI heq' hscan'
-        (agree_set hI.agree _ (by omega) (by omega) _) (fun j hj => by
-          rw [List.getElem?_set, ite_eq_right (by omega)]) (fun i hi => ?_)
-      rw [hkk, List.length_append, List.length_singleton] at hi
-      rcases Nat.lt_succ_iff_lt_or_eq.mp hi with h | rfl
-      · obtain ⟨x, hx, he⟩ := hI.kept i h
-        exact ⟨x, by rw [hkk, List.getElem?_append_left h]; exact hx,
-          by rw [List.getElem?_set, ite_eq_right (by omega)]; exact he⟩
-      · refine ⟨k, by rw [hkk, List.getElem?_concat_length], ?_⟩
-        rw [show r2 + 1 + np + (keptIdx decls keys k).length = r2 + 1 + (np + w) by simp [w]; omega,
-          List.getElem?_set_self (by have := hdr.2.2.2.1; rw [hI.agree.1]; omega), ← hrbk]
-        exact hod.symm
-    · have h1 : y ≠ ovW := fun e => hy (by simp [e, ovVars])
-      have h2 : y ≠ ovT := fun e => hy (by simp [e, ovVars])
-      simp only [T.Env.get_cons, h1, h2, ite_false]; exact g2 y hy
-  · -- dropped
-    have h' := ite10_eq h0
-    have hdrop : keepW keys decls[k] = false := by
-      have : anyKey decls nq np decls[k] = true := by
-        cases e : anyKey decls nq np decls[k]
-        · exfalso; rw [e] at h'; exact h' (by decide)
-        · rfl
-      show (!(anyKey decls nq np decls[k])) = false
-      rw [this]; rfl
-    have hkk : keptIdx decls keys (k + 1) = keptIdx decls keys k := by
-      rw [keptIdx_succ, getElem!_pos decls k (by omega), if_neg (by simp [hdrop])]; simp
-    refine fun t ht => (step_skipI t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, H', Γ2, ?_, ovFix_of_ctxH hfix2, gK2,
-      by rw [hkk]; exact gW2, g2, hq⟩)
-    exact streamInv_step (by omega) hI heq' hscan' hI.agree (fun _ _ => rfl)
-      (fun i hi => by
-        rw [hkk] at hi
-        obtain ⟨x, hx, he⟩ := hI.kept i hi
-        exact ⟨x, by rw [hkk]; exact hx, he⟩)
-  · intro t ⟨H'', Γ3, hI3, hfix3, gK3, gW3, hag3, ht3⟩
-    refine (step_assignI ovK (.op .add [vv ovK, .const 1]) _ (hD _ (by simp [ovVars])) (sev_succV _ ovK k gK3)
-      t ht3).imp id (fun ⟨hn, hq⟩ => ⟨hn, H'', _, hI3, ovFix_cons hfix3 _ (by decide) _, by simp (config := {decide := true}) [T.Env.get_cons],
-        by rw [get_cons_ne _ _ _ _ (by decide)]; exact gW3, fun y hy => ?_, hq⟩)
-    have : y ≠ ovK := fun e => hy (by simp [e, ovVars])
-    simp only [T.Env.get_cons, this, ite_false]; exact hag3 y hy
-
-end ConPanqueque.Prelude
-
-namespace ConPanqueque.Prelude
-
-open ConPanqueque.Front ConPanqueque.T
-
-variable {σ : Type}
-
-theorem keysUpTo_eq (decls : Array IDeclaration) (nq np : Nat) (hsz : decls.size = nq + np) :
-    (decls.toList.drop nq).map keyOf = keysUpTo decls nq np := by
-  apply List.ext_getElem
-  · simp [keysUpTo, hsz]
-  · intro i h1 h2
-    simp only [List.getElem_map, List.getElem_drop, Array.getElem_toList, keysUpTo, List.getElem_range]
-    rw [getElem!_pos decls (nq + i) (by simp [hsz] at h1; omega)]
-
-/-- The copy loop: the prelude's record pointers into the second registry, each key checked. -/
-theorem copy_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
-    {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
-    (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64) (hrb : rb + 1 + capD ≤ r2)
+    (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64)
     (hF : r2 + 1 + capD ≤ F) (Γ0 Γ : Env) (hfix : OvFix C rb nq np r2 Γ)
-    (hJ : Γ.get ovJ = some 0) (hag : ∀ y, y ∉ ovVars → Γ.get y = Γ0.get y) :
-    Step (Inv (σ := σ) C s Γ [] D) (.while (.cmp .lower (vv ovJ) (vv ovNP)) copyBody)
-      (fun t => ∃ H' Γ', Agree r2 (r2 + 1 + capD) C.H H' ∧
-        (∀ j, j < np → H'[r2 + 1 + j]? = C.H[rb + 1 + nq + j]?) ∧
-        (∀ j (hj : nq + j < decls.size), j < np → decls[nq + j].names.head? = some (keyOf decls[nq + j])) ∧
+    (hK : Γ.get ovK = some 0) (hag : ∀ y, y ∉ ovVars → Γ.get y = Γ0.get y) :
+    Step (Inv (σ := σ) C s Γ [] D) (.while (.cmp .lower (vv ovK) (vv kNQ)) clearBody)
+      (fun t => ∃ H' Γ', Agree (r2 + 1 + np) (r2 + 1 + np + nq) C.H H' ∧
+        (∀ k, k < nq → H'[r2 + 1 + np + k]? = some 0) ∧
         OvFix C rb nq np r2 Γ' ∧ (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y) ∧ Inv (ctxH C H') s Γ' [] D t) := by
   have hle : decls.size ≤ capD := hdr.2.1
-  let I : Ctx → Env → Prop := fun C' Γ' => ∃ H' j, C' = ctxH C H' ∧ j ≤ np ∧ Agree r2 (r2 + 1 + capD) C.H H' ∧
-    (∀ j', j' < j → H'[r2 + 1 + j']? = C.H[rb + 1 + nq + j']?) ∧
-    (∀ j' (hj : nq + j' < decls.size), j' < j → decls[nq + j'].names.head? = some (keyOf decls[nq + j'])) ∧
-    OvFix C rb nq np r2 Γ' ∧ Γ'.get ovJ = some (BitVec.ofNat 64 j) ∧ (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y)
-  have := step_whileCE (σ := σ) (s := s) (D := D) (.cmp .lower (vv ovJ) (vv ovNP)) copyBody I
-    (fun C' Γ' => ∃ H', C' = ctxH C H' ∧ Agree r2 (r2 + 1 + capD) C.H H' ∧
-      (∀ j, j < np → H'[r2 + 1 + j]? = C.H[rb + 1 + nq + j]?) ∧
-      (∀ j (hj : nq + j < decls.size), j < np → decls[nq + j].names.head? = some (keyOf decls[nq + j])) ∧
+  have hHF : F ≤ C.H.length := hdr.2.2.2.1
+  let I : Ctx → Env → Prop := fun C' Γ' => ∃ H' i, C' = ctxH C H' ∧ i ≤ nq ∧
+    Agree (r2 + 1 + np) (r2 + 1 + np + nq) C.H H' ∧ (∀ k, k < i → H'[r2 + 1 + np + k]? = some 0) ∧
+    OvFix C rb nq np r2 Γ' ∧ Γ'.get ovK = some (BitVec.ofNat 64 i) ∧ (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y)
+  have := step_whileCE (σ := σ) (s := s) (D := D) (.cmp .lower (vv ovK) (vv kNQ)) clearBody I
+    (fun C' Γ' => ∃ H', C' = ctxH C H' ∧ Agree (r2 + 1 + np) (r2 + 1 + np + nq) C.H H' ∧
+      (∀ k, k < nq → H'[r2 + 1 + np + k]? = some 0) ∧
       OvFix C rb nq np r2 Γ' ∧ (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y))
     C Γ ⟨C.H, 0, (ctxH_self C).symm, Nat.zero_le _, agree_refl _ _ _, fun _ h => absurd h (by omega),
-      fun _ _ h => absurd h (by omega), hfix, hJ, hag⟩ ?_
+      hfix, hK, hag⟩ ?_
   · intro t ht
-    rcases this t ht with hs | ⟨hn, C', Γ', ⟨H', rfl, a, b, c, d, e⟩, hq⟩
+    rcases this t ht with hs | ⟨hn, C', Γ', ⟨H', rfl, a, b, c, d⟩, hq⟩
     · exact Or.inl hs
-    · exact Or.inr ⟨hn, H', Γ', a, b, c, d, e, hq⟩
-  intro C' Γ' ⟨H', j, hC, hj, hA, hpre, hkey, hfx, gJ, hag'⟩
+    · exact Or.inr ⟨hn, H', Γ', a, b, c, d, hq⟩
+  intro C' Γ' ⟨H', i, hC, hi, hA, hz, hfx, gK, hag'⟩
   subst C'
-  refine ⟨bw (j < np), sev_lowerV _ _ _ _ _ gJ hfx.np (by omega) (by omega), fun h0 => ?_, fun h1 => ?_⟩
-  · have : j = np := by have := bw_eq0' h0; omega
-    subst this; exact ⟨H', rfl, hA, hpre, hkey, hfx, hag'⟩
+  refine ⟨bw (i < nq), sev_lowerV _ _ _ _ _ gK hfx.nq (by omega) (by omega), fun h0 => ?_, fun h1 => ?_⟩
+  · have : i = nq := by have := bw_eq0' h0; omega
+    subst this; exact ⟨H', rfl, hA, hz, hfx, hag'⟩
   · have hlt := bw_ne0' h1
-    have hdr' : DeclsRel (ctxH C H') F rb capD (ctxH C H').H decls := declsRel_agree hdr hA (by omega) hF
-    obtain ⟨op, hop, hrp⟩ := regAt hdr' (nq + j) (by omega)
     have hfx' := ovFix_ctxH hfx H'
-    refine step_seq (step_assignI ovT (.op .add [vv kNQ, vv ovJ]) _ (hD _ (by simp [ovVars]))
-      (sev_addV _ _ _ nq j hfx'.nq gJ)) ?_
-    have hfx1 := ovFix_cons hfx' ovT (by decide) (BitVec.ofNat 64 (nq + j))
-    refine step_seq (step_loadW ovP (slotE kRB ovT 1) _ _ hop (hD _ (by simp [ovVars]))
-      (by rw [sev_slot _ _ kRB ovT rb (nq + j) 1 hfx1.rb (by simp (config := {decide := true}) [T.Env.get_cons]) (by omega)])) ?_
-    refine step_cont (keyP_step hD hrp (by simp (config := {decide := true}) [T.Env.get_cons])) (fun t ⟨key, Γ3, hkey3, hag3, gKey, ht3⟩ => ?_)
-    have g3 : ∀ y, y ≠ ovT → y ≠ ovB → y ≠ ovO → y ≠ ovKey → y ≠ ovP → Γ3.get y = Γ'.get y := by
-      intro y h1 h2 h3 h4 h5
-      rw [hag3 y h1 h2 h3 h4]; simp (config := {decide := true}) [T.Env.get_cons, h1, h5]
-    have hfx3 : OvFix (ctxH C H') rb nq np r2 Γ3 := ovFix_agree hfx' (fun y hy => by
-      rcases hy with rfl | rfl | rfl | rfl <;> exact g3 _ (by decide) (by decide) (by decide) (by decide) (by decide))
-    have gJ3 : Γ3.get ovJ = some (BitVec.ofNat 64 j) := by
-      rw [g3 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact gJ
-    have gP3 : Γ3.get ovP = some (cellA C op) := by
-      rw [hag3 _ (by decide) (by decide) (by decide) (by decide)]; simp (config := {decide := true}) [T.Env.get_cons]
-    have hj2 : r2 + 1 + j < (ctxH C H').H.length := by
-      show _ < H'.length; rw [hA.1]; have := hdr.2.2.2.1; omega
-    refine step_here ?_ ht3
-    refine step_seq (T.step_heapStoreI (ctxOK_ctxH hok) (slotE ovR2 ovJ 1) (vv ovP) (r2 + 1 + j) hj2 (cellA C op)
-      (by rw [sev_slot _ _ ovR2 ovJ r2 j 1 hfx3.r2 gJ3 (by omega)]; try rfl) (by simp [sev, vv, gP3])) ?_
-    refine fun t ht => (step_assignI ovJ (.op .add [vv ovJ, .const 1]) _ (hD _ (by simp [ovVars]))
-      (sev_succV _ ovJ j gJ3) t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, _, _, ⟨H'.set (r2 + 1 + j) (cellA C op), j + 1, rfl,
-        by omega, agree_set hA _ (by omega) (by omega) _, fun j' hj' => ?_, fun j' hj'' hj' => ?_,
-        ovFix_cons (ovFix_of_ctxH hfx3) _ (by decide) _, (by simp (config := {decide := true}) [T.Env.get_cons]), fun y hy => ?_⟩, hq⟩)
-    · rcases Nat.lt_succ_iff_lt_or_eq.mp hj' with h | h
-      · rw [List.getElem?_set, ite_eq_right (by omega)]; exact hpre j' h
-      · rw [h, List.getElem?_set_self (by rw [hA.1]; have := hdr.2.2.2.1; omega),
-          show rb + 1 + nq + j = rb + 1 + (nq + j) by omega, ← hA.2 _ (Or.inl (by omega))]; exact hop.symm
-    · rcases Nat.lt_succ_iff_lt_or_eq.mp hj' with h | h
-      · exact hkey j' hj'' h
-      · subst h; simp [keyOf, hkey3]
-    · have h0 : y ≠ ovJ := fun e => hy (by simp [e, ovVars])
-      simp only [T.Env.get_cons, h0, ite_false]
-      rw [g3 y (fun e => hy (by simp [e, ovVars])) (fun e => hy (by simp [e, ovVars])) (fun e => hy (by simp [e, ovVars]))
-        (fun e => hy (by simp [e, ovVars])) (fun e => hy (by simp [e, ovVars]))]
+    refine step_seq (step_assignI ovT (.op .add [vv ovNP, vv ovK]) _ (hD _ (by simp [ovVars]))
+      (sev_addV _ _ _ np i hfx'.np gK)) ?_
+    have hfx1 := ovFix_cons hfx' ovT (by decide) (BitVec.ofNat 64 (np + i))
+    have hj2 : r2 + 1 + (np + i) < (ctxH C H').H.length := by
+      show _ < H'.length; rw [hA.1]; omega
+    refine step_seq (T.step_heapStoreI (ctxOK_ctxH hok) (slotE ovR2 ovT 1) (.const 0) (r2 + 1 + (np + i)) hj2 0
+      (by rw [sev_slot _ _ ovR2 ovT r2 (np + i) 1 hfx1.r2 (by simp (config := {decide := true}) [T.Env.get_cons]) (by omega)])
+      rfl) ?_
+    have gK1 : T.Env.get ((ovT, BitVec.ofNat 64 (np + i)) :: Γ') ovK = some (BitVec.ofNat 64 i) := by
+      rw [get_cons_ne _ _ _ _ (by decide)]; exact gK
+    refine fun t ht => (step_assignI ovK (.op .add [vv ovK, .const 1]) _ (hD _ (by simp [ovVars]))
+      (sev_succV _ ovK i gK1) t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, _, _, ⟨H'.set (r2 + 1 + (np + i)) 0, i + 1, rfl,
+        by omega, agree_set hA _ (by omega) (by omega) _, fun k hk => ?_,
+        ovFix_cons (ovFix_of_ctxH hfx1) _ (by decide) _, (by simp (config := {decide := true}) [T.Env.get_cons]), fun y hy => ?_⟩, hq⟩)
+    · rcases Nat.lt_succ_iff_lt_or_eq.mp hk with h | h
+      · rw [List.getElem?_set, ite_eq_right (by omega)]; exact hz k h
+      · subst h; rw [show r2 + 1 + np + k = r2 + 1 + (np + k) by omega,
+          List.getElem?_set_self (by rw [hA.1]; omega)]
+    · have h0 : y ≠ ovK := fun e => hy (by simp [e, ovVars])
+      have h1 : y ≠ ovT := fun e => hy (by simp [e, ovVars])
+      simp only [T.Env.get_cons, h0, h1, ite_false]
       exact hag' y hy
 
 end ConPanqueque.Prelude
@@ -678,26 +248,508 @@ open ConPanqueque.Front ConPanqueque.T
 
 variable {σ : Type}
 
-theorem stream_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
+/-- The stream record the pick loop has taken among those below `i`. -/
+def pickR (decls : Array IDeclaration) (m : Nat → Bool) (key : NIdx) (i : Nat) : Option Nat :=
+  (List.range i).find? (fun k => !m k && declW key (qOf decls k))
+
+theorem pickR_nq (decls : Array IDeclaration) (nq : Nat) (m : Nat → Bool) (key : NIdx) :
+    pickR decls m key nq = firstUn (qOf decls) nq m key := rfl
+
+/-- The pick loop's state after the stream records below `i`: the marks, the taken flag, the record
+in `ovD`. -/
+structure PickSt (C : Ctx) (F nq np r2 : Nat) (decls : Array IDeclaration) (m : Nat → Bool) (key : NIdx)
+    (pj : IDeclaration) (H0 H' : List (BitVec 64)) (Γ' : Env) (i : Nat) : Prop where
+  agree : Agree (r2 + 1 + np) (r2 + 1 + np + nq) H0 H'
+  marks : ∀ k, k < nq → H'[r2 + 1 + np + k]? = some (bw (markO m (pickR decls m key i) k = true))
+  drop : Γ'.get ovDrop = some (bw ((pickR decls m key i).isSome = true))
+  dval : ∃ o, Γ'.get ovD = some (cellA C o) ∧ RecEnc C F C.H o (((pickR decls m key i).map (qOf decls)).getD pj)
+
+theorem pickSt_congr {C : Ctx} {F nq np r2 : Nat} {decls : Array IDeclaration} {m : Nat → Bool} {key : NIdx}
+    {pj : IDeclaration} {H0 H' : List (BitVec 64)} {Γ' : Env} {i i' : Nat}
+    (h : PickSt C F nq np r2 decls m key pj H0 H' Γ' i) (e : pickR decls m key i' = pickR decls m key i) :
+    PickSt C F nq np r2 decls m key pj H0 H' Γ' i' :=
+  ⟨h.agree, fun k hk => by rw [e]; exact h.marks k hk, by rw [e]; exact h.drop, by rw [e]; exact h.dval⟩
+
+theorem pickSt_env {C : Ctx} {F nq np r2 : Nat} {decls : Array IDeclaration} {m : Nat → Bool} {key : NIdx}
+    {pj : IDeclaration} {H0 H' : List (BitVec 64)} {Γ' Γ'' : Env} {i : Nat}
+    (h : PickSt C F nq np r2 decls m key pj H0 H' Γ' i) (gD : Γ''.get ovD = Γ'.get ovD)
+    (gDr : Γ''.get ovDrop = Γ'.get ovDrop) : PickSt C F nq np r2 decls m key pj H0 H' Γ'' i :=
+  ⟨h.agree, h.marks, by rw [gDr]; exact h.drop, by rw [gD]; exact h.dval⟩
+
+def pickMods : List MlS := [ovT, ovA, ovX, ovD, ovDrop] ++ declMods
+
+/-- One step of the pick loop. -/
+theorem pickBody_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
     {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
     (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64) (hrb : rb + 1 + capD ≤ r2)
-    (hF : r2 + 1 + capD ≤ F) (hHL0 : C.H.length < 2 ^ 61) (H0 : List (BitVec 64))
-    (hI0 : StreamInv C F rb capD nq np r2 decls H0 0)
+    (hF : r2 + 1 + capD ≤ F) {m : Nat → Bool} {key : NIdx} {pj : IDeclaration} {H0 : List (BitVec 64)}
+    (hA0 : Agree r2 (r2 + 1 + capD) C.H H0)
+    (i : Nat) (hi : i < nq) (H' : List (BitVec 64)) (Γ : Env) (hP : PickSt C F nq np r2 decls m key pj H0 H' Γ i)
+    (hfix : OvFix C rb nq np r2 Γ) (hK : Γ.get ovK = some (BitVec.ofNat 64 i))
+    (hKey : Γ.get ovKey = some (Enc.idxW key)) :
+    Step (Inv (σ := σ) (ctxH C H') s Γ [] D) pickBody (fun t => ∃ H'' Γ',
+      PickSt C F nq np r2 decls m key pj H0 H'' Γ' (i + 1) ∧ Γ'.get ovK = some (BitVec.ofNat 64 (i + 1)) ∧
+      (∀ y, y ∉ ovK :: pickMods → Γ'.get y = Γ.get y) ∧ Inv (ctxH C H'') s Γ' [] D t) := by
+  have hle : decls.size ≤ capD := hdr.2.1
+  have hHF : F ≤ C.H.length := hdr.2.2.2.1
+  have hA : Agree r2 (r2 + 1 + capD) C.H H' := agree_trans hA0 (agree_mono hP.agree (by omega) (by omega))
+  have hfx' := ovFix_ctxH hfix H'
+  let r := pickR decls m key i
+  let g : Nat → Bool := fun k => !m k && declW key (qOf decls k)
+  have hsucc : pickR decls m key (i + 1) = r.or (if g i then some i else none) := find_range_succ g i
+  refine step_seq (step_assignI ovT (.op .add [vv ovNP, vv ovK]) _ (hD _ (by simp [ovVars]))
+    (sev_addV _ _ _ np i hfx'.np hK)) ?_
+  have hfx1 := ovFix_cons hfx' ovT (by decide) (BitVec.ofNat 64 (np + i))
+  have hslot : sev ((ovT, BitVec.ofNat 64 (np + i)) :: Γ) (slotE ovR2 ovT 1) = some (cellA (ctxH C H') (r2 + 1 + (np + i))) := by
+    rw [sev_slot _ _ ovR2 ovT r2 (np + i) 1 hfx1.r2 (by simp (config := {decide := true}) [T.Env.get_cons]) (by omega)]
+  have hmk : (ctxH C H').H[r2 + 1 + (np + i)]? = some (bw (markO m r i = true)) := by
+    show H'[_]? = _; rw [show r2 + 1 + (np + i) = r2 + 1 + np + i by omega]; exact hP.marks i hi
+  refine step_seq (step_loadW ovA (slotE ovR2 ovT 1) _ _ hmk (hD _ (by simp [ovVars])) hslot) ?_
+  let Γ2 : Env := (ovA, bw (markO m r i = true)) :: (ovT, BitVec.ofNat 64 (np + i)) :: Γ
+  have g2 : ∀ y, y ≠ ovA → y ≠ ovT → Γ2.get y = Γ.get y := by
+    intro y h1 h2; simp only [Γ2, T.Env.get_cons, h1, h2, ite_false]
+  have hfx2 : OvFix (ctxH C H') rb nq np r2 Γ2 := ovFix_cons hfx1 _ (by decide) _
+  have gDrop2 : Γ2.get ovDrop = some (bw (r.isSome = true)) := by rw [g2 _ (by decide) (by decide)]; exact hP.drop
+  have gA2 : Γ2.get ovA = some (bw (markO m r i = true)) := by simp (config := {decide := true}) [Γ2, T.Env.get_cons]
+  have gK2 : Γ2.get ovK = some (BitVec.ofNat 64 i) := by rw [g2 _ (by decide) (by decide)]; exact hK
+  have hP2 : PickSt C F nq np r2 decls m key pj H0 H' Γ2 i :=
+    pickSt_env hP (g2 _ (by decide) (by decide)) (g2 _ (by decide) (by decide))
+  have f2 : ∀ y, y ∉ ovK :: pickMods → Γ2.get y = Γ.get y := fun y hy =>
+    g2 y (fun e => hy (by simp [e, pickMods])) (fun e => hy (by simp [e, pickMods]))
+  -- the pick, then the counter
+  refine step_seq (Q := fun t => ∃ H'' Γ', PickSt C F nq np r2 decls m key pj H0 H'' Γ' (i + 1) ∧
+      Γ'.get ovK = some (BitVec.ofNat 64 i) ∧ OvFix C rb nq np r2 Γ' ∧
+      (∀ y, y ∉ ovK :: pickMods → Γ'.get y = Γ.get y) ∧ Inv (ctxH C H'') s Γ' [] D t) ?_ ?_
+  · refine step_ifI _ _ (sev_eqC _ ovDrop 0 _ gDrop2) (fun h0 => ?_) (fun h0 => ?_)
+    · -- nothing taken yet
+      have hr : r = none := by
+        have := ite10_bw h0
+        cases e : r with
+        | none => rfl
+        | some x => rw [e] at this; cases this
+      refine step_ifI _ _ (sev_eqC _ ovA 0 _ gA2) (fun h1 => ?_) (fun h1 => ?_)
+      · -- unmarked: does it declare the key?
+        have hmi : m i = false := by
+          have := ite10_bw h1; simpa [markO, hr] using this
+        obtain ⟨o, ho, hro⟩ := regAt hdr i (by omega)
+        have ho' : (ctxH C H').H[rb + 1 + i]? = some (cellA C o) := by
+          show H'[_]? = _; rw [hA.2 _ (Or.inl (by omega))]; exact ho
+        refine step_seq (step_loadW ovX (slotE kRB ovK 1) _ _ ho' (hD _ (by simp [ovVars]))
+          (by rw [sev_slot _ _ kRB ovK rb i 1 hfx2.rb gK2 (by omega)])) ?_
+        have hro' : RecEnc (ctxH C H') F (ctxH C H').H o decls[i] := recEnc_keeps hro (agree_keeps hA hF)
+        refine step_cont (declP_step hD hro' (by simp (config := {decide := true}) [T.Env.get_cons]) key
+          (by rw [get_cons_ne _ _ _ _ (by decide), g2 _ (by decide) (by decide)]; exact hKey))
+          (fun t ⟨Γ3, gF, hag3, ht3⟩ => step_here ?_ ht3)
+        have g3 : ∀ y, y ∉ declMods → y ≠ ovX → Γ3.get y = Γ2.get y := fun y h1 h2 => by
+          rw [hag3 y h1, get_cons_ne _ _ _ _ h2]
+        have hq : qOf decls i = decls[i] := getElem!_pos decls i (by omega)
+        have f3 : ∀ y, y ∉ ovK :: pickMods → Γ3.get y = Γ.get y := fun y hy =>
+          (g3 y (fun h => hy (by simp [pickMods, h])) (fun e => hy (by simp [e, pickMods]))).trans (f2 y hy)
+        have hfx3 : OvFix C rb nq np r2 Γ3 := ovFix_of_ctxH (ovFix_agree hfx2 (fun y hy => by
+          rcases hy with rfl | rfl | rfl | rfl <;> exact g3 _ (by decide) (by decide)))
+        have gK3 : Γ3.get ovK = some (BitVec.ofNat 64 i) := by rw [g3 _ (by decide) (by decide)]; exact gK2
+        refine step_ifI _ _ (sev_eqC _ ovFL 0 _ gF) (fun h2 => ?_) (fun h2 => ?_)
+        · -- it does not: nothing taken
+          have hc : decls[i].names.contains key = false := by
+            cases e : decls[i].names.contains key
+            · rfl
+            · rw [e] at h2; exact absurd (ite10_ne h2) (by decide)
+          have he : pickR decls m key (i + 1) = r := by
+            rw [hsucc, hr]; simp [g, hmi, declW, hq]; simpa using hc
+          refine fun t ht => (step_skipI t ht).imp id (fun ⟨hn, hq'⟩ => ⟨hn, H', Γ3, ?_, gK3, hfx3, f3, hq'⟩)
+          exact pickSt_congr (pickSt_env hP2 (g3 _ (by decide) (by decide)) (g3 _ (by decide) (by decide))) he
+        · -- it does: taken and marked
+          have hc : decls[i].names.contains key = true := by
+            cases e : decls[i].names.contains key
+            · rw [e] at h2; exact absurd h2 (by decide)
+            · rfl
+          have he : pickR decls m key (i + 1) = some i := by
+            rw [hsucc, hr]; simp [g, hmi, declW, hq]; simpa using hc
+          have gX3 : Γ3.get ovX = some (cellA C o) := by
+            rw [hag3 _ (by decide)]; simp (config := {decide := true}) [T.Env.get_cons]
+          refine step_seq (step_assignI ovD (vv ovX) _ (hD _ (by simp [ovVars])) (by simpa [sev, vv] using gX3)) ?_
+          refine step_seq (step_assignI ovDrop (.const 1) 1 (hD _ (by simp [ovVars])) rfl) ?_
+          have hj2 : r2 + 1 + (np + i) < (ctxH C H').H.length := by
+            show _ < H'.length; rw [hA.1]; omega
+          have hT4 : T.Env.get ((ovDrop, 1) :: (ovD, cellA C o) :: Γ3) ovT = some (BitVec.ofNat 64 (np + i)) := by
+            rw [get_cons_ne _ _ _ _ (by decide), get_cons_ne _ _ _ _ (by decide), g3 _ (by decide) (by decide)]
+            simp (config := {decide := true}) [Γ2, T.Env.get_cons]
+          have hR4 : T.Env.get ((ovDrop, 1) :: (ovD, cellA C o) :: Γ3) ovR2 = some (cellA (ctxH C H') r2) := by
+            rw [get_cons_ne _ _ _ _ (by decide), get_cons_ne _ _ _ _ (by decide)]; exact (ovFix_ctxH hfx3 H').r2
+          refine fun t ht => (T.step_heapStoreI (ctxOK_ctxH hok) (slotE ovR2 ovT 1) (.const 1) (r2 + 1 + (np + i)) hj2 1
+            (by rw [sev_slot _ _ ovR2 ovT r2 (np + i) 1 hR4 hT4 (by omega)]) rfl t ht).imp id (fun ⟨hn, hq'⟩ =>
+              ⟨hn, H'.set (r2 + 1 + (np + i)) 1, _, ⟨?_, fun k hk => ?_, ?_, ?_⟩,
+                by rw [get_cons_ne _ _ _ _ (by decide), get_cons_ne _ _ _ _ (by decide)]; exact gK3,
+                ovFix_cons (ovFix_cons hfx3 _ (by decide) _) _ (by decide) _, fun y hy => ?_, hq'⟩)
+          · exact agree_set hP.agree _ (by omega) (by omega) _
+          · rw [he]
+            by_cases hki : k = i
+            · subst hki
+              rw [show r2 + 1 + np + k = r2 + 1 + (np + k) by omega, List.getElem?_set_self (by rw [hA.1]; omega)]
+              simp [markO, bw]
+            · have hr' : pickR decls m key i = none := hr
+              rw [List.getElem?_set, ite_eq_right (by omega), hP.marks k hk, hr']
+              simp [markO, Ne.symm hki]
+          · rw [he]; simp (config := {decide := true}) [T.Env.get_cons, bw]
+          · rw [he]; exact ⟨o, by simp (config := {decide := true}) [T.Env.get_cons], by simpa [hq] using hro⟩
+          · have h1 : y ≠ ovDrop := fun e => hy (by simp [e, pickMods])
+            have h2 : y ≠ ovD := fun e => hy (by simp [e, pickMods])
+            simp only [T.Env.get_cons, h1, h2, ite_false]; exact f3 y hy
+      · -- marked: skipped
+        have hmi : m i = true := by
+          have := ite10_bw' h1; simpa [markO, hr] using this
+        have he : pickR decls m key (i + 1) = r := by
+          rw [hsucc, hr]; simp [g, hmi]
+        refine fun t ht => (step_skipI t ht).imp id (fun ⟨hn, hq'⟩ =>
+          ⟨hn, H', Γ2, pickSt_congr hP2 he, gK2, ovFix_of_ctxH hfx2, f2, hq'⟩)
+    · -- already taken
+      have hr : r.isSome = true := ite10_bw' h0
+      have he : pickR decls m key (i + 1) = r := by
+        rw [hsucc]; cases e : r with
+        | none => rw [e] at hr; cases hr
+        | some x => rfl
+      refine fun t ht => (step_skipI t ht).imp id (fun ⟨hn, hq'⟩ =>
+        ⟨hn, H', Γ2, pickSt_congr hP2 he, gK2, ovFix_of_ctxH hfx2, f2, hq'⟩)
+  · intro t ⟨H'', Γ3, hP3, gK3, hfx3, f3, ht3⟩
+    refine (step_assignI ovK (.op .add [vv ovK, .const 1]) _ (hD _ (by simp [ovVars])) (sev_succV _ ovK i gK3)
+      t ht3).imp id (fun ⟨hn, hq⟩ => ⟨hn, H'', _, pickSt_env hP3 (get_cons_ne _ _ _ _ (by decide))
+        (get_cons_ne _ _ _ _ (by decide)), by simp (config := {decide := true}) [T.Env.get_cons], fun y hy => ?_, hq⟩)
+    have : y ≠ ovK := fun e => hy (by simp [e])
+    rw [get_cons_ne _ _ _ _ this]; exact f3 y hy
+
+end ConPanqueque.Prelude
+
+namespace ConPanqueque.Prelude
+
+open ConPanqueque.Front ConPanqueque.T
+
+variable {σ : Type}
+
+/-- The pick loop: the first unmarked stream record declaring the key is taken. -/
+theorem pick_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
+    {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
+    (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64) (hrb : rb + 1 + capD ≤ r2)
+    (hF : r2 + 1 + capD ≤ F) {m : Nat → Bool} {key : NIdx} {pj : IDeclaration} {H0 : List (BitVec 64)}
+    (hA0 : Agree r2 (r2 + 1 + capD) C.H H0) (Γ : Env) (hP : PickSt C F nq np r2 decls m key pj H0 H0 Γ 0)
+    (hfix : OvFix C rb nq np r2 Γ) (hK : Γ.get ovK = some 0) (hKey : Γ.get ovKey = some (Enc.idxW key)) :
+    Step (Inv (σ := σ) (ctxH C H0) s Γ [] D) (.while (.cmp .lower (vv ovK) (vv kNQ)) pickBody)
+      (fun t => ∃ H' Γ', PickSt C F nq np r2 decls m key pj H0 H' Γ' nq ∧ OvFix C rb nq np r2 Γ' ∧
+        (∀ y, y ∉ ovK :: pickMods → Γ'.get y = Γ.get y) ∧ Inv (ctxH C H') s Γ' [] D t) := by
+  have hle : decls.size ≤ capD := hdr.2.1
+  let I : Ctx → Env → Prop := fun C' Γ' => ∃ H' i, C' = ctxH C H' ∧ i ≤ nq ∧
+    PickSt C F nq np r2 decls m key pj H0 H' Γ' i ∧ OvFix C rb nq np r2 Γ' ∧
+    Γ'.get ovK = some (BitVec.ofNat 64 i) ∧ (∀ y, y ∉ ovK :: pickMods → Γ'.get y = Γ.get y)
+  have := step_whileCE (σ := σ) (s := s) (D := D) (.cmp .lower (vv ovK) (vv kNQ)) pickBody I
+    (fun C' Γ' => ∃ H', C' = ctxH C H' ∧ PickSt C F nq np r2 decls m key pj H0 H' Γ' nq ∧
+      OvFix C rb nq np r2 Γ' ∧ (∀ y, y ∉ ovK :: pickMods → Γ'.get y = Γ.get y))
+    (ctxH C H0) Γ ⟨H0, 0, rfl, Nat.zero_le _, hP, hfix, hK, fun _ _ => rfl⟩ ?_
+  · intro t ht
+    rcases this t ht with hs | ⟨hn, C', Γ', ⟨H', rfl, a, b, c⟩, hq⟩
+    · exact Or.inl hs
+    · exact Or.inr ⟨hn, H', Γ', a, b, c, hq⟩
+  intro C' Γ' ⟨H', i, hC, hi, hPi, hfx, gK, hag'⟩
+  subst C'
+  refine ⟨bw (i < nq), sev_lowerV _ _ _ _ _ gK hfx.nq (by omega) (by omega), fun h0 => ?_, fun h1 => ?_⟩
+  · have : i = nq := by have := bw_eq0' h0; omega
+    subst this; exact ⟨H', rfl, hPi, hfx, hag'⟩
+  · have hlt := bw_ne0' h1
+    have hKey' : Γ'.get ovKey = some (Enc.idxW key) := by rw [hag' _ (by decide)]; exact hKey
+    exact fun t ht => (pickBody_step hok hD hdr hsz hcap hrb hF hA0 i hlt H' Γ' hPi hfx gK hKey' t ht).imp id
+      (fun ⟨hn, H'', Γ'', a, b, c, hq⟩ => ⟨hn, _, Γ'', ⟨H'', i + 1, rfl, by omega, a,
+        ovFix_agree hfx (fun y hy => by rcases hy with rfl | rfl | rfl | rfl <;> exact c _ (by decide)), b,
+        fun y hy => (c y hy).trans (hag' y hy)⟩, hq⟩)
+
+end ConPanqueque.Prelude
+
+namespace ConPanqueque.Prelude
+
+open ConPanqueque.Front ConPanqueque.T
+
+variable {σ : Type}
+
+/-- The front loop's invariant after the prelude records below `j`. -/
+structure FrontInv (C : Ctx) (F rb capD nq np r2 : Nat) (decls : Array IDeclaration) (H' : List (BitVec 64))
+    (j : Nat) : Prop where
+  agree : Agree r2 (r2 + 1 + capD) C.H H'
+  front : ∀ j', j' < j → ∃ o, H'[r2 + 1 + j']? = some (cellA C o) ∧
+    RecEnc C F C.H o (frontAt (qOf decls) nq (pOf decls nq) j')
+  marks : ∀ k, k < nq → H'[r2 + 1 + np + k]? = some (bw (marksAt (qOf decls) nq (pOf decls nq) j k = true))
+  key : ∀ j' (hj : nq + j' < decls.size), j' < j → decls[nq + j'].names.head? = some (keyOf decls[nq + j'])
+
+def frontMods : List MlS := [ovT, ovP, ovB, ovO, ovKey, ovK] ++ pickMods
+
+theorem fm_ov : ∀ z ∈ frontMods, z ∈ ovVars := by decide
+
+/-- One step of the front loop: prelude record `j`'s slot. -/
+theorem frontBody_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
+    {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
+    (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64) (hrb : rb + 1 + capD ≤ r2)
+    (hF : r2 + 1 + capD ≤ F) (j : Nat) (hj : j < np) (H' : List (BitVec 64))
+    (hI : FrontInv C F rb capD nq np r2 decls H' j) (Γ : Env) (hfix : OvFix C rb nq np r2 Γ)
+    (hJ : Γ.get ovJ = some (BitVec.ofNat 64 j)) :
+    Step (Inv (σ := σ) (ctxH C H') s Γ [] D) frontBody (fun t => ∃ H'' Γ',
+      FrontInv C F rb capD nq np r2 decls H'' (j + 1) ∧ OvFix C rb nq np r2 Γ' ∧
+      Γ'.get ovJ = some (BitVec.ofNat 64 (j + 1)) ∧
+      (∀ y, y ∉ ovJ :: frontMods → Γ'.get y = Γ.get y) ∧ Inv (ctxH C H'') s Γ' [] D t) := by
+  have hle : decls.size ≤ capD := hdr.2.1
+  have hHF : F ≤ C.H.length := hdr.2.2.2.1
+  have hfx' := ovFix_ctxH hfix H'
+  have hA := hI.agree
+  refine step_seq (step_assignI ovT (.op .add [vv kNQ, vv ovJ]) _ (hD _ (by simp [ovVars]))
+    (sev_addV _ _ _ nq j hfx'.nq hJ)) ?_
+  have hfx1 := ovFix_cons hfx' ovT (by decide) (BitVec.ofNat 64 (nq + j))
+  obtain ⟨op, hop, hrp⟩ := regAt hdr (nq + j) (by omega)
+  have hop' : (ctxH C H').H[rb + 1 + (nq + j)]? = some (cellA C op) := by
+    show H'[_]? = _; rw [hA.2 _ (Or.inl (by omega))]; exact hop
+  refine step_seq (step_loadW ovP (slotE kRB ovT 1) _ _ hop' (hD _ (by simp [ovVars]))
+    (by rw [sev_slot _ _ kRB ovT rb (nq + j) 1 hfx1.rb (by simp (config := {decide := true}) [T.Env.get_cons]) (by omega)])) ?_
+  have hrp' : RecEnc (ctxH C H') F (ctxH C H').H op decls[nq + j] := recEnc_keeps hrp (agree_keeps hA hF)
+  refine step_cont (keyP_step hD hrp' (by simp (config := {decide := true}) [T.Env.get_cons]))
+    (fun t ⟨key, Γ3, hkey3, hag3, gKey, ht3⟩ => step_here ?_ ht3)
+  have g3 : ∀ y, y ≠ ovT → y ≠ ovB → y ≠ ovO → y ≠ ovKey → y ≠ ovP → Γ3.get y = Γ.get y := by
+    intro y h1 h2 h3 h4 h5
+    rw [hag3 y h1 h2 h3 h4]; simp (config := {decide := true}) [T.Env.get_cons, h1, h5]
+  have hfx3 : OvFix C rb nq np r2 Γ3 := ovFix_agree hfix (fun y hy => by
+    rcases hy with rfl | rfl | rfl | rfl <;> exact g3 _ (by decide) (by decide) (by decide) (by decide) (by decide))
+  have gP3 : Γ3.get ovP = some (cellA C op) := by
+    rw [hag3 _ (by decide) (by decide) (by decide) (by decide)]; simp (config := {decide := true}) [T.Env.get_cons]
+  have gJ3 : Γ3.get ovJ = some (BitVec.ofNat 64 j) := by
+    rw [g3 _ (by decide) (by decide) (by decide) (by decide) (by decide)]; exact hJ
+  have hpj : pOf decls nq j = decls[nq + j] := getElem!_pos decls (nq + j) (by omega)
+  have hkeyj : keyOf (pOf decls nq j) = key := by rw [hpj]; simp [keyOf, hkey3]
+  refine step_seq (step_assignI ovD (vv ovP) _ (hD _ (by simp [ovVars])) (by simpa [sev, vv] using gP3)) ?_
+  refine step_seq (step_assignI ovDrop (.const 0) 0 (hD _ (by simp [ovVars])) rfl) ?_
+  refine step_seq (step_assignI ovK (.const 0) 0 (hD _ (by simp [ovVars])) rfl) ?_
+  let Γ4 : Env := (ovK, 0) :: (ovDrop, 0) :: (ovD, cellA C op) :: Γ3
+  have g4 : ∀ y, y ≠ ovK → y ≠ ovDrop → y ≠ ovD → Γ4.get y = Γ3.get y := by
+    intro y h1 h2 h3; simp only [Γ4, T.Env.get_cons, h1, h2, h3, ite_false]
+  let m := marksAt (qOf decls) nq (pOf decls nq) j
+  have hP0 : PickSt C F nq np r2 decls m key (pOf decls nq j) H' H' Γ4 0 := by
+    refine ⟨agree_refl _ _ _, fun k hk => ?_, by simp (config := {decide := true}) [Γ4, T.Env.get_cons, pickR, bw],
+      ⟨op, by simp (config := {decide := true}) [Γ4, T.Env.get_cons], by simpa [pickR, hpj] using hrp⟩⟩
+    rw [hI.marks k hk]; simp [markO, pickR, m]
+  have hfx4 : OvFix C rb nq np r2 Γ4 := ovFix_cons (ovFix_cons (ovFix_cons hfx3 _ (by decide) _) _ (by decide) _) _ (by decide) _
+  refine step_cont (pick_step hok hD hdr hsz hcap hrb hF hA Γ4 hP0 hfx4 (by simp (config := {decide := true}) [Γ4, T.Env.get_cons])
+    (by rw [g4 _ (by decide) (by decide) (by decide)]; exact gKey)) (fun t ⟨H5, Γ5, hP5, hfx5, hag5, ht5⟩ => step_here ?_ ht5)
+  obtain ⟨o, gD5, hro⟩ := hP5.dval
+  have gJ5 : Γ5.get ovJ = some (BitVec.ofNat 64 j) := by
+    rw [hag5 _ (by decide), g4 _ (by decide) (by decide) (by decide)]; exact gJ3
+  have hA5 : Agree r2 (r2 + 1 + capD) C.H H5 := agree_trans hA (agree_mono hP5.agree (by omega) (by omega))
+  have hj2 : r2 + 1 + j < (ctxH C H5).H.length := by show _ < H5.length; rw [hA5.1]; omega
+  have hfx5' := ovFix_ctxH hfx5 H5
+  refine step_seq (T.step_heapStoreI (ctxOK_ctxH hok) (slotE ovR2 ovJ 1) (vv ovD) (r2 + 1 + j) hj2 (cellA C o)
+    (by rw [sev_slot _ _ ovR2 ovJ r2 j 1 hfx5'.r2 gJ5 (by omega)]) (by simpa [sev, vv] using gD5)) ?_
+  have hfr : frontAt (qOf decls) nq (pOf decls nq) j = ((pickR decls m key nq).map (qOf decls)).getD (pOf decls nq j) := by
+    simp only [frontAt, pickR_nq, hkeyj, m]
+  refine fun t ht => (step_assignI ovJ (.op .add [vv ovJ, .const 1]) _ (hD _ (by simp [ovVars]))
+    (sev_succV _ ovJ j gJ5) t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, H5.set (r2 + 1 + j) (cellA C o), _,
+      ⟨agree_set hA5 _ (by omega) (by omega) _, fun j' hj' => ?_, fun k hk => ?_, fun j' hj'' hj' => ?_⟩,
+      ovFix_cons hfx5 _ (by decide) _, (by simp (config := {decide := true}) [T.Env.get_cons]), fun y hy => ?_, hq⟩)
+  · rcases Nat.lt_succ_iff_lt_or_eq.mp hj' with h | h
+    · obtain ⟨o', ho', hro'⟩ := hI.front j' h
+      refine ⟨o', ?_, hro'⟩
+      rw [List.getElem?_set, ite_eq_right (by omega), hP5.agree.2 _ (Or.inl (by omega))]; exact ho'
+    · subst h
+      exact ⟨o, List.getElem?_set_self (by rw [hA5.1]; omega), by rw [hfr]; exact hro⟩
+  · rw [List.getElem?_set, ite_eq_right (by omega), hP5.marks k hk]
+    simp only [marksAt, pickR_nq, hkeyj, m]
+    rfl
+  · rcases Nat.lt_succ_iff_lt_or_eq.mp hj' with h | h
+    · exact hI.key j' hj'' h
+    · subst h; simp [keyOf, hkey3]
+  · have h0 : y ≠ ovJ := fun e => hy (by simp [e])
+    rw [get_cons_ne _ _ _ _ h0]
+    have hy' : y ∉ ovK :: pickMods := fun h => hy (by simp only [frontMods, List.mem_cons, List.mem_append] at h ⊢; tauto)
+    rw [hag5 y hy', g4 y (fun e => hy (by simp [e, frontMods])) (fun e => hy (by simp [e, frontMods, pickMods]))
+      (fun e => hy (by simp [e, frontMods, pickMods]))]
+    exact g3 y (fun e => hy (by simp [e, frontMods])) (fun e => hy (by simp [e, frontMods]))
+      (fun e => hy (by simp [e, frontMods])) (fun e => hy (by simp [e, frontMods])) (fun e => hy (by simp [e, frontMods]))
+
+end ConPanqueque.Prelude
+
+namespace ConPanqueque.Prelude
+
+open ConPanqueque.Front ConPanqueque.T
+
+variable {σ : Type}
+
+/-- The front loop: every prelude slot filled. -/
+theorem front_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
+    {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
+    (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64) (hrb : rb + 1 + capD ≤ r2)
+    (hF : r2 + 1 + capD ≤ F) (H0 : List (BitVec 64)) (hI0 : FrontInv C F rb capD nq np r2 decls H0 0)
+    (Γ0 Γ : Env) (hfix : OvFix C rb nq np r2 Γ) (hJ : Γ.get ovJ = some 0)
+    (hag : ∀ y, y ∉ ovVars → Γ.get y = Γ0.get y) :
+    Step (Inv (σ := σ) (ctxH C H0) s Γ [] D) (.while (.cmp .lower (vv ovJ) (vv ovNP)) frontBody)
+      (fun t => ∃ H' Γ', FrontInv C F rb capD nq np r2 decls H' np ∧ OvFix C rb nq np r2 Γ' ∧
+        (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y) ∧ Inv (ctxH C H') s Γ' [] D t) := by
+  let I : Ctx → Env → Prop := fun C' Γ' => ∃ H' j, C' = ctxH C H' ∧ j ≤ np ∧
+    FrontInv C F rb capD nq np r2 decls H' j ∧ OvFix C rb nq np r2 Γ' ∧ Γ'.get ovJ = some (BitVec.ofNat 64 j) ∧
+    (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y)
+  have := step_whileCE (σ := σ) (s := s) (D := D) (.cmp .lower (vv ovJ) (vv ovNP)) frontBody I
+    (fun C' Γ' => ∃ H', C' = ctxH C H' ∧ FrontInv C F rb capD nq np r2 decls H' np ∧ OvFix C rb nq np r2 Γ' ∧
+      (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y))
+    (ctxH C H0) Γ ⟨H0, 0, rfl, Nat.zero_le _, hI0, hfix, hJ, hag⟩ ?_
+  · intro t ht
+    rcases this t ht with hs | ⟨hn, C', Γ', ⟨H', rfl, a, b, c⟩, hq⟩
+    · exact Or.inl hs
+    · exact Or.inr ⟨hn, H', Γ', a, b, c, hq⟩
+  intro C' Γ' ⟨H', j, hC, hj, hI, hfx, gJ, hag'⟩
+  subst C'
+  have hle : decls.size ≤ capD := hdr.2.1
+  refine ⟨bw (j < np), sev_lowerV _ _ _ _ _ gJ hfx.np (by omega) (by omega), fun h0 => ?_, fun h1 => ?_⟩
+  · have : j = np := by have := bw_eq0' h0; omega
+    subst this; exact ⟨H', rfl, hI, hfx, hag'⟩
+  · have hlt := bw_ne0' h1
+    exact fun t ht => (frontBody_step hok hD hdr hsz hcap hrb hF j hlt H' hI Γ' hfx gJ t ht).imp id
+      (fun ⟨hn, H'', Γ'', a, b, c, d, hq⟩ => ⟨hn, _, Γ'', ⟨H'', j + 1, rfl, by omega, a, b, c, fun y hy => by
+        rw [d y (fun h => hy (by
+          simp only [List.mem_cons] at h
+          rcases h with rfl | h
+          · simp [ovVars]
+          · exact fm_ov _ h))]; exact hag' y hy⟩, hq⟩)
+
+/-- The stream indices left unmarked, below `k`. -/
+def keptI (m : Nat → Bool) (k : Nat) : List Nat := (List.range k).filter (fun k' => !m k')
+
+theorem keptI_succ (m : Nat → Bool) (k : Nat) :
+    keptI m (k + 1) = keptI m k ++ (if m k then [] else [k]) := by
+  simp only [keptI, List.range_succ, List.filter_append, List.filter_cons, List.filter_nil]
+  cases m k <;> simp
+
+theorem keptI_lt (m : Nat → Bool) (k : Nat) : ∀ x ∈ keptI m k, x < k := by
+  intro x hx; simp only [keptI, List.mem_filter, List.mem_range] at hx; exact hx.1
+
+theorem keptI_len (m : Nat → Bool) (k : Nat) : (keptI m k).length ≤ k := by
+  have := List.Sublist.length_le (List.filter_sublist (p := fun k' => !m k') (l := List.range k))
+  simpa [keptI] using this
+
+/-- The rest loop's invariant at stream record `k`. -/
+structure RestInv (C : Ctx) (F rb capD nq np r2 : Nat) (decls : Array IDeclaration) (H' : List (BitVec 64))
+    (k : Nat) : Prop where
+  agree : Agree r2 (r2 + 1 + capD) C.H H'
+  front : ∀ j', j' < np → ∃ o, H'[r2 + 1 + j']? = some (cellA C o) ∧
+    RecEnc C F C.H o (frontAt (qOf decls) nq (pOf decls nq) j')
+  marks : ∀ k', k ≤ k' → k' < nq →
+    H'[r2 + 1 + np + k']? = some (bw (marksAt (qOf decls) nq (pOf decls nq) np k' = true))
+  kept : ∀ i, i < (keptI (marksAt (qOf decls) nq (pOf decls nq) np) k).length →
+    ∃ x, (keptI (marksAt (qOf decls) nq (pOf decls nq) np) k)[i]? = some x ∧ H'[r2 + 1 + np + i]? = C.H[rb + 1 + x]?
+
+/-- One step of the rest loop. -/
+theorem restBody_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
+    {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
+    (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64) (hrb : rb + 1 + capD ≤ r2)
+    (hF : r2 + 1 + capD ≤ F) (k : Nat) (hk : k < nq) (H' : List (BitVec 64)) (hI : RestInv C F rb capD nq np r2 decls H' k)
+    (Γ0 Γ : Env) (hfix : OvFix C rb nq np r2 Γ) (hK : Γ.get ovK = some (BitVec.ofNat 64 k))
+    (hW : Γ.get ovW = some (BitVec.ofNat 64 (keptI (marksAt (qOf decls) nq (pOf decls nq) np) k).length))
+    (hag : ∀ y, y ∉ ovVars → Γ.get y = Γ0.get y) :
+    Step (Inv (σ := σ) (ctxH C H') s Γ [] D) restBody (fun t => ∃ H'' Γ', RestInv C F rb capD nq np r2 decls H'' (k + 1) ∧
+      OvFix C rb nq np r2 Γ' ∧ Γ'.get ovK = some (BitVec.ofNat 64 (k + 1)) ∧
+      Γ'.get ovW = some (BitVec.ofNat 64 (keptI (marksAt (qOf decls) nq (pOf decls nq) np) (k + 1)).length) ∧
+      (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y) ∧ Inv (ctxH C H'') s Γ' [] D t) := by
+  have hle : decls.size ≤ capD := hdr.2.1
+  have hHF : F ≤ C.H.length := hdr.2.2.2.1
+  have hA := hI.agree
+  have hfx' := ovFix_ctxH hfix H'
+  let mF := marksAt (qOf decls) nq (pOf decls nq) np
+  let w := (keptI mF k).length
+  have hwk : w ≤ k := keptI_len mF k
+  have hwk' : (keptI mF k).length ≤ k := keptI_len mF k
+  refine step_seq (step_assignI ovT (.op .add [vv ovNP, vv ovK]) _ (hD _ (by simp [ovVars]))
+    (sev_addV _ _ _ np k hfx'.np hK)) ?_
+  have hfx1 := ovFix_cons hfx' ovT (by decide) (BitVec.ofNat 64 (np + k))
+  have hmk : (ctxH C H').H[r2 + 1 + (np + k)]? = some (bw (mF k = true)) := by
+    show H'[_]? = _; rw [show r2 + 1 + (np + k) = r2 + 1 + np + k by omega]; exact hI.marks k (Nat.le_refl _) hk
+  refine step_seq (step_loadW ovA (slotE ovR2 ovT 1) _ _ hmk (hD _ (by simp [ovVars]))
+    (by rw [sev_slot _ _ ovR2 ovT r2 (np + k) 1 hfx1.r2 (by simp (config := {decide := true}) [T.Env.get_cons]) (by omega)])) ?_
+  let Γ2 : Env := (ovA, bw (mF k = true)) :: (ovT, BitVec.ofNat 64 (np + k)) :: Γ
+  have g2 : ∀ y, y ≠ ovA → y ≠ ovT → Γ2.get y = Γ.get y := by
+    intro y h1 h2; simp only [Γ2, T.Env.get_cons, h1, h2, ite_false]
+  have hfx2 : OvFix (ctxH C H') rb nq np r2 Γ2 := ovFix_cons hfx1 _ (by decide) _
+  have gA2 : Γ2.get ovA = some (bw (mF k = true)) := by simp (config := {decide := true}) [Γ2, T.Env.get_cons]
+  have gK2 : Γ2.get ovK = some (BitVec.ofNat 64 k) := by rw [g2 _ (by decide) (by decide)]; exact hK
+  have gW2 : Γ2.get ovW = some (BitVec.ofNat 64 w) := by rw [g2 _ (by decide) (by decide)]; exact hW
+  have f2 : ∀ y, y ∉ ovVars → Γ2.get y = Γ0.get y := fun y hy =>
+    (g2 y (fun e => hy (by simp [e, ovVars])) (fun e => hy (by simp [e, ovVars]))).trans (hag y hy)
+  refine step_seq (Q := fun t => ∃ H'' Γ3, RestInv C F rb capD nq np r2 decls H'' (k + 1) ∧
+      OvFix C rb nq np r2 Γ3 ∧ Γ3.get ovK = some (BitVec.ofNat 64 k) ∧
+      Γ3.get ovW = some (BitVec.ofNat 64 (keptI mF (k + 1)).length) ∧
+      (∀ y, y ∉ ovVars → Γ3.get y = Γ0.get y) ∧ Inv (ctxH C H'') s Γ3 [] D t)
+    (step_ifI _ _ (sev_eqC _ ovA 0 _ gA2) (fun h0 => ?_) (fun h0 => ?_)) ?_
+  · -- unmarked: appended
+    have hm : mF k = false := ite10_bw h0
+    have hkk : keptI mF (k + 1) = keptI mF k ++ [k] := by rw [keptI_succ, hm]; rfl
+    obtain ⟨o, ho, hro⟩ := regAt hdr k (by omega)
+    have ho' : (ctxH C H').H[rb + 1 + k]? = some (cellA C o) := by
+      show H'[_]? = _; rw [hA.2 _ (Or.inl (by omega))]; exact ho
+    refine step_seq (step_loadW ovX (slotE kRB ovK 1) _ _ ho' (hD _ (by simp [ovVars]))
+      (by rw [sev_slot _ _ kRB ovK rb k 1 hfx2.rb gK2 (by omega)])) ?_
+    refine step_seq (step_assignI ovT (.op .add [vv ovNP, vv ovW]) _ (hD _ (by simp [ovVars]))
+      (sev_addV _ _ _ np w (by rw [get_cons_ne _ _ _ _ (by decide)]; exact hfx2.np)
+        (by rw [get_cons_ne _ _ _ _ (by decide)]; exact gW2))) ?_
+    have hj : r2 + 1 + (np + w) < (ctxH C H').H.length := by
+      show _ < H'.length; rw [hA.1]; omega
+    refine step_seq (T.step_heapStoreI (ctxOK_ctxH hok) (slotE ovR2 ovT 1) (vv ovX) (r2 + 1 + (np + w)) hj (cellA C o)
+      (by rw [sev_slot _ _ ovR2 ovT r2 (np + w) 1 (by
+            rw [get_cons_ne _ _ _ _ (by decide), get_cons_ne _ _ _ _ (by decide)]; exact hfx2.r2)
+          (by simp (config := {decide := true}) [T.Env.get_cons]) (by omega)])
+      (by simp (config := {decide := true}) [sev, vv, T.Env.get_cons])) ?_
+    refine fun t ht => (step_assignI ovW (.op .add [vv ovW, .const 1]) _ (hD _ (by simp [ovVars]))
+      (sev_succV _ ovW w (by rw [get_cons_ne _ _ _ _ (by decide), get_cons_ne _ _ _ _ (by decide)]; exact gW2)) t ht).imp id
+      (fun ⟨hn, hq⟩ => ⟨hn, H'.set (r2 + 1 + (np + w)) (cellA C o), _,
+        ⟨agree_set hA _ (by omega) (by omega) _, fun j' hj' => ?_, fun k' hk1 hk2 => ?_, fun i hi => ?_⟩,
+        ovFix_cons (ovFix_cons (ovFix_cons (ovFix_of_ctxH hfx2) _ (by decide) _) _ (by decide) _) _ (by decide) _,
+        (by rw [get_cons_ne _ _ _ _ (by decide), get_cons_ne _ _ _ _ (by decide), get_cons_ne _ _ _ _ (by decide)]; exact gK2),
+        (by simp (config := {decide := true}) [T.Env.get_cons, hkk, w]), fun y hy => ?_, hq⟩)
+    · obtain ⟨o', ho1, hro'⟩ := hI.front j' hj'
+      exact ⟨o', by rw [List.getElem?_set, ite_eq_right (by omega)]; exact ho1, hro'⟩
+    · rw [List.getElem?_set, ite_eq_right (by omega)]; exact hI.marks k' (by omega) hk2
+    · rw [hkk, List.length_append, List.length_singleton] at hi
+      rcases Nat.lt_succ_iff_lt_or_eq.mp hi with h | h
+      · obtain ⟨x, hx, he⟩ := hI.kept i h
+        exact ⟨x, by rw [hkk, List.getElem?_append_left h]; exact hx,
+          by rw [List.getElem?_set, ite_eq_right (by omega)]; exact he⟩
+      · subst h
+        refine ⟨k, by rw [hkk, List.getElem?_concat_length], ?_⟩
+        rw [show r2 + 1 + np + (keptI mF k).length = r2 + 1 + (np + w) by simp [w]; omega,
+          List.getElem?_set_self (by rw [hA.1]; omega), ho]
+    · have h1 : y ≠ ovW := fun e => hy (by simp [e, ovVars])
+      have h2 : y ≠ ovT := fun e => hy (by simp [e, ovVars])
+      have h3 : y ≠ ovX := fun e => hy (by simp [e, ovVars])
+      simp only [T.Env.get_cons, h1, h2, h3, ite_false]; exact f2 y hy
+  · -- marked: moved into a prelude slot
+    have hm : mF k = true := ite10_bw' h0
+    have hkk : keptI mF (k + 1) = keptI mF k := by rw [keptI_succ, hm]; simp
+    refine fun t ht => (step_skipI t ht).imp id (fun ⟨hn, hq⟩ => ⟨hn, H', Γ2,
+      ⟨hA, hI.front, fun k' hk1 hk2 => hI.marks k' (by omega) hk2, fun i hi => ?_⟩,
+      ovFix_of_ctxH hfx2, gK2, by rw [hkk]; exact gW2, f2, hq⟩)
+    rw [hkk] at hi ⊢; exact hI.kept i hi
+  · intro t ⟨H'', Γ3, hI3, hfix3, gK3, gW3, hag3, ht3⟩
+    refine (step_assignI ovK (.op .add [vv ovK, .const 1]) _ (hD _ (by simp [ovVars])) (sev_succV _ ovK k gK3)
+      t ht3).imp id (fun ⟨hn, hq⟩ => ⟨hn, H'', _, hI3, ovFix_cons hfix3 _ (by decide) _,
+        by simp (config := {decide := true}) [T.Env.get_cons],
+        by rw [get_cons_ne _ _ _ _ (by decide)]; exact gW3, fun y hy => ?_, hq⟩)
+    have : y ≠ ovK := fun e => hy (by simp [e, ovVars])
+    simp only [T.Env.get_cons, this, ite_false]; exact hag3 y hy
+
+theorem rest_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : ∀ x ∈ ovVars, x ∈ D)
+    {F rb capD nq np r2 : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls)
+    (hsz : decls.size = nq + np) (hcap : 8 * (r2 + 1 + capD) < 2 ^ 64) (hrb : rb + 1 + capD ≤ r2)
+    (hF : r2 + 1 + capD ≤ F) (H0 : List (BitVec 64)) (hI0 : RestInv C F rb capD nq np r2 decls H0 0)
     (Γ0 Γ : Env) (hfix : OvFix C rb nq np r2 Γ) (hK : Γ.get ovK = some 0) (hW : Γ.get ovW = some 0)
     (hag : ∀ y, y ∉ ovVars → Γ.get y = Γ0.get y) :
-    Step (Inv (σ := σ) (ctxH C H0) s Γ [] D) (.while (.cmp .lower (vv ovK) (vv kNQ)) streamBody)
-      (fun t => ∃ H' Γ', StreamInv C F rb capD nq np r2 decls H' nq ∧ OvFix C rb nq np r2 Γ' ∧
-        Γ'.get ovW = some (BitVec.ofNat 64 (keptIdx decls (keysUpTo decls nq np) nq).length) ∧
+    Step (Inv (σ := σ) (ctxH C H0) s Γ [] D) (.while (.cmp .lower (vv ovK) (vv kNQ)) restBody)
+      (fun t => ∃ H' Γ', RestInv C F rb capD nq np r2 decls H' nq ∧ OvFix C rb nq np r2 Γ' ∧
+        Γ'.get ovW = some (BitVec.ofNat 64 (keptI (marksAt (qOf decls) nq (pOf decls nq) np) nq).length) ∧
         (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y) ∧ Inv (ctxH C H') s Γ' [] D t) := by
+  let mF := marksAt (qOf decls) nq (pOf decls nq) np
   let I : Ctx → Env → Prop := fun C' Γ' => ∃ H' k, C' = ctxH C H' ∧ k ≤ nq ∧
-    StreamInv C F rb capD nq np r2 decls H' k ∧ OvFix C rb nq np r2 Γ' ∧ Γ'.get ovK = some (BitVec.ofNat 64 k) ∧
-    Γ'.get ovW = some (BitVec.ofNat 64 (keptIdx decls (keysUpTo decls nq np) k).length) ∧
-    (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y)
-  have := step_whileCE (σ := σ) (s := s) (D := D) (.cmp .lower (vv ovK) (vv kNQ)) streamBody I
-    (fun C' Γ' => ∃ H', C' = ctxH C H' ∧ StreamInv C F rb capD nq np r2 decls H' nq ∧ OvFix C rb nq np r2 Γ' ∧
-      Γ'.get ovW = some (BitVec.ofNat 64 (keptIdx decls (keysUpTo decls nq np) nq).length) ∧
-      (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y))
-    (ctxH C H0) Γ ⟨H0, 0, rfl, Nat.zero_le _, hI0, hfix, hK, by simp [keptIdx]; exact hW, hag⟩ ?_
+    RestInv C F rb capD nq np r2 decls H' k ∧ OvFix C rb nq np r2 Γ' ∧ Γ'.get ovK = some (BitVec.ofNat 64 k) ∧
+    Γ'.get ovW = some (BitVec.ofNat 64 (keptI mF k).length) ∧ (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y)
+  have := step_whileCE (σ := σ) (s := s) (D := D) (.cmp .lower (vv ovK) (vv kNQ)) restBody I
+    (fun C' Γ' => ∃ H', C' = ctxH C H' ∧ RestInv C F rb capD nq np r2 decls H' nq ∧ OvFix C rb nq np r2 Γ' ∧
+      Γ'.get ovW = some (BitVec.ofNat 64 (keptI mF nq).length) ∧ (∀ y, y ∉ ovVars → Γ'.get y = Γ0.get y))
+    (ctxH C H0) Γ ⟨H0, 0, rfl, Nat.zero_le _, hI0, hfix, hK, by simp [keptI]; exact hW, hag⟩ ?_
   · intro t ht
     rcases this t ht with hs | ⟨hn, C', Γ', ⟨H', rfl, a, b, c, d⟩, hq⟩
     · exact Or.inl hs
@@ -709,11 +761,35 @@ theorem stream_step {C : Ctx} (hok : CtxOK C) {s : AState} {D : List MlS} (hD : 
   · have : k = nq := by have := bw_eq0' h0; omega
     subst this; exact ⟨H', rfl, hI, hfx, gW, hag'⟩
   · have hlt := bw_ne0' h1
-    exact fun t ht => (streamBody_step hok hD hdr hsz hcap hrb hF hHL0 k hlt H' hI Γ0 Γ' hfx gK gW hag' t ht).imp id
+    exact fun t ht => (restBody_step hok hD hdr hsz hcap hrb hF k hlt H' hI Γ0 Γ' hfx gK gW hag' t ht).imp id
       (fun ⟨hn, H'', Γ'', a, b, c, d, e, hq⟩ => ⟨hn, _, Γ'', ⟨H'', k + 1, rfl, by omega, a, b, c, d, e⟩, hq⟩)
 
-/-- **The override pass**: the continuation runs at the second registry, `P` then the kept stream
-records, with `OverW` of the stream and the prelude. -/
+end ConPanqueque.Prelude
+
+namespace ConPanqueque.Prelude
+
+open ConPanqueque.Front ConPanqueque.T
+
+variable {σ : Type}
+
+theorem drop_eq_range (decls : Array IDeclaration) (nq np : Nat) (hsz : decls.size = nq + np) :
+    decls.toList.drop nq = (List.range np).map (pOf decls nq) := by
+  apply List.ext_getElem
+  · simp [hsz]
+  · intro i h1 h2
+    simp only [List.getElem_drop, Array.getElem_toList, List.getElem_map, List.getElem_range, pOf]
+    rw [getElem!_pos decls (nq + i) (by simp [hsz] at h1; omega)]
+
+theorem take_eq_range (decls : Array IDeclaration) (nq : Nat) (hnq : nq ≤ decls.size) :
+    decls.toList.take nq = (List.range nq).map (qOf decls) := by
+  apply List.ext_getElem
+  · simp; omega
+  · intro i h1 h2
+    simp only [List.getElem_take, Array.getElem_toList, List.getElem_map, List.getElem_range, qOf]
+    rw [getElem!_pos decls i (by simp at h1; omega)]
+
+/-- **The override pass**: the continuation runs at the second registry, holding con-leche's front
+(each prelude slot the stream's own copy where it has one) then the rest of the stream. -/
 theorem overP_spec {β : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
     (hD : ∀ x ∈ ovVars, x ∈ D) (hDk : kRB ∈ D)
     {F rb capD j0 nq : Nat} {decls : Array IDeclaration} (hdr : DeclsRel C F rb capD C.H decls) (hnq : nq ≤ decls.size)
@@ -723,16 +799,15 @@ theorem overP_spec {β : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env}
     {rest : ProgHOL 64} {m : AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
     (hk : ∀ H' Γ', Agree (j0 + 4096) (j0 + 4096 + 1 + capD) C.H H' →
       (∀ y, y ∉ kRB :: ovVars → Γ'.get y = Γ.get y) → Γ'.get kRB = some (cellA C (j0 + 4096)) →
-      OverW (decls.toList.take nq) (decls.toList.drop nq) →
-      DeclsRel C F (j0 + 4096) capD H' (decls.toList.drop nq ++ (decls.toList.take nq).filter
-        (keepW ((decls.toList.drop nq).map keyOf))).toArray →
+      KeyW (decls.toList.drop nq) →
+      DeclsRel C F (j0 + 4096) capD H' ((frontW (decls.toList.drop nq) (decls.toList.take nq)).1 ++
+        (frontW (decls.toList.drop nq) (decls.toList.take nq)).2).toArray →
       SpecR (Inv (ctxH C H') s Γ' [] D) rest s m R) :
     SpecR (Inv C s Γ M D) (overP rest) s m R := by
   suffices hM : SpecR (Inv C s Γ [] D) (overP rest) s m R from
     fun t ht => hM t ⟨ht.sr, ht.env, fun _ _ h => absurd h (by simp), ht.decl⟩
-  refine specR_atEntry fun t0 ht0 => ?_
-  have hHL0 : C.H.length < 2 ^ 61 := inv_hlen hok ht0
   have hle : decls.size ≤ capD := hdr.2.1
+  have hHF : F ≤ C.H.length := hdr.2.2.2.1
   let np := decls.size - nq
   let r2 := j0 + 4096
   have hsz : decls.size = nq + np := by omega
@@ -740,109 +815,110 @@ theorem overP_spec {β : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env}
   refine specR_heapLoadI ovN (vv kRB) rb (lt_of_get hdr.1) (hD _ (by simp [ovVars])) (by simpa [sev, vv] using hRB) ?_
   rw [getElem_of_get hdr.1]
   refine specR_assignI ovNP _ (BitVec.ofNat 64 np) (hD _ (by simp [ovVars])) (by
-    simp only [sev, vv, T.Env.get_cons, show ovN = ovN from rfl, ite_true, show kNQ ≠ ovN by decide, ite_false, hNQ,
+    simp only [sev, vv, T.Env.get_cons, ite_true, show kNQ ≠ ovN by decide, ite_false, hNQ,
       Option.bind_eq_bind, Option.bind_some, Option.pure_def]
     rw [BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]) ?_
   refine specR_assignI ovR2 (offE kRA 4096) (cellA C r2) (hD _ (by simp [ovVars]))
     (sev_off _ C kRA j0 4096 ((by simp (config := {decide := true}) [T.Env.get_cons, hRA]))) ?_
-  refine specR_assignI ovJ (.const 0) 0 (hD _ (by simp [ovVars])) rfl ?_
-  let Γ1 : Env := (ovJ, 0) :: (ovR2, cellA C r2) :: (ovNP, BitVec.ofNat 64 np) ::
+  refine specR_assignI ovK (.const 0) 0 (hD _ (by simp [ovVars])) rfl ?_
+  let Γ1 : Env := (ovK, 0) :: (ovR2, cellA C r2) :: (ovNP, BitVec.ofNat 64 np) ::
     (ovN, BitVec.ofNat 64 decls.size) :: Γ
   have hag1 : ∀ y, y ∉ ovVars → Γ1.get y = Γ.get y := by
     intro y hy
-    have h1 : y ≠ ovJ := fun e => hy (by simp [e, ovVars])
+    have h1 : y ≠ ovK := fun e => hy (by simp [e, ovVars])
     have h2 : y ≠ ovR2 := fun e => hy (by simp [e, ovVars])
     have h3 : y ≠ ovNP := fun e => hy (by simp [e, ovVars])
     have h4 : y ≠ ovN := fun e => hy (by simp [e, ovVars])
     simp (config := {decide := true}) [Γ1, T.Env.get_cons, h1, h2, h3, h4]
   have hfix1 : OvFix C rb nq np r2 Γ1 :=
-    ⟨by rw [hag1 _ (by decide)]; exact hRB, by rw [hag1 _ (by decide)]; exact hNQ, by simp (config := {decide := true}) [Γ1, T.Env.get_cons],
-      by simp (config := {decide := true}) [Γ1, T.Env.get_cons]⟩
-  refine specR_cont (copy_step hok hD hdr hsz (by omega) hrb hF Γ Γ1 hfix1 (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]) hag1) (fun t ⟨H1, Γ2, hA1, hpre1, hkey1, hfix2, hag2, ht2⟩ => ?_)
+    ⟨by rw [hag1 _ (by decide)]; exact hRB, by rw [hag1 _ (by decide)]; exact hNQ,
+      by simp (config := {decide := true}) [Γ1, T.Env.get_cons], by simp (config := {decide := true}) [Γ1, T.Env.get_cons]⟩
+  -- the marks cleared
+  refine specR_cont (clear_step hok hD hdr hsz (by omega) hF Γ Γ1 hfix1
+    (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]) hag1) (fun t ⟨H1, Γ2, hA1, hz1, hfix2, hag2, ht2⟩ => ?_)
   refine specR_here ?_ ht2
+  -- the prelude slots
+  refine specR_assignI ovJ (.const 0) 0 (hD _ (by simp [ovVars])) rfl ?_
+  have hI0 : FrontInv C F rb capD nq np r2 decls H1 0 :=
+    ⟨agree_mono hA1 (by omega) (by omega), fun _ h => absurd h (by omega),
+      fun k hk => by rw [hz1 k hk]; rfl, fun _ _ h => absurd h (by omega)⟩
+  refine specR_cont (front_step hok hD hdr hsz (by omega) (by omega) hF H1 hI0 Γ _
+    (ovFix_cons hfix2 _ (by decide) _) (by simp (config := {decide := true}) [T.Env.get_cons])
+    (fun y hy => by
+      have h1 : y ≠ ovJ := fun e => hy (by simp [e, ovVars])
+      rw [get_cons_ne _ _ _ _ h1]; exact hag2 y hy)) (fun t ⟨H2, Γ3, hI2, hfix3, hag3, ht3⟩ => ?_)
+  refine specR_here ?_ ht3
+  -- the rest of the stream
   refine specR_assignI ovK (.const 0) 0 (hD _ (by simp [ovVars])) rfl ?_
   refine specR_assignI ovW (.const 0) 0 (hD _ (by simp [ovVars])) rfl ?_
-  have hI0 : StreamInv C F rb capD nq np r2 decls H1 0 :=
-    ⟨hA1, hpre1, fun i hi => absurd hi (by simp [keptIdx]), fun _ h => absurd h (by omega),
-      fun _ _ _ _ _ h => absurd h (by omega)⟩
-  refine specR_cont (stream_step hok hD hdr hsz (by omega) hrb hF hHL0 H1 hI0 Γ _
-    (ovFix_cons (ovFix_cons hfix2 _ (by decide) _) _ (by decide) _) (by simp (config := {decide := true}) [T.Env.get_cons])
+  have hR0 : RestInv C F rb capD nq np r2 decls H2 0 :=
+    ⟨hI2.agree, hI2.front, fun k' _ hk => hI2.marks k' hk, fun i hi => absurd hi (by simp [keptI])⟩
+  refine specR_cont (rest_step hok hD hdr hsz (by omega) (by omega) hF H2 hR0 Γ _
+    (ovFix_cons (ovFix_cons hfix3 _ (by decide) _) _ (by decide) _) (by simp (config := {decide := true}) [T.Env.get_cons])
     (by simp (config := {decide := true}) [T.Env.get_cons]) (fun y hy => by
       have h1 : y ≠ ovW := fun e => hy (by simp [e, ovVars])
       have h2 : y ≠ ovK := fun e => hy (by simp [e, ovVars])
-      simp (config := {decide := true}) [T.Env.get_cons, h1, h2]; exact hag2 y hy)) (fun t ⟨H2, Γ3, hI, hfix3, gW3, hag3, ht3⟩ => ?_)
-  refine specR_here ?_ ht3
-  let keys := keysUpTo decls nq np
-  let w := (keptIdx decls keys nq).length
-  have hwq : w ≤ nq := by
-    have := List.Sublist.length_le (List.filter_sublist (p := fun k' => keepW keys decls[k']!) (l := List.range nq))
-    simpa [keptIdx, w] using this
+      simp (config := {decide := true}) [T.Env.get_cons, h1, h2]; exact hag3 y hy))
+    (fun t ⟨H3, Γ4, hI, hfix4, gW4, hag4, ht4⟩ => ?_)
+  refine specR_here ?_ ht4
+  let mF := marksAt (qOf decls) nq (pOf decls nq) np
+  let w := (keptI mF nq).length
+  have hwq : w ≤ nq := keptI_len mF nq
   refine specR_assignI ovT (.op .add [vv ovNP, vv ovW]) _ (hD _ (by simp [ovVars]))
-    (sev_addV _ _ _ np w (ovFix_ctxH hfix3 H2).np gW3) ?_
-  have hr2 : r2 < (ctxH C H2).H.length := by show _ < H2.length; rw [hI.agree.1]; have := hdr.2.2.2.1; omega
+    (sev_addV _ _ _ np w (ovFix_ctxH hfix4 H3).np gW4) ?_
+  have hr2 : r2 < (ctxH C H3).H.length := by show _ < H3.length; rw [hI.agree.1]; omega
   refine specR_heapStoreI (ctxOK_ctxH hok) (vv ovR2) (vv ovT) r2 hr2 (BitVec.ofNat 64 (np + w))
-    (by simp only [sev, vv]; rw [get_cons_ne _ _ _ _ (by decide)]; exact (ovFix_ctxH hfix3 H2).r2)
+    (by simp only [sev, vv]; rw [get_cons_ne _ _ _ _ (by decide)]; exact (ovFix_ctxH hfix4 H3).r2)
     (by simp (config := {decide := true}) [sev, vv, T.Env.get_cons]) ?_
   refine specR_assignI kRB (vv ovR2) (cellA C r2) hDk
-    (by simp only [sev, vv]; rw [get_cons_ne _ _ _ _ (by decide)]; exact hfix3.r2) ?_
-  let H3 := H2.set r2 (BitVec.ofNat 64 (np + w))
-  have hA3 : Agree r2 (r2 + 1 + capD) C.H H3 := agree_set hI.agree r2 (Nat.le_refl _) (by omega) _
-  refine hk H3 _ hA3 (fun y hy => ?_) (by simp (config := {decide := true}) [T.Env.get_cons, r2]) ?_ ?_
+    (by simp only [sev, vv]; rw [get_cons_ne _ _ _ _ (by decide)]; exact hfix4.r2) ?_
+  let H4 := H3.set r2 (BitVec.ofNat 64 (np + w))
+  have hA4 : Agree r2 (r2 + 1 + capD) C.H H4 := agree_set hI.agree r2 (Nat.le_refl _) (by omega) _
+  -- the folded list
+  let L := (List.range np).map (frontAt (qOf decls) nq (pOf decls nq)) ++ (keptI mF nq).map (qOf decls)
+  have hL : (frontW (decls.toList.drop nq) (decls.toList.take nq)).1 ++
+      (frontW (decls.toList.drop nq) (decls.toList.take nq)).2 = L := by
+    rw [drop_eq_range decls nq np hsz, take_eq_range decls nq hnq, frontW_idx]; rfl
+  have hlenL : L.length = np + w := by simp [L, w]
+  refine hk H4 _ hA4 (fun y hy => ?_) (by simp (config := {decide := true}) [T.Env.get_cons, r2]) ?_ ?_
   · simp only [List.mem_cons, not_or] at hy
     have h1 : y ≠ ovT := fun e => hy.2 (by simp [e, ovVars])
     simp only [T.Env.get_cons, hy.1, h1, ite_false]
-    exact hag3 y hy.2
-  · -- the facts
-    have hkeys := keysUpTo_eq decls nq np hsz
-    refine ⟨fun p hp => ?_, fun d hd p hp he => ?_, fun i j hi hj hij p hp h1 h2 => ?_⟩
-    · obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hp
-      simp only [List.getElem_drop, Array.getElem_toList]
-      exact hkey1 j (by simp at hj; omega) (by simp at hj; omega)
-    · obtain ⟨k, hk', rfl⟩ := List.getElem_of_mem hd
-      obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hp
-      simp only [List.getElem_take, List.getElem_drop, Array.getElem_toList] at he ⊢
-      exact hI.eq k (by simp at hk'; omega) _ j _ (by simp at hj; omega) he
-    · obtain ⟨j', hj', rfl⟩ := List.getElem_of_mem hp
-      simp only [List.getElem_take, List.getElem_drop, Array.getElem_toList] at h1 h2
-      exact hI.uniq i j _ _ hij (by simp at hj; omega) j' _ (by simp at hj'; omega) h1 h2
+    exact hag4 y hy.2
+  · -- every prelude record has a key
+    intro p hp
+    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hp
+    simp only [List.getElem_drop, Array.getElem_toList]
+    exact hI2.key j (by simp at hj; omega) (by simp at hj; omega)
   · -- the second registry
-    have hkeys := keysUpTo_eq decls nq np hsz
-    have hfil : (decls.toList.take nq).filter (keepW ((decls.toList.drop nq).map keyOf)) =
-        (keptIdx decls keys nq).map (fun k => decls[k]!) := by
-      rw [hkeys]; exact take_filter_eq decls _ nq hnq
-    have hdl : (decls.toList.drop nq).length = np := by simp; omega
-    have hlenL : (decls.toList.drop nq ++ (decls.toList.take nq).filter
-        (keepW ((decls.toList.drop nq).map keyOf))).length = np + w := by
-      rw [List.length_append, hdl, hfil, List.length_map]
-    have hlen3 : H3.length = C.H.length := hA3.1
+    rw [hL]
     refine ⟨?_, ?_, hF, ?_, fun i hi => ?_⟩
-    · simp only [List.size_toArray, hlenL, H3]
-      exact List.getElem?_set_self (by rw [hI.agree.1]; have := hdr.2.2.2.1; omega)
+    · simp only [List.size_toArray, hlenL, H4]
+      exact List.getElem?_set_self (by rw [hI.agree.1]; omega)
     · simp only [List.size_toArray, hlenL]; omega
-    · rw [hlen3]; exact hdr.2.2.2.1
+    · show F ≤ H4.length; rw [hA4.1]; exact hHF
     · simp only [List.size_toArray, hlenL] at hi
       simp only [List.getElem_toArray]
       by_cases hip : i < np
-      · obtain ⟨o, ho, hro⟩ := regAt hdr (nq + i) (by omega)
+      · obtain ⟨o, ho, hro⟩ := hI.front i hip
         refine ⟨o, ?_, ?_⟩
-        · simp only [H3]; rw [List.getElem?_set, ite_eq_right (by omega), hI.pre i hip,
-            show rb + 1 + nq + i = rb + 1 + (nq + i) by omega]; exact ho
-        · rw [List.getElem_append_left (by rw [hdl]; exact hip)]
-          simp only [List.getElem_drop, Array.getElem_toList]
-          exact recEnc_keeps hro (agree_keeps hA3 hF)
+        · simp only [H4]; rw [List.getElem?_set, ite_eq_right (by omega)]; exact ho
+        · rw [List.getElem_append_left (by simp; exact hip)]
+          simp only [List.getElem_map, List.getElem_range]
+          exact recEnc_keeps hro (agree_keeps hA4 hF)
       · have hiw : i - np < w := by omega
-        obtain ⟨x, hx, hk⟩ := hI.kept (i - np) hiw
-        have hxe : (keptIdx decls keys nq)[i - np] = x := by
+        obtain ⟨x, hx, hkx⟩ := hI.kept (i - np) hiw
+        have hxe : (keptI mF nq)[i - np] = x := by
           rw [List.getElem?_eq_getElem hiw] at hx; exact Option.some.inj hx
-        have hkx := keptIdx_lt decls keys nq _ (List.getElem_mem hiw)
-        rw [hxe] at hkx
+        have hxl := keptI_lt mF nq _ (List.getElem_mem hiw)
+        rw [hxe] at hxl
         obtain ⟨o, ho, hro⟩ := regAt hdr x (by omega)
         refine ⟨o, ?_, ?_⟩
-        · simp only [H3]; rw [List.getElem?_set, ite_eq_right (by omega),
-            show r2 + 1 + i = r2 + 1 + np + (i - np) by omega, hk]; exact ho
-        · rw [List.getElem_append_right (by rw [hdl]; omega)]
-          simp only [hfil, List.getElem_map, hdl, hxe]
-          rw [getElem!_pos decls _ (by omega)]
-          exact recEnc_keeps hro (agree_keeps hA3 hF)
+        · simp only [H4]; rw [List.getElem?_set, ite_eq_right (by omega),
+            show r2 + 1 + i = r2 + 1 + np + (i - np) by omega, hkx]; exact ho
+        · rw [List.getElem_append_right (by simp; omega)]
+          simp only [List.getElem_map, List.length_map, List.length_range]
+          rw [hxe]; simp only [qOf]; rw [getElem!_pos decls x (by omega)]
+          exact recEnc_keeps hro (agree_keeps hA4 hF)
 
 end ConPanqueque.Prelude

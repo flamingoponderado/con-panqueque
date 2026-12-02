@@ -25,9 +25,9 @@ How the program gets there (`ConPanqueque/Prelude/`): after the stream's parse i
 prelude's bytes (`builtinPreludeText`'s UTF-8, `Prelude/Text.lean` + `Prelude/Bytes.lean`)
 over the input buffer and parses them into the same registry from fresh tables
 (`parseP2`; `feedAll_withPre`: the twin's parse ignores the records in front). The override
-pass (`overP`) keeps the prelude in front and drops every stream record whose name is a
-prelude record's key — it must be that record word for word (`recEqP`) and the only stream
-record of that name, else hang; stream blocks hang for now. The hoist check (`hoistP`)
+pass (`overP`) builds con-leche's `frontOf`: for each prelude record in order, the first
+remaining stream record declaring its key (any of its names) is moved into its slot (else the
+prelude record itself fills it), then the stream records not moved follow in order. The hoist check (`hoistP`)
 hangs unless each pinned `Nat` operation's ground is declared before it, which makes
 `hoistTargets` empty (`Prelude/Hoist.lean`). The fold runs over the result, which is
 `(preparePrelude pre r.decls).toList` (`Prelude/Prep.lean`, `Prelude/Final.lean`).
@@ -53,14 +53,12 @@ Axioms: `propext`, `Classical.choice`, `Quot.sound`. The proof uses no
   (the stateful positivity walk, `T/Ind/GENERAL.md` §17), inductive members stored at a
   definition (`reduceMember` is proved but not wired), the `Nat` division-family pins (they
   need the theorem's pin list changed), and surrogate `\u` escapes.
-- **Prelude override with a differing stream copy.** con-leche's `preparePrelude` (`frontOf`)
-  puts the stream's own copy of a prelude declaration in the prelude's position whatever it
-  says; the port's override pass (`Prelude/OverPass.lean`) only drops identical copies and
-  hangs otherwise (fixtures `basis_eq_other_names`, `basis_quot_other_names`, … — main's exits
-  323/326/352).  Supporting it: write the stream record's pointer into the prelude slot of the
-  second registry instead of requiring `eqP`, and re-prove `OverW`/`DeclsRel` against
-  `frontOf`.  Exit 385 (4 fixtures: `natop_order`, `nat_size`, …) is the hoist pass
-  (`hoistNatOpGround` must be the identity in the port).
+- **Prelude override.** Like con-leche's `preparePrelude` (`frontOf`), the override pass
+  (`Prelude/OverPass.lean`) moves the stream's first remaining record declaring each prelude
+  key into that prelude slot, whatever it says, and keeps the other stream records after the
+  prelude in order (`overP_spec`, proved against `frontSpec` via `frontW_idx`/`frontW_denote`);
+  the fold then checks the stream's copy.  Exit 385 (4 fixtures: `natop_order`, `nat_size`, …)
+  is the hoist pass (`hoistNatOpGround` must be the identity in the port).
 
 ## Executable evidence (not proofs)
 

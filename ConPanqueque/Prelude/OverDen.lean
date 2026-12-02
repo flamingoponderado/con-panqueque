@@ -3,9 +3,9 @@ import ConPanqueque.Prelude.Prep
 
 /-! # The override pass's facts, at con-leche's records
 
-`overOK_of_overW`: what the pass checks on handles (`OverW`) is con-leche's `OverOK` on the records
-they denote; and the kept stream records denote con-leche's `filter (keep _)` (`denoteDecls_keep`).
-The name tests transport by `declares_denote` (`denoteN` is injective in a well-formed store). -/
+`frontW_denote`: the front and the rest the pass builds on handles (`frontW`) denote con-leche's
+`frontSpec` of the records, given every prelude record has a key (`KeyW`).  The name tests transport by
+`declares_denote` (`denoteN` is injective in a well-formed store). -/
 
 open ConRon.Arena ConRon.Bridge ConRon.Bridge.Frontend
 
@@ -38,51 +38,6 @@ theorem denoteDecls_get {st : EStore} : ∀ {l : List IDeclaration} {lP : List D
       | succ i => exact denoteDecls_get hxs i (by simpa using hi) (by simpa using hi')
     · cases h
 
-theorem denoteDecls_mem' {st : EStore} {l : List IDeclaration} {lP : List Declaration}
-    (h : denoteDecls st l = some lP) {dP : Declaration} (hd : dP ∈ lP) :
-    ∃ i, ∃ hi : i < l.length, ∃ hi' : i < lP.length, lP[i] = dP ∧
-      ConRon.Arena.Frontend.denoteDecl st l[i] = some dP := by
-  obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hd
-  have hl := denoteDecls_len h
-  exact ⟨i, by omega, hi', rfl, denoteDecls_get h i (by omega) hi'⟩
-
-theorem denoteDecls_filter {st : EStore} (f : IDeclaration → Bool) (g : Declaration → Bool)
-    : ∀ {l : List IDeclaration} {lP : List Declaration},
-      (∀ d ∈ l, ∀ dP, ConRon.Arena.Frontend.denoteDecl st d = some dP → f d = g dP) → denoteDecls st l = some lP →
-      denoteDecls st (l.filter f) = some (lP.filter g)
-  | [], lP, _, h => by simp [denoteDecls] at h; subst h; rfl
-  | d :: ds, lP, hfg, h => by
-    simp only [denoteDecls] at h
-    split at h
-    · rename_i x xs hx hxs
-      simp only [Option.some.injEq] at h; subst h
-      have ih := denoteDecls_filter f g (fun d' hd' => hfg d' (List.mem_cons_of_mem _ hd')) hxs
-      simp only [List.filter_cons, ← hfg d (List.mem_cons_self ..) x hx]
-      split
-      · simp only [denoteDecls, hx, ih]
-      · exact ih
-    · cases h
-
-/-- No two entries satisfy `f`: the filter has at most one element. -/
-theorem filter_len_le_one {α : Type} (f : α → Bool) : ∀ (l : List α),
-    (∀ i j (hi : i < l.length) (hj : j < l.length), i < j → f l[i] = true → f l[j] = true → False) →
-    (l.filter f).length ≤ 1
-  | [], _ => by simp
-  | a :: l, h => by
-    by_cases ha : f a = true
-    · have hnone : ∀ x ∈ l, f x = false := by
-        intro x hx
-        obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hx
-        cases e : f l[j]
-        · rfl
-        · exact (h 0 (j + 1) (by simp) (by simp; omega) (by omega) ha (by simpa using e)).elim
-      simp only [List.filter_cons, ha, ite_true, List.length_cons]
-      rw [List.filter_eq_nil_iff.mpr (fun x hx => by simp [hnone x hx])]; simp
-    · simp only [List.filter_cons, Bool.not_eq_true] at ha ⊢
-      simp only [ha, Bool.false_eq_true, ite_false]
-      exact filter_len_le_one f l (fun i j hi hj hij h1 h2 =>
-        h (i + 1) (j + 1) (by simp; omega) (by simp; omega) (by omega) (by simpa using h1) (by simpa using h2))
-
 theorem keyOf_denote {st : EStore} {p : IDeclaration} {pP : Declaration}
     (hp : ConRon.Arena.Frontend.denoteDecl st p = some pP) (hk : p.names.head? = some (keyOf p)) :
     denoteN st.ns (keyOf p) = some (preludeKey pP) := by
@@ -103,50 +58,62 @@ theorem keyOf_denote {st : EStore} {p : IDeclaration} {pP : Declaration}
         simp only [Option.some.injEq] at hn
         rw [← hk, hd, preludeKey, ← hn]; rfl
 
-theorem declares_gen {st : EStore} (hwf : StoreWF st) {d : IDeclaration} {dP : Declaration} {p : IDeclaration}
-    {pP : Declaration} (hd : ConRon.Arena.Frontend.denoteDecl st d = some dP)
-    (hp : ConRon.Arena.Frontend.denoteDecl st p = some pP) (hk : p.names.head? = some (keyOf p)) :
-    declares (preludeKey pP) dP = d.names.contains (keyOf p) := by
-  rw [← declares_denote hwf (keyOf_denote hp hk) hd, ConRon.Arena.Frontend.declares]
+theorem declW_denote {st : EStore} (hwf : StoreWF st) {k : NIdx} {n : Name} (hk : denoteN st.ns k = some n)
+    {d : IDeclaration} {dP : Declaration} (hd : ConRon.Arena.Frontend.denoteDecl st d = some dP) :
+    declW k d = declares n dP := by
+  rw [← declares_denote hwf hk hd, ConRon.Arena.Frontend.declares, declW]
 
-/-- **The pass's facts are con-leche's `OverOK`.** -/
-theorem overOK_of_overW {st : EStore} (hwf : StoreWF st) {Q P : List IDeclaration} {QP PP : List Declaration}
-    (hQ : denoteDecls st Q = some QP) (hP : denoteDecls st P = some PP) (h : OverW Q P) : OverOK PP QP := by
-  intro pP hpP
-  obtain ⟨j, hj, hj', rfl, hpj⟩ := denoteDecls_mem' hP hpP
-  have hkey := h.key _ (List.getElem_mem hj)
-  refine ⟨fun dP hdP hdec => ?_, ?_⟩
-  · obtain ⟨i, hi, hi', rfl, hdi⟩ := denoteDecls_mem' hQ hdP
-    rw [declares_gen hwf hdi hpj hkey] at hdec
-    have e := h.eq _ (List.getElem_mem hi) _ (List.getElem_mem hj) hdec
-    rw [e] at hdi
-    exact Option.some.inj (hdi.symm.trans hpj)
-  · refine filter_len_le_one _ QP (fun a b ha hb hab h1 h2 => ?_)
-    have hl := denoteDecls_len hQ
-    have hda := denoteDecls_get hQ a (by omega) ha
-    have hdb := denoteDecls_get hQ b (by omega) hb
-    rw [declares_gen hwf hda hpj hkey] at h1
-    rw [declares_gen hwf hdb hpj hkey] at h2
-    exact h.uniq a b (by omega) (by omega) hab _ (List.getElem_mem hj) h1 h2
+/-- `pickW` denotes con-leche's `pickSpec`. -/
+theorem pickW_denote {st : EStore} (hwf : StoreWF st) {k : NIdx} {n : Name} (hk : denoteN st.ns k = some n)
+    (p : IDeclaration) (pP : Declaration) (hp : ConRon.Arena.Frontend.denoteDecl st p = some pP) :
+    ∀ (Q : List IDeclaration) (QP : List Declaration), denoteDecls st Q = some QP →
+      ConRon.Arena.Frontend.denoteDecl st ((pickW k Q).1.getD p) = some ((pickSpec n QP).1.getD pP) ∧
+      denoteDecls st (pickW k Q).2 = some (pickSpec n QP).2
+  | [], QP, h => by
+    simp only [denoteDecls, Option.some.injEq] at h; subst h
+    simp [pickW, pickSpec, hp, denoteDecls]
+  | d :: ds, QP, h => by
+    simp only [denoteDecls] at h
+    split at h
+    · rename_i x xs hx hxs
+      simp only [Option.some.injEq] at h; subst h
+      have hdec := declW_denote hwf hk hx
+      obtain ⟨ih1, ih2⟩ := pickW_denote hwf hk p pP hp ds xs hxs
+      cases hd : declW k d
+      · have hd' : declares n x = false := by rw [← hdec, hd]
+        rcases ep : pickSpec n xs with ⟨m, r⟩
+        rw [ep] at ih1 ih2
+        simp only [pickW, pickSpec, hd, hd', Bool.false_eq_true, ite_false, ep]
+        refine ⟨ih1, ?_⟩
+        simp only [denoteDecls, hx, ih2]
+      · have hd' : declares n x = true := by rw [← hdec, hd]
+        simp only [pickW, pickSpec, hd, hd', ite_true, Option.getD_some]
+        exact ⟨hx, hxs⟩
+    · cases h
 
-/-- **The kept stream records denote con-leche's rest.** -/
-theorem denoteDecls_keep {st : EStore} (hwf : StoreWF st) {Q P : List IDeclaration} {QP PP : List Declaration}
-    (hQ : denoteDecls st Q = some QP) (hP : denoteDecls st P = some PP) (h : OverW Q P) :
-    denoteDecls st (Q.filter (keepW (P.map keyOf))) = some (QP.filter (keep PP)) := by
-  refine denoteDecls_filter _ _ (fun d hdm dP hd => ?_) hQ
-  simp only [keepW, keep, Bool.not_inj_iff]
-  rw [Bool.eq_iff_iff, List.any_eq_true, List.any_eq_true]
-  constructor
-  · intro ⟨k, hm, hc⟩
-    obtain ⟨p, hpm, rfl⟩ := List.mem_map.mp hm
-    obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hpm
-    have hl := denoteDecls_len hP
-    have hpj := denoteDecls_get hP j hj (by omega)
-    refine ⟨PP[j], List.getElem_mem _, ?_⟩
-    rw [declares_gen hwf hd hpj (h.key _ hpm)]; exact hc
-  · intro ⟨pP, hpP, hdec⟩
-    obtain ⟨j, hj, hj', rfl, hpj⟩ := denoteDecls_mem' hP hpP
-    rw [declares_gen hwf hd hpj (h.key _ (List.getElem_mem hj))] at hdec
-    exact ⟨keyOf P[j], List.mem_map.mpr ⟨P[j], List.getElem_mem hj, rfl⟩, hdec⟩
+/-- **`frontW` denotes con-leche's `frontSpec`.** -/
+theorem frontW_denote {st : EStore} (hwf : StoreWF st) : ∀ (P : List IDeclaration) (PP : List Declaration)
+    (Q : List IDeclaration) (QP : List Declaration), KeyW P → denoteDecls st P = some PP →
+    denoteDecls st Q = some QP →
+      denoteDecls st (frontW P Q).1 = some (frontSpec PP QP).1 ∧
+      denoteDecls st (frontW P Q).2 = some (frontSpec PP QP).2
+  | [], PP, Q, QP, _, hP, hQ => by
+    simp only [denoteDecls, Option.some.injEq] at hP; subst hP
+    simp [frontW, frontSpec, hQ, denoteDecls]
+  | p :: ps, PP, Q, QP, hK, hP, hQ => by
+    simp only [denoteDecls] at hP
+    split at hP
+    · rename_i x xs hx hxs
+      simp only [Option.some.injEq] at hP; subst hP
+      have hk := keyOf_denote hx (hK p (List.mem_cons_self ..))
+      obtain ⟨e1, e2⟩ := pickW_denote hwf hk p x hx Q QP hQ
+      obtain ⟨f1, f2⟩ := frontW_denote hwf ps xs _ _ (fun q hq => hK q (List.mem_cons_of_mem _ hq)) hxs e2
+      rcases ep : pickSpec (preludeKey x) QP with ⟨m, r⟩
+      rw [ep] at e1 f1 f2
+      rcases ef : frontSpec xs r with ⟨f, rest⟩
+      rw [ef] at f1 f2
+      simp only [frontW, frontSpec, ep, ef]
+      refine ⟨?_, f2⟩
+      simp only [denoteDecls, e1, f1]
+    · cases hP
 
-end ConPanqueque.Prelude

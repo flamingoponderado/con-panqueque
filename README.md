@@ -12,9 +12,9 @@ The theorem [`main_pipeline_prelude`](ConPanqueque/Start/Main4.lean) proves that
 compiled checker accepts an input, con-leche's frontend parses it, con-leche's own
 built-in prelude parses (`builtinPreludeE = .ok pre`), and con-leche's pure checker accepts
 the input prepared with that prelude (`preparePrelude pre r.decls`). The program parses the
-prelude's bytes itself (`ConPanqueque/Prelude/`), drops the input's identical copies of
-prelude records (and hangs on any other overlap), and checks that the `Nat`-operation
-hoist is the identity. The proof assumes that Lean's runtime hashes match their
+prelude's bytes itself (`ConPanqueque/Prelude/`), moves the input's own copy of each
+prelude declaration into that declaration's slot (con-ron's `frontOf`), and checks that the
+`Nat`-operation hoist is the identity. The proof assumes that Lean's runtime hashes match their
 definitions. The port does not prove that it gives the same verdict as con-leche: it does
 not reach con-leche's cached checker, it does not prove completeness, and it still rejects
 inductive records (so it accepts nothing until the inductive arm is wired). See

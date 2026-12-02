@@ -62,10 +62,11 @@ def preludeP (capM : Nat) : ProgHOL 64 :=
 
 def mainP3 (capM : Nat) : ProgHOL 64 := parseP (preludeP capM)
 
-/-- The folded records: the prelude (`decls` from `nq`), then the stream records (`decls` below
-`nq`) the override pass keeps. -/
+/-- The folded records: con-leche's front of the prelude (`decls` from `nq`) over the stream (`decls`
+below `nq`) — each prelude slot the stream's own copy where it has one — then the rest of the stream. -/
 def joinedI (nq : Nat) (decls : Array IDeclaration) : Array IDeclaration :=
-  (decls.toList.drop nq ++ (decls.toList.take nq).filter (keepW ((decls.toList.drop nq).map keyOf))).toArray
+  ((frontW (decls.toList.drop nq) (decls.toList.take nq)).1 ++
+    (frontW (decls.toList.drop nq) (decls.toList.take nq)).2).toArray
 
 theorem stPre_pins {s s' : AState} (h : s'.pins = s.pins) (P : Array IDeclaration) : stPre s' P = stPre s P := by
   simp [stPre, h]
@@ -90,7 +91,7 @@ def Post3 (s0 : AState) (b bP : ByteArray) : IFEnv → BitVec 64 → AState → 
   fun a _ s4 _ => ∃ stQ s1 st2 s2 st3 s3, feedAll (stInit s0) b 0 0 s0 = .ok (stQ, s1) ∧
     feedAll (stPre s0 stQ.decls) preBytes 0 0 s1 = .ok (st2, s2) ∧
     feedAll (stPre s0 st2.decls) bP 0 0 s2 = .ok (st3, s3) ∧
-    OverW (st2.decls.toList.take stQ.decls.size) (st2.decls.toList.drop stQ.decls.size) ∧
+    KeyW (st2.decls.toList.drop stQ.decls.size) ∧
     HoistW s0.pins.names (joinedI stQ.decls.size st2.decls).toList ∧
     (∀ d ∈ (joinedI stQ.decls.size st2.decls).toList, ConPanqueque.Bridge.IsFrontDecl s3.pins d) ∧
     checkDeclsPure .verified (pinsOf s3.store st2 st3) (joinedI stQ.decls.size st2.decls).toList s3 = .ok (a, s4)
@@ -362,17 +363,18 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   have hdecls2 : st2.decls = stQ.decls ++ stP.decls := by rw [est2]; try simp [withPre, stInit]
   have htake : st2.decls.toList.take nq = stQ.decls.toList := by rw [hdecls2]; simp [nq]
   have hdrop : st2.decls.toList.drop nq = stP.decls.toList := by rw [hdecls2]; simp [nq]
-  have hOW' : OverW stQ.decls.toList stP.decls.toList := by rw [← htake, ← hdrop]; exact hOW
+  have hOW' : KeyW stP.decls.toList := by rw [← hdrop]; exact hOW
   have hQ3 : denoteDecls s3.store stQ.decls.toList = some rc.decls.toList :=
     ConRon.Bridge.Frontend.denoteDecls_ext (hstep2.trans hstep3).ext _ _ hden1
   have hP3 : denoteDecls s3.store stP.decls.toList = some rP.decls.toList :=
     ConRon.Bridge.Frontend.denoteDecls_ext hstep3.ext _ _ hdenP
   have hLd : denoteDecls s3.store L.toList =
-      some (rP.decls.toList ++ rc.decls.toList.filter (keep rP.decls.toList)) := by
-    show denoteDecls s3.store (st2.decls.toList.drop nq ++ (st2.decls.toList.take nq).filter
-      (keepW ((st2.decls.toList.drop nq).map keyOf))) = _
+      some ((ConLeche.Frontend.frontSpec rP.decls.toList rc.decls.toList).1 ++ (ConLeche.Frontend.frontSpec rP.decls.toList rc.decls.toList).2) := by
+    show denoteDecls s3.store ((frontW (st2.decls.toList.drop nq) (st2.decls.toList.take nq)).1 ++
+      (frontW (st2.decls.toList.drop nq) (st2.decls.toList.take nq)).2) = _
     rw [htake, hdrop]
-    exact ConRon.Bridge.Frontend.denoteDecls_append hP3 (denoteDecls_keep hwf3 hQ3 hP3 hOW')
+    obtain ⟨f1, f2⟩ := frontW_denote hwf3 _ _ _ _ hOW' hP3 hQ3
+    exact ConRon.Bridge.Frontend.denoteDecls_append f1 f2
   have hd : ∀ k (hk : k < L.size), (denoteDecl s3.store L[k]).isSome :=
     fun k hk => denoteDecls_isSome hLd _ (by simp)
   have hlen : L.size < 2 ^ 62 := by
@@ -497,17 +499,19 @@ theorem post3_verdict {s : AState} (hst : StateOK s) (hoff : s.store.scratchOn =
   have hdrop3 : st3.decls.toList.drop st2.decls.size = stP3.decls.toList := by rw [hdecls3]; simp
   have htake : st2.decls.toList.take nq = stQ.decls.toList := by rw [hdecls2]; simp [nq]
   have hdrop : st2.decls.toList.drop nq = stP.decls.toList := by rw [hdecls2]; simp [nq]
-  have hOW' : OverW stQ.decls.toList stP.decls.toList := by rw [← htake, ← hdrop]; exact hOW
+  have hOW' : KeyW stP.decls.toList := by rw [← hdrop]; exact hOW
   have hQ3 : denoteDecls s3.store stQ.decls.toList = some rc.decls.toList :=
     ConRon.Bridge.Frontend.denoteDecls_ext (hstep2.trans hstep3).ext _ _ hden1
   have hP3 : denoteDecls s3.store stP.decls.toList = some rP.decls.toList :=
     ConRon.Bridge.Frontend.denoteDecls_ext hstep3.ext _ _ hdenP
   have eL : (joinedI nq st2.decls).toList =
-      stP.decls.toList ++ stQ.decls.toList.filter (keepW (stP.decls.toList.map keyOf)) := by
+      (frontW stP.decls.toList stQ.decls.toList).1 ++ (frontW stP.decls.toList stQ.decls.toList).2 := by
     simp only [joinedI, List.toList_toArray]; rw [htake, hdrop]
-  have hLd : denoteDecls s3.store (stP.decls.toList ++ stQ.decls.toList.filter (keepW (stP.decls.toList.map keyOf))) =
-      some (rP.decls.toList ++ rc.decls.toList.filter (keep rP.decls.toList)) :=
-    ConRon.Bridge.Frontend.denoteDecls_append hP3 (denoteDecls_keep hwf3 hQ3 hP3 hOW')
+  have hLd : denoteDecls s3.store ((frontW stP.decls.toList stQ.decls.toList).1 ++
+      (frontW stP.decls.toList stQ.decls.toList).2) =
+      some ((ConLeche.Frontend.frontSpec rP.decls.toList rc.decls.toList).1 ++ (ConLeche.Frontend.frontSpec rP.decls.toList rc.decls.toList).2) := by
+    obtain ⟨f1, f2⟩ := frontW_denote hwf3 _ _ _ _ hOW' hP3 hQ3
+    exact ConRon.Bridge.Frontend.denoteDecls_append f1 f2
   rw [eL] at hHW hval hm
   -- the pin sets the fold ran at
   obtain ⟨pinsP, hpd, hdisj⟩ : ∃ pinsP, PinsDenote s3.store (pinsOf s3.store st2 st3) pinsP ∧

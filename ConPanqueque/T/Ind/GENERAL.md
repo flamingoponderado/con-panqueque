@@ -1305,3 +1305,45 @@ the program calls it.
   before the override pass, but the slots and the records stay (`Prelude/PinSlots`: `PinSlots`, kept through the
   count's store and the override pass's `Agree` by `pinSlots_keep`), so the pin-set cells are allocated after
   every pass that rewrites the image and only the fold's prefix growth follows.
+
+## Prelude copies moved, con-leche's way (progress note)
+
+con-leche's `preparePrelude` (`frontOf`/`pick`/`preludeKey`/`declares`, `ConLeche/Frontend/Prepare.lean`) MOVES the
+stream's own copy of each prelude declaration into that prelude slot: for each prelude record `p`, in order, the
+first remaining stream record whose `names` contains `preludeKey p` takes `p`'s slot whatever it says and leaves
+the stream; later duplicates stay in the rest.  The port's override pass used to demand that copy be the prelude
+record word for word (`eqP`: `recEqP`/`blkEqP`) and the only stream record of that key (`scanP`), hanging
+otherwise, and folded `ps ++ ds.filter (keep ps)`.  It now does what con-leche does.
+
+* **The program** (`Prelude/OverPass.lean`, `overP`): the second registry (`kRA + 8·4096`) gets, in slot `j`, the
+  pointer of the first unmarked stream record declaring `key(P_j)` (`keyP`, then `declP` per record), else
+  `P_j`'s own pointer, and then the unmarked stream records in order.  The marks live in the second registry's
+  slots `np + k` (`k < nq`): cleared first (`clearBody`), set by `pickBody`, read and overwritten in place by
+  `restBody` (it writes slot `np + w` with `w ≤ k` after reading mark `k`), so the pass still writes only inside
+  `Agree (j0 + 4096) (j0 + 4096 + 1 + capD)` — the pin slots in the first registry, `pinSlots_keep`,
+  `frontSt_prefix`, the hoist pass and the fold are untouched.  No new procedure: the code table is unchanged.
+* **The model** (`Prelude/Defs.lean`): `pickW`/`frontW` are con-leche's `pickSpec`/`frontSpec` on handles; the
+  index view the program computes is `firstUn`/`marksAt`/`frontAt` (marks as `Nat → Bool`), and `frontW_idx`
+  proves it equals `frontW` (via `pickW_sel`: picking from the unmarked indices is `find?` + marking, and
+  `frontW_snoc`).  `KeyW P` (every prelude record has a first name) replaces `OverW`.
+* **The proofs**: `clear_step`, `pickBody_step`/`pick_step` (`PickSt`: marks, taken flag, `ovD`'s record, by
+  `pickR = (range i).find? …`), `frontBody_step`/`front_step` (`FrontInv`), `restBody_step`/`rest_step`
+  (`RestInv`, `keptI`), `overP_spec` (continuation at `DeclsRel … ((frontW P Q).1 ++ (frontW P Q).2)` and
+  `KeyW P`).  At con-leche's records: `pickW_denote`/`frontW_denote` (`Prelude/OverDen.lean`, by
+  `declares_denote`), `preparePrelude_front` (`Prelude/Prep.lean`: under `HoistOK` of front ++ rest, the prepared
+  stream is `frontSpec`'s front ++ rest, by `frontOf_toList`), `final_verdict` (`Prelude/Final.lean`).
+  `joinedI` (`Prelude/Rest3.lean`) is now `frontW` of the prelude over the stream; `Post3` carries `KeyW`.
+  `main_pipeline_prelude`'s statement is unchanged.
+* **Removed as dead**: `Prelude/Front.lean` (`keep`, `OverOK`, `frontSpec_over`, `frontOf_over`), `joined`,
+  `preparePrelude_over`, `OverW`, `keepW`, `overOK_of_overW`, `denoteDecls_keep`, `scanP`/`eqP`/`innerBody`/
+  `streamBody`/`copyBody` and their steps, `recEqP`/`lpEqP`/`cmpAt` (OverStep), `blkEqP`/`cieEqP` and the
+  member/rule comparisons (BlkEq), `recEnc_eq` and its injectivity lemmas (RecEq), 18 override locals.
+* **Not in scope / next**: the hoist pass (`hoistP`, die 386 in `main`: `natop_order`, `natop_before_ble`,
+  `nat_size`, `nat_size_ok`) still demands `hoistNatOpGround` be the identity.
+* **Run d18** (scratchpad `pipe18.sh`, `lit/d18`): full build EXIT 0, 0 errors, 0 sorry; 309/329 expected accepts
+  (d17: 303).  New accepts: `basis_eq_other_names`, `basis_eq_rec_motive_name`, `pre_decline_imax_field`,
+  `basis_quot_other_names`, `basis_quot_all_other_names`, `tower_prelude`.  Unexpected accepts: the same 18
+  explained ones as d17, none new.  Expected rejects that used to hang in the override pass now reject in the fold
+  (e.g. `basis_eq_rec_swapped_names_bad`, `prelude_bool_redefined`, `tower_quot`).  Die numbers shifted −38 (the
+  pass has fewer hang sites).  Remaining expected-accept rejects: `f_internApp` 551 ×8, `main` 348 ×4 (hoist pass),
+  `f_targetOutsideInst` ×2, `f_feed` 8559 ×2 and 8571, `f_indCtorLoopG`, `f_skipBraced`, `f_bigDiv`.
