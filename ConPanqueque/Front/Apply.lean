@@ -182,7 +182,7 @@ variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray}
 theorem dispatch_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
     {rest : ProgHOL 64} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
     (fc : FrontCodes σ C) (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hx : kR0 ∈ D) (st : StateD)
-    (hfs : FrontSt C F rb capD jN jL jE cap bufJ b C.H st)
+    (hfs : FrontSt C F rb capD jN jL jE cap bufJ b pX C.H st)
     (rec : ConLeche.Frontend.LineRec) (next : USize) (wt ws wi wn : BitVec 64) (hso : ScanOut b rec next wt ws wi wn)
     (n : Nat) (hn64 : n < 2 ^ 64)
     (hTg : Γ.get kTg = some wt) (hS0 : Γ.get kS0 = some ws) (hIx : Γ.get kIx = some wi)
@@ -191,11 +191,11 @@ theorem dispatch_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
     (h4 : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (h7 : Γ.get kBA = some (cellA C bufJ)) (h8 : Γ.get kBN = some (BitVec.ofNat 64 b.size))
     (h9 : Γ.get kRB = some (cellA C rb)) (h10 : Γ.get kCapD = some (BitVec.ofNat 64 capD))
-    (hk : ∀ st' s' H' (Γ' : Env), FrontSt C F rb capD jN jL jE cap bufJ b H' st' →
+    (hk : ∀ st' s' H' (Γ' : Env), FrontSt C F rb capD jN jL jE cap bufJ b pX H' st' →
       (∀ y, y ≠ kR0 → Γ'.get y = Γ.get y) → SpecR (Inv (ctxH C H') s' Γ' [] D) rest s' (k (.inl st')) R) :
     SpecR (Inv C s Γ M D) (dispatchP rest) s (applyLine st rec n >>= k) R := by
   obtain ⟨hwt, hwn, hpay⟩ := hso
-  have hk' : ∀ st' w s' H', FrontSt C F rb capD jN jL jE cap bufJ b H' st' →
+  have hk' : ∀ st' w s' H', FrontSt C F rb capD jN jL jE cap bufJ b pX H' st' →
       SpecR (Inv (ctxH C H') s' ((kR0, w) :: Γ) [] D) rest s' (k (.inl st')) R :=
     fun st' w s' H' hf => hk st' s' H' _ hf (fun y hy => by simp only [Env.get_cons, ite_eq_right hy])
   unfold dispatchP
@@ -306,7 +306,7 @@ theorem applyLine_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R :
     {rest : ProgHOL 64} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
     (fc : FrontCodes σ C) (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [kTg, kS0, kIx, kNx, kR0], x ∈ D) (st : StateD)
-    (hfs : FrontSt C F rb capD jN jL jE cap bufJ b C.H st)
+    (hfs : FrontSt C F rb capD jN jL jE cap bufJ b pX C.H st)
     (i : USize) (hi : i.toNat ≤ b.size) (rec : ConLeche.Frontend.LineRec) (next : USize)
     (hs : ConLeche.Frontend.scanLineFwd b i = .ok rec next) (n : Nat) (hn64 : n < 2 ^ 64)
     (hLI : Γ.get kLI = some (BitVec.ofNat 64 i.toNat)) (hLn : Γ.get kLn = some (BitVec.ofNat 64 n))
@@ -314,7 +314,7 @@ theorem applyLine_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R :
     (h4 : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (h7 : Γ.get kBA = some (cellA C bufJ)) (h8 : Γ.get kBN = some (BitVec.ofNat 64 b.size))
     (h9 : Γ.get kRB = some (cellA C rb)) (h10 : Γ.get kCapD = some (BitVec.ofNat 64 capD))
-    (hk : ∀ st' s' H' (Γ' : Env), FrontSt C F rb capD jN jL jE cap bufJ b H' st' →
+    (hk : ∀ st' s' H' (Γ' : Env), FrontSt C F rb capD jN jL jE cap bufJ b pX H' st' →
       (∀ y, y ∉ [kTg, kS0, kIx, kNx, kR0] → Γ'.get y = Γ.get y) →
       Γ'.get kNx = some (BitVec.ofNat 64 next.toNat) →
       SpecR (Inv (ctxH C H') s' Γ' [] D) rest s' (k (.inl st')) R) :

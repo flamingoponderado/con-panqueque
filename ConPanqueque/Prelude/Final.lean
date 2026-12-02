@@ -27,10 +27,11 @@ theorem final_verdict {st : EStore} (hwf : StoreWF st) {pinH : Array NIdx} (hp :
     (hQ : denoteDecls st Q = some rc.decls.toList) (hP : denoteDecls st P = some rP.decls.toList)
     (hO : OverW Q P) (hH : HoistW pinH (P ++ Q.filter (keepW (P.map keyOf))))
     {dsP : List Declaration} (hds : denoteDecls st (P ++ Q.filter (keepW (P.map keyOf))) = some dsP)
-    (hacc : ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) [] dsP =
+    {pins : List ConLeche.NatOpPinSet}
+    (hacc : ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pins dsP =
       .ok (ConLeche.streamEnv dsP)) :
     ∃ pre, builtinPreludeE = .ok pre ∧
-      ∃ E, ConLeche.PureRun [] (preparePrelude pre rc.decls).toList Env.empty E := by
+      ∃ E, ConLeche.PureRun pins (preparePrelude pre rc.decls).toList Env.empty E := by
   refine ⟨⟨rP.decls⟩, builtinPreludeE_eq hrP, ?_⟩
   have hk := denoteDecls_keep hwf hQ hP hO
   have hj : denoteDecls st (P ++ Q.filter (keepW (P.map keyOf))) =
@@ -40,6 +41,6 @@ theorem final_verdict {st : EStore} (hwf : StoreWF st) {pinH : Array NIdx} (hp :
   rw [preparePrelude_over ⟨rP.decls⟩ rc.decls (overOK_of_overW hwf hQ hP hO)
     (by rw [← e]; exact hoistOK_of_hoistW hwf hp hds hH), ← e]
   obtain ⟨F, hF⟩ := hacc
-  exact ⟨_, ConLeche.PureRun.of_foldlM (pins := []) (F := F) dsP hF⟩
+  exact ⟨_, ConLeche.PureRun.of_foldlM (pins := pins) (F := F) dsP hF⟩
 
 end ConPanqueque.Prelude

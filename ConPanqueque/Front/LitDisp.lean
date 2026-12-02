@@ -550,7 +550,7 @@ theorem brStrV {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → 
     (fL : MlS) (hcL : C.code.lookup fL =
       some (linePs.map (fun p => (p, ShapeHOL.one)), prologue strVL (strVLineP C), .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hx : kR0 ∈ D) (st : StateD)
-    (hfs : FrontSt C F rb capD jN jL jE cap bufJ b C.H st)
+    (hfs : FrontSt C F rb capD jN jL jE cap bufJ b pX C.H st)
     (ws0 : BitVec 64) (pl : LinePayload) (hpl : PlOK b (BitVec.ofNat 64 13) ws0 pl) (j0 j' : USize) (ik : UInt8)
     (idx : Nat) (rec : LineRec) (hle : lineEnd j0 ik idx pl = .ok rec j') (n : Nat) (hn : n ≠ 0) (hi : idx < cap)
     (h1 : Γ.get fTN = some (cellA C jN)) (h2 : Γ.get fTL = some (cellA C jL)) (h3 : Γ.get fTE = some (cellA C jE))
@@ -558,7 +558,7 @@ theorem brStrV {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → 
     (h6 : Γ.get kS0 = some ws0)
     (h7 : Γ.get kBA = some (cellA C bufJ)) (h8 : Γ.get kBN = some (BitVec.ofNat 64 b.size))
     (h9 : Γ.get kRB = some (cellA C rb)) (h10 : Γ.get kCapD = some (BitVec.ofNat 64 capD))
-    (hk : ∀ st' w s' H', FrontSt C F rb capD jN jL jE cap bufJ b H' st' →
+    (hk : ∀ st' w s' H', FrontSt C F rb capD jN jL jE cap bufJ b pX H' st' →
       SpecR (Inv (ctxH C H') s' ((kR0, w) :: Γ) [] D) rest s' (k (.inl st')) R) :
     SpecR (Inv C s Γ M D) (.seq (.call (some (some (.local, kR0), none)) fL lineArgs) rest) s
       (applyLine st rec n >>= k) R := by
@@ -592,7 +592,7 @@ theorem brNatV {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → 
     (fL : MlS) (hcL : C.code.lookup fL =
       some (linePs.map (fun p => (p, ShapeHOL.one)), prologue natVL (natVLineP C), .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hx : kR0 ∈ D) (st : StateD)
-    (hfs : FrontSt C F rb capD jN jL jE cap bufJ b C.H st)
+    (hfs : FrontSt C F rb capD jN jL jE cap bufJ b pX C.H st)
     (ws0 : BitVec 64) (pl : LinePayload) (hpl : PlOK b (BitVec.ofNat 64 20) ws0 pl) (j0 j' : USize) (ik : UInt8)
     (idx : Nat) (rec : LineRec) (hle : lineEnd j0 ik idx pl = .ok rec j') (n : Nat) (hn : n ≠ 0) (hi : idx < cap)
     (h1 : Γ.get fTN = some (cellA C jN)) (h2 : Γ.get fTL = some (cellA C jL)) (h3 : Γ.get fTE = some (cellA C jE))
@@ -600,7 +600,7 @@ theorem brNatV {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → 
     (h6 : Γ.get kS0 = some ws0)
     (h7 : Γ.get kBA = some (cellA C bufJ)) (h8 : Γ.get kBN = some (BitVec.ofNat 64 b.size))
     (h9 : Γ.get kRB = some (cellA C rb)) (h10 : Γ.get kCapD = some (BitVec.ofNat 64 capD))
-    (hk : ∀ st' w s' H', FrontSt C F rb capD jN jL jE cap bufJ b H' st' →
+    (hk : ∀ st' w s' H', FrontSt C F rb capD jN jL jE cap bufJ b pX H' st' →
       SpecR (Inv (ctxH C H') s' ((kR0, w) :: Γ) [] D) rest s' (k (.inl st')) R) :
     SpecR (Inv C s Γ M D) (.seq (.call (some (some (.local, kR0), none)) fL lineArgs) rest) s
       (applyLine st rec n >>= k) R := by

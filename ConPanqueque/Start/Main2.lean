@@ -60,7 +60,7 @@ theorem main_spec2 (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAss
   have hp0 : s.pins = C.pins := ht0.sr.pins
   refine parseP_spec ra C hok hf fc hcF s Γ M D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp)) F rb capD jN cap bufJ b hfl hcap1 hcapN
-    hcap8 hcapD8 hFH hbuf hZb hZn hTN hTL hTE hC hBA hBN hRB hCD hZL (fun st' s' H' Γ'' hrun hag hfs => ?_)
+    hcap8 hcapD8 hFH hbuf PinX.none (pinX_none_OK _ _ _ _) hZb hZn hTN hTL hTE hC hBA hBN hRB hCD hZL (fun st' s' H' Γ'' hrun hag hfs => ?_)
   obtain ⟨hstep, -, rc, -, hden⟩ := parse_twin hst hoff hpo hsz hrun
   have hval : ∀ d ∈ st'.decls.toList, ConPanqueque.Bridge.IsFrontDecl s'.pins d := by
     rw [hstep.pins, hp0]; exact declsRel_value hfs.dr

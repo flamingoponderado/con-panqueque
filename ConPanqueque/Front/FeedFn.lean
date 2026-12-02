@@ -111,9 +111,9 @@ theorem feedL_none : ∀ y, y ∈ feedL → (feedEnv C jN jL jE cap bufJ bsz rb 
 end
 
 /-- Where the loop ends: `FrontSt` of some image. -/
-def FeedPost (C : Ctx) (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray) :
+def FeedPost (C : Ctx) (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray) (pX : PinX) :
     StateD → BitVec 64 → AState → PState σ → Prop :=
-  fun st' _ s' t' => ∃ H', SR (ctxH C H') s' t' ∧ FrontSt C F rb capD jN jL jE cap bufJ b H' st'
+  fun st' _ s' t' => ∃ H', SR (ctxH C H') s' t' ∧ FrontSt C F rb capD jN jL jE cap bufJ b pX H' st'
 
 
 theorem usize_lt64 (i : USize) : i.toNat < 2 ^ 64 := by
@@ -129,12 +129,12 @@ theorem frontCodes_ctxH {C : Ctx} {H : List (BitVec 64)} (h : FrontCodes σ C) :
 
 section
 variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray} {H : List (BitVec 64)} {st : StateD}
-theorem frontSt_ctxH {C : Ctx} (H0 : List (BitVec 64)) (h : FrontSt C F rb capD jN jL jE cap bufJ b H st) :
-    FrontSt (ctxH C H0) F rb capD jN jL jE cap bufJ b H st := by
-  cases C; exact ⟨h.lay, h.tN, h.tL, h.tE, h.dr, h.buf⟩
-theorem frontSt_of_ctxH {C : Ctx} {H0 : List (BitVec 64)} (h : FrontSt (ctxH C H0) F rb capD jN jL jE cap bufJ b H st) :
-    FrontSt C F rb capD jN jL jE cap bufJ b H st := by
-  cases C; exact ⟨h.lay, h.tN, h.tL, h.tE, h.dr, h.buf⟩
+theorem frontSt_ctxH {C : Ctx} (H0 : List (BitVec 64)) (h : FrontSt C F rb capD jN jL jE cap bufJ b pX H st) :
+    FrontSt (ctxH C H0) F rb capD jN jL jE cap bufJ b pX H st := by
+  cases C; exact ⟨h.lay, h.tN, h.tL, h.tE, h.dr, h.buf, h.pin⟩
+theorem frontSt_of_ctxH {C : Ctx} {H0 : List (BitVec 64)} (h : FrontSt (ctxH C H0) F rb capD jN jL jE cap bufJ b pX H st) :
+    FrontSt C F rb capD jN jL jE cap bufJ b pX H st := by
+  cases C; exact ⟨h.lay, h.tN, h.tL, h.tE, h.dr, h.buf, h.pin⟩
 end
 
 /-- **The line loop refines `feedAll`.** -/
@@ -143,9 +143,9 @@ theorem feedCore_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (F rb capD jN 
     ∀ msr (C : Ctx) (i : USize) (st : StateD) (n : Nat) (s : AState), b.size - i.toNat = msr → n ≤ i.toNat →
       CtxOK C → FrontOK C → FrontCodes σ C →
       C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one) →
-      FrontSt C F rb capD jN jL jE cap bufJ b C.H st →
+      FrontSt C F rb capD jN jL jE cap bufJ b pX C.H st →
       SpecR (Inv (σ := σ) C s (feedEnv C jN jL jE cap bufJ b.size rb capD i.toNat n) [] (ctxLocals ++ feedL))
-        feedCore s (feedAll st b i n) (FeedPost C F rb capD jN jL jE cap bufJ b) := by
+        feedCore s (feedAll st b i n) (FeedPost C F rb capD jN jL jE cap bufJ b pX) := by
   intro msr
   induction msr using Nat.strongRecOn with
   | ind msr ih =>
@@ -204,10 +204,10 @@ theorem feedCore_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (F rb capD jN 
           refine specR_protoCall (C := ctxH C H') kR1 fFeed feedPs (by decide) feedL feedCore _
             (feedVs (ctxH C H') jN jL jE cap bufJ b.size rb capD j.toNat (n + 1)) rfl (by simp [feedL]) hcF ?_
             (feedL_none (ctxH C H') jN jL jE cap bufJ b.size rb capD j.toNat (n + 1))
-            (FeedPost (ctxH C H') F rb capD jN jL jE cap bufJ b)
+            (FeedPost (ctxH C H') F rb capD jN jL jE cap bufJ b pX)
             (fun _ _ _ _ _ ⟨H'', h1, h2⟩ => ⟨H'', sr_of_eq h1 rfl rfl rfl rfl, h2⟩)
             (ih _ (by omega) (ctxH C H') j st' (n + 1) s' rfl (by omega) (ctxOK_ctxH hok) (frontOK_ctxH hf) (frontCodes_ctxH fc) hcF (frontSt_ctxH H' hf'))
-            (fun _ _ _ H'' => FrontSt C F rb capD jN jL jE cap bufJ b H'' _)
+            (fun _ _ _ H'' => FrontSt C F rb capD jN jL jE cap bufJ b pX H'' _)
             (fun a w s'' t ⟨H'', h1, h2⟩ => ⟨H'', frontSt_of_ctxH h2, h1⟩)
             (fun a w s'' H'' hq => specR_returnI (vv kR1) w (by simp [sev, vv, Env.get_cons])
               (fun t ht => ⟨H'', sr_of_eq ht.sr rfl rfl rfl rfl, hq⟩))

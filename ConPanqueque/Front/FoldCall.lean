@@ -79,7 +79,7 @@ variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray}
 theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (hok : CtxOK C) (hc : FoldCodes .verified C) (hfr : FrontOK C) (hs : C.side = false) (hpl : C.saved = none)
     (hfe : C.fe = feStart C.pins) (s : AState) (hA : denoteN s.store.ns default = some .anonymous) (Γ : Env) (D : List MlS) (hD : ∀ x ∈ [kN0, kR1], x ∈ D)
-    (st : StateD) (hfs : FrontSt C F rb capD jN jL jE cap bufJ b C.H st)
+    (st : StateD) (hfs : FrontSt C F rb capD jN jL jE cap bufJ b pX C.H st)
     (hd : ∀ k (hk : k < st.decls.size), (denoteDecl s.store st.decls[k]).isSome)
     (hlen : st.decls.size < 2 ^ 62) (hRB : Γ.get kRB = some (cellA C rb))
     (hpo : ConRon.Bridge.PinsOK s) (hpp : ConRon.Bridge.PersPins s) (pinsP : List ConLeche.NatOpPinSet)

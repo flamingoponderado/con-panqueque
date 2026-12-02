@@ -17,12 +17,15 @@ variable {σ : Type}
 set_option maxRecDepth 100000
 
 /-- The frontend's area in the value heap: the three name/level/expression tables (`cap` each),
-the declaration registry (`capD`), then the input buffer (`Lw` words, a length header first). -/
+the declaration registry (`capD`), then the input buffer (`Lw` words): the stream in its low
+`Lw - LwP` words, the pin file in its top `LwP` words from `jP` (each a length header first). -/
 def capF : Nat := 2 ^ 20
 def capD : Nat := 2 ^ 18
 def Lw : Nat := 2 ^ 24
+def LwP : Nat := 2 ^ 18
 def rbF : Nat := 3 * capF
 def j0F : Nat := rbF + capD
+def jP : Nat := j0F + (Lw - LwP)
 def NH : Nat := j0F + Lw
 
 def Himg : List (BitVec 64) := List.replicate NH 0
@@ -52,7 +55,7 @@ theorem Himg_get (i : Nat) (h : i < Himg.length) : Himg[i] = 0 := List.getElem_r
 
 set_option hygiene false in
 macro "addr_tac'" : tactic => `(tactic| (
-    try simp only [Himg_length, NH, j0F, rbF, capF, capD, Lw, ENw, PO0, PO1, descAddr, layout, geoAt, w64, addr_add,
+    try simp only [Himg_length, NH, jP, j0F, rbF, capF, capD, Lw, LwP, ENw, PO0, PO1, descAddr, layout, geoAt, w64, addr_add,
       base, T0, TW, M0, E0, H0, HNw, SZ, BitVec.ofNat_eq_ofNat] at *
     try simp (disch := omega) only [toNat_addr] at *
     try simp only [BitVec.toNat_ofNat] at *

@@ -1245,3 +1245,20 @@ the program calls it.
   reassign them around the second call, or generalise it to two fresh locals).  `rest_spec3` then takes both byte
   lists and `twin3 s b bP` parses `bP` (after the prelude, `parseP2` from `bufJ = j0 + Lw - LwP + 1`) before the
   override pass; `F = j0 + Lw` is unchanged.
+
+### Nat pins step (a) done (program reads and parses the pin file; theorem at the decoded pins)
+
+* `mainCore3` reads the pin file first (`fReadPins`, FFI `readpins`, `8 * LwP` bytes at `jP = j0F + (Lw - LwP)`,
+  `LwP = 2^18`), then the stream (`8 * (Lw - LwP)` bytes at `j0F`); `frontAssigns3` (Main4) sets `kRM` to the
+  stream's bound, `kRPM := 8 * LwP - 16`, `kRP := cA jP` (`frontAssigns` itself is unchanged: Main3 uses it).
+* `restP3`: both headers loaded and guarded; `kBA`, `kPA`.  `preludeP` gains `pinsParseP` (save the registry count
+  in `kNP`, `capP` + `parseP2` on the pin bytes, `store kRB kNP`); `declsRel_prefix` for the reset.
+* `twin3 s b bP` parses `bP` after the prelude and folds at `pinsOf s.store st2 st3 =
+  (decodePinsI … (st3.decls.drop st2.size)).getD []`; `Verdict3 b bP` / `main_pipeline_prelude*` conclude
+  `∃ nbP pins, (pins = [] ∨ ∃ rP, parseBytes (inputOf nbP …) = .ok rP ∧ decodePins rP.decls = some pins) ∧ PureRun pins …`.
+* **The frame through a parse.**  The pin bytes must survive the stream's and the prelude's parses, which nothing
+  stated.  `FrontSt` gained a parameter `pX : PinX` (a kept byte block `⟨j, bs⟩`, `PinX.none` empty) and a field
+  `pin : pX.OK rb capD F H` (packed in the image, between the registry and the frontier); every line keeps it
+  (`pinX_set`, `pinX_agree` in `frontSt_set*`/`frontSt_decl`).  `initP_spec`/`initP2_spec`/`parseP_spec`/
+  `parseP2_spec` take `pX` and `hpin`; the dispatchers carry `pX` as an auto-bound implicit.
+* The program does not yet build in-heap pin sets (step (b) will need `decodePinsI`'s port and a pointer for the fold).

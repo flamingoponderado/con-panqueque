@@ -40,12 +40,12 @@ theorem initP_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
     (F rb capD jN cap bufJ : Nat) (b : ByteArray)
     (hfl : FrontLay F rb capD jN (jN + cap) (jN + 2 * cap) cap bufJ b) (hcap1 : 1 ≤ cap) (hcapN : cap ≤ natCap)
     (hcap8 : 8 * cap < 2 ^ 64) (hcapD8 : 8 * (rb + 1 + capD) < 2 ^ 64) (hFH : F ≤ C.H.length)
-    (hbuf : BufOK C bufJ b) (zl : LIdx)
+    (hbuf : BufOK C bufJ b) (pX : PinX) (hpin : pX.OK rb capD F C.H) (zl : LIdx)
     (hZb : Γ.get kZb = some (cellA C jN)) (hZn : Γ.get kZn = some (BitVec.ofNat 64 (3 * cap)))
     (hTN : Γ.get fTN = some (cellA C jN)) (hTL : Γ.get fTL = some (cellA C (jN + cap)))
     (hRB : Γ.get kRB = some (cellA C rb)) (hZL : Γ.get kZL = some (Enc.idxW zl))
     (hk : ∀ (Γ' : Env) (H' : List (BitVec 64)), (∀ y, y ≠ kZ → Γ'.get y = Γ.get y) →
-      FrontSt C F rb capD jN (jN + cap) (jN + 2 * cap) cap bufJ b H'
+      FrontSt C F rb capD jN (jN + cap) (jN + 2 * cap) cap bufJ b pX H'
         { names := ConLeche.Frontend.IdTable.singleton default, levels := ConLeche.Frontend.IdTable.singleton zl } →
       SpecR (Inv (ctxH C H') s Γ' [] D) rest s m R) :
     SpecR (Inv C s Γ M D) (initP rest) s m R := by
@@ -80,7 +80,7 @@ theorem initP_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
     simp only [K3, K2, K1, List.getElem?_set, List.length_set, hKl]
     by_cases h1 : rb = c <;> by_cases h2 : jN + cap = c <;> by_cases h3 : jN = c <;>
       simp [h1, h2, h3, eq_comm] <;> (try omega) <;> simp [show cap ≠ 0 by omega]
-  refine hk Γ' K3 g ⟨⟨hfl, by omega, by omega, hcapN, hcap8, hcapD8⟩, ?_, ?_, ?_, ?_, ?_⟩
+  refine hk Γ' K3 g ⟨⟨hfl, by omega, by omega, hcapN, hcap8, hcapD8⟩, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · refine ⟨fun i hi => ?_, fun i hi => ?_⟩
     · rw [hK3, singleton_get]
       by_cases h0 : i = 0
@@ -105,6 +105,13 @@ theorem initP_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → 
     obtain ⟨w, hw, hbw⟩ := hbuf.pk i hi
     refine ⟨w, ?_, hbw⟩
     show K3[bufJ + i / 8]? = some w
+    rw [hK3, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), hKg, ite_eq_right (by omega)]; exact hw
+  · refine ⟨fun i hi => ?_, hpin.2⟩
+    rcases hpin.2 with e | ⟨h1, h2⟩
+    · rw [e] at hi; exact absurd hi (by simp)
+    obtain ⟨w, hw, hbw⟩ := hpin.1 i hi
+    refine ⟨w, ?_, hbw⟩
+    show K3[pX.j + i / 8]? = some w
     rw [hK3, ite_eq_right (by omega), ite_eq_right (by omega), ite_eq_right (by omega), hKg, ite_eq_right (by omega)]; exact hw
 
 end ConPanqueque.Front
