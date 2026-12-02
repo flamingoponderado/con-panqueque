@@ -1523,3 +1523,37 @@ the reduce-opaque gate is the last blocker found. To port it, follow the divisio
 `rpmBody` gate at the opaque arm, like `dmmBody`, and `kd_spec`'s handling of `dmm` for the arm. The pieces exist: `findTagP`/`pinP`/`cmpEP`/`cmpRP`
 (`T/Quot/Arm.lean`, used by `ofRedP` for the same `reduceStoredOk`/`reduceElemOk` reads); `genE` interns the pinned
 `fun b => b`; the value guards (`vg_spec`) and the defeq procedure handle the rest.
+
+## The reduce-operation gate at an opaque (progress note, 2026-12-02)
+
+`koBody` used to hang at `Lean.reduceNat`/`Lean.reduceBool` (pins 43, 44), the last blocker on the real
+`Init` export. It now calls `reducePinAt` (`fRpm`, `T/Decl/StepKo.lean`), the twin's `checkReducePin`, wired
+like the division gate in `kd_spec`: the gate returns `PostNP` (an environment answering as `C.fe`'s), and the
+install, flags, flush and reserved names run at that environment.
+
+- `rpmBody`: the name not among pins 43..44 returns at once (`pure C.fe`); otherwise pin 43's name picks the
+  arm (`c == reduceNatName`, as the twin's every `reduceOpCvA`/`reduceElemOk`/`reduceDeclPin`/`reduceCertVar`).
+- `rpArmP C ie ce cr pe`: `pinP cr` + `cmpRP 0` (`reduceStoredOk` at `fe.push ci`, which finds the record
+  itself), then `findTagP ie 3` + `pinP ce` + `cmpEP 0` (`reduceElemOk`; `fe.find?` of `feBack` rewritten to
+  `C.fe`'s), then `rpTailP`.
+- `rpTailP`: `genE` interns the pinned `fun x => x` (behind `offCheckP`; `internExpr_of_plain` turns the twin's
+  memoised `internExpr` into `plainE`), the four `reducePinGuard` guards by the value guards' procedures
+  (`fLBB`, `fHasFvar`, `fAt` on the record's own level block, which `cmpRP` showed empty, `fCrff`), the pin
+  interned again, `defeq` at depth 0, then `x = fvar 0 (const elem [])` (`fInternConst`, `fInternFVar`),
+  `app value x` (`fInternApp`), `defeq` at depth 1. Any `false` hangs.
+- The environment: proofs stay at `ctxH C H`; only around `fCrff` and the two `defeq` calls does
+  `specR_toFe`/`specR_ofFe` switch to `ctxFe C (feBack C.fe ci)` (find/table/literal flags agree). `genE`
+  under `ctxFe` does not unify with the code's `genE C`, hence the local switches.
+- Twin regrouping: `rpTail` (= `checkReducePinPre` past the element guard, `checkReducePinPre_eq` by `rfl`);
+  `specR_pinI4`/`specR_pinCII4` are `specR_pinI`/`specR_pinCII` that also keep `kdV`.
+- Proofs: `rpTail_spec` (generic over the element pin `ie` and pin `pe`, given `reduceDeclPin c ≡ internExpr pe`
+  and `reduceCertVar c ≡ constE (pin ie) >>= fvar 0` at pin-correct states), `rpNat_spec`, `rpBool_spec`,
+  `rp_spec`, and `ko_spec` (moved here from `StepDefn.lean`, now taking `RpCodes`, `FrontOK`, `hA`).
+  `RpCodes` (`QCodes`, `fInternFVar`, `fRpm`) is a new `FoldCodes` field; `step_spec` takes `hrp`.
+
+### Results (d22, `pipe22.sh`)
+
+Full build EXIT 0, no errors, no `sorry` (885 table entries, one more: `reducePinAt`). Fixtures unchanged from
+d21 by die function name: 318/329 expected accepts, the same 19 explained unexpected accepts. **Real `Init`
+(lean4export 4.33, `scratchpad/real/init.ndjson`): `lit/d22/dbg_checker` accepts, 2:49.6 wall clock,
+16.3 GB peak RSS** (`/usr/bin/time -v`). No blocker left on that export.

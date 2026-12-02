@@ -101,6 +101,7 @@ structure FoldCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   qc : Quot.QCodes mode C
   dec : DecCodes C
   dk : DmKdCodes mode C
+  rp : RpCodes mode C
 
 set_option maxRecDepth 8000 in
 theorem foldCodes_new {mode : ConLeche.CheckMode} {C : Ctx} (hc : FoldCodes mode C) (fe : IFEnv)
@@ -197,7 +198,7 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
         ⟨ctxNewT C a EH envM tblM H, ⟨hstr, EH, envM, tblM, H, rfl, hpH, hokN, hgt, hfl, hlp⟩, hsr⟩)
       (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu [stQ, stS] _ rfl hlk)
         (step_spec mode pins C hok hc.dc hc.dk ra hs hpl hg hF hL hc.kd hc.kt hc.ko hc.ka (eqvS_of hok hc.lc) hc.ic hc.kq hc.qc
-          hfr hA (eqvA_of hc.lc)
+          hfr hc.rp hA (eqvA_of hc.lc)
           (hLE_of hok hc.lc) rs[i].1 rs[i].2
           (hrec i hil (le_refl _)) s hmode env hseq ⟨di, hdi⟩ wS hS)))
       (fun a w s1 C1 ⟨hstr, EH, envM, tblM, H1, eC, hpH, hokN, hgt, hfl, hlp⟩ => ?_)

@@ -1,5 +1,6 @@
 import ConPanqueque.T.Decl.StepRuns
 import ConPanqueque.T.Decl.StepKd
+import ConPanqueque.T.Decl.StepKo
 import ConPanqueque.T.Ind.IndArm2
 import ConPanqueque.T.Decl.Axiom
 import ConPanqueque.T.Quot.KqSpec
@@ -118,7 +119,7 @@ theorem step_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ct
         (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
     (hic : IndCodes mode C)
     (hkq : C.code.lookup Quot.fKq = some (kdParams.map (fun p => (p, ShapeHOL.one)), Quot.kqBody C, .one))
-    (hqc : Quot.QCodes mode C) (hfr : ConPanqueque.Front.FrontOK C)
+    (hqc : Quot.QCodes mode C) (hfr : ConPanqueque.Front.FrontOK C) (hrp : RpCodes mode C)
     (hA : denoteN C.St.ns default = some .anonymous)
     (heqA : ∀ (C' : Ctx), SameLay C C' → CtxOK C' → ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState)
       (lu lv : ConLeche.Level), denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
@@ -338,7 +339,8 @@ theorem step_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ct
         ⟨ctxNewT C a EH envM tblM H, ⟨EH, envM, tblM, H, rfl, hpE, hp12.trans hpH, hokN, hgt, hfl, hlp⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kdParams _ rfl hlk)
         (ko_spec mode pins (ctxH C H2) hok2 (by ctx_tr hc) ra hs hpl hg hF hL cv v (o + 1) ol
-          (get_prefix hn hp12) (get_prefix hl hp12) (get_prefix ht hp12) (blkAt_mono hb hp12) hlen ks hkl hks htyD _))
+          (get_prefix hn hp12) (get_prefix hl hp12) (get_prefix ht hp12) (blkAt_mono hb hp12) hlen ks hkl hks htyD
+          (by ctx_tr hrp) (by ctx_tr hfr) hA _))
       (fun a w s5 C5 ⟨EH, envM, tblM, H, eC, hpE, hpH, hokN, hgt, hfl, hlp⟩ => ?_)
     · exact ⟨by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ctxEnv]; exact cellA_add8 C o,
         by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
