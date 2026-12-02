@@ -1347,3 +1347,54 @@ otherwise, and folded `ps ++ ds.filter (keep ps)`.  It now does what con-leche d
   (e.g. `basis_eq_rec_swapped_names_bad`, `prelude_bool_redefined`, `tower_quot`).  Die numbers shifted −38 (the
   pass has fewer hang sites).  Remaining expected-accept rejects: `f_internApp` 551 ×8, `main` 348 ×4 (hoist pass),
   `f_targetOutsideInst` ×2, `f_feed` 8559 ×2 and 8571, `f_indCtorLoopG`, `f_skipBraced`, `f_bigDiv`.
+
+## Ground hoist, con-leche's way (progress note)
+
+con-leche's `preparePrelude` runs `hoistNatOpGround Declaration.usedConsts` on front ++ rest
+(`ConLeche/Frontend/NatOpGround.lean`): a pinned `Nat` operation record whose `natOpDeps` ground is first declared
+after it gets that ground, and the ground's closure under `usedConsts` restricted to records after the operation,
+moved in front of it.  The port used to check the no-move case only (`HoistOK`, hang otherwise).  It now computes
+the reorder.
+
+* **What con-leche computes** (`Prelude/HoistSpec.lean`, pure, generic in `used`): `hoistTargets_spec` —
+  `(hoistTargets used ds)[k]? = tgtOf (ReachP used ds) ds.size k`: record `k`'s target is the FIRST operation `i`
+  whose `Reach` (least set holding `i`'s late grounds, closed under the edges `k → m` "k uses a name whose first
+  declaring record is m", `m > i`, `m ≠ k`) contains `k`.  Stack order and the per-record dedup do not matter
+  (proved by unfolding the `while` with `Lean.Loop.forIn_eq_of_monadTail`, invariants `OpInv`/`DfsInv`, a
+  lexicographic measure).  `nameIdx_eq`: the name index is `firstDecl` (first declaring record).
+  `mergeSort_hoist`/`hoistNatOpGround_eq`: the hoist is `(hoistOrder tgt n).map ds[·]!` where `hoistOrder` lists, for
+  each position `p`, the records targeting `p` (ascending) then `p` unless it moved (sorted-perm uniqueness,
+  `List.Perm.eq_of_pairwise`).  `Prelude/UsedConsts.lean`: `usedConsts_iff` — `n ∈ usedConsts d ↔ ∃ e ∈ exprsP d,
+  mentionsAnyConst [n] e`; the `Std.HashSet Expr` dedup is irrelevant (`usedConstsGo_spec`, pending-ancestor
+  invariant).
+* **The handle model** (`Prelude/HoistW.lean`): `exprsOf`, `Ment` (mentions, through denotations), `firstW`,
+  `EdgeW`, `SeedW` (via `opTable` and the pin words), `tgtW`, `hoistI`; `hoistI_denote`: the hoisted handle list
+  denotes `(hoistNatOpGround usedConsts X).1`.  `opTable` moved here (old `HoistDen.lean` deleted).
+* **The program** (`Prelude/HoistProg.lean`, `hoistP Cp`): allocate `2ℓ` words (`allocP Cp`, hang if `ℓ ≥ 2^58`):
+  codes `T` (`0` / `2t+1` pending / `2t+2` expanded) and a copy of the registry's slots.  Outer loop over records
+  (`recordBody`): at an operation's record (`opsP`, name word vs pin words), each ground's first declaring record
+  (`firstP`, via `declP`) is marked when later and unreached (`seedP`); then `closureP` scans until nothing is
+  pending, expanding each pending record (`expandP`): for every unreached later record `m`, the edge test `edgeP`
+  — over `m`'s names (block members included), `mentP` asks the existing `mentionsAnyGo` procedure (`fMx`) on each
+  of the record's expressions (type, value, members' types, recursors' rule rhs) with a one-name block, then
+  `firstP` checks the name's first declaring record is `m`.  Write-back (`outBody`): for each `p`, if `p` is an
+  operation's record (`opTestP`) the records with code `2p+2`, then `p` if its code is `0`, from the copy into the
+  registry.  No new procedure (code table unchanged); `main` takes `Cprog` for the allocation bounds
+  (`restP3 Cprog`, `mainP3 Cp`, `preludeP Cp`).  Cost: linear when no ground is late (mathlib's toolchain order);
+  with late grounds `O(|closure| · names · |record|)` `mentionsAnyGo` walks.
+* **The proofs**: `HoistFirst` (`HzFix`, `HzHeap`, `firstP_step`), `HoistMent` (`mentCall_step` with
+  `mentionsAnyGo_spec`, `rules_step`, `members_step`, `mentP_step`), `HoistEdge` (`nameStep_step`, `edgeP_step`),
+  `HoistModel` (codes vs first targets: `GI`, `CI`, `ClosedX`, `ci_exit`), `HoistClos` (`HzSt`, `expandP_step`,
+  `scan_step`, `closureP_step`), `HoistOuter` (`seedP`/`seedsP`/`opsP`/`recordBody`/`outerP_step`), `HoistOut`
+  (`initP_step`, `opTestP_step`, `moveP_step`, `outBody_step`, `outP_step`, `declsRel_out`), `HoistPass`
+  (`hoistP_spec`: continuation at `DeclsRel … (hoistI s.store P.names L).toArray`, heap kept outside the registry's
+  slots and extended).  `Prep.preparePrelude_eq` (no `HoistOK`), `Final.final_verdict` (at `hoistI`),
+  `Rest3` (twin3/Post3 fold over `hoistI`).  `main_pipeline_prelude`'s statement is unchanged.
+* **Run d19** (scratchpad `pipe19.sh`, `lit/d19`): full build EXIT 0, 0 errors, 0 sorry; 312/329 expected accepts
+  (d18: 309).  New accepts: `natop_order`, `natop_before_ble`, `nat_size`.  `nat_size_ok` now passes the hoist and
+  dies in `f_nbPow` (its `1^4000000000`/`2^16777216` literals).  One new unexpected accept,
+  `nat_size_limit_shift_big`: it has a late ground (`Nat.sub` after `Nat.shiftLeft`, so it used to die in the hoist
+  check) and its expected reject comes from `tests/arena.sh`'s `--max-nat-size=16` flag, the same explained case as
+  `nat_size_limit_mul_big`/`pow_big`/`pow_huge_exp` (the port runs at the default size limit).  The other 18
+  unexpected accepts are unchanged.  Remaining expected-accept rejects: `f_internApp` ×8, `f_targetOutsideInst` ×2,
+  `f_feed` ×3, `f_indCtorLoopG`, `f_skipBraced`, `f_bigDiv`, `f_nbPow`.

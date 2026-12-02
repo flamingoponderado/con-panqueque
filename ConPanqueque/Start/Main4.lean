@@ -33,7 +33,7 @@ set_option maxRecDepth 100000
 open ConPanqueque.Prelude in
 def mainLocals3 : List MlS := [ConPanqueque.Prelude.kNQ, ConPanqueque.Prelude.kNP, ConPanqueque.Prelude.kPN,
   ConPanqueque.Prelude.kPA, ConPanqueque.Prelude.kRP, ConPanqueque.Prelude.kRPM, ConPanqueque.Prelude.kSB,
-  ConPanqueque.Prelude.kPM, ConPanqueque.Prelude.kPS] ++ ovVars ++ hsVars ++ mainLocals2
+  ConPanqueque.Prelude.kPM, ConPanqueque.Prelude.kPS] ++ ovVars ++ hzVars ++ mainLocals2
 
 /-- The body after the declarations. -/
 theorem cellA_aligned_add (C : Ctx) (j k : Nat) (hal : (cellA C j).toNat % 8 = 0)
@@ -94,7 +94,7 @@ def mainCore3 : ProgHOL 64 :=
       (.seq (.assign .local vBr (vv vPn))
       (pinsP Cprog
         (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8))
-          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 capF)))))))))))))))
+          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF)))))))))))))))
 
 /-- `main`, as proved (each failure exit an inline `hang`). -/
 def mainBody3P : ProgHOL 64 := decsZ mainLocals3 mainCore3
@@ -126,7 +126,7 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
       (nameP Cprog boolRecCs
         (.seq (.assign .local vBr (vv vPn))
         (pinsP Cprog (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8))
-          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 capF))))))))))))))) = R1
+          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF))))))))))))))) = R1
   have e0 : evaluateHOLFiniteState t (.seq (storesP initL) R1) = evaluateHOLFiniteState (tI t) R1 :=
     seq_normal _ (storesP_spec initL t (fun p hp => (hm.zero p.1 (initL_dom p hp).1 (initL_dom p hp).2.1
       (initL_dom p hp).2.2).1))
@@ -197,7 +197,7 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
     nameP_congr (C := Cb emptyCode [] EH0) (C' := Cb codeTP H' EH0) rfl rfl]
   have hmono := evaluateHOLFiniteState_ioEvents_mono (nameP (Cb codeTP H' EH0) boolRecCs
     (.seq (.assign .local vBr (vv vPn)) (pinsP Cprog (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8))
-      (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 capF))))))))) t6 _ _ rfl
+      (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF))))))))) t6 _ _ rfl
   have hev : (⟨.extCall fRead, [], bs.zip nb⟩ : _) ∈ t6.ffi.ioEvents := by rw [hio]; simp
   -- after the pins: the `Bool.rec` cell, the frontend's locals, the rest
   have hk2 : ∀ (bh : NIdx) (s1 : AState) (Γ1 : Env), StateOK s1 → s1.store.scratchOn = false →
@@ -208,7 +208,7 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
       PinBlock EH' sP.pins → sP.pins.zeroLevel = default → EH'.length = 138 →
       (∀ y, y ∉ [vPn, vKa, vPb, vRs] → Γ'.get y = Γ1.get y) →
       SpecR (σ := σ) (Inv (C1 codeTP H' EH' sP.pins) sP Γ' [] mainLocals3)
-        (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8)) (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 capF))))))
+        (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8)) (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF))))))
         sP (ConPanqueque.T.Lit.basisTwin ConPanqueque.T.Lit.basisKinds >>= fun _ => (pure () : AM Unit))
         (fun _ _ _ _ => Verdict3' nb nbP) := by
     intro bh s1 Γ1 hok1 hoff1 hA1 hbd1 hbp hbr hag1 sP EH' Γ' hrun hb hz hlen hag
@@ -308,11 +308,11 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
         (ctxOK_St (ctxOK_H (ctxOK_C1 _ _ _ _ hb3) H'') _)
         (by ctx_tr (frontOK_C1 codeTP H' EH3 sP.pins))
         (frontCodes_St (frontCodes_ctxH (front_ok σ C hC)) _) (foldCodes_St (foldCodes_ctxH (fold_ok C hC) H'') _) rfl rfl rfl
-        (feed_ok C hC) (fun _ => rfl) s' hokP' hoff'.1 hpo' hpp' trivial
+        (feed_ok C hC) (fun _ => rfl) rfl rfl s' hokP' hoff'.1 hpo' hpp' trivial
         (ConRon.Bridge.denoteN_ext (ConRon.Bridge.denoteN_ext hA1 hextP) hist.ext) hb3' _ [] mainLocals3
         (fun x hx => by
           have h1 : ∀ y ∈ ConPanqueque.Prelude.ovVars, y ∈ mainLocals3 := fun y hy => by simp [mainLocals3, hy]
-          have h2 : ∀ y ∈ ConPanqueque.Prelude.hsVars, y ∈ mainLocals3 := fun y hy => by simp [mainLocals3, hy]
+          have h2 : ∀ y ∈ ConPanqueque.Prelude.hzVars, y ∈ mainLocals3 := fun y hy => by simp [mainLocals3, hy]
           simp only [ConPanqueque.Prelude.rest3Vars, List.mem_append] at hx
           rcases hx with ((hx | hx) | hx) | hx
           · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
@@ -348,7 +348,7 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
       Γ1.get vPn = some (Enc.idxW bh) → internName boolRecName (sBoot P0) = .ok (bh, s1) →
       SpecR (σ := σ) (Inv (Cb codeTP H' EH0) s1 Γ1 [] mainLocals3)
         (.seq (.assign .local vBr (vv vPn)) (pinsP Cprog (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8))
-          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 capF)))))))) s1
+          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF)))))))) s1
         ((fun _ => internReservedPins >>= fun _ =>
           ConPanqueque.T.Lit.basisTwin ConPanqueque.T.Lit.basisKinds >>= fun _ => (pure () : AM Unit)) bh)
         (fun _ _ _ _ => Verdict3' nb nbP) := by
