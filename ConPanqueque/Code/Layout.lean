@@ -25,18 +25,18 @@ def ENw : Nat := 2 ^ 24
 def H0 : Nat := E0 + 8 * ENw
 def HNw : Nat := 2 ^ 28
 
-/-- A table's geometry in the band starting at offset `o`: header, `2^16` slots, `2^16` rows, the
+/-- A table's geometry in the band starting at offset `o`: header, `2^17` slots, `2^17` rows, the
 derived words, a `2^20`-word key heap. -/
 def geoAt (o : Nat) : VGeo where
-  n := 2 ^ 16
-  b := 16
-  cap := 2 ^ 16
+  n := 2 ^ 17
+  b := 17
+  cap := 2 ^ 17
   kcap := 2 ^ 20
   C := BitVec.ofNat 64 (base + o)
   S := BitVec.ofNat 64 (base + o + 16)
-  R := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 16)
-  D := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 16 + 16 * 2 ^ 16)
-  KH := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 16 + 32 * 2 ^ 16)
+  R := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 17)
+  D := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 17 + 16 * 2 ^ 17)
+  KH := BitVec.ofNat 64 (base + o + 16 + 8 * 2 ^ 17 + 32 * 2 ^ 17)
 
 def mIdx : MemoK → Nat
   | .inst1 => 0 | .instL => 1 | .lift => 2 | .abs1 => 3 | .inst1L => 4 | .instLP => 5
@@ -150,7 +150,7 @@ theorem addr_add (x y : Nat) : BitVec.ofNat 64 x + BitVec.ofNat 64 y = BitVec.of
 
 /-- Membership in a band's table, as arithmetic on offsets. -/
 theorem inR_geoAt (o a : Nat) (ho : o + TW ≤ 2 ^ 34) (ha : a < 2 ^ 64) :
-    ConPanqueque.V.inR (geoAt o) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 16 + 8 * 2 ^ 16 + 32 * 2 ^ 16 + 8 * 2 ^ 20 := by
+    ConPanqueque.V.inR (geoAt o) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 16 + 8 * 2 ^ 17 + 32 * 2 ^ 17 + 8 * 2 ^ 20 := by
   unfold ConPanqueque.V.inR geoAt
   simp only
   rw [toNat_addr _ (by unfold base TW at *; omega), toNat_addr _ ha, toNat_addr _ (by unfold base TW at *; omega)]

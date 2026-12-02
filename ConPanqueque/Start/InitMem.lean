@@ -47,7 +47,7 @@ theorem tI_dom {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (a : BitVec 6
 
 /-- A store table's slots past slot 0 are not written. -/
 theorem clear_slots : ∀ i, i < 38 → ∀ p ∈ initL,
-    ¬ (base + T0 + i * TW + 24 ≤ p.1.toNat ∧ p.1.toNat < base + T0 + i * TW + 16 + 8 * 2 ^ 16) := by
+    ¬ (base + T0 + i * TW + 24 ≤ p.1.toNat ∧ p.1.toNat < base + T0 + i * TW + 16 + 8 * 2 ^ 17) := by
   decide +kernel
 
 /-- An empty store table's count word and slot 0 are not written. -/
@@ -57,13 +57,13 @@ theorem clear_head : ∀ i, i < 38 → i ≠ 0 → i ≠ 6 → ∀ p ∈ initL,
 
 /-- The bootstrap rows' length words (and the anonymous name's second derived word) are not written. -/
 theorem clear_row : ∀ p ∈ initL,
-    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * 2 ^ 16 + 8 ∧ p.1.toNat ≠ base + T0 + 6 * TW + 16 + 8 * 2 ^ 16 + 8 ∧
-    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * 2 ^ 16 + 16 * 2 ^ 16 + 8 := by
+    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * 2 ^ 17 + 8 ∧ p.1.toNat ≠ base + T0 + 6 * TW + 16 + 8 * 2 ^ 17 + 8 ∧
+    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * 2 ^ 17 + 16 * 2 ^ 17 + 8 := by
   decide +kernel
 
 /-- A memo table's count word and slots are not written. -/
 theorem clear_memo : ∀ i, i < 37 → ∀ p ∈ initL, p.1.toNat ≠ base + M0 + i * TW ∧
-    ¬ (base + M0 + i * TW + 16 ≤ p.1.toNat ∧ p.1.toNat < base + M0 + i * TW + 16 + 8 * 2 ^ 16) := by
+    ¬ (base + M0 + i * TW + 16 ≤ p.1.toNat ∧ p.1.toNat < base + M0 + i * TW + 16 + 8 * 2 ^ 17) := by
   decide +kernel
 
 /-! ## Address arithmetic -/
