@@ -545,6 +545,7 @@ import ConPanqueque.T.Ind.NestRootF
 import ConPanqueque.T.Ind.SeedsF
 import ConPanqueque.T.Ind.K53Tkb
 import ConPanqueque.T.Ind.ReduceMember
+import ConPanqueque.T.Ind.ReduceMembers
 import ConPanqueque.T.Ind.NestFields
 import ConPanqueque.T.Ind.ReplaceApps
 import ConPanqueque.T.Ind.ReplaceAppsGo

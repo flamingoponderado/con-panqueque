@@ -1027,6 +1027,21 @@ Remaining:
    `{ p₀ with members := ms }` to `checkBlockPass` only (`blockIsRec`/`blockTables` keep `p₀`), so the port needs a fresh
    members block and a fresh shape record for `cps`, `cps_spec`'s `CPSMemberOK` facts for the reduced constants, and
    `cbk_spec`'s later facts restated for the reduced shape.
+   **Progress (item 2, wired):** `T/Ind/ReduceMembers.lean` (above `ReduceMember`/`NestCtors`; `CheckBlock.lean`
+   is now only an import hub, since `IdxIns` imports it): `rmFill(ms, i, k, nP, out)` = the twin's `reduceMembers`
+   (flush, `rmc`, a fresh 4-word member record, appended to `out` with `fAppend`; `MemsAt` invariant), `rms(sh)`
+   allocates the empty block, runs `rmFill` and a fresh 7-word shape with the new members (`rms_spec`:
+   `ShapeRep … { p₀ with members := r }`).  Twin side: `reduceMembers_keep` (`memKeep`: declared, nIdx, ctors,
+   cvT name and level parameters unchanged; `memKeep_mem`/`memKeep_ctors`/`memKeep_len`).  `cbk` calls `rms`
+   (`CBKCodes.rms`) and passes the fresh shape to `cps`; the pass runs at the store floor raised to `s4` (after
+   `blockIsRec`), since the reducts are new nodes: `cps_spec` at `ctxSt (ctxH C H4) s4.store`, `CPSMemberOK` of
+   the reduced members from `memKeep_mem` + `cvDen_ext`/`sumCtorOK_ext`.  `CBKRun.bn` is restated along the
+   twin's `cbkPre` from a checking state (as `crt`), discharged by `Front/IndRun.bn_discharge`
+   (`reduceMembers_spec` → `BT.dShape_members` → `blockNestCtx_facts`).  `ctb`'s member facts go through
+   `memKeep`; `blockTables`/`cfa`/`cct`/`bta` keep the original block, as the twin does.
+   Binary (lit/d17): 303/329 expected accepts (d16: 291), no new unexpected accept.  Of the 14, 12 accept;
+   `complete_c10_idx_delta_recfield` and `ind_defhead_nested` now die at `f_targetOutsideInst`.  Note `cbk_spec`
+   now takes ~70 min to elaborate (`maxHeartbeats` raised to 200M); splitting it is worth doing.
 
 ### Step 5: the mutual group — concrete design (for the next round)
 

@@ -133,6 +133,42 @@ theorem recFires_den {p : BlockShape} {pP : ConLeche.BlockShape} :
     · exact fireDen_ext hx2 (fireDen_of_denote hf)
     · exact hfs g hg
 
+/-! ## The walk's context at the reduced members -/
+
+open ConRon.Bridge.Inductives in
+/-- **The walk's context after `reduceMembers`** (`CBKRun.bn`): along the twin's `cbkPre` from a checking state,
+the reduced members denote (`reduceMembers_spec`), so the shape with them does, and `blockNestCtx_facts` applies. -/
+theorem bn_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p₀P : ConLeche.BlockShape}
+    {s0 s sa sb : AState} {ms : List MemberShape} {isRec : Bool} {r0 : LIdx} {ip : Bool} {ctx : NestCtx}
+    {holes : List EIdx}
+    (hck : CheckOK false env fe s0) (henv : ConLeche.EnvWF env) (hp : dShape s0.store p₀ = some p₀P)
+    (hpre : cbkPre .verified fe p₀ s0 = .ok ((ms, isRec), s)) (hst : StateOK sa) (hxa : Ext s.store sa.store)
+    (hd : (denoteL sa.store.ls r0).isSome = true)
+    (hb : blockNestCtx { p₀ with members := ms, resSort := r0, isProp := ip } sa = .ok ((ctx, holes), sb)) :
+    (∃ vs, denoteLs sb.store.lss ctx.lvls = some vs) ∧ ctx.params.length = p₀.nP ∧
+      holes.length = p₀.members.length := by
+  have hk : CoreSpec checkFuel := CoreSpec.of_core
+  obtain ⟨hms₀, -⟩ := dShape_inv hp
+  unfold cbkPre at hpre
+  obtain ⟨ms', s₁, h1, h2⟩ := AM.bind_ok hpre
+  have hlen := memKeep_len (reduceMembers_keep p₀.members s0 s₁ ms' h1)
+  obtain ⟨c1, msP, hmsP, -⟩ := reduceMembers_spec fe hk henv p₀.nP p₀.members p₀P.members s0 s₁ ms' hck hms₀ h1
+  obtain ⟨u, s₂, h3, h4⟩ := AM.bind_ok h2
+  obtain ⟨c2, -, hs2⟩ := ReadOK.flush c1.ok.toR h3
+  have x12 : Ext s0.store s₂.store := by rw [hs2]; exact c1.ext
+  obtain ⟨isRec', s₃, h5, h6⟩ := AM.bind_ok h4
+  obtain ⟨p3, -⟩ := blockIsRec_spec p₀ p₀P s₂ s₃ isRec' c2.state (dShape_ext x12 _ _ hp) h5
+  obtain ⟨e6, rfl⟩ := AM.pure_ok h6
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj e6
+  have x13 := x12.trans p3.ext
+  have hsh : dShape s.store { p₀ with members := ms } = some { p₀P with members := msP } :=
+    BT.dShape_members (dShape_ext x13 _ _ hp)
+      (dMember_ext.list (show Ext s₁.store s.store by rw [← hs2]; exact p3.ext) _ _ hmsP)
+  obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp hd
+  have hp' := dShape_at (dShape_ext hxa _ _ hsh) r0 ip l hl
+  obtain ⟨h1', h2', h3'⟩ := blockNestCtx_facts hst hp' hb
+  exact ⟨h1', h2', by rw [h3']; exact hlen⟩
+
 /-! ## What the front end supplies -/
 
 /-- **The inductive record's twin-run facts, from the front end's**: `readBlock`'s
@@ -231,18 +267,19 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
     have hk' : cvTs.length = p.members.length := hk
     have := hB.len
     omega
-  have hbn : ∀ (s0 : LIdx) (ip : Bool) (s₁ s₂ : AState) (ctx : NestCtx) (holes : List EIdx), StateOK s₁ →
-      Ext C'.St s₁.store → (denoteL s₁.store.ls s0).isSome = true →
-      blockNestCtx { p with resSort := s0, isProp := ip } s₁ = .ok ((ctx, holes), s₂) →
-      (∃ vs, denoteLs s₂.store.lss ctx.lvls = some vs) ∧ ctx.params.length < 2 ^ 56 ∧ holes.length < 2 ^ 56 := by
-    intro s0 ip s₁ s₂ ctx holes hst hxs hs0 hbnr
-    obtain ⟨l, hl⟩ := Option.isSome_iff_exists.mp hs0
-    rw [hSt] at hxs
-    have hp' := dShape_at (ConRon.Bridge.Inductives.dShape_ext hxs _ _ hdsh) s0 ip l hl
-    obtain ⟨h1, h2, h3⟩ := blockNestCtx_facts hst hp' hbnr
+  have hbn : ∀ (env' : ConLeche.Env) (s0 : AState) (ms : List MemberShape) (isRec : Bool) (s₁ : AState) (r0 : LIdx)
+      (ip : Bool) (sa sb : AState) (ctx : NestCtx) (holes : List EIdx),
+      CheckOK false env' C'.fe s0 → ConLeche.EnvWF env' → ConRon.Bridge.Inductives.EnvRel env' C'.fe s0.store →
+      Ext C'.St s0.store → cbkPre .verified C'.fe p s0 = .ok ((ms, isRec), s₁) → StateOK sa → Ext s₁.store sa.store →
+      (denoteL sa.store.ls r0).isSome = true →
+      blockNestCtx { p with members := ms, resSort := r0, isProp := ip } sa = .ok ((ctx, holes), sb) →
+      (∃ vs, denoteLs sb.store.lss ctx.lvls = some vs) ∧ ctx.params.length < 2 ^ 56 ∧ holes.length < 2 ^ 56 := by
+    intro env' s0 ms isRec s₁ r0 ip sa sb ctx holes hck henv _ hx0 hpre hst hxa hd hb
+    rw [hSt] at hx0
+    obtain ⟨h1, h2, h3⟩ := bn_discharge hck henv (ConRon.Bridge.Inductives.dShape_ext hx0 _ _ hdsh) hpre hst hxa hd hb
     refine ⟨h1, ?_, ?_⟩
-    · rw [h2]; show p.nP < _; omega
-    · rw [h3]; show p.members.length < _; omega
+    · rw [h2]; omega
+    · rw [h3]; omega
   have htb : ∀ (s₁ : AState) (Q : List IProjTable) (s₂ : AState), StateOK s₁ → Ext C'.St s₁.store →
       blockTables p p.members s₁ = .ok (some Q, s₂) → ∀ t ∈ Q, ConPanqueque.T.Decl.NewTblDen t s₂.store ∧
         (∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
