@@ -203,7 +203,7 @@ theorem catF_spec (C : Ctx) (hok : CtxOK C) (hc : T.Ind.CatCodes C) (ys : List (
     rw [List.drop_length, List.append_nil]
     exact specR_returnI _ (cellA C oa) (by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv])
       (fun t ht => ⟨H, oa, List.prefix_refl _, rfl, rfl, ha, Or.inl rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  | succ f ih =>
+  | succ f _ =>
     intro j xs oa H s hf hj ha hb
     have hjl : j < ys.length := by omega
     refine specR_prologue (fun a w s' st L ⟨H', o, h1, h2, h3, h4, h5, hsr⟩ => ⟨H', o, h1, h2, h3, h4, h5,
@@ -213,34 +213,23 @@ theorem catF_spec (C : Ctx) (hok : CtxOK C) (hc : T.Ind.CatCodes C) (ys : List (
     have hlw := ConPanqueque.T.Decl.nd_lt_iff j ys.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, T.Ind.catParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hjl]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine UD.specR_heapLoadI' (C := ctxH C H) T.Ind.catX _ (ob + 1 + j) ys[j] (hb.2 j hjl) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv]; show _ = cellA C (ob + 1 + j)
-          rw [← T.WC.cellA_shl C (ob + 1) j (by omega), ← cellA_add8]; rfl) ?_
-    have heq : xs ++ ys.drop j = (xs ++ [ys[j]]) ++ ys.drop (j + 1) := by
-      rw [List.drop_eq_getElem_cons hjl]; simp
-    rw [heq]
-    refine specR_appendFI hok hc.app H T.Ind.catA2 (vv T.Ind.catA) (vv T.Ind.catX) xs ys[j] oa ha (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv]) (by simp [sev, Env.get_cons])
-      (fun H2 oa2 hp2 h02 ha2 => ?_)
-    refine specR_congr (m' := (pure ((xs ++ [ys[j]]) ++ ys.drop (j + 1)) : AM (List (BitVec 64))) >>= fun r => pure r)
+    refine specR_congr (m' := (pure (xs ++ ys.drop j) : AM (List (BitVec 64))) >>= fun r => pure r)
       (by simp only [bind_pure]) ?_
-    refine specR_callNIH (C := ctxH C H2) T.Ind.catR T.Ind.fCat T.Ind.catParams
-      [vv T.Ind.catA2, vv T.Ind.catB, .op .add [vv T.Ind.catJ, .const 1]] T.Ind.catBody
-      [cellA C oa2, cellA C ob, BitVec.ofNat 64 (j + 1)] (by decide) rfl (by decide) hc.self
-      ⟨by simp [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv]; exact T.Ind.e_succ j, trivial⟩
-      (fun r w s' st => ∃ H' o, H2 <+: H' ∧ s' = s ∧ w = cellA C o ∧ BlkAt H' o r ∧ (o = oa2 ∨ H2.length ≤ o) ∧
-        SR (ctxH C H') s' st)
-      (fun r w s' H' => s' = s ∧ ∃ o, w = cellA C o ∧ BlkAt H' o r ∧ (o = oa2 ∨ H2.length ≤ o))
-      (fun r w s' st ⟨H', o, hp', hs', hw, hb', ho, hsr⟩ => ⟨H', hp', ⟨hs', o, hw, hb', ho⟩, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu T.Ind.catParams _ rfl hlk)
-        (ih (j + 1) (xs ++ [ys[j]]) oa2 H2 s (by omega) (by omega) ha2 (blkAt_mono hb hp2)))
-      (fun r w s1 H3 hp3 ⟨hs1, o3, hw3, hb3, ho3⟩ => ?_)
+    refine specR_callNIH (C := ctxH C H) T.Ind.catR T.ExPre.fBlkCat T.ExPre.bcParams
+      [vv T.Ind.catA, vv T.Ind.catB, vv T.Ind.catJ] (T.ExPre.bcBody C)
+      [cellA C oa, cellA C ob, BitVec.ofNat 64 j] (by decide) rfl (by decide) hc.bc
+      ⟨by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv] <;> rfl,
+        by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv] <;> rfl,
+        by simp +decide [sev, Env.get_cons, Env.get, T.Ind.catParams, ctxEnv], trivial⟩
+      (T.ExPre.PostBC (ctxH C H) s)
+      (fun r w s' H' => s' = s ∧ ∃ o, w = cellA C o ∧ H.length ≤ o ∧ BlkAt H' o r)
+      (fun r w s' st ⟨H', o, hp', hs', hw, ho, hb', hsr⟩ => ⟨H', hp', ⟨hs', o, hw, ho, hb'⟩, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu T.ExPre.bcParams _ rfl hlk)
+        (T.ExPre.bc_spec C hok xs ys oa ob j H s hj hyl ha hb))
+      (fun r w s1 H3 hp3 ⟨hs1, o3, hw3, ho3, hb3⟩ => ?_)
     subst hs1; subst hw3
-    have hl2 := hp2.length_le
     exact specR_returnI _ (cellA C o3) (by simp [sev, Env.get_cons])
-      (fun t ht => ⟨H3, o3, hp2.trans hp3, rfl, rfl, hb3, Or.inr (by rcases ho3 with h | h <;> omega),
-        sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      (fun t ht => ⟨H3, o3, hp3, rfl, rfl, hb3, Or.inr ho3, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem keepL_cons {base Γ : Env} {L : List MlS} (h : ∀ y, y ∉ L → Γ.get y = base.get y) (x : MlS) (v : BitVec 64)
     (hx : x ∈ L) : ∀ y, y ∉ L → Env.get ((x, v) :: Γ) y = base.get y := fun y hy => by

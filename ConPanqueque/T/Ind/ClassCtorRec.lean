@@ -1,6 +1,7 @@
 import ConPanqueque.T.Ind.K53
 import ConPanqueque.T.Ind.NestKeys
 import ConPanqueque.T.Ind.RuleReads
+import ConPanqueque.T.Ex.CapBlkF
 
 /-!
 # A class's constructor for the generator, recursive fields included (`classCtorOf`)
@@ -397,14 +398,14 @@ def cfsBody (C : Ctx) : ProgHOL 64 := prologue cfsLocals
     (.seq (.call (some (some (.local, cfsK), none)) fIhk [vv cfsIh, .const 0, vv cfsIn, vv cfsI])
     (.ite (.cmp .equal (vv cfsO) (.const 0))
       (.ite (.cmp .equal (vv cfsK) (.const 0))
-        (.seq cfsRec (.seq (.assign .local cfsX (.const 0)) (prependP C cfsX)))
+        (.seq cfsRec (.seq (.assign .local cfsX (.const 0)) (ExPre.prependCPx C cfsX)))
         hang)
       (.ite (.cmp .lower (vv cfsK) (.const 2))
         hang
         (.seq (.call (some (some (.local, cfsX), none)) fPbn [.const (BitVec.ofNat 64 coreWalkFuel), vv cfsT])
         (.seq (.assign .local cfsX (.op .add [.op .add [vv cfsX, .const 1],
           .panop .mul [.op .sub [vv cfsK, .const 2], .const (BitVec.ofNat 64 (2 ^ 32))]]))
-        (.seq cfsRec (prependP C cfsX))))))))))
+        (.seq cfsRec (ExPre.prependCPx C cfsX))))))))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
 /-- The recursive kind's word from the hit's code `c + 2` and the telescope's length. -/
@@ -437,10 +438,19 @@ theorem postKS_locals (C : Ctx) (n : Nat) : ∀ a w s' (st : PState σ) (L : Hol
     PostKS C n a w s' st → PostKS C n a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨H', o, h1, h2, h3, h4, h5, h6⟩ => ⟨H', o, h1, h2, h3, h4, h5, sr_of_eq h6 rfl rfl rfl rfl⟩
 
+/-- `PostKS` with a front-capacity block owned past the entry image. -/
+def PostKSC (C : Ctx) (n : Nat) (ks : List ClassField) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ H' o c, C.H <+: H' ∧ w = cellA C o ∧ ExPre.CapAtF H' C.H.length o (ks.map cfKindW) c ∧ ks.length = n ∧
+    KindsOK ks ∧ SR (ctxH C H') s' st
+
+theorem postKSC_locals (C : Ctx) (n : Nat) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
+    PostKSC C n a w s' st → PostKSC C n a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨H', o, c, h1, h2, h3, h4, h5, h6⟩ => ⟨H', o, c, h1, h2, h3, h4, h5, sr_of_eq h6 rfl rfl rfl rfl⟩
+
 set_option maxHeartbeats 32000000 in
 /-- **`classFieldsOf p ihs i`** over the fields from `i` on (a recursive field's kind carries its inductive
 hypothesis's class; a class at or above `2 ^ 24` hangs). -/
-theorem cfs_spec (C : Ctx) (hok : CtxOK C) (hc : CFSCodes C) (p : BlockShape) (ms : List MemberShape) (om : Nat)
+theorem cfs_specC (C : Ctx) (hok : CtxOK C) (hc : CFSCodes C) (p : BlockShape) (ms : List MemberShape) (om : Nat)
     (hms : p.members = ms) (hM : PtrsRep C C.H om (MemberRep C C.H) ms) (hml : ms.length < 2 ^ 59)
     (ihs : List (Nat × Nat)) (oi : Nat) (hpr : PairsRep C.H oi ihs) (hil : ihs.length < 2 ^ 60)
     (fvs : List EIdx) (pa : Nat) (hfl : fvs.length < 2 ^ 58) (H0 : List (BitVec 64)) (hp0 : C.H <+: H0)
@@ -448,14 +458,14 @@ theorem cfs_spec (C : Ctx) (hok : CtxOK C) (hc : CFSCodes C) (p : BlockShape) (m
     ∀ f i (H : List (BitVec 64)) (s : AState), fvs.length - i = f → i ≤ fvs.length → H0 <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (cfsParams.zip [cellA C pa, BitVec.ofNat 64 i, BitVec.ofNat 64 fvs.length,
         cellA C om, cellA C oi, BitVec.ofNat 64 ihs.length])) (cfsBody C) s (classFieldsOf p ihs i (fvs.drop i))
-        (PostKS (ctxH C H) (fvs.length - i)) := by
+        (PostKSC (ctxH C H) (fvs.length - i)) := by
   intro f
   induction f with
   | zero =>
     intro i H s hf hi hp
     have hin : i = fvs.length := by omega
     subst hin
-    refine specR_prologue (postKS_locals _ _) (cfs_none _ _) ?_
+    refine specR_prologue (postKSC_locals _ _) (cfs_none _ _) ?_
     have hlw := nd_lt_iff fvs.length fvs.length (by omega) (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, cfsParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
@@ -464,14 +474,16 @@ theorem cfs_spec (C : Ctx) (hok : CtxOK C) (hc : CFSCodes C) (p : BlockShape) (m
     refine specR_alloc1I (ctxOK_H hok H) lW (.const 0) 0 (by decide) (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
     have hg : ((H2 ++ ws).set H2.length (0 : BitVec 64))[H2.length]? = some 0 := List.getElem?_set_self (by simp [hws])
     have hpr' : H2 <+: (H2 ++ ws).set H2.length (0 : BitVec 64) := prefix_set (List.prefix_append _ _) (Nat.le_refl _) _
-    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨_, H2.length,
-      (hp2 : H <+: H2).trans hpr', rfl, ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩, by simp,
+    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨_, H2.length, 0,
+      (hp2 : H <+: H2).trans hpr', rfl,
+      ExPre.capAtF_of_blk (xs := ([] : List ClassField).map cfKindW) ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩
+        (by simp) _, by simp,
       fun k hk => by simp at hk, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
     intro i H s hf hi hp
     have hin : i < fvs.length := by omega
     have hpC : C.H <+: H := hp0.trans hp
-    refine specR_prologue (postKS_locals _ _) (cfs_none _ _) ?_
+    refine specR_prologue (postKSC_locals _ _) (cfs_none _ _) ?_
     have hlw := nd_lt_iff i fvs.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, cfsParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin])
       (fun _ => ?_) (fun h => absurd h (by decide))
@@ -533,20 +545,23 @@ theorem cfs_spec (C : Ctx) (hok : CtxOK C) (hc : CFSCodes C) (p : BlockShape) (m
           by simp +decide [sev, Env.get_cons, Env.get, cfsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, cfsParams, ctxEnv],
           by simp +decide [sev, Env.get_cons, Env.get, cfsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, cfsParams, ctxEnv],
           trivial⟩
-        (PostKS (ctxH C H3) (fvs.length - (i + 1))) (fun ks w _ H' => ∃ o, w = cellA C o ∧ BlkAt H' o (ks.map cfKindW) ∧
-          ks.length = fvs.length - (i + 1) ∧ KindsOK ks)
-        (fun ks w s' st ⟨H', o, hp', hw, hb, hl, hk, hsr⟩ => ⟨H', hp', ⟨o, hw, hb, hl, hk⟩, hsr⟩)
+        (PostKSC (ctxH C H3) (fvs.length - (i + 1))) (fun ks w _ H' => ∃ o c, w = cellA C o ∧
+          ExPre.CapAtF H' H3.length o (ks.map cfKindW) c ∧ ks.length = fvs.length - (i + 1) ∧ KindsOK ks)
+        (fun ks w s' st ⟨H', o, c, hp', hw, hb, hl, hk, hsr⟩ => ⟨H', hp', ⟨o, c, hw, hb, hl, hk⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cfsParams _ rfl hlk)
           (ih (i + 1) H3 s2 (by omega) (by omega) (hp.trans (hp2'.trans hp3'))))
-        (fun ks w s4 H4 hp4 ⟨oy, hw, hry, hkl, hko⟩ => ?_)
+        (fun ks w s4 H4 hp4 ⟨oy, cy, hw, hry, hkl, hko⟩ => ?_)
       subst hw
       have hp4' : H3 <+: H4 := hp4
       refine specR_assignI cfsX (.const 0) 0 (by decide) rfl ?_
       refine specR_congr (m' := pure (ClassField.ordinary :: ks)) (by simp) ?_
-      refine ExPre.prepend_spec C hok (H := H4) cfsX (cfKindW .ordinary) oy (ks.map cfKindW) (by decide)
-        (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, cfKindW]) hry (by decide)
-        (by simp +decide [Env.get_cons, Env.get, cfsParams, ctxEnv]) (by decide) (fun H' o t hp' hb hsr => ?_)
-      exact ⟨H', o, hp2'.trans (hp3'.trans (hp4'.trans hp')), rfl, by simpa using hb, by simp [hkl]; omega,
+      refine ExPre.prependCx_spec C hok (H := H4) cfsX H3.length oy cy (ks.map cfKindW) (cfKindW .ordinary) (by decide)
+        (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, cfKindW]) hry hp4'.length_le
+        (by simp +decide [Env.get_cons, Env.get, cfsParams, ctxEnv]) (fun H' o c' t hl hf hb hsr => ?_)
+      have hp' : H3 <+: H' := ExPre.prefix_frame hp4' (Nat.le_refl _) hl (fun j hj hne => (hf j hj hne).1)
+      exact ⟨H', o, c', hp2'.trans (hp3'.trans hp'), rfl,
+        ExPre.capAtF_L (show ExPre.CapAtF H' H3.length _ _ _ by simpa using hb) (hp2'.trans hp3').length_le,
+        by simp [hkl]; omega,
         fun k hk => by
           rcases List.mem_cons.mp hk with rfl | hk
           · exact Or.inl rfl
@@ -590,23 +605,40 @@ theorem cfs_spec (C : Ctx) (hok : CtxOK C) (hc : CFSCodes C) (p : BlockShape) (m
           by simp +decide [sev, Env.get_cons, Env.get, cfsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, cfsParams, ctxEnv],
           by simp +decide [sev, Env.get_cons, Env.get, cfsParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, cfsParams, ctxEnv],
           trivial⟩
-        (PostKS (ctxH C H4) (fvs.length - (i + 1))) (fun ks w _ H' => ∃ o, w = cellA C o ∧ BlkAt H' o (ks.map cfKindW) ∧
-          ks.length = fvs.length - (i + 1) ∧ KindsOK ks)
-        (fun ks w s' st ⟨H', o, hp', hw, hb, hl, hk, hsr⟩ => ⟨H', hp', ⟨o, hw, hb, hl, hk⟩, hsr⟩)
+        (PostKSC (ctxH C H4) (fvs.length - (i + 1))) (fun ks w _ H' => ∃ o c, w = cellA C o ∧
+          ExPre.CapAtF H' H4.length o (ks.map cfKindW) c ∧ ks.length = fvs.length - (i + 1) ∧ KindsOK ks)
+        (fun ks w s' st ⟨H', o, c, hp', hw, hb, hl, hk, hsr⟩ => ⟨H', hp', ⟨o, c, hw, hb, hl, hk⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cfsParams _ rfl hlk)
           (ih (i + 1) H4 s4 (by omega) (by omega) (hp.trans (hp2'.trans (hp3'.trans hp4')))))
-        (fun ks w s5 H5 hp5 ⟨oy, hw, hry, hkl, hko⟩ => ?_)
+        (fun ks w s5 H5 hp5 ⟨oy, cy, hw, hry, hkl, hko⟩ => ?_)
       subst hw
       have hp5' : H4 <+: H5 := hp5
       refine specR_congr (m' := pure (ClassField.recursive c bs.length :: ks)) (by simp [List.getD]) ?_
-      refine ExPre.prepend_spec C hok (H := H5) cfsX (cfKindW (.recursive c bs.length)) oy (ks.map cfKindW) (by decide)
-        (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, cfKindW]) hry (by decide)
-        (by simp +decide [Env.get_cons, Env.get, cfsParams, ctxEnv]) (by decide) (fun H' o t hp' hb hsr => ?_)
-      exact ⟨H', o, hp2'.trans (hp3'.trans (hp4'.trans (hp5'.trans hp'))), rfl, by simpa using hb, by simp [hkl]; omega,
+      refine ExPre.prependCx_spec C hok (H := H5) cfsX H4.length oy cy (ks.map cfKindW) (cfKindW (.recursive c bs.length))
+        (by decide) (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, cfKindW]) hry hp5'.length_le
+        (by simp +decide [Env.get_cons, Env.get, cfsParams, ctxEnv]) (fun H' o c' t hl hf hb hsr => ?_)
+      have hp' : H4 <+: H' := ExPre.prefix_frame hp5' (Nat.le_refl _) hl (fun j hj hne => (hf j hj hne).1)
+      exact ⟨H', o, c', hp2'.trans (hp3'.trans (hp4'.trans hp')), rfl,
+        ExPre.capAtF_L (show ExPre.CapAtF H' H4.length _ _ _ by simpa using hb) (hp2'.trans (hp3'.trans hp4')).length_le,
+        by simp [hkl]; omega,
         fun k hk => by
           rcases List.mem_cons.mp hk with rfl | hk
           · exact Or.inr ⟨c, bs.length, rfl, by omega, hc24⟩
           · exact hko k hk, hsr⟩
+
+
+/-- The plain-block statement. -/
+theorem cfs_spec (C : Ctx) (hok : CtxOK C) (hc : CFSCodes C) (p : BlockShape) (ms : List MemberShape) (om : Nat)
+    (hms : p.members = ms) (hM : PtrsRep C C.H om (MemberRep C C.H) ms) (hml : ms.length < 2 ^ 59)
+    (ihs : List (Nat × Nat)) (oi : Nat) (hpr : PairsRep C.H oi ihs) (hil : ihs.length < 2 ^ 60)
+    (fvs : List EIdx) (pa : Nat) (hfl : fvs.length < 2 ^ 58) (H0 : List (BitVec 64)) (hp0 : C.H <+: H0)
+    (hA : BlkAt H0 pa (fvs.map Enc.idxW)) :
+    ∀ f i (H : List (BitVec 64)) (s : AState), fvs.length - i = f → i ≤ fvs.length → H0 <+: H →
+      SpecR (σ := σ) (Pre (ctxH C H) s (cfsParams.zip [cellA C pa, BitVec.ofNat 64 i, BitVec.ofNat 64 fvs.length,
+        cellA C om, cellA C oi, BitVec.ofNat 64 ihs.length])) (cfsBody C) s (classFieldsOf p ihs i (fvs.drop i))
+        (PostKS (ctxH C H) (fvs.length - i)) :=
+  fun f i H s h1 h2 h3 => specR_mono (cfs_specC C hok hc p ms om hms hM hml ihs oi hpr hil fvs pa hfl H0 hp0 hA f i H s h1 h2 h3)
+    (fun _ h => h) (fun _ _ _ _ ⟨H', o, _, h1, h2, h3, h4, h5, h6⟩ => ⟨H', o, h1, h2, h3.1, h4, h5, h6⟩)
 
 end
 

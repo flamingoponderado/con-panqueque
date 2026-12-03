@@ -14,7 +14,6 @@ of the given words, the twin's state unchanged).
 namespace ConPanqueque.T.ExPre
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.ExS ConPanqueque.T.ExI ConPanqueque.T.ExG
 
-def aX := ofString "apx"
 def fAppend := ofString "appendWord"
 def appLocals : List MlS := [lCn, lW, lSrc, lDst, lCi, lCz]
 def appParams : List MlS := [lY, aX]

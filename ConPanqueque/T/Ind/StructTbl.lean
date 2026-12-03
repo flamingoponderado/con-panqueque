@@ -51,7 +51,7 @@ def spgBody (C : Ctx) : ProgHOL 64 := prologue spgLocals
       (.seq (.call (some (some (.local, ExS.lY), none)) fSpg
           [vv spgT, vv spgV2, .op .add [vv spgVn, .const 1], .op .sub [vv spgK, .const 1], .op .add [vv spgI, .const 1],
             vv spgB])
-        (prependP C spgBb)))))))))
+        (ExPre.prependCPx C spgBb)))))))))
       hang))
 
 structure SPGCodes (C : Ctx) : Prop where
@@ -71,30 +71,31 @@ theorem spg_none (C : Ctx) (vals : List (BitVec 64)) :
 
 set_option maxHeartbeats 32000000 in
 /-- **`structProjBodiesGo`**, `k` binders from field `i` on at the values `vs`. -/
-theorem spg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : SPGCodes C)
+theorem spg_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : SPGCodes C)
     (T : NIdx) :
     ∀ k (vs : Array EIdx) (ov i : Nat) (H : List (BitVec 64)) (s : AState) (h : EIdx), C.H <+: H →
       BlkAt H ov (vs.toList.map Enc.idxW) → vs.size + k < 2 ^ 58 → i + k < 2 ^ 62 →
       SpecR (σ := σ) (Pre (ctxH C H) s (spgParams.zip [Enc.idxW T, cellA C ov, BitVec.ofNat 64 vs.size,
         BitVec.ofNat 64 k, BitVec.ofNat 64 i, Enc.idxW h])) (spgBody C) s (structProjBodiesGo T vs k i h)
-        (PostSL (ctxH C H)) := by
+        (PostSLC (ctxH C H)) := by
   intro k
   induction k with
   | zero =>
     intro vs ov i H s h hp hvs hk hi
-    refine specR_prologue (postSL_locals _) (spg_none _ _) ?_
+    refine specR_prologue (postSLC_locals _) (spg_none _ _) ?_
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, spgParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
     rw [structProjBodiesGo]
     refine specR_alloc1I (ctxOK_H hok H) lW (.const 0) 0 (by decide) (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
     have hg : ((H2 ++ ws).set H2.length (0 : BitVec 64))[H2.length]? = some 0 := List.getElem?_set_self (by simp [hws])
     have hpr' : H2 <+: (H2 ++ ws).set H2.length (0 : BitVec 64) := prefix_set (List.prefix_append _ _) (Nat.le_refl _) _
-    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨[], _, H2.length, rfl,
-      (hp2 : H <+: H2).trans hpr', rfl, ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩,
+    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨[], _, H2.length, 0, rfl,
+      (hp2 : H <+: H2).trans hpr', rfl,
+      ExPre.capAtF_of_blk (xs := ([] : List EIdx).map Enc.idxW) ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩ (by simp) _,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ k ih =>
     intro vs ov i H s h hp hvs hk hi
-    refine specR_prologue (postSL_locals _) (spg_none _ _) ?_
+    refine specR_prologue (postSLC_locals _) (spg_none _ _) ?_
     have hne : BitVec.ofNat 64 (k + 1) ≠ 0#64 := fun e => by have := congrArg BitVec.toNat e; simp at this; omega
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, spgParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => ?_)
@@ -152,18 +153,32 @@ theorem spg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         by simp +decide [sev, Env.get_cons, Env.get, spgParams, ctxEnv]; exact hsub,
         by simp +decide [sev, Env.get_cons, Env.get, spgParams, ctxEnv]; exact word_add1_eq i,
         by simp +decide [sev, Env.get_cons], trivial⟩
-      (PostSL (ctxH C H4)) (fun o w _ H' => ∃ ds ob, o = some ds ∧ w = cellA C ob ∧ BlkAt H' ob (ds.map Enc.idxW))
-      (fun o w s' st ⟨ds, H', ob, h0, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨ds, ob, h0, hw, hb⟩, hsr⟩)
+      (PostSLC (ctxH C H4)) (fun o w _ H' => ∃ ds ob c, o = some ds ∧ w = cellA C ob ∧
+        ExPre.CapAtF H' H4.length ob (ds.map Enc.idxW) c)
+      (fun o w s' st ⟨ds, H', ob, c, h0, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨ds, ob, c, h0, hw, hb⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu spgParams _ rfl hlk)
         (ih (vs.push a) ov' (i + 1) H4 s3 bd hpC4 hb4' (by simp; omega) (by omega)))
-      (fun o w s4 H5 hp5 ⟨ds, ob, ho, hw, hb⟩ => ?_)
+      (fun o w s4 H5 hp5 ⟨ds, ob, cy, ho, hw, hb⟩ => ?_)
     subst ho hw
     have hp5' : H4 <+: H5 := hp5
     simp only
-    refine ExPre.prepend_spec C hok (H := H5) spgBb (Enc.idxW b) ob (ds.map Enc.idxW) (by decide)
-      (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hb (by decide)
-      (by simp +decide [Env.get_cons, Env.get, spgParams, ctxEnv]) (by decide) (fun H' o t hp' hb' hsr => ?_)
-    exact ⟨b :: ds, H', o, rfl, hp4.trans (hp5'.trans hp'), rfl, by simpa using hb', hsr⟩
+    refine ExPre.prependCx_spec C hok (H := H5) spgBb H4.length ob cy (ds.map Enc.idxW) (Enc.idxW b) (by decide)
+      (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hb hp5'.length_le
+      (by simp +decide [Env.get_cons, Env.get, spgParams, ctxEnv]) (fun H' o c' t hl hf hb' hsr => ?_)
+    have hp' : H4 <+: H' := ExPre.prefix_frame hp5' (Nat.le_refl _) hl (fun j hj hne => (hf j hj hne).1)
+    exact ⟨b :: ds, H', o, c', rfl, hp4.trans hp', rfl,
+      ExPre.capAtF_L (show ExPre.CapAtF H' H4.length _ _ _ by simpa using hb') (hp4 : H <+: H4).length_le, hsr⟩
+
+/-- The plain-block statement. -/
+theorem spg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : SPGCodes C)
+    (T : NIdx) :
+    ∀ k (vs : Array EIdx) (ov i : Nat) (H : List (BitVec 64)) (s : AState) (h : EIdx), C.H <+: H →
+      BlkAt H ov (vs.toList.map Enc.idxW) → vs.size + k < 2 ^ 58 → i + k < 2 ^ 62 →
+      SpecR (σ := σ) (Pre (ctxH C H) s (spgParams.zip [Enc.idxW T, cellA C ov, BitVec.ofNat 64 vs.size,
+        BitVec.ofNat 64 k, BitVec.ofNat 64 i, Enc.idxW h])) (spgBody C) s (structProjBodiesGo T vs k i h)
+        (PostSL (ctxH C H)) :=
+  fun k vs ov i H s h h1 h2 h3 h4 => specR_mono (spg_specC ra C hok hc T k vs ov i H s h h1 h2 h3 h4) (fun _ h => h)
+    (fun _ _ _ _ ⟨ds, H', ob, _, h0, h1, h2, h3, h4⟩ => ⟨ds, H', ob, h0, h1, h2, h3.1, h4⟩)
 
 end
 

@@ -1,12 +1,13 @@
 import ConPanqueque.T.Ind.IotaRecOf
 import ConPanqueque.T.Ex.InstLift
+import ConPanqueque.T.Ex.CapBlkF
 
 /-!
 # A rule's parts, read off the recursor's type (`iotaPartsOfAt`)
 
 `liftFieldDoms amt fd j`: each field domain lifted by `amt` above its own position; `liftIdxArgs amt nT nF as`:
 each index argument with the induction hypotheses dropped, then lifted above the fields.  Both build their
-lists as blocks (`prependP`).
+lists as blocks, prepending in place when there is room (`prependCPx`, `T/Ex/CapBlkF.lean`).
 -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -34,7 +35,7 @@ def lfBody (C : Ctx) : ProgHOL 64 := prologue lfLocals
     (.seq (.assign .local lfX (.load .one (.op .add [vv lfA, .op .add [.panop .mul [vv lfI, .const 8], .const 8]])))
     (.seq (.call (some (some (.local, lA1), none)) ExL.fLiftF [.const (BitVec.ofNat 64 coreWalkFuel), vv lfT, vv lfI, vv lfX])
     (.seq (.call (some (some (.local, ExS.lY), none)) fLiftFields [vv lfA, .op .add [vv lfI, .const 1], vv lfM, vv lfT])
-      (prependP C lA1))))
+      (prependCPx C lA1))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
 section
@@ -53,33 +54,34 @@ theorem liftFieldDoms_cons (amt : Nat) (d : EIdx) (ds : List EIdx) (j : Nat) :
 theorem liftFieldDoms_nil (amt j : Nat) : liftFieldDoms amt [] j = pure [] := rfl
 
 /-- **`liftFieldDoms`** from field `i`. -/
-theorem lf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+theorem lf_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hc : C.code.lookup fLiftFields = some (lfParams.map (fun p => (p, ShapeHOL.one)), lfBody C, .one))
     (hcF : C.code.lookup ExL.fLiftF = some ([(pFu, .one), (ExL.pA, .one), (pD, .one), (pH, .one)], ExL.fastBodyL C, .one))
     (hcl : ExL.CodesL C (ExL.bodyL C)) (xs : List EIdx) (oa amt : Nat) (hl : xs.length < 2 ^ 61) (hamt : amt < 2 ^ 63) :
     ∀ f i (H : List (BitVec 64)) (s : AState), C.H <+: H → EElems H oa xs → xs.length - i = f → i ≤ xs.length →
       SpecR (σ := σ) (Pre (ctxH C H) s (lfParams.zip [cellA C oa, BitVec.ofNat 64 i, BitVec.ofNat 64 xs.length,
-        BitVec.ofNat 64 amt])) (lfBody C) s (liftFieldDoms amt (xs.drop i) i) (PostA (ctxH C H)) := by
+        BitVec.ofNat 64 amt])) (lfBody C) s (liftFieldDoms amt (xs.drop i) i) (PostAF (ctxH C H)) := by
   intro f
   induction f with
   | zero =>
     intro i H s hp hb hf hi
     have him : i = xs.length := by omega
     subst him
-    refine specR_prologue (postA_locals _) (lf_none _ _) ?_
+    refine specR_prologue (postAF_locals _) (lf_none _ _) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff xs.length xs.length (by omega) (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, lfParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_length, liftFieldDoms_nil]
     refine specR_alloc1I (ctxOK_H hok H) lW (.const 0) 0 (by simp +decide [ctxLocals, lfLocals, gaaLocals, inst1Locals])
       (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
-    exact specR_returnI _ _ (by simp [sev] <;> rfl) (fun t ht => ⟨_, H2.length, hp2.trans (img1_prefix _ _ _ hws), rfl,
-      ⟨by simpa using img1_get H2 ws (0 : BitVec 64) hws, fun i hi => absurd hi (by simp)⟩,
+    exact specR_returnI _ _ (by simp [sev] <;> rfl) (fun t ht => ⟨_, H2.length, 0, hp2.trans (img1_prefix _ _ _ hws), rfl,
+      capAtF_of_blk (xs := ([] : List EIdx).map Enc.idxW)
+        ⟨by simpa using img1_get H2 ws (0 : BitVec 64) hws, fun i hi => absurd hi (by simp)⟩ (by simp) _,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
     intro i H s hp hb hf hi
     have him : i < xs.length := by omega
-    refine specR_prologue (postA_locals _) (lf_none _ _) ?_
+    refine specR_prologue (postAF_locals _) (lf_none _ _) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff i xs.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, lfParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr him])
       (fun _ => ?_) (fun h => absurd h (by decide))
@@ -104,16 +106,29 @@ theorem lf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         by simp +decide [sev, Env.get_cons, Env.get, lfParams, ctxEnv]; exact word_add1_eq i,
         by simp +decide [sev, Env.get_cons, Env.get, lfParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, lfParams, ctxEnv], trivial⟩
-      (PostA (ctxH C H)) (fun ys w _ H' => ∃ o, w = cellA C o ∧ BlkAt H' o (ys.map Enc.idxW))
-      (fun ys w s' st ⟨H', o, hp', hw, hbk, hsr⟩ => ⟨H', hp', ⟨o, hw, hbk⟩, hsr⟩)
+      (PostAF (ctxH C H)) (fun ys w _ H' => ∃ o c, w = cellA C o ∧ CapAtF H' H.length o (ys.map Enc.idxW) c)
+      (fun ys w s' st ⟨H', o, c, hp', hw, hbk, hsr⟩ => ⟨H', hp', ⟨o, c, hw, hbk⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lfParams _ rfl hlk)
         (ih (i + 1) H s1 hp hb (by omega) (by omega)))
-      (fun ys wr s2 H2 hp2 ⟨oy, hwr, hblk⟩ => ?_)
+      (fun ys wr s2 H2 hp2 ⟨oy, cy, hwr, hblk⟩ => ?_)
     subst hwr
-    exact prepend_spec C hok lA1 (Enc.idxW y) oy _ (by simp +decide [ctxLocals, lfLocals, gaaLocals, inst1Locals])
-      (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hblk (by decide)
-      (by simp +decide [Env.get_cons, Env.get, lfParams, ctxEnv]) (by decide)
-      (fun H' o t hpH hbk hsr => ⟨H', o, hp2.trans hpH, rfl, by simpa using hbk, hsr⟩)
+    exact prependCx_spec C hok lA1 H.length oy cy _ (Enc.idxW y) (by simp +decide [ctxLocals, lfLocals, gaaLocals, inst1Locals])
+      (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hblk (hp2 : H <+: H2).length_le
+      (by simp +decide [Env.get_cons, Env.get, lfParams, ctxEnv])
+      (fun H' o c' t hl hf hbk hsr => ⟨H', o, c', prefix_frame (hp2 : H <+: H2) (Nat.le_refl _) hl
+        (fun j hj hne => (hf j hj hne).1), rfl, show CapAtF H' H.length _ _ _ by simpa using hbk, hsr⟩)
+
+
+/-- The plain-block statement. -/
+theorem lf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+    (hc : C.code.lookup fLiftFields = some (lfParams.map (fun p => (p, ShapeHOL.one)), lfBody C, .one))
+    (hcF : C.code.lookup ExL.fLiftF = some ([(pFu, .one), (ExL.pA, .one), (pD, .one), (pH, .one)], ExL.fastBodyL C, .one))
+    (hcl : ExL.CodesL C (ExL.bodyL C)) (xs : List EIdx) (oa amt : Nat) (hl : xs.length < 2 ^ 61) (hamt : amt < 2 ^ 63) :
+    ∀ f i (H : List (BitVec 64)) (s : AState), C.H <+: H → EElems H oa xs → xs.length - i = f → i ≤ xs.length →
+      SpecR (σ := σ) (Pre (ctxH C H) s (lfParams.zip [cellA C oa, BitVec.ofNat 64 i, BitVec.ofNat 64 xs.length,
+        BitVec.ofNat 64 amt])) (lfBody C) s (liftFieldDoms amt (xs.drop i) i) (PostA (ctxH C H)) :=
+  fun f i H s h1 h2 h3 h4 => specR_mono (lf_specC ra C hok hc hcF hcl xs oa amt hl hamt f i H s h1 h2 h3 h4)
+    (fun _ h => h) (postAF_postA _)
 
 end
 
@@ -136,7 +151,7 @@ def liBody (C : Ctx) : ProgHOL 64 := prologue liLocals
     (.seq (.call (some (some (.local, lA1), none)) ExL.fLiftF [.const (BitVec.ofNat 64 coreWalkFuel), vv liT, vv liNF, vv liX])
     (.seq (.call (some (some (.local, ExS.lY), none)) fLiftIdx
         [vv liA, .op .add [vv liI, .const 1], vv liM, vv liT, vv liNT, vv liNF])
-      (prependP C lA1)))))
+      (prependCPx C lA1)))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
 section
@@ -154,7 +169,7 @@ theorem liftIdxArgs_cons (amt nT nF : Nat) (a : EIdx) (as : List EIdx) :
       pure (c :: rest)) := rfl
 
 /-- **`liftIdxArgs`** over arguments `i … m - 1`. -/
-theorem li_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+theorem li_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hc : C.code.lookup fLiftIdx = some (liParams.map (fun p => (p, ShapeHOL.one)), liBody C, .one))
     (hcF : C.code.lookup ExL.fLiftF = some ([(pFu, .one), (ExL.pA, .one), (pD, .one), (pH, .one)], ExL.fastBodyL C, .one))
     (hcl : ExL.CodesL C (ExL.bodyL C))
@@ -167,7 +182,7 @@ theorem li_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     ∀ f i (H : List (BitVec 64)) (s : AState), C.H <+: H → EElems H oa xs → m - i = f → i ≤ m →
       SpecR (σ := σ) (Pre (ctxH C H) s (liParams.zip [cellA C oa, BitVec.ofNat 64 i, BitVec.ofNat 64 m,
         BitVec.ofNat 64 amt, BitVec.ofNat 64 nT, BitVec.ofNat 64 nF])) (liBody C) s
-        (liftIdxArgs amt nT nF ((xs.take m).drop i)) (PostA (ctxH C H)) := by
+        (liftIdxArgs amt nT nF ((xs.take m).drop i)) (PostAF (ctxH C H)) := by
   have hcl' : ∀ H, ExL.CodesL (ctxH C H) (ExL.bodyL (ctxH C H)) := fun H => ⟨hcl.lift, hcl.memoGet, hcl.memoProbe,
     hcl.memoSet, hcl.memoIns, hcl.internApp, hcl.internLam, hcl.internForallE, hcl.internLet, hcl.internBVar, hcl.internProj⟩
   have hcc' : ∀ H, Codes (ctxH C H) (body (ctxH C H)) := fun H => ⟨hcc.inst1, hcc.memoGet, hcc.memoProbe, hcc.memoSet,
@@ -178,20 +193,21 @@ theorem li_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     intro i H s hp hb hf hi
     have him : i = m := by omega
     subst him
-    refine specR_prologue (postA_locals _) (li_none _ _) ?_
+    refine specR_prologue (postAF_locals _) (li_none _ _) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff i i (by omega) (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, liParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [List.drop_eq_nil_of_le (by simp)]
     refine specR_alloc1I (ctxOK_H hok H) lW (.const 0) 0 (by simp +decide [ctxLocals, liLocals, gaaLocals, inst1Locals])
       (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
-    exact specR_returnI _ _ (by simp [sev] <;> rfl) (fun t ht => ⟨_, H2.length, hp2.trans (img1_prefix _ _ _ hws), rfl,
-      ⟨by simpa using img1_get H2 ws (0 : BitVec 64) hws, fun i hi => absurd hi (by simp)⟩,
+    exact specR_returnI _ _ (by simp [sev] <;> rfl) (fun t ht => ⟨_, H2.length, 0, hp2.trans (img1_prefix _ _ _ hws), rfl,
+      capAtF_of_blk (xs := ([] : List EIdx).map Enc.idxW)
+        ⟨by simpa using img1_get H2 ws (0 : BitVec 64) hws, fun i hi => absurd hi (by simp)⟩ (by simp) _,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
     intro i H s hp hb hf hi
     have him : i < m := by omega
-    refine specR_prologue (postA_locals _) (li_none _ _) ?_
+    refine specR_prologue (postAF_locals _) (li_none _ _) ?_
     have hlw := ConPanqueque.T.Decl.nd_lt_iff i m (by omega) (by omega)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, liParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr him])
       (fun _ => ?_) (fun h => absurd h (by decide))
@@ -222,16 +238,36 @@ theorem li_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         by simp +decide [sev, Env.get_cons, Env.get, liParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, liParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, liParams, ctxEnv], trivial⟩
-      (PostA (ctxH C H)) (fun ys w _ H' => ∃ o, w = cellA C o ∧ BlkAt H' o (ys.map Enc.idxW))
-      (fun ys w s' st ⟨H', o, hp', hw, hbk, hsr⟩ => ⟨H', hp', ⟨o, hw, hbk⟩, hsr⟩)
+      (PostAF (ctxH C H)) (fun ys w _ H' => ∃ o c, w = cellA C o ∧ CapAtF H' H.length o (ys.map Enc.idxW) c)
+      (fun ys w s' st ⟨H', o, c, hp', hw, hbk, hsr⟩ => ⟨H', hp', ⟨o, c, hw, hbk⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu liParams _ rfl hlk)
         (ih (i + 1) H s2 hp hb (by omega) (by omega)))
-      (fun ys wr s3 H2 hp2 ⟨oy, hwr, hblk⟩ => ?_)
+      (fun ys wr s3 H2 hp2 ⟨oy, cy, hwr, hblk⟩ => ?_)
     subst hwr
-    exact prepend_spec C hok lA1 (Enc.idxW c) oy _ (by simp +decide [ctxLocals, liLocals, gaaLocals, inst1Locals])
-      (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hblk (by decide)
-      (by simp +decide [Env.get_cons, Env.get, liParams, ctxEnv]) (by decide)
-      (fun H' o t hpH hbk hsr => ⟨H', o, hp2.trans hpH, rfl, by simpa using hbk, hsr⟩)
+    exact prependCx_spec C hok lA1 H.length oy cy _ (Enc.idxW c) (by simp +decide [ctxLocals, liLocals, gaaLocals, inst1Locals])
+      (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hblk (hp2 : H <+: H2).length_le
+      (by simp +decide [Env.get_cons, Env.get, liParams, ctxEnv])
+      (fun H' o c' t hl hf hbk hsr => ⟨H', o, c', prefix_frame (hp2 : H <+: H2) (Nat.le_refl _) hl
+        (fun j hj hne => (hf j hj hne).1), rfl, show CapAtF H' H.length _ _ _ by simpa using hbk, hsr⟩)
+
+
+/-- The plain-block statement. -/
+theorem li_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+    (hc : C.code.lookup fLiftIdx = some (liParams.map (fun p => (p, ShapeHOL.one)), liBody C, .one))
+    (hcF : C.code.lookup ExL.fLiftF = some ([(pFu, .one), (ExL.pA, .one), (pD, .one), (pH, .one)], ExL.fastBodyL C, .one))
+    (hcl : ExL.CodesL C (ExL.bodyL C))
+    (hcd : C.code.lookup fDropVars = some (dvParams.map (fun p => (p, ShapeHOL.one)), dvBody C, .one))
+    (hcS : C.code.lookup fInternSort = some ([(lEu, .one)], sortBody, .one))
+    (hcI : C.code.lookup fInst1F = some ([(pFu, .one), (pH, .one), (pV, .one), (pD, .one)], fastBody C, .one))
+    (hcc : Codes C (body C))
+    (xs : List EIdx) (oa m amt nT nF : Nat) (hm : m ≤ xs.length) (hl : xs.length < 2 ^ 61) (hamt : amt < 2 ^ 63)
+    (hnT : nT < 2 ^ 63) (hnF : nF < 2 ^ 63) :
+    ∀ f i (H : List (BitVec 64)) (s : AState), C.H <+: H → EElems H oa xs → m - i = f → i ≤ m →
+      SpecR (σ := σ) (Pre (ctxH C H) s (liParams.zip [cellA C oa, BitVec.ofNat 64 i, BitVec.ofNat 64 m,
+        BitVec.ofNat 64 amt, BitVec.ofNat 64 nT, BitVec.ofNat 64 nF])) (liBody C) s
+        (liftIdxArgs amt nT nF ((xs.take m).drop i)) (PostA (ctxH C H)) :=
+  fun f i H s h1 h2 h3 h4 => specR_mono (li_specC ra C hok hc hcF hcl hcd hcS hcI hcc xs oa m amt nT nF hm hl hamt hnT hnF
+    f i H s h1 h2 h3 h4) (fun _ h => h) (postAF_postA _)
 
 end
 

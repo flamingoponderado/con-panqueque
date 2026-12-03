@@ -1,6 +1,7 @@
 import ConPanqueque.T.Ex.Prepend
 import ConPanqueque.T.Ex.Abstract1
 import ConPanqueque.T.CallN
+import ConPanqueque.T.Ex.CapBlkF
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -9,7 +10,9 @@ open ConRon.Arena
 # `stripLams` / `stripPis`
 
 `strip(k, h)`: strip `k` leading binders of one kind. `none` is the word `0`; `some (tys, b)` is a heap
-block `[|tys| + 1, tys…, b]`. One program and one proof, for either binder tag.
+block `[|tys| + 1, tys…, b]`. One program and one proof, for either binder tag. Each level prepends its binder
+type in place when the block has room in front (`prependCPx`, `T/Ex/CapBlkF.lean`), so stripping `n` binders
+costs `O(n)` heap words; the block returned is owned past the caller's image (`PostSPC`).
 -/
 
 namespace ConPanqueque.T.ExSP
@@ -26,7 +29,7 @@ def stripBody (C : Ctx) (fn : MlS) (T : Nat) : ProgHOL 64 :=
       (.seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
       (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8])))
       (.seq (.call (some (some (.local, lY), none)) fn [.op .sub [vv pFu, .const 1], vv lA2])
-      (.ite (.cmp .equal (vv lY) (.const 0)) (.return (.const 0)) (prependP C lA1))))))))
+      (.ite (.cmp .equal (vv lY) (.const 0)) (.return (.const 0)) (prependCPx C lA1))))))))
       (.return (.const 0))))
 
 section
@@ -41,6 +44,21 @@ theorem postSP_locals (C : Ctx) : ∀ (a : Option (List EIdx × EIdx)) w s' (st 
     (L : HolFiniteMapExact MlS (ValueHOL 64)), PostSP C a w s' st → PostSP C a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨H', hp, hs, h1, h2⟩ => ⟨H', hp, sr_of_eq hs rfl rfl rfl rfl, h1, h2⟩
 
+/-- `PostSP` with the block a front-capacity block owned past the entry image. -/
+def PostSPC (C : Ctx) (o : Option (List EIdx × EIdx)) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ H', C.H <+: H' ∧ SR (ctxH C H') s' st ∧ (o = none → w = 0) ∧
+    ∀ tys b, o = some (tys, b) → ∃ ob c, w = cellA C ob ∧
+      CapAtF H' C.H.length ob (tys.map Enc.idxW ++ [Enc.idxW b]) c
+
+theorem postSPC_locals (C : Ctx) : ∀ (a : Option (List EIdx × EIdx)) w s' (st : PState σ)
+    (L : HolFiniteMapExact MlS (ValueHOL 64)), PostSPC C a w s' st → PostSPC C a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨H', hp, hs, h1, h2⟩ => ⟨H', hp, sr_of_eq hs rfl rfl rfl rfl, h1, h2⟩
+
+theorem postSPC_postSP (C : Ctx) : ∀ (a : Option (List EIdx × EIdx)) w s' (st : PState σ),
+    PostSPC C a w s' st → PostSP C a w s' st :=
+  fun _ _ _ _ ⟨H', hp, hs, h1, h2⟩ => ⟨H', hp, hs, h1, fun tys b e => by
+    obtain ⟨ob, _, hw, hc⟩ := h2 tys b e; exact ⟨ob, hw, hc.1⟩⟩
+
 theorem params_noneSP (va vb : BitVec 64) (C : Ctx) :
     ∀ x, x ∈ gaaLocals → (ctxEnv C ++ [(pFu, va), (pH, vb)]).get x = none := by
   intro x hx
@@ -53,7 +71,7 @@ theorem cellA_ne0 (C : Ctx) (hok : CtxOK C) (o : Nat) (ho : o < C.HN) : cellA C 
   have hhi := hok.heapHigh
   intro e; have := congrArg BitVec.toNat e; simp [cellA, BitVec.toNat_add] at this; omega
 
-theorem strip_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 ∨ T = 6)
+theorem stripC_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 ∨ T = 6)
     (strip : Nat → EIdx → AM (Option (List EIdx × EIdx)))
     (heq0 : ∀ h, strip 0 h = pure (some ([], h)))
     (heqS : ∀ k h, strip (k + 1) h = if h.tag == UInt32.ofNat T then (do
@@ -66,12 +84,12 @@ theorem strip_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 �
     (hcode : C.code.lookup fn = some ([(pFu, .one), (pH, .one)], stripBody C fn T, .one)) :
     ∀ k, k < 2 ^ 64 → ∀ (H : List (BitVec 64)) (s : AState) (h : EIdx),
       SpecR (Pre (σ := σ) (ctxH C H) s [(pFu, BitVec.ofNat 64 k), (pH, Enc.idxW h)]) (stripBody C fn T) s
-        (strip k h) (PostSP (ctxH C H)) := by
+        (strip k h) (PostSPC (ctxH C H)) := by
   intro k
   induction k with
   | zero =>
     intro _ H s h
-    refine specR_prologue (postSP_locals _) (params_noneSP _ _ _) ?_
+    refine specR_prologue (postSPC_locals _) (params_noneSP _ _ _) ?_
     rw [heq0]
     refine specR_ifI _ 1 (by simp +decide [sev, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw => absurd hw (by decide))
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
@@ -96,7 +114,7 @@ theorem strip_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 �
       rw [List.getElem?_set_ne (by omega), List.getElem?_append_left hk]
     · simp only [Option.some.injEq, Prod.mk.injEq] at e
       obtain ⟨rfl, rfl⟩ := e
-      refine ⟨H2.length, rfl, ?_, fun i hi => ?_⟩
+      refine ⟨H2.length, 1, rfl, capAtF_of_blk (xs := ([] : List EIdx).map Enc.idxW ++ [Enc.idxW h]) ⟨?_, fun i hi => ?_⟩ (by simp) _⟩
       · rw [List.getElem?_set_ne (by omega), ← hB1]
         show ((H2 ++ ws).set _ _)[H2.length]? = _
         rw [List.getElem?_set_self (by simp; omega)]; simp
@@ -105,7 +123,7 @@ theorem strip_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 �
   | succ k ih =>
     intro hk H s h
     have ih' := ih (by omega)
-    refine specR_prologue (postSP_locals _) (params_noneSP _ _ _) ?_
+    refine specR_prologue (postSPC_locals _) (params_noneSP _ _ _) ?_
     rw [heqS]
     refine specR_ifI _ _ rfl (fun hw => ?_) (fun _ => ?_)
     · have := ofNat_ne_zero (k + 1) (by omega) hk
@@ -142,8 +160,9 @@ theorem strip_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 �
     refine specR_callNIH lY fn [pFu, pH] [.op .sub [vv pFu, .const 1], vv lA2] (stripBody C fn T)
       [BitVec.ofNat 64 k, Enc.idxW b] (by decide) rfl (by decide) hcode
       ⟨by simp +decide [sev, ctxEnv]; exact ofNat_succ_sub_one k, by simp +decide, trivial⟩
-      (PostSP (ctxH C H)) (fun o w s' H' => (o = none → w = 0) ∧
-        ∀ tys b', o = some (tys, b') → ∃ ob, w = cellA C ob ∧ BlkAt H' ob (tys.map Enc.idxW ++ [Enc.idxW b']))
+      (PostSPC (ctxH C H)) (fun o w s' H' => (o = none → w = 0) ∧
+        ∀ tys b', o = some (tys, b') → ∃ ob c, w = cellA C ob ∧
+          CapAtF H' H.length ob (tys.map Enc.idxW ++ [Enc.idxW b']) c)
       (fun o w s' st ⟨H', hp, hs, h1, h2⟩ => ⟨H', hp, ⟨h1, h2⟩, hs⟩)
       (fun u hu _ hlk => fun w hw => by subst hw; exact ih' H s b _ (pre_of_lookups hu [pFu, pH] _ rfl hlk))
       (fun o wy s1 H1 hp1 ⟨hn, hsm⟩ => ?_)
@@ -153,18 +172,39 @@ theorem strip_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 �
       refine specR_ifI _ 1 (by simp +decide [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw => absurd hw (by decide))
       exact specR_returnI (.const 0) 0 rfl (fun t ht' => ⟨H1, hp1, sr_of_eq ht'.sr rfl rfl rfl rfl,
         fun _ => rfl, fun _ _ e => by simp at e⟩)
-    · obtain ⟨ob, rfl, hblk⟩ := hsm tys b' rfl
+    · obtain ⟨ob, c, rfl, hcap⟩ := hsm tys b' rfl
+      have hblk := hcap.1
+      have hp1' : H <+: H1 := hp1
       refine specR_fact (fun t ht' => inv_heapLen ht') (fun hHN => ?_)
       have hol := blkAt_lt hblk
       have hHN' : H1.length ≤ C.HN := hHN
       have hne : cellA C ob ≠ 0 := cellA_ne0 C hok ob (by omega)
       refine specR_ifI _ 0 (by simp +decide [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne) (fun hw => absurd rfl hw) (fun _ => ?_)
-      exact prepend_spec C hok lA1 (Enc.idxW ty) ob _ (by decide) (by simp +decide) (by simp +decide) hblk
-        (by decide) (by simp +decide [ctxEnv]) (by decide)
-        (fun H' o t hpH hbk hsr => ⟨H', hp1.trans hpH, hsr, fun e => by simp at e, fun tys2 b2 e => by
+      exact prependCx_spec C hok lA1 H.length ob c _ (Enc.idxW ty) (by decide) (by decide) (by simp +decide)
+        (by simp +decide) hcap hp1'.length_le (by simp +decide [ctxEnv])
+        (fun H' o c' t hl hf hbk hsr => ⟨H', prefix_frame hp1' (Nat.le_refl _) hl (fun j hj hne => (hf j hj hne).1),
+          hsr, fun e => by simp at e, fun tys2 b2 e => by
           simp only [Option.some.injEq, Prod.mk.injEq] at e
           obtain ⟨rfl, rfl⟩ := e
-          exact ⟨o, rfl, by simpa using hbk⟩⟩)
+          exact ⟨o, c', rfl, show CapAtF H' H.length _ _ _ by simpa using hbk⟩⟩)
+
+/-- The plain-block statement. -/
+theorem strip_spec (C : Ctx) (hok : CtxOK C) (fn : MlS) (T : Nat) (hT5 : T = 5 ∨ T = 6)
+    (strip : Nat → EIdx → AM (Option (List EIdx × EIdx)))
+    (heq0 : ∀ h, strip 0 h = pure (some ([], h)))
+    (heqS : ∀ k h, strip (k + 1) h = if h.tag == UInt32.ofNat T then (do
+        match ← viewBind h with
+        | none => failDanglingE
+        | some (ty, b) => do
+          match ← strip k b with
+          | some p => pure (some (ty :: p.1, p.2))
+          | none => pure none) else pure none)
+    (hcode : C.code.lookup fn = some ([(pFu, .one), (pH, .one)], stripBody C fn T, .one)) :
+    ∀ k, k < 2 ^ 64 → ∀ (H : List (BitVec 64)) (s : AState) (h : EIdx),
+      SpecR (Pre (σ := σ) (ctxH C H) s [(pFu, BitVec.ofNat 64 k), (pH, Enc.idxW h)]) (stripBody C fn T) s
+        (strip k h) (PostSP (ctxH C H)) :=
+  fun k hk H s h => specR_mono (stripC_spec C hok fn T hT5 strip heq0 heqS hcode k hk H s h) (fun _ h => h)
+    (postSPC_postSP _)
 
 end
 

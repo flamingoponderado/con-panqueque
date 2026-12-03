@@ -1,5 +1,6 @@
 import ConPanqueque.T.Ind.NestFields
 import ConPanqueque.T.Ind.NestInst
+import ConPanqueque.T.Ex.BlkCat
 
 /-!
 # Nested positivity: a container frame's group (GENERAL.md §17 step 5)
@@ -800,7 +801,10 @@ theorem ngg_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
 
 end
 
-/-! ## Appending a block's words to another (fresh blocks) -/
+/-! ## Appending a block's words to another (fresh blocks)
+
+`appendBlock(a, b, j)`: `xs ++ ys.drop j`, one exact-size block filled by `blockCat` (`T/Ex/BlkCat.lean`), or
+`a` itself when nothing is appended. -/
 
 def catA := ofString "cat_a"
 def catB := ofString "cat_b"
@@ -817,15 +821,14 @@ def catLocals : List MlS := [catL, catX, catA2, catR]
 def catBody : ProgHOL 64 := prologue catLocals
   (.seq (.assign .local catL (.load .one (vv catB)))
   (.ite (.cmp .lower (vv catJ) (vv catL))
-    (.seq (.assign .local catX (.load .one (.op .add [.op .add [vv catB, .const 8], .shift .lsl (vv catJ) (.const 3)])))
-    (.seq (.call (some (some (.local, catA2), none)) ExPre.fAppend [vv catA, vv catX])
-    (.seq (.call (some (some (.local, catR), none)) fCat [vv catA2, vv catB, .op .add [vv catJ, .const 1]])
-      (.return (vv catR)))))
+    (.seq (.call (some (some (.local, catR), none)) ExPre.fBlkCat [vv catA, vv catB, vv catJ])
+      (.return (vv catR)))
     (.return (vv catA))))
 
 structure CatCodes (C : Ctx) : Prop where
   app : C.code.lookup ExPre.fAppend = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.appBody C, .one)
   self : C.code.lookup fCat = some (catParams.map (fun p => (p, ShapeHOL.one)), catBody, .one)
+  bc : C.code.lookup ExPre.fBlkCat = some (ExPre.bcParams.map (fun p => (p, ShapeHOL.one)), ExPre.bcBody C, .one)
 
 section
 variable {σ : Type}
@@ -857,7 +860,7 @@ theorem cat_spec (C : Ctx) (hok : CtxOK C) (hc : CatCodes C) (ys : List (BitVec 
     rw [List.drop_length, List.append_nil]
     exact specR_returnI _ (cellA C oa) (by simp +decide [sev, Env.get_cons, Env.get, catParams, ctxEnv])
       (fun t ht => ⟨H, oa, List.prefix_refl _, rfl, rfl, ha, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  | succ f ih =>
+  | succ f _ =>
     intro j xs oa H s hf hj ha hb
     have hjl : j < ys.length := by omega
     refine specR_prologue (fun a w s' st L ⟨H', o, h1, h2, h3, h4, hsr⟩ => ⟨H', o, h1, h2, h3, h4,
@@ -867,30 +870,22 @@ theorem cat_spec (C : Ctx) (hok : CtxOK C) (hc : CatCodes C) (ys : List (BitVec 
     have hlw := ConPanqueque.T.Decl.nd_lt_iff j ys.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, catParams, ctxEnv,
         Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hjl]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine UD.specR_heapLoadI' (C := ctxH C H) catX _ (ob + 1 + j) ys[j] (hb.2 j hjl) (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, catParams, ctxEnv]; show _ = cellA C (ob + 1 + j)
-          rw [← cellA_shl C (ob + 1) j (by omega), ← cellA_add8]; rfl) ?_
-    have heq : xs ++ ys.drop j = (xs ++ [ys[j]]) ++ ys.drop (j + 1) := by
-      rw [List.drop_eq_getElem_cons hjl]; simp
-    rw [heq]
-    refine specR_appendI hok hc.app H catA2 (vv catA) (vv catX) xs ys[j] oa ha (by decide)
-      (by simp +decide [sev, Env.get_cons, Env.get, catParams, ctxEnv]) (by simp [sev, Env.get_cons])
-      (fun H2 oa2 hp2 ha2 => ?_)
-    refine specR_congr (m' := (pure ((xs ++ [ys[j]]) ++ ys.drop (j + 1)) : AM (List (BitVec 64))) >>= fun r => pure r)
+    refine specR_congr (m' := (pure (xs ++ ys.drop j) : AM (List (BitVec 64))) >>= fun r => pure r)
       (by simp only [bind_pure]) ?_
-    refine specR_callNIH (C := ctxH C H2) catR fCat catParams [vv catA2, vv catB, .op .add [vv catJ, .const 1]] catBody
-      [cellA C oa2, cellA C ob, BitVec.ofNat 64 (j + 1)] (by decide) rfl (by decide) hc.self
-      ⟨by simp [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, catParams, ctxEnv] <;> rfl,
-        by simp +decide [sev, Env.get_cons, Env.get, catParams, ctxEnv]; exact e_succ j, trivial⟩
-      (fun r w s' st => ∃ H' o, H2 <+: H' ∧ s' = s ∧ w = cellA C o ∧ BlkAt H' o r ∧ SR (ctxH C H') s' st)
+    refine specR_callNIH (C := ctxH C H) catR ExPre.fBlkCat ExPre.bcParams [vv catA, vv catB, vv catJ]
+      (ExPre.bcBody C) [cellA C oa, cellA C ob, BitVec.ofNat 64 j] (by decide) rfl (by decide) hc.bc
+      ⟨by simp +decide [sev, Env.get_cons, Env.get, catParams, ctxEnv] <;> rfl,
+        by simp +decide [sev, Env.get_cons, Env.get, catParams, ctxEnv] <;> rfl,
+        by simp +decide [sev, Env.get_cons, Env.get, catParams, ctxEnv], trivial⟩
+      (ExPre.PostBC (ctxH C H) s)
       (fun r w s' H' => s' = s ∧ ∃ o, w = cellA C o ∧ BlkAt H' o r)
-      (fun r w s' st ⟨H', o, hp', hs', hw, hb', hsr⟩ => ⟨H', hp', ⟨hs', o, hw, hb'⟩, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu catParams _ rfl hlk)
-        (ih (j + 1) (xs ++ [ys[j]]) oa2 H2 s (by omega) (by omega) ha2 (blkAt_mono hb hp2)))
+      (fun r w s' st ⟨H', o, hp', hs', hw, _, hb', hsr⟩ => ⟨H', hp', ⟨hs', o, hw, hb'⟩, hsr⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ExPre.bcParams _ rfl hlk)
+        (ExPre.bc_spec C hok xs ys oa ob j H s hj hyl ha hb))
       (fun r w s1 H3 hp3 ⟨hs1, o3, hw3, hb3⟩ => ?_)
     subst hs1; subst hw3
     exact specR_returnI _ (cellA C o3) (by simp [sev, Env.get_cons])
-      (fun t ht => ⟨H3, o3, hp2.trans hp3, rfl, rfl, hb3, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      (fun t ht => ⟨H3, o3, hp3, rfl, rfl, hb3, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

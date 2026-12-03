@@ -301,7 +301,8 @@ def wsaCore (C : Ctx) : ProgHOL 64 :=
   (.ite (tagIs4E sV)
     (.seq (.call (some (some (.local, sHd), none)) fGetAppFn [.const (BitVec.ofNat 64 coreWalkFuel), vv sV])
     (.seq (.call (some (some (.local, sVa), none)) ExG.fGaa [.const (BitVec.ofNat 64 coreWalkFuel), vv sV])
-      wsaRest))
+    (.seq (.call (some (some (.local, sVa), none)) ExPre.fCapCopy [vv sVa])
+      wsaRest)))
     (.seq (.assign .local sHd (vv sV)) (allocP C sVa (.const 8) (.seq (.store (vv sVa) (.const 0)) wsaRest)))))))))
 
 def wsaBody (C : Ctx) : ProgHOL 64 := prologue wsaLocals (wsaCore C)
@@ -321,16 +322,17 @@ theorem wsa_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
     (hcaf : C.code.lookup fGetAppFn = some ([(pFu, .one), (pH, .one)], getAppFnBody, .one))
     (hcg : C.code.lookup ExG.fGaa = some ([(pFu, .one), (pH, .one)], ExG.gaaBody C, .one))
     (hcwap : C.code.lookup fWap = some (wapParams.map (fun p => (p, ShapeHOL.one)), wapBody C, .one))
+    (hcc : C.code.lookup ExPre.fCapCopy = some (ExPre.ccParams.map (fun p => (p, ShapeHOL.one)), ExPre.ccBody C, .one))
     (s : AState) (cheap : Bool) (d : Nat) (e : EIdx)
     (hWC : ∀ (H : List (BitVec 64)) s1, C.H <+: H → ∀ e', Callee (σ := σ) (ctxH C H) wcParams
       [BitVec.ofNat 64 n, boolW cheap, BitVec.ofNat 64 d, Enc.idxW e'] wcE s1
       ((knot mode C n).whnfCore cheap d e') (PostK (ctxH C H)))
-    (hWap : ∀ (H : List (BitVec 64)) s1 v hd (va args nodes : Array EIdx) ov oa on same, C.H <+: H →
-      BlkAt H ov (va.toList.map Enc.idxW) → BlkAt H oa (args.toList.map Enc.idxW) →
-      BlkAt H on (nodes.toList.map Enc.idxW) → nodes.size = args.size → va.size < 2 ^ 58 → args.size < 2 ^ 58 →
+    (hWap : ∀ (HL H : List (BitVec 64)) s1 v hd (va args nodes : Array EIdx) ov c oa on same, C.H <+: HL →
+      HL <+: H → ExPre.CapAt H HL.length ov (va.toList.map Enc.idxW) c → BlkAt HL oa (args.toList.map Enc.idxW) →
+      BlkAt HL on (nodes.toList.map Enc.idxW) → nodes.size = args.size → va.size < 2 ^ 58 → args.size < 2 ^ 58 →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (wapParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW v,
         Enc.idxW hd, cellA C ov, boolW same, cellA C oa, cellA C on, BitVec.ofNat 64 0, BitVec.ofNat 64 args.size]))
-        (wapBody C) s1 (whnfApp mode (knot mode C n) C.fe d v hd va same args nodes 0) (PostWS (ctxH C H))) :
+        (wapBody C) s1 (whnfApp mode (knot mode C n) C.fe d v hd va same args nodes 0) (PostWS (ctxH C HL))) :
     SpecR (σ := σ) (Pre C s (apParams.zip [BitVec.ofNat 64 n, boolW cheap, BitVec.ofNat 64 d, Enc.idxW e])) (wsaBody C)
       s (whnfCoreStepApp mode (knot mode C n) C.fe cheap d e) (PostWS C) := by
   refine specR_prologue (postWS_locals C) (wsa_none C _) ?_
@@ -399,26 +401,29 @@ theorem wsa_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       (fun a w s' st ⟨H3, o3, hp, hw, hb, hsr⟩ => ⟨H3, hp, ⟨o3, hw, hb⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pFu, pH] _ rfl hlk)
         (ExG.gaa_spec (ctxH C H2) (ctxOK_H hok _) hcg coreWalkFuel CV.coreWalkFuel_lt H2 v s2))
-      (fun va w s3 H3 hp3 ⟨o3, hw, hb3⟩ => ?_)
+      (fun va w s3 H3 hp3 ⟨o3x, hw, hb3x⟩ => ?_)
     subst hw
     refine specR_atEntry fun t1 ht1 => ?_
-    have hsv := blk_small0 (C := ctxH C H3) (ctxOK_H hok _) ht1.sr hb3
+    have hsv := blk_small0 (C := ctxH C H3) (ctxOK_H hok _) ht1.sr hb3x
     simp only [List.length_map] at hsv
     have hpa3 : H1 <+: H3 := hp2.trans hp3
+    refine ExPre.specR_callCC (C := ctxH C H3) (ctxOK_H hok _) hcc sVa (vv sVa) H3.length o3x _ (by decide)
+      (Nat.le_refl _) hb3x (by simp; rfl) (fun H4 o3 c3 hp4 _ hc3 => ?_)
     obtain ⟨hlo, hlv⟩ := blkAt_get0 (blkAt_mono hba hpa3)
     have hw0 : (ctxH C H3).H[pa]? = some (BitVec.ofNat 64 sp.2.1.size) := by
       show H3[pa]? = _; rw [List.getElem?_eq_getElem hlo, hlv]; simp
     unfold wsaRest
-    refine UD.specR_heapLoadI' (C := ctxH C H3) sN2 (vv sA) pa _ hw0 (by decide) (by simp; rfl) ?_
+    have hw0' : (ctxH C H4).H[pa]? = some (BitVec.ofNat 64 sp.2.1.size) := (ExPre.prefix_get?' hp4 hlo).trans hw0
+    refine UD.specR_heapLoadI' (C := ctxH C H4) sN2 (vv sA) pa _ hw0' (by decide) (by simp; rfl) ?_
     refine specR_mono (R := PostWS (ctxH C H3)) ?_ (fun _ h => h) (fun a w s' t ⟨H', hp', hw', hsr'⟩ =>
       ⟨H', hpall.trans (hp3.trans hp'), hw', hsr'⟩)
-    exact specR_callWS (D := ctxLocals ++ wsaLocals) sX fWap wapParams
+    exact specR_callWSA (C := ctxH C H4) (HL := H3) (D := ctxLocals ++ wsaLocals) sX fWap wapParams
       [vv kFu, vv kD, vv sV, vv sHd, vv sVa, vv sSm, vv sA, vv sNd, .const 0, vv sN2] (wapBody C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW v, Enc.idxW hd, cellA C o3, boolW (v == sp.1), cellA C pa,
         cellA C pn, BitVec.ofNat 64 0, BitVec.ofNat 64 sp.2.1.size] (by decide) rfl (by decide) hcwap
       ⟨by simp +decide [Env.get, apParams, ctxEnv], by simp +decide [Env.get, apParams, ctxEnv], by simp, by simp,
-        by simp, by simp, by simp, by simp, rfl, by simp, trivial⟩
-      (hWap H3 s3 v hd va.toArray sp.2.1 sp.2.2 o3 pa pn (v == sp.1) (hpall.trans hp3) (by simpa using hb3)
+        by simp; rfl, by simp, by simp, by simp, rfl, by simp, trivial⟩
+      (hWap H3 H4 s3 v hd va.toArray sp.2.1 sp.2.2 o3 c3 pa pn (v == sp.1) (hpall.trans hp3) hp4 (by simpa using hc3)
         (blkAt_mono hba hpa3) (blkAt_mono hbn hpa3) hsz.symm (by simpa using hsv) hsa)
   · rw [ite_eq_right (show ¬ (v.tag == ETag.app) = true from ht)]
     refine specR_ifI _ 0 (by rw [hT]; simp [ht, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -439,7 +444,8 @@ theorem wsa_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
         cellA C pn, BitVec.ofNat 64 0, BitVec.ofNat 64 sp.2.1.size] (by decide) rfl (by decide) hcwap
       ⟨by simp +decide [Env.get, apParams, ctxEnv], by simp +decide [Env.get, apParams, ctxEnv], by simp, by simp,
         by simp, by simp, by simp, by simp, rfl, by simp, trivial⟩
-      (hWap H3 s2 v v #[] sp.2.1 sp.2.2 o3 pa pn (v == sp.1) (hpall.trans hp3) (by simpa using hb3)
+      (hWap H3 H3 s2 v v #[] sp.2.1 sp.2.2 o3 0 pa pn (v == sp.1) (hpall.trans hp3) (List.prefix_refl _)
+        (by simpa using ExPre.capAt_of_blk hb3 (by simp) H3.length)
         (blkAt_mono hba hpa3) (blkAt_mono hbn hpa3) hsz.symm (by simp) hsa)
 
 end

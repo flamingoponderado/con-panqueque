@@ -77,7 +77,7 @@ structure ILCodesG (σ : Type) (C : Ctx) : Prop where
   cN : C.code.lookup fNestAny = some (naPs.map (fun p => (p, ShapeHOL.one)), prologue naL naCore, .one)
 
 theorem ILCodesG.toH {C : Ctx} (cc : ILCodesG σ C) (H : List (BitVec 64)) : ILCodesG σ (ctxH C H) :=
-  ⟨cc.il.toH H, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self⟩, cc.cN⟩
+  ⟨cc.il.toH H, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self, cc.cat.bc⟩, cc.cN⟩
 
 
 /-- After the type loop: the names fit, are distinct; the recursors; the record and the push. -/
@@ -636,6 +636,6 @@ def indLineP (C : Ctx) : ProgHOL 64 := indLinePG C
 theorem ILCodesG.toSt {C : Ctx} (cc : ILCodesG σ C) (St : EStore) : ILCodesG σ (ctxSt C St) :=
   ⟨⟨cc.il.nc, cc.il.sc, cc.il.ic, cc.il.cN, cc.il.cI, cc.il.cP, cc.il.cV, cc.il.rulesN, cc.il.ctorsN, cc.il.recsN,
     cc.il.typesN, cc.il.rulesAt, cc.il.ctorsAt, cc.il.recsAt, cc.il.typesAt, cc.il.declF, cc.il.typeF, cc.il.ctorF,
-    cc.il.recF, cc.il.ruleF⟩, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self⟩, cc.cN⟩
+    cc.il.recF, cc.il.ruleF⟩, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self, cc.cat.bc⟩, cc.cN⟩
 
 end ConPanqueque.Front

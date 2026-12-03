@@ -1,5 +1,6 @@
 import ConPanqueque.T.Ind.GenMotive
 import ConPanqueque.T.Ind.CloseLams
+import ConPanqueque.T.Ex.CapBlkF
 
 /-!
 # `classGenRule` for a constructor with ordinary fields (one class)
@@ -187,7 +188,7 @@ def pvgLocals : List MlS := gaaLocals ++ [pvgZ, pvgSz, pvgV]
 
 def pvgRec (C : Ctx) : ProgHOL 64 :=
   .seq (.call (some (some (.local, ExS.lY), none)) fPvg [.op .add [vv pvgI, .const 1], vv pvgR, vv pvgN, vv pvgPm])
-    (prependP C pvgV)
+    (ExPre.prependCPx C pvgV)
 
 def pvgBody (C : Ctx) : ProgHOL 64 := prologue pvgLocals
   (.ite (.cmp .lower (vv pvgI) (vv pvgR))
@@ -222,21 +223,21 @@ theorem postLs_locals {α : Type} (C : Ctx) : ∀ (a : α) w s' (st : PState σ)
 
 set_option maxHeartbeats 16000000 in
 /-- **The prefix variables** from `i` on: the parameters read, the slots' variables interned; a fresh block. -/
-theorem pvg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : PVGCodes C)
+theorem pvgC_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : PVGCodes C)
     (g : ClassGen) (hpl : g.nP ≤ g.params.length) (rP : Nat) (hrP : rP < 2 ^ 62) (hnP : g.nP < 2 ^ 62)
     (opm : Nat) (hpml : g.params.length < 2 ^ 56) (hpm : BlkAt C.H opm (g.params.map Enc.idxW)) :
     ∀ f i (H : List (BitVec 64)) (s : AState), rP - i = f → i ≤ rP → C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (pvgParams.zip [BitVec.ofNat 64 i, BitVec.ofNat 64 rP, BitVec.ofNat 64 g.nP,
           cellA C opm]))
         (pvgBody C) s (((List.range rP).drop i).mapM fun i =>
-          if i < g.nP then exprGetD g.params i else g.slotVar (i - g.nP)) (PostA (ctxH C H)) := by
+          if i < g.nP then exprGetD g.params i else g.slotVar (i - g.nP)) (ExPre.PostAF (ctxH C H)) := by
   intro f
   induction f with
   | zero =>
     intro i H s hf hi hp
     have hin : i = rP := by omega
     subst hin
-    refine specR_prologue (postA_locals _) (pvg_none _ _) ?_
+    refine specR_prologue (ExPre.postAF_locals _) (pvg_none _ _) ?_
     have hlw := nd_lt_iff i i (by omega) (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, pvgParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw])
       (fun h => absurd rfl h) (fun _ => ?_)
@@ -244,13 +245,14 @@ theorem pvg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_alloc1I (ctxOK_H hok H) lW (.const 0) 0 (by decide) (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
     have hg : ((H2 ++ ws).set H2.length (0 : BitVec 64))[H2.length]? = some 0 := List.getElem?_set_self (by simp [hws])
     have hpr' : H2 <+: (H2 ++ ws).set H2.length (0 : BitVec 64) := prefix_set (List.prefix_append _ _) (Nat.le_refl _) _
-    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨_, H2.length,
-      (hp2 : H <+: H2).trans hpr', rfl, ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩,
+    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨_, H2.length, 0,
+      (hp2 : H <+: H2).trans hpr', rfl, ExPre.capAtF_of_blk (xs := ([] : List EIdx).map Enc.idxW)
+        ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩ (by simp) _,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
     intro i H s hf hi hp
     have hin : i < rP := by omega
-    refine specR_prologue (postA_locals _) (pvg_none _ _) ?_
+    refine specR_prologue (ExPre.postAF_locals _) (pvg_none _ _) ?_
     have hlw := nd_lt_iff i rP (by omega) (by omega)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, pvgParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin])
       (fun _ => ?_) (fun h => absurd h (by decide))
@@ -262,23 +264,24 @@ theorem pvg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         SpecR (σ := σ) (Inv (ctxH C H) s1 Γ M (ctxLocals ++ pvgLocals)) (pvgRec C) s1
           ((((List.range rP).drop (i + 1)).mapM fun i =>
             if i < g.nP then exprGetD g.params i else g.slotVar (i - g.nP)) >>= fun bs => pure (b :: bs))
-          (PostA (ctxH C H)) := by
+          (ExPre.PostAF (ctxH C H)) := by
       intro b s1 Γ M gI gR gN gP gV gz
       refine specR_callNIH (C := ctxH C H) ExS.lY fPvg pvgParams [.op .add [vv pvgI, .const 1], vv pvgR, vv pvgN, vv pvgPm]
         (pvgBody C) [BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rP, BitVec.ofNat 64 g.nP, cellA C opm] (by decide) rfl
         (by decide) hc.self
         ⟨by simp [sev, sev_vv, gI]; exact word_add1_eq i, by simp [sev, gR], by simp [sev, gN], by simp [sev, gP], trivial⟩
-        (PostA (ctxH C H)) (fun rs w _ H' => ∃ o, w = cellA C o ∧ BlkAt H' o (rs.map Enc.idxW))
-        (fun rs w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
+        (ExPre.PostAF (ctxH C H)) (fun rs w _ H' => ∃ o c, w = cellA C o ∧ ExPre.CapAtF H' H.length o (rs.map Enc.idxW) c)
+        (fun rs w s' st ⟨H', o, c, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, c, hw, hr⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pvgParams _ rfl hlk)
           (ih (i + 1) H s1 (by omega) (by omega) hp))
-        (fun rs w s3 H3 hp3 ⟨oy, hw, hry⟩ => ?_)
+        (fun rs w s3 H3 hp3 ⟨oy, c, hw, hry⟩ => ?_)
       subst hw
       have hp3' : H <+: H3 := hp3
-      refine ExPre.prepend_spec C hok (H := H3) pvgV (Enc.idxW b) oy (rs.map Enc.idxW) (by decide)
-        (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, gV]) hry (by decide)
-        (by simp +decide [Env.get_cons, gz]) (by decide) (fun H' o t hp' hb hsr => ?_)
-      exact ⟨H', o, hp3'.trans hp', rfl, by simpa using hb, hsr⟩
+      refine ExPre.prependCx_spec C hok (H := H3) pvgV H.length oy c (rs.map Enc.idxW) (Enc.idxW b) (by decide)
+        (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons, gV]) hry hp3'.length_le
+        (by simp +decide [Env.get_cons, gz]) (fun H' o c' t hl hf hb hsr => ?_)
+      exact ⟨H', o, c', ExPre.prefix_frame hp3' (Nat.le_refl _) hl (fun j hj hne => (hf j hj hne).1), rfl,
+        show ExPre.CapAtF H' H.length _ _ _ by simpa using hb, hsr⟩
     by_cases hlt : i < g.nP
     · have hlw2 := nd_lt_iff i g.nP (by omega) (by omega)
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get, pvgParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw2.mpr hlt])
@@ -308,6 +311,18 @@ theorem pvg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         (by simp +decide [Env.get_cons, Env.get, pvgParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, pvgParams, ctxEnv])
         (by simp +decide [Env.get_cons, Env.get, pvgParams, ctxEnv]) (by simp +decide [Env.get_cons])
         (by simp +decide [Env.get_cons, Env.get, pvgParams, ctxEnv])
+
+/-- The plain-block statement. -/
+theorem pvg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : PVGCodes C)
+    (g : ClassGen) (hpl : g.nP ≤ g.params.length) (rP : Nat) (hrP : rP < 2 ^ 62) (hnP : g.nP < 2 ^ 62)
+    (opm : Nat) (hpml : g.params.length < 2 ^ 56) (hpm : BlkAt C.H opm (g.params.map Enc.idxW)) :
+    ∀ f i (H : List (BitVec 64)) (s : AState), rP - i = f → i ≤ rP → C.H <+: H →
+      SpecR (σ := σ) (Pre (ctxH C H) s (pvgParams.zip [BitVec.ofNat 64 i, BitVec.ofNat 64 rP, BitVec.ofNat 64 g.nP,
+          cellA C opm]))
+        (pvgBody C) s (((List.range rP).drop i).mapM fun i =>
+          if i < g.nP then exprGetD g.params i else g.slotVar (i - g.nP)) (PostA (ctxH C H)) :=
+  fun f i H s h1 h2 h3 => specR_mono (pvgC_spec ra C hok hc g hpl rP hrP hnP opm hpml hpm f i H s h1 h2 h3)
+    (fun _ h => h) (ExPre.postAF_postA _)
 
 end
 

@@ -2,6 +2,7 @@ import ConPanqueque.T.Ind.ClassCtor
 import ConPanqueque.T.Ind.CloseTele
 import ConPanqueque.T.Ind.CheckPos
 import ConPanqueque.T.Ind.MotiveSlot
+import ConPanqueque.T.Ex.CapBlkF
 
 /-!
 # The generator's pieces: `targetPiDomsWith`
@@ -40,7 +41,7 @@ def tpwBody (C : Ctx) : ProgHOL 64 := prologue tpwLocals
       (.seq (.assign .local tpwX (.load .one (.op .add [vv tpwA, .op .add [.panop .mul [vv tpwI, .const 8], .const 8]])))
       (.seq (.call (some (some (.local, tpwB), none)) fInst1F [.const (BitVec.ofNat 64 coreWalkFuel), vv tpwB, vv tpwX, .const 0])
       (.seq (.call (some (some (.local, ExS.lY), none)) fTpw [vv tpwA, .op .add [vv tpwI, .const 1], vv tpwN, vv tpwB])
-        (prependP C tpwD)))))))))
+        (ExPre.prependCPx C tpwD)))))))))
       hang)
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
@@ -64,20 +65,29 @@ theorem postSL_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapE
     PostSL C a w s' st → PostSL C a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨ds, H', ob, h0, h1, h2, h3, h4⟩ => ⟨ds, H', ob, h0, h1, h2, h3, sr_of_eq h4 rfl rfl rfl rfl⟩
 
+/-- `PostSL` with a front-capacity block owned past the entry image. -/
+def PostSLC (C : Ctx) (o : Option (List EIdx)) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ ds H' ob c, o = some ds ∧ C.H <+: H' ∧ w = cellA C ob ∧ ExPre.CapAtF H' C.H.length ob (ds.map Enc.idxW) c ∧
+    SR (ctxH C H') s' st
+
+theorem postSLC_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
+    PostSLC C a w s' st → PostSLC C a w s' { st with locals := L } :=
+  fun _ _ _ _ _ ⟨ds, H', ob, c, h0, h1, h2, h3, h4⟩ => ⟨ds, H', ob, c, h0, h1, h2, h3, sr_of_eq h4 rfl rfl rfl rfl⟩
+
 set_option maxHeartbeats 16000000 in
 /-- **`targetPiDomsWith`** from position `i` (a non-`∀` hangs). -/
-theorem tpw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : TPWCodes C)
+theorem tpw_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : TPWCodes C)
     (args : List EIdx) (pa : Nat) (H0 : List (BitVec 64)) (hp0 : C.H <+: H0) (hA : BlkAt H0 pa (args.map Enc.idxW)) :
     ∀ f i (H : List (BitVec 64)) (s : AState) (e : EIdx), args.length - i = f → i ≤ args.length → H0 <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (tpwParams.zip [cellA C pa, BitVec.ofNat 64 i, BitVec.ofNat 64 args.length,
-        Enc.idxW e])) (tpwBody C) s (targetPiDomsWith (args.drop i) e) (PostSL (ctxH C H)) := by
+        Enc.idxW e])) (tpwBody C) s (targetPiDomsWith (args.drop i) e) (PostSLC (ctxH C H)) := by
   intro f
   induction f with
   | zero =>
     intro i H s e hf hi hp
     have hin : i = args.length := by omega
     subst hin
-    refine specR_prologue (postSL_locals _) (tpw_none _ _) ?_
+    refine specR_prologue (postSLC_locals _) (tpw_none _ _) ?_
     have hal := blkAt_len_le (blkAt_mono hA hp)
     simp only [List.length_map] at hal
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
@@ -90,14 +100,15 @@ theorem tpw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_alloc1I (ctxOK_H hok H) lW (.const 0) 0 (by decide) (fun _ => rfl) (fun H2 ws hp2 hws => ?_)
     have hg : ((H2 ++ ws).set H2.length (0 : BitVec 64))[H2.length]? = some 0 := List.getElem?_set_self (by simp [hws])
     have hpr' : H2 <+: (H2 ++ ws).set H2.length (0 : BitVec 64) := prefix_set (List.prefix_append _ _) (Nat.le_refl _) _
-    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨[], _, H2.length, rfl,
-      (hp2 : H <+: H2).trans hpr', rfl, ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩,
+    exact specR_returnI _ (cellA C H2.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨[], _, H2.length, 0, rfl,
+      (hp2 : H <+: H2).trans hpr', rfl,
+      ExPre.capAtF_of_blk (xs := ([] : List EIdx).map Enc.idxW) ⟨by simpa using hg, fun i hi => absurd hi (by simp)⟩ (by simp) _,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ f ih =>
     intro i H s e hf hi hp
     have hin : i < args.length := by omega
     have hpC : C.H <+: H := hp0.trans hp
-    refine specR_prologue (postSL_locals _) (tpw_none _ _) ?_
+    refine specR_prologue (postSLC_locals _) (tpw_none _ _) ?_
     refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
     have hHN' : H.length ≤ C.HN := hHN
     have hlay := hok.heapLay
@@ -148,18 +159,29 @@ theorem tpw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       ⟨by simp +decide [sev, Env.get_cons, Env.get, tpwParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, tpwParams, ctxEnv]; exact word_add1_eq i,
         by simp +decide [sev, Env.get_cons, Env.get, tpwParams, ctxEnv], by simp +decide [sev, Env.get_cons], trivial⟩
-      (PostSL (ctxH C H)) (fun o w _ H' => ∃ ds ob, o = some ds ∧ w = cellA C ob ∧ BlkAt H' ob (ds.map Enc.idxW))
-      (fun o w s' st ⟨ds, H', ob, h0, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨ds, ob, h0, hw, hb⟩, hsr⟩)
+      (PostSLC (ctxH C H)) (fun o w _ H' => ∃ ds ob c, o = some ds ∧ w = cellA C ob ∧
+        ExPre.CapAtF H' H.length ob (ds.map Enc.idxW) c)
+      (fun o w s' st ⟨ds, H', ob, c, h0, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨ds, ob, c, h0, hw, hb⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu tpwParams _ rfl hlk)
         (ih (i + 1) H s1 e1 (by omega) (by omega) hp))
-      (fun o w s2 H2 hp2 ⟨ds, oy, ho, hw, hb⟩ => ?_)
+      (fun o w s2 H2 hp2 ⟨ds, oy, cy, ho, hw, hb⟩ => ?_)
     subst ho hw
     have hp2' : H <+: H2 := hp2
     simp only
-    refine ExPre.prepend_spec C hok (H := H2) tpwD (Enc.idxW ty) oy (ds.map Enc.idxW) (by decide)
-      (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hb (by decide)
-      (by simp +decide [Env.get_cons, Env.get, tpwParams, ctxEnv]) (by decide) (fun H' o t hp' hb' hsr => ?_)
-    exact ⟨ty :: ds, H', o, rfl, hp2'.trans hp', rfl, by simpa using hb', hsr⟩
+    refine ExPre.prependCx_spec C hok (H := H2) tpwD H.length oy cy (ds.map Enc.idxW) (Enc.idxW ty) (by decide)
+      (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons]) hb hp2'.length_le
+      (by simp +decide [Env.get_cons, Env.get, tpwParams, ctxEnv]) (fun H' o c' t hl hf hb' hsr => ?_)
+    exact ⟨ty :: ds, H', o, c', rfl, ExPre.prefix_frame hp2' (Nat.le_refl _) hl (fun j hj hne => (hf j hj hne).1), rfl,
+      show ExPre.CapAtF H' H.length _ _ _ by simpa using hb', hsr⟩
+
+/-- The plain-block statement. -/
+theorem tpw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : TPWCodes C)
+    (args : List EIdx) (pa : Nat) (H0 : List (BitVec 64)) (hp0 : C.H <+: H0) (hA : BlkAt H0 pa (args.map Enc.idxW)) :
+    ∀ f i (H : List (BitVec 64)) (s : AState) (e : EIdx), args.length - i = f → i ≤ args.length → H0 <+: H →
+      SpecR (σ := σ) (Pre (ctxH C H) s (tpwParams.zip [cellA C pa, BitVec.ofNat 64 i, BitVec.ofNat 64 args.length,
+        Enc.idxW e])) (tpwBody C) s (targetPiDomsWith (args.drop i) e) (PostSL (ctxH C H)) :=
+  fun f i H s e h1 h2 h3 => specR_mono (tpw_specC ra C hok hc args pa H0 hp0 hA f i H s e h1 h2 h3) (fun _ h => h)
+    (fun _ _ _ _ ⟨ds, H', ob, _, h0, h1, h2, h3, h4⟩ => ⟨ds, H', ob, h0, h1, h2, h3.1, h4⟩)
 
 end
 

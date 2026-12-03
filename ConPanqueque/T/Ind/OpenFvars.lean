@@ -117,7 +117,7 @@ theorem of_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       acc.size < 2 ^ 58)
     (fun o w s' st ⟨hr, H', hp', hs', h1, h2⟩ => ⟨H', hp', ⟨hr, h1, h2⟩, hs'⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu opParams _ rfl hlk)
-      (op_spec ra C hok hc n [] e i H1.length B s (hp.trans (hp1'.trans hpB)) hb0 (by simp; omega) hi)))
+      (op_spec ra C hok hc n [] e i H1.length B s (hp.trans (hp1'.trans hpB)) hb0 (by simp; omega) hi (by simp))))
     (fun o w s1 H2 hp2 ⟨hr1, hn2, hs2⟩ => ?_)
   have hp2' : B <+: H2 := hp2
   have hpH2 : H <+: H2 := hp1'.trans (hpB.trans hp2')

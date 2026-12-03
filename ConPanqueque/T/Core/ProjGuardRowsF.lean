@@ -1306,7 +1306,7 @@ theorem gw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (fun r w s' st ⟨H', hp', hsr, h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu opParams _ rfl hlk)
       (op_spec ra C hok hc.op tbl.numParams [] ct 0 oe H2 s1 (hp1.trans hp2) (by simpa using hbe) (by simp; omega)
-        (by omega)))
+        (by omega) (by simp)))
     (fun r w s2 H3 hp3 ⟨h1, h2⟩ => ?_)
   rcases r with _ | ⟨fvs, acc, r⟩
   · have hw0 := h1 rfl; subst hw0

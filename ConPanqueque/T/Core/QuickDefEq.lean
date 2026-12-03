@@ -581,7 +581,7 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dbParams _ rfl hlk)
         (db_spec ra mode n C hok hc.db hI hD false bindersFuel d [] oe ty1 b1 ty2 b2 H1 s hp1 (by simpa using hbe)
-          (by unfold bindersFuel; omega)))
+          (by unfold bindersFuel; omega) (by simp)))
       (fun ok w s2 H2 hp2 hw => ?_)
     subst hw
     exact specR_returnI _ (LLeq.obW (some ok)) (by simp [sev, obW_some])
@@ -641,7 +641,7 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dbParams _ rfl hlk)
         (db_spec ra mode n C hok hc.db hI hD true bindersFuel d [] oe ty1 b1 ty2 b2 H1 s hp1 (by simpa using hbe)
-          (by unfold bindersFuel; omega)))
+          (by unfold bindersFuel; omega) (by simp)))
       (fun ok w s2 H2 hp2 hw => ?_)
     subst hw
     exact specR_returnI _ (LLeq.obW (some ok)) (by simp [sev, obW_some])

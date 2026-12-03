@@ -1,4 +1,5 @@
 import ConPanqueque.T.Core.DefeqOffset
+import ConPanqueque.T.Ex.PushCap
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -11,6 +12,7 @@ the verified mode their full-grade types (the λ check). The mode is static (the
 -/
 
 namespace ConPanqueque.T.WC
+open ConPanqueque.T.ExPre (CapAt capAt_mono capAt_of_blk prefix_frame)
 
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.Big
 open ConPanqueque.V.Enc
@@ -1366,7 +1368,7 @@ def diBody (v : Bool) : ProgHOL 64 := prologue diLocals
 def dbParams : List MlS := [kFu, kD, dbL, dbF, dbV, dbT1, dbB1, dbT2, dbB2]
 def dbLocals : List MlS := [dbVl, dbD2, dbD1, dbQ, dbFv, dbV2, dbP, dbU1, dbC1, dbU2, dbC2, dbD3, dbVl2, dbX1, dbX2, dbR]
 def dbInner : ProgHOL 64 := (.seq (.assign .local dbVl2 (.load .one (vv dbV2))) (.seq (.call (some (some (.local, dbX1), none)) ExQ.fIrr [(vv dbV2), (.const 0), (vv dbVl2), (.const (BitVec.ofNat 64 coreWalkFuel)), (vv dbB1), (.const 0)]) (.seq (.call (some (some (.local, dbX2), none)) ExQ.fIrr [(vv dbV2), (.const 0), (vv dbVl2), (.const (BitVec.ofNat 64 coreWalkFuel)), (vv dbB2), (.const 0)]) (.seq (.call (some (some (.local, dbR), none)) fDi [(vv kFu), (vv kD), (vv dbL), (vv dbX1), (vv dbX2)]) (.return (vv dbR))))))
-def dbCont : ProgHOL 64 := (.seq (.call (some (some (.local, dbFv), none)) fInternFVar [(vv dbD2), (vv kD)]) (.seq (.call (some (some (.local, dbV2), none)) ExPre.fAppend [(vv dbV), (vv dbFv)]) (.ite (.cmp .equal (vv dbF) (.const 0)) dbInner (.seq (.call (some (some (.local, dbP), none)) fBPr [(vv dbL), (vv dbB1), (vv dbB2)]) (.ite (.cmp .equal (vv dbP) (.const 0)) dbInner (.seq (.assign .local dbU1 (.load .one (.op .add [(vv dbP), (.const 8)]))) (.seq (.assign .local dbC1 (.load .one (.op .add [(vv dbP), (.const 16)]))) (.seq (.assign .local dbU2 (.load .one (.op .add [(vv dbP), (.const 24)]))) (.seq (.assign .local dbC2 (.load .one (.op .add [(vv dbP), (.const 32)]))) (.seq (.assign .local dbD3 (.op .add [(vv kD), (.const 1)])) (.seq (.call (some (some (.local, dbR), none)) fDb [(vv kFu), (vv dbD3), (vv dbL), (.op .sub [(vv dbF), (.const 1)]), (vv dbV2), (vv dbU1), (vv dbC1), (vv dbU2), (vv dbC2)]) (.return (vv dbR)))))))))))))
+def dbCont : ProgHOL 64 := (.seq (.call (some (some (.local, dbFv), none)) fInternFVar [(vv dbD2), (vv kD)]) (.seq (.call (some (some (.local, dbV2), none)) ExPre.fPushC [(vv dbV), (vv dbFv)]) (.ite (.cmp .equal (vv dbF) (.const 0)) dbInner (.seq (.call (some (some (.local, dbP), none)) fBPr [(vv dbL), (vv dbB1), (vv dbB2)]) (.ite (.cmp .equal (vv dbP) (.const 0)) dbInner (.seq (.assign .local dbU1 (.load .one (.op .add [(vv dbP), (.const 8)]))) (.seq (.assign .local dbC1 (.load .one (.op .add [(vv dbP), (.const 16)]))) (.seq (.assign .local dbU2 (.load .one (.op .add [(vv dbP), (.const 24)]))) (.seq (.assign .local dbC2 (.load .one (.op .add [(vv dbP), (.const 32)]))) (.seq (.assign .local dbD3 (.op .add [(vv kD), (.const 1)])) (.seq (.call (some (some (.local, dbR), none)) fDb [(vv kFu), (vv dbD3), (vv dbL), (.op .sub [(vv dbF), (.const 1)]), (vv dbV2), (vv dbU1), (vv dbC1), (vv dbU2), (vv dbC2)]) (.return (vv dbR)))))))))))))
 def dbBody : ProgHOL 64 := prologue dbLocals (.seq (.assign .local dbVl (.load .one (vv dbV))) (.seq (.call (some (some (.local, dbD2), none)) ExQ.fIrr [(vv dbV), (.const 0), (vv dbVl), (.const (BitVec.ofNat 64 coreWalkFuel)), (vv dbT2), (.const 0)]) (.ite (.cmp .equal (vv dbT1) (vv dbT2)) dbCont (.seq (.call (some (some (.local, dbD1), none)) ExQ.fIrr [(vv dbV), (.const 0), (vv dbVl), (.const (BitVec.ofNat 64 coreWalkFuel)), (vv dbT1), (.const 0)]) (.seq (.call (some (some (.local, dbQ), none)) fD [(vv kFu), (vv kD), (vv dbD1), (vv dbD2)]) (.ite (.cmp .equal (vv dbQ) (.const 0)) (.return (.const 0)) dbCont))))))
 
 section
@@ -1443,11 +1445,12 @@ structure DbCodes (C : Ctx) (v : Bool) : Prop where
   q : ExQ.CodesQ C
   fv : C.code.lookup fInternFVar = some ([(lEty, .one), (lIw, .one)], fvarBody, .one)
   app : C.code.lookup ExPre.fAppend = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.appBody C, .one)
+  pc : C.code.lookup ExPre.fPushC = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.pcBody C, .one)
   bp : C.code.lookup fBPr = some (ExBP.bpParams.map (fun p => (p, ShapeHOL.one)), ExBP.bpBody C, .one)
   di : C.code.lookup fDi = some (diParams.map (fun p => (p, ShapeHOL.one)), diBody v, .one)
   self : C.code.lookup fDb = some (dbParams.map (fun p => (p, ShapeHOL.one)), dbBody, .one)
 
-theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
+theorem db_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
     (hok : CtxOK C) (hc : DbCodes C mode.verifiedChecks)
     (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
@@ -1456,15 +1459,17 @@ theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW a, Enc.idxW b] (dE C) s1 ((knot mode C n).defeq d' a b)
       (PostB (ctxH C H)))
     (lam : Bool) :
-    ∀ fuel (d : Nat) (fvs : List EIdx) (ofv : Nat) (ty1 b1 ty2 b2 : EIdx) (H : List (BitVec 64)) (s : AState),
-      C.H <+: H → BlkAt H ofv (fvs.map Enc.idxW) → d + fuel + 1 < 2 ^ 63 →
+    ∀ fuel (d : Nat) (fvs : List EIdx) (ofv c : Nat) (ty1 b1 ty2 b2 : EIdx) (HL H : List (BitVec 64)) (s : AState),
+      C.H <+: HL → HL <+: H → CapAt H HL.length ofv (fvs.map Enc.idxW) c → d + fuel + 1 < 2 ^ 63 →
       SpecR (σ := σ) (Pre (ctxH C H) s (dbParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, boolW lam,
         BitVec.ofNat 64 fuel, cellA C ofv, Enc.idxW ty1, Enc.idxW b1, Enc.idxW ty2, Enc.idxW b2])) dbBody s
-        (defeqBinders mode (knot mode C n) lam fuel d fvs.toArray ty1 b1 ty2 b2) (PostB (ctxH C H)) := by
+        (defeqBinders mode (knot mode C n) lam fuel d fvs.toArray ty1 b1 ty2 b2) (PostB (ctxH C HL)) := by
   intro fuel
   induction fuel with
   | zero =>
-    intro d fvs ofv ty1 b1 ty2 b2 H s hp hbv hdf
+    intro d fvs ofv c ty1 b1 ty2 b2 HL H s hCL hLH hcap hdf
+    have hp : C.H <+: H := hCL.trans hLH
+    have hbv := hcap.1
     refine specR_prologue (postB_locals _) (Knot.params_none C dbLocals dbParams _ (by decide) (by decide)) ?_
     rw [defeqBinders]
     refine specR_atEntry fun t0 ht0 => ?_
@@ -1487,25 +1492,27 @@ theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         Γ.get kD = some (BitVec.ofNat 64 d) → Γ.get dbL = some (boolW lam) → Γ.get dbF = some (BitVec.ofNat 64 0) →
         Γ.get dbB1 = some (Enc.idxW b1) → Γ.get dbB2 = some (Enc.idxW b2) →
         SpecR (σ := σ) (Inv (ctxH C H') s' Γ [] (ctxLocals ++ dbLocals)) dbCont s'
-          (internFVarE d dom2 >>= fun fv => (instantiateRevRange coreWalkFuel b1 (fvs.toArray.push fv) 0 (fvs.toArray.push fv).size 0 >>= fun x1 => instantiateRevRange coreWalkFuel b2 (fvs.toArray.push fv) 0 (fvs.toArray.push fv).size 0 >>= fun x2 => defeqBindersInner mode (knot mode C n) lam d x1 x2)) (PostB (ctxH C H)) := by
+          (internFVarE d dom2 >>= fun fv => (instantiateRevRange coreWalkFuel b1 (fvs.toArray.push fv) 0 (fvs.toArray.push fv).size 0 >>= fun x1 => instantiateRevRange coreWalkFuel b2 (fvs.toArray.push fv) 0 (fvs.toArray.push fv).size 0 >>= fun x2 => defeqBindersInner mode (knot mode C n) lam d x1 x2)) (PostB (ctxH C HL)) := by
       intro H' s' Γ hpH hD2 hV hFu hDv hL hF hB1 hB2
       unfold dbCont
       refine ILP.specR_internFVarI (C := ctxH C H') ra (ctxOK_H hok H') hc.fv dbFv (vv dbD2) (vv kD) dom2 d (by omega)
         (by decide) (by simp [hD2]) (by simp [hDv]) (fun fv s2 => ?_)
-      refine ExPre.specR_callApp (C := ctxH C H') (ctxOK_H hok H') hc.app dbV2 (vv dbV) (vv dbFv) ofv
-        (fvs.map Enc.idxW) (Enc.idxW fv) (by decide) (blkAt_mono hbv hpH) (by simp [hV]; rfl) (by simp)
-        (fun H2 o2 hp2 hb2 => ?_)
-      have hb2' : BlkAt H2 o2 ((fvs ++ [fv]).map Enc.idxW) := by simpa using hb2
+      refine ExPre.specR_callPC (C := ctxH C H') (ctxOK_H hok H') hc.pc dbV2 (vv dbV) (vv dbFv) HL.length ofv c
+        (fvs.map Enc.idxW) (Enc.idxW fv) (by decide) (hLH.trans hpH).length_le (capAt_mono hcap hpH) (by simp [hV]; rfl)
+        (by simp) (fun H2 o2 c2 hl2 hf2 _ hb2 => ?_)
+      have hb2' : CapAt H2 HL.length o2 ((fvs ++ [fv]).map Enc.idxW) c2 := by simpa using hb2
+      have hL2 : HL <+: H2 := prefix_frame (hLH.trans hpH) (Nat.le_refl _) hl2
+        (fun j hj hne => Nat.le_trans (hf2 j hj hne).1 (hf2 j hj hne).2.1)
       have hinner : ∀ (H3 : List (BitVec 64)) (sI : AState) (Γ3 : Env), H2 <+: H3 →
           Γ3.get dbV2 = some (cellA C o2) → Γ3.get kFu = some (BitVec.ofNat 64 n) → Γ3.get kD = some (BitVec.ofNat 64 d) →
           Γ3.get dbL = some (boolW lam) → Γ3.get dbB1 = some (Enc.idxW b1) → Γ3.get dbB2 = some (Enc.idxW b2) →
           SpecR (σ := σ) (Inv (ctxH C H3) sI Γ3 [] (ctxLocals ++ dbLocals)) dbInner sI
             (instantiateRevRange coreWalkFuel b1 (fvs ++ [fv]).toArray 0 (fvs ++ [fv]).toArray.size 0 >>= fun x1 =>
               instantiateRevRange coreWalkFuel b2 (fvs ++ [fv]).toArray 0 (fvs ++ [fv]).toArray.size 0 >>= fun x2 =>
-              defeqBindersInner mode (knot mode C n) lam d x1 x2) (PostB (ctxH C H)) := by
+              defeqBindersInner mode (knot mode C n) lam d x1 x2) (PostB (ctxH C HL)) := by
         intro H3 sI Γ3 hp3 hV2 hFu3 hD3 hL3 hB13 hB23
         unfold dbInner
-        have hb3 := blkAt_mono hb2' hp3
+        have hb3 := blkAt_mono hb2'.1 hp3
         refine specR_atEntry fun t3 ht3 => ?_
         have hsm3 := blk_small0 (C := ctxH C H3) (ctxOK_H hok _) ht3.sr hb3
         simp only [List.length_map] at hsm3
@@ -1535,13 +1542,13 @@ theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           (PostB (ctxH C H3)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu diParams _ rfl hlk)
             (di_spec mode n (ctxH C H3) hc.ci hc.d
-              (fun H' s1 d' e' hp' hd' => hI H' s1 d' e' ((hp.trans (hpH.trans (hp2.trans hp3))).trans hp') hd')
-              (fun H' s1 d' a b hp' hd' => hD H' s1 d' a b ((hp.trans (hpH.trans (hp2.trans hp3))).trans hp') hd')
+              (fun H' s1 d' e' hp' hd' => hI H' s1 d' e' ((hCL.trans (hL2.trans hp3)).trans hp') hd')
+              (fun H' s1 d' a b hp' hd' => hD H' s1 d' a b ((hCL.trans (hL2.trans hp3)).trans hp') hd')
               s4 d (by omega) lam x1 x2))
           (fun r w s5 H5 hp5 hw => ?_)
         subst hw
         exact specR_returnI _ (boolW r) (by simp)
-          (fun t ht => ⟨H5, hpH.trans (hp2.trans (hp3.trans hp5)), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+          (fun t ht => ⟨H5, hL2.trans (hp3.trans hp5), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       refine specR_ifI _ 1 (by simp [sev, hF, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
         (fun h => absurd h (by decide))
       rw [show fvs.toArray.push fv = (fvs ++ [fv]).toArray by simp]
@@ -1580,13 +1587,15 @@ theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         (fun h => absurd h (by decide))
       simp only [Bool.not_false, ↓reduceIte]
       exact specR_returnI _ (boolW false) (by simp [boolW]; rfl)
-        (fun t ht => ⟨H3, hp3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+        (fun t ht => ⟨H3, hLH.trans hp3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => ?_)
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     exact hcont H3 s3 _ hp3 (by simp) (by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
   | succ fuel ih =>
-    intro d fvs ofv ty1 b1 ty2 b2 H s hp hbv hdf
+    intro d fvs ofv c ty1 b1 ty2 b2 HL H s hCL hLH hcap hdf
+    have hp : C.H <+: H := hCL.trans hLH
+    have hbv := hcap.1
     refine specR_prologue (postB_locals _) (Knot.params_none C dbLocals dbParams _ (by decide) (by decide)) ?_
     rw [defeqBinders]
     refine specR_atEntry fun t0 ht0 => ?_
@@ -1614,25 +1623,27 @@ theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
               defeqBinders mode (knot mode C n) lam fuel (d + 1) (fvs.toArray.push fv) ty1' body1' ty2' body2'
             | none => instantiateRevRange coreWalkFuel b1 (fvs.toArray.push fv) 0 (fvs.toArray.push fv).size 0 >>= fun x1 =>
               instantiateRevRange coreWalkFuel b2 (fvs.toArray.push fv) 0 (fvs.toArray.push fv).size 0 >>= fun x2 =>
-              defeqBindersInner mode (knot mode C n) lam d x1 x2)) (PostB (ctxH C H)) := by
+              defeqBindersInner mode (knot mode C n) lam d x1 x2)) (PostB (ctxH C HL)) := by
       intro H' s' Γ hpH hD2 hV hFu hDv hL hF hB1 hB2
       unfold dbCont
       refine ILP.specR_internFVarI (C := ctxH C H') ra (ctxOK_H hok H') hc.fv dbFv (vv dbD2) (vv kD) dom2 d (by omega)
         (by decide) (by simp [hD2]) (by simp [hDv]) (fun fv s2 => ?_)
-      refine ExPre.specR_callApp (C := ctxH C H') (ctxOK_H hok H') hc.app dbV2 (vv dbV) (vv dbFv) ofv
-        (fvs.map Enc.idxW) (Enc.idxW fv) (by decide) (blkAt_mono hbv hpH) (by simp [hV]; rfl) (by simp)
-        (fun H2 o2 hp2 hb2 => ?_)
-      have hb2' : BlkAt H2 o2 ((fvs ++ [fv]).map Enc.idxW) := by simpa using hb2
+      refine ExPre.specR_callPC (C := ctxH C H') (ctxOK_H hok H') hc.pc dbV2 (vv dbV) (vv dbFv) HL.length ofv c
+        (fvs.map Enc.idxW) (Enc.idxW fv) (by decide) (hLH.trans hpH).length_le (capAt_mono hcap hpH) (by simp [hV]; rfl)
+        (by simp) (fun H2 o2 c2 hl2 hf2 _ hb2 => ?_)
+      have hb2' : CapAt H2 HL.length o2 ((fvs ++ [fv]).map Enc.idxW) c2 := by simpa using hb2
+      have hL2 : HL <+: H2 := prefix_frame (hLH.trans hpH) (Nat.le_refl _) hl2
+        (fun j hj hne => Nat.le_trans (hf2 j hj hne).1 (hf2 j hj hne).2.1)
       have hinner : ∀ (H3 : List (BitVec 64)) (sI : AState) (Γ3 : Env), H2 <+: H3 →
           Γ3.get dbV2 = some (cellA C o2) → Γ3.get kFu = some (BitVec.ofNat 64 n) → Γ3.get kD = some (BitVec.ofNat 64 d) →
           Γ3.get dbL = some (boolW lam) → Γ3.get dbB1 = some (Enc.idxW b1) → Γ3.get dbB2 = some (Enc.idxW b2) →
           SpecR (σ := σ) (Inv (ctxH C H3) sI Γ3 [] (ctxLocals ++ dbLocals)) dbInner sI
             (instantiateRevRange coreWalkFuel b1 (fvs ++ [fv]).toArray 0 (fvs ++ [fv]).toArray.size 0 >>= fun x1 =>
               instantiateRevRange coreWalkFuel b2 (fvs ++ [fv]).toArray 0 (fvs ++ [fv]).toArray.size 0 >>= fun x2 =>
-              defeqBindersInner mode (knot mode C n) lam d x1 x2) (PostB (ctxH C H)) := by
+              defeqBindersInner mode (knot mode C n) lam d x1 x2) (PostB (ctxH C HL)) := by
         intro H3 sI Γ3 hp3 hV2 hFu3 hD3 hL3 hB13 hB23
         unfold dbInner
-        have hb3 := blkAt_mono hb2' hp3
+        have hb3 := blkAt_mono hb2'.1 hp3
         refine specR_atEntry fun t3 ht3 => ?_
         have hsm3 := blk_small0 (C := ctxH C H3) (ctxOK_H hok _) ht3.sr hb3
         simp only [List.length_map] at hsm3
@@ -1662,13 +1673,13 @@ theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           (PostB (ctxH C H3)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu diParams _ rfl hlk)
             (di_spec mode n (ctxH C H3) hc.ci hc.d
-              (fun H' s1 d' e' hp' hd' => hI H' s1 d' e' ((hp.trans (hpH.trans (hp2.trans hp3))).trans hp') hd')
-              (fun H' s1 d' a b hp' hd' => hD H' s1 d' a b ((hp.trans (hpH.trans (hp2.trans hp3))).trans hp') hd')
+              (fun H' s1 d' e' hp' hd' => hI H' s1 d' e' ((hCL.trans (hL2.trans hp3)).trans hp') hd')
+              (fun H' s1 d' a b hp' hd' => hD H' s1 d' a b ((hCL.trans (hL2.trans hp3)).trans hp') hd')
               s4 d (by omega) lam x1 x2))
           (fun r w s5 H5 hp5 hw => ?_)
         subst hw
         exact specR_returnI _ (boolW r) (by simp)
-          (fun t ht => ⟨H5, hpH.trans (hp2.trans (hp3.trans hp5)), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+          (fun t ht => ⟨H5, hL2.trans (hp3.trans hp5), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       have hne0 := ofNat_succ_ne fuel (by omega)
       refine specR_ifI _ 0 (by simp [sev, hF, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne0)
         (fun h => absurd rfl h) (fun _ => ?_)
@@ -1717,20 +1728,21 @@ theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       rw [show fvs.toArray.push fv = (fvs ++ [fv]).toArray by simp]
       refine specR_congr (m' := defeqBinders mode (knot mode C n) lam fuel (d + 1) (fvs ++ [fv]).toArray ty1' body1'
         ty2' body2' >>= fun r => pure r) (by simp) ?_
-      refine specR_callNIH (C := ctxH C H3) dbR fDb dbParams
+      refine specR_callNIA (C := ctxH C H3) dbR fDb dbParams
         [vv kFu, vv dbD3, vv dbL, .op .sub [vv dbF, .const 1], vv dbV2, vv dbU1, vv dbC1, vv dbU2, vv dbC2] dbBody
         [BitVec.ofNat 64 n, BitVec.ofNat 64 (d + 1), boolW lam, BitVec.ofNat 64 fuel, cellA C o2, Enc.idxW ty1',
           Enc.idxW body1', Enc.idxW ty2', Enc.idxW body2'] (by decide) rfl (by decide) hc.self
         ⟨by simp [hFu], by simp, by simp [hL], by simp [sev, hF]; exact Ex.ofNat_succ_sub_one _, by simp <;> rfl,
           by simp, by simp, by simp, by simp, trivial⟩
-        (PostB (ctxH C H3)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+        (PostB (ctxH C HL)) (fun b w _ H' => HL <+: H' ∧ w = boolW b)
+        (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', ⟨hp', hw⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dbParams _ rfl hlk)
-          (ih (d + 1) (fvs ++ [fv]) o2 ty1' body1' ty2' body2' H3 s3 (hp.trans (hpH.trans (hp2.trans hp3)))
-            (blkAt_mono hb2' hp3) (by omega)))
-        (fun r w s5 H5 hp5 hw => ?_)
+          (ih (d + 1) (fvs ++ [fv]) o2 c2 ty1' body1' ty2' body2' HL H3 s3 hCL (hL2.trans hp3)
+            (capAt_mono hb2' hp3) (by omega)))
+        (fun r w s5 H5 ⟨hp5, hw⟩ => ?_)
       subst hw
       exact specR_returnI _ (boolW r) (by simp)
-        (fun t ht => ⟨H5, hpH.trans (hp2.trans (hp3.trans hp5)), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+        (fun t ht => ⟨H5, hp5, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     unfold defeqDomain
     simp only [instantiateListFast, List.size_toArray, bind_assoc]
     by_cases hty : ty1 = ty2
@@ -1764,11 +1776,31 @@ theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         (fun h => absurd h (by decide))
       simp only [Bool.not_false, ↓reduceIte]
       exact specR_returnI _ (boolW false) (by simp [boolW]; rfl)
-        (fun t ht => ⟨H3, hp3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+        (fun t ht => ⟨H3, hLH.trans hp3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => ?_)
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     exact hcont H3 s3 _ hp3 (by simp) (by simp +decide [Env.get, dbParams, ctxEnv] <;> rfl) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv]) (by simp +decide [Env.get, dbParams, ctxEnv])
+
+
+/-- `db_specC` from a fresh accumulator of length `≤ 1`. -/
+theorem db_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
+    (hok : CtxOK C) (hc : DbCodes C mode.verifiedChecks)
+    (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
+      [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
+      (PostK (ctxH C H)))
+    (hD : ∀ (H : List (BitVec 64)) s1 d' a b, C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) dParams
+      [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW a, Enc.idxW b] (dE C) s1 ((knot mode C n).defeq d' a b)
+      (PostB (ctxH C H)))
+    (lam : Bool) :
+    ∀ fuel (d : Nat) (fvs : List EIdx) (ofv : Nat) (ty1 b1 ty2 b2 : EIdx) (H : List (BitVec 64)) (s : AState),
+      C.H <+: H → BlkAt H ofv (fvs.map Enc.idxW) → d + fuel + 1 < 2 ^ 63 → fvs.length ≤ 1 →
+      SpecR (σ := σ) (Pre (ctxH C H) s (dbParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, boolW lam,
+        BitVec.ofNat 64 fuel, cellA C ofv, Enc.idxW ty1, Enc.idxW b1, Enc.idxW ty2, Enc.idxW b2])) dbBody s
+        (defeqBinders mode (knot mode C n) lam fuel d fvs.toArray ty1 b1 ty2 b2) (PostB (ctxH C H)) :=
+  fun fuel d fvs ofv ty1 b1 ty2 b2 H s hp hbv hdf h1 =>
+    db_specC ra mode n C hok hc hI hD lam fuel d fvs ofv _ ty1 b1 ty2 b2 H H s hp (List.prefix_refl _)
+      (capAt_of_blk hbv (by simpa using h1) H.length) hdf
 
 end
 
