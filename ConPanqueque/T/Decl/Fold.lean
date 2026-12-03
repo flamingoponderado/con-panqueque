@@ -1,5 +1,6 @@
 import ConPanqueque.T.Decl.Step
 import ConPanqueque.T.Decl.PinDec3
+import ConPanqueque.T.HeapMark
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -8,8 +9,13 @@ open ConRon.Arena ConRon.Bridge
 # The fold over the records: `checkDeclsPureGo`
 
 The records are a block of pointers in the value heap; each is checked by `checkDeclStep` in the context the
-previous one left, which keeps every code fact (`ctx_tr`), the records' encodings (the heap only grows, the floor
-stays), and the fold's invariants.
+previous one left, which keeps every code fact (`ctx_tr`), the records' encodings (they lie below the heap mark,
+the floor stays), and the fold's invariants.
+
+The value heap is reclaimed per record: the fold reads the heap top before the step (`fo_m`, `specR_markI`) and
+puts it back after (`specR_resetI`). Everything that outlives a record is outside the value heap (the stores, the
+memos and caches, the environment heap and its tables), or below the mark (the records, the pin sets), so the
+step's allocations are all garbage once it returns.
 -/
 
 namespace ConPanqueque.T.Decl
@@ -74,16 +80,20 @@ def foQ := ofString "fo_q"
 def foR := ofString "fo_r"
 def fFold := ofString "checkDeclsGo"
 def foS := ofString "fo_s"
+/-- The heap mark: the heap top before the record's step, put back after it. -/
+def foM := ofString "fo_m"
 def foParams : List MlS := [foP, foI, foN, foS]
-def foLocals : List MlS := [foQ, foR]
+def foLocals : List MlS := [foQ, foR, foM]
 
-/-- Check records `i …` of the pointer block at `foP`. -/
+/-- Check records `i …` of the pointer block at `foP`; the value heap is reset after each record. -/
 def foldBody : ProgHOL 64 := prologue foLocals
   (.ite (.cmp .lower (vv foI) (vv foN))
     (.seq (.assign .local foQ (.load .one (.op .add [vv foP, .op .add [.panop .mul [vv foI, .const 8], .const 8]])))
+    (.seq (.assign .local foM (.var .global gHt))
     (.seq (.call (some (some (.local, foR), none)) fStep [vv foQ, vv foS])
+    (.seq (.assign .global gHt (vv foM))
     (.seq (.call (some (some (.local, foR), none)) fFold [vv foP, .op .add [vv foI, .const 1], vv foN, vv foS])
-      (.return (vv foR)))))
+      (.return (vv foR)))))))
     (.return (.const 0)))
 
 /-- Every function the fold calls. -/
@@ -187,25 +197,37 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
     refine UD.specR_heapLoadI' (C := C) foQ _ (ob + 1 + i) _ hw (by decide)
       (by simp +decide [sev, Env.get, foParams, ctxEnv]; exact cellA_idx C ob i) ?_
     rw [List.drop_eq_getElem_cons hil, List.map_cons, checkDeclsPureGo]
-    refine specR_callNC (C := C) (D := ctxLocals ++ foLocals) foR fStep [stQ, stS] [vv foQ, vv foS] (stepBody C)
+    -- the heap mark: the step runs in the context whose image is the whole current heap `H0`
+    refine specR_markI foM (by decide) (fun H0 hp0 => ?_)
+    let C0 := ctxNewT C C.fe C.EH C.envM C.tblM H0
+    have hok0 : CtxOK C0 := ctxOK_H hok H0
+    have hc0 : FoldCodes mode C0 := foldCodes_new hc C.fe C.EH C.envM C.tblM H0
+    have hfr0 : ConPanqueque.Front.FrontOK C0 := by ctx_tr hfr
+    have hS0 : wS = 0 ∨ SetsRep C0.HB C0.H wS pins := hS.imp id (setsRep_mono hp0 pins wS)
+    have hrec0 : ∀ j (hj : j < rs.length), i ≤ j → RecOK C0 rs[j].1 rs[j].2 :=
+      fun j hj hij => recOK_new (hrec j hj hij) hp0
+    refine specR_callNC (C := C0) (D := ctxLocals ++ foLocals) foR fStep [stQ, stS] [vv foQ, vv foS] (stepBody C0)
       [cellA C rs[i].1, wS]
-      (by decide) rfl (by decide) hc.step ?_
-      (fun a w s' st => checkDeclStep mode pins C.fe rs[i].2 s = .ok (a, s') ∧ PostStep C a w s' st)
+      (by decide) rfl (by decide) hc0.step ?_
+      (fun a w s' st => checkDeclStep mode pins C.fe rs[i].2 s = .ok (a, s') ∧ PostStep C0 a w s' st)
       (fun a w s' C' => checkDeclStep mode pins C.fe rs[i].2 s = .ok (a, s') ∧
-        ∃ EH envM tblM H, C' = ctxNewT C a EH envM tblM H ∧ C.H <+: H ∧ CtxOK C' ∧ TblGate a ∧
+        ∃ EH envM tblM H, C' = ctxNewT C0 a EH envM tblM H ∧ H0 <+: H ∧ CtxOK C' ∧ TblGate a ∧
         FlagsOK a ∧ LitsPinned a C.pins)
       (fun a w s' st ⟨hstr, EH, envM, tblM, H, hpE, hpH, hokN, hsr, hgt, hfl, hlp⟩ =>
-        ⟨ctxNewT C a EH envM tblM H, ⟨hstr, EH, envM, tblM, H, rfl, hpH, hokN, hgt, hfl, hlp⟩, hsr⟩)
+        ⟨ctxNewT C0 a EH envM tblM H, ⟨hstr, EH, envM, tblM, H, rfl, hpH, hokN, hgt, hfl, hlp⟩, hsr⟩)
       (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu [stQ, stS] _ rfl hlk)
-        (step_spec mode pins C hok hc.dc hc.dk ra hs hpl hg hF hL hc.kd hc.kt hc.ko hc.ka (eqvS_of hok hc.lc) hc.ic hc.kq hc.qc
-          hfr hc.rp hA (eqvA_of hc.lc)
-          (hLE_of hok hc.lc) rs[i].1 rs[i].2
-          (hrec i hil (le_refl _)) s hmode env hseq ⟨di, hdi⟩ wS hS)))
+        (step_spec mode pins C0 hok0 hc0.dc hc0.dk ra hs hpl hg hF hL hc0.kd hc0.kt hc0.ko hc0.ka (eqvS_of hok0 hc0.lc)
+          hc0.ic hc0.kq hc0.qc hfr0 hc0.rp hA (eqvA_of hc0.lc)
+          (hLE_of hok0 hc0.lc) rs[i].1 rs[i].2
+          (hrec0 i hil (le_refl _)) s hmode env hseq ⟨di, hdi⟩ wS hS0)))
       (fun a w s1 C1 ⟨hstr, EH, envM, tblM, H1, eC, hpH, hokN, hgt, hfl, hlp⟩ => ?_)
     · exact ⟨by simp +decide [Env.get], by simp +decide [Env.get, foParams, ctxEnv], trivial⟩
     subst eC
+    -- the heap reset: back to the mark, the step's allocations freed
+    refine specR_resetI foM H0 hpH (by simp +decide [Env.get]; rfl) ?_
+    have hokN0 : CtxOK (ctxNewT C0 a EH envM tblM H0) := ctxOK_H hokN H0
     have hinv1 : ∃ (env : ConLeche.Env) (pinsP : List ConLeche.NatOpPinSet),
-        ConPanqueque.Bridge.SeqOK env (ctxNewT C a EH envM tblM H1).fe s1 ∧ PinsDenote s1.store pins pinsP ∧
+        ConPanqueque.Bridge.SeqOK env (ctxNewT C0 a EH envM tblM H0).fe s1 ∧ PinsDenote s1.store pins pinsP ∧
         ∀ j (hj : j < rs.length), i + 1 ≤ j →
           (∃ d, Frontend.denoteDecl s1.store rs[j].2 = some d) ∧ ConPanqueque.Bridge.IsChecked s1.store.ns rs[j].2 := by
       subst hmode
@@ -215,15 +237,16 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
       obtain ⟨⟨dj, hdj'⟩, hvj⟩ := hdj j hj (by omega)
       exact ⟨⟨dj, Frontend.denoteDecl_ext hout.ext hdj'⟩, ConPanqueque.Bridge.isChecked_ext hout.ext hvj⟩
     refine specR_bindPure ?_
-    refine specR_callNC (C := ctxNewT C a EH envM tblM H1) (D := ctxLocals ++ foLocals) foR fFold foParams
+    refine specR_callNC (C := ctxNewT C0 a EH envM tblM H0) (D := ctxLocals ++ foLocals) foR fFold foParams
       [vv foP, .op .add [vv foI, .const 1], vv foN, vv foS] foldBody
       [cellA C ob, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rs.length, wS] (by decide) rfl (by decide) hc.fold ?_ PostFold
       (fun _ _ _ _ => True) (fun a w s' st ⟨C', h⟩ => ⟨C', trivial, h⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu foParams _ rfl hlk)
-        (ih (i + 1) (ctxNewT C a EH envM tblM H1) s1 hokN (foldCodes_new hc a EH envM tblM H1) (by ctx_tr hfr)
-          (hS.imp id (setsRep_mono hpH pins wS)) hA hs hpl
+        (ih (i + 1) (ctxNewT C0 a EH envM tblM H0) s1 hokN0 (foldCodes_new hc0 a EH envM tblM H0) (by ctx_tr hfr)
+          hS0 hA hs hpl
           hgt hfl hlp
-          (blkAt_mono hb hpH) (fun j hj hij => recOK_new (hrec j hj (by omega)) hpH) (by omega) (by omega) hinv1))
+          (blkAt_mono hb hp0) (fun j hj hij => recOK_new (hrec0 j hj (by omega)) (List.prefix_refl _)) (by omega) (by omega)
+          hinv1))
       (fun _ w s2 C2 _ => ?_)
     · exact ⟨by simp +decide [Env.get, foParams, ctxEnv], by simp +decide [sev, Env.get, foParams, ctxEnv]; exact word_add1_eq i,
         by simp +decide [Env.get, foParams, ctxEnv], by simp +decide [Env.get, foParams, ctxEnv], trivial⟩

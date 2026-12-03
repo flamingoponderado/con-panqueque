@@ -1761,3 +1761,85 @@ forward:
 **Results** (`dbg_checker`, d26 → d27, run back to back): see the table in the round report.
 Fixtures (d27, `pipe27.sh`): identical to d26 fixture by fixture once die numbers are mapped to function names
 (`lit/cmpdie.py`): 318/329 expected accepts, the 19 explained unexpected accepts.
+
+## Value heap reclaimed per declaration (round 5, 2026-12-03)
+
+**What lives where.** The program's memory has separate regions, fixed by the layout and kept apart by `CtxOK`
+(`heapOut`, `heapMemo`, `heapEnv`, `kbHeap`, `mdescHeap`, …):
+
+- the arena stores (names, levels, level lists, expressions, literals with their limbs and strings): `SRep` at the
+  layout `C.L`;
+- the memos, the mirrored caches and the mode memos (eager tower), and the environment's two tables `envM`/`tblM`:
+  each a `MemoAtG` region at `C.mG r`/`C.mg r`, keyed and valued by handle words (never value-heap addresses);
+- the environment heap (`EHeapAt` at `C.EB`): stored constants, rules, projection tables, the pin block;
+- the value heap (`HeapAt` at `C.HB`): the frontend's tables, registry, input buffer and declaration records
+  (`FrontSt`), the pin sets (`SetsRep`), and every temporary of the checker (spines, argument blocks, hashed-memo
+  layers, `[r, memo]` pairs, capacity blocks, …).
+
+`SR C s t` mentions the value heap only through `heap : HeapEx t C.HB C.HN C.H`: "the heap holds *some* extension
+of the image `C.H`". No memo, cache or store fact refers to a value-heap cell (hashed memos are per walk; their
+layers are temporaries of one call).
+
+**What must survive a declaration.** The fold `checkDeclsGo` (`T/Decl/Fold.lean`) carries across records only `SR`
+at the step's new context `ctxNewT C a EH envM tblM H` plus invariants stated at the fold's entry image: the
+record block (`BlkAt C.H ob …`), the records (`RecOK C …`), and the pin sets (`SetsRep C.HB C.H wS pins`). All of
+these lie in the image the fold started from. `CtxOK` does not mention `H` at all. So the cells a step allocates
+are dead once the step returns.
+
+**The invariant that makes truncation sound.** `HeapAt t HB HN H₀` only needs the top to be `HB + 8|H₀|` and the
+cells below `|H₀|` to hold `H₀`; every other cell only has to hold *some* word (`HeapAt.words`), which is what lets
+a later allocation adopt them. So if `H₀ <+: C.H`, then setting `Ght := HB + 8|H₀|` gives `SR (ctxH C H₀) s t'`
+(`specR_resetI`, `T/HeapMark.lean`): the other `SR` fields frame over a change of the one global `gHt`.
+`specR_markI` is the matching read: `x := Ght` runs its continuation in the context whose image is the whole
+current heap `H₀` (taken from `HeapEx`), with `x = HB + 8|H₀|`.
+
+**Where the reset goes.** In `foldBody`, around the step:
+
+    fo_q := record i;  fo_m := Ght;  fo_r := checkDeclStep(fo_q, fo_s);  Ght := fo_m;  checkDeclsGo(…, i + 1, …)
+
+`fold_spec`'s step case: `specR_markI` gives `H₀` (`C.H <+: H₀`); the step runs at
+`C0 = ctxNewT C C.fe C.EH C.envM C.tblM H₀` (every hypothesis moves by `ctxOK_H`, `foldCodes_new`, `recOK_new`,
+`setsRep_mono`); its `PostStep` gives `H₀ <+: H1`; `specR_resetI` puts the image back to `H₀`; the recursive call
+runs at `ctxNewT C0 a EH envM tblM H₀`. No other lemma changed; `fold_spec`'s statement is unchanged, so neither
+`foldCall_spec` nor `main_spec3`/`main_pipeline_prelude` moved.
+
+**Granularity.** One reset per record, so peak value-heap use is (frontend tables + records + pin sets + the
+hoist/override passes' allocations) + the largest single record's temporaries. The parse and the passes still
+allocate append-only, but in proportion to the input, not to checking time. A record that is itself huge (`ctors`,
+`fields`, `spine`) is unchanged: its temporaries are freed only when it ends.
+
+**Not done / possible next steps.** (1) Reset inside a record (e.g. per constructor of an inductive group, or per
+top-level `whnf`/`infer` call of the definition check): needs the step's internal contexts to expose a mark the
+same way, and no temporary of the outer computation above the mark — harder, since the inductive-group code keeps
+blocks across those calls. (2) The hoist pass (`hoistP`) and the override pass allocate per record too; they could
+reset the same way if their per-record results are written into the registry slots (they are: `hoistP_spec`
+rewrites only the registry and cells above the heap) — but the rewritten records live above the mark, so a reset
+there would need them copied below it first, or the reset limited to the walk's memo.
+
+**Results** (`dbg_checker`; d27 = before, d28 = with the reset. The table's d28 column was taken with d27's
+`checker.pnk` patched by hand in `checkDeclsGo`; the emitted d28 function is byte-identical to that patch, and the
+pipeline's d28 binary gives the same memory: Init 7.79 GB, many 10⁶ 1.11 GB, chain 10⁶ 2.96 GB. Times are noisy:
+the machine had a load of about 11 from other jobs, and the d28 binary took 172 s on Init in one run):
+
+| input | d27 | d28 |
+|---|---|---|
+| Init export | 140.6 s / 16.22 GB | 123.4 s / 7.79 GB |
+| many 10⁵ / 10⁶ | 1.97 s / 272 MB, 18.5 s / 1.83 GB | 1.90 s / 202 MB, 18.7 s / 1.11 GB |
+| chain 10⁵ / 10⁶ | 3.05 s / 1.07 GB, 23.2 s / 3.20 GB | 3.36 s / 1.05 GB, 23.2 s / 2.96 GB |
+| spine 10⁶ | 10.6 s / 2.15 GB | 10.0 s / 1.98 GB |
+| fields 32000 | 2.64 s / 1.36 GB | 2.69 s / 1.34 GB |
+| ctors 2000 | 44.6 s / 5.47 GB | 53.5 s / 5.47 GB (one record: no change; time noise, a build ran alongside) |
+
+Allocation profile (`prof2`, heap top at exit): Init 8299 MB → **18.8 MB** (total allocation still 8.3 GB, now
+reused); chain 10⁶ 404 MB → 167 MB; many 10⁶ 839 MB → 137 MB (what is left is the records, the frontend's
+tables and the passes, all proportional to the input).
+
+**What the remaining memory is.** On Init the value heap is now negligible; the other ~7.8 GB of RSS is the arena
+stores, the memo/cache regions and the environment heap. On chain 10⁶ the value heap is 167 MB of 2.96 GB: about
+2 KB per declaration is persistent outside the value heap (the arena's expressions and names, the environment heap
+and its tables, the persistent caches `constTy`/`constVal`/`ruleBody`). Whether that is proportional to the
+*input* (as con-ron's environment is) or carries per-declaration scratch that is never released (the arena's
+scratch tier, the per-declaration caches) is the next thing to measure for mathlib.
+
+Fixtures (d28, `pipe28.sh`): identical to d27 fixture by fixture (`cmpdie.py d27 d28`: 612 runs, 0 diffs; 318/329
+expected accepts, the 19 explained unexpected accepts). No die site moved, because the reset adds no `hang`.
