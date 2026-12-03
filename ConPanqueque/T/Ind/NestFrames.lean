@@ -2,6 +2,7 @@ import ConPanqueque.T.Ind.RFFrame
 import ConPanqueque.T.Ind.NestCtors
 import ConPanqueque.T.Ind.K53Tkb
 import ConPanqueque.T.Ex.BinderPair
+import ConPanqueque.T.Ex.RevList
 
 /-!
 # Nested positivity through container frames: the procedures
@@ -698,7 +699,7 @@ def ncgTail (C : Ctx) : ProgHOL 64 :=
 /-- After the fuel: the fields walked, the telescope closed, U4, then the tail. -/
 def ncgAfter (C : Ctx) : ProgHOL 64 :=
   .ite (.cmp .notLower (vv ncgFu2) (.const (BitVec.ofNat 64 (2 ^ 58)))) hang
-  (alloc1 C ncgK0 (.const 0) (alloc1 C ncgN0 (.const 0)
+  (.seq (.assign .local ncgK0 (.const 0)) (.seq (.assign .local ncgN0 (.const 0))
   (.seq (.call (some (some (.local, ncgR3), none)) fNfg
       ([vv ncgFu2, vv ncgHi, vv ncgNF, .const 0, vv ncgCr, vv ncgK0, vv ncgN0, vv ncgPg, vv ncgNs] ++
         cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt))
@@ -736,7 +737,10 @@ def ncgBody (C : Ctx) : ProgHOL 64 := prologue ncgLocals
 
 /-- **`nestFields`** under the frames, threading the state. -/
 def nfgBody (C : Ctx) : ProgHOL 64 := prologue (gaaLocals ++ nfgLocals)
-  (.ite (.cmp .equal (vv nfgNF) (.const 0)) (alloc4 C nfgR (vv nfgKs) (vv nfgNds) (vv nfgCur) (vv nfgNs) (.return (vv nfgR)))
+  (.ite (.cmp .equal (vv nfgNF) (.const 0))
+    (.seq (.call (some (some (.local, nfgKs2), none)) ExRL.fRvb [vv nfgKs])
+    (.seq (.call (some (some (.local, nfgNds2), none)) ExRL.fRvb [vv nfgNds])
+      (alloc4 C nfgR (vv nfgKs2) (vv nfgNds2) (vv nfgCur) (vv nfgNs) (.return (vv nfgR)))))
   (.ite (tagIsE nfgCur 6)
     (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv nfgCur)) (.seq eViewP
     (.seq (.assign .local nfgA (.load .one (vv lRp)))
@@ -750,8 +754,8 @@ def nfgBody (C : Ctx) : ProgHOL 64 := prologue (gaaLocals ++ nfgLocals)
     (.seq (.call (some (some (.local, nfgF), none)) fInternFVar [vv nfgA, vv nfgDj])
     (.seq (.call (some (some (.local, nfgB2), none)) ExI.fInst1F
         [.const (BitVec.ofNat 64 coreWalkFuel), vv nfgB, vv nfgF, .const 0])
-    (.seq (.call (some (some (.local, nfgKs2), none)) ExPre.fAppend [vv nfgKs, vv nfgK])
-    (.seq (.call (some (some (.local, nfgNds2), none)) ExPre.fAppend [vv nfgNds, vv nfgNd])
+    (alloc2 C nfgKs2 (vv nfgK) (vv nfgKs)
+    (alloc2 C nfgNds2 (vv nfgNd) (vv nfgNds)
     (.seq (.call (some (some (.local, nfgR), none)) fNfg
         ([vv nfgFu, vv nfgBase, .op .sub [vv nfgNF, .const 1], .op .add [vv nfgJ, .const 1], vv nfgB2, vv nfgKs2,
           vv nfgNds2, vv nfgPg, vv nfgNs2] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt))
@@ -790,6 +794,7 @@ structure NFRCodes (C : Ctx) : Prop where
   hla : C.code.lookup fHoleAt = some (hlaParams.map (fun p => (p, ShapeHOL.one)), hlaBody, .one)
   mfi : C.code.lookup fMemFindIdx = some (mfiParams.map (fun p => (p, ShapeHOL.one)), mfiBody, .one)
   app : C.code.lookup ExPre.fAppend = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.appBody C, .one)
+  rvb : C.code.lookup ExRL.fRvb = some (ExRL.rvbParams.map (fun p => (p, ShapeHOL.one)), ExRL.rvbBody C, .one)
   -- the container
   ntc : NTCCodes C
   tkb : C.code.lookup fTkb = some (tkbParams.map (fun p => (p, ShapeHOL.one)), tkbBody C, .one)

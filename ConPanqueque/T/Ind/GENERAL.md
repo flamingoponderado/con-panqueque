@@ -1658,3 +1658,54 @@ the inline-copy recursions not yet converted (`minorIhs`, `minorsFrom`, `motPosF
 `constNames`, `targetMajorNfs`). Each is one of the two patterns above. They were found with an allocation profile
 (per-function call and heap-byte counters, and `appendWord`/`pushCapWord` bytes by caller, instrumented into
 `checker.pnk`; the instrumenter is not in the repo).
+
+### Round 3 (2026-12-03): hashed memos, a mixed key for the bvar/fvar memos, cons-list accumulators
+
+**Hashed memos (`T/Core/HMemo.lean`).** The memo-list walks took `O(n²)` steps per large term (`memoLookup`:
+2·10⁹ calls at `telescope` 32000, 7·10⁹ at `ctors` 1000). A *hashed memo* is a stack of layers in the value
+heap, newest first; a layer at `o` is `[cnt, m, older, b₀ … b_m]`, bucket `i` heading a memo list (`MNodes`) of
+the keys whose `hmHash` (multiply/xor-fold of the two key words) masked by `m` is `i`. `hmemoLookup` probes one
+bucket per layer, newest first (reusing `memoLookup` on the chain); `hmemoInsert` prepends a node to its bucket
+of the newest layer and writes the bucket head and the count in place; at `2(m+1)` keys it pushes a fresh
+zeroed layer of `2m+2` buckets (old layers are kept: memory stays linear, `4` words a key plus at most `2` words
+of buckets; time `O(log n)` layers per miss). Representation `HM L C H p f` (`f` the lookup function): every
+layer at or above `L`, older layers below it, its chains' nodes above its block, so the in-place writes change
+no other part of the structure and no cell below `L` (`PostHI`: `|H| ≤ |H'|`, agreement below `L`).
+The walks' recursion specs are now relative to their top-level context `C` (`C.H <+: H'`, the self-call by
+`specR_callNIA`) instead of the image at each call; the memo footprint lies above `C.H`. Converted:
+`constsResolveFGo` + `allLevelParamsDefinedGo` (`CrRep`), `mentionsAnyGo` (`MxRep`, `mx_specH` restates the
+old shape at an image `H` for `RuleCheck`, `BlockIsRec`, `HoistMent`), `wscopedBGo` (`WsHRep`, `ws_specH` for
+`FabScope`), `hasLooseBVarInGo` (`WsHRep`). Not converted (still memo lists): `leavesSubGo`, `fvarLeavesGo`
+(they also thread an accumulator list of nodes allocated during the walk, which would need its own frame facts).
+
+**The `telescope` cliff.** The `EIdx → Nat` memos (`bvarBC`, `fvarBC`; only their memos) now key on
+`mixW (idxW h)` (`T/Store.lean`: `encNM`; multiply by an odd constant then fold the high half down, a bijection,
+`mixW_inj` in `T/MemoN.lean`); `bvarBoundGo`/`fvarRangeGo` store `mixE (vv pH)` in the key buffer. The generic
+`hashW` and every other table are unchanged, so the common tables keep their locality.
+
+**`nestFieldsF`' accumulators (`T/Ex/RevList.lean`).** `ks`, `nds` are cons lists of `[x, next]` nodes
+(`ExRL.RL`, newest first; two words a field, no old cell written); at `nF = 0` `revBlk` (count, one exact
+allocation, fill from the end; it hangs above `2^58` entries) turns each into the block of its reversal, so
+`PostNFG` is unchanged. `NFGSpec` takes the lists (`ks.length ≤ j`); `nestCtorsF` passes `0, 0`.
+
+**Still superlinear in memory:** `structProjBodiesGo`'s `vs` (`appendWord` per field; a capacity push would
+write a block owned by a caller while the callee's result block is also owned: two owned objects per level),
+and the other input-growing `appendWord` callers / inline-copy recursions listed above.
+
+**Results** (`dbg_checker`, d25 → d26; d25 numbers from the round-2 table, Init measured back to back):
+
+| shape | d25 | d26 |
+|---|---|---|
+| spine 10⁵ | 6.8 s / 482 MB | 1.1 s / 486 MB |
+| spine 10⁶ | timeout 900 s at 1.9 GB | 9.7 s / 2.1 GB |
+| telescope 3.2·10⁴ | 2.7 s / 369 MB | 0.52 s / 374 MB |
+| telescope 10⁵ | timeout | 1.8 s / 1.2 GB |
+| fanout 32000 | 2.2 s / 680 MB | 1.2 s / 688 MB |
+| ctors 1000 | 18.7 s / 2.1 GB | 8.8 s / 2.2 GB |
+| ctors 2000 | 93 s / 4.9 GB | 38 s / 5.5 GB |
+| fields 4000 / 8000 / 16000 | 0.9 s / 0.5 GB, 2.6 s / 1.3 GB, 8.8 s / 3.9 GB | 0.43 s / 0.38 GB, 0.87 s / 0.78 GB, 1.9 s / 1.9 GB |
+| Init export | 2:47 / 16.05 GB | 2:42 / 16.22 GB |
+
+Fixtures (d26, `pipe26.sh`): identical to d25 fixture by fixture (318/329 expected accepts, the 19 explained
+unexpected accepts); four rejects die at the same `nestCtorsF` site, its die index shifted by the two removed
+`alloc1` sites in each inlined `ncgAfter`.

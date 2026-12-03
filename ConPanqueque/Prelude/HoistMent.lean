@@ -30,19 +30,19 @@ theorem mentCall_step {C : Ctx} (hok : CtxOK C) (hc : WC.MxCodes C) {s : AState}
       Γ'.get hzMf = some (boolW (b0 || e.mentionsAnyConst [nm])) ∧
       (∀ z, z ∉ mentMods → Γ'.get z = Γ.get z) ∧ Inv (ctxH C H') s Γ' [] D t) := by
   unfold mentCall
-  have hmx := WC.mx_spec (σ := σ) C hok hc [h] pn (by simp) hns coreWalkFuel CV.coreWalkFuel_lt x ∅ C.H s 0
-    (List.prefix_refl _) (WC.lbRep_empty C C.H)
+  have hmx := WC.mx_specH (σ := σ) C hok hc [h] pn (by simp) hns coreWalkFuel CV.coreWalkFuel_lt x C.H s
+    (List.prefix_refl _)
   rw [ctxH_self] at hmx
   refine step_seq (step_callNIH (C := C) (s := s) (M := []) (D := D) (Γ := Γ) hzRr WC.fMx WC.mxParams
     [.const (BitVec.ofNat 64 coreWalkFuel), vv hzPa, .const 1, vv hzXe, .const 0] (WC.mxBody C)
     [BitVec.ofNat 64 coreWalkFuel, cellA C pn, BitVec.ofNat 64 [h].length, Enc.idxW x, 0] (by decide) rfl
     (hD _ (by simp [hzVars])) hc.self
     ⟨rfl, by simp [sev, vv, hPa], rfl, by simp [sev, vv, hXe], rfl, trivial⟩
-    (WC.PostLb C s)
+    (WC.PostMx C s)
     (fun rm w s' H' => s' = s ∧ ∃ o pm', w = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧ H'[o + 1]? = some pm' ∧
-      WC.LbRep C H' pm' rm.2)
+      WC.MxRep C H' pm' rm.2)
     (fun rm w s' st ⟨h1, H', o, pm', hp', hw, h0, h1', hrep', hsr⟩ =>
-      ⟨H', hp', ⟨h1, o, pm', hw, h0, h1', WC.lbRep_ofH hrep'⟩, by subst h1; exact hsr⟩)
+      ⟨H', hp', ⟨h1, o, pm', hw, h0, h1', hrep'⟩, by subst h1; exact hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu WC.mxParams _ rfl hlk) hmx)) ?_
   intro t ⟨rm, w, s', H', hrun, hp, ⟨hs', o, pm', hw, h0, _, _⟩, ht⟩
   subst s'
@@ -75,7 +75,7 @@ open ConPanqueque.Front ConPanqueque.T
 variable {σ : Type}
 
 theorem mxCodes_ctxH {C : Ctx} (hc : WC.MxCodes C) (H : List (BitVec 64)) : WC.MxCodes (ctxH C H) :=
-  ⟨hc.ml, hc.lh, hc.self⟩
+  ⟨hc.ml, hc.hml, hc.hmi, hc.lh, hc.self⟩
 
 theorem elems_prefix {H H' : List (BitVec 64)} (hp : H <+: H') {pn : Nat} {xs : List NIdx}
     (h : ConPanqueque.T.Ind.Elems H pn xs) : ConPanqueque.T.Ind.Elems H' pn xs :=

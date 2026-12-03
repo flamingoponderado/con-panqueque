@@ -210,7 +210,7 @@ def fPf := ofString "projGuardFast"
 @[simp] theorem pf_lKb_ne_pfR : lKb ≠ pfR := by decide
 
 theorem hvCodes_H {C : Ctx} (hc : HvCodes C) (H : List (BitVec 64)) : HvCodes (ctxH C H) :=
-  ⟨hc.ml, hc.lbb, hc.bvb, codesB_H hc.cB H, hc.self⟩
+  ⟨hc.ml, hc.hml, hc.hmi, hc.lbb, hc.bvb, codesB_H hc.cB H, hc.self⟩
 
 def pfParams : List MlS := [pfK, pfJ, pfH]
 def pfLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, pfD, pfB, pfX, pfR]

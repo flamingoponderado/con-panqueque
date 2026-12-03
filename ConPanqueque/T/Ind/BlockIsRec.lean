@@ -125,13 +125,13 @@ theorem pz_spec (C : Ctx) (hok : CtxOK C) (hc : PZCodes C) (names : List NIdx) (
     (by decide) hc.mx.self
     ⟨rfl, by simp +decide [sev, Env.get_cons, Env.get, pzParams, ctxEnv],
       by simp +decide [sev, Env.get_cons, Env.get, pzParams, ctxEnv], by simp +decide [sev, Env.get_cons], rfl, trivial⟩
-    (WC.PostLb (ctxH C H) s)
+    (WC.PostMx (ctxH C H) s)
     (fun rm w s' H' => s' = s ∧ ∃ o pm', w = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧ H'[o + 1]? = some pm' ∧
-      WC.LbRep C H' pm' rm.2)
+      WC.MxRep (ctxH C H) H' pm' rm.2)
     (fun rm w s' st ⟨h1, H', o, pm', hp', hw, h0, h1', hrep', hsr⟩ =>
-      ⟨H', hp', ⟨h1, o, pm', hw, h0, h1', WC.lbRep_ofH hrep'⟩, by subst h1; exact hsr⟩)
+      ⟨H', hp', ⟨h1, o, pm', hw, h0, h1', hrep'⟩, by subst h1; exact hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu WC.mxParams _ rfl hlk)
-      (WC.mx_spec C hok hc.mx names pn hl hns coreWalkFuel CV.coreWalkFuel_lt dom ∅ H s 0 hp (WC.lbRep_empty C H)))
+      (WC.mx_specH C hok hc.mx names pn hl hns coreWalkFuel CV.coreWalkFuel_lt dom H s hp))
     (fun rm w s' H1 hp1 ⟨hs', o, pm', hw, h0, h1', hrep'⟩ => ?_)
   subst s'; subst hw
   have hp1' : H <+: H1 := hp1
@@ -564,7 +564,7 @@ theorem nm_spec (C : Ctx) (hok : CtxOK C)
         exact this⟩)
 
 theorem biCodes_H {C : Ctx} (hc : BICodes C) (H : List (BitVec 64)) : BICodes (ctxH C H) :=
-  ⟨⟨⟨hc.pz.mx.ml, hc.pz.mx.lh, hc.pz.mx.self⟩, hc.pz.self⟩, hc.cz, hc.mz⟩
+  ⟨⟨⟨hc.pz.mx.ml, hc.pz.mx.hml, hc.pz.mx.hmi, hc.pz.mx.lh, hc.pz.mx.self⟩, hc.pz.self⟩, hc.cz, hc.mz⟩
 
 theorem bi_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ biLocals → (ctxEnv C ++ biParams.zip vals).get x = none :=

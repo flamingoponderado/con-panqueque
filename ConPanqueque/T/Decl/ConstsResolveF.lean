@@ -1,5 +1,6 @@
 import ConPanqueque.T.Decl.ConstsResolve
 import ConPanqueque.T.Core.Wscoped
+import ConPanqueque.T.Core.HMemo
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -8,7 +9,8 @@ open ConRon.Arena ConRon.Bridge
 # `constsResolveF`: the memoized walk
 
 Every constant a term mentions is in the environment: the DAG walk with a handle-keyed memo, the memo kept as a
-memo list keyed `(handle, 0)`.
+hashed memo (`HMemo.lean`) keyed `(handle, 0)`. The memo is written in place above the walk's entry image, so the
+walk's post is relative to its top-level context `C` (`C.H <+: H'`), not to the image at each recursive call.
 -/
 
 namespace ConPanqueque.T.Decl
@@ -47,7 +49,7 @@ def crfRet (C : Ctx) (er em : ExpHOL 64) : ProgHOL 64 :=
 
 /-- Record the node's answer in the memo, then return. -/
 def crfIns (C : Ctx) : ProgHOL 64 :=
-  mlInsP C crfN (vv crfH) (.const 0) (vv crfR) (vv crfM2) (crfRet C (vv crfR) (vv crfN))
+  .seq (.call (some (some (.local, crfN), none)) fHmi [vv crfM2, vv crfH, .const 0, vv crfR]) (crfRet C (vv crfR) (vv crfN))
 
 /-- One recursive call; its answer and memo read back. -/
 def crfCall (k : MlS) (eH eM : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
@@ -77,7 +79,7 @@ def crfCore (C : Ctx) : ProgHOL 64 :=
   (.ite (.op .or [.op .or [.cmp .equal (vv lDg) (.const 0), .cmp .equal (vv lDg) (.const 2)],
       .op .or [.cmp .equal (vv lDg) (.const 3), .cmp .equal (vv lDg) (.const 8)]])
     (.seq (.call (some (some (.local, crfR), none)) fCrl [vv crfH]) (crfRet C (vv crfR) (vv crfM)))
-  (.seq (.call (some (some (.local, crfL), none)) fMl [vv crfM, vv crfH, .const 0])
+  (.seq (.call (some (some (.local, crfL), none)) fHml [vv crfM, vv crfH, .const 0])
   (.ite (.cmp .notEqual (vv crfL) (.const 0)) (crfRet C (.op .sub [vv crfL, .const 1]) (vv crfM))
   (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv crfH)) (.seq eViewP
   (.ite (.cmp .equal (vv lDg) (.const 1))
@@ -93,41 +95,33 @@ def crfCore (C : Ctx) : ProgHOL 64 :=
 
 def crfBody (C : Ctx) : ProgHOL 64 := prologue crfLocals (crfCore C)
 
-/-- A handle-keyed boolean memo, as a memo list. -/
+/-- A handle-keyed boolean memo, as a hashed memo above the context's image. -/
 def CrRep (C : Ctx) (H : List (BitVec 64)) (p : BitVec 64) (memo : Std.HashMap EIdx Bool) : Prop :=
-  ∃ xs, MNodes C H p xs ∧ ∀ h : EIdx, memo[h]? = xs.lookup (Enc.idxW h, BitVec.ofNat 64 0)
+  ∃ fm, HM C.H.length C H p fm ∧ ∀ h : EIdx, memo[h]? = fm (Enc.idxW h, BitVec.ofNat 64 0)
 
 theorem crRep_empty (C : Ctx) (H : List (BitVec 64)) : CrRep C H 0 ∅ :=
-  ⟨[], rfl, fun h => by simp [List.lookup]⟩
+  ⟨fun _ => none, hm_empty _ C H, fun h => by simp⟩
 
 theorem crRep_mono {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') {p : BitVec 64}
     {memo : Std.HashMap EIdx Bool} (h : CrRep C H p memo) : CrRep C H' p memo :=
-  let ⟨xs, hm, he⟩ := h; ⟨xs, mnodes_mono hp p xs hm, he⟩
-
-theorem crRep_toH {C : Ctx} {H H' : List (BitVec 64)} {p : BitVec 64} {memo : Std.HashMap EIdx Bool}
-    (h : CrRep C H p memo) : CrRep (ctxH C H') H p memo :=
-  let ⟨xs, hm, he⟩ := h; ⟨xs, mnodes_toH hm, he⟩
-
-theorem crRep_ofH {C : Ctx} {H H' : List (BitVec 64)} {p : BitVec 64} {memo : Std.HashMap EIdx Bool}
-    (h : CrRep (ctxH C H') H p memo) : CrRep C H p memo :=
-  let ⟨xs, hm, he⟩ := h; ⟨xs, mnodes_H hm, he⟩
+  let ⟨fm, hm, he⟩ := h; ⟨fm, hm_mono hp hm, he⟩
 
 theorem crRep_insert {C : Ctx} {H : List (BitVec 64)} {p' : BitVec 64} {memo : Std.HashMap EIdx Bool}
-    {xs : List ((BitVec 64 × BitVec 64) × Bool)}
-    (he : ∀ h : EIdx, memo[h]? = xs.lookup (Enc.idxW h, BitVec.ofNat 64 0)) (h : EIdx) (r : Bool)
-    (hm : MNodes C H p' (((Enc.idxW h, BitVec.ofNat 64 0), r) :: xs)) :
+    {fm : BitVec 64 × BitVec 64 → Option Bool}
+    (he : ∀ h : EIdx, memo[h]? = fm (Enc.idxW h, BitVec.ofNat 64 0)) (h : EIdx) (r : Bool)
+    (hm : HM C.H.length C H p' (hmUpd fm (Enc.idxW h, BitVec.ofNat 64 0) r)) :
     CrRep C H p' (memo.insert h r) := by
   refine ⟨_, hm, fun h' => ?_⟩
   rw [Std.HashMap.getElem?_insert]
-  simp only [List.lookup]
+  unfold hmUpd
   by_cases e : h = h'
   · subst e; simp
   · rw [ite_eq_right (by simpa using e)]
-    have : ¬ ((Enc.idxW h', BitVec.ofNat 64 0) == (Enc.idxW h, BitVec.ofNat 64 0)) = true := by
-      simp only [beq_iff_eq, Prod.mk.injEq, not_and]
+    have : ¬ ((Enc.idxW h', BitVec.ofNat 64 0) = (Enc.idxW h, BitVec.ofNat 64 0)) := by
+      simp only [Prod.mk.injEq, not_and]
       intro e1 _
       exact e (idxW_inj e1).symm
-    simp only [this]
+    rw [ite_eq_right this]
     exact he h'
 
 
@@ -143,11 +137,11 @@ theorem postCr_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapE
     PostCr C a w s' st → PostCr C a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨H', o, pm, h2, h3, h4, h5, h6, h7⟩ => ⟨H', o, pm, h2, h3, h4, h5, h6, sr_of_eq h7 rfl rfl rfl rfl⟩
 
-theorem specR_crfRetI {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem}
+theorem specR_crfRetI {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem}
     {D : List MlS} (er em : ExpHOL 64) (r : Bool) (pm : BitVec 64) (memo : Std.HashMap EIdx Bool)
     (hD : crfO ∈ D) (her : ∀ w, sev ((crfO, w) :: Γ) er = some (boolW r)) (hem : ∀ w, sev ((crfO, w) :: Γ) em = some pm)
-    (hrep : CrRep C H pm memo) (h0 : H0 <+: H) :
-    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (crfRet C er em) s (pure (r, memo)) (PostCr (ctxH C H0)) := by
+    (hrep : CrRep C H pm memo) (h0 : C.H <+: H) :
+    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (crfRet C er em) s (pure (r, memo)) (PostCr C) := by
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
   have hlay := hok.heapLay
   refine specR_allocI (C := ctxH C H) crfO (.const 16) 2 (by omega) hD (fun _ => rfl) (fun H1 ws hp1 hws hroom => ?_)
@@ -166,22 +160,34 @@ theorem specR_crfRetI {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s : A
   have hpre : H <+: ((H1 ++ ws).set H1.length (boolW r)).set (H1.length + 1) pm :=
     prefix_set_ge (prefix_set_ge (hp1'.trans (List.prefix_append _ _)) _ (by omega) _) _ (by omega) _
   exact specR_returnI _ (cellA C H1.length) (by simp +decide [Env.get] <;> rfl)
-    (fun t ht => ⟨_, H1.length, pm, h0.trans hpre, rfl, g0, g1, crRep_toH (crRep_mono hpre hrep),
+    (fun t ht => ⟨_, H1.length, pm, h0.trans hpre, rfl, g0, g1, crRep_mono hpre hrep,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-theorem specR_crfInsI {C : Ctx} (hok : CtxOK C) {H0 H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem}
+theorem specR_crfInsI {C : Ctx} (hok : CtxOK C) (hc : C.code.lookup fHmi = some (hmiParams.map (fun p => (p, ShapeHOL.one)), hmiBody C, .one))
+    {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem}
     {D : List MlS} (h : EIdx) (r : Bool) (pm : BitVec 64)
     (memo : Std.HashMap EIdx Bool) (hD : crfN ∈ D ∧ crfO ∈ D) (hH : Γ.get crfH = some (Enc.idxW h))
     (hR : Γ.get crfR = some (boolW r)) (hM : Γ.get crfM2 = some pm)
-    (hrep : CrRep C H pm memo) (h0 : H0 <+: H) :
-    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (crfIns C) s (pure (r, memo.insert h r)) (PostCr (ctxH C H0)) := by
-  obtain ⟨xs, hm, he⟩ := hrep
+    (hrep : CrRep C H pm memo) (h0 : C.H <+: H) :
+    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (crfIns C) s (pure (r, memo.insert h r)) (PostCr C) := by
+  obtain ⟨fm, hm, he⟩ := hrep
   unfold crfIns
-  refine specR_mlInsI hok crfN (vv crfH) (.const 0) (vv crfR) (vv crfM2) (Enc.idxW h) (BitVec.ofNat 64 0) pm r xs hD.1
-    (fun w => by simp [Env.get, hH]; try (intro e; exact absurd e (by decide))) (fun w => rfl) (fun w => by simp [Env.get, hR]; try (intro e; exact absurd e (by decide)))
-    (fun w => by simp [Env.get, hM]; try (intro e; exact absurd e (by decide))) hm (fun H' o hp' hm' => ?_)
-  exact specR_crfRetI hok (vv crfR) (vv crfN) r (cellA C o) (memo.insert h r) hD.2
-    (fun w => by simp [Env.get, hR]; rw [ite_eq_right (by decide), ite_eq_right (by decide)]) (fun w => by simp [Env.get]; try (intro e; exact absurd e (by decide))) (crRep_insert he h r hm') (h0.trans hp')
+  refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure (r, memo.insert h r)) (by simp) ?_
+  refine specR_callNIA (C := ctxH C H) crfN fHmi hmiParams [vv crfM2, vv crfH, .const 0, vv crfR] (hmiBody C)
+    [pm, Enc.idxW h, BitVec.ofNat 64 0, boolW r] (by decide) rfl hD.1 hc
+    ⟨by simp [sev, hM], by simp [sev, hH], rfl, by simp [sev, hR], trivial⟩
+    (PostHI C C.H.length H s fm (Enc.idxW h, BitVec.ofNat 64 0) r)
+    (fun _ w s' H' => s' = s ∧ H.length ≤ H'.length ∧ (∀ j, j < C.H.length → H'[j]? = H[j]?) ∧
+      HM C.H.length C H' w (hmUpd fm (Enc.idxW h, BitVec.ofNat 64 0) r))
+    (fun _ w s' st ⟨h1, H', h2, h3, h4, h5⟩ => ⟨H', ⟨h1, h2, h3, h4⟩, by subst h1; exact h5⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmiParams _ rfl hlk)
+      (hmi_spec C hok C.H.length _ _ r H pm fm s hm h0.length_le))
+    (fun _ w s' H' ⟨hs', _, hag, hm'⟩ => ?_)
+  subst hs'
+  exact specR_crfRetI hok (vv crfR) (vv crfN) r w (memo.insert h r) hD.2
+    (fun w => by simp [Env.get, hR]; rw [ite_eq_right (by decide), ite_eq_right (by decide)])
+    (fun w => by simp [Env.get]; try (intro e; exact absurd e (by decide)))
+    (crRep_insert he h r hm') (prefix_of_agree h0 (Nat.le_refl _) hag)
 
 theorem crf_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ crfLocals → (ctxEnv C ++ crfParams.zip vals).get x = none :=
@@ -190,6 +196,8 @@ theorem crf_none (C : Ctx) (vals : List (BitVec 64)) :
 
 structure CrfCodes (C : Ctx) : Prop where
   ml : C.code.lookup fMl = some (mlParams.map (fun p => (p, ShapeHOL.one)), mlBody, .one)
+  hml : C.code.lookup fHml = some (hmlParams.map (fun p => (p, ShapeHOL.one)), hmlBody, .one)
+  hmi : C.code.lookup fHmi = some (hmiParams.map (fun p => (p, ShapeHOL.one)), hmiBody C, .one)
   self : C.code.lookup fCrf = some (crfParams.map (fun p => (p, ShapeHOL.one)), crfBody C, .one)
   leaf : C.code.lookup fCrl = some ([crH].map (fun p => (p, ShapeHOL.one)), crLeafBody C, .one)
   mg : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one)
@@ -200,7 +208,7 @@ def CrfRec (C : Ctx) (n : Nat) : Prop :=
   ∀ (h : EIdx) (memo : Std.HashMap EIdx Bool) (H : List (BitVec 64)) (s : AState) (pm : BitVec 64),
     C.H <+: H → CrRep C H pm memo →
     SpecR (σ := σ) (Pre (ctxH C H) s (crfParams.zip [BitVec.ofNat 64 n, Enc.idxW h, pm]))
-      (crfBody C) s (constsResolveFGo C.fe memo n h) (PostCr (ctxH C H))
+      (crfBody C) s (constsResolveFGo C.fe memo n h) (PostCr C)
 
 /-- One recursive call, then the pair block read back. -/
 theorem specR_crfCallI {α : Type} {C : Ctx} (hc : CrfCodes C) {n : Nat} (ih : CrfRec (σ := σ) C n)
@@ -210,20 +218,20 @@ theorem specR_crfCallI {α : Type} {C : Ctx} (hc : CrfCodes C) {n : Nat} (ih : C
     (hx : x ∈ D ∧ crfR ∈ D ∧ crfM2 ∈ D) (hxn : x ≠ crfR ∧ crfM2 ≠ x) (hp : C.H <+: H) (hrep : CrRep C H pm memo)
     (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
     (heH : sev Γ eH = some (Enc.idxW h)) (heM : sev Γ eM = some pm)
-    (hk : ∀ (rm : Bool × Std.HashMap EIdx Bool) H' pm' w s', H <+: H' → CrRep C H' pm' rm.2 →
+    (hk : ∀ (rm : Bool × Std.HashMap EIdx Bool) H' pm' w s', C.H <+: H' → CrRep C H' pm' rm.2 →
       SpecR (Inv (ctxH C H') s' ((crfM2, pm') :: (crfR, boolW rm.1) :: (x, w) :: Γ) [] D) rest s' (k rm) R) :
     SpecR (Inv (ctxH C H) s Γ M D) (crfCall x eH eM rest) s (constsResolveFGo C.fe memo n h >>= k) R := by
   unfold crfCall
-  refine specR_callNIH (C := ctxH C H) x fCrf crfParams [.op .sub [vv crfF, .const 1], eH, eM] (crfBody C)
+  refine specR_callNIA (C := ctxH C H) x fCrf crfParams [.op .sub [vv crfF, .const 1], eH, eM] (crfBody C)
     [BitVec.ofNat 64 n, Enc.idxW h, pm] (by decide) rfl hx.1 hc.self
     ⟨by simp [sev, hF]; exact Ex.ofNat_succ_sub_one _, heH, heM, trivial⟩
-    (PostCr (ctxH C H))
-    (fun rm w s' H' => ∃ o pm', w = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧ H'[o + 1]? = some pm' ∧
+    (PostCr C)
+    (fun rm w s' H' => C.H <+: H' ∧ ∃ o pm', w = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧ H'[o + 1]? = some pm' ∧
       CrRep C H' pm' rm.2)
     (fun rm w s' st ⟨H', o, pm', hp', hw, h0, h1', hrep', hsr⟩ =>
-      ⟨H', hp', ⟨o, pm', hw, h0, h1', crRep_ofH hrep'⟩, hsr⟩)
+      ⟨H', ⟨hp', o, pm', hw, h0, h1', hrep'⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu crfParams _ rfl hlk) (ih h memo H s pm hp hrep))
-    (fun rm w s' H' hp' ⟨o, pm', hw, h0, h1', hrep'⟩ => ?_)
+    (fun rm w s' H' ⟨hp', o, pm', hw, h0, h1', hrep'⟩ => ?_)
   subst hw
   refine UD.specR_heapLoadI' (C := ctxH C H') crfR (vv x) o (boolW rm.1) h0 hx.2.1 (by simp [Env.get]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H') crfM2 (.op .add [vv x, .const 8]) (o + 1) pm' h1' hx.2.2
@@ -234,10 +242,10 @@ theorem specR_crfCallI {α : Type} {C : Ctx} (hc : CrfCodes C) {n : Nat} (ih : C
 theorem boolW_and (a b : Bool) : boolW a &&& boolW b = boolW (a && b) := by cases a <;> cases b <;> decide
 
 theorem specR_crfArm2I {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih : CrfRec (σ := σ) C n)
-    {H0 H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h : EIdx)
+    {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h : EIdx)
     (c1 c2 : EIdx) (pm : BitVec 64) (memo : Std.HashMap EIdx Bool)
     (hD : crfK1 ∈ D ∧ crfK2 ∈ D ∧ crfR ∈ D ∧ crfR2 ∈ D ∧ crfM2 ∈ D ∧ crfN ∈ D ∧ crfO ∈ D) (hp : C.H <+: H)
-    (h0 : H0 <+: H) (hrep : CrRep C H pm memo) (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
+    (hrep : CrRep C H pm memo) (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
     (hH : Γ.get crfH = some (Enc.idxW h)) (hM : Γ.get crfM = some pm)
     (hC1 : Γ.get crfC1 = some (Enc.idxW c1)) (hC2 : Γ.get crfC2 = some (Enc.idxW c2)) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (crfArm2 C) s
@@ -245,7 +253,7 @@ theorem specR_crfArm2I {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih
         let d1 ← constsResolveFGo C.fe memo n c1
         let d2 ← constsResolveFGo C.fe d1.2 n c2
         let y ← pure (d1.1 && d2.1, d2.2)
-        pure (y.1, y.2.insert h y.1)) (PostCr (ctxH C H0)) := by
+        pure (y.1, y.2.insert h y.1)) (PostCr C) := by
   unfold crfArm2
   refine specR_crfCallI hc ih crfK1 (vv crfC1) (vv crfM) c1 pm memo ⟨hD.1, hD.2.2.1, hD.2.2.2.2.1⟩
     ⟨by decide, by decide⟩ hp hrep hF (by simp +decide [hC1]) (by simp +decide [hM]) (fun rm H1 pm1 w1 s1 hp1 hrep1 => ?_)
@@ -253,22 +261,22 @@ theorem specR_crfArm2I {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih
   dsimp only
   refine specR_assignI crfR2 (vv crfR) (boolW b1) hD.2.2.2.1 (by simp +decide [Env.get]) ?_
   refine specR_crfCallI hc ih crfK2 (vv crfC2) (vv crfM2) c2 pm1 m1 ⟨hD.2.1, hD.2.2.1, hD.2.2.2.2.1⟩
-    ⟨by decide, by decide⟩ (hp.trans hp1) hrep1 (by simp +decide [Env.get, hF]) (by simp +decide [Env.get, hC2])
+    ⟨by decide, by decide⟩ hp1 hrep1 (by simp +decide [Env.get, hF]) (by simp +decide [Env.get, hC2])
     (by simp +decide [Env.get]) (fun rm H2 pm2 w2 s2 hp2 hrep2 => ?_)
   obtain ⟨b2, m2⟩ := rm
   dsimp only
   refine specR_assignI crfR (.op .and [vv crfR2, vv crfR]) (boolW (b1 && b2)) hD.2.2.1
     (by simp +decide [sev, Env.get, boolW_and]) ?_
   simp only [pure_bind]
-  exact specR_crfInsI hok h (b1 && b2) pm2 m2 ⟨hD.2.2.2.2.2.1, hD.2.2.2.2.2.2⟩ (by simp +decide [Env.get, hH])
-    (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep2 (h0.trans (hp1.trans hp2))
+  exact specR_crfInsI hok hc.hmi h (b1 && b2) pm2 m2 ⟨hD.2.2.2.2.2.1, hD.2.2.2.2.2.2⟩ (by simp +decide [Env.get, hH])
+    (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep2 hp2
 
 
 theorem specR_crfArm3I {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih : CrfRec (σ := σ) C n)
-    {H0 H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h : EIdx)
+    {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h : EIdx)
     (c1 c2 c3 : EIdx) (pm : BitVec 64) (memo : Std.HashMap EIdx Bool)
     (hD : crfK1 ∈ D ∧ crfK2 ∈ D ∧ crfK3 ∈ D ∧ crfR ∈ D ∧ crfR2 ∈ D ∧ crfM2 ∈ D ∧ crfN ∈ D ∧ crfO ∈ D)
-    (hp : C.H <+: H) (h0 : H0 <+: H) (hrep : CrRep C H pm memo) (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
+    (hp : C.H <+: H) (hrep : CrRep C H pm memo) (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
     (hH : Γ.get crfH = some (Enc.idxW h)) (hM : Γ.get crfM = some pm)
     (hC1 : Γ.get crfC1 = some (Enc.idxW c1)) (hC2 : Γ.get crfC2 = some (Enc.idxW c2))
     (hC3 : Γ.get crfC3 = some (Enc.idxW c3)) :
@@ -278,7 +286,7 @@ theorem specR_crfArm3I {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih
         let d2 ← constsResolveFGo C.fe d1.2 n c2
         let d3 ← constsResolveFGo C.fe d2.2 n c3
         let y ← pure (d1.1 && d2.1 && d3.1, d3.2)
-        pure (y.1, y.2.insert h y.1)) (PostCr (ctxH C H0)) := by
+        pure (y.1, y.2.insert h y.1)) (PostCr C) := by
   unfold crfArm3
   refine specR_crfCallI hc ih crfK1 (vv crfC1) (vv crfM) c1 pm memo ⟨hD.1, hD.2.2.2.1, hD.2.2.2.2.2.1⟩
     ⟨by decide, by decide⟩ hp hrep hF (by simp +decide [hC1]) (by simp +decide [hM]) (fun rm H1 pm1 w1 s1 hp1 hrep1 => ?_)
@@ -286,41 +294,41 @@ theorem specR_crfArm3I {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih
   dsimp only
   refine specR_assignI crfR2 (vv crfR) (boolW b1) hD.2.2.2.2.1 (by simp +decide [Env.get]) ?_
   refine specR_crfCallI hc ih crfK2 (vv crfC2) (vv crfM2) c2 pm1 m1 ⟨hD.2.1, hD.2.2.2.1, hD.2.2.2.2.2.1⟩
-    ⟨by decide, by decide⟩ (hp.trans hp1) hrep1 (by simp +decide [Env.get, hF]) (by simp +decide [Env.get, hC2])
+    ⟨by decide, by decide⟩ hp1 hrep1 (by simp +decide [Env.get, hF]) (by simp +decide [Env.get, hC2])
     (by simp +decide [Env.get]) (fun rm H2 pm2 w2 s2 hp2 hrep2 => ?_)
   obtain ⟨b2, m2⟩ := rm
   dsimp only
   refine specR_assignI crfR2 (.op .and [vv crfR2, vv crfR]) (boolW (b1 && b2)) hD.2.2.2.2.1
     (by simp +decide [sev, Env.get, boolW_and]) ?_
   refine specR_crfCallI hc ih crfK3 (vv crfC3) (vv crfM2) c3 pm2 m2 ⟨hD.2.2.1, hD.2.2.2.1, hD.2.2.2.2.2.1⟩
-    ⟨by decide, by decide⟩ ((hp.trans hp1).trans hp2) hrep2 (by simp +decide [Env.get, hF])
+    ⟨by decide, by decide⟩ hp2 hrep2 (by simp +decide [Env.get, hF])
     (by simp +decide [Env.get, hC3]) (by simp +decide [Env.get]) (fun rm H3 pm3 w3 s3 hp3 hrep3 => ?_)
   obtain ⟨b3, m3⟩ := rm
   dsimp only
   refine specR_assignI crfR (.op .and [vv crfR2, vv crfR]) (boolW (b1 && b2 && b3)) hD.2.2.2.1
     (by simp +decide [sev, Env.get, boolW_and, Bool.and_assoc]) ?_
   simp only [pure_bind]
-  exact specR_crfInsI hok h (b1 && b2 && b3) pm3 m3 ⟨hD.2.2.2.2.2.2.1, hD.2.2.2.2.2.2.2⟩ (by simp +decide [Env.get, hH])
-    (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep3 (h0.trans (hp1.trans (hp2.trans hp3)))
+  exact specR_crfInsI hok hc.hmi h (b1 && b2 && b3) pm3 m3 ⟨hD.2.2.2.2.2.2.1, hD.2.2.2.2.2.2.2⟩ (by simp +decide [Env.get, hH])
+    (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep3 hp3
 
 theorem specR_crfArm1I {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih : CrfRec (σ := σ) C n)
-    {H0 H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h c1 : EIdx) (pm : BitVec 64)
+    {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h c1 : EIdx) (pm : BitVec 64)
     (memo : Std.HashMap EIdx Bool) (hD : crfK1 ∈ D ∧ crfR ∈ D ∧ crfM2 ∈ D ∧ crfN ∈ D ∧ crfO ∈ D) (hp : C.H <+: H)
-    (h0 : H0 <+: H) (hrep : CrRep C H pm memo) (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
+    (hrep : CrRep C H pm memo) (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
     (hH : Γ.get crfH = some (Enc.idxW h)) (hM : Γ.get crfM = some pm) (hC1 : Γ.get crfC1 = some (Enc.idxW c1)) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (crfCall crfK1 (vv crfC1) (vv crfM) (crfIns C)) s
-      (constsResolveFGo C.fe memo n c1 >>= fun p => pure (p.1, p.2.insert h p.1)) (PostCr (ctxH C H0)) := by
+      (constsResolveFGo C.fe memo n c1 >>= fun p => pure (p.1, p.2.insert h p.1)) (PostCr C) := by
   refine specR_crfCallI hc ih crfK1 (vv crfC1) (vv crfM) c1 pm memo ⟨hD.1, hD.2.1, hD.2.2.1⟩
     ⟨by decide, by decide⟩ hp hrep hF (by simp +decide [hC1]) (by simp +decide [hM]) (fun rm H1 pm1 w1 s1 hp1 hrep1 => ?_)
-  exact specR_crfInsI hok h rm.1 pm1 rm.2 ⟨hD.2.2.2.1, hD.2.2.2.2⟩ (by simp +decide [Env.get, hH])
-    (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep1 (h0.trans hp1)
+  exact specR_crfInsI hok hc.hmi h rm.1 pm1 rm.2 ⟨hD.2.2.2.1, hD.2.2.2.2⟩ (by simp +decide [Env.get, hH])
+    (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep1 hp1
 
 
 theorem specR_crfProjK {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih : CrfRec (σ := σ) C n)
-    {H0 H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h sub : EIdx) (sn : NIdx)
+    {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h sub : EIdx) (sn : NIdx)
     (pm : BitVec 64) (memo : Std.HashMap EIdx Bool)
     (hD : crfK1 ∈ D ∧ crfR ∈ D ∧ crfM2 ∈ D ∧ crfN ∈ D ∧ crfO ∈ D ∧ crfY ∈ D) (hp : C.H <+: H)
-    (h0 : H0 <+: H) (hrep : CrRep C H pm memo) (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
+    (hrep : CrRep C H pm memo) (hF : Γ.get crfF = some (BitVec.ofNat 64 (n + 1)))
     (hH : Γ.get crfH = some (Enc.idxW h)) (hM : Γ.get crfM = some pm) (hC1 : Γ.get crfC1 = some (Enc.idxW sub))
     (hS : Γ.get crfS = some (Enc.idxW sn)) (hkb : Γ.get lKb = some C.KB) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M D)
@@ -329,7 +337,7 @@ theorem specR_crfProjK {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih
       (do
         let d ← constsResolveFGo C.fe memo n sub
         let y ← pure ((C.fe.find? sn).isSome && d.1, d.2)
-        pure (y.1, y.2.insert h y.1)) (PostCr (ctxH C H0)) := by
+        pure (y.1, y.2.insert h y.1)) (PostCr C) := by
   refine specR_crfCallI hc ih crfK1 (vv crfC1) (vv crfM) sub pm memo ⟨hD.1, hD.2.1, hD.2.2.1⟩
     ⟨by decide, by decide⟩ hp hrep hF (by simp +decide [hC1]) (by simp +decide [hM]) (fun rm H1 pm1 w1 s1 hp1 hrep1 => ?_)
   obtain ⟨b, m1⟩ := rm
@@ -349,8 +357,8 @@ theorem specR_crfProjK {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih
       (fun h => absurd h (by decide))
     refine specR_assignI crfR (.const 0) (boolW false) hD.2.1 rfl ?_
     simp only [hf', Option.isSome_none, Bool.false_and]
-    exact specR_crfInsI hok h false pm1 m1 ⟨hD.2.2.2.1, hD.2.2.2.2.1⟩ (by simp +decide [Env.get, hH])
-      (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep1 (h0.trans hp1)
+    exact specR_crfInsI hok hc.hmi h false pm1 m1 ⟨hD.2.2.2.1, hD.2.2.2.2.1⟩ (by simp +decide [Env.get, hH])
+      (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep1 hp1
   · intro ⟨o, hm, hci⟩
     rw [hm]
     have hf' : C.fe.find? sn = some ci := hf
@@ -359,8 +367,8 @@ theorem specR_crfProjK {C : Ctx} (hok : CtxOK C) (hc : CrfCodes C) {n : Nat} (ih
     refine specR_ifI _ 0 (by simp [sev, vv, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact ecell_succ_ne hok hoE)
       (fun h => absurd rfl h) (fun _ => ?_)
     simp only [hf', Option.isSome_some, Bool.true_and]
-    exact specR_crfInsI hok h b pm1 m1 ⟨hD.2.2.2.1, hD.2.2.2.2.1⟩ (by simp +decide [Env.get, hH])
-      (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep1 (h0.trans hp1)
+    exact specR_crfInsI hok hc.hmi h b pm1 m1 ⟨hD.2.2.2.1, hD.2.2.2.2.1⟩ (by simp +decide [Env.get, hH])
+      (by simp +decide [Env.get]) (by simp +decide [Env.get]) hrep1 hp1
 
 
 theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64 → CrfRec (σ := σ) C n := by
@@ -376,7 +384,7 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
   | succ n ih =>
   intro hn h memo H s pm hp hrep
   have ih' := ih (by omega)
-  obtain ⟨xs, hm, he⟩ := id hrep
+  obtain ⟨fm, hm, he⟩ := id hrep
   have hok' := ctxOK_H hok H
   refine specR_prologue (postCr_locals _) (crf_none _ _) ?_
   unfold crfCore
@@ -394,7 +402,7 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
       Γ.get crfH = some (Enc.idxW h) → Γ.get crfM = some pm →
       SpecR (σ := σ) (Inv (ctxH C H) s Γ M (ctxLocals ++ crfLocals))
         (.seq (.call (some (some (.local, crfR), none)) fCrl [vv crfH]) (crfRet C (vv crfR) (vv crfM))) s
-        (constsResolve C.fe coreWalkFuel h >>= fun b => pure (b, memo)) (PostCr (ctxH C H)) := by
+        (constsResolve C.fe coreWalkFuel h >>= fun b => pure (b, memo)) (PostCr C) := by
     intro Γ M hleaf hH hM
     refine specR_callNIH (C := ctxH C H) crfR fCrl [crH] [vv crfH] (crLeafBody C) [Enc.idxW h] (by decide) rfl
       (by decide) hc.leaf ⟨by simp [sev, hH], trivial⟩ (PostB (ctxH C H)) (fun b w _ _ => w = boolW b)
@@ -404,31 +412,31 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
       (fun b w s1 H1 hp1 hw => ?_)
     subst hw
     exact specR_crfRetI hok (vv crfR) (vv crfM) b pm memo (by decide) (fun w => by simp +decide [Env.get])
-      (fun w => by simp +decide [Env.get, hM]) (crRep_mono hp1 hrep) hp1
+      (fun w => by simp +decide [Env.get, hM]) (crRep_mono hp1 hrep) (hp.trans hp1)
   rcases v with i | ⟨idx, ty⟩ | u | ⟨cn, cus⟩ | ⟨f, a⟩ | ⟨ty, b⟩ | ⟨ty, b⟩ | ⟨ty, vl, b⟩ | l | ⟨pn, pi, sub⟩
   · -- bvar
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact hleafK (fun v' hv' => by rw [hv] at hv'; cases hv'; simp [ENodeView.tagN]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv])
   · -- fvar
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_callPure (C := ctxH C H) crfL fMl mlParams [vv crfM, vv crfH, .const 0] mlBody
-      [pm, Enc.idxW h, BitVec.ofNat 64 0] (xs.lookup (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.ml
+    refine specR_callPure (C := ctxH C H) crfL fHml hmlParams [vv crfM, vv crfH, .const 0] hmlBody
+      [pm, Enc.idxW h, BitVec.ofNat 64 0] (fm (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.hml
       ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], rfl, trivial⟩
       (PostWV (ctxH C H) s) (fun o w s' H' => w = optWG boolW o ∧ H' = H)
       (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
-        (ml_spec C hok hc.ml (Enc.idxW h) (BitVec.ofNat 64 0) xs pm H s (mnodes_toH hm)))
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk)
+        (hml_specM C hok hc.ml hc.hml C.H.length (Enc.idxW h) (BitVec.ofNat 64 0) H pm fm s hm))
       (fun w H' _ ⟨hw, hH'⟩ => ?_)
     subst hw; subst H'
     rw [he h]
-    cases hlk : xs.lookup (Enc.idxW h, BitVec.ofNat 64 0) with
+    cases hlk : fm (Enc.idxW h, BitVec.ofNat 64 0) with
     | some r =>
       have hne1 : boolW r + 1 ≠ 0 := by cases r <;> decide
       refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne1) (fun _ => ?_)
         (fun h => absurd h (by decide))
       exact specR_crfRetI hok _ (vv crfM) r pm memo (by decide)
         (fun w => by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _)
-        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep (List.prefix_refl _)
+        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep hp
     | none =>
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
@@ -443,7 +451,7 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
       refine specR_loadI' crfC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp +decide) (by simp)
         (by simpa [encEView, Enc.encFVar] using wordsAt_mem0 P _ _ []) ?_
       exact specR_crfArm1I (D := ctxLocals ++ crfLocals) hok hc ih' h ty pm memo ⟨by decide, by decide, by decide, by decide, by decide⟩ hp
-        (List.prefix_refl _) hrep (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv])
+        hrep (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv])
   · -- sort
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact hleafK (fun v' hv' => by rw [hv] at hv'; cases hv'; simp [ENodeView.tagN]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv])
@@ -452,24 +460,24 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
     exact hleafK (fun v' hv' => by rw [hv] at hv'; cases hv'; simp [ENodeView.tagN]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv])
   · -- app
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_callPure (C := ctxH C H) crfL fMl mlParams [vv crfM, vv crfH, .const 0] mlBody
-      [pm, Enc.idxW h, BitVec.ofNat 64 0] (xs.lookup (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.ml
+    refine specR_callPure (C := ctxH C H) crfL fHml hmlParams [vv crfM, vv crfH, .const 0] hmlBody
+      [pm, Enc.idxW h, BitVec.ofNat 64 0] (fm (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.hml
       ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], rfl, trivial⟩
       (PostWV (ctxH C H) s) (fun o w s' H' => w = optWG boolW o ∧ H' = H)
       (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
-        (ml_spec C hok hc.ml (Enc.idxW h) (BitVec.ofNat 64 0) xs pm H s (mnodes_toH hm)))
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk)
+        (hml_specM C hok hc.ml hc.hml C.H.length (Enc.idxW h) (BitVec.ofNat 64 0) H pm fm s hm))
       (fun w H' _ ⟨hw, hH'⟩ => ?_)
     subst hw; subst H'
     rw [he h]
-    cases hlk : xs.lookup (Enc.idxW h, BitVec.ofNat 64 0) with
+    cases hlk : fm (Enc.idxW h, BitVec.ofNat 64 0) with
     | some r =>
       have hne1 : boolW r + 1 ≠ 0 := by cases r <;> decide
       refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne1) (fun _ => ?_)
         (fun h => absurd h (by decide))
       exact specR_crfRetI hok _ (vv crfM) r pm memo (by decide)
         (fun w => by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _)
-        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep (List.prefix_refl _)
+        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep hp
     | none =>
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
@@ -486,28 +494,28 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
         (by simpa [encEView, Enc.encApp] using wordsAt_mem0 P (Enc.idxW f) [Enc.idxW a] []) ?_
       refine specR_loadI' crfC2 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW a) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encApp] using wordsAt_mem1 P (Enc.idxW f) (Enc.idxW a) [] []) ?_
-      refine specR_crfArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h f a pm memo ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩ hp (List.prefix_refl _) hrep ?_ ?_ ?_ ?_ ?_
+      refine specR_crfArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h f a pm memo ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) <;> try rfl
   · -- lam
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_callPure (C := ctxH C H) crfL fMl mlParams [vv crfM, vv crfH, .const 0] mlBody
-      [pm, Enc.idxW h, BitVec.ofNat 64 0] (xs.lookup (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.ml
+    refine specR_callPure (C := ctxH C H) crfL fHml hmlParams [vv crfM, vv crfH, .const 0] hmlBody
+      [pm, Enc.idxW h, BitVec.ofNat 64 0] (fm (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.hml
       ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], rfl, trivial⟩
       (PostWV (ctxH C H) s) (fun o w s' H' => w = optWG boolW o ∧ H' = H)
       (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
-        (ml_spec C hok hc.ml (Enc.idxW h) (BitVec.ofNat 64 0) xs pm H s (mnodes_toH hm)))
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk)
+        (hml_specM C hok hc.ml hc.hml C.H.length (Enc.idxW h) (BitVec.ofNat 64 0) H pm fm s hm))
       (fun w H' _ ⟨hw, hH'⟩ => ?_)
     subst hw; subst H'
     rw [he h]
-    cases hlk : xs.lookup (Enc.idxW h, BitVec.ofNat 64 0) with
+    cases hlk : fm (Enc.idxW h, BitVec.ofNat 64 0) with
     | some r =>
       have hne1 : boolW r + 1 ≠ 0 := by cases r <;> decide
       refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne1) (fun _ => ?_)
         (fun h => absurd h (by decide))
       exact specR_crfRetI hok _ (vv crfM) r pm memo (by decide)
         (fun w => by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _)
-        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep (List.prefix_refl _)
+        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep hp
     | none =>
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
@@ -524,28 +532,28 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
         (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P (Enc.idxW ty) [Enc.idxW b] []) ?_
       refine specR_loadI' crfC2 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P (Enc.idxW ty) (Enc.idxW b) [] []) ?_
-      refine specR_crfArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h ty b pm memo ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩ hp (List.prefix_refl _) hrep ?_ ?_ ?_ ?_ ?_
+      refine specR_crfArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h ty b pm memo ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) <;> try rfl
   · -- forallE
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_callPure (C := ctxH C H) crfL fMl mlParams [vv crfM, vv crfH, .const 0] mlBody
-      [pm, Enc.idxW h, BitVec.ofNat 64 0] (xs.lookup (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.ml
+    refine specR_callPure (C := ctxH C H) crfL fHml hmlParams [vv crfM, vv crfH, .const 0] hmlBody
+      [pm, Enc.idxW h, BitVec.ofNat 64 0] (fm (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.hml
       ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], rfl, trivial⟩
       (PostWV (ctxH C H) s) (fun o w s' H' => w = optWG boolW o ∧ H' = H)
       (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
-        (ml_spec C hok hc.ml (Enc.idxW h) (BitVec.ofNat 64 0) xs pm H s (mnodes_toH hm)))
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk)
+        (hml_specM C hok hc.ml hc.hml C.H.length (Enc.idxW h) (BitVec.ofNat 64 0) H pm fm s hm))
       (fun w H' _ ⟨hw, hH'⟩ => ?_)
     subst hw; subst H'
     rw [he h]
-    cases hlk : xs.lookup (Enc.idxW h, BitVec.ofNat 64 0) with
+    cases hlk : fm (Enc.idxW h, BitVec.ofNat 64 0) with
     | some r =>
       have hne1 : boolW r + 1 ≠ 0 := by cases r <;> decide
       refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne1) (fun _ => ?_)
         (fun h => absurd h (by decide))
       exact specR_crfRetI hok _ (vv crfM) r pm memo (by decide)
         (fun w => by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _)
-        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep (List.prefix_refl _)
+        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep hp
     | none =>
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
@@ -562,28 +570,28 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
         (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P (Enc.idxW ty) [Enc.idxW b] []) ?_
       refine specR_loadI' crfC2 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P (Enc.idxW ty) (Enc.idxW b) [] []) ?_
-      refine specR_crfArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h ty b pm memo ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩ hp (List.prefix_refl _) hrep ?_ ?_ ?_ ?_ ?_
+      refine specR_crfArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h ty b pm memo ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) <;> try rfl
   · -- letE
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_callPure (C := ctxH C H) crfL fMl mlParams [vv crfM, vv crfH, .const 0] mlBody
-      [pm, Enc.idxW h, BitVec.ofNat 64 0] (xs.lookup (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.ml
+    refine specR_callPure (C := ctxH C H) crfL fHml hmlParams [vv crfM, vv crfH, .const 0] hmlBody
+      [pm, Enc.idxW h, BitVec.ofNat 64 0] (fm (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.hml
       ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], rfl, trivial⟩
       (PostWV (ctxH C H) s) (fun o w s' H' => w = optWG boolW o ∧ H' = H)
       (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
-        (ml_spec C hok hc.ml (Enc.idxW h) (BitVec.ofNat 64 0) xs pm H s (mnodes_toH hm)))
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk)
+        (hml_specM C hok hc.ml hc.hml C.H.length (Enc.idxW h) (BitVec.ofNat 64 0) H pm fm s hm))
       (fun w H' _ ⟨hw, hH'⟩ => ?_)
     subst hw; subst H'
     rw [he h]
-    cases hlk : xs.lookup (Enc.idxW h, BitVec.ofNat 64 0) with
+    cases hlk : fm (Enc.idxW h, BitVec.ofNat 64 0) with
     | some r =>
       have hne1 : boolW r + 1 ≠ 0 := by cases r <;> decide
       refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne1) (fun _ => ?_)
         (fun h => absurd h (by decide))
       exact specR_crfRetI hok _ (vv crfM) r pm memo (by decide)
         (fun w => by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _)
-        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep (List.prefix_refl _)
+        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep hp
     | none =>
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
@@ -604,31 +612,31 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
       refine specR_loadI' crfC3 _ (P + 16) (P + BitVec.ofNat 64 16) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encLet] using wordsAt_mem2 P (Enc.idxW ty) (Enc.idxW vl) (Enc.idxW b) [] []) ?_
       refine specR_crfArm3I (D := ctxLocals ++ crfLocals) hok hc ih' h ty vl b pm memo ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
-        hp (List.prefix_refl _) hrep ?_ ?_ ?_ ?_ ?_ ?_
+        hp hrep ?_ ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) <;> try rfl
   · -- lit
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact hleafK (fun v' hv' => by rw [hv] at hv'; cases hv'; simp [ENodeView.tagN]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv])
   · -- proj
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_callPure (C := ctxH C H) crfL fMl mlParams [vv crfM, vv crfH, .const 0] mlBody
-      [pm, Enc.idxW h, BitVec.ofNat 64 0] (xs.lookup (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.ml
+    refine specR_callPure (C := ctxH C H) crfL fHml hmlParams [vv crfM, vv crfH, .const 0] hmlBody
+      [pm, Enc.idxW h, BitVec.ofNat 64 0] (fm (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.hml
       ⟨by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv], rfl, trivial⟩
       (PostWV (ctxH C H) s) (fun o w s' H' => w = optWG boolW o ∧ H' = H)
       (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
-        (ml_spec C hok hc.ml (Enc.idxW h) (BitVec.ofNat 64 0) xs pm H s (mnodes_toH hm)))
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk)
+        (hml_specM C hok hc.ml hc.hml C.H.length (Enc.idxW h) (BitVec.ofNat 64 0) H pm fm s hm))
       (fun w H' _ ⟨hw, hH'⟩ => ?_)
     subst hw; subst H'
     rw [he h]
-    cases hlk : xs.lookup (Enc.idxW h, BitVec.ofNat 64 0) with
+    cases hlk : fm (Enc.idxW h, BitVec.ofNat 64 0) with
     | some r =>
       have hne1 : boolW r + 1 ≠ 0 := by cases r <;> decide
       refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne1) (fun _ => ?_)
         (fun h => absurd h (by decide))
       exact specR_crfRetI hok _ (vv crfM) r pm memo (by decide)
         (fun w => by simp +decide [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _)
-        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep (List.prefix_refl _)
+        (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) hrep hp
     | none =>
       refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
@@ -648,7 +656,7 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
       refine specR_loadI' crfC1 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW sub) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encProj] using wordsAt_mem1 P (Enc.idxW pn) (Enc.idxW sub) (Enc.limbs pi) []) ?_
       refine specR_crfProjK (D := ctxLocals ++ crfLocals) hok hc ih' h sub pn pm memo ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩
-        hp (List.prefix_refl _) hrep ?_ ?_ ?_ ?_ ?_ ?_
+        hp hrep ?_ ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, crfParams, ctxEnv]) <;> try rfl
 
 def crffE := ofString "crff_e"

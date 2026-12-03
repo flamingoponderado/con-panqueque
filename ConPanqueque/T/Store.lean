@@ -93,8 +93,18 @@ def CacheK.isMode : CacheK → Bool
 def encN (h : EIdx) : List (BitVec 64) := [Enc.idxW h]
 def natW (n : Nat) : BitVec 64 := BitVec.ofNat 64 n
 
+/-- A bijective word mix (multiply by an odd constant, then fold the high half down), so the generic table's
+`hashW` (a one-word key hashes to itself, the slot is its low bits) scatters consecutive handles of every tag. -/
+def mixM : BitVec 64 := 0x9E3779B97F4A7C15#64
+def mixI : BitVec 64 := 0xf1de83e19937733d#64
+def mixW (w : BitVec 64) : BitVec 64 := (w * mixM) ^^^ ((w * mixM) >>> (32 : Nat))
+
+/-- The `EIdx → Nat` memos' key: the mixed handle word (their keys are handles of one large term, where the
+unmixed word would fill a contiguous probe run). -/
+def encNM (h : EIdx) : List (BitVec 64) := [mixW (Enc.idxW h)]
+
 def MemoAtN {σ : Type} (t : PanSemStateFiniteExact 64 σ) (G : BitVec 64) (g : VGeo) (m : Std.HashMap EIdx Nat) : Prop :=
-  MemoAtG encN natW t G g m ∧ ∀ (k : EIdx) (v : Nat), m[k]? = some v → v < 2 ^ 63
+  MemoAtG encNM natW t G g m ∧ ∀ (k : EIdx) (v : Nat), m[k]? = some v → v < 2 ^ 63
 
 theorem memoAtN_frame {σ : Type} {t u : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo} {m : Std.HashMap EIdx Nat}
     (h : MemoAtN t G g m) (hm : ∀ c, inR g c → u.memory c = t.memory c)

@@ -20,15 +20,15 @@ def fFvr := ofString "fvarRangeGo"
 def callF (x arg : MlS) : ProgHOL 64 :=
   .call (some (some (.local, x), none)) fFvr [.op .sub [vv pFu, .const 1], vv arg]
 
-/-- `KB[0] := h; x := memoGet(G, 1)`; a hit answers. -/
+/-- `KB[0] := mix h; x := memoGet(G, 1)`; a hit answers. -/
 def probedF (G : BitVec 64) (miss : ProgHOL 64) : ProgHOL 64 :=
-  .seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) (vv pH))
+  .seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) (mixE (vv pH)))
     (.seq (.call (some (some (.local, lX), none)) fMemoGet [.const G, .const 1])
       (.ite (vv lX) (.return (.op .sub [vv lX, .const 1])) miss))
 
-/-- `KB[0] := h; memoSet(G, 1, w); return w`. -/
+/-- `KB[0] := mix h; memoSet(G, 1, w); return w`. -/
 def setRetF (G : BitVec 64) : ProgHOL 64 :=
-  .seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) (vv pH))
+  .seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) (mixE (vv pH)))
     (.seq (.call (some (some (.local, lX), none)) fMemoSet [.const G, .const 1, vv lW]) (.return (vv lW)))
 
 /-- `w := max w z; rest`. -/
@@ -131,8 +131,8 @@ theorem probedF_spec {C : Ctx} (hok : CtxOK C) (B : ProgHOL 64) (hc : CodesF C B
     SpecR (Inv (σ := σ) C s Γ M DI) (probedF (C.mG (.n .fvarB)) miss) s
       (do match ← fvarBGet h with | some r => pure r | none => m) (PostN C) := by
   unfold probedF
-  refine specR_memoGetNI .fvarB fvarBGet fvarBGet_run hc.memoGet hc.memoProbe hok lX (vv pH) h (by decide)
-    (by simp [hh]) hkb (fun r hr => ?_)
+  refine specR_memoGetNI .fvarB fvarBGet fvarBGet_run hc.memoGet hc.memoProbe hok lX (mixE (vv pH)) h (by decide)
+    (sev_mixE (by simp [hh])) hkb (fun r hr => ?_)
   cases r with
   | some w =>
     have hw := hr w rfl
@@ -143,14 +143,14 @@ theorem probedF_spec {C : Ctx} (hok : CtxOK C) (B : ProgHOL 64) (hc : CodesF C B
   | none =>
     exact specR_ifI (vv lX) 0 (by simp [optWG]) (fun hw => absurd rfl hw) (fun _ => hmiss)
 
-/-- `KB[0] := h; memoSet(fvarBC, w); return w`. -/
+/-- `KB[0] := mix h; memoSet(fvarBC, w); return w`. -/
 theorem setRetF_spec {C : Ctx} (hok : CtxOK C) (B : ProgHOL 64) (hc : CodesF C B) {s : AState} {Γ : Env}
     {M : Mem} (h : EIdx) (r : Nat) (hr : r < 2 ^ 63)
     (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB) (hw : Γ.get lW = some (natW r)) :
     SpecR (Inv (σ := σ) C s Γ M DI) (setRetF (C.mG (.n .fvarB))) s (do fvarBSet h r; pure r) (PostN C) := by
   unfold setRetF
-  refine specR_memoSetNI hok .fvarB fvarBSet fvarBSet_run hc.memoSet hc.memoIns lX (vv pH) (vv lW) h r hr
-    (by decide) (by simp [hh]) (by simp [hw]) hkb (fun w => ?_)
+  refine specR_memoSetNI hok .fvarB fvarBSet fvarBSet_run hc.memoSet hc.memoIns lX (mixE (vv pH)) (vv lW) h r hr
+    (by decide) (sev_mixE (by simp [hh])) (by simp [hw]) hkb (fun w => ?_)
   exact specR_returnI (vv lW) (natW r) (by simp +decide [hw]) (fun t ht => ⟨rfl, hr, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- `w := max w z`. -/

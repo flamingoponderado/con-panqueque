@@ -149,14 +149,15 @@ def NCGSpec (n : Nat) : Prop :=
       BitVec.ofNat 64 n, 0] ++ cxW C om ctx pp))) (ncgBody C) s
       (nestCtors mode C.fe ctx false n prog hi us ds names holes (cs.drop j) ns outs) (PostNCG (ctxH C H))
 
-/-- **`nestFieldsF`** at fuel `n`. -/
+/-- **`nestFieldsF`** at fuel `n`: the accumulators as cons lists (newest first). -/
 def NFGSpec (n : Nat) : Prop :=
   ∀ (prog : List NestHole) (pg : Nat) (ns : NestState) (ons base nF j : Nat) (cur : EIdx)
-    (ks : List NestFieldKind) (nds : List EIdx) (oks onds : Nat) (H : List (BitVec 64)) (s : AState), C.H <+: H →
-    ProgOK C H pg prog → NSRep C H ons ns → BlkAt H oks (ks.map kindW) → BlkAt H onds (nds.map Enc.idxW) →
+    (ks : List NestFieldKind) (nds : List EIdx) (pks pnds : BitVec 64) (H : List (BitVec 64)) (s : AState), C.H <+: H →
+    ProgOK C H pg prog → NSRep C H ons ns → ExRL.RL C H pks (ks.reverse.map kindW) →
+    ExRL.RL C H pnds (nds.reverse.map Enc.idxW) → ks.length ≤ j → nds.length ≤ j →
     base + j + nF + n < 2 ^ 62 → n < 2 ^ 58 →
     SpecR (σ := σ) (Pre (ctxH C H) s (nfgParams.zip ([BitVec.ofNat 64 n, BitVec.ofNat 64 base, BitVec.ofNat 64 nF,
-      BitVec.ofNat 64 j, Enc.idxW cur, cellA C oks, cellA C onds, cellA C pg, cellA C ons] ++ cxW C om ctx pp)))
+      BitVec.ofNat 64 j, Enc.idxW cur, pks, pnds, cellA C pg, cellA C ons] ++ cxW C om ctx pp)))
       (nfgBody C) s (nestFields mode C.fe ctx n prog base nF j cur ns ks nds) (PostNFG (ctxH C H))
 
 end

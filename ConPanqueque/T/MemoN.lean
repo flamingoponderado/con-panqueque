@@ -19,6 +19,35 @@ theorem encN_inj : ∀ x y, encN x = encN y → x = y := by
   simp only [encN, List.cons.injEq, and_true] at h
   exact Enc.idxW_inj h
 
+theorem xs32_inv (t : BitVec 64) :
+    (t ^^^ (t >>> (32 : Nat))) ^^^ ((t ^^^ (t >>> (32 : Nat))) >>> (32 : Nat)) = t := by
+  have h : (t ^^^ (t >>> (32 : Nat))) >>> (32 : Nat) = t >>> (32 : Nat) := by
+    rw [BitVec.ushiftRight_xor_distrib]
+    have : (t >>> (32 : Nat)) >>> (32 : Nat) = 0 := by
+      apply BitVec.eq_of_toNat_eq; simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+      rw [Nat.div_div_eq_div_mul]; exact Nat.div_eq_of_lt (by have := t.isLt; omega)
+    rw [this]; exact BitVec.xor_zero
+  rw [h, BitVec.xor_assoc, BitVec.xor_self]; exact BitVec.xor_zero
+
+theorem mixMI : mixM * mixI = 1 := by decide
+
+theorem mixW_inj {x y : BitVec 64} (h : mixW x = mixW y) : x = y := by
+  have e : ∀ w, ((mixW w) ^^^ (mixW w >>> (32 : Nat))) * mixI = w := by
+    intro w; simp only [mixW]; rw [xs32_inv, BitVec.mul_assoc, mixMI]; exact BitVec.mul_one _
+  rw [← e x, ← e y, h]
+
+theorem encNM_inj : ∀ x y, encNM x = encNM y → x = y := by
+  intro x y h
+  simp only [encNM, List.cons.injEq, and_true] at h
+  exact Enc.idxW_inj (mixW_inj h)
+
+/-- The Pancake expression of `mixW`. -/
+def mixE (e : ExpHOL 64) : ExpHOL 64 :=
+  .op .xor [.panop .mul [e, .const mixM], .shift .lsr (.panop .mul [e, .const mixM]) (.const 32)]
+
+theorem sev_mixE {Γ : Env} {e : ExpHOL 64} {w : BitVec 64} (h : sev Γ e = some w) : sev Γ (mixE e) = some (mixW w) := by
+  simp [mixE, sev, h, mixW]
+
 theorem natW_add_one_ne (n : Nat) (hn : n < 2 ^ 63) : natW n + 1 ≠ 0 := by
   intro h
   have := congrArg BitVec.toNat h
@@ -41,24 +70,24 @@ theorem specR_memoGetNI {β : Type} {C : Ctx} (mk : MemoNK) (getOp : EIdx → AM
     (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64} {k : Option Nat → AM β}
     {R : β → BitVec 64 → AState → PState σ → Prop}
     (x : MlS) (eh : ExpHOL 64) (h : EIdx) (hx : x ∈ D)
-    (heh : sev Γ eh = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB)
+    (heh : sev Γ eh = some (mixW (Enc.idxW h))) (hkb : Γ.get lKb = some C.KB)
     (hk : ∀ r, (∀ n, r = some n → n < 2 ^ 63) → SpecR (Inv C s ((x, optWG natW r) :: Γ) [] D) rest s (k r) R) :
     SpecR (Inv C s Γ M D)
       (.seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) eh)
         (.seq (.call (some (some (.local, x), none)) fMemoGet [.const (C.mG (.n mk)), .const 1]) rest))
       s (getOp h >>= k) R := by
-  refine specR_storeKBI hok 0 (by decide) eh (Enc.idxW h) heh hkb ?_
+  refine specR_storeKBI hok 0 (by decide) eh (mixW (Enc.idxW h)) heh hkb ?_
   refine specR_call2IM x fMemoGet pG pLen (by decide) (.const (C.mG (.n mk))) (.const 1) memoGetBody (C.mG (.n mk))
     1 hx hcodeG rfl rfl
     (fun a w s' st => s' = s ∧ w = optWG natW a ∧ (∀ n, a = some n → n < 2 ^ 63) ∧ SR C s st)
     (fun _ _ _ _ hp => by rw [hp.1]; exact hp.2.2.2)
     (fun u hsr hM h1 h2 => ?_) (fun a w s' st hp => by obtain ⟨rfl, rfl, hb, _⟩ := hp; exact hk a hb)
-  have hW : Words u C.KB (encN h) := by
+  have hW : Words u C.KB (encNM h) := by
     intro j hj
-    have e : j = 0 := by simp [encN] at hj; omega
-    subst e; exact hM _ _ (by simp [encN])
-  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.n mk)) C.KB (C.mg (.n mk)) encN_inj (memoSelN mk s.memos) h s u
-    (hsr.memoN mk).1 hW (by simp [encN]) hsr.gkb h1 h2 (by rw [hsr.code]; exact hcodeP)
+    have e : j = 0 := by simp [encNM] at hj; omega
+    subst e; exact hM _ _ (by simp [encNM])
+  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.n mk)) C.KB (C.mg (.n mk)) encNM_inj (memoSelN mk s.memos) h s u
+    (hsr.memoN mk).1 hW (by simp [encNM]) hsr.gkb h1 h2 (by rw [hsr.code]; exact hcodeP)
   refine specR_congr (hget h s) (specR_mono (specR_run G) (fun v hv => hv) (fun a w s' st hp => ?_))
   obtain ⟨hrun, hs, hw, hm, hd', hg, hc⟩ := hp
   have ha : a = (memoSelN mk s.memos)[h]? := by
@@ -73,7 +102,7 @@ theorem specR_memoSetNI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoNK) (set
     {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64} {k : Unit → AM β}
     {R : β → BitVec 64 → AState → PState σ → Prop}
     (x : MlS) (eh ev : ExpHOL 64) (h : EIdx) (r : Nat) (hr : r < 2 ^ 63) (hx : x ∈ D)
-    (heh : sev Γ eh = some (Enc.idxW h)) (hev : sev Γ ev = some (natW r)) (hkb : Γ.get lKb = some C.KB)
+    (heh : sev Γ eh = some (mixW (Enc.idxW h))) (hev : sev Γ ev = some (natW r)) (hkb : Γ.get lKb = some C.KB)
     (hk : ∀ w, SpecR (Inv C { s with memos := memoUpdN mk s.memos ((memoSelN mk s.memos).insert h r) }
       ((x, w) :: Γ) [] D) rest { s with memos := memoUpdN mk s.memos ((memoSelN mk s.memos).insert h r) }
       (k ()) R) :
@@ -82,18 +111,18 @@ theorem specR_memoSetNI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoNK) (set
         (.seq (.call (some (some (.local, x), none)) fMemoSet [.const (C.mG (.n mk)), .const 1, ev]) rest))
       s (setOp h r >>= k) R := by
   let s' : AState := { s with memos := memoUpdN mk s.memos ((memoSelN mk s.memos).insert h r) }
-  refine specR_storeKBI hok 0 (by decide) eh (Enc.idxW h) heh hkb ?_
+  refine specR_storeKBI hok 0 (by decide) eh (mixW (Enc.idxW h)) heh hkb ?_
   refine specR_call3IM x fMemoSet pG pLen pVal (by decide) (by decide) (by decide) (.const (C.mG (.n mk))) (.const 1) ev
     memoSetBody (C.mG (.n mk)) 1 (natW r) hx hcodeS rfl rfl hev
     (fun _ _ s'' st => s'' = s' ∧ SR C s' st) (fun _ _ _ _ hp => by rw [hp.1]; exact hp.2)
     (fun u hsr hM h1 h2 h3 => ?_) (fun a w s'' st hp => by obtain ⟨rfl, _⟩ := hp; exact hk w)
-  have hW : Words u C.KB (encN h) := by
+  have hW : Words u C.KB (encNM h) := by
     intro j hj
-    have e : j = 0 := by simp [encN] at hj; omega
-    subst e; exact hM _ _ (by simp [encN])
-  have S := memoSet_spec (σ := σ) (C.mG (.n mk)) C.KB (C.mg (.n mk)) encN_inj (memoSelN mk s.memos) h r s u
-    (hsr.memoN mk).1 hW (by simp [encN])
-    (fun j hj => hok.kbMemo (.n mk) j (by simp [encN] at hj; omega)) (fun j hj => hok.mdescMemo (.n mk) (.n mk) j hj)
+    have e : j = 0 := by simp [encNM] at hj; omega
+    subst e; exact hM _ _ (by simp [encNM])
+  have S := memoSet_spec (σ := σ) (C.mG (.n mk)) C.KB (C.mg (.n mk)) encNM_inj (memoSelN mk s.memos) h r s u
+    (hsr.memoN mk).1 hW (by simp [encNM])
+    (fun j hj => hok.kbMemo (.n mk) j (by simp [encNM] at hj; omega)) (fun j hj => hok.mdescMemo (.n mk) (.n mk) j hj)
     hsr.gkb h1 h2 h3 (by rw [hsr.code]; exact hcodeI)
   intro t ht
   rcases S t ht with hs | ⟨w, hr', _, s'', _, hp⟩

@@ -339,7 +339,7 @@ theorem fso_spec (C : Ctx) (hok : CtxOK C) (hc : FsoCodes C) (d : Nat) (hd : d <
       H'[o + 1]? = some pm)
     (fun rm w s' st ⟨h1, H', o, pm, hp', hw, h0, h1', _, hsr⟩ => ⟨H', hp', ⟨h1, o, pm, hw, h0, h1'⟩, by subst h1; exact hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu wsParams _ rfl hlk)
-      (ws_spec C hok hc.ws coreWalkFuel CV.coreWalkFuel_lt d f ∅ H s 0 hp hd (wsRep_empty C H)))
+      (ws_specH C hok hc.ws coreWalkFuel CV.coreWalkFuel_lt d f H s hd))
     (fun rm w s1 H1 hp1 ⟨hs1, o, pm, hw, h0, h1'⟩ => ?_)
   subst hs1 hw
   obtain ⟨r1, m1⟩ := rm

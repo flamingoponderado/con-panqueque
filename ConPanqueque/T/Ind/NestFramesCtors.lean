@@ -197,24 +197,15 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       have hfwA := ConPanqueque.T.Decl.nd_lt_iff n (2 ^ 58) (by omega) (by omega)
       refine specR_ifI _ 0 (by simp only [sev, sev_vv]; simp +decide [Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega)
         (fun h => absurd rfl h) (fun _ => ?_)
-      refine specR_alloc1I (ctxOK_H hok H5) ncgK0 (.const 0) 0 (by decide) (fun _ => rfl) (fun Ha wsa hpa hwsa => ?_)
-      have ga : ((Ha ++ wsa).set Ha.length 0)[Ha.length]? = some 0 := by simp [List.getElem?_set, hwsa]
-      have hpa' : H5 <+: _ := (hpa : H5 <+: Ha).trans (img1_prefix Ha wsa 0 hwsa)
-      refine specR_alloc1I (ctxOK_H hok _) ncgN0 (.const 0) 0 (by decide) (fun _ => rfl) (fun Hb wsb hpb hwsb => ?_)
-      have gb : ((Hb ++ wsb).set Hb.length 0)[Hb.length]? = some 0 := by simp [List.getElem?_set, hwsb]
-      have hpb' : _ <+: _ := (hpb : _ <+: Hb).trans (img1_prefix Hb wsb 0 hwsb)
-      have hpH57 : H5 <+: ((Hb ++ wsb).set Hb.length 0) := hpa'.trans hpb'
-      have hpH7 : C.H <+: ((Hb ++ wsb).set Hb.length 0) := hpH5.trans hpH57
-      have hp07 : H <+: ((Hb ++ wsb).set Hb.length 0) := hp05.trans hpH57
-      have hk0 : BlkAt ((Hb ++ wsb).set Hb.length 0) Ha.length (([] : List NestFieldKind).map kindW) :=
-        ⟨by have := get_prefix ga hpb'; simpa using this, fun i hi => by simp at hi⟩
-      have hn0 : BlkAt ((Hb ++ wsb).set Hb.length 0) Hb.length (([] : List EIdx).map Enc.idxW) :=
-        ⟨by simpa using gb, fun i hi => by simp at hi⟩
+      refine specR_assignI ncgK0 (.const 0) 0 (by decide) rfl ?_
+      refine specR_assignI ncgN0 (.const 0) 0 (by decide) rfl ?_
+      have hpH7 : C.H <+: H5 := hpH5
+      have hp07 : H <+: H5 := hp05
       refine specR_callNIH (C := ctxH C _) ncgR3 fNfg nfgParams
         ([vv ncgFu2, vv ncgHi, vv ncgNF, .const 0, vv ncgCr, vv ncgK0, vv ncgN0, vv ncgPg, vv ncgNs] ++
           cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt) (nfgBody C)
         ([BitVec.ofNat 64 n, BitVec.ofNat 64 hi, BitVec.ofNat 64 nF, BitVec.ofNat 64 0, Enc.idxW cr,
-          cellA C Ha.length, cellA C Hb.length, cellA C pg, cellA C ons] ++ cxW C om ctx pp)
+          0, 0, cellA C pg, cellA C ons] ++ cxW C om ctx pp)
         (by decide) rfl (by decide) hc.nfg
         ⟨by simp +decide [sev, Env.get_cons], (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), rfl, (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), trivial⟩
         (PostNFG (ctxH C _)) (fun r w _ H' => ∃ o ok on ons, w = cellA C o ∧ H'[o]? = some (cellA C ok) ∧
@@ -223,8 +214,9 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         (fun r w s' st ⟨H', o, ok, on, ons, hp', hw, h1, h2, h3, h4, h5, h6, h7, hsr⟩ =>
           ⟨H', hp', ⟨o, ok, on, ons, hw, h1, h2, h3, h4, h5, h6, h7⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfgParams _ rfl hlk)
-          (hnf prog pg ns ons hi nF 0 cr [] [] Ha.length Hb.length _ s5 hpH7
-            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by omega) (by omega)))
+          (hnf prog pg ns ons hi nF 0 cr [] [] 0 0 H5 s5 hpH7
+            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) rfl rfl (Nat.le_refl _) (Nat.le_refl _)
+            (by omega) (by omega)))
         (fun r w s7 H7 hp7 ⟨o7, ok, on, ons7, hw7, h70, hks, h71, hnds, h72, h73, hns2⟩ => ?_)
       subst hw7
       obtain ⟨ks, nds, cur, ns2⟩ := r
@@ -431,24 +423,15 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       have hfwA := ConPanqueque.T.Decl.nd_lt_iff fu (2 ^ 58) (by omega) (by omega)
       refine specR_ifI _ 0 (by simp only [sev, sev_vv]; simp +decide [Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega)
         (fun h => absurd rfl h) (fun _ => ?_)
-      refine specR_alloc1I (ctxOK_H hok H6) ncgK0 (.const 0) 0 (by decide) (fun _ => rfl) (fun Ha wsa hpa hwsa => ?_)
-      have ga : ((Ha ++ wsa).set Ha.length 0)[Ha.length]? = some 0 := by simp [List.getElem?_set, hwsa]
-      have hpa' : H6 <+: _ := (hpa : H6 <+: Ha).trans (img1_prefix Ha wsa 0 hwsa)
-      refine specR_alloc1I (ctxOK_H hok _) ncgN0 (.const 0) 0 (by decide) (fun _ => rfl) (fun Hb wsb hpb hwsb => ?_)
-      have gb : ((Hb ++ wsb).set Hb.length 0)[Hb.length]? = some 0 := by simp [List.getElem?_set, hwsb]
-      have hpb' : _ <+: _ := (hpb : _ <+: Hb).trans (img1_prefix Hb wsb 0 hwsb)
-      have hpH67 : H6 <+: ((Hb ++ wsb).set Hb.length 0) := hpa'.trans hpb'
-      have hpH7 : C.H <+: ((Hb ++ wsb).set Hb.length 0) := hpH6.trans hpH67
-      have hp07 : H <+: ((Hb ++ wsb).set Hb.length 0) := hp06.trans hpH67
-      have hk0 : BlkAt ((Hb ++ wsb).set Hb.length 0) Ha.length (([] : List NestFieldKind).map kindW) :=
-        ⟨by have := get_prefix ga hpb'; simpa using this, fun i hi => by simp at hi⟩
-      have hn0 : BlkAt ((Hb ++ wsb).set Hb.length 0) Hb.length (([] : List EIdx).map Enc.idxW) :=
-        ⟨by simpa using gb, fun i hi => by simp at hi⟩
+      refine specR_assignI ncgK0 (.const 0) 0 (by decide) rfl ?_
+      refine specR_assignI ncgN0 (.const 0) 0 (by decide) rfl ?_
+      have hpH7 : C.H <+: H6 := hpH6
+      have hp07 : H <+: H6 := hp06
       refine specR_callNIH (C := ctxH C _) ncgR3 fNfg nfgParams
         ([vv ncgFu2, vv ncgHi, vv ncgNF, .const 0, vv ncgCr, vv ncgK0, vv ncgN0, vv ncgPg, vv ncgNs] ++
           cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt) (nfgBody C)
         ([BitVec.ofNat 64 fu, BitVec.ofNat 64 hi, BitVec.ofNat 64 nF, BitVec.ofNat 64 0, Enc.idxW cr,
-          cellA C Ha.length, cellA C Hb.length, cellA C pg, cellA C ons] ++ cxW C om ctx pp)
+          0, 0, cellA C pg, cellA C ons] ++ cxW C om ctx pp)
         (by decide) rfl (by decide) hc.nfg
         ⟨by simp +decide [sev, Env.get_cons], (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), rfl, (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncgParams, cxW, ctxEnv]), trivial⟩
         (PostNFG (ctxH C _)) (fun r w _ H' => ∃ o ok on ons, w = cellA C o ∧ H'[o]? = some (cellA C ok) ∧
@@ -457,8 +440,9 @@ theorem ncg_gen (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         (fun r w s' st ⟨H', o, ok, on, ons, hp', hw, h1, h2, h3, h4, h5, h6, h7, hsr⟩ =>
           ⟨H', hp', ⟨o, ok, on, ons, hw, h1, h2, h3, h4, h5, h6, h7⟩, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfgParams _ rfl hlk)
-          (hnf prog pg ns ons hi nF 0 cr [] [] Ha.length Hb.length _ s6 hpH7
-            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) hk0 hn0 (by omega) (by omega)))
+          (hnf prog pg ns ons hi nF 0 cr [] [] 0 0 H6 s6 hpH7
+            (progOK_mono (hp.trans hp07) hpg) (nsRep_mono hp07 hns) rfl rfl (Nat.le_refl _) (Nat.le_refl _)
+            (by omega) (by omega)))
         (fun r w s7 H7 hp7 ⟨o7, ok, on, ons7, hw7, h70, hks, h71, hnds, h72, h73, hns2⟩ => ?_)
       subst hw7
       obtain ⟨ks, nds, cur, ns2⟩ := r

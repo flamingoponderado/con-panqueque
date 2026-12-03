@@ -158,14 +158,13 @@ theorem dra_spec (C : Ctx) (hok : CtxOK C) (hc : DRACodes C) (names : List NIdx)
       (by decide) hc.mx.self
       ⟨rfl, by simp +decide [sev, Env.get_cons, Env.get, draParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, draParams, ctxEnv], by simp +decide [sev, Env.get_cons], rfl, trivial⟩
-      (WC.PostLb (ctxH C H1) s1)
+      (WC.PostMx (ctxH C H1) s1)
       (fun rm w s' H' => s' = s1 ∧ ∃ o pm', w = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧ H'[o + 1]? = some pm' ∧
-        WC.LbRep C H' pm' rm.2)
+        WC.MxRep (ctxH C H1) H' pm' rm.2)
       (fun rm w s' st ⟨h1, H', o, pm', hp', hw, h0, h1', hrep', hsr⟩ =>
-        ⟨H', hp', ⟨h1, o, pm', hw, h0, h1', WC.lbRep_ofH hrep'⟩, by subst h1; exact hsr⟩)
+        ⟨H', hp', ⟨h1, o, pm', hw, h0, h1', hrep'⟩, by subst h1; exact hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu WC.mxParams _ rfl hlk)
-        (WC.mx_spec C hok hc.mx names pn hl hns coreWalkFuel CV.coreWalkFuel_lt tys[i] ∅ H1 s1 0 (hp.trans hp1')
-          (WC.lbRep_empty C H1)))
+        (WC.mx_specH C hok hc.mx names pn hl hns coreWalkFuel CV.coreWalkFuel_lt tys[i] H1 s1 (hp.trans hp1')))
       (fun rm w s' H2 hp2 ⟨hs', o, pm', hw, h0, h1', hrep'⟩ => ?_)
     subst s'; subst hw
     have hp2' : H1 <+: H2 := hp2
