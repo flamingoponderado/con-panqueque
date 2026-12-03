@@ -70,6 +70,46 @@ theorem hLE_of {C : Ctx} (hok : CtxOK C) (hl : LvlCodes C) :
   obtain ⟨lv, hlv⟩ := Option.isSome_iff_exists.mp hv
   exact eqvS_of hok hl H u v s1 lu lv hlu hlv ht.1.cok
 
+/-! ## A memory-neutral external call
+
+`@f(0, 0, 0, 0)` reads and writes no bytes: either the oracle ends the run (a stop) or the call returns with
+memory, locals, globals and code as they were (only the FFI state moves). The fold uses it (`fRel`) so the
+C side can give the kernel back the pages of the emptied memo and cache tables that read all zero; such a
+page reads zero again afterwards, so no value the program can read changes. -/
+
+theorem callFFI_ret_nil {st : HolFfiState σ} {nm : HolFfiName} {c : List (BitVec 8)} {st' : HolFfiState σ}
+    {nb : List (BitVec 8)} (h : callFFIHOL st nm c [] = .ret st' nb) : nb = [] := by
+  unfold callFFIHOL at h
+  split at h
+  · simp only [HolFfiResult.ret.injEq] at h; rw [← h.2]
+  · split at h
+    · split at h
+      · simp only [HolFfiResult.ret.injEq] at h; rw [← h.2]; apply List.eq_nil_of_length_eq_zero; assumption
+      · cases h
+    · cases h
+
+/-- `@f(0, 0, 0, 0); rest`: the continuation runs from the same invariant. -/
+theorem specR_ffiNopI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
+    {rest : ProgHOL 64} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (f : MlS)
+    (h : SpecR (Inv C s Γ M D) rest s m R) :
+    SpecR (Inv C s Γ M D) (.seq (.extCall f (.const 0) (.const 0) (.const 0) (.const 0)) rest) s m R := by
+  refine specR_step (Q := Inv C s Γ M D) ?_ h
+  intro t ht
+  rw [evaluateHOLFiniteState_extCall_source]
+  have e0 : @evalHOLFinite 64 σ _ t (fun a => Classical.propDecidable (t.memaddrs a)) (.const 0) =
+      some (.val (.word 0)) := by simp only [evalHOLFinite]; exact inv_ev ht rfl
+  rw [e0]
+  have h0 : ∀ g, readBytearrayWordHOL (byteWidth := 8) (0 : BitVec 64) (BitVec.toNat (0 : BitVec 64)) g = some [] :=
+    fun g => rfl
+  simp only [h0]
+  cases hffi : callFFIHOL t.ffi (.extCall f) [] [] with
+  | final ev => exact Or.inl (Or.inr ⟨ev, rfl⟩)
+  | ret ffi' nb =>
+    have hnb : nb = [] := callFFI_ret_nil hffi
+    subst hnb
+    refine Or.inr ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl, fun x v hx => ht.env x v hx, fun a v hav => ht.mem a v hav,
+      fun x hx => ht.decl x hx⟩
+
 end
 
 
@@ -84,6 +124,9 @@ def foS := ofString "fo_s"
 def foM := ofString "fo_m"
 def foParams : List MlS := [foP, foI, foN, foS]
 def foLocals : List MlS := [foQ, foR, foM]
+/-- The page-release call (`pancake/ffi_checker.c`'s `ffirelease`): after the heap reset, the emptied memo
+and cache tables' all-zero pages go back to the kernel. -/
+def fRel := ofString "release"
 
 /-- Check records `i …` of the pointer block at `foP`; the value heap is reset after each record. -/
 def foldBody : ProgHOL 64 := prologue foLocals
@@ -92,8 +135,9 @@ def foldBody : ProgHOL 64 := prologue foLocals
     (.seq (.assign .local foM (.var .global gHt))
     (.seq (.call (some (some (.local, foR), none)) fStep [vv foQ, vv foS])
     (.seq (.assign .global gHt (vv foM))
+    (.seq (.extCall fRel (.const 0) (.const 0) (.const 0) (.const 0))
     (.seq (.call (some (some (.local, foR), none)) fFold [vv foP, .op .add [vv foI, .const 1], vv foN, vv foS])
-      (.return (vv foR)))))))
+      (.return (vv foR))))))))
     (.return (.const 0)))
 
 /-- Every function the fold calls. -/
@@ -225,6 +269,8 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
     subst eC
     -- the heap reset: back to the mark, the step's allocations freed
     refine specR_resetI foM H0 hpH (by simp +decide [Env.get]; rfl) ?_
+    -- the page release: memory as it was
+    refine specR_ffiNopI fRel ?_
     have hokN0 : CtxOK (ctxNewT C0 a EH envM tblM H0) := ctxOK_H hokN H0
     have hinv1 : ∃ (env : ConLeche.Env) (pinsP : List ConLeche.NatOpPinSet),
         ConPanqueque.Bridge.SeqOK env (ctxNewT C0 a EH envM tblM H0).fe s1 ∧ PinsDenote s1.store pins pinsP ∧

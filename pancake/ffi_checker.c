@@ -10,6 +10,8 @@
      readpins: the pin file (con-leche's Nat-operation pins, pins/pins.ndjson, or the file named by
              $CONPANQUEQUE_PINS) into a[0..alen), with read's length header; a missing file has
              length 0 (no pin set: the division family then declines, as at pins []).
+     release: no bytes in or out (both lengths 0); called once per declaration record, it gives the
+             kernel back the all-zero pages of the emptied memo/cache tables (see ffirelease below).
      reject: the program's rejecting exit (any failed check or exhausted resource); prints
              "reject" and exits 1.  The accepting exit is `main` returning (cml_exit(0)).
    Any other end (out of fuel, out of space, a rejected record) is not an acceptance. */
@@ -63,6 +65,50 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
 
 /* The runtime calls cml_exit(0) when `main` returns: the program's accepting exit (the
    proofs' `main_verdict` is about a returning `main`).  Any other code is a runtime failure. */
+/* release: the declaration fold calls `@release(0, 0, 0, 0)` once per record.  In the proofs'
+   semantics it reads and writes no bytes (both lengths are 0), so it leaves memory as it was.  Here it
+   gives back to the kernel the pages of the memo and cache regions' slot arrays that read all zero
+   (the tables are emptied between records, and an emptied slot is 0): MADV_DONTNEED on a private
+   anonymous page makes it read zero again, so a page that is zero before the call reads the same
+   after it.  Only pages checked to be zero here are released, whatever the program's state: the call
+   never changes a value the program can read.  The scan costs time in proportion to the regions'
+   page tables, so it runs only when the time since the previous scan is at least 50 times that
+   scan's own cost (at most about 2% of the run).  PNK_RELEASE=0 turns it off. */
+#include <time.h>
+#include <unistd.h>
+/* The layout's constants (ConPanqueque/Code/Layout.lean): base, band width TW, memo bands from M0,
+   each table's slot array 8 * gN bytes from offset 16. */
+#define REL_BASE 0x100000000UL
+#define REL_TW (1UL << 32)
+#define REL_M0 ((1UL << 24) + 38 * REL_TW)
+#define REL_SLOTS (8UL << 26)
+#define REL_NREG 35          /* the memo, cache and mode-memo regions; not envM/tblM */
+static double rel_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
+static double rel_next = 0, rel_cost = 0; static int rel_off = -1; static unsigned char *rel_vec;
+static int page_zero(const unsigned long *p) { for (int i = 0; i < 512; i++) if (p[i]) return 0; return 1; }
+void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
+  (void)c; (void)clen; (void)a; (void)alen;
+  if (rel_off < 0) { const char *e = getenv("PNK_RELEASE"); rel_off = e && e[0] == '0'; }
+  if (rel_off) return;
+  double t0 = rel_now();
+  if (t0 < rel_next) return;
+  const unsigned long pg = 4096, np = REL_SLOTS / pg;
+  if (!rel_vec) rel_vec = malloc(np + 1);
+  if (!rel_vec) return;
+  for (unsigned long r = 0; r < REL_NREG; r++) {
+    unsigned long lo = (REL_BASE + REL_M0 + r * REL_TW + 16 + pg - 1) & ~(pg - 1); /* whole pages inside the slots */
+    if (mincore((void *)lo, (np - 1) * pg, rel_vec) != 0) continue;
+    unsigned long run = 0, n = 0;
+    for (unsigned long i = 0; i <= np - 1; i++) {
+      int z = i < np - 1 && (rel_vec[i] & 1) && page_zero((const unsigned long *)(lo + i * pg));
+      if (z) { if (!n) run = i; n++; }
+      else if (n) { madvise((void *)(lo + run * pg), n * pg, MADV_DONTNEED); n = 0; }
+    }
+  }
+  double t1 = rel_now();
+  rel_cost = t1 - t0; rel_next = t1 + 50 * rel_cost;
+}
+
 /* The program's rejecting exit (`hang`): a record failed, or a resource ran out. */
 void ffireject(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen; (void)a; (void)alen;

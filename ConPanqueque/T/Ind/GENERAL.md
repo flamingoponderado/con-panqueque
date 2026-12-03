@@ -1843,3 +1843,143 @@ scratch tier, the per-declaration caches) is the next thing to measure for mathl
 
 Fixtures (d28, `pipe28.sh`): identical to d27 fixture by fixture (`cmpdie.py d27 d28`: 612 runs, 0 diffs; 318/329
 expected accepts, the 19 explained unexpected accepts). No die site moved, because the reset adds no `hang`.
+
+## Where the memory goes, against con-ron (round 6, 2026-12-03)
+
+**The baseline.** con-ron and con-leche, the toolchain binaries (`~/.elan/toolchains/leanprover--lean4---v4.36.0/bin/`,
+built 2026-11-16), one worker (`--jobs=1`), on the same inputs as ours (`dbg_checker`, d28). Peak RSS from
+`/usr/bin/time`; times are noisy (load ≈ 10 from other users):
+
+| input | con-ron `--verified` | con-ron `--trusted` | con-leche | ours (d28) |
+|---|---|---|---|---|
+| Init export (348 MB, 57 972 decls) | 94 s / **873 MB** | 83 s / 863 MB | 153 s / 465 MB | 161 s / **7 605 MB** |
+| many 10⁵ | 1.1 s / 161 MB | 1.1 s / 162 MB | 0.9 s / 81 MB | 2.0 s / 195 MB |
+| many 10⁶ | 11.3 s / 1 205 MB | 11.3 s / 1 204 MB | 9.3 s / 666 MB | 18.6 s / 1 082 MB |
+| chain 10⁵ | 1.1 s / 193 MB (†) | 1.2 s / 196 MB (†) | 0.8 s / 100 MB (†) | 2.7 s / 1 020 MB |
+| chain 10⁶ | 10.5 s / 1 020 MB (†) | 10.8 s / 1 022 MB (†) | 7.8 s / 623 MB (†) | 21.7 s / 2 891 MB |
+
+(†) con-ron and con-leche give up on chain's last record `top` ("fuel exhausted: defeq loop", an internal
+error, not a verdict); we accept it. Their chain numbers are the environment of 10⁵/10⁶ definitions without the
+final 10⁶-step unfolding, ours include it. con-ron's DESIGN.md records Mathlib (27 GiB export) at **6.9–7.3 GB**
+peak with one worker: that is the concrete target. On many we are already at con-ron's level; on Init we are at
+8.7×.
+
+**Measuring per region.** `scratchpad/rss29/ffi_rss.c` is the checker's C side plus a dump at exit: for every
+band of the layout (the 38 store tables `(kind, tier)`, the 37 memo regions, the environment heap, the value
+heap) the bytes of pages that count towards RSS, split into each table's slot array, rows, derived words and
+key heap, with the table's row count. It reads `/proc/self/pagemap` (present *and* exclusively mapped; `mincore`
+alone also counts the shared zero page that a read of a never-written page maps, which costs no RSS). It links
+against any `dbg.S`, so no Lean build is needed. Init, d28 (MB):
+
+| part | MB | what it is |
+|---|---|---|
+| store slot arrays | 2 920 | 15 tables; 6 of them (k13 app, k14 lam, k15 forallE, …) saturated at 512 MiB |
+| store rows + derived + keys | 1 185 | of which app nodes (k13) 1 026: **22.4 M app rows**, 2/3 of `gCap = 2^25` |
+| memos (inst1, instL, lift, abs1, inst1L, instLP) | 1 388 | flushed every record, all empty at exit |
+| caches + eager/plain mode memos | 1 195 | flushed every record, all empty at exit |
+| value heap (peak) | 898 | input buffer 348 + frontend tables + records + largest record's temporaries |
+| environment heap, envM, tblM | 8 | |
+
+chain 10⁶: store slots 872 (k12 const 512 saturated, k1 names 286), store rows 146, caches 1 078 (constTy and
+constVal, 512 each, both touched by `top`'s single 10⁶-step unfolding), value heap 689, envM/env heap 99.
+many 10⁶: store slots 350 (k1 names 275), store rows 100, value heap 526 (input 160), envM/env heap 99.
+
+**Three causes, in order of size.**
+
+1. *Sparse slot arrays (constant per table, but large).* Every table has `gN = 2^26` slots (512 MiB) and the
+   home slot is the key's hash masked to 26 bits, so each new row writes a slot on a fresh page until the array
+   is saturated: about 4 KiB of RSS per row up to 131 072 rows, then 512 MiB flat. k1 (names) on many 10⁶ holds
+   1 M rows in 275 MB of slots, where a dense array at load ½ would be 16 MB; on Init the 15 store tables' slots
+   are 2.9 GB for 25.6 M rows (dense: 410 MB). It is a constant, ≤ 512 MiB × 75 tables in the worst case, but
+   on any real input it is several GB. It is persistent data in the sense of (a), only stored wastefully.
+2. *Flushed tables keep their pages (per-record scratch, (b)).* The caches and memos are emptied at every record
+   (`flushCode`/`clearCode` zero exactly the slots in use), but the zeroed pages stay resident, and the next
+   record's entries land on other random pages. So their RSS is the union of all pages ever touched, up to
+   512 MiB per region: 2.6 GB on Init, all of it in tables that are empty. con-ron frees these maps per job.
+3. *Interned temporaries are persistent ((b), and a capacity limit).* The fold refines con-ron's
+   `checkDeclsPureGo`, which keeps the scratch tier OFF ("what the record pushes is persistent"), so every
+   expression the checker builds (instantiations, whnf results, fvars) is hash-consed into tier 0 forever. Init's
+   input has 5.2 M app nodes, the store ends with 22.4 M; k10 (fvars) has 177 k rows that are all temporaries.
+   Beyond memory this is a hard limit: each table holds `gCap = 2^25` rows (a full table hangs: no verdict), and
+   Init alone fills 2/3 of the app table. Mathlib's export is ~78× Init's, so the current design cannot finish
+   Mathlib at all, whatever the RSS. (con-ron's own handle gives app nodes a 30-bit index and runs the check
+   phase with the scratch tier on and `dropScratch` per job, `Arena/OleanJobs.lean`.)
+
+The value heap (the round-5 reset) is now small next to these: input + frontend + records, proportional to the
+input as con-ron's parse is.
+
+**What this round changed: give back the zero pages of the flushed tables.** After the heap reset, the fold now
+calls `@release(0, 0, 0, 0)` (`T/Decl/Fold.lean`, `fRel`):
+
+    fo_m := Ght;  fo_r := checkDeclStep(fo_q, fo_s);  Ght := fo_m;  @release(0, 0, 0, 0);  checkDeclsGo(…)
+
+In the semantics this call reads and writes no bytes (both lengths are 0): the oracle either ends the run (a
+`finalFfi`, a stop) or returns with memory, locals, globals and code unchanged (`callFFI_ret_nil`,
+`specR_ffiNopI`, proved in `Fold.lean`; `fold_spec` gains one `refine specR_ffiNopI fRel ?_`, its statement is
+unchanged, and `main_pipeline_prelude` is untouched: the read event is still in the trace by
+`evaluateHOLFiniteState_ioEvents_mono`). The C side (`pancake/ffi_checker.c`, `ffirelease`) scans the slot
+arrays of the 35 memo/cache/mode-memo regions (not envM/tblM), finds the resident pages with `mincore`, checks
+each one reads all zero and `madvise(MADV_DONTNEED)`s runs of such pages. A private anonymous page reads zero
+after `MADV_DONTNEED`, so a page that reads zero before the call reads the same after it: no value the program
+can read changes, whatever the program's state (the C side does not rely on the tables being empty; it checks).
+The scan costs time in proportion to those regions' page tables (tens of ms when they are populated), so it runs
+only when the time since the previous scan is at least 50× that scan's cost (at most ~2 % of the run); `PNK_RELEASE=0` turns it off. At the fold point the caches are empty (the step's last
+flush) and the memos hold only the last record's entries (they are emptied at the next step's start), so almost
+every page touched by earlier records is zero.
+
+Measured on Init (RSS sampled every 2 s, the three runs side by side): peak 7.43 GB (release off) → 6.27 GB
+(factor 50) → 5.04 GB (factor 5, at about +30 % time). The scale shapes are unchanged: many touches no memo, and
+chain's 1 GB of cache pages are `top`'s single record (one record's own peak, which no per-record release can
+lower).
+
+**Results** (`dbg_checker`, d28 vs d29 run back to back; d29 = this round, `pipe29.sh`):
+
+| input | d28 | d29 |
+|---|---|---|
+| Init export | 130.8 s / 7 604 MB | 132.4 s / **6 462 MB** (−15 %) |
+| many 10⁵ / 10⁶ | 1.84 s / 196 MB, 17.7 s / 1 083 MB | 1.84 s / 196 MB, 17.7 s / 1 083 MB |
+| chain 10⁵ / 10⁶ | 2.52 s / 1 021 MB, 19.9 s / 2 891 MB | 2.62 s / 982 MB, 20.3 s / 2 885 MB |
+| spine 10⁶ | 9.2 s / 1 986 MB | 9.5 s / 1 985 MB |
+| fields 32000 | 2.43 s / 1 343 MB | 2.53 s / 1 220 MB |
+| ctors 2000 | 32.9 s / 5 466 MB | 33.7 s / 5 465 MB (one record) |
+
+So against con-ron: Init 6.46 GB vs 0.87 GB (7.4×), many at parity, chain 2.9× (part of it `top`, which con-ron
+does not finish). What remains on Init is causes 1 and 3 (store slots 2.9 GB, app rows 1.0 GB) and the memo
+pages of the records inside one scan interval.
+
+Build and fixtures (d29): full build EXIT 0, 0 errors, 0 `sorry`; restore/emit/make/dbg 0; the emitted program
+differs from d28 only by `@release(0, 0, 0, 0);` after `v_Ght = v_fo_m;` in `f_checkDeclsGo`;
+`cmpdie.py d28 d29`: 612 runs, 0 diffs (318/329 expected accepts, the 19 explained unexpected accepts). The pipeline's
+`make`/`dbg` linked a first version of `ffirelease` whose `mincore` length was mis-parenthesised (it scanned 31
+pages per region, so released almost nothing; harmless, only less useful); the C file was fixed afterwards, the
+binaries relinked from the same `checker.S`/`dbg.S` (no Lean change), the fixtures re-run with the relinked
+`dbg_checker` (`lit/d29b`: `cmpdie.py d28 d29b` 612 runs, 0 diffs), and the table above is the fixed binary.
+
+**Next steps (design, not done).**
+
+1. *Growable slot arrays* (cause 1, and most of cause 2). Keep the band and `gN` as the maximum, but make the
+   live slot count `n` a runtime value: the descriptor's word 2 already holds the mask `n − 1` and the probe
+   (`withGeo`, `probeLoop`) already reads it from memory, so the code side is small. On a miss with
+   `rows + 1 ≥ n/2` (and `n < gN`), `grow` sets the mask to `2n − 1`, zeroes slots `[0, n)` (the upper half is
+   still zero: slots above the live count are kept zero as an invariant) and re-inserts rows `0 … count − 1`
+   (each a probe miss and a slot write; the rows are distinct, so the existing insertion step applies).
+   `clearCode` resets the mask to the minimum after zeroing the used slots. Proof side: `DescV`/`Desc` take `n`
+   existentially (`n = 2^b`, `b₀ ≤ b ≤ gB`, `rows < n/2`, slots `[n, gN)` zero) instead of from `VGeo`;
+   `ConsModel` needs one lemma (inserting distinct rows one by one into empty slots of size `n` gives a table
+   whose `probe` answers as the old one); `TierRepV`'s users that mention `g.n` (about 15 files) take `n` from
+   the representation. Effect: slots cost ≤ 32 B per row (load ¼…½) instead of 4 KiB per row up to 512 MiB:
+   Init's store slots 2.9 GB → ~0.6 GB, the flushed tables only their largest record's use (the release above
+   then has nothing left to do and can go).
+2. *Scratch tier per record* (cause 3; necessary for Mathlib). Refine a fold that brackets each record with
+   `enableScratch … dropScratch`, as con-ron's check phase does (`Arena/OleanJobs.lean`, `AState.worker`):
+   what a record interns goes to tier 1 and is dropped (tables cleared in place, as `V/Layout.lean` already
+   allows), and only the record's environment additions are copied (re-interned) into tier 0. The twin we refine
+   is con-ron's `checkDeclsPureGo` with the scratch tier off, so this needs a twin-level theorem that the
+   bracketed fold computes the same verdict (con-ron's `Pooled`/`Justify` development is where such facts live)
+   before any Pancake work; `T/ReIntern.lean` already has the re-intern direction. Effect: tier 0 holds only the
+   input's terms (Init: 5.2 M app nodes instead of 22.4 M), and the app table's `gCap` stops being a wall.
+3. *Capacity for Mathlib.* Even with (2), Mathlib's input alone is ~400 M app nodes (78 × Init's 5.2 M): the app
+   table needs `gCap ≥ 2^29` (con-ron's wide handle allows 2^30), i.e. its own band larger than `TW = 4 GiB`, and
+   a row cheaper than today's 56 B (16 B row + 16 B derived words + 24 B key copy; con-ron stores an app node in
+   8 B). A per-kind geometry (`geo k tier` is already a function of the kind) with the key stored inline in the
+   row for fixed-arity nodes would be the shape of that change.
