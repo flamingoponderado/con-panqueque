@@ -1557,3 +1557,104 @@ Full build EXIT 0, no errors, no `sorry` (885 table entries, one more: `reducePi
 d21 by die function name: 318/329 expected accepts, the same 19 explained unexpected accepts. **Real `Init`
 (lean4export 4.33, `scratchpad/real/init.ndjson`): `lit/d22/dbg_checker` accepts, 2:49.6 wall clock,
 16.3 GB peak RSS** (`/usr/bin/time -v`). No blocker left on that export.
+
+## Linear-memory accumulators: blocks with capacity (progress note, 2026-12-03)
+
+`appendWord` (`T/Ex/AppendFn.lean`) builds `xs ++ [x]` as a fresh block, and the value heap is append-only
+(`C.H <+: H'`, never freed), so a sequence built by `n` appends costs `n²/2` words: a spine of 10⁵ arguments
+needed ~40 GB. The same holds for every recursion that copies its sub-result to add one word (an inline
+`prependP`/copy loop after the recursive call). con-ron's `Array.push` is amortised in place and its lists are
+GC'd. The port now gets the same asymptotics with blocks that own spare room.
+
+**Push at the end (`T/Ex/CapBlk.lean`, `T/Ex/PushCap.lean`).** `pushCPx C x` keeps the block layout
+`[k, x₀ … xₖ₋₁]`, so every `BlkAt` reader is unchanged, but a block of length `k` owns `c` data cells, `c` the
+least power of two `≥ k` (`0` for `k = 0`; `CInv k c`). A push tests `k &&& (k - 1) = 0` (true at every power
+of two and at `0`, `cinv_test`): then it copies into a fresh block with `2k + 1` data cells (`k < 2^59`, else
+`hang`); otherwise it writes `x` into cell `k` and bumps the header in place. `pushCapWord` (`fPushC`) is the
+same program as a callable function; `getAppArgs` inlines it.
+
+Writing in place breaks the image-prefix discipline, so ownership is explicit:
+- `CapAt H L o xs c := BlkAt H o xs ∧ CInv |xs| c ∧ (|xs| < c → L ≤ o ∧ o + c < |H|)`: a non-full block's
+  footprint lies past the boundary `L`. Full blocks (any block of length `0` or `1`, `capAt_of_blk`) are never
+  written, so callers' fresh empty/singleton blocks need nothing.
+- `PostPC` / the continuation of `pushCx_spec`: `|H| ≤ |H'|`; a changed cell `j < |H|` has `L ≤ o ≤ j ≤ o + c`;
+  the new block is in place (`o' = o, c' = c`) or fresh (`|H| ≤ o'`). Helpers: `prefix_frame` (the image below
+  `L` is kept), `capAt_frameD`/`blkAt_frameD` (blocks with disjoint footprints survive), `capAt_mono`, `capAt_L`.
+- `specR_callPC` is the call rule, built on `specR_callNIA` (the callee's image need not extend the caller's).
+
+**Prepend at the front (`T/Ex/CapBlkF.lean`).** For recursions that build `x :: rest` after their recursive call,
+`prependCPx C x` keeps the same layout but owns `c - k` spare cells *in front of* the header
+(`CapAtF H L o xs c := BlkAt H o xs ∧ CInv |xs| c ∧ (|xs| < c → L + (c - |xs|) ≤ o)`). With room it writes `x`
+over the old header (cell `o`) and the new header into cell `o - 1`; the block moves to `o - 1`. A full block is
+copied into a fresh allocation of `2k + 2` cells with the header at offset `k`. `PostAF`/`postAF_postA` are the
+`PostA` analogues.
+
+**Recursions.** Two patterns:
+- *Non-tail recursion returning a block* (`getAppArgs`, `stripLams`/`stripPis`, `prefixVarsGo`,
+  `liftFieldDoms`, `liftIdxArgs`, `targetPiDomsWith`, `classFieldsOf`): the callee returns a capacity block owned
+  past *its* entry image (`PostAC`, `PostSPC`, `PostAF`, `PostSLC`, `PostKSC`); the caller pushes/prepends in place
+  with `L` = the callee's entry length, then `prefix_frame` gives back its own prefix and `capAt(F)_L` weakens the
+  boundary to its own entry. The old statement (`PostA`, `PostSP`, `PostSL`, `PostKS`) survives unchanged as a
+  corollary (`gaa_spec`, `strip_spec`, `pvg_spec`, `lf_spec`, `li_spec`, `tpw_spec`, `cfs_spec`), so no caller
+  changed.
+- *Tail-recursive worker with an accumulator* (inferSpine, inferLams, inferPis, openPisRawGo, defeqBinders,
+  whnfApp): the spec takes a boundary image `HL` (the image of its top-level caller), `HL <+: H`,
+  `CapAt H HL.length …`, and promises `PostK (ctxH C HL)` instead of `PostK (ctxH C H)`; the self-call uses
+  `specR_callNIA`. The old statement is a corollary for an initial block of length `≤ 1` (`op_spec`, `db_spec`,
+  …; callers add one `(by simp)`). `whnfApp` starts from `getAppArgs`'s block, so `whnfCoreStepApp` first copies
+  it into a capacity block (`capCopyWord`, `T/Ex/CapCopy.lean`).
+
+**`appendBlock`** (`T/Ind/NestGroup.lean`, 17 callers in the inductive-group code) appended a block word by word
+through `appendWord`; it now calls `blockCat` (`T/Ex/BlkCat.lean`): one exact-size allocation and two copy
+loops, `O(|xs| + |ys|)`.
+
+**The `telescope` time cliff (diagnosis, not fixed).** `telescope` ran in 2.7 s at 32000 binders and 77 s at
+33000. Above `2^15 - 1` binders the expression data's loose-bvar field saturates (con-leche's `satRange`, a
+deliberate representation choice), so `bvarB` falls back to the exact memoized walk `bvarBoundGo`. Its memo is a
+generic word table, and the word hash (`hashW`, `V/Key.lean`) folds `h ↦ h·M + w`: a one-word key hashes to
+itself, tables index by the low bits and probe linearly, so consecutive handle indices of several expression tags
+fill one contiguous run that every later probe walks (~`10^10` probe steps at 33000). con-ron's `HashMap` mixes,
+so its fallback walk is linear. Tried and reverted: `hStep h w = t ⊕ (t >> 32)`, `t = (h + w)·M` (proof change
+confined to `hash_step`) removed the cliff (`telescope` 4·10⁴: 110 s → 5.3 s, 10⁵: timeout → 23 s) but cost
+~1.1 s and ~150 MB at every input size and made the Init export 2:38/16.1 GB → 3:40/19.3 GB (the scattered keys
+touch many more table pages). A fix needs a mix that keeps locality for the common tables (e.g. mixing only in
+the `bvarBoundGo`/`fvarRangeGo` memo), or a probe that is not linear.
+
+**Time below the cliff.** `memoLookup` (`T/Core/MemoList.lean`) is a linked list (the twin's functional `HashMap`
+memo for `constsResolveFGo`, `allLevelParamsDefinedGo`, `mentionsAnyGo`, `wscopedBGo`, `leavesSubGo`,
+`fvarLeavesGo`, `hasLooseBVarInGo`), so a per-declaration walk of an `n`-node term takes `O(n²)` steps (2·10⁹ at
+`telescope` 32000). It allocates linearly; its time is the remaining superlinear term on large single terms.
+
+**Sites converted** (round 1, d371663: getAppSpine, inferSpine(IO), inferLams, inferPis; round 2):
+`getAppArgs` (inlined push; it was the whole of `spine`'s heap: 30230 calls, 3.4 GB at 3·10⁴), `openPisRawGo`
+(+ `OpenFvars`, `ProjGuardRowsF`), `defeqBinders` (+ `QuickDefEq`), `whnfApp` (+ `whnfCoreStepApp`, `WhnfCoreC`),
+`stripLams`/`stripPis`, `prefixVarsGo`, `liftFieldDoms`, `liftIdxArgs`, `targetPiDomsWith`, `classFieldsOf`,
+`structProjBodiesGo` (its result; its `vs` accumulator still uses `appendWord`), `appendBlock`. Fixtures identical
+to d23, fixture by fixture (d25: 318/329 expected accepts, the 19 explained unexpected accepts).
+
+**Results** (`dbg_checker`, `gen.py SHAPE N`, time / max RSS; d23 → d25):
+
+| shape | d23 | d25 |
+|---|---|---|
+| spine 10⁴ | 0.47 s / 533 MB | 0.25 s / 142 MB |
+| spine 3·10⁴ | 2.9 s / 3.8 GB | 0.9 s / 245 MB |
+| spine 10⁵ | 27.6 s / 39.5 GB | 6.8 s / 482 MB |
+| spine 10⁶ | — | timeout 900 s at 1.9 GB (time: `memoLookup`) |
+| telescope 10⁴ | 0.44 s / 183 MB | 0.43 s / 182 MB |
+| telescope 3.2·10⁴ | 2.7 s / 369 MB | 2.7 s / 369 MB |
+| telescope 10⁵ | timeout 300 s | timeout 300 s (the cliff above) |
+| fanout 32000 | 2.3 s / 680 MB | 2.2 s / 680 MB |
+| ctors 1000 | 24.2 s / 13.9 GB | 18.7 s / 2.1 GB |
+| ctors 2000 | OOM (89 GB) | 93 s / 4.9 GB |
+| fields 4000 / 8000 / 16000 | 1.7 s / 1.9 GB, 5.6 s / 6.8 GB, — | 0.9 s / 0.5 GB, 2.6 s / 1.3 GB, 8.8 s / 3.9 GB |
+| Init export | 2:38 / 16.1 GB | 2:31 / 16.0 GB |
+
+**Still superlinear in memory** (fields: 3× per doubling): `nestFieldsF` (two `appendWord` accumulators inside
+the `NFGSpec` knot of `T/Ind/NestFramesSpec.lean`), `structProjBodiesGo`'s `vs`, and the other `appendWord`
+callers listed in the round-1 note (NestGroup, NestFrames, NestCtors, NestRoot, RFFrame, Crest, ClassRead, SeedsF,
+ReduceMember(s), ZpsCollect, SubstPW, RecFire, IotaPins, IotaCerts, EtaProjs, StructEta, RescueAnd/Eta, TypeAt) and
+the inline-copy recursions not yet converted (`minorIhs`, `minorsFrom`, `motPosFrom`, `ruleCalls`, `class*Of`,
+`classes*`, `prefixSlots`, `slotKeys`, `tcpMap`, `dropMap`, `eraseList`, `iotaBVars`, `lsGoS`, `blockSlice`,
+`constNames`, `targetMajorNfs`). Each is one of the two patterns above. They were found with an allocation profile
+(per-function call and heap-byte counters, and `appendWord`/`pushCapWord` bytes by caller, instrumented into
+`checker.pnk`; the instrumenter is not in the repo).
