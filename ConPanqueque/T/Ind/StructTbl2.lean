@@ -5,7 +5,7 @@ import ConPanqueque.T.Ind.IotaCtor
 # A structure's projection bodies (`structProjBodies`)
 
 `spbBody`: the constructor type's parameters stripped (none hangs), the parameter spine `structProjPs`, then
-the bodies (`structProjBodiesGo`).  The values' and fields' total is bounded at run time (else a hang).
+the bodies (`structProjBodiesGo`, at a capacity copy of the spine, `capCopyWord`).  The values' and fields' total is bounded at run time (else a hang).
 -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -28,10 +28,11 @@ def spbNp1 := ofString "spb_np1"
 def spbPs := ofString "spb_ps"
 def spbPl := ofString "spb_pl"
 def spbBs := ofString "spb_bs"
+def spbPc := ofString "spb_pc"
 def fSpb := ofString "structProjBodies"
 
 def spbParams : List MlS := [spbT, spbNp, spbNf, spbC]
-def spbLocals : List MlS := [spbY, spbN1, spbR, spbNp1, spbPs, spbPl, spbBs]
+def spbLocals : List MlS := [spbY, spbN1, spbR, spbNp1, spbPs, spbPl, spbBs, spbPc]
 
 def spbBody : ProgHOL 64 := prologue spbLocals
   (.seq (.call (some (some (.local, spbY), none)) fStripPis [vv spbNp, vv spbC])
@@ -42,8 +43,9 @@ def spbBody : ProgHOL 64 := prologue spbLocals
   (.seq (.call (some (some (.local, spbPs), none)) fIotaBVars [vv spbNp1, vv spbNp, .const 0])
   (.seq (.assign .local spbPl (.load .one (vv spbPs)))
   (.ite (.cmp .lower (.op .add [vv spbPl, vv spbNf]) (.const (BitVec.ofNat 64 (2 ^ 57))))
-    (.seq (.call (some (some (.local, spbBs), none)) fSpg [vv spbT, vv spbPs, vv spbPl, vv spbNf, .const 0, vv spbR])
-      (.return (vv spbBs)))
+    (.seq (.call (some (some (.local, spbPc), none)) ExPre.fCapCopy [vv spbPs])
+    (.seq (.call (some (some (.local, spbBs), none)) fSpg [vv spbT, vv spbPc, vv spbPl, vv spbNf, .const 0, vv spbR])
+      (.return (vv spbBs))))
     hang))))))))
 
 structure SPBCodes (C : Ctx) : Prop where
@@ -51,6 +53,7 @@ structure SPBCodes (C : Ctx) : Prop where
   ib : C.code.lookup fIotaBVars = some (ibParams.map (fun p => (p, ShapeHOL.one)), ibBody C, .one)
   bv : C.code.lookup fInternBVar = some ([(lIw, .one)], bvarBody, .one)
   spg : SPGCodes C
+  cc : C.code.lookup ExPre.fCapCopy = some (ExPre.ccParams.map (fun p => (p, ShapeHOL.one)), ExPre.ccBody C, .one)
   self : C.code.lookup fSpb = some (spbParams.map (fun p => (p, ShapeHOL.one)), spbBody, .one)
 
 section
@@ -143,21 +146,25 @@ theorem spb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_ifI _ 1 (by simp only [sev, sev_vv, Env.get_cons]; simp +decide [Env.get, spbParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; rw [← BitVec.ofNat_add, BitVec.lt_def]; simp only [BitVec.toNat_ofNat]; omega)
     (fun _ => ?_) (fun h => absurd h (by decide))
   have hpC2 : C.H <+: H2 := hp1'.trans hp2'
-  refine specR_callNIH (C := ctxH C H2) spbBs fSpg spgParams [vv spbT, vv spbPs, vv spbPl, vv spbNf, .const 0, vv spbR]
-    (spgBody C) [Enc.idxW T, cellA C ops, BitVec.ofNat 64 ps.toArray.size, BitVec.ofNat 64 nF, BitVec.ofNat 64 0,
+  refine ExPre.specR_callCC (C := ctxH C H2) (ctxOK_H hok H2) hc.cc spbPc (vv spbPs) H2.length ops (ps.map Enc.idxW)
+    (by decide) (Nat.le_refl _) hpsb (by simp [sev, Env.get_cons]; rfl) (fun H3 o3 c3 hp3 _ hb3 => ?_)
+  have hp3' : H2 <+: H3 := hp3
+  refine specR_callNIA (C := ctxH C H3) spbBs fSpg spgParams [vv spbT, vv spbPc, vv spbPl, vv spbNf, .const 0, vv spbR]
+    (spgBody C) [Enc.idxW T, cellA C o3, BitVec.ofNat 64 ps.toArray.size, BitVec.ofNat 64 nF, BitVec.ofNat 64 0,
       Enc.idxW bb] (by decide) rfl (by decide) hc.spg.self
-    ⟨by simp +decide [sev, Env.get_cons, Env.get, spbParams, ctxEnv], by simp +decide [sev, Env.get_cons],
+    ⟨by simp +decide [sev, Env.get_cons, Env.get, spbParams, ctxEnv], by simp +decide [sev, Env.get_cons]; rfl,
       by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, spbParams, ctxEnv], rfl,
       by simp +decide [sev, Env.get_cons], trivial⟩
-    (PostSL (ctxH C H2)) (fun o w _ H' => ∃ ds ob, o = some ds ∧ w = cellA C ob ∧ BlkAt H' ob (ds.map Enc.idxW))
-    (fun o w s' st ⟨ds, H', ob, h0, hp', hw, hb, hsr⟩ => ⟨H', hp', ⟨ds, ob, h0, hw, hb⟩, hsr⟩)
+    (PostSLC (ctxH C H2)) (fun o w _ H' => H2 <+: H' ∧ ∃ ds ob, o = some ds ∧ w = cellA C ob ∧ BlkAt H' ob (ds.map Enc.idxW))
+    (fun o w s' st ⟨ds, H', ob, c, h0, hp', hw, hb, hsr⟩ => ⟨H', ⟨hp', ds, ob, h0, hw, hb.1⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu spgParams _ rfl hlk)
-      (spg_spec ra C hok hc.spg T nF ps.toArray ops 0 H2 s2 bb hpC2 (by simpa using hpsb) (by simp; omega) (by omega)))
-    (fun o w s3 H3 hp3 ⟨ds, ob, ho, hw, hb⟩ => ?_)
+      (spg_specC ra C hok hc.spg T nF ps.toArray o3 c3 0 H2 H3 s2 bb hpC2 hp3' (by simpa using hb3) (by simp; omega)
+        (by omega)))
+    (fun o w s3 H4 ⟨hp4, ds, ob, ho, hw, hb⟩ => ?_)
   subst ho hw
   simp only
-  exact specR_returnI _ _ (by simp [sev, Env.get_cons]) (fun t ht => ⟨ds.toArray, H3, ob, rfl,
-    hpC2.trans hp3, rfl, by simpa using hb, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  exact specR_returnI _ _ (by simp [sev, Env.get_cons]) (fun t ht => ⟨ds.toArray, H4, ob, rfl,
+    hpC2.trans hp4, rfl, by simpa using hb, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

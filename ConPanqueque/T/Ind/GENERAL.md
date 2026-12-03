@@ -1709,3 +1709,55 @@ and the other input-growing `appendWord` callers / inline-copy recursions listed
 Fixtures (d26, `pipe26.sh`): identical to d25 fixture by fixture (318/329 expected accepts, the 19 explained
 unexpected accepts); four rejects die at the same `nestCtorsF` site, its die index shifted by the two removed
 `alloc1` sites in each inlined `ncgAfter`.
+
+### Round 4 (2026-12-03): `structProjBodiesGo`'s values, `leavesSubGo` on a hashed memo
+
+**`structProjBodiesGo`'s `vs`.** It is read at every level (by `instantiateLiftFast`), so it is not a candidate
+for a cons list. But it is dead once the recursive call returns: the caller only prepends to the callee's
+result. So the values are now a capacity block (`pushCapWord`, written in place when there is room), and
+`spg_specC` uses the tail-worker shape: a boundary image `HL` (`C.H <+: HL <+: H`,
+`CapAt H HL.length ov vs cv`), and the post `PostSLC (ctxH C HL)`. The front-capacity result is owned past `HL`
+too. Since nothing the caller holds lies between `HL` and the result's spare cells, the "two owned objects per
+level" problem goes away: after the call the values block is garbage. `structProjBodies` copies the parameter
+spine into a capacity block once (`capCopyWord`). The plain-block corollary `spg_spec` is gone, because its only
+caller is `spb_spec`.
+
+**`leavesSubGo`.** Its memo is now a hashed memo (`LbHRep`, keys `(h, 0)`), done the same way as `wscopedBGo`
+(post relative to the context `C`, self-call by `specR_callNIA`, `hmemoInsert`/`hmemoLookup`). The base leaf
+list `bl` sits below the walk's image (`AccRep C C.H`), so the in-place memo writes, which are all above
+`C.H.length`, leave it alone. `FabScope` was adjusted.
+
+**Not done:** `fvarLeavesGo`. Its `acc` nodes are allocated during the walk, above `L`. `PostHI` only promises
+agreement below `L`, so this needs a frame fact saying "`hmemoInsert` changes only cells of the newest layer's
+block", plus disjointness of the acc nodes from the layers. Also not done: the rest of the round-1 list of
+`appendWord` callers and inline-copy recursions. The profile below shows none of them matter on ctors, fields or
+Init: in ctors 1000, the inline copies (`prefixSlots`, `minorsFrom`, `classCtorsOf`, …) are about 4 MB each.
+They are quadratic in the constructor count, but the ctors input is itself quadratic in that count.
+
+**Profile (allocation counters, `scratchpad/prof2`).** fields 16000 (d26): value heap 1030 MB, of which 977 MB
+came from `appendWord` called by `structProjBodiesGo`; that was the whole superlinear term. ctors 1000: heap
+755 MB of 2.2 GB RSS (`hmemoInsert` 376 MB, `constsResolveFGo` 107 MB), linear in the input. **Init export**
+(d26, 118 s / 16.2 GB RSS): value heap 8.3 GB, nearly all of it per-call temporaries that are never freed:
+
+- `pushCapWord` 2.28 GB, of which `getAppSpine` accounts for 1.90 GB and `inferSpine` for 0.27 GB
+- `getAppArgs` 1.73 GB (77 M calls, push inlined)
+- `getAppSpine` 1.28 GB itself (48 M calls: a 3-cell result block per level)
+- `hmemoInsert` 0.97 GB
+- `whnfCoreLoop` 0.78 GB
+- `constsResolveFGo` and `allLevelParamsDefinedGo` 0.36 GB each (a 2-cell `[r, memo]` block per call)
+
+The other ~8 GB of RSS is the arena and its tables. This is the gap to con-ron: con-ron's GC keeps only live data,
+while here the value heap is append-only, so memory grows with total allocation, i.e. with running time. Two ways
+forward:
+
+1. Constant-factor (about 2.5 GB on Init): `getAppSpine`/`getAppArgs` could count the spine first and then
+   allocate exactly once. The `[r, memo]` pair returns could pack `r` into bit 0 of the memo pointer.
+2. Asymptotic (the one that matters for mathlib): reclaim the value heap per declaration line. `FrontSt` is
+   footprint-local: the fixed-capacity tables, the registry and the buffer lie below the frontier `F`, and the
+   declaration records (`RecEnc`) lie above `F`. So after a line, the heap top could go back to the mark taken
+   once the line's record is stored. This needs (a) `SR`'s `HeapAt` to hold at a prefix of the image, and
+   (b) no fact in the `AState` part of `SR` (memos, caches) to refer to value-heap cells above the mark.
+
+**Results** (`dbg_checker`, d26 → d27, run back to back): see the table in the round report.
+Fixtures (d27, `pipe27.sh`): identical to d26 fixture by fixture once die numbers are mapped to function names
+(`lit/cmpdie.py`): 318/329 expected accepts, the 19 explained unexpected accepts.

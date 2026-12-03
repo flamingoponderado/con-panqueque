@@ -418,11 +418,11 @@ theorem fso_spec (C : Ctx) (hok : CtxOK C) (hc : FsoCodes C) (d : Nat) (hd : d <
     [.const (BitVec.ofNat 64 coreWalkFuel), vv fsA, vv fbF, .const 0] (lzBody C)
     [BitVec.ofNat 64 coreWalkFuel, pa, Enc.idxW f, 0] (by decide) rfl (by decide) hc.lz.self
     ⟨rfl, by simp [Env.get], by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, fbParams, ctxEnv], rfl, trivial⟩
-    (PostLb (ctxH (ctxH C H3) H3) s3) (fun rm w s' H' => s' = s3 ∧ ∃ o, w = cellA C o ∧ H'[o]? = some (boolW rm.1))
+    (PostLb (ctxH C H3) s3) (fun rm w s' H' => s' = s3 ∧ ∃ o, w = cellA C o ∧ H'[o]? = some (boolW rm.1))
     (fun rm w s' st ⟨h1, H', o, pm, hp', hw, h0, _, _, hsr⟩ => ⟨H', hp', ⟨h1, o, hw, h0⟩, by subst h1; exact hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lzParams _ rfl hlk)
-      (lz_spec (ctxH C H3) (ctxOK_H hok H3) ⟨hc.lz.ml, hc.lz.self⟩ acc pa (accRep_toH ha3) coreWalkFuel
-        CV.coreWalkFuel_lt f ∅ H3 s3 0 (List.prefix_refl _) (lbRep_empty _ _)))
+      (lz_spec (ctxH C H3) (ctxOK_H hok H3) ⟨hc.lz.ml, hc.lz.hml, hc.lz.hmi, hc.lz.self⟩ acc pa (accRep_toH ha3) coreWalkFuel
+        CV.coreWalkFuel_lt f ∅ H3 s3 0 (List.prefix_refl _) (lbHRep_empty _ _)))
     (fun rm w s4 H4 hp4 ⟨hs4, o4, hw, h4⟩ => ?_)
   subst hs4 hw
   refine UD.specR_heapLoadI' (C := ctxH C H4) fsZr (vv fsZ) o4 (boolW rm.1) h4 (by decide) (by simp [Env.get]; rfl) ?_
