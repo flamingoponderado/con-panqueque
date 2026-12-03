@@ -29,6 +29,7 @@ structure WcAll (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   iapp : C.code.lookup fInternApp = some ([(lEf, .one), (lEa, .one)], internAppBody, .one)
   gsp : C.code.lookup fGsp = some (gspParams.map (fun p => (p, ShapeHOL.one)), gspBody C, .one)
   app : C.code.lookup ExPre.fAppend = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.appBody C, .one)
+  pc : C.code.lookup ExPre.fPushC = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.pcBody C, .one)
   wc : C.code.lookup fWC = some (pmap wcParams, wcE, .one)
   w : C.code.lookup fW = some (pmap kParams, whnfE C fWB, .one)
   af : C.code.lookup fGetAppFn = some ([(pFu, .one), (pH, .one)], getAppFnBody, .one)
@@ -64,7 +65,7 @@ theorem wcs_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     exact io_pre ra mode n (ctxOK_H hok H) (by ctx_tr hc.io) hn (hE.at H C.St) s1 d hd c us cv mI rP isK rules q hci hfc
       sargs o hb hle
   · -- application
-    refine wsa_spec mode n C hok hc.gsp hc.app hc.wc hc.af hc.gaa hc.wap s cheap d e
+    refine wsa_spec mode n C hok hc.gsp hc.pc hc.wc hc.af hc.gaa hc.wap s cheap d e
       (fun H s1 hp e' => hE.hWC H s1 cheap d e' hp hd) ?_
     intro H s1 v hd' va args nodes ov oa on same hp hbv hba hbn hnd hva has
     have hok' := ctxOK_H hok H

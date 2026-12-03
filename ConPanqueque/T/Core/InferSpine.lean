@@ -1,4 +1,5 @@
 import ConPanqueque.T.Core.EagerRed
+import ConPanqueque.T.Ex.PushCap
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -12,6 +13,7 @@ pending substitutions in an accumulator block; each domain is opened in one `ins
 -/
 
 namespace ConPanqueque.T.WC
+open ConPanqueque.T.ExPre (CapAt capAt_mono capAt_of_blk prefix_frame)
 
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.Big
 open ConPanqueque.V.Enc
@@ -835,7 +837,7 @@ def spCore (C : Ctx) : ProgHOL 64 :=
     (.seq (.call (some (some (.local, spTa), none)) fI [vv kFu, vv kD, vv spX])
     (.seq (.call (some (some (.local, spQ), none)) fDa [vv kFu, vv kD, vv spX, vv spTa, vv spO])
     (.ite (.cmp .equal (vv spQ) (.const 0)) hang
-    (.seq (.call (some (some (.local, spA2), none)) ExPre.fAppend [vv spA, vv spX]) spRec)))))))))))
+    (.seq (.call (some (some (.local, spA2), none)) ExPre.fPushC [vv spA, vv spX]) spRec)))))))))))
     (.seq (.assign .local spL (.load .one (vv spA)))
     (.seq (.call (some (some (.local, spO), none)) ExQ.fIrr
         [vv spA, .const 0, vv spL, .const (BitVec.ofNat 64 coreWalkFuel), vv spT, .const 0])
@@ -848,7 +850,7 @@ def spCore (C : Ctx) : ProgHOL 64 :=
       (.seq (.call (some (some (.local, spQ), none)) fDa [vv kFu, vv kD, vv spX, vv spTa, vv spDm])
       (.ite (.cmp .equal (vv spQ) (.const 0)) hang
       (allocP C spE0 (.const 8) (.seq (.store (vv spE0) (.const 0))
-      (.seq (.call (some (some (.local, spA2), none)) ExPre.fAppend [vv spE0, vv spX]) spRec)))))))))))
+      (.seq (.call (some (some (.local, spA2), none)) ExPre.fPushC [vv spE0, vv spX]) spRec)))))))))))
       hang))))))
   (.seq (.assign .local spL (.load .one (vv spA)))
   (.seq (.call (some (some (.local, spO), none)) ExQ.fIrr
@@ -921,10 +923,10 @@ structure SpCodes (C : Ctx) : Prop where
   d : C.code.lookup fD = some (pmap dParams, dE C, .one)
   de : C.code.lookup fDE = some (pmap dParams, dEE C, .one)
   da : C.code.lookup fDa = some (daParams.map (fun p => (p, ShapeHOL.one)), daBody, .one)
-  app : C.code.lookup ExPre.fAppend = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.appBody C, .one)
+  pc : C.code.lookup ExPre.fPushC = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.pcBody C, .one)
   self : C.code.lookup fSp = some (spParams.map (fun p => (p, ShapeHOL.one)), spBody C, .one)
 
-theorem sp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
+theorem sp_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
     (hok : CtxOK C) (hc : SpCodes C)
     (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
@@ -940,15 +942,17 @@ theorem sp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (PostB (ctxH C H)))
     (d : Nat) (hdd : d < 2 ^ 63) (args : List EIdx) (og : Nat) (H0 : List (BitVec 64)) (hp0 : C.H <+: H0)
     (hga : BlkAt H0 og (args.map Enc.idxW)) (hsz : args.length < 2 ^ 58) :
-    ∀ m (ty : EIdx) (acc : List EIdx) (oa i : Nat) (H : List (BitVec 64)) (s : AState), H0 <+: H →
-      BlkAt H oa (acc.map Enc.idxW) → acc.length ≤ i → args.length - i = m → i ≤ args.length →
+    ∀ m (ty : EIdx) (acc : List EIdx) (oa c i : Nat) (HL H : List (BitVec 64)) (s : AState), H0 <+: HL → HL <+: H →
+      CapAt H HL.length oa (acc.map Enc.idxW) c → acc.length ≤ i → args.length - i = m → i ≤ args.length →
       SpecR (σ := σ) (Pre (ctxH C H) s (spParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW ty, cellA C oa,
         cellA C og, BitVec.ofNat 64 i, BitVec.ofNat 64 args.length])) (spBody C) s
-        (inferSpine (knot mode C n) C.fe d ty acc.toArray args.toArray i) (PostK (ctxH C H)) := by
+        (inferSpine (knot mode C n) C.fe d ty acc.toArray args.toArray i) (PostK (ctxH C HL)) := by
   intro m
   induction m with
   | zero =>
-    intro ty acc oa i H s hp hba hai hk hi
+    intro ty acc oa c i HL H s hL0 hLH hcap hai hk hi
+    have hp : H0 <+: H := hL0.trans hLH
+    have hba := hcap.1
     refine specR_prologue (postK_locals _) (sp_none _ _) ?_
     unfold spCore
     rw [inferSpine, dite_eq_right (by simp; omega)]
@@ -969,9 +973,11 @@ theorem sp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         (show BlkAt H oa (acc.toArray.toList.map Enc.idxW) by simpa using hba) (by simp; omega) s
         coreWalkFuel 0 acc.length 0 ty CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun r s1 => ?_)
     exact specR_returnI _ (Enc.idxW r) (by simp)
-      (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      (fun t ht => ⟨H, hLH, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   | succ m ih =>
-    intro ty acc oa i H s hp hba hai hk hi
+    intro ty acc oa c i HL H s hL0 hLH hcap hai hk hi
+    have hp : H0 <+: H := hL0.trans hLH
+    have hba := hcap.1
     have hlt : i < args.length := by omega
     refine specR_prologue (postK_locals _) (sp_none _ _) ?_
     unfold spCore
@@ -1034,28 +1040,33 @@ theorem sp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
       have hp03 : H <+: H3 := hp2.trans hp3
-      refine ExPre.specR_callApp (C := ctxH C H3) (ctxOK_H hok H3) hc.app spA2 (vv spA) (vv spX) oa
-        (acc.map Enc.idxW) (Enc.idxW args[i]) (by decide) (blkAt_mono hba hp03) (by simp +decide [Env.get, spParams, ctxEnv] <;> rfl) (by simp)
-        (fun H4 o4 hp4 hb4 => ?_)
-      have hb4' : BlkAt H4 o4 ((acc ++ [args[i]]).map Enc.idxW) := by simpa using hb4
-      have hpall : H <+: H4 := hp03.trans hp4
+      have hp03' := hp03.length_le
+      have hLl := hLH.length_le
+      refine ExPre.specR_callPC (C := ctxH C H3) (ctxOK_H hok H3) hc.pc spA2 (vv spA) (vv spX) HL.length oa c
+        (acc.map Enc.idxW) (Enc.idxW args[i]) (by decide) (by show HL.length ≤ H3.length; omega)
+        (capAt_mono hcap hp03) (by simp +decide [Env.get, spParams, ctxEnv] <;> rfl) (by simp)
+        (fun H4 o4 c4 hl4 hf4 _ hb4 => ?_)
+      have hb4' : CapAt H4 HL.length o4 ((acc ++ [args[i]]).map Enc.idxW) c4 := by simpa using hb4
+      have hpall : HL <+: H4 := prefix_frame (hLH.trans hp03) (Nat.le_refl _) hl4
+        (fun j hj hne => Nat.le_trans (hf4 j hj hne).1 (hf4 j hj hne).2.1)
       rw [show acc.toArray.push args[i] = (acc ++ [args[i]]).toArray by simp]
       unfold spRec
       refine specR_congr (m' := inferSpine (knot mode C n) C.fe d b (acc ++ [args[i]]).toArray args.toArray (i + 1)
         >>= fun r => pure r) (by simp) ?_
-      refine specR_callNIH (C := ctxH C H4) spR fSp spParams
+      refine specR_callNIA (C := ctxH C H4) spR fSp spParams
         [vv kFu, vv kD, vv spB, vv spA2, vv spG, .op .add [vv spI, .const 1], vv spN] (spBody C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b, cellA C o4, cellA C og, BitVec.ofNat 64 (i + 1),
           BitVec.ofNat 64 args.length] (by decide) rfl (by decide) hc.self
         ⟨by simp +decide [Env.get, spParams, ctxEnv], by simp +decide [Env.get, spParams, ctxEnv], by simp, by simp <;> rfl, by simp +decide [Env.get, spParams, ctxEnv] <;> rfl,
           by simp +decide [sev, Env.get, spParams, ctxEnv]; exact word_add1_eq i, by simp +decide [Env.get, spParams, ctxEnv], trivial⟩
-        (PostK (ctxH C H4)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+        (PostK (ctxH C HL)) (fun a w _ H' => HL <+: H' ∧ w = Enc.idxW a)
+        (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', ⟨hp', hw⟩, hsr⟩)
         (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu spParams _ rfl hlk)
-          (ih b (acc ++ [args[i]]) o4 (i + 1) H4 s3 (hp.trans hpall) hb4' (by simp; omega) (by omega) (by omega)))
-        (fun r w s9 H9 hp9 hw => ?_)
+          (ih b (acc ++ [args[i]]) o4 c4 (i + 1) HL H4 s3 hL0 hpall hb4' (by simp; omega) (by omega) (by omega)))
+        (fun r w s9 H9 ⟨hp9, hw⟩ => ?_)
       subst hw
       exact specR_returnI _ (Enc.idxW r) (by simp)
-        (fun t ht => ⟨H9, hpall.trans hp9, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+        (fun t ht => ⟨H9, hp9, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     · rw [ite_eq_right (show ¬ (ty.tag == ETag.forallE) = true by simpa [ETag.forallE] using htg)]
       obtain ⟨hlo, hlv0⟩ := blkAt_get0 hba
       refine UD.specR_heapLoadI' (C := ctxH C H) spL (vv spA) oa (BitVec.ofNat 64 acc.length)
@@ -1112,26 +1123,58 @@ theorem sp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
       refine specR_emptyBlk (C0 := C) hok (H := H4) spE0 (by decide) (fun H5 oe hp5 hbe => ?_)
-      refine ExPre.specR_callApp (C := ctxH C H5) (ctxOK_H hok H5) hc.app spA2 (vv spE0) (vv spX) oe
-        [] (Enc.idxW args[i]) (by decide) hbe (by simp <;> rfl) (by simp) (fun H6 o6 hp6 hb6 => ?_)
-      have hb6' : BlkAt H6 o6 ([args[i]].map Enc.idxW) := by simpa using hb6
-      have hpall : H <+: H6 := hp2.trans (hp3.trans (hp4.trans (hp5.trans hp6)))
+      have hpH5 : H <+: H5 := hp2.trans (hp3.trans (hp4.trans hp5))
+      have hLl := (hLH.trans hpH5).length_le
+      refine ExPre.specR_callPC (C := ctxH C H5) (ctxOK_H hok H5) hc.pc spA2 (vv spE0) (vv spX) HL.length oe 0
+        [] (Enc.idxW args[i]) (by decide) hLl (capAt_of_blk hbe (by simp) _) (by simp <;> rfl) (by simp)
+        (fun H6 o6 c6 hl6 hf6 _ hb6 => ?_)
+      have hb6' : CapAt H6 HL.length o6 ([args[i]].map Enc.idxW) c6 := by simpa using hb6
+      have hpall : HL <+: H6 := prefix_frame (hLH.trans hpH5) (Nat.le_refl _) hl6
+        (fun j hj hne => Nat.le_trans (hf6 j hj hne).1 (hf6 j hj hne).2.1)
       unfold spRec
       refine specR_congr (m' := inferSpine (knot mode C n) C.fe d b [args[i]].toArray args.toArray (i + 1)
         >>= fun r => pure r) (by simp) ?_
-      refine specR_callNIH (C := ctxH C H6) spR fSp spParams
+      refine specR_callNIA (C := ctxH C H6) spR fSp spParams
         [vv kFu, vv kD, vv spB, vv spA2, vv spG, .op .add [vv spI, .const 1], vv spN] (spBody C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b, cellA C o6, cellA C og, BitVec.ofNat 64 (i + 1),
           BitVec.ofNat 64 args.length] (by decide) rfl (by decide) hc.self
         ⟨by simp +decide [Env.get, spParams, ctxEnv], by simp +decide [Env.get, spParams, ctxEnv], by simp, by simp <;> rfl, by simp +decide [Env.get, spParams, ctxEnv] <;> rfl,
           by simp +decide [sev, Env.get, spParams, ctxEnv]; exact word_add1_eq i, by simp +decide [Env.get, spParams, ctxEnv], trivial⟩
-        (PostK (ctxH C H6)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+        (PostK (ctxH C HL)) (fun a w _ H' => HL <+: H' ∧ w = Enc.idxW a)
+        (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', ⟨hp', hw⟩, hsr⟩)
         (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu spParams _ rfl hlk)
-          (ih b [args[i]] o6 (i + 1) H6 s4 (hp.trans hpall) hb6' (by simp <;> omega) (by omega) (by omega)))
-        (fun r w s9 H9 hp9 hw => ?_)
+          (ih b [args[i]] o6 c6 (i + 1) HL H6 s4 hL0 hpall hb6' (by simp <;> omega) (by omega) (by omega)))
+        (fun r w s9 H9 ⟨hp9, hw⟩ => ?_)
       subst hw
       exact specR_returnI _ (Enc.idxW r) (by simp)
-        (fun t ht => ⟨H9, hpall.trans hp9, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+        (fun t ht => ⟨H9, hp9, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+
+/-- `sp_specC` from a fresh accumulator of length `≤ 1`. -/
+theorem sp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
+    (hok : CtxOK C) (hc : SpCodes C)
+    (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
+      [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
+      (PostK (ctxH C H)))
+    (hW : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
+      [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (whnfE C fWB) s1 ((knot mode C n).whnf d' e')
+      (PostK (ctxH C H)))
+    (hD : ∀ (H : List (BitVec 64)) s1 d' a b, C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) dParams
+      [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW a, Enc.idxW b] (dE C) s1 ((knot mode C n).defeq d' a b)
+      (PostB (ctxH C H)))
+    (hDE : ∀ (H : List (BitVec 64)) s1 d' a b, C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) dParams
+      [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW a, Enc.idxW b] (dEE C) s1 ((knot mode C n).defeqE d' a b)
+      (PostB (ctxH C H)))
+    (d : Nat) (hdd : d < 2 ^ 63) (args : List EIdx) (og : Nat) (H0 : List (BitVec 64)) (hp0 : C.H <+: H0)
+    (hga : BlkAt H0 og (args.map Enc.idxW)) (hsz : args.length < 2 ^ 58) :
+    ∀ m (ty : EIdx) (acc : List EIdx) (oa i : Nat) (H : List (BitVec 64)) (s : AState), H0 <+: H →
+      BlkAt H oa (acc.map Enc.idxW) → acc.length ≤ 1 → acc.length ≤ i → args.length - i = m → i ≤ args.length →
+      SpecR (σ := σ) (Pre (ctxH C H) s (spParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW ty, cellA C oa,
+        cellA C og, BitVec.ofNat 64 i, BitVec.ofNat 64 args.length])) (spBody C) s
+        (inferSpine (knot mode C n) C.fe d ty acc.toArray args.toArray i) (PostK (ctxH C H)) :=
+  fun m ty acc oa i H s hp hba h1 hai hk hi =>
+    sp_specC ra mode n C hok hc hI hW hD hDE d hdd args og H0 hp0 hga hsz m ty acc oa _ i H H s hp (List.prefix_refl _)
+      (capAt_of_blk hba (by simpa using h1) H.length) hai hk hi
 
 end
 

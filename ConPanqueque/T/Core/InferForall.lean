@@ -383,10 +383,12 @@ theorem qf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     refine ILP.specR_internFVarI (C := ctxH C H3) ra (ctxOK_H hok H3) hc.fv qfV (vv ibT1) (vv kD) ty d
       (by omega) (by decide) (by simp +decide [Env.get, ifaParams, ctxEnv]) (by simp +decide [Env.get, ifaParams, ctxEnv]) (fun fv s4 => ?_)
     refine specR_emptyBlk (C0 := C) hok (H := H3) qfE (by decide) (fun H4 oe hp4 hbe => ?_)
-    refine ExPre.specR_callApp (C := ctxH C H4) (ctxOK_H hok H4) hc.app qfF (vv qfE) (vv qfV) oe
-      [] (Enc.idxW fv) (by decide) hbe (by simp <;> rfl) (by simp) (fun H5 o5 hp5 hb5 => ?_)
-    refine ExPre.specR_callApp (C := ctxH C H5) (ctxOK_H hok H5) hc.app qfS (vv qfE) (vv qfU) oe
-      [] (Enc.idxW u) (by decide) (blkAt_mono hbe hp5) (by simp <;> rfl) (by simp) (fun H6 o6 hp6 hb6 => ?_)
+    refine ExPre.specR_callAppF (C := ctxH C H4) (ctxOK_H hok H4) hc.app qfF (vv qfE) (vv qfV) oe
+      [] (Enc.idxW fv) (by decide) hbe (by simp <;> rfl) (by simp) (fun H5 o5 hp5 _ hb5 => ?_)
+    refine ExPre.specR_callAppF (C := ctxH C H5) (ctxOK_H hok H5) hc.app qfS (vv qfE) (vv qfU) oe
+      [] (Enc.idxW u) (by decide) (blkAt_mono hbe hp5) (by simp <;> rfl) (by simp) (fun H6 o6 hp6 hf6 hb6 => ?_)
+    have hdj : o5 + 1 < o6 ∨ o6 + 1 < o5 := by
+      have := blkAt_len hb5; have : H5.length ≤ o6 := hf6; simp at *; omega
     have hb5' : BlkAt H6 o5 ([fv].map Enc.idxW) := by simpa using blkAt_mono hb5 hp6
     have hb6' : BlkAt H6 o6 ([u].map Enc.idxW) := by simpa using hb6
     have hpall : C.H <+: H6 := hp13.trans (hp4.trans (hp5.trans hp6))
@@ -400,7 +402,7 @@ theorem qf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (PostK (ctxH C H6)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu tqParams _ rfl hlk)
         (tq_spec ra mode n C hok hc hI hW d peelFuel b 1 [fv] [u] o5 o6 H6 s4 hpall hb5' hb6' rfl rfl
-          (by simp [peelFuel]) (by simp [peelFuel]; omega)))
+          (by simp [peelFuel]) (by simp [peelFuel]; omega) (Nat.le_refl _) hdj))
       (fun r w s7 H7 hp7 hw => ?_)
     subst hw
     exact specR_returnI _ (Enc.idxW r) (by simp)

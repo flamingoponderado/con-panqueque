@@ -157,6 +157,7 @@ def codeEntries (C : ConPanqueque.T.Ctx) : List (MlS × (List (MlS × ShapeHOL) 
   (ConPanqueque.T.WC.fLb, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.WC.lbParams, ConPanqueque.T.WC.lbBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.WC.fIota, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.WC.ioParams, ConPanqueque.T.WC.ioBody ConLeche.CheckMode.verified.verifiedChecks C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.WC.fGsp, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.WC.gspParams, ConPanqueque.T.WC.gspBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
+  (ConPanqueque.T.ExPre.fPushC, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.ExPre.appParams, ConPanqueque.T.ExPre.pcBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.WC.fWap, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.WC.wapParams, ConPanqueque.T.WC.wapBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.WC.fBp, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.WC.bpParams, ConPanqueque.T.WC.bpBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.WC.fWai, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.WC.waiParams, ConPanqueque.T.WC.waiBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),

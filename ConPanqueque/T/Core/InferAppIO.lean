@@ -295,7 +295,7 @@ theorem qao_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       (PostK (ctxH C H3)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu soParams _ rfl hlk)
         (so_spec ra mode n C hok hc.so hW d hdd va ov H hp hb hsa (va.length - 0) tf [] oe 0 H3 s2
-          (hp2.trans hp3) (by simpa using hbe) (by simp) (by simp) (by simp)))
+          (hp2.trans hp3) (by simpa using hbe) (by simp) (by simp) (by simp) (by simp)))
       (fun r w s4 H4 hp4 hw => ?_)
     subst hw
     exact specR_returnI _ (Enc.idxW r) (by simp)
