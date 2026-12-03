@@ -46,29 +46,29 @@ theorem driverFE_feStart (p : Pins) : driverFE p = feStart p := by
 
 variable {σ : Type}
 
-/-- **The driver over a record block**: started in a context whose index is the start index,
-the fold body refines `checkDeclsPure` on the block's records. -/
+/-- **The driver over a record block**: started in a context whose index is the start index and whose store
+floor is the entry store, the fold body refines the bracketed twin `checkDeclsPureB` on the block's records. -/
 theorem checkDeclsPure_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet)
     (ra : ConPanqueque.Hash.RuntimeAssumptions) (rs : List (Nat × IDeclaration)) (ob : Nat)
     (hlenR : rs.length < 2 ^ 62) (C : Ctx) (s : AState) (hok : CtxOK C) (hc : FoldCodes mode C)
-    (hfr : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous) (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
-    (hp : s.pins = C.pins) (hb : BlkAt C.H ob (rs.map (fun r => cellA C r.1)))
+    (hfr : ConPanqueque.Front.FrontOK C) (hsl : ScrLay C) (hA : denoteN C.St.ns default = some .anonymous) (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
+    (hp : s.pins = C.pins) (hSt : C.St = s.store) (hb : BlkAt C.H ob (rs.map (fun r => cellA C r.1)))
     (hrec : ∀ j (hj : j < rs.length), RecOK C rs[j].1 rs[j].2) (hmode : mode = .verified)
     (hst : StateOK s) (hpo : PinsOK s) (hpp : PersPins s) (pinsP : List ConLeche.NatOpPinSet)
     (hpins : PinsDenote s.store pins pinsP)
     (hdd : ∀ j (hj : j < rs.length), (∃ d, Frontend.denoteDecl s.store rs[j].2 = some d) ∧
       ConPanqueque.Bridge.IsChecked s.store.ns rs[j].2) (wS : BitVec 64) (hS : wS = 0 ∨ SetsRep C.HB C.H wS pins) :
     SpecR (σ := σ) (Pre C s (foParams.zip [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length, wS]))
-      foldBody s (checkDeclsPure mode pins (rs.map Prod.snd)) PostFold := by
-  have e : checkDeclsPure mode pins (rs.map Prod.snd) s =
-      checkDeclsPureGo mode pins C.fe ((rs.drop 0).map Prod.snd) s := by
-    simp only [checkDeclsPure, bind, StateT.bind, mkIFEnvLits_run hok hp, Except.bind, hfe,
+      (foldBody C) s (ConPanqueque.Bridge.checkDeclsPureB mode pins (rs.map Prod.snd)) PostFold := by
+  have e : ConPanqueque.Bridge.checkDeclsPureB mode pins (rs.map Prod.snd) s =
+      ConPanqueque.Bridge.checkDeclsBGo mode pins C.fe ((rs.drop 0).map Prod.snd) s := by
+    simp only [ConPanqueque.Bridge.checkDeclsPureB, bind, StateT.bind, mkIFEnvLits_run hok hp, Except.bind, hfe,
       List.drop_zero]
   refine specR_congr e ?_
   have hseq : ConPanqueque.Bridge.SeqOK ConLeche.Env.empty C.fe s := by
     have h := ConPanqueque.Bridge.seqOK_start hst hpo hpp
     rwa [hp, driverFE_feStart, ← hfe] at h
-  exact fold_spec mode pins ra rs ob hlenR hmode wS rs.length 0 C s hok hc hfr hS hA hs hpl
+  exact fold_spec mode pins ra rs ob hlenR hmode wS rs.length 0 C s hok hc hfr hsl (Or.inr hSt) hS hA hs hpl
     (hfe ▸ tblGate_start _) (hfe ▸ flagsOK_start _) (by rw [hfe]; exact litsPinned_start _) hb
     (fun j hj _ => hrec j hj) (by simp) (by simp) ⟨_, pinsP, hseq, hpins, fun j hj _ => hdd j hj⟩
 

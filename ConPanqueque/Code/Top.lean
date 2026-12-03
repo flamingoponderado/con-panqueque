@@ -14,7 +14,7 @@ namespace ConPanqueque.Code
 
 theorem top_verdict_table {σ : Type} (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinSet)
     (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hC : C.code = codeMap (codeEntries C))
-    (hok : CtxOK C) (hf : FrontOK C)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (s : AState) (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s)
     (hpp : PersPins s) (hpins : PinsDenote s.store pins pinsP) (hA : denoteN s.store.ns default = some .anonymous)
@@ -42,7 +42,7 @@ theorem top_verdict_table {σ : Type} (pins : List INatOpPinSet) (pinsP : List C
           ∃ rc, ConLeche.Frontend.parseBytes (inputOf nb (leNat (nb.take 8))) = .ok rc ∧
             ∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') pinsP rc.decls.toList
               = .ok (ConLeche.streamEnv rc.decls.toList)) :=
-  top_verdict (hbi := hbi) pins pinsP ra C hok hf (front_ok σ C hC) (fold_ok C hC) hs hpl hfe (feed_ok C hC) s hst hoff hpo hpp
+  top_verdict (hbi := hbi) pins pinsP ra C hok hf hsl (front_ok σ C hC) (fold_ok C hC) hs hpl hfe (feed_ok C hC) s hst hoff hpo hpp
     hpins hA Γ M D hD rb capD jN cap j0 Lw hlay hbuf0 hcells hL16 h59 hal hov hbits hcap1 hcapN hcap8 hcapD8 hZb hZn hTN
     hTL hTE hCp hRB hCD hZL hRA hRL hRM t ht hbe
 

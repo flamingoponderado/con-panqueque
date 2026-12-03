@@ -1983,3 +1983,130 @@ binaries relinked from the same `checker.S`/`dbg.S` (no Lean change), the fixtur
    a row cheaper than today's 56 B (16 B row + 16 B derived words + 24 B key copy; con-ron stores an app node in
    8 B). A per-kind geometry (`geo k tier` is already a function of the kind) with the key stored inline in the
    row for fixed-arity nodes would be the shape of that change.
+
+## A scratch tier per value record (round 7, 2026-12-03)
+
+**The problem (round 6, cause 3).** The fold refined con-ron's `checkDeclsPureGo`, which keeps the arena's
+scratch tier OFF, so every expression the checker hash-conses while checking a record became permanent: on Init
+22.4 M app rows against 5.2 M in the input, 2/3 of the app table's `gCap = 2^25`; Mathlib (~78× Init) cannot
+finish.
+
+**What the round does.** The Pancake fold now refines a *bracketed* twin, `checkDeclsBGo` / `checkDeclsPureB`
+(`ConPanqueque/Bridge/ScratchFold.lean`):
+
+    checkDeclStepB d := requireOff; (if isValueB d then openScratch); checkDeclStep d; (if isValueB d then dropScratch)
+
+* `requireOff`: the scratch tier must be closed at the record's boundary (an internal error otherwise; every
+  bracket closes, so a real run never takes it — in Pancake it is one `hang`, test of the expression store's flag
+  word, `scrOnE`);
+* `openScratch`: the store's `enableScratch` (memos and caches untouched — the step flushes and empties them
+  itself before it reads them);
+* `dropScratch`: con-ron's own (`Arena/Core.lean`: `flushCaches`, then the store's `dropScratch`);
+* `isValueB`: definitions and theorems. Inductive, quotient, axiom and opaque records run unbracketed, as
+  before. Opaques are left out because their compiler-trust gate (`checkReducePin`, `f_reducePinAt`) builds its
+  pinned terms with the port's pin walk, which the port only runs with the scratch tier closed
+  (`T/Decl/OffCheck.lean`: a set flag word is a stop). A first version bracketed opaques too: every fixture
+  still passed, but Init stopped at `Lean.reduceBool`'s record (die in `f_reducePinAt`, the off-check). The
+  same off-check guards `checkInductive`, `checkQuot`, `basisPinOk` and `andPinCheck`; the last two run for
+  value records only at the reserved basis names and `And`, which are inductive records in a real export.
+
+**The twin-level theorem** (proved, no new axioms): `seq_bridgeB'` — an accepting run of
+`checkDeclsPureB .verified` is an accepting run of con-leche's pure fold on the denoted stream, the exact
+statement `seq_bridge'` gave for `checkDeclsPure`. It is not a verdict equivalence with the unbracketed twin
+(the two states differ handle by handle); it goes through con-ron's denotational bridge the same way
+`seq_fold` does, with one new step lemma `step_valueB`:
+
+* *Entry.* After `requireOff` the store is scratch-closed, so every handle that denotes is persistent
+  (`Frontend.PersN_of_denote` …), hence `PExt` (con-ron, `Bridge/Pers.lean`) upgrades to the total `Ext`
+  (`ext_of_off`), and `SeqOK` moves to the opened state (`seqOK_open`).
+* *The step* is `step_value` (unchanged, at the opened state).
+* *What crosses the drop.* A value record's step pushes exactly one constant built from the record's own handles
+  — `defnInfo cv v hint` or `thmInfo cv` (the shape lemma also covers opaques' `axiomInfo cv`) — on an index whose view is the old one (the pinned
+  gates push, read, pop): `checkDeclStep_shape`, proved syntactically (`Returns`, no invariant). The record's
+  handles denote at the closed boundary, so they are persistent (`PersDecl_of_denote`); so is every entry of the
+  old index (`persFE_of_off`, from `IFEnvOK`); so the new index is persistent (`PersFE`, `persFE_shape`), and
+  `IFEnvOK` crosses `dropScratch` (`IFEnvOK.pmonoFE` via `PExt.dropScratch`). `PinsOK` crosses by con-ron's
+  `PinsOK.pmono` (the pin table is persistent: `PersPins`).
+* Inductive records stay unbracketed, so the new index's generated recursors (scratch-built if bracketed) never
+  meet a drop. Bracketing them would need their pushes re-interned persistently after the drop
+  (con-ron's index route, `Arena/Install.lean`'s `declConstants`/`declTables`); not done.
+
+**The port** (`ConPanqueque/T/Decl/Scratch.lean`, `T/Decl/Fold.lean`). The store tables are two-tier
+already (`internTwo`, the four flag words `FLn/FLl/FLs/FLe`), so only the two ends are new:
+
+* `openK C rest` = `clearAll` (the scratch table of each of the 19 kinds cleared with the memos' `clearCode`:
+  used slots zeroed row by row, row count and key-heap top reset) then the four flag words set to 1;
+* `closeK C rest` = the cache flush (`flushCode C (flushRegions false)`, the step's own) then the same clears,
+  flags set to 0.
+
+`sr_scrSet`: after the clears and stores the memory represents the twin state whose store is
+`scrStore st b` (same persistent tier, empty scratch tier, flag `b` in all four stores; `enableScratch` and
+`dropScratch` are `scrStore _ true/false` by `rfl`); memos, caches, mode memos, environment and value heap are
+framed (apart from the store regions and flag words). The twin facts at the new store: at open, `Ext` (closed
+boundary); at close, `EnvDen` by `envDen_pmono` (the index is `PersFE`, handed down from the twin lemma
+`persFE_after`), the store floor by `ext_of_off` (the floor `C.St` is the fold's entry store, scratch-closed —
+`fold_spec` carries `(StoreWF C.St ∧ C.St.scratchOn = false) ∨ C.St = s.store`), the caches empty.
+
+The layout facts this needs beyond `CtxOK` are `ScrLay C` (every kind's `SepK`, kind 0 included, which no
+existing structure had; the flag words apart from the store and memo descriptors). It is a new hypothesis of
+`fold_spec` … `foldCall_spec` and their callers (`main_spec`, `front_verdict`, `top_verdict(_table)`,
+`rest_verdict`, `main_spec2`, `front_verdict2`, `rest_verdict2`, `main_spec3`, `rest_spec3`), discharged at the
+concrete layout by `scrLay_ctxOf` (`Code/Layout.lean`, `lay_tac`) / `scrLay_C1` (`Start/PinCtx.lean`) in
+`Start/Main3.lean` and `Start/Main4.lean`. `main_pipeline_prelude`'s statement is unchanged (it mentions only
+con-leche's `PureRun`).
+
+The fold body:
+
+    fo_q := record i; fo_m := Ght; fo_t := tag(fo_q); if flag(FLe) ≠ 0 then hang;
+    if fo_t - 1 <u 2 then openK (fo_r := step(...); closeK (TAIL)) else (fo_r := step(...); TAIL)
+    TAIL = Ght := fo_m; @release(0,0,0,0); fo_r := checkDeclsGo(..., i + 1, ...); return fo_r
+
+`foldBody` now takes the context (the clears' geometry and the flush's regions), like `stepBody`.
+
+**C side.** `ffirelease` (`pancake/ffi_checker.c`, and the copies `cake3/ffi_dbg.c`, `prof2/ffi_prof.c`) also
+scans the 19 scratch store tables' slot arrays (`REL_NSCR`): after a drop their used slots read zero, so their
+pages go back like the memos'. The scratch tables' row/derived/key pages are not zero (stale rows above the
+count) and stay resident: one record's peak, reused by the next.
+
+**Results** (`rss30/` tool = the round-6 per-region dump linked against the current C side, both binaries run
+back to back on a loaded machine; d29 = before, d30 = this round; time is noisy, memory is the metric):
+
+| input | d29 | d30 |
+|---|---|---|
+| Init export | 158.8 s / 6 595 MB | 187.4 s / **6 035 MB** |
+| many 10⁶ | 19.9 s / 1 110 MB | 20.1 s / 1 110 MB |
+| chain 10⁶ | 22.7 s / 2 480 MB | 24.1 s / 2 937 MB (see below) |
+| spine 10⁶ | 10.8 s / 1 987 MB | 11.0 s / 1 985 MB |
+| ctors 2000 | 48.3 s / 5 466 MB | 41.1 s / 5 466 MB |
+| fields 32000 | 3.6 s / 1 219 MB | **23.1 s** / 1 222 MB (see below) |
+
+Init, per region at exit (MB): persistent store tables 4 105 → 2 496, scratch store tables 0 → 640 (the app
+table's slot array 500 of it: one large record's pages, released only at a throttled scan), memos/caches 1 391 →
+372, value heap 898 unchanged. **Persistent app rows 22 404 429 → 5 316 724** (the input has 5.2 M app nodes):
+the app table's `gCap` is no longer approached by the checker's temporaries; fvar rows 177 071 → 7 923
+(what is left comes from inductive records, which stay unbracketed). Lambda and forall rows fall 1.49 M →
+0.54 M and 1.00 M → 0.35 M.
+
+* chain 10⁶: identical store tables (its records are tiny); the difference is the memo/cache pages of `top`
+  resident at exit (653 vs 1 099 MB), i.e. whether a throttled release scan happened after the last record. The
+  d29 figure in round 6 was 2 885 MB; this is release timing, not the bracket.
+* **fields 32000 is 8× slower**, a real regression. Diagnosis (gdb samples, all in `internLImax`; call counts
+  unchanged): with the scratch tier open, every intern first probes the *persistent* table. A store table's home
+  slot is `(w₁·K + w₂) mod 2²⁶` over the key's handle words, so it ignores the tier bit (bit 31) of the child
+  handles: scratch indices restart at 0 and collide with the low persistent indices. The inductive record leaves a
+  contiguous run of ~64 000 occupied slots in the persistent `imax` table (sequential keys), and each of the
+  definition's 80 000 imax interns, whose homes fall inside that run, walks to its end on the persistent miss.
+  Before this round those keys had indices above the run. Fix (not done): mix the high bits into the home slot
+  (e.g. a final xor-shift), i.e. change `homeV`/`hashLoop` for the store tables (V/Probe and its users).
+  Init is 18 % slower, plausibly the same cause.
+
+Build and fixtures (d30, `pipe30.sh`, the final run started after the last Lean edit): full build EXIT 0,
+0 errors, 0 `sorry`; restore/emit/make/dbg 0; `cmpdie.py d29b d30`: 612 runs, 0 diffs (318/329 expected accepts, the 19 explained unexpected accepts); `#print axioms
+main_pipeline_prelude`: `propext, Classical.choice, Quot.sound`.
+
+**Not done / next steps.** (1) The home-slot mixing above (necessary before this is a speed-up rather than a
+slow-down on adversarial shapes). (2) Inductive records in the bracket: their generated recursors would need
+re-interning after the drop (con-ron's `declConstants`/`declTables` route) — a value of Init's remaining
+lambda/forall/fvar rows. (3) Opaques: the pin walk's off-check (`OffCheck`) would have to be lifted (the twin
+interns pins in whatever tier is open, and con-ron's `internAllPins` makes those persistent). (4) The growable
+slot arrays of round 6's step 1 (the scratch app table alone costs 500 MB of slots after one big record).

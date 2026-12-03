@@ -66,7 +66,7 @@ theorem fRead_ne : fRead ≠ MlString.implode [] := by decide
 and con-leche parses the input those bytes carry and its checker accepts the declarations. -/
 theorem top_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinSet)
     (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hf : FrontOK C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
     (s : AState) (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s)
@@ -152,7 +152,7 @@ theorem top_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinSe
   have g3 : ∀ y, y ≠ kBA → y ≠ kBN → Γ3.get y = Γ.get y := fun y h1 h2 => by
     simp only [Γ3, Γ2, Env.get_cons, ite_eq_right h1, ite_eq_right h2]
   rcases front_verdict (hbi := hbi) (F := j0 + Lw) (rb := rb) (capD := capD) (jN := jN) (cap := cap) (bufJ := j0 + 1) (b := b)
-      pins pinsP ra C1 (ctxOK_ctxH hok) (frontOK_ctxH hf) (frontCodes_ctxH fc) (foldCodes_ctxH hc H') hs hpl hfe hcF
+      pins pinsP ra C1 (ctxOK_ctxH hok) (frontOK_ctxH hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩ (frontCodes_ctxH fc) (foldCodes_ctxH hc H') hs hpl hfe hcF
       s hst hoff hpo hpp hpins hA Γ3 [] D (fun x hx => hD x (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
         rcases hx with rfl | rfl | rfl | rfl <;> simp))

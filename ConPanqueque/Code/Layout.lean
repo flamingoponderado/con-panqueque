@@ -300,4 +300,16 @@ theorem frontOK_ctxOf (code H saved St fe EH envM tblM pins PO) :
   b0NN := rfl
   b1NN := rfl
 
+/-- **The scratch tier's layout facts hold for the concrete layout.** -/
+theorem scrLay_ctxOf (code H saved St fe EH envM tblM pins PO) :
+    ConPanqueque.T.Decl.ScrLay (ctxOf code H saved St fe EH envM tblM pins PO) where
+  sep := fun k hk => sepK_layout 0 k (by omega) hk
+  fld := by
+    intro F k tier m hF hk ht hm
+    rcases hF with rfl | rfl | rfl | rfl <;> lay_tac
+  flm := by
+    intro F r m hF hm
+    have hr := Nat.mod_lt (rIdx r) (show 37 > 0 by decide)
+    rcases hF with rfl | rfl | rfl | rfl <;> lay_tac
+
 end ConPanqueque.Code

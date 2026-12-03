@@ -29,11 +29,11 @@ def MainPost2 (s : AState) (b : ByteArray) (pins : List INatOpPinSet) (EH : List
     IFEnv → BitVec 64 → AState → PState σ → Prop :=
   fun a _ s'' _ => ∃ st' s', feedAll (stInit s) b 0 0 s = .ok (st', s') ∧
     (∀ d ∈ st'.decls.toList, ConPanqueque.Bridge.IsFrontDecl s'.pins d) ∧
-    checkDeclsPure .verified pins st'.decls.toList s' = .ok (a, s'') ∧
+    ConPanqueque.Bridge.checkDeclsPureB .verified pins st'.decls.toList s' = .ok (a, s'') ∧
     ∀ k (hk : k < st'.decls.size), ∀ j ∈ cellsF, EH[j]? ≠ some (recNameW st'.decls[k])
 
 theorem main_spec2 (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hf : FrontOK C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
     (hEB : ∀ j, ecell C j = ecb j) (hcells : ∀ j ∈ cellsF, ∃ w, C.EH[j]? = some w)
@@ -50,7 +50,7 @@ theorem main_spec2 (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAss
     (hBA : Γ.get kBA = some (cellA C bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size))
     (hRB : Γ.get kRB = some (cellA C rb)) (hCD : Γ.get kCapD = some (BitVec.ofNat 64 capD))
     (hZL : Γ.get kZL = some (Enc.idxW s.pins.zeroLevel)) (hbi : ConPanqueque.T.Decl.BasisInv C) :
-    SpecR (Inv (σ := σ) C s Γ M D) mainP2 s (feedAll (stInit s) b 0 0 >>= fun st' => checkDeclsPure .verified pins st'.decls.toList)
+    SpecR (Inv (σ := σ) C s Γ M D) mainP2 s (feedAll (stInit s) b 0 0 >>= fun st' => ConPanqueque.Bridge.checkDeclsPureB .verified pins st'.decls.toList)
       (MainPost2 s b pins C.EH) := by
   have hsz : b.size < USize.size := by
     have := hbuf.small
@@ -69,7 +69,7 @@ theorem main_spec2 (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAss
   have hlen : st'.decls.size < 2 ^ 62 := by have := hfs.dr.2.1; omega
   have hRB'' : Γ''.get kRB = some (cellA (ctxH C H') rb) := by rw [hag _ (by decide) (by decide)]; exact hRB
   refine forbid_spec (C := ctxH C H') hEB hDF hfs.dr hcapD8 hRB'' cellsF hcells (fun Γ' hag' hforb => ?_)
-  refine specR_mono (specR_run (foldCall_spec pins ra (ctxH C H') (ctxOK_ctxH hok) (foldCodes_ctxH hc H') (by ctx_tr hf)
+  refine specR_mono (specR_run (foldCall_spec pins ra (ctxH C H') (ctxOK_ctxH hok) (foldCodes_ctxH hc H') (by ctx_tr hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩
     hs hpl hfe s' (ConRon.Bridge.denoteN_ext hA hstep.ext) Γ' D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp)) st'
     (frontSt_ctxH H' hfs) hd hlen (by rw [hag' _ (by decide)]; exact hRB'')

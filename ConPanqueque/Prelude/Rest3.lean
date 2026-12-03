@@ -85,7 +85,7 @@ def pinsOf (st : EStore) (st2 st3 : StateD) : List INatOpPinSet :=
 noncomputable def twin3 (s0 : AState) (b bP : ByteArray) : AM IFEnv :=
   feedAll (stInit s0) b 0 0 >>= fun stQ => feedAll (stPre s0 stQ.decls) preBytes 0 0 >>= fun st2 =>
     feedAll (stPre s0 st2.decls) bP 0 0 >>= fun st3 => get >>= fun s =>
-      checkDeclsPure .verified (pinsOf s.store st2 st3) (hoistI s.store s.pins.names (joinedI stQ.decls.size st2.decls))
+      ConPanqueque.Bridge.checkDeclsPureB .verified (pinsOf s.store st2 st3) (hoistI s.store s.pins.names (joinedI stQ.decls.size st2.decls))
 
 /-- What the program's return says about the twin. -/
 def Post3 (s0 : AState) (b bP : ByteArray) : IFEnv → BitVec 64 → AState → PState σ → Prop :=
@@ -94,7 +94,7 @@ def Post3 (s0 : AState) (b bP : ByteArray) : IFEnv → BitVec 64 → AState → 
     feedAll (stPre s0 st2.decls) bP 0 0 s2 = .ok (st3, s3) ∧
     KeyW (st2.decls.toList.drop stQ.decls.size) ∧
     (∀ d ∈ hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls), ConPanqueque.Bridge.IsFrontDecl s3.pins d) ∧
-    checkDeclsPure .verified (pinsOf s3.store st2 st3) (hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls))
+    ConPanqueque.Bridge.checkDeclsPureB .verified (pinsOf s3.store st2 st3) (hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls))
       s3 = .ok (a, s4)
 
 theorem specR_get {α : Type} {P : PState σ → Prop} {c : ProgHOL 64} {s : AState} {f : AState → AM α}
@@ -135,7 +135,7 @@ def rest3Vars : List MlS := [kZ, kR0, kN0, kR1, fCap, kZn, fTL, fTE, kBN, kNQ, k
 set_option maxRecDepth 200000 in
 set_option maxHeartbeats 2000000 in
 theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hf : FrontOK C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
     (hEB : ∀ j, ecell C j = ecb j) {Cp : Ctx} (hHB : Cp.HB = C.HB) (hHN : Cp.HN = C.HN)
@@ -468,7 +468,7 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     unfold pinsOf; rw [hdrop3, decSetsI_decode s3.store _ hA3 (denoteDecls_isSome hden3) ps hps]; rfl
   have hfsF7 := frontSt_prefix (C := C) H8 hfsF hp7
   have hFC := foldCall_spec (σ := σ) (pinsOf s3.store st2 st3) ra (ctxH C H7) (ctxOK_ctxH hok) (foldCodes_ctxH hc H7)
-    (frontOK_ctxH hf) hsC hplC hfeC s3 hA3
+    (frontOK_ctxH hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩ hsC hplC hfeC s3 hA3
     ((kPS, wPS) :: Γ7) D hDC stF hfsF7 hd hlen (by rw [get_cons_ne _ _ _ _ (by decide)]; exact hRB7) hpo3 hpp3 pinsP
     hpinsD hbi (vv kPS) wPS (fun v => by simp +decide [sev, vv, T.Env.get_cons]) (Or.inr (by rw [hpinsEq]; exact hrep))
   rw [hp3]
@@ -550,7 +550,7 @@ theorem post3_verdict {s : AState} (hst : StateOK s) (hoff : s.store.scratchOn =
     | some ips =>
       obtain ⟨ps, hps, hpsd⟩ := decodePinsI_denote s3.store _ _ hden3 ips hdec
       exact ⟨ps, hpsd, Or.inr ⟨rP3, hrP3, hps⟩⟩
-  have hacc := ConPanqueque.Bridge.seq_bridge' hstep3.ok hpo3 (hpp.mono hp3) hpd hLd
+  have hacc := ConPanqueque.Bridge.seq_bridgeB' hstep3.ok hpo3 (hpp.mono hp3) hpd hLd
     (fun pd h => ConPanqueque.Bridge.isChecked_of_front hpo3 (hval pd h)) hm
   obtain ⟨pre, hpre, E, hE⟩ := final_verdict hwf3 hpo3.names hrP hQ3 hP3 hOW' hLd hacc
   exact ⟨rc, hrc, pre, hpre, pinsP, hdisj, E, hE⟩
@@ -599,7 +599,7 @@ theorem bufOK_above {C : Ctx} {H H' : List (BitVec 64)} {j : Nat} {b : ByteArray
 /-- **The program after the reads**, against the twin's run on the inputs the reads' bytes carry:
 the stream's `Ls` words from cell `j0`, the pin file's `LwP` words from cell `j0 + Ls`. -/
 theorem rest_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hf : FrontOK C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
     (hEB : ∀ j, ecell C j = ecb j) {Cp : Ctx} (hHB : Cp.HB = C.HB) (hHN : Cp.HN = C.HN)
@@ -705,7 +705,7 @@ theorem rest_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     intro y h1 h2 h3 h4 h5
     rw [hag4 y h1, get_cons_ne _ _ _ _ h2, get_cons_ne _ _ _ _ h3, get_cons_ne _ _ _ _ h4, get_cons_ne _ _ _ _ h5]
   rw [show leNat (nb.take 8) = n from hwv.symm, show leNat (nbP.take 8) = nP from hwPv.symm]
-  exact main_spec3 ra C hok hf fc hc hs hpl hfe hcF hEB hHB hHN s hst hoff hpo hpp hpins hA hb Γ4 M D
+  exact main_spec3 ra C hok hf hsl fc hc hs hpl hfe hcF hEB hHB hHN s hst hoff hpo hpp hpins hA hb Γ4 M D
     (fun x hx => hD' x (List.mem_append_left _ hx))
     (F := j0 + Ls + LwP) (cap := cap) (j0 := j0) (capM := capM) ⟨by omega, by omega, by omega, hbuf0, by rw [hbsz]; omega⟩
     hcap1 (by omega) (by omega) hcapM1 hcapMr hcapMN (by omega) hcapD8 (by omega) hbuf

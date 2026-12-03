@@ -30,10 +30,10 @@ def MainPost (s : AState) (b : ByteArray) (pins : List INatOpPinSet) :
     IFEnv → BitVec 64 → AState → PState σ → Prop :=
   fun a _ s'' _ => ∃ st' s', feedAll (stInit s) b 0 0 s = .ok (st', s') ∧
     (∀ d ∈ st'.decls.toList, ConPanqueque.Bridge.IsFrontDecl s'.pins d) ∧
-    checkDeclsPure .verified pins st'.decls.toList s' = .ok (a, s'')
+    ConPanqueque.Bridge.checkDeclsPureB .verified pins st'.decls.toList s' = .ok (a, s'')
 
 theorem main_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hf : FrontOK C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
     (s : AState) (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s)
@@ -49,7 +49,7 @@ theorem main_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssu
     (hBA : Γ.get kBA = some (cellA C bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size))
     (hRB : Γ.get kRB = some (cellA C rb)) (hCD : Γ.get kCapD = some (BitVec.ofNat 64 capD))
     (hZL : Γ.get kZL = some (Enc.idxW s.pins.zeroLevel)) (hbi : ConPanqueque.T.Decl.BasisInv C) :
-    SpecR (Inv (σ := σ) C s Γ M D) mainP s (feedAll (stInit s) b 0 0 >>= fun st' => checkDeclsPure .verified pins st'.decls.toList)
+    SpecR (Inv (σ := σ) C s Γ M D) mainP s (feedAll (stInit s) b 0 0 >>= fun st' => ConPanqueque.Bridge.checkDeclsPureB .verified pins st'.decls.toList)
       (MainPost s b pins) := by
   have hsz : b.size < USize.size := by
     have := hbuf.small
@@ -66,7 +66,7 @@ theorem main_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssu
   have hd : ∀ k (hk : k < st'.decls.size), (denoteDecl s'.store st'.decls[k]).isSome :=
     fun k hk => denoteDecls_isSome hden _ (by simp)
   have hlen : st'.decls.size < 2 ^ 62 := by have := hfs.dr.2.1; omega
-  refine specR_mono (specR_run (foldCall_spec pins ra (ctxH C H') (ctxOK_ctxH hok) (foldCodes_ctxH hc H') (by ctx_tr hf)
+  refine specR_mono (specR_run (foldCall_spec pins ra (ctxH C H') (ctxOK_ctxH hok) (foldCodes_ctxH hc H') (by ctx_tr hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩
     hs hpl hfe s' (ConRon.Bridge.denoteN_ext hA hstep.ext) Γ'' D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp)) st'
     (frontSt_ctxH H' hfs) hd hlen (by rw [hag _ (by decide) (by decide)]; exact hRB)
@@ -78,7 +78,7 @@ theorem main_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssu
 pure checker accepts the declarations. -/
 theorem front_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinSet)
     (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hf : FrontOK C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
     (s : AState) (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s) (hpp : PersPins s)
@@ -103,13 +103,13 @@ theorem front_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
   have hsz : b.size < USize.size := by
     have := hbuf.small
     simp only [USize.size_eq_two_pow, hbuf.plat.bits]; omega
-  rcases main_spec (hbi := hbi) pins ra C hok hf fc hc hs hpl hfe hcF s hst hoff hpo hpp pinsP hpins hA Γ M D hD hfl hcap1 hcapN hcap8 hcapD8 hFH
+  rcases main_spec (hbi := hbi) pins ra C hok hf hsl fc hc hs hpl hfe hcF s hst hoff hpo hpp pinsP hpins hA Γ M D hD hfl hcap1 hcapN hcap8 hcapD8 hFH
       hbuf hZb hZn hTN hTL hTE hC hBA hBN hRB hCD hZL t ht with hstop | ⟨w, hw, a, s'', -, st', s', hrun, hval, hm⟩
   · exact Or.inl hstop
   refine Or.inr ⟨⟨w, hw⟩, ?_⟩
   obtain ⟨hstep, -, rc, hrc, hden⟩ := parse_twin hst hoff hpo hsz hrun
   refine ⟨rc, hrc, ?_⟩
-  exact ConPanqueque.Bridge.seq_bridge' hstep.ok (hpo.mono hstep.ext hstep.pins) (hpp.mono hstep.pins)
+  exact ConPanqueque.Bridge.seq_bridgeB' hstep.ok (hpo.mono hstep.ext hstep.pins) (hpp.mono hstep.pins)
     (PinsDenote.mono hstep.ext _ _ hpins) hden
     (fun pd h => ConPanqueque.Bridge.isChecked_of_front (hpo.mono hstep.ext hstep.pins) (hval pd h)) hm
 

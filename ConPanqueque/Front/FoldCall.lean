@@ -77,7 +77,7 @@ section
 variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray}
 
 theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hc : FoldCodes .verified C) (hfr : FrontOK C) (hs : C.side = false) (hpl : C.saved = none)
+    (hok : CtxOK C) (hc : FoldCodes .verified C) (hfr : FrontOK C) (hsl : ScrLay C) (hs : C.side = false) (hpl : C.saved = none)
     (hfe : C.fe = feStart C.pins) (s : AState) (hA : denoteN s.store.ns default = some .anonymous) (Γ : Env) (D : List MlS) (hD : ∀ x ∈ [kN0, kR1], x ∈ D)
     (st : StateD) (hfs : FrontSt C F rb capD jN jL jE cap bufJ b pX C.H st)
     (hd : ∀ k (hk : k < st.decls.size), (denoteDecl s.store st.decls[k]).isSome)
@@ -86,7 +86,7 @@ theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
     (hpins : ConRon.Bridge.PinsDenote s.store pins pinsP) (hbi : BasisInv C)
     (ePS : ExpHOL 64) (wPS : BitVec 64) (hePS : ∀ v, sev ((kN0, v) :: Γ) ePS = some wPS)
     (hPS : wPS = 0 ∨ SetsRep C.HB C.H wPS pins) :
-    SpecR (Inv (σ := σ) C s Γ [] D) (foldCallP ePS) s (checkDeclsPure .verified pins st.decls.toList)
+    SpecR (Inv (σ := σ) C s Γ [] D) (foldCallP ePS) s (ConPanqueque.Bridge.checkDeclsPureB .verified pins st.decls.toList)
       (fun (_ : IFEnv) (_ : BitVec 64) (_ : AState) (_ : PState σ) => True) := by
   refine specR_atEntry fun t0 ht0 => ?_
   have hx0 : Ext C.St s.store := ht0.sr.floor
@@ -112,7 +112,7 @@ theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
   have hcnt : C'.H[rb] = BitVec.ofNat 64 rs.length := by
     rw [hlenR]; show C.H[rb] = _
     rw [List.getElem?_eq_getElem (by omega)] at h1; exact Option.some.inj h1
-  refine specR_callRet (C := C') kR1 fFold foParams [vv kRB, .const 0, vv kN0, ePS] foldBody
+  refine specR_callRet (C := C') kR1 fFold foParams [vv kRB, .const 0, vv kN0, ePS] (foldBody C')
     [cellA C' rb, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length, wPS] (by decide) rfl (hD _ (by simp))
     (foldCodes_St hc s.store).fold ?_ PostFold (fun u hu hlk t ht => ?_)
   · refine ⟨?_, rfl, ?_, hePS _, trivial⟩
@@ -120,7 +120,7 @@ theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
     · simp only [sev, vv, Env.get_cons, ite_eq_left, hcnt] <;> rfl
   · subst ht
     exact checkDeclsPure_spec .verified pins ra rs rb (by omega) C' s (ctxOK_St hok _) (foldCodes_St hc s.store)
-      (by ctx_tr hfr) hA hs hpl hfe hu.pins hb hrec' rfl ⟨hu.twf⟩ hpo hpp pinsP hpins
+      (by ctx_tr hfr) ⟨hsl.sep, hsl.fld, hsl.flm⟩ hA hs hpl hfe hu.pins rfl hb hrec' rfl ⟨hu.twf⟩ hpo hpp pinsP hpins
       (fun j hj => by
         obtain ⟨hx, hf⟩ := hdd0 _ (List.mem_map_of_mem (f := Prod.snd) (List.getElem_mem hj))
         refine ⟨hx, ConPanqueque.Bridge.isChecked_of_front hpo ?_⟩

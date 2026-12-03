@@ -67,8 +67,9 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
    proofs' `main_verdict` is about a returning `main`).  Any other code is a runtime failure. */
 /* release: the declaration fold calls `@release(0, 0, 0, 0)` once per record.  In the proofs'
    semantics it reads and writes no bytes (both lengths are 0), so it leaves memory as it was.  Here it
-   gives back to the kernel the pages of the memo and cache regions' slot arrays that read all zero
-   (the tables are emptied between records, and an emptied slot is 0): MADV_DONTNEED on a private
+   gives back to the kernel the pages of the memo and cache regions' slot arrays, and of the scratch
+   tier's store tables' slot arrays, that read all zero (the tables are emptied between records, the
+   scratch tier when a value record ends, and an emptied slot is 0): MADV_DONTNEED on a private
    anonymous page makes it read zero again, so a page that is zero before the call reads the same
    after it.  Only pages checked to be zero here are released, whatever the program's state: the call
    never changes a value the program can read.  The scan costs time in proportion to the regions'
@@ -83,6 +84,8 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
 #define REL_M0 ((1UL << 24) + 38 * REL_TW)
 #define REL_SLOTS (8UL << 26)
 #define REL_NREG 35          /* the memo, cache and mode-memo regions; not envM/tblM */
+#define REL_T0 (1UL << 24)   /* the store bands: kind k, tier t at T0 + (2k + t) * TW */
+#define REL_NSCR 19          /* the scratch tier's store tables (tier 1), emptied when a value record ends */
 static double rel_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double rel_next = 0, rel_cost = 0; static int rel_off = -1; static unsigned char *rel_vec;
 static int page_zero(const unsigned long *p) { for (int i = 0; i < 512; i++) if (p[i]) return 0; return 1; }
@@ -95,8 +98,10 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
   const unsigned long pg = 4096, np = REL_SLOTS / pg;
   if (!rel_vec) rel_vec = malloc(np + 1);
   if (!rel_vec) return;
-  for (unsigned long r = 0; r < REL_NREG; r++) {
-    unsigned long lo = (REL_BASE + REL_M0 + r * REL_TW + 16 + pg - 1) & ~(pg - 1); /* whole pages inside the slots */
+  for (unsigned long r = 0; r < REL_NREG + REL_NSCR; r++) {
+    /* r < REL_NREG: memo region r; then the scratch tier's store table of kind r - REL_NREG */
+    unsigned long band = r < REL_NREG ? REL_M0 + r * REL_TW : REL_T0 + (2 * (r - REL_NREG) + 1) * REL_TW;
+    unsigned long lo = (REL_BASE + band + 16 + pg - 1) & ~(pg - 1); /* whole pages inside the slots */
     if (mincore((void *)lo, (np - 1) * pg, rel_vec) != 0) continue;
     unsigned long run = 0, n = 0;
     for (unsigned long i = 0; i <= np - 1; i++) {

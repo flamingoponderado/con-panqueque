@@ -136,6 +136,10 @@ theorem ctxOK_C1 (code : Code) (H EH : List (BitVec 64)) (P : Pins) (hb : PinBlo
 theorem frontOK_C1 (code : Code) (H EH : List (BitVec 64)) (P : Pins) : FrontOK (C1 code H EH P) :=
   frontOK_ctxOf _ _ _ _ _ _ _ _ _ _
 
+theorem scrLay_C1 (code : Code) (H EH : List (BitVec 64)) (P : Pins) :
+    ConPanqueque.T.Decl.ScrLay (C1 code H EH P) :=
+  scrLay_ctxOf _ _ _ _ _ _ _ _ _ _
+
 /-- A call whose callee's post is `w = enc a ∧ SR (ctxH C Hp) s' st`. -/
 theorem specR_callPost {α β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
     {m : AM α} {k : α → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}

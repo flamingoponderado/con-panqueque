@@ -186,7 +186,7 @@ checker accepts the declarations, and every declaration is a value record at a n
 theorem front_verdict2 {σ : Type} {F rb capD jN cap bufJ : Nat} {b : ByteArray}
     (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinSet)
     (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
-    (hok : CtxOK C) (hf : FrontOK C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
     (hEB : ∀ j, ecell C j = ecb j)
@@ -222,13 +222,13 @@ theorem front_verdict2 {σ : Type} {F rb capD jN cap bufJ : Nat} {b : ByteArray}
     · exact ⟨_, hb.names i (by rw [hb.size]; simpa [pinCount] using hi)⟩
     · exact ⟨_, hb.res i (by rw [(denoteNL_get hpo.reserved).1, reserved_length]; exact hi)⟩
     · exact ⟨_, hB⟩
-  rcases main_spec2 (hbi := hbi) pins ra C hok hf fc hc hs hpl hfe hcF hEB hcells s hst hoff hpo hpp pinsP hpins hA Γ M D hD hDF hfl hcap1 hcapN hcap8
+  rcases main_spec2 (hbi := hbi) pins ra C hok hf hsl fc hc hs hpl hfe hcF hEB hcells s hst hoff hpo hpp pinsP hpins hA Γ M D hD hDF hfl hcap1 hcapN hcap8
       hcapD8 hFH hbuf hZb hZn hTN hTL hTE hC hBA hBN hRB hCD hZL t ht with
     hstop | ⟨w, hw, a, s'', -, st', s', hrun, hval, hm, hforb⟩
   · exact Or.inl hstop
   refine Or.inr ⟨⟨w, hw⟩, ?_⟩
   obtain ⟨hstep, hpersR, rc, hrc, hden⟩ := parse_twin hst hoff hpo hsz hrun
-  refine ⟨rc, hrc, ConPanqueque.Bridge.seq_bridge' hstep.ok (hpo.mono hstep.ext hstep.pins) (hpp.mono hstep.pins)
+  refine ⟨rc, hrc, ConPanqueque.Bridge.seq_bridgeB' hstep.ok (hpo.mono hstep.ext hstep.pins) (hpp.mono hstep.pins)
     (PinsDenote.mono hstep.ext _ _ hpins) hden
     (fun pd h => ConPanqueque.Bridge.isChecked_of_front (hpo.mono hstep.ext hstep.pins) (hval pd h)) hm, fun d hd => ?_⟩
   obtain ⟨dh, hdm, hdd⟩ := denoteDecls_mem hden d hd
