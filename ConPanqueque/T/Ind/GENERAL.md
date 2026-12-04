@@ -2110,3 +2110,142 @@ re-interning after the drop (con-ron's `declConstants`/`declTables` route) — a
 lambda/forall/fvar rows. (3) Opaques: the pin walk's off-check (`OffCheck`) would have to be lifted (the twin
 interns pins in whatever tier is open, and con-ron's `internAllPins` makes those persistent). (4) The growable
 slot arrays of round 6's step 1 (the scratch app table alone costs 500 MB of slots after one big record).
+
+## The home slot sees the tier and the tag; the env undo probes (round 8, 2026-12-03)
+
+**The collision (round 7).** Every store table, memo and cache masks its key's hash to the low `gB = 26` bits,
+and the hash was `hashW ws = fold (h ↦ h·M + w) 0 ws` (`M` the golden-ratio constant). A handle word keeps its
+tier (bit 31), its shape (bit 30) and its constructor tag (bits 29…26) *above* bit 26, so none of them reached
+the slot: for a one-word key the slot was the handle's index, for a two-word key `[u, v]` the slot was
+`u·M + v mod 2²⁶`, where a tier bit contributes `2³¹·(M + 1)`, a multiple of `2²⁶`. So a scratch handle and the
+persistent handle with the same index had the same home (and so did two handles of different tags), and with
+the scratch tier open each intern, which probes the persistent table first, walked whatever persistent run
+sat at its index. On `fields 32000` the inductive record leaves ~64 000 consecutive persistent `imax` rows and
+the definition's 80 000 scratch `imax` interns walked to the end of that run: 512 M probe steps in that one
+table (counted, see below), 21.8 s against 3.6 s before the scratch tier.
+
+**The finish (`V/Key.lean`).** `hashW = finW ∘ hashF`, `hashF` the old fold and
+
+    finW h = h + M · (h >>> 26)
+
+computed once after the loop (`hashBody`'s `wn = 0` branch now assigns `wh := finE wh` before `wg := 0`; one
+more statement per hash site). The bits above the slot width are added back in, multiplied by an odd
+constant, so each (tier, shape, tag) class of one-word keys gets its own offset while consecutive handles of
+one class stay consecutive (page locality as before); a key whose bits above 26 are zero is unchanged. This
+is deliberately *not* a full per-word mix, which round 3 measured as a large Init regression.
+
+Proof side: `HI` (the loop invariant) states `hashF (xs.take k)` while running and `hashW xs` once done;
+`hash_step` gains the extra assignment (`eval_fin`); `hashLoop_spec`'s statement is unchanged, so every
+user (`internV`, `probeOnly`, the row clear and row undo, the memos) is untouched. The one wrinkle: with
+`finW h = h + (h >>> 26)·M` the kernel's `Nat.mul` unfolding on the literal second argument hit "deep
+recursion" in `internV_spec` (a defeq check that unfolds `homeV`); writing the product as `M · (h >>> 26)`
+(literal first) keeps it stuck. `Start/Empty.lean` uses `hashW_nil` (`finW 0 = 0`). The hash function is
+only a performance parameter: it occurs in `homeV`, i.e. in `ConsModel.Inv`'s home function, which every
+lemma takes as an argument; no twin-level statement mentions it.
+
+**What the finish exposed: the env table's undo swept from slot 0.** Measured with only the finish (cake on a
+hand-patched `checker.pnk`), fields 32000 went 21.8 → 3.9 s, but *every* run got ~1.2 s slower (an empty
+input 0.11 → 1.32 s) and Init 141 → 273 s. Probe and row-clear step counts (an FFI counter in the probe and
+clear loops, `scratchpad/h8/ffi_cc.c`) fell everywhere (Init: 195 M probe steps → 5 M), so the time was
+elsewhere; a SIGPROF self-profiler linked into the C side (`scratchpad/h8/ffi_prof.c`, cake keeps a symbol
+per Pancake function) put it in `genRulesPush` and `streamRecsPushed`, in a loop `j < 2²⁶` over a slot
+array: `undoCode` (`T/MemoUndo.lean`), which undoes the temporary pushes of an inductive block's recursors
+on the constant table, found the newest row's slot by **sweeping the slot array from slot 0**. Its cost is
+the slot's position: before, the key's name index (already `O(#names)` per undo); after the finish, the name
+tag's class offset, up to `2²⁶` (a 512 MiB read per undo, most of it of never-touched zero pages).
+
+`undoCode` now runs the row clear from the newest row on (`rowUndo g`: `cj0 := count − 1`, then `rowLoop`,
+inside the same six scratch `dec`s as `rowClear`): hash the row's key, walk from its home to the slot naming
+it (`findSlot`), zero it. The proved pieces existed already (`T/RowUndo.lean`'s `rowLoop_specL`, written for
+`blockReadsAt` and so far unused); new are `UPost`/`upost_dec`/`rowUndo_spec` (the row-clear-from-`lo`
+analogue of `rowClear_spec`) and the middle of `undoCode_core`, which derives the old sweep's facts (the slot
+`jf` naming the newest row, from `Inv.reach`; memory = the old one with that slot zeroed, from
+`Inv.uniq`/`Inv.named`) and keeps the rest of the proof. `undoCode_core`'s statement is unchanged, so its
+four users (`EnvUndo`, `RecPush`, `FeR`, `StreamPush`) are untouched. The hang after the walk is kept (now
+`cj0 ≠ count`, never taken), so the die sites per function are as before.
+
+**Results** (`dbg_checker`-equivalent binaries with the `rss30/` per-region dump linked in; d30 = round 7's
+final binary `rss30f_checker`, d31 = this round, `pipe31.sh`). The machine was heavily shared during the
+measurements (load average 12 … 60 on 32 cores), so wall times swing by ±30 % between passes; the first
+table is d30 and d31 back to back, the second runs them *simultaneously* (same load) and reports user time.
+
+| input (back to back) | d30 | d31 |
+|---|---|---|
+| fields 32000 | 39.7 s / 1 222 MB (21.8 s at lower load) | **3.8 s** / 1 095 MB |
+| ctors 2000 | 56.2 s / 5 468 MB | 54.6 s / 5 477 MB |
+| many 10⁶ | 27.9 s / 1 112 MB | 28.7 s / 1 144 MB |
+| chain 10⁶ | 32.2 s / 2 963 MB | 32.7 s / 2 491 MB |
+| spine 10⁶ | 14.9 s / 1 986 MB | 16.4 s / 1 908 MB |
+| telescope 10⁵ | 3.0 s / 1 195 MB | 2.7 s / 987 MB |
+| Init export | 223.9 s / 5 926 MB | 218.4 s / 5 938 MB |
+
+| input (simultaneous, user s) | d30 | d31 | s2 (see below) |
+|---|---|---|---|
+| Init, load ≈ 12 | 115.6 (wall 126.7) | **107.3** (wall 117.5) | — |
+| Init, load ≈ 55 | 173.7 | 173.1 | 182.8 |
+| spine 10⁶, load ≈ 12 / 55 | 9.3 / 13.3 | 10.1 / 16.4 | — / 13.1 |
+| many 10⁶ | 18.9 | 18.2 | — |
+| chain 10⁶ | 31.8 | 28.9 | 30.8 |
+| ctors 2000 | 35.3 | 35.6 | 33.4 |
+| telescope 10⁵ | 1.07 | 1.10 | 1.08 |
+
+Peak RSS is unchanged within noise (Init 5.93–6.00 GB for both); persistent app rows 5 316 724 in both.
+Probe steps on Init (counter binaries, finish only): 195 M → 5 M; the empty input is back at 0.11 s.
+
+**Spine, and a measured option not taken (stride 2).** spine 10⁶ is 8–20 % slower in d31. Not a hash defect
+in the usual sense: its lambda and forall tables hold one contiguous run of 10⁶ rows each (sequential bodies,
+`encBind = [ty, body]`, so consecutive homes; a run-length dump of the slot arrays, `scratchpad/h8/ffi_runs2.c`,
+shows `max 1000055` in both d30 and d31), and every *miss* whose home falls inside such a run walks ~500 000
+slots. Which misses land there is a lottery decided by the offsets: d30 26.8 M steps in the lambda table, d31
+54.5 M. (fields 32000 has a 160 000-row forall run as well; Init's longest run is 142.) A finish that also
+doubles the home (`finW h = (h + M·(h >>> 26)) <<< 1`: homes only on even slots, so consecutive keys leave
+odd gaps and a miss stops after ≤ 2 steps) removes the lottery: hand-patched and measured as `s2` above, spine
+13.1 s (d30 13.3, d31 16.4), fields 3.6 s, but slot pages of contiguous classes double (fields 1 303 MB vs
+1 095 MB) and Init was +5 % in the one loaded comparison. Not adopted this round (it would need another full
+pipeline for an unclear Init trade); it is a one-line change of `finW`/`finE` (`V/Key.lean`, the `eval_fin`
+simp set covers `lsl`) if the synthetic shapes matter more.
+
+Build and fixtures (d31, `pipe31.sh`, run after the last Lean edit): full build EXIT 0, 0 errors, 0 `sorry`;
+CodeScan 846 required functions, 6 problems (as always); restore/emit/make/dbg 0; 8577 die sites;
+`cmpdie.py d30 d31`: 612 runs, 0 diffs (318/329 expected accepts, the 19 explained unexpected accepts);
+`#print axioms main_pipeline_prelude`: `propext, Classical.choice, Quot.sound`. The emitted program differs
+from d30 by the finish in each of the 636 hash sites (634 before, plus the two inlined `rowUndo`s) and by the
+two undo sweeps (`while (v_cj0 <+ 67108864)`) replaced with the row clear from the newest row.
+
+**Growable slot arrays: not done; the concrete shape.** Round 6's step 1 is still the largest memory item
+(Init: persistent slot arrays 2.4 GB, scratch and memo slot arrays a record's peak each). What the code and
+proofs look like now:
+
+* *Where `n` lives.* `VGeo` carries `n`, `b`; `VT` uses `g.n` in `slot` (`∀ j < g.n`) and `layS`; `Inv` is
+  `ConsModel.Inv (homeV enc g.b) rows slots g.n`; the descriptor word 2 (`descV`) holds `g.n − 1`. The intern
+  and memo probe (`withGeoV`, `probeLoop`) already read the mask from the descriptor, but the *row clear*,
+  the row undo (now also `undoCode`) and the scratch clears (`openK`/`closeK`) use the static geometry
+  (`maskE g = const (g.n − 1)`, literal `67108863` in the program).
+* *The representation.* Everything goes through `MemoAtG` (13 files, 41 uses, `T/MemoRep.lean`: `DescV t G g 1 ∧
+  g.n = 2^g.b ∧ … ∧ VT … g … ∧ Inv … g.n …`), `TierRepV` (4 files), `CacheAt` (7 files) and `DescV` (9 files).
+  The change is to quantify the live size there: `∃ b', b₀ ≤ b' ≤ gB ∧ DescV t G (g.live b') 1 ∧ VT … (g.live b')
+  … ∧ Inv … (2^b') ∧ (∀ j, 2^b' ≤ j < gN → slot j = 0)`, with `g.live b' = {g with n := 2^b', b := b'}`. Every
+  lemma about a table (`internV_spec`, `probeOnly`, `rowClear_spec`, `rowUndo_spec`, `undoCode_core`,
+  `memoAtG_pop`, the frames) is already generic in `g` and is applied at `g.live b'` unchanged; `inR g` (the
+  region `[C, KH + 8·kcap)`) does not depend on `n`, so the frame facts are unchanged. The users destructure
+  `MemoAtG`/`TierRepV` and re-pack them; they gain one `obtain ⟨b', …⟩` / one witness each.
+* *New code with proofs.* (1) `grow` on the insert path of `internV` and `memoIns` when `rows + 1 > 2^b'/2`
+  and `b' < gB`: zero slots `[0, 2^b')` (the `clearLoop` sweep exists, proved), store mask `2^(b'+1) − 1` in
+  word 2, re-insert rows `0 … count − 1` (hash, probe to the first empty slot, store `i + 1` — `insBody`'s
+  slot write). ConsModel needs one lemma, `rebuild_inv`: inserting `rows` in order into all-zero slots of size
+  `n'` with `insert_inv` gives `Inv home' rows slots' n'` (`rows_nodup` supplies the `∉`). (2) The row clear,
+  the row undo and the scratch clears read the mask from word 2 (`maskE g` becomes a load), and `clearCode`
+  writes the minimal mask back after zeroing (the zero-above invariant then holds trivially). (3) The initial
+  memory (`Code/Layout.lean`, `Start/InitMem`, `Start/Empty.lean`'s empty tables) starts at `b₀`.
+* *Effect.* Slots ≤ 32 B per row at load ¼…½ instead of up to 4 KiB per row: Init's persistent slot arrays
+  2.4 GB → ~0.4 GB, the scratch/memo tables one record's live rows; the round-6 `@release` scan of slot pages
+  becomes almost moot. Dense slot arrays also make the stride-2 option above cheap in memory.
+* *Why not this round.* It touches the representation used by every table consumer plus three new proved
+  loops and the initial-memory proofs; each full build is ~2 h here (CheckBlockK alone ~70 min), so it could
+  not be brought to a consistent, fully building tree in the time left. The order to do it in: `rebuild_inv`
+  (pure ConsModel) → `grow` + its spec against `MemoAtG`'s new shape → dynamic mask in `rowBody`/`findSlot` →
+  repack users → initial memory.
+
+**Remaining items.** (1) Growable slot arrays (above). (2) The stride-2 option (above), ideally together with
+(1). (3) Inductive records and opaques in the scratch bracket (round 7's items 2 and 3). (4) App-table capacity
+and row size for Mathlib (round 6, step 3).

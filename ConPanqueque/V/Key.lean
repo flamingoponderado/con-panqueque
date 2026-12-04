@@ -188,13 +188,33 @@ end
 
 /-! ## Hashing a word sequence
 
-`hashLoop` folds `h ↦ h·M + w` over the `wn` words at `wa` into `wh`. Any
-function would do for correctness; this one is the model's `hashW`. -/
+`hashLoop` folds `h ↦ h·M + w` over the `wn` words at `wa` into `wh` (`hashF`), then finishes with
+`finW h = h + M·(h >>> 26)` (`hashW = finW ∘ hashF`). Any function would do for correctness; this one is the
+model's `hashW`.
+
+Why the finish (round 8): every table masks the hash to its low `gB = 26` bits, and a handle word keeps its
+tier (bit 31), its shape (bit 30) and its constructor tag (bits 29…26) above them. Without the finish those
+bits never reached the slot, so a scratch handle and the persistent handle with the same index, or two
+handles of different tags with the same index, had the same home: with the scratch tier open each intern
+probes the persistent table first and walked the persistent run left by sequential keys. `finW` adds the
+high part times an odd constant, so each (tier, shape, tag) class of one-word keys is shifted by its own
+offset (consecutive handles of one class stay consecutive: the common tables keep their page locality,
+unlike a full per-word mix, which round 3 measured as a large Init regression), and a key whose bits above
+26 are zero (a persistent narrow handle of tag 0, a small number) is unchanged. -/
 
 def lWh := ofString "wh"
 def hM : BitVec 64 := 0x9e3779b97f4a7c15#64
 
-def hashW (xs : List (BitVec 64)) : BitVec 64 := xs.foldl (fun h w => h * hM + w) 0
+/-- The fold part of the hash. -/
+def hashF (xs : List (BitVec 64)) : BitVec 64 := xs.foldl (fun h w => h * hM + w) 0
+/-- The finish: the bits above the slot width folded into it. -/
+def finW (h : BitVec 64) : BitVec 64 := h + hM * (h >>> (26 : Nat))
+def hashW (xs : List (BitVec 64)) : BitVec 64 := finW (hashF xs)
+
+@[simp] theorem hashW_nil : hashW [] = 0 := by decide
+
+/-- The Pancake expression of `finW`. -/
+def finE (e : ExpHOL 64) : ExpHOL 64 := .op .add [e, .panop .mul [.const hM, .shift .lsr e (.const 26)]]
 
 theorem eval_muladd {σ : Type} (s : PanSemStateFiniteExact 64 σ) (x : MlS) (e : ExpHOL 64) (w c y : BitVec 64)
     (h : s.locals.lookup x = some (.val (.word w)))
@@ -204,8 +224,16 @@ theorem eval_muladd {σ : Type} (s : PanSemStateFiniteExact 64 σ) (x : MlS) (e 
   rw [evalHOLExact]; simp [evalListHOLExact, evalHOLExact, vv, h, he, panOpHOL, wordOpHOL, wordOp, valueIsWord,
     valueWord]
 
+theorem eval_fin {σ : Type} (s : PanSemStateFiniteExact 64 σ) (x : MlS) (w : BitVec 64)
+    (h : s.locals.lookup x = some (.val (.word w))) :
+    @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a))
+      (finE (vv x)) = some (.val (.word (finW w))) := by
+  simp [finE, finW, evalListHOLExact, evalHOLExact, vv, h, panOpHOL, wordOpHOL, wordOp, valueIsWord,
+    valueWord, wordShiftHOL]
+
 def hashBody : ProgHOL 64 :=
-  .ite (.cmp .equal (vv lWn) (.const 0)) (.assign .local lWg (.const 0))
+  .ite (.cmp .equal (vv lWn) (.const 0))
+   (.seq (.assign .local lWh (finE (vv lWh))) (.assign .local lWg (.const 0)))
    (.seq (.assign .local lWh (.op .add [.panop .mul [vv lWh, .const hM], .load .one (vv lWa)]))
     (.seq (.assign .local lWa (.op .add [vv lWa, .const 8]))
       (.assign .local lWn (.op .sub [vv lWn, .const 1]))))
@@ -220,7 +248,7 @@ def HI {σ : Type} (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (xs : List
   ∃ k, k ≤ xs.length ∧ u.locals.lookup lWa = some (.val (.word (A + BitVec.ofNat 64 (8 * k)))) ∧
     u.locals.lookup lWn = some (.val (.word (BitVec.ofNat 64 (xs.length - k)))) ∧
     ((u.locals.lookup lWg = some (.val (.word 1)) ∧
-        u.locals.lookup lWh = some (.val (.word (hashW (xs.take k))))) ∨
+        u.locals.lookup lWh = some (.val (.word (hashF (xs.take k))))) ∨
      (u.locals.lookup lWg = some (.val (.word 0)) ∧ u.locals.lookup lWh = some (.val (.word (hashW xs)))))
 
 section
@@ -247,22 +275,27 @@ theorem hash_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (xs : List 
   rw [ite_word v _ _ _ _ hn0]
   by_cases hkl : xs.length - k = 0
   · simp only [bw, hkl, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    rw [ConsLoop.assign_local v lWg (.const 0) 0 1 (by simp [evalHOLExact]) hg]
     have hk' : k = xs.length := by omega
-    refine ⟨setVarHOLFinite lWg (.val (.word 0)) v, rfl, m0, d0, c0, g0, ta0,
-      fun y a1 a2 a3 a4 => by lk [v]; exact fr y a1 a2 a3 a4, k, hk,
-      by lk [v]; exact la, by lk [v]; exact ln, Or.inr ⟨by lk [v], by lk [v]; rw [lh, hk', List.take_length]⟩⟩
+    have ht : xs.take k = xs := by rw [hk', List.take_length]
+    have lh' : v.locals.lookup lWh = some (.val (.word (hashF xs))) := by rw [← ht]; exact lh
+    rw [seq_normal _ (ConsLoop.assign_local v lWh _ (hashW xs) _ (eval_fin v lWh _ lh') lh')]
+    let v1 := setVarHOLFinite lWh (.val (.word (hashW xs))) v
+    have hg1 : v1.locals.lookup lWg = some (.val (.word 1)) := by lk [v1, v]; exact hg
+    rw [ConsLoop.assign_local v1 lWg (.const 0) 0 1 (by simp [evalHOLExact]) hg1]
+    refine ⟨setVarHOLFinite lWg (.val (.word 0)) v1, rfl, m0, d0, c0, g0, ta0,
+      fun y a1 a2 a3 a4 => by lk [v1, v]; exact fr y a1 a2 a3 a4, k, hk,
+      by lk [v1, v]; exact la, by lk [v1, v]; exact ln, Or.inr ⟨by lk [v1, v], by lk [v1, v]⟩⟩
   simp only [bw, hkl, ↓reduceIte, ne_eq, not_true_eq_false]
   have hkx : k < xs.length := by omega
   have hx : @evalHOLExact 64 σ _ v.toExact (fun a => Classical.propDecidable (v.memaddrs a))
       (.load .one (vv lWa)) = some (.val (.word xs[k])) := by
     rw [eval_load_word v _ _ (eval_vv v lWa _ la) (by show u.memaddrs _; rw [d0]; exact (hA k hkx).1)]
     show some (ValueHOL.val (u.memory _)) = _; rw [m0, (hA k hkx).2]
-  have hh : hashW (xs.take (k + 1)) = hashW (xs.take k) * hM + xs[k] := by
-    unfold hashW; rw [List.take_add_one, List.getElem?_eq_getElem hkx, Option.toList_some, List.foldl_append]; rfl
-  rw [seq_normal _ (ConsLoop.assign_local v lWh _ (hashW (xs.take (k + 1))) _
+  have hh : hashF (xs.take (k + 1)) = hashF (xs.take k) * hM + xs[k] := by
+    unfold hashF; rw [List.take_add_one, List.getElem?_eq_getElem hkx, Option.toList_some, List.foldl_append]; rfl
+  rw [seq_normal _ (ConsLoop.assign_local v lWh _ (hashF (xs.take (k + 1))) _
     (by rw [hh]; exact eval_muladd v lWh _ _ _ _ lh hx) lh)]
-  let v1 := setVarHOLFinite lWh (.val (.word (hashW (xs.take (k + 1))))) v
+  let v1 := setVarHOLFinite lWh (.val (.word (hashF (xs.take (k + 1))))) v
   have la1 : v1.locals.lookup lWa = some (.val (.word (A + BitVec.ofNat 64 (8 * k)))) := by lk [v1, v]; exact la
   rw [seq_normal _ (ConsLoop.assign_local v1 lWa _ (A + BitVec.ofNat 64 (8 * (k + 1))) _
     (by rw [eval_add_c v1 lWa _ _ la1, addr_succ]) la1)]
@@ -292,7 +325,7 @@ theorem hashLoop_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (xs : L
         rw [e]; exact Or.inr ⟨rfl, hu'⟩
       · exact ⟨0, by simp [evalHOLFinite, vv, evalHOLExact, hg], fun _ => ⟨hu, hh⟩, fun h => absurd rfl h⟩)
     t ⟨rfl, rfl, rfl, rfl, rfl, fun _ _ _ _ _ => rfl, 0, Nat.zero_le _, by simpa using la,
-      by simpa using ln, Or.inl ⟨lg, by simpa [hashW] using lh⟩⟩
+      by simpa using ln, Or.inl ⟨lg, by simpa [hashF] using lh⟩⟩
   rcases this with h | ⟨h1, h2, h3⟩
   · exact Or.inl h
   · exact Or.inr ⟨h1, h2, h3⟩

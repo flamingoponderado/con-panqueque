@@ -158,7 +158,7 @@ theorem inv_one {α : Type} (enc : α → List (BitVec 64)) (g : VGeo) (x : α) 
     have : i = 0 := by simpa using hi
     subst this
     refine ⟨0, by have := h.pos; omega, ?_, fun d' hd' => absurd hd' (by omega)⟩
-    have h0 : homeV enc g.b x = 0 := by simp [homeV, hx, hashW]
+    have h0 : homeV enc g.b x = 0 := by simp [homeV, hx, hashW_nil]
     simp only [List.getElem_cons_zero, h0, at_, Nat.add_zero, Nat.zero_mod]
     rw [slots1_get _ _ (by have := h.pos; omega)]; rfl
   rows_nodup := by simp
@@ -172,7 +172,7 @@ theorem inv_one {α : Type} (enc : α → List (BitVec 64)) (g : VGeo) (x : α) 
   ord i hi dd d' k hdd hs hlt hk := by
     have : i = 0 := by simpa using hi
     subst this
-    have h0 : homeV enc g.b x = 0 := by simp [homeV, hx, hashW]
+    have h0 : homeV enc g.b x = 0 := by simp [homeV, hx, hashW_nil]
     simp only [List.getElem_cons_zero, h0, at_, Nat.zero_add] at hs hk
     rw [Nat.mod_eq_of_lt hdd] at hs
     rw [Nat.mod_eq_of_lt (by omega)] at hk

@@ -1,5 +1,6 @@
 import ConPanqueque.T.MemoPop
 import ConPanqueque.T.MemoClear
+import ConPanqueque.T.RowUndo
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
@@ -8,8 +9,10 @@ open ConRon.Arena
 # Undoing a memo's newest insert
 
 `undoCode g ek rest`, inline at the table's static geometry `g`: the newest row (count `c`, row `c - 1`) must
-hold the one-word key `ek` (else hang); a sweep of the slot array finds the slot holding `c` and zeroes it
-(none found: hang); the count becomes `c - 1`.  The table then holds `m.erase k` (`memoAtG_pop`).
+hold the one-word key `ek` (else hang); the row clear's probe (`rowUndo`: hash the row's key, walk from its home
+to the slot naming it, `T/RowUndo.lean`) zeroes that slot; the count becomes `c - 1`.  (Until round 8 a sweep
+of the whole slot array from slot 0 found the slot; its cost was the slot's position, which the round-8 hash
+finish moved from the key's index to an offset per handle class: a full-table walk per undo.)  The table then holds `m.erase k` (`memoAtG_pop`).
 The temporary pushes of an inductive block's recursors (`classFeR`, `consBlockRecsTemp`) are undone this way,
 newest first.
 -/
@@ -124,15 +127,111 @@ def cntE (g : VGeo) : ExpHOL 64 := .load .one (.const g.C)
 def lastRowE (g : VGeo) : ExpHOL 64 :=
   .op .add [.const g.R, .shift .lsl (.op .sub [cntE g, .const 1]) (.const 4)]
 
+/-- The row clear from the newest row on (`cj0 := count - 1`, then `rowLoop`): zeroes the newest row's slot,
+found by probing from its key's home. -/
+def rowUndo (g : VGeo) : ProgHOL 64 :=
+  .dec lWa .one (.const 0) (.dec lWn .one (.const 0) (.dec lWh .one (.const 0) (.dec lWg .one (.const 0)
+  (.dec rJ .one (.const 0) (.dec rV .one (.const 0)
+    (.seq (.assign .local lJ0 (.op .sub [cntE g, .const 1])) (rowLoop g)))))))
+
 /-- Undo the newest insert of the table at `g`, whose key must be the one word `ek`; then `rest`. -/
 def undoCode (g : VGeo) (ek : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
   .ite (.cmp .equal (cntE g) (.const 0)) hang
   (.ite (.cmp .notEqual (.load .one (.op .add [lastRowE g, .const 8])) (.const 1)) hang
   (.ite (.cmp .notEqual (.load .one (.load .one (lastRowE g))) ek) hang
-  (.seq (.assign .local lJ0 (.const 0))
-  (.seq (scanLoop g)
-  (.ite (.cmp .notEqual (vv lJ0) (.const (BitVec.ofNat 64 (g.n + 1)))) hang
-  (.seq (.store (.const g.C) (.op .sub [cntE g, .const 1])) rest))))))
+  (.seq (rowUndo g)
+  (.ite (.cmp .notEqual (vv lJ0) (cntE g)) hang
+  (.seq (.store (.const g.C) (.op .sub [cntE g, .const 1])) rest)))))
+
+/-- What `rowUndo` leaves: slot `j` holds `sv j`, memory outside the slots as in `u`, locals outside `A` and
+`cj0` as in `u`, `cj0 = wj`. -/
+def UPost (u : PState σ) (g : VGeo) (A : List MlS) (sv : Nat → Nat) (wj : BitVec 64) (s : PState σ) : Prop :=
+  (∀ j, j < g.n → s.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word (BitVec.ofNat 64 (sv j))) ∧
+  (∀ c, (∀ j, j < g.n → c ≠ g.S + BitVec.ofNat 64 (8 * j)) → s.memory c = u.memory c) ∧
+  s.memaddrs = u.memaddrs ∧ s.code = u.code ∧ s.globals = u.globals ∧ s.topAddr = u.topAddr ∧
+  (∀ y, y ≠ lJ0 → y ∉ A → s.locals.lookup y = u.locals.lookup y) ∧
+  s.locals.lookup lJ0 = some (.val (.word wj))
+
+theorem upost_dec (u : PState σ) (g : VGeo) (A : List MlS) (sv : Nat → Nat) (wj : BitVec 64) (x : MlS)
+    (hx : x ≠ lJ0) (body : ProgHOL 64)
+    (h : Stop (evaluateHOLFiniteState (setVarHOLFinite x (.val (.word 0)) u) body).1 ∨
+      ((evaluateHOLFiniteState (setVarHOLFinite x (.val (.word 0)) u) body).1 = none ∧
+        UPost (setVarHOLFinite x (.val (.word 0)) u) g (x :: A) sv wj
+          (evaluateHOLFiniteState (setVarHOLFinite x (.val (.word 0)) u) body).2)) :
+    Stop (evaluateHOLFiniteState u (.dec x .one (.const 0) body)).1 ∨
+      ((evaluateHOLFiniteState u (.dec x .one (.const 0) body)).1 = none ∧
+        UPost u g A sv wj (evaluateHOLFiniteState u (.dec x .one (.const 0) body)).2) := by
+  rw [dec_word_eq u x (.const 0) 0 body (eval_const u 0)]
+  rcases h with h | ⟨hn, z, fr, ha, hc, hg, ht, hl, hw⟩
+  · exact Or.inl h
+  refine Or.inr ⟨hn, z, fr, ha, hc, hg, ht, fun y h1 h2 => ?_, ?_⟩
+  · show (HolFiniteMapExact.resVarEq _ _).lookup y = _
+    by_cases e : y = x
+    · subst e; exact lookup_resVar_same _ _ _
+    · rw [lookup_resVar_other _ _ _ _ e, hl y h1 (by simp [e, h2])]; exact lookup_setVar_other _ _ e
+  · show (HolFiniteMapExact.resVarEq _ _).lookup lJ0 = _
+    rw [lookup_resVar_other _ _ _ _ (Ne.symm hx)]; exact hw
+
+/-- **The undo's row clear**: stop, or the slot naming the newest row zeroed (every other slot as before),
+memory outside the slots untouched, `cj0` = the row count, no other local changed. -/
+theorem rowUndo_spec {α : Type} (u : PState σ) (g : VGeo) (enc : α → List (BitVec 64)) (rows : List α)
+    (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat)
+    (hT : VT u enc rows ders slots g hu) (hinv : ConsModel.Inv (homeV enc g.b) rows slots g.n)
+    (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30) (hr : 0 < rows.length) (w0 : BitVec 64)
+    (hw0 : u.locals.lookup lJ0 = some (.val (.word w0))) :
+    Stop (evaluateHOLFiniteState u (rowUndo g)).1 ∨ ((evaluateHOLFiniteState u (rowUndo g)).1 = none ∧
+      UPost u g [] (curL slots (rows.length - 1) rows.length) (BitVec.ofNat 64 rows.length)
+        (evaluateHOLFiniteState u (rowUndo g)).2) := by
+  unfold rowUndo
+  apply upost_dec _ _ _ _ _ _ (by decide)
+  apply upost_dec _ _ _ _ _ _ (by decide)
+  apply upost_dec _ _ _ _ _ _ (by decide)
+  apply upost_dec _ _ _ _ _ _ (by decide)
+  apply upost_dec _ _ _ _ _ _ (by decide)
+  apply upost_dec _ _ _ _ _ _ (by decide)
+  generalize hb' : setVarHOLFinite rV (.val (.word 0)) (setVarHOLFinite rJ (.val (.word 0))
+    (setVarHOLFinite lWg (.val (.word 0)) (setVarHOLFinite lWh (.val (.word 0))
+    (setVarHOLFinite lWn (.val (.word 0)) (setVarHOLFinite lWa (.val (.word 0)) u))))) = b
+  have hbm : b.memory = u.memory := by rw [← hb']; rfl
+  have hbd : b.memaddrs = u.memaddrs := by rw [← hb']; rfl
+  have hbJ : b.locals.lookup lJ0 = some (.val (.word w0)) := by
+    rw [← hb']; simp only [lookup_setVar_other _ _ (show lJ0 ≠ rV by decide), lookup_setVar_other _ _ (show lJ0 ≠ rJ by decide),
+      lookup_setVar_other _ _ (show lJ0 ≠ lWg by decide), lookup_setVar_other _ _ (show lJ0 ≠ lWh by decide),
+      lookup_setVar_other _ _ (show lJ0 ≠ lWn by decide), lookup_setVar_other _ _ (show lJ0 ≠ lWa by decide)]; exact hw0
+  have hbt : ∀ y, y ∈ tmpR → ∃ w, b.locals.lookup y = some (.val (.word w)) := by
+    intro y hy; rw [← hb']
+    simp only [tmpR, List.mem_cons, List.not_mem_nil, or_false] at hy
+    rcases hy with rfl | rfl | rfl | rfl | rfl | rfl <;> exact ⟨0, by lk⟩
+  have hTb : VT b enc rows ders slots g hu := vt_of_eq hT hbm hbd
+  have hle := hTb.le
+  have hC : T.EV b (cntE g) = some (.val (.word (BitVec.ofNat 64 rows.length))) :=
+    (eval_load_word b _ _ (eval_const b _) hTb.cnt.1).trans (by rw [hTb.cnt.2])
+  have hsub : BitVec.ofNat 64 rows.length - 1 = BitVec.ofNat 64 (rows.length - 1) := by
+    apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
+  have hlo : T.EV b (.op .sub [cntE g, .const 1]) = some (.val (.word (BitVec.ofNat 64 (rows.length - 1)))) := by
+    rw [← hsub]; exact eval_sub2 b _ _ _ _ hC (eval_const b 1)
+  rw [seq_normal _ (ConsLoop.assign_local b lJ0 _ _ w0 hlo hbJ)]
+  let s0 := setVarHOLFinite lJ0 (.val (.word (BitVec.ofNat 64 (rows.length - 1)))) b
+  have h0 : RIL b g slots (rows.length - 1) rows.length s0 := by
+    refine ⟨rfl, rfl, rfl, rfl, fun y hy _ => lookup_setVar_other _ _ hy, fun y hy => ?_, rows.length - 1,
+      Nat.le_refl _, by omega, lookup_setVar_same _ _ _, fun j hj => ?_, fun c _ => rfl⟩
+    · rw [lookup_setVar_other _ _ (fun e => by subst e; exact absurd hy (by decide))]; exact hbt y hy
+    · obtain ⟨v, hv, _, _, hm⟩ := hTb.slot j hj
+      show b.memory _ = _; rw [hm]
+      have hg : slots.getD j 0 = v := by simp [List.getD_eq_getElem?_getD, hv]
+      have : curL slots (rows.length - 1) (rows.length - 1) j = v := by
+        unfold curL; rw [hg]; split <;> omega
+      rw [this]
+  rcases rowLoop_specL b g enc rows ders slots hu hTb hinv hn hb hcap (rows.length - 1) s0 h0 with
+    hst | ⟨hn', hri, hJ⟩
+  · exact Or.inl hst
+  obtain ⟨had, hcd, hgl, hta, hfr, -, i, -, hi, hI, hsl, hout⟩ := hri
+  have hie : i = rows.length := by
+    rw [hI] at hJ; simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hJ
+    have := congrArg BitVec.toNat hJ; simp at this; have := hTb.layR; omega
+  subst hie
+  exact Or.inr ⟨hn', hsl, hout, had, hcd, hgl, hta,
+    fun y h1 h2 => hfr y h1 (by simpa [tmpR, or_comm, or_assoc, or_left_comm] using h2), hI⟩
 
 /-- The undo on any one-tier table whose newest key is `k` (one word `w`): afterwards it holds `m.erase k`,
 memory outside its region is untouched, and only `cj0` among the locals changed. -/
@@ -215,37 +314,60 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
     have : i = 0 := by simp at h2; omega
     subst this; simpa using hx
   have hxk : rows[rows.length - 1] = k := hinj _ _ (hencx.trans hk1.symm)
-  -- the sweep
-  rw [seq_normal _ (ConsLoop.assign_local t lJ0 (.const 0) 0 w0 (eval_const t 0) hw0)]
-  let t5 := setVarHOLFinite lJ0 (.val (.word 0)) t
-  rcases scanLoop_spec t5 g (BitVec.ofNat 64 rows.length) hn56 (by omega)
-      (fun j hj => by
-        obtain ⟨v, _, _, hma, hmv⟩ := hT.slot j hj
-        exact ⟨hma, v, hmv⟩) hT.cnt.1 hT.cnt.2 (lookup_setVar_same _ _ _) with hs | ⟨hn6, hQ⟩
+  -- the row clear from the newest row
+  rcases rowUndo_spec t g enc rows ders slots hu hT hinv hn hb hcap (by omega) w0 hw0 with hs | ⟨hn6, hP⟩
   · exact Or.inl (seq_stop _ _ _ hs)
-  have e6 : evaluateHOLFiniteState t5 (scanLoop g) = (none, (evaluateHOLFiniteState t5 (scanLoop g)).2) := by
+  have e6 : evaluateHOLFiniteState t (rowUndo g) = (none, (evaluateHOLFiniteState t (rowUndo g)).2) := by
     rw [← hn6]
   rw [seq_normal _ e6]
-  generalize (evaluateHOLFiniteState t5 (scanLoop g)).2 = s6 at hQ
-  obtain ⟨⟨hd6, hc6, hg6, hta6, hl6⟩, ⟨wl, hwl⟩, hF⟩ := hQ
-  rw [ite_word s6 _ _ _ _ (ConsLoop.eval_cmp_of s6 .notEqual _ _ _ _ (eval_vv s6 lJ0 _ hwl) (eval_const s6 _))]
-  rcases (Classical.em (wl = BitVec.ofNat 64 (g.n + 1))).symm with hwe | hwe
-  · have hc : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .notEqual wl (BitVec.ofNat 64 (g.n + 1)) = true := by
-      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hwe]
-    simp only [hc, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    exact Or.inl (hang_stop _)
-  have hc3 : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .notEqual wl (BitVec.ofNat 64 (g.n + 1)) = false := by
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hwe]
-  simp only [hc3, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
-  subst hwe
-  obtain ⟨jf, hjf, hSj, hmem6⟩ := hF hwl
+  generalize (evaluateHOLFiniteState t (rowUndo g)).2 = s6 at hP
+  obtain ⟨hsl6, hout6, hd6, hc6, hg6, hta6, hl6, hwl⟩ := hP
+  -- the newest row's slot
+  obtain ⟨d, -, hsd, -⟩ := hinv.reach (rows.length - 1) hi
+  rw [show rows.length - 1 + 1 = rows.length by omega] at hsd
+  generalize hjfd : at_ g.n (homeV enc g.b rows[rows.length - 1]) d = jf at hsd
+  have hjf : jf < g.n := by rw [← hjfd]; unfold at_; exact Nat.mod_lt _ hpos
+  have hS64 : g.S.toNat + 8 * g.n < 2 ^ 64 := by omega
+  have hSj : t.memory (g.S + BitVec.ofNat 64 (8 * jf)) = .word (BitVec.ofNat 64 rows.length) := by
+    obtain ⟨v, hv, _, _, hm⟩ := hT.slot jf hjf
+    rw [hm]; rw [hsd] at hv; cases hv; rfl
+  have hmem6 : ∀ c, s6.memory c = if c = g.S + BitVec.ofNat 64 (8 * jf) then .word 0 else t.memory c := by
+    intro c
+    by_cases hcs : ∃ j, j < g.n ∧ c = g.S + BitVec.ofNat 64 (8 * j)
+    · obtain ⟨j, hj, rfl⟩ := hcs
+      rw [hsl6 j hj]
+      by_cases e : j = jf
+      · subst e
+        rw [if_pos rfl]
+        have hg : slots.getD j 0 = rows.length := by simp [List.getD_eq_getElem?_getD, hsd]
+        unfold curL; rw [hg, if_pos ⟨by omega, Nat.le_refl _⟩]; rfl
+      · have hne : g.S + BitVec.ofNat 64 (8 * j) ≠ g.S + BitVec.ofNat 64 (8 * jf) := by
+          intro x; have := congrArg BitVec.toNat x
+          rw [slot_toNat g hS64 j hj, slot_toNat g hS64 jf hjf] at this; omega
+        obtain ⟨v, hv, _, _, hm⟩ := hT.slot j hj
+        rw [if_neg hne, hm]
+        have hvne : v ≠ rows.length := fun ev => e (hinv.uniq j jf (rows.length - 1)
+          (by rw [hv, ev]; congr 1; omega) (by rw [hsd]; congr 1; omega))
+        have hvle : v ≤ rows.length := by
+          cases v with
+          | zero => omega
+          | succ k => have := hinv.named j k hv; omega
+        have hg : slots.getD j 0 = v := by simp [List.getD_eq_getElem?_getD, hv]
+        unfold curL; rw [hg, if_neg (by omega)]
+    · have hc' : ∀ j, j < g.n → c ≠ g.S + BitVec.ofNat 64 (8 * j) := fun j hj e => hcs ⟨j, hj, e⟩
+      rw [hout6 c hc', if_neg (hc' jf hjf)]
   have hSjN : (g.S + BitVec.ofNat 64 (8 * jf)).toNat = g.S.toNat + 8 * jf := toNat_add_of_lt _ _ (by omega)
   have hCne : g.C ≠ g.S + BitVec.ofNat 64 (8 * jf) := fun e => by
     have := congrArg BitVec.toNat e; rw [hSjN] at this; omega
   have hC6 : T.EV s6 (cntE g) = some (.val (.word (BitVec.ofNat 64 rows.length))) :=
     (eval_load_word s6 _ _ (eval_const s6 _) (by rw [hd6]; exact hT.cnt.1)).trans (by
       show some (ValueHOL.val (s6.memory g.C)) = _
-      rw [hmem6]; simp only [hCne, ↓reduceIte]; show some (ValueHOL.val (t.memory g.C)) = _; rw [hT.cnt.2])
+      rw [hmem6]; simp only [hCne, ↓reduceIte]; rw [hT.cnt.2])
+  rw [ite_word s6 _ _ _ _ (ConsLoop.eval_cmp_of s6 .notEqual _ _ _ _ (eval_vv s6 lJ0 _ hwl) hC6)]
+  have hc3 : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .notEqual (BitVec.ofNat 64 rows.length)
+      (BitVec.ofNat 64 rows.length) = false := by
+    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  simp only [hc3, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
   rw [seq_normal _ (store_word s6 (.const g.C) _ g.C (BitVec.ofNat 64 rows.length - 1) (eval_const s6 _)
     (eval_sub2 s6 _ _ _ _ hC6 (eval_const s6 1)) (by rw [hd6]; exact hT.cnt.1))]
   let t7 : PState σ :=
@@ -253,13 +375,13 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
   have hrest : ∀ x, x ≠ g.C → x ≠ g.S + BitVec.ofNat 64 (8 * jf) → t7.memory x = t.memory x := by
     intro x h1 h2
     show (if x = g.C then _ else s6.memory x) = _
-    simp only [h1, ↓reduceIte]; rw [hmem6]; simp only [h2, ↓reduceIte]; rfl
+    simp only [h1, ↓reduceIte]; rw [hmem6]; simp only [h2, ↓reduceIte]
   have hinC : inR g g.C := ⟨Nat.le_refl _, by omega⟩
   have hinS : inR g (g.S + BitVec.ofNat 64 (8 * jf)) := ⟨by rw [hSjN]; omega, by rw [hSjN]; omega⟩
-  have hd7 : t7.memaddrs = t.memaddrs := by show s6.memaddrs = _; rw [hd6]; rfl
+  have hd7 : t7.memaddrs = t.memaddrs := by show s6.memaddrs = _; rw [hd6]
   refine Or.inr ⟨t7, rfl, ?_, fun c hc => hrest c (fun e => hc (e ▸ hinC)) (fun e => hc (e ▸ hinS)), hd7,
-    by show s6.globals = _; rw [hg6]; rfl, by show s6.code = _; rw [hc6]; rfl,
-    fun y hy => by show s6.locals.lookup y = _; rw [hl6 y hy]; exact lookup_setVar_other _ _ hy, ⟨_, hwl⟩⟩
+    by show s6.globals = _; rw [hg6], by show s6.code = _; rw [hc6],
+    fun y hy => by show s6.locals.lookup y = _; exact hl6 y hy (by simp), ⟨_, hwl⟩⟩
   refine memoAtG_pop hinj hm k rows.length jf P (by omega) (by omega) hT.cnt.2 hmR
     (by rw [← hxk]; exact hmR8) (by rw [hk1]; simp) (by rw [← hxk]; exact hW) hjf hSj hd7 ?_ ?_ hrest
     (fun i hi => ⟨fun e => hGout i hi (e ▸ hinC), fun e => hGout i hi (e ▸ hinS)⟩)
