@@ -3,9 +3,10 @@ import ConPanqueque.T.RowClear
 /-!
 # Clearing the rows from `lo` on
 
-`rowClear`'s loop started at row `lo`: the slots naming rows `lo …` are zeroed, those naming earlier rows stay.
-The probe (`findSlot`) never stops at an empty slot, so the order the rows are cleared in does not matter. This
-undoes fresh inserts past row `lo` (`blockReadsAt`'s temporary environment).
+The row loop (`rowLoop`) started at row `lo`: the slots naming rows `lo …` are zeroed, those naming earlier
+rows stay. The probe (`findSlot`) never stops at an empty slot, so the order the rows are cleared in does not
+matter. The mask is the live one, read at `C + 16` (`hM`: it holds `n − 1` for the live size `n` the proof
+works at). This undoes fresh inserts past row `lo` (`undoCode`, `T/MemoUndo.lean`).
 -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -105,6 +106,7 @@ theorem findSlot_specL (u : PState σ) (g : VGeo) (slots : List Nat) (lo i h d :
     (huq : ∀ x, slots[x]? = some (i + 1) → x = at_ g.n h d)
     (hsl : ∀ j, j < g.n → ∀ v, slots[j]? = some v → v < 2 ^ 60)
     (hS : g.S.toNat + 8 * g.n < 2 ^ 64)
+    (hM : u.memaddrs (g.C + 16) ∧ u.memory (g.C + 16) = .word (BitVec.ofNat 64 (g.n - 1)))
     (hmem : ∀ j, j < g.n → u.memaddrs (g.S + BitVec.ofNat 64 (8 * j)) ∧
       u.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word (BitVec.ofNat 64 (curL slots lo i j)))
     (hI : u.locals.lookup lJ0 = some (.val (.word (BitVec.ofNat 64 i))))
@@ -159,8 +161,12 @@ theorem findSlot_specL (u : PState σ) (g : VGeo) (slots : List Nat) (lo i h d :
         have hmask : T.EV s1 (.op .and [.op .add [vv rJ, .const 1], maskE g]) =
             some (.val (.word (BitVec.ofNat 64 (at_ g.n h (d' + 1))))) := by
           have e1 := eval_add2 s1 _ _ _ _ (eval_vv s1 rJ _ hj1) (eval_const s1 1)
+          have hmk : T.EV s1 (maskE g) = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))) := by
+            unfold maskE T.EV
+            rw [eval_load_word s1 _ _ (eval_const s1 _) (by show s.memaddrs _; rw [had]; exact hM.1)]
+            show some (ValueHOL.val (s.memory _)) = _; rw [hm, hM.2]
           rw [show (T.EV s1 (.op .and [.op .add [vv rJ, .const 1], maskE g])) = _ from
-            ConPanqueque.V.eval_and2' s1 _ _ _ _ e1 (eval_const s1 (BitVec.ofNat 64 (g.n - 1)))]
+            ConPanqueque.V.eval_and2' s1 _ _ _ _ e1 hmk]
           congr 3
           rw [show BitVec.ofNat 64 (at_ g.n h d') + 1 = BitVec.ofNat 64 (at_ g.n h d' + 1) by
             apply BitVec.eq_of_toNat_eq; simp; try (have := hat d'; omega), hn,
@@ -195,6 +201,8 @@ theorem rowBody_specL {α : Type} (b : PState σ) (g : VGeo) (enc : α → List 
     (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat)
     (hT : VT b enc rows ders slots g hu) (hinv : ConsModel.Inv (homeV enc g.b) rows slots g.n)
     (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30)
+    (hM : b.memaddrs (g.C + 16) ∧ b.memory (g.C + 16) = .word (BitVec.ofNat 64 (g.n - 1)))
+    (h24 : g.C.toNat + 24 ≤ g.S.toNat)
     (lo : Nat) (s : PState σ) (hs : RIL b g slots lo rows.length s) (i : Nat) (hi : i < rows.length)
     (hI : s.locals.lookup lJ0 = some (.val (.word (BitVec.ofNat 64 i)))) :
     Stop (evaluateHOLFiniteState s (rowBody g)).1 ∨ ((evaluateHOLFiniteState s (rowBody g)).1 = none ∧
@@ -213,6 +221,10 @@ theorem rowBody_specL {α : Type} (b : PState σ) (g : VGeo) (enc : α → List 
   have hS : g.S.toNat + 8 * g.n < 2 ^ 64 := by omega
   obtain ⟨P, hdR, hdR8, hmR, hmR8, hW, hP1, hP2⟩ := hT.row i hi
   have hshort := hT.short i hi
+  have hC16s : ∀ j, j < g.n → g.C + 16 ≠ g.S + BitVec.ofNat 64 (8 * j) := fun j hj e => by
+    have := congrArg BitVec.toNat e; rw [tn16 _ (by omega), slot_toNat g hS j hj] at this; omega
+  have hsM : s.memory (g.C + 16) = .word (BitVec.ofNat 64 (g.n - 1)) := by rw [hout _ hC16s]; exact hM.2
+  have hsA : s.memaddrs (g.C + 16) := by rw [had]; exact hM.1
   have hhu := hT.hu_le
   -- row cells are no slots
   have hR16 : (g.R + BitVec.ofNat 64 (16 * i)).toNat = g.R.toNat + 16 * i := toNat_add_of_lt _ _ (by omega)
@@ -277,7 +289,11 @@ theorem rowBody_specL {α : Type} (b : PState σ) (g : VGeo) (enc : α → List 
   have hh : h < g.n := hinv.home_lt _
   have hat0 : at_ g.n h 0 = h := by simp [at_, Nat.mod_eq_of_lt hh]
   have e6 : T.EV s5 (.op .and [vv lWh, maskE g]) = some (.val (.word (BitVec.ofNat 64 (at_ g.n h 0)))) := by
-    have := ConPanqueque.V.eval_and2' s5 _ _ _ _ (eval_vv s5 lWh _ hh5) (eval_const s5 (BitVec.ofNat 64 (g.n - 1)))
+    have hmk : T.EV s5 (maskE g) = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))) := by
+      unfold maskE T.EV
+      rw [eval_load_word s5 _ _ (eval_const s5 _) (by rw [hd5]; exact hsA)]
+      show some (ValueHOL.val (s5.memory _)) = _; rw [hm5]; exact congrArg (fun x => some (ValueHOL.val x)) hsM
+    have := ConPanqueque.V.eval_and2' s5 _ _ _ _ (eval_vv s5 lWh _ hh5) hmk
     have hv : hashW (enc rows[i]) &&& BitVec.ofNat 64 (g.n - 1) = BitVec.ofNat 64 (at_ g.n h 0) := by
       rw [hat0, hn, ConsIntern.home_mask _ _ hb]; rfl
     rw [hv] at this; exact this
@@ -309,7 +325,7 @@ theorem rowBody_specL {α : Type} (b : PState σ) (g : VGeo) (enc : α → List 
       lk5 lJ0 (by decide) (by decide) (by decide) (by decide)]; exact hI0
   rcases findSlot_specL s7 g slots lo i h d hn hb hinv.len hd (by omega) hsd
       (fun x hx => hinv.uniq x _ i hx hsd)
-      hslot hS hmem6 hI6
+      hslot hS ⟨by show s5.memaddrs _; rw [hd5]; exact hsA, by show s5.memory _ = _; rw [hm5]; exact hsM⟩ hmem6 hI6
       (by lk [s7, s6])
       (lookup_setVar_same _ _ _) with hst | ⟨hn8, hFI, hj8⟩
   · exact Or.inl (seq_stop _ _ _ hst)
@@ -384,6 +400,8 @@ theorem rowLoop_specL {α : Type} (b : PState σ) (g : VGeo) (enc : α → List 
     (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat)
     (hT : VT b enc rows ders slots g hu) (hinv : ConsModel.Inv (homeV enc g.b) rows slots g.n)
     (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30)
+    (hM : b.memaddrs (g.C + 16) ∧ b.memory (g.C + 16) = .word (BitVec.ofNat 64 (g.n - 1)))
+    (h24 : g.C.toNat + 24 ≤ g.S.toNat)
     (lo : Nat) (s0 : PState σ) (h0 : RIL b g slots lo rows.length s0) :
     Stop (evaluateHOLFiniteState s0 (rowLoop g)).1 ∨ ((evaluateHOLFiniteState s0 (rowLoop g)).1 = none ∧
       RIL b g slots lo rows.length (evaluateHOLFiniteState s0 (rowLoop g)).2 ∧
@@ -418,7 +436,7 @@ theorem rowLoop_specL {α : Type} (b : PState σ) (g : VGeo) (enc : α → List 
           simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
       by_cases h : i < rows.length
       · refine ⟨1, by rw [hcmp]; simp [bw, h], fun e => absurd e (by decide), fun _ _ => ?_⟩
-        rcases rowBody_specL b g enc rows ders slots hu hT hinv hn hb hcap lo (decClockHOLFinite s) hs i h hI with
+        rcases rowBody_specL b g enc rows ders slots hu hT hinv hn hb hcap hM h24 lo (decClockHOLFinite s) hs i h hI with
           hst | ⟨hn', hri, -⟩
         · exact Or.inl hst
         · exact Or.inr ⟨hn', hri⟩

@@ -66,7 +66,7 @@ theorem main_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssu
   have hd : ∀ k (hk : k < st'.decls.size), (denoteDecl s'.store st'.decls[k]).isSome :=
     fun k hk => denoteDecls_isSome hden _ (by simp)
   have hlen : st'.decls.size < 2 ^ 62 := by have := hfs.dr.2.1; omega
-  refine specR_mono (specR_run (foldCall_spec pins ra (ctxH C H') (ctxOK_ctxH hok) (foldCodes_ctxH hc H') (by ctx_tr hf) ⟨hsl.sep, hsl.fld, hsl.flm, hsl.full⟩
+  refine specR_mono (specR_run (foldCall_spec pins ra (ctxH C H') (ctxOK_ctxH hok) (foldCodes_ctxH hc H') (by ctx_tr hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩
     hs hpl hfe s' (ConRon.Bridge.denoteN_ext hA hstep.ext) Γ'' D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp)) st'
     (frontSt_ctxH H' hfs) hd hlen (by rw [hag _ (by decide) (by decide)]; exact hRB)

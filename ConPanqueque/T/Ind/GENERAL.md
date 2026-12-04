@@ -2339,4 +2339,91 @@ slots 382 → 17; chain 10⁶: 795 → 33; spine 10⁶: 462 → 48.
    Not profiled this round.
 3. Round 7/8 items: inductives/opaques in the scratch bracket; app-table capacity and row size for Mathlib.
 4. `V/Key.lean`'s module comment above `hM` still describes the round-8 finish (the `finW` docstring is
-   current).
+   current). (Done in round 10.)
+
+## Growable memos and scratch tables; a plain mix hash (round 10, 2026-12-04)
+
+**What changed.** Every table of the layout is now growable (round 9 did the 19 persistent store tables):
+the 19 scratch store tables and all 37 memo regions (per-record memos, caches, mode memos, and the persistent
+constant table `envM` and projection-table map `tblM`) start with a live slot range of `2^gB1 = 64` slots
+(`Code/Layout.lean`: `gB1`, `bOf 1 = gB1`, `mbOf _ = gB1`, `ctxOf.mg r = geoAt … (mbOf …)`), keep the live mask
+at `C + 16`, and double when half full. A per-record table goes back to 64 slots at every clear, so its cost is
+what the record (or the call) put in it, not a 4 KiB page per entry up to 512 MiB. With every table dense, the
+hash finish is a plain multiplicative mix.
+
+* *Clearing a growable table* (`T/MemoClear.lean`, used by the memo clears, the cache flush and the scratch
+  tier's open/drop): `clearCode g rest = zeroIf g; C := 0; C + 8 := KH; C + 16 := 2^b0 − 1; rest`, with
+  `zeroIf` = if the count is nonzero, zero slots `[0, mask + 1)` (the mask loaded from `C + 16`, round 9's
+  `zeroLoop`). An empty table's slots are zero already (`Inv.named`), so the skip is sound. The cost is the live
+  size, ≤ 4·rows + 64 stores; it replaces round 6's row clear (hash and probe per row), whose proofs are gone
+  (`T/RowClear.lean` keeps only the pieces the undo uses). Proved: `zeroLive_spec`, `zeroIf_spec`,
+  `clearCode_gen` (generic: any table at any live size → an empty table at `2^b0`, `EmptyVT`), `clearCode_core`
+  (statement unchanged, so `Flush`, the fast-path memo clears and `specR_memoClear*I` are untouched).
+  `T/Decl/Scratch.lean` uses the same clear (`ScrLay.full` is gone; its anonymous constructors in `Fold`,
+  `Rest3`, `FoldCall`, `Front/Main`, `Front/Top`, `Start/Main2/3/4`, `Start/Rest/Rest2` lost one field;
+  `main_pipeline_prelude` is untouched).
+* *Memo representation* (`T/MemoRep.lean`): `MemoAtG` = descriptor, `n = 2^b`, `b ≤ 56`, `cap < 2^30`, and
+  `∃ tb rows ders slots hu b', LiveT … b' ∧ GeoOK g ∧ (slot band addressable) ∧ TblRel ∧ ders ∧ MemoRel` —
+  the same shape as round 9's `TierRepV`. Only the memo core files destructure it; `liveT_frame` gives the
+  frame lemma.
+* *Memo code* (`T/Memo.lean`): `memoProbe` loads its geometry with `withGeoS` (mask from `C + 16`), `memoIns`
+  interns with `internVG` (grow check, then `internV`); `memoProbe_spec`/`memoIns_spec` are stated at a live
+  size, `memoGet_spec`/`memoSet_spec` keep their statements.
+* *The undo* (`T/RowClear.lean`, `T/RowUndo.lean`, `T/MemoUndo.lean`, `T/MemoPop.lean`): the row walk's mask is
+  `maskE g = load (C + 16)`; `findSlot_specL`/`rowBody_specL`/`rowLoop_specL`/`rowUndo_spec` take the mask word's
+  value (`hM`) and `C + 24 ≤ S`; `undoCode_core` (statement unchanged) runs the code as the code of
+  `g.live b'` (`undoCode g = undoCode (g.live b')` by `rfl`: the program does not mention `n`), and
+  `memoAtG_pop` takes the live size `bl` and the mask word (it recovers `b' = bl` from the word).
+* *Initial memory* (`Start/Image`, `InitMem`, `InitCtx`, `Empty`): the image writes each memo region's mask
+  (`memoMaskOf i = 2^mbOf i − 1`); `mask_memo`, `geoOK_memo`, `mbOf_le`, `memoAtG_empty` (now at the live size).
+* *The hash finish* (`V/Key.lean`): `finW h = M·h ^ (M·h >>> 32)`. Round 9's block/stride finish
+  (256 consecutive keys on every other slot of a 512-slot block) was a compromise for the then sparse memos;
+  on a dense table, two or three blocks landing together form runs that misses walk to the end. Profiled on
+  the d32 binary (`scratchpad/r10/prof32`, SIGPROF on the cake code, symbols via `nm`): ctors 2000 spends 38 %
+  in `internFVar` (sequential fvar ids), spine 10⁶ 29 % in `internForallE` and 25 % in `internLam` (sequential
+  bodies), fields 32000 20 % + 20 % in `internForallE`/`internFVar`; Init 33 % in `internApp`, 13 % in
+  `memoProbe`, 11 % in `checkDeclsGo` (the fold body, i.e. the per-record clears). A simulation of growable
+  linear probing (`scratchpad/r10/sim.py`, 3·10⁵ inserts, doubling at half load) gives 55 probe steps per insert
+  for consecutive keys with round 9's finish against 1.2 with the plain mix (random keys: 1.0 vs 0.8).
+  `eval_fin` is the only proof that changed; the stale module comment above `hM` is rewritten.
+* *C side*: unchanged (`ffirelease` scans the same slot bands; growing and clearing write only the live range,
+  whose zero pages it gives back as before).
+
+**Build and fixtures** (d33, `pipe33.sh`, re-run after the last Lean edit, a proof-only fix in
+`Start/InitCtx.lean`'s `memoR`; the emitted program is byte-identical to the first run's): full build EXIT 0,
+0 errors, 0 `sorry`; `#print axioms main_pipeline_prelude`: `propext, Classical.choice, Quot.sound`; CodeScan 846
+required functions, 6 problems (as always); restore/emit/make/dbg 0; 8577 die sites;
+`cmpdie.py d32 d33`: 612 runs, **0 diffs** (321/329 expected accepts, the 19 explained unexpected accepts).
+`main_pipeline_prelude`'s statement is unchanged.
+
+**Results** (`scratchpad/rss33/pair.sh`: d32 = `rss32_checker`, d33 = `rss33_checker` = the d33 program with
+the per-region dump, back to back, load ≈ 15–19 on 32 cores; wall s / peak RSS):
+
+| input | d32 | d33 |
+|---|---|---|
+| empty | 0.16 s / 16 MB | 0.14 s / 16 MB |
+| fields 32000 | 4.2 s / 664 MB | **1.9 s / 232 MB** |
+| ctors 2000 | 69.6 s / 4 456 MB | **42.9 s** / 4 425 MB |
+| many 10⁶ | 19.3 s / 790 MB | 21.0 s / 776 MB |
+| chain 10⁶ | 22.1 s / 1 844 MB | 22.3 s / **1 069 MB** |
+| spine 10⁶ | 19.6 s / 1 526 MB | **11.5 s** / 1 499 MB |
+| telescope 10⁵ | 1.6 s / 649 MB | 1.2 s / **178 MB** |
+| Init export | 165 s / 4 080 MB | **143 s / 1 458 MB** |
+
+con-ron for reference (round 6): Init 94 s / 873 MB, many 10⁶ 11.3 s / 1 205 MB, chain 10⁶ 10.5 s / 1 020 MB.
+Per region at exit, Init (MB, d32 → d33): persistent store slots 160 → 160, persistent rows/derived/keys
+311 → 311, scratch store slots 833 → 0, memo/cache slots 787 → 0, envM/tblM 7 → 3, value heap 898 → 898
+(the round-6 release scan gives back the zero pages of the reset tables; the peak is now one record's live
+tables). chain 10⁶: memo/cache slots 759 → 0 (`top`'s caches). ctors 2000 is one inductive record whose
+value heap is 3.8 GB (its temporaries): no table is large there, the time gain is the hash.
+
+**Not done / next steps.**
+1. *Value heap within a record* (ctors 2000: 3.8 GB in one record; Init's 898 MB is the 348 MB input plus the
+   front end's tables): the round-5 reset is per record; con-ron frees temporaries by GC. A mark/reset around
+   the large inner loops (or region-scoped temporaries) would be the next memory item for single huge records.
+2. *Init vs con-ron*: 1.46 GB vs 0.87 GB; what remains is the value heap (898) and the persistent store rows
+   (311, 56 B per app row against con-ron's 8 B, round 6 step 3).
+3. *Time*: many 10⁶ is ~9 % slower than d32 (the mix costs a second multiply per hash, and its scattered homes
+   lose the sequential-key locality the block finish had on this shape); Init, spine, ctors and fields are faster.
+   Profile with `scratchpad/r10/prof32`'s recipe (`cc -O2 -no-pie … ffi_prof.c`, `PROF_OUT=…`, `sym.py`).
+4. Round 7/8 items: inductives/opaques in the scratch bracket; app-table capacity and row size for Mathlib.

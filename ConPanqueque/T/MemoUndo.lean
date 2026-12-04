@@ -177,7 +177,9 @@ memory outside the slots untouched, `cj0` = the row count, no other local change
 theorem rowUndo_spec {α : Type} (u : PState σ) (g : VGeo) (enc : α → List (BitVec 64)) (rows : List α)
     (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat)
     (hT : VT u enc rows ders slots g hu) (hinv : ConsModel.Inv (homeV enc g.b) rows slots g.n)
-    (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30) (hr : 0 < rows.length) (w0 : BitVec 64)
+    (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30)
+    (hM : u.memaddrs (g.C + 16) ∧ u.memory (g.C + 16) = .word (BitVec.ofNat 64 (g.n - 1)))
+    (h24 : g.C.toNat + 24 ≤ g.S.toNat) (hr : 0 < rows.length) (w0 : BitVec 64)
     (hw0 : u.locals.lookup lJ0 = some (.val (.word w0))) :
     Stop (evaluateHOLFiniteState u (rowUndo g)).1 ∨ ((evaluateHOLFiniteState u (rowUndo g)).1 = none ∧
       UPost u g [] (curL slots (rows.length - 1) rows.length) (BitVec.ofNat 64 rows.length)
@@ -222,7 +224,8 @@ theorem rowUndo_spec {α : Type} (u : PState σ) (g : VGeo) (enc : α → List (
       have : curL slots (rows.length - 1) (rows.length - 1) j = v := by
         unfold curL; rw [hg]; split <;> omega
       rw [this]
-  rcases rowLoop_specL b g enc rows ders slots hu hTb hinv hn hb hcap (rows.length - 1) s0 h0 with
+  rcases rowLoop_specL b g enc rows ders slots hu hTb hinv hn hb hcap
+      ⟨by rw [hbd]; exact hM.1, by rw [hbm]; exact hM.2⟩ h24 (rows.length - 1) s0 h0 with
     hst | ⟨hn', hri, hJ⟩
   · exact Or.inl hst
   obtain ⟨had, hcd, hgl, hta, hfr, -, i, -, hi, hI, hsl, hout⟩ := hri
@@ -247,12 +250,21 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
       t4.memaddrs = t.memaddrs ∧ t4.globals = t.globals ∧ t4.code = t.code ∧
       (∀ y, y ≠ lJ0 → t4.locals.lookup y = t.locals.lookup y) ∧ ∃ w, t4.locals.lookup lJ0 = some (.val (.word w)) := by
   have hm0 := hm
-  obtain ⟨hdesc, hn, hb, hcap, tb, rows, ders, slots, hu, hT, hinv, hr, hder, hrel⟩ := hm0
+  obtain ⟨hdesc, hng, hbg, hcap, tb, rows, ders, slots, hu, b', ⟨hb0, hbb, hT, hinv, hC1, hC2⟩, hgeo, -, hr, hder,
+    hrel⟩ := hm0
+  -- the code reads the live mask, so it runs as the code of the live geometry `g.live b'`
+  let gl : VGeo := g.live b'
+  have hn : gl.n = 2 ^ gl.b := rfl
+  have hb : gl.b ≤ 56 := by show b' ≤ 56; omega
+  have hT : VT t enc rows ders slots gl hu := hT
+  have hinv : ConsModel.Inv (homeV enc gl.b) rows slots gl.n := hinv
+  have h24 : gl.C.toNat + 24 ≤ gl.S.toNat := hgeo.2.2.2.1
+  rw [show undoCode g ek rest = undoCode gl ek rest from rfl]
   have lC := hT.layC; have lS := hT.layS; have lR := hT.layR; have lD := hT.layD; have lK := hT.layK
   have hle := hT.le
-  have hn56 : g.n ≤ 2 ^ 56 := by rw [hn]; exact Nat.pow_le_pow_right (by decide) hb
-  have hpos : 0 < g.n := hinv.pos
-  have hC : T.EV t (cntE g) = some (.val (.word (BitVec.ofNat 64 rows.length))) :=
+  have hn56 : gl.n ≤ 2 ^ 56 := by rw [hn]; exact Nat.pow_le_pow_right (by decide) hb
+  have hpos : 0 < gl.n := hinv.pos
+  have hC : T.EV t (cntE gl) = some (.val (.word (BitVec.ofNat 64 rows.length))) :=
     (eval_load_word t _ _ (eval_const t _) hT.cnt.1).trans (by rw [hT.cnt.2])
   unfold undoCode
   rw [ite_word t _ _ _ _ (ConsLoop.eval_cmp_of t .equal _ _ _ _ hC (eval_const t 0))]
@@ -272,13 +284,13 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
   have hsh := hT.short (rows.length - 1) hi
   have hsub : BitVec.ofNat 64 rows.length - 1 = BitVec.ofNat 64 (rows.length - 1) := by
     apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega
-  have hRow : T.EV t (lastRowE g) = some (.val (.word (g.R + BitVec.ofNat 64 (16 * (rows.length - 1))))) := by
-    have e := eval_add2 t (.const g.R) (.shift .lsl (.op .sub [cntE g, .const 1]) (.const 4)) g.R _ (eval_const t g.R)
+  have hRow : T.EV t (lastRowE gl) = some (.val (.word (gl.R + BitVec.ofNat 64 (16 * (rows.length - 1))))) := by
+    have e := eval_add2 t (.const gl.R) (.shift .lsl (.op .sub [cntE gl, .const 1]) (.const 4)) gl.R _ (eval_const t gl.R)
       (eval_shl t _ 4 _ (eval_sub2 t _ _ _ _ hC (eval_const t 1)) (by decide))
     rw [hsub, show (4 : BitVec 64).toNat = 4 from rfl, shl_ofNat _ _ (by omega)] at e
     exact e
   have hRow8 := eval_add2 t _ (.const 8) _ 8 hRow (eval_const t 8)
-  have hL : T.EV t (.load .one (.op .add [lastRowE g, .const 8])) =
+  have hL : T.EV t (.load .one (.op .add [lastRowE gl, .const 8])) =
       some (.val (.word (BitVec.ofNat 64 (enc rows[rows.length - 1]).length))) :=
     (eval_load_word t _ _ hRow8 hdR8).trans (by rw [hmR8])
   rw [ite_word t _ _ _ _ (ConsLoop.eval_cmp_of t .notEqual _ _ _ _ hL (eval_const t 1))]
@@ -296,7 +308,7 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
   simp only [hc1, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
   have hW0 := hW 0 (by omega)
   simp only [Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero] at hW0
-  have hK : T.EV t (.load .one (.load .one (lastRowE g))) =
+  have hK : T.EV t (.load .one (.load .one (lastRowE gl))) =
       some (.val (.word (enc rows[rows.length - 1])[0])) :=
     (eval_load_word t _ _ ((eval_load_word t _ _ hRow hdR).trans (by rw [hmR])) hW0.1).trans (by rw [hW0.2])
   rw [ite_word t _ _ _ _ (ConsLoop.eval_cmp_of t .notEqual _ _ _ _ hK hek)]
@@ -315,25 +327,25 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
     subst this; simpa using hx
   have hxk : rows[rows.length - 1] = k := hinj _ _ (hencx.trans hk1.symm)
   -- the row clear from the newest row
-  rcases rowUndo_spec t g enc rows ders slots hu hT hinv hn hb hcap (by omega) w0 hw0 with hs | ⟨hn6, hP⟩
+  rcases rowUndo_spec t gl enc rows ders slots hu hT hinv hn hb hcap ⟨hC1, hC2⟩ h24 (by omega) w0 hw0 with hs | ⟨hn6, hP⟩
   · exact Or.inl (seq_stop _ _ _ hs)
-  have e6 : evaluateHOLFiniteState t (rowUndo g) = (none, (evaluateHOLFiniteState t (rowUndo g)).2) := by
+  have e6 : evaluateHOLFiniteState t (rowUndo gl) = (none, (evaluateHOLFiniteState t (rowUndo gl)).2) := by
     rw [← hn6]
   rw [seq_normal _ e6]
-  generalize (evaluateHOLFiniteState t (rowUndo g)).2 = s6 at hP
+  generalize (evaluateHOLFiniteState t (rowUndo gl)).2 = s6 at hP
   obtain ⟨hsl6, hout6, hd6, hc6, hg6, hta6, hl6, hwl⟩ := hP
   -- the newest row's slot
   obtain ⟨d, -, hsd, -⟩ := hinv.reach (rows.length - 1) hi
   rw [show rows.length - 1 + 1 = rows.length by omega] at hsd
-  generalize hjfd : at_ g.n (homeV enc g.b rows[rows.length - 1]) d = jf at hsd
-  have hjf : jf < g.n := by rw [← hjfd]; unfold at_; exact Nat.mod_lt _ hpos
-  have hS64 : g.S.toNat + 8 * g.n < 2 ^ 64 := by omega
-  have hSj : t.memory (g.S + BitVec.ofNat 64 (8 * jf)) = .word (BitVec.ofNat 64 rows.length) := by
+  generalize hjfd : at_ gl.n (homeV enc gl.b rows[rows.length - 1]) d = jf at hsd
+  have hjf : jf < gl.n := by rw [← hjfd]; unfold at_; exact Nat.mod_lt _ hpos
+  have hS64 : gl.S.toNat + 8 * gl.n < 2 ^ 64 := by omega
+  have hSj : t.memory (gl.S + BitVec.ofNat 64 (8 * jf)) = .word (BitVec.ofNat 64 rows.length) := by
     obtain ⟨v, hv, _, _, hm⟩ := hT.slot jf hjf
     rw [hm]; rw [hsd] at hv; cases hv; rfl
-  have hmem6 : ∀ c, s6.memory c = if c = g.S + BitVec.ofNat 64 (8 * jf) then .word 0 else t.memory c := by
+  have hmem6 : ∀ c, s6.memory c = if c = gl.S + BitVec.ofNat 64 (8 * jf) then .word 0 else t.memory c := by
     intro c
-    by_cases hcs : ∃ j, j < g.n ∧ c = g.S + BitVec.ofNat 64 (8 * j)
+    by_cases hcs : ∃ j, j < gl.n ∧ c = gl.S + BitVec.ofNat 64 (8 * j)
     · obtain ⟨j, hj, rfl⟩ := hcs
       rw [hsl6 j hj]
       by_cases e : j = jf
@@ -341,9 +353,9 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
         rw [if_pos rfl]
         have hg : slots.getD j 0 = rows.length := by simp [List.getD_eq_getElem?_getD, hsd]
         unfold curL; rw [hg, if_pos ⟨by omega, Nat.le_refl _⟩]; rfl
-      · have hne : g.S + BitVec.ofNat 64 (8 * j) ≠ g.S + BitVec.ofNat 64 (8 * jf) := by
+      · have hne : gl.S + BitVec.ofNat 64 (8 * j) ≠ gl.S + BitVec.ofNat 64 (8 * jf) := by
           intro x; have := congrArg BitVec.toNat x
-          rw [slot_toNat g hS64 j hj, slot_toNat g hS64 jf hjf] at this; omega
+          rw [slot_toNat gl hS64 j hj, slot_toNat gl hS64 jf hjf] at this; omega
         obtain ⟨v, hv, _, _, hm⟩ := hT.slot j hj
         rw [if_neg hne, hm]
         have hvne : v ≠ rows.length := fun ev => e (hinv.uniq j jf (rows.length - 1)
@@ -354,39 +366,39 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
           | succ k => have := hinv.named j k hv; omega
         have hg : slots.getD j 0 = v := by simp [List.getD_eq_getElem?_getD, hv]
         unfold curL; rw [hg, if_neg (by omega)]
-    · have hc' : ∀ j, j < g.n → c ≠ g.S + BitVec.ofNat 64 (8 * j) := fun j hj e => hcs ⟨j, hj, e⟩
+    · have hc' : ∀ j, j < gl.n → c ≠ gl.S + BitVec.ofNat 64 (8 * j) := fun j hj e => hcs ⟨j, hj, e⟩
       rw [hout6 c hc', if_neg (hc' jf hjf)]
-  have hSjN : (g.S + BitVec.ofNat 64 (8 * jf)).toNat = g.S.toNat + 8 * jf := toNat_add_of_lt _ _ (by omega)
-  have hCne : g.C ≠ g.S + BitVec.ofNat 64 (8 * jf) := fun e => by
+  have hSjN : (gl.S + BitVec.ofNat 64 (8 * jf)).toNat = gl.S.toNat + 8 * jf := toNat_add_of_lt _ _ (by omega)
+  have hCne : gl.C ≠ gl.S + BitVec.ofNat 64 (8 * jf) := fun e => by
     have := congrArg BitVec.toNat e; rw [hSjN] at this; omega
-  have hC6 : T.EV s6 (cntE g) = some (.val (.word (BitVec.ofNat 64 rows.length))) :=
+  have hC6 : T.EV s6 (cntE gl) = some (.val (.word (BitVec.ofNat 64 rows.length))) :=
     (eval_load_word s6 _ _ (eval_const s6 _) (by rw [hd6]; exact hT.cnt.1)).trans (by
-      show some (ValueHOL.val (s6.memory g.C)) = _
+      show some (ValueHOL.val (s6.memory gl.C)) = _
       rw [hmem6]; simp only [hCne, ↓reduceIte]; rw [hT.cnt.2])
   rw [ite_word s6 _ _ _ _ (ConsLoop.eval_cmp_of s6 .notEqual _ _ _ _ (eval_vv s6 lJ0 _ hwl) hC6)]
   have hc3 : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .notEqual (BitVec.ofNat 64 rows.length)
       (BitVec.ofNat 64 rows.length) = false := by
     simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
   simp only [hc3, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
-  rw [seq_normal _ (store_word s6 (.const g.C) _ g.C (BitVec.ofNat 64 rows.length - 1) (eval_const s6 _)
+  rw [seq_normal _ (store_word s6 (.const gl.C) _ gl.C (BitVec.ofNat 64 rows.length - 1) (eval_const s6 _)
     (eval_sub2 s6 _ _ _ _ hC6 (eval_const s6 1)) (by rw [hd6]; exact hT.cnt.1))]
   let t7 : PState σ :=
-    { s6 with memory := fun x => if x = g.C then .word (BitVec.ofNat 64 rows.length - 1) else s6.memory x }
-  have hrest : ∀ x, x ≠ g.C → x ≠ g.S + BitVec.ofNat 64 (8 * jf) → t7.memory x = t.memory x := by
+    { s6 with memory := fun x => if x = gl.C then .word (BitVec.ofNat 64 rows.length - 1) else s6.memory x }
+  have hrest : ∀ x, x ≠ gl.C → x ≠ gl.S + BitVec.ofNat 64 (8 * jf) → t7.memory x = t.memory x := by
     intro x h1 h2
-    show (if x = g.C then _ else s6.memory x) = _
+    show (if x = gl.C then _ else s6.memory x) = _
     simp only [h1, ↓reduceIte]; rw [hmem6]; simp only [h2, ↓reduceIte]
-  have hinC : inR g g.C := ⟨Nat.le_refl _, by omega⟩
-  have hinS : inR g (g.S + BitVec.ofNat 64 (8 * jf)) := ⟨by rw [hSjN]; omega, by rw [hSjN]; omega⟩
+  have hinC : inR gl gl.C := ⟨Nat.le_refl _, by omega⟩
+  have hinS : inR gl (gl.S + BitVec.ofNat 64 (8 * jf)) := ⟨by rw [hSjN]; omega, by rw [hSjN]; omega⟩
   have hd7 : t7.memaddrs = t.memaddrs := by show s6.memaddrs = _; rw [hd6]
   refine Or.inr ⟨t7, rfl, ?_, fun c hc => hrest c (fun e => hc (e ▸ hinC)) (fun e => hc (e ▸ hinS)), hd7,
     by show s6.globals = _; rw [hg6], by show s6.code = _; rw [hc6],
     fun y hy => by show s6.locals.lookup y = _; exact hl6 y hy (by simp), ⟨_, hwl⟩⟩
-  refine memoAtG_pop hinj hm k rows.length jf P (by omega) (by omega) hT.cnt.2 hmR
+  refine memoAtG_pop hinj hm b' (by omega) hC2 k rows.length jf P (by omega) (by omega) hT.cnt.2 hmR
     (by rw [← hxk]; exact hmR8) (by rw [hk1]; simp) (by rw [← hxk]; exact hW) hjf hSj hd7 ?_ ?_ hrest
     (fun i hi => ⟨fun e => hGout i hi (e ▸ hinC), fun e => hGout i hi (e ▸ hinS)⟩)
-  · show (if g.C = g.C then _ else _) = _; simp only [↓reduceIte, hsub]
-  · show (if g.S + BitVec.ofNat 64 (8 * jf) = g.C then _ else s6.memory _) = _
-    simp only [Ne.symm hCne, ↓reduceIte]; rw [hmem6]; simp only [↓reduceIte]
+  · show (if gl.C = gl.C then _ else _) = _; simp only [↓reduceIte, hsub]
+  · show (if gl.S + BitVec.ofNat 64 (8 * jf) = gl.C then _ else s6.memory _) = _
+    rw [if_neg (Ne.symm hCne), hmem6, if_pos rfl]
 
 end ConPanqueque.T

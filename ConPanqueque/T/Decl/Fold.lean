@@ -261,7 +261,7 @@ theorem sev_vv (Γ : Env) (x : MlS) : sev Γ (vv x) = Γ.get x := rfl
 
 theorem scrLay_new {C : Ctx} (h : ScrLay C) (fe : IFEnv) (EH : List (BitVec 64))
     (envM tblM : Std.HashMap NIdx (BitVec 64)) (H : List (BitVec 64)) : ScrLay (ctxNewT C fe EH envM tblM H) :=
-  ⟨h.sep, h.fld, h.flm, h.full⟩
+  ⟨h.sep, h.fld, h.flm⟩
 
 /-- **The fold** over records `i …`: the bracketed twin `checkDeclsBGo`. -/
 theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssumptions)

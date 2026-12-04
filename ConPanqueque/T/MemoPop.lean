@@ -41,24 +41,50 @@ set_option maxHeartbeats 4000000 in
 theorem memoAtG_pop {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq K] [Inhabited V]
     {enc : K → List (BitVec 64)} {valW : V → BitVec 64} (hinj : ∀ x y, enc x = enc y → x = y)
     {t t' : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo} {m : Std.HashMap K V}
-    (h : MemoAtG enc valW t G g m) (k : K) (c j : Nat) (P : BitVec 64) (hc0 : 0 < c) (hc64 : c < 2 ^ 64)
+    (h : MemoAtG enc valW t G g m) (bl : Nat) (hbl : bl ≤ 56)
+    (hML : t.memory (g.C + 16) = .word (BitVec.ofNat 64 (2 ^ bl - 1))) (k : K) (c j : Nat) (P : BitVec 64) (hc0 : 0 < c) (hc64 : c < 2 ^ 64)
     (hcC : t.memory g.C = .word (BitVec.ofNat 64 c))
     (hP : t.memory (g.R + BitVec.ofNat 64 (16 * (c - 1))) = .word P)
     (hlen : t.memory (g.R + BitVec.ofNat 64 (16 * (c - 1)) + 8) = .word (BitVec.ofNat 64 (enc k).length))
-    (hkl : (enc k).length < 2 ^ 61) (hW : Words t P (enc k)) (hj : j < g.n)
+    (hkl : (enc k).length < 2 ^ 61) (hW : Words t P (enc k)) (hj : j < 2 ^ bl)
     (hS : t.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word (BitVec.ofNat 64 c))
     (hd : t'.memaddrs = t.memaddrs) (hC' : t'.memory g.C = .word (BitVec.ofNat 64 (c - 1)))
     (hS' : t'.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word 0)
     (hrest : ∀ x, x ≠ g.C → x ≠ g.S + BitVec.ofNat 64 (8 * j) → t'.memory x = t.memory x)
     (hGout : ∀ i, i < 8 → G + BitVec.ofNat 64 (8 * i) ≠ g.C ∧ G + BitVec.ofNat 64 (8 * i) ≠ g.S + BitVec.ofNat 64 (8 * j)) :
     MemoAtG enc valW t' G g (m.erase k) := by
-  obtain ⟨hdesc, hn, hb, hcap, tb, rows, ders, slots, hu, hT, hinv, hr, hder, hrel⟩ := h
+  obtain ⟨hdesc, hn, hb, hcap, tb, rows, ders, slots, hu, b', ⟨hb0, hbb, hT, hinv, hC1, hC2⟩, hgeo, hroom, hr, hder,
+    hrel⟩ := h
+  have hbe : b' = bl := by
+    rw [hML] at hC2
+    have e2 := congrArg BitVec.toNat (HolWordLab.word.inj hC2)
+    have p1 : 2 ^ bl < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
+    have p2 : 2 ^ b' < 2 ^ 64 := Nat.pow_lt_pow_right (by decide) (by omega)
+    have q1 := Nat.two_pow_pos bl
+    have q2 := Nat.two_pow_pos b'
+    simp only [BitVec.toNat_ofNat] at e2
+    rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at e2
+    rcases Nat.lt_trichotomy bl b' with hlt | heq | hlt
+    · have := Nat.pow_lt_pow_right (show 1 < 2 by decide) hlt; omega
+    · exact heq.symm
+    · have := Nat.pow_lt_pow_right (show 1 < 2 by decide) hlt; omega
+  subst hbe
+  have hpb : 2 ^ b' ≤ g.n := by rw [hn]; exact Nat.pow_le_pow_right (by decide) hbb
+  have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
+  have lD : g.D.toNat + 16 * g.cap ≤ g.KH.toNat := hT.layD
+  have lR : g.R.toNat + 16 * g.cap ≤ g.D.toNat := hT.layR
+  have lC24 : g.C.toNat + 24 ≤ g.S.toNat := hgeo.2.2.2.1
+  have lS : g.S.toNat + 8 * g.n ≤ g.R.toNat := hgeo.2.2.2.2
+  have e16 : (g.C + 16).toNat = g.C.toNat + 16 := tn16 _ (by omega)
+  have h16C : g.C + 16 ≠ g.C := fun e => by have := congrArg BitVec.toNat e; rw [e16] at this; omega
+  have h16S : g.C + 16 ≠ g.S + BitVec.ofNat 64 (8 * j) := fun e => by
+    have := congrArg BitVec.toNat e; rw [e16, tn _ _ (by omega)] at this; omega
   -- the count is `rows.length`
   have hrl : rows.length = c := by
     have e := hT.cnt.2; rw [hcC] at e
     have e2 := HolWordLab.word.inj e
     have := congrArg BitVec.toNat e2
-    have hle := hT.le
+    have hle : rows.length ≤ g.cap := hT.le
     simp at this; rw [Nat.mod_eq_of_lt hc64, Nat.mod_eq_of_lt (by omega)] at this; omega
   -- rows = rows0 ++ [x]
   obtain ⟨rows0, x, hrx⟩ : ∃ rows0 x, rows = rows0 ++ [x] := by
@@ -97,10 +123,11 @@ theorem memoAtG_pop {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq
     have := congrArg List.length hder; simp at this; omega
   -- the old table
   let tb0 : Tbl K Nat V := ⟨rows0.toArray, tb.der.pop, tb.cons.erase x⟩
-  refine ⟨fun i hi => ?_, hn, hb, hcap, tb0, rows0, ders.dropLast, slots.set j 0, hu, ?_,
-    pop_inv _ rows0 x slots g.n hinv j hsj, ?_, ?_, ?_⟩
+  refine ⟨fun i hi => ?_, hn, hb, hcap, tb0, rows0, ders.dropLast, slots.set j 0, hu, b',
+    ⟨hb0, hbb, vt_pop hT j hj hd (by rw [hC', hl0]) hS' hrest, pop_inv _ rows0 x slots (2 ^ b') hinv j hsj,
+      by rw [hd]; exact hC1, by rw [hrest _ h16C h16S]; exact hC2⟩, hgeo, fun i hi => by rw [hd]; exact hroom i hi,
+    ?_, ?_, ?_⟩
   · rw [hrest _ (hGout i hi).1 (hGout i hi).2, hd]; exact hdesc i hi
-  · exact vt_pop hT j hj hd (by rw [hC', hl0]) hS' hrest
   · refine ⟨by simp [tb0], fun a => ?_⟩
     show (tb.cons.erase x)[a]? = _
     rw [Std.HashMap.getElem?_erase]

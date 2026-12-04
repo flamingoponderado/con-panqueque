@@ -76,13 +76,17 @@ theorem clear_heap : ∀ p ∈ initL, p.1.toNat < base + H0 := by decide +kernel
 theorem clear_env : ∀ i, i < 64 → i ≠ 55 → i ≠ 56 → ∀ p ∈ initL, p.1.toNat ≠ base + E0 + 8 * i := by
   decide +kernel
 
+/-- A descriptor does not see the geometry's smallest live size. -/
+theorem descV_b0 {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64} (o b0 : Nat) (bw : BitVec 64) :
+    DescV t G (geoAt o b0) bw ↔ DescV t G (geoAt o gB) bw := Iff.rfl
+
 theorem memoR {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code) (r : Region) {K V : Type} [BEq K]
     [LawfulBEq K] [Hashable K] [DecidableEq K] [Inhabited V] (enc : K → List (BitVec 64)) (valW : V → BitVec 64) :
     MemoAtG enc valW (tI t) ((C0 code).mG r) ((C0 code).mg r) (∅ : Std.HashMap K V) := by
   have hi := rIdx_lt r
   simp only [C0, ctxOf, Nat.mod_eq_of_lt hi]
-  exact memoAtG_empty _ _ _ _ _ (by simpa [w64] using descV_memo hm _ hi) (by simp [geoAt, gN, gB, gCap, gKcap]) (by simp [geoAt, gN, gB, gCap, gKcap])
-    (emptyMem_memo hm _ hi)
+  exact memoAtG_empty enc valW (tI t) _ (geoAt (M0 + rIdx r * TW) (mbOf (rIdx r))) ((descV_b0 _ _ _).mpr (by simpa [w64] using descV_memo hm _ hi)) (by simp [geoAt, gN, gB, gCap, gKcap]) (by simp [geoAt, gN, gB, gCap, gKcap])
+    (emptyMem_memo hm _ hi _) (geoOK_memo _ _ hi) (mbOf_le (rIdx r)) (mask_memo hm _ hi _)
 
 theorem heapEx_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code) (hg : InitGlobals t code) :
     HeapEx (tI t) (C0 code).HB (C0 code).HN (C0 code).H := by

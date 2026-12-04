@@ -125,7 +125,13 @@ theorem mem_memoTbl (i : Nat) (hi : i < 37) :
     ((geoAt (M0 + i * TW) gB).C + 8, (geoAt (M0 + i * TW) gB).KH) ∈ initL := by
   unfold initL
   exact List.mem_append_left _ (List.mem_append_right _
-    (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))
+    (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩))
+
+theorem mem_memoMask (i : Nat) (hi : i < 37) :
+    ((geoAt (M0 + i * TW) gB).C + 16, memoMaskOf i) ∈ initL := by
+  unfold initL
+  exact List.mem_append_left _ (List.mem_append_right _
+    (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩))
 
 theorem emptyMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 38) (h0 : i ≠ 0)
     (h6 : i ≠ 6) : EmptyMem (tI t) (geoAt (T0 + i * TW) gB) where
@@ -232,8 +238,16 @@ theorem mask_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier :
   simp only [maskOf, e, w64] at h
   exact h
 
-theorem emptyMem_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) :
-    EmptyMem (tI t) (geoAt (M0 + i * TW) gB) where
+/-- A memo region's live-mask word, at `C + 16`. -/
+theorem mask_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) (b0 : Nat) :
+    (tI t).memaddrs ((geoAt (M0 + i * TW) b0).C + 16) ∧
+      (tI t).memory ((geoAt (M0 + i * TW) b0).C + 16) = .word (BitVec.ofNat 64 (2 ^ mbOf i - 1)) := by
+  have h := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac) (mem_memoMask i hi)
+  simp only [memoMaskOf, w64] at h
+  exact h
+
+theorem emptyMem_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) (b0 : Nat) :
+    EmptyMem (tI t) (geoAt (M0 + i * TW) b0) where
   slot j hj := by
     simp only [geoAt, gN, gB, gCap, gKcap] at hj
     refine tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => ?_)

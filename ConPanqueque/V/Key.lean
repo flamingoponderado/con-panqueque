@@ -189,39 +189,36 @@ end
 /-! ## Hashing a word sequence
 
 `hashLoop` folds `h ↦ h·M + w` over the `wn` words at `wa` into `wh` (`hashF`), then finishes with
-`finW h = h + M·(h >>> 26)` (`hashW = finW ∘ hashF`). Any function would do for correctness; this one is the
-model's `hashW`.
+`finW h = M·h ^ (M·h >>> 32)` (`hashW = finW ∘ hashF`). Any function would do for correctness; this one is
+the model's `hashW`.
 
-Why the finish (round 8): every table masks the hash to its low `gB = 26` bits, and a handle word keeps its
-tier (bit 31), its shape (bit 30) and its constructor tag (bits 29…26) above them. Without the finish those
-bits never reached the slot, so a scratch handle and the persistent handle with the same index, or two
-handles of different tags with the same index, had the same home: with the scratch tier open each intern
-probes the persistent table first and walked the persistent run left by sequential keys. `finW` adds the
-high part times an odd constant, so each (tier, shape, tag) class of one-word keys is shifted by its own
-offset (consecutive handles of one class stay consecutive: the common tables keep their page locality,
-unlike a full per-word mix, which round 3 measured as a large Init regression), and a key whose bits above
-26 are zero (a persistent narrow handle of tag 0, a small number) is unchanged. -/
+Why a finish: every table masks the hash to its live size (at most `gB = 26` bits), and a handle word keeps
+its tier (bit 31), its shape (bit 30) and its constructor tag (bits 29…26) above them; without a finish a
+scratch handle and the persistent handle with the same index (or two tags at one index) share a home, and the
+sequential keys of one class (fvar ids, the bodies of a long binder spine) fill consecutive homes. History:
+round 8 added the high bits back in (`h + M·(h >>> 26)`, consecutive keys stay consecutive: page locality for
+the sparse `2^26`-slot tables of that time); round 9 made the store tables dense and used a block/stride
+finish (256 consecutive keys on every other slot of a 512-slot block) as a compromise for the still sparse
+memos, but on a dense table two or three such blocks landing together form long runs (measured round 10:
+ctors 2000 spends 38 % of its time in `internFVar`, spine 10⁶ 53 % in `internLam`/`internForallE`).
+Round 10 made every table dense (growable, `V/Grow.lean`), so locality no longer buys memory and the finish
+is a plain multiplicative mix: the product's high half folded onto its low half, so every key bit reaches
+every slot bit. -/
 
 def lWh := ofString "wh"
 def hM : BitVec 64 := 0x9e3779b97f4a7c15#64
 
 /-- The fold part of the hash. -/
 def hashF (xs : List (BitVec 64)) : BitVec 64 := xs.foldl (fun h w => h * hM + w) 0
-/-- The finish (round 9): the low 8 bits, doubled, select an even slot inside a block of 512; the bits above
-them pick the block by a multiplicative mix (the product's high half folded onto its low half). Every bit of
-the key reaches the slot bits; 256 consecutive keys share one block (a page of a sparse table) on every other
-slot, so a dense (growable) table gets no long run of occupied homes and a miss stops within a few steps. -/
-def finW (h : BitVec 64) : BitVec 64 :=
-  ((h &&& 255) <<< (1 : Nat)) ^^^
-    (((hM * (h >>> (8 : Nat))) ^^^ ((hM * (h >>> (8 : Nat))) >>> (32 : Nat))) <<< (9 : Nat))
+/-- The finish (round 10): a multiplicative mix, the product's high half folded onto its low half. -/
+def finW (h : BitVec 64) : BitVec 64 := (hM * h) ^^^ ((hM * h) >>> (32 : Nat))
 def hashW (xs : List (BitVec 64)) : BitVec 64 := finW (hashF xs)
 
 @[simp] theorem hashW_nil : hashW [] = 0 := by decide
 
 /-- The Pancake expression of `finW`. -/
 def finE (e : ExpHOL 64) : ExpHOL 64 :=
-  .op .xor [.shift .lsl (.op .and [e, .const 255]) (.const 1), .shift .lsl (.op .xor [.panop .mul [.const hM,
-    .shift .lsr e (.const 8)], .shift .lsr (.panop .mul [.const hM, .shift .lsr e (.const 8)]) (.const 32)]) (.const 9)]
+  .op .xor [.panop .mul [.const hM, e], .shift .lsr (.panop .mul [.const hM, e]) (.const 32)]
 
 theorem eval_muladd {σ : Type} (s : PanSemStateFiniteExact 64 σ) (x : MlS) (e : ExpHOL 64) (w c y : BitVec 64)
     (h : s.locals.lookup x = some (.val (.word w)))
@@ -237,9 +234,6 @@ theorem eval_fin {σ : Type} (s : PanSemStateFiniteExact 64 σ) (x : MlS) (w : B
       (finE (vv x)) = some (.val (.word (finW w))) := by
   simp [finE, finW, evalListHOLExact, evalHOLExact, vv, h, panOpHOL, wordOpHOL, wordOp, valueIsWord,
     valueWord, wordShiftHOL]
-  show (w &&& (255#64 &&& 18446744073709551615#64)) <<< 1 = _
-  rw [show (18446744073709551615#64) = BitVec.allOnes 64 from by decide, BitVec.and_allOnes]
-  rfl
 
 def hashBody : ProgHOL 64 :=
   .ite (.cmp .equal (vv lWn) (.const 0))

@@ -57,11 +57,20 @@ def geoAt (o b0 : Nat) : VGeo where
   D := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 16 * gCap)
   KH := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 32 * gCap)
 
-/-- A store tier's initial live size: the persistent tier grows from `2^gB0` slots; the scratch tier (cleared
-in place per record with the static mask) stays at the full `gN`. -/
+/-- The scratch tier's smallest live size: `2^gB1` slots.  A scratch table goes back to it at every
+per-record clear (`T/Decl/Scratch.lean`, `clearCodeS`), so it is small: the clear zeroes the live slots. -/
+def gB1 : Nat := 6
+
+/-- A store tier's initial (and, for the scratch tier, per-record) live size: the persistent tier grows from
+`2^gB0` slots, the scratch tier from `2^gB1`. -/
 def bOf : Nat → Nat
   | 0 => gB0
-  | _ => gB
+  | _ => gB1
+
+/-- A memo region's smallest live size: every memo region (the per-record memos, caches and mode memos, the
+constant table and the projection-table map) grows from `2^gB1` slots; the per-record ones go back to it at
+every clear (`T/MemoClear.lean`). -/
+def mbOf (_ : Nat) : Nat := gB1
 
 def mIdx : MemoK → Nat
   | .inst1 => 0 | .instL => 1 | .lift => 2 | .abs1 => 3 | .inst1L => 4 | .instLP => 5
@@ -151,7 +160,7 @@ def ctxOf (code : HolFiniteMapExact MlS (List (MlS × ShapeHOL) × ProgHOL 64 ×
   KB := BitVec.ofNat 64 (base + 8192)
   code := code
   mG r := BitVec.ofNat 64 (base + 65536 + 64 * (rIdx r % 37))
-  mg r := geoAt (M0 + (rIdx r % 37) * TW) gB
+  mg r := geoAt (M0 + (rIdx r % 37) * TW) (mbOf (rIdx r % 37))
   HB := BitVec.ofNat 64 (base + H0)
   HN := HNw
   H := H
@@ -197,8 +206,17 @@ theorem geoOK_layout (k tier : Nat) (hk : k < 19) (ht : tier < 2) : ConPanqueque
   · simp only [layout, geoAt, gN, gB, gCap, base, T0, TW]
     simp (disch := omega) only [toNat_addr]; omega
 
+/-- Every memo region's geometry is a growable one. -/
+theorem geoOK_memo (i b0 : Nat) (hi : i < 37) : ConPanqueque.V.GeoOK (geoAt (M0 + i * TW) b0) := by
+  refine ⟨rfl, (by show gB ≤ 56; decide), (by show 2 * gCap ≤ gN; decide), ?_, ?_⟩ <;>
+  · simp only [geoAt, gN, gB, gCap, base, M0, T0, TW]
+    simp (disch := omega) only [toNat_addr]; omega
+
+theorem mbOf_le (i : Nat) : mbOf i ≤ gB := by
+  simp [mbOf, gB1, gB]
+
 theorem bOf_le (k tier : Nat) : (layout.geo k tier).b0 ≤ (layout.geo k tier).b := by
-  simp only [layout, geoAt]; cases tier <;> simp [bOf, gB0, gB]
+  simp only [layout, geoAt]; cases tier <;> simp [bOf, gB0, gB1, gB]
 
 theorem sepK_layout (w k : Nat) (hw : w ≤ 4) (hk : k < 19) :
     SepK layout (BitVec.ofNat 64 (base + 4096)) (BitVec.ofNat 64 (base + 4104)) (BitVec.ofNat 64 (base + 4112))
@@ -325,7 +343,6 @@ theorem frontOK_ctxOf (code H saved St fe EH envM tblM pins PO) :
 theorem scrLay_ctxOf (code H saved St fe EH envM tblM pins PO) :
     ConPanqueque.T.Decl.ScrLay (ctxOf code H saved St fe EH envM tblM pins PO) where
   sep := fun k hk => sepK_layout 0 k (by omega) hk
-  full := fun k _ => rfl
   fld := by
     intro F k tier m hF hk ht hm
     rcases hF with rfl | rfl | rfl | rfl <;> lay_tac

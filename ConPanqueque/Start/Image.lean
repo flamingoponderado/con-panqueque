@@ -45,8 +45,12 @@ def tblL (i : Nat) : List (BitVec 64 × BitVec 64) :=
 
 def storeTblL : List (BitVec 64 × BitVec 64) := (List.range 38).flatMap tblL
 
+/-- A memo region's live mask at the start. -/
+def memoMaskOf (i : Nat) : BitVec 64 := w64 (2 ^ mbOf i - 1)
+
+/-- A memo region's words: the key-heap top and the live mask. -/
 def memoTblL : List (BitVec 64 × BitVec 64) :=
-  (List.range 37).map fun i => let g := geoAt (M0 + i * TW) gB; (g.C + 8, g.KH)
+  (List.range 37).flatMap fun i => let g := geoAt (M0 + i * TW) gB; [(g.C + 8, g.KH), (g.C + 16, memoMaskOf i)]
 
 /-- The placeholder pin block's index in the environment heap, and the code's (real) one. -/
 def PO0 : Nat := 0

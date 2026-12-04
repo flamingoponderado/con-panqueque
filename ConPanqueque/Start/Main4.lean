@@ -307,7 +307,7 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
     rcases ConPanqueque.Prelude.rest_spec3 (hbi := hbiS) ra (ctxSt (ctxH C H'') s'.store)
         (ctxOK_St (ctxOK_H (ctxOK_C1 _ _ _ _ hb3) H'') _)
         (by ctx_tr (frontOK_C1 codeTP H' EH3 sP.pins))
-        (let h := scrLay_C1 codeTP H' EH3 sP.pins; ⟨h.sep, h.fld, h.flm, h.full⟩)
+        (let h := scrLay_C1 codeTP H' EH3 sP.pins; ⟨h.sep, h.fld, h.flm⟩)
         (frontCodes_St (frontCodes_ctxH (front_ok σ C hC)) _) (foldCodes_St (foldCodes_ctxH (fold_ok C hC) H'') _) rfl rfl rfl
         (feed_ok C hC) (fun _ => rfl) rfl rfl s' hokP' hoff'.1 hpo' hpp' trivial
         (ConRon.Bridge.denoteN_ext (ConRon.Bridge.denoteN_ext hA1 hextP) hist.ext) hb3' _ [] mainLocals3

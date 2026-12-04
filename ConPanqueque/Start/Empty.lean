@@ -101,10 +101,14 @@ theorem tabAt_empty {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [Dec
 
 theorem memoAtG_empty {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq K] [Inhabited V]
     (enc : K → List (BitVec 64)) (valW : V → BitVec 64) (t : PanSemStateFiniteExact 64 σ) (G : BitVec 64) (g : VGeo)
-    (hd : DescV t G g 1) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30) (h : EmptyMem t g) :
-    MemoAtG enc valW t G g (∅ : Std.HashMap K V) :=
-  ⟨hd, h.pow, hb, hcap, Tbl.empty, [], [], _, 0, vt_empty t enc _ h, inv_empty enc _ h, tblRel_empty id, rfl,
-    fun k => by simp [Tbl.empty, Tbl.find?]⟩
+    (hd : DescV t G g 1) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30) (h : EmptyMem t g)
+    (hgeo : GeoOK g) (hb0 : g.b0 ≤ g.b)
+    (hM : t.memaddrs (g.C + 16) ∧ t.memory (g.C + 16) = .word (BitVec.ofNat 64 (2 ^ g.b0 - 1))) :
+    MemoAtG enc valW t G g (∅ : Std.HashMap K V) := by
+  have h' := h.congr (g.live g.b0) (pow_le_n hgeo.1 hb0) rfl rfl rfl rfl rfl rfl rfl rfl
+  exact ⟨hd, h.pow, hb, hcap, Tbl.empty, [], [], _, 0, g.b0,
+    ⟨Nat.le_refl _, hb0, vt_empty t enc _ h', inv_empty enc _ h', hM.1, hM.2⟩, hgeo, fun j hj => (h.slot j hj).1,
+    tblRel_empty id, rfl, fun k => by simp [Tbl.empty, Tbl.find?]⟩
 
 /-- The memory facts of a one-row table whose row has the empty key, at home slot 0. -/
 structure OneMem (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (d : BitVec 64 × BitVec 64) : Prop where
