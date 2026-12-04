@@ -416,11 +416,12 @@ def crlX := ofString "crl_x"
 def crlOms := ofString "crl_oms"
 def crlRnb := ofString "crl_rnb"
 def crlCl := ofString "crl_cl"
+def crlM := ofString "crl_m"
 def fCrl := ofString "classRulesOk"
 
 def crlParams : List MlS := [crlCs, crlI, crlK, crlRp, crlNp, crlPm, crlSl, crlPr, crlLp, crlLn, crlN0, crlPn, crlPl,
   crlOms, crlRnb, crlCl]
-def crlLocals : List MlS := gaaLocals ++ [crlCc, crlLv, crlG, crlNf, crlX]
+def crlLocals : List MlS := gaaLocals ++ [crlCc, crlLv, crlG, crlNf, crlX, crlM]
 
 def crlBody (C : Ctx) : ProgHOL 64 := prologue crlLocals
   (.ite (.cmp .lower (vv crlI) (vv crlK))
@@ -429,12 +430,14 @@ def crlBody (C : Ctx) : ProgHOL 64 := prologue crlLocals
     (.seq (.call (some (some (.local, crlG), none)) fCgr [vv crlCc, vv crlRp, vv crlNp, vv crlPm, vv crlSl, vv crlPr,
         vv crlOms, vv crlRnb, vv crlLv, vv crlCl])
     (.seq (.assign .local crlNf (.load .one (.op .add [vv crlCc, .const 8])))
+    (.seq (.assign .local crlM (.var .global gHt))
     (.seq (.call (some (some (.local, crlX), none)) fCrc
         [vv crlG, vv crlLp, vv crlLn, .op .add [vv crlN0, vv crlNf], vv crlPn, vv crlPl])
+    (.seq (.assign .global gHt (.var .local crlM))
     (.seq (.call (some (some (.local, ExS.lY), none)) fCrl
         [vv crlCs, .op .add [vv crlI, .const 1], vv crlK, vv crlRp, vv crlNp, vv crlPm, vv crlSl, vv crlPr, vv crlLp,
           vv crlLn, vv crlN0, vv crlPn, vv crlPl, vv crlOms, vv crlRnb, vv crlCl])
-      (prependP C crlG)))))))
+      (prependP C crlG)))))))))
     (alloc1 C lW (.const 0) (.return (vv lW))))
 
 structure CRLCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
@@ -553,7 +556,10 @@ theorem crl_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine UD.specR_heapLoadI' (C := ctxH C H2) crlNf _ (oss[i] + 1) _ hcc2.2.1 (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C oss[i]) ?_
     have hnfi := hnf _ (List.getElem_mem hin)
-    refine specR_callNIH (C := ctxH C H2) crlX fCrc crcParams
+    -- the rule check's temporaries are dead once it returns: the heap top goes back to this mark after it
+    refine specR_markI crlM (by decide) (fun Hm hpm => ?_)
+    have hpm' : H2 <+: Hm := hpm
+    refine specR_callNIH (C := ctxH C Hm) crlX fCrc crcParams
       [vv crlG, vv crlLp, vv crlLn, .op .add [vv crlN0, vv crlNf], vv crlPn, vv crlPl] (crcBody C)
       [Enc.idxW gen, cellA C o, BitVec.ofNat 64 cvR.levelParams.length, BitVec.ofNat 64 (g.nP + g.slots.length + xs[i].nF),
         cellA C pn, BitVec.ofNat 64 pushed.length] (by decide) rfl (by decide) hc.crc.self
@@ -561,13 +567,16 @@ theorem crl_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         by simp +decide [sev, Env.get_cons, Env.get, crlParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, crlParams, ctxEnv]; simp only [BitVec.ofNat_add],
         by simp +decide [sev, Env.get_cons, Env.get, crlParams, ctxEnv], by simp +decide [sev, Env.get_cons, Env.get, crlParams, ctxEnv], trivial⟩
-      (Decl.PostU (ctxH C H2)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+      (Decl.PostU (ctxH C Hm)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu crcParams _ rfl hlk)
-        (crc_spec mode ra (ctxH C H2) (ctxOK_H hok H2) hs hpl (by ctx_tr hc.crc) C.fe rfl pushed pn hpsl
-          (fun j hj => get_prefix (hpn j hj) (hp1'.trans hp2')) cvR o (blkAt_mono hb hpC2) (by omega) ks hkl hks
-          (g.nP + g.slots.length + xs[i].nF) (by omega) gen s2))
-      (fun _ w s3 H3 hp3 _ => ?_)
-    have hp3' : H2 <+: H3 := hp3
+        (crc_spec mode ra (ctxH C Hm) (ctxOK_H hok Hm) hs hpl (by ctx_tr hc.crc) C.fe rfl pushed pn hpsl
+          (fun j hj => get_prefix (hpn j hj) (hp1'.trans (hp2'.trans hpm'))) cvR o (blkAt_mono hb (hpC2.trans hpm'))
+          (by omega) ks hkl hks (g.nP + g.slots.length + xs[i].nF) (by omega) gen s2))
+      (fun _ w s3 H3c hp3c _ => ?_)
+    refine specR_resetI (C := ctxH C H3c) crlM Hm hp3c (by simp +decide [Env.get]; rfl) ?_
+    have hp3' : H2 <+: Hm := hpm'
+    clear hp3c
+    generalize Hm = H3 at hp3' ⊢
     refine specR_callNIH (C := ctxH C H3) ExS.lY fCrl crlParams
       [vv crlCs, .op .add [vv crlI, .const 1], vv crlK, vv crlRp, vv crlNp, vv crlPm, vv crlSl, vv crlPr, vv crlLp,
         vv crlLn, vv crlN0, vv crlPn, vv crlPl, vv crlOms, vv crlRnb, vv crlCl] (crlBody C)

@@ -347,7 +347,7 @@ theorem specR_scrI {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : 
   rcases clearAll_spec C.L (flagStores (if b then 1 else 0) rest) kinds t (List.nodup_range)
       (fun k hk => by
         have hk' : k < 19 := List.mem_range.mp hk
-        exact ⟨clearIn_of_srep hsr.rep k hk', by have := (hsep k hk').cap 1 (by decide); omega⟩)
+        exact ⟨clearIn_of_srep hsr.rep k hk', by have := (hsep k hk').cap 1 (by decide); have := capW_le k; omega⟩)
       (fun k hk k' hk' hne c hc => ((hsep k' (List.mem_range.mp hk')).oth k 1 c (List.mem_range.mp hk) (by decide)
         hne hc).2)
       with hs | ⟨u, he, hE, hout, hdu, hgu, hcu, hlu⟩

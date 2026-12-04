@@ -64,10 +64,10 @@ theorem twoTier_miss_size {α ι δ : Type} [BEq α] [Hashable α] (P Sc : Tbl �
     simp only [Bool.false_eq_true, ite_false, tierInt, hp, Tbl.push, Tbl.size, Array.size_push]
 
 /-- The twin's `internNodeE` at an `app` view is `EStore.intern`, when the new store's `app` tables
-have at most `2^26` rows each. -/
+have at most `2^30` rows each (an `app` handle is wide). -/
 theorem internNodeE_app (s : AState) (f a : EIdx)
-    (hP : (s.store.intern (.app f a)).1.pers.apps.size ≤ 2 ^ 26)
-    (hS : (s.store.intern (.app f a)).1.scr.apps.size ≤ 2 ^ 26) :
+    (hP : (s.store.intern (.app f a)).1.pers.apps.size ≤ 2 ^ 30)
+    (hS : (s.store.intern (.app f a)).1.scr.apps.size ≤ 2 ^ 30) :
     internNodeE (.app f a) s = .ok ((s.store.intern (.app f a)).2, { s with store := (s.store.intern (.app f a)).1 }) := by
   show (match s.store.find? (.app f a) with
     | some h => (pure h : AM EIdx)
@@ -616,8 +616,8 @@ theorem internApp_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx
   · exact Or.inl hs
   have hv := hV.resolve_left (fun hs => stop_ne_returned hs _ hr)
   have hrun := internNodeE_app s f a
-      (Nat.le_trans (tabAt_size_le hsr.e.p4) (hok.sepApp.cap 0 (by decide)))
-      (Nat.le_trans (tabAt_size_le hsr.e.s4) (hok.sepApp.cap 1 (by decide)))
+      (Nat.le_trans (tabAt_size_le hsr.e.p4) (Nat.le_trans (hok.sepApp.cap 0 (by decide)) (by decide)))
+      (Nat.le_trans (tabAt_size_le hsr.e.s4) (Nat.le_trans (hok.sepApp.cap 1 (by decide)) (by decide)))
   right
   refine ⟨_, hr, (s.store.intern (.app f a)).2, { s with store := (s.store.intern (.app f a)).1 }, ?_, rfl, ?_⟩
   · show internNodeE (.app f a) s = _

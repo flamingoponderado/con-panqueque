@@ -6,9 +6,10 @@ Pancake's memory starts at `base = 2^32` (`pancake/ffi_checker.c` maps it there)
 region has its own band:
 - below `2^24`: the store descriptors (`DIR`), the free lists, the key buffer, the memo
   descriptors;
-- from `T0`: one 16 MiB band per store table `(k, tier)`, 38 in all;
-- from `M0`: one 16 MiB band per memo region, 37 in all;
-- from `E0`: the environment heap; from `H0`: the value heap.
+- from `T0`: one `TW` band per store table `(k, tier)`, 38 in all (band 26, the persistent `app` table's,
+  is left unused: that table has its own band at `A0`);
+- from `M0`: one `TW` band per memo region, 37 in all;
+- from `E0`: the environment heap; from `A0`: the persistent `app` table; from `H0`: the value heap.
 
 So each disjointness clause of the layout facts is linear arithmetic over band indices. -/
 
@@ -20,22 +21,35 @@ def base : Nat := 2 ^ 32
 
 /-! ## Capacities, in one place
 
-Every store table and memo region has the same geometry: `gN = 2^gB` hash slots, `gCap` rows and a
-`gKcap`-word key heap.  The rows stay below `gN / 2` (linear probing at load ≤ 1/2), and `gCap < 2^26`
-(a handle's index field, `V/EIntern.lean`'s `LayoutOK.cap`).  A table spans
-`16 + 8·gN + 32·gCap + 8·gKcap` bytes (2.5 GiB), inside its `TW` band.  The program's whole extent,
-`H0 + 8·HNw` bytes past `base`, is mapped by `pancake/ffi_checker.c` (`PNK_MEM_SIZE`) without
-reserving it: only touched pages cost memory, and fresh pages read zero. -/
-def gB : Nat := 26
+Every store table but the persistent `app` table, and every memo region, has the same geometry:
+`gN = 2^gB` hash slots, `gCap` rows and a `gKcap`-word key heap.  The rows stay below `gN / 2` (linear
+probing at load ≤ 1/2), and `gCap ≤ 2^26` (a narrow handle's index field, `V/ESort.lean`'s `SepK.cap`).
+A table spans `24 + 8·gN + 32·gCap + 8·gKcap` bytes (5 GiB), inside its `TW` band.
+
+The persistent `app` table (kind 13, tier 0: Init's 5.3 M rows, ~425 M at Mathlib scale) has its own
+geometry `geoA` in a `TWA` band at `A0`: `gNA = 2^30` slots, `gCapA = 2^29` rows (an `app` handle is wide,
+30 index bits; `capW 13 = 2^29`), a `gKcapA`-word key heap (two words a row): 32 GiB.
+
+The program's whole extent, `H0 + 8·HNw` bytes past `base` (928 GiB), is mapped by `pancake/ffi_checker.c`
+(`PNK_MEM_SIZE`) without reserving it: only touched pages cost memory, and fresh pages read zero.  Every
+table's slot array grows from a small live range (`V/Grow.lean`), so a large band costs address space
+only. -/
+def gB : Nat := 27
 def gN : Nat := 2 ^ gB
-def gCap : Nat := 2 ^ 25
-def gKcap : Nat := 2 ^ 27
-def TW : Nat := 2 ^ 32
+def gCap : Nat := 2 ^ 26
+def gKcap : Nat := 2 ^ 28
+def TW : Nat := 2 ^ 33
 def T0 : Nat := 2 ^ 24
 def M0 : Nat := T0 + 38 * TW
 def E0 : Nat := M0 + 37 * TW
 def ENw : Nat := 2 ^ 30
-def H0 : Nat := E0 + 8 * ENw
+def gBA : Nat := 30
+def gNA : Nat := 2 ^ gBA
+def gCapA : Nat := 2 ^ 29
+def gKcapA : Nat := 2 ^ 30
+def TWA : Nat := 2 ^ 36
+def A0 : Nat := E0 + 8 * ENw
+def H0 : Nat := A0 + TWA
 def HNw : Nat := 2 ^ 35
 
 /-- The initial live size of a persistent store table: `2^gB0` slots (it doubles as rows arrive,
@@ -56,6 +70,19 @@ def geoAt (o b0 : Nat) : VGeo where
   R := BitVec.ofNat 64 (base + o + 24 + 8 * gN)
   D := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 16 * gCap)
   KH := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 32 * gCap)
+
+/-- The persistent `app` table's geometry, in its own band at `A0`. -/
+def geoA (b0 : Nat) : VGeo where
+  n := gNA
+  b := gBA
+  b0 := b0
+  cap := gCapA
+  kcap := gKcapA
+  C := BitVec.ofNat 64 (base + A0)
+  S := BitVec.ofNat 64 (base + A0 + 24)
+  R := BitVec.ofNat 64 (base + A0 + 24 + 8 * gNA)
+  D := BitVec.ofNat 64 (base + A0 + 24 + 8 * gNA + 16 * gCapA)
+  KH := BitVec.ofNat 64 (base + A0 + 24 + 8 * gNA + 32 * gCapA)
 
 /-- The scratch tier's smallest live size: `2^gB1` slots.  A scratch table goes back to it at every
 per-record clear (`T/Decl/Scratch.lean`, `clearCodeS`), so it is small: the clear zeroes the live slots. -/
@@ -145,8 +172,25 @@ def tagW : Nat → BitVec 64
 
 def layout : Layout where
   DIR := BitVec.ofNat 64 base
-  geo k tier := geoAt (T0 + (2 * k + tier) * TW) (bOf tier)
+  geo k tier := if k = 13 ∧ tier = 0 then geoA (bOf tier) else geoAt (T0 + (2 * k + tier) * TW) (bOf tier)
   base k tier := (UInt32.ofNat tier).toUInt64.toBitVec * 2147483648 + tagW k
+
+theorem geo_app {k tier : Nat} (h : k = 13 ∧ tier = 0) : layout.geo k tier = geoA (bOf tier) := if_pos h
+
+theorem geo_nar {k tier : Nat} (h : ¬ (k = 13 ∧ tier = 0)) :
+    layout.geo k tier = geoAt (T0 + (2 * k + tier) * TW) (bOf tier) := if_neg h
+
+theorem layout_DIR : layout.DIR = BitVec.ofNat 64 base := rfl
+
+/-- Membership in a store table's region, by cases on the `app` band. -/
+theorem inR_layout (k tier : Nat) (a : BitVec 64) :
+    inR (layout.geo k tier) a ↔ (k = 13 ∧ tier = 0 ∧ inR (geoA 0) a) ∨
+      (¬ (k = 13 ∧ tier = 0) ∧ inR (geoAt (T0 + (2 * k + tier) * TW) 0) a) := by
+  by_cases h : k = 13 ∧ tier = 0
+  · rw [geo_app h]
+    exact ⟨fun x => Or.inl ⟨h.1, h.2, x⟩, fun x => x.elim (fun y => y.2.2) (fun y => absurd h y.1)⟩
+  · rw [geo_nar h]
+    exact ⟨fun x => Or.inr ⟨h, x⟩, fun x => x.elim (fun y => absurd ⟨y.1, y.2.1⟩ h) (fun y => y.2)⟩
 
 /-- The concrete context: the layout above, the rest as given. -/
 def ctxOf (code : HolFiniteMapExact MlS (List (MlS × ShapeHOL) × ProgHOL 64 × ShapeHOL)) (H : List (BitVec 64))
@@ -194,17 +238,24 @@ set_option hygiene false in
 /-- A layout clause: unfold the concrete addresses, then linear arithmetic. -/
 macro "lay_tac" : tactic => `(tactic| (
     intros
-    simp only [ctxOf, layout, inR, inAny, geoAt, gN, gB, gCap, gKcap, descAddr, ecell, base,
-      M0, T0, TW, E0, H0, ENw, HNw, addr_add, not_exists, not_and, ne_eq, ← BitVec.toNat_inj] at *
+    try simp only [ctxOf, inAny, inR_layout, layout_DIR, descAddr] at *
+    simp only [ctxOf, inR, inAny, geoAt, geoA, gN, gB, gCap, gKcap, gNA, gBA, gCapA, gKcapA, descAddr, ecell, base,
+      M0, T0, TW, E0, A0, H0, TWA, ENw, HNw, addr_add, not_exists, not_and, not_or, ne_eq, ← BitVec.toNat_inj] at *
     intros
     try simp (disch := omega) only [toNat_addr] at *
     omega))
 
 /-- Every store table's geometry is a growable one (`V/Grow.lean`'s `GeoOK`). -/
 theorem geoOK_layout (k tier : Nat) (hk : k < 19) (ht : tier < 2) : ConPanqueque.V.GeoOK (layout.geo k tier) := by
-  refine ⟨rfl, (by show gB ≤ 56; decide), (by show 2 * gCap ≤ gN; decide), ?_, ?_⟩ <;>
-  · simp only [layout, geoAt, gN, gB, gCap, base, T0, TW]
-    simp (disch := omega) only [toNat_addr]; omega
+  by_cases h : k = 13 ∧ tier = 0
+  · rw [geo_app h]
+    refine ⟨rfl, (by show gBA ≤ 56; decide), (by show 2 * gCapA ≤ gNA; decide), ?_, ?_⟩ <;>
+    · simp only [geoA, gNA, gBA, gCapA, base, A0, E0, M0, ENw, T0, TW]
+      simp (disch := omega) only [toNat_addr]; omega
+  · rw [geo_nar h]
+    refine ⟨rfl, (by show gB ≤ 56; decide), (by show 2 * gCap ≤ gN; decide), ?_, ?_⟩ <;>
+    · simp only [geoAt, gN, gB, gCap, base, T0, TW]
+      simp (disch := omega) only [toNat_addr]; omega
 
 /-- Every memo region's geometry is a growable one. -/
 theorem geoOK_memo (i b0 : Nat) (hi : i < 37) : ConPanqueque.V.GeoOK (geoAt (M0 + i * TW) b0) := by
@@ -216,13 +267,21 @@ theorem mbOf_le (i : Nat) : mbOf i ≤ gB := by
   simp [mbOf, gB1, gB]
 
 theorem bOf_le (k tier : Nat) : (layout.geo k tier).b0 ≤ (layout.geo k tier).b := by
-  simp only [layout, geoAt]; cases tier <;> simp [bOf, gB0, gB1, gB]
+  by_cases h : k = 13 ∧ tier = 0
+  · rw [geo_app h]; simp only [geoA]; cases tier <;> simp [bOf, gB0, gB1, gBA]
+  · rw [geo_nar h]; simp only [geoAt]; cases tier <;> simp [bOf, gB0, gB1, gB]
 
 theorem sepK_layout (w k : Nat) (hw : w ≤ 4) (hk : k < 19) :
     SepK layout (BitVec.ofNat 64 (base + 4096)) (BitVec.ofNat 64 (base + 4104)) (BitVec.ofNat 64 (base + 4112))
       (BitVec.ofNat 64 (base + 4120)) (BitVec.ofNat 64 (base + 8192)) w k where
-  pow := fun tier _ => by simp [layout, geoAt, gN, gB]
-  cap := fun tier _ => by simp [layout, geoAt, gCap]
+  pow := fun tier _ => by
+    by_cases h : k = 13 ∧ tier = 0
+    · rw [geo_app h]; simp [geoA, gNA, gBA]
+    · rw [geo_nar h]; simp [geoAt, gN, gB]
+  cap := fun tier _ => by
+    by_cases h : k = 13 ∧ tier = 0
+    · rw [geo_app h, h.1]; show gCapA ≤ capW 13; decide
+    · rw [geo_nar h]; show gCap ≤ capW k; unfold capW gCap; split <;> decide
   dis := by lay_tac
   kbo := by lay_tac
   oth := by lay_tac

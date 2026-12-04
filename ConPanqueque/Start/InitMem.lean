@@ -20,7 +20,7 @@ set_option maxRecDepth 100000
 def SZ : Nat := H0 + 8 * HNw
 
 /-- The extent in MiB: `pancake/ffi_checker.c`'s `PNK_LAYOUT_MIB` must be this number. -/
-theorem SZ_mib : SZ = 577552 * 2 ^ 20 := by decide
+theorem SZ_mib : SZ = 950288 * 2 ^ 20 := by decide
 
 structure InitMem (t : PanSemStateFiniteExact 64 σ) : Prop where
   zero : ∀ a : BitVec 64, a.toNat % 8 = 0 → base ≤ a.toNat → a.toNat < base + SZ →
@@ -69,11 +69,17 @@ theorem clear_memo : ∀ i, i < 37 → ∀ p ∈ initL, p.1.toNat ≠ base + M0 
     ¬ (base + M0 + i * TW + 24 ≤ p.1.toNat ∧ p.1.toNat < base + M0 + i * TW + 24 + 8 * gN) := by
   decide +kernel
 
+/-- The persistent `app` table's count word and slots are not written. -/
+theorem clear_app : ∀ p ∈ initL, p.1.toNat ≠ base + A0 ∧
+    ¬ (base + A0 + 24 ≤ p.1.toNat ∧ p.1.toNat < base + A0 + 24 + 8 * gNA) := by
+  decide +kernel
+
 /-! ## Address arithmetic -/
 
 set_option hygiene false in
 macro "addr_tac" : tactic => `(tactic| (
-    simp only [descAddr, layout, geoAt, gN, gB, gCap, gKcap, w64, addr_add, base, T0, TW, M0, E0, H0, HNw, SZ, BitVec.ofNat_eq_ofNat] at *
+    simp only [descAddr, layout, geoAt, geoA, gN, gB, gCap, gKcap, gNA, gBA, gCapA, gKcapA, w64, addr_add, base, T0, TW, M0,
+      E0, A0, TWA, ENw, H0, HNw, SZ, BitVec.ofNat_eq_ofNat] at *
     try simp (disch := omega) only [toNat_addr] at *
     try simp only [BitVec.toNat_ofNat] at *
     all_goals omega))
@@ -133,8 +139,12 @@ theorem mem_memoMask (i : Nat) (hi : i < 37) :
   exact List.mem_append_left _ (List.mem_append_right _
     (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩))
 
+theorem mem_appTbl (p : BitVec 64 × BitVec 64) (hp : p ∈ appTblL) : p ∈ initL := by
+  unfold initL envL
+  exact List.mem_append_right _ (List.mem_append_right _ hp)
+
 theorem emptyMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 38) (h0 : i ≠ 0)
-    (h6 : i ≠ 6) : EmptyMem (tI t) (geoAt (T0 + i * TW) gB) where
+    (h6 : i ≠ 6) (h26 : i ≠ 26) : EmptyMem (tI t) (geoAt (T0 + i * TW) gB) where
   slot j hj := by
     simp only [geoAt, gN, gB, gCap, gKcap] at hj
     refine tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => ?_)
@@ -155,13 +165,39 @@ theorem emptyMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : 
   cnt := tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => (clear_head i hi h0 h6 p hp).1 (by
     rw [e]; addr_tac))
   top := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac)
-    (mem_storeTbl i hi _ (by simp [tblL, h0, h6]))
+    (mem_storeTbl i hi _ (by simp [tblL, h0, h6, h26]))
   layC := by addr_tac
   layS := by addr_tac
   layR := by addr_tac
   layD := by addr_tac
   layK := by addr_tac
   pos := by simp [geoAt, gN, gB, gCap, gKcap]
+  pow := rfl
+
+theorem emptyMem_app {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) : EmptyMem (tI t) (geoA gB0) where
+  slot j hj := by
+    simp only [geoA, gNA, gBA] at hj
+    refine tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => ?_)
+    have c := (clear_app p hp).2
+    simp only [geoA, gNA, gBA, gCapA, gKcapA] at e
+    rw [e] at c
+    exact c ⟨by addr_tac, by addr_tac⟩
+  room i' hi' := by
+    simp only [geoA, gNA, gBA, gCapA, gKcapA] at hi' ⊢
+    exact ⟨tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac), tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac),
+      tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac), tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac)⟩
+  hroom k hk := by
+    simp only [geoA, gNA, gBA, gCapA, gKcapA] at hk ⊢
+    exact tI_dom hm _ (by addr_tac) (by addr_tac) (by addr_tac)
+  cnt := tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => (clear_app p hp).1 (by
+    rw [e]; addr_tac))
+  top := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac) (mem_appTbl _ (by simp [appTblL]))
+  layC := by addr_tac
+  layS := by addr_tac
+  layR := by addr_tac
+  layD := by addr_tac
+  layK := by addr_tac
+  pos := by simp [geoA, gNA, gBA]
   pow := rfl
 
 theorem oneMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i = 0 ∨ i = 6)
@@ -226,13 +262,25 @@ theorem oneMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Na
 theorem mask_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier : Nat) (hk : k < 19) (ht : tier < 2) :
     (tI t).memaddrs ((layout.geo k tier).C + 16) ∧
       (tI t).memory ((layout.geo k tier).C + 16) = .word (BitVec.ofNat 64 (2 ^ (layout.geo k tier).b0 - 1)) := by
+  by_cases hA : k = 13 ∧ tier = 0
+  · obtain ⟨rfl, rfl⟩ := hA
+    rw [geo_app ⟨rfl, rfl⟩]
+    have h := tI_in hm ((geoA gB0).C + 16) (maskOf 26) (by addr_tac) (by addr_tac) (by addr_tac)
+      (mem_appTbl _ (by simp [appTblL]))
+    simp only [maskOf, w64] at h
+    exact h
   have hi : 2 * k + tier < 38 := by omega
+  have h26 : 2 * k + tier ≠ 26 := fun e => hA ⟨by omega, by omega⟩
   have hmem : ((geoAt (T0 + (2 * k + tier) * TW) gB).C + 16, maskOf (2 * k + tier)) ∈ initL := by
     refine mem_storeTbl _ hi _ ?_
     simp only [tblL]
-    split
-    · simp
-    · split <;> simp
+    by_cases h0 : 2 * k + tier = 0
+    · rw [if_pos h0]; simp
+    · rw [if_neg h0]
+      by_cases h6 : 2 * k + tier = 6
+      · rw [if_pos h6]; simp
+      · rw [if_neg h6, if_neg h26]; simp
+  rw [geo_nar hA]
   have h := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac) hmem
   have e : (2 * k + tier) % 2 = tier := by omega
   simp only [maskOf, e, w64] at h

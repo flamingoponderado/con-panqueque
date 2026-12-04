@@ -61,7 +61,7 @@ theorem Himg_get (i : Nat) (h : i < Himg.length) : Himg[i] = 0 := List.getElem_r
 set_option hygiene false in
 macro "addr_tac'" : tactic => `(tactic| (
     try simp only [Himg_length, NH, jP, j0F, rbF, capF, capD, Lw, LwP, ENw, PO0, PO1, descAddr, layout, geoAt, gN, gB, gCap, gKcap, w64, addr_add,
-      base, T0, TW, M0, E0, H0, HNw, SZ, BitVec.ofNat_eq_ofNat] at *
+      base, T0, TW, M0, E0, A0, TWA, H0, HNw, SZ, BitVec.ofNat_eq_ofNat] at *
     try simp (disch := omega) only [toNat_addr] at *
     try simp only [BitVec.toNat_ofNat] at *
     all_goals omega))

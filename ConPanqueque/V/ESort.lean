@@ -45,10 +45,18 @@ def eInternSort : ProgHOL 64 :=
   (.seq (.assign .local lL (.const 1))
     internTwo))))))))))))))
 
+/-- A kind's row capacity bound: every kind's handle has a narrow (26-bit) index field but `app`'s, which is
+wide (30 index bits, `L.base 13 _` has bit 30 set); an `app` table may hold `2^29` rows (below the twin's
+`Idx.wideCap = 2^30`, and below `2^30` as the table code's row arithmetic needs). -/
+def capW (k : Nat) : Nat := if k = 13 then 2 ^ 29 else 2 ^ 26
+
+theorem capW_le (k : Nat) : capW k < 2 ^ 30 := by
+  unfold capW; split <;> decide
+
 /-- What an intern at kind `k`, with a `w`-word key buffer at `KB`, needs of the layout. -/
 structure SepK (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (w k : Nat) : Prop where
   pow : ∀ tier, tier < 2 → (L.geo k tier).n = 2 ^ (L.geo k tier).b ∧ (L.geo k tier).b ≤ 56
-  cap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ 2 ^ 26
+  cap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ capW k
   dis : ∀ c, inR (L.geo k 0) c → ¬ inR (L.geo k 1) c
   oth : ∀ k' tier c, k' < 19 → tier < 2 → k' ≠ k → inR (L.geo k' tier) c → ¬ inR (L.geo k 0) c ∧ ¬ inR (L.geo k 1) c
   dsc : ∀ k' tier m, k' < 19 → tier < 2 → m < 8 →

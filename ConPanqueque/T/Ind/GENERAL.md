@@ -2584,3 +2584,109 @@ assignments per call.
    check at the call sites in `classRulesOk`/`streamRulesCheckD` (`crc_spec`'s post is `PostU`, so the call site
    can mark, call at the marked image, and reset) would bound it by one rule.
 5. Round 7/8 items: inductives/opaques in the scratch bracket.
+
+## The app table's own band; every table past 80× Init; rule checks give their heap back (round 12, 2026-12-04)
+
+**Goal.** Remove the fixed table capacities that would stop a Mathlib-scale run (~80× Init's export) with no verdict
+(round 11, question (b): the persistent app table fills at ~6.3× Init, then λ 62×, names' key heap 85×, ∀ 97×).
+
+**What changed.**
+
+1. *Per-kind row bound* (`V/ESort.lean`). `SepK.cap` is now `(L.geo k tier).cap ≤ capW k` with
+   `capW k = if k = 13 then 2^29 else 2^26`, `capW_le : capW k < 2^30`. An `app` handle is wide (30 index bits,
+   `eInternApp2_spec` already instantiated `icap = 2^30`, and the twin's `ENodeView.cap (.app _ _) = Idx.wideCap = 2^30`);
+   `2^29` rather than `2^30` because the table code's row arithmetic and `tabAt_empty`/`ScrLay` need `cap < 2^30`. Every
+   narrow intern spec still receives `hS.cap` as `≤ 2^26` (`capW 14` reduces to `2^26` by `whnf`, no proof changed);
+   `internNodeE_app` (`T/Intern.lean`) takes `≤ 2^30` (its caller goes through `capW 13 ≤ 2^30`); `T/Decl/Scratch.lean`'s
+   per-record clear uses `capW_le`.
+2. *The persistent app table's own band* (`Code/Layout.lean`). `layout.geo k tier := if k = 13 ∧ tier = 0 then geoA (bOf
+   tier) else geoAt (T0 + (2k + tier)·TW) (bOf tier)`. `geoA`: `gNA = 2^30` slots, `gCapA = 2^29` rows, `gKcapA = 2^30`
+   key words (two a row), 32 GiB in a `TWA = 2^36` band at `A0 = E0 + 8·ENw`, between the environment heap and the value
+   heap (`H0 = A0 + TWA`), so every address the initial image writes stays below `H0` (`clear_heap` unchanged) and in
+   increasing order. Band 26 of the store array (the old place) is left unused. The scratch tier's app table keeps the
+   narrow geometry (one record's temporaries). Proof support: `geo_app`/`geo_nar` (the two cases), `inR_layout`
+   (membership as a disjunction over the two cases, so `lay_tac` rewrites with it before unfolding and `omega` does the
+   case split), `geoOK_layout`/`bOf_le`/`sepK_layout` by cases.
+3. *Narrow tables and memos raised* (`Code/Layout.lean`): `gB` 26 → 27, `gCap` 2^25 → 2^26, `gKcap` 2^27 → 2^28,
+   `TW` 2^32 → 2^33 (a table spans 5 GiB). The memo regions share `geoAt`, so they get the same capacity.
+4. *Initial image* (`Start/Image.lean`, `InitMem.lean`, `InitSR.lean`, `InitCtx.lean`): `tblL 26 = []`; the app table's
+   top word and mask (`appTblL`) are appended to `envL` (they lie just above the environment heap, so `initL` stays
+   sorted); `clear_app` (decided by kernel), `mem_appTbl`, `emptyMem_app`, `mask_store` by cases, `tab_empty` takes
+   `¬ (k = 13 ∧ tier = 0)` and moves its `EmptyMem` across `geo_nar`, `tab_emptyA` for the app table. The extent is
+   `SZ = H0 + 8·HNw = 950288 MiB` (928 GiB of address space, was 564 GiB): `SZ_mib`.
+5. *C side*: `PNK_LAYOUT_MIB 950288`, `REL_TW 1<<33`, `REL_SLOTS 8<<27` in `pancake/ffi_checker.c`,
+   `scratchpad/cake3/ffi_dbg.c`, `scratchpad/prof2/ffi_prof.c` and the per-region dump `scratchpad/rss35/ffi_rss.c` (which
+   also reads the app table at `A0`). The release scan covers the memo and scratch slot arrays, now 1 GiB each (it
+   checks `mincore` first, so untouched pages cost a page-table walk only); the persistent app band is not scanned.
+6. *Secondary (ii) done: a heap mark/reset around each class rule check* (`T/Ind/RuleCheck.lean`, `crlBody`):
+   `crl_m := Ght; crl_x := classRuleCheck(…); Ght := crl_m`. `crc_spec`'s post is `PostU` (no value), so the check runs
+   at the marked image `Hm` and the rest of `crl_spec` continues at `Hm` (round 11's `specR_markI`/`specR_resetI`, as in
+   `dra_spec`); statement unchanged. `streamRulesCheckD` (`T/Ind/StreamRules2.lean`, `sr2Body`) is not done: the same
+   pattern applies around `stripLams` + `rag` (`sr2Y` is only compared with 0).
+7. *Secondary (i), the input buffer, not done* (documented). Releasing it after the parse needs a release FFI whose oracle
+   may overwrite the buffer cells and a proof that no invariant the fold uses lies in `[j0F, j0F + Lw)`: `RecOK`/records
+   (the frontend leaves the declaration records in the heap; their fields are store handles, but string/`Nat` literal
+   limbs and the pin block `PinX` (`jP`, the top `LwP` words of the same buffer) would have to be shown to have been
+   copied out). The pin text lives inside the buffer, so at least the `LwP` top words must stay or be copied first.
+   Expected effect unchanged (Init −348 MB; ~27 GB at Mathlib scale).
+
+**Capacity table** (Init's use from round 11's dump `rss34/d34.init.txt`; "×" = the multiple of Init's export at which the
+limit is reached):
+
+| limit | Init uses | before (d34) | after (d35) |
+|---|---|---|---|
+| app rows (persistent) | 5.32 M | 2^25: **6.3×** | 2^29: **101×** |
+| app key heap (2 words a row) | 10.6 M words | 2^27: 12.6× | 2^30: 101× |
+| λ rows (k14) | 544 k | 2^25: 62× | 2^26: 123× |
+| names' key heap (k1) | 1.57 M words | 2^27: 86× | 2^28: 171× |
+| ∀ rows (k15) | 347 k | 2^25: 97× | 2^26: 193× |
+| λ key heap | 1.09 M words | 2^27: 123× | 2^28: 247× |
+| names rows (k1) | 172 k | 2^25: 195× | 2^26: 390× |
+| id tables `capF` | 6.14 M ids | 2^30: 175× (round 11) | same |
+| input buffer `Lw` | 348 MB | 64 GiB: 188× (round 11) | same |
+| registry `capD` | 58 k records | 2^24: 290× | same |
+| environment heap `ENw` | 4.2 MB | 2^30 words: 2 000× | same |
+| memo/scratch rows per record | — | 2^25 | 2^26 |
+
+The first wall is now the app table at ~101× Init (a 1.26× margin over a Mathlib export), then λ at 123×; every other
+table clears 160×. Beyond that, the wide handle itself (30 index bits) caps apps at 2^30 − 1 even with a bigger band.
+
+**Capacity demonstration** (`scratchpad/r12/apps.py N`: a left spine of N distinct `app` nodes over `Sort 0` referenced by
+no declaration, plus one tiny definition; every expression line is interned into the persistent store while parsing):
+
+| input | d34 | d35 |
+|---|---|---|
+| apps 34·10^6 (1.54 GB; 34.02 M persistent app rows > 2^25) | **reject** at 33 554 432 rows (table full, no verdict), 99 s / 3.87 GB | **accept**, 72 s / 4.42 GB |
+| apps 70·10^6 (3.20 GB; 70.02 M rows > 2^26) | — | **accept**, 150 s / 9.06 GB |
+
+**Build and fixtures** (d35, `pipe35.sh`, run after the last Lean edit): full build EXIT 0, 0 errors, 0 `sorry`;
+CodeScan 846 required functions, 6 problems (as always); restore/emit/make/dbg 0; 8577 die sites;
+`#print axioms main_pipeline_prelude`: `propext, Classical.choice, Quot.sound` (statement unchanged);
+`cmpdie.py d34 d35`: 612 runs, **0 diffs** (321/329 expected accepts, the 19 explained unexpected accepts). The emitted
+program differs from d34 by the layout constants (descriptors, band addresses, `v_Ght`/`v_Get` starts, heap bounds) and
+the mark/reset pair in `classRulesOk`.
+
+**Results** (`scratchpad/rss35/pair.sh`: d34 = `rss34_checker`, d35 = `rss35_checker`, back to back; wall s / peak RSS
+MB (kB/1000, as round 11); value heap in parentheses where it changed):
+
+| input | d34 | d35 |
+|---|---|---|
+| empty | 0.14 s / 14 | 0.17 s / 13 |
+| fields 32000 | 1.74 s / 156 | 1.74 s / 155 |
+| ctors 2000 | 40.0 s / 1 552 (1 007) | 40.5 s / **1 140** (605) |
+| many 10⁶ | 20.5 s / 550 | 20.3 s / 550 |
+| chain 10⁶ | 21.9 s / 769 | 22.0 s / 769 |
+| spine 10⁶ | 11.1 s / 982 | 11.5 s / 983 |
+| telescope 10⁵ | 1.13 s / 126 | 1.14 s / 125 |
+| Init export | 113.6 s / 995 | 118.3 s / 996 |
+| ctors 4000 (separate pair) | 182.0 s / 6 177 (4 037) | 179.1 s / **4 533** (2 431) |
+
+The larger reservations cost address space only: peak RSS is unchanged on every input except `ctors`, where the rule-check
+reset gives back that record's temporaries. Times are within the machine's noise (Init +4 % in this pass).
+
+**Not done / next steps.**
+1. *Input buffer release or streaming* (above, item 7).
+2. *Mark/reset in `streamRulesCheckD`* (item 6) and around the other per-element loops of one huge record.
+3. *Compact app rows* (72 B → ~24 B a row; at 425 M apps, 30 GB → 10 GB): now the main memory term at Mathlib scale
+   (apps 34·10^6 above: 2.6 GB of the 4.4 GB is the app table).
+4. Round 7/8 items: inductives/opaques in the scratch bracket.

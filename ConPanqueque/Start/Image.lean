@@ -35,13 +35,19 @@ def dZero : BitVec 64 × BitVec 64 := dWL (LStore.empty.derOfView .zero)
 /-- A store table's live mask at the start: band `i` is kind `i / 2`, tier `i % 2`. -/
 def maskOf (i : Nat) : BitVec 64 := w64 (2 ^ bOf (i % 2) - 1)
 
-/-- A store table's words: the top word, the live mask, and for the two bootstrap tables the one row. -/
+/-- A store table's words: the top word, the live mask, and for the two bootstrap tables the one row.  Band 26
+(the persistent `app` table's) is unused: that table lives at `A0` (`appTblL`). -/
 def tblL (i : Nat) : List (BitVec 64 × BitVec 64) :=
   let g := geoAt (T0 + i * TW) gB
   if i = 0 then [(g.C, 1), (g.C + 8, g.KH), (g.C + 16, maskOf i), (g.S, 1), (g.R, g.KH), (g.D, dAnon)]
   else if i = 6 then [(g.C, 1), (g.C + 8, g.KH), (g.C + 16, maskOf i), (g.S, 1), (g.R, g.KH), (g.D, dZero.1),
     (g.D + 8, dZero.2)]
+  else if i = 26 then []
   else [(g.C + 8, g.KH), (g.C + 16, maskOf i)]
+
+/-- The persistent `app` table's words (band index 26): the top word and the live mask. -/
+def appTblL : List (BitVec 64 × BitVec 64) :=
+  let g := geoA gB0; [(g.C + 8, g.KH), (g.C + 16, maskOf 26)]
 
 def storeTblL : List (BitVec 64 × BitVec 64) := (List.range 38).flatMap tblL
 
@@ -61,8 +67,9 @@ def PO1 : Nat := 64
 def EH0 : List (BitVec 64) :=
   (List.range 64).map fun i => if i = 55 then w64 maxNatSizeDefault else if i = 56 then w64 (base + E0 + 8 * 57) else 0
 
+/-- The environment heap's two words, then (above the environment heap) the persistent `app` table's. -/
 def envL : List (BitVec 64 × BitVec 64) :=
-  [(w64 (base + E0 + 8 * 55), w64 maxNatSizeDefault), (w64 (base + E0 + 8 * 56), w64 (base + E0 + 8 * 57))]
+  [(w64 (base + E0 + 8 * 55), w64 maxNatSizeDefault), (w64 (base + E0 + 8 * 56), w64 (base + E0 + 8 * 57))] ++ appTblL
 
 def initL : List (BitVec 64 × BitVec 64) := storeDescL ++ memoDescL ++ storeTblL ++ memoTblL ++ envL
 
