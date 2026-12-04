@@ -21,7 +21,7 @@ theorem tabAt_size {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [Deci
     {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}
     (h : TabAt t L k tier enc dW tb mkI) : tb.size < 2 ^ 30 := by
   obtain ⟨-, hcap, rows, ders, slots, hu, hR⟩ := h
-  have hl := hR.vt.le
+  have hl := hR.le
   have hn := hR.rel.nodes
   have : tb.size = rows.length := by
     show tb.nodes.size = rows.length

@@ -71,15 +71,16 @@ def VRes (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW 
       ∃ rows' ders' slots' hu', VT r.2 enc rows' ders' slots' g hu' ∧ Inv (α := α) (homeV enc g.b) rows' slots' g.n ∧
         TblRel (tierInt tb x d mkI).1 rows' mkI ∧ (tierInt tb x d mkI).1.der.toList.map dW = ders' ∧
         r.2.code = t.code ∧ r.2.globals = t.globals ∧ r.2.memaddrs = t.memaddrs ∧ r.2.topAddr = t.topAddr ∧
-        ∀ c, ¬ inR g c → r.2.memory c = t.memory c)
+        (∀ c, ¬ inR g c → r.2.memory c = t.memory c) ∧
+        (g.C.toNat + 24 ≤ g.S.toNat → r.2.memory (g.C + 16) = t.memory (g.C + 16)))
 
 theorem vres_locals {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
     {hwd : ι → BitVec 64} {mkI : Nat → ι} {tb : Tbl α ι δ} {g : VGeo} {x : α} {d : δ}
     {r1 : Option (PanSemResultExact 64)} {st : PanSemStateFiniteExact 64 σ} (L : HolFiniteMapExact MlS (ValueHOL 64))
     (h : VRes t enc dW hwd mkI tb g x d (r1, st)) : VRes t enc dW hwd mkI tb g x d (r1, { st with locals := L }) := by
-  rcases h with h | ⟨hr, rows', ders', slots', hu', hT, hi, hrel, hd, c1, c2, c3, c4, c5⟩
+  rcases h with h | ⟨hr, rows', ders', slots', hu', hT, hi, hrel, hd, c1, c2, c3, c4, c5, c6⟩
   · exact Or.inl h
-  · exact Or.inr ⟨hr, rows', ders', slots', hu', vt_of_eq hT rfl rfl, hi, hrel, hd, c1, c2, c3, c4, c5⟩
+  · exact Or.inr ⟨hr, rows', ders', slots', hu', vt_of_eq hT rfl rfl, hi, hrel, hd, c1, c2, c3, c4, c5, c6⟩
 
 end
 
@@ -259,7 +260,8 @@ theorem internV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     unfold VRes; rw [htA]
     exact Or.inr ⟨rfl, rows, ders, slots, hu, vt_of_eq hT hmu hdu, hinv, hrel, hder,
       hcu, hgu, hdu, htu,
-      fun c _ => by rw [show (emptyLocalsHOLFinite u).memory = u.memory from rfl, hmu]⟩
+      fun c _ => by rw [show (emptyLocalsHOLFinite u).memory = u.memory from rfl, hmu],
+      fun _ => by rw [show (emptyLocalsHOLFinite u).memory = u.memory from rfl, hmu]⟩
   | none =>
     rw [hto] at hres6
     simp only [Option.map_none, Option.getD_none] at hres6
@@ -308,11 +310,11 @@ theorem internV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
         (fun y hy => by
           have : y ≠ lI := fun e => by subst e; revert hy; decide
           obtain ⟨z, hz⟩ := hB6.cw y hy; exact ⟨z, by lk [w0]; exact hz⟩)
-      with hs | ⟨hn7, hlt, hVT, hd7, hc7, hg7, ht7, hm7, hl7⟩
+      with hs | ⟨hn7, hlt, hVT, hd7, hc7, hg7, ht7, hm7, hl7, hC7⟩
     · exact Or.inl (seq_stop _ _ _ hs)
-    generalize hiw : evaluateHOLFiniteState w0 insBody = ist at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7
+    generalize hiw : evaluateHOLFiniteState w0 insBody = ist at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7
     obtain ⟨i1, w⟩ := ist
-    simp only at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7; subst hn7
+    simp only at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7; subst hn7
     rw [seq_normal _ hiw]
     have wI : w.locals.lookup lI = some (.val (.word (BitVec.ofNat 64 rows.length))) := by
       rw [hl7 _ (by simp) (by decide)]; lk [w0]
@@ -335,7 +337,8 @@ theorem internV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     unfold VRes; rw [htA]
     refine Or.inr ⟨rfl, rows ++ [x], ders ++ [((dW d).1, (dW d).2)], slots.set j (rows.length + 1), hu + (enc x).length,
       vt_of_eq hVT rfl rfl, ?_, push_rel tb rows mkI hrel x d hxr, by simp [Tbl.push, ← hder], hc7.trans hcu,
-      hg7.trans hgu, hd7.trans hdu, ht7.trans htu, fun c hc => by rw [show (emptyLocalsHOLFinite w).memory = w.memory from rfl, hm7 c hc]; exact congrFun hmu c⟩
+      hg7.trans hgu, hd7.trans hdu, ht7.trans htu, fun c hc => by rw [show (emptyLocalsHOLFinite w).memory = w.memory from rfl, hm7 c hc]; exact congrFun hmu c,
+      fun h24 => by rw [show (emptyLocalsHOLFinite w).memory = w.memory from rfl, hC7 h24]; exact congrFun hmu _⟩
     rw [← hjj, hjd]; exact insert_inv (homeV enc g.b) rows slots g.n hinv x hxr d' hd'
 
 end

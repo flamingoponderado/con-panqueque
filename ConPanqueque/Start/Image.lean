@@ -26,23 +26,27 @@ def storeDescL : List (BitVec 64 × BitVec 64) :=
 
 /-- The memo descriptors, at `mG (rOf i)`. -/
 def memoDescL : List (BitVec 64 × BitVec 64) :=
-  (List.range 37).flatMap fun i => descL (w64 (base + 65536 + 64 * i)) (geoAt (M0 + i * TW)) 1
+  (List.range 37).flatMap fun i => descL (w64 (base + 65536 + 64 * i)) (geoAt (M0 + i * TW) gB) 1
 
 /-- The anonymous name's and level zero's derived words. -/
 def dAnon : BitVec 64 := (NStore.empty.derOfView .anonymous).toBitVec
 def dZero : BitVec 64 × BitVec 64 := dWL (LStore.empty.derOfView .zero)
 
-/-- A store table's words: the top word, and for the two bootstrap tables the one row. -/
+/-- A store table's live mask at the start: band `i` is kind `i / 2`, tier `i % 2`. -/
+def maskOf (i : Nat) : BitVec 64 := w64 (2 ^ bOf (i % 2) - 1)
+
+/-- A store table's words: the top word, the live mask, and for the two bootstrap tables the one row. -/
 def tblL (i : Nat) : List (BitVec 64 × BitVec 64) :=
-  let g := geoAt (T0 + i * TW)
-  if i = 0 then [(g.C, 1), (g.C + 8, g.KH), (g.S, 1), (g.R, g.KH), (g.D, dAnon)]
-  else if i = 6 then [(g.C, 1), (g.C + 8, g.KH), (g.S, 1), (g.R, g.KH), (g.D, dZero.1), (g.D + 8, dZero.2)]
-  else [(g.C + 8, g.KH)]
+  let g := geoAt (T0 + i * TW) gB
+  if i = 0 then [(g.C, 1), (g.C + 8, g.KH), (g.C + 16, maskOf i), (g.S, 1), (g.R, g.KH), (g.D, dAnon)]
+  else if i = 6 then [(g.C, 1), (g.C + 8, g.KH), (g.C + 16, maskOf i), (g.S, 1), (g.R, g.KH), (g.D, dZero.1),
+    (g.D + 8, dZero.2)]
+  else [(g.C + 8, g.KH), (g.C + 16, maskOf i)]
 
 def storeTblL : List (BitVec 64 × BitVec 64) := (List.range 38).flatMap tblL
 
 def memoTblL : List (BitVec 64 × BitVec 64) :=
-  (List.range 37).map fun i => let g := geoAt (M0 + i * TW); (g.C + 8, g.KH)
+  (List.range 37).map fun i => let g := geoAt (M0 + i * TW) gB; (g.C + 8, g.KH)
 
 /-- The placeholder pin block's index in the environment heap, and the code's (real) one. -/
 def PO0 : Nat := 0

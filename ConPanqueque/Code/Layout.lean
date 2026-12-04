@@ -38,18 +38,30 @@ def ENw : Nat := 2 ^ 30
 def H0 : Nat := E0 + 8 * ENw
 def HNw : Nat := 2 ^ 35
 
-/-- A table's geometry in the band starting at offset `o`: header, `gN` slots, `gCap` rows, the
-derived words, a `gKcap`-word key heap. -/
-def geoAt (o : Nat) : VGeo where
+/-- The initial live size of a persistent store table: `2^gB0` slots (it doubles as rows arrive,
+`V/Grow.lean`, up to `gN`). -/
+def gB0 : Nat := 10
+
+/-- A table's geometry in the band starting at offset `o`: header (count, key-heap top, live mask),
+`gN` slots of which the first `2^b0` are live at the start, `gCap` rows, the derived words, a
+`gKcap`-word key heap. -/
+def geoAt (o b0 : Nat) : VGeo where
   n := gN
   b := gB
+  b0 := b0
   cap := gCap
   kcap := gKcap
   C := BitVec.ofNat 64 (base + o)
-  S := BitVec.ofNat 64 (base + o + 16)
-  R := BitVec.ofNat 64 (base + o + 16 + 8 * gN)
-  D := BitVec.ofNat 64 (base + o + 16 + 8 * gN + 16 * gCap)
-  KH := BitVec.ofNat 64 (base + o + 16 + 8 * gN + 32 * gCap)
+  S := BitVec.ofNat 64 (base + o + 24)
+  R := BitVec.ofNat 64 (base + o + 24 + 8 * gN)
+  D := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 16 * gCap)
+  KH := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 32 * gCap)
+
+/-- A store tier's initial live size: the persistent tier grows from `2^gB0` slots; the scratch tier (cleared
+in place per record with the static mask) stays at the full `gN`. -/
+def bOf : Nat → Nat
+  | 0 => gB0
+  | _ => gB
 
 def mIdx : MemoK → Nat
   | .inst1 => 0 | .instL => 1 | .lift => 2 | .abs1 => 3 | .inst1L => 4 | .instLP => 5
@@ -124,7 +136,7 @@ def tagW : Nat → BitVec 64
 
 def layout : Layout where
   DIR := BitVec.ofNat 64 base
-  geo k tier := geoAt (T0 + (2 * k + tier) * TW)
+  geo k tier := geoAt (T0 + (2 * k + tier) * TW) (bOf tier)
   base k tier := (UInt32.ofNat tier).toUInt64.toBitVec * 2147483648 + tagW k
 
 /-- The concrete context: the layout above, the rest as given. -/
@@ -139,7 +151,7 @@ def ctxOf (code : HolFiniteMapExact MlS (List (MlS × ShapeHOL) × ProgHOL 64 ×
   KB := BitVec.ofNat 64 (base + 8192)
   code := code
   mG r := BitVec.ofNat 64 (base + 65536 + 64 * (rIdx r % 37))
-  mg r := geoAt (M0 + (rIdx r % 37) * TW)
+  mg r := geoAt (M0 + (rIdx r % 37) * TW) gB
   HB := BitVec.ofNat 64 (base + H0)
   HN := HNw
   H := H
@@ -162,8 +174,8 @@ theorem addr_add (x y : Nat) : BitVec.ofNat 64 x + BitVec.ofNat 64 y = BitVec.of
   ConPanqueque.Scan.ofNat_add64 x y
 
 /-- Membership in a band's table, as arithmetic on offsets. -/
-theorem inR_geoAt (o a : Nat) (ho : o + TW ≤ 2 ^ 40) (ha : a < 2 ^ 64) :
-    ConPanqueque.V.inR (geoAt o) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 16 + 8 * gN + 32 * gCap + 8 * gKcap := by
+theorem inR_geoAt (o b0 a : Nat) (ho : o + TW ≤ 2 ^ 40) (ha : a < 2 ^ 64) :
+    ConPanqueque.V.inR (geoAt o b0) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 24 + 8 * gN + 32 * gCap + 8 * gKcap := by
   unfold ConPanqueque.V.inR geoAt
   simp only
   rw [toNat_addr _ (by simp only [base, TW, gN, gB, gCap] at *; omega), toNat_addr _ ha,
@@ -178,6 +190,15 @@ macro "lay_tac" : tactic => `(tactic| (
     intros
     try simp (disch := omega) only [toNat_addr] at *
     omega))
+
+/-- Every store table's geometry is a growable one (`V/Grow.lean`'s `GeoOK`). -/
+theorem geoOK_layout (k tier : Nat) (hk : k < 19) (ht : tier < 2) : ConPanqueque.V.GeoOK (layout.geo k tier) := by
+  refine ⟨rfl, (by show gB ≤ 56; decide), (by show 2 * gCap ≤ gN; decide), ?_, ?_⟩ <;>
+  · simp only [layout, geoAt, gN, gB, gCap, base, T0, TW]
+    simp (disch := omega) only [toNat_addr]; omega
+
+theorem bOf_le (k tier : Nat) : (layout.geo k tier).b0 ≤ (layout.geo k tier).b := by
+  simp only [layout, geoAt]; cases tier <;> simp [bOf, gB0, gB]
 
 theorem sepK_layout (w k : Nat) (hw : w ≤ 4) (hk : k < 19) :
     SepK layout (BitVec.ofNat 64 (base + 4096)) (BitVec.ofNat 64 (base + 4104)) (BitVec.ofNat 64 (base + 4112))
@@ -304,6 +325,7 @@ theorem frontOK_ctxOf (code H saved St fe EH envM tblM pins PO) :
 theorem scrLay_ctxOf (code H saved St fe EH envM tblM pins PO) :
     ConPanqueque.T.Decl.ScrLay (ctxOf code H saved St fe EH envM tblM pins PO) where
   sep := fun k hk => sepK_layout 0 k (by omega) hk
+  full := fun k _ => rfl
   fld := by
     intro F k tier m hF hk ht hm
     rcases hF with rfl | rfl | rfl | rfl <;> lay_tac

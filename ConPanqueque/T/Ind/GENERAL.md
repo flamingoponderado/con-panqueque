@@ -2249,3 +2249,94 @@ proofs look like now:
 **Remaining items.** (1) Growable slot arrays (above). (2) The stride-2 option (above), ideally together with
 (1). (3) Inductive records and opaques in the scratch bracket (round 7's items 2 and 3). (4) App-table capacity
 and row size for Mathlib (round 6, step 3).
+
+## Growable store slot arrays (round 9, 2026-12-04)
+
+**What changed.** Every *persistent* store table (tier 0, the 19 kinds) now starts with a live slot range of
+`2^gB0 = 1024` slots inside its band of `gN = 2^26` and doubles it when it is at least half full, so its slot
+array costs ~16–32 B per row instead of a 4 KiB page per row (up to 512 MiB). The scratch tier and the memos
+are unchanged (live size = band, `b0 = b`); that is the next step (below).
+
+* *Geometry* (`V/Ins.lean`, `Code/Layout.lean`): `VGeo` gains `b0`, the smallest live size; `geoAt o b0` puts
+  the slots at `C + 24` (the band header is count, key-heap top and the **live mask** at `C + 16`);
+  `layout.geo k tier := geoAt … (bOf tier)` with `bOf 0 = gB0 = 10`, `bOf _ = gB`. `VGeo.live g b'` (`V/Grow.lean`)
+  is `g` with `n := 2^b'`, `b := b'`; every existing table lemma (`internV_spec`, `probeV_spec`, row clear, …) is
+  generic in the geometry and is applied at `g.live b'` unchanged.
+* *Representation* (`V/Two.lean`): `TierRepV` (signature unchanged, so `TabAt` and its ~34 user files are
+  untouched) is now `live : ∃ b', LiveT …` (`b0 ≤ b' ≤ b`, `VT`/`Inv` at `g.live b'`, the mask word
+  `2^b' − 1` at `C + 16`), `geo : GeoOK g` (`n = 2^b`, `b ≤ 56`, `2·cap ≤ n`, `C + 24 ≤ S`, `S + 8n ≤ R`),
+  `sroom` (the whole band's slot addresses), `rel`, `der`. The mask lives in the table's own region, so the
+  existing frames (`tierRepV_frame`: memory in `inR g`) carry it; `TierRepV.le`/`TierRepV.vtL` replace the old
+  `.vt` projections (`RowRead`, `DerRead`, `NodeCount`, `T/Intern`).
+* *Code*: stores load their geometry with `withGeoS` (as `withGeoV`, but `cm := load(C + 16)`), and intern with
+  `internVG = growChk; internV`. `growChk`: if `count < cap` and `cm < 2·count + 1` (at least half full) run
+  `growV`: `cm := 2cm + 1`, store it at `C + 16`, zero slots `[0, 2^(b'+1))`, then re-insert rows
+  `0 … count − 1` (hash the row's key with `hashLoop`, walk from the home to the first zero slot, store
+  `i + 1`). `2·cap ≤ n` makes the doubled size fit the band. Memos keep `withGeoV`/`internV` (descriptor
+  word 2, static).
+* *Proofs* (`V/Grow.lean`, all proved): `walkLoop_spec` (the walk ends at `firstEmpty`, via `d' % n`),
+  `zeroLoop_spec`, `reinsBody_spec`/`reinsLoop_spec` (invariant `GI`: the first `i` rows re-inserted satisfy
+  `ConsModel.Inv` at the new home function; each step is `insert_inv` with `firstEmpty_of` and
+  `not_mem_take`), `vt_relive` (a table read at another live size), `growV_spec`, `growChk_spec`,
+  `internVG_spec` (result `VResG`: `internV`'s result at some live size). `VRes`/`IP` gained one conjunct
+  (`C + 24 ≤ S → memory (C + 16)` unchanged) so the mask survives `internV`; memo users ignore it.
+* *Scratch tier* (`T/Decl/Scratch.lean`): `ScrLay` gains `full` (`(geo k 1).b0 = (geo k 1).b`, `rfl` at the
+  concrete layout), `EmptyVT`/`ClearIn` carry `MaskFull` (the full mask at `C + 16`), so the per-record clears
+  still use the static mask.
+* *Initial memory* (`Start/Image`, `InitMem`, `Empty`, `InitSR`): the image writes each store table's mask
+  (`maskOf i = 2^bOf(i % 2) − 1`); `EmptyMem.congr`/`OneMem.congr` move the empty/one-row facts to the live
+  geometry; `tabAt_empty`/`tabAt_one` build the new `TierRepV` (`geoOK_layout`, `bOf_le`, `mask_store`).
+* *The hash finish* (`V/Key.lean`): with dense tables the round-8 finish (`h + M·(h >>> 26)`, consecutive
+  keys of a class on consecutive homes) made every table one long run: measured on the first d32 build
+  (`rss32/pre.*`), fields 32000 2.5 → 103 s, ctors 2000 35 → 253 s, spine 10⁶ 16 → 70 s. A full multiplicative
+  mix fixed the time but scattered the (still sparse, `2^26`-slot) memos over a page per entry (envM on
+  many 10⁶: 8 → 512 MB; Init 7.7 GB). Adopted, measured by hand-patched binaries first (`scratchpad/h9`):
+  `finW h = ((h & 255) << 1) ^ (mix(h >>> 8) << 9)`, `mix m = M·m ^ (M·m >>> 32)` — 256 consecutive keys share
+  one 512-slot block (a page) on every other slot, blocks placed by a mix of all higher bits (tier, tag
+  included). `eval_fin` is the only proof that changed.
+* *C side*: `ffirelease` scans slot arrays from offset 24 (comment and constant; functionally the same pages),
+  in `pancake/ffi_checker.c`, `cake3/ffi_dbg.c`, `prof2/ffi_prof.c`. `rss32/ffi_rss.c` = the checker's C side
+  plus the per-region dump at the new offsets, printing each table's live size.
+
+**Build and fixtures** (d32, `pipe32.sh`, run after the last Lean edit): full build EXIT 0, 0 errors,
+0 `sorry`; CodeScan 846 required functions, 6 problems (as always); restore/emit/make/dbg 0; 8577 die sites;
+`#print axioms main_pipeline_prelude`: `propext, Classical.choice, Quot.sound` (statement unchanged).
+`cmpdie.py d31 d32`: 612 runs, **3 diffs, all expected-accept fixtures that timed out (60 s) before and now
+accept**: `eager_open_nat_control` 10.7 s, `natmul_deep_major` 14.5 s, `strict_succ_counter` 7.6 s (d31: >200 s
+each) — 321/329 expected accepts (318 before), the 19 explained unexpected accepts unchanged, no other change.
+The first d32 build (before the hash change, `lit/d32pre`) had 0 diffs.
+
+**Results** (`rss32/pair.sh`: d31 = `rss31_checker`, d32 = `rss32_checker`, back to back, load ≈ 15 on 32
+cores, so times are ±20 %; memory is the metric):
+
+| input | d31 | d32 |
+|---|---|---|
+| empty | 0.21 s / 94 MB | 0.15 s / **17 MB** |
+| fields 32000 | 2.5 s / 1 093 MB | 4.0 s / **664 MB** |
+| ctors 2000 | 37.4 s / 5 474 MB | 68.5 s / **4 456 MB** |
+| many 10⁶ | 18.4 s / 1 142 MB | 20.7 s / **792 MB** |
+| chain 10⁶ | 25.9 s / 2 428 MB | 27.6 s / **1 684 MB** |
+| spine 10⁶ | 13.4 s / 1 906 MB | 21.9 s / **1 528 MB** |
+| telescope 10⁵ | 2.7 s / 987 MB | 2.9 s / **649 MB** |
+| Init export | 223 s / 6 090 MB | 244 s / **4 084 MB** |
+
+con-ron for reference (round 6): Init 94 s / 873 MB, many 10⁶ 11.3 s / 1 205 MB, chain 10⁶ 10.5 s / 1 020 MB.
+Per region at exit (MB, Init d31 → d32): persistent store slots **2 102 → 160**, persistent rows/derived/keys
+312 → 312, scratch store slots 1 087 → 919, memos/caches 1 085 → 941, value heap 898. many 10⁶: persistent
+slots 382 → 17; chain 10⁶: 795 → 33; spine 10⁶: 462 → 48.
+
+**Not done / next steps.**
+1. *Growable memos and scratch tables* (Init: ~1.9 GB of slot pages left, a record's peak each). Same
+   representation for `MemoAtG` (13 files) and the scratch tier (`ScrLay.full` dropped); the memo insert path
+   switches to `withGeoS`/`internVG`; the row clear (`rowBody`/`findSlot`), the row undo (`rowUndo`,
+   `undoCode`) and `clearCode` read the mask from `C + 16` (`maskE g := load (C + 16)`; `rowClear g` then
+   equals `rowClear (g.live b')` by `rfl`, so `rowClear_spec` applies at the live geometry). Optionally
+   `clearCode` stores the minimal mask back. Once memos are dense the block/stride finish can become a plain
+   mix (better for the store tables' time). The initial image writes the memo masks too.
+2. *Time*: d32 is 1.1–1.8× slower than d31 on the synthetic shapes (fields, ctors, spine) and ~9 % on Init.
+   Candidates: the in-block run structure of the finish on dense tables (a plain mix after (1)), the re-insert
+   cost (2× rows hashed; negligible in the counts so far but not profiled), memo probes with the new finish.
+   Not profiled this round.
+3. Round 7/8 items: inductives/opaques in the scratch bracket; app-table capacity and row size for Mathlib.
+4. `V/Key.lean`'s module comment above `hM` still describes the round-8 finish (the `finW` docstring is
+   current).

@@ -207,14 +207,21 @@ def hM : BitVec 64 := 0x9e3779b97f4a7c15#64
 
 /-- The fold part of the hash. -/
 def hashF (xs : List (BitVec 64)) : BitVec 64 := xs.foldl (fun h w => h * hM + w) 0
-/-- The finish: the bits above the slot width folded into it. -/
-def finW (h : BitVec 64) : BitVec 64 := h + hM * (h >>> (26 : Nat))
+/-- The finish (round 9): the low 8 bits, doubled, select an even slot inside a block of 512; the bits above
+them pick the block by a multiplicative mix (the product's high half folded onto its low half). Every bit of
+the key reaches the slot bits; 256 consecutive keys share one block (a page of a sparse table) on every other
+slot, so a dense (growable) table gets no long run of occupied homes and a miss stops within a few steps. -/
+def finW (h : BitVec 64) : BitVec 64 :=
+  ((h &&& 255) <<< (1 : Nat)) ^^^
+    (((hM * (h >>> (8 : Nat))) ^^^ ((hM * (h >>> (8 : Nat))) >>> (32 : Nat))) <<< (9 : Nat))
 def hashW (xs : List (BitVec 64)) : BitVec 64 := finW (hashF xs)
 
 @[simp] theorem hashW_nil : hashW [] = 0 := by decide
 
 /-- The Pancake expression of `finW`. -/
-def finE (e : ExpHOL 64) : ExpHOL 64 := .op .add [e, .panop .mul [.const hM, .shift .lsr e (.const 26)]]
+def finE (e : ExpHOL 64) : ExpHOL 64 :=
+  .op .xor [.shift .lsl (.op .and [e, .const 255]) (.const 1), .shift .lsl (.op .xor [.panop .mul [.const hM,
+    .shift .lsr e (.const 8)], .shift .lsr (.panop .mul [.const hM, .shift .lsr e (.const 8)]) (.const 32)]) (.const 9)]
 
 theorem eval_muladd {σ : Type} (s : PanSemStateFiniteExact 64 σ) (x : MlS) (e : ExpHOL 64) (w c y : BitVec 64)
     (h : s.locals.lookup x = some (.val (.word w)))
@@ -230,6 +237,9 @@ theorem eval_fin {σ : Type} (s : PanSemStateFiniteExact 64 σ) (x : MlS) (w : B
       (finE (vv x)) = some (.val (.word (finW w))) := by
   simp [finE, finW, evalListHOLExact, evalHOLExact, vv, h, panOpHOL, wordOpHOL, wordOp, valueIsWord,
     valueWord, wordShiftHOL]
+  show (w &&& (255#64 &&& 18446744073709551615#64)) <<< 1 = _
+  rw [show (18446744073709551615#64) = BitVec.allOnes 64 from by decide, BitVec.and_allOnes]
+  rfl
 
 def hashBody : ProgHOL 64 :=
   .ite (.cmp .equal (vv lWn) (.const 0))

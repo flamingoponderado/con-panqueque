@@ -120,7 +120,7 @@ theorem foldCall_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.Runtime
     · simp only [sev, vv, Env.get_cons, ite_eq_left, hcnt] <;> rfl
   · subst ht
     exact checkDeclsPure_spec .verified pins ra rs rb (by omega) C' s (ctxOK_St hok _) (foldCodes_St hc s.store)
-      (by ctx_tr hfr) ⟨hsl.sep, hsl.fld, hsl.flm⟩ hA hs hpl hfe hu.pins rfl hb hrec' rfl ⟨hu.twf⟩ hpo hpp pinsP hpins
+      (by ctx_tr hfr) ⟨hsl.sep, hsl.fld, hsl.flm, hsl.full⟩ hA hs hpl hfe hu.pins rfl hb hrec' rfl ⟨hu.twf⟩ hpo hpp pinsP hpins
       (fun j hj => by
         obtain ⟨hx, hf⟩ := hdd0 _ (List.mem_map_of_mem (f := Prod.snd) (List.getElem_mem hj))
         refine ⟨hx, ConPanqueque.Bridge.isChecked_of_front hpo ?_⟩

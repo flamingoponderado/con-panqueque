@@ -250,9 +250,9 @@ theorem vres_restore {α : Type} [BEq α] [LawfulBEq α] [Hashable α] [Decidabl
     (r : Option (PanSemResultExact 64) × PState σ)
     (h : VRes (setVarHOLFinite y (.val (.word v)) s) enc dW hwd mkI tb g x d r) :
     VRes s enc dW hwd mkI tb g x d (r.1, { r.2 with locals := HolFiniteMapExact.resVarEq r.2.locals (y, s.locals.lookup y) }) := by
-  rcases h with h | ⟨hr, rows', ders', slots', hu', hT, hi, hrel, hd, c1, c2, c3, c4, c5⟩
+  rcases h with h | ⟨hr, rows', ders', slots', hu', hT, hi, hrel, hd, c1, c2, c3, c4, c5, c6⟩
   · exact Or.inl h
-  · exact Or.inr ⟨hr, rows', ders', slots', hu', vt_of_eq hT rfl rfl, hi, hrel, hd, c1, c2, c3, c4, c5⟩
+  · exact Or.inr ⟨hr, rows', ders', slots', hu', vt_of_eq hT rfl rfl, hi, hrel, hd, c1, c2, c3, c4, c5, c6⟩
 
 theorem memoIns_spec (t : PState σ) (hinj : ∀ x y, enc x = enc y → x = y) (tb : Tbl K Nat V) (rows : List K)
     (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo) (G KB : BitVec 64)
@@ -372,7 +372,7 @@ theorem memoSet_spec (G KB : BitVec 64) (g : VGeo) (hinj : ∀ x y, enc x = enc 
       subst hw hx
       rcases memoIns_spec (callEntryStateHOLFinite t1 callee) hinj tb rows ders slots hu g G KB k v hkl hn hb hcap
           (vt_frame hT (fun _ _ => rfl) rfl) hinv hr hder (fun j hj => hK j hj) hKout hdesc hgk h1 h2 h3 with
-        hs | ⟨hr', rows', ders', slots', hu', hT', hi', hrel', hd', c1, c2, c3, _, c5⟩
+        hs | ⟨hr', rows', ders', slots', hu', hT', hi', hrel', hd', c1, c2, c3, _, c5, -⟩
       · exact Or.inl hs
       · exact Or.inr ⟨_, hr', (), s, rfl, rfl, rfl, c3, c2, c1, c5, rows', ders', slots', hu', hT', hi', hrel', hd'⟩)
     (fun w hw _ x s' st ⟨hs, hx, d1, g1, c1, m1, rows', ders', slots', hu', hT', hi', hrel', hd'⟩ => by

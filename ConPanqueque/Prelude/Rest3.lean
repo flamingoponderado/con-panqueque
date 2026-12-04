@@ -468,7 +468,7 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     unfold pinsOf; rw [hdrop3, decSetsI_decode s3.store _ hA3 (denoteDecls_isSome hden3) ps hps]; rfl
   have hfsF7 := frontSt_prefix (C := C) H8 hfsF hp7
   have hFC := foldCall_spec (σ := σ) (pinsOf s3.store st2 st3) ra (ctxH C H7) (ctxOK_ctxH hok) (foldCodes_ctxH hc H7)
-    (frontOK_ctxH hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩ hsC hplC hfeC s3 hA3
+    (frontOK_ctxH hf) ⟨hsl.sep, hsl.fld, hsl.flm, hsl.full⟩ hsC hplC hfeC s3 hA3
     ((kPS, wPS) :: Γ7) D hDC stF hfsF7 hd hlen (by rw [get_cons_ne _ _ _ _ (by decide)]; exact hRB7) hpo3 hpp3 pinsP
     hpinsD hbi (vv kPS) wPS (fun v => by simp +decide [sev, vv, T.Env.get_cons]) (Or.inr (by rw [hpinsEq]; exact hrep))
   rw [hp3]

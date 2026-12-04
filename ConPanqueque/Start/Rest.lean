@@ -100,7 +100,7 @@ theorem rest_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
   have g3 : ∀ y, y ≠ kBA → y ≠ kBN → Γ3.get y = Γ.get y := fun y h1 h2 => by
     simp only [Γ3, Γ2, Env.get_cons, ite_eq_right h1, ite_eq_right h2]
   rcases front_verdict (hbi := hbi) (F := j0 + Lw) (rb := rb) (capD := capD) (jN := jN) (cap := cap) (bufJ := j0 + 1) (b := b)
-      pins pinsP ra C1 (ctxOK_ctxH hokp) (frontOK_ctxH (frontOK_H hf Hb)) ⟨hsl.sep, hsl.fld, hsl.flm⟩ (frontCodes_ctxH (frontCodes_ctxH fc)) (foldCodes_ctxH (foldCodes_ctxH hc Hb) H') hs hpl hfe hcF
+      pins pinsP ra C1 (ctxOK_ctxH hokp) (frontOK_ctxH (frontOK_H hf Hb)) ⟨hsl.sep, hsl.fld, hsl.flm, hsl.full⟩ (frontCodes_ctxH (frontCodes_ctxH fc)) (foldCodes_ctxH (foldCodes_ctxH hc Hb) H') hs hpl hfe hcF
       s hst hoff hpo hpp hpins hA Γ3 [] D (fun x hx => hD x (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
         rcases hx with rfl | rfl | rfl | rfl <;> simp))

@@ -50,23 +50,23 @@ theorem tI_dom {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (a : BitVec 6
 
 /-- A store table's slots past slot 0 are not written. -/
 theorem clear_slots : ∀ i, i < 38 → ∀ p ∈ initL,
-    ¬ (base + T0 + i * TW + 24 ≤ p.1.toNat ∧ p.1.toNat < base + T0 + i * TW + 16 + 8 * gN) := by
+    ¬ (base + T0 + i * TW + 32 ≤ p.1.toNat ∧ p.1.toNat < base + T0 + i * TW + 24 + 8 * gN) := by
   decide +kernel
 
 /-- An empty store table's count word and slot 0 are not written. -/
 theorem clear_head : ∀ i, i < 38 → i ≠ 0 → i ≠ 6 → ∀ p ∈ initL,
-    p.1.toNat ≠ base + T0 + i * TW ∧ p.1.toNat ≠ base + T0 + i * TW + 16 := by
+    p.1.toNat ≠ base + T0 + i * TW ∧ p.1.toNat ≠ base + T0 + i * TW + 24 := by
   decide +kernel
 
 /-- The bootstrap rows' length words (and the anonymous name's second derived word) are not written. -/
 theorem clear_row : ∀ p ∈ initL,
-    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * gN + 8 ∧ p.1.toNat ≠ base + T0 + 6 * TW + 16 + 8 * gN + 8 ∧
-    p.1.toNat ≠ base + T0 + 0 * TW + 16 + 8 * gN + 16 * gCap + 8 := by
+    p.1.toNat ≠ base + T0 + 0 * TW + 24 + 8 * gN + 8 ∧ p.1.toNat ≠ base + T0 + 6 * TW + 24 + 8 * gN + 8 ∧
+    p.1.toNat ≠ base + T0 + 0 * TW + 24 + 8 * gN + 16 * gCap + 8 := by
   decide +kernel
 
 /-- A memo table's count word and slots are not written. -/
 theorem clear_memo : ∀ i, i < 37 → ∀ p ∈ initL, p.1.toNat ≠ base + M0 + i * TW ∧
-    ¬ (base + M0 + i * TW + 16 ≤ p.1.toNat ∧ p.1.toNat < base + M0 + i * TW + 16 + 8 * gN) := by
+    ¬ (base + M0 + i * TW + 24 ≤ p.1.toNat ∧ p.1.toNat < base + M0 + i * TW + 24 + 8 * gN) := by
   decide +kernel
 
 /-! ## Address arithmetic -/
@@ -102,13 +102,13 @@ theorem descV_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier 
   exact ⟨by simpa [w64] using h.1, by simpa [w64] using h.2⟩
 
 theorem mem_memoDesc (i m : Nat) (hi : i < 37) (hm8 : m < 8) :
-    (w64 (base + 65536 + 64 * i) + w64 (8 * m), (descV (geoAt (M0 + i * TW)) 1).getD m 0) ∈ initL := by
+    (w64 (base + 65536 + 64 * i) + w64 (8 * m), (descV (geoAt (M0 + i * TW) gB) 1).getD m 0) ∈ initL := by
   unfold initL
   refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ?_)))
   exact List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨m, List.mem_range.mpr hm8, rfl⟩⟩
 
 theorem descV_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) :
-    DescV (tI t) (w64 (base + 65536 + 64 * i)) (geoAt (M0 + i * TW)) 1 := by
+    DescV (tI t) (w64 (base + 65536 + 64 * i)) (geoAt (M0 + i * TW) gB) 1 := by
   intro m hm8
   have h := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac) (mem_memoDesc i m hi hm8)
   rw [descV_getD _ _ m hm8] at h
@@ -122,13 +122,13 @@ theorem mem_storeTbl (i : Nat) (hi : i < 38) (p : BitVec 64 × BitVec 64) (hp : 
     (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, hp⟩)))
 
 theorem mem_memoTbl (i : Nat) (hi : i < 37) :
-    ((geoAt (M0 + i * TW)).C + 8, (geoAt (M0 + i * TW)).KH) ∈ initL := by
+    ((geoAt (M0 + i * TW) gB).C + 8, (geoAt (M0 + i * TW) gB).KH) ∈ initL := by
   unfold initL
   exact List.mem_append_left _ (List.mem_append_right _
     (List.mem_map.mpr ⟨i, List.mem_range.mpr hi, rfl⟩))
 
 theorem emptyMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 38) (h0 : i ≠ 0)
-    (h6 : i ≠ 6) : EmptyMem (tI t) (geoAt (T0 + i * TW)) where
+    (h6 : i ≠ 6) : EmptyMem (tI t) (geoAt (T0 + i * TW) gB) where
   slot j hj := by
     simp only [geoAt, gN, gB, gCap, gKcap] at hj
     refine tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => ?_)
@@ -160,7 +160,7 @@ theorem emptyMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : 
 
 theorem oneMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i = 0 ∨ i = 6)
     (d : BitVec 64 × BitVec 64) (hd : d = if i = 0 then (dAnon, 0) else dZero) :
-    OneMem (tI t) (geoAt (T0 + i * TW)) d where
+    OneMem (tI t) (geoAt (T0 + i * TW) gB) d where
   slot0 := tI_in hm _ _ (by rcases hi with rfl | rfl <;> addr_tac) (by rcases hi with rfl | rfl <;> addr_tac)
     (by rcases hi with rfl | rfl <;> addr_tac) (mem_storeTbl i (by omega) _ (by rcases hi with rfl | rfl <;> simp [tblL]))
   slot j hj0 hj := by
@@ -216,8 +216,24 @@ theorem oneMem_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Na
   cap1 := by simp [geoAt, gN, gB, gCap, gKcap]
   pow := rfl
 
+/-- A store table's live-mask word, at `C + 16`. -/
+theorem mask_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier : Nat) (hk : k < 19) (ht : tier < 2) :
+    (tI t).memaddrs ((layout.geo k tier).C + 16) ∧
+      (tI t).memory ((layout.geo k tier).C + 16) = .word (BitVec.ofNat 64 (2 ^ (layout.geo k tier).b0 - 1)) := by
+  have hi : 2 * k + tier < 38 := by omega
+  have hmem : ((geoAt (T0 + (2 * k + tier) * TW) gB).C + 16, maskOf (2 * k + tier)) ∈ initL := by
+    refine mem_storeTbl _ hi _ ?_
+    simp only [tblL]
+    split
+    · simp
+    · split <;> simp
+  have h := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac) hmem
+  have e : (2 * k + tier) % 2 = tier := by omega
+  simp only [maskOf, e, w64] at h
+  exact h
+
 theorem emptyMem_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) :
-    EmptyMem (tI t) (geoAt (M0 + i * TW)) where
+    EmptyMem (tI t) (geoAt (M0 + i * TW) gB) where
   slot j hj := by
     simp only [geoAt, gN, gB, gCap, gKcap] at hj
     refine tI_out hm _ (by addr_tac) (by addr_tac) (by addr_tac) (fun p hp e => ?_)

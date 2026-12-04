@@ -44,9 +44,12 @@ theorem rowRead_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
   obtain ⟨n1, n2⟩ := hgn
   obtain ⟨w1, hw1⟩ := h1
   obtain ⟨w2, hw2⟩ := h2
-  have hT := hR.vt
-  have lK := hT.layK; have lD := hT.layD; have lR := hT.layR; have lS := hT.layS; have lC := hT.layC
-  have hle := hT.le
+  obtain ⟨b', hT⟩ := hR.vtL
+  have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
+  have lD : g.D.toNat + 16 * g.cap ≤ g.KH.toNat := hT.layD
+  have lR : g.R.toNat + 16 * g.cap ≤ g.D.toNat := hT.layR
+  have lC : g.C.toNat + 16 ≤ g.S.toNat := hT.layC
+  have hle : rows.length ≤ g.cap := hT.le
   have evd : ∀ (s : PanSemStateFiniteExact 64 σ) (k : Nat) (hk : k < 8), s.locals.lookup gn = some (.val (.word G)) →
       s.memory = t.memory → s.memaddrs = t.memaddrs →
       @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) (ldwV gn k) =

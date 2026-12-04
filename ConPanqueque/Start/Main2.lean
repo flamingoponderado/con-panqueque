@@ -69,7 +69,7 @@ theorem main_spec2 (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAss
   have hlen : st'.decls.size < 2 ^ 62 := by have := hfs.dr.2.1; omega
   have hRB'' : Γ''.get kRB = some (cellA (ctxH C H') rb) := by rw [hag _ (by decide) (by decide)]; exact hRB
   refine forbid_spec (C := ctxH C H') hEB hDF hfs.dr hcapD8 hRB'' cellsF hcells (fun Γ' hag' hforb => ?_)
-  refine specR_mono (specR_run (foldCall_spec pins ra (ctxH C H') (ctxOK_ctxH hok) (foldCodes_ctxH hc H') (by ctx_tr hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩
+  refine specR_mono (specR_run (foldCall_spec pins ra (ctxH C H') (ctxOK_ctxH hok) (foldCodes_ctxH hc H') (by ctx_tr hf) ⟨hsl.sep, hsl.fld, hsl.flm, hsl.full⟩
     hs hpl hfe s' (ConRon.Bridge.denoteN_ext hA hstep.ext) Γ' D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp)) st'
     (frontSt_ctxH H' hfs) hd hlen (by rw [hag' _ (by decide)]; exact hRB'')

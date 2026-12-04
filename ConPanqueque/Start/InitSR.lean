@@ -14,14 +14,15 @@ variable {σ : Type}
 
 set_option maxRecDepth 100000
 
-theorem geo_eq (k tier : Nat) : layout.geo k tier = geoAt (T0 + (2 * k + tier) * TW) := rfl
+theorem geo_eq (k tier : Nat) : layout.geo k tier = geoAt (T0 + (2 * k + tier) * TW) (bOf tier) := rfl
 
 theorem tab_empty {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier : Nat) (hk : k < 19) (ht : tier < 2)
     (h0 : 2 * k + tier ≠ 0) (h6 : 2 * k + tier ≠ 6) {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
     (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (mkI : Nat → ι) :
     TabAt (tI t) layout k tier enc dW (Tbl.empty : Tbl α ι δ) mkI :=
   tabAt_empty _ _ _ _ _ _ _ (descV_store hm k tier hk ht) (by simp [geo_eq, geoAt, gN, gB, gCap, gKcap])
-    (by rw [geo_eq]; exact emptyMem_store hm _ (by omega) h0 h6)
+    ((emptyMem_store hm _ (by omega) h0 h6).congr _ (Nat.le_refl _) rfl rfl rfl rfl rfl rfl rfl rfl)
+    (geoOK_layout k tier hk ht) (bOf_le k tier) (mask_store hm k tier hk ht)
 
 /-- The four scratch-flag words are not written. -/
 theorem clear_fl : ∀ p ∈ initL, p.1.toNat ≠ base + 4096 ∧ p.1.toNat ≠ base + 4104 ∧ p.1.toNat ≠ base + 4112 ∧
@@ -78,7 +79,9 @@ theorem srep_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
     pz := by
       rw [show bootStore.lss.ls.pers = _ from bootStore_lsP]
       exact tabAt_one _ _ _ _ _ _ _ ZeroNode.mk rfl _ (descV_store hm 3 0 (by decide) (by decide))
-        (by simp [geo_eq, geoAt, gN, gB, gCap, gKcap]) (by rw [geo_eq]; exact oneMem_store hm 6 (by decide) _ rfl)
+        (by simp [geo_eq, geoAt, gN, gB, gCap, gKcap])
+        ((oneMem_store hm 6 (by decide) _ rfl).congr _ (Nat.le_refl _) (by decide) rfl rfl rfl rfl rfl rfl rfl rfl)
+        (geoOK_layout 3 0 (by decide) (by decide)) (bOf_le 3 0) (by decide) (mask_store hm 3 0 (by decide) (by decide))
     ps := by rw [show bootStore.lss.ls.pers = _ from bootStore_lsP]; exact tab_empty hm 4 0 (by decide) (by decide) (by decide) (by decide) _ _ _
     pm := by rw [show bootStore.lss.ls.pers = _ from bootStore_lsP]; exact tab_empty hm 5 0 (by decide) (by decide) (by decide) (by decide) _ _ _
     pi := by rw [show bootStore.lss.ls.pers = _ from bootStore_lsP]; exact tab_empty hm 6 0 (by decide) (by decide) (by decide) (by decide) _ _ _
@@ -93,7 +96,9 @@ theorem srep_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
     pa := by
       rw [show bootStore.lss.ls.ns.pers = _ from bootStore_nsP]
       exact tabAt_one _ _ _ _ _ _ _ AnonNode.mk rfl _ (descV_store hm 0 0 (by decide) (by decide))
-        (by simp [geo_eq, geoAt, gN, gB, gCap, gKcap]) (by rw [geo_eq]; exact oneMem_store hm 0 (by decide) _ rfl)
+        (by simp [geo_eq, geoAt, gN, gB, gCap, gKcap])
+        ((oneMem_store hm 0 (by decide) _ rfl).congr _ (Nat.le_refl _) (by decide) rfl rfl rfl rfl rfl rfl rfl rfl)
+        (geoOK_layout 0 0 (by decide) (by decide)) (bOf_le 0 0) (by decide) (mask_store hm 0 0 (by decide) (by decide))
     ps := by rw [show bootStore.lss.ls.ns.pers = _ from bootStore_nsP]; exact tab_empty hm 1 0 (by decide) (by decide) (by decide) (by decide) _ _ _
     pn := by rw [show bootStore.lss.ls.ns.pers = _ from bootStore_nsP]; exact tab_empty hm 2 0 (by decide) (by decide) (by decide) (by decide) _ _ _
     sa := by rw [show bootStore.lss.ls.ns.scr = _ from bootStore_nsS]; exact tab_empty hm 0 1 (by decide) (by decide) (by decide) (by decide) _ _ _

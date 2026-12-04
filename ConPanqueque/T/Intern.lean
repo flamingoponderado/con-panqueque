@@ -45,7 +45,7 @@ theorem tabAt_size_le {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [D
   have e := congrArg List.length hR.rel.nodes
   simp only [Array.length_toList] at e
   show tb.nodes.size ≤ _
-  rw [e]; exact hR.vt.le
+  rw [e]; exact hR.le
 
 
 theorem twoTier_miss_size {α ι δ : Type} [BEq α] [Hashable α] (P Sc : Tbl α ι δ) (on sk : Bool) (x : α) (d : δ)

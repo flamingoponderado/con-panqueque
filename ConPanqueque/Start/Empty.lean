@@ -66,12 +66,38 @@ theorem tblRel_empty {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [De
     TblRel (Tbl.empty : Tbl α ι δ) [] mk :=
   ⟨rfl, fun a => by simp [Tbl.empty]⟩
 
+/-- The empty-table facts at another geometry over the same band (fewer slots, any `b0`). -/
+theorem EmptyMem.congr {t : PanSemStateFiniteExact 64 σ} {g : VGeo} (h : EmptyMem t g) (g' : VGeo)
+    (hn : g'.n ≤ g.n) (hpow : g'.n = 2 ^ g'.b) (hcap : g'.cap = g.cap) (hk : g'.kcap = g.kcap) (hC : g'.C = g.C)
+    (hS : g'.S = g.S) (hR : g'.R = g.R) (hD : g'.D = g.D) (hKH : g'.KH = g.KH) : EmptyMem t g' where
+  slot j hj := by rw [hS]; exact h.slot j (by omega)
+  room i hi := by rw [hR, hD]; exact h.room i (by omega)
+  hroom k hk' := by rw [hKH]; exact h.hroom k (by omega)
+  cnt := by rw [hC]; exact h.cnt
+  top := by rw [hC, hKH]; exact h.top
+  layC := by rw [hC, hS]; exact h.layC
+  layS := by have := h.layS; rw [hS, hR]; omega
+  layR := by rw [hR, hD, hcap]; exact h.layR
+  layD := by rw [hD, hKH, hcap]; exact h.layD
+  layK := by rw [hKH, hk]; exact h.layK
+  pos := by rw [hpow]; exact Nat.two_pow_pos _
+  pow := hpow
+
+theorem pow_le_n {g : VGeo} (hpow : g.n = 2 ^ g.b) (hb0 : g.b0 ≤ g.b) : 2 ^ g.b0 ≤ g.n := by
+  rw [hpow]; exact Nat.pow_le_pow_right (by decide) hb0
+
+/-- An empty store table at its initial live size `2^b0`, the mask word written. -/
 theorem tabAt_empty {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
     (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : α → List (BitVec 64))
     (dW : δ → BitVec 64 × BitVec 64) (mkI : Nat → ι)
     (hd : DescV t (descAddr L k tier) (L.geo k tier) (L.base k tier)) (hcap : (L.geo k tier).cap < 2 ^ 30)
-    (h : EmptyMem t (L.geo k tier)) : TabAt t L k tier enc dW (Tbl.empty : Tbl α ι δ) mkI :=
-  ⟨hd, hcap, [], [], _, 0, ⟨vt_empty t enc _ h, inv_empty enc _ h, tblRel_empty mkI, rfl⟩⟩
+    (h : EmptyMem t (L.geo k tier)) (hgeo : GeoOK (L.geo k tier)) (hb0 : (L.geo k tier).b0 ≤ (L.geo k tier).b)
+    (hM : t.memaddrs ((L.geo k tier).C + 16) ∧
+      t.memory ((L.geo k tier).C + 16) = .word (BitVec.ofNat 64 (2 ^ (L.geo k tier).b0 - 1))) :
+    TabAt t L k tier enc dW (Tbl.empty : Tbl α ι δ) mkI := by
+  have h' := h.congr ((L.geo k tier).live (L.geo k tier).b0) (pow_le_n hgeo.1 hb0) rfl rfl rfl rfl rfl rfl rfl rfl
+  exact ⟨hd, hcap, [], [], _, 0, ⟨⟨_, Nat.le_refl _, hb0, vt_empty t enc _ h', inv_empty enc _ h', hM.1, hM.2⟩,
+    hgeo, fun j hj => (h.slot j hj).1, tblRel_empty mkI, rfl⟩⟩
 
 theorem memoAtG_empty {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq K] [Inhabited V]
     (enc : K → List (BitVec 64)) (valW : V → BitVec 64) (t : PanSemStateFiniteExact 64 σ) (G : BitVec 64) (g : VGeo)
@@ -179,13 +205,40 @@ theorem inv_one {α : Type} (enc : α → List (BitVec 64)) (g : VGeo) (x : α) 
     rw [slots1_get _ _ (by omega)] at hs hk
     split at hk <;> simp_all
 
+theorem OneMem.congr {t : PanSemStateFiniteExact 64 σ} {g : VGeo} {d : BitVec 64 × BitVec 64} (h : OneMem t g d)
+    (g' : VGeo) (hn : g'.n ≤ g.n) (hpos : 1 < g'.n) (hpow : g'.n = 2 ^ g'.b) (hcap : g'.cap = g.cap)
+    (hk : g'.kcap = g.kcap) (hC : g'.C = g.C) (hS : g'.S = g.S) (hR : g'.R = g.R) (hD : g'.D = g.D)
+    (hKH : g'.KH = g.KH) : OneMem t g' d where
+  slot0 := by rw [hS]; exact h.slot0
+  slot j hj0 hj := by rw [hS]; exact h.slot j hj0 (by omega)
+  row := by rw [hR, hKH]; exact h.row
+  der := by rw [hD]; exact h.der
+  room i hi := by rw [hR, hD]; exact h.room i (by omega)
+  hroom k hk' := by rw [hKH]; exact h.hroom k (by omega)
+  cnt := by rw [hC]; exact h.cnt
+  top := by rw [hC, hKH]; exact h.top
+  layC := by rw [hC, hS]; exact h.layC
+  layS := by have := h.layS; rw [hS, hR]; omega
+  layR := by rw [hR, hD, hcap]; exact h.layR
+  layD := by rw [hD, hKH, hcap]; exact h.layD
+  layK := by rw [hKH, hk]; exact h.layK
+  pos := hpos
+  cap1 := by rw [hcap]; exact h.cap1
+  pow := hpow
+
 theorem tabAt_one {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
     (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : α → List (BitVec 64))
     (dW : δ → BitVec 64 × BitVec 64) (mkI : Nat → ι) (x : α) (hx : enc x = []) (dv : δ)
     (hd : DescV t (descAddr L k tier) (L.geo k tier) (L.base k tier)) (hcap : (L.geo k tier).cap < 2 ^ 30)
-    (h : OneMem t (L.geo k tier) (dW dv)) :
-    TabAt t L k tier enc dW ((Tbl.empty : Tbl α ι δ).push x dv (mkI 0)) mkI :=
-  ⟨hd, hcap, [x], [dW dv], _, 0, ⟨vt_one t enc _ x hx _ h, inv_one enc _ x hx _ h,
+    (h : OneMem t (L.geo k tier) (dW dv)) (hgeo : GeoOK (L.geo k tier)) (hb0 : (L.geo k tier).b0 ≤ (L.geo k tier).b)
+    (hb1 : 1 ≤ (L.geo k tier).b0)
+    (hM : t.memaddrs ((L.geo k tier).C + 16) ∧
+      t.memory ((L.geo k tier).C + 16) = .word (BitVec.ofNat 64 (2 ^ (L.geo k tier).b0 - 1))) :
+    TabAt t L k tier enc dW ((Tbl.empty : Tbl α ι δ).push x dv (mkI 0)) mkI := by
+  have h1 : 1 < 2 ^ (L.geo k tier).b0 := Nat.one_lt_two_pow (by omega)
+  have h' := h.congr ((L.geo k tier).live (L.geo k tier).b0) (pow_le_n hgeo.1 hb0) h1 rfl rfl rfl rfl rfl rfl rfl rfl
+  exact ⟨hd, hcap, [x], [dW dv], _, 0, ⟨⟨_, Nat.le_refl _, hb0, vt_one t enc _ x hx _ h', inv_one enc _ x hx _ h',
+    hM.1, hM.2⟩, hgeo, fun j hj => if h0 : j = 0 then by subst h0; simpa using h.slot0.1 else (h.slot j (by omega) hj).1,
     push_rel Tbl.empty [] mkI (tblRel_empty mkI) x dv (List.not_mem_nil), rfl⟩⟩
 
 end ConPanqueque.Start
