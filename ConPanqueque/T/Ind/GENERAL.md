@@ -2427,3 +2427,160 @@ value heap is 3.8 GB (its temporaries): no table is large there, the time gain i
    lose the sequential-key locality the block finish had on this shape); Init, spine, ctors and fields are faster.
    Profile with `scratchpad/r10/prof32`'s recipe (`cc -O2 -no-pie … ffi_prof.c`, `PROF_OUT=…`, `sym.py`).
 4. Round 7/8 items: inductives/opaques in the scratch bracket; app-table capacity and row size for Mathlib.
+
+## Growth of one huge record; the id tables' pages; walks that give their heap back (round 11, 2026-12-04)
+
+**Question (a): is `ctors` super-linear?** `ctors n` is one inductive with `n` constructors; its export is
+quadratic in `n` (the recursor carries `n` rules of `n` λs each: 4.0 M λ and 4.0 M ∀ nodes at `n = 2000`), so
+the right yardstick is the input size. Measured back to back (`scratchpad/r11/sweep.sh`, `gen.py ctors n`; con-ron
+= the toolchain binary, `--jobs=1`, `--verified`; d33 = round 10's `rss33_checker`):
+
+| n | input | d33 | con-ron | this round (hand-patched d33, = d34's program) |
+|---|---|---|---|---|
+| 250 | 5.0 MB | 0.75 s / 84 MB | 0.14 s / 52 MB | 0.72 s / 40 MB |
+| 500 | 20.3 MB | 2.6 s / 290 MB | 0.53 s / 138 MB | 2.8 s / 111 MB |
+| 1000 | 82 MB | 11.5 s / 1 114 MB | 2.2 s / 486 MB | 10.6 s / 397 MB |
+| 2000 | 336 MB | 54 s / 4 425 MB | 8.4 s / 1 870 MB | 50 s / 1 551 MB |
+| 4000 | 1 372 MB | 216 s / 17 705 MB | 34 s / 7 386 MB | 222 s / 6 177 MB |
+
+Both checkers grow ×4 per doubling of `n` from 1000 on, i.e. linearly in the input; neither is super-linear.
+d33 used 12.9 bytes of RSS per input byte against con-ron's 5.4 (a constant factor of 2.4); this round uses 4.5. Time is linear for
+both (ours ×3.98, con-ron ×4.0 from 2000 to 4000), at about 6.5× con-ron's.
+
+**Where d33's 3.8 GB of value heap went** (`ctors 2000`; allocation counters, `scratchpad/prof2/build.sh` on the
+d33 program, `scratchpad/r11/prof33`): the input buffer 336 MB; the three id tables 504 MB (below); and 3.0 GB of
+checker temporaries in the one record: `hmemoInsert` 1 500 MB (32 M inserts), `constsResolveFGo` 428 MB (28 M
+calls, a `[r, memo]` block each), `allLevelParamsDefinedGo` 245 MB, `pushCapWord` 187 MB (`inferLams` 126,
+`inferSpine` 61), `mentionsAnyGo` 183 MB, `stripLams` 126 MB, `getAppArgs` 92 MB, `prefixVarsGo` 63 MB, the rest
+under 31 MB each. The first five are the three memoized walks: `constsResolveFFast` is called 4.0 M times (once
+per domain, from `ruleDomainsOk` and the rule checks), `allLevelParamsDefined` 6 043 times, and `ruleDomainsOk`'s
+`mentionsAnyGo` 4.0 M times; each call's hashed memo and pair blocks were kept until the record ended.
+
+**What changed.**
+
+1. *The id tables cost only the ids a stream binds* (`Front/Init.lean`, `zeroFillP`). The frontend clears its
+   three id tables, `3·min(capF, len/16 + 2)` cells (1.5 bytes per input byte), before parsing. The loop now
+   stores a zero only into a cell that reads nonzero (`if (lds 1 c) { st c, 0 }`). The tables lie in value-heap
+   pages nothing has written (the bottom of the heap; only the small prelude stream used them before), and a read
+   of a never-written anonymous page maps the kernel's shared zero page, which costs no RSS. So the tables cost
+   pages only where the parse binds ids (Init: 6.1 M expression ids, 49 MB, where 521 MB were zeroed before).
+   Proof: the loop invariant is unchanged; the step is `ite_word` on the loaded cell, the store branch is
+   `step_heapStoreI` as before, the skip branch uses `List.set_getElem_self` (the cell is already 0).
+   `zeroFill_spec`'s statement is unchanged.
+2. *Three walks give their heap back* (`specR_markI`/`specR_resetI`, `T/HeapMark.lean`, round 5's per-record
+   reset applied inside a record). A walk whose answer is one word leaves nothing in the heap that its caller
+   reads, so the heap top can go back to its entry value as soon as the answer is loaded:
+   * `constsResolveFFast` (`T/Decl/ConstsResolveF.lean`, `crffBody`): `crff_m := Ght; k := constsResolveFGo(…);
+     r := lds k; Ght := crff_m; return r`. The proof marks (`H₀ ⊒ C.H`), runs the walk's spec at `ctxH C H₀`
+     (`crf_spec`, codes by structure eta, `ctxOK_H`), loads, resets to `H₀`, and returns `PostB C` with `H₀`.
+   * `allLevelParamsDefined` (`T/Decl/AllLevelParams.lean`, `atBody`): the same, with the parameter block moved
+     to the marked image (`LpsAt` by `blkAt_mono`).
+   * `ruleDomainsOk`'s `mentionsAnyGo` (`T/Ind/RuleCheck.lean`, `draBody`): `dra_s := Ght` before the walk,
+     `Ght := dra_s` after its answer is loaded, before the next domain. In `dra_spec`, the walk runs at the marked
+     image `Hm` and the rest of the proof continues at `Hm` instead of the walk's final image.
+   All three statements are unchanged (each callee's post is "some extension of the entry image", which the mark
+   provides), so no caller moved.
+3. *Capacities for a Mathlib export* (`Start/InitCtx.lean`): `capF` 2^28 → 2^30 id-table cells,
+   `Lw` 2^31 → 2^33 words of input buffer (streams up to 64 GiB). After (1) the larger tables cost nothing unless
+   used, and only touched buffer pages cost memory; both stay inside the value-heap band
+   (`NH = 3·2^30 + 2^24 + 2^33 < HNw = 2^35` words). No program change other than the constants.
+
+**Measured on the hand-patched d33 program** (the three changes above applied to `checker.pnk` by hand,
+`scratchpad/r11/zf` = (1) only, `scratchpad/r11/hp` = (1) + (2); the emitted d34 program is the same code):
+Init 1 458 → 998 MB with (1) alone (value heap 898 → 450 MB); `ctors 2000` 4 425 → 3 965 MB with (1) and
+→ 1 551 MB with (1) + (2) (value heap 3 812 → 1 007 MB).
+
+**Question (b): which fixed capacity stops a Mathlib export first?** Mathlib's export is ~27 GiB (con-ron's
+`DESIGN.md`), ~80× Init's 348 MB. Scaling Init's use of each static limit by 80 (Init numbers from the d33
+per-region dump, `scratchpad/rss33/d33.init.txt`, and the export itself):
+
+| limit | Init uses | reached at | Mathlib (80×) |
+|---|---|---|---|
+| store rows `gCap = 2^25`, app table (k13) | 5.32 M rows | **6.3× Init** | 425 M |
+| store rows, λ (k14) / ∀ (k15) | 544 k / 347 k | 62× / 97× | 44 M / 28 M |
+| key heap `gKcap = 2^27` words, names (k1) | 12.0 MB | 85× | 960 MB |
+| key heap, apps (2 words a row) | 81 MB | 12.6× (after `gCap`) | 6.5 GB |
+| id tables `capF` (was 2^28) | 6.14 M expression ids | 43× | ~490 M |
+| input buffer (was `8·(2^31 − 2^18)` B = 16 GiB) | 348 MB | 47× | 27 GiB |
+| registry `capD = 2^24` | 58 k records | 290× | 4.6 M |
+| environment heap `ENw = 2^30` words | 4.2 MB | 2 000× | 340 MB |
+| value heap band `HNw = 2^35` words | 450 MB peak | (address space) | ~30 GB |
+
+A full store table is a `hang`, i.e. a reject that is not a verdict on the input. So the first wall is the
+**app table at ~6.3× Init**: `Init Std Lean` (con-ron's `core`, ~2.5× Init) fits, Mathlib does not, by a factor of
+13. The id tables and the input buffer, the next walls, are lifted by this round (change 3). The λ table and the
+names' key heap would stop at 60–85×, the ∀ table soon after.
+
+**Design for the store tables (not done this round).** Per-kind geometry, the app table only:
+
+* *Capacity.* The handle already allows it: an app handle is wide (bit 30 set, 30 index bits; `L.base 13 _ =
+  tier·2^31 + 2^30`, `eInternApp2_spec` instantiates `icap = 2^30`). What caps it at `2^26` is `SepK.cap`
+  (`V/ESort.lean`: `(L.geo k tier).cap ≤ 2^26`, the narrow index width), used by every kind's intern spec. Make
+  it `≤ capW k` with `capW 13 = 2^30`, `capW _ = 2^26`; each narrow intern spec rewrites `capW k` at its literal
+  `k` (one `rfl`), the app spec uses `2^30` directly.
+* *Geometry.* `layout.geo k tier := if k = 13 then geoAtA tier else geoAt (T0 + (2k + tier)·TW) (bOf tier)`, with
+  `geoAtA` a band of its own past the value heap (`A0 = H0 + 8·HNw`, width `TWA = 2^36`): `gNA = 2^30` slots
+  (8 GiB), `gCapA = 2^29` rows (16 GiB of rows and derived words), `gKcapA = 2^30` key words (8 GiB). Only the
+  live slot range and the used rows are touched (round 9/10 growth), so the reservation is address space. The
+  scratch tier's app table can keep the narrow geometry (one record's temporaries).
+* *Proofs to touch.* `Code/Layout.lean` (`lay_tac`, the `SepK`/`GeoOK`/disjointness facts gain an app case),
+  `Start/InitMem.lean`/`Image` (the image writes descriptors and masks by band index `i`: the app bands become
+  a separate case), `T/Decl/Scratch.lean`'s `ScrLay` (per-kind clears are generic in the geometry already).
+  Each `simp [geoAt, …]; omega` stays numeric.
+* *C side.* `PNK_LAYOUT_MIB` (+64 GiB of address space), `ffirelease`'s band constants (`ffi_checker.c`,
+  `cake3/ffi_dbg.c`, `prof2/ffi_prof.c`) and the per-region dump (`rss33/ffi_rss.c`) for the moved band.
+* With the narrow tables also raised to `gCap = 2^26` (`gB = 27`, `gKcap = 2^28`, `TW = 2^33`: span 5 GiB per
+  band; `SepK.cap ≤ 2^26` already allows it), the λ/∀/names walls move to 120×–190× Init.
+
+**Memory at Mathlib scale (design notes).** Even with the walls lifted, two terms keep us above con-ron's
+6.9–7.3 GB there:
+1. *The input buffer* is resident for the whole run (Init: 348 MB of the 998 MB). The frontend interns every
+   name, level and term into the store while parsing, so after the parse the buffer is very likely dead (not
+   checked this round: string and big-number literals, the hoist and override passes, and the pin text would
+   have to be shown not to read it), but its pages stay. Ways out: (i) a release FFI after the parse whose oracle may overwrite the buffer (the C side
+   `madvise(MADV_DONTNEED)`s it; in the proofs the buffer cells become arbitrary words, so every invariant the
+   fold needs must be shown to lie outside the buffer: `RecOK`/records, `SetsRep`, the registry, `PinX`);
+   (ii) a streaming frontend that refills a fixed window (con-ron reads its 27 GiB export in pieces) — a
+   larger change to `BufOK`/`FrontSt`. Expected effect on Init: −348 MB (below con-ron's 873 MB).
+2. *App rows at 72 B* (16 B key words, 16 B derived words, 16 B key-heap copy, 24 B of slots at load ⅓–⅔)
+   against con-ron's 8 B: 30 GB at 425 M apps. A compact app table would store the two child handles as 32-bit
+   words in the row (8 B, no key-heap copy: the key is the row), derive the hash on probe, and keep 4-byte slot
+   entries — about 24 B a row. This changes `VT`/`TblRel` for one kind (the key read from the row instead of the
+   key heap), so it is best done together with the app geometry above.
+
+**Build and fixtures** (d34, `pipe34.sh`, run after the last Lean edit): full build EXIT 0, 0 errors, 0 `sorry`;
+CodeScan 846 required functions, 6 problems (as always); restore/emit/make/dbg 0; 8577 die sites;
+`#print axioms main_pipeline_prelude`: `propext, Classical.choice, Quot.sound` (statement unchanged);
+`cmpdie.py d33 d34`: 612 runs, **0 diffs** (321/329 expected accepts, the 19 explained unexpected accepts).
+The emitted program differs from d33 by the three conditional clears, the constants of change 3 (`v_Ght`'s start,
+the buffer and table addresses, `krl`/`krm`/`fcap`) and the three mark/reset pairs.
+
+**Results** (`scratchpad/rss34/pair.sh`: d33 = `rss33_checker`, d34 = `rss34_checker` = the d34 program with the
+per-region dump, back to back, load ≈ 13; wall s / peak RSS; value heap in parentheses):
+
+| input | d33 | d34 |
+|---|---|---|
+| empty | 0.15 s / 16 MB | 0.15 s / 14 MB |
+| fields 32000 | 2.5 s / 231 MB (136) | 2.4 s / **155 MB** (61) |
+| ctors 2000 | 53.0 s / 4 425 MB (3 813) | 56.5 s / **1 552 MB** (1 007) |
+| many 10⁶ | 23.3 s / 777 MB (526) | 24.2 s / **551 MB** (305) |
+| chain 10⁶ | 24.9 s / 1 070 MB (689) | 25.4 s / **769 MB** (396) |
+| spine 10⁶ | 13.6 s / 1 499 MB (825) | 12.0 s / **982 MB** (322) |
+| telescope 10⁵ | 1.7 s / 177 MB (88) | 1.6 s / **125 MB** (36) |
+| Init export | 130 s / 1 458 MB (898) | 141 s / **994 MB** (447) |
+
+con-ron (round 6, and this round's sweep): Init 94 s / 873 MB, many 10⁶ 11.3 s / 1 205 MB, chain 10⁶ 10.5 s /
+1 020 MB, ctors 2000 8.4 s / 1 870 MB. So d34 is below con-ron on ctors, many and chain and at 1.14× on Init. Times are
+within the machine's noise except Init (+8 % in this pass; the (1)-only binary took 132 s on the same input
+earlier, so most of it is load): the clears now read 3·cap cells instead of writing them, and the walks add two
+assignments per call.
+
+**Not done / next steps.**
+1. *App-table capacity* (the Mathlib wall at ~6.3× Init): the per-kind geometry above.
+2. *Input buffer release or streaming* (Init −348 MB; at Mathlib scale −27 GB).
+3. *Compact app rows* (72 B → ~24 B a row).
+4. *More walls inside one record*: `ctors 4000` still holds 2.4 GB of one record's temporaries (`stripLams`,
+   `inferLams`' capacity pushes, `getAppArgs`, `prefixVarsGo`), linear in the input. A mark/reset around each rule
+   check at the call sites in `classRulesOk`/`streamRulesCheckD` (`crc_spec`'s post is `PostU`, so the call site
+   can mark, call at the marked image, and reset) would bound it by one rule.
+5. Round 7/8 items: inductives/opaques in the scratch bracket.

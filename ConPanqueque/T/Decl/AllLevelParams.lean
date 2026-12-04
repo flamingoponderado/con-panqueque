@@ -1,4 +1,5 @@
 import ConPanqueque.T.Decl.LevelParams
+import ConPanqueque.T.HeapMark
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -472,17 +473,22 @@ def atP := ofString "at_p"
 def atN := ofString "at_n"
 def atK := ofString "at_k"
 def atR := ofString "at_r"
+def atM := ofString "at_m"
 def atParams : List MlS := [atE, atP, atN]
 
-/-- `allLevelParamsDefined`: the walk from an empty memo, its answer read off the pair block. -/
-def atBody : ProgHOL 64 := prologue [atK, atR]
+/-- `allLevelParamsDefined`: the walk from an empty memo, its answer read off the pair block.  As in
+`constsResolveFFast`, the walk's memo and pair blocks are dead once the answer is read, so the heap top goes
+back to its value at entry. -/
+def atBody : ProgHOL 64 := prologue [atM, atK, atR]
+  (.seq (.assign .local atM (.var .global gHt))
   (.seq (.call (some (some (.local, atK), none)) fAl
     [.const (BitVec.ofNat 64 coreWalkFuel), vv atE, .const 0, vv atP, vv atN])
-  (.seq (.assign .local atR (.load .one (vv atK))) (.return (vv atR))))
+  (.seq (.assign .local atR (.load .one (vv atK)))
+  (.seq (.assign .global gHt (.var .local atM)) (.return (vv atR))))))
 
 theorem at_none (C : Ctx) (vals : List (BitVec 64)) :
-    ∀ x, x ∈ [atK, atR] → (ctxEnv C ++ atParams.zip vals).get x = none :=
-  Knot.params_none C [atK, atR] atParams vals (by decide) (by decide)
+    ∀ x, x ∈ [atM, atK, atR] → (ctxEnv C ++ atParams.zip vals).get x = none :=
+  Knot.params_none C [atM, atK, atR] atParams vals (by decide) (by decide)
 
 /-- **`allLevelParamsDefined`** at the parameter block. -/
 theorem at_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (s : AState) (e : EIdx) {o : Nat} {xs : List NIdx}
@@ -492,21 +498,28 @@ theorem at_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (s : AState) (e : EId
   refine specR_prologue (postB_locals C) (at_none C _) ?_
   unfold allLevelParamsDefined
   refine specR_runBind (readNames_run s xs ks hL.len hL.den) ?_
-  refine specR_callNIH (C := C) atK fAl alParams
+  refine specR_markI atM (by decide) (fun H₀ hp₀ => ?_)
+  have hok₀ : CtxOK (ctxH C H₀) := ctxOK_H hok H₀
+  have hc₀ : AlCodes (ctxH C H₀) := ⟨hc.ml, hc.hml, hc.hmi, hc.self, ⟨hc.lp.neq, hc.lp.lpm, hc.lp.lpd, hc.lp.lpa⟩⟩
+  have hL₀ : LpsAt (ctxH C H₀) s o xs ks := ⟨blkAt_mono hL.blk hp₀, hL.len, hL.den, hL.small⟩
+  refine specR_callNIH (C := ctxH C H₀) atK fAl alParams
     [.const (BitVec.ofNat 64 coreWalkFuel), vv atE, .const 0, vv atP, vv atN]
-    (alBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0, cellA C o, BitVec.ofNat 64 xs.length] (by decide) rfl
-    (by decide) hc.self
+    (alBody (ctxH C H₀)) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0, cellA C o, BitVec.ofNat 64 xs.length] (by decide) rfl
+    (by decide) hc₀.self
     ⟨rfl, by simp +decide [Env.get, atParams, ctxEnv], rfl, by simp +decide [Env.get, atParams, ctxEnv],
-      by simp +decide [Env.get, atParams, ctxEnv], trivial⟩ (PostAl C s)
+      by simp +decide [Env.get, atParams, ctxEnv], trivial⟩ (PostAl (ctxH C H₀) s)
     (fun rm w _ H' => ∃ o, w = cellA C o ∧ H'[o]? = some (boolW rm.1))
     (fun rm w s' st ⟨⟨H', o, pm, hp', hw, h0, _, _, hsr⟩, _⟩ => ⟨H', hp', ⟨o, hw, h0⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu alParams _ rfl hlk)
-      (al_spec C hok hc o xs ks coreWalkFuel CV.coreWalkFuel_lt e ∅ C.H s 0 (List.prefix_refl _) (crRep_empty C C.H) hL))
+      (al_spec (ctxH C H₀) hok₀ hc₀ o xs ks coreWalkFuel CV.coreWalkFuel_lt e ∅ H₀ s 0 (List.prefix_refl _)
+        (crRep_empty (ctxH C H₀) H₀) hL₀))
     (fun rm w s1 H1 hp1 ⟨o, hw, h0⟩ => ?_)
   subst hw
-  refine UD.specR_heapLoadI' (C := ctxH C H1) atR (vv atK) o (boolW rm.1) h0 (by decide) (by simp [Env.get]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH (ctxH C H₀) H1) atR (vv atK) o (boolW rm.1) h0 (by decide)
+    (by simp [Env.get]; rfl) ?_
+  refine specR_resetI (C := ctxH (ctxH C H₀) H1) atM H₀ hp1 (by simp +decide [Env.get]; rfl) ?_
   exact specR_returnI _ (boolW rm.1) (by simp +decide [Env.get])
-    (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    (fun t ht => ⟨H₀, hp₀, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

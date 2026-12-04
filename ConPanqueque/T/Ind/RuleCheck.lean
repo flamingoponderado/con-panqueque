@@ -1,6 +1,7 @@
 import ConPanqueque.T.Ind.GenRule
 import ConPanqueque.T.Ind.ClassConst
 import ConPanqueque.T.Ind.BlockIsRec
+import ConPanqueque.T.HeapMark
 
 /-!
 # `classRuleCheck`
@@ -56,23 +57,26 @@ def draR := ofString "dra_r"
 def draK := ofString "dra_k"
 def draM := ofString "dra_m"
 def draX := ofString "dra_x"
+def draS := ofString "dra_s"
 def fDra := ofString "ruleDomainsOk"
 
 def draParams : List MlS := [draB, draI, draN, draPn, draPl]
-def draLocals : List MlS := [draE, draR, draK, draM, draX]
+def draLocals : List MlS := [draE, draR, draK, draM, draX, draS]
 
 def draBody (C : Ctx) : ProgHOL 64 := prologue draLocals
   (.ite (.cmp .lower (vv draI) (vv draN))
     (.seq (.assign .local draE (.load .one (.op .add [vv draB, .op .add [.panop .mul [vv draI, .const 8], .const 8]])))
     (.seq (.call (some (some (.local, draR), none)) fCrff [vv draE])
     (.ite (.cmp .equal (vv draR) (.const 0)) hang
+    (.seq (.assign .local draS (.var .global gHt))
     (.seq (.call (some (some (.local, draK), none)) WC.fMx
         [.const (BitVec.ofNat 64 coreWalkFuel), vv draPn, vv draPl, vv draE, .const 0])
     (.seq (.assign .local draM (.load .one (vv draK)))
+    (.seq (.assign .global gHt (.var .local draS))
     (.ite (.cmp .notEqual (vv draM) (.const 0)) hang
     (.seq (.call (some (some (.local, draX), none)) fDra
         [vv draB, .op .add [vv draI, .const 1], vv draN, vv draPn, vv draPl])
-      (.return (.const 1)))))))))
+      (.return (.const 1)))))))))))
     (.return (.const 1)))
 
 structure DRACodes (C : Ctx) : Prop where
@@ -152,23 +156,29 @@ theorem dra_spec (C : Ctx) (hok : CtxOK C) (hc : DRACodes C) (names : List NIdx)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => ?_)
     simp only [ite_true, mentionsAnyConst, bind_assoc, pure_bind]
-    refine specR_callNIH (C := ctxH C H1) draK WC.fMx WC.mxParams
+    -- the walk's memo is dead once its answer is read: the heap top goes back to this mark after it
+    refine specR_markI draS (by decide) (fun Hm hpm => ?_)
+    have hpm' : H1 <+: Hm := hpm
+    refine specR_callNIH (C := ctxH C Hm) draK WC.fMx WC.mxParams
       [.const (BitVec.ofNat 64 coreWalkFuel), vv draPn, vv draPl, vv draE, .const 0] (WC.mxBody C)
       [BitVec.ofNat 64 coreWalkFuel, cellA C pn, BitVec.ofNat 64 names.length, Enc.idxW tys[i], 0] (by decide) rfl
       (by decide) hc.mx.self
       ⟨rfl, by simp +decide [sev, Env.get_cons, Env.get, draParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, draParams, ctxEnv], by simp +decide [sev, Env.get_cons], rfl, trivial⟩
-      (WC.PostMx (ctxH C H1) s1)
+      (WC.PostMx (ctxH C Hm) s1)
       (fun rm w s' H' => s' = s1 ∧ ∃ o pm', w = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧ H'[o + 1]? = some pm' ∧
-        WC.MxRep (ctxH C H1) H' pm' rm.2)
+        WC.MxRep (ctxH C Hm) H' pm' rm.2)
       (fun rm w s' st ⟨h1, H', o, pm', hp', hw, h0, h1', hrep', hsr⟩ =>
         ⟨H', hp', ⟨h1, o, pm', hw, h0, h1', hrep'⟩, by subst h1; exact hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu WC.mxParams _ rfl hlk)
-        (WC.mx_specH C hok hc.mx names pn hl hns coreWalkFuel CV.coreWalkFuel_lt tys[i] H1 s1 (hp.trans hp1')))
-      (fun rm w s' H2 hp2 ⟨hs', o, pm', hw, h0, h1', hrep'⟩ => ?_)
+        (WC.mx_specH C hok hc.mx names pn hl hns coreWalkFuel CV.coreWalkFuel_lt tys[i] Hm s1
+          (hp.trans (hp1'.trans hpm'))))
+      (fun rm w s' H2' hp2 ⟨hs', o, pm', hw, h0, h1', hrep'⟩ => ?_)
     subst s'; subst hw
-    have hp2' : H1 <+: H2 := hp2
-    refine UD.specR_heapLoadI' (C := ctxH C H2) draM (vv draK) o (boolW rm.1) h0 (by decide) (by simp [Env.get]; rfl) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H2') draM (vv draK) o (boolW rm.1) h0 (by decide) (by simp [Env.get]; rfl) ?_
+    refine specR_resetI (C := ctxH C H2') draS Hm hp2 (by simp +decide [Env.get]; rfl) ?_
+    have hp2' : H1 <+: Hm := hpm'
+    generalize Hm = H2 at hp2' ⊢
     cases hr : rm.1
     · refine specR_ifI _ 0 (by simp [sev, Env.get, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun h => absurd rfl h) (fun _ => ?_)

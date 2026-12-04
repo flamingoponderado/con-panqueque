@@ -3,7 +3,11 @@ import ConPanqueque.Front.FeedFn
 /-! # Frontend initialization: zeroing heap cells
 
 `zeroFillP`: `N` consecutive heap cells from `kZb` set to 0 (`kcH … (replicate N 0) N`), so the
-tables start unbound. -/
+tables start unbound.  A cell is stored only when it reads nonzero: the id tables sit in value-heap
+pages the program has not written yet (they are sized from the input, up to `3 · capF` cells), and a
+read of a never-written page maps the kernel's shared zero page, which costs no resident memory,
+where a store would make the whole span resident.  So the tables cost memory only for the ids the
+stream actually binds. -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V ConPanqueque.ConsModel ConPanqueque.ConsTbl
@@ -22,7 +26,8 @@ def kZn := ofString "kzn"
 def zeroFillP (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local kZ (.const 0))
     (.seq (.while (.cmp .lower (vv kZ) (vv kZn))
-      (.seq (.store (.op .add [vv kZb, .shift .lsl (vv kZ) (.const 3)]) (.const 0))
+      (.seq (.ite (.load .one (.op .add [vv kZb, .shift .lsl (vv kZ) (.const 3)]))
+          (.store (.op .add [vv kZb, .shift .lsl (vv kZ) (.const 3)]) (.const 0)) .skip)
         (.assign .local kZ (.op .add [vv kZ, .const 1])))) rest)
 
 theorem zeroFill_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} {rest : ProgHOL 64}
@@ -61,14 +66,36 @@ theorem zeroFill_spec {α : Type} {m : AM α} {R : α → BitVec 64 → AState �
     have hcell : j0 + z < (ctxH C (kcH C.H j0 (List.replicate N 0) z)).H.length := by
       show j0 + z < (kcH C.H j0 (List.replicate N 0) z).length; omega
     rw [hpC, hps]
-    refine step_mono (step_seq (step_heapStoreI (C := ctxH C (kcH C.H j0 (List.replicate N 0) z)) (ctxOK_ctxH hok)
-      (.op .add [vv kZb, .shift .lsl (vv kZ) (.const 3)]) (.const 0) (j0 + z) hcell 0 ?_ rfl)
-      (step_assignI kZ (.op .add [vv kZ, .const 1]) (BitVec.ofNat 64 (z + 1)) hD ?_)) (fun t ht => ht) ?_
-    · simp only [sev, vv, hpz, Option.map_some, show (3 : BitVec 64).toNat = 3 from rfl,
+    let Cz := ctxH C (kcH C.H j0 (List.replicate N 0) z)
+    have hea : sev p.Γ (.op .add [vv kZb, .shift .lsl (vv kZ) (.const 3)]) = some (cellA Cz (j0 + z)) := by
+      simp only [sev, vv, hpz, Option.map_some, show (3 : BitVec 64).toNat = 3 from rfl,
         show (3 : Nat) < 64 by decide, ite_true]
       rw [hpo _ (by decide), hZb, shl3 z (by omega)]
       simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
-      rw [show cellA (ctxH C (kcH C.H j0 (List.replicate N 0) z)) (j0 + z) = cellA C (j0 + z) from rfl, cellA_add]
+      rw [show cellA Cz (j0 + z) = cellA C (j0 + z) from rfl, cellA_add]
+    have hset : Step (σ := σ) (Inv Cz s p.Γ [] D)
+        (.ite (.load .one (.op .add [vv kZb, .shift .lsl (vv kZ) (.const 3)]))
+          (.store (.op .add [vv kZb, .shift .lsl (vv kZ) (.const 3)]) (.const 0)) .skip)
+        (Inv (ctxH C ((kcH C.H j0 (List.replicate N 0) z).set (j0 + z) 0)) s p.Γ [] D) := by
+      intro t ht
+      have hc := heap_cell ht.sr (j0 + z) hcell
+      rw [ite_word t _ _ _ _ (by rw [eval_load_word t _ _ (inv_ev ht hea) hc.1, hc.2])]
+      by_cases hw : Cz.H[j0 + z]'hcell ≠ 0
+      · rw [ite_eq_left hw]
+        exact step_heapStoreI (C := Cz) (ctxOK_ctxH hok) _ (.const 0) (j0 + z) hcell 0 hea rfl t ht
+      · have esk : evaluateHOLFiniteState t (.skip : ProgHOL 64) = (none, t) := by
+          rw [evaluateHOLFiniteState_eq_evaluate_def]
+        rw [ite_eq_right hw, esk]
+        have h0 : (kcH C.H j0 (List.replicate N 0) z)[j0 + z]'(by rw [hl]; omega) = 0 := by
+          have := Classical.not_not.mp hw; exact this
+        have e : (kcH C.H j0 (List.replicate N 0) z).set (j0 + z) 0 = kcH C.H j0 (List.replicate N 0) z := by
+          have hs := List.set_getElem_self (as := kcH C.H j0 (List.replicate N 0) z) (i := j0 + z)
+            (by rw [hl]; omega)
+          rw [h0] at hs; exact hs
+        rw [e]
+        exact Or.inr ⟨rfl, ht⟩
+    refine step_mono (step_seq hset
+      (step_assignI kZ (.op .add [vv kZ, .const 1]) (BitVec.ofNat 64 (z + 1)) hD ?_)) (fun t ht => ht) ?_
     · simp only [sev, vv, hpz, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
       rw [show (1 : BitVec 64) = BitVec.ofNat 64 1 from rfl, ofNat_add64]
     · intro t' ht'

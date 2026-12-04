@@ -19,11 +19,14 @@ set_option maxRecDepth 100000
 /-- The frontend's area in the value heap: the three name/level/expression tables (`cap` each),
 the declaration registry (`capD`), then the input buffer (`Lw` words): the stream in its low
 `Lw - LwP` words, the pin file in its top `LwP` words from `jP` (each a length header first).
-The id tables are zeroed only up to `min capF (len / 16 + 2)` (`capP`), so their size costs nothing
-on small inputs; the input buffer takes streams up to `8·(Lw - LwP) - 16` bytes (16 GiB). -/
-def capF : Nat := 2 ^ 28
+The id tables are cleared only up to `min capF (len / 16 + 2)` (`capP`), and the clear stores only into
+cells that read nonzero (`zeroFillP`), so their size costs no resident memory beyond the ids a stream
+binds; the input buffer takes streams up to `8·(Lw - LwP) - 16` bytes (64 GiB).  Both are sized for a
+Mathlib export (~27 GiB, ~5·10^8 expression ids; round 11 in `T/Ind/GENERAL.md`): only touched pages
+cost memory, so the reservation is address space only. -/
+def capF : Nat := 2 ^ 30
 def capD : Nat := 2 ^ 24
-def Lw : Nat := 2 ^ 31
+def Lw : Nat := 2 ^ 33
 def LwP : Nat := 2 ^ 18
 def rbF : Nat := 3 * capF
 def j0F : Nat := rbF + capD

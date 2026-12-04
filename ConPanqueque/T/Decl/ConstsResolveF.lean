@@ -1,6 +1,7 @@
 import ConPanqueque.T.Decl.ConstsResolve
 import ConPanqueque.T.Core.Wscoped
 import ConPanqueque.T.Core.HMemo
+import ConPanqueque.T.HeapMark
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -662,33 +663,46 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
 def crffE := ofString "crff_e"
 def crffK := ofString "crff_k"
 def crffR := ofString "crff_r"
+def crffM := ofString "crff_m"
 
-/-- `constsResolveFFast`: the walk from an empty memo, its answer read off the pair block. -/
-def crffBody : ProgHOL 64 := prologue [crffK, crffR]
+/-- `constsResolveFFast`: the walk from an empty memo, its answer read off the pair block.  The walk's
+allocations (its hashed memo's layers and the `[r, memo]` pair blocks) are dead once the answer word is
+read, so the heap top goes back to its value at entry (`specR_markI`/`specR_resetI`, as the declaration
+fold does per record): a record that calls this walk once per binder (`inferLams` on a recursor's rules)
+keeps one walk's temporaries, not all of them. -/
+def crffBody : ProgHOL 64 := prologue [crffM, crffK, crffR]
+  (.seq (.assign .local crffM (.var .global gHt))
   (.seq (.call (some (some (.local, crffK), none)) fCrf [.const (BitVec.ofNat 64 coreWalkFuel), vv crffE, .const 0])
-  (.seq (.assign .local crffR (.load .one (vv crffK))) (.return (vv crffR))))
+  (.seq (.assign .local crffR (.load .one (vv crffK)))
+  (.seq (.assign .global gHt (.var .local crffM)) (.return (vv crffR))))))
 
 theorem crff_none (C : Ctx) (vals : List (BitVec 64)) :
-    ∀ x, x ∈ [crffK, crffR] → (ctxEnv C ++ [crffE].zip vals).get x = none :=
-  Knot.params_none C [crffK, crffR] [crffE] vals (by decide) (by decide)
+    ∀ x, x ∈ [crffM, crffK, crffR] → (ctxEnv C ++ [crffE].zip vals).get x = none :=
+  Knot.params_none C [crffM, crffK, crffR] [crffE] vals (by decide) (by decide)
 
 /-- **`constsResolveFFast`**. -/
 theorem crff_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) (s : AState) (e : EIdx) :
     SpecR (σ := σ) (Pre C s ([crffE].zip [Enc.idxW e])) crffBody s (constsResolveFFast C.fe e) (PostB C) := by
   refine specR_prologue (postB_locals C) (crff_none C _) ?_
   unfold constsResolveFFast
-  refine specR_callNIH (C := C) crffK fCrf crfParams [.const (BitVec.ofNat 64 coreWalkFuel), vv crffE, .const 0]
-    (crfBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0] (by decide) rfl (by decide) hc.self
-    ⟨rfl, by simp +decide [Env.get, ctxEnv], rfl, trivial⟩ (PostCr C)
+  refine specR_markI crffM (by decide) (fun H₀ hp₀ => ?_)
+  have hok₀ : CtxOK (ctxH C H₀) := ctxOK_H hok H₀
+  have hc₀ : CrfCodes (ctxH C H₀) := ⟨hc.ml, hc.hml, hc.hmi, hc.self, hc.leaf, hc.mg, hc.mp⟩
+  refine specR_callNIH (C := ctxH C H₀) crffK fCrf crfParams [.const (BitVec.ofNat 64 coreWalkFuel), vv crffE, .const 0]
+    (crfBody (ctxH C H₀)) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0] (by decide) rfl (by decide) hc₀.self
+    ⟨rfl, by simp +decide [Env.get, ctxEnv], rfl, trivial⟩ (PostCr (ctxH C H₀))
     (fun rm w _ H' => ∃ o, w = cellA C o ∧ H'[o]? = some (boolW rm.1))
     (fun rm w s' st ⟨H', o, pm, hp', hw, h0, _, _, hsr⟩ => ⟨H', hp', ⟨o, hw, h0⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu crfParams _ rfl hlk)
-      (crf_spec C hok hc coreWalkFuel CV.coreWalkFuel_lt e ∅ C.H s 0 (List.prefix_refl _) (crRep_empty C C.H)))
+      (crf_spec (ctxH C H₀) hok₀ hc₀ coreWalkFuel CV.coreWalkFuel_lt e ∅ H₀ s 0 (List.prefix_refl _)
+        (crRep_empty (ctxH C H₀) H₀)))
     (fun rm w s1 H1 hp1 ⟨o, hw, h0⟩ => ?_)
   subst hw
-  refine UD.specR_heapLoadI' (C := ctxH C H1) crffR (vv crffK) o (boolW rm.1) h0 (by decide) (by simp [Env.get]; rfl) ?_
+  refine UD.specR_heapLoadI' (C := ctxH (ctxH C H₀) H1) crffR (vv crffK) o (boolW rm.1) h0 (by decide)
+    (by simp [Env.get]; rfl) ?_
+  refine specR_resetI (C := ctxH (ctxH C H₀) H1) crffM H₀ hp1 (by simp +decide [Env.get]; rfl) ?_
   exact specR_returnI _ (boolW rm.1) (by simp +decide [Env.get])
-    (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    (fun t ht => ⟨H₀, hp₀, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 
