@@ -46,6 +46,50 @@ hash equal the written-out functions the Pancake code implements.
 - The C harness `pancake/ffi_checker.c`, read by hand: it exits 0 only on
   `cml_exit(0)`.
 
+## The parallel program (`checker_pool`)
+
+[`ConPanqueque.Start.main_pipeline_pool`](../ConPanqueque/Start/PoolTop.lean) is the same conclusion for the
+pool program `mainBodyPool` (`scripts/EmitPool.lean` → `pancake/checker_pool.pnk`): the sequential program
+with the fold's call replaced by the pool's (`ConPanqueque/Front/PoolCall.lean`). After the front end it
+announces the record count to the C side (FFI `spawn`; the harness forks `PNK_JOBS - 1` children there, every
+process returns from the call), and each process walks the records in stream order (`checkJobsGo`,
+`ConPanqueque/T/Decl/Jobs.lean`), asking at each position (FFI `claim`) whether it is its own: its own
+positions get the sequential fold's bracketed step; at another process's position a definition, theorem or
+opaque is only *installed* (con-ron's front door `checkConstantVal` and the value's syntactic guards, then the
+constant pushed — the value is not type-checked), and every other record is checked. The theorem: take a list
+`procs` of start states (one per process), each `InitMem`/`InitGlobals codeT`/little-endian, each run
+returning, and assume
+
+### A5. The pool (`ParallelAll`, `ConPanqueque/Start/PoolTop.lean`)
+
+The processes' traces satisfy:
+
+1. every `read` event of every process returned the same bytes, and likewise every `readpins` event (one
+   input, one pin file: the reads happen before the fork, so the children inherit them);
+2. for every `spawn` event announcing `n` records (the word the C side wrote back; the program checks it is
+   its record count), every position `k < n` is *claimed* by some process: every `claim` event of that
+   process for position `k` answered `1`, and every one for a position `j < k` answered `0` or `1`.
+
+Each child is modeled as a run of the program from the start state whose FFI answers up to the `spawn` call
+are the parent's (the child is a copy of the parent's memory at that call, and the program's behaviour up to
+it depends only on those answers), so `procs` holds one start state per process.
+
+A process's claimed positions are increasing by construction (it asks for them in stream order); nothing is
+assumed about a position being claimed only once. This is the shape of con-ron's `ParallelAll`
+(`proof/ConRon/Capstone.lean`, `Arena/Pooled.lean`'s `PooledAccepts`): position lists, one per worker,
+covering every record, each increasing, each accepting. The C side (`pancake/ffi_checker.c`, `ffispawn`,
+`fficlaim`, `cml_exit`) meets it by handing out positions from one atomic counter in a `MAP_SHARED` page and by
+the parent printing `accept` only when its own run returned and every child exited with status 0 (a child
+that rejects, crashes or is killed makes the parent reject; a child's failure also makes the other processes'
+next claim answer stop).
+
+Under A1–A5: con-leche's frontend parses the input, its built-in prelude parses, the pin file parses and
+decodes to `pins`, and `∃ E, PureRun pins (preparePrelude pre r.decls).toList Env.empty E`. The proof
+(`ConPanqueque/Bridge/PoolFold.lean`) inducts in fold order with con-ron's `pooled_foldP`: at a position
+whose prefix con-leche accepts, the claimer's index is that prefix's environment (an install pushes exactly
+what con-leche's step pushes, and the front door makes it well formed), so its check is con-leche's step
+there. The sequential theorem `main_pipeline_prelude` is unchanged and still about `mainBody3`.
+
 ## What the theorem does not say
 
 - It is not about con-leche's executable. That binary's exit 0 comes from

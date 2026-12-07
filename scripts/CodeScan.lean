@@ -1,4 +1,5 @@
 import ConPanqueque.Front.Top
+import ConPanqueque.T.Decl.Jobs
 import Lean
 
 open Lean Meta Elab Command
@@ -58,4 +59,4 @@ elab "#codes " t:term : command => liftTermElabM do
     (String.intercalate "\n@@\n" a.toList)
 
 open ConPanqueque.T ConPanqueque.T.Decl ConPanqueque.Front in
-#codes ∀ (σ : Type) (C : ConPanqueque.T.Ctx), FoldCodes .verified C ∧ FrontCodes σ C ∧ (∀ t : ConPanqueque.T.PState σ, t.code = C.code → ConPanqueque.Scan.RecTable t)
+#codes ∀ (σ : Type) (C : ConPanqueque.T.Ctx), FoldCodes .verified C ∧ FrontCodes σ C ∧ (∀ t : ConPanqueque.T.PState σ, t.code = C.code → ConPanqueque.Scan.RecTable t) ∧ JobsCodes C

@@ -14,6 +14,7 @@
              kernel back the all-zero pages of the emptied memo/cache tables (see ffirelease below).
      reject: the program's rejecting exit (any failed check or exhausted resource); prints
              "reject" and exits 1.  The accepting exit is `main` returning (cml_exit(0)).
+     spawn, claim: the worker pool, called only by the pool program (checker_pool.pnk); see below.
    Any other end (out of fuel, out of space, a rejected record) is not an acceptance. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -114,8 +115,103 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
   rel_cost = t1 - t0; rel_next = t1 + 50 * rel_cost;
 }
 
+
+/* ---- The worker pool: called only by the pool program (`checker_pool`, mainBodyPool); the sequential
+   program never calls these. ----
+   spawn: `@spawn(0, 0, a, 8)`: a[0..8) holds the record count n (little-endian), which the call leaves as
+          it is (the program checks the word it reads back is n).  Forks PNK_JOBS - 1 children (default 1:
+          no fork).  Every process returns from the call.
+   claim: `@claim(0, 0, a, 16)`: once per record position, in increasing order; the k-th call of a process
+          is position k.  Writes the answer to a[0..8) — 1: this process checks position k; 0: another
+          process does (this one installs a value record's constant, or checks any other record); 2: stop
+          (every remaining position is claimed by another process, or a process failed) — and k to a[8..16)
+          (the program checks it is its position).
+   Positions come from one counter in a MAP_SHARED page, taken with an atomic fetch-and-add once a process
+   has passed its previous one, so every position below n is answered 1 by exactly one process unless the
+   pool aborts.  The verdict (cml_exit below): the parent accepts only if its own run returned and every
+   child exited with status 0; a child that rejects, crashes or is killed makes the parent reject.  The
+   proofs assume exactly this of the processes' traces (`ParallelAll`, ConPanqueque/Start/MainPool.lean). */
+#include <sys/wait.h>
+#include <sys/prctl.h>
+#include <signal.h>
+#include <errno.h>
+struct pool_shared { volatile unsigned long next; volatile unsigned long abort; };
+static struct pool_shared *pool_sh;
+static int pool_child = 0, pool_nkids = 0;
+static pid_t *pool_kids;
+static unsigned long pool_n = 0, pool_k = 0, pool_mine = 0;
+static int pool_have = 0;
+
+void ffispawn(unsigned char *c, long clen, unsigned char *a, long alen) {
+  (void)c; (void)clen;
+  if (alen != 8 || pool_sh) exit(4);
+  memcpy(&pool_n, a, 8);
+  const char *e = getenv("PNK_JOBS");
+  long jobs = e ? strtol(e, NULL, 10) : 1;
+  if (jobs < 1) jobs = 1;
+  if (jobs > 1024) jobs = 1024;
+  pool_sh = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
+  if (pool_sh == MAP_FAILED) { perror("mmap shared"); exit(3); }
+  pool_sh->next = 0; pool_sh->abort = 0;
+  pool_kids = calloc((size_t)jobs, sizeof(pid_t));
+  if (!pool_kids) exit(3);
+  fflush(stdout); fflush(stderr);
+  pid_t parent = getpid();
+  for (long j = 1; j < jobs; j++) {
+    pid_t p = fork();
+    if (p < 0) { perror("fork"); break; }   /* fewer workers: the counter still covers every position */
+    if (p == 0) {
+      pool_child = 1;
+      prctl(PR_SET_PDEATHSIG, SIGKILL);
+      if (getppid() != parent) _exit(1);
+      return;
+    }
+    pool_kids[pool_nkids++] = p;
+  }
+}
+
+void fficlaim(unsigned char *c, long clen, unsigned char *a, long alen) {
+  (void)c; (void)clen;
+  if (alen != 16) exit(4);
+  unsigned long ans;
+  if (!pool_sh) {
+    ans = 1;                    /* no spawn: one process, every position its own */
+  } else if (pool_sh->abort) {
+    ans = 2;
+  } else {
+    if (!pool_have || pool_mine < pool_k) {
+      pool_mine = __atomic_fetch_add(&pool_sh->next, 1, __ATOMIC_SEQ_CST);
+      pool_have = 1;
+    }
+    ans = pool_mine == pool_k ? 1 : (pool_mine >= pool_n ? 2 : 0);
+  }
+  memcpy(a, &ans, 8);
+  memcpy(a + 8, &pool_k, 8);
+  pool_k++;
+}
+
+/* The parent's verdict on the children: wait for each; all exited 0. */
+static int pool_children_ok(void) {
+  int ok = 1;
+  for (int j = 0; j < pool_nkids; j++) {
+    int st;
+    pid_t r;
+    do r = waitpid(pool_kids[j], &st, 0); while (r < 0 && errno == EINTR);
+    if (r != pool_kids[j] || !WIFEXITED(st) || WEXITSTATUS(st) != 0) ok = 0;
+  }
+  return ok;
+}
+/* A failure anywhere stops the pool: the other processes are told to stop (claim answers 2), and the
+   parent kills its children. */
+static void pool_fail(void) {
+  if (pool_sh) pool_sh->abort = 1;
+  if (!pool_child) for (int j = 0; j < pool_nkids; j++) kill(pool_kids[j], SIGKILL);
+}
+
 /* The program's rejecting exit (`hang`): a record failed, or a resource ran out. */
 void ffireject(unsigned char *c, long clen, unsigned char *a, long alen) {
+  pool_fail();
+  if (pool_child) _exit(1);
   (void)c; (void)clen; (void)a; (void)alen;
   printf("reject\n");
   fflush(stdout);
@@ -124,7 +220,10 @@ void ffireject(unsigned char *c, long clen, unsigned char *a, long alen) {
 
 void cml_exit(int arg) {
   fflush(stdout);
-  if (arg == 0) { printf("accept\n"); fflush(stdout); exit(0); }
+  if (pool_child) { if (arg != 0) pool_fail(); _exit(arg == 0 ? 0 : 1); }
+  if (arg == 0 && pool_children_ok()) { printf("accept\n"); fflush(stdout); exit(0); }
+  if (arg == 0) { printf("reject\n"); fflush(stdout); exit(1); }
+  pool_fail();
   fprintf(stderr, "cml_exit(%d)\n", arg);
   exit(arg);
 }

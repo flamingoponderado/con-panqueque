@@ -35,6 +35,13 @@ hangs unless each pinned `Nat` operation's ground is declared before it, which m
 Axioms: `propext`, `Classical.choice`, `Quot.sound`. The proof uses no
 `native_decide`, no `bv_decide` and no `sorry`.
 
+**The parallel program.** [`ConPanqueque.Start.main_pipeline_pool`](ConPanqueque/Start/PoolTop.lean) gives the
+same conclusion (at the pin list the pin file decodes to) for the pool program `mainBodyPool`
+(`scripts/EmitPool.lean`, `pancake/build/checker_pool`, `PNK_JOBS` processes), from every process returning
+and one more hypothesis about the C harness, `ParallelAll` (the processes read one input and one pin file, and
+every record position is claimed by some process): see [docs/SOUNDNESS.md](docs/SOUNDNESS.md), A5, and
+`ConPanqueque/T/Ind/GENERAL.md` (round 13).
+
 ## Hypotheses of the theorem
 
 1. `RuntimeAssumptions` (`Hash.lean`): Lean's runtime `mixHash`, `String.hash` and

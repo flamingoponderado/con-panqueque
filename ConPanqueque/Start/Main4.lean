@@ -1,5 +1,7 @@
 import ConPanqueque.Start.Main3
 import ConPanqueque.Prelude.Rest3
+import ConPanqueque.Front.PoolCall
+import ConPanqueque.Code.Pool
 import ConPanqueque.Logic.Die
 import ConPanqueque.Logic.Narrow
 import Flapjack.Pancake.Semantics.PanProps.EvalInvariant
@@ -82,7 +84,7 @@ theorem cA_jP_ov : (cA jP).toNat + 8 * LwP < 2 ^ 64 := by simp only [cA]; addr_t
 
 /-- The body after the declarations: the initial image, the pin file's read into the top of the
 input buffer, the stream's read below it, `Bool.rec`, the pins, the basis blocks, the rest. -/
-def mainCore3 : ProgHOL 64 :=
+def mainCore3G (fcP : ProgHOL 64) : ProgHOL 64 :=
   .seq (storesP initL)
   (.seq (.assign .local kRA (.const (cA jP)))
   (.seq (.assign .local kRL (.const (BitVec.ofNat 64 (8 * LwP))))
@@ -94,7 +96,10 @@ def mainCore3 : ProgHOL 64 :=
       (.seq (.assign .local vBr (vv vPn))
       (pinsP Cprog
         (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8))
-          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF)))))))))))))))
+          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3G fcP Cprog capF)))))))))))))))
+
+/-- The body after the declarations, with the fold's call. -/
+def mainCore3 : ProgHOL 64 := mainCore3G (ConPanqueque.Front.foldCallP (vv ConPanqueque.Prelude.kPS))
 
 /-- `main`, as proved (each failure exit an inline `hang`). -/
 def mainBody3P : ProgHOL 64 := decsZ mainLocals3 mainCore3
@@ -103,19 +108,98 @@ def mainBody3P : ProgHOL 64 := decsZ mainLocals3 mainCore3
 def Verdict3' (nb nbP : List (BitVec 8)) : Prop :=
   ConPanqueque.Prelude.Verdict3 (inputOf nb (leNat (nb.take 8))) (inputOf nbP (leNat (nbP.take 8)))
 
+/-- The read as a step, with the FFI event it records and the length of the bytes it read. -/
+theorem read_step'
+    (C : Ctx) (hok : CtxOK C) (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (j0 Lw : Nat) (f : MlS)
+    (hal : (cellA C j0).toNat % 8 = 0) (hcells : j0 + Lw ≤ C.H.length) (hov : (cellA C j0).toNat + 8 * Lw < 2 ^ 64)
+    (hRA : Γ.get kRA = some (cellA C j0)) (hRL : Γ.get kRL = some (BitVec.ofNat 64 (8 * Lw)))
+    (hf : f ≠ MlString.implode []) (t : PState σ) (ht : Inv C s Γ M D t) (hbe : t.be = false) :
+    Stop (evaluateHOLFiniteState t (.extCall f (.const 0) (.const 0) (vv kRA) (vv kRL))).1 ∨
+      ((evaluateHOLFiniteState t (.extCall f (.const 0) (.const 0) (vv kRA) (vv kRL))).1 = none ∧
+        ∃ (nb bs : List (BitVec 8)), nb.length = 8 * Lw ∧ bs.length = 8 * Lw ∧
+          (evaluateHOLFiniteState t (.extCall f (.const 0) (.const 0) (vv kRA) (vv kRL))).2.ffi.ioEvents =
+            t.ffi.ioEvents ++ [⟨.extCall f, [], bs.zip nb⟩] ∧
+          Inv (ctxH C (writeH C.H (cellA C j0) j0 0 nb)) s Γ [] D
+            (evaluateHOLFiniteState t (.extCall f (.const 0) (.const 0) (vv kRA) (vv kRL))).2) := by
+  rw [evaluateHOLFiniteState_extCall_source]
+  have e1 : @evalHOLFinite 64 σ _ t (fun a => Classical.propDecidable (t.memaddrs a)) (.const 0) =
+      some (.val (.word 0)) := by simp only [evalHOLFinite]; exact inv_ev ht rfl
+  have e3 : @evalHOLFinite 64 σ _ t (fun a => Classical.propDecidable (t.memaddrs a)) (vv kRA) =
+      some (.val (.word (cellA C j0))) := by simp only [evalHOLFinite]; exact inv_ev ht (by simpa [sev, vv] using hRA)
+  have e4 : @evalHOLFinite 64 σ _ t (fun a => Classical.propDecidable (t.memaddrs a)) (vv kRL) =
+      some (.val (.word (BitVec.ofNat 64 (8 * Lw)))) := by
+    simp only [evalHOLFinite]; exact inv_ev ht (by simpa [sev, vv] using hRL)
+  rw [e1, e3, e4]
+  simp only
+  have hL : (BitVec.ofNat 64 (8 * Lw)).toNat = 8 * Lw := by
+    rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]
+  have hload : ∀ i, i < 8 * Lw → (@panMemLoadByteWord8HOL 64 _ t.memory t.memaddrs
+      (fun a => Classical.propDecidable (t.memaddrs a)) t.be (cellA C j0 + BitVec.ofNat 64 i)).isSome := by
+    intro i hi
+    have hc := heap_cell ht.sr (j0 + i / 8) (by omega)
+    have hal' : panByteAlignHOL (cellA C j0 + BitVec.ofNat 64 i) = cellA C (j0 + i / 8) := by
+      rw [ConPanqueque.Front.align_cell _ _ hal (by omega), cellA_add]
+    unfold panMemLoadByteWord8HOL
+    simp only [hal', hc.2]
+    rw [ite_eq_left (by rw [hal']; exact hc.1)]; rfl
+  obtain ⟨bs2, hbs2⟩ := Option.isSome_iff_exists.mp
+    (ConPanqueque.Front.readBA_isSome _ (8 * Lw) (cellA C j0) hload)
+  have hbl := ConPanqueque.Front.readBA_length _ _ _ _ hbs2
+  have h0 : ∀ g, readBytearrayWordHOL (byteWidth := 8) (0 : BitVec 64) (BitVec.toNat (0 : BitVec 64)) g = some [] :=
+    fun g => rfl
+  rw [hL, hbs2, h0]
+  simp only
+  cases hffi : callFFIHOL t.ffi (.extCall f) [] bs2 with
+  | final ev => simp only; exact Or.inl (Or.inr ⟨ev, rfl⟩)
+  | ret ffi' nb =>
+    simp only
+    have hnl : nb.length = 8 * Lw := by rw [ConPanqueque.Front.callFFI_ret_length hffi, hbl]
+    refine Or.inr ⟨trivial, nb, bs2, hnl, hbl, ?_, ?_, fun x v hx => ht.env x v hx, fun _ _ h => absurd h (by simp),
+      fun x hx => ht.decl x hx⟩
+    · show ffi'.ioEvents = _
+      unfold callFFIHOL at hffi
+      rw [ite_eq_right (by intro h; exact hf (HolFfiName.extCall.inj h))] at hffi
+      split at hffi
+      · split at hffi
+        · simp only [HolFfiResult.ret.injEq] at hffi; rw [← hffi.1, ← hffi.2]
+        · cases hffi
+      · cases hffi
+    have hw := ConPanqueque.Front.sr_write (σ := σ) hok j0 hal nb 0 t (inst := fun a => Classical.propDecidable (t.memaddrs a)) ht.sr
+      (by omega) (by omega)
+    rw [BitVec.add_zero] at hw
+    refine sr_of_eq hw ?_ rfl rfl rfl
+    show (@panWriteBytearrayWord8HOL 64 _ (cellA C j0) nb t.memory t.memaddrs
+      (fun a => Classical.propDecidable (t.memaddrs a)) t.be) = _
+    rw [hbe]
+
+
 set_option maxHeartbeats 4000000 in
 /-- The body after the declarations. -/
-theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : System.Platform.numBits = 64)
+theorem core_verdict3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : System.Platform.numBits = 64)
     (t : PState σ) (hm : InitMem t) (hg : InitGlobals t codeTP) (hbe : t.be = false)
-    (hloc : ∀ x ∈ mainLocals3, ∃ w, t.locals.lookup x = some (.val (.word w))) :
-    Stop (evaluateHOLFiniteState t mainCore3).1 ∨
-      ((∃ w, (evaluateHOLFiniteState t mainCore3).1 = some (.returned (.val (.word w)))) ∧
-        ∃ nb bs : List (BitVec 8), nb.length = 8 * (Lw - LwP) ∧
-          ⟨.extCall fRead, [], bs.zip nb⟩ ∈ (evaluateHOLFiniteState t mainCore3).2.ffi.ioEvents ∧
-          ∃ nbP : List (BitVec 8), Verdict3' nb nbP) := by
+    (hloc : ∀ x ∈ mainLocals3, ∃ w, t.locals.lookup x = some (.val (.word w)))
+    {α : Type} (fcP : ProgHOL 64) (Tw : List INatOpPinSet → List IDeclaration → AM α)
+    (Q : List INatOpPinSet → List IDeclaration → AState → α → BitVec 64 → AState → PState σ → Prop)
+    (hFC : ∀ C : Ctx, CtxOK C → FrontOK C → ScrLay C → FoldCodes .verified C → ConPanqueque.T.Decl.JobsCodes C →
+      C.side = false →
+      C.saved = none → C.fe = feStart C.pins → ConPanqueque.T.Decl.BasisInv C → C.code = codeTP →
+      C.HB = Cprog.HB → C.HN = Cprog.HN → ConPanqueque.Prelude.FCSpec (σ := σ) C mainLocals3 fcP Tw Q)
+    (V : List (BitVec 8) → List (BitVec 8) → PState σ → Prop)
+    (hV : ∀ (s' : AState) (nb nbP : List (BitVec 8)) (a : α) (w : BitVec 64) (s4 : AState) (st : PState σ),
+      StateOK s' → s'.store.scratchOn = false → PinsOK s' → PersPins s' → nb.length = 8 * (Lw - LwP) →
+      nbP.length = 8 * LwP →
+      ConPanqueque.Prelude.Post3G Tw Q s' (inputOf nb (leNat (nb.take 8))) (inputOf nbP (leNat (nbP.take 8)))
+        a w s4 st → V nb nbP st) :
+    Stop (evaluateHOLFiniteState t (mainCore3G fcP)).1 ∨
+      ((∃ w, (evaluateHOLFiniteState t (mainCore3G fcP)).1 = some (.returned (.val (.word w)))) ∧
+        ∃ nb bs : List (BitVec 8), nb.length = 8 * (Lw - LwP) ∧ bs.length = nb.length ∧
+          ⟨.extCall fRead, [], bs.zip nb⟩ ∈ (evaluateHOLFiniteState t (mainCore3G fcP)).2.ffi.ioEvents ∧
+          ∃ nbP bsP : List (BitVec 8), nbP.length = 8 * LwP ∧ bsP.length = nbP.length ∧
+            ⟨.extCall fReadPins, [], bsP.zip nbP⟩ ∈ (evaluateHOLFiniteState t (mainCore3G fcP)).2.ffi.ioEvents ∧
+            V nb nbP (evaluateHOLFiniteState t (mainCore3G fcP)).2) := by
   have hD : ∀ x ∈ mainLocals3, x ∈ mainLocals3 := fun x h => h
   have hLL : LwP ≤ Lw := by simp [LwP, Lw]
-  unfold mainCore3
+  unfold mainCore3G
   -- the initial image
   generalize hR1 : (ProgHOL.seq (.assign .local kRA (.const (cA jP)))
     (.seq (.assign .local kRL (.const (BitVec.ofNat 64 (8 * LwP))))
@@ -126,7 +210,7 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
       (nameP Cprog boolRecCs
         (.seq (.assign .local vBr (vv vPn))
         (pinsP Cprog (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8))
-          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF))))))))))))))) = R1
+          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3G fcP Cprog capF))))))))))))))) = R1
   have e0 : evaluateHOLFiniteState t (.seq (storesP initL) R1) = evaluateHOLFiniteState (tI t) R1 :=
     seq_normal _ (storesP_spec initL t (fun p hp => (hm.zero p.1 (initL_dom p hp).1 (initL_dom p hp).2.1
       (initL_dom p hp).2.2).1))
@@ -153,12 +237,12 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
   have hovP : (cellA (C0 codeTP) jP).toNat + 8 * LwP < 2 ^ 64 := cA_jP_ov
   have hcellsP : jP + LwP ≤ (C0 codeTP).H.length := by
     show jP + LwP ≤ Himg.length; rw [Himg_length]; simp only [NH, jP]; omega
-  rcases read_step (C0 codeTP) (ctxOK_init codeTP) (sBoot P0) ΓP [] mainLocals3 jP LwP fReadPins halP hcellsP hovP
+  rcases read_step' (C0 codeTP) (ctxOK_init codeTP) (sBoot P0) ΓP [] mainLocals3 jP LwP fReadPins halP hcellsP hovP
       (by simp [ΓP, T.Env.get_cons]; rfl) (by simp [ΓP, T.Env.get_cons]) fReadPins_ne t2 hinv2 hbe2 with
-    hs3 | ⟨hn3, nbP, bsP, hlP, -, hinv3⟩
+    hs3 | ⟨hn3, nbP, bsP, hlP, hblP, hioP, hinv3⟩
   · exact Or.inl (seq_stop _ _ _ hs3)
   generalize ht3 : (evaluateHOLFiniteState t2 (.extCall fReadPins (.const 0) (.const 0) (vv kRA) (vv kRL))).2 = t3
-    at hinv3
+    at hinv3 hioP
   have hbe3 : t3.be = false := by rw [← ht3, eval_be]; exact hbe2
   rw [seq_normal (s := t2) (s₁ := t3) _ (by rw [← hn3, ← ht3])]
   let HP := writeH Himg (cA jP) jP 0 nbP
@@ -183,10 +267,10 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
   have hov : (cellA (ctxH (C0 codeTP) HP) j0F).toNat + 8 * Lw + 8 < 2 ^ 64 := cA_j0F_ov
   have hcells : j0F + (Lw - LwP) ≤ (ctxH (C0 codeTP) HP).H.length := by
     show j0F + (Lw - LwP) ≤ HP.length; rw [writeH_length, Himg_length]; simp only [NH]; omega
-  rcases read_step (ctxH (C0 codeTP) HP) (ctxOK_ctxH (ctxOK_init codeTP)) (sBoot P0) Γ2 [] mainLocals3 j0F (Lw - LwP)
+  rcases read_step' (ctxH (C0 codeTP) HP) (ctxOK_ctxH (ctxOK_init codeTP)) (sBoot P0) Γ2 [] mainLocals3 j0F (Lw - LwP)
       fRead hal hcells (by omega) (by simp [Γ2, T.Env.get_cons]; rfl) (by simp [Γ2, T.Env.get_cons]) fRead_ne t5
       hinv5 hbe5 with
-    hs6 | ⟨hn6, nb, bs, hl, hio, hinv6⟩
+    hs6 | ⟨hn6, nb, bs, hl, hbl, hio, hinv6⟩
   · exact Or.inl (seq_stop _ _ _ hs6)
   generalize ht6 : (evaluateHOLFiniteState t5 (.extCall fRead (.const 0) (.const 0) (vv kRA) (vv kRL))).2 = t6
     at hio hinv6
@@ -197,8 +281,12 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
     nameP_congr (C := Cb emptyCode [] EH0) (C' := Cb codeTP H' EH0) rfl rfl]
   have hmono := evaluateHOLFiniteState_ioEvents_mono (nameP (Cb codeTP H' EH0) boolRecCs
     (.seq (.assign .local vBr (vv vPn)) (pinsP Cprog (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8))
-      (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF))))))))) t6 _ _ rfl
+      (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3G fcP Cprog capF))))))))) t6 _ _ rfl
   have hev : (⟨.extCall fRead, [], bs.zip nb⟩ : _) ∈ t6.ffi.ioEvents := by rw [hio]; simp
+  have hevP : (⟨.extCall fReadPins, [], bsP.zip nbP⟩ : _) ∈ t6.ffi.ioEvents := by
+    rw [hio]
+    have : t5.ffi.ioEvents = t3.ffi.ioEvents := rfl
+    rw [this, hioP]; simp
   -- after the pins: the `Bool.rec` cell, the frontend's locals, the rest
   have hk2 : ∀ (bh : NIdx) (s1 : AState) (Γ1 : Env), StateOK s1 → s1.store.scratchOn = false →
       denoteN s1.store.ns default = some .anonymous →
@@ -208,9 +296,9 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
       PinBlock EH' sP.pins → sP.pins.zeroLevel = default → EH'.length = 138 →
       (∀ y, y ∉ [vPn, vKa, vPb, vRs] → Γ'.get y = Γ1.get y) →
       SpecR (σ := σ) (Inv (C1 codeTP H' EH' sP.pins) sP Γ' [] mainLocals3)
-        (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8)) (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF))))))
+        (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8)) (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3G fcP Cprog capF))))))
         sP (ConPanqueque.T.Lit.basisTwin ConPanqueque.T.Lit.basisKinds >>= fun _ => (pure () : AM Unit))
-        (fun _ _ _ _ => Verdict3' nb nbP) := by
+        (fun _ _ _ st => V nb nbP st) := by
     intro bh s1 Γ1 hok1 hoff1 hA1 hbd1 hbp hbr hag1 sP EH' Γ' hrun hb hz hlen hag
     obtain ⟨hokP, hextP, hpo, hpp, hoff, -, -⟩ := internReservedPins_run hok1 hoff1 hrun
     have hr16 : sP.pins.reserved.length ≤ 16 := by
@@ -304,7 +392,7 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
       have h1 : (inputOf nb' (leNat (nb'.take 8))).size ≤ nb'.length := by simp [inputOf, ByteArray.size]
       have h2 : 8 * Lw < 2 ^ 64 := by simp [Lw]
       rw [USize.size_eq_two_pow, hbits]; omega
-    rcases ConPanqueque.Prelude.rest_spec3 (hbi := hbiS) ra (ctxSt (ctxH C H'') s'.store)
+    rcases ConPanqueque.Prelude.rest_spec3G (hbi := hbiS) ra (ctxSt (ctxH C H'') s'.store)
         (ctxOK_St (ctxOK_H (ctxOK_C1 _ _ _ _ hb3) H'') _)
         (by ctx_tr (frontOK_C1 codeTP H' EH3 sP.pins))
         (let h := scrLay_C1 codeTP H' EH3 sP.pins; ⟨h.sep, h.fld, h.flm⟩)
@@ -338,21 +426,26 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
         (by simp (config := {decide := true}) [T.Env.get_cons]; rfl)
         (by simp (config := {decide := true}) [T.Env.get_cons])
         nb hl nbP hlP (Himg ++ extra)
-        (by show _ = (ctxH C H'').H.length; rw [hHimg, writeH_length, writeH_length]) hHimg tf
-        ⟨sr_raise htf.sr, htf.env, htf.mem, htf.decl⟩ with
+        (by show _ = (ctxH C H'').H.length; rw [hHimg, writeH_length, writeH_length]) hHimg
+        (fcP := fcP) (Tw := Tw) (Q := Q)
+        (hFC _ (ctxOK_St (ctxOK_H (ctxOK_C1 _ _ _ _ hb3) H'') _) (by ctx_tr (frontOK_C1 codeTP H' EH3 sP.pins))
+          (let h := scrLay_C1 codeTP H' EH3 sP.pins; ⟨h.sep, h.fld, h.flm⟩)
+          (foldCodes_St (foldCodes_ctxH (fold_ok C hC) H'') _)
+          (ConPanqueque.Front.jobsCodes_St (ConPanqueque.T.Decl.jobsCodes_H (ConPanqueque.Code.pool_ok C hC) H'') _)
+          rfl rfl rfl hbiS rfl rfl rfl)
+        tf ⟨sr_raise htf.sr, htf.env, htf.mem, htf.decl⟩ with
         hs | ⟨w, hret, a, s3, -, hpost⟩
     · exact Or.inl hs
-    · exact Or.inr ⟨w, hret, (), s', rfl, ConPanqueque.Prelude.post3_verdict hokP' hoff'.1 hpo' hpp' trivial
-        (hsz' nb (by rw [hl]; omega)) (hsz' nbP (by rw [hlP]; omega)) hpost⟩
+    · exact Or.inr ⟨w, hret, (), s', rfl, hV s' nb nbP a w s3 _ hokP' hoff'.1 hpo' hpp' hl hlP hpost⟩
   -- `Bool.rec`, then the pins
   have hk1 : ∀ (bh : NIdx) (s1 : AState) (Γ1 : Env), (∀ y, y ≠ vPn → y ≠ vKa → Γ1.get y = Γ2.get y) →
       Γ1.get vPn = some (Enc.idxW bh) → internName boolRecName (sBoot P0) = .ok (bh, s1) →
       SpecR (σ := σ) (Inv (Cb codeTP H' EH0) s1 Γ1 [] mainLocals3)
         (.seq (.assign .local vBr (vv vPn)) (pinsP Cprog (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8))
-          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3 Cprog capF)))))))) s1
+          (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3G fcP Cprog capF)))))))) s1
         ((fun _ => internReservedPins >>= fun _ =>
           ConPanqueque.T.Lit.basisTwin ConPanqueque.T.Lit.basisKinds >>= fun _ => (pure () : AM Unit)) bh)
-        (fun _ _ _ _ => Verdict3' nb nbP) := by
+        (fun _ _ _ st => V nb nbP st) := by
     intro bh s1 Γ1 hag1 hpn hr
     obtain ⟨st1, hden1⟩ := ConRon.Bridge.Frontend.internName_sstep (boot_ok P0).1 hr
     have hoff1 : s1.store.scratchOn = false := by rw [st1.scratch]; exact (boot_ok P0).2.1
@@ -374,7 +467,44 @@ theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
                       rcases hc with rfl | rfl <;> decide) (sBoot P0) (boot_ok P0).1 (boot_ok P0).2.2.1 Γ2 [] _ hk1 t6 hinv6' with
     hs4 | ⟨w, hret, -, -, -, hv⟩
   · exact Or.inl hs4
-  · exact Or.inr ⟨⟨w, hret⟩, nb, bs, hl, hmono.subset hev, nbP, hv⟩
+  · exact Or.inr ⟨⟨w, hret⟩, nb, bs, hl, by rw [hbl, hl], hmono.subset hev, nbP, bsP, hlP, by rw [hblP, hlP],
+      hmono.subset hevP, hv⟩
+
+
+set_option maxHeartbeats 4000000 in
+/-- The body after the declarations, with the fold's call. -/
+theorem core_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : System.Platform.numBits = 64)
+    (t : PState σ) (hm : InitMem t) (hg : InitGlobals t codeTP) (hbe : t.be = false)
+    (hloc : ∀ x ∈ mainLocals3, ∃ w, t.locals.lookup x = some (.val (.word w))) :
+    Stop (evaluateHOLFiniteState t mainCore3).1 ∨
+      ((∃ w, (evaluateHOLFiniteState t mainCore3).1 = some (.returned (.val (.word w)))) ∧
+        ∃ nb bs : List (BitVec 8), nb.length = 8 * (Lw - LwP) ∧
+          ⟨.extCall fRead, [], bs.zip nb⟩ ∈ (evaluateHOLFiniteState t mainCore3).2.ffi.ioEvents ∧
+          ∃ nbP : List (BitVec 8), Verdict3' nb nbP) := by
+  have hsz' : ∀ nb' : List (BitVec 8), nb'.length ≤ 8 * Lw → (inputOf nb' (leNat (nb'.take 8))).size < USize.size := by
+    intro nb' hl'
+    have h1 : (inputOf nb' (leNat (nb'.take 8))).size ≤ nb'.length := by simp [inputOf, ByteArray.size]
+    have h2 : 8 * Lw < 2 ^ 64 := by simp [Lw]
+    rw [USize.size_eq_two_pow, hbits]; omega
+  rcases core_verdict3G ra hbits t hm hg hbe hloc (ConPanqueque.Front.foldCallP (vv ConPanqueque.Prelude.kPS))
+      (ConPanqueque.Bridge.checkDeclsPureB .verified) (fun _ _ _ _ _ _ _ => True)
+      (fun C hok hf hsl hc _ hs hpl hfe hbi _ _ _ => ConPanqueque.Prelude.foldFC ra C hok hf hsl hc hs hpl hfe mainLocals3
+        (fun x hx => by
+          have h1 : ∀ y ∈ ConPanqueque.Prelude.ovVars, y ∈ mainLocals3 := fun y hy => by simp [mainLocals3, hy]
+          have h2 : ∀ y ∈ ConPanqueque.Prelude.hzVars, y ∈ mainLocals3 := fun y hy => by simp [mainLocals3, hy]
+          simp only [ConPanqueque.Prelude.rest3Vars, List.mem_append] at hx
+          rcases hx with (hx | hx) | hx
+          · simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+            rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> decide
+          · exact h1 x hx
+          · exact h2 x hx) hbi)
+      (fun nb nbP _ => Verdict3' nb nbP)
+      (fun s' nb nbP a w s4 st hokP hoff hpo hpp hl hlP hpost =>
+        ConPanqueque.Prelude.post3_verdict hokP hoff hpo hpp trivial
+          (hsz' nb (by rw [hl]; omega)) (hsz' nbP (by rw [hlP]; simp [LwP, Lw])) hpost) with
+    hs | ⟨hr, nb, bs, hl, -, hev, nbP, -, -, -, -, hv⟩
+  · exact Or.inl hs
+  · exact Or.inr ⟨hr, nb, bs, hl, hev, nbP, hv⟩
 
 /-- **The whole program's verdict.** -/
 theorem main_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : System.Platform.numBits = 64)

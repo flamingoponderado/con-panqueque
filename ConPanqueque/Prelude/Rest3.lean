@@ -57,11 +57,16 @@ def pinsParseP (capM : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
 def decodeP (rest : ProgHOL 64) : ProgHOL 64 :=
   callX kPS fSets [vv kSB, vv kPM, .const 0] rest
 
-def preludeP (Cp : Ctx) (capM : Nat) : ProgHOL 64 :=
+/-- The program after the stream's parse, ending in `fcP` (the fold's call, or the pool's). -/
+def preludePG (fcP : ProgHOL 64) (Cp : Ctx) (capM : Nat) : ProgHOL 64 :=
   .seq (.assign .local kNQ (.load .one (vv kRB)))
-  (preStoreP (capP capM (parseP2 (pinsParseP capM (overP (hoistP Cp (decodeP (foldCallP (vv kPS)))))))))
+  (preStoreP (capP capM (parseP2 (pinsParseP capM (overP (hoistP Cp (decodeP fcP)))))))
 
-def mainP3 (Cp : Ctx) (capM : Nat) : ProgHOL 64 := parseP (preludeP Cp capM)
+def preludeP (Cp : Ctx) (capM : Nat) : ProgHOL 64 := preludePG (foldCallP (vv kPS)) Cp capM
+
+def mainP3G (fcP : ProgHOL 64) (Cp : Ctx) (capM : Nat) : ProgHOL 64 := parseP (preludePG fcP Cp capM)
+
+def mainP3 (Cp : Ctx) (capM : Nat) : ProgHOL 64 := mainP3G (foldCallP (vv kPS)) Cp capM
 
 /-- The folded records: con-leche's front of the prelude (`decls` from `nq`) over the stream (`decls`
 below `nq`) — each prelude slot the stream's own copy where it has one — then the rest of the stream. -/
@@ -81,21 +86,33 @@ do not decode. -/
 def pinsOf (st : EStore) (st2 st3 : StateD) : List INatOpPinSet :=
   (decodePinsI st (st3.decls.toList.drop st2.decls.size)).getD []
 
-/-- The twin's run of the program after the reads: the stream, the prelude, the pin file, the fold. -/
-noncomputable def twin3 (s0 : AState) (b bP : ByteArray) : AM IFEnv :=
+/-- The twin's run of the program after the reads: the stream, the prelude, the pin file, then `T` (the fold,
+or the pool's walk) on the folded records at the pin file's pin sets. -/
+noncomputable def twin3G {α : Type} (Tw : List INatOpPinSet → List IDeclaration → AM α) (s0 : AState)
+    (b bP : ByteArray) : AM α :=
   feedAll (stInit s0) b 0 0 >>= fun stQ => feedAll (stPre s0 stQ.decls) preBytes 0 0 >>= fun st2 =>
     feedAll (stPre s0 st2.decls) bP 0 0 >>= fun st3 => get >>= fun s =>
-      ConPanqueque.Bridge.checkDeclsPureB .verified (pinsOf s.store st2 st3) (hoistI s.store s.pins.names (joinedI stQ.decls.size st2.decls))
+      Tw (pinsOf s.store st2 st3) (hoistI s.store s.pins.names (joinedI stQ.decls.size st2.decls))
 
-/-- What the program's return says about the twin. -/
-def Post3 (s0 : AState) (b bP : ByteArray) : IFEnv → BitVec 64 → AState → PState σ → Prop :=
-  fun a _ s4 _ => ∃ stQ s1 st2 s2 st3 s3, feedAll (stInit s0) b 0 0 s0 = .ok (stQ, s1) ∧
+noncomputable def twin3 (s0 : AState) (b bP : ByteArray) : AM IFEnv :=
+  twin3G (ConPanqueque.Bridge.checkDeclsPureB .verified) s0 b bP
+
+/-- What the program's return says about the twin, ending in `T` with the answer relation `Q`. -/
+def Post3G {α : Type} (Tw : List INatOpPinSet → List IDeclaration → AM α)
+    (Q : List INatOpPinSet → List IDeclaration → AState → α → BitVec 64 → AState → PState σ → Prop)
+    (s0 : AState) (b bP : ByteArray) : α → BitVec 64 → AState → PState σ → Prop :=
+  fun a w s4 st => ∃ stQ s1 st2 s2 st3 s3, feedAll (stInit s0) b 0 0 s0 = .ok (stQ, s1) ∧
     feedAll (stPre s0 stQ.decls) preBytes 0 0 s1 = .ok (st2, s2) ∧
     feedAll (stPre s0 st2.decls) bP 0 0 s2 = .ok (st3, s3) ∧
     KeyW (st2.decls.toList.drop stQ.decls.size) ∧
     (∀ d ∈ hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls), ConPanqueque.Bridge.IsFrontDecl s3.pins d) ∧
-    ConPanqueque.Bridge.checkDeclsPureB .verified (pinsOf s3.store st2 st3) (hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls))
-      s3 = .ok (a, s4)
+    (∃ ips, decodePinsI s3.store (st3.decls.toList.drop st2.decls.size) = some ips) ∧
+    Tw (pinsOf s3.store st2 st3) (hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls)) s3 = .ok (a, s4) ∧
+    Q (pinsOf s3.store st2 st3) (hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls)) s3 a w s4 st
+
+/-- What the program's return says about the twin. -/
+def Post3 (s0 : AState) (b bP : ByteArray) : IFEnv → BitVec 64 → AState → PState σ → Prop :=
+  Post3G (ConPanqueque.Bridge.checkDeclsPureB .verified) (fun _ _ _ _ _ _ _ => True) s0 b bP
 
 theorem specR_get {α : Type} {P : PState σ → Prop} {c : ProgHOL 64} {s : AState} {f : AState → AM α}
     {R : α → BitVec 64 → AState → PState σ → Prop} (h : SpecR P c s (f s) R) : SpecR P c s (get >>= f) R := by
@@ -132,9 +149,40 @@ variable {σ : Type}
 def rest3Vars : List MlS := [kZ, kR0, kN0, kR1, fCap, kZn, fTL, fTE, kBN, kNQ, kRB, kNP, kBA, kPN, kPA, kSB, kPM, kPS] ++
   ovVars ++ hzVars
 
+/-- **What the program's last piece must do** (the fold's call, or the pool's): after the parse, the passes and
+the pin sets, from any image extending the context's, with the registry and the pin-set pointer in place, refine
+`T` on the registry's records with answer `Q`. -/
+def FCSpec (C : Ctx) (D : List MlS) (fcP : ProgHOL 64) {α : Type}
+    (Tw : List INatOpPinSet → List IDeclaration → AM α)
+    (Q : List INatOpPinSet → List IDeclaration → AState → α → BitVec 64 → AState → PState σ → Prop) : Prop :=
+  ∀ (pins : List INatOpPinSet) (H : List (BitVec 64)) (s3 : AState) (Γ7 : Env) (st : StateD)
+    (F rb capD jN jL jE cap bufJ : Nat) (b : ByteArray) (pX : PinX) (wPS : BitVec 64)
+    (pinsP : List ConLeche.NatOpPinSet),
+    FrontSt (ctxH C H) F rb capD jN jL jE cap bufJ b pX (ctxH C H).H st →
+    (∀ k (hk : k < st.decls.size), (denoteDecl s3.store st.decls[k]).isSome) → st.decls.size < 2 ^ 62 →
+    Γ7.get kRB = some (cellA (ctxH C H) rb) → Γ7.get kPS = some wPS →
+    denoteN s3.store.ns default = some .anonymous → PinsOK s3 → PersPins s3 →
+    PinsDenote s3.store pins pinsP → (wPS = 0 ∨ SetsRep (ctxH C H).HB (ctxH C H).H wPS pins) →
+    SpecR (Inv (σ := σ) (ctxH C H) s3 Γ7 [] D) fcP s3 (Tw pins st.decls.toList) (Q pins st.decls.toList s3)
+
+/-- The fold's call meets `FCSpec` (`foldCall_spec`). -/
+theorem foldFC (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
+    (hsl : ScrLay C) (hc : FoldCodes .verified C) (hs : C.side = false) (hpl : C.saved = none)
+    (hfe : C.fe = feStart C.pins) (D : List MlS) (hD : ∀ x ∈ rest3Vars, x ∈ D)
+    (hbi : ConPanqueque.T.Decl.BasisInv C) :
+    FCSpec (σ := σ) C D (foldCallP (vv kPS)) (ConPanqueque.Bridge.checkDeclsPureB .verified)
+      (fun _ _ _ _ _ _ _ => True) :=
+  fun pins H s3 Γ7 st F rb capD jN jL jE cap bufJ b pX wPS pinsP hfs hd hlen hRB7 hPS hA3 hpo3 hpp3 hpinsD hrep =>
+    foldCall_spec (σ := σ) pins ra (ctxH C H) (ctxOK_ctxH hok) (foldCodes_ctxH hc H)
+      (frontOK_ctxH hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩ hs hpl hfe s3 hA3 Γ7 D
+      (fun x hx => hD x (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+                            rcases hx with rfl | rfl <;> simp [rest3Vars]))
+      st hfs hd hlen hRB7 hpo3 hpp3 pinsP hpinsD hbi (vv kPS) wPS
+      (fun v => by simp only [sev, vv, T.Env.get_cons]; simp +decide; exact hPS) hrep
+
 set_option maxRecDepth 200000 in
 set_option maxHeartbeats 2000000 in
-theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
+theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
@@ -158,14 +206,17 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (hRB : Γ.get kRB = some (cellA C rb)) (hCD : Γ.get kCapD = some (BitVec.ofNat 64 capD))
     (hZL : Γ.get kZL = some (Enc.idxW s.pins.zeroLevel)) (hRA : Γ.get kRA = some (cellA C j0))
     (hPA : Γ.get kPA = some (cellA C pJ)) (hPN : Γ.get kPN = some (BitVec.ofNat 64 bP.size))
-    (hal2 : (cellA C (j0 + 4096 + 1 + capD)).toNat % 8 = 0) (hbi : ConPanqueque.T.Decl.BasisInv C) :
-    SpecR (Inv (σ := σ) C s Γ M D) (mainP3 Cp capM) s (twin3 s b bP) (Post3 s b bP) := by
+    (hal2 : (cellA C (j0 + 4096 + 1 + capD)).toNat % 8 = 0) (hbi : ConPanqueque.T.Decl.BasisInv C)
+    {α : Type} (fcP : ProgHOL 64) (Tw : List INatOpPinSet → List IDeclaration → AM α)
+    (Q : List INatOpPinSet → List IDeclaration → AState → α → BitVec 64 → AState → PState σ → Prop)
+    (hFC : FCSpec (σ := σ) C D fcP Tw Q) :
+    SpecR (Inv (σ := σ) C s Γ M D) (mainP3G fcP Cp capM) s (twin3G Tw s b bP) (Post3G Tw Q s b bP) := by
   have hsz : b.size < USize.size := by
     have := hbuf.small
     simp only [USize.size_eq_two_pow, hbuf.plat.bits]; omega
   have hD' : ∀ x, x ∈ rest3Vars → x ∈ D := hD
   have hb1 := hfl.buf
-  unfold mainP3 twin3
+  unfold mainP3G twin3G
   refine specR_atEntry fun t0 ht0 => ?_
   have hp0 : s.pins = C.pins := ht0.sr.pins
   have hPkt : bP.data.toList.length = bP.size := by rw [Array.length_toList]; rfl
@@ -180,7 +231,7 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   have g1 : ∀ y, y ≠ kZ → y ≠ kR0 → Γ1.get y = Γ.get y := hag1
   -- the stream's record count
   have hdr1 := hfs1.dr
-  unfold preludeP
+  unfold preludePG
   refine specR_loadW kNQ (vv kRB) rb _ (hdr1.1 : (ctxH C H1).H[rb]? = _) (hD' _ (by simp [rest3Vars]))
     (by simp only [sev, vv]; rw [g1 _ (by decide) (by decide)]; exact hRB) ?_
   let nq := stQ.decls.size
@@ -467,17 +518,50 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   have hpinsEq : pinsOf s3.store st2 st3 = ps := by
     unfold pinsOf; rw [hdrop3, decSetsI_decode s3.store _ hA3 (denoteDecls_isSome hden3) ps hps]; rfl
   have hfsF7 := frontSt_prefix (C := C) H8 hfsF hp7
-  have hFC := foldCall_spec (σ := σ) (pinsOf s3.store st2 st3) ra (ctxH C H7) (ctxOK_ctxH hok) (foldCodes_ctxH hc H7)
-    (frontOK_ctxH hf) ⟨hsl.sep, hsl.fld, hsl.flm⟩ hsC hplC hfeC s3 hA3
-    ((kPS, wPS) :: Γ7) D hDC stF hfsF7 hd hlen (by rw [get_cons_ne _ _ _ _ (by decide)]; exact hRB7) hpo3 hpp3 pinsP
-    hpinsD hbi (vv kPS) wPS (fun v => by simp +decide [sev, vv, T.Env.get_cons]) (Or.inr (by rw [hpinsEq]; exact hrep))
+  have hFC' := hFC (pinsOf s3.store st2 st3) H7 s3 ((kPS, wPS) :: Γ7) stF _ _ _ _ _ _ _ _ _ _ wPS pinsP hfsF7 hd hlen
+    (by rw [get_cons_ne _ _ _ _ (by decide)]; exact hRB7) (by simp [T.Env.get_cons]) hA3 hpo3 hpp3
+    hpinsD (Or.inr (by rw [hpinsEq]; exact hrep))
+  have hdecI : ∃ ips, decodePinsI s3.store (st3.decls.toList.drop st2.decls.size) = some ips :=
+    ⟨ps, by rw [hdrop3]; exact decSetsI_decode s3.store _ hA3 (denoteDecls_isSome hden3) ps hps⟩
   rw [hp3]
-  refine specR_mono (specR_run hFC) (fun t ht => ht)
-    (fun a w s4 t ⟨hm, _⟩ => ⟨stQ, s1, st2, s2, st3, s3, hrun1, hrun2, hrun3, hOW,
-      fun d hd => hval d (by simp only [L', List.toList_toArray]; rw [← hp3]; exact hd), by
-      have e : hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls) = L'.toList := by
-        simp only [L', List.toList_toArray, hp3]; rfl
-      rw [e]; exact hm⟩)
+  have e : hoistI s3.store s3.pins.names (joinedI stQ.decls.size st2.decls) = L'.toList := by
+    simp only [L', List.toList_toArray, hp3]; rfl
+  refine specR_mono (specR_run hFC') (fun t ht => ht)
+    (fun a w s4 t ⟨hm, hq⟩ => ⟨stQ, s1, st2, s2, st3, s3, hrun1, hrun2, hrun3, hOW,
+      fun d hd => hval d (by simp only [L', List.toList_toArray]; rw [← hp3]; exact hd), hdecI,
+      by rw [e]; exact hm, by rw [e]; exact hq⟩)
+
+/-- **`main_spec3`**: the program with the fold's call, against the bracketed fold's twin. -/
+theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
+    (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
+    (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
+    (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
+    (hEB : ∀ j, ecell C j = ecb j) {Cp : Ctx} (hHB : Cp.HB = C.HB) (hHN : Cp.HN = C.HN)
+    (s : AState) (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s)
+    (hpp : PersPins s) (hpins : PinsDenote s.store [] []) (hA : denoteN s.store.ns default = some .anonymous)
+    (hb : PinBlock C.EH s.pins)
+    (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ rest3Vars, x ∈ D)
+    {F rb capD jN cap j0 capM : Nat} {b : ByteArray}
+    (hfl : FrontLay F rb capD jN (jN + cap) (jN + 2 * cap) cap (j0 + 1) b) (hcap1 : 1 ≤ cap)
+    (hcapN : cap ≤ ConPanqueque.Scan.natCap) (hcap8 : 8 * cap < 2 ^ 64)
+    (hcapM1 : 1 ≤ capM) (hcapMr : jN + 3 * capM ≤ rb) (hcapMN : capM ≤ ConPanqueque.Scan.natCap)
+    (hlayP : j0 + 4096 + 2 + capD ≤ F) (hcapD8 : 8 * (j0 + 4096 + 1 + capD) < 2 ^ 64) (hFH : F ≤ C.H.length)
+    (hbuf : BufOK C (j0 + 1) b)
+    (pJ : Nat) (bP : ByteArray) (hbufPin : BufOK C pJ bP) (hpJ : j0 + 1 + 1963 ≤ pJ)
+    (hpF : pJ + bP.size / 8 + 1 ≤ F)
+    (hZb : Γ.get kZb = some (cellA C jN)) (hZn : Γ.get kZn = some (BitVec.ofNat 64 (3 * cap)))
+    (hTN : Γ.get fTN = some (cellA C jN)) (hTL : Γ.get fTL = some (cellA C (jN + cap)))
+    (hTE : Γ.get fTE = some (cellA C (jN + 2 * cap))) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
+    (hBA : Γ.get kBA = some (cellA C (j0 + 1))) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size))
+    (hRB : Γ.get kRB = some (cellA C rb)) (hCD : Γ.get kCapD = some (BitVec.ofNat 64 capD))
+    (hZL : Γ.get kZL = some (Enc.idxW s.pins.zeroLevel)) (hRA : Γ.get kRA = some (cellA C j0))
+    (hPA : Γ.get kPA = some (cellA C pJ)) (hPN : Γ.get kPN = some (BitVec.ofNat 64 bP.size))
+    (hal2 : (cellA C (j0 + 4096 + 1 + capD)).toNat % 8 = 0) (hbi : ConPanqueque.T.Decl.BasisInv C) :
+    SpecR (Inv (σ := σ) C s Γ M D) (mainP3 Cp capM) s (twin3 s b bP) (Post3 s b bP) :=
+  main_spec3G ra C hok hf hsl fc hc hs hpl hfe hcF hEB hHB hHN s hst hoff hpo hpp hpins hA hb Γ M D hD hfl hcap1 hcapN
+    hcap8 hcapM1 hcapMr hcapMN hlayP hcapD8 hFH hbuf pJ bP hbufPin hpJ hpF hZb hZn hTN hTL hTE hC hBA hBN hRB hCD hZL
+    hRA hPA hPN hal2 hbi (foldCallP (vv kPS)) (ConPanqueque.Bridge.checkDeclsPureB .verified)
+    (fun _ _ _ _ _ _ _ => True) (foldFC ra C hok hf hsl hc hs hpl hfe D hD hbi)
 
 end ConPanqueque.Prelude
 
@@ -500,7 +584,7 @@ theorem post3_verdict {s : AState} (hst : StateOK s) (hoff : s.store.scratchOn =
     (hpp : PersPins s) (hpins : PinsDenote s.store [] []) {b bP : ByteArray} (hsz : b.size < USize.size)
     (hszP : bP.size < USize.size)
     {a : IFEnv} {w : BitVec 64} {s4 : AState} {t : PState σ} (h : Post3 s b bP a w s4 t) : Verdict3 b bP := by
-  obtain ⟨stQ, s1, st2, s2, st3, s3, hrun1, hrun2, hrun3, hOW, hval, hm⟩ := h
+  obtain ⟨stQ, s1, st2, s2, st3, s3, hrun1, hrun2, hrun3, hOW, hval, -, hm, -⟩ := h
   obtain ⟨hstep1, -, rc, hrc, hden1⟩ := parse_twin hst hoff hpo hsz hrun1
   have hp1 : s1.pins = s.pins := hstep1.pins
   obtain ⟨stP, hrunP, est2⟩ := feedAll_withPre stQ.decls preBytes _ 0 (stInit s1) 0 s1 s2 st2 rfl
@@ -564,13 +648,15 @@ open ConPanqueque.Front ConPanqueque.T ConPanqueque.T.Decl ConPanqueque.Start
 variable {σ : Type}
 
 /-- The program after the reads: the two length guards, the stream's tables, then `mainP3`. -/
-def restP3 (Cp : Ctx) (capM : Nat) : ProgHOL 64 :=
+def restP3G (fcP : ProgHOL 64) (Cp : Ctx) (capM : Nat) : ProgHOL 64 :=
   .seq (.assign .local kBN (.load .one (vv kRA)))
     (.ite (.cmp .lower (vv kBN) (vv kRM))
       (.seq (.assign .local kPN (.load .one (vv kRP)))
         (.ite (.cmp .lower (vv kPN) (vv kRPM))
           (.seq (.assign .local kBA (.op .add [vv kRA, .const 8]))
-            (.seq (.assign .local kPA (.op .add [vv kRP, .const 8])) (capP capM (mainP3 Cp capM)))) hang)) hang)
+            (.seq (.assign .local kPA (.op .add [vv kRP, .const 8])) (capP capM (mainP3G fcP Cp capM)))) hang)) hang)
+
+def restP3 (Cp : Ctx) (capM : Nat) : ProgHOL 64 := restP3G (foldCallP (vv kPS)) Cp capM
 
 theorem cellA_toNat_add (C : Ctx) (j k : Nat) (hov : (cellA C j).toNat + 8 * k < 2 ^ 64) :
     (cellA C (j + k)).toNat = (cellA C j).toNat + 8 * k := by
@@ -598,7 +684,7 @@ theorem bufOK_above {C : Ctx} {H H' : List (BitVec 64)} {j : Nat} {b : ByteArray
 
 /-- **The program after the reads**, against the twin's run on the inputs the reads' bytes carry:
 the stream's `Ls` words from cell `j0`, the pin file's `LwP` words from cell `j0 + Ls`. -/
-theorem rest_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
+theorem rest_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (hok : CtxOK C) (hf : FrontOK C) (hsl : ScrLay C) (fc : FrontCodes σ C) (hc : FoldCodes .verified C)
     (hs : C.side = false) (hpl : C.saved = none) (hfe : C.fe = feStart C.pins)
     (hcF : C.code.lookup fFeed = some (feedPs.map (fun p => (p, ShapeHOL.one)), prologue feedL feedCore, .one))
@@ -622,10 +708,13 @@ theorem rest_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (nb : List (BitVec 8)) (hl : nb.length = 8 * Ls) (nbP : List (BitVec 8)) (hlP : nbP.length = 8 * LwP)
     (Hb : List (BitVec 64)) (hHb : Hb.length = C.H.length)
     (hH : C.H = writeH (writeH Hb (cellA C (j0 + Ls)) (j0 + Ls) 0 nbP) (cellA C j0) j0 0 nb)
-    (hbi : ConPanqueque.T.Decl.BasisInv C) :
-    SpecR (Inv (σ := σ) C s Γ M D) (restP3 Cp capM) s
-      (twin3 s (inputOf nb (leNat (nb.take 8))) (inputOf nbP (leNat (nbP.take 8))))
-      (Post3 s (inputOf nb (leNat (nb.take 8))) (inputOf nbP (leNat (nbP.take 8)))) := by
+    (hbi : ConPanqueque.T.Decl.BasisInv C)
+    {α : Type} (fcP : ProgHOL 64) (Tw : List INatOpPinSet → List IDeclaration → AM α)
+    (Q : List INatOpPinSet → List IDeclaration → AState → α → BitVec 64 → AState → PState σ → Prop)
+    (hFC : FCSpec (σ := σ) C D fcP Tw Q) :
+    SpecR (Inv (σ := σ) C s Γ M D) (restP3G fcP Cp capM) s
+      (twin3G Tw s (inputOf nb (leNat (nb.take 8))) (inputOf nbP (leNat (nbP.take 8))))
+      (Post3G Tw Q s (inputOf nb (leNat (nb.take 8))) (inputOf nbP (leNat (nbP.take 8)))) := by
   have hD' : ∀ x, x ∈ rest3Vars ++ [kBA] → x ∈ D := hD
   have hj0 : j0 < C.H.length := by omega
   have hjP : j0 + Ls < C.H.length := by omega
@@ -643,7 +732,7 @@ theorem rest_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   generalize writeH Hb (cellA C (j0 + Ls)) (j0 + Ls) 0 nbP = Hp at hH hP1 hbufP0 hHpl
   have hout : ∀ c, j0 + Ls ≤ c → C.H[c]? = Hp[c]? := fun c hc => by
     rw [hH]; exact writeH_out Hp (cellA C j0) j0 0 nb c (by rw [hl]; omega)
-  unfold restP3
+  unfold restP3G
   refine specR_heapLoadI kBN (vv kRA) j0 hj0 (hD' _ (by simp [rest3Vars])) (by simpa [sev, vv] using hRA) ?_
   let w := C.H[j0]
   have hwv : w.toNat = leNat (nb.take 8) := by
@@ -705,7 +794,7 @@ theorem rest_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     intro y h1 h2 h3 h4 h5
     rw [hag4 y h1, get_cons_ne _ _ _ _ h2, get_cons_ne _ _ _ _ h3, get_cons_ne _ _ _ _ h4, get_cons_ne _ _ _ _ h5]
   rw [show leNat (nb.take 8) = n from hwv.symm, show leNat (nbP.take 8) = nP from hwPv.symm]
-  exact main_spec3 ra C hok hf hsl fc hc hs hpl hfe hcF hEB hHB hHN s hst hoff hpo hpp hpins hA hb Γ4 M D
+  exact main_spec3G ra C hok hf hsl fc hc hs hpl hfe hcF hEB hHB hHN s hst hoff hpo hpp hpins hA hb Γ4 M D
     (fun x hx => hD' x (List.mem_append_left _ hx))
     (F := j0 + Ls + LwP) (cap := cap) (j0 := j0) (capM := capM) ⟨by omega, by omega, by omega, hbuf0, by rw [hbsz]; omega⟩
     hcap1 (by omega) (by omega) hcapM1 hcapMr hcapMN (by omega) hcapD8 (by omega) hbuf
@@ -722,6 +811,6 @@ theorem rest_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (by rw [hag4 _ (by decide)]; simp (config := {decide := true}) [T.Env.get_cons])
     (by rw [hag4 _ (by decide), hbPsz, get_cons_ne _ _ _ _ (by decide), get_cons_ne _ _ _ _ (by decide)]
         simp (config := {decide := true}) [T.Env.get_cons]; exact hwP)
-    hal2 hbi
+    hal2 hbi fcP Tw Q hFC
 
 end ConPanqueque.Prelude

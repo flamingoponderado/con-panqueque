@@ -71,10 +71,26 @@ carries the theorem's guarantee. A rejection may also mean an unsupported featur
 space, `MAP_NORESERVE`: only touched pages use memory); `PNK_MEM_SIZE` / `PNK_STACK_SIZE` (MiB) change the
 mapping (a smaller one turns an access past it into a crash, never an acceptance).
 
+## Parallel checking
+
+`pancake/build/checker_pool` (`make -C pancake checker_pool`, from `scripts/EmitPool.lean`'s
+`checker_pool.pnk`) is the pool program: the same front end, then `PNK_JOBS` processes (default 1; the
+harness forks after the input and the pin file are read) that walk the records in stream order, each
+checking the positions it claims from one shared counter and installing the others' definitions, theorems
+and opaques after con-ron's front door (the value is checked by its claimer only). It prints `accept` only if
+every process returned. The theorem
+[`main_pipeline_pool`](ConPanqueque/Start/PoolTop.lean) gives `main_pipeline_prelude`'s conclusion for it
+under one more assumption about the C harness, `ParallelAll` (one input, every record claimed by some
+process; see [docs/SOUNDNESS.md](docs/SOUNDNESS.md), A5).
+
+```sh
+PNK_JOBS=8 pancake/build/checker_pool < deps/con-leche/tests/e2e/wide_ok.ndjson
+```
+
 ## Benchmarks
 
 Wall time and peak resident memory, one run each, on one machine (32 hardware threads, 125 GiB,
-Ubuntu 26.04; load about 4). con-panqueque is single-threaded, so con-ron and con-leche (the
+Ubuntu 26.04; load about 4). These runs are sequential: con-ron and con-leche (the
 binaries shipped with the Lean v4.36.0 toolchain) ran with `--verified --jobs=1`. Commit `7b916ac`.
 
 | input | con-panqueque | con-ron | con-leche |
@@ -88,6 +104,33 @@ binaries shipped with the Lean v4.36.0 toolchain) ran with `--verified --jobs=1`
 All three accept `Init`, many and ctors. These
 are single runs on a shared machine, so times vary by about ±20 %. The synthetic inputs are
 generated test shapes, not real libraries.
+
+### Parallel
+
+Wall time by number of workers: `PNK_JOBS` for `checker_pool`, `--verified --jobs=N` for con-ron and
+con-leche. Speedups are over the same checker at one worker. One run each on the same machine, at load 7–17
+from other users, so these are rough. The Std and Mathlib inputs were exported with the toolchain's
+`leanexport`.
+
+| input | workers | con-panqueque | con-ron | con-leche |
+|---|---|---|---|---|
+| `Init` (57 972 decls) | 1 | 124 s | 84 s | 165 s |
+| | 4 | 49 s (2.5×) | 31 s (2.7×) | 31 s (5.3×) |
+| | 8 | 34 s (3.7×) | 29 s (2.9×) | 18 s (9.2×) |
+| | 16 | 30 s (4.1×) | 21 s (4.0×) | 18 s (9.2×) |
+| `Std` (558 MB, 96 622 decls) | 1 | 184 s | 168 s | 213 s |
+| | 4 | 77 s (2.4×) | 68 s (2.5×) | 47 s (4.6×) |
+| | 8 | 68 s (2.7×) | 43 s (4.0×) | 34 s (6.2×) |
+| | 16 | 63 s (2.9×) | 36 s (4.7×) | 31 s (7.0×) |
+| `Mathlib.Order.Basic` and its imports (526 MB, 117 915 decls) | 1 | 165 s | 254 s | 157 s |
+| | 4 | 70 s (2.4×) | 67 s (3.8×) | 37 s (4.2×) |
+| | 8 | 54 s (3.1×) | 65 s (3.9×) | 29 s (5.4×) |
+| | 16 | 56 s (3.0×) | 58 s (4.4×) | 25 s (6.4×) |
+
+Every checker accepts every input at every worker count. Our speedup is limited by the single-threaded
+front end that runs before the fork, and by the work every process repeats: checking inductives, and running
+the front door on every definition it installs. Each worker shares the parent's pages copy-on-write. On Init
+at 16 workers the processes' total proportional memory (PSS) is 4.4 GB; on Std it is 7.9 GB.
 
 ## Licence
 

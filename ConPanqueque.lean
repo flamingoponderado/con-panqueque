@@ -656,3 +656,6 @@ import ConPanqueque.T.Ind.BlockTeles
 import ConPanqueque.T.Ind.BlockAgree
 import ConPanqueque.T.Ind.ConsInds
 import ConPanqueque.T.Ind.SumCtorsAll
+import ConPanqueque.Bridge.PoolFold
+import ConPanqueque.T.Decl.Jobs
+import ConPanqueque.Front.PoolCall

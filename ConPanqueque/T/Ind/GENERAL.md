@@ -2690,3 +2690,103 @@ reset gives back that record's temporaries. Times are within the machine's noise
 3. *Compact app rows* (72 B → ~24 B a row; at 425 M apps, 30 GB → 10 GB): now the main memory term at Mathlib scale
    (apps 34·10^6 above: 2.6 GB of the 4.4 GB is the app table).
 4. Round 7/8 items: inductives/opaques in the scratch bracket.
+
+## Parallel checking: a pool of forked workers (round 13, 2026-12-07)
+
+**Goal.** Check on several cores the way con-ron's check phase does (`Arena/Pooled.lean` `PooledAccepts`,
+`Bridge/Checker/Pooled.lean` `pooled_fold`, `Capstone.lean`'s `ParallelAll`): the front end once, then workers
+that claim record positions from one shared counter, each running the verified job on its positions in
+increasing order; the only assumption about the pool is con-ron's — position lists, one per worker, covering
+every record, each increasing, each accepting.
+
+**Why not con-ron's index.** con-ron's job reads a *frozen stream index* (`buildIndex`: every record's
+`declConstants`, recursors included, interned up front; a job sees `IStreamIndex.view k`, the entries below its
+first counter). The port's environment is the sequential index the fold pushes (`EnvRel`: `C.fe.find?` is one
+name ↦ block table in memory, no first-counter views), and its Pancake step proofs rely on that (the inductive
+arm's `IndRun`/`blockReadsAt_bridge` need `FoldOK` at the walked environment). Porting con-ron's index would
+mean a Pancake `declConstants` (the recursor generator without the checks) and counter-gated lookups at every
+environment read. Instead a worker **walks** the records in stream order (`ConPanqueque/Bridge/PoolFold.lean`):
+
+* at a position it claimed: the sequential fold's bracketed step (`checkDeclStepB`, unchanged);
+* at another worker's position: a definition, theorem or opaque is *installed* (`installValue`: the caches
+  flushed, con-ron's front door `checkConstantVal` — name fresh, guards, the type a type — the value's syntactic
+  guards `valueGuards` for a definition, then the constant pushed; the value is not type-checked); every other
+  record (inductive, quotient, axiom) is checked as at a claimed position;
+* any other answer stops the walk.
+
+The front door is what keeps the walk's invariant **unconditional**: what an install pushes is well formed in the
+extended environment (`ConstWF` from `checkConstantVal_typeWF`, `valueGuards_bridge`, `constWF_defnInfo`), so
+`SeqOK (streamEnv (take k)) fe s` holds at every position whatever the rest of the stream is
+(`install_seqOK`, `jobStep_inv`), and every Pancake step proof (which needs `SeqOK`) applies at every position.
+A first version installed without the front door: the twin proof went through with the invariant conditional
+on con-leche accepting the prefix, but then a position past an unaccepted prefix had no Pancake refinement at
+all (the inductive arm needs `FoldOK`), and the walk's spec could only be "if it returns, …" — which the
+SpecR-composed front end cannot consume. Measured on Init (unverified prototype): the front door costs ~25 %
+of the parallel wall time at 8–16 workers (34.6 s vs 28.2 s at 8).
+
+**The twin theorem** (`PoolFold.lean`): `jobs_procOK`: an accepted walk with claim answers `as` is `ProcOK`: at
+each claimed position `k`, every prefix up to `k` accepted by con-leche makes the prefix `k+1` accepted (the
+claimed step's `DeclOut.run` + con-ron's `PrefixOK.step`). `pool_prefix`: workers whose claims cover every
+position, each `ProcOK`, give every prefix — con-ron's `pooled_foldP` with the worker step "the claimed
+position's prefix one longer" (`JobChain` over `claimList`). `pool_bridge`: con-leche's `checkDeclsPure`
+accepts.
+
+**The Pancake walk** (`ConPanqueque/T/Decl/Jobs.lean`): `installStep` (`ins_spec`, the arms' install tail
+`ins_tail`), `jobPos` (one position: two fresh heap cells, `@claim(0, 0, c, 16)` — the C side writes the answer
+and the position, the program checks the position — the heap mark reset, then by the answer the install, the
+bracketed step (the fold body's code) or `return 1`), `checkJobsGo` (the recursion). The twin step depends on
+the FFI answer, so these are proved with the trivial twin `pure ()` and every fact in the answer relation
+(`specR_forget`, `specR_callP`/`specR_callRetP` thread the real twin state through `Qc`, trace facts through
+`Keeps`: an FFI event in the trace and the byte order survive any program, `ioEvents_mono`/`eval_be'`). The byte
+order is not in `SR`, so the FFI write lemma (`specR_ffiwI`, `writeHB`/`sr_writeB` = the front end's
+`writeH`/`sr_write` at any byte order) hands the continuation the state's `be`; the verdict theorems fix it to
+little-endian. `JobsPost`: the answers `as` (each a `ClaimEv` in the trace), the walk reaching every position
+unless it stopped, every answer but the last `0`/`1`, and `ProcOK`-from-`i`.
+
+**The pool program** (`Front/PoolCall.lean`, `Start/MainPool.lean`, `Start/PoolTop.lean`): the front-end chain is
+generalized over its last piece (`Prelude/Rest3.lean`: `preludePG`/`mainP3G`/`restP3G`/`twin3G`/`Post3G`/`FCSpec`,
+`main_spec3G`, `rest_spec3G`; `Start/Main4.lean`: `mainCore3G`, `core_verdict3G` with a verdict parameter); the
+sequential instances (`foldFC`, `main_spec3`, `core_verdict3`) keep `main_pipeline_prelude` and the emitted
+`checker.pnk` (byte-identical to d35 apart from three unused functions). `poolCallP`: the record count stored in
+a fresh cell, `@spawn(0, 0, c, 8)`, the word read back checked, then `checkJobsGo(kRB, 0, n, kps)`. `post3_pool`
+reads `Post3G … PoolQ` at con-leche's level (`PoolVerdict`); `Post3G` now also records that the pin file decoded
+(`decodePinsI = some`, which the sets phase already knew), so every process works at the same pin list.
+`main_pool`: one process of the emitted pool program. `main_pipeline_pool`: every process returning +
+`ParallelAll` ⇒ `main_pipeline_prelude`'s conclusion (at the decoded pin list). Robustness of the assumption:
+a claim event names its position, and the assumption reads "every answer of that process at `k` is 1, at every
+`j < k` 0 or 1", so it holds of the real traces and no event the proof does not account for can make it true
+wrongly.
+
+**C side** (`pancake/ffi_checker.c`): `ffispawn` (fork `PNK_JOBS − 1`, `PR_SET_PDEATHSIG`), `fficlaim`
+(`__atomic_fetch_add` on a `MAP_SHARED` counter, taken when the process has passed its previous claim; `2` when
+the counter passed `n` or the pool aborted), `cml_exit` (parent: accept iff own return and every child exit
+status 0), `ffireject` (abort flag, kill children). The sequential `checker` never calls them.
+
+**Results** (one run each, 32 hardware threads, load 7–17 from other users; wall time s / speed-up over the
+same checker's 1 worker; ours = `checker_pool`, sum of PSS over the processes in parentheses; con-ron and
+con-leche `--verified --jobs=N`, the toolchain binaries):
+
+| input | N | ours | con-ron | con-leche |
+|---|---|---|---|---|
+| Init (348 MB, 57 972 decls) | 1 | 124.1 (0.97 GB) | 83.9 | 165.3 |
+| | 2 | 82.1 / 1.5× (1.2 GB) | 51.9 / 1.6× | 50.2 / 3.3× |
+| | 4 | 49.1 / 2.5× (1.7 GB) | 30.8 / 2.7× | 31.0 / 5.3× |
+| | 8 | 34.0 / 3.7× (2.7 GB) | 29.3 / 2.9× | 18.0 / 9.2× |
+| | 16 | 30.2 / 4.1× (4.4 GB) | 21.2 / 4.0× | 17.9 / 9.2× |
+| Std (558 MB, 96 622) | 1 | 184.2 (1.4 GB) | 168.0 | 212.6 |
+| | 4 | 76.7 / 2.4× (2.9 GB) | 68.1 / 2.5× | 46.6 / 4.6× |
+| | 8 | 68.1 / 2.7× (4.6 GB) | 42.5 / 4.0× | 34.3 / 6.2× |
+| | 16 | 62.5 / 2.9× (7.9 GB) | 35.6 / 4.7× | 30.5 / 7.0× |
+| Mathlib.Order.Basic closure (526 MB, 117 915) | 1 | 165.2 (1.5 GB) | 253.5 | 156.6 |
+| | 4 | 70.3 / 2.4× (2.4 GB) | 67.2 / 3.8× | 37.4 / 4.2× |
+| | 8 | 54.1 / 3.1× (3.5 GB) | 65.2 / 3.9× | 29.1 / 5.4× |
+| | 16 | 55.9 / 3.0× (5.5 GB) | 57.7 / 4.4× | 24.5 / 6.4× |
+| many 10⁶ | 1 | 19.9 | 10.8 | 8.3 |
+| | 16 | 17.2 / 1.2× | 10.2 | 6.6 |
+
+What limits ours: the front end (parse + passes, single-threaded before the fork) and the walk's serial part
+(every process checks every inductive/quotient/axiom record and runs the front door on every value record up to
+its last claim). On many 10⁶ (trivial records) the front end is the whole run. Each process's RSS is about the
+sequential one (copy-on-write after the fork; sum of PSS grows ~0.25 GB per worker on Init).
+Fixtures: `checker_pool` at `PNK_JOBS=1` and `=4` gives the same accept/reject verdict as `checker` on all 612
+e2e fixtures (340 accepts).
