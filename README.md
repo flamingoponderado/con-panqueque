@@ -7,6 +7,11 @@ Pancake language and compiler. A sibling of
 [con-pastel](https://github.com/flamingoponderado/con-pastel), which
 translates con-leche to CakeML.
 
+> **Warning: experimental.** This is research code. Nobody has reviewed it carefully,
+> neither the proofs' statements and assumptions nor the trusted C harness and toolchain. It is
+> distributed as is, without warranty of any kind (see [LICENSE](LICENSE)). Do not rely on it
+> as your only check.
+
 **Status: soundness relative to con-leche's pure checker, under stated hypotheses.**
 The theorem [`main_pipeline_prelude`](ConPanqueque/Start/Main4.lean) proves that if the
 compiled checker accepts an input, con-leche's frontend parses it, con-leche's own
@@ -16,8 +21,7 @@ prelude's bytes itself (`ConPanqueque/Prelude/`), moves the input's own copy of 
 prelude declaration into that declaration's slot (con-ron's `frontOf`), and checks that the
 `Nat`-operation hoist is the identity. The proof assumes that Lean's runtime hashes match their
 definitions. The port does not prove that it gives the same verdict as con-leche: it does
-not reach con-leche's cached checker, it does not prove completeness, and it still rejects
-inductive records (so it accepts nothing until the inductive arm is wired). See
+not reach con-leche's cached checker and it does not prove completeness. See
 [docs/SOUNDNESS.md](docs/SOUNDNESS.md) for every assumption, [STATUS.md](STATUS.md)
 for the exact statement and gaps, and [PLAN.md](PLAN.md) for the design.
 
@@ -29,6 +33,14 @@ for the exact statement and gaps, and [PLAN.md](PLAN.md) for the design.
   downloads the CakeML compiler release (checked against its SHA-256),
   compiles `count.pnk` with `cake --pancake` and runs it.
 
+## Platform
+
+Linux x86-64 only; tested on Ubuntu (26.04). The Makefile fetches the x86-64 CakeML compiler
+(`cake-x64-64`) and builds an x86-64 binary. CakeML's Pancake compiler also targets RISC-V and ARM
+(among others); a build for those targets would need the matching `cake` release, a harness compiled
+for that target, and a check that the fixed memory address in `ffi_checker.c` is available there. None
+of this is set up yet.
+
 ## Building
 
 ```sh
@@ -39,7 +51,7 @@ make -C pancake test  # the Pancake toolchain check
 
 ## Running the checker
 
-The checker is the Pancake program `mainBody2` (`ConPanqueque/Start/Main3.lean`), the program the theorem
+The checker is the Pancake program `mainBody3` (`ConPanqueque/Start/Main4.lean`), the program the theorem
 is about. `scripts/Emit.lean` prints it as Pancake source and checks that the printed text parses back to
 the same program; `cake --pancake` compiles it; `pancake/ffi_checker.c` is the C harness (input on stdin,
 memory mapped at a fixed address).
@@ -51,17 +63,31 @@ make -C pancake checker             # cake --pancake + cc -> pancake/build/check
 pancake/build/checker < deps/con-leche/tests/e2e/wide_ok.ndjson
 ```
 
+Run it from the repository root: it reads con-leche's `Nat`-operation pins from `pins/pins.ndjson`
+(or the file named by `$CONPANQUEQUE_PINS`).
+
 It reads a lean4export NDJSON file on stdin and prints `accept` (exit 0) or `reject` (exit 1). Only `accept`
-carries the theorem's guarantee. A rejection may also mean an unsupported feature (inductives, axioms,
-quotients) or an exhausted resource. The harness maps the layout's whole extent (564 GiB of address
+carries the theorem's guarantee. A rejection may also mean an unsupported feature or an exhausted resource. The harness maps the layout's whole extent (928 GiB of address
 space, `MAP_NORESERVE`: only touched pages use memory); `PNK_MEM_SIZE` / `PNK_STACK_SIZE` (MiB) change the
 mapping (a smaller one turns an access past it into a crash, never an acceptance).
 
-**Platform.** The Makefile fetches the x86-64 CakeML compiler (`cake-x64-64`) and builds an x86-64 binary,
-so the checker currently runs on x86-64 Linux only. CakeML's Pancake compiler also targets RISC-V and ARM
-(among others); a build for those targets would need the matching `cake` release, a harness compiled for that
-target, and a check that the fixed memory address in `ffi_checker.c` is available there. None of this is set
-up yet.
+## Benchmarks
+
+Wall time and peak resident memory, one run each, on one machine (32 hardware threads, 125 GiB,
+Ubuntu 26.04; load about 4). con-panqueque is single-threaded, so con-ron and con-leche (the
+binaries shipped with the Lean v4.36.0 toolchain) ran with `--verified --jobs=1`. Commit `7b916ac`.
+
+| input | con-panqueque | con-ron | con-leche |
+|---|---|---|---|
+| Lean's `Init` library (lean4export, 348 MB, 57 972 declarations) | 104 s / 0.99 GB | 61 s / 0.88 GB | 101 s / 0.48 GB |
+| many: 10^6 small independent definitions (160 MB) | 19.7 s / 0.55 GB | 10.6 s / 1.27 GB | 8.5 s / 0.68 GB |
+| chain: 10^6 definitions, each unfolding to the previous (215 MB) | 21.6 s / 0.77 GB, accept | 10.3 s / 1.07 GB, no verdict (fuel exhausted) | 6.7 s / 0.64 GB, no verdict (fuel exhausted) |
+| ctors: one inductive with 2 000 constructors (336 MB) | 37.6 s / 1.14 GB | 7.6 s / 1.87 GB | 12.3 s / 0.77 GB |
+| spine: one definition applying a term to 10^6 arguments (210 MB) | 10.2 s / 0.98 GB | no verdict after 4.5 h (stopped) | not run |
+
+All three accept `Init`, many and ctors. These
+are single runs on a shared machine, so times vary by about ±20 %. The synthetic inputs are
+generated test shapes, not real libraries.
 
 ## Licence
 
