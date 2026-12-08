@@ -24,21 +24,23 @@ def base : Nat := 2 ^ 32
 Every store table but the persistent `app` table, and every memo region, has the same geometry:
 `gN = 2^gB` hash slots, `gCap` rows and a `gKcap`-word key heap.  The rows stay below `gN / 2` (linear
 probing at load ≤ 1/2), and `gCap ≤ 2^26` (a narrow handle's index field, `V/ESort.lean`'s `SepK.cap`).
-A table spans `24 + 8·gN + 32·gCap + 8·gKcap` bytes (5 GiB), inside its `TW` band.
+A table spans `24 + 8·gN + 32·gCap + 8·gKcap` bytes (19 GiB), inside its 32 GiB `TW` band.  The key heap
+(16 GiB) is that large for the literal table: one record of big-`Nat` arithmetic keeps every intermediate
+literal (`perf/gf3-matrix-product`: ~3.5 GiB of 609 961-bit literals in one declaration).
 
 The persistent `app` table (kind 13, tier 0: Init's 5.3 M rows, ~425 M at Mathlib scale) has its own
 geometry `geoA` in a `TWA` band at `A0`: `gNA = 2^30` slots, `gCapA = 2^29` rows (an `app` handle is wide,
 30 index bits; `capW 13 = 2^29`), a `gKcapA`-word key heap (two words a row): 32 GiB.
 
-The program's whole extent, `H0 + 8·HNw` bytes past `base` (928 GiB), is mapped by `pancake/ffi_checker.c`
+The program's whole extent, `H0 + 8·HNw` bytes past `base` (2.66 TiB), is mapped by `pancake/ffi_checker.c`
 (`PNK_MEM_SIZE`) without reserving it: only touched pages cost memory, and fresh pages read zero.  Every
 table's slot array grows from a small live range (`V/Grow.lean`), so a large band costs address space
 only. -/
 def gB : Nat := 27
 def gN : Nat := 2 ^ gB
 def gCap : Nat := 2 ^ 26
-def gKcap : Nat := 2 ^ 28
-def TW : Nat := 2 ^ 33
+def gKcap : Nat := 2 ^ 31
+def TW : Nat := 2 ^ 35
 def T0 : Nat := 2 ^ 24
 def M0 : Nat := T0 + 38 * TW
 def E0 : Nat := M0 + 37 * TW
@@ -227,7 +229,7 @@ theorem addr_add (x y : Nat) : BitVec.ofNat 64 x + BitVec.ofNat 64 y = BitVec.of
   ConPanqueque.Scan.ofNat_add64 x y
 
 /-- Membership in a band's table, as arithmetic on offsets. -/
-theorem inR_geoAt (o b0 a : Nat) (ho : o + TW ≤ 2 ^ 40) (ha : a < 2 ^ 64) :
+theorem inR_geoAt (o b0 a : Nat) (ho : o + TW ≤ 2 ^ 44) (ha : a < 2 ^ 64) :
     ConPanqueque.V.inR (geoAt o b0) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 24 + 8 * gN + 32 * gCap + 8 * gKcap := by
   unfold ConPanqueque.V.inR geoAt
   simp only

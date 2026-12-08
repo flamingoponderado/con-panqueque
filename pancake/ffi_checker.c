@@ -81,7 +81,7 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
 /* The layout's constants (ConPanqueque/Code/Layout.lean): base, band width TW, memo bands from M0,
    each table's slot array 8 * gN bytes from offset 24 (after the count, key-heap top and live-mask words). */
 #define REL_BASE 0x100000000UL
-#define REL_TW (1UL << 33)
+#define REL_TW (1UL << 35)
 #define REL_M0 ((1UL << 24) + 38 * REL_TW)
 #define REL_SLOTS (8UL << 27)
 #define REL_NREG 35          /* the memo, cache and mode-memo regions; not envM/tblM */
@@ -236,11 +236,11 @@ static unsigned long env_mib(const char *name, unsigned long dflt) {
 }
 
 /* The layout's extent (ConPanqueque/Code/Layout.lean, `SZ = H0 + 8 * HNw` bytes past PNK_BASE):
-   16 MiB of descriptors, 75 table/memo bands of TW = 8 GiB, an 8 GiB environment heap, the persistent
-   app table's 64 GiB band and a 256 GiB value heap: 950288 MiB.  The default maps that plus 1 GiB of slack.  MAP_NORESERVE
+   16 MiB of descriptors, 75 table/memo bands of TW = 32 GiB, an 8 GiB environment heap, the persistent
+   app table's 64 GiB band and a 256 GiB value heap: 2793488 MiB.  The default maps that plus 1 GiB of slack.  MAP_NORESERVE
    reserves no memory up front (only touched pages count), and fresh anonymous pages read zero,
    as the proofs' initial memory (`InitMem`) assumes. */
-#define PNK_LAYOUT_MIB 950288UL
+#define PNK_LAYOUT_MIB 2793488UL
 
 int main(void) {
   const unsigned long mib = 1024UL * 1024UL;

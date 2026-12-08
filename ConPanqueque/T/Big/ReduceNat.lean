@@ -1,5 +1,6 @@
 import ConPanqueque.T.Big.RawNat
 import ConPanqueque.T.Ex.StripPis
+import ConPanqueque.T.HeapMark
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -33,6 +34,8 @@ def zY := ofString "rdy"
 def zR := ofString "rdr"
 def zO := ofString "rdo"
 def zP2 := ofString "rdp2"
+/-- The heap mark of a `reduceNat` leaf: the top at entry, put back once the answer word is known. -/
+def zM := ofString "rdm"
 def fNbAdd := ofString "nbAdd"
 def fNbSub := ofString "nbSub"
 def fNbMul := ofString "nbMul"
@@ -768,6 +771,70 @@ def fNbShr := ofString "nbShr"
 @[simp] theorem rd_nY_ne_zO : nY ≠ zO := by decide
 @[simp] theorem rd_zO_ne_rZ : zO ≠ rZ := by decide
 @[simp] theorem rd_rZ_ne_zO : rZ ≠ zO := by decide
+@[simp] theorem rd_zM_ne_zF : zM ≠ zF := by decide
+@[simp] theorem rd_zF_ne_zM : zF ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zB : zM ≠ zB := by decide
+@[simp] theorem rd_zB_ne_zM : zB ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zG : zM ≠ zG := by decide
+@[simp] theorem rd_zG_ne_zM : zG ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zA : zM ≠ zA := by decide
+@[simp] theorem rd_zA_ne_zM : zA ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zC : zM ≠ zC := by decide
+@[simp] theorem rd_zC_ne_zM : zC ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zU : zM ≠ zU := by decide
+@[simp] theorem rd_zU_ne_zM : zU ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zE : zM ≠ zE := by decide
+@[simp] theorem rd_zE_ne_zM : zE ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zN : zM ≠ zN := by decide
+@[simp] theorem rd_zN_ne_zM : zN ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zL : zM ≠ zL := by decide
+@[simp] theorem rd_zL_ne_zM : zL ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zP : zM ≠ zP := by decide
+@[simp] theorem rd_zP_ne_zM : zP ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zW : zM ≠ zW := by decide
+@[simp] theorem rd_zW_ne_zM : zW ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zX : zM ≠ zX := by decide
+@[simp] theorem rd_zX_ne_zM : zX ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zY : zM ≠ zY := by decide
+@[simp] theorem rd_zY_ne_zM : zY ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zR : zM ≠ zR := by decide
+@[simp] theorem rd_zR_ne_zM : zR ≠ zM := by decide
+@[simp] theorem rd_zM_ne_zO : zM ≠ zO := by decide
+@[simp] theorem rd_zO_ne_zM : zO ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lFl : zM ≠ lFl := by decide
+@[simp] theorem rd_lFl_ne_zM : lFl ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lDh : zM ≠ lDh := by decide
+@[simp] theorem rd_lDh_ne_zM : lDh ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lDt : zM ≠ lDt := by decide
+@[simp] theorem rd_lDt_ne_zM : lDt ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lDg : zM ≠ lDg := by decide
+@[simp] theorem rd_lDg_ne_zM : lDg ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lDi : zM ≠ lDi := by decide
+@[simp] theorem rd_lDi_ne_zM : lDi ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lRp : zM ≠ lRp := by decide
+@[simp] theorem rd_lRp_ne_zM : lRp ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lRn : zM ≠ lRn := by decide
+@[simp] theorem rd_lRn_ne_zM : lRn ≠ zM := by decide
+@[simp] theorem rd_zM_ne_kFu : zM ≠ kFu := by decide
+@[simp] theorem rd_kFu_ne_zM : kFu ≠ zM := by decide
+@[simp] theorem rd_zM_ne_kD : zM ≠ kD := by decide
+@[simp] theorem rd_kD_ne_zM : kD ≠ zM := by decide
+@[simp] theorem rd_zM_ne_kE : zM ≠ kE := by decide
+@[simp] theorem rd_kE_ne_zM : kE ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lFle : zM ≠ lFle := by decide
+@[simp] theorem rd_lFle_ne_zM : lFle ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lDir : zM ≠ lDir := by decide
+@[simp] theorem rd_lDir_ne_zM : lDir ≠ zM := by decide
+@[simp] theorem rd_zM_ne_lKb : zM ≠ lKb := by decide
+@[simp] theorem rd_lKb_ne_zM : lKb ≠ zM := by decide
+@[simp] theorem rd_zM_ne_qH : zM ≠ qH := by decide
+@[simp] theorem rd_qH_ne_zM : qH ≠ zM := by decide
+@[simp] theorem rd_zM_ne_nX : zM ≠ nX := by decide
+@[simp] theorem rd_nX_ne_zM : nX ≠ zM := by decide
+@[simp] theorem rd_zM_ne_nY : zM ≠ nY := by decide
+@[simp] theorem rd_nY_ne_zM : nY ≠ zM := by decide
+@[simp] theorem rd_zM_ne_rZ : zM ≠ rZ := by decide
+@[simp] theorem rd_rZ_ne_zM : rZ ≠ zM := by decide
 
 section
 variable {σ : Type}
@@ -814,14 +881,20 @@ theorem specR_callRN {β : Type} {C : Ctx} (hok : CtxOK C) (hc : BigCodes C)
       (rn_spec C hok hc s h)))
     (fun o w s' H' hp ⟨hs, hm⟩ => by subst hs; exact hk o H' w hp hm)
 
+/-- A leaf of `reduceNat`: both arguments to literals (copied into heap blocks), then the operation.  Every
+allocation in between (the arguments' `whnf`, the copies, the operation's temporaries, its result block and
+key copy) is dead once the answer word (a store handle) is known, so the heap top goes back to its value at
+entry (`specR_markI`/`specR_resetI`): a record that runs many big-`Nat` operations keeps none of their blocks. -/
 def rdLeaf (fn : MlS) : ProgHOL 64 :=
-  .seq (.call (some (some (.local, zW), none)) fW [vv kFu, vv kD, vv zA])
+  .seq (.assign .local zM (.var .global gHt))
+  (.seq (.call (some (some (.local, zW), none)) fW [vv kFu, vv kD, vv zA])
   (.seq (.call (some (some (.local, zX), none)) fRaw [vv zW])
   (.ite (.cmp .equal (vv zX) (.const 0)) (.return (.const 0))
   (.seq (.call (some (some (.local, zW), none)) fW [vv kFu, vv kD, vv zB])
   (.seq (.call (some (some (.local, zY), none)) fRaw [vv zW])
   (.ite (.cmp .equal (vv zY) (.const 0)) (.return (.const 0))
-  (.seq (.call (some (some (.local, zR), none)) fn [vv zX, vv zY]) (.return (vv zR))))))))
+  (.seq (.call (some (some (.local, zR), none)) fn [vv zX, vv zY])
+  (.seq (.assign .global gHt (.var .local zM)) (.return (vv zR))))))))))
 
 /-- The twin's leaf: both arguments to literals, then the operation. -/
 def leafT (r : CoreFnsA) (d : Nat) (a b : EIdx) (op : NatBinOp) : AM (Option EIdx) :=
@@ -846,21 +919,32 @@ theorem rd_leaf (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C) 
     {H0 : List (BitVec 64)} {s : AState} {Γ : Env} {D : List MlS} (hs : Q s) (hp0 : C.H <+: H0) (d : Nat) (hd : d < 2 ^ 63) (a b : EIdx)
     (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hD0 : Γ.get kD = some (BitVec.ofNat 64 d))
     (hA : Γ.get zA = some (Enc.idxW a)) (hB : Γ.get zB = some (Enc.idxW b))
-    (hDD : zW ∈ D ∧ zX ∈ D ∧ zY ∈ D ∧ zR ∈ D)
+    (hDD : zW ∈ D ∧ zX ∈ D ∧ zY ∈ D ∧ zR ∈ D) (hzM : zM ∈ D)
     (hnX : Γ.get zX = none) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] D) (rdLeaf fn) s (leafT (knot mode C n) d a b op) (UD.PostO C) := by
   unfold rdLeaf leafT
+  refine specR_markI (C := ctxH C H0) zM hzM (fun Hm hpm => ?_)
+  have hpm0 : C.H <+: Hm := hp0.trans hpm
+  generalize hΓm : ((zM, cellA (ctxH C H0) Hm.length) :: Γ : Env) = Γm
+  have hM : Env.get Γm zM = some (cellA C Hm.length) := by rw [← hΓm]; simp; rfl
+  have hΓ : ∀ y, y ≠ zM → Env.get Γm y = Γ.get y := fun y hy => by rw [← hΓm]; simp [hy]
+  replace hFu := (hΓ kFu (by decide)).trans hFu
+  replace hD0 := (hΓ kD (by decide)).trans hD0
+  replace hA := (hΓ zA (by decide)).trans hA
+  replace hB := (hΓ zB (by decide)).trans hB
+  replace hnX := (hΓ zX (by decide)).trans hnX
+  change SpecR (Inv (ctxH C Hm) s Γm [] D) _ s _ (UD.PostO C)
   refine specR_callKC zW fW kParams _ (whnfE C fWB) [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a] (by decide)
-    rfl hDD.1 hcw ⟨by simp [hFu], by simp [hD0], by simp [hA], trivial⟩ (hW H0 s hp0 hs d a hd)
+    rfl hDD.1 hcw ⟨by simp [hFu], by simp [hD0], by simp [hA], trivial⟩ (hW Hm s hpm0 hs d a hd)
     (fun w1 s1 H1 hp1 hrun1 => ?_)
-  refine specR_callRN (C := ctxH (ctxH C H0) H1) (ctxOK_H hok _) (bigCodes_H hc _) hcr zX (vv zW) w1 hDD.2.1 (by simp)
+  refine specR_callRN (C := ctxH (ctxH C Hm) H1) (ctxOK_H hok _) (bigCodes_H hc _) hcr zX (vv zW) w1 hDD.2.1 (by simp)
     (fun o1 H2 x hp2 hx => ?_)
   rcases o1 with _ | n1
   · simp only at hx; subst hx
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
     refine specR_returnI _ 0 rfl (fun t ht => ?_)
-    exact ⟨H2, hp0.trans (hp1.trans hp2), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+    exact ⟨H2, hpm0.trans (hp1.trans hp2), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
   obtain ⟨ox, rfl, hbx⟩ := hx
   refine specR_atEntry fun t0 ht0 => ?_
   have hox : ox < C.HN := by
@@ -872,7 +956,7 @@ theorem rd_leaf (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C) 
   have hQ1 : Q s1 := hQ s d a w1 s1 hs hrun1
   refine specR_callKC (C := ctxH C H2) zW fW kParams _ (whnfE C fWB) [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b]
     (by decide) rfl hDD.1 hcw ⟨by simp [hFu], by simp [hD0], by simp [hB], trivial⟩
-    (hW H2 s1 (hp0.trans (hp1.trans hp2)) hQ1 d b hd) (fun w2 s2 H3 hp3 hrun2 => ?_)
+    (hW H2 s1 (hpm0.trans (hp1.trans hp2)) hQ1 d b hd) (fun w2 s2 H3 hp3 hrun2 => ?_)
   refine specR_callRN (C := ctxH (ctxH C H2) H3) (ctxOK_H hok _) (bigCodes_H hc _) hcr zY (vv zW) w2 hDD.2.2.1 (by simp)
     (fun o2 H4 y hp4 hy => ?_)
   rcases o2 with _ | n2
@@ -880,7 +964,7 @@ theorem rd_leaf (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C) 
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
     refine specR_returnI _ 0 rfl (fun t ht => ?_)
-    exact ⟨H4, hp0.trans (hp1.trans (hp2.trans (hp3.trans hp4))), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+    exact ⟨H4, hpm0.trans (hp1.trans (hp2.trans (hp3.trans hp4))), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
   obtain ⟨oy, rfl, hby⟩ := hy
   refine specR_atEntry fun t1 ht1 => ?_
   have hoy : oy < C.HN := by
@@ -895,11 +979,13 @@ theorem rd_leaf (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C) 
     ⟨by simp; rfl, by simp; rfl, trivial⟩ (UD.PostO (ctxH C H4)) (fun r w _ _ => w = optW r)
     (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nbParams _ rfl hlk)
-      (hfn H4 s2 ox oy n1 n2 (hp0.trans (hp1.trans (hp2.trans (hp3.trans hp4)))) hbx' hby))
+      (hfn H4 s2 ox oy n1 n2 (hpm0.trans (hp1.trans (hp2.trans (hp3.trans hp4)))) hbx' hby))
     (fun r w s' H5 hp5 hw => ?_)
   subst hw
+  refine specR_resetI (C := ctxH (ctxH C H4) H5) zM Hm (hp1.trans (hp2.trans (hp3.trans (hp4.trans hp5))))
+    (by first | exact hM | (simp; exact hM)) ?_
   refine specR_returnI _ (optW r) (by simp) (fun t ht => ?_)
-  exact ⟨H5, hp0.trans (hp1.trans (hp2.trans (hp3.trans (hp4.trans hp5)))), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+  exact ⟨Hm, hpm0, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 def opTab : List (Nat × NatBinOp) := [(15, .add), (16, .sub), (17, .mul), (18, .pow), (19, .beq), (20, .ble),
   (21, .div), (22, .mod), (23, .gcd), (24, .land), (25, .lor), (26, .xor), (27, .shiftLeft), (28, .shiftRight)]
@@ -955,7 +1041,7 @@ theorem rd_chain (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e] (whnfE C fWB) s1 ((knot mode C n).whnf d e)
       (PostK (ctxH C H)))
     {H0 : List (BitVec 64)} {s : AState} {D : List MlS} (hs : Q s) (hp0 : C.H <+: H0) (d : Nat) (hd : d < 2 ^ 63) (a b : EIdx)
-    (c : NIdx) (hDD : zW ∈ D ∧ zX ∈ D ∧ zY ∈ D ∧ zR ∈ D ∧ zP ∈ D) :
+    (c : NIdx) (hDD : zW ∈ D ∧ zX ∈ D ∧ zY ∈ D ∧ zR ∈ D ∧ zP ∈ D) (hzM : zM ∈ D) :
     ∀ (L : List NbE) (Γ : Env), (∀ e ∈ L, e.i < pinCount ∧
       C.code.lookup e.fn = some (nbParams.map (fun p => (p, ShapeHOL.one)), e.body C, .one) ∧
       ∀ (H : List (BitVec 64)) s1 px py a b, C.H <+: H → BlkAt H px (limbs a) → BlkAt H py (limbs b) →
@@ -982,12 +1068,12 @@ theorem rd_chain (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C)
         (fun h => absurd h (by decide))
       rw [ite_eq_left hce]
       exact rd_leaf mode n hok hc hcr hcw Q hQ hW e.op e.fn (e.body C) hcf hfn hs hp0 d hd a b (by simp [hFu])
-        (by simp [hD0]) (by simp [hA]) (by simp [hB]) ⟨hDD.1, hDD.2.1, hDD.2.2.1, hDD.2.2.2.1⟩ (by simp [hnX])
+        (by simp [hD0]) (by simp [hA]) (by simp [hB]) ⟨hDD.1, hDD.2.1, hDD.2.2.1, hDD.2.2.2.1⟩ hzM (by simp [hnX])
     · have hne : Enc.idxW c ≠ Enc.idxW C.pins.names[e.i] := fun h => hce (Enc.idxW_inj h)
       refine specR_ifI _ 0 (by simp [sev, hC, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
         (fun h => absurd rfl h) (fun _ => ?_)
       rw [ite_eq_right hce]
-      exact rd_chain mode n hok hc hcr hcw Q hQ hW hs hp0 d hd a b c hDD L _
+      exact rd_chain mode n hok hc hcr hcw Q hQ hW hs hp0 d hd a b c hDD hzM L _
         (fun e' he' => hL e' (List.mem_cons_of_mem _ he')) (by simp [hFu]) (by simp [hD0]) (by simp [hA])
         (by simp [hB]) (by simp [hC]) (by simp [hnX])
 
@@ -1002,13 +1088,16 @@ theorem specR_gLitI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D :
 theorem litW_and1 (fe : IFEnv) : litW fe &&& 1#64 = boolW fe.natLit := by
   unfold litW boolW; cases fe.natLit <;> cases fe.strLit <;> decide
 
+/-- `Nat.succ` of a literal; its heap goes back as in `rdLeaf`. -/
 def rdSucc (C : Ctx) : ProgHOL 64 :=
-  .seq (.call (some (some (.local, zW), none)) fW [vv kFu, vv kD, vv zB])
+  .seq (.assign .local zM (.var .global gHt))
+  (.seq (.call (some (some (.local, zW), none)) fW [vv kFu, vv kD, vv zB])
   (.seq (.call (some (some (.local, zX), none)) fRaw [vv zW])
   (.ite (.cmp .equal (vv zX) (.const 0)) (.return (.const 0))
   (allocP C zO (.const 16) (.seq (.store (vv zO) (.const 1))
   (.seq (.store (.op .add [vv zO, .const 8]) (.const 1))
-  (.seq (.call (some (some (.local, zR), none)) fNbAdd [vv zX, vv zO]) (.return (vv zR))))))))
+  (.seq (.call (some (some (.local, zR), none)) fNbAdd [vv zX, vv zO])
+  (.seq (.assign .global gHt (.var .local zM)) (.return (vv zR))))))))))
 
 def succT (r : CoreFnsA) (d : Nat) (b : EIdx) : AM (Option EIdx) :=
   r.whnf d b >>= fun w => rawNatLit? w >>= fun o => match o with
@@ -1026,20 +1115,29 @@ theorem rd_succ (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (PostK (ctxH C H)))
     {H0 : List (BitVec 64)} {s : AState} {Γ : Env} {D : List MlS} (hs : Q s) (hp0 : C.H <+: H0) (d : Nat) (hd : d < 2 ^ 63) (b : EIdx)
     (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hD0 : Γ.get kD = some (BitVec.ofNat 64 d))
-    (hB : Γ.get zB = some (Enc.idxW b)) (hDD : zW ∈ D ∧ zX ∈ D ∧ zO ∈ D ∧ zR ∈ D) :
+    (hB : Γ.get zB = some (Enc.idxW b)) (hDD : zW ∈ D ∧ zX ∈ D ∧ zO ∈ D ∧ zR ∈ D) (hzM : zM ∈ D) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] D) (rdSucc C) s (succT (knot mode C n) d b) (UD.PostO C) := by
   unfold rdSucc succT
+  refine specR_markI (C := ctxH C H0) zM hzM (fun Hm hpm => ?_)
+  have hpm0 : C.H <+: Hm := hp0.trans hpm
+  generalize hΓm : ((zM, cellA (ctxH C H0) Hm.length) :: Γ : Env) = Γm
+  have hM : Env.get Γm zM = some (cellA C Hm.length) := by rw [← hΓm]; simp; rfl
+  have hΓ : ∀ y, y ≠ zM → Env.get Γm y = Γ.get y := fun y hy => by rw [← hΓm]; simp [hy]
+  replace hFu := (hΓ kFu (by decide)).trans hFu
+  replace hD0 := (hΓ kD (by decide)).trans hD0
+  replace hB := (hΓ zB (by decide)).trans hB
+  change SpecR (Inv (ctxH C Hm) s Γm [] D) _ s _ (UD.PostO C)
   refine specR_callKC zW fW kParams _ (whnfE C fWB) [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b] (by decide)
-    rfl hDD.1 hcw ⟨by simp [hFu], by simp [hD0], by simp [hB], trivial⟩ (hW H0 s hp0 hs d b hd)
+    rfl hDD.1 hcw ⟨by simp [hFu], by simp [hD0], by simp [hB], trivial⟩ (hW Hm s hpm0 hs d b hd)
     (fun w1 s1 H1 hp1 _ => ?_)
-  refine specR_callRN (C := ctxH (ctxH C H0) H1) (ctxOK_H hok _) (bigCodes_H hc _) hcr zX (vv zW) w1 hDD.2.1
+  refine specR_callRN (C := ctxH (ctxH C Hm) H1) (ctxOK_H hok _) (bigCodes_H hc _) hcr zX (vv zW) w1 hDD.2.1
     (by simp) (fun o1 H2 x hp2 hx => ?_)
   rcases o1 with _ | n1
   · simp only at hx; subst hx
     refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
     refine specR_returnI _ 0 rfl (fun t ht => ?_)
-    exact ⟨H2, hp0.trans (hp1.trans hp2), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+    exact ⟨H2, hpm0.trans (hp1.trans hp2), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
   obtain ⟨ox, rfl, hbx⟩ := hx
   refine specR_atEntry fun t0 ht0 => ?_
   have hox : ox < C.HN := by
@@ -1071,7 +1169,7 @@ theorem rd_succ (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   have hbx' : BlkAt H4 ox (limbs n1) := blkAt_mono hbx hp2'
   show SpecR _ _ _ (natBinOpResult .add n1 1) _
   refine specR_congr (m' := natBinOpResult .add n1 1 >>= fun r => pure r) (by simp) ?_
-  have hpall : C.H <+: H4 := hp0.trans (hp1.trans (hp2.trans hp2'))
+  have hpall : C.H <+: H4 := hpm0.trans (hp1.trans (hp2.trans hp2'))
   refine specR_callNIH zR fNbAdd nbParams [vv zX, vv zO] (nbAddBody C) [cellA C ox, cellA C H3.length]
     (by decide) rfl hDD.2.2.2 hca ⟨by simp; rfl, by simp; rfl, trivial⟩ (UD.PostO (ctxH C H4))
     (fun r w _ _ => w = optW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
@@ -1079,8 +1177,9 @@ theorem rd_succ (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (nbAdd_spec ra (ctxH C H4) (ctxOK_H hok _) (bigCodes_H hc _) s1 n1 1 ox H3.length hbx' hbo))
     (fun r w s' H5 hp5 hw => ?_)
   subst hw
+  refine specR_resetI (C := ctxH (ctxH C H4) H5) zM Hm ((hp1.trans (hp2.trans hp2')).trans hp5) (by first | exact hM | (simp; exact hM)) ?_
   refine specR_returnI _ (optW r) (by simp) (fun t ht => ?_)
-  exact ⟨H5, hpall.trans hp5, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+  exact ⟨Hm, hpm0, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 /-- A view the twin does not (yet) make: the port's view, the twin's computation untouched. -/
 theorem specR_viewP {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
@@ -1228,7 +1327,7 @@ theorem rdTab_ok (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : Ct
 
 
 def rdLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, zF, zB, zG, zA, zC, zU, zE, zN, zL, zP, zW, zX, zY,
-  zR, zO]
+  zR, zO, zM]
 
 def rdCore (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv kE)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 4)) (.seq (.assign .local zF (.load .one (vv lRp))) (.seq (.assign .local zB (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local lDh (vv zF)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 3)) (.seq (.assign .local zC (.load .one (vv lRp))) (.seq (.assign .local zU (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local zE (.load .one (.const (ecell C (C.PO + pinCount + 0))))) (.ite (.cmp .equal (vv zU) (vv zE)) (.seq (.assign .local zN (.load .one (.const (ecell C (C.PO + PIN_NAT_SUCC))))) (.seq (.assign .local zL (.var .global gLit)) (.ite (.cmp .equal (vv zC) (vv zN)) (.ite (.op .and [vv zL, .const 1]) (rdSucc C) (.return (.const 0))) (.return (.const 0))))) (.return (.const 0)))))) (.ite (.cmp .equal (vv lDg) (.const 4)) (.seq (.assign .local zG (.load .one (vv lRp))) (.seq (.assign .local zA (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local lDh (vv zG)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 3)) (.seq (.assign .local zC (.load .one (vv lRp))) (.seq (.assign .local zU (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local zE (.load .one (.const (ecell C (C.PO + pinCount + 0))))) (.ite (.cmp .equal (vv zU) (vv zE)) (rdChain C (rdTab.map fun e => (e.i, e.fn))) (.return (.const 0)))))) (.return (.const 0))))))) (.return (.const 0)))))))) (.return (.const 0)))))
@@ -1323,7 +1422,7 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
             rw [ite_eq_left (by simp [hcn, hnl])]
             exact rd_succ ra mode n hok hc hr.raw hr.w (hr.nb ⟨15, .add, fNbAdd, nbAddBody⟩ (by simp [rdTab])) Q hW hs
               (List.prefix_refl _) d hd b (by simp +decide [Env.get, kParams, ctxEnv])
-              (by simp +decide [Env.get, kParams, ctxEnv]) (by simp) (by decide)
+              (by simp +decide [Env.get, kParams, ctxEnv]) (by simp) (by decide) (by decide)
           · refine specR_ifI _ 0 (by simp [sev, litW_and1, hnl, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
             rw [ite_eq_right (by simp [hnl])]
             exact hret0
@@ -1374,7 +1473,7 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           refine specR_atEntry fun t0 ht0 => ?_
           refine specR_runBind (natBinOpOfName_run hok s ht0.sr.pins c) ?_
           rw [← rdTab_ops]
-          exact rd_chain mode n hok hc hr.raw hr.w Q hQ hW hs (List.prefix_refl _) d hd a b c (by decide) rdTab _
+          exact rd_chain mode n hok hc hr.raw hr.w Q hQ hW hs (List.prefix_refl _) d hd a b c (by decide) (by decide) rdTab _
             (rdTab_ok ra hok hc hr) (by simp +decide [Env.get, kParams, ctxEnv])
             (by simp +decide [Env.get, kParams, ctxEnv]) (by simp) (by simp) (by simp)
             (by simp +decide [Env.get, kParams, ctxEnv])

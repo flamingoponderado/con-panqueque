@@ -2790,3 +2790,21 @@ its last claim). On many 10⁶ (trivial records) the front end is the whole run.
 sequential one (copy-on-write after the fork; sum of PSS grows ~0.25 GB per worker on Init).
 Fixtures: `checker_pool` at `PNK_JOBS=1` and `=4` gives the same accept/reject verdict as `checker` on all 612
 e2e fixtures (340 accepts).
+
+## Round 14: Lean Kernel Arena gaps (2026-12-08)
+
+Arena tests (github.com/leanprover/lean-kernel-arena, built locally in ~/lean-kernel-arena) that con-leche
+accepts and we did not: `perf/gf3-matrix-product` rejected at die 385 (`litBlk`'s key-heap-full guard: the
+test keeps ~3.5 GiB of 609 961-bit literals alive inside one declaration, the key heap was 2 GiB).
+
+- `Code/Layout.lean`: `gKcap` 2^28 → 2^31 words (16 GiB key heap per narrow table/memo), `TW` 2^33 → 2^35;
+  extent 2.66 TiB of address space (`SZ_mib` 2793488, `pancake/ffi_checker.c`'s `PNK_LAYOUT_MIB`), still
+  `MAP_NORESERVE`.
+- `T/Big/ReduceNat.lean`: `rdLeaf`/`rdSucc` mark the heap top on entry (`zM`) and reset it before returning,
+  so a `Nat` operation's argument whnfs, copies, temporaries and result block are freed; only the literal's
+  interned key stays. `rd_spec`/`rdTab_ok` statements unchanged.
+- Result: gf3 accepted, 31 s / 3.6 GB (was: reject at 23 s / 10.6 GB); con-leche `--jobs=1` 13 s / 3.3 GB.
+  Fixtures: 612 runs, 0 diffs vs d36 (d37, d37p1).
+- Note: con-leche runs multi-threaded by default; compare `checker` with `--jobs=1` and `checker_pool` with
+  the default. Profiles of grind/ite/magma: `internApp` ~50 %, memo probe/insert ~23 % (cache misses, three
+  dependent loads per intern); the fix is compact app rows (key inline). gf3: schoolbook `bigMul` 39 %.

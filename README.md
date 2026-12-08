@@ -67,7 +67,7 @@ Run it from the repository root: it reads con-leche's `Nat`-operation pins from 
 (or the file named by `$CONPANQUEQUE_PINS`).
 
 It reads a lean4export NDJSON file on stdin and prints `accept` (exit 0) or `reject` (exit 1). Only `accept`
-carries the theorem's guarantee. A rejection may also mean an unsupported feature or an exhausted resource. The harness maps the layout's whole extent (928 GiB of address
+carries the theorem's guarantee. A rejection may also mean an unsupported feature or an exhausted resource. The harness maps the layout's whole extent (2.66 TiB of address
 space, `MAP_NORESERVE`: only touched pages use memory); `PNK_MEM_SIZE` / `PNK_STACK_SIZE` (MiB) change the
 mapping (a smaller one turns an access past it into a crash, never an acceptance).
 

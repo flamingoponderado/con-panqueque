@@ -20,7 +20,7 @@ set_option maxRecDepth 100000
 def SZ : Nat := H0 + 8 * HNw
 
 /-- The extent in MiB: `pancake/ffi_checker.c`'s `PNK_LAYOUT_MIB` must be this number. -/
-theorem SZ_mib : SZ = 950288 * 2 ^ 20 := by decide
+theorem SZ_mib : SZ = 2793488 * 2 ^ 20 := by decide
 
 structure InitMem (t : PanSemStateFiniteExact 64 σ) : Prop where
   zero : ∀ a : BitVec 64, a.toNat % 8 = 0 → base ≤ a.toNat → a.toNat < base + SZ →
