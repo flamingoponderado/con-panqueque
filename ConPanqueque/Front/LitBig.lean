@@ -1,12 +1,11 @@
 import ConPanqueque.Front.Dispatch
 import ConPanqueque.T.Big.NatBin
-import ConPanqueque.T.Decline
 
 /-! # Large `natVal` literals: the arithmetic
 
 A literal at or above `natCap` of at most 36 digits is `hi · 10^18 + lo`, both parts read by
 `readNatSat` (each below the cap); the product and the sum go through the verified bignum
-procedures, and `litBlk` interns the result.  A longer literal is not supported: the checker declines.  Here: the digit-split lemma on con-leche's reader, and
+procedures, and `litBlk` interns the result.  Here: the digit-split lemma on con-leche's reader, and
 an inline one-word block. -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -126,112 +125,261 @@ theorem len_le1 {w : Nat} (h : w < ConPanqueque.T.Big.B) : (Enc.limbs w).length 
 theorem len_ge1 {w : Nat} (h : w ≠ 0) : 1 ≤ (Enc.limbs w).length := by
   rw [ConPanqueque.T.Big.limbs_pos h]; simp
 
-section
-variable {σ : Type}
+/-! ## `bigDec`: the digits `[q, e)` as a limb block
 
-/-- `natVal (hi · 10^18 + lo)` at index `i`, `hi` in `kH2` and `lo` in `kL2`. -/
-def exBigP (C : Ctx) : ProgHOL 64 :=
-  tblFreshP fx (vv fTE) (vv fCap) (vv fI)
-   (wblkP C kX2 (vv kH2) (wblkP C kT2 (.const (BitVec.ofNat 64 tenE)) (wblkP C kY2 (vv kL2)
-    (.seq (.call (some (some (.local, kP2), none)) ConPanqueque.T.Big.fMul [vv kX2, vv kT2])
-    (.seq (.call (some (some (.local, kS2), none)) ConPanqueque.T.Big.fAdd [vv kP2, vv kY2])
-    (.seq (.call (some (some (.local, fh), none)) ConPanqueque.T.Big.fLitB [vv kS2])
-      (tblSetP (vv fTE) (vv fI) (vv fh) (.return (.const 0)))))))))
+Recursive on the digit count: at most 18 digits are one `readNatSat` word (below the cap); more are
+`bigDec(q, e - 18) · 10^18 + readNatSat(e - 18, e)`, the product and the sum by the verified block
+procedures.  The recursion is `(e - q) / 18` deep. -/
 
-theorem exBig_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
-    (hcM : C.code.lookup ConPanqueque.T.Big.fMul = some (ConPanqueque.T.Big.mulParams.map (fun p => (p, ShapeHOL.one)),
-      ConPanqueque.T.Big.mulBody C, .one))
-    (hcA : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
-      ConPanqueque.T.Big.addBody C, .one))
-    (hcB : C.code.lookup ConPanqueque.T.Big.fLitB =
-      some ([(ConPanqueque.T.Big.iLx, .one)], ConPanqueque.T.Big.litBlkBody C, .one))
-    (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [fx, fh, kX2, kT2, kY2, kP2, kS2], x ∈ D)
-    (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
-    (i hi lo : Nat) (hi64 : i < 2 ^ 64) (hhi : hi < natCap) (hlo : lo < natCap) (hbig : natCap ≤ hi * tenE + lo)
-    (hTE : Γ.get fTE = some (cellA C jE)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
-    (hI : Γ.get fI = some (BitVec.ofNat 64 i)) (hH : Γ.get kH2 = some (BitVec.ofNat 64 hi))
-    (hL : Γ.get kL2 = some (BitVec.ofNat 64 lo)) :
-    SpecR (Inv (σ := σ) C s Γ M D) (exBigP C) s (parseExprEntryD st i (.natVal (hi * tenE + lo)))
-      (ExPost C jE cap st i) := by
-  have hNB : natCap < ConPanqueque.T.Big.B := by unfold natCap; decide
-  unfold exBigP
-  refine specR_exFresh (hD fx (by simp)) st jE cap hrel hcap i hi64 hTE hC hI (fun hic hg => ?_)
-  have hm : parseExprEntryD st i (.natVal (hi * tenE + lo)) =
-      (internE (.lit (.natVal (hi * tenE + lo))) >>= fun e =>
-        (pure { st with exprs := st.exprs.insert i e } : AM StateD)) := by
-    simp [parseExprEntryD, StateD.freshExpr, IdTable.bound_eq, hg]
-  rw [hm]
-  refine specR_dropMem ?_
-  refine specR_wblkI hok kX2 (vv kH2) hi (by omega)
-    (fun a => by simp (config := {decide := true}) [sev, vv, Env.get_cons, hH]) (hD _ (by simp))
-    (fun H1 o1 hp1 hb1 => ?_)
-  refine specR_wblkI (C := ctxH C H1) (ctxOK_H hok _) kT2 (.const (BitVec.ofNat 64 tenE)) tenE (by decide)
-    (fun a => rfl) (hD _ (by simp)) (fun H2 o2 hp2 hb2 => ?_)
-  refine specR_wblkI (C := ctxH (ctxH C H1) H2) (ctxOK_H hok _) kY2 (vv kL2) lo (by omega)
-    (fun a => by simp (config := {decide := true}) [sev, vv, Env.get_cons, hL]) (hD _ (by simp))
-    (fun H3 o3 hp3 hb3 => ?_)
-  have hp2' : H1 <+: H2 := hp2
-  have hp3' : H2 <+: H3 := hp3
-  have hpos : hi * tenE ≠ 0 := by intro h0; rw [h0] at hbig; omega
-  refine ConPanqueque.T.Big.specR_callPH (C := ctxH C H3) (k := fun _ =>
-      internE (.lit (.natVal (hi * tenE + lo))) >>= fun e => (pure { st with exprs := st.exprs.insert i e } : AM StateD))
-    kP2 ConPanqueque.T.Big.fMul ConPanqueque.T.Big.mulParams [vv kX2, vv kT2] (ConPanqueque.T.Big.mulBody C)
-    [cellA C o1, cellA C o2] (hi * tenE) (by decide) rfl (hD _ (by simp)) hcM
-    ⟨by simp (config := {decide := true}) [sev, vv, Env.get_cons],
-     by simp (config := {decide := true}) [sev, vv, Env.get_cons]; rfl, trivial⟩
-    (ConPanqueque.T.Big.mul_spec (ctxH C H3) (ctxOK_H hok _) s hi tenE o1 o2
-      (blkAt_mono hb1 (hp2'.trans hp3')) (blkAt_mono hb2 hp3')
-      (by have := len_le1 (w := hi) (by omega); have := len_le1 (w := tenE) (by decide); omega))
-    (fun H4 o4 hp4 hb4 => ?_)
-  have hp4' : H3 <+: H4 := hp4
-  have hl4 : (Enc.limbs (hi * tenE)).length < 2 ^ 60 := by
-    have : (Enc.limbs (hi * tenE)).length ≤ 2 := (ConPanqueque.T.Big.limbs_length_lt_iff _ 2).mpr (by
-      have : hi * tenE < natCap * tenE := Nat.mul_lt_mul_of_pos_right hhi (by decide)
-      have : natCap * tenE < ConPanqueque.T.Big.B ^ 2 := by unfold natCap tenE; decide
-      omega)
+/-- The value read is below `(acc + 1) · 10^(e - i)`. -/
+theorem readL_lt (bs : List UInt8) (e : Nat) (he : e ≤ bs.length) :
+    ∀ n i acc, e - i = n → DigitsIn bs i e → readL bs i e acc < (acc + 1) * 10 ^ (e - i) := by
+  intro n
+  induction n with
+  | zero =>
+    intro i acc hn _
+    rw [readL_end bs i e acc (by omega), show e - i = 0 by omega]; simp
+  | succ n ih =>
+    intro i acc hn hd
+    have hdi := hd i (by omega) (Nat.le_refl _) (by omega)
+    simp only [isDigitN, Bool.and_eq_true, decide_eq_true_eq] at hdi
+    rw [readL_step bs i e acc (by omega) (by omega)]
+    have h1 := ih (i + 1) (acc * 10 + (bs[i].toNat - 48)) (by omega)
+      (fun k hk a1 a2 => hd k hk (by omega) a2)
+    have e1 : e - i = e - (i + 1) + 1 := by omega
+    rw [e1, Nat.pow_succ]
+    have h2 : acc * 10 + (bs[i].toNat - 48) + 1 ≤ 10 * (acc + 1) := by omega
+    have h3 : (acc * 10 + (bs[i].toNat - 48) + 1) * 10 ^ (e - (i + 1)) ≤ (acc + 1) * (10 ^ (e - (i + 1)) * 10) :=
+      calc (acc * 10 + (bs[i].toNat - 48) + 1) * 10 ^ (e - (i + 1))
+          ≤ (10 * (acc + 1)) * 10 ^ (e - (i + 1)) := Nat.mul_le_mul_right _ h2
+        _ = (acc + 1) * (10 ^ (e - (i + 1)) * 10) := by ac_rfl
     omega
-  refine ConPanqueque.T.Big.specR_callPH (C := ctxH C H4) (k := fun _ =>
-      internE (.lit (.natVal (hi * tenE + lo))) >>= fun e => (pure { st with exprs := st.exprs.insert i e } : AM StateD))
-    kS2 ConPanqueque.T.Big.fAdd ConPanqueque.T.Big.addParams [vv kP2, vv kY2] (ConPanqueque.T.Big.addBody C)
-    [cellA C o4, cellA C o3] (hi * tenE + lo) (by decide) rfl (hD _ (by simp)) hcA
-    ⟨by simp (config := {decide := true}) [sev, vv, Env.get_cons]; rfl,
-     by simp (config := {decide := true}) [sev, vv, Env.get_cons]; rfl, trivial⟩
-    (ConPanqueque.T.Big.add_spec (ctxH C H4) (ctxOK_H hok _) s (hi * tenE) lo o4 o3 hb4 (blkAt_mono hb3 hp4')
-      (by have := len_le1 (w := lo) (by omega); have := len_ge1 hpos; omega) hl4)
-    (fun H5 o5 hp5 hb5 => ?_)
-  have hp5' : H4 <+: H5 := hp5
-  refine ConPanqueque.T.Big.specR_callKH (C := ctxH C H5) fh ConPanqueque.T.Big.fLitB [ConPanqueque.T.Big.iLx]
-    [vv kS2] (ConPanqueque.T.Big.litBlkBody C) [cellA C o5] (by decide) rfl (hD fh (by simp)) hcB
-    ⟨by simp (config := {decide := true}) [sev, vv, Env.get_cons]; rfl, trivial⟩
-    (ConPanqueque.T.Big.litBlk_spec ra (ctxH C H5) (ctxOK_H hok _) s _ o5 hb5) (fun a s' H6 hp6 => ?_)
-  have hp6' : H5 <+: H6 := hp6
-  have hpall : C.H <+: H6 := hp1.trans (hp2'.trans (hp3'.trans (hp4'.trans (hp5'.trans hp6'))))
-  refine specR_weakenH (C := C) (H := H6) hpall ?_
-  refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
-    (by simp (config := {decide := true}) [sev, vv, Env.get_cons, hTE]) i hic a
-    (by simp (config := {decide := true}) [sev, vv, Env.get_cons, hI])
-    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
-  exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
-
-
-/-- A `natVal` at or above the cap, of 19 to 36 digits in `[kQ, kN)`: split at 18 digits from the end.
-More than 36 digits declines (unsupported). -/
-def bigNatP (C : Ctx) : ProgHOL 64 :=
-  .seq (.assign .local kD2 (.op .sub [vv kN, vv kQ]))
-  (.ite (.cmp .lower (vv kD2) (.const 37))
-   (.ite (.cmp .lower (.const 18) (vv kD2))
-    (.seq (.assign .local kM2 (.op .sub [vv kN, .const 18]))
-    (.seq (callTo kH2 fReadNat [vv kBA, vv kQ, vv kM2])
-    (.seq (callTo kL2 fReadNat [vv kBA, vv kM2, vv kN])
-    (.ite (.cmp .lower (vv kH2) (.const (BitVec.ofNat 64 natCap)))
-     (.ite (.cmp .lower (vv kL2) (.const (BitVec.ofNat 64 natCap))) (capG fI (exBigP C)) hang) hang))))
-    hang) declineHang)
+theorem readL_lt18 (bs : List UInt8) (i e : Nat) (he : e ≤ bs.length) (h18 : e - i ≤ 18) (hd : DigitsIn bs i e) :
+    readL bs i e 0 < tenE := by
+  have h := readL_lt bs e he _ i 0 rfl hd
+  have : 10 ^ (e - i) ≤ 10 ^ 18 := Nat.pow_le_pow_right (by decide) h18
+  rw [tenE_eq]; omega
 
 theorem bw_lt {a b : Nat} (h : bw (a < b) ≠ 0) : a < b := by
   by_cases e : a < b
   · exact e
   · simp [bw, e] at h
+
+theorem tenE_lt_cap : tenE < natCap := by unfold tenE natCap; decide
+
+theorem digitsIn_sub {bs : List UInt8} {i e i' e' : Nat} (hd : DigitsIn bs i e) (h1 : i ≤ i') (h2 : e' ≤ e) :
+    DigitsIn bs i' e' := fun k hk a1 a2 => hd k hk (by omega) (by omega)
+
+theorem bufOK_ext {C : Ctx} {bufJ : Nat} {b : ByteArray} (h : BufOK C bufJ b) {H' : List (BitVec 64)}
+    (hp : C.H <+: H') : BufOK (ctxH C H') bufJ b :=
+  ⟨packed_prefix h.pk hp, h.al, Nat.lt_of_lt_of_le h.len hp.length_le, h.plat, h.small⟩
+
+section
+variable {σ : Type}
+
+/-- `readNatSat` on a digit range of the buffer, as a call's answer. -/
+theorem rn_ret {C : Ctx} (hok : CtxOK C) {bufJ : Nat} {b : ByteArray} (hbuf : BufOK C bufJ b) {s : AState}
+    {Δ : Env} {M' : Mem} {D' : List MlS} (q' c' : Nat) (h1 : q' ≤ c') (h2 : c' ≤ b.size)
+    (hd : DigitsIn b.data.toList q' c') (t : PState σ) (callee : HolFiniteMapExact MlS (ValueHOL 64))
+    (ht : Inv C s Δ M' D' t) (c1 : callee.lookup sB = some (.val (.word (cellA C bufJ))))
+    (c2 : callee.lookup sI = some (.val (.word (BitVec.ofNat 64 q'))))
+    (c3 : callee.lookup sE = some (.val (.word (BitVec.ofNat 64 c')))) :
+    RetP (callEntryStateHOLFinite t callee) rnFun
+      (fun w => w = BitVec.ofNat 64 (min (readL b.data.toList q' c' 0) natCap)) := by
+  have hb := bytesAt_congr (t := t)
+    (bufOK_bytes (H := C.H) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk (Nat.le_refl _))
+    (u := callEntryStateHOLFinite t callee) rfl rfl rfl
+  exact retP_of_retSpec (rnFun_spec _ (cellA C bufJ) b.data.toList q' c' hb h1 (by simp; omega) hd c1 c3 c2) rfl
+
+end
+
+def dcB := ofString "dcb"
+def dcQ := ofString "dcq"
+def dcE := ofString "dce"
+def dcM := ofString "dcm"
+def dcH := ofString "dch"
+def dcX := ofString "dcx"
+def dcT := ofString "dct"
+def dcP := ofString "dcp"
+def dcL := ofString "dcl"
+def dcY := ofString "dcy"
+def dcS := ofString "dcs"
+def dcU := ofString "dcu"
+def dcR := ofString "dcr"
+def fBigDec := ofString "bigDec"
+
+def bdParams : List MlS := [dcB, dcQ, dcE]
+def bdLocals : List MlS := [dcM, dcH, dcX, dcT, dcP, dcL, dcY, dcS, dcU, dcR]
+
+def bdCore (C : Ctx) : ProgHOL 64 :=
+  .ite (.cmp .lower (vv dcE) (.op .add [vv dcQ, .const 19]))
+   (.seq (callTo dcH fReadNat [vv dcB, vv dcQ, vv dcE])
+     (wblkP C dcX (vv dcH) (.return (vv dcX))))
+   (.seq (.assign .local dcM (.op .sub [vv dcE, .const 18]))
+   (.seq (.call (some (some (.local, dcX), none)) fBigDec [vv dcB, vv dcQ, vv dcM])
+   (wblkP C dcT (.const (BitVec.ofNat 64 tenE))
+   (.seq (.call (some (some (.local, dcP), none)) ConPanqueque.T.Big.fMul [vv dcX, vv dcT])
+   (.seq (callTo dcL fReadNat [vv dcB, vv dcM, vv dcE])
+   (wblkP C dcY (vv dcL)
+   (.seq (.assign .local dcS (.load .one (vv dcP)))
+   (.seq (.assign .local dcU (.load .one (vv dcY)))
+   (.ite (.cmp .lower (vv dcS) (vv dcU))
+     (.seq (.call (some (some (.local, dcR), none)) ConPanqueque.T.Big.fAdd [vv dcY, vv dcP]) (.return (vv dcR)))
+     (.seq (.call (some (some (.local, dcR), none)) ConPanqueque.T.Big.fAdd [vv dcP, vv dcY]) (.return (vv dcR))))))))))))
+
+def bdBody (C : Ctx) : ProgHOL 64 := prologue bdLocals (bdCore C)
+
+section
+variable {σ : Type}
+
+theorem bd_none (C : Ctx) (vals : List (BitVec 64)) :
+    ∀ x, x ∈ bdLocals → (ctxEnv C ++ bdParams.zip vals).get x = none :=
+  Knot.params_none C bdLocals bdParams vals (by decide) (by decide)
+
+/-- **`bigDec`**: the digits `[q, c)` of the buffer as a fresh limb block. -/
+theorem bigDec_spec (n : Nat) : ∀ (C : Ctx) (hok : CtxOK C) (s : AState) (bufJ : Nat) (b : ByteArray)
+    (hbuf : BufOK C bufJ b) (q c : Nat), c - q = n → q ≤ c → c ≤ b.size → DigitsIn b.data.toList q c →
+    C.code.lookup fReadNat = some ([(sB, .one), (sI, .one), (sE, .one)], rnFun, .one) →
+    C.code.lookup ConPanqueque.T.Big.fMul = some (ConPanqueque.T.Big.mulParams.map (fun p => (p, ShapeHOL.one)),
+      ConPanqueque.T.Big.mulBody C, .one) →
+    C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
+      ConPanqueque.T.Big.addBody C, .one) →
+    C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one) →
+    SpecR (σ := σ) (Pre C s (bdParams.zip [cellA C bufJ, BitVec.ofNat 64 q, BitVec.ofNat 64 c])) (bdBody C) s
+      (pure (readL b.data.toList q c 0) : AM Nat) (ConPanqueque.T.Big.PostH C s) := by
+  induction n using Nat.strong_induction_on with
+  | _ n ih =>
+  intro C hok s bufJ b hbuf q c hn hqc hcb hd hcR hcM hcA hcD
+  have hsmall := hbuf.small
+  have hplat := hbuf.plat
+  have hcap := natCap_lt
+  have hB : ConPanqueque.T.Big.B = 2 ^ 64 := rfl
+  refine specR_prologue (ConPanqueque.T.Big.postH_locals C s) (bd_none C _) ?_
+  have gB : (ctxEnv C ++ bdParams.zip [cellA C bufJ, BitVec.ofNat 64 q, BitVec.ofNat 64 c]).get dcB =
+      some (cellA C bufJ) := by simp +decide [Env.get, bdParams, ctxEnv]
+  have gQ : (ctxEnv C ++ bdParams.zip [cellA C bufJ, BitVec.ofNat 64 q, BitVec.ofNat 64 c]).get dcQ =
+      some (BitVec.ofNat 64 q) := by simp +decide [Env.get, bdParams, ctxEnv]
+  have gE : (ctxEnv C ++ bdParams.zip [cellA C bufJ, BitVec.ofNat 64 q, BitVec.ofNat 64 c]).get dcE =
+      some (BitVec.ofNat 64 c) := by simp +decide [Env.get, bdParams, ctxEnv]
+  generalize ctxEnv C ++ bdParams.zip [cellA C bufJ, BitVec.ofNat 64 q, BitVec.ofNat 64 c] = Γ at gB gQ gE
+  have hD : ∀ x ∈ bdLocals, x ∈ ctxLocals ++ bdLocals := fun x hx => List.mem_append_right _ hx
+  unfold bdCore
+  refine specR_ifI _ _ (sev_lower Γ (vv dcE) (.op .add [vv dcQ, .const 19]) c (q + 19)
+    (by simp [sev, vv, gE]) (by simp only [sev, vv, gQ, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+                                rw [show (19 : BitVec 64) = BitVec.ofNat 64 19 from rfl, BitVec.ofNat_add_ofNat])
+    (by omega) (by omega)) (fun hlt => ?_) (fun hge => ?_)
+  · -- at most 18 digits: one word
+    have h18 : c < q + 19 := bw_lt hlt
+    refine specR_retP3 dcH fReadNat sB sI sE rnFun (vv dcB) (vv dcQ) (vv dcE) (cellA C bufJ)
+      (BitVec.ofNat 64 q) (BitVec.ofNat 64 c) _ (by decide) (by decide) (by decide) (hD _ (by decide)) hcR
+      (by simp [sev, vv, gB]) (by simp [sev, vv, gQ]) (by simp [sev, vv, gE])
+      (fun t callee ht c1 c2 c3 => rn_ret hok hbuf q c hqc hcb hd t callee ht c1 c2 c3) (fun w hw => ?_)
+    subst hw
+    have hlt18 := readL_lt18 b.data.toList q c (by simp; omega) (by omega) hd
+    have hlt' := tenE_lt_cap
+    have emin : min (readL b.data.toList q c 0) natCap = readL b.data.toList q c 0 := by omega
+    rw [emin]
+    refine specR_wblkI hok dcX (vv dcH) (readL b.data.toList q c 0) (by unfold natCap at hlt'; rw [hB]; omega)
+      (fun a => by simp (config := {decide := true}) [sev, vv, Env.get_cons]) (hD _ (by decide))
+      (fun H1 o1 hp1 hb1 => ?_)
+    refine specR_returnI (vv dcX) (cellA C o1) (by simp [sev, vv, Env.get_cons]) (fun t ht => ?_)
+    exact ⟨H1, o1, hp1, rfl, hb1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+  · -- more: the head recursively, times `10^18`, plus the last 18 digits
+    have h19 : q + 19 ≤ c := by
+      by_cases h : c < q + 19
+      · simp [bw, h] at hge
+      · omega
+    refine specR_assignI dcM _ (BitVec.ofNat 64 (c - 18)) (hD _ (by decide))
+      (by simp only [sev, vv, gE, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+          rw [show (18 : BitVec 64) = BitVec.ofNat 64 18 from rfl, BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]) ?_
+    let Γ1 : Env := (dcM, BitVec.ofNat 64 (c - 18)) :: Γ
+    let hi := readL b.data.toList q (c - 18) 0
+    let lo := readL b.data.toList (c - 18) c 0
+    have hsplit : readL b.data.toList q c 0 = hi * tenE + lo := by
+      rw [readL_split b.data.toList q (c - 18) c (by omega) (by omega) (by simp; omega),
+        show c - (c - 18) = 18 by omega, tenE_eq]
+    rw [hsplit]
+    refine ConPanqueque.T.Big.specR_callPH (C := C) (k := fun _ => (pure (hi * tenE + lo) : AM Nat))
+      dcX fBigDec bdParams [vv dcB, vv dcQ, vv dcM] (bdBody C)
+      [cellA C bufJ, BitVec.ofNat 64 q, BitVec.ofNat 64 (c - 18)] hi (by decide) rfl (hD _ (by decide)) hcD
+      ⟨by simp +decide [Γ1, sev, vv, Env.get_cons, gB], by simp +decide [Γ1, sev, vv, Env.get_cons, gQ],
+       by simp +decide [Γ1, sev, vv, Env.get_cons], trivial⟩
+      (ih (c - 18 - q) (by omega) C hok s bufJ b hbuf q (c - 18) rfl (by omega) (by omega)
+        (digitsIn_sub hd (Nat.le_refl _) (by omega)) hcR hcM hcA hcD)
+      (fun H1 o1 hp1 hb1 => ?_)
+    refine specR_wblkI (C := ctxH C H1) (ctxOK_H hok _) dcT (.const (BitVec.ofNat 64 tenE)) tenE (by decide)
+      (fun a => rfl) (hD _ (by decide)) (fun H2 o2 hp2 hb2 => ?_)
+    have hp2' : H1 <+: H2 := hp2
+    refine specR_atEntry fun t2 ht2 => ?_
+    have hl1 := ConPanqueque.T.Big.blk_small (C := ctxH C H2) (ctxOK_H hok _) ht2.sr (blkAt_mono hb1 hp2')
+    refine ConPanqueque.T.Big.specR_callPH (C := ctxH C H2) (k := fun _ => (pure (hi * tenE + lo) : AM Nat))
+      dcP ConPanqueque.T.Big.fMul ConPanqueque.T.Big.mulParams [vv dcX, vv dcT] (ConPanqueque.T.Big.mulBody C)
+      [cellA C o1, cellA C o2] (hi * tenE) (by decide) rfl (hD _ (by decide)) hcM
+      ⟨by simp +decide [sev, vv, Env.get_cons], by simp +decide [sev, vv, Env.get_cons]; rfl, trivial⟩
+      (ConPanqueque.T.Big.mul_spec (ctxH C H2) (ctxOK_H hok _) s hi tenE o1 o2 (blkAt_mono hb1 hp2') hb2
+        (by have := len_le1 (w := tenE) (by decide); omega))
+      (fun H4 o4 hp4 hb4 => ?_)
+    have hp4' : H2 <+: H4 := hp4
+    have hp14 : C.H <+: H4 := hp1.trans (hp2'.trans hp4')
+    refine specR_retP3 dcL fReadNat sB sI sE rnFun (vv dcB) (vv dcM) (vv dcE) (cellA C bufJ)
+      (BitVec.ofNat 64 (c - 18)) (BitVec.ofNat 64 c) _ (by decide) (by decide) (by decide) (hD _ (by decide)) hcR
+      (by simp +decide [Γ1, sev, vv, Env.get_cons, gB]) (by simp +decide [Γ1, sev, vv, Env.get_cons])
+      (by simp +decide [Γ1, sev, vv, Env.get_cons, gE])
+      (fun t callee ht c1 c2 c3 => rn_ret (C := ctxH C H4) (ctxOK_H hok _) (bufOK_ext hbuf hp14) (c - 18) c
+        (by omega) hcb (digitsIn_sub hd (by omega) (Nat.le_refl _)) t callee ht c1 c2 c3) (fun w hw => ?_)
+    subst hw
+    have hlo : lo < tenE := readL_lt18 b.data.toList (c - 18) c (by simp; omega) (by omega)
+      (digitsIn_sub hd (by omega) (Nat.le_refl _))
+    have hlt' := tenE_lt_cap
+    have emin : min lo natCap = lo := by omega
+    refine specR_wblkI (C := ctxH C H4) (ctxOK_H hok _) dcY (vv dcL) lo
+      (by unfold natCap at hlt'; rw [hB]; omega)
+      (fun a => by simp +decide [sev, vv, Env.get_cons]; exact congrArg (BitVec.ofNat 64) emin) (hD _ (by decide)) (fun H5 o5 hp5 hb5 => ?_)
+    have hp5' : H4 <+: H5 := hp5
+    have hb4' := blkAt_mono hb4 hp5'
+    have hl0 : (ctxH C H5).H[o4]? = some (BitVec.ofNat 64 (Enc.limbs (hi * tenE)).length) := hb4'.1
+    have hl5 : (ctxH C H5).H[o5]? = some (BitVec.ofNat 64 (Enc.limbs lo).length) := hb5.1
+    refine UD.specR_heapLoadI' (C := ctxH C H5) dcS (vv dcP) o4 _ hl0 (hD _ (by decide))
+      (by simp +decide [sev, vv, Env.get_cons]; rfl) ?_
+    refine UD.specR_heapLoadI' (C := ctxH C H5) dcU (vv dcY) o5 _ hl5 (hD _ (by decide))
+      (by simp +decide [sev, vv, Env.get_cons]; rfl) ?_
+    refine specR_atEntry fun t5 ht5 => ?_
+    have hsa := ConPanqueque.T.Big.blk_small (C := ctxH C H5) (ctxOK_H hok _) ht5.sr hb4'
+    have hsb := ConPanqueque.T.Big.blk_small (C := ctxH C H5) (ctxOK_H hok _) ht5.sr hb5
+    have hlt := ConPanqueque.T.Big.word_lt_iff (Enc.limbs (hi * tenE)).length (Enc.limbs lo).length
+      (by rw [hB]; omega) (by rw [hB]; omega)
+    have hlo1 := len_le1 (w := lo) (by rw [hB]; unfold tenE at hlo; omega)
+    by_cases hab : (Enc.limbs (hi * tenE)).length < (Enc.limbs lo).length
+    · refine specR_ifI _ 1 (by simp +decide [sev, vv, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlt.mpr hab])
+        (fun _ => ?_) (fun h => absurd h (by decide))
+      rw [Nat.add_comm]
+      refine ConPanqueque.T.Big.specR_callPH (C := ctxH C H5) (k := fun _ => (pure (lo + hi * tenE) : AM Nat))
+        dcR ConPanqueque.T.Big.fAdd ConPanqueque.T.Big.addParams [vv dcY, vv dcP] (ConPanqueque.T.Big.addBody C)
+        [cellA C o5, cellA C o4] (lo + hi * tenE) (by decide) rfl (hD _ (by decide)) hcA
+        ⟨by simp +decide [sev, vv, Env.get_cons]; rfl, by simp +decide [sev, vv, Env.get_cons]; rfl, trivial⟩
+        (ConPanqueque.T.Big.add_spec (ctxH C H5) (ctxOK_H hok _) s lo (hi * tenE) o5 o4 hb5 hb4' (by omega) (by omega))
+        (fun H6 o6 hp6 hb6 => ?_)
+      refine specR_returnI (vv dcR) (cellA C o6) (by simp [sev, vv, Env.get_cons]; rfl) (fun t ht => ?_)
+      exact ⟨H6, o6, hp14.trans (hp5'.trans hp6), rfl, hb6, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+    · refine specR_ifI _ 0 (by simp +decide [sev, vv, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
+          (not_congr hlt).mpr hab])
+        (fun h => absurd rfl h) (fun _ => ?_)
+      refine ConPanqueque.T.Big.specR_callPH (C := ctxH C H5) (k := fun _ => (pure (hi * tenE + lo) : AM Nat))
+        dcR ConPanqueque.T.Big.fAdd ConPanqueque.T.Big.addParams [vv dcP, vv dcY] (ConPanqueque.T.Big.addBody C)
+        [cellA C o4, cellA C o5] (hi * tenE + lo) (by decide) rfl (hD _ (by decide)) hcA
+        ⟨by simp +decide [sev, vv, Env.get_cons]; rfl, by simp +decide [sev, vv, Env.get_cons]; rfl, trivial⟩
+        (ConPanqueque.T.Big.add_spec (ctxH C H5) (ctxOK_H hok _) s (hi * tenE) lo o4 o5 hb4' hb5 (by omega) (by omega))
+        (fun H6 o6 hp6 hb6 => ?_)
+      refine specR_returnI (vv dcR) (cellA C o6) (by simp [sev, vv, Env.get_cons]; rfl) (fun t ht => ?_)
+      exact ⟨H6, o6, hp14.trans (hp5'.trans hp6), rfl, hb6, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+
+/-- A `natVal` at or above the cap, its digits in `[kQ, kN)`: `bigDec` builds the block, `litBlk` interns it. -/
+def bigNatP (C : Ctx) : ProgHOL 64 :=
+  capG fI (tblFreshP fx (vv fTE) (vv fCap) (vv fI)
+    (.seq (.call (some (some (.local, kS2), none)) fBigDec [vv kBA, vv kQ, vv kN])
+    (.seq (.call (some (some (.local, fh), none)) ConPanqueque.T.Big.fLitB [vv kS2])
+      (tblSetP (vv fTE) (vv fI) (vv fh) (.return (.const 0))))))
 
 theorem bigNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hcR : C.code.lookup fReadNat = some ([(sB, .one), (sI, .one), (sE, .one)], rnFun, .one))
@@ -241,95 +389,46 @@ theorem bigNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       ConPanqueque.T.Big.addBody C, .one))
     (hcB : C.code.lookup ConPanqueque.T.Big.fLitB =
       some ([(ConPanqueque.T.Big.iLx, .one)], ConPanqueque.T.Big.litBlkBody C, .one))
+    (hcD : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [kD2, kM2, kH2, kL2, fx, fh, kX2, kT2, kY2, kP2, kS2], x ∈ D)
     (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
     (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b) (q c : Nat) (hqc : q ≤ c) (hcb : c ≤ b.size)
-    (hd : DigitsIn b.data.toList q c) (n : Nat) (hn : n = readL b.data.toList q c 0) (hbig : natCap ≤ n) (i : Nat)
+    (hd : DigitsIn b.data.toList q c) (n : Nat) (hn : n = readL b.data.toList q c 0) (i : Nat)
     (hTE : Γ.get fTE = some (cellA C jE)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hI : Γ.get fI = some (BitVec.ofNat 64 (min i natCap)))
     (hQ : Γ.get kQ = some (BitVec.ofNat 64 q)) (hN : Γ.get kN = some (BitVec.ofNat 64 c))
     (hBA : Γ.get kBA = some (cellA C bufJ)) :
     SpecR (Inv (σ := σ) C s Γ M D) (bigNatP C) s (parseExprEntryD st i (.natVal n)) (ExPost C jE cap st i) := by
-  have hsmall := hbuf.small
-  have hplat := hbuf.plat
-  have hNB : natCap < 2 ^ 64 := by unfold natCap; decide
-  unfold bigNatP
-  refine specR_assignI kD2 _ (BitVec.ofNat 64 (c - q)) (hD _ (by simp))
-    (by simp only [sev, vv, hN, hQ, Option.bind_eq_bind, Option.bind_some, Option.pure_def]
-        rw [BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]) ?_
-  let Γ1 : Env := (kD2, BitVec.ofNat 64 (c - q)) :: Γ
-  refine specR_ifI _ _ (sev_lower Γ1 (vv kD2) (.const 37) (c - q) 37 (by simp [Γ1, sev, vv, Env.get_cons]) rfl
-    (by omega) (by decide)) (fun h37 => ?_) (fun _ => specR_declineHangI)
-  refine specR_ifI _ _ (sev_lower Γ1 (.const 18) (vv kD2) 18 (c - q) rfl (by simp [Γ1, sev, vv, Env.get_cons])
-    (by decide) (by omega)) (fun h18 => ?_) (fun _ => specR_hangI)
-  have hd37 := bw_lt h37
-  have hd18 := bw_lt h18
-  refine specR_assignI kM2 _ (BitVec.ofNat 64 (c - 18)) (hD _ (by simp))
-    (by simp (config := {decide := true}) only [Γ1, sev, vv, Env.get_cons, hN, Option.bind_eq_bind, Option.bind_some,
-          Option.pure_def, ite_false]
-        rw [show (18 : BitVec 64) = BitVec.ofNat 64 18 from rfl, BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]) ?_
-  let Γ2 : Env := (kM2, BitVec.ofNat 64 (c - 18)) :: Γ1
-  have hrn : ∀ (q' c' : Nat), q' ≤ c' → c' ≤ c → q ≤ q' → ∀ (t : PState σ) (callee : HolFiniteMapExact MlS (ValueHOL 64)),
-      ∀ (Δ : Env) (M' : Mem), Inv C s Δ M' D t → callee.lookup sB = some (.val (.word (cellA C bufJ))) →
-      callee.lookup sI = some (.val (.word (BitVec.ofNat 64 q'))) →
-      callee.lookup sE = some (.val (.word (BitVec.ofNat 64 c'))) →
-      RetP (callEntryStateHOLFinite t callee) rnFun
-        (fun w => w = BitVec.ofNat 64 (min (readL b.data.toList q' c' 0) natCap)) := by
-    intro q' c' h1 h2 h3 t callee Δ M' ht c1 c2 c3
-    have hb := bytesAt_congr (t := t)
-      (bufOK_bytes (H := C.H) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk (Nat.le_refl _))
-      (u := callEntryStateHOLFinite t callee) rfl rfl rfl
-    exact retP_of_retSpec (rnFun_spec _ (cellA C bufJ) b.data.toList q' c' hb h1 (by simp; omega)
-      (fun k hk a1 a2 => hd k hk (by omega) (by omega)) c1 c3 c2) rfl
-  refine specR_retP3 kH2 fReadNat sB sI sE rnFun (vv kBA) (vv kQ) (vv kM2) (cellA C bufJ)
-    (BitVec.ofNat 64 q) (BitVec.ofNat 64 (c - 18)) _ (by decide) (by decide) (by decide) (hD _ (by simp)) hcR
-    (by simp (config := {decide := true}) [Γ2, Γ1, sev, vv, Env.get_cons, hBA])
-    (by simp (config := {decide := true}) [Γ2, Γ1, sev, vv, Env.get_cons, hQ])
-    (by simp (config := {decide := true}) [Γ2, sev, vv, Env.get_cons])
-    (fun t callee ht c1 c2 c3 => hrn q (c - 18) (by omega) (by omega) (Nat.le_refl _) t callee _ _ ht c1 c2 c3)
-    (fun w1 hw1 => ?_)
-  subst hw1
-  let Γ3 : Env := (kH2, BitVec.ofNat 64 (min (readL b.data.toList q (c - 18) 0) natCap)) :: Γ2
-  refine specR_retP3 kL2 fReadNat sB sI sE rnFun (vv kBA) (vv kM2) (vv kN) (cellA C bufJ)
-    (BitVec.ofNat 64 (c - 18)) (BitVec.ofNat 64 c) _ (by decide) (by decide) (by decide) (hD _ (by simp)) hcR
-    (by simp (config := {decide := true}) [Γ3, Γ2, Γ1, sev, vv, Env.get_cons, hBA])
-    (by simp (config := {decide := true}) [Γ3, Γ2, sev, vv, Env.get_cons])
-    (by simp (config := {decide := true}) [Γ3, Γ2, Γ1, sev, vv, Env.get_cons, hN])
-    (fun t callee ht c1 c2 c3 => hrn (c - 18) c (by omega) (Nat.le_refl _) (by omega) t callee _ _ ht c1 c2 c3)
-    (fun w2 hw2 => ?_)
-  subst hw2
-  let hi := readL b.data.toList q (c - 18) 0
-  let lo := readL b.data.toList (c - 18) c 0
-  let Γ4 : Env := (kL2, BitVec.ofNat 64 (min lo natCap)) :: Γ3
-  refine specR_ifI _ _ (sev_lower Γ4 (vv kH2) (.const (BitVec.ofNat 64 natCap)) (min hi natCap) natCap
-    (by simp (config := {decide := true}) [Γ4, Γ3, sev, vv, Env.get_cons]; rfl) rfl (by omega) hNB)
-    (fun hH => ?_) (fun _ => specR_hangI)
-  refine specR_ifI _ _ (sev_lower Γ4 (vv kL2) (.const (BitVec.ofNat 64 natCap)) (min lo natCap) natCap
-    (by simp (config := {decide := true}) [Γ4, sev, vv, Env.get_cons]) rfl (by omega) hNB)
-    (fun hL => ?_) (fun _ => specR_hangI)
-  have hH' := bw_lt hH
-  have hL' := bw_lt hL
-  have ehi : min hi natCap = hi := by omega
-  have elo : min lo natCap = lo := by omega
-  have hsplit : n = hi * tenE + lo := by
-    rw [hn, readL_split b.data.toList q (c - 18) c (by omega) (by omega) (by simp; omega),
-      show c - (c - 18) = 18 by omega, tenE_eq]
-  have g4 : ∀ y, y ∉ [kL2, kH2, kM2, kD2] → Γ4.get y = Γ.get y := by
-    intro y hy
-    simp only [List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
-    simp only [Γ4, Γ3, Γ2, Γ1, Env.get_cons, ite_eq_right hy.1, ite_eq_right hy.2.1, ite_eq_right hy.2.2.1,
-      ite_eq_right hy.2.2.2]
-  refine specR_capG fI i (by rw [g4 _ (by decide)]; exact hI) (fun hiN hI' => ?_)
   have := natCap_lt
-  rw [hsplit]
-  exact exBig_spec ra C hok hcM hcA hcB s Γ4 M D (fun x hx => hD x (by
-      simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
-      rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp)) st jE cap hrel hcap i hi lo
-    (by omega) (by omega) (by omega) (by rw [← hsplit]; exact hbig)
-    (by rw [g4 _ (by decide)]; exact hTE) (by rw [g4 _ (by decide)]; exact hC) hI'
-    (by simp (config := {decide := true}) [Γ4, Γ3, Env.get_cons]; rw [ehi])
-    (by simp (config := {decide := true}) [Γ4, Env.get_cons, elo])
+  unfold bigNatP
+  refine specR_capG fI i hI (fun hiN hI' => ?_)
+  refine specR_exFresh (hD fx (by simp)) st jE cap hrel hcap i (by omega) hTE hC hI' (fun hic hg => ?_)
+  have hm : parseExprEntryD st i (.natVal n) =
+      (internE (.lit (.natVal n)) >>= fun e => (pure { st with exprs := st.exprs.insert i e } : AM StateD)) := by
+    simp [parseExprEntryD, StateD.freshExpr, IdTable.bound_eq, hg]
+  rw [hm]
+  refine specR_dropMem ?_
+  refine ConPanqueque.T.Big.specR_callPH (C := C) (k := fun _ =>
+      internE (.lit (.natVal n)) >>= fun e => (pure { st with exprs := st.exprs.insert i e } : AM StateD))
+    kS2 fBigDec bdParams [vv kBA, vv kQ, vv kN] (bdBody C) [cellA C bufJ, BitVec.ofNat 64 q, BitVec.ofNat 64 c] n
+    (by decide) rfl (hD _ (by simp)) hcD
+    ⟨by simp +decide [sev, vv, Env.get_cons, hBA], by simp +decide [sev, vv, Env.get_cons, hQ],
+     by simp +decide [sev, vv, Env.get_cons, hN], trivial⟩
+    (by rw [hn]; exact bigDec_spec _ C hok s bufJ b hbuf q c rfl hqc hcb hd hcR hcM hcA hcD)
+    (fun H5 o5 hp5 hb5 => ?_)
+  have hp5' : C.H <+: H5 := hp5
+  refine ConPanqueque.T.Big.specR_callKH (C := ctxH C H5) fh ConPanqueque.T.Big.fLitB [ConPanqueque.T.Big.iLx]
+    [vv kS2] (ConPanqueque.T.Big.litBlkBody C) [cellA C o5] (by decide) rfl (hD fh (by simp)) hcB
+    ⟨by simp +decide [sev, vv, Env.get_cons], trivial⟩
+    (ConPanqueque.T.Big.litBlk_spec ra (ctxH C H5) (ctxOK_H hok _) s _ o5 hb5) (fun a s' H6 hp6 => ?_)
+  have hp6' : H5 <+: H6 := hp6
+  refine specR_weakenH (C := C) (H := H6) (hp5'.trans hp6') ?_
+  refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)
+    (by simp +decide [sev, vv, Env.get_cons, hTE]) i hic a
+    (by simp +decide [sev, vv, Env.get_cons, hI'])
+    (by simp [sev, vv, Env.get_cons]) (fun hrel' => ?_)
+  exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨_, sr_of_eq ht.sr rfl rfl rfl rfl, hrel', rfl, rfl, rfl⟩)
 
 end
 

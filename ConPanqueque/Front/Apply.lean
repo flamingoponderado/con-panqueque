@@ -99,6 +99,7 @@ structure FrontCodes (σ : Type) (C : Ctx) : Prop where
     ConPanqueque.T.Big.mulBody C, .one)
   cAdd : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
     ConPanqueque.T.Big.addBody C, .one)
+  cDec : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one)
 
 variable {σ : Type}
 
@@ -281,7 +282,7 @@ theorem dispatch_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
       exact brImax ra C hok fc.hnc fc.cNth fc.cImax (fLine 19) fc.l19 s Γ M D hx st hfs ws (recPl rec) hpl j0 j' ik idx rec hle n hn hi h1 h2 h3 h4 (by rw [hIx, hwi]) hS0 h7 h8 h9 h10 hk'
     · show SpecR _ (guardIx (callLine 20 rest)) _ _ _
       refine specR_guardIx idx cap hfs.lay.capN (by have := hfs.lay.cap8; omega) (by rw [hIx, hwi]) h4 (fun hi => ?_)
-      exact brNatV ra C hok fc.hsc fc.cQN fc.cRN fc.cLitW fc.cLitB fc.cMul fc.cAdd (fLine 20) fc.l20 s Γ M D hx st hfs ws (recPl rec) hpl j0 j' ik idx rec hle n hn hi h1 h2 h3 h4 (by rw [hIx, hwi]) hS0 h7 h8 h9 h10 hk'
+      exact brNatV ra C hok fc.hsc fc.cQN fc.cRN fc.cLitW fc.cLitB fc.cMul fc.cAdd fc.cDec (fLine 20) fc.l20 s Γ M D hx st hfs ws (recPl rec) hpl j0 j' ik idx rec hle n hn hi h1 h2 h3 h4 (by rw [hIx, hwi]) hS0 h7 h8 h9 h10 hk'
     · show SpecR _ (callLine 21 rest) _ _ _
       exact brAx C hok fc.hnc fc.hsc fc.cNth fc.fAx (fLine 21) fc.l21 s Γ M D hx st hfs ws (recPl rec) hpl j0 j' ik idx rec hle n hn h1 h2 h3 h4 (by rw [hIx, hwi]) hS0 h7 h8 h9 h10 hk'
     · show SpecR _ (callLine 22 rest) _ _ _

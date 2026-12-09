@@ -546,6 +546,7 @@ Still between this and con-leche's exit 0:
   into fresh heap cells and interned by `litStrBody` (`Front/LitStr`, the ported `eLitStrWith`).
   A string with escapes hangs (the plain scanner refuses it).
 - `natVal`: `qnFun` gives the closing quote, `readNatSat` the digits' value capped at `natCap`.
-  Below the cap, `litWord` interns it. At or above it, a literal of 19–36 digits is split
-  `hi · 10^18 + lo` (`readL_split`, `Front/LitBig`), built with the verified `bigMul`/`bigAdd` and
-  interned by `litBlk`; a longer literal declines (not supported yet).
+  Below the cap, `litWord` interns it. At or above it, the recursive `bigDec` (`Front/LitBig`)
+  builds the limb block from the digits, of any length: at most 18 digits are one `readNatSat`
+  word, and more are `bigDec(q, e − 18) · 10^18 + readNatSat(e − 18, e)` (`readL_split`), using the
+  verified `bigMul` and `bigAdd`. `litBlk` interns the block.

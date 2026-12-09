@@ -383,6 +383,7 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
       ConPanqueque.T.Big.mulBody C, .one))
     (hcA : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
       ConPanqueque.T.Big.addBody C, .one))
+    (hcD : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [kSE, kQ, kN, kW, fx, fh, kD2, kM2, kH2, kL2, kX2, kT2, kY2, kP2, kS2], x ∈ D)
     (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
     (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b) (pos e : USize) (n : Nat)
@@ -447,12 +448,12 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     simp only [skipDigitsL] at hcs
     have g6' : ∀ y, y ≠ kW → y ≠ kN → y ≠ kQ → y ≠ kSE → Γ6.get y = Γ.get y := fun y hw hn hq hs => by
       simp only [Γ6, Env.get_cons, ite_eq_right hw]; exact g5 y hn hq hs
-    refine bigNat_spec ra C hok hcR hcM hcA hcB s Γ6 M D (fun x hx => hD x (by
+    refine bigNat_spec ra C hok hcR hcM hcA hcB hcD s Γ6 M D (fun x hx => hD x (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢
         rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> simp))
       st jE cap hrel hcap bufJ b hbuf (pos.toNat + 1) c.toNat (by rw [← hv1]; omega) (by omega)
       (fun k hk a1 a2 => hall k hk (by rw [hv1]; exact a1) (by rw [← hcs]; exact a2)) n
-      (by rw [hn, readNatAt_eq hplat (pos + 1) c hcs, hv1]) hbig i
+      (by rw [hn, readNatAt_eq hplat (pos + 1) c hcs, hv1]) i
       (by rw [g6' _ (by decide) (by decide) (by decide) (by decide)]; exact hTE)
       (by rw [g6' _ (by decide) (by decide) (by decide) (by decide)]; exact hC)
       (by rw [g6' _ (by decide) (by decide) (by decide) (by decide)]; exact hI)
@@ -524,13 +525,14 @@ theorem natVCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       ConPanqueque.T.Big.mulBody C, .one))
     (hcA : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
       ConPanqueque.T.Big.addBody C, .one))
+    (hcD : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one))
     (s : AState) (st : StateD) (jN jL jE cap rb capD : Nat) (hrel : TblRel C.H jE cap st.exprs)
     (hcap : 8 * cap < 2 ^ 64) (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b) (pos e : USize)
     (n : Nat) (hr : ConLeche.Frontend.scanQuotedNat b pos = .ok n e) (i : Nat) :
     SpecR (Inv (σ := σ) C s (lineEnv C jN jL jE cap (BitVec.ofNat 64 (min i natCap)) (BitVec.ofNat 64 pos.toNat)
       bufJ b.size rb capD) [] (ctxLocals ++ natVL)) (natVLineP C) s (parseExprEntryD st i (.natVal n))
       (ExPost C jE cap st i) :=
-  natVLine_spec ra C hok hsc hcQ hcR hcW hcB hcM hcA s _ [] _
+  natVLine_spec ra C hok hsc hcQ hcR hcW hcB hcM hcA hcD s _ [] _
     (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
@@ -589,6 +591,7 @@ theorem brNatV {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → 
       ConPanqueque.T.Big.mulBody C, .one))
     (hcA : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
       ConPanqueque.T.Big.addBody C, .one))
+    (hcD : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one))
     (fL : MlS) (hcL : C.code.lookup fL =
       some (linePs.map (fun p => (p, ShapeHOL.one)), prologue natVL (natVLineP C), .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hx : kR0 ∈ D) (st : StateD)
@@ -615,7 +618,7 @@ theorem brNatV {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → 
   exact specR_exLineCall kR0 fL natVL _ lineArgs _ rfl hx hcL
     (evAll_lineArgs Γ C jN jL jE cap _ _ bufJ b.size rb capD h1 h2 h3 h4 h5 h6 h7 h8 h9 h10)
     (natVL_none C jN jL jE cap _ _ bufJ b.size rb capD) st idx _ hi hfs
-    (natVCore ra C hok hsc hcQ hcR hcW hcB hcM hcA s st jN jL jE cap rb capD hfs.tE hfs.lay.cap8 bufJ b hbuf v e r' hsc' idx)
+    (natVCore ra C hok hsc hcQ hcR hcW hcB hcM hcA hcD s st jN jL jE cap rb capD hfs.tE hfs.lay.cap8 bufJ b hbuf v e r' hsc' idx)
     hk
 
 end

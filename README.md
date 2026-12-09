@@ -68,8 +68,7 @@ Run it from the repository root: it reads con-leche's `Nat`-operation pins from 
 
 It reads a lean4export NDJSON file on stdin and prints `accept` (exit 0), `reject` (exit 1) or `declined`
 (exit 2: an axiom con-leche declines, anything but the standard axioms, the compiler-trust family and
-`sorryAx`; like con-leche and con-ron, it declines at the axiom's record; or a `natVal` literal of more
-than 36 digits, which this version does not support). Only `accept`
+`sorryAx`; like con-leche and con-ron, it declines at the axiom's record). Only `accept`
 carries the theorem's guarantee. A rejection may also mean an unsupported feature or an exhausted resource. The harness maps the layout's whole extent (2.66 TiB of address
 space, `MAP_NORESERVE`: only touched pages use memory); `PNK_MEM_SIZE` / `PNK_STACK_SIZE` (MiB) change the
 mapping (a smaller one turns an access past it into a crash, never an acceptance).
