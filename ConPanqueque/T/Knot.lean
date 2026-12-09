@@ -1,5 +1,6 @@
 import ConPanqueque.T.DefeqMemo
 import ConPanqueque.T.Heap
+import ConPanqueque.T.HeapMark
 import ConPanqueque.T.CallN
 import ConPanqueque.T.Ex.GetAppFn
 import ConPanqueque.T.Proj
@@ -470,8 +471,14 @@ theorem defeqE_succ {C : Ctx} (hok : CtxOK C) {fB : MlS} {B : ProgHOL 64} (hc : 
 
 /-! ## The `whnfCore` entry point -/
 
+/-- The entry calls the body between a mark and a reset of the value heap (`lX := Ght; …; Ght := lX`): the
+answer is a handle and every memo, cache and store lives outside the value heap, so the loop's spines,
+argument blocks and pending key lists are dead once the body returns (round 17: magma-list-pair-n21's peak
+RSS 8.6 → 5.4 GB). -/
 def whnfCoreCore (fB : MlS) : ProgHOL 64 :=
-  .seq (.call (some (some (.local, lY), none)) fB [.op .sub [vv kFu, .const 1], vv kC, vv kD, vv kE]) (.return (vv lY))
+  .seq (.assign .local lX (.var .global gHt))
+    (.seq (.call (some (some (.local, lY), none)) fB [.op .sub [vv kFu, .const 1], vv kC, vv kD, vv kE])
+      (.seq (.assign .global gHt (.var .local lX)) (.return (vv lY))))
 
 theorem wcParams_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ kLocals → (ctxEnv C ++ wcParams.zip vals).get x = none :=
@@ -488,25 +495,28 @@ def WCBodySpec (C : Ctx) (B : ProgHOL 64) (s : AState) (n : Nat) (c : Bool) (d :
 theorem whnfCore_succ {C : Ctx} {fB : MlS} {B : ProgHOL 64}
     (hcB : C.code.lookup fB = some (wcParams.map (fun p => (p, ShapeHOL.one)), B, .one))
     {s : AState} (n : Nat) (hn : n + 1 < 2 ^ 64) (c : Bool) (d : Nat) (e : EIdx) (body : AM EIdx)
-    (hbody : WCBodySpec (σ := σ) C B s n c d e body) :
+    (hbody : ∀ H₀ : List (BitVec 64), C.H <+: H₀ → WCBodySpec (σ := σ) (ctxH C H₀) B s n c d e body) :
     SpecR (σ := σ) (Pre C s (wcParams.zip [BitVec.ofNat 64 (n + 1), boolW c, BitVec.ofNat 64 d, Enc.idxW e]))
       (prologue kLocals (fuelCheck (whnfCoreCore fB))) s body (PostK C) := by
   refine specR_prologue (postK_locals C) (wcParams_none C _) ?_
   have hne : BitVec.ofNat 64 (n + 1) ≠ 0 := Ex.ofNat_ne_zero (n + 1) (by omega) hn
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get, wcParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
     (fun h => absurd rfl h) (fun _ => ?_)
+  refine specR_markI lX (by decide) (fun H₀ hp₀ => ?_)
   refine specR_congr (m' := body >>= fun x => pure x) (by simp only [bind_pure]) ?_
-  refine specR_callNIH lY fB wcParams [.op .sub [vv kFu, .const 1], vv kC, vv kD, vv kE] B
+  refine specR_callNIH (C := ctxH C H₀) lY fB wcParams [.op .sub [vv kFu, .const 1], vv kC, vv kD, vv kE] B
     [BitVec.ofNat 64 n, boolW c, BitVec.ofNat 64 d, Enc.idxW e] (by decide) rfl (by decide) hcB
     ⟨by simp +decide [sev, Env.get, wcParams, ctxEnv]; exact Ex.ofNat_succ_sub_one n,
       by simp +decide [sev, Env.get, wcParams, ctxEnv], by simp +decide [sev, Env.get, wcParams, ctxEnv],
       by simp +decide [sev, Env.get, wcParams, ctxEnv], trivial⟩
-    (PostK C) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
-    (fun u hu _ hlk => hbody u hu (hlk 0 (by decide)) (hlk 1 (by decide)) (hlk 2 (by decide)) (hlk 3 (by decide)))
+    (PostK (ctxH C H₀)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
+    (fun u hu _ hlk => hbody H₀ hp₀ u hu (hlk 0 (by decide)) (hlk 1 (by decide)) (hlk 2 (by decide))
+      (hlk 3 (by decide)))
     (fun x w s' H' hp hw => ?_)
   subst hw
+  refine specR_resetI (C := ctxH (ctxH C H₀) H') lX H₀ hp (by simp +decide [Env.get]; rfl) ?_
   refine specR_returnI _ (Enc.idxW x) (by simp +decide [sev, Env.get]) (fun t ht => ?_)
-  exact ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+  exact ⟨H₀, hp₀, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 /-- Any entry at fuel `0` hangs, whatever its parameter list. -/
 theorem entry_zeroP {α : Type} {C : Ctx} {s : AState} (ps : List MlS) (vs : List (BitVec 64)) (core : ProgHOL 64)
@@ -628,6 +638,7 @@ def BodySpecs (mode : ConLeche.CheckMode) (TI : Ctx → AState → Prop) (Bs : K
 twin from the entry points one level down, and that the twin invariant survives entering the eager tower. -/
 theorem knot_all (mode : ConLeche.CheckMode) (TI : Ctx → AState → Prop) (Bs : KBodies)
     (hTI : ∀ C s, C.saved = none → TI C s → TI { C with saved := some s.caches.modeMemos } (eagerIn s))
+    (hTIH : ∀ C s H, TI C s → TI (ctxH C H) s)
     (hbody : ∀ n, n < 2 ^ 62 → EntrySpecs (σ := σ) mode TI Bs n → BodySpecs (σ := σ) mode TI Bs n) :
     ∀ n, n ≤ 2 ^ 62 → EntrySpecs (σ := σ) mode TI Bs n := by
   intro n
@@ -646,12 +657,14 @@ theorem knot_all (mode : ConLeche.CheckMode) (TI : Ctx → AState → Prop) (Bs 
     intro hn C hok hc s hs
     have hB := hbody n (by omega) (ih (by omega))
     have hn64 : n + 1 < 2 ^ 64 := by omega
-    obtain ⟨bwc, bw, bi, bd, bio⟩ := hB C hok hc s hs
+    obtain ⟨-, bw, bi, bd, bio⟩ := hB C hok hc s hs
     have dcodes : DCodes C fDB (Bs.d C) := ⟨hc.g, hc.p, hc.s, hc.i, hc.bd⟩
     refine ⟨fun c d e hd => ?_, fun d e hd => ?_, fun d e hd => ?_, fun d a b hd => ?_, fun d a b hd => ?_, fun d e hd => ?_⟩
     all_goals refine callee_of_pre rfl ?_
-    · exact whnfCore_succ hc.bwc n hn64 c d e _ (fun u hu h1 h2 h3 h4 =>
-        bwc c d e hd u hu (fun i hi hv => by
+    · exact whnfCore_succ hc.bwc n hn64 c d e _ (fun H₀ _ u hu h1 h2 h3 h4 => by
+        obtain ⟨bwcH, -, -, -, -⟩ := hB (ctxH C H₀) (ctxOK_H hok H₀) (kcodes_H hc H₀) s (hTIH C s H₀ hs)
+        rw [(Bs.inv_H C H₀).1] at bwcH
+        exact bwcH c d e hd u hu (fun i hi hv => by
           have : i < 4 := hi
           rcases (by omega : i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3) with rfl | rfl | rfl | rfl
           · exact h1

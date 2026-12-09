@@ -65,7 +65,8 @@ theorem kbody (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Check
 /-- **The knot, closed.** -/
 theorem knot_closed (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) :
     ∀ n, n ≤ 2 ^ 62 → EntrySpecs (σ := σ) mode (fun C _ => AllCodes mode C) kBodies n :=
-  knot_all mode (fun C _ => AllCodes mode C) kBodies (fun C s _ hac => by ctx_tr hac) (kbody ra mode)
+  knot_all mode (fun C _ => AllCodes mode C) kBodies (fun C s _ hac => by ctx_tr hac)
+    (fun C _ H hac => by ctx_tr hac) (kbody ra mode)
 
 end
 

@@ -2866,3 +2866,69 @@ value heap also on huge pages, which made no difference there):
 Next: the remaining magma gap (1.5x time, 1.53x RSS) is the intern/memo tables' memory traffic: compact app
 rows (key inline in the row, one dependent load fewer), and fewer instL memo inserts (98 M inserts for 9 M
 hits) if the twin's memo policy can be matched with a cheaper table (e.g. a direct-mapped cache).
+
+## Round 17: peak memory, the value heap given back by every `whnfCore`
+
+Goal: peak RSS of the sequential `checker` against con-leche `--jobs=1` (magma-list-pair-n21 8.62 GB vs
+5.65 GB; grind-field-kernel-cancel 0.63 GB vs 0.44 GB).
+
+**Where the RSS was.** Two throwaway C sides (round scratch, `r17/`): a sampler thread that, at each new RSS
+high (+1 %), `mincore`s every band of the layout and splits each store table / memo region into slots, rows,
+derived words and key heap, plus the value heap per GiB; and a heap-owner profile (`hinstr.py`: after every
+`Ght := x + n` in the emitted `.pnk`, store the function's index into a shadow word per 4 KiB page of the value
+heap; at exit, attribute every resident heap page to the last allocating function, carried forward over
+multi-page blocks). magma at its peak (end of the one big theorem, 8.73 GB):
+
+| region | MB |
+|---|---|
+| value heap | 3294 (`pushCapWord` 1203, `getAppSpine` 841, `getAppArgs` 687, `whnfCoreLoop` 425, `whnfCoreStepApp` 64, `iotaVals` 42) |
+| scratch `app` table (kind 13, tier 1): slots 1074 (2^27, full), rows 841, derived 841, keys 841 | 3597 |
+| scratch `lam` / `forallE` / `proj` tables | 533 / 183 / 69 |
+| whnfCore mode memos (regions 17, 18), whnf, infer mode memos (19, 21) | 468 / 426 / 90 / 58 |
+
+grind (0.64 GB): value heap 287 MB (`pushCapWord` 96, `getAppArgs` 78, `getAppSpine` 62, `whnfCoreLoop` 32),
+scratch `app` table 220 MB, mode memos 80 MB. No THP inflation: every huge-page band's resident bytes equal
+its used rows (52.5 M scratch app rows × 16 B per part on magma).
+
+So the value heap was the whnfCore loop's temporaries (spines, argument blocks, the pending key lists), never
+freed inside a record: the fold resets the heap only between records (round 5), and magma's and grind's peaks
+are inside one declaration.
+
+**Kept: `T/Knot.lean`, `whnfCoreCore`.** The `whnfCore` entry now runs its body between a mark and a reset of
+the heap top: `kx := Ght; ky := whnfCoreBody(…); Ght := kx; return ky`. The answer is a handle, and every
+memo, cache and store lives outside the value heap (`CtxOK.heapOut`/`heapMemo`), so nothing the caller can
+read refers to a cell above the mark. Proof: `whnfCore_succ` takes `specR_markI` (image `H₀` with
+`C.H <+: H₀`), calls the body at `ctxH C H₀`, then `specR_resetI` back to `H₀`, and `PostK C` holds with the
+image `H₀`; its body hypothesis is now `∀ H₀, C.H <+: H₀ → WCBodySpec (ctxH C H₀) …`. `knot_all` gets one more
+hypothesis, `hTIH : ∀ C s H, TI C s → TI (ctxH C H) s` (`KnotC.knot_closed`: `ctx_tr`), and feeds the body
+spec at `ctxH C H₀` (`ctxOK_H`, `kcodes_H`, `KBodies.inv_H`). No other statement moved; trust base unchanged
+(no C change). Variant v2 (also around the `whnf`, `infer`, `inferIO`, `defeq` bodies, hand-patched `.pnk`)
+gave no further gain (5.37 vs 5.35 GB magma), so only `whnfCore` resets.
+
+After: magma's value heap at peak is 5 MB; what is left is the scratch `app` table (3.6 GB, 52.5 M rows at
+48 B/row — row words, derived words, key — plus 20 B/row of slots), the scratch `lam`/`forallE` tables (0.7 GB) and the mode memos (1.0 GB).
+
+Pinned (cores 2-7), wall s / max RSS: three interleaved A/B rounds (two with the hand-patched binary, whose
+`whnfCore` is the emitted one statement for statement; one with the pipeline's `pancake/build/checker`; load
+6-12, a `lake build` on cores 8-15/24-31; a fourth round under load 55 from another user's build was discarded
+for time, its RSS agrees), con-leche `--jobs=1` one round. Max RSS is the same in every round to ±0.3 %.
+
+| test | before (r16) | after (r17) | con-leche `--jobs=1` |
+|---|---|---|---|
+| magma-list-pair-n21 | 53.9-55.8 s / 8.62 GB | 52.2-56.3 s / 5.37 GB (0.95x leche) | 34.9 s / 5.65 GB |
+| grind-field-kernel-cancel | 48.3-52.0 s / 626 MB | 47.5-51.9 s / 357 MB (0.85x) | 48.7 s / 422 MB |
+| gf3-matrix-product | 14.1-14.3 s / 3.67 GB | 13.8-14.0 s / 3.32 GB (1.01x) | 10.3 s / 3.29 GB |
+| ite-taken-branch | 33.3-34.4 s / 1.04 GB | 33.6-34.1 s / 1.03 GB | 32.3 s / 1.64 GB |
+| magma-list-deep-n36 | 72.3-76.6 s / 4.03 GB | 73.4-75.3 s / 4.00 GB | 87.8 s / 9.19 GB |
+
+Time is unchanged within noise (the reset is two instructions per `whnfCore` call; sys time drops 1.7 → 0.4 s
+on magma with fewer fresh pages). Verification (`pipe41.sh`): full `lake build` 0 errors, 0 `sorry`; the
+emitted `checker.pnk`/`checker_pool.pnk` differ from d40 only in `f_whnfCore`; axioms of both main theorems
+[propext, Classical.choice, Quot.sound]; fixtures `cmpdie d40 d41` 612 runs, 0 diffs; `d41p1` 0 diffs;
+`d41p4` same verdicts (die tags of the pool race only, as d39p4 → d40p4). All 128 built arena tests: r16 `checker`, r17
+`checker` and r17 `checker_pool` (`PNK_JOBS=4`) give the same verdict on every test (64 accept, 64 reject).
+
+Next (memory): the scratch `app` table is now 2/3 of magma's peak. Inline 2-word keys in the row (drop the
+`(P, len)` row words: 48 → 32 B/row, −0.84 GB on magma) is the same refactor as for speed; 4-byte slots or a
+load-factor-3/4 growth would save up to half the slot array but magma's 52.5 M rows sit just above 3/4 of
+2^26.
