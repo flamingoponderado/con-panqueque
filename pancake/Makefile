@@ -6,9 +6,10 @@ CAKE_VERSION = v3479
 CAKE_SHA256  = e110bfcba19d6524ee4748608a67a275647445a048928cf623c2c9a973e31c9a
 CAKE_URL     = https://github.com/CakeML/cakeml/releases/download/$(CAKE_VERSION)/cake-x64-64.tar.gz
 CC     ?= cc
-# Linear-scan register allocation and a moderate heap: the default allocator and large heaps
-# make the checker's compile take hours (about 11 min this way).
-CAKEFLAGS ?= --reg_alg=4
+# The default register allocator (IRC, `--reg_alg=2`): about 6 min for the checker, and its code is about
+# 25-30 % faster than linear scan's (`--reg_alg=4`, which spills every live variable to the stack frame;
+# round 16, ConPanqueque/T/Ind/GENERAL.md).
+CAKEFLAGS ?= --reg_alg=2
 CAKEHEAP  ?= 4000
 CFLAGS ?= -O2
 B       = build

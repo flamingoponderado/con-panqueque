@@ -2821,3 +2821,48 @@ test keeps ~3.5 GiB of 609 961-bit literals alive inside one declaration, the ke
   kept outside the tree), but measured 12-20 % *slower* on magma/grind and 5 % on ite: a miss probes twice,
   and the derived-word loads it saves were not the bottleneck. Compact app rows (key inline) remain the
   real fix for the intern-dominated tests.
+
+## Round 16: register allocator, huge pages
+
+Goal: magma-list-pair-n21 toward con-leche `--jobs=1` (38 s / 5.65 GB) without regressing grind, ite, gf3.
+
+- Profile (SIGPROF histogram, magma): `internApp` ~52 %, `memoIns` ~14 %, `memoProbe` ~9.5 %, `internLam`
+  ~7 %, `instantiateListGo` ~5 %. Counters: 110 M scratch app interns (56 M hits, 1.43 slot loads/call),
+  67 M rehashed rows over 340 grows; 151 M memo probes (32 M hits), 127 M memo inserts, 1.03 M memo grows
+  (instL memo alone: 107 M probes, 98 M inserts, 945 K grows). Inside `internApp`: slot load 27 %, row 17 %,
+  key 15 %, rehash slot loads 16 %, i.e. cache/TLB misses on dependent loads.
+- **Kept: `pancake/Makefile` `CAKEFLAGS = --reg_alg=2`** (cake's default IRC allocator instead of linear
+  scan). The emitted `.pnk` is unchanged; only the cake back end's choice of registers differs, so nothing
+  in the proofs moves (the trust base already includes the cake compiler). Linear scan spilled nearly every
+  live variable to the stack frame; IRC cuts user time by ~28 % on magma and ~30-50 % on the others.
+  The compile takes ~6 min at `CML_HEAP_SIZE=4000` (same `.S` as with 16000); `--reg_alg=3` (IRC with
+  spill heuristics) took 7 min and was no better on a single run.
+- **Kept: transparent huge pages for the hot bands** (`pancake/ffi_checker.c`, `thp_advise`):
+  `madvise(MADV_HUGEPAGE)` on memo regions 1, 17, 18 (instL, the two whnfCore mode memos), the scratch
+  tier's app/lam/forallE tables and the persistent app band; `PNK_NOTHP=1` turns it off. The release pass
+  skips those bands while THP is on (a 4 KiB `MADV_DONTNEED` would split the huge pages). Huge pages change
+  no value the program reads. With THP on the *whole* mapping, user time fell 14 % but sys time rose to
+  ~13 s and RSS +3.6 % (n7 +40 %); adding the value heap to the hot bands cost ~5 s of sys time on magma
+  for no user-time gain, so it is left out. The hot bands alone: magma 57.4 s vs 67 s with IRC and no THP,
+  RSS 8.62 vs 8.58 GB.
+- Tried and reverted (all within noise, ±2 %, on pinned and unpinned runs; copies in the round's scratch):
+  a branchless two-word fast compare in the probe loop (`spec3`, proved through `V/Two.lean`/`T/Memo.lean`
+  with the `lD`/`lCap` hypotheses on `probe_step`), several unproved `.pnk` prototypes of the same idea
+  (`fast`, `spec`, `spec2`), and keeping the live table size across clears (`keep`, 651 clear sites). The
+  probe's dependent-load chain is memory-latency bound; shaving instructions does not help.
+- Measurement note: the 7950X3D's CCD1 (cores 8-15, 24-31) is shared with other users and has the small
+  L3; unpinned runs vary ±8 %. Pin A/B runs to cores 2-7 (`taskset`).
+
+Pinned (cores 2-7), wall s / max RSS (magma, gf3: 3 runs of the final build; grind, ite: 2 runs with the
+value heap also on huge pages, which made no difference there):
+
+| test | before (r15) | after (r16) | con-leche `--jobs=1` |
+|---|---|---|---|
+| magma-list-pair-n21 | 91.1 s (user 87) / 8.58 GB | 57.4 s (user 55.6) / 8.62 GB | 37.9 s / 5.65 GB |
+| grind-field-kernel-cancel | 83.7-92.1 s / 589 MB | 54.0-66.5 s / 636 MB | 48.8-54.5 s / 441 MB |
+| ite-taken-branch | 59.6-60.7 s / 1.01 GB | 37.1 s / 1.05 GB | 32.8-49.8 s / 1.64 GB |
+| gf3-matrix-product | 26.4-27.4 s / 3.64 GB | 13.8-14.5 s / 3.68 GB | 10.5-10.6 s / 3.29 GB |
+
+Next: the remaining magma gap (1.5x time, 1.53x RSS) is the intern/memo tables' memory traffic: compact app
+rows (key inline in the row, one dependent load fewer), and fewer instL memo inserts (98 M inserts for 9 M
+hits) if the twin's memo policy can be matched with a cheaper table (e.g. a direct-mapped cache).

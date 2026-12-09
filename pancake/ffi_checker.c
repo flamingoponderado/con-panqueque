@@ -87,6 +87,28 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
 #define REL_NREG 35          /* the memo, cache and mode-memo regions; not envM/tblM */
 #define REL_T0 (1UL << 24)   /* the store bands: kind k, tier t at T0 + (2k + t) * TW */
 #define REL_NSCR 19          /* the scratch tier's store tables (tier 1), emptied when a value record ends */
+/* The bands main() asks huge pages for (madvise MADV_HUGEPAGE): the large, randomly accessed tables whose
+   page-table walks cost the most -- the instL memo and the two whnfCore mode memos (memo regions 1, 17, 18),
+   the scratch tier's app, lam and forallE tables (kinds 13, 14, 15) -- plus the persistent app table's band.
+   (The value heap too was slower: more sys time, no user-time gain.)  Huge pages change no value the program
+   reads (fresh pages still read zero). */
+#define REL_A0 ((1UL << 24) + 75 * REL_TW + 8 * (1UL << 30))
+static const unsigned long thp_memo[] = { 1, 17, 18 }, thp_scr[] = { 13, 14, 15 };
+static int thp_on;
+static int thp_band(unsigned long r) {
+  if (!thp_on) return 0;
+  for (unsigned i = 0; i < 3; i++) if (r == thp_memo[i] || r == REL_NREG + thp_scr[i]) return 1;
+  return 0;
+}
+static void thp_advise(char *m) {
+  if (getenv("PNK_NOTHP")) return;
+  thp_on = 1;
+  for (unsigned i = 0; i < 3; i++) {
+    madvise(m + REL_M0 + thp_memo[i] * REL_TW, REL_TW, MADV_HUGEPAGE);
+    madvise(m + REL_T0 + (2 * thp_scr[i] + 1) * REL_TW, REL_TW, MADV_HUGEPAGE);
+  }
+  madvise(m + REL_A0, 1UL << 36, MADV_HUGEPAGE);
+}
 static double rel_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double rel_next = 0, rel_cost = 0; static int rel_off = -1; static unsigned char *rel_vec;
 static int page_zero(const unsigned long *p) { for (int i = 0; i < 512; i++) if (p[i]) return 0; return 1; }
@@ -101,6 +123,7 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
   if (!rel_vec) return;
   for (unsigned long r = 0; r < REL_NREG + REL_NSCR; r++) {
     /* r < REL_NREG: memo region r; then the scratch tier's store table of kind r - REL_NREG */
+    if (thp_band(r)) continue; /* backed by huge pages (main): a 4 KiB release would split them */
     unsigned long band = r < REL_NREG ? REL_M0 + r * REL_TW : REL_T0 + (2 * (r - REL_NREG) + 1) * REL_TW;
     unsigned long lo = (REL_BASE + band + 24 + pg - 1) & ~(pg - 1); /* whole pages inside the slots */
     if (mincore((void *)lo, (np - 1) * pg, rel_vec) != 0) continue;
@@ -249,6 +272,7 @@ int main(void) {
   char *m = mmap(PNK_BASE, mem + stack, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
   if (m == MAP_FAILED || m != PNK_BASE) { perror("mmap"); return 3; }
+  thp_advise(m);
   cml_heap = m;
   cml_stack = m + mem;
   cml_stackend = m + mem + stack;
