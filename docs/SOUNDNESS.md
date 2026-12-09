@@ -12,7 +12,8 @@ take the Pancake program `mainBody3` and start it from the initial state
 ```
 
 The C harness exits 0 (`accept`) only when the program returns. Every reject path
-prints `reject` and exits 1. So an `accept` from the port means con-leche's **pure**
+prints `reject` and exits 1; the one decline path (an axiom con-leche declines) prints `declined` and
+exits 2. So an `accept` from the port means con-leche's **pure**
 checker accepts the input prepared with con-leche's own built-in prelude.
 
 ## Assumptions

@@ -66,7 +66,9 @@ pancake/build/checker < deps/con-leche/tests/e2e/wide_ok.ndjson
 Run it from the repository root: it reads con-leche's `Nat`-operation pins from `pins/pins.ndjson`
 (or the file named by `$CONPANQUEQUE_PINS`).
 
-It reads a lean4export NDJSON file on stdin and prints `accept` (exit 0) or `reject` (exit 1). Only `accept`
+It reads a lean4export NDJSON file on stdin and prints `accept` (exit 0), `reject` (exit 1) or `declined`
+(exit 2: an axiom con-leche declines, anything but the standard axioms, the compiler-trust family and
+`sorryAx`; like con-leche and con-ron, it declines at the axiom's record). Only `accept`
 carries the theorem's guarantee. A rejection may also mean an unsupported feature or an exhausted resource. The harness maps the layout's whole extent (2.66 TiB of address
 space, `MAP_NORESERVE`: only touched pages use memory); `PNK_MEM_SIZE` / `PNK_STACK_SIZE` (MiB) change the
 mapping (a smaller one turns an access past it into a crash, never an acceptance).
@@ -90,10 +92,8 @@ PNK_JOBS=8 pancake/build/checker_pool < deps/con-leche/tests/e2e/wide_ok.ndjson
 ## Lean Kernel Arena
 
 `scripts/arena-run.sh FILE.ndjson` is the [Lean Kernel Arena](https://arena.lean-lang.org) entry point:
-`checker_pool` with `PNK_JOBS` processes (default 4). It exits 0 on accept and 1 on reject. After a reject only,
-if the stream declares an axiom con-leche declines (anything but the standard axioms, the compiler-trust
-family and `sorryAx`), it exits 2 (declined), as con-leche and con-ron do (`scripts/arena_axioms.py`). That step never produces an accept, so it
-is outside the theorem.
+`checker_pool` with `PNK_JOBS` processes (default 4), run from the repository root. Exit codes are the
+arena's: 0 accept, 1 reject, 2 declined.
 
 ## Benchmarks
 

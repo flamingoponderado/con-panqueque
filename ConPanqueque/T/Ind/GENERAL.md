@@ -2932,3 +2932,17 @@ Next (memory): the scratch `app` table is now 2/3 of magma's peak. Inline 2-word
 `(P, len)` row words: 48 → 32 B/row, −0.84 GB on magma) is the same refactor as for speed; 4-byte slots or a
 load-factor-3/4 growth would save up to half the slot array but magma's 52.5 M rows sit just above 3/4 of
 2^26.
+
+## Round 18 (2026-12-09): declining non-standard axioms
+
+con-leche and con-ron decline (exit 2, `notImplemented`) an axiom they do not support; the port rejected
+it. `ConPanqueque/T/Decline.lean` adds `declineHang`: the FFI `decline` (the harness prints `declined`
+and exits 2), then the endless loop, proved like `hang` (`declineHang_stop`, `specR_declineHangI`).
+It replaces `hang` at the two places an unsupported axiom stops the program:
+- the front end's axiom record (`axChain`'s end, `Front/AxiomRec.lean`), where such an axiom is met
+  first (before the fold, so a stream with an earlier bad record declines where con-leche rejects);
+- `checkDecl` at an axiom (`kaBody`, `T/Decl/Axiom.lean`), past the pinned names.
+Unsafe axioms still reject. The pool (`checker_pool`): the front end runs before the fork, so the
+parent declines; a child that declines exits 2, and the parent declines if every failing child declined
+(a reject or crash anywhere wins). No theorem statement changed: any non-returning end is a `Stop`.
+`scripts/arena-run.sh` no longer scans the stream (`scripts/arena_axioms.py` removed).

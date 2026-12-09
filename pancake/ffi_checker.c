@@ -14,6 +14,8 @@
              kernel back the all-zero pages of the emptied memo/cache tables (see ffirelease below).
      reject: the program's rejecting exit (any failed check or exhausted resource); prints
              "reject" and exits 1.  The accepting exit is `main` returning (cml_exit(0)).
+     decline: the program's declining exit (an axiom con-leche declines: `declineHang`,
+             ConPanqueque/T/Decl/Axiom.lean); prints "declined" and exits 2, the arena's code.
      spawn, claim: the worker pool, called only by the pool program (checker_pool.pnk); see below.
    Any other end (out of fuel, out of space, a rejected record) is not an acceptance. */
 #include <stdio.h>
@@ -158,7 +160,7 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
 #include <sys/prctl.h>
 #include <signal.h>
 #include <errno.h>
-struct pool_shared { volatile unsigned long next; volatile unsigned long abort; };
+struct pool_shared { volatile unsigned long next; volatile unsigned long abort; volatile unsigned long declined; };
 static struct pool_shared *pool_sh;
 static int pool_child = 0, pool_nkids = 0;
 static pid_t *pool_kids;
@@ -175,7 +177,7 @@ void ffispawn(unsigned char *c, long clen, unsigned char *a, long alen) {
   if (jobs > 1024) jobs = 1024;
   pool_sh = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
   if (pool_sh == MAP_FAILED) { perror("mmap shared"); exit(3); }
-  pool_sh->next = 0; pool_sh->abort = 0;
+  pool_sh->next = 0; pool_sh->abort = 0; pool_sh->declined = 0;
   pool_kids = calloc((size_t)jobs, sizeof(pid_t));
   if (!pool_kids) exit(3);
   fflush(stdout); fflush(stderr);
@@ -213,15 +215,22 @@ void fficlaim(unsigned char *c, long clen, unsigned char *a, long alen) {
   pool_k++;
 }
 
-/* The parent's verdict on the children: wait for each; all exited 0. */
+/* The parent's verdict on the children: wait for each; all exited 0.  pool_kids_declined: some child
+   exited 2 (declined) and every other one exited 0 or 2 — the parent then declines instead of rejecting
+   (a reject or a crash anywhere wins over a decline). */
+static int pool_kids_declined = 0;
 static int pool_children_ok(void) {
-  int ok = 1;
+  int ok = 1, dec = 0, bad = 0;
   for (int j = 0; j < pool_nkids; j++) {
     int st;
     pid_t r;
     do r = waitpid(pool_kids[j], &st, 0); while (r < 0 && errno == EINTR);
-    if (r != pool_kids[j] || !WIFEXITED(st) || WEXITSTATUS(st) != 0) ok = 0;
+    if (r != pool_kids[j] || !WIFEXITED(st) || WEXITSTATUS(st) != 0) {
+      ok = 0;
+      if (r == pool_kids[j] && WIFEXITED(st) && WEXITSTATUS(st) == 2) dec = 1; else bad = 1;
+    }
   }
+  pool_kids_declined = dec && !bad;
   return ok;
 }
 /* A failure anywhere stops the pool: the other processes are told to stop (claim answers 2), and the
@@ -241,10 +250,24 @@ void ffireject(unsigned char *c, long clen, unsigned char *a, long alen) {
   exit(1);
 }
 
+/* The program's declining exit (`declineHang`): an axiom con-leche declines.  Never an acceptance.  In
+   the pool, the declining process stops the others; its parent declines (see pool_children_ok). */
+void ffidecline(unsigned char *c, long clen, unsigned char *a, long alen) {
+  (void)c; (void)clen; (void)a; (void)alen;
+  if (pool_sh) pool_sh->declined = 1;
+  pool_fail();
+  if (pool_child) _exit(2);
+  if (pool_sh) (void)pool_children_ok();   /* reap the children; a decline here stands either way */
+  printf("declined\n");
+  fflush(stdout);
+  exit(2);
+}
+
 void cml_exit(int arg) {
   fflush(stdout);
   if (pool_child) { if (arg != 0) pool_fail(); _exit(arg == 0 ? 0 : 1); }
   if (arg == 0 && pool_children_ok()) { printf("accept\n"); fflush(stdout); exit(0); }
+  if (arg == 0 && pool_kids_declined) { printf("declined\n"); fflush(stdout); exit(2); }
   if (arg == 0) { printf("reject\n"); fflush(stdout); exit(1); }
   pool_fail();
   fprintf(stderr, "cml_exit(%d)\n", arg);

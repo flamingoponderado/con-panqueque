@@ -1,6 +1,7 @@
 import ConPanqueque.T.Decl.StepDefn
 import ConPanqueque.T.Quot.ArmSpec
 import ConPanqueque.T.Quot.StdSpec
+import ConPanqueque.T.Decline
 
 /-!
 # `checkDecl` at an axiom
@@ -9,7 +10,8 @@ import ConPanqueque.T.Quot.StdSpec
 the soundness slot, before the front door); the standard and compiler-trust axioms (`propext`,
 `Classical.choice`, `Lean.trustCompiler`, `Lean.ofReduceNat`, `Lean.ofReduceBool`: past the front door,
 routed to the quotient procedure's standard arms, kind words `6` … `10`, which run the twin's environment
-check and install the axiom). Every other axiom hangs (the twin declines it). Past the name tests at
+check and install the axiom). Every other axiom declines (`declineHang`: the harness's `decline`, exit 2,
+then the endless loop), as con-leche and con-ron decline it. Past the name tests at
 `sorryAx`: the flush and the reserved names.
 -/
 
@@ -23,6 +25,7 @@ open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.Big Con
 open ConPanqueque.V.Enc
 
 def fKa := ofString "checkAxiom"
+
 
 /-- The name at `kdN` against pin `i`: equal hangs. -/
 def pinGuard (C : Ctx) (i : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
@@ -44,7 +47,7 @@ def kaBody (C : Ctx) : ProgHOL 64 := prologue kdLocals
   (stdGuard C PIN_PROPEXT 6 (stdGuard C PIN_CHOICE 7 (stdGuard C PIN_TRUST_COMPILER 8
   (stdGuard C PIN_OF_REDUCE_NAT 9 (stdGuard C PIN_OF_REDUCE_BOOL 10
   (.seq (.assign .local kdL (.load .one (.const (ecell C (C.PO + PIN_SORRY_AX)))))
-  (.ite (.cmp .notEqual (vv kdN) (vv kdL)) hang
+  (.ite (.cmp .notEqual (vv kdN) (vv kdL)) declineHang
   (flushCode C (flushRegions false)
   (.seq (.assign .local kdL (.load .one (.const (ecell C (C.PO + pinCount + 4)))))
   (.seq (.assign .local kdLn (.load .one (vv kdL)))
@@ -137,8 +140,8 @@ theorem stdAxiomOk_false {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C
   rfl
 
 set_option maxHeartbeats 2000000 in
-/-- **`checkDecl` at an axiom**: `sorryAx` passes with the environment unchanged; the other pinned axiom
-names hang. -/
+/-- **`checkDecl` at an axiom**: `sorryAx` passes with the environment unchanged; every other name
+declines. -/
 theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx) (hok : CtxOK C)
     (hc : DeclCodes mode C) (ra : ConPanqueque.Hash.RuntimeAssumptions) (hs : C.side = false)
     (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
@@ -298,7 +301,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
   refine specR_envLoadI (C := ctxH C H1) kdL _ (C.PO + PIN_SORRY_AX) _ (by decide) rfl (hok1.pinsRel.2.1 _ hsz) ?_
   by_cases h6 : cv.name = C.pins.names[PIN_SORRY_AX]
   swap
-  · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, ctxH, cmpNe_idxW_t h6]) (fun _ => specR_hangI)
+  · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, ctxH, cmpNe_idxW_t h6]) (fun _ => specR_declineHangI)
       (fun h => absurd h (by decide))
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, ctxH, cmpNe_idxW_f h6]) (fun h => absurd rfl h) (fun _ => ?_)
   refine specR_atEntry fun t1 ht1 => ?_

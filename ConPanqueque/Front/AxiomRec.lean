@@ -1,11 +1,13 @@
 import ConPanqueque.Front.Decl
+import ConPanqueque.T.Decline
 
 /-! # An axiom record in the value heap
 
 The twin pushes every safe axiom record. The port takes those named by an accepted axiom's pin
 (`axPinSlots`: `sorryAx`, `Quot.sound`, `propext`, `Classical.choice`, `Lean.trustCompiler`,
 `Lean.ofReduceNat`, `Lean.ofReduceBool`): the record's name and type through the tables, the name tested
-against those pins in turn (any other hangs), then the five-cell record of kind `5` whose value cell holds
+against those pins in turn (any other declines, `declineHang`, as con-leche declines an axiom it does
+not support), then the five-cell record of kind `5` whose value cell holds
 the name. -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -28,13 +30,13 @@ theorem processAx_ok (st : StateD) (cv : CVRec) (nmh : NIdx) (tyh : EIdx)
   have hm := mapM_name_ok st cv.levelParams hlps
   simp [processLineCoreD, parseCVD, StateD.name, getDeclD, StateD.expr, hnm, hty, hm, pushDecl]
 
-/-- The name (`fy`) against the pins at slots `is` in turn: equal to one, the record; to none, a hang. -/
+/-- The name (`fy`) against the pins at slots `is` in turn: equal to one, the record; to none, a decline. -/
 def axChain (C : Ctx) : List Nat → ProgHOL 64
-  | [] => hang
+  | [] => declineHang
   | i :: is => .seq (.assign .local kVh (.load .one (.const (ecell C (C.PO + i)))))
       (.ite (.cmp .notEqual (vv fy) (vv kVh)) (axChain C is) (vdTail C 5))
 
-/-- A safe axiom: name and type through the tables, the name an accepted axiom's pin (else hang), the
+/-- A safe axiom: name and type through the tables, the name an accepted axiom's pin (else decline), the
 record. -/
 def axVd (C : Ctx) : ProgHOL 64 :=
   tblGetP fy (vv fTN) (vv fCap) (vv fU)
@@ -107,7 +109,7 @@ theorem axVd_spec (C : Ctx) (hok : CtxOK C)
         (fun a w s' t' => ∃ d, DeclPost C F rb capD C.H st d a w s' t') := by
     intro is
     induction is with
-    | nil => exact fun _ _ _ _ _ => specR_hangI
+    | nil => exact fun _ _ _ _ _ => specR_declineHangI
     | cons i is ih =>
       intro hmem Γ3 g3 hy3 hz3
       have hiS : i ∈ ConPanqueque.Bridge.axPinSlots := hmem i (by simp)
