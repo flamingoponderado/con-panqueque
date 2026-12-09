@@ -98,6 +98,6 @@ there. The sequential theorem `main_pipeline_prelude` is unchanged and still abo
 - It is not completeness: con-leche accepting an input does not imply the port
   accepts it.
 - It says nothing about rejections: a reject may come from an unsupported feature or an
-  exhausted resource (memory layout capacities, fuel).
+  exhausted resource.
 
 See [../STATUS.md](../STATUS.md) for the overall status.
