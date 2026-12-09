@@ -164,7 +164,7 @@ theorem strLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   -- the string's length
   refine specR_retP4' kSE fDec sB sN sI sKk decFun (vv kBA) (vv kBN) (vv kQ) (.const (BitVec.ofNat 64 (2 ^ 63)))
     (cellA C bufJ) (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 p.toNat) (BitVec.ofNat 64 (2 ^ 63)) _ (by decide)
-    (hD _ (by simp)) (fun t ht => (hsc t ht.sr.code).2.2.2.2.2.2.2.2.2.2.2.2.2.2)
+    (hD _ (by simp)) (fun t ht => (hsc t ht.sr.code).2.2.2.2.2.2.2.2.2.2.2.2.2.2.1)
     (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide) (by decide) (by decide)]; exact hBA)
     (by simp only [sev, vv]; rw [g4 _ (by decide) (by decide) (by decide) (by decide)]; exact hBN)
     (by simp only [sev, vv]; exact hQ4) rfl

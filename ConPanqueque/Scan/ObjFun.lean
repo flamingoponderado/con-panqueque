@@ -1,5 +1,6 @@
 import ConPanqueque.Scan.Hints
 import ConPanqueque.Scan.Obj
+import ConPanqueque.Scan.StrTok
 
 /-! # The object loop in Pancake: helpers -/
 
@@ -142,11 +143,11 @@ def ScanCodes (t : PanSemStateFiniteExact 64 σ) : Prop :=
   t.code.lookup fKeyEnd = some ([(sB, .one), (sN, .one), (sI, .one)], keFun, .one) ∧
   t.code.lookup fValueAt = some ([(sB, .one), (sN, .one), (sI, .one), (sK, .one)], vaFun, .one) ∧
   t.code.lookup fKeyAt = some ([(sB, .one), (sN, .one), (sI, .one), (sL, .one)], kaFun, .one) ∧
-  t.code.lookup fHints = some ([(sB, .one), (sN, .one), (sI, .one)], hiFun, .one) ∧ DecCode t
+  t.code.lookup fHints = some ([(sB, .one), (sN, .one), (sI, .one)], hiFun, .one) ∧ DecCode t ∧ TokCode t
 
 theorem ScanCodes.congr {t u : PanSemStateFiniteExact 64 σ} (h : ScanCodes t) (hc : u.code = t.code) :
     ScanCodes u := by
-  unfold ScanCodes SkipWsCode SkipDigitsCode SkipKeyCode SkipPlainCode NumEndCode DecCode at *
+  unfold ScanCodes SkipWsCode SkipDigitsCode SkipKeyCode SkipPlainCode NumEndCode DecCode TokCode at *
   rw [hc]; exact h
 
 theorem ScanCodes.entry {t s : PanSemStateFiniteExact 64 σ} (h : ScanCodes t) (hc : s.code = t.code)
