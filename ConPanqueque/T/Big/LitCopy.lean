@@ -8,8 +8,9 @@ open ConRon.Arena
 # A literal's limbs into the value heap
 
 The bignum arithmetic works heap block to heap block. `litToHeap(h)` copies the limbs of the literal at `h`
-into a fresh block. A heap store forgets the store-row facts a view gave, so the loop views the handle again
-for each limb (`step_eViewI`, the view as a `Step`).
+into a fresh block. The handle is viewed once; the row's key words stay memory facts across the loop's heap
+stores (`step_heapStoreKI`) because the key lies below the value heap: `litCore` checks `rp + 8·rn ≤ HB` at run
+time (the store bands sit below the heap in the layout, so the check passes; a failing check hangs).
 -/
 
 namespace ConPanqueque.T.Big
@@ -409,21 +410,27 @@ def cI := ofString "ci"
 
 def litLoop : ProgHOL 64 :=
   .while (.cmp .lower (vv cI) (vv cLn))
-    (.seq eViewP
     (.seq (.assign .local cX (.load .one (.op .add [vv lRp, vv cK])))
     (.seq (.store (vv cQ) (vv cX))
     (.seq (.assign .local cQ (.op .add [vv cQ, .const 8]))
     (.seq (.assign .local cK (.op .add [vv cK, .const 8]))
-    (.assign .local cI (.op .add [vv cI, .const 1])))))))
+    (.assign .local cI (.op .add [vv cI, .const 1]))))))
+
+/-- After the view: the key's words `rp, rp + 8, …` lie below the heap base (`rp < HB` and `rn ≤ (HB - rp)/8`),
+else hang. -/
+def litBelow (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
+  .ite (.cmp .lower (vv lRp) (.const C.HB))
+    (.ite (.cmp .lower (.shift .lsr (.op .sub [.const C.HB, vv lRp]) (.const 3)) (vv lRn)) hang rest)
+    hang
 
 def litCore (C : Ctx) : ProgHOL 64 :=
-  .seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv cH)) (.seq eViewP
+  .seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv cH)) (.seq eViewP (litBelow C
   (.seq (.assign .local cLn (.op .sub [vv lRn, .const 1]))
   (allocP C cO (.panop .mul [.op .add [vv cLn, .const 1], .const 8])
   (.seq (.store (vv cO) (vv cLn))
   (.seq (.assign .local cQ (.op .add [vv cO, .const 8]))
   (.seq (.assign .local cK (.const 8)) (.seq (.assign .local cI (.const 0))
-  (.seq litLoop (.return (vv cO)))))))))))
+  (.seq litLoop (.return (vv cO))))))))))))
 
 def litLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, cLn, cO, cQ, cK, cX, cI]
 def litBody (C : Ctx) : ProgHOL 64 := prologue litLocals (litCore C)
@@ -487,47 +494,89 @@ def litG (Γ0 : Env) (C : Ctx) (od i : Nat) : Env :=
 theorem ofNat8_succ (i : Nat) : BitVec.ofNat 64 (8 * (i + 1)) + 8 = BitVec.ofNat 64 (8 * (i + 1 + 1)) := by
   rw [show (8 : BitVec 64) = BitVec.ofNat 64 8 from rfl, BitVec.ofNat_add_ofNat]; congr 1
 
+/-- A heap store keeps the memory facts whose addresses lie below the heap base. -/
+theorem step_heapStoreKI {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
+    (ea ev : ExpHOL 64) (j : Nat) (hj : j < C.H.length) (w : BitVec 64) (hea : sev Γ ea = some (cellA C j))
+    (hev : sev Γ ev = some w) (hM : ∀ a v, (a, v) ∈ M → a.toNat < C.HB.toNat) :
+    Step (Inv (σ := σ) C s Γ M D) (.store ea ev) (Inv (ctxH C (C.H.set j w)) s Γ M D) := by
+  intro t ht
+  obtain ⟨H', hp, ha⟩ := ht.sr.heap
+  have hl := hp.length_le
+  have hjN : j < C.HN := by have := ha.len; omega
+  have lay := hok.heapLay
+  rw [store_word t ea ev _ w (inv_ev ht hea) (inv_ev ht hev) (heap_cell ht.sr j hj).1]
+  refine Or.inr ⟨rfl, sr_heapStore hok ht.sr j hj w, fun y v hy => ht.env y v hy, fun a v ha' => ?_, ht.decl⟩
+  have hne : a ≠ cellA C j := by
+    intro e
+    have h1 := hM a v ha'
+    rw [e] at h1
+    simp only [cellA, BitVec.toNat_add, BitVec.toNat_ofNat] at h1
+    rw [Nat.mod_eq_of_lt (show 8 * j < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show C.HB.toNat + 8 * j < 2 ^ 64 by omega)] at h1
+    omega
+  refine ⟨(ht.mem a v ha').1, ?_⟩
+  show (if a = cellA C j then _ else _) = _
+  rw [if_neg hne]; exact (ht.mem a v ha').2
+
+theorem wordsAt_below {P B : BitVec 64} {xs : List (BitVec 64)} (h : P.toNat + 8 * xs.length ≤ B.toNat) :
+    ∀ a v, (a, v) ∈ wordsAt P xs ++ [] → a.toNat < B.toNat := by
+  intro a v hm
+  simp only [List.append_nil, wordsAt, List.mem_map, Prod.mk.injEq] at hm
+  obtain ⟨⟨i, w⟩, hi, rfl, rfl⟩ := hm
+  have hi' : i < xs.length := by
+    have := List.of_mem_zip hi; simpa using this.1
+  have hB := B.isLt
+  simp only [BitVec.toNat_add, BitVec.toNat_ofNat]
+  rw [Nat.mod_eq_of_lt (show 8 * i < 2 ^ 64 by omega), Nat.mod_eq_of_lt (show P.toNat + 8 * i < 2 ^ 64 by omega)]
+  omega
+
+/-- The run-time checks of `litBelow` put the row's words below the heap base. -/
+theorem below_of_checks {C : Ctx} {P : BitVec 64} {k : Nat} (hl : k < 2 ^ 61)
+    (hw1 : P < C.HB) (hw2 : BitVec.ofNat 64 k ≤ (C.HB - P) >>> (3 : Nat)) :
+    P.toNat + 8 * k ≤ C.HB.toNat := by
+  have hb := C.HB.isLt
+  rw [BitVec.lt_def] at hw1
+  rw [BitVec.le_def, BitVec.toNat_ushiftRight, BitVec.toNat_sub, BitVec.toNat_ofNat,
+    Nat.mod_eq_of_lt (show k < 2 ^ 64 by omega)] at hw2
+  have hP := P.isLt
+  rw [show 2 ^ 64 - P.toNat + C.HB.toNat = 2 ^ 64 + (C.HB.toNat - P.toNat) by omega, Nat.add_mod_left,
+    Nat.mod_eq_of_lt (show C.HB.toNat - P.toNat < 2 ^ 64 by omega), Nat.shiftRight_eq_div_pow] at hw2
+  omega
+
 theorem lit_loop {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env} {D : List MlS} {rest : ProgHOL 64}
-    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (h : EIdx) (n : Nat)
-    (hv : s.store.view h = some (.lit (.natVal n))) (B0 : List (BitVec 64)) (od : Nat)
-    (hdst : od + 1 + (limbs n).length ≤ B0.length) (h61 : (limbs n).length < 2 ^ 61)
-    (hD : lDt ∈ D ∧ lDg ∈ D ∧ lDi ∈ D ∧ lRp ∈ D ∧ lRn ∈ D ∧ cX ∈ D ∧ cQ ∈ D ∧ cK ∈ D ∧ cI ∈ D)
-    (hln : Γ0.get cLn = some (BitVec.ofNat 64 (limbs n).length)) (hdh : Γ0.get lDh = some (Enc.idxW h))
-    (hfl : Γ0.get lFl = some C.FLe) (hdir : Γ0.get lDir = some C.L.DIR)
-    (hn : Γ0.get lRp = none ∧ Γ0.get lRn = none ∧ Γ0.get lDt = none ∧ Γ0.get lDg = none ∧ Γ0.get lDi = none ∧
-      Γ0.get cX = none)
-    (hr : SpecR (Inv (ctxH C (fillI B0 (limbs n) (od + 1) (limbs n).length)) s
-      (litG Γ0 C od (limbs n).length) [] D) rest s m R) :
-    SpecR (Inv (ctxH C (fillI B0 (limbs n) (od + 1) 0)) s (litG Γ0 C od 0) [] D) (.seq litLoop rest) s m R := by
-  obtain ⟨d1, d2, d3, d4, d5, dx, dq, dk, di⟩ := hD
-  obtain ⟨n1, n2, n3, n4, n5, n6⟩ := hn
-  have hl := fillI_length B0 (limbs n) (od + 1)
-  refine specR_forI (σ := σ) (D := D) (M := []) _ _ rest (limbs n).length
-    (fun i => ctxH C (fillI B0 (limbs n) (od + 1) i)) (litG Γ0 C od)
+    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (w0 : BitVec 64) (ws : List (BitVec 64)) (P : BitVec 64)
+    (B0 : List (BitVec 64)) (od : Nat)
+    (hdst : od + 1 + ws.length ≤ B0.length) (h61 : ws.length < 2 ^ 61)
+    (hreg : P.toNat + 8 * (w0 :: ws).length ≤ C.HB.toNat)
+    (hD : cX ∈ D ∧ cQ ∈ D ∧ cK ∈ D ∧ cI ∈ D)
+    (hln : Γ0.get cLn = some (BitVec.ofNat 64 ws.length)) (hrp : Γ0.get lRp = some P)
+    (hn : Γ0.get cX = none)
+    (hr : SpecR (Inv (ctxH C (fillI B0 ws (od + 1) ws.length)) s
+      (litG Γ0 C od ws.length) (wordsAt P (w0 :: ws) ++ []) D) rest s m R) :
+    SpecR (Inv (ctxH C (fillI B0 ws (od + 1) 0)) s (litG Γ0 C od 0) (wordsAt P (w0 :: ws) ++ []) D)
+      (.seq litLoop rest) s m R := by
+  obtain ⟨dx, dq, dk, di⟩ := hD
+  have hl := fillI_length B0 ws (od + 1)
+  refine specR_forI (σ := σ) (D := D) (M := wordsAt P (w0 :: ws) ++ []) _ _ rest ws.length
+    (fun i => ctxH C (fillI B0 ws (od + 1) i)) (litG Γ0 C od)
     (fun i hi => ⟨if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 i)
-      (BitVec.ofNat 64 (limbs n).length) then 1 else 0, by simp [sev, litG, Env.get, hln], ?_⟩) (fun i hi => ?_) hr
-  · have e := word_lt_iff i (limbs n).length (by unfold B; omega) (by unfold B; omega)
-    by_cases h' : i < (limbs n).length
+      (BitVec.ofNat 64 ws.length) then 1 else 0, by simp [sev, litG, Env.get, hln], ?_⟩) (fun i hi => ?_) hr
+  · have e := word_lt_iff i ws.length (by unfold B; omega) (by unfold B; omega)
+    by_cases h' : i < ws.length
     · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h', h']
-    · have : ¬ BitVec.ofNat 64 i < BitVec.ofNat 64 (limbs n).length := fun x => h' (e.mp x)
+    · have : ¬ BitVec.ofNat 64 i < BitVec.ofNat 64 ws.length := fun x => h' (e.mp x)
       simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this, h']
-  refine step_seq (step_eViewI (C := ctxH C (fillI B0 (limbs n) (od + 1) i)) h _ hv
-    (by simp [litG, hdh]) (by simp [litG, hfl]; rfl) (by simp [litG, hdir]; rfl) ⟨d1, d2, d3, d4, d5⟩) ?_
-  refine step_ex fun P => ?_
-  have hev : encEView (.lit (.natVal n)) = 0 :: limbs n := rfl
-  simp only [hev]
-  refine step_seq (step_loadI cX _ (P + BitVec.ofNat 64 (8 * (i + 1))) (limbs n)[i] dx
-    (by simp [sev, litG]) (wordsAt_get P (0 :: limbs n) (i + 1) (by simp; omega) [])) ?_
-  have hdi : od + 1 + i < (ctxH C (fillI B0 (limbs n) (od + 1) i)).H.length := by
-    show od + 1 + i < (fillI B0 (limbs n) (od + 1) i).length; rw [hl]; omega
-  refine step_seq (step_heapStoreI (ctxOK_H hok _) (vv cQ) (vv cX) (od + 1 + i) hdi (limbs n)[i]
-    (by simp [litG]; rfl) (by simp)) ?_
+  refine step_seq (step_loadI cX _ (P + BitVec.ofNat 64 (8 * (i + 1))) ws[i] dx
+    (by simp [sev, litG, hrp]) (wordsAt_get P (w0 :: ws) (i + 1) (by simp; omega) [])) ?_
+  have hdi : od + 1 + i < (ctxH C (fillI B0 ws (od + 1) i)).H.length := by
+    show od + 1 + i < (fillI B0 ws (od + 1) i).length; rw [hl]; omega
+  refine step_seq (step_heapStoreKI (ctxOK_H hok _) (vv cQ) (vv cX) (od + 1 + i) hdi ws[i]
+    (by simp [litG]; rfl) (by simp) (wordsAt_below hreg)) ?_
   refine step_seq (step_assignI cQ _ (cellA C (od + 1 + i + 1)) dq (by simp [sev, litG]; exact cellA_add8 C _)) ?_
   refine step_seq (step_assignI cK _ (BitVec.ofNat 64 (8 * (i + 1 + 1))) dk
     (by simp [sev, litG]; exact ofNat8_succ i)) ?_
   refine step_mono (step_assignI cI _ (BitVec.ofNat 64 (i + 1)) di (by simp [sev, litG]; exact word_add1_eq i))
     (fun _ h => h) (fun t ht => ?_)
-  have e : (fillI B0 (limbs n) (od + 1) i).set (od + 1 + i) (limbs n)[i] = fillI B0 (limbs n) (od + 1) (i + 1) := by
+  have e : (fillI B0 ws (od + 1) i).set (od + 1 + i) ws[i] = fillI B0 ws (od + 1) (i + 1) := by
     simp [fillI, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem hi]
   refine inv_envMono (by rw [← e]; exact ht) (fun x v hx => ?_)
   simp only [litG, Env.get_cons] at hx ⊢
@@ -538,13 +587,8 @@ theorem lit_loop {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env} 
   by_cases e3 : x = cQ
   · subst e3; simp_all [Nat.add_assoc]
   simp only [e1, e2, e3, ite_false] at hx
-  have f1 : x ≠ cX := by intro e; subst e; rw [n6] at hx; simp at hx
-  have f2 : x ≠ lRp := by intro e; subst e; rw [n1] at hx; simp at hx
-  have f3 : x ≠ lRn := by intro e; subst e; rw [n2] at hx; simp at hx
-  have f4 : x ≠ lDt := by intro e; subst e; rw [n3] at hx; simp at hx
-  have f5 : x ≠ lDg := by intro e; subst e; rw [n4] at hx; simp at hx
-  have f6 : x ≠ lDi := by intro e; subst e; rw [n5] at hx; simp at hx
-  simp [e1, e2, e3, f1, f2, f3, f4, f5, f6, hx]
+  have f1 : x ≠ cX := by intro e; subst e; rw [hn] at hx; simp at hx
+  simp [e1, e2, e3, f1, hx]
 
 /-- The post of a helper returning a fresh limb block for `n` (state unchanged). -/
 def PostH (C : Ctx) (s : AState) (n : Nat) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
@@ -578,20 +622,26 @@ theorem lit_spec (C : Ctx) (hok : CtxOK C) (s : AState) (h : EIdx) (n : Nat)
   have ev : encEView (.lit (.natVal n)) = 0 :: limbs n := rfl
   rw [ev] at hl ⊢
   simp only [List.length_cons] at hl
+  unfold litBelow
+  refine specR_ifI _ _ (by simp [sev, Env.get]; rfl) (fun hw1 => ?_) (fun _ => specR_hangI)
+  refine specR_ifI _ _ (by simp [sev, Env.get]; rfl) (fun _ => specR_hangI) (fun hw2 => ?_)
+  have hreg : P.toNat + 8 * (0 :: limbs n).length ≤ C.HB.toNat :=
+    below_of_checks hl (by simpa [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] using hw1)
+      (by simpa [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] using hw2)
   refine specR_assignI cLn _ (BitVec.ofNat 64 (limbs n).length) (by decide)
     (by simp +decide [sev, Env.get]; exact Ex.ofNat_succ_sub_one _) ?_
   refine specR_allocI cO (.panop .mul [.op .add [vv cLn, .const 1], .const 8]) ((limbs n).length + 1) (by omega)
     (by decide) (fun v => by simp [sev, Env.get]; rw [word_add1_eq]; exact CV.mul8_eq _) (fun H' wsN hpre hwl hcap => ?_)
   have hj : H'.length < (ctxH C (H' ++ wsN)).H.length := by show H'.length < (H' ++ wsN).length; simp; omega
-  refine specR_heapStoreI (C := ctxH C (H' ++ wsN)) (ctxOK_H hok _) (vv cO) (vv cLn) H'.length hj
-    (BitVec.ofNat 64 (limbs n).length) (by simp; rfl) (by simp) ?_
+  refine specR_step (step_heapStoreKI (C := ctxH C (H' ++ wsN)) (ctxOK_H hok _) (vv cO) (vv cLn) H'.length hj
+    (BitVec.ofNat 64 (limbs n).length) (by simp; rfl) (by simp) (wordsAt_below hreg)) ?_
   refine specR_assignI cQ _ (cellA C (H'.length + 1)) (by decide) (by simp [sev]; exact cellA_add8 C _) ?_
   refine specR_assignI cK (.const 8) (BitVec.ofNat 64 (8 * (0 + 1))) (by decide) rfl ?_
   refine specR_assignI cI (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
   let B0 := (H' ++ wsN).set H'.length (BitVec.ofNat 64 (limbs n).length)
   have hB0 : B0.length = H'.length + ((limbs n).length + 1) := by simp [B0, hwl]
   refine specR_envWeak (Γb := litG ([(cLn, BitVec.ofNat 64 (limbs n).length), (cO, cellA C H'.length),
-    (lFl, C.FLe), (lDh, Enc.idxW h), (lDir, C.L.DIR)]) C H'.length 0) (fun x v hx => ?_) ?_
+    (lFl, C.FLe), (lDh, Enc.idxW h), (lDir, C.L.DIR), (lRp, P)]) C H'.length 0) (fun x v hx => ?_) ?_
   · simp only [litG, Env.get_cons] at hx ⊢
     by_cases e1 : x = cI
     · subst e1; simpa using hx
@@ -609,9 +659,11 @@ theorem lit_spec (C : Ctx) (hok : CtxOK C) (s : AState) (h : EIdx) (n : Nat)
     · subst e7; simp at hx; subst hx; simp
     by_cases e8 : x = lDir
     · subst e8; simp at hx; subst hx; simp [Env.get, ctxEnv]
-    simp [e1, e2, e3, e4, e5, e6, e7, e8, Env.get] at hx
-  refine lit_loop (C := C) hok h n hv B0 H'.length (by rw [hB0]; omega) (by omega)
-    (by decide) (by simp) (by simp) (by simp) (by simp) (by simp +decide [Env.get]) ?_
+    by_cases e9 : x = lRp
+    · subst e9; simp at hx; subst hx; simp
+    simp [e1, e2, e3, e4, e5, e6, e7, e8, e9, Env.get] at hx
+  refine lit_loop (C := C) hok 0 (limbs n) P B0 H'.length (by rw [hB0]; omega) (by omega) hreg
+    (by decide) (by simp) (by simp) (by simp +decide [Env.get]) ?_
   refine specR_returnI _ (cellA C H'.length) (by simp [litG]) (fun t ht => ?_)
   refine ⟨fillI B0 (limbs n) (H'.length + 1) (limbs n).length, H'.length, ?_, rfl, ?_, rfl,
     sr_of_eq ht.sr rfl rfl rfl rfl⟩

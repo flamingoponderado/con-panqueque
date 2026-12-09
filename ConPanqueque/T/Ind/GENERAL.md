@@ -2808,3 +2808,16 @@ test keeps ~3.5 GiB of 609 961-bit literals alive inside one declaration, the ke
 - Note: con-leche runs multi-threaded by default; compare `checker` with `--jobs=1` and `checker_pool` with
   the default. Profiles of grind/ite/magma: `internApp` ~50 %, memo probe/insert ~23 % (cache misses, three
   dependent loads per intern); the fix is compact app rows (key inline). gf3: schoolbook `bigMul` 39 %.
+
+## Round 15: arena perf, hoisted literal view (2026-12-08)
+
+- `T/Big/LitCopy.lean`: `litLoop` no longer views the handle once per limb. `litCore` views it once, then
+  `litBelow` checks `rp < HB ∧ rn ≤ (HB - rp) >>> 3` (else hang; always passes: every store band lies below
+  `H0` in `Code/Layout.lean`), so the row's words sit below the value heap and survive heap stores
+  (`step_heapStoreKI`, `wordsAt_below`, `below_of_checks`). `lit_loop` is generic in the row (`w0 :: ws`);
+  `LitCopyG.litg_loop` is gone (`litg_spec` uses `lit_loop`). gf3: 28.3 s → 25.4 s.
+- Tried and reverted: a pre-probe for app/lam/forallE interns (`eBin2P`: write the key, probe both tiers,
+  and read the children's derived words only on a miss). Proved end to end (`V/PreProbe.lean`, ~400 lines,
+  kept outside the tree), but measured 12-20 % *slower* on magma/grind and 5 % on ite: a miss probes twice,
+  and the derived-word loads it saves were not the bottleneck. Compact app rows (key inline) remain the
+  real fix for the intern-dominated tests.
