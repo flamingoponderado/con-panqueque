@@ -87,6 +87,14 @@ process; see [docs/SOUNDNESS.md](docs/SOUNDNESS.md), A5).
 PNK_JOBS=8 pancake/build/checker_pool < deps/con-leche/tests/e2e/wide_ok.ndjson
 ```
 
+## Lean Kernel Arena
+
+`scripts/arena-run.sh FILE.ndjson` is the [Lean Kernel Arena](https://arena.lean-lang.org) entry point:
+`checker_pool` with `PNK_JOBS` processes (default 4). It exits 0 on accept and 1 on reject. After a reject only,
+if the stream declares an axiom other than `propext`, `Classical.choice` and `Quot.sound`, it exits 2
+(declined), as con-leche and con-ron do (`scripts/arena_axioms.py`). That step never produces an accept, so it
+is outside the theorem.
+
 ## Benchmarks
 
 Wall time and peak resident memory, one run each, on one machine (32 hardware threads, 125 GiB,
