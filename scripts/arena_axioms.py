@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
-"""Exit 2 if a lean4export NDJSON stream declares an axiom other than propext,
-Classical.choice and Quot.sound; otherwise exit 0.
+"""Exit 2 if a lean4export NDJSON stream declares an axiom that con-leche declines:
+any axiom other than the standard ones (propext, Classical.choice, Quot.sound),
+the compiler-trust family (Lean.trustCompiler, Lean.ofReduceNat, Lean.ofReduceBool)
+and sorryAx, which con-leche and this port handle. Otherwise exit 0.
 
 Used by scripts/arena-run.sh only after the checker has rejected, to report
 "declined" (as con-leche and con-ron do for non-standard axioms) instead of
@@ -9,7 +11,8 @@ theorem and cannot affect soundness."""
 import json
 import sys
 
-STANDARD = {"propext", "Classical.choice", "Quot.sound"}
+STANDARD = {"propext", "Classical.choice", "Quot.sound",
+            "Lean.trustCompiler", "Lean.ofReduceNat", "Lean.ofReduceBool", "sorryAx"}
 
 
 def main(path: str) -> int:
