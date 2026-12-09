@@ -548,4 +548,4 @@ Still between this and con-leche's exit 0:
 - `natVal`: `qnFun` gives the closing quote, `readNatSat` the digits' value capped at `natCap`.
   Below the cap, `litWord` interns it. At or above it, a literal of 19–36 digits is split
   `hi · 10^18 + lo` (`readL_split`, `Front/LitBig`), built with the verified `bigMul`/`bigAdd` and
-  interned by `litBlk`; a longer literal hangs (a resource limit of the port).
+  interned by `litBlk`; a longer literal declines (not supported yet).

@@ -1,11 +1,12 @@
 import ConPanqueque.Front.Dispatch
 import ConPanqueque.T.Big.NatBin
+import ConPanqueque.T.Decline
 
 /-! # Large `natVal` literals: the arithmetic
 
 A literal at or above `natCap` of at most 36 digits is `hi · 10^18 + lo`, both parts read by
 `readNatSat` (each below the cap); the product and the sum go through the verified bignum
-procedures, and `litBlk` interns the result.  Here: the digit-split lemma on con-leche's reader, and
+procedures, and `litBlk` interns the result.  A longer literal is not supported: the checker declines.  Here: the digit-split lemma on con-leche's reader, and
 an inline one-word block. -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -214,7 +215,8 @@ theorem exBig_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
 
 
 
-/-- A `natVal` at or above the cap, of 19 to 36 digits in `[kQ, kN)`: split at 18 digits from the end. -/
+/-- A `natVal` at or above the cap, of 19 to 36 digits in `[kQ, kN)`: split at 18 digits from the end.
+More than 36 digits declines (unsupported). -/
 def bigNatP (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local kD2 (.op .sub [vv kN, vv kQ]))
   (.ite (.cmp .lower (vv kD2) (.const 37))
@@ -224,7 +226,7 @@ def bigNatP (C : Ctx) : ProgHOL 64 :=
     (.seq (callTo kL2 fReadNat [vv kBA, vv kM2, vv kN])
     (.ite (.cmp .lower (vv kH2) (.const (BitVec.ofNat 64 natCap)))
      (.ite (.cmp .lower (vv kL2) (.const (BitVec.ofNat 64 natCap))) (capG fI (exBigP C)) hang) hang))))
-    hang) hang)
+    hang) declineHang)
 
 theorem bw_lt {a b : Nat} (h : bw (a < b) ≠ 0) : a < b := by
   by_cases e : a < b
@@ -258,7 +260,7 @@ theorem bigNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
         rw [BitVec.ofNat_sub_ofNat_of_le _ _ (by omega) (by omega)]) ?_
   let Γ1 : Env := (kD2, BitVec.ofNat 64 (c - q)) :: Γ
   refine specR_ifI _ _ (sev_lower Γ1 (vv kD2) (.const 37) (c - q) 37 (by simp [Γ1, sev, vv, Env.get_cons]) rfl
-    (by omega) (by decide)) (fun h37 => ?_) (fun _ => specR_hangI)
+    (by omega) (by decide)) (fun h37 => ?_) (fun _ => specR_declineHangI)
   refine specR_ifI _ _ (sev_lower Γ1 (.const 18) (vv kD2) 18 (c - q) rfl (by simp [Γ1, sev, vv, Env.get_cons])
     (by decide) (by omega)) (fun h18 => ?_) (fun _ => specR_hangI)
   have hd37 := bw_lt h37
