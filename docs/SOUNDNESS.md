@@ -97,7 +97,7 @@ there. The sequential theorem `main_pipeline_prelude` is unchanged and still abo
   and may be false.
 - It is not completeness: con-leche accepting an input does not imply the port
   accepts it.
-- The fold still rejects inductive records, and the prelude is mostly inductive blocks,
-  so the port accepts nothing yet.
+- It says nothing about rejections: a reject may come from an unsupported feature or an
+  exhausted resource (memory layout capacities, fuel).
 
 See [../STATUS.md](../STATUS.md) for the overall status.
