@@ -544,7 +544,12 @@ Still between this and con-leche's exit 0:
 `parseExprEntryD` at `.strVal` / `.natVal` (`internE (.lit …)`).
 - `strVal`: the plain string scanner (`ssFun`) gives the body's span; the key `1 :: bytes` is copied
   into fresh heap cells and interned by `litStrBody` (`Front/LitStr`, the ported `eLitStrWith`).
-  A string with escapes hangs (the plain scanner refuses it).
+  A string with escapes or non-ASCII bytes goes through `Front/StrDec`: `strDecode` runs once to
+  check the string and give its decoded length, then the fill loop walks it one token at a time
+  with `strTok` (`Scan/StrTok`, one escape or plain byte per call, `tokFun_spec`), writing each
+  decoded byte, so the fill is linear in the string's length. (Before, the loop called `strDecode`
+  from the opening quote for every byte: quadratic, and a 2.7 MB escaped string in Mathlib's
+  stream stalled the front end for over an hour.)
 - `natVal`: `qnFun` gives the closing quote, `readNatSat` the digits' value capped at `natCap`.
   Below the cap, `litWord` interns it. At or above it, the recursive `bigDec` (`Front/LitBig`)
   builds the limb block from the digits, of any length: at most 18 digits are one `readNatSat`
