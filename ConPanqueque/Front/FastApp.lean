@@ -129,6 +129,8 @@ def sQf := ofString "fq"
 def sAf := ofString "fa"
 def sFf := ofString "ff"
 def sEf := ofString "fe"
+def fFastAll : MlS := ofString "fastAll"
+def fFastLam : MlS := ofString "fastLam"
 def fFastApp := ofString "fastApp"
 
 /-- No match: the key buffer cleared, `0` returned. -/
@@ -541,5 +543,393 @@ theorem fastFun_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs :
   refine Or.inr ⟨_, _, _, _, r1, Or.inr ⟨a, f, e, pe + 2, ?_, ha, hf, he, e4, rfl, rfl, rfl, rfl⟩, r2, r3, r4, r5, r6⟩
   unfold fastAppL
   simp only [hl1, if_true, hda, hl2, hdf, hl3, hde, hl4]
+
+/-! ## The forallE and lam scanners -/
+
+theorem kf_other (t u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (j kl : Nat)
+    (h : KF t A bs j kl u) (x : MlS) (w : BitVec 64)
+    (hx : x ≠ sB ∧ x ≠ sN ∧ x ≠ sJ ∧ x ≠ sL ∧ x ≠ sX ∧ x ≠ sY ∧ x ≠ sOk) :
+    KF t A bs j kl (setVarHOLFinite x (.val (.word w)) u) := by
+  obtain ⟨m, d, c, g, b, lb, ln, lj, ll, ⟨wx, lx⟩, ⟨wy, ly⟩, ⟨wo, lo⟩⟩ := h
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hx
+  exact ⟨m, d, c, g, b, by rw [lookup_setVar_other _ _ (Ne.symm h1)]; exact lb,
+    by rw [lookup_setVar_other _ _ (Ne.symm h2)]; exact ln, by rw [lookup_setVar_other _ _ (Ne.symm h3)]; exact lj,
+    by rw [lookup_setVar_other _ _ (Ne.symm h4)]; exact ll, ⟨wx, by rw [lookup_setVar_other _ _ (Ne.symm h5)]; exact lx⟩,
+    ⟨wy, by rw [lookup_setVar_other _ _ (Ne.symm h6)]; exact ly⟩, ⟨wo, by rw [lookup_setVar_other _ _ (Ne.symm h7)]; exact lo⟩⟩
+
+/-- Unless a literal matched already (`sQf ≠ 0`), try `cs` at `j`, recording `n` on a match. -/
+def tryLit (cs : List UInt8) (n : Nat) : ProgHOL 64 :=
+  .ite (cEq sQf 0)
+    (.seq (.assign .local sOk (.const 1)) (.seq (genLit cs 0) (.ite (vv sOk) (.assign .local sQf (kc n)) .skip)))
+    .skip
+
+theorem tryLit_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (j : Nat)
+    (hb : BytesAt t A bs) (cs : List UInt8) (n v : Nat) (hn : n < 2 ^ 64) (hv : v < 2 ^ 64)
+    (hroom : j + cs.length < 2 ^ 64)
+    (u : PanSemStateFiniteExact 64 σ) (hu : FAI t A KB bs j u)
+    (lq : u.locals.lookup sQf = some (.val (.word (BitVec.ofNat 64 v)))) :
+    ∃ u', evaluateHOLFiniteState u (tryLit cs n) = (none, u') ∧ FAI t A KB bs j u' ∧
+      u'.locals.lookup sQf = some (.val (.word (BitVec.ofNat 64
+        (if v = 0 ∧ litsL bs j cs 0 = true then n else v)))) ∧
+      ∀ x, x ≠ sY → x ≠ sOk → x ≠ sQf → u'.locals.lookup x = u.locals.lookup x := by
+  obtain ⟨hkf, hq, ha, hf, he, hKB, hdom⟩ := hu
+  unfold tryLit
+  rw [ite_word u _ _ _ _ (ev_eq u sQf v 0 hv (by decide) lq)]
+  by_cases hv0 : v = 0
+  · subst hv0
+    simp only [bw, ne_eq, decide_true, ↓reduceIte, show ¬ ((1 : BitVec 64) = 0) from by decide, not_false_eq_true]
+    obtain ⟨m, d, c, g, b, lb, ln, lj, ll, hx, hy, ⟨wo, lo⟩⟩ := id hkf
+    rw [seq_normal _ (ConsLoop.assign_local u sOk (.const 1) 1 wo (by simp [evalHOLExact]) lo)]
+    let u1 := setVarHOLFinite sOk (.val (.word 1)) u
+    have hkf1 : KF t A bs j 0 u1 := kf_set t u A bs j 0 hkf sOk 1 (Or.inr (Or.inr rfl))
+    obtain ⟨u2, e2, hkf2, lo2, fr2⟩ := genLit_frame t A bs j 0 hb cs 0 true u1 hkf1 (by omega) (by lk [u1]; rfl)
+    rw [seq_normal _ e2]
+    have fr : ∀ x, x ≠ sY → x ≠ sOk → u2.locals.lookup x = u.locals.lookup x := fun x h1 h2 => by
+      rw [fr2 x h1 h2]; lk [u1]
+    have lq2 : u2.locals.lookup sQf = some (.val (.word (BitVec.ofNat 64 0))) := by
+      rw [fr _ (by decide) (by decide)]; exact lq
+    have keep : ∀ z, (∃ w, u.locals.lookup z = some (.val (.word w))) → z ≠ sY → z ≠ sOk →
+        ∃ w, u2.locals.lookup z = some (.val (.word w)) := fun z ⟨w, l⟩ h1 h2 => ⟨w, by rw [fr z h1 h2]; exact l⟩
+    rw [ite_word u2 _ _ _ _ (eval_vv u2 sOk _ lo2)]
+    cases hl : litsL bs j cs 0
+    · simp only [Bool.true_and, hl, bw, decide_false, ne_eq, not_true_eq_false, ↓reduceIte, skip_eval,
+        Bool.false_eq_true, and_false]
+      refine ⟨u2, rfl, ⟨hkf2, keep _ hq (by decide) (by decide), keep _ ha (by decide) (by decide),
+        keep _ hf (by decide) (by decide), keep _ he (by decide) (by decide), hKB, hdom⟩, lq2,
+        fun x h1 h2 _ => fr x h1 h2⟩
+    · simp only [Bool.true_and, hl, bw, decide_true, ne_eq, show ¬ ((1 : BitVec 64) = 0) from by decide,
+        not_false_eq_true, ↓reduceIte, and_self]
+      rw [ConsLoop.assign_local u2 sQf (kc n) (BitVec.ofNat 64 n) _ (by simp [kc, evalHOLExact]) lq2]
+      have L3 : ∀ z, z ≠ sQf → (setVarHOLFinite sQf (.val (.word (BitVec.ofNat 64 n))) u2).locals.lookup z =
+          u2.locals.lookup z := fun z h => lookup_setVar_other _ _ h
+      refine ⟨_, rfl, ⟨kf_other t u2 A bs j 0 hkf2 sQf _ (by decide), ⟨_, lookup_setVar_same _ _ _⟩, ?_, ?_, ?_, hKB, hdom⟩,
+        lookup_setVar_same _ _ _, fun x h1 h2 h3 => by rw [L3 x h3, fr x h1 h2]⟩
+      · obtain ⟨w, l⟩ := keep _ ha (by decide) (by decide); exact ⟨w, by rw [L3 _ (by decide)]; exact l⟩
+      · obtain ⟨w, l⟩ := keep _ hf (by decide) (by decide); exact ⟨w, by rw [L3 _ (by decide)]; exact l⟩
+      · obtain ⟨w, l⟩ := keep _ he (by decide) (by decide); exact ⟨w, by rw [L3 _ (by decide)]; exact l⟩
+  · simp only [bw, hv0, decide_false, ne_eq, not_true_eq_false, ↓reduceIte, skip_eval, false_and]
+    exact ⟨u, rfl, ⟨hkf, hq, ha, hf, he, hKB, hdom⟩, lq, fun _ _ _ _ => rfl⟩
+
+
+theorem FAI.same {t u u' : PanSemStateFiniteExact 64 σ} {A KB : BitVec 64} {bs : List UInt8} {j j' : Nat}
+    (h : FAI t A KB bs j u) (h' : FAI t A KB bs j' u') :
+    u'.memory = u.memory ∧ u'.memaddrs = u.memaddrs ∧ u'.globals = u.globals ∧ u'.code = u.code ∧ u'.be = u.be := by
+  obtain ⟨⟨m, d, c, g, b, -⟩, -⟩ := h
+  obtain ⟨⟨m', d', c', g', b', -⟩, -⟩ := h'
+  exact ⟨m'.trans m.symm, d'.trans d.symm, g'.trans g.symm, c'.trans c.symm, b'.trans b.symm⟩
+
+theorem retK_seqF {KB : BitVec 64} {t u u1 : PanSemStateFiniteExact 64 σ} {A : BitVec 64} {bs : List UInt8} {j j' : Nat}
+    {p q : ProgHOL 64} {P : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Prop}
+    (hu : FAI t A KB bs j u) (h : evaluateHOLFiniteState u p = (none, u1)) (hu1 : FAI t A KB bs j' u1)
+    (hq : RetK KB u1 q P) : RetK KB u (.seq p q) P :=
+  let ⟨m, d, g, c, b⟩ := FAI.same hu hu1
+  retK_seq h hq m d g c b
+
+/-- The binder-info value at `j` (after its opening quote): `j` moves past its closing quote. -/
+def biSeg (rest : ProgHOL 64) : ProgHOL 64 :=
+  .seq (.assign .local sQf (kc 0)) (.seq (tryLit LD 8) (.seq (tryLit LI 9) (.seq (tryLit LN 13)
+    (.ite (cEq sQf 0) retZ (.seq (.assign .local sJ (.op .add [vv sJ, vv sQf])) rest)))))
+
+theorem biSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (j : Nat)
+    (hb : BytesAt t A bs) (hroom : j + 64 < 2 ^ 64) (rest : ProgHOL 64)
+    (P : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Prop) (hz : P 0 0 0 0)
+    (u : PanSemStateFiniteExact 64 σ) (hu : FAI t A KB bs j u)
+    (hk : ∀ u' pb, biL bs j = some pb → FAI t A KB bs pb u' →
+      (∀ x, x ≠ sY → x ≠ sOk → x ≠ sQf → x ≠ sJ → u'.locals.lookup x = u.locals.lookup x) → RetK KB u' rest P) :
+    RetK KB u (biSeg rest) P := by
+  obtain ⟨hkf, ⟨wq, lq⟩, ha, hf, he, hKB, hdom⟩ := id hu
+  unfold biSeg
+  have e0 := ConsLoop.assign_local u sQf (kc 0) (BitVec.ofNat 64 0) wq (by simp [kc, evalHOLExact]) lq
+  let u0 := setVarHOLFinite sQf (.val (.word (BitVec.ofNat 64 0))) u
+  have L0 : ∀ z, z ≠ sQf → u0.locals.lookup z = u.locals.lookup z := fun z h => lookup_setVar_other _ _ h
+  have hf0 : FAI t A KB bs j u0 := ⟨kf_other t u A bs j 0 hkf sQf _ (by decide), ⟨_, lookup_setVar_same _ _ _⟩,
+    by obtain ⟨w, l⟩ := ha; exact ⟨w, by rw [L0 _ (by decide)]; exact l⟩,
+    by obtain ⟨w, l⟩ := hf; exact ⟨w, by rw [L0 _ (by decide)]; exact l⟩,
+    by obtain ⟨w, l⟩ := he; exact ⟨w, by rw [L0 _ (by decide)]; exact l⟩, hKB, hdom⟩
+  refine retK_seqF hu e0 hf0 ?_
+  obtain ⟨u1, e1, hf1, lq1, fr1⟩ := tryLit_spec t A KB bs j hb LD 8 0 (by decide) (by decide) (by simp [LD]; omega) u0 hf0
+    (lookup_setVar_same _ _ _)
+  refine retK_seqF hf0 e1 hf1 ?_
+  generalize hv1 : (if 0 = 0 ∧ litsL bs j LD 0 = true then 8 else 0) = v1 at lq1
+  have hv1b : v1 < 2 ^ 64 := by rw [← hv1]; split <;> decide
+  obtain ⟨u2, e2, hf2, lq2, fr2⟩ := tryLit_spec t A KB bs j hb LI 9 v1 (by decide) hv1b (by simp [LI]; omega) u1 hf1 lq1
+  refine retK_seqF hf1 e2 hf2 ?_
+  generalize hv2 : (if v1 = 0 ∧ litsL bs j LI 0 = true then 9 else v1) = v2 at lq2
+  have hv2b : v2 < 2 ^ 64 := by rw [← hv2]; split <;> omega
+  obtain ⟨u3, e3, hf3, lq3, fr3⟩ := tryLit_spec t A KB bs j hb LN 13 v2 (by decide) hv2b (by simp [LN]; omega) u2 hf2 lq2
+  refine retK_seqF hf2 e3 hf3 ?_
+  generalize hv3 : (if v2 = 0 ∧ litsL bs j LN 0 = true then 13 else v2) = v3 at lq3
+  have hv3b : v3 < 2 ^ 64 := by rw [← hv3]; split <;> omega
+  have fr : ∀ x, x ≠ sY → x ≠ sOk → x ≠ sQf → u3.locals.lookup x = u.locals.lookup x := fun x h1 h2 h3 => by
+    rw [fr3 x h1 h2 h3, fr2 x h1 h2 h3, fr1 x h1 h2 h3, L0 x h3]
+  -- what the tries found
+  have hbi : (v3 = 0 ∧ biL bs j = none) ∨ (v3 ≠ 0 ∧ v3 ≤ 13 ∧ biL bs j = some (j + v3)) := by
+    subst hv1 hv2 hv3
+    unfold biL
+    cases hD : litsL bs j LD 0 <;> cases hI : litsL bs j LI 0 <;> cases hN : litsL bs j LN 0 <;> simp
+  obtain ⟨hKB3, hdom3⟩ := FAI.kb hf3
+  refine retK_ite (ev_eq u3 sQf v3 0 hv3b (by decide) lq3) (fun _ => ?_) (fun hw => ?_)
+  · rcases hbi with ⟨h0, _⟩ | ⟨h0, _⟩
+    · exact retZ_spec hKB3 hdom3 hz
+    · exfalso; simp [bw, h0] at *
+  · rcases hbi with ⟨h0, _⟩ | ⟨h0, h13, hB⟩
+    · subst h0; simp [bw] at hw
+    obtain ⟨⟨m, d, c, g, b, lb, ln, lj, ll, hx, hy, ho⟩, hq, ha3, hf3', he3, -⟩ := id hf3
+    have ea := ConsLoop.assign_local u3 sJ (.op .add [vv sJ, vv sQf]) (BitVec.ofNat 64 (j + v3)) _
+      (evn_add u3 (evn_var u3 sJ j (by omega) lj) (evn_var u3 sQf v3 hv3b lq3) (by omega)).1 lj
+    let u4 := setVarHOLFinite sJ (.val (.word (BitVec.ofNat 64 (j + v3)))) u3
+    have L4 : ∀ y, y ≠ sJ → u4.locals.lookup y = u3.locals.lookup y := fun y h => lookup_setVar_other _ _ h
+    have hf4 : FAI t A KB bs (j + v3) u4 := ⟨⟨m, d, c, g, b, by rw [L4 _ (by decide)]; exact lb,
+        by rw [L4 _ (by decide)]; exact ln, lookup_setVar_same _ _ _, by rw [L4 _ (by decide)]; exact ll,
+        by obtain ⟨w, l⟩ := hx; exact ⟨w, by rw [L4 _ (by decide)]; exact l⟩,
+        by obtain ⟨w, l⟩ := hy; exact ⟨w, by rw [L4 _ (by decide)]; exact l⟩,
+        by obtain ⟨w, l⟩ := ho; exact ⟨w, by rw [L4 _ (by decide)]; exact l⟩⟩,
+      by obtain ⟨w, l⟩ := hq; exact ⟨w, by rw [L4 _ (by decide)]; exact l⟩,
+      by obtain ⟨w, l⟩ := ha3; exact ⟨w, by rw [L4 _ (by decide)]; exact l⟩,
+      by obtain ⟨w, l⟩ := hf3'; exact ⟨w, by rw [L4 _ (by decide)]; exact l⟩,
+      by obtain ⟨w, l⟩ := he3; exact ⟨w, by rw [L4 _ (by decide)]; exact l⟩, hKB, hdom⟩
+    refine retK_seqF hf3 ea hf4 ?_
+    exact hk u4 (j + v3) hB hf4 (fun x h1 h2 h3 h4 => by rw [L4 x h4, fr x h1 h2 h3])
+
+
+/-- A fast match's result: `0` (take the general path), or the model's match with its bounds. -/
+def FastPM (model : List UInt8 → Nat → Option (Nat × Nat × Nat × Nat)) (bs : List UInt8) (i : Nat)
+    (w w0 w1 w2 : BitVec 64) : Prop :=
+  w = 0 ∨ ∃ x y e q, model bs i = some (x, y, e, q) ∧ x < natCap ∧ y < natCap ∧ e < natCap ∧
+    q ≤ bs.length ∧ w = BitVec.ofNat 64 q ∧ w0 = BitVec.ofNat 64 x ∧ w1 = BitVec.ofNat 64 y ∧ w2 = BitVec.ofNat 64 e
+
+def finSegK (k : Nat) : ProgHOL 64 :=
+  .seq (kbStore 0 (vv sAf)) (.seq (kbStore 1 (vv sFf)) (.seq (kbStore 2 (vv sEf))
+    (.return (.op .add [vv sJ, .const (BitVec.ofNat 64 k)]))))
+
+theorem finSegK_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (j k x y e : Nat)
+    (hjk : j + k < 2 ^ 64) (P : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Prop)
+    (hP : P (BitVec.ofNat 64 (j + k)) (BitVec.ofNat 64 x) (BitVec.ofNat 64 y) (BitVec.ofNat 64 e))
+    (w : PanSemStateFiniteExact 64 σ) (hw : FAI t A KB bs j w)
+    (la : w.locals.lookup sAf = some (.val (.word (BitVec.ofNat 64 x))))
+    (lf : w.locals.lookup sFf = some (.val (.word (BitVec.ofNat 64 y))))
+    (le : w.locals.lookup sEf = some (.val (.word (BitVec.ofNat 64 e)))) :
+    RetK KB w (finSegK k) P := by
+  obtain ⟨⟨-, -, -, -, -, -, -, ljw, -⟩, -, -, -, -, -, -⟩ := id hw
+  have ⟨gk, dk⟩ := FAI.kb hw
+  obtain ⟨r1, r2, r3, r4, r5, r6⟩ := kb3_ret w KB (vv sAf) (vv sFf) (vv sEf) (.op .add [vv sJ, .const (BitVec.ofNat 64 k)])
+    _ _ _ (BitVec.ofNat 64 (j + k)) gk dk
+    (fun v hv => eval_vv v sAf _ (by rw [hv]; exact la)) (fun v hv => eval_vv v sFf _ (by rw [hv]; exact lf))
+    (fun v hv => eval_vv v sEf _ (by rw [hv]; exact le))
+    (fun v hv => return_addc v sJ j k hjk (by rw [hv]; exact ljw))
+  exact Or.inr ⟨_, _, _, _, r1, hP, r2, r3, r4, r5, r6⟩
+
+def fastAllBody : ProgHOL 64 :=
+  .seq (.assign .local sJ (vv sI))
+    (litSeg gAH (advSeg 26 (biSeg (litSeg gBody (advSeg 8 (numSeg sAf (litSeg gName (advSeg 8 (numSeg sEf
+      (litSeg gType (advSeg 8 (numSeg sFf (litSeg fL3 (advSeg 7 (numSeg sEf (litSeg fL4 (finSegK 2)))))))))))))))))
+
+/-- `fastAll(b, n, i)`: the forallE line's fast match. -/
+def fastAllFun : ProgHOL 64 := decsOf fastLocals fastAllBody
+
+
+theorem fast_entry (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (i : Nat)
+    (rest : ProgHOL 64) (P : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Prop)
+    (hKB : t.globals.lookup gKb = some (.val (.word KB))) (hdom : ∀ j, j < 3 → t.memaddrs (KB + BitVec.ofNat 64 (8 * j)))
+    (lb : t.locals.lookup sB = some (.val (.word A)))
+    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
+    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i))))
+    (hk : ∀ u1, FAI t A KB bs i u1 → RetK KB u1 rest P) :
+    RetK KB t (decsOf fastLocals (.seq (.assign .local sJ (vv sI)) rest)) P := by
+  apply retK_decsOf
+  simp only [fastLocals, List.foldl]
+  generalize hu0 : (setVarHOLFinite sEf _ (setVarHOLFinite sFf _ (setVarHOLFinite sAf _ (setVarHOLFinite sQf _
+    (setVarHOLFinite sL _ (setVarHOLFinite sY _ (setVarHOLFinite sX _ (setVarHOLFinite sOk _
+    (setVarHOLFinite sJ _ t))))))))) = u0
+  have L0 : ∀ y, y ≠ sJ → y ≠ sOk → y ≠ sX → y ≠ sY → y ≠ sL → y ≠ sQf → y ≠ sAf → y ≠ sFf → y ≠ sEf →
+      u0.locals.lookup y = t.locals.lookup y := fun y h1 h2 h3 h4 h5 h6 h7 h8 h9 => by
+    subst hu0; simp only [lookup_setVar_other _ _ h1, lookup_setVar_other _ _ h2, lookup_setVar_other _ _ h3,
+      lookup_setVar_other _ _ h4, lookup_setVar_other _ _ h5, lookup_setVar_other _ _ h6, lookup_setVar_other _ _ h7,
+      lookup_setVar_other _ _ h8, lookup_setVar_other _ _ h9]
+  have z0 : ∀ y, y = sJ ∨ y = sOk ∨ y = sX ∨ y = sY ∨ y = sL ∨ y = sQf ∨ y = sAf ∨ y = sFf ∨ y = sEf →
+      u0.locals.lookup y = some (.val (.word 0)) := by
+    intro y hy; subst hu0
+    rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> lk
+  have li0 : u0.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i))) := by
+    rw [L0 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
+    exact li
+  have hm0 : u0.memory = t.memory ∧ u0.memaddrs = t.memaddrs ∧ u0.code = t.code ∧ u0.globals = t.globals ∧
+      u0.be = t.be := by subst hu0; exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+  have ea := ConsLoop.assign_local u0 sJ (vv sI) (BitVec.ofNat 64 i) 0 (eval_vv u0 sI _ li0) (z0 _ (by simp))
+  refine retK_seq ea ?_ rfl rfl rfl rfl rfl
+  generalize hu1 : setVarHOLFinite sJ (.val (.word (BitVec.ofNat 64 i))) u0 = u1
+  have L1 : ∀ y, y ≠ sJ → u1.locals.lookup y = u0.locals.lookup y := fun y h => by subst hu1; exact lookup_setVar_other _ _ h
+  obtain ⟨m0, d0, c0, g0, b0⟩ := hm0
+  have hf1 : FAI t A KB bs i u1 := by
+    subst hu1
+    refine ⟨⟨m0, d0, c0, g0, b0, ?_, ?_, lookup_setVar_same _ _ _, ?_, ⟨0, ?_⟩, ⟨0, ?_⟩, ⟨0, ?_⟩⟩,
+      ⟨0, ?_⟩, ⟨0, ?_⟩, ⟨0, ?_⟩, ⟨0, ?_⟩, hKB, hdom⟩
+    · rw [lookup_setVar_other _ _ (by decide), L0 _ (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by decide) (by decide) (by decide) (by decide)]; exact lb
+    · rw [lookup_setVar_other _ _ (by decide), L0 _ (by decide) (by decide) (by decide) (by decide) (by decide)
+        (by decide) (by decide) (by decide) (by decide)]; exact ln
+    all_goals (rw [lookup_setVar_other _ _ (by decide), z0 _ (by simp)]; try rfl)
+  exact hk u1 hf1
+
+
+theorem biL_le {bs : List UInt8} {p pb : Nat} (h : biL bs p = some pb) : p < pb ∧ pb ≤ p + 13 := by
+  unfold biL at h
+  split at h
+  · simp only [Option.some.injEq] at h; omega
+  split at h
+  · simp only [Option.some.injEq] at h; omega
+  split at h
+  · simp only [Option.some.injEq] at h; omega
+  · cases h
+
+theorem fastAllFun_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (i : Nat)
+    (hb : BytesAt t A bs) (hi : i ≤ bs.length) (hroom : bs.length + 64 < 2 ^ 64)
+    (hsd : SkipDigitsCode t) (hrn : t.code.lookup fReadNat = some ([(sB, .one), (sI, .one), (sE, .one)], rnFun, .one))
+    (hKB : t.globals.lookup gKb = some (.val (.word KB))) (hdom : ∀ j, j < 3 → t.memaddrs (KB + BitVec.ofNat 64 (8 * j)))
+    (lb : t.locals.lookup sB = some (.val (.word A)))
+    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
+    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i)))) :
+    RetK KB t fastAllFun (FastPM fastAllL bs i) := by
+  have hz : FastPM fastAllL bs i 0 0 0 0 := Or.inl rfl
+  refine fast_entry t A KB bs i _ _ hKB hdom lb ln li (fun u1 hf1 => ?_)
+  refine litSeg_spec t A KB bs i hb gAH _ _ hz u1 hf1 (by simp [gAH, gAF, gKBI]; omega) (fun v1 hv1 _ hl0 => ?_)
+  have e0 := lits_end gAH (by decide) (by decide) hl0
+  simp only [show gAH.length = 26 from rfl] at e0
+  refine advSeg_spec t A KB bs i 26 (by omega) _ _ v1 hv1 (fun v2 hv2 _ => ?_)
+  refine biSeg_spec t A KB bs (i + 26) hb (by omega) _ _ hz v2 hv2 (fun v3 pb hB hv3 fr3 => ?_)
+  have ⟨_, hpb⟩ := biL_le hB
+  refine litSeg_spec t A KB bs pb hb gBody _ _ hz v3 hv3 (by simp [gBody]; omega) (fun v4 hv4 fr4 hl1 => ?_)
+  have e1 := lits_end gBody (by decide) (by decide) hl1
+  simp only [show gBody.length = 8 from rfl] at e1
+  refine advSeg_spec t A KB bs pb 8 (by omega) _ _ v4 hv4 (fun v5 hv5 fr5 => ?_)
+  refine numSeg_spec t A KB bs (pb + 8) hb e1 hroom hsd hrn sAf (Or.inl rfl) _ _ hz v5 hv5
+    (fun v6 bd p1 hD1 hbd hv6 la6 fr6 => ?_)
+  have ep1 := digL_le e1 hD1
+  refine litSeg_spec t A KB bs p1 hb gName _ _ hz v6 hv6 (by simp [gName]; omega) (fun v7 hv7 fr7 hl2 => ?_)
+  have e2 := lits_end gName (by decide) (by decide) hl2
+  simp only [show gName.length = 8 from rfl] at e2
+  refine advSeg_spec t A KB bs p1 8 (by omega) _ _ v7 hv7 (fun v8 hv8 fr8 => ?_)
+  refine numSeg_spec t A KB bs (p1 + 8) hb e2 hroom hsd hrn sEf (Or.inr (Or.inr rfl)) _ _ hz v8 hv8
+    (fun v9 nm p2 hD2 _ hv9 _ fr9 => ?_)
+  have ep2 := digL_le e2 hD2
+  have la9 : v9.locals.lookup sAf = some (.val (.word (BitVec.ofNat 64 bd))) := by
+    rw [fr9 _ (by decide) (by decide) (by decide) (by decide), fr8 _ (by decide), fr7 _ (by decide) (by decide)]
+    exact la6
+  refine litSeg_spec t A KB bs p2 hb gType _ _ hz v9 hv9 (by simp [gType]; omega) (fun v10 hv10 fr10 hl3 => ?_)
+  have e3 := lits_end gType (by decide) (by decide) hl3
+  simp only [show gType.length = 8 from rfl] at e3
+  refine advSeg_spec t A KB bs p2 8 (by omega) _ _ v10 hv10 (fun v11 hv11 fr11 => ?_)
+  refine numSeg_spec t A KB bs (p2 + 8) hb e3 hroom hsd hrn sFf (Or.inr (Or.inl rfl)) _ _ hz v11 hv11
+    (fun v12 ty p3 hD3 hty hv12 lf12 fr12 => ?_)
+  have ep3 := digL_le e3 hD3
+  have la12 : v12.locals.lookup sAf = some (.val (.word (BitVec.ofNat 64 bd))) := by
+    rw [fr12 _ (by decide) (by decide) (by decide) (by decide), fr11 _ (by decide), fr10 _ (by decide) (by decide)]
+    exact la9
+  refine litSeg_spec t A KB bs p3 hb fL3 _ _ hz v12 hv12 (by simp [fL3]; omega) (fun v13 hv13 fr13 hl4 => ?_)
+  have e4 := lits_end fL3 (by decide) (by decide) hl4
+  simp only [show fL3.length = 7 from rfl] at e4
+  refine advSeg_spec t A KB bs p3 7 (by omega) _ _ v13 hv13 (fun v14 hv14 fr14 => ?_)
+  refine numSeg_spec t A KB bs (p3 + 7) hb e4 hroom hsd hrn sEf (Or.inr (Or.inr rfl)) _ _ hz v14 hv14
+    (fun v15 e p4 hE he hv15 le15 fr15 => ?_)
+  have ep4 := digL_le e4 hE
+  have la15 : v15.locals.lookup sAf = some (.val (.word (BitVec.ofNat 64 bd))) := by
+    rw [fr15 _ (by decide) (by decide) (by decide) (by decide), fr14 _ (by decide), fr13 _ (by decide) (by decide)]
+    exact la12
+  have lf15 : v15.locals.lookup sFf = some (.val (.word (BitVec.ofNat 64 ty))) := by
+    rw [fr15 _ (by decide) (by decide) (by decide) (by decide), fr14 _ (by decide), fr13 _ (by decide) (by decide)]
+    exact lf12
+  refine litSeg_spec t A KB bs p4 hb fL4 _ _ hz v15 hv15 (by simp [fL4]; omega) (fun w hw frw hl5 => ?_)
+  have e5 := lits_end fL4 (by decide) (by decide) hl5
+  simp only [show fL4.length = 2 from rfl] at e5
+  refine finSegK_spec t A KB bs p4 2 bd ty e (by omega) _ ?_ w hw
+    (by rw [frw _ (by decide) (by decide)]; exact la15) (by rw [frw _ (by decide) (by decide)]; exact lf15)
+    (by rw [frw _ (by decide) (by decide)]; exact le15)
+  refine Or.inr ⟨bd, ty, e, p4 + 2, ?_, hbd, hty, he, e5, rfl, rfl, rfl, rfl⟩
+  unfold fastAllL
+  simp only [hl0, ↓reduceIte, hB, hl1, hD1, hl2, hD2, hl3, hD3, hl4, hE, hl5]
+
+
+def fastLamBody : ProgHOL 64 :=
+  .seq (.assign .local sJ (vv sI))
+    (litSeg gLH (advSeg 6 (numSeg sEf (litSeg gLM (advSeg 22 (biSeg (litSeg gBody (advSeg 8 (numSeg sAf
+      (litSeg gName (advSeg 8 (numSeg sFf (litSeg gType (advSeg 8 (numSeg sFf (litSeg gLE (finSegK 3)))))))))))))))))
+
+/-- `fastLam(b, n, i)`: the lam line's fast match. -/
+def fastLamFun : ProgHOL 64 := decsOf fastLocals fastLamBody
+
+theorem fastLamFun_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (i : Nat)
+    (hb : BytesAt t A bs) (hi : i ≤ bs.length) (hroom : bs.length + 64 < 2 ^ 64)
+    (hsd : SkipDigitsCode t) (hrn : t.code.lookup fReadNat = some ([(sB, .one), (sI, .one), (sE, .one)], rnFun, .one))
+    (hKB : t.globals.lookup gKb = some (.val (.word KB))) (hdom : ∀ j, j < 3 → t.memaddrs (KB + BitVec.ofNat 64 (8 * j)))
+    (lb : t.locals.lookup sB = some (.val (.word A)))
+    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
+    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i)))) :
+    RetK KB t fastLamFun (FastPM fastLamL bs i) := by
+  have hz : FastPM fastLamL bs i 0 0 0 0 := Or.inl rfl
+  refine fast_entry t A KB bs i _ _ hKB hdom lb ln li (fun u1 hf1 => ?_)
+  refine litSeg_spec t A KB bs i hb gLH _ _ hz u1 hf1 (by simp [gLH]; omega) (fun v1 hv1 _ hl0 => ?_)
+  have e0 := lits_end gLH (by decide) (by decide) hl0
+  simp only [show gLH.length = 6 from rfl] at e0
+  refine advSeg_spec t A KB bs i 6 (by omega) _ _ v1 hv1 (fun v2 hv2 _ => ?_)
+  refine numSeg_spec t A KB bs (i + 6) hb e0 hroom hsd hrn sEf (Or.inr (Or.inr rfl)) _ _ hz v2 hv2
+    (fun v3 e p1 hE he hv3 le3 fr3 => ?_)
+  have ep1 := digL_le e0 hE
+  refine litSeg_spec t A KB bs p1 hb gLM _ _ hz v3 hv3 (by simp [gLM, gLK, gKBI]; omega) (fun v4 hv4 fr4 hlm => ?_)
+  have em := lits_end gLM (by decide) (by decide) hlm
+  simp only [show gLM.length = 22 from rfl] at em
+  refine advSeg_spec t A KB bs p1 22 (by omega) _ _ v4 hv4 (fun v5 hv5 fr5 => ?_)
+  refine biSeg_spec t A KB bs (p1 + 22) hb (by omega) _ _ hz v5 hv5 (fun v6 pb hB hv6 fr6 => ?_)
+  have ⟨_, hpb⟩ := biL_le hB
+  have le6 : v6.locals.lookup sEf = some (.val (.word (BitVec.ofNat 64 e))) := by
+    rw [fr6 _ (by decide) (by decide) (by decide) (by decide), fr5 _ (by decide), fr4 _ (by decide) (by decide)]
+    exact le3
+  refine litSeg_spec t A KB bs pb hb gBody _ _ hz v6 hv6 (by simp [gBody]; omega) (fun v7 hv7 fr7 hl1 => ?_)
+  have e1 := lits_end gBody (by decide) (by decide) hl1
+  simp only [show gBody.length = 8 from rfl] at e1
+  refine advSeg_spec t A KB bs pb 8 (by omega) _ _ v7 hv7 (fun v8 hv8 fr8 => ?_)
+  refine numSeg_spec t A KB bs (pb + 8) hb e1 hroom hsd hrn sAf (Or.inl rfl) _ _ hz v8 hv8
+    (fun v9 bd q1 hD1 hbd hv9 la9 fr9 => ?_)
+  have eq1 := digL_le e1 hD1
+  have le9 : v9.locals.lookup sEf = some (.val (.word (BitVec.ofNat 64 e))) := by
+    rw [fr9 _ (by decide) (by decide) (by decide) (by decide), fr8 _ (by decide), fr7 _ (by decide) (by decide)]
+    exact le6
+  refine litSeg_spec t A KB bs q1 hb gName _ _ hz v9 hv9 (by simp [gName]; omega) (fun v10 hv10 fr10 hl2 => ?_)
+  have e2 := lits_end gName (by decide) (by decide) hl2
+  simp only [show gName.length = 8 from rfl] at e2
+  refine advSeg_spec t A KB bs q1 8 (by omega) _ _ v10 hv10 (fun v11 hv11 fr11 => ?_)
+  refine numSeg_spec t A KB bs (q1 + 8) hb e2 hroom hsd hrn sFf (Or.inr (Or.inl rfl)) _ _ hz v11 hv11
+    (fun v12 nm q2 hD2 _ hv12 _ fr12 => ?_)
+  have eq2 := digL_le e2 hD2
+  have la12 : v12.locals.lookup sAf = some (.val (.word (BitVec.ofNat 64 bd))) := by
+    rw [fr12 _ (by decide) (by decide) (by decide) (by decide), fr11 _ (by decide), fr10 _ (by decide) (by decide)]
+    exact la9
+  have le12 : v12.locals.lookup sEf = some (.val (.word (BitVec.ofNat 64 e))) := by
+    rw [fr12 _ (by decide) (by decide) (by decide) (by decide), fr11 _ (by decide), fr10 _ (by decide) (by decide)]
+    exact le9
+  refine litSeg_spec t A KB bs q2 hb gType _ _ hz v12 hv12 (by simp [gType]; omega) (fun v13 hv13 fr13 hl3 => ?_)
+  have e3 := lits_end gType (by decide) (by decide) hl3
+  simp only [show gType.length = 8 from rfl] at e3
+  refine advSeg_spec t A KB bs q2 8 (by omega) _ _ v13 hv13 (fun v14 hv14 fr14 => ?_)
+  refine numSeg_spec t A KB bs (q2 + 8) hb e3 hroom hsd hrn sFf (Or.inr (Or.inl rfl)) _ _ hz v14 hv14
+    (fun v15 ty q3 hD3 hty hv15 lf15 fr15 => ?_)
+  have eq3 := digL_le e3 hD3
+  have la15 : v15.locals.lookup sAf = some (.val (.word (BitVec.ofNat 64 bd))) := by
+    rw [fr15 _ (by decide) (by decide) (by decide) (by decide), fr14 _ (by decide), fr13 _ (by decide) (by decide)]
+    exact la12
+  have le15 : v15.locals.lookup sEf = some (.val (.word (BitVec.ofNat 64 e))) := by
+    rw [fr15 _ (by decide) (by decide) (by decide) (by decide), fr14 _ (by decide), fr13 _ (by decide) (by decide)]
+    exact le12
+  refine litSeg_spec t A KB bs q3 hb gLE _ _ hz v15 hv15 (by simp [gLE]; omega) (fun w hw frw hl5 => ?_)
+  have e5 := lits_end gLE (by decide) (by decide) hl5
+  simp only [show gLE.length = 3 from rfl] at e5
+  refine finSegK_spec t A KB bs q3 3 bd ty e (by omega) _ ?_ w hw
+    (by rw [frw _ (by decide) (by decide)]; exact la15) (by rw [frw _ (by decide) (by decide)]; exact lf15)
+    (by rw [frw _ (by decide) (by decide)]; exact le15)
+  refine Or.inr ⟨bd, ty, e, q3 + 3, ?_, hbd, hty, he, e5, rfl, rfl, rfl, rfl⟩
+  unfold fastLamL
+  simp only [hl0, ↓reduceIte, hE, hlm, hB, hl1, hD1, hl2, hD2, hl3, hD3, hl5]
+
+
+
 
 end ConPanqueque.Front

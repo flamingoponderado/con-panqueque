@@ -23,9 +23,12 @@ def fLine (t : Nat) : MlS := ofString ("line" ++ toString t)
 
 def fLine7F : MlS := ofString "line7f"
 
-/-- The fast app line (`FastLine`): `fI` the index, `fU` the function, `kPos` the argument. -/
-def fastCore : ProgHOL 64 :=
-  .seq (.assign .local fV2 (vv kPos)) (capG fI (capG fU (capG fV2 (exBinP fInternApp))))
+def fLine8F : MlS := ofString "line8f"
+def fLine9F : MlS := ofString "line9f"
+
+/-- The fast binary line (`FastLine`): `fI` the index, `fU` the second matched number, `kPos` the first. -/
+def fastCoreG (fn : MlS) : ProgHOL 64 :=
+  .seq (.assign .local fV2 (vv kPos)) (capG fI (capG fU (capG fV2 (exBinP fn))))
 
 structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   hsc : ∀ t : PState σ, t.code = C.code → ScanCodes t
@@ -108,7 +111,11 @@ structure FrontCodes (σ : Type) (C : Ctx) : Prop where
     ConPanqueque.T.Big.addBody C, .one)
   cDec : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one)
   cFast : C.code.lookup fFastApp = some ([(sB, .one), (sN, .one), (sI, .one)], fastFun, .one)
-  l7f : C.code.lookup fLine7F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue binL fastCore, .one)
+  l7f : C.code.lookup fLine7F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue binL (fastCoreG fInternApp), .one)
+  cFastAll : C.code.lookup fFastAll = some ([(sB, .one), (sN, .one), (sI, .one)], fastAllFun, .one)
+  cFastLam : C.code.lookup fFastLam = some ([(sB, .one), (sN, .one), (sI, .one)], fastLamFun, .one)
+  l8f : C.code.lookup fLine8F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue binL (fastCoreG fInternLam), .one)
+  l9f : C.code.lookup fLine9F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue binL (fastCoreG fInternForallE), .one)
 
 variable {σ : Type}
 
