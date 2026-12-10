@@ -4,6 +4,7 @@ import ConPanqueque.Front.AxiomDisp
 import ConPanqueque.Front.QuotDisp
 import ConPanqueque.Front.IndDisp
 import ConPanqueque.Front.LitDisp
+import ConPanqueque.Front.FastApp
 
 /-! # The frontend's code table and the line dispatcher
 
@@ -19,6 +20,12 @@ namespace ConPanqueque.Front
 open ConPanqueque.T ConPanqueque.Scan
 
 def fLine (t : Nat) : MlS := ofString ("line" ++ toString t)
+
+def fLine7F : MlS := ofString "line7f"
+
+/-- The fast app line (`FastLine`): `fI` the index, `fU` the function, `kPos` the argument. -/
+def fastCore : ProgHOL 64 :=
+  .seq (.assign .local fV2 (vv kPos)) (capG fI (capG fU (capG fV2 (exBinP fInternApp))))
 
 structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   hsc : ∀ t : PState σ, t.code = C.code → ScanCodes t
@@ -100,6 +107,8 @@ structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   cAdd : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
     ConPanqueque.T.Big.addBody C, .one)
   cDec : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one)
+  cFast : C.code.lookup fFastApp = some ([(sB, .one), (sN, .one), (sI, .one)], fastFun, .one)
+  l7f : C.code.lookup fLine7F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue binL fastCore, .one)
 
 variable {σ : Type}
 

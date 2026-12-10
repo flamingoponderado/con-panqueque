@@ -1,9 +1,10 @@
 import ConPanqueque.Front.Feed
+import ConPanqueque.Front.FastLine
 
 /-! # The line loop as a recursive function
 
 `feed(tables, buffer, registry, i, n)`: past the buffer's end it returns; otherwise it applies the
-line at `i` (`applyLineP`), returns if that was the last line (`next = 0`), and otherwise calls
+line at `i` (`applyLineF`), returns if that was the last line (`next = 0`), and otherwise calls
 itself at the next line.  `feedCore_spec`, by induction on the bytes left: the function refines
 `feedAll`, ending at `FrontSt` of some image. -/
 
@@ -32,7 +33,7 @@ def afterLineP : ProgHOL 64 :=
       hang)
 
 def feedCore : ProgHOL 64 :=
-  .ite (.cmp .lower (vv kLI) (vv kBN)) (applyLineP afterLineP) (.return (.const 0))
+  .ite (.cmp .lower (vv kLI) (vv kBN)) (applyLineF afterLineP) (.return (.const 0))
 
 def feedVs (C : Ctx) (jN jL jE cap bufJ bsz rb capD i n : Nat) : List (BitVec 64) :=
   [cellA C jN, cellA C jL, cellA C jE, BitVec.ofNat 64 cap, cellA C bufJ, BitVec.ofNat 64 bsz, cellA C rb,
@@ -125,7 +126,7 @@ theorem ctxOK_ctxH {C : Ctx} {H : List (BitVec 64)} (h : CtxOK C) : CtxOK (ctxH 
 theorem frontOK_ctxH {C : Ctx} {H : List (BitVec 64)} (h : FrontOK C) : FrontOK (ctxH C H) := by
   cases C; cases h; constructor <;> assumption
 theorem frontCodes_ctxH {C : Ctx} {H : List (BitVec 64)} (h : FrontCodes σ C) : FrontCodes σ (ctxH C H) :=
-  ⟨h.hsc, h.hnc, h.hhc, h.hlc, h.cNth, h.cSafe, h.cHintV, h.cStr, h.cApp, h.cLam, h.cAll, h.cLet, h.cProj, h.cLs, h.cConst, h.cBVar, h.cSort, h.cSucc, h.cParam, h.cMax, h.cImax, h.cNNum, h.cNStr, h.fApp, h.fLam, h.fAll, h.fLet, h.fProj, h.fConst, h.fNum, h.fStrN, h.fThm, h.fOpq, h.fAx, h.fQt, h.cQK, h.fDef, h.cLnPl, h.cLnS0, h.cLnIx, h.cLnNx, h.l1, h.l2, h.l3, h.l4, h.l5, h.l6, h.l7, h.l8, h.l9, h.l10, h.l11, h.l12, h.l14, h.l15, h.l16, h.l21, h.l22, h.l18, h.l19, h.cLnKB, h.ilc.toH H, h.cCL, h.cRL, h.l23, h.cLitS, h.cQN, h.cRN, h.cLitW, h.cLitB, h.l13, h.l20, h.cMul, h.cAdd, h.cDec⟩
+  ⟨h.hsc, h.hnc, h.hhc, h.hlc, h.cNth, h.cSafe, h.cHintV, h.cStr, h.cApp, h.cLam, h.cAll, h.cLet, h.cProj, h.cLs, h.cConst, h.cBVar, h.cSort, h.cSucc, h.cParam, h.cMax, h.cImax, h.cNNum, h.cNStr, h.fApp, h.fLam, h.fAll, h.fLet, h.fProj, h.fConst, h.fNum, h.fStrN, h.fThm, h.fOpq, h.fAx, h.fQt, h.cQK, h.fDef, h.cLnPl, h.cLnS0, h.cLnIx, h.cLnNx, h.l1, h.l2, h.l3, h.l4, h.l5, h.l6, h.l7, h.l8, h.l9, h.l10, h.l11, h.l12, h.l14, h.l15, h.l16, h.l21, h.l22, h.l18, h.l19, h.cLnKB, h.ilc.toH H, h.cCL, h.cRL, h.l23, h.cLitS, h.cQN, h.cRN, h.cLitW, h.cLitB, h.l13, h.l20, h.cMul, h.cAdd, h.cDec, h.cFast, h.l7f⟩
 
 section
 variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray} {H : List (BitVec 64)} {st : StateD}
@@ -165,14 +166,27 @@ theorem feedCore_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (F rb capD jN 
       cases hsc : scanLineFwd b i with
       | err er =>
         simp only
-        unfold applyLineP
-        exact specR_scanErrK C hok bufJ b hbuf fc.hlc fc.cLnKB s _ [] _ (fun x hx => by
+        unfold applyLineF
+        refine specR_fastCall C hok bufJ b hbuf fc.hsc fc.cFast s _ [] _ (fun x hx => by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-            rcases hx with rfl | rfl | rfl | rfl <;> simp [feedL]) i (by omega) er hsc
-          (feedEnv_LI ..) (feedEnv_BA ..) (feedEnv_BN ..)
+            rcases hx with rfl | rfl | rfl | rfl <;> simp [feedL]) i (by omega)
+          (feedEnv_LI ..) (feedEnv_BA ..) (feedEnv_BN ..) (fun w w0 w1 w2 hP => ?_)
+        unfold fastDispP
+        refine specR_ifI _ _ (sev_eq_c' _ kNx w 0 (by simp (config := {decide := true}) [Env.get_cons]))
+          (fun _ => ?_) (fun h0 => ?_)
+        · unfold applyLineP
+          exact specR_scanErrK C hok bufJ b hbuf fc.hlc fc.cLnKB s _ [] _ (fun x hx => by
+              simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
+              rcases hx with rfl | rfl | rfl | rfl <;> simp [feedL]) i (by omega) er hsc
+            (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right]; exact feedEnv_LI ..)
+            (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right]; exact feedEnv_BA ..)
+            (by simp (config := {decide := true}) only [Env.get_cons, ite_eq_left, ite_eq_right]; exact feedEnv_BN ..)
+        · rcases hP with e | ⟨a, f, e, q, hfa, -⟩
+          · subst e; simp [bw] at h0
+          · rw [Scan.FA.fastAppL_sound hbuf.plat i a f e q hfa] at hsc; cases hsc
       | ok r j =>
         simp only
-        refine applyLine_spec ra C hok hf fc s _ [] _ (fun x hx => by
+        refine applyLineF_spec ra C hok hf fc s _ [] _ (fun x hx => by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
             rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp [feedL]) st hfs i (by omega) r j hsc n (by omega)
           (feedEnv_LI ..) (feedEnv_Ln ..) (feedEnv_TN ..) (feedEnv_TL ..) (feedEnv_TE ..) (feedEnv_Cap ..)
