@@ -29,15 +29,22 @@ extern void *cml_heap, *cml_stack, *cml_stackend;
 extern char cake_codebuffer_begin, cake_codebuffer_end;
 extern void cml_main(void);
 
+/* Read the whole stream into buf: the byte count, or ~0 if it holds more than cap bytes. */
+static unsigned long read_all(FILE *f, unsigned char *buf, unsigned long cap) {
+  unsigned long n = 0;
+  while (n < cap) {
+    size_t r = fread(buf + n, 1, cap - n, f);
+    if (r == 0) return n;
+    n += r;
+  }
+  return getc(f) == EOF ? n : ~0UL;
+}
+
 void ffiread(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
   if (alen < 16) exit(4);
-  unsigned long cap = (unsigned long)alen - 8, n = 0;
-  int ch;
-  while ((ch = getchar()) != EOF) {
-    if (n == cap) { n = ~0UL; break; }
-    a[8 + n++] = (unsigned char)ch;
-  }
+  unsigned long cap = (unsigned long)alen - 8;
+  unsigned long n = read_all(stdin, a + 8, cap);
   memcpy(a, &n, 8);
 }
 
@@ -49,11 +56,7 @@ void ffireadpins(unsigned char *c, long clen, unsigned char *a, long alen) {
   unsigned long cap = (unsigned long)alen - 8, n = 0;
   FILE *f = fopen(path, "rb");
   if (f) {
-    int ch;
-    while ((ch = fgetc(f)) != EOF) {
-      if (n == cap) { n = ~0UL; break; }
-      a[8 + n++] = (unsigned char)ch;
-    }
+    n = read_all(f, a + 8, cap);
     fclose(f);
   }
   memcpy(a, &n, 8);

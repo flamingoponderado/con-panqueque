@@ -11,7 +11,7 @@ A table's slot band holds `g.n` slots, but only the first `2^b'` of them are in 
 becomes `2^(b'+1) − 1` (in the local `cm` and at `C + 16`), slots `[0, 2^(b'+1))` are zeroed, and every row
 `0 … count − 1` is re-inserted at the first empty slot of its new probe path (hash its key, walk from the
 home slot to a zero slot, store `i + 1`). `growChk` runs it before an intern when the table is at least half
-full and has room: so a table's slot array costs a constant per row instead of a page per row.
+full and has room, or at least a quarter full while its rows are under half the capacity: so a table's slot array costs a constant per row instead of a page per row.
 
 `growV_spec`: a stop, or the same rows, derived words and key heap at the doubled live size, with a slot
 list satisfying the cons table's invariant (`ConsModel.Inv`) at the new home function.
@@ -116,7 +116,9 @@ and below its row capacity. -/
 def growChk : ProgHOL 64 :=
   .dec lGn .one (.load .one (vv lC0))
     (.ite (.cmp .lower (vv lGn) (vv lCap))
-      (.ite (.cmp .lower (vv lM) (.op .add [.shift .lsl (vv lGn) (.const 1), .const 1])) growV .skip)
+      (.ite (.cmp .lower (vv lM) (.op .add [.shift .lsl (vv lGn) (.const 1), .const 1])) growV
+        (.ite (.cmp .lower (vv lM) (.op .add [.shift .lsl (vv lGn) (.const 2), .const 1]))
+          (.ite (.cmp .lower (.shift .lsl (vv lGn) (.const 1)) (vv lCap)) growV .skip) .skip))
       .skip)
 
 /-! ## The walk -/
@@ -925,11 +927,58 @@ theorem growChk_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64
       simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
   rw [ite_word t1 _ _ _ _ c2]
   by_cases hc2' : ¬ 2 ^ b' - 1 < 2 * rows.length + 1
-  · simp only [bw, hc2', ↓reduceIte, ne_eq, not_true_eq_false, skip_evalV]
-    exact Or.inr ⟨by first | rfl | trivial, Or.inl same⟩
+  · simp only [bw, hc2', ↓reduceIte, ne_eq, not_true_eq_false]
+    have c3 : (EV t1, (.cmp .lower (vv lM) (.op .add [.shift .lsl (vv lGn) (.const 2), .const 1]))) =
+        some (.val (.word (bw (2 ^ b' - 1 < 4 * rows.length + 1)))) := by
+      have e2 : (EV t1, (.op .add [.shift .lsl (vv lGn) (.const 2), .const 1])) =
+          some (.val (.word (BitVec.ofNat 64 (4 * rows.length + 1)))) := by
+        rw [eval_add2 t1 _ _ _ _ (eval_shl t1 _ _ _ (eval_vv t1 lGn _ (lookup_setVar_same _ _ _)) (by decide))
+          (eval_const t1 1), show (2 : BitVec 64).toNat = 2 from rfl, shl_ofNat _ _ (by omega)]
+        congr 3; apply BitVec.eq_of_toNat_eq; simp <;> omega
+      rw [ConsLoop.eval_cmp_of t1 .lower _ _ _ _ (eval_vv t1 lM _ (by lk [t1]; exact lM')) e2]
+      have e : (BitVec.ofNat 64 (2 ^ b' - 1) < BitVec.ofNat 64 (4 * rows.length + 1)) ↔
+          2 ^ b' - 1 < 4 * rows.length + 1 := by
+        rw [BitVec.lt_def]; simp; omega
+      by_cases h : 2 ^ b' - 1 < 4 * rows.length + 1
+      · simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h]
+      · have : ¬ BitVec.ofNat 64 (2 ^ b' - 1) < BitVec.ofNat 64 (4 * rows.length + 1) := fun x => h (e.mp x)
+        simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
+    rw [ite_word t1 _ _ _ _ c3]
+    by_cases hc3' : ¬ 2 ^ b' - 1 < 4 * rows.length + 1
+    · simp only [bw, hc3', ↓reduceIte, ne_eq, not_true_eq_false, skip_evalV]
+      exact Or.inr ⟨by first | rfl | trivial, Or.inl same⟩
+    have hc3 : 2 ^ b' - 1 < 4 * rows.length + 1 := by omega
+    simp only [bw, hc3, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
+    have c4 : (EV t1, (.cmp .lower (.shift .lsl (vv lGn) (.const 1)) (vv lCap))) =
+        some (.val (.word (bw (2 * rows.length < g.cap)))) := by
+      have e2 : (EV t1, (.shift .lsl (vv lGn) (.const 1))) = some (.val (.word (BitVec.ofNat 64 (2 * rows.length)))) := by
+        rw [eval_shl t1 _ _ _ (eval_vv t1 lGn _ (lookup_setVar_same _ _ _)) (by decide),
+          show (1 : BitVec 64).toNat = 1 from rfl, shl_ofNat _ _ (by omega)]
+      rw [ConsLoop.eval_cmp_of t1 .lower _ _ _ _ e2 (eval_vv t1 lCap _ (by lk [t1]; exact lcap))]
+      have e : (BitVec.ofNat 64 (2 * rows.length) < BitVec.ofNat 64 g.cap) ↔ 2 * rows.length < g.cap := by
+        rw [BitVec.lt_def]; simp; omega
+      by_cases h : 2 * rows.length < g.cap
+      · simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h]
+      · have : ¬ BitVec.ofNat 64 (2 * rows.length) < BitVec.ofNat 64 g.cap := fun x => h (e.mp x)
+        simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
+    rw [ite_word t1 _ _ _ _ c4]
+    by_cases hc4' : ¬ 2 * rows.length < g.cap
+    · simp only [bw, hc4', ↓reduceIte, ne_eq, not_true_eq_false, skip_evalV]
+      exact Or.inr ⟨by first | rfl | trivial, Or.inl same⟩
+    have hc4 : 2 * rows.length < g.cap := by omega
+    simp only [bw, hc4, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
+    have hbg : b' + 1 ≤ g.b := by
+      rcases Nat.lt_or_ge b' g.b with h | h
+      · omega
+      · have := Nat.pow_le_pow_right (show 0 < 2 by decide) h; omega
+    have hpb : 2 ^ (b' + 1) ≤ 2 ^ g.b := Nat.pow_le_pow_right (by decide) hbg
+    rcases growV_spec t1 g enc rows ders slots hu b' (vt_of_eq hT rfl rfl) hinv.rows_nodup (by omega)
+        (fun j hj => hroom j (by omega)) (by omega) hlayC hcap hC16d (by lk [t1]; exact lM') (by lk [t1]; exact lS')
+        (by lk [t1]; exact lR') (by lk [t1]; exact lC') (lookup_setVar_same _ _ _) with hs | ⟨hn', hG⟩
+    · exact Or.inl hs
+    exact Or.inr ⟨hn', Or.inr ⟨hbg, gpost_restore t g enc rows ders hu b' lGn (by decide) _ _ hG⟩⟩
   have hc2 : 2 ^ b' - 1 < 2 * rows.length + 1 := by omega
   simp only [bw, hc2, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-  -- grow: the live size is below the band
   have hbg : b' + 1 ≤ g.b := by
     rcases Nat.lt_or_ge b' g.b with h | h
     · omega
