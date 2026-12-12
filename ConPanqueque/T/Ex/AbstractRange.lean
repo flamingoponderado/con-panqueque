@@ -615,7 +615,7 @@ theorem fastR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   refine specR_ifI _ 0 (by simp +decide [sev, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
     (fun hw => absurd rfl hw) (fun _ => ?_)
   refine specR_congr (by rw [ite_eq_right k0]) ?_
-  refine specR_memoClearI hok .abs1 abs1Clear abs1Clear_run (by decide) ?_
+  refine specR_memoClearI hok .abs1 (by decide) abs1Clear abs1Clear_run (by decide) ?_
   refine specR_call5IM lW fAbsR pAd pAk pFu pH pD (by decide) _ _ _ _ _ (bodyR C) (BitVec.ofNat 64 d)
     (BitVec.ofNat 64 kk) (BitVec.ofNat 64 fuel) (Enc.idxW e) (BitVec.ofNat 64 c) (by decide) hc.absR
     (by simp +decide [Env.kill, ctxEnv]) (by simp +decide [Env.kill, ctxEnv]) (by simp +decide [Env.kill, ctxEnv])
@@ -638,7 +638,7 @@ theorem fastR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
                 · simp at hy⟩)
     (fun r w s' st hp => ?_)
   obtain ⟨rfl, _⟩ := hp
-  refine specR_memoClearI hok .abs1 abs1Clear abs1Clear_run (by decide) ?_
+  refine specR_memoClearI hok .abs1 (by decide) abs1Clear abs1Clear_run (by decide) ?_
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [Env.kill])
     (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

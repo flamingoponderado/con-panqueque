@@ -146,7 +146,7 @@ theorem probedL_spec {C : Ctx} (hok : CtxOK C) (B : ProgHOL 64) (hc : CodesL C B
     SpecR (Inv (σ := σ) C s Γ M DI) (probed (C.mG (.e .lift)) miss) s
       (do match ← liftGet (h, c) with | some r => pure r | none => m) (PostE C) := by
   unfold probed memoGetP
-  refine specR_memoGetI hok .lift liftGet liftGet_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h c hc63 (by decide)
+  refine specR_memoGetI hok .lift (by decide) liftGet liftGet_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h c hc63 (by decide)
     (by simp [hh]) (by simp [hcc]) hkb (fun r => ?_)
   cases r with
   | some w =>
@@ -165,7 +165,7 @@ theorem setRetL_spec {C : Ctx} (hok : CtxOK C) (B : ProgHOL 64) (hc : CodesL C B
     SpecR (Inv (σ := σ) C s Γ M DI) (memoSetP (C.mG (.e .lift)) (.return (vv lW))) s
       (do liftSet (h, c) r; pure r) (PostE C) := by
   unfold memoSetP
-  refine specR_memoSetI hok .lift liftSet liftSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h c r hc63
+  refine specR_memoSetI hok .lift (by decide) liftSet liftSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h c r hc63
     (by decide) (by simp [hh]) (by simp [hcc]) (by simp [hw]) hkb (fun w => ?_)
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [hw]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -524,7 +524,7 @@ theorem fastL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
   refine specR_prologue (postE_locals C) (fun x hx => ?_) ?_
   · simp only [fastLocals, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl <;> rfl
-  refine specR_memoClearI hok .lift liftClear liftClear_run (by decide) ?_
+  refine specR_memoClearI hok .lift (by decide) liftClear liftClear_run (by decide) ?_
   refine specR_call4IM lW fLift pA pFu pH pD (by decide) _ _ _ _ (bodyL C) (BitVec.ofNat 64 am)
     (BitVec.ofNat 64 fuel) (Enc.idxW e) (BitVec.ofNat 64 c) (by decide) hc.lift (by simp +decide [Env.kill, ctxEnv])
     (by simp +decide [Env.kill, ctxEnv]) (by simp +decide [Env.kill, ctxEnv]) (by simp +decide [Env.kill, ctxEnv])
@@ -544,7 +544,7 @@ theorem fastL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
               · simp at hy⟩)
     (fun r w s' st hp => ?_)
   obtain ⟨rfl, _⟩ := hp
-  refine specR_memoClearI hok .lift liftClear liftClear_run (by decide) ?_
+  refine specR_memoClearI hok .lift (by decide) liftClear liftClear_run (by decide) ?_
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [Env.kill])
     (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

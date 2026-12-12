@@ -128,7 +128,7 @@ theorem sr_upd_mode {C : Ctx} (hok : CtxOK C) (k : CacheK) {s s' : AState} {t u 
     fun j hj => by rw [hd]; exact hsr.kbuf j hj,
     fun mk => by
       rw [hme]
-      exact memoAt_frame (hsr.memo mk) (fun c hc => hfr c (hok.memoDis (.e mk) _ c (by simp) hc))
+      exact memoAtE_frame (hsr.memo mk) (fun c hc => hfr c (hok.memoDis (.e mk) _ c (by simp) hc))
         (fun kk hkk => hfr _ (hok.mdescMemo _ (.e mk) kk hkk)) hd,
     fun nk => by
       rw [hme]
@@ -164,7 +164,7 @@ theorem sr_upd_fix {C : Ctx} (hok : CtxOK C) (k : CacheK) {s s' : AState} {t u :
     fun j hj => by rw [hd]; exact hsr.kbuf j hj,
     fun mk => by
       rw [hme]
-      exact memoAt_frame (hsr.memo mk) (fun c hc => hfr c (hok.memoDis (.e mk) _ c (by simp) hc))
+      exact memoAtE_frame (hsr.memo mk) (fun c hc => hfr c (hok.memoDis (.e mk) _ c (by simp) hc))
         (fun kk hkk => hfr _ (hok.mdescMemo _ (.e mk) kk hkk)) hd,
     fun nk => by
       rw [hme]

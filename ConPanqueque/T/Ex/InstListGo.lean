@@ -1,4 +1,5 @@
 import ConPanqueque.T.Ex.InstList
+import ConPanqueque.T.ICacheOps
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -19,65 +20,75 @@ def fIlg := ofString "instantiateListGo"
 def callQ (x arg : MlS) (kE dE : ExpHOL 64) : ProgHOL 64 :=
   .call (some (some (.local, x), none)) fIlg [vv pVs, vv pVn, kE, .op .sub [vv pFu, .const 1], vv arg, dE]
 
-def appQ (G : BitVec 64) : ProgHOL 64 :=
-  probed G (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
+/-- The cache's get at the key `(h, d)`, and on a hit its answer. -/
+def probedI (g : VGeo) (miss : ProgHOL 64) : ProgHOL 64 :=
+  icGetP g lX (vv pH) (vv pD) (.ite (vv lX) (.return (.op .sub [vv lX, .const 1])) miss)
+
+/-- The cache's set of `(h, d) ↦ w`, then return `w`. -/
+def setRetI (g : VGeo) : ProgHOL 64 := icSetP g lX (vv pH) (vv pD) (vv lW) (.return (vv lW))
+
+def bindTailI (g : VGeo) (fn : MlS) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, lW), none)) fn [vv lY, vv lZ]) (setRetI g)
+
+def appQ (g : VGeo) : ProgHOL 64 :=
+  probedI g (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
     (.seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
     (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8])))
     (.seq (callQ lY lA1 (vv pVk) (vv pD)) (.seq (callQ lZ lA2 (vv pVk) (vv pD))
-    (.seq (.call (some (some (.local, lW), none)) fInternApp [vv lY, vv lZ]) (memoSetP G (.return (vv lW)))))))))))
+    (.seq (.call (some (some (.local, lW), none)) fInternApp [vv lY, vv lZ]) (setRetI g)))))))))
 
-def bindQ (G : BitVec 64) : ProgHOL 64 :=
-  probed G (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
+def bindQ (g : VGeo) : ProgHOL 64 :=
+  probedI g (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
     (.seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
     (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8])))
     (.seq (.assign .local lD1 (.op .add [vv pD, .const 1]))
     (.ite (.shift .lsr (vv lD1) (.const 63)) hang
     (.seq (callQ lY lA1 (vv pVk) (vv pD)) (.seq (callQ lZ lA2 (vv pVk) (vv lD1))
-    (.ite (tagIsE pH 5) (bindTail G fInternLam) (bindTail G fInternForallE)))))))))))
+    (.ite (tagIsE pH 5) (bindTailI g fInternLam) (bindTailI g fInternForallE)))))))))))
 
-def letQ (G : BitVec 64) : ProgHOL 64 :=
-  probed G (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
+def letQ (g : VGeo) : ProgHOL 64 :=
+  probedI g (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
     (.seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
     (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8])))
     (.seq (.assign .local lA3 (.load .one (.op .add [vv lRp, .const 16])))
     (.seq (.assign .local lD1 (.op .add [vv pD, .const 1]))
     (.ite (.shift .lsr (vv lD1) (.const 63)) hang
     (.seq (callQ lY lA1 (vv pVk) (vv pD)) (.seq (callQ lZ lA2 (vv pVk) (vv pD)) (.seq (callQ lB lA3 (vv pVk) (vv lD1))
-    (.seq (.call (some (some (.local, lW), none)) fInternLet [vv lY, vv lZ, vv lB]) (memoSetP G (.return (vv lW)))))))))))))))
+    (.seq (.call (some (some (.local, lW), none)) fInternLet [vv lY, vv lZ, vv lB]) (setRetI g)))))))))))))
 
-def projRestQ (G : BitVec 64) : ProgHOL 64 :=
+def projRestQ (g : VGeo) : ProgHOL 64 :=
   .ite (.shift .lsr (vv lB) (.const 63)) hang
     (.seq (callQ lY lA2 (vv pVk) (vv pD))
-      (.seq (.call (some (some (.local, lW), none)) fInternProj [vv lA1, vv lY, vv lB]) (memoSetP G (.return (vv lW)))))
+      (.seq (.call (some (some (.local, lW), none)) fInternProj [vv lA1, vv lY, vv lB]) (setRetI g)))
 
-def projQ (G : BitVec 64) : ProgHOL 64 :=
-  probed G (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
+def projQ (g : VGeo) : ProgHOL 64 :=
+  probedI g (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
     (.seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
     (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8])))
-    (.ite (.cmp .equal (vv lRn) (.const 2)) (.seq (.assign .local lB (.const 0)) (projRestQ G))
+    (.ite (.cmp .equal (vv lRn) (.const 2)) (.seq (.assign .local lB (.const 0)) (projRestQ g))
       (.ite (.cmp .equal (vv lRn) (.const 3))
-        (.seq (.assign .local lB (.load .one (.op .add [vv lRp, .const 16]))) (projRestQ G)) hang)))))))
+        (.seq (.assign .local lB (.load .one (.op .add [vv lRp, .const 16]))) (projRestQ g)) hang)))))))
 
 
-def coreQ (G : BitVec 64) : ProgHOL 64 :=
+def coreQ (g : VGeo) : ProgHOL 64 :=
   .ite (.cmp .equal (vv pFu) (.const 0)) hang
    (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq (storeDerived 9 10)
    (.seq (.assign .local lB (bvarFieldE (vv lDo1)))
    (.ite (.op .and [.cmp .lower (vv lB) (.const 32767), .cmp .notLower (vv pD) (vv lB)]) (.return (vv pH))
-    (.ite (isAppE (vv pH)) (appQ G)
-     (.ite (.op .or [tagIsE pH 5, tagIsE pH 6]) (bindQ G)
-      (.ite (tagIsE pH 7) (letQ G)
-       (.ite (tagIsE pH 9) (projQ G)
+    (.ite (isAppE (vv pH)) (appQ g)
+     (.ite (.op .or [tagIsE pH 5, tagIsE pH 6]) (bindQ g)
+      (.ite (tagIsE pH 7) (letQ g)
+       (.ite (tagIsE pH 9) (projQ g)
         (.ite (tagIsE pH 0)
           (.seq (.call (some (some (.local, lW), none)) fIlp
             [vv pVs, vv pVn, vv pVk, .op .sub [vv pFu, .const 1], vv pH, vv pD]) (.return (vv lW)))
           (.return (vv pH))))))))))))
 
-def ilgBody (C : Ctx) : ProgHOL 64 := prologue inst1Locals (coreQ (C.mG (.e .instL)))
+def ilgBody (C : Ctx) : ProgHOL 64 := prologue inst1Locals (coreQ (C.mg (.e .instL)))
 
 theorem instLGet_run (k : EIdx × Nat) (s : AState) : instLGet k s = .ok ((memoSel .instL s.memos)[k]?, s) := rfl
 theorem instLSet_run (k : EIdx × Nat) (r : EIdx) (s : AState) :
-    instLSet k r s = .ok ((), { s with memos := memoUpd .instL s.memos ((memoSel .instL s.memos).insert k r) }) := rfl
+    instLSet k r s = .ok ((), { s with memos := memoUpd .instL s.memos (instLCacheIns (memoSel .instL s.memos) k r) }) := rfl
 theorem instLClear_run (s : AState) : instLClear s = .ok ((), { s with memos := memoUpd .instL s.memos ∅ }) := rfl
 
 structure CodesQ (C : Ctx) extends CodesP C : Prop where
@@ -119,11 +130,10 @@ theorem probedQ_spec {C : Ctx} (hok : CtxOK C) (hc : CodesQ C) {s : AState} {Γ 
     (h : EIdx) (d : Nat) (hd : d < 2 ^ 63) (miss : ProgHOL 64) (m : AM EIdx)
     (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d)) (hkb : Γ.get lKb = some C.KB)
     (hmiss : SpecR (Inv (σ := σ) C s ((lX, 0) :: Γ) [] DI) miss s m (PostE C)) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (probed (C.mG (.e .instL)) miss) s
+    SpecR (Inv (σ := σ) C s Γ M DI) (probedI (C.mg (.e .instL)) miss) s
       (do match ← instLGet (h, d) with | some r => pure r | none => m) (PostE C) := by
-  unfold probed memoGetP
-  refine specR_memoGetI hok .instL instLGet instLGet_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide)
-    (by simp [hh]) (by simp [hdd]) hkb (fun r => ?_)
+  unfold probedI
+  refine specR_icGetI lX pH pD (by decide) (by decide) h d hd (by decide) hh hdd (fun r => ?_)
   cases r with
   | some w =>
     refine specR_ifI (vv lX) (Enc.idxW w + 1) (by simp [optW, optWG]) (fun _ => ?_)
@@ -137,11 +147,10 @@ theorem setRetQ_spec {C : Ctx} (hok : CtxOK C) (hc : CodesQ C) {s : AState} {Γ 
     (h : EIdx) (d : Nat) (hd : d < 2 ^ 63) (r : EIdx)
     (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d)) (hkb : Γ.get lKb = some C.KB)
     (hw : Γ.get lW = some (Enc.idxW r)) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (memoSetP (C.mG (.e .instL)) (.return (vv lW))) s
+    SpecR (Inv (σ := σ) C s Γ M DI) (setRetI (C.mg (.e .instL))) s
       (do instLSet (h, d) r; pure r) (PostE C) := by
-  unfold memoSetP
-  refine specR_memoSetI hok .instL instLSet instLSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
-    (by decide) (by simp [hh]) (by simp [hdd]) (by simp [hw]) hkb (fun w => ?_)
+  unfold setRetI
+  refine specR_icSetI hok lX pH pD lW (by decide) (by decide) (by decide) h d r hd (by decide) hh hdd hw ?_
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [hw]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
@@ -156,7 +165,7 @@ theorem appQ_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     (hkk : Γ.get pVk = some (BitVec.ofNat 64 k)) (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n' + 1)))
     (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d))
     (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) (hkb : Γ.get lKb = some C.KB) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (appQ (C.mG (.e .instL))) s (instListGoArmApp vs n k n' h d) (PostE C) := by
+    SpecR (Inv (σ := σ) C s Γ M DI) (appQ (C.mg (.e .instL))) s (instListGoArmApp vs n k n' h d) (PostE C) := by
   refine specR_congr (by rw [instListGoArmApp]) ?_
   unfold appQ
   refine probedQ_spec hok hc h d hd _ _ hh hdd hkb ?_
@@ -179,7 +188,7 @@ theorem bindQ_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (hkk : Γ.get pVk = some (BitVec.ofNat 64 k)) (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n' + 1)))
     (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d))
     (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) (hkb : Γ.get lKb = some C.KB) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (bindQ (C.mG (.e .instL))) s (instListGoArmBind vs n k n' h d) (PostE C) := by
+    SpecR (Inv (σ := σ) C s Γ M DI) (bindQ (C.mg (.e .instL))) s (instListGoArmBind vs n k n' h d) (PostE C) := by
   refine specR_congr (by rw [instListGoArmBind]) ?_
   unfold bindQ
   refine probedQ_spec hok hc h d hd _ _ hh hdd hkb ?_
@@ -196,7 +205,7 @@ theorem bindQ_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
       (.seq (.assign .local lD1 (.op .add [vv pD, .const 1]))
       (.ite (.shift .lsr (vv lD1) (.const 63)) hang
       (.seq (callQ lY lA1 (vv pVk) (vv pD)) (.seq (callQ lZ lA2 (vv pVk) (vv lD1))
-      (.ite (tagIsE pH 5) (bindTail (C.mG (.e .instL)) fInternLam) (bindTail (C.mG (.e .instL)) fInternForallE))))))))
+      (.ite (tagIsE pH 5) (bindTailI (C.mg (.e .instL)) fInternLam) (bindTailI (C.mg (.e .instL)) fInternForallE))))))))
       s (instantiateListGo vs n k n' ty d >>= fun t => instantiateListGo vs n k n' bd (d + 1) >>= fun b =>
         internBindE h.tag t b >>= fun r => do instLSet (h, d) r; pure r) (PostE C) := by
     intro ty bd tg htag htg5
@@ -247,7 +256,7 @@ theorem letQ_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     (hkk : Γ.get pVk = some (BitVec.ofNat 64 k)) (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n' + 1)))
     (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d))
     (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) (hkb : Γ.get lKb = some C.KB) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (letQ (C.mG (.e .instL))) s (instListGoArmLet vs n k n' h d) (PostE C) := by
+    SpecR (Inv (σ := σ) C s Γ M DI) (letQ (C.mg (.e .instL))) s (instListGoArmLet vs n k n' h d) (PostE C) := by
   refine specR_congr (by rw [instListGoArmLet]) ?_
   unfold letQ
   refine probedQ_spec hok hc h d hd _ _ hh hdd hkb ?_
@@ -284,7 +293,7 @@ theorem projRestQ_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
     (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d))
     (ha1 : Γ.get lA1 = some (Enc.idxW nm)) (ha2 : Γ.get lA2 = some (Enc.idxW e))
     (hb : Γ.get lB = some (BitVec.ofNat 64 i)) (hkb : Γ.get lKb = some C.KB) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (projRestQ (C.mG (.e .instL))) s
+    SpecR (Inv (σ := σ) C s Γ M DI) (projRestQ (C.mg (.e .instL))) s
       (do let u ← instantiateListGo vs n k n' e d; let r ← internProjE nm i u; instLSet (h, d) r; pure r) (PostE C) := by
   unfold projRestQ
   refine specR_ifI (.shift .lsr (vv lB) (.const 63)) (BitVec.ofNat 64 i >>> (63 : BitVec 64).toNat)
@@ -303,7 +312,7 @@ theorem projQ_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (hkk : Γ.get pVk = some (BitVec.ofNat 64 k)) (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n' + 1)))
     (hh : Γ.get pH = some (Enc.idxW h)) (hdd : Γ.get pD = some (BitVec.ofNat 64 d))
     (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) (hkb : Γ.get lKb = some C.KB) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (projQ (C.mG (.e .instL))) s (instListGoArmProj vs n k n' h d) (PostE C) := by
+    SpecR (Inv (σ := σ) C s Γ M DI) (projQ (C.mg (.e .instL))) s (instListGoArmProj vs n k n' h d) (PostE C) := by
   refine specR_congr (by rw [instListGoArmProj]) ?_
   unfold projQ
   refine probedQ_spec hok hc h d hd _ _ hh hdd hkb ?_
@@ -449,9 +458,9 @@ def irrLocals : List MlS := [lJ0, lW, lB, lY, lA3]
 
 /-- With the clamped end in `bb` and the range length in `ww`: clear, walk, clear. -/
 def irrTail (C : Ctx) : ProgHOL 64 :=
-  clearCode (C.mg (.e .instL))
+  .seq (icClearC (C.mg (.e .instL)))
     (.seq (.call (some (some (.local, lY), none)) fIlg [vv pVs, vv lB, vv lW, vv pFu, vv pH, vv pD])
-      (clearCode (C.mg (.e .instL)) (.return (vv lY))))
+      (.seq (icClearC (C.mg (.e .instL))) (.return (vv lY))))
 
 def irrK (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local lW (.const 0))
@@ -479,7 +488,7 @@ theorem irrTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     SpecR (Inv (σ := σ) C s Γ M DR) (irrTail C) s
       (do instLClear; let r ← instantiateListGo vs n2 k fuel e d; instLClear; pure r) (PostE C) := by
   unfold irrTail
-  refine specR_memoClearI hok .instL instLClear instLClear_run (by decide) ?_
+  refine specR_icClearI hok (by decide) ?_
   refine specR_callNIM lY fIlg ilpParams _ (ilgBody C)
     [cellA C o, BitVec.ofNat 64 n2, BitVec.ofNat 64 k, BitVec.ofNat 64 fuel, Enc.idxW e, BitVec.ofNat 64 d]
     (by decide) rfl (by decide) hc.ilg
@@ -492,7 +501,7 @@ theorem irrTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
       exact ilg_spec ra C hok hc vs o n2 hblk hsz hn2 fuel hf k e d _ hk hd _ (pre_of_lookups hu _ _ rfl hl))
     (fun r w s' st hp => ?_)
   obtain ⟨rfl, _⟩ := hp
-  refine specR_memoClearI hok .instL instLClear instLClear_run (by decide) ?_
+  refine specR_icClearI hok (by decide) ?_
   exact specR_returnI (vv lY) (Enc.idxW r) (by simp +decide [Env.get_kill_of_not_mem])
     (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

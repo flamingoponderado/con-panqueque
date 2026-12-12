@@ -63,7 +63,7 @@ theorem specR_resetI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D 
       by rw [hgl _ (by decide)]; exact hsr.gdir, by rw [hgl _ (by decide)]; exact hsr.gfln,
       by rw [hgl _ (by decide)]; exact hsr.gfll, by rw [hgl _ (by decide)]; exact hsr.gfls,
       by rw [hgl _ (by decide)]; exact hsr.gfle, by rw [hgl _ (by decide)]; exact hsr.gkb, hsr.code,
-      hsr.kbuf, fun k => memoAt_of_eq (hsr.memo k) rfl rfl,
+      hsr.kbuf, fun k => memoAtE_of_eq (hsr.memo k) rfl rfl,
       fun k => memoAtN_frame (hsr.memoN k) (fun _ _ => rfl) (fun _ _ => rfl) rfl,
       fun k => cacheAt_frame (hsr.cache k) (fun _ _ => rfl) (fun _ _ => rfl) rfl,
       modeAt_frame hsr.mode (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) rfl (hgl _ (by decide)),

@@ -185,7 +185,7 @@ theorem probedIL_spec {C : Ctx} (hok : CtxOK C) (hc : CodesIL C) {s : AState} {�
           | some r => pure r
           | none => m) (PostE C) := by
   unfold probed memoGetP
-  refine specR_memoGetI hok .inst1L inst1LGet inst1LGet_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd
+  refine specR_memoGetI hok .inst1L (by decide) inst1LGet inst1LGet_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd
     (by decide) (by simp [hh]) (by simp [hdd]) hkb (fun r => ?_)
   cases r with
   | some w =>
@@ -242,7 +242,7 @@ theorem appArmIL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     (by simp +decide [sev, Env.get_cons]) (fun r s3 => ?_)
   have ha6 := armEnv_cons ha5 lW (Enc.idxW r) (by decide)
   unfold memoSetP
-  refine specR_memoSetI hok .inst1L inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
+  refine specR_memoSetI hok .inst1L (by decide) inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
     (by decide) (by simp only [sev, sev_vv]; exact ha6.ghh) (by simp only [sev, sev_vv]; exact ha6.gdd) (by simp +decide [sev, Env.get_cons]) ha6.gkb (fun w => ?_)
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -279,7 +279,7 @@ theorem lamArmIL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     (by simp +decide [sev, Env.get_cons]) (fun r s3 => ?_)
   have ha6 := armEnv_cons ha5 lW (Enc.idxW r) (by decide)
   unfold memoSetP
-  refine specR_memoSetI hok .inst1L inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
+  refine specR_memoSetI hok .inst1L (by decide) inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
     (by decide) (by simp only [sev, sev_vv]; exact ha6.ghh) (by simp only [sev, sev_vv]; exact ha6.gdd)
     (by simp +decide [sev, Env.get_cons]) ha6.gkb (fun w => ?_)
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -312,7 +312,7 @@ theorem forallEArmIL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) 
     (by simp +decide [sev, Env.get_cons]) (fun r s3 => ?_)
   have ha6 := armEnv_cons ha5 lW (Enc.idxW r) (by decide)
   unfold memoSetP
-  refine specR_memoSetI hok .inst1L inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
+  refine specR_memoSetI hok .inst1L (by decide) inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
     (by decide) (by simp only [sev, sev_vv]; exact ha6.ghh) (by simp only [sev, sev_vv]; exact ha6.gdd)
     (by simp +decide [sev, Env.get_cons]) ha6.gkb (fun w => ?_)
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -357,7 +357,7 @@ theorem letArmIL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     (fun r s4 => ?_)
   have ha7 := armEnv_cons ha6 lW (Enc.idxW r) (by decide)
   unfold memoSetP
-  refine specR_memoSetI hok .inst1L inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
+  refine specR_memoSetI hok .inst1L (by decide) inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
     (by decide) (by simp only [sev, sev_vv]; exact ha7.ghh) (by simp only [sev, sev_vv]; exact ha7.gdd)
     (by simp +decide [sev, Env.get_cons]) ha7.gkb (fun w => ?_)
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -384,7 +384,7 @@ theorem projRestIL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (h
     (fun r s2 => ?_)
   have ha5 := armEnv_cons ha4 lW (Enc.idxW r) (by decide)
   unfold memoSetP
-  refine specR_memoSetI hok .inst1L inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
+  refine specR_memoSetI hok .inst1L (by decide) inst1LSet inst1LSet_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd
     (by decide) (by simp only [sev, sev_vv]; exact ha5.ghh) (by simp only [sev, sev_vv]; exact ha5.gdd)
     (by simp +decide [sev, Env.get_cons]) ha5.gkb (fun w => ?_)
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -661,7 +661,7 @@ theorem fastIL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   · simp only [fastLocals, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl <;> rfl
   unfold instantiateLiftFast
-  refine specR_memoClearI hok .inst1L inst1LClear inst1LClear_run (by decide) ?_
+  refine specR_memoClearI hok .inst1L (by decide) inst1LClear inst1LClear_run (by decide) ?_
   refine ILP.callE_spec lW fInstL ilParams [vv pVs, vv pVn, vv pFu, vv pH, vv pD] (bodyIL C)
     [cellA C ov, BitVec.ofNat 64 vs.size, BitVec.ofNat 64 fuel, Enc.idxW e, BitVec.ofNat 64 d] (by decide) rfl
     (by decide) hc.il
@@ -669,7 +669,7 @@ theorem fastIL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       by simp +decide [Env.kill, Env.get, ilParams, ctxEnv], by simp +decide [Env.kill, Env.get, ilParams, ctxEnv],
       by simp +decide [Env.kill, Env.get, ilParams, ctxEnv], trivial⟩
     (il_spec ra C hok hc ov vs hvs fuel hf e d _ hd) (fun r s' => ?_)
-  refine specR_memoClearI hok .inst1L inst1LClear inst1LClear_run (by decide) ?_
+  refine specR_memoClearI hok .inst1L (by decide) inst1LClear inst1LClear_run (by decide) ?_
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [Env.kill])
     (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

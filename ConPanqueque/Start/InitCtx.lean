@@ -1,4 +1,5 @@
 import ConPanqueque.Start.InitSR
+import ConPanqueque.Start.ICacheInit
 
 /-! # The bootstrap context and its invariant
 
@@ -174,7 +175,13 @@ theorem sr_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code
   code := hg.code
   kbuf j hj := tI_dom hm _ (by simp only [C0, ctxOf]; addr_tac') (by simp only [C0, ctxOf]; addr_tac')
     (by simp only [C0, ctxOf]; addr_tac')
-  memo k := by cases k <;> exact memoR hm code _ _ _
+  memo k := by
+    cases k
+    case instL =>
+      show ICacheAt _ _ _
+      simp only [C0, ctxOf, rIdx, mIdx, Nat.mod_eq_of_lt (show 1 < 37 by decide)]
+      exact icacheAt_init hm _
+    all_goals exact memoR hm code _ _ _
   memoN k := by cases k <;> exact ⟨memoR hm code _ _ _, fun k v h => by simp [sBoot, AState.init, Memos.empty, memoSelN] at h⟩
   cache k := by cases k <;> first | trivial | exact memoR hm code _ _ _
   mode := ⟨by rw [show (tI t).globals = t.globals from rfl, hg.eo]; rfl,

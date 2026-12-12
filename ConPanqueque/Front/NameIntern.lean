@@ -144,7 +144,7 @@ theorem nameStr_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) 
   · exact ⟨hsr, by rw [hg]; exact ht.sr.gdir, by rw [hg]; exact ht.sr.gfln, by rw [hg]; exact ht.sr.gfll,
       by rw [hg]; exact ht.sr.gfls, by rw [hg]; exact ht.sr.gfle, by rw [hg]; exact ht.sr.gkb,
       by rw [hc]; exact ht.sr.code, fun j hj => by rw [hd]; exact ht.sr.kbuf j hj,
-      fun mk => memoAt_frame (ht.sr.memo mk)
+      fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.heapMemo (.e mk) (o + j) (by omega)
           (by rw [cellA_off] at e; unfold cellA at e; rw [← e]; exact hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj e => hok.mdescHeap (.e mk) (o + j) k (by omega) hk
@@ -255,7 +255,7 @@ theorem nameNum_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) 
   · exact ⟨hsr, by rw [hg]; exact ht.sr.gdir, by rw [hg]; exact ht.sr.gfln, by rw [hg]; exact ht.sr.gfll,
       by rw [hg]; exact ht.sr.gfls, by rw [hg]; exact ht.sr.gfle, by rw [hg]; exact ht.sr.gkb,
       by rw [hc]; exact ht.sr.code, fun j hj => by rw [hd]; exact ht.sr.kbuf j hj,
-      fun mk => memoAt_frame (ht.sr.memo mk)
+      fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.heapMemo (.e mk) (o + j) (by omega)
           (by rw [cellA_off] at e; unfold cellA at e; rw [← e]; exact hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj e => hok.mdescHeap (.e mk) (o + j) k (by omega) hk

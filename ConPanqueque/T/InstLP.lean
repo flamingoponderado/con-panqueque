@@ -251,7 +251,7 @@ theorem probedL_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem}
     SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (probedL (C.mG (.e .instLP)) miss) s
       (do match ← instLPGet (h, 0) with | some r => pure r | none => m) (PostILP (ctxH C H)) := by
   unfold probedL
-  refine specR_memoGetI (C := ctxH C H) (ctxOK_H hok H) .instLP instLPGet instLPGet_run hcG hcP lX (vv pH)
+  refine specR_memoGetI (C := ctxH C H) (ctxOK_H hok H) .instLP (by decide) instLPGet instLPGet_run hcG hcP lX (vv pH)
     (.const 0) h 0 (by decide) (by decide) (by simp [hh]) rfl hkb (fun r => ?_)
   cases r with
   | some w =>
@@ -271,7 +271,7 @@ theorem setRetL_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem}
     SpecR (Inv (σ := σ) (ctxH C H1) s Γ M DI) (setRetL (C.mG (.e .instLP))) s (do instLPSet (h, 0) r; pure r)
       (PostILP (ctxH C H)) := by
   unfold setRetL
-  refine specR_memoSetI (C := ctxH C H1) (ctxOK_H hok H1) .instLP instLPSet instLPSet_run hcS hcI lX (vv pH)
+  refine specR_memoSetI (C := ctxH C H1) (ctxOK_H hok H1) .instLP (by decide) instLPSet instLPSet_run hcS hcI lX (vv pH)
     (.const 0) (vv lW) h 0 r (by decide) (by decide) (by simp [hh]) rfl (by simp [hw]) hkb (fun w => ?_)
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [hw])
     (fun t ht => ⟨H1, hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)

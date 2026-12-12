@@ -16,10 +16,15 @@ namespace ConPanqueque.T.Decl
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.Big ConPanqueque.T.WC
 open ConPanqueque.V.Enc
 
+/-- Clear region `r`'s table: the `instL` cache by its generation bump, every other table by `clearCode`. -/
+def clearR (C : Ctx) : Region → ProgHOL 64 → ProgHOL 64
+  | .e .instL, rest => .seq (icClearC (C.mg (.e .instL))) rest
+  | r, rest => clearCode (C.mg r) rest
+
 /-- Clear the tables of regions `rs` in turn. -/
 def flushCode (C : Ctx) : List Region → ProgHOL 64 → ProgHOL 64
   | [], rest => rest
-  | r :: rs, rest => clearCode (C.mg r) (flushCode C rs rest)
+  | r :: rs, rest => clearR C r (flushCode C rs rest)
 
 /-- The regions the port mirrors a table in (the side's mode memos, the eager ones, the fixed caches). -/
 def cacheRegions : List Region :=
@@ -35,7 +40,7 @@ variable {σ : Type}
 
 /-- Region `r` holds the empty table. -/
 def EmptyAt (t : PState σ) (C : Ctx) : Region → Prop
-  | .e k => MemoAt t (C.mG (.e k)) (C.mg (.e k)) ∅
+  | .e k => MemoAtE k t (C.mG (.e k)) (C.mg (.e k)) ∅
   | .n k => MemoAtN t (C.mG (.n k)) (C.mg (.n k)) ∅
   | .c k => CacheAt t C Caches.empty k
   | .m b k => CacheAtM t C b ModeMemos.empty k
@@ -43,7 +48,7 @@ def EmptyAt (t : PState σ) (C : Ctx) : Region → Prop
 
 /-- Region `r` holds some table of its kind (what `clearCode` needs). -/
 def SomeAt (t : PState σ) (C : Ctx) : Region → Prop
-  | .e k => ∃ m, MemoAt t (C.mG (.e k)) (C.mg (.e k)) m
+  | .e k => ∃ m, MemoAtE k t (C.mG (.e k)) (C.mg (.e k)) m
   | .n k => ∃ m, MemoAtN t (C.mG (.n k)) (C.mg (.n k)) m
   | .c k => ∃ cs, CacheAt t C cs k
   | .m b k => ∃ mm, CacheAtM t C b mm k
@@ -54,7 +59,7 @@ theorem someAt_frame {C : Ctx} {t u : PState σ} {r : Region} (h : SomeAt t C r)
     (hdsc : ∀ j, j < 8 → u.memory (C.mG r + BitVec.ofNat 64 (8 * j)) = t.memory (C.mG r + BitVec.ofNat 64 (8 * j)))
     (hd : u.memaddrs = t.memaddrs) : SomeAt u C r := by
   cases r with
-  | e k => obtain ⟨m, hm'⟩ := h; exact ⟨m, memoAtG_frame hm' hm hdsc hd⟩
+  | e k => obtain ⟨m, hm'⟩ := h; exact ⟨m, memoAtE_frame hm' hm hdsc hd⟩
   | n k => obtain ⟨m, hm'⟩ := h; exact ⟨m, memoAtN_frame hm' hm hdsc hd⟩
   | c k => obtain ⟨cs, hc⟩ := h; exact ⟨cs, cacheAt_frame hc hm hdsc hd⟩
   | m b k =>
@@ -69,7 +74,7 @@ theorem emptyAt_frame {C : Ctx} {t u : PState σ} {r : Region} (h : EmptyAt t C 
     (hdsc : ∀ j, j < 8 → u.memory (C.mG r + BitVec.ofNat 64 (8 * j)) = t.memory (C.mG r + BitVec.ofNat 64 (8 * j)))
     (hd : u.memaddrs = t.memaddrs) : EmptyAt u C r := by
   cases r with
-  | e k => exact memoAtG_frame h hm hdsc hd
+  | e k => exact memoAtE_frame h hm hdsc hd
   | n k => exact memoAtN_frame h hm hdsc hd
   | c k => exact cacheAt_frame h hm hdsc hd
   | m b k => cases k <;> first | trivial | exact memoAtG_frame h hm hdsc hd
@@ -80,8 +85,8 @@ theorem emptyAt_frame {C : Ctx} {t u : PState σ} {r : Region} (h : EmptyAt t C 
 theorem clear_one {C : Ctx} (hok : CtxOK C) (t : PState σ) (r : Region) (hcl : r ∈ cacheRegions ++ memoRegions)
     (hr : SomeAt t C r) (rest : ProgHOL 64)
     (w0 : BitVec 64) (hw0 : t.locals.lookup lJ0 = some (.val (.word w0))) :
-    Stop (evaluateHOLFiniteState t (clearCode (C.mg r) rest)).1 ∨
-    ∃ t4 : PState σ, evaluateHOLFiniteState t (clearCode (C.mg r) rest) = evaluateHOLFiniteState t4 rest ∧
+    Stop (evaluateHOLFiniteState t (clearR C r rest)).1 ∨
+    ∃ t4 : PState σ, evaluateHOLFiniteState t (clearR C r rest) = evaluateHOLFiniteState t4 rest ∧
       EmptyAt t4 C r ∧ (∀ c, ¬ inR (C.mg r) c → t4.memory c = t.memory c) ∧
       t4.memaddrs = t.memaddrs ∧ t4.globals = t.globals ∧ t4.code = t.code ∧
       (∀ y, y ≠ lJ0 → t4.locals.lookup y = t.locals.lookup y) ∧ ∃ w, t4.locals.lookup lJ0 = some (.val (.word w)) := by
@@ -89,9 +94,19 @@ theorem clear_one {C : Ctx} (hok : CtxOK C) (t : PState σ) (r : Region) (hcl : 
   cases r with
   | e k =>
     obtain ⟨m, hm⟩ := hr
-    rcases clearCode_core t _ _ m hm rest w0 hw0 hG with hs | ⟨t4, he, hmem, rest'⟩
-    · exact Or.inl hs
-    · exact Or.inr ⟨t4, he, hmem, rest'⟩
+    by_cases hk : k = .instL
+    · subst hk
+      have hc : ICacheAt t (C.mg (.e .instL)) m := hm
+      rcases icClear_eval t _ _ hc with hs | ⟨u, he, hloc, hglob, hcode, hdom, hout, hc'⟩
+      · exact Or.inl (seq_stop t _ rest hs)
+      · refine Or.inr ⟨u, seq_normal rest he, hc', hout, hdom, hglob, hcode, fun y _ => by rw [hloc], w0, ?_⟩
+        rw [hloc]; exact hw0
+    · have hm' : MemoAt t (C.mG (.e k)) (C.mg (.e k)) m := by rw [memoAtE_ne hk] at hm; exact hm
+      have e : clearR C (.e k) rest = clearCode (C.mg (.e k)) rest := by cases k <;> first | rfl | exact absurd rfl hk
+      rw [e]
+      rcases clearCode_core t _ _ m hm' rest w0 hw0 hG with hs | ⟨t4, he, hmem, rest'⟩
+      · exact Or.inl hs
+      · exact Or.inr ⟨t4, he, by show MemoAtE k _ _ _ _; rw [memoAtE_ne hk]; exact hmem, rest'⟩
   | n k =>
     obtain ⟨m, hm⟩ := hr
     rcases clearCode_core t _ _ m hm.1 rest w0 hw0 hG with hs | ⟨t4, he, hmem, rest'⟩
@@ -140,9 +155,9 @@ theorem flush_core {C : Ctx} (hok : CtxOK C) (rest : ProgHOL 64) :
         (fun j hj => hout4 _ (hok.mdescMemo r r' j hj)) hd4
     rcases flush_core hok rest rs (fun r' hr' => hsub r' (by simp [hr'])) hnd' t4 hsome4 w4 hw4 with
       hs | ⟨t', he', hemp', hout', hd', hg', hc', hl', w', hw'⟩
-    · left; show Stop (evaluateHOLFiniteState t (clearCode (C.mg r) (flushCode C rs rest))).1
+    · left; show Stop (evaluateHOLFiniteState t (clearR C r (flushCode C rs rest))).1
       rw [he4]; exact hs
-    refine Or.inr ⟨t', by show evaluateHOLFiniteState t (clearCode (C.mg r) (flushCode C rs rest)) = _; rw [he4, he'],
+    refine Or.inr ⟨t', by show evaluateHOLFiniteState t (clearR C r (flushCode C rs rest)) = _; rw [he4, he'],
       fun r' hr' => ?_, fun c hc => ?_, hd'.trans hd4, hg'.trans hg4, hc'.trans hc4,
       fun y hy => (hl' y hy).trans (hl4 y hy), w', hw'⟩
     · rcases List.mem_cons.mp hr' with e | hr'
@@ -235,8 +250,8 @@ theorem sr_flushed {C : Ctx} (hok : CtxOK C) (hpl : C.saved = none) (mem : Bool)
     hsr.twf, hsr.envd, hsr.floor, cachesOK_empty _ rfl⟩
   · -- the memos
     cases mem
-    · exact memoAt_frame (hsr.memo k) (fr (.e k) (by cases k <;> decide)) (frd (.e k)) hd
-    · show MemoAt u' _ _ (memoSel k Memos.empty)
+    · exact memoAtE_frame (hsr.memo k) (fr (.e k) (by cases k <;> decide)) (frd (.e k)) hd
+    · show MemoAtE k u' _ _ (memoSel k Memos.empty)
       rw [memoSel_empty]
       exact hemp (.e k) (by cases k <;> decide)
   · cases mem

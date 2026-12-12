@@ -41,7 +41,7 @@ theorem sort_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
   · exact ⟨hsr, by rw [hg]; exact ht.sr.gdir, by rw [hg]; exact ht.sr.gfln, by rw [hg]; exact ht.sr.gfll,
       by rw [hg]; exact ht.sr.gfls, by rw [hg]; exact ht.sr.gfle, by rw [hg]; exact ht.sr.gkb,
       by rw [hc]; exact ht.sr.code, fun j hj => by rw [hd]; exact ht.sr.kbuf j hj,
-      fun mk => memoAt_frame (ht.sr.memo mk)
+      fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun e => hok.kbMemo (.e mk) 0 (by decide) (by rw [KB0, ← e]; exact hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (by rw [← KB0]; exact hok.kbMdesc (.e mk) k 0 hk (by decide))) hd,
       fun mk => memoAtN_frame (ht.sr.memoN mk)
@@ -89,7 +89,7 @@ theorem const_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (h
   · exact ⟨hsr, by rw [hg]; exact ht.sr.gdir, by rw [hg]; exact ht.sr.gfln, by rw [hg]; exact ht.sr.gfll,
       by rw [hg]; exact ht.sr.gfls, by rw [hg]; exact ht.sr.gfle, by rw [hg]; exact ht.sr.gkb,
       by rw [hc]; exact ht.sr.code, fun j hj => by rw [hd]; exact ht.sr.kbuf j hj,
-      fun mk => memoAt_frame (ht.sr.memo mk)
+      fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj => hok.kbMdesc (.e mk) k j hk (by omega))) hd,
       fun mk => memoAtN_frame (ht.sr.memoN mk)
@@ -168,7 +168,7 @@ theorem fvar_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
   · exact ⟨hsr, by rw [hg]; exact ht.sr.gdir, by rw [hg]; exact ht.sr.gfln, by rw [hg]; exact ht.sr.gfll,
       by rw [hg]; exact ht.sr.gfls, by rw [hg]; exact ht.sr.gfle, by rw [hg]; exact ht.sr.gkb,
       by rw [hc]; exact ht.sr.code, fun j hj => by rw [hd]; exact ht.sr.kbuf j hj,
-      fun mk => memoAt_frame (ht.sr.memo mk)
+      fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj => hok.kbMdesc (.e mk) k j hk (by omega))) hd,
       fun mk => memoAtN_frame (ht.sr.memoN mk)

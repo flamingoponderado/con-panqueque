@@ -299,7 +299,7 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
   · exact ⟨hsr, by rw [hg]; exact ht.sr.gdir, by rw [hg]; exact ht.sr.gfln, by rw [hg]; exact ht.sr.gfll,
       by rw [hg]; exact ht.sr.gfls, by rw [hg]; exact ht.sr.gfle, by rw [hg]; exact ht.sr.gkb,
       by rw [hc]; exact ht.sr.code, fun j hj => by rw [hd]; exact ht.sr.kbuf j hj,
-      fun mk => memoAt_frame (ht.sr.memo mk) (fun c hc => hm c (hok.memoOut (.e mk) c hc))
+      fun mk => memoAtE_frame (ht.sr.memo mk) (fun c hc => hm c (hok.memoOut (.e mk) c hc))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk)) hd,
       fun mk => memoAtN_frame (ht.sr.memoN mk) (fun c hc => hm c (hok.memoOut (.n mk) c hc))
         (fun k hk => hm _ (hok.mdescOut (.n mk) k hk)) hd,

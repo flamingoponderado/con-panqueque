@@ -1,0 +1,66 @@
+import ConPanqueque.Start.InitMem
+import ConPanqueque.T.ICache
+open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact
+open ConRon.Arena ConPanqueque.V ConPanqueque.T ConPanqueque.Code
+
+/-!
+# The `instantiateList` cache at boot
+
+Memo region `instL` (index 1) reads zero in its rows and derived words: the boot image writes nothing there
+(`clear_icache`), so every cell's tag and the generation word are `0` — the empty cache.
+-/
+
+namespace ConPanqueque.Start
+
+variable {σ : Type}
+set_option maxRecDepth 100000
+
+/-- The `instL` memo band's rows and derived words are not written by the boot image. -/
+theorem clear_icache : ∀ p ∈ initL,
+    ¬ (base + M0 + 1 * TW + 24 + 8 * gN ≤ p.1.toNat ∧ p.1.toNat < base + M0 + 1 * TW + 24 + 8 * gN + 32 * gCap) := by
+  decide +kernel
+
+theorem icacheAt_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 : Nat) :
+    ICacheAt (tI t) (geoAt (M0 + 1 * TW) b0) (∅ : Std.HashMap (EIdx × Nat) EIdx) := by
+  have hg : ICGeo (geoAt (M0 + 1 * TW) b0) := by
+    unfold ICGeo icN; refine ⟨by addr_tac, by addr_tac, by addr_tac, by addr_tac⟩
+  have tR : (geoAt (M0 + 1 * TW) b0).R.toNat = base + M0 + 1 * TW + 24 + 8 * gN := by addr_tac
+  have tD : (geoAt (M0 + 1 * TW) b0).D.toNat = base + M0 + 1 * TW + 24 + 8 * gN + 16 * gCap := by addr_tac
+  have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + M0 + 1 * TW + 24 + 8 * gN ≤ a.toNat →
+      a.toNat < base + M0 + 1 * TW + 24 + 8 * gN + 32 * gCap → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
+    fun a h0 h1 h2 => tI_out hm a h0
+      (by simp only [base, M0, TW, T0, gN, gB, gCap] at h1 ⊢; omega)
+      (by simp only [base, M0, TW, T0, gN, gB, gCap, SZ, H0, A0, E0, ENw, TWA, HNw] at h2 ⊢; omega)
+      (fun p hp e => clear_icache p hp ⟨by rw [e]; exact h1, by rw [e]; exact h2⟩)
+  have cN : gCap = 2 ^ 26 := rfl
+  have aR : (base + M0 + 1 * TW + 24 + 8 * gN) % 8 = 0 := by decide
+  obtain ⟨X, tR', tD', aX, zX⟩ : ∃ X, (geoAt (M0 + 1 * TW) b0).R.toNat = X ∧
+      (geoAt (M0 + 1 * TW) b0).D.toNat = X + 16 * gCap ∧ X % 8 = 0 ∧
+      ∀ a : BitVec 64, a.toNat % 8 = 0 → X ≤ a.toNat → a.toNat < X + 32 * gCap →
+        (tI t).memaddrs a ∧ (tI t).memory a = .word 0 := ⟨_, tR, tD, aR, z⟩
+  clear z tR tD aR
+  have hK : ∀ j, j < icN → (tI t).memaddrs (icKey (geoAt (M0 + 1 * TW) b0) j) ∧
+      (tI t).memory (icKey (geoAt (M0 + 1 * TW) b0) j) = .word 0 := fun j hj => by
+    have e := icKey_tn hg hj; unfold icN at hj
+    exact zX _ (by rw [e, tR']; omega) (by rw [e, tR']; omega) (by rw [e, tR', cN]; omega)
+  have hK8 : ∀ j, j < icN → (tI t).memaddrs (icKey (geoAt (M0 + 1 * TW) b0) j + 8) ∧
+      (tI t).memory (icKey (geoAt (M0 + 1 * TW) b0) j + 8) = .word 0 := fun j hj => by
+    have e := icKey8_tn hg hj; unfold icN at hj
+    exact zX _ (by rw [e, tR']; omega) (by rw [e, tR']; omega) (by rw [e, tR', cN]; omega)
+  have hV : ∀ j, j < icN → (tI t).memaddrs (icVal (geoAt (M0 + 1 * TW) b0) j) ∧
+      (tI t).memory (icVal (geoAt (M0 + 1 * TW) b0) j) = .word 0 := fun j hj => by
+    have e := icVal_tn hg hj; unfold icN at hj
+    exact zX _ (by rw [e, tD']; omega) (by rw [e, tD']; omega) (by rw [e, tD', cN]; omega)
+  have hV8 : ∀ j, j < icN → (tI t).memaddrs (icVal (geoAt (M0 + 1 * TW) b0) j + 8) ∧
+      (tI t).memory (icVal (geoAt (M0 + 1 * TW) b0) j + 8) = .word 0 := fun j hj => by
+    have e := icVal8_tn hg hj; unfold icN at hj
+    exact zX _ (by rw [e, tD']; omega) (by rw [e, tD']; omega) (by rw [e, tD', cN]; omega)
+  have hGn : (tI t).memaddrs (icGen (geoAt (M0 + 1 * TW) b0)) ∧
+      (tI t).memory (icGen (geoAt (M0 + 1 * TW) b0)) = .word 0 := by
+    have e := icGen_tn hg; unfold icN at e
+    exact zX _ (by rw [e, tD']; omega) (by rw [e, tD']; omega) (by rw [e, tD', cN]; omega)
+  refine ⟨hg, fun j hj => ⟨(hK j hj).1, (hK8 j hj).1, (hV j hj).1, (hV8 j hj).1⟩, hGn.1, 0, by decide,
+    by rw [hGn.2]; rfl, fun j hj => ⟨0, 0, 0, 0, ⟨(hK j hj).2, (hK8 j hj).2, (hV j hj).2, (hV8 j hj).2⟩,
+      by decide, fun h => absurd h (by decide)⟩, fun k r hk => by simp at hk⟩
+
+end ConPanqueque.Start

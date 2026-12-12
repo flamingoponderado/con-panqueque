@@ -1,6 +1,7 @@
 import ConPanqueque.T.Call
 import ConPanqueque.V.View
 import ConPanqueque.T.MemoRep
+import ConPanqueque.T.ICache
 import ConRon.Arena.Env
 import ConRon.Arena.Pins
 import ConRon.Arena.WF
@@ -24,6 +25,44 @@ namespace ConPanqueque.T
 /-- The memos of type `Std.HashMap (EIdx × Nat) EIdx`. -/
 inductive MemoK | inst1 | instL | lift | abs1 | inst1L | instLP
   deriving DecidableEq
+
+section
+variable {σ : Type}
+
+/-! ## A memo region's representation, by kind -/
+
+/-- Memo region `k`'s representation: `instL` is the cache, every other memo a table (`MemoAt`). -/
+def MemoAtE : MemoK → PanSemStateFiniteExact 64 σ → BitVec 64 → VGeo → Std.HashMap (EIdx × Nat) EIdx → Prop
+  | .instL, t, _, g, m => ICacheAt t g m
+  | .inst1, t, G, g, m => MemoAt t G g m
+  | .lift, t, G, g, m => MemoAt t G g m
+  | .abs1, t, G, g, m => MemoAt t G g m
+  | .inst1L, t, G, g, m => MemoAt t G g m
+  | .instLP, t, G, g, m => MemoAt t G g m
+
+theorem memoAtE_ne {k : MemoK} (hk : k ≠ .instL) {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
+    {m : Std.HashMap (EIdx × Nat) EIdx} : MemoAtE k t G g m = MemoAt t G g m := by
+  cases k <;> first | rfl | exact absurd rfl hk
+
+theorem memoAtE_instL {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
+    {m : Std.HashMap (EIdx × Nat) EIdx} : MemoAtE .instL t G g m = ICacheAt t g m := rfl
+
+theorem memoAtE_frame {k : MemoK} {t u : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
+    {m : Std.HashMap (EIdx × Nat) EIdx}
+    (h : MemoAtE k t G g m) (hm : ∀ c, inR g c → u.memory c = t.memory c)
+    (hdsc : ∀ k, k < 8 → u.memory (G + BitVec.ofNat 64 (8 * k)) = t.memory (G + BitVec.ofNat 64 (8 * k)))
+    (hd : u.memaddrs = t.memaddrs) : MemoAtE k u G g m := by
+  cases k
+  · exact memoAt_frame h hm hdsc hd
+  · exact icacheAt_frame h hm hd
+  all_goals exact memoAt_frame h hm hdsc hd
+
+theorem memoAtE_of_eq {k : MemoK} {t u : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
+    {m : Std.HashMap (EIdx × Nat) EIdx}
+    (h : MemoAtE k t G g m) (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) : MemoAtE k u G g m :=
+  memoAtE_frame h (fun _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd
+
+end
 
 def memoSel : MemoK → Memos → Std.HashMap (EIdx × Nat) EIdx
   | .inst1, m => m.inst1C | .instL, m => m.instLC | .lift, m => m.liftC
@@ -518,7 +557,7 @@ structure SR (C : Ctx) (s : AState) (t : PState σ) : Prop where
   /-- The key buffer's words are addressable (keys of up to three words; longer ones later). -/
   kbuf : ∀ j, j < 3 → t.memaddrs (C.KB + BitVec.ofNat 64 (8 * j))
   /-- The memos. -/
-  memo : ∀ k, MemoAt t (C.mG (.e k)) (C.mg (.e k)) (memoSel k s.memos)
+  memo : ∀ k, MemoAtE k t (C.mG (.e k)) (C.mg (.e k)) (memoSel k s.memos)
   /-- The `EIdx → Nat` memos. -/
   memoN : ∀ k, MemoAtN t (C.mG (.n k)) (C.mg (.n k)) (memoSelN k s.memos)
   /-- The mirrored caches. -/
@@ -546,7 +585,7 @@ theorem sr_of_eq {C : Ctx} {s : AState} {t u : PState σ} (h : SR C s t) (hm : u
       (fun _ _ _ _ => ⟨fun _ _ => by rw [hm], fun _ _ => by rw [hm]⟩),
     by rw [hg]; exact h.gdir, by rw [hg]; exact h.gfln, by rw [hg]; exact h.gfll, by rw [hg]; exact h.gfls,
     by rw [hg]; exact h.gfle, by rw [hg]; exact h.gkb, by rw [hc]; exact h.code,
-    fun j hj => by rw [hd]; exact h.kbuf j hj, fun k => memoAt_of_eq (h.memo k) hm hd,
+    fun j hj => by rw [hd]; exact h.kbuf j hj, fun k => memoAtE_of_eq (h.memo k) hm hd,
     fun k => memoAtN_frame (h.memoN k) (fun _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd,
     fun k => cacheAt_frame (h.cache k) (fun _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd,
     modeAt_frame h.mode (fun _ _ _ _ => by rw [hm]) (fun _ _ _ _ => by rw [hm]) hd (by rw [hg]),

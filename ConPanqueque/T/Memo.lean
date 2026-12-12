@@ -488,7 +488,7 @@ theorem sev_lenE (Γ : Env) (ed : ExpHOL 64) (d : Nat) (hd : d < 2 ^ 63) (he : s
 theorem inst1Get_run (k : EIdx × Nat) (s : AState) : inst1Get k s = .ok ((memoSel .inst1 s.memos)[k]?, s) := rfl
 
 /-- A twin memo read of memo `mk`, in a caller. -/
-theorem specR_memoGetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (getOp : EIdx × Nat → AM (Option EIdx))
+theorem specR_memoGetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne : mk ≠ .instL) (getOp : EIdx × Nat → AM (Option EIdx))
     (hget : ∀ key s, getOp key s = .ok ((memoSel mk s.memos)[key]?, s))
     (hcodeG : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
     (hcodeP : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
@@ -519,7 +519,7 @@ theorem specR_memoGetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (getOp
       have e1 : (encMemo (h, d))[1]'hj = BitVec.ofNat 64 d := by
         simp only [encMemo, limbs_small d (by omega), h0, ite_false]; rfl
       rw [e1]; exact hM _ _ (by simp)
-  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) s u (hsr.memo mk) hW
+  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) s u (by have hx := hsr.memo mk; rw [memoAtE_ne hne] at hx; exact hx) hW
     (by simp only [encMemo, List.length_cons, limbs_small d (by omega)]; split <;> simp)
     hsr.gkb h1 h2 (by rw [hsr.code]; exact hcodeP)
   refine specR_congr (hget (h, d) s) (specR_mono G (fun v hv => hv) (fun a w s' st hp => ?_))
@@ -532,7 +532,7 @@ theorem inst1Set_run (k : EIdx × Nat) (r : EIdx) (s : AState) :
     inst1Set k r s = .ok ((), { s with memos := memoUpd .inst1 s.memos ((memoSel .inst1 s.memos).insert k r) }) := rfl
 
 /-- A twin memo insert into memo `mk`, in a caller. -/
-theorem specR_memoSetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (setOp : EIdx × Nat → EIdx → AM Unit)
+theorem specR_memoSetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne : mk ≠ .instL) (setOp : EIdx × Nat → EIdx → AM Unit)
     (hset : ∀ key r s, setOp key r s =
       .ok ((), { s with memos := memoUpd mk s.memos ((memoSel mk s.memos).insert key r) }))
     (hcodeS : C.code.lookup fMemoSet = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoSetBody, .one))
@@ -571,7 +571,7 @@ theorem specR_memoSetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (setOp
   have hl2 : (encMemo (h, d)).length ≤ 2 := by
     simp only [encMemo, List.length_cons, limbs_small d (by omega)]; split <;> simp
   have hlen : (encMemo (h, d)).length < 2 ^ 61 := by omega
-  have S := memoSet_spec (σ := σ) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) r s u (hsr.memo mk) hW hlen
+  have S := memoSet_spec (σ := σ) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) r s u (by have hx := hsr.memo mk; rw [memoAtE_ne hne] at hx; exact hx) hW hlen
     (fun j hj => hok.kbMemo (.e mk) j (by omega)) (fun j hj => hok.mdescMemo (.e mk) (.e mk) j hj) hsr.gkb h1 h2 h3
     (by rw [hsr.code]; exact hcodeI)
   intro t ht
@@ -600,9 +600,9 @@ theorem specR_memoSetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (setOp
     exact memoAtN_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) (.e mk) c (by simp) hc))
       (fun kk hkk => hfr _ (hok.mdescMemo (.e mk) (.n nk) kk hkk)) hd'
   by_cases e : mk' = mk
-  · subst e; show MemoAt _ _ _ (memoSel mk' (memoUpd mk' s.memos _)); rw [memoSel_upd_same]; exact hmem
-  · show MemoAt _ _ _ (memoSel mk' (memoUpd mk s.memos _)); rw [memoSel_upd_ne mk mk' e]
-    exact memoAt_frame (hsr.memo mk') (fun c hc => hfr c (hok.memoDis (.e mk') (.e mk) c (fun x => e (by cases x; rfl)) hc))
+  · subst e; show MemoAtE mk' _ _ _ (memoSel mk' (memoUpd mk' s.memos _)); rw [memoSel_upd_same, memoAtE_ne hne]; exact hmem
+  · show MemoAtE mk' _ _ _ (memoSel mk' (memoUpd mk s.memos _)); rw [memoSel_upd_ne mk mk' e]
+    exact memoAtE_frame (hsr.memo mk') (fun c hc => hfr c (hok.memoDis (.e mk') (.e mk) c (fun x => e (by cases x; rfl)) hc))
       (fun kk hkk => hfr _ (hok.mdescMemo (.e mk) (.e mk') kk hkk)) hd'
 
 end ConPanqueque.T

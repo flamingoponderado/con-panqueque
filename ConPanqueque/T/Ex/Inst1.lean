@@ -182,7 +182,7 @@ theorem appArm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     SpecR (Inv (σ := σ) C s Γ M DI) (appArm (C.mG (.e .inst1))) s (instantiate1ArmApp v n h d) (PostE C) := by
   refine specR_congr (by rw [instantiate1ArmApp]) ?_
   unfold appArm probed memoGetP
-  refine specR_memoGetI hok .inst1 inst1Get inst1Get_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide) (by simp [hh])
+  refine specR_memoGetI hok .inst1 (by decide) inst1Get inst1Get_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide) (by simp [hh])
     (by simp [hdd]) hkb (fun r => ?_)
   cases r with
   | some w =>
@@ -205,7 +205,7 @@ theorem appArm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     refine specR_internAppI ra hok hc.internApp lW (vv lY) (vv lZ) f' a' (by decide) (by simp +decide)
       (by simp +decide) (fun r s3 => ?_)
     unfold memoSetP
-    refine specR_memoSetI hok .inst1 inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
+    refine specR_memoSetI hok .inst1 (by decide) inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
       (by simp +decide [hh]) (by simp +decide [hdd]) (by simp +decide) (by simp +decide [hkb]) (fun w => ?_)
     exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -228,7 +228,7 @@ theorem bindArm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     SpecR (Inv (σ := σ) C s Γ M DI) (bindArm (C.mG (.e .inst1))) s (instantiate1ArmBind v n h d) (PostE C) := by
   refine specR_congr (by rw [instantiate1ArmBind]) ?_
   unfold bindArm probed memoGetP
-  refine specR_memoGetI hok .inst1 inst1Get inst1Get_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide) (by simp [hh])
+  refine specR_memoGetI hok .inst1 (by decide) inst1Get inst1Get_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide) (by simp [hh])
     (by simp [hdd]) hkb (fun r => ?_)
   cases r with
   | some w =>
@@ -272,7 +272,7 @@ theorem bindArm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
       refine specR_internLamI ra hok hc.internLam lW (vv lY) (vv lZ) t' b' (by decide) (by simp +decide)
         (by simp +decide) (fun r s3 => ?_)
       unfold memoSetP
-      refine specR_memoSetI hok .inst1 inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
+      refine specR_memoSetI hok .inst1 (by decide) inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
         (by simp +decide [hh]) (by simp +decide [hdd]) (by simp +decide) (by simp +decide [hkb]) (fun w => ?_)
       exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     | forallE ty bd =>
@@ -304,7 +304,7 @@ theorem bindArm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
       refine specR_internForallEI ra hok hc.internForallE lW (vv lY) (vv lZ) t' b' (by decide) (by simp +decide)
         (by simp +decide) (fun r s3 => ?_)
       unfold memoSetP
-      refine specR_memoSetI hok .inst1 inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
+      refine specR_memoSetI hok .inst1 (by decide) inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
         (by simp +decide [hh]) (by simp +decide [hdd]) (by simp +decide) (by simp +decide [hkb]) (fun w => ?_)
       exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     | _ => simp [ENodeView.tagN] at htg; rcases hb with hb | hb <;> rw [hb] at htg <;> simp at htg
@@ -328,7 +328,7 @@ theorem letArm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     SpecR (Inv (σ := σ) C s Γ M DI) (letArm (C.mG (.e .inst1))) s (instantiate1ArmLet v n h d) (PostE C) := by
   refine specR_congr (by rw [instantiate1ArmLet]) ?_
   unfold letArm probed memoGetP
-  refine specR_memoGetI hok .inst1 inst1Get inst1Get_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide) (by simp [hh])
+  refine specR_memoGetI hok .inst1 (by decide) inst1Get inst1Get_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide) (by simp [hh])
     (by simp [hdd]) hkb (fun r => ?_)
   cases r with
   | some w =>
@@ -364,7 +364,7 @@ theorem letArm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       refine specR_internLetI ra hok hc.internLet lW (vv lY) (vv lZ) (vv lB) t' w' b' (by decide) (by simp +decide)
         (by simp +decide) (by simp +decide) (fun r s4 => ?_)
       unfold memoSetP
-      refine specR_memoSetI hok .inst1 inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
+      refine specR_memoSetI hok .inst1 (by decide) inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
         (by simp +decide [hh]) (by simp +decide [hdd]) (by simp +decide) (by simp +decide [hkb]) (fun w => ?_)
       exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
     | _ => simp [ENodeView.tagN, h7] at htg
@@ -506,7 +506,7 @@ theorem projRest_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
   refine specR_internProjI ra hok hc.internProj lW (vv lA1) (vv lY) (vv lB) c i u hi63 (by decide)
     (by simp +decide [ha1]) (by simp +decide) (by simp +decide [hb]) (fun r s2 => ?_)
   unfold memoSetP
-  refine specR_memoSetI hok .inst1 inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
+  refine specR_memoSetI hok .inst1 (by decide) inst1Set inst1Set_run hc.memoSet hc.memoIns lX (vv pH) (vv pD) (vv lW) h d r hd (by decide)
     (by simp +decide [hh]) (by simp +decide [hdd]) (by simp +decide) (by simp +decide [hkb]) (fun w => ?_)
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -519,7 +519,7 @@ theorem projArm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     SpecR (Inv (σ := σ) C s Γ M DI) (projArm (C.mG (.e .inst1))) s (instantiate1ArmProj v n h d) (PostE C) := by
   refine specR_congr (by rw [instantiate1ArmProj]) ?_
   unfold projArm probed memoGetP
-  refine specR_memoGetI hok .inst1 inst1Get inst1Get_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide) (by simp [hh])
+  refine specR_memoGetI hok .inst1 (by decide) inst1Get inst1Get_run hc.memoGet hc.memoProbe lX (vv pH) (vv pD) h d hd (by decide) (by simp [hh])
     (by simp [hdd]) hkb (fun r => ?_)
   cases r with
   | some w =>
