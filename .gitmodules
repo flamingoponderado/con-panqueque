@@ -7,4 +7,5 @@
 	url = https://github.com/leanprover/con-leche.git
 [submodule "deps/con-ron"]
 	path = deps/con-ron
-	url = https://github.com/leanprover/con-ron.git
+	url = https://github.com/pirapira/con-ron.git
+	branch = instl-cache
