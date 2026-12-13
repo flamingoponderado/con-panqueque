@@ -27,11 +27,18 @@ stays below `W` (and hangs otherwise, as on a full table).
 
 ## Invariant `KW`
 
-Kept for each app tier next to its `VT`:
+Stated on memory alone, not on the proof-only slot and row lists. So it sits as one extra field next
+to the app tiers in `ERep`, outside `TabAt`'s existentials. With `m` the mask word at `C + 16` and
+`W = W(g, m)`:
 
-* the side array lies in the table's region and is addressable;
-* `KH + 8·hu ≤ W(g, m)`, so the key heap stays below the side array;
-* for each `j ≤ m`, if `slots[j] = v ≠ 0`, the two words at `W + 16j` are `enc rows[v−1]`.
+* the side array `[W, W + 16·(m+1))` lies in the table's region, above `D + 16·cap`, and is
+  addressable;
+* the key-heap top word (`C + 8`) is at most `W`, so the key heap stays below the side array;
+* for each `j ≤ m` whose slot word `v` is non-zero: row `v−1` has length word 2, and its key
+  pointer's two words equal the words at `W + 16j`.
+
+Because `KW` reads only memory, its frame lemma is immediate. A probe hit through `W` is a hit of the
+generic probe, because a live slot's row has exactly the matching key.
 
 Slots holding 0 impose nothing. So a table whose live slots are all zero satisfies `KW`: the boot
 image, and every clear (`clearCode`, scratch clears, flushes, row undo). Those sites need only one
