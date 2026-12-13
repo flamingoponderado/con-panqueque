@@ -31,10 +31,10 @@ theorem tabAt_size {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [Deci
 theorem erep_count {t : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVec 64} {st : EStore}
     (h : ERep t L FL st) : st.nodeCount < 2 ^ 55 := by
   have a0 := tabAt_size h.p0; have a1 := tabAt_size h.p1; have a2 := tabAt_size h.p2; have a3 := tabAt_size h.p3
-  have a4 := tabAt_size h.p4; have a5 := tabAt_size h.p5; have a6 := tabAt_size h.p6; have a7 := tabAt_size h.p7
+  have a4 := tabAt_size h.p4.1; have a5 := tabAt_size h.p5; have a6 := tabAt_size h.p6; have a7 := tabAt_size h.p7
   have a8 := tabAt_size h.p8; have a9 := tabAt_size h.p9
   have b0 := tabAt_size h.s0; have b1 := tabAt_size h.s1; have b2 := tabAt_size h.s2; have b3 := tabAt_size h.s3
-  have b4 := tabAt_size h.s4; have b5 := tabAt_size h.s5; have b6 := tabAt_size h.s6; have b7 := tabAt_size h.s7
+  have b4 := tabAt_size h.s4.1; have b5 := tabAt_size h.s5; have b6 := tabAt_size h.s6; have b7 := tabAt_size h.s7
   have b8 := tabAt_size h.s8; have b9 := tabAt_size h.s9
   simp only [EStore.nodeCount, EStore.persCount, EStore.scrCount, ETables.count]
   omega

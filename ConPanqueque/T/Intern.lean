@@ -582,7 +582,7 @@ structure CtxOK (C : Ctx) : Prop where
 
 def fInternApp := ofString "internApp"
 
-def internAppBody : ProgHOL 64 := prologue bin2Scratch (eBin2With Der.appDataE (eRest 13 2))
+def internAppBody : ProgHOL 64 := prologue bin2Scratch (eBin2With Der.appDataE (eRestApp 13 2))
 
 theorem kb_ne_kb8 (KB : BitVec 64) : KB ≠ KB + 8 := by
   intro h
@@ -616,8 +616,8 @@ theorem internApp_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx
   · exact Or.inl hs
   have hv := hV.resolve_left (fun hs => stop_ne_returned hs _ hr)
   have hrun := internNodeE_app s f a
-      (Nat.le_trans (tabAt_size_le hsr.e.p4) (Nat.le_trans (hok.sepApp.cap 0 (by decide)) (by decide)))
-      (Nat.le_trans (tabAt_size_le hsr.e.s4) (Nat.le_trans (hok.sepApp.cap 1 (by decide)) (by decide)))
+      (Nat.le_trans (tabAt_size_le hsr.e.p4.1) (Nat.le_trans (hok.sepApp.cap 0 (by decide)) (by decide)))
+      (Nat.le_trans (tabAt_size_le hsr.e.s4.1) (Nat.le_trans (hok.sepApp.cap 1 (by decide)) (by decide)))
   right
   refine ⟨_, hr, (s.store.intern (.app f a)).2, { s with store := (s.store.intern (.app f a)).1 }, ?_, rfl, ?_⟩
   · show internNodeE (.app f a) s = _

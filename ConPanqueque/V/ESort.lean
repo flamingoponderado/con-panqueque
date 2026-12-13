@@ -84,12 +84,12 @@ theorem erep_sorts {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVe
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩,
     A 9 0 (by decide) (by decide) (by decide) (by decide) h.p0, A 10 0 (by decide) (by decide) (by decide) (by decide) h.p1,
     hP, A 12 0 (by decide) (by decide) (by decide) (by decide) h.p3,
-    A 13 0 (by decide) (by decide) (by decide) (by decide) h.p4, A 14 0 (by decide) (by decide) (by decide) (by decide) h.p5,
+    tabAtW_of h.p4 (A 13 0 (by decide) (by decide) (by decide) (by decide) h.p4.1) (hag 13 0 (by decide) (by decide) (by decide) (by decide)).2 hd, A 14 0 (by decide) (by decide) (by decide) (by decide) h.p5,
     A 15 0 (by decide) (by decide) (by decide) (by decide) h.p6, A 16 0 (by decide) (by decide) (by decide) (by decide) h.p7,
     A 17 0 (by decide) (by decide) (by decide) (by decide) h.p8, A 18 0 (by decide) (by decide) (by decide) (by decide) h.p9,
     A 9 1 (by decide) (by decide) (by decide) (by decide) h.s0, A 10 1 (by decide) (by decide) (by decide) (by decide) h.s1,
     hS, A 12 1 (by decide) (by decide) (by decide) (by decide) h.s3,
-    A 13 1 (by decide) (by decide) (by decide) (by decide) h.s4, A 14 1 (by decide) (by decide) (by decide) (by decide) h.s5,
+    tabAtW_of h.s4 (A 13 1 (by decide) (by decide) (by decide) (by decide) h.s4.1) (hag 13 1 (by decide) (by decide) (by decide) (by decide)).2 hd, A 14 1 (by decide) (by decide) (by decide) (by decide) h.s5,
     A 15 1 (by decide) (by decide) (by decide) (by decide) h.s6, A 16 1 (by decide) (by decide) (by decide) (by decide) h.s7,
     A 17 1 (by decide) (by decide) (by decide) (by decide) h.s8, A 18 1 (by decide) (by decide) (by decide) (by decide) h.s9⟩
 

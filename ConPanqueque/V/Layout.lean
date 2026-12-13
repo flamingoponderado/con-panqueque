@@ -1,6 +1,7 @@
 import ConPanqueque.V.Decode
 import ConPanqueque.V.StrHash
 import ConPanqueque.V.StoreEq
+import ConPanqueque.V.TwoW
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
@@ -33,6 +34,19 @@ def TabAt (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : 
     (dW : δ → BitVec 64 × BitVec 64) (tb : Tbl α ι δ) (mkI : Nat → ι) : Prop :=
   DescV t (descAddr L k tier) (L.geo k tier) (L.base k tier) ∧ (L.geo k tier).cap < 2 ^ 30 ∧
     ∃ rows ders slots hu, TierRepV t enc dW (L.geo k tier) tb rows ders slots hu mkI
+
+/-- An app tier: represented, and its side keys right (`DESIGN-APPKEYS.md`). -/
+def TabAtW (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : α → List (BitVec 64))
+    (dW : δ → BitVec 64 × BitVec 64) (tb : Tbl α ι δ) (mkI : Nat → ι) : Prop :=
+  TabAt t L k tier enc dW tb mkI ∧ KW t (L.geo k tier)
+
+/-- The side keys carry over to a state representing the table and agreeing on its region. -/
+theorem tabAtW_of {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
+    {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAtW t L k tier enc dW tb mkI)
+    (hT : TabAt u L k tier enc dW tb mkI) (hm : ∀ c, inR (L.geo k tier) c → u.memory c = t.memory c)
+    (hd : u.memaddrs = t.memaddrs) : TabAtW u L k tier enc dW tb mkI := by
+  obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := h.1
+  exact ⟨hT, kw_frame h.2 hR hm hd⟩
 
 theorem tabAt_eq {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
     {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI)
@@ -609,7 +623,7 @@ structure ERep {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL :
   p1 : TabAt t L 10 0 encFVar dWN st.pers.fvars (mkN ETag.fvar 0)
   p2 : TabAt t L 11 0 encSort dWN st.pers.sorts (mkN ETag.sort 0)
   p3 : TabAt t L 12 0 encConst dWN st.pers.consts (mkN ETag.const 0)
-  p4 : TabAt t L 13 0 encApp dWN st.pers.apps (mkW 0)
+  p4 : TabAtW t L 13 0 encApp dWN st.pers.apps (mkW 0)
   p5 : TabAt t L 14 0 encBind dWN st.pers.lams (mkN ETag.lam 0)
   p6 : TabAt t L 15 0 encBind dWN st.pers.foralls (mkN ETag.forallE 0)
   p7 : TabAt t L 16 0 encLet dWN st.pers.lets (mkN ETag.letE 0)
@@ -619,7 +633,7 @@ structure ERep {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL :
   s1 : TabAt t L 10 1 encFVar dWN st.scr.fvars (mkN ETag.fvar 1)
   s2 : TabAt t L 11 1 encSort dWN st.scr.sorts (mkN ETag.sort 1)
   s3 : TabAt t L 12 1 encConst dWN st.scr.consts (mkN ETag.const 1)
-  s4 : TabAt t L 13 1 encApp dWN st.scr.apps (mkW 1)
+  s4 : TabAtW t L 13 1 encApp dWN st.scr.apps (mkW 1)
   s5 : TabAt t L 14 1 encBind dWN st.scr.lams (mkN ETag.lam 1)
   s6 : TabAt t L 15 1 encBind dWN st.scr.foralls (mkN ETag.forallE 1)
   s7 : TabAt t L 16 1 encLet dWN st.scr.lets (mkN ETag.letE 1)
@@ -740,13 +754,13 @@ theorem eDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitV
       · have e0 : i.tier = 0 := UInt32.toNat_inj.mp (by rw [h0]; rfl)
         refine ⟨0, st.pers, ?_, ?_⟩
         · simp only [EStore.derived, Idx.isPersistent, beq_iff_eq]; rw [ite_eq_left e0]
-        · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9⟩
+        · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4.1, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9⟩
       · have hnp : ¬ i.isPersistent = true := by
           simp only [Idx.isPersistent, beq_iff_eq]; intro e; rw [e] at h0; simp at h0
         have hon : st.scratchOn = true := by rcases hlive with h | h; omega; exact h
         refine ⟨1, st.scr, ?_, ?_⟩
         · simp only [EStore.derived]; rw [ite_eq_right hnp, hon]; rfl
-        · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9⟩
+        · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4.1, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9⟩
     obtain ⟨tr, et, hdl, hT0, hT1, hT2, hT3, hT4, hT5, hT6, hT7, hT8, hT9⟩ := pick
     rw [hdl]
     have htl := Idx.tier_lt i
@@ -855,14 +869,14 @@ theorem eDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
         refine ⟨0, st.pers, ?_, ?_, ?_⟩
         · simp only [EStore.derived, Idx.isPersistent, beq_iff_eq]; rw [ite_eq_left e0]
         · simp only [EStore.view, Idx.isPersistent, beq_iff_eq]; rw [ite_eq_left e0]
-        · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9⟩
+        · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4.1, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9⟩
       · have hnp : ¬ i.isPersistent = true := by
           simp only [Idx.isPersistent, beq_iff_eq]; intro e; rw [e] at h0; simp at h0
         have hon : st.scratchOn = true := by rcases hlive with h | h; omega; exact h
         refine ⟨1, st.scr, ?_, ?_, ?_⟩
         · simp only [EStore.derived]; rw [ite_eq_right hnp, hon]; rfl
         · simp only [EStore.view]; rw [ite_eq_right hnp, hon]; rfl
-        · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9⟩
+        · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4.1, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9⟩
     obtain ⟨tr, et, hdl, hvw, hT0, hT1, hT2, hT3, hT4, hT5, hT6, hT7, hT8, hT9⟩ := pick
     rw [hdl]
     have htl := Idx.tier_lt i

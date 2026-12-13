@@ -163,6 +163,53 @@ theorem tabAt_empty {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [Dec
       inv_zero _ _ (Nat.two_pow_pos _) (fun a => Nat.mod_lt _ (Nat.two_pow_pos _)), hM1, hM2⟩, hR.geo,
       fun j hj => by rw [hd]; exact hR.sroom j hj, ⟨rfl, fun a => by simp [Tbl.empty]⟩, rfl⟩⟩
 
+/-- An emptied app tier keeps its side keys: every live slot is zero. The room bounds come from the side keys
+before (the old live size is at least the smallest). -/
+theorem kw_of_emptyVT {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
+    {t u : PState σ} {g : VGeo} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
+    {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat} {mkI : Nat → ι}
+    (hE : EmptyVT u g) (hK : KW t g) (hR : TierRepV t enc dW g tb rows ders slots hu mkI) : KW u g := by
+  obtain ⟨b', hb0, hbb, hT, _, _, hC2⟩ := hR.live
+  obtain ⟨m, hmw, hmn, hroomD, ⟨T, hTw, hTle⟩, _⟩ := hK
+  have hm := kw_mask hR.geo hbb hmw hmn hC2
+  subst hm
+  have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
+  have hule : hu ≤ g.kcap := hT.hu_le
+  have hWn := kwBase_toNat g (2 ^ b' - 1) (by omega) lK
+  have hTn : T.toNat = g.KH.toNat + 8 * hu := by
+    have e := hT.top.2; rw [hTw] at e; injection e with e; rw [e]
+    show (g.KH + BitVec.ofNat 64 (8 * hu)).toNat = _; exact tn _ _ (by omega)
+  have hp0 : 2 ^ g.b0 ≤ 2 ^ b' := Nat.pow_le_pow_right (by decide) hb0
+  have hp : 0 < 2 ^ g.b0 := Nat.two_pow_pos _
+  obtain ⟨hb0b, _, hVT, hM1, hM2⟩ := hE
+  have hWn0 := kwBase_toNat g (2 ^ g.b0 - 1) (by omega) lK
+  have hbn : 2 ^ g.b0 ≤ g.n := by rw [hR.geo.1]; exact Nat.pow_le_pow_right (by decide) hb0b
+  refine kw_of_zero (2 ^ g.b0 - 1) hM2 (by omega) (by omega) ⟨g.KH, ?_, ?_⟩ (fun j hj => ?_) (fun j hj => ?_)
+  · have e := hVT.top.2
+    rw [show g.KH + BitVec.ofNat 64 (8 * 0) = g.KH by simp] at e; exact e
+  · rw [hWn0]; rw [hTn, hWn] at hTle; omega
+  · have hW16 : ∀ q, q < 2 * 2 ^ g.b0 → kwBase g (2 ^ g.b0 - 1) + BitVec.ofNat 64 (8 * q) =
+        g.KH + BitVec.ofNat 64 (8 * (g.kcap - 2 * 2 ^ g.b0 + q)) := fun q hq => by
+      apply BitVec.eq_of_toNat_eq
+      rw [tn _ _ (by rw [hWn0]; omega), tn _ _ (by omega), hWn0]; rw [hTn, hWn] at hTle; omega
+    have hroomK : ∀ i, i < g.kcap → u.memaddrs (g.KH + BitVec.ofNat 64 (8 * i)) := hVT.hroom
+    have hk : 2 * 2 ^ g.b0 ≤ g.kcap := by rw [hTn, hWn] at hTle; omega
+    constructor
+    · rw [show 16 * j = 8 * (2 * j) by omega, hW16 _ (by omega)]; exact hroomK _ (by omega)
+    · have e : kwBase g (2 ^ g.b0 - 1) + BitVec.ofNat 64 (16 * j) + 8 =
+          kwBase g (2 ^ g.b0 - 1) + BitVec.ofNat 64 (8 * (2 * j + 1)) := by
+        apply BitVec.eq_of_toNat_eq
+        rw [tn8 _ (by rw [tn _ _ (by rw [hWn0]; omega), hWn0]; omega), tn _ _ (by rw [hWn0]; omega),
+          tn _ _ (by rw [hWn0]; omega)]; omega
+      rw [e, hW16 _ (by omega)]; exact hroomK _ (by omega)
+  · obtain ⟨v, hv, _, _, hsm⟩ := hVT.slot j (show j < 2 ^ g.b0 by omega)
+    have : v = 0 := by
+      rw [List.getElem?_replicate] at hv
+      split at hv
+      · injection hv with e; exact e.symm
+      · cases hv
+    subst this; exact hsm
+
 /-- **The store representation after the scratch tier's tables are emptied and the flags set to `b`.** -/
 theorem srep_scr {t u : PState σ} {L : Layout} {FLn FLl FLs FLe KB : BitVec 64} {st : EStore}
     (h : SRep t L FLn FLl FLs FLe st) (hsep : ∀ k, k < 19 → SepK L FLn FLl FLs FLe KB 0 k)
@@ -200,10 +247,12 @@ theorem srep_scr {t u : PState σ} {L : Layout} {FLn FLl FLs FLe KB : BitVec 64}
       u.memaddrs F ∧ u.memory F = .word (if b then 1 else 0) := fun F hF ha => ⟨by rw [hd]; exact ha, hfl F hF⟩
   refine ⟨⟨F _ (Or.inr (Or.inr (Or.inr rfl))) h.e.fl.1,
     P 9 (by decide) h.e.p0, P 10 (by decide) h.e.p1, P 11 (by decide) h.e.p2, P 12 (by decide) h.e.p3,
-    P 13 (by decide) h.e.p4, P 14 (by decide) h.e.p5, P 15 (by decide) h.e.p6, P 16 (by decide) h.e.p7,
+    tabAtW_of h.e.p4 (P 13 (by decide) h.e.p4.1) (fun c hc => hreg 13 c (by decide) hc) hd, P 14 (by decide) h.e.p5, P 15 (by decide) h.e.p6, P 16 (by decide) h.e.p7,
     P 17 (by decide) h.e.p8, P 18 (by decide) h.e.p9,
     S 9 (by decide) h.e.s0, S 10 (by decide) h.e.s1, S 11 (by decide) h.e.s2, S 12 (by decide) h.e.s3,
-    S 13 (by decide) h.e.s4, S 14 (by decide) h.e.s5, S 15 (by decide) h.e.s6, S 16 (by decide) h.e.s7,
+    ⟨S 13 (by decide) h.e.s4.1, by
+      obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := h.e.s4.1
+      exact kw_of_emptyVT (hE 13 (by decide)) h.e.s4.2 hR⟩, S 14 (by decide) h.e.s5, S 15 (by decide) h.e.s6, S 16 (by decide) h.e.s7,
     S 17 (by decide) h.e.s8, S 18 (by decide) h.e.s9⟩,
     ⟨F _ (Or.inr (Or.inr (Or.inl rfl))) h.ls.fl.1, P 8 (by decide) h.ls.pl, S 8 (by decide) h.ls.sl⟩,
     ⟨F _ (Or.inr (Or.inl rfl)) h.l.fl.1, P 3 (by decide) h.l.pz, P 4 (by decide) h.l.ps, P 5 (by decide) h.l.pm,
@@ -320,7 +369,7 @@ theorem clearIn_of_srep {t : PState σ} {L : Layout} {FLn FLl FLs FLe : BitVec 6
   | 8, _ => clearIn_of_tab h.ls.sl
   | 9, _ => clearIn_of_tab h.e.s0 | 10, _ => clearIn_of_tab h.e.s1
   | 11, _ => clearIn_of_tab h.e.s2
-  | 12, _ => clearIn_of_tab h.e.s3 | 13, _ => clearIn_of_tab h.e.s4
+  | 12, _ => clearIn_of_tab h.e.s3 | 13, _ => clearIn_of_tab h.e.s4.1
   | 14, _ => clearIn_of_tab h.e.s5
   | 15, _ => clearIn_of_tab h.e.s6 | 16, _ => clearIn_of_tab h.e.s7
   | 17, _ => clearIn_of_tab h.e.s8

@@ -34,6 +34,29 @@ theorem tab_emptyA {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) {α ι δ
       (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl) (by rw [e]; try rfl))
     (geoOK_layout 13 0 (by decide) (by decide)) (bOf_le 13 0) (mask_store hm 13 0 (by decide) (by decide))
 
+/-- An empty table has its side keys: no live slot is used. -/
+theorem kw_of_emptyMem {t : PanSemStateFiniteExact 64 σ} {g : VGeo} (h : EmptyMem t g)
+    (hM : t.memory (g.C + 16) = .word (BitVec.ofNat 64 (2 ^ g.b0 - 1))) (hn : 2 ^ g.b0 ≤ g.n)
+    (hk : 2 * 2 ^ g.b0 ≤ g.kcap) : KW t g := by
+  have hp : 0 < 2 ^ g.b0 := Nat.two_pow_pos _
+  have lK := h.layK
+  have lD := h.layD
+  have hWn := kwBase_toNat g (2 ^ g.b0 - 1) (by omega) lK
+  refine kw_of_zero (2 ^ g.b0 - 1) hM (by omega) (by omega) ⟨g.KH, h.top.2, by rw [hWn]; omega⟩
+    (fun j hj => ?_) (fun j hj => (h.slot j (by omega)).2)
+  have hW16 : ∀ q, q < 2 * 2 ^ g.b0 → kwBase g (2 ^ g.b0 - 1) + BitVec.ofNat 64 (8 * q) =
+      g.KH + BitVec.ofNat 64 (8 * (g.kcap - 2 * 2 ^ g.b0 + q)) := fun q hq => by
+    apply BitVec.eq_of_toNat_eq
+    rw [tn _ _ (by rw [hWn]; omega), tn _ _ (by omega), hWn]; omega
+  constructor
+  · rw [show 16 * j = 8 * (2 * j) by omega, hW16 _ (by omega)]; exact h.hroom _ (by omega)
+  · have e : kwBase g (2 ^ g.b0 - 1) + BitVec.ofNat 64 (16 * j) + 8 =
+        kwBase g (2 ^ g.b0 - 1) + BitVec.ofNat 64 (8 * (2 * j + 1)) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [tn8 _ (by rw [tn _ _ (by rw [hWn]; omega), hWn]; omega), tn _ _ (by rw [hWn]; omega),
+        tn _ _ (by rw [hWn]; omega)]; omega
+    rw [e, hW16 _ (by omega)]; exact h.hroom _ (by omega)
+
 /-- The four scratch-flag words are not written. -/
 theorem clear_fl : ∀ p ∈ initL, p.1.toNat ≠ base + 4096 ∧ p.1.toNat ≠ base + 4104 ∧ p.1.toNat ≠ base + 4112 ∧
     p.1.toNat ≠ base + 4120 := by decide +kernel
@@ -64,7 +87,10 @@ theorem srep_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
     p1 := tab_empty hm 10 0 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
     p2 := tab_empty hm 11 0 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
     p3 := tab_empty hm 12 0 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
-    p4 := tab_emptyA hm _ _ _
+    p4 := ⟨tab_emptyA hm _ _ _, by
+      rw [geo_app ⟨rfl, rfl⟩]
+      have M := mask_store hm 13 0 (by decide) (by decide); rw [geo_app ⟨rfl, rfl⟩] at M
+      exact kw_of_emptyMem (emptyMem_app hm) M.2 (by simp [geoA, bOf, gB0, gNA, gBA]) (by simp [geoA, bOf, gB0, gKcapA])⟩
     p5 := tab_empty hm 14 0 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
     p6 := tab_empty hm 15 0 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
     p7 := tab_empty hm 16 0 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
@@ -74,7 +100,13 @@ theorem srep_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
     s1 := tab_empty hm 10 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
     s2 := tab_empty hm 11 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
     s3 := tab_empty hm 12 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
-    s4 := tab_empty hm 13 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
+    s4 := ⟨tab_empty hm 13 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _, by
+      have e := geo_nar (k := 13) (tier := 1) (by decide)
+      have M := mask_store hm 13 1 (by decide) (by decide); rw [e] at M
+      rw [e]
+      exact kw_of_emptyMem ((emptyMem_store hm (2 * 13 + 1) (by decide) (by decide) (by decide) (by decide)).congr _
+        (Nat.le_refl _) rfl rfl rfl rfl rfl rfl rfl rfl) M.2
+        (by simp [geoAt, bOf, gB1, gN, gB]) (by simp [geoAt, bOf, gB1, gKcap])⟩
     s5 := tab_empty hm 14 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
     s6 := tab_empty hm 15 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
     s7 := tab_empty hm 16 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
