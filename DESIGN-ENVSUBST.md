@@ -74,7 +74,11 @@ the Pancake constant factor (about 2.3× con-ron), plus:
      `mkAppN (t.instantiateList vs) pend` does too (`WR`, lifted through applications by the spec's
      app clause).
 2. **Cache invariant**: an entry `(t, d, id) ↦ T` means `∃ G, inferTypeCore G d
-   (t.instantiateList (envOf id)) = ok T`; `envOf` is injective on the id table.
+   (t.instantiateList (envOf id)) = ok T`; `envOf` is injective on the id table. The cache can be
+   **local to one top-level call** (emptied at each `infer_let` / λ-leaf entry) at no measured cost
+   (fueled-chain 0.03 s, beta-ladder 0.04, app-lam 0.05, reachability 8.0), so the checker state and
+   its invariant (`CheckOK`) do not change: the cache's invariant lives in the new walk's own
+   triple.
 3. **Twin** (con-ron `Arena/Core.lean`): `inferEnv`, `betaEnv`; bridge to (1) through `denoteE`.
 4. **Rust + Aeneas + Refine2** in the con-ron fork.
 5. **con-panqueque**: Pancake code for both, T-level specs, re-proved infer/whnf arms; full build,
