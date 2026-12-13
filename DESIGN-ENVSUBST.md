@@ -26,12 +26,14 @@ Carry the substitution instead of performing it.
   application spines are walked under the environment; a `λ` pushes a fresh free variable, a `let`
   pushes its (closed) value; everything else is closed and inferred as before. Hooked into
   `infer_let` and the λ/∀ telescope leaves.
-* **Cache**: results are keyed by the term and the part of the environment the term can see (its
-  loose bound-variable range `r`: the top `r` entries), so two occurrences of a shared subterm under
-  the same relevant bindings hit. Without this, `perf/fueled-chain` (which depends on alpha-equal
-  terms meeting after opening) went 0.03 → 0.78 s.
 * **Hybrid**: a term that can be closed within depth 128 is closed and inferred through the normal,
-  handle-keyed cache. This keeps every cache hit the old path had.
+  handle-keyed cache. This keeps the cache hits the old path had on shallow terms; without it,
+  `perf/fueled-chain` (which depends on alpha-equal terms meeting after opening) went 0.03 → 0.78 s.
+* **Cache**: results are keyed by (term, depth, lane/eager, environment id), where environment ids
+  are hash-consed prefix ids (`(parent id, value) ↦ id`), so equal ids mean equal environments and a
+  lookup is O(1). With the hybrid this key is as fast as keying by only the entries the term can
+  see (measured: fueled-chain 0.02 s, beta/let-ladder 0.03, app-lam 0.05, magma-list-pair-n21 13.5,
+  reachability 7.9), and it is exact.
 
 ## Prototype results (con-ron branch `proto-env`, commit ff530cf, local)
 
@@ -64,15 +66,15 @@ the Pancake constant factor (about 2.3× con-ron), plus:
 
 ## What has to hold (proof plan)
 
-1. **Expr level** (con-leche's mirror style): `inferEnv r d t env` succeeding with `T` implies the
-   chained `inferBody` on `t.instantiateList env` succeeds with `T` at some fuel. Cases: `bvar`
-   (the environment entry), `let` (`b.instantiate1 v` composed with the environment), `λ`
-   (opening with `.fvar d ty` composed with the environment), application spine (con-leche's
-   `BetaSpine` identification), closed terms (the knot itself). Likewise `betaEnv` against the
-   chained `whnfCore` steps.
-2. **Cache invariant**: an entry `(t, r, suffix) ↦ T` means `T` is the inferred type of `t` closed
-   by any environment whose top `r` entries are `suffix`. The real key must be exact (the
-   prototype's 64-bit rolling hash is not).
+1. **Expr level** (con-leche's mirror style) — **done** (`scratch/EnvInfer.lean`, axioms
+   `propext`, `Classical.choice`, `Quot.sound`):
+   * `inferEnv_sound`: `inferEnv (pureFns F) env d t vs = ok T` implies
+     `∃ G, inferTypeCore G d (t.instantiateList vs) = ok T`;
+   * `betaEnv_sound`: whatever the continuation `betaEnv t vs pend` head-normalizes to (some fuel),
+     `mkAppN (t.instantiateList vs) pend` does too (`WR`, lifted through applications by the spec's
+     app clause).
+2. **Cache invariant**: an entry `(t, d, id) ↦ T` means `∃ G, inferTypeCore G d
+   (t.instantiateList (envOf id)) = ok T`; `envOf` is injective on the id table.
 3. **Twin** (con-ron `Arena/Core.lean`): `inferEnv`, `betaEnv`; bridge to (1) through `denoteE`.
 4. **Rust + Aeneas + Refine2** in the con-ron fork.
 5. **con-panqueque**: Pancake code for both, T-level specs, re-proved infer/whnf arms; full build,
