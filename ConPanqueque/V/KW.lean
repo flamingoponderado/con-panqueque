@@ -27,27 +27,34 @@ def RowKey2 (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (i : Nat) (k0 k1 : Bit
     t.memory (g.R + BitVec.ofNat 64 (16 * i) + 8) = .word 2 ∧
     t.memory P = .word k0 ∧ t.memory (P + 8) = .word k1
 
+/-- The side array at `W` agrees with `g`'s slots `0..m`: addressable, and every non-zero slot's row key there. -/
+def KWat (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (W : BitVec 64) (m : Nat) : Prop :=
+  (∀ j, j ≤ m → t.memaddrs (W + BitVec.ofNat 64 (16 * j)) ∧ t.memaddrs (W + BitVec.ofNat 64 (16 * j) + 8)) ∧
+    ∀ j (w : BitVec 64), j ≤ m → t.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word w → w ≠ 0 →
+      ∃ k0 k1, RowKey2 t g (w.toNat - 1) k0 k1 ∧
+        t.memory (W + BitVec.ofNat 64 (16 * j)) = .word k0 ∧
+        t.memory (W + BitVec.ofNat 64 (16 * j) + 8) = .word k1
+
 /-- The side keys of table `g` agree with its live slots. -/
 def KW (t : PanSemStateFiniteExact 64 σ) (g : VGeo) : Prop :=
   ∃ m : Nat, t.memory (g.C + 16) = .word (BitVec.ofNat 64 m) ∧ m < g.n ∧
     g.D.toNat + 16 * g.cap + 16 * (m + 1) ≤ g.KH.toNat + 8 * g.kcap ∧
     (∃ T : BitVec 64, t.memory (g.C + 8) = .word T ∧ T.toNat ≤ (kwBase g m).toNat) ∧
-    (∀ j, j ≤ m → t.memaddrs (kwBase g m + BitVec.ofNat 64 (16 * j)) ∧
-      t.memaddrs (kwBase g m + BitVec.ofNat 64 (16 * j) + 8)) ∧
-    ∀ j (w : BitVec 64), j ≤ m → t.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word w → w ≠ 0 →
-      ∃ k0 k1, RowKey2 t g (w.toNat - 1) k0 k1 ∧
-        t.memory (kwBase g m + BitVec.ofNat 64 (16 * j)) = .word k0 ∧
-        t.memory (kwBase g m + BitVec.ofNat 64 (16 * j) + 8) = .word k1
+    KWat t g (kwBase g m) m
+
+theorem kwat_congr {t u : PanSemStateFiniteExact 64 σ} {g : VGeo} {W : BitVec 64} {m : Nat} (h : KWat t g W m)
+    (hm : ∀ c, u.memory c = t.memory c) (hd : u.memaddrs = t.memaddrs) : KWat u g W m := by
+  obtain ⟨hadd, hk⟩ := h
+  refine ⟨fun j hj => by rw [hd]; exact hadd j hj, fun j w hj hs hv => ?_⟩
+  obtain ⟨k0, k1, ⟨P, a1, a2, a3, a4⟩, b1, b2⟩ := hk j w hj (by rw [← hm]; exact hs) hv
+  exact ⟨k0, k1, ⟨P, by rw [hm]; exact a1, by rw [hm]; exact a2, by rw [hm]; exact a3, by rw [hm]; exact a4⟩,
+    by rw [hm]; exact b1, by rw [hm]; exact b2⟩
 
 /-- `KW` reads memory only: kept when every word it reads is unchanged. -/
 theorem kw_congr {t u : PanSemStateFiniteExact 64 σ} {g : VGeo} (h : KW t g)
     (hm : ∀ c, u.memory c = t.memory c) (hd : u.memaddrs = t.memaddrs) : KW u g := by
-  obtain ⟨m, hmw, hmn, hroom, ⟨T, hT, hTle⟩, hadd, hk⟩ := h
-  refine ⟨m, by rw [hm]; exact hmw, hmn, hroom, ⟨T, by rw [hm]; exact hT, hTle⟩,
-    fun j hj => by rw [hd]; exact hadd j hj, fun j w hj hs hv => ?_⟩
-  obtain ⟨k0, k1, ⟨P, a1, a2, a3, a4⟩, b1, b2⟩ := hk j w hj (by rw [← hm]; exact hs) hv
-  exact ⟨k0, k1, ⟨P, by rw [hm]; exact a1, by rw [hm]; exact a2, by rw [hm]; exact a3, by rw [hm]; exact a4⟩,
-    by rw [hm]; exact b1, by rw [hm]; exact b2⟩
+  obtain ⟨m, hmw, hmn, hroom, ⟨T, hT, hTle⟩, hk⟩ := h
+  exact ⟨m, by rw [hm]; exact hmw, hmn, hroom, ⟨T, by rw [hm]; exact hT, hTle⟩, kwat_congr hk hm hd⟩
 
 /-- Every live slot zero (the mask word and top as stated): `KW` holds. -/
 theorem kw_of_zero {t : PanSemStateFiniteExact 64 σ} {g : VGeo} (m : Nat)
