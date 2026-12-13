@@ -18,10 +18,12 @@
              ConPanqueque/T/Decl/Axiom.lean); prints "declined" and exits 2, the arena's code.
      spawn, claim: the worker pool, called only by the pool program (checker_pool.pnk); see below.
    Any other end (out of fuel, out of space, a rejected record) is not an acceptance. */
+#define _GNU_SOURCE /* memmem */
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
+#include <sys/stat.h>
 
 #define PNK_BASE ((void *)0x100000000UL)
 
@@ -48,13 +50,35 @@ void ffiread(unsigned char *c, long clen, unsigned char *a, long alen) {
   memcpy(a, &n, 8);
 }
 
+/* Whether the input may need the pin file.  con-leche consults the pins only when it checks a
+   definition named in `natDivModNames` (Nat.div, Nat.mod, Nat.gcd, Nat.land, Nat.lor, Nat.xor,
+   Nat.shiftLeft, Nat.shiftRight; ConLeche/Kernel/CheckDecl.lean), so an input none of whose name
+   strings is one of those last components checks the same with no pins.  The test is conservative: a
+   `\u` escape anywhere (which could spell a component) or an input that is not a regular file (no
+   mmap) counts as needing them.  It is not part of the proofs: they hold for whatever bytes the pin
+   read returns, and an empty pin file parses and decodes to no pin sets. */
+static int input_needs_pins(void) {
+  struct stat st;
+  if (fstat(0, &st) != 0 || !S_ISREG(st.st_mode)) return 1;
+  if (st.st_size == 0) return 0;
+  const char *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, 0, 0);
+  if (m == MAP_FAILED) return 1;
+  static const char *const needles[] = { "\\u", "\"div\"", "\"mod\"", "\"gcd\"", "\"land\"", "\"lor\"",
+                                         "\"xor\"", "\"shiftLeft\"", "\"shiftRight\"" };
+  int need = 0;
+  for (unsigned i = 0; i < sizeof needles / sizeof needles[0] && !need; i++)
+    need = memmem(m, (size_t)st.st_size, needles[i], strlen(needles[i])) != NULL;
+  munmap((void *)m, (size_t)st.st_size);
+  return need;
+}
+
 void ffireadpins(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
   if (alen < 16) exit(4);
   const char *path = getenv("CONPANQUEQUE_PINS");
   if (!path) path = "pins/pins.ndjson";
   unsigned long cap = (unsigned long)alen - 8, n = 0;
-  FILE *f = fopen(path, "rb");
+  FILE *f = (getenv("PNK_ALLPINS") || input_needs_pins()) ? fopen(path, "rb") : NULL;
   if (f) {
     n = read_all(f, a + 8, cap);
     fclose(f);
@@ -105,8 +129,13 @@ static int thp_band(unsigned long r) {
   for (unsigned i = 0; i < 3; i++) if (r == thp_memo[i] || r == REL_NREG + thp_scr[i]) return 1;
   return 0;
 }
+/* Inputs below this size skip the huge-page advice: their tables stay small, and the first touch of an
+   advised band can cost a 2 MiB allocation (with compaction on a loaded machine) -- tens of ms. */
+#define THP_MIN_INPUT (32UL << 20)
 static void thp_advise(char *m) {
   if (getenv("PNK_NOTHP")) return;
+  struct stat st;
+  if (fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT) return;
   thp_on = 1;
   for (unsigned i = 0; i < 3; i++) {
     madvise(m + REL_M0 + thp_memo[i] * REL_TW, REL_TW, MADV_HUGEPAGE);
@@ -122,6 +151,9 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
   if (rel_off < 0) { const char *e = getenv("PNK_RELEASE"); rel_off = e && e[0] == '0'; }
   if (rel_off) return;
   double t0 = rel_now();
+  /* The first call only starts the clock: in a fresh process nothing has been written yet, and the
+     mincore scan over every band (~14M pages) would dominate a short run. */
+  if (rel_next == 0) { rel_next = t0 + 0.05; return; }
   if (t0 < rel_next) return;
   const unsigned long pg = 4096, np = REL_SLOTS / pg;
   if (!rel_vec) rel_vec = malloc(np + 1);
