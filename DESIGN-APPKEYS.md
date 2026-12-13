@@ -57,18 +57,19 @@ write to an app slot array is a clear storing 0.
 1. Hash `(f, a)` once (the same hash as the generic loop on a two-word key).
 2. Probe the persistent tier when the scratch tier is on and both children are persistent. A step
    reads slot `j` and `W + 16j`; it is a hit when the slot is non-zero and both words match.
-3. Grow the target tier as before (same thresholds). The rehash also writes each entry's side key,
-   read from the row's key words.
-4. Probe the target tier the same way; on a miss, insert: copy the key, write the row, the data, the
-   slot, the count and the top, and `W + 16j`.
+3. Grow the target tier as before (the generic `growChk`, unchanged). If it grew, rebuild the side
+   array with a separate loop `kwFill`: for each live slot `j` naming row `v − 1`, copy the row's two
+   key words to `W + 16j`. This costs the same order as the rehash and leaves the rehash proof alone.
+4. Probe the target tier the same way. On a miss, check that the key heap has 16 bytes free below
+   `W` (and hang otherwise), run the generic insert, then store the key at `W + 16j`.
 
 ## Proof plan
 
 1. `V/KW.lean`: define `KW`; lemmas `kw_frame`, `kw_of_zero`; `W` address arithmetic.
-2. `V/ProbeW.lean`: the side-key probe loop. It returns the same answer as `probeLoop` (hit index,
-   or a miss at the insertion slot), given `VT ∧ KW`.
-3. `V/GrowW.lean`: the rehash loop with side-key writes. `VT'` and `KW` hold for the new mask.
-4. `V/InsW.lean`: the insert with the side-key write and the guard. `VT'` and `KW` hold.
+2. `V/ProbeW.lean` (done): `probeWLoop_spec`, the side-key probe loop. Given `SideOK` (the side keys
+   agree with the rows), it gives the model's `probeR` answer, as `probeLoop_spec` does.
+3. `V/KwFill.lean`: the rebuild loop. After it, `KW` holds for the current mask.
+4. `V/InsW.lean`: the guard, the generic insert, the two side-key stores. `KW` holds after.
 5. `V/EAppW.lean`: `eRestApp_spec`, mirroring `eRest`'s spec (`internTwo_spec` / `TRes`), at kind 13.
 6. `ERep` gains `KW` for the app tiers (`erep_apps`, `SRep` frame lemmas). Clear and frame sites
    are discharged with `kw_of_zero` and `kw_frame`.
