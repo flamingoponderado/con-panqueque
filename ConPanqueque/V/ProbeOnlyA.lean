@@ -1,29 +1,29 @@
-import ConPanqueque.V.InternW
+import ConPanqueque.V.GrowA
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
 
 /-!
-# Probe-only lookup in an app tier, through the side keys
+# Probe-only lookup in an app tier, with packed keys
 
-`probeVW` is `probeV` with the side-key probe loop.
+`probeVA` is `probeV` with the app probe loop (`probeLoopG lenAE keyAE`).
 -/
 
 namespace ConPanqueque.V
 
-def probeVW : ProgHOL 64 :=
+def probeVA : ProgHOL 64 :=
   .dec lWa .one (vv lK) (.dec lWb .one (.const 0) (.dec lWn .one (vv lL) (.dec lWeq .one (.const 0)
   (.dec lWg .one (.const 1) (.dec lWh .one (.const 0)
   (.seq hashLoop
   (.dec lJ .one (.op .and [vv lWh, vv lM]) (.dec lC .one (.op .add [vv lM, .const 1])
   (.dec lG .one (.const 1) (.dec lRes .one (.const 0) (.dec lV .one (.const 0)
-  (.seq probeWLoop
+  (.seq (probeLoopG lenAE keyAE)
    (.ite (.cmp .notEqual (vv lRes) (.const 0)) (.return (hE (.op .sub [vv lRes, .const 1]))) .skip)))))))))))))
 
 section
 variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
-theorem probeVW_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64))
+theorem probeVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64))
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
     (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
@@ -36,13 +36,12 @@ theorem probeVW_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     (lm : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))))
     (ls : t.locals.lookup lS = some (.val (.word g.S))) (lr : t.locals.lookup lR = some (.val (.word g.R)))
     (lhb : t.locals.lookup lHb = some (.val (.word base)))
-    (h2 : ∀ y, (enc y).length = 2) (W : BitVec 64)
-    (lkw : t.locals.lookup lKw = some (.val (.word W))) (hkw : KWat t g W (g.n - 1)) :
-    PResV [] t hwd tb x (evaluateHOLFiniteState t probeVW) := by
+    (h2 : ∀ y, (enc y).length = 2) (hKA : KA t g) (lka : t.locals.lookup lKa = some (.val (.word g.KH))) :
+    PResV [] t hwd tb x (evaluateHOLFiniteState t probeVA) := by
   have hpos : 0 < g.n := hinv.pos
   let hx := homeV enc g.b x
   have hxn : hx < g.n := hinv.home_lt x
-  unfold probeVW
+  unfold probeVA
   rw [dec_word_eq t lWa (vv lK) K _ (eval_vv t lK _ lK')]; apply presV_dec (v := K)
   let t1 := setVarHOLFinite lWa (.val (.word K)) t
   rw [dec_word_eq t1 lWb (.const 0) 0 _ (eval_const t1 0)]; apply presV_dec (v := 0)
@@ -120,21 +119,15 @@ theorem probeVW_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
   have hI : LInv u5 enc rows slots g.n g.S g.R K x ans u5 :=
     ⟨hB5, g.n, hx, hxn, by lk [u5, u4, u3, u2, u1], by lk [u5, u4, u3, u2, u1], ⟨0, by lk [u5]⟩,
       Or.inl ⟨by lk [u5, u4, u3, u2, u1], by lk [u5, u4, u3, u2, u1], rfl, Nat.le_refl _⟩⟩
-  obtain ⟨a0, a1, hxa⟩ : ∃ a0 a1 : BitVec 64, enc x = [a0, a1] := by
-    match enc x, h2 x with
-    | [a0, a1], _ => exact ⟨a0, a1, rfl⟩
-  have hKt : Words t K [a0, a1] := hxa ▸ hK
-  obtain ⟨kt0, kt1⟩ := words2_mem hKt
-  have kdt0 : t.memaddrs K := by have := (hKt 0 (by simp)).1; simpa using this
-  have kdt1 : t.memaddrs (K + 8) := (hKt 1 (by simp)).1
-  have hwl5 : u5.locals.lookup lKw = some (.val (.word W)) := by rw [back _ (by decide) (by decide)]; exact lkw
-  have hside5 : SideOK u5 enc rows slots g.n W := sideok_congr (kwat_sideok hT h2 hkw) hmem5 hd5
-  rcases probeWLoop_spec u5 enc rows slots g.n g.b g.S g.R K W x ans a0 a1 hn (by omega) hT5.vmem hxa
-      (by rw [hd5]; exact kdt0) (by rw [hd5]; exact kdt1) (by rw [hmem5]; exact kt0) (by rw [hmem5]; exact kt1)
-      hwl5 hside5 hinv.named hinj u5 hI
+  have hKA5 : KA u5 g := ka_mem hKA (by have := hT.layR; have := hT.layD; have := hT.layK; omega)
+    (fun c _ => by rw [hmem5])
+  have lka5 : u5.locals.lookup lKa = some (.val (.word g.KH)) := by rw [back _ (by decide) (by decide)]; exact lka
+  rcases probeLoopG_spec u5 enc rows slots g.n g.b g.S g.R K x ans lenAE keyAE hn (by omega) hT5.vmem
+      (rowE_A u5 g g enc rows ders slots hu g.n g.S g.R K _ hKA5 hT5 rfl rfl rfl rfl h2 lka5 (by decide))
+      hK5 hKl hinv.named hinj u5 hI
     with hs | ⟨hn6, hI6, hg6⟩
   · exact Or.inl (seq_stop _ _ _ hs)
-  generalize hp : evaluateHOLFiniteState u5 probeWLoop = pst at hn6 hI6 hg6
+  generalize hp : evaluateHOLFiniteState u5 (probeLoopG lenAE keyAE) = pst at hn6 hI6 hg6
   obtain ⟨p1, u⟩ := pst
   simp only at hn6 hI6 hg6; subst hn6
   rw [seq_normal _ hp]
@@ -185,6 +178,7 @@ theorem probeVW_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     refine hB6.fr y (fun hm => hy ?_)
     simp only [scr, List.mem_cons, List.not_mem_nil, or_false] at hm ⊢
     rcases hm with h | h | h | h | h | h | h | h | h | h <;> simp [h]
+
 
 end
 

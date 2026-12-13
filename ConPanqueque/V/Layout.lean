@@ -1,7 +1,7 @@
 import ConPanqueque.V.Decode
 import ConPanqueque.V.StrHash
 import ConPanqueque.V.StoreEq
-import ConPanqueque.V.TwoW
+import ConPanqueque.V.TwoA
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
@@ -38,7 +38,7 @@ def TabAt (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : 
 /-- An app tier: represented, and its side keys right (`DESIGN-APPKEYS.md`). -/
 def TabAtW (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : α → List (BitVec 64))
     (dW : δ → BitVec 64 × BitVec 64) (tb : Tbl α ι δ) (mkI : Nat → ι) : Prop :=
-  TabAt t L k tier enc dW tb mkI ∧ KW t (L.geo k tier)
+  TabAt t L k tier enc dW tb mkI ∧ KA t (L.geo k tier)
 
 /-- The side keys carry over to a state representing the table and agreeing on its region. -/
 theorem tabAtW_of {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
@@ -46,7 +46,7 @@ theorem tabAtW_of {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Na
     (hT : TabAt u L k tier enc dW tb mkI) (hm : ∀ c, inR (L.geo k tier) c → u.memory c = t.memory c)
     (hd : u.memaddrs = t.memaddrs) : TabAtW u L k tier enc dW tb mkI := by
   obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := h.1
-  exact ⟨hT, kw_frame h.2 hR hm hd⟩
+  exact ⟨hT, ka_frameT h.2 hR hm hd⟩
 
 theorem tabAt_eq {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
     {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI)

@@ -35,22 +35,32 @@ def rowAddr : ExpHOL 64 := .op .add [vv lR, .shift .lsl (.op .sub [vv lV, .const
 def nextP : ProgHOL 64 :=
   .seq (.assign .local lJ (.op .and [.op .add [vv lJ, .const 1], vv lM])) (.assign .local lC (.op .sub [vv lC, .const 1]))
 
-def cmpSetup : ProgHOL 64 :=
-  .seq (.assign .local lWa (.load .one rowAddr))
+def cmpSetupG (keyE : ExpHOL 64) : ProgHOL 64 :=
+  .seq (.assign .local lWa keyE)
    (.seq (.assign .local lWb (vv lK))
     (.seq (.assign .local lWn (vv lL))
      (.seq (.assign .local lWeq (.const 1)) (.assign .local lWg (.const 1)))))
 
-def probeBody : ProgHOL 64 :=
+def cmpSetup : ProgHOL 64 := cmpSetupG (.load .one rowAddr)
+
+/-- The probe body over a row's key length `lenE` and key pointer `keyE` (given `cv` naming the row). -/
+def probeBodyG (lenE keyE : ExpHOL 64) : ProgHOL 64 :=
   .ite (.cmp .equal (vv lC) (.const 0)) (.assign .local lG (.const 0))
    (.seq (.assign .local lV (.load .one (.op .add [vv lS, .shift .lsl (vv lJ) (.const 3)])))
     (.ite (.cmp .equal (vv lV) (.const 0)) (.assign .local lG (.const 0))
-     (.ite (.cmp .equal (.load .one (.op .add [rowAddr, .const 8])) (vv lL))
-       (.seq cmpSetup (.seq cmpLoop
+     (.ite (.cmp .equal lenE (vv lL))
+       (.seq (cmpSetupG keyE) (.seq cmpLoop
          (.ite (vv lWeq) (.seq (.assign .local lRes (vv lV)) (.assign .local lG (.const 0))) nextP)))
        nextP)))
 
-def probeLoop : ProgHOL 64 := .while (vv lG) probeBody
+def rowLenE : ExpHOL 64 := .load .one (.op .add [rowAddr, .const 8])
+def rowKeyE : ExpHOL 64 := .load .one rowAddr
+
+def probeBody : ProgHOL 64 := probeBodyG rowLenE rowKeyE
+
+def probeLoopG (lenE keyE : ExpHOL 64) : ProgHOL 64 := .while (vv lG) (probeBodyG lenE keyE)
+
+def probeLoop : ProgHOL 64 := probeLoopG rowLenE rowKeyE
 
 section
 variable {σ : Type} {α : Type} [DecidableEq α]
@@ -173,22 +183,33 @@ theorem adv (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) 
   exact ⟨_, rfl, base_set (base_set hB _ (by decide) _) _ (by decide) _, f, (j + 1) % n, Nat.mod_lt _ (by omega),
     by lk, by lk [x1], ⟨w, by lk [x1]; exact hV⟩, Or.inl ⟨by lk [x1]; exact hG, by lk [x1]; exact hRes, hpr, by omega⟩⟩
 
-theorem probe_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α)
-    (slots : List Nat) (n b : Nat) (S R K : BitVec 64) (a : α) (ans : PR)
-    (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc rows slots n S R) (hK : Words t0 K (enc a))
+/-- How the probe reaches a row: with `cv = i + 1`, `lenE` is the key's length and `keyE` points at its words. -/
+def RowE (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α) (n : Nat)
+    (S R K : BitVec 64) (L : Nat) (lenE keyE : ExpHOL 64) : Prop :=
+  ∀ (s : PanSemStateFiniteExact 64 σ) (i : Nat) (hi : i < rows.length), i + 1 < 2 ^ 60 → Base t0 s n S R K L →
+    s.locals.lookup lV = some (.val (.word (BitVec.ofNat 64 (i + 1)))) →
+    @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) lenE =
+      some (.val (.word (BitVec.ofNat 64 (enc rows[i]).length))) ∧
+    ∃ P, @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) keyE =
+      some (.val (.word P)) ∧ Words t0 P (enc rows[i])
+
+theorem probe_stepG (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α)
+    (slots : List Nat) (n b : Nat) (S R K : BitVec 64) (a : α) (ans : PR) (lenE keyE : ExpHOL 64)
+    (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc rows slots n S R)
+    (hE : RowE t0 enc rows n S R K (enc a).length lenE keyE) (hK : Words t0 K (enc a))
     (hKl : (enc a).length < 2 ^ 61)
     (hnamed : ∀ (j i : Nat), slots[j]? = some (i + 1) → i < rows.length) (hinj : ∀ x y, enc x = enc y → x = y)
     (u : PanSemStateFiniteExact 64 σ) (hI : LInv t0 enc rows slots n S R K a ans u)
     (hgo : u.locals.lookup lG = some (.val (.word 1))) :
-    Stop (evaluateHOLFiniteState (decClockHOLFinite u) probeBody).1 ∨
-      ((evaluateHOLFiniteState (decClockHOLFinite u) probeBody).1 = none ∧
-        LInv t0 enc rows slots n S R K a ans (evaluateHOLFiniteState (decClockHOLFinite u) probeBody).2) := by
+    Stop (evaluateHOLFiniteState (decClockHOLFinite u) (probeBodyG lenE keyE)).1 ∨
+      ((evaluateHOLFiniteState (decClockHOLFinite u) (probeBodyG lenE keyE)).1 = none ∧
+        LInv t0 enc rows slots n S R K a ans (evaluateHOLFiniteState (decClockHOLFinite u) (probeBodyG lenE keyE)).2) := by
   obtain ⟨hB, f, j, hj, hlC, hlJ, hlV, br⟩ := hI
   obtain ⟨_, hlRes, hprobe, hfn⟩ := br.resolve_right (fun ⟨hlG0, _⟩ => by rw [hgo] at hlG0; cases hlG0)
   have hn60 : n ≤ 2 ^ 60 := by rw [hn]; exact Nat.pow_le_pow_right (by decide) hb
   let v := decClockHOLFinite u
   have hBv : Base t0 v n S R K (enc a).length := base_dec hB
-  unfold probeBody
+  unfold probeBodyG
   rw [ite_word v _ _ _ _ (eval_eq0 v lC f (by omega) hlC)]
   by_cases hf0 : f = 0
   · subst hf0
@@ -225,15 +246,8 @@ theorem probe_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVe
   obtain ⟨i, rfl⟩ : ∃ i, vs = i + 1 := ⟨vs - 1, by omega⟩
   simp only [bw, show ¬ (i + 1 = 0) from by omega, ↓reduceIte, ne_eq, not_true_eq_false]
   have hi := hnamed j i hvs
-  obtain ⟨P, rd1, rd2, rm1, rm2, hPw⟩ := hmem.row i hi
   have hshort := hmem.short i hi
-  have hraddr := eval_rowAddr v1 R i (by omega) hB1.r hv1V
-  have hlen : @evalHOLExact 64 σ _ v1.toExact (fun a => Classical.propDecidable (v1.memaddrs a))
-      (.load .one (.op .add [rowAddr, .const 8])) = some (.val (.word (BitVec.ofNat 64 (enc rows[i]).length))) := by
-    rw [eval_load_word v1 _ (R + BitVec.ofNat 64 (16 * i) + 8)
-      (by simp only [evalHOLExact, evalListHOLExact]; rw [hraddr]; simp [wordOpHOL, wordOp, valueIsWord, valueWord])
-      (by show u.memaddrs _; rw [hB.addrs]; exact rd2)]
-    show some (ValueHOL.val (u.memory _)) = _; rw [hB.mem, rm2]
+  obtain ⟨hlen, P, hrow, hPw⟩ := hE v1 i hi (by omega) hB1 hv1V
   have hnext : rows[i] ≠ a → probeR rows slots n a (f' + 1) j = probeR rows slots n a f' ((j + 1) % n) := by
     intro hne; have : rows[i]? ≠ some a := by simp [hi]; exact hne
     simp [probeR, hvs, this]
@@ -263,13 +277,9 @@ theorem probe_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVe
       (BitVec.ofNat 64 (enc a).length) = true := by simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hle]
   simp only [hc, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
   -- set up the comparison
-  have hrow : @evalHOLExact 64 σ _ v1.toExact (fun a => Classical.propDecidable (v1.memaddrs a))
-      (.load .one rowAddr) = some (.val (.word P)) := by
-    rw [eval_load_word v1 _ _ hraddr (by show u.memaddrs _; rw [hB.addrs]; exact rd1)]
-    show some (ValueHOL.val (u.memory _)) = _; rw [hB.mem, rm1]
   obtain ⟨wa0, ha0⟩ := hB1.cw lWa (by decide)
-  rw [seq_normal _ (show evaluateHOLFiniteState v1 cmpSetup = _ from by
-    unfold cmpSetup
+  rw [seq_normal _ (show evaluateHOLFiniteState v1 (cmpSetupG keyE) = _ from by
+    unfold cmpSetupG
     rw [seq_normal _ (ConsLoop.assign_local v1 lWa _ P wa0 hrow ha0)]
     have hB2 := base_set hB1 lWa (by decide) P
     obtain ⟨wb0, hb0⟩ := hB2.cw lWb (by decide)
@@ -351,6 +361,44 @@ end
 section
 variable {σ : Type} {α : Type} [DecidableEq α]
 
+theorem probeLoopG_spec (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α)
+    (slots : List Nat) (n b : Nat) (S R K : BitVec 64) (a : α) (ans : PR) (lenE keyE : ExpHOL 64)
+    (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc rows slots n S R)
+    (hE : RowE t0 enc rows n S R K (enc a).length lenE keyE) (hK : Words t0 K (enc a))
+    (hKl : (enc a).length < 2 ^ 61)
+    (hnamed : ∀ (j i : Nat), slots[j]? = some (i + 1) → i < rows.length) (hinj : ∀ x y, enc x = enc y → x = y)
+    (u0 : PanSemStateFiniteExact 64 σ) (hI : LInv t0 enc rows slots n S R K a ans u0) :
+    Stop (evaluateHOLFiniteState u0 (probeLoopG lenE keyE)).1 ∨ ((evaluateHOLFiniteState u0 (probeLoopG lenE keyE)).1 = none ∧
+      LInv t0 enc rows slots n S R K a ans (evaluateHOLFiniteState u0 (probeLoopG lenE keyE)).2 ∧
+      (evaluateHOLFiniteState u0 (probeLoopG lenE keyE)).2.locals.lookup lG = some (.val (.word 0))) := by
+  have := while_stop (vv lG) (probeBodyG lenE keyE) (LInv t0 enc rows slots n S R K a ans)
+    (fun u => LInv t0 enc rows slots n S R K a ans u ∧ u.locals.lookup lG = some (.val (.word 0)))
+    (fun u hu => by
+      obtain ⟨_, f, j, _, _, _, _, br⟩ := id hu
+      rcases br with ⟨hgo, _⟩ | ⟨hg0, _⟩
+      · exact ⟨1, by simp [evalHOLFinite, vv, evalHOLExact, hgo], fun h => absurd h (by decide),
+          fun _ _ => probe_stepG t0 enc rows slots n b S R K a ans lenE keyE hn hb hmem hE hK hKl hnamed hinj u hu hgo⟩
+      · exact ⟨0, by simp [evalHOLFinite, vv, evalHOLExact, hg0], fun _ => ⟨hu, hg0⟩, fun h => absurd rfl h⟩)
+    u0 hI
+  rcases this with h | ⟨h1, h2, h3⟩
+  · exact Or.inl h
+  · exact Or.inr ⟨h1, h2, h3⟩
+
+/-- The generic tables' row access: through the row record. -/
+theorem rowE_row (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α) (slots : List Nat)
+    (n : Nat) (S R K : BitVec 64) (L : Nat) (hmem : VMem t0 enc rows slots n S R) :
+    RowE t0 enc rows n S R K L rowLenE rowKeyE := by
+  intro s i hi hi60 hB hV
+  obtain ⟨P, rd1, rd2, rm1, rm2, hPw⟩ := hmem.row i hi
+  have hraddr := eval_rowAddr s R i hi60 hB.r hV
+  refine ⟨?_, P, ?_, hPw⟩
+  · rw [rowLenE, eval_load_word s _ (R + BitVec.ofNat 64 (16 * i) + 8)
+      (by simp only [evalHOLExact, evalListHOLExact]; rw [hraddr]; simp [wordOpHOL, wordOp, valueIsWord, valueWord])
+      (by rw [hB.addrs]; exact rd2)]
+    rw [hB.mem, rm2]
+  · rw [rowKeyE, eval_load_word s _ _ hraddr (by rw [hB.addrs]; exact rd1)]
+    rw [hB.mem, rm1]
+
 theorem probeLoop_spec (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α)
     (slots : List Nat) (n b : Nat) (S R K : BitVec 64) (a : α) (ans : PR)
     (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc rows slots n S R) (hK : Words t0 K (enc a))
@@ -360,18 +408,8 @@ theorem probeLoop_spec (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (B
     Stop (evaluateHOLFiniteState u0 probeLoop).1 ∨ ((evaluateHOLFiniteState u0 probeLoop).1 = none ∧
       LInv t0 enc rows slots n S R K a ans (evaluateHOLFiniteState u0 probeLoop).2 ∧
       (evaluateHOLFiniteState u0 probeLoop).2.locals.lookup lG = some (.val (.word 0))) := by
-  have := while_stop (vv lG) probeBody (LInv t0 enc rows slots n S R K a ans)
-    (fun u => LInv t0 enc rows slots n S R K a ans u ∧ u.locals.lookup lG = some (.val (.word 0)))
-    (fun u hu => by
-      obtain ⟨_, f, j, _, _, _, _, br⟩ := id hu
-      rcases br with ⟨hgo, _⟩ | ⟨hg0, _⟩
-      · exact ⟨1, by simp [evalHOLFinite, vv, evalHOLExact, hgo], fun h => absurd h (by decide),
-          fun _ _ => probe_step t0 enc rows slots n b S R K a ans hn hb hmem hK hKl hnamed hinj u hu hgo⟩
-      · exact ⟨0, by simp [evalHOLFinite, vv, evalHOLExact, hg0], fun _ => ⟨hu, hg0⟩, fun h => absurd rfl h⟩)
-    u0 hI
-  rcases this with h | ⟨h1, h2, h3⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨h1, h2, h3⟩
+  exact probeLoopG_spec t0 enc rows slots n b S R K a ans _ _ hn hb hmem
+    (rowE_row t0 enc rows slots n S R K _ hmem) hK hKl hnamed hinj u0 hI
 
 end
 

@@ -643,7 +643,8 @@ def GPost {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 σ) (g : V
   s.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ (b' + 1) - 1)))) ∧
   (∀ y, y ≠ lM → y ∉ A → s.locals.lookup y = t.locals.lookup y) ∧
   s.memaddrs = t.memaddrs ∧ s.code = t.code ∧ s.globals = t.globals ∧ s.topAddr = t.topAddr ∧
-  (∀ c, ¬ inR g c → s.memory c = t.memory c)
+  (∀ c, ¬ inR g c → s.memory c = t.memory c) ∧
+  (∀ c, c = g.C ∨ c = g.C + 8 ∨ g.R.toNat ≤ c.toNat → s.memory c = t.memory c)
 
 theorem gpost_dec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → List (BitVec 64))
     (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (hu b' : Nat) (A : List MlS) (x : MlS) (hx : x ≠ lM)
@@ -656,9 +657,9 @@ theorem gpost_dec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 σ
       ((evaluateHOLFiniteState t (.dec x .one (.const 0) body)).1 = none ∧
         GPost t g enc rows ders hu b' A (evaluateHOLFiniteState t (.dec x .one (.const 0) body)).2) := by
   rw [dec_word_eq t x (.const 0) 0 body (eval_const t 0)]
-  rcases h with h | ⟨hn, ⟨sl, hT, hi⟩, hm, hM, hl, ha, hc, hg, ht, hfr⟩
+  rcases h with h | ⟨hn, ⟨sl, hT, hi⟩, hm, hM, hl, ha, hc, hg, ht, hfr, hfr2⟩
   · exact Or.inl h
-  refine Or.inr ⟨hn, ⟨sl, vt_of_eq hT rfl rfl, hi⟩, hm, ?_, fun y hy hA => ?_, ha, hc, hg, ht, hfr⟩
+  refine Or.inr ⟨hn, ⟨sl, vt_of_eq hT rfl rfl, hi⟩, hm, ?_, fun y hy hA => ?_, ha, hc, hg, ht, hfr, hfr2⟩
   · show (HolFiniteMapExact.resVarEq _ _).lookup lM = _
     rw [lookup_resVar_other _ _ _ _ (Ne.symm hx)]; exact hM
   · show (HolFiniteMapExact.resVarEq _ _).lookup y = _
@@ -815,7 +816,7 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
       u5.memory c = t.memory c := fun c h1 h2 => by rw [hout5 c h2]; exact hm4 c h1 h2
   refine Or.inr ⟨hn5, ⟨sl, ?_, hinv⟩, ?_, ?_, fun y hy hA => ?_, by rw [hd5, hd4, hd0], by rw [hc5]; show u3.code = _; rw [hc3]; rfl,
     by rw [hg5]; show u3.globals = _; rw [hg3]; rfl, by rw [ht5]; show u3.topAddr = _; rw [ht3]; rfl,
-    fun c hc => ?_⟩
+    fun c hc => ?_, fun c hc => by rw [hm5 c (hnotS c hc).1 (hnotS c hc).2, hm0]⟩
   · refine vt_relive b' (b' + 1) hT sl hlayS (by rw [hd5, hd4]) (fun c hc => ?_) ?_
     · rw [hm5 c (hnotS c hc).1 (hnotS c hc).2]
     · intro j hj
@@ -842,8 +843,8 @@ theorem gpost_restore {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 6
     (hx : x ≠ lM) (v : BitVec 64) (s : PanSemStateFiniteExact 64 σ)
     (h : GPost (setVarHOLFinite x (.val (.word v)) t) g enc rows ders hu b' [] s) :
     GPost t g enc rows ders hu b' [] { s with locals := HolFiniteMapExact.resVarEq s.locals (x, t.locals.lookup x) } := by
-  obtain ⟨⟨sl, hT, hi⟩, hm, hM, hl, ha, hc, hg, ht, hfr⟩ := h
-  refine ⟨⟨sl, vt_of_eq hT rfl rfl, hi⟩, hm, ?_, fun y hy _ => ?_, ha, hc, hg, ht, hfr⟩
+  obtain ⟨⟨sl, hT, hi⟩, hm, hM, hl, ha, hc, hg, ht, hfr, hfr2⟩ := h
+  refine ⟨⟨sl, vt_of_eq hT rfl rfl, hi⟩, hm, ?_, fun y hy _ => ?_, ha, hc, hg, ht, hfr, hfr2⟩
   · show (HolFiniteMapExact.resVarEq _ _).lookup lM = _
     rw [lookup_resVar_other _ _ _ _ (Ne.symm hx)]; exact hM
   · show (HolFiniteMapExact.resVarEq _ _).lookup y = _
@@ -1065,7 +1066,7 @@ theorem internVG_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [D
     obtain ⟨q1, s1⟩ := q
     simp only at hn1 hG; subst hn1
     rw [seq_normal _ hq]
-    obtain ⟨⟨sl, hT1, hi1⟩, hm1, hM1, hl1, d1, c1, g1, ta1, hfr1⟩ := hG
+    obtain ⟨⟨sl, hT1, hi1⟩, hm1, hM1, hl1, d1, c1, g1, ta1, hfr1, -⟩ := hG
     have l1 : ∀ y, y ≠ lM → s1.locals.lookup y = t.locals.lookup y := fun y hy => hl1 y hy List.not_mem_nil
     have hK1 : Words s1 K (enc x) := fun k hk => by
       obtain ⟨a1, a2⟩ := hK k hk

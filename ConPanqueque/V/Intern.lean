@@ -310,7 +310,7 @@ theorem internV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
         (fun y hy => by
           have : y ≠ lI := fun e => by subst e; revert hy; decide
           obtain ⟨z, hz⟩ := hB6.cw y hy; exact ⟨z, by lk [w0]; exact hz⟩)
-      with hs | ⟨hn7, hlt, hVT, hd7, hc7, hg7, ht7, hm7, hl7, hC7⟩
+      with hs | ⟨hn7, hlt, hVT, hd7, hc7, hg7, ht7, hm7, hl7, hC7, -⟩
     · exact Or.inl (seq_stop _ _ _ hs)
     generalize hiw : evaluateHOLFiniteState w0 insBody = ist at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7
     obtain ⟨i1, w⟩ := ist

@@ -4,10 +4,10 @@ open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
 
 /-!
-# Interning `app f a`, in the shared-remainder style, with side keys
+# Interning `app f a`, in the shared-remainder style, with packed keys
 
 The node through `eBin2` (the generic two-child intern) at kind 13 with wide handles; its tail
-`eRestApp` is `eRest` with the app tiers' side-key intern (`internTwoW`, `DESIGN-APPKEYS.md`).
+`eRestApp` is `eRest` with the app tiers' packed-key intern (`internTwoA`, `V/KA.lean`).
 -/
 
 namespace ConPanqueque.V
@@ -19,7 +19,7 @@ def eRestApp (k w : Nat) : ProgHOL 64 :=
   (.seq (.assign .local lSg (descK k 1))
   (.seq (.assign .local lK (vv lKb))
   (.seq (.assign .local lL (.const (BitVec.ofNat 64 w)))
-    internTwoW)))))
+    internTwoA)))))
 
 section
 variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
@@ -43,19 +43,19 @@ theorem tailW_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (en
     (hsg : u.locals.lookup lSg = some (.val (.word (descAddr L k 1))))
     (hon : u.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
     (hsk : u.locals.lookup lSk = some (.val (.word (if sk then 1 else 0)))) :
-    Stop (evaluateHOLFiniteState u internTwoW).1 ∨
-      ((evaluateHOLFiniteState u internTwoW).1 =
+    Stop (evaluateHOLFiniteState u internTwoA).1 ∨
+      ((evaluateHOLFiniteState u internTwoA).1 =
           some (.returned (.val (.word (hwd (twoTier P Sc on sk x d mkP mkS).2.2)))) ∧
-        TabAtW (evaluateHOLFiniteState u internTwoW).2 L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP ∧
-        TabAtW (evaluateHOLFiniteState u internTwoW).2 L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS ∧
-        (evaluateHOLFiniteState u internTwoW).2.code = u.code ∧
-        (evaluateHOLFiniteState u internTwoW).2.globals = u.globals ∧
-        (evaluateHOLFiniteState u internTwoW).2.memaddrs = u.memaddrs ∧
-        (evaluateHOLFiniteState u internTwoW).2.topAddr = u.topAddr ∧
-        ∀ c, ¬ inR (L.geo k 0) c → ¬ inR (L.geo k 1) c → (evaluateHOLFiniteState u internTwoW).2.memory c = u.memory c) := by
+        TabAtW (evaluateHOLFiniteState u internTwoA).2 L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP ∧
+        TabAtW (evaluateHOLFiniteState u internTwoA).2 L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS ∧
+        (evaluateHOLFiniteState u internTwoA).2.code = u.code ∧
+        (evaluateHOLFiniteState u internTwoA).2.globals = u.globals ∧
+        (evaluateHOLFiniteState u internTwoA).2.memaddrs = u.memaddrs ∧
+        (evaluateHOLFiniteState u internTwoA).2.topAddr = u.topAddr ∧
+        ∀ c, ¬ inR (L.geo k 0) c → ¬ inR (L.geo k 1) c → (evaluateHOLFiniteState u internTwoA).2.memory c = u.memory c) := by
   obtain ⟨⟨hD0, hc0, rp, dp, sp, hup, hP'⟩, hKW0⟩ := hP
   obtain ⟨⟨hD1, hc1, rs, ds, ss, hus, hS'⟩, hKW1⟩ := hS
-  rcases internTwoW_spec u enc dW hwd mkP mkS (L.base k 0) (L.base k 1) icap hmkP hmkS hinj P Sc (L.geo k 0) (L.geo k 1)
+  rcases internTwoA_spec u enc dW hwd mkP mkS (L.base k 0) (L.base k 1) icap hmkP hmkS hinj P Sc (L.geo k 0) (L.geo k 1)
       rp dp sp hup rs ds ss hus on sk x d KB (descAddr L k 0) (descAddr L k 1)
       (hpow 0 (by decide)).1 (hpow 0 (by decide)).2 hc0 (hicap 0 (by decide))
       (hpow 1 (by decide)).1 (hpow 1 (by decide)).2 hc1 (hicap 1 (by decide)) hP' hS' hD0 hD1 hdis hK hKl hKout hin
@@ -63,7 +63,7 @@ theorem tailW_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (en
     hs | ⟨hr, ⟨rp', dp', sp', hup', hP2⟩, ⟨rs', ds', ss', hus', hS2⟩, c3, g3, d3, ta3, fr3, k0', k1'⟩
   · exact Or.inl hs
   have dsc : ∀ tier, tier < 2 → ∀ m, m < 8 →
-      (evaluateHOLFiniteState u internTwoW).2.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) =
+      (evaluateHOLFiniteState u internTwoA).2.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) =
         u.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) := fun tier ht m hm =>
     fr3 _ (hdsc tier m ht hm).1 (hdsc tier m ht hm).2
   exact Or.inr ⟨hr, ⟨⟨fun m hm => by rw [d3, dsc 0 (by decide) m hm]; exact hD0 m hm, hc0, rp', dp', sp', hup', hP2⟩, k0'⟩,
@@ -134,18 +134,18 @@ theorem eRestApp_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl
   rw [seq_normal _ (ConsLoop.assign_local u5 lL _ (BitVec.ofNat 64 w) wl (eval_const u5 _) (by lk [u5, u4, u3, u2, u1]; exact hwl'))]
   let u6 := setVarHOLFinite lL (.val (.word (BitVec.ofNat 64 w))) u5
   have T := tailW_spec u6 L k enc dWN Enc.idxW mkP mkS icap hmkP hmkS hinj hicap P Sc st.scratchOn sk x d KB
-    ⟨tabAt_eq hPa.1 rfl rfl, kw_congr hPa.2 (fun _ => rfl) rfl⟩ ⟨tabAt_eq hSa.1 rfl rfl, kw_congr hSa.2 (fun _ => rfl) rfl⟩ h2 hS.pow hS.dis (fun tier m ht hm => ⟨(hS.dsc k tier m hk19 ht hm).1, (hS.dsc k tier m hk19 ht hm).2.1⟩)
+    ⟨tabAt_eq hPa.1 rfl rfl, ka_congr hPa.2 (fun _ => rfl) rfl⟩ ⟨tabAt_eq hSa.1 rfl rfl, ka_congr hSa.2 (fun _ => rfl) rfl⟩ h2 hS.pow hS.dis (fun tier m ht hm => ⟨(hS.dsc k tier m hk19 ht hm).1, (hS.dsc k tier m hk19 ht hm).2.1⟩)
     hK (by rw [hwl]; exact hw) (fun i hi => ⟨hS.kbo i k 0 (by omega) hk19 (by decide), hS.kbo i k 1 (by omega) hk19 (by decide)⟩)
     ⟨by lk [u6, u5], by lk [u6]; try rw [hwl], by lk [u6, u5, u4, u3, u2, u1]; exact ldv,
       by lk [u6, u5, u4, u3, u2, u1]; exact ldv2⟩
     (by lk [u6, u5, u4, u3]) (by lk [u6, u5, u4]) (by lk [u6, u5, u4, u3, u2]) (by lk [u6, u5, u4, u3, u2, u1]; exact lsk)
   rcases T with hs | ⟨hr, hP', hS', c3, g3, d3, ta3, fr3⟩
   · exact Or.inl hs
-  have agO : ∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → Agree L FLe u (evaluateHOLFiniteState u6 internTwoW).2 k' tier :=
+  have agO : ∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → Agree L FLe u (evaluateHOLFiniteState u6 internTwoA).2 k' tier :=
     fun k' tier h1 h2 h4 => ⟨fun m hm => fr3 _ (hS.dsc k' tier m h1 h2 hm).1 (hS.dsc k' tier m h1 h2 hm).2.1,
       fun c hc => fr3 c (hS.oth k' tier c h1 h2 h4 hc).1 (hS.oth k' tier c h1 h2 h4 hc).2⟩
   have flF : ∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) →
-      (evaluateHOLFiniteState u6 internTwoW).2.memory F = u.memory F := fun F hF =>
+      (evaluateHOLFiniteState u6 internTwoA).2.memory F = u.memory F := fun F hF =>
     fr3 F (hS.fls F hF).1 (hS.fls F hF).2.1
   rw [hres]
   refine Or.inr ⟨hr, ?_, c3.trans hc, g3.trans hg, d3.trans hd, ta3.trans hta, fun c h1 h2 => ?_⟩

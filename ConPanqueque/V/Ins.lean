@@ -351,7 +351,9 @@ def IP (base : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (ro
     r.2.memaddrs = base.memaddrs ∧ r.2.code = base.code ∧ r.2.globals = base.globals ∧ r.2.topAddr = base.topAddr ∧
     (∀ c, ¬ inR g c → r.2.memory c = base.memory c) ∧
     (∀ y, y ∉ A → y ∉ cscr → r.2.locals.lookup y = base.locals.lookup y) ∧
-    (g.C.toNat + 24 ≤ g.S.toNat → r.2.memory (g.C + 16) = base.memory (g.C + 16)))
+    (g.C.toNat + 24 ≤ g.S.toNat → r.2.memory (g.C + 16) = base.memory (g.C + 16)) ∧
+    (∀ i, i < rows.length → r.2.memory (g.R + BitVec.ofNat 64 (16 * i)) = base.memory (g.R + BitVec.ofNat 64 (16 * i))) ∧
+    r.2.memory (g.R + BitVec.ofNat 64 (16 * rows.length)) = .word (g.KH + BitVec.ofNat 64 (8 * hu)))
 
 theorem ip_dec {s : PanSemStateFiniteExact 64 σ} {x : MlS} {v : BitVec 64} {enc : α → List (BitVec 64)}
     {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {g : VGeo} {hu : Nat} {a : α} {dv dv2 : BitVec 64}
@@ -359,10 +361,10 @@ theorem ip_dec {s : PanSemStateFiniteExact 64 σ} {x : MlS} {v : BitVec 64} {enc
     (h : IP (setVarHOLFinite x (.val (.word v)) s) enc rows ders slots g hu a dv dv2 j (x :: A) r) :
     IP s enc rows ders slots g hu a dv dv2 j A
       (r.1, { r.2 with locals := HolFiniteMapExact.resVarEq r.2.locals (x, s.locals.lookup x) }) := by
-  rcases h with h | ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10⟩
+  rcases h with h | ⟨h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩
   · exact Or.inl h
   · refine Or.inr ⟨h1, h2, ⟨h3.slot, h3.row, h3.short, h3.cnt, h3.top, h3.hu_le, h3.dlen, h3.der, h3.le, h3.room,
-      h3.hroom, h3.layC, h3.layS, h3.layR, h3.layD, h3.layK⟩, h4, h5, h6, h7, h8, fun y hy hc => ?_, h10⟩
+      h3.hroom, h3.layC, h3.layS, h3.layR, h3.layD, h3.layK⟩, h4, h5, h6, h7, h8, fun y hy hc => ?_, h10, h11⟩
     by_cases e : y = x
     · subst e; exact lookup_resVar_same _ _ _
     · rw [lookup_resVar_other _ _ _ _ e, h9 y (by simp [e, hy]) hc]; exact lookup_setVar_other _ _ e
@@ -507,7 +509,7 @@ theorem ins_spec (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Lis
       rw [keep y hc']
       simp only [cscr, List.mem_cons, List.not_mem_nil, or_false, not_or] at hc'
       obtain ⟨n1, n2, n3, n4, n5⟩ := hc'
-      lk [t6, t5, t4, t3]; rfl, fun hC24 => ?_⟩
+      lk [t6, t5, t4, t3]; rfl, fun hC24 => ?_, ?_⟩
   rotate_left
   · -- the word at `C + 16` (below the slots)
     have tS : (g.S + BitVec.ofNat 64 (8 * j)).toNat = g.S.toNat + 8 * j := tn _ _ (by omega)
@@ -523,6 +525,29 @@ theorem ins_spec (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Lis
       (ne_of_toNat (by rw [tD8, tC16]; omega)) (ne_of_toNat (by rw [tS, tC16]; omega))
       (ne_of_toNat (by rw [tC16]; omega)) (ne_of_toNat (by rw [tC8, tC16]; omega)), hmem']
     exact wr_out _ _ _ _ (fun k hk => ne_of_toNat (by rw [hBk, tK _ (by omega), tC16]; omega))
+  · -- the row records: older rows kept, the new row's key pointer is the old top
+    have tS : (g.S + BitVec.ofNat 64 (8 * j)).toNat = g.S.toNat + 8 * j := tn _ _ (by omega)
+    have tD : (g.D + BitVec.ofNat 64 (16 * cnt)).toNat = g.D.toNat + 16 * cnt := tn _ _ (by omega)
+    have tD8 : (g.D + BitVec.ofNat 64 (16 * cnt) + 8).toNat = g.D.toNat + 16 * cnt + 8 := by
+      rw [tn8 _ (by rw [tD]; omega), tD]
+    have tR8 : (g.R + BitVec.ofNat 64 (16 * cnt) + 8).toNat = g.R.toNat + 16 * cnt + 8 := by
+      rw [tn8 _ (by rw [tR _ hlt]; omega), tR _ hlt]
+    rw [hc]
+    refine ⟨fun i hi => ?_, ?_⟩
+    · have tRi := tR i (by omega)
+      show insM w.memory _ _ _ _ _ _ _ _ _ _ _ = _
+      rw [insM_other _ _ _ _ _ _ _ _ _ _ _ _ (ne_of_toNat (by rw [tRi, tR _ hlt]; omega))
+        (ne_of_toNat (by rw [tRi, tR8]; omega)) (ne_of_toNat (by rw [tRi, tD]; omega))
+        (ne_of_toNat (by rw [tRi, tD8]; omega)) (ne_of_toNat (by rw [tRi, tS]; omega))
+        (ne_of_toNat (by rw [tRi]; omega)) (ne_of_toNat (by rw [tRi, tC8]; omega)), hmem']
+      exact wr_out _ _ _ _ (fun k hk => ne_of_toNat (by rw [hBk, tK _ (by omega), tRi]; omega))
+    · have tRn := tR _ hlt
+      show insM w.memory _ _ _ _ _ _ _ _ _ _ _ = _
+      simp only [insM, upd]
+      rw [ite_eq_right (ne_of_toNat (by rw [tRn, tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn]; omega)),
+        ite_eq_right (ne_of_toNat (by rw [tRn, tS]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn, tD8]; omega)),
+        ite_eq_right (ne_of_toNat (by rw [tRn, tD]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn, tR8]; omega)),
+        if_pos trivial, hB]
   -- memory outside the region
   have tS : (g.S + BitVec.ofNat 64 (8 * j)).toNat = g.S.toNat + 8 * j := tn _ _ (by omega)
   have tD : (g.D + BitVec.ofNat 64 (16 * cnt)).toNat = g.D.toNat + 16 * cnt := tn _ _ (by omega)
