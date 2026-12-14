@@ -1,4 +1,6 @@
 import ConPanqueque.V.KA
+import ConPanqueque.V.Hash2
+import ConPanqueque.V.Cmp2
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
@@ -6,7 +8,7 @@ open ConRon.Arena
 /-!
 # Interning into an app tier, with packed keys
 
-`internVA` is `internV` with the app probe (`probeLoopG lenAE keyAE`): a row's key is at `KH + 16·i`
+`internVA` is `internV` with the two-word hash (`hashLoop2`) and the app probe (`probeLoopC lenAE keyAE cmpLoop2`): a row's key is at `KH + 16·i`
 (`KA`, `V/KA.lean`), `KH` in the local `cka`, so the probe reads the slot and the key words, not the row.
 `internVA_spec`: `internV_spec`'s result, and `KA` kept.
 -/
@@ -16,10 +18,10 @@ namespace ConPanqueque.V
 def internVA : ProgHOL 64 :=
   .dec lWa .one (vv lK) (.dec lWb .one (.const 0) (.dec lWn .one (vv lL) (.dec lWeq .one (.const 0)
   (.dec lWg .one (.const 1) (.dec lWh .one (.const 0)
-  (.seq hashLoop
+  (.seq hashLoop2
   (.dec lJ .one (.op .and [vv lWh, vv lM]) (.dec lC .one (.op .add [vv lM, .const 1])
   (.dec lG .one (.const 1) (.dec lRes .one (.const 0) (.dec lV .one (.const 0)
-  (.seq (probeLoopG lenAE keyAE)
+  (.seq (probeLoopC lenAE keyAE cmpLoop2)
    (.ite (.cmp .notEqual (vv lRes) (.const 0)) (.return (hE (.op .sub [vv lRes, .const 1])))
     (.ite (.cmp .equal (vv lC) (.const 0)) hang
      (.dec lI .one (.load .one (vv lC0)) (.seq insBody (.return (hE (vv lI)))))))))))))))))))
@@ -96,10 +98,10 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
       t6.locals.lookup y = t.locals.lookup y := by
     intro y a1 a2 a3 a4 a5 a6; lk [t6, t5, t4, t3, t2, t1]
   -- hashing
-  rcases hashLoop_spec t6 K (enc x) (by omega) hK (by lk [t6, t5, t4, t3, t2, t1])
+  rcases hashLoop2_spec t6 K (enc x) (h2 x) hK (by lk [t6, t5, t4, t3, t2, t1])
       (by lk [t6, t5, t4, t3]) (by lk [t6]) (by lk [t6, t5]) with hs | ⟨hn1, hHI, hwh⟩
   · exact vresA_stop (seq_stop _ _ _ hs)
-  generalize hh : evaluateHOLFiniteState t6 hashLoop = hst at hn1 hHI hwh
+  generalize hh : evaluateHOLFiniteState t6 hashLoop2 = hst at hn1 hHI hwh
   obtain ⟨h1r, h1⟩ := hst
   simp only at hn1 hHI hwh; subst hn1
   rw [seq_normal _ hh]
@@ -164,12 +166,12 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
   have hKA5 : KA u5 g := ka_mem hKA (by have := hT.layR; have := hT.layD; have := hT.layK; omega)
     (fun c _ => by rw [hmem5])
   have lka5 : u5.locals.lookup lKa = some (.val (.word g.KH)) := by rw [back _ (by decide) (by decide)]; exact lka
-  rcases probeLoopG_spec u5 enc rows slots g.n g.b g.S g.R K x ans lenAE keyAE hn (by omega) hT5.vmem
+  rcases probeLoopC_spec u5 enc rows slots g.n g.b g.S g.R K x ans lenAE keyAE cmpLoop2 (cmpLoop2_cs enc x (h2 x)) hn (by omega) hT5.vmem
       (rowE_A u5 g g enc rows ders slots hu g.n g.S g.R K _ hKA5 hT5 rfl rfl rfl rfl h2 lka5 (by decide))
       hK5 hKl hinv.named hinj u5 hI
     with hs | ⟨hn6, hI6, hg6⟩
   · exact vresA_stop (seq_stop _ _ _ hs)
-  generalize hp : evaluateHOLFiniteState u5 (probeLoopG lenAE keyAE) = pst at hn6 hI6 hg6
+  generalize hp : evaluateHOLFiniteState u5 (probeLoopC lenAE keyAE cmpLoop2) = pst at hn6 hI6 hg6
   obtain ⟨p1, u⟩ := pst
   simp only at hn6 hI6 hg6; subst hn6
   rw [seq_normal _ hp]
