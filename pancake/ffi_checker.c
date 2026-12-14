@@ -184,8 +184,9 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
   if (rel_off) return;
   double t0 = rel_now();
   /* The first call only starts the clock: in a fresh process nothing has been written yet, and the
-     mincore scan over every band (~14M pages) would dominate a short run. */
-  if (rel_next == 0) { rel_next = t0 + 0.05; return; }
+     mincore scan over every band (~14M pages) would dominate a short run; a run under a second never
+     grows enough to need the pages back. */
+  if (rel_next == 0) { rel_next = t0 + 1.0; return; }
   if (t0 < rel_next) return;
   const unsigned long pg = 4096, np = REL_SLOTS / pg;
   if (!rel_vec) rel_vec = malloc(np + 1);
@@ -204,7 +205,7 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
     }
   }
   double t1 = rel_now();
-  rel_cost = t1 - t0; rel_next = t1 + 50 * rel_cost;
+  rel_cost = t1 - t0; rel_next = t1 + 100 * rel_cost;
 }
 
 

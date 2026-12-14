@@ -729,6 +729,7 @@ def codeEntries (C : ConPanqueque.T.Ctx) : List (MlS × (List (MlS × ShapeHOL) 
   (ConPanqueque.T.Decl.fTpgs, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) [ConPanqueque.T.Decl.eqW], ConPanqueque.T.Decl.tpgsBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Decl.fEq1, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Decl.eq1Params, ConPanqueque.T.Decl.eq1Body C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Decl.fSa, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Decl.sbParams, ConPanqueque.T.Decl.saBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
+  (ConPanqueque.T.Decl.fSaGo, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Decl.sbParams, ConPanqueque.T.Decl.saGoBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Decl.fSl, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Decl.slParams, ConPanqueque.T.Decl.slBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Decl.fCra, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) [ConPanqueque.T.Decl.eqW], ConPanqueque.T.Decl.craBody, Flapjack.Pancake.PanLang.ShapeHOL.one)),
   (ConPanqueque.T.Decl.fCg, (List.map (fun p => (p, Flapjack.Pancake.PanLang.ShapeHOL.one)) ConPanqueque.T.Decl.cgParams, ConPanqueque.T.Decl.cgBody C, Flapjack.Pancake.PanLang.ShapeHOL.one)),
