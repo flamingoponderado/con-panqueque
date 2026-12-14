@@ -161,6 +161,18 @@ theorem Rl_row (x y N i : Nat) (hy : y < B ^ (limbs y).length) (h : i + (limbs y
       · rw [ite_eq_right hl, dg_big _ _ (Nat.lt_of_lt_of_le (Pm_lt x y i hy) (Nat.pow_le_pow_right Bpos (by omega))),
           dg_big _ _ (Nat.lt_of_lt_of_le (Pm_lt x y (i + 1) hy) (Nat.pow_le_pow_right Bpos (by omega)))]
 
+/-- A zero limb `x_i` leaves the cells as they are: the row it would add is zero. -/
+theorem Rl_zero_row (x y N i : Nat) (hy : y < B ^ (limbs y).length) (h0 : x / B ^ i % B = 0) :
+    Rl x y N (i + 1) 0 = Rl x y N i 0 := by
+  have hP : Pm x y (i + 1) = Pm x y i := by
+    rw [Pm_succ x y i hy]; unfold Tm; rw [h0]; simp
+  apply List.ext_getElem
+  · simp [Rl_length]
+  · intro k h1 h2
+    have hk : k < N := by simpa [Rl_length] using h1
+    rw [Rl_get x y N (i + 1) 0 k hk, Rl_get x y N i 0 k hk, Tm_zero, Tm_zero, hP]
+    split <;> split <;> rfl
+
 theorem Rl_init (x y N : Nat) : Rl x y N 0 0 = List.replicate N 0 := by
   apply List.ext_getElem
   · simp [Rl_length]

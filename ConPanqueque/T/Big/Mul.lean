@@ -2485,18 +2485,23 @@ def mulInner : ProgHOL 64 :=
     (.seq (.assign .local mQr (.op .add [vv mQr, .const 8]))
     (.assign .local mJ (.op .add [vv mJ, .const 1])))))))))
 
+/-- One row: `r[i + j] += x_i * y_j` with the carry, the carry into `r[i + ly]`. -/
+def mulRowP : ProgHOL 64 :=
+  .seq (.assign .local mC (.const 0))
+  (.seq (.assign .local mQb (.op .add [vv mY, .const 8]))
+  (.seq (.assign .local mQr (vv mQr0))
+  (.seq (.assign .local mJ (.const 0))
+  (.seq mulInner
+  (.store (vv mQr) (vv mC))))))
+
+/-- The rows; a zero limb `x_i` skips its row (it would add zero, and `r[i + ly]` is still zero). -/
 def mulOuter : ProgHOL 64 :=
   .while (.cmp .lower (vv mI) (vv mLa))
     (.seq (.assign .local mU (.load .one (vv mQa)))
-    (.seq (.assign .local mC (.const 0))
-    (.seq (.assign .local mQb (.op .add [vv mY, .const 8]))
-    (.seq (.assign .local mQr (vv mQr0))
-    (.seq (.assign .local mJ (.const 0))
-    (.seq mulInner
-    (.seq (.store (vv mQr) (vv mC))
+    (.seq (.ite (vv mU) mulRowP .skip)
     (.seq (.assign .local mQa (.op .add [vv mQa, .const 8]))
     (.seq (.assign .local mQr0 (.op .add [vv mQr0, .const 8]))
-    (.assign .local mI (.op .add [vv mI, .const 1])))))))))))
+    (.assign .local mI (.op .add [vv mI, .const 1]))))))
 
 def mulZero : ProgHOL 64 :=
   .while (.cmp .lower (vv mZi) (vv mN))
@@ -2688,6 +2693,22 @@ theorem step_mulInner {C : Ctx} (hok : CtxOK C) {s : AState} {Γr : Env} {D : Li
 def mulGout (Γ0 : Env) (C : Ctx) (od oa i : Nat) : Env :=
   (mI, BitVec.ofNat 64 i) :: (mQr0, cellA C (od + 1 + i)) :: (mQa, cellA C (oa + 1 + i)) :: Γ0
 
+theorem step_skipM {P Q : PState σ → Prop} (h : ∀ t, P t → Q t) : Step P .skip Q := by
+  intro t ht
+  right
+  have e : evaluateHOLFiniteState t .skip = (none, t) := by rw [evaluateHOLFiniteState_eq_evaluate_def]
+  rw [e]; exact ⟨rfl, h t ht⟩
+
+theorem step_ifM {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {Q : PState σ → Prop}
+    {c1 c2 : ProgHOL 64} (e : ExpHOL 64) (w : BitVec 64) (he : sev Γ e = some w)
+    (h1 : w ≠ 0 → Step (Inv C s Γ M D) c1 Q) (h2 : w = 0 → Step (Inv C s Γ M D) c2 Q) :
+    Step (Inv C s Γ M D) (.ite e c1 c2) Q := by
+  intro t ht
+  rw [ite_word t e c1 c2 w (inv_ev ht he)]
+  by_cases hw : w ≠ 0
+  · rw [ite_eq_left hw]; exact h1 hw t ht
+  · rw [ite_eq_right hw]; exact h2 (by simpa using hw) t ht
+
 theorem mul_outer {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env} {D : List MlS} {rest : ProgHOL 64}
     {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (x y N : Nat) (B0 : List (BitVec 64)) (od oa ob : Nat)
     (hba : BlkAt B0 oa (limbs x)) (hbb : BlkAt B0 ob (limbs y))
@@ -2720,42 +2741,64 @@ theorem mul_outer {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env}
     rw [setR_get_lo _ _ _ _ (by omega) (by omega), hba.2 i (by simpa using hi)]
     simp [limbs_getElem x i hi]
   refine step_seq (step_heapLoadI' (C := ctxH C _) mU (vv mQa) (oa + 1 + i) _ hxi du (by simp [mulGout]; rfl)) ?_
-  refine step_seq (step_assignI mC (.const 0) (BitVec.ofNat 64 0) dc rfl) ?_
-  refine step_seq (step_assignI mQb _ (cellA C (ob + 1 + 0)) dqb (by simp [sev, mulGout, hY]; exact cellA_add8 C _)) ?_
-  refine step_seq (step_assignI mQr (vv mQr0) (cellA C (od + 1 + i + 0)) dqr (by simp [mulGout])) ?_
-  refine step_seq (step_assignI mJ (.const 0) (BitVec.ofNat 64 0) dj rfl) ?_
   let Γr : Env := (mU, BitVec.ofNat 64 (x / B ^ i % B)) :: mulGout Γ0 C od oa i
-  refine step_seq (step_mono (step_mulInner (C := C) (Γr := Γr) hok x y N B0 od ob i hbb hlb (by omega) (by omega)
-    (by omega) hD ⟨dv, dr, dc, dqb, dqr, dj⟩ (by simp [Γr, mulGout, hLb]) (by simp [Γr])
-    (fun z hz => by
-      have h1 := hn z hz
-      simp only [mulTemps, List.mem_cons, List.not_mem_nil, or_false] at hz
-      rcases hz with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> simpa [Γr, mulGout] using h1)
-    (by simp [Γr, mulGout, nv]) (by simp [Γr, mulGout, nr]))
-    (fun t ht => inv_envMono ht (fun z v hz => ?_)) (fun _ h => h)) ?_
-  · simp only [mulGin, Γr, mulGout, Env.get_cons, cr_zero] at hz ⊢
+  have hdx := Nat.mod_lt (x / B ^ i) Bpos
+  -- the row, or nothing for a zero limb: either way the cells are `Rl x y N (i + 1) 0`
+  refine step_seq (Q := Inv (ctxH C (setR B0 (od + 1) (Rl x y N (i + 1) 0))) s Γr [] D)
+    (step_ifM (vv mU) (BitVec.ofNat 64 (x / B ^ i % B)) (by simp) (fun hw => ?_) (fun hw => ?_)) ?_
+  · unfold mulRowP
+    refine step_seq (step_assignI mC (.const 0) (BitVec.ofNat 64 0) dc rfl) ?_
+    refine step_seq (step_assignI mQb _ (cellA C (ob + 1 + 0)) dqb (by simp [sev, mulGout, hY]; exact cellA_add8 C _)) ?_
+    refine step_seq (step_assignI mQr (vv mQr0) (cellA C (od + 1 + i + 0)) dqr (by simp [mulGout])) ?_
+    refine step_seq (step_assignI mJ (.const 0) (BitVec.ofNat 64 0) dj rfl) ?_
+    refine step_seq (step_mono (step_mulInner (C := C) (Γr := Γr) hok x y N B0 od ob i hbb hlb (by omega) (by omega)
+      (by omega) hD ⟨dv, dr, dc, dqb, dqr, dj⟩ (by simp [Γr, mulGout, hLb]) (by simp [Γr])
+      (fun z hz => by
+        have h1 := hn z hz
+        simp only [mulTemps, List.mem_cons, List.not_mem_nil, or_false] at hz
+        rcases hz with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> simpa [Γr, mulGout] using h1)
+      (by simp [Γr, mulGout, nv]) (by simp [Γr, mulGout, nr]))
+      (fun t ht => inv_envMono ht (fun z v hz => ?_)) (fun _ h => h)) ?_
+    · simp only [mulGin, Γr, mulGout, Env.get_cons, cr_zero] at hz ⊢
+      by_cases e1 : z = mJ
+      · subst e1; simpa using hz
+      by_cases e2 : z = mQr
+      · subst e2; simpa using hz
+      by_cases e3 : z = mQb
+      · subst e3; simpa using hz
+      by_cases e4 : z = mC
+      · subst e4; simpa using hz
+      simp [e1, e2, e3, e4] at hz ⊢; exact hz
+    have hlenL : od + 1 + (Rl x y N i (limbs y).length).length ≤ B0.length := by rw [Rl_length]; omega
+    have hj1 : od + 1 + i + (limbs y).length < (ctxH C (setR B0 (od + 1) (Rl x y N i (limbs y).length))).H.length := by
+      show _ < (setR B0 (od + 1) _).length; rw [setR_length _ _ _ hlenL]; omega
+    refine step_mono (step_heapStoreI (ctxOK_H hok _) (vv mQr) (vv mC) _ hj1 (BitVec.ofNat 64 (cr x y i (limbs y).length))
+      (by simp [mulGin]; rfl) (by simp [mulGin])) (fun _ h => h) (fun t ht => ?_)
+    change Inv (ctxH C ((setR B0 (od + 1) (Rl x y N i (limbs y).length)).set (od + 1 + i + (limbs y).length) _))
+      s _ [] D t at ht
+    rw [show od + 1 + i + (limbs y).length = od + 1 + (i + (limbs y).length) by omega,
+      setR_set _ _ _ _ _ hlenL (by rw [Rl_length]; omega), Rl_row x y N i hyB (by omega)] at ht
+    refine inv_envMono ht (fun z v hz => ?_)
+    simp only [mulGin, Env.get_cons]
     by_cases e1 : z = mJ
-    · subst e1; simpa using hz
+    · subst e1; simp [Γr, mulGout, nj] at hz
     by_cases e2 : z = mQr
-    · subst e2; simpa using hz
+    · subst e2; simp [Γr, mulGout, nqr] at hz
     by_cases e3 : z = mQb
-    · subst e3; simpa using hz
+    · subst e3; simp [Γr, mulGout, nqb] at hz
     by_cases e4 : z = mC
-    · subst e4; simpa using hz
-    simp [e1, e2, e3, e4] at hz ⊢; exact hz
-  have hlenL : od + 1 + (Rl x y N i (limbs y).length).length ≤ B0.length := by rw [Rl_length]; omega
-  have hj1 : od + 1 + i + (limbs y).length < (ctxH C (setR B0 (od + 1) (Rl x y N i (limbs y).length))).H.length := by
-    show _ < (setR B0 (od + 1) _).length; rw [setR_length _ _ _ hlenL]; omega
-  refine step_seq (step_heapStoreI (ctxOK_H hok _) (vv mQr) (vv mC) _ hj1 (BitVec.ofNat 64 (cr x y i (limbs y).length))
-    (by simp [mulGin]; rfl) (by simp [mulGin])) ?_
-  change Step (Inv (ctxH C ((setR B0 (od + 1) (Rl x y N i (limbs y).length)).set (od + 1 + i + (limbs y).length) _))
-    s _ [] D) _ _
-  rw [show od + 1 + i + (limbs y).length = od + 1 + (i + (limbs y).length) by omega,
-    setR_set _ _ _ _ _ hlenL (by rw [Rl_length]; omega), Rl_row x y N i hyB (by omega)]
-  refine step_seq (step_assignI mQa _ (cellA C (oa + 1 + i + 1)) dqa (by simp [sev, mulGin, Γr, mulGout]; exact cellA_add8 C _)) ?_
+    · subst e4; simp [Γr, mulGout, nc] at hz
+    simp [e1, e2, e3, e4]; exact hz
+  · have h0 : x / B ^ i % B = 0 := by
+      have := congrArg BitVec.toNat hw
+      simp only [BitVec.toNat_ofNat] at this
+      rwa [Nat.mod_eq_of_lt hdx] at this
+    refine step_skipM (fun t ht => ?_)
+    rw [Rl_zero_row x y N i hyB h0]; exact ht
+  refine step_seq (step_assignI mQa _ (cellA C (oa + 1 + i + 1)) dqa (by simp [sev, Γr, mulGout]; exact cellA_add8 C _)) ?_
   refine step_seq (step_assignI mQr0 _ (cellA C (od + 1 + i + 1)) dqr0
-    (by simp [sev, mulGin, Γr, mulGout]; exact cellA_add8 C _)) ?_
-  refine step_mono (step_assignI mI _ (BitVec.ofNat 64 (i + 1)) di (by simp [sev, mulGin, Γr, mulGout]; exact word_add1_eq i))
+    (by simp [sev, Γr, mulGout]; exact cellA_add8 C _)) ?_
+  refine step_mono (step_assignI mI _ (BitVec.ofNat 64 (i + 1)) di (by simp [sev, Γr, mulGout]; exact word_add1_eq i))
     (fun _ h => h) (fun t ht => inv_envMono ht (fun z v hz => ?_))
   simp only [mulGout, Env.get_cons] at hz ⊢
   by_cases e1 : z = mI
@@ -2766,7 +2809,7 @@ theorem mul_outer {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env}
   · subst e3; simp_all [Nat.add_assoc]
   simp only [e1, e2, e3, ite_false] at hz
   have f : ∀ w, Γ0.get w = none → z ≠ w := fun w hw e => by subst e; rw [hw] at hz; simp at hz
-  simp [mulGin, Γr, mulGout, e1, e2, e3, f _ nu, f _ nc, f _ nqb, f _ nqr, f _ nj, hz]
+  simp [Γr, mulGout, e1, e2, e3, f _ nu, hz]
 
 def mulG3 (Γ2 : Env) (C : Ctx) (od n k : Nat) : Env :=
   (mK, BitVec.ofNat 64 k) :: (mQr, cellA C (od + 1 + k)) :: (mL, BitVec.ofNat 64 (limbs (n % B ^ k)).length) :: Γ2
