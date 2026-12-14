@@ -48,6 +48,14 @@ All 856 arena inputs up to 20 MB: **no verdict change** against stock con-ron; t
 | perf/magma-list-pair-n21 | 22.2 | 18.1 | 13.5 |
 | reachability | 14.6 | 9.2 | 7.9 |
 
+**v2, the twin's exact algorithm** (`proto-env` 630f741; Lean twin `inferEnvA` in the con-ron
+fork, branch `env-subst`): per-call cache keyed by (term, depth, env id) with a fresh id per push;
+terms whose open part is at most 128 deep are substituted and inferred through the knot (an
+open-node *count* criterion was either slow on fueled-chain or quadratic on app-lam). All 857
+inputs: no verdict change, nothing slower than stock con-ron by more than 10 % + 0.05 s, total
+1939 → 1923 s; beta-ladder 1.34 → 0.03, let-ladder 0.56 → 0.02, app-lam 6.46 → 0.03,
+fueled-chain 0.03.
+
 With it, con-ron is at or ahead of con-leche on every arena input except
 `perf/gf3-matrix-product` (3.40 vs 2.97 s) and `e2e/whnf_core_loop` (both time out).
 
