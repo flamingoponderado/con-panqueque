@@ -49,8 +49,8 @@ def ibLetT (r : CoreFnsA) (fe : IFEnv) (depth : Nat) (ty v b : EIdx) : AM EIdx :
   if !(← r.defeq depth tv ty) then
     fail (.invalid "let value type mismatch")
   else do
-    let ob ← instantiate1Fast coreWalkFuel b v 0
-    r.infer depth ob
+    let res ← inferEnvA r coreWalkFuel depth b #[v] 0 {}
+    pure res.1
 
 theorem inferBody_eq (r : CoreFnsA) (fe : IFEnv) (depth : Nat) (e : EIdx) :
     ConRon.Arena.inferBody r fe depth e = (view e >>= fun v => match v with

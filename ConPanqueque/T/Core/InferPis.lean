@@ -580,11 +580,8 @@ def pzParams : List MlS := [kFu, kD, pzT, pzK, pzF, pzS]
 def pzLocals : List MlS := [pzL, pzO, pzDk, pzB, pzH, lFl, lDh, lDt, lDg, lDi, lRp, lRn, pzV, pzSl, pzI, pzR]
 
 def pzBody : ProgHOL 64 := prologue pzLocals
-  (.seq (.assign .local pzL (.load .one (vv pzF)))
-  (.seq (.call (some (some (.local, pzO), none)) ExQ.fIrr
-      [vv pzF, .const 0, vv pzL, .const (BitVec.ofNat 64 coreWalkFuel), vv pzT, .const 0])
   (.seq (.assign .local pzDk (.op .add [vv kD, vv pzK]))
-  (.seq (.call (some (some (.local, pzB), none)) fI [vv kFu, vv pzDk, vv pzO])
+  (.seq (.call (some (some (.local, pzB), none)) fIEW [vv kFu, vv pzDk, vv pzT, vv pzF])
   (.seq (.call (some (some (.local, pzH), none)) fW [vv kFu, vv pzDk, vv pzB])
   (.ite (tagIsE pzH 2)
     (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pzH)) (.seq eViewP
@@ -592,7 +589,7 @@ def pzBody : ProgHOL 64 := prologue pzLocals
     (.seq (.assign .local pzSl (.load .one (vv pzS)))
     (.seq (.call (some (some (.local, pzI), none)) fPo [vv pzS, vv pzSl, vv pzV])
     (.seq (.call (some (some (.local, pzR), none)) fInternSort [vv pzI]) (.return (vv pzR)))))))))
-    hang))))))
+    hang))))
 
 def tqP := ofString "tqn_p"
 def tqT := ofString "tqn_t"
@@ -1400,12 +1397,15 @@ structure PzCodes (C : Ctx) : Prop where
   w : C.code.lookup fW = some (pmap kParams, whnfE C fWB, .one)
   irr : C.code.lookup ExQ.fIrr = some (ExQ.irrParams.map (fun p => (p, ShapeHOL.one)), ExQ.irrBody C, .one)
   q : ExQ.CodesQ C
+  ie : IeCodes C
+  iew : C.code.lookup fIEW = some (iewParams.map (fun p => (p, ShapeHOL.one)), iewBody, .one)
   po : C.code.lookup fPo = some (poParams.map (fun p => (p, ShapeHOL.one)), poBody, .one)
   lim : C.code.lookup fInternLImax = some ([(lEu, .one), (lEv, .one)], internLImaxBody, .one)
   srt : C.code.lookup fInternSort = some ([(lEu, .one)], sortBody, .one)
 
 theorem pz_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (hc : PzCodes C)
+    (hok : CtxOK C) (hc : PzCodes C) {daPs : List MlS} {daB : ProgHOL 64}
+    (hK : IeKnot (σ := σ) mode n C daPs daB) (hn : n < 2 ^ 64)
     (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
       (PostK (ctxH C H)))
@@ -1421,26 +1421,14 @@ theorem pz_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (inferPisLeaf (knot mode C n) C.fe d t k fvs.toArray stk.toArray) (PostK (ctxH C H)) := by
   refine specR_prologue (postK_locals _) (pz_none _ _) ?_
   unfold inferPisLeaf ensureSort
-  simp only [bind_assoc, instantiateListFast, List.size_toArray]
-  obtain ⟨hlo, hlv0⟩ := blkAt_get0 hbf
-  refine UD.specR_heapLoadI' (C := ctxH C H) pzL (vv pzF) ofv (BitVec.ofNat 64 fvs.length)
-    (by show H[ofv]? = _; rw [List.getElem?_eq_getElem hlo, hlv0]; simp) (by decide)
-    (by simp +decide [Env.get, pzParams, ctxEnv]; rfl) ?_
-  refine ILP.callE_spec (C := ctxH C H) pzO ExQ.fIrr ExQ.irrParams
-    [vv pzF, .const 0, vv pzL, .const (BitVec.ofNat 64 coreWalkFuel), vv pzT, .const 0] (ExQ.irrBody C)
-    [cellA C ofv, BitVec.ofNat 64 0, BitVec.ofNat 64 fvs.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW t,
-      BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-    ⟨by simp +decide [Env.get, pzParams, ctxEnv] <;> rfl, rfl, by simp, rfl, by simp +decide [Env.get, pzParams, ctxEnv],
-      rfl, trivial⟩
-    (ExQ.irr_spec ra (ctxH C H) (ctxOK_H hok H) (codesQ_H hc.q H) fvs.toArray ofv
-      (show BlkAt H ofv (fvs.toArray.toList.map Enc.idxW) by simpa using hbf) (by simp; omega) s
-      coreWalkFuel 0 fvs.length 0 t CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun ob s1 => ?_)
+  simp only [bind_assoc]
   refine specR_assignI pzDk _ (BitVec.ofNat 64 (d + k)) (by decide)
     (by simp +decide [sev, Env.get, pzParams, ctxEnv]; exact BitVec.ofNat_add_ofNat ..) ?_
-  refine Big.specR_callKC (C := ctxH C H) pzB fI kParams [vv kFu, vv pzDk, vv pzO] (inferE C fIB)
-    [BitVec.ofNat 64 n, BitVec.ofNat 64 (d + k), Enc.idxW ob] (by decide) rfl (by decide) hc.i
-    ⟨by simp +decide [Env.get, pzParams, ctxEnv], by simp, by simp, trivial⟩ (hI H s1 (d + k) ob hp (by omega))
-    (fun bt s2 H2 hp2 _ => ?_)
+  refine specR_iewI ra hok hc.ie hc.iew hK hn pzB (vv kFu) (vv pzDk) (vv pzT) (vv pzF) (d + k) t fvs.toArray ofv
+    (by decide) hp (by simpa using hbf) (by simp; omega) hdk (by simp +decide [sev, Env.get, pzParams, ctxEnv]) (by simp +decide [sev, Env.get, pzParams, ctxEnv]) (by simp +decide [sev, Env.get, pzParams, ctxEnv]) (by simp +decide [sev, Env.get, pzParams, ctxEnv] <;> rfl)
+    (fun r s2 H2 hp2 => ?_)
+  obtain ⟨bt, c1⟩ := r
+  dsimp only
   refine Big.specR_callKC (C := ctxH C H2) pzH fW kParams [vv kFu, vv pzDk, vv pzB] (whnfE C fWB)
     [BitVec.ofNat 64 n, BitVec.ofNat 64 (d + k), Enc.idxW bt] (by decide) rfl (by decide) hc.w
     ⟨by simp +decide [Env.get, pzParams, ctxEnv], by simp, by simp, trivial⟩ (hW H2 s2 (d + k) bt (hp.trans hp2) (by omega))
@@ -1494,7 +1482,8 @@ structure TqCodes (C : Ctx) : Prop where
   self : C.code.lookup fTq = some (tqParams.map (fun p => (p, ShapeHOL.one)), tqBody, .one)
 
 theorem tq_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (hc : TqCodes C)
+    (hok : CtxOK C) (hc : TqCodes C) {daPs : List MlS} {daB : ProgHOL 64}
+    (hK : IeKnot (σ := σ) mode n C daPs daB) (hn : n < 2 ^ 64)
     (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
       (PostK (ctxH C H)))
@@ -1521,7 +1510,7 @@ theorem tq_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW t, BitVec.ofNat 64 k, cellA C ofv, cellA C ost]
         (by decide) rfl (by decide) hc.pzf
         ⟨by simp [h1], by simp [h2], by simp [h3], by simp [h4], by simp [h5], by simp [h6], trivial⟩
-        (pz_spec ra mode n C hok hc.pz hI hW s d k t fvs stk ofv ost H hp hbf hbs hfl hsl hdk)
+        (pz_spec ra mode n C hok hc.pz hK hn hI hW s d k t fvs stk ofv ost H hp hbf hbs hfl hsl hdk)
   intro peel
   induction peel with
   | zero =>
@@ -1666,7 +1655,8 @@ theorem tq_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
 
 /-- `tq_specC` from fresh singleton accumulators. -/
 theorem tq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (hc : TqCodes C)
+    (hok : CtxOK C) (hc : TqCodes C) {daPs : List MlS} {daB : ProgHOL 64}
+    (hK : IeKnot (σ := σ) mode n C daPs daB) (hn : n < 2 ^ 64)
     (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
       (PostK (ctxH C H)))
@@ -1686,7 +1676,7 @@ theorem tq_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     have hs := capAt_of_blk hbs (by simp; omega) H.length
     simp only [List.length_map] at hf hs
     rw [hfl] at hf; rw [hsl] at hs
-    exact tq_specC ra mode n C hok hc hI hW d peel t k fvs stk ofv ost k k H H s hp (List.prefix_refl _) hf hs
+    exact tq_specC ra mode n C hok hc hK hn hI hW d peel t k fvs stk ofv ost k k H H s hp (List.prefix_refl _) hf hs
       hne hfl hsl hkp hdk
 
 end

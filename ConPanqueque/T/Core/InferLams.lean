@@ -926,15 +926,12 @@ def qeParams : List MlS := [kFu, kD, qeT, qeK, qeF, qeS]
 def qeLocals : List MlS := [qeL, qeO, qeDk, qeB, qeC, qeSl, qeR]
 
 def qeBody : ProgHOL 64 := prologue qeLocals
-  (.seq (.assign .local qeL (.load .one (vv qeF)))
-  (.seq (.call (some (some (.local, qeO), none)) ExQ.fIrr
-      [vv qeF, .const 0, vv qeL, .const (BitVec.ofNat 64 coreWalkFuel), vv qeT, .const 0])
   (.seq (.assign .local qeDk (.op .add [vv kD, vv qeK]))
-  (.seq (.call (some (some (.local, qeB), none)) fI [vv kFu, vv qeDk, vv qeO])
+  (.seq (.call (some (some (.local, qeB), none)) fIEW [vv kFu, vv qeDk, vv qeT, vv qeF])
   (.seq (.call (some (some (.local, qeC), none)) fAbsRF
       [.const (BitVec.ofNat 64 coreWalkFuel), vv kD, vv qeK, .const 0, vv qeB])
   (.seq (.assign .local qeSl (.load .one (vv qeS)))
-  (.seq (.call (some (some (.local, qeR), none)) fQo [vv kD, vv qeS, vv qeSl, vv qeC]) (.return (vv qeR)))))))))
+  (.seq (.call (some (some (.local, qeR), none)) fQo [vv kD, vv qeS, vv qeSl, vv qeC]) (.return (vv qeR)))))))
 
 section
 variable {σ : Type}
@@ -1009,9 +1006,12 @@ structure QeCodes (C : Ctx) : Prop where
   i : C.code.lookup fI = some (pmap kParams, inferE C fIB, .one)
   irr : C.code.lookup ExQ.fIrr = some (ExQ.irrParams.map (fun p => (p, ShapeHOL.one)), ExQ.irrBody C, .one)
   q : ExQ.CodesQ C
+  ie : IeCodes C
+  iew : C.code.lookup fIEW = some (iewParams.map (fun p => (p, ShapeHOL.one)), iewBody, .one)
 
 theorem qe_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (hc : QeCodes C)
+    (hok : CtxOK C) (hc : QeCodes C) {daPs : List MlS} {daB : ProgHOL 64}
+    (hK : IeKnot (σ := σ) mode n C daPs daB) (hn : n < 2 ^ 64)
     (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
       (PostK (ctxH C H)))
@@ -1024,24 +1024,14 @@ theorem qe_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (inferLamsLeaf (knot mode C n) d t k fvs.toArray stk.toArray) (PostK (ctxH C H)) := by
   refine specR_prologue (postK_locals _) (qe_none _ _) ?_
   unfold inferLamsLeaf
-  simp only [bind_assoc, instantiateListFast, List.size_toArray]
-  obtain ⟨hlo, hlv0⟩ := blkAt_get0 hbf
-  refine UD.specR_heapLoadI' (C := ctxH C H) qeL (vv qeF) ofv (BitVec.ofNat 64 fvs.length)
-    (by show H[ofv]? = _; rw [List.getElem?_eq_getElem hlo, hlv0]; simp) (by decide)
-    (by simp +decide [Env.get, qeParams, ctxEnv]; rfl) ?_
-  refine ILP.callE_spec (C := ctxH C H) qeO ExQ.fIrr ExQ.irrParams
-    [vv qeF, .const 0, vv qeL, .const (BitVec.ofNat 64 coreWalkFuel), vv qeT, .const 0] (ExQ.irrBody C)
-    [cellA C ofv, BitVec.ofNat 64 0, BitVec.ofNat 64 fvs.length, BitVec.ofNat 64 coreWalkFuel, Enc.idxW t,
-      BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-    ⟨by simp +decide [Env.get, qeParams, ctxEnv] <;> rfl, rfl, by simp, rfl, by simp +decide [Env.get, qeParams, ctxEnv], rfl, trivial⟩
-    (ExQ.irr_spec ra (ctxH C H) (ctxOK_H hok H) (codesQ_H hc.q H) fvs.toArray ofv
-      (show BlkAt H ofv (fvs.toArray.toList.map Enc.idxW) by simpa using hbf) (by simp; omega) s
-      coreWalkFuel 0 fvs.length 0 t CV.coreWalkFuel_lt (by decide) (by omega) (by decide)) (fun ob s1 => ?_)
+  simp only [bind_assoc]
   refine specR_assignI qeDk _ (BitVec.ofNat 64 (d + k)) (by decide)
     (by simp +decide [sev, Env.get, qeParams, ctxEnv]; exact BitVec.ofNat_add_ofNat ..) ?_
-  refine Big.specR_callKC (C := ctxH C H) qeB fI kParams [vv kFu, vv qeDk, vv qeO] (inferE C fIB)
-    [BitVec.ofNat 64 n, BitVec.ofNat 64 (d + k), Enc.idxW ob] (by decide) rfl (by decide) hc.i
-    ⟨by simp +decide [Env.get, qeParams, ctxEnv], by simp, by simp, trivial⟩ (hI H s1 (d + k) ob hp (by omega)) (fun bt s2 H2 hp2 _ => ?_)
+  refine specR_iewI ra hok hc.ie hc.iew hK hn qeB (vv kFu) (vv qeDk) (vv qeT) (vv qeF) (d + k) t fvs.toArray ofv
+    (by decide) hp (by simpa using hbf) (by simp; omega) hdk (by simp +decide [sev, Env.get, qeParams, ctxEnv]) (by simp +decide [sev, Env.get, qeParams, ctxEnv]) (by simp +decide [sev, Env.get, qeParams, ctxEnv]) (by simp +decide [sev, Env.get, qeParams, ctxEnv] <;> rfl)
+    (fun r s2 H2 hp2 => ?_)
+  obtain ⟨bt, c1⟩ := r
+  dsimp only
   refine ILP.callE_spec (C := ctxH C H2) qeC fAbsRF absRFParams
     [.const (BitVec.ofNat 64 coreWalkFuel), vv kD, vv qeK, .const 0, vv qeB] (ExR.fastBodyR C)
     [BitVec.ofNat 64 coreWalkFuel, BitVec.ofNat 64 d, BitVec.ofNat 64 k, BitVec.ofNat 64 0, Enc.idxW bt]

@@ -335,7 +335,8 @@ theorem qf_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C qfLocals ifaParams vals (by decide) (by decide)
 
 theorem qf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (hc : TqCodes C)
+    (hok : CtxOK C) (hc : TqCodes C) {daPs : List MlS} {daB : ProgHOL 64}
+    (hK : IeKnot (σ := σ) mode n C daPs daB) (hn : n < 2 ^ 64)
     (hI : ∀ (H : List (BitVec 64)) s1 d' e', C.H <+: H → d' < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d', Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d' e')
       (PostK (ctxH C H)))
@@ -401,7 +402,7 @@ theorem qf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       ⟨by simp +decide [Env.get, ifaParams, ctxEnv], by simp +decide [Env.get, ifaParams, ctxEnv], rfl, by simp +decide [Env.get, ifaParams, ctxEnv], rfl, by simp <;> rfl, by simp <;> rfl, trivial⟩
       (PostK (ctxH C H6)) (fun a w _ _ => w = Enc.idxW a) (fun a w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu tqParams _ rfl hlk)
-        (tq_spec ra mode n C hok hc hI hW d peelFuel b 1 [fv] [u] o5 o6 H6 s4 hpall hb5' hb6' rfl rfl
+        (tq_spec ra mode n C hok hc hK hn hI hW d peelFuel b 1 [fv] [u] o5 o6 H6 s4 hpall hb5' hb6' rfl rfl
           (by simp [peelFuel]) (by simp [peelFuel]; omega) (Nat.le_refl _) hdj))
       (fun r w s7 H7 hp7 hw => ?_)
     subst hw

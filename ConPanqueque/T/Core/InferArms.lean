@@ -1,4 +1,5 @@
 import ConPanqueque.T.Core.InferBody
+import ConPanqueque.T.Core.EnvInfer
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -495,9 +496,7 @@ def ltCore : ProgHOL 64 :=
     (.seq (.call (some (some (.local, ltB), none)) fI [vv kFu, vv kD, vv ibV1])
     (.seq (.call (some (some (.local, ltD), none)) fD [vv kFu, vv kD, vv ltB, vv ibT1])
     (.ite (.cmp .equal (vv ltD) (.const 0)) hang
-    (.seq (.call (some (some (.local, ltO), none)) ExI.fInst1F
-        [.const (BitVec.ofNat 64 coreWalkFuel), vv ibB1, vv ibV1, .const 0])
-    (.seq (.call (some (some (.local, ltR), none)) fI [vv kFu, vv kD, vv ltO]) (.return (vv ltR))))))))))
+    (.seq (.call (some (some (.local, ltR), none)) fIE1 [vv kFu, vv kD, vv ibB1, vv ibV1]) (.return (vv ltR)))))))))
     hang))
 
 def ltBody : ProgHOL 64 := prologue ltLocals ltCore
@@ -601,9 +600,8 @@ theorem lt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (hci : C.code.lookup fI = some (pmap kParams, inferE C fIB, .one))
     (hcw : C.code.lookup fW = some (pmap kParams, whnfE C fWB, .one))
     (hcd : C.code.lookup fD = some (pmap dParams, dE C, .one))
-    (hcI : C.code.lookup ExI.fInst1F = some ([pFu, pH, ExI.pV, ExI.pD].map (fun p => (p, ShapeHOL.one)),
-      ExI.fastBody C, .one)) (hcI' : ExI.Codes C (ExI.body C))
-    (s : AState) (d : Nat) (ty v b : EIdx)
+    (hce : IewCodes C) {daPs : List MlS} {daB : ProgHOL 64} (hK : IeKnot (σ := σ) mode n C daPs daB)
+    (hn : n < 2 ^ 64) (s : AState) (d : Nat) (hd : d < 2 ^ 63) (ty v b : EIdx)
     (hI : ∀ (H : List (BitVec 64)) s1, C.H <+: H → ∀ e', Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e'] (inferE C fIB) s1 ((knot mode C n).infer d e')
       (PostK (ctxH C H)))
@@ -661,17 +659,15 @@ theorem lt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte]
     refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => ?_)
-    refine ILP.callE_spec (C := ctxH C H4) ltO ExI.fInst1F [pFu, pH, ExI.pV, ExI.pD]
-      [.const (BitVec.ofNat 64 coreWalkFuel), vv ibB1, vv ibV1, .const 0] (ExI.fastBody C)
-      [BitVec.ofNat 64 coreWalkFuel, Enc.idxW b, Enc.idxW v, BitVec.ofNat 64 0] (by decide) rfl (by decide) hcI
-      ⟨rfl, by simp +decide [Env.get, iltParams, ctxEnv], by simp +decide [Env.get, iltParams, ctxEnv], rfl, trivial⟩
-      (ExI.fast_spec ra (ctxH C H4) (ctxOK_H hok H4) (ExIS.codes_H C H4 hcI') s4 coreWalkFuel b v 0
-        CV.coreWalkFuel_lt (by decide)) (fun ob s5 => ?_)
-    refine specR_bindPure ?_
-    refine Big.specR_callKC (C := ctxH C H4) ltR fI kParams [vv kFu, vv kD, vv ltO] (inferE C fIB)
-      [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW ob] (by decide) rfl (by decide) hci
-      ⟨by simp +decide [Env.get, iltParams, ctxEnv], by simp +decide [Env.get, iltParams, ctxEnv], by simp, trivial⟩
-      (hI H4 s5 hp14 ob) (fun r s6 H5 hp5 _ => ?_)
+    refine specR_congr (m' := (inferEnvA (knot mode C n) coreWalkFuel d b #[v] 0 {} >>= fun p => pure p.1) >>=
+      fun x => pure x) (by simp) ?_
+    refine Big.specR_callKC (C := ctxH C H4) ltR fIE1 ie1Params [vv kFu, vv kD, vv ibB1, vv ibV1] (ie1Body C)
+      [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b, Enc.idxW v] (by decide) rfl (by decide) hce.one
+      ⟨by simp +decide [Env.get, iltParams, ctxEnv], by simp +decide [Env.get, iltParams, ctxEnv],
+        by simp +decide [Env.get, iltParams, ctxEnv], by simp +decide [Env.get, iltParams, ctxEnv], trivial⟩
+      (fun u hu hlk => Knot.specR_of_pre u (pre_of_lookups hu ie1Params _ rfl
+        (fun i hi => hlk i hi (by simpa [ie1Params] using hi))) (ie1_spec ra C hok hce hK hn d b v H4 s4 hp14 hd))
+      (fun r s6 H5 hp5 _ => ?_)
     exact specR_returnI _ (Enc.idxW r) (by simp)
       (fun t ht => ⟨H5, hp14.trans hp5, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · rw [ite_eq_right (show ¬ (hh.tag == ETag.sort) = true by simpa [ETag.sort] using htg)]
