@@ -1,5 +1,5 @@
 import ConPanqueque.T.Core.Spine
-import ConPanqueque.T.Ex.InstListGo
+import ConPanqueque.T.Core.BetaEnv
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -300,6 +300,14 @@ def fBp := ofString "betaPeel"
 def bpParams : List MlS := [bT, bS, bA, bI, bN]
 def bpLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, bB, bE2, bE3, bR]
 
+/-- The end of a peel: the peeled range as an environment, the rest as the pending list, `betaEnvA`. -/
+def bpEnd : ProgHOL 64 :=
+  .seq (.call (some (some (.local, bE2), none)) fRcp [vv bA, vv bS, vv bI])
+  (.seq (.call (some (some (.local, bE3), none)) fLor [vv bA, vv bI, vv bN, .const 0])
+  (.seq (.call (some (some (.local, bR), none)) fBe
+      [.const (BitVec.ofNat 64 coreWalkFuel), vv bT, vv bE2, vv bE3])
+    (.return (vv bR))))
+
 def bpCore : ProgHOL 64 :=
   .ite (.cmp .lower (vv bI) (vv bN))
     (.ite (tagIsE bT 5)
@@ -307,13 +315,8 @@ def bpCore : ProgHOL 64 :=
       (.seq (.assign .local bB (.load .one (.op .add [vv lRp, .const 8])))
       (.seq (.call (some (some (.local, bR), none)) fBp [vv bB, vv bS, vv bA, .op .add [vv bI, .const 1], vv bN])
         (.return (vv bR)))))))
-      (.seq (.call (some (some (.local, bE2), none)) ExQ.fIrr
-        [vv bA, vv bS, vv bI, .const (BitVec.ofNat 64 coreWalkFuel), vv bT, .const 0])
-      (.seq (.call (some (some (.local, bE3), none)) ExK.fMka [vv bE2, vv bA, vv bI, vv bN])
-        (.return (.op .add [.shift .lsl (vv bE3) (.const 1), .const 1])))))
-    (.seq (.call (some (some (.local, bE2), none)) ExQ.fIrr
-      [vv bA, vv bS, vv bI, .const (BitVec.ofNat 64 coreWalkFuel), vv bT, .const 0])
-      (.return (.op .add [.shift .lsl (vv bE2) (.const 1), .const 1])))
+      bpEnd)
+    bpEnd
 
 def bpBody : ProgHOL 64 := prologue bpLocals bpCore
 
@@ -326,38 +329,62 @@ theorem bp_none (C : Ctx) (vals : List (BitVec 64)) :
 
 theorem viewBind_run (h : EIdx) (s : AState) : viewBind h s = .ok (s.store.viewBind h, s) := rfl
 
-theorem bp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : ExQ.CodesQ C)
+theorem be_extract_map (args : Array EIdx) (a b : Nat) :
+    (args.extract a b).toList.map Enc.idxW = (args.toList.map Enc.idxW).extract a b := by
+  simp [List.extract, List.map_take, List.map_drop]
+
+theorem bpEnd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : CtxOK C) (hbe : BeAll C)
+    {s : AState} {Γ : Env} {M : Mem}
+    (args : Array EIdx) (o : Nat) (hblk : BlkAt C.H o (args.toList.map Enc.idxW)) (hsz : args.size < 2 ^ 58)
+    (st i : Nat) (hsi : st ≤ i) (hi : i ≤ args.size) (t : EIdx)
+    (hT : Γ.get bT = some (Enc.idxW t)) (hS : Γ.get bS = some (BitVec.ofNat 64 st))
+    (hA : Γ.get bA = some (cellA C o)) (hI : Γ.get bI = some (BitVec.ofNat 64 i))
+    (hN : Γ.get bN = some (BitVec.ofNat 64 args.size)) :
+    SpecR (σ := σ) (Inv C s Γ M (ctxLocals ++ bpLocals)) bpEnd s
+      (betaEnvA coreWalkFuel t (args.extract st i) (args.toList.drop i)) (PostWS C) := by
+  unfold bpEnd
+  refine specR_rcI hok hbe.rc bE2 (vv bA) (vv bS) (vv bI) o (args.toList.map Enc.idxW) st i (by decide) hblk hsi
+    (by simp; omega) (by simp; omega) (by simp [sev, hA]) (by simp [sev, hS]) (by simp [sev, hI])
+    (fun H1 o1 hp1 hb1 => ?_)
+  refine specR_lorI (C := ctxH C H1) (ctxOK_H hok H1) hbe.lor bE3 (vv bA) (vv bI) (vv bN) args o i args.size
+    (by decide) (blkAt_mono hblk hp1) (by omega) (by omega) (Nat.le_refl _)
+    (by simp +decide [sev, Env.get, hA]; rfl) (by simp +decide [sev, Env.get, hI])
+    (by simp +decide [sev, Env.get, hN]) (fun H2 w2 hp2 hl2 => ?_)
+  have e1 : (args.toList.drop i).take (args.size - i) = args.toList.drop i := List.take_of_length_le (by simp)
+  rw [e1] at hl2
+  have hb2 : BlkAt H2 o1 ((args.extract st i).toList.map Enc.idxW) := by
+    rw [be_extract_map]; exact blkAt_mono hb1 hp2
+  exact specR_callWSH (C := C) (Hc := C.H) (hp1.trans hp2) bR fBe bevBeParams
+    [.const (BitVec.ofNat 64 coreWalkFuel), vv bT, vv bE2, vv bE3] bevBeBody
+    [BitVec.ofNat 64 coreWalkFuel, Enc.idxW t, cellA C o1, w2] (by decide) rfl (by decide) hbe.be
+    ⟨rfl, by simp +decide [sev, Env.get, hT], by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], trivial⟩
+    (bevBe_spec ra C hok hbe coreWalkFuel CV.coreWalkFuel_lt t (args.extract st i) (args.toList.drop i) o1 w2 s H2 hb2
+      (by simp; omega) hl2)
+
+theorem bp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hbe : BeAll C)
     (hcb : C.code.lookup fBp = some (bpParams.map (fun p => (p, ShapeHOL.one)), bpBody, .one))
-    (hci : C.code.lookup ExQ.fIrr = some (ExQ.irrParams.map (fun p => (p, ShapeHOL.one)), ExQ.irrBody C, .one))
-    (hcm : C.code.lookup ExK.fMka = some ([(ExK.pF, .one), (ExK.pP, .one), (ExK.pI, .one), (ExK.pN, .one)],
-      ExK.mkaBody, .one))
-    (hcI : C.code.lookup fInternApp = some ([(lEf, .one), (lEa, .one)], internAppBody, .one))
-    (args : Array EIdx) (o : Nat) (hblk : BlkAt C.H o (args.toList.map Enc.idxW)) (hsz : args.size < 2 ^ 59)
+    (args : Array EIdx) (o : Nat) (hblk : BlkAt C.H o (args.toList.map Enc.idxW)) (hsz : args.size < 2 ^ 58)
     (st : Nat) (hst : st < 2 ^ 63) :
-    ∀ k (t : EIdx) (i : Nat) (s : AState), args.size - i = k → i ≤ args.size →
+    ∀ k (t : EIdx) (i : Nat) (s : AState), args.size - i = k → i ≤ args.size → st ≤ i →
       SpecR (σ := σ) (Pre C s (bpParams.zip [Enc.idxW t, BitVec.ofNat 64 st, cellA C o, BitVec.ofNat 64 i,
         BitVec.ofNat 64 args.size])) bpBody s (betaPeel t st args i) (PostWS C) := by
   intro k
   induction k with
   | zero =>
-    intro t i s hk hi
+    intro t i s hk hi hsi
     have hi' : i = args.size := by omega
     refine specR_prologue (postWS_locals C) (bp_none C _) ?_
     unfold bpCore
     rw [betaPeel, dite_eq_right (by omega)]
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get, bpParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hi'])
       (fun h => absurd rfl h) (fun _ => ?_)
-    refine ILP.callE_spec bE2 ExQ.fIrr ExQ.irrParams
-        [vv bA, vv bS, vv bI, .const (BitVec.ofNat 64 coreWalkFuel), vv bT, .const 0] (ExQ.irrBody C)
-        [cellA C o, BitVec.ofNat 64 st, BitVec.ofNat 64 i, BitVec.ofNat 64 coreWalkFuel, Enc.idxW t, BitVec.ofNat 64 0]
-        (by decide) rfl (by decide) hci
-        ⟨by simp +decide [Env.get, bpParams, ctxEnv], by simp +decide [Env.get, bpParams, ctxEnv],
-          by simp +decide [Env.get, bpParams, ctxEnv], rfl, by simp +decide [Env.get, bpParams, ctxEnv], rfl, trivial⟩
-        (ExQ.irr_spec ra C hok hc args o hblk hsz s coreWalkFuel st i 0 t CV.coreWalkFuel_lt hst (by omega) (by decide)) (fun e2 s1 => ?_)
-    exact specR_returnI _ (encWS (.cont e2)) (by simp [sev, vv, encWS]) (fun t ht =>
-      ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    have e : ([] : List EIdx) = args.toList.drop i := (List.drop_eq_nil_of_le (by simp; omega)).symm
+    rw [e]
+    exact bpEnd_spec ra hok hbe args o hblk hsz st i hsi hi t (by simp +decide [Env.get, bpParams, ctxEnv])
+      (by simp +decide [Env.get, bpParams, ctxEnv]) (by simp +decide [Env.get, bpParams, ctxEnv])
+      (by simp +decide [Env.get, bpParams, ctxEnv]) (by simp +decide [Env.get, bpParams, ctxEnv])
   | succ k ih =>
-    intro t i s hk hi
+    intro t i s hk hi hsi
     have hlt : i < args.size := by omega
     refine specR_prologue (postWS_locals C) (bp_none C _) ?_
     unfold bpCore
@@ -386,22 +413,11 @@ theorem bp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         ⟨by simp, by simp +decide [Env.get, bpParams, ctxEnv], by simp +decide [Env.get, bpParams, ctxEnv],
           by simp +decide [sev, Env.get, bpParams, ctxEnv]; exact word_add1_eq i,
           by simp +decide [Env.get, bpParams, ctxEnv], trivial⟩
-        (ih b (i + 1) s (by omega) (by omega))
+        (ih b (i + 1) s (by omega) (by omega) (by omega))
     · rw [ite_eq_right (show ¬ (t.tag == ETag.lam) = true by simpa [ETag.lam] using htg)]
-      refine ILP.callE_spec bE2 ExQ.fIrr ExQ.irrParams
-        [vv bA, vv bS, vv bI, .const (BitVec.ofNat 64 coreWalkFuel), vv bT, .const 0] (ExQ.irrBody C)
-        [cellA C o, BitVec.ofNat 64 st, BitVec.ofNat 64 i, BitVec.ofNat 64 coreWalkFuel, Enc.idxW t, BitVec.ofNat 64 0]
-        (by decide) rfl (by decide) hci
-        ⟨by simp +decide [Env.get, bpParams, ctxEnv], by simp +decide [Env.get, bpParams, ctxEnv],
-          by simp +decide [Env.get, bpParams, ctxEnv], rfl, by simp +decide [Env.get, bpParams, ctxEnv], rfl, trivial⟩
-        (ExQ.irr_spec ra C hok hc args o hblk hsz s coreWalkFuel st i 0 t CV.coreWalkFuel_lt hst (by omega) (by decide)) (fun e2 s1 => ?_)
-      refine ILP.callE_spec bE3 ExK.fMka [ExK.pF, ExK.pP, ExK.pI, ExK.pN] [vv bE2, vv bA, vv bI, vv bN] ExK.mkaBody
-        [Enc.idxW e2, cellA C o, BitVec.ofNat 64 i, BitVec.ofNat 64 args.toList.length] (by decide) rfl (by decide)
-        hcm ⟨by simp, by simp +decide [Env.get, bpParams, ctxEnv], by simp +decide [Env.get, bpParams, ctxEnv],
-          by simp +decide [Env.get, bpParams, ctxEnv], trivial⟩
-        (ExK.mkAppNFrom_spec ra C hok hcm hcI o args hblk hsz i (by omega) e2 s1) (fun e3 s2 => ?_)
-      exact specR_returnI _ (encWS (.cont e3)) (by simp [sev, vv, encWS]) (fun t ht =>
-        ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      exact bpEnd_spec ra hok hbe args o hblk hsz st i hsi hi t (by simp +decide [Env.get, bpParams, ctxEnv])
+        (by simp +decide [Env.get, bpParams, ctxEnv]) (by simp +decide [Env.get, bpParams, ctxEnv])
+        (by simp +decide [Env.get, bpParams, ctxEnv]) (by simp +decide [Env.get, bpParams, ctxEnv])
 
 end
 

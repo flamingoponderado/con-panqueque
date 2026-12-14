@@ -832,7 +832,7 @@ theorem wap_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.C
     (hcI : C.code.lookup fInternApp = some ([(lEf, .one), (lEa, .one)], internAppBody, .one))
     (d : Nat) (args nodes : Array EIdx) (oa on : Nat) (hba : BlkAt C.H oa (args.toList.map Enc.idxW))
     (hbn : BlkAt C.H on (nodes.toList.map Enc.idxW)) (hnd : nodes.size = args.size) (hsz : args.size < 2 ^ 58)
-    (hBp : ∀ (H : List (BitVec 64)) s1 t st, C.H <+: H → st < 2 ^ 63 → ∀ i, i ≤ args.size →
+    (hBp : ∀ (H : List (BitVec 64)) s1 t st, C.H <+: H → st < 2 ^ 63 → ∀ i, i ≤ args.size → st ≤ i →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (bpParams.zip [Enc.idxW t, BitVec.ofNat 64 st, cellA C oa, BitVec.ofNat 64 i,
         BitVec.ofNat 64 args.size])) bpBody s1 (betaPeel t st args i) (PostWS (ctxH C H)))
     (hWai : ∀ (H : List (BitVec 64)) s1 hd (va : Array EIdx) ov, C.H <+: H → BlkAt H ov (va.toList.map Enc.idxW) →
@@ -973,7 +973,7 @@ theorem wap_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.C
         ⟨by simp, by simp +decide [Env.get, wapParams, ctxEnv], by simp +decide [Env.get, wapParams, ctxEnv],
           by simp +decide [sev, Env.get, wapParams, ctxEnv]; exact word_add1_eq i,
           by simp +decide [Env.get, wapParams, ctxEnv], trivial⟩
-        (hBp H s b i hpre (by omega) (i + 1) (by omega))
+        (hBp H s b i hpre (by omega) (i + 1) (by omega) (by omega))
     · rw [ite_eq_right (show ¬ (v.tag == ETag.lam) = true by simpa [ETag.lam] using htg)]
       cases same
       · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, wapParams, ctxEnv, boolW]) (fun h => absurd rfl h)

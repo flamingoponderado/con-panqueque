@@ -1,5 +1,6 @@
 import ConPanqueque.T.Core.WhnfCore
 import ConPanqueque.T.Ex.Inst1Fast
+import ConPanqueque.T.Core.BetaEnv
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -437,9 +438,7 @@ def wcsCore : ProgHOL 64 :=
   (.ite (.cmp .equal (vv lDg) (.const 7))
     (.seq (.assign .local zV2 (.load .one (.op .add [vv lRp, .const 8])))
     (.seq (.assign .local zB2 (.load .one (.op .add [vv lRp, .const 16])))
-    (.seq (.call (some (some (.local, zX2), none)) ExI.fInst1F
-      [.const (BitVec.ofNat 64 coreWalkFuel), vv zB2, vv zV2, .const 0])
-      (.return (.op .add [.shift .lsl (vv zX2) (.const 1), .const 1])))))
+    (.seq (.call (some (some (.local, zX2), none)) fBe1 [vv zB2, vv zV2]) (.return (vv zX2)))))
   (.ite (.cmp .equal (vv lDg) (.const 0)) hang
     (.return (.shift .lsl (vv sE) (.const 1)))))))))
 
@@ -474,9 +473,7 @@ theorem wcs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     (hcst : C.code.lookup fStuck = some (stParams.map (fun p => (p, ShapeHOL.one)), Bst, .one))
     (hcap : C.code.lookup fStepApp = some (apParams.map (fun p => (p, ShapeHOL.one)), Bap, .one))
     (hcpr : C.code.lookup fStepProj = some (prParams.map (fun p => (p, ShapeHOL.one)), Bpr, .one))
-    (hcI : C.code.lookup ExI.fInst1F = some ([pFu, pH, ExI.pV, ExI.pD].map (fun p => (p, ShapeHOL.one)),
-      ExI.fastBody C, .one))
-    (hcI' : ExI.Codes C (ExI.body C))
+    (hbe : BeAll1 C)
     (s : AState) (cheap : Bool) (d : Nat) (h e : EIdx)
     (hSt : SpecR (σ := σ) (Pre C s (stParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW h, Enc.idxW e])) Bst s
       (whnfStuck mode (knot mode C n) C.fe d h e) (PostWS C))
@@ -587,20 +584,15 @@ theorem wcs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
-    show SpecR _ _ s (instantiate1Fast coreWalkFuel b v 0 >>= fun e' => pure (WhnfStep.cont e')) _
+    show SpecR _ _ s (betaEnvA coreWalkFuel b #[v] []) _
     have er : encEView (.letE ty v b) = [Enc.idxW ty, Enc.idxW v, Enc.idxW b] := rfl
     refine specR_loadI' zV2 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW v) (by decide) (by simp +decide [sev]) rfl
       (by simpa [er] using wordsAt_mem1 P (Enc.idxW ty) (Enc.idxW v) [Enc.idxW b] []) ?_
     refine specR_loadI' zB2 _ (P + 16) (P + BitVec.ofNat 64 (8 * 2)) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
       (by simpa [er] using wordsAt_get P [Enc.idxW ty, Enc.idxW v, Enc.idxW b] 2 (by simp) []) ?_
     refine Big.specR_dropM ?_
-    refine ILP.callE_spec zX2 ExI.fInst1F [pFu, pH, ExI.pV, ExI.pD]
-      [.const (BitVec.ofNat 64 coreWalkFuel), vv zB2, vv zV2, .const 0] (ExI.fastBody C)
-      [BitVec.ofNat 64 coreWalkFuel, Enc.idxW b, Enc.idxW v, BitVec.ofNat 64 0] (by decide) rfl (by decide) hcI
-      ⟨rfl, by simp, by simp, rfl, trivial⟩
-      (ExI.fast_spec ra C hok hcI' s coreWalkFuel b v 0 CV.coreWalkFuel_lt (by decide)) (fun e' s' => ?_)
-    exact specR_returnI _ (encWS (.cont e')) (by simp [sev, vv, encWS]) (fun t ht =>
-      ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_callWS zX2 fBe1 be1Params [vv zB2, vv zV2] (be1Body C) [Enc.idxW b, Enc.idxW v] (by decide) rfl
+      (by decide) hbe.one ⟨by simp, by simp, trivial⟩ (be1_spec ra C hok hbe.a b v s)
   | bvar i =>
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => ?_)

@@ -44,6 +44,7 @@ structure WcAll (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   st : C.code.lookup fStuck = some (stParams.map (fun p => (p, ShapeHOL.one)), wstBody C, .one)
   sa : C.code.lookup fStepApp = some (apParams.map (fun p => (p, ShapeHOL.one)), wsaBody C, .one)
   sp : C.code.lookup fStepProj = some (prParams.map (fun p => (p, ShapeHOL.one)), wprBody, .one)
+  be1 : BeAll1 C
   i1 : C.code.lookup ExI.fInst1F = some ([pFu, pH, ExI.pV, ExI.pD].map (fun p => (p, ShapeHOL.one)), ExI.fastBody C, .one)
   i1c : ExI.Codes C (ExI.body C)
   scf : C.code.lookup fSCF = some (scParams.map (fun p => (p, ShapeHOL.one)), scBody .whnfCore C fSCF, .one)
@@ -59,7 +60,7 @@ theorem wcs_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (s : AState) (cheap : Bool) (d : Nat) (hd : d < 2 ^ 63) (h e : EIdx) :
     SpecR (σ := σ) (Pre C s (wcsParams.zip [BitVec.ofNat 64 n, boolW cheap, BitVec.ofNat 64 d, Enc.idxW h,
       Enc.idxW e])) wcsBody s (whnfCoreStep mode (knot mode C n) C.fe cheap d h e) (PostWS C) := by
-  refine wcs_spec ra mode n C hok _ _ _ hc.st hc.sa hc.sp hc.i1 hc.i1c s cheap d h e ?_ ?_ ?_
+  refine wcs_spec ra mode n C hok _ _ _ hc.st hc.sa hc.sp hc.be1 s cheap d h e ?_ ?_ ?_
   · -- stuck head
     refine wst_spec ra mode n C hok _ hc.mg hc.mp hc.gaa hc.mka hc.iapp hc.cio s d h e ?_
     intro H s1 o sargs c us q cv mI rP isK rules hp hb hfc hci hle
@@ -72,8 +73,8 @@ theorem wcs_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     have hok' := ctxOK_H hok H0
     have hw := wap_specC (σ := σ) ra mode n (ctxH C H0) hok' hc.wap hc.bp hc.wai hc.pc hc.mka hc.iapp d args nodes oa on
       hba hbn hnd has
-      (fun H2 s2 t st hp2 hst i hi => bp_spec ra (ctxH C H2) (ctxOK_H hok H2) (by ctx_tr hc.q) hc.bp hc.irr hc.mka
-        hc.iapp args oa (blkAt_mono hba hp2) (by omega) st hst (args.size - i) t i s2 rfl hi)
+      (fun H2 s2 t st hp2 hst i hi hsi => bp_spec ra (ctxH C H2) (ctxOK_H hok H2) (by ctx_tr hc.be1.a) hc.bp
+        args oa (blkAt_mono hba hp2) (by omega) st hst (args.size - i) t i s2 rfl hi hsi)
       (fun H2 s2 hd2 va2 ov2 hp2 hb2 hsz2 => wai_spec mode n (ctxH C H2) (ctxOK_H hok H2) _ hc.mg hc.mp hc.cio s2 d hd2
         va2 ov2 hb2 hsz2 (fun sargs c us q cv mI rP isK rules hb3 hfc hci hle =>
           io_pre ra mode n (ctxOK_H hok H2) (by ctx_tr hc.io) hn (hE.at H2 C.St) s2 d hd c us cv mI rP isK rules q hci
