@@ -84,19 +84,18 @@ theorem nt_spec (C : Ctx) (hok : CtxOK C) (hc : NTCodes C) (ms : List MemberShap
       ntBody s (nestOcc (ms.map (·.cvT.name)) lo hi e) (PostB (ctxH C H)) := by
   refine specR_prologue (postB_locals _) (nt_none _ _) ?_
   rw [nestOcc]
-  have hm0 : MemoRepB C.HB H 0 ∅ := ⟨[], rfl, fun k => by simp⟩
-  refine specR_callNIH (C := ctxH C H) ntQ fNestOcc nocParams
+  refine specR_callNIA (C := ctxH C H) ntQ fNestOcc nocParams
     [.const (BitVec.ofNat 64 coreWalkFuel), vv ntE, .const 0, vv ntMs, vv ntLo, vv ntHi] (nocBody C)
     [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0, cellA C om, BitVec.ofNat 64 lo, BitVec.ofNat 64 hi] (by decide) rfl
     (by decide) hc.noc.self
     ⟨rfl, by simp +decide [sev, Env.get, ntParams, ctxEnv], rfl, by simp +decide [sev, Env.get, ntParams, ctxEnv],
       by simp +decide [sev, Env.get, ntParams, ctxEnv], by simp +decide [sev, Env.get, ntParams, ctxEnv], trivial⟩
-    (PostNO (ctxH C H)) (fun r w _ H' => ∃ op mw', w = cellA C op ∧ H'[op]? = some (boolW r.1) ∧
-      H'[op + 1]? = some mw' ∧ MemoRepB C.HB H' mw' r.2)
-    (fun r w s' st ⟨H', op, mw', hp', hw, h1, h2, h3, hsr⟩ => ⟨H', hp', ⟨op, mw', hw, h1, h2, by exact h3⟩, hsr⟩)
+    (PostNO (ctxH C H)) (fun r w _ H' => H <+: H' ∧ ∃ op mw', w = cellA C op ∧ H'[op]? = some (boolW r.1) ∧
+      H'[op + 1]? = some mw' ∧ MxRep (ctxH C H) H' mw' r.2)
+    (fun r w s' st ⟨H', op, mw', hp', hw, h1, h2, h3, hsr⟩ => ⟨H', ⟨hp', op, mw', hw, h1, h2, h3⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nocParams _ rfl hlk)
-      (noc_spec C hok hc.noc ms om hM hml lo hi hlo hhi coreWalkFuel CV.coreWalkFuel_lt e ∅ 0 H s hp hm0))
-    (fun r w s1 H1 hp1 ⟨op, mw', hw, h1, _, _⟩ => ?_)
+      (noc_specH C hok hc.noc ms om hM hml lo hi hlo hhi coreWalkFuel CV.coreWalkFuel_lt e H s hp))
+    (fun r w s1 H1 ⟨hp1, op, mw', hw, h1, _, _⟩ => ?_)
   subst hw
   refine UD.specR_heapLoadI' (C := ctxH C H1) ntR (vv ntQ) op _ h1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
   exact specR_returnI _ (boolW r.1) (by simp [sev, Env.get_cons])
