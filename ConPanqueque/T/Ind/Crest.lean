@@ -175,18 +175,17 @@ theorem rpt_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       BitVec.ofNat 64 nn])) rptBody s (replaceApps names us bb nn e) (PostK (ctxH C H)) := by
   refine specR_prologue (postK_locals _) (rpt_none _ _) ?_
   unfold replaceApps
-  have hm0 : MemoRep C.HB H 0 ∅ := ⟨[], rfl, fun k => by simp⟩
-  refine specR_callNIH (C := ctxH C H) rptQ fRepApps rapParams
+  refine specR_callNIA (C := ctxH C H) rptQ fRepApps rapParams
     [.const (BitVec.ofNat 64 coreWalkFuel), vv rptE, .const 0, vv rptMs, vv rptUs, vv rptB, vv rptN] (rapBody C)
     [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0, cellA C om, Enc.idxW us, BitVec.ofNat 64 bb, BitVec.ofNat 64 nn]
     (by decide) rfl (by decide) hc.rap.self
     ⟨rfl, (by simp +decide [sev, Env.get_cons, Env.get, rptParams, ctxEnv]), rfl, by simp +decide [sev, Env.get_cons, Env.get, rptParams, ctxEnv], (by simp +decide [sev, Env.get_cons, Env.get, rptParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, rptParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, rptParams, ctxEnv]), trivial⟩
-    (PostRA (ctxH C H)) (fun r w _ H' => ∃ op mw', w = cellA C op ∧ H'[op]? = some (Enc.idxW r.1) ∧
-      H'[op + 1]? = some mw' ∧ MemoRep C.HB H' mw' r.2)
-    (fun r w s' st ⟨H', op, mw', hp', hw, h1, h2, h3, hsr⟩ => ⟨H', hp', ⟨op, mw', hw, h1, h2, by exact h3⟩, hsr⟩)
+    (PostRA (ctxH C H)) (fun r w _ H' => H <+: H' ∧ ∃ op mw', w = cellA C op ∧ H'[op]? = some (Enc.idxW r.1) ∧
+      H'[op + 1]? = some mw' ∧ MwRep (ctxH C H) H' mw' r.2)
+    (fun r w s' st ⟨H', op, mw', hp', hw, h1, h2, h3, hsr⟩ => ⟨H', ⟨hp', op, mw', hw, h1, h2, h3⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rapParams _ rfl hlk)
-      (rap_spec ra C hok hc.rap names om hml hM us bb nn hbn coreWalkFuel CV.coreWalkFuel_lt e ∅ 0 H s hp hm0))
-    (fun r w s1 H1 hp1 ⟨op, mw', hw, h1, _, _⟩ => ?_)
+      (rap_specH ra C hok hc.rap names om hml hM us bb nn hbn coreWalkFuel CV.coreWalkFuel_lt e H s hp))
+    (fun r w s1 H1 ⟨hp1, op, mw', hw, h1, _, _⟩ => ?_)
   subst hw
   refine UD.specR_heapLoadI' (C := ctxH C H1) rptR (vv rptQ) op _ h1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
   exact specR_returnI _ (Enc.idxW r.1) (by simp [sev, Env.get_cons])
