@@ -129,19 +129,51 @@ static int thp_band(unsigned long r) {
   for (unsigned i = 0; i < 3; i++) if (r == thp_memo[i] || r == REL_NREG + thp_scr[i]) return 1;
   return 0;
 }
-/* Inputs below this size skip the huge-page advice: their tables stay small, and the first touch of an
-   advised band can cost a 2 MiB allocation (with compaction on a loaded machine) -- tens of ms. */
+/* Inputs below this size get the huge-page advice only once the process has used THP_DELAY_MS of CPU
+   time (a one-shot ITIMER_PROF): their tables start small, and the first touch of an advised band can cost
+   a 2 MiB allocation (with compaction on a loaded machine) -- tens of ms, which a short run should not
+   pay; a long run on a small input (deep reduction) gains 5-10% from fewer TLB misses.  The advice only
+   changes how fresh pages are backed, never a value the program reads, so when it lands does not matter. */
 #define THP_MIN_INPUT (32UL << 20)
-static void thp_advise(char *m) {
-  if (getenv("PNK_NOTHP")) return;
-  struct stat st;
-  if (fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT) return;
+#define THP_DELAY_MS 150
+#include <signal.h>
+#include <sys/time.h>
+static char *thp_mem;
+static void thp_now(void) {
+  if (thp_on) return;
   thp_on = 1;
+  char *m = thp_mem;
   for (unsigned i = 0; i < 3; i++) {
     madvise(m + REL_M0 + thp_memo[i] * REL_TW, REL_TW, MADV_HUGEPAGE);
     madvise(m + REL_T0 + (2 * thp_scr[i] + 1) * REL_TW, REL_TW, MADV_HUGEPAGE);
   }
   madvise(m + REL_A0, 1UL << 36, MADV_HUGEPAGE);
+}
+static void thp_alarm(int sig) { (void)sig; thp_now(); }
+/* Arm the deferred advice (main, and each forked worker: interval timers are not inherited). */
+static void thp_arm(void) {
+  if (thp_on || !thp_mem) return;
+  struct sigaction sa;
+  memset(&sa, 0, sizeof sa);
+  sa.sa_handler = thp_alarm;
+  sa.sa_flags = SA_RESTART;
+  sigemptyset(&sa.sa_mask);
+  if (sigaction(SIGPROF, &sa, NULL) != 0) return;
+  struct itimerval it;
+  memset(&it, 0, sizeof it);
+  it.it_value.tv_sec = THP_DELAY_MS / 1000;
+  it.it_value.tv_usec = (THP_DELAY_MS % 1000) * 1000;
+  setitimer(ITIMER_PROF, &it, NULL);
+}
+static void thp_advise(char *m) {
+  if (getenv("PNK_NOTHP")) return;
+  thp_mem = m;
+  struct stat st;
+  if (fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT) {
+    thp_arm();
+    return;
+  }
+  thp_now();
 }
 static double rel_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double rel_next = 0, rel_cost = 0; static int rel_off = -1; static unsigned char *rel_vec;
@@ -224,6 +256,7 @@ void ffispawn(unsigned char *c, long clen, unsigned char *a, long alen) {
       pool_child = 1;
       prctl(PR_SET_PDEATHSIG, SIGKILL);
       if (getppid() != parent) _exit(1);
+      thp_arm();
       return;
     }
     pool_kids[pool_nkids++] = p;
