@@ -37,6 +37,9 @@ def eBin2With (E : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
 def bin2Scratch : List MlS :=
   [lDh, lDt, lDg, lDi, lDo1, lDo2, lDfv, lDav, lDv, lDv2, lSk, lOn, lPg, lSg, lK, lL, lFl]
 
+/-- A two-child node whose derived word `E` (from `df`/`da`) is computed only on insertion. -/
+def eBin2L (E : ExpHOL 64) (k : Nat) : ProgHOL 64 := eBin2With (.const 0) (eRestO (some E) k 2)
+
 section
 variable {σ : Type} {α : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
@@ -274,6 +277,51 @@ theorem eBin2_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs 
         (by rw [hx]; exact hK') hm hd hc hg hta ldv ldv2 lsk lfle' ldir' lkb' hw5)
     hR hS hkbd hkb8 lkb lef lea ldir lfle hw
 
+
+theorem eBin2L_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (st : EStore)
+    (f a : EIdx) (k : Nat) (E : ExpHOL 64) (F : UInt64 → UInt64 → UInt64)
+    (hE : ∀ (s : PanSemStateFiniteExact 64 σ) (df da : UInt64),
+      s.locals.lookup (ofString "df") = some (.val (.word df.toBitVec)) →
+      s.locals.lookup (ofString "da") = some (.val (.word da.toBitVec)) →
+      @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) E =
+        some (.val (.word (F df da).toBitVec)))
+    (enc : α → List (BitVec 64)) (hinj : ∀ x y, enc x = enc y → x = y) (x : α)
+    (hx : enc x = [Enc.idxW f, Enc.idxW a])
+    (mkP mkS : Nat → EIdx) (icap : Nat)
+    (hmkP : ∀ i, i < icap → Enc.idxW (mkP i) = L.base k 0 + BitVec.ofNat 64 i)
+    (hmkS : ∀ i, i < icap → Enc.idxW (mkS i) = L.base k 1 + BitVec.ofNat 64 i)
+    (hicap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ icap)
+    (P Sc : Tbl α EIdx UInt64) (res : EStore × EIdx) (setK : Tbl α EIdx UInt64 → Tbl α EIdx UInt64 → EStore)
+    (hres : res =
+      (setK (twoTier P Sc st.scratchOn (if f.isPersistent then !a.isPersistent else true) x
+          (F (st.derived f) (st.derived a)) mkP mkS).1
+        (twoTier P Sc st.scratchOn (if f.isPersistent then !a.isPersistent else true) x
+          (F (st.derived f) (st.derived a)) mkP mkS).2.1,
+       (twoTier P Sc st.scratchOn (if f.isPersistent then !a.isPersistent else true) x
+          (F (st.derived f) (st.derived a)) mkP mkS).2.2))
+    (hlss : ∀ P' S', (setK P' S').lss = st.lss)
+    (hset : ∀ (v v' : PanSemStateFiniteExact 64 σ) P' S', ERep v L FLe st → TabAt v' L k 0 enc dWN P' mkP →
+      TabAt v' L k 1 enc dWN S' mkS → v'.memory FLe = v.memory FLe → v'.memaddrs = v.memaddrs →
+      (∀ k' tier, 9 ≤ k' → k' < 19 → tier < 2 → k' ≠ k → Agree L FLe v v' k' tier) → ERep v' L FLe (setK P' S'))
+    (htab : ∀ v : PanSemStateFiniteExact 64 σ, ERep v L FLe st → TabAt v L k 0 enc dWN P mkP ∧ TabAt v L k 1 enc dWN Sc mkS)
+    (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB 2 k) (hk : 9 ≤ k) (hk19 : k < 19)
+    (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (hkb8 : KB ≠ KB + 8)
+    (lkb : t.locals.lookup lKb = some (.val (.word KB)))
+    (lef : t.locals.lookup lEf = some (.val (.word (Enc.idxW f))))
+    (lea : t.locals.lookup lEa = some (.val (.word (Enc.idxW a))))
+    (ldir : t.locals.lookup lDir = some (.val (.word L.DIR)))
+    (lfle : t.locals.lookup lFle = some (.val (.word FLe)))
+    (hw : ∀ y, y ∈ bin2Scratch → ∃ w, t.locals.lookup y = some (.val (.word w))) :
+    (ERes t L FLn FLl FLs FLe KB 2 st res (evaluateHOLFiniteState t (eBin2L E k))) ∧
+      (Stop (evaluateHOLFiniteState t (eBin2L E k)).1 ∨ ((st.view f).isSome = true ∧ (st.view a).isSome = true)) := by
+  exact eBin2_gen t L FLn FLl FLs FLe KB st f a k (.const 0) (fun _ _ => 0)
+    (fun s _ _ _ _ => eval_const s _) (eRestO (some E) k 2) res
+    (fun u hR' hK' hm hd hc hg hta ldv ldv2 lsk lfle' ldir' lkb' hw5 ldf lda =>
+      eRestO_spec t u L FLn FLl FLs FLe KB 2 k st enc hinj mkP mkS icap hmkP hmkS hicap P Sc _ x _ res setK
+        hres hlss hset hS hk hk19 (by rw [hx]; rfl) (by decide) hR' (htab u hR'.e).1 (htab u hR'.e).2
+        (by rw [hx]; exact hK') hm hd hc hg hta (some E) ⟨⟨_, ldv⟩, _, _, ldf, lda, fun s h1 h2 => hE s _ _ h1 h2⟩
+        ldv2 lsk lfle' ldir' lkb' hw5)
+    hR hS hkbd hkb8 lkb lef lea ldir lfle hw
 end
 
 section
@@ -357,13 +405,13 @@ theorem eInternLam_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemS
     (ldir : t.locals.lookup lDir = some (.val (.word L.DIR)))
     (lfle : t.locals.lookup lFle = some (.val (.word FLe)))
     (hw : ∀ y, y ∈ bin2Scratch → ∃ w, t.locals.lookup y = some (.val (.word w))) :
-    (ERes t L FLn FLl FLs FLe KB 2 st (st.internLam ty b) (evaluateHOLFiniteState t (eBin2With lamDataE (eRest 14 2)))) ∧
-      (Stop (evaluateHOLFiniteState t (eBin2With lamDataE (eRest 14 2))).1 ∨ ((st.view ty).isSome = true ∧ (st.view b).isSome = true)) := by
+    (ERes t L FLn FLl FLs FLe KB 2 st (st.internLam ty b) (evaluateHOLFiniteState t (eBin2L lamDataE 14))) ∧
+      (Stop (evaluateHOLFiniteState t (eBin2L lamDataE 14)).1 ∨ ((st.view ty).isSome = true ∧ (st.view b).isSome = true)) := by
   have hint := estore_internLam st ty b
   simp only at hint
   have hd : st.derOfBindAt 19 ty b = Der.bindDataW 19 (st.derived ty) (st.derived b) := Der.derOfBind_eq ra st 19 ty b
   rw [hd] at hint
-  exact eBin2_spec t L FLn FLl FLs FLe KB st ty b 14 lamDataE (Der.bindDataW 19) (fun s df da h1 h2 => lamDataE.eval s df da h1 h2)
+  exact eBin2L_spec t L FLn FLl FLs FLe KB st ty b 14 lamDataE (Der.bindDataW 19) (fun s df da h1 h2 => lamDataE.eval s df da h1 h2)
     Enc.encBind Enc.encBind_inj ⟨ty, b⟩ rfl (mkN ETag.lam 0) (mkN ETag.lam 1) (2 ^ 26)
     (fun i hi => by rw [hb0]; exact idxW_mkN ETag.lam 0 (by decide) (by decide) i hi)
     (fun i hi => by rw [hb1]; exact idxW_mkN ETag.lam 1 (by decide) (by decide) i hi) hS.cap
@@ -384,13 +432,13 @@ theorem eInternForallE_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : Pan
     (lfle : t.locals.lookup lFle = some (.val (.word FLe)))
     (hw : ∀ y, y ∈ bin2Scratch → ∃ w, t.locals.lookup y = some (.val (.word w))) :
     (ERes t L FLn FLl FLs FLe KB 2 st (st.internForallE ty b)
-      (evaluateHOLFiniteState t (eBin2With forDataE (eRest 15 2)))) ∧
-      (Stop (evaluateHOLFiniteState t (eBin2With forDataE (eRest 15 2))).1 ∨ ((st.view ty).isSome = true ∧ (st.view b).isSome = true)) := by
+      (evaluateHOLFiniteState t (eBin2L forDataE 15))) ∧
+      (Stop (evaluateHOLFiniteState t (eBin2L forDataE 15)).1 ∨ ((st.view ty).isSome = true ∧ (st.view b).isSome = true)) := by
   have hint := estore_internForallE st ty b
   simp only at hint
   have hd : st.derOfBindAt 23 ty b = Der.bindDataW 23 (st.derived ty) (st.derived b) := Der.derOfBind_eq ra st 23 ty b
   rw [hd] at hint
-  exact eBin2_spec t L FLn FLl FLs FLe KB st ty b 15 forDataE (Der.bindDataW 23) (fun s df da h1 h2 => forDataE.eval s df da h1 h2)
+  exact eBin2L_spec t L FLn FLl FLs FLe KB st ty b 15 forDataE (Der.bindDataW 23) (fun s df da h1 h2 => forDataE.eval s df da h1 h2)
     Enc.encBind Enc.encBind_inj ⟨ty, b⟩ rfl (mkN ETag.forallE 0) (mkN ETag.forallE 1) (2 ^ 26)
     (fun i hi => by rw [hb0]; exact idxW_mkN ETag.forallE 0 (by decide) (by decide) i hi)
     (fun i hi => by rw [hb1]; exact idxW_mkN ETag.forallE 1 (by decide) (by decide) i hi) hS.cap

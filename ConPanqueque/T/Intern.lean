@@ -878,7 +878,7 @@ theorem internForallEE_eq (s : AState) (ty b : EIdx)
 /-! ## Two-child intern functions, generically -/
 
 /-- A two-child intern function's body: the prologue, then the shared intern program at kind `k`. -/
-def bin2Body (E : ExpHOL 64) (k : Nat) : ProgHOL 64 := prologue bin2Scratch (eBin2With E (eRest k 2))
+def bin2Body (E : ExpHOL 64) (k : Nat) : ProgHOL 64 := prologue bin2Scratch (eBin2L E k)
 
 theorem bin2_body_spec (C : Ctx) (hok : CtxOK C) (E : ExpHOL 64) (k : Nat) (op : EIdx → EIdx → AM EIdx)
     (res : EStore → EIdx → EIdx → EStore × EIdx)
@@ -888,8 +888,8 @@ theorem bin2_body_spec (C : Ctx) (hok : CtxOK C) (E : ExpHOL 64) (k : Nat) (op :
       t.locals.lookup lEa = some (.val (.word (Enc.idxW a))) → t.locals.lookup lDir = some (.val (.word C.L.DIR)) →
       t.locals.lookup lFle = some (.val (.word C.FLe)) →
       (∀ y, y ∈ bin2Scratch → ∃ w, t.locals.lookup y = some (.val (.word w))) →
-      ERes t C.L C.FLn C.FLl C.FLs C.FLe C.KB 2 st (res st f a) (evaluateHOLFiniteState t (eBin2With E (eRest k 2))) ∧
-        (Stop (evaluateHOLFiniteState t (eBin2With E (eRest k 2))).1 ∨ ((st.view f).isSome = true ∧ (st.view a).isSome = true)))
+      ERes t C.L C.FLn C.FLl C.FLs C.FLe C.KB 2 st (res st f a) (evaluateHOLFiniteState t (eBin2L E k)) ∧
+        (Stop (evaluateHOLFiniteState t (eBin2L E k)).1 ∨ ((st.view f).isSome = true ∧ (st.view a).isSome = true)))
     (hwrap : ∀ (s : AState) (f a : EIdx) (t : PState σ), SRep t C.L C.FLn C.FLl C.FLs C.FLe (res s.store f a).1 →
       op f a s = .ok ((res s.store f a).2, { s with store := (res s.store f a).1 }))
     (hwfop : ∀ (s : AState) (f a h : EIdx) (s' : AState), StoreWF s.store → (s.store.view f).isSome = true →
@@ -942,8 +942,8 @@ theorem specR_bin2I {β : Type} {C : Ctx} (hok : CtxOK C) (fn : MlS) (E : ExpHOL
       t.locals.lookup lEa = some (.val (.word (Enc.idxW a))) → t.locals.lookup lDir = some (.val (.word C.L.DIR)) →
       t.locals.lookup lFle = some (.val (.word C.FLe)) →
       (∀ y, y ∈ bin2Scratch → ∃ w, t.locals.lookup y = some (.val (.word w))) →
-      ERes t C.L C.FLn C.FLl C.FLs C.FLe C.KB 2 st (res st f a) (evaluateHOLFiniteState t (eBin2With E (eRest kk 2))) ∧
-        (Stop (evaluateHOLFiniteState t (eBin2With E (eRest kk 2))).1 ∨ ((st.view f).isSome = true ∧ (st.view a).isSome = true)))
+      ERes t C.L C.FLn C.FLl C.FLs C.FLe C.KB 2 st (res st f a) (evaluateHOLFiniteState t (eBin2L E kk)) ∧
+        (Stop (evaluateHOLFiniteState t (eBin2L E kk)).1 ∨ ((st.view f).isSome = true ∧ (st.view a).isSome = true)))
     (hwrap : ∀ (s : AState) (f a : EIdx) (t : PState σ), SRep t C.L C.FLn C.FLl C.FLs C.FLe (res s.store f a).1 →
       op f a s = .ok ((res s.store f a).2, { s with store := (res s.store f a).1 }))
     (hwfop : ∀ (s : AState) (f a h : EIdx) (s' : AState), StoreWF s.store → (s.store.view f).isSome = true →

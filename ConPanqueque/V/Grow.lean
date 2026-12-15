@@ -991,7 +991,9 @@ theorem growChk_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64
   · exact Or.inl hs
   exact Or.inr ⟨hn', Or.inr ⟨hbg, gpost_restore t g enc rows ders hu b' lGn (by decide) _ _ hG⟩⟩
 
-def internVG : ProgHOL 64 := .seq growChk internV
+def internVGE (E1 : Option (ExpHOL 64)) : ProgHOL 64 := .seq growChk (internVE E1)
+
+def internVG : ProgHOL 64 := internVGE none
 
 /-- What `internVG` guarantees: `internV`'s result at some live size. -/
 def VResG {α ι δ : Type} [BEq α] [Hashable α] [DecidableEq α] (t : PanSemStateFiniteExact 64 σ)
@@ -1015,6 +1017,77 @@ theorem vresG_locals {α ι δ : Type} [BEq α] [Hashable α] [DecidableEq α] {
   · exact Or.inr ⟨hr, rows', ders', slots', hu', b'', ⟨a1, a2, vt_of_eq hT rfl rfl, hi, a5, a6⟩, hrel, hd,
       c1, c2, c3, c4, c5⟩
 
+theorem internVGE_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
+    (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+    (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
+    (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
+    (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
+    (b' : Nat) (x : α) (d : δ) (K : BitVec 64)
+    (hgeo : GeoOK g) (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
+    (hL : LiveT t enc g rows ders slots hu b') (hroom : ∀ j, j < g.n → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j)))
+    (hrel : TblRel tb rows mkI) (hder : tb.der.toList.map dW = ders)
+    (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
+    (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
+    (lK' : t.locals.lookup lK = some (.val (.word K)))
+    (ll : t.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 (enc x).length))))
+    (lm : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ b' - 1)))))
+    (ls : t.locals.lookup lS = some (.val (.word g.S))) (lr : t.locals.lookup lR = some (.val (.word g.R)))
+    (lc : t.locals.lookup lC0 = some (.val (.word g.C)))
+    (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap))))
+    (ld : t.locals.lookup lD = some (.val (.word g.D)))
+    (E1 : Option (ExpHOL 64)) (ldv : PreOK E1 t (dW d).1)
+    (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dW d).2)))
+    (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
+    (lhb : t.locals.lookup lHb = some (.val (.word base))) :
+    VResG t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVGE E1)) := by
+  have hgeo' := hgeo
+  obtain ⟨hn, hb, h2cap, hlayC, hlayS⟩ := hgeo'
+  have hL' := hL
+  obtain ⟨hb0, hbb, hT, hinv, hC16d, hC16⟩ := hL'
+  unfold internVGE
+  rcases growChk_spec t g enc rows ders slots hu b' hgeo hcap hL hroom lm ls lr lc lcap with hs | ⟨hn1, hsame | ⟨hbg, hG⟩⟩
+  · exact Or.inl (seq_stop _ _ _ hs)
+  · -- no grow
+    generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hsame
+    obtain ⟨q1, s1⟩ := q
+    simp only at hn1 hsame; subst hn1
+    rw [seq_normal _ hq]
+    obtain ⟨m1, d1, c1, g1, ta1, l1⟩ := hsame
+    rcases internVE_spec s1 enc dW hwd mkI base icap hmk hinj tb rows ders slots hu (g.live b') x d K rfl (show b' ≤ 56 by omega)
+        hcap hci (vt_of_eq hT m1 d1) hinv hrel hder (fun k hk => by rw [m1, d1]; exact hK k hk) hKl hKout
+        (by rw [l1]; exact lK') (by rw [l1]; exact ll) (by rw [l1]; exact lm) (by rw [l1]; exact ls)
+        (by rw [l1]; exact lr) (by rw [l1]; exact lc) (by rw [l1]; exact lcap) (by rw [l1]; exact ld)
+        E1 (preOK_congr ldv (fun y _ => by rw [l1])) (by rw [l1]; exact ldv2) (by rw [l1]; exact lke) (by rw [l1]; exact lhb) with
+      h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨hr, rows', ders', slots', hu', b', ⟨hb0, hbb, hT', hi', by rw [e3, d1]; exact hC16d,
+        by rw [e6 hlayC, m1]; exact hC16⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
+        fun c hc => by rw [e5 c hc, m1]⟩
+  · -- grown to `b' + 1`
+    generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hG
+    obtain ⟨q1, s1⟩ := q
+    simp only at hn1 hG; subst hn1
+    rw [seq_normal _ hq]
+    obtain ⟨⟨sl, hT1, hi1⟩, hm1, hM1, hl1, d1, c1, g1, ta1, hfr1, -⟩ := hG
+    have l1 : ∀ y, y ≠ lM → s1.locals.lookup y = t.locals.lookup y := fun y hy => hl1 y hy List.not_mem_nil
+    have hK1 : Words s1 K (enc x) := fun k hk => by
+      obtain ⟨a1, a2⟩ := hK k hk
+      exact ⟨by rw [d1]; exact a1, by rw [hfr1 _ (hKout k hk)]; exact a2⟩
+    rcases internVE_spec s1 enc dW hwd mkI base icap hmk hinj tb rows ders sl hu (g.live (b' + 1)) x d K rfl
+        (show b' + 1 ≤ 56 by omega) hcap hci hT1 hi1 hrel hder hK1 hKl hKout
+        (by rw [l1 _ (by decide)]; exact lK') (by rw [l1 _ (by decide)]; exact ll) hM1
+        (by rw [l1 _ (by decide)]; exact ls) (by rw [l1 _ (by decide)]; exact lr) (by rw [l1 _ (by decide)]; exact lc)
+        (by rw [l1 _ (by decide)]; exact lcap) (by rw [l1 _ (by decide)]; exact ld)
+        E1 (preOK_congr ldv (fun y hy => by rcases hy with rfl | rfl | rfl <;> exact l1 _ (by decide)))
+        (by rw [l1 _ (by decide)]; exact ldv2)
+        (by rw [l1 _ (by decide)]; exact lke) (by rw [l1 _ (by decide)]; exact lhb) with
+      h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩
+    · exact Or.inl h
+    · exact Or.inr ⟨hr, rows', ders', slots', hu', b' + 1, ⟨by omega, hbg, hT', hi', by rw [e3, d1]; exact hC16d,
+        by rw [e6 hlayC]; exact hm1⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
+        fun c hc => by rw [e5 c hc, hfr1 c hc]⟩
+
+
 theorem internVG_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
     (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
@@ -1037,52 +1110,9 @@ theorem internVG_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [D
     (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dW d).2)))
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
     (lhb : t.locals.lookup lHb = some (.val (.word base))) :
-    VResG t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t internVG) := by
-  have hgeo' := hgeo
-  obtain ⟨hn, hb, h2cap, hlayC, hlayS⟩ := hgeo'
-  have hL' := hL
-  obtain ⟨hb0, hbb, hT, hinv, hC16d, hC16⟩ := hL'
-  unfold internVG
-  rcases growChk_spec t g enc rows ders slots hu b' hgeo hcap hL hroom lm ls lr lc lcap with hs | ⟨hn1, hsame | ⟨hbg, hG⟩⟩
-  · exact Or.inl (seq_stop _ _ _ hs)
-  · -- no grow
-    generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hsame
-    obtain ⟨q1, s1⟩ := q
-    simp only at hn1 hsame; subst hn1
-    rw [seq_normal _ hq]
-    obtain ⟨m1, d1, c1, g1, ta1, l1⟩ := hsame
-    rcases internV_spec s1 enc dW hwd mkI base icap hmk hinj tb rows ders slots hu (g.live b') x d K rfl (show b' ≤ 56 by omega)
-        hcap hci (vt_of_eq hT m1 d1) hinv hrel hder (fun k hk => by rw [m1, d1]; exact hK k hk) hKl hKout
-        (by rw [l1]; exact lK') (by rw [l1]; exact ll) (by rw [l1]; exact lm) (by rw [l1]; exact ls)
-        (by rw [l1]; exact lr) (by rw [l1]; exact lc) (by rw [l1]; exact lcap) (by rw [l1]; exact ld)
-        (by rw [l1]; exact ldv) (by rw [l1]; exact ldv2) (by rw [l1]; exact lke) (by rw [l1]; exact lhb) with
-      h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩
-    · exact Or.inl h
-    · exact Or.inr ⟨hr, rows', ders', slots', hu', b', ⟨hb0, hbb, hT', hi', by rw [e3, d1]; exact hC16d,
-        by rw [e6 hlayC, m1]; exact hC16⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
-        fun c hc => by rw [e5 c hc, m1]⟩
-  · -- grown to `b' + 1`
-    generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hG
-    obtain ⟨q1, s1⟩ := q
-    simp only at hn1 hG; subst hn1
-    rw [seq_normal _ hq]
-    obtain ⟨⟨sl, hT1, hi1⟩, hm1, hM1, hl1, d1, c1, g1, ta1, hfr1, -⟩ := hG
-    have l1 : ∀ y, y ≠ lM → s1.locals.lookup y = t.locals.lookup y := fun y hy => hl1 y hy List.not_mem_nil
-    have hK1 : Words s1 K (enc x) := fun k hk => by
-      obtain ⟨a1, a2⟩ := hK k hk
-      exact ⟨by rw [d1]; exact a1, by rw [hfr1 _ (hKout k hk)]; exact a2⟩
-    rcases internV_spec s1 enc dW hwd mkI base icap hmk hinj tb rows ders sl hu (g.live (b' + 1)) x d K rfl
-        (show b' + 1 ≤ 56 by omega) hcap hci hT1 hi1 hrel hder hK1 hKl hKout
-        (by rw [l1 _ (by decide)]; exact lK') (by rw [l1 _ (by decide)]; exact ll) hM1
-        (by rw [l1 _ (by decide)]; exact ls) (by rw [l1 _ (by decide)]; exact lr) (by rw [l1 _ (by decide)]; exact lc)
-        (by rw [l1 _ (by decide)]; exact lcap) (by rw [l1 _ (by decide)]; exact ld)
-        (by rw [l1 _ (by decide)]; exact ldv) (by rw [l1 _ (by decide)]; exact ldv2)
-        (by rw [l1 _ (by decide)]; exact lke) (by rw [l1 _ (by decide)]; exact lhb) with
-      h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩
-    · exact Or.inl h
-    · exact Or.inr ⟨hr, rows', ders', slots', hu', b' + 1, ⟨by omega, hbg, hT', hi', by rw [e3, d1]; exact hC16d,
-        by rw [e6 hlayC]; exact hm1⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
-        fun c hc => by rw [e5 c hc, hfr1 c hc]⟩
+    VResG t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t internVG) :=
+  internVGE_spec t enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g b' x d K hgeo hcap hci hL hroom hrel hder
+    hK hKl hKout lK' ll lm ls lr lc lcap ld none ldv ldv2 lke lhb
 
 end
 
