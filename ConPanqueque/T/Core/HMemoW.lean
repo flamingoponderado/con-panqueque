@@ -619,21 +619,21 @@ theorem hmi_specW (C : Ctx) (hok : CtxOK C) (L : Nat) (a b : BitVec 64) (v : Bit
       exact specR_putIW hok L k (cellA C o) a b v f ⟨hD.1, hD.2.1, hD.2.2.1, hD.2.2.2.1, hD.2.2.2.2.1⟩
         (by simp +decide [Env.get]) (by simp +decide [Env.get, hmiParams, ctxEnv]) (by simp +decide [Env.get, hmiParams, ctxEnv])
         (by simp +decide [Env.get, hmiParams, ctxEnv]) hl' (Nat.le_refl _) (fun _ _ => rfl)
-    · refine specR_ifI _ (m >>> (39 : Nat)) (by simp +decide [sev, Env.get]) (fun _ => specR_hangI) (fun h39 => ?_)
-      have hm39 : m.toNat < 2 ^ 39 := by
+    · refine specR_ifI _ (m >>> (37 : Nat)) (by simp +decide [sev, Env.get]) (fun _ => specR_hangI) (fun h39 => ?_)
+      have hm39 : m.toNat < 2 ^ 37 := by
         have := congrArg BitVec.toNat h39
         simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] at this
         have h0 : (0 : BitVec 64).toNat = 0 := rfl
         rw [h0] at this
-        exact (Nat.div_eq_zero_iff_lt (Nat.two_pow_pos 39)).mp this
-      have hnm : (m <<< (1 : Nat) + 1).toNat = 2 * m.toNat + 1 := by
+        exact (Nat.div_eq_zero_iff_lt (Nat.two_pow_pos 37)).mp this
+      have hnm : (m <<< (3 : Nat) + 7).toNat = 8 * m.toNat + 7 := by
         simp only [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-        have e1 : (1 : BitVec 64).toNat = 1 := rfl
-        rw [e1, Nat.mod_eq_of_lt (show m.toNat * 2 ^ 1 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]; omega
-      refine specR_assignI hmN (.op .add [.shift .lsl (vv hmM) (.const 1), .const 1]) (m <<< (1 : Nat) + 1)
+        have e1 : (7 : BitVec 64).toNat = 7 := rfl
+        rw [e1, Nat.mod_eq_of_lt (show m.toNat * 2 ^ 3 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]; omega
+      refine specR_assignI hmN (.op .add [.shift .lsl (vv hmM) (.const 3), .const 7]) (m <<< (3 : Nat) + 7)
         hD.2.2.2.1 (by simp +decide [sev, Env.get]) ?_
       refine specR_assignI hmQ (vv hmP) (cellA C o) (by decide) (by simp +decide [sev, Env.get, hmiParams, ctxEnv]) ?_
-      exact specR_freshPutIW hok L (k + 1) (cellA C o) (m <<< (1 : Nat) + 1) a b v f hD (by simp +decide [Env.get])
+      exact specR_freshPutIW hok L (k + 1) (cellA C o) (m <<< (3 : Nat) + 7) a b v f hD (by simp +decide [Env.get])
         (by simp +decide [Env.get]) (by simp +decide [Env.get, hmiParams, ctxEnv]) (by simp +decide [Env.get, hmiParams, ctxEnv])
         (by simp +decide [Env.get, hmiParams, ctxEnv]) (by rw [hnm]; omega) hl' hLH (Nat.le_refl _) (fun _ _ => rfl)
 

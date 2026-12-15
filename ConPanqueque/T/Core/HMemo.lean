@@ -14,8 +14,9 @@ A *hashed memo* is a stack of layers, newest first. A layer at cell `o` is the b
 (`m + 1` buckets, `m` a word); bucket `i` heads a memo list (`MNodes`) of the keys whose hash, masked by `m`,
 is `i`. A lookup probes the bucket of each layer from the newest; an insert prepends a node to its bucket of
 the newest layer and writes the bucket head and the count *in place*. When the newest layer holds `2(m + 1)`
-keys a fresh layer of `2m + 2` buckets is pushed (the old ones stay, so memory is linear: `4` words per key plus
-the bucket arrays, at most `2` words per key).
+keys a fresh layer of `8(m + 1)` buckets is pushed (the old ones stay, so memory is linear: `4` words per key plus
+the bucket arrays, at most `5` words per key). A lookup that misses probes every layer, so the layers grow by 8,
+not 2: a memo of `n` keys has about `log₈ n` of them (`perf/prop-struct-projections` 50 → 45 ms).
 
 In-place writes break the image-prefix discipline, so the representation is relative to a boundary `L`: every
 layer lies at or above `L`, an insert changes no cell below `L`, and a caller whose own image ends at `L` sees a
@@ -489,8 +490,8 @@ def hmiCore (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local hmM (.load .one (.op .add [vv hmP, .const 8])))
   (.ite (.cmp .lower (vv hmC) (.op .add [.shift .lsl (vv hmM) (.const 1), .const 2]))
     (.seq (.assign .local hmO (vv hmP)) (putP C (.return (vv hmO))))
-    (.ite (.shift .lsr (vv hmM) (.const 39)) hang
-      (.seq (.assign .local hmN (.op .add [.shift .lsl (vv hmM) (.const 1), .const 1]))
+    (.ite (.shift .lsr (vv hmM) (.const 37)) hang
+      (.seq (.assign .local hmN (.op .add [.shift .lsl (vv hmM) (.const 3), .const 7]))
       (.seq (.assign .local hmQ (vv hmP)) (freshP C (putP C (.return (vv hmO))))))))))
 
 def hmiBody (C : Ctx) : ProgHOL 64 := prologue hmiLocals (hmiCore C)
@@ -777,21 +778,21 @@ theorem hmi_spec (C : Ctx) (hok : CtxOK C) (L : Nat) (a b : BitVec 64) (v : Bool
       exact specR_putI hok L k (cellA C o) a b v f ⟨hD.1, hD.2.1, hD.2.2.1, hD.2.2.2.1, hD.2.2.2.2.1⟩
         (by simp +decide [Env.get]) (by simp +decide [Env.get, hmiParams, ctxEnv]) (by simp +decide [Env.get, hmiParams, ctxEnv])
         (by simp +decide [Env.get, hmiParams, ctxEnv]) hl' (Nat.le_refl _) (fun _ _ => rfl)
-    · refine specR_ifI _ (m >>> (39 : Nat)) (by simp +decide [sev, Env.get]) (fun _ => specR_hangI) (fun h39 => ?_)
-      have hm39 : m.toNat < 2 ^ 39 := by
+    · refine specR_ifI _ (m >>> (37 : Nat)) (by simp +decide [sev, Env.get]) (fun _ => specR_hangI) (fun h39 => ?_)
+      have hm39 : m.toNat < 2 ^ 37 := by
         have := congrArg BitVec.toNat h39
         simp only [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow] at this
         have h0 : (0 : BitVec 64).toNat = 0 := rfl
         rw [h0] at this
-        exact (Nat.div_eq_zero_iff_lt (Nat.two_pow_pos 39)).mp this
-      have hnm : (m <<< (1 : Nat) + 1).toNat = 2 * m.toNat + 1 := by
+        exact (Nat.div_eq_zero_iff_lt (Nat.two_pow_pos 37)).mp this
+      have hnm : (m <<< (3 : Nat) + 7).toNat = 8 * m.toNat + 7 := by
         simp only [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
-        have e1 : (1 : BitVec 64).toNat = 1 := rfl
-        rw [e1, Nat.mod_eq_of_lt (show m.toNat * 2 ^ 1 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]; omega
-      refine specR_assignI hmN (.op .add [.shift .lsl (vv hmM) (.const 1), .const 1]) (m <<< (1 : Nat) + 1)
+        have e1 : (7 : BitVec 64).toNat = 7 := rfl
+        rw [e1, Nat.mod_eq_of_lt (show m.toNat * 2 ^ 3 < 2 ^ 64 by omega), Nat.mod_eq_of_lt (by omega)]; omega
+      refine specR_assignI hmN (.op .add [.shift .lsl (vv hmM) (.const 3), .const 7]) (m <<< (3 : Nat) + 7)
         hD.2.2.2.1 (by simp +decide [sev, Env.get]) ?_
       refine specR_assignI hmQ (vv hmP) (cellA C o) (by decide) (by simp +decide [sev, Env.get, hmiParams, ctxEnv]) ?_
-      exact specR_freshPutI hok L (k + 1) (cellA C o) (m <<< (1 : Nat) + 1) a b v f hD (by simp +decide [Env.get])
+      exact specR_freshPutI hok L (k + 1) (cellA C o) (m <<< (3 : Nat) + 7) a b v f hD (by simp +decide [Env.get])
         (by simp +decide [Env.get]) (by simp +decide [Env.get, hmiParams, ctxEnv]) (by simp +decide [Env.get, hmiParams, ctxEnv])
         (by simp +decide [Env.get, hmiParams, ctxEnv]) (by rw [hnm]; omega) hl' hLH (Nat.le_refl _) (fun _ _ => rfl)
 
