@@ -3,6 +3,7 @@ import ConPanqueque.T.MemoRep
 import ConPanqueque.T.Intern
 import ConPanqueque.V.DerWrite
 import ConPanqueque.V.Probe1
+import ConPanqueque.V.Ins1
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
@@ -271,10 +272,11 @@ theorem memoGet_spec {α : Type} (G KB : BitVec 64) (g : VGeo) (hinj : ∀ x y, 
 def pVal := ofString "mval"
 def fMemoIns := ofString "memoIns"
 
-/-- `memoIns(g, len, val)`: the row of the key in the key buffer (appended with `val` if new), as `1 + i`. -/
+/-- `memoIns(g, len, val)`: the row of the key in the key buffer (appended with `val` if new), as `1 + i`; a
+one-word key (most memo keys) goes through `internV1` (`V/Ins1.lean`). -/
 def memoInsBody : ProgHOL 64 :=
   .dec lK .one (.var .global gKb) (.dec lL .one (vv pLen) (.dec lDv .one (vv pVal) (.dec lDv2 .one (.const 0)
-    (withGeoS pG internVG))))
+    (withGeoS pG internVGB))))
 
 theorem vresG_restore {α : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] {s : PState σ}
     {enc : α → List (BitVec 64)} {dW : V → BitVec 64 × BitVec 64} {hwd : Nat → BitVec 64} {mkI : Nat → Nat}
@@ -317,7 +319,7 @@ theorem memoIns_spec (t : PState σ) (hinj : ∀ x y, enc x = enc y → x = y) (
     (fun s y w r h => vresG_restore y w r h) t4 pG G g (BitVec.ofNat 64 (2 ^ b' - 1)) 1 _
     (by lk [t4, t3, t2, t1]; exact hg) (by decide) hd4 ⟨hL4.2.2.2.2.1, hL4.2.2.2.2.2⟩
   let u := geoStateS t4 g (BitVec.ofNat 64 (2 ^ b' - 1)) 1
-  exact internVG_spec u enc (dWG valW) (fun i => 1 + BitVec.ofNat 64 i) id 1 (2 ^ 30) (fun i _ => rfl) hinj tb rows
+  exact internVGB_spec u enc (dWG valW) (fun i => 1 + BitVec.ofNat 64 i) id 1 (2 ^ 30) (fun i _ => rfl) hinj tb rows
     ders slots hu g b' k v KB hgeo hcap (Nat.le_of_lt hcap) (liveT_of_eq hL rfl rfl) (fun j hj => hroom j hj) hrel hder
     (fun j hj => hK j hj) hkl hKout
     (by simp only [u, geoStateS]; lk [t4, t3, t2, t1]) (by simp only [u, geoStateS]; lk [t4, t3, t2])
