@@ -582,7 +582,7 @@ structure CtxOK (C : Ctx) : Prop where
 
 def fInternApp := ofString "internApp"
 
-def internAppBody : ProgHOL 64 := prologue bin2Scratch (eBin2With Der.appDataE (eRestApp 13 2))
+def internAppBody : ProgHOL 64 := prologue bin2Scratch (eBin2With (.const 0) (eRestApp Der.appDataE 13 2))
 
 theorem kb_ne_kb8 (KB : BitVec 64) : KB ≠ KB + 8 := by
   intro h

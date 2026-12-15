@@ -57,6 +57,8 @@ theorem eBin2_gen (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs F
       u.locals.lookup lFle = some (.val (.word FLe)) → u.locals.lookup lDir = some (.val (.word L.DIR)) →
       u.locals.lookup lKb = some (.val (.word KB)) →
       (∀ y, y ∈ [lFl, lOn, lPg, lSg, lK, lL] → ∃ w, u.locals.lookup y = some (.val (.word w))) →
+      u.locals.lookup (ofString "df") = some (.val (.word (st.derived f).toBitVec)) →
+      u.locals.lookup (ofString "da") = some (.val (.word (st.derived a).toBitVec)) →
       ERes t L FLn FLl FLs FLe KB 2 st res (evaluateHOLFiniteState u rest))
     (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB 2 k)
     (hkbd : t.memaddrs KB ∧ t.memaddrs (KB + 8)) (hkb8 : KB ≠ KB + 8)
@@ -203,7 +205,7 @@ theorem eBin2_gen (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs F
     (by rw [b12 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
       (by decide) (by decide) (by decide)]; exact ldir)
     (by rw [b12 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
-      (by decide) (by decide) (by decide)]; exact lkb) ?_
+      (by decide) (by decide) (by decide)]; exact lkb) ?_ (by lk [u12, u11, u10]; exact df9) (by lk [u12, u11, u10]; exact da9)
   · intro j hj
     have hj2 : j < 2 := by simpa using hj
     rcases (by omega : j = 0 ∨ j = 1) with rfl | rfl
@@ -266,7 +268,7 @@ theorem eBin2_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs 
     (ERes t L FLn FLl FLs FLe KB 2 st res (evaluateHOLFiniteState t (eBin2With E (eRest k 2)))) ∧
       (Stop (evaluateHOLFiniteState t (eBin2With E (eRest k 2))).1 ∨ ((st.view f).isSome = true ∧ (st.view a).isSome = true)) := by
   exact eBin2_gen t L FLn FLl FLs FLe KB st f a k E F hE (eRest k 2) res
-    (fun u hR' hK' hm hd hc hg hta ldv ldv2 lsk lfle' ldir' lkb' hw5 =>
+    (fun u hR' hK' hm hd hc hg hta ldv ldv2 lsk lfle' ldir' lkb' hw5 _ _ =>
       eRest_spec t u L FLn FLl FLs FLe KB 2 k st enc hinj mkP mkS icap hmkP hmkS hicap P Sc _ x _ res setK
         hres hlss hset hS hk hk19 (by rw [hx]; rfl) (by decide) hR' (htab u hR'.e).1 (htab u hR'.e).2
         (by rw [hx]; exact hK') hm hd hc hg hta ldv ldv2 lsk lfle' ldir' lkb' hw5)

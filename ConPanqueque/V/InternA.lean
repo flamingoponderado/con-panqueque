@@ -15,7 +15,7 @@ open ConRon.Arena
 
 namespace ConPanqueque.V
 
-def internVA : ProgHOL 64 :=
+def internVA (E1 : ExpHOL 64) : ProgHOL 64 :=
   .dec lWa .one (vv lK) (.dec lWb .one (.const 0) (.dec lWn .one (vv lL) (.dec lWeq .one (.const 0)
   (.dec lWg .one (.const 1) (.dec lWh .one (.const 0)
   (.seq hashLoop2
@@ -24,7 +24,7 @@ def internVA : ProgHOL 64 :=
   (.seq (probeLoopC lenAE keyAE cmpLoop2)
    (.ite (.cmp .notEqual (vv lRes) (.const 0)) (.return (hE (.op .sub [vv lRes, .const 1])))
     (.ite (.cmp .equal (vv lC) (.const 0)) hang
-     (.dec lI .one (.load .one (vv lC0)) (.seq insBody (.return (hE (vv lI)))))))))))))))))))
+     (.dec lI .one (.load .one (vv lC0)) (.seq (.assign .local lDv E1) (.seq insBody (.return (hE (vv lI))))))))))))))))))))
 
 
 section
@@ -64,12 +64,17 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     (lc : t.locals.lookup lC0 = some (.val (.word g.C)))
     (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap))))
     (ld : t.locals.lookup lD = some (.val (.word g.D)))
-    (ldv : t.locals.lookup lDv = some (.val (.word (dW d).1)))
+    (E1 : ExpHOL 64) (v0 dfv dav : BitVec 64) (ldv : t.locals.lookup lDv = some (.val (.word v0)))
+    (ldf : t.locals.lookup (ofString "df") = some (.val (.word dfv)))
+    (lda : t.locals.lookup (ofString "da") = some (.val (.word dav)))
+    (hE1 : ∀ s : PanSemStateFiniteExact 64 σ, s.locals.lookup (ofString "df") = some (.val (.word dfv)) →
+      s.locals.lookup (ofString "da") = some (.val (.word dav)) →
+      @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) E1 = some (.val (.word (dW d).1)))
     (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dW d).2)))
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
     (lhb : t.locals.lookup lHb = some (.val (.word base)))
     (h2 : ∀ y, (enc y).length = 2) (hKA : KA t g) (lka : t.locals.lookup lKa = some (.val (.word g.KH))) :
-    VResA t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t internVA) := by
+    VResA t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVA E1)) := by
   have hn56 : g.n ≤ 2 ^ 56 := by rw [hn]; exact Nat.pow_le_pow_right (by decide) hb
   have hpos : 0 < g.n := hinv.pos
   let hx := homeV enc g.b x
@@ -256,28 +261,36 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     have wback : ∀ y, y ∉ scr → y ≠ lWh → y ≠ lI → w0.locals.lookup y = t.locals.lookup y := by
       intro y h1 h2 h3; lk [w0]; exact uback y h1 h2
     have hxr : x ∉ rows := (probe_correct (homeV enc g.b) rows slots g.n hinv x).2.mp (by rw [← hprobe]; exact hto)
-    rcases ins_spec w0 g enc rows ders slots hu x (dW d).1 (dW d).2 K j (vt_of_eq hT hmu hdu) hj hcap hn56
+    rw [seq_normal _ (ConsLoop.assign_local w0 lDv E1 (dW d).1 v0
+      (hE1 w0 (by rw [wback _ (by decide) (by decide) (by decide)]; exact ldf)
+        (by rw [wback _ (by decide) (by decide) (by decide)]; exact lda))
+      (by rw [wback _ (by decide) (by decide) (by decide)]; exact ldv))]
+    let w1 := setVarHOLFinite lDv (.val (.word (dW d).1)) w0
+    have wback1 : ∀ y, y ∉ scr → y ≠ lWh → y ≠ lI → y ≠ lDv → w1.locals.lookup y = t.locals.lookup y := by
+      intro y h1 h2 h3 h4; lk [w1]; exact wback y h1 h2 h3
+    rcases ins_spec w1 g enc rows ders slots hu x (dW d).1 (dW d).2 K j (vt_of_eq hT hmu hdu) hj hcap hn56
         (fun k hk => by show u.memaddrs _ ∧ u.memory _ = _; rw [hmu, hdu]; exact hK k hk) hKl hKout
-        (by rw [wback _ (by decide) (by decide) (by decide)]; exact lc)
-        (by rw [wback _ (by decide) (by decide) (by decide)]; exact lcap)
-        (by lk [w0]; exact hB6.r) (by rw [wback _ (by decide) (by decide) (by decide)]; exact ld)
-        (by lk [w0]; exact hB6.s) (by lk [w0]; exact hJ6) (by lk [w0]; exact hB6.k) (by lk [w0]; exact hB6.l)
-        (by rw [wback _ (by decide) (by decide) (by decide)]; exact ldv)
-        (by rw [wback _ (by decide) (by decide) (by decide)]; exact ldv2)
-        (by rw [wback _ (by decide) (by decide) (by decide)]; exact lke)
+        (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact lc)
+        (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact lcap)
+        (by lk [w1, w0]; exact hB6.r) (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact ld)
+        (by lk [w1, w0]; exact hB6.s) (by lk [w1, w0]; exact hJ6) (by lk [w1, w0]; exact hB6.k) (by lk [w1, w0]; exact hB6.l)
+        (lookup_setVar_same _ _ _)
+        (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact ldv2)
+        (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact lke)
         (fun y hy => by
           have : y ≠ lI := fun e => by subst e; revert hy; decide
-          obtain ⟨z, hz⟩ := hB6.cw y hy; exact ⟨z, by lk [w0]; exact hz⟩)
+          have : y ≠ lDv := fun e => by subst e; revert hy; decide
+          obtain ⟨z, hz⟩ := hB6.cw y hy; exact ⟨z, by lk [w1, w0]; exact hz⟩)
       with hs | ⟨hn7, hlt, hVT, hd7, hc7, hg7, ht7, hm7, hl7, hC7, hRw7⟩
     · exact vresA_stop (seq_stop _ _ _ hs)
-    generalize hiw : evaluateHOLFiniteState w0 insBody = ist at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7 hRw7
+    generalize hiw : evaluateHOLFiniteState w1 insBody = ist at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7 hRw7
     obtain ⟨i1, w⟩ := ist
     simp only at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7 hRw7; subst hn7
     rw [seq_normal _ hiw]
     have wI : w.locals.lookup lI = some (.val (.word (BitVec.ofNat 64 rows.length))) := by
-      rw [hl7 _ (by simp) (by decide)]; lk [w0]
+      rw [hl7 _ (by simp) (by decide)]; lk [w1, w0]
     have wHb : w.locals.lookup lHb = some (.val (.word base)) := by
-      rw [hl7 _ (by simp) (by decide), wback _ (by decide) (by decide) (by decide)]; exact lhb
+      rw [hl7 _ (by simp) (by decide), wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact lhb
     have hw : @evalHOLExact 64 σ _ w.toExact (fun a => Classical.propDecidable (w.memaddrs a)) (hE (vv lI)) =
         some (.val (.word (hwd (mkI rows.length)))) := by
       rw [hmk _ (by omega)]; unfold hE; rw [eval_add2 w _ _ _ _ (eval_vv w lHb _ wHb) (eval_vv w lI _ wI)]

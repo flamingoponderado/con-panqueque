@@ -14,10 +14,26 @@ namespace ConPanqueque.V
 
 def probeVAK : ProgHOL 64 := .dec lKa .one kaE probeVA
 
-def internTwoA : ProgHOL 64 :=
+def internTwoA (E1 : ExpHOL 64) : ProgHOL 64 :=
   .ite (vv lOn)
-    (.seq (.ite (vv lSk) .skip (withGeoS lPg probeVAK)) (withGeoS lSg internVGA))
-    (withGeoS lPg internVGA)
+    (.seq (.ite (vv lSk) .skip (withGeoS lPg probeVAK)) (withGeoS lSg (internVGA E1)))
+    (withGeoS lPg (internVGA E1))
+
+/-- The inputs of an app-tier run: key, length, the second derived word, and the derived-word
+expression's inputs `df`/`da` (the first derived word is computed from them on insertion). -/
+structure InputsA {σ : Type} (u : PanSemStateFiniteExact 64 σ) (K : BitVec 64) (L : Nat) (d2 dfv dav : BitVec 64) : Prop where
+  k : u.locals.lookup lK = some (.val (.word K))
+  l : u.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 L)))
+  dv : ∃ v, u.locals.lookup lDv = some (.val (.word v))
+  dv2 : u.locals.lookup lDv2 = some (.val (.word d2))
+  df : u.locals.lookup (ofString "df") = some (.val (.word dfv))
+  da : u.locals.lookup (ofString "da") = some (.val (.word dav))
+
+/-- `E1` computes the first derived word from `df`/`da`. -/
+def EOK {σ : Type} (E1 : ExpHOL 64) (dfv dav v : BitVec 64) : Prop :=
+  ∀ s : PanSemStateFiniteExact 64 σ, s.locals.lookup (ofString "df") = some (.val (.word dfv)) →
+    s.locals.lookup (ofString "da") = some (.val (.word dav)) →
+    @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) E1 = some (.val (.word v))
 
 section
 variable {σ : Type}
@@ -63,18 +79,22 @@ theorem tierVA_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec
     (hg : u.locals.lookup gn = some (.val (.word G))) (hgn : gn ∉ [lS, lR, lM, lC0, lCap, lD, lKe])
     (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
-    (hin : Inputs u K (enc x).length (dW d)) (h2 : ∀ y, (enc y).length = 2) (hKW : KA u g) :
-    VResGA u enc dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn internVGA)) := by
+    (E1 : ExpHOL 64) (dfv dav : BitVec 64)
+    (hin : InputsA u K (enc x).length (dW d).2 dfv dav) (hE1 : EOK (σ := σ) E1 dfv dav (dW d).1)
+    (h2 : ∀ y, (enc y).length = 2) (hKW : KA u g) :
+    VResGA u enc dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn (internVGA E1))) := by
+  obtain ⟨v0, hv0⟩ := hin.dv
   obtain ⟨b', hL⟩ := hR.live
   have hL' := hL
   obtain ⟨-, -, -, -, hC1, hC2⟩ := hL'
   exact withGeoS_lift (fun s r => VResGA s enc dW hwd mkI tb g x d r) (fun _ _ _ _ h => vresGA_locals _ h) u gn G g
-    (BitVec.ofNat 64 (2 ^ b' - 1)) base internVGA hg hgn hdesc ⟨hC1, hC2⟩
-    (internVGA_spec _ enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g b' x d K hR.geo hcap hci
+    (BitVec.ofNat 64 (2 ^ b' - 1)) base (internVGA E1) hg hgn hdesc ⟨hC1, hC2⟩
+    (internVGA_spec (geoStateS u g (BitVec.ofNat 64 (2 ^ b' - 1)) base) enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g b' x d K hR.geo hcap hci
       (liveT_of_eq hL rfl rfl) hR.sroom hR.rel hR.der hK hKl hKout
       (by lk [geoStateS]; exact hin.k) (by lk [geoStateS]; exact hin.l) (by lk [geoStateS]) (by lk [geoStateS])
       (by lk [geoStateS]) (by lk [geoStateS]) (by lk [geoStateS]) (by lk [geoStateS])
-      (by lk [geoStateS]; exact hin.dv) (by lk [geoStateS]; exact hin.dv2) (by lk [geoStateS]) (by lk [geoStateS])
+      E1 v0 dfv dav (by lk [geoStateS]; exact hv0) (by lk [geoStateS]; exact hin.df) (by lk [geoStateS]; exact hin.da) hE1
+      (by lk [geoStateS]; exact hin.dv2) (by lk [geoStateS]) (by lk [geoStateS])
       h2 (ka_congr hKW (fun _ => rfl) rfl))
 
 theorem probeVA_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
@@ -85,7 +105,7 @@ theorem probeVA_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVe
     (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
     (hR : TierRepV u enc dW g tb rows ders slots hu mkI) (hdesc : DescV u G g base)
     (hg : u.locals.lookup gn = some (.val (.word G))) (hgn : gn ∉ [lS, lR, lM, lC0, lCap, lD, lKe])
-    (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61) (hin : Inputs u K (enc x).length dv)
+    (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61) (hin : InputsA u K (enc x).length d2 dfv dav)
     (h2 : ∀ y, (enc y).length = 2) (hKA : KA u g) :
     PResV [] u hwd tb x (evaluateHOLFiniteState u (withGeoS gn probeVAK)) := by
   obtain ⟨b', hb0, hbb, hT, hinv, hC1, hC2⟩ := hR.live
@@ -117,12 +137,13 @@ theorem internTwoA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (B
     (hdp : DescV t Gp gp bp) (hds : DescV t Gs gs bs) (hdis : ∀ c, inR gp c → ¬ inR gs c)
     (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (hKout : ∀ i, i < (enc x).length → ¬ inR gp (K + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR gs (K + BitVec.ofNat 64 (8 * i)))
-    (hin : Inputs t K (enc x).length (dW d))
+    (E1 : ExpHOL 64) (dfv dav : BitVec 64)
+    (hin : InputsA t K (enc x).length (dW d).2 dfv dav) (hE1 : EOK (σ := σ) E1 dfv dav (dW d).1)
     (hpg : t.locals.lookup lPg = some (.val (.word Gp))) (hsg : t.locals.lookup lSg = some (.val (.word Gs)))
     (hon : t.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
     (hsk : t.locals.lookup lSk = some (.val (.word (if sk then 1 else 0))))
     (h2 : ∀ y, (enc y).length = 2) (hKWp : KA t gp) (hKWs : KA t gs) :
-    TResA t enc dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t internTwoA) := by
+    TResA t enc dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t (internTwoA E1)) := by
   have hpgn : lPg ∉ [lS, lR, lM, lC0, lCap, lD, lKe] := by decide
   have hsgn : lSg ∉ [lS, lR, lM, lC0, lCap, lD, lKe] := by decide
   unfold internTwoA; rw [ite_word t _ _ _ _ (eval_vv t lOn _ hon)]
@@ -131,7 +152,7 @@ theorem internTwoA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (B
     simp only [Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
     unfold TResA; rw [twoTier_off]
     rcases tierVA_run t enc dW hwd mkP bp icap hmkP hinj P rp dp sp hup gp x d K Gp lPg hcp hcip hP hdp hpg hpgn
-        hK hKl (fun i hi => (hKout i hi).1) hin h2 hKWp with
+        hK hKl (fun i hi => (hKout i hi).1) E1 dfv dav hin hE1 h2 hKWp with
       ⟨h | ⟨hr, ⟨rows', ders', slots', hu', b'', hL', hrel', hd', c1, c2, c3, c4, c5⟩⟩, hkw0⟩
     · exact Or.inl h
     · exact Or.inr ⟨hr, ⟨rows', ders', slots', hu', tierRepV_of_vresG hP hL' hrel' hd' c3⟩,
@@ -144,14 +165,15 @@ theorem internTwoA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (B
         (∀ y, u.locals.lookup y = t.locals.lookup y) →
         twoTier P Sc true sk' x d mkP mkS = (P, (tierInt Sc x d mkS).1, (tierInt Sc x d mkS).2) →
         TResA t enc dW hwd mkP mkS P Sc gp gs true sk' x d
-          (evaluateHOLFiniteState u (withGeoS lSg internVGA)) := by
+          (evaluateHOLFiniteState u (withGeoS lSg (internVGA E1))) := by
       intro sk' u m dd c g ta hl hA
       have hSu : TierRepV u enc dW gs Sc rs ds ss hus mkS := tierRepV_frame hS (fun b _ => by rw [m]) dd
       have hPu : TierRepV u enc dW gp P rp dp sp hup mkP := tierRepV_frame hP (fun b _ => by rw [m]) dd
       rcases tierVA_run u enc dW hwd mkS bs icap hmkS hinj Sc rs ds ss hus gs x d K Gs lSg hcs hcis hSu
           (fun k hk => by rw [m, dd]; exact hds k hk) (by rw [hl]; exact hsg) hsgn
           (fun k hk => by rw [m, dd]; exact hK k hk) hKl (fun i hi => (hKout i hi).2)
-          ⟨by rw [hl]; exact hin.k, by rw [hl]; exact hin.l, by rw [hl]; exact hin.dv, by rw [hl]; exact hin.dv2⟩
+          E1 dfv dav ⟨by rw [hl]; exact hin.k, by rw [hl]; exact hin.l, by rw [hl]; exact hin.dv, by rw [hl]; exact hin.dv2,
+            by rw [hl]; exact hin.df, by rw [hl]; exact hin.da⟩ hE1
           h2 (ka_congr hKWs (fun c => by rw [m]) dd) with
         ⟨h | ⟨hr, ⟨rows', ders', slots', hu', b'', hL', hrel', hd', c1, c2, c3, c4, c5⟩⟩, hkw0⟩
       · exact Or.inl h

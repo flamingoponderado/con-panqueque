@@ -12,7 +12,7 @@ keeps the count, top and rows (`GPost`), so `KA` survives it.
 
 namespace ConPanqueque.V
 
-def internVGA : ProgHOL 64 := .seq growChk (.dec lKa .one kaE internVA)
+def internVGA (E1 : ExpHOL 64) : ProgHOL 64 := .seq growChk (.dec lKa .one kaE (internVA E1))
 
 section
 variable {σ : Type}
@@ -76,12 +76,17 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
     (lc : t.locals.lookup lC0 = some (.val (.word g.C)))
     (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap))))
     (ld : t.locals.lookup lD = some (.val (.word g.D)))
-    (ldv : t.locals.lookup lDv = some (.val (.word (dW d).1)))
+    (E1 : ExpHOL 64) (v0 dfv dav : BitVec 64) (ldv : t.locals.lookup lDv = some (.val (.word v0)))
+    (ldf : t.locals.lookup (ofString "df") = some (.val (.word dfv)))
+    (lda : t.locals.lookup (ofString "da") = some (.val (.word dav)))
+    (hE1 : ∀ s : PanSemStateFiniteExact 64 σ, s.locals.lookup (ofString "df") = some (.val (.word dfv)) →
+      s.locals.lookup (ofString "da") = some (.val (.word dav)) →
+      @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) E1 = some (.val (.word (dW d).1)))
     (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dW d).2)))
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
     (lhb : t.locals.lookup lHb = some (.val (.word base)))
     (h2 : ∀ y, (enc y).length = 2) (hKA : KA t g) :
-    VResGA t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t internVGA) := by
+    VResGA t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVGA E1)) := by
   have hgeo' := hgeo
   obtain ⟨hn, hb, h2cap, hlayC, hlayS⟩ := hgeo'
   have hL' := hL
@@ -109,7 +114,8 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
         hcap hci (vt_of_eq hT m1 d1) hinv hrel hder (fun k hk => by show s1.memaddrs _ ∧ s1.memory _ = _; rw [m1, d1]; exact hK k hk) hKl hKout
         (by lk [s2]; rw [l1]; exact lK') (by lk [s2]; rw [l1]; exact ll) (by lk [s2]; rw [l1]; exact lm) (by lk [s2]; rw [l1]; exact ls)
         (by lk [s2]; rw [l1]; exact lr) (by lk [s2]; rw [l1]; exact lc) (by lk [s2]; rw [l1]; exact lcap) (by lk [s2]; rw [l1]; exact ld)
-        (by lk [s2]; rw [l1]; exact ldv) (by lk [s2]; rw [l1]; exact ldv2) (by lk [s2]; rw [l1]; exact lke) (by lk [s2]; rw [l1]; exact lhb)
+        E1 v0 dfv dav (by lk [s2]; rw [l1]; exact ldv) (by lk [s2]; rw [l1]; exact ldf) (by lk [s2]; rw [l1]; exact lda) hE1
+        (by lk [s2]; rw [l1]; exact ldv2) (by lk [s2]; rw [l1]; exact lke) (by lk [s2]; rw [l1]; exact lhb)
         h2 hKA1 (lookup_setVar_same _ _ _) with
       ⟨h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩, hKA'⟩
     · exact vresGA_stop h
@@ -137,7 +143,8 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
         (by lk [s2]; rw [l1 _ (by decide)]; exact ls) (by lk [s2]; rw [l1 _ (by decide)]; exact lr)
         (by lk [s2]; rw [l1 _ (by decide)]; exact lc)
         (by lk [s2]; rw [l1 _ (by decide)]; exact lcap) (by lk [s2]; rw [l1 _ (by decide)]; exact ld)
-        (by lk [s2]; rw [l1 _ (by decide)]; exact ldv) (by lk [s2]; rw [l1 _ (by decide)]; exact ldv2)
+        E1 v0 dfv dav (by lk [s2]; rw [l1 _ (by decide)]; exact ldv) (by lk [s2]; rw [l1 _ (by decide)]; exact ldf)
+        (by lk [s2]; rw [l1 _ (by decide)]; exact lda) hE1 (by lk [s2]; rw [l1 _ (by decide)]; exact ldv2)
         (by lk [s2]; rw [l1 _ (by decide)]; exact lke) (by lk [s2]; rw [l1 _ (by decide)]; exact lhb)
         h2 hKA1 (lookup_setVar_same _ _ _) with
       ⟨h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩, hKA'⟩
