@@ -120,7 +120,9 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
    page-table walks cost the most -- the instL memo and the two whnfCore mode memos (memo regions 1, 17, 18),
    the scratch tier's app, lam and forallE tables (kinds 13, 14, 15) -- plus the persistent app table's band.
    (The value heap too was slower: more sys time, no user-time gain.)  Huge pages change no value the program
-   reads (fresh pages still read zero). */
+   reads (fresh pages still read zero).  The instL memo (region 1) is advised at once, even for small inputs:
+   it is direct-mapped over 2^20 cells, so its hashed inserts touch a fresh 4 KiB page nearly every time, and
+   one large declaration can fault in all of it (shift-cascade: 11.7k faults, 25 -> 15 ms with the advice). */
 #define REL_A0 ((1UL << 24) + 76 * REL_TW + 8 * (1UL << 30))
 static const unsigned long thp_memo[] = { 1, 17, 18 }, thp_scr[] = { 13, 14, 15 };
 static int thp_on;
@@ -168,6 +170,7 @@ static void thp_arm(void) {
 static void thp_advise(char *m) {
   if (getenv("PNK_NOTHP")) return;
   thp_mem = m;
+  madvise(m + REL_M0 + 1 * REL_TW, REL_TW, MADV_HUGEPAGE);
   struct stat st;
   if (fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT) {
     thp_arm();
