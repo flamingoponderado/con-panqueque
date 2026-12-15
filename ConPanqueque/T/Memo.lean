@@ -2,6 +2,7 @@ import ConPanqueque.T.MemoModel
 import ConPanqueque.T.MemoRep
 import ConPanqueque.T.Intern
 import ConPanqueque.V.DerWrite
+import ConPanqueque.V.Probe1
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
@@ -22,9 +23,12 @@ def pG := ofString "mg"
 def pLen := ofString "mlen"
 def fMemoProbe := ofString "memoProbe"
 
+/-- The probe proper: `probeV1` for a one-word key (most memo keys are a single handle), else `probeV`. -/
+def memoProbeP : ProgHOL 64 := .ite (.cmp .equal (vv lL) (.const 1)) probeV1 probeV
+
 /-- `memoProbe(g, len)`: probe the memo described at `g` for the `len`-word key in the key buffer. -/
 def memoProbeBody : ProgHOL 64 :=
-  .dec lK .one (.var .global gKb) (.dec lL .one (vv pLen) (withGeoS pG (.seq probeV (.return (.const 0)))))
+  .dec lK .one (.var .global gKb) (.dec lL .one (vv pLen) (withGeoS pG (.seq memoProbeP (.return (.const 0)))))
 
 variable {σ : Type}
 
@@ -65,19 +69,42 @@ theorem memoProbe_spec {α δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [Dec
   apply withGeoS_lift (fun s r => MPRes s tb x r) (fun s y v r h => mpres_restore y v r h) t2 pG G g
     (BitVec.ofNat 64 (2 ^ b' - 1)) 1 _ (by lk [t2, t1]; exact hg) (by decide) hd2 hM
   let u := geoStateS t2 g (BitVec.ofNat 64 (2 ^ b' - 1)) 1
-  have hP := probeV_spec u enc (fun i => 1 + BitVec.ofNat 64 i) id 1 (2 ^ 30) (fun i _ => rfl) hinj tb rows ders slots hu
-    (g.live b') x KB rfl hb hcap (Nat.le_of_lt hcap) (vt_frame hT (fun _ _ => rfl) rfl) hinv hrel (fun j hj => hK j hj)
-    hxl (by simp only [u, geoStateS]; lk [t2, t1]) (by simp only [u, geoStateS]; lk [t2])
-    (by simp only [u, geoStateS]; lk) (by simp only [u, geoStateS]; lk) (by simp only [u, geoStateS]; lk)
-    (by simp only [u, geoStateS]; lk)
+  have hll : u.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 (enc x).length))) := by
+    simp only [u, geoStateS]; lk [t2]
+  have hP : PResV [] u (fun i => 1 + BitVec.ofNat 64 i) tb x (evaluateHOLFiniteState u memoProbeP) := by
+    unfold memoProbeP
+    rw [ite_word u _ _ _ _ (ConsLoop.eval_cmp_of u .equal _ _ _ 1 (eval_vv u lL _ hll) (by simp [evalHOLExact]))]
+    by_cases hx1 : (enc x).length = 1
+    · have hc : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal (BitVec.ofNat 64 (enc x).length) 1 = true := by
+        simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hx1]
+      simp only [hc, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
+      exact probeV1_spec u enc (fun i => 1 + BitVec.ofNat 64 i) id 1 (2 ^ 30) (fun i _ => rfl) hinj tb rows ders slots hu
+        (g.live b') x KB rfl hb hcap (Nat.le_of_lt hcap) (vt_frame hT (fun _ _ => rfl) rfl) hinv hrel (fun j hj => hK j hj)
+        (by simp only [u, geoStateS]; lk [t2, t1])
+        (by simp only [u, geoStateS]; lk) (by simp only [u, geoStateS]; lk) (by simp only [u, geoStateS]; lk)
+        (by simp only [u, geoStateS]; lk) hx1
+    · have hc : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal (BitVec.ofNat 64 (enc x).length) 1 = false := by
+        have hne : ¬ BitVec.ofNat 64 (enc x).length = 1 := by
+          intro e
+          have h2 := congrArg BitVec.toNat e
+          rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)] at h2
+          exact hx1 h2
+        simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+        exact decide_eq_false hne
+      simp only [hc, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
+      exact probeV_spec u enc (fun i => 1 + BitVec.ofNat 64 i) id 1 (2 ^ 30) (fun i _ => rfl) hinj tb rows ders slots hu
+        (g.live b') x KB rfl hb hcap (Nat.le_of_lt hcap) (vt_frame hT (fun _ _ => rfl) rfl) hinv hrel (fun j hj => hK j hj)
+        hxl (by simp only [u, geoStateS]; lk [t2, t1]) hll
+        (by simp only [u, geoStateS]; lk) (by simp only [u, geoStateS]; lk) (by simp only [u, geoStateS]; lk)
+        (by simp only [u, geoStateS]; lk)
   rcases hP with hs | ⟨m, d, c, gl, _, ⟨i, hf, hr⟩ | ⟨hf, hr, _⟩⟩
   · exact Or.inl (seq_stop _ _ _ hs)
   · rw [seq_abort _ _ _ _ hr]
     exact Or.inr ⟨m, d, c, gl, Or.inl ⟨i, hf, hr⟩⟩
-  · have e : evaluateHOLFiniteState u probeV = (none, (evaluateHOLFiniteState u probeV).2) := by rw [← hr]
+  · have e : evaluateHOLFiniteState u memoProbeP = (none, (evaluateHOLFiniteState u memoProbeP).2) := by rw [← hr]
     rw [seq_normal _ e]
-    have er := return_word (evaluateHOLFiniteState u probeV).2 (.const 0) 0 (eval_const _ 0)
-    have es := return_state (evaluateHOLFiniteState u probeV).2 (.const 0) 0 (eval_const _ 0)
+    have er := return_word (evaluateHOLFiniteState u memoProbeP).2 (.const 0) 0 (eval_const _ 0)
+    have es := return_state (evaluateHOLFiniteState u memoProbeP).2 (.const 0) 0 (eval_const _ 0)
     refine Or.inr ⟨by rw [es]; exact m, by rw [es]; exact d, by rw [es]; exact c, by rw [es]; exact gl,
       Or.inr ⟨hf, er⟩⟩
 
