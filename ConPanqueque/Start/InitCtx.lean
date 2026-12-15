@@ -179,7 +179,7 @@ theorem sr_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code
     cases k
     case instL =>
       show ICacheAt _ _ _
-      simp only [C0, ctxOf, rIdx, mIdx, Nat.mod_eq_of_lt (show 1 < 37 by decide)]
+      simp only [C0, ctxOf, rIdx, mIdx, Nat.mod_eq_of_lt (show 1 < 38 by decide)]
       exact icacheAt_init hm _
     all_goals exact memoR hm code _ _ _
   memoN k := by cases k <;> exact ⟨memoR hm code _ _ _, fun k v h => by simp [sBoot, AState.init, Memos.empty, memoSelN] at h⟩

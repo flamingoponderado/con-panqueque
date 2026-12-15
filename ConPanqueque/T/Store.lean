@@ -80,14 +80,15 @@ theorem memoSel_upd_ne (k k' : MemoK) (h : k' ≠ k) (m : Memos) (x : Std.HashMa
     memoSel k' (memoUpd k m x) = memoSel k' m := by cases k <;> cases k' <;> first | rfl | exact absurd rfl h
 
 /-- The `EIdx → Nat` memos. -/
-inductive MemoNK | bvarB | fvarB
+inductive MemoNK | bvarB | fvarB | od
   deriving DecidableEq
 
 def memoSelN : MemoNK → Memos → Std.HashMap EIdx Nat
-  | .bvarB, m => m.bvarBC | .fvarB, m => m.fvarBC
+  | .bvarB, m => m.bvarBC | .fvarB, m => m.fvarBC | .od, m => m.odC
 
 def memoUpdN : MemoNK → Memos → Std.HashMap EIdx Nat → Memos
   | .bvarB, m, x => { m with bvarBC := x } | .fvarB, m, x => { m with fvarBC := x }
+  | .od, m, x => { m with odC := x }
 
 theorem memoSelN_upd_same (k : MemoNK) (m : Memos) (x : Std.HashMap EIdx Nat) :
     memoSelN k (memoUpdN k m x) = x := by cases k <;> rfl

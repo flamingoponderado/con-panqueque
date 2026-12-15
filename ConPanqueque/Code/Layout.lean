@@ -8,7 +8,7 @@ region has its own band:
   descriptors;
 - from `T0`: one `TW` band per store table `(k, tier)`, 38 in all (band 26, the persistent `app` table's,
   is left unused: that table has its own band at `A0`);
-- from `M0`: one `TW` band per memo region, 37 in all;
+- from `M0`: one `TW` band per memo region, 38 in all;
 - from `E0`: the environment heap; from `A0`: the persistent `app` table; from `H0`: the value heap.
 
 So each disjointness clause of the layout facts is linear arithmetic over band indices. -/
@@ -43,7 +43,7 @@ def gKcap : Nat := 2 ^ 31
 def TW : Nat := 2 ^ 35
 def T0 : Nat := 2 ^ 24
 def M0 : Nat := T0 + 38 * TW
-def E0 : Nat := M0 + 37 * TW
+def E0 : Nat := M0 + 38 * TW
 def ENw : Nat := 2 ^ 30
 def gBA : Nat := 30
 def gNA : Nat := 2 ^ gBA
@@ -103,23 +103,24 @@ def mbOf (_ : Nat) : Nat := gB1
 
 def mIdx : MemoK → Nat
   | .inst1 => 0 | .instL => 1 | .lift => 2 | .abs1 => 3 | .inst1L => 4 | .instLP => 5
-def nIdx : MemoNK → Nat
-  | .bvarB => 0 | .fvarB => 1
 def cIdx : CacheK → Nat
   | .whnfCore => 0 | .whnfCoreCheap => 1 | .whnf => 2 | .infer => 3 | .inferIO => 4 | .defeq => 5
   | .constTy => 6 | .constVal => 7 | .ruleBody => 8
 
-/-- A memo region's index, `< 37`; the eager mode memos sit 9 above the plain ones. -/
+/-- A memo region's index, `< 38`; the eager mode memos sit 9 above the plain ones; the open-depth memo
+is last (`37`). -/
 def rIdx : Region → Nat
   | .e k => mIdx k
-  | .n k => 6 + nIdx k
+  | .n .bvarB => 6
+  | .n .fvarB => 7
+  | .n .od => 37
   | .c k => 8 + cIdx k
   | .m false k => 17 + cIdx k
   | .m true k => 26 + cIdx k
   | .env => 35
   | .tbl => 36
 
-theorem rIdx_lt : ∀ r : Region, rIdx r < 37
+theorem rIdx_lt : ∀ r : Region, rIdx r < 38
   | .e k => by cases k <;> decide
   | .n k => by cases k <;> decide
   | .c k => by cases k <;> decide
@@ -137,7 +138,7 @@ def rOf (i : Nat) : Region :=
   else if i < 17 then .c (cOf (i - 8))
   else if i < 26 then .m false (cOf (i - 17))
   else if i < 35 then .m true (cOf (i - 26))
-  else if i = 35 then .env else .tbl
+  else if i = 35 then .env else if i = 36 then .tbl else .n .od
 
 theorem rOf_rIdx : ∀ r : Region, rOf (rIdx r) = r
   | .e k => by cases k <;> rfl
@@ -205,8 +206,8 @@ def ctxOf (code : HolFiniteMapExact MlS (List (MlS × ShapeHOL) × ProgHOL 64 ×
   FLe := BitVec.ofNat 64 (base + 4120)
   KB := BitVec.ofNat 64 (base + 8192)
   code := code
-  mG r := BitVec.ofNat 64 (base + 65536 + 64 * (rIdx r % 37))
-  mg r := geoAt (M0 + (rIdx r % 37) * TW) (mbOf (rIdx r % 37))
+  mG r := BitVec.ofNat 64 (base + 65536 + 64 * (rIdx r % 38))
+  mg r := geoAt (M0 + (rIdx r % 38) * TW) (mbOf (rIdx r % 38))
   HB := BitVec.ofNat 64 (base + H0)
   HN := HNw
   H := H
@@ -260,7 +261,7 @@ theorem geoOK_layout (k tier : Nat) (hk : k < 19) (ht : tier < 2) : ConPanqueque
       simp (disch := omega) only [toNat_addr]; omega
 
 /-- Every memo region's geometry is a growable one. -/
-theorem geoOK_memo (i b0 : Nat) (hi : i < 37) : ConPanqueque.V.GeoOK (geoAt (M0 + i * TW) b0) := by
+theorem geoOK_memo (i b0 : Nat) (hi : i < 38) : ConPanqueque.V.GeoOK (geoAt (M0 + i * TW) b0) := by
   refine ⟨rfl, (by show gB ≤ 56; decide), (by show 2 * gCap ≤ gN; decide), ?_, ?_⟩ <;>
   · simp only [geoAt, gN, gB, gCap, base, M0, T0, TW]
     simp (disch := omega) only [toNat_addr]; omega
@@ -313,7 +314,7 @@ theorem ctxOK_ctxOf (code H saved St fe EH envM tblM pins PO)
   mdescMemo := by lay_tac
   memoDis := by
     intro r r' c hne h1 h2
-    have hne' : rIdx r % 37 ≠ rIdx r' % 37 := by
+    have hne' : rIdx r % 38 ≠ rIdx r' % 38 := by
       rw [Nat.mod_eq_of_lt (rIdx_lt r), Nat.mod_eq_of_lt (rIdx_lt r')]; exact fun h => hne (rIdx_inj h)
     simp only [ctxOf, inR, geoAt, gN, gB, gCap, gKcap, base, M0, T0, TW] at h1 h2
     have := rIdx_lt r; have := rIdx_lt r'
@@ -409,7 +410,7 @@ theorem scrLay_ctxOf (code H saved St fe EH envM tblM pins PO) :
     rcases hF with rfl | rfl | rfl | rfl <;> lay_tac
   flm := by
     intro F r m hF hm
-    have hr := Nat.mod_lt (rIdx r) (show 37 > 0 by decide)
+    have hr := Nat.mod_lt (rIdx r) (show 38 > 0 by decide)
     rcases hF with rfl | rfl | rfl | rfl <;> lay_tac
 
 end ConPanqueque.Code

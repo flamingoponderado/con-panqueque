@@ -20,7 +20,7 @@ set_option maxRecDepth 100000
 def SZ : Nat := H0 + 8 * HNw
 
 /-- The extent in MiB: `pancake/ffi_checker.c`'s `PNK_LAYOUT_MIB` must be this number. -/
-theorem SZ_mib : SZ = 2793488 * 2 ^ 20 := by decide
+theorem SZ_mib : SZ = 2826256 * 2 ^ 20 := by decide
 
 structure InitMem (t : PanSemStateFiniteExact 64 σ) : Prop where
   zero : ∀ a : BitVec 64, a.toNat % 8 = 0 → base ≤ a.toNat → a.toNat < base + SZ →
@@ -65,7 +65,7 @@ theorem clear_row : ∀ p ∈ initL,
   decide +kernel
 
 /-- A memo table's count word and slots are not written. -/
-theorem clear_memo : ∀ i, i < 37 → ∀ p ∈ initL, p.1.toNat ≠ base + M0 + i * TW ∧
+theorem clear_memo : ∀ i, i < 38 → ∀ p ∈ initL, p.1.toNat ≠ base + M0 + i * TW ∧
     ¬ (base + M0 + i * TW + 24 ≤ p.1.toNat ∧ p.1.toNat < base + M0 + i * TW + 24 + 8 * gN) := by
   decide +kernel
 
@@ -107,13 +107,13 @@ theorem descV_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier 
   rw [descV_getD _ _ m hm8] at h
   exact ⟨by simpa [w64] using h.1, by simpa [w64] using h.2⟩
 
-theorem mem_memoDesc (i m : Nat) (hi : i < 37) (hm8 : m < 8) :
+theorem mem_memoDesc (i m : Nat) (hi : i < 38) (hm8 : m < 8) :
     (w64 (base + 65536 + 64 * i) + w64 (8 * m), (descV (geoAt (M0 + i * TW) gB) 1).getD m 0) ∈ initL := by
   unfold initL
   refine List.mem_append_left _ (List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _ ?_)))
   exact List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, List.mem_map.mpr ⟨m, List.mem_range.mpr hm8, rfl⟩⟩
 
-theorem descV_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) :
+theorem descV_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 38) :
     DescV (tI t) (w64 (base + 65536 + 64 * i)) (geoAt (M0 + i * TW) gB) 1 := by
   intro m hm8
   have h := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac) (mem_memoDesc i m hi hm8)
@@ -127,13 +127,13 @@ theorem mem_storeTbl (i : Nat) (hi : i < 38) (p : BitVec 64 × BitVec 64) (hp : 
   exact List.mem_append_left _ (List.mem_append_left _ (List.mem_append_right _
     (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, hp⟩)))
 
-theorem mem_memoTbl (i : Nat) (hi : i < 37) :
+theorem mem_memoTbl (i : Nat) (hi : i < 38) :
     ((geoAt (M0 + i * TW) gB).C + 8, (geoAt (M0 + i * TW) gB).KH) ∈ initL := by
   unfold initL
   exact List.mem_append_left _ (List.mem_append_right _
     (List.mem_flatMap.mpr ⟨i, List.mem_range.mpr hi, by simp⟩))
 
-theorem mem_memoMask (i : Nat) (hi : i < 37) :
+theorem mem_memoMask (i : Nat) (hi : i < 38) :
     ((geoAt (M0 + i * TW) gB).C + 16, memoMaskOf i) ∈ initL := by
   unfold initL
   exact List.mem_append_left _ (List.mem_append_right _
@@ -287,14 +287,14 @@ theorem mask_store {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier :
   exact h
 
 /-- A memo region's live-mask word, at `C + 16`. -/
-theorem mask_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) (b0 : Nat) :
+theorem mask_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 38) (b0 : Nat) :
     (tI t).memaddrs ((geoAt (M0 + i * TW) b0).C + 16) ∧
       (tI t).memory ((geoAt (M0 + i * TW) b0).C + 16) = .word (BitVec.ofNat 64 (2 ^ mbOf i - 1)) := by
   have h := tI_in hm _ _ (by addr_tac) (by addr_tac) (by addr_tac) (mem_memoMask i hi)
   simp only [memoMaskOf, w64] at h
   exact h
 
-theorem emptyMem_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 37) (b0 : Nat) :
+theorem emptyMem_memo {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (i : Nat) (hi : i < 38) (b0 : Nat) :
     EmptyMem (tI t) (geoAt (M0 + i * TW) b0) where
   slot j hj := by
     simp only [geoAt, gN, gB, gCap, gKcap] at hj

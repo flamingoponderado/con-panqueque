@@ -33,7 +33,7 @@ def cacheRegions : List Region :=
    .m true .whnfCore, .m true .whnfCoreCheap, .m true .whnf, .m true .infer, .m true .inferIO, .m true .defeq]
 
 def memoRegions : List Region :=
-  [.e .inst1, .e .instL, .e .lift, .e .abs1, .e .inst1L, .e .instLP, .n .bvarB, .n .fvarB]
+  [.e .inst1, .e .instL, .e .lift, .e .abs1, .e .inst1L, .e .instLP, .n .bvarB, .n .fvarB, .n .od]
 
 section
 variable {σ : Type}

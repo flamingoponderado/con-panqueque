@@ -121,7 +121,7 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
    the scratch tier's app, lam and forallE tables (kinds 13, 14, 15) -- plus the persistent app table's band.
    (The value heap too was slower: more sys time, no user-time gain.)  Huge pages change no value the program
    reads (fresh pages still read zero). */
-#define REL_A0 ((1UL << 24) + 75 * REL_TW + 8 * (1UL << 30))
+#define REL_A0 ((1UL << 24) + 76 * REL_TW + 8 * (1UL << 30))
 static const unsigned long thp_memo[] = { 1, 17, 18 }, thp_scr[] = { 13, 14, 15 };
 static int thp_on;
 static int thp_band(unsigned long r) {
@@ -351,11 +351,11 @@ static unsigned long env_mib(const char *name, unsigned long dflt) {
 }
 
 /* The layout's extent (ConPanqueque/Code/Layout.lean, `SZ = H0 + 8 * HNw` bytes past PNK_BASE):
-   16 MiB of descriptors, 75 table/memo bands of TW = 32 GiB, an 8 GiB environment heap, the persistent
-   app table's 64 GiB band and a 256 GiB value heap: 2793488 MiB.  The default maps that plus 1 GiB of slack.  MAP_NORESERVE
+   16 MiB of descriptors, 76 table/memo bands of TW = 32 GiB, an 8 GiB environment heap, the persistent
+   app table's 64 GiB band and a 256 GiB value heap: 2826256 MiB.  The default maps that plus 1 GiB of slack.  MAP_NORESERVE
    reserves no memory up front (only touched pages count), and fresh anonymous pages read zero,
    as the proofs' initial memory (`InitMem`) assumes. */
-#define PNK_LAYOUT_MIB 2793488UL
+#define PNK_LAYOUT_MIB 2826256UL
 
 int main(void) {
   const unsigned long mib = 1024UL * 1024UL;
