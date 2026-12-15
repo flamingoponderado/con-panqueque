@@ -35,6 +35,7 @@ def hvK2 := ofString "hvn_k2"
 def hvK3 := ofString "hvn_k3"
 def hvN := ofString "hvn_n"
 def hvO := ofString "hvn_o"
+def hvB := ofString "hvn_b"
 /-- `hasLooseBVarInGo` with the fuel-exhaustion message a parameter: `hasLooseBVarBGo` is its window-`1` case. -/
 def hlGo (msg : String) (memo : Std.HashMap (EIdx × Nat) Bool) (w d : Nat) :
     Nat → EIdx → AM (Bool × Std.HashMap (EIdx × Nat) Bool)
@@ -746,7 +747,7 @@ def fHv := ofString "hasLooseBVarInGo"
 @[simp] theorem hv_lKb_ne_hvO : lKb ≠ hvO := by decide
 
 def hvParams : List MlS := [hvF, hvW, hvD, hvH, hvM]
-def hvLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, hvC0, hvJ, hvL, hvC1, hvC2, hvC3, hvR, hvM2, hvK1,
+def hvLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lDo1, lDo2, hvB, lRp, lRn, hvC0, hvJ, hvL, hvC1, hvC2, hvC3, hvR, hvM2, hvK1,
   hvK2, hvK3, hvN, hvO]
 
 def hvRet (C : Ctx) (er em : ExpHOL 64) : ProgHOL 64 :=
@@ -787,9 +788,8 @@ def hvTwo (C : Ctx) (arm : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local hvC1 (.load .one (vv lRp)))
     (.seq (.assign .local hvC2 (.load .one (.op .add [vv lRp, .const 8]))) (hvMemo C arm))
 
-def hvCore (C : Ctx) : ProgHOL 64 :=
-  .ite (.cmp .equal (vv hvF) (.const 0)) hang
-  (.seq (.call (some (some (.local, hvC0), none)) ExM.fLBB [.op .sub [vv hvF, .const 1], vv hvD, vv hvH])
+/-- After the cutoff (its answer in `hvC0`): the leaves, the memo and the arms. -/
+def hvRest (C : Ctx) : ProgHOL 64 :=
   (.ite (vv hvC0) (hvRet C (.const 0) (vv hvM))
   (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv hvH)) (.seq eViewP
   (.ite (.cmp .equal (vv lDg) (.const 0)) (hvBvar C)
@@ -807,7 +807,17 @@ def hvCore (C : Ctx) : ProgHOL 64 :=
   (.ite (.cmp .equal (vv lDg) (.const 9))
     (.seq (.assign .local hvC1 (.load .one (.op .add [vv lRp, .const 8])))
       (hvMemo C (hvCall hvK1 (vv hvD) (vv hvC1) (vv hvM) (hvIns C))))
-    hang)))))))))))))))
+    hang))))))))))))))
+
+/-- The cutoff reads the node's packed loose-bvar field inline; only a saturated field takes the call
+(`looseBVarsBounded`, whose `bvarB` then walks). -/
+def hvCore (C : Ctx) : ProgHOL 64 :=
+  .ite (.cmp .equal (vv hvF) (.const 0)) hang
+  (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv hvH)) (.seq (storeDerived 9 10)
+  (.seq (.assign .local hvB (ExI.bvarFieldE (vv lDo1)))
+  (.ite (.cmp .equal (vv hvB) (.const 32767))
+    (.seq (.call (some (some (.local, hvC0), none)) ExM.fLBB [.op .sub [vv hvF, .const 1], vv hvD, vv hvH]) (hvRest C))
+    (.seq (.assign .local hvC0 (.cmp .notLower (vv hvD) (vv hvB))) (hvRest C)))))))
 
 def hvBody (C : Ctx) : ProgHOL 64 := prologue hvLocals (hvCore C)
 
@@ -932,6 +942,24 @@ theorem bvarB_cut {β : Type} (fuel d : Nat) (h : EIdx) (A B : AM β) :
     (bvarB fuel h >>= fun bb => if bb ≤ d then A else B) =
       (looseBVarsBoundedFast fuel d h >>= fun c => if c = true then A else B) := by
   simp [looseBVarsBoundedFast, bind_assoc]
+
+/-- The cutoff read inline: the packed field decides it unless saturated (then `looseBVarsBoundedFast` as is). -/
+theorem lbb_split {β : Type} (fuel d : Nat) (h : EIdx) (K : Bool → AM β) :
+    (looseBVarsBoundedFast fuel d h >>= K) =
+      (derivedE h >>= fun der => if (ConLeche.bvarOfData der).toNat == 32767 then (looseBVarsBoundedFast fuel d h >>= K)
+        else K (decide ((ConLeche.bvarOfData der).toNat ≤ d))) := by
+  funext s
+  show (looseBVarsBoundedFast fuel d h >>= K) s = _
+  have e1 : ∀ (k : UInt64 → AM β), (derivedE h >>= k) s = k (s.store.derived h) s := fun k => rfl
+  rw [e1]
+  by_cases hs : ((ConLeche.bvarOfData (s.store.derived h)).toNat == 32767) = true
+  · simp only [hs, ↓reduceIte]
+  · simp only [hs, Bool.false_eq_true, ↓reduceIte]
+    have hs' : ((ConLeche.bvarOfData (s.store.derived h)).toNat == ConLeche.satRange) = false := by
+      simpa [ConLeche.satRange] using hs
+    simp only [looseBVarsBoundedFast, bvarB, bind_assoc]
+    rw [e1]
+    simp only [hs', Bool.false_eq_true, ↓reduceIte, pure_bind]
 
 theorem specR_hvArm2I {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {msg : String} {w n : Nat} (ih : HvRec (σ := σ) C msg w n)
     {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (eD2 : ExpHOL 64) (h : EIdx) (d d2 : Nat)
@@ -1091,7 +1119,26 @@ theorem hv_spec (C : Ctx) (hok : CtxOK C) (hc : HvCodes C) (msg : String) (w : N
   have hne := ofNat_succ_ne n (by omega)
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get, hvParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
     (fun h => absurd rfl h) (fun _ => ?_)
-  rw [bvarB_cut]
+  rw [bvarB_cut, lbb_split]
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lDh (vv hvH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, hvParams, ctxEnv]) ?_
+  refine specR_derivedEI h (by simp +decide [Env.get]) (by simp +decide [Env.get] <;> rfl)
+    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) ?_
+  simp (config := { decide := true }) only [Env.kill, List.filter_cons, List.filter_nil, ↓reduceIte]
+  have hb15 : (ConLeche.bvarOfData (s.store.derived h)).toNat < 2 ^ 15 := by
+    simp only [ConLeche.bvarOfData, UInt64.toNat_mod]; simp; omega
+  have hbt : (ConLeche.bvarOfData (s.store.derived h)).toBitVec =
+      BitVec.ofNat 64 (ConLeche.bvarOfData (s.store.derived h)).toNat := by
+    apply BitVec.eq_of_toNat_eq; simp
+  refine specR_assignI hvB _ (ConLeche.bvarOfData (s.store.derived h)).toBitVec (by decide)
+    (by simp [sev, ExI.bvarFieldE]; exact ExI.bvarOfData_word _) ?_
+  generalize (ConLeche.bvarOfData (s.store.derived h)).toNat = b at hb15 hbt ⊢
+  rw [hbt]
+  refine specR_iteI (.cmp .equal (vv hvB) (.const 32767))
+    (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal (BitVec.ofNat 64 b) 32767 then 1 else 0)
+    (by simp [sev, Env.get]) ?_ (fun _ => ?_) (fun _ => ?_)
+  · have : (BitVec.ofNat 64 b = (32767 : BitVec 64)) ↔ b = 32767 := ExI.word_eq_iff b 32767 (by omega) (by decide)
+    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact this
   refine specR_callNIM (C := ctxH C H) hvC0 ExM.fLBB [pFu, ExM.pKb, pH] [.op .sub [vv hvF, .const 1], vv hvD, vv hvH]
     ExM.lbbBody [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW h] (by decide) rfl (by decide) hc.lbb
     ⟨by simp +decide [sev, Env.get, hvParams, ctxEnv]; exact Ex.ofNat_succ_sub_one _, by simp +decide [Env.get, hvParams, ctxEnv], by simp +decide [Env.get, hvParams, ctxEnv], trivial⟩
@@ -1100,191 +1147,200 @@ theorem hv_spec (C : Ctx) (hok : CtxOK C) (hc : HvCodes C) (msg : String) (w : N
       (ExM.lbb_spec (ctxH C H) (ctxOK_H hok H) (codesB_H hc.cB H) hc.bvb s n d h (by omega) (by omega)))
     (fun c wv s1 st ⟨hwv, _⟩ => ?_)
   subst hwv
-  cases c
-  swap
-  · refine specR_ifI _ 1 (by simp) (fun _ => ?_) (fun h => absurd h (by decide))
-    simp only [↓reduceIte]
-    exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
-      (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
-  refine specR_ifI _ 0 (by simp) (fun h => absurd rfl h) (fun _ => ?_)
-  simp only [Bool.false_eq_true, ↓reduceIte]
-  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
-  refine specR_assignI lDh (vv hvH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, hvParams, ctxEnv]) ?_
-  refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
-    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn hsh => ?_)
-  refine specR_congr (view_bind_eq h v _ s1 hv) ?_
-  rcases v with i | ⟨idx, ty⟩ | u | ⟨cn, cus⟩ | ⟨f, a⟩ | ⟨ty, b⟩ | ⟨ty, b⟩ | ⟨ty, v, b⟩ | l | ⟨pn, pi, sub⟩
-  · -- bvar
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    unfold hvBvar
-    have hlen : (encEView (.bvar i)).length = (Enc.limbs i).length := by simp [encEView, Enc.encBVar]
-    have hfin : ∀ (Γ' : Env) (M' : Mem), i < 2 ^ 64 → Γ'.get hvJ = some (BitVec.ofNat 64 i) →
-        Γ'.get hvD = some (BitVec.ofNat 64 d) → Γ'.get hvW = some (BitVec.ofNat 64 w) → Γ'.get hvM = some pm →
-        SpecR (σ := σ) (Inv (ctxH C H) s1 Γ' M' (ctxLocals ++ hvLocals)) (hvBvRet C) s1
-          (pure (decide (d ≤ i) && decide (i - d < w), memo)) (PostHv C) := by
-      intro Γ' M' hi hJ hDv hW hM
-      exact specR_hvRetI hok _ (vv hvM) _ pm memo (by decide)
-        (fun w' => by simp [sev, Env.get, hJ, hDv, hW]; exact hv_bv_eval i d w hi (by omega) hw)
-        (fun w' => by simp [Env.get, hM]) hrep hp
-    by_cases i0 : i = 0
-    · subst i0
-      refine specR_ifI _ 1 (by simp +decide [sev, hlen, Enc.limbs, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-        (fun _ => ?_) (fun hw => absurd hw (by decide))
-      refine specR_assignI hvJ (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-      refine hfin _ _ (by decide) ?_ ?_ ?_ ?_ <;> simp +decide [Env.get, hvParams, ctxEnv]
-    · by_cases ib : i < 2 ^ 64
-      · have hl : Enc.limbs i = [BitVec.ofNat 64 i] := by rw [limbs_small i ib]; simp [i0]
-        refine specR_ifI _ 0 (by simp +decide [sev, hlen, hl, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-          (fun hw => absurd rfl hw) (fun _ => ?_)
-        refine specR_ifI _ 1 (by simp +decide [sev, hlen, hl, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+  pick_goal 2
+  refine specR_assignI hvC0 _ (if decide (b ≤ d) then 1 else 0) (by decide) ?_ ?_
+  · have hd' : d < 18446744073709551616 := by omega
+    have hb' : b < 18446744073709551616 := by omega
+    simp +decide [sev, Env.get, hvParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.lt_def,
+      Nat.mod_eq_of_lt hd', Nat.mod_eq_of_lt hb']
+  generalize decide (b ≤ d) = c
+  generalize s = s1
+  all_goals
+    cases c
+    swap
+    · refine specR_ifI _ 1 (by simp) (fun _ => ?_) (fun h => absurd h (by decide))
+      simp only [↓reduceIte]
+      exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
+        (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
+    refine specR_ifI _ 0 (by simp) (fun h => absurd rfl h) (fun _ => ?_)
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+    refine specR_assignI lDh (vv hvH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, hvParams, ctxEnv]) ?_
+    refine specR_viewP (C := ctxH C H) h (by simp) (by simp +decide [Env.get] <;> rfl)
+      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun v P hv htn hsh => ?_)
+    refine specR_congr (view_bind_eq h v _ s1 hv) ?_
+    rcases v with i | ⟨idx, ty⟩ | u | ⟨cn, cus⟩ | ⟨f, a⟩ | ⟨ty, b⟩ | ⟨ty, b⟩ | ⟨ty, v, b⟩ | l | ⟨pn, pi, sub⟩
+    · -- bvar
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      unfold hvBvar
+      have hlen : (encEView (.bvar i)).length = (Enc.limbs i).length := by simp [encEView, Enc.encBVar]
+      have hfin : ∀ (Γ' : Env) (M' : Mem), i < 2 ^ 64 → Γ'.get hvJ = some (BitVec.ofNat 64 i) →
+          Γ'.get hvD = some (BitVec.ofNat 64 d) → Γ'.get hvW = some (BitVec.ofNat 64 w) → Γ'.get hvM = some pm →
+          SpecR (σ := σ) (Inv (ctxH C H) s1 Γ' M' (ctxLocals ++ hvLocals)) (hvBvRet C) s1
+            (pure (decide (d ≤ i) && decide (i - d < w), memo)) (PostHv C) := by
+        intro Γ' M' hi hJ hDv hW hM
+        exact specR_hvRetI hok _ (vv hvM) _ pm memo (by decide)
+          (fun w' => by simp [sev, Env.get, hJ, hDv, hW]; exact hv_bv_eval i d w hi (by omega) hw)
+          (fun w' => by simp [Env.get, hM]) hrep hp
+      by_cases i0 : i = 0
+      · subst i0
+        refine specR_ifI _ 1 (by simp +decide [sev, hlen, Enc.limbs, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun _ => ?_) (fun hw => absurd hw (by decide))
-        refine specR_loadI' hvJ (vv lRp) P (P + BitVec.ofNat 64 0) (BitVec.ofNat 64 i) (by decide) (by simp) (by simp)
-          (by simpa [encEView, Enc.encBVar, hl] using wordsAt_mem0 P (BitVec.ofNat 64 i) [] []) ?_
-        refine hfin _ _ ib ?_ ?_ ?_ ?_ <;> simp +decide [Env.get, hvParams, ctxEnv]
-      · have hl := ExI.limbs_len_ge2 i (by omega)
-        have hlt : (Enc.limbs i).length < 2 ^ 61 := by rw [← hlen]; exact hsh
-        have hn0 : BitVec.ofNat 64 (Enc.limbs i).length ≠ 0#64 := by
-          intro e; have := congrArg BitVec.toNat e; simp at this; omega
-        have hn1 : BitVec.ofNat 64 (Enc.limbs i).length ≠ 1#64 := by
-          intro e; have := congrArg BitVec.toNat e; simp at this; omega
-        refine specR_ifI _ 0 (by simp +decide [sev, hlen, hn0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-          (fun hw => absurd rfl hw) (fun _ => ?_)
-        exact specR_ifI _ 0 (by simp +decide [sev, hlen, hn1, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-          (fun hw => absurd rfl hw) (fun _ => specR_hangI)
-  · -- fvar
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
-      (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
-  · -- sort
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
-      (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
-  · -- const
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
-      (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
-  · -- app
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    unfold hvTwo
-    refine specR_loadI' hvC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW f) (by decide) (by simp) (by simp)
-      (by simpa [encEView, Enc.encApp] using wordsAt_mem0 P _ _ []) ?_
-    refine specR_loadI' hvC2 _ (P + 8) (P + BitVec.ofNat 64 (8 * 1)) (Enc.idxW a) (by decide) (by simp +decide [sev]) rfl
-      (by simpa [encEView, Enc.encApp] using wordsAt_mem1 P _ _ [] []) ?_
-    refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
-      hp ?_
-    exact specR_hvArm2I hok hc ih' (vv hvD) h d d (by omega) (by omega) f a pm memo
-      ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep (by simp +decide [Env.get, hvParams, ctxEnv])
-      (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (fun Γ' h' => by simp [h'])
-  · -- lam
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    unfold hvTwo
-    refine specR_loadI' hvC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp) (by simp)
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P _ _ []) ?_
-    refine specR_loadI' hvC2 _ (P + 8) (P + BitVec.ofNat 64 (8 * 1)) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P _ _ [] []) ?_
-    refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
-      hp ?_
-    exact specR_hvArm2I hok hc ih' (.op .add [vv hvD, .const 1]) h d (d + 1) (by omega) (by omega) ty b pm memo
-      ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep (by simp +decide [Env.get, hvParams, ctxEnv])
-      (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (fun Γ' h' => by simp [sev, h']; exact word_add1_eq d)
-  · -- forallE
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    unfold hvTwo
-    refine specR_loadI' hvC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp) (by simp)
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P _ _ []) ?_
-    refine specR_loadI' hvC2 _ (P + 8) (P + BitVec.ofNat 64 (8 * 1)) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P _ _ [] []) ?_
-    refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
-      hp ?_
-    exact specR_hvArm2I hok hc ih' (.op .add [vv hvD, .const 1]) h d (d + 1) (by omega) (by omega) ty b pm memo
-      ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep (by simp +decide [Env.get, hvParams, ctxEnv])
-      (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (fun Γ' h' => by simp [sev, h']; exact word_add1_eq d)
-  · -- letE
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    refine specR_loadI' hvC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp) (by simp)
-      (by simpa [encEView, Enc.encLet] using wordsAt_mem0 P _ _ []) ?_
-    refine specR_loadI' hvC2 _ (P + 8) (P + BitVec.ofNat 64 (8 * 1)) (Enc.idxW v) (by decide) (by simp +decide [sev]) rfl
-      (by simpa [encEView, Enc.encLet] using wordsAt_mem1 P _ _ [Enc.idxW b] []) ?_
-    refine specR_loadI' hvC3 _ (P + 16) (P + BitVec.ofNat 64 (8 * 2)) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
-      (by simpa [encEView, Enc.encLet] using (wordsAt_get P [Enc.idxW ty, Enc.idxW v, Enc.idxW b] 2 (by simp) [] :
-        (P + BitVec.ofNat 64 (8 * 2), Enc.idxW b) ∈ _)) ?_
-    refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
-      hp ?_
-    exact specR_hvArm3I hok hc ih' h d (by omega) ty v b pm memo
-      ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep
-      (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv])
-  · -- lit
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
-      (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
-  · -- proj
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    refine specR_loadI' hvC1 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW sub) (by decide) (by simp +decide [sev]) rfl
-      (by simpa [encEView, Enc.encProj] using wordsAt_mem1 P (Enc.idxW pn) (Enc.idxW sub) (Enc.limbs pi) []) ?_
-    refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
-      hp ?_
-    refine specR_hvCallI hok hc ih' hvK1 (vv hvD) (vv hvC1) (vv hvM) d sub pm memo ⟨by decide, by decide, by decide⟩
-      ⟨by decide, by decide⟩ hp (by omega) hrep (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv])
-      (fun rm H1 pm1 w1 s2 hp1 hrep1 => ?_)
-    obtain ⟨r1, m1⟩ := rm
-    simp only [hasLooseBVarBIns]
-    exact specR_hvInsI hok hc.hmi h d (by omega) r1 pm1 m1 ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp [Env.get])
-      (by simp [Env.get]) hrep1 hp1
+        refine specR_assignI hvJ (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
+        refine hfin _ _ (by decide) ?_ ?_ ?_ ?_ <;> simp +decide [Env.get, hvParams, ctxEnv]
+      · by_cases ib : i < 2 ^ 64
+        · have hl : Enc.limbs i = [BitVec.ofNat 64 i] := by rw [limbs_small i ib]; simp [i0]
+          refine specR_ifI _ 0 (by simp +decide [sev, hlen, hl, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+            (fun hw => absurd rfl hw) (fun _ => ?_)
+          refine specR_ifI _ 1 (by simp +decide [sev, hlen, hl, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+            (fun _ => ?_) (fun hw => absurd hw (by decide))
+          refine specR_loadI' hvJ (vv lRp) P (P + BitVec.ofNat 64 0) (BitVec.ofNat 64 i) (by decide) (by simp) (by simp)
+            (by simpa [encEView, Enc.encBVar, hl] using wordsAt_mem0 P (BitVec.ofNat 64 i) [] []) ?_
+          refine hfin _ _ ib ?_ ?_ ?_ ?_ <;> simp +decide [Env.get, hvParams, ctxEnv]
+        · have hl := ExI.limbs_len_ge2 i (by omega)
+          have hlt : (Enc.limbs i).length < 2 ^ 61 := by rw [← hlen]; exact hsh
+          have hn0 : BitVec.ofNat 64 (Enc.limbs i).length ≠ 0#64 := by
+            intro e; have := congrArg BitVec.toNat e; simp at this; omega
+          have hn1 : BitVec.ofNat 64 (Enc.limbs i).length ≠ 1#64 := by
+            intro e; have := congrArg BitVec.toNat e; simp at this; omega
+          refine specR_ifI _ 0 (by simp +decide [sev, hlen, hn0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+            (fun hw => absurd rfl hw) (fun _ => ?_)
+          exact specR_ifI _ 0 (by simp +decide [sev, hlen, hn1, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+            (fun hw => absurd rfl hw) (fun _ => specR_hangI)
+    · -- fvar
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
+        (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
+    · -- sort
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
+        (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
+    · -- const
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
+        (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
+    · -- app
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      unfold hvTwo
+      refine specR_loadI' hvC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW f) (by decide) (by simp) (by simp)
+        (by simpa [encEView, Enc.encApp] using wordsAt_mem0 P _ _ []) ?_
+      refine specR_loadI' hvC2 _ (P + 8) (P + BitVec.ofNat 64 (8 * 1)) (Enc.idxW a) (by decide) (by simp +decide [sev]) rfl
+        (by simpa [encEView, Enc.encApp] using wordsAt_mem1 P _ _ [] []) ?_
+      refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
+        hp ?_
+      exact specR_hvArm2I hok hc ih' (vv hvD) h d d (by omega) (by omega) f a pm memo
+        ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep (by simp +decide [Env.get, hvParams, ctxEnv])
+        (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (fun Γ' h' => by simp [h'])
+    · -- lam
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      unfold hvTwo
+      refine specR_loadI' hvC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp) (by simp)
+        (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P _ _ []) ?_
+      refine specR_loadI' hvC2 _ (P + 8) (P + BitVec.ofNat 64 (8 * 1)) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
+        (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P _ _ [] []) ?_
+      refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
+        hp ?_
+      exact specR_hvArm2I hok hc ih' (.op .add [vv hvD, .const 1]) h d (d + 1) (by omega) (by omega) ty b pm memo
+        ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep (by simp +decide [Env.get, hvParams, ctxEnv])
+        (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (fun Γ' h' => by simp [sev, h']; exact word_add1_eq d)
+    · -- forallE
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      unfold hvTwo
+      refine specR_loadI' hvC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp) (by simp)
+        (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P _ _ []) ?_
+      refine specR_loadI' hvC2 _ (P + 8) (P + BitVec.ofNat 64 (8 * 1)) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
+        (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P _ _ [] []) ?_
+      refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
+        hp ?_
+      exact specR_hvArm2I hok hc ih' (.op .add [vv hvD, .const 1]) h d (d + 1) (by omega) (by omega) ty b pm memo
+        ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep (by simp +decide [Env.get, hvParams, ctxEnv])
+        (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (fun Γ' h' => by simp [sev, h']; exact word_add1_eq d)
+    · -- letE
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      refine specR_loadI' hvC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp) (by simp)
+        (by simpa [encEView, Enc.encLet] using wordsAt_mem0 P _ _ []) ?_
+      refine specR_loadI' hvC2 _ (P + 8) (P + BitVec.ofNat 64 (8 * 1)) (Enc.idxW v) (by decide) (by simp +decide [sev]) rfl
+        (by simpa [encEView, Enc.encLet] using wordsAt_mem1 P _ _ [Enc.idxW b] []) ?_
+      refine specR_loadI' hvC3 _ (P + 16) (P + BitVec.ofNat 64 (8 * 2)) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
+        (by simpa [encEView, Enc.encLet] using (wordsAt_get P [Enc.idxW ty, Enc.idxW v, Enc.idxW b] 2 (by simp) [] :
+          (P + BitVec.ofNat 64 (8 * 2), Enc.idxW b) ∈ _)) ?_
+      refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
+        hp ?_
+      exact specR_hvArm3I hok hc ih' h d (by omega) ty v b pm memo
+        ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep
+        (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv])
+    · -- lit
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      exact specR_hvRetI hok (.const 0) (vv hvM) false pm memo (by decide) (fun w => by simp [sev, boolW])
+        (fun w => by simp +decide [Env.get, hvParams, ctxEnv]) hrep hp
+    · -- proj
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      dsimp only
+      refine specR_loadI' hvC1 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW sub) (by decide) (by simp +decide [sev]) rfl
+        (by simpa [encEView, Enc.encProj] using wordsAt_mem1 P (Enc.idxW pn) (Enc.idxW sub) (Enc.limbs pi) []) ?_
+      refine specR_hvMemoI hok hc h d (by omega) pm memo ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) hrep
+        hp ?_
+      refine specR_hvCallI hok hc ih' hvK1 (vv hvD) (vv hvC1) (vv hvM) d sub pm memo ⟨by decide, by decide, by decide⟩
+        ⟨by decide, by decide⟩ hp (by omega) hrep (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv])
+        (fun rm H1 pm1 w1 s2 hp1 hrep1 => ?_)
+      obtain ⟨r1, m1⟩ := rm
+      simp only [hasLooseBVarBIns]
+      exact specR_hvInsI hok hc.hmi h d (by omega) r1 pm1 m1 ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp [Env.get])
+        (by simp [Env.get]) hrep1 hp1
 
 end
 
