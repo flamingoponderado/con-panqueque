@@ -630,10 +630,11 @@ def fastP : ProgHOL 64 :=
   .seq (.ite (.cmp .equal (vv sOc) (vv sKk)) (.assign .local sRb (vv sC)) .skip)
     (.seq (.assign .local sOc (addE (vv sOc) (kc 1))) (.assign .local sE2 (addE (vv sE2) (kc 1))))
 
-/-- One token: a plain byte takes the short path (`fastP`); otherwise its numbers, then advance
-(or stop). -/
+/-- One token: a plain byte takes the short path (`fastP`); a closing quote stops at once (it is no
+token); otherwise its numbers, then advance (or stop). -/
 def dBody : ProgHOL 64 :=
-  .seq (bAt sC (vv sE2)) (.ite p1E fastP (.seq tokP (.ite (vv sUK) updP (.assign .local sG (kc 0)))))
+  .seq (bAt sC (vv sE2)) (.ite p1E fastP (.ite (cEq sC 34) (.assign .local sG (kc 0))
+    (.seq tokP (.ite (vv sUK) updP (.assign .local sG (kc 0))))))
 
 def dLoop : ProgHOL 64 := .while (vv sG) dBody
 
@@ -806,6 +807,9 @@ theorem d_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UIn
         (ev_ne v1 sC _ 92 (by omega) (by decide) lc1)))) (fun hp => ?_) (fun _ => ?_)
     · exact lo_mono (lo_widen (fastP_spec v1 bs i0 kk j out r hk hroom hw hj hr hrk lK1 le1 lo1 lr1 lc1 hp)
         (by decide)) (fun _ h => h)
+    refine lo_iteB (ev_eq v1 sC _ 34 (by omega) (by decide) lc1) (fun _ => ?_) (fun _ => ?_)
+    · refine lo_assign sG _ 0 (evn_const _ 0 (by decide)) (by decide) hG1 ?_
+      exact ⟨j, out, r, hw, hj, by lk; exact le1, by lk; exact lo1, by lk; exact lr1, hr, hrk⟩
     refine lo_seq (lo_mono (lo_widen (lo_frame (tokP_spec v1 A bs j hbv hroom hj lb1 ln1 le1 hwd1)) (by decide))
       (fun u1 ⟨ht, hf⟩ => ?_))
     have hk6 := tokN_uk (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4))

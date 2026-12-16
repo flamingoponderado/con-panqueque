@@ -141,6 +141,11 @@ def retZ : ProgHOL 64 :=
 def litSeg (cs : List UInt8) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local sOk (.const 1)) (.seq (genLit cs 0) (.ite (vv sOk) rest retZ))
 
+/-- `litSeg cs rest` behind a one-byte guard: when the byte at `j + k` is not `c` there is no match, so the
+key buffer is cleared and `0` returned at once instead of comparing the whole literal. -/
+def litSegG (k c : Nat) (cs : List UInt8) (rest : ProgHOL 64) : ProgHOL 64 :=
+  .seq (bAt sY (posE k)) (.ite (cEq sY c) (litSeg cs rest) retZ)
+
 def advSeg (k : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local sJ (.op .add [vv sJ, .const (BitVec.ofNat 64 k)])) rest
 
@@ -164,7 +169,7 @@ def finSeg : ProgHOL 64 :=
 
 def fastBody : ProgHOL 64 :=
   .seq (.assign .local sJ (vv sI))
-    (litSeg fL1 (advSeg 14 (numSeg sAf (litSeg fL2 (advSeg 6 (numSeg sFf (litSeg fL3 (advSeg 7 (numSeg sEf
+    (litSegG 2 97 fL1 (advSeg 14 (numSeg sAf (litSeg fL2 (advSeg 6 (numSeg sFf (litSeg fL3 (advSeg 7 (numSeg sEf
       (litSeg fL4 finSeg)))))))))) 
 
 /-- `fastApp(b, n, i)`: the app line's fast match. -/
@@ -232,6 +237,42 @@ theorem litSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
     · obtain ⟨w, l⟩ := hf; exact ⟨w, by rw [hfr _ (by decide) (by decide)]; exact l⟩
     · obtain ⟨w, l⟩ := he; exact ⟨w, by rw [hfr _ (by decide) (by decide)]; exact l⟩
   · exact retZ_spec (by rw [g2]; exact hKB) (fun j hj => by rw [d2]; exact hdom j hj) hz
+
+/-- `litSegG` meets `litSeg`'s contract: the guard only short-cuts a mismatch to the `0` answer. -/
+theorem litSegG_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (j : Nat)
+    (hb : BytesAt t A bs) (k c : Nat) (cs : List UInt8) (rest : ProgHOL 64)
+    (P : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Prop) (hz : P 0 0 0 0)
+    (u : PanSemStateFiniteExact 64 σ) (hu : FAI t A KB bs j u) (hroom : j + cs.length < 2 ^ 64)
+    (hjk : j + k < 2 ^ 64)
+    (hk : ∀ u', FAI t A KB bs j u' → (∀ x, x ≠ sY → x ≠ sOk → u'.locals.lookup x = u.locals.lookup x) →
+      litsL bs j cs 0 = true → RetK KB u' rest P) :
+    RetK KB u (litSegG k c cs rest) P := by
+  obtain ⟨hkf, hq, ha, hf, he, hKB, hdom⟩ := hu
+  obtain ⟨m, d, cc, g, b, lb, ln, lj, ll, hx, ⟨wy, ly⟩, ho⟩ := id hkf
+  have hbu : BytesAt u A bs := bytesAt_congr hb m d b
+  have hpos : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a))
+      (posE k) = some (.val (.word (BitVec.ofNat 64 (j + k)))) := by
+    unfold posE; rw [eval_add_c u sJ _ _ lj]; congr 3; apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_add]; try omega
+  unfold litSegG
+  have e1 := bAt_spec u A bs sY (posE k) (j + k) hbu hjk wy ly lb ln hpos
+  let u1 := setVarHOLFinite sY (.val (.word (BitVec.ofNat 64 (byteL bs (j + k)).toNat))) u
+  have hkf1 : KF t A bs j 0 u1 := kf_set t u A bs j 0 hkf sY _ (Or.inr (Or.inl rfl))
+  have fr1 : ∀ x, x ≠ sY → u1.locals.lookup x = u.locals.lookup x := fun x h1 => by lk [u1, h1]
+  have hu1 : FAI t A KB bs j u1 := by
+    refine ⟨hkf1, ?_, ?_, ?_, ?_, hKB, hdom⟩
+    · obtain ⟨w, l⟩ := hq; exact ⟨w, by rw [fr1 _ (by decide)]; exact l⟩
+    · obtain ⟨w, l⟩ := ha; exact ⟨w, by rw [fr1 _ (by decide)]; exact l⟩
+    · obtain ⟨w, l⟩ := hf; exact ⟨w, by rw [fr1 _ (by decide)]; exact l⟩
+    · obtain ⟨w, l⟩ := he; exact ⟨w, by rw [fr1 _ (by decide)]; exact l⟩
+  refine retK_seq e1 ?_ rfl rfl rfl rfl rfl
+  have ly1 : u1.locals.lookup sY = some (.val (.word (BitVec.ofNat 64 (byteL bs (j + k)).toNat))) := by lk [u1]
+  have hc := ConsLoop.eval_cmp_of u1 .equal (vv sY) (.const (BitVec.ofNat 64 c)) _ (BitVec.ofNat 64 c)
+    (eval_vv u1 sY _ ly1) (by simp [evalHOLExact])
+  refine retK_ite (e := cEq sY c) hc (fun _ => ?_) (fun _ => ?_)
+  · exact litSeg_spec t A KB bs j hb cs rest P hz u1 hu1 hroom (fun u' hu' hfr hl =>
+      hk u' hu' (fun x h1 h2 => by rw [hfr x h1 h2]; exact fr1 x h1) hl)
+  · exact retZ_spec (FAI.kb hu1).1 (FAI.kb hu1).2 hz
 
 
 theorem readL_ltF (bs : List UInt8) (e : Nat) :
@@ -491,7 +532,7 @@ theorem fastFun_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs :
         (by decide) (by decide) (by decide) (by decide)]; exact ln
     all_goals (rw [lookup_setVar_other _ _ (by decide), z0 _ (by simp)]; try rfl)
   -- `{"app":{"arg":`
-  refine litSeg_spec t A KB bs i hb fL1 _ _ hz u1 hf1 (by simp [fL1]; omega) (fun v1 hv1 _ hl1 => ?_)
+  refine litSegG_spec t A KB bs i hb 2 97 fL1 _ _ hz u1 hf1 (by simp [fL1]; omega) (by omega) (fun v1 hv1 _ hl1 => ?_)
   have e1 := lits_end fL1 (by decide) (by decide) hl1
   simp only [show fL1.length = 14 from rfl] at e1
   refine advSeg_spec t A KB bs i 14 (by omega) _ _ v1 hv1 (fun v2 hv2 _ => ?_)
@@ -721,7 +762,7 @@ theorem finSegK_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs :
 
 def fastAllBody : ProgHOL 64 :=
   .seq (.assign .local sJ (vv sI))
-    (litSeg gAH (advSeg 26 (biSeg (litSeg gBody (advSeg 8 (numSeg sAf (litSeg gName (advSeg 8 (numSeg sEf
+    (litSegG 2 102 gAH (advSeg 26 (biSeg (litSeg gBody (advSeg 8 (numSeg sAf (litSeg gName (advSeg 8 (numSeg sEf
       (litSeg gType (advSeg 8 (numSeg sFf (litSeg fL3 (advSeg 7 (numSeg sEf (litSeg fL4 (finSegK 2)))))))))))))))))
 
 /-- `fastAll(b, n, i)`: the forallE line's fast match. -/
@@ -792,7 +833,7 @@ theorem fastAllFun_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (b
     RetK KB t fastAllFun (FastPM fastAllL bs i) := by
   have hz : FastPM fastAllL bs i 0 0 0 0 := Or.inl rfl
   refine fast_entry t A KB bs i _ _ hKB hdom lb ln li (fun u1 hf1 => ?_)
-  refine litSeg_spec t A KB bs i hb gAH _ _ hz u1 hf1 (by simp [gAH, gAF, gKBI]; omega) (fun v1 hv1 _ hl0 => ?_)
+  refine litSegG_spec t A KB bs i hb 2 102 gAH _ _ hz u1 hf1 (by simp [gAH, gAF, gKBI]; omega) (by omega) (fun v1 hv1 _ hl0 => ?_)
   have e0 := lits_end gAH (by decide) (by decide) hl0
   simp only [show gAH.length = 26 from rfl] at e0
   refine advSeg_spec t A KB bs i 26 (by omega) _ _ v1 hv1 (fun v2 hv2 _ => ?_)
@@ -851,7 +892,7 @@ theorem fastAllFun_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (b
 
 def fastLamBody : ProgHOL 64 :=
   .seq (.assign .local sJ (vv sI))
-    (litSeg gLH (advSeg 6 (numSeg sEf (litSeg gLM (advSeg 22 (biSeg (litSeg gBody (advSeg 8 (numSeg sAf
+    (litSegG 3 101 gLH (advSeg 6 (numSeg sEf (litSeg gLM (advSeg 22 (biSeg (litSeg gBody (advSeg 8 (numSeg sAf
       (litSeg gName (advSeg 8 (numSeg sFf (litSeg gType (advSeg 8 (numSeg sFf (litSeg gLE (finSegK 3)))))))))))))))))
 
 /-- `fastLam(b, n, i)`: the lam line's fast match. -/
@@ -867,7 +908,7 @@ theorem fastLamFun_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (b
     RetK KB t fastLamFun (FastPM fastLamL bs i) := by
   have hz : FastPM fastLamL bs i 0 0 0 0 := Or.inl rfl
   refine fast_entry t A KB bs i _ _ hKB hdom lb ln li (fun u1 hf1 => ?_)
-  refine litSeg_spec t A KB bs i hb gLH _ _ hz u1 hf1 (by simp [gLH]; omega) (fun v1 hv1 _ hl0 => ?_)
+  refine litSegG_spec t A KB bs i hb 3 101 gLH _ _ hz u1 hf1 (by simp [gLH]; omega) (by omega) (fun v1 hv1 _ hl0 => ?_)
   have e0 := lits_end gLH (by decide) (by decide) hl0
   simp only [show gLH.length = 6 from rfl] at e0
   refine advSeg_spec t A KB bs i 6 (by omega) _ _ v1 hv1 (fun v2 hv2 _ => ?_)
