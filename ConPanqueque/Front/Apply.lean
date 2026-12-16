@@ -5,6 +5,7 @@ import ConPanqueque.Front.QuotDisp
 import ConPanqueque.Front.IndDisp
 import ConPanqueque.Front.LitDisp
 import ConPanqueque.Front.FastApp
+import ConPanqueque.Front.FastLet
 
 /-! # The frontend's code table and the line dispatcher
 
@@ -25,10 +26,15 @@ def fLine7F : MlS := ofString "line7f"
 
 def fLine8F : MlS := ofString "line8f"
 def fLine9F : MlS := ofString "line9f"
+def fLine10F : MlS := ofString "line10f"
 
 /-- The fast binary line (`FastLine`): `fI` the index, `fU` the second matched number, `kPos` the first. -/
 def fastCoreG (fn : MlS) : ProgHOL 64 :=
   .seq (.assign .local fV2 (vv kPos)) (capG fI (capG fU (capG fV2 (exBinP fn))))
+
+/-- The fast let line (`FastLine`): `fI` the index, `fU` the type, `kPos` the value, `fTN` the body. -/
+def fastCoreLet : ProgHOL 64 :=
+  .seq (.assign .local fV2 (vv kPos)) (capG fI (capG fU (capG fV2 (capG fTN exLetP))))
 
 structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   hsc : ∀ t : PState σ, t.code = C.code → ScanCodes t
@@ -116,6 +122,9 @@ structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   cFastLam : C.code.lookup fFastLam = some ([(sB, .one), (sN, .one), (sI, .one)], fastLamFun, .one)
   l8f : C.code.lookup fLine8F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue binL (fastCoreG fInternLam), .one)
   l9f : C.code.lookup fLine9F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue binL (fastCoreG fInternForallE), .one)
+  cFastLet : C.code.lookup fFastLet = some ([(sB, .one), (sN, .one), (sI, .one)], fastLetFun, .one)
+  cFastLetB : C.code.lookup fFastLetB = some ([(sB, .one), (sN, .one), (sI, .one)], fastLetBFun, .one)
+  l10f : C.code.lookup fLine10F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue letL fastCoreLet, .one)
 
 variable {σ : Type}
 

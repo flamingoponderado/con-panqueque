@@ -100,11 +100,15 @@ theorem applyLineF_err {α : Type} {m : AM α} {R : α → BitVec 64 → AState 
     fc.cFastLam lamSound s Γ2 [] D hD i hi er hs (by rw [g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hLI)
     (by rw [g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBA)
     (by rw [g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBN) (fun Γ3 g3 => ?_)
-  unfold applyLineP
-  exact specR_scanErrK C hok bufJ b hbuf fc.hlc fc.cLnKB s Γ3 [] D hD i hi er hs
+  refine specR_fastLetTryErr C hok fc bufJ b hbuf s Γ3 [] D hD i hi er hs
     (by rw [g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hLI)
     (by rw [g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBA)
-    (by rw [g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBN)
+    (by rw [g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBN) (fun Γ4 g4 => ?_)
+  unfold applyLineP
+  exact specR_scanErrK C hok bufJ b hbuf fc.hlc fc.cLnKB s Γ4 [] D hD i hi er hs
+    (by rw [g4 _ (NI _ (by simp)), g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hLI)
+    (by rw [g4 _ (NI _ (by simp)), g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBA)
+    (by rw [g4 _ (NI _ (by simp)), g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBN)
 
 abbrev feedEnv (C : Ctx) (jN jL jE cap bufJ bsz rb capD i n : Nat) : Env :=
   ctxEnv C ++ feedPs.zip (feedVs C jN jL jE cap bufJ bsz rb capD i n)
@@ -151,7 +155,7 @@ theorem ctxOK_ctxH {C : Ctx} {H : List (BitVec 64)} (h : CtxOK C) : CtxOK (ctxH 
 theorem frontOK_ctxH {C : Ctx} {H : List (BitVec 64)} (h : FrontOK C) : FrontOK (ctxH C H) := by
   cases C; cases h; constructor <;> assumption
 theorem frontCodes_ctxH {C : Ctx} {H : List (BitVec 64)} (h : FrontCodes σ C) : FrontCodes σ (ctxH C H) :=
-  ⟨h.hsc, h.hnc, h.hhc, h.hlc, h.cNth, h.cSafe, h.cHintV, h.cStr, h.cApp, h.cLam, h.cAll, h.cLet, h.cProj, h.cLs, h.cConst, h.cBVar, h.cSort, h.cSucc, h.cParam, h.cMax, h.cImax, h.cNNum, h.cNStr, h.fApp, h.fLam, h.fAll, h.fLet, h.fProj, h.fConst, h.fNum, h.fStrN, h.fThm, h.fOpq, h.fAx, h.fQt, h.cQK, h.fDef, h.cLnPl, h.cLnS0, h.cLnIx, h.cLnNx, h.l1, h.l2, h.l3, h.l4, h.l5, h.l6, h.l7, h.l8, h.l9, h.l10, h.l11, h.l12, h.l14, h.l15, h.l16, h.l21, h.l22, h.l18, h.l19, h.cLnKB, h.ilc.toH H, h.cCL, h.cRL, h.l23, h.cLitS, h.cQN, h.cRN, h.cLitW, h.cLitB, h.l13, h.l20, h.cMul, h.cAdd, h.cDec, h.cFast, h.l7f, h.cFastAll, h.cFastLam, h.l8f, h.l9f⟩
+  ⟨h.hsc, h.hnc, h.hhc, h.hlc, h.cNth, h.cSafe, h.cHintV, h.cStr, h.cApp, h.cLam, h.cAll, h.cLet, h.cProj, h.cLs, h.cConst, h.cBVar, h.cSort, h.cSucc, h.cParam, h.cMax, h.cImax, h.cNNum, h.cNStr, h.fApp, h.fLam, h.fAll, h.fLet, h.fProj, h.fConst, h.fNum, h.fStrN, h.fThm, h.fOpq, h.fAx, h.fQt, h.cQK, h.fDef, h.cLnPl, h.cLnS0, h.cLnIx, h.cLnNx, h.l1, h.l2, h.l3, h.l4, h.l5, h.l6, h.l7, h.l8, h.l9, h.l10, h.l11, h.l12, h.l14, h.l15, h.l16, h.l21, h.l22, h.l18, h.l19, h.cLnKB, h.ilc.toH H, h.cCL, h.cRL, h.l23, h.cLitS, h.cQN, h.cRN, h.cLitW, h.cLitB, h.l13, h.l20, h.cMul, h.cAdd, h.cDec, h.cFast, h.l7f, h.cFastAll, h.cFastLam, h.l8f, h.l9f, h.cFastLet, h.cFastLetB, h.l10f⟩
 
 section
 variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray} {H : List (BitVec 64)} {st : StateD}
