@@ -84,31 +84,38 @@ theorem specR_scanErrK {α : Type} {m : AM α} {R : α → BitVec 64 → AState 
 /-- A scan error through the fast tries: none matches, and the general scanner call cannot return. -/
 theorem applyLineF_err {α : Type} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} {rest : ProgHOL 64}
     (C : Ctx) (hok : CtxOK C) (fc : FrontCodes σ C) (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b)
-    (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [kTg, kS0, kIx, kNx], x ∈ D)
+    (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [kTg, kS0, kIx, kNx, kR0], x ∈ D)
     (i : USize) (hi : i.toNat ≤ b.size) (er : ConLeche.Frontend.ScanErr) (hs : scanLineFwd b i = .err er)
     (hLI : Γ.get kLI = some (BitVec.ofNat 64 i.toNat))
     (hBA : Γ.get kBA = some (cellA C bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size)) :
     SpecR (Inv C s Γ M D) (applyLineF rest) s m R := by
   have NI : ∀ y, y ∈ [kLI, kBA, kBN] → y ∉ [kTg, kS0, kIx, kNx, kR0] := by decide
+  have hD4 : ∀ x ∈ [kTg, kS0, kIx, kNx], x ∈ D := fun x hx => hD x (by
+    simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl | rfl | rfl <;> simp)
   unfold applyLineF
   refine specR_fastTryErr C hok bufJ b hbuf fc.hsc fFastApp fLine7F fastFun Scan.FA.fastAppL ConLeche.Frontend.ExprRec.app fastApp_ok fc.cFast
-    appSound s Γ M D hD i hi er hs hLI hBA hBN (fun Γ1 g1 => ?_)
+    appSound s Γ M D hD4 i hi er hs hLI hBA hBN (fun Γ1 g1 => ?_)
   refine specR_fastTryErr C hok bufJ b hbuf fc.hsc fFastAll fLine9F fastAllFun Scan.FA.fastAllL ConLeche.Frontend.ExprRec.forallE fastAll_ok
-    fc.cFastAll allSound s Γ1 [] D hD i hi er hs (by rw [g1 _ (NI _ (by simp))]; exact hLI)
+    fc.cFastAll allSound s Γ1 [] D hD4 i hi er hs (by rw [g1 _ (NI _ (by simp))]; exact hLI)
     (by rw [g1 _ (NI _ (by simp))]; exact hBA) (by rw [g1 _ (NI _ (by simp))]; exact hBN) (fun Γ2 g2 => ?_)
   refine specR_fastTryErr C hok bufJ b hbuf fc.hsc fFastLam fLine8F fastLamFun Scan.FA.fastLamL ConLeche.Frontend.ExprRec.lam fastLam_ok
-    fc.cFastLam lamSound s Γ2 [] D hD i hi er hs (by rw [g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hLI)
+    fc.cFastLam lamSound s Γ2 [] D hD4 i hi er hs (by rw [g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hLI)
     (by rw [g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBA)
     (by rw [g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBN) (fun Γ3 g3 => ?_)
-  refine specR_fastLetTryErr C hok fc bufJ b hbuf s Γ3 [] D hD i hi er hs
+  refine specR_fastLetTryErr C hok fc bufJ b hbuf s Γ3 [] D hD4 i hi er hs
     (by rw [g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hLI)
     (by rw [g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBA)
     (by rw [g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBN) (fun Γ4 g4 => ?_)
+  have e4 : ∀ y, y ∈ [kLI, kBA, kBN] → Γ4.get y = Γ.get y := fun y hy => by
+    rw [g4 _ (NI _ hy), g3 _ (NI _ hy), g2 _ (NI _ hy), g1 _ (NI _ hy)]
+  refine specR_fastStrTryErr C hok fc bufJ b hbuf s Γ4 [] D hD i hi er hs
+    (by rw [e4 _ (by simp)]; exact hLI) (by rw [e4 _ (by simp)]; exact hBA) (by rw [e4 _ (by simp)]; exact hBN)
+    (fun Γ5 g5 => ?_)
   unfold applyLineP
-  exact specR_scanErrK C hok bufJ b hbuf fc.hlc fc.cLnKB s Γ4 [] D hD i hi er hs
-    (by rw [g4 _ (NI _ (by simp)), g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hLI)
-    (by rw [g4 _ (NI _ (by simp)), g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBA)
-    (by rw [g4 _ (NI _ (by simp)), g3 _ (NI _ (by simp)), g2 _ (NI _ (by simp)), g1 _ (NI _ (by simp))]; exact hBN)
+  exact specR_scanErrK C hok bufJ b hbuf fc.hlc fc.cLnKB s Γ5 [] D hD4 i hi er hs
+    (by rw [g5 _ (NI _ (by simp)), e4 _ (by simp)]; exact hLI)
+    (by rw [g5 _ (NI _ (by simp)), e4 _ (by simp)]; exact hBA)
+    (by rw [g5 _ (NI _ (by simp)), e4 _ (by simp)]; exact hBN)
 
 abbrev feedEnv (C : Ctx) (jN jL jE cap bufJ bsz rb capD i n : Nat) : Env :=
   ctxEnv C ++ feedPs.zip (feedVs C jN jL jE cap bufJ bsz rb capD i n)
@@ -155,7 +162,7 @@ theorem ctxOK_ctxH {C : Ctx} {H : List (BitVec 64)} (h : CtxOK C) : CtxOK (ctxH 
 theorem frontOK_ctxH {C : Ctx} {H : List (BitVec 64)} (h : FrontOK C) : FrontOK (ctxH C H) := by
   cases C; cases h; constructor <;> assumption
 theorem frontCodes_ctxH {C : Ctx} {H : List (BitVec 64)} (h : FrontCodes σ C) : FrontCodes σ (ctxH C H) :=
-  ⟨h.hsc, h.hnc, h.hhc, h.hlc, h.cNth, h.cSafe, h.cHintV, h.cStr, h.cApp, h.cLam, h.cAll, h.cLet, h.cProj, h.cLs, h.cConst, h.cBVar, h.cSort, h.cSucc, h.cParam, h.cMax, h.cImax, h.cNNum, h.cNStr, h.fApp, h.fLam, h.fAll, h.fLet, h.fProj, h.fConst, h.fNum, h.fStrN, h.fThm, h.fOpq, h.fAx, h.fQt, h.cQK, h.fDef, h.cLnPl, h.cLnS0, h.cLnIx, h.cLnNx, h.l1, h.l2, h.l3, h.l4, h.l5, h.l6, h.l7, h.l8, h.l9, h.l10, h.l11, h.l12, h.l14, h.l15, h.l16, h.l21, h.l22, h.l18, h.l19, h.cLnKB, h.ilc.toH H, h.cCL, h.cRL, h.l23, h.cLitS, h.cQN, h.cRN, h.cLitW, h.cLitB, h.l13, h.l20, h.cMul, h.cAdd, h.cDec, h.cFast, h.l7f, h.cFastAll, h.cFastLam, h.l8f, h.l9f, h.cFastLet, h.cFastLetB, h.l10f⟩
+  ⟨h.hsc, h.hnc, h.hhc, h.hlc, h.cNth, h.cSafe, h.cHintV, h.cStr, h.cApp, h.cLam, h.cAll, h.cLet, h.cProj, h.cLs, h.cConst, h.cBVar, h.cSort, h.cSucc, h.cParam, h.cMax, h.cImax, h.cNNum, h.cNStr, h.fApp, h.fLam, h.fAll, h.fLet, h.fProj, h.fConst, h.fNum, h.fStrN, h.fThm, h.fOpq, h.fAx, h.fQt, h.cQK, h.fDef, h.cLnPl, h.cLnS0, h.cLnIx, h.cLnNx, h.l1, h.l2, h.l3, h.l4, h.l5, h.l6, h.l7, h.l8, h.l9, h.l10, h.l11, h.l12, h.l14, h.l15, h.l16, h.l21, h.l22, h.l18, h.l19, h.cLnKB, h.ilc.toH H, h.cCL, h.cRL, h.l23, h.cLitS, h.cQN, h.cRN, h.cLitW, h.cLitB, h.l13, h.l20, h.cMul, h.cAdd, h.cDec, h.cFast, h.l7f, h.cFastAll, h.cFastLam, h.l8f, h.l9f, h.cFastLet, h.cFastLetB, h.l10f, h.cFastStr, h.cFastStrT, h.l5f⟩
 
 section
 variable {F rb capD jN jL jE cap bufJ : Nat} {b : ByteArray} {H : List (BitVec 64)} {st : StateD}
@@ -197,7 +204,7 @@ theorem feedCore_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (F rb capD jN 
         simp only
         exact applyLineF_err C hok fc bufJ b hbuf s _ [] _ (fun x hx => by
             simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
-            rcases hx with rfl | rfl | rfl | rfl <;> simp [feedL]) i (by omega) er hsc
+            rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp [feedL]) i (by omega) er hsc
           (feedEnv_LI ..) (feedEnv_BA ..) (feedEnv_BN ..)
       | ok r j =>
         simp only
