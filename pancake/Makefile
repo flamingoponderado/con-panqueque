@@ -1,12 +1,24 @@
-# Pancake programs, compiled with the original CakeML compiler (`cake --pancake`).
+# Pancake programs, compiled by Flapjack's verified x86-64 compiler (`x64main`, `turbo` branch).
 #   make            # build/count, the milestone-0 program
 #   make test       # run it
+#   make COMPILER=cake ...   # use the original CakeML compiler (`cake --pancake`) instead
+#
+# x64main's end-to-end correctness (x64CLIOutput_correct, panToTargetCompileSemanticsX64,
+# panToTargetCompileSemanticsX64Executable) builds at FLAPJACK_REV with axioms propext,
+# Classical.choice, Quot.sound.  The turbo optimizations and their proofs are listed in
+# docs/TURBO-OPTIMIZATIONS.md of that revision.  The code runs about 10-20 % faster than cake's.
+# To reuse an existing build: make X64MAIN=/path/to/flapjack/.lake/build/bin/x64main ...
+
+COMPILER ?= x64main
+FLAPJACK_URL = https://github.com/flamingoponderado/flapjack.git
+FLAPJACK_REV = 523368a19cdc3bd2c275d6575c6ebc72779d2e62
+X64MAIN ?= $(B)/x64main
 
 CAKE_VERSION = v3479
 CAKE_SHA256  = e110bfcba19d6524ee4748608a67a275647445a048928cf623c2c9a973e31c9a
 CAKE_URL     = https://github.com/CakeML/cakeml/releases/download/$(CAKE_VERSION)/cake-x64-64.tar.gz
 CC     ?= cc
-# The default register allocator (IRC, `--reg_alg=2`): about 6 min for the checker, and its code is about
+# cake's default register allocator (IRC, `--reg_alg=2`): about 6 min for the checker, and its code is about
 # 25-30 % faster than linear scan's (`--reg_alg=4`, which spills every live variable to the stack frame;
 # round 16, ConPanqueque/T/Ind/GENERAL.md).
 CAKEFLAGS ?= --reg_alg=2
@@ -37,6 +49,16 @@ $(B)/checker_pool: $(B)/checker_pool.S ffi_checker.c
 $(B):
 	mkdir -p $(B)
 
+# Flapjack at the pinned revision, built separately from ../deps/flapjack (the proofs' dependency).
+$(B)/flapjack: | $(B)
+	git clone $(FLAPJACK_URL) $@.tmp
+	cd $@.tmp && git checkout --detach $(FLAPJACK_REV)
+	mv $@.tmp $@
+
+$(B)/x64main: | $(B)/flapjack
+	cd $(B)/flapjack && (lake exe cache get || true) && lake build x64main
+	cp $(B)/flapjack/.lake/build/bin/x64main $@
+
 $(B)/cake-x64-64.tar.gz: | $(B)
 	curl -fsSL -o $@.tmp $(CAKE_URL)
 	echo "$(CAKE_SHA256)  $@.tmp" | sha256sum -c -
@@ -47,9 +69,15 @@ $(B)/cake: $(B)/cake-x64-64.tar.gz
 	$(MAKE) -C $(B)/cake-x64-64 cake
 	cp $(B)/cake-x64-64/cake $@
 
+ifeq ($(COMPILER),cake)
 $(B)/%.S: %.pnk $(B)/cake
 	CML_HEAP_SIZE=$(CAKEHEAP) $(B)/cake --pancake $(CAKEFLAGS) < $< > $@.tmp
 	mv $@.tmp $@
+else
+$(B)/%.S: %.pnk $(X64MAIN)
+	$(X64MAIN) < $< > $@.tmp
+	mv $@.tmp $@
+endif
 
 $(B)/%: $(B)/%.S ffi.c
 	$(CC) $(CFLAGS) -o $@ $< ffi.c
