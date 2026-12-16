@@ -39,8 +39,15 @@ def alArm3 (C : Ctx) : ProgHOL 64 :=
     (alCall crfK2 (vv crfC2) (vv crfM2) (.ite (vv crfR) (alCall crfK3 (vv crfC3) (vv crfM2) (crfIns C)) (crfIns C)))
     (crfIns C))
 
+/-- The walk's locals: `constsResolveF`'s, plus the derived read's two outputs (the `hasLP` cutoff). -/
+def alLocals : List MlS := crfLocals ++ [lDo1, lDo2]
+
+/-- The cutoff first (con-leche's `enterLPD`): a node whose derived word has the `hasLP` bit clear answers `true`
+at once; otherwise the memo, then the node's arm. -/
 def alCore (C : Ctx) : ProgHOL 64 :=
   .ite (.cmp .equal (vv crfF) (.const 0)) hang
+  (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv crfH)) (.seq (storeDerived 9 10)
+  (.ite (.cmp .equal (.op .and [vv lDo1, .const 1]) (.const 0)) (crfRet C (.const 1) (vv crfM))
   (.seq (.call (some (some (.local, crfL), none)) fHml [vv crfM, vv crfH, .const 0])
   (.ite (.cmp .notEqual (vv crfL) (.const 0)) (crfRet C (.op .sub [vv crfL, .const 1]) (vv crfM))
   (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv crfH)) (.seq eViewP
@@ -64,9 +71,9 @@ def alCore (C : Ctx) : ProgHOL 64 :=
     (.seq (.assign .local crfC1 (.load .one (vv lRp)))
       (.seq (.assign .local crfC2 (.load .one (.op .add [vv lRp, .const 8])))
         (.seq (.assign .local crfC3 (.load .one (.op .add [vv lRp, .const 16]))) (alArm3 C))))
-    (.seq (.assign .local crfC1 (.load .one (.op .add [vv lRp, .const 8]))) (alArm1 C)))))))))))))
+    (.seq (.assign .local crfC1 (.load .one (.op .add [vv lRp, .const 8]))) (alArm1 C)))))))))))))))))
 
-def alBody (C : Ctx) : ProgHOL 64 := prologue crfLocals (alCore C)
+def alBody (C : Ctx) : ProgHOL 64 := prologue alLocals (alCore C)
 
 structure AlCodes (C : Ctx) : Prop where
   ml : C.code.lookup fMl = some (mlParams.map (fun p => (p, ShapeHOL.one)), mlBody, .one)
@@ -79,8 +86,8 @@ section
 variable {σ : Type}
 
 theorem al_none (C : Ctx) (vals : List (BitVec 64)) :
-    ∀ x, x ∈ crfLocals → (ctxEnv C ++ alParams.zip vals).get x = none :=
-  Knot.params_none C crfLocals alParams vals (by decide) (by decide)
+    ∀ x, x ∈ alLocals → (ctxEnv C ++ alParams.zip vals).get x = none :=
+  Knot.params_none C alLocals alParams vals (by decide) (by decide)
 
 /-- `PostCr`, the state unchanged (the walk is read-only on the twin side). -/
 def PostAl (C : Ctx) (s0 : AState) (rm : Bool × Std.HashMap EIdx Bool) (w : BitVec 64) (s' : AState)
@@ -256,6 +263,20 @@ theorem view_bind2_eq {β γ : Type} (h : EIdx) (v : ENodeView) (k : ENodeView �
     (hv : s.store.view h = some v) : ((ConRon.Arena.view h >>= k) >>= g) s = (k v >>= g) s := by
   rw [bind_assoc]; exact view_bind_eq h v (fun x => k x >>= g) s hv
 
+/-- The `hasLP` bit of a derived word is its low bit. -/
+theorem lp_bit (d : UInt64) : d.toBitVec &&& 1#64 = 0#64 ↔ ConLeche.lpOfData d = false := by
+  have h1 : (d.toBitVec &&& 1#64).toNat = d.toNat % 2 := by
+    rw [BitVec.toNat_and]; simp [Nat.and_one_is_mod]
+  have h2 : ConLeche.lpOfData d = false ↔ d.toNat % 2 = 0 := by
+    simp only [ConLeche.lpOfData, beq_eq_false_iff_ne, ne_eq]
+    constructor
+    · intro h; have : (d % 2).toNat ≠ 1 := fun e => h (UInt64.toNat_inj.1 (by simpa using e)); simp [UInt64.toNat_mod] at this; omega
+    · intro h e; have := congrArg UInt64.toNat e; simp [UInt64.toNat_mod] at this; omega
+  rw [h2, ← h1]
+  constructor
+  · intro h; rw [h]; rfl
+  · intro h; exact BitVec.eq_of_toNat_eq (by rw [h]; rfl)
+
 /-- **`allLevelParamsDefinedGo`**: the memoized walk at every fuel. -/
 theorem al_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (o : Nat) (xs : List NIdx) (ks : List ConLeche.Name) :
     ∀ n, n < 2 ^ 64 → AlRec (σ := σ) C o xs ks n := by
@@ -277,6 +298,21 @@ theorem al_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (o : Nat) (xs : List 
   rw [allLevelParamsDefinedGo]
   have hne := ofNat_succ_ne n (by omega)
   refine specR_ifI _ 0 (by simp +decide [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]; exact hne)
+    (fun h => absurd rfl h) (fun _ => ?_)
+  refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
+  refine specR_assignI lDh (vv crfH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]) ?_
+  refine specR_derivedEI h (by simp +decide [Env.get]) (by simp +decide [Env.get] <;> rfl)
+    (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) ?_
+  simp (config := { decide := true }) only [Env.kill, List.filter_cons, List.filter_nil, ↓reduceIte]
+  by_cases hlp : ConLeche.lpOfData (s.store.derived h) = false
+  · simp only [hlp, Bool.not_false, ↓reduceIte]
+    refine specR_ifI _ 1 (by simp [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact (lp_bit _).2 hlp)
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    exact specR_alRetI hok (.const 1) (vv crfM) true pm memo (by decide) (fun w => rfl)
+      (fun w => by simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]) hrep hp
+  have hlp' : ConLeche.lpOfData (s.store.derived h) = true := by simpa using hlp
+  simp only [hlp', Bool.not_true, Bool.false_eq_true, ↓reduceIte]
+  refine specR_ifI _ 0 (by simp [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact fun h0 => hlp ((lp_bit _).1 h0))
     (fun h => absurd rfl h) (fun _ => ?_)
   refine specR_callPure (C := ctxH C H) crfL fHml hmlParams [vv crfM, vv crfH, .const 0] hmlBody
     [pm, Enc.idxW h, BitVec.ofNat 64 0] (fm (Enc.idxW h, BitVec.ofNat 64 0)) (by decide) rfl (by decide) hc.hml
@@ -319,7 +355,7 @@ theorem al_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (o : Nat) (xs : List 
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
       refine specR_loadI' crfC1 (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp +decide) (by simp)
         (by simpa [encEView, Enc.encFVar] using wordsAt_mem0 P _ _ []) ?_
-      refine specR_alArm1I (D := ctxLocals ++ crfLocals) hok hc ih' h ty pm memo ⟨by decide, by decide, by decide, by decide, by decide⟩
+      refine specR_alArm1I (D := ctxLocals ++ alLocals) hok hc ih' h ty pm memo ⟨by decide, by decide, by decide, by decide, by decide⟩
         hp hrep hL ?_ ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]) <;> try rfl
     · -- sort
@@ -387,7 +423,7 @@ theorem al_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (o : Nat) (xs : List 
         (by simpa [encEView, Enc.encApp] using wordsAt_mem0 P (Enc.idxW f) [Enc.idxW a] []) ?_
       refine specR_loadI' crfC2 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW a) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encApp] using wordsAt_mem1 P (Enc.idxW f) (Enc.idxW a) [] []) ?_
-      refine specR_alArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h f a pm memo _ (fun _ => rfl) (fun _ => rfl)
+      refine specR_alArm2I (D := ctxLocals ++ alLocals) hok hc ih' h f a pm memo _ (fun _ => rfl) (fun _ => rfl)
         ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep hL ?_ ?_ ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]) <;> try rfl
     · -- lam
@@ -400,7 +436,7 @@ theorem al_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (o : Nat) (xs : List 
         (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P (Enc.idxW ty) [Enc.idxW b] []) ?_
       refine specR_loadI' crfC2 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P (Enc.idxW ty) (Enc.idxW b) [] []) ?_
-      refine specR_alArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h ty b pm memo _ (fun _ => rfl) (fun _ => rfl)
+      refine specR_alArm2I (D := ctxLocals ++ alLocals) hok hc ih' h ty b pm memo _ (fun _ => rfl) (fun _ => rfl)
         ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep hL ?_ ?_ ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]) <;> try rfl
     · -- forallE
@@ -413,7 +449,7 @@ theorem al_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (o : Nat) (xs : List 
         (by simpa [encEView, Enc.encBind] using wordsAt_mem0 P (Enc.idxW ty) [Enc.idxW b] []) ?_
       refine specR_loadI' crfC2 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encBind] using wordsAt_mem1 P (Enc.idxW ty) (Enc.idxW b) [] []) ?_
-      refine specR_alArm2I (D := ctxLocals ++ crfLocals) hok hc ih' h ty b pm memo _ (fun _ => rfl) (fun _ => rfl)
+      refine specR_alArm2I (D := ctxLocals ++ alLocals) hok hc ih' h ty b pm memo _ (fun _ => rfl) (fun _ => rfl)
         ⟨by decide, by decide, by decide, by decide, by decide, by decide⟩ hp hrep hL ?_ ?_ ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]) <;> try rfl
     · -- letE
@@ -429,7 +465,7 @@ theorem al_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (o : Nat) (xs : List 
         (by simpa [encEView, Enc.encLet] using wordsAt_mem1 P (Enc.idxW ty) (Enc.idxW vl) [Enc.idxW b] []) ?_
       refine specR_loadI' crfC3 _ (P + 16) (P + BitVec.ofNat 64 16) (Enc.idxW b) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encLet] using wordsAt_mem2 P (Enc.idxW ty) (Enc.idxW vl) (Enc.idxW b) [] []) ?_
-      refine specR_alArm3I (D := ctxLocals ++ crfLocals) hok hc ih' h ty vl b pm memo _ _ (fun _ => rfl) (fun _ => rfl)
+      refine specR_alArm3I (D := ctxLocals ++ alLocals) hok hc ih' h ty vl b pm memo _ _ (fun _ => rfl) (fun _ => rfl)
         (fun _ => rfl) (fun _ => rfl) ⟨by decide, by decide, by decide, by decide, by decide, by decide, by decide⟩
         hp hrep hL ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]) <;> try rfl
@@ -448,7 +484,7 @@ theorem al_spec (C : Ctx) (hok : CtxOK C) (hc : AlCodes C) (o : Nat) (xs : List 
       refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_loadI' crfC1 _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW sub) (by decide) (by simp +decide [sev]) rfl
         (by simpa [encEView, Enc.encProj] using wordsAt_mem1 P (Enc.idxW pn) (Enc.idxW sub) (Enc.limbs pi) []) ?_
-      refine specR_alArm1I (D := ctxLocals ++ crfLocals) hok hc ih' h sub pm memo ⟨by decide, by decide, by decide, by decide, by decide⟩
+      refine specR_alArm1I (D := ctxLocals ++ alLocals) hok hc ih' h sub pm memo ⟨by decide, by decide, by decide, by decide, by decide⟩
         hp hrep hL ?_ ?_ ?_ ?_ ?_ ?_
       all_goals (simp +decide [Env.get, ConPanqueque.T.ExP.Env.get_kill_of_not_mem, alParams, ctxEnv]) <;> try rfl
 
