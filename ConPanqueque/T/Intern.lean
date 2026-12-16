@@ -1,5 +1,6 @@
 import ConPanqueque.T.Inv
 import ConPanqueque.V.EApp2
+import ConPanqueque.V.FastApp
 import ConPanqueque.T.InternWF
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V ConPanqueque.ConsTbl
@@ -582,7 +583,9 @@ structure CtxOK (C : Ctx) : Prop where
 
 def fInternApp := ofString "internApp"
 
-def internAppBody : ProgHOL 64 := prologue bin2Scratch (eBin2With (.const 0) (eRestApp Der.appDataE 13 2))
+/-- The probe-only fast path (`fastApp`), then the full intern on a miss. -/
+def internAppBody : ProgHOL 64 :=
+  prologue bin2Scratch (.seq fastApp (eBin2With (.const 0) (eRestApp Der.appDataE 13 2)))
 
 theorem kb_ne_kb8 (KB : BitVec 64) : KB ≠ KB + 8 := by
   intro h
@@ -600,12 +603,85 @@ theorem postE_locals (C : Ctx) : ∀ (a : EIdx) w s' (st : PState σ) (L : HolFi
     PostE C a w s' st → PostE C a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨h1, h2⟩ => ⟨h1, sr_of_eq h2 rfl rfl rfl rfl⟩
 
+/-- A store into key-buffer word `j < 2` leaves the stores' representation alone. -/
+theorem sr_storeKB {C : Ctx} (hok : CtxOK C) {s : AState} {t : PState σ} (h : SR C s t) (j : Nat) (hj : j < 3)
+    (w : BitVec 64) :
+    SR C s { t with memory := fun c => if c = C.KB + BitVec.ofNat 64 (8 * j) then .word w else t.memory c } := by
+  have S := hok.sepLet
+  have hne : ∀ c, c ≠ C.KB + BitVec.ofNat 64 (8 * j) →
+      (fun c => if c = C.KB + BitVec.ofNat 64 (8 * j) then HolWordLab.word w else t.memory c) c = t.memory c :=
+    fun c hc => by simp [hc]
+  refine ⟨srep_frame h.rep ⟨hne _ ((S.fls _ (Or.inl rfl)).2.2 j hj), ?_, ?_, ?_⟩ rfl (fun k tier hk ht => ⟨fun m hm =>
+      hne _ ((S.dsc k tier m hk ht hm).2.2 j hj), fun c hc => hne c (fun e => S.kbo j k tier hj hk ht (e ▸ hc))⟩),
+    h.gdir, h.gfln, h.gfll, h.gfls, h.gfle, h.gkb, h.code, h.kbuf,
+    fun mk => memoAtE_frame (h.memo mk) (fun c hc => hne c (fun e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
+      (fun k hk => hne _ (hok.kbMdesc (.e mk) k j hk (by omega))) rfl,
+      fun mk => memoAtN_frame (h.memoN mk) (fun c hc => hne c (fun e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
+      (fun k hk => hne _ (hok.kbMdesc (.n mk) k j hk (by omega))) rfl,
+      fun mk => cacheAt_frame (h.cache mk) (fun c hc => hne c (fun e => hok.kbMemo (.c mk) j (by omega) (e ▸ hc)))
+      (fun k hk => hne _ (hok.kbMdesc (.c mk) k j hk (by omega))) rfl,
+      modeAt_frame h.mode (fun b mk c hc => hne c (fun e => hok.kbMemo (.m b mk) j (by omega) (e ▸ hc)))
+      (fun b mk k hk => hne _ (hok.kbMdesc (.m b mk) k j hk (by omega))) rfl (by first | rfl | (rw [hg]) | (rw [hg']) | (rw [hgl _ (by decide)]) | simp_all),
+      envAt_frame h.env (fun b c hc => hne c (fun e => hok.kbMemo (envR b) j (by omega) (e ▸ hc)))
+      (fun b k hk => hne _ (hok.kbMdesc (envR b) k j hk (by omega)))
+        (fun i hi => hne _ (hok.kbEnv i j hi hj)) rfl ⟨(by first | rfl | (rw [hg]) | (rw [hg']) | (rw [hgl _ (by decide)]) | simp_all), (by first | rfl | (rw [hg]) | (rw [hg']) | (rw [hgl _ (by decide)]) | simp_all)⟩, h.pins,
+    heapEx_frame h.heap (fun i hi => hne _ (hok.kbHeap i j hi hj)) rfl rfl, h.twf, h.envd, h.floor, h.cok⟩
+  · exact hne _ ((S.fls _ (Or.inr (Or.inl rfl))).2.2 j hj)
+  · exact hne _ ((S.fls _ (Or.inr (Or.inr (Or.inl rfl)))).2.2 j hj)
+  · exact hne _ ((S.fls _ (Or.inr (Or.inr (Or.inr rfl)))).2.2 j hj)
+
+/-- A prefix that either falls through keeping the invariant or answers the whole call. -/
+theorem specR_seqFast {β : Type} {P : PState σ → Prop} {c1 c2 : ProgHOL 64} {s : AState} {m : AM β}
+    {R : β → BitVec 64 → AState → PState σ → Prop}
+    (h1 : ∀ t, P t → Stop (evaluateHOLFiniteState t c1).1 ∨
+      ((evaluateHOLFiniteState t c1).1 = none ∧ P (evaluateHOLFiniteState t c1).2) ∨
+      ∃ w, (evaluateHOLFiniteState t c1).1 = some (.returned (.val (.word w))) ∧
+        ∃ a s', m s = .ok (a, s') ∧ R a w s' (evaluateHOLFiniteState t c1).2)
+    (h2 : SpecR P c2 s m R) : SpecR P (.seq c1 c2) s m R := by
+  intro t ht
+  rcases h1 t ht with hs | ⟨hn, hp⟩ | ⟨w, hr, rest⟩
+  · exact Or.inl (seq_stop t c1 c2 hs)
+  · have e : evaluateHOLFiniteState t c1 = (none, (evaluateHOLFiniteState t c1).2) := by rw [← hn]
+    rw [seq_normal c2 e]; exact h2 _ hp
+  · rw [seq_abort _ _ _ _ hr]; exact Or.inr ⟨w, hr, rest⟩
+
 theorem internApp_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (s : AState)
     (f a : EIdx) :
     SpecR (Pre (σ := σ) C s [(lEf, Enc.idxW f), (lEa, Enc.idxW a)]) internAppBody s (internAppE f a) (PostE C) := by
-  refine specR_prologue (postE_locals C) (fun x hx => ?_) ?_
-  · simp only [bin2Scratch, List.mem_cons, List.not_mem_nil, or_false] at hx
+  have hL : ∀ x, x ∈ bin2Scratch → (ctxEnv C ++ [(lEf, Enc.idxW f), (lEa, Enc.idxW a)]).get x = none := by
+    intro x hx
+    simp only [bin2Scratch, List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+  refine specR_prologue (postE_locals C) hL (specR_seqFast (fun t ht => ?_) ?_)
+  · have hw : ∀ y, y ∈ bin2Scratch → ∃ w, t.locals.lookup y = some (.val (.word w)) :=
+      fun y hy => ht.decl y (List.mem_append_right _ hy)
+    have hkb0 : t.memaddrs C.KB := by simpa using ht.sr.kbuf 0 (by decide)
+    have hkb1 : t.memaddrs (C.KB + 8) := by simpa using ht.sr.kbuf 1 (by decide)
+    have hS2 : SR C s { t with memory := kbMem t C.KB f a } := by
+      have h := sr_storeKB hok (sr_storeKB hok ht.sr 0 (by decide) (Enc.idxW f)) 1 (by decide) (Enc.idxW a)
+      refine sr_of_eq h ?_ rfl rfl rfl
+      funext c
+      simp only [kbMem, Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero]
+    rcases fastApp_spec t C.L C.FLn C.FLl C.FLs C.FLe C.KB s.store f a ht.sr.rep hok.sepApp ⟨hkb0, hkb1⟩
+        (kb_ne_kb8 C.KB) hok.b0App hok.b1App (ht.env _ _ rfl) (ht.env _ _ rfl) (ht.env _ _ rfl) (ht.env _ _ rfl)
+        (ht.env _ _ rfl) hw with hs | ⟨hm, hd, hc, hg, hta, ⟨h, hf, hr⟩ | ⟨hr, hl, hw'⟩⟩
+    · exact Or.inl hs
+    · refine Or.inr (Or.inr ⟨_, hr, h, s, ?_, rfl, sr_of_eq hS2 hm hd hg hc⟩)
+      have b0 : s.store.pers.apps.size ≤ 2 ^ 30 :=
+        Nat.le_trans (tabAt_size_le ht.sr.rep.e.p4.1) (Nat.le_trans (hok.sepApp.cap 0 (by decide)) (by decide))
+      have b1 : s.store.scr.apps.size ≤ 2 ^ 30 :=
+        Nat.le_trans (tabAt_size_le ht.sr.rep.e.s4.1) (Nat.le_trans (hok.sepApp.cap 1 (by decide)) (by decide))
+      have e := internNodeE_app s f a (by rw [intern_of_find hf]; exact b0) (by rw [intern_of_find hf]; exact b1)
+      rw [intern_of_find hf] at e
+      show internNodeE (.app f a) s = _
+      exact e
+    · refine Or.inr (Or.inl ⟨hr, sr_of_eq hS2 hm hd hg hc, fun y v hy => ?_, fun _ _ h => absurd h List.not_mem_nil,
+        fun y hy => ?_⟩)
+      · have hn : y ∉ bin2Scratch := fun hm' => by rw [hL y hm'] at hy; simp at hy
+        rw [hl y hn]; exact ht.env y v hy
+      · by_cases hy' : y ∈ bin2Scratch
+        · exact hw' y hy'
+        · rw [hl y hy']; exact ht.decl y hy
   intro t ht
   have hw : ∀ y, y ∈ bin2Scratch → ∃ w, t.locals.lookup y = some (.val (.word w)) :=
     fun y hy => ht.decl y (List.mem_append_right _ hy)
@@ -667,33 +743,6 @@ theorem specR_internAppI {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions)
     (fun h w s' st hp => by obtain ⟨rfl, _⟩ := hp; exact hk h s')
 
 /-! ## Writing the key buffer -/
-
-/-- A store into key-buffer word `j < 2` leaves the stores' representation alone. -/
-theorem sr_storeKB {C : Ctx} (hok : CtxOK C) {s : AState} {t : PState σ} (h : SR C s t) (j : Nat) (hj : j < 3)
-    (w : BitVec 64) :
-    SR C s { t with memory := fun c => if c = C.KB + BitVec.ofNat 64 (8 * j) then .word w else t.memory c } := by
-  have S := hok.sepLet
-  have hne : ∀ c, c ≠ C.KB + BitVec.ofNat 64 (8 * j) →
-      (fun c => if c = C.KB + BitVec.ofNat 64 (8 * j) then HolWordLab.word w else t.memory c) c = t.memory c :=
-    fun c hc => by simp [hc]
-  refine ⟨srep_frame h.rep ⟨hne _ ((S.fls _ (Or.inl rfl)).2.2 j hj), ?_, ?_, ?_⟩ rfl (fun k tier hk ht => ⟨fun m hm =>
-      hne _ ((S.dsc k tier m hk ht hm).2.2 j hj), fun c hc => hne c (fun e => S.kbo j k tier hj hk ht (e ▸ hc))⟩),
-    h.gdir, h.gfln, h.gfll, h.gfls, h.gfle, h.gkb, h.code, h.kbuf,
-    fun mk => memoAtE_frame (h.memo mk) (fun c hc => hne c (fun e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
-      (fun k hk => hne _ (hok.kbMdesc (.e mk) k j hk (by omega))) rfl,
-      fun mk => memoAtN_frame (h.memoN mk) (fun c hc => hne c (fun e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
-      (fun k hk => hne _ (hok.kbMdesc (.n mk) k j hk (by omega))) rfl,
-      fun mk => cacheAt_frame (h.cache mk) (fun c hc => hne c (fun e => hok.kbMemo (.c mk) j (by omega) (e ▸ hc)))
-      (fun k hk => hne _ (hok.kbMdesc (.c mk) k j hk (by omega))) rfl,
-      modeAt_frame h.mode (fun b mk c hc => hne c (fun e => hok.kbMemo (.m b mk) j (by omega) (e ▸ hc)))
-      (fun b mk k hk => hne _ (hok.kbMdesc (.m b mk) k j hk (by omega))) rfl (by first | rfl | (rw [hg]) | (rw [hg']) | (rw [hgl _ (by decide)]) | simp_all),
-      envAt_frame h.env (fun b c hc => hne c (fun e => hok.kbMemo (envR b) j (by omega) (e ▸ hc)))
-      (fun b k hk => hne _ (hok.kbMdesc (envR b) k j hk (by omega)))
-        (fun i hi => hne _ (hok.kbEnv i j hi hj)) rfl ⟨(by first | rfl | (rw [hg]) | (rw [hg']) | (rw [hgl _ (by decide)]) | simp_all), (by first | rfl | (rw [hg]) | (rw [hg']) | (rw [hgl _ (by decide)]) | simp_all)⟩, h.pins,
-    heapEx_frame h.heap (fun i hi => hne _ (hok.kbHeap i j hi hj)) rfl rfl, h.twf, h.envd, h.floor, h.cok⟩
-  · exact hne _ ((S.fls _ (Or.inr (Or.inl rfl))).2.2 j hj)
-  · exact hne _ ((S.fls _ (Or.inr (Or.inr (Or.inl rfl)))).2.2 j hj)
-  · exact hne _ ((S.fls _ (Or.inr (Or.inr (Or.inr rfl)))).2.2 j hj)
 
 /-- `KB[j] := e; rest`: the twin sees nothing; afterwards the word is known (other memory facts dropped). -/
 theorem specR_storeKBI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
