@@ -144,6 +144,13 @@ theorem ev_ltE (l r : ExpHOL 64) (x y : Nat) (hl : EVN s l x) (hr : EVN s r y) :
     @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) (.cmp .lower l r) =
       some (.val (.word (bw (x < y)))) := eval_lower s l r x y hl.2 hr.2 hl.1 hr.1
 
+theorem ev_eqE (l r : ExpHOL 64) (x y : Nat) (hl : EVN s l x) (hr : EVN s r y) :
+    @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) (.cmp .equal l r) =
+      some (.val (.word (bw (x = y)))) := by
+  rw [ConsLoop.eval_cmp_of s _ _ _ (BitVec.ofNat 64 x) (BitVec.ofNat 64 y) hl.1 hr.1]
+  have := ofNat_inj x y hl.2 hr.2
+  by_cases hh : x = y <;> simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, bw, hh, this]
+
 end
 
 /-! ## The token's expressions -/
@@ -617,8 +624,16 @@ def updP : ProgHOL 64 :=
   .seq (.ite inRangeE (.assign .local sRb rbE) .skip)
     (.seq (.assign .local sOc (addE (vv sOc) (vv sDl))) (.assign .local sE2 (addE (vv sE2) (vv sUK))))
 
-/-- One token: its numbers, then advance (or stop). -/
-def dBody : ProgHOL 64 := .seq tokP (.ite (vv sUK) updP (.assign .local sG (kc 0)))
+/-- A plain ASCII byte `c` (`P1`) is a one-byte token decoding to itself: record it if it is byte
+number `kk`, then advance by one. -/
+def fastP : ProgHOL 64 :=
+  .seq (.ite (.cmp .equal (vv sOc) (vv sKk)) (.assign .local sRb (vv sC)) .skip)
+    (.seq (.assign .local sOc (addE (vv sOc) (kc 1))) (.assign .local sE2 (addE (vv sE2) (kc 1))))
+
+/-- One token: a plain byte takes the short path (`fastP`); otherwise its numbers, then advance
+(or stop). -/
+def dBody : ProgHOL 64 :=
+  .seq (bAt sC (vv sE2)) (.ite p1E fastP (.seq tokP (.ite (vv sUK) updP (.assign .local sG (kc 0)))))
 
 def dLoop : ProgHOL 64 := .while (vv sG) dBody
 
@@ -705,6 +720,57 @@ theorem updP_spec (u : PanSemStateFiniteExact 64 σ) (bs : List UInt8) (i0 kk j 
       · omega
     rw [List.getElem_append_left this]; exact hrk this
 
+/-- The short path: a plain ASCII byte is the token `Tok.ch 1`, decoding to itself. -/
+theorem fastP_spec (u : PanSemStateFiniteExact 64 σ) (bs : List UInt8) (i0 kk j : Nat) (out : List UInt8) (r : Nat)
+    (hk : kk < 2 ^ 64) (hroom : bs.length + 8 < 2 ^ 64)
+    (hw : Walk bs i0 j out) (hj : j ≤ bs.length) (hr : r < 256) (hrk : ∀ (h : kk < out.length), r = (out[kk]'h).toNat)
+    (lK : u.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk))))
+    (le : u.locals.lookup sE2 = some (.val (.word (BitVec.ofNat 64 j))))
+    (lo : u.locals.lookup sOc = some (.val (.word (BitVec.ofNat 64 out.length))))
+    (lr : u.locals.lookup sRb = some (.val (.word (BitVec.ofNat 64 r))))
+    (lc : u.locals.lookup sC = some (.val (.word (BitVec.ofNat 64 (bAtL bs j)))))
+    (hp : 32 ≤ bAtL bs j ∧ bAtL bs j < 128 ∧ bAtL bs j ≠ 34 ∧ bAtL bs j ≠ 92) :
+    LO u fastP [sRb, sOc, sE2] (DPos bs i0 kk) := by
+  have hjl : j < bs.length := bAtL_lt (by omega)
+  have hstep : stepL bs j = 1 := by
+    unfold stepL stepN
+    have h1 : P1 (byteL bs j).toNat := hp
+    have n2 : ¬ P2 (byteL bs j).toNat (byteL bs (j + 1)).toNat := by simp only [P2]; omega
+    have n3 : ¬ P3 (byteL bs j).toNat (byteL bs (j + 1)).toNat (byteL bs (j + 2)).toNat := by simp only [P3]; omega
+    have n4 : ¬ P4 (byteL bs j).toNat (byteL bs (j + 1)).toNat (byteL bs (j + 2)).toNat (byteL bs (j + 3)).toNat := by
+      simp only [P4]; omega
+    rw [if_pos h1, if_neg n2, if_neg n3, if_neg n4]
+  have ho : (bs.drop j).take 1 = [bs[j]] := by rw [List.drop_eq_getElem_cons hjl]; rfl
+  have ht : Tok bs j 1 [bs[j]] := ho ▸ Tok.ch 1 hstep (by decide)
+  have hcj : (bs[j]).toNat = bAtL bs j := by simp [bAtL, byteL, List.getElem?_eq_getElem hjl]
+  have hol := hw.length
+  have rest : ∀ (u2 : PanSemStateFiniteExact 64 σ) (r' : Nat),
+      u2.locals.lookup sOc = some (.val (.word (BitVec.ofNat 64 out.length))) →
+      u2.locals.lookup sE2 = some (.val (.word (BitVec.ofNat 64 j))) →
+      u2.locals.lookup sRb = some (.val (.word (BitVec.ofNat 64 r'))) → r' < 256 →
+      (∀ (h : kk < (out ++ [bs[j]]).length), r' = ((out ++ [bs[j]])[kk]'h).toNat) →
+      LO u2 (.seq (.assign .local sOc (addE (vv sOc) (kc 1))) (.assign .local sE2 (addE (vv sE2) (kc 1))))
+        [sRb, sOc, sE2] (DPos bs i0 kk) := by
+    intro u2 r' l2o l2e l2r hr' hrk'
+    refine lo_seq (lo_assign sOc _ (out.length + 1) (evn_add u2 (evn_var u2 sOc _ (by omega) l2o)
+      (evn_const u2 1 (by decide)) (by omega)) (by decide) ⟨_, l2o⟩ ?_)
+    let u3 := setVarHOLFinite sOc (.val (.word (BitVec.ofNat 64 (out.length + 1)))) u2
+    refine lo_assign sE2 _ (j + 1) (evn_add u3 (evn_var u3 sE2 _ (by omega) (by lk [u3]; exact l2e))
+      (evn_const u3 1 (by decide)) (by omega)) (by decide) ⟨_, by lk [u3]; exact l2e⟩ ?_
+    exact ⟨j + 1, out ++ [bs[j]], r', hw.snoc ht, by omega, by lk, by lk; simp, by lk [u3]; exact l2r, hr', hrk'⟩
+  unfold fastP
+  have KO := evn_var u sKk kk hk lK
+  have OO := evn_var u sOc out.length (by omega) lo
+  refine lo_seq (lo_iteB (ev_eqE u _ _ out.length kk OO KO) (fun he => ?_) (fun he => lo_skip ?_))
+  · refine lo_assign sRb (vv sC) (bAtL bs j) (evn_var u sC _ (by omega) lc) (by decide) ⟨_, lr⟩ ?_
+    let u2 := setVarHOLFinite sRb (.val (.word (BitVec.ofNat 64 (bAtL bs j)))) u
+    refine rest u2 (bAtL bs j) (by lk [u2]; exact lo) (by lk [u2]; exact le) (by lk [u2]) (UInt8.toNat_lt _)
+      (fun h => ?_)
+    rw [List.getElem_append_right (by omega)]
+    simp [← he, hcj]
+  · refine rest u r lo le lr hr (fun h => ?_)
+    have : kk < out.length := by simp at h; omega
+    rw [List.getElem_append_left this]; exact hrk this
 
 theorem d_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 kk : Nat)
     (hroom : bs.length + 8 < 2 ^ 64) (hb : BytesAt t A bs) (u : PanSemStateFiniteExact 64 σ)
@@ -717,17 +783,40 @@ theorem d_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UIn
       ∀ y, y ∉ dXs → u'.locals.lookup y = v.locals.lookup y) := by
     refine lo_frame ?_
     unfold dBody
-    refine lo_seq (lo_mono (lo_widen (lo_frame (tokP_spec v A bs j hbv hroom hj lb ln le hwd)) (by decide))
+    obtain ⟨w0, l0⟩ := hwd sC (by decide)
+    refine lo_seq (lo_set sC _ (bAt_spec v A bs sC (vv sE2) j hbv (by omega) w0 l0 lb ln (eval_vv v sE2 _ le))
+      (by decide) ?_)
+    let v1 := setVarHOLFinite sC (.val (.word (BitVec.ofNat 64 (byteL bs j).toNat))) v
+    have b0 : bAtL bs j < 256 := UInt8.toNat_lt _
+    have lc1 : v1.locals.lookup sC = some (.val (.word (BitVec.ofNat 64 (bAtL bs j)))) := by lk [v1]
+    have lb1 : v1.locals.lookup sB = some (.val (.word A)) := by lk [v1]; exact lb
+    have ln1 : v1.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))) := by lk [v1]; exact ln
+    have le1 : v1.locals.lookup sE2 = some (.val (.word (BitVec.ofNat 64 j))) := by lk [v1]; exact le
+    have lK1 : v1.locals.lookup sKk = some (.val (.word (BitVec.ofNat 64 kk))) := by lk [v1]; exact lK
+    have lo1 : v1.locals.lookup sOc = some (.val (.word (BitVec.ofNat 64 out.length))) := by lk [v1]; exact lo
+    have lr1 : v1.locals.lookup sRb = some (.val (.word (BitVec.ofNat 64 r))) := by lk [v1]; exact lr
+    have hG1 : ∃ w, v1.locals.lookup sG = some (.val (.word w)) := by lk [v1]; exact hG
+    have hwd1 : ∀ x ∈ tokXs, ∃ w, v1.locals.lookup x = some (.val (.word w)) := by
+      intro x hx
+      by_cases e : x = sC
+      · subst e; exact ⟨_, lc1⟩
+      · rw [show v1.locals.lookup x = v.locals.lookup x from lookup_setVar_other _ _ e]; exact hwd x hx
+    refine lo_iteB (ev_and v1 (ev_ge v1 sC _ 32 (by omega) (by decide) lc1) (ev_and v1
+      (ev_lt v1 sC _ 128 (by omega) (by decide) lc1) (ev_and v1 (ev_ne v1 sC _ 34 (by omega) (by decide) lc1)
+        (ev_ne v1 sC _ 92 (by omega) (by decide) lc1)))) (fun hp => ?_) (fun _ => ?_)
+    · exact lo_mono (lo_widen (fastP_spec v1 bs i0 kk j out r hk hroom hw hj hr hrk lK1 le1 lo1 lr1 lc1 hp)
+        (by decide)) (fun _ h => h)
+    refine lo_seq (lo_mono (lo_widen (lo_frame (tokP_spec v1 A bs j hbv hroom hj lb1 ln1 le1 hwd1)) (by decide))
       (fun u1 ⟨ht, hf⟩ => ?_))
     have hk6 := tokN_uk (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4))
       (bAtL bs (j + 5))
     refine lo_iteN (evn_var u1 sUK _ (by unfold tokL; omega) ht.1) (fun h0 => ?_) (fun h0 => ?_)
     · refine lo_mono (lo_widen (updP_spec u1 bs i0 kk j out r hk hroom hw hj hr hrk
-        (by rw [hf _ (by decide)]; exact lK) (by rw [hf _ (by decide)]; exact le) (by rw [hf _ (by decide)]; exact lo)
-        (by rw [hf _ (by decide)]; exact lr) ht h0) (by decide)) (fun _ h => h)
-    · refine lo_assign sG _ 0 (evn_const _ 0 (by decide)) (by decide) (by rw [hf _ (by decide)]; exact hG) ?_
-      exact ⟨j, out, r, hw, hj, by lk; rw [hf _ (by decide)]; exact le, by lk; rw [hf _ (by decide)]; exact lo,
-        by lk; rw [hf _ (by decide)]; exact lr, hr, hrk⟩
+        (by rw [hf _ (by decide)]; exact lK1) (by rw [hf _ (by decide)]; exact le1)
+        (by rw [hf _ (by decide)]; exact lo1) (by rw [hf _ (by decide)]; exact lr1) ht h0) (by decide)) (fun _ h => h)
+    · refine lo_assign sG _ 0 (evn_const _ 0 (by decide)) (by decide) (by rw [hf _ (by decide)]; exact hG1) ?_
+      exact ⟨j, out, r, hw, hj, by lk; rw [hf _ (by decide)]; exact le1, by lk; rw [hf _ (by decide)]; exact lo1,
+        by lk; rw [hf _ (by decide)]; exact lr1, hr, hrk⟩
   obtain ⟨u', e, m, d, c, g, b, l, wd, hd, -⟩ := L
   refine ⟨u', e, m.trans m0, d.trans d0, c.trans c0, g.trans g0, b.trans b0,
     by rw [l _ (by decide)]; exact lb, by rw [l _ (by decide)]; exact ln, by rw [l _ (by decide)]; exact lK, hk,
