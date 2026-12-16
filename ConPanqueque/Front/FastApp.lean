@@ -87,30 +87,25 @@ theorem genLit_frame (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Li
     let u1 := setVarHOLFinite sY (.val (.word (BitVec.ofNat 64 (byteL bs (j + k)).toNat))) u
     have lo1 : u1.locals.lookup sOk = some (.val (.word (bw (ok = true)))) := by lk [u1]; exact lo
     have ly1 : u1.locals.lookup sY = some (.val (.word (BitVec.ofNat 64 (byteL bs (j + k)).toNat))) := by lk [u1]
-    have hand : @evalHOLExact 64 σ _ u1.toExact (fun a => Classical.propDecidable (u1.memaddrs a))
-        (.op .and [vv sOk, .cmp .equal (vv sY) (.const (BitVec.ofNat 64 c.toNat))]) =
-        some (.val (.word (bw ((ok && (byteL bs (j + k) == c)) = true)))) := by
-      have h1 := ConsLoop.eval_cmp_of u1 .equal (vv sY) (.const (BitVec.ofNat 64 c.toNat)) _ (BitVec.ofNat 64 c.toNat)
-        (eval_vv u1 sY _ ly1) (by simp [evalHOLExact])
-      rw [bw_eq _ _ (by have := UInt8.toNat_lt (byteL bs (j + k)); omega)
-        (by have := UInt8.toNat_lt c; omega)] at h1
-      rw [evalHOLExact]
-      simp only [evalListHOLExact, eval_vv u1 sOk _ lo1, h1]
-      have e : (byteL bs (j + k) == c) = decide ((byteL bs (j + k)).toNat = c.toNat) := by
-        by_cases h : byteL bs (j + k) = c
-        · simp [h]
-        · have : ¬ (byteL bs (j + k)).toNat = c.toNat := fun h' => h (UInt8.toNat_inj.mp h')
-          simp [h, this]
-      rw [e]
-      cases ok <;> by_cases h : (byteL bs (j + k)).toNat = c.toNat <;>
-        simp [h, bw, wordOpHOL, wordOp, valueIsWord, valueWord] <;> decide
-    rw [seq_normal _ (ConsLoop.assign_local u1 sOk _ _ _ hand lo1)]
-    let u2 := setVarHOLFinite sOk (.val (.word (bw ((ok && (byteL bs (j + k) == c)) = true)))) u1
-    have hu2 : KF t A bs j kl u2 := kf_set t u1 A bs j kl (kf_set t u A bs j kl hu sY _ (Or.inr (Or.inl rfl)))
-      sOk _ (Or.inr (Or.inr rfl))
-    obtain ⟨u', e', hu', lo', lx'⟩ := ih (k + 1) (ok && (byteL bs (j + k) == c)) u2 hu2 (by simp at hk; omega) (by lk [u2])
-    refine ⟨u', e', hu', ?_, fun x h1 h2 => by rw [lx' x h1 h2]; lk [u2, u1]⟩
-    rw [lo']; simp only [litsL, Bool.and_assoc]; rfl
+    have hcmp := ConsLoop.eval_cmp_of u1 .equal (vv sY) (.const (BitVec.ofNat 64 c.toNat)) _ (BitVec.ofNat 64 c.toNat)
+      (eval_vv u1 sY _ ly1) (by simp [evalHOLExact])
+    rw [bw_eq _ _ (by have := UInt8.toNat_lt (byteL bs (j + k)); omega)
+      (by have := UInt8.toNat_lt c; omega)] at hcmp
+    have e : (byteL bs (j + k) == c) = decide ((byteL bs (j + k)).toNat = c.toNat) := by
+      by_cases h : byteL bs (j + k) = c
+      · simp [h]
+      · have : ¬ (byteL bs (j + k)).toNat = c.toNat := fun h' => h (UInt8.toNat_inj.mp h')
+        simp [h, this]
+    have hu1 : KF t A bs j kl u1 := kf_set t u A bs j kl hu sY _ (Or.inr (Or.inl rfl))
+    rw [ite_word u1 _ _ _ _ hcmp]
+    by_cases hc : (byteL bs (j + k)).toNat = c.toNat
+    · simp only [bw, hc, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
+      obtain ⟨u', e', hu', lo', lx'⟩ := ih (k + 1) ok u1 hu1 (by simp at hk; omega) lo1
+      refine ⟨u', e', hu', ?_, fun x h1 h2 => by rw [lx' x h1 h2]; lk [u1]⟩
+      rw [lo']; simp only [litsL, e, hc, decide_true, Bool.true_and, bw]
+    · simp only [bw, hc, ↓reduceIte, ne_eq, not_true_eq_false]
+      rw [ConsLoop.assign_local u1 sOk (.const 0) 0 _ (by simp [evalHOLExact]) lo1]
+      refine ⟨_, rfl, kf_set t u1 A bs j kl hu1 sOk _ (Or.inr (Or.inr rfl)), by lk; simp [litsL, e, hc, bw], fun x h1 h2 => by lk [u1]⟩
 
 
 theorem retK_ite {KB : BitVec 64} {u : PanSemStateFiniteExact 64 σ} {e : ExpHOL 64} {p q : ProgHOL 64} {w : BitVec 64}
