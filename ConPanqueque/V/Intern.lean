@@ -1,4 +1,5 @@
 import ConPanqueque.V.Ins
+import ConPanqueque.V.HashP
 import ConPanqueque.ConsTbl
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.ConsTbl
@@ -34,16 +35,18 @@ def insPre : Option (ExpHOL 64) → ProgHOL 64 → ProgHOL 64
 
 /-- `internV` with an optional derived-word expression `E1`, evaluated only on a miss, right before the
 insertion (`none`: `cdv` already holds the derived word, and the program is `internV`'s). -/
-def internVE (E1 : Option (ExpHOL 64)) : ProgHOL 64 :=
+def internVEH (hm : Bool) (E1 : Option (ExpHOL 64)) : ProgHOL 64 :=
   .dec lWa .one (vv lK) (.dec lWb .one (.const 0) (.dec lWn .one (vv lL) (.dec lWeq .one (.const 0)
   (.dec lWg .one (.const 1) (.dec lWh .one (.const 0)
-  (.seq hashLoop
+  (.seq (hashP hm)
   (.dec lJ .one (.op .and [vv lWh, vv lM]) (.dec lC .one (.op .add [vv lM, .const 1])
   (.dec lG .one (.const 1) (.dec lRes .one (.const 0) (.dec lV .one (.const 0)
   (.seq probeLoop
    (.ite (.cmp .notEqual (vv lRes) (.const 0)) (.return (hE (.op .sub [vv lRes, .const 1])))
     (.ite (.cmp .equal (vv lC) (.const 0)) hang
      (.dec lI .one (.load .one (vv lC0)) (insPre E1 (.seq insBody (.return (hE (vv lI))))))))))))))))))))
+
+def internVE (E1 : Option (ExpHOL 64)) : ProgHOL 64 := internVEH false E1
 
 def internV : ProgHOL 64 := internVE none
 
@@ -169,7 +172,7 @@ end
 section
 variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
-theorem internVE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+theorem internVEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
     (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
@@ -189,14 +192,14 @@ theorem internVE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     (E1 : Option (ExpHOL 64)) (ldv : PreOK E1 t (dW d).1)
     (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dW d).2)))
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
-    (lhb : t.locals.lookup lHb = some (.val (.word base))) :
-    VRes t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVE E1)) := by
+    (lhb : t.locals.lookup lHb = some (.val (.word base))) (hm : Bool) (lhx : HxOK hm t (enc x)) :
+    VRes t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVEH hm E1)) := by
   have hn56 : g.n ≤ 2 ^ 56 := by rw [hn]; exact Nat.pow_le_pow_right (by decide) hb
   have hpos : 0 < g.n := hinv.pos
   let hx := homeV enc g.b x
   have hxn : hx < g.n := hinv.home_lt x
   -- the scratch locals
-  unfold internVE
+  unfold internVEH
   obtain ⟨L1, e1⟩ := dec_word' t lWa (vv lK) K _ (eval_vv t lK _ lK')
   rw [e1]; apply vres_locals
   let t1 := setVarHOLFinite lWa (.val (.word K)) t
@@ -219,10 +222,10 @@ theorem internVE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
       t6.locals.lookup y = t.locals.lookup y := by
     intro y a1 a2 a3 a4 a5 a6; lk [t6, t5, t4, t3, t2, t1]
   -- hashing
-  rcases hashLoop_spec t6 K (enc x) (by omega) hK (by lk [t6, t5, t4, t3, t2, t1])
-      (by lk [t6, t5, t4, t3]) (by lk [t6]) (by lk [t6, t5]) with hs | ⟨hn1, hHI, hwh⟩
+  rcases hashP_spec hm t6 K (enc x) (by omega) hK (by lk [t6, t5, t4, t3, t2, t1])
+      (by lk [t6, t5, t4, t3]) (by lk [t6]) (by lk [t6, t5]) (hxOK_congr lhx (by lk [t6, t5, t4, t3, t2, t1])) with hs | ⟨hn1, hHI, hwh⟩
   · exact Or.inl (seq_stop _ _ _ hs)
-  generalize hh : evaluateHOLFiniteState t6 hashLoop = hst at hn1 hHI hwh
+  generalize hh : evaluateHOLFiniteState t6 (hashP hm) = hst at hn1 hHI hwh
   obtain ⟨h1r, h1⟩ := hst
   simp only at hn1 hHI hwh; subst hn1
   rw [seq_normal _ hh]
@@ -425,6 +428,30 @@ theorem internVE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
       (hg7.trans pg1).trans hgu, hd7.trans hdu1, (ht7.trans pt1).trans htu, fun c hc => by rw [show (emptyLocalsHOLFinite w).memory = w.memory from rfl, hm7 c hc]; exact congrFun hmu1 c,
       fun h24 => by rw [show (emptyLocalsHOLFinite w).memory = w.memory from rfl, hC7 h24]; exact congrFun hmu1 _⟩
     rw [← hjj, hjd]; exact insert_inv (homeV enc g.b) rows slots g.n hinv x hxr d' hd'
+
+theorem internVE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+    (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
+    (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
+    (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
+    (x : α) (d : δ) (K : BitVec 64)
+    (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
+    (hT : VT t enc rows ders slots g hu) (hinv : Inv (α := α) (homeV enc g.b) rows slots g.n)
+    (hrel : TblRel tb rows mkI) (hder : tb.der.toList.map dW = ders)
+    (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
+    (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
+    (lK' : t.locals.lookup lK = some (.val (.word K)))
+    (ll : t.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 (enc x).length))))
+    (lm : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))))
+    (ls : t.locals.lookup lS = some (.val (.word g.S))) (lr : t.locals.lookup lR = some (.val (.word g.R)))
+    (lc : t.locals.lookup lC0 = some (.val (.word g.C)))
+    (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap))))
+    (ld : t.locals.lookup lD = some (.val (.word g.D)))
+    (E1 : Option (ExpHOL 64)) (ldv : PreOK E1 t (dW d).1)
+    (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dW d).2)))
+    (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
+    (lhb : t.locals.lookup lHb = some (.val (.word base))) :
+    VRes t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVE E1)) :=
+  internVEH_spec t enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g x d K hn hb hcap hci hT hinv hrel hder hK hKl hKout lK' ll lm ls lr lc lcap ld E1 ldv ldv2 lke lhb false (hxOK_none t _)
 
 theorem internV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)

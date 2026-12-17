@@ -13,14 +13,16 @@ local as they were (`PResV`).
 
 namespace ConPanqueque.V
 
-def probeV : ProgHOL 64 :=
+def probeVH (hm : Bool) : ProgHOL 64 :=
   .dec lWa .one (vv lK) (.dec lWb .one (.const 0) (.dec lWn .one (vv lL) (.dec lWeq .one (.const 0)
   (.dec lWg .one (.const 1) (.dec lWh .one (.const 0)
-  (.seq hashLoop
+  (.seq (hashP hm)
   (.dec lJ .one (.op .and [vv lWh, vv lM]) (.dec lC .one (.op .add [vv lM, .const 1])
   (.dec lG .one (.const 1) (.dec lRes .one (.const 0) (.dec lV .one (.const 0)
   (.seq probeLoop
    (.ite (.cmp .notEqual (vv lRes) (.const 0)) (.return (hE (.op .sub [vv lRes, .const 1]))) .skip)))))))))))))
+
+def probeV : ProgHOL 64 := probeVH false
 
 theorem skip_evalV {σ : Type} (s : PanSemStateFiniteExact 64 σ) : evaluateHOLFiniteState s .skip = (none, s) := by
   rw [evaluateHOLFiniteState_eq_evaluate_def]
@@ -79,7 +81,7 @@ theorem presV_trans {A B : List MlS} {u t : PanSemStateFiniteExact 64 σ} {hwd :
     simp only [List.mem_append, not_or] at hy
     rw [hfr' y hy.1, hfr y hy.2]
 
-theorem probeV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64))
+theorem probeVH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64))
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
     (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
@@ -91,12 +93,12 @@ theorem probeV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVe
     (ll : t.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 (enc x).length))))
     (lm : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))))
     (ls : t.locals.lookup lS = some (.val (.word g.S))) (lr : t.locals.lookup lR = some (.val (.word g.R)))
-    (lhb : t.locals.lookup lHb = some (.val (.word base))) :
-    PResV [] t hwd tb x (evaluateHOLFiniteState t probeV) := by
+    (lhb : t.locals.lookup lHb = some (.val (.word base))) (hm : Bool) (lhx : HxOK hm t (enc x)) :
+    PResV [] t hwd tb x (evaluateHOLFiniteState t (probeVH hm)) := by
   have hpos : 0 < g.n := hinv.pos
   let hx := homeV enc g.b x
   have hxn : hx < g.n := hinv.home_lt x
-  unfold probeV
+  unfold probeVH
   rw [dec_word_eq t lWa (vv lK) K _ (eval_vv t lK _ lK')]; apply presV_dec (v := K)
   let t1 := setVarHOLFinite lWa (.val (.word K)) t
   rw [dec_word_eq t1 lWb (.const 0) 0 _ (eval_const t1 0)]; apply presV_dec (v := 0)
@@ -110,10 +112,10 @@ theorem probeV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVe
   let t5 := setVarHOLFinite lWg (.val (.word 1)) t4
   rw [dec_word_eq t5 lWh (.const 0) 0 _ (eval_const t5 0)]; apply presV_dec (v := 0)
   let t6 := setVarHOLFinite lWh (.val (.word 0)) t5
-  rcases hashLoop_spec t6 K (enc x) (by omega) hK (by lk [t6, t5, t4, t3, t2, t1])
-      (by lk [t6, t5, t4, t3]) (by lk [t6]) (by lk [t6, t5]) with hs | ⟨hn1, hHI, hwh⟩
+  rcases hashP_spec hm t6 K (enc x) (by omega) hK (by lk [t6, t5, t4, t3, t2, t1])
+      (by lk [t6, t5, t4, t3]) (by lk [t6]) (by lk [t6, t5]) (hxOK_congr lhx (by lk [t6, t5, t4, t3, t2, t1])) with hs | ⟨hn1, hHI, hwh⟩
   · exact Or.inl (seq_stop _ _ _ hs)
-  generalize hh : evaluateHOLFiniteState t6 hashLoop = hst at hn1 hHI hwh
+  generalize hh : evaluateHOLFiniteState t6 (hashP hm) = hst at hn1 hHI hwh
   obtain ⟨h1r, h1⟩ := hst
   simp only at hn1 hHI hwh; subst hn1
   rw [seq_normal _ hh]
@@ -228,6 +230,22 @@ theorem probeV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVe
     refine hB6.fr y (fun hm => hy ?_)
     simp only [scr, List.mem_cons, List.not_mem_nil, or_false] at hm ⊢
     rcases hm with h | h | h | h | h | h | h | h | h | h <;> simp [h]
+
+theorem probeV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64))
+    (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
+    (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
+    (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
+    (x : α) (K : BitVec 64)
+    (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
+    (hT : VT t enc rows ders slots g hu) (hinv : Inv (α := α) (homeV enc g.b) rows slots g.n)
+    (hrel : TblRel tb rows mkI) (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
+    (lK' : t.locals.lookup lK = some (.val (.word K)))
+    (ll : t.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 (enc x).length))))
+    (lm : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))))
+    (ls : t.locals.lookup lS = some (.val (.word g.S))) (lr : t.locals.lookup lR = some (.val (.word g.R)))
+    (lhb : t.locals.lookup lHb = some (.val (.word base))) :
+    PResV [] t hwd tb x (evaluateHOLFiniteState t probeV) :=
+  probeVH_spec t enc hwd mkI base icap hmk hinj tb rows ders slots hu g x K hn hb hcap hci hT hinv hrel hK hKl lK' ll lm ls lr lhb false (hxOK_none t _)
 
 end
 
