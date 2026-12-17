@@ -37,8 +37,8 @@ def hvN := ofString "hvn_n"
 def hvO := ofString "hvn_o"
 def hvB := ofString "hvn_b"
 /-- `hasLooseBVarInGo` with the fuel-exhaustion message a parameter: `hasLooseBVarBGo` is its window-`1` case. -/
-def hlGo (msg : String) (memo : Std.HashMap (EIdx × Nat) Bool) (w d : Nat) :
-    Nat → EIdx → AM (Bool × Std.HashMap (EIdx × Nat) Bool)
+def hlGo (msg : String) (memo : LMemo) (w d : Nat) :
+    Nat → EIdx → AM (Bool × LMemo)
   | 0, _ => fail (.internal msg)
   | fuel + 1, h => do
     let bb ← bvarB fuel h
@@ -50,7 +50,7 @@ def hlGo (msg : String) (memo : Std.HashMap (EIdx × Nat) Bool) (w d : Nat) :
     | .const _ _ => pure (false, memo)
     | .lit _ => pure (false, memo)
     | v =>
-      match memo[(h, d)]? with
+      match lmFind memo (h, d) with
       | some r => pure (r, memo)
       | none => do
         let r ← match v with
@@ -754,8 +754,16 @@ def hvRet (C : Ctx) (er em : ExpHOL 64) : ProgHOL 64 :=
   allocP C hvO (.const 16) (.seq (.store (vv hvO) er) (.seq (.store (.op .add [vv hvO, .const 8]) em)
     (.return (vv hvO))))
 
-def hvIns (C : Ctx) : ProgHOL 64 :=
+/-- The insertion proper (the table pointer in `hvM2`). -/
+def hvInsT (C : Ctx) : ProgHOL 64 :=
   .seq (.call (some (some (.local, hvN), none)) fHmi [vv hvM2, vv hvH, vv hvD, vv hvR]) (hvRet C (vv hvR) (vv hvN))
+
+/-- Record the answer: under budget (`hvM2 < 1024`, the count) only count it; at budget with no table yet
+(`hvM2 < 2^16`) insert into the empty table; else insert. -/
+def hvIns (C : Ctx) : ProgHOL 64 :=
+  .ite (.cmp .lower (vv hvM2) (.const 1024))
+    (.seq (.assign .local hvN (.op .add [vv hvM2, .const 1])) (hvRet C (vv hvR) (vv hvN)))
+    (.ite (.cmp .lower (vv hvM2) (.const 65536)) (.seq (.assign .local hvM2 (.const 0)) (hvInsT C)) (hvInsT C))
 
 def hvCall (k : MlS) (eD eH eM : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.call (some (some (.local, k), none)) fHv [.op .sub [vv hvF, .const 1], vv hvW, eD, eH, eM])
@@ -774,7 +782,8 @@ def hvArm3 (C : Ctx) : ProgHOL 64 :=
 
 /-- The memo probe, then the arm. -/
 def hvMemo (C : Ctx) (arm : ProgHOL 64) : ProgHOL 64 :=
-  .seq (.call (some (some (.local, hvL), none)) fHml [vv hvM, vv hvH, vv hvD])
+  .seq (.ite (.cmp .lower (vv hvM) (.const 65536)) (.assign .local hvL (.const 0))
+    (.call (some (some (.local, hvL), none)) fHml [vv hvM, vv hvH, vv hvD]))
   (.ite (.cmp .notEqual (vv hvL) (.const 0)) (hvRet C (.op .sub [vv hvL, .const 1]) (vv hvM)) arm)
 
 def hvBvRet (C : Ctx) : ProgHOL 64 :=
@@ -833,20 +842,52 @@ structure HvCodes (C : Ctx) : Prop where
 section
 variable {σ : Type}
 
+/-- The memo word of the twin's budgeted memo `m`: under budget the count itself (the table empty at every
+cursor below `2^63`); at budget the count still (no table yet) or a table pointer, above `2^16`. -/
+def LRep (C : Ctx) (H : List (BitVec 64)) (p : BitVec 64) (m : LMemo) : Prop :=
+  m.1 ≤ 1024 ∧ ((p = BitVec.ofNat 64 m.1 ∧ ∀ (h : EIdx) (d : Nat), d < 2 ^ 63 → m.2[(h, d)]? = none) ∨
+    (m.1 = 1024 ∧ 2 ^ 16 ≤ p.toNat ∧ WsHRep C H p m.2))
+
+theorem lRep_empty (C : Ctx) (H : List (BitVec 64)) : LRep C H 0 lmEmpty :=
+  ⟨by decide, Or.inl ⟨rfl, fun _ _ _ => by simp [lmEmpty]⟩⟩
+
+theorem lRep_mono {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') {p : BitVec 64} {m : LMemo}
+    (h : LRep C H p m) : LRep C H' p m := by
+  obtain ⟨h1, h2 | ⟨h3, h4, h5⟩⟩ := h
+  · exact ⟨h1, Or.inl h2⟩
+  · exact ⟨h1, Or.inr ⟨h3, h4, wsHRep_mono hp h5⟩⟩
+
+theorem looseMemoBudget_eq : looseMemoBudget = 1024 := rfl
+
+/-- A table holding an entry is a heap cell: above `2^32`. -/
+theorem hm_high {L : Nat} {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64)} (hHN : H.length ≤ C.HN) {p : BitVec 64}
+    {f : BitVec 64 × BitVec 64 → Option Bool} (hm : HM L C H p f) {k : BitVec 64 × BitVec 64} {v : Bool}
+    (hk : f k = some v) : 2 ^ 32 ≤ p.toNat := by
+  obtain ⟨n, hl⟩ := hm
+  cases n with
+  | zero => obtain ⟨_, hn⟩ := hl; rw [hn k] at hk; cases hk
+  | succ n =>
+    obtain ⟨o, m, q, g, rfl, _, h3, _⟩ := hl
+    have hlay := hok.heapLay
+    have hhi := hok.heapHigh
+    simp only [cellA, BitVec.toNat_add, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (a := 8 * o) (by omega), Nat.mod_eq_of_lt (by omega)]
+    omega
+
 /-- The answer and memo as a fresh pair block. -/
-def PostHv (C : Ctx) (rm : Bool × Std.HashMap (EIdx × Nat) Bool) (w : BitVec 64) (s' : AState)
+def PostHv (C : Ctx) (rm : Bool × LMemo) (w : BitVec 64) (s' : AState)
     (st : PState σ) : Prop :=
   ∃ H' o pm, C.H <+: H' ∧ w = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧ H'[o + 1]? = some pm ∧
-    WsHRep C H' pm rm.2 ∧ SR (ctxH C H') s' st
+    LRep C H' pm rm.2 ∧ SR (ctxH C H') s' st
 
 theorem postHv_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
     PostHv C a w s' st → PostHv C a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨H', o, pm, h2, h3, h4, h5, h6, h7⟩ => ⟨H', o, pm, h2, h3, h4, h5, h6, sr_of_eq h7 rfl rfl rfl rfl⟩
 
 theorem specR_hvRetI {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem}
-    {D : List MlS} (er em : ExpHOL 64) (r : Bool) (pm : BitVec 64) (memo : Std.HashMap (EIdx × Nat) Bool)
+    {D : List MlS} (er em : ExpHOL 64) (r : Bool) (pm : BitVec 64) (memo : LMemo)
     (hD : hvO ∈ D) (her : ∀ w, sev ((hvO, w) :: Γ) er = some (boolW r)) (hem : ∀ w, sev ((hvO, w) :: Γ) em = some pm)
-    (hrep : WsHRep C H pm memo) (h0 : C.H <+: H) :
+    (hrep : LRep C H pm memo) (h0 : C.H <+: H) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (hvRet C er em) s (pure (r, memo)) (PostHv C) := by
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
   have hlay := hok.heapLay
@@ -866,20 +907,29 @@ theorem specR_hvRetI {C : Ctx} (hok : CtxOK C) {H : List (BitVec 64)} {s : AStat
   have hpre : H <+: ((H1 ++ ws).set H1.length (boolW r)).set (H1.length + 1) pm :=
     prefix_set_ge (prefix_set_ge (hp1'.trans (List.prefix_append _ _)) _ (by omega) _) _ (by omega) _
   exact specR_returnI _ (cellA C H1.length) (by simp +decide [Env.get] <;> rfl)
-    (fun t ht => ⟨_, H1.length, pm, h0.trans hpre, rfl, g0, g1, wsHRep_mono hpre hrep,
+    (fun t ht => ⟨_, H1.length, pm, h0.trans hpre, rfl, g0, g1, lRep_mono hpre hrep,
       sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-theorem specR_hvInsI {C : Ctx} (hok : CtxOK C)
+theorem hv_lowB (a : BitVec 64) (n : Nat) (hn : n < 2 ^ 64) :
+    ((if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower a (BitVec.ofNat 64 n) then 1 else 0 : BitVec 64) ≠ 0 ↔
+      a.toNat < n) := by
+  simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, BitVec.lt_def, BitVec.toNat_ofNat, Nat.mod_eq_of_lt hn]
+  by_cases h : a.toNat < n <;> simp [h]
+
+/-- The table insertion: the answer recorded in the table `memo2` (at budget). -/
+theorem specR_hvInsTI {C : Ctx} (hok : CtxOK C)
     (hc : C.code.lookup fHmi = some (hmiParams.map (fun p => (p, ShapeHOL.one)), hmiBody C, .one))
     {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem}
     {D : List MlS} (h : EIdx) (d : Nat) (hd : d < 2 ^ 63) (r : Bool) (pm : BitVec 64)
     (memo : Std.HashMap (EIdx × Nat) Bool) (hD : hvN ∈ D ∧ hvO ∈ D) (hH : Γ.get hvH = some (Enc.idxW h))
     (hDv : Γ.get hvD = some (BitVec.ofNat 64 d)) (hR : Γ.get hvR = some (boolW r)) (hM : Γ.get hvM2 = some pm)
     (hrep : WsHRep C H pm memo) (h0 : C.H <+: H) :
-    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (hvIns C) s (pure (r, memo.insert (h, d) r)) (PostHv C) := by
+    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (hvInsT C) s (pure (r, ((1024 : Nat), memo.insert (h, d) r)))
+      (PostHv C) := by
   obtain ⟨fm, hm, he⟩ := hrep
-  unfold hvIns
-  refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure (r, memo.insert (h, d) r)) (by simp) ?_
+  unfold hvInsT
+  refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure (r, ((1024 : Nat), memo.insert (h, d) r)))
+    (by simp) ?_
   refine specR_callNIA (C := ctxH C H) hvN fHmi hmiParams [vv hvM2, vv hvH, vv hvD, vv hvR] (hmiBody C)
     [pm, Enc.idxW h, BitVec.ofNat 64 d, boolW r] (by decide) rfl hD.1 hc
     ⟨by simp [sev, hM], by simp [sev, hH], by simp [sev, hDv], by simp [sev, hR], trivial⟩
@@ -891,9 +941,61 @@ theorem specR_hvInsI {C : Ctx} (hok : CtxOK C)
       (hmi_spec C hok C.H.length _ _ r H pm fm s hm h0.length_le))
     (fun _ w s' H' ⟨hs', _, hag, hm'⟩ => ?_)
   subst hs'
-  exact specR_hvRetI hok (vv hvR) (vv hvN) r w (memo.insert (h, d) r) hD.2
+  refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
+  have hhi := hm_high hok hHN hm' (k := (Enc.idxW h, BitVec.ofNat 64 d)) (v := r) (by simp [hmUpd])
+  exact specR_hvRetI hok (vv hvR) (vv hvN) r w ((1024 : Nat), memo.insert (h, d) r) hD.2
     (fun w => by simp [Env.get, hR]) (fun w => by simp [Env.get])
-    (wsHRep_insert he h d hd r hm') (prefix_of_agree h0 (Nat.le_refl _) hag)
+    ⟨le_refl _, Or.inr ⟨rfl, by omega, wsHRep_insert he h d hd r hm'⟩⟩ (prefix_of_agree h0 (Nat.le_refl _) hag)
+
+theorem specR_hvInsI {C : Ctx} (hok : CtxOK C)
+    (hc : C.code.lookup fHmi = some (hmiParams.map (fun p => (p, ShapeHOL.one)), hmiBody C, .one))
+    {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem}
+    {D : List MlS} (h : EIdx) (d : Nat) (hd : d < 2 ^ 63) (r : Bool) (pm : BitVec 64)
+    (memo : LMemo) (hD : hvN ∈ D ∧ hvO ∈ D ∧ hvM2 ∈ D) (hH : Γ.get hvH = some (Enc.idxW h))
+    (hDv : Γ.get hvD = some (BitVec.ofNat 64 d)) (hR : Γ.get hvR = some (boolW r)) (hM : Γ.get hvM2 = some pm)
+    (hrep : LRep C H pm memo) (h0 : C.H <+: H) :
+    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (hvIns C) s (pure (r, lmIns memo (h, d) r)) (PostHv C) := by
+  obtain ⟨n, tb⟩ := memo
+  obtain ⟨hle, ⟨hp, hemp⟩ | ⟨h1024, hhi, hws⟩⟩ := hrep
+  · dsimp only at hle hp hemp
+    subst hp
+    have hn64 : n < 2 ^ 64 := by omega
+    unfold hvIns
+    refine specR_ifI _ (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 n) (BitVec.ofNat 64 1024) then 1 else 0) (by simp [sev, hM]) (fun hw => ?_) (fun hw => ?_)
+    · have hlt : n < 1024 := by
+        have := (hv_lowB (BitVec.ofNat 64 n) 1024 (by decide)).mp hw
+        simp only [BitVec.toNat_ofNat] at this; omega
+      have e : lmIns (n, tb) (h, d) r = (n + 1, tb) := by simp [lmIns, looseMemoBudget_eq, hlt]
+      rw [e]
+      refine specR_assignI hvN _ (BitVec.ofNat 64 (n + 1)) hD.1
+        (by simp [sev, Env.get, hM]; exact word_add1_eq n) ?_
+      exact specR_hvRetI hok (vv hvR) (vv hvN) r _ (n + 1, tb) hD.2.1
+        (fun w => by simp [Env.get, hR]) (fun w => by simp [Env.get])
+        ⟨by dsimp only; omega, Or.inl ⟨rfl, hemp⟩⟩ h0
+    · have hge : ¬ n < 1024 := fun hlt =>
+        (hv_lowB (BitVec.ofNat 64 n) 1024 (by decide)).mpr (by simp only [BitVec.toNat_ofNat]; omega) hw
+      have hn : n = 1024 := by omega
+      subst hn
+      have e : lmIns ((1024 : Nat), tb) (h, d) r = ((1024 : Nat), tb.insert (h, d) r) := by
+        simp [lmIns, looseMemoBudget_eq]
+      rw [e]
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, hM, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun _ => ?_) (fun h => absurd h (by decide))
+      refine specR_assignI hvM2 (.const 0) 0 hD.2.2 (by simp [sev]) ?_
+      exact specR_hvInsTI hok hc h d hd r 0 tb ⟨hD.1, hD.2.1⟩ (by simp [Env.get, hH]) (by simp [Env.get, hDv])
+        (by simp [Env.get, hR]) (by simp [Env.get])
+        ⟨fun _ => none, hm_empty _ C H, fun h' d' hd' => by rw [hemp h' d' hd']⟩ h0
+  · dsimp only at hle h1024 hhi hws
+    subst h1024
+    have e : lmIns ((1024 : Nat), tb) (h, d) r = ((1024 : Nat), tb.insert (h, d) r) := by
+      simp [lmIns, looseMemoBudget_eq]
+    rw [e]
+    unfold hvIns
+    refine specR_ifI _ (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower pm (BitVec.ofNat 64 1024) then 1 else 0) (by simp [sev, hM]) (fun hw => ?_) (fun _ => ?_)
+    · exact absurd ((hv_lowB pm 1024 (by decide)).mp hw) (by omega)
+    refine specR_ifI _ (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower pm (BitVec.ofNat 64 65536) then 1 else 0) (by simp [sev, hM]) (fun hw => ?_) (fun _ => ?_)
+    · exact absurd ((hv_lowB pm 65536 (by decide)).mp hw) (by omega)
+    exact specR_hvInsTI hok hc h d hd r pm tb ⟨hD.1, hD.2.1⟩ hH hDv hR hM hws h0
 
 theorem hv_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ hvLocals → (ctxEnv C ++ hvParams.zip vals).get x = none :=
@@ -901,20 +1003,20 @@ theorem hv_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- The walk's spec at fuel `n` (window `w` fixed), for every argument. -/
 def HvRec (C : Ctx) (msg : String) (w n : Nat) : Prop :=
-  ∀ (d : Nat) (h : EIdx) (memo : Std.HashMap (EIdx × Nat) Bool) (H : List (BitVec 64)) (s : AState) (pm : BitVec 64),
-    C.H <+: H → d + n < 2 ^ 63 → WsHRep C H pm memo →
+  ∀ (d : Nat) (h : EIdx) (memo : LMemo) (H : List (BitVec 64)) (s : AState) (pm : BitVec 64),
+    C.H <+: H → d + n < 2 ^ 63 → LRep C H pm memo →
     SpecR (σ := σ) (Pre (ctxH C H) s (hvParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 w, BitVec.ofNat 64 d,
       Enc.idxW h, pm])) (hvBody C) s (hlGo msg memo w d n h) (PostHv C)
 
 theorem specR_hvCallI {α : Type} {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {msg : String} {w n : Nat} (ih : HvRec (σ := σ) C msg w n)
     {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
-    {k : Bool × Std.HashMap (EIdx × Nat) Bool → AM α} {R : α → BitVec 64 → AState → PState σ → Prop}
-    (x : MlS) (eD eH eM : ExpHOL 64) (d : Nat) (h : EIdx) (pm : BitVec 64) (memo : Std.HashMap (EIdx × Nat) Bool)
+    {k : Bool × LMemo → AM α} {R : α → BitVec 64 → AState → PState σ → Prop}
+    (x : MlS) (eD eH eM : ExpHOL 64) (d : Nat) (h : EIdx) (pm : BitVec 64) (memo : LMemo)
     (hx : x ∈ D ∧ hvR ∈ D ∧ hvM2 ∈ D) (hxn : x ≠ hvR ∧ hvM2 ≠ x) (hp : C.H <+: H) (hd : d + n < 2 ^ 63)
-    (hrep : WsHRep C H pm memo)
+    (hrep : LRep C H pm memo)
     (hF : Γ.get hvF = some (BitVec.ofNat 64 (n + 1))) (hW : Γ.get hvW = some (BitVec.ofNat 64 w))
     (heD : sev Γ eD = some (BitVec.ofNat 64 d)) (heH : sev Γ eH = some (Enc.idxW h)) (heM : sev Γ eM = some pm)
-    (hk : ∀ (rm : Bool × Std.HashMap (EIdx × Nat) Bool) H' pm' wv s', C.H <+: H' → WsHRep C H' pm' rm.2 →
+    (hk : ∀ (rm : Bool × LMemo) H' pm' wv s', C.H <+: H' → LRep C H' pm' rm.2 →
       SpecR (Inv (ctxH C H') s' ((hvM2, pm') :: (hvR, boolW rm.1) :: (x, wv) :: Γ) [] D) rest s' (k rm) R) :
     SpecR (Inv (ctxH C H) s Γ M D) (hvCall x eD eH eM rest) s (hlGo msg memo w d n h >>= k) R := by
   unfold hvCall
@@ -923,7 +1025,7 @@ theorem specR_hvCallI {α : Type} {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {ms
     ⟨by simp [sev, hF]; exact Ex.ofNat_succ_sub_one _, by simp [hW], heD, heH, heM, trivial⟩
     (PostHv C)
     (fun rm wv s' H' => C.H <+: H' ∧ ∃ o pm', wv = cellA C o ∧ H'[o]? = some (boolW rm.1) ∧ H'[o + 1]? = some pm' ∧
-      WsHRep C H' pm' rm.2)
+      LRep C H' pm' rm.2)
     (fun rm wv s' st ⟨H', o, pm', hp', hw, h0, h1', hrep', hsr⟩ =>
       ⟨H', ⟨hp', o, pm', hw, h0, h1', hrep'⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hvParams _ rfl hlk) (ih d h memo H s pm hp hd hrep))
@@ -964,9 +1066,9 @@ theorem lbb_split {β : Type} (fuel d : Nat) (h : EIdx) (K : Bool → AM β) :
 theorem specR_hvArm2I {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {msg : String} {w n : Nat} (ih : HvRec (σ := σ) C msg w n)
     {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (eD2 : ExpHOL 64) (h : EIdx) (d d2 : Nat)
     (hd : d + (n + 1) < 2 ^ 63) (hd2 : d2 ≤ d + 1)
-    (c1 c2 : EIdx) (pm : BitVec 64) (memo : Std.HashMap (EIdx × Nat) Bool)
+    (c1 c2 : EIdx) (pm : BitVec 64) (memo : LMemo)
     (hD : hvK1 ∈ D ∧ hvK2 ∈ D ∧ hvR ∈ D ∧ hvM2 ∈ D ∧ hvN ∈ D ∧ hvO ∈ D) (hp : C.H <+: H)
-    (hrep : WsHRep C H pm memo) (hF : Γ.get hvF = some (BitVec.ofNat 64 (n + 1)))
+    (hrep : LRep C H pm memo) (hF : Γ.get hvF = some (BitVec.ofNat 64 (n + 1)))
     (hW : Γ.get hvW = some (BitVec.ofNat 64 w))
     (hDv : Γ.get hvD = some (BitVec.ofNat 64 d)) (hH : Γ.get hvH = some (Enc.idxW h)) (hM : Γ.get hvM = some pm)
     (hC1 : Γ.get hvC1 = some (Enc.idxW c1)) (hC2 : Γ.get hvC2 = some (Enc.idxW c2))
@@ -989,19 +1091,19 @@ theorem specR_hvArm2I {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {msg : String} 
       (hE2 _ (by simp [Env.get, hDv])) (by simp [Env.get, hC2]) (by simp [Env.get]) (fun rm H2 pm2 w2 s2 hp2 hrep2 => ?_)
     obtain ⟨r2, m2⟩ := rm
     simp only [hasLooseBVarBIns]
-    exact specR_hvInsI hok hc.hmi h d (by omega) r2 pm2 m2 ⟨hD.2.2.2.2.1, hD.2.2.2.2.2⟩ (by simp [Env.get, hH])
+    exact specR_hvInsI hok hc.hmi h d (by omega) r2 pm2 m2 ⟨hD.2.2.2.2.1, hD.2.2.2.2.2, hD.2.2.2.1⟩ (by simp [Env.get, hH])
       (by simp [Env.get, hDv]) (by simp [Env.get]) (by simp [Env.get]) hrep2 hp2
   · refine specR_ifI _ 1 (by simp [Env.get, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     dsimp only
     simp only [pure_bind, hasLooseBVarBIns]
-    exact specR_hvInsI hok hc.hmi h d (by omega) true pm1 m1 ⟨hD.2.2.2.2.1, hD.2.2.2.2.2⟩ (by simp [Env.get, hH])
+    exact specR_hvInsI hok hc.hmi h d (by omega) true pm1 m1 ⟨hD.2.2.2.2.1, hD.2.2.2.2.2, hD.2.2.2.1⟩ (by simp [Env.get, hH])
       (by simp [Env.get, hDv]) (by simp [Env.get]) (by simp [Env.get]) hrep1 hp1
 
 theorem specR_hvArm3I {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {msg : String} {w n : Nat} (ih : HvRec (σ := σ) C msg w n)
     {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (h : EIdx) (d : Nat)
-    (hd : d + (n + 1) < 2 ^ 63) (c1 c2 c3 : EIdx) (pm : BitVec 64) (memo : Std.HashMap (EIdx × Nat) Bool)
+    (hd : d + (n + 1) < 2 ^ 63) (c1 c2 c3 : EIdx) (pm : BitVec 64) (memo : LMemo)
     (hD : hvK1 ∈ D ∧ hvK2 ∈ D ∧ hvK3 ∈ D ∧ hvR ∈ D ∧ hvM2 ∈ D ∧ hvN ∈ D ∧ hvO ∈ D) (hp : C.H <+: H)
-    (hrep : WsHRep C H pm memo) (hF : Γ.get hvF = some (BitVec.ofNat 64 (n + 1)))
+    (hrep : LRep C H pm memo) (hF : Γ.get hvF = some (BitVec.ofNat 64 (n + 1)))
     (hW : Γ.get hvW = some (BitVec.ofNat 64 w))
     (hDv : Γ.get hvD = some (BitVec.ofNat 64 d)) (hH : Γ.get hvH = some (Enc.idxW h)) (hM : Γ.get hvM = some pm)
     (hC1 : Γ.get hvC1 = some (Enc.idxW c1)) (hC2 : Γ.get hvC2 = some (Enc.idxW c2))
@@ -1023,7 +1125,7 @@ theorem specR_hvArm3I {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {msg : String} 
   · refine specR_ifI _ 1 (by simp [Env.get, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     dsimp only
     simp only [pure_bind, hasLooseBVarBIns]
-    exact specR_hvInsI hok hc.hmi h d (by omega) true pm1 m1 ⟨hD.2.2.2.2.2.1, hD.2.2.2.2.2.2⟩ (by simp [Env.get, hH])
+    exact specR_hvInsI hok hc.hmi h d (by omega) true pm1 m1 ⟨hD.2.2.2.2.2.1, hD.2.2.2.2.2.2, hD.2.2.2.2.1⟩ (by simp [Env.get, hH])
       (by simp [Env.get, hDv]) (by simp [Env.get]) (by simp [Env.get]) hrep1 hp1
   refine specR_ifI _ 0 (by simp [Env.get, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
   dsimp only
@@ -1036,7 +1138,7 @@ theorem specR_hvArm3I {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {msg : String} 
   · refine specR_ifI _ 1 (by simp [Env.get, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     dsimp only
     simp only [pure_bind, hasLooseBVarBIns]
-    exact specR_hvInsI hok hc.hmi h d (by omega) true pm2 m2 ⟨hD.2.2.2.2.2.1, hD.2.2.2.2.2.2⟩ (by simp [Env.get, hH])
+    exact specR_hvInsI hok hc.hmi h d (by omega) true pm2 m2 ⟨hD.2.2.2.2.2.1, hD.2.2.2.2.2.2, hD.2.2.2.2.1⟩ (by simp [Env.get, hH])
       (by simp [Env.get, hDv]) (by simp [Env.get]) (by simp [Env.get]) hrep2 hp2
   refine specR_ifI _ 0 (by simp [Env.get, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
   dsimp only
@@ -1047,42 +1149,73 @@ theorem specR_hvArm3I {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {msg : String} 
     (fun rm H3 pm3 w3 s3 hp3 hrep3 => ?_)
   obtain ⟨r3, m3⟩ := rm
   simp only [hasLooseBVarBIns]
-  exact specR_hvInsI hok hc.hmi h d (by omega) r3 pm3 m3 ⟨hD.2.2.2.2.2.1, hD.2.2.2.2.2.2⟩ (by simp [Env.get, hH])
+  exact specR_hvInsI hok hc.hmi h d (by omega) r3 pm3 m3 ⟨hD.2.2.2.2.2.1, hD.2.2.2.2.2.2, hD.2.2.2.2.1⟩ (by simp [Env.get, hH])
     (by simp [Env.get, hDv]) (by simp [Env.get]) (by simp [Env.get]) hrep3 hp3
 
-/-- The memo probe: a hit answers, a miss runs the arm. -/
+theorem hv_seqIteI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {c1 c2 k : ProgHOL 64}
+    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (e : ExpHOL 64) (w : BitVec 64) (he : sev Γ e = some w)
+    (h1 : w ≠ 0 → SpecR (Inv C s Γ M D) (.seq c1 k) s m R) (h2 : w = 0 → SpecR (Inv C s Γ M D) (.seq c2 k) s m R) :
+    SpecR (Inv C s Γ M D) (.seq (.ite e c1 c2) k) s m R := fun t ht => by
+  rw [seq_ite_distrib t _ _ _ _ _ (inv_ev ht he)]; exact specR_ifI e w he h1 h2 t ht
+
+/-- The memo probe: a hit answers, a miss runs the arm; a memo word below `2^16` has no table (no probe). -/
 theorem specR_hvMemoI {C : Ctx} (hok : CtxOK C) (hc : HvCodes C) {H : List (BitVec 64)} {s : AState} {Γ : Env}
-    {M : Mem} {D : List MlS} {arm : ProgHOL 64} {k : AM (Bool × Std.HashMap (EIdx × Nat) Bool)} (h : EIdx) (d : Nat)
-    (hd : d < 2 ^ 63) (pm : BitVec 64) (memo : Std.HashMap (EIdx × Nat) Bool) (hD : hvL ∈ D ∧ hvO ∈ D)
+    {M : Mem} {D : List MlS} {arm : ProgHOL 64} {k : AM (Bool × LMemo)} (h : EIdx) (d : Nat)
+    (hd : d < 2 ^ 63) (pm : BitVec 64) (memo : LMemo) (hD : hvL ∈ D ∧ hvO ∈ D)
     (hH : Γ.get hvH = some (Enc.idxW h)) (hDv : Γ.get hvD = some (BitVec.ofNat 64 d)) (hM : Γ.get hvM = some pm)
-    (hrep : WsHRep C H pm memo) (h0 : C.H <+: H)
+    (hrep : LRep C H pm memo) (h0 : C.H <+: H)
     (hArm : SpecR (σ := σ) (Inv (ctxH C H) s ((hvL, 0) :: Γ) [] D) arm s k (PostHv C)) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (hvMemo C arm) s
-      (match memo[(h, d)]? with | some r => pure (r, memo) | none => k) (PostHv C) := by
-  obtain ⟨xs, hm, he⟩ := id hrep
+      (match lmFind memo (h, d) with | some r => pure (r, memo) | none => k) (PostHv C) := by
+  obtain ⟨n, tb⟩ := memo
   unfold hvMemo
-  refine specR_callPure (C := ctxH C H) hvL fHml hmlParams [vv hvM, vv hvH, vv hvD] hmlBody
-    [pm, Enc.idxW h, BitVec.ofNat 64 d] (xs (Enc.idxW h, BitVec.ofNat 64 d)) (by decide) rfl hD.1 hc.hml
-    ⟨by simp [hM], by simp [hH], by simp [hDv], trivial⟩
-    (PostWV (ctxH C H) s) (fun o w s' H' => w = optWG boolW o ∧ H' = H)
-    (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
-    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk)
-      (hml_specM C hok hc.ml hc.hml C.H.length (Enc.idxW h) (BitVec.ofNat 64 d) H pm xs s hm))
-    (fun w H' _ ⟨hw, hH'⟩ => ?_)
-  subst hw; subst H'
-  rw [he h d hd]
-  cases hlk : xs (Enc.idxW h, BitVec.ofNat 64 d) with
-  | some r =>
-    have hne1 : boolW r + 1 ≠ 0 := by cases r <;> decide
-    refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne1) (fun _ => ?_)
-      (fun h => absurd h (by decide))
-    exact specR_hvRetI hok _ (vv hvM) r pm memo hD.2
-      (fun w => by simp [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _)
-      (fun w => by simp [Env.get, hM]) hrep h0
-  | none =>
-    refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
-      (fun _ => ?_)
-    exact hArm
+  refine hv_seqIteI _ (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower pm (BitVec.ofNat 64 65536) then 1 else 0)
+    (by simp [sev, hM]) (fun hw => ?_) (fun hw => ?_)
+  · have hlt := (hv_lowB pm 65536 (by decide)).mp hw
+    obtain ⟨hle, ⟨hp, hemp⟩ | ⟨_, hhi, _⟩⟩ := hrep
+    swap
+    · exact absurd hhi (by omega)
+    dsimp only at hle hp hemp
+    have hfind : lmFind (n, tb) (h, d) = none := by
+      unfold lmFind; split
+      · rfl
+      · exact hemp h d hd
+    rw [hfind]
+    refine specR_assignI hvL (.const 0) 0 hD.1 (by simp [sev]) ?_
+    exact specR_ifI _ 0 (by simp [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+      (fun _ => fun t ht => hArm t ⟨ht.sr, ht.env, fun _ _ h => absurd h List.not_mem_nil, ht.decl⟩)
+  · have hge : ¬ pm.toNat < 65536 := fun hlt => (hv_lowB pm 65536 (by decide)).mpr hlt hw
+    obtain ⟨hle, ⟨hp, hemp⟩ | ⟨h1024, hhi, hws⟩⟩ := hrep
+    · dsimp only at hle hp
+      subst hp
+      exact absurd (by rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt (by omega)]; omega) hge
+    dsimp only at hle h1024 hhi hws
+    subst h1024
+    have hfind : lmFind ((1024 : Nat), tb) (h, d) = tb[(h, d)]? := by simp [lmFind, looseMemoBudget_eq]
+    rw [hfind]
+    obtain ⟨xs, hm, he⟩ := id hws
+    refine specR_callPure (C := ctxH C H) hvL fHml hmlParams [vv hvM, vv hvH, vv hvD] hmlBody
+      [pm, Enc.idxW h, BitVec.ofNat 64 d] (xs (Enc.idxW h, BitVec.ofNat 64 d)) (by decide) rfl hD.1 hc.hml
+      ⟨by simp [hM], by simp [hH], by simp [hDv], trivial⟩
+      (PostWV (ctxH C H) s) (fun o w s' H' => w = optWG boolW o ∧ H' = H)
+      (fun o w s' st ⟨h1, h2, h3⟩ => ⟨H, List.prefix_refl _, ⟨h2, rfl⟩, by subst h1; exact h3⟩)
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hmlParams _ rfl hlk)
+        (hml_specM C hok hc.ml hc.hml C.H.length (Enc.idxW h) (BitVec.ofNat 64 d) H pm xs s hm))
+      (fun w H' _ ⟨hw, hH'⟩ => ?_)
+    subst hw; subst H'
+    rw [he h d hd]
+    cases hlk : xs (Enc.idxW h, BitVec.ofNat 64 d) with
+    | some r =>
+      have hne1 : boolW r + 1 ≠ 0 := by cases r <;> decide
+      refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne1) (fun _ => ?_)
+        (fun h => absurd h (by decide))
+      exact specR_hvRetI hok _ (vv hvM) r pm ((1024 : Nat), tb) hD.2
+        (fun w => by simp [sev, Env.get, optWG]; exact BitVec.add_sub_cancel _ _)
+        (fun w => by simp [Env.get, hM]) ⟨le_refl _, Or.inr ⟨rfl, hhi, hws⟩⟩ h0
+    | none =>
+      refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+        (fun _ => ?_)
+      exact hArm
 
 theorem hv_bv_eval (i d w : Nat) (hi : i < 2 ^ 64) (hd : d < 2 ^ 64) (hw : w < 2 ^ 64) :
     ((if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .notLower (BitVec.ofNat 64 i) (BitVec.ofNat 64 d) then 1 else 0) &&&
@@ -1339,14 +1472,14 @@ theorem hv_spec (C : Ctx) (hok : CtxOK C) (hc : HvCodes C) (msg : String) (w : N
         (fun rm H1 pm1 w1 s2 hp1 hrep1 => ?_)
       obtain ⟨r1, m1⟩ := rm
       simp only [hasLooseBVarBIns]
-      exact specR_hvInsI hok hc.hmi h d (by omega) r1 pm1 m1 ⟨by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp [Env.get])
+      exact specR_hvInsI hok hc.hmi h d (by omega) r1 pm1 m1 ⟨by decide, by decide, by decide⟩ (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp +decide [Env.get, hvParams, ctxEnv]) (by simp [Env.get])
         (by simp [Env.get]) hrep1 hp1
 
 end
 
 /-! ## The wrappers: `hasLooseBVarIn`, and `hasLooseBVarBFast` as its window-`1` case -/
 
-theorem hlIn_eq : ∀ fuel (memo : Std.HashMap (EIdx × Nat) Bool) (w d : Nat) (h : EIdx),
+theorem hlIn_eq : ∀ fuel (memo : LMemo) (w d : Nat) (h : EIdx),
     hasLooseBVarInGo memo w d fuel h = hlGo "fuel exhausted: hasLooseBVarIn" memo w d fuel h := by
   intro fuel
   induction fuel with
@@ -1357,7 +1490,7 @@ theorem hlIn_eq : ∀ fuel (memo : Std.HashMap (EIdx × Nat) Bool) (w d : Nat) (
     simp only [ih]
     rfl
 
-theorem hlB_eq : ∀ fuel (memo : Std.HashMap (EIdx × Nat) Bool) (i : Nat) (h : EIdx),
+theorem hlB_eq : ∀ fuel (memo : LMemo) (i : Nat) (h : EIdx),
     hasLooseBVarBGo memo i fuel h = hlGo "fuel exhausted: hasLooseBVarB" memo 1 i fuel h := by
   intro fuel
   induction fuel with
@@ -1407,7 +1540,7 @@ theorem hi_none (C : Ctx) (vals : List (BitVec 64)) :
 theorem hi_specG (C : Ctx) (hok : CtxOK C) (hc : HvCodes C) (msg : String) (s : AState) (d w : Nat) (e : EIdx)
     (hd : d + coreWalkFuel < 2 ^ 63) (hw : w < 2 ^ 64) :
     SpecR (σ := σ) (Pre C s (hiParams.zip [BitVec.ofNat 64 d, BitVec.ofNat 64 w, Enc.idxW e])) hiBody s
-      (if w == 0 then pure false else do pure (← hlGo msg ∅ w d coreWalkFuel e).1) (PostB C) := by
+      (if w == 0 then pure false else do pure (← hlGo msg lmEmpty w d coreWalkFuel e).1) (PostB C) := by
   refine specR_prologue (postB_locals C) (hi_none C _) ?_
   by_cases w0 : w = 0
   · subst w0
@@ -1429,8 +1562,8 @@ theorem hi_specG (C : Ctx) (hok : CtxOK C) (hc : HvCodes C) (msg : String) (s : 
     (fun rm wv s' H' => ∃ o, wv = cellA C o ∧ H'[o]? = some (boolW rm.1))
     (fun rm wv s' st ⟨H', o, pm', hp', hwv, h0, _, _, hsr⟩ => ⟨H', hp', ⟨o, hwv, h0⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu hvParams _ rfl hlk)
-      (hv_spec C hok hc msg w hw coreWalkFuel CV.coreWalkFuel_lt d e ∅ C.H s 0 (List.prefix_refl _) hd
-        (wsHRep_empty C C.H)))
+      (hv_spec C hok hc msg w hw coreWalkFuel CV.coreWalkFuel_lt d e lmEmpty C.H s 0 (List.prefix_refl _) hd
+        (lRep_empty C C.H)))
     (fun rm wv s1 H1 hp1 ⟨o, hwv, h0⟩ => ?_)
   subst hwv
   refine UD.specR_heapLoadI' (C := ctxH C H1) hiR (vv hiK) o (boolW rm.1) h0 (by decide) (by simp; rfl) ?_
