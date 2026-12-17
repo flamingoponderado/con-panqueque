@@ -24,7 +24,7 @@ variable {σ : Type}
 /-! ## Programs -/
 
 def icOffE (eh ed : ExpHOL 64) : ExpHOL 64 :=
-  .shift .lsl (.shift .lsr (.op .xor [.panop .mul [eh, .const icM1], .panop .mul [ed, .const icM2]]) (.const 44))
+  .shift .lsl (.shift .lsr (.op .xor [.panop .mul [eh, .const icM1], .panop .mul [ed, .const icM2]]) (.const 48))
     (.const 4)
 
 def icA (x : MlS) (base : BitVec 64) : ExpHOL 64 := .op .add [.const base, vv x]
@@ -61,7 +61,7 @@ theorem sev_icOffE (Γ : Env) (eh ed : ExpHOL 64) (h : EIdx) (d : Nat)
   have e2 := off_eq _ (icSlot_lt (h, d))
   simp only [icOffE, sev, heh, hed, Option.bind_eq_bind, Option.bind_some, Option.pure_def, Option.map_some]
   have h4 : (4 : BitVec 64).toNat = 4 := rfl
-  have h44 : (44 : BitVec 64).toNat = 44 := rfl
+  have h44 : (48 : BitVec 64).toNat = 48 := rfl
   rw [h4, h44, if_pos (by decide), if_pos (by decide), Option.map_some, e1, e2]
 
 theorem ev_vv (t : PState σ) (x : MlS) (w : BitVec 64) (h : t.locals.lookup x = some (.val (.word w))) :

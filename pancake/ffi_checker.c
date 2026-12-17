@@ -121,8 +121,10 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
    the scratch tier's app, lam and forallE tables (kinds 13, 14, 15) -- plus the persistent app table's band.
    (The value heap too was slower: more sys time, no user-time gain.)  Huge pages change no value the program
    reads (fresh pages still read zero).  The instL memo (region 1) is advised at once, even for small inputs:
-   it is direct-mapped over 2^20 cells, so its hashed inserts touch a fresh 4 KiB page nearly every time, and
-   one large declaration can fault in all of it (shift-cascade: 11.7k faults, 25 -> 15 ms with the advice). */
+   it is direct-mapped (2^16 cells now; 2^20 when this was measured), so its hashed inserts touch a fresh 4 KiB
+   page nearly every time, and one large declaration can fault in all of it (shift-cascade at 2^20 cells: 11.7k
+   faults, 25 -> 15 ms with the advice).  At 2^16 cells the two 1 MiB arrays fit in one huge page each, where
+   2^20 cells faulted in 16 huge pages each per run (about 4 ms of kernel time on a 20 ms run). */
 #define REL_A0 ((1UL << 24) + 76 * REL_TW + 8 * (1UL << 30))
 static const unsigned long thp_memo[] = { 1, 17, 18 }, thp_scr[] = { 13, 14, 15 };
 static int thp_on;

@@ -8,9 +8,9 @@ open ConRon.Arena
 # The `instantiateList` memo as a direct-mapped cache
 
 The twin's `instLC` is a direct-mapped cache (`ConRon.Arena.instLCacheIns`): a key `k` lives only in
-cell `icSlot k`, one of `2^20`.  In memo region `instL`'s band (geometry `g`), cell `j` is four words:
+cell `icSlot k`, one of `2^16`.  In memo region `instL`'s band (geometry `g`), cell `j` is four words:
 the key's handle word and offset at `R + 16j`, `R + 16j + 8`, the answer's handle word and a tag at
-`D + 16j`, `D + 16j + 8`.  The generation word `G` sits at `D + 16·2^20`.  A cell is live when its tag
+`D + 16j`, `D + 16j + 8`.  The generation word `G` sits at `D + 16·2^16`.  A cell is live when its tag
 is `G + 1`; every tag is at most `G + 1`, so bumping `G` empties the cache in one store.
 
 `ICacheAt t g m`: every live cell holds an entry of `m` at its own slot, and every entry of `m` is held
@@ -22,7 +22,7 @@ namespace ConPanqueque.T
 variable {σ : Type}
 
 /-- The number of cells. -/
-def icN : Nat := 2 ^ 20
+def icN : Nat := 2 ^ 16
 
 /-- The slot multipliers (`pancake/checker_pool.pnk`, `ConRon.Arena.instLSlot`). -/
 def icM1 : BitVec 64 := 11400714819323198485
@@ -68,7 +68,7 @@ theorem icSlot_lt (k : EIdx × Nat) : icSlot k < icN := by
 
 /-- The slot word the Pancake code computes is the twin's slot. -/
 theorem slotW_eq (h : EIdx) (d : Nat) :
-    ((Enc.idxW h * icM1) ^^^ (BitVec.ofNat 64 d * icM2)) >>> (44 : Nat) = BitVec.ofNat 64 (icSlot (h, d)) := by
+    ((Enc.idxW h * icM1) ^^^ (BitVec.ofNat 64 d * icM2)) >>> (48 : Nat) = BitVec.ofNat 64 (icSlot (h, d)) := by
   have e : ∀ x : UInt64, BitVec.ofNat 64 x.toNat = x.toBitVec := fun x => by simp
   unfold icSlot
   rw [e]
