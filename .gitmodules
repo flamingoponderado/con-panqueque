@@ -8,4 +8,4 @@
 [submodule "deps/con-ron"]
 	path = deps/con-ron
 	url = https://github.com/pirapira/con-ron.git
-	branch = instl-cache
+	branch = env-subst
