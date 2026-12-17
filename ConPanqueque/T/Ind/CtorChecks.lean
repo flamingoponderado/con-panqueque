@@ -113,15 +113,19 @@ theorem ww_spec (C : Ctx) (hok : CtxOK C) (hc : CCCodes C) (e : EIdx) (H : List 
   refine specR_prologue (postNB_locals _) (ww_none _ _) ?_
   unfold whnfWalkFuel depth
   simp only [bind_assoc, pure_bind]
-  have hm0 : MemoRepN C.HB H 0 ∅ := ⟨[], rfl, fun k => by simp, fun p hp => by simp at hp⟩
+  have _ := hp
+  have e0 : dptBody (ctxH C H) = dptBody C := rfl
+  have hc' : DPTCodes (ctxH C H) := ⟨by rw [e0]; exact hc.dpt.self, hc.dpt.ml, hc.dpt.hml, hc.dpt.hmi⟩
+  have hsp := dpt_spec (σ := σ) (ctxH C H) (ctxOK_H hok H) hc' coreWalkFuel CV.coreWalkFuel_lt e ∅ 0 H s
+    (List.prefix_refl _) (mwnRepB_empty _ _ H)
+  rw [e0] at hsp
   refine specR_callNIH (C := ctxH C H) wwQ fDepth dptParams [.const (BitVec.ofNat 64 coreWalkFuel), vv wwE, .const 0]
     (dptBody C) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0] (by decide) rfl (by decide) hc.dpt.self
     ⟨rfl, by simp +decide [sev, Env.get, wwParams, ctxEnv], rfl, trivial⟩
     (PostDW (ctxH C H)) (fun r w _ H' => ∃ op mw', w = cellA C op ∧ H'[op]? = some (BitVec.ofNat 64 r.1) ∧
-      r.1 < 2 ^ 62 ∧ H'[op + 1]? = some mw' ∧ MemoRepN C.HB H' mw' r.2)
+      r.1 < 2 ^ 62 ∧ H'[op + 1]? = some mw' ∧ MwnRep (ctxH C H) H' mw' r.2)
     (fun r w s' st ⟨H', op, mw', hp', hw, h1, hb, h2, h3, hsr⟩ => ⟨H', hp', ⟨op, mw', hw, h1, hb, h2, by exact h3⟩, hsr⟩)
-    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dptParams _ rfl hlk)
-      (dpt_spec C hok hc.dpt coreWalkFuel CV.coreWalkFuel_lt e ∅ 0 H s hp hm0))
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dptParams _ rfl hlk) hsp)
     (fun r w s1 H1 hp1 ⟨op, mw', hw, h1, hb, _, _⟩ => ?_)
   subst hw
   refine UD.specR_heapLoadI' (C := ctxH C H1) wwD (vv wwQ) op _ h1 (by decide) (by simp [sev, Env.get_cons]; rfl) ?_
