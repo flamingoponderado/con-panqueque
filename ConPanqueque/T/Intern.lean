@@ -616,7 +616,7 @@ theorem sr_storeKB {C : Ctx} (hok : CtxOK C) {s : AState} {t : PState σ} (h : S
     h.gdir, h.gfln, h.gfll, h.gfls, h.gfle, h.gkb, h.code, h.kbuf,
     fun mk => memoAtE_frame (h.memo mk) (fun c hc => hne c (fun e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
       (fun k hk => hne _ (hok.kbMdesc (.e mk) k j hk (by omega))) rfl,
-      fun mk => memoAtN_frame (h.memoN mk) (fun c hc => hne c (fun e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
+      fun mk => memoAtNE_frame (h.memoN mk) (fun c hc => hne c (fun e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
       (fun k hk => hne _ (hok.kbMdesc (.n mk) k j hk (by omega))) rfl,
       fun mk => cacheAt_frame (h.cache mk) (fun c hc => hne c (fun e => hok.kbMemo (.c mk) j (by omega) (e ▸ hc)))
       (fun k hk => hne _ (hok.kbMdesc (.c mk) k j hk (by omega))) rfl,
@@ -704,7 +704,7 @@ theorem internApp_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx
       fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj => hok.kbMdesc (.e mk) k j hk (by omega))) hd,
-      fun mk => memoAtN_frame (ht.sr.memoN mk)
+      fun mk => memoAtNE_frame (ht.sr.memoN mk)
         (fun c hc => hm c (hok.memoOut (.n mk) c hc) (fun j hj e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.n mk) k hk) (fun j hj => hok.kbMdesc (.n mk) k j hk (by omega))) hd,
       fun mk => cacheAt_frame (ht.sr.cache mk)
@@ -965,7 +965,7 @@ theorem bin2_body_spec (C : Ctx) (hok : CtxOK C) (E : ExpHOL 64) (k : Nat) (op :
     fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj => hok.kbMdesc (.e mk) k j hk (by omega))) hd,
-      fun mk => memoAtN_frame (ht.sr.memoN mk)
+      fun mk => memoAtNE_frame (ht.sr.memoN mk)
         (fun c hc => hm c (hok.memoOut (.n mk) c hc) (fun j hj e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.n mk) k hk) (fun j hj => hok.kbMdesc (.n mk) k j hk (by omega))) hd,
       fun mk => cacheAt_frame (ht.sr.cache mk)
@@ -1096,7 +1096,7 @@ theorem let_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
       fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj => hok.kbMdesc (.e mk) k j hk (by omega))) hd,
-      fun mk => memoAtN_frame (ht.sr.memoN mk)
+      fun mk => memoAtNE_frame (ht.sr.memoN mk)
         (fun c hc => hm c (hok.memoOut (.n mk) c hc) (fun j hj e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.n mk) k hk) (fun j hj => hok.kbMdesc (.n mk) k j hk (by omega))) hd,
       fun mk => cacheAt_frame (ht.sr.cache mk)
@@ -1201,7 +1201,7 @@ theorem bvar_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
       fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj => hok.kbMdesc (.e mk) k j hk (by omega))) hd,
-      fun mk => memoAtN_frame (ht.sr.memoN mk)
+      fun mk => memoAtNE_frame (ht.sr.memoN mk)
         (fun c hc => hm c (hok.memoOut (.n mk) c hc) (fun j hj e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.n mk) k hk) (fun j hj => hok.kbMdesc (.n mk) k j hk (by omega))) hd,
       fun mk => cacheAt_frame (ht.sr.cache mk)
@@ -1349,7 +1349,7 @@ theorem proj_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
       fun mk => memoAtE_frame (ht.sr.memo mk)
         (fun c hc => hm c (hok.memoOut (.e mk) c hc) (fun j hj e => hok.kbMemo (.e mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj => hok.kbMdesc (.e mk) k j hk (by omega))) hd,
-      fun mk => memoAtN_frame (ht.sr.memoN mk)
+      fun mk => memoAtNE_frame (ht.sr.memoN mk)
         (fun c hc => hm c (hok.memoOut (.n mk) c hc) (fun j hj e => hok.kbMemo (.n mk) j (by omega) (e ▸ hc)))
         (fun k hk => hm _ (hok.mdescOut (.n mk) k hk) (fun j hj => hok.kbMdesc (.n mk) k j hk (by omega))) hd,
       fun mk => cacheAt_frame (ht.sr.cache mk)

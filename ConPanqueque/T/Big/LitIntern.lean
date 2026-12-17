@@ -326,7 +326,7 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       by rw [hc]; exact ht.sr.code, fun j hj => by rw [hd]; exact ht.sr.kbuf j hj,
       fun mk => memoAtE_frame (ht.sr.memo mk) (fun c hc => hm c (hok.memoOut (.e mk) c hc))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk)) hd,
-      fun mk => memoAtN_frame (ht.sr.memoN mk) (fun c hc => hm c (hok.memoOut (.n mk) c hc))
+      fun mk => memoAtNE_frame (ht.sr.memoN mk) (fun c hc => hm c (hok.memoOut (.n mk) c hc))
         (fun k hk => hm _ (hok.mdescOut (.n mk) k hk)) hd,
       fun mk => cacheAt_frame (ht.sr.cache mk) (fun c hc => hm c (hok.memoOut (.c mk) c hc))
         (fun k hk => hm _ (hok.mdescOut (.c mk) k hk)) hd,

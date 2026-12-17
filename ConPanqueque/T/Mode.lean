@@ -211,7 +211,7 @@ theorem specR_modeSetI {β : Type} {C : Ctx} (hok : CtxOK C) (k : ModeKE) (setOp
     fun j hj => by rw [hd']; exact hsr.kbuf j hj,
     fun mk => memoAtE_frame (hsr.memo mk) (fun c hc => hfr c (hok.memoDis (.e mk) _ c (by simp) hc))
       (fun kk hkk => hfr _ (hok.mdescMemo _ (.e mk) kk hkk)) hd',
-    fun nk => memoAtN_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) _ c (by simp) hc))
+    fun nk => memoAtNE_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) _ c (by simp) hc))
       (fun kk hkk => hfr _ (hok.mdescMemo _ (.n nk) kk hkk)) hd',
     fun ck => by
       show CacheAt _ C (k.upd s.caches _) ck

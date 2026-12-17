@@ -1,6 +1,7 @@
 import ConPanqueque.T.Core.Wscoped
 import ConPanqueque.T.Core.PTrie
 import ConPanqueque.T.Ex.BvarBound
+import ConPanqueque.T.OCacheOps
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -29,21 +30,29 @@ def ptDepth : Nat := 10
 def odCallP (x arg : MlS) : ProgHOL 64 :=
   .call (some (some (.local, x), none)) fOd [.op .sub [vv pFu, .const 1], vv arg]
 
+/-- The cache probe: a hit (`x = value + 1`) answers, a miss runs `miss`. -/
+def odProbedP (g : VGeo) (miss : ProgHOL 64) : ProgHOL 64 :=
+  ocGetP g lX (vv pH) (.ite (vv lX) (.return (.op .sub [vv lX, .const 1])) miss)
+
+/-- Record `w` under `h` in the cache and return it. -/
+def odSetRetP (g : VGeo) : ProgHOL 64 :=
+  ocSetP g lX (vv pH) (vv lW) (.return (vv lW))
+
 /-- `w := min (y + 1) 129`; record it under `h` and return it. -/
-def odInsP (G : BitVec 64) : ProgHOL 64 :=
+def odInsP (G : VGeo) : ProgHOL 64 :=
   .seq (.assign .local lW (.op .add [vv lY, .const 1]))
-    (.ite (.cmp .lower (.const 129) (vv lW)) (.seq (.assign .local lW (.const 129)) (setRetB G)) (setRetB G))
+    (.ite (.cmp .lower (.const 129) (vv lW)) (.seq (.assign .local lW (.const 129)) (odSetRetP G)) (odSetRetP G))
 
 /-- `y := max y z`, then the insert. -/
-def odMaxP (G : BitVec 64) : ProgHOL 64 :=
+def odMaxP (G : VGeo) : ProgHOL 64 :=
   .seq (.assign .local lW (vv lY)) (maxW lZ (.seq (.assign .local lY (vv lW)) (odInsP G)))
 
 /-- Two children at `a1`, `a2`: the second is skipped once the first is past `128`. -/
-def odArm2P (G : BitVec 64) : ProgHOL 64 :=
+def odArm2P (G : VGeo) : ProgHOL 64 :=
   .seq (odCallP lY lA1)
     (.ite (.cmp .lower (.const 128) (vv lY)) (odInsP G) (.seq (odCallP lZ lA2) (odMaxP G)))
 
-def odArm3P (G : BitVec 64) : ProgHOL 64 :=
+def odArm3P (G : VGeo) : ProgHOL 64 :=
   .seq (odCallP lY lA1)
     (.ite (.cmp .lower (.const 128) (vv lY)) (odInsP G)
       (.seq (odCallP lZ lA2) (.seq (.assign .local lW (vv lY)) (maxW lZ (.seq (.assign .local lY (vv lW))
@@ -53,12 +62,12 @@ def odLoad2 (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
     (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8]))) rest)
 
-def odCoreP (G : BitVec 64) : ProgHOL 64 :=
+def odCoreP (G : VGeo) : ProgHOL 64 :=
   .ite (.cmp .equal (vv pFu) (.const 0)) (.return (.const 129))
    (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq (storeDerived 9 10)
    (.seq (.assign .local lB (bvarFieldE (vv lDo1)))
    (.ite (.op .and [.cmp .lower (vv lB) (.const 32767), .cmp .notLower (.const 0) (vv lB)]) (.return (.const 0))
-   (probedB G (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
+   (odProbedP G (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
      (.ite (tagEq 4) (odLoad2 (odArm2P G))
       (.ite (tagEq 5) (odLoad2 (odArm2P G))
        (.ite (tagEq 6) (odLoad2 (odArm2P G))
@@ -67,11 +76,11 @@ def odCoreP (G : BitVec 64) : ProgHOL 64 :=
              (.seq (odCallP lY lA1) (odInsP G)))
           (.seq (.assign .local lY (.const 0)) (odInsP G))))))))))))))))
 
-def odBody (C : Ctx) : ProgHOL 64 := prologue inst1Locals (odCoreP (C.mG (.n .od)))
+def odBody (C : Ctx) : ProgHOL 64 := prologue inst1Locals (odCoreP (C.mg (.n .od)))
 
 theorem odGet_run (k : EIdx) (s : AState) : odGet k s = .ok ((memoSelN .od s.memos)[k]?, s) := rfl
 theorem odSet_run (k : EIdx) (r : Nat) (s : AState) :
-    odSet k r s = .ok ((), { s with memos := memoUpdN .od s.memos ((memoSelN .od s.memos).insert k r) }) := rfl
+    odSet k r s = .ok ((), { s with memos := memoUpdN .od s.memos (odCacheIns (memoSelN .od s.memos) k r) }) := rfl
 
 structure OdCodes (C : Ctx) : Prop where
   ml : C.code.lookup fMl = some (mlParams.map (fun p => (p, ShapeHOL.one)), mlBody, .one)
@@ -120,11 +129,10 @@ theorem odProbe_spec {C : Ctx} (hok : CtxOK C) (hc : OdCodes C) {s : AState} {Γ
     {M : Mem} (h : EIdx) (miss : ProgHOL 64) (m : AM Nat)
     (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB)
     (hmiss : SpecR (Inv (σ := σ) C s ((lX, 0) :: Γ) [] DI) miss s m (ExF.PostN C)) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (probedB (C.mG (.n .od)) miss) s
+    SpecR (Inv (σ := σ) C s Γ M DI) (odProbedP (C.mg (.n .od)) miss) s
       (do match ← odGet h with | some r => pure r | none => m) (ExF.PostN C) := by
-  unfold probedB
-  refine specR_memoGetNI .od odGet odGet_run hc.memoGet hc.memoProbe hok lX (mixE (vv pH)) h (by decide)
-    (sev_mixE (by simp [hh])) hkb (fun r hr => ?_)
+  unfold odProbedP
+  refine specR_ocGetI lX pH (by decide) h (by decide) hh (fun r hr => ?_)
   cases r with
   | some w =>
     have hw := hr w rfl
@@ -138,10 +146,9 @@ theorem odProbe_spec {C : Ctx} (hok : CtxOK C) (hc : OdCodes C) {s : AState} {Γ
 theorem odSetRet_spec {C : Ctx} (hok : CtxOK C) (hc : OdCodes C) {s : AState} {Γ : Env}
     {M : Mem} (h : EIdx) (r : Nat) (hr : r < 2 ^ 63)
     (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB) (hw : Γ.get lW = some (natW r)) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (setRetB (C.mG (.n .od))) s (do odSet h r; pure r) (ExF.PostN C) := by
-  unfold setRetB
-  refine specR_memoSetNI hok .od odSet odSet_run hc.memoSet hc.memoIns lX (mixE (vv pH)) (vv lW) h r hr
-    (by decide) (sev_mixE (by simp [hh])) (by simp [hw]) hkb (fun w => ?_)
+    SpecR (Inv (σ := σ) C s Γ M DI) (odSetRetP (C.mg (.n .od))) s (do odSet h r; pure r) (ExF.PostN C) := by
+  unfold odSetRetP
+  refine specR_ocSetI hok lX pH lW (by decide) (by decide) h r hr (by decide) hh hw ?_
   exact specR_returnI (vv lW) (natW r) (by simp +decide [Env.get, hw])
     (fun t ht => ⟨rfl, hr, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -153,7 +160,7 @@ theorem od_ltw128 (k : Nat) (hk : k < 2 ^ 63) :
 theorem odIns_spec {C : Ctx} (hok : CtxOK C) (hc : OdCodes C) {s : AState} {Γ : Env}
     {M : Mem} (h : EIdx) (k : Nat) (hk : k < 2 ^ 63)
     (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB) (hy : Γ.get lY = some (natW k)) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (odInsP (C.mG (.n .od))) s (odFin h k) (ExF.PostN C) := by
+    SpecR (Inv (σ := σ) C s Γ M DI) (odInsP (C.mg (.n .od))) s (odFin h k) (ExF.PostN C) := by
   unfold odInsP odFin
   refine specR_assignI lW _ (natW (k + 1)) (by decide) (by simp [sev, hy, natW]; rw [word_add1_eq]) ?_
   have e129 : ienvDepthMax + 1 = 129 := rfl
@@ -178,7 +185,7 @@ theorem odMax_spec {C : Ctx} (hok : CtxOK C) (hc : OdCodes C) {s : AState} {Γ :
     {M : Mem} (h : EIdx) (k1 k2 : Nat) (h1 : k1 < 2 ^ 63) (h2 : k2 < 2 ^ 63)
     (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB) (hy : Γ.get lY = some (natW k1))
     (hz : Γ.get lZ = some (natW k2)) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (odMaxP (C.mG (.n .od))) s (odFin h (max k1 k2)) (ExF.PostN C) := by
+    SpecR (Inv (σ := σ) C s Γ M DI) (odMaxP (C.mg (.n .od))) s (odFin h (max k1 k2)) (ExF.PostN C) := by
   unfold odMaxP
   refine specR_assignI lW (vv lY) (natW k1) (by decide) (by simp [hy]) ?_
   refine maxW_spec lZ k1 k2 h1 h2 (by simp [Env.get]) (by simp +decide [Env.get, hz]) (fun Γ' hw hfr => ?_)
@@ -191,7 +198,7 @@ theorem odArm2_spec (C : Ctx) (hok : CtxOK C) (hc : OdCodes C) (n : Nat) (ih : O
     {s : AState} {Γ : Env} {M : Mem} (h a b : EIdx)
     (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1))) (hh : Γ.get pH = some (Enc.idxW h))
     (hkb : Γ.get lKb = some C.KB) (ha : Γ.get lA1 = some (Enc.idxW a)) (hb : Γ.get lA2 = some (Enc.idxW b)) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (odArm2P (C.mG (.n .od))) s (ienvOdArm2 n a b >>= odFin h) (ExF.PostN C) := by
+    SpecR (Inv (σ := σ) C s Γ M DI) (odArm2P (C.mg (.n .od))) s (ienvOdArm2 n a b >>= odFin h) (ExF.PostN C) := by
   unfold odArm2P
   rw [ienvOdArm2]
   simp only [bind_assoc]
@@ -216,7 +223,7 @@ theorem odArm3_spec (C : Ctx) (hok : CtxOK C) (hc : OdCodes C) (n : Nat) (ih : O
     (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1))) (hh : Γ.get pH = some (Enc.idxW h))
     (hkb : Γ.get lKb = some C.KB) (ha : Γ.get lA1 = some (Enc.idxW a)) (hb : Γ.get lA2 = some (Enc.idxW b))
     (hcc : Γ.get lA3 = some (Enc.idxW c)) :
-    SpecR (Inv (σ := σ) C s Γ M DI) (odArm3P (C.mG (.n .od))) s (ienvOdArm3 n a b c >>= odFin h)
+    SpecR (Inv (σ := σ) C s Γ M DI) (odArm3P (C.mg (.n .od))) s (ienvOdArm3 n a b c >>= odFin h)
       (ExF.PostN C) := by
   unfold odArm3P
   rw [ienvOdArm3]

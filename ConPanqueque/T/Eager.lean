@@ -92,7 +92,7 @@ theorem sr_mode {C : Ctx} {s s' : AState} {t u : PState σ} (sv : Option ModeMem
     by rw [hgl _ (by decide)]; exact h.gfle, by rw [hgl _ (by decide)]; exact h.gkb, by rw [hc]; exact h.code,
     fun j hj => by rw [hd]; exact h.kbuf j hj,
     fun k => by rw [hme]; exact memoAtE_of_eq (h.memo k) hm hd,
-    fun k => by rw [hme]; exact memoAtN_frame (h.memoN k) (fun _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd,
+    fun k => by rw [hme]; exact memoAtNE_frame (h.memoN k) (fun _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd,
     fun k => ?_, hmode,
     envAt_frame h.env (fun _ _ _ => by rw [hm]) (fun _ _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd
       ⟨hgl _ (by decide), hgl _ (by decide)⟩, (hpn.trans h.pins), heapEx_frame h.heap (fun _ _ => by rw [hm]) hd (hgl _ (by decide)), by rw [hst]; exact h.twf, by rw [hst]; exact h.envd, by rw [hst]; exact h.floor, hco⟩

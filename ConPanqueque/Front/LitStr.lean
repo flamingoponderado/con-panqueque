@@ -107,7 +107,7 @@ theorem litStr_body_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
           (by rw [cellA_off] at e; unfold cellA at e; rw [← e]; exact hc)))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk) (fun j hj e => hok.mdescHeap (.e mk) (o + j) k (by omega) hk
           (by rw [cellA_off] at e; unfold cellA at e; exact e.symm))) hd,
-      fun mk => memoAtN_frame (ht.sr.memoN mk)
+      fun mk => memoAtNE_frame (ht.sr.memoN mk)
         (fun c hc => hm c (hok.memoOut (.n mk) c hc) (fun j hj e => hok.heapMemo (.n mk) (o + j) (by omega)
           (by rw [cellA_off] at e; unfold cellA at e; rw [← e]; exact hc)))
         (fun k hk => hm _ (hok.mdescOut (.n mk) k hk) (fun j hj e => hok.mdescHeap (.n mk) (o + j) k (by omega) hk

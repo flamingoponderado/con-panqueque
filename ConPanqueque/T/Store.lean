@@ -2,6 +2,7 @@ import ConPanqueque.T.Call
 import ConPanqueque.V.View
 import ConPanqueque.T.MemoRep
 import ConPanqueque.T.ICache
+import ConPanqueque.T.OCache
 import ConRon.Arena.Env
 import ConRon.Arena.Pins
 import ConRon.Arena.WF
@@ -150,6 +151,29 @@ theorem memoAtN_frame {σ : Type} {t u : PanSemStateFiniteExact 64 σ} {G : BitV
     (h : MemoAtN t G g m) (hm : ∀ c, inR g c → u.memory c = t.memory c)
     (hdsc : ∀ k, k < 8 → u.memory (G + BitVec.ofNat 64 (8 * k)) = t.memory (G + BitVec.ofNat 64 (8 * k)))
     (hd : u.memaddrs = t.memaddrs) : MemoAtN u G g m := ⟨memoAtG_frame h.1 hm hdsc hd, h.2⟩
+
+/-- `EIdx → Nat` memo region `k`'s representation: `od` is the cache (`T/OCache.lean`), the others tables. -/
+def MemoAtNE {σ : Type} : MemoNK → PanSemStateFiniteExact 64 σ → BitVec 64 → VGeo → Std.HashMap EIdx Nat → Prop
+  | .od, t, _, g, m => OCacheAt t g m
+  | .bvarB, t, G, g, m => MemoAtN t G g m
+  | .fvarB, t, G, g, m => MemoAtN t G g m
+
+theorem memoAtNE_ne {σ : Type} {k : MemoNK} (hk : k ≠ .od) {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64}
+    {g : VGeo} {m : Std.HashMap EIdx Nat} : MemoAtNE k t G g m = MemoAtN t G g m := by
+  cases k <;> first | rfl | exact absurd rfl hk
+
+theorem memoAtNE_od {σ : Type} {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
+    {m : Std.HashMap EIdx Nat} : MemoAtNE .od t G g m = OCacheAt t g m := rfl
+
+theorem memoAtNE_frame {σ : Type} {k : MemoNK} {t u : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
+    {m : Std.HashMap EIdx Nat}
+    (h : MemoAtNE k t G g m) (hm : ∀ c, inR g c → u.memory c = t.memory c)
+    (hdsc : ∀ k, k < 8 → u.memory (G + BitVec.ofNat 64 (8 * k)) = t.memory (G + BitVec.ofNat 64 (8 * k)))
+    (hd : u.memaddrs = t.memaddrs) : MemoAtNE k u G g m := by
+  cases k
+  · exact memoAtN_frame h hm hdsc hd
+  · exact memoAtN_frame h hm hdsc hd
+  · exact ocacheAt_frame h hm hd
 
 /-- Keys of the pair-keyed caches. -/
 def encEE (k : EIdx × EIdx) : List (BitVec 64) := [Enc.idxW k.1, Enc.idxW k.2]
@@ -560,7 +584,7 @@ structure SR (C : Ctx) (s : AState) (t : PState σ) : Prop where
   /-- The memos. -/
   memo : ∀ k, MemoAtE k t (C.mG (.e k)) (C.mg (.e k)) (memoSel k s.memos)
   /-- The `EIdx → Nat` memos. -/
-  memoN : ∀ k, MemoAtN t (C.mG (.n k)) (C.mg (.n k)) (memoSelN k s.memos)
+  memoN : ∀ k, MemoAtNE k t (C.mG (.n k)) (C.mg (.n k)) (memoSelN k s.memos)
   /-- The mirrored caches. -/
   cache : ∀ k, CacheAt t C s.caches k
   /-- The mode memos and the eager tower. -/
@@ -587,7 +611,7 @@ theorem sr_of_eq {C : Ctx} {s : AState} {t u : PState σ} (h : SR C s t) (hm : u
     by rw [hg]; exact h.gdir, by rw [hg]; exact h.gfln, by rw [hg]; exact h.gfll, by rw [hg]; exact h.gfls,
     by rw [hg]; exact h.gfle, by rw [hg]; exact h.gkb, by rw [hc]; exact h.code,
     fun j hj => by rw [hd]; exact h.kbuf j hj, fun k => memoAtE_of_eq (h.memo k) hm hd,
-    fun k => memoAtN_frame (h.memoN k) (fun _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd,
+    fun k => memoAtNE_frame (h.memoN k) (fun _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd,
     fun k => cacheAt_frame (h.cache k) (fun _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd,
     modeAt_frame h.mode (fun _ _ _ _ => by rw [hm]) (fun _ _ _ _ => by rw [hm]) hd (by rw [hg]),
     envAt_frame h.env (fun _ _ _ => by rw [hm]) (fun _ _ _ => by rw [hm]) (fun _ _ => by rw [hm]) hd

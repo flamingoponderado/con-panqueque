@@ -167,7 +167,7 @@ theorem sr_envIns {C : Ctx} {EH : List (BitVec 64)} (hok : CtxOK (ctxE C EH)) {s
     fun j hj => by rw [hd]; exact hsr.kbuf j hj,
     fun k => memoAtE_frame (hsr.memo k) (fun c hc => hfr c (hok.memoDis (.e k) .env c (by simp) hc))
         (fun kk hkk => hfr _ (hok.mdescMemo .env (.e k) kk hkk)) hd,
-    fun k => memoAtN_frame (hsr.memoN k) (fun c hc => hfr c (hok.memoDis (.n k) .env c (by simp) hc))
+    fun k => memoAtNE_frame (hsr.memoN k) (fun c hc => hfr c (hok.memoDis (.n k) .env c (by simp) hc))
         (fun kk hkk => hfr _ (hok.mdescMemo .env (.n k) kk hkk)) hd,
     fun k => cacheAt_frame (hsr.cache k) (fun c hc => hfr c (hok.memoDis (.c k) .env c (by simp) hc))
         (fun kk hkk => hfr _ (hok.mdescMemo .env (.c k) kk hkk)) hd,

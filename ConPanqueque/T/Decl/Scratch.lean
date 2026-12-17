@@ -243,7 +243,7 @@ theorem sr_scrSet {C : Ctx} {s : AState} {t u : PState σ} (hok : CtxOK C) (hsl 
     by rw [hg]; exact hsr.gfle, by rw [hg]; exact hsr.gkb, by rw [hc]; exact hsr.code,
     fun j hj => by rw [hd]; exact hsr.kbuf j hj,
     fun k => memoAtE_frame (hsr.memo k) (UM _) (UD _) hd,
-    fun k => memoAtN_frame (hsr.memoN k) (UM _) (UD _) hd,
+    fun k => memoAtNE_frame (hsr.memoN k) (UM _) (UD _) hd,
     fun k => cacheAt_frame (hsr.cache k) (UM _) (UD _) hd,
     modeAt_frame hsr.mode (fun b k => UM _) (fun b k => UD _) hd (by rw [hg]),
     envAt_frame hsr.env (fun b => UM _) (fun b => UD _)

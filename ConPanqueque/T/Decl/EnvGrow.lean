@@ -135,7 +135,7 @@ theorem sr_envStore {C : Ctx} (hok : CtxOK C) {s : AState} {t : PState σ} (h : 
     h.gdir, h.gfln, h.gfll, h.gfls, h.gfle, h.gkb, h.code, h.kbuf,
     fun mk => memoAtE_frame (h.memo mk) (fun c hc => hne c (fun e => hok.envMemo (.e mk) j hjN (e ▸ hc : inR _ (ecell C j))))
       (fun k hk => hne _ (fun e => hok.mdescEnv (.e mk) j k hjN hk e.symm)) rfl,
-    fun mk => memoAtN_frame (h.memoN mk) (fun c hc => hne c (fun e => hok.envMemo (.n mk) j hjN (e ▸ hc : inR _ (ecell C j))))
+    fun mk => memoAtNE_frame (h.memoN mk) (fun c hc => hne c (fun e => hok.envMemo (.n mk) j hjN (e ▸ hc : inR _ (ecell C j))))
       (fun k hk => hne _ (fun e => hok.mdescEnv (.n mk) j k hjN hk e.symm)) rfl,
     fun ck => cacheAt_frame (h.cache ck) (fun c hc => hne c (fun e => hok.envMemo (.c ck) j hjN (e ▸ hc : inR _ (ecell C j))))
       (fun k hk => hne _ (fun e => hok.mdescEnv (.c ck) j k hjN hk e.symm)) rfl,
@@ -263,7 +263,7 @@ theorem specR_envAllocI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} 
       by rw [hgl _ (by decide)]; exact ht.sr.gdir, by rw [hgl _ (by decide)]; exact ht.sr.gfln,
       by rw [hgl _ (by decide)]; exact ht.sr.gfll, by rw [hgl _ (by decide)]; exact ht.sr.gfls,
       by rw [hgl _ (by decide)]; exact ht.sr.gfle, by rw [hgl _ (by decide)]; exact ht.sr.gkb, hsr1.code,
-      hsr1.kbuf, fun k => memoAtE_of_eq (hsr1.memo k) rfl rfl, fun k => memoAtN_frame (hsr1.memoN k) (fun _ _ => rfl)
+      hsr1.kbuf, fun k => memoAtE_of_eq (hsr1.memo k) rfl rfl, fun k => memoAtNE_frame (hsr1.memoN k) (fun _ _ => rfl)
         (fun _ _ => rfl) rfl, fun k => cacheAt_frame (hsr1.cache k) (fun _ _ => rfl) (fun _ _ => rfl) rfl,
         modeAt_frame ht.sr.mode (fun _ _ _ _ => rfl) (fun _ _ _ _ => rfl) rfl (hgl _ (by decide)),
         ⟨hEA, memoAtG_frame hm1 (fun _ _ => rfl) (fun _ _ => rfl) rfl, memoAtG_frame hm2 (fun _ _ => rfl) (fun _ _ => rfl) rfl,

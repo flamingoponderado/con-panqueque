@@ -132,7 +132,7 @@ theorem sr_upd_mode {C : Ctx} (hok : CtxOK C) (k : CacheK) {s s' : AState} {t u 
         (fun kk hkk => hfr _ (hok.mdescMemo _ (.e mk) kk hkk)) hd,
     fun nk => by
       rw [hme]
-      exact memoAtN_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) _ c (by simp) hc))
+      exact memoAtNE_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) _ c (by simp) hc))
         (fun kk hkk => hfr _ (hok.mdescMemo _ (.n nk) kk hkk)) hd,
     fun ck => ?_, hM,
     envAt_frame hsr.env (fun b c hc => hfr c (hok.memoDis (envR b) _ c (by simp) hc))
@@ -168,7 +168,7 @@ theorem sr_upd_fix {C : Ctx} (hok : CtxOK C) (k : CacheK) {s s' : AState} {t u :
         (fun kk hkk => hfr _ (hok.mdescMemo _ (.e mk) kk hkk)) hd,
     fun nk => by
       rw [hme]
-      exact memoAtN_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) _ c (by simp) hc))
+      exact memoAtNE_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) _ c (by simp) hc))
         (fun kk hkk => hfr _ (hok.mdescMemo _ (.n nk) kk hkk)) hd,
     fun ck => ?_,
     modeAt_frame hmode (fun b ck c hc => hfr c (hok.memoDis (.m b ck) _ c (by simp) hc))

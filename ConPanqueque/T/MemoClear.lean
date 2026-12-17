@@ -109,7 +109,7 @@ theorem sr_upd_region {C : Ctx} (hok : CtxOK C) (r : Region) {s s' : AState} {t 
     (hoE : ∀ k, Region.e k ≠ r → memoSel k s'.memos = memoSel k s.memos)
     (hoN : ∀ k, Region.n k ≠ r → memoSelN k s'.memos = memoSelN k s.memos)
     (hsE : ∀ k, Region.e k = r → MemoAtE k u (C.mG (.e k)) (C.mg (.e k)) (memoSel k s'.memos))
-    (hsN : ∀ k, Region.n k = r → MemoAtN u (C.mG (.n k)) (C.mg (.n k)) (memoSelN k s'.memos))
+    (hsN : ∀ k, Region.n k = r → MemoAtNE k u (C.mG (.n k)) (C.mg (.n k)) (memoSelN k s'.memos))
     (hoC : ∀ k, Region.c k ≠ r → MirrorEq s'.caches s.caches)
     (hsC : ∀ k, Region.c k = r → CacheAt u C s'.caches k)
     (hrM : ∀ b k, Region.m b k ≠ r) (hrE : ∀ b, envR b ≠ r) (hoM : MirrorEq s'.caches s.caches) (hco : CachesOK s') :
@@ -135,7 +135,7 @@ theorem sr_upd_region {C : Ctx} (hok : CtxOK C) (r : Region) {s s' : AState} {t 
   · by_cases e : Region.n k = r
     · exact hsN k e
     · rw [hoN k e]
-      exact memoAtN_frame (hsr.memoN k) (fun c hc => hfr c (hok.memoDis (.n k) r c e hc))
+      exact memoAtNE_frame (hsr.memoN k) (fun c hc => hfr c (hok.memoDis (.n k) r c e hc))
         (fun kk hkk => hfr _ (hok.mdescMemo r (.n k) kk hkk)) hd
   · by_cases e : Region.c k = r
     · exact hsC k e
@@ -436,11 +436,12 @@ theorem specR_memoClearNI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoNK) (c
     {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
     {rest : ProgHOL 64} {k : Unit → AM β} {R : β → BitVec 64 → AState → PState σ → Prop} (hj : lJ0 ∈ D)
     (hk : SpecR (Inv C { s with memos := memoUpdN mk s.memos ∅ } (Γ.kill [lJ0]) [] D) rest
-      { s with memos := memoUpdN mk s.memos ∅ } (k ()) R) :
+      { s with memos := memoUpdN mk s.memos ∅ } (k ()) R)
+    (hne : mk ≠ .od := by decide) :
     SpecR (Inv C s Γ M D) (clearCode (C.mg (.n mk)) rest) s (clearOp >>= k) R := by
   intro t ht
   obtain ⟨w0, hw0⟩ := ht.decl lJ0 hj
-  rcases clearCode_core t _ _ _ (ht.sr.memoN mk).1 rest w0 hw0 (fun j hj' => hok.mdescMemo (.n mk) (.n mk) j hj') with
+  rcases clearCode_core t _ _ _ ((memoAtNE_ne hne).mp (ht.sr.memoN mk)).1 rest w0 hw0 (fun j hj' => hok.mdescMemo (.n mk) (.n mk) j hj') with
     hs | ⟨t4, he, hmem, hout, hd4, hg4, hc4, hl4, hj4⟩
   · exact Or.inl hs
   have hsr' : SR C { s with memos := memoUpdN mk s.memos ∅ } t4 :=
@@ -449,7 +450,7 @@ theorem specR_memoClearNI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoNK) (c
       (fun k' e => memoSelN_upd_ne mk k' (fun x => e (by rw [x])) _ _)
       (fun k' e => by simp at e)
       (fun k' e => by
-        injection e with e; subst e; show MemoAtN _ _ _ (memoSelN k' (memoUpdN k' s.memos ∅)); rw [memoSelN_upd_same]
+        injection e with e; subst e; show MemoAtNE k' _ _ _ (memoSelN k' (memoUpdN k' s.memos ∅)); rw [memoSelN_upd_same, memoAtNE_ne hne]
         exact ⟨hmem, fun _ _ h => by simp at h⟩)
       (fun _ _ => mirrorEq_refl _) (fun _ e => by simp at e)
       (fun _ _ => by simp) (fun _ => by simp) (mirrorEq_refl _) (cachesOK_congr ht.sr.cok rfl ⟨rfl, rfl, rfl, rfl, rfl⟩)

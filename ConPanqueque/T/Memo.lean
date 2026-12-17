@@ -625,8 +625,8 @@ theorem specR_memoSetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne :
       (fun i hi => hfr _ (hok.envMemo (.e mk) i hi)) hd' ⟨(by first | rfl | (rw [hg]) | (rw [hg']) | (rw [hgl _ (by decide)]) | simp_all), (by first | rfl | (rw [hg]) | (rw [hg']) | (rw [hgl _ (by decide)]) | simp_all)⟩, hsr.pins,
     heapEx_frame hsr.heap (fun i hi => hfr _ (hok.heapMemo (.e mk) i hi)) hd' (by rw [hg]), hsr.twf, hsr.envd, hsr.floor, cachesOK_congr hsr.cok rfl ⟨rfl, rfl, rfl, rfl, rfl⟩⟩⟩
   rotate_left
-  · show MemoAtN _ _ _ (memoSelN nk (memoUpd mk s.memos _)); rw [memoSelN_upd]
-    exact memoAtN_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) (.e mk) c (by simp) hc))
+  · show MemoAtNE nk _ _ _ (memoSelN nk (memoUpd mk s.memos _)); rw [memoSelN_upd]
+    exact memoAtNE_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) (.e mk) c (by simp) hc))
       (fun kk hkk => hfr _ (hok.mdescMemo (.e mk) (.n nk) kk hkk)) hd'
   by_cases e : mk' = mk
   · subst e; show MemoAtE mk' _ _ _ (memoSel mk' (memoUpd mk' s.memos _)); rw [memoSel_upd_same, memoAtE_ne hne]; exact hmem
