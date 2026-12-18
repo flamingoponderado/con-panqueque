@@ -525,7 +525,8 @@ theorem specR_memoGetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne :
     {R : β → BitVec 64 → AState → PState σ → Prop}
     (x : MlS) (eh ed : ExpHOL 64) (h : EIdx) (d : Nat) (hd : d < 2 ^ 63) (hx : x ∈ D)
     (heh : sev Γ eh = some (Enc.idxW h)) (hed : sev Γ ed = some (BitVec.ofNat 64 d)) (hkb : Γ.get lKb = some C.KB)
-    (hk : ∀ r, SpecR (Inv C s ((x, optW r) :: Γ) [] D) rest s (k r) R) :
+    (hk : ∀ r, SpecR (Inv C s ((x, optW r) :: Γ) [] D) rest s (k r) R)
+    (hne' : mk ≠ .instLP := by decide) :
     SpecR (Inv C s Γ M D)
       (.seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) eh)
         (.seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 1))]) ed)
@@ -548,7 +549,7 @@ theorem specR_memoGetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne :
       have e1 : (encMemo (h, d))[1]'hj = BitVec.ofNat 64 d := by
         simp only [encMemo, limbs_small d (by omega), h0, ite_false]; rfl
       rw [e1]; exact hM _ _ (by simp)
-  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) s u (by have hx := hsr.memo mk; rw [memoAtE_ne hne] at hx; exact hx) hW
+  have G := memoGet_spec (σ := σ) (α := Unit) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) s u (by have hx := hsr.memo mk; rw [memoAtE_ne hne hne'] at hx; exact hx) hW
     (by simp only [encMemo, List.length_cons, limbs_small d (by omega)]; split <;> simp)
     hsr.gkb h1 h2 (by rw [hsr.code]; exact hcodeP)
   refine specR_congr (hget (h, d) s) (specR_mono G (fun v hv => hv) (fun a w s' st hp => ?_))
@@ -573,7 +574,8 @@ theorem specR_memoSetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne :
     (hev : sev Γ ev = some (Enc.idxW r)) (hkb : Γ.get lKb = some C.KB)
     (hk : ∀ w, SpecR (Inv C { s with memos := memoUpd mk s.memos ((memoSel mk s.memos).insert (h, d) r) }
       ((x, w) :: Γ) [] D) rest { s with memos := memoUpd mk s.memos ((memoSel mk s.memos).insert (h, d) r) }
-      (k ()) R) :
+      (k ()) R)
+    (hne' : mk ≠ .instLP := by decide) :
     SpecR (Inv C s Γ M D)
       (.seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) eh)
         (.seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 1))]) ed)
@@ -600,7 +602,7 @@ theorem specR_memoSetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne :
   have hl2 : (encMemo (h, d)).length ≤ 2 := by
     simp only [encMemo, List.length_cons, limbs_small d (by omega)]; split <;> simp
   have hlen : (encMemo (h, d)).length < 2 ^ 61 := by omega
-  have S := memoSet_spec (σ := σ) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) r s u (by have hx := hsr.memo mk; rw [memoAtE_ne hne] at hx; exact hx) hW hlen
+  have S := memoSet_spec (σ := σ) (C.mG (.e mk)) C.KB (C.mg (.e mk)) encMemo_inj (memoSel mk s.memos) (h, d) r s u (by have hx := hsr.memo mk; rw [memoAtE_ne hne hne'] at hx; exact hx) hW hlen
     (fun j hj => hok.kbMemo (.e mk) j (by omega)) (fun j hj => hok.mdescMemo (.e mk) (.e mk) j hj) hsr.gkb h1 h2 h3
     (by rw [hsr.code]; exact hcodeI)
   intro t ht
@@ -629,7 +631,7 @@ theorem specR_memoSetI {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hne :
     exact memoAtNE_frame (hsr.memoN nk) (fun c hc => hfr c (hok.memoDis (.n nk) (.e mk) c (by simp) hc))
       (fun kk hkk => hfr _ (hok.mdescMemo (.e mk) (.n nk) kk hkk)) hd'
   by_cases e : mk' = mk
-  · subst e; show MemoAtE mk' _ _ _ (memoSel mk' (memoUpd mk' s.memos _)); rw [memoSel_upd_same, memoAtE_ne hne]; exact hmem
+  · subst e; show MemoAtE mk' _ _ _ (memoSel mk' (memoUpd mk' s.memos _)); rw [memoSel_upd_same, memoAtE_ne hne hne']; exact hmem
   · show MemoAtE mk' _ _ _ (memoSel mk' (memoUpd mk s.memos _)); rw [memoSel_upd_ne mk mk' e]
     exact memoAtE_frame (hsr.memo mk') (fun c hc => hfr c (hok.memoDis (.e mk') (.e mk) c (fun x => e (by cases x; rfl)) hc))
       (fun kk hkk => hfr _ (hok.mdescMemo (.e mk) (.e mk') kk hkk)) hd'

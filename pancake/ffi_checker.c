@@ -126,8 +126,11 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
    faults, 25 -> 15 ms with the advice).  At 2^16 cells the two 1 MiB arrays fit in one huge page each, where
    2^20 cells faulted in 16 huge pages each per run (about 4 ms of kernel time on a 20 ms run).  The open-depth
    cache (memo region 37, REL_OD) has the same direct-mapped 2^16-cell shape and is advised at once too; the
-   release loop never visits it (it covers memo regions below REL_NREG only). */
+   release loop never visits it (it covers memo regions below REL_NREG only).  The level-substitution cache
+   (memo region 5, REL_LP) has the instL cache's shape and is advised at once as well; its hashed-table slots,
+   which the release loop visits, are never written. */
 #define REL_OD 37
+#define REL_LP 5
 #define REL_A0 ((1UL << 24) + 76 * REL_TW + 8 * (1UL << 30))
 static const unsigned long thp_memo[] = { 1, 17, 18 }, thp_scr[] = { 13, 14, 15 };
 static int thp_on;
@@ -177,6 +180,7 @@ static void thp_advise(char *m) {
   thp_mem = m;
   madvise(m + REL_M0 + 1 * REL_TW, REL_TW, MADV_HUGEPAGE);
   madvise(m + REL_M0 + REL_OD * REL_TW, REL_TW, MADV_HUGEPAGE);
+  madvise(m + REL_M0 + REL_LP * REL_TW, REL_TW, MADV_HUGEPAGE);
   struct stat st;
   if (fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT) {
     thp_arm();

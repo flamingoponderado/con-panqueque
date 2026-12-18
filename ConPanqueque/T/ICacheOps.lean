@@ -164,13 +164,14 @@ theorem store_upd (s : PState σ) (dst src : ExpHOL 64) (a w : BitVec 64)
 
 theorem tn_ne {a b : BitVec 64} (h : a.toNat ≠ b.toNat) : a ≠ b := fun e => h (congrArg BitVec.toNat e)
 
-theorem icSet_eval (t : PState σ) (g : VGeo) (m : Std.HashMap (EIdx × Nat) EIdx) (hc : ICacheAt t g m)
-    (x xh xd xv : MlS) (h : EIdx) (d : Nat) (r : EIdx) (hd : d < 2 ^ 63)
+/-- `icSet_eval` with the offset any expression that reads `d` whatever the memory holds. -/
+theorem icSet_evalE (t : PState σ) (g : VGeo) (m : Std.HashMap (EIdx × Nat) EIdx) (hc : ICacheAt t g m)
+    (x xh : MlS) (ed : ExpHOL 64) (xv : MlS) (h : EIdx) (d : Nat) (r : EIdx) (hd : d < 2 ^ 63)
     (hx : t.locals.lookup x = some (.val (.word (BitVec.ofNat 64 (16 * icSlot (h, d))))))
     (gh : t.locals.lookup xh = some (.val (.word (Enc.idxW h))))
-    (gd : t.locals.lookup xd = some (.val (.word (BitVec.ofNat 64 d))))
+    (gd : ∀ M : BitVec 64 → HolWordLab 64, EV { t with memory := M } ed = some (.val (.word (BitVec.ofNat 64 d))))
     (gv : t.locals.lookup xv = some (.val (.word (Enc.idxW r)))) :
-    ∃ u, evaluateHOLFiniteState t (icSetC g x (vv xh) (vv xd) (vv xv)) = (none, u) ∧ u.locals = t.locals ∧
+    ∃ u, evaluateHOLFiniteState t (icSetC g x (vv xh) ed (vv xv)) = (none, u) ∧ u.locals = t.locals ∧
       u.globals = t.globals ∧ u.code = t.code ∧ u.memaddrs = t.memaddrs ∧
       (∀ c, ¬ inR g c → u.memory c = t.memory c) ∧ ICacheAt u g (instLCacheIns m (h, d) r) := by
   obtain ⟨hg, hA, hGA, G, hG, hGw, hcell, hent⟩ := hc
@@ -190,9 +191,9 @@ theorem icSet_eval (t : PState σ) (g : VGeo) (m : Std.HashMap (EIdx × Nat) EId
   let m4 := upd m3 (icVal g j + 8) (.word (BitVec.ofNat 64 (G + 1)))
   have s1 : evaluateHOLFiniteState t (.store (icA x g.R) (vv xh)) = (none, { t with memory := m1 }) :=
     store_upd t _ _ _ _ (ev_icA t x g.R _ hx) (eval_vv t xh _ gh) ak
-  have s2 : evaluateHOLFiniteState { t with memory := m1 } (.store (icA8 x g.R) (vv xd)) =
+  have s2 : evaluateHOLFiniteState { t with memory := m1 } (.store (icA8 x g.R) ed) =
       (none, { t with memory := m2 }) :=
-    store_upd _ _ _ _ _ (ev_icA8 { t with memory := m1 } x g.R _ hx) (eval_vv { t with memory := m1 } xd _ gd) ak8
+    store_upd _ _ _ _ _ (ev_icA8 { t with memory := m1 } x g.R _ hx) (gd m1) ak8
   have s3 : evaluateHOLFiniteState { t with memory := m2 } (.store (icA x g.D) (vv xv)) =
       (none, { t with memory := m3 }) :=
     store_upd _ _ _ _ _ (ev_icA { t with memory := m2 } x g.D _ hx) (eval_vv { t with memory := m2 } xv _ gv) av
@@ -302,6 +303,17 @@ theorem icSet_eval (t : PState σ) (g : VGeo) (m : Std.HashMap (EIdx × Nat) EId
         exact ⟨hk2, hother _ (icSlot_lt k) es _ _ _ _ hC⟩
 
 /-! ## The clear -/
+
+theorem icSet_eval (t : PState σ) (g : VGeo) (m : Std.HashMap (EIdx × Nat) EIdx) (hc : ICacheAt t g m)
+    (x xh xd xv : MlS) (h : EIdx) (d : Nat) (r : EIdx) (hd : d < 2 ^ 63)
+    (hx : t.locals.lookup x = some (.val (.word (BitVec.ofNat 64 (16 * icSlot (h, d))))))
+    (gh : t.locals.lookup xh = some (.val (.word (Enc.idxW h))))
+    (gd : t.locals.lookup xd = some (.val (.word (BitVec.ofNat 64 d))))
+    (gv : t.locals.lookup xv = some (.val (.word (Enc.idxW r)))) :
+    ∃ u, evaluateHOLFiniteState t (icSetC g x (vv xh) (vv xd) (vv xv)) = (none, u) ∧ u.locals = t.locals ∧
+      u.globals = t.globals ∧ u.code = t.code ∧ u.memaddrs = t.memaddrs ∧
+      (∀ c, ¬ inR g c → u.memory c = t.memory c) ∧ ICacheAt u g (instLCacheIns m (h, d) r) :=
+  icSet_evalE t g m hc x xh (vv xd) xv h d r hd hx gh (fun M => eval_vv { t with memory := M } xd _ gd) gv
 
 theorem icClear_eval (t : PState σ) (g : VGeo) (m : Std.HashMap (EIdx × Nat) EIdx) (hc : ICacheAt t g m) :
     Stop (evaluateHOLFiniteState t (icClearC g)).1 ∨

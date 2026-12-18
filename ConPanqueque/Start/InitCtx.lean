@@ -181,6 +181,10 @@ theorem sr_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code
       show ICacheAt _ _ _
       simp only [C0, ctxOf, rIdx, mIdx, Nat.mod_eq_of_lt (show 1 < 38 by decide)]
       exact icacheAt_init hm _
+    case instLP =>
+      show ICacheAt _ _ _
+      simp only [C0, ctxOf, rIdx, mIdx, Nat.mod_eq_of_lt (show 5 < 38 by decide)]
+      exact icacheAt_init5 hm _
     all_goals exact memoR hm code _ _ _
   memoN k := by
     cases k

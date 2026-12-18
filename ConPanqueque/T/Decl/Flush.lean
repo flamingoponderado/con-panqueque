@@ -20,6 +20,7 @@ open ConPanqueque.V.Enc
 /-- Clear region `r`'s table: the `instL` cache by its generation bump, every other table by `clearCode`. -/
 def clearR (C : Ctx) : Region → ProgHOL 64 → ProgHOL 64
   | .e .instL, rest => .seq (icClearC (C.mg (.e .instL))) rest
+  | .e .instLP, rest => .seq (icClearC (C.mg (.e .instLP))) rest
   | .n .od, rest => .seq (icClearC (C.mg (.n .od))) rest
   | r, rest => clearCode (C.mg r) rest
 
@@ -103,12 +104,20 @@ theorem clear_one {C : Ctx} (hok : CtxOK C) (t : PState σ) (r : Region) (hcl : 
       · exact Or.inl (seq_stop t _ rest hs)
       · refine Or.inr ⟨u, seq_normal rest he, hc', hout, hdom, hglob, hcode, fun y _ => by rw [hloc], w0, ?_⟩
         rw [hloc]; exact hw0
-    · have hm' : MemoAt t (C.mG (.e k)) (C.mg (.e k)) m := by rw [memoAtE_ne hk] at hm; exact hm
-      have e : clearR C (.e k) rest = clearCode (C.mg (.e k)) rest := by cases k <;> first | rfl | exact absurd rfl hk
+    by_cases hk' : k = .instLP
+    · subst hk'
+      have hc : ICacheAt t (C.mg (.e .instLP)) m := hm
+      rcases icClear_eval t _ _ hc with hs | ⟨u, he, hloc, hglob, hcode, hdom, hout, hc'⟩
+      · exact Or.inl (seq_stop t _ rest hs)
+      · refine Or.inr ⟨u, seq_normal rest he, hc', hout, hdom, hglob, hcode, fun y _ => by rw [hloc], w0, ?_⟩
+        rw [hloc]; exact hw0
+    · have hm' : MemoAt t (C.mG (.e k)) (C.mg (.e k)) m := by rw [memoAtE_ne hk hk'] at hm; exact hm
+      have e : clearR C (.e k) rest = clearCode (C.mg (.e k)) rest := by
+        cases k <;> first | rfl | exact absurd rfl hk | exact absurd rfl hk'
       rw [e]
       rcases clearCode_core t _ _ m hm' rest w0 hw0 hG with hs | ⟨t4, he, hmem, rest'⟩
       · exact Or.inl hs
-      · exact Or.inr ⟨t4, he, by show MemoAtE k _ _ _ _; rw [memoAtE_ne hk]; exact hmem, rest'⟩
+      · exact Or.inr ⟨t4, he, by show MemoAtE k _ _ _ _; rw [memoAtE_ne hk hk']; exact hmem, rest'⟩
   | n k =>
     obtain ⟨m, hm⟩ := hr
     by_cases hk : k = .od

@@ -1,4 +1,5 @@
 import ConPanqueque.T.SubstLsTop
+import ConPanqueque.T.ICacheLP
 import ConPanqueque.T.EIntern2
 import ConPanqueque.T.Ex.Abstract1
 import ConRon.Bridge.ExprOps.Owed
@@ -11,7 +12,7 @@ open ConRon.Arena ConRon.Bridge
 
 `instLP(fu, h, ks, us)`: con-ron's `instLPGo` with the names `ks` a heap block of handles and the
 levels `us` a list handle. The `hasLP` cutoff reads bit 0 of the derived word; `sort`/`const` call the
-level and level-list substitutions; the other composite arms go through the `instLPC` memo at `(h, 0)`.
+level and level-list substitutions; the other composite arms go through the `instLPC` cache at `(h, 0)`.
 -/
 
 namespace ConPanqueque.T.ILP
@@ -21,18 +22,13 @@ open ConPanqueque.T.LEq ConPanqueque.T.LSub ConPanqueque.T.ExG ConPanqueque.T.LL
 def fInstLP := ofString "instLPGo"
 def ilpParams : List MlS := [pFu, pH, pKp, pUs]
 
-/-- The memo probe at `(h, 0)`, and on a hit its answer. -/
-def probedL (G : BitVec 64) (miss : ProgHOL 64) : ProgHOL 64 :=
-  .seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) (vv pH))
-  (.seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 1))]) (.const 0))
-  (.seq (.call (some (some (.local, lX), none)) fMemoGet [.const G, lenE (.const 0)])
-    (.ite (vv lX) (.return (.op .sub [vv lX, .const 1])) miss)))
+/-- The cache probe at `(h, 0)` (`T/ICacheLP.lean`), and on a hit its answer. -/
+def probedL (G : VGeo) (miss : ProgHOL 64) : ProgHOL 64 :=
+  icGetP G lX (vv pH) (.const 0) (.ite (vv lX) (.return (.op .sub [vv lX, .const 1])) miss)
 
-/-- `memo[(h, 0)] := w; return w`. -/
-def setRetL (G : BitVec 64) : ProgHOL 64 :=
-  .seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) (vv pH))
-  (.seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 1))]) (.const 0))
-  (.seq (.call (some (some (.local, lX), none)) fMemoSet [.const G, lenE (.const 0), vv lW]) (.return (vv lW))))
+/-- `cache[(h, 0)] := w; return w`. -/
+def setRetL (G : VGeo) : ProgHOL 64 :=
+  icSetP G lX (vv pH) (.const 0) (vv lW) (.return (vv lW))
 
 def callI (x arg : MlS) : ProgHOL 64 :=
   .call (some (some (.local, x), none)) fInstLP [.op .sub [vv pFu, .const 1], vv arg, vv pKp, vv pUs]
@@ -53,25 +49,25 @@ def constI : ProgHOL 64 :=
   (.ite (eqE lA3 lA2) (.return (vv pH))
     (.seq (.call (some (some (.local, lW), none)) fInternConst [vv lA1, vv lA3]) (.return (vv lW)))))))
 
-def fvarRestI (G : BitVec 64) : ProgHOL 64 :=
+def fvarRestI (G : VGeo) : ProgHOL 64 :=
   .ite (.shift .lsr (vv lB) (.const 63)) hang
   (.seq (callI lY lA1)
     (rebuild (eqE lY lA1) (.call (some (some (.local, lW), none)) fInternFVar [vv lY, vv lB]) (setRetL G)))
 
-def fvarI (G : BitVec 64) : ProgHOL 64 :=
+def fvarI (G : VGeo) : ProgHOL 64 :=
   probedL G (viewH (.seq (.assign .local lA1 (.load .one (vv lRp)))
     (.ite (.cmp .equal (vv lRn) (.const 1)) (.seq (.assign .local lB (.const 0)) (fvarRestI G))
       (.ite (.cmp .equal (vv lRn) (.const 2))
         (.seq (.assign .local lB (.load .one (.op .add [vv lRp, .const 8]))) (fvarRestI G)) hang))))
 
-def binI (G : BitVec 64) (fn : MlS) : ProgHOL 64 :=
+def binI (G : VGeo) (fn : MlS) : ProgHOL 64 :=
   probedL G (viewH (.seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
     (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8])))
     (.seq (callI lY lA1) (.seq (callI lZ lA2)
     (rebuild (.op .and [eqE lY lA1, eqE lZ lA2]) (.call (some (some (.local, lW), none)) fn [vv lY, vv lZ])
       (setRetL G)))))))
 
-def letLP (G : BitVec 64) : ProgHOL 64 :=
+def letLP (G : VGeo) : ProgHOL 64 :=
   probedL G (viewH (.seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
     (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8])))
     (.seq (.assign .local lA3 (.load .one (.op .add [vv lRp, .const 16])))
@@ -79,19 +75,19 @@ def letLP (G : BitVec 64) : ProgHOL 64 :=
     (rebuild (.op .and [.op .and [eqE lY lA1, eqE lZ lA2], eqE lB lA3])
       (.call (some (some (.local, lW), none)) fInternLet [vv lY, vv lZ, vv lB]) (setRetL G)))))))))
 
-def projRestI (G : BitVec 64) : ProgHOL 64 :=
+def projRestI (G : VGeo) : ProgHOL 64 :=
   .ite (.shift .lsr (vv lB) (.const 63)) hang
   (.seq (callI lY lA2)
     (rebuild (eqE lY lA2) (.call (some (some (.local, lW), none)) fInternProj [vv lA1, vv lY, vv lB]) (setRetL G)))
 
-def projI (G : BitVec 64) : ProgHOL 64 :=
+def projI (G : VGeo) : ProgHOL 64 :=
   probedL G (viewH (.seq (.assign .local lA1 (.load .one (.op .add [vv lRp, .const 0])))
     (.seq (.assign .local lA2 (.load .one (.op .add [vv lRp, .const 8])))
     (.ite (.cmp .equal (vv lRn) (.const 2)) (.seq (.assign .local lB (.const 0)) (projRestI G))
       (.ite (.cmp .equal (vv lRn) (.const 3))
         (.seq (.assign .local lB (.load .one (.op .add [vv lRp, .const 16]))) (projRestI G)) hang)))))
 
-def coreI (G : BitVec 64) : ProgHOL 64 :=
+def coreI (G : VGeo) : ProgHOL 64 :=
   .ite (.cmp .equal (vv pFu) (.const 0)) hang
   (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq (storeDerived 9 10)
   (.ite (.cmp .equal (.op .and [vv lDo1, .const 1]) (.const 0)) (.return (vv pH))
@@ -104,7 +100,7 @@ def coreI (G : BitVec 64) : ProgHOL 64 :=
   (.ite (tagIsE pH 2) sortI
   (.ite (tagIsE pH 3) constI (.return (vv pH))))))))))))))
 
-def ilpBody (C : Ctx) : ProgHOL 64 := prologue inst1Locals (coreI (C.mG (.e .instLP)))
+def ilpBody (C : Ctx) : ProgHOL 64 := prologue inst1Locals (coreI (C.mg (.e .instLP)))
 
 section
 variable {σ : Type}
@@ -236,7 +232,7 @@ end
 
 theorem instLPGet_run (k : EIdx × Nat) (s : AState) : instLPGet k s = .ok ((memoSel .instLP s.memos)[k]?, s) := rfl
 theorem instLPSet_run (k : EIdx × Nat) (r : EIdx) (s : AState) :
-    instLPSet k r s = .ok ((), { s with memos := memoUpd .instLP s.memos ((memoSel .instLP s.memos).insert k r) }) :=
+    instLPSet k r s = .ok ((), { s with memos := memoUpd .instLP s.memos (instLCacheIns (memoSel .instLP s.memos) k r) }) :=
   rfl
 
 section
@@ -248,11 +244,10 @@ theorem probedL_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem}
     (h : EIdx) (miss : ProgHOL 64) (m : AM EIdx)
     (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB)
     (hmiss : SpecR (Inv (σ := σ) (ctxH C H) s ((lX, 0) :: Γ) [] DI) miss s m (PostILP (ctxH C H))) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (probedL (C.mG (.e .instLP)) miss) s
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (probedL (C.mg (.e .instLP)) miss) s
       (do match ← instLPGet (h, 0) with | some r => pure r | none => m) (PostILP (ctxH C H)) := by
   unfold probedL
-  refine specR_memoGetI (C := ctxH C H) (ctxOK_H hok H) .instLP (by decide) instLPGet instLPGet_run hcG hcP lX (vv pH)
-    (.const 0) h 0 (by decide) (by decide) (by simp [hh]) rfl hkb (fun r => ?_)
+  refine specR_icGetLP (C := ctxH C H) lX pH (by decide) h (by decide) hh (fun r => ?_)
   cases r with
   | some w =>
     refine specR_ifI (vv lX) (Enc.idxW w + 1) (by simp [optW, optWG]) (fun _ => ?_)
@@ -268,11 +263,10 @@ theorem setRetL_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem}
     (hcI : C.code.lookup fMemoIns = some ([(pG, .one), (pLen, .one), (pVal, .one)], memoInsBody, .one))
     (h r : EIdx) (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB)
     (hw : Γ.get lW = some (Enc.idxW r)) :
-    SpecR (Inv (σ := σ) (ctxH C H1) s Γ M DI) (setRetL (C.mG (.e .instLP))) s (do instLPSet (h, 0) r; pure r)
+    SpecR (Inv (σ := σ) (ctxH C H1) s Γ M DI) (setRetL (C.mg (.e .instLP))) s (do instLPSet (h, 0) r; pure r)
       (PostILP (ctxH C H)) := by
   unfold setRetL
-  refine specR_memoSetI (C := ctxH C H1) (ctxOK_H hok H1) .instLP (by decide) instLPSet instLPSet_run hcS hcI lX (vv pH)
-    (.const 0) (vv lW) h 0 r (by decide) (by decide) (by simp [hh]) rfl (by simp [hw]) hkb (fun w => ?_)
+  refine specR_icSetLP (C := ctxH C H1) (ctxOK_H hok H1) lX pH lW (by decide) (by decide) h r (by decide) hh hw ?_
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [hw])
     (fun t ht => ⟨H1, hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
@@ -400,7 +394,7 @@ theorem appI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1))) (hh : Γ.get pH = some (Enc.idxW h))
     (hkp : Γ.get pKp = some (cellA C ko)) (hus : Γ.get pUs = some (Enc.idxW usH))
     (hkb : Γ.get lKb = some C.KB) (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (binI (C.mG (.e .instLP)) fInternApp) s
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (binI (C.mg (.e .instLP)) fInternApp) s
       (instLPArmApp ks vsL n h f a) (PostILP (ctxH C H)) := by
   obtain ⟨df, da⟩ := kids2 hp.ok.wf hv hden (f := f) (a := a) (Or.inr (Or.inr ⟨ConLeche.Expr.app, rfl⟩))
   refine specR_congr (m' := do match ← instLPGet (h, 0) with | some r => pure r | none => appMiss ks vsL n h f a)
@@ -464,7 +458,7 @@ theorem lamI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1))) (hh : Γ.get pH = some (Enc.idxW h))
     (hkp : Γ.get pKp = some (cellA C ko)) (hus : Γ.get pUs = some (Enc.idxW usH))
     (hkb : Γ.get lKb = some C.KB) (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (binI (C.mG (.e .instLP)) fInternLam) s
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (binI (C.mg (.e .instLP)) fInternLam) s
       (instLPArmLam ks vsL n h f a) (PostILP (ctxH C H)) := by
   obtain ⟨df, da⟩ := kids2 hp.ok.wf hv hden (f := f) (a := a) (Or.inr (Or.inr ⟨ConLeche.Expr.lam, rfl⟩))
   refine specR_congr (m' := do match ← instLPGet (h, 0) with | some r => pure r | none => lamMiss ks vsL n h f a)
@@ -528,7 +522,7 @@ theorem forI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
     (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1))) (hh : Γ.get pH = some (Enc.idxW h))
     (hkp : Γ.get pKp = some (cellA C ko)) (hus : Γ.get pUs = some (Enc.idxW usH))
     (hkb : Γ.get lKb = some C.KB) (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (binI (C.mG (.e .instLP)) fInternForallE) s
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (binI (C.mg (.e .instLP)) fInternForallE) s
       (instLPArmForallE ks vsL n h f a) (PostILP (ctxH C H)) := by
   obtain ⟨df, da⟩ := kids2 hp.ok.wf hv hden (f := f) (a := a) (Or.inr (Or.inr ⟨ConLeche.Expr.forallE, rfl⟩))
   refine specR_congr (m' := do match ← instLPGet (h, 0) with | some r => pure r | none => forMiss ks vsL n h f a)
@@ -601,7 +595,7 @@ theorem letLP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1))) (hh : Γ.get pH = some (Enc.idxW h))
     (hkp : Γ.get pKp = some (cellA C ko)) (hus : Γ.get pUs = some (Enc.idxW usH))
     (hkb : Γ.get lKb = some C.KB) (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (letLP (C.mG (.e .instLP))) s
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (letLP (C.mg (.e .instLP))) s
       (instLPArmLet ks vsL n h ty v b) (PostILP (ctxH C H)) := by
   obtain ⟨dty, dv, db⟩ := kids3 hp.ok.wf hv hden
   refine specR_congr (m' := do match ← instLPGet (h, 0) with | some r => pure r | none => letMiss ks vsL n h ty v b)
@@ -673,7 +667,7 @@ theorem projRestI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
     (hkp : Γ.get pKp = some (cellA C ko)) (hus : Γ.get pUs = some (Enc.idxW usH))
     (hkb : Γ.get lKb = some C.KB) (ha1 : Γ.get lA1 = some (Enc.idxW nm)) (ha2 : Γ.get lA2 = some (Enc.idxW e))
     (hlb : Γ.get lB = some (BitVec.ofNat 64 i)) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (projRestI (C.mG (.e .instLP))) s (projMiss ks vsL n h nm i e)
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (projRestI (C.mg (.e .instLP))) s (projMiss ks vsL n h nm i e)
       (PostILP (ctxH C H)) := by
   unfold projRestI projMiss
   refine specR_ifI (.shift .lsr (vv lB) (.const 63)) (BitVec.ofNat 64 i >>> (63 : BitVec 64).toNat)
@@ -700,7 +694,7 @@ theorem projI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1))) (hh : Γ.get pH = some (Enc.idxW h))
     (hkp : Γ.get pKp = some (cellA C ko)) (hus : Γ.get pUs = some (Enc.idxW usH))
     (hkb : Γ.get lKb = some C.KB) (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (projI (C.mG (.e .instLP))) s
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (projI (C.mg (.e .instLP))) s
       (instLPArmProj ks vsL n h nm i e) (PostILP (ctxH C H)) := by
   have hde : (denoteE s.store e).isSome = true := by
     have hd := hden
@@ -801,7 +795,7 @@ theorem fvarRestI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
     (hkp : Γ.get pKp = some (cellA C ko)) (hus : Γ.get pUs = some (Enc.idxW usH))
     (hkb : Γ.get lKb = some C.KB) (ha1 : Γ.get lA1 = some (Enc.idxW ty))
     (hlb : Γ.get lB = some (BitVec.ofNat 64 idx)) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (fvarRestI (C.mG (.e .instLP))) s (fvarMiss ks vsL n h idx ty)
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (fvarRestI (C.mg (.e .instLP))) s (fvarMiss ks vsL n h idx ty)
       (PostILP (ctxH C H)) := by
   unfold fvarRestI fvarMiss
   refine specR_ifI (.shift .lsr (vv lB) (.const 63)) (BitVec.ofNat 64 idx >>> (63 : BitVec 64).toNat)
@@ -828,7 +822,7 @@ theorem fvarI_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (hfu : Γ.get pFu = some (BitVec.ofNat 64 (n + 1))) (hh : Γ.get pH = some (Enc.idxW h))
     (hkp : Γ.get pKp = some (cellA C ko)) (hus : Γ.get pUs = some (Enc.idxW usH))
     (hkb : Γ.get lKb = some C.KB) (hfle : Γ.get lFle = some C.FLe) (hdir : Γ.get lDir = some C.L.DIR) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (fvarI (C.mG (.e .instLP))) s
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ M DI) (fvarI (C.mg (.e .instLP))) s
       (instLPArmFVar ks vsL n h idx ty) (PostILP (ctxH C H)) := by
   have hdt : (denoteE s.store ty).isSome = true := by
     have hd := hden

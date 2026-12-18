@@ -32,21 +32,24 @@ variable {σ : Type}
 
 /-! ## A memo region's representation, by kind -/
 
-/-- Memo region `k`'s representation: `instL` is the cache, every other memo a table (`MemoAt`). -/
+/-- Memo region `k`'s representation: `instL` and `instLP` are caches, every other memo a table (`MemoAt`). -/
 def MemoAtE : MemoK → PanSemStateFiniteExact 64 σ → BitVec 64 → VGeo → Std.HashMap (EIdx × Nat) EIdx → Prop
   | .instL, t, _, g, m => ICacheAt t g m
   | .inst1, t, G, g, m => MemoAt t G g m
   | .lift, t, G, g, m => MemoAt t G g m
   | .abs1, t, G, g, m => MemoAt t G g m
   | .inst1L, t, G, g, m => MemoAt t G g m
-  | .instLP, t, G, g, m => MemoAt t G g m
+  | .instLP, t, _, g, m => ICacheAt t g m
 
-theorem memoAtE_ne {k : MemoK} (hk : k ≠ .instL) {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
+theorem memoAtE_ne {k : MemoK} (hk : k ≠ .instL) (hk' : k ≠ .instLP) {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
     {m : Std.HashMap (EIdx × Nat) EIdx} : MemoAtE k t G g m = MemoAt t G g m := by
-  cases k <;> first | rfl | exact absurd rfl hk
+  cases k <;> first | rfl | exact absurd rfl hk | exact absurd rfl hk'
 
 theorem memoAtE_instL {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
     {m : Std.HashMap (EIdx × Nat) EIdx} : MemoAtE .instL t G g m = ICacheAt t g m := rfl
+
+theorem memoAtE_instLP {t : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
+    {m : Std.HashMap (EIdx × Nat) EIdx} : MemoAtE .instLP t G g m = ICacheAt t g m := rfl
 
 theorem memoAtE_frame {k : MemoK} {t u : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
     {m : Std.HashMap (EIdx × Nat) EIdx}
@@ -56,7 +59,7 @@ theorem memoAtE_frame {k : MemoK} {t u : PanSemStateFiniteExact 64 σ} {G : BitV
   cases k
   · exact memoAt_frame h hm hdsc hd
   · exact icacheAt_frame h hm hd
-  all_goals exact memoAt_frame h hm hdsc hd
+  all_goals first | exact memoAt_frame h hm hdsc hd | exact icacheAt_frame h hm hd
 
 theorem memoAtE_of_eq {k : MemoK} {t u : PanSemStateFiniteExact 64 σ} {G : BitVec 64} {g : VGeo}
     {m : Std.HashMap (EIdx × Nat) EIdx}

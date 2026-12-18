@@ -66,18 +66,18 @@ theorem specR_memoClearIG {β : Type} {C : Ctx} (hok : CtxOK C) (mk : MemoK) (hn
     (hoC : MirrorEq s'.caches s.caches) (hco : CachesOK s → CachesOK s')
     {Γ : Env} {M : Mem} {D : List MlS}
     {rest : ProgHOL 64} {k : Unit → AM β} {R : β → BitVec 64 → AState → PState σ → Prop} (hj : lJ0 ∈ D)
-    (hk : SpecR (Inv C s' (Γ.kill [lJ0]) [] D) rest s' (k ()) R) :
+    (hk : SpecR (Inv C s' (Γ.kill [lJ0]) [] D) rest s' (k ()) R) (hne' : mk ≠ .instLP := by decide) :
     SpecR (Inv C s Γ M D) (clearCode (C.mg (.e mk)) rest) s (clearOp >>= k) R := by
   intro t ht
   obtain ⟨w0, hw0⟩ := ht.decl lJ0 hj
-  rcases clearCode_core t _ _ _ (by have hx := ht.sr.memo mk; rw [memoAtE_ne hne] at hx; exact hx) rest w0 hw0 (fun j hj' => hok.mdescMemo (.e mk) (.e mk) j hj') with
+  rcases clearCode_core t _ _ _ (by have hx := ht.sr.memo mk; rw [memoAtE_ne hne hne'] at hx; exact hx) rest w0 hw0 (fun j hj' => hok.mdescMemo (.e mk) (.e mk) j hj') with
     hs | ⟨t4, he, hmem, hout, hd4, hg4, hc4, hl4, hj4⟩
   · exact Or.inl hs
   have hsr' : SR C s' t4 :=
     sr_upd_region hok (.e mk) ht.sr hout hd4 hg4 hc4 hst hpn
       (fun k' e => hoE k' (fun x => e (by rw [x])))
       (fun k' _ => hoN k')
-      (fun k' e => by injection e with e; subst e; rw [hsame, memoAtE_ne hne]; exact hmem)
+      (fun k' e => by injection e with e; subst e; rw [hsame, memoAtE_ne hne hne']; exact hmem)
       (fun k' e => by simp at e)
       (fun _ _ => hoC) (fun _ e => by simp at e) (fun _ _ => by simp) (fun _ => by simp) hoC (hco ht.sr.cok)
   rw [he]
@@ -96,9 +96,9 @@ def ilpfBody (C : Ctx) : ProgHOL 64 :=
   prologue ilpfLocals
   (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq (storeDerived 9 10)
   (.ite (.cmp .equal (.op .and [vv lDo1, .const 1]) (.const 0)) (.return (vv pH))
-  (clearCode (C.mg (.e .instLP))
+  (.seq (icClearC (C.mg (.e .instLP)))
     (.seq (.call (some (some (.local, lW), none)) fInstLP [vv pFu, vv pH, vv pKp, vv pUs])
-      (clearCode (C.mg (.e .instLP)) (.return (vv lW)))))))))
+      (.seq (icClearC (C.mg (.e .instLP))) (.return (vv lW)))))))))
 
 /-- The three per-call memos of `instantiateLevelParams`, cleared. -/
 def clr3 (s : AState) : AState := { s with memos := { s.memos with instLPC := ∅, instLPLC := ∅, instLPLsC := ∅ } }
@@ -176,7 +176,7 @@ theorem ilpf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
       (do let r ← instLPGo ks vsL fuel h; instLPClear; pure r))
     (by simp only [bind, StateT.bind, Except.bind]; rw [e1]; simp only; rw [e2]) ?_
   have hst3 : s3.store = s.store := by rw [← hs3]; rfl
-  refine specR_memoClearIG (C := ctxH C H) (ctxOK_H hok H) .instLP (by decide) _ hrun hst3 (by rw [← hs3]; rfl)
+  refine specR_icClearLPG (C := ctxH C H) (ctxOK_H hok H) _ hrun hst3 (by rw [← hs3]; rfl)
     (fun k hk => by rw [← hs3]; cases k <;> first | rfl | exact absurd rfl hk) (fun k => by rw [← hs3]; cases k <;> rfl)
     (by rw [← hs3]; rfl)
     (by rw [← hs3]; show MirrorEq c2 s.caches; rw [ec2]; simp only [withC]; rw [ec1]; exact mirrorEq_refl _)
@@ -199,7 +199,7 @@ theorem ilpf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : C
         (pre_of_lookups hu ilpParams _ rfl hlk))
     (fun r w s4 H4 hp4 hw => ?_)
   subst hw
-  refine specR_memoClearIG (C := ctxH C H4) (ctxOK_H hok H4) .instLP (by decide) instLPClear (instLPClear_run s4) rfl rfl
+  refine specR_icClearLPG (C := ctxH C H4) (ctxOK_H hok H4) instLPClear (instLPClear_run s4) rfl rfl
     (fun k hk => by cases k <;> first | rfl | exact absurd rfl hk) (fun k => by cases k <;> rfl) rfl (mirrorEq_refl _)
     (fun hc => cachesOK_congr hc rfl ⟨rfl, rfl, rfl, rfl, rfl⟩) (by decide) ?_
   exact specR_returnI (vv lW) (Enc.idxW r) (by simp +decide [Env.kill])
