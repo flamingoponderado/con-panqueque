@@ -12,7 +12,10 @@ program narrows the scope of each `var x = c;` (a word constant) to the statemen
 * each declaration `var x = c; P` (body already narrowed) is pushed into `P` (`push`): statements
   before the first use of `x` and after its last use move out of the scope, the scope is split
   where `x` is dead (its old value is never read: `dk`), it is dropped where `x` does not occur, and
-  it is pushed into both branches of an `if` and into the body of another declaration.
+  it is pushed into both branches of an `if`, into the body of another declaration, and into the
+  body of a `while` whose condition does not read `x` and whose body never reads the old value of
+  `x` (each iteration then starts from `c`; the loop's own scope is gone, so the register allocator
+  no longer sees `x` live across the loop).
 
 The proof that the result behaves like the original is in `ConPanqueque/Logic/Narrow.lean`. -/
 
@@ -148,6 +151,8 @@ def push1 : Nat → MlS → BitVec 64 → ProgHOL 64 → ProgHOL 64
   | n, x, c, .ite e a b => if ev x e then decC x c (.ite e a b) else .ite e (push n x c a) (push n x c b)
   | n, x, c, .dec y sh e b =>
     if y ≠ x ∧ ev x e = false then .dec y sh e (push n x c b) else decC x c (.dec y sh e b)
+  | n, x, c, .while e b =>
+    if ev x e = false ∧ dk x b ≠ .dep then .while e (push n x c b) else decC x c (.while e b)
   | _, x, c, p => decC x c p
 end
 

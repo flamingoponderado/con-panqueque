@@ -112,6 +112,46 @@ theorem sim0_dec (x : MlS) (sh : ShapeHOL) (e : ExpHOL 64) {b b' : ProgHOL 64} (
       · simp only; rw [h3 hn]
     · exact rout_refl _
 
+theorem sim0_whileN (e : ExpHOL 64) {b b' : ProgHOL 64} (hb : Sim0 b b') {σ : Type} :
+    ∀ (n : Nat) (s : PanSemStateFiniteExact 64 σ), s.clock ≤ n →
+      ROut (evaluateHOLFiniteState s (.while e b)) (evaluateHOLFiniteState s (.while e b')) := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+  intro s hn
+  rw [evaluateHOLFiniteState_eq_evaluate_def s (.while e b), evaluateHOLFiniteState_eq_evaluate_def s (.while e b')]
+  dsimp only
+  split
+  · rename_i w hw
+    split
+    · split
+      · exact rout_refl _
+      · have h := hb _ (decClockHOLFinite s)
+        generalize hA : evaluateHOLFiniteState (decClockHOLFinite s) b = A at h ⊢
+        generalize evaluateHOLFiniteState (decClockHOLFinite s) b' = B at h ⊢
+        obtain ⟨r, u⟩ := A
+        have hu : u.clock < n := by
+          have := clock_of hA
+          have e : (decClockHOLFinite s).clock = s.clock - 1 := rfl
+          omega
+        cases r with
+        | none => rw [rout_eq h trivial]; exact ih u.clock hu u (Nat.le_refl _)
+        | some r =>
+          cases r with
+          | «continue» => rw [rout_eq h trivial]; exact ih u.clock hu u (Nat.le_refl _)
+          | «break» => rw [rout_eq h trivial]; exact rout_refl _
+          | _ =>
+            obtain ⟨r', u'⟩ := B
+            obtain ⟨h1, h2, h3⟩ := h
+            simp only at h1 h2 h3
+            subst h1
+            exact ⟨rfl, h2, fun hn => by simp [Normalish] at hn⟩
+    · exact rout_refl _
+  · exact rout_refl _
+
+theorem sim0_while (e : ExpHOL 64) {b b' : ProgHOL 64} (hb : Sim0 b b') : Sim0 (.while e b) (.while e b') :=
+  fun _ s => sim0_whileN e hb s.clock s (Nat.le_refl _)
+
 theorem eqE_seq {a a' b b' : ProgHOL 64} (ha : EqE a a') (hb : EqE b b') : EqE (.seq a b) (.seq a' b') := by
   intro σ s
   rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq a b), evaluateHOLFiniteState_eq_evaluate_def s (.seq a' b')]
@@ -474,6 +514,131 @@ theorem dec_eqE (x : MlS) (c : BitVec 64) {y : MlS} (sh : ShapeHOL) {e : ExpHOL 
     · have hf : shapeEqHOL sh (shapeOfHOLExact v) = false := by simpa using hsv
       simp only [hf, Bool.false_eq_true, ite_false]; rw [resVar_upd_self]
 
+/-! ## Into a loop body -/
+
+/-- A run of `while e b` from `o` and of `while e (var x = c; b)` from `o` with `x` reset to `X`. -/
+def WR (x : MlS) (X : Option (ValueHOL 64)) {σ : Type}
+    (A B : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ) : Prop :=
+  B.1 = A.1 ∧ B.2 = { A.2 with locals := B.2.locals } ∧
+    (Normalish A.1 → B.2.locals = HolFiniteMapExact.resVarEq A.2.locals (x, X))
+
+theorem wr_L {x : MlS} {X : Option (ValueHOL 64)} {σ : Type} (r : Option (PanSemResultExact 64))
+    (o : PanSemStateFiniteExact 64 σ) :
+    WR x X (r, o) (r, { o with locals := HolFiniteMapExact.resVarEq o.locals (x, X) }) :=
+  ⟨rfl, rfl, fun _ => rfl⟩
+
+theorem upd_resVar (x : MlS) (L : HolFiniteMapExact MlS (ValueHOL 64)) (X : Option (ValueHOL 64)) (v : ValueHOL 64) :
+    (HolFiniteMapExact.resVarEq L (x, X)).update (x, v) = L.update (x, v) := by
+  apply HolFiniteMapExact.ext; funext z
+  by_cases hz : z = x
+  · subst hz; rw [upd_self, upd_self]
+  · rw [upd_at (Ne.symm hz), upd_at (Ne.symm hz), resVar_at (Ne.symm hz)]
+
+theorem whileW (x : MlS) (c : BitVec 64) (e : ExpHOL 64) (b : ProgHOL 64) (he : ev x e = false)
+    (hd : dk x b ≠ .dep) (X : Option (ValueHOL 64)) {σ : Type} :
+    ∀ (n : Nat) (o : PanSemStateFiniteExact 64 σ), o.clock ≤ n → ShOne (o.locals.lookup x) →
+      WR x X (evaluateHOLFiniteState o (.while e b))
+        (evaluateHOLFiniteState { o with locals := HolFiniteMapExact.resVarEq o.locals (x, X) }
+          (.while e (decC x c b))) := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+  intro o hn hsh
+  have hL : ∀ y, y ≠ x → (HolFiniteMapExact.resVarEq o.locals (x, X)).lookup y = o.locals.lookup y :=
+    fun y hy => resVar_at (Ne.symm hy) _ _
+  rw [evaluateHOLFiniteState_eq_evaluate_def o (.while e b),
+    evaluateHOLFiniteState_eq_evaluate_def { o with locals := HolFiniteMapExact.resVarEq o.locals (x, X) }
+      (.while e (decC x c b))]
+  dsimp only
+  simp only [evalHOLFinite]
+  rw [eval_offx o _ x hL e he]
+  rcases hcv : (@evalHOLExact 64 σ _ o.toExact (fun a => Classical.propDecidable (o.memaddrs a)) e) with
+    _ | ⟨⟨⟨w⟩⟩ | _ | ⟨_, _⟩⟩ <;> (try simp only [hcv]) <;> (try exact wr_L _ o)
+  by_cases hw : w ≠ 0
+  · rw [ite_eq_left hw, ite_eq_left hw]
+    by_cases hk : o.clock = 0
+    · rw [ite_eq_left hk, ite_eq_left (show ({ o with locals := HolFiniteMapExact.resVarEq o.locals (x, X) } :
+        PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
+      exact ⟨rfl, rfl, fun h => by simp [Normalish] at h⟩
+    rw [ite_eq_right hk, ite_eq_right (show ¬ ({ o with locals := HolFiniteMapExact.resVarEq o.locals (x, X) } :
+      PanSemStateFiniteExact 64 σ).clock = 0 from hk)]
+    rw [show decClockHOLFinite { o with locals := HolFiniteMapExact.resVarEq o.locals (x, X) } =
+      { decClockHOLFinite o with locals := HolFiniteMapExact.resVarEq o.locals (x, X) } from rfl]
+    rw [E_decC]
+    have es : setVarHOLFinite x (.val (.word c))
+        ({ decClockHOLFinite o with locals := HolFiniteMapExact.resVarEq o.locals (x, X) } : PanSemStateFiniteExact 64 σ) =
+        { decClockHOLFinite o with locals := o.locals.update (x, .val (.word c)) } := by
+      simp only [setVarHOLFinite]; rw [upd_resVar]
+    rw [es]
+    simp only [resVar_self]
+    obtain ⟨v0, hv0, hs0⟩ := hsh
+    have hb := fl (σ := σ) x (decClockHOLFinite o).clock b hd (decClockHOLFinite o) (o.locals.update (x, .val (.word c)))
+      (Nat.le_refl _) (fun y hy => upd_at (Ne.symm hy) _ _)
+      (Or.inl (by
+        show SameSh (o.locals.lookup x) ((o.locals.update (x, .val (.word c))).lookup x)
+        rw [upd_self, hv0]; show shapeOfHOLExact v0 = shapeOfHOLExact (.val (.word c)); rw [hs0, shape_val]))
+    have hk1 := kp (σ := σ) x (decClockHOLFinite o).clock b (decClockHOLFinite o) (Nat.le_refl _)
+    generalize hW : evaluateHOLFiniteState (decClockHOLFinite o) b = W1 at hb hk1 ⊢
+    generalize evaluateHOLFiniteState { decClockHOLFinite o with locals := o.locals.update (x, .val (.word c)) } b = W2
+      at hb ⊢
+    obtain ⟨r1, w1⟩ := W1
+    obtain ⟨r2, w2⟩ := W2
+    obtain ⟨h1, h2, h3, -⟩ := hb
+    simp only at h1 h2 h3
+    subst h1
+    have hcw : w1.clock < n := by
+      have := clock_of hW; simp [decClockHOLFinite] at this; omega
+    have hnx : Normalish r2 → ({ w2 with locals := HolFiniteMapExact.resVarEq w2.locals (x, X) } :
+        PanSemStateFiniteExact 64 σ) = { w1 with locals := HolFiniteMapExact.resVarEq w1.locals (x, X) } := by
+      intro hn'
+      obtain ⟨hx, -⟩ := h3 hn'
+      rw [resVar_eq_of_off (fun z hz => hx.off z hz) X, h2]
+    have hsh1 : Normalish r2 → ShOne (w1.locals.lookup x) := fun hn' =>
+      (hk1 hn').2 ⟨v0, hv0, hs0⟩
+    cases r2 with
+    | none =>
+      simp only
+      rw [hnx trivial]
+      exact ih w1.clock hcw w1 (Nat.le_refl _) (hsh1 trivial)
+    | some r =>
+      cases r with
+      | «continue» =>
+        simp only
+        rw [hnx trivial]
+        exact ih w1.clock hcw w1 (Nat.le_refl _) (hsh1 trivial)
+      | «break» =>
+        simp only
+        rw [hnx trivial]
+        exact wr_L _ w1
+      | _ =>
+        simp only
+        refine ⟨rfl, ?_, fun h => by simp [Normalish] at h⟩
+        simp only; rw [h2]
+  · rw [ite_eq_right hw, ite_eq_right hw]
+    exact wr_L _ o
+
+/-- Into the body of a `while` whose condition does not read the variable and whose body never reads
+its old value. -/
+theorem whileIn_sim (x : MlS) (c : BitVec 64) (e : ExpHOL 64) (b : ProgHOL 64) (he : ev x e = false)
+    (hd : dk x b ≠ .dep) : Sim0 (decC x c (.while e b)) (.while e (decC x c b)) := by
+  intro σ s
+  rw [E_decC]
+  have h := whileW x c e b he hd (s.locals.lookup x) (setVarHOLFinite x (.val (.word c)) s).clock
+    (setVarHOLFinite x (.val (.word c)) s) (Nat.le_refl _) ⟨_, upd_self _ _ _, shape_val _⟩
+  have es : ({ setVarHOLFinite x (.val (.word c)) s with
+      locals := HolFiniteMapExact.resVarEq (setVarHOLFinite x (.val (.word c)) s).locals (x, s.locals.lookup x) } :
+      PanSemStateFiniteExact 64 σ) = s := by
+    simp only [setVarHOLFinite]; rw [resVar_upd_self]
+  rw [es] at h
+  generalize evaluateHOLFiniteState (setVarHOLFinite x (.val (.word c)) s) (.while e b) = A at h ⊢
+  generalize evaluateHOLFiniteState s (.while e (decC x c b)) = B at h ⊢
+  obtain ⟨r, u⟩ := A
+  obtain ⟨r', u'⟩ := B
+  obtain ⟨h1, h2, h3⟩ := h
+  simp only at h1 h2 h3
+  subst h1
+  exact ⟨rfl, by simp only; rw [h2], fun hn => h3 hn⟩
+
 /-! ## `push` -/
 
 theorem dk_ofL (x : MlS) : ∀ l : List (ProgHOL 64), dk x (ofL l) = dkL x l
@@ -506,6 +671,12 @@ theorem push1_sim (n : Nat) (ih : ∀ p, Sim0 (decC x c p) (push n x c p)) :
     split
     · rename_i h
       exact sim0_trans (sim0_of_eqE (dec_eqE x c sh b h.1 h.2)) (sim0_dec y sh e (ih b))
+    · exact sim0_refl _
+  | «while» e b =>
+    unfold push1
+    split
+    · rename_i h
+      exact sim0_trans (whileIn_sim x c e b h.1 h.2) (sim0_while e (ih b))
     · exact sim0_refl _
   | _ => unfold push1; exact sim0_refl _
 
