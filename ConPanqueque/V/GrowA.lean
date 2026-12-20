@@ -99,7 +99,7 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
     have a2 : g.D.toNat + 16 * g.cap ≤ g.KH.toNat := hT.layD
     have a3 : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
     omega
-  rcases growChk_spec t g enc rows ders slots hu b' hgeo hcap hL hroom lm ls lr lc lcap with hs | ⟨hn1, hsame | ⟨hbg, hG⟩⟩
+  rcases growChk_spec t g enc rows ders slots hu b' hgeo hcap hL hroom lm ls lr lc lcap with hs | ⟨hn1, hsame | ⟨b2, hlt2, hbg, hG⟩⟩
   · exact vresGA_stop (seq_stop _ _ _ hs)
   · -- no grow
     generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hsame
@@ -126,7 +126,7 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
       exact Or.inr ⟨hr, rows', ders', slots', hu', b', ⟨hb0, hbb, hT', hi', by rw [e3]; show s1.memaddrs _; rw [d1]; exact hC16d,
         by rw [e6 hlayC]; show s1.memory _ = _; rw [m1]; exact hC16⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1,
         e4.trans ta1, fun c hc => by rw [e5 c hc]; show s1.memory _ = _; rw [m1]⟩
-  · -- grown to `b' + 1`
+  · -- grown to `b2`
     generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hG
     obtain ⟨q1, s1⟩ := q
     simp only at hn1 hG; subst hn1
@@ -142,8 +142,8 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
     obtain ⟨L, eL⟩ := dec_word' s1 lKa kaE g.KH _ (eval_kaE s1 g hKA1 (by omega) hT1.cnt.1 hT1.top.1 (by rw [l1 _ (by decide)]; exact lc))
     rw [eL]; apply vresGA_locals
     let s2 := setVarHOLFinite lKa (.val (.word g.KH)) s1
-    rcases internVA_spec s2 enc dW dR hz hwd mkI base icap hmk hinj tb rows ders sl hu (g.live (b' + 1)) x d K rfl
-        (show b' + 1 ≤ 56 by omega) hcap hci (vt_of_eq hT1 rfl rfl) hi1 hrel hder hK1 hKl hKout
+    rcases internVA_spec s2 enc dW dR hz hwd mkI base icap hmk hinj tb rows ders sl hu (g.live b2) x d K rfl
+        (show b2 ≤ 56 by omega) hcap hci (vt_of_eq hT1 rfl rfl) hi1 hrel hder hK1 hKl hKout
         (by lk [s2]; rw [l1 _ (by decide)]; exact lK') (by lk [s2]; rw [l1 _ (by decide)]; exact ll) (by lk [s2]; exact hM1)
         (by lk [s2]; rw [l1 _ (by decide)]; exact ls) (by lk [s2]; rw [l1 _ (by decide)]; exact lr)
         (by lk [s2]; rw [l1 _ (by decide)]; exact lc)
@@ -155,7 +155,7 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
       ⟨h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩, hKA'⟩
     · exact vresGA_stop h
     · refine ⟨?_, hKA'⟩
-      exact Or.inr ⟨hr, rows', ders', slots', hu', b' + 1, ⟨by omega, hbg, hT', hi', by rw [e3]; show s1.memaddrs _; rw [d1]; exact hC16d,
+      exact Or.inr ⟨hr, rows', ders', slots', hu', b2, ⟨by omega, hbg, hT', hi', by rw [e3]; show s1.memaddrs _; rw [d1]; exact hC16d,
         by rw [e6 hlayC]; exact hm1⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
         fun c hc => by rw [e5 c hc]; exact hfr1 c hc⟩
 

@@ -7,13 +7,16 @@ open ConRon.Arena
 # Growing a table's live slot range
 
 A table's slot band holds `g.n` slots, but only the first `2^b'` of them are in use (the *live* size,
-`g.live b'`); the mask `2^b' − 1` sits in the word at `C + 16`. `growV` doubles the live size: the mask
-becomes `2^(b'+1) − 1` (in the local `cm` and at `C + 16`), slots `[0, 2^(b'+1))` are zeroed, and every row
-`0 … count − 1` is re-inserted at the first empty slot of its new probe path (hash its key, walk from the
-home slot to a zero slot, store `i + 1`). `growChk` runs it before an intern when the table is at least half
-full and has room, or at least a quarter full while its rows are under half the capacity: so a table's slot array costs a constant per row instead of a page per row.
+`g.live b'`); the mask `2^b' − 1` sits in the word at `C + 16`. `growV` quadruples the live size while
+`2^(b'+1)` is below the row capacity (`maskStep`), else doubles it: the mask becomes `2^b2 − 1` (in the local
+`cm` and at `C + 16`), slots `[0, 2^b2)` are zeroed, and every row `0 … count − 1` is re-inserted at the first
+empty slot of its new probe path (hash its key, walk from the home slot to a zero slot, store `i + 1`).
+`growChk` runs it before an intern when the table is at least half full and has room: so a table's slot array
+costs a constant per row instead of a page per row, and a row is re-inserted about a third of a time on
+average (each re-insertion is a random slot access; growing 4× at load 1/2 re-inserts fewer rows into a
+smaller table than growing 2× at load 1/4 did).
 
-`growV_spec`: a stop, or the same rows, derived words and key heap at the doubled live size, with a slot
+`growV_spec`: a stop, or the same rows, derived words and key heap at a larger live size `2^b2`, with a slot
 list satisfying the cons table's invariant (`ConsModel.Inv`) at the new home function.
 -/
 
@@ -101,11 +104,18 @@ def zeroLoop : ProgHOL 64 :=
     (.seq (.store (.op .add [vv lS, .shift .lsl (vv lGj) (.const 3)]) (.const 0))
       (.assign .local lGj (.op .add [vv lGj, .const 1])))
 
-/-- Double the live size: new mask in `cm` and at `C + 16`, zero the live slots, re-insert every row. -/
+/-- The new mask: `4·2^b' − 1` when `2^(b'+1) ≤ cap` (the band, `2·cap` slots or more, has room for it),
+else `2·2^b' − 1`. -/
+def maskStep : ProgHOL 64 :=
+  .ite (.cmp .lower (.op .add [.shift .lsl (vv lM) (.const 1), .const 1]) (vv lCap))
+    (.assign .local lM (.op .add [.shift .lsl (vv lM) (.const 2), .const 3]))
+    (.assign .local lM (.op .add [.shift .lsl (vv lM) (.const 1), .const 1]))
+
+/-- Grow the live size (`maskStep`): new mask in `cm` and at `C + 16`, zero the live slots, re-insert every row. -/
 def growV : ProgHOL 64 :=
   .dec lWa .one (.const 0) (.dec lWn .one (.const 0) (.dec lWh .one (.const 0) (.dec lWg .one (.const 0)
   (.dec lGj .one (.const 0) (.dec lGs .one (.const 0) (.dec lGv .one (.const 0)
-   (.seq (.assign .local lM (.op .add [.shift .lsl (vv lM) (.const 1), .const 1]))
+   (.seq maskStep
    (.seq (.store (.op .add [vv lC0, .const 16]) (vv lM))
    (.seq zeroLoop
    (.seq (.assign .local lGj (.const 0))
@@ -116,9 +126,7 @@ and below its row capacity. -/
 def growChk : ProgHOL 64 :=
   .dec lGn .one (.load .one (vv lC0))
     (.ite (.cmp .lower (vv lGn) (vv lCap))
-      (.ite (.cmp .lower (vv lM) (.op .add [.shift .lsl (vv lGn) (.const 1), .const 1])) growV
-        (.ite (.cmp .lower (vv lM) (.op .add [.shift .lsl (vv lGn) (.const 2), .const 1]))
-          (.ite (.cmp .lower (.shift .lsl (vv lGn) (.const 1)) (vv lCap)) growV .skip) .skip))
+      (.ite (.cmp .lower (vv lM) (.op .add [.shift .lsl (vv lGn) (.const 1), .const 1])) growV .skip)
       .skip)
 
 /-! ## The walk -/
@@ -634,13 +642,14 @@ theorem tn16 (X : BitVec 64) (h : X.toNat + 16 < 2 ^ 64) : (X + 16).toNat = X.to
 
 /-! ## The whole grow -/
 
-/-- What `growV` leaves, relative to the state `t` at its start (locals outside `A` and `cm` as in `t`). -/
+/-- What `growV` leaves, relative to the state `t` at its start (locals outside `A` and `cm` as in `t`), at the
+new live size `2^b2`. -/
 def GPost {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → List (BitVec 64))
-    (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (hu b' : Nat) (A : List MlS)
+    (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (hu b2 : Nat) (A : List MlS)
     (s : PanSemStateFiniteExact 64 σ) : Prop :=
-  (∃ sl, VT s enc rows ders sl (g.live (b' + 1)) hu ∧ Inv (homeV enc (b' + 1)) rows sl (2 ^ (b' + 1))) ∧
-  s.memory (g.C + 16) = .word (BitVec.ofNat 64 (2 ^ (b' + 1) - 1)) ∧
-  s.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ (b' + 1) - 1)))) ∧
+  (∃ sl, VT s enc rows ders sl (g.live b2) hu ∧ Inv (homeV enc b2) rows sl (2 ^ b2)) ∧
+  s.memory (g.C + 16) = .word (BitVec.ofNat 64 (2 ^ b2 - 1)) ∧
+  s.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ b2 - 1)))) ∧
   (∀ y, y ≠ lM → y ∉ A → s.locals.lookup y = t.locals.lookup y) ∧
   s.memaddrs = t.memaddrs ∧ s.code = t.code ∧ s.globals = t.globals ∧ s.topAddr = t.topAddr ∧
   (∀ c, ¬ inR g c → s.memory c = t.memory c) ∧
@@ -667,26 +676,94 @@ theorem gpost_dec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 σ
     · subst e; exact lookup_resVar_same _ _ _
     · rw [lookup_resVar_other _ _ _ _ e, hl y hy (by simp [e, hA])]; exact lookup_setVar_other _ _ e
 
+/-- The new live exponent `maskStep` picks. -/
+def gb (b' cap : Nat) : Nat := if 2 ^ (b' + 1) ≤ cap then b' + 2 else b' + 1
+
+theorem maskStep_eval (u : PanSemStateFiniteExact 64 σ) (b' cap : Nat) (hb : b' + 1 ≤ 56) (hcap : cap < 2 ^ 30)
+    (uM : u.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ b' - 1)))))
+    (uC : u.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 cap)))) :
+    evaluateHOLFiniteState u maskStep = (none, setVarHOLFinite lM (.val (.word (BitVec.ofNat 64 (2 ^ gb b' cap - 1)))) u) := by
+  have hp : 2 ^ (b' + 1) ≤ 2 ^ 56 := Nat.pow_le_pow_right (by decide) hb
+  have hp1 : 2 ^ (b' + 1) = 2 * 2 ^ b' := by rw [Nat.pow_succ]; omega
+  have hp2 : 2 ^ (b' + 2) = 4 * 2 ^ b' := by rw [Nat.pow_succ, Nat.pow_succ]; omega
+  have hpos : 0 < 2 ^ b' := Nat.two_pow_pos _
+  have e1 : (EV u, (.op .add [.shift .lsl (vv lM) (.const 1), .const 1])) =
+      some (.val (.word (BitVec.ofNat 64 (2 ^ (b' + 1) - 1)))) := by
+    rw [eval_add2 u _ _ _ _ (eval_shl u _ _ _ (eval_vv u lM _ uM) (by decide)) (eval_const u 1),
+      show (1 : BitVec 64).toNat = 1 from rfl, shl_ofNat _ _ (by omega)]
+    congr 3; apply BitVec.eq_of_toNat_eq; simp; omega
+  unfold maskStep
+  rw [ite_word u _ _ _ _ (ConsLoop.eval_cmp_of u .lower _ _ _ _ e1 (eval_vv u lCap _ uC))]
+  have e : (BitVec.ofNat 64 (2 ^ (b' + 1) - 1) < BitVec.ofNat 64 cap) ↔ 2 ^ (b' + 1) ≤ cap := by
+    rw [BitVec.lt_def]; simp; omega
+  by_cases h : 2 ^ (b' + 1) ≤ cap
+  · have hs : 2 ^ (b' + 1) < 2 ^ 30 := by omega
+    have hb30 : b' + 1 < 30 := by
+      rcases Nat.lt_or_ge (b' + 1) 30 with h' | h'
+      · exact h'
+      · have := Nat.pow_le_pow_right (show 0 < 2 by decide) h'; omega
+    have hq : 2 ^ (b' + 2) ≤ 2 ^ 31 := Nat.pow_le_pow_right (by decide) (by omega)
+    have e2 : (EV u, (.op .add [.shift .lsl (vv lM) (.const 2), .const 3])) =
+        some (.val (.word (BitVec.ofNat 64 (2 ^ (b' + 2) - 1)))) := by
+      rw [eval_add2 u _ _ _ _ (eval_shl u _ _ _ (eval_vv u lM _ uM) (by decide)) (eval_const u 3),
+        show (2 : BitVec 64).toNat = 2 from rfl, shl_ofNat _ _ (by omega)]
+      congr 3; apply BitVec.eq_of_toNat_eq; simp; omega
+    have hw : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 (2 ^ (b' + 1) - 1))
+        (BitVec.ofNat 64 cap) = true := by simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h]
+    simp only [hw, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
+    rw [ConsLoop.assign_local u lM _ _ _ e2 uM, gb, if_pos h]
+  · have hw : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 (2 ^ (b' + 1) - 1))
+        (BitVec.ofNat 64 cap) = false := by
+      have : ¬ BitVec.ofNat 64 (2 ^ (b' + 1) - 1) < BitVec.ofNat 64 cap := fun x => h (e.mp x)
+      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
+    simp only [hw, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
+    rw [ConsLoop.assign_local u lM _ _ _ e1 uM, gb, if_neg h]
+
 theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 σ) (g : VGeo)
     (enc : α → List (BitVec 64)) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu b' : Nat)
-    (hT : VT t enc rows ders slots (g.live b') hu) (hnd : rows.Nodup) (hb : b' + 1 ≤ 56)
-    (hroom : ∀ j, j < 2 ^ (b' + 1) → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j)))
-    (hlayS : g.S.toNat + 8 * 2 ^ (b' + 1) ≤ g.R.toNat) (hlayC : g.C.toNat + 24 ≤ g.S.toNat)
+    (hT : VT t enc rows ders slots (g.live b') hu) (hnd : rows.Nodup)
+    (hgn : g.n = 2 ^ g.b) (hgb : g.b ≤ 56) (h2cap : 2 * g.cap ≤ g.n) (hbg : b' + 1 ≤ g.b)
+    (hroomN : ∀ j, j < g.n → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j)))
+    (hlaySN : g.S.toNat + 8 * g.n ≤ g.R.toNat) (hlayC : g.C.toNat + 24 ≤ g.S.toNat)
     (hcap : g.cap < 2 ^ 30) (hC16 : t.memaddrs (g.C + 16))
     (lM' : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ b' - 1)))))
     (lS' : t.locals.lookup lS = some (.val (.word g.S))) (lR' : t.locals.lookup lR = some (.val (.word g.R)))
     (lC' : t.locals.lookup lC0 = some (.val (.word g.C)))
-    (lN' : t.locals.lookup lGn = some (.val (.word (BitVec.ofNat 64 rows.length)))) :
+    (lN' : t.locals.lookup lGn = some (.val (.word (BitVec.ofNat 64 rows.length))))
+    (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap)))) :
     Stop (evaluateHOLFiniteState t growV).1 ∨ ((evaluateHOLFiniteState t growV).1 = none ∧
-      GPost t g enc rows ders hu b' [] (evaluateHOLFiniteState t growV).2) := by
+      ∃ b2, b' < b2 ∧ b2 ≤ g.b ∧ GPost t g enc rows ders hu b2 [] (evaluateHOLFiniteState t growV).2) := by
+  have hbg2 : gb b' g.cap ≤ g.b ∧ b' < gb b' g.cap := by
+    unfold gb
+    by_cases h : 2 ^ (b' + 1) ≤ g.cap
+    · rw [if_pos h]
+      refine ⟨?_, by omega⟩
+      have hp2 : 2 ^ (b' + 2) = 2 * 2 ^ (b' + 1) := by rw [Nat.pow_succ]; omega
+      rcases Nat.lt_or_ge (b' + 1) g.b with h' | h'
+      · omega
+      · have := Nat.pow_le_pow_right (show 0 < 2 by decide) h'
+        have := Nat.two_pow_pos (b' + 1)
+        omega
+    · rw [if_neg h]; exact ⟨hbg, by omega⟩
+  suffices H : Stop (evaluateHOLFiniteState t growV).1 ∨ ((evaluateHOLFiniteState t growV).1 = none ∧
+      GPost t g enc rows ders hu (gb b' g.cap) [] (evaluateHOLFiniteState t growV).2) by
+    rcases H with H | ⟨h1, h2⟩
+    · exact Or.inl H
+    · exact Or.inr ⟨h1, _, hbg2.2, hbg2.1, h2⟩
+  generalize hb2e : gb b' g.cap = b2 at hbg2
+  obtain ⟨hb2g, hb2lt⟩ := hbg2
+  have hb : b2 ≤ 56 := by omega
+  have hpb : 2 ^ b2 ≤ g.n := by rw [hgn]; exact Nat.pow_le_pow_right (by decide) hb2g
+  have hroom : ∀ j, j < 2 ^ b2 → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j)) := fun j hj => hroomN j (by omega)
+  have hlayS : g.S.toNat + 8 * 2 ^ b2 ≤ g.R.toNat := by omega
   have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
   have lD : g.D.toNat + 16 * g.cap ≤ g.KH.toNat := hT.layD
   have lR_ : g.R.toNat + 16 * g.cap ≤ g.D.toNat := hT.layR
   have hle : rows.length ≤ g.cap := hT.le
-  have hpow : 2 ^ (b' + 1) = 2 * 2 ^ b' := by rw [Nat.pow_succ]; omega
   have hp1 : 0 < 2 ^ b' := Nat.two_pow_pos _
-  have hn56 : 2 ^ (b' + 1) ≤ 2 ^ 56 := Nat.pow_le_pow_right (by decide) hb
-  have hS : g.S.toNat + 8 * 2 ^ (b' + 1) < 2 ^ 64 := by omega
+  have hn56 : 2 ^ b2 ≤ 2 ^ 56 := Nat.pow_le_pow_right (by decide) hb
+  have hS : g.S.toNat + 8 * 2 ^ b2 < 2 ^ 64 := by omega
+  have hpbb : 2 ^ b' ≤ 2 ^ b2 := Nat.pow_le_pow_right (by decide) (by omega)
   unfold growV
   apply gpost_dec _ _ _ _ _ _ _ _ _ (by decide)
   apply gpost_dec _ _ _ _ _ _ _ _ _ (by decide)
@@ -716,27 +793,26 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
   -- 1. the new mask
   have uM : u0.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ b' - 1)))) := by
     rw [hl0 _ (by decide)]; exact lM'
-  have eM : (EV u0, (.op .add [.shift .lsl (vv lM) (.const 1), .const 1])) =
-      some (.val (.word (BitVec.ofNat 64 (2 ^ (b' + 1) - 1)))) := by
-    rw [eval_add2 u0 _ _ _ _ (eval_shl u0 _ _ _ (eval_vv u0 lM _ uM) (by decide)) (eval_const u0 1),
-      show (1 : BitVec 64).toNat = 1 from rfl, shl_ofNat _ _ (by omega)]
-    congr 3; apply BitVec.eq_of_toNat_eq; simp; omega
-  rw [seq_normal _ (ConsLoop.assign_local u0 lM _ _ _ eM uM)]
-  let u1 := setVarHOLFinite lM (.val (.word (BitVec.ofNat 64 (2 ^ (b' + 1) - 1)))) u0
+  have uC : u0.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap))) := by
+    rw [hl0 _ (by decide)]; exact lcap
+  have eMs : evaluateHOLFiniteState u0 maskStep = (none, setVarHOLFinite lM (.val (.word (BitVec.ofNat 64 (2 ^ b2 - 1)))) u0) := by
+    rw [maskStep_eval u0 b' g.cap (by omega) hcap uM uC, hb2e]
+  rw [seq_normal _ eMs]
+  let u1 := setVarHOLFinite lM (.val (.word (BitVec.ofNat 64 (2 ^ b2 - 1)))) u0
   -- 2. the mask word
   have u1C : u1.locals.lookup lC0 = some (.val (.word g.C)) := by lk [u1]; rw [hl0 _ (by decide)]; exact lC'
   rw [seq_normal _ (store_word u1 _ _ (g.C + 16) _ (eval_add2 u1 _ _ _ _ (eval_vv u1 lC0 _ u1C) (eval_const u1 16))
     (eval_vv u1 lM _ (lookup_setVar_same _ _ _)) (by show u0.memaddrs _; rw [hd0]; exact hC16))]
   let u2 : PanSemStateFiniteExact 64 σ :=
-    { u1 with memory := fun c => if c = g.C + 16 then .word (BitVec.ofNat 64 (2 ^ (b' + 1) - 1)) else u1.memory c }
+    { u1 with memory := fun c => if c = g.C + 16 then .word (BitVec.ofNat 64 (2 ^ b2 - 1)) else u1.memory c }
   -- 3. zero the new live range
   have hC16t : (g.C + 16).toNat = g.C.toNat + 16 := tn16 _ (by omega)
-  have hC16S : ∀ j, j < 2 ^ (b' + 1) → g.C + 16 ≠ g.S + BitVec.ofNat 64 (8 * j) := by
+  have hC16S : ∀ j, j < 2 ^ b2 → g.C + 16 ≠ g.S + BitVec.ofNat 64 (8 * j) := by
     intro j hj e; have := congrArg BitVec.toNat e
     rw [hC16t, tn _ _ (by omega)] at this; omega
   have u2S : u2.locals.lookup lS = some (.val (.word g.S)) := by
     show u1.locals.lookup lS = _; lk [u1]; rw [hl0 _ (by decide)]; exact lS'
-  rcases zeroLoop_spec u2 g.S (2 ^ (b' + 1)) (by omega) (Nat.two_pow_pos _) hS
+  rcases zeroLoop_spec u2 g.S (2 ^ b2) (by omega) (Nat.two_pow_pos _) hS
       (fun j hj => by show u0.memaddrs _; rw [hd0]; exact hroom j hj) u2S
       (by show u1.locals.lookup lM = _; exact lookup_setVar_same _ _ _)
       (by show u1.locals.lookup lGj = _; lk [u1]; exact hw0 lGj (by decide)) with hst | ⟨hn3, hZ, hj3⟩
@@ -745,7 +821,7 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
   rw [seq_normal _ e3]
   generalize (evaluateHOLFiniteState u2 zeroLoop).2 = u3 at hZ hj3
   obtain ⟨jz, hjz, hjz', hz3, hfr3, hd3, hc3, hg3, ht3, hl3⟩ := hZ
-  have hjzn : jz = 2 ^ (b' + 1) := by
+  have hjzn : jz = 2 ^ b2 := by
     rw [hjz'] at hj3; simp only [Option.some.injEq, ValueHOL.val.injEq, HolWordLab.word.injEq] at hj3
     have := congrArg BitVec.toNat hj3; simp at this; omega
   subst hjzn
@@ -753,18 +829,18 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
   rw [seq_normal _ (ConsLoop.assign_local u3 lGj (.const 0) 0 _ (eval_const u3 0) hj3)]
   let u4 := setVarHOLFinite lGj (.val (.word 0)) u3
   have hd4 : u4.memaddrs = t.memaddrs := by show u3.memaddrs = _; rw [hd3]; exact hd0
-  have hm4 : ∀ c, c ≠ g.C + 16 → (∀ j, j < 2 ^ (b' + 1) → c ≠ g.S + BitVec.ofNat 64 (8 * j)) →
+  have hm4 : ∀ c, c ≠ g.C + 16 → (∀ j, j < 2 ^ b2 → c ≠ g.S + BitVec.ofNat 64 (8 * j)) →
       u4.memory c = t.memory c := by
     intro c h1 h2
     show u3.memory c = _; rw [hfr3 c h2]; show (if c = g.C + 16 then _ else _) = _; rw [if_neg h1]; exact congrFun hm0 c
-  have hz4 : ∀ j, j < 2 ^ (b' + 1) → u4.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word 0 := hz3
+  have hz4 : ∀ j, j < 2 ^ b2 → u4.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word 0 := hz3
   have hl4 : ∀ y, y ≠ lGj → y ≠ lM → y ∉ tmpG → u4.locals.lookup y = t.locals.lookup y := by
     intro y h1 h2 h3
     rw [lookup_setVar_other _ _ h1, hl3 y h1]; show u1.locals.lookup y = _
     rw [lookup_setVar_other _ _ h2, hl0 y (by simp only [List.mem_cons, not_or]; exact ⟨h1, h3⟩)]
   -- facts about `t`'s table addresses
   have hnotS : ∀ c, c = g.C ∨ c = g.C + 8 ∨ g.R.toNat ≤ c.toNat →
-      c ≠ g.C + 16 ∧ ∀ j, j < 2 ^ (b' + 1) → c ≠ g.S + BitVec.ofNat 64 (8 * j) := by
+      c ≠ g.C + 16 ∧ ∀ j, j < 2 ^ b2 → c ≠ g.S + BitVec.ofNat 64 (8 * j) := by
     intro c hc
     have hct : c.toNat < 2 ^ 64 := c.isLt
     refine ⟨?_, fun j hj e => ?_⟩
@@ -786,12 +862,12 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
     rw [hl4 lS (by decide) (by decide) (by decide)]; exact lS'
   have u4R : u4.locals.lookup lR = some (.val (.word g.R)) := by
     rw [hl4 lR (by decide) (by decide) (by decide)]; exact lR'
-  have u4M : u4.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ (b' + 1) - 1)))) := by
+  have u4M : u4.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ b2 - 1)))) := by
     lk [u4]; rw [hl3 lM (by decide)]; exact lookup_setVar_same _ _ _
   have u4N : u4.locals.lookup lGn = some (.val (.word (BitVec.ofNat 64 rows.length))) := by
     rw [hl4 lGn (by decide) (by decide) (by decide)]; exact lN'
-  have hGI0 : GI u4 g.S (2 ^ (b' + 1)) (b' + 1) enc rows u4 := by
-    refine ⟨rfl, rfl, rfl, rfl, fun _ _ _ => rfl, fun y hy => ⟨0, ?_⟩, 0, List.replicate (2 ^ (b' + 1)) 0,
+  have hGI0 : GI u4 g.S (2 ^ b2) b2 enc rows u4 := by
+    refine ⟨rfl, rfl, rfl, rfl, fun _ _ _ => rfl, fun y hy => ⟨0, ?_⟩, 0, List.replicate (2 ^ b2) 0,
       Nat.zero_le _, lookup_setVar_same _ _ _, ⟨by simp, fun j hj => ⟨by rw [hd4]; exact hroom j hj, ?_, ?_⟩⟩, ?_,
       fun _ _ => rfl⟩
     · have hne : y ≠ lGj := fun e => by subst e; revert hy; decide
@@ -802,7 +878,7 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
     · simp [hj]
     · rw [List.take_zero]
       exact inv_zero _ _ (Nat.two_pow_pos _) (fun a => Nat.mod_lt _ (Nat.two_pow_pos _))
-  rcases reinsLoop_spec u4 (g.live b') enc rows ders _ hu hT4 hnd (2 ^ (b' + 1)) (b' + 1) rfl hb hlayS hcap
+  rcases reinsLoop_spec u4 (g.live b') enc rows ders _ hu hT4 hnd (2 ^ b2) b2 rfl hb hlayS hcap
       u4S u4R u4M u4N u4 hGI0 with hst | ⟨hn5, hG, hj5⟩
   · exact Or.inl hst
   generalize (evaluateHOLFiniteState u4 reinsLoop).2 = u5 at hG hj5
@@ -812,12 +888,12 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
     have := congrArg BitVec.toNat hj5; simp at this; omega
   subst hie
   rw [List.take_length] at hinv
-  have hm5 : ∀ c, c ≠ g.C + 16 → (∀ j, j < 2 ^ (b' + 1) → c ≠ g.S + BitVec.ofNat 64 (8 * j)) →
+  have hm5 : ∀ c, c ≠ g.C + 16 → (∀ j, j < 2 ^ b2 → c ≠ g.S + BitVec.ofNat 64 (8 * j)) →
       u5.memory c = t.memory c := fun c h1 h2 => by rw [hout5 c h2]; exact hm4 c h1 h2
   refine Or.inr ⟨hn5, ⟨sl, ?_, hinv⟩, ?_, ?_, fun y hy hA => ?_, by rw [hd5, hd4, hd0], by rw [hc5]; show u3.code = _; rw [hc3]; rfl,
     by rw [hg5]; show u3.globals = _; rw [hg3]; rfl, by rw [ht5]; show u3.topAddr = _; rw [ht3]; rfl,
     fun c hc => ?_, fun c hc => by rw [hm5 c (hnotS c hc).1 (hnotS c hc).2, hm0]⟩
-  · refine vt_relive b' (b' + 1) hT sl hlayS (by rw [hd5, hd4]) (fun c hc => ?_) ?_
+  · refine vt_relive b' b2 hT sl hlayS (by rw [hd5, hd4]) (fun c hc => ?_) ?_
     · rw [hm5 c (hnotS c hc).1 (hnotS c hc).2]
     · intro j hj
       obtain ⟨a1, a2, a3⟩ := hsl j hj
@@ -834,7 +910,7 @@ theorem growV_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 �
     have h3 : y ∉ tmpG := fun e => hy' (List.mem_cons_of_mem _ e)
     rw [hfr5 y h1 h3, hl4 y h1 hy h3, ← hl0 y hy']
   · have hc1 : c ≠ g.C + 16 := fun e => hc (by rw [e, inR, hC16t]; constructor <;> omega)
-    have hc2 : ∀ j, j < 2 ^ (b' + 1) → c ≠ g.S + BitVec.ofNat 64 (8 * j) := fun j hj e => hc (by
+    have hc2 : ∀ j, j < 2 ^ b2 → c ≠ g.S + BitVec.ofNat 64 (8 * j) := fun j hj e => hc (by
       rw [e, inR, tn _ _ (by omega)]; constructor <;> omega)
     rw [hm5 c hc1 hc2, hm0]
 
@@ -867,7 +943,7 @@ def Same (t s : PanSemStateFiniteExact 64 σ) : Prop :=
   s.memory = t.memory ∧ s.memaddrs = t.memaddrs ∧ s.code = t.code ∧ s.globals = t.globals ∧
   s.topAddr = t.topAddr ∧ ∀ y, s.locals.lookup y = t.locals.lookup y
 
-/-- What `growChk` leaves: the state as it was, or (`b' + 1 ≤ b`) the table at the doubled live size. -/
+/-- What `growChk` leaves: the state as it was, or the table at a larger live size `2^b2`, `b2 ≤ b`. -/
 theorem growChk_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64 σ) (g : VGeo)
     (enc : α → List (BitVec 64)) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu b' : Nat)
     (hgeo : GeoOK g) (hcap : g.cap < 2 ^ 30) (hL : LiveT t enc g rows ders slots hu b')
@@ -878,7 +954,7 @@ theorem growChk_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64
     (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap)))) :
     Stop (evaluateHOLFiniteState t growChk).1 ∨ ((evaluateHOLFiniteState t growChk).1 = none ∧
       (Same t (evaluateHOLFiniteState t growChk).2 ∨
-       (b' + 1 ≤ g.b ∧ GPost t g enc rows ders hu b' [] (evaluateHOLFiniteState t growChk).2))) := by
+       (∃ b2, b' < b2 ∧ b2 ≤ g.b ∧ GPost t g enc rows ders hu b2 [] (evaluateHOLFiniteState t growChk).2))) := by
   obtain ⟨hn, hb, h2cap, hlayC, hlayS⟩ := hgeo
   obtain ⟨hb0, hbb, hT, hinv, hC16d, hC16⟩ := hL
   have hle : rows.length ≤ g.cap := hT.le
@@ -928,56 +1004,8 @@ theorem growChk_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64
       simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
   rw [ite_word t1 _ _ _ _ c2]
   by_cases hc2' : ¬ 2 ^ b' - 1 < 2 * rows.length + 1
-  · simp only [bw, hc2', ↓reduceIte, ne_eq, not_true_eq_false]
-    have c3 : (EV t1, (.cmp .lower (vv lM) (.op .add [.shift .lsl (vv lGn) (.const 2), .const 1]))) =
-        some (.val (.word (bw (2 ^ b' - 1 < 4 * rows.length + 1)))) := by
-      have e2 : (EV t1, (.op .add [.shift .lsl (vv lGn) (.const 2), .const 1])) =
-          some (.val (.word (BitVec.ofNat 64 (4 * rows.length + 1)))) := by
-        rw [eval_add2 t1 _ _ _ _ (eval_shl t1 _ _ _ (eval_vv t1 lGn _ (lookup_setVar_same _ _ _)) (by decide))
-          (eval_const t1 1), show (2 : BitVec 64).toNat = 2 from rfl, shl_ofNat _ _ (by omega)]
-        congr 3; apply BitVec.eq_of_toNat_eq; simp <;> omega
-      rw [ConsLoop.eval_cmp_of t1 .lower _ _ _ _ (eval_vv t1 lM _ (by lk [t1]; exact lM')) e2]
-      have e : (BitVec.ofNat 64 (2 ^ b' - 1) < BitVec.ofNat 64 (4 * rows.length + 1)) ↔
-          2 ^ b' - 1 < 4 * rows.length + 1 := by
-        rw [BitVec.lt_def]; simp; omega
-      by_cases h : 2 ^ b' - 1 < 4 * rows.length + 1
-      · simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h]
-      · have : ¬ BitVec.ofNat 64 (2 ^ b' - 1) < BitVec.ofNat 64 (4 * rows.length + 1) := fun x => h (e.mp x)
-        simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
-    rw [ite_word t1 _ _ _ _ c3]
-    by_cases hc3' : ¬ 2 ^ b' - 1 < 4 * rows.length + 1
-    · simp only [bw, hc3', ↓reduceIte, ne_eq, not_true_eq_false, skip_evalV]
-      exact Or.inr ⟨by first | rfl | trivial, Or.inl same⟩
-    have hc3 : 2 ^ b' - 1 < 4 * rows.length + 1 := by omega
-    simp only [bw, hc3, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    have c4 : (EV t1, (.cmp .lower (.shift .lsl (vv lGn) (.const 1)) (vv lCap))) =
-        some (.val (.word (bw (2 * rows.length < g.cap)))) := by
-      have e2 : (EV t1, (.shift .lsl (vv lGn) (.const 1))) = some (.val (.word (BitVec.ofNat 64 (2 * rows.length)))) := by
-        rw [eval_shl t1 _ _ _ (eval_vv t1 lGn _ (lookup_setVar_same _ _ _)) (by decide),
-          show (1 : BitVec 64).toNat = 1 from rfl, shl_ofNat _ _ (by omega)]
-      rw [ConsLoop.eval_cmp_of t1 .lower _ _ _ _ e2 (eval_vv t1 lCap _ (by lk [t1]; exact lcap))]
-      have e : (BitVec.ofNat 64 (2 * rows.length) < BitVec.ofNat 64 g.cap) ↔ 2 * rows.length < g.cap := by
-        rw [BitVec.lt_def]; simp; omega
-      by_cases h : 2 * rows.length < g.cap
-      · simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h]
-      · have : ¬ BitVec.ofNat 64 (2 * rows.length) < BitVec.ofNat 64 g.cap := fun x => h (e.mp x)
-        simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this]
-    rw [ite_word t1 _ _ _ _ c4]
-    by_cases hc4' : ¬ 2 * rows.length < g.cap
-    · simp only [bw, hc4', ↓reduceIte, ne_eq, not_true_eq_false, skip_evalV]
-      exact Or.inr ⟨by first | rfl | trivial, Or.inl same⟩
-    have hc4 : 2 * rows.length < g.cap := by omega
-    simp only [bw, hc4, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    have hbg : b' + 1 ≤ g.b := by
-      rcases Nat.lt_or_ge b' g.b with h | h
-      · omega
-      · have := Nat.pow_le_pow_right (show 0 < 2 by decide) h; omega
-    have hpb : 2 ^ (b' + 1) ≤ 2 ^ g.b := Nat.pow_le_pow_right (by decide) hbg
-    rcases growV_spec t1 g enc rows ders slots hu b' (vt_of_eq hT rfl rfl) hinv.rows_nodup (by omega)
-        (fun j hj => hroom j (by omega)) (by omega) hlayC hcap hC16d (by lk [t1]; exact lM') (by lk [t1]; exact lS')
-        (by lk [t1]; exact lR') (by lk [t1]; exact lC') (lookup_setVar_same _ _ _) with hs | ⟨hn', hG⟩
-    · exact Or.inl hs
-    exact Or.inr ⟨hn', Or.inr ⟨hbg, gpost_restore t g enc rows ders hu b' lGn (by decide) _ _ hG⟩⟩
+  · simp only [bw, hc2', ↓reduceIte, ne_eq, not_true_eq_false, skip_evalV]
+    exact Or.inr ⟨by first | rfl | trivial, Or.inl same⟩
   have hc2 : 2 ^ b' - 1 < 2 * rows.length + 1 := by omega
   simp only [bw, hc2, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
   have hbg : b' + 1 ≤ g.b := by
@@ -985,11 +1013,12 @@ theorem growChk_spec {α : Type} [DecidableEq α] (t : PanSemStateFiniteExact 64
     · omega
     · have := Nat.pow_le_pow_right (show 0 < 2 by decide) h; omega
   have hpb : 2 ^ (b' + 1) ≤ 2 ^ g.b := Nat.pow_le_pow_right (by decide) hbg
-  rcases growV_spec t1 g enc rows ders slots hu b' (vt_of_eq hT rfl rfl) hinv.rows_nodup (by omega)
-      (fun j hj => hroom j (by omega)) (by omega) hlayC hcap hC16d (by lk [t1]; exact lM') (by lk [t1]; exact lS')
-      (by lk [t1]; exact lR') (by lk [t1]; exact lC') (lookup_setVar_same _ _ _) with hs | ⟨hn', hG⟩
+  rcases growV_spec t1 g enc rows ders slots hu b' (vt_of_eq hT rfl rfl) hinv.rows_nodup hn hb h2cap hbg
+      hroom hlayS hlayC hcap hC16d (by lk [t1]; exact lM') (by lk [t1]; exact lS')
+      (by lk [t1]; exact lR') (by lk [t1]; exact lC') (lookup_setVar_same _ _ _) (by lk [t1]; exact lcap) with
+    hs | ⟨hn', b2, hlt, hb2, hG⟩
   · exact Or.inl hs
-  exact Or.inr ⟨hn', Or.inr ⟨hbg, gpost_restore t g enc rows ders hu b' lGn (by decide) _ _ hG⟩⟩
+  exact Or.inr ⟨hn', Or.inr ⟨b2, hlt, hb2, gpost_restore t g enc rows ders hu b2 lGn (by decide) _ _ hG⟩⟩
 
 def internVGEH (hm : Bool) (E1 : Option (ExpHOL 64)) : ProgHOL 64 := .seq growChk (internVEH hm E1)
 
@@ -1047,7 +1076,7 @@ theorem internVGEH_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] 
   have hL' := hL
   obtain ⟨hb0, hbb, hT, hinv, hC16d, hC16⟩ := hL'
   unfold internVGEH
-  rcases growChk_spec t g enc rows ders slots hu b' hgeo hcap hL hroom lm ls lr lc lcap with hs | ⟨hn1, hsame | ⟨hbg, hG⟩⟩
+  rcases growChk_spec t g enc rows ders slots hu b' hgeo hcap hL hroom lm ls lr lc lcap with hs | ⟨hn1, hsame | ⟨b2, hlt2, hbg, hG⟩⟩
   · exact Or.inl (seq_stop _ _ _ hs)
   · -- no grow
     generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hsame
@@ -1065,7 +1094,7 @@ theorem internVGEH_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] 
     · exact Or.inr ⟨hr, rows', ders', slots', hu', b', ⟨hb0, hbb, hT', hi', by rw [e3, d1]; exact hC16d,
         by rw [e6 hlayC, m1]; exact hC16⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
         fun c hc => by rw [e5 c hc, m1]⟩
-  · -- grown to `b' + 1`
+  · -- grown to `b2`
     generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hG
     obtain ⟨q1, s1⟩ := q
     simp only at hn1 hG; subst hn1
@@ -1075,8 +1104,8 @@ theorem internVGEH_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] 
     have hK1 : Words s1 K (enc x) := fun k hk => by
       obtain ⟨a1, a2⟩ := hK k hk
       exact ⟨by rw [d1]; exact a1, by rw [hfr1 _ (hKout k hk)]; exact a2⟩
-    rcases internVEH_spec s1 enc dW hwd mkI base icap hmk hinj tb rows ders sl hu (g.live (b' + 1)) x d K rfl
-        (show b' + 1 ≤ 56 by omega) hcap hci hT1 hi1 hrel hder hK1 hKl hKout
+    rcases internVEH_spec s1 enc dW hwd mkI base icap hmk hinj tb rows ders sl hu (g.live b2) x d K rfl
+        (show b2 ≤ 56 by omega) hcap hci hT1 hi1 hrel hder hK1 hKl hKout
         (by rw [l1 _ (by decide)]; exact lK') (by rw [l1 _ (by decide)]; exact ll) hM1
         (by rw [l1 _ (by decide)]; exact ls) (by rw [l1 _ (by decide)]; exact lr) (by rw [l1 _ (by decide)]; exact lc)
         (by rw [l1 _ (by decide)]; exact lcap) (by rw [l1 _ (by decide)]; exact ld)
@@ -1086,7 +1115,7 @@ theorem internVGEH_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] 
         (hxOK_congr lhx (l1 _ (by decide))) with
       h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩
     · exact Or.inl h
-    · exact Or.inr ⟨hr, rows', ders', slots', hu', b' + 1, ⟨by omega, hbg, hT', hi', by rw [e3, d1]; exact hC16d,
+    · exact Or.inr ⟨hr, rows', ders', slots', hu', b2, ⟨by omega, hbg, hT', hi', by rw [e3, d1]; exact hC16d,
         by rw [e6 hlayC]; exact hm1⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
         fun c hc => by rw [e5 c hc, hfr1 c hc]⟩
 

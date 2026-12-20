@@ -514,7 +514,7 @@ theorem internVGP_spec (P : ProgHOL 64)
   obtain ⟨hn, hb, h2cap, hlayC, hlayS⟩ := hgeo'
   have hL' := hL
   obtain ⟨hb0, hbb, hT, hinv, hC16d, hC16⟩ := hL'
-  rcases growChk_spec t g enc rows ders slots hu b' hgeo hcap hL hroom lm ls lr lc lcap with hs | ⟨hn1, hsame | ⟨hbg, hG⟩⟩
+  rcases growChk_spec t g enc rows ders slots hu b' hgeo hcap hL hroom lm ls lr lc lcap with hs | ⟨hn1, hsame | ⟨b2, hlt2, hbg, hG⟩⟩
   · exact Or.inl (seq_stop _ _ _ hs)
   · -- no grow
     generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hsame
@@ -532,7 +532,7 @@ theorem internVGP_spec (P : ProgHOL 64)
     · exact Or.inr ⟨hr, rows', ders', slots', hu', b', ⟨hb0, hbb, hT', hi', by rw [e3, d1]; exact hC16d,
         by rw [e6 hlayC, m1]; exact hC16⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
         fun c hc => by rw [e5 c hc, m1]⟩
-  · -- grown to `b' + 1`
+  · -- grown to `b2`
     generalize hq : evaluateHOLFiniteState t growChk = q at hn1 hG
     obtain ⟨q1, s1⟩ := q
     simp only at hn1 hG; subst hn1
@@ -542,7 +542,7 @@ theorem internVGP_spec (P : ProgHOL 64)
     have hK1 : Words s1 K (enc x) := fun k hk => by
       obtain ⟨a1, a2⟩ := hK k hk
       exact ⟨by rw [d1]; exact a1, by rw [hfr1 _ (hKout k hk)]; exact a2⟩
-    rcases hP s1 (g.live (b' + 1)) sl rfl (show b' + 1 ≤ 56 by omega) hcap hci hT1 hi1 hK1 hKout
+    rcases hP s1 (g.live b2) sl rfl (show b2 ≤ 56 by omega) hcap hci hT1 hi1 hK1 hKout
         (by rw [l1 _ (by decide)]; exact lK') (by rw [l1 _ (by decide)]; exact ll) hM1
         (by rw [l1 _ (by decide)]; exact ls) (by rw [l1 _ (by decide)]; exact lr) (by rw [l1 _ (by decide)]; exact lc)
         (by rw [l1 _ (by decide)]; exact lcap) (by rw [l1 _ (by decide)]; exact ld)
@@ -550,7 +550,7 @@ theorem internVGP_spec (P : ProgHOL 64)
         (by rw [l1 _ (by decide)]; exact lke) (by rw [l1 _ (by decide)]; exact lhb) with
       h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩
     · exact Or.inl h
-    · exact Or.inr ⟨hr, rows', ders', slots', hu', b' + 1, ⟨by omega, hbg, hT', hi', by rw [e3, d1]; exact hC16d,
+    · exact Or.inr ⟨hr, rows', ders', slots', hu', b2, ⟨by omega, hbg, hT', hi', by rw [e3, d1]; exact hC16d,
         by rw [e6 hlayC]; exact hm1⟩, hrel', hd', e1.trans c1, e2.trans g1, e3.trans d1, e4.trans ta1,
         fun c hc => by rw [e5 c hc, hfr1 c hc]⟩
 
