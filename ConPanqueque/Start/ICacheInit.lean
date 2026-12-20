@@ -18,7 +18,7 @@ set_option maxRecDepth 100000
 
 /-- The `instL` memo band's rows and derived words are not written by the boot image. -/
 theorem clear_icache : ∀ p ∈ initL,
-    ¬ (base + bandO (38 + 1) + 24 + 8 * gN ≤ p.1.toNat ∧ p.1.toNat < base + bandO (38 + 1) + 24 + 8 * gN + 32 * gCap) := by
+    ¬ (base + bandO (38 + 1) + 24 + 8 * gN ≤ p.1.toNat ∧ p.1.toNat < base + bandO (38 + 1) + 24 + 8 * gN + 32 * gCap + 2048) := by
   decide +kernel
 
 theorem icacheAt_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 : Nat) :
@@ -26,9 +26,9 @@ theorem icacheAt_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 : 
   have hg : ICGeo (geoAt (bandO (38 + 1)) b0) := by
     unfold ICGeo icN; refine ⟨by addr_tac, by addr_tac, by addr_tac, by addr_tac⟩
   have tR : (geoAt (bandO (38 + 1)) b0).R.toNat = base + bandO (38 + 1) + 24 + 8 * gN := by addr_tac
-  have tD : (geoAt (bandO (38 + 1)) b0).D.toNat = base + bandO (38 + 1) + 24 + 8 * gN + 16 * gCap := by addr_tac
+  have tD : (geoAt (bandO (38 + 1)) b0).D.toNat = base + bandO (38 + 1) + 24 + 8 * gN + 16 * gCap + 2048 := by addr_tac
   have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO (38 + 1) + 24 + 8 * gN ≤ a.toNat →
-      a.toNat < base + bandO (38 + 1) + 24 + 8 * gN + 32 * gCap → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
+      a.toNat < base + bandO (38 + 1) + 24 + 8 * gN + 32 * gCap + 2048 → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
     fun a h0 h1 h2 => tI_out hm a h0
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap] at h1 ⊢; omega)
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap, SZ, H0, A0, E0, ENw, TWA, HNw] at h2 ⊢; omega)
@@ -36,8 +36,8 @@ theorem icacheAt_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 : 
   have cN : gCap = 2 ^ 26 := rfl
   have aR : (base + bandO (38 + 1) + 24 + 8 * gN) % 8 = 0 := by decide
   obtain ⟨X, tR', tD', aX, zX⟩ : ∃ X, (geoAt (bandO (38 + 1)) b0).R.toNat = X ∧
-      (geoAt (bandO (38 + 1)) b0).D.toNat = X + 16 * gCap ∧ X % 8 = 0 ∧
-      ∀ a : BitVec 64, a.toNat % 8 = 0 → X ≤ a.toNat → a.toNat < X + 32 * gCap →
+      (geoAt (bandO (38 + 1)) b0).D.toNat = X + 16 * gCap + 2048 ∧ X % 8 = 0 ∧
+      ∀ a : BitVec 64, a.toNat % 8 = 0 → X ≤ a.toNat → a.toNat < X + 32 * gCap + 2048 →
         (tI t).memaddrs a ∧ (tI t).memory a = .word 0 := ⟨_, tR, tD, aR, z⟩
   clear z tR tD aR
   have hK : ∀ j, j < icN → (tI t).memaddrs (icKey (geoAt (bandO (38 + 1)) b0) j) ∧
@@ -66,7 +66,7 @@ theorem icacheAt_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 : 
 
 /-- The `od` memo band's rows and derived words are not written by the boot image. -/
 theorem clear_ocache : ∀ p ∈ initL,
-    ¬ (base + bandO (38 + 37) + 24 + 8 * gN ≤ p.1.toNat ∧ p.1.toNat < base + bandO (38 + 37) + 24 + 8 * gN + 32 * gCap) := by
+    ¬ (base + bandO (38 + 37) + 24 + 8 * gN ≤ p.1.toNat ∧ p.1.toNat < base + bandO (38 + 37) + 24 + 8 * gN + 32 * gCap + 2048) := by
   decide +kernel
 
 theorem icacheAt_init37 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 : Nat) :
@@ -74,9 +74,9 @@ theorem icacheAt_init37 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 
   have hg : ICGeo (geoAt (bandO (38 + 37)) b0) := by
     unfold ICGeo icN; refine ⟨by addr_tac, by addr_tac, by addr_tac, by addr_tac⟩
   have tR : (geoAt (bandO (38 + 37)) b0).R.toNat = base + bandO (38 + 37) + 24 + 8 * gN := by addr_tac
-  have tD : (geoAt (bandO (38 + 37)) b0).D.toNat = base + bandO (38 + 37) + 24 + 8 * gN + 16 * gCap := by addr_tac
+  have tD : (geoAt (bandO (38 + 37)) b0).D.toNat = base + bandO (38 + 37) + 24 + 8 * gN + 16 * gCap + 2048 := by addr_tac
   have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO (38 + 37) + 24 + 8 * gN ≤ a.toNat →
-      a.toNat < base + bandO (38 + 37) + 24 + 8 * gN + 32 * gCap → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
+      a.toNat < base + bandO (38 + 37) + 24 + 8 * gN + 32 * gCap + 2048 → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
     fun a h0 h1 h2 => tI_out hm a h0
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap] at h1 ⊢; omega)
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap, SZ, H0, A0, E0, ENw, TWA, HNw] at h2 ⊢; omega)
@@ -84,8 +84,8 @@ theorem icacheAt_init37 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 
   have cN : gCap = 2 ^ 26 := rfl
   have aR : (base + bandO (38 + 37) + 24 + 8 * gN) % 8 = 0 := by decide
   obtain ⟨X, tR', tD', aX, zX⟩ : ∃ X, (geoAt (bandO (38 + 37)) b0).R.toNat = X ∧
-      (geoAt (bandO (38 + 37)) b0).D.toNat = X + 16 * gCap ∧ X % 8 = 0 ∧
-      ∀ a : BitVec 64, a.toNat % 8 = 0 → X ≤ a.toNat → a.toNat < X + 32 * gCap →
+      (geoAt (bandO (38 + 37)) b0).D.toNat = X + 16 * gCap + 2048 ∧ X % 8 = 0 ∧
+      ∀ a : BitVec 64, a.toNat % 8 = 0 → X ≤ a.toNat → a.toNat < X + 32 * gCap + 2048 →
         (tI t).memaddrs a ∧ (tI t).memory a = .word 0 := ⟨_, tR, tD, aR, z⟩
   clear z tR tD aR
   have hK : ∀ j, j < icN → (tI t).memaddrs (icKey (geoAt (bandO (38 + 37)) b0) j) ∧
@@ -114,7 +114,7 @@ theorem icacheAt_init37 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 
 
 /-- The `instLP` memo band's rows and derived words are not written by the boot image. -/
 theorem clear_lpcache : ∀ p ∈ initL,
-    ¬ (base + bandO (38 + 5) + 24 + 8 * gN ≤ p.1.toNat ∧ p.1.toNat < base + bandO (38 + 5) + 24 + 8 * gN + 32 * gCap) := by
+    ¬ (base + bandO (38 + 5) + 24 + 8 * gN ≤ p.1.toNat ∧ p.1.toNat < base + bandO (38 + 5) + 24 + 8 * gN + 32 * gCap + 2048) := by
   decide +kernel
 
 theorem icacheAt_init5 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 : Nat) :
@@ -122,9 +122,9 @@ theorem icacheAt_init5 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 :
   have hg : ICGeo (geoAt (bandO (38 + 5)) b0) := by
     unfold ICGeo icN; refine ⟨by addr_tac, by addr_tac, by addr_tac, by addr_tac⟩
   have tR : (geoAt (bandO (38 + 5)) b0).R.toNat = base + bandO (38 + 5) + 24 + 8 * gN := by addr_tac
-  have tD : (geoAt (bandO (38 + 5)) b0).D.toNat = base + bandO (38 + 5) + 24 + 8 * gN + 16 * gCap := by addr_tac
+  have tD : (geoAt (bandO (38 + 5)) b0).D.toNat = base + bandO (38 + 5) + 24 + 8 * gN + 16 * gCap + 2048 := by addr_tac
   have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO (38 + 5) + 24 + 8 * gN ≤ a.toNat →
-      a.toNat < base + bandO (38 + 5) + 24 + 8 * gN + 32 * gCap → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
+      a.toNat < base + bandO (38 + 5) + 24 + 8 * gN + 32 * gCap + 2048 → (tI t).memaddrs a ∧ (tI t).memory a = .word 0 :=
     fun a h0 h1 h2 => tI_out hm a h0
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap] at h1 ⊢; omega)
       (by simp only [base, bandO, M0, TW, T0, gN, gB, gCap, SZ, H0, A0, E0, ENw, TWA, HNw] at h2 ⊢; omega)
@@ -132,8 +132,8 @@ theorem icacheAt_init5 {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (b0 :
   have cN : gCap = 2 ^ 26 := rfl
   have aR : (base + bandO (38 + 5) + 24 + 8 * gN) % 8 = 0 := by decide
   obtain ⟨X, tR', tD', aX, zX⟩ : ∃ X, (geoAt (bandO (38 + 5)) b0).R.toNat = X ∧
-      (geoAt (bandO (38 + 5)) b0).D.toNat = X + 16 * gCap ∧ X % 8 = 0 ∧
-      ∀ a : BitVec 64, a.toNat % 8 = 0 → X ≤ a.toNat → a.toNat < X + 32 * gCap →
+      (geoAt (bandO (38 + 5)) b0).D.toNat = X + 16 * gCap + 2048 ∧ X % 8 = 0 ∧
+      ∀ a : BitVec 64, a.toNat % 8 = 0 → X ≤ a.toNat → a.toNat < X + 32 * gCap + 2048 →
         (tI t).memaddrs a ∧ (tI t).memory a = .word 0 := ⟨_, tR, tD, aR, z⟩
   clear z tR tD aR
   have hK : ∀ j, j < icN → (tI t).memaddrs (icKey (geoAt (bandO (38 + 5)) b0) j) ∧

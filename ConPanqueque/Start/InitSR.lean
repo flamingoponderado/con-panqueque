@@ -37,8 +37,8 @@ theorem tab_emptyA {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) {α ι δ
 /-- The two `app` tables' derived arrays are not written (an app row's derived pair is in its record). -/
 theorem clear_appD : ∀ p ∈ initL,
     ¬ (base + A0 + 24 + 8 * gNA + 16 * gCapA ≤ p.1.toNat ∧ p.1.toNat < base + A0 + 24 + 8 * gNA + 32 * gCapA) ∧
-    ¬ (base + bandO 27 + 24 + 8 * gN + 16 * gCap ≤ p.1.toNat ∧
-      p.1.toNat < base + bandO 27 + 24 + 8 * gN + 32 * gCap) := by
+    ¬ (base + bandO 27 + 24 + 8 * gN + 16 * gCap + 2048 ≤ p.1.toNat ∧
+      p.1.toNat < base + bandO 27 + 24 + 8 * gN + 32 * gCap + 2048) := by
   decide +kernel
 
 theorem kd_initA {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
@@ -54,8 +54,8 @@ theorem kd_initS {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
     KD (tI t) (geoAt (bandO (2 * 13 + 1)) (bOf 1)) ([] : List (BitVec 64 × BitVec 64)) := by
   refine kd_zero (by simp [geoAt, gCap, gKcap]) (fun i hi => ?_)
   simp only [geoAt, gCap] at hi
-  have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO 27 + 24 + 8 * gN + 16 * gCap ≤ a.toNat →
-      a.toNat < base + bandO 27 + 24 + 8 * gN + 32 * gCap → (tI t).memory a = .word 0 := fun a h0 h1 h2 =>
+  have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO 27 + 24 + 8 * gN + 16 * gCap + 2048 ≤ a.toNat →
+      a.toNat < base + bandO 27 + 24 + 8 * gN + 32 * gCap + 2048 → (tI t).memory a = .word 0 := fun a h0 h1 h2 =>
     (tI_out hm a h0 (by addr_tac) (by addr_tac) (fun p hp e => (clear_appD p hp).2 ⟨by omega, by omega⟩)).2
   exact ⟨z _ (by addr_tac) (by addr_tac) (by addr_tac), z _ (by addr_tac) (by addr_tac) (by addr_tac)⟩
 

@@ -61,7 +61,7 @@ theorem clear_head : ∀ i, i < 38 → i ≠ 0 → i ≠ 6 → ∀ p ∈ initL,
 /-- The bootstrap rows' length words (and the anonymous name's second derived word) are not written. -/
 theorem clear_row : ∀ p ∈ initL,
     p.1.toNat ≠ base + bandO 0 + 24 + 8 * gN + 8 ∧ p.1.toNat ≠ base + bandO 6 + 24 + 8 * gN + 8 ∧
-    p.1.toNat ≠ base + bandO 0 + 24 + 8 * gN + 16 * gCap + 8 := by
+    p.1.toNat ≠ base + bandO 0 + 24 + 8 * gN + 16 * gCap + 2048 + 8 := by
   decide +kernel
 
 /-- A memo table's count word and slots are not written. -/

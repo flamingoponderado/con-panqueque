@@ -18,7 +18,9 @@ past its `TW` boundary (`bandO`); the environment heap, the persistent `app` tab
 offset 0, a set no band uses.  Without that offset every table's header, and every table's rows, derived words
 and slots at a given index, sit at the same address modulo 4 KiB and so in the same L1/L2 set: the 57 headers
 alone all fell in L1 set 0, and the conflict misses cost 10–15% of the cycles on the arena tests.  The offset
-is far below each band's slack (a table spans 19 GiB of its 32 GiB band). -/
+is far below each band's slack (a table spans 19 GiB of its 32 GiB band).  Within a table the derived array
+starts 2048 bytes past `R + 16·cap` (and the key heap 4096 past `D`'s old end), so `rows[i]` and `ders[i]`,
+read together, fall in different L1/L2 sets instead of the same one (L1 misses -15% to -26%). -/
 
 open Flapjack Flapjack.Pancake.PanLang ConPanqueque.T ConPanqueque.V ConRon.Arena
 
@@ -83,8 +85,8 @@ def geoAt (o b0 : Nat) : VGeo where
   C := BitVec.ofNat 64 (base + o)
   S := BitVec.ofNat 64 (base + o + 24)
   R := BitVec.ofNat 64 (base + o + 24 + 8 * gN)
-  D := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 16 * gCap)
-  KH := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 32 * gCap)
+  D := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 16 * gCap + 2048)
+  KH := BitVec.ofNat 64 (base + o + 24 + 8 * gN + 32 * gCap + 4096)
 
 /-- The persistent `app` table's geometry, in its own band at `A0`. -/
 def geoA (b0 : Nat) : VGeo where
@@ -250,7 +252,7 @@ theorem addr_add (x y : Nat) : BitVec.ofNat 64 x + BitVec.ofNat 64 y = BitVec.of
 
 /-- Membership in a band's table, as arithmetic on offsets. -/
 theorem inR_geoAt (o b0 a : Nat) (ho : o + TW ≤ 2 ^ 44) (ha : a < 2 ^ 64) :
-    ConPanqueque.V.inR (geoAt o b0) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 24 + 8 * gN + 32 * gCap + 8 * gKcap := by
+    ConPanqueque.V.inR (geoAt o b0) (BitVec.ofNat 64 a) ↔ base + o ≤ a ∧ a < base + o + 24 + 8 * gN + 32 * gCap + 4096 + 8 * gKcap := by
   unfold ConPanqueque.V.inR geoAt
   simp only
   rw [toNat_addr _ (by simp only [base, TW, gN, gB, gCap] at *; omega), toNat_addr _ ha,
