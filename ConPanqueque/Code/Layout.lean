@@ -222,6 +222,12 @@ def ctxOf (code : HolFiniteMapExact MlS (List (MlS × ShapeHOL) × ProgHOL 64 ×
   tblM := tblM
   pins := pins
   PO := PO
+  dirK := by decide
+  flnK := by decide
+  fllK := by decide
+  flsK := by decide
+  fleK := by decide
+  kbK := by decide
 
 theorem toNat_addr (x : Nat) (h : x < 2 ^ 64) : (BitVec.ofNat 64 x).toNat = x := by
   rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h]

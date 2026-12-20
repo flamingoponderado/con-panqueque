@@ -8,7 +8,7 @@ Two facts about running a program whose behaviour does not depend on the old val
   the same result, and final states that differ at most at `x` (only in their locals, if the result
   is not `none`/`break`/`continue`); after a `kill` the final states are equal.
 * `kp`: a run that completes normally keeps a word-shaped `x` word-shaped, and leaves `x`
-  unchanged if `occ x p = false`. -/
+  unchanged if `wx x p = false` (in particular if `occ x p = false`: `wx_of_occ`). -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 
@@ -719,7 +719,7 @@ theorem shOne_valid {s : PanSemStateFiniteExact 64 σ} {x : MlS} {v : ValueHOL 6
 /-- What a single run keeps. -/
 def KPost (x : MlS) (p : ProgHOL 64) (s : PanSemStateFiniteExact 64 σ)
     (A : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ) : Prop :=
-  Normalish A.1 → (occ x p = false → A.2.locals.lookup x = s.locals.lookup x) ∧
+  Normalish A.1 → (wx x p = false → A.2.locals.lookup x = s.locals.lookup x) ∧
     (ShOne (s.locals.lookup x) → ShOne (A.2.locals.lookup x))
 
 def KN (x : MlS) (n : Nat) (p : ProgHOL 64) : Prop :=
@@ -734,7 +734,7 @@ theorem kpost_same {x : MlS} {p : ProgHOL 64} {s : PanSemStateFiniteExact 64 σ}
   fun _ => ⟨fun _ => by rw [h], fun h0 => by rw [h]; exact h0⟩
 
 theorem kpost_set {x y : MlS} {p : ProgHOL 64} {s : PanSemStateFiniteExact 64 σ} (r : Option (PanSemResultExact 64))
-    (v : ValueHOL 64) (hy : occ x p = false → y ≠ x)
+    (v : ValueHOL 64) (hy : wx x p = false → y ≠ x)
     (hv : y = x → isValidValueHOLExact s.toExact .local x v = true) (t : PanSemStateFiniteExact 64 σ) :
     KPost x p s (r, { t with locals := s.locals.update (y, v) }) := by
   intro _
@@ -809,7 +809,7 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
             intro _
             by_cases h : y = x
             · subst h
-              exact ⟨fun ho => by simp [occ] at ho, fun _ => ⟨_, upd_self _ _ _, shape_val _⟩⟩
+              exact ⟨fun ho => by simp [wx] at ho, fun _ => ⟨_, upd_self _ _ _, shape_val _⟩⟩
             · exact ⟨fun _ => upd_at h _ _, fun h0 => by simp only [upd_at h]; exact h0⟩
           · exact kpost_same _ rfl
       · exact kpost_ab (by simp [Normalish])
@@ -821,7 +821,7 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
     · split
       · rename_i hv
         cases k
-        · exact kpost_set _ _ (fun ho => by simp [occ] at ho; exact ho.1)
+        · exact kpost_set _ _ (fun ho => by simp [wx] at ho; exact ho)
             (fun h => by subst h; simpa using hv) s
         · exact kpost_same _ rfl
       · exact kpost_ab (by simp [Normalish])
@@ -830,7 +830,7 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
     repeat' split
     all_goals first
       | exact kpost_ab (by simp [Normalish])
-      | (rename_i hv; exact kpost_set _ _ (fun ho => by simp [occ] at ho) (fun h => by subst h; simpa using hv) s)
+      | (rename_i hv; exact kpost_set _ _ (fun ho => by simp [wx] at ho) (fun h => by subst h; simpa using hv) s)
   | .seq a b => fun s hn => by
     rw [evaluateHOLFiniteState_eq_evaluate_def s (.seq a b)]; dsimp only
     have ha := kp_step x n ih a s hn
@@ -843,22 +843,22 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
       obtain ⟨ha1, ha2⟩ := ha trivial
       obtain ⟨hb1, hb2⟩ := hb hn'
       refine ⟨fun ho => ?_, fun h0 => hb2 (ha2 h0)⟩
-      simp only [occ, Bool.or_eq_false_iff] at ho
+      simp only [wx, Bool.or_eq_false_iff] at ho
       rw [hb1 ho.2, ha1 ho.1]
     | some r =>
       intro hn'
       obtain ⟨ha1, ha2⟩ := ha hn'
-      exact ⟨fun ho => ha1 (by simp only [occ, Bool.or_eq_false_iff] at ho; exact ho.1), ha2⟩
+      exact ⟨fun ho => ha1 (by simp only [wx, Bool.or_eq_false_iff] at ho; exact ho.1), ha2⟩
   | .ite c a b => fun s hn => by
     rw [evaluateHOLFiniteState_eq_evaluate_def s (.ite c a b)]; dsimp only
     split
     · split
       · intro hn'
         obtain ⟨h1, h2⟩ := kp_step x n ih b s hn hn'
-        exact ⟨fun ho => h1 (by simp only [occ, Bool.or_eq_false_iff] at ho; exact ho.2), h2⟩
+        exact ⟨fun ho => h1 (by simp only [wx, Bool.or_eq_false_iff] at ho; exact ho.2), h2⟩
       · intro hn'
         obtain ⟨h1, h2⟩ := kp_step x n ih a s hn hn'
-        exact ⟨fun ho => h1 (by simp only [occ, Bool.or_eq_false_iff] at ho; exact ho.1.2), h2⟩
+        exact ⟨fun ho => h1 (by simp only [wx, Bool.or_eq_false_iff] at ho; exact ho.1), h2⟩
     · exact kpost_ab (by simp [Normalish])
   | .dec y sh e b => fun s hn => by
     rw [evaluateHOLFiniteState_eq_evaluate_def s (.dec y sh e b)]; dsimp only
@@ -874,7 +874,7 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
           obtain ⟨h1, h2⟩ := hb hn'
           simp only [setVarHOLFinite, upd_at hy] at h1 h2
           simp only [resVar_at hy]
-          exact ⟨fun ho => h1 (by simp only [occ, Bool.or_eq_false_iff] at ho; exact ho.2), h2⟩
+          exact ⟨fun ho => h1 (by simp only [wx, Bool.or_eq_false_iff] at ho; exact ho.2), h2⟩
       · exact kpost_ab (by simp [Normalish])
   | .while c b => fun s hn => by
     rw [evaluateHOLFiniteState_eq_evaluate_def s (.while c b)]; dsimp only
@@ -888,8 +888,8 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
           obtain ⟨r, w⟩ := W
           have hcw : w.clock < n := by
             have := clock_of hW; simp [decClockHOLFinite] at this; omega
-          have hob : occ x (.while c b) = false → occ x b = false := by
-            intro ho; simp only [occ, Bool.or_eq_false_iff] at ho; exact ho.2
+          have hob : wx x (.while c b) = false → wx x b = false := by
+            intro ho; simpa only [wx] using ho
           have hnext : Normalish r → KPost x (.while c b) s (evaluateHOLFiniteState w (.while c b)) := by
             intro hr hn'
             obtain ⟨h1, h2⟩ := hb hr
@@ -932,7 +932,7 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
                   · rename_i hv
                     cases k
                     · exact kpost_set _ _ (fun ho => by
-                          rcases hd with _ | _ <;> simp [occ] at ho; exact ho.1)
+                          rcases hd with _ | _ <;> simp [wx] at ho; exact ho)
                         (fun h => by subst h; exact hv) st
                     · exact kpost_same _ rfl
                   · exact kpost_ab (by simp [Normalish])
@@ -954,7 +954,7 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
                         simp [callEntryStateHOLFinite] at this
                         show st.clock ≤ n; omega
                       obtain ⟨h1, h2⟩ := kp_step x n ih h _ hcl hn'
-                      refine ⟨fun ho => by simp [occ] at ho, fun h0 => h2 ?_⟩
+                      refine ⟨fun ho => by simp [wx] at ho, fun h0 => h2 ?_⟩
                       simp only [setVarHOLFinite]
                       by_cases hx : hv = x
                       · subst hx
@@ -992,7 +992,7 @@ theorem kp_step (x : MlS) (n : Nat) (ih : ∀ m, m < n → ∀ p, KN (σ := σ) 
                   obtain ⟨h1, h2⟩ := kp_step x n ih k _ hcl hn'
                   simp only [setVarHOLFinite, upd_at hy] at h1 h2
                   simp only [resVar_at hy]
-                  exact ⟨fun ho => by simp [occ] at ho, h2⟩
+                  exact ⟨fun ho => by simp [wx] at ho, h2⟩
               · exact kpost_ab (by simp [Normalish])
             | _ => exact kpost_ab (by simp [Normalish])
 
@@ -1002,5 +1002,43 @@ theorem kp (x : MlS) : ∀ n p, KN (σ := σ) x n p := by
   | _ n ihn => exact kp_step x n ihn
 
 end
+
+theorem wx_of_occ {x : MlS} : ∀ {p : ProgHOL 64}, occ x p = false → wx x p = false
+  | .skip, _ => rfl
+  | .break, _ => rfl
+  | .continue, _ => rfl
+  | .tick, _ => rfl
+  | .dec y sh e b, h => by
+    simp only [occ, Bool.or_eq_false_iff] at h
+    simp only [wx, Bool.or_eq_false_iff]; exact ⟨h.1.1, wx_of_occ h.2⟩
+  | .assign k y e, h => by
+    simp only [occ, Bool.or_eq_false_iff] at h
+    simp only [wx]; exact h.1
+  | .store a v, _ => rfl
+  | .store32 a v, _ => rfl
+  | .storeByte a v, _ => rfl
+  | .seq a b, h => by
+    simp only [occ, Bool.or_eq_false_iff] at h
+    simp only [wx, Bool.or_eq_false_iff]; exact ⟨wx_of_occ h.1, wx_of_occ h.2⟩
+  | .ite c a b, h => by
+    simp only [occ, Bool.or_eq_false_iff] at h
+    simp only [wx, Bool.or_eq_false_iff]; exact ⟨wx_of_occ h.1.2, wx_of_occ h.2⟩
+  | .while c b, h => by
+    simp only [occ, Bool.or_eq_false_iff] at h
+    simp only [wx]; exact wx_of_occ h.2
+  | .call none f args, _ => rfl
+  | .call (some (none, none)) f args, _ => rfl
+  | .call (some (some (k, y), none)) f args, h => by
+    simp only [occ, Bool.or_eq_false_iff] at h
+    simp only [wx]; exact h.1
+  | .call (some (_, some _)) _ _, h => by simp [occ] at h
+  | .extCall g a b c d, _ => rfl
+  | .return e, _ => rfl
+  | .primitive .., h => by simp [occ] at h
+  | .decCall .., h => by simp [occ] at h
+  | .raise .., h => by simp [occ] at h
+  | .shMemLoad .., h => by simp [occ] at h
+  | .shMemStore .., h => by simp [occ] at h
+  | .annot .., h => by simp [occ] at h
 
 end ConPanqueque.Logic

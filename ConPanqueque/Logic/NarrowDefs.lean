@@ -11,7 +11,8 @@ program narrows the scope of each `var x = c;` (a word constant) to the statemen
   after a failure check is no longer nested in a branch;
 * each declaration `var x = c; P` (body already narrowed) is pushed into `P` (`push`): statements
   before the first use of `x` and after its last use move out of the scope, the scope is split
-  where `x` is dead (its old value is never read: `dk`), it is dropped where `x` does not occur, and
+  where `x` is dead (its old value is never read: `dk`) and after every statement that does not
+  write `x` (`wx`: `x` still holds `c`, so the rest gets its own declaration), it is dropped where `x` does not occur, and
   it is pushed into both branches of an `if`, into the body of another declaration, and into the
   body of a `while` whose condition does not read `x` and whose body never reads the old value of
   `x` (each iteration then starts from `c`; the loop's own scope is gone, so the register allocator
@@ -59,6 +60,23 @@ def occ (x : MlS) : ProgHOL 64 → Bool
   | .call (some (some (_, y), none)) _ args => decide (y = x) || evs x args
   | .extCall _ a b c d => ev x a || ev x b || ev x c || ev x d
   | .return e => ev x e
+  | _ => true
+
+/-- May the program write the local `x` (assign it, declare it, receive a call's result in it)?
+Unknown statements: yes. -/
+def wx (x : MlS) : ProgHOL 64 → Bool
+  | .skip | .break | .continue | .tick => false
+  | .dec y _ _ b => decide (y = x) || wx x b
+  | .assign _ y _ => decide (y = x)
+  | .store _ _ | .store32 _ _ | .storeByte _ _ => false
+  | .seq a b => wx x a || wx x b
+  | .ite _ a b => wx x a || wx x b
+  | .while _ b => wx x b
+  | .call none _ _ => false
+  | .call (some (none, none)) _ _ => false
+  | .call (some (some (_, y), none)) _ _ => decide (y = x)
+  | .extCall _ _ _ _ _ => false
+  | .return _ => false
   | _ => true
 
 /-- How a program uses the old value of `x`: `kill` (overwritten before any read, on every path
@@ -139,7 +157,7 @@ def pushA : Nat → MlS → BitVec 64 → List (ProgHOL 64) → List (ProgHOL 64
   | _, x, c, acc@(_ :: _), [] => [decC x c (ofL acc.reverse)]
   | n, x, c, [], a :: l =>
     if occ x a then
-      if dkL x l = .dep then pushA n x c [a] l
+      if dkL x l = .dep ∧ wx x a = true then pushA n x c [a] l
       else push1 n x c a :: pushA n x c [] l
     else a :: pushA n x c [] l
   | n, x, c, acc@(_ :: _), a :: l =>

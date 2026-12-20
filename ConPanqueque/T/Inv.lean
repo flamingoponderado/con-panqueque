@@ -293,8 +293,8 @@ def ctxEnv (C : Ctx) : Env :=
 
 /-- Load the context into its locals, zero the function's other locals, run `core`. -/
 def prologue (L : List MlS) (core : ProgHOL 64) : ProgHOL 64 :=
-  .dec lKb .one (.var .global gKb) (.dec lFle .one (.var .global gFle) (.dec lFls .one (.var .global gFls)
-    (.dec lFll .one (.var .global gFll) (.dec lFln .one (.var .global gFln) (.dec lDir .one (.var .global gDir)
+  .dec lKb .one (.const 4294975488) (.dec lFle .one (.const 4294971416) (.dec lFls .one (.const 4294971408)
+    (.dec lFll .one (.const 4294971400) (.dec lFln .one (.const 4294971392) (.dec lDir .one (.const 4294967296)
       (decs0 L core))))))
 
 /-- An entry state: `s` represented, the parameters bound as `Γp` lists. -/
@@ -316,6 +316,12 @@ theorem specR_decG {α : Type} {C : Ctx} {s : AState} {Γ : Env} {body : ProgHOL
     (h : SpecR (Pre C s ((x, v) :: Γ)) body s m R) : SpecR (Pre C s Γ) (.dec x .one (.var .global g) body) s m R :=
   specR_dec x _ body (fun _ => v) (fun u hu => eval_gv u g v (hg u hu.1)) h (fun u hu => pre_set hu x v) hR
 
+theorem specR_decK {α : Type} {C : Ctx} {s : AState} {Γ : Env} {body : ProgHOL 64} {m : AM α}
+    {R : α → BitVec 64 → AState → PState σ → Prop} (x : MlS) (c v : BitVec 64) (hv : c = v)
+    (hR : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)), R a w s' st → R a w s' { st with locals := L })
+    (h : SpecR (Pre C s ((x, v) :: Γ)) body s m R) : SpecR (Pre C s Γ) (.dec x .one (.const c) body) s m R :=
+  specR_dec x _ body (fun _ => v) (fun u _ => by subst hv; simp [evalHOLExact]) h (fun u hu => pre_set hu x v) hR
+
 theorem specR_prologue {α : Type} {C : Ctx} {s : AState} {Γ : Env} {L : List MlS} {core : ProgHOL 64} {m : AM α}
     {R : α → BitVec 64 → AState → PState σ → Prop}
     (hR : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)), R a w s' st → R a w s' { st with locals := L })
@@ -323,12 +329,12 @@ theorem specR_prologue {α : Type} {C : Ctx} {s : AState} {Γ : Env} {L : List M
     (h : SpecR (Inv C s (ctxEnv C ++ Γ) [] (ctxLocals ++ L)) core s m R) :
     SpecR (Pre C s Γ) (prologue L core) s m R := by
   unfold prologue
-  refine specR_decG lKb gKb C.KB (fun u hu => hu.gkb) hR ?_
-  refine specR_decG lFle gFle C.FLe (fun u hu => hu.gfle) hR ?_
-  refine specR_decG lFls gFls C.FLs (fun u hu => hu.gfls) hR ?_
-  refine specR_decG lFll gFll C.FLl (fun u hu => hu.gfll) hR ?_
-  refine specR_decG lFln gFln C.FLn (fun u hu => hu.gfln) hR ?_
-  refine specR_decG lDir gDir C.L.DIR (fun u hu => hu.gdir) hR ?_
+  refine specR_decK lKb _ C.KB C.kbK.symm hR ?_
+  refine specR_decK lFle _ C.FLe C.fleK.symm hR ?_
+  refine specR_decK lFls _ C.FLs C.flsK.symm hR ?_
+  refine specR_decK lFll _ C.FLl C.fllK.symm hR ?_
+  refine specR_decK lFln _ C.FLn C.flnK.symm hR ?_
+  refine specR_decK lDir _ C.L.DIR C.dirK.symm hR ?_
   refine specR_decs0 hR core _ h L _ ?_
   intro u hu t' ⟨m1, d1, g1, c1, fr1, z1⟩
   have henv : ∀ x v, (ctxEnv C ++ Γ).get x = some v → t'.locals.lookup x = some (.val (.word v)) := by

@@ -217,6 +217,14 @@ structure Ctx where
   /-- The pin table (filled once by the driver) and its block's index in the environment heap. -/
   pins : Pins
   PO : Nat
+  /-- The store directory, the free-list words and the key buffer sit at fixed addresses, so the
+  function prologue loads them as constants (`ConPanqueque/T/Inv.lean`, `prologue`). -/
+  dirK : L.DIR = 4294967296
+  flnK : FLn = 4294971392
+  fllK : FLl = 4294971400
+  flsK : FLs = 4294971408
+  fleK : FLe = 4294971416
+  kbK : KB = 4294975488
 
 def gDir := ofString "Gdir"
 def gFln := ofString "Gfln"

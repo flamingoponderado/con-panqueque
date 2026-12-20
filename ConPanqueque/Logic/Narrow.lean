@@ -358,7 +358,7 @@ theorem drop_sim (x : MlS) (c : BitVec 64) {p : ProgHOL 64} (ho : occ x p = fals
   refine ⟨rfl, h2, fun hn => ?_⟩
   apply HolFiniteMapExact.ext; funext z
   by_cases hz : z = x
-  · subst hz; simp only [resVar_self]; exact (hk hn).1 ho
+  · subst hz; simp only [resVar_self]; exact (hk hn).1 (wx_of_occ ho)
   · simp only [resVar_at (Ne.symm hz)]; exact (h3 hn).1.off z hz
 
 /-- **Move** a statement that does not touch the variable out of the scope. -/
@@ -384,9 +384,9 @@ theorem move_sim (x : MlS) (c : BitVec 64) {a : ProgHOL 64} (b : ProgHOL 64) (ho
   cases r2 with
   | none =>
     simp only
-    have hx2 : u2.locals.lookup x = s.locals.lookup x := (hk trivial).1 ho
+    have hx2 : u2.locals.lookup x = s.locals.lookup x := (hk trivial).1 (wx_of_occ ho)
     have hx1 : u1.locals.lookup x = some (.val (.word c)) := by
-      rw [(hk1 trivial).1 ho]; exact upd_self _ _ _
+      rw [(hk1 trivial).1 (wx_of_occ ho)]; exact upd_self _ _ _
     have hu : setVarHOLFinite x (.val (.word c)) u2 = u1 := by
       rw [h2]
       simp only [setVarHOLFinite]
@@ -402,7 +402,7 @@ theorem move_sim (x : MlS) (c : BitVec 64) {a : ProgHOL 64} (b : ProgHOL 64) (ho
     refine ⟨rfl, h2, fun hn => ?_⟩
     apply HolFiniteMapExact.ext; funext z
     by_cases hz : z = x
-    · subst hz; simp only [resVar_self]; exact (hk hn).1 ho
+    · subst hz; simp only [resVar_self]; exact (hk hn).1 (wx_of_occ ho)
     · simp only [resVar_at (Ne.symm hz)]; exact (h3 hn).1.off z hz
 
 /-- **Split** the scope where the variable is dead. -/
@@ -449,6 +449,37 @@ theorem split_sim (x : MlS) (c : BitVec 64) (a : ProgHOL 64) {b : ProgHOL 64} (h
     · simp only; rw [h2]
     · simp only
       exact resVar_eq_of_off (h3 hn).1.off _
+
+/-- **Re-declare** after a statement that does not write the variable: it still holds `c`. -/
+theorem remat_sim (x : MlS) (c : BitVec 64) (a : ProgHOL 64) (b : ProgHOL 64) (hw : wx x a = false) :
+    Sim0 (decC x c (.seq a b)) (.seq (decC x c a) (decC x c b)) := by
+  intro σ s
+  rw [E_decC, evaluateHOLFiniteState_eq_evaluate_def s (.seq (decC x c a) (decC x c b)),
+    evaluateHOLFiniteState_eq_evaluate_def (setVarHOLFinite x (.val (.word c)) s) (.seq a b)]
+  dsimp only
+  rw [E_decC s x c a]
+  have hk1 := kp (σ := σ) x s.clock a (setVarHOLFinite x (.val (.word c)) s) (Nat.le_refl _)
+  generalize hA : evaluateHOLFiniteState (setVarHOLFinite x (.val (.word c)) s) a = A at hk1 ⊢
+  obtain ⟨r, u⟩ := A
+  cases r with
+  | some r => exact rout_refl _
+  | none =>
+    simp only
+    rw [E_decC]
+    have hx : u.locals.lookup x = some (.val (.word c)) := by
+      rw [(hk1 trivial).1 hw]; exact upd_self _ _ _
+    have e : setVarHOLFinite x (.val (.word c))
+        { u with locals := HolFiniteMapExact.resVarEq u.locals (x, s.locals.lookup x) } = u := by
+      show _ = { u with locals := u.locals }
+      simp only [setVarHOLFinite]
+      congr 1
+      apply HolFiniteMapExact.ext; funext z
+      by_cases hz : z = x
+      · subst hz; rw [upd_self, hx]
+      · rw [upd_at (Ne.symm hz), resVar_at (Ne.symm hz)]
+    rw [e]
+    simp only [resVar_self]
+    exact rout_refl _
 
 /-- Into both branches of an `if` whose condition does not read the variable. -/
 theorem ite_eqE (x : MlS) (c : BitVec 64) {e : ExpHOL 64} (a b : ProgHOL 64) (he : ev x e = false) :
@@ -697,7 +728,14 @@ theorem pushA_sim (n : Nat) (ih : ∀ p, Sim0 (decC x c p) (push n x c p)) :
         simpa using this
       · rename_i _ hd
         refine sim0_trans (sim0_dec x .one _ (sim0_of_eqE (ofL_cons a l))) ?_
-        refine sim0_trans (split_sim x c a (b := ofL l) (by rw [dk_ofL]; exact hd)) ?_
+        have hs : Sim0 (decC x c (.seq a (ofL l))) (.seq (decC x c a) (decC x c (ofL l))) := by
+          by_cases hdep : dkL x l = .dep
+          · exact remat_sim x c a (ofL l) (by
+              cases hw : wx x a
+              · rfl
+              · exact absurd ⟨hdep, hw⟩ hd)
+          · exact split_sim x c a (b := ofL l) (by rw [dk_ofL]; exact hdep)
+        refine sim0_trans hs ?_
         refine sim0_trans (sim0_seq (push1_sim x c n ih a) (by simpa using pushA_sim n ih l [])) ?_
         exact sim0_of_eqE (eqE_symm (ofL_cons _ _))
     · rename_i ho
