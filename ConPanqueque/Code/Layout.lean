@@ -11,11 +11,20 @@ region has its own band:
 - from `M0`: one `TW` band per memo region, 38 in all;
 - from `E0`: the environment heap; from `A0`: the persistent `app` table; from `H0`: the value heap.
 
-So each disjointness clause of the layout facts is linear arithmetic over band indices. -/
+So each disjointness clause of the layout facts is linear arithmetic over band indices.
+
+**Band offsets.**  Band `j` (store table `(k, tier)` is `j = 2k + tier`, memo region `i` is `j = 38 + i`) starts `64·(j+1)` bytes
+past its `TW` boundary (`bandO`); the environment heap, the persistent `app` table and the value heap keep
+offset 0, a set no band uses.  Without that offset every table's header, and every table's rows, derived words
+and slots at a given index, sit at the same address modulo 4 KiB and so in the same L1/L2 set: the 57 headers
+alone all fell in L1 set 0, and the conflict misses cost 10–15% of the cycles on the arena tests.  The offset
+is far below each band's slack (a table spans 19 GiB of its 32 GiB band). -/
 
 open Flapjack Flapjack.Pancake.PanLang ConPanqueque.T ConPanqueque.V ConRon.Arena
 
 namespace ConPanqueque.Code
+
+
 
 def base : Nat := 2 ^ 32
 
@@ -58,6 +67,9 @@ def HNw : Nat := 2 ^ 35
 /-- The initial live size of a persistent store table: `2^gB0` slots (it doubles as rows arrive,
 `V/Grow.lean`, up to `gN`). -/
 def gB0 : Nat := 10
+
+/-- Band `j`'s start offset: the `TW` boundary plus `64·(j+1)` bytes (a distinct cache set per band). -/
+def bandO (j : Nat) : Nat := T0 + j * TW + 64 * (j + 1)
 
 /-- A table's geometry in the band starting at offset `o`: header (count, key-heap top, live mask),
 `gN` slots of which the first `2^b0` are live at the start, `gCap` rows, the derived words, a
@@ -176,20 +188,20 @@ def tagW : Nat → BitVec 64
 
 def layout : Layout where
   DIR := BitVec.ofNat 64 base
-  geo k tier := if k = 13 ∧ tier = 0 then geoA (bOf tier) else geoAt (T0 + (2 * k + tier) * TW) (bOf tier)
+  geo k tier := if k = 13 ∧ tier = 0 then geoA (bOf tier) else geoAt (bandO (2 * k + tier)) (bOf tier)
   base k tier := (UInt32.ofNat tier).toUInt64.toBitVec * 2147483648 + tagW k
 
 theorem geo_app {k tier : Nat} (h : k = 13 ∧ tier = 0) : layout.geo k tier = geoA (bOf tier) := if_pos h
 
 theorem geo_nar {k tier : Nat} (h : ¬ (k = 13 ∧ tier = 0)) :
-    layout.geo k tier = geoAt (T0 + (2 * k + tier) * TW) (bOf tier) := if_neg h
+    layout.geo k tier = geoAt (bandO (2 * k + tier)) (bOf tier) := if_neg h
 
 theorem layout_DIR : layout.DIR = BitVec.ofNat 64 base := rfl
 
 /-- Membership in a store table's region, by cases on the `app` band. -/
 theorem inR_layout (k tier : Nat) (a : BitVec 64) :
     inR (layout.geo k tier) a ↔ (k = 13 ∧ tier = 0 ∧ inR (geoA 0) a) ∨
-      (¬ (k = 13 ∧ tier = 0) ∧ inR (geoAt (T0 + (2 * k + tier) * TW) 0) a) := by
+      (¬ (k = 13 ∧ tier = 0) ∧ inR (geoAt (bandO (2 * k + tier)) 0) a) := by
   by_cases h : k = 13 ∧ tier = 0
   · rw [geo_app h]
     exact ⟨fun x => Or.inl ⟨h.1, h.2, x⟩, fun x => x.elim (fun y => y.2.2) (fun y => absurd h y.1)⟩
@@ -208,7 +220,7 @@ def ctxOf (code : HolFiniteMapExact MlS (List (MlS × ShapeHOL) × ProgHOL 64 ×
   KB := BitVec.ofNat 64 (base + 8192)
   code := code
   mG r := BitVec.ofNat 64 (base + 65536 + 64 * (rIdx r % 38))
-  mg r := geoAt (M0 + (rIdx r % 38) * TW) (mbOf (rIdx r % 38))
+  mg r := geoAt (bandO (38 + rIdx r % 38)) (mbOf (rIdx r % 38))
   HB := BitVec.ofNat 64 (base + H0)
   HN := HNw
   H := H
@@ -250,7 +262,7 @@ macro "lay_tac" : tactic => `(tactic| (
     intros
     try simp only [ctxOf, inAny, inR_layout, layout_DIR, descAddr] at *
     simp only [ctxOf, inR, inAny, geoAt, geoA, gN, gB, gCap, gKcap, gNA, gBA, gCapA, gKcapA, descAddr, ecell, base,
-      M0, T0, TW, E0, A0, H0, TWA, ENw, HNw, addr_add, not_exists, not_and, not_or, ne_eq, ← BitVec.toNat_inj] at *
+      bandO, M0, T0, TW, E0, A0, H0, TWA, ENw, HNw, addr_add, not_exists, not_and, not_or, ne_eq, ← BitVec.toNat_inj] at *
     intros
     try simp (disch := omega) only [toNat_addr] at *
     omega))
@@ -264,13 +276,13 @@ theorem geoOK_layout (k tier : Nat) (hk : k < 19) (ht : tier < 2) : ConPanqueque
       simp (disch := omega) only [toNat_addr]; omega
   · rw [geo_nar h]
     refine ⟨rfl, (by show gB ≤ 56; decide), (by show 2 * gCap ≤ gN; decide), ?_, ?_⟩ <;>
-    · simp only [geoAt, gN, gB, gCap, base, T0, TW]
+    · simp only [geoAt, bandO, gN, gB, gCap, base, T0, TW]
       simp (disch := omega) only [toNat_addr]; omega
 
 /-- Every memo region's geometry is a growable one. -/
-theorem geoOK_memo (i b0 : Nat) (hi : i < 38) : ConPanqueque.V.GeoOK (geoAt (M0 + i * TW) b0) := by
+theorem geoOK_memo (i b0 : Nat) (hi : i < 38) : ConPanqueque.V.GeoOK (geoAt (bandO (38 + i)) b0) := by
   refine ⟨rfl, (by show gB ≤ 56; decide), (by show 2 * gCap ≤ gN; decide), ?_, ?_⟩ <;>
-  · simp only [geoAt, gN, gB, gCap, base, M0, T0, TW]
+  · simp only [geoAt, bandO, gN, gB, gCap, base, M0, T0, TW]
     simp (disch := omega) only [toNat_addr]; omega
 
 theorem mbOf_le (i : Nat) : mbOf i ≤ gB := by
@@ -323,7 +335,7 @@ theorem ctxOK_ctxOf (code H saved St fe EH envM tblM pins PO)
     intro r r' c hne h1 h2
     have hne' : rIdx r % 38 ≠ rIdx r' % 38 := by
       rw [Nat.mod_eq_of_lt (rIdx_lt r), Nat.mod_eq_of_lt (rIdx_lt r')]; exact fun h => hne (rIdx_inj h)
-    simp only [ctxOf, inR, geoAt, gN, gB, gCap, gKcap, base, M0, T0, TW] at h1 h2
+    simp only [ctxOf, inR, geoAt, bandO, gN, gB, gCap, gKcap, base, M0, T0, TW] at h1 h2
     have := rIdx_lt r; have := rIdx_lt r'
     simp (disch := omega) only [toNat_addr] at h1 h2
     omega

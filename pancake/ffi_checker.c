@@ -207,7 +207,10 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
   for (unsigned long r = 0; r < REL_NREG + REL_NSCR; r++) {
     /* r < REL_NREG: memo region r; then the scratch tier's store table of kind r - REL_NREG */
     if (thp_band(r)) continue; /* backed by huge pages (main): a 4 KiB release would split them */
-    unsigned long band = r < REL_NREG ? REL_M0 + r * REL_TW : REL_T0 + (2 * (r - REL_NREG) + 1) * REL_TW;
+    /* band j (store table (k, tier): j = 2k + tier; memo region i: j = 38 + i) starts 64 (j + 1) bytes past
+       its TW boundary (Code/Layout.lean's bandO: a distinct cache set per band) */
+    unsigned long j = r < REL_NREG ? 38 + r : 2 * (r - REL_NREG) + 1;
+    unsigned long band = REL_T0 + j * REL_TW + 64 * (j + 1);
     unsigned long lo = (REL_BASE + band + 24 + pg - 1) & ~(pg - 1); /* whole pages inside the slots */
     if (mincore((void *)lo, (np - 1) * pg, rel_vec) != 0) continue;
     unsigned long run = 0, n = 0;

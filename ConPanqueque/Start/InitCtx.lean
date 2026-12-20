@@ -89,7 +89,7 @@ theorem memoR {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code) 
     MemoAtG enc valW (tI t) ((C0 code).mG r) ((C0 code).mg r) (∅ : Std.HashMap K V) := by
   have hi := rIdx_lt r
   simp only [C0, ctxOf, Nat.mod_eq_of_lt hi]
-  exact memoAtG_empty enc valW (tI t) _ (geoAt (M0 + rIdx r * TW) (mbOf (rIdx r))) ((descV_b0 _ _ _).mpr (by simpa [w64] using descV_memo hm _ hi)) (by simp [geoAt, gN, gB, gCap, gKcap]) (by simp [geoAt, gN, gB, gCap, gKcap])
+  exact memoAtG_empty enc valW (tI t) _ (geoAt (bandO (38 + rIdx r)) (mbOf (rIdx r))) ((descV_b0 _ _ _).mpr (by simpa [w64] using descV_memo hm _ hi)) (by simp [geoAt, gN, gB, gCap, gKcap]) (by simp [geoAt, gN, gB, gCap, gKcap])
     (emptyMem_memo hm _ hi _) (geoOK_memo _ _ hi) (mbOf_le (rIdx r)) (mask_memo hm _ hi _)
 
 theorem heapEx_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code) (hg : InitGlobals t code) :

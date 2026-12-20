@@ -26,7 +26,7 @@ def storeDescL : List (BitVec 64 × BitVec 64) :=
 
 /-- The memo descriptors, at `mG (rOf i)`. -/
 def memoDescL : List (BitVec 64 × BitVec 64) :=
-  (List.range 38).flatMap fun i => descL (w64 (base + 65536 + 64 * i)) (geoAt (M0 + i * TW) gB) 1
+  (List.range 38).flatMap fun i => descL (w64 (base + 65536 + 64 * i)) (geoAt (bandO (38 + i)) gB) 1
 
 /-- The anonymous name's and level zero's derived words. -/
 def dAnon : BitVec 64 := (NStore.empty.derOfView .anonymous).toBitVec
@@ -38,7 +38,7 @@ def maskOf (i : Nat) : BitVec 64 := w64 (2 ^ bOf (i % 2) - 1)
 /-- A store table's words: the top word, the live mask, and for the two bootstrap tables the one row.  Band 26
 (the persistent `app` table's) is unused: that table lives at `A0` (`appTblL`). -/
 def tblL (i : Nat) : List (BitVec 64 × BitVec 64) :=
-  let g := geoAt (T0 + i * TW) gB
+  let g := geoAt (bandO i) gB
   if i = 0 then [(g.C, 1), (g.C + 8, g.KH), (g.C + 16, maskOf i), (g.S, 1), (g.R, g.KH), (g.D, dAnon)]
   else if i = 6 then [(g.C, 1), (g.C + 8, g.KH), (g.C + 16, maskOf i), (g.S, 1), (g.R, g.KH), (g.D, dZero.1),
     (g.D + 8, dZero.2)]
@@ -56,7 +56,7 @@ def memoMaskOf (i : Nat) : BitVec 64 := w64 (2 ^ mbOf i - 1)
 
 /-- A memo region's words: the key-heap top and the live mask. -/
 def memoTblL : List (BitVec 64 × BitVec 64) :=
-  (List.range 38).flatMap fun i => let g := geoAt (M0 + i * TW) gB; [(g.C + 8, g.KH), (g.C + 16, memoMaskOf i)]
+  (List.range 38).flatMap fun i => let g := geoAt (bandO (38 + i)) gB; [(g.C + 8, g.KH), (g.C + 16, memoMaskOf i)]
 
 /-- The placeholder pin block's index in the environment heap, and the code's (real) one. -/
 def PO0 : Nat := 0

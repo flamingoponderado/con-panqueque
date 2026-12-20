@@ -37,8 +37,8 @@ theorem tab_emptyA {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) {α ι δ
 /-- The two `app` tables' derived arrays are not written (an app row's derived pair is in its record). -/
 theorem clear_appD : ∀ p ∈ initL,
     ¬ (base + A0 + 24 + 8 * gNA + 16 * gCapA ≤ p.1.toNat ∧ p.1.toNat < base + A0 + 24 + 8 * gNA + 32 * gCapA) ∧
-    ¬ (base + T0 + 27 * TW + 24 + 8 * gN + 16 * gCap ≤ p.1.toNat ∧
-      p.1.toNat < base + T0 + 27 * TW + 24 + 8 * gN + 32 * gCap) := by
+    ¬ (base + bandO 27 + 24 + 8 * gN + 16 * gCap ≤ p.1.toNat ∧
+      p.1.toNat < base + bandO 27 + 24 + 8 * gN + 32 * gCap) := by
   decide +kernel
 
 theorem kd_initA {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
@@ -51,11 +51,11 @@ theorem kd_initA {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
   exact ⟨z _ (by addr_tac) (by addr_tac) (by addr_tac), z _ (by addr_tac) (by addr_tac) (by addr_tac)⟩
 
 theorem kd_initS {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
-    KD (tI t) (geoAt (T0 + (2 * 13 + 1) * TW) (bOf 1)) ([] : List (BitVec 64 × BitVec 64)) := by
+    KD (tI t) (geoAt (bandO (2 * 13 + 1)) (bOf 1)) ([] : List (BitVec 64 × BitVec 64)) := by
   refine kd_zero (by simp [geoAt, gCap, gKcap]) (fun i hi => ?_)
   simp only [geoAt, gCap] at hi
-  have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + T0 + 27 * TW + 24 + 8 * gN + 16 * gCap ≤ a.toNat →
-      a.toNat < base + T0 + 27 * TW + 24 + 8 * gN + 32 * gCap → (tI t).memory a = .word 0 := fun a h0 h1 h2 =>
+  have z : ∀ a : BitVec 64, a.toNat % 8 = 0 → base + bandO 27 + 24 + 8 * gN + 16 * gCap ≤ a.toNat →
+      a.toNat < base + bandO 27 + 24 + 8 * gN + 32 * gCap → (tI t).memory a = .word 0 := fun a h0 h1 h2 =>
     (tI_out hm a h0 (by addr_tac) (by addr_tac) (fun p hp e => (clear_appD p hp).2 ⟨by omega, by omega⟩)).2
   exact ⟨z _ (by addr_tac) (by addr_tac) (by addr_tac), z _ (by addr_tac) (by addr_tac) (by addr_tac)⟩
 
@@ -105,7 +105,7 @@ theorem srep_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) :
       have e := geo_nar (k := 13) (tier := 1) (by decide)
       rw [e]
       have E := (emptyMem_store hm (2 * 13 + 1) (by decide) (by decide) (by decide) (by decide)).congr
-        (geoAt (T0 + (2 * 13 + 1) * TW) (bOf 1)) (Nat.le_refl _) rfl rfl rfl rfl rfl rfl rfl rfl
+        (geoAt (bandO (2 * 13 + 1)) (bOf 1)) (Nat.le_refl _) rfl rfl rfl rfl rfl rfl rfl rfl
       exact ka_zero E.cnt.2 E.top.2, by
       rw [geo_nar (k := 13) (tier := 1) (by decide)]; exact kd_initS hm⟩
     s5 := tab_empty hm 14 1 (by decide) (by decide) (by decide) (by decide) (by decide) _ _ _
