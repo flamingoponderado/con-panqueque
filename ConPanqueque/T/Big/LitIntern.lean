@@ -13,7 +13,9 @@ open ConRon.Arena
 `litBlk(x)`: `x` holds the block `[|limbs n|, limbs n…]`. The key `0 :: limbs n` is built in a fresh heap
 block, its limbs copied by `copyHashLoop`, which on the way folds them into the literal's hash and into the
 key hash's fold (`hashF (0 :: ws) = hashF ws`). The intern then takes the key hash as given (`rRestEH true`):
-a big literal's words are read once before the probe, not three times.
+a big literal's words are read once before the probe, not three times. The key block is dead once the
+intern returns (a miss copies it into the table's key heap), so the heap top goes back to the block's start
+before the intern (`Ght := kb`): its cells are free again and the next literal reuses them.
 -/
 
 namespace ConPanqueque.T.Big
@@ -173,7 +175,8 @@ def litBlkBody (C : Ctx) : ProgHOL 64 :=
    (.seq copyHashLoop
    (.seq (.assign .local lHx (finE (vv lFw)))
    (.seq (.assign .local lHv (vv lNh))
-   (eLitTail (rRestEH true 17 (vv lEn) lFle)))))))))))))))
+   (.seq (.assign .global gHt (vv lKb))
+   (eLitTail (rRestEH true 17 (vv lEn) lFle))))))))))))))))
 
 theorem cellA_off (C : Ctx) (o j : Nat) : cellA C o + BitVec.ofNat 64 (8 * j) = C.HB + BitVec.ofNat 64 (8 * (o + j)) := by
   unfold cellA; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]; congr 2; omega
@@ -304,7 +307,26 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     fun y hy => ht.decl y (List.mem_append_right _ (by simp only [litBlkLocals]; simp [hy]))
   have hh : (foldW (natWords n)) = ConLeche.Literal.hash (.natVal n) := by
     show _ = ConLeche.natHash n; rw [natHash_eq ra, leanNatHash_foldW]
-  rcases eLitTail_spec2H ra t C.L C.FLn C.FLl C.FLs C.FLe (cellA C H'.length) s.store (.natVal n) ht.sr.rep hS hK
+  have hkbv : t.locals.lookup lKb = some (.val (.word (cellA C H'.length))) :=
+    ht.env _ _ (by simp +decide [Γc, Env.get])
+  have hpH : H' <+: Hh := (CV.prefix_fillI _ _ _ _ (by omega)
+      (prefix_set_ge (List.prefix_append H' ws) _ (Nat.le_refl _) _) _).trans hp'
+  have htop : t.globals.lookup gHt = some (.val (.word (C.HB + BitVec.ofNat 64 (8 * Hh.length)))) := ha.top
+  rw [seq_normal _ (assign_ok t .global gHt _ (.val (.word (cellA C H'.length))) (eval_vv t lKb _ hkbv)
+    (by simp [isValidValueHOLFinite, lookupKvarHOLFinite, htop, shapeOfHOLExact, shapeEqHOL]))]
+  let t2 := setKvarHOLFinite .global gHt (.val (.word (cellA C H'.length))) t
+  have hgl : ∀ y, y ≠ gHt → t2.globals.lookup y = t.globals.lookup y := fun y hy => by
+    simp [t2, setKvarHOLFinite, setGlobalHOLFinite, FUPDATE, Ne.symm hy]
+  have hHA : HeapAt t2 C.HB C.HN H' := by
+    refine ⟨?_, by have := hpH.length_le; omega, ha.lay, fun i hi => ha.dom i hi, fun i hi => ?_,
+      fun i hi => ha.words i hi⟩
+    · show t2.globals.lookup gHt = some (.val (.word (cellA C H'.length)))
+      simp [t2, setKvarHOLFinite, setGlobalHOLFinite, FUPDATE]
+    · show t.memory _ = _
+      exact (ha.val i (by have := hpH.length_le; omega)).trans (by rw [List.IsPrefix.getElem hpH hi])
+  have hR2 : SRep t2 C.L C.FLn C.FLl C.FLs C.FLe s.store :=
+    srep_frame ht.sr.rep ⟨rfl, rfl, rfl, rfl⟩ rfl (fun _ _ _ _ => ⟨fun _ _ => rfl, fun _ _ => rfl⟩)
+  rcases eLitTail_spec2H ra t2 C.L C.FLn C.FLl C.FLs C.FLe (cellA C H'.length) s.store (.natVal n) hR2 hS hK
       (by rw [hkey]; simp; omega) hok.b0Lit hok.b1Lit (ht.env _ _ (by simp +decide [Γc, Env.get]))
       (ht.env _ _ (by simp +decide [Γc, Env.get, hkey, hL])) (by rw [← hh]; exact ht.env _ _ (by simp +decide [Env.get]))
       (ht.env _ _ (by simp +decide [Γc, Env.get])) (ht.env _ _ (by simp +decide [Γc, Env.get])) hw true
@@ -316,13 +338,14 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       (Nat.le_trans (tabAt_size_le hsr.e.s8) (hok.sepLit.cap 1 (by decide)))
   right
   refine ⟨_, hr, (s.store.intern (.lit (.natVal n))).2, { s with store := (s.store.intern (.lit (.natVal n))).1 }, ?_,
-    Bf, ?_, rfl, ?_⟩
+    H', ?_, rfl, ?_⟩
   · show internNodeE (.lit (.natVal n)) s = _
     exact hrun
-  · exact CV.prefix_fillI _ _ _ _ (by omega)
-      (prefix_set_ge (hpre.trans (List.prefix_append _ ws)) _ hpl _) _
-  · exact ⟨hsr, by rw [hg]; exact ht.sr.gdir, by rw [hg]; exact ht.sr.gfln, by rw [hg]; exact ht.sr.gfll,
-      by rw [hg]; exact ht.sr.gfls, by rw [hg]; exact ht.sr.gfle, by rw [hg]; exact ht.sr.gkb,
+  · exact hpre
+  · exact ⟨hsr, by rw [hg, hgl _ (by decide)]; exact ht.sr.gdir, by rw [hg, hgl _ (by decide)]; exact ht.sr.gfln,
+      by rw [hg, hgl _ (by decide)]; exact ht.sr.gfll,
+      by rw [hg, hgl _ (by decide)]; exact ht.sr.gfls, by rw [hg, hgl _ (by decide)]; exact ht.sr.gfle,
+      by rw [hg, hgl _ (by decide)]; exact ht.sr.gkb,
       by rw [hc]; exact ht.sr.code, fun j hj => by rw [hd]; exact ht.sr.kbuf j hj,
       fun mk => memoAtE_frame (ht.sr.memo mk) (fun c hc => hm c (hok.memoOut (.e mk) c hc))
         (fun k hk => hm _ (hok.mdescOut (.e mk) k hk)) hd,
@@ -331,11 +354,11 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       fun mk => cacheAt_frame (ht.sr.cache mk) (fun c hc => hm c (hok.memoOut (.c mk) c hc))
         (fun k hk => hm _ (hok.mdescOut (.c mk) k hk)) hd,
       modeAt_frame ht.sr.mode (fun b mk c hc => hm c (hok.memoOut (.m b mk) c hc))
-        (fun b mk k hk => hm _ (hok.mdescOut (.m b mk) k hk)) hd (by rw [hg]),
+        (fun b mk k hk => hm _ (hok.mdescOut (.m b mk) k hk)) hd (by rw [hg, hgl _ (by decide)]),
       envAt_frame ht.sr.env (fun b c hc => hm c (hok.memoOut (envR b) c hc))
         (fun b k hk => hm _ (hok.mdescOut (envR b) k hk)) (fun i hi => hm _ (hok.envOut i hi)) hd
-        ⟨by rw [hg], by rw [hg]⟩, ht.sr.pins,
-      heapEx_frame ht.sr.heap (fun i hi => hm _ (hok.heapOut i hi)) hd (by rw [hg]),
+        ⟨by rw [hg, hgl _ (by decide)], by rw [hg, hgl _ (by decide)]⟩, ht.sr.pins,
+      ⟨H', List.prefix_refl _, heapAt_frame hHA (fun i hi => hm _ (hok.heapOut i hi)) hd (by rw [hg])⟩,
         (internNodeE_wf ht.sr.twf viewOK_lit hrun).1, envDen_ext ht.sr.envd (internNodeE_wf ht.sr.twf viewOK_lit hrun).2, Ext.trans ht.sr.floor (internNodeE_wf ht.sr.twf viewOK_lit hrun).2, cachesOK_ext ht.sr.cok (internNodeE_wf ht.sr.twf viewOK_lit hrun).2 rfl⟩
 
 end
