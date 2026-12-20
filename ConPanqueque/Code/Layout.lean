@@ -30,7 +30,8 @@ literal (`perf/gf3-matrix-product`: ~3.5 GiB of 609 961-bit literals in one decl
 
 The persistent `app` table (kind 13, tier 0: Init's 5.3 M rows, ~425 M at Mathlib scale) has its own
 geometry `geoA` in a `TWA` band at `A0`: `gNA = 2^30` slots, `gCapA = 2^29` rows (an `app` handle is wide,
-30 index bits; `capW 13 = 2^29`), a `gKcapA`-word key heap (two words a row): 32 GiB.
+30 index bits; `capW 13 = 2^29`), a `gKcapA`-word key heap (a four-word record a row, `V/KA.lean`): 48 GiB
+of the band's 64 GiB.
 
 The program's whole extent, `H0 + 8·HNw` bytes past `base` (2.66 TiB), is mapped by `pancake/ffi_checker.c`
 (`PNK_MEM_SIZE`) without reserving it: only touched pages cost memory, and fresh pages read zero.  Every
@@ -48,7 +49,7 @@ def ENw : Nat := 2 ^ 30
 def gBA : Nat := 30
 def gNA : Nat := 2 ^ gBA
 def gCapA : Nat := 2 ^ 29
-def gKcapA : Nat := 2 ^ 30
+def gKcapA : Nat := 2 ^ 31
 def TWA : Nat := 2 ^ 36
 def A0 : Nat := E0 + 8 * ENw
 def H0 : Nat := A0 + TWA

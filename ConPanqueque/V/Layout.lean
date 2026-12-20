@@ -2,6 +2,7 @@ import ConPanqueque.V.Decode
 import ConPanqueque.V.StrHash
 import ConPanqueque.V.StoreEq
 import ConPanqueque.V.TwoA
+import ConPanqueque.V.DerReadA
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
@@ -35,18 +36,22 @@ def TabAt (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : 
   DescV t (descAddr L k tier) (L.geo k tier) (L.base k tier) ∧ (L.geo k tier).cap < 2 ^ 30 ∧
     ∃ rows ders slots hu, TierRepV t enc dW (L.geo k tier) tb rows ders slots hu mkI
 
-/-- An app tier: represented, and its side keys right (`DESIGN-APPKEYS.md`). -/
+/-- The derived map of a table whose derived array is not written: zeros. -/
+def dZ (_ : δ) : BitVec 64 × BitVec 64 := (0, 0)
+
+/-- An app tier: represented with its derived array zero (an app row's derived pair is in its record), its
+records packed (`KA`), and the records' derived pairs `dW` (`KD`, `V/KA.lean`). -/
 def TabAtW (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : α → List (BitVec 64))
     (dW : δ → BitVec 64 × BitVec 64) (tb : Tbl α ι δ) (mkI : Nat → ι) : Prop :=
-  TabAt t L k tier enc dW tb mkI ∧ KA t (L.geo k tier)
+  TabAt t L k tier enc dZ tb mkI ∧ KA t (L.geo k tier) ∧ KD t (L.geo k tier) (tb.der.toList.map dW)
 
-/-- The side keys carry over to a state representing the table and agreeing on its region. -/
+/-- The side facts carry over to a state representing the table and agreeing on its region. -/
 theorem tabAtW_of {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
     {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAtW t L k tier enc dW tb mkI)
-    (hT : TabAt u L k tier enc dW tb mkI) (hm : ∀ c, inR (L.geo k tier) c → u.memory c = t.memory c)
+    (hT : TabAt u L k tier enc dZ tb mkI) (hm : ∀ c, inR (L.geo k tier) c → u.memory c = t.memory c)
     (hd : u.memaddrs = t.memaddrs) : TabAtW u L k tier enc dW tb mkI := by
   obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := h.1
-  exact ⟨hT, ka_frameT h.2 hR hm hd⟩
+  exact ⟨hT, ka_frameT h.2.1 hR hm hd, kd_frameT h.2.2 hR hm⟩
 
 theorem tabAt_eq {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
     {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI)
@@ -55,6 +60,11 @@ theorem tabAt_eq {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat
   exact ⟨fun k hk => by rw [hm, hd]; exact hdesc k hk, hcap, rows, ders, slots, hu,
     tierRepV_frame hR (fun c _ => by rw [hm]) hd⟩
 
+
+theorem tabAtW_eq {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
+    {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAtW t L k tier enc dW tb mkI)
+    (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) : TabAtW u L k tier enc dW tb mkI :=
+  tabAtW_of h (tabAt_eq h.1 hm hd) (fun c _ => by rw [hm]) hd
 end
 
 /-- A name table's derived word as a pair. -/
@@ -78,8 +88,8 @@ def storeDerived (kb nt : Nat) : ProgHOL 64 :=
   .seq decodeH
    (.ite (.cmp .lower (vv lDg) (.const (BitVec.ofNat 64 nt)))
      (.ite (vv lDt)
-       (.ite (.load .one (vv lFl)) (.dec lDG .one (descE lDir kb) (derRead lDG)) zeros)
-       (.dec lDG .one (descE lDir kb) (derRead lDG)))
+       (.ite (.load .one (vv lFl)) (.dec lDG .one (descE lDir kb) (derReadK kb lDG)) zeros)
+       (.dec lDG .one (descE lDir kb) (derReadK kb lDG)))
      zeros)
 
 section
@@ -105,8 +115,9 @@ theorem readAt (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier id
     (h1 : ∃ w, u.locals.lookup lDo1 = some (.val (.word w))) (h2 : ∃ w, u.locals.lookup lDo2 = some (.val (.word w)))
     (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) (hc : u.code = t.code) (hg : u.globals = t.globals)
     (hta : u.topAddr = t.topAddr) (hck : u.clock = t.clock)
-    (hfr : ∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → u.locals.lookup y = t.locals.lookup y) :
-    DRes t (dW (tb.derAt idx)) (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derRead lDG))) := by
+    (hfr : ∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → u.locals.lookup y = t.locals.lookup y)
+    (hk : kb = 9 → tag ≠ 4) :
+    DRes t (dW (tb.derAt idx)) (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadK kb lDG))) := by
   obtain ⟨hdesc, hcap, rows, ders, slots, hu, hR⟩ := hT
   have he : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a)) (descE lDir kb) =
       some (.val (.word (descAddr L (kb + tag) tier))) := by
@@ -119,6 +130,13 @@ theorem readAt (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier id
     omega
   rw [dec_word_eq u lDG _ _ _ he]
   let u1 := setVarHOLFinite lDG (.val (.word (descAddr L (kb + tag) tier))) u
+  have hK : evaluateHOLFiniteState u1 (derReadK kb lDG) = evaluateHOLFiniteState u1 (derRead lDG) := by
+    by_cases h9 : kb = 9
+    · subst h9
+      rw [show derReadK 9 lDG = derReadE lDG from rfl, derReadE_tag u1 lDG tag (by omega) (by lk [u1]; exact hdg),
+        if_neg (hk rfl)]
+    · rw [derReadK_ne h9]
+  rw [hK]
   obtain ⟨Lc, e, l1, l2, lfr⟩ := derRead_spec u1 enc dW hdef (L.geo (kb + tag) tier) tb rows ders slots hu mkI
     (descAddr L (kb + tag) tier) (L.base (kb + tag) tier) lDG idx (tierRepV_frame hR (fun _ _ => rfl) rfl) (fun k hk => hdesc k hk) hcap (lookup_setVar_same _ _ _)
     ⟨by decide, by decide⟩ (by lk [u1]; exact hdi) (by omega)
@@ -146,9 +164,10 @@ theorem readAtC (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier i
     (h1 : ∃ w, u.locals.lookup lDo1 = some (.val (.word w))) (h2 : ∃ w, u.locals.lookup lDo2 = some (.val (.word w)))
     (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) (hc : u.code = t.code) (hg : u.globals = t.globals)
     (hta : u.topAddr = t.topAddr) (hck : u.clock = t.clock)
-    (hfr : ∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → u.locals.lookup y = t.locals.lookup y) :
-    Stop (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadC lDG))).1 ∨
-      (idx < tb.nodes.size ∧ DRes t (dW (tb.derAt idx)) (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadC lDG)))) := by
+    (hfr : ∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → u.locals.lookup y = t.locals.lookup y)
+    (hk : kb = 9 → tag ≠ 4) :
+    Stop (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadCK kb lDG))).1 ∨
+      (idx < tb.nodes.size ∧ DRes t (dW (tb.derAt idx)) (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadCK kb lDG)))) := by
   obtain ⟨hdesc, hcap, rows, ders, slots, hu, hR⟩ := hT
   have he : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a)) (descE lDir kb) =
       some (.val (.word (descAddr L (kb + tag) tier))) := by
@@ -161,9 +180,123 @@ theorem readAtC (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier i
     omega
   rw [dec_word_eq u lDG _ _ _ he]
   let u1 := setVarHOLFinite lDG (.val (.word (descAddr L (kb + tag) tier))) u
+  have hK : evaluateHOLFiniteState u1 (derReadCK kb lDG) = evaluateHOLFiniteState u1 (derReadC lDG) := by
+    by_cases h9 : kb = 9
+    · subst h9
+      rw [show derReadCK 9 lDG = derReadCE lDG from rfl, derReadCE_tag u1 lDG tag (by omega) (by lk [u1]; exact hdg),
+        if_neg (hk rfl)]
+    · rw [derReadCK_ne h9]
+  rw [hK]
   rcases derReadC_spec u1 enc dW hdef (L.geo (kb + tag) tier) tb rows ders slots hu mkI
     (descAddr L (kb + tag) tier) (L.base (kb + tag) tier) lDG idx (tierRepV_frame hR (fun _ _ => rfl) rfl) (fun k hk => hdesc k hk) hcap (lookup_setVar_same _ _ _)
     ⟨by decide, by decide⟩ (by lk [u1]; exact hdi) (by omega)
+    (by obtain ⟨w, hw⟩ := h1; exact ⟨w, by lk [u1]; exact hw⟩) (by obtain ⟨w, hw⟩ := h2; exact ⟨w, by lk [u1]; exact hw⟩)
+    with hs | ⟨hlt, Lc, e, l1, l2, lfr⟩
+  · left; exact hs
+  right
+  refine ⟨by rw [← Array.length_toList, hR.rel.nodes]; exact hlt, ?_⟩
+  rw [e]
+  refine ⟨rfl, hm, hd, hc, hg, hta, hck, ?_, ?_, fun y y1 y2 y3 y4 y5 => ?_, fun y hy => ?_⟩
+  · rw [lookup_resVar_other _ _ _ _ (by decide)]; exact l1
+  · rw [lookup_resVar_other _ _ _ _ (by decide)]; exact l2
+  · by_cases eg : y = lDG
+    · subst eg; rw [lookup_resVar_same]; exact hfr _ (by decide) (by decide) (by decide) (by decide) (by decide)
+    · rw [lookup_resVar_other _ _ _ _ eg, lfr y y1 y2]; lk [u1]; exact hfr y y1 y2 y3 y4 y5
+  · rcases hy with rfl | rfl | rfl
+    · exact ⟨_, by rw [lookup_resVar_other _ _ _ _ (by decide), lfr _ (by decide) (by decide)]; lk [u1]; exact hdt⟩
+    · exact ⟨_, by rw [lookup_resVar_other _ _ _ _ (by decide), lfr _ (by decide) (by decide)]; lk [u1]; exact hdg⟩
+    · exact ⟨_, by rw [lookup_resVar_other _ _ _ _ (by decide), lfr _ (by decide) (by decide)]; lk [u1]; exact hdi⟩
+
+
+theorem readAtA (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (h9 : kb = 9) (h4 : tag = 4) (enc : α → List (BitVec 64))
+    (dW : δ → BitVec 64 × BitVec 64) (hdef : dW default = (0, 0)) (tb : Tbl α ι δ) (mkI : Nat → ι)
+    (hT : TabAtW u L (kb + tag) tier enc dW tb mkI) (htier : tier < 2) (hidx : idx < 2 ^ 30)
+    (hdir : u.locals.lookup lDir = some (.val (.word L.DIR)))
+    (hdt : u.locals.lookup lDt = some (.val (.word (BitVec.ofNat 64 tier))))
+    (hdg : u.locals.lookup lDg = some (.val (.word (BitVec.ofNat 64 tag))))
+    (hdi : u.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 idx))))
+    (h1 : ∃ w, u.locals.lookup lDo1 = some (.val (.word w))) (h2 : ∃ w, u.locals.lookup lDo2 = some (.val (.word w)))
+    (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) (hc : u.code = t.code) (hg : u.globals = t.globals)
+    (hta : u.topAddr = t.topAddr) (hck : u.clock = t.clock)
+    (hfr : ∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → u.locals.lookup y = t.locals.lookup y) :
+    DRes t (dW (tb.derAt idx)) (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadK 9 lDG))) := by
+  obtain ⟨⟨hdesc, hcap, rows, ders, slots, hu, hR⟩, hKA, hKD⟩ := hT
+  have he : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a)) (descE lDir kb) =
+      some (.val (.word (descAddr L (kb + tag) tier))) := by
+    unfold descE
+    rw [eval_add2 u _ _ _ _ (eval_vv u lDir _ hdir) (eval_shl u _ _ _ (eval_add3 u _ _ _ _ _ _
+      (eval_mul2 u _ _ _ _ (eval_vv u lDt _ hdt) (eval_const u 19)) (eval_vv u lDg _ hdg) (eval_const u _)) (by decide))]
+    congr 3; unfold descAddr; congr 1
+    apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_shiftLeft, BitVec.toNat_add, BitVec.toNat_mul, Nat.shiftLeft_eq]
+    omega
+  rw [dec_word_eq u lDG _ _ _ he]
+  subst h9 h4
+  obtain ⟨b', hT'⟩ := hR.vtL
+  have hl : (tb.der.toList.map dW).length ≤ (L.geo 13 tier).cap := by
+    have e1 := congrArg List.length hR.der; simp at e1; simp; rw [e1, hT'.dlen]; exact hT'.le
+  let u1 := setVarHOLFinite lDG (.val (.word (descAddr L 13 tier))) u
+  have hK : evaluateHOLFiniteState u1 (derReadK 9 lDG) = evaluateHOLFiniteState u1 (derReadA lDG) := by
+    rw [show derReadK 9 lDG = derReadE lDG from rfl, derReadE_tag u1 lDG 4 (by omega) (by lk [u1]; exact hdg),
+      if_pos rfl]
+  rw [hK]
+  obtain ⟨Lc, e, l1, l2, lfr⟩ := derReadA_spec u1 enc dZ dW hdef (L.geo 13 tier) tb rows ders slots hu mkI
+    (descAddr L 13 tier) (L.base 13 tier) lDG idx (tierRepV_frame hR (fun _ _ => rfl) rfl) (ka_congr hKA (fun _ => rfl) rfl)
+    (kd_mem hKD (fun _ _ _ => rfl) hT'.layD hT'.layK hl)
+    (fun k hk => hdesc k hk) hcap (lookup_setVar_same _ _ _)
+    (by decide) (by lk [u1]; exact hdi) (by omega)
+    (by obtain ⟨w, hw⟩ := h1; exact ⟨w, by lk [u1]; exact hw⟩) (by obtain ⟨w, hw⟩ := h2; exact ⟨w, by lk [u1]; exact hw⟩)
+  rw [e]
+  refine ⟨rfl, hm, hd, hc, hg, hta, hck, ?_, ?_, fun y y1 y2 y3 y4 y5 => ?_, fun y hy => ?_⟩
+  · rw [lookup_resVar_other _ _ _ _ (by decide)]; exact l1
+  · rw [lookup_resVar_other _ _ _ _ (by decide)]; exact l2
+  · by_cases eg : y = lDG
+    · subst eg; rw [lookup_resVar_same]; exact hfr _ (by decide) (by decide) (by decide) (by decide) (by decide)
+    · rw [lookup_resVar_other _ _ _ _ eg, lfr y y1 y2]; lk [u1]; exact hfr y y1 y2 y3 y4 y5
+  · rcases hy with rfl | rfl | rfl
+    · exact ⟨_, by rw [lookup_resVar_other _ _ _ _ (by decide), lfr _ (by decide) (by decide)]; lk [u1]; exact hdt⟩
+    · exact ⟨_, by rw [lookup_resVar_other _ _ _ _ (by decide), lfr _ (by decide) (by decide)]; lk [u1]; exact hdg⟩
+    · exact ⟨_, by rw [lookup_resVar_other _ _ _ _ (by decide), lfr _ (by decide) (by decide)]; lk [u1]; exact hdi⟩
+
+
+theorem readAtCA (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (h9 : kb = 9) (h4 : tag = 4) (enc : α → List (BitVec 64))
+    (dW : δ → BitVec 64 × BitVec 64) (hdef : dW default = (0, 0)) (tb : Tbl α ι δ) (mkI : Nat → ι)
+    (hT : TabAtW u L (kb + tag) tier enc dW tb mkI) (htier : tier < 2) (hidx : idx < 2 ^ 30)
+    (hdir : u.locals.lookup lDir = some (.val (.word L.DIR)))
+    (hdt : u.locals.lookup lDt = some (.val (.word (BitVec.ofNat 64 tier))))
+    (hdg : u.locals.lookup lDg = some (.val (.word (BitVec.ofNat 64 tag))))
+    (hdi : u.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 idx))))
+    (h1 : ∃ w, u.locals.lookup lDo1 = some (.val (.word w))) (h2 : ∃ w, u.locals.lookup lDo2 = some (.val (.word w)))
+    (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) (hc : u.code = t.code) (hg : u.globals = t.globals)
+    (hta : u.topAddr = t.topAddr) (hck : u.clock = t.clock)
+    (hfr : ∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → u.locals.lookup y = t.locals.lookup y) :
+    Stop (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadCK 9 lDG))).1 ∨
+      (idx < tb.nodes.size ∧ DRes t (dW (tb.derAt idx)) (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadCK 9 lDG)))) := by
+  obtain ⟨⟨hdesc, hcap, rows, ders, slots, hu, hR⟩, hKA, hKD⟩ := hT
+  have he : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a)) (descE lDir kb) =
+      some (.val (.word (descAddr L (kb + tag) tier))) := by
+    unfold descE
+    rw [eval_add2 u _ _ _ _ (eval_vv u lDir _ hdir) (eval_shl u _ _ _ (eval_add3 u _ _ _ _ _ _
+      (eval_mul2 u _ _ _ _ (eval_vv u lDt _ hdt) (eval_const u 19)) (eval_vv u lDg _ hdg) (eval_const u _)) (by decide))]
+    congr 3; unfold descAddr; congr 1
+    apply BitVec.eq_of_toNat_eq
+    simp [BitVec.toNat_shiftLeft, BitVec.toNat_add, BitVec.toNat_mul, Nat.shiftLeft_eq]
+    omega
+  rw [dec_word_eq u lDG _ _ _ he]
+  subst h9 h4
+  obtain ⟨b', hT'⟩ := hR.vtL
+  have hl : (tb.der.toList.map dW).length ≤ (L.geo 13 tier).cap := by
+    have e1 := congrArg List.length hR.der; simp at e1; simp; rw [e1, hT'.dlen]; exact hT'.le
+  let u1 := setVarHOLFinite lDG (.val (.word (descAddr L 13 tier))) u
+  have hK : evaluateHOLFiniteState u1 (derReadCK 9 lDG) = evaluateHOLFiniteState u1 (derReadCA lDG) := by
+    rw [show derReadCK 9 lDG = derReadCE lDG from rfl, derReadCE_tag u1 lDG 4 (by omega) (by lk [u1]; exact hdg),
+      if_pos rfl]
+  rw [hK]
+  rcases derReadCA_spec u1 enc dZ dW (L.geo 13 tier) tb rows ders slots hu mkI
+    (descAddr L 13 tier) (L.base 13 tier) lDG idx (tierRepV_frame hR (fun _ _ => rfl) rfl) (ka_congr hKA (fun _ => rfl) rfl)
+    (kd_mem hKD (fun _ _ _ => rfl) hT'.layD hT'.layK hl)
+    (fun k hk => hdesc k hk) hcap (lookup_setVar_same _ _ _)
+    (by decide) (by lk [u1]; exact hdi) (by omega)
     (by obtain ⟨w, hw⟩ := h1; exact ⟨w, by lk [u1]; exact hw⟩) (by obtain ⟨w, hw⟩ := h2; exact ⟨w, by lk [u1]; exact hw⟩)
     with hs | ⟨hlt, Lc, e, l1, l2, lfr⟩
   · left; exact hs
@@ -265,7 +398,7 @@ theorem nDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitV
       TabAt t L 1 tier Enc.encStr dWN nt.strs (mkN NTag.str tr) →
       TabAt t L 2 tier Enc.encNum dWN nt.nums (mkN NTag.num tr) →
       u.locals.lookup lDt = some (.val (.word (BitVec.ofNat 64 tier))) →
-      DRes t (dWN (nt.derAt i)) (evaluateHOLFiniteState u (.dec lDG .one (descE lDir 0) (derRead lDG))) := by
+      DRes t (dWN (nt.derAt i)) (evaluateHOLFiniteState u (.dec lDG .one (descE lDir 0) (derReadK 0 lDG))) := by
     intro tier tr nt htr htg hA hS hN hdt
     obtain ⟨m, hm, hmt⟩ := tag_cases i 3 htg
     have hgm : u.locals.lookup lDg = some (.val (.word (BitVec.ofNat 64 m))) := by
@@ -275,16 +408,16 @@ theorem nDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitV
     · have e : nt.derAt i = nt.anons.derAt i.idxNat := by simp [NTables.derAt, hmt, NTag.anonymous]
       rw [e]
       exact readAt t u L 0 0 tier i.idxNat Enc.encAnon dWN rfl nt.anons _ (tabAt_eq hA rfl rfl) htr (by decide) hidx udir hdt hgm li
-        uo1 uo2 rfl rfl rfl rfl rfl rfl ufr
+        uo1 uo2 rfl rfl rfl rfl rfl rfl ufr (by decide)
     · have e : nt.derAt i = nt.strs.derAt i.idxNat := by simp [NTables.derAt, hmt, NTag.anonymous, NTag.str]
       rw [e]
       exact readAt t u L 0 1 tier i.idxNat Enc.encStr dWN rfl nt.strs _ (tabAt_eq hS rfl rfl) htr (by decide) hidx udir hdt hgm li
-        uo1 uo2 rfl rfl rfl rfl rfl rfl ufr
+        uo1 uo2 rfl rfl rfl rfl rfl rfl ufr (by decide)
     · have e : nt.derAt i = nt.nums.derAt i.idxNat := by
         simp [NTables.derAt, hmt, NTag.anonymous, NTag.str, NTag.num]
       rw [e]
       exact readAt t u L 0 2 tier i.idxNat Enc.encNum dWN rfl nt.nums _ (tabAt_eq hN rfl rfl) htr (by decide) hidx udir hdt hgm li
-        uo1 uo2 rfl rfl rfl rfl rfl rfl ufr
+        uo1 uo2 rfl rfl rfl rfl rfl rfl ufr (by decide)
   by_cases htag : i.tag.toNat < 3
   · simp only [bw, htag, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
     have htl := Idx.tier_lt i
@@ -351,7 +484,7 @@ theorem storeDerived_gen (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : B
       u.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 i.idxNat))) →
       (∃ w, u.locals.lookup lDo1 = some (.val (.word w))) → (∃ w, u.locals.lookup lDo2 = some (.val (.word w))) →
       (∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → u.locals.lookup y = t.locals.lookup y) →
-      DRes t res (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derRead lDG)))) :
+      DRes t res (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadK kb lDG)))) :
     DRes t res (evaluateHOLFiniteState t (storeDerived kb nt)) := by
   obtain ⟨L1, e1, lt, lg, li, lfr⟩ := decodeH_spec t i hh ht hg hi
   unfold storeDerived
@@ -410,8 +543,8 @@ def storeDerivedC (kb nt : Nat) (bad : ExpHOL 64) : ProgHOL 64 :=
    (.ite bad hang
    (.ite (.cmp .lower (vv lDg) (.const (BitVec.ofNat 64 nt)))
      (.ite (vv lDt)
-       (.ite (.load .one (vv lFl)) (.dec lDG .one (descE lDir kb) (derReadC lDG)) hang)
-       (.dec lDG .one (descE lDir kb) (derReadC lDG)))
+       (.ite (.load .one (vv lFl)) (.dec lDG .one (descE lDir kb) (derReadCK kb lDG)) hang)
+       (.dec lDG .one (descE lDir kb) (derReadCK kb lDG)))
      hang))
 
 def badE : ExpHOL 64 :=
@@ -444,8 +577,8 @@ theorem storeDerivedC_gen (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : 
       u.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 i.idxNat))) →
       (∃ w, u.locals.lookup lDo1 = some (.val (.word w))) → (∃ w, u.locals.lookup lDo2 = some (.val (.word w))) →
       (∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → u.locals.lookup y = t.locals.lookup y) →
-      Stop (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadC lDG))).1 ∨
-        (V ∧ DRes t res (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadC lDG))))) :
+      Stop (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadCK kb lDG))).1 ∨
+        (V ∧ DRes t res (evaluateHOLFiniteState u (.dec lDG .one (descE lDir kb) (derReadCK kb lDG))))) :
     Stop (evaluateHOLFiniteState t (storeDerivedC kb nt bad)).1 ∨
       (V ∧ DRes t res (evaluateHOLFiniteState t (storeDerivedC kb nt bad))) := by
   obtain ⟨L1, e1, lt, lg, li, lfr⟩ := decodeH_spec t i hh ht hg hi
@@ -590,21 +723,21 @@ theorem lDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitV
     rcases (by omega : m = 0 ∨ m = 1 ∨ m = 2 ∨ m = 3 ∨ m = 4) with rfl | rfl | rfl | rfl | rfl
     · have e : lt.derAt i = lt.zeros.derAt i.idxNat := by simp [LTables.derAt, hmt, LTag.zero]
       rw [e]; exact readAt t u L 3 0 _ _ Enc.encZero dWL rfl _ _ (tabAt_eq hZ um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : lt.derAt i = lt.succs.derAt i.idxNat := by simp [LTables.derAt, hmt, LTag.zero, LTag.succ]
       rw [e]; exact readAt t u L 3 1 _ _ Enc.encSucc dWL rfl _ _ (tabAt_eq hS um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : lt.derAt i = lt.maxs.derAt i.idxNat := by simp [LTables.derAt, hmt, LTag.zero, LTag.succ, LTag.max]
       rw [e]; exact readAt t u L 3 2 _ _ Enc.encBinL dWL rfl _ _ (tabAt_eq hM um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : lt.derAt i = lt.imaxs.derAt i.idxNat := by
         simp [LTables.derAt, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax]
       rw [e]; exact readAt t u L 3 3 _ _ Enc.encBinL dWL rfl _ _ (tabAt_eq hI um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : lt.derAt i = lt.params.derAt i.idxNat := by
         simp [LTables.derAt, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param]
       rw [e]; exact readAt t u L 3 4 _ _ Enc.encParam dWL rfl _ _ (tabAt_eq hP um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
 
 end
 
@@ -692,7 +825,7 @@ theorem lsDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
       rw [show (BitVec.ofNat 64 0) = BitVec.ofNat 64 i.tag.toNat by rw [hm0]; rfl]; exact udg
     have e : lt.derAt i = lt.lists.derAt i.idxNat := by simp [LsTables.derAt, hm0]
     rw [e]; exact readAt t u L 8 0 _ _ Enc.encList dWL rfl _ _ (tabAt_eq hL um ud) htl (by decide) hidx udir udt
-      hgm udi uo1 uo2 um ud uc ug uta uck ufr
+      hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
 
 end
 
@@ -743,7 +876,7 @@ theorem eDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitV
         TabAt t L 10 i.tier.toNat Enc.encFVar dWN et.fvars (mkN ETag.fvar tr) ∧
         TabAt t L 11 i.tier.toNat Enc.encSort dWN et.sorts (mkN ETag.sort tr) ∧
         TabAt t L 12 i.tier.toNat Enc.encConst dWN et.consts (mkN ETag.const tr) ∧
-        TabAt t L 13 i.tier.toNat Enc.encApp dWN et.apps (mkW tr) ∧
+        TabAtW t L 13 i.tier.toNat Enc.encApp dWN et.apps (mkW tr) ∧
         TabAt t L 14 i.tier.toNat Enc.encBind dWN et.lams (mkN ETag.lam tr) ∧
         TabAt t L 15 i.tier.toNat Enc.encBind dWN et.foralls (mkN ETag.forallE tr) ∧
         TabAt t L 16 i.tier.toNat Enc.encLet dWN et.lets (mkN ETag.letE tr) ∧
@@ -754,13 +887,13 @@ theorem eDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitV
       · have e0 : i.tier = 0 := UInt32.toNat_inj.mp (by rw [h0]; rfl)
         refine ⟨0, st.pers, ?_, ?_⟩
         · simp only [EStore.derived, Idx.isPersistent, beq_iff_eq]; rw [ite_eq_left e0]
-        · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4.1, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9⟩
+        · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9⟩
       · have hnp : ¬ i.isPersistent = true := by
           simp only [Idx.isPersistent, beq_iff_eq]; intro e; rw [e] at h0; simp at h0
         have hon : st.scratchOn = true := by rcases hlive with h | h; omega; exact h
         refine ⟨1, st.scr, ?_, ?_⟩
         · simp only [EStore.derived]; rw [ite_eq_right hnp, hon]; rfl
-        · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4.1, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9⟩
+        · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9⟩
     obtain ⟨tr, et, hdl, hT0, hT1, hT2, hT3, hT4, hT5, hT6, hT7, hT8, hT9⟩ := pick
     rw [hdl]
     have htl := Idx.tier_lt i
@@ -772,34 +905,34 @@ theorem eDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitV
       rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · have e : et.derAt i = et.bvars.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 0 _ _ Enc.encBVar dWN rfl _ _ (tabAt_eq hT0 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : et.derAt i = et.fvars.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 1 _ _ Enc.encFVar dWN rfl _ _ (tabAt_eq hT1 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : et.derAt i = et.sorts.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 2 _ _ Enc.encSort dWN rfl _ _ (tabAt_eq hT2 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : et.derAt i = et.consts.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 3 _ _ Enc.encConst dWN rfl _ _ (tabAt_eq hT3 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : et.derAt i = et.apps.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
-      rw [e]; exact readAt t u L 9 4 _ _ Enc.encApp dWN rfl _ _ (tabAt_eq hT4 um ud) htl (by decide) hidx udir udt
+      rw [e]; exact readAtA t u L 9 4 _ _ rfl rfl Enc.encApp dWN rfl _ _ (tabAtW_eq hT4 um ud) htl hidx udir udt
         hgm udi uo1 uo2 um ud uc ug uta uck ufr
     · have e : et.derAt i = et.lams.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 5 _ _ Enc.encBind dWN rfl _ _ (tabAt_eq hT5 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : et.derAt i = et.foralls.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 6 _ _ Enc.encBind dWN rfl _ _ (tabAt_eq hT6 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : et.derAt i = et.lets.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 7 _ _ Enc.encLet dWN rfl _ _ (tabAt_eq hT7 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : et.derAt i = et.lits.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 8 _ _ Enc.encLit dWN rfl _ _ (tabAt_eq hT8 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
     · have e : et.derAt i = et.projs.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]; exact readAt t u L 9 9 _ _ Enc.encProj dWN rfl _ _ (tabAt_eq hT9 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide)
 
 end
 
@@ -857,7 +990,7 @@ theorem eDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
         TabAt t L 10 i.tier.toNat Enc.encFVar dWN et.fvars (mkN ETag.fvar tr) ∧
         TabAt t L 11 i.tier.toNat Enc.encSort dWN et.sorts (mkN ETag.sort tr) ∧
         TabAt t L 12 i.tier.toNat Enc.encConst dWN et.consts (mkN ETag.const tr) ∧
-        TabAt t L 13 i.tier.toNat Enc.encApp dWN et.apps (mkW tr) ∧
+        TabAtW t L 13 i.tier.toNat Enc.encApp dWN et.apps (mkW tr) ∧
         TabAt t L 14 i.tier.toNat Enc.encBind dWN et.lams (mkN ETag.lam tr) ∧
         TabAt t L 15 i.tier.toNat Enc.encBind dWN et.foralls (mkN ETag.forallE tr) ∧
         TabAt t L 16 i.tier.toNat Enc.encLet dWN et.lets (mkN ETag.letE tr) ∧
@@ -869,14 +1002,14 @@ theorem eDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
         refine ⟨0, st.pers, ?_, ?_, ?_⟩
         · simp only [EStore.derived, Idx.isPersistent, beq_iff_eq]; rw [ite_eq_left e0]
         · simp only [EStore.view, Idx.isPersistent, beq_iff_eq]; rw [ite_eq_left e0]
-        · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4.1, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9⟩
+        · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9⟩
       · have hnp : ¬ i.isPersistent = true := by
           simp only [Idx.isPersistent, beq_iff_eq]; intro e; rw [e] at h0; simp at h0
         have hon : st.scratchOn = true := by rcases hlive with h | h; omega; exact h
         refine ⟨1, st.scr, ?_, ?_, ?_⟩
         · simp only [EStore.derived]; rw [ite_eq_right hnp, hon]; rfl
         · simp only [EStore.view]; rw [ite_eq_right hnp, hon]; rfl
-        · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4.1, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9⟩
+        · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9⟩
     obtain ⟨tr, et, hdl, hvw, hT0, hT1, hT2, hT3, hT4, hT5, hT6, hT7, hT8, hT9⟩ := pick
     rw [hdl]
     have htl := Idx.tier_lt i
@@ -888,34 +1021,34 @@ theorem eDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
     · have e : et.derAt i = et.bvars.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 0 _ _ Enc.encBVar dWN rfl _ _ (tabAt_eq hT0 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.fvars.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 1 _ _ Enc.encFVar dWN rfl _ _ (tabAt_eq hT1 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.sorts.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 2 _ _ Enc.encSort dWN rfl _ _ (tabAt_eq hT2 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.consts.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 3 _ _ Enc.encConst dWN rfl _ _ (tabAt_eq hT3 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.apps.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
-      rcases readAtC t u L 9 4 _ _ Enc.encApp dWN rfl _ _ (tabAt_eq hT4 um ud) htl (by decide) hidx udir udt
+      rcases readAtCA t u L 9 4 _ _ rfl rfl Enc.encApp dWN rfl _ _ (tabAtW_eq hT4 um ud) htl hidx udir udt
         hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
@@ -923,35 +1056,35 @@ theorem eDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
     · have e : et.derAt i = et.lams.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 5 _ _ Enc.encBind dWN rfl _ _ (tabAt_eq hT5 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.foralls.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 6 _ _ Enc.encBind dWN rfl _ _ (tabAt_eq hT6 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.lets.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 7 _ _ Enc.encLet dWN rfl _ _ (tabAt_eq hT7 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.lits.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 8 _ _ Enc.encLit dWN rfl _ _ (tabAt_eq hT8 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.projs.derAt i.idxNat := by simp [ETables.derAt, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj]
       rw [e]
       rcases readAtC t u L 9 9 _ _ Enc.encProj dWN rfl _ _ (tabAt_eq hT9 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [ETables.get, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Tbl.node?, Array.getElem?_eq_getElem hlt]
@@ -1008,35 +1141,35 @@ theorem lDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
     · have e : et.derAt i = et.zeros.derAt i.idxNat := by simp [LTables.derAt, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param]
       rw [e]
       rcases readAtC t u L 3 0 _ _ Enc.encZero dWL rfl _ _ (tabAt_eq hT0 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [LTables.get, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.succs.derAt i.idxNat := by simp [LTables.derAt, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param]
       rw [e]
       rcases readAtC t u L 3 1 _ _ Enc.encSucc dWL rfl _ _ (tabAt_eq hT1 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [LTables.get, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.maxs.derAt i.idxNat := by simp [LTables.derAt, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param]
       rw [e]
       rcases readAtC t u L 3 2 _ _ Enc.encBinL dWL rfl _ _ (tabAt_eq hT2 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [LTables.get, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.imaxs.derAt i.idxNat := by simp [LTables.derAt, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param]
       rw [e]
       rcases readAtC t u L 3 3 _ _ Enc.encBinL dWL rfl _ _ (tabAt_eq hT3 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [LTables.get, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.params.derAt i.idxNat := by simp [LTables.derAt, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param]
       rw [e]
       rcases readAtC t u L 3 4 _ _ Enc.encParam dWL rfl _ _ (tabAt_eq hT4 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [LTables.get, hmt, LTag.zero, LTag.succ, LTag.max, LTag.imax, LTag.param, Tbl.node?, Array.getElem?_eq_getElem hlt, hw]
@@ -1087,21 +1220,21 @@ theorem nDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
     · have e : et.derAt i = et.anons.derAt i.idxNat := by simp [NTables.derAt, hmt, NTag.anonymous, NTag.str, NTag.num]
       rw [e]
       rcases readAtC t u L 0 0 _ _ Enc.encAnon dWN rfl _ _ (tabAt_eq hT0 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [NTables.get, hmt, NTag.anonymous, NTag.str, NTag.num, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.strs.derAt i.idxNat := by simp [NTables.derAt, hmt, NTag.anonymous, NTag.str, NTag.num]
       rw [e]
       rcases readAtC t u L 0 1 _ _ Enc.encStr dWN rfl _ _ (tabAt_eq hT1 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [NTables.get, hmt, NTag.anonymous, NTag.str, NTag.num, Tbl.node?, Array.getElem?_eq_getElem hlt]
     · have e : et.derAt i = et.nums.derAt i.idxNat := by simp [NTables.derAt, hmt, NTag.anonymous, NTag.str, NTag.num]
       rw [e]
       rcases readAtC t u L 0 2 _ _ Enc.encNum dWN rfl _ _ (tabAt_eq hT2 um ud) htl (by decide) hidx udir udt
-        hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+        hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
       · exact Or.inl hs
       refine Or.inr ⟨?_, hr⟩
       rw [hvw]; simp [NTables.get, hmt, NTag.anonymous, NTag.str, NTag.num, Tbl.node?, Array.getElem?_eq_getElem hlt]
@@ -1148,7 +1281,7 @@ theorem lsDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bi
     have e : et.derAt i = et.lists.derAt i.idxNat := by simp [LsTables.derAt, hm0]
     rw [e]
     rcases readAtC t u L 8 0 _ _ Enc.encList dWL rfl _ _ (tabAt_eq hT0 um ud) htl (by decide) hidx udir udt
-      hgm udi uo1 uo2 um ud uc ug uta uck ufr with hs | ⟨hlt, hr⟩
+      hgm udi uo1 uo2 um ud uc ug uta uck ufr (by decide) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     refine Or.inr ⟨?_, hr⟩
     rw [hvw]; simp [LsTables.get, hm0, Tbl.node?, Array.getElem?_eq_getElem hlt]

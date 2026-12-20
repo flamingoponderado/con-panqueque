@@ -259,8 +259,8 @@ theorem fastApp_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout)
         lookup_setVar_other _ _ e4, lookup_setVar_other _ _ e5, lookup_setVar_other _ _ e6,
         lookup_setVar_other _ _ e7]]
     exact hw'
-  obtain ⟨⟨hD0, hc0, rp, dp, sp, hup, hP'⟩, hKW0⟩ := hR6.e.p4
-  obtain ⟨⟨hD1, hc1, rs, ds, ss, hus, hS'⟩, hKW1⟩ := hR6.e.s4
+  obtain ⟨⟨hD0, hc0, rp, dp, sp, hup, hP'⟩, hKW0, -⟩ := hR6.e.p4
+  obtain ⟨⟨hD1, hc1, rs, ds, ss, hus, hS'⟩, hKW1, -⟩ := hR6.e.s4
   have hK6 : Words u6 KB (Enc.encApp ⟨f, a⟩) := by
     intro j hj
     have hj2 : j < 2 := by simpa [Enc.encApp] using hj
@@ -274,7 +274,7 @@ theorem fastApp_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout)
   obtain ⟨vdf, hdf⟩ := W6 lDfv (by decide)
   obtain ⟨vda, hda⟩ := W6 lDav (by decide)
   have h2 : ∀ y : AppNode, (Enc.encApp y).length = 2 := fun y => rfl
-  have T := probeTwoA_spec u6 Enc.encApp dWN Enc.idxW (mkW 0) (mkW 1) (L.base 13 0) (L.base 13 1) (2 ^ 30)
+  have T := probeTwoA_spec u6 Enc.encApp dZ Enc.idxW (mkW 0) (mkW 1) (L.base 13 0) (L.base 13 1) (2 ^ 30)
     (fun i hi => by rw [hb0]; exact idxW_mkW 0 (by decide) i hi)
     (fun i hi => by rw [hb1]; exact idxW_mkW 1 (by decide) i hi) Enc.encApp_inj
     st.pers.apps st.scr.apps (L.geo 13 0) (L.geo 13 1) rp dp sp hup rs ds ss hus

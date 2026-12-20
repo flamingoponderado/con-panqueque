@@ -294,7 +294,7 @@ theorem clearCode_gen (t : PState σ) (g : VGeo) (hin : ClearIn t g) (hcap : g.c
     ∃ t4 : PState σ, evaluateHOLFiniteState t (clearCode g rest) = evaluateHOLFiniteState t4 rest ∧
       EmptyVT t4 g ∧ (∀ c, ¬ inR g c → t4.memory c = t.memory c) ∧
       t4.memaddrs = t.memaddrs ∧ t4.globals = t.globals ∧ t4.code = t.code ∧
-      (∀ y, t4.locals.lookup y = t.locals.lookup y) := by
+      (∀ y, t4.locals.lookup y = t.locals.lookup y) ∧ (∀ c, g.R.toNat ≤ c.toNat → t4.memory c = t.memory c) := by
   obtain ⟨⟨hn, hb, h2c, h24, hSR⟩, hsroom, α, enc, rows, ders, slots, hu, b', hb0, hbb, hT, hinv, hM⟩ := hin
   have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
   have lD : g.D.toNat + 16 * g.cap ≤ g.KH.toNat := hT.layD
@@ -363,9 +363,14 @@ theorem clearCode_gen (t : PState σ) (g : VGeo) (hin : ClearIn t g) (hcap : g.c
     · show g.S.toNat + 8 * 2 ^ g.b0 ≤ g.R.toNat; omega
   have hE : EmptyVT t5 g := ⟨Nat.le_trans hb0 hbb, h24, hVT0, by rw [hd5]; exact hM.1, by rw [m5]; simp⟩
   refine Or.inr ⟨t5, rfl, hE, hout, hd5, by show t2.globals = _; rw [hg2], by show t2.code = _; rw [hc2],
-    fun y => ?_⟩
-  show t2.locals.lookup y = _
-  exact hl2 y (by simp)
+    fun y => ?_, fun c hc => ?_⟩
+  · show t2.locals.lookup y = _
+    exact hl2 y (by simp)
+  · have hc0 : c ≠ g.C + 16 := fun e => by rw [e, e16] at hc; omega
+    have hc1 : c ≠ g.C + 8 := fun e => by rw [e, e8] at hc; omega
+    have hc2 : c ≠ g.C := fun e => by rw [e] at hc; omega
+    rw [m5, ite_eq_right hc0, ite_eq_right hc1, ite_eq_right hc2, hfr c (fun j hj' e => by
+      rw [e, hsT j (by omega)] at hc; omega)]
 
 /-- The clearing code on any memo: afterwards it holds `∅`, memory outside its region and its descriptor is
 untouched, and no local changed (`cj0` included; the statement keeps the row clear's shape). -/
@@ -382,7 +387,7 @@ theorem clearCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidabl
   obtain ⟨hdesc, hn, hb, hcap, tb, rows, ders, slots, hu, b', ⟨hb0, hbb, hT, hinv, hC1, hC2⟩, hgeo, hroom, hr, hder,
     hrel⟩ := hm
   rcases clearCode_gen t g ⟨hgeo, hroom, K, enc, rows, ders, slots, hu, b', hb0, hbb, hT, hinv, hC1, hC2⟩ hcap rest with
-    hs | ⟨t4, he, ⟨hb0b, -, hVT, hM1, hM2⟩, hout, hd4, hg4, hc4, hl4⟩
+    hs | ⟨t4, he, ⟨hb0b, -, hVT, hM1, hM2⟩, hout, hd4, hg4, hc4, hl4, -⟩
   · exact Or.inl hs
   have hds : DescV t4 G g 1 := fun j hj' =>
     ⟨by rw [hd4]; exact (hdesc j hj').1, by rw [hout _ (hGout j hj')]; exact (hdesc j hj').2⟩

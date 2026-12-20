@@ -6,8 +6,8 @@ open ConRon.Arena
 /-!
 # Growing then interning into an app tier, with packed keys
 
-`internVGA`: `growChk`, then `cka := top − (count << 4)` (`KH`, by `KA`), then `internVA`. Growth
-keeps the count, top and rows (`GPost`), so `KA` survives it.
+`internVGA`: `growChk`, then `cka := top − (count << 5)` (`KH`, by `KA`), then `internVA`. Growth
+keeps the count, top, rows, derived array and key heap (`GPost`), so `KA` and `KD` survive it.
 -/
 
 namespace ConPanqueque.V
@@ -17,13 +17,13 @@ def internVGA (E1 : ExpHOL 64) : ProgHOL 64 := .seq growChk (.dec lKa .one kaE (
 section
 variable {σ : Type}
 
-theorem eval_kaE (s : PanSemStateFiniteExact 64 σ) (g : VGeo) (h : KA s g) (hcap : g.cap < 2 ^ 59) (hc : s.memaddrs g.C)
+theorem eval_kaE (s : PanSemStateFiniteExact 64 σ) (g : VGeo) (h : KA s g) (hcap : g.cap < 2 ^ 58) (hc : s.memaddrs g.C)
     (hc8 : s.memaddrs (g.C + 8)) (lc : s.locals.lookup lC0 = some (.val (.word g.C))) :
     @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a)) kaE =
       some (.val (.word g.KH)) := by
   obtain ⟨n, hn, h1, h2, _⟩ := h
   have l1 : @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a))
-      (.load .one (.op .add [vv lC0, .const 8])) = some (.val (.word (g.KH + BitVec.ofNat 64 (16 * n)))) := by
+      (.load .one (.op .add [vv lC0, .const 8])) = some (.val (.word (g.KH + BitVec.ofNat 64 (32 * n)))) := by
     rw [eval_load_word s _ _ (eval_add2 s _ _ _ _ (eval_vv s lC0 _ lc) (eval_const s 8)) hc8, h2]
   have l2 : @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a))
       (.load .one (vv lC0)) = some (.val (.word (BitVec.ofNat 64 n))) := by
@@ -31,27 +31,27 @@ theorem eval_kaE (s : PanSemStateFiniteExact 64 σ) (g : VGeo) (h : KA s g) (hca
   unfold kaE
   rw [eval_sub2 s _ _ _ _ l1 (eval_shl s _ _ _ l2 (by decide))]
   congr 3
-  rw [show (4 : BitVec 64).toNat = 4 from rfl, shl_ofNat _ _ (by omega),
-    show 2 ^ 4 * n = 16 * n by omega, BitVec.add_sub_cancel]
+  rw [show (5 : BitVec 64).toNat = 5 from rfl, shl_ofNat _ _ (by omega),
+    show 2 ^ 5 * n = 32 * n by omega, BitVec.add_sub_cancel]
 
 variable {α ι δ : Type} [BEq α] [Hashable α] [DecidableEq α]
 
 /-- `internVG`'s result, and the packed keys kept. -/
-def VResGA (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+def VResGA (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW dR : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (tb : Tbl α ι δ) (g : VGeo) (x : α) (d : δ)
     (r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ) : Prop :=
-  VResG t enc dW hwd mkI tb g x d r ∧ (Stop r.1 ∨ KA r.2 g)
+  VResG t enc dW hwd mkI tb g x d r ∧ (Stop r.1 ∨ (KA r.2 g ∧ KD r.2 g ((tierInt tb x d mkI).1.der.toList.map dR)))
 
-theorem vresGA_locals {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+theorem vresGA_locals {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW dR : δ → BitVec 64 × BitVec 64}
     {hwd : ι → BitVec 64} {mkI : Nat → ι} {tb : Tbl α ι δ} {g : VGeo} {x : α} {d : δ}
     {r1 : Option (PanSemResultExact 64)} {st : PanSemStateFiniteExact 64 σ} (L : HolFiniteMapExact MlS (ValueHOL 64))
-    (h : VResGA t enc dW hwd mkI tb g x d (r1, st)) : VResGA t enc dW hwd mkI tb g x d (r1, { st with locals := L }) :=
+    (h : VResGA t enc dW dR hwd mkI tb g x d (r1, st)) : VResGA t enc dW dR hwd mkI tb g x d (r1, { st with locals := L }) :=
   ⟨vresG_locals L h.1, h.2.imp id id⟩
 
-theorem vresGA_stop {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+theorem vresGA_stop {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW dR : δ → BitVec 64 × BitVec 64}
     {hwd : ι → BitVec 64} {mkI : Nat → ι} {tb : Tbl α ι δ} {g : VGeo} {x : α} {d : δ}
     {r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ} (h : Stop r.1) :
-    VResGA t enc dW hwd mkI tb g x d r := ⟨Or.inl h, Or.inl h⟩
+    VResGA t enc dW dR hwd mkI tb g x d r := ⟨Or.inl h, Or.inl h⟩
 
 end
 
@@ -59,8 +59,8 @@ section
 variable {σ : Type}
 
 theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
-    (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
+    (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW dR : δ → BitVec 64 × BitVec 64)
+    (hz : ∀ d, dW d = (0, 0)) (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
     (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
     (b' : Nat) (x : α) (d : δ) (K : BitVec 64)
@@ -81,12 +81,14 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
     (lda : t.locals.lookup (ofString "da") = some (.val (.word dav)))
     (hE1 : ∀ s : PanSemStateFiniteExact 64 σ, s.locals.lookup (ofString "df") = some (.val (.word dfv)) →
       s.locals.lookup (ofString "da") = some (.val (.word dav)) →
-      @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) E1 = some (.val (.word (dW d).1)))
-    (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dW d).2)))
+      @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) E1 = some (.val (.word (dR d).1)))
+    (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dR d).2)))
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
     (lhb : t.locals.lookup lHb = some (.val (.word base)))
-    (h2 : ∀ y, (enc y).length = 2) (hKA : KA t g) :
-    VResGA t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVGA E1)) := by
+    (h2 : ∀ y, (enc y).length = 2) (hKA : KA t g) (hKD : KD t g (tb.der.toList.map dR)) :
+    VResGA t enc dW dR hwd mkI tb g x d (evaluateHOLFiniteState t (internVGA E1)) := by
+  have hdl : (tb.der.toList.map dR).length ≤ g.cap := by
+    have := hL.2.2.1.le; have := hL.2.2.1.dlen; rw [← hder] at *; simp at *; omega
   have hgeo' := hgeo
   obtain ⟨hn, hb, h2cap, hlayC, hlayS⟩ := hgeo'
   have hL' := hL
@@ -106,17 +108,18 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
     rw [seq_normal _ hq]
     obtain ⟨m1, d1, c1, g1, ta1, l1⟩ := hsame
     have hKA1 : KA s1 g := ka_mem hKA lay (fun c _ => by rw [m1])
+    have hKD1 : KD s1 g (tb.der.toList.map dR) := kd_mem hKD (fun c _ _ => by rw [m1]) hT.layD hT.layK hdl
     have hT1 : VT s1 enc rows ders slots (g.live b') hu := vt_of_eq hT m1 d1
     obtain ⟨L, eL⟩ := dec_word' s1 lKa kaE g.KH _ (eval_kaE s1 g hKA1 (by omega) hT1.cnt.1 hT1.top.1 (by rw [l1]; exact lc))
     rw [eL]; apply vresGA_locals
     let s2 := setVarHOLFinite lKa (.val (.word g.KH)) s1
-    rcases internVA_spec s2 enc dW hwd mkI base icap hmk hinj tb rows ders slots hu (g.live b') x d K rfl (show b' ≤ 56 by omega)
+    rcases internVA_spec s2 enc dW dR hz hwd mkI base icap hmk hinj tb rows ders slots hu (g.live b') x d K rfl (show b' ≤ 56 by omega)
         hcap hci (vt_of_eq hT m1 d1) hinv hrel hder (fun k hk => by show s1.memaddrs _ ∧ s1.memory _ = _; rw [m1, d1]; exact hK k hk) hKl hKout
         (by lk [s2]; rw [l1]; exact lK') (by lk [s2]; rw [l1]; exact ll) (by lk [s2]; rw [l1]; exact lm) (by lk [s2]; rw [l1]; exact ls)
         (by lk [s2]; rw [l1]; exact lr) (by lk [s2]; rw [l1]; exact lc) (by lk [s2]; rw [l1]; exact lcap) (by lk [s2]; rw [l1]; exact ld)
         E1 v0 dfv dav (by lk [s2]; rw [l1]; exact ldv) (by lk [s2]; rw [l1]; exact ldf) (by lk [s2]; rw [l1]; exact lda) hE1
         (by lk [s2]; rw [l1]; exact ldv2) (by lk [s2]; rw [l1]; exact lke) (by lk [s2]; rw [l1]; exact lhb)
-        h2 hKA1 (lookup_setVar_same _ _ _) with
+        h2 hKA1 hKD1 (lookup_setVar_same _ _ _) with
       ⟨h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩, hKA'⟩
     · exact vresGA_stop h
     · refine ⟨?_, hKA'⟩
@@ -134,10 +137,12 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
       obtain ⟨a1, a2⟩ := hK k hk
       exact ⟨by rw [d1]; exact a1, by rw [hfr1 _ (hKout k hk)]; exact a2⟩
     have hKA1 : KA s1 g := ka_mem hKA lay hfr2
+    have hKD1 : KD s1 g (tb.der.toList.map dR) :=
+      kd_mem hKD (fun c h1 _ => hfr2 c (Or.inr (Or.inr (by have : g.R.toNat + 16 * g.cap ≤ g.D.toNat := hT.layR; omega)))) hT.layD hT.layK hdl
     obtain ⟨L, eL⟩ := dec_word' s1 lKa kaE g.KH _ (eval_kaE s1 g hKA1 (by omega) hT1.cnt.1 hT1.top.1 (by rw [l1 _ (by decide)]; exact lc))
     rw [eL]; apply vresGA_locals
     let s2 := setVarHOLFinite lKa (.val (.word g.KH)) s1
-    rcases internVA_spec s2 enc dW hwd mkI base icap hmk hinj tb rows ders sl hu (g.live (b' + 1)) x d K rfl
+    rcases internVA_spec s2 enc dW dR hz hwd mkI base icap hmk hinj tb rows ders sl hu (g.live (b' + 1)) x d K rfl
         (show b' + 1 ≤ 56 by omega) hcap hci (vt_of_eq hT1 rfl rfl) hi1 hrel hder hK1 hKl hKout
         (by lk [s2]; rw [l1 _ (by decide)]; exact lK') (by lk [s2]; rw [l1 _ (by decide)]; exact ll) (by lk [s2]; exact hM1)
         (by lk [s2]; rw [l1 _ (by decide)]; exact ls) (by lk [s2]; rw [l1 _ (by decide)]; exact lr)
@@ -146,7 +151,7 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
         E1 v0 dfv dav (by lk [s2]; rw [l1 _ (by decide)]; exact ldv) (by lk [s2]; rw [l1 _ (by decide)]; exact ldf)
         (by lk [s2]; rw [l1 _ (by decide)]; exact lda) hE1 (by lk [s2]; rw [l1 _ (by decide)]; exact ldv2)
         (by lk [s2]; rw [l1 _ (by decide)]; exact lke) (by lk [s2]; rw [l1 _ (by decide)]; exact lhb)
-        h2 hKA1 (lookup_setVar_same _ _ _) with
+        h2 hKA1 hKD1 (lookup_setVar_same _ _ _) with
       ⟨h | ⟨hr, rows', ders', slots', hu', hT', hi', hrel', hd', e1, e2, e3, e4, e5, e6⟩, hKA'⟩
     · exact vresGA_stop h
     · refine ⟨?_, hKA'⟩

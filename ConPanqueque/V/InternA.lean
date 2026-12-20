@@ -1,4 +1,5 @@
 import ConPanqueque.V.KA
+import ConPanqueque.V.InsA
 import ConPanqueque.V.Hash2
 import ConPanqueque.V.Cmp2
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -8,9 +9,11 @@ open ConRon.Arena
 /-!
 # Interning into an app tier, with packed keys
 
-`internVA` is `internV` with the two-word hash (`hashLoop2`) and the app probe (`probeLoopC lenAE keyAE cmpLoop2`): a row's key is at `KH + 16·i`
-(`KA`, `V/KA.lean`), `KH` in the local `cka`, so the probe reads the slot and the key words, not the row.
-`internVA_spec`: `internV_spec`'s result, and `KA` kept.
+`internVA` is `internV` with the two-word hash (`hashLoop2`), the app probe (`probeLoopC lenAE keyAE cmpLoop2`) and the record
+append (`insBodyA`): a row's key is at `KH + 32·i` (`KA`, `V/KA.lean`), `KH` in the local `cka`, so the probe reads the slot and the
+key words, not the row; the derived pair goes into the row's record, not the derived array.
+`internVA_spec`: `internV_spec`'s result for a table whose `VT` derived pairs are zero (`dW`), and `KA` and the records' pairs `KD`
+(of the real derived map `dR`) kept.
 -/
 
 namespace ConPanqueque.V
@@ -24,30 +27,31 @@ def internVA (E1 : ExpHOL 64) : ProgHOL 64 :=
   (.seq (probeLoopC lenAE keyAE cmpLoop2)
    (.ite (.cmp .notEqual (vv lRes) (.const 0)) (.return (hE (.op .sub [vv lRes, .const 1])))
     (.ite (.cmp .equal (vv lC) (.const 0)) hang
-     (.dec lI .one (.load .one (vv lC0)) (.seq (.assign .local lDv E1) (.seq insBody (.return (hE (vv lI))))))))))))))))))))
+     (.dec lI .one (.load .one (vv lC0)) (.seq (.assign .local lDv E1) (.seq insBodyA (.return (hE (vv lI))))))))))))))))))))
 
 
 section
 variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
 /-- `internV`'s result, and the packed keys kept. -/
-def VResA (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+def VResA (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW dR : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (tb : Tbl α ι δ) (g : VGeo) (x : α) (d : δ)
     (r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ) : Prop :=
-  VRes t enc dW hwd mkI tb g x d r ∧ (Stop r.1 ∨ KA r.2 g)
+  VRes t enc dW hwd mkI tb g x d r ∧ (Stop r.1 ∨ (KA r.2 g ∧ KD r.2 g ((tierInt tb x d mkI).1.der.toList.map dR)))
 
-theorem vresA_locals {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+theorem vresA_locals {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW dR : δ → BitVec 64 × BitVec 64}
     {hwd : ι → BitVec 64} {mkI : Nat → ι} {tb : Tbl α ι δ} {g : VGeo} {x : α} {d : δ}
     {r1 : Option (PanSemResultExact 64)} {st : PanSemStateFiniteExact 64 σ} (L : HolFiniteMapExact MlS (ValueHOL 64))
-    (h : VResA t enc dW hwd mkI tb g x d (r1, st)) : VResA t enc dW hwd mkI tb g x d (r1, { st with locals := L }) :=
+    (h : VResA t enc dW dR hwd mkI tb g x d (r1, st)) : VResA t enc dW dR hwd mkI tb g x d (r1, { st with locals := L }) :=
   ⟨vres_locals L h.1, h.2.imp id id⟩
 
-theorem vresA_stop {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+theorem vresA_stop {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW dR : δ → BitVec 64 × BitVec 64}
     {hwd : ι → BitVec 64} {mkI : Nat → ι} {tb : Tbl α ι δ} {g : VGeo} {x : α} {d : δ}
     {r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ} (h : Stop r.1) :
-    VResA t enc dW hwd mkI tb g x d r := ⟨Or.inl h, Or.inl h⟩
+    VResA t enc dW dR hwd mkI tb g x d r := ⟨Or.inl h, Or.inl h⟩
 
-theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW dR : δ → BitVec 64 × BitVec 64)
+    (hz : ∀ d, dW d = (0, 0))
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
     (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
@@ -69,12 +73,15 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     (lda : t.locals.lookup (ofString "da") = some (.val (.word dav)))
     (hE1 : ∀ s : PanSemStateFiniteExact 64 σ, s.locals.lookup (ofString "df") = some (.val (.word dfv)) →
       s.locals.lookup (ofString "da") = some (.val (.word dav)) →
-      @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) E1 = some (.val (.word (dW d).1)))
-    (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dW d).2)))
+      @evalHOLExact 64 σ _ s.toExact (fun c => Classical.propDecidable (s.memaddrs c)) E1 = some (.val (.word (dR d).1)))
+    (ldv2 : t.locals.lookup lDv2 = some (.val (.word (dR d).2)))
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
     (lhb : t.locals.lookup lHb = some (.val (.word base)))
-    (h2 : ∀ y, (enc y).length = 2) (hKA : KA t g) (lka : t.locals.lookup lKa = some (.val (.word g.KH))) :
-    VResA t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVA E1)) := by
+    (h2 : ∀ y, (enc y).length = 2) (hKA : KA t g) (hKD : KD t g (tb.der.toList.map dR))
+    (lka : t.locals.lookup lKa = some (.val (.word g.KH))) :
+    VResA t enc dW dR hwd mkI tb g x d (evaluateHOLFiniteState t (internVA E1)) := by
+  have hdl : (tb.der.toList.map dR).length = rows.length := by
+    rw [← hT.dlen, ← hder]; simp
   have hn56 : g.n ≤ 2 ^ 56 := by rw [hn]; exact Nat.pow_le_pow_right (by decide) hb
   have hpos : 0 < g.n := hinv.pos
   let hx := homeV enc g.b x
@@ -218,8 +225,12 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     rw [eret]
     have hfi : tb.find? x = some (mkI i) := by rw [hfind, ← hprobe, hto]; rfl
     have htA : tierInt tb x d mkI = (tb, mkI i) := by simp only [tierInt, hfi]
-    refine ⟨?_, Or.inr (ka_mem hKA (by have := hT.layR; have := hT.layD; have := hT.layK; omega)
-      (fun c _ => by rw [show (emptyLocalsHOLFinite u).memory = u.memory from rfl, hmu]))⟩
+    refine ⟨?_, Or.inr ⟨ka_mem hKA (by have := hT.layR; have := hT.layD; have := hT.layK; omega)
+      (fun c _ => by rw [show (emptyLocalsHOLFinite u).memory = u.memory from rfl, hmu]), ?_⟩⟩
+    rotate_left
+    · rw [htA]
+      exact kd_mem hKD (fun c _ _ => by rw [show (emptyLocalsHOLFinite u).memory = u.memory from rfl, hmu])
+        hT.layD hT.layK (by rw [hdl]; exact hT.le)
     unfold VRes; rw [htA]
     exact Or.inr ⟨rfl, rows, ders, slots, hu, vt_of_eq hT hmu hdu, hinv, hrel, hder,
       hcu, hgu, hdu, htu,
@@ -261,18 +272,19 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     have wback : ∀ y, y ∉ scr → y ≠ lWh → y ≠ lI → w0.locals.lookup y = t.locals.lookup y := by
       intro y h1 h2 h3; lk [w0]; exact uback y h1 h2
     have hxr : x ∉ rows := (probe_correct (homeV enc g.b) rows slots g.n hinv x).2.mp (by rw [← hprobe]; exact hto)
-    rw [seq_normal _ (ConsLoop.assign_local w0 lDv E1 (dW d).1 v0
+    rw [seq_normal _ (ConsLoop.assign_local w0 lDv E1 (dR d).1 v0
       (hE1 w0 (by rw [wback _ (by decide) (by decide) (by decide)]; exact ldf)
         (by rw [wback _ (by decide) (by decide) (by decide)]; exact lda))
       (by rw [wback _ (by decide) (by decide) (by decide)]; exact ldv))]
-    let w1 := setVarHOLFinite lDv (.val (.word (dW d).1)) w0
+    let w1 := setVarHOLFinite lDv (.val (.word (dR d).1)) w0
     have wback1 : ∀ y, y ∉ scr → y ≠ lWh → y ≠ lI → y ≠ lDv → w1.locals.lookup y = t.locals.lookup y := by
       intro y h1 h2 h3 h4; lk [w1]; exact wback y h1 h2 h3
-    rcases ins_spec w1 g enc rows ders slots hu x (dW d).1 (dW d).2 K j (vt_of_eq hT hmu hdu) hj hcap hn56
-        (fun k hk => by show u.memaddrs _ ∧ u.memory _ = _; rw [hmu, hdu]; exact hK k hk) hKl hKout
+    rcases ins_specA w1 g enc rows ders slots hu x (dR d).1 (dR d).2 K j (vt_of_eq hT hmu hdu) hj hcap hn56
+        (fun k hk => by show u.memaddrs _ ∧ u.memory _ = _; rw [hmu, hdu]; exact hK k hk) (h2 x) hKout
+        (fun hl => by show u.memory _ = _ ∧ u.memory _ = _; rw [hmu]; exact hKD.2.2 _ hl)
         (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact lc)
         (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact lcap)
-        (by lk [w1, w0]; exact hB6.r) (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact ld)
+        (by lk [w1, w0]; exact hB6.r)
         (by lk [w1, w0]; exact hB6.s) (by lk [w1, w0]; exact hJ6) (by lk [w1, w0]; exact hB6.k) (by lk [w1, w0]; exact hB6.l)
         (lookup_setVar_same _ _ _)
         (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact ldv2)
@@ -281,11 +293,11 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
           have : y ≠ lI := fun e => by subst e; revert hy; decide
           have : y ≠ lDv := fun e => by subst e; revert hy; decide
           obtain ⟨z, hz⟩ := hB6.cw y hy; exact ⟨z, by lk [w1, w0]; exact hz⟩)
-      with hs | ⟨hn7, hlt, hVT, hd7, hc7, hg7, ht7, hm7, hl7, hC7, hRw7⟩
+      with hs | ⟨hn7, hlt, hVT, hd7, hc7, hg7, ht7, hm7, hl7, hC7, hRo7, hRn7, hP1, hP2, hkeep⟩
     · exact vresA_stop (seq_stop _ _ _ hs)
-    generalize hiw : evaluateHOLFiniteState w1 insBody = ist at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7 hRw7
+    generalize hiw : evaluateHOLFiniteState w1 insBodyA = ist at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7 hRo7 hRn7 hP1 hP2 hkeep
     obtain ⟨i1, w⟩ := ist
-    simp only at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7 hRw7; subst hn7
+    simp only at hn7 hVT hd7 hc7 hg7 ht7 hm7 hl7 hC7 hRo7 hRn7 hP1 hP2 hkeep; subst hn7
     rw [seq_normal _ hiw]
     have wI : w.locals.lookup lI = some (.val (.word (BitVec.ofNat 64 rows.length))) := by
       rw [hl7 _ (by simp) (by decide)]; lk [w1, w0]
@@ -305,23 +317,31 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     have hpe : probeR rows slots g.n x g.n (at_ g.n hx 0) = .empty j0 := by
       rw [show at_ g.n hx 0 = hx by simp only [at_, Nat.add_zero]; exact Nat.mod_eq_of_lt hxn]; exact hans
     obtain ⟨d', hd', hjd⟩ := probeR_empty rows slots g.n hx x hpos g.n 0 j0 hpe
-    refine ⟨?_, Or.inr ?_⟩
+    have lR := hT.layR; have lD := hT.layD; have lK := hT.layK; have hule := hT.hu_le
+    obtain ⟨hhu, -⟩ := ka_vt hKA hT rfl rfl rfl rfl
+    refine ⟨?_, Or.inr ⟨?_, ?_⟩⟩
     rotate_left
     · -- the packed keys after the append
       show KA w g
-      have lR := hT.layR; have lD := hT.layD; have lK := hT.layK; have hule := hT.hu_le
-      obtain ⟨hhu, -⟩ := ka_vt hKA hT rfl rfl rfl rfl
-      have hx2 := h2 x
       have hnk := hVT.cnt.2
       have htop := hVT.top.2
       simp only [List.length_append, List.length_singleton] at hnk
       refine ka_ins hKA rows.length (by omega) hnk hT.cnt.2 (by omega) ?_ (fun i hi => ?_) ?_
-      · rw [htop, hx2, hhu, BitVec.add_assoc]; congr 2; apply BitVec.eq_of_toNat_eq; simp; omega
-      · rw [hRw7.1 i hi]; show u.memory _ = _; rw [hmu]
-      · rw [hRw7.2, hhu]; congr 3; omega
+      · rw [htop, hhu, BitVec.add_assoc]; congr 2; apply BitVec.eq_of_toNat_eq; simp; omega
+      · rw [hRo7 i hi]; show u.memory _ = _; rw [hmu]
+      · rw [hRn7, hhu]; congr 3; omega
+    · -- the records' derived pairs after the append
+      show KD w g _
+      rw [htA, show (tb.push x d (mkI rows.length)).der.toList.map dR = tb.der.toList.map dR ++ [dR d] by
+        simp [Tbl.push]]
+      have hB : g.KH + BitVec.ofNat 64 (8 * hu) = g.KH + BitVec.ofNat 64 (32 * (tb.der.toList.map dR).length) := by
+        rw [hdl, hhu]; congr 2; omega
+      refine kd_ins hKD (dR d) (fun c h1 h2 => ?_) (by rw [← hB]; exact hP1) (by rw [← hB]; exact hP2) lD lK
+        (by rw [hdl]; exact hlt)
+      rw [hkeep c h1 (by rw [hhu]; rw [hdl] at h2; omega)]; exact congrFun hmu c
     unfold VRes; rw [htA]
-    refine Or.inr ⟨rfl, rows ++ [x], ders ++ [((dW d).1, (dW d).2)], slots.set j (rows.length + 1), hu + (enc x).length,
-      vt_of_eq hVT rfl rfl, ?_, push_rel tb rows mkI hrel x d hxr, by simp [Tbl.push, ← hder], hc7.trans hcu,
+    refine Or.inr ⟨rfl, rows ++ [x], ders ++ [(0, 0)], slots.set j (rows.length + 1), hu + 4,
+      vt_of_eq hVT rfl rfl, ?_, push_rel tb rows mkI hrel x d hxr, by simp [Tbl.push, ← hder, hz], hc7.trans hcu,
       hg7.trans hgu, hd7.trans hdu, ht7.trans htu, fun c hc => by rw [show (emptyLocalsHOLFinite w).memory = w.memory from rfl, hm7 c hc]; exact congrFun hmu c,
       fun h24 => by rw [show (emptyLocalsHOLFinite w).memory = w.memory from rfl, hC7 h24]; exact congrFun hmu _⟩
     rw [← hjj, hjd]; exact insert_inv (homeV enc g.b) rows slots g.n hinv x hxr d' hd'

@@ -114,7 +114,7 @@ theorem eView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
       TabAt t L 10 i.tier.toNat Enc.encFVar dWN et.fvars (mkN ETag.fvar tr) ∧
       TabAt t L 11 i.tier.toNat Enc.encSort dWN et.sorts (mkN ETag.sort tr) ∧
       TabAt t L 12 i.tier.toNat Enc.encConst dWN et.consts (mkN ETag.const tr) ∧
-      TabAt t L 13 i.tier.toNat Enc.encApp dWN et.apps (mkW tr) ∧
+      TabAt t L 13 i.tier.toNat Enc.encApp dZ et.apps (mkW tr) ∧
       TabAt t L 14 i.tier.toNat Enc.encBind dWN et.lams (mkN ETag.lam tr) ∧
       TabAt t L 15 i.tier.toNat Enc.encBind dWN et.foralls (mkN ETag.forallE tr) ∧
       TabAt t L 16 i.tier.toNat Enc.encLet dWN et.lets (mkN ETag.letE tr) ∧
@@ -125,13 +125,13 @@ theorem eView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
     · have e0 : i.tier = 0 := UInt32.toNat_inj.mp (by rw [h0]; rfl)
       refine ⟨0, st.pers, ?_, ?_⟩
       · simp only [EStore.view, Idx.isPersistent, beq_iff_eq]; rw [ite_eq_left e0]
-      · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4.1, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9, hR.p4.2⟩
+      · rw [h0]; exact ⟨hR.p0, hR.p1, hR.p2, hR.p3, hR.p4.1, hR.p5, hR.p6, hR.p7, hR.p8, hR.p9, hR.p4.2.1⟩
     · have hnp : ¬ i.isPersistent = true := by
         simp only [Idx.isPersistent, beq_iff_eq]; intro e; rw [e] at h0; simp at h0
       have hon : st.scratchOn = true := by rcases hlive with h | h; omega; exact h
       refine ⟨1, st.scr, ?_, ?_⟩
       · simp only [EStore.view]; rw [ite_eq_right hnp, hon]; rfl
-      · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4.1, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9, hR.s4.2⟩
+      · rw [h0]; exact ⟨hR.s0, hR.s1, hR.s2, hR.s3, hR.s4.1, hR.s5, hR.s6, hR.s7, hR.s8, hR.s9, hR.s4.2.1⟩
   obtain ⟨tr, et, hview, hT0, hT1, hT2, hT3, hT4, hT5, hT6, hT7, hT8, hT9, hKA⟩ := pick
   have htl := Idx.tier_lt i
   obtain ⟨m, hm, hmt⟩ := tag_cases i 10 htag
@@ -170,7 +170,7 @@ theorem eView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
     refine ⟨.const (et.consts.nodes[i.idxNat]'hlt).n (et.consts.nodes[i.idxNat]'hlt).us, ?_, ?_, hr⟩
     · rw [hview]; simp [ETables.get, Tbl.node?, hmt, ETag.bvar, ETag.fvar, ETag.sort, ETag.const, ETag.app, ETag.lam, ETag.forallE, ETag.letE, ETag.lit, ETag.proj, Array.getElem?_eq_getElem hlt]
     · simp [ENodeView.tagN, hmt]
-  · rcases rowAtE_spec t u L 9 4 i.tier.toNat i.idxNat Enc.encApp dWN et.apps _ (tabAt_eq hT4 um ud) htl (by decide)
+  · rcases rowAtE_spec t u L 9 4 i.tier.toNat i.idxNat Enc.encApp dZ et.apps _ (tabAt_eq hT4 um ud) htl (by decide)
       hidx udir udt hgm udi uo1 uo2 um ud uc ug uta ufr (by decide) (fun _ => ka_congr hKA (fun c => by rw [um]) ud) with hs | ⟨hlt, hr⟩
     · exact Or.inl hs
     right

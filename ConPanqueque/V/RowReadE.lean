@@ -8,7 +8,7 @@ open ConRon.Arena
 
 `rowReadG g rpSet` is `rowRead g` with the key-pointer assignment `rpSet` as a parameter; `RpOK` is what
 it must do (set `rp` to the row's key pointer). `rpSetE`: for an app row (`dg = 4`) the pointer is computed
-from the packed keys, `top − ((cnt − di) << 4) = KH + 16·di` (`KA`), saving a dependent load; other rows
+from the packed keys, `top − ((cnt − di) << 5) = KH + 32·di` (`KA`), saving a dependent load; other rows
 load it. `storeRowG` is `storeRow` with the row reader as a parameter, `rowAtE_spec` the expression
 store's `rowAt_spec`.
 -/
@@ -135,7 +135,7 @@ end
 
 def rpLoadE : ExpHOL 64 := .load .one (.op .add [vv lDr, .shift .lsl (vv lDi) (.const 4)])
 def rpPackE : ExpHOL 64 :=
-  .op .sub [.load .one (.op .add [vv lDc, .const 8]), .shift .lsl (.op .sub [vv lDn, vv lDi]) (.const 4)]
+  .op .sub [.load .one (.op .add [vv lDc, .const 8]), .shift .lsl (.op .sub [vv lDn, vv lDi]) (.const 5)]
 def rpSetE : ProgHOL 64 :=
   .ite (.cmp .equal (vv lDg) (.const 4)) (.assign .local lRp rpPackE) (.assign .local lRp rpLoadE)
 
@@ -168,25 +168,25 @@ theorem rpSetE_ok {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 
       have := congrArg BitVec.toNat e
       rw [toNat_ofNat_lt _ (by omega), toNat_ofNat_lt _ (by omega)] at this; exact this
     subst en
-    have eP : P = g.KH + BitVec.ofNat 64 (16 * i) := by
+    have eP : P = g.KH + BitVec.ofNat 64 (32 * i) := by
       rw [k3 i hi] at hmem; injection hmem with e; exact e.symm
     apply ConsLoop.assign_local s lRp _ P w _ lw
     have l1 : @evalHOLExact 64 σ _ s.toExact (fun a => Classical.propDecidable (s.memaddrs a))
         (.load .one (.op .add [vv lDc, .const 8])) =
-          some (.val (.word (g.KH + BitVec.ofNat 64 (16 * rows.length)))) := by
-      have m8 : s.memory (g.C + 8) = .word (g.KH + BitVec.ofNat 64 (16 * rows.length)) := by rw [hm]; exact k2
+          some (.val (.word (g.KH + BitVec.ofNat 64 (32 * rows.length)))) := by
+      have m8 : s.memory (g.C + 8) = .word (g.KH + BitVec.ofNat 64 (32 * rows.length)) := by rw [hm]; exact k2
       rw [eval_load_word s _ _ (eval_add2 s _ _ _ _ (eval_vv s lDc _ lc) (eval_const s 8)) (by rw [hd]; exact hT.top.1), m8]
     unfold rpPackE
     rw [eval_sub2 s _ _ _ _ l1
-      (eval_shl s _ 4 _ (eval_sub2 s _ _ _ _ (eval_vv s lDn _ ln) (eval_vv s lDi _ li)) (by decide))]
+      (eval_shl s _ 5 _ (eval_sub2 s _ _ _ _ (eval_vv s lDn _ ln) (eval_vv s lDi _ li)) (by decide))]
     congr 3
     have es : BitVec.ofNat 64 rows.length - BitVec.ofNat 64 i = BitVec.ofNat 64 (rows.length - i) := by
       apply BitVec.eq_of_toNat_eq
       rw [BitVec.toNat_sub, toNat_ofNat_lt _ (by omega), toNat_ofNat_lt _ (by omega), toNat_ofNat_lt _ (by omega)]
       omega
-    rw [es, show (4 : BitVec 64).toNat = 4 from rfl, shl_ofNat _ _ (by omega), eP,
-      show 2 ^ 4 * (rows.length - i) = 16 * (rows.length - i) by omega,
-      show BitVec.ofNat 64 (16 * rows.length) = BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 (16 * (rows.length - i)) by
+    rw [es, show (5 : BitVec 64).toNat = 5 from rfl, shl_ofNat _ _ (by omega), eP,
+      show 2 ^ 5 * (rows.length - i) = 32 * (rows.length - i) by omega,
+      show BitVec.ofNat 64 (32 * rows.length) = BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 (32 * (rows.length - i)) by
         rw [← BitVec.ofNat_add]; congr 1; omega,
       ← BitVec.add_assoc, BitVec.add_sub_cancel]
   · have hne : ¬ BitVec.ofNat 64 tag = (4 : BitVec 64) := by

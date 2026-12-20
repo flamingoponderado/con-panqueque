@@ -68,7 +68,8 @@ variable {σ : Type}
 def ClearPost (L : Layout) (ks : List Nat) (t u : PState σ) : Prop :=
   (∀ k ∈ ks, EmptyVT u (L.geo k 1)) ∧ (∀ c, (∀ k ∈ ks, ¬ inR (L.geo k 1) c) → u.memory c = t.memory c) ∧
     u.memaddrs = t.memaddrs ∧ u.globals = t.globals ∧ u.code = t.code ∧
-    (∀ y, u.locals.lookup y = t.locals.lookup y)
+    (∀ y, u.locals.lookup y = t.locals.lookup y) ∧
+    (∀ k ∈ ks, ∀ c, (L.geo k 1).R.toNat ≤ c.toNat → inR (L.geo k 1) c → u.memory c = t.memory c)
 
 theorem clearAll_spec (L : Layout) (rest : ProgHOL 64) :
     ∀ (ks : List Nat) (t : PState σ), ks.Nodup →
@@ -78,14 +79,14 @@ theorem clearAll_spec (L : Layout) (rest : ProgHOL 64) :
       ∃ u : PState σ, evaluateHOLFiniteState t (clearAll L ks rest) = evaluateHOLFiniteState u rest ∧
         ClearPost L ks t u
   | [], t, _, _, _ => Or.inr ⟨t, rfl, fun k hk => absurd hk (by simp), fun _ _ => rfl, rfl, rfl, rfl,
-      fun _ => rfl⟩
+      fun _ => rfl, fun k hk => absurd hk (by simp)⟩
   | k :: ks, t, hnd, hin, hdis => by
     rw [show clearAll L (k :: ks) rest = clearCode (L.geo k 1) (clearAll L ks rest) from rfl]
     obtain ⟨hk0, hcap⟩ := hin k (by simp)
     have hnk : k ∉ ks := (List.nodup_cons.mp hnd).1
     have hnd' : ks.Nodup := (List.nodup_cons.mp hnd).2
     rcases clearCode_gen t (L.geo k 1) hk0 hcap (clearAll L ks rest) with
-      hs | ⟨t4, he, hE, hout, hd4, hg4, hc4, hl4⟩
+      hs | ⟨t4, he, hE, hout, hd4, hg4, hc4, hl4, hhi4⟩
     · exact Or.inl hs
     have hin' : ∀ k' ∈ ks, ClearIn t4 (L.geo k' 1) ∧ (L.geo k' 1).cap < 2 ^ 30 := by
       intro k' hk'
@@ -94,10 +95,17 @@ theorem clearAll_spec (L : Layout) (rest : ProgHOL 64) :
       exact ⟨clearIn_frame h1 (fun c hc => hout c (fun hc' => hdis k (by simp) k' (by simp [hk']) hne c hc' hc)) hd4, h2⟩
     have hdis' : ∀ a ∈ ks, ∀ b ∈ ks, a ≠ b → ∀ c, inR (L.geo a 1) c → ¬ inR (L.geo b 1) c :=
       fun a ha b hb' hab c hc => hdis a (by simp [ha]) b (by simp [hb']) hab c hc
-    rcases clearAll_spec L rest ks t4 hnd' hin' hdis' with hs | ⟨u, he', hE', hout', hdu, hgu, hcu, hlu⟩
+    rcases clearAll_spec L rest ks t4 hnd' hin' hdis' with hs | ⟨u, he', hE', hout', hdu, hgu, hcu, hlu, hhi'⟩
     · rw [he]; exact Or.inl hs
     refine Or.inr ⟨u, he.trans he', fun k' hk' => ?_, fun c hc => ?_, hdu.trans hd4, hgu.trans hg4, hcu.trans hc4,
-      fun y => (hlu y).trans (hl4 y)⟩
+      fun y => (hlu y).trans (hl4 y), fun k' hk' c hcR hcin => ?_⟩
+    rotate_right
+    · rcases List.mem_cons.mp hk' with rfl | hk''
+      · rw [hout' c (fun a ha hca => hdis k' (by simp) a (by simp [ha]) (fun e => hnk (e ▸ ha)) c hcin hca)]
+        exact hhi4 c hcR
+      · have hne : k ≠ k' := fun e => hnk (e ▸ hk'')
+        rw [hhi' k' hk'' c hcR hcin]
+        exact hout c (fun hc' => hdis k (by simp) k' (by simp [hk'']) hne c hc' hcin)
     · rcases List.mem_cons.mp hk' with rfl | hk''
       · refine emptyVT_frame hE (fun c hc => hout' c (fun a ha hca => ?_)) hdu
         have hne : k' ≠ a := fun e => hnk (e ▸ ha)
@@ -168,6 +176,24 @@ theorem ka_of_emptyVT {t u : PState σ} {g : VGeo} (hE : EmptyVT u g) (_hK : KA 
   obtain ⟨_, _, hVT, _⟩ := hE
   exact ka_zero (by have e := hVT.cnt.2; rw [e]; rfl) (by have e := hVT.top.2; rw [e]; simp)
 
+/-- An emptied table's records: none, the derived array as it was (the clear writes below the rows). -/
+theorem kd_of_clear {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
+    {t u : PState σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {dW dR : δ → BitVec 64 × BitVec 64}
+    {tb : Tbl α ι δ} {mkI : Nat → ι} (hT : TabAt t L k tier enc dW tb mkI)
+    (h : KD t (L.geo k tier) (tb.der.toList.map dR))
+    (hm : ∀ c, (L.geo k tier).R.toNat ≤ c.toNat → inR (L.geo k tier) c → u.memory c = t.memory c) :
+    KD u (L.geo k tier) ((Tbl.empty : Tbl α ι δ).der.toList.map dR) := by
+  obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := hT
+  obtain ⟨b', hV⟩ := hR.vtL
+  have lR : (L.geo k tier).R.toNat + 16 * (L.geo k tier).cap ≤ (L.geo k tier).D.toNat := hV.layR
+  have lD : (L.geo k tier).D.toNat + 16 * (L.geo k tier).cap ≤ (L.geo k tier).KH.toNat := hV.layD
+  have lK : (L.geo k tier).KH.toNat + 8 * (L.geo k tier).kcap < 2 ^ 64 := hV.layK
+  have lC : (L.geo k tier).C.toNat + 16 ≤ (L.geo k tier).S.toNat := hV.layC
+  have lS : (L.geo k tier).S.toNat + 8 * ((L.geo k tier).live b').n ≤ (L.geo k tier).R.toNat := hV.layS
+  have h0 := kd_take h 0
+  simp only [List.take_zero] at h0
+  exact kd_mem h0 (fun c h1 h2 => hm c (by omega) ⟨by omega, by simp [Tbl.empty] at h2; have := h.1; omega⟩) lD lK (by simp [Tbl.empty])
+
 /-- **The store representation after the scratch tier's tables are emptied and the flags set to `b`.** -/
 theorem srep_scr {t u : PState σ} {L : Layout} {FLn FLl FLs FLe KB : BitVec 64} {st : EStore}
     (h : SRep t L FLn FLl FLs FLe st) (hsep : ∀ k, k < 19 → SepK L FLn FLl FLs FLe KB 0 k)
@@ -177,7 +203,9 @@ theorem srep_scr {t u : PState σ} {L : Layout} {FLn FLl FLs FLe KB : BitVec 64}
     (hfr : ∀ c, (∀ k, k < 19 → ¬ inR (L.geo k 1) c) → c ≠ FLn → c ≠ FLl → c ≠ FLs → c ≠ FLe →
       u.memory c = t.memory c)
     (hfl : ∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) → u.memory F = .word (if b then 1 else 0))
-    (hd : u.memaddrs = t.memaddrs) : SRep u L FLn FLl FLs FLe (scrStore st b) := by
+    (hd : u.memaddrs = t.memaddrs)
+    (hhi : ∀ k, k < 19 → ∀ c, (L.geo k 1).R.toNat ≤ c.toNat → inR (L.geo k 1) c → u.memory c = t.memory c) :
+    SRep u L FLn FLl FLs FLe (scrStore st b) := by
   have hdesc : ∀ k tier m, k < 19 → tier < 2 → m < 8 → u.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) =
       t.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) := fun k tier m hk ht hm =>
     hfr _ (fun k' hk' => ((hsep k' hk').dsc k tier m hk ht hm).2.1)
@@ -208,7 +236,8 @@ theorem srep_scr {t u : PState σ} {L : Layout} {FLn FLl FLs FLe KB : BitVec 64}
     tabAtW_of h.e.p4 (P 13 (by decide) h.e.p4.1) (fun c hc => hreg 13 c (by decide) hc) hd, P 14 (by decide) h.e.p5, P 15 (by decide) h.e.p6, P 16 (by decide) h.e.p7,
     P 17 (by decide) h.e.p8, P 18 (by decide) h.e.p9,
     S 9 (by decide) h.e.s0, S 10 (by decide) h.e.s1, S 11 (by decide) h.e.s2, S 12 (by decide) h.e.s3,
-    ⟨S 13 (by decide) h.e.s4.1, ka_of_emptyVT (hE 13 (by decide)) h.e.s4.2⟩, S 14 (by decide) h.e.s5, S 15 (by decide) h.e.s6, S 16 (by decide) h.e.s7,
+    ⟨S 13 (by decide) h.e.s4.1, ka_of_emptyVT (hE 13 (by decide)) h.e.s4.2.1, kd_of_clear h.e.s4.1 h.e.s4.2.2
+      (fun c h1 h2 => hhi 13 (by decide) c h1 h2)⟩, S 14 (by decide) h.e.s5, S 15 (by decide) h.e.s6, S 16 (by decide) h.e.s7,
     S 17 (by decide) h.e.s8, S 18 (by decide) h.e.s9⟩,
     ⟨F _ (Or.inr (Or.inr (Or.inl rfl))) h.ls.fl.1, P 8 (by decide) h.ls.pl, S 8 (by decide) h.ls.sl⟩,
     ⟨F _ (Or.inr (Or.inl rfl)) h.l.fl.1, P 3 (by decide) h.l.pz, P 4 (by decide) h.l.ps, P 5 (by decide) h.l.pm,
@@ -227,6 +256,7 @@ theorem sr_scrSet {C : Ctx} {s : AState} {t u : PState σ} (hok : CtxOK C) (hsl 
       u.memory c = t.memory c)
     (hfl : ∀ F, (F = C.FLn ∨ F = C.FLl ∨ F = C.FLs ∨ F = C.FLe) → u.memory F = .word (if b then 1 else 0))
     (hd : u.memaddrs = t.memaddrs) (hg : u.globals = t.globals) (hc : u.code = t.code)
+    (hhi : ∀ k, k < 19 → ∀ c, (C.L.geo k 1).R.toNat ≤ c.toNat → inR (C.L.geo k 1) c → u.memory c = t.memory c)
     (hwf : StoreWF (scrStore s.store b)) (hen : EnvDen C.fe C.pins (scrStore s.store b))
     (hfloor : Ext C.St (scrStore s.store b)) (hco : CachesOK { s with store := scrStore s.store b }) :
     SR C { s with store := scrStore s.store b } u := by
@@ -238,7 +268,7 @@ theorem sr_scrSet {C : Ctx} {s : AState} {t u : PState σ} (hok : CtxOK C) (hsl 
     U c (hok.memoOut r c hc) (fun F hF e => hok.flMemo r F hF (e ▸ hc))
   have UD : ∀ r j, j < 8 → u.memory (C.mG r + BitVec.ofNat 64 (8 * j)) = t.memory (C.mG r + BitVec.ofNat 64 (8 * j)) :=
     fun r j hj => U _ (hok.mdescOut r j hj) (fun F hF e => hsl.flm F r j hF hj e.symm)
-  refine ⟨srep_scr hsr.rep hsl.sep hsl.fld b hE hfr hfl hd,
+  refine ⟨srep_scr hsr.rep hsl.sep hsl.fld b hE hfr hfl hd hhi,
     by rw [hg]; exact hsr.gdir, by rw [hg]; exact hsr.gfln, by rw [hg]; exact hsr.gfll, by rw [hg]; exact hsr.gfls,
     by rw [hg]; exact hsr.gfle, by rw [hg]; exact hsr.gkb, by rw [hc]; exact hsr.code,
     fun j hj => by rw [hd]; exact hsr.kbuf j hj,
@@ -355,7 +385,7 @@ theorem specR_scrI {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : 
         exact ⟨clearIn_of_srep hsr.rep k hk', by have := (hsep k hk').cap 1 (by decide); have := capW_le k; omega⟩)
       (fun k hk k' hk' hne c hc => ((hsep k' (List.mem_range.mp hk')).oth k 1 c (List.mem_range.mp hk) (by decide)
         hne hc).2)
-      with hs | ⟨u, he, hE, hout, hdu, hgu, hcu, hlu⟩
+      with hs | ⟨u, he, hE, hout, hdu, hgu, hcu, hlu, hhi⟩
   · exact Or.inl hs
   rw [he]
   obtain ⟨u', he', hfl', hfr', hdu', hgu', hcu', hlu'⟩ := flagStores_run u (if b then 1 else 0) rest C.FLn C.FLl C.FLs
@@ -374,6 +404,9 @@ theorem specR_scrI {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : 
       (fun c hc h1 h2 h3 h4 => by
         rw [hfr' c h1 h2 h3 h4]; exact hout c (fun k hk => hc k (List.mem_range.mp hk)))
       (fun F hF => by rw [hfl' F hF]) (hdu'.trans hdu) (hgu'.trans hgu) (hcu'.trans hcu)
+      (fun k hk c h1 h2 => by
+        obtain ⟨a1, a2, a3, a4⟩ := hflN k hk c h2
+        rw [hfr' c a1 a2 a3 a4]; exact hhi k (List.mem_range.mpr hk) c h1 h2)
       hwf hen hfloor hco
   have hinv := inv_after_clear ht hsr' (fun y _ => by rw [hlu']; exact hlu y)
     (by rw [hlu', hlu]; exact ht.decl lJ0 hj)

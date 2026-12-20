@@ -54,21 +54,21 @@ theorem tailW_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (en
         (evaluateHOLFiniteState u (internTwoA E1)).2.memaddrs = u.memaddrs ∧
         (evaluateHOLFiniteState u (internTwoA E1)).2.topAddr = u.topAddr ∧
         ∀ c, ¬ inR (L.geo k 0) c → ¬ inR (L.geo k 1) c → (evaluateHOLFiniteState u (internTwoA E1)).2.memory c = u.memory c) := by
-  obtain ⟨⟨hD0, hc0, rp, dp, sp, hup, hP'⟩, hKW0⟩ := hP
-  obtain ⟨⟨hD1, hc1, rs, ds, ss, hus, hS'⟩, hKW1⟩ := hS
-  rcases internTwoA_spec u enc dW hwd mkP mkS (L.base k 0) (L.base k 1) icap hmkP hmkS hinj P Sc (L.geo k 0) (L.geo k 1)
+  obtain ⟨⟨hD0, hc0, rp, dp, sp, hup, hP'⟩, hKW0, hKD0⟩ := hP
+  obtain ⟨⟨hD1, hc1, rs, ds, ss, hus, hS'⟩, hKW1, hKD1⟩ := hS
+  rcases internTwoA_spec u enc dZ dW (fun _ => rfl) hwd mkP mkS (L.base k 0) (L.base k 1) icap hmkP hmkS hinj P Sc (L.geo k 0) (L.geo k 1)
       rp dp sp hup rs ds ss hus on sk x d KB (descAddr L k 0) (descAddr L k 1)
       (hpow 0 (by decide)).1 (hpow 0 (by decide)).2 hc0 (hicap 0 (by decide))
       (hpow 1 (by decide)).1 (hpow 1 (by decide)).2 hc1 (hicap 1 (by decide)) hP' hS' hD0 hD1 hdis hK hKl hKout E1 dfv dav hin hE1
-      hpg hsg hon hsk h2 hKW0 hKW1 with
-    hs | ⟨hr, ⟨rp', dp', sp', hup', hP2⟩, ⟨rs', ds', ss', hus', hS2⟩, c3, g3, d3, ta3, fr3, k0', k1'⟩
+      hpg hsg hon hsk h2 hKW0 hKW1 hKD0 hKD1 with
+    hs | ⟨hr, ⟨rp', dp', sp', hup', hP2⟩, ⟨rs', ds', ss', hus', hS2⟩, c3, g3, d3, ta3, fr3, k0', k1', kd0', kd1'⟩
   · exact Or.inl hs
   have dsc : ∀ tier, tier < 2 → ∀ m, m < 8 →
       (evaluateHOLFiniteState u (internTwoA E1)).2.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) =
         u.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) := fun tier ht m hm =>
     fr3 _ (hdsc tier m ht hm).1 (hdsc tier m ht hm).2
-  exact Or.inr ⟨hr, ⟨⟨fun m hm => by rw [d3, dsc 0 (by decide) m hm]; exact hD0 m hm, hc0, rp', dp', sp', hup', hP2⟩, k0'⟩,
-    ⟨⟨fun m hm => by rw [d3, dsc 1 (by decide) m hm]; exact hD1 m hm, hc1, rs', ds', ss', hus', hS2⟩, k1'⟩,
+  exact Or.inr ⟨hr, ⟨⟨fun m hm => by rw [d3, dsc 0 (by decide) m hm]; exact hD0 m hm, hc0, rp', dp', sp', hup', hP2⟩, k0', kd0'⟩,
+    ⟨⟨fun m hm => by rw [d3, dsc 1 (by decide) m hm]; exact hD1 m hm, hc1, rs', ds', ss', hus', hS2⟩, k1', kd1'⟩,
     c3, g3, d3, ta3, fr3⟩
 
 
@@ -139,7 +139,7 @@ theorem eRestApp_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl
   rw [seq_normal _ (ConsLoop.assign_local u5 lL _ (BitVec.ofNat 64 w) wl (eval_const u5 _) (by lk [u5, u4, u3, u2, u1]; exact hwl'))]
   let u6 := setVarHOLFinite lL (.val (.word (BitVec.ofNat 64 w))) u5
   have T := tailW_spec u6 L k enc dWN Enc.idxW mkP mkS icap hmkP hmkS hinj hicap P Sc st.scratchOn sk x d KB
-    ⟨tabAt_eq hPa.1 rfl rfl, ka_congr hPa.2 (fun _ => rfl) rfl⟩ ⟨tabAt_eq hSa.1 rfl rfl, ka_congr hSa.2 (fun _ => rfl) rfl⟩ h2 hS.pow hS.dis (fun tier m ht hm => ⟨(hS.dsc k tier m hk19 ht hm).1, (hS.dsc k tier m hk19 ht hm).2.1⟩)
+    (tabAtW_eq hPa rfl rfl) (tabAtW_eq hSa rfl rfl) h2 hS.pow hS.dis (fun tier m ht hm => ⟨(hS.dsc k tier m hk19 ht hm).1, (hS.dsc k tier m hk19 ht hm).2.1⟩)
     hK (by rw [hwl]; exact hw) (fun i hi => ⟨hS.kbo i k 0 (by omega) hk19 (by decide), hS.kbo i k 1 (by omega) hk19 (by decide)⟩)
     E1 dfv dav ⟨by lk [u6, u5], by lk [u6]; try rw [hwl], ⟨v0, by lk [u6, u5, u4, u3, u2, u1]; exact ldv⟩,
       by lk [u6, u5, u4, u3, u2, u1]; exact ldv2, by lk [u6, u5, u4, u3, u2, u1]; exact ldf,

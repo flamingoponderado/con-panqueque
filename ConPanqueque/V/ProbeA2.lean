@@ -48,8 +48,8 @@ theorem eval_finE (s : PanSemStateFiniteExact 64 σ) (e : ExpHOL 64) (w : BitVec
 theorem p2_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α)
     (slots : List Nat) (n b : Nat) (S R W W1 KH : BitVec 64) (a : α) (ans : Option Nat)
     (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc rows slots n S R) (ha : enc a = [W, W1])
-    (hkw : ∀ i (hi : i < rows.length), Words t0 (KH + BitVec.ofNat 64 (16 * i)) (enc rows[i]))
-    (h2 : ∀ y, (enc y).length = 2)
+    (hkw : ∀ i (hi : i < rows.length), Words t0 (KH + BitVec.ofNat 64 (32 * i)) (enc rows[i]))
+    (hrl : rows.length < 2 ^ 58) (h2 : ∀ y, (enc y).length = 2)
     (lwa : t0.locals.lookup lWa = some (.val (.word W1))) (lka : t0.locals.lookup lKa = some (.val (.word KH)))
     (hnamed : ∀ (j i : Nat), slots[j]? = some (i + 1) → i < rows.length) (hinj : ∀ x y, enc x = enc y → x = y)
     (u : PanSemStateFiniteExact 64 σ) (hI : I1 t0 rows slots n S R W a ans u)
@@ -128,7 +128,7 @@ theorem p2_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 6
         (.load .one (.op .add [keyAE, .const 8])) = some (.val (.word x1)) := by
       rw [eval_load_word v1 _ _ (eval_add2 v1 _ _ _ _ hkey (eval_const v1 8)) (by rw [hB1.addrs]; exact e1.1),
         hB1.mem]
-      rw [show KH + BitVec.ofNat 64 (16 * i) + 8 = KH + BitVec.ofNat 64 (16 * i) + BitVec.ofNat 64 (8 * 1) from rfl,
+      rw [show KH + BitVec.ofNat 64 (32 * i) + 8 = KH + BitVec.ofNat 64 (32 * i) + BitVec.ofNat 64 (8 * 1) from rfl,
         e1.2]
       simp [hx]
     rw [ite_word v1 _ _ _ _ (ConsLoop.eval_cmp_of v1 .equal _ _ _ W1 hw1 (eval_vv v1 lWa _ hwa1))]
@@ -158,8 +158,8 @@ theorem p2_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 6
 theorem p2Loop_spec (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α)
     (slots : List Nat) (n b : Nat) (S R W W1 KH : BitVec 64) (a : α) (ans : Option Nat)
     (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc rows slots n S R) (ha : enc a = [W, W1])
-    (hkw : ∀ i (hi : i < rows.length), Words t0 (KH + BitVec.ofNat 64 (16 * i)) (enc rows[i]))
-    (h2 : ∀ y, (enc y).length = 2)
+    (hkw : ∀ i (hi : i < rows.length), Words t0 (KH + BitVec.ofNat 64 (32 * i)) (enc rows[i]))
+    (hrl : rows.length < 2 ^ 58) (h2 : ∀ y, (enc y).length = 2)
     (lwa : t0.locals.lookup lWa = some (.val (.word W1))) (lka : t0.locals.lookup lKa = some (.val (.word KH)))
     (hnamed : ∀ (j i : Nat), slots[j]? = some (i + 1) → i < rows.length) (hinj : ∀ x y, enc x = enc y → x = y)
     (u0 : PanSemStateFiniteExact 64 σ) (hI : I1 t0 rows slots n S R W a ans u0) :
@@ -171,7 +171,7 @@ theorem p2Loop_spec (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     (fun u hu => by
       obtain ⟨_, f, j, _, hlC, _, _, br⟩ := id hu
       refine ⟨BitVec.ofNat 64 f, by simp [evalHOLFinite, vv, evalHOLExact, hlC], fun h0 => ⟨hu, ?_⟩,
-        fun h0 _ => p2_step t0 enc rows slots n b S R W W1 KH a ans hn hb hmem ha hkw h2 lwa lka hnamed hinj u hu ?_⟩
+        fun h0 _ => p2_step t0 enc rows slots n b S R W W1 KH a ans hn hb hmem ha hkw hrl h2 lwa lka hnamed hinj u hu ?_⟩
       · rw [hlC, h0]
       · intro f' hf' e; subst e
         rw [hlC] at hf'
@@ -254,7 +254,7 @@ theorem probeA2_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
   rw [seq_normal _ (ConsLoop.assign_local t5 lJ _ _ (hashW [W, W1]) hJv (by lk [t5, t4, t3]))]
   let u0 := setVarHOLFinite lJ (.val (.word (BitVec.ofNat 64 (homeV enc g.b x)))) t5
   have hT0 : VT u0 enc rows ders slots g hu := vt_of_eq hT rfl rfl
-  have hkw : ∀ i (hi : i < rows.length), Words u0 (g.KH + BitVec.ofNat 64 (16 * i)) (enc rows[i]) :=
+  have hkw : ∀ i (hi : i < rows.length), Words u0 (g.KH + BitVec.ofNat 64 (32 * i)) (enc rows[i]) :=
     (ka_vt (show KA u0 g from ka_congr hKA (fun _ => rfl) rfl) hT0 rfl rfl rfl rfl).2
   let ans := probe rows slots g.n x g.n (homeV enc g.b x)
   have hB0 : B1 u0 u0 g.n g.S g.R W :=
@@ -263,7 +263,7 @@ theorem probeA2_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
   have hI0 : I1 u0 rows slots g.n g.S g.R W x ans u0 :=
     ⟨hB0, g.n, homeV enc g.b x, hxn, by lk [u0, t5, t4], by lk [u0], ⟨0, by lk [u0, t5]⟩,
       Or.inl ⟨hpos, Nat.le_refl _, rfl⟩⟩
-  rcases p2Loop_spec u0 enc rows slots g.n g.b g.S g.R W W1 g.KH x ans hn (by omega) hT0.vmem hW hkw h2
+  rcases p2Loop_spec u0 enc rows slots g.n g.b g.S g.R W W1 g.KH x ans hn (by omega) hT0.vmem hW hkw (by have := hT.le; omega) h2
       (by lk [u0, t5, t4, t3, t2]) (by lk [u0, t5, t4, t3, t2, t1]; exact lka) hinv.named hinj u0 hI0
     with hs | ⟨hn6, hI6, hc6⟩
   · exact Or.inl (seq_stop _ _ _ hs)
