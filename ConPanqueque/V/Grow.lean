@@ -1106,7 +1106,7 @@ theorem internVGEH_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] 
     (hL : LiveT t enc g rows ders slots hu b') (hroom : ∀ j, j < g.n → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j)))
     (hrel : TblRel tb rows mkI) (hder : tb.der.toList.map dW = ders)
     (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
-    (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
+    (hKout : KOut g hu K (enc x).length)
     (lK' : t.locals.lookup lK = some (.val (.word K)))
     (ll : t.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 (enc x).length))))
     (lm : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (2 ^ b' - 1)))))
@@ -1147,11 +1147,16 @@ theorem internVGEH_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] 
     obtain ⟨q1, s1⟩ := q
     simp only at hn1 hG; subst hn1
     rw [seq_normal _ hq]
-    obtain ⟨⟨sl, hT1, hi1⟩, hm1, hM1, hl1, d1, c1, g1, ta1, hfr1, -⟩ := hG
+    obtain ⟨⟨sl, hT1, hi1⟩, hm1, hM1, hl1, d1, c1, g1, ta1, hfr1, hfr2⟩ := hG
     have l1 : ∀ y, y ≠ lM → s1.locals.lookup y = t.locals.lookup y := fun y hy => hl1 y hy List.not_mem_nil
     have hK1 : Words s1 K (enc x) := fun k hk => by
       obtain ⟨a1, a2⟩ := hK k hk
-      exact ⟨by rw [d1]; exact a1, by rw [hfr1 _ (hKout k hk)]; exact a2⟩
+      refine ⟨by rw [d1]; exact a1, ?_⟩
+      rcases hKout with ho | ⟨hKe, hfit⟩
+      · rw [hfr1 _ (ho k hk)]; exact a2
+      · have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
+        have lD : g.D.toNat + 16 * g.cap ≤ g.KH.toNat := hT.layD
+        rw [hfr2 _ (Or.inr (Or.inr (Or.inr (by rw [hKe, ofNat_add8, tn _ _ (by omega)]; omega))))]; exact a2
     rcases internVEH_spec s1 enc dW hwd mkI base icap hmk hinj tb rows ders sl hu (g.live b2) x d K rfl
         (show b2 ≤ 56 by omega) hcap hci hT1 hi1 hrel hder hK1 hKl hKout
         (by rw [l1 _ (by decide)]; exact lK') (by rw [l1 _ (by decide)]; exact ll) hM1
@@ -1191,7 +1196,7 @@ theorem internVGE_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
     (lhb : t.locals.lookup lHb = some (.val (.word base))) :
     VResG t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVGE E1)) :=
-  internVGEH_spec t enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g b' x d K hgeo hcap hci hL hroom hrel hder hK hKl hKout lK' ll lm ls lr lc lcap ld E1 ldv ldv2 lke lhb false (hxOK_none t _)
+  internVGEH_spec t enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g b' x d K hgeo hcap hci hL hroom hrel hder hK hKl (Or.inl hKout) lK' ll lm ls lr lc lcap ld E1 ldv ldv2 lke lhb false (hxOK_none t _)
 
 theorem internVG_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
     (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)

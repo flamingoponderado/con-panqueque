@@ -91,12 +91,19 @@ def insStores : ProgHOL 64 :=
   (.seq (.store (vv lC0) (.op .add [vv lN, .const 1]))
     (.store (.op .add [vv lC0, .const 8]) (.op .add [vv lH, .shift .lsl (vv lL) (.const 3)])))))))
 
+/-- The key copy, skipped when the key was built in place at the heap top. -/
+def insCopyK : ProgHOL 64 := .ite (.cmp .equal (vv lK) (vv lH)) .skip insCopy
+
 def insBody : ProgHOL 64 :=
   .dec lN .one (.load .one (vv lC0))
    (.ite (.cmp .equal (vv lN) (vv lCap)) hang
     (.dec lH .one (.load .one (.op .add [vv lC0, .const 8]))
      (.ite (.cmp .lower (.shift .lsr (.op .sub [vv lKe, vv lH]) (.const 3)) (vv lL)) hang
-      (.seq insCopy insStores))))
+      (.seq insCopyK insStores))))
+
+/-- Where an inserted key may sit: apart from the table, or (built in place) right at its key heap's top. -/
+def KOut (g : VGeo) (hu : Nat) (K : BitVec 64) (L : Nat) : Prop :=
+  (∀ i, i < L → ¬ inR g (K + BitVec.ofNat 64 (8 * i))) ∨ (K = g.KH + BitVec.ofNat 64 (8 * hu) ∧ hu + L ≤ g.kcap)
 
 /-- The memory after the six stores. -/
 def insM (m : BitVec 64 → HolWordLab 64) (C R D S B dv dv2 hk : BitVec 64) (cnt j L : Nat) : BitVec 64 → HolWordLab 64 :=
@@ -371,11 +378,28 @@ theorem ip_dec {s : PanSemStateFiniteExact 64 σ} {x : MlS} {v : BitVec 64} {enc
     · subst e; exact lookup_resVar_same _ _ _
     · rw [lookup_resVar_other _ _ _ _ e, h9 y (by simp [e, hy]) hc]; exact lookup_setVar_other _ _ e
 
+theorem VKeyIn.skip_eval {σ : Type} (s : PanSemStateFiniteExact 64 σ) : evaluateHOLFiniteState s .skip = (none, s) := by
+  rw [evaluateHOLFiniteState_eq_evaluate_def]
+
+/-- Writing words that are already there changes nothing. -/
+theorem VKeyIn.wr_self (m : BitVec 64 → HolWordLab 64) (B : BitVec 64) (ys : List (BitVec 64))
+    (h : ∀ k (hk : k < ys.length), m (B + BitVec.ofNat 64 (8 * k)) = .word ys[k]) : wr m B ys = m := by
+  induction ys generalizing B with
+  | nil => rfl
+  | cons y ys ih =>
+    have h0 : upd m B y = m := by
+      funext c; simp only [upd]
+      by_cases e : c = B
+      · subst e; have := h 0 (by simp); simp at this; rw [if_pos rfl, this]
+      · rw [if_neg e]
+    simp only [wr]; rw [h0]
+    exact ih (B + 8) (fun k hk => by rw [addr_shift]; exact h (k + 1) (by simp; omega))
+
 theorem ins_spec (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → List (BitVec 64)) (rows : List α)
     (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (a : α) (dv dv2 K : BitVec 64) (j : Nat)
     (hT : VT t enc rows ders slots g hu) (hj : j < g.n) (hcap : g.cap < 2 ^ 30) (hn : g.n ≤ 2 ^ 56)
     (hK : Words t K (enc a)) (hKl : (enc a).length < 2 ^ 61)
-    (hKout : ∀ i, i < (enc a).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
+    (hKout : KOut g hu K (enc a).length)
     (lc : t.locals.lookup lC0 = some (.val (.word g.C)))
     (lcap : t.locals.lookup lCap = some (.val (.word (BitVec.ofNat 64 g.cap))))
     (lr : t.locals.lookup lR = some (.val (.word g.R))) (ld : t.locals.lookup lD = some (.val (.word g.D)))
@@ -450,70 +474,92 @@ theorem ins_spec (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Lis
     exact Or.inl (hang_stop t2)
   simp only [bw, hro, ↓reduceIte, ne_eq, not_true_eq_false]
   have hroom : hu + L ≤ g.kcap := by omega
-  -- the copy
+  -- the copy, skipped when the key already sits at the top
   have cw2 : ∀ y, y ∈ cscr → ∃ w, t2.locals.lookup y = some (.val (.word w)) := by
     intro y hy
     have h1 : y ≠ lH := fun e => by subst e; simp [cscr] at hy; revert hy; decide
     have h2 : y ≠ lN := fun e => by subst e; simp [cscr] at hy; revert hy; decide
     obtain ⟨w, hw⟩ := hcw y hy; exact ⟨w, by lk [t2, t1]; exact hw⟩
-  obtain ⟨wa0, ha0⟩ := cw2 lWa (by decide)
-  obtain ⟨wb0, hb0⟩ := cw2 lWb (by decide)
-  obtain ⟨wn0, hn0⟩ := cw2 lWn (by decide)
-  obtain ⟨wg0, hg0⟩ := cw2 lWg (by decide)
-  let t3 := setVarHOLFinite lWa (.val (.word K)) t2
-  let t4 := setVarHOLFinite lWb (.val (.word B)) t3
-  let t5 := setVarHOLFinite lWn (.val (.word (BitVec.ofNat 64 L))) t4
-  let t6 := setVarHOLFinite lWg (.val (.word 1)) t5
-  have hcopy : evaluateHOLFiniteState t2 insCopy = evaluateHOLFiniteState t6 copyLoop := by
-    unfold insCopy
-    rw [seq_normal _ (ConsLoop.assign_local t2 lWa _ K wa0 (eval_vv t2 lK _ (by lk [t2, t1]; exact lK')) ha0),
-      seq_normal _ (ConsLoop.assign_local t3 lWb _ B wb0 (eval_vv t3 lH _ (by lk [t3, t2])) (by lk [t3]; exact hb0)),
-      seq_normal _ (ConsLoop.assign_local t4 lWn _ _ wn0 (eval_vv t4 lL _ (by lk [t4, t3, t2, t1]; exact ll))
-        (by lk [t4, t3]; exact hn0)),
-      seq_normal _ (ConsLoop.assign_local t5 lWg (.const 1) 1 wg0 (eval_const t5 1) (by lk [t5, t4, t3]; exact hg0))]
   have hBk : ∀ k, B + BitVec.ofNat 64 (8 * k) = g.KH + BitVec.ofNat 64 (8 * (hu + k)) := by
     intro k; rw [← hB, ofNat_add8]
-  have hW : Words t6 K (enc a) := hK
-  rcases copyLoop_spec t6 K B (enc a) (by omega) hW
-      (fun k hk => by rw [hBk]; exact hT.hroom _ (by omega))
-      (fun i k hi hk => fun e => hKout i (by omega) (by
-        rw [e, hBk, inR, tK _ (by omega)]; constructor <;> omega))
-      (by lk [t6, t5, t4, t3]) (by lk [t6, t5, t4]) (by lk [t6, t5]; rw [hL]) (by lk [t6]) with hs | ⟨hn6, hCp, hmem⟩
-  · exact Or.inl (seq_stop t2 insCopy insStores (by rw [hcopy]; exact hs))
-  generalize hw : evaluateHOLFiniteState t6 copyLoop = wst at hn6 hCp hmem
+  have hCK : Stop (evaluateHOLFiniteState t2 insCopyK).1 ∨ ((evaluateHOLFiniteState t2 insCopyK).1 = none ∧
+      (evaluateHOLFiniteState t2 insCopyK).2.memaddrs = t.memaddrs ∧
+      (evaluateHOLFiniteState t2 insCopyK).2.code = t.code ∧
+      (evaluateHOLFiniteState t2 insCopyK).2.globals = t.globals ∧
+      (evaluateHOLFiniteState t2 insCopyK).2.topAddr = t.topAddr ∧
+      (∀ y, y ∉ cscr → (evaluateHOLFiniteState t2 insCopyK).2.locals.lookup y = t2.locals.lookup y) ∧
+      (evaluateHOLFiniteState t2 insCopyK).2.memory = wr t.memory B (enc a)) := by
+    have hce : @evalHOLExact 64 σ _ t2.toExact (fun a => Classical.propDecidable (t2.memaddrs a))
+        (.cmp .equal (vv lK) (vv lH)) = some (.val (.word (bw (K = B)))) := by
+      rw [ConsLoop.eval_cmp_of t2 .equal _ _ _ _ (eval_vv t2 lK _ (by lk [t2, t1]; exact lK'))
+        (eval_vv t2 lH _ (lookup_setVar_same _ _ _))]
+      by_cases h : K = B <;> simp [bw, h, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+    unfold insCopyK; rw [ite_word t2 _ _ _ _ hce]
+    by_cases hKB : K = B
+    · simp only [bw, hKB, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
+      rw [VKeyIn.skip_eval t2]
+      refine Or.inr ⟨rfl, rfl, rfl, rfl, rfl, fun _ _ => rfl, ?_⟩
+      subst hKB; exact (VKeyIn.wr_self _ _ _ (fun k hk => (hK k hk).2)).symm
+    simp only [bw, hKB, ↓reduceIte, ne_eq, not_true_eq_false]
+    obtain ⟨wa0, ha0⟩ := cw2 lWa (by decide)
+    obtain ⟨wb0, hb0⟩ := cw2 lWb (by decide)
+    obtain ⟨wn0, hn0⟩ := cw2 lWn (by decide)
+    obtain ⟨wg0, hg0⟩ := cw2 lWg (by decide)
+    let t3 := setVarHOLFinite lWa (.val (.word K)) t2
+    let t4 := setVarHOLFinite lWb (.val (.word B)) t3
+    let t5 := setVarHOLFinite lWn (.val (.word (BitVec.ofNat 64 L))) t4
+    let t6 := setVarHOLFinite lWg (.val (.word 1)) t5
+    have hcopy : evaluateHOLFiniteState t2 insCopy = evaluateHOLFiniteState t6 copyLoop := by
+      unfold insCopy
+      rw [seq_normal _ (ConsLoop.assign_local t2 lWa _ K wa0 (eval_vv t2 lK _ (by lk [t2, t1]; exact lK')) ha0),
+        seq_normal _ (ConsLoop.assign_local t3 lWb _ B wb0 (eval_vv t3 lH _ (by lk [t3, t2])) (by lk [t3]; exact hb0)),
+        seq_normal _ (ConsLoop.assign_local t4 lWn _ _ wn0 (eval_vv t4 lL _ (by lk [t4, t3, t2, t1]; exact ll))
+          (by lk [t4, t3]; exact hn0)),
+        seq_normal _ (ConsLoop.assign_local t5 lWg (.const 1) 1 wg0 (eval_const t5 1) (by lk [t5, t4, t3]; exact hg0))]
+    have hW : Words t6 K (enc a) := hK
+    rw [hcopy]
+    rcases copyLoop_spec t6 K B (enc a) (by omega) hW
+        (fun k hk => by rw [hBk]; exact hT.hroom _ (by omega))
+        (fun i k hi hk => fun e => by
+          rcases hKout with ho | ⟨hKe, -⟩
+          · exact ho i (by omega) (by rw [e, hBk, inR, tK _ (by omega)]; constructor <;> omega)
+          · exact hKB (hKe.trans hB))
+        (by lk [t6, t5, t4, t3]) (by lk [t6, t5, t4]) (by lk [t6, t5]; rw [hL]) (by lk [t6]) with hs | ⟨hn6, hCp, hmem⟩
+    · exact Or.inl hs
+    obtain ⟨cd, cc, cg, ct, cfr, _⟩ := hCp
+    refine Or.inr ⟨hn6, cd, cc, cg, ct, fun y hy => ?_, hmem⟩
+    simp only [cscr, List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
+    rw [cfr y hy.1 hy.2.1 hy.2.2.1 hy.2.2.2.2]
+    obtain ⟨n1, n2, n3, n4, n5⟩ := hy
+    lk [t6, t5, t4, t3]
+  rcases hCK with hs | ⟨hn6, cd, cc, cg, ct, keep, hmem⟩
+  · exact Or.inl (seq_stop t2 insCopyK insStores hs)
+  generalize hw : evaluateHOLFiniteState t2 insCopyK = wst at hn6 cd cc cg ct keep hmem
   obtain ⟨w1, w⟩ := wst
-  simp only at hn6 hCp hmem; subst hn6
-  rw [seq_normal _ (hcopy.trans hw)]
-  obtain ⟨cd, cc, cg, ct, cfr, _⟩ := hCp
-  have keep : ∀ y, y ∉ cscr → w.locals.lookup y = t6.locals.lookup y := by
-    intro y hy; simp only [cscr, List.mem_cons, List.not_mem_nil, or_false, not_or] at hy
-    exact cfr y hy.1 hy.2.1 hy.2.2.1 hy.2.2.2.2
+  simp only at hn6 cd cc cg ct keep hmem; subst hn6
+  rw [seq_normal _ hw]
   have tR : ∀ i, i < g.cap → (g.R + BitVec.ofNat 64 (16 * i)).toNat = g.R.toNat + 16 * i :=
     fun i h => tn _ _ (by omega)
   obtain ⟨r1, r2, r3, r4⟩ := hT.room cnt hlt
   obtain ⟨_, _, _, hsd, _⟩ := hT.slot j hj
   rw [insStores_eval w g.C g.R g.D g.S B dv dv2 (hashW (enc a)) cnt j L (by omega) (by omega) (by omega)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact lr)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1])
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2])
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact ll)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact ld)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact ldv)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact ldv2)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact ls)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact lj)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact lc)
-    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact lwh)
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact lr)
+    (by rw [keep _ (by decide)]; lk [t2, t1])
+    (by rw [keep _ (by decide)]; lk [t2])
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact ll)
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact ld)
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact ldv)
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact ldv2)
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact ls)
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact lj)
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact lc)
+    (by rw [keep _ (by decide)]; lk [t2, t1]; exact lwh)
     (by rw [cd]; exact r1) (by rw [cd]; exact r2) (by rw [cd]; exact r3) (by rw [cd]; exact r4) (by rw [cd]; exact hsd)
     (by rw [cd]; exact hT.cnt.1) (by rw [cd]; exact hT.top.1)]
   have hmem' : w.memory = wr t.memory B (enc a) := hmem
   refine Or.inr ⟨rfl, by omega, vt_ins hT a dv dv2 j hj (by omega) hcap (by omega) (by omega)
     (by show insM w.memory _ _ _ _ _ _ _ _ _ _ _ = _; rw [hmem', ← hB, hc, hL]) cd, cd, cc, cg, ct, fun c hcr => ?_,
-    fun y hy hc' => by
-      rw [keep y hc']
-      simp only [cscr, List.mem_cons, List.not_mem_nil, or_false, not_or] at hc'
-      obtain ⟨n1, n2, n3, n4, n5⟩ := hc'
-      lk [t6, t5, t4, t3]; rfl, fun hC24 => ?_, ?_⟩
+    fun y hy hc' => keep y hc', fun hC24 => ?_, ?_⟩
   rotate_left
   · -- the word at `C + 16` (below the slots)
     have tS : (g.S + BitVec.ofNat 64 (8 * j)).toNat = g.S.toNat + 8 * j := tn _ _ (by omega)

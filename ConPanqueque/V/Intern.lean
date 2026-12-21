@@ -181,7 +181,7 @@ theorem internVEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bi
     (hT : VT t enc rows ders slots g hu) (hinv : Inv (α := α) (homeV enc g.b) rows slots g.n)
     (hrel : TblRel tb rows mkI) (hder : tb.der.toList.map dW = ders)
     (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
-    (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
+    (hKout : KOut g hu K (enc x).length)
     (lK' : t.locals.lookup lK = some (.val (.word K)))
     (ll : t.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 (enc x).length))))
     (lm : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))))
@@ -453,7 +453,7 @@ theorem internVE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
     (lhb : t.locals.lookup lHb = some (.val (.word base))) :
     VRes t enc dW hwd mkI tb g x d (evaluateHOLFiniteState t (internVE E1)) :=
-  internVEH_spec t enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g x d K hn hb hcap hci hT hinv hrel hder hK hKl hKout lK' ll lm ls lr lc lcap ld E1 ldv ldv2 lke lhb false (hxOK_none t _)
+  internVEH_spec t enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g x d K hn hb hcap hci hT hinv hrel hder hK hKl (Or.inl hKout) lK' ll lm ls lr lc lcap ld E1 ldv ldv2 lke lhb false (hxOK_none t _)
 
 theorem internV_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)

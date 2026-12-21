@@ -116,6 +116,13 @@ theorem rRest_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FL
       fun c hc => fr3 c (hS.oth k' tier c h1 h2 h4 hc).1 (hS.oth k' tier c h1 h2 h4 hc).2⟩),
     c3, g3, d3, ta3, fr3⟩
 
+/-- The table facts of a separation, with no key words. -/
+theorem VKeyIn.sepK_zero {L : Layout} {FLn FLl FLs FLe KB KB' : BitVec 64} {w k : Nat} (h : SepK L FLn FLl FLs FLe KB w k) :
+    SepK L FLn FLl FLs FLe KB' 0 k :=
+  ⟨h.pow, h.cap, h.dis, h.oth, fun k' tier m h1 h2 h3 => ⟨(h.dsc k' tier m h1 h2 h3).1, (h.dsc k' tier m h1 h2 h3).2.1,
+    fun j hj => absurd hj (Nat.not_lt_zero _)⟩, fun F hF => ⟨(h.fls F hF).1, (h.fls F hF).2.1,
+    fun j hj => absurd hj (Nat.not_lt_zero _)⟩, fun j _ _ hj => absurd hj (Nat.not_lt_zero _)⟩
+
 theorem rRestEH_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB FL : BitVec 64) (w k : Nat)
     (fsrc : MlS) (lenE : ExpHOL 64) (hfsrc : fsrc ∉ [lFl, lOn, lPg, lSg, lK, lL])
     (on : Bool) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
@@ -129,10 +136,13 @@ theorem rRestEH_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl 
       TabAt v' L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS →
       (∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) → v'.memory F = u.memory F) → v'.memaddrs = u.memaddrs →
       (∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → Agree L FLe u v' k' tier) → Q v')
-    (hS : SepK L FLn FLl FLs FLe KB w k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
+    (hS : SepK L FLn FLl FLs FLe KB 0 k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
     (hFL : FL = FLn ∨ FL = FLl ∨ FL = FLs ∨ FL = FLe)
     (hflm : u.memaddrs FL ∧ u.memory FL = .word (if on then 1 else 0))
     (hPa : TabAt u L k 0 enc dW P mkP) (hSa : TabAt u L k 1 enc dW Sc mkS) (hK : Words u KB (enc x))
+    (hKo : (∀ i, i < w → ¬ inR (L.geo k 0) (KB + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR (L.geo k 1) (KB + BitVec.ofNat 64 (8 * i))) ∨
+      (u.memory ((L.geo k (if on then 1 else 0)).C + 8) = .word KB ∧
+        KB.toNat + 8 * w ≤ (L.geo k (if on then 1 else 0)).KH.toNat + 8 * (L.geo k (if on then 1 else 0)).kcap))
     (ldv : u.locals.lookup lDv = some (.val (.word (dW d).1)))
     (ldv2 : u.locals.lookup lDv2 = some (.val (.word (dW d).2)))
     (lsk : u.locals.lookup lSk = some (.val (.word (if sk then 1 else 0))))
@@ -187,7 +197,7 @@ theorem rRestEH_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl 
   have T := tailEH_spec u6 L k enc dW hwd mkP mkS icap hmkP hmkS hinj hicap P Sc on sk x d KB
     (tabAt_eq hPa rfl rfl) (tabAt_eq hSa rfl rfl) hS.pow hS.dis
     (fun tier m ht hm => ⟨(hS.dsc k tier m hk19 ht hm).1, (hS.dsc k tier m hk19 ht hm).2.1⟩)
-    hK (by rw [hwl]; exact hw) (fun i hi => ⟨hS.kbo i k 0 (by omega) hk19 (by decide), hS.kbo i k 1 (by omega) hk19 (by decide)⟩)
+    hK (by rw [hwl]; exact hw) (by rw [hwl]; exact hKo)
     none ⟨by lk [u6, u5], by lk [u6]; try rw [hwl], by lk [u6, u5, u4, u3, u2, u1]; exact ldv,
       by lk [u6, u5, u4, u3, u2, u1]; exact ldv2⟩
     (by lk [u6, u5, u4, u3]) (by lk [u6, u5, u4]) (by lk [u6, u5, u4, u3, u2]) (by lk [u6, u5, u4, u3, u2, u1]; exact lsk)
@@ -235,7 +245,8 @@ theorem rRestE_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl F
         (evaluateHOLFiniteState u (rRestE k lenE fsrc)).2.memaddrs = u.memaddrs ∧
         (evaluateHOLFiniteState u (rRestE k lenE fsrc)).2.topAddr = u.topAddr ∧
         ∀ c, ¬ inR (L.geo k 0) c → ¬ inR (L.geo k 1) c → (evaluateHOLFiniteState u (rRestE k lenE fsrc)).2.memory c = u.memory c) :=
-  rRestEH_spec t u L FLn FLl FLs FLe KB FL w k fsrc lenE hfsrc on enc dW hwd hinj mkP mkS icap hmkP hmkS hicap P Sc sk x d Q hQ hS hk19 hwl hw hFL hflm hPa hSa hK ldv ldv2 lsk lfs ldir lkb hw5 hlen false (hxOK_none u _)
+  rRestEH_spec t u L FLn FLl FLs FLe KB FL w k fsrc lenE hfsrc on enc dW hwd hinj mkP mkS icap hmkP hmkS hicap P Sc sk x d Q hQ (VKeyIn.sepK_zero hS) hk19 hwl hw hFL hflm hPa hSa hK
+    (Or.inl fun i hi => ⟨hS.kbo i k 0 hi hk19 (by decide), hS.kbo i k 1 hi hk19 (by decide)⟩) ldv ldv2 lsk lfs ldir lkb hw5 hlen false (hxOK_none u _)
 
 end
 

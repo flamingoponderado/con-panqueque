@@ -244,6 +244,22 @@ theorem liveT_of_eq {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (Bi
   obtain ⟨a1, a2, hT, hi, a5, a6⟩ := h
   exact ⟨a1, a2, vt_of_eq hT hm hd, hi, by rw [hd]; exact a5, by rw [hm]; exact a6⟩
 
+/-- A key at a tier's heap top (the word at `C + 8`), with room for its words: the in-place case of `KOut`. -/
+theorem VKeyIn.top_of_rep {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+    {g : VGeo} {tb : Tbl α ι δ} {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
+    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI) {K : BitVec 64} {L : Nat}
+    (hm : t.memory (g.C + 8) = .word K) (hfit : K.toNat + 8 * L ≤ g.KH.toNat + 8 * g.kcap) :
+    K = g.KH + BitVec.ofNat 64 (8 * hu) ∧ hu + L ≤ g.kcap := by
+  obtain ⟨b', hL⟩ := h.live
+  have hT := hL.2.2.1
+  have e := hT.top.2
+  rw [hm] at e
+  have hK : K = g.KH + BitVec.ofNat 64 (8 * hu) := by injection e
+  have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
+  have hule : hu ≤ g.kcap := hT.hu_le
+  refine ⟨hK, ?_⟩
+  rw [hK, tn _ _ (by omega)] at hfit; omega
+
 theorem tierVE_runH (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
     (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
@@ -253,7 +269,7 @@ theorem tierVE_runH (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVe
     (hR : TierRepV u enc dW g tb rows ders slots hu mkI) (hdesc : DescV u G g base)
     (hg : u.locals.lookup gn = some (.val (.word G))) (hgn : gn ∉ [lS, lR, lM, lC0, lCap, lD, lKe])
     (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61)
-    (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
+    (hKout : KOut g hu K (enc x).length)
     (E1 : Option (ExpHOL 64)) (hin : InputsE E1 u K (enc x).length (dW d)) (hm : Bool) (lhx : HxOK hm u (enc x)) :
     VResG u enc dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn (internVGEH hm E1))) := by
   obtain ⟨b', hL⟩ := hR.live
@@ -280,7 +296,7 @@ theorem tierVE_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec
     (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
     (E1 : Option (ExpHOL 64)) (hin : InputsE E1 u K (enc x).length (dW d)) :
     VResG u enc dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn (internVGE E1))) :=
-  tierVE_runH u enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g x d K G gn hcap hci hR hdesc hg hgn hK hKl hKout E1 hin false (hxOK_none u _)
+  tierVE_runH u enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g x d K G gn hcap hci hR hdesc hg hgn hK hKl (Or.inl hKout) E1 hin false (hxOK_none u _)
 
 theorem tierV_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
@@ -402,7 +418,9 @@ theorem internTwoEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (
     (hP : TierRepV t enc dW gp P rp dp sp hup mkP) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS)
     (hdp : DescV t Gp gp bp) (hds : DescV t Gs gs bs) (hdis : ∀ c, inR gp c → ¬ inR gs c)
     (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
-    (hKout : ∀ i, i < (enc x).length → ¬ inR gp (K + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR gs (K + BitVec.ofNat 64 (8 * i)))
+    (hKout : (∀ i, i < (enc x).length → ¬ inR gp (K + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR gs (K + BitVec.ofNat 64 (8 * i))) ∨
+      (on = false ∧ K = gp.KH + BitVec.ofNat 64 (8 * hup) ∧ hup + (enc x).length ≤ gp.kcap) ∨
+      (on = true ∧ K = gs.KH + BitVec.ofNat 64 (8 * hus) ∧ hus + (enc x).length ≤ gs.kcap))
     (E1 : Option (ExpHOL 64)) (hin : InputsE E1 t K (enc x).length (dW d))
     (hpg : t.locals.lookup lPg = some (.val (.word Gp))) (hsg : t.locals.lookup lSg = some (.val (.word Gs)))
     (hon : t.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
@@ -416,7 +434,8 @@ theorem internTwoEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (
     simp only [Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]
     unfold TRes; rw [twoTier_off]
     rcases tierVE_runH t enc dW hwd mkP bp icap hmkP hinj P rp dp sp hup gp x d K Gp lPg hcp hcip hP hdp hpg hpgn
-        hK hKl (fun i hi => (hKout i hi).1) E1 hin hm lhx with
+        hK hKl (hKout.elim (fun h => Or.inl fun i hi => (h i hi).1)
+          (fun h => h.elim (fun h => Or.inr h.2) (fun h => absurd h.1 (by decide)))) E1 hin hm lhx with
       h | ⟨hr, rows', ders', slots', hu', b'', hL', hrel', hd', c1, c2, c3, c4, c5⟩
     · exact Or.inl h
     · exact Or.inr ⟨hr, ⟨rows', ders', slots', hu', tierRepV_of_vresG hP hL' hrel' hd' c3⟩,
@@ -435,7 +454,8 @@ theorem internTwoEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (
       have hPu : TierRepV u enc dW gp P rp dp sp hup mkP := tierRepV_frame hP (fun b _ => by rw [m]) dd
       rcases tierVE_runH u enc dW hwd mkS bs icap hmkS hinj Sc rs ds ss hus gs x d K Gs lSg hcs hcis hSu
           (fun k hk => by rw [m, dd]; exact hds k hk) (by rw [hl]; exact hsg) hsgn
-          (fun k hk => by rw [m, dd]; exact hK k hk) hKl (fun i hi => (hKout i hi).2)
+          (fun k hk => by rw [m, dd]; exact hK k hk) hKl (hKout.elim (fun h => Or.inl fun i hi => (h i hi).2)
+            (fun h => h.elim (fun h => absurd h.1 (by decide)) (fun h => Or.inr h.2)))
           E1 ⟨by rw [hl]; exact hin.k, by rw [hl]; exact hin.l, preOK_congr hin.pre (fun y _ => hl y), by rw [hl]; exact hin.dv2⟩
           hm (hxOK_congr lhx (hl lHx)) with
         h | ⟨hr, rows', ders', slots', hu', b'', hL', hrel', hd', c1, c2, c3, c4, c5⟩
@@ -484,7 +504,7 @@ theorem internTwoE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (B
     (hon : t.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
     (hsk : t.locals.lookup lSk = some (.val (.word (if sk then 1 else 0)))) :
     TRes t enc dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t (internTwoE E1)) :=
-  internTwoEH_spec t enc dW hwd mkP mkS bp bs icap hmkP hmkS hinj P Sc gp gs rp dp sp hup rs ds ss hus on sk x d K Gp Gs hnp hbp hcp hcip hns hbs hcs hcis hP hS hdp hds hdis hK hKl hKout E1 hin hpg hsg hon hsk false (hxOK_none t _)
+  internTwoEH_spec t enc dW hwd mkP mkS bp bs icap hmkP hmkS hinj P Sc gp gs rp dp sp hup rs ds ss hus on sk x d K Gp Gs hnp hbp hcp hcip hns hbs hcs hcis hP hS hdp hds hdis hK hKl (Or.inl hKout) E1 hin hpg hsg hon hsk false (hxOK_none t _)
 
 theorem internTwo_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkP mkS : Nat → ι) (bp bs : BitVec 64) (icap : Nat)

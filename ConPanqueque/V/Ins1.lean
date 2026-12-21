@@ -446,7 +446,7 @@ theorem internV1_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
     have hdu1 : w0.memaddrs = t.memaddrs := hdu
     have hK0 : Words w0 K (enc x) := fun k hk => by rw [hmu1, hdu1]; exact hK k hk
     rcases ins_spec w0 g enc rows ders slots hu x (dW d).1 (dW d).2 K j (vt_of_eq hT hmu1 hdu1) hj hcap hn56
-        hK0 hKl hKout
+        hK0 hKl (Or.inl hKout)
         (by rw [wback _ (by decide) (by decide) (by decide)]; exact lc)
         (by rw [wback _ (by decide) (by decide) (by decide)]; exact lcap)
         (by rw [wback _ (by decide) (by decide) (by decide)]; exact lr) (by rw [wback _ (by decide) (by decide) (by decide)]; exact ld)

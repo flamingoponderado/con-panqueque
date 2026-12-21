@@ -37,10 +37,13 @@ theorem eRestE_spec2H (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl
     (hset : ∀ (v v' : PanSemStateFiniteExact 64 σ) P' S', ERep v L FLe st → TabAt v' L k 0 enc dWN P' mkP →
       TabAt v' L k 1 enc dWN S' mkS → v'.memory FLe = v.memory FLe → v'.memaddrs = v.memaddrs →
       (∀ k' tier, 9 ≤ k' → k' < 19 → tier < 2 → k' ≠ k → Agree L FLe v v' k' tier) → ERep v' L FLe (setK P' S'))
-    (hS : SepK L FLn FLl FLs FLe KB w k) (hk : 9 ≤ k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
+    (hS : SepK L FLn FLl FLs FLe KB 0 k) (hk : 9 ≤ k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
     (hR : SRep u L FLn FLl FLs FLe st)
     (hPa : TabAt u L k 0 enc dWN P mkP) (hSa : TabAt u L k 1 enc dWN Sc mkS)
     (hK : Words u KB (enc x))
+    (hKo : (∀ i, i < w → ¬ inR (L.geo k 0) (KB + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR (L.geo k 1) (KB + BitVec.ofNat 64 (8 * i))) ∨
+      (u.memory ((L.geo k (if st.scratchOn then 1 else 0)).C + 8) = .word KB ∧
+        KB.toNat + 8 * w ≤ (L.geo k (if st.scratchOn then 1 else 0)).KH.toNat + 8 * (L.geo k (if st.scratchOn then 1 else 0)).kcap))
     (hm : ∀ c, u.memory c = t.memory c)
     (hd : u.memaddrs = t.memaddrs) (hc : u.code = t.code) (hg : u.globals = t.globals) (hta : u.topAddr = t.topAddr)
     (ldv : u.locals.lookup lDv = some (.val (.word (dWN d).1)))
@@ -61,7 +64,7 @@ theorem eRestE_spec2H (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl
         (fun k' tier h1 h2 => hag k' tier (by omega) h2 (by omega)) _ (hlss _ _)
         (hset u v' _ _ hR.e hP hS' (hf _ (Or.inr (Or.inr (Or.inr rfl)))) hd'
           (fun k' tier _ h2 h3 h4 => hag k' tier h2 h3 h4)))
-    hS hk19 hwl hw (Or.inr (Or.inr (Or.inr rfl))) hR.e.fl hPa hSa hK ldv ldv2 lsk lfle ldir lkb hw5 hlen hmd lhx
+    hS hk19 hwl hw (Or.inr (Or.inr (Or.inr rfl))) hR.e.fl hPa hSa hK hKo ldv ldv2 lsk lfle ldir lkb hw5 hlen hmd lhx
   rcases R with hs | ⟨hr, hQ, c3, g3, d3, ta3, fr3⟩
   · exact Or.inl hs
   refine Or.inr ⟨by rw [hr, hres], hQ, c3.trans hc, g3.trans hg, d3.trans hd, ta3.trans hta, fun c h1 => ?_⟩
@@ -99,7 +102,8 @@ theorem eRestE_spec2 (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl 
       @evalHOLExact 64 σ _ x.toExact (fun c => Classical.propDecidable (x.memaddrs c)) lenE =
         some (.val (.word (BitVec.ofNat 64 w)))) :
     ERes2 t L FLn FLl FLs FLe KB w st res (evaluateHOLFiniteState u (rRestE k lenE lFle)) :=
-  eRestE_spec2H t u L FLn FLl FLs FLe KB w k lenE st enc hinj mkP mkS icap hmkP hmkS hicap P Sc sk x d res setK hres hlss hset hS hk hk19 hwl hw hR hPa hSa hK hm hd hc hg hta ldv ldv2 lsk lfle ldir lkb hw5 hlen false (hxOK_none u _)
+  eRestE_spec2H t u L FLn FLl FLs FLe KB w k lenE st enc hinj mkP mkS icap hmkP hmkS hicap P Sc sk x d res setK hres hlss hset (VKeyIn.sepK_zero hS) hk hk19 hwl hw hR hPa hSa hK
+    (Or.inl fun i hi => ⟨hS.kbo i k 0 hi hk19 (by decide), hS.kbo i k 1 hi hk19 (by decide)⟩) hm hd hc hg hta ldv ldv2 lsk lfle ldir lkb hw5 hlen false (hxOK_none u _)
 
 end
 
@@ -118,8 +122,12 @@ variable {σ : Type}
 
 theorem eLitTail_spec2H (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemStateFiniteExact 64 σ)
     (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (st : EStore) (l : ConLeche.Literal)
-    (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB (Enc.encLit ⟨l⟩).length 17)
-    (hK : Words t KB (Enc.encLit ⟨l⟩)) (hwl : (Enc.encLit ⟨l⟩).length < 2 ^ 61)
+    (hR : SRep t L FLn FLl FLs FLe st) (hS : SepK L FLn FLl FLs FLe KB 0 17)
+    (hK : Words t KB (Enc.encLit ⟨l⟩))
+    (hKo : (∀ i, i < (Enc.encLit ⟨l⟩).length → ¬ inR (L.geo 17 0) (KB + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR (L.geo 17 1) (KB + BitVec.ofNat 64 (8 * i))) ∨
+      (t.memory ((L.geo 17 (if st.scratchOn then 1 else 0)).C + 8) = .word KB ∧
+        KB.toNat + 8 * (Enc.encLit ⟨l⟩).length ≤ (L.geo 17 (if st.scratchOn then 1 else 0)).KH.toNat + 8 * (L.geo 17 (if st.scratchOn then 1 else 0)).kcap))
+    (hwl : (Enc.encLit ⟨l⟩).length < 2 ^ 61)
     (hb0 : L.base 17 0 = (0 : UInt32).toUInt64.toBitVec * 2147483648 + ETag.lit.toUInt64.toBitVec * 67108864)
     (hb1 : L.base 17 1 = (1 : UInt32).toUInt64.toBitVec * 2147483648 + ETag.lit.toUInt64.toBitVec * 67108864)
     (lkb : t.locals.lookup lKb = some (.val (.word KB)))
@@ -155,7 +163,7 @@ theorem eLitTail_spec2H (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemS
     st.pers.lits st.scr.lits false ⟨l⟩ dd _
     (fun P' S' => { st with pers := { st.pers with lits := P' }, scr := { st.scr with lits := S' } })
     hint (fun _ _ => rfl) (fun v v' P' S' h1 h2 h3 h4 h5 h6 => erep_lits h1 P' S' h2 h3 h4 h5 h6)
-    hS (by decide) (by decide) rfl hwl hR3 hR3.e.p8 hR3.e.s8 hK (fun _ => rfl) rfl rfl rfl rfl
+    hS (by decide) (by decide) rfl hwl hR3 hR3.e.p8 hR3.e.s8 hK hKo (fun _ => rfl) rfl rfl rfl rfl
     (by lk [t3, t2, t1]) (by lk [t3, t2]) (by lk [t3]) (by lk [t3, t2, t1]; exact lfle) (by lk [t3, t2, t1]; exact ldir)
     (by lk [t3, t2, t1]; exact lkb)
     (fun y hy => by
@@ -185,7 +193,8 @@ theorem eLitTail_spec2 (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemSt
     (hw : ∀ y, y ∈ bvarScratch → ∃ w, t.locals.lookup y = some (.val (.word w))) :
     ERes2 t L FLn FLl FLs FLe KB (Enc.encLit ⟨l⟩).length st (st.intern (.lit l))
       (evaluateHOLFiniteState t (eLitTail (rRestE 17 (vv lEn) lFle))) :=
-  eLitTail_spec2H ra t L FLn FLl FLs FLe KB st l hR hS hK hwl hb0 hb1 lkb len lhv ldir lfle hw false (hxOK_none t _)
+  eLitTail_spec2H ra t L FLn FLl FLs FLe KB st l hR (VKeyIn.sepK_zero hS) hK
+    (Or.inl fun i hi => ⟨hS.kbo i 17 0 hi (by decide) (by decide), hS.kbo i 17 1 hi (by decide) (by decide)⟩) hwl hb0 hb1 lkb len lhv ldir lfle hw false (hxOK_none t _)
 
 theorem eInternLitNat_spec2 (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemStateFiniteExact 64 σ)
     (L : Layout) (FLn FLl FLs FLe KB : BitVec 64) (st : EStore) (n : Nat)
