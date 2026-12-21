@@ -1,5 +1,6 @@
 import ConPanqueque.T.Big.Sub
 import ConPanqueque.T.Big.BitMath
+import ConPanqueque.T.Big.TrimDown
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -8,7 +9,8 @@ open ConRon.Arena
 # `land`, `lor`, `xor` on `Nat`s
 
 The borrow loops' shape with the borrow held at `0`: a pass over the shared limbs, one over the rest of the
-longer `x` (a zero limb for `y`), then the trim scan.
+longer `x` (a zero limb for `y`), then the trim from the top limb down (`TrimDown`). `land` stops after the
+shared limbs: its result is below `y`, so it has no limb above `y`'s.
 -/
 
 namespace ConPanqueque.T.Big
@@ -719,16 +721,15 @@ def bitLoop2 (o : BitOp) : ProgHOL 64 :=
     (.seq (.assign .local tQo (.op .add [vv tQo, .const 8]))
     (.assign .local tI (.op .add [vv tI, .const 1])))))))
 
-/-- The trim scan: `L := L + (u ≠ 0) * ((k + 1) - L)`. -/
-def bitTrimE : ExpHOL 64 :=
-  .op .add [vv tL, .panop .mul [.cmp .notEqual (vv tU) (.const 0), .op .sub [.op .add [vv tK, .const 1], vv tL]]]
+/-- After the shared limbs: `land` trims at `y`'s length; `lor`/`xor` copy the rest of `x` first. -/
+def bitTail : BitOp → ProgHOL 64
+  | .and => TrimDown.trimRet tL tK tU tO (vv tLb)
+  | .or => .seq (bitLoop2 .or) (TrimDown.trimRet tL tK tU tO (vv tLa))
+  | .xor => .seq (bitLoop2 .xor) (TrimDown.trimRet tL tK tU tO (vv tLa))
 
-def bitLoop3 : ProgHOL 64 :=
-  .while (.cmp .lower (vv tK) (vv tLa))
-    (.seq (.assign .local tU (.load .one (vv tQo)))
-    (.seq (.assign .local tL bitTrimE)
-    (.seq (.assign .local tQo (.op .add [vv tQo, .const 8]))
-    (.assign .local tK (.op .add [vv tK, .const 1])))))
+theorem bitTail_ne (o : BitOp) (h : o ≠ .and) :
+    bitTail o = .seq (bitLoop2 o) (TrimDown.trimRet tL tK tU tO (vv tLa)) := by
+  cases o <;> first | rfl | exact absurd rfl h
 
 def bitCore (o : BitOp) (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local tLa (.load .one (vv tX)))
@@ -738,12 +739,7 @@ def bitCore (o : BitOp) (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local tQb (.op .add [vv tY, .const 8]))
   (.seq (.assign .local tQo (.op .add [vv tO, .const 8]))
   (.seq (.assign .local tB (.const 0)) (.seq (.assign .local tI (.const 0))
-  (.seq (bitLoop1 o) (.seq (bitLoop2 o)
-  (.seq (.assign .local tK (.const 0)) (.seq (.assign .local tL (.const 0))
-  (.seq (.assign .local tQo (.op .add [vv tO, .const 8]))
-  (.seq bitLoop3
-  (.seq (.store (vv tO) (vv tL))
-  (.return (vv tO))))))))))))))))
+  (.seq (bitLoop1 o) (bitTail o)))))))))
 
 def bitLocals : List MlS := [tLa, tLb, tO, tQa, tQb, tQo, tU, tV, tD1, tD, tB, tI, tK, tL]
 def bitParams : List MlS := [tX, tY]
@@ -933,46 +929,6 @@ theorem bit_loop2 (o : BitOp) {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState}
     simp [e1, e2, e3, e5, f1, f2, f3, f4, hz]
 
 
-def bitG3 (Γ2 : Env) (C : Ctx) (od n k : Nat) : Env :=
-  (tK, BitVec.ofNat 64 k) :: (tQo, cellA C (od + 1 + k)) :: (tL, BitVec.ofNat 64 (limbs (n % B ^ k)).length) :: Γ2
-
-theorem bit_loop3 {α : Type} {C : Ctx} {s : AState} {Γ2 : Env} {D : List MlS} {rest : ProgHOL 64}
-    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (n lx : Nat) (Bf W : List (BitVec 64)) (od : Nat)
-    (hW : ∀ k, k < lx → Bf[od + 1 + k]? = some (BitVec.ofNat 64 (n / B ^ k % B))) (h61 : lx < 2 ^ 61)
-    (hD : tU ∈ D ∧ tL ∈ D ∧ tQo ∈ D ∧ tK ∈ D)
-    (hLa : Γ2.get tLa = some (BitVec.ofNat 64 lx)) (hn : Γ2.get tU = none)
-    (hr : SpecR (Inv (ctxH C Bf) s (bitG3 Γ2 C od n lx) [] D) rest s m R) :
-    SpecR (Inv (ctxH C Bf) s (bitG3 Γ2 C od n 0) [] D) (.seq bitLoop3 rest) s m R := by
-  obtain ⟨du, dl, dq, dk⟩ := hD
-  refine specR_forI (σ := σ) (D := D) (M := []) _ _ rest lx (fun _ => ctxH C Bf) (bitG3 Γ2 C od n)
-    (fun i hi => ⟨if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 i) (BitVec.ofNat 64 lx)
-      then 1 else 0, by simp [sev, bitG3, Env.get, hLa], ?_⟩) (fun i hi => ?_) hr
-  · have e := word_lt_iff i lx (by unfold B; omega) (by unfold B; omega)
-    by_cases h' : i < lx
-    · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h', h']
-    · have : ¬ BitVec.ofNat 64 i < BitVec.ofNat 64 lx := fun x => h' (e.mp x)
-      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this, h']
-  refine step_seq (step_heapLoadI' (C := ctxH C Bf) tU (vv tQo) (od + 1 + i) _ (hW i hi) du
-    (by simp [bitG3]; rfl)) ?_
-  refine step_seq (step_assignI tL bitTrimE (BitVec.ofNat 64 (limbs (n % B ^ (i + 1))).length) dl ?_) ?_
-  · simp only [bitTrimE, sev, sev_vv, Env.get_cons, bitG3]
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-    rw [len_mod_succ, ← trim_word _ i _ (Nat.mod_lt _ Bpos)]
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-  refine step_seq (step_assignI tQo _ (cellA C (od + 1 + i + 1)) dq (by simp [sev, bitG3]; exact cellA_add8 C _)) ?_
-  refine step_mono (step_assignI tK _ (BitVec.ofNat 64 (i + 1)) dk (by simp [sev, bitG3]; exact word_add1_eq i))
-    (fun _ h => h) (fun t ht => inv_envMono ht (fun z v hz => ?_))
-  simp only [bitG3, Env.get_cons] at hz ⊢
-  by_cases e1 : z = tK
-  · subst e1; simp_all
-  by_cases e2 : z = tQo
-  · subst e2; simp_all [Nat.add_assoc]
-  by_cases e3 : z = tL
-  · subst e3; simp_all
-  simp only [e1, e2, e3, ite_false] at hz
-  have f1 : z ≠ tU := by intro e; subst e; rw [hn] at hz; simp at hz
-  simp [e1, e2, e3, f1, hz]
-
 theorem bit_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ bitLocals → (ctxEnv C ++ bitParams.zip vals).get x = none :=
   Knot.params_none C bitLocals bitParams vals (by decide) (by decide)
@@ -1028,6 +984,26 @@ theorem bit_spec (o : BitOp) (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) 
     simp [e1, e2, e3, e4, e5, e6, e7, e8, Env.get] at hz
   refine bit_loop1 o hok x y B0 H'.length oa ob hxy hba' hbb' (by omega) (by omega) (by rw [hB0]; omega) (by omega)
     (by decide) (by simp [Γ0]) (by simp [Γ0, Env.get]) ?_
+  have hxB : x < B ^ (limbs x).length := (limbs_length_lt_iff x _).mp (Nat.le_refl _)
+  have hyB' : y < B ^ (limbs y).length := (limbs_length_lt_iff y _).mp (Nat.le_refl _)
+  have hpre0 : C.H <+: B0 := hpre.trans (List.prefix_append _ _)
+  by_cases hoa : o = .and
+  · -- `land`: the shared limbs are all
+    subst hoa
+    let Bf := fillI B0 (bitW .and x y (limbs x).length) (H'.length + 1) (limbs y).length
+    have hlf := fillI_length B0 (bitW .and x y (limbs x).length) (H'.length + 1) (limbs y).length
+    have hWf : ∀ k, k < (limbs y).length →
+        Bf[H'.length + 1 + k]? = some (BitVec.ofNat 64 ((BitOp.and.f x y) / B ^ k % B)) := by
+      intro k hk
+      rw [fillI_get?, ite_eq_left ⟨by omega, by omega, by rw [hB0]; omega⟩]
+      have hg := bitW_get .and x y (limbs x).length k (by omega)
+      simp only [show H'.length + 1 + k - (H'.length + 1) = k by omega, List.getD_eq_getElem?_getD, hg,
+        Option.getD_some]
+    exact TrimDown.trim_ret hok tL tK tU tO (vv tLb) Bf (BitOp.and.f x y) (limbs y).length H'.length
+      (CV.prefix_fillI _ _ _ C.H (by omega) hpre0 _) hpl (by rw [hlf, hB0]; omega) hWf
+      (Nat.lt_of_le_of_lt Nat.and_le_right hyB') (by omega) (by decide) (by decide) (by decide) (by decide)
+      (by decide) (by decide) (by decide) (by decide) (by decide) (by simp [bitG1, Γ0]) (by simp [bitG1, Γ0, sev])
+  rw [bitTail_ne o hoa]
   refine specR_envWeak (Γb := bitG2 Γ0 C H'.length oa x y (limbs y).length 0) (fun z v hz => ?_) ?_
   · simp only [bitG1, bitG2, Env.get_cons, Nat.add_zero] at hz ⊢
     by_cases e1 : z = tI
@@ -1042,55 +1018,20 @@ theorem bit_spec (o : BitOp) (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) 
     simp [e1, e2, e3, e4, e5] at hz ⊢; exact hz
   refine bit_loop2 o hok x y B0 H'.length oa hxy hba' (by omega) (by rw [hB0]; omega) (by omega) (by decide)
     (by simp [Γ0]) (by simp [Γ0, Env.get]) ?_
-  have hly : (limbs y).length + ((limbs x).length - (limbs y).length) = (limbs x).length := by omega
-  -- the trim scan
-  refine specR_assignI tK (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-  refine specR_assignI tL (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-  refine specR_assignI tQo _ (cellA C (H'.length + 1)) (by decide) (by simp [sev, bitG2, Γ0]; exact cellA_add8 C _) ?_
   let Bf := fillI B0 (bitW o x y (limbs x).length) (H'.length + 1) (limbs x).length
-  have hlf := fillI_length B0 (bitW o x y (limbs x).length) (H'.length + 1)
+  have hlf := fillI_length B0 (bitW o x y (limbs x).length) (H'.length + 1) (limbs x).length
   have hWf : ∀ k, k < (limbs x).length → Bf[H'.length + 1 + k]? = some (BitVec.ofNat 64 ((o.f x y) / B ^ k % B)) := by
     intro k hk
     rw [fillI_get?, ite_eq_left ⟨by omega, by omega, by rw [hB0]; omega⟩]
     simp [show H'.length + 1 + k - (H'.length + 1) = k by omega, List.getD_eq_getElem?_getD, bitW_get o x y _ k hk]
-  refine specR_envWeak (Γb := bitG3 Γ0 C H'.length (o.f x y) 0) (fun z v hz => ?_) ?_
-  · simp only [bitG3, bitG2, Γ0, Env.get_cons, Nat.pow_zero, Nat.mod_one, Nat.add_zero] at hz ⊢
-    by_cases e1 : z = tK
-    · subst e1; simpa using hz
-    by_cases e2 : z = tQo
-    · subst e2; simpa using hz
-    by_cases e3 : z = tL
-    · subst e3; simp at hz ⊢; rw [← hz, limbs_zero]; rfl
-    simp only [e1, e2, e3, ite_false] at hz ⊢
-    by_cases f1 : z = tLa
-    · subst f1; simpa using hz
-    by_cases f2 : z = tLb
-    · subst f2; simpa using hz
-    by_cases f3 : z = tO
-    · subst f3; simpa using hz
-    simp [f1, f2, f3, Env.get] at hz
-  refine bit_loop3 (o.f x y) (limbs x).length Bf (bitW o x y (limbs x).length) H'.length hWf (by omega) (by decide)
-    (by simp [Γ0]) (by simp [Γ0, Env.get]) ?_
-  have hxB : x < B ^ (limbs x).length := (limbs_length_lt_iff x _).mp (Nat.le_refl _)
-  have hyB : y < B ^ (limbs x).length :=
-    Nat.lt_of_lt_of_le ((limbs_length_lt_iff y _).mp (Nat.le_refl _)) (Nat.pow_le_pow_right Bpos hxy)
+  have hyB : y < B ^ (limbs x).length := Nat.lt_of_lt_of_le hyB' (Nat.pow_le_pow_right Bpos hxy)
   have hpw : B ^ (limbs x).length = 2 ^ (64 * (limbs x).length) := by rw [Nat.pow_mul]
   have hfB : o.f x y < B ^ (limbs x).length := by
     rw [hpw] at hxB hyB ⊢; exact o.lt x y _ hxB hyB
-  have hmod : (o.f x y) % B ^ (limbs x).length = o.f x y := Nat.mod_eq_of_lt hfB
-  have hj2 : H'.length < (ctxH C Bf).H.length := by show _ < Bf.length; rw [hlf, hB0]; omega
-  refine specR_heapStoreI (ctxOK_H hok _) (vv tO) (vv tL) _ hj2 (BitVec.ofNat 64 (limbs (o.f x y)).length)
-    (by simp [bitG3, Γ0]; rfl) (by simp [bitG3, hmod]) ?_
-  refine specR_returnI _ (cellA C H'.length) (by simp [bitG3, Γ0]) (fun t ht => ?_)
-  refine ⟨_, H'.length, ?_, rfl, ?_, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
-  · exact prefix_set_ge (CV.prefix_fillI _ _ _ C.H (by omega) (hpre.trans (List.prefix_append _ _)) _) _ hpl _
-  · have hlen := (limbs_length_lt_iff (o.f x y) (limbs x).length).mpr hfB
-    constructor
-    · rw [List.getElem?_set_self (by show H'.length < Bf.length; rw [hlf, hB0]; omega)]
-    · intro i hi
-      rw [List.getElem?_set_ne (by omega)]
-      show Bf[H'.length + 1 + i]? = _
-      rw [hWf i (by omega), limbs_getElem (o.f x y) i hi]
+  exact TrimDown.trim_ret hok tL tK tU tO (vv tLa) Bf (o.f x y) (limbs x).length H'.length
+    (CV.prefix_fillI _ _ _ C.H (by omega) hpre0 _) hpl (by rw [hlf, hB0]; omega) hWf hfB (by omega)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by simp [bitG2, Γ0]) (by simp [bitG2, Γ0, sev])
 
 end
 

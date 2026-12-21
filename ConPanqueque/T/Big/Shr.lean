@@ -1090,16 +1090,6 @@ def shrLoop : ProgHOL 64 :=
     (.seq (.assign .local rQo (.op .add [vv rQo, .const 8]))
     (.assign .local rI (.op .add [vv rI, .const 1]))))))))
 
-def shrTrimE : ExpHOL 64 :=
-  .op .add [vv rL, .panop .mul [.cmp .notEqual (vv rU) (.const 0), .op .sub [.op .add [vv rK, .const 1], vv rL]]]
-
-def shrTrim : ProgHOL 64 :=
-  .while (.cmp .lower (vv rK) (vv rCnt))
-    (.seq (.assign .local rU (.load .one (vv rQo)))
-    (.seq (.assign .local rL shrTrimE)
-    (.seq (.assign .local rQo (.op .add [vv rQo, .const 8]))
-    (.assign .local rK (.op .add [vv rK, .const 1])))))
-
 def shrMain (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local rCnt (.op .sub [vv rLa, vv rQ]))
   (allocP C rO (.panop .mul [.op .add [vv rCnt, .const 2], .const 8])
@@ -1110,11 +1100,7 @@ def shrMain (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local rU (.load .one (vv rQa)))
   (.seq (.assign .local rD (.shift .lsr (vv rU) (vv rR)))
   (.seq (.store (vv rQo) (vv rD))
-  (.seq (.assign .local rK (.const 0)) (.seq (.assign .local rL (.const 0))
-  (.seq (.assign .local rQo (.op .add [vv rO, .const 8]))
-  (.seq shrTrim
-  (.seq (.store (vv rO) (vv rL))
-  (.return (vv rO))))))))))))))))
+  (TrimDown.trimRet rL rK rV rO (vv rCnt)))))))))))
 
 def shrCore (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local rLa (.load .one (vv rX)))
@@ -1221,48 +1207,6 @@ theorem shr_loop {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ0 : Env} 
   simp only [e1, e2, e3, ite_false] at hz
   have f : ∀ w, Γ0.get w = none → z ≠ w := fun w hw e => by subst e; rw [hw] at hz; simp at hz
   simp [e1, e2, e3, f _ hnU, f _ hnV, f _ hnD, hz]
-
-def shrG3 (Γ2 : Env) (C : Ctx) (od n k : Nat) : Env :=
-  (rK, BitVec.ofNat 64 k) :: (rQo, cellA C (od + 1 + k)) :: (rL, BitVec.ofNat 64 (limbs (n % B ^ k)).length) :: Γ2
-
-theorem shr_trim {α : Type} {C : Ctx} {s : AState} {Γ2 : Env} {D : List MlS} {rest : ProgHOL 64}
-    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (n lx : Nat) (Bf W : List (BitVec 64)) (od : Nat)
-    (hW : ∀ k, k < lx → Bf[od + 1 + k]? = some (BitVec.ofNat 64 (n / B ^ k % B))) (h61 : lx < 2 ^ 61)
-    (hD : rU ∈ D ∧ rL ∈ D ∧ rQo ∈ D ∧ rK ∈ D)
-    (hLa : Γ2.get rCnt = some (BitVec.ofNat 64 lx)) (hn : Γ2.get rU = none)
-    (hr : SpecR (Inv (ctxH C Bf) s (shrG3 Γ2 C od n lx) [] D) rest s m R) :
-    SpecR (Inv (ctxH C Bf) s (shrG3 Γ2 C od n 0) [] D) (.seq shrTrim rest) s m R := by
-  obtain ⟨du, dl, dq, dk⟩ := hD
-  refine specR_forI (σ := σ) (D := D) (M := []) _ _ rest lx (fun _ => ctxH C Bf) (shrG3 Γ2 C od n)
-    (fun i hi => ⟨if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .lower (BitVec.ofNat 64 i) (BitVec.ofNat 64 lx)
-      then 1 else 0, by simp [sev, shrG3, Env.get, hLa], ?_⟩) (fun i hi => ?_) hr
-  · have e := word_lt_iff i lx (by unfold B; omega) (by unfold B; omega)
-    by_cases h' : i < lx
-    · simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e.mpr h', h']
-    · have : ¬ BitVec.ofNat 64 i < BitVec.ofNat 64 lx := fun x => h' (e.mp x)
-      simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this, h']
-  refine step_seq (step_heapLoadI' (C := ctxH C Bf) rU (vv rQo) (od + 1 + i) _ (hW i hi) du
-    (by simp [shrG3]; rfl)) ?_
-  refine step_seq (step_assignI rL shrTrimE (BitVec.ofNat 64 (limbs (n % B ^ (i + 1))).length) dl ?_) ?_
-  · simp only [shrTrimE, sev, sev_vv, Env.get_cons, shrG3]
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-    rw [len_mod_succ, ← trim_word _ i _ (Nat.mod_lt _ Bpos)]
-    simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
-  refine step_seq (step_assignI rQo _ (cellA C (od + 1 + i + 1)) dq (by simp [sev, shrG3]; exact cellA_add8 C _)) ?_
-  refine step_mono (step_assignI rK _ (BitVec.ofNat 64 (i + 1)) dk (by simp [sev, shrG3]; exact word_add1_eq i))
-    (fun _ h => h) (fun t ht => inv_envMono ht (fun z v hz => ?_))
-  simp only [shrG3, Env.get_cons] at hz ⊢
-  by_cases e1 : z = rK
-  · subst e1; simp_all
-  by_cases e2 : z = rQo
-  · subst e2; simp_all [Nat.add_assoc]
-  by_cases e3 : z = rL
-  · subst e3; simp_all
-  simp only [e1, e2, e3, ite_false] at hz
-  have f1 : z ≠ rU := by intro e; subst e; rw [hn] at hz; simp at hz
-  simp [e1, e2, e3, f1, hz]
-
-
 
 theorem zeroBlk_spec {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List MlS} (hz : rZ ∈ D) :
     SpecR (σ := σ) (Inv C s Γ [] D) (zeroBlk C) s (pure 0 : AM Nat) (PostH C s) := by
@@ -1448,9 +1392,6 @@ theorem shr_spec (C : Ctx) (hok : CtxOK C) (s : AState) (a b : Nat) (oa ob : Nat
     change SpecR (Inv (ctxH C ((fillI B0 (shrW a q r n) (H'.length + 1) (n - 1)).set (H'.length + 1 + (n - 1)) _)) s _
       [] _) _ _ _ _
     rw [fillI_succ_eq _ _ _ _ _ (shrW_get a q r n (n - 1) (by omega)), show n - 1 + 1 = n by omega]
-    refine specR_assignI rK (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-    refine specR_assignI rL (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-    refine specR_assignI rQo _ (cellA C (H'.length + 1)) (by decide) (by simp [sev, shrG, Γ0]; exact cellA_add8 C _) ?_
     have hab : a >>> b = a / 2 ^ (64 * q + r) := by rw [Nat.shiftRight_eq_div_pow, hbdm]
     let Bf := fillI B0 (shrW a q r n) (H'.length + 1) n
     have hlf : Bf.length = B0.length := hl n
@@ -1459,28 +1400,6 @@ theorem shr_spec (C : Ctx) (hok : CtxOK C) (s : AState) (a b : Nat) (oa ob : Nat
       rw [fillI_get?, ite_eq_left ⟨by omega, by omega, by rw [hB0]; omega⟩]
       simp [show H'.length + 1 + k - (H'.length + 1) = k by omega, List.getD_eq_getElem?_getD, shrW_get a q r n k hk,
         hab, dg]
-    refine specR_envWeak (Γb := shrG3 Γ0 C H'.length (a >>> b) 0) (fun z v hz => ?_) ?_
-    · simp only [shrG3, shrG, Γ0, Env.get_cons, Nat.pow_zero, Nat.mod_one, Nat.add_zero] at hz ⊢
-      by_cases e1 : z = rK
-      · subst e1; simpa using hz
-      by_cases e2 : z = rQo
-      · subst e2; simpa using hz
-      by_cases e3 : z = rL
-      · subst e3; simp at hz ⊢; rw [← hz, limbs_zero]; rfl
-      simp only [e1, e2, e3, ite_false] at hz ⊢
-      by_cases f1 : z = rNm1
-      · subst f1; simpa using hz
-      by_cases f2 : z = rR
-      · subst f2; simpa using hz
-      by_cases f3 : z = rR2
-      · subst f3; simpa using hz
-      by_cases f4 : z = rCnt
-      · subst f4; simpa using hz
-      by_cases f5 : z = rO
-      · subst f5; simpa using hz
-      simp [f1, f2, f3, f4, f5, Env.get] at hz
-    refine shr_trim (a >>> b) n Bf (shrW a q r n) H'.length hWf (by omega) (by decide)
-      (by simp [Γ0]) (by simp [Γ0, Env.get]) ?_
     have hres : a >>> b < B ^ n := by
       rw [hab]
       apply Nat.div_lt_of_lt_mul
@@ -1490,20 +1409,11 @@ theorem shr_spec (C : Ctx) (hok : CtxOK C) (s : AState) (a b : Nat) (oa ob : Nat
           rw [hB, ← Nat.pow_mul, ← Nat.pow_mul, ← Nat.pow_add, show 64 * q + r + 64 * n = 64 * (limbs a).length + r by omega,
             Nat.pow_add, Nat.mul_div_cancel _ (Nat.pow_pos (by decide))]
         _ ≤ 2 ^ (64 * q + r) * B ^ n := Nat.div_le_self _ _
-    have hmod : (a >>> b) % B ^ n = a >>> b := Nat.mod_eq_of_lt hres
-    have hj2 : H'.length < (ctxH C Bf).H.length := by show _ < Bf.length; rw [hlf, hB0]; omega
-    refine specR_heapStoreI (ctxOK_H hok _) (vv rO) (vv rL) _ hj2 (BitVec.ofNat 64 (limbs (a >>> b)).length)
-      (by simp [shrG3, Γ0]; rfl) (by simp [shrG3, hmod]) ?_
-    refine specR_returnI _ (cellA C H'.length) (by simp [shrG3, Γ0]) (fun t ht => ?_)
-    refine ⟨_, H'.length, ?_, rfl, ?_, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
-    · exact prefix_set_ge (CV.prefix_fillI _ _ _ C.H (by omega) (hpre.trans (List.prefix_append _ _)) _) _ hpl _
-    · have hlen := (limbs_length_lt_iff (a >>> b) n).mpr hres
-      constructor
-      · rw [List.getElem?_set_self (by show H'.length < Bf.length; rw [hlf, hB0]; omega)]
-      · intro i hi
-        rw [List.getElem?_set_ne (by omega)]
-        show Bf[H'.length + 1 + i]? = _
-        rw [hWf i (by omega), limbs_getElem (a >>> b) i hi]
+    exact TrimDown.trim_ret hok rL rK rV rO (vv rCnt) Bf (a >>> b) n H'.length
+      (CV.prefix_fillI _ _ _ C.H (by omega) (hpre.trans (List.prefix_append _ _)) _) hpl (by rw [hlf, hB0]; omega)
+      hWf hres (by omega)
+      (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+      (by simp [shrG, Γ0]) (by simp [shrG, Γ0, sev])
   · refine specR_ifI _ 0 (by simp [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, (not_congr hqa).mpr hq])
       (fun h => absurd rfl h) (fun _ => ?_)
     rw [shr_zero_res a b _ haB (by omega)]

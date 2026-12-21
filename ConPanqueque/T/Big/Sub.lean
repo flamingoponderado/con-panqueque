@@ -1,5 +1,6 @@
 import ConPanqueque.T.Big.Add
 import ConPanqueque.T.Big.SubMath
+import ConPanqueque.T.Big.TrimDown
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -736,11 +737,7 @@ def subCore (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local sQo (.op .add [vv sO, .const 8]))
   (.seq (.assign .local sB (.const 0)) (.seq (.assign .local sI (.const 0))
   (.seq subLoop1 (.seq subLoop2
-  (.seq (.assign .local sK (.const 0)) (.seq (.assign .local sL (.const 0))
-  (.seq (.assign .local sQo (.op .add [vv sO, .const 8]))
-  (.seq subLoop3
-  (.seq (.store (vv sO) (vv sL))
-  (.return (vv sO))))))))))))))))
+  (TrimDown.trimRet sL sK sU sO (vv sLa)))))))))))
 
 def subLocals : List MlS := [sLa, sLb, sO, sQa, sQb, sQo, sU, sV, sD1, sD, sB, sI, sK, sL]
 def subParams : List MlS := [sX, sY]
@@ -1060,49 +1057,18 @@ theorem sub_spec (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) (oa ob : Nat
   refine sub_loop2 hok x y B0 H'.length oa hxyv hxy hba' (by omega) (by rw [hB0]; omega) (by omega) (by decide)
     (by simp [Γ0]) (by simp [Γ0, Env.get]) ?_
   have hly : (limbs y).length + ((limbs x).length - (limbs y).length) = (limbs x).length := by omega
-  -- the trim scan
-  refine specR_assignI sK (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-  refine specR_assignI sL (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-  refine specR_assignI sQo _ (cellA C (H'.length + 1)) (by decide) (by simp [sev, subG2, Γ0]; exact cellA_add8 C _) ?_
   let Bf := fillI B0 (subW x y (limbs x).length) (H'.length + 1) (limbs x).length
   have hlf := fillI_length B0 (subW x y (limbs x).length) (H'.length + 1)
   have hWf : ∀ k, k < (limbs x).length → Bf[H'.length + 1 + k]? = some (BitVec.ofNat 64 ((x - y) / B ^ k % B)) := by
     intro k hk
     rw [fillI_get?, ite_eq_left ⟨by omega, by omega, by rw [hB0]; omega⟩]
     simp [show H'.length + 1 + k - (H'.length + 1) = k by omega, List.getD_eq_getElem?_getD, subW_get x y _ k hk]
-  refine specR_envWeak (Γb := subG3 Γ0 C H'.length (x - y) 0) (fun z v hz => ?_) ?_
-  · simp only [subG3, subG2, Γ0, Env.get_cons, Nat.pow_zero, Nat.mod_one, Nat.add_zero] at hz ⊢
-    by_cases e1 : z = sK
-    · subst e1; simpa using hz
-    by_cases e2 : z = sQo
-    · subst e2; simpa using hz
-    by_cases e3 : z = sL
-    · subst e3; simp at hz ⊢; rw [← hz, limbs_zero]; rfl
-    simp only [e1, e2, e3, ite_false] at hz ⊢
-    by_cases f1 : z = sLa
-    · subst f1; simpa using hz
-    by_cases f2 : z = sLb
-    · subst f2; simpa using hz
-    by_cases f3 : z = sO
-    · subst f3; simpa using hz
-    simp [f1, f2, f3, Env.get] at hz
-  refine sub_loop3 (x - y) (limbs x).length Bf (subW x y (limbs x).length) H'.length hWf (by omega) (by decide)
-    (by simp [Γ0]) (by simp [Γ0, Env.get]) ?_
   have hxB : x < B ^ (limbs x).length := (limbs_length_lt_iff x _).mp (Nat.le_refl _)
-  have hmod : (x - y) % B ^ (limbs x).length = x - y := Nat.mod_eq_of_lt (by omega)
-  have hj2 : H'.length < (ctxH C Bf).H.length := by show _ < Bf.length; rw [hlf, hB0]; omega
-  refine specR_heapStoreI (ctxOK_H hok _) (vv sO) (vv sL) _ hj2 (BitVec.ofNat 64 (limbs (x - y)).length)
-    (by simp [subG3, Γ0]; rfl) (by simp [subG3, hmod]) ?_
-  refine specR_returnI _ (cellA C H'.length) (by simp [subG3, Γ0]) (fun t ht => ?_)
-  refine ⟨_, H'.length, ?_, rfl, ?_, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
-  · exact prefix_set_ge (CV.prefix_fillI _ _ _ C.H (by omega) (hpre.trans (List.prefix_append _ _)) _) _ hpl _
-  · have hlen := (limbs_length_lt_iff (x - y) (limbs x).length).mpr (by omega)
-    constructor
-    · rw [List.getElem?_set_self (by show H'.length < Bf.length; rw [hlf, hB0]; omega)]
-    · intro i hi
-      rw [List.getElem?_set_ne (by omega)]
-      show Bf[H'.length + 1 + i]? = _
-      rw [hWf i (by omega), limbs_getElem (x - y) i hi]
+  exact TrimDown.trim_ret hok sL sK sU sO (vv sLa) Bf (x - y) (limbs x).length H'.length
+    (CV.prefix_fillI _ _ _ C.H (by omega) (hpre.trans (List.prefix_append _ _)) _) hpl
+    (by rw [hlf, hB0]; omega) hWf (by omega) (by omega)
+    (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    (by simp [subG2, Γ0]) (by simp [subG2, Γ0, sev])
 
 end
 
