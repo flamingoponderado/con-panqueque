@@ -136,9 +136,18 @@ theorem internVGA_spec {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [
     have hK1 : Words s1 K (enc x) := fun k hk => by
       obtain ⟨a1, a2⟩ := hK k hk
       exact ⟨by rw [d1]; exact a1, by rw [hfr1 _ (hKout k hk)]; exact a2⟩
-    have hKA1 : KA s1 g := ka_mem hKA lay hfr2
+    have hKA1 : KA s1 g := by
+      obtain ⟨n, hn, h1, h2, h3⟩ := hKA
+      have hle : rows.length ≤ g.cap := hT.le
+      have hnr : n = rows.length := by
+        have := hT.cnt.2; rw [h1] at this
+        simp only [HolWordLab.word.injEq] at this
+        have := congrArg BitVec.toNat this; simp at this; omega
+      refine ⟨n, hn, by rw [hfr2 _ (Or.inl rfl)]; exact h1, by rw [hfr2 _ (Or.inr (Or.inl rfl))]; exact h2,
+        fun i hi => ?_⟩
+      rw [hfr2 _ (Or.inr (Or.inr (Or.inl (by rw [tn _ _ (by omega)]; omega))))]; exact h3 i hi
     have hKD1 : KD s1 g (tb.der.toList.map dR) :=
-      kd_mem hKD (fun c h1 _ => hfr2 c (Or.inr (Or.inr (by have : g.R.toNat + 16 * g.cap ≤ g.D.toNat := hT.layR; omega)))) hT.layD hT.layK hdl
+      kd_mem hKD (fun c h1 _ => hfr2 c (Or.inr (Or.inr (Or.inr h1)))) hT.layD hT.layK hdl
     obtain ⟨L, eL⟩ := dec_word' s1 lKa kaE g.KH _ (eval_kaE s1 g hKA1 (by omega) hT1.cnt.1 hT1.top.1 (by rw [l1 _ (by decide)]; exact lc))
     rw [eL]; apply vresGA_locals
     let s2 := setVarHOLFinite lKa (.val (.word g.KH)) s1
