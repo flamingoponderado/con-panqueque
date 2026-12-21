@@ -16,6 +16,8 @@ names mark their role:
 The operations come in `NatOpPinSet`'s field order: div, mod, gcd, land, lor, xor, shiftLeft,
 shiftRight.  Run from the repository root:
     python3 scripts/gen_pins_text.py
+
+It also writes pins/pins.ndjson.1 .. .5: the same pin sets cut down to the operations an input defines (LEVELS).
 """
 import json
 
@@ -28,13 +30,15 @@ DUMPS = [
 OPS = ['Nat.div', 'Nat.mod', 'Nat.gcd', 'Nat.land', 'Nat.lor', 'Nat.xor', 'Nat.shiftLeft', 'Nat.shiftRight']
 OUT = 'pins/pins.ndjson'
 
-lines = []
-names = {(): 0}      # key -> index; 0 is the anonymous name
-levels = {('z',): 0}  # 0 is Level.zero (sort 0 below needs it)
-exprs = {}
-lines.append(json.dumps({"meta": {"exporter": {"name": "con-panqueque-pins", "version": "1.0.0"},
-                                  "format": {"version": "3.1.0"}}}, separators=(',', ':')))
-# level 0 is zero: emitted implicitly by the format (index 0 is Level.zero)
+lines, names, levels, exprs = [], {}, {}, {}
+
+
+def reset():
+    lines.clear(); names.clear(); levels.clear(); exprs.clear()
+    names[()] = 0          # key -> index; 0 is the anonymous name
+    levels[('z',)] = 0     # 0 is Level.zero, implicit in the format (sort 0 below needs it)
+    lines.append(json.dumps({"meta": {"exporter": {"name": "con-panqueque-pins", "version": "1.0.0"},
+                                      "format": {"version": "3.1.0"}}}, separators=(',', ':')))
 
 
 def name_str(pre, s):
@@ -63,11 +67,12 @@ def lvl(k, obj):
     return levels[k]
 
 
-IE_FIRST = ('sort', 'natVal', 'strVal')
+IE_FIRST = ('lam', 'proj', 'sort', 'natVal', 'strVal')
 
 
 def ex(k, obj):
-    """An expression line, keys in the order lean4export writes them (`ie` first for sorts and literals)."""
+    """An expression line, keys in the order lean4export writes them (alphabetical: `ie` before `lam`, `proj`,
+    `sort` and the literals), which the program's fast line paths match."""
     if k not in exprs:
         exprs[k] = len(exprs)
         if next(iter(obj)) in IE_FIRST:
@@ -147,28 +152,45 @@ def blob(b):
     return g
 
 
-records = []  # (role, type expression index)
-for path in DUMPS:
-    d = json.load(open(path))
-    assert d['format'] == 'con-leche-natop-pins/4', d['format']
-    ops = {o['op']: o for o in d['ops']}
-    assert sorted(ops) == sorted(OPS), list(ops)
-    tc = ex(('lst', d['toolchain']), {"strVal": d['toolchain']})
-    records.append(('tc', tc, None))
-    for op in OPS:
-        o = ops[op]
-        records.append(('pin', blob(o['pin']), None))
-        for p in o['proofs']:
-            records.append(('proof', blob(p), None))
-        for tp in o['typePins']:
-            ty = blob(tp['type'])
-            records.append(('tpin', ty, name_of_string(tp['name'])))
+# The nested partial files, smallest first: file k covers LEVELS[0..k].  An operation a file leaves out keeps
+# its place in the pin set, with a closed string literal as its pin and no proofs: the checker consults an
+# operation's pins only when it checks that operation's definition, and the runtime (input_pin_level,
+# pancake/ffi_checker.c) picks a file covering every operation the input names.
+LEVELS = [['Nat.shiftLeft', 'Nat.shiftRight'], ['Nat.div'], ['Nat.mod'], ['Nat.gcd'], ['Nat.land']]
 
-role = {r: name_str(0, r) for r in ['tc', 'pin', 'proof', 'tpin']}
-for r, t, lp in records:
-    lines.append(json.dumps({"opaque": {"all": [role[r]], "isUnsafe": False,
-                                        "levelParams": [] if lp is None else [lp], "name": role[r], "type": t,
-                                        "value": t}}, separators=(',', ':')))
 
-open(OUT, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
-print(len(lines), 'lines,', len(records), 'records,', sum(len(l.encode()) + 1 for l in lines), 'bytes')
+def generate(keep, out):
+    reset()
+    records = []  # (role, type expression index, level parameter)
+    for path in DUMPS:
+        d = json.load(open(path))
+        assert d['format'] == 'con-leche-natop-pins/4', d['format']
+        ops = {o['op']: o for o in d['ops']}
+        assert sorted(ops) == sorted(OPS), list(ops)
+        tc = ex(('lst', d['toolchain']), {"strVal": d['toolchain']})
+        records.append(('tc', tc, None))
+        for op in OPS:
+            if op not in keep:
+                records.append(('pin', tc, None))
+                continue
+            o = ops[op]
+            records.append(('pin', blob(o['pin']), None))
+            for p in o['proofs']:
+                records.append(('proof', blob(p), None))
+            for tp in o['typePins']:
+                ty = blob(tp['type'])
+                records.append(('tpin', ty, name_of_string(tp['name'])))
+
+    role = {r: name_str(0, r) for r in ['tc', 'pin', 'proof', 'tpin']}
+    for r, t, lp in records:
+        lines.append(json.dumps({"opaque": {"all": [role[r]], "isUnsafe": False,
+                                            "levelParams": [] if lp is None else [lp], "name": role[r], "type": t,
+                                            "value": t}}, separators=(',', ':')))
+
+    open(out, 'w', encoding='utf-8').write('\n'.join(lines) + '\n')
+    print(out, len(lines), 'lines,', len(records), 'records,', sum(len(l.encode()) + 1 for l in lines), 'bytes')
+
+
+generate(OPS, OUT)
+for k in range(len(LEVELS)):
+    generate(sum(LEVELS[:k + 1], []), OUT + '.%d' % (k + 1))

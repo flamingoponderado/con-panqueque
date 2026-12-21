@@ -50,26 +50,77 @@ void ffiread(unsigned char *c, long clen, unsigned char *a, long alen) {
   memcpy(a, &n, 8);
 }
 
-/* Whether the input may need the pin file.  con-leche consults the pins only when it checks a
-   definition named in `natDivModNames` (Nat.div, Nat.mod, Nat.gcd, Nat.land, Nat.lor, Nat.xor,
-   Nat.shiftLeft, Nat.shiftRight; ConLeche/Kernel/CheckDecl.lean), so an input none of whose name
-   strings is one of those last components checks the same with no pins.  The test is conservative: a
-   `\u` escape anywhere (which could spell a component) or an input that is not a regular file (no
-   mmap) counts as needing them.  It is not part of the proofs: they hold for whatever bytes the pin
-   read returns, and an empty pin file parses and decodes to no pin sets. */
-static int input_needs_pins(void) {
+/* Which pin file the input needs: 0 none, k = 1..PIN_LEVELS the partial file `<pins>.k`, PIN_FULL the whole
+   one.  con-leche consults the pins only when it checks a definition named in `natDivModNames` (Nat.div,
+   Nat.mod, Nat.gcd, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight; ConLeche/Kernel/CheckDecl.lean),
+   and then only that operation's own, so the file has to cover the operations whose names the input has.
+   Partial file k covers the operations of level <= k below (scripts/gen_pins_text.py, LEVELS).
+   The scan reads the name lines as lean4export writes them, `{"in":N,"str":{"pre":P,"str":"S"}}`; anything it
+   does not recognise counts as needing the whole file: an input that is not a regular file or is large, one
+   not marked as lean4export's or whose first name line looks different, two names `Nat`, and a `\u00xx` escape
+   in a name (the only `\u` escapes that can spell one of these ASCII names).
+   This is not part of the proofs: they hold for whatever bytes the pin read returns, and an empty pin file
+   parses and decodes to no pin sets.  A wrong choice here could only make the checker refuse. */
+#define PIN_LEVELS 5
+#define PIN_FULL (PIN_LEVELS + 1)
+#define PIN_SCAN_MAX (32UL << 20)
+static int pin_level_of(const char *s, size_t n) {
+  static const struct { const char *s; int level; } ops[] = {
+    { "shiftLeft", 1 }, { "shiftRight", 1 }, { "div", 2 }, { "mod", 3 }, { "gcd", 4 }, { "land", 5 },
+    { "lor", PIN_FULL }, { "xor", PIN_FULL } };
+  for (unsigned i = 0; i < sizeof ops / sizeof ops[0]; i++)
+    if (n == strlen(ops[i].s) && memcmp(s, ops[i].s, n) == 0) return ops[i].level;
+  return 0;
+}
+static int scan_pin_level(const char *m, size_t len) {
+  static const char mark[] = ",\"str\":{\"pre\":", mid[] = ",\"str\":\"";
+  const char *end = m + len, *nl = memchr(m, '\n', len);
+  if (!nl || !memmem(m, nl - m, "\"name\":\"lean4export\"", 20)) return PIN_FULL;
+  if (end - nl < 7 || memcmp(nl + 1, "{\"in\":", 6) != 0) return PIN_FULL;
+  unsigned long nat = 0; /* the index of the name `Nat` */
+  int level = 0;
+  for (const char *p = m; (p = memmem(p, end - p, mark, sizeof mark - 1)) != NULL; ) {
+    /* the name's index, the digits before the mark */
+    const char *q = p;
+    unsigned long id = 0, pre = 0, w = 1;
+    while (q > m && q[-1] >= '0' && q[-1] <= '9') { q--; id += w * (unsigned long)(*q - '0'); w *= 10; }
+    if (q == p || q - m < 6 || memcmp(q - 6, "{\"in\":", 6) != 0) return PIN_FULL;
+    p += sizeof mark - 1;
+    const char *d = p;
+    while (p < end && *p >= '0' && *p <= '9') pre = pre * 10 + (unsigned long)(*p++ - '0');
+    if (p == d || (size_t)(end - p) < sizeof mid || memcmp(p, mid, sizeof mid - 1) != 0) return PIN_FULL;
+    p += sizeof mid - 1;
+    const char *s = p;
+    while (p < end && *p != '"') {
+      if (*p == '\\') {
+        if (end - p < 6) return PIN_FULL;
+        if (p[1] == 'u' && p[2] == '0' && p[3] == '0') return PIN_FULL;
+        p++;
+      }
+      p++;
+    }
+    if (p >= end) return PIN_FULL;
+    size_t n = (size_t)(p - s);
+    if (pre == 0) {
+      if (n == 3 && memcmp(s, "Nat", 3) == 0) { if (nat) return PIN_FULL; nat = id; }
+    } else if (pre == nat) {
+      int l = pin_level_of(s, n);
+      if (l > level) level = l;
+      if (level == PIN_FULL) return PIN_FULL;
+    }
+  }
+  return level;
+}
+static int input_pin_level(void) {
   struct stat st;
-  if (fstat(0, &st) != 0 || !S_ISREG(st.st_mode)) return 1;
+  if (fstat(0, &st) != 0 || !S_ISREG(st.st_mode)) return PIN_FULL;
   if (st.st_size == 0) return 0;
+  if ((unsigned long)st.st_size > PIN_SCAN_MAX) return PIN_FULL;
   const char *m = mmap(NULL, (size_t)st.st_size, PROT_READ, MAP_PRIVATE, 0, 0);
-  if (m == MAP_FAILED) return 1;
-  static const char *const needles[] = { "\\u", "\"div\"", "\"mod\"", "\"gcd\"", "\"land\"", "\"lor\"",
-                                         "\"xor\"", "\"shiftLeft\"", "\"shiftRight\"" };
-  int need = 0;
-  for (unsigned i = 0; i < sizeof needles / sizeof needles[0] && !need; i++)
-    need = memmem(m, (size_t)st.st_size, needles[i], strlen(needles[i])) != NULL;
+  if (m == MAP_FAILED) return PIN_FULL;
+  int level = scan_pin_level(m, (size_t)st.st_size);
   munmap((void *)m, (size_t)st.st_size);
-  return need;
+  return level;
 }
 
 void ffireadpins(unsigned char *c, long clen, unsigned char *a, long alen) {
@@ -78,7 +129,13 @@ void ffireadpins(unsigned char *c, long clen, unsigned char *a, long alen) {
   const char *path = getenv("CONPANQUEQUE_PINS");
   if (!path) path = "pins/pins.ndjson";
   unsigned long cap = (unsigned long)alen - 8, n = 0;
-  FILE *f = (getenv("PNK_ALLPINS") || input_needs_pins()) ? fopen(path, "rb") : NULL;
+  int level = getenv("PNK_ALLPINS") ? PIN_FULL : input_pin_level();
+  FILE *f = NULL;
+  if (level > 0 && level < PIN_FULL) {
+    char part[4096];
+    if (snprintf(part, sizeof part, "%s.%d", path, level) < (int)sizeof part) f = fopen(part, "rb");
+  }
+  if (level > 0 && !f) f = fopen(path, "rb"); /* also when the partial file is missing */
   if (f) {
     n = read_all(f, a + 8, cap);
     fclose(f);
@@ -144,11 +201,11 @@ static int thp_band(unsigned long r) {
 /* Inputs below this size get the huge-page advice only once the process has used THP_DELAY_MS of CPU
    time (a one-shot ITIMER_PROF): their tables start small, and the first touch of an advised band can cost
    a 2 MiB allocation (with compaction on a loaded machine), which a very short run should not pay; a long
-   run on a small input (deep reduction) gains 5-10% from fewer TLB misses, and 20 ms (was 150) gains 2% more
+   run on a small input (deep reduction) gains 5-10% from fewer TLB misses, and 10 ms (was 150) gains 2% more
    on 1-2 s runs without slowing the short ones.  The advice only
    changes how fresh pages are backed, never a value the program reads, so when it lands does not matter. */
-#define THP_MIN_INPUT (32UL << 20)
-#define THP_DELAY_MS 20
+#define THP_MIN_INPUT (1UL << 20)
+#define THP_DELAY_MS 10
 #include <signal.h>
 #include <sys/time.h>
 static char *thp_mem, *thp_stack;
