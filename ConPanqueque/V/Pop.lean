@@ -25,7 +25,10 @@ theorem vt_pop {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 
     (hd : t'.memaddrs = t.memaddrs)
     (hC : t'.memory g.C = .word (BitVec.ofNat 64 rows.length))
     (hS : t'.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word 0)
-    (hrest : ∀ c, c ≠ g.C → c ≠ g.S + BitVec.ofNat 64 (8 * j) → t'.memory c = t.memory c) :
+    (hrest : ∀ c, c ≠ g.C → c ≠ g.S + BitVec.ofNat 64 (8 * j) → t'.memory c = t.memory c)
+    (hsj : slots[j]? = some (rows.length + 1))
+    (hnamed : ∀ (j i : Nat), slots[j]? = some (i + 1) → i < (rows ++ [a]).length)
+    (huniq : ∀ (j j' i : Nat), slots[j]? = some (i + 1) → slots[j']? = some (i + 1) → j = j') :
     VT t' enc rows ders.dropLast (slots.set j 0) g hu := by
   have lC := h.layC; have lS := h.layS; have lR := h.layR; have lD := h.layD; have lK := h.layK
   have hlen : (rows ++ [a]).length = rows.length + 1 := by simp
@@ -47,10 +50,23 @@ theorem vt_pop {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 
   · obtain ⟨v, hv, hvlt, hma, hmv⟩ := h.slot j' hj'
     by_cases e : j' = j
     · subst e
-      refine ⟨0, by rw [List.getElem?_set]; simp [(List.getElem?_eq_some_iff.mp hv).1], by omega, by rw [hd]; exact hma, hS⟩
+      refine ⟨0, by rw [List.getElem?_set]; simp [(List.getElem?_eq_some_iff.mp hv).1], by omega, by rw [hd]; exact hma,
+        by rw [hS]; rfl⟩
     · have hSj' : (g.S + BitVec.ofNat 64 (8 * j')).toNat = g.S.toNat + 8 * j' := tn_lt _ _ (by omega)
-      refine ⟨v, by rw [List.getElem?_set]; simp [Ne.symm e, hv], hvlt, by rw [hd]; exact hma, ?_⟩
-      rw [hrest _ (neC _ (by rw [hSj']; omega)) (neS _ (by rw [hSj']; omega))]; exact hmv
+      have hvle : v ≤ rows.length := by
+        rcases Nat.eq_zero_or_pos v with h0 | h0
+        · omega
+        · obtain ⟨k, rfl⟩ : ∃ k, v = k + 1 := ⟨v - 1, by omega⟩
+          have hk := hnamed j' k hv
+          simp at hk
+          rcases Nat.lt_or_ge k rows.length with c | c
+          · omega
+          · have : k = rows.length := by omega
+            subst this
+            exact absurd (huniq j' j _ hv hsj) e
+      refine ⟨v, by rw [List.getElem?_set]; simp [Ne.symm e, hv], ⟨hvlt.1, hvle⟩, by rw [hd]; exact hma, ?_⟩
+      rw [hrest _ (neC _ (by rw [hSj']; omega)) (neS _ (by rw [hSj']; omega)), hmv,
+        VTag.slotW_append enc rows a v hvle]
   · have hi' : i < (rows ++ [a]).length := by simp; omega
     obtain ⟨P, a1, a2, a3, a4, a5, a6, a7⟩ := h.row i hi'
     have hri : (rows ++ [a])[i] = rows[i] := List.getElem_append_left hi

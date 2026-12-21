@@ -145,14 +145,14 @@ def undoCode (g : VGeo) (ek : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
 
 /-- What `rowUndo` leaves: slot `j` holds `sv j`, memory outside the slots as in `u`, locals outside `A` and
 `cj0` as in `u`, `cj0 = wj`. -/
-def UPost (u : PState σ) (g : VGeo) (A : List MlS) (sv : Nat → Nat) (wj : BitVec 64) (s : PState σ) : Prop :=
-  (∀ j, j < g.n → s.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word (BitVec.ofNat 64 (sv j))) ∧
+def UPost (u : PState σ) (g : VGeo) (A : List MlS) (sv : Nat → BitVec 64) (wj : BitVec 64) (s : PState σ) : Prop :=
+  (∀ j, j < g.n → s.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word (sv j)) ∧
   (∀ c, (∀ j, j < g.n → c ≠ g.S + BitVec.ofNat 64 (8 * j)) → s.memory c = u.memory c) ∧
   s.memaddrs = u.memaddrs ∧ s.code = u.code ∧ s.globals = u.globals ∧ s.topAddr = u.topAddr ∧
   (∀ y, y ≠ lJ0 → y ∉ A → s.locals.lookup y = u.locals.lookup y) ∧
   s.locals.lookup lJ0 = some (.val (.word wj))
 
-theorem upost_dec (u : PState σ) (g : VGeo) (A : List MlS) (sv : Nat → Nat) (wj : BitVec 64) (x : MlS)
+theorem upost_dec (u : PState σ) (g : VGeo) (A : List MlS) (sv : Nat → BitVec 64) (wj : BitVec 64) (x : MlS)
     (hx : x ≠ lJ0) (body : ProgHOL 64)
     (h : Stop (evaluateHOLFiniteState (setVarHOLFinite x (.val (.word 0)) u) body).1 ∨
       ((evaluateHOLFiniteState (setVarHOLFinite x (.val (.word 0)) u) body).1 = none ∧
@@ -182,7 +182,7 @@ theorem rowUndo_spec {α : Type} (u : PState σ) (g : VGeo) (enc : α → List (
     (h24 : g.C.toNat + 24 ≤ g.S.toNat) (hr : 0 < rows.length) (w0 : BitVec 64)
     (hw0 : u.locals.lookup lJ0 = some (.val (.word w0))) :
     Stop (evaluateHOLFiniteState u (rowUndo g)).1 ∨ ((evaluateHOLFiniteState u (rowUndo g)).1 = none ∧
-      UPost u g [] (curL slots (rows.length - 1) rows.length) (BitVec.ofNat 64 rows.length)
+      UPost u g [] (fun j => VTag.slotW enc rows (curL slots (rows.length - 1) rows.length j)) (BitVec.ofNat 64 rows.length)
         (evaluateHOLFiniteState u (rowUndo g)).2) := by
   unfold rowUndo
   apply upost_dec _ _ _ _ _ _ (by decide)
@@ -214,7 +214,7 @@ theorem rowUndo_spec {α : Type} (u : PState σ) (g : VGeo) (enc : α → List (
     rw [← hsub]; exact eval_sub2 b _ _ _ _ hC (eval_const b 1)
   rw [seq_normal _ (ConsLoop.assign_local b lJ0 _ _ w0 hlo hbJ)]
   let s0 := setVarHOLFinite lJ0 (.val (.word (BitVec.ofNat 64 (rows.length - 1)))) b
-  have h0 : RIL b g slots (rows.length - 1) rows.length s0 := by
+  have h0 : RIL b g slots (VTag.slotW enc rows) (rows.length - 1) rows.length s0 := by
     refine ⟨rfl, rfl, rfl, rfl, fun y hy _ => lookup_setVar_other _ _ hy, fun y hy => ?_, rows.length - 1,
       Nat.le_refl _, by omega, lookup_setVar_same _ _ _, fun j hj => ?_, fun c _ => rfl⟩
     · rw [lookup_setVar_other _ _ (fun e => by subst e; exact absurd hy (by decide))]; exact hbt y hy
@@ -340,9 +340,11 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
   generalize hjfd : at_ gl.n (homeV enc gl.b rows[rows.length - 1]) d = jf at hsd
   have hjf : jf < gl.n := by rw [← hjfd]; unfold at_; exact Nat.mod_lt _ hpos
   have hS64 : gl.S.toNat + 8 * gl.n < 2 ^ 64 := by omega
-  have hSj : t.memory (gl.S + BitVec.ofNat 64 (8 * jf)) = .word (BitVec.ofNat 64 rows.length) := by
-    obtain ⟨v, hv, _, _, hm⟩ := hT.slot jf hjf
-    rw [hm]; rw [hsd] at hv; cases hv; rfl
+  have hSj : ∃ w, t.memory (gl.S + BitVec.ofNat 64 (8 * jf)) = .word w ∧
+      w &&& VTag.lowM = BitVec.ofNat 64 rows.length := by
+    obtain ⟨v, hv, hvl, _, hm⟩ := hT.slot jf hjf
+    rw [hsd] at hv; cases hv
+    exact ⟨_, hm, VTag.slotW_and _ _ _ hvl.1⟩
   have hmem6 : ∀ c, s6.memory c = if c = gl.S + BitVec.ofNat 64 (8 * jf) then .word 0 else t.memory c := by
     intro c
     by_cases hcs : ∃ j, j < gl.n ∧ c = gl.S + BitVec.ofNat 64 (8 * j)
@@ -352,7 +354,7 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
       · subst e
         rw [if_pos rfl]
         have hg : slots.getD j 0 = rows.length := by simp [List.getD_eq_getElem?_getD, hsd]
-        unfold curL; rw [hg, if_pos ⟨by omega, Nat.le_refl _⟩]; rfl
+        unfold curL; dsimp only; rw [hg, if_pos ⟨by omega, Nat.le_refl _⟩]; rfl
       · have hne : gl.S + BitVec.ofNat 64 (8 * j) ≠ gl.S + BitVec.ofNat 64 (8 * jf) := by
           intro x; have := congrArg BitVec.toNat x
           rw [slot_toNat gl hS64 j hj, slot_toNat gl hS64 jf hjf] at this; omega
@@ -365,7 +367,7 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
           | zero => omega
           | succ k => have := hinv.named j k hv; omega
         have hg : slots.getD j 0 = v := by simp [List.getD_eq_getElem?_getD, hv]
-        unfold curL; rw [hg, if_neg (by omega)]
+        unfold curL; dsimp only; rw [hg, if_neg (by omega)]
     · have hc' : ∀ j, j < gl.n → c ≠ gl.S + BitVec.ofNat 64 (8 * j) := fun j hj e => hcs ⟨j, hj, e⟩
       rw [hout6 c hc', if_neg (hc' jf hjf)]
   have hSjN : (gl.S + BitVec.ofNat 64 (8 * jf)).toNat = gl.S.toNat + 8 * jf := toNat_add_of_lt _ _ (by omega)

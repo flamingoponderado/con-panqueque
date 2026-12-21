@@ -32,7 +32,7 @@ structure EmptyMem (t : PanSemStateFiniteExact 64 σ) (g : VGeo) : Prop where
 
 theorem vt_empty {α : Type} (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (g : VGeo)
     (h : EmptyMem t g) : VT t enc [] [] (List.replicate g.n 0) g 0 where
-  slot j hj := ⟨0, by simp [hj], by decide, (h.slot j hj).1, by rw [(h.slot j hj).2]; rfl⟩
+  slot j hj := ⟨0, by simp [hj], by simp, (h.slot j hj).1, by rw [(h.slot j hj).2]; rfl⟩
   row i hi := absurd hi (by simp)
   short i hi := absurd hi (by simp)
   cnt := ⟨h.cnt.1, by rw [h.cnt.2]; rfl⟩
@@ -142,10 +142,10 @@ theorem slots1_get (n j : Nat) (hj : j < n) : (slots1 n)[j]? = some (if j = 0 th
 theorem vt_one {α : Type} (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (g : VGeo) (x : α)
     (hx : enc x = []) (d : BitVec 64 × BitVec 64) (h : OneMem t g d) : VT t enc [x] [d] (slots1 g.n) g 0 where
   slot j hj := by
-    refine ⟨if j = 0 then 1 else 0, slots1_get _ _ hj, by split <;> decide, ?_⟩
+    refine ⟨if j = 0 then 1 else 0, slots1_get _ _ hj, by split <;> simp, ?_⟩
     by_cases h0 : j = 0
     · subst h0; simp only [Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero, ite_true]
-      exact ⟨h.slot0.1, by rw [h.slot0.2]; rfl⟩
+      exact ⟨h.slot0.1, by rw [h.slot0.2, VTag.slotW_some enc [x] 0 (by simp)]; simp [hx, VTag.tagW]⟩
     · rw [ite_eq_right h0]; exact ⟨(h.slot j (by omega) hj).1, by rw [(h.slot j (by omega) hj).2]; rfl⟩
   row i hi := by
     have : i = 0 := by simpa using hi

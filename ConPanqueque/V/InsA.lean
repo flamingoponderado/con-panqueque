@@ -1,6 +1,6 @@
 import ConPanqueque.V.Ins
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
-open ConPanqueque.Logic ConPanqueque.ConsModel
+open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.VTag
 
 /-!
 # Appending an app row as a 32-byte record
@@ -19,7 +19,7 @@ def insStoresA : ProgHOL 64 :=
   (.seq (.store (.op .add [vv lR, .shift .lsl (vv lN) (.const 4), .const 8]) (vv lL))
   (.seq (.store (.op .add [vv lH, .const 16]) (vv lDv))
   (.seq (.store (.op .add [vv lH, .const 24]) (vv lDv2))
-  (.seq (.store (.op .add [vv lS, .shift .lsl (vv lJ) (.const 3)]) (.op .add [vv lN, .const 1]))
+  (.seq (.store (.op .add [vv lS, .shift .lsl (vv lJ) (.const 3)]) (tagE lWh (.op .add [vv lN, .const 1])))
   (.seq (.store (vv lC0) (.op .add [vv lN, .const 1]))
     (.store (.op .add [vv lC0, .const 8]) (.op .add [vv lH, .const 32])))))))
 
@@ -31,34 +31,34 @@ def insBodyA : ProgHOL 64 :=
       (.seq insCopy insStoresA))))
 
 /-- The memory after `insStoresA`'s seven stores. -/
-def insMA (m : BitVec 64 → HolWordLab 64) (C R S B dv dv2 : BitVec 64) (cnt j L : Nat) : BitVec 64 → HolWordLab 64 :=
+def insMA (m : BitVec 64 → HolWordLab 64) (C R S B dv dv2 hk : BitVec 64) (cnt j L : Nat) : BitVec 64 → HolWordLab 64 :=
   upd (upd (upd (upd (upd (upd (upd m (R + BitVec.ofNat 64 (16 * cnt)) B) (R + BitVec.ofNat 64 (16 * cnt) + 8)
     (BitVec.ofNat 64 L)) (B + 16) dv) (B + 24) dv2)
     (S + BitVec.ofNat 64 (8 * j))
-    (BitVec.ofNat 64 (cnt + 1))) C (BitVec.ofNat 64 (cnt + 1))) (C + 8) (B + 32)
+    (tagW hk (cnt + 1))) C (BitVec.ofNat 64 (cnt + 1))) (C + 8) (B + 32)
 
-theorem insMA_other (m : BitVec 64 → HolWordLab 64) (C R S B dv dv2 : BitVec 64) (cnt j L : Nat) (c : BitVec 64)
+theorem insMA_other (m : BitVec 64 → HolWordLab 64) (C R S B dv dv2 hk : BitVec 64) (cnt j L : Nat) (c : BitVec 64)
     (h1 : c ≠ R + BitVec.ofNat 64 (16 * cnt)) (h2 : c ≠ R + BitVec.ofNat 64 (16 * cnt) + 8)
     (h3 : c ≠ B + 16) (h3' : c ≠ B + 24)
     (h4 : c ≠ S + BitVec.ofNat 64 (8 * j)) (h5 : c ≠ C) (h6 : c ≠ C + 8) :
-    insMA m C R S B dv dv2 cnt j L c = m c := by
+    insMA m C R S B dv dv2 hk cnt j L c = m c := by
   simp only [insMA, upd]; rw [ite_eq_right h6, ite_eq_right h5, ite_eq_right h4, ite_eq_right h3', ite_eq_right h3, ite_eq_right h2, ite_eq_right h1]
 
 section
 variable {σ : Type}
 
-theorem insStoresA_eval (x : PanSemStateFiniteExact 64 σ) (C R S B dv dv2 : BitVec 64) (cnt j L : Nat)
+theorem insStoresA_eval (x : PanSemStateFiniteExact 64 σ) (C R S B dv dv2 hk : BitVec 64) (cnt j L : Nat)
     (hcnt : cnt < 2 ^ 30) (hj : j < 2 ^ 56) (hL : L < 2 ^ 61)
     (lR' : x.locals.lookup lR = some (.val (.word R))) (lN' : x.locals.lookup lN = some (.val (.word (BitVec.ofNat 64 cnt))))
     (lH' : x.locals.lookup lH = some (.val (.word B))) (lL' : x.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 L))))
     (lDv' : x.locals.lookup lDv = some (.val (.word dv)))
     (lDv2' : x.locals.lookup lDv2 = some (.val (.word dv2)))
     (lS' : x.locals.lookup lS = some (.val (.word S))) (lJ' : x.locals.lookup lJ = some (.val (.word (BitVec.ofNat 64 j))))
-    (lC' : x.locals.lookup lC0 = some (.val (.word C)))
+    (lC' : x.locals.lookup lC0 = some (.val (.word C))) (lWh' : x.locals.lookup lWh = some (.val (.word hk)))
     (d1 : x.memaddrs (R + BitVec.ofNat 64 (16 * cnt))) (d2 : x.memaddrs (R + BitVec.ofNat 64 (16 * cnt) + 8))
     (d3 : x.memaddrs (B + 16)) (d3' : x.memaddrs (B + 24)) (d4 : x.memaddrs (S + BitVec.ofNat 64 (8 * j)))
     (d5 : x.memaddrs C) (d6 : x.memaddrs (C + 8)) :
-    evaluateHOLFiniteState x insStoresA = (none, { x with memory := insMA x.memory C R S B dv dv2 cnt j L }) := by
+    evaluateHOLFiniteState x insStoresA = (none, { x with memory := insMA x.memory C R S B dv dv2 hk cnt j L }) := by
   have s4 : BitVec.ofNat 64 cnt <<< (4 : BitVec 64).toNat = BitVec.ofNat 64 (16 * cnt) := by
     rw [show (4 : BitVec 64).toNat = 4 from rfl, shl_ofNat _ _ (by omega)]
   have sj : BitVec.ofNat 64 j <<< (3 : BitVec 64).toNat = BitVec.ofNat 64 (8 * j) := by
@@ -83,10 +83,11 @@ theorem insStoresA_eval (x : PanSemStateFiniteExact 64 σ) (C R S B dv dv2 : Bit
     (eval_add2 x2' _ _ _ _ (eval_vv x2' lH _ lH') (eval_const x2' 24))
     (eval_vv x2' lDv2 _ lDv2') d3')]
   let x3 : PanSemStateFiniteExact 64 σ := { x2' with memory := fun c => if c = B + 24 then .word dv2 else x2'.memory c }
-  rw [seq_normal _ (store_word x3 _ _ (S + BitVec.ofNat 64 (8 * j)) (BitVec.ofNat 64 (cnt + 1))
+  rw [seq_normal _ (store_word x3 _ _ (S + BitVec.ofNat 64 (8 * j)) (tagW hk (cnt + 1))
     (by rw [eval_add2 x3 _ _ _ _ (eval_vv x3 lS _ lS') (eval_shl x3 _ _ _ (eval_vv x3 lJ _ lJ') c3), sj])
-    (by rw [eval_add2 x3 _ _ _ _ (eval_vv x3 lN _ lN') (eval_const x3 1), add1]) d4)]
-  let x4 : PanSemStateFiniteExact 64 σ := { x3 with memory := fun c => if c = S + BitVec.ofNat 64 (8 * j) then .word (BitVec.ofNat 64 (cnt + 1)) else x3.memory c }
+    (by rw [eval_tagE x3 lWh _ hk _ lWh' (by rw [eval_add2 x3 _ _ _ _ (eval_vv x3 lN _ lN') (eval_const x3 1), add1])]; rfl)
+    d4)]
+  let x4 : PanSemStateFiniteExact 64 σ := { x3 with memory := fun c => if c = S + BitVec.ofNat 64 (8 * j) then .word (tagW hk (cnt + 1)) else x3.memory c }
   rw [seq_normal _ (store_word x4 _ _ C (BitVec.ofNat 64 (cnt + 1)) (eval_vv x4 lC0 _ lC')
     (by rw [eval_add2 x4 _ _ _ _ (eval_vv x4 lN _ lN') (eval_const x4 1), add1]) d5)]
   let x5 : PanSemStateFiniteExact 64 σ := { x4 with memory := fun c => if c = C then .word (BitVec.ofNat 64 (cnt + 1)) else x4.memory c }
@@ -110,7 +111,7 @@ theorem vt_insA {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec
     (hD0 : t.memory (g.D + BitVec.ofNat 64 (16 * rows.length)) = .word 0 ∧
       t.memory (g.D + BitVec.ofNat 64 (16 * rows.length) + 8) = .word 0)
     (hm : t'.memory = insMA (wr t.memory (g.KH + BitVec.ofNat 64 (8 * hu)) (enc a)) g.C g.R g.S
-      (g.KH + BitVec.ofNat 64 (8 * hu)) dv dv2 rows.length j (enc a).length)
+      (g.KH + BitVec.ofNat 64 (8 * hu)) dv dv2 (hashW (enc a)) rows.length j (enc a).length)
     (hd : t'.memaddrs = t.memaddrs) :
     VT t' enc (rows ++ [a]) (ders ++ [(0, 0)]) (slots.set j (rows.length + 1)) g (hu + 4) := by
   have lK := hT.layK; have lD := hT.layD; have lR := hT.layR; have lS := hT.layS; have lC := hT.layC
@@ -146,7 +147,7 @@ theorem vt_insA {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec
       c ≠ g.R + BitVec.ofNat 64 (16 * cnt) + 8 →
       c ≠ g.S + BitVec.ofNat 64 (8 * j) → c ≠ g.C → c ≠ g.C + 8 → t'.memory c = t.memory c := by
     intro c hlt h1 h2 h4 h5 h6
-    rw [hm, insMA_other _ _ _ _ _ _ _ _ _ _ _ h1 h2 (ne_of_toNat (by rw [tB16]; omega))
+    rw [hm, insMA_other _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 (ne_of_toNat (by rw [tB16]; omega))
       (ne_of_toNat (by rw [tB24]; omega)) h4 h5 h6]
     exact wr_out _ _ _ _ (fun k hk => ne_of_toNat (by rw [hBk, tK _ (by omega)]; omega))
   have low : ∀ c : BitVec 64, c.toNat < g.KH.toNat → c.toNat < g.KH.toNat + 8 * hu := fun c h => by omega
@@ -157,12 +158,13 @@ theorem vt_insA {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec
     obtain ⟨v, hv, hv60, hsd, hsm⟩ := hT.slot j' hj'
     by_cases e : j' = j
     · subst e
-      refine ⟨cnt + 1, ?_, by omega, by rw [hd]; exact hsd, ?_⟩
+      refine ⟨cnt + 1, ?_, by simp; omega, by rw [hd]; exact hsd, ?_⟩
       · rw [List.getElem?_set_self (List.getElem?_eq_some_iff.mp hv).1]
       · rw [hm]; simp only [insMA, upd]
         rw [ite_eq_right (ne_of_toNat (by rw [tS _ hj', tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tS _ hj']; omega)),
-          ]; simp
-    · refine ⟨v, by rw [List.getElem?_set_ne (Ne.symm e)]; exact hv, hv60, by rw [hd]; exact hsd, ?_⟩
+          ← hc, slotW_last]; simp
+    · refine ⟨v, by rw [List.getElem?_set_ne (Ne.symm e)]; exact hv, by simp; omega, by rw [hd]; exact hsd, ?_⟩
+      rw [slotW_append enc rows a v hv60.2]
       rw [rd (g.S + BitVec.ofNat 64 (8 * j')) (low _ (by rw [tS _ hj']; omega)) (ne_of_toNat (by rw [tS _ hj', tR _ (by omega)]; omega))
         (ne_of_toNat (by rw [tS _ hj', tR8 _ (by omega)]; omega))
         (ne_of_toNat (by rw [tS _ hj', tS _ hj]; omega)) (ne_of_toNat (by rw [tS _ hj']; omega))
@@ -211,7 +213,7 @@ theorem vt_insA {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec
       · rw [hd, hBk]; exact hT.hroom _ (by omega)
       · have tk : (B + BitVec.ofNat 64 (8 * k)).toNat = g.KH.toNat + 8 * (hu + k) := by
           rw [hBk, tK _ (by omega)]
-        rw [hm, insMA_other _ _ _ _ _ _ _ _ _ _ _ (ne_of_toNat (by rw [tk, tR _ hcnt]; omega))
+        rw [hm, insMA_other _ _ _ _ _ _ _ _ _ _ _ _ (ne_of_toNat (by rw [tk, tR _ hcnt]; omega))
           (ne_of_toNat (by rw [tk, tR8 _ hcnt]; omega)) (ne_of_toNat (by rw [tk, tB16]; omega))
           (ne_of_toNat (by rw [tk, tB24]; omega))
           (ne_of_toNat (by rw [tk, tS _ hj]; omega)) (ne_of_toNat (by rw [tk]; omega)) (ne_of_toNat (by rw [tk, tC8]; omega))]
@@ -314,6 +316,7 @@ theorem ins_specA (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Li
     (ldv : t.locals.lookup lDv = some (.val (.word dv)))
     (ldv2 : t.locals.lookup lDv2 = some (.val (.word dv2)))
     (lke : t.locals.lookup lKe = some (.val (.word (g.KH + BitVec.ofNat 64 (8 * g.kcap)))))
+    (lwh : t.locals.lookup lWh = some (.val (.word (hashW (enc a)))))
     (hcw : ∀ y, y ∈ cscr → ∃ w, t.locals.lookup y = some (.val (.word w))) :
     IPA t enc rows ders slots g hu a dv dv2 j [] (evaluateHOLFiniteState t insBodyA) := by
   have lKy := hT.layK; have lD' := hT.layD; have lR' := hT.layR; have lS' := hT.layS; have lC' := hT.layC
@@ -420,7 +423,7 @@ theorem ins_specA (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Li
   have tB : B.toNat = g.KH.toNat + 8 * hu := by rw [← hB]; exact tK hu hule
   have e16 : B + 16 = g.KH + BitVec.ofNat 64 (8 * (hu + 2)) := by rw [← hBk 2]; rfl
   have e24 : B + 24 = g.KH + BitVec.ofNat 64 (8 * (hu + 3)) := by rw [← hBk 3]; rfl
-  rw [insStoresA_eval w g.C g.R g.S B dv dv2 cnt j L (by omega) (by omega) (by omega)
+  rw [insStoresA_eval w g.C g.R g.S B dv dv2 (hashW (enc a)) cnt j L (by omega) (by omega) (by omega)
     (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact lr)
     (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1])
     (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2])
@@ -430,6 +433,7 @@ theorem ins_specA (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Li
     (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact ls)
     (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact lj)
     (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact lc)
+    (by rw [keep _ (by decide)]; lk [t6, t5, t4, t3, t2, t1]; exact lwh)
     (by rw [cd]; exact r1) (by rw [cd]; exact r2) (by rw [cd, e16]; exact hT.hroom _ (by omega))
     (by rw [cd, e24]; exact hT.hroom _ (by omega)) (by rw [cd]; exact hsd)
     (by rw [cd]; exact hT.cnt.1) (by rw [cd]; exact hT.top.1)]
@@ -443,13 +447,13 @@ theorem ins_specA (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Li
   -- a word below the new key's: not written
   have below : ∀ c, c.toNat < g.KH.toNat + 8 * hu → c ≠ g.R + BitVec.ofNat 64 (16 * cnt) →
       c ≠ g.R + BitVec.ofNat 64 (16 * cnt) + 8 → c ≠ g.S + BitVec.ofNat 64 (8 * j) → c ≠ g.C → c ≠ g.C + 8 →
-      insMA w.memory g.C g.R g.S B dv dv2 cnt j L c = t.memory c := by
+      insMA w.memory g.C g.R g.S B dv dv2 (hashW (enc a)) cnt j L c = t.memory c := by
     intro c hc h1 h2 h4 h5 h6
-    rw [insMA_other _ _ _ _ _ _ _ _ _ _ _ h1 h2 (ne_of_toNat (by rw [tB16]; omega))
+    rw [insMA_other _ _ _ _ _ _ _ _ _ _ _ _ h1 h2 (ne_of_toNat (by rw [tB16]; omega))
       (ne_of_toNat (by rw [tB24]; omega)) h4 h5 h6, hmem']
     exact wr_out _ _ _ _ (fun k hk => ne_of_toNat (by rw [hBk, tK _ (by omega)]; omega))
   refine Or.inr ⟨rfl, by omega, vt_insA hT a dv dv2 j hj (by omega) hcap (by rw [hL, hL2]) hroom (by rw [hc]; exact hD0 (by omega))
-    (by show insMA w.memory _ _ _ _ _ _ _ _ _ = _; rw [hmem', ← hB, hc, hL]) cd, cd, cc, cg, ct, fun c hcr => ?_,
+    (by show insMA w.memory _ _ _ _ _ _ _ _ _ _ = _; rw [hmem', ← hB, hc, hL]) cd, cd, cc, cg, ct, fun c hcr => ?_,
     fun y hy hc' => by
       rw [keep y hc']
       simp only [cscr, List.mem_cons, List.not_mem_nil, or_false, not_or] at hc'
@@ -457,8 +461,8 @@ theorem ins_specA (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Li
       lk [t6, t5, t4, t3]; rfl, fun hC24 => ?_, ?_, ?_, ?_, ?_, ?_⟩
   · -- memory outside the region
     simp only [inR] at hcr
-    show insMA w.memory _ _ _ _ _ _ _ _ _ c = _
-    rw [insMA_other _ _ _ _ _ _ _ _ _ _ _ (ne_of_toNat (by rw [tR _ hlt]; omega)) (ne_of_toNat (by rw [tR8]; omega))
+    show insMA w.memory _ _ _ _ _ _ _ _ _ _ c = _
+    rw [insMA_other _ _ _ _ _ _ _ _ _ _ _ _ (ne_of_toNat (by rw [tR _ hlt]; omega)) (ne_of_toNat (by rw [tR8]; omega))
       (ne_of_toNat (by rw [tB16]; omega)) (ne_of_toNat (by rw [tB24]; omega)) (ne_of_toNat (by rw [tS]; omega)) (ne_of_toNat (by omega))
       (ne_of_toNat (by rw [tC8]; omega)), hmem']
     exact wr_out _ _ _ _ (fun k hk => ne_of_toNat (by rw [hBk, tK _ (by omega)]; omega))
@@ -476,7 +480,7 @@ theorem ins_specA (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Li
   · -- the new row's key pointer
     rw [hc]
     have tRn := tR _ hlt
-    show insMA w.memory _ _ _ _ _ _ _ _ _ _ = _
+    show insMA w.memory _ _ _ _ _ _ _ _ _ _ _ = _
     simp only [insMA, upd]
     rw [ite_eq_right (ne_of_toNat (by rw [tRn, tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn]; omega)),
       ite_eq_right (ne_of_toNat (by rw [tRn, tS]; omega)), ite_eq_right (ne_of_toNat (by rw [tRn, tB24]; omega)),
@@ -484,14 +488,14 @@ theorem ins_specA (t : PanSemStateFiniteExact 64 σ) (g : VGeo) (enc : α → Li
       if_pos trivial, hB]
   · -- the record's first derived word
     rw [hB]
-    show insMA w.memory _ _ _ _ _ _ _ _ _ _ = _
+    show insMA w.memory _ _ _ _ _ _ _ _ _ _ _ = _
     simp only [insMA, upd]
     rw [ite_eq_right (ne_of_toNat (by rw [tB16, tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tB16]; omega)),
       ite_eq_right (ne_of_toNat (by rw [tB16, tS]; omega)), ite_eq_right (ne_of_toNat (by rw [tB16, tB24]; omega)),
       if_pos trivial]
   · -- the second
     rw [hB]
-    show insMA w.memory _ _ _ _ _ _ _ _ _ _ = _
+    show insMA w.memory _ _ _ _ _ _ _ _ _ _ _ = _
     simp only [insMA, upd]
     rw [ite_eq_right (ne_of_toNat (by rw [tB24, tC8]; omega)), ite_eq_right (ne_of_toNat (by rw [tB24]; omega)),
       ite_eq_right (ne_of_toNat (by rw [tB24, tS]; omega)), if_pos trivial]

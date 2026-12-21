@@ -47,7 +47,7 @@ theorem memoAtG_pop {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq
     (hP : t.memory (g.R + BitVec.ofNat 64 (16 * (c - 1))) = .word P)
     (hlen : t.memory (g.R + BitVec.ofNat 64 (16 * (c - 1)) + 8) = .word (BitVec.ofNat 64 (enc k).length))
     (hkl : (enc k).length < 2 ^ 61) (hW : Words t P (enc k)) (hj : j < 2 ^ bl)
-    (hS : t.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word (BitVec.ofNat 64 c))
+    (hS : ∃ w, t.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word w ∧ w &&& VTag.lowM = BitVec.ofNat 64 c)
     (hd : t'.memaddrs = t.memaddrs) (hC' : t'.memory g.C = .word (BitVec.ofNat 64 (c - 1)))
     (hS' : t'.memory (g.S + BitVec.ofNat 64 (8 * j)) = .word 0)
     (hrest : ∀ x, x ≠ g.C → x ≠ g.S + BitVec.ofNat 64 (8 * j) → t'.memory x = t.memory x)
@@ -111,8 +111,11 @@ theorem memoAtG_pop {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq
   -- the slot names the newest row
   have hsj : slots[j]? = some (rows0.length + 1) := by
     obtain ⟨v, hv, hvlt, -, hmv⟩ := hT.slot j hj
-    rw [hS] at hmv
-    have := congrArg BitVec.toNat (HolWordLab.word.inj hmv)
+    obtain ⟨w, hSw, hwl⟩ := hS
+    rw [hSw] at hmv
+    have hw := HolWordLab.word.inj hmv
+    rw [hw, VTag.slotW_and _ _ _ hvlt.1] at hwl
+    have := congrArg BitVec.toNat hwl
     simp at this; rw [Nat.mod_eq_of_lt (by omega), Nat.mod_eq_of_lt (by omega)] at this
     rw [hv]; congr 1; omega
   have hknot : x ∉ rows0 := by
@@ -124,7 +127,7 @@ theorem memoAtG_pop {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq
   -- the old table
   let tb0 : Tbl K Nat V := ⟨rows0.toArray, tb.der.pop, tb.cons.erase x⟩
   refine ⟨fun i hi => ?_, hn, hb, hcap, tb0, rows0, ders.dropLast, slots.set j 0, hu, b',
-    ⟨hb0, hbb, vt_pop hT j hj hd (by rw [hC', hl0]) hS' hrest, pop_inv _ rows0 x slots (2 ^ b') hinv j hsj,
+    ⟨hb0, hbb, vt_pop hT j hj hd (by rw [hC', hl0]) hS' hrest hsj hinv.named hinv.uniq, pop_inv _ rows0 x slots (2 ^ b') hinv j hsj,
       by rw [hd]; exact hC1, by rw [hrest _ h16C h16S]; exact hC2⟩, hgeo, fun i hi => by rw [hd]; exact hroom i hi,
     ?_, ?_, ?_⟩
   · rw [hrest _ (hGout i hi).1 (hGout i hi).2, hd]; exact hdesc i hi

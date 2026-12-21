@@ -176,7 +176,8 @@ theorem probeVH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
   have hI : LInv u5 enc rows slots g.n g.S g.R K x ans u5 :=
     ⟨hB5, g.n, hx, hxn, by lk [u5, u4, u3, u2, u1], by lk [u5, u4, u3, u2, u1], ⟨0, by lk [u5]⟩,
       Or.inl ⟨by lk [u5, u4, u3, u2, u1], by lk [u5, u4, u3, u2, u1], rfl, Nat.le_refl _⟩⟩
-  rcases probeLoop_spec u5 enc rows slots g.n g.b g.S g.R K x ans hn (by omega) hT5.vmem hK5 hKl hinv.named hinj u5 hI
+  rcases probeLoop_spec u5 enc rows slots g.n g.b g.S g.R K x ans hn (by omega) hT5.vmem hK5 hKl hinv.named hinj
+      (by lk [u5, u4, u3, u2, u1]; exact hwh) u5 hI
     with hs | ⟨hn6, hI6, hg6⟩
   · exact Or.inl (seq_stop _ _ _ hs)
   generalize hp : evaluateHOLFiniteState u5 probeLoop = pst at hn6 hI6 hg6

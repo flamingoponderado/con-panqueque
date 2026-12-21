@@ -27,7 +27,7 @@ def rowE (g : VGeo) : ExpHOL 64 := .op .add [.const g.R, .shift .lsl (vv lJ0) (.
 
 /-- Probe forward from `rcj` to the slot holding `cj0 + 1`. -/
 def findSlot (g : VGeo) : ProgHOL 64 :=
-  .while (.cmp .notEqual (vv rV) (.op .add [vv lJ0, .const 1]))
+  .while (.cmp .notEqual (VTag.lowE rV) (.op .add [vv lJ0, .const 1]))
     (.seq (.assign .local rJ (.op .and [.op .add [vv rJ, .const 1], maskE g]))
       (.assign .local rV (.load .one (slotE g))))
 

@@ -180,7 +180,7 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
   have lka5 : u5.locals.lookup lKa = some (.val (.word g.KH)) := by rw [back _ (by decide) (by decide)]; exact lka
   rcases probeLoopC_spec u5 enc rows slots g.n g.b g.S g.R K x ans lenAE keyAE cmpLoop2 (cmpLoop2_cs enc x (h2 x)) hn (by omega) hT5.vmem
       (rowE_A u5 g g enc rows ders slots hu g.n g.S g.R K _ hKA5 hT5 rfl rfl rfl rfl h2 lka5 (by decide))
-      hK5 hKl hinv.named hinj u5 hI
+      hK5 hKl hinv.named hinj (by lk [u5, u4, u3, u2, u1]; exact hwh) u5 hI
     with hs | ⟨hn6, hI6, hg6⟩
   · exact vresA_stop (seq_stop _ _ _ hs)
   generalize hp : evaluateHOLFiniteState u5 (probeLoopC lenAE keyAE cmpLoop2) = pst at hn6 hI6 hg6
@@ -289,6 +289,7 @@ theorem internVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bit
         (lookup_setVar_same _ _ _)
         (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact ldv2)
         (by rw [wback1 _ (by decide) (by decide) (by decide) (by decide)]; exact lke)
+        (by lk [w1, w0]; rw [hB6.fr lWh (by decide)]; lk [u5, u4, u3, u2, u1]; exact hwh)
         (fun y hy => by
           have : y ≠ lI := fun e => by subst e; revert hy; decide
           have : y ≠ lDv := fun e => by subst e; revert hy; decide

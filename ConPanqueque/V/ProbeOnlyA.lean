@@ -124,7 +124,7 @@ theorem probeVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
   have lka5 : u5.locals.lookup lKa = some (.val (.word g.KH)) := by rw [back _ (by decide) (by decide)]; exact lka
   rcases probeLoopC_spec u5 enc rows slots g.n g.b g.S g.R K x ans lenAE keyAE cmpLoop2 (cmpLoop2_cs enc x (h2 x)) hn (by omega) hT5.vmem
       (rowE_A u5 g g enc rows ders slots hu g.n g.S g.R K _ hKA5 hT5 rfl rfl rfl rfl h2 lka5 (by decide))
-      hK5 hKl hinv.named hinj u5 hI
+      hK5 hKl hinv.named hinj (by lk [u5, u4, u3, u2, u1]; exact hwh) u5 hI
     with hs | ⟨hn6, hI6, hg6⟩
   · exact Or.inl (seq_stop _ _ _ hs)
   generalize hp : evaluateHOLFiniteState u5 (probeLoopC lenAE keyAE cmpLoop2) = pst at hn6 hI6 hg6
