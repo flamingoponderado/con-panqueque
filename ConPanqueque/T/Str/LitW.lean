@@ -43,7 +43,7 @@ theorem lw_none (C : Ctx) (vals : List (BitVec 64)) :
   Knot.params_none C lwLocals [wV] vals (by decide) (by decide)
 
 theorem lw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
-    (hcb : C.code.lookup fLitB = some ([(iLx, .one)], litBlkBody C, .one)) (s : AState) (v : Nat) (hv : v < 2 ^ 64) :
+    (hcb : ConPanqueque.T.Big.LitHash.LitBCode C) (s : AState) (v : Nat) (hv : v < 2 ^ 64) :
     SpecR (σ := σ) (Pre C s [(wV, BitVec.ofNat 64 v)]) (lwBody C) s (internE (.lit (.natVal v))) (Knot.PostK C) := by
   refine specR_prologue (Knot.postK_locals C) (lw_none C [BitVec.ofNat 64 v]) ?_
   refine specR_allocI wO (.const 16) 2 (by norm_num) (by decide) (fun _ => by simp [sev])
@@ -84,7 +84,7 @@ theorem lw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         rw [List.getElem?_set_self (by simp; omega)]; rfl
   refine specR_congr (m' := internE (.lit (.natVal v)) >>= fun r => pure r) (by simp) ?_
   refine specR_callKH (C := ctxH C H4) wR fLitB [iLx] [vv wO] (litBlkBody C) [cellA C H3.length] (by decide) rfl
-    (by decide) hcb ⟨by simp, trivial⟩ (litBlk_spec ra (ctxH C H4) (ctxOK_H hok _) s v H3.length hbo)
+    (by decide) hcb.1 ⟨by simp, trivial⟩ (litBlk_spec ra (ctxH C H4) (ctxOK_H hok _) hcb.2 s v H3.length hbo)
     (fun a s' H' hp => ?_)
   exact specR_returnI _ (Enc.idxW a) (by simp) (fun t ht =>
     ⟨H', hp2'.trans hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)

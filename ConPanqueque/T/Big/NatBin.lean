@@ -33,7 +33,7 @@ structure BigCodes (C : Ctx) : Prop where
   sub : C.code.lookup fSub = some (subParams.map (fun p => (p, ShapeHOL.one)), subBody C, .one)
   mul : C.code.lookup fMul = some (mulParams.map (fun p => (p, ShapeHOL.one)), mulBody C, .one)
   cmp : C.code.lookup fCmp = some (bhParams.map (fun p => (p, ShapeHOL.one)), bhBody, .one)
-  litb : C.code.lookup fLitB = some ([(iLx, .one)], litBlkBody C, .one)
+  litb : LitHash.LitBCode C
   bit : ∀ o, C.code.lookup (fBit o) = some (bitParams.map (fun p => (p, ShapeHOL.one)), bitBody o C, .one)
   shr : C.code.lookup fShr = some (shrParams.map (fun p => (p, ShapeHOL.one)), shrBody C, .one)
   dm : ∀ isMod, C.code.lookup (fDm isMod) = some (dmParams.map (fun p => (p, ShapeHOL.one)), dmBody C isMod, .one)

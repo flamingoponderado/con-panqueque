@@ -544,7 +544,7 @@ theorem np_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       have hok5 := ctxOK_H hok H5
       simp only [Nat.add_sub_cancel] at hbd ⊢
       refine specR_callKH (C := ctxH C H5) npT fLitB [iLx] [vv npD] (litBlkBody C) [cellA C od] (by decide) rfl
-        (by decide) hc.litb ⟨by simp; rfl, trivial⟩ (litBlk_spec ra (ctxH C H5) hok5 s k od hbd)
+        (by decide) hc.litb.1 ⟨by simp; rfl, trivial⟩ (litBlk_spec ra (ctxH C H5) hok5 hc.litb.2 s k od hbd)
         (fun l s2 H6 hp6 => ?_)
       exact specR_returnI _ (optW (some l)) (by simp [sev, optW, optWG])
         (fun t ht => ⟨H6, hp1.trans (hp4.trans (hp5.trans hp6)), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)

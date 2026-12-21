@@ -1,7 +1,7 @@
 import ConPanqueque.T.Big.Pow
 import ConPanqueque.T.Core.ConstVal
 import ConPanqueque.V.LitStrong
-import ConPanqueque.T.Big.CopyHash
+import ConPanqueque.T.Big.LitHash
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConPanqueque.Hash (natWords leanNatHash)
@@ -158,25 +158,19 @@ def iLx := ofString "ilx"
 @[simp] theorem lb_lFle_ne_lKb : lFle ≠ lKb := by decide
 @[simp] theorem lb_lFle_ne_lDir : lFle ≠ lDir := by decide
 
-def litBlkLocals : List MlS := lEn :: lNn :: lSrc :: lDst :: lCi :: lCz :: lCn :: lFw :: lHx :: lNh :: lHv :: bvarScratch
+def litBlkLocals : List MlS := lEn :: lNn :: lFw :: lHx :: lHv :: LitHash.lhR :: bvarScratch
 
-def litBlkBody (C : Ctx) : ProgHOL 64 :=
+def litBlkBody (_C : Ctx) : ProgHOL 64 :=
   prologue litBlkLocals
    (.seq (.assign .local lNn (.load .one (vv iLx)))
    (.seq (.assign .local lEn (.op .add [vv lNn, .const 1]))
-   (allocP C lKb (.panop .mul [vv lEn, .const 8])
-   (.seq (.store (vv lKb) (.const 0))
-   (.seq (.assign .local lSrc (.op .add [vv iLx, .const 8]))
-   (.seq (.assign .local lDst (.op .add [vv lKb, .const 8]))
-   (.seq (.assign .local lCi (.const 0))
-   (.seq (.assign .local lCn (vv lNn))
-   (.seq (.assign .local lFw (.const 0))
-   (.seq (.assign .local lNh (.const 0))
-   (.seq copyHashLoop
+   (.seq (.call (some (some (.local, LitHash.lhR), none)) LitHash.fLitHash [vv iLx])
+   (.seq (.assign .local lHv (.load .one (vv LitHash.lhR)))
+   (.seq (.assign .local lFw (.load .one (.op .add [vv LitHash.lhR, .const 8])))
+   (.seq (.assign .local lKb (.op .add [vv LitHash.lhR, .const 16]))
    (.seq (.assign .local lHx (finE (vv lFw)))
-   (.seq (.assign .local lHv (vv lNh))
-   (.seq (.assign .global gHt (vv lKb))
-   (eLitTail (rRestEH true 17 (vv lEn) lFle))))))))))))))))
+   (.seq (.assign .global gHt (vv LitHash.lhR))
+   (eLitTail (rRestEH true 17 (vv lEn) lFle))))))))))
 
 theorem cellA_off (C : Ctx) (o j : Nat) : cellA C o + BitVec.ofNat 64 (8 * j) = C.HB + BitVec.ofNat 64 (8 * (o + j)) := by
   unfold cellA; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]; congr 2; omega
@@ -194,142 +188,103 @@ theorem sepK_heap {C : Ctx} (hok : CtxOK C) (o w : Nat) (hw : o + w ≤ C.HN) :
 section
 variable {σ : Type}
 
-theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (s : AState) (n o : Nat)
-    (hb : BlkAt C.H o (limbs n)) :
+theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
+    (hlh : C.code.lookup LitHash.fLitHash = some ([(LitHash.lhX, .one)], LitHash.lhBody C, .one))
+    (s : AState) (n o : Nat) (hb : BlkAt C.H o (limbs n)) :
     SpecR (Pre (σ := σ) C s [(iLx, cellA C o)]) (litBlkBody C) s (internE (.lit (.natVal n))) (Knot.PostK C) := by
   refine specR_prologue (Knot.postK_locals C) (fun x hx => ?_) ?_
-  · simp only [litBlkLocals, litNatScratch, bvarScratch, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
+  · simp only [litBlkLocals, bvarScratch, List.mem_cons, List.not_mem_nil, or_false] at hx
+    rcases hx with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
   have hbl := blkAt_len hb
   have hl0 : C.H[o]? = some (BitVec.ofNat 64 (limbs n).length) := by simpa using hb.1
   refine UD.specR_heapLoadI' lNn (vv iLx) o _ hl0 (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine specR_assignI lEn _ (BitVec.ofNat 64 ((limbs n).length + 1)) (by decide)
     (by simp [sev]; exact word_add1_eq _) ?_
-  refine specR_atEntry fun t0 ht0 => ?_
-  have hsm := blk_small hok ht0.sr hb
-  generalize hL : (limbs n).length = len at hbl hl0 hsm
-  refine specR_allocI lKb (.panop .mul [vv lEn, .const 8]) (len + 1) (by omega) (by decide)
-    (fun v => by simp +decide [sev, Env.get]; exact CV.mul8_eq _) (fun H' ws hpre hwl hcap => ?_)
-  have hpl := hpre.length_le
-  have hj : H'.length < (ctxH C (H' ++ ws)).H.length := by show _ < (H' ++ ws).length; simp; omega
-  refine specR_heapStoreI (ctxOK_H hok _) (vv lKb) (.const 0) _ hj 0 (by simp; rfl) rfl ?_
-  let B0 := (H' ++ ws).set H'.length 0
-  have hB0 : B0.length = H'.length + (len + 1) := by simp [B0, hwl]
-  refine specR_assignI lSrc _ (cellA C (o + 1 + 0)) (by decide)
-    (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add8 C _) ?_
-  refine specR_assignI lDst _ (cellA C (H'.length + 1 + 0)) (by decide) (by simp [sev]; exact cellA_add8 C _) ?_
-  refine specR_assignI lCi (.const 0) (BitVec.ofNat 64 0) (by decide) rfl ?_
-  refine specR_assignI lCn (vv lNn) (BitVec.ofNat 64 len) (by decide) (by simp [sev, Env.get, hL]) ?_
-  refine specR_assignI lFw (.const 0) (0 : BitVec 64) (by decide) rfl ?_
-  refine specR_assignI lNh (.const 0) (0 : BitVec 64) (by decide) rfl ?_
-  let Γc : Env := [(lCn, BitVec.ofNat 64 len), (lKb, cellA C H'.length), (lEn, BitVec.ofNat 64 (len + 1)),
-    (lDir, C.L.DIR), (lFle, C.FLe), (lNn, BitVec.ofNat 64 len)]
-  refine specR_envWeak (Γb := (lCi, BitVec.ofNat 64 0) :: (lDst, cellA C (H'.length + 1 + 0)) ::
-    (lSrc, cellA C (o + 1 + 0)) :: (lFw, 0) :: (lNh, 0) :: Γc) (fun z v hz => ?_) ?_
-  · simp only [Γc, Env.get_cons] at hz ⊢
-    by_cases e10 : z = lFw
-    · subst e10; simpa +decide using hz
-    by_cases e11 : z = lNh
-    · subst e11; simpa +decide using hz
-    by_cases e1 : z = lCi
-    · subst e1; simpa +decide using hz
-    by_cases e2 : z = lDst
-    · subst e2; simpa +decide using hz
-    by_cases e3 : z = lSrc
-    · subst e3; simpa +decide using hz
-    by_cases e4 : z = lCn
-    · subst e4; simpa +decide using hz
-    by_cases e5 : z = lKb
-    · subst e5; simpa +decide using hz
-    by_cases e6 : z = lEn
-    · subst e6; simpa +decide [hL] using hz
-    by_cases e7 : z = lDir
-    · subst e7; simp at hz ⊢; simpa +decide [Env.get, ctxEnv] using hz
-    by_cases e8 : z = lFle
-    · subst e8; simp at hz ⊢; simpa +decide [Env.get, ctxEnv] using hz
-    by_cases e9 : z = lNn
-    · subst e9; simpa +decide [hL] using hz
-    simp +decide [e1, e2, e3, e4, e5, e6, e7, e8, e9, e10, e11, Env.get] at hz
-  have hlw : (natWords n).map UInt64.toBitVec = limbs n := natWords_limbs n
-  have hln : (natWords n).length = (limbs n).length := by rw [← hlw, List.length_map]
-  have hsrc : ∀ j (hj : j < (natWords n).length), B0[o + 1 + j]? = some (natWords n)[j].toBitVec := by
-    intro j hj
-    have hj' : j < (limbs n).length := by rw [← hln]; exact hj
-    have e1 : B0[o + 1 + j]? = (H' ++ ws)[o + 1 + j]? := List.getElem?_set_ne (by omega)
-    rw [e1, List.getElem?_append_left (by omega)]
-    obtain ⟨r, hr⟩ := hpre
-    rw [← hr, List.getElem?_append_left (by omega), hb.2 j hj']
-    have e2 : (limbs n)[j]? = some (natWords n)[j].toBitVec := by
-      rw [← hlw, List.getElem?_map, List.getElem?_eq_getElem hj]; rfl
-    rw [List.getElem?_eq_getElem hj'] at e2; exact e2
-  refine specR_copyHashI (ctxOK_H hok _) B0 (natWords n) (o + 1) (H'.length + 1) (by decide) hsrc (by omega)
-    (by rw [hB0]; omega) (by omega) (by simp [Γc, Env.get, hln, hL]) (by simp +decide [Γc, Env.get]) ?_
-  rw [hlw, hln]
-  let Bf := fillI B0 (limbs n) (H'.length + 1) (limbs n).length
-  have hBf : Bf.length = B0.length := fillI_length _ _ _ _
+  generalize hL : (limbs n).length = len at hbl hl0
+  -- the copy and the hashes, in `litHash`
+  refine specR_congr (m' := (pure n : AM Nat) >>= fun _ => internE (.lit (.natVal n))) rfl ?_
+  refine specR_callNIH LitHash.lhR LitHash.fLitHash [LitHash.lhX] [vv iLx] (LitHash.lhBody C) [cellA C o]
+    (by decide) rfl (by decide) hlh ⟨by simp +decide [sev, Env.get, ctxEnv], trivial⟩
+    (fun tt w s' st => (pure n : AM Nat) s = .ok (tt, s') ∧ LitHash.PostLH C s tt w s' st)
+    (fun tt w s' H2 => tt = n ∧ s' = s ∧ ∃ H1, C.H <+: H1 ∧ H1 <+: H2 ∧ w = cellA C H1.length ∧
+      ∀ k, k < (limbs n).length + 3 → H2[H1.length + k]? = (LitHash.lhBlk n)[k]?)
+    (fun tt w s' st ⟨hrun, H1, H2, h1, h2, hw, hblk, hs, hsr⟩ => by
+      simp only [pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hrun
+      obtain ⟨rfl, rfl⟩ := hrun
+      exact ⟨H2, h1.trans h2, ⟨rfl, hs, H1, h1, h2, hw, hblk⟩, hs ▸ hsr⟩)
+    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu [LitHash.lhX] [cellA C o] rfl hlk)
+      (LitHash.lh_spec C hok s n o hb)))
+    (fun tt w s' H2 _ ⟨htt, hs, H1, hpre, h12, hw, hblk⟩ => ?_)
+  subst tt s' w
+  rw [hL] at hblk
+  have hb0 := hblk 0 (by omega)
+  have hb1 := hblk 1 (by omega)
+  simp only [LitHash.lhBlk, Nat.add_zero, List.getElem?_cons_zero, List.getElem?_cons_succ] at hb0 hb1
+  refine UD.specR_heapLoadI' lHv (vv LitHash.lhR) H1.length _ hb0 (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
+  refine UD.specR_heapLoadI' lFw _ (H1.length + 1) _ hb1 (by decide)
+    (by simp +decide [sev, Env.get]; exact cellA_add8 C _) ?_
+  refine specR_assignI lKb _ (cellA C (H1.length + 2)) (by decide)
+    (by simp +decide [sev, Env.get]; exact LitHash.cellA_addK C _ 2) ?_
   have hfin : finW (hashF (limbs n)) = hashW (Enc.encLit ⟨.natVal n⟩) := by
     show finW (hashF (limbs n)) = finW (hashF (0 :: limbs n)); rw [hashF_cons0]
   refine specR_step (step_finI lHx lFw (hashF (limbs n)) (by decide) (by simp +decide [Env.get])) ?_
   rw [hfin]
-  refine specR_assignI lHv (vv lNh) (foldW (natWords n)).toBitVec (by decide) (by simp +decide [sev, vv, Env.get]) ?_
   intro t ht
   obtain ⟨Hh, hp, ha⟩ := ht.sr.heap
-  have hp' : Bf <+: Hh := hp
+  have hp' : H2 <+: Hh := hp
   have hcap' := hok.heapCap
   have hHh : Hh.length ≤ C.HN := ha.len
-  have hbf : ∀ k (hk : k < len + 1), Bf[H'.length + k]? = some ((0 :: limbs n)[k]'(by simp; omega)) := by
+  have hbf : ∀ k (hk : k < len + 1), H2[H1.length + 2 + k]? = some ((0 :: limbs n)[k]'(by simp; omega)) := by
     intro k hk
-    rw [fillI_get?]
-    rcases k with _ | k
-    · rw [ite_eq_right (by omega), Nat.add_zero]
-      exact List.getElem?_set_self (by simp; omega)
-    · rw [ite_eq_left ⟨by omega, by omega, by rw [hB0]; omega⟩]
-      simp [show H'.length + (k + 1) - (H'.length + 1) = k by omega, List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (show k < (limbs n).length by omega)]
-  have hK' : Words t (cellA C H'.length) (0 :: limbs n) := by
+    rw [show H1.length + 2 + k = H1.length + (k + 2) by omega, hblk (k + 2) (by omega)]
+    simp only [LitHash.lhBlk, List.getElem?_cons_succ]
+    exact List.getElem?_eq_getElem _
+  have hH2 : H1.length + 2 + len < H2.length := by
+    have := hbf len (by omega); exact (List.getElem?_eq_some_iff.mp this).1
+  have hK' : Words t (cellA C (H1.length + 2)) (0 :: limbs n) := by
     intro k hk
     simp only [List.length_cons] at hk
     rw [cellA_off]
-    refine ⟨ha.dom (H'.length + k) (show H'.length + k < C.HN by omega), ?_⟩
-    have hlk : H'.length + k < Hh.length := by have := hp'.length_le; omega
-    have hv : t.memory (C.HB + BitVec.ofNat 64 (8 * (H'.length + k))) = .word (Hh[H'.length + k]'hlk) :=
-      ha.val (H'.length + k) hlk
+    refine ⟨ha.dom (H1.length + 2 + k) (show H1.length + 2 + k < C.HN by have := hp'.length_le; omega), ?_⟩
+    have hlk : H1.length + 2 + k < Hh.length := by have := hp'.length_le; omega
+    have hv : t.memory (C.HB + BitVec.ofNat 64 (8 * (H1.length + 2 + k))) = .word (Hh[H1.length + 2 + k]'hlk) :=
+      ha.val (H1.length + 2 + k) hlk
     rw [hv]
     congr 1
-    have e1 : Hh[H'.length + k]? = Bf[H'.length + k]? := by
-      obtain ⟨r, hr⟩ := hp'; rw [← hr, List.getElem?_append_left (by rw [hBf, hB0]; omega)]
+    have e1 : Hh[H1.length + 2 + k]? = H2[H1.length + 2 + k]? := by
+      obtain ⟨r, hr⟩ := hp'; rw [← hr, List.getElem?_append_left (by omega)]
     apply Option.some_inj.mp
     rw [← List.getElem?_eq_getElem, e1, hbf k (by omega)]
   have hkey : Enc.encLit ⟨.natVal n⟩ = 0 :: limbs n := rfl
-  have hK : Words t (cellA C H'.length) (Enc.encLit ⟨.natVal n⟩) := hK'
-  have hS := sepK_heap hok H'.length (Enc.encLit ⟨.natVal n⟩).length (by rw [hkey]; simp only [List.length_cons]; omega)
+  have hK : Words t (cellA C (H1.length + 2)) (Enc.encLit ⟨.natVal n⟩) := hK'
+  have hS := sepK_heap hok (H1.length + 2) (Enc.encLit ⟨.natVal n⟩).length
+    (by rw [hkey]; simp only [List.length_cons]; have := hp'.length_le; omega)
   have hw : ∀ y, y ∈ bvarScratch → ∃ w, t.locals.lookup y = some (.val (.word w)) :=
     fun y hy => ht.decl y (List.mem_append_right _ (by simp only [litBlkLocals]; simp [hy]))
   have hh : (foldW (natWords n)) = ConLeche.Literal.hash (.natVal n) := by
     show _ = ConLeche.natHash n; rw [natHash_eq ra, leanNatHash_foldW]
-  have hkbv : t.locals.lookup lKb = some (.val (.word (cellA C H'.length))) :=
-    ht.env _ _ (by simp +decide [Γc, Env.get])
-  have hpH : H' <+: Hh := (CV.prefix_fillI _ _ _ _ (by omega)
-      (prefix_set_ge (List.prefix_append H' ws) _ (Nat.le_refl _) _) _).trans hp'
+  have hrv : t.locals.lookup LitHash.lhR = some (.val (.word (cellA C H1.length))) :=
+    ht.env _ _ (by simp +decide [Env.get])
+  have hpH : H1 <+: Hh := h12.trans hp'
   have htop : t.globals.lookup gHt = some (.val (.word (C.HB + BitVec.ofNat 64 (8 * Hh.length)))) := ha.top
-  rw [seq_normal _ (assign_ok t .global gHt _ (.val (.word (cellA C H'.length))) (eval_vv t lKb _ hkbv)
+  rw [seq_normal _ (assign_ok t .global gHt _ (.val (.word (cellA C H1.length))) (eval_vv t LitHash.lhR _ hrv)
     (by simp [isValidValueHOLFinite, lookupKvarHOLFinite, htop, shapeOfHOLExact, shapeEqHOL]))]
-  let t2 := setKvarHOLFinite .global gHt (.val (.word (cellA C H'.length))) t
+  let t2 := setKvarHOLFinite .global gHt (.val (.word (cellA C H1.length))) t
   have hgl : ∀ y, y ≠ gHt → t2.globals.lookup y = t.globals.lookup y := fun y hy => by
     simp [t2, setKvarHOLFinite, setGlobalHOLFinite, FUPDATE, Ne.symm hy]
-  have hHA : HeapAt t2 C.HB C.HN H' := by
+  have hHA : HeapAt t2 C.HB C.HN H1 := by
     refine ⟨?_, by have := hpH.length_le; omega, ha.lay, fun i hi => ha.dom i hi, fun i hi => ?_,
       fun i hi => ha.words i hi⟩
-    · show t2.globals.lookup gHt = some (.val (.word (cellA C H'.length)))
+    · show t2.globals.lookup gHt = some (.val (.word (cellA C H1.length)))
       simp [t2, setKvarHOLFinite, setGlobalHOLFinite, FUPDATE]
     · show t.memory _ = _
       exact (ha.val i (by have := hpH.length_le; omega)).trans (by rw [List.IsPrefix.getElem hpH hi])
   have hR2 : SRep t2 C.L C.FLn C.FLl C.FLs C.FLe s.store :=
     srep_frame ht.sr.rep ⟨rfl, rfl, rfl, rfl⟩ rfl (fun _ _ _ _ => ⟨fun _ _ => rfl, fun _ _ => rfl⟩)
-  rcases eLitTail_spec2H ra t2 C.L C.FLn C.FLl C.FLs C.FLe (cellA C H'.length) s.store (.natVal n) hR2 hS hK
-      (by rw [hkey]; simp; omega) hok.b0Lit hok.b1Lit (ht.env _ _ (by simp +decide [Γc, Env.get]))
-      (ht.env _ _ (by simp +decide [Γc, Env.get, hkey, hL])) (by rw [← hh]; exact ht.env _ _ (by simp +decide [Env.get]))
-      (ht.env _ _ (by simp +decide [Γc, Env.get])) (ht.env _ _ (by simp +decide [Γc, Env.get])) hw true
+  rcases eLitTail_spec2H ra t2 C.L C.FLn C.FLl C.FLs C.FLe (cellA C (H1.length + 2)) s.store (.natVal n) hR2 hS hK
+      (by rw [hkey]; simp; have := hp'.length_le; omega) hok.b0Lit hok.b1Lit (ht.env _ _ (by simp +decide [Env.get, ctxEnv]))
+      (ht.env _ _ (by simp +decide [Env.get, ctxEnv, hkey, hL])) (by rw [← hh]; exact ht.env _ _ (by simp +decide [Env.get]))
+      (ht.env _ _ (by simp +decide [Env.get, ctxEnv])) (ht.env _ _ (by simp +decide [Env.get, ctxEnv])) hw true
       (fun _ => ht.env _ _ (by simp +decide [Env.get])) with
     hs | ⟨hr, hsr, hc, hg, hd, _, hm⟩
   · exact Or.inl hs
@@ -338,7 +293,7 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       (Nat.le_trans (tabAt_size_le hsr.e.s8) (hok.sepLit.cap 1 (by decide)))
   right
   refine ⟨_, hr, (s.store.intern (.lit (.natVal n))).2, { s with store := (s.store.intern (.lit (.natVal n))).1 }, ?_,
-    H', ?_, rfl, ?_⟩
+    H1, ?_, rfl, ?_⟩
   · show internNodeE (.lit (.natVal n)) s = _
     exact hrun
   · exact hpre
@@ -358,7 +313,7 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       envAt_frame ht.sr.env (fun b c hc => hm c (hok.memoOut (envR b) c hc))
         (fun b k hk => hm _ (hok.mdescOut (envR b) k hk)) (fun i hi => hm _ (hok.envOut i hi)) hd
         ⟨by rw [hg, hgl _ (by decide)], by rw [hg, hgl _ (by decide)]⟩, ht.sr.pins,
-      ⟨H', List.prefix_refl _, heapAt_frame hHA (fun i hi => hm _ (hok.heapOut i hi)) hd (by rw [hg])⟩,
+      ⟨H1, List.prefix_refl _, heapAt_frame hHA (fun i hi => hm _ (hok.heapOut i hi)) hd (by rw [hg])⟩,
         (internNodeE_wf ht.sr.twf viewOK_lit hrun).1, envDen_ext ht.sr.envd (internNodeE_wf ht.sr.twf viewOK_lit hrun).2, Ext.trans ht.sr.floor (internNodeE_wf ht.sr.twf viewOK_lit hrun).2, cachesOK_ext ht.sr.cok (internNodeE_wf ht.sr.twf viewOK_lit hrun).2 rfl⟩
 
 end

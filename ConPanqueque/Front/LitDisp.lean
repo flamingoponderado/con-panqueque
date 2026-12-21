@@ -333,8 +333,7 @@ def exNatVP : ProgHOL 64 :=
 theorem exNatV_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hcW : C.code.lookup ConPanqueque.T.Str.fLitW =
       some ([(ConPanqueque.T.Str.wV, .one)], ConPanqueque.T.Str.lwBody C, .one))
-    (hcB : C.code.lookup ConPanqueque.T.Big.fLitB =
-      some ([(ConPanqueque.T.Big.iLx, .one)], ConPanqueque.T.Big.litBlkBody C, .one))
+    (hcB : ConPanqueque.T.Big.LitHash.LitBCode C)
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [fx, fh], x ∈ D)
     (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
     (i n : Nat) (hi : i < 2 ^ 64) (hn : n < 2 ^ 64)
@@ -377,8 +376,7 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     (hcR : C.code.lookup fReadNat = some ([(sB, .one), (sI, .one), (sE, .one)], rnFun, .one))
     (hcW : C.code.lookup ConPanqueque.T.Str.fLitW =
       some ([(ConPanqueque.T.Str.wV, .one)], ConPanqueque.T.Str.lwBody C, .one))
-    (hcB : C.code.lookup ConPanqueque.T.Big.fLitB =
-      some ([(ConPanqueque.T.Big.iLx, .one)], ConPanqueque.T.Big.litBlkBody C, .one))
+    (hcB : ConPanqueque.T.Big.LitHash.LitBCode C)
     (hcM : C.code.lookup ConPanqueque.T.Big.fMul = some (ConPanqueque.T.Big.mulParams.map (fun p => (p, ShapeHOL.one)),
       ConPanqueque.T.Big.mulBody C, .one))
     (hcA : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
@@ -519,8 +517,7 @@ theorem natVCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (hcR : C.code.lookup fReadNat = some ([(sB, .one), (sI, .one), (sE, .one)], rnFun, .one))
     (hcW : C.code.lookup ConPanqueque.T.Str.fLitW =
       some ([(ConPanqueque.T.Str.wV, .one)], ConPanqueque.T.Str.lwBody C, .one))
-    (hcB : C.code.lookup ConPanqueque.T.Big.fLitB =
-      some ([(ConPanqueque.T.Big.iLx, .one)], ConPanqueque.T.Big.litBlkBody C, .one))
+    (hcB : ConPanqueque.T.Big.LitHash.LitBCode C)
     (hcM : C.code.lookup ConPanqueque.T.Big.fMul = some (ConPanqueque.T.Big.mulParams.map (fun p => (p, ShapeHOL.one)),
       ConPanqueque.T.Big.mulBody C, .one))
     (hcA : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
@@ -585,8 +582,7 @@ theorem brNatV {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → 
     (hcR : C.code.lookup fReadNat = some ([(sB, .one), (sI, .one), (sE, .one)], rnFun, .one))
     (hcW : C.code.lookup ConPanqueque.T.Str.fLitW =
       some ([(ConPanqueque.T.Str.wV, .one)], ConPanqueque.T.Str.lwBody C, .one))
-    (hcB : C.code.lookup ConPanqueque.T.Big.fLitB =
-      some ([(ConPanqueque.T.Big.iLx, .one)], ConPanqueque.T.Big.litBlkBody C, .one))
+    (hcB : ConPanqueque.T.Big.LitHash.LitBCode C)
     (hcM : C.code.lookup ConPanqueque.T.Big.fMul = some (ConPanqueque.T.Big.mulParams.map (fun p => (p, ShapeHOL.one)),
       ConPanqueque.T.Big.mulBody C, .one))
     (hcA : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),

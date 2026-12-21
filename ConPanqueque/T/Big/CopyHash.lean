@@ -20,11 +20,36 @@ variable {σ : Type}
 
 def lFw := ofString "fwh"
 
+namespace MixK
+
+/-- The key word's product with the mix constant, computed once (`mixExp` writes it twice). -/
+def lCzm := ofString "czm"
+
+/-- `mixExp he ke` with `ke * m` already in `me`. -/
+def mixKExp (he me : ExpHOL 64) : ExpHOL 64 :=
+  .panop .mul [.op .xor [he, .op .xor [.op .xor [me, .shift .lsr me (.const 47)], M]], M]
+
+theorem eval_mixKExp {σ : Type} (s : PanSemStateFiniteExact 64 σ) (he me : ExpHOL 64) (a b : UInt64)
+    (ha : @evalHOLExact 64 σ _ s.toExact (fun x => Classical.propDecidable (s.memaddrs x)) he =
+      some (.val (.word a.toBitVec)))
+    (hb : @evalHOLExact 64 σ _ s.toExact (fun x => Classical.propDecidable (s.memaddrs x)) me =
+      some (.val (.word (b * 0xc6a4a7935bd1e995).toBitVec))) :
+    @evalHOLExact 64 σ _ s.toExact (fun x => Classical.propDecidable (s.memaddrs x)) (mixKExp he me) =
+      some (.val (.word (leanMixHash a b).toBitVec)) := by
+  simp [mixKExp, evalHOLExact, evalListHOLExact, ha, hb, M, wordOpHOL, wordOp, valueIsWord, valueWord,
+    panOpHOL, wordShiftHOL, leanMixHash]
+
+end MixK
+
+open MixK
+
 def copyHashLoop : ProgHOL 64 :=
   .while (.cmp .lower (vv lCi) (vv lCn))
     (.seq (.assign .local lCz (.load .one (vv lSrc)))
     (.seq (.store (vv lDst) (vv lCz))
-    (.seq (.ite (vv lCi) (.assign .local lNh (mixExp (vv lNh) (vv lCz))) (.assign .local lNh (vv lCz)))
+    (.seq (.ite (vv lCi)
+      (.seq (.assign .local lCzm (.panop .mul [vv lCz, M])) (.assign .local lNh (mixKExp (vv lNh) (vv lCzm))))
+      (.assign .local lNh (vv lCz)))
     (.seq (.assign .local lFw (.op .add [.panop .mul [vv lFw, .const hM], vv lCz]))
     (.seq (.assign .local lSrc (.op .add [vv lSrc, .const 8]))
     (.seq (.assign .local lDst (.op .add [vv lDst, .const 8]))
@@ -47,6 +72,16 @@ theorem step_mixI {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (x 
   intro t ht
   obtain ⟨w0, h0⟩ := ht.decl x hx
   rw [ConsLoop.assign_local t x _ _ w0 (eval_mixExp t _ _ u v (eval_vv t a _ (ht.env a _ ha))
+    (eval_vv t b _ (ht.env b _ hb))) h0]
+  exact Or.inr ⟨rfl, inv_set ht x _⟩
+
+theorem step_mixKI {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (x a b : MlS) (u v : UInt64)
+    (hx : x ∈ D) (ha : Γ.get a = some u.toBitVec) (hb : Γ.get b = some (v * 0xc6a4a7935bd1e995).toBitVec) :
+    Step (Inv (σ := σ) C s Γ M D) (.assign .local x (mixKExp (vv a) (vv b)))
+      (Inv C s ((x, (leanMixHash u v).toBitVec) :: Γ) M D) := by
+  intro t ht
+  obtain ⟨w0, h0⟩ := ht.decl x hx
+  rw [ConsLoop.assign_local t x _ _ w0 (eval_mixKExp t _ _ u v (eval_vv t a _ (ht.env a _ ha))
     (eval_vv t b _ (ht.env b _ hb))) h0]
   exact Or.inr ⟨rfl, inv_set ht x _⟩
 
@@ -76,10 +111,10 @@ holds `foldW us` and `fwh` holds `hashF` of the words. -/
 theorem specR_copyHashI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List MlS}
     {rest : ProgHOL 64} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop}
     (B : List (BitVec 64)) (us : List UInt64) (os od : Nat)
-    (hD : lSrc ∈ D ∧ lDst ∈ D ∧ lCi ∈ D ∧ lCz ∈ D ∧ lNh ∈ D ∧ lFw ∈ D)
+    (hD : lSrc ∈ D ∧ lDst ∈ D ∧ lCi ∈ D ∧ lCz ∈ D ∧ lNh ∈ D ∧ lFw ∈ D) (hDm : lCzm ∈ D)
     (hsrc : ∀ j (hj : j < us.length), B[os + j]? = some us[j].toBitVec) (hdis : os + us.length ≤ od)
     (hdst : od + us.length ≤ B.length) (hn : us.length < 2 ^ 63)
-    (hCn : Γ.get lCn = some (BitVec.ofNat 64 us.length)) (hz : Γ.get lCz = none)
+    (hCn : Γ.get lCn = some (BitVec.ofNat 64 us.length)) (hz : Γ.get lCz = none) (hzm : Γ.get lCzm = none)
     (hr : SpecR (Inv (ctxH C (fillI B (us.map UInt64.toBitVec) od us.length)) s ((lCi, BitVec.ofNat 64 us.length) ::
       (lDst, cellA C (od + us.length)) :: (lSrc, cellA C (os + us.length)) ::
       (lFw, hashF (us.map UInt64.toBitVec)) :: (lNh, (foldW us).toBitVec) :: Γ) [] D) rest s m R) :
@@ -129,7 +164,9 @@ theorem specR_copyHashI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ :
   have gnh : Γ1.get lNh = some (foldW (us.take i)).toBitVec := by simp +decide [Γ1, G, Env.get]
   have gcz : Γ1.get lCz = some us[i].toBitVec := by simp [Γ1, Env.get]
   have hnh : Step (Inv (σ := σ) C1 s Γ1 [] D)
-      (.ite (vv lCi) (.assign .local lNh (mixExp (vv lNh) (vv lCz))) (.assign .local lNh (vv lCz)))
+      (.ite (vv lCi)
+        (.seq (.assign .local lCzm (.panop .mul [vv lCz, M])) (.assign .local lNh (mixKExp (vv lNh) (vv lCzm))))
+        (.assign .local lNh (vv lCz)))
       (Inv C1 s ((lNh, (foldW (us.take (i + 1))).toBitVec) :: Γ1) [] D) := by
     refine step_ifCH (vv lCi) (BitVec.ofNat 64 i) (by simp +decide [Γ1, G, sev, vv, Env.get]) (fun hw => ?_) (fun hw => ?_)
     · have hi1 : 1 ≤ i := by
@@ -137,7 +174,19 @@ theorem specR_copyHashI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ :
         · subst h0; exact absurd rfl hw
         · exact h0
       rw [foldW_take_succ us i hi1 hi]
-      exact step_mixI lNh lNh lCz _ _ hD.2.2.2.2.1 gnh gcz
+      have gzm : Γ1.get lCzm = none := by simp +decide [Γ1, G, Env.get]; exact hzm
+      refine step_mono (step_seq (step_assignI lCzm _ (us[i] * 0xc6a4a7935bd1e995).toBitVec hDm ?_)
+        (step_mixKI lNh lNh lCzm (foldW (us.take i)) us[i] hD.2.2.2.2.1 ?_ ?_)) (fun _ h => h)
+        (fun t ht => inv_envMono ht (fun z v hz => ?_))
+      · simp [sev, vv, gcz, M]
+      · simp only [Env.get_cons, show lNh ≠ lCzm by decide, ite_false]; exact gnh
+      · simp [Env.get_cons]
+      · simp only [Env.get_cons] at hz ⊢
+        by_cases e1 : z = lNh
+        · simp only [e1, ite_true] at hz ⊢; exact hz
+        by_cases e2 : z = lCzm
+        · subst e2; simp only [e1, ite_false] at hz; rw [gzm] at hz; exact absurd hz (by simp)
+        simp only [e1, e2, ite_false] at hz ⊢; exact hz
     · have hi0 : i = 0 := by
         have := congrArg BitVec.toNat hw; simp at this; omega
       subst hi0

@@ -32,6 +32,13 @@ def nS := ofString "nbs"
 def nT := ofString "nbt"
 def fLitB := ofString "litBlk"
 
+namespace LitHash
+/-- `litBlk` and the `litHash` it calls, in the code table. -/
+abbrev LitBCode (C : Ctx) : Prop :=
+  C.code.lookup fLitB = some ([(iLx, .one)], litBlkBody C, .one) ∧
+    C.code.lookup fLitHash = some ([(lhX, .one)], lhBody C, .one)
+end LitHash
+
 @[simp] theorem nb_nA_ne_nB : nA ≠ nB := by decide
 @[simp] theorem nb_nA_ne_nX : nA ≠ nX := by decide
 @[simp] theorem nb_nA_ne_nY : nA ≠ nY := by decide
@@ -308,13 +315,13 @@ theorem sev_size (Γ : Env) (len : Nat) (hl : len < 2 ^ 58) (h : Γ.get nL = som
 /-- After the size test passed: intern from the block and return `some h`. -/
 theorem tail_call (ra : ConPanqueque.Hash.RuntimeAssumptions) {C0 : Ctx} (hok : CtxOK C0) {H : List (BitVec 64)}
     {s : AState} {Γ : Env} {D : List MlS} (r o : Nat) (hpre : C0.H <+: H) (hb : BlkAt H o (limbs r))
-    (hcl : C0.code.lookup fLitB = some ([(iLx, .one)], litBlkBody C0, .one))
+    (hcl : LitHash.LitBCode C0)
     (hR : Γ.get nR = some (cellA C0 o)) (hD : nH ∈ D) :
     SpecR (σ := σ) (Inv (ctxH C0 H) s Γ [] D)
       (.seq (.call (some (some (.local, nH), none)) fLitB [vv nR]) (.return (.op .add [vv nH, .const 1]))) s
       (internE (.lit (.natVal r)) >>= fun x => pure (some x)) (UD.PostO C0) := by
-  refine specR_callKH nH fLitB [iLx] [vv nR] (litBlkBody C0) [cellA C0 o] (by decide) rfl hD hcl
-    ⟨by simp [hR], trivial⟩ (litBlk_spec ra (ctxH C0 H) (ctxOK_H hok _) s r o hb) (fun a s' H' hp => ?_)
+  refine specR_callKH nH fLitB [iLx] [vv nR] (litBlkBody C0) [cellA C0 o] (by decide) rfl hD hcl.1
+    ⟨by simp [hR], trivial⟩ (litBlk_spec ra (ctxH C0 H) (ctxOK_H hok _) hcl.2 s r o hb) (fun a s' H' hp => ?_)
   refine specR_returnI _ (Enc.idxW a + 1) (by simp [sev]) (fun t ht => ?_)
   exact ⟨H', hpre.trans hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
@@ -348,7 +355,7 @@ theorem tail_test {α : Type} {C0 : Ctx} (hok : CtxOK C0) {H : List (BitVec 64)}
 
 theorem tail_plain (ra : ConPanqueque.Hash.RuntimeAssumptions) {C0 : Ctx} (hok : CtxOK C0) {H : List (BitVec 64)}
     {s : AState} {Γ : Env} {D : List MlS} (r o : Nat) (hpre : C0.H <+: H) (hb : BlkAt H o (limbs r))
-    (hcl : C0.code.lookup fLitB = some ([(iLx, .one)], litBlkBody C0, .one))
+    (hcl : LitHash.LitBCode C0)
     (hR : Γ.get nR = some (cellA C0 o)) (hD : nL ∈ D ∧ nM ∈ D ∧ nH ∈ D) :
     SpecR (σ := σ) (Inv (ctxH C0 H) s Γ [] D) (nbTail C0) s
       (internE (.lit (.natVal r)) >>= fun x => pure (some x)) (UD.PostO C0) :=
@@ -358,7 +365,7 @@ theorem tail_plain (ra : ConPanqueque.Hash.RuntimeAssumptions) {C0 : Ctx} (hok :
 
 theorem tail_sized (ra : ConPanqueque.Hash.RuntimeAssumptions) {C0 : Ctx} (hok : CtxOK C0) {H : List (BitVec 64)}
     {s : AState} {Γ : Env} {D : List MlS} (r o : Nat) (hpre : C0.H <+: H) (hb : BlkAt H o (limbs r))
-    (hcl : C0.code.lookup fLitB = some ([(iLx, .one)], litBlkBody C0, .one))
+    (hcl : LitHash.LitBCode C0)
     (hR : Γ.get nR = some (cellA C0 o)) (hD : nL ∈ D ∧ nM ∈ D ∧ nH ∈ D) :
     SpecR (σ := σ) (Inv (ctxH C0 H) s Γ [] D) (nbTail C0) s (litNatSized r) (UD.PostO C0) :=
   tail_test hok r o hpre hb hR ⟨hD.1, hD.2.1⟩

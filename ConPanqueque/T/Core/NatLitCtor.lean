@@ -197,7 +197,7 @@ structure NlCodes (C : Ctx) : Prop where
   lit : C.code.lookup fLitH = some ([Big.cH].map (fun p => (p, ShapeHOL.one)), litBody C, .one)
   ic : C.code.lookup fInternConst = some ([(lEn, .one), (lEus, .one)], constBody, .one)
   sub : C.code.lookup fSub = some (subParams.map (fun p => (p, ShapeHOL.one)), subBody C, .one)
-  litb : C.code.lookup fLitB = some ([(iLx, .one)], litBlkBody C, .one)
+  litb : ConPanqueque.T.Big.LitHash.LitBCode C
   ia : C.code.lookup fInternApp = some ([(lEf, .one), (lEa, .one)], internAppBody, .one)
 
 theorem nl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : NlCodes C)
@@ -275,7 +275,7 @@ theorem nl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     have hok5 := ctxOK_H hok H5
     simp only [Nat.add_sub_cancel] at hbd ⊢
     refine specR_callKH (C := ctxH C H5) nlT fLitB [iLx] [vv nlD] (litBlkBody C) [cellA C od] (by decide) rfl
-      (by decide) hc.litb ⟨by simp; rfl, trivial⟩ (litBlk_spec ra (ctxH C H5) hok5 s1 k od hbd)
+      (by decide) hc.litb.1 ⟨by simp; rfl, trivial⟩ (litBlk_spec ra (ctxH C H5) hok5 hc.litb.2 s1 k od hbd)
       (fun l s2 H6 hp6 => ?_)
     refine specR_congr (m' := internAppE sc l >>= fun r => pure r) (by simp [internAppE]) ?_
     refine specR_internAppI (C := ctxH C H6) ra (ctxOK_H hok H6) hc.ia nlR (vv nlC) (vv nlT) sc l

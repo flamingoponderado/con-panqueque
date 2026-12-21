@@ -387,8 +387,7 @@ theorem bigNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       ConPanqueque.T.Big.mulBody C, .one))
     (hcA : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
       ConPanqueque.T.Big.addBody C, .one))
-    (hcB : C.code.lookup ConPanqueque.T.Big.fLitB =
-      some ([(ConPanqueque.T.Big.iLx, .one)], ConPanqueque.T.Big.litBlkBody C, .one))
+    (hcB : ConPanqueque.T.Big.LitHash.LitBCode C)
     (hcD : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [kD2, kM2, kH2, kL2, fx, fh, kX2, kT2, kY2, kP2, kS2], x ∈ D)
@@ -419,9 +418,9 @@ theorem bigNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     (fun H5 o5 hp5 hb5 => ?_)
   have hp5' : C.H <+: H5 := hp5
   refine ConPanqueque.T.Big.specR_callKH (C := ctxH C H5) fh ConPanqueque.T.Big.fLitB [ConPanqueque.T.Big.iLx]
-    [vv kS2] (ConPanqueque.T.Big.litBlkBody C) [cellA C o5] (by decide) rfl (hD fh (by simp)) hcB
+    [vv kS2] (ConPanqueque.T.Big.litBlkBody C) [cellA C o5] (by decide) rfl (hD fh (by simp)) hcB.1
     ⟨by simp +decide [sev, vv, Env.get_cons], trivial⟩
-    (ConPanqueque.T.Big.litBlk_spec ra (ctxH C H5) (ctxOK_H hok _) s _ o5 hb5) (fun a s' H6 hp6 => ?_)
+    (ConPanqueque.T.Big.litBlk_spec ra (ctxH C H5) (ctxOK_H hok _) hcB.2 s _ o5 hb5) (fun a s' H6 hp6 => ?_)
   have hp6' : H5 <+: H6 := hp6
   refine specR_weakenH (C := C) (H := H6) (hp5'.trans hp6') ?_
   refine specR_tblSetI hok jE cap st.exprs hrel hcap (vv fTE) (vv fI) (vv fh)

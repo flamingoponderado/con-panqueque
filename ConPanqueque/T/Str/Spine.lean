@@ -464,7 +464,7 @@ theorem sl_none (C : Ctx) (vals : List (BitVec 64)) :
 structure SlCodes (C : Ctx) : Prop where
   sl : C.code.lookup fSl = some (slParams.map (fun p => (p, ShapeHOL.one)), slBody, .one)
   lw : C.code.lookup fLitW = some ([(wV, .one)], lwBody C, .one)
-  lb : C.code.lookup fLitB = some ([(iLx, .one)], litBlkBody C, .one)
+  lb : ConPanqueque.T.Big.LitHash.LitBCode C
   ia : C.code.lookup fInternApp = some ([(lEf, .one), (lEa, .one)], internAppBody, .one)
 
 theorem sl_tail (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : CtxOK C) (hc : SlCodes C)

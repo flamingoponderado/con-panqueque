@@ -109,8 +109,7 @@ structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   cRN : C.code.lookup fReadNat = some ([(sB, .one), (sI, .one), (sE, .one)], rnFun, .one)
   cLitW : C.code.lookup ConPanqueque.T.Str.fLitW =
     some ([(ConPanqueque.T.Str.wV, .one)], ConPanqueque.T.Str.lwBody C, .one)
-  cLitB : C.code.lookup ConPanqueque.T.Big.fLitB =
-    some ([(ConPanqueque.T.Big.iLx, .one)], ConPanqueque.T.Big.litBlkBody C, .one)
+  cLitB : ConPanqueque.T.Big.LitHash.LitBCode C
   l13 : C.code.lookup (fLine 13) = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue strVL (strVLineP C), .one)
   l20 : C.code.lookup (fLine 20) = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue natVL (natVLineP C), .one)
   cMul : C.code.lookup ConPanqueque.T.Big.fMul = some (ConPanqueque.T.Big.mulParams.map (fun p => (p, ShapeHOL.one)),
