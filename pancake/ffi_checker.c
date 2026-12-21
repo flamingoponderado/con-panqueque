@@ -117,10 +117,12 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
 #define REL_T0 (1UL << 24)   /* the store bands: kind k, tier t at T0 + (2k + t) * TW */
 #define REL_NSCR 19          /* the scratch tier's store tables (tier 1), emptied when a value record ends */
 /* The bands main() asks huge pages for (madvise MADV_HUGEPAGE): the large, randomly accessed tables whose
-   page-table walks cost the most -- the instL memo and the two whnfCore mode memos (memo regions 1, 17, 18),
+   page-table walks cost the most -- the instL memo, the two whnfCore mode memos and memo region 19 (1, 17, 18, 19),
    the scratch tier's app, lam and forallE tables (kinds 13, 14, 15) -- plus the persistent app table's band.
-   (The value heap too was slower: more sys time, no user-time gain.)  Huge pages change no value the program
-   reads (fresh pages still read zero).  The instL memo (region 1) is advised at once, even for small inputs:
+   The scratch literal table (kind 17) is there for its key heap: big-Nat arithmetic fills it with gigabytes
+   of fresh limbs, and 4 KiB faults were a third of gf3-matrix-product's time (816k faults, 3.25 -> 2.27 s).
+   The value heap and the program's stack are advised for the same reason: fewer faults (app-lam 42 -> 28 ms,
+   proj-app-lazy-delta -1%).  Huge pages change no value the program reads (fresh pages still read zero).  The instL memo (region 1) is advised at once, even for small inputs:
    it is direct-mapped (2^16 cells now; 2^20 when this was measured), so its hashed inserts touch a fresh 4 KiB
    page nearly every time, and one large declaration can fault in all of it (shift-cascade at 2^20 cells: 11.7k
    faults, 25 -> 15 ms with the advice).  At 2^16 cells the two 1 MiB arrays fit in one huge page each, where
@@ -132,32 +134,36 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
 #define REL_OD 37
 #define REL_LP 5
 #define REL_A0 ((1UL << 24) + 76 * REL_TW + 8 * (1UL << 30))
-static const unsigned long thp_memo[] = { 1, 17, 18 }, thp_scr[] = { 13, 14, 15 };
+static const unsigned long thp_memo[] = { 1, 17, 18, 19 }, thp_scr[] = { 13, 14, 15, 17 };
 static int thp_on;
 static int thp_band(unsigned long r) {
   if (!thp_on) return 0;
-  for (unsigned i = 0; i < 3; i++) if (r == thp_memo[i] || r == REL_NREG + thp_scr[i]) return 1;
+  for (unsigned i = 0; i < 4; i++) if (r == thp_memo[i] || r == REL_NREG + thp_scr[i]) return 1;
   return 0;
 }
 /* Inputs below this size get the huge-page advice only once the process has used THP_DELAY_MS of CPU
    time (a one-shot ITIMER_PROF): their tables start small, and the first touch of an advised band can cost
-   a 2 MiB allocation (with compaction on a loaded machine) -- tens of ms, which a short run should not
-   pay; a long run on a small input (deep reduction) gains 5-10% from fewer TLB misses.  The advice only
+   a 2 MiB allocation (with compaction on a loaded machine), which a very short run should not pay; a long
+   run on a small input (deep reduction) gains 5-10% from fewer TLB misses, and 20 ms (was 150) gains 2% more
+   on 1-2 s runs without slowing the short ones.  The advice only
    changes how fresh pages are backed, never a value the program reads, so when it lands does not matter. */
 #define THP_MIN_INPUT (32UL << 20)
-#define THP_DELAY_MS 150
+#define THP_DELAY_MS 20
 #include <signal.h>
 #include <sys/time.h>
-static char *thp_mem;
+static char *thp_mem, *thp_stack;
+static unsigned long thp_stack_len;
 static void thp_now(void) {
   if (thp_on) return;
   thp_on = 1;
   char *m = thp_mem;
-  for (unsigned i = 0; i < 3; i++) {
+  for (unsigned i = 0; i < 4; i++) {
     madvise(m + REL_M0 + thp_memo[i] * REL_TW, REL_TW, MADV_HUGEPAGE);
     madvise(m + REL_T0 + (2 * thp_scr[i] + 1) * REL_TW, REL_TW, MADV_HUGEPAGE);
   }
-  madvise(m + REL_A0, 1UL << 36, MADV_HUGEPAGE);
+  /* the persistent app table, and the value heap right after it */
+  madvise(m + REL_A0, (1UL << 36) + (256UL << 30), MADV_HUGEPAGE);
+  madvise(thp_stack, thp_stack_len, MADV_HUGEPAGE);
 }
 static void thp_alarm(int sig) { (void)sig; thp_now(); }
 /* Arm the deferred advice (main, and each forked worker: interval timers are not inherited). */
@@ -175,9 +181,9 @@ static void thp_arm(void) {
   it.it_value.tv_usec = (THP_DELAY_MS % 1000) * 1000;
   setitimer(ITIMER_PROF, &it, NULL);
 }
-static void thp_advise(char *m) {
+static void thp_advise(char *m, char *stack, unsigned long stack_len) {
   if (getenv("PNK_NOTHP")) return;
-  thp_mem = m;
+  thp_mem = m; thp_stack = stack; thp_stack_len = stack_len;
   madvise(m + REL_M0 + 1 * REL_TW, REL_TW, MADV_HUGEPAGE);
   madvise(m + REL_M0 + REL_OD * REL_TW, REL_TW, MADV_HUGEPAGE);
   madvise(m + REL_M0 + REL_LP * REL_TW, REL_TW, MADV_HUGEPAGE);
@@ -380,7 +386,7 @@ int main(void) {
   char *m = mmap(PNK_BASE, mem + stack, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
   if (m == MAP_FAILED || m != PNK_BASE) { perror("mmap"); return 3; }
-  thp_advise(m);
+  thp_advise(m, m + mem, stack);
   cml_heap = m;
   cml_stack = m + mem;
   cml_stackend = m + mem + stack;
