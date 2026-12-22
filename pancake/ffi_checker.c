@@ -210,46 +210,93 @@ static int thp_band(unsigned long r) {
 #include <sys/time.h>
 static char *thp_mem, *thp_stack;
 static unsigned long thp_stack_len;
-static void thp_now(void) {
-  if (thp_on) return;
-  thp_on = 1;
+/* Huge pages help only while the kernel has free 2 MiB blocks.  When memory is fragmented each fault in an
+   advised region first tries to compact memory, usually in vain, and that can cost far more than the huge
+   pages save (gf3-matrix-product: 4 s without the advice, 12-20 s with it).  So the advice is given only while
+   /proc/buddyinfo shows enough free blocks of order >= 9, and thp_tick, every THP_TICK_MS of CPU time, takes it
+   back when they run low and gives it again when they return.  An unreadable buddyinfo counts as none free. */
+#define THP_LOW 256   /* 2 MiB blocks: below this, stop asking (512 MiB) */
+#define THP_HIGH 1024 /* start asking (2 GiB) */
+#define THP_TICK_MS 50
+#include <fcntl.h>
+#include <signal.h>
+#include <sys/time.h>
+static unsigned long thp_free_blocks(void) { /* async-signal-safe: open, read, close */
+  char b[4096];
+  int fd = open("/proc/buddyinfo", O_RDONLY | O_CLOEXEC);
+  if (fd < 0) return 0;
+  ssize_t n = read(fd, b, sizeof b);
+  close(fd);
+  unsigned long total = 0;
+  for (ssize_t i = 0; i < n; ) { /* a line: Node N, zone NAME c0 c1 ... : c_k free blocks of 2^k pages */
+    while (i < n && b[i] != '\n' && !(b[i] == 'z' && i + 4 < n && memcmp(b + i, "zone", 4) == 0)) i++;
+    if (i < n && b[i] == 'z') {
+      i += 4;
+      while (i < n && b[i] == ' ') i++;
+      while (i < n && b[i] != ' ' && b[i] != '\n') i++; /* the zone's name */
+      for (int k = 0; i < n && b[i] != '\n'; ) {
+        if (b[i] < '0' || b[i] > '9') { i++; continue; }
+        unsigned long v = 0;
+        while (i < n && b[i] >= '0' && b[i] <= '9') v = v * 10 + (unsigned long)(b[i++] - '0');
+        if (k >= 9 && k < 20) total += v << (k - 9);
+        k++;
+      }
+    }
+    while (i < n && b[i] != '\n') i++;
+    i++;
+  }
+  return total;
+}
+static void thp_set_small(int advice) {
+  madvise(thp_mem + REL_M0 + 1 * REL_TW, REL_TW, advice);
+  madvise(thp_mem + REL_M0 + REL_OD * REL_TW, REL_TW, advice);
+  madvise(thp_mem + REL_M0 + REL_LP * REL_TW, REL_TW, advice);
+}
+static void thp_set(int advice) {
   char *m = thp_mem;
   for (unsigned i = 0; i < 4; i++) {
-    madvise(m + REL_M0 + thp_memo[i] * REL_TW, REL_TW, MADV_HUGEPAGE);
-    madvise(m + REL_T0 + (2 * thp_scr[i] + 1) * REL_TW, REL_TW, MADV_HUGEPAGE);
+    madvise(m + REL_M0 + thp_memo[i] * REL_TW, REL_TW, advice);
+    madvise(m + REL_T0 + (2 * thp_scr[i] + 1) * REL_TW, REL_TW, advice);
   }
   /* the persistent app table, and the value heap right after it */
-  madvise(m + REL_A0, (1UL << 36) + (256UL << 30), MADV_HUGEPAGE);
-  madvise(thp_stack, thp_stack_len, MADV_HUGEPAGE);
+  madvise(m + REL_A0, (1UL << 36) + (256UL << 30), advice);
+  madvise(thp_stack, thp_stack_len, advice);
 }
-static void thp_alarm(int sig) { (void)sig; thp_now(); }
-/* Arm the deferred advice (main, and each forked worker: interval timers are not inherited). */
+/* thp_on, once set, stays set: the regions may hold huge pages, which the release call must not split. */
+static int thp_asking;
+static void thp_tick(int sig) {
+  (void)sig;
+  unsigned long n = thp_free_blocks();
+  if (thp_asking && n < THP_LOW) {
+    thp_set(MADV_NOHUGEPAGE); thp_set_small(MADV_NOHUGEPAGE); thp_asking = 0;
+  } else if (!thp_asking && n >= THP_HIGH) {
+    thp_on = 1; thp_set(MADV_HUGEPAGE); thp_set_small(MADV_HUGEPAGE); thp_asking = 1;
+  }
+}
+/* Start the ticks (main, and each forked worker: interval timers are not inherited). */
 static void thp_arm(void) {
-  if (thp_on || !thp_mem) return;
+  if (!thp_mem) return;
   struct sigaction sa;
   memset(&sa, 0, sizeof sa);
-  sa.sa_handler = thp_alarm;
+  sa.sa_handler = thp_tick;
   sa.sa_flags = SA_RESTART;
   sigemptyset(&sa.sa_mask);
   if (sigaction(SIGPROF, &sa, NULL) != 0) return;
   struct itimerval it;
   memset(&it, 0, sizeof it);
-  it.it_value.tv_sec = THP_DELAY_MS / 1000;
-  it.it_value.tv_usec = (THP_DELAY_MS % 1000) * 1000;
+  it.it_value.tv_usec = (thp_on ? THP_TICK_MS : THP_DELAY_MS) * 1000;
+  it.it_interval.tv_usec = THP_TICK_MS * 1000;
   setitimer(ITIMER_PROF, &it, NULL);
 }
 static void thp_advise(char *m, char *stack, unsigned long stack_len) {
   if (getenv("PNK_NOTHP")) return;
   thp_mem = m; thp_stack = stack; thp_stack_len = stack_len;
-  madvise(m + REL_M0 + 1 * REL_TW, REL_TW, MADV_HUGEPAGE);
-  madvise(m + REL_M0 + REL_OD * REL_TW, REL_TW, MADV_HUGEPAGE);
-  madvise(m + REL_M0 + REL_LP * REL_TW, REL_TW, MADV_HUGEPAGE);
-  struct stat st;
-  if (fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT) {
-    thp_arm();
-    return;
+  if (thp_free_blocks() >= THP_HIGH) {
+    thp_set_small(MADV_HUGEPAGE);
+    struct stat st;
+    if (!(fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT)) thp_tick(0);
   }
-  thp_now();
+  thp_arm();
 }
 static double rel_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double rel_next = 0, rel_cost = 0; static int rel_off = -1; static unsigned char *rel_vec;
