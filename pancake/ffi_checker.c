@@ -55,7 +55,7 @@ void ffiread(unsigned char *c, long clen, unsigned char *a, long alen) {
    Nat.mod, Nat.gcd, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight; ConLeche/Kernel/CheckDecl.lean),
    and then only that operation's own, so the file has to cover the operations whose names the input has.
    Partial file k covers the operations of level <= k below (scripts/gen_pins_text.py, LEVELS).
-   The scan reads the name lines as lean4export writes them, `{"in":N,"str":{"pre":P,"str":"S"}}`; anything it
+   The scan reads the name lines as lean4export writes them, `{"in":N,"str":{"pre":P,"str":"S"}}`, or with a space after each colon and comma; anything it
    does not recognise counts as needing the whole file: an input that is not a regular file or is large, one
    not marked as lean4export's or whose first name line looks different, two names `Nat`, and a `\u00xx` escape
    in a name (the only `\u` escapes that can spell one of these ASCII names).
@@ -73,23 +73,29 @@ static int pin_level_of(const char *s, size_t n) {
   return 0;
 }
 static int scan_pin_level(const char *m, size_t len) {
-  static const char mark[] = ",\"str\":{\"pre\":", mid[] = ",\"str\":\"";
+  /* the two styles exports come in: no spaces, or one after each colon and comma */
+  static const struct { const char *meta, *in, *mark, *mid; } styles[2] = {
+    { "\"name\":\"lean4export\"", "{\"in\":", ",\"str\":{\"pre\":", ",\"str\":\"" },
+    { "\"name\": \"lean4export\"", "{\"in\": ", ", \"str\": {\"pre\": ", ", \"str\": \"" } };
   const char *end = m + len, *nl = memchr(m, '\n', len);
-  if (!nl || !memmem(m, nl - m, "\"name\":\"lean4export\"", 20)) return PIN_FULL;
-  if (end - nl < 7 || memcmp(nl + 1, "{\"in\":", 6) != 0) return PIN_FULL;
+  if (!nl || end - nl < 9) return PIN_FULL;
+  int sp = nl[7] == ' ';
+  const char *in = styles[sp].in, *mark = styles[sp].mark, *mid = styles[sp].mid;
+  size_t inl = strlen(in), markl = strlen(mark), midl = strlen(mid);
+  if (!memmem(m, nl - m, styles[sp].meta, strlen(styles[sp].meta)) || memcmp(nl + 1, in, inl) != 0) return PIN_FULL;
   unsigned long nat = 0; /* the index of the name `Nat` */
   int level = 0;
-  for (const char *p = m; (p = memmem(p, end - p, mark, sizeof mark - 1)) != NULL; ) {
+  for (const char *p = m; (p = memmem(p, end - p, mark, markl)) != NULL; ) {
     /* the name's index, the digits before the mark */
     const char *q = p;
     unsigned long id = 0, pre = 0, w = 1;
     while (q > m && q[-1] >= '0' && q[-1] <= '9') { q--; id += w * (unsigned long)(*q - '0'); w *= 10; }
-    if (q == p || q - m < 6 || memcmp(q - 6, "{\"in\":", 6) != 0) return PIN_FULL;
-    p += sizeof mark - 1;
+    if (q == p || (size_t)(q - m) < inl || memcmp(q - inl, in, inl) != 0) return PIN_FULL;
+    p += markl;
     const char *d = p;
     while (p < end && *p >= '0' && *p <= '9') pre = pre * 10 + (unsigned long)(*p++ - '0');
-    if (p == d || (size_t)(end - p) < sizeof mid || memcmp(p, mid, sizeof mid - 1) != 0) return PIN_FULL;
-    p += sizeof mid - 1;
+    if (p == d || (size_t)(end - p) <= midl || memcmp(p, mid, midl) != 0) return PIN_FULL;
+    p += midl;
     const char *s = p;
     while (p < end && *p != '"') {
       if (*p == '\\') {
@@ -194,7 +200,7 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
 #define REL_LP 5
 #define REL_A0 ((1UL << 24) + 76 * REL_TW + 8 * (1UL << 30))
 static const unsigned long thp_memo[] = { 1, 17, 18, 19 }, thp_scr[] = { 13, 14, 15, 17 };
-static int thp_on;
+static int thp_on, thp_small; /* thp_small: the direct-mapped caches were advised at the start */
 static int thp_band(unsigned long r) {
   if (!thp_on) return 0;
   for (unsigned i = 0; i < 4; i++) if (r == thp_memo[i] || r == REL_NREG + thp_scr[i]) return 1;
@@ -220,6 +226,7 @@ static unsigned long thp_stack_len;
 #define THP_LOW 256   /* 2 MiB blocks: below this, stop asking (512 MiB) */
 #define THP_HIGH 1024 /* start asking (2 GiB) */
 #define THP_TICK_MS 50
+#define THP_FEW 64     /* enough for the direct-mapped caches, which take six */
 #include <fcntl.h>
 #include <signal.h>
 #include <sys/time.h>
@@ -293,8 +300,9 @@ static void thp_arm(void) {
 static void thp_advise(char *m, char *stack, unsigned long stack_len) {
   if (getenv("PNK_NOTHP")) return;
   thp_mem = m; thp_stack = stack; thp_stack_len = stack_len;
-  if (thp_free_blocks() >= THP_HIGH) {
-    thp_set_small(MADV_HUGEPAGE);
+  unsigned long fr = thp_free_blocks();
+  if (fr >= THP_FEW) { thp_set_small(MADV_HUGEPAGE); thp_small = 1; }
+  if (fr >= THP_HIGH) {
     struct stat st;
     if (!(fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT)) thp_tick(0);
   }
@@ -304,24 +312,26 @@ static void thp_advise(char *m, char *stack, unsigned long stack_len) {
    the three direct-mapped caches (memo regions 1, 5, 37: two 1 MiB arrays each, hashed, so all of it is
    touched soon), the first size of the scratch app, lam and literal tables, and the front of the areas that
    fill in order as lines are read, at a fraction of the bytes parsed (the input and the pins) that measured
-   runs reach.  Fresh pages still read zero, and a kernel without MADV_POPULATE_WRITE (before 5.14) refuses
+   runs reach.  Inputs under 256 KiB get only the caches, and only if those were not given huge pages.  Fresh pages still read zero, and a kernel without MADV_POPULATE_WRITE (before 5.14) refuses
    the call and changes nothing.  Called when the pins have been read, before the first line is parsed. */
 #ifndef MADV_POPULATE_WRITE
 #define MADV_POPULATE_WRITE 23
 #endif
 #define POP_MIN_INPUT (256UL << 10)
+#define POP_MIN_DM (24UL << 10)
 #define POP_MAX (32UL << 20)
 static void prefault(unsigned long pins) {
   char *m = PNK_BASE;
   struct stat st;
   if (getenv("PNK_NOPOP") || fstat(0, &st) != 0 || !S_ISREG(st.st_mode)) return;
   unsigned long n = (unsigned long)st.st_size;
-  if (n < POP_MIN_INPUT) return;
+  if (n < POP_MIN_DM || (n < POP_MIN_INPUT && thp_small)) return;
   static const unsigned long dm[] = { 1, REL_LP, REL_OD };
   for (unsigned i = 0; i < 3; i++) {
     madvise(m + REL_M0 + dm[i] * REL_TW + (1UL << 30), 257UL << 12, MADV_POPULATE_WRITE);
     madvise(m + REL_M0 + dm[i] * REL_TW + (2UL << 30), 258UL << 12, MADV_POPULATE_WRITE);
   }
+  if (n < POP_MIN_INPUT) return;
   static const struct { unsigned long band, off, pages; } fx[] = {
     { 27, 0, 129 }, { 27, 1UL << 30, 56 }, { 27, 3UL << 30, 111 }, { 28, 0, 33 }, { 30, 0, 33 }, { 58, 0, 33 } };
   for (unsigned i = 0; i < sizeof fx / sizeof fx[0]; i++)
