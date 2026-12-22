@@ -1,6 +1,7 @@
 import ConPanqueque.Front.ScanKB
 import ConPanqueque.Scan.KeyFun
 import ConPanqueque.Scan.FastAppL
+import ConPanqueque.Scan.FastWord
 
 /-! # The app line's fast scanner
 
@@ -108,6 +109,25 @@ theorem genLit_frame (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Li
       refine ⟨_, rfl, kf_set t u1 A bs j kl hu1 sOk _ (Or.inr (Or.inr rfl)), by lk; simp [litsL, e, hc, bw], fun x h1 h2 => by lk [u1]⟩
 
 
+/-- `litW` in `genLit_frame`'s form. -/
+theorem litW_frame (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (j kl : Nat)
+    (hb : BytesAt t A bs) (cs : List UInt8) (u : PanSemStateFiniteExact 64 σ) (hu : KF t A bs j kl u)
+    (hk : j + 0 + cs.length < 2 ^ 64) (lo : u.locals.lookup sOk = some (.val (.word (bw (true = true))))) :
+    ∃ u', evaluateHOLFiniteState u (FW.litW cs) = (none, u') ∧ KF t A bs j kl u' ∧
+      u'.locals.lookup sOk = some (.val (.word (bw ((true && litsL bs j cs 0) = true)))) ∧
+      ∀ x, x ≠ sY → x ≠ sOk → u'.locals.lookup x = u.locals.lookup x := by
+  by_cases hc : cs ≠ [] ∧ cs.all (· != 0) = true
+  · obtain ⟨m, d, c, g, b, lb, ln, lj, ll, ⟨wx, lx⟩, ⟨wy, ly⟩, -⟩ := id hu
+    obtain ⟨u', hr, ⟨m', d', c', g', b', fr⟩, hq⟩ := FW.litW_run u A bs j (bytesAt_congr hb m d b) cs hc.1 hc.2
+      (by omega) lb ln lj (by rw [lo]; rfl)
+    have lo' := hq _ (List.mem_singleton.mpr rfl)
+    have fr' : ∀ x, x ≠ sOk → u'.locals.lookup x = u.locals.lookup x := fun x h => fr x (by simpa using h)
+    refine ⟨u', hr, ⟨m'.trans m, d'.trans d, c'.trans c, g'.trans g, b'.trans b, ?_, ?_, ?_, ?_, ⟨wx, ?_⟩, ⟨wy, ?_⟩, ⟨_, lo'⟩⟩,
+      by rw [Bool.true_and]; exact lo', fun x _ h => fr' x h⟩
+    all_goals (rw [fr' _ (by decide)]; assumption)
+  · rw [show FW.litW cs = genLit cs 0 from ite_eq_right hc]
+    exact genLit_frame t A bs j kl hb cs 0 true u hu hk lo
+
 theorem retK_ite {KB : BitVec 64} {u : PanSemStateFiniteExact 64 σ} {e : ExpHOL 64} {p q : ProgHOL 64} {w : BitVec 64}
     {P : BitVec 64 → BitVec 64 → BitVec 64 → BitVec 64 → Prop}
     (he : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a)) e = some (.val (.word w)))
@@ -134,7 +154,7 @@ def retZ : ProgHOL 64 :=
 
 /-- The literal `cs` at `j`, or no match. -/
 def litSeg (cs : List UInt8) (rest : ProgHOL 64) : ProgHOL 64 :=
-  .seq (.assign .local sOk (.const 1)) (.seq (genLit cs 0) (.ite (vv sOk) rest retZ))
+  .seq (.assign .local sOk (.const 1)) (.seq (FW.litW cs) (.ite (vv sOk) rest retZ))
 
 /-- `litSeg cs rest` behind a one-byte guard: when the byte at `j + k` is not `c` there is no match, so the
 key buffer is cleared and `0` returned at once instead of comparing the whole literal. -/
@@ -144,15 +164,14 @@ def litSegG (k c : Nat) (cs : List UInt8) (rest : ProgHOL 64) : ProgHOL 64 :=
 def advSeg (k : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local sJ (.op .add [vv sJ, .const (BitVec.ofNat 64 k)])) rest
 
-/-- A digit run of 1 to 18 digits with no leading zero at `j`, read into `x`; `j` moves past it. -/
+/-- A digit run of 1 to 18 digits with no leading zero at `j`, read into `x`; `j` moves past it.  One pass (`numW`):
+the value is taken only when the run is short enough not to wrap. -/
 def numSeg (x : MlS) (rest : ProgHOL 64) : ProgHOL 64 :=
-  .seq (.call (some (some (.local, sQf), none)) fSkipDigits [vv sB, vv sN, vv sJ])
-    (.seq (bAt sY (vv sJ))
-      (.ite (eAnd (.cmp .lower (vv sJ) (vv sQf)) (.cmp .lower (vv sQf) (addE (vv sJ) (kc 19))))
-        (.ite (eAnd (cEq sY 48) (.cmp .lower (addE (vv sJ) (kc 1)) (vv sQf))) retZ
-          (.seq (.call (some (some (.local, x), none)) fReadNat [vv sB, vv sJ, vv sQf])
-            (.seq (.assign .local sJ (vv sQf)) rest)))
-        retZ))
+  .seq (FW.numW x)
+    (.ite (eAnd (.cmp .lower (vv sJ) (vv sQf)) (.cmp .lower (vv sQf) (addE (vv sJ) (kc 19))))
+      (.ite (eAnd (cEq sY 48) (.cmp .lower (addE (vv sJ) (kc 1)) (vv sQf))) retZ
+        (.seq (.assign .local sJ (vv sQf)) rest))
+      retZ)
 
 def fastLocals : List (MlS × BitVec 64) :=
   [(sJ, 0), (sOk, 0), (sX, 0), (sY, 0), (sL, 0), (sQf, 0), (sAf, 0), (sFf, 0), (sEf, 0)]
@@ -214,7 +233,7 @@ theorem litSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
   have hkf1 : KF t A bs j 0 u1 := kf_set t u A bs j 0 ⟨m, d, c, g, b, lb, ln, lj, ll, hx, hy, ⟨wo, lo⟩⟩ sOk 1
     (Or.inr (Or.inr rfl))
   refine retK_seq e1 ?_ rfl rfl rfl rfl rfl
-  obtain ⟨u2, e2, hkf2, lo2, fr2⟩ := genLit_frame t A bs j 0 hb cs 0 true u1 hkf1 (by omega)
+  obtain ⟨u2, e2, hkf2, lo2, fr2⟩ := litW_frame t A bs j 0 hb cs u1 hkf1 (by omega)
     (by lk [u1]; rfl)
   obtain ⟨m2, d2, c2, g2, b2, -⟩ := id hkf2
   obtain ⟨m1, d1, c1, g1, b1, -⟩ := id hkf1
@@ -301,45 +320,41 @@ theorem numSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
       u'.locals.lookup x = some (.val (.word (BitVec.ofNat 64 v))) →
       (∀ y, y ≠ sQf → y ≠ sY → y ≠ x → y ≠ sJ → u'.locals.lookup y = u.locals.lookup y) → RetK KB u' rest P) :
     RetK KB u (numSeg x rest) P := by
-  obtain ⟨hkf, ⟨wq, lq⟩, ha, hf, he, hKB, hdom⟩ := hu
-  obtain ⟨m, d, c, g, b, lb, ln, lj, ll, hxx, ⟨wy, ly⟩, ho⟩ := hkf
+  have _ := hsd; have _ := hrn
+  obtain ⟨hkf, hq0, ha, hf, he, hKB, hdom⟩ := hu
+  obtain ⟨m, d, c, g, b, lb, ln, lj, ll, hxx, hyy, ho⟩ := hkf
   have hL : bs.length < 2 ^ 64 := by omega
   have hle := skipL_le_length isDigitN bs _ j rfl hj
-  have hge := skipL_ge isDigitN bs _ j rfl
-  generalize hq : skipDigitsL bs j = q at hle hge
-  simp only [skipDigitsL] at hq
-  rw [hq] at hle hge
+  have hxne : ∀ y, y = sB ∨ y = sN ∨ y = sL ∨ y = sX ∨ y = sOk ∨ y = sJ ∨ y = sY ∨ y = sQf ∨ y = FW.sCc → y ≠ x := by
+    intro y hy
+    rcases hy with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> rcases hx with rfl | rfl | rfl <;> decide
+  have hn := FW.numW_run u x A bs j (bytesAt_congr hb m d b) hj
+    ⟨(hxne sB (by simp)).symm, (hxne sN (by simp)).symm, (hxne sJ (by simp)).symm, (hxne sY (by simp)).symm,
+      (hxne sQf (by simp)).symm, (hxne FW.sCc (by simp)).symm⟩ lb ln lj hyy hq0
+    (by rcases hx with rfl | rfl | rfl <;> assumption)
   unfold numSeg
-  have hcall := call3_ret u sQf fSkipDigits sB sN sI (skFun digitTest) (vv sB) (vv sN) (vv sJ) A
-    (BitVec.ofNat 64 bs.length) (BitVec.ofNat 64 j) (BitVec.ofNat 64 q) wq
-    (by decide) (by decide) (by decide) (by rw [c]; exact hsd) (eval_vv u sB _ lb) (eval_vv u sN _ ln) (eval_vv u sJ _ lj) lq
-    (fun callee h1 h2 h3 => by
-      have := skFun_spec isDigitN digitTest digitTest_ok (callEntryStateHOLFinite u callee) A bs j
-        (bytesAt_congr (bytesAt_congr hb m d b) rfl rfl rfl) hj h1 h2 h3
-      rw [hq] at this; exact this)
-  rcases hcall with hs | ⟨u1, hu1, m1, d1, g1, c1, b1, lq1, lo1⟩
+  rcases hn with hs | ⟨u2, hu2, ⟨m2, d2, c2, g2, b2, fr⟩, hQ⟩
   · exact Or.inl (seq_stop u _ _ hs)
-  refine retK_seq hu1 ?_ m1 d1 g1 c1 b1
-  have L1 : ∀ y, y ≠ sQf → u1.locals.lookup y = u.locals.lookup y := lo1
-  have hbu1 : BytesAt u1 A bs := bytesAt_congr hb (m1.trans m) (d1.trans d) (b1.trans b)
-  have lj1 : u1.locals.lookup sJ = some (.val (.word (BitVec.ofNat 64 j))) := by rw [L1 _ (by decide)]; exact lj
-  have hby := bAt_spec u1 A bs sY (vv sJ) j hbu1 (by omega) wy (by rw [L1 _ (by decide)]; exact ly)
-    (by rw [L1 _ (by decide)]; exact lb) (by rw [L1 _ (by decide)]; exact ln) (eval_vv u1 sJ _ lj1)
-  let u2 := setVarHOLFinite sY (.val (.word (BitVec.ofNat 64 (byteL bs j).toNat))) u1
-  refine retK_seq hby ?_ rfl rfl rfl rfl rfl
-  have L2 : ∀ y, y ≠ sQf → y ≠ sY → u2.locals.lookup y = u.locals.lookup y := fun y h1 h2 => by
-    show (setVarHOLFinite sY _ u1).locals.lookup y = _; rw [lookup_setVar_other _ _ h2, L1 y h1]
-  have lj2 : u2.locals.lookup sJ = some (.val (.word (BitVec.ofNat 64 j))) := by rw [L2 _ (by decide) (by decide)]; exact lj
-  have lq2 : u2.locals.lookup sQf = some (.val (.word (BitVec.ofNat 64 q))) := by
-    show (setVarHOLFinite sY _ u1).locals.lookup sQf = _; rw [lookup_setVar_other _ _ (by decide)]; exact lq1
-  have ly2 : u2.locals.lookup sY = some (.val (.word (BitVec.ofNat 64 (byteL bs j).toNat))) := lookup_setVar_same _ _ _
+  refine retK_seq hu2 ?_ m2 d2 g2 c2 b2
+  have ly2 : u2.locals.lookup sY = some (.val (.word (BitVec.ofNat 64 (byteL bs j).toNat))) := hQ _ (.head _)
+  have lq2 : u2.locals.lookup sQf = some (.val (.word (BitVec.ofNat 64 (skipDigitsL bs j)))) :=
+    hQ (FW.sFq, BitVec.ofNat 64 (skipDigitsL bs j)) (.tail _ (.head _))
+  have lx2 : u2.locals.lookup x = some (.val (.word (BitVec.ofNat 64 (readL bs j (skipDigitsL bs j) 0)))) :=
+    hQ (x, BitVec.ofNat 64 (readL bs j (skipDigitsL bs j) 0)) (.tail _ (.tail _ (.head _)))
+  have L2 : ∀ y, y ≠ sQf → y ≠ sY → y ≠ x → u2.locals.lookup y = u.locals.lookup y := fun y h1 h2 h3 =>
+    fr y (by simp only [List.mem_cons, List.not_mem_nil, or_false, not_or]; exact ⟨h2, h1, h3⟩)
+  generalize hq : skipDigitsL bs j = q at hle lq2 lx2
+  simp only [skipDigitsL] at hq
+  rw [hq] at hle
+  have lj2 : u2.locals.lookup sJ = some (.val (.word (BitVec.ofNat 64 j))) := by
+    rw [L2 _ (by decide) (by decide) (hxne _ (by simp))]; exact lj
   have ej : EVN u2 (vv sJ) j := evn_var u2 sJ j (by omega) lj2
   have eq : EVN u2 (vv sQf) q := evn_var u2 sQf q (by omega) lq2
   have c1e := ev_and u2 (ev_ltE u2 _ _ j q ej eq) (ev_ltE u2 _ _ q (j + 19) eq (evn_add u2 ej (evn_const u2 19 (by decide)) (by omega)))
   have hKB2 : u2.globals.lookup gKb = some (.val (.word KB)) := by
-    show u1.globals.lookup gKb = _; rw [g1, g]; exact hKB
+    rw [g2, g]; exact hKB
   have hdom2 : ∀ j, j < 3 → u2.memaddrs (KB + BitVec.ofNat 64 (8 * j)) := fun j hj => by
-    show u1.memaddrs _; rw [d1, d]; exact hdom j hj
+    rw [d2, d]; exact hdom j hj
   refine retK_ite c1e (fun hw1 => ?_) (fun _ => retZ_spec hKB2 hdom2 hz)
   have hc1 : j < q ∧ q < j + 19 := by
     by_cases h : j < q ∧ q < j + 19
@@ -358,34 +373,15 @@ theorem numSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
     have hp : 10 ^ (q - j) ≤ 10 ^ 18 := Nat.pow_le_pow_right (by decide) (by omega)
     have : (10 : Nat) ^ 18 < natCap := by unfold natCap; decide
     omega
-  obtain ⟨wx, lx⟩ : ∃ w, u2.locals.lookup x = some (.val (.word w)) := by
-    rcases hx with rfl | rfl | rfl
-    · obtain ⟨w, l⟩ := ha; exact ⟨w, by rw [L2 _ (by decide) (by decide)]; exact l⟩
-    · obtain ⟨w, l⟩ := hf; exact ⟨w, by rw [L2 _ (by decide) (by decide)]; exact l⟩
-    · obtain ⟨w, l⟩ := he; exact ⟨w, by rw [L2 _ (by decide) (by decide)]; exact l⟩
-  have hcall2 := call3_ret u2 x fReadNat sB sI sE rnFun (vv sB) (vv sJ) (vv sQf) A (BitVec.ofNat 64 j)
-    (BitVec.ofNat 64 q) (BitVec.ofNat 64 (min (readL bs j q 0) natCap)) wx (by decide) (by decide) (by decide)
-    (by show u1.code.lookup _ = _; rw [c1, c]; exact hrn)
-    (eval_vv u2 sB _ (by rw [L2 _ (by decide) (by decide)]; exact lb)) (eval_vv u2 sJ _ lj2) (eval_vv u2 sQf _ lq2) lx
-    (fun callee h1 h2 h3 => rnFun_spec (callEntryStateHOLFinite u2 callee) A bs j q
-      (bytesAt_congr hbu1 rfl rfl rfl) (by omega) hle hdig h1 h3 h2)
-  rcases hcall2 with hs | ⟨u3, hu3, m3, d3, g3, c3, b3, lx3, lo3⟩
-  · exact Or.inl (seq_stop u2 _ _ hs)
-  refine retK_seq hu3 ?_ m3 d3 g3 c3 b3
-  have lq3 : u3.locals.lookup sQf = some (.val (.word (BitVec.ofNat 64 q))) := by
-    rw [lo3 _ (by rcases hx with rfl | rfl | rfl <;> decide)]; exact lq2
-  obtain ⟨wj3, lj3⟩ : ∃ w, u3.locals.lookup sJ = some (.val (.word w)) := ⟨_, by
-    rw [lo3 _ (by rcases hx with rfl | rfl | rfl <;> decide)]; exact lj2⟩
-  have hxJ : sJ ≠ x := by rcases hx with rfl | rfl | rfl <;> decide
-  have ha3 := ConsLoop.assign_local u3 sJ (vv sQf) _ wj3 (eval_vv u3 sQf _ lq3) lj3
+  have ha3 := ConsLoop.assign_local u2 sJ (vv sQf) _ _ (eval_vv u2 sQf _ lq2) lj2
   refine retK_seq ha3 ?_ rfl rfl rfl rfl rfl
-  let u4 := setVarHOLFinite sJ (.val (.word (BitVec.ofNat 64 q))) u3
+  let u4 := setVarHOLFinite sJ (.val (.word (BitVec.ofNat 64 q))) u2
   have L4 : ∀ y, y ≠ sQf → y ≠ sY → y ≠ x → y ≠ sJ → u4.locals.lookup y = u.locals.lookup y := fun y h1 h2 h3 h4 => by
-    show (setVarHOLFinite sJ _ u3).locals.lookup y = _
-    rw [lookup_setVar_other _ _ h4, lo3 y h3, L2 y h1 h2]
+    show (setVarHOLFinite sJ _ u2).locals.lookup y = _
+    rw [lookup_setVar_other _ _ h4, L2 y h1 h2 h3]
   have lx4 : u4.locals.lookup x = some (.val (.word (BitVec.ofNat 64 (readL bs j q 0)))) := by
-    show (setVarHOLFinite sJ _ u3).locals.lookup x = _
-    rw [lookup_setVar_other _ _ (Ne.symm hxJ), lx3, Nat.min_eq_left (Nat.le_of_lt hv18)]
+    show (setVarHOLFinite sJ _ u2).locals.lookup x = _
+    rw [lookup_setVar_other _ _ (hxne sJ (by simp)).symm, lx2]
   have hxs : ∀ z, z = sAf ∨ z = sFf ∨ z = sEf → (∃ w, u.locals.lookup z = some (.val (.word w))) →
       ∃ w, u4.locals.lookup z = some (.val (.word w)) := by
     intro z hz ⟨w, l⟩
@@ -393,22 +389,15 @@ theorem numSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
     · subst hzx; exact ⟨_, lx4⟩
     · exact ⟨w, by rw [L4 z (by rcases hz with rfl | rfl | rfl <;> decide) (by rcases hz with rfl | rfl | rfl <;> decide)
         hzx (by rcases hz with rfl | rfl | rfl <;> decide)]; exact l⟩
-  have m4 : u4.memory = t.memory := by show u3.memory = _; rw [m3]; show u1.memory = _; rw [m1, m]
-  have d4 : u4.memaddrs = t.memaddrs := by show u3.memaddrs = _; rw [d3]; show u1.memaddrs = _; rw [d1, d]
-  have c4 : u4.code = t.code := by show u3.code = _; rw [c3]; show u1.code = _; rw [c1, c]
-  have g4 : u4.globals = t.globals := by show u3.globals = _; rw [g3]; show u1.globals = _; rw [g1, g]
-  have b4 : u4.be = t.be := by show u3.be = _; rw [b3]; show u1.be = _; rw [b1, b]
-  have hxne : ∀ y, y = sB ∨ y = sN ∨ y = sL ∨ y = sX ∨ y = sOk → y ≠ x := by
-    intro y hy; rcases hy with rfl | rfl | rfl | rfl | rfl <;> rcases hx with rfl | rfl | rfl <;> decide
   have hkf4 : KF t A bs q 0 u4 :=
-    ⟨m4, d4, c4, g4, b4,
+    ⟨m2.trans m, d2.trans d, c2.trans c, g2.trans g, b2.trans b,
       by rw [L4 _ (by decide) (by decide) (hxne _ (by simp)) (by decide)]; exact lb,
       by rw [L4 _ (by decide) (by decide) (hxne _ (by simp)) (by decide)]; exact ln,
       lookup_setVar_same _ _ _,
       by rw [L4 _ (by decide) (by decide) (hxne _ (by simp)) (by decide)]; exact ll,
       by obtain ⟨w, l⟩ := hxx; exact ⟨w, by rw [L4 _ (by decide) (by decide) (hxne _ (by simp)) (by decide)]; exact l⟩,
-      ⟨_, by show (setVarHOLFinite sJ _ u3).locals.lookup sY = _
-             rw [lookup_setVar_other _ _ (by decide), lo3 _ (by rcases hx with rfl | rfl | rfl <;> decide)]; exact ly2⟩,
+      ⟨_, by show (setVarHOLFinite sJ _ u2).locals.lookup sY = _
+             rw [lookup_setVar_other _ _ (by decide)]; exact ly2⟩,
       by obtain ⟨w, l⟩ := ho; exact ⟨w, by rw [L4 _ (by decide) (by decide) (hxne _ (by simp)) (by decide)]; exact l⟩⟩
   have hdl : digL bs j = some (readL bs j q 0, q) := by
     unfold digL; simp only [skipDigitsL, hq]
@@ -417,8 +406,8 @@ theorem numSeg_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
       have : ¬ j + 1 < q := fun h' => hc2 ⟨this, h'⟩
       omega⟩]
   have lq4 : u4.locals.lookup sQf = some (.val (.word (BitVec.ofNat 64 q))) := by
-    show (setVarHOLFinite sJ _ u3).locals.lookup sQf = _
-    rw [lookup_setVar_other _ _ (by decide)]; exact lq3
+    show (setVarHOLFinite sJ _ u2).locals.lookup sQf = _
+    rw [lookup_setVar_other _ _ (by decide)]; exact lq2
   exact hk u4 _ _ hdl hv18 ⟨hkf4, ⟨_, lq4⟩, hxs _ (Or.inl rfl) ha, hxs _ (Or.inr (Or.inl rfl)) hf,
     hxs _ (Or.inr (Or.inr rfl)) he, hKB, hdom⟩ lx4 L4
 
@@ -596,7 +585,7 @@ theorem kf_other (t u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List
 /-- Unless a literal matched already (`sQf ≠ 0`), try `cs` at `j`, recording `n` on a match. -/
 def tryLit (cs : List UInt8) (n : Nat) : ProgHOL 64 :=
   .ite (cEq sQf 0)
-    (.seq (.assign .local sOk (.const 1)) (.seq (genLit cs 0) (.ite (vv sOk) (.assign .local sQf (kc n)) .skip)))
+    (.seq (.assign .local sOk (.const 1)) (.seq (FW.litW cs) (.ite (vv sOk) (.assign .local sQf (kc n)) .skip)))
     .skip
 
 theorem tryLit_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : List UInt8) (j : Nat)
@@ -618,7 +607,7 @@ theorem tryLit_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (bs : 
     rw [seq_normal _ (ConsLoop.assign_local u sOk (.const 1) 1 wo (by simp [evalHOLExact]) lo)]
     let u1 := setVarHOLFinite sOk (.val (.word 1)) u
     have hkf1 : KF t A bs j 0 u1 := kf_set t u A bs j 0 hkf sOk 1 (Or.inr (Or.inr rfl))
-    obtain ⟨u2, e2, hkf2, lo2, fr2⟩ := genLit_frame t A bs j 0 hb cs 0 true u1 hkf1 (by omega) (by lk [u1]; rfl)
+    obtain ⟨u2, e2, hkf2, lo2, fr2⟩ := litW_frame t A bs j 0 hb cs u1 hkf1 (by omega) (by lk [u1]; rfl)
     rw [seq_normal _ e2]
     have fr : ∀ x, x ≠ sY → x ≠ sOk → u2.locals.lookup x = u.locals.lookup x := fun x h1 h2 => by
       rw [fr2 x h1 h2]; lk [u1]
