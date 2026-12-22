@@ -223,9 +223,10 @@ static unsigned long thp_stack_len;
    pages save (gf3-matrix-product: 4 s without the advice, 12-20 s with it).  So the advice is given only while
    /proc/buddyinfo shows enough free blocks of order >= 9, and thp_tick, every THP_TICK_MS of CPU time, takes it
    back when they run low and gives it again when they return.  An unreadable buddyinfo counts as none free. */
-#define THP_LOW 256   /* 2 MiB blocks: below this, stop asking (512 MiB) */
-#define THP_HIGH 1024 /* start asking (2 GiB) */
-#define THP_TICK_MS 50
+#define THP_LOW 128    /* 2 MiB blocks: below this, stop asking */
+#define THP_START 256  /* enough to start asking */
+#define THP_HIGH 1024  /* enough to start again after stopping: what is left gets used up fast */
+#define THP_TICK_MS 20
 #define THP_FEW 64     /* enough for the direct-mapped caches, which take six */
 #include <fcntl.h>
 #include <signal.h>
@@ -272,14 +273,14 @@ static void thp_set(int advice) {
   madvise(thp_stack, thp_stack_len, advice);
 }
 /* thp_on, once set, stays set: the regions may hold huge pages, which the release call must not split. */
-static int thp_asking;
+static int thp_asking, thp_was;
 static void thp_tick(int sig) {
   (void)sig;
   unsigned long n = thp_free_blocks();
   if (thp_asking && n < THP_LOW) {
     thp_set(MADV_NOHUGEPAGE); thp_set_small(MADV_NOHUGEPAGE); thp_asking = 0;
-  } else if (!thp_asking && n >= THP_HIGH) {
-    thp_on = 1; thp_set(MADV_HUGEPAGE); thp_set_small(MADV_HUGEPAGE); thp_asking = 1;
+  } else if (!thp_asking && n >= (thp_was ? THP_HIGH : THP_START)) {
+    thp_on = 1; thp_was = 1; thp_set(MADV_HUGEPAGE); thp_set_small(MADV_HUGEPAGE); thp_asking = 1;
   }
 }
 /* Start the ticks (main, and each forked worker: interval timers are not inherited). */
@@ -302,7 +303,7 @@ static void thp_advise(char *m, char *stack, unsigned long stack_len) {
   thp_mem = m; thp_stack = stack; thp_stack_len = stack_len;
   unsigned long fr = thp_free_blocks();
   if (fr >= THP_FEW) { thp_set_small(MADV_HUGEPAGE); thp_small = 1; }
-  if (fr >= THP_HIGH) {
+  if (fr >= THP_START) {
     struct stat st;
     if (!(fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT)) thp_tick(0);
   }
