@@ -298,6 +298,34 @@ static void thp_advise(char *m, char *stack, unsigned long stack_len) {
   }
   thp_arm();
 }
+/* Prefault what an input of this size is sure to touch, one call per region instead of a trap per 4 KiB page:
+   the three direct-mapped caches (memo regions 1, 5, 37: two 1 MiB arrays each, hashed, so all of it is
+   touched soon), and the front of the areas that fill in order as lines are read, at a fraction of the input's
+   size that measured runs exceed.  Fresh pages still read zero, and a kernel without MADV_POPULATE_WRITE
+   (before 5.14) refuses the call and changes nothing. */
+#ifndef MADV_POPULATE_WRITE
+#define MADV_POPULATE_WRITE 23
+#endif
+#define POP_MIN_INPUT (256UL << 10)
+#define POP_MAX (32UL << 20)
+static void prefault(char *m) {
+  struct stat st;
+  if (getenv("PNK_NOPOP") || fstat(0, &st) != 0 || !S_ISREG(st.st_mode)) return;
+  unsigned long n = (unsigned long)st.st_size;
+  if (n < POP_MIN_INPUT) return;
+  static const unsigned long dm[] = { 1, REL_LP, REL_OD };
+  for (unsigned i = 0; i < 3; i++) {
+    madvise(m + REL_M0 + dm[i] * REL_TW + (1UL << 30), 257UL << 12, MADV_POPULATE_WRITE);
+    madvise(m + REL_M0 + dm[i] * REL_TW + (2UL << 30), 258UL << 12, MADV_POPULATE_WRITE);
+  }
+  static const struct { unsigned long band, off, pct; } sq[] = {
+    { 78, 8UL << 30, 130 }, { 76, 8UL << 30, 50 }, { 77, 0, 35 }, { 81, 128UL << 20, 30 }, { 76, 16UL << 30, 20 } };
+  for (unsigned i = 0; i < 5; i++) {
+    unsigned long len = n / 100 * sq[i].pct;
+    if (len > POP_MAX) len = POP_MAX;
+    madvise(m + REL_T0 + sq[i].band * REL_TW + sq[i].off, len & ~4095UL, MADV_POPULATE_WRITE);
+  }
+}
 static double rel_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }
 static double rel_next = 0, rel_cost = 0; static int rel_off = -1; static unsigned char *rel_vec;
 static int page_zero(const unsigned long *p) { for (int i = 0; i < 512; i++) if (p[i]) return 0; return 1; }
@@ -491,6 +519,7 @@ int main(void) {
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
   if (m == MAP_FAILED || m != PNK_BASE) { perror("mmap"); return 3; }
   thp_advise(m, m + mem, stack);
+  prefault(m);
   cml_heap = m;
   cml_stack = m + mem;
   cml_stackend = m + mem + stack;
