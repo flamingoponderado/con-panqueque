@@ -123,6 +123,7 @@ static int input_pin_level(void) {
   return level;
 }
 
+static void prefault(unsigned long pins);
 void ffireadpins(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
   if (alen < 16) exit(4);
@@ -141,6 +142,7 @@ void ffireadpins(unsigned char *c, long clen, unsigned char *a, long alen) {
     fclose(f);
   }
   memcpy(a, &n, 8);
+  prefault(n);
 }
 
 void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
@@ -300,15 +302,17 @@ static void thp_advise(char *m, char *stack, unsigned long stack_len) {
 }
 /* Prefault what an input of this size is sure to touch, one call per region instead of a trap per 4 KiB page:
    the three direct-mapped caches (memo regions 1, 5, 37: two 1 MiB arrays each, hashed, so all of it is
-   touched soon), and the front of the areas that fill in order as lines are read, at a fraction of the input's
-   size that measured runs exceed.  Fresh pages still read zero, and a kernel without MADV_POPULATE_WRITE
-   (before 5.14) refuses the call and changes nothing. */
+   touched soon), the first size of the scratch app, lam and literal tables, and the front of the areas that
+   fill in order as lines are read, at a fraction of the bytes parsed (the input and the pins) that measured
+   runs reach.  Fresh pages still read zero, and a kernel without MADV_POPULATE_WRITE (before 5.14) refuses
+   the call and changes nothing.  Called when the pins have been read, before the first line is parsed. */
 #ifndef MADV_POPULATE_WRITE
 #define MADV_POPULATE_WRITE 23
 #endif
 #define POP_MIN_INPUT (256UL << 10)
 #define POP_MAX (32UL << 20)
-static void prefault(char *m) {
+static void prefault(unsigned long pins) {
+  char *m = PNK_BASE;
   struct stat st;
   if (getenv("PNK_NOPOP") || fstat(0, &st) != 0 || !S_ISREG(st.st_mode)) return;
   unsigned long n = (unsigned long)st.st_size;
@@ -318,10 +322,15 @@ static void prefault(char *m) {
     madvise(m + REL_M0 + dm[i] * REL_TW + (1UL << 30), 257UL << 12, MADV_POPULATE_WRITE);
     madvise(m + REL_M0 + dm[i] * REL_TW + (2UL << 30), 258UL << 12, MADV_POPULATE_WRITE);
   }
+  static const struct { unsigned long band, off, pages; } fx[] = {
+    { 27, 0, 129 }, { 27, 1UL << 30, 56 }, { 27, 3UL << 30, 111 }, { 28, 0, 33 }, { 30, 0, 33 }, { 58, 0, 33 } };
+  for (unsigned i = 0; i < sizeof fx / sizeof fx[0]; i++)
+    madvise(m + REL_T0 + fx[i].band * REL_TW + fx[i].off, fx[i].pages << 12, MADV_POPULATE_WRITE);
   static const struct { unsigned long band, off, pct; } sq[] = {
-    { 78, 8UL << 30, 130 }, { 76, 8UL << 30, 50 }, { 77, 0, 35 }, { 81, 128UL << 20, 30 }, { 76, 16UL << 30, 20 } };
-  for (unsigned i = 0; i < 5; i++) {
-    unsigned long len = n / 100 * sq[i].pct;
+    { 78, 8UL << 30, 75 }, { 76, 8UL << 30, 45 }, { 77, 0, 30 }, { 81, 128UL << 20, 28 }, { 76, 16UL << 30, 18 } };
+  for (unsigned i = 0; i < sizeof sq / sizeof sq[0]; i++) {
+    unsigned long len = (n + pins) / 100 * sq[i].pct;
+    if (i == 0 && len < n / 100 * 130) len = n / 100 * 130;
     if (len > POP_MAX) len = POP_MAX;
     madvise(m + REL_T0 + sq[i].band * REL_TW + sq[i].off, len & ~4095UL, MADV_POPULATE_WRITE);
   }
@@ -519,7 +528,6 @@ int main(void) {
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
   if (m == MAP_FAILED || m != PNK_BASE) { perror("mmap"); return 3; }
   thp_advise(m, m + mem, stack);
-  prefault(m);
   cml_heap = m;
   cml_stack = m + mem;
   cml_stackend = m + mem + stack;
