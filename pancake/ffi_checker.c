@@ -200,7 +200,8 @@ void ffiaccept(unsigned char *c, long clen, unsigned char *a, long alen) {
 #define REL_LP 5
 #define REL_A0 ((1UL << 24) + 76 * REL_TW + 8 * (1UL << 30))
 static const unsigned long thp_memo[] = { 1, 17, 18, 19 }, thp_scr[] = { 13, 14, 15, 17 };
-static int thp_on, thp_small; /* thp_small: the direct-mapped caches were advised at the start */
+static int thp_on, thp_small, thp_front; /* thp_small: the direct-mapped caches were advised at the start;
+                                            thp_front: enough free blocks then for prefault to ask for a few */
 static int thp_band(unsigned long r) {
   if (!thp_on) return 0;
   for (unsigned i = 0; i < 4; i++) if (r == thp_memo[i] || r == REL_NREG + thp_scr[i]) return 1;
@@ -303,6 +304,7 @@ static void thp_advise(char *m, char *stack, unsigned long stack_len) {
   thp_mem = m; thp_stack = stack; thp_stack_len = stack_len;
   unsigned long fr = thp_free_blocks();
   if (fr >= THP_FEW) { thp_set_small(MADV_HUGEPAGE); thp_small = 1; }
+  thp_front = fr >= THP_START;
   if (fr >= THP_START) {
     struct stat st;
     if (!(fstat(0, &st) == 0 && S_ISREG(st.st_mode) && (unsigned long)st.st_size < THP_MIN_INPUT)) thp_tick(0);
@@ -318,6 +320,17 @@ static void thp_advise(char *m, char *stack, unsigned long stack_len) {
 #ifndef MADV_POPULATE_WRITE
 #define MADV_POPULATE_WRITE 23
 #endif
+/* With THP_START blocks free, an area of at least FRONT_MIN bytes gets huge pages instead: populating costs about
+   1 us per 4 KiB page, a whole 2 MiB page about 40-60 us.  The advice covers only the blocks the area lies in, and
+   for the value heap its first FRONT_HEAP bytes, faulted as the heap grows (shift-cascade: 898 faults fewer,
+   6.9 -> 5.4 ms).  Not needed when thp_tick has already advised the large tables (thp_on). */
+#define FRONT_MIN (64UL << 12)
+#define FRONT_HEAP (8UL << 20)
+static void pop_front(char *p, unsigned long len) {
+  const unsigned long huge = 2UL << 20;
+  if (thp_front && !thp_on && len >= FRONT_MIN) madvise(p, (len + huge - 1) & ~(huge - 1), MADV_HUGEPAGE);
+  else madvise(p, len, MADV_POPULATE_WRITE);
+}
 #define POP_MIN_INPUT (256UL << 10)
 #define POP_MIN_DM (24UL << 10)
 #define POP_MAX (32UL << 20)
@@ -326,7 +339,10 @@ static void prefault(unsigned long pins) {
   struct stat st;
   if (getenv("PNK_NOPOP") || fstat(0, &st) != 0 || !S_ISREG(st.st_mode)) return;
   unsigned long n = (unsigned long)st.st_size;
-  if (n < POP_MIN_DM || (n < POP_MIN_INPUT && thp_small)) return;
+  if (n < POP_MIN_DM) return;
+  int heap = thp_front && !thp_on;
+  if (heap) madvise(m + REL_T0 + 81 * REL_TW + (128UL << 20), FRONT_HEAP, MADV_HUGEPAGE);
+  if (n < POP_MIN_INPUT && thp_small) return;
   static const unsigned long dm[] = { 1, REL_LP, REL_OD };
   for (unsigned i = 0; i < 3; i++) {
     madvise(m + REL_M0 + dm[i] * REL_TW + (1UL << 30), 257UL << 12, MADV_POPULATE_WRITE);
@@ -336,14 +352,15 @@ static void prefault(unsigned long pins) {
   static const struct { unsigned long band, off, pages; } fx[] = {
     { 27, 0, 129 }, { 27, 1UL << 30, 56 }, { 27, 3UL << 30, 111 }, { 28, 0, 33 }, { 30, 0, 33 }, { 58, 0, 33 } };
   for (unsigned i = 0; i < sizeof fx / sizeof fx[0]; i++)
-    madvise(m + REL_T0 + fx[i].band * REL_TW + fx[i].off, fx[i].pages << 12, MADV_POPULATE_WRITE);
+    pop_front(m + REL_T0 + fx[i].band * REL_TW + fx[i].off, fx[i].pages << 12);
   static const struct { unsigned long band, off, pct; } sq[] = {
     { 78, 8UL << 30, 75 }, { 76, 8UL << 30, 45 }, { 77, 0, 30 }, { 81, 128UL << 20, 28 }, { 76, 16UL << 30, 18 } };
   for (unsigned i = 0; i < sizeof sq / sizeof sq[0]; i++) {
+    if (heap && sq[i].band == 81) continue; /* the value heap, advised above */
     unsigned long len = (n + pins) / 100 * sq[i].pct;
     if (i == 0 && len < n / 100 * 130) len = n / 100 * 130;
     if (len > POP_MAX) len = POP_MAX;
-    madvise(m + REL_T0 + sq[i].band * REL_TW + sq[i].off, len & ~4095UL, MADV_POPULATE_WRITE);
+    pop_front(m + REL_T0 + sq[i].band * REL_TW + sq[i].off, len & ~4095UL);
   }
 }
 static double rel_now(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec * 1e-9; }

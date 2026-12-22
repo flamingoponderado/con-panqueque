@@ -24,6 +24,8 @@ CC     ?= cc
 CAKEFLAGS ?= --reg_alg=2
 CAKEHEAP  ?= 4000
 CFLAGS ?= -O2
+# Static linking saves about 0.14 ms of start-up per run; `make LDFLAGS=` links dynamically.
+LDFLAGS ?= -static -no-pie
 B       = build
 
 all: $(B)/count
@@ -35,7 +37,7 @@ checker.pnk:
 checker: $(B)/checker
 
 $(B)/checker: $(B)/checker.S ffi_checker.c
-	$(CC) $(CFLAGS) -o $@ $< ffi_checker.c
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< ffi_checker.c
 
 # The pool program: ../scripts/EmitPool.lean prints it to checker_pool.pnk (PNK_JOBS workers).
 checker_pool.pnk:
@@ -44,7 +46,7 @@ checker_pool.pnk:
 checker_pool: $(B)/checker_pool
 
 $(B)/checker_pool: $(B)/checker_pool.S ffi_checker.c
-	$(CC) $(CFLAGS) -o $@ $< ffi_checker.c
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< ffi_checker.c
 
 $(B):
 	mkdir -p $(B)
