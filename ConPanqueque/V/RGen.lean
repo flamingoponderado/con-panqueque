@@ -48,14 +48,14 @@ theorem rRest_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FL
     (hicap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ icap)
     (P Sc : Tbl α ι δ) (sk : Bool) (x : α) (d : δ)
     (Q : PanSemStateFiniteExact 64 σ → Prop)
-    (hQ : ∀ v' : PanSemStateFiniteExact 64 σ, TabAt v' L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP →
-      TabAt v' L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS →
+    (hQ : ∀ v' : PanSemStateFiniteExact 64 σ, TabAt v' L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP (khD enc) →
+      TabAt v' L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS (khD enc) →
       (∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) → v'.memory F = u.memory F) → v'.memaddrs = u.memaddrs →
       (∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → Agree L FLe u v' k' tier) → Q v')
     (hS : SepK L FLn FLl FLs FLe KB w k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
     (hFL : FL = FLn ∨ FL = FLl ∨ FL = FLs ∨ FL = FLe)
     (hflm : u.memaddrs FL ∧ u.memory FL = .word (if on then 1 else 0))
-    (hPa : TabAt u L k 0 enc dW P mkP) (hSa : TabAt u L k 1 enc dW Sc mkS) (hK : Words u KB (enc x))
+    (hPa : TabAt u L k 0 enc dW P mkP (khD enc)) (hSa : TabAt u L k 1 enc dW Sc mkS (khD enc)) (hK : Words u KB (enc x))
     (ldv : u.locals.lookup lDv = some (.val (.word (dW d).1)))
     (ldv2 : u.locals.lookup lDv2 = some (.val (.word (dW d).2)))
     (lsk : u.locals.lookup lSk = some (.val (.word (if sk then 1 else 0))))
@@ -125,21 +125,21 @@ theorem VKeyIn.sepK_zero {L : Layout} {FLn FLl FLs FLe KB KB' : BitVec 64} {w k 
 
 theorem rRestEH_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB FL : BitVec 64) (w k : Nat)
     (fsrc : MlS) (lenE : ExpHOL 64) (hfsrc : fsrc ∉ [lFl, lOn, lPg, lSg, lK, lL])
-    (on : Bool) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
+    (on : Bool) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
     (hinj : ∀ x y, enc x = enc y → x = y) (mkP mkS : Nat → ι) (icap : Nat)
     (hmkP : ∀ i, i < icap → hwd (mkP i) = L.base k 0 + BitVec.ofNat 64 i)
     (hmkS : ∀ i, i < icap → hwd (mkS i) = L.base k 1 + BitVec.ofNat 64 i)
     (hicap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ icap)
     (P Sc : Tbl α ι δ) (sk : Bool) (x : α) (d : δ)
     (Q : PanSemStateFiniteExact 64 σ → Prop)
-    (hQ : ∀ v' : PanSemStateFiniteExact 64 σ, TabAt v' L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP →
-      TabAt v' L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS →
+    (hQ : ∀ v' : PanSemStateFiniteExact 64 σ, TabAt v' L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP kh →
+      TabAt v' L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS kh →
       (∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) → v'.memory F = u.memory F) → v'.memaddrs = u.memaddrs →
       (∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → Agree L FLe u v' k' tier) → Q v')
     (hS : SepK L FLn FLl FLs FLe KB 0 k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
     (hFL : FL = FLn ∨ FL = FLl ∨ FL = FLs ∨ FL = FLe)
     (hflm : u.memaddrs FL ∧ u.memory FL = .word (if on then 1 else 0))
-    (hPa : TabAt u L k 0 enc dW P mkP) (hSa : TabAt u L k 1 enc dW Sc mkS) (hK : Words u KB (enc x))
+    (hPa : TabAt u L k 0 enc dW P mkP kh) (hSa : TabAt u L k 1 enc dW Sc mkS kh) (hK : Words u KB (enc x))
     (hKo : (∀ i, i < w → ¬ inR (L.geo k 0) (KB + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR (L.geo k 1) (KB + BitVec.ofNat 64 (8 * i))) ∨
       (u.memory ((L.geo k (if on then 1 else 0)).C + 8) = .word KB ∧
         KB.toNat + 8 * w ≤ (L.geo k (if on then 1 else 0)).KH.toNat + 8 * (L.geo k (if on then 1 else 0)).kcap))
@@ -151,7 +151,7 @@ theorem rRestEH_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl 
     (hw5 : ∀ y, y ∈ [lFl, lOn, lPg, lSg, lK, lL] → ∃ w, u.locals.lookup y = some (.val (.word w)))
     (hlen : ∀ x : PanSemStateFiniteExact 64 σ, (∀ y, y ∉ [lFl, lOn, lPg, lSg, lK] → x.locals.lookup y = u.locals.lookup y) →
       @evalHOLExact 64 σ _ x.toExact (fun c => Classical.propDecidable (x.memaddrs c)) lenE =
-        some (.val (.word (BitVec.ofNat 64 w)))) (hm : Bool) (lhx : HxOK hm u (enc x)) :
+        some (.val (.word (BitVec.ofNat 64 w)))) (hm : Bool) (lhx : HxOK hm u (enc x) (kh x)) :
     Stop (evaluateHOLFiniteState u (rRestEH hm k lenE fsrc)).1 ∨
       ((evaluateHOLFiniteState u (rRestEH hm k lenE fsrc)).1 =
           some (.returned (.val (.word (hwd (twoTier P Sc on sk x d mkP mkS).2.2)))) ∧
@@ -212,21 +212,21 @@ theorem rRestEH_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl 
 
 theorem rRestE_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl FLs FLe KB FL : BitVec 64) (w k : Nat)
     (fsrc : MlS) (lenE : ExpHOL 64) (hfsrc : fsrc ∉ [lFl, lOn, lPg, lSg, lK, lL])
-    (on : Bool) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
+    (on : Bool) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
     (hinj : ∀ x y, enc x = enc y → x = y) (mkP mkS : Nat → ι) (icap : Nat)
     (hmkP : ∀ i, i < icap → hwd (mkP i) = L.base k 0 + BitVec.ofNat 64 i)
     (hmkS : ∀ i, i < icap → hwd (mkS i) = L.base k 1 + BitVec.ofNat 64 i)
     (hicap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ icap)
     (P Sc : Tbl α ι δ) (sk : Bool) (x : α) (d : δ)
     (Q : PanSemStateFiniteExact 64 σ → Prop)
-    (hQ : ∀ v' : PanSemStateFiniteExact 64 σ, TabAt v' L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP →
-      TabAt v' L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS →
+    (hQ : ∀ v' : PanSemStateFiniteExact 64 σ, TabAt v' L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP kh →
+      TabAt v' L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS kh →
       (∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) → v'.memory F = u.memory F) → v'.memaddrs = u.memaddrs →
       (∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → Agree L FLe u v' k' tier) → Q v')
     (hS : SepK L FLn FLl FLs FLe KB w k) (hk19 : k < 19) (hwl : (enc x).length = w) (hw : w < 2 ^ 61)
     (hFL : FL = FLn ∨ FL = FLl ∨ FL = FLs ∨ FL = FLe)
     (hflm : u.memaddrs FL ∧ u.memory FL = .word (if on then 1 else 0))
-    (hPa : TabAt u L k 0 enc dW P mkP) (hSa : TabAt u L k 1 enc dW Sc mkS) (hK : Words u KB (enc x))
+    (hPa : TabAt u L k 0 enc dW P mkP kh) (hSa : TabAt u L k 1 enc dW Sc mkS kh) (hK : Words u KB (enc x))
     (ldv : u.locals.lookup lDv = some (.val (.word (dW d).1)))
     (ldv2 : u.locals.lookup lDv2 = some (.val (.word (dW d).2)))
     (lsk : u.locals.lookup lSk = some (.val (.word (if sk then 1 else 0))))
@@ -235,7 +235,8 @@ theorem rRestE_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl F
     (hw5 : ∀ y, y ∈ [lFl, lOn, lPg, lSg, lK, lL] → ∃ w, u.locals.lookup y = some (.val (.word w)))
     (hlen : ∀ x : PanSemStateFiniteExact 64 σ, (∀ y, y ∉ [lFl, lOn, lPg, lSg, lK] → x.locals.lookup y = u.locals.lookup y) →
       @evalHOLExact 64 σ _ x.toExact (fun c => Classical.propDecidable (x.memaddrs c)) lenE =
-        some (.val (.word (BitVec.ofNat 64 w)))) :
+        some (.val (.word (BitVec.ofNat 64 w))))
+    (hkx : kh x = hashW (enc x) := by rfl) :
     Stop (evaluateHOLFiniteState u (rRestE k lenE fsrc)).1 ∨
       ((evaluateHOLFiniteState u (rRestE k lenE fsrc)).1 =
           some (.returned (.val (.word (hwd (twoTier P Sc on sk x d mkP mkS).2.2)))) ∧
@@ -246,7 +247,7 @@ theorem rRestE_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (FLn FLl F
         (evaluateHOLFiniteState u (rRestE k lenE fsrc)).2.topAddr = u.topAddr ∧
         ∀ c, ¬ inR (L.geo k 0) c → ¬ inR (L.geo k 1) c → (evaluateHOLFiniteState u (rRestE k lenE fsrc)).2.memory c = u.memory c) :=
   rRestEH_spec t u L FLn FLl FLs FLe KB FL w k fsrc lenE hfsrc on enc dW hwd hinj mkP mkS icap hmkP hmkS hicap P Sc sk x d Q hQ (VKeyIn.sepK_zero hS) hk19 hwl hw hFL hflm hPa hSa hK
-    (Or.inl fun i hi => ⟨hS.kbo i k 0 hi hk19 (by decide), hS.kbo i k 1 hi hk19 (by decide)⟩) ldv ldv2 lsk lfs ldir lkb hw5 hlen false (hxOK_none u _)
+    (Or.inl fun i hi => ⟨hS.kbo i k 0 hi hk19 (by decide), hS.kbo i k 1 hi hk19 (by decide)⟩) ldv ldv2 lsk lfs ldir lkb hw5 hlen false ⟨fun h => (by cases h), fun _ => hkx⟩
 
 end
 

@@ -29,7 +29,7 @@ theorem probeVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
     (x : α) (K : BitVec 64)
     (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
-    (hT : VT t enc rows ders slots g hu) (hinv : Inv (α := α) (homeV enc g.b) rows slots g.n)
+    (hT : VT t enc rows ders slots g hu) (hinv : Inv (α := α) (homeV (khD enc) g.b) rows slots g.n)
     (hrel : TblRel tb rows mkI) (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (lK' : t.locals.lookup lK = some (.val (.word K)))
     (ll : t.locals.lookup lL = some (.val (.word (BitVec.ofNat 64 (enc x).length))))
@@ -39,7 +39,7 @@ theorem probeVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     (h2 : ∀ y, (enc y).length = 2) (hKA : KA t g) (lka : t.locals.lookup lKa = some (.val (.word g.KH))) :
     PResV [] t hwd tb x (evaluateHOLFiniteState t probeVA) := by
   have hpos : 0 < g.n := hinv.pos
-  let hx := homeV enc g.b x
+  let hx := homeV (khD enc) g.b x
   have hxn : hx < g.n := hinv.home_lt x
   unfold probeVA
   rw [dec_word_eq t lWa (vv lK) K _ (eval_vv t lK _ lK')]; apply presV_dec (v := K)
@@ -134,14 +134,14 @@ theorem probeVA_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
   obtain ⟨hB6, f, j, hj, hC6, hJ6, hV6, br⟩ := hI6
   obtain ⟨_, hres6, hemp, hfull⟩ := br.resolve_left (fun ⟨hg, _⟩ => by rw [hg6] at hg; cases hg)
   have hprobe := probeR_toOpt rows slots g.n x g.n hx
-  have hfind := find_probe (homeV enc g.b) tb rows slots g.n mkI hrel hinv x
+  have hfind := find_probe (homeV (khD enc) g.b) tb rows slots g.n mkI hrel hinv x
   have hlhb : u.locals.lookup lHb = some (.val (.word base)) := by
     rw [hB6.fr _ (by decide), back _ (by decide) (by decide)]; exact lhb
   cases hto : ans.toOpt with
   | some i =>
     rw [hto] at hres6
     simp only [Option.map_some, Option.getD_some] at hres6
-    have hi : rows[i]? = some x := (probe_correct (homeV enc g.b) rows slots g.n hinv x).1 i (by rw [← hprobe]; exact hto)
+    have hi : rows[i]? = some x := (probe_correct (homeV (khD enc) g.b) rows slots g.n hinv x).1 i (by rw [← hprobe]; exact hto)
     have hil : i < rows.length := (List.getElem?_eq_some_iff.mp hi).1
     have hcapl := hT.le
     have hne : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a))

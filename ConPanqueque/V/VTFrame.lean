@@ -15,9 +15,9 @@ namespace ConPanqueque.V
 section
 variable {σ : Type} {α : Type}
 
-theorem vt_frameLive {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {rows : List α}
+theorem vt_frameLive {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {rows : List α}
     {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {g : VGeo} {hu : Nat}
-    (h : VT t enc rows ders slots g hu) (hd : u.memaddrs = t.memaddrs)
+    (h : VT t enc rows ders slots g hu kh) (hd : u.memaddrs = t.memaddrs)
     (hS : ∀ j, j < g.n → u.memory (g.S + BitVec.ofNat 64 (8 * j)) = t.memory (g.S + BitVec.ofNat 64 (8 * j)))
     (hR : ∀ i, i < rows.length → u.memory (g.R + BitVec.ofNat 64 (16 * i)) = t.memory (g.R + BitVec.ofNat 64 (16 * i)) ∧
       u.memory (g.R + BitVec.ofNat 64 (16 * i) + 8) = t.memory (g.R + BitVec.ofNat 64 (16 * i) + 8))
@@ -25,7 +25,7 @@ theorem vt_frameLive {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (Bi
       u.memory (g.D + BitVec.ofNat 64 (16 * i) + 8) = t.memory (g.D + BitVec.ofNat 64 (16 * i) + 8))
     (hK : ∀ c : BitVec 64, g.KH.toNat ≤ c.toNat → c.toNat < g.KH.toNat + 8 * hu → u.memory c = t.memory c)
     (hC : u.memory g.C = t.memory g.C) (hT : u.memory (g.C + 8) = t.memory (g.C + 8)) :
-    VT u enc rows ders slots g hu where
+    VT u enc rows ders slots g hu kh where
   slot j hj := by
     obtain ⟨v, h1, h2, h3, h4⟩ := h.slot j hj
     exact ⟨v, h1, h2, by rw [hd]; exact h3, by rw [hS j hj]; exact h4⟩

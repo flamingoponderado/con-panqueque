@@ -78,8 +78,8 @@ theorem erep_sorts {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVe
     ERep u L FL { st with pers := { st.pers with sorts := P' }, scr := { st.scr with sorts := Sc' } } := by
   have A : ∀ k tier, 9 ≤ k → k < 19 → tier < 2 → k ≠ 11 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h1 h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT =>
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h1 h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT =>
       tabAt_frame hT (hag k tier h1 h2 h3 h4).1 (hag k tier h1 h2 h3 h4).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩,
     A 9 0 (by decide) (by decide) (by decide) (by decide) h.p0, A 10 0 (by decide) (by decide) (by decide) (by decide) h.p1,
@@ -106,8 +106,8 @@ theorem srep_frame {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FLn FLl FL
     (hag : ∀ k tier, k < 19 → tier < 2 → Agree L FLe t u k tier) : SRep u L FLn FLl FLs FLe st := by
   have A : ∀ k tier, k < 19 → tier < 2 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h2 h3 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3).1 (hag k tier h2 h3).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h2 h3 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3).1 (hag k tier h2 h3).2 hd
   refine ⟨erep_frame h.e hfl.2.2.2 hd (fun k tier _ h2 h3 => hag k tier h2 h3), ?_, ?_, ?_⟩
   · exact ⟨⟨by rw [hd]; exact h.ls.fl.1, by rw [hfl.2.2.1]; exact h.ls.fl.2⟩,
       A 8 0 (by decide) (by decide) h.ls.pl, A 8 1 (by decide) (by decide) h.ls.sl⟩
@@ -133,8 +133,8 @@ theorem low_frame {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FLn FLl FLs
     (he : ERep u L FLe st') : SRep u L FLn FLl FLs FLe st' := by
   have A : ∀ k tier, k < 9 → tier < 2 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h2 h3 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3).1 (hag k tier h2 h3).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h2 h3 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3).1 (hag k tier h2 h3).2 hd
   refine ⟨he, ?_, ?_, ?_⟩ <;> rw [hst]
   · exact ⟨⟨by rw [hd]; exact h.ls.fl.1, by rw [hfl.2.2]; exact h.ls.fl.2⟩,
       A 8 0 (by decide) (by decide) h.ls.pl, A 8 1 (by decide) (by decide) h.ls.sl⟩

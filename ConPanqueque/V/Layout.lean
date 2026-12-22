@@ -3,6 +3,7 @@ import ConPanqueque.V.StrHash
 import ConPanqueque.V.StoreEq
 import ConPanqueque.V.TwoA
 import ConPanqueque.V.DerReadA
+import ConPanqueque.V.NatHash
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.ConsModel ConPanqueque.ConsTbl
 open ConRon.Arena
@@ -32,9 +33,9 @@ variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [De
 
 /-- The twin's table `tb` is represented at kind `k`, tier `tier`. -/
 def TabAt (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : α → List (BitVec 64))
-    (dW : δ → BitVec 64 × BitVec 64) (tb : Tbl α ι δ) (mkI : Nat → ι) : Prop :=
+    (dW : δ → BitVec 64 × BitVec 64) (tb : Tbl α ι δ) (mkI : Nat → ι) (kh : α → BitVec 64 := khD enc) : Prop :=
   DescV t (descAddr L k tier) (L.geo k tier) (L.base k tier) ∧ (L.geo k tier).cap < 2 ^ 30 ∧
-    ∃ rows ders slots hu, TierRepV t enc dW (L.geo k tier) tb rows ders slots hu mkI
+    ∃ rows ders slots hu, TierRepV t enc dW (L.geo k tier) tb rows ders slots hu mkI kh
 
 /-- The derived map of a table whose derived array is not written: zeros. -/
 def dZ (_ : δ) : BitVec 64 × BitVec 64 := (0, 0)
@@ -53,9 +54,9 @@ theorem tabAtW_of {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Na
   obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := h.1
   exact ⟨hT, ka_frameT h.2.1 hR hm hd, kd_frameT h.2.2 hR hm⟩
 
-theorem tabAt_eq {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
-    {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI)
-    (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) : TabAt u L k tier enc dW tb mkI := by
+theorem tabAt_eq {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {kh : α → BitVec 64}
+    {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI kh)
+    (hm : u.memory = t.memory) (hd : u.memaddrs = t.memaddrs) : TabAt u L k tier enc dW tb mkI kh := by
   obtain ⟨hdesc, hcap, rows, ders, slots, hu, hR⟩ := h
   exact ⟨fun k hk => by rw [hm, hd]; exact hdesc k hk, hcap, rows, ders, slots, hu,
     tierRepV_frame hR (fun c _ => by rw [hm]) hd⟩
@@ -105,9 +106,9 @@ def DRes (t : PanSemStateFiniteExact 64 σ) (p : BitVec 64 × BitVec 64)
     (∀ y, y ≠ lDo1 → y ≠ lDo2 → y ≠ lDt → y ≠ lDg → y ≠ lDi → r.2.locals.lookup y = t.locals.lookup y) ∧
     (∀ y, y = lDt ∨ y = lDg ∨ y = lDi → ∃ w, r.2.locals.lookup y = some (.val (.word w)))
 
-theorem readAt (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (enc : α → List (BitVec 64))
+theorem readAt (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (enc : α → List (BitVec 64)) {kh : α → BitVec 64}
     (dW : δ → BitVec 64 × BitVec 64) (hdef : dW default = (0, 0)) (tb : Tbl α ι δ) (mkI : Nat → ι)
-    (hT : TabAt u L (kb + tag) tier enc dW tb mkI) (htier : tier < 2) (htag : kb + tag < 19) (hidx : idx < 2 ^ 30)
+    (hT : TabAt u L (kb + tag) tier enc dW tb mkI kh) (htier : tier < 2) (htag : kb + tag < 19) (hidx : idx < 2 ^ 30)
     (hdir : u.locals.lookup lDir = some (.val (.word L.DIR)))
     (hdt : u.locals.lookup lDt = some (.val (.word (BitVec.ofNat 64 tier))))
     (hdg : u.locals.lookup lDg = some (.val (.word (BitVec.ofNat 64 tag))))
@@ -154,9 +155,9 @@ theorem readAt (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier id
     · exact ⟨_, by rw [lookup_resVar_other _ _ _ _ (by decide), lfr _ (by decide) (by decide)]; lk [u1]; exact hdi⟩
 
 
-theorem readAtC (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (enc : α → List (BitVec 64))
+theorem readAtC (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (enc : α → List (BitVec 64)) {kh : α → BitVec 64}
     (dW : δ → BitVec 64 × BitVec 64) (hdef : dW default = (0, 0)) (tb : Tbl α ι δ) (mkI : Nat → ι)
-    (hT : TabAt u L (kb + tag) tier enc dW tb mkI) (htier : tier < 2) (htag : kb + tag < 19) (hidx : idx < 2 ^ 30)
+    (hT : TabAt u L (kb + tag) tier enc dW tb mkI kh) (htier : tier < 2) (htag : kb + tag < 19) (hidx : idx < 2 ^ 30)
     (hdir : u.locals.lookup lDir = some (.val (.word L.DIR)))
     (hdt : u.locals.lookup lDt = some (.val (.word (BitVec.ofNat 64 tier))))
     (hdg : u.locals.lookup lDg = some (.val (.word (BitVec.ofNat 64 tag))))
@@ -748,6 +749,13 @@ structure LsRep {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL 
   pl : TabAt t L 8 0 encList dWL st.pers.lists (mkN LsTag.list 0)
   sl : TabAt t L 8 1 encList dWL st.scr.lists (mkN LsTag.list 1)
 
+/-- The literal table's probe hash: a `Nat` literal's is `finW` of its Lean hash (`litHash` computes it while
+copying the limbs), a string literal's the default `hashW` of its key. -/
+def khLit (x : ConRon.Arena.LitNode) : BitVec 64 :=
+  match x.l with
+  | .natVal n => finW (foldW (ConPanqueque.Hash.natWords n)).toBitVec
+  | .strVal s => hashW (Enc.encLit ⟨.strVal s⟩)
+
 open Enc in
 /-- The expression store in memory (kinds 9–18). -/
 structure ERep {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 64) (st : EStore) : Prop where
@@ -760,7 +768,7 @@ structure ERep {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL :
   p5 : TabAt t L 14 0 encBind dWN st.pers.lams (mkN ETag.lam 0)
   p6 : TabAt t L 15 0 encBind dWN st.pers.foralls (mkN ETag.forallE 0)
   p7 : TabAt t L 16 0 encLet dWN st.pers.lets (mkN ETag.letE 0)
-  p8 : TabAt t L 17 0 encLit dWN st.pers.lits (mkN ETag.lit 0)
+  p8 : TabAt t L 17 0 encLit dWN st.pers.lits (mkN ETag.lit 0) khLit
   p9 : TabAt t L 18 0 encProj dWN st.pers.projs (mkN ETag.proj 0)
   s0 : TabAt t L 9 1 encBVar dWN st.scr.bvars (mkN ETag.bvar 1)
   s1 : TabAt t L 10 1 encFVar dWN st.scr.fvars (mkN ETag.fvar 1)
@@ -770,7 +778,7 @@ structure ERep {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL :
   s5 : TabAt t L 14 1 encBind dWN st.scr.lams (mkN ETag.lam 1)
   s6 : TabAt t L 15 1 encBind dWN st.scr.foralls (mkN ETag.forallE 1)
   s7 : TabAt t L 16 1 encLet dWN st.scr.lets (mkN ETag.letE 1)
-  s8 : TabAt t L 17 1 encLit dWN st.scr.lits (mkN ETag.lit 1)
+  s8 : TabAt t L 17 1 encLit dWN st.scr.lits (mkN ETag.lit 1) khLit
   s9 : TabAt t L 18 1 encProj dWN st.scr.projs (mkN ETag.proj 1)
 
 section
@@ -880,7 +888,7 @@ theorem eDerived_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitV
         TabAt t L 14 i.tier.toNat Enc.encBind dWN et.lams (mkN ETag.lam tr) ∧
         TabAt t L 15 i.tier.toNat Enc.encBind dWN et.foralls (mkN ETag.forallE tr) ∧
         TabAt t L 16 i.tier.toNat Enc.encLet dWN et.lets (mkN ETag.letE tr) ∧
-        TabAt t L 17 i.tier.toNat Enc.encLit dWN et.lits (mkN ETag.lit tr) ∧
+        TabAt t L 17 i.tier.toNat Enc.encLit dWN et.lits (mkN ETag.lit tr) khLit ∧
         TabAt t L 18 i.tier.toNat Enc.encProj dWN et.projs (mkN ETag.proj tr) := by
       have htl := Idx.tier_lt i
       rcases (by omega : i.tier.toNat = 0 ∨ i.tier.toNat = 1) with h0 | h0
@@ -994,7 +1002,7 @@ theorem eDerivedC_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : Bit
         TabAt t L 14 i.tier.toNat Enc.encBind dWN et.lams (mkN ETag.lam tr) ∧
         TabAt t L 15 i.tier.toNat Enc.encBind dWN et.foralls (mkN ETag.forallE tr) ∧
         TabAt t L 16 i.tier.toNat Enc.encLet dWN et.lets (mkN ETag.letE tr) ∧
-        TabAt t L 17 i.tier.toNat Enc.encLit dWN et.lits (mkN ETag.lit tr) ∧
+        TabAt t L 17 i.tier.toNat Enc.encLit dWN et.lits (mkN ETag.lit tr) khLit ∧
         TabAt t L 18 i.tier.toNat Enc.encProj dWN et.projs (mkN ETag.proj tr) := by
       have htl := Idx.tier_lt i
       rcases (by omega : i.tier.toNat = 0 ∨ i.tier.toNat = 1) with h0 | h0

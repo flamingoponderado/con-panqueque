@@ -1,4 +1,4 @@
-import ConPanqueque.T.Big.Mul
+import ConPanqueque.T.Big.Sqr
 import ConPanqueque.T.Big.ShiftMath
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V

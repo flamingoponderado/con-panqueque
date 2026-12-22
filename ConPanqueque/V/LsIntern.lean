@@ -44,8 +44,8 @@ theorem srep_withLs {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FLn FLl F
     SRep u L FLn FLl FLs FLe (withLs st lss') := by
   have A : ∀ k' tier, k' < 19 → tier < 2 → k' ≠ 8 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k' tier enc dW tb mkI → TabAt u L k' tier enc dW tb mkI :=
-    fun k' tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k' tier h2 h3 h4).1 (hag k' tier h2 h3 h4).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k' tier enc dW tb mkI kh → TabAt u L k' tier enc dW tb mkI kh :=
+    fun k' tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k' tier h2 h3 h4).1 (hag k' tier h2 h3 h4).2 hd
   have he : ERep t L FLe (withLs st lss') :=
     ⟨h.e.fl, h.e.p0, h.e.p1, h.e.p2, h.e.p3, h.e.p4, h.e.p5, h.e.p6, h.e.p7, h.e.p8, h.e.p9,
       h.e.s0, h.e.s1, h.e.s2, h.e.s3, h.e.s4, h.e.s5, h.e.s6, h.e.s7, h.e.s8, h.e.s9⟩

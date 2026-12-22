@@ -53,7 +53,7 @@ theorem memoProbe_spec {α δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [Dec
     (hinj : ∀ x y, enc x = enc y → x = y) (tb : Tbl α Nat δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
     (slots : List Nat) (hu : Nat) (g : VGeo) (b' : Nat) (G KB : BitVec 64) (x : α) (hxl : (enc x).length < 2 ^ 61)
     (hb : b' ≤ 56) (hcap : g.cap < 2 ^ 30)
-    (hT : VT t enc rows ders slots (g.live b') hu) (hinv : ConsModel.Inv (α := α) (homeV enc b') rows slots (2 ^ b'))
+    (hT : VT t enc rows ders slots (g.live b') hu) (hinv : ConsModel.Inv (α := α) (homeV (khD enc) b') rows slots (2 ^ b'))
     (hM : t.memaddrs (g.C + 16) ∧ t.memory (g.C + 16) = .word (BitVec.ofNat 64 (2 ^ b' - 1)))
     (hrel : TblRel tb rows id) (hK : Words t KB (enc x)) (hdesc : DescV t G g 1)
     (hgk : t.globals.lookup gKb = some (.val (.word KB))) (hg : t.locals.lookup pG = some (.val (.word G)))
@@ -282,8 +282,8 @@ theorem vresG_restore {α : Type} [BEq α] [LawfulBEq α] [Hashable α] [Decidab
     {enc : α → List (BitVec 64)} {dW : V → BitVec 64 × BitVec 64} {hwd : Nat → BitVec 64} {mkI : Nat → Nat}
     {tb : Tbl α Nat V} {g : VGeo} {x : α} {d : V} (y : MlS) (v : BitVec 64)
     (r : Option (PanSemResultExact 64) × PState σ)
-    (h : VResG (setVarHOLFinite y (.val (.word v)) s) enc dW hwd mkI tb g x d r) :
-    VResG s enc dW hwd mkI tb g x d (r.1, { r.2 with locals := HolFiniteMapExact.resVarEq r.2.locals (y, s.locals.lookup y) }) := by
+    (h : VResG (setVarHOLFinite y (.val (.word v)) s) enc (khD enc) dW hwd mkI tb g x d r) :
+    VResG s enc (khD enc) dW hwd mkI tb g x d (r.1, { r.2 with locals := HolFiniteMapExact.resVarEq r.2.locals (y, s.locals.lookup y) }) := by
   rcases h with h | ⟨hr, rows', ders', slots', hu', b'', hL, hrel, hd, c1, c2, c3, c4, c5⟩
   · exact Or.inl h
   · exact Or.inr ⟨hr, rows', ders', slots', hu', b'', liveT_of_eq hL rfl rfl, hrel, hd, c1, c2, c3, c4, c5⟩
@@ -299,7 +299,7 @@ theorem memoIns_spec (t : PState σ) (hinj : ∀ x y, enc x = enc y → x = y) (
     (hgk : t.globals.lookup gKb = some (.val (.word KB))) (hg : t.locals.lookup pG = some (.val (.word G)))
     (hl : t.locals.lookup pLen = some (.val (.word (BitVec.ofNat 64 (enc k).length))))
     (hv : t.locals.lookup pVal = some (.val (.word (valW v)))) :
-    VResG t enc (dWG valW) (fun i => 1 + BitVec.ofNat 64 i) id tb g k v (evaluateHOLFiniteState t memoInsBody) := by
+    VResG t enc (khD enc) (dWG valW) (fun i => 1 + BitVec.ofNat 64 i) id tb g k v (evaluateHOLFiniteState t memoInsBody) := by
   unfold memoInsBody
   rw [dec_word_eq t lK _ KB _ (eval_gv t gKb KB hgk)]
   refine vresG_restore lK KB _ ?_
@@ -315,7 +315,7 @@ theorem memoIns_spec (t : PState σ) (hinj : ∀ x y, enc x = enc y → x = y) (
   let t4 := setVarHOLFinite lDv2 (.val (.word 0)) t3
   have hd4 : DescV t4 G g 1 := hdesc
   have hL4 : LiveT t4 enc g rows ders slots hu b' := liveT_of_eq hL rfl rfl
-  apply withGeoS_lift (fun s r => VResG s enc (dWG valW) (fun i => 1 + BitVec.ofNat 64 i) id tb g k v r)
+  apply withGeoS_lift (fun s r => VResG s enc (khD enc) (dWG valW) (fun i => 1 + BitVec.ofNat 64 i) id tb g k v r)
     (fun s y w r h => vresG_restore y w r h) t4 pG G g (BitVec.ofNat 64 (2 ^ b' - 1)) 1 _
     (by lk [t4, t3, t2, t1]; exact hg) (by decide) hd4 ⟨hL4.2.2.2.2.1, hL4.2.2.2.2.2⟩
   let u := geoStateS t4 g (BitVec.ofNat 64 (2 ^ b' - 1)) 1

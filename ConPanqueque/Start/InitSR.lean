@@ -16,8 +16,8 @@ set_option maxRecDepth 100000
 
 theorem tab_empty {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (k tier : Nat) (hk : k < 19) (ht : tier < 2)
     (h0 : 2 * k + tier ≠ 0) (h6 : 2 * k + tier ≠ 6) (hA : ¬ (k = 13 ∧ tier = 0)) {α ι δ : Type} [BEq α] [LawfulBEq α]
-    [Hashable α] [DecidableEq α] (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (mkI : Nat → ι) :
-    TabAt (tI t) layout k tier enc dW (Tbl.empty : Tbl α ι δ) mkI :=
+    [Hashable α] [DecidableEq α] (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (mkI : Nat → ι)
+    {kh : α → BitVec 64} : TabAt (tI t) layout k tier enc dW (Tbl.empty : Tbl α ι δ) mkI kh :=
   have e := geo_nar hA
   tabAt_empty _ _ _ _ _ _ _ (descV_store hm k tier hk ht) (by rw [e]; simp [geoAt, gCap])
     ((emptyMem_store hm _ (by omega) h0 h6 (fun h => hA ⟨by omega, by omega⟩)).congr _ (by rw [e]; try exact Nat.le_refl _)

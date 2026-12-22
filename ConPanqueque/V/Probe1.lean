@@ -128,7 +128,7 @@ theorem p1_next (t0 : PanSemStateFiniteExact 64 σ) (rows : List α) (slots : Li
 
 theorem p1_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α)
     (slots : List Nat) (n b : Nat) (S R W : BitVec 64) (a : α) (ans : Option Nat)
-    (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc rows slots n S R) (ha : enc a = [W])
+    (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc (khD enc) rows slots n S R) (ha : enc a = [W])
     (hnamed : ∀ (j i : Nat), slots[j]? = some (i + 1) → i < rows.length) (hinj : ∀ x y, enc x = enc y → x = y)
     (hWh : t0.locals.lookup lWh = some (.val (.word (hashW (enc a)))))
     (u : PanSemStateFiniteExact 64 σ) (hI : I1 t0 rows slots n S R W a ans u)
@@ -148,14 +148,14 @@ theorem p1_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 6
   obtain ⟨vs, hvs, hvs60, hsd, hsm⟩ := hmem.slot j hj
   have hsaddr := eval_slotAddr v S j (by omega) hBv.s (by lk [v]; exact hlJ)
   have hload : @evalHOLExact 64 σ _ v.toExact (fun a => Classical.propDecidable (v.memaddrs a))
-      (.load .one (.op .add [vv lS, .shift .lsl (vv lJ) (.const 3)])) = some (.val (.word (slotW enc rows vs))) := by
+      (.load .one (.op .add [vv lS, .shift .lsl (vv lJ) (.const 3)])) = some (.val (.word (slotW (khD enc) rows vs))) := by
     rw [eval_load_word v _ _ hsaddr (by show u.memaddrs _; rw [hB.addrs]; exact hsd)]
     show some (ValueHOL.val (u.memory _)) = _; rw [hB.mem, hsm]
   obtain ⟨w0, hlV⟩ := hlV
   rw [seq_normal _ (ConsLoop.assign_local v lV _ _ w0 hload (by lk [v]; exact hlV))]
-  let vT := setVarHOLFinite lV (.val (.word (slotW enc rows vs))) v
+  let vT := setVarHOLFinite lV (.val (.word (slotW (khD enc) rows vs))) v
   have hBT : B1 t0 vT n S R W := b1_set hBv _ (Or.inr (Or.inr rfl)) _
-  have hvTV : vT.locals.lookup lV = some (.val (.word (slotW enc rows vs))) := lookup_setVar_same _ _ _
+  have hvTV : vT.locals.lookup lV = some (.val (.word (slotW (khD enc) rows vs))) := lookup_setVar_same _ _ _
   have hvTC : vT.locals.lookup lC = some (.val (.word (BitVec.ofNat 64 (f' + 1)))) := by lk [vT, v]; exact hlC
   have hvTJ : vT.locals.lookup lJ = some (.val (.word (BitVec.ofNat 64 j))) := by lk [vT, v]; exact hlJ
   rw [ite_word vT _ _ _ _ (eval_eq0S vT lV enc rows vs hvs60 hvTV)]
@@ -173,9 +173,9 @@ theorem p1_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 6
   have hWT : vT.locals.lookup lWh = some (.val (.word (hashW (enc a)))) := by
     lk [vT, v]; rw [hB.fr lWh (by decide) (by decide) (by decide)]; exact hWh
   rw [ite_word vT _ _ _ _ (eval_tagChk vT lV lWh _ _ hvTV hWT)]
-  by_cases htg : (slotW enc rows (i + 1) ^^^ (hashW (enc a) <<< (32 : Nat))) >>> (32 : Nat) ≠ 0
+  by_cases htg : (slotW (khD enc) rows (i + 1) ^^^ (hashW (enc a) <<< (32 : Nat))) >>> (32 : Nat) ≠ 0
   · rw [if_pos htg]
-    have hne := tag_fail enc rows a i hi (by omega) htg
+    have hne := tag_fail (khD enc) rows a i hi (by omega) htg
     have hnx : probe rows slots n a (f' + 1) j = probe rows slots n a f' ((j + 1) % n) := by
       have : rows[i]? ≠ some a := by simp [hi]; exact hne
       simp [probe, hvs, this]
@@ -184,7 +184,7 @@ theorem p1_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 6
     rw [e]; exact Or.inr ⟨rfl, hu'⟩
   rw [if_neg htg]
   rw [seq_normal _ (ConsLoop.assign_local vT lV _ (BitVec.ofNat 64 (i + 1)) _
-    (by rw [eval_lowE vT lV _ hvTV, slotW_and enc rows _ (by omega)]) hvTV)]
+    (by rw [eval_lowE vT lV _ hvTV, slotW_and (khD enc) rows _ (by omega)]) hvTV)]
   let v1 := setVarHOLFinite lV (.val (.word (BitVec.ofNat 64 (i + 1)))) vT
   have hB1 : B1 t0 v1 n S R W := b1_set hBT _ (Or.inr (Or.inr rfl)) _
   have hv1V : v1.locals.lookup lV = some (.val (.word (BitVec.ofNat 64 (i + 1)))) := lookup_setVar_same _ _ _
@@ -256,7 +256,7 @@ theorem p1_step (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 6
 
 theorem p1Loop_spec (t0 : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (rows : List α)
     (slots : List Nat) (n b : Nat) (S R W : BitVec 64) (a : α) (ans : Option Nat)
-    (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc rows slots n S R) (ha : enc a = [W])
+    (hn : n = 2 ^ b) (hb : b ≤ 60) (hmem : VMem t0 enc (khD enc) rows slots n S R) (ha : enc a = [W])
     (hnamed : ∀ (j i : Nat), slots[j]? = some (i + 1) → i < rows.length) (hinj : ∀ x y, enc x = enc y → x = y)
     (hWh : t0.locals.lookup lWh = some (.val (.word (hashW (enc a)))))
     (u0 : PanSemStateFiniteExact 64 σ) (hI : I1 t0 rows slots n S R W a ans u0) :
@@ -293,7 +293,7 @@ theorem probeV1_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
     (x : α) (K : BitVec 64)
     (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
-    (hT : VT t enc rows ders slots g hu) (hinv : Inv (α := α) (homeV enc g.b) rows slots g.n)
+    (hT : VT t enc rows ders slots g hu) (hinv : Inv (α := α) (homeV (khD enc) g.b) rows slots g.n)
     (hrel : TblRel tb rows mkI) (hK : Words t K (enc x))
     (lK' : t.locals.lookup lK = some (.val (.word K)))
     (lm : t.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))))
@@ -301,7 +301,7 @@ theorem probeV1_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     (lhb : t.locals.lookup lHb = some (.val (.word base))) (hx1 : (enc x).length = 1) :
     PResV [] t hwd tb x (evaluateHOLFiniteState t probeV1) := by
   have hpos : 0 < g.n := hinv.pos
-  have hxn : homeV enc g.b x < g.n := hinv.home_lt x
+  have hxn : homeV (khD enc) g.b x < g.n := hinv.home_lt x
   obtain ⟨W, hW⟩ : ∃ W, enc x = [W] := by
     generalize enc x = xs at hx1
     match xs, hx1 with
@@ -328,10 +328,10 @@ theorem probeV1_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
   let t3 := setVarHOLFinite lC (.val (.word (BitVec.ofNat 64 g.n))) t2
   rw [dec_word_eq t3 lV (.const 0) 0 _ (eval_const t3 0)]; apply presV_dec (v := 0)
   let t4 := setVarHOLFinite lV (.val (.word 0)) t3
-  have hhome : homeV enc g.b x = (finW W).toNat % 2 ^ g.b := by
+  have hhome : homeV (khD enc) g.b x = (finW W).toNat % 2 ^ g.b := by
     simp only [homeV, hW, hashW]; congr 2; simp [hashF]
   have hJv : @evalHOLExact 64 σ _ t4.toExact (fun a => Classical.propDecidable (t4.memaddrs a))
-      (.op .and [vv lJ, vv lM]) = some (.val (.word (BitVec.ofNat 64 (homeV enc g.b x)))) := by
+      (.op .and [vv lJ, vv lM]) = some (.val (.word (BitVec.ofNat 64 (homeV (khD enc) g.b x)))) := by
     have hj4 : t4.locals.lookup lJ = some (.val (.word (finW W))) := by lk [t4, t3, t2]
     have hm4 : t4.locals.lookup lM = some (.val (.word (BitVec.ofNat 64 (g.n - 1)))) := by lk [t4, t3]; exact lM2
     simp [vv, evalHOLExact, evalListHOLExact, hj4, hm4, wordOpHOL, wordOp, valueIsWord, valueWord]
@@ -340,14 +340,14 @@ theorem probeV1_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     rw [show (18446744073709551615#64) = BitVec.allOnes 64 from by decide, BitVec.and_allOnes, mask_home _ _ hb,
       hhome]
   rw [seq_normal _ (ConsLoop.assign_local t4 lJ _ _ (finW W) hJv (by lk [t4, t3, t2]))]
-  let u0 := setVarHOLFinite lJ (.val (.word (BitVec.ofNat 64 (homeV enc g.b x)))) t4
+  let u0 := setVarHOLFinite lJ (.val (.word (BitVec.ofNat 64 (homeV (khD enc) g.b x)))) t4
   have hT0 : VT u0 enc rows ders slots g hu := vt_of_eq hT rfl rfl
-  let ans := probe rows slots g.n x g.n (homeV enc g.b x)
+  let ans := probe rows slots g.n x g.n (homeV (khD enc) g.b x)
   have hB0 : B1 u0 u0 g.n g.S g.R W :=
     ⟨rfl, rfl, rfl, rfl, rfl, by lk [u0, t4, t3, t2, t1h, t1]; exact ls, by lk [u0, t4, t3, t2, t1h, t1]; exact lr,
       by lk [u0, t4, t3]; exact lM2, by lk [u0, t4, t3, t2, t1h, t1], fun _ _ _ _ => rfl⟩
   have hI0 : I1 u0 rows slots g.n g.S g.R W x ans u0 :=
-    ⟨hB0, g.n, homeV enc g.b x, hxn, by lk [u0, t4, t3], by lk [u0], ⟨0, by lk [u0, t4]⟩,
+    ⟨hB0, g.n, homeV (khD enc) g.b x, hxn, by lk [u0, t4, t3], by lk [u0], ⟨0, by lk [u0, t4]⟩,
       Or.inl ⟨hpos, Nat.le_refl _, rfl⟩⟩
   rcases p1Loop_spec u0 enc rows slots g.n g.b g.S g.R W x ans hn (by omega) hT0.vmem hW hinv.named hinj
     (by lk [u0, t4, t3, t2, t1h]; rw [hW, show hashW [W] = finW W by simp [hashW, hashF]]) u0 hI0
@@ -367,14 +367,14 @@ theorem probeV1_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     have : g.n < 2 ^ 64 := by rw [hn]; exact Nat.pow_lt_pow_right (by decide) (by omega)
     simp at h; omega
   obtain ⟨_, hres6⟩ := br.resolve_left (fun ⟨h, _⟩ => by omega)
-  have hfind := find_probe (homeV enc g.b) tb rows slots g.n mkI hrel hinv x
+  have hfind := find_probe (homeV (khD enc) g.b) tb rows slots g.n mkI hrel hinv x
   have hlhb : u.locals.lookup lHb = some (.val (.word base)) := by
     rw [hB6.fr _ (by decide) (by decide) (by decide)]; lk [u0, t4, t3, t2, t1h, t1]; exact lhb
   cases hto : ans with
   | some i =>
     rw [hto] at hres6
     simp only [Option.map_some, Option.getD_some] at hres6
-    have hi : rows[i]? = some x := (probe_correct (homeV enc g.b) rows slots g.n hinv x).1 i hto
+    have hi : rows[i]? = some x := (probe_correct (homeV (khD enc) g.b) rows slots g.n hinv x).1 i hto
     have hil : i < rows.length := (List.getElem?_eq_some_iff.mp hi).1
     have hcapl := hT.le
     have hne : @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a))

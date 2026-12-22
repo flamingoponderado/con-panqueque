@@ -40,8 +40,8 @@ theorem intern_of_find {st : EStore} {v : ENodeView} {h : EIdx}
 variable {σ : Type}
 
 theorem tabAt_size_le {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] {t : PState σ} {L : Layout}
-    {k tier : Nat} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}
-    (h : TabAt t L k tier enc dW tb mkI) : tb.size ≤ (L.geo k tier).cap := by
+    {k tier : Nat} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
+    {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI kh) : tb.size ≤ (L.geo k tier).cap := by
   obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := h
   have e := congrArg List.length hR.rel.nodes
   simp only [Array.length_toList] at e

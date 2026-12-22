@@ -149,9 +149,9 @@ theorem sr_upd_region {C : Ctx} (hok : CtxOK C) (r : Region) {s s' : AState} {t 
 def MaskAt (t : PState σ) (g : VGeo) (b' : Nat) : Prop :=
   t.memaddrs (g.C + 16) ∧ t.memory (g.C + 16) = .word (BitVec.ofNat 64 (2 ^ b' - 1))
 
-theorem maskAt_frame {α : Type} {enc : α → List (BitVec 64)} {rows : List α} {ders : List (BitVec 64 × BitVec 64)}
+theorem maskAt_frame {α : Type} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {rows : List α} {ders : List (BitVec 64 × BitVec 64)}
     {slots : List Nat} {hu b1 b' : Nat} {t u : PState σ} {g : VGeo} (h : MaskAt t g b')
-    (hT : VT t enc rows ders slots (g.live b1) hu) (h24 : g.C.toNat + 24 ≤ g.S.toNat)
+    (hT : VT t enc rows ders slots (g.live b1) hu kh) (h24 : g.C.toNat + 24 ≤ g.S.toNat)
     (hm : ∀ c, inR g c → u.memory c = t.memory c) (hd : u.memaddrs = t.memaddrs) : MaskAt u g b' := by
   obtain ⟨h2, h3⟩ := h
   have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
@@ -170,8 +170,11 @@ def EmptyVT (t : PState σ) (g : VGeo) : Prop :=
 
 theorem vt_empty_enc {α : Type} {t : PState σ} {g : VGeo}
     (h : VT t (fun (_ : Unit) => ([] : List (BitVec 64))) [] [] (List.replicate g.n 0) g 0)
-    (enc : α → List (BitVec 64)) : VT t enc [] [] (List.replicate g.n 0) g 0 :=
-  ⟨h.slot, fun i hi => absurd hi (by simp), fun i hi => absurd hi (by simp), h.cnt, h.top, h.hu_le, h.dlen,
+    (enc : α → List (BitVec 64)) {kh : α → BitVec 64} : VT t enc [] [] (List.replicate g.n 0) g 0 kh :=
+  ⟨fun j hj => by
+    obtain ⟨v, a1, a2, a3, a4⟩ := h.slot j hj
+    exact ⟨v, a1, a2, a3, by rw [a4]; cases v <;> rfl⟩,
+    fun i hi => absurd hi (by simp), fun i hi => absurd hi (by simp), h.cnt, h.top, h.hu_le, h.dlen,
     fun i hi => absurd hi (by simp), h.le, h.room, h.hroom, h.layC, h.layS, h.layR, h.layD, h.layK⟩
 
 theorem emptyVT_frame {t u : PState σ} {g : VGeo} (h : EmptyVT t g) (hm : ∀ c, inR g c → u.memory c = t.memory c)
@@ -181,14 +184,14 @@ theorem emptyVT_frame {t u : PState σ} {g : VGeo} (h : EmptyVT t g) (hm : ∀ c
 /-- A table that some key type's table occupies, at some live size (what `clearCode` needs). -/
 def ClearIn (t : PState σ) (g : VGeo) : Prop :=
   GeoOK g ∧ (∀ j, j < g.n → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j))) ∧
-  ∃ (α : Type) (enc : α → List (BitVec 64)) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
-    (slots : List Nat) (hu b' : Nat), g.b0 ≤ b' ∧ b' ≤ g.b ∧ VT t enc rows ders slots (g.live b') hu ∧
-      ConsModel.Inv (homeV enc b') rows slots (2 ^ b') ∧ MaskAt t g b'
+  ∃ (α : Type) (enc : α → List (BitVec 64)) (kh : α → BitVec 64) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
+    (slots : List Nat) (hu b' : Nat), g.b0 ≤ b' ∧ b' ≤ g.b ∧ VT t enc rows ders slots (g.live b') hu kh ∧
+      ConsModel.Inv (homeV kh b') rows slots (2 ^ b') ∧ MaskAt t g b'
 
 theorem clearIn_frame {t u : PState σ} {g : VGeo} (h : ClearIn t g) (hm : ∀ c, inR g c → u.memory c = t.memory c)
     (hd : u.memaddrs = t.memaddrs) : ClearIn u g := by
-  obtain ⟨hg, hs, α, enc, rows, ders, slots, hu, b', h1, h2, hT, hinv, hM⟩ := h
-  exact ⟨hg, fun j hj => by rw [hd]; exact hs j hj, α, enc, rows, ders, slots, hu, b', h1, h2,
+  obtain ⟨hg, hs, α, enc, kh, rows, ders, slots, hu, b', h1, h2, hT, hinv, hM⟩ := h
+  exact ⟨hg, fun j hj => by rw [hd]; exact hs j hj, α, enc, kh, rows, ders, slots, hu, b', h1, h2,
     vt_frame hT (fun c hc => hm c hc) hd, hinv, maskAt_frame hM hT hg.2.2.2.1 hm hd⟩
 
 /-- What zeroing the slots `[0, n)` leaves: those slots zero, every other word as in `t`, locals outside `A`
@@ -256,9 +259,9 @@ theorem ofNat_len_ne {n : Nat} (h0 : n ≠ 0) (hn : n < 2 ^ 64) : BitVec.ofNat 6
   rw [Nat.mod_eq_of_lt hn] at this; exact h0 this
 
 /-- The zeroing step of `clearCode`: skipped on an empty table (whose slots are zero already). -/
-theorem zeroIf_spec {α : Type} (t : PState σ) (g : VGeo) (enc : α → List (BitVec 64)) (rows : List α)
+theorem zeroIf_spec {α : Type} (t : PState σ) (g : VGeo) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (rows : List α)
     (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu b' : Nat)
-    (hT : VT t enc rows ders slots (g.live b') hu) (hinv : ConsModel.Inv (homeV enc b') rows slots (2 ^ b'))
+    (hT : VT t enc rows ders slots (g.live b') hu kh) (hinv : ConsModel.Inv (homeV kh b') rows slots (2 ^ b'))
     (hb : b' ≤ 56) (hS : g.S.toNat + 8 * 2 ^ b' < 2 ^ 64) (hcap : g.cap < 2 ^ 30)
     (hdom : ∀ j, j < 2 ^ b' → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j))) (hM : MaskAt t g b') :
     Stop (evaluateHOLFiniteState t (zeroIf g)).1 ∨ ((evaluateHOLFiniteState t (zeroIf g)).1 = none ∧
@@ -295,7 +298,7 @@ theorem clearCode_gen (t : PState σ) (g : VGeo) (hin : ClearIn t g) (hcap : g.c
       EmptyVT t4 g ∧ (∀ c, ¬ inR g c → t4.memory c = t.memory c) ∧
       t4.memaddrs = t.memaddrs ∧ t4.globals = t.globals ∧ t4.code = t.code ∧
       (∀ y, t4.locals.lookup y = t.locals.lookup y) ∧ (∀ c, g.R.toNat ≤ c.toNat → t4.memory c = t.memory c) := by
-  obtain ⟨⟨hn, hb, h2c, h24, hSR⟩, hsroom, α, enc, rows, ders, slots, hu, b', hb0, hbb, hT, hinv, hM⟩ := hin
+  obtain ⟨⟨hn, hb, h2c, h24, hSR⟩, hsroom, α, enc, kh, rows, ders, slots, hu, b', hb0, hbb, hT, hinv, hM⟩ := hin
   have lK : g.KH.toNat + 8 * g.kcap < 2 ^ 64 := hT.layK
   have lD : g.D.toNat + 16 * g.cap ≤ g.KH.toNat := hT.layD
   have lR : g.R.toNat + 16 * g.cap ≤ g.D.toNat := hT.layR
@@ -386,7 +389,7 @@ theorem clearCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidabl
       (∀ y, y ≠ lJ0 → t4.locals.lookup y = t.locals.lookup y) ∧ ∃ w, t4.locals.lookup lJ0 = some (.val (.word w)) := by
   obtain ⟨hdesc, hn, hb, hcap, tb, rows, ders, slots, hu, b', ⟨hb0, hbb, hT, hinv, hC1, hC2⟩, hgeo, hroom, hr, hder,
     hrel⟩ := hm
-  rcases clearCode_gen t g ⟨hgeo, hroom, K, enc, rows, ders, slots, hu, b', hb0, hbb, hT, hinv, hC1, hC2⟩ hcap rest with
+  rcases clearCode_gen t g ⟨hgeo, hroom, K, enc, _, rows, ders, slots, hu, b', hb0, hbb, hT, hinv, hC1, hC2⟩ hcap rest with
     hs | ⟨t4, he, ⟨hb0b, -, hVT, hM1, hM2⟩, hout, hd4, hg4, hc4, hl4, -⟩
   · exact Or.inl hs
   have hds : DescV t4 G g 1 := fun j hj' =>

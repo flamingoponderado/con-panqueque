@@ -165,18 +165,19 @@ variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [De
 /-- One tier's table represented, with the twin's table and handles `mkI`: at some live size `2^b'`
 (`g.b0 ≤ b' ≤ g.b`, the mask word at `C + 16`), inside a band of `g.n` slots. -/
 structure TierRepV (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (g : VGeo)
-    (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (mkI : Nat → ι) : Prop where
-  live : ∃ b', LiveT t enc g rows ders slots hu b'
+    (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (mkI : Nat → ι)
+    (kh : α → BitVec 64 := khD enc) : Prop where
+  live : ∃ b', LiveT t enc g rows ders slots hu b' kh
   geo : GeoOK g
   sroom : ∀ j, j < g.n → t.memaddrs (g.S + BitVec.ofNat 64 (8 * j))
   rel : TblRel tb rows mkI
   der : tb.der.toList.map dW = ders
 
 omit [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] in
-theorem vt_frame {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {rows : List α}
-    {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {g : VGeo} {hu : Nat} (h : VT t enc rows ders slots g hu)
+theorem vt_frame {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {rows : List α}
+    {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {g : VGeo} {hu : Nat} (h : VT t enc rows ders slots g hu kh)
     (hm : ∀ c, inR g c → t'.memory c = t.memory c) (hd : t'.memaddrs = t.memaddrs) :
-    VT t' enc rows ders slots g hu := by
+    VT t' enc rows ders slots g hu kh := by
   have lK := h.layK; have lD := h.layD; have lR := h.layR; have lS := h.layS; have lC := h.layC; have hule := h.hu_le
   have hle := h.le
   refine ⟨fun j hj => ?_, fun i hi => ?_, h.short, ⟨by rw [hd]; exact h.cnt.1, by rw [hm _ ⟨Nat.le_refl _, by omega⟩]; exact h.cnt.2⟩,
@@ -201,13 +202,13 @@ theorem vt_frame {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVe
 
 /-- What `internTwo` guarantees: a stop, or `twoTier`'s handle with both tiers' new tables represented and
 memory outside the two regions unchanged. -/
-def TRes (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
+def TRes (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (kh : α → BitVec 64) (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64)
     (mkP mkS : Nat → ι) (P Sc : Tbl α ι δ) (gp gs : VGeo) (on sk : Bool) (x : α) (d : δ)
     (r : Option (PanSemResultExact 64) × PanSemStateFiniteExact 64 σ) : Prop :=
   Stop r.1 ∨
     (r.1 = some (.returned (.val (.word (hwd (twoTier P Sc on sk x d mkP mkS).2.2)))) ∧
-      (∃ rows ders slots hu, TierRepV r.2 enc dW gp (twoTier P Sc on sk x d mkP mkS).1 rows ders slots hu mkP) ∧
-      (∃ rows ders slots hu, TierRepV r.2 enc dW gs (twoTier P Sc on sk x d mkP mkS).2.1 rows ders slots hu mkS) ∧
+      (∃ rows ders slots hu, TierRepV r.2 enc dW gp (twoTier P Sc on sk x d mkP mkS).1 rows ders slots hu mkP kh) ∧
+      (∃ rows ders slots hu, TierRepV r.2 enc dW gs (twoTier P Sc on sk x d mkP mkS).2.1 rows ders slots hu mkS kh) ∧
       r.2.code = t.code ∧ r.2.globals = t.globals ∧ r.2.memaddrs = t.memaddrs ∧ r.2.topAddr = t.topAddr ∧
       ∀ c, ¬ inR gp c → ¬ inR gs c → r.2.memory c = t.memory c)
 
@@ -238,16 +239,16 @@ theorem InputsE.inputs {E1 : Option (ExpHOL 64)} {u : PanSemStateFiniteExact 64 
   | none => exact ⟨dd.1, h.k, h.l, h.pre, h.dv2⟩
   | some _ => obtain ⟨⟨v0, h0⟩, -⟩ := h.pre; exact ⟨v0, h.k, h.l, h0, h.dv2⟩
 
-theorem liveT_of_eq {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {g : VGeo} {rows : List α}
-    {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu b' : Nat} (h : LiveT t enc g rows ders slots hu b')
-    (hm : t'.memory = t.memory) (hd : t'.memaddrs = t.memaddrs) : LiveT t' enc g rows ders slots hu b' := by
+theorem liveT_of_eq {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {g : VGeo} {rows : List α}
+    {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu b' : Nat} (h : LiveT t enc g rows ders slots hu b' kh)
+    (hm : t'.memory = t.memory) (hd : t'.memaddrs = t.memaddrs) : LiveT t' enc g rows ders slots hu b' kh := by
   obtain ⟨a1, a2, hT, hi, a5, a6⟩ := h
   exact ⟨a1, a2, vt_of_eq hT hm hd, hi, by rw [hd]; exact a5, by rw [hm]; exact a6⟩
 
 /-- A key at a tier's heap top (the word at `C + 8`), with room for its words: the in-place case of `KOut`. -/
-theorem VKeyIn.top_of_rep {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+theorem VKeyIn.top_of_rep {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64}
     {g : VGeo} {tb : Tbl α ι δ} {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
-    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI) {K : BitVec 64} {L : Nat}
+    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI kh) {K : BitVec 64} {L : Nat}
     (hm : t.memory (g.C + 8) = .word K) (hfit : K.toNat + 8 * L ≤ g.KH.toNat + 8 * g.kcap) :
     K = g.KH + BitVec.ofNat 64 (8 * hu) ∧ hu + L ≤ g.kcap := by
   obtain ⟨b', hL⟩ := h.live
@@ -260,22 +261,22 @@ theorem VKeyIn.top_of_rep {t : PanSemStateFiniteExact 64 σ} {enc : α → List 
   refine ⟨hK, ?_⟩
   rw [hK, tn _ _ (by omega)] at hfit; omega
 
-theorem tierVE_runH (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+theorem tierVE_runH (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
     (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
     (x : α) (d : δ) (K G : BitVec 64) (gn : MlS)
     (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
-    (hR : TierRepV u enc dW g tb rows ders slots hu mkI) (hdesc : DescV u G g base)
+    (hR : TierRepV u enc dW g tb rows ders slots hu mkI kh) (hdesc : DescV u G g base)
     (hg : u.locals.lookup gn = some (.val (.word G))) (hgn : gn ∉ [lS, lR, lM, lC0, lCap, lD, lKe])
     (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (hKout : KOut g hu K (enc x).length)
-    (E1 : Option (ExpHOL 64)) (hin : InputsE E1 u K (enc x).length (dW d)) (hm : Bool) (lhx : HxOK hm u (enc x)) :
-    VResG u enc dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn (internVGEH hm E1))) := by
+    (E1 : Option (ExpHOL 64)) (hin : InputsE E1 u K (enc x).length (dW d)) (hm : Bool) (lhx : HxOK hm u (enc x) (kh x)) :
+    VResG u enc kh dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn (internVGEH hm E1))) := by
   obtain ⟨b', hL⟩ := hR.live
   have hL' := hL
   obtain ⟨-, -, -, -, hC1, hC2⟩ := hL'
-  exact withGeoS_lift (fun s r => VResG s enc dW hwd mkI tb g x d r) (fun _ _ _ _ h => vresG_locals _ h) u gn G g
+  exact withGeoS_lift (fun s r => VResG s enc kh dW hwd mkI tb g x d r) (fun _ _ _ _ h => vresG_locals _ h) u gn G g
     (BitVec.ofNat 64 (2 ^ b' - 1)) base (internVGEH hm E1) hg hgn hdesc ⟨hC1, hC2⟩
     (internVGEH_spec (geoStateS u g (BitVec.ofNat 64 (2 ^ b' - 1)) base) enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g b' x d K hR.geo hcap hci
       (liveT_of_eq hL rfl rfl) hR.sroom hR.rel hR.der hK hKl hKout
@@ -290,12 +291,12 @@ theorem tierVE_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
     (x : α) (d : δ) (K G : BitVec 64) (gn : MlS)
     (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
-    (hR : TierRepV u enc dW g tb rows ders slots hu mkI) (hdesc : DescV u G g base)
+    (hR : TierRepV u enc dW g tb rows ders slots hu mkI (khD enc)) (hdesc : DescV u G g base)
     (hg : u.locals.lookup gn = some (.val (.word G))) (hgn : gn ∉ [lS, lR, lM, lC0, lCap, lD, lKe])
     (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
     (E1 : Option (ExpHOL 64)) (hin : InputsE E1 u K (enc x).length (dW d)) :
-    VResG u enc dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn (internVGE E1))) :=
+    VResG u enc (khD enc) dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn (internVGE E1))) :=
   tierVE_runH u enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g x d K G gn hcap hci hR hdesc hg hgn hK hKl (Or.inl hKout) E1 hin false (hxOK_none u _)
 
 theorem tierV_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
@@ -304,24 +305,24 @@ theorem tierV_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
     (x : α) (d : δ) (K G : BitVec 64) (gn : MlS)
     (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
-    (hR : TierRepV u enc dW g tb rows ders slots hu mkI) (hdesc : DescV u G g base)
+    (hR : TierRepV u enc dW g tb rows ders slots hu mkI (khD enc)) (hdesc : DescV u G g base)
     (hg : u.locals.lookup gn = some (.val (.word G))) (hgn : gn ∉ [lS, lR, lM, lC0, lCap, lD, lKe])
     (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (hKout : ∀ i, i < (enc x).length → ¬ inR g (K + BitVec.ofNat 64 (8 * i)))
     (hin : Inputs u K (enc x).length (dW d)) :
-    VResG u enc dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn internVG)) :=
+    VResG u enc (khD enc) dW hwd mkI tb g x d (evaluateHOLFiniteState u (withGeoS gn internVG)) :=
   tierVE_run u enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g x d K G gn hcap hci hR hdesc hg hgn hK hKl hKout
     none ⟨hin.k, hin.l, hin.dv, hin.dv2⟩
 
-theorem probeV_runH (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+theorem probeV_runH (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkI : Nat → ι) (base : BitVec 64) (icap : Nat)
     (hmk : ∀ i, i < icap → hwd (mkI i) = base + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
     (x : α) (K G : BitVec 64) (gn : MlS)
     (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
-    (hR : TierRepV u enc dW g tb rows ders slots hu mkI) (hdesc : DescV u G g base)
+    (hR : TierRepV u enc dW g tb rows ders slots hu mkI kh) (hdesc : DescV u G g base)
     (hg : u.locals.lookup gn = some (.val (.word G))) (hgn : gn ∉ [lS, lR, lM, lC0, lCap, lD, lKe])
-    (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61) (hin : Inputs u K (enc x).length dv) (hm : Bool) (lhx : HxOK hm u (enc x)) :
+    (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61) (hin : Inputs u K (enc x).length dv) (hm : Bool) (lhx : HxOK hm u (enc x) (kh x)) :
     PResV [] u hwd tb x (evaluateHOLFiniteState u (withGeoS gn (probeVH hm))) := by
   obtain ⟨b', hb0, hbb, hT, hinv, hC1, hC2⟩ := hR.live
   have hb : g.b ≤ 56 := hR.geo.2.1
@@ -339,27 +340,27 @@ theorem probeV_run (u : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec
     (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat) (g : VGeo)
     (x : α) (K G : BitVec 64) (gn : MlS)
     (hcap : g.cap < 2 ^ 30) (hci : g.cap ≤ icap)
-    (hR : TierRepV u enc dW g tb rows ders slots hu mkI) (hdesc : DescV u G g base)
+    (hR : TierRepV u enc dW g tb rows ders slots hu mkI (khD enc)) (hdesc : DescV u G g base)
     (hg : u.locals.lookup gn = some (.val (.word G))) (hgn : gn ∉ [lS, lR, lM, lC0, lCap, lD, lKe])
     (hK : Words u K (enc x)) (hKl : (enc x).length < 2 ^ 61) (hin : Inputs u K (enc x).length dv) :
     PResV [] u hwd tb x (evaluateHOLFiniteState u (withGeoS gn probeV)) :=
   probeV_runH u enc dW hwd mkI base icap hmk hinj tb rows ders slots hu g x K G gn hcap hci hR hdesc hg hgn hK hKl hin false (hxOK_none u _)
 
 /-- A table after `internVG`: the representation at the new live size. -/
-theorem tierRepV_of_vresG {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)}
+theorem tierRepV_of_vresG {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64}
     {dW : δ → BitVec 64 × BitVec 64} {g : VGeo} {tb tb' : Tbl α ι δ} {rows : List α}
     {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat} {mkI : Nat → ι}
-    (hR : TierRepV t enc dW g tb rows ders slots hu mkI) {rows' : List α} {ders' : List (BitVec 64 × BitVec 64)}
-    {slots' : List Nat} {hu' b'' : Nat} (hL : LiveT u enc g rows' ders' slots' hu' b'') (hrel : TblRel tb' rows' mkI)
+    (hR : TierRepV t enc dW g tb rows ders slots hu mkI kh) {rows' : List α} {ders' : List (BitVec 64 × BitVec 64)}
+    {slots' : List Nat} {hu' b'' : Nat} (hL : LiveT u enc g rows' ders' slots' hu' b'' kh) (hrel : TblRel tb' rows' mkI)
     (hder : tb'.der.toList.map dW = ders') (hd : u.memaddrs = t.memaddrs) :
-    TierRepV u enc dW g tb' rows' ders' slots' hu' mkI :=
+    TierRepV u enc dW g tb' rows' ders' slots' hu' mkI kh :=
   ⟨⟨b'', hL⟩, hR.geo, fun j hj => by rw [hd]; exact hR.sroom j hj, hrel, hder⟩
 
-theorem tierRepV_frame {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+theorem tierRepV_frame {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64}
     {g : VGeo} {tb : Tbl α ι δ} {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
-    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI)
+    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI kh)
     (hm : ∀ c, inR g c → t'.memory c = t.memory c) (hd : t'.memaddrs = t.memaddrs) :
-    TierRepV t' enc dW g tb rows ders slots hu mkI := by
+    TierRepV t' enc dW g tb rows ders slots hu mkI kh := by
   obtain ⟨b', hb0, hbb, hT, hi, hC1, hC2⟩ := h.live
   have lC : g.C.toNat + 16 ≤ g.S.toNat := hT.layC
   have lR : g.R.toNat + 16 * g.cap ≤ g.D.toNat := hT.layR
@@ -372,16 +373,16 @@ theorem tierRepV_frame {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List 
     by rw [hm _ ⟨by rw [e16]; omega, by rw [e16]; omega⟩]; exact hC2⟩, h.geo,
     fun j hj => by rw [hd]; exact h.sroom j hj, h.rel, h.der⟩
 
-theorem TierRepV.le {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+theorem TierRepV.le {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64}
     {g : VGeo} {tb : Tbl α ι δ} {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
-    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI) : rows.length ≤ g.cap := by
+    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI kh) : rows.length ≤ g.cap := by
   obtain ⟨b', -, -, hT, -⟩ := h.live; exact hT.le
 
 /-- The live table's memory at some live size (what a reader of rows and derived words needs). -/
-theorem TierRepV.vtL {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+theorem TierRepV.vtL {t : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64}
     {g : VGeo} {tb : Tbl α ι δ} {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
-    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI) :
-    ∃ b', VT t enc rows ders slots (g.live b') hu := by
+    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI kh) :
+    ∃ b', VT t enc rows ders slots (g.live b') hu kh := by
   obtain ⟨b', -, -, hT, -⟩ := h.live; exact ⟨b', hT⟩
 
 omit [LawfulBEq α] [DecidableEq α] in
@@ -405,7 +406,7 @@ theorem twoTier_miss (P Sc : Tbl α ι δ) (x : α) (d : δ) (mkP mkS : Nat → 
     twoTier P Sc true false x d mkP mkS = (P, (tierInt Sc x d mkS).1, (tierInt Sc x d mkS).2) := by
   simp [twoTier, hf]
 
-theorem internTwoEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+theorem internTwoEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64)
     (hwd : ι → BitVec 64) (mkP mkS : Nat → ι) (bp bs : BitVec 64) (icap : Nat)
     (hmkP : ∀ i, i < icap → hwd (mkP i) = bp + BitVec.ofNat 64 i)
     (hmkS : ∀ i, i < icap → hwd (mkS i) = bs + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
@@ -415,7 +416,7 @@ theorem internTwoEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (
     (on sk : Bool) (x : α) (d : δ) (K Gp Gs : BitVec 64)
     (hnp : gp.n = 2 ^ gp.b) (hbp : gp.b ≤ 56) (hcp : gp.cap < 2 ^ 30) (hcip : gp.cap ≤ icap)
     (hns : gs.n = 2 ^ gs.b) (hbs : gs.b ≤ 56) (hcs : gs.cap < 2 ^ 30) (hcis : gs.cap ≤ icap)
-    (hP : TierRepV t enc dW gp P rp dp sp hup mkP) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS)
+    (hP : TierRepV t enc dW gp P rp dp sp hup mkP kh) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS kh)
     (hdp : DescV t Gp gp bp) (hds : DescV t Gs gs bs) (hdis : ∀ c, inR gp c → ¬ inR gs c)
     (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (hKout : (∀ i, i < (enc x).length → ¬ inR gp (K + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR gs (K + BitVec.ofNat 64 (8 * i))) ∨
@@ -424,8 +425,8 @@ theorem internTwoEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (
     (E1 : Option (ExpHOL 64)) (hin : InputsE E1 t K (enc x).length (dW d))
     (hpg : t.locals.lookup lPg = some (.val (.word Gp))) (hsg : t.locals.lookup lSg = some (.val (.word Gs)))
     (hon : t.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
-    (hsk : t.locals.lookup lSk = some (.val (.word (if sk then 1 else 0)))) (hm : Bool) (lhx : HxOK hm t (enc x)) :
-    TRes t enc dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t (internTwoEH hm E1)) := by
+    (hsk : t.locals.lookup lSk = some (.val (.word (if sk then 1 else 0)))) (hm : Bool) (lhx : HxOK hm t (enc x) (kh x)) :
+    TRes t enc kh dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t (internTwoEH hm E1)) := by
   have hpgn : lPg ∉ [lS, lR, lM, lC0, lCap, lD, lKe] := by decide
   have hsgn : lSg ∉ [lS, lR, lM, lC0, lCap, lD, lKe] := by decide
   unfold internTwoEH; rw [ite_word t _ _ _ _ (eval_vv t lOn _ hon)]
@@ -447,11 +448,11 @@ theorem internTwoEH_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (
         u.code = t.code → u.globals = t.globals → u.topAddr = t.topAddr →
         (∀ y, u.locals.lookup y = t.locals.lookup y) →
         twoTier P Sc true sk' x d mkP mkS = (P, (tierInt Sc x d mkS).1, (tierInt Sc x d mkS).2) →
-        TRes t enc dW hwd mkP mkS P Sc gp gs true sk' x d
+        TRes t enc kh dW hwd mkP mkS P Sc gp gs true sk' x d
           (evaluateHOLFiniteState u (withGeoS lSg (internVGEH hm E1))) := by
       intro sk' u m dd c g ta hl hA
-      have hSu : TierRepV u enc dW gs Sc rs ds ss hus mkS := tierRepV_frame hS (fun b _ => by rw [m]) dd
-      have hPu : TierRepV u enc dW gp P rp dp sp hup mkP := tierRepV_frame hP (fun b _ => by rw [m]) dd
+      have hSu : TierRepV u enc dW gs Sc rs ds ss hus mkS kh := tierRepV_frame hS (fun b _ => by rw [m]) dd
+      have hPu : TierRepV u enc dW gp P rp dp sp hup mkP kh := tierRepV_frame hP (fun b _ => by rw [m]) dd
       rcases tierVE_runH u enc dW hwd mkS bs icap hmkS hinj Sc rs ds ss hus gs x d K Gs lSg hcs hcis hSu
           (fun k hk => by rw [m, dd]; exact hds k hk) (by rw [hl]; exact hsg) hsgn
           (fun k hk => by rw [m, dd]; exact hK k hk) hKl (hKout.elim (fun h => Or.inl fun i hi => (h i hi).2)
@@ -495,7 +496,7 @@ theorem internTwoE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (B
     (on sk : Bool) (x : α) (d : δ) (K Gp Gs : BitVec 64)
     (hnp : gp.n = 2 ^ gp.b) (hbp : gp.b ≤ 56) (hcp : gp.cap < 2 ^ 30) (hcip : gp.cap ≤ icap)
     (hns : gs.n = 2 ^ gs.b) (hbs : gs.b ≤ 56) (hcs : gs.cap < 2 ^ 30) (hcis : gs.cap ≤ icap)
-    (hP : TierRepV t enc dW gp P rp dp sp hup mkP) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS)
+    (hP : TierRepV t enc dW gp P rp dp sp hup mkP (khD enc)) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS (khD enc))
     (hdp : DescV t Gp gp bp) (hds : DescV t Gs gs bs) (hdis : ∀ c, inR gp c → ¬ inR gs c)
     (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (hKout : ∀ i, i < (enc x).length → ¬ inR gp (K + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR gs (K + BitVec.ofNat 64 (8 * i)))
@@ -503,7 +504,7 @@ theorem internTwoE_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (B
     (hpg : t.locals.lookup lPg = some (.val (.word Gp))) (hsg : t.locals.lookup lSg = some (.val (.word Gs)))
     (hon : t.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
     (hsk : t.locals.lookup lSk = some (.val (.word (if sk then 1 else 0)))) :
-    TRes t enc dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t (internTwoE E1)) :=
+    TRes t enc (khD enc) dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t (internTwoE E1)) :=
   internTwoEH_spec t enc dW hwd mkP mkS bp bs icap hmkP hmkS hinj P Sc gp gs rp dp sp hup rs ds ss hus on sk x d K Gp Gs hnp hbp hcp hcip hns hbs hcs hcis hP hS hdp hds hdis hK hKl (Or.inl hKout) E1 hin hpg hsg hon hsk false (hxOK_none t _)
 
 theorem internTwo_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
@@ -516,7 +517,7 @@ theorem internTwo_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bi
     (on sk : Bool) (x : α) (d : δ) (K Gp Gs : BitVec 64)
     (hnp : gp.n = 2 ^ gp.b) (hbp : gp.b ≤ 56) (hcp : gp.cap < 2 ^ 30) (hcip : gp.cap ≤ icap)
     (hns : gs.n = 2 ^ gs.b) (hbs : gs.b ≤ 56) (hcs : gs.cap < 2 ^ 30) (hcis : gs.cap ≤ icap)
-    (hP : TierRepV t enc dW gp P rp dp sp hup mkP) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS)
+    (hP : TierRepV t enc dW gp P rp dp sp hup mkP (khD enc)) (hS : TierRepV t enc dW gs Sc rs ds ss hus mkS (khD enc))
     (hdp : DescV t Gp gp bp) (hds : DescV t Gs gs bs) (hdis : ∀ c, inR gp c → ¬ inR gs c)
     (hK : Words t K (enc x)) (hKl : (enc x).length < 2 ^ 61)
     (hKout : ∀ i, i < (enc x).length → ¬ inR gp (K + BitVec.ofNat 64 (8 * i)) ∧ ¬ inR gs (K + BitVec.ofNat 64 (8 * i)))
@@ -524,7 +525,7 @@ theorem internTwo_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (Bi
     (hpg : t.locals.lookup lPg = some (.val (.word Gp))) (hsg : t.locals.lookup lSg = some (.val (.word Gs)))
     (hon : t.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
     (hsk : t.locals.lookup lSk = some (.val (.word (if sk then 1 else 0)))) :
-    TRes t enc dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t internTwo) :=
+    TRes t enc (khD enc) dW hwd mkP mkS P Sc gp gs on sk x d (evaluateHOLFiniteState t internTwo) :=
   internTwoE_spec t enc dW hwd mkP mkS bp bs icap hmkP hmkS hinj P Sc gp gs rp dp sp hup rs ds ss hus on sk x d K Gp Gs
     hnp hbp hcp hcip hns hbs hcs hcis hP hS hdp hds hdis hK hKl hKout none ⟨hin.k, hin.l, hin.dv, hin.dv2⟩ hpg hsg hon hsk
 end

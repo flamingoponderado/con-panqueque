@@ -26,8 +26,8 @@ theorem srep_withN {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FLn FLl FL
     SRep u L FLn FLl FLs FLe (withN st ns') := by
   have A : ∀ k' tier, k' < 19 → tier < 2 → k' ≠ k → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k' tier enc dW tb mkI → TabAt u L k' tier enc dW tb mkI :=
-    fun k' tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k' tier h2 h3 h4).1 (hag k' tier h2 h3 h4).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k' tier enc dW tb mkI kh → TabAt u L k' tier enc dW tb mkI kh :=
+    fun k' tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k' tier h2 h3 h4).1 (hag k' tier h2 h3 h4).2 hd
   have he : ERep t L FLe (withN st ns') :=
     ⟨h.e.fl, h.e.p0, h.e.p1, h.e.p2, h.e.p3, h.e.p4, h.e.p5, h.e.p6, h.e.p7, h.e.p8, h.e.p9,
       h.e.s0, h.e.s1, h.e.s2, h.e.s3, h.e.s4, h.e.s5, h.e.s6, h.e.s7, h.e.s8, h.e.s9⟩
@@ -49,8 +49,8 @@ theorem nrep_anons {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVe
     NRep u L FL { ns with pers := { ns.pers with anons := P' }, scr := { ns.scr with anons := Sc' } } := by
   have A : ∀ k tier, k < 19 → tier < 2 → k ≠ 0 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩, hP, A 1 0 (by decide) (by decide) (by decide) h.ps,
     A 2 0 (by decide) (by decide) (by decide) h.pn, hS, A 1 1 (by decide) (by decide) (by decide) h.ss,
     A 2 1 (by decide) (by decide) (by decide) h.sn⟩
@@ -63,8 +63,8 @@ theorem nrep_nums {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVec
     NRep u L FL { ns with pers := { ns.pers with nums := P' }, scr := { ns.scr with nums := Sc' } } := by
   have A : ∀ k tier, k < 19 → tier < 2 → k ≠ 2 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩, A 0 0 (by decide) (by decide) (by decide) h.pa,
     A 1 0 (by decide) (by decide) (by decide) h.ps, hP, A 0 1 (by decide) (by decide) (by decide) h.sa,
     A 1 1 (by decide) (by decide) (by decide) h.ss, hS⟩
@@ -78,8 +78,8 @@ theorem nrep_strs {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVec
     NRep u L FL { ns with pers := { ns.pers with strs := P' }, scr := { ns.scr with strs := Sc' } } := by
   have A : ∀ k tier, k < 19 → tier < 2 → k ≠ 1 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩, A 0 0 (by decide) (by decide) (by decide) h.pa,
     hP, A 2 0 (by decide) (by decide) (by decide) h.pn, A 0 1 (by decide) (by decide) (by decide) h.sa,
     hS, A 2 1 (by decide) (by decide) (by decide) h.sn⟩

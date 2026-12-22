@@ -35,12 +35,12 @@ variable {σ : Type}
 
 /-- A change outside every table region keeps a table represented at its own place. -/
 theorem tabAt_frame {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
-    {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI)
+    {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {kh : α → BitVec 64}
+    {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI kh)
     (hdesc : ∀ m, m < 8 → u.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) =
       t.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)))
     (hm : ∀ c, inR (L.geo k tier) c → u.memory c = t.memory c) (hd : u.memaddrs = t.memaddrs) :
-    TabAt u L k tier enc dW tb mkI := by
+    TabAt u L k tier enc dW tb mkI kh := by
   obtain ⟨hD, hc, rows, ders, slots, hu, hR⟩ := h
   exact ⟨fun m hm' => by rw [hd, hdesc m hm']; exact hD m hm', hc, rows, ders, slots, hu, tierRepV_frame hR hm hd⟩
 
@@ -91,8 +91,8 @@ theorem erep_frame {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVe
     (hag : ∀ k tier, 9 ≤ k → k < 19 → tier < 2 → Agree L FL t u k tier) : ERep u L FL st := by
   have A : ∀ k tier, 9 ≤ k → k < 19 → tier < 2 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h1 h2 h3 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h1 h2 h3).1 (hag k tier h1 h2 h3).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h1 h2 h3 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h1 h2 h3).1 (hag k tier h1 h2 h3).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩,
     A 9 0 (by decide) (by decide) (by decide) h.p0, A 10 0 (by decide) (by decide) (by decide) h.p1,
     A 11 0 (by decide) (by decide) (by decide) h.p2, A 12 0 (by decide) (by decide) (by decide) h.p3,
@@ -118,8 +118,8 @@ theorem erep_apps {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVec
     ERep u L FL { st with pers := { st.pers with apps := P' }, scr := { st.scr with apps := Sc' } } := by
   have A : ∀ k tier, 9 ≤ k → k < 19 → tier < 2 → k ≠ 13 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h1 h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT =>
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h1 h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT =>
       tabAt_frame hT (hag k tier h1 h2 h3 h4).1 (hag k tier h1 h2 h3 h4).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩,
     A 9 0 (by decide) (by decide) (by decide) (by decide) h.p0, A 10 0 (by decide) (by decide) (by decide) (by decide) h.p1,
@@ -174,13 +174,13 @@ variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [De
 
 /-- The constructor-independent tail of an intern at kind `k`: with the key words at `KB` and the
 inputs in place, `internTwo` gives `twoTier`'s handle and both tiers' tables re-represented. -/
-theorem tailEH_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (enc : α → List (BitVec 64))
+theorem tailEH_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (enc : α → List (BitVec 64)) {kh : α → BitVec 64}
     (dW : δ → BitVec 64 × BitVec 64) (hwd : ι → BitVec 64) (mkP mkS : Nat → ι) (icap : Nat)
     (hmkP : ∀ i, i < icap → hwd (mkP i) = L.base k 0 + BitVec.ofNat 64 i)
     (hmkS : ∀ i, i < icap → hwd (mkS i) = L.base k 1 + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (hicap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ icap)
     (P Sc : Tbl α ι δ) (on sk : Bool) (x : α) (d : δ) (KB : BitVec 64)
-    (hP : TabAt u L k 0 enc dW P mkP) (hS : TabAt u L k 1 enc dW Sc mkS)
+    (hP : TabAt u L k 0 enc dW P mkP kh) (hS : TabAt u L k 1 enc dW Sc mkS kh)
     (hpow : ∀ tier, tier < 2 → (L.geo k tier).n = 2 ^ (L.geo k tier).b ∧ (L.geo k tier).b ≤ 56)
     (hdis : ∀ c, inR (L.geo k 0) c → ¬ inR (L.geo k 1) c)
     (hdsc : ∀ tier m, tier < 2 → m < 8 → ¬ inR (L.geo k 0) (descAddr L k tier + BitVec.ofNat 64 (8 * m)) ∧
@@ -194,12 +194,12 @@ theorem tailEH_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (e
     (hpg : u.locals.lookup lPg = some (.val (.word (descAddr L k 0))))
     (hsg : u.locals.lookup lSg = some (.val (.word (descAddr L k 1))))
     (hon : u.locals.lookup lOn = some (.val (.word (if on then 1 else 0))))
-    (hsk : u.locals.lookup lSk = some (.val (.word (if sk then 1 else 0)))) (hm : Bool) (lhx : HxOK hm u (enc x)) :
+    (hsk : u.locals.lookup lSk = some (.val (.word (if sk then 1 else 0)))) (hm : Bool) (lhx : HxOK hm u (enc x) (kh x)) :
     Stop (evaluateHOLFiniteState u (internTwoEH hm E1)).1 ∨
       ((evaluateHOLFiniteState u (internTwoEH hm E1)).1 =
           some (.returned (.val (.word (hwd (twoTier P Sc on sk x d mkP mkS).2.2)))) ∧
-        TabAt (evaluateHOLFiniteState u (internTwoEH hm E1)).2 L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP ∧
-        TabAt (evaluateHOLFiniteState u (internTwoEH hm E1)).2 L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS ∧
+        TabAt (evaluateHOLFiniteState u (internTwoEH hm E1)).2 L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP kh ∧
+        TabAt (evaluateHOLFiniteState u (internTwoEH hm E1)).2 L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS kh ∧
         (evaluateHOLFiniteState u (internTwoEH hm E1)).2.code = u.code ∧
         (evaluateHOLFiniteState u (internTwoEH hm E1)).2.globals = u.globals ∧
         (evaluateHOLFiniteState u (internTwoEH hm E1)).2.memaddrs = u.memaddrs ∧
@@ -239,7 +239,7 @@ theorem tailE_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (en
     (hmkS : ∀ i, i < icap → hwd (mkS i) = L.base k 1 + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (hicap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ icap)
     (P Sc : Tbl α ι δ) (on sk : Bool) (x : α) (d : δ) (KB : BitVec 64)
-    (hP : TabAt u L k 0 enc dW P mkP) (hS : TabAt u L k 1 enc dW Sc mkS)
+    (hP : TabAt u L k 0 enc dW P mkP (khD enc)) (hS : TabAt u L k 1 enc dW Sc mkS (khD enc))
     (hpow : ∀ tier, tier < 2 → (L.geo k tier).n = 2 ^ (L.geo k tier).b ∧ (L.geo k tier).b ≤ 56)
     (hdis : ∀ c, inR (L.geo k 0) c → ¬ inR (L.geo k 1) c)
     (hdsc : ∀ tier m, tier < 2 → m < 8 → ¬ inR (L.geo k 0) (descAddr L k tier + BitVec.ofNat 64 (8 * m)) ∧
@@ -255,8 +255,8 @@ theorem tailE_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (en
     Stop (evaluateHOLFiniteState u (internTwoE E1)).1 ∨
       ((evaluateHOLFiniteState u (internTwoE E1)).1 =
           some (.returned (.val (.word (hwd (twoTier P Sc on sk x d mkP mkS).2.2)))) ∧
-        TabAt (evaluateHOLFiniteState u (internTwoE E1)).2 L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP ∧
-        TabAt (evaluateHOLFiniteState u (internTwoE E1)).2 L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS ∧
+        TabAt (evaluateHOLFiniteState u (internTwoE E1)).2 L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP (khD enc) ∧
+        TabAt (evaluateHOLFiniteState u (internTwoE E1)).2 L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS (khD enc) ∧
         (evaluateHOLFiniteState u (internTwoE E1)).2.code = u.code ∧
         (evaluateHOLFiniteState u (internTwoE E1)).2.globals = u.globals ∧
         (evaluateHOLFiniteState u (internTwoE E1)).2.memaddrs = u.memaddrs ∧
@@ -270,7 +270,7 @@ theorem tail_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (enc
     (hmkS : ∀ i, i < icap → hwd (mkS i) = L.base k 1 + BitVec.ofNat 64 i) (hinj : ∀ x y, enc x = enc y → x = y)
     (hicap : ∀ tier, tier < 2 → (L.geo k tier).cap ≤ icap)
     (P Sc : Tbl α ι δ) (on sk : Bool) (x : α) (d : δ) (KB : BitVec 64)
-    (hP : TabAt u L k 0 enc dW P mkP) (hS : TabAt u L k 1 enc dW Sc mkS)
+    (hP : TabAt u L k 0 enc dW P mkP (khD enc)) (hS : TabAt u L k 1 enc dW Sc mkS (khD enc))
     (hpow : ∀ tier, tier < 2 → (L.geo k tier).n = 2 ^ (L.geo k tier).b ∧ (L.geo k tier).b ≤ 56)
     (hdis : ∀ c, inR (L.geo k 0) c → ¬ inR (L.geo k 1) c)
     (hdsc : ∀ tier m, tier < 2 → m < 8 → ¬ inR (L.geo k 0) (descAddr L k tier + BitVec.ofNat 64 (8 * m)) ∧
@@ -286,8 +286,8 @@ theorem tail_spec (u : PanSemStateFiniteExact 64 σ) (L : Layout) (k : Nat) (enc
     Stop (evaluateHOLFiniteState u internTwo).1 ∨
       ((evaluateHOLFiniteState u internTwo).1 =
           some (.returned (.val (.word (hwd (twoTier P Sc on sk x d mkP mkS).2.2)))) ∧
-        TabAt (evaluateHOLFiniteState u internTwo).2 L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP ∧
-        TabAt (evaluateHOLFiniteState u internTwo).2 L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS ∧
+        TabAt (evaluateHOLFiniteState u internTwo).2 L k 0 enc dW (twoTier P Sc on sk x d mkP mkS).1 mkP (khD enc) ∧
+        TabAt (evaluateHOLFiniteState u internTwo).2 L k 1 enc dW (twoTier P Sc on sk x d mkP mkS).2.1 mkS (khD enc) ∧
         (evaluateHOLFiniteState u internTwo).2.code = u.code ∧
         (evaluateHOLFiniteState u internTwo).2.globals = u.globals ∧
         (evaluateHOLFiniteState u internTwo).2.memaddrs = u.memaddrs ∧

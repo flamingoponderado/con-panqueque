@@ -28,10 +28,10 @@ def rowRead (g : MlS) : ProgHOL 64 :=
 section
 variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
-theorem rowRead_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+theorem rowRead_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64)
     (g : VGeo) (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
     (slots : List Nat) (hu : Nat) (mkI : Nat → ι) (G base : BitVec 64) (gn : MlS) (i : Nat)
-    (hR : TierRepV t enc dW g tb rows ders slots hu mkI) (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
+    (hR : TierRepV t enc dW g tb rows ders slots hu mkI kh) (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
     (hg : t.locals.lookup gn = some (.val (.word G))) (hgn : gn ≠ lDc ∧ gn ≠ lDr)
     (hi : t.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 i)))) (hil : i < 2 ^ 60)
     (h1 : ∃ w, t.locals.lookup lRp = some (.val (.word w))) (h2 : ∃ w, t.locals.lookup lRn = some (.val (.word w))) :
@@ -139,9 +139,9 @@ def RowRes {σ : Type} (t : PanSemStateFiniteExact 64 σ) (tier tag idx : Nat) (
 section
 variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
 
-theorem rowAt_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (enc : α → List (BitVec 64))
+theorem rowAt_spec (t u : PanSemStateFiniteExact 64 σ) (L : Layout) (kb tag tier idx : Nat) (enc : α → List (BitVec 64)) {kh : α → BitVec 64}
     (dW : δ → BitVec 64 × BitVec 64) (tb : Tbl α ι δ) (mkI : Nat → ι)
-    (hT : TabAt u L (kb + tag) tier enc dW tb mkI) (htier : tier < 2) (htag : kb + tag < 19) (hidx : idx < 2 ^ 30)
+    (hT : TabAt u L (kb + tag) tier enc dW tb mkI kh) (htier : tier < 2) (htag : kb + tag < 19) (hidx : idx < 2 ^ 30)
     (hdir : u.locals.lookup lDir = some (.val (.word L.DIR)))
     (hdt : u.locals.lookup lDt = some (.val (.word (BitVec.ofNat 64 tier))))
     (hdg : u.locals.lookup lDg = some (.val (.word (BitVec.ofNat 64 tag))))

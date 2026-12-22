@@ -159,11 +159,11 @@ theorem scrStore_drop (st : EStore) : st.dropScratch = scrStore st false := rfl
 /-- An emptied table region represents the empty table of any key type the old one had, at the table's
 smallest live size. -/
 theorem tabAt_empty {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    {t u : PState σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
-    {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI) (hE : EmptyVT u (L.geo k tier))
+    {t u : PState σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64}
+    {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI kh) (hE : EmptyVT u (L.geo k tier))
     (hdesc : ∀ m, m < 8 → u.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) =
       t.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)))
-    (hd : u.memaddrs = t.memaddrs) : TabAt u L k tier enc dW Tbl.empty mkI := by
+    (hd : u.memaddrs = t.memaddrs) : TabAt u L k tier enc dW Tbl.empty mkI kh := by
   obtain ⟨hD, hc, rows, ders, slots, hu, hR⟩ := h
   obtain ⟨hb0, -, hVT, hM1, hM2⟩ := hE
   refine ⟨fun m hm => by rw [hd, hdesc m hm]; exact hD m hm, hc, [], [], List.replicate (2 ^ (L.geo k tier).b0) 0, 0,
@@ -178,8 +178,8 @@ theorem ka_of_emptyVT {t u : PState σ} {g : VGeo} (hE : EmptyVT u g) (_hK : KA 
 
 /-- An emptied table's records: none, the derived array as it was (the clear writes below the rows). -/
 theorem kd_of_clear {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    {t u : PState σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {dW dR : δ → BitVec 64 × BitVec 64}
-    {tb : Tbl α ι δ} {mkI : Nat → ι} (hT : TabAt t L k tier enc dW tb mkI)
+    {t u : PState σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW dR : δ → BitVec 64 × BitVec 64}
+    {tb : Tbl α ι δ} {mkI : Nat → ι} (hT : TabAt t L k tier enc dW tb mkI kh)
     (h : KD t (L.geo k tier) (tb.der.toList.map dR))
     (hm : ∀ c, (L.geo k tier).R.toNat ≤ c.toNat → inR (L.geo k tier) c → u.memory c = t.memory c) :
     KD u (L.geo k tier) ((Tbl.empty : Tbl α ι δ).der.toList.map dR) := by
@@ -221,14 +221,14 @@ theorem srep_scr {t u : PState σ} {L : Layout} {FLn FLl FLs FLe KB : BitVec 64}
     · subst e; exact (hsep k' hk').dis c hc hc'
     · exact ((hsep k' hk').oth k 0 c hk (by decide) (Ne.symm e) hc).2 hc'
   have P : ∀ k, k < 19 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-      {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι},
-      TabAt t L k 0 enc dW tb mkI → TabAt u L k 0 enc dW tb mkI :=
-    fun k hk _ _ _ _ _ _ _ _ _ _ _ hT =>
+      {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}
+      {kh : α → BitVec 64}, TabAt t L k 0 enc dW tb mkI kh → TabAt u L k 0 enc dW tb mkI kh :=
+    fun k hk _ _ _ _ _ _ _ _ _ _ _ _ hT =>
       tabAt_frame hT (fun m hm => hdesc k 0 m hk (by decide) hm) (fun c hc => hreg k c hk hc) hd
   have S : ∀ k, k < 19 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-      {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι},
-      TabAt t L k 1 enc dW tb mkI → TabAt u L k 1 enc dW Tbl.empty mkI :=
-    fun k hk _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_empty hT (hE k hk) (fun m hm => hdesc k 1 m hk (by decide) hm) hd
+      {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}
+      {kh : α → BitVec 64}, TabAt t L k 1 enc dW tb mkI kh → TabAt u L k 1 enc dW Tbl.empty mkI kh :=
+    fun k hk _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_empty hT (hE k hk) (fun m hm => hdesc k 1 m hk (by decide) hm) hd
   have F : ∀ F, (F = FLn ∨ F = FLl ∨ F = FLs ∨ F = FLe) → t.memaddrs F →
       u.memaddrs F ∧ u.memory F = .word (if b then 1 else 0) := fun F hF ha => ⟨by rw [hd]; exact ha, hfl F hF⟩
   refine ⟨⟨F _ (Or.inr (Or.inr (Or.inr rfl))) h.e.fl.1,
@@ -339,11 +339,11 @@ theorem envDen_pmono {fe : IFEnv} {p : Pins} {st st' : EStore} (h : EnvDen fe p 
 def scrOp (b : Bool) : AM Unit := fun s => .ok ((), { s with store := scrStore s.store b })
 
 theorem clearIn_of_tab {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    {t : PState σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
-    {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI) : ClearIn t (L.geo k tier) := by
+    {t : PState σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64}
+    {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI kh) : ClearIn t (L.geo k tier) := by
   obtain ⟨-, -, rows, ders, slots, hu, hR⟩ := h
   obtain ⟨b', hb0, hbb, hT, hinv, hC1, hC2⟩ := hR.live
-  exact ⟨hR.geo, hR.sroom, α, enc, rows, ders, slots, hu, b', hb0, hbb, hT, hinv, hC1, hC2⟩
+  exact ⟨hR.geo, hR.sroom, α, enc, kh, rows, ders, slots, hu, b', hb0, hbb, hT, hinv, hC1, hC2⟩
 
 theorem clearIn_of_srep {t : PState σ} {L : Layout} {FLn FLl FLs FLe : BitVec 64} {st : EStore}
     (h : SRep t L FLn FLl FLs FLe st) : ∀ k, k < 19 → ClearIn t (L.geo k 1)

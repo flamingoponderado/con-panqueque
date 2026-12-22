@@ -40,8 +40,8 @@ theorem lrep_params {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitV
     LRep u L FL { ls with pers := { ls.pers with params := P' }, scr := { ls.scr with params := Sc' } } := by
   have A : ∀ k tier, k < 19 → tier < 2 → k ≠ 7 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩,
     A 3 0 (by decide) (by decide) (by decide) h.pz,
     A 4 0 (by decide) (by decide) (by decide) h.ps,
@@ -62,8 +62,8 @@ theorem lrep_zeros {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVe
     LRep u L FL { ls with pers := { ls.pers with zeros := P' }, scr := { ls.scr with zeros := Sc' } } := by
   have A : ∀ k tier, k < 19 → tier < 2 → k ≠ 3 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier h2 h3 h4).1 (hag k tier h2 h3 h4).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩,
     hP,
     A 4 0 (by decide) (by decide) (by decide) h.ps,

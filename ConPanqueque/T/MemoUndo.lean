@@ -176,13 +176,13 @@ theorem upost_dec (u : PState σ) (g : VGeo) (A : List MlS) (sv : Nat → BitVec
 memory outside the slots untouched, `cj0` = the row count, no other local changed. -/
 theorem rowUndo_spec {α : Type} (u : PState σ) (g : VGeo) (enc : α → List (BitVec 64)) (rows : List α)
     (ders : List (BitVec 64 × BitVec 64)) (slots : List Nat) (hu : Nat)
-    (hT : VT u enc rows ders slots g hu) (hinv : ConsModel.Inv (homeV enc g.b) rows slots g.n)
+    (hT : VT u enc rows ders slots g hu) (hinv : ConsModel.Inv (homeV (khD enc) g.b) rows slots g.n)
     (hn : g.n = 2 ^ g.b) (hb : g.b ≤ 56) (hcap : g.cap < 2 ^ 30)
     (hM : u.memaddrs (g.C + 16) ∧ u.memory (g.C + 16) = .word (BitVec.ofNat 64 (g.n - 1)))
     (h24 : g.C.toNat + 24 ≤ g.S.toNat) (hr : 0 < rows.length) (w0 : BitVec 64)
     (hw0 : u.locals.lookup lJ0 = some (.val (.word w0))) :
     Stop (evaluateHOLFiniteState u (rowUndo g)).1 ∨ ((evaluateHOLFiniteState u (rowUndo g)).1 = none ∧
-      UPost u g [] (fun j => VTag.slotW enc rows (curL slots (rows.length - 1) rows.length j)) (BitVec.ofNat 64 rows.length)
+      UPost u g [] (fun j => VTag.slotW (khD enc) rows (curL slots (rows.length - 1) rows.length j)) (BitVec.ofNat 64 rows.length)
         (evaluateHOLFiniteState u (rowUndo g)).2) := by
   unfold rowUndo
   apply upost_dec _ _ _ _ _ _ (by decide)
@@ -214,7 +214,7 @@ theorem rowUndo_spec {α : Type} (u : PState σ) (g : VGeo) (enc : α → List (
     rw [← hsub]; exact eval_sub2 b _ _ _ _ hC (eval_const b 1)
   rw [seq_normal _ (ConsLoop.assign_local b lJ0 _ _ w0 hlo hbJ)]
   let s0 := setVarHOLFinite lJ0 (.val (.word (BitVec.ofNat 64 (rows.length - 1)))) b
-  have h0 : RIL b g slots (VTag.slotW enc rows) (rows.length - 1) rows.length s0 := by
+  have h0 : RIL b g slots (VTag.slotW (khD enc) rows) (rows.length - 1) rows.length s0 := by
     refine ⟨rfl, rfl, rfl, rfl, fun y hy _ => lookup_setVar_other _ _ hy, fun y hy => ?_, rows.length - 1,
       Nat.le_refl _, by omega, lookup_setVar_same _ _ _, fun j hj => ?_, fun c _ => rfl⟩
     · rw [lookup_setVar_other _ _ (fun e => by subst e; exact absurd hy (by decide))]; exact hbt y hy
@@ -257,7 +257,7 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
   have hn : gl.n = 2 ^ gl.b := rfl
   have hb : gl.b ≤ 56 := by show b' ≤ 56; omega
   have hT : VT t enc rows ders slots gl hu := hT
-  have hinv : ConsModel.Inv (homeV enc gl.b) rows slots gl.n := hinv
+  have hinv : ConsModel.Inv (homeV (khD enc) gl.b) rows slots gl.n := hinv
   have h24 : gl.C.toNat + 24 ≤ gl.S.toNat := hgeo.2.2.2.1
   rw [show undoCode g ek rest = undoCode gl ek rest from rfl]
   have lC := hT.layC; have lS := hT.layS; have lR := hT.layR; have lD := hT.layD; have lK := hT.layK
@@ -337,7 +337,7 @@ theorem undoCode_core {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
   -- the newest row's slot
   obtain ⟨d, -, hsd, -⟩ := hinv.reach (rows.length - 1) hi
   rw [show rows.length - 1 + 1 = rows.length by omega] at hsd
-  generalize hjfd : at_ gl.n (homeV enc gl.b rows[rows.length - 1]) d = jf at hsd
+  generalize hjfd : at_ gl.n (homeV (khD enc) gl.b rows[rows.length - 1]) d = jf at hsd
   have hjf : jf < gl.n := by rw [← hjfd]; unfold at_; exact Nat.mod_lt _ hpos
   have hS64 : gl.S.toNat + 8 * gl.n < 2 ^ 64 := by omega
   have hSj : ∃ w, t.memory (gl.S + BitVec.ofNat 64 (8 * jf)) = .word w ∧

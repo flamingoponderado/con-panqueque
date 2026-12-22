@@ -25,10 +25,10 @@ section
 variable {σ : Type}
 
 /-- A table's representation depends only on its cells below the key heap's top. -/
-theorem vt_frameBelow {α : Type} {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {rows : List α}
+theorem vt_frameBelow {α : Type} {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {rows : List α}
     {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {g : VGeo} {hu : Nat}
-    (h : VT t enc rows ders slots g hu) (hd : u.memaddrs = t.memaddrs)
-    (hm : ∀ c, inR g c → c.toNat < g.KH.toNat + 8 * hu → u.memory c = t.memory c) : VT u enc rows ders slots g hu := by
+    (h : VT t enc rows ders slots g hu kh) (hd : u.memaddrs = t.memaddrs)
+    (hm : ∀ c, inR g c → c.toNat < g.KH.toNat + 8 * hu → u.memory c = t.memory c) : VT u enc rows ders slots g hu kh := by
   have lC := h.layC; have lS := h.layS; have lR := h.layR; have lD := h.layD; have lK := h.layK
   have hule := h.hu_le; have hle := h.le
   have tS : ∀ j, j < g.n → (g.S + BitVec.ofNat 64 (8 * j)).toNat = g.S.toNat + 8 * j := fun j hj => tn _ _ (by omega)
@@ -48,11 +48,11 @@ theorem vt_frameBelow {α : Type} {t u : PanSemStateFiniteExact 64 σ} {enc : α
     (hm _ ⟨by rw [tC8]; omega, by rw [tC8]; omega⟩ (by rw [tC8]; omega))
 
 theorem tierRepV_frameBelow {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64}
+    {t u : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64}
     {g : VGeo} {tb : Tbl α ι δ} {rows : List α} {ders : List (BitVec 64 × BitVec 64)} {slots : List Nat} {hu : Nat}
-    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI)
+    {mkI : Nat → ι} (h : TierRepV t enc dW g tb rows ders slots hu mkI kh)
     (hm : ∀ c, inR g c → c.toNat < g.KH.toNat + 8 * hu → u.memory c = t.memory c) (hd : u.memaddrs = t.memaddrs) :
-    TierRepV u enc dW g tb rows ders slots hu mkI := by
+    TierRepV u enc dW g tb rows ders slots hu mkI kh := by
   obtain ⟨b', hb0, hbb, hT, hi, hC1, hC2⟩ := h.live
   have lC : g.C.toNat + 16 ≤ g.S.toNat := hT.layC
   have lR : g.R.toNat + 16 * g.cap ≤ g.D.toNat := hT.layR
@@ -67,13 +67,13 @@ theorem tierRepV_frameBelow {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable 
 
 /-- A table at a state agreeing below its heap top (the word at `C + 8`) and on its descriptor. -/
 theorem tabAt_frameTop {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)}
-    {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI)
+    {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat} {enc : α → List (BitVec 64)} {kh : α → BitVec 64}
+    {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} (h : TabAt t L k tier enc dW tb mkI kh)
     (hdesc : ∀ m, m < 8 → u.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)) =
       t.memory (descAddr L k tier + BitVec.ofNat 64 (8 * m)))
     (K : BitVec 64) (hK : t.memory ((L.geo k tier).C + 8) = .word K)
     (hm : ∀ c, inR (L.geo k tier) c → c.toNat < K.toNat → u.memory c = t.memory c) (hd : u.memaddrs = t.memaddrs) :
-    TabAt u L k tier enc dW tb mkI := by
+    TabAt u L k tier enc dW tb mkI kh := by
   obtain ⟨hD, hc, rows, ders, slots, hu, hR⟩ := h
   obtain ⟨b', hL⟩ := hR.live
   have hT := hL.2.2.1
@@ -100,12 +100,12 @@ theorem srep_frameLit {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FLn FLl
     SRep u L FLn FLl FLs FLe st := by
   have A : ∀ k tier', k < 19 → tier' < 2 → (k ≠ 17 ∨ tier' ≠ tier) → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier' enc dW tb mkI → TabAt u L k tier' enc dW tb mkI :=
-    fun k tier' h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier' h2 h3 h4).1 (hag k tier' h2 h3 h4).2 hd
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier' enc dW tb mkI kh → TabAt u L k tier' enc dW tb mkI kh :=
+    fun k tier' h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT => tabAt_frame hT (hag k tier' h2 h3 h4).1 (hag k tier' h2 h3 h4).2 hd
   have L17 : ∀ tier', tier' < 2 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L 17 tier' enc dW tb mkI → TabAt u L 17 tier' enc dW tb mkI := by
-    intro tier' ht' _ _ _ _ _ _ _ _ _ _ _ hT
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L 17 tier' enc dW tb mkI kh → TabAt u L 17 tier' enc dW tb mkI kh := by
+    intro tier' ht' _ _ _ _ _ _ _ _ _ _ _ _ hT
     by_cases e : tier' = tier
     · subst e; exact tabAt_frameTop hT hdesc K hK hm hd
     · exact A 17 tier' (by decide) ht' (Or.inr e) hT
@@ -205,9 +205,9 @@ theorem sr_storeLitFree {C : Ctx} (hok : CtxOK C) {s : AState} {t : PState σ} (
 theorem dom_litKey {C : Ctx} {s : AState} {t : PState σ} (h : SR C s t) (tier : Nat) (htier : tier < 2) (k : Nat)
     (hk : k < (C.L.geo 17 tier).kcap) : t.memaddrs ((C.L.geo 17 tier).KH + BitVec.ofNat 64 (8 * k)) := by
   have A : ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] {enc : α → List (BitVec 64)}
-      {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}, TabAt t C.L 17 tier enc dW tb mkI →
+      {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t C.L 17 tier enc dW tb mkI kh →
       t.memaddrs ((C.L.geo 17 tier).KH + BitVec.ofNat 64 (8 * k)) := by
-    intro _ _ _ _ _ _ _ _ _ _ _ hT
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hT
     obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := hT
     obtain ⟨b', hL⟩ := hR.live
     exact hL.2.2.1.hroom k hk
@@ -223,13 +223,13 @@ theorem lit_lay {C : Ctx} {s : AState} {t : PState σ} (h : SR C s t) (tier : Na
     (C.L.geo 17 tier).R.toNat ≤ (C.L.geo 17 tier).D.toNat ∧
     (C.L.geo 17 tier).D.toNat ≤ (C.L.geo 17 tier).KH.toNat := by
   have A : ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] {enc : α → List (BitVec 64)}
-      {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}, TabAt t C.L 17 tier enc dW tb mkI →
+      {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t C.L 17 tier enc dW tb mkI kh →
       (C.L.geo 17 tier).KH.toNat + 8 * (C.L.geo 17 tier).kcap < 2 ^ 64 ∧
       (C.L.geo 17 tier).C.toNat + 16 ≤ (C.L.geo 17 tier).S.toNat ∧
       (C.L.geo 17 tier).S.toNat ≤ (C.L.geo 17 tier).R.toNat ∧
       (C.L.geo 17 tier).R.toNat ≤ (C.L.geo 17 tier).D.toNat ∧
       (C.L.geo 17 tier).D.toNat ≤ (C.L.geo 17 tier).KH.toNat := by
-    intro _ _ _ _ _ _ _ _ _ _ _ hT
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hT
     obtain ⟨_, _, rows, ders, slots, hu, hR⟩ := hT
     obtain ⟨b', hL⟩ := hR.live
     have hT := hL.2.2.1
@@ -387,7 +387,7 @@ theorem specR_copyHashKI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ 
     (hCn : Γ.get lCn = some (BitVec.ofNat 64 us.length)) (hz : Γ.get lCz = none) (hzm : Γ.get MixK.lCzm = none)
     (hr : SpecR (Inv C s ((lCi, BitVec.ofNat 64 us.length) ::
       (lDst, (C.L.geo 17 tier).KH + BitVec.ofNat 64 (8 * (k0 + us.length))) :: (lSrc, cellA C (os + us.length)) ::
-      (lFw, hashF (us.map UInt64.toBitVec)) :: (lNh, (foldW us).toBitVec) :: Γ)
+      (lFw, 0) :: (lNh, (foldW us).toBitVec) :: Γ)
       (keyF (C.L.geo 17 tier).KH k0 (us.map UInt64.toBitVec) us.length ++ M0) D) rest s m R) :
     SpecR (Inv C s ((lCi, BitVec.ofNat 64 0) :: (lDst, (C.L.geo 17 tier).KH + BitVec.ofNat 64 (8 * (k0 + 0))) ::
       (lSrc, cellA C (os + 0)) :: (lFw, 0) :: (lNh, 0) :: Γ) M0 D) (.seq copyHashLoop rest) s m R := by
@@ -395,13 +395,13 @@ theorem specR_copyHashKI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ 
   let ws := us.map UInt64.toBitVec
   have hwl : ws.length = us.length := List.length_map _
   let G : Nat → Env := fun i => (lCi, BitVec.ofNat 64 i) :: (lDst, KH + BitVec.ofNat 64 (8 * (k0 + i))) ::
-    (lSrc, cellA C (os + i)) :: (lFw, hashF (ws.take i)) :: (lNh, (foldW (us.take i)).toBitVec) :: Γ
+    (lSrc, cellA C (os + i)) :: (lFw, 0) :: (lNh, (foldW (us.take i)).toBitVec) :: Γ
   let MM : Nat → Mem := fun i => keyF KH k0 ws i ++ M0
   have hG0 : G 0 = (lCi, BitVec.ofNat 64 0) :: (lDst, KH + BitVec.ofNat 64 (8 * (k0 + 0))) :: (lSrc, cellA C (os + 0)) ::
       (lFw, 0) :: (lNh, 0) :: Γ := by
     simp only [G, List.take_zero]; rfl
   have hGn : G us.length = (lCi, BitVec.ofNat 64 us.length) :: (lDst, KH + BitVec.ofNat 64 (8 * (k0 + us.length))) ::
-      (lSrc, cellA C (os + us.length)) :: (lFw, hashF ws) :: (lNh, (foldW us).toBitVec) :: Γ := by
+      (lSrc, cellA C (os + us.length)) :: (lFw, 0) :: (lNh, (foldW us).toBitVec) :: Γ := by
     simp only [G, ← hwl, List.take_length]; rw [hwl, List.take_length]
   have hM00 : MM 0 = M0 := rfl
   rw [← hG0, ← hM00]
@@ -473,8 +473,6 @@ theorem specR_copyHashKI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ 
       rw [foldW_take_one us hi]
       exact step_assignI lNh _ _ hD.2.2.2.2.1 (by simp [sev, vv, gcz])
   refine step_seq hnh ?_
-  refine step_seq (step_assignI lFw _ (hashF (ws.take (i + 1))) hD.2.2.2.2.2
-    (by rw [hashF_take_succ ws i hiw, hwi]; simp +decide [Γ1, G, sev, vv, Env.get])) ?_
   refine step_seq (step_assignI lSrc _ (cellA C (os + i + 1)) hD.1
     (by simp +decide [Γ1, G, sev, vv, Env.get]; exact cellA_add8 C _)) ?_
   refine step_seq (step_assignI lDst _ (KH + BitVec.ofNat 64 (8 * (k0 + i + 1))) hD.2.1
@@ -490,7 +488,8 @@ theorem specR_copyHashKI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ 
   by_cases h3 : x = lSrc
   · subst h3; simp_all [show lSrc ≠ lCi by decide, show lSrc ≠ lDst by decide, Nat.add_assoc]
   by_cases h4 : x = lFw
-  · subst h4; simp_all [show lFw ≠ lCi by decide, show lFw ≠ lDst by decide, show lFw ≠ lSrc by decide]
+  · subst h4; simp_all [show lFw ≠ lCi by decide, show lFw ≠ lDst by decide, show lFw ≠ lSrc by decide,
+      show lFw ≠ lNh by decide, show lFw ≠ lCz by decide]
   by_cases h5 : x = lNh
   · subst h5; simp_all [show lNh ≠ lCi by decide, show lNh ≠ lDst by decide, show lNh ≠ lSrc by decide,
       show lNh ≠ lFw by decide]
@@ -547,11 +546,11 @@ theorem lit_top {C : Ctx} {s : AState} {t : PState σ} (h : SR C s t) (tier : Na
       hu ≤ (C.L.geo 17 tier).kcap ∧ t.memaddrs ((C.L.geo 17 tier).C + 8) ∧
       DescV t (descAddr C.L 17 tier) (C.L.geo 17 tier) (C.L.base 17 tier) := by
   have A : ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] {enc : α → List (BitVec 64)}
-      {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}, TabAt t C.L 17 tier enc dW tb mkI →
+      {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t C.L 17 tier enc dW tb mkI kh →
       ∃ hu, t.memory ((C.L.geo 17 tier).C + 8) = .word ((C.L.geo 17 tier).KH + BitVec.ofNat 64 (8 * hu)) ∧
         hu ≤ (C.L.geo 17 tier).kcap ∧ t.memaddrs ((C.L.geo 17 tier).C + 8) ∧
         DescV t (descAddr C.L 17 tier) (C.L.geo 17 tier) (C.L.base 17 tier) := by
-    intro _ _ _ _ _ _ _ _ _ _ _ hT
+    intro _ _ _ _ _ _ _ _ _ _ _ _ hT
     obtain ⟨hD, _, rows, ders, slots, hu, hR⟩ := hT
     obtain ⟨b', hL⟩ := hR.live
     exact ⟨hu, hL.2.2.1.top.2, hL.2.2.1.hu_le, hL.2.2.1.top.1, hD⟩

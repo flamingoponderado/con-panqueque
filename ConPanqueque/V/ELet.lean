@@ -55,8 +55,8 @@ theorem erep_lets {t u : PanSemStateFiniteExact 64 σ} {L : Layout} {FL : BitVec
     ERep u L FL { st with pers := { st.pers with lets := P' }, scr := { st.scr with lets := Sc' } } := by
   have A : ∀ k tier, 9 ≤ k → k < 19 → tier < 2 → k ≠ 16 → ∀ {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α]
       [DecidableEq α] {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ}
-      {mkI : Nat → ι}, TabAt t L k tier enc dW tb mkI → TabAt u L k tier enc dW tb mkI :=
-    fun k tier h1 h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ hT =>
+      {mkI : Nat → ι} {kh : α → BitVec 64}, TabAt t L k tier enc dW tb mkI kh → TabAt u L k tier enc dW tb mkI kh :=
+    fun k tier h1 h2 h3 h4 _ _ _ _ _ _ _ _ _ _ _ _ hT =>
       tabAt_frame hT (hag k tier h1 h2 h3 h4).1 (hag k tier h1 h2 h3 h4).2 hd
   exact ⟨⟨by rw [hd]; exact h.fl.1, by rw [hfl]; exact h.fl.2⟩,
     A 9 0 (by decide) (by decide) (by decide) (by decide) h.p0,

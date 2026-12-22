@@ -18,8 +18,8 @@ section
 variable {σ : Type}
 
 theorem tabAt_size {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] {t : PanSemStateFiniteExact 64 σ} {L : Layout} {k tier : Nat}
-    {enc : α → List (BitVec 64)} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}
-    (h : TabAt t L k tier enc dW tb mkI) : tb.size < 2 ^ 30 := by
+    {enc : α → List (BitVec 64)} {kh : α → BitVec 64} {dW : δ → BitVec 64 × BitVec 64} {tb : Tbl α ι δ} {mkI : Nat → ι}
+    (h : TabAt t L k tier enc dW tb mkI kh) : tb.size < 2 ^ 30 := by
   obtain ⟨-, hcap, rows, ders, slots, hu, hR⟩ := h
   have hl := hR.le
   have hn := hR.rel.nodes

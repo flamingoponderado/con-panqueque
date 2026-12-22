@@ -2527,10 +2527,76 @@ def mulCore (C : Ctx) : ProgHOL 64 :=
   (.seq mulOuter
   (TrimDown.trimRet mL mK mR mO (vv mN))))))))))))
 
+/-! The square (`x` and `y` the same block): the lower triangle `Σ x_i * (x % B^i) * B^i`, doubled, plus the
+diagonal `Σ x_i^2 * B^(2i)` (`T/Big/SqrMath.lean`). -/
+
+/-- Row `i` of the lower triangle: `r[i + j] += x_i * x_j` for `j < i`, the carry into `r[2i]`. -/
+def sqrRowP : ProgHOL 64 :=
+  .seq (.assign .local mC (.const 0))
+  (.seq (.assign .local mQb (.op .add [vv mX, .const 8]))
+  (.seq (.assign .local mQr (vv mQr0))
+  (.seq (.assign .local mJ (.const 0))
+  (.seq (.assign .local mLb (vv mI))
+  (.seq mulInner
+  (.store (vv mQr) (vv mC)))))))
+
+def sqrOuter : ProgHOL 64 :=
+  .while (.cmp .lower (vv mI) (vv mLa))
+    (.seq (.assign .local mU (.load .one (vv mQa)))
+    (.seq (.ite (vv mU) sqrRowP .skip)
+    (.seq (.assign .local mQa (.op .add [vv mQa, .const 8]))
+    (.seq (.assign .local mQr0 (.op .add [vv mQr0, .const 8]))
+    (.assign .local mI (.op .add [vv mI, .const 1]))))))
+
+/-- The doubling: `r := 2 r`, one bit carried. -/
+def sqrDbl : ProgHOL 64 :=
+  .while (.cmp .lower (vv mZi) (vv mN))
+    (.seq (.assign .local mV (.load .one (vv mQz)))
+    (.seq (.store (vv mQz) (.op .add [.op .add [vv mV, vv mV], vv mC]))
+    (.seq (.assign .local mC (.shift .lsr (vv mV) (.const 63)))
+    (.seq (.assign .local mQz (.op .add [vv mQz, .const 8]))
+    (.assign .local mZi (.op .add [vv mZi, .const 1]))))))
+
+/-- The diagonal: `r[2i], r[2i + 1] += x_i^2` with the carry. -/
+def sqrDiag : ProgHOL 64 :=
+  .while (.cmp .lower (vv mI) (vv mLa))
+    (.seq (.assign .local mU (.load .one (vv mQa)))
+    (.seq (.assign .local mV (vv mU))
+    (.seq (.assign .local mR (.load .one (vv mQr)))
+    (.seq mulaccP
+    (.seq (.store (vv mQr) (vv mLo3))
+    (.seq (.assign .local mR (.load .one (.op .add [vv mQr, .const 8])))
+    (.seq (.assign .local mV (.op .add [vv mR, vv mHi3]))
+    (.seq (.assign .local mC (carryE mR mHi3 mV))
+    (.seq (.store (.op .add [vv mQr, .const 8]) (vv mV))
+    (.seq (.assign .local mQa (.op .add [vv mQa, .const 8]))
+    (.seq (.assign .local mQr (.op .add [vv mQr, .const 16]))
+    (.assign .local mI (.op .add [vv mI, .const 1])))))))))))))
+
+def sqrCore (C : Ctx) : ProgHOL 64 :=
+  .seq (.assign .local mLa (.load .one (vv mX)))
+  (.seq (.assign .local mN (.op .add [vv mLa, vv mLa]))
+  (allocP C mO (.panop .mul [.op .add [vv mN, .const 2], .const 8])
+  (.seq (.assign .local mQz (.op .add [vv mO, .const 8])) (.seq (.assign .local mZi (.const 0))
+  (.seq mulZero
+  (.seq (.assign .local mQa (.op .add [vv mX, .const 8]))
+  (.seq (.assign .local mQr0 (.op .add [vv mO, .const 8])) (.seq (.assign .local mI (.const 0))
+  (.seq sqrOuter
+  (.seq (.assign .local mQz (.op .add [vv mO, .const 8])) (.seq (.assign .local mZi (.const 0))
+  (.seq (.assign .local mC (.const 0))
+  (.seq sqrDbl
+  (.seq (.assign .local mQa (.op .add [vv mX, .const 8]))
+  (.seq (.assign .local mQr (.op .add [vv mO, .const 8])) (.seq (.assign .local mI (.const 0))
+  (.seq (.assign .local mC (.const 0))
+  (.seq sqrDiag
+  (TrimDown.trimRet mL mK mR mO (vv mN))))))))))))))))))))
+
 def mulLocals : List MlS := [mLa, mLb, mN, mO, mQz, mZi, mI, mJ, mQa, mQb, mQr, mQr0, mU, mV, mR, mC,
   mA0, mA1, mB0, mB1, mP00, mP01, mP10, mP11, mMd, mM1, mLo1, mHi1, mLo2, mC2, mLo3, mC3, mHi3, mK, mL]
 def mulParams : List MlS := [mX, mY]
-def mulBody (C : Ctx) : ProgHOL 64 := prologue mulLocals (mulCore C)
+/-- `x * x` when both operands are the same block (`bigPow`'s squarings), else the schoolbook product. -/
+def mulBody (C : Ctx) : ProgHOL 64 :=
+  prologue mulLocals (.ite (.cmp .equal (vv mX) (vv mY)) (sqrCore C) (mulCore C))
 
 section
 variable {σ : Type}
@@ -2862,12 +2928,12 @@ theorem mul_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ mulLocals → (ctxEnv C ++ mulParams.zip vals).get x = none :=
   Knot.params_none C mulLocals mulParams vals (by decide) (by decide)
 
-theorem mul_spec (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) (oa ob : Nat)
+/-- The schoolbook product, after the prologue. -/
+theorem mulCore_spec (C : Ctx) (hok : CtxOK C) (s : AState) (x y : Nat) (oa ob : Nat)
     (hba : BlkAt C.H oa (limbs x)) (hbb : BlkAt C.H ob (limbs y))
     (h59 : (limbs x).length + (limbs y).length < 2 ^ 59) :
-    SpecR (σ := σ) (Pre C s (mulParams.zip [cellA C oa, cellA C ob])) (mulBody C) s (pure (x * y) : AM Nat)
-      (PostH C s) := by
-  refine specR_prologue (postH_locals C s) (mul_none C _) ?_
+    SpecR (σ := σ) (Inv C s (ctxEnv C ++ mulParams.zip [cellA C oa, cellA C ob]) [] (ctxLocals ++ mulLocals))
+      (mulCore C) s (pure (x * y) : AM Nat) (PostH C s) := by
   unfold mulCore
   have hla0 : C.H[oa]? = some (BitVec.ofNat 64 (limbs x).length) := by simpa using hba.1
   have hlb0 : C.H[ob]? = some (BitVec.ofNat 64 (limbs y).length) := by simpa using hbb.1

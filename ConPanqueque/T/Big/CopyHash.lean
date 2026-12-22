@@ -9,9 +9,8 @@ open ConRon.Arena
 # Copying a literal's limbs while hashing them
 
 `copyHashLoop` is `copyLoop` that also folds each copied word into the literal's hash `nh` (`foldW`, the
-first word as is, the rest mixed in) and into the key hash's fold `fwh` (`hashF`). Both folds are serial
-multiply chains; run in one loop they overlap, and the intern after it takes the key hash as given
-(`hashP true`) instead of walking the key again.
+first word as is, the rest mixed in). The literal table's probe hash is `finW` of that hash (`khLit`), so the
+intern after it takes the key hash as given (`hashP true`) instead of walking the key again. `fwh` stays `0`.
 -/
 
 namespace ConPanqueque.T
@@ -50,10 +49,9 @@ def copyHashLoop : ProgHOL 64 :=
     (.seq (.ite (vv lCi)
       (.seq (.assign .local lCzm (.panop .mul [vv lCz, M])) (.assign .local lNh (mixKExp (vv lNh) (vv lCzm))))
       (.assign .local lNh (vv lCz)))
-    (.seq (.assign .local lFw (.op .add [.panop .mul [vv lFw, .const hM], vv lCz]))
     (.seq (.assign .local lSrc (.op .add [vv lSrc, .const 8]))
     (.seq (.assign .local lDst (.op .add [vv lDst, .const 8]))
-      (.assign .local lCi (.op .add [vv lCi, .const 1]))))))))
+      (.assign .local lCi (.op .add [vv lCi, .const 1])))))))
 
 theorem step_ifCH {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {c1 c2 : ProgHOL 64}
     {Q : PState σ → Prop} (e : ExpHOL 64) (w : BitVec 64) (he : sev Γ e = some w)
@@ -107,7 +105,7 @@ theorem foldW_take_one (us : List UInt64) (h : 0 < us.length) : foldW (us.take 1
   | u :: _, _ => rfl
 
 /-- The fused copy: source words `us` (as words) at `os …`, destination cells `od …`; afterwards `nh`
-holds `foldW us` and `fwh` holds `hashF` of the words. -/
+holds `foldW us`, `fwh` still `0`. -/
 theorem specR_copyHashI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List MlS}
     {rest : ProgHOL 64} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop}
     (B : List (BitVec 64)) (us : List UInt64) (os od : Nat)
@@ -117,19 +115,19 @@ theorem specR_copyHashI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ :
     (hCn : Γ.get lCn = some (BitVec.ofNat 64 us.length)) (hz : Γ.get lCz = none) (hzm : Γ.get lCzm = none)
     (hr : SpecR (Inv (ctxH C (fillI B (us.map UInt64.toBitVec) od us.length)) s ((lCi, BitVec.ofNat 64 us.length) ::
       (lDst, cellA C (od + us.length)) :: (lSrc, cellA C (os + us.length)) ::
-      (lFw, hashF (us.map UInt64.toBitVec)) :: (lNh, (foldW us).toBitVec) :: Γ) [] D) rest s m R) :
+      (lFw, 0) :: (lNh, (foldW us).toBitVec) :: Γ) [] D) rest s m R) :
     SpecR (Inv (ctxH C B) s ((lCi, BitVec.ofNat 64 0) :: (lDst, cellA C (od + 0)) :: (lSrc, cellA C (os + 0)) ::
       (lFw, 0) :: (lNh, 0) :: Γ) [] D) (.seq copyHashLoop rest) s m R := by
   let ws := us.map UInt64.toBitVec
   have hwl : ws.length = us.length := List.length_map _
   have hl := fillI_length B ws od
   let G : Nat → Env := fun i => (lCi, BitVec.ofNat 64 i) :: (lDst, cellA C (od + i)) :: (lSrc, cellA C (os + i)) ::
-    (lFw, hashF (ws.take i)) :: (lNh, (foldW (us.take i)).toBitVec) :: Γ
+    (lFw, 0) :: (lNh, (foldW (us.take i)).toBitVec) :: Γ
   have hG0 : G 0 = (lCi, BitVec.ofNat 64 0) :: (lDst, cellA C (od + 0)) :: (lSrc, cellA C (os + 0)) ::
       (lFw, 0) :: (lNh, 0) :: Γ := by
     simp only [G, List.take_zero]; rfl
   have hGn : G us.length = (lCi, BitVec.ofNat 64 us.length) :: (lDst, cellA C (od + us.length)) ::
-      (lSrc, cellA C (os + us.length)) :: (lFw, hashF ws) :: (lNh, (foldW us).toBitVec) :: Γ := by
+      (lSrc, cellA C (os + us.length)) :: (lFw, 0) :: (lNh, (foldW us).toBitVec) :: Γ := by
     simp only [G, ← hwl, List.take_length]; rw [hwl, List.take_length]
   rw [← hG0]
   rw [← hGn] at hr
@@ -193,8 +191,6 @@ theorem specR_copyHashI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ :
       rw [foldW_take_one us hi]
       exact step_assignI lNh _ _ hD.2.2.2.2.1 (by simp [sev, vv, gcz])
   refine step_seq hnh ?_
-  refine step_seq (step_assignI lFw _ (hashF (ws.take (i + 1))) hD.2.2.2.2.2
-    (by rw [hashF_take_succ ws i hiw, hwi]; simp +decide [Γ1, G, sev, vv, Env.get])) ?_
   refine step_seq (step_assignI lSrc _ (cellA C (os + i + 1)) hD.1
     (by simp +decide [Γ1, G, sev, vv, Env.get]; exact cellA_add8 C _)) ?_
   refine step_seq (step_assignI lDst _ (cellA C (od + i + 1)) hD.2.1
@@ -212,7 +208,7 @@ theorem specR_copyHashI {α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ :
   by_cases h3 : x = lSrc
   · subst h3; simp_all [show lSrc ≠ lCi by decide, show lSrc ≠ lDst by decide, Nat.add_assoc]
   by_cases h4 : x = lFw
-  · subst h4; simp_all [show lFw ≠ lCi by decide, show lFw ≠ lDst by decide, show lFw ≠ lSrc by decide]
+  · subst h4; simp_all [show lFw ≠ lCi by decide, show lFw ≠ lDst by decide, show lFw ≠ lSrc by decide, show lFw ≠ lNh by decide, show lFw ≠ lCz by decide]
   by_cases h5 : x = lNh
   · subst h5; simp_all [show lNh ≠ lCi by decide, show lNh ≠ lDst by decide, show lNh ≠ lSrc by decide,
       show lNh ≠ lFw by decide]

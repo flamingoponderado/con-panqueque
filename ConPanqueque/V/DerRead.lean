@@ -39,10 +39,10 @@ def derReadC (g : MlS) : ProgHOL 64 :=
 section
 variable {σ : Type} {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α] [Inhabited δ]
 
-theorem derRead_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+theorem derRead_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64)
     (hdef : dW default = (0, 0)) (g : VGeo) (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
     (slots : List Nat) (hu : Nat) (mkI : Nat → ι) (G base : BitVec 64) (gn : MlS) (i : Nat)
-    (hR : TierRepV t enc dW g tb rows ders slots hu mkI) (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
+    (hR : TierRepV t enc dW g tb rows ders slots hu mkI kh) (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
     (hg : t.locals.lookup gn = some (.val (.word G))) (hgn : gn ≠ lDc ∧ gn ≠ lDd)
     (hi : t.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 i)))) (hil : i < 2 ^ 60)
     (h1 : ∃ w, t.locals.lookup lDo1 = some (.val (.word w))) (h2 : ∃ w, t.locals.lookup lDo2 = some (.val (.word w))) :
@@ -174,10 +174,10 @@ theorem derRead_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitV
     exact R
 
 
-theorem derReadC_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (dW : δ → BitVec 64 × BitVec 64)
+theorem derReadC_spec (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) {kh : α → BitVec 64} (dW : δ → BitVec 64 × BitVec 64)
     (hdef : dW default = (0, 0)) (g : VGeo) (tb : Tbl α ι δ) (rows : List α) (ders : List (BitVec 64 × BitVec 64))
     (slots : List Nat) (hu : Nat) (mkI : Nat → ι) (G base : BitVec 64) (gn : MlS) (i : Nat)
-    (hR : TierRepV t enc dW g tb rows ders slots hu mkI) (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
+    (hR : TierRepV t enc dW g tb rows ders slots hu mkI kh) (hd : DescV t G g base) (hcap : g.cap < 2 ^ 30)
     (hg : t.locals.lookup gn = some (.val (.word G))) (hgn : gn ≠ lDc ∧ gn ≠ lDd)
     (hi : t.locals.lookup lDi = some (.val (.word (BitVec.ofNat 64 i)))) (hil : i < 2 ^ 60)
     (h1 : ∃ w, t.locals.lookup lDo1 = some (.val (.word w))) (h2 : ∃ w, t.locals.lookup lDo2 = some (.val (.word w))) :

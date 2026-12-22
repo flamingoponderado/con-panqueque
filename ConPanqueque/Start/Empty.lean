@@ -30,8 +30,8 @@ structure EmptyMem (t : PanSemStateFiniteExact 64 σ) (g : VGeo) : Prop where
   pos : 0 < g.n
   pow : g.n = 2 ^ g.b
 
-theorem vt_empty {α : Type} (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) (g : VGeo)
-    (h : EmptyMem t g) : VT t enc [] [] (List.replicate g.n 0) g 0 where
+theorem vt_empty {α : Type} (t : PanSemStateFiniteExact 64 σ) (enc : α → List (BitVec 64)) {kh : α → BitVec 64}
+    (g : VGeo) (h : EmptyMem t g) : VT t enc [] [] (List.replicate g.n 0) g 0 kh where
   slot j hj := ⟨0, by simp [hj], by simp, (h.slot j hj).1, by rw [(h.slot j hj).2]; rfl⟩
   row i hi := absurd hi (by simp)
   short i hi := absurd hi (by simp)
@@ -49,8 +49,8 @@ theorem vt_empty {α : Type} (t : PanSemStateFiniteExact 64 σ) (enc : α → Li
   layD := h.layD
   layK := h.layK
 
-theorem inv_empty {α : Type} (enc : α → List (BitVec 64)) (g : VGeo) (h : EmptyMem t g) :
-    Inv (homeV enc g.b) ([] : List α) (List.replicate g.n 0) g.n where
+theorem inv_empty {α : Type} (kh : α → BitVec 64) (g : VGeo) (h : EmptyMem t g) :
+    Inv (homeV kh g.b) ([] : List α) (List.replicate g.n 0) g.n where
   len := by simp
   pos := h.pos
   home_lt a := by unfold homeV; rw [h.pow]; exact Nat.mod_lt _ (Nat.two_pow_pos _)
@@ -88,15 +88,15 @@ theorem pow_le_n {g : VGeo} (hpow : g.n = 2 ^ g.b) (hb0 : g.b0 ≤ g.b) : 2 ^ g.
 
 /-- An empty store table at its initial live size `2^b0`, the mask word written. -/
 theorem tabAt_empty {α ι δ : Type} [BEq α] [LawfulBEq α] [Hashable α] [DecidableEq α]
-    (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : α → List (BitVec 64))
+    (t : PanSemStateFiniteExact 64 σ) (L : Layout) (k tier : Nat) (enc : α → List (BitVec 64)) {kh : α → BitVec 64}
     (dW : δ → BitVec 64 × BitVec 64) (mkI : Nat → ι)
     (hd : DescV t (descAddr L k tier) (L.geo k tier) (L.base k tier)) (hcap : (L.geo k tier).cap < 2 ^ 30)
     (h : EmptyMem t (L.geo k tier)) (hgeo : GeoOK (L.geo k tier)) (hb0 : (L.geo k tier).b0 ≤ (L.geo k tier).b)
     (hM : t.memaddrs ((L.geo k tier).C + 16) ∧
       t.memory ((L.geo k tier).C + 16) = .word (BitVec.ofNat 64 (2 ^ (L.geo k tier).b0 - 1))) :
-    TabAt t L k tier enc dW (Tbl.empty : Tbl α ι δ) mkI := by
+    TabAt t L k tier enc dW (Tbl.empty : Tbl α ι δ) mkI kh := by
   have h' := h.congr ((L.geo k tier).live (L.geo k tier).b0) (pow_le_n hgeo.1 hb0) rfl rfl rfl rfl rfl rfl rfl rfl
-  exact ⟨hd, hcap, [], [], _, 0, ⟨⟨_, Nat.le_refl _, hb0, vt_empty t enc _ h', inv_empty enc _ h', hM.1, hM.2⟩,
+  exact ⟨hd, hcap, [], [], _, 0, ⟨⟨_, Nat.le_refl _, hb0, vt_empty t enc _ h', inv_empty kh _ h', hM.1, hM.2⟩,
     hgeo, fun j hj => (h.slot j hj).1, tblRel_empty mkI, rfl⟩⟩
 
 theorem memoAtG_empty {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [DecidableEq K] [Inhabited V]
@@ -107,7 +107,7 @@ theorem memoAtG_empty {K V : Type} [BEq K] [LawfulBEq K] [Hashable K] [Decidable
     MemoAtG enc valW t G g (∅ : Std.HashMap K V) := by
   have h' := h.congr (g.live g.b0) (pow_le_n hgeo.1 hb0) rfl rfl rfl rfl rfl rfl rfl rfl
   exact ⟨hd, h.pow, hb, hcap, Tbl.empty, [], [], _, 0, g.b0,
-    ⟨Nat.le_refl _, hb0, vt_empty t enc _ h', inv_empty enc _ h', hM.1, hM.2⟩, hgeo, fun j hj => (h.slot j hj).1,
+    ⟨Nat.le_refl _, hb0, vt_empty t enc _ h', inv_empty (khD enc) _ h', hM.1, hM.2⟩, hgeo, fun j hj => (h.slot j hj).1,
     tblRel_empty id, rfl, fun k => by simp [Tbl.empty, Tbl.find?]⟩
 
 /-- The memory facts of a one-row table whose row has the empty key, at home slot 0. -/
@@ -145,7 +145,7 @@ theorem vt_one {α : Type} (t : PanSemStateFiniteExact 64 σ) (enc : α → List
     refine ⟨if j = 0 then 1 else 0, slots1_get _ _ hj, by split <;> simp, ?_⟩
     by_cases h0 : j = 0
     · subst h0; simp only [Nat.mul_zero, BitVec.ofNat_eq_ofNat, BitVec.add_zero, ite_true]
-      exact ⟨h.slot0.1, by rw [h.slot0.2, VTag.slotW_some enc [x] 0 (by simp)]; simp [hx, VTag.tagW]⟩
+      exact ⟨h.slot0.1, by rw [h.slot0.2, VTag.slotW_some (khD enc) [x] 0 (by simp)]; simp [khD, hx, VTag.tagW]⟩
     · rw [ite_eq_right h0]; exact ⟨(h.slot j (by omega) hj).1, by rw [(h.slot j (by omega) hj).2]; rfl⟩
   row i hi := by
     have : i = 0 := by simpa using hi
@@ -176,7 +176,7 @@ theorem vt_one {α : Type} (t : PanSemStateFiniteExact 64 σ) (enc : α → List
   layK := h.layK
 
 theorem inv_one {α : Type} (enc : α → List (BitVec 64)) (g : VGeo) (x : α) (hx : enc x = []) (d)
-    (h : OneMem t g d) : Inv (homeV enc g.b) [x] (slots1 g.n) g.n where
+    (h : OneMem t g d) : Inv (homeV (khD enc) g.b) [x] (slots1 g.n) g.n where
   len := by simp [slots1]
   pos := by have := h.pos; omega
   home_lt a := by unfold homeV; rw [h.pow]; exact Nat.mod_lt _ (Nat.two_pow_pos _)
@@ -188,7 +188,7 @@ theorem inv_one {α : Type} (enc : α → List (BitVec 64)) (g : VGeo) (x : α) 
     have : i = 0 := by simpa using hi
     subst this
     refine ⟨0, by have := h.pos; omega, ?_, fun d' hd' => absurd hd' (by omega)⟩
-    have h0 : homeV enc g.b x = 0 := by simp [homeV, hx, hashW_nil]
+    have h0 : homeV (khD enc) g.b x = 0 := by simp [homeV, khD, hx, hashW_nil]
     simp only [List.getElem_cons_zero, h0, at_, Nat.add_zero, Nat.zero_mod]
     rw [slots1_get _ _ (by have := h.pos; omega)]; rfl
   rows_nodup := by simp
@@ -202,7 +202,7 @@ theorem inv_one {α : Type} (enc : α → List (BitVec 64)) (g : VGeo) (x : α) 
   ord i hi dd d' k hdd hs hlt hk := by
     have : i = 0 := by simpa using hi
     subst this
-    have h0 : homeV enc g.b x = 0 := by simp [homeV, hx, hashW_nil]
+    have h0 : homeV (khD enc) g.b x = 0 := by simp [homeV, khD, hx, hashW_nil]
     simp only [List.getElem_cons_zero, h0, at_, Nat.zero_add] at hs hk
     rw [Nat.mod_eq_of_lt hdd] at hs
     rw [Nat.mod_eq_of_lt (by omega)] at hk

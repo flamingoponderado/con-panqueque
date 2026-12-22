@@ -118,7 +118,7 @@ theorem eView_spec (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL : BitVec 
       TabAt t L 14 i.tier.toNat Enc.encBind dWN et.lams (mkN ETag.lam tr) ∧
       TabAt t L 15 i.tier.toNat Enc.encBind dWN et.foralls (mkN ETag.forallE tr) ∧
       TabAt t L 16 i.tier.toNat Enc.encLet dWN et.lets (mkN ETag.letE tr) ∧
-      TabAt t L 17 i.tier.toNat Enc.encLit dWN et.lits (mkN ETag.lit tr) ∧
+      TabAt t L 17 i.tier.toNat Enc.encLit dWN et.lits (mkN ETag.lit tr) khLit ∧
       TabAt t L 18 i.tier.toNat Enc.encProj dWN et.projs (mkN ETag.proj tr) ∧ KA t (L.geo 13 i.tier.toNat) := by
     have htl := Idx.tier_lt i
     rcases (by omega : i.tier.toNat = 0 ∨ i.tier.toNat = 1) with h0 | h0

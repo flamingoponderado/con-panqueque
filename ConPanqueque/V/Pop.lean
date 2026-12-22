@@ -66,7 +66,7 @@ theorem vt_pop {t t' : PanSemStateFiniteExact 64 σ} {enc : α → List (BitVec 
             exact absurd (huniq j' j _ hv hsj) e
       refine ⟨v, by rw [List.getElem?_set]; simp [Ne.symm e, hv], ⟨hvlt.1, hvle⟩, by rw [hd]; exact hma, ?_⟩
       rw [hrest _ (neC _ (by rw [hSj']; omega)) (neS _ (by rw [hSj']; omega)), hmv,
-        VTag.slotW_append enc rows a v hvle]
+        VTag.slotW_append (khD enc) rows a v hvle]
   · have hi' : i < (rows ++ [a]).length := by simp; omega
     obtain ⟨P, a1, a2, a3, a4, a5, a6, a7⟩ := h.row i hi'
     have hri : (rows ++ [a])[i] = rows[i] := List.getElem_append_left hi

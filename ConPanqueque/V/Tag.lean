@@ -21,23 +21,26 @@ def tagW (h : BitVec 64) (v : Nat) : BitVec 64 := (h <<< (32 : Nat)) ||| BitVec.
 
 /-- Slot value `v` (`0` empty, `i + 1` naming row `i`) as the word stored: tagged with the hash of row `i`'s
 key. -/
-def slotW {α : Type} (enc : α → List (BitVec 64)) (rows : List α) : Nat → BitVec 64
+def slotW {α : Type} (kh : α → BitVec 64) (rows : List α) : Nat → BitVec 64
   | 0 => 0
   | i + 1 => match rows[i]? with
-    | some r => tagW (hashW (enc r)) (i + 1)
+    | some r => tagW (kh r) (i + 1)
     | none => BitVec.ofNat 64 (i + 1)
+
+/-- The default probe hash of a table: `hashW` of the key's words. -/
+abbrev _root_.ConPanqueque.V.khD {α : Type} (enc : α → List (BitVec 64)) : α → BitVec 64 := fun a => hashW (enc a)
 
 /-- The low-half mask. -/
 def lowM : BitVec 64 := 0xFFFFFFFF#64
 
-@[simp] theorem slotW_zero {α : Type} (enc : α → List (BitVec 64)) (rows : List α) : slotW enc rows 0 = 0 := rfl
+@[simp] theorem slotW_zero {α : Type} (kh : α → BitVec 64) (rows : List α) : slotW kh rows 0 = 0 := rfl
 
-theorem slotW_some {α : Type} (enc : α → List (BitVec 64)) (rows : List α) (i : Nat) (hi : i < rows.length) :
-    slotW enc rows (i + 1) = tagW (hashW (enc rows[i])) (i + 1) := by
+theorem slotW_some {α : Type} (kh : α → BitVec 64) (rows : List α) (i : Nat) (hi : i < rows.length) :
+    slotW kh rows (i + 1) = tagW (kh rows[i]) (i + 1) := by
   simp [slotW, List.getElem?_eq_getElem hi]
 
 theorem ofNat_and_low (v : Nat) (hv : v < 2 ^ 32) : BitVec.ofNat 64 v &&& lowM = BitVec.ofNat 64 v := by
-  apply BitVec.eq_of_getLsbD_eq; intro k hk
+  apply BitVec.eq_of_getLsbD_eq; intro k kh
   simp only [BitVec.getLsbD_and, lowM, BitVec.getLsbD_ofNat]
   by_cases h : k < 32
   · have : (0xFFFFFFFF : Nat).testBit k = true := by
@@ -47,7 +50,7 @@ theorem ofNat_and_low (v : Nat) (hv : v < 2 ^ 32) : BitVec.ofNat 64 v &&& lowM =
     simp [this]
 
 theorem shl_and_low (h : BitVec 64) : (h <<< (32 : Nat)) &&& lowM = 0 := by
-  apply BitVec.eq_of_getLsbD_eq; intro k hk
+  apply BitVec.eq_of_getLsbD_eq; intro k kh
   simp only [BitVec.getLsbD_and, lowM, BitVec.getLsbD_shiftLeft, BitVec.getLsbD_ofNat]
   by_cases hk2 : k < 32
   · simp [hk2]
@@ -69,7 +72,7 @@ theorem tagW_ne_zero (h : BitVec 64) (v : Nat) (hv : v < 2 ^ 32) (h0 : 0 < v) : 
 /-- The probe's tag test passes for the key's own hash. -/
 theorem tag_pass (h : BitVec 64) (v : Nat) (hv : v < 2 ^ 32) :
     (tagW h v ^^^ (h <<< (32 : Nat))) >>> (32 : Nat) = 0 := by
-  apply BitVec.eq_of_getLsbD_eq; intro k hk
+  apply BitVec.eq_of_getLsbD_eq; intro k kh
   simp only [tagW, BitVec.getLsbD_ushiftRight, BitVec.getLsbD_xor, BitVec.getLsbD_or, BitVec.getLsbD_shiftLeft,
     BitVec.getLsbD_ofNat]
   have : v.testBit (32 + k) = false :=
@@ -77,13 +80,13 @@ theorem tag_pass (h : BitVec 64) (v : Nat) (hv : v < 2 ^ 32) :
   simp [this]
 
 /-- A slot whose tag test fails names a row with a different key. -/
-theorem tag_fail {α : Type} (enc : α → List (BitVec 64)) (rows : List α) (a : α) (i : Nat) (hi : i < rows.length)
+theorem tag_fail {α : Type} (kh : α → BitVec 64) (rows : List α) (a : α) (i : Nat) (hi : i < rows.length)
     (hv : i + 1 < 2 ^ 32)
-    (hf : (slotW enc rows (i + 1) ^^^ (hashW (enc a) <<< (32 : Nat))) >>> (32 : Nat) ≠ 0) : rows[i] ≠ a := by
-  intro e; apply hf; rw [slotW_some enc rows i hi, e]; exact tag_pass _ _ hv
+    (hf : (slotW kh rows (i + 1) ^^^ (kh a <<< (32 : Nat))) >>> (32 : Nat) ≠ 0) : rows[i] ≠ a := by
+  intro e; apply hf; rw [slotW_some kh rows i hi, e]; exact tag_pass _ _ hv
 
-theorem slotW_and {α : Type} (enc : α → List (BitVec 64)) (rows : List α) (v : Nat) (hv : v < 2 ^ 32) :
-    slotW enc rows v &&& lowM = BitVec.ofNat 64 v := by
+theorem slotW_and {α : Type} (kh : α → BitVec 64) (rows : List α) (v : Nat) (hv : v < 2 ^ 32) :
+    slotW kh rows v &&& lowM = BitVec.ofNat 64 v := by
   match v with
   | 0 => simp [slotW]
   | i + 1 =>
@@ -92,19 +95,19 @@ theorem slotW_and {α : Type} (enc : α → List (BitVec 64)) (rows : List α) (
     · exact tagW_and _ _ hv
     · exact ofNat_and_low _ hv
 
-theorem slotW_eq_zero {α : Type} (enc : α → List (BitVec 64)) (rows : List α) (v : Nat) (hv : v < 2 ^ 32) :
-    slotW enc rows v = 0 ↔ v = 0 := by
+theorem slotW_eq_zero {α : Type} (kh : α → BitVec 64) (rows : List α) (v : Nat) (hv : v < 2 ^ 32) :
+    slotW kh rows v = 0 ↔ v = 0 := by
   constructor
   · intro e
-    have := slotW_and enc rows v hv
+    have := slotW_and kh rows v hv
     rw [e] at this; simp at this
     have := congrArg BitVec.toNat this
     simp at this; omega
   · rintro rfl; rfl
 
 /-- Appending a row keeps the words of the slots naming earlier rows. -/
-theorem slotW_append {α : Type} (enc : α → List (BitVec 64)) (rows : List α) (a : α) (v : Nat)
-    (hv : v ≤ rows.length) : slotW enc (rows ++ [a]) v = slotW enc rows v := by
+theorem slotW_append {α : Type} (kh : α → BitVec 64) (rows : List α) (a : α) (v : Nat)
+    (hv : v ≤ rows.length) : slotW kh (rows ++ [a]) v = slotW kh rows v := by
   match v with
   | 0 => rfl
   | i + 1 =>
@@ -112,13 +115,13 @@ theorem slotW_append {α : Type} (enc : α → List (BitVec 64)) (rows : List α
     rw [List.getElem?_append_left (by omega)]
 
 /-- The new row's slot word. -/
-theorem slotW_last {α : Type} (enc : α → List (BitVec 64)) (rows : List α) (a : α) :
-    slotW enc (rows ++ [a]) (rows.length + 1) = tagW (hashW (enc a)) (rows.length + 1) := by
+theorem slotW_last {α : Type} (kh : α → BitVec 64) (rows : List α) (a : α) :
+    slotW kh (rows ++ [a]) (rows.length + 1) = tagW (kh a) (rows.length + 1) := by
   simp [slotW]
 
 /-- A prefix of the rows keeps the words of the slots naming its rows. -/
-theorem slotW_take {α : Type} (enc : α → List (BitVec 64)) (rows : List α) (k v : Nat) (hv : v ≤ k) :
-    slotW enc (rows.take k) v = slotW enc rows v := by
+theorem slotW_take {α : Type} (kh : α → BitVec 64) (rows : List α) (k v : Nat) (hv : v ≤ k) :
+    slotW kh (rows.take k) v = slotW kh rows v := by
   match v with
   | 0 => rfl
   | i + 1 =>

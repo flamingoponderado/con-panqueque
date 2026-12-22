@@ -64,7 +64,7 @@ def lhBody (C : Ctx) : ProgHOL 64 := prologue lhLocals (lhCore C)
 theorem lhBody_H (C : Ctx) (H : List (BitVec 64)) : lhBody (ctxH C H) = lhBody C := rfl
 
 /-- The block `litHash` builds: the two hashes, then the key's address. -/
-def lhBlk (n : Nat) (K : BitVec 64) : List (BitVec 64) := [(foldW (natWords n)).toBitVec, hashF (limbs n), K]
+def lhBlk (n : Nat) (K : BitVec 64) : List (BitVec 64) := [(foldW (natWords n)).toBitVec, 0, K]
 
 /-- The literal tier an intern from `s` inserts into. -/
 def litG (C : Ctx) (s : AState) : VGeo := C.L.geo 17 (if s.store.scratchOn then 1 else 0)
@@ -299,15 +299,15 @@ theorem lh_spec (C : Ctx) (hok : CtxOK C) (s : AState) (n o : Nat) (hb : BlkAt C
     (by simp +decide [sev, Env.get, Γc]; rfl) (by simp +decide [sev, Env.get]) hMk ?_
   let B1 := B0.set H'.length (foldW (natWords n)).toBitVec
   have hj1 : H'.length + 1 < (ctxH C B1).H.length := by show _ < B1.length; simp [B1, hB0]
-  refine specR_heapStoreOI (ctxOK_H hok _) (.op .add [vv lKb, .const 8]) (vv lFw) _ hj1 (hashF (limbs n))
+  refine specR_heapStoreOI (ctxOK_H hok _) (.op .add [vv lKb, .const 8]) (vv lFw) _ hj1 0
     (by simp +decide [sev, Env.get, Γc]; exact cellA_add8 C _) (by simp +decide [sev, Env.get]) hMk ?_
-  let B2 := B1.set (H'.length + 1) (hashF (limbs n))
+  let B2 := B1.set (H'.length + 1) 0
   refine specR_returnI _ (cellA C H'.length) (by simp +decide [sev, Env.get, Γc]) (fun t ht => ?_)
   have hp0 : H' <+: B0 := prefix_set_ge (List.prefix_append H' ws) _ (by omega) _
   have hp2 : H' <+: B2 := prefix_set_ge (prefix_set_ge hp0 _ (Nat.le_refl _) _) _ (by omega) _
   refine ⟨H', B2, hu, hpre, hp2, rfl, fun k hk => ?_, rfl, sr_of_eq ht.sr rfl rfl rfl rfl,
     by rw [hgT, hL]; exact hfit, fun b v hb => ?_⟩
-  · have hB2 : ∀ j, B2[j]? = if j = H'.length + 1 then some (hashF (limbs n)) else
+  · have hB2 : ∀ j, B2[j]? = if j = H'.length + 1 then some 0 else
         if j = H'.length then some (foldW (natWords n)).toBitVec else B0[j]? := by
       intro j
       simp only [B2, B1]

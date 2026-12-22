@@ -166,11 +166,10 @@ def litBlkBody (_C : Ctx) : ProgHOL 64 :=
    (.seq (.assign .local lEn (.op .add [vv lNn, .const 1]))
    (.seq (.call (some (some (.local, LitHash.lhR), none)) LitHash.fLitHash [vv iLx])
    (.seq (.assign .local lHv (.load .one (vv LitHash.lhR)))
-   (.seq (.assign .local lFw (.load .one (.op .add [vv LitHash.lhR, .const 8])))
    (.seq (.assign .local lKb (.load .one (.op .add [vv LitHash.lhR, .const 16])))
-   (.seq (.assign .local lHx (finE (vv lFw)))
+   (.seq (.assign .local lHx (finE (vv lHv)))
    (.seq (.assign .global gHt (vv LitHash.lhR))
-   (eLitTail (rRestEH true 17 (vv lEn) lFle))))))))))
+   (eLitTail (rRestEH true 17 (vv lEn) lFle)))))))))
 
 theorem cellA_off (C : Ctx) (o j : Nat) : cellA C o + BitVec.ofNat 64 (8 * j) = C.HB + BitVec.ofNat 64 (8 * (o + j)) := by
   unfold cellA; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]; congr 2; omega
@@ -219,17 +218,13 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
     (fun tt w s' H2 Mx _ ⟨htt, hs, H1, hu, hpre, h12, hw, hblk, hfit, hMx⟩ => ?_)
   subst tt s' w Mx
   have hb0 := hblk 0 (by omega)
-  have hb1 := hblk 1 (by omega)
   have hb2 := hblk 2 (by omega)
-  simp only [LitHash.lhBlk, Nat.add_zero, List.getElem?_cons_zero, List.getElem?_cons_succ] at hb0 hb1 hb2
+  simp only [LitHash.lhBlk, Nat.add_zero, List.getElem?_cons_zero, List.getElem?_cons_succ] at hb0 hb2
   refine UD.specR_heapLoadI' lHv (vv LitHash.lhR) H1.length _ hb0 (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
-  refine UD.specR_heapLoadI' lFw _ (H1.length + 1) _ hb1 (by decide)
-    (by simp +decide [sev, Env.get]; exact cellA_add8 C _) ?_
   refine UD.specR_heapLoadI' lKb _ (H1.length + 2) _ hb2 (by decide)
     (by simp +decide [sev, Env.get]; exact LitHash.cellA_addK C _ 2) ?_
-  have hfin : finW (hashF (limbs n)) = hashW (Enc.encLit ⟨.natVal n⟩) := by
-    show finW (hashF (limbs n)) = finW (hashF (0 :: limbs n)); rw [hashF_cons0]
-  refine specR_step (step_finI lHx lFw (hashF (limbs n)) (by decide) (by simp +decide [Env.get])) ?_
+  have hfin : finW (foldW (natWords n)).toBitVec = khLit ⟨.natVal n⟩ := rfl
+  refine specR_step (step_finI lHx lHv (foldW (natWords n)).toBitVec (by decide) (by simp +decide [Env.get])) ?_
   rw [hfin]
   intro t ht
   obtain ⟨Hh, hp, ha⟩ := ht.sr.heap
@@ -273,7 +268,7 @@ theorem litBlk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok :
       (by rw [hkey]; simp only [List.length_cons]; omega) hok.b0Lit hok.b1Lit (ht.env _ _ (by simp +decide [Env.get, ctxEnv, K]))
       (ht.env _ _ (by simp +decide [Env.get, ctxEnv, hkey, hL])) (by rw [← hh]; exact ht.env _ _ (by simp +decide [Env.get]))
       (ht.env _ _ (by simp +decide [Env.get, ctxEnv])) (ht.env _ _ (by simp +decide [Env.get, ctxEnv])) hw true
-      (fun _ => ht.env _ _ (by simp +decide [Env.get])) with
+      ⟨fun _ => ht.env _ _ (by simp +decide [Env.get]), fun h => absurd h (by decide)⟩ with
     hs | ⟨hr, hsr, hc, hg, hd, _, hm⟩
   · exact Or.inl hs
   have hrun := internNodeE_lit s (.natVal n)
