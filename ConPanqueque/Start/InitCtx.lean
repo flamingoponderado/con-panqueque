@@ -51,7 +51,7 @@ structure InitGlobals (t : PanSemStateFiniteExact 64 σ) (code : Code) : Prop wh
   ht : t.globals.lookup gHt = some (.val (.word (BitVec.ofNat 64 (base + H0 + 8 * NH))))
   eo : t.globals.lookup gEo = some (.val (.word 0))
   lit : t.globals.lookup gLit = some (.val (.word 0))
-  et : t.globals.lookup gEt = some (.val (.word (BitVec.ofNat 64 (base + E0 + 8 * 64))))
+  et : t.globals.lookup gEt = some (.val (.word (BitVec.ofNat 64 (base + E0 + 8 * 80))))
 
 /-! ## Memory facts beyond the stores -/
 
@@ -77,7 +77,7 @@ theorem tI_word {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (a : BitVec 
 
 theorem clear_heap : ∀ p ∈ initL, p.1.toNat < base + H0 := by decide +kernel
 
-theorem clear_env : ∀ i, i < 64 → i ≠ 55 → i ≠ 56 → ∀ p ∈ initL, p.1.toNat ≠ base + E0 + 8 * i := by
+theorem clear_env : ∀ i, i < 80 → i ≠ 66 → i ≠ 67 → ∀ p ∈ initL, p.1.toNat ≠ base + E0 + 8 * i := by
   decide +kernel
 
 /-- A descriptor does not see the geometry's smallest live size. -/
@@ -112,13 +112,13 @@ theorem heapEx_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : 
 
 theorem litW_P0 : litW (feStart P0) = 0 := by decide +kernel
 
-theorem mem_env (i : Nat) (hi : i = 55 ∨ i = 56) :
+theorem mem_env (i : Nat) (hi : i = 66 ∨ i = 67) :
     (w64 (base + E0 + 8 * i), EH0.getD i 0) ∈ initL := by
   unfold initL
   refine List.mem_append_right _ ?_
   rcases hi with rfl | rfl <;> simp [envL, EH0]
 
-theorem EH0_length : EH0.length = 64 := by simp [EH0]
+theorem EH0_length : EH0.length = 80 := by simp [EH0]
 
 theorem envAt_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : Code) (hg : InitGlobals t code) :
     EnvAt (tI t) (C0 code) := by
@@ -131,7 +131,7 @@ theorem envAt_init {t : PanSemStateFiniteExact 64 σ} (hm : InitMem t) (code : C
       dom := fun i hi => tI_dom hm _ (by addr_tac') (by addr_tac') (by addr_tac')
       val := fun i hi => by
         rw [EH0_length] at hi
-        by_cases h5 : i = 55 ∨ i = 56
+        by_cases h5 : i = 66 ∨ i = 67
         · have h := tI_in hm _ _ (by addr_tac') (by addr_tac') (by addr_tac') (mem_env i h5)
           rw [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem (by rw [EH0_length]; omega)] at h
           simpa [w64, addr_add] using h.2
@@ -211,10 +211,10 @@ theorem envRel_init (code : Code) : EnvRel (C0 code) :=
 
 theorem pinsE_init (code : Code) : PinsE (C0 code) := by
   refine ⟨by simp [C0, ctxOf, P0, pinCount], fun i hi => ?_, ?_, ?_, ?_, ⟨by simp [C0, ctxOf, EH0, PO0, pinCount, w64,
-    maxNatSizeDefault, P0, Pins.empty], by simp [C0, ctxOf, maxNatSizeDefault, P0, Pins.empty]⟩, ⟨w64 (base + E0 + 8 * 57), ?_, 57, ?_, ?_⟩⟩
-  · have hi' : i < 52 := by simpa [C0, ctxOf, P0, pinCount] using hi
+    maxNatSizeDefault, P0, Pins.empty], by simp [C0, ctxOf, maxNatSizeDefault, P0, Pins.empty]⟩, ⟨w64 (base + E0 + 8 * 68), ?_, 68, ?_, ?_⟩⟩
+  · have hi' : i < 63 := by simpa [C0, ctxOf, P0, pinCount] using hi
     simp only [C0, ctxOf, P0, PO0, Nat.zero_add, Array.getElem_replicate]
-    simp [EH0, hi', show i < 64 by omega, show i ≠ 55 by omega, show i ≠ 56 by omega]; rfl
+    simp [EH0, hi', show i < 80 by omega, show i ≠ 66 by omega, show i ≠ 67 by omega]; rfl
   · simp [C0, ctxOf, EH0, PO0, pinCount, P0, Pins.empty]; rfl
   · simp [C0, ctxOf, EH0, PO0, pinCount, P0, Pins.empty]; rfl
   · simp [C0, ctxOf, EH0, PO0, pinCount, P0, Pins.empty]; rfl

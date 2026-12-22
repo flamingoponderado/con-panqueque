@@ -20,7 +20,7 @@ def mainP : ProgHOL 64 := parseP (foldCallP (.const 0))
 
 set_option maxRecDepth 8000 in
 theorem foldCodes_ctxH {mode : ConLeche.CheckMode} {C : Ctx} (hc : FoldCodes mode C) (H : List (BitVec 64)) :
-    FoldCodes mode (ctxH C H) := by ctx_tr hc
+    FoldCodes mode (ctxH C H) := foldCodes_new hc (fe := C.fe) rfl C.EH C.envM C.tblM H
 
 section
 variable {F rb capD jN cap bufJ : Nat} {b : ByteArray}
@@ -98,7 +98,7 @@ theorem front_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
     Stop (evaluateHOLFiniteState t mainP).1 ∨
       ((∃ w, (evaluateHOLFiniteState t mainP).1 = some (.returned (.val (.word w)))) ∧
         ∃ rc, ConLeche.Frontend.parseBytes b = .ok rc ∧
-          ∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') pinsP rc.decls.toList
+          ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP rc.decls.toList
             = .ok (ConLeche.streamEnv rc.decls.toList)) := by
   have hsz : b.size < USize.size := by
     have := hbuf.small

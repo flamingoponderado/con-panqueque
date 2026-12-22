@@ -212,7 +212,7 @@ theorem rc_spec (C : Ctx) (hok : CtxOK C)
       (fun _ => ?_) (fun h => absurd h (by decide))
     rw [List.drop_eq_getElem_cons hjn, List.map_cons, List.mapM_cons]
     have hcH' := hcH
-    obtain ⟨os, hosl, hblkp, hcie⟩ := id hblk
+    obtain ⟨os, hosl, hblkp, hcie, -⟩ := id hblk
     have hoj : j < os.length := by omega
     have hci := hcie j hjn hoj
     have hk5 := hrk j hbj hjn

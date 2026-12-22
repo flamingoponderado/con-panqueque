@@ -1,4 +1,5 @@
 import ConPanqueque.T.LvlMk
+import ConPanqueque.Level.Alg
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -6,7 +7,7 @@ open ConRon.Arena
 /-!
 # `combining`
 
-con-leche's `Level.combining`: `zero` is a unit, two `succ`s share theirs, otherwise a `max` node.
+con-leche's `ConPanqueque.LvlAlg.combining`: `zero` is a unit, two `succ`s share theirs, otherwise a `max` node.
 `comb(a, b)` returns the input word on the unit cases and builds blocks otherwise.
 -/
 
@@ -31,15 +32,15 @@ def combCore (C : Ctx) : ProgHOL 64 :=
 
 def combBody (C : Ctx) : ProgHOL 64 := prologue lvlLocals (combCore C)
 
-theorem combining_zero_left (r : ConLeche.Level) : ConLeche.Level.combining .zero r = r := by
+theorem combining_zero_left (r : ConLeche.Level) : ConPanqueque.LvlAlg.combining .zero r = r := by
   cases r <;> rfl
 
-theorem combining_zero_right (l : ConLeche.Level) (hl : l ≠ .zero) : ConLeche.Level.combining l .zero = l := by
-  cases l <;> simp_all [ConLeche.Level.combining]
+theorem combining_zero_right (l : ConLeche.Level) (hl : l ≠ .zero) : ConPanqueque.LvlAlg.combining l .zero = l := by
+  cases l <;> simp_all [ConPanqueque.LvlAlg.combining]
 
 theorem combining_max (l r : ConLeche.Level) (hl : l ≠ .zero) (hr : r ≠ .zero)
-    (hs : ¬ (ltag l = 1 ∧ ltag r = 1)) : ConLeche.Level.combining l r = .max l r := by
-  cases l <;> cases r <;> simp_all [ConLeche.Level.combining, ltag]
+    (hs : ¬ (ltag l = 1 ∧ ltag r = 1)) : ConPanqueque.LvlAlg.combining l r = .max l r := by
+  cases l <;> cases r <;> simp_all [ConPanqueque.LvlAlg.combining, ltag]
 
 section
 variable {σ : Type}
@@ -55,9 +56,9 @@ theorem combB_spec (C : Ctx) (hok : CtxOK C)
     (hra : LRep C.HB C.H s.store.ls a la) (hrb : LRep C.HB C.H s.store.ls b lb)
     (hka : LKids C.HB C.H s.store.ls Pa M la) (hkb : LKids C.HB C.H s.store.ls Pb M lb)
     (hrec : ∀ u v wu wv, la = .succ u → LRep C.HB C.H s.store.ls wu u → LRep C.HB C.H s.store.ls wv v →
-      SpecR (Pre (σ := σ) C s [(pLa, wu), (pLb, wv)]) (combBody C) s (pure (ConLeche.Level.combining u v))
+      SpecR (Pre (σ := σ) C s [(pLa, wu), (pLb, wv)]) (combBody C) s (pure (ConPanqueque.LvlAlg.combining u v))
         (PostLv C)) :
-    SpecR (Inv (σ := σ) C s Γ M DL) (combB C) s (pure (ConLeche.Level.combining la lb)) (PostLv C) := by
+    SpecR (Inv (σ := σ) C s Γ M DL) (combB C) s (pure (ConPanqueque.LvlAlg.combining la lb)) (PostLv C) := by
   unfold combB
   by_cases hz : lb = .zero
   · subst hz
@@ -78,7 +79,7 @@ theorem combB_spec (C : Ctx) (hok : CtxOK C)
       (by simp) m1 ?_
     refine specR_loadI' lB (vv lY) Pb (Pb + BitVec.ofNat 64 (8 * 0)) wv (by decide) (by simp +decide [hY])
       (by simp) m2 ?_
-    refine specR_congr (m' := pure (ConLeche.Level.combining u v) >>= fun c => pure (ConLeche.Level.succ c)) rfl ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.combining u v) >>= fun c => pure (ConLeche.Level.succ c)) rfl ?_
     refine callLv_spec lZ fComb [pLa, pLb] [vv lD1, vv lB] (combBody C) [wu, wv] (by decide) rfl (by decide) hcC
       ⟨by simp +decide, by simp +decide, trivial⟩ _ (hrec u v wu wv rfl r1 r2) (fun H1 c hp1 hc => ?_)
     refine specR_alloc2I (ctxOK_H hok H1) lW (.const 1) (vv lZ) 1 c (by decide) (fun _ => rfl)
@@ -86,7 +87,7 @@ theorem combB_spec (C : Ctx) (hok : CtxOK C)
     refine specR_returnI (vv lW) (cellA C H2.length) (by simp +decide <;> rfl) (fun t ht => ?_)
     have hp2' : H1 <+: H2 := hp2
     refine ⟨_, hp1.trans (hp2'.trans (img2_prefix H2 ws _ c hws)), ?_, sr_of_eq ht.sr rfl rfl rfl rfl⟩
-    exact lrep_mkSucc (ctxH C H1) s.store.ls H2 ws c (ConLeche.Level.combining u v) hws hp2 hc
+    exact lrep_mkSucc (ctxH C H1) s.store.ls H2 ws c (ConPanqueque.LvlAlg.combining u v) hws hp2 hc
   · have hand : ((if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal (BitVec.ofNat 64 (ltag la)) 1 then (1 : BitVec 64) else 0) &&&
         (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal (BitVec.ofNat 64 (ltag lb)) 1 then 1 else 0)) = 0 := by
       by_cases h1 : ltag la = 1
@@ -112,9 +113,9 @@ theorem comb_nz (C : Ctx) (hok : CtxOK C)
     (la lb : ConLeche.Level) (a b : BitVec 64) (s : AState) (hla : la ≠ .zero)
     (ha : LRep C.HB C.H s.store.ls a la) (hb : LRep C.HB C.H s.store.ls b lb)
     (hrec : ∀ u v wu wv, la = .succ u → LRep C.HB C.H s.store.ls wu u → LRep C.HB C.H s.store.ls wv v →
-      SpecR (Pre (σ := σ) C s [(pLa, wu), (pLb, wv)]) (combBody C) s (pure (ConLeche.Level.combining u v))
+      SpecR (Pre (σ := σ) C s [(pLa, wu), (pLb, wv)]) (combBody C) s (pure (ConPanqueque.LvlAlg.combining u v))
         (PostLv C)) :
-    SpecR (Pre (σ := σ) C s [(pLa, a), (pLb, b)]) (combBody C) s (pure (ConLeche.Level.combining la lb))
+    SpecR (Pre (σ := σ) C s [(pLa, a), (pLb, b)]) (combBody C) s (pure (ConPanqueque.LvlAlg.combining la lb))
       (PostLv C) := by
   refine specR_prologue (postLv_locals C) (params_noneLE _ _ C) ?_
   unfold combCore
@@ -148,7 +149,7 @@ theorem comb_spec (C : Ctx) (hok : CtxOK C)
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one)) :
     ∀ (la : ConLeche.Level) (a b : BitVec 64) (lb : ConLeche.Level) (s : AState),
       LRep C.HB C.H s.store.ls a la → LRep C.HB C.H s.store.ls b lb →
-      SpecR (Pre (σ := σ) C s [(pLa, a), (pLb, b)]) (combBody C) s (pure (ConLeche.Level.combining la lb))
+      SpecR (Pre (σ := σ) C s [(pLa, a), (pLb, b)]) (combBody C) s (pure (ConPanqueque.LvlAlg.combining la lb))
         (PostLv C) := by
   intro la
   induction la with

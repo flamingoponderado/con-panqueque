@@ -2,8 +2,10 @@ import ConPanqueque.Scan.SkipWs
 
 /-! # `numEnd` in Pancake
 
-The end of a JSON number at `i`: `skipDigits`, then JSON's leading-zero rule.  The first scanner
-function that calls another (`call3_ret`). -/
+The end of a JSON number at `i`: `skipDigits`, then JSON's leading-zero rule.  Without a digit at `i`
+the function stops: con-leche either has no number there, which every caller rejects, or reads `-0` as
+the number `0`, which no exporter writes.  The first scanner function that calls another
+(`call3_ret`). -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
@@ -20,7 +22,7 @@ def SkipDigitsCode {σ : Type} (t : PanSemStateFiniteExact 64 σ) : Prop :=
 def neFun : ProgHOL 64 :=
   .dec sE2 .one (.const 0)
     (.seq (.call (some (some (.local, sE2), none)) fSkipDigits [vv sB, vv sN, vv sI])
-      (.ite (.cmp .equal (vv sE2) (vv sI)) (.return (vv sI))
+      (.ite (.cmp .equal (vv sE2) (vv sI)) hang
         (.dec sC .one (byteE (.op .add [vv sB, vv sI]))
           (.ite (.op .and [.cmp .equal (vv sC) (.const 48),
                 .cmp .notEqual (vv sE2) (.op .add [vv sI, .const 1])])
@@ -50,12 +52,13 @@ theorem return_vv (u : PanSemStateFiniteExact 64 σ) (x : MlS) (w : BitVec 64)
   simp [eval_vv u x _ h, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL,
     emptyLocalsHOLFinite]
 
-theorem neFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 : Nat)
+theorem neFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 : Nat) (v : BitVec 64)
+    (hv : skipDigitsL bs i0 ≠ i0 → v = BitVec.ofNat 64 (numEndL bs i0))
     (hb : BytesAt t A bs) (hi : i0 ≤ bs.length) (hc : SkipDigitsCode t)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i0)))) :
-    RetSpec t neFun (BitVec.ofNat 64 (numEndL bs i0)) := by
+    RetSpec t neFun v := by
   have hL : bs.length < 2 ^ 64 := by have := hb.2.2.1; omega
   have hle := skipL_le_length isDigitN bs _ i0 rfl hi
   have hge := skipL_ge isDigitN bs _ i0 rfl
@@ -80,10 +83,9 @@ theorem neFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List
   · have : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal (BitVec.ofNat 64 (skipDigitsL bs i0))
         (BitVec.ofNat 64 i0) = true := by simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hei]
     simp only [this, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u sI _ li1
-    have hv : numEndL bs i0 = i0 := by simp [numEndL, hei]
-    right; refine ⟨by rw [r1, hv], ?_, ?_, ?_, ?_, ?_⟩ <;> simp only [r2, r3, r4, r5, r6, m1, d1, g1, c1, b1] <;> rfl
-  · have : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal (BitVec.ofNat 64 (skipDigitsL bs i0))
+    exact Or.inl (hang_stop u)
+  · rw [hv hei]
+    have : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal (BitVec.ofNat 64 (skipDigitsL bs i0))
         (BitVec.ofNat 64 i0) = false := by
       have hne : ¬ BitVec.ofNat 64 (skipDigitsL bs i0) = BitVec.ofNat 64 i0 :=
         fun h => hei ((ofNat_inj _ _ (by simp only [skipDigitsL]; omega) (by omega)).mp h)
@@ -152,8 +154,18 @@ theorem numEnd_refines (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : B
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat)))) :
     RetSpec t neFun (BitVec.ofNat 64 (ConLeche.Frontend.numEnd b i).toNat) := by
-  rw [numEnd_eq hp i hi]
-  exact neFun_spec t A b.data.toList i.toNat hb (by simpa using hi) hc lb (by simpa using ln) li
+  refine neFun_spec t A b.data.toList i.toNat _ (fun h => ?_) hb (by simpa using hi) hc lb (by simpa using ln) li
+  rw [numEnd_eq hp i hi h]
+
+/-- **`numEnd` in Pancake is `numEndU`**, which is con-leche's `numEnd` where a digit is. -/
+theorem numEndU_refines (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
+    (hb : BytesAt t A b.data.toList) (i : USize) (hi : i.toNat ≤ b.size) (hc : SkipDigitsCode t)
+    (lb : t.locals.lookup sB = some (.val (.word A)))
+    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
+    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat)))) :
+    RetSpec t neFun (BitVec.ofNat 64 (numEndU b i).toNat) :=
+  neFun_spec t A b.data.toList i.toNat _ (fun _ => by rw [numEndU_eq hp i hi]) hb (by simpa using hi) hc lb
+    (by simpa using ln) li
 
 end
 

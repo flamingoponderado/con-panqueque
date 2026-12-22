@@ -428,7 +428,7 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (hLE : ∀ (H : List (BitVec 64)) s1 (u v : LIdx), C.H <+: H → (denoteL s1.store.ls u).isSome = true →
       (denoteL s1.store.ls v).isSome = true →
       SpecR (σ := σ) (Pre (ctxH C H) s1 [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s1 (lvlEq? u v)
-        (LLeq.PostOB (ctxH C H)))
+        (LLeq.PostLB (ctxH C H)))
     (s : AState) (d : Nat) (hd : d < 2 ^ 64) (a b : EIdx) :
     SpecR (σ := σ) (Pre C s (qdParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b])) (qdBody C) s
       (quickDefEq mode (knot mode C n) d a b) (PostOBH C) := by
@@ -476,18 +476,15 @@ theorem qd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     refine specR_dropM ?_
     refine specR_callNIH (C := C) qdQ LLeq.fEqv [LEq.pLa, LEq.pLb] [vv qdU, vv qdV] LLeq.eqvBody
       [Enc.idxW u, Enc.idxW v] (by decide) rfl (by decide) hc.eqv ⟨by simp, by simp, trivial⟩
-      (LLeq.PostOB C) (fun o w _ H' => H' = C.H ∧ w = LLeq.obW o)
+      (LLeq.PostLB C) (fun o w _ H' => H' = C.H ∧ w = LLeq.obW (some o))
       (fun o w s' st ⟨hw, hsr⟩ => ⟨C.H, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
         (hLE C.H s u v (List.prefix_refl _) (sr_sortSome hu hva) (sr_sortSome hu hvb))) (fun o w s1 H1 _ ⟨eH, hw⟩ => ?_)
     subst H1; subst hw
-    rcases o with _ | ok
-    · exact specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI)
-        (fun h => absurd h (by decide))
+    obtain ⟨ok, rfl⟩ : ∃ x, x = o := ⟨o, rfl⟩
     have hne : LLeq.obW (some ok) ≠ 0 := by cases ok <;> decide
     refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => ?_)
-    simp only [liftFueled, pure_bind]
     exact specR_returnI _ (LLeq.obW (some ok)) (by simp)
       (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine Knot.specR_tagIteV qdA a 8 (by decide) (by decide) (by simp +decide [Env.get, qdParams, ctxEnv]) (fun hA8 => ?_) (fun hA8 => ?_)

@@ -28,14 +28,10 @@ theorem unwrapOr_none {α : Type} (e : CheckError) : (unwrapOr none e : CheckM �
 
 theorem unwrapOr_some {α : Type} (a : α) (e : CheckError) : (unwrapOr (some a) e : CheckM α) = .ok a := rfl
 
-/-- A free variable's annotation resolves where the variable does. -/
-theorem res_fvarTypeD {env : Env} {e : Expr} (h : Res env e) : Res env e.fvarTypeD := by
-  cases e <;> simp only [Expr.fvarTypeD] <;> first | exact res_fvar.mp h | exact h
-
 /-- `whnfTelescope`'s domains resolve (the knot's reducts of resolved terms resolve). -/
-theorem whnfTelescope_res {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (F : Nat) :
+theorem whnfTelescope_res {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) :
     ∀ (n i : Nat) {e : Expr} {bs : List Expr} {s : Level}, Res X₁ e →
-      whnfTelescope (fueledOps .verified F) X₁ i n e = .ok (bs, s) → ∀ b ∈ bs, Res X₁ b
+      whnfTelescope (pureOps .verified) X₁ i n e = .ok (bs, s) → ∀ b ∈ bs, Res X₁ b
   | 0, i, e, bs, s, he, h => by
     unfold whnfTelescope at h
     obtain ⟨w, -, h⟩ := exceptBind_ok h
@@ -46,7 +42,7 @@ theorem whnfTelescope_res {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (F : Nat) :
   | n + 1, i, e, bs, s, he, h => by
     unfold whnfTelescope at h
     obtain ⟨w, hw, h⟩ := exceptBind_ok h
-    have hres : Res X₁ w := ((knot_ext .verified hx F false).whnf i he).2 w hw
+    have hres : Res X₁ w := ((knot_ext .verified hx false).whnf i he).2 w hw
     split at h
     · rename_i dom body
       obtain ⟨hd, hb⟩ := res_forall.mp hres
@@ -56,25 +52,25 @@ theorem whnfTelescope_res {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (F : Nat) :
       intro b hm
       rcases List.mem_cons.mp hm with rfl | hm
       · exact hd
-      · exact whnfTelescope_res hx F n (i + 1) (res_open hd hb) h1 b hm
+      · exact whnfTelescope_res hx n (i + 1) (res_open hd hb) h1 b hm
     · exact absurd h (by simp [throw, throwThe, MonadExceptOf.throw])
 
 /-- A former's reduct resolves. -/
-theorem reducedFormer_res {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F n : Nat} {cv f : ConstantVal}
-    (hr : Res X₁ cv.type) (h : reducedFormer (fueledOps .verified F) X₁ cv n = .ok f) :
+theorem reducedFormer_res {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {n : Nat} {cv f : ConstantVal}
+    (hr : Res X₁ cv.type) (h : reducedFormer (pureOps .verified) X₁ cv n = .ok f) :
     Res X₁ f.type := by
   unfold reducedFormer at h
   obtain ⟨⟨bs, s⟩, ht, h⟩ := exceptBind_ok h
   simp only [pure, Except.pure, Except.ok.injEq] at h
   subst h
-  exact res_closeTelescope bs 0 (whnfTelescope_res hx F n 0 hr ht) res_sort
+  exact res_closeTelescope bs 0 (whnfTelescope_res hx n 0 hr ht) res_sort
 
 /-! ## The members at their telescopes -/
 
-theorem reduceMember_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F nP : Nat} {ms r : MemberShape}
+theorem reduceMember_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {nP : Nat} {ms r : MemberShape}
     (hfr : X₂.find? ms.cvT.name = none)
-    (h : reduceMember (m := CheckM) (fueledOps .verified F) X₁ ms nP = .ok r) :
-    reduceMember (m := CheckM) (fueledOps .verified F) X₂ ms nP = .ok r := by
+    (h : reduceMember (m := CheckM) (pureOps .verified) X₁ ms nP = .ok r) :
+    reduceMember (m := CheckM) (pureOps .verified) X₂ ms nP = .ok r := by
   unfold reduceMember at h ⊢
   by_cases hd : formerDefHeaded ms.cvT = true
   · rw [ite_eq_left hd] at h ⊢
@@ -84,20 +80,20 @@ theorem reduceMember_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F nP : Nat} 
     obtain ⟨u, hc, h⟩ := exceptBind_ok h
     cases u
     obtain ⟨cvR, hR, h⟩ := exceptBind_ok h
-    have hres := (checkConstantVal_res F X₁ ms.cvT false false false hc).1
+    have hres := (checkConstantVal_res X₁ ms.cvT false false false hc).1
     have hresR := reducedFormer_res hx hres hR
-    refine bind_ok_of (checkConstantVal_ext hx F ms.cvT false false false hfr hc) ?_
+    refine bind_ok_of (checkConstantVal_ext hx ms.cvT false false false hfr hc) ?_
     refine bind_ok_of (reducedFormer_ext hx hres hR) ?_
     dsimp only
-    rw [ops_defeq hx F 0 hres hresR]
+    rw [ops_defeq hx 0 hres hresR]
     exact h
   · rw [ite_eq_right hd] at h ⊢
     exact h
 
-theorem reduceMembers_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F nP : Nat} :
+theorem reduceMembers_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {nP : Nat} :
     ∀ {mss r : List MemberShape}, (∀ ms ∈ mss, X₂.find? ms.cvT.name = none) →
-      reduceMembers (m := CheckM) (fueledOps .verified F) X₁ nP mss = .ok r →
-      reduceMembers (m := CheckM) (fueledOps .verified F) X₂ nP mss = .ok r
+      reduceMembers (m := CheckM) (pureOps .verified) X₁ nP mss = .ok r →
+      reduceMembers (m := CheckM) (pureOps .verified) X₂ nP mss = .ok r
   | [], _, _, h => h
   | ms :: rest, r, hfr, h => by
     unfold reduceMembers at h ⊢
@@ -109,26 +105,26 @@ theorem reduceMembers_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F nP : Nat}
 
 /-! ## Stage 1: the formers -/
 
-theorem checkBlockTele_res {env : Env} {F nP : Nat} {ms : MemberShape} {c : ConstantVal} {s : Level}
-    (h : checkBlockTele (fueledOps .verified F) env nP ms = .ok (c, s)) : Res env c.type := by
+theorem checkBlockTele_res {env : Env} {nP : Nat} {ms : MemberShape} {c : ConstantVal} {s : Level}
+    (h : checkBlockTele (pureOps .verified) env nP ms = .ok (c, s)) : Res env c.type := by
   obtain ⟨cvT, -, -, hcv, hc, -⟩ := checkBlockTele_shape h
   rw [hcv]
-  exact (checkConstantVal_res F env cvT false false false hc).1
+  exact (checkConstantVal_res env cvT false false false hc).1
 
-theorem checkBlockTele_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F nP : Nat} {ms : MemberShape}
+theorem checkBlockTele_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {nP : Nat} {ms : MemberShape}
     {q : ConstantVal × Level} (hfr : X₂.find? ms.cvT.name = none)
-    (h : checkBlockTele (m := CheckM) (fueledOps .verified F) X₁ nP ms = .ok q) :
-    checkBlockTele (m := CheckM) (fueledOps .verified F) X₂ nP ms = .ok q := by
+    (h : checkBlockTele (m := CheckM) (pureOps .verified) X₁ nP ms = .ok q) :
+    checkBlockTele (m := CheckM) (pureOps .verified) X₂ nP ms = .ok q := by
   unfold checkBlockTele at h ⊢
   obtain ⟨u, hc, h⟩ := exceptBind_ok h
   cases u
-  exact bind_ok_of (checkConstantVal_ext hx F ms.cvT false false false hfr hc) h
+  exact bind_ok_of (checkConstantVal_ext hx ms.cvT false false false hfr hc) h
 
-theorem checkBlockTeles_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F nP : Nat} :
+theorem checkBlockTeles_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {nP : Nat} :
     ∀ {mss : List MemberShape} {cvs : List (ConstantVal × Level)},
       (∀ ms ∈ mss, X₂.find? ms.cvT.name = none) →
-      checkBlockTeles (m := CheckM) (fueledOps .verified F) X₁ nP mss = .ok cvs →
-      checkBlockTeles (m := CheckM) (fueledOps .verified F) X₂ nP mss = .ok cvs ∧
+      checkBlockTeles (m := CheckM) (pureOps .verified) X₁ nP mss = .ok cvs →
+      checkBlockTeles (m := CheckM) (pureOps .verified) X₂ nP mss = .ok cvs ∧
         ∀ q ∈ cvs, Res X₁ q.1.type
   | [], cvs, _, h => by
     simp only [checkBlockTeles, pure, Except.pure, Except.ok.injEq] at h
@@ -151,10 +147,10 @@ theorem checkBlockTeles_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F nP : Na
         exact checkBlockTele_res hq
       · exact hr q' hq'
 
-theorem checkBlockDomsAt_eq {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (F off : Nat) {fvs doms : List Expr}
+theorem checkBlockDomsAt_eq {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (off : Nat) {fvs doms : List Expr}
     (hf : ∀ a ∈ fvs, Res X₁ a) (hd : ∀ b ∈ doms, Res X₁ b) :
-    ∀ (j : Nat), checkBlockDomsAt (m := CheckM) (fueledOps .verified F) X₂ off fvs doms j =
-      checkBlockDomsAt (m := CheckM) (fueledOps .verified F) X₁ off fvs doms j
+    ∀ (j : Nat), checkBlockDomsAt (m := CheckM) (pureOps .verified) X₂ off fvs doms j =
+      checkBlockDomsAt (m := CheckM) (pureOps .verified) X₁ off fvs doms j
   | 0 => rfl
   | j + 1 => by
     unfold checkBlockDomsAt
@@ -165,14 +161,14 @@ theorem checkBlockDomsAt_eq {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (F off : N
       | none => simp only [unwrapOr_some, ok_bind, unwrapOr_none, err_bind]
       | some b =>
         simp only [unwrapOr_some, ok_bind]
-        rw [ops_defeq hx F (off + j) (res_fvarTypeD (hf a (List.mem_of_getElem? ha)))
-          (hd b (List.mem_of_getElem? hb)), checkBlockDomsAt_eq hx F off hf hd j]
+        rw [ops_defeq hx (off + j) (res_fvarTypeD (hf a (List.mem_of_getElem? ha)))
+          (hd b (List.mem_of_getElem? hb)), checkBlockDomsAt_eq hx off hf hd j]
 
-theorem checkBlockAgree_eq {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (F nP : Nat) {cvTa0 : ConstantVal}
+theorem checkBlockAgree_eq {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (nP : Nat) {cvTa0 : ConstantVal}
     {s0 : Level} (h0 : Res X₁ cvTa0.type) :
     ∀ {cvs : List (ConstantVal × Level)}, (∀ q ∈ cvs, Res X₁ q.1.type) →
-      checkBlockAgree (m := CheckM) (fueledOps .verified F) X₂ nP cvTa0 s0 cvs =
-        checkBlockAgree (m := CheckM) (fueledOps .verified F) X₁ nP cvTa0 s0 cvs
+      checkBlockAgree (m := CheckM) (pureOps .verified) X₂ nP cvTa0 s0 cvs =
+        checkBlockAgree (m := CheckM) (pureOps .verified) X₁ nP cvTa0 s0 cvs
   | [], _ => rfl
   | (cvTa, s) :: rest, hr => by
     unfold checkBlockAgree
@@ -190,14 +186,14 @@ theorem checkBlockAgree_eq {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (F nP : Nat
           intro b hb
           obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hb
           exact res_fvarTypeD (res_openPisAtFvars nP 0 h0 h0' a ha)
-        rw [checkBlockDomsAt_eq hx F 0 (res_openPisAtFvars nP 0 h1 h1') hdoms nP,
-          checkBlockAgree_eq hx F nP h0 (fun q hq => hr q (List.mem_cons_of_mem _ hq))]
+        rw [checkBlockDomsAt_eq hx 0 (res_openPisAtFvars nP 0 h1 h1') hdoms nP,
+          checkBlockAgree_eq hx nP h0 (fun q hq => hr q (List.mem_cons_of_mem _ hq))]
 
-theorem checkBlockInds_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F : Nat} {p : BlockShape}
+theorem checkBlockInds_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {p : BlockShape}
     {isRec : Bool} {A₁ : Env} {p₁ : BlockShape}
     (hfr : ∀ ms ∈ p.members, X₂.find? ms.cvT.name = none)
-    (h : checkBlockInds (m := CheckM) (fueledOps .verified F) X₁ p isRec = .ok (A₁, p₁)) :
-    checkBlockInds (m := CheckM) (fueledOps .verified F) X₂ p isRec =
+    (h : checkBlockInds (m := CheckM) (pureOps .verified) X₁ p isRec = .ok (A₁, p₁)) :
+    checkBlockInds (m := CheckM) (pureOps .verified) X₂ p isRec =
         .ok (consBlockInds p₁ isRec (p.members.map (·.declared)) 0 X₂, p₁) ∧
       A₁ = consBlockInds p₁ isRec (p.members.map (·.declared)) 0 X₁ := by
   obtain ⟨ms0, rest, cvTa0, s0, cvs, hm, rfl, rfl, hq, hcvs, hag⟩ := checkBlockInds_shape h
@@ -207,8 +203,8 @@ theorem checkBlockInds_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {F : Nat} {
     fun ms h' => hfr ms (by rw [hm]; exact List.mem_cons_of_mem _ h')
   have hq2 := checkBlockTele_ext hx hfr0 hq
   obtain ⟨hcvs2, hres⟩ := checkBlockTeles_ext hx hfrr hcvs
-  have hag2 : checkBlockAgree (m := CheckM) (fueledOps .verified F) X₂ p.nP cvTa0 s0 cvs = .ok () := by
-    rw [checkBlockAgree_eq hx F p.nP (checkBlockTele_res hq) hres]; exact hag
+  have hag2 : checkBlockAgree (m := CheckM) (pureOps .verified) X₂ p.nP cvTa0 s0 cvs = .ok () := by
+    rw [checkBlockAgree_eq hx p.nP (checkBlockTele_res hq) hres]; exact hag
   unfold checkBlockInds
   simp only [hm, hq2, hcvs2, ok_bind, hag2]
   rfl

@@ -22,6 +22,7 @@ structure LsCodes (C : Ctx) : Prop where
   S : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one)
   N : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one)
   M : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one)
+  Zn : C.code.lookup LLeq.fNz = some ([(LEq.pLa, .one)], LLeq.nzBody, .one)
   Cb : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one)
   B : C.code.lookup fByC = some (LLeq.bcParams.map (fun p => (p, ShapeHOL.one)), LLeq.bcBody C, .one)
   I : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one)
@@ -29,6 +30,7 @@ structure LsCodes (C : Ctx) : Prop where
   E : C.code.lookup fLvlEq = some ([(pLa, .one), (pLb, .one)], lvlEqBody, .one)
   Tr : C.code.lookup fRest = some (leqParams.map (fun p => (p, ShapeHOL.one)), restBody, .one)
   L : C.code.lookup fLeq = some (leqParams.map (fun p => (p, ShapeHOL.one)), leqBody, .one)
+  X : LLeq.LvlXC C
   V : C.code.lookup fEqv = some ([(pLa, .one), (pLb, .one)], eqvBody, .one)
   G : C.code.lookup fLsGo = some (lsParams.map (fun p => (p, ShapeHOL.one)), lsGoBody, .one)
 
@@ -96,8 +98,8 @@ theorem fm_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Chec
       ks hks h.cok.rn h.cok.rl h.cok.rls hden hlen (sr_capsLen h hf) t ht
   · -- lvlsEq?
     intro H' s1 L hp' _
-    exact specR_mono (LLeq.lvlsEqQ_spec' C hok hc.ls.S hc.ls.N hc.ls.M hc.ls.Cb hc.ls.B hc.ls.I hc.ls.R hc.ls.E
-      hc.ls.Tr hc.ls.L hc.ls.V hc.ls.G H' usj L s1) (fun _ h => h)
+    exact specR_mono (LLeq.lvlsEqQ_spec' C hok hc.ls.S hc.ls.N hc.ls.M hc.ls.Zn hc.ls.Cb hc.ls.B hc.ls.I hc.ls.R hc.ls.E
+      hc.ls.Tr hc.ls.L hc.ls.X hc.ls.V hc.ls.G H' usj L s1) (fun _ h => h)
       (fun _ _ _ _ ⟨_, _, hw, hsr⟩ => ⟨H', List.prefix_refl _, hw, hsr⟩)
   · -- recFireArgs
     intro H' s1 ok oa' hp' _ hk hb t ht

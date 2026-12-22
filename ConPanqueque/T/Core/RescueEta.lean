@@ -1053,8 +1053,6 @@ def reBody : ProgHOL 64 := prologue reLocals
   (.ite (.cmp .notEqual (vv eqTp) (vv rkT)) (.return (vv rkM))
   (.ite (.cmp .notEqual (vv eqTl) (vv eqNp)) (.return (vv rkM))
   (.ite (.cmp .notEqual (vv lRn) (vv eqLn)) (.return (vv rkM))
-  (.seq (.call (some (some (.local, eqFz), none)) fFz [vv kFu, vv kD, vv reF, vv eqUs])
-  (.ite (.cmp .equal (vv eqFz) (.const 0)) (.return (vv rkM))
   (.seq (.assign .local eqNf (.load .one (.op .add [vv reO, .const 32])))
   (.seq (.call (some (some (.local, eqFa), none)) fEf [vv rkT, vv rkM, vv eqTa, .const 0, vv eqNf])
   (.seq (.assign .local eqTc (.load .one (.op .add [vv reO, .const 24])))
@@ -1062,7 +1060,7 @@ def reBody : ProgHOL 64 := prologue reLocals
   (.seq (.assign .local eqFl (.load .one (vv eqFa)))
   (.seq (.call (some (some (.local, eqFab), none)) ExK.fMka [vv eqHd, vv eqFa, .const 0, vv eqFl])
   (.seq (.call (some (some (.local, eqFs), none)) fFab [vv kD, vv eqFab, vv rkM])
-  (.ite (.cmp .equal (vv eqFs) (.const 0)) (.return (vv rkM)) (.return (vv eqFab))))))))))))))))))))))))))))
+  (.ite (.cmp .equal (vv eqFs) (.const 0)) (.return (vv rkM)) (.return (vv eqFab))))))))))))))))))))))))))
   (.return (vv rkM))))))
 
 section
@@ -1072,7 +1070,7 @@ theorem re_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ reLocals → (ctxEnv C ++ reParams.zip vals).get x = none :=
   Knot.params_none C reLocals reParams vals (by decide) (by decide)
 
-structure ReCodes (C : Ctx) (Bfab Bfz : ProgHOL 64) : Prop where
+structure ReCodes (C : Ctx) (Bfab : ProgHOL 64) : Prop where
   io : C.code.lookup fIO = some (pmap kParams, inferIOE C fIOB, .one)
   w : C.code.lookup fW = some (pmap kParams, whnfE C fWB, .one)
   af : C.code.lookup fGetAppFn = some ([(pFu, .one), (pH, .one)], getAppFnBody, .one)
@@ -1085,10 +1083,9 @@ structure ReCodes (C : Ctx) (Bfab Bfz : ProgHOL 64) : Prop where
   app : C.code.lookup ExPre.fAppend = some (ExPre.appParams.map (fun p => (p, ShapeHOL.one)), ExPre.appBody C, .one)
   ef : C.code.lookup fEf = some (efParams.map (fun p => (p, ShapeHOL.one)), efBody, .one)
   fab : C.code.lookup fFab = some (fbParams.map (fun p => (p, ShapeHOL.one)), Bfab, .one)
-  fz : C.code.lookup fFz = some (fzParams.map (fun p => (p, ShapeHOL.one)), Bfz, .one)
 
 theorem re_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (Bfab Bfz : ProgHOL 64) (hc : ReCodes C Bfab Bfz)
+    (hok : CtxOK C) (Bfab : ProgHOL 64) (hc : ReCodes C Bfab)
     (s : AState) (d : Nat) (rl : IRecRule) (qr : Nat) (cvj : IConstantVal) (cnP nF : Nat) (T : NIdx) (qj : Nat)
     (m : EIdx) (cvT : IConstantVal) (caps : IIndCaps) (qT : Nat) (tbl : IProjTable) (o : Nat)
     (hcT : CIE C.EB C.EH qT (.indInfo cvT caps)) (htb : TblE C.EB C.EH o tbl)
@@ -1100,10 +1097,7 @@ theorem re_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (PostK (ctxH C H)))
     (hFab : ∀ (H : List (BitVec 64)) s1 (f mj : EIdx), C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (fbParams.zip [BitVec.ofNat 64 d, Enc.idxW f, Enc.idxW mj])) Bfab s1
-        (fabScopeOk d f mj) (PostB (ctxH C H)))
-    (hFz : ∀ (H : List (BitVec 64)) s1 (us : LsIdx), C.H <+: H →
-      SpecR (σ := σ) (Pre (ctxH C H) s1 (fzParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C qT, Enc.idxW us]))
-        Bfz s1 (familyNeverZeroAt (knot mode C n) cvT caps us) (PostB (ctxH C H))) :
+        (fabScopeOk d f mj) (PostB (ctxH C H))) :
     SpecR (σ := σ) (Pre C s (reParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C qr, ecell C qj, Enc.idxW T,
       Enc.idxW m, ecell C qT, ecell C o])) reBody s
       (rescueEta mode (knot mode C n) C.fe d rl cvj cnP T m cvT caps tbl) (PostK C) := by
@@ -1222,40 +1216,22 @@ theorem re_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hL]) (fun h => absurd rfl h)
     (fun _ => ?_)
   rw [ite_eq_left ⟨hT, hA, hL⟩]
-  refine specR_callNIH (C := ctxH C H3) eqFz fFz fzParams [vv kFu, vv kD, vv reF, vv eqUs] Bfz
-    [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C qT, Enc.idxW ust] (by decide) rfl (by decide) hc.fz
-    ⟨by simp +decide [Env.get, reParams, ctxEnv], by simp +decide [Env.get, reParams, ctxEnv],
-      by simp +decide [Env.get, reParams, ctxEnv], by simp, trivial⟩
-    (PostB (ctxH C H3)) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
-    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu fzParams _ rfl hlk) (hFz H3 s3 ust hp13))
-    (fun fz w s4 H4 hp4 hw => ?_)
-  subst hw
-  have hp14 : C.H <+: H4 := hp13.trans hp4
-  have hok4 := ctxOK_H hok H4
-  cases fz
-  · refine specR_ifI _ 1 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
-      (fun h => absurd h (by decide))
-    simp only [Bool.false_eq_true, ite_false]
-    exact hretM hp14 (by simp +decide [Env.get, reParams, ctxEnv])
-  refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
-    (fun _ => ?_)
-  simp only [ite_true]
-  refine specR_envLoadI (C := ctxH C H4) eqNf (.op .add [vv reO, .const 32]) (o + 4) _ (by decide)
+  refine specR_envLoadI (C := ctxH C H3) eqNf (.op .add [vv reO, .const 32]) (o + 4) _ (by decide)
     (by simp +decide [sev, Env.get, reParams, ctxEnv]; exact UD.ecell_add32 C o) hnf.1 ?_
   have hnf2 := hnf.2
   simp only [etaFabArgsE, etaProjs]
-  refine specR_callNIH (C := ctxH C H4) eqFa fEf efParams [vv rkT, vv rkM, vv eqTa, .const 0, vv eqNf] efBody
+  refine specR_callNIH (C := ctxH C H3) eqFa fEf efParams [vv rkT, vv rkM, vv eqTa, .const 0, vv eqNf] efBody
     [Enc.idxW T, Enc.idxW m, cellA C oa, BitVec.ofNat 64 0, BitVec.ofNat 64 tbl.numFields] (by decide) rfl (by decide)
     hc.ef ⟨by simp +decide [Env.get, reParams, ctxEnv], by simp +decide [Env.get, reParams, ctxEnv], by simp, rfl,
       by simp, trivial⟩
-    (PostA (ctxH C H4)) (fun a w _ H5 => ∃ o5, w = cellA C o5 ∧ BlkAt H5 o5 (a.map Enc.idxW))
+    (PostA (ctxH C H3)) (fun a w _ H5 => ∃ o5, w = cellA C o5 ∧ BlkAt H5 o5 (a.map Enc.idxW))
     (fun a w s' st ⟨H5, o5, hp, hw, hb, hsr⟩ => ⟨H5, hp, ⟨o5, hw, hb⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu efParams _ rfl hlk)
-      (ef_spec ra C hok hc.ip hc.app hc.ef T m tbl.numFields (by omega) _ 0 H4 targs oa s4 hp14 (by omega)
-        (Nat.zero_le _) (blkAt_mono hba hp4)))
+      (ef_spec ra C hok hc.ip hc.app hc.ef T m tbl.numFields (by omega) _ 0 H3 targs oa s3 hp13 (by omega)
+        (Nat.zero_le _) hba))
     (fun fa w s5 H5 hp5 ⟨ofa, hw, hbfa⟩ => ?_)
   subst hw
-  have hp15 : C.H <+: H5 := hp14.trans hp5
+  have hp15 : C.H <+: H5 := hp13.trans hp5
   have hok5 := ctxOK_H hok H5
   refine specR_envLoadI (C := ctxH C H5) eqTc (.op .add [vv reO, .const 24]) (o + 3) _ (by decide)
     (by simp +decide [sev, Env.get, reParams, ctxEnv]; exact ecell_add24 C o) hctor ?_

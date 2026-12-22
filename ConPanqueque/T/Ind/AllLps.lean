@@ -94,7 +94,7 @@ theorem al_spec (C : Ctx) (hc : C.code.lookup fAllLps = some (alParams.map (fun 
     intro j H s hp hb hl hf hj hk4
     have hjn : j < n := by omega
     have hjl : j < blk.length := by omega
-    obtain ⟨os, hosl, hblk, hcie⟩ := id hb
+    obtain ⟨os, hosl, hblk, hcie, -⟩ := id hb
     have hoj : j < os.length := by omega
     refine specR_prologue (postB_locals _) (al_none _ _) ?_
     have hlw := nd_lt_iff j n (by omega) (by omega)

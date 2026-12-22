@@ -1,4 +1,5 @@
 import ConLeche.Verify.EnvExt
+import ConLeche.Verify.KnotInduct
 import ConLeche.Verify.ExceptBind
 
 /-! # A full-grade inference that succeeds saw every constant
@@ -82,99 +83,109 @@ theorem findProj_isSome {env : Env} {T : Name} {i : Nat} {e : ProjEntry} (h : en
   · assumption
   · cases hT
 
-/-- **An accepting full-grade inference saw every constant.** -/
-theorem infer_ok_res (mode : CheckMode) (eager : Bool) (env : Env) :
-    ∀ (fuel d : Nat) (e t : Expr), FvRes env e →
-      (pureFns mode eager env fuel).infer d e = .ok t → Res env e
-  | 0, _, _, _, _, h => by
-    simp [pureFns, coreKnot, throw, throwThe, MonadExceptOf.throw] at h
-  | fuel + 1, d, e, t, hf, h => by
-    have ih := infer_ok_res mode eager env fuel
-    change inferBody (coreKnot mode eager env id fuel) env d e = (Except.ok t : CheckM Expr) at h
-    have hk : ∀ d' e' t', FvRes env e' → (coreKnot mode eager env id fuel).infer d' e' = (Except.ok t' : CheckM Expr) → Res env e' :=
-      fun d' e' t' hf' h' => ih d' e' t' hf' h'
-    unfold inferBody at h
-    cases e with
-    | bvar i => simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-    | sort u => exact res_sort
-    | fvar i ty => exact res_fvar.mpr hf
-    | const n us =>
+/-- One body: over a record whose accepting inferences saw every constant. -/
+theorem inferBody_ok_res (r : CoreFns) (env : Env)
+    (hk : ∀ d' e' t', r.infer d' e' = .ok t' → FvRes env e' → Res env e') (d : Nat) (e t : Expr) (hf : FvRes env e)
+    (h : inferBody r env d e = .ok t) : Res env e := by
+  unfold inferBody at h
+  cases e with
+  | bvar i => simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+  | sort u => exact res_sort
+  | fvar i ty => exact res_fvar.mpr hf
+  | const n us =>
+    simp only [bind, Except.bind] at h
+    split at h
+    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+    · rename_i ci hci
+      show (env.find? n).isSome = true
+      rw [hci]; rfl
+  | lit l =>
+    cases l with
+    | natVal k =>
       simp only [bind, Except.bind] at h
       split at h
+      · rename_i hs
+        simp only [natLitStored, Bool.and_eq_true] at hs
+        simp [Res, Expr.constsResolve, hs.1.1, hs.1.2, hs.2]
       · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-      · rename_i ci hci
-        show (env.find? n).isSome = true
-        rw [hci]; rfl
-    | lit l =>
-      cases l with
-      | natVal k =>
-        simp only [bind, Except.bind] at h
+    | strVal s =>
+      simp only [bind, Except.bind] at h
+      split at h
+      · rename_i hs
+        simp only [Bool.and_eq_true] at hs
+        simp [Res, Expr.constsResolve, hs.1]
+      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+    | byteArrayVal b =>
+      simp only [bind, Except.bind] at h
+      split at h
+      · rename_i hs
+        first
+          | (simp only [Bool.and_eq_true] at hs; simp [Res, Expr.constsResolve, hs.1])
+          | simp [Res, Expr.constsResolve, hs]
+      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+  | app f a =>
+    obtain ⟨tf, hf1, h⟩ := exceptBind_ok h
+    obtain ⟨w, -, h⟩ := exceptBind_ok h
+    split at h
+    · obtain ⟨ta, ha, -⟩ := exceptBind_ok h
+      exact res_app.mpr ⟨hk _ _ _ hf1 hf.1, hk _ _ _ ha hf.2⟩
+    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+  | forallE ty b =>
+    obtain ⟨tt, ht, h⟩ := exceptBind_ok h
+    have rty := hk _ _ _ ht hf.1
+    obtain ⟨w, -, h⟩ := exceptBind_ok h
+    split at h
+    · obtain ⟨tb, hb, -⟩ := exceptBind_ok h
+      have := hk _ _ _ hb (fvRes_instantiate1 (env := env) (v := .fvar d ty) rty b 0 hf.2)
+      exact res_forall.mpr ⟨rty, res_of_instantiate1 b 0 this⟩
+    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+  | lam ty b =>
+    obtain ⟨tt, ht, h⟩ := exceptBind_ok h
+    have rty := hk _ _ _ ht hf.1
+    obtain ⟨w, -, h⟩ := exceptBind_ok h
+    split at h
+    · obtain ⟨tb, hb, -⟩ := exceptBind_ok h
+      have := hk _ _ _ hb (fvRes_instantiate1 (env := env) (v := .fvar d ty) rty b 0 hf.2)
+      exact res_lam.mpr ⟨rty, res_of_instantiate1 b 0 this⟩
+    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+  | letE ty v b =>
+    obtain ⟨tt, ht, h⟩ := exceptBind_ok h
+    have rty := hk _ _ _ ht hf.1
+    obtain ⟨-, -, h⟩ := exceptBind_ok h
+    obtain ⟨tv, hv, h⟩ := exceptBind_ok h
+    have rv := hk _ _ _ hv hf.2.1
+    obtain ⟨bb, -, h⟩ := exceptBind_ok h
+    split at h
+    · have := hk _ _ _ h (fvRes_instantiate1 (fvRes_of_res rv) b 0 hf.2.2)
+      exact res_let.mpr ⟨rty, rv, res_of_instantiate1 b 0 this⟩
+    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+  | proj sn i pe =>
+    obtain ⟨tp, hp, h⟩ := exceptBind_ok h
+    have rp := hk _ _ _ hp (by simpa only [FvRes] using hf)
+    obtain ⟨te, -, h⟩ := exceptBind_ok h
+    split at h
+    · split at h
+      · rename_i T us hT entry he
         split at h
-        · rename_i hs
-          simp only [natLitStored, Bool.and_eq_true] at hs
-          simp [Res, Expr.constsResolve, hs.1.1, hs.1.2, hs.2]
-        · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-      | strVal s =>
-        simp only [bind, Except.bind] at h
-        split at h
-        · rename_i hs
-          simp only [strLitStored, natLitStored, Bool.and_eq_true] at hs
-          simp [Res, Expr.constsResolve, hs]
-        · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-    | app f a =>
-      obtain ⟨tf, hf1, h⟩ := exceptBind_ok h
-      obtain ⟨w, -, h⟩ := exceptBind_ok h
-      split at h
-      · obtain ⟨ta, ha, -⟩ := exceptBind_ok h
-        exact res_app.mpr ⟨hk _ _ _ hf.1 hf1, hk _ _ _ hf.2 ha⟩
-      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-    | forallE ty b =>
-      obtain ⟨tt, ht, h⟩ := exceptBind_ok h
-      have rty := hk _ _ _ hf.1 ht
-      obtain ⟨w, -, h⟩ := exceptBind_ok h
-      split at h
-      · obtain ⟨tb, hb, -⟩ := exceptBind_ok h
-        have := hk _ _ _ (fvRes_instantiate1 (env := env) (v := .fvar d ty) rty b 0 hf.2) hb
-        exact res_forall.mpr ⟨rty, res_of_instantiate1 b 0 this⟩
-      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-    | lam ty b =>
-      obtain ⟨tt, ht, h⟩ := exceptBind_ok h
-      have rty := hk _ _ _ hf.1 ht
-      obtain ⟨w, -, h⟩ := exceptBind_ok h
-      split at h
-      · obtain ⟨tb, hb, -⟩ := exceptBind_ok h
-        have := hk _ _ _ (fvRes_instantiate1 (env := env) (v := .fvar d ty) rty b 0 hf.2) hb
-        exact res_lam.mpr ⟨rty, res_of_instantiate1 b 0 this⟩
-      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-    | letE ty v b =>
-      obtain ⟨tt, ht, h⟩ := exceptBind_ok h
-      have rty := hk _ _ _ hf.1 ht
-      obtain ⟨-, -, h⟩ := exceptBind_ok h
-      obtain ⟨tv, hv, h⟩ := exceptBind_ok h
-      have rv := hk _ _ _ hf.2.1 hv
-      obtain ⟨bb, -, h⟩ := exceptBind_ok h
-      split at h
-      · have := hk _ _ _ (fvRes_instantiate1 (fvRes_of_res rv) b 0 hf.2.2) h
-        exact res_let.mpr ⟨rty, rv, res_of_instantiate1 b 0 this⟩
-      · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
-    | proj sn i pe =>
-      obtain ⟨tp, hp, h⟩ := exceptBind_ok h
-      have rp := hk _ _ _ (by simpa only [FvRes] using hf) hp
-      obtain ⟨te, -, h⟩ := exceptBind_ok h
-      split at h
-      · split at h
-        · rename_i T us hT entry he
-          split at h
-          · rename_i hc
-            obtain ⟨rfl, -⟩ := hc
-            exact res_proj.mpr ⟨findProj_isSome he, rp⟩
-          · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+        · rename_i hc
+          obtain ⟨rfl, -⟩ := hc
+          exact res_proj.mpr ⟨findProj_isSome he, rp⟩
         · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
       · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+    · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
+
+/-- **An accepting full-grade inference saw every constant.** -/
+theorem infer_ok_res (mode : CheckMode) (eager : Bool) (env : Env) (d : Nat) (e t : Expr) (hf : FvRes env e)
+    (h : (pureFns mode eager env).infer d e = .ok t) : Res env e := by
+  have hsat := knot_induct_sat (fun _ _ _ _ _ => True) (fun _ _ _ _ => True) (fun _ _ e _ => FvRes env e → Res env e)
+    (fun _ _ _ _ => True) (fun _ _ _ _ _ => True) mode env (fun _ _ _ _ _ _ _ _ => trivial)
+    (fun _ _ _ _ _ _ _ => trivial) (fun r _ hr d e t h hf => inferBody_ok_res r env hr.2 d e t hf h)
+    (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ _ => trivial) eager
+  exact hsat.2 d e t h hf
 
 /-- The same at the checker's front door. -/
-theorem inferType_ok_res {F d : Nat} {env : Env} {e t : Expr} (hf : FvRes env e)
-    (h : (fueledOps .verified F).inferType env d e = .ok t) : Res env e :=
-  infer_ok_res .verified false env F d e t hf h
+theorem inferType_ok_res {d : Nat} {env : Env} {e t : Expr} (hf : FvRes env e)
+    (h : (pureOps .verified).inferType env d e = .ok t) : Res env e :=
+  infer_ok_res .verified false env d e t hf h
 
 end ConPanqueque.Pipeline.IndExt

@@ -40,9 +40,9 @@ theorem top_verdict_table {σ : Type} (pins : List INatOpPinSet) (pinsP : List C
         ∃ nb bs : List (BitVec 8), nb.length = 8 * Lw ∧
           t.ffi.ioEvents ++ [⟨.extCall fRead, [], bs.zip nb⟩] <+: (evaluateHOLFiniteState t topP).2.ffi.ioEvents ∧
           ∃ rc, ConLeche.Frontend.parseBytes (inputOf nb (leNat (nb.take 8))) = .ok rc ∧
-            ∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') pinsP rc.decls.toList
+            ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP rc.decls.toList
               = .ok (ConLeche.streamEnv rc.decls.toList)) :=
-  top_verdict (hbi := hbi) pins pinsP ra C hok hf hsl (front_ok σ C hC) (fold_ok C hC) hs hpl hfe (feed_ok C hC) s hst hoff hpo hpp
+  top_verdict (hbi := hbi) pins pinsP ra C hok hf hsl (front_ok σ C hC) (fold_ok C hC (by rw [hfe]; exact litsPinned_start C.pins)) hs hpl hfe (feed_ok C hC) s hst hoff hpo hpp
     hpins hA Γ M D hD rb capD jN cap j0 Lw hlay hbuf0 hcells hL16 h59 hal hov hbits hcap1 hcapN hcap8 hcapD8 hZb hZn hTN
     hTL hTE hCp hRB hCD hZL hRA hRL hRM t ht hbe
 

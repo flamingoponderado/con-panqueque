@@ -5,7 +5,7 @@ import ConPanqueque.T.Core.IotaBody
 /-! # The inductive line, general: the type loop
 
 `indTypeLoop(…, I, …, fb)`: type record `I` (`fIndTypesAt`): safe, at the block's parameter count
-(`ilP`); its stored constant `[3, name, lps, type, 0, ∅, 0, 0, ∅, 0]` and the pointer to it in slot `I + 1`
+(`ilP`); its stored constant `[3, name, lps, type, 0, ∅, 0, 0, ∅, 0, flags]` and the pointer to it in slot `I + 1`
 of the pointer block at `ilOT`; its constructors' names (a block), checked to fit after the `|fb|`
 constructors stored so far; its constructors (`indCtorLoopG` at offset `|fb|`, type name `ilTh`); then
 itself at `I + 1` with the names appended to `fb` (`appendBlock`).  It answers the final `fb`: the
@@ -26,14 +26,14 @@ set_option autoImplicit false
 variable {σ : Type}
 
 def fTypeLoop := ofString "indTypeLoop"
-def ilTpz := ofString "il_tpz"
 def ilEz := ofString "il_ez"
 def ilFB := ofString "il_fb"
 def ilNL := ofString "il_nl"
 def ilF2 := ofString "il_f2"
+def ilFl := ofString "il_fl"
 
 def tyPsG : List MlS := [kBA, kBN, fTN, fTE, fCap, ilTpz, ilCp, ilI, ilNt, ilNc, ilOT, ilOB, ilEz, ilP, ilFB]
-def tyModsG : List MlS := [ilQ, ilX, fU, fW3, fV2, ilR, ilTh, ilCB, ilNL, ilG, ilY, ilZ, ilF2] ++ cvMods
+def tyModsG : List MlS := [ilQ, ilX, fU, fW3, fV2, ilR, ilTh, ilCB, ilNL, ilG, ilY, ilZ, ilF2, ilFl] ++ cvMods
 def tyLG : List MlS := tyModsG
 
 def tyArgsG (eI eF : ExpHOL 64) : List (ExpHOL 64) :=
@@ -60,14 +60,17 @@ def tyBodyG (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
   (.ite (.cmp .notEqual (vv ilX) (.const 0)) hang
   (.seq (callTo ilX (fItF 8) [vv kBA, vv kBN, vv ilQ])
   (.ite (.cmp .notEqual (vv ilX) (vv ilP)) hang
+  (.seq (.call (some (some (.local, ilFl), none)) fFlagsOf [vv kBA, vv kBN, vv ilTpz, vv ilI])
+  (.seq (.call (some (some (.local, ilX), none)) fFlagsOf [vv kBA, vv kBN, vv ilTpz, .const 0])
+  (.ite (.cmp .notEqual (.cmp .equal (vv ilFl) (.const 0)) (.cmp .equal (vv ilX) (.const 0))) hang
   (.seq (callTo fU (fItF 5) [vv kBA, vv kBN, vv ilQ])
   (.seq (callTo fW3 (fItF 9) [vv kBA, vv kBN, vv ilQ])
   (.seq (callTo fV2 (fItF 4) [vv kBA, vv kBN, vv ilQ])
   (cvP C
-    (allocWr C ilR [.const 3, vv fy, vv kKA0, vv fz, .const 0, vv ilEz, .const 0, .const 0, vv ilEz, .const 0]
+    (allocWr C ilR [.const 3, vv fy, vv kKA0, vv fz, .const 0, vv ilEz, .const 0, .const 0, vv ilEz, .const 0, vv ilFl]
     (.seq (.store (slotE ilOT ilI 1) (vv ilR))
     (.seq (.assign .local ilTh (vv fy))
-    (tyCtorsG C rest))))))))))))
+    (tyCtorsG C rest)))))))))))))))
 
 def tyCoreG (C : Ctx) : ProgHOL 64 :=
   .ite (.cmp .lower (vv ilI) (vv ilNt)) (tyBodyG C tyTailG) (.return (vv ilFB))
@@ -113,8 +116,26 @@ def tyName (st : StateD) (t : IndTypeRec) : NIdx := (st.names.get? t.cv.name).ge
 def namesFrom (st : StateD) (tys : List IndTypeRec) (I : Nat) : List (BitVec 64) :=
   ((tys.drop I).map (fun t => tWords st.names t.ctors)).flatten
 
-/-- A type record's twin facts and bounds. -/
-structure TyOKG (st : StateD) (nP : Nat) (t : IndTypeRec) : Prop where
+/-- Does the block's first type record carry the feature flags? -/
+def flSome (tys : List IndTypeRec) : Bool := (tys.head?.bind indTypeRecFlags).isSome
+
+theorem flSome_eq {tys : List IndTypeRec} (h : 0 < tys.length) : flSome tys = (indTypeRecFlags tys[0]).isSome := by
+  cases tys with
+  | nil => simp at h
+  | cons t ts => rfl
+
+/-- The flags word is zero exactly when there are no flags. -/
+theorem flagOW_eq0 (o : Option ConLeche.IndFlags) : T.Ind.flagOW o = 0 ↔ o.isSome = false := by
+  cases o with
+  | none => simp [T.Ind.flagOW]
+  | some f =>
+    obtain ⟨a, b, c, d, e⟩ := f
+    cases a <;> cases b <;> cases c <;> cases d <;> cases e <;> decide
+
+/-- A type record's twin facts and bounds (`fb`: do the block's records carry the feature flags?). -/
+structure TyOKG (st : StateD) (fb : Bool) (nP : Nat) (t : IndTypeRec) : Prop where
+  fp : indTypeRecFlagsPartial t = false
+  fs : (indTypeRecFlags t).isSome = fb
   u : t.isUnsafe = false
   np : t.numParams = nP
   nm : (st.names.get? t.cv.name).isSome
@@ -132,7 +153,7 @@ def TyFactsG (C : Ctx) (s : AState) (st : StateD) (tys : List IndTypeRec) (cts :
     (∀ c v, C.H[c]? = some v → (c < ob + 1 + I ∨ ob + 1 + tys.length ≤ c) →
       (c < obC + 2 + tyOff tys I ∨ obC + 2 + cts.length ≤ c) → H'[c]? = some v) ∧
     (∀ i (hI : I ≤ i) (hi : i < tys.length), ∃ o, X ≤ o ∧ H'[ob + 1 + i]? = some (cellA C o) ∧
-      RCIE X C H' o (.indInfo (cvOfD st tys[i].cv) {}) ∧ TyOKG st nP tys[i]) ∧
+      RCIE X C H' o (.indInfo (cvOfD st tys[i].cv) { flags := indTypeRecFlags tys[i] }) ∧ TyOKG st (flSome tys) nP tys[i]) ∧
     (∀ i (hI : I ≤ i) (hi : i < tys.length) j (hj : j < tys[i].ctors.length) (hg : tyOff tys i + j < cts.length),
       ∃ o, X ≤ o ∧ H'[obC + 2 + (tyOff tys i + j)]? = some (cellA C o) ∧
       RCIE X C H' o (.ctorInfo (cvOfD st cts[tyOff tys i + j].cv) cts[tyOff tys i + j].numParams
@@ -231,14 +252,11 @@ theorem catF_spec (C : Ctx) (hok : CtxOK C) (hc : T.Ind.CatCodes C) (ys : List (
     exact specR_returnI _ (cellA C o3) (by simp [sev, Env.get_cons])
       (fun t ht => ⟨H3, o3, hp3, rfl, rfl, hb3, Or.inr ho3, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-theorem keepL_cons {base Γ : Env} {L : List MlS} (h : ∀ y, y ∉ L → Γ.get y = base.get y) (x : MlS) (v : BitVec 64)
-    (hx : x ∈ L) : ∀ y, y ∉ L → Env.get ((x, v) :: Γ) y = base.get y := fun y hy => by
-  rw [ConPanqueque.T.Env.get_cons, ite_eq_right (fun e => hy (by rw [e]; exact hx))]; exact h y hy
-
 theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     (hcL : C0.code.lookup fCtorLoopG = some (ctorPsG.map (fun p => (p, ShapeHOL.one)), prologue ctorLG (ctorCoreG C0), .one))
     (hcT : C0.code.lookup fTypeLoop = some (tyPsG.map (fun p => (p, ShapeHOL.one)), prologue tyLG (tyCoreG C0), .one))
     (hcat : T.Ind.CatCodes C0)
+    (hcF : C0.code.lookup fFlagsOf = some (ffPs.map (fun p => (p, ShapeHOL.one)), prologue ffL ffCore, .one))
     (s : AState) (st : StateD) (jN jE cap bufJ : Nat) (b : ByteArray)
     (hreln : TblRel C0.H jN cap st.names) (hrele : TblRel C0.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
     (hcapN : cap ≤ natCap) (hbuf : BufOK C0 bufJ b)
@@ -309,6 +327,34 @@ theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     refine specR_eqGuardI ilX ilP (Scan.natW tys[I].numParams) (BitVec.ofNat 64 nP) (by envg)
       ((k4 _ (by decide)).trans gP) (fun he8 => ?_)
     have hnp : tys[I].numParams = nP := natW_eq_small hnP he8
+    -- the feature flags
+    refine specR_flagsI (ctxH C0 H) hokH (cc.toH H) hcF bufJ b hbufH tys pT eT hpT I hIn hnT ilFl (hD ilFl (by decide))
+      (vv ilI) ((k4 _ (by decide)).trans gBA) ((k4 _ (by decide)).trans gBN) ((k4 _ (by decide)).trans gTp)
+      (by simp only [sev, vv]; exact (k4 _ (by decide)).trans gI) _ (fun hfp => ?_)
+    have k4a := keepL_cons k4 ilFl (T.Ind.flagOW (indTypeRecFlags tys[I])) (by decide)
+    refine specR_flagsI (ctxH C0 H) hokH (cc.toH H) hcF bufJ b hbufH tys pT eT hpT 0 (by omega) hnT ilX (hD ilX (by decide))
+      (.const 0) ((k4a _ (by decide)).trans gBA) ((k4a _ (by decide)).trans gBN) ((k4a _ (by decide)).trans gTp)
+      rfl _ (fun _ => ?_)
+    have k4 := keepL_cons k4a ilX (T.Ind.flagOW (indTypeRecFlags tys[0])) (by decide)
+    refine specR_ifI _ (bw (bw (T.Ind.flagOW (indTypeRecFlags tys[I]) = 0) ≠ bw (T.Ind.flagOW (indTypeRecFlags tys[0]) = 0)))
+      (by
+        show (do let x ← sev _ (.cmp .equal (vv ilFl) (.const 0))
+                 let y ← sev _ (.cmp .equal (vv ilX) (.const 0))
+                 pure (if Flapjack.Compiler.Encoders.Asm.wordCmpHOL .notEqual x y then (1 : BitVec 64) else 0)) = _
+        rw [sev_eq_c' _ ilFl (T.Ind.flagOW (indTypeRecFlags tys[I])) 0 (by envg),
+          sev_eq_c' _ ilX (T.Ind.flagOW (indTypeRecFlags tys[0])) 0 (by envg)]
+        simp only [Option.bind_eq_bind, Option.bind_some, Option.pure_def]
+        congr 1; simp only [Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+        generalize bw (T.Ind.flagOW (indTypeRecFlags tys[I]) = 0) = p
+        generalize bw (T.Ind.flagOW (indTypeRecFlags tys[0]) = 0) = q
+        by_cases h : p = q <;> simp [h, bw]) (fun _ => specR_hangI) (fun hfe => ?_)
+    have hfs : (indTypeRecFlags tys[I]).isSome = flSome tys := by
+      rw [flSome_eq (by omega)]
+      have h := Classical.byContradiction (bw_eq0 hfe)
+      have h1 := flagOW_eq0 (indTypeRecFlags tys[I])
+      have h2 := flagOW_eq0 (indTypeRecFlags tys[0])
+      cases e1 : (indTypeRecFlags tys[I]).isSome <;> cases e2 : (indTypeRecFlags tys[0]).isSome <;>
+        simp_all [bw]
     refine specR_scan3 hokH bufJ b hbufH fU (fItF 5) ilQ _ q.toNat _ (hD fU (by decide)) (cc.typeF 5 (by decide))
       ((k4 _ (by decide)).trans gBA) ((k4 _ (by decide)).trans gBN) (by envg)
       (fun u hb hu l1 l2 l3 => indTypeField_sound u _ b hplat hb (cc.sc u hu) q hqb l1 l2 l3 5 (by decide) _ eq hsq)
@@ -338,17 +384,19 @@ theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     have holT' : H.length ≤ olT := holT
     -- the type former's record and its slot
     refine specR_allocWrI (ctxH C0 H1) (ctxOK_H hok H1) ilR (hD ilR (by decide))
-      [.const 3, vv fy, vv kKA0, vv fz, .const 0, vv ilEz, .const 0, .const 0, vv ilEz, .const 0]
-      [BitVec.ofNat 64 3, Enc.idxW T, cellA C0 olT, Enc.idxW tyh, 0, cellA C0 oe, 0, 0, cellA C0 oe, 0] rfl (by simp)
+      [.const 3, vv fy, vv kKA0, vv fz, .const 0, vv ilEz, .const 0, .const 0, vv ilEz, .const 0, vv ilFl]
+      [BitVec.ofNat 64 3, Enc.idxW T, cellA C0 olT, Enc.idxW tyh, 0, cellA C0 oe, 0, 0, cellA C0 oe, 0,
+        ConPanqueque.T.Ind.flagOW (indTypeRecFlags tys[I])] rfl (by simp)
       (fun v i hi => ?_) (fun H2 oT hp2 hoT _ hw2 => ?_)
     · have gE' : Env.get ((ilR, v) :: Γ1) ilEz = some (cellA C0 oe) := by
         rw [ConPanqueque.T.Env.get_cons, ite_eq_right (by decide), k8 _ (by decide)]; exact gE
       simp only [List.length_cons, List.length_nil] at hi
-      rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 by omega) with
-        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+      rcases (show i = 0 ∨ i = 1 ∨ i = 2 ∨ i = 3 ∨ i = 4 ∨ i = 5 ∨ i = 6 ∨ i = 7 ∨ i = 8 ∨ i = 9 ∨ i = 10 by omega) with
+        rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
       simp only [List.getElem_cons_succ, List.getElem_cons_zero, List.getD_cons_succ, List.getD_cons_zero, sev, vv]
       all_goals first
         | rfl
+        | (rw [ConPanqueque.T.Env.get_cons, ite_eq_right (show ilFl ≠ ilR by decide), h1k _ (by decide)]; envg)
         | exact gE'
         | (rw [ConPanqueque.T.Env.get_cons, ite_eq_right (by decide)]; first | exact h1y | exact h1K | exact h1z)
     have hp2' : H1 <+: H2 := hp2
@@ -366,8 +414,8 @@ theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     have hpH2s : C0.H <+: H2s := prefix_set_ge (hp.trans (hp1'.trans hp2')) _ (by omega) _
     have hcvT := cvOfD_eq st tys[I].cv T tyh hT hty
     have he2 : H2[oe]? = some 0 := getElem?_prefix (hp1'.trans hp2') he
-    have hrT : RCIE X C0 H2s oT (.indInfo (cvOfD st tys[I].cv) {}) := by
-      refine rcie_keep (rcie_ind X C0 H2 oT olT oe (cvOfD st tys[I].cv) (by omega) (by omega) hXe (fun i hi => ?_) ?_ he2)
+    have hrT : RCIE X C0 H2s oT (.indInfo (cvOfD st tys[I].cv) { flags := indTypeRecFlags tys[I] }) := by
+      refine rcie_keep (rcie_ind X C0 H2 oT olT oe (cvOfD st tys[I].cv) _ (by omega) (by omega) hXe (fun i hi => ?_) ?_ he2)
         (keepsAbove_set_lt (by omega) _)
       · rw [hcvT]; have := hw2 i (by simpa using hi); simpa using this
       · rw [tWords_cvOfD]; exact blkAt_mono hblkT hp2'
@@ -490,10 +538,10 @@ theorem tyCoreG_spec (C0 : Ctx) (hok : CtxOK C0) (cc : ILCodes σ C0)
     have hp05 : C0.H <+: H5 := hp04.trans hp5'
     -- the type's own facts at `H4`
     have hcvT2 := hcvT
-    obtain ⟨hsl4, hrc4⟩ : H4[ob + 1 + I]? = some (cellA C0 oT) ∧ RCIE X C0 H4 oT (.indInfo (cvOfD st tys[I].cv) {}) :=
+    obtain ⟨hsl4, hrc4⟩ : H4[ob + 1 + I]? = some (cellA C0 oT) ∧ RCIE X C0 H4 oT (.indInfo (cvOfD st tys[I].cv) { flags := indTypeRecFlags tys[I] }) :=
       ⟨hpres4' _ _ (getElem?_prefix hp3' hslotT) (Or.inl (by omega)),
         rcie_keep (rcie_keep hrT (keepsAbove_prefix hp3')) (fun c hc v hv => hpres4' c v hv (Or.inr (by omega)))⟩
-    have htok : TyOKG st nP tys[I] := ⟨hu, hnp, by simp [hT], by simp [hty],
+    have htok : TyOKG st (flSome tys) nP tys[I] := ⟨hfp, hfs, hu, hnp, by simp [hT], by simp [hty],
       fun x hx => by obtain ⟨j, hj, e⟩ := List.getElem_of_mem hx; rw [← e]; exact hlpT j hj, hlplT, hallC⟩
     -- the rest of the types
     unfold tyTailG

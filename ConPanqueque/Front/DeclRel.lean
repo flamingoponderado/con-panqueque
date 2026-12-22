@@ -1,5 +1,6 @@
 import ConPanqueque.Front.LstBlk
-import ConPanqueque.T.Decl.Step
+import ConPanqueque.T.Ind.IndBlkRel
+import ConPanqueque.T.Store
 import ConPanqueque.Bridge.SeqFold
 
 /-! # The parsed declarations in the value heap

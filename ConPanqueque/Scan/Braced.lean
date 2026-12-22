@@ -1,362 +1,332 @@
-import ConPanqueque.Scan.ObjFun
+import ConPanqueque.Scan.HintVal
+import ConPanqueque.Scan.RecFuns
 import ConPanqueque.Scan.Line
 
-/-! # `skipBraced` in Pancake (the header's value)
+/-! # `skipValue` in Pancake (the header's value)
 
-A `{`/`[`-opened value skipped by bracket depth, stepping over strings.  Soundly restricted: a
-string inside must be plain (`isPlainN`), as everywhere else in the port; anything else is
-rejected. -/
+con-leche skips the header's value by the JSON grammar.  Two recursive functions do the same:
+`skipBraced(b, n, i)`, the end of the value at `i`, and `skipMembers(b, n, i)`, the end of the object
+whose next member starts at `i`.  Soundly restricted: a value is a string or an object (an exporter's
+header has no other); anything else is rejected. -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 
 namespace ConPanqueque.Scan
 
-def sD := ofString "depth"
-
-def brBody : ProgHOL 64 :=
-  .ite (.cmp .lower (vv sI) (vv sN))
-    (.seq (.assign .local sC (byteE (.op .add [vv sB, vv sI])))
-      (.ite (.cmp .equal (vv sC) (.const 34))
-        (.seq (callTo sE2 fSkipPlain [vv sB, vv sN, .op .add [vv sI, .const 1]])
-          (.seq (bAt sC (vv sE2))
-            (.ite (.cmp .equal (vv sC) (.const 34)) (.assign .local sI (.op .add [vv sE2, .const 1])) hang)))
-        (.ite (.cmp .equal (vv sC) (.const 10)) hang
-          (.ite (.op .or [.cmp .equal (vv sC) (.const (BitVec.ofNat 64 123)), .cmp .equal (vv sC) (.const (BitVec.ofNat 64 91))])
-            (.seq (.assign .local sD (.op .add [vv sD, .const 1])) incI)
-            (.ite (.op .or [.cmp .equal (vv sC) (.const (BitVec.ofNat 64 125)), .cmp .equal (vv sC) (.const (BitVec.ofNat 64 93))])
-              (.ite (.cmp .equal (vv sD) (.const 0)) (.seq incI (.assign .local sG (.const 0)))
-                (.seq (.assign .local sD (.op .sub [vv sD, .const 1])) incI))
-              incI)))))
-    hang
-
-def brLoop : ProgHOL 64 := .while (vv sG) brBody
-
-/-- `skipBraced(b, n, i)` at depth `0`: the position past the matching close. -/
-def brFun : ProgHOL 64 :=
-  decsOf [(sG, 1), (sD, 0), (sC, 0), (sE2, 0)] (.seq brLoop (.return (vv sI)))
-
-section
-variable {σ : Type}
-
-def BrI (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (R : USize)
-    (u : PanSemStateFiniteExact 64 σ) : Prop :=
-  u.memory = t.memory ∧ u.memaddrs = t.memaddrs ∧ u.code = t.code ∧ u.globals = t.globals ∧
-  u.be = t.be ∧
-  u.locals.lookup sB = some (.val (.word A)) ∧
-  u.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) ∧
-  (∃ w, u.locals.lookup sC = some (.val (.word w))) ∧
-  (∃ w, u.locals.lookup sE2 = some (.val (.word w))) ∧
-  ∃ (j : USize) (d : Nat), j.toNat ≤ b.size ∧ d ≤ j.toNat ∧
-    u.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) ∧
-    u.locals.lookup sD = some (.val (.word (BitVec.ofNat 64 d))) ∧
-    ((u.locals.lookup sG = some (.val (.word 1)) ∧ ConLeche.Frontend.skipBraced b j d = R) ∨
-     (u.locals.lookup sG = some (.val (.word 0)) ∧ R = j))
-
-end
-
-section
-variable {σ : Type}
-
-theorem br_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
-    (hb : BytesAt t A b.data.toList) (hc : SkipPlainCode t) (R : USize)
-    (u : PanSemStateFiniteExact 64 σ) (hu : BrI t A b R u) (hg : u.locals.lookup sG = some (.val (.word 1))) :
-    Stop (evaluateHOLFiniteState (decClockHOLFinite u) brBody).1 ∨
-      ((evaluateHOLFiniteState (decClockHOLFinite u) brBody).1 = none ∧
-        BrI t A b R (evaluateHOLFiniteState (decClockHOLFinite u) brBody).2) := by
-  obtain ⟨m0, d0, c0, g0, b0, lb, ln, ⟨wc, lc⟩, ⟨we, le⟩, j, d, hj, hd, li, ld, br⟩ := hu
-  obtain ⟨_, hR⟩ := br.resolve_right (fun ⟨h0, _⟩ => by rw [hg] at h0; cases h0)
-  have hL : b.size < 2 ^ 64 := hp.size
-  have hroom := hp.room
-  let v0 := decClockHOLFinite u
-  have hlt := eval_lower v0 (vv sI) (vv sN) j.toNat b.size (by omega) hL
-    (eval_vv v0 sI _ (by lk [v0]; exact li)) (eval_vv v0 sN _ (by lk [v0]; exact ln))
-  unfold brBody
-  rw [ite_word v0 _ _ _ _ hlt]
-  by_cases hjl0 : ¬ j.toNat < b.size
-  · simp only [bw, hjl0, ↓reduceIte, ne_eq, not_true_eq_false]; exact Or.inl (stop_hang v0)
-  have hjl : j.toNat < b.size := by omega
-  simp only [bw, hjl, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-  have hjl' : j.toNat < b.data.toList.length := by simpa using hjl
-  have hju : j < b.usize := (hp.lt_iff j).mpr hjl
-  have hj1 : (j + 1).toNat = j.toNat + 1 := ConLeche.Frontend.usizeStep b j hju
-  have hbv : BytesAt v0 A b.data.toList := bytesAt_congr hb m0 d0 b0
-  have haddr : @evalHOLExact 64 σ _ v0.toExact (fun a => Classical.propDecidable (v0.memaddrs a))
-      (.op .add [vv sB, vv sI]) = some (.val (.word (A + BitVec.ofNat 64 j.toNat))) := by
-    have lb' : v0.locals.lookup sB = some (.val (.word A)) := by lk [v0]; exact lb
-    have li' : v0.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) := by lk [v0]; exact li
-    simp [vv, evalHOLExact, evalListHOLExact, lb', li', wordOpHOL, wordOp, valueIsWord, valueWord]
-  obtain ⟨c, hcx⟩ : ∃ c, c = b.data.toList[j.toNat] := ⟨_, rfl⟩
-  rw [seq_normal _ (ConsLoop.assign_local v0 sC _ (BitVec.ofNat 64 c.toNat) wc
-    (by rw [hcx]; exact eval_byteE_bytes v0 _ A b.data.toList j.toNat hbv hjl' haddr) (by lk [v0]; exact lc))]
-  let v1 := setVarHOLFinite sC (.val (.word (BitVec.ofNat 64 c.toNat))) v0
-  have lc1 : v1.locals.lookup sC = some (.val (.word (BitVec.ofNat 64 c.toNat))) := by lk [v1]
-  have li1 : v1.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) := by lk [v1, v0]; exact li
-  have ld1 : v1.locals.lookup sD = some (.val (.word (BitVec.ofNat 64 d))) := by lk [v1, v0]; exact ld
-  have lg1 : v1.locals.lookup sG = some (.val (.word 1)) := by lk [v1, v0]; exact hg
-  have le1 : v1.locals.lookup sE2 = some (.val (.word we)) := by lk [v1, v0]; exact le
-  have lb1 : v1.locals.lookup sB = some (.val (.word A)) := by lk [v1, v0]; exact lb
-  have ln1 : v1.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) := by lk [v1, v0]; exact ln
-  have hct : c.toNat < 256 := UInt8.toNat_lt c
-  have hstep := ConLeche.Frontend.skipBraced.eq_def b j d
-  rw [dite_eq_left hju, uget_eq b j hjl hju, ← hcx] at hstep
-  simp only at hstep
-  have mk : ∀ (w : PanSemStateFiniteExact 64 σ) (j' : USize) (d' : Nat),
-      w.memory = v1.memory → w.memaddrs = v1.memaddrs → w.code = v1.code → w.globals = v1.globals →
-      w.be = v1.be → (∀ y, y ∉ [sI, sD, sG, sE2, sC] → w.locals.lookup y = v1.locals.lookup y) →
-      (∃ w', w.locals.lookup sC = some (.val (.word w'))) → (∃ w', w.locals.lookup sE2 = some (.val (.word w'))) →
-      j'.toNat ≤ b.size → d' ≤ j'.toNat →
-      w.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j'.toNat))) →
-      w.locals.lookup sD = some (.val (.word (BitVec.ofNat 64 d'))) →
-      ((w.locals.lookup sG = some (.val (.word 1)) ∧ ConLeche.Frontend.skipBraced b j' d' = R) ∨
-       (w.locals.lookup sG = some (.val (.word 0)) ∧ R = j')) → BrI t A b R w := by
-    intro w j' d' a1 a2 a3 a4 a5 hlo hc' he' hj' hd' li' ld' hg'
-    exact ⟨a1.trans m0, a2.trans d0, a3.trans c0, a4.trans g0, a5.trans b0,
-      by rw [hlo sB (by decide)]; exact lb1, by rw [hlo sN (by decide)]; exact ln1, hc', he', j', d', hj', hd',
-      li', ld', hg'⟩
-  have hbq : ∀ k : Nat, k < 256 → (c == UInt8.ofNat k) = decide (c.toNat = k) := fun k hk => by
-    rw [beq_ofNat c k hk]; by_cases h : c.toNat = k <;> simp [h]
-  have incOK : ∀ (w : PanSemStateFiniteExact 64 σ), w.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) →
-      evaluateHOLFiniteState w incI = (none, setVarHOLFinite sI (.val (.word (BitVec.ofNat 64 (j + 1).toNat))) w) :=
-    fun w h => ConsLoop.assign_local w sI _ _ _ (by
-      rw [eval_add_c w sI _ _ h, hj1]; congr 3; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; try omega) h
-  -- the string case
-  simp only [show (34 : BitVec 64) = BitVec.ofNat 64 34 from rfl, show (10 : BitVec 64) = BitVec.ofNat 64 10 from rfl,
-    show (123 : BitVec 64) = BitVec.ofNat 64 123 from rfl, show (91 : BitVec 64) = BitVec.ofNat 64 91 from rfl,
-    show (125 : BitVec 64) = BitVec.ofNat 64 125 from rfl, show (93 : BitVec 64) = BitVec.ofNat 64 93 from rfl,
-    show (0 : BitVec 64) = BitVec.ofNat 64 0 from rfl]
-  rw [ite_word v1 _ _ _ _ (eval_eq_c v1 sC c.toNat 34 (by omega) (by decide) lc1)]
-  by_cases h34 : c.toNat = 34
-  · simp only [bw, h34, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    rw [show (34 : UInt8) = UInt8.ofNat 34 from rfl, hbq 34 (by decide), decide_eq_true h34] at hstep
-    simp only [↓reduceIte] at hstep
-    have hle := skipL_le_length isPlainN b.data.toList _ (j.toNat + 1) rfl (by simp; omega)
-    have hge := skipL_ge isPlainN b.data.toList _ (j.toNat + 1) rfl
-    have hall := skipL_all isPlainN b.data.toList _ (j.toNat + 1) rfl
-    have hcall := call3_ret v1 sE2 fSkipPlain sB sN sI (skFun plainTest) (vv sB) (vv sN) (.op .add [vv sI, .const 1])
-      A (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 (j.toNat + 1))
-      (BitVec.ofNat 64 (skipL isPlainN b.data.toList (j.toNat + 1))) we (by decide) (by decide) (by decide)
-      (by show u.code.lookup _ = _; rw [c0]; exact hc) (eval_vv v1 sB _ lb1) (eval_vv v1 sN _ ln1)
-      (by rw [eval_add_c v1 sI _ _ li1]; congr 3; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; try omega)
-      le1
-      (fun callee h1 h2 h3 => skFun_spec isPlainN plainTest plainTest_ok _ A b.data.toList (j.toNat + 1)
-        (bytesAt_congr hb (by exact m0) (by exact d0) (by exact b0)) (by simp; omega) h1
-        (by have : b.data.toList.length = b.size := by simp
-            rw [this]; exact h2) h3)
-    unfold callTo
-    rcases hcall with hs | ⟨u1, hu1, m1, d1, g1, k1, b1, le2, lo1⟩
-    · exact Or.inl (seq_stop v1 _ _ hs)
-    rw [seq_normal _ hu1]
-    obtain ⟨E, hE⟩ : ∃ E, E = skipL isPlainN b.data.toList (j.toNat + 1) := ⟨_, rfl⟩
-    rw [← hE] at le2 hle hge
-    have e2 := bAt_spec u1 A b.data.toList sC (vv sE2) E (bytesAt_congr hb (m1.trans m0) (d1.trans d0) (b1.trans b0))
-      (by simp at hle; omega) _ (by rw [lo1 sC (by decide)]; exact lc1) (by rw [lo1 sB (by decide)]; exact lb1)
-      (by rw [lo1 sN (by decide)]; simpa using ln1) (eval_vv u1 sE2 _ le2)
-    rw [seq_normal _ e2]
-    let u2 := setVarHOLFinite sC (.val (.word (BitVec.ofNat 64 (byteL b.data.toList E).toNat))) u1
-    rw [ite_word u2 _ _ _ _ (eval_eq_c u2 sC (byteL b.data.toList E).toNat 34 (by have := UInt8.toNat_lt (byteL b.data.toList E); omega)
-      (by decide) (by lk [u2]))]
-    by_cases hq : ¬ (byteL b.data.toList E).toNat = 34
-    · simp only [bw, hq, ↓reduceIte, ne_eq, not_true_eq_false]; exact Or.inl (stop_hang u2)
-    have hq' : (byteL b.data.toList E).toNat = 34 := by omega
-    simp only [bw, hq', ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    have hEl : E < b.size := by
-      by_cases h : E < b.size
-      · exact h
-      · simp [byteL, List.getElem?_eq_none (by simp; omega : b.data.toList.length ≤ E)] at hq'
-    have hEU : (USize.ofNat E).toNat = E := by
-      rw [USize.toNat_ofNat']; simp only [USize.size_eq_two_pow, hp.bits]; exact Nat.mod_eq_of_lt (by omega)
-    have hclose := strClose_plain hp (USize.ofNat E) (by rw [hEU]; exact hEl)
-      (by simp only [hEU]; apply UInt8.toNat_inj.mp
-          simpa [byteL, List.getElem?_eq_getElem (by simpa using hEl : E < b.data.toList.length)] using hq')
-      _ (j + 1) rfl (by rw [hj1, hEU]; omega) (fun k hk h1 h2 => isStrN_of_plain (hall k hk (by rw [hj1] at h1; omega)
-        (by rw [hEU] at h2; omega)))
-    rw [hclose] at hstep
-    have hE1 : (USize.ofNat E + 1).toNat = E + 1 := by
-      rw [ConLeche.Frontend.usizeStep b _ ((hp.lt_iff _).mpr (by rw [hEU]; exact hEl)), hEU]
-    have hne0 : (USize.ofNat E == 0) = false := beq_eq_false_iff_ne.mpr (fun h => by
-      have := congrArg USize.toNat h; rw [hEU] at this; simp at this; omega)
-    rw [hne0] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
-    rw [dite_eq_left (USize.lt_iff_toNat_lt.mpr (by rw [hE1]; omega))] at hstep
-    have li2 : u2.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) := by
-      lk [u2]; rw [lo1 sI (by decide)]; exact li1
-    rw [ConsLoop.assign_local u2 sI _ (BitVec.ofNat 64 (USize.ofNat E + 1).toNat) _ (by
-      rw [eval_add_c u2 sE2 _ _ (by lk [u2]; exact le2), hE1]; congr 3; apply BitVec.eq_of_toNat_eq
-      simp [BitVec.toNat_add]; try omega) li2]
-    refine Or.inr ⟨rfl, mk _ (USize.ofNat E + 1) d m1 d1 k1 g1 b1 (fun y hy => ?_) ⟨BitVec.ofNat 64 (byteL b.data.toList E).toNat, by lk [u2]⟩ ⟨_, by lk [u2]; exact le2⟩
-      (by rw [hE1]; omega) (by rw [hE1]; omega) (by lk) (by lk [u2]; rw [lo1 sD (by decide)]; exact ld1)
-      (Or.inl ⟨by lk [u2]; rw [lo1 sG (by decide)]; exact lg1, by rw [← hR, hstep]⟩)⟩
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
-    show (setVarHOLFinite _ _ (setVarHOLFinite _ _ u1)).locals.lookup y = _
-    rw [lookup_setVar_other _ _ hy.1, lookup_setVar_other _ _ hy.2.2.2.2, lo1 y hy.2.2.2.1]
-  simp only [bw, h34, ↓reduceIte, ne_eq, not_true_eq_false]
-  rw [show (34 : UInt8) = UInt8.ofNat 34 from rfl, hbq 34 (by decide), decide_eq_false h34] at hstep
-  simp only [Bool.false_eq_true, ↓reduceIte] at hstep
-  -- the newline
-  rw [ite_word v1 _ _ _ _ (eval_eq_c v1 sC c.toNat 10 (by omega) (by decide) lc1)]
-  by_cases h10 : c.toNat = 10
-  · simp only [bw, h10, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    exact Or.inl (stop_hang v1)
-  simp only [bw, h10, ↓reduceIte, ne_eq, not_true_eq_false]
-  rw [show (10 : UInt8) = UInt8.ofNat 10 from rfl, hbq 10 (by decide), decide_eq_false h10] at hstep
-  simp only [Bool.false_eq_true, ↓reduceIte] at hstep
-  -- the opening brackets
-  have hopen : @evalHOLExact 64 σ _ v1.toExact (fun a => Classical.propDecidable (v1.memaddrs a))
-      (.op .or [.cmp .equal (vv sC) (.const (BitVec.ofNat 64 123)), .cmp .equal (vv sC) (.const (BitVec.ofNat 64 91))]) =
-      some (.val (.word (bw (c.toNat = 123 ∨ c.toNat = 91)))) := by
-    rw [evalHOLExact]
-    simp only [evalListHOLExact, show (123 : BitVec 64) = BitVec.ofNat 64 123 from rfl,
-      show (91 : BitVec 64) = BitVec.ofNat 64 91 from rfl, eval_eq_c v1 sC c.toNat 123 (by omega) (by decide) lc1,
-      eval_eq_c v1 sC c.toNat 91 (by omega) (by decide) lc1]
-    simp [valueIsWord, valueWord, bw_or]
-  rw [ite_word v1 _ _ _ _ hopen]
-  rw [show (123 : UInt8) = UInt8.ofNat 123 from rfl, show (91 : UInt8) = UInt8.ofNat 91 from rfl,
-    hbq 123 (by decide), hbq 91 (by decide)] at hstep
-  have ld1' := ld1
-  by_cases hop : c.toNat = 123 ∨ c.toNat = 91
-  · simp only [bw, hop, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    have : (decide (c.toNat = 123) || decide (c.toNat = 91)) = true := by rcases hop with h | h <;> simp [h]
-    rw [this] at hstep; simp only [↓reduceIte] at hstep
-    rw [seq_normal _ (ConsLoop.assign_local v1 sD _ (BitVec.ofNat 64 (d + 1)) _ (by
-      rw [eval_add_c v1 sD _ _ ld1]; congr 3; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; try omega) ld1)]
-    let w1 := setVarHOLFinite sD (.val (.word (BitVec.ofNat 64 (d + 1)))) v1
-    rw [incOK w1 (by lk [w1]; exact li1)]
-    refine Or.inr ⟨rfl, mk _ (j + 1) (d + 1) rfl rfl rfl rfl rfl (fun y hy => ?_) ⟨_, by lk [w1]; exact lc1⟩
-      ⟨_, by lk [w1]; exact le1⟩ (by omega) (by omega) (by lk) (by lk [w1])
-      (Or.inl ⟨by lk [w1]; exact lg1, by rw [← hR, hstep]⟩)⟩
-    simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
-    show (setVarHOLFinite _ _ (setVarHOLFinite _ _ v1)).locals.lookup y = _
-    rw [lookup_setVar_other _ _ hy.1, lookup_setVar_other _ _ hy.2.1]
-  simp only [bw, hop, ↓reduceIte, ne_eq, not_true_eq_false]
-  have : (decide (c.toNat = 123) || decide (c.toNat = 91)) = false := by simp only [not_or] at hop; simp [hop.1, hop.2]
-  rw [this] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
-  -- the closing brackets
-  have hclose : @evalHOLExact 64 σ _ v1.toExact (fun a => Classical.propDecidable (v1.memaddrs a))
-      (.op .or [.cmp .equal (vv sC) (.const (BitVec.ofNat 64 125)), .cmp .equal (vv sC) (.const (BitVec.ofNat 64 93))]) =
-      some (.val (.word (bw (c.toNat = 125 ∨ c.toNat = 93)))) := by
-    rw [evalHOLExact]
-    simp only [evalListHOLExact, show (125 : BitVec 64) = BitVec.ofNat 64 125 from rfl,
-      show (93 : BitVec 64) = BitVec.ofNat 64 93 from rfl, eval_eq_c v1 sC c.toNat 125 (by omega) (by decide) lc1,
-      eval_eq_c v1 sC c.toNat 93 (by omega) (by decide) lc1]
-    simp [valueIsWord, valueWord, bw_or]
-  rw [ite_word v1 _ _ _ _ hclose]
-  rw [show (125 : UInt8) = UInt8.ofNat 125 from rfl, show (93 : UInt8) = UInt8.ofNat 93 from rfl,
-    hbq 125 (by decide), hbq 93 (by decide)] at hstep
-  by_cases hcl : c.toNat = 125 ∨ c.toNat = 93
-  · simp only [bw, hcl, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    have : (decide (c.toNat = 125) || decide (c.toNat = 93)) = true := by rcases hcl with h | h <;> simp [h]
-    rw [this] at hstep; simp only [↓reduceIte] at hstep
-    rw [ite_word v1 _ _ _ _ (eval_eq_c v1 sD d 0 (by omega) (by decide) ld1)]
-    by_cases hd0 : d = 0
-    · subst hd0
-      simp only [bw, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true] at hstep ⊢
-      rw [seq_normal _ (incOK v1 li1)]
-      let w1 := setVarHOLFinite sI (.val (.word (BitVec.ofNat 64 (j + 1).toNat))) v1
-      rw [ConsLoop.assign_local w1 sG (.const (BitVec.ofNat 64 0)) (BitVec.ofNat 64 0) 1 (by simp [evalHOLExact]) (by lk [w1]; exact lg1)]
-      refine Or.inr ⟨rfl, mk _ (j + 1) 0 rfl rfl rfl rfl rfl (fun y hy => ?_) ⟨_, by lk [w1]; exact lc1⟩
-        ⟨_, by lk [w1]; exact le1⟩ (by omega) (by omega) (by lk [w1]) (by lk [w1]; exact ld1)
-        (Or.inr ⟨by lk [w1]; rfl, by rw [← hR, hstep]⟩)⟩
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
-      show (setVarHOLFinite _ _ (setVarHOLFinite _ _ v1)).locals.lookup y = _
-      rw [lookup_setVar_other _ _ hy.2.2.1, lookup_setVar_other _ _ hy.1]
-    · simp only [bw, hd0, ↓reduceIte, ne_eq, not_true_eq_false]
-      obtain ⟨d', rfl⟩ : ∃ d', d = d' + 1 := ⟨d - 1, by omega⟩
-      simp only at hstep
-      rw [seq_normal _ (ConsLoop.assign_local v1 sD _ (BitVec.ofNat 64 d') _ (by
-        rw [eval_sub_c v1 sD _ _ ld1]; congr 3; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub]; omega) ld1)]
-      let w1 := setVarHOLFinite sD (.val (.word (BitVec.ofNat 64 d'))) v1
-      rw [incOK w1 (by lk [w1]; exact li1)]
-      refine Or.inr ⟨rfl, mk _ (j + 1) d' rfl rfl rfl rfl rfl (fun y hy => ?_) ⟨_, by lk [w1]; exact lc1⟩
-        ⟨_, by lk [w1]; exact le1⟩ (by omega) (by omega) (by lk) (by lk [w1])
-        (Or.inl ⟨by lk [w1]; exact lg1, by rw [← hR, hstep]⟩)⟩
-      simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
-      show (setVarHOLFinite _ _ (setVarHOLFinite _ _ v1)).locals.lookup y = _
-      rw [lookup_setVar_other _ _ hy.1, lookup_setVar_other _ _ hy.2.1]
-  simp only [bw, hcl, ↓reduceIte, ne_eq, not_true_eq_false]
-  have : (decide (c.toNat = 125) || decide (c.toNat = 93)) = false := by simp only [not_or] at hcl; simp [hcl.1, hcl.2]
-  rw [this] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
-  rw [incOK v1 li1]
-  refine Or.inr ⟨rfl, mk _ (j + 1) d rfl rfl rfl rfl rfl (fun y hy => ?_) ⟨_, by lk; exact lc1⟩
-    ⟨_, by lk; exact le1⟩ (by omega) (by omega) (by lk) (by lk; exact ld1)
-    (Or.inl ⟨by lk; exact lg1, by rw [← hR, hstep]⟩)⟩
-  simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false, not_or] at hy
-  exact lookup_setVar_other _ _ hy.1
-
-theorem brLoop_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
-    (hb : BytesAt t A b.data.toList) (hc : SkipPlainCode t) (R : USize)
-    (u : PanSemStateFiniteExact 64 σ) (hu : BrI t A b R u) :
-    Stop (evaluateHOLFiniteState u brLoop).1 ∨ ((evaluateHOLFiniteState u brLoop).1 = none ∧
-      BrI t A b R (evaluateHOLFiniteState u brLoop).2 ∧ R.toNat ≤ b.size ∧
-      (evaluateHOLFiniteState u brLoop).2.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 R.toNat)))) := by
-  have := while_stop (vv sG) brBody (BrI t A b R)
-    (fun u => BrI t A b R u ∧ R.toNat ≤ b.size ∧
-      u.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 R.toNat))))
-    (fun u hu => by
-      obtain ⟨_, _, _, _, _, _, _, _, _, j, _, hj, _, li, _, br⟩ := id hu
-      rcases br with ⟨hg, _⟩ | ⟨hg, hj'⟩
-      · exact ⟨1, by simp [evalHOLFinite, vv, evalHOLExact, hg], fun h => absurd h (by decide),
-          fun _ _ => br_step t A b hp hb hc R u hu hg⟩
-      · exact ⟨0, by simp [evalHOLFinite, vv, evalHOLExact, hg], fun _ => ⟨hu, by rw [hj']; exact hj, by rw [li, hj']⟩,
-          fun h => absurd rfl h⟩)
-    u hu
-  rcases this with h | ⟨h1, h2, h3, h4⟩
-  · exact Or.inl h
-  · exact Or.inr ⟨h1, h2, h3, h4⟩
-
-/-- **`skipBraced` is sound**: started at a position at most the length, the function stops or
-returns `skipBraced b i 0`, at most the length, with the frame unchanged. -/
-theorem brFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
-    (hb : BytesAt t A b.data.toList) (hc : SkipPlainCode t) (i : USize) (hi : i.toNat ≤ b.size)
-    (lb : t.locals.lookup sB = some (.val (.word A)))
-    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
-    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat)))) :
-    RetP t brFun (fun w => ∃ e : USize, w = BitVec.ofNat 64 e.toNat ∧ e.toNat ≤ b.size ∧
-      ConLeche.Frontend.skipBraced b i 0 = e) := by
-  unfold brFun
-  apply retP_decsOf
-  simp only [List.foldl]
-  let t2 := setVarHOLFinite sE2 (.val (.word 0)) (setVarHOLFinite sC (.val (.word 0))
-    (setVarHOLFinite sD (.val (.word 0)) (setVarHOLFinite sG (.val (.word 1)) t)))
-  have h0 : BrI t A b (ConLeche.Frontend.skipBraced b i 0) t2 :=
-    ⟨rfl, rfl, rfl, rfl, rfl, by lk [t2]; exact lb, by lk [t2]; exact ln, ⟨0, by lk [t2]⟩, ⟨0, by lk [t2]⟩,
-      i, 0, hi, Nat.zero_le _, by lk [t2]; exact li, by lk [t2]; rfl, Or.inl ⟨by lk [t2], rfl⟩⟩
-  rcases brLoop_spec t A b hp hb hc _ t2 h0 with hs | ⟨hn, hI, hle, hres⟩
-  · exact Or.inl (seq_stop t2 brLoop _ hs)
-  · right
-    obtain ⟨m0, d0, c0, g0, b0, -⟩ := hI
-    generalize hu : evaluateHOLFiniteState t2 brLoop = r at hn hres m0 d0 c0 g0 b0
-    obtain ⟨r1, r2⟩ := r
-    simp only at hn hres m0 d0 c0 g0 b0
-    subst hn
-    rw [seq_normal _ hu, evaluateHOLFiniteState_eq_evaluate_def r2 (.return _)]
-    refine ⟨BitVec.ofNat 64 (ConLeche.Frontend.skipBraced b i 0).toNat, ?_, ⟨_, rfl, hle, rfl⟩, ?_⟩
-    · simp [eval_vv r2 sI _ hres, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-    · simp [eval_vv r2 sI _ hres, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL,
-        emptyLocalsHOLFinite, m0, d0, c0, g0, b0] <;> exact ⟨rfl, rfl, rfl, rfl, rfl⟩
-
-
-end
-
-/-! ## The header record's value (`metaHdr`) -/
-
 open ConLeche.Frontend
 
 def fBraced := ofString "skipBraced"
+def fMembers := ofString "skipMembers"
 
-/-- `metaHdr(b, n, v)`: the end of the header's `{`-object at `v`; anything else is rejected. -/
-def hdrFun : ProgHOL 64 :=
+/-- One past the position in `e2`, returned. -/
+def retE : ProgHOL 64 := .return (.op .add [vv sE2, .const 1])
+
+def cIs (k : Nat) : ExpHOL 64 := .cmp .equal (vv sC) (.const (BitVec.ofNat 64 k))
+
+/-- `skipBraced(b, n, i)`: the end of the JSON value at `i`. -/
+def jvFun : ProgHOL 64 :=
   .dec sC .one (.const 0) (.dec sE2 .one (.const 0)
     (.seq (bAt sC (vv sI))
-      (.ite (.cmp .equal (vv sC) (.const (BitVec.ofNat 64 123)))
-        (.seq (.call (some (some (.local, sE2), none)) fBraced [vv sB, vv sN, .op .add [vv sI, .const 1]])
-          (.ite (.cmp .equal (vv sE2) (.const (BitVec.ofNat 64 0))) hang (.return (vv sE2))))
+      (.ite (cIs 34) (.seq (callTo sE2 fStr [vv sB, vv sN, vv sI]) retE)
+        (.ite (cIs 123)
+          (.seq (callTo sE2 fSkipWs [vv sB, vv sN, .op .add [vv sI, .const 1]])
+            (.seq (bAt sC (vv sE2))
+              (.ite (cIs 125) retE
+                (.seq (callTo sE2 fMembers [vv sB, vv sN, vv sE2]) (.return (vv sE2))))))
+          hang))))
+
+/-- `skipMembers(b, n, i)`: the end of the object whose next member starts at `i`. -/
+def jmFun : ProgHOL 64 :=
+  .dec sC .one (.const 0) (.dec sE2 .one (.const 0)
+    (.seq (bAt sC (vv sI))
+      (.ite (cIs 34)
+        (.seq (callTo sE2 fBraced [vv sB, vv sN, vv sI])
+        (.seq (callTo sE2 fSkipWs [vv sB, vv sN, vv sE2])
+        (.seq (bAt sC (vv sE2))
+        (.ite (cIs 58)
+          (.seq (callTo sE2 fSkipWs [vv sB, vv sN, .op .add [vv sE2, .const 1]])
+          (.seq (callTo sE2 fBraced [vv sB, vv sN, vv sE2])
+          (.seq (callTo sE2 fSkipWs [vv sB, vv sN, vv sE2])
+          (.seq (bAt sC (vv sE2))
+          (.ite (cIs 125) retE
+          (.ite (cIs 44)
+            (.seq (callTo sE2 fSkipWs [vv sB, vv sN, .op .add [vv sE2, .const 1]])
+              (.seq (callTo sE2 fMembers [vv sB, vv sN, vv sE2]) (.return (vv sE2))))
+            hang))))))
+          hang))))
         hang)))
 
 section
 variable {σ : Type}
 
 def BracedCode (t : PanSemStateFiniteExact 64 σ) : Prop :=
-  t.code.lookup fBraced = some ([(sB, .one), (sN, .one), (sI, .one)], brFun, .one)
+  t.code.lookup fBraced = some ([(sB, .one), (sN, .one), (sI, .one)], jvFun, .one) ∧
+  t.code.lookup fMembers = some ([(sB, .one), (sN, .one), (sI, .one)], jmFun, .one)
+
+/-- The callees. -/
+def JCode (t : PanSemStateFiniteExact 64 σ) : Prop :=
+  BracedCode t ∧ SkipWsCode t ∧ SkipPlainCode t ∧
+    t.code.lookup fStr = some ([(sB, .one), (sN, .one), (sI, .one)], ssFun, .one)
+
+theorem JCode.congr {t u : PanSemStateFiniteExact 64 σ} (h : JCode t) (hc : u.code = t.code) : JCode u := by
+  unfold JCode BracedCode SkipWsCode SkipPlainCode at *; rw [hc]; exact h
+
+/-- The state between two statements: the buffer, the code, the arguments, and `e2 = e`. -/
+structure JS (A : BitVec 64) (b : ByteArray) (i e : USize) (u : PanSemStateFiniteExact 64 σ) : Prop where
+  hb : BytesAt u A b.data.toList
+  hc : JCode u
+  lb : u.locals.lookup sB = some (.val (.word A))
+  ln : u.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size)))
+  li : u.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat)))
+  lc : ∃ w, u.locals.lookup sC = some (.val (.word w))
+  le : u.locals.lookup sE2 = some (.val (.word (BitVec.ofNat 64 e.toNat)))
+
+/-- A position expression's value. -/
+def PosE (u : PanSemStateFiniteExact 64 σ) (a : ExpHOL 64) (k : USize) : Prop :=
+  @evalHOLExact 64 σ _ u.toExact (fun a => Classical.propDecidable (u.memaddrs a)) a =
+    some (.val (.word (BitVec.ofNat 64 k.toNat)))
+
+/-- What a function promises that returns a position `P` holds of. -/
+def PosQ (P : USize → Prop) (w : BitVec 64) : Prop := ∃ j : USize, w = BitVec.ofNat 64 j.toNat ∧ P j
+
+theorem js_call {A : BitVec 64} {b : ByteArray} {i e k : USize} {u : PanSemStateFiniteExact 64 σ} {f : MlS}
+    {body q : ProgHOL 64} {a : ExpHOL 64} {P : USize → Prop} {Q : BitVec 64 → Prop} (h : JS A b i e u)
+    (hcode : u.code.lookup f = some ([(sB, .one), (sN, .one), (sI, .one)], body, .one))
+    (ha : PosE u a k)
+    (hbody : ∀ s : PanSemStateFiniteExact 64 σ, BytesAt s A b.data.toList → JCode s →
+      s.locals.lookup sB = some (.val (.word A)) →
+      s.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) →
+      s.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 k.toNat))) → RetP s body (PosQ P))
+    (kk : ∀ j (u' : PanSemStateFiniteExact 64 σ), P j → JS A b i j u' → RetP u' q Q) :
+    RetP u (.seq (callTo sE2 f [vv sB, vv sN, a]) q) Q := by
+  refine retP_call3P (P := PosQ P) (by decide) (by decide) (by decide) hcode (eval_vv u sB _ h.lb)
+    (eval_vv u sN _ h.ln) ha h.le
+    (fun callee h1 h2 h3 => hbody _ (bytesAt_congr h.hb rfl rfl rfl) (h.hc.congr rfl) h1 h2 h3) ?_
+  rintro w u' ⟨j, rfl, hj⟩ ⟨m, d, g, c, b', le, lo⟩
+  refine kk j u' hj ⟨bytesAt_congr h.hb m d b', h.hc.congr c, ?_, ?_, ?_, ?_, le⟩
+  · rw [lo _ (by decide)]; exact h.lb
+  · rw [lo _ (by decide)]; exact h.ln
+  · rw [lo _ (by decide)]; exact h.li
+  · rw [lo _ (by decide)]; exact h.lc
+
+theorem js_ws {A : BitVec 64} {b : ByteArray} (hp : Plat b) {i e k : USize} {u : PanSemStateFiniteExact 64 σ}
+    {q : ProgHOL 64} {a : ExpHOL 64} {Q : BitVec 64 → Prop} (h : JS A b i e u) (ha : PosE u a k)
+    (hk : k.toNat ≤ b.size)
+    (kk : ∀ j (u' : PanSemStateFiniteExact 64 σ), skipWs b k = j → k.toNat ≤ j.toNat → j.toNat ≤ b.size → JS A b i j u' → RetP u' q Q) :
+    RetP u (.seq (callTo sE2 fSkipWs [vv sB, vv sN, a]) q) Q := by
+  refine js_call (P := fun j => skipWs b k = j ∧ k.toNat ≤ j.toNat ∧ j.toNat ≤ b.size) h h.hc.2.1 ha ?_
+    (fun j u' hj hu => kk j u' hj.1 hj.2.1 hj.2.2 hu)
+  intro s hb _ h1 h2 h3
+  refine retP_of_retSpec (skipWs_refines s A b hp hb k hk h1 h2 h3) ?_
+  have e := skipWs_eq hp _ k rfl
+  refine ⟨_, rfl, rfl, ?_, ?_⟩
+  · rw [e]; exact skipL_ge isWsN _ _ _ rfl
+  · rw [e]; have := skipL_le_length isWsN b.data.toList _ k.toNat rfl (by simpa using hk); simpa using this
+
+/-- The byte at a position into `c`, then a test of it. -/
+theorem js_byte {A : BitVec 64} {b : ByteArray} (hp : Plat b) {i e k : USize} {u : PanSemStateFiniteExact 64 σ}
+    {q : ProgHOL 64} {a : ExpHOL 64} {Q : BitVec 64 → Prop} (h : JS A b i e u) (ha : PosE u a k)
+    (kk : ∀ u' : PanSemStateFiniteExact 64 σ, JS A b i e u' → u'.locals.lookup sC =
+      some (.val (.word (BitVec.ofNat 64 (byteL b.data.toList k.toNat).toNat))) → RetP u' q Q) :
+    RetP u (.seq (bAt sC a) q) Q := by
+  obtain ⟨w, lw⟩ := h.lc
+  refine retP_seq (bAt_spec u A b.data.toList sC a k.toNat h.hb (usz_lt k) w lw h.lb (by simpa using h.ln) ha) ?_
+    rfl rfl rfl rfl rfl
+  have o : ∀ y, y ≠ sC → (setVarHOLFinite sC (.val (.word (BitVec.ofNat 64
+      (byteL b.data.toList k.toNat).toNat))) u).locals.lookup y = u.locals.lookup y :=
+    fun y hy => lookup_setVar_other _ _ hy
+  refine kk _ ⟨bytesAt_congr h.hb rfl rfl rfl, h.hc.congr rfl, ?_, ?_, ?_, ⟨_, lookup_setVar_same _ _ _⟩, ?_⟩
+    (lookup_setVar_same _ _ _)
+  · rw [o _ (by decide)]; exact h.lb
+  · rw [o _ (by decide)]; exact h.ln
+  · rw [o _ (by decide)]; exact h.li
+  · rw [o _ (by decide)]; exact h.le
+
+theorem js_ite {A : BitVec 64} {b : ByteArray} (hp : Plat b) {i e k : USize} {u : PanSemStateFiniteExact 64 σ}
+    {p q : ProgHOL 64} {Q : BitVec 64 → Prop} (_h : JS A b i e u)
+    (lc : u.locals.lookup sC = some (.val (.word (BitVec.ofNat 64 (byteL b.data.toList k.toNat).toNat))))
+    (c : Nat) (hc : c < 256) (hc0 : c ≠ 0)
+    (hp1 : k.toNat < b.size → (k + 1).toNat = k.toNat + 1 → byteAt b k = UInt8.ofNat c → RetP u p Q)
+    (hq : byteAt b k ≠ UInt8.ofNat c → RetP u q Q) : RetP u (.ite (cIs c) p q) Q := by
+  have hl := UInt8.toNat_lt (byteL b.data.toList k.toNat)
+  refine retP_ite (eval_eq_c u sC _ c (by omega) (by omega) lc) (fun hw => ?_) (fun hw => ?_)
+  · have hq' : (byteL b.data.toList k.toNat).toNat = c := by
+      by_cases h : (byteL b.data.toList k.toNat).toNat = c
+      · exact h
+      · simp [bw, h] at hw
+    have hkl : k.toNat < b.size := by have := lt_of_byteL hq' hc0; simpa using this
+    exact hp1 hkl (ConLeche.Frontend.usizeStep b k ((hp.lt_iff k).mpr hkl)) (byteAt_of_byteL hp k c hc hq')
+  · refine hq (fun he => ?_)
+    have : (byteL b.data.toList k.toNat).toNat = c := by
+      rw [byteAt_eq hp k] at he
+      have := congrArg UInt8.toNat he
+      rw [UInt8.toNat_ofNat', Nat.mod_eq_of_lt (by omega)] at this
+      simpa [byteL] using this
+    simp [bw, this] at hw
+
+theorem JS.pe {A : BitVec 64} {b : ByteArray} {i e : USize} {u : PanSemStateFiniteExact 64 σ} (h : JS A b i e u) :
+    PosE u (vv sE2) e := eval_vv u sE2 _ h.le
+
+theorem JS.pi {A : BitVec 64} {b : ByteArray} {i e : USize} {u : PanSemStateFiniteExact 64 σ} (h : JS A b i e u) :
+    PosE u (vv sI) i := eval_vv u sI _ h.li
+
+theorem posE_succ {u : PanSemStateFiniteExact 64 σ} {x : MlS} {k : USize}
+    (h : u.locals.lookup x = some (.val (.word (BitVec.ofNat 64 k.toNat)))) (h1 : (k + 1).toNat = k.toNat + 1) :
+    PosE u (.op .add [vv x, .const 1]) (k + 1) := by
+  unfold PosE
+  rw [eval_add_c u x _ _ h, h1]; congr 3; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; try omega
+
+theorem retP_pos {u : PanSemStateFiniteExact 64 σ} {a : ExpHOL 64} {k : USize} {Q : BitVec 64 → Prop}
+    (h : PosE u a k) (hQ : Q (BitVec.ofNat 64 k.toNat)) : RetP u (.return a) Q := by
+  unfold PosE at h
+  unfold RetP
+  rw [evaluateHOLFiniteState_eq_evaluate_def u (.return _)]
+  refine Or.inr ⟨BitVec.ofNat 64 k.toNat, ?_, hQ, ?_⟩
+  · simp [h, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
+  · simp [h, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
+      exact ⟨rfl, rfl, rfl, rfl, rfl⟩
+
+/-- The value at `i` ends at `j`. -/
+def JvP (b : ByteArray) (i j : USize) : Prop := skipValue b i = j ∧ i.toNat < j.toNat ∧ j.toNat ≤ b.size
+
+/-- The object whose next member starts at `i` ends at `j`. -/
+def JmP (b : ByteArray) (i j : USize) : Prop := skipMembers b i = j ∧ i.toNat < j.toNat ∧ j.toNat ≤ b.size
+
+/-- `body` started on `i` returns a position `P` holds of. -/
+def JFn (A : BitVec 64) (b : ByteArray) (i : USize) (body : ProgHOL 64) (P : USize → Prop) : Prop :=
+  ∀ s : PanSemStateFiniteExact 64 σ, BytesAt s A b.data.toList → JCode s →
+    s.locals.lookup sB = some (.val (.word A)) →
+    s.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) →
+    s.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))) → RetP s body (PosQ P)
+
+theorem usz_ne0 {i j : USize} (h : i.toNat < j.toNat) : (j == 0) = false :=
+  beq_eq_false_iff_ne.mpr (fun e => by rw [e] at h; simp at h)
+
+theorem js_start {A : BitVec 64} {b : ByteArray} {i : USize} {s : PanSemStateFiniteExact 64 σ} {q : ProgHOL 64}
+    {Q : BitVec 64 → Prop} (hb : BytesAt s A b.data.toList) (hc : JCode s)
+    (h1 : s.locals.lookup sB = some (.val (.word A)))
+    (h2 : s.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
+    (h3 : s.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))))
+    (k : ∀ u : PanSemStateFiniteExact 64 σ, JS A b i 0 u → RetP u q Q) :
+    RetP s (.dec sC .one (.const 0) (.dec sE2 .one (.const 0) q)) Q := by
+  refine retP_dec (w := 0) (by simp [evalHOLExact]) (retP_dec (w := 0) (by simp [evalHOLExact]) (k _ ?_))
+  exact ⟨bytesAt_congr hb rfl rfl rfl, hc.congr rfl, by lk; exact h1, by lk; exact h2, by lk; exact h3,
+    ⟨0, by lk⟩, by lk; rfl⟩
+
+theorem jv_step (A : BitVec 64) (b : ByteArray) (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.size)
+    (ih : ∀ j : USize, i.toNat < j.toNat → j.toNat ≤ b.size → JFn (σ := σ) A b j jmFun (JmP b j)) :
+    JFn (σ := σ) A b i jvFun (JvP b i) := by
+  intro s hb hc h1 h2 h3
+  unfold jvFun
+  refine js_start hb hc h1 h2 h3 (fun u1 J1 => js_byte hp J1 J1.pi (fun u2 J2 lc => ?_))
+  refine js_ite hp J2 lc 34 (by decide) (by decide) (fun hil hi1 h34 => ?_) (fun n34 => ?_)
+  · -- a string
+    refine js_call (P := fun e => e.toNat < b.size ∧ i.toNat + 1 ≤ e.toNat ∧ ∃ s, scanString b i = .ok s (e + 1))
+      J2 J2.hc.2.2.2 J2.pi (fun s hb hc h1 h2 h3 => ssFun_sound2 s A b hp hb i hi hc.2.2.1 h1 h2 h3) ?_
+    rintro e u3 ⟨hel, hie, str, hs⟩ J3
+    have he1 : (e + 1).toNat = e.toNat + 1 := ConLeche.Frontend.usizeStep b e ((hp.lt_iff e).mpr hel)
+    refine retP_pos (posE_succ J3.le he1) ⟨_, rfl, ?_, by omega, by omega⟩
+    have hiu := (hp.lt_iff i).mpr hil
+    rw [skipValue, dite_eq_left hiu]
+    rw [byteAt, dite_eq_left hiu] at h34
+    simp only [h34, hs]; rfl
+  · refine js_ite hp J2 lc 123 (by decide) (by decide) (fun hil hi1 h123 => ?_) (fun _ => retP_hang _ _)
+    have hiu := (hp.lt_iff i).mpr hil
+    have hv : skipValue b i = skipObjectRest b (i + 1) := by
+      rw [skipValue, dite_eq_left hiu]
+      rw [byteAt, dite_eq_left hiu] at h123
+      simp only [h123]; rfl
+    refine js_ws hp J2 (posE_succ J2.li hi1) (by omega) (fun j u3 hj hij hjl J3 => ?_)
+    refine js_byte hp J3 J3.pe (fun u4 J4 lc4 => ?_)
+    refine js_ite hp J4 lc4 125 (by decide) (by decide) (fun hjl' hj1 h125 => ?_) (fun n125 => ?_)
+    · refine retP_pos (posE_succ J4.le hj1) ⟨_, rfl, ?_, by omega, by omega⟩
+      rw [hv, skipObjectRest, hj]; simp only [h125]; rfl
+    · refine js_call (P := JmP b j) J4 J4.hc.1.2 J4.pe (ih j (by omega) hjl) ?_
+      rintro r u5 ⟨hr, hjr, hrl⟩ J5
+      refine retP_pos J5.pe ⟨_, rfl, ?_, by omega, hrl⟩
+      rw [hv, skipObjectRest, hj]
+      have : (byteAt b j == 125) = false := beq_eq_false_iff_ne.mpr n125
+      simp only [this, Bool.false_eq_true, ↓reduceIte]
+      rw [dite_eq_left (USize.le_iff_toNat_le.mpr hij)]; exact hr
+
+theorem jm_step (A : BitVec 64) (b : ByteArray) (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.size)
+    (ihv : ∀ j : USize, i.toNat ≤ j.toNat → j.toNat ≤ b.size → JFn (σ := σ) A b j jvFun (JvP b j))
+    (ihm : ∀ j : USize, i.toNat < j.toNat → j.toNat ≤ b.size → JFn (σ := σ) A b j jmFun (JmP b j)) :
+    JFn (σ := σ) A b i jmFun (JmP b i) := by
+  intro s hb hc h1 h2 h3
+  unfold jmFun
+  refine js_start hb hc h1 h2 h3 (fun u1 J1 => js_byte hp J1 J1.pi (fun u2 J2 lc => ?_))
+  refine js_ite hp J2 lc 34 (by decide) (by decide) (fun hil hi1 h34 => ?_) (fun _ => retP_hang _ _)
+  have hiu := (hp.lt_iff i).mpr hil
+  refine js_call (P := JvP b i) J2 J2.hc.1.1 J2.pi (ihv i (Nat.le_refl _) hi) ?_
+  rintro e u3 ⟨he, hie, hel⟩ J3
+  -- the key's string
+  obtain ⟨str, hs⟩ : ∃ str, scanString b i = .ok str e := by
+    have h34' := h34
+    rw [byteAt, dite_eq_left hiu] at h34'
+    rw [skipValue, dite_eq_left hiu] at he
+    simp only [h34'] at he
+    cases hs : scanString b i with
+    | ok s p => rw [hs] at he; exact ⟨s, by rw [← he]; rfl⟩
+    | err er => rw [hs] at he; have : (0 : USize) = e := he; rw [← this] at hie; simp at hie
+  refine js_ws hp J3 J3.pe hel (fun j u4 hj hej hjl J4 => js_byte hp J4 J4.pe (fun u5 J5 lc5 => ?_))
+  refine js_ite hp J5 lc5 58 (by decide) (by decide) (fun hjl' hj1 h58 => ?_) (fun _ => retP_hang _ _)
+  refine js_ws hp J5 (posE_succ J5.le hj1) (by omega) (fun k u6 hk hjk hkl J6 => ?_)
+  refine js_call (P := JvP b k) J6 J6.hc.1.1 J6.pe (ihv k (by omega) hkl) ?_
+  rintro e2 u7 ⟨he2, hke, hel2⟩ J7
+  have hm : skipMembers b i = skipAfterMember b e2 := by
+    rw [skipMembers]
+    simp only [h34, hs, hj, h58, hk]
+    rw [show ((UInt8.ofNat 34) != 34) = false from rfl, show ((UInt8.ofNat 58) != 58) = false from rfl]
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    rw [dite_eq_left ⟨USize.lt_iff_toNat_lt.mpr (by omega), hiu⟩, he2]
+    simp only [usz_ne0 hke, Bool.false_eq_true, ↓reduceIte]
+    rw [dite_eq_left ⟨USize.lt_iff_toNat_lt.mpr (by omega), hiu⟩]
+  refine js_ws hp J7 J7.pe hel2 (fun j2 u8 hj2 hej2 hjl2 J8 => js_byte hp J8 J8.pe (fun u9 J9 lc9 => ?_))
+  refine js_ite hp J9 lc9 125 (by decide) (by decide) (fun hjl2' hj21 h125 => ?_) (fun n125 => ?_)
+  · refine retP_pos (posE_succ J9.le hj21) ⟨_, rfl, ?_, by omega, by omega⟩
+    rw [hm, skipAfterMember, hj2]; simp only [h125]; rfl
+  · refine js_ite hp J9 lc9 44 (by decide) (by decide) (fun hjl2' hj21 h44 => ?_) (fun _ => retP_hang _ _)
+    have he2u : e2 < b.usize := (hp.lt_iff e2).mpr (by omega)
+    refine js_ws hp J9 (posE_succ J9.le hj21) (by omega) (fun k2 u10 hk2 hjk2 hkl2 J10 => ?_)
+    refine js_call (P := JmP b k2) J10 J10.hc.1.2 J10.pe (ihm k2 (by omega) hkl2) ?_
+    rintro r u11 ⟨hr, hkr, hrl⟩ J11
+    refine retP_pos J11.pe ⟨_, rfl, ?_, by omega, hrl⟩
+    rw [hm, skipAfterMember, hj2]; simp only [h44, hk2]
+    rw [show ((UInt8.ofNat 44) == 44) = true from rfl]
+    simp only [↓reduceIte]
+    rw [dite_eq_left ⟨USize.lt_iff_toNat_lt.mpr (by omega), he2u⟩]; exact hr
+
+theorem j_all (A : BitVec 64) (b : ByteArray) (hp : Plat b) :
+    ∀ m (i : USize), i.toNat ≤ b.size → b.size - i.toNat ≤ m →
+      JFn (σ := σ) A b i jvFun (JvP b i) ∧ JFn (σ := σ) A b i jmFun (JmP b i) := by
+  intro m
+  induction m with
+  | zero =>
+    intro i hi hm
+    have hv := jv_step (σ := σ) A b hp i hi (fun j h1 h2 => absurd h1 (by omega))
+    refine ⟨hv, jm_step A b hp i hi (fun j h1 h2 => ?_) (fun j h1 h2 => absurd h1 (by omega))⟩
+    have : j = i := USize.toNat_inj.mp (by omega)
+    rw [this]; exact hv
+  | succ m ih =>
+    intro i hi hm
+    have hv := jv_step (σ := σ) A b hp i hi (fun j h1 h2 => (ih j h2 (by omega)).2)
+    refine ⟨hv, jm_step A b hp i hi (fun j h1 h2 => ?_) (fun j h1 h2 => (ih j h2 (by omega)).2)⟩
+    by_cases hij : i.toNat < j.toNat
+    · exact (ih j h2 (by omega)).1
+    · have : j = i := USize.toNat_inj.mp (by omega)
+      rw [this]; exact hv
+
+/-! ## The header record's value (`metaHdr`) -/
+
+/-- `metaHdr(b, n, v)`: the end of the header's `{`-object at `v`; anything else is rejected. -/
+def hdrFun : ProgHOL 64 :=
+  .dec sC .one (.const 0) (.dec sE2 .one (.const 0)
+    (.seq (bAt sC (vv sI))
+      (.ite (cIs 123)
+        (.seq (callTo sE2 fBraced [vv sB, vv sN, vv sI]) (.return (vv sE2)))
+        hang)))
 
 theorem metaHdr_ok {b : ByteArray} {v e : USize} {r : LinePayload} (h : metaHdr b v = .ok r e) :
     r = .header := by
@@ -369,56 +339,21 @@ theorem metaHdr_ok {b : ByteArray} {v e : USize} {r : LinePayload} (h : metaHdr 
 
 /-- **The header's value scanner is sound for con-leche's** (the `kMeta` branch). -/
 theorem hdrEnd_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
-    (hb : BytesAt t A b.data.toList) (hc : SkipPlainCode t) (hbr : BracedCode t) (v : USize)
+    (hb : BytesAt t A b.data.toList) (hc : JCode t) (v : USize)
     (hv : v.toNat ≤ b.size)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 v.toNat)))) :
     RetP t hdrFun (fun w => ∃ (j : USize), w = BitVec.ofNat 64 j.toNat ∧ j.toNat ≤ b.size + 64 ∧
       ∃ r, metaHdr b v = .ok r j) := by
-  have hL : b.size < 2 ^ 64 := hp.size
-  have hroom := hp.room
   unfold hdrFun
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  refine retP_dec (w := 0) (by simp [evalHOLExact]) ?_
-  let t2 := setVarHOLFinite sE2 (.val (.word 0)) (setVarHOLFinite sC (.val (.word 0)) t)
-  have e1 := bAt_spec t2 A b.data.toList sC (vv sI) v.toNat (bytesAt_congr hb rfl rfl rfl) (by omega) 0
-    (by lk [t2]) (by lk [t2]; exact lb) (by lk [t2]; simpa using ln) (eval_vv t2 sI _ (by lk [t2]; exact li))
-  refine retP_seq e1 ?_ rfl rfl rfl rfl rfl
-  let t3 := setVarHOLFinite sC (.val (.word (BitVec.ofNat 64 (byteL b.data.toList v.toNat).toNat))) t2
-  have hcmp := eval_eq_c t3 sC (byteL b.data.toList v.toNat).toNat 123
-    (by have := UInt8.toNat_lt (byteL b.data.toList v.toNat); omega) (by decide) (by lk [t3])
-  refine retP_ite hcmp (fun hw => ?_) (fun _ => retP_hang _ _)
-  have hq : (byteL b.data.toList v.toNat).toNat = 123 := by
-    cases hh : decide ((byteL b.data.toList v.toNat).toNat = 123) <;> simp_all [bw]
-  have hvl : v.toNat < b.size := by
-    by_cases h : v.toNat < b.size
-    · exact h
-    · simp [byteL, List.getElem?_eq_none (by simp; omega : b.data.toList.length ≤ v.toNat)] at hq
-  have hvu : v < b.usize := (hp.lt_iff v).mpr hvl
-  have hv1 : (v + 1).toNat = v.toNat + 1 := ConLeche.Frontend.usizeStep b v hvu
-  have hcall := call3_retP t3 sE2 fBraced sB sN sI brFun (vv sB) (vv sN) (.op .add [vv sI, .const 1])
-    A (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 (v + 1).toNat) 0
-    (fun w => ∃ e : USize, w = BitVec.ofNat 64 e.toNat ∧ e.toNat ≤ b.size ∧
-      ConLeche.Frontend.skipBraced b (v + 1) 0 = e)
-    (by decide) (by decide) (by decide) hbr (eval_vv t3 sB _ (by lk [t3, t2]; exact lb))
-    (eval_vv t3 sN _ (by lk [t3, t2]; exact ln))
-    (by rw [eval_add_c t3 sI _ _ (by lk [t3, t2]; exact li), hv1]; congr 3; apply BitVec.eq_of_toNat_eq
-        simp [BitVec.toNat_add]; try omega) (by lk [t3, t2])
-    (fun callee h1 h2 h3 => brFun_sound (callEntryStateHOLFinite t3 callee) A b hp (bytesAt_congr hb rfl rfl rfl) hc (v + 1) (by omega) h1 h2 h3)
-  rcases hcall with hs | ⟨w, u, ⟨e, rfl, he, hbe⟩, hu, m1, d1, g1, c1, b1, le1, -⟩
-  · left; exact seq_stop t3 _ _ hs
-  refine retP_seq hu ?_ m1 d1 g1 c1 b1
-  have hcmp2 := eval_eq_c u sE2 e.toNat 0 (by omega) (by decide) le1
-  refine retP_ite hcmp2 (fun _ => retP_hang _ _) (fun hw2 => ?_)
-  have he0 : e.toNat ≠ 0 := by
-    intro h; simp [bw, h] at hw2
-  obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u sE2 _ le1
-  refine Or.inr ⟨_, r1, ⟨e, rfl, by omega, .header, ?_⟩, r2, r3, r4, r5, r6⟩
-  have hbyte : ConLeche.Frontend.byteAt b v = 123 := by
-    rw [byteAt_eq hp v]; apply UInt8.toNat_inj.mp; simpa [byteL] using hq
-  have hne : (e == 0) = false := beq_eq_false_iff_ne.mpr (fun h => he0 (by rw [h]; rfl))
-  simp [metaHdr, hbyte, hbe, hne]
+  refine js_start hb hc lb ln li (fun u1 J1 => js_byte hp J1 J1.pi (fun u2 J2 lc => ?_))
+  refine js_ite hp J2 lc 123 (by decide) (by decide) (fun hil hi1 h123 => ?_) (fun _ => retP_hang _ _)
+  refine js_call (P := JvP b v) J2 J2.hc.1.1 J2.pi (j_all A b hp _ v hv (Nat.le_refl _)).1 ?_
+  rintro e u3 ⟨he, hie, hel⟩ J3
+  refine retP_pos J3.pe ⟨_, rfl, by omega, .header, ?_⟩
+  rw [metaHdr, h123, he, show ((UInt8.ofNat 123) != 123) = false from rfl]
+  simp only [usz_ne0 hie, Bool.false_eq_true, ↓reduceIte]
 
 end
 

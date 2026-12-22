@@ -64,13 +64,13 @@ theorem nestFields_ext {rec₁ rec₂ : WalkFn} (hrec : RecT A₁ rec₁ rec₂)
       · exact hnds x hx
     · kill h
 
-theorem nestCtors_ext (hx : EnvExt A₁ A₂) (F : Nat) (ctx : NestCtx)
+theorem nestCtors_ext (hx : EnvExt A₁ A₂) (ctx : NestCtx)
     {rec₁ rec₂ : Expr → WalkFn} (hrec : ∀ c, RecT A₁ (rec₁ c) (rec₂ c)) (prog : List NestHole) (hi : Nat)
     (us : List Level) {ds holes : List Expr} (hds : ResL A₁ ds) (hh : ResL A₁ holes) (names : List Name) :
     ∀ (cs : List (ConstantVal × Nat)) (st : NestState) (r : List (List NestFieldKind × Expr) × NestState),
       (∀ c ∈ cs, Res A₁ c.1.type) →
-      nestCtors (m := CheckM) ctx (fueledOps .verified F) A₁ rec₁ prog hi us ds names holes cs st = .ok r →
-      nestCtors (m := CheckM) (atF ctx A₂.find?) (fueledOps .verified F) A₂ rec₂ prog hi us ds names holes cs st
+      nestCtors (m := CheckM) ctx (pureOps .verified) A₁ rec₁ prog hi us ds names holes cs st = .ok r →
+      nestCtors (m := CheckM) (atF ctx A₂.find?) (pureOps .verified) A₂ rec₂ prog hi us ds names holes cs st
         = .ok r ∧ ∀ o ∈ r.1, Res A₁ o.2
   | [], st, r, _, h => by
     simp only [nestCtors, pure, Except.pure, Except.ok.injEq] at h ⊢
@@ -87,11 +87,11 @@ theorem nestCtors_ext (hx : EnvExt A₁ A₂) (F : Nat) (ctx : NestCtx)
         have hrc : Res A₁ crest := res_nestCrest hds hh (res_inst _ _ hcv) hcr
         simp only [hcr, unwrapOr, pure_bind] at h ⊢
         obtain ⟨ty, hty, h⟩ := exceptBind_ok h
-        have hrty := (ops_infer hx F hi hrc).2 ty hty
-        rw [(ops_infer hx F hi hrc).1, hty]
+        have hrty := (ops_infer hx hi hrc).2 ty hty
+        rw [(ops_infer hx hi hrc).1, hty]
         simp only [bind, Except.bind] at h ⊢
         obtain ⟨u, hu, h⟩ := exceptBind_ok h
-        rw [ops_ensureSort hx F hi hrty, hu]
+        rw [ops_ensureSort hx hi hrty, hu]
         simp only [bind, Except.bind] at h ⊢
         obtain ⟨⟨ks, nds, cur, st1⟩, hf, h⟩ := exceptBind_ok h
         obtain ⟨hf', hnds, hcur⟩ := nestFields_ext (hrec crest) prog hi _ nF 0 crest st _ hrc hf
@@ -107,7 +107,7 @@ theorem nestCtors_ext (hx : EnvExt A₁ A₂) (F : Nat) (ctx : NestCtx)
             simp only [hR, ↓reduceIte, nestCtorNf_atF]
             try dsimp only at h ⊢
             obtain ⟨⟨os, st2⟩, hr, h⟩ := exceptBind_ok h
-            obtain ⟨hr', hos⟩ := nestCtors_ext hx F ctx hrec prog hi us hds hh names cs _ _
+            obtain ⟨hr', hos⟩ := nestCtors_ext hx ctx hrec prog hi us hds hh names cs _ _
               (fun c hc => hcs c (List.mem_cons_of_mem _ hc)) hr
             rw [hr']
             simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h ⊢
@@ -161,36 +161,53 @@ theorem nestGroupCtors_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {
         · exact hres x hxm
       · kill h
 
-theorem nestGrowGroup_ext (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx} (hf : ctx.find? = A₁.find?)
+theorem nestGrowGroup_ext (hx : EnvExt A₁ A₂) {ctx : NestCtx} (hf : ctx.find? = A₁.find?)
     (hi : Nat) (us : List Level) {ds : List Expr} (hds : ResL A₁ ds) :
     ∀ (cs : List Name) (grp r : List (Name × Expr)), (∀ p ∈ grp, Res A₁ p.2) →
-      nestGrowGroup (m := CheckM) ctx (fueledOps .verified F) A₁ hi us ds cs grp = .ok r →
-      nestGrowGroup (m := CheckM) (atF ctx A₂.find?) (fueledOps .verified F) A₂ hi us ds cs grp = .ok r ∧
+      nestGrowGroup (m := CheckM) ctx (pureOps .verified) A₁ hi us ds cs grp = .ok r →
+      nestGrowGroup (m := CheckM) (atF ctx A₂.find?) (pureOps .verified) A₂ hi us ds cs grp = .ok r ∧
         ∀ p ∈ r, Res A₁ p.2
   | [], grp, r, hg, h => by
     simp only [nestGrowGroup, pure, Except.pure, Except.ok.injEq] at h ⊢; subst h; exact ⟨rfl, hg⟩
   | c :: cs, grp, r, hg, h => by
     unfold nestGrowGroup at h ⊢
     obtain ⟨⟨k, cty⟩, h1, h⟩ := exceptBind_ok h
-    have hcty := nestInstType_res hx F hf hi ⟨c, us, ds⟩ hds h1
-    rw [nestInstType_eq hx F hf hi ⟨c, us, ds⟩ h1]
+    have hcty := nestInstType_res hx hf hi ⟨c, us, ds⟩ hds h1
+    rw [nestInstType_eq hx hf hi ⟨c, us, ds⟩ h1]
     simp only [bind, Except.bind] at h ⊢
-    exact nestGrowGroup_ext hx F hf hi us hds cs _ r (fun p hp => by
+    exact nestGrowGroup_ext hx hf hi us hds cs _ r (fun p hp => by
       rcases List.mem_append.mp hp with hp | hp
       · exact hg p hp
       · simp only [List.mem_singleton] at hp; subst hp; exact hcty) h
 
-theorem nestFrame_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx}
+/-- The container frame's field bound runs alike on resolving constructor telescopes. -/
+theorem nestFrameSorts_eq (hx : EnvExt A₁ A₂) (sort : Level) (hi : Nat) :
+    ∀ (cs : List (ConstantVal × Nat)) (os : List (List NestFieldKind × Expr)), (∀ o ∈ os, Res A₁ o.2) →
+      nestFrameSorts (m := CheckM) (pureOps .verified) A₂ sort hi cs os =
+        nestFrameSorts (m := CheckM) (pureOps .verified) A₁ sort hi cs os
+  | [], _, _ => by unfold nestFrameSorts; rfl
+  | _ :: _, [], _ => by unfold nestFrameSorts; rfl
+  | c :: cs, o :: os, h => by
+    unfold nestFrameSorts
+    cases hq : openPisAtFvars c.2 o.2 hi with
+    | none => exact unwrapOr_none_bind _ _ _
+    | some xq =>
+      simp only [unwrapOr, pure_bind]
+      rw [checkStructFieldSortsI_eq hx false false sort hi xq.1 []
+          (res_openPisAtFvars _ hi (h o (List.mem_cons_self ..)) hq),
+        nestFrameSorts_eq hx sort hi cs os (fun o' ho => h o' (List.mem_cons_of_mem _ ho))]
+
+theorem nestFrame_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : NestCtx}
     (hf : ctx.find? = A₁.find?) {rec₁ rec₂ : WalkFn} (hrec : RecT A₁ rec₁ rec₂) (prog : List NestHole)
     (hi : Nat) (us : List Level) {ds : List Expr} (hds : ResL A₁ ds) (nPc : Nat) (grp : List (Name × Expr))
     (hg : ∀ p ∈ grp, Res A₁ p.2) (st r : NestState)
-    (h : nestFrame (m := CheckM) ctx (fueledOps .verified F) A₁ rec₁ prog hi us ds nPc grp st = .ok r) :
-    nestFrame (m := CheckM) (atF ctx A₂.find?) (fueledOps .verified F) A₂ rec₂ prog hi us ds nPc grp st = .ok r := by
+    (h : nestFrame (m := CheckM) ctx (pureOps .verified) A₁ rec₁ prog hi us ds nPc grp st = .ok r) :
+    nestFrame (m := CheckM) (atF ctx A₂.find?) (pureOps .verified) A₂ rec₂ prog hi us ds nPc grp st = .ok r := by
   unfold nestFrame at h ⊢
   rw [hf] at h
   obtain ⟨u, h1, h⟩ := exceptBind_ok h
   cases u
-  rw [show (atF ctx A₂.find?).find? = A₂.find? from rfl, familyKeyChecks_ext hx F hi us hds _ h1]
+  rw [show (atF ctx A₂.find?).find? = A₂.find? from rfl, familyKeyChecks_ext hx hi us hds _ h1]
   simp only [bind, Except.bind] at h ⊢
   obtain ⟨ctors, h2, h⟩ := exceptBind_ok h
   obtain ⟨h2', hct⟩ := nestGroupCtors_ext hc hx hf nPc _ ctors h2
@@ -202,8 +219,10 @@ theorem nestFrame_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : N
     obtain ⟨i, hi', rfl⟩ := List.getElem_of_mem hxm
     simp only [List.getElem_mapIdx]
     exact res_fvar.mpr (hg _ (List.getElem_mem _))
-  obtain ⟨h3', -⟩ := nestCtors_ext hx F ctx (fun _ => hrec) _ _ us hds hholes _ ctors st _ hct h3
+  obtain ⟨h3', hos⟩ := nestCtors_ext hx ctx (fun _ => hrec) _ _ us hds hholes _ ctors st _ hct h3
   rw [h3']
+  simp only [bind, Except.bind] at h ⊢
+  rw [nestFrameSorts_eq hx ctx.sort (hi + grp.length) ctors os hos]
   exact h
 
 theorem nestFrameMates_eq (hx : EnvExt A₁ A₂) {ctx : NestCtx} (hf : ctx.find? = A₁.find?) {n : Name}
@@ -213,35 +232,35 @@ theorem nestFrameMates_eq (hx : EnvExt A₁ A₂) {ctx : NestCtx} (hf : ctx.find
   dsimp only
   rw [hx.find_of_isSome hn]
 
-theorem nestContNew_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx}
+theorem nestContNew_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : NestCtx}
     (hf : ctx.find? = A₁.find?) {rec₁ rec₂ : WalkFn} (hrec : RecT A₁ rec₁ rec₂) (prog : List NestHole)
     (kb : Nat) (n : Name) (hn : (A₁.find? n).isSome = true) (us : List Level) {ds : List Expr}
     (hds : ResL A₁ ds) (nPc : Nat) {cty : Expr} (hcty : Res A₁ cty) (st : NestState)
     (r : NestFieldKind × NestState)
-    (h : nestContNew (m := CheckM) ctx (fueledOps .verified F) A₁ rec₁ prog kb n us ds nPc cty st = .ok r) :
-    nestContNew (m := CheckM) (atF ctx A₂.find?) (fueledOps .verified F) A₂ rec₂ prog kb n us ds nPc cty st
+    (h : nestContNew (m := CheckM) ctx (pureOps .verified) A₁ rec₁ prog kb n us ds nPc cty st = .ok r) :
+    nestContNew (m := CheckM) (atF ctx A₂.find?) (pureOps .verified) A₂ rec₂ prog kb n us ds nPc cty st
       = .ok r := by
   unfold nestContNew at h ⊢
   dsimp only at h ⊢
   rw [nestFrameMates_eq hx hf hn]
   obtain ⟨grp, h1, h⟩ := exceptBind_ok h
-  obtain ⟨h1', hg⟩ := nestGrowGroup_ext hx F hf _ us hds _ _ grp (fun p hp => by
+  obtain ⟨h1', hg⟩ := nestGrowGroup_ext hx hf _ us hds _ _ grp (fun p hp => by
     simp only [List.mem_singleton] at hp; subst hp; exact hcty) h1
   have e1 : nestWalkStack (atF ctx A₂.find?) prog ds = nestWalkStack ctx prog ds := rfl
   have e2 : (atF ctx A₂.find?).hiAt = ctx.hiAt := rfl
   rw [e1, e2, h1']
   simp only [bind, Except.bind] at h ⊢
   obtain ⟨st1, h2, h⟩ := exceptBind_ok h
-  rw [nestFrame_ext hc hx F hf hrec _ _ us hds nPc grp hg _ st1 h2]
+  rw [nestFrame_ext hc hx hf hrec _ _ us hds nPc grp hg _ st1 h2]
   exact h
 
-theorem nestContKey_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx}
+theorem nestContKey_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : NestCtx}
     (hf : ctx.find? = A₁.find?) {rec₁ rec₂ : WalkFn} (hrec : RecT A₁ rec₁ rec₂) (prog : List NestHole)
     (kb : Nat) (n : Name) (hn : (A₁.find? n).isSome = true) (us : List Level) {ds : List Expr}
     (hds : ResL A₁ ds) (nPc : Nat) {cty : Expr} (hcty : Res A₁ cty) (st : NestState)
     (r : NestFieldKind × NestState)
-    (h : nestContKey (m := CheckM) ctx (fueledOps .verified F) A₁ rec₁ prog kb n us ds nPc cty st = .ok r) :
-    nestContKey (m := CheckM) (atF ctx A₂.find?) (fueledOps .verified F) A₂ rec₂ prog kb n us ds nPc cty st
+    (h : nestContKey (m := CheckM) ctx (pureOps .verified) A₁ rec₁ prog kb n us ds nPc cty st = .ok r) :
+    nestContKey (m := CheckM) (atF ctx A₂.find?) (pureOps .verified) A₂ rec₂ prog kb n us ds nPc cty st
       = .ok r := by
   unfold nestContKey at h ⊢
   have e2 : (atF ctx A₂.find?).hiAt = ctx.hiAt := rfl
@@ -249,18 +268,18 @@ theorem nestContKey_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F :
   split at h
   · kill h
   · rename_i h1
-    rw [if_neg h1]
+    rw [ite_eq_right h1]
     split at h
-    · rename_i h2; rw [if_pos h2]; exact h
-    · rename_i h2; rw [if_neg h2]
-      exact nestContNew_ext hc hx F hf hrec prog kb n hn us hds nPc hcty st r h
+    · rename_i h2; rw [ite_eq_left h2]; exact h
+    · rename_i h2; rw [ite_eq_right h2]
+      exact nestContNew_ext hc hx hf hrec prog kb n hn us hds nPc hcty st r h
 
-theorem nestCont_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx}
+theorem nestCont_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : NestCtx}
     (hf : ctx.find? = A₁.find?) {rec₁ rec₂ : WalkFn} (hrec : RecT A₁ rec₁ rec₂) (prog : List NestHole)
     (kb : Nat) (n : Name) (us : List Level) {args : List Expr} (hargs : ResL A₁ args) (st : NestState)
     (r : NestFieldKind × NestState)
-    (h : nestCont (m := CheckM) ctx (fueledOps .verified F) A₁ rec₁ prog kb n us args st = .ok r) :
-    nestCont (m := CheckM) (atF ctx A₂.find?) (fueledOps .verified F) A₂ rec₂ prog kb n us args st = .ok r := by
+    (h : nestCont (m := CheckM) ctx (pureOps .verified) A₁ rec₁ prog kb n us args st = .ok r) :
+    nestCont (m := CheckM) (atF ctx A₂.find?) (pureOps .verified) A₂ rec₂ prog kb n us args st = .ok r := by
   unfold nestCont at h ⊢
   cases hq : nestContainer ctx n with
   | none => simp [hq] at h; kill h
@@ -276,11 +295,11 @@ theorem nestCont_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Na
     split at h
     · kill h
     · rename_i h1
-      rw [if_neg h1]
+      rw [ite_eq_right h1]
       split at h
       · kill h
       · rename_i h2
-        rw [if_neg h2]
+        rw [ite_eq_right h2]
         try dsimp only at h ⊢
         split at h
         · rename_i h3
@@ -288,34 +307,34 @@ theorem nestCont_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Na
           try dsimp only at h ⊢
           obtain ⟨ni, h4, h⟩ := exceptBind_ok h
           have hds : ResL A₁ (args.take q.1) := res_take hargs _
-          have hni := nestInstType_res hx F hf _ ⟨n, us, args.take q.1⟩ hds h4
-          rw [nestInstType_eq hx F hf _ ⟨n, us, args.take q.1⟩ h4]
+          have hni := nestInstType_res hx hf _ ⟨n, us, args.take q.1⟩ hds h4
+          rw [nestInstType_eq hx hf _ ⟨n, us, args.take q.1⟩ h4]
           simp only [bind, Except.bind] at h ⊢
           split at h
           · rename_i h5
             simp only [h5, ↓reduceIte] at h ⊢
             try dsimp only at h ⊢
-            exact nestContKey_ext hc hx F hf hrec prog kb n hn us hds q.1 hni st r h
+            exact nestContKey_ext hc hx hf hrec prog kb n hn us hds q.1 hni st r h
           · kill h
         · kill h
 
 /-- **The walk at an extension.** -/
-theorem nestPos_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx}
+theorem nestPos_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : NestCtx}
     (hf : ctx.find? = A₁.find?) :
-    ∀ fuel, RecT A₁ (nestPos (m := CheckM) (fueledOps .verified F) A₁ ctx fuel)
-      (nestPos (m := CheckM) (fueledOps .verified F) A₂ (atF ctx A₂.find?) fuel)
+    ∀ fuel, RecT A₁ (nestPos (m := CheckM) (pureOps .verified) A₁ ctx fuel)
+      (nestPos (m := CheckM) (pureOps .verified) A₂ (atF ctx A₂.find?) fuel)
   | 0 => by
     intro prog dep kb e st r _ h
     simp [nestPos, throw, throwThe, MonadExceptOf.throw] at h
   | fuel + 1 => by
     intro prog dep kb e st r he h
-    have ih := nestPos_ext hc hx F hf fuel
+    have ih := nestPos_ext hc hx hf fuel
     unfold nestPos at h ⊢
     have e2 : (atF ctx A₂.find?).hiAt = ctx.hiAt := rfl
     have e3 : (atF ctx A₂.find?).names = ctx.names := rfl
     have e4 : (atF ctx A₂.find?).nP = ctx.nP := rfl
     rw [e2, e3, e4]
-    obtain ⟨hw, hwr⟩ := whnf_rel hx F dep he
+    obtain ⟨hw, hwr⟩ := whnf_rel hx dep he
     obtain ⟨w, h1, h⟩ := exceptBind_ok h
     have hrw := hwr w h1
     rw [hw, h1]
@@ -366,7 +385,7 @@ theorem nestPos_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat
             simp only [hmem, Bool.false_eq_true, ↓reduceIte]
             obtain ⟨⟨k, st1⟩, h2, h⟩ := exceptBind_ok h
             have hargs : ResL A₁ w.getAppArgs := res_getAppArgs hrw
-            rw [nestCont_ext hc hx F hf (fun prog dep kb e st r he h => ih prog dep kb e st r he h) prog kb n us
+            rw [nestCont_ext hc hx hf (fun prog dep kb e st r he h => ih prog dep kb e st r he h) prog kb n us
               hargs st _ h2]
             simp only [bind, Except.bind, pure, Except.pure, Except.ok.injEq] at h ⊢
             subst h

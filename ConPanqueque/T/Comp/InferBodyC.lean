@@ -22,6 +22,7 @@ structure IbAll (C : Ctx) : Prop where
   sort : C.code.lookup fInternSort = some ([(lEu, .one)], sortBody, .one)
   ic : C.code.lookup fInternConst = some ([(lEn, .one), (lEus, .one)], constBody, .one)
   ik : IkCodes C
+  sp : Str.PartCodes C
   tq : TqCodes C
   qn : QnCodes C
   qa : QaCodes C
@@ -44,14 +45,14 @@ theorem ieKnot_of {mode : ConLeche.CheckMode} {n : Nat} {C : Ctx} (hok : CtxOK C
 
 theorem ib_body (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx}
     (hok : CtxOK C) (hc : IbAll C) (hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C)
-    (s : AState) (d : Nat) (e : EIdx) (hd : d < 2 ^ 63) :
+    (Blb : ProgHOL 64) (hLB : Str.LitByteAt σ C Blb) (s : AState) (d : Nat) (e : EIdx) (hd : d < 2 ^ 63) :
     SpecR (σ := σ) (Pre C s (kParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e])) ibBody s
       (ConRon.Arena.inferBody (knot mode C n) C.fe d e) (PostK C) :=
   have hK := ieKnot_of hok hc.qa.sp hE
   ib_spec mode n C _ _ _ _ _ _ _ _ hc.ib s d e (by omega)
     (fun u => is_spec ra C hok hc.lsucc hc.sort s u)
     (fun c us _ => ik_pre ra hok hc.ik s c us)
-    (fun l hv => il_spec ra C hok hc.ic s e l hv)
+    (fun l hv => il_spec ra C hok hc.ic hc.sp Blb hLB s e l hv)
     (fun ty b => qf_spec ra mode n C hok hc.tq hK hn hE.hI hE.hW s d hd ty b)
     (fun ty b => qm_spec ra mode n C hok hc.qn hK hn hE.hI hE.hW s d hd ty b)
     (qa_spec ra mode n C hok hc.qa hE.hI hE.hW hE.hD hE.hDE s d hd e)

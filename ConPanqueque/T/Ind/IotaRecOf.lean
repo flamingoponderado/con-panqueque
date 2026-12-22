@@ -3,7 +3,7 @@ import ConPanqueque.T.Ind.IotaRec
 /-!
 # `iotaRecOf`: a recursor's `IotaRec`
 
-The frame (`stripPis` the rule prefix, then the indices and the major, `motiveLevel?` of the body), the body's
+The frame (`stripPis` the rule prefix, then the indices and the major), the body's
 head variable, then `iotaRecMajor`.
 -/
 
@@ -47,14 +47,13 @@ def roS := ofString "ro_s"
 def roB := ofString "ro_b"
 def roC := ofString "ro_c"
 def roE := ofString "ro_e"
-def roU := ofString "ro_u"
 def roH := ofString "ro_h"
 def roK := ofString "ro_k"
 def roX := ofString "ro_x"
 def fIotaRecOf := ofString "iotaRecOf"
 
 def roParams : List MlS := [roT, roM, roR]
-def roLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, roN, roA, roL, roS, roB, roC, roE, roU, roH, roK, roX]
+def roLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, roN, roA, roL, roS, roB, roC, roE, roH, roK, roX]
 
 def roRest : ProgHOL 64 :=
   .ite (.shift .lsr (vv roK) (.const 63)) hang
@@ -71,15 +70,13 @@ def roBody : ProgHOL 64 := prologue roLocals
   (.ite (.cmp .equal (vv roB) (.const 0)) (.return (.const 0))
   (.seq (.assign .local roC (.load .one (vv roB)))
   (.seq (.assign .local roE (.load .one (.op .add [vv roB, .shift .lsl (vv roC) (.const 3)])))
-  (.seq (.call (some (some (.local, roU), none)) fMotiveLevel [vv roA, vv roR, vv roN, vv roE])
-  (.ite (.cmp .equal (vv roU) (.const 0)) (.return (.const 0))
   (.seq (.call (some (some (.local, roH), none)) fGetAppFn [.const (BitVec.ofNat 64 coreWalkFuel), vv roE])
   (.ite (tagIsE roH 0)
     (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv roH)) (.seq eViewP
       (.ite (.cmp .equal (vv lRn) (.const 0)) (.seq (.assign .local roK (.const 0)) roRest)
         (.ite (.cmp .equal (vv lRn) (.const 1)) (.seq (.assign .local roK (.load .one (.op .add [vv lRp, .const 0])))
           roRest) hang)))))
-    (.return (.const 0)))))))))))))))
+    (.return (.const 0)))))))))))))
 
 section
 variable {σ : Type}
@@ -92,28 +89,23 @@ theorem ro_none (C : Ctx) (vals : List (BitVec 64)) :
 structure ROCodes (C : Ctx) extends IRCodes C : Prop where
   ro : C.code.lookup fIotaRecOf = some (roParams.map (fun p => (p, ShapeHOL.one)), roBody, .one)
   sp : C.code.lookup fStripPis = some ([(pFu, .one), (pH, .one)], stripBody C fStripPis 6, .one)
-  ml : C.code.lookup fMotiveLevel = some (mlParams.map (fun p => (p, ShapeHOL.one)), mlBody, .one)
-  pir : C.code.lookup ExM.fPir = some ([(pFu, .one), (pH, .one)], ExM.pirBody, .one)
-  fs : C.code.lookup fFs = some ([(fsT, .one)], fsBody, .one)
 
-theorem iotaRecOf_eq (cv : IConstantVal) (mI rP : Nat) : iotaRecOf cv mI rP = (do
+theorem iotaRecOf_eq (cv : IConstantVal) (mI rP : Nat) (hm : mI < 2 ^ 58) : iotaRecOf cv mI rP = (do
     match ← stripPis rP cv.type with
     | none => pure none
     | some (pre, rest) =>
       match ← stripPis (mI - rP + 1) rest with
       | none => pure none
-      | some (doms, body) =>
-        match ← motiveLevel? pre (mI - rP) body with
-        | none => pure none
-        | some _ => do
-          let hd ← getAppFn coreWalkFuel body
-          if hd.tag == ETag.bvar then
-            match ← viewBVar hd with
-            | none => failDanglingE
-            | some k => iotaRecMajor pre doms (mI - rP) rP k
-          else pure none) := by
+      | some (doms, body) => do
+        let hd ← getAppFn coreWalkFuel body
+        if hd.tag == ETag.bvar then
+          match ← viewBVar hd with
+          | none => failDanglingE
+          | some k => iotaRecMajor pre doms (mI - rP) rP k
+        else pure none) := by
   unfold iotaRecOf iotaFrame
-  simp only [bind_assoc]
+  rw [addWord_ok (by omega)]
+  simp only [bind_assoc, pure_bind]
   congr 1; funext o
   rcases o with _ | ⟨pre, rest⟩
   · simp
@@ -121,11 +113,7 @@ theorem iotaRecOf_eq (cv : IConstantVal) (mI rP : Nat) : iotaRecOf cv mI rP = (d
     congr 1; funext o2
     rcases o2 with _ | ⟨doms, body⟩
     · simp
-    · simp only [bind_assoc]
-      congr 1; funext o3
-      rcases o3 with _ | u
-      · simp
-      · simp only [pure_bind]; rfl
+    · simp only [pure_bind]; rfl
 
 end
 
@@ -175,7 +163,7 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     SpecR (σ := σ) (Pre (ctxH C H) s (roParams.zip [Enc.idxW cv.type, BitVec.ofNat 64 mI, BitVec.ofNat 64 rP])) roBody s
       (iotaRecOf cv mI rP) (PostIR (ctxH C H)) := by
   refine specR_prologue (postIR_locals _) (ro_none _ _) ?_
-  rw [iotaRecOf_eq]
+  rw [iotaRecOf_eq cv mI rP hm]
   let Γ0 : Env := ctxEnv (ctxH C H) ++ roParams.zip [Enc.idxW cv.type, BitVec.ofNat 64 mI, BitVec.ofNat 64 rP]
   have cnl : ∀ {Γ : Env} {x z : MlS} {v : BitVec 64}, x ∈ roLocals → z ∉ roLocals →
       Env.get ((x, v) :: Γ) z = Env.get Γ z := fun {Γ x z v} hx hz => by
@@ -268,55 +256,27 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     simp only [Γ3]; rw [cnl (by decide) hz, cnl (by decide) hz, cnl (by decide) hz]; exact hΓ2 z hz
   have hp03 : C.H <+: H3 := ((hp.trans hp1).trans hp12).trans hp23
   have hpre3 : EElems H3 oa pre := fun j hj => get_prefix (hpre j hj) hp23
-  -- the motive's level
-  refine specR_callNIH (C := ctxH C H3) roU fMotiveLevel mlParams [vv roA, vv roR, vv roN, vv roE] mlBody
-    [cellA C oa, BitVec.ofNat 64 pre.length, BitVec.ofNat 64 nIdx, Enc.idxW body] (by decide) rfl
-    (by simp +decide [ctxLocals, roLocals]) hc.ml
-    ⟨by simp +decide [Γ3, Γ2, sev, Env.get_cons], by rw [hpl]; exact pk Γ3 hΓ3 roR (by decide) _ vR,
-      by simp +decide [Γ3, Γ2, Γ1, sev, Env.get_cons] <;> rfl, by simp [Γ3, sev, Env.get_cons], trivial⟩
-    (PostOL (ctxH C H3) s2) (fun o w s' _ => s' = s2 ∧ w = optWG Enc.idxW o)
-    (fun o w s' st ⟨hs, hw, H', hp', hsr⟩ => ⟨H', hp', ⟨hs, hw⟩, hs ▸ hsr⟩)
-    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu mlParams _ rfl hlk)
-      (ml_spec C hok hc.pir hc.fs hc.ga pre oa nIdx body (by omega) (by omega) H3 hp03 hpre3 s2))
-    (fun ou wu s3 H4 hp4 ⟨hs3, hwu⟩ => ?_)
-  subst hs3; subst hwu
-  have hp34 : H3 <+: H4 := hp4
   rw [show mI - rP = nIdx from rfl]
-  rcases ou with _ | u
-  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun _ => ?_) (fun h => absurd h (by decide))
-    exact retNone H4 s3 _ (((hp1.trans hp12).trans hp23).trans hp34)
-  have hne4 : optWG Enc.idxW (some u) ≠ 0 := by
-    simp only [optWG]; intro e
-    have h32 := idxW_lt32 u
-    have := congrArg BitVec.toNat e; simp [BitVec.toNat_add] at this; omega
-  refine specR_ifI _ 0 (by simp [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne4)
-    (fun h => absurd rfl h) (fun _ => ?_)
-  simp only [pure_bind]
-  have hp04 : C.H <+: H4 := hp03.trans hp34
-  let Γ4 : Env := (roU, optWG Enc.idxW (some u)) :: Γ3
-  have hΓ4 : ∀ z, z ∉ roLocals → Γ4.get z = Γ0.get z := fun z hz => by
-    simp only [Γ4]; rw [cnl (by decide) hz]; exact hΓ3 z hz
   -- the body's head
   refine specR_callNIM roH fGetAppFn [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv roE]
     getAppFnBody [BitVec.ofNat 64 coreWalkFuel, Enc.idxW body] (by decide) rfl (by simp +decide [ctxLocals, roLocals]) hc.ga
-    ⟨rfl, by simp +decide [Γ4, Γ3, sev, Env.get_cons], trivial⟩
-    (fun a w s' st => getAppFn coreWalkFuel body s3 = .ok (a, s') ∧ Post (ctxH C H4) s3 a w s' st)
+    ⟨rfl, by simp +decide [Γ3, sev, Env.get_cons], trivial⟩
+    (fun a w s' st => getAppFn coreWalkFuel body s2 = .ok (a, s') ∧ Post (ctxH C H3) s2 a w s' st)
     (fun a w s' st ⟨_, _, hs, hsr⟩ => hs ▸ hsr)
     (fun u' hu _ hlk => specR_run (fun t ht => by
       subst ht
-      exact getAppFn_spec (ctxH C H4) hc.ga coreWalkFuel body s3 CV.coreWalkFuel_lt t ⟨hu, hlk 0 (by decide), hlk 1 (by decide)⟩))
+      exact getAppFn_spec (ctxH C H3) hc.ga coreWalkFuel body s2 CV.coreWalkFuel_lt t ⟨hu, hlk 0 (by decide), hlk 1 (by decide)⟩))
     (fun hd w s' st ⟨hrun, hw, hs, _⟩ => ?_)
   subst hw
-  have hs' : s3 = s' := hs.symm
+  have hs' : s2 = s' := hs.symm
   subst hs'
-  have hpre4 : EElems H4 oa pre := fun j hj => get_prefix (hpre3 j hj) hp34
-  have hdoms4 : EElems H4 ob doms := fun j hj => get_prefix (hdoms j hj) hp34
-  have ha04 : H4[oa]? = some (BitVec.ofNat 64 (pre.length + 1)) := get_prefix ha0 (hp23.trans hp34)
+  have hpre4 : EElems H3 oa pre := hpre3
+  have hdoms4 : EElems H3 ob doms := hdoms
+  have ha04 : H3[oa]? = some (BitVec.ofNat 64 (pre.length + 1)) := get_prefix ha0 hp23
   have rest : ∀ (k : Nat) (Γ : Env) (M : Mem), k < 2 ^ 64 → (∀ z, z ∉ roLocals → Γ.get z = Γ0.get z) →
       Γ.get roA = some (cellA C oa) → Γ.get roB = some (cellA C ob) → Γ.get roN = some (BitVec.ofNat 64 nIdx) →
       Γ.get roK = some (BitVec.ofNat 64 k) →
-      SpecR (σ := σ) (Inv (ctxH C H4) s3 Γ M (ctxLocals ++ roLocals)) roRest s3 (iotaRecMajor pre doms nIdx rP k)
+      SpecR (σ := σ) (Inv (ctxH C H3) s2 Γ M (ctxLocals ++ roLocals)) roRest s2 (iotaRecMajor pre doms nIdx rP k)
         (PostIR (ctxH C H)) := by
     intro k Γ M hk hΓ gA gB gN gK
     unfold roRest
@@ -325,26 +285,26 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     have hk63 := (shr63_eq_zero k hk).mp hw
     rw [← hpl]
     refine specR_congr (m' := iotaRecMajor pre doms nIdx pre.length k >>= fun r => pure r) (by rw [bind_pure]) ?_
-    refine specR_callNIH (C := ctxH C H4) roX fIotaRecMajor irmParams [vv roA, vv roR, vv roB, vv roN, vv roK]
+    refine specR_callNIH (C := ctxH C H3) roX fIotaRecMajor irmParams [vv roA, vv roR, vv roB, vv roN, vv roK]
       (irmBody C) [cellA C oa, BitVec.ofNat 64 pre.length, cellA C ob, BitVec.ofNat 64 nIdx, BitVec.ofNat 64 k]
       (by decide) rfl (by simp +decide [ctxLocals, roLocals]) hc.irm
       ⟨by simp [sev, gA], by rw [hpl]; exact pk Γ hΓ roR (by decide) _ vR, by simp [sev, gB], by simp [sev, gN],
         by simp [sev, gK], trivial⟩
-      (PostIR (ctxH C H4)) (fun o w _ H' => (o = none → w = 0) ∧
+      (PostIR (ctxH C H3)) (fun o w _ H' => (o = none → w = 0) ∧
         ∀ rr, o = some rr → ∃ ob', w = cellA C ob' ∧ IotaRecRep C H' ob' rr)
       (fun o w s' st ⟨H', hp', hsr, h1, h2⟩ => ⟨H', hp', ⟨h1, h2⟩, hsr⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu irmParams _ rfl hlk)
-        (irm_spec ra C hok hc.toIRCodes pre doms oa ob nIdx k (by omega) (by omega) hk63 (by omega) H4 hp04 ha04 hpre4
-          hdoms4 s3))
+        (irm_spec ra C hok hc.toIRCodes pre doms oa ob nIdx k (by omega) (by omega) hk63 (by omega) H3 hp03 ha04 hpre4
+          hdoms4 s2))
       (fun o wx s5 H5 hp5 ⟨h1, h2⟩ => ?_)
     exact specR_returnI _ wx (by simp [sev, Env.get_cons]) (fun t ht => ⟨H5,
-      ((((hp1.trans hp12).trans hp23).trans hp34).trans hp5), sr_of_eq ht.sr rfl rfl rfl rfl, h1, h2⟩)
+      (((hp1.trans hp12).trans hp23).trans hp5), sr_of_eq ht.sr rfl rfl rfl rfl, h1, h2⟩)
   refine Knot.specR_tagIteV roH hd 0 (by decide) (by decide) (by simp) (fun htg => ?_) (fun htg => ?_)
   · rw [ite_eq_left (show (hd.tag == ETag.bvar) = true by simp [htg, ETag.bvar])]
     refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, Env.get_cons, ctxEnv] <;> rfl) ?_
     refine specR_assignI lDh (vv roH) (Enc.idxW hd) (by decide) (by simp +decide [sev, Env.get_cons]) ?_
     have h0 : hd.tag = 0 := htg
-    refine specR_viewXI ConRon.Arena.viewBVar projBVar hd (fun vw hvw => viewBVar_run hd h0 s3 vw hvw)
+    refine specR_viewXI ConRon.Arena.viewBVar projBVar hd (fun vw hvw => viewBVar_run hd h0 s2 vw hvw)
       (by simp) (by simp +decide [Env.get_cons] <;> rfl) (by simp +decide [Env.get, Env.get_cons, ctxEnv] <;> rfl)
       (by decide) (fun vw P htg' hsh => ?_)
     have hΓ5 : ∀ (Γ : Env) (x : MlS) (v : BitVec 64), x ∈ roLocals → (∀ z, z ∉ roLocals → Γ.get z = Γ0.get z) →
@@ -360,8 +320,8 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         refine specR_assignI roK (.const 0) 0 (by simp +decide [ctxLocals, roLocals]) rfl ?_
         refine rest 0 _ _ (by decide) ?_ ?_ ?_ ?_ ?_
         · intro z hz; repeat rw [cnl (by decide) hz]
-          try exact hΓ4 z hz
-        all_goals simp +decide [Γ4, Γ3, Γ2, Γ1, Env.get_cons]
+          try exact hΓ3 z hz
+        all_goals simp +decide [Γ3, Γ2, Γ1, Env.get_cons]
       · by_cases ib : i < 2 ^ 64
         · have hl : Enc.limbs i = [BitVec.ofNat 64 i] := by rw [limbs_small i ib]; simp [i0]
           refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, encEView, Enc.encBVar, hl,
@@ -373,8 +333,8 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
             (by have := wordsAt_mem0 P (BitVec.ofNat 64 i) [] (M := []); simpa [encEView, Enc.encBVar, hl] using this) ?_
           refine rest i _ _ ib ?_ ?_ ?_ ?_ ?_
           · intro z hz; repeat rw [cnl (by decide) hz]
-            try exact hΓ4 z hz
-          all_goals simp +decide [Γ4, Γ3, Γ2, Γ1, Env.get_cons]
+            try exact hΓ3 z hz
+          all_goals simp +decide [Γ3, Γ2, Γ1, Env.get_cons]
         · have hl := limbs_len_ge2 i (by omega)
           have hlt : (Enc.limbs i).length < 2 ^ 61 := hsh
           have hn0 : BitVec.ofNat 64 (Enc.limbs i).length ≠ 0#64 := by
@@ -387,7 +347,7 @@ theorem ro_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
               Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun hw => absurd rfl hw) (fun _ => specR_hangI)
     | _ => simp [ENodeView.tagN, h0] at htg'
   · rw [ite_eq_right (show ¬ (hd.tag == ETag.bvar) = true by simpa [ETag.bvar] using htg)]
-    exact retNone H4 s3 _ (((hp1.trans hp12).trans hp23).trans hp34)
+    exact retNone H3 s2 _ ((hp1.trans hp12).trans hp23)
 
 end
 

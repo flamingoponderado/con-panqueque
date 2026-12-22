@@ -34,7 +34,7 @@ theorem recNames_of_recName {d : Declaration} {n : Name} (h : recName d = some n
         intro hstd
         rcases hs with hs | hs <;> rw [hs] at hstd <;> revert hstd <;> decide
       · cases h
-    rw [if_neg hn, h]; rfl
+    rw [ite_eq_right hn, h]; rfl
   | _ => simp only [recNames]; rw [h]; rfl
 
 /-- The stream's records at names the guards do not read, the base does not declare, and (for a block)
@@ -45,10 +45,11 @@ def StreamOKI (envP : Env) (ds : List Declaration) : Prop :=
 
 theorem quotAt_caps (k : QuotKind) (c : ConstantVal) {cv : ConstantVal} {caps : IndCaps}
     (h : quotAt k c = .indInfo cv caps) : caps.ctors = [] := by
-  cases k <;> simp [quotAt, quotPin, ConstantInfo.atLps, BasisKind.decls, QuotKind.slot,
-      quotBasis, quotA, quotMkA, quotLiftA, quotIndA, quotSoundA] at h
-  obtain ⟨-, rfl⟩ := h
-  rfl
+  unfold quotAt at h
+  generalize quotLifted k c = b at h
+  cases b <;> cases k <;> simp [quotPinOf, quotPin, ConstantInfo.atLps, BasisKind.decls, QuotKind.slot,
+      quotBasis, quotA, quotAOf, quotMkA, quotLiftA, quotIndA, quotSoundA, quotSoundAOf] at h
+  all_goals (obtain ⟨-, rfl⟩ := h; rfl)
 
 theorem ctorsAgree_cons {e₁ e₂ : Env} (hca : CtorsAgree e₁ e₂) (c : ConstantInfo)
     (hc : ∀ cv caps, c = .indInfo cv caps → caps.ctors = []) :
@@ -115,7 +116,7 @@ theorem pureRun_extI {pins pins' : List NatOpPinSet} (envP : Env) : ∀ {ds : Li
     CtorsAgree env₁ env₂ → (∀ m, env₁.find? m = none → envP.find? m = none → env₂.find? m = none) →
     ∃ E₂, PureRun pins' ds env₂ E₂
   | _, _, _, _, .nil _, _, _, _, _, _, _ => ⟨_, .nil _⟩
-  | d :: ds, env₁, _, env₂, .cons ⟨F, hs⟩ rest, hx, hw2, hok, hq, hca, hinv => by
+  | d :: ds, env₁, _, env₂, .cons hs rest, hx, hw2, hok, hq, hca, hinv => by
     obtain ⟨ns, hns, hall⟩ := hok d (List.mem_cons_self ..)
     have hok' : StreamOKI envP ds := fun d' hd' => hok d' (List.mem_cons_of_mem _ hd')
     -- the step's environments, pushed alike
@@ -135,7 +136,12 @@ theorem pureRun_extI {pins pins' : List NatOpPinSet} (envP : Env) : ∀ {ds : Li
         intro c hc
         obtain ⟨hn, hP, -⟩ := hall c.name (List.mem_append_right _ (List.mem_map_of_mem hc))
         exact ⟨hn, hinv _ (hfr1 c hc) hP⟩
-      obtain ⟨E₂, h2, hx', hw', hca', e1, e2⟩ := checkDecl_ind_ext hx hw2 hca F pins pins' b k hfr hs
+      have hstr : declStoresString (.indDecl b k) = false := by
+        rw [Bool.eq_false_iff]
+        intro hs'
+        obtain ⟨c, hc, he⟩ := List.any_eq_true.mp hs'
+        exact (hall c.name (List.mem_append_left _ (List.mem_map_of_mem hc))).1.2.2.2.2.2.2.2 (by simpa using he)
+      obtain ⟨E₂, h2, hx', hw', hca', e1, e2⟩ := checkDecl_ind_ext hx hw2 hca pins pins' b k hfr hstr hs
       have hnq : quotMkName ∉ (declConstants (.indDecl b k)).reverse.map (·.name) := by
         intro hm
         rw [List.map_reverse, List.mem_reverse] at hm
@@ -145,12 +151,12 @@ theorem pureRun_extI {pins pins' : List NatOpPinSet} (envP : Env) : ∀ {ds : Li
           unfold Env.pushDelta at h
           rw [find?_prepend_of_not_mem hnq] at h
           exact hq ci h) hca' (hinv' _ _ e1 e2)
-      exact ⟨E₃, .cons ⟨F, h2⟩ hr⟩
+      exact ⟨E₃, .cons h2 hr⟩
     · obtain ⟨hn, hP, -⟩ := hall n (List.mem_singleton_self _)
       rcases recName_cases hd' with hd | ⟨c, rfl, hsn, rfl⟩ | ⟨kq, c, rfl, rfl⟩ | ⟨c, rfl, hqs, rfl⟩
-      · have hf1 := checkDecl_val_fresh F pins env₁ d n hd hs
+      · have hf1 := checkDecl_val_fresh pins env₁ d n hd hs
         obtain ⟨E₂, h2, hx', hw', c, hc, -, e1, e2⟩ :=
-          checkDecl_ext hx hw2 F pins pins' d n hd (hinv n hf1 hP) hn hs
+          checkDecl_ext hx hw2 pins pins' d n hd (hinv n hf1 hP) hn hs
         have hb := checkDecl_basis hs
         have hcaE := ctorsAgree_decl hca d hnd
         rw [← ConLeche.Cached.checkDecl_pushes hs, ← ConLeche.Cached.checkDecl_pushes h2] at hcaE
@@ -164,44 +170,44 @@ theorem pureRun_extI {pins pins' : List NatOpPinSet} (envP : Env) : ∀ {ds : Li
             cases d <;> simp only [valName, Option.some.injEq, reduceCtorEq] at hd <;>
               simp only [basisNamesOk, hd] at hb <;> exact absurd hb (by decide)) hcaE
           (hinv' _ _ (ConLeche.Cached.checkDecl_pushes hs) (ConLeche.Cached.checkDecl_pushes h2))
-        exact ⟨E₃, .cons ⟨F, h2⟩ hr⟩
-      · have hf1 := checkDecl_sorry_fresh F pins env₁ c hsn hs
-        obtain ⟨rfl, h2⟩ := checkDecl_sorry_ext hx F pins pins' c hsn (hinv _ hf1 hP) hs
+        exact ⟨E₃, .cons h2 hr⟩
+      · have hf1 := checkDecl_sorry_fresh pins env₁ c hsn hs
+        obtain ⟨rfl, h2⟩ := checkDecl_sorry_ext hx pins pins' c hsn (hinv _ hf1 hP) hs
         obtain ⟨E₃, hr⟩ := pureRun_extI envP rest hx hw2 hok' hq hca hinv
-        exact ⟨E₃, .cons ⟨F, h2⟩ hr⟩
+        exact ⟨E₃, .cons h2 hr⟩
       · obtain ⟨hhit, -, hf1, -⟩ := checkDecl_quot_inv hs
         have hnm := quotHit_name hhit
         obtain ⟨E₂, h2, hx', hw', e1, e2⟩ :=
-          checkDecl_quot_ext hx hw2 F pins pins' kq c (hinv _ hf1 (by rw [← hnm]; exact hP)) hq hs
+          checkDecl_quot_ext hx hw2 pins pins' kq c (hinv _ hf1 (by rw [← hnm]; exact hP)) hq hs
         have hcaE := ctorsAgree_decl hca _ hnd
         rw [← ConLeche.Cached.checkDecl_pushes hs, ← ConLeche.Cached.checkDecl_pushes h2] at hcaE
         obtain ⟨E₃, hr⟩ := pureRun_extI envP rest hx' hw' hok'
           (by rw [e1]; exact quotMkCtor_quot kq c hq) hcaE
           (hinv' _ _ (ConLeche.Cached.checkDecl_pushes hs) (ConLeche.Cached.checkDecl_pushes h2))
-        exact ⟨E₃, .cons ⟨F, h2⟩ hr⟩
+        exact ⟨E₃, .cons h2 hr⟩
       · have hs' := hs
         rw [checkDecl_axSound hqs] at hs
         obtain ⟨hhit, -, hf1, -⟩ := checkDecl_quot_inv hs
         have hnm := quotHit_name hhit
         obtain ⟨E₂, h2, hx', hw', e1, e2⟩ :=
-          checkDecl_quot_ext hx hw2 F pins pins' .sound c (hinv _ hf1 (by rw [← hnm]; exact hP)) hq hs
-        have h2' : checkDecl .verified (fueledOps .verified F) pins' env₂ (.axiomDecl c) = .ok E₂ := by
+          checkDecl_quot_ext hx hw2 pins pins' .sound c (hinv _ hf1 (by rw [← hnm]; exact hP)) hq hs
+        have h2' : checkDecl .verified (pureOps .verified) pins' env₂ (.axiomDecl c) = .ok E₂ := by
           rw [checkDecl_axSound hqs]; exact h2
         have hcaE := ctorsAgree_decl hca _ hnd
         rw [← ConLeche.Cached.checkDecl_pushes hs', ← ConLeche.Cached.checkDecl_pushes h2'] at hcaE
         obtain ⟨E₃, hr⟩ := pureRun_extI envP rest hx' hw' hok'
           (by rw [e1]; exact quotMkCtor_quot .sound c hq) hcaE
           (hinv' _ _ (ConLeche.Cached.checkDecl_pushes hs') (ConLeche.Cached.checkDecl_pushes h2'))
-        exact ⟨E₃, .cons ⟨F, h2'⟩ hr⟩
+        exact ⟨E₃, .cons h2' hr⟩
     · -- a standard axiom
       obtain ⟨hn, hP, -⟩ := hall c.name (List.mem_singleton_self _)
       have hq0 := stdAx_not_quotSound hstd
       have hf1 : env₁.find? c.name = none := by
-        rw [checkDecl_ax_tail F pins env₁ c hq0] at hs
+        rw [checkDecl_ax_tail pins env₁ c hq0 (stdAx_not_string hstd)] at hs
         obtain ⟨E₁, h1, -⟩ := exceptBind_ok hs
         obtain ⟨u, hc, -⟩ := exceptBind_ok h1
-        exact (checkConstantVal_res F env₁ c false false true hc).2
-      obtain ⟨E₂, h2, hx', hw', e1, e2⟩ := checkDecl_stdAx_ext hx hw2 F pins pins' c hstd (hinv _ hf1 hP) hs
+        exact (checkConstantVal_res env₁ c false false true hc).2
+      obtain ⟨E₂, h2, hx', hw', e1, e2⟩ := checkDecl_stdAx_ext hx hw2 pins pins' c hstd (hinv _ hf1 hP) hs
       have hcaE := ctorsAgree_cons hca (.axiomInfo c) (fun _ _ he => nomatch he)
       rw [← e1, ← e2] at hcaE
       obtain ⟨E₃, hr⟩ := pureRun_extI envP rest hx' hw' hok'
@@ -217,14 +223,16 @@ theorem pureRun_extI {pins pins' : List NatOpPinSet} (envP : Env) : ∀ {ds : Li
           split at hm
           · cases hm
           · rename_i hne; rw [ite_eq_right hne]; exact hinv m hm hmP)
-      exact ⟨E₃, .cons ⟨F, h2⟩ hr⟩
+      exact ⟨E₃, .cons h2 hr⟩
 
-/-- **The prelude, then the stream**, inductive blocks included. -/
+/-- **The prelude, then the stream**, inductive blocks included; the prelude has no definition. -/
 theorem prelude_then_streamI (pins pins₀ : List NatOpPinSet) (P S : List Declaration) {envP E₁ : Env}
-    (hP : PureRun pins P Env.empty envP) (hS : PureRun pins₀ S Env.empty E₁) (hok : StreamOKI envP S) :
+    (hP : PureRun pins P Env.empty envP) (hPd : ∀ d ∈ P, ∀ cv v h, d ≠ .defnDecl cv v h)
+    (hS : PureRun pins₀ S Env.empty E₁) (hok : StreamOKI envP S) :
     ∃ E, PureRun pins (P ++ S) Env.empty E := by
   have hwP := pureRun_envWF hP ConLeche.Semantics.EnvWF.empty
-  obtain ⟨E₂, h2⟩ := pureRun_extI (pins' := pins) envP hS (envExt_empty envP) hwP hok quotMkCtor_empty
+  obtain ⟨E₂, h2⟩ := pureRun_extI (pins' := pins) envP hS
+    (envExt_empty envP (pureRun_noDefs hP hPd (fun n _ _ _ h => by simp [Env.empty, Env.find?] at h))) hwP hok quotMkCtor_empty
     (ctorsAgree_empty envP) (fun _ _ h => h)
   exact ⟨E₂, pureRun_append hP h2⟩
 

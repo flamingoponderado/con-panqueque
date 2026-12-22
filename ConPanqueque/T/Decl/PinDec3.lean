@@ -1,4 +1,5 @@
 import ConPanqueque.T.Decl.PinDec2
+import ConPanqueque.T.Decl.OpAt
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -36,11 +37,16 @@ theorem decOpsE_len (st : EStore) (ds : List IDeclaration) (e : Nat) :
       · cases h
     · cases h
 
-theorem finish_some (a : PinAccI) (h : a.ops.length = 8) :
+/-- The finished set's rows are the decoded ones, once the `Char.ofNat` row repeats `String.ofList`'s pin. -/
+theorem finish_some (a : PinAccI) (h : a.ops.length = 11)
+    (h9 : (a.ops.map opP)[10]!.1 = (a.ops.map opP)[9]!.1) :
     ∃ p, a.finish = some p ∧ opsOf p = a.ops.map opP := by
   unfold PinAccI.finish
   match e : a.ops, h with
-  | [dv, md, gc, la, lo, xo, sl, sr], _ => exact ⟨_, rfl, rfl⟩
+  | [dv, md, gc, la, lo, xo, sl, sr, sg, ol, cn], _ =>
+    rw [e] at h9
+    have h9' : cn.pin = ol.pin := h9
+    exact ⟨_, rfl, by simp [opsOf, opP, h9']⟩
 
 def alloc4P (C : Ctx) (x : MlS) (e0 e1 e2 e3 : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
   allocP C x (.const 32) (.seq (.store (vv x) e0)
@@ -127,7 +133,10 @@ def setsBody (C : Ctx) : ProgHOL 64 :=
      .seq (.assign .local pdX (.load .one (vv lRp))) <|
      .ite (.cmp .notEqual (vv pdX) (.const 1)) hang <|
      callX pdE fSkipN [vv pdB, vv pdM, .op .add [vv pdJ, .const 1]] <|
-     callX pdO fOps [vv pdB, vv pdM, .op .add [vv pdJ, .const 1], vv pdE, .const 8] <|
+     callX pdO fOps [vv pdB, vv pdM, .op .add [vv pdJ, .const 1], vv pdE, .const 11] <|
+     callX pdX fNth [vv pdO, .const 9] <| .seq (.assign .local pdX (.load .one (vv pdX))) <|
+     callX pdQ fNth [vv pdO, .const 10] <| .seq (.assign .local pdQ (.load .one (vv pdQ))) <|
+     .ite (.cmp .notEqual (vv pdX) (vv pdQ)) hang <|
      callX pdY fSets [vv pdB, vv pdM, vv pdE] <|
      alloc2 C pdZ (vv pdO) (vv pdY) <| .return (vv pdZ))
     (.return (.const 0))
@@ -138,6 +147,7 @@ structure DecCodes (C : Ctx) : Prop where
   prfs : C.code.lookup fPrfs = some (lsParamsP.map (fun p => (p, ShapeHOL.one)), prfsBody C, .one)
   tps : C.code.lookup fTps = some (lsParamsP.map (fun p => (p, ShapeHOL.one)), tpsBody C, .one)
   ops : C.code.lookup fOps = some (opParams.map (fun p => (p, ShapeHOL.one)), opsBody C, .one)
+  nth : C.code.lookup fNth = some ([ntW, ntI].map (fun p => (p, ShapeHOL.one)), nthBody, .one)
   sets : C.code.lookup fSets = some (setParams.map (fun p => (p, ShapeHOL.one)), setsBody C, .one)
 
 section
@@ -332,7 +342,7 @@ theorem sets_spec (C : Ctx) (hok : CtxOK C) (hc : DecCodes C) (ob : Nat) (ds : L
     have htj : tyOf ds[j] = cv.type := by rw [hd]; rfl
     have hdec : decSetsI s.store ds j = match strLit s.store cv.type with
         | some sx =>
-          (decOpsE s.store ds (skipNI s.store ds (j + 1)) 8 (j + 1)).bind fun os =>
+          (decOpsE s.store ds (skipNI s.store ds (j + 1)) 11 (j + 1)).bind fun os =>
             (PinAccI.finish { toolchain := sx, ops := os }).bind fun p =>
               (decSetsI s.store ds (skipNI s.store ds (j + 1))).map (p :: ·)
         | none => none := by
@@ -348,6 +358,11 @@ theorem sets_spec (C : Ctx) (hok : CtxOK C) (hc : DecCodes C) (ob : Nat) (ds : L
       | natVal k =>
         refine specR_loadI' pdX (vv lRp) P (P + BitVec.ofNat 64 0) 0 (by decide) (by simp) (by simp)
           (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 0 (Enc.limbs k) []) ?_
+        exact specR_ifI _ 1 (by simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+          (fun _ => specR_hangI) (fun h => absurd h (by decide))
+      | byteArrayVal bs =>
+        refine specR_loadI' pdX (vv lRp) P (P + BitVec.ofNat 64 0) 2 (by decide) (by simp) (by simp)
+          (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 2 (bytesW bs) []) ?_
         exact specR_ifI _ 1 (by simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun _ => specR_hangI) (fun h => absurd h (by decide))
       | strVal sx =>
@@ -371,20 +386,57 @@ theorem sets_spec (C : Ctx) (hok : CtxOK C) (hc : DecCodes C) (ob : Nat) (ds : L
           (fun we H' _ ⟨eH, hwe⟩ => ?_)
         subst H'; subst hwe
         refine specR_callPure (C := ctxH C H) pdO fOps opParams
-          [vv pdB, vv pdM, .op .add [vv pdJ, .const 1], vv pdE, .const 8] (opsBody C)
-          [cellA C ob, BitVec.ofNat 64 ds.length, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 e, BitVec.ofNat 64 8]
-          (decOpsE s.store ds e 8 (j + 1)) (by decide) rfl (by decide) (by have := hc.ops; ctx_tr this)
+          [vv pdB, vv pdM, .op .add [vv pdJ, .const 1], vv pdE, .const 11] (opsBody C)
+          [cellA C ob, BitVec.ofNat 64 ds.length, BitVec.ofNat 64 (j + 1), BitVec.ofNat 64 e, BitVec.ofNat 64 11]
+          (decOpsE s.store ds e 11 (j + 1)) (by decide) rfl (by decide) (by have := hc.ops; ctx_tr this)
           ⟨by simp +decide [sev, Env.get, setParams, ctxEnv] <;> rfl, by simp +decide [sev, Env.get, setParams, ctxEnv] <;> rfl,
             by simp +decide [sev, Env.get, setParams, ctxEnv]; exact word_add1_eq j, by simp +decide [sev, Env.get] <;> rfl, rfl,
             trivial⟩
           (PostOps (ctxH C H)) (fun r w _ H' => ∃ os, r = some os ∧ OpsRep C.HB H' w (os.map opP))
           (fun r w s' st ⟨os, hr', H', hp', hl', hsr⟩ => ⟨H', hp', ⟨os, hr', hl'⟩, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu opParams _ rfl hlk)
-            (ops_spec C hok hc ob ds hlen e hel 8 (j + 1) H s hp hr (by omega) (by decide)))
+            (ops_spec C hok hc ob ds hlen e hel 11 (j + 1) H s hp hr (by omega) (by decide)))
           (fun wO H1 hp1 ⟨os, hos, hlO⟩ => ?_)
         rw [hos]
         simp only [Option.bind_some]
-        obtain ⟨p, hfin, hops⟩ := finish_some { toolchain := sx, ops := os } (decOpsE_len _ _ _ _ _ _ hos)
+        have hol : os.length = 11 := decOpsE_len _ _ _ _ _ _ hos
+        have h9 : 9 < (os.map opP).length := by simp [hol]
+        have h10 : 10 < (os.map opP).length := by simp [hol]
+        have hnH : (ctxH C H1).code.lookup fNth = _ := hc.nth
+        refine specR_callPv (C := ctxH C H1) pdX fNth [ntW, ntI] [vv pdO, .const 9] nthBody
+          [wO, BitVec.ofNat 64 9] ((os.map opP)[9]) (by decide) rfl (by decide) hnH
+          ⟨by simp +decide [sev, Env.get], rfl, trivial⟩
+          (PostOp (ctxH C H1)) (fun a w _ H' => H' = H1 ∧ OpCell C.HB H1 w a)
+          (fun a w s' st ⟨hw, hsr⟩ => ⟨H1, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
+          (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [ntW, ntI] _ rfl hlk)
+            (nth_spec (ctxH C H1) (ctxOK_H hok H1) hnH 9 (os.map opP) wO s h9 (by omega) hlO))
+          (fun wx H' _ ⟨eH, hcx⟩ => ?_)
+        subst H'
+        obtain ⟨ox, x1, x2, rfl, cx, -⟩ := hcx
+        refine UD.specR_heapLoadI' (C := ctxH C H1) pdX (vv pdX) ox _ cx (by decide)
+          (by simp +decide [sev, Env.get] <;> rfl) ?_
+        refine specR_callPv (C := ctxH C H1) pdQ fNth [ntW, ntI] [vv pdO, .const 10] nthBody
+          [wO, BitVec.ofNat 64 10] ((os.map opP)[10]) (by decide) rfl (by decide) hnH
+          ⟨by simp +decide [sev, Env.get], rfl, trivial⟩
+          (PostOp (ctxH C H1)) (fun a w _ H' => H' = H1 ∧ OpCell C.HB H1 w a)
+          (fun a w s' st ⟨hw, hsr⟩ => ⟨H1, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
+          (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [ntW, ntI] _ rfl hlk)
+            (nth_spec (ctxH C H1) (ctxOK_H hok H1) hnH 10 (os.map opP) wO s h10 (by omega) hlO))
+          (fun wq H' _ ⟨eH, hcq⟩ => ?_)
+        subst H'
+        obtain ⟨oq, q1, q2, rfl, cq, -⟩ := hcq
+        refine UD.specR_heapLoadI' (C := ctxH C H1) pdQ (vv pdQ) oq _ cq (by decide)
+          (by simp +decide [sev, Env.get] <;> rfl) ?_
+        by_cases hpq : (os.map opP)[9].1 = (os.map opP)[10].1
+        swap
+        · have hw : Enc.idxW (os.map opP)[9].1 ≠ Enc.idxW (os.map opP)[10].1 := fun h => hpq (Enc.idxW_inj h)
+          exact specR_ifI _ 1 (by simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw] <;> simpa using hw)
+            (fun _ => specR_hangI) (fun h => absurd h (by decide))
+        refine specR_ifI _ 0 (by simp +decide [sev, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hpq] <;> simpa using congrArg Enc.idxW hpq)
+          (fun h => absurd rfl h) (fun _ => ?_)
+        obtain ⟨p, hfin, hops⟩ := finish_some { toolchain := sx, ops := os } hol
+          (by show (os.map opP)[10]!.1 = (os.map opP)[9]!.1
+              rw [getElem!_pos _ 10 h10, getElem!_pos _ 9 h9]; exact hpq.symm)
         rw [hfin]
         simp only [Option.bind_some]
         have hr1 := regRd_mono hp1 hr

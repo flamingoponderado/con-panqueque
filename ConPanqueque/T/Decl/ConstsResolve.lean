@@ -1,4 +1,5 @@
-import ConPanqueque.T.Decl.EnsureSort
+import ConPanqueque.T.Core.FormerSort
+import ConPanqueque.T.Str.ByteFound
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -6,9 +7,10 @@ open ConRon.Arena ConRon.Bridge
 /-!
 # `constsResolve`: the pinned names a literal needs
 
-A literal's constants resolve when its pinned names (`Nat`, its constructors; for strings also `String`, `List`,
-`Char` and theirs) are all in the environment. The port looks them up one by one, answering `false` at the
-first missing one.
+A literal's constants resolve when its pinned names are all in the environment: `Nat` and its constructors; for a
+byte array literal also the byte array's nine (`Str.bytePins`); for a string literal also `String` and
+`String.ofByteArray` (`strPins`, con-ron's literal names in their order). The port looks them up one by one,
+answering `false` at the first missing one.
 -/
 
 namespace ConPanqueque.T.Decl
@@ -27,8 +29,9 @@ def crPins (C : Ctx) : List Nat → ProgHOL 64
 
 def crH := ofString "cr_h"
 def natPins : List Nat := [PIN_NAT, PIN_NAT_ZERO, PIN_NAT_SUCC]
-def strPins : List Nat := [PIN_NAT, PIN_NAT_ZERO, PIN_NAT_SUCC, PIN_STRING, PIN_STRING_OF_LIST, PIN_LIST,
-  PIN_LIST_NIL, PIN_LIST_CONS, PIN_CHAR, PIN_CHAR_OF_NAT]
+def strPins : List Nat := [PIN_NAT, PIN_NAT_ZERO, PIN_NAT_SUCC, PIN_BYTE_ARRAY, PIN_BYTE_ARRAY_MK, PIN_ARRAY,
+  PIN_ARRAY_MK, PIN_UINT8, PIN_UINT8_OF_NAT, PIN_LIST, PIN_LIST_NIL, PIN_LIST_CONS, PIN_STRING,
+  PIN_STRING_OF_BYTE_ARRAY]
 def crLocals : List MlS := [crX, crY, lFl, lDh, lDt, lDg, lDi, lRp, lRn]
 
 /-- `constsResolve` at a leaf (`bvar`, `sort`, `const`, `lit`): the constant's or the literal's pinned names. -/
@@ -39,11 +42,37 @@ def crLeafBody (C : Ctx) : ProgHOL 64 := prologue crLocals
       (envFindP C crY (vv crX) (.ite (.cmp .equal (vv crY) (.const 0)) (.return (.const 0)) (.return (.const 1)))))
   (.ite (.cmp .equal (vv lDg) (.const 8))
     (.seq (.assign .local crX (.load .one (vv lRp)))
-      (.ite (.cmp .equal (vv crX) (.const 0)) (crPins C natPins) (crPins C strPins)))
+      (.ite (.cmp .equal (vv crX) (.const 0)) (crPins C natPins)
+      (.ite (.cmp .equal (vv crX) (.const 1)) (crPins C strPins) (crPins C Str.bytePins))))
     (.return (.const 1)))))))
 
 /-- Are the pinned names `is` all in the environment. -/
 def pinsFound (C : Ctx) (is : List Nat) : Bool := is.all fun i => (C.fe.find? C.pins.names[i]!).isSome
+
+/-- The base's literal names are the pinned literal handles. -/
+def LitsPinned (fe : IFEnv) (p : Pins) : Prop := fe.base.lits = strPins.map (fun i => p.names[i]!)
+
+/-- The byte array literal's names come first. -/
+theorem LitsPinned.bytes {fe : IFEnv} {p : Pins} (hL : LitsPinned fe p) :
+    ∃ r : List NIdx, fe.base.lits = Str.bytePins.map (fun i => p.names[i]!) ++ r :=
+  ⟨[PIN_STRING, PIN_STRING_OF_BYTE_ARRAY].map (fun i => p.names[i]!), hL⟩
+
+theorem natLitStoredBy_pins {fe : IFEnv} {p : Pins} (hL : LitsPinned fe p) :
+    fe.natLitStoredBy = natPins.all (fun i => (fe.find? p.names[i]!).isSome) := by
+  unfold IFEnv.natLitStoredBy NAT_LIT_COUNT
+  rw [IFEnv.litsStored_step fe (i := 0) (by decide) (by rw [hL]; rfl), IFEnv.litsStored_step fe (i := 0 + 1) (by decide) (by rw [hL]; rfl),
+    IFEnv.litsStored_step fe (i := 0 + 1 + 1) (by decide) (by rw [hL]; rfl), Str.litsStored_nil]
+  simp [natPins, Bool.and_assoc]
+
+theorem strLitStoredBy_pins {fe : IFEnv} {p : Pins} (hL : LitsPinned fe p) :
+    fe.strLitStoredBy = strPins.all (fun i => (fe.find? p.names[i]!).isSome) := by
+  obtain ⟨r, hr⟩ := hL.bytes
+  unfold IFEnv.strLitStoredBy
+  rw [Str.byteLitStoredBy_pins hr]
+  unfold STR_LIT_COUNT BYTE_LIT_COUNT
+  rw [IFEnv.litsStored_step fe (i := 12) (by decide) (by rw [hL]; rfl),
+    IFEnv.litsStored_step fe (i := 12 + 1) (by decide) (by rw [hL]; rfl), Str.litsStored_nil]
+  simp [Str.bytePins, strPins, Bool.and_assoc]
 
 section
 variable {σ : Type}
@@ -103,29 +132,6 @@ theorem natLit_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins)
   simp only [pinNat, pinNatZero, pinNatSucc, bind, StateT.bind, Except.bind, pinAt_run hok hp PIN_NAT (by decide), pinAt_run hok hp PIN_NAT_ZERO (by decide), pinAt_run hok hp PIN_NAT_SUCC (by decide)]
   simp [pinsFound, natPins, pure, StateT.pure, Bool.and_assoc]
 
-theorem strLit_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) :
-    (do
-      let nt ← pinNat
-      let nz ← pinNatZero
-      let ns ← pinNatSucc
-      let st ← pinString
-      let sl ← pinStringOfList
-      let li ← pinList
-      let ln ← pinListNil
-      let lc ← pinListCons
-      let ch ← pinChar
-      let co ← pinCharOfNat
-      pure ((C.fe.find? nt).isSome && (C.fe.find? nz).isSome &&
-        (C.fe.find? ns).isSome && (C.fe.find? st).isSome &&
-        (C.fe.find? sl).isSome && (C.fe.find? li).isSome &&
-        (C.fe.find? ln).isSome && (C.fe.find? lc).isSome &&
-        (C.fe.find? ch).isSome && (C.fe.find? co).isSome) : AM Bool) s =
-    (pure (pinsFound C strPins) : AM Bool) s := by
-  simp only [pinNat, pinNatZero, pinNatSucc, pinString, pinStringOfList, pinList, pinListNil, pinListCons, pinChar,
-    pinCharOfNat, bind, StateT.bind, Except.bind, pinAt_run hok hp PIN_NAT (by decide), pinAt_run hok hp PIN_NAT_ZERO (by decide), pinAt_run hok hp PIN_NAT_SUCC (by decide), pinAt_run hok hp PIN_STRING (by decide), pinAt_run hok hp PIN_STRING_OF_LIST (by decide), pinAt_run hok hp PIN_LIST (by decide), pinAt_run hok hp PIN_LIST_NIL (by decide), pinAt_run hok hp PIN_LIST_CONS (by decide), pinAt_run hok hp PIN_CHAR (by decide), pinAt_run hok hp PIN_CHAR_OF_NAT (by decide)]
-  simp [pinsFound, strPins, pure, StateT.pure, Bool.and_assoc]
-
-
 theorem cr_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ crLocals → (ctxEnv C ++ [crH].zip vals).get x = none :=
   Knot.params_none C crLocals [crH] vals (by decide) (by decide)
@@ -136,7 +142,7 @@ theorem crw_succ : ∃ k, coreWalkFuel = k + 1 := ⟨coreWalkFuel - 1, by unfold
 theorem cr_leaf_spec (C : Ctx) (hok : CtxOK C)
     (hcodeG : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
     (hcodeP : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
-    (s : AState) (h : EIdx)
+    (hL : LitsPinned C.fe C.pins) (s : AState) (h : EIdx)
     (hleaf : ∀ v, s.store.view h = some v → v.tagN = 0 ∨ v.tagN = 2 ∨ v.tagN = 3 ∨ v.tagN = 8) :
     SpecR (σ := σ) (Pre C s ([crH].zip [Enc.idxW h])) (crLeafBody C) s (constsResolve C.fe coreWalkFuel h) (PostB C) := by
   refine specR_prologue (postB_locals C) (cr_none C _) ?_
@@ -188,7 +194,7 @@ theorem cr_leaf_spec (C : Ctx) (hok : CtxOK C)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_atEntry fun t ht => ?_
     have hp := ht.sr.pins
-    rcases l with n | str
+    rcases l with n | str | bs
     · refine specR_loadI' crX (vv lRp) P (P + BitVec.ofNat 64 0) 0 (by decide) (by simp) (by simp)
         (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 0 (Enc.limbs n) []) ?_
       refine specR_ifI _ 1 (by simp [sev, vv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -199,9 +205,19 @@ theorem cr_leaf_spec (C : Ctx) (hok : CtxOK C)
     · refine specR_loadI' crX (vv lRp) P (P + BitVec.ofNat 64 0) 1 (by decide) (by simp) (by simp)
         (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 1 (Enc.strW str) []) ?_
       refine specR_ifI _ 0 (by simp [sev, vv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-      refine specR_congr (strLit_run hok hp) ?_
+      refine specR_ifI _ 1 (by simp [sev, vv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+      rw [strLitStoredBy_pins hL]
       refine specR_dropM ?_
       exact specR_crPinsI hok hcodeG hcodeP ⟨by decide, by decide⟩ strPins _ (by decide)
+        (by simp +decide [Env.get, ctxEnv] <;> rfl)
+    · refine specR_loadI' crX (vv lRp) P (P + BitVec.ofNat 64 0) 2 (by decide) (by simp) (by simp)
+        (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 2 _ []) ?_
+      refine specR_ifI _ 0 (by simp [sev, vv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp [sev, vv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+      obtain ⟨r, hr⟩ := hL.bytes
+      rw [Str.byteLitStoredBy_pins hr]
+      refine specR_dropM ?_
+      exact specR_crPinsI hok hcodeG hcodeP ⟨by decide, by decide⟩ Str.bytePins _ (by decide)
         (by simp +decide [Env.get, ctxEnv] <;> rfl)
   · simp [ENodeView.tagN] at hl
 

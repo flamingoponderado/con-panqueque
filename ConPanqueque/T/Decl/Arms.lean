@@ -121,7 +121,7 @@ theorem vg_spec (C : Ctx) (hok : CtxOK C)
   refine specR_prologue (postU_locals C) (vg_none C _) ?_
   unfold valueGuards
   dsimp only
-  simp only [pure_bind]
+  try simp only [pure_bind]
   subst hfe
   refine UD.specR_heapLoadI' (C := C) vgL _ (q + 1) _ hl (by decide)
     (by simp +decide [sev, Env.get, vgParams, ctxEnv]; exact cellA_add8 C q) ?_
@@ -223,7 +223,7 @@ theorem dv_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (ra : ConP
     (dE (ctxH C H2)) [BitVec.ofNat 64 checkFuel, BitVec.ofNat 64 0, Enc.idxW vt, Enc.idxW cv.type] (by decide) rfl
     (by decide) hk2.ed ⟨rfl, rfl, by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
     (Comp.defeqTop ra mode hok2 hk2 (allCodes_H hac H2) hs s2 0 (by decide) vt cv.type) (fun b s3 H3 hp3 _ => ?_)
-  simp only [pure_bind]
+  try simp only [pure_bind]
   refine specR_failIteF (c := b) _ (boolW (!b)) (by simp +decide [sev, Env.get]; exact eqz_b b)
     (boolW_not_eq _) (boolW_not_ne _) (fun _ => ?_)
   exact specR_returnI _ 0 rfl (fun t ht => ⟨H3, hp1.trans (hp2.trans hp3), sr_of_eq ht.sr rfl rfl rfl rfl⟩)
@@ -268,7 +268,7 @@ theorem thm_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (ra : Con
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (hdv : C.code.lookup fDv = some (dvParams.map (fun p => (p, ShapeHOL.one)), dvBody, .one))
     (cv : IConstantVal) (v : EIdx) (q : Nat)
     (hdvS : ∀ (H : List (BitVec 64)) (s : AState), C.H <+: H →
@@ -309,21 +309,19 @@ theorem thm_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (ra : Con
   have hz := sr_zeroLevel ht2.sr
   refine specR_callNIH (C := ctxH C H2) thE LLeq.fEqv [LEq.pLa, LEq.pLb] [vv thU, vv thZ] LLeq.eqvBody
     [Enc.idxW u, Enc.idxW C.pins.zeroLevel] (by decide) rfl (by decide) heq
-    ⟨by simp +decide [Env.get], by simp +decide [Env.get] <;> rfl, trivial⟩ (LLeq.PostOB (ctxH C H2))
-    (fun o w s' H' => H' = H2 ∧ w = LLeq.obW o)
+    ⟨by simp +decide [Env.get], by simp +decide [Env.get] <;> rfl, trivial⟩ (LLeq.PostLB (ctxH C H2))
+    (fun o w s' H' => H' = H2 ∧ w = LLeq.obW (some o))
     (fun o w s' st ⟨hw, hsr⟩ => ⟨H2, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
       (heqS H2 u C.pins.zeroLevel s2 lu .zero hlu hz ht2.sr.cok))
     (fun o w s3 H3 hp3 ⟨eH3, hw⟩ => ?_)
   subst hw; subst H3
-  rcases o with _ | ⟨_ | _⟩
-  · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun h => absurd rfl h) (fun _ => specR_rejectI)
+  rcases o with _ | _
   · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => specR_rejectI)
   · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    simp only [liftFueled, pure_bind, ite_true]
+    rw [ite_eq_left rfl]
     refine specR_bindPure ?_
     refine specR_callNIH (C := ctxH C H2) thR fDv dvParams [vv thQ, vv thV] dvBody [cellA C q, Enc.idxW v] (by decide)
       rfl (by decide) hdv ⟨by simp +decide [Env.get, thParams, ctxEnv], by simp +decide [Env.get, thParams, ctxEnv], trivial⟩

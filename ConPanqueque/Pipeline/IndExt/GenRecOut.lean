@@ -1,11 +1,12 @@
 import ConPanqueque.Pipeline.IndExt.GenRec
+import ConLeche.Verify.Inductives.StreamRecsInv
 
 /-! # The generated-recursor stage's output, read off an accepting run
 
 An accepting `genRecCheck` at `C₁` returns recursors whose generated types resolve at `C₁` (the
-`constsResolveF` guard of `classConstOk`), whose generated rules resolve at the installed family's
-environment `consBlockRecsT p 0 out C₁` (they resolve at the rule-less recursors' environment by
-`classRuleCheck`'s guard, and that environment's names are found in the installed one), and whose
+`constsResolveF` guard of `classConstOk`), whose generated rules resolve at the environment the
+stream's recursors are compared at, `bareOut p out C₁` (they resolve at the rules' environment by
+`classRuleCheck`'s guard, and both hold the same names), and whose
 classes list the input classes' constructors (`classesNfs` keeps `ctors`). -/
 
 namespace ConPanqueque.Pipeline.IndExt
@@ -16,8 +17,8 @@ set_option autoImplicit false
 
 /-! ## The generated types -/
 
-theorem classConstOk_res {C : Env} {F : Nat} {cv : ConstantVal}
-    (h : classConstOk (m := CheckM) (fueledOps .verified F) (mkFEnv C) cv = .ok ()) : Res C cv.type := by
+theorem classConstOk_res {C : Env} {cv : ConstantVal}
+    (h : classConstOk (m := CheckM) (pureOps .verified) (mkFEnv C) cv = .ok ()) : Res C cv.type := by
   unfold classConstOk at h
   rw [mkFEnv_find?, mkFEnv_env, constsResolveF_eq] at h
   simp only [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
@@ -28,9 +29,9 @@ theorem classConstOk_res {C : Env} {F : Nat} {cv : ConstantVal}
     repeat' split at h
     all_goals first | contradiction | (simp at h) | simp_all
 
-theorem classRecTysOk_res {C : Env} {F : Nat} (g : ClassGen) (k : Nat) :
+theorem classRecTysOk_res {C : Env} (g : ClassGen) (k : Nat) :
     ∀ (recs : List RecShape) (cvs : List ConstantVal) (cs : List Nat) (out : List ConstantVal),
-      classRecTysOk (m := CheckM) (fueledOps .verified F) (mkFEnv C) g k recs cvs cs = .ok out →
+      classRecTysOk (m := CheckM) (pureOps .verified) (mkFEnv C) g k recs cvs cs = .ok out →
       ∀ x ∈ out, Res C x.type
   | rc :: rcs, cvRi :: cvs, c :: cs, out, h => by
     unfold classRecTysOk at h
@@ -66,8 +67,8 @@ theorem classRecTysOk_res {C : Env} {F : Nat} (g : ClassGen) (k : Nat) :
 
 /-! ## The generated rules -/
 
-theorem classRuleCheck_res {C R : Env} {F : Nat} {cvR : ConstantVal} {n : Nat} {gen : Expr}
-    (h : classRuleCheck (m := CheckM) (fueledOps .verified F) (mkFEnv C) (mkFEnv R) cvR n gen = .ok ()) :
+theorem classRuleCheck_res {C R : Env} {cvR : ConstantVal} {n : Nat} {gen : Expr}
+    (h : classRuleCheck (m := CheckM) (pureOps .verified) (mkFEnv C) (mkFEnv R) cvR n gen = .ok ()) :
     Res R gen := by
   unfold classRuleCheck at h
   simp only [mkFEnv_env, constsResolveF_eq] at h
@@ -81,10 +82,10 @@ theorem classRuleCheck_res {C R : Env} {F : Nat} {cvR : ConstantVal} {n : Nat} {
   case neg => rw [ite_eq_right c3] at h; kill h
   exact c3
 
-theorem classRulesOk_res {C R : Env} {F : Nat} (g : ClassGen) (recOf : Nat → Option Name)
+theorem classRulesOk_res {C R : Env} (g : ClassGen) (recOf : Nat → Option Name)
     (cvR : ConstantVal) (c : Nat) :
     ∀ (xs : List ClassCtor) (rs : List Expr),
-      classRulesOk (m := CheckM) (fueledOps .verified F) (mkFEnv C) (mkFEnv R) g recOf cvR c xs = .ok rs →
+      classRulesOk (m := CheckM) (pureOps .verified) (mkFEnv C) (mkFEnv R) g recOf cvR c xs = .ok rs →
       ∀ e ∈ rs, Res R e
   | [], rs, h => by
     unfold classRulesOk at h
@@ -107,9 +108,9 @@ theorem classRulesOk_res {C R : Env} {F : Nat} (g : ClassGen) (recOf : Nat → O
 
 /-- Every record of the rule stage: its constant one of the zipped generated constants, its class
 one of the generator's, its rules resolving at the rule environment. -/
-theorem classRecsRulesOk_out {C R : Env} {F : Nat} (g : ClassGen) (recOf : Nat → Option Name) :
+theorem classRecsRulesOk_out {C R : Env} (g : ClassGen) (recOf : Nat → Option Name) :
     ∀ (cvs : List ConstantVal) (cs : List Nat) (out : List (ConstantVal × TargetMajor × List Expr)),
-      classRecsRulesOk (m := CheckM) (fueledOps .verified F) (mkFEnv C) (mkFEnv R) g recOf cvs cs = .ok out →
+      classRecsRulesOk (m := CheckM) (pureOps .verified) (mkFEnv C) (mkFEnv R) g recOf cvs cs = .ok out →
       out.map (·.1) = (cvs.zip cs).map (·.1) ∧
         ∀ x ∈ out, (∃ c, x.2.1 = g.cls.getD c default) ∧ ∀ e ∈ x.2.2, Res R e
   | cvG :: cvs, c :: cs, out, h => by
@@ -134,10 +135,10 @@ theorem classRecsRulesOk_out {C R : Env} {F : Nat} (g : ClassGen) (recOf : Nat �
 
 /-! ## The classes' constructors -/
 
-theorem classesNfs_ctors {env : Env} {F : Nat} {p : BlockShape} {formerTys : List Expr}
+theorem classesNfs_ctors {env : Env} {p : BlockShape} {formerTys : List Expr}
     {tbl : List NestCtorNf} :
     ∀ {Ms out : List TargetMajor},
-      classesNfs (m := CheckM) (fueledOps .verified F) env p formerTys tbl Ms = .ok out →
+      classesNfs (m := CheckM) (pureOps .verified) env p formerTys tbl Ms = .ok out →
       ∀ M' ∈ out, ∃ M ∈ Ms, M'.ctors = M.ctors
   | [], out, h => by
     unfold classesNfs at h
@@ -154,64 +155,32 @@ theorem classesNfs_ctors {env : Env} {F : Nat} {p : BlockShape} {formerTys : Lis
     · obtain ⟨M0, hM0, e⟩ := classesNfs_ctors hrest M' hM'
       exact ⟨M0, List.mem_cons_of_mem _ hM0, e⟩
 
-/-! ## The installed family's environment -/
+/-! ## The compared family's environment -/
 
-/-- The recursors `consBlockRecsT` pushes, newest first. -/
-def bareT (p : BlockShape) : Nat → List (ConstantVal × TargetMajor × List Expr) → List ConstantInfo
-  | _, [] => []
-  | m, (cv, M, rhss) :: rest =>
-    bareT p (m + 1) rest ++ [.recInfo cv (p.majorIdxAt m) (p.rulePrefixAt m)
-      (recKExpected p M) (generatedRules (p.rulePrefixAt m) M rhss)]
+/-- The generated recursors without their rules, over `C`: where the stream's recursors are compared. -/
+abbrev bareOut (p : BlockShape) (out : List (ConstantVal × TargetMajor × List Expr)) (C : Env) : Env :=
+  consBlockRecsBare p 0 (out.map fun t => (t.1, t.2.1.nIdx)) C
 
-theorem consBlockRecsT_eq (p : BlockShape) :
-    ∀ (m : Nat) (L : List (ConstantVal × TargetMajor × List Expr)) (env : Env),
-      consBlockRecsT p m L env = ⟨bareT p m L ++ env.consts, env.tables⟩
-  | _, [], _ => rfl
-  | m, (cv, M, rhss) :: rest, env => by
-    simp only [consBlockRecsT, bareT]
-    rw [consBlockRecsT_eq p (m + 1) rest]
-    simp only [List.append_assoc, List.singleton_append]
-
-theorem mem_bareT_name (p : BlockShape) :
-    ∀ (m : Nat) (L : List (ConstantVal × TargetMajor × List Expr)) (x : ConstantVal × TargetMajor × List Expr),
-      x ∈ L → x.1.name ∈ (bareT p m L).map (·.name)
-  | _, [], _, h => nomatch h
-  | m, (cv, M, rhss) :: rest, x, h => by
-    simp only [bareT, List.map_append, List.mem_append, List.map_cons, List.map_nil, List.mem_singleton]
-    rcases List.mem_cons.mp h with rfl | h
-    · exact Or.inr rfl
-    · exact Or.inl (mem_bareT_name p (m + 1) rest x h)
-
-/-- Every name the rule-less recursors' environment finds, the installed family's finds. -/
-theorem ruleEnv_find_consBlockRecsT {C : Env} (p : BlockShape) (Ms : List TargetMajor)
+/-- Every name the rules' environment finds, the compared family's finds. -/
+theorem ruleEnv_find_bareOut {C : Env} (p : BlockShape) (Ms : List TargetMajor)
     (cvGs : List ConstantVal) (recCls : List Nat) (out : List (ConstantVal × TargetMajor × List Expr))
     (hout : out.map (·.1) = (cvGs.zip recCls).map (·.1)) (n : Name)
     (hn : ((ConLeche.Cached.ruleEnv p Ms cvGs recCls C).find? n).isSome = true) :
-    ((consBlockRecsT p 0 out C).find? n).isSome = true := by
+    ((bareOut p out C).find? n).isSome = true := by
   unfold ConLeche.Cached.ruleEnv at hn
-  rw [consBlockRecsBare_eq] at hn
-  rw [consBlockRecsT_eq]
-  obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp hn
-  rcases find?_prepend_mem hci with ⟨hm, rfl⟩ | ⟨-, h1⟩
-  · obtain ⟨x, hxm, mI, rP, rfl⟩ := mem_bareR p 0 _ ci hm
-    obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hxm
-    have hy1 : y.1 ∈ out.map (·.1) := by
-      rw [hout]; exact List.mem_map.mpr ⟨y, hy, rfl⟩
-    obtain ⟨z, hz, ez⟩ := List.mem_map.mp hy1
-    have := mem_bareT_name p 0 out z hz
-    rw [ez] at this
-    exact find?_mem_name this
-  · exact find?_prepend_isSome (ts := C.tables) (by rw [h1]; rfl)
+  refine isSome_consBlockRecsBare_bare (fun _ h => h) ?_ n hn
+  have := congrArg (List.map ConstantVal.name) hout
+  simpa only [List.map_map, Function.comp_def] using this.symm
 
 /-! ## The stage's output -/
 
-theorem genRecCheck_outFacts {C₁ : Env} {F : Nat} {p : BlockShape} {nestedBit : Bool}
+theorem genRecCheck_outFacts {C₁ : Env} {p : BlockShape} {nestedBit : Bool}
     {params : List Expr} {tbl : List NestCtorNf} {rd : ClassRead} {Ms : List TargetMajor}
     {block : List ConstantInfo} {out : List (ConstantVal × TargetMajor × List Expr)}
-    (h : genRecCheck (m := CheckM) (fueledOps .verified F) (mkFEnv C₁) p nestedBit params tbl rd Ms block
+    (h : genRecCheck (m := CheckM) (pureOps .verified) (mkFEnv C₁) p nestedBit params tbl rd Ms block
       = .ok out)
     (hMs : ∀ M ∈ Ms, ∀ c ∈ M.ctors, ∃ cv nP nF T, C₁.find? c.1.name = some (.ctorInfo cv nP nF T)) :
-    (∀ g ∈ out, Res C₁ g.1.type ∧ ∀ e ∈ g.2.2, Res (consBlockRecsT p 0 out C₁) e) ∧
+    (∀ g ∈ out, Res C₁ g.1.type ∧ ∀ e ∈ g.2.2, Res (bareOut p out C₁) e) ∧
     (∀ g ∈ out, ∀ c ∈ g.2.1.ctors, ∃ cv nP nF T, C₁.find? c.1.name = some (.ctorInfo cv nP nF T)) := by
   unfold genRecCheck at h
   obtain ⟨u, -, h⟩ := exceptBind_ok h
@@ -243,7 +212,7 @@ theorem genRecCheck_outFacts {C₁ : Env} {F : Nat} {p : BlockShape} {nestedBit 
     rw [← ey]
     exact hresG _ (List.of_mem_zip hy).1
   · exact Expr.constsResolve_of_find
-      (ruleEnv_find_consBlockRecsT p Ms' cvGs rd.recCls out hfst) ((hall g hg).2 e he)
+      (ruleEnv_find_bareOut p Ms' cvGs rd.recCls out hfst) ((hall g hg).2 e he)
   · obtain ⟨⟨i, ei⟩, -⟩ := hall g hg
     rw [ei] at hc
     simp only at hc

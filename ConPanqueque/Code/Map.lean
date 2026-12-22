@@ -23,9 +23,11 @@ noncomputable def codeMap {V : Type} (l : List (MlS × V)) : HolFiniteMapExact M
 theorem codeMap_lookup {V : Type} (l : List (MlS × V)) (k : MlS) : (codeMap l).lookup k = l.lookup k := rfl
 
 set_option hygiene false in
-/-- Split code-requirement structures and close each lookup from the table. -/
+/-- Split code-requirement structures and close each lookup from the table; `CrfCodes`'s last field, a fact about the
+context and not the code, is closed from `hL`. -/
 macro "code_auto" : tactic => `(tactic| repeat' (first
   | (first | (rw [‹_ = C.code›]) | skip); rw [hC, codeMap_lookup]; kernel_rfl
+  | exact hL
   | (intro (o : ConPanqueque.T.Big.BitOp); cases o)
   | (intro (b : Bool); cases b)
   | (intro (k : Nat) hk; rcases k with _ | _ | _ | _ | _ | _ | k <;> (try omega))

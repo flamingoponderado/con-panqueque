@@ -151,7 +151,7 @@ theorem install_seqOK {env : Env} {fe fe' : IFEnv} {s s' : AState} {pd : IDeclar
     simp only [installCore] at r0
     have hcv0 : Frontend.denoteCV s0.store cv = some c := by rw [hst0.1]; exact h1
     obtain ⟨u1, s2, g1, r1⟩ := AM.bind_ok r0
-    obtain ⟨hstep1, F1, hpure1⟩ := checkConstantVal_bridge_of_fold CoreSpec.of_core hok0 hcv0 g1
+    obtain ⟨hstep1, hpure1⟩ := checkConstantVal_bridge_of_fold CoreSpec.of_core hok0 hcv0 g1
     have htw := ConRon.Bridge.checkConstantVal_typeWF hpure1
     have hok1 := hok0.ofCore hstep1
     obtain ⟨u2, s3, g2, r2⟩ := AM.bind_ok r1
@@ -178,7 +178,7 @@ theorem install_seqOK {env : Env} {fe fe' : IFEnv} {s s' : AState} {pd : IDeclar
     simp only [installCore] at r0
     have hcv0 : Frontend.denoteCV s0.store cv = some c := by rw [hst0.1]; exact h1
     obtain ⟨u1, s2, g1, r1⟩ := AM.bind_ok r0
-    obtain ⟨hstep1, F1, hpure1⟩ := checkConstantVal_bridge_of_fold CoreSpec.of_core hok0 hcv0 g1
+    obtain ⟨hstep1, hpure1⟩ := checkConstantVal_bridge_of_fold CoreSpec.of_core hok0 hcv0 g1
     have htw := ConRon.Bridge.checkConstantVal_typeWF hpure1
     have hok1 := hok0.ofCore hstep1
     obtain ⟨hfe, hs⟩ := AM.pure_ok r1
@@ -199,7 +199,7 @@ theorem install_seqOK {env : Env} {fe fe' : IFEnv} {s s' : AState} {pd : IDeclar
     simp only [installCore] at r0
     have hcv0 : Frontend.denoteCV s0.store cv = some c := by rw [hst0.1]; exact h1
     obtain ⟨u1, s2, g1, r1⟩ := AM.bind_ok r0
-    obtain ⟨hstep1, F1, hpure1⟩ := checkConstantVal_bridge_of_fold CoreSpec.of_core hok0 hcv0 g1
+    obtain ⟨hstep1, hpure1⟩ := checkConstantVal_bridge_of_fold CoreSpec.of_core hok0 hcv0 g1
     have htw := ConRon.Bridge.checkConstantVal_typeWF hpure1
     have hok1 := hok0.ofCore hstep1
     obtain ⟨hfe, hs⟩ := AM.pure_ok r1
@@ -265,7 +265,7 @@ theorem jobStep_inv
       (hval _ (List.getElem_mem hk)) hrun
     refine ⟨⟨by rw [hstream]; exact hseq, fun pd h => isChecked_ext hout.ext (hval pd h),
       PinsDenote.mono hout.ext _ _ hpins, Frontend.denoteDecls_ext hout.ext _ _ hden⟩, fun _ hall => ?_⟩
-    obtain ⟨env', F, hF⟩ := hout.run
+    obtain ⟨env', hF⟩ := hout.run
     obtain ⟨hP, hnd⟩ := hall k (Nat.le_refl _)
     exact PrefixOK.step (kernelPushes pinsP) hltP hP hF hnd
 
@@ -349,7 +349,7 @@ prefix accepted — con-ron's `pooled_foldP`, the worker's step being "the claim
 theorem pool_prefix {pinsP : List NatOpPinSet} {dsP : List Declaration} (parts : List (List Nat))
     (hcov : ∀ k < dsP.length, ∃ as ∈ parts, Claimed as k) (hproc : ∀ as ∈ parts, ProcOK pinsP dsP as) :
     PrefixP pinsP dsP dsP.length := by
-  have h0 : PrefixP pinsP dsP 0 := ⟨⟨0, fun _ _ => rfl⟩, by simp [ConLeche.Cached.recsConsts]⟩
+  have h0 : PrefixP pinsP dsP 0 := ⟨rfl, by simp [ConLeche.Cached.recsConsts]⟩
   -- the worker's step at a claimed position carries the prefixes below it
   let Run : Nat → (List Nat) → (List Nat) → Prop := fun k as as' =>
     as' = as ∧ k < dsP.length ∧ Claimed as k ∧ ProcOK pinsP dsP as
@@ -395,14 +395,15 @@ theorem pool_bridge
     (hval : ∀ pd ∈ ds, IsChecked s.store.ns pd) (parts : List (List Nat))
     (hcov : ∀ k < ds.length, ∃ as ∈ parts, Claimed as k)
     (hacc : ∀ as ∈ parts, ∃ fe' s', checkJobsPure .verified pins as ds s = .ok (fe', s')) :
-    ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pinsP dsP
+    ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP dsP
       = .ok (ConLeche.streamEnv dsP) := by
   have hlen : dsP.length = ds.length := (denoteDecls_getElem hden).1
-  obtain ⟨⟨F, hF⟩, -⟩ := pool_prefix (pinsP := pinsP) (dsP := dsP) parts (fun k hk => hcov k (by omega)) (fun as has => by
+  obtain ⟨hF, -⟩ := pool_prefix (pinsP := pinsP) (dsP := dsP) parts (fun k hk => hcov k (by omega)) (fun as has => by
     obtain ⟨fe', s', h⟩ := hacc as has
     exact jobs_procOK hst hp hpp hpins hden hval h)
+  unfold PrefixOK at hF
   rw [List.take_of_length_le (Nat.le_refl _)] at hF
-  exact ⟨F, hF F (Nat.le_refl _)⟩
+  exact hF
 
 /-- **A whole-stream walk is the sequential fold's accept**: a single worker that claimed every position. -/
 theorem procOK_all {pinsP : List NatOpPinSet} {dsP : List Declaration} {as : List Nat}

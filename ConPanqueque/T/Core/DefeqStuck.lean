@@ -540,15 +540,6 @@ def dkFa := ofString "dks2_dkfa"
 def dkFb := ofString "dks2_dkfb"
 def dkQ := ofString "dks2_dkq"
 def dkDl := ofString "dks2_dkdl"
-def dkW0 := ofString "dks2_dkw0"
-def dkFo := ofString "dks2_dkfo"
-def dkCo := ofString "dks2_dkco"
-def dkUo := ofString "dks2_dkuo"
-def dkEl := ofString "dks2_dkel"
-def dkSl := ofString "dks2_dksl"
-def dkLt := ofString "dks2_dklt"
-def dkC := ofString "dks2_dkc"
-def dkR2 := ofString "dks2_dkr2"
 
 @[simp] theorem dks2_dkI1_ne_dkI2 : dkI1 ≠ dkI2 := by decide
 @[simp] theorem dks2_dkI1_ne_dkN1 : dkI1 ≠ dkN1 := by decide
@@ -564,15 +555,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkI1_ne_dkFb : dkI1 ≠ dkFb := by decide
 @[simp] theorem dks2_dkI1_ne_dkQ : dkI1 ≠ dkQ := by decide
 @[simp] theorem dks2_dkI1_ne_dkDl : dkI1 ≠ dkDl := by decide
-@[simp] theorem dks2_dkI1_ne_dkW0 : dkI1 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkI1_ne_dkFo : dkI1 ≠ dkFo := by decide
-@[simp] theorem dks2_dkI1_ne_dkCo : dkI1 ≠ dkCo := by decide
-@[simp] theorem dks2_dkI1_ne_dkUo : dkI1 ≠ dkUo := by decide
-@[simp] theorem dks2_dkI1_ne_dkEl : dkI1 ≠ dkEl := by decide
-@[simp] theorem dks2_dkI1_ne_dkSl : dkI1 ≠ dkSl := by decide
-@[simp] theorem dks2_dkI1_ne_dkLt : dkI1 ≠ dkLt := by decide
-@[simp] theorem dks2_dkI1_ne_dkC : dkI1 ≠ dkC := by decide
-@[simp] theorem dks2_dkI1_ne_dkR2 : dkI1 ≠ dkR2 := by decide
 @[simp] theorem dks2_dkI1_ne_lFl : dkI1 ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkI1 : lFl ≠ dkI1 := by decide
 @[simp] theorem dks2_dkI1_ne_lDh : dkI1 ≠ lDh := by decide
@@ -641,15 +623,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkI2_ne_dkFb : dkI2 ≠ dkFb := by decide
 @[simp] theorem dks2_dkI2_ne_dkQ : dkI2 ≠ dkQ := by decide
 @[simp] theorem dks2_dkI2_ne_dkDl : dkI2 ≠ dkDl := by decide
-@[simp] theorem dks2_dkI2_ne_dkW0 : dkI2 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkI2_ne_dkFo : dkI2 ≠ dkFo := by decide
-@[simp] theorem dks2_dkI2_ne_dkCo : dkI2 ≠ dkCo := by decide
-@[simp] theorem dks2_dkI2_ne_dkUo : dkI2 ≠ dkUo := by decide
-@[simp] theorem dks2_dkI2_ne_dkEl : dkI2 ≠ dkEl := by decide
-@[simp] theorem dks2_dkI2_ne_dkSl : dkI2 ≠ dkSl := by decide
-@[simp] theorem dks2_dkI2_ne_dkLt : dkI2 ≠ dkLt := by decide
-@[simp] theorem dks2_dkI2_ne_dkC : dkI2 ≠ dkC := by decide
-@[simp] theorem dks2_dkI2_ne_dkR2 : dkI2 ≠ dkR2 := by decide
 @[simp] theorem dks2_dkI2_ne_lFl : dkI2 ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkI2 : lFl ≠ dkI2 := by decide
 @[simp] theorem dks2_dkI2_ne_lDh : dkI2 ≠ lDh := by decide
@@ -718,15 +691,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkN1_ne_dkFb : dkN1 ≠ dkFb := by decide
 @[simp] theorem dks2_dkN1_ne_dkQ : dkN1 ≠ dkQ := by decide
 @[simp] theorem dks2_dkN1_ne_dkDl : dkN1 ≠ dkDl := by decide
-@[simp] theorem dks2_dkN1_ne_dkW0 : dkN1 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkN1_ne_dkFo : dkN1 ≠ dkFo := by decide
-@[simp] theorem dks2_dkN1_ne_dkCo : dkN1 ≠ dkCo := by decide
-@[simp] theorem dks2_dkN1_ne_dkUo : dkN1 ≠ dkUo := by decide
-@[simp] theorem dks2_dkN1_ne_dkEl : dkN1 ≠ dkEl := by decide
-@[simp] theorem dks2_dkN1_ne_dkSl : dkN1 ≠ dkSl := by decide
-@[simp] theorem dks2_dkN1_ne_dkLt : dkN1 ≠ dkLt := by decide
-@[simp] theorem dks2_dkN1_ne_dkC : dkN1 ≠ dkC := by decide
-@[simp] theorem dks2_dkN1_ne_dkR2 : dkN1 ≠ dkR2 := by decide
 @[simp] theorem dks2_dkN1_ne_lFl : dkN1 ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkN1 : lFl ≠ dkN1 := by decide
 @[simp] theorem dks2_dkN1_ne_lDh : dkN1 ≠ lDh := by decide
@@ -795,15 +759,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkU1_ne_dkFb : dkU1 ≠ dkFb := by decide
 @[simp] theorem dks2_dkU1_ne_dkQ : dkU1 ≠ dkQ := by decide
 @[simp] theorem dks2_dkU1_ne_dkDl : dkU1 ≠ dkDl := by decide
-@[simp] theorem dks2_dkU1_ne_dkW0 : dkU1 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkU1_ne_dkFo : dkU1 ≠ dkFo := by decide
-@[simp] theorem dks2_dkU1_ne_dkCo : dkU1 ≠ dkCo := by decide
-@[simp] theorem dks2_dkU1_ne_dkUo : dkU1 ≠ dkUo := by decide
-@[simp] theorem dks2_dkU1_ne_dkEl : dkU1 ≠ dkEl := by decide
-@[simp] theorem dks2_dkU1_ne_dkSl : dkU1 ≠ dkSl := by decide
-@[simp] theorem dks2_dkU1_ne_dkLt : dkU1 ≠ dkLt := by decide
-@[simp] theorem dks2_dkU1_ne_dkC : dkU1 ≠ dkC := by decide
-@[simp] theorem dks2_dkU1_ne_dkR2 : dkU1 ≠ dkR2 := by decide
 @[simp] theorem dks2_dkU1_ne_lFl : dkU1 ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkU1 : lFl ≠ dkU1 := by decide
 @[simp] theorem dks2_dkU1_ne_lDh : dkU1 ≠ lDh := by decide
@@ -872,15 +827,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkN2_ne_dkFb : dkN2 ≠ dkFb := by decide
 @[simp] theorem dks2_dkN2_ne_dkQ : dkN2 ≠ dkQ := by decide
 @[simp] theorem dks2_dkN2_ne_dkDl : dkN2 ≠ dkDl := by decide
-@[simp] theorem dks2_dkN2_ne_dkW0 : dkN2 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkN2_ne_dkFo : dkN2 ≠ dkFo := by decide
-@[simp] theorem dks2_dkN2_ne_dkCo : dkN2 ≠ dkCo := by decide
-@[simp] theorem dks2_dkN2_ne_dkUo : dkN2 ≠ dkUo := by decide
-@[simp] theorem dks2_dkN2_ne_dkEl : dkN2 ≠ dkEl := by decide
-@[simp] theorem dks2_dkN2_ne_dkSl : dkN2 ≠ dkSl := by decide
-@[simp] theorem dks2_dkN2_ne_dkLt : dkN2 ≠ dkLt := by decide
-@[simp] theorem dks2_dkN2_ne_dkC : dkN2 ≠ dkC := by decide
-@[simp] theorem dks2_dkN2_ne_dkR2 : dkN2 ≠ dkR2 := by decide
 @[simp] theorem dks2_dkN2_ne_lFl : dkN2 ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkN2 : lFl ≠ dkN2 := by decide
 @[simp] theorem dks2_dkN2_ne_lDh : dkN2 ≠ lDh := by decide
@@ -949,15 +895,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkU2_ne_dkFb : dkU2 ≠ dkFb := by decide
 @[simp] theorem dks2_dkU2_ne_dkQ : dkU2 ≠ dkQ := by decide
 @[simp] theorem dks2_dkU2_ne_dkDl : dkU2 ≠ dkDl := by decide
-@[simp] theorem dks2_dkU2_ne_dkW0 : dkU2 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkU2_ne_dkFo : dkU2 ≠ dkFo := by decide
-@[simp] theorem dks2_dkU2_ne_dkCo : dkU2 ≠ dkCo := by decide
-@[simp] theorem dks2_dkU2_ne_dkUo : dkU2 ≠ dkUo := by decide
-@[simp] theorem dks2_dkU2_ne_dkEl : dkU2 ≠ dkEl := by decide
-@[simp] theorem dks2_dkU2_ne_dkSl : dkU2 ≠ dkSl := by decide
-@[simp] theorem dks2_dkU2_ne_dkLt : dkU2 ≠ dkLt := by decide
-@[simp] theorem dks2_dkU2_ne_dkC : dkU2 ≠ dkC := by decide
-@[simp] theorem dks2_dkU2_ne_dkR2 : dkU2 ≠ dkR2 := by decide
 @[simp] theorem dks2_dkU2_ne_lFl : dkU2 ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkU2 : lFl ≠ dkU2 := by decide
 @[simp] theorem dks2_dkU2_ne_lDh : dkU2 ≠ lDh := by decide
@@ -1026,15 +963,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkL_ne_dkFb : dkL ≠ dkFb := by decide
 @[simp] theorem dks2_dkL_ne_dkQ : dkL ≠ dkQ := by decide
 @[simp] theorem dks2_dkL_ne_dkDl : dkL ≠ dkDl := by decide
-@[simp] theorem dks2_dkL_ne_dkW0 : dkL ≠ dkW0 := by decide
-@[simp] theorem dks2_dkL_ne_dkFo : dkL ≠ dkFo := by decide
-@[simp] theorem dks2_dkL_ne_dkCo : dkL ≠ dkCo := by decide
-@[simp] theorem dks2_dkL_ne_dkUo : dkL ≠ dkUo := by decide
-@[simp] theorem dks2_dkL_ne_dkEl : dkL ≠ dkEl := by decide
-@[simp] theorem dks2_dkL_ne_dkSl : dkL ≠ dkSl := by decide
-@[simp] theorem dks2_dkL_ne_dkLt : dkL ≠ dkLt := by decide
-@[simp] theorem dks2_dkL_ne_dkC : dkL ≠ dkC := by decide
-@[simp] theorem dks2_dkL_ne_dkR2 : dkL ≠ dkR2 := by decide
 @[simp] theorem dks2_dkL_ne_lFl : dkL ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkL : lFl ≠ dkL := by decide
 @[simp] theorem dks2_dkL_ne_lDh : dkL ≠ lDh := by decide
@@ -1103,15 +1031,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkXa_ne_dkFb : dkXa ≠ dkFb := by decide
 @[simp] theorem dks2_dkXa_ne_dkQ : dkXa ≠ dkQ := by decide
 @[simp] theorem dks2_dkXa_ne_dkDl : dkXa ≠ dkDl := by decide
-@[simp] theorem dks2_dkXa_ne_dkW0 : dkXa ≠ dkW0 := by decide
-@[simp] theorem dks2_dkXa_ne_dkFo : dkXa ≠ dkFo := by decide
-@[simp] theorem dks2_dkXa_ne_dkCo : dkXa ≠ dkCo := by decide
-@[simp] theorem dks2_dkXa_ne_dkUo : dkXa ≠ dkUo := by decide
-@[simp] theorem dks2_dkXa_ne_dkEl : dkXa ≠ dkEl := by decide
-@[simp] theorem dks2_dkXa_ne_dkSl : dkXa ≠ dkSl := by decide
-@[simp] theorem dks2_dkXa_ne_dkLt : dkXa ≠ dkLt := by decide
-@[simp] theorem dks2_dkXa_ne_dkC : dkXa ≠ dkC := by decide
-@[simp] theorem dks2_dkXa_ne_dkR2 : dkXa ≠ dkR2 := by decide
 @[simp] theorem dks2_dkXa_ne_lFl : dkXa ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkXa : lFl ≠ dkXa := by decide
 @[simp] theorem dks2_dkXa_ne_lDh : dkXa ≠ lDh := by decide
@@ -1180,15 +1099,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkXb_ne_dkFb : dkXb ≠ dkFb := by decide
 @[simp] theorem dks2_dkXb_ne_dkQ : dkXb ≠ dkQ := by decide
 @[simp] theorem dks2_dkXb_ne_dkDl : dkXb ≠ dkDl := by decide
-@[simp] theorem dks2_dkXb_ne_dkW0 : dkXb ≠ dkW0 := by decide
-@[simp] theorem dks2_dkXb_ne_dkFo : dkXb ≠ dkFo := by decide
-@[simp] theorem dks2_dkXb_ne_dkCo : dkXb ≠ dkCo := by decide
-@[simp] theorem dks2_dkXb_ne_dkUo : dkXb ≠ dkUo := by decide
-@[simp] theorem dks2_dkXb_ne_dkEl : dkXb ≠ dkEl := by decide
-@[simp] theorem dks2_dkXb_ne_dkSl : dkXb ≠ dkSl := by decide
-@[simp] theorem dks2_dkXb_ne_dkLt : dkXb ≠ dkLt := by decide
-@[simp] theorem dks2_dkXb_ne_dkC : dkXb ≠ dkC := by decide
-@[simp] theorem dks2_dkXb_ne_dkR2 : dkXb ≠ dkR2 := by decide
 @[simp] theorem dks2_dkXb_ne_lFl : dkXb ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkXb : lFl ≠ dkXb := by decide
 @[simp] theorem dks2_dkXb_ne_lDh : dkXb ≠ lDh := by decide
@@ -1257,15 +1167,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkLa2_ne_dkFb : dkLa2 ≠ dkFb := by decide
 @[simp] theorem dks2_dkLa2_ne_dkQ : dkLa2 ≠ dkQ := by decide
 @[simp] theorem dks2_dkLa2_ne_dkDl : dkLa2 ≠ dkDl := by decide
-@[simp] theorem dks2_dkLa2_ne_dkW0 : dkLa2 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkLa2_ne_dkFo : dkLa2 ≠ dkFo := by decide
-@[simp] theorem dks2_dkLa2_ne_dkCo : dkLa2 ≠ dkCo := by decide
-@[simp] theorem dks2_dkLa2_ne_dkUo : dkLa2 ≠ dkUo := by decide
-@[simp] theorem dks2_dkLa2_ne_dkEl : dkLa2 ≠ dkEl := by decide
-@[simp] theorem dks2_dkLa2_ne_dkSl : dkLa2 ≠ dkSl := by decide
-@[simp] theorem dks2_dkLa2_ne_dkLt : dkLa2 ≠ dkLt := by decide
-@[simp] theorem dks2_dkLa2_ne_dkC : dkLa2 ≠ dkC := by decide
-@[simp] theorem dks2_dkLa2_ne_dkR2 : dkLa2 ≠ dkR2 := by decide
 @[simp] theorem dks2_dkLa2_ne_lFl : dkLa2 ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkLa2 : lFl ≠ dkLa2 := by decide
 @[simp] theorem dks2_dkLa2_ne_lDh : dkLa2 ≠ lDh := by decide
@@ -1334,15 +1235,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkLb2_ne_dkFb : dkLb2 ≠ dkFb := by decide
 @[simp] theorem dks2_dkLb2_ne_dkQ : dkLb2 ≠ dkQ := by decide
 @[simp] theorem dks2_dkLb2_ne_dkDl : dkLb2 ≠ dkDl := by decide
-@[simp] theorem dks2_dkLb2_ne_dkW0 : dkLb2 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkLb2_ne_dkFo : dkLb2 ≠ dkFo := by decide
-@[simp] theorem dks2_dkLb2_ne_dkCo : dkLb2 ≠ dkCo := by decide
-@[simp] theorem dks2_dkLb2_ne_dkUo : dkLb2 ≠ dkUo := by decide
-@[simp] theorem dks2_dkLb2_ne_dkEl : dkLb2 ≠ dkEl := by decide
-@[simp] theorem dks2_dkLb2_ne_dkSl : dkLb2 ≠ dkSl := by decide
-@[simp] theorem dks2_dkLb2_ne_dkLt : dkLb2 ≠ dkLt := by decide
-@[simp] theorem dks2_dkLb2_ne_dkC : dkLb2 ≠ dkC := by decide
-@[simp] theorem dks2_dkLb2_ne_dkR2 : dkLb2 ≠ dkR2 := by decide
 @[simp] theorem dks2_dkLb2_ne_lFl : dkLb2 ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkLb2 : lFl ≠ dkLb2 := by decide
 @[simp] theorem dks2_dkLb2_ne_lDh : dkLb2 ≠ lDh := by decide
@@ -1411,15 +1303,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkFa_ne_dkFb : dkFa ≠ dkFb := by decide
 @[simp] theorem dks2_dkFa_ne_dkQ : dkFa ≠ dkQ := by decide
 @[simp] theorem dks2_dkFa_ne_dkDl : dkFa ≠ dkDl := by decide
-@[simp] theorem dks2_dkFa_ne_dkW0 : dkFa ≠ dkW0 := by decide
-@[simp] theorem dks2_dkFa_ne_dkFo : dkFa ≠ dkFo := by decide
-@[simp] theorem dks2_dkFa_ne_dkCo : dkFa ≠ dkCo := by decide
-@[simp] theorem dks2_dkFa_ne_dkUo : dkFa ≠ dkUo := by decide
-@[simp] theorem dks2_dkFa_ne_dkEl : dkFa ≠ dkEl := by decide
-@[simp] theorem dks2_dkFa_ne_dkSl : dkFa ≠ dkSl := by decide
-@[simp] theorem dks2_dkFa_ne_dkLt : dkFa ≠ dkLt := by decide
-@[simp] theorem dks2_dkFa_ne_dkC : dkFa ≠ dkC := by decide
-@[simp] theorem dks2_dkFa_ne_dkR2 : dkFa ≠ dkR2 := by decide
 @[simp] theorem dks2_dkFa_ne_lFl : dkFa ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkFa : lFl ≠ dkFa := by decide
 @[simp] theorem dks2_dkFa_ne_lDh : dkFa ≠ lDh := by decide
@@ -1488,15 +1371,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkFb_ne_dkFa : dkFb ≠ dkFa := by decide
 @[simp] theorem dks2_dkFb_ne_dkQ : dkFb ≠ dkQ := by decide
 @[simp] theorem dks2_dkFb_ne_dkDl : dkFb ≠ dkDl := by decide
-@[simp] theorem dks2_dkFb_ne_dkW0 : dkFb ≠ dkW0 := by decide
-@[simp] theorem dks2_dkFb_ne_dkFo : dkFb ≠ dkFo := by decide
-@[simp] theorem dks2_dkFb_ne_dkCo : dkFb ≠ dkCo := by decide
-@[simp] theorem dks2_dkFb_ne_dkUo : dkFb ≠ dkUo := by decide
-@[simp] theorem dks2_dkFb_ne_dkEl : dkFb ≠ dkEl := by decide
-@[simp] theorem dks2_dkFb_ne_dkSl : dkFb ≠ dkSl := by decide
-@[simp] theorem dks2_dkFb_ne_dkLt : dkFb ≠ dkLt := by decide
-@[simp] theorem dks2_dkFb_ne_dkC : dkFb ≠ dkC := by decide
-@[simp] theorem dks2_dkFb_ne_dkR2 : dkFb ≠ dkR2 := by decide
 @[simp] theorem dks2_dkFb_ne_lFl : dkFb ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkFb : lFl ≠ dkFb := by decide
 @[simp] theorem dks2_dkFb_ne_lDh : dkFb ≠ lDh := by decide
@@ -1565,15 +1439,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkQ_ne_dkFa : dkQ ≠ dkFa := by decide
 @[simp] theorem dks2_dkQ_ne_dkFb : dkQ ≠ dkFb := by decide
 @[simp] theorem dks2_dkQ_ne_dkDl : dkQ ≠ dkDl := by decide
-@[simp] theorem dks2_dkQ_ne_dkW0 : dkQ ≠ dkW0 := by decide
-@[simp] theorem dks2_dkQ_ne_dkFo : dkQ ≠ dkFo := by decide
-@[simp] theorem dks2_dkQ_ne_dkCo : dkQ ≠ dkCo := by decide
-@[simp] theorem dks2_dkQ_ne_dkUo : dkQ ≠ dkUo := by decide
-@[simp] theorem dks2_dkQ_ne_dkEl : dkQ ≠ dkEl := by decide
-@[simp] theorem dks2_dkQ_ne_dkSl : dkQ ≠ dkSl := by decide
-@[simp] theorem dks2_dkQ_ne_dkLt : dkQ ≠ dkLt := by decide
-@[simp] theorem dks2_dkQ_ne_dkC : dkQ ≠ dkC := by decide
-@[simp] theorem dks2_dkQ_ne_dkR2 : dkQ ≠ dkR2 := by decide
 @[simp] theorem dks2_dkQ_ne_lFl : dkQ ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkQ : lFl ≠ dkQ := by decide
 @[simp] theorem dks2_dkQ_ne_lDh : dkQ ≠ lDh := by decide
@@ -1642,15 +1507,6 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkDl_ne_dkFa : dkDl ≠ dkFa := by decide
 @[simp] theorem dks2_dkDl_ne_dkFb : dkDl ≠ dkFb := by decide
 @[simp] theorem dks2_dkDl_ne_dkQ : dkDl ≠ dkQ := by decide
-@[simp] theorem dks2_dkDl_ne_dkW0 : dkDl ≠ dkW0 := by decide
-@[simp] theorem dks2_dkDl_ne_dkFo : dkDl ≠ dkFo := by decide
-@[simp] theorem dks2_dkDl_ne_dkCo : dkDl ≠ dkCo := by decide
-@[simp] theorem dks2_dkDl_ne_dkUo : dkDl ≠ dkUo := by decide
-@[simp] theorem dks2_dkDl_ne_dkEl : dkDl ≠ dkEl := by decide
-@[simp] theorem dks2_dkDl_ne_dkSl : dkDl ≠ dkSl := by decide
-@[simp] theorem dks2_dkDl_ne_dkLt : dkDl ≠ dkLt := by decide
-@[simp] theorem dks2_dkDl_ne_dkC : dkDl ≠ dkC := by decide
-@[simp] theorem dks2_dkDl_ne_dkR2 : dkDl ≠ dkR2 := by decide
 @[simp] theorem dks2_dkDl_ne_lFl : dkDl ≠ lFl := by decide
 @[simp] theorem dks2_lFl_ne_dkDl : lFl ≠ dkDl := by decide
 @[simp] theorem dks2_dkDl_ne_lDh : dkDl ≠ lDh := by decide
@@ -1705,703 +1561,10 @@ def dkR2 := ofString "dks2_dkr2"
 @[simp] theorem dks2_dkBb_ne_dkDl : dkBb ≠ dkDl := by decide
 @[simp] theorem dks2_dkDl_ne_dkE : dkDl ≠ dkE := by decide
 @[simp] theorem dks2_dkE_ne_dkDl : dkE ≠ dkDl := by decide
-@[simp] theorem dks2_dkW0_ne_dkI1 : dkW0 ≠ dkI1 := by decide
-@[simp] theorem dks2_dkW0_ne_dkI2 : dkW0 ≠ dkI2 := by decide
-@[simp] theorem dks2_dkW0_ne_dkN1 : dkW0 ≠ dkN1 := by decide
-@[simp] theorem dks2_dkW0_ne_dkU1 : dkW0 ≠ dkU1 := by decide
-@[simp] theorem dks2_dkW0_ne_dkN2 : dkW0 ≠ dkN2 := by decide
-@[simp] theorem dks2_dkW0_ne_dkU2 : dkW0 ≠ dkU2 := by decide
-@[simp] theorem dks2_dkW0_ne_dkL : dkW0 ≠ dkL := by decide
-@[simp] theorem dks2_dkW0_ne_dkXa : dkW0 ≠ dkXa := by decide
-@[simp] theorem dks2_dkW0_ne_dkXb : dkW0 ≠ dkXb := by decide
-@[simp] theorem dks2_dkW0_ne_dkLa2 : dkW0 ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkW0_ne_dkLb2 : dkW0 ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkW0_ne_dkFa : dkW0 ≠ dkFa := by decide
-@[simp] theorem dks2_dkW0_ne_dkFb : dkW0 ≠ dkFb := by decide
-@[simp] theorem dks2_dkW0_ne_dkQ : dkW0 ≠ dkQ := by decide
-@[simp] theorem dks2_dkW0_ne_dkDl : dkW0 ≠ dkDl := by decide
-@[simp] theorem dks2_dkW0_ne_dkFo : dkW0 ≠ dkFo := by decide
-@[simp] theorem dks2_dkW0_ne_dkCo : dkW0 ≠ dkCo := by decide
-@[simp] theorem dks2_dkW0_ne_dkUo : dkW0 ≠ dkUo := by decide
-@[simp] theorem dks2_dkW0_ne_dkEl : dkW0 ≠ dkEl := by decide
-@[simp] theorem dks2_dkW0_ne_dkSl : dkW0 ≠ dkSl := by decide
-@[simp] theorem dks2_dkW0_ne_dkLt : dkW0 ≠ dkLt := by decide
-@[simp] theorem dks2_dkW0_ne_dkC : dkW0 ≠ dkC := by decide
-@[simp] theorem dks2_dkW0_ne_dkR2 : dkW0 ≠ dkR2 := by decide
-@[simp] theorem dks2_dkW0_ne_lFl : dkW0 ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkW0 : lFl ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lDh : dkW0 ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkW0 : lDh ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lDt : dkW0 ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkW0 : lDt ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lDg : dkW0 ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkW0 : lDg ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lDi : dkW0 ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkW0 : lDi ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lRp : dkW0 ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkW0 : lRp ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lRn : dkW0 ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkW0 : lRn ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lFle : dkW0 ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkW0 : lFle ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lKb : dkW0 ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkW0 : lKb ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lDir : dkW0 ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkW0 : lDir ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lFln : dkW0 ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkW0 : lFln ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lFll : dkW0 ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkW0 : lFll ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_lFls : dkW0 ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkW0 : lFls ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_kFu : dkW0 ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkW0 : kFu ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_kD : dkW0 ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkW0 : kD ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkA : dkW0 ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkW0 : dkA ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkB : dkW0 ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkW0 : dkB ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkPa : dkW0 ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkW0 : dkPa ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkGa : dkW0 ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkW0 : dkGa ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkLa : dkW0 ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkW0 : dkLa ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkPb : dkW0 ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkW0 : dkPb ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkGb : dkW0 ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkW0 : dkGb ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkLb : dkW0 ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkW0 : dkLb ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkR : dkW0 ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkW0 : dkR ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkT : dkW0 ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkW0 : dkT ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkBb : dkW0 ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkW0 : dkBb ≠ dkW0 := by decide
-@[simp] theorem dks2_dkW0_ne_dkE : dkW0 ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkW0 : dkE ≠ dkW0 := by decide
-@[simp] theorem dks2_dkFo_ne_dkI1 : dkFo ≠ dkI1 := by decide
-@[simp] theorem dks2_dkFo_ne_dkI2 : dkFo ≠ dkI2 := by decide
-@[simp] theorem dks2_dkFo_ne_dkN1 : dkFo ≠ dkN1 := by decide
-@[simp] theorem dks2_dkFo_ne_dkU1 : dkFo ≠ dkU1 := by decide
-@[simp] theorem dks2_dkFo_ne_dkN2 : dkFo ≠ dkN2 := by decide
-@[simp] theorem dks2_dkFo_ne_dkU2 : dkFo ≠ dkU2 := by decide
-@[simp] theorem dks2_dkFo_ne_dkL : dkFo ≠ dkL := by decide
-@[simp] theorem dks2_dkFo_ne_dkXa : dkFo ≠ dkXa := by decide
-@[simp] theorem dks2_dkFo_ne_dkXb : dkFo ≠ dkXb := by decide
-@[simp] theorem dks2_dkFo_ne_dkLa2 : dkFo ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkFo_ne_dkLb2 : dkFo ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkFo_ne_dkFa : dkFo ≠ dkFa := by decide
-@[simp] theorem dks2_dkFo_ne_dkFb : dkFo ≠ dkFb := by decide
-@[simp] theorem dks2_dkFo_ne_dkQ : dkFo ≠ dkQ := by decide
-@[simp] theorem dks2_dkFo_ne_dkDl : dkFo ≠ dkDl := by decide
-@[simp] theorem dks2_dkFo_ne_dkW0 : dkFo ≠ dkW0 := by decide
-@[simp] theorem dks2_dkFo_ne_dkCo : dkFo ≠ dkCo := by decide
-@[simp] theorem dks2_dkFo_ne_dkUo : dkFo ≠ dkUo := by decide
-@[simp] theorem dks2_dkFo_ne_dkEl : dkFo ≠ dkEl := by decide
-@[simp] theorem dks2_dkFo_ne_dkSl : dkFo ≠ dkSl := by decide
-@[simp] theorem dks2_dkFo_ne_dkLt : dkFo ≠ dkLt := by decide
-@[simp] theorem dks2_dkFo_ne_dkC : dkFo ≠ dkC := by decide
-@[simp] theorem dks2_dkFo_ne_dkR2 : dkFo ≠ dkR2 := by decide
-@[simp] theorem dks2_dkFo_ne_lFl : dkFo ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkFo : lFl ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lDh : dkFo ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkFo : lDh ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lDt : dkFo ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkFo : lDt ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lDg : dkFo ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkFo : lDg ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lDi : dkFo ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkFo : lDi ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lRp : dkFo ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkFo : lRp ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lRn : dkFo ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkFo : lRn ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lFle : dkFo ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkFo : lFle ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lKb : dkFo ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkFo : lKb ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lDir : dkFo ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkFo : lDir ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lFln : dkFo ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkFo : lFln ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lFll : dkFo ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkFo : lFll ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_lFls : dkFo ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkFo : lFls ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_kFu : dkFo ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkFo : kFu ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_kD : dkFo ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkFo : kD ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkA : dkFo ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkFo : dkA ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkB : dkFo ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkFo : dkB ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkPa : dkFo ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkFo : dkPa ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkGa : dkFo ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkFo : dkGa ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkLa : dkFo ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkFo : dkLa ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkPb : dkFo ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkFo : dkPb ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkGb : dkFo ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkFo : dkGb ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkLb : dkFo ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkFo : dkLb ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkR : dkFo ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkFo : dkR ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkT : dkFo ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkFo : dkT ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkBb : dkFo ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkFo : dkBb ≠ dkFo := by decide
-@[simp] theorem dks2_dkFo_ne_dkE : dkFo ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkFo : dkE ≠ dkFo := by decide
-@[simp] theorem dks2_dkCo_ne_dkI1 : dkCo ≠ dkI1 := by decide
-@[simp] theorem dks2_dkCo_ne_dkI2 : dkCo ≠ dkI2 := by decide
-@[simp] theorem dks2_dkCo_ne_dkN1 : dkCo ≠ dkN1 := by decide
-@[simp] theorem dks2_dkCo_ne_dkU1 : dkCo ≠ dkU1 := by decide
-@[simp] theorem dks2_dkCo_ne_dkN2 : dkCo ≠ dkN2 := by decide
-@[simp] theorem dks2_dkCo_ne_dkU2 : dkCo ≠ dkU2 := by decide
-@[simp] theorem dks2_dkCo_ne_dkL : dkCo ≠ dkL := by decide
-@[simp] theorem dks2_dkCo_ne_dkXa : dkCo ≠ dkXa := by decide
-@[simp] theorem dks2_dkCo_ne_dkXb : dkCo ≠ dkXb := by decide
-@[simp] theorem dks2_dkCo_ne_dkLa2 : dkCo ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkCo_ne_dkLb2 : dkCo ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkCo_ne_dkFa : dkCo ≠ dkFa := by decide
-@[simp] theorem dks2_dkCo_ne_dkFb : dkCo ≠ dkFb := by decide
-@[simp] theorem dks2_dkCo_ne_dkQ : dkCo ≠ dkQ := by decide
-@[simp] theorem dks2_dkCo_ne_dkDl : dkCo ≠ dkDl := by decide
-@[simp] theorem dks2_dkCo_ne_dkW0 : dkCo ≠ dkW0 := by decide
-@[simp] theorem dks2_dkCo_ne_dkFo : dkCo ≠ dkFo := by decide
-@[simp] theorem dks2_dkCo_ne_dkUo : dkCo ≠ dkUo := by decide
-@[simp] theorem dks2_dkCo_ne_dkEl : dkCo ≠ dkEl := by decide
-@[simp] theorem dks2_dkCo_ne_dkSl : dkCo ≠ dkSl := by decide
-@[simp] theorem dks2_dkCo_ne_dkLt : dkCo ≠ dkLt := by decide
-@[simp] theorem dks2_dkCo_ne_dkC : dkCo ≠ dkC := by decide
-@[simp] theorem dks2_dkCo_ne_dkR2 : dkCo ≠ dkR2 := by decide
-@[simp] theorem dks2_dkCo_ne_lFl : dkCo ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkCo : lFl ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lDh : dkCo ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkCo : lDh ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lDt : dkCo ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkCo : lDt ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lDg : dkCo ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkCo : lDg ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lDi : dkCo ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkCo : lDi ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lRp : dkCo ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkCo : lRp ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lRn : dkCo ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkCo : lRn ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lFle : dkCo ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkCo : lFle ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lKb : dkCo ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkCo : lKb ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lDir : dkCo ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkCo : lDir ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lFln : dkCo ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkCo : lFln ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lFll : dkCo ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkCo : lFll ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_lFls : dkCo ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkCo : lFls ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_kFu : dkCo ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkCo : kFu ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_kD : dkCo ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkCo : kD ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkA : dkCo ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkCo : dkA ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkB : dkCo ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkCo : dkB ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkPa : dkCo ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkCo : dkPa ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkGa : dkCo ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkCo : dkGa ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkLa : dkCo ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkCo : dkLa ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkPb : dkCo ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkCo : dkPb ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkGb : dkCo ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkCo : dkGb ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkLb : dkCo ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkCo : dkLb ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkR : dkCo ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkCo : dkR ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkT : dkCo ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkCo : dkT ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkBb : dkCo ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkCo : dkBb ≠ dkCo := by decide
-@[simp] theorem dks2_dkCo_ne_dkE : dkCo ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkCo : dkE ≠ dkCo := by decide
-@[simp] theorem dks2_dkUo_ne_dkI1 : dkUo ≠ dkI1 := by decide
-@[simp] theorem dks2_dkUo_ne_dkI2 : dkUo ≠ dkI2 := by decide
-@[simp] theorem dks2_dkUo_ne_dkN1 : dkUo ≠ dkN1 := by decide
-@[simp] theorem dks2_dkUo_ne_dkU1 : dkUo ≠ dkU1 := by decide
-@[simp] theorem dks2_dkUo_ne_dkN2 : dkUo ≠ dkN2 := by decide
-@[simp] theorem dks2_dkUo_ne_dkU2 : dkUo ≠ dkU2 := by decide
-@[simp] theorem dks2_dkUo_ne_dkL : dkUo ≠ dkL := by decide
-@[simp] theorem dks2_dkUo_ne_dkXa : dkUo ≠ dkXa := by decide
-@[simp] theorem dks2_dkUo_ne_dkXb : dkUo ≠ dkXb := by decide
-@[simp] theorem dks2_dkUo_ne_dkLa2 : dkUo ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkUo_ne_dkLb2 : dkUo ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkUo_ne_dkFa : dkUo ≠ dkFa := by decide
-@[simp] theorem dks2_dkUo_ne_dkFb : dkUo ≠ dkFb := by decide
-@[simp] theorem dks2_dkUo_ne_dkQ : dkUo ≠ dkQ := by decide
-@[simp] theorem dks2_dkUo_ne_dkDl : dkUo ≠ dkDl := by decide
-@[simp] theorem dks2_dkUo_ne_dkW0 : dkUo ≠ dkW0 := by decide
-@[simp] theorem dks2_dkUo_ne_dkFo : dkUo ≠ dkFo := by decide
-@[simp] theorem dks2_dkUo_ne_dkCo : dkUo ≠ dkCo := by decide
-@[simp] theorem dks2_dkUo_ne_dkEl : dkUo ≠ dkEl := by decide
-@[simp] theorem dks2_dkUo_ne_dkSl : dkUo ≠ dkSl := by decide
-@[simp] theorem dks2_dkUo_ne_dkLt : dkUo ≠ dkLt := by decide
-@[simp] theorem dks2_dkUo_ne_dkC : dkUo ≠ dkC := by decide
-@[simp] theorem dks2_dkUo_ne_dkR2 : dkUo ≠ dkR2 := by decide
-@[simp] theorem dks2_dkUo_ne_lFl : dkUo ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkUo : lFl ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lDh : dkUo ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkUo : lDh ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lDt : dkUo ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkUo : lDt ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lDg : dkUo ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkUo : lDg ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lDi : dkUo ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkUo : lDi ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lRp : dkUo ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkUo : lRp ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lRn : dkUo ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkUo : lRn ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lFle : dkUo ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkUo : lFle ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lKb : dkUo ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkUo : lKb ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lDir : dkUo ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkUo : lDir ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lFln : dkUo ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkUo : lFln ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lFll : dkUo ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkUo : lFll ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_lFls : dkUo ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkUo : lFls ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_kFu : dkUo ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkUo : kFu ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_kD : dkUo ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkUo : kD ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkA : dkUo ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkUo : dkA ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkB : dkUo ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkUo : dkB ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkPa : dkUo ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkUo : dkPa ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkGa : dkUo ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkUo : dkGa ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkLa : dkUo ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkUo : dkLa ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkPb : dkUo ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkUo : dkPb ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkGb : dkUo ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkUo : dkGb ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkLb : dkUo ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkUo : dkLb ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkR : dkUo ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkUo : dkR ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkT : dkUo ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkUo : dkT ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkBb : dkUo ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkUo : dkBb ≠ dkUo := by decide
-@[simp] theorem dks2_dkUo_ne_dkE : dkUo ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkUo : dkE ≠ dkUo := by decide
-@[simp] theorem dks2_dkEl_ne_dkI1 : dkEl ≠ dkI1 := by decide
-@[simp] theorem dks2_dkEl_ne_dkI2 : dkEl ≠ dkI2 := by decide
-@[simp] theorem dks2_dkEl_ne_dkN1 : dkEl ≠ dkN1 := by decide
-@[simp] theorem dks2_dkEl_ne_dkU1 : dkEl ≠ dkU1 := by decide
-@[simp] theorem dks2_dkEl_ne_dkN2 : dkEl ≠ dkN2 := by decide
-@[simp] theorem dks2_dkEl_ne_dkU2 : dkEl ≠ dkU2 := by decide
-@[simp] theorem dks2_dkEl_ne_dkL : dkEl ≠ dkL := by decide
-@[simp] theorem dks2_dkEl_ne_dkXa : dkEl ≠ dkXa := by decide
-@[simp] theorem dks2_dkEl_ne_dkXb : dkEl ≠ dkXb := by decide
-@[simp] theorem dks2_dkEl_ne_dkLa2 : dkEl ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkEl_ne_dkLb2 : dkEl ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkEl_ne_dkFa : dkEl ≠ dkFa := by decide
-@[simp] theorem dks2_dkEl_ne_dkFb : dkEl ≠ dkFb := by decide
-@[simp] theorem dks2_dkEl_ne_dkQ : dkEl ≠ dkQ := by decide
-@[simp] theorem dks2_dkEl_ne_dkDl : dkEl ≠ dkDl := by decide
-@[simp] theorem dks2_dkEl_ne_dkW0 : dkEl ≠ dkW0 := by decide
-@[simp] theorem dks2_dkEl_ne_dkFo : dkEl ≠ dkFo := by decide
-@[simp] theorem dks2_dkEl_ne_dkCo : dkEl ≠ dkCo := by decide
-@[simp] theorem dks2_dkEl_ne_dkUo : dkEl ≠ dkUo := by decide
-@[simp] theorem dks2_dkEl_ne_dkSl : dkEl ≠ dkSl := by decide
-@[simp] theorem dks2_dkEl_ne_dkLt : dkEl ≠ dkLt := by decide
-@[simp] theorem dks2_dkEl_ne_dkC : dkEl ≠ dkC := by decide
-@[simp] theorem dks2_dkEl_ne_dkR2 : dkEl ≠ dkR2 := by decide
-@[simp] theorem dks2_dkEl_ne_lFl : dkEl ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkEl : lFl ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lDh : dkEl ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkEl : lDh ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lDt : dkEl ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkEl : lDt ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lDg : dkEl ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkEl : lDg ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lDi : dkEl ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkEl : lDi ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lRp : dkEl ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkEl : lRp ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lRn : dkEl ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkEl : lRn ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lFle : dkEl ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkEl : lFle ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lKb : dkEl ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkEl : lKb ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lDir : dkEl ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkEl : lDir ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lFln : dkEl ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkEl : lFln ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lFll : dkEl ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkEl : lFll ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_lFls : dkEl ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkEl : lFls ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_kFu : dkEl ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkEl : kFu ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_kD : dkEl ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkEl : kD ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkA : dkEl ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkEl : dkA ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkB : dkEl ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkEl : dkB ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkPa : dkEl ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkEl : dkPa ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkGa : dkEl ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkEl : dkGa ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkLa : dkEl ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkEl : dkLa ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkPb : dkEl ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkEl : dkPb ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkGb : dkEl ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkEl : dkGb ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkLb : dkEl ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkEl : dkLb ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkR : dkEl ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkEl : dkR ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkT : dkEl ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkEl : dkT ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkBb : dkEl ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkEl : dkBb ≠ dkEl := by decide
-@[simp] theorem dks2_dkEl_ne_dkE : dkEl ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkEl : dkE ≠ dkEl := by decide
-@[simp] theorem dks2_dkSl_ne_dkI1 : dkSl ≠ dkI1 := by decide
-@[simp] theorem dks2_dkSl_ne_dkI2 : dkSl ≠ dkI2 := by decide
-@[simp] theorem dks2_dkSl_ne_dkN1 : dkSl ≠ dkN1 := by decide
-@[simp] theorem dks2_dkSl_ne_dkU1 : dkSl ≠ dkU1 := by decide
-@[simp] theorem dks2_dkSl_ne_dkN2 : dkSl ≠ dkN2 := by decide
-@[simp] theorem dks2_dkSl_ne_dkU2 : dkSl ≠ dkU2 := by decide
-@[simp] theorem dks2_dkSl_ne_dkL : dkSl ≠ dkL := by decide
-@[simp] theorem dks2_dkSl_ne_dkXa : dkSl ≠ dkXa := by decide
-@[simp] theorem dks2_dkSl_ne_dkXb : dkSl ≠ dkXb := by decide
-@[simp] theorem dks2_dkSl_ne_dkLa2 : dkSl ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkSl_ne_dkLb2 : dkSl ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkSl_ne_dkFa : dkSl ≠ dkFa := by decide
-@[simp] theorem dks2_dkSl_ne_dkFb : dkSl ≠ dkFb := by decide
-@[simp] theorem dks2_dkSl_ne_dkQ : dkSl ≠ dkQ := by decide
-@[simp] theorem dks2_dkSl_ne_dkDl : dkSl ≠ dkDl := by decide
-@[simp] theorem dks2_dkSl_ne_dkW0 : dkSl ≠ dkW0 := by decide
-@[simp] theorem dks2_dkSl_ne_dkFo : dkSl ≠ dkFo := by decide
-@[simp] theorem dks2_dkSl_ne_dkCo : dkSl ≠ dkCo := by decide
-@[simp] theorem dks2_dkSl_ne_dkUo : dkSl ≠ dkUo := by decide
-@[simp] theorem dks2_dkSl_ne_dkEl : dkSl ≠ dkEl := by decide
-@[simp] theorem dks2_dkSl_ne_dkLt : dkSl ≠ dkLt := by decide
-@[simp] theorem dks2_dkSl_ne_dkC : dkSl ≠ dkC := by decide
-@[simp] theorem dks2_dkSl_ne_dkR2 : dkSl ≠ dkR2 := by decide
-@[simp] theorem dks2_dkSl_ne_lFl : dkSl ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkSl : lFl ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lDh : dkSl ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkSl : lDh ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lDt : dkSl ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkSl : lDt ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lDg : dkSl ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkSl : lDg ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lDi : dkSl ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkSl : lDi ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lRp : dkSl ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkSl : lRp ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lRn : dkSl ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkSl : lRn ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lFle : dkSl ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkSl : lFle ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lKb : dkSl ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkSl : lKb ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lDir : dkSl ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkSl : lDir ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lFln : dkSl ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkSl : lFln ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lFll : dkSl ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkSl : lFll ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_lFls : dkSl ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkSl : lFls ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_kFu : dkSl ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkSl : kFu ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_kD : dkSl ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkSl : kD ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkA : dkSl ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkSl : dkA ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkB : dkSl ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkSl : dkB ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkPa : dkSl ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkSl : dkPa ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkGa : dkSl ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkSl : dkGa ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkLa : dkSl ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkSl : dkLa ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkPb : dkSl ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkSl : dkPb ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkGb : dkSl ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkSl : dkGb ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkLb : dkSl ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkSl : dkLb ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkR : dkSl ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkSl : dkR ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkT : dkSl ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkSl : dkT ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkBb : dkSl ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkSl : dkBb ≠ dkSl := by decide
-@[simp] theorem dks2_dkSl_ne_dkE : dkSl ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkSl : dkE ≠ dkSl := by decide
-@[simp] theorem dks2_dkLt_ne_dkI1 : dkLt ≠ dkI1 := by decide
-@[simp] theorem dks2_dkLt_ne_dkI2 : dkLt ≠ dkI2 := by decide
-@[simp] theorem dks2_dkLt_ne_dkN1 : dkLt ≠ dkN1 := by decide
-@[simp] theorem dks2_dkLt_ne_dkU1 : dkLt ≠ dkU1 := by decide
-@[simp] theorem dks2_dkLt_ne_dkN2 : dkLt ≠ dkN2 := by decide
-@[simp] theorem dks2_dkLt_ne_dkU2 : dkLt ≠ dkU2 := by decide
-@[simp] theorem dks2_dkLt_ne_dkL : dkLt ≠ dkL := by decide
-@[simp] theorem dks2_dkLt_ne_dkXa : dkLt ≠ dkXa := by decide
-@[simp] theorem dks2_dkLt_ne_dkXb : dkLt ≠ dkXb := by decide
-@[simp] theorem dks2_dkLt_ne_dkLa2 : dkLt ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkLt_ne_dkLb2 : dkLt ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkLt_ne_dkFa : dkLt ≠ dkFa := by decide
-@[simp] theorem dks2_dkLt_ne_dkFb : dkLt ≠ dkFb := by decide
-@[simp] theorem dks2_dkLt_ne_dkQ : dkLt ≠ dkQ := by decide
-@[simp] theorem dks2_dkLt_ne_dkDl : dkLt ≠ dkDl := by decide
-@[simp] theorem dks2_dkLt_ne_dkW0 : dkLt ≠ dkW0 := by decide
-@[simp] theorem dks2_dkLt_ne_dkFo : dkLt ≠ dkFo := by decide
-@[simp] theorem dks2_dkLt_ne_dkCo : dkLt ≠ dkCo := by decide
-@[simp] theorem dks2_dkLt_ne_dkUo : dkLt ≠ dkUo := by decide
-@[simp] theorem dks2_dkLt_ne_dkEl : dkLt ≠ dkEl := by decide
-@[simp] theorem dks2_dkLt_ne_dkSl : dkLt ≠ dkSl := by decide
-@[simp] theorem dks2_dkLt_ne_dkC : dkLt ≠ dkC := by decide
-@[simp] theorem dks2_dkLt_ne_dkR2 : dkLt ≠ dkR2 := by decide
-@[simp] theorem dks2_dkLt_ne_lFl : dkLt ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkLt : lFl ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lDh : dkLt ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkLt : lDh ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lDt : dkLt ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkLt : lDt ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lDg : dkLt ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkLt : lDg ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lDi : dkLt ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkLt : lDi ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lRp : dkLt ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkLt : lRp ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lRn : dkLt ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkLt : lRn ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lFle : dkLt ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkLt : lFle ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lKb : dkLt ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkLt : lKb ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lDir : dkLt ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkLt : lDir ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lFln : dkLt ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkLt : lFln ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lFll : dkLt ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkLt : lFll ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_lFls : dkLt ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkLt : lFls ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_kFu : dkLt ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkLt : kFu ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_kD : dkLt ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkLt : kD ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkA : dkLt ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkLt : dkA ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkB : dkLt ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkLt : dkB ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkPa : dkLt ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkLt : dkPa ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkGa : dkLt ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkLt : dkGa ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkLa : dkLt ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkLt : dkLa ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkPb : dkLt ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkLt : dkPb ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkGb : dkLt ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkLt : dkGb ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkLb : dkLt ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkLt : dkLb ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkR : dkLt ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkLt : dkR ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkT : dkLt ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkLt : dkT ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkBb : dkLt ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkLt : dkBb ≠ dkLt := by decide
-@[simp] theorem dks2_dkLt_ne_dkE : dkLt ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkLt : dkE ≠ dkLt := by decide
-@[simp] theorem dks2_dkC_ne_dkI1 : dkC ≠ dkI1 := by decide
-@[simp] theorem dks2_dkC_ne_dkI2 : dkC ≠ dkI2 := by decide
-@[simp] theorem dks2_dkC_ne_dkN1 : dkC ≠ dkN1 := by decide
-@[simp] theorem dks2_dkC_ne_dkU1 : dkC ≠ dkU1 := by decide
-@[simp] theorem dks2_dkC_ne_dkN2 : dkC ≠ dkN2 := by decide
-@[simp] theorem dks2_dkC_ne_dkU2 : dkC ≠ dkU2 := by decide
-@[simp] theorem dks2_dkC_ne_dkL : dkC ≠ dkL := by decide
-@[simp] theorem dks2_dkC_ne_dkXa : dkC ≠ dkXa := by decide
-@[simp] theorem dks2_dkC_ne_dkXb : dkC ≠ dkXb := by decide
-@[simp] theorem dks2_dkC_ne_dkLa2 : dkC ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkC_ne_dkLb2 : dkC ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkC_ne_dkFa : dkC ≠ dkFa := by decide
-@[simp] theorem dks2_dkC_ne_dkFb : dkC ≠ dkFb := by decide
-@[simp] theorem dks2_dkC_ne_dkQ : dkC ≠ dkQ := by decide
-@[simp] theorem dks2_dkC_ne_dkDl : dkC ≠ dkDl := by decide
-@[simp] theorem dks2_dkC_ne_dkW0 : dkC ≠ dkW0 := by decide
-@[simp] theorem dks2_dkC_ne_dkFo : dkC ≠ dkFo := by decide
-@[simp] theorem dks2_dkC_ne_dkCo : dkC ≠ dkCo := by decide
-@[simp] theorem dks2_dkC_ne_dkUo : dkC ≠ dkUo := by decide
-@[simp] theorem dks2_dkC_ne_dkEl : dkC ≠ dkEl := by decide
-@[simp] theorem dks2_dkC_ne_dkSl : dkC ≠ dkSl := by decide
-@[simp] theorem dks2_dkC_ne_dkLt : dkC ≠ dkLt := by decide
-@[simp] theorem dks2_dkC_ne_dkR2 : dkC ≠ dkR2 := by decide
-@[simp] theorem dks2_dkC_ne_lFl : dkC ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkC : lFl ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lDh : dkC ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkC : lDh ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lDt : dkC ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkC : lDt ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lDg : dkC ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkC : lDg ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lDi : dkC ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkC : lDi ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lRp : dkC ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkC : lRp ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lRn : dkC ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkC : lRn ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lFle : dkC ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkC : lFle ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lKb : dkC ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkC : lKb ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lDir : dkC ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkC : lDir ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lFln : dkC ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkC : lFln ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lFll : dkC ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkC : lFll ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_lFls : dkC ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkC : lFls ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_kFu : dkC ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkC : kFu ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_kD : dkC ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkC : kD ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkA : dkC ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkC : dkA ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkB : dkC ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkC : dkB ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkPa : dkC ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkC : dkPa ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkGa : dkC ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkC : dkGa ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkLa : dkC ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkC : dkLa ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkPb : dkC ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkC : dkPb ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkGb : dkC ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkC : dkGb ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkLb : dkC ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkC : dkLb ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkR : dkC ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkC : dkR ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkT : dkC ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkC : dkT ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkBb : dkC ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkC : dkBb ≠ dkC := by decide
-@[simp] theorem dks2_dkC_ne_dkE : dkC ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkC : dkE ≠ dkC := by decide
-@[simp] theorem dks2_dkR2_ne_dkI1 : dkR2 ≠ dkI1 := by decide
-@[simp] theorem dks2_dkR2_ne_dkI2 : dkR2 ≠ dkI2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkN1 : dkR2 ≠ dkN1 := by decide
-@[simp] theorem dks2_dkR2_ne_dkU1 : dkR2 ≠ dkU1 := by decide
-@[simp] theorem dks2_dkR2_ne_dkN2 : dkR2 ≠ dkN2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkU2 : dkR2 ≠ dkU2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkL : dkR2 ≠ dkL := by decide
-@[simp] theorem dks2_dkR2_ne_dkXa : dkR2 ≠ dkXa := by decide
-@[simp] theorem dks2_dkR2_ne_dkXb : dkR2 ≠ dkXb := by decide
-@[simp] theorem dks2_dkR2_ne_dkLa2 : dkR2 ≠ dkLa2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkLb2 : dkR2 ≠ dkLb2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkFa : dkR2 ≠ dkFa := by decide
-@[simp] theorem dks2_dkR2_ne_dkFb : dkR2 ≠ dkFb := by decide
-@[simp] theorem dks2_dkR2_ne_dkQ : dkR2 ≠ dkQ := by decide
-@[simp] theorem dks2_dkR2_ne_dkDl : dkR2 ≠ dkDl := by decide
-@[simp] theorem dks2_dkR2_ne_dkW0 : dkR2 ≠ dkW0 := by decide
-@[simp] theorem dks2_dkR2_ne_dkFo : dkR2 ≠ dkFo := by decide
-@[simp] theorem dks2_dkR2_ne_dkCo : dkR2 ≠ dkCo := by decide
-@[simp] theorem dks2_dkR2_ne_dkUo : dkR2 ≠ dkUo := by decide
-@[simp] theorem dks2_dkR2_ne_dkEl : dkR2 ≠ dkEl := by decide
-@[simp] theorem dks2_dkR2_ne_dkSl : dkR2 ≠ dkSl := by decide
-@[simp] theorem dks2_dkR2_ne_dkLt : dkR2 ≠ dkLt := by decide
-@[simp] theorem dks2_dkR2_ne_dkC : dkR2 ≠ dkC := by decide
-@[simp] theorem dks2_dkR2_ne_lFl : dkR2 ≠ lFl := by decide
-@[simp] theorem dks2_lFl_ne_dkR2 : lFl ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lDh : dkR2 ≠ lDh := by decide
-@[simp] theorem dks2_lDh_ne_dkR2 : lDh ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lDt : dkR2 ≠ lDt := by decide
-@[simp] theorem dks2_lDt_ne_dkR2 : lDt ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lDg : dkR2 ≠ lDg := by decide
-@[simp] theorem dks2_lDg_ne_dkR2 : lDg ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lDi : dkR2 ≠ lDi := by decide
-@[simp] theorem dks2_lDi_ne_dkR2 : lDi ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lRp : dkR2 ≠ lRp := by decide
-@[simp] theorem dks2_lRp_ne_dkR2 : lRp ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lRn : dkR2 ≠ lRn := by decide
-@[simp] theorem dks2_lRn_ne_dkR2 : lRn ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lFle : dkR2 ≠ lFle := by decide
-@[simp] theorem dks2_lFle_ne_dkR2 : lFle ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lKb : dkR2 ≠ lKb := by decide
-@[simp] theorem dks2_lKb_ne_dkR2 : lKb ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lDir : dkR2 ≠ lDir := by decide
-@[simp] theorem dks2_lDir_ne_dkR2 : lDir ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lFln : dkR2 ≠ lFln := by decide
-@[simp] theorem dks2_lFln_ne_dkR2 : lFln ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lFll : dkR2 ≠ lFll := by decide
-@[simp] theorem dks2_lFll_ne_dkR2 : lFll ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_lFls : dkR2 ≠ lFls := by decide
-@[simp] theorem dks2_lFls_ne_dkR2 : lFls ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_kFu : dkR2 ≠ kFu := by decide
-@[simp] theorem dks2_kFu_ne_dkR2 : kFu ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_kD : dkR2 ≠ kD := by decide
-@[simp] theorem dks2_kD_ne_dkR2 : kD ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkA : dkR2 ≠ dkA := by decide
-@[simp] theorem dks2_dkA_ne_dkR2 : dkA ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkB : dkR2 ≠ dkB := by decide
-@[simp] theorem dks2_dkB_ne_dkR2 : dkB ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkPa : dkR2 ≠ dkPa := by decide
-@[simp] theorem dks2_dkPa_ne_dkR2 : dkPa ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkGa : dkR2 ≠ dkGa := by decide
-@[simp] theorem dks2_dkGa_ne_dkR2 : dkGa ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkLa : dkR2 ≠ dkLa := by decide
-@[simp] theorem dks2_dkLa_ne_dkR2 : dkLa ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkPb : dkR2 ≠ dkPb := by decide
-@[simp] theorem dks2_dkPb_ne_dkR2 : dkPb ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkGb : dkR2 ≠ dkGb := by decide
-@[simp] theorem dks2_dkGb_ne_dkR2 : dkGb ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkLb : dkR2 ≠ dkLb := by decide
-@[simp] theorem dks2_dkLb_ne_dkR2 : dkLb ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkR : dkR2 ≠ dkR := by decide
-@[simp] theorem dks2_dkR_ne_dkR2 : dkR ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkT : dkR2 ≠ dkT := by decide
-@[simp] theorem dks2_dkT_ne_dkR2 : dkT ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkBb : dkR2 ≠ dkBb := by decide
-@[simp] theorem dks2_dkBb_ne_dkR2 : dkBb ≠ dkR2 := by decide
-@[simp] theorem dks2_dkR2_ne_dkE : dkR2 ≠ dkE := by decide
-@[simp] theorem dks2_dkE_ne_dkR2 : dkE ≠ dkR2 := by decide
 
 
 def dkParams : List MlS := [kFu, kD, dkA, dkB]
-def dkLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, dkPa, dkGa, dkLa, dkPb, dkGb, dkLb, dkR, dkT, dkBb, dkE, dkI1, dkI2, dkN1, dkU1, dkN2, dkU2, dkL, dkXa, dkXb, dkLa2, dkLb2, dkFa, dkFb, dkQ, dkDl, dkW0, dkFo, dkCo, dkUo, dkEl, dkSl, dkLt, dkC, dkR2]
+def dkLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, dkPa, dkGa, dkLa, dkPb, dkGb, dkLb, dkR, dkT, dkBb, dkE, dkI1, dkI2, dkN1, dkU1, dkN2, dkU2, dkL, dkXa, dkXb, dkLa2, dkLb2, dkFa, dkFb, dkQ, dkDl]
 def dkSI : ProgHOL 64 := (.seq (.call (some (some (.local, dkR), none)) fSi [(vv kFu), (vv kD), (vv dkA), (vv dkB)]) (.return (vv dkR)))
 def dkEtaA : ProgHOL 64 := (.seq (.assign .local dkT (.load .one (vv dkPa))) (.seq (.assign .local dkBb (.load .one (.op .add [(vv dkPa), (.const 8)]))) (.seq (.call (some (some (.local, dkE), none)) fEc [(vv kFu), (vv kD), (vv dkT), (vv dkBb), (vv dkB)]) (.ite (vv dkE) (.return (.const 1)) dkSI))))
 def dkEtaB : ProgHOL 64 := (.seq (.assign .local dkT (.load .one (vv dkPb))) (.seq (.assign .local dkBb (.load .one (.op .add [(vv dkPb), (.const 8)]))) (.seq (.call (some (some (.local, dkE), none)) fEc [(vv kFu), (vv kD), (vv dkT), (vv dkBb), (vv dkA)]) (.ite (vv dkE) (.return (.const 1)) dkSI))))
@@ -2412,44 +1575,8 @@ def fvIdx (x L P : MlS) (rest : ProgHOL 64) : ProgHOL 64 :=
 def dkFv : ProgHOL 64 := fvIdx dkI1 dkLa dkPa (fvIdx dkI2 dkLb dkPb (.ite (.cmp .equal (vv dkI1) (vv dkI2)) (.return (.const 1)) dkSI))
 def dkCc : ProgHOL 64 := (.seq (.assign .local dkN1 (.load .one (vv dkPa))) (.seq (.assign .local dkU1 (.load .one (.op .add [(vv dkPa), (.const 8)]))) (.seq (.assign .local dkN2 (.load .one (vv dkPb))) (.seq (.assign .local dkU2 (.load .one (.op .add [(vv dkPb), (.const 8)]))) (.ite (.cmp .equal (vv dkN1) (vv dkN2)) (.seq (.call (some (some (.local, dkL), none)) LLeq.fLsGo [(vv dkU1), (vv dkU2), (.const 0)]) (.ite (.cmp .equal (vv dkL) (.const 0)) hang (.ite (.cmp .equal (vv dkL) (.const 2)) (.return (.const 1)) dkSI))) dkSI)))))
 def dkAA : ProgHOL 64 := (.seq (.call (some (some (.local, dkXa), none)) ExG.fGaa [(.const (BitVec.ofNat 64 coreWalkFuel)), (vv dkA)]) (.seq (.call (some (some (.local, dkXb), none)) ExG.fGaa [(.const (BitVec.ofNat 64 coreWalkFuel)), (vv dkB)]) (.seq (.assign .local dkLa2 (.load .one (vv dkXa))) (.seq (.assign .local dkLb2 (.load .one (vv dkXb))) (.ite (.cmp .notEqual (vv dkLa2) (vv dkLb2)) dkSI (.seq (.call (some (some (.local, dkFa), none)) fGetAppFn [(.const (BitVec.ofNat 64 coreWalkFuel)), (vv dkA)]) (.seq (.call (some (some (.local, dkFb), none)) fGetAppFn [(.const (BitVec.ofNat 64 coreWalkFuel)), (vv dkB)]) (.seq (.call (some (some (.local, dkQ), none)) fD [(vv kFu), (vv kD), (vv dkFa), (vv dkFb)]) (.ite (vv dkQ) (.seq (.call (some (some (.local, dkDl), none)) fDl [(vv kFu), (vv kD), (.op .add [(vv dkXa), (.const 8)]), (vv dkLa2), (.op .add [(vv dkXb), (.const 8)]), (vv dkLb2)]) (.ite (vv dkDl) (.return (.const 1)) dkSI)) dkSI)))))))))
-def dkLA (C : Ctx) : ProgHOL 64 := (.seq (.assign .local dkW0 (.load .one (vv dkPa))) (.ite (.cmp .equal (vv dkW0) (.const 1)) (.seq (.assign .local dkFo (.load .one (vv dkPb))) (.ite (tagIsE dkFo 3) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkFo)) (.seq eViewP (.seq (.assign .local dkCo (.load .one (vv lRp))) (.seq (.assign .local dkUo (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.assign .local dkEl (.load .one (.const (ecell C (C.PO + pinCount + 0))))) (.seq (.assign .local dkSl (.load .one (.const (ecell C (C.PO + PIN_STRING_OF_LIST))))) (.ite (.cmp .equal (vv dkCo) (vv dkSl)) (.ite (.cmp .equal (vv dkUo) (vv dkEl)) (.seq (.assign .local dkLt (.var .global gLit)) (.ite (.op .and [(vv dkLt), (.const 2)]) (.seq (.call (some (some (.local, dkC), none)) Str.fTc [(vv dkA)]) (.seq (.call (some (some (.local, dkR2), none)) fD [(vv kFu), (vv kD), (vv dkC), (vv dkB)]) (.return (vv dkR2)))) dkSI)) dkSI) dkSI)))))))) dkSI)) dkSI))
-def dkAL (C : Ctx) : ProgHOL 64 := (.seq (.assign .local dkW0 (.load .one (vv dkPb))) (.ite (.cmp .equal (vv dkW0) (.const 1)) (.seq (.assign .local dkFo (.load .one (vv dkPa))) (.ite (tagIsE dkFo 3) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkFo)) (.seq eViewP (.seq (.assign .local dkCo (.load .one (vv lRp))) (.seq (.assign .local dkUo (.load .one (.op .add [(vv lRp), (.const 8)]))) (.seq (.assign .local dkEl (.load .one (.const (ecell C (C.PO + pinCount + 0))))) (.seq (.assign .local dkSl (.load .one (.const (ecell C (C.PO + PIN_STRING_OF_LIST))))) (.ite (.cmp .equal (vv dkCo) (vv dkSl)) (.ite (.cmp .equal (vv dkUo) (vv dkEl)) (.seq (.assign .local dkLt (.var .global gLit)) (.ite (.op .and [(vv dkLt), (.const 2)]) (.seq (.call (some (some (.local, dkC), none)) Str.fTc [(vv dkB)]) (.seq (.call (some (some (.local, dkR2), none)) fD [(vv kFu), (vv kD), (vv dkA), (vv dkC)]) (.return (vv dkR2)))) dkSI)) dkSI) dkSI)))))))) dkSI)) dkSI))
 
 
-
-/-- `defeqStuck`'s string-literal arm, the literal on the left (`r.defeq depth c b`). -/
-def strArmL (r : CoreFnsA) (fe : IFEnv) (depth : Nat) (a b : EIdx) (l : ConLeche.Literal) (fo : EIdx) : AM Bool :=
-  match l with
-  | .strVal st =>
-    if fo.tag == ETag.const then do
-      match ← view fo with
-      | .const cO usO => do
-        let el ← emptyLevels
-        let sl ← pinStringOfList
-        if cO = sl ∧ usO = el ∧ fe.strLit = true then do
-          let c ← strLitToConstructor st
-          r.defeq depth c b
-        else stuckIrrel r fe depth a b
-      | _ => stuckIrrel r fe depth a b
-    else stuckIrrel r fe depth a b
-  | _ => stuckIrrel r fe depth a b
-
-/-- The literal on the right (`r.defeq depth a c`). -/
-def strArmR (r : CoreFnsA) (fe : IFEnv) (depth : Nat) (a b : EIdx) (l : ConLeche.Literal) (fo : EIdx) : AM Bool :=
-  match l with
-  | .strVal st =>
-    if fo.tag == ETag.const then do
-      match ← view fo with
-      | .const cO usO => do
-        let el ← emptyLevels
-        let sl ← pinStringOfList
-        if cO = sl ∧ usO = el ∧ fe.strLit = true then do
-          let c ← strLitToConstructor st
-          r.defeq depth a c
-        else stuckIrrel r fe depth a b
-      | _ => stuckIrrel r fe depth a b
-    else stuckIrrel r fe depth a b
-  | _ => stuckIrrel r fe depth a b
 
 
 structure DkCodes2 (C : Ctx) : Prop where
@@ -2458,14 +1585,13 @@ structure DkCodes2 (C : Ctx) : Prop where
   ls : C.code.lookup LLeq.fLsGo = some (LLeq.lsParams.map (fun p => (p, ShapeHOL.one)), LLeq.lsGoBody, .one)
   dl : DlCodes C
   d : C.code.lookup fD = some (pmap dParams, dE C, .one)
-  tc : C.code.lookup Str.fTc = some ([(Str.tcH, ShapeHOL.one)], Str.tcBody C, .one)
 
 
 structure DkCodes (C : Ctx) (v : Bool) : Prop where
   si : C.code.lookup fSi = some (siParams.map (fun p => (p, ShapeHOL.one)), siBody, .one)
   ec : C.code.lookup fEc = some (ecParams.map (fun p => (p, ShapeHOL.one)), ecBody v C, .one)
 
-def dkBody (C : Ctx) : ProgHOL 64 := prologue dkLocals (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkA)) (.seq eViewP (.seq (.assign .local dkPa (vv lRp)) (.seq (.assign .local dkGa (vv lDg)) (.seq (.assign .local dkLa (vv lRn)) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkB)) (.seq eViewP (.seq (.assign .local dkPb (vv lRp)) (.seq (.assign .local dkGb (vv lDg)) (.seq (.assign .local dkLb (vv lRn)) (.ite (.cmp .equal (vv dkGa) (.const 8)) (.ite (.cmp .equal (vv dkGb) (.const 4)) (dkLA C) (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 4)) (.ite (.cmp .equal (vv dkGb) (.const 8)) (dkAL C) (.ite (.cmp .equal (vv dkGb) (.const 4)) dkAA (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI))) (.ite (.cmp .equal (vv dkGa) (.const 1)) (.ite (.cmp .equal (vv dkGb) (.const 1)) dkFv (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 3)) (.ite (.cmp .equal (vv dkGb) (.const 3)) dkCc (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 5)) dkEtaA (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI))))))))))))))))))
+def dkBody (C : Ctx) : ProgHOL 64 := prologue dkLocals (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkA)) (.seq eViewP (.seq (.assign .local dkPa (vv lRp)) (.seq (.assign .local dkGa (vv lDg)) (.seq (.assign .local dkLa (vv lRn)) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv dkB)) (.seq eViewP (.seq (.assign .local dkPb (vv lRp)) (.seq (.assign .local dkGb (vv lDg)) (.seq (.assign .local dkLb (vv lRn)) (.ite (.cmp .equal (vv dkGa) (.const 8)) (.ite (.cmp .equal (vv dkGb) (.const 4)) dkSI (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 4)) (.ite (.cmp .equal (vv dkGb) (.const 8)) dkSI (.ite (.cmp .equal (vv dkGb) (.const 4)) dkAA (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI))) (.ite (.cmp .equal (vv dkGa) (.const 1)) (.ite (.cmp .equal (vv dkGb) (.const 1)) dkFv (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 3)) (.ite (.cmp .equal (vv dkGb) (.const 3)) dkCc (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI)) (.ite (.cmp .equal (vv dkGa) (.const 5)) dkEtaA (.ite (.cmp .equal (vv dkGb) (.const 5)) dkEtaB dkSI))))))))))))))))))
 
 section
 variable {σ : Type}
@@ -2514,7 +1640,7 @@ variable {σ : Type}
 variable (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) (hc : DkCodes C mode.verifiedChecks)
   (hSI : ∀ (H : List (BitVec 64)) s1 d a b, C.H <+: H → d < 2 ^ 63 → SpecR (σ := σ) (Pre (ctxH C H) s1 (siParams.zip
     [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b])) siBody s1
-    (stuckIrrel (knot mode C n) C.fe d a b) (PostB (ctxH C H)))
+    (stuckIrrel mode (knot mode C n) C.fe d a b) (PostB (ctxH C H)))
   (hEC : ∀ (H : List (BitVec 64)) s1 d ty bd e, C.H <+: H → d < 2 ^ 63 → SpecR (σ := σ) (Pre (ctxH C H) s1 (ecParams.zip
     [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW ty, Enc.idxW bd, Enc.idxW e])) (ecBody mode.verifiedChecks C) s1
     (etaCert mode (knot mode C n) C.fe d ty bd e) (PostB (ctxH C H)))
@@ -2526,9 +1652,9 @@ abbrev DK : List MlS := ctxLocals ++ dkLocals
 theorem dk_si (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState)
     (Γ : Env) (M : Mem) (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hDd : Γ.get kD = some (BitVec.ofNat 64 d))
     (hA : Γ.get dkA = some (Enc.idxW a)) (hB : Γ.get dkB = some (Enc.idxW b)) :
-    SpecR (σ := σ) (Inv (ctxH C H) s Γ M DK) dkSI s (stuckIrrel (knot mode C n) C.fe d a b) (PostB (ctxH C Hb)) := by
+    SpecR (σ := σ) (Inv (ctxH C H) s Γ M DK) dkSI s (stuckIrrel mode (knot mode C n) C.fe d a b) (PostB (ctxH C Hb)) := by
   unfold dkSI
-  refine specR_congr (m' := stuckIrrel (knot mode C n) C.fe d a b >>= fun r => pure r) (by simp) ?_
+  refine specR_congr (m' := stuckIrrel mode (knot mode C n) C.fe d a b >>= fun r => pure r) (by simp) ?_
   refine specR_callNIH (C := ctxH C H) dkR fSi siParams [vv kFu, vv kD, vv dkA, vv dkB] siBody
     [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.si
     ⟨by simp [hFu], by simp [hDd], by simp [hA], by simp [hB], trivial⟩
@@ -2544,7 +1670,7 @@ theorem dk_etaA (d : Nat) (hdd : d < 2 ^ 63) (a b ty bd : EIdx) (Hb H : List (Bi
     (hB : Γ.get dkB = some (Enc.idxW b)) (hP : Γ.get dkPa = some P)
     (hm0 : (P + BitVec.ofNat 64 0, Enc.idxW ty) ∈ M) (hm1 : (P + BitVec.ofNat 64 8, Enc.idxW bd) ∈ M) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M DK) dkEtaA s
-      (do if ← etaCert mode (knot mode C n) C.fe d ty bd b then pure true else stuckIrrel (knot mode C n) C.fe d a b)
+      (do if ← etaCert mode (knot mode C n) C.fe d ty bd b then pure true else stuckIrrel mode (knot mode C n) C.fe d a b)
       (PostB (ctxH C Hb)) := by
   unfold dkEtaA
   refine specR_loadI' dkT (vv dkPa) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp [hP]) (by simp) hm0 ?_
@@ -2572,7 +1698,7 @@ theorem dk_etaB (d : Nat) (hdd : d < 2 ^ 63) (a b ty bd : EIdx) (Hb H : List (Bi
     (hB : Γ.get dkB = some (Enc.idxW b)) (hP : Γ.get dkPb = some P)
     (hm0 : (P + BitVec.ofNat 64 0, Enc.idxW ty) ∈ M) (hm1 : (P + BitVec.ofNat 64 8, Enc.idxW bd) ∈ M) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M DK) dkEtaB s
-      (do if ← etaCert mode (knot mode C n) C.fe d ty bd a then pure true else stuckIrrel (knot mode C n) C.fe d a b)
+      (do if ← etaCert mode (knot mode C n) C.fe d ty bd a then pure true else stuckIrrel mode (knot mode C n) C.fe d a b)
       (PostB (ctxH C Hb)) := by
   unfold dkEtaB
   refine specR_loadI' dkT (vv dkPb) P (P + BitVec.ofNat 64 0) (Enc.idxW ty) (by decide) (by simp [hP]) (by simp) hm0 ?_
@@ -2601,10 +1727,8 @@ variable (hc2 : DkCodes2 C)
     (PostB (ctxH C H)))
   (hLS : ∀ (H : List (BitVec 64)) s1 (u v : LsIdx), C.H <+: H →
     SpecR (σ := σ) (Pre (ctxH C H) s1 (LLeq.lsParams.zip [Enc.idxW u, Enc.idxW v, BitVec.ofNat 64 0])) LLeq.lsGoBody
-      s1 (lvlsEq? u v) (LLeq.PostOB (ctxH C H)))
-  (hTC : ∀ (H : List (BitVec 64)) s1 h str, C.H <+: H → s1.store.view h = some (.lit (.strVal str)) →
-    SpecR (σ := σ) (Pre (ctxH C H) s1 [(Str.tcH, Enc.idxW h)]) (Str.tcBody C) s1 (strLitToConstructor str) (PostK (ctxH C H)))
-include hok hc2 hD hLS hTC
+      s1 (lvlsEq? u v) (LLeq.PostLB (ctxH C H)))
+include hok hc2 hD hLS
 
 theorem dk_fv (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState) (Γ : Env) (M : Mem)
     (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hDd : Γ.get kD = some (BitVec.ofNat 64 d))
@@ -2614,7 +1738,7 @@ theorem dk_fv (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
     (hLb : Γ.get dkLb = some (BitVec.ofNat 64 (encEView (.fvar j ty2)).length)) (hPb : Γ.get dkPb = some Pb)
     (hMb : ∀ y ∈ wordsAt Pb (encEView (.fvar j ty2)), y ∈ M) (hlb : (encEView (.fvar j ty2)).length < 2 ^ 61) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M DK) dkFv s
-      (if i == j then pure true else stuckIrrel (knot mode C n) C.fe d a b) (PostB (ctxH C Hb)) := by
+      (if i == j then pure true else stuckIrrel mode (knot mode C n) C.fe d a b) (PostB (ctxH C Hb)) := by
   unfold dkFv
   refine specR_fvIdxI dkI1 dkLa dkPa ty1 i Pa (by decide) hLa hPa hMa hla (fun hi => ?_)
   refine specR_fvIdxI dkI2 dkLb dkPb ty2 j Pb (by decide) (by simp [hLb]) (by simp [hPb]) hMb hlb (fun hj => ?_)
@@ -2640,9 +1764,9 @@ theorem dk_cc (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
     (hmb0 : (Pb + BitVec.ofNat 64 0, Enc.idxW n2) ∈ M) (hmb1 : (Pb + BitVec.ofNat 64 8, Enc.idxW us2) ∈ M) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M DK) dkCc s
       (do if n1 = n2 then do
-            if ← liftFueled "level comparison" (← lvlsEq? us1 us2) then pure true
-            else stuckIrrel (knot mode C n) C.fe d a b
-          else stuckIrrel (knot mode C n) C.fe d a b) (PostB (ctxH C Hb)) := by
+            if ← lvlsEq? us1 us2 then pure true
+            else stuckIrrel mode (knot mode C n) C.fe d a b
+          else stuckIrrel mode (knot mode C n) C.fe d a b) (PostB (ctxH C Hb)) := by
   unfold dkCc
   refine specR_loadI' dkN1 (vv dkPa) Pa (Pa + BitVec.ofNat 64 0) (Enc.idxW n1) (by decide) (by simp [hPa]) (by simp) hma0 ?_
   refine specR_loadI' dkU1 _ (Pa + 8) (Pa + BitVec.ofNat 64 8) (Enc.idxW us1) (by decide) (by simp [sev, hPa]) rfl hma1 ?_
@@ -2661,20 +1785,19 @@ theorem dk_cc (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
   refine specR_callNIH (C := ctxH C H) dkL LLeq.fLsGo LLeq.lsParams [vv dkU1, vv dkU2, .const 0] LLeq.lsGoBody
     [Enc.idxW us1, Enc.idxW us2, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc2.ls
     ⟨by simp, by simp, rfl, trivial⟩
-    (LLeq.PostOB (ctxH C H)) (fun o w _ H' => H' = H ∧ w = LLeq.obW o)
+    (LLeq.PostLB (ctxH C H)) (fun o w _ H' => H' = H ∧ w = LLeq.obW (some o))
     (fun o w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu LLeq.lsParams _ rfl hlk)
       (hLS H s us1 us2 (hpb.trans hbH))) (fun ol w s1 H1 _ ⟨eH, hw⟩ => ?_)
   subst H1; subst hw
-  rcases ol with _ | ⟨_ | _⟩
-  · exact specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  rcases ol with _ | _
   · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    simp only [liftFueled, pure_bind, Bool.false_eq_true, ↓reduceIte]
+    simp only [Bool.false_eq_true, ↓reduceIte]
     exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s1 _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
   refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
   refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-  simp only [liftFueled, pure_bind, ↓reduceIte]
+  simp only [↓reduceIte]
   exact specR_returnI _ 1 rfl (fun t ht => ⟨H, hbH, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem dk_aa (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState) (Γ : Env) (M : Mem)
@@ -2689,9 +1812,9 @@ theorem dk_aa (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
           let fb ← getAppFn coreWalkFuel b
           if ← (knot mode C n).defeq d fa fb then do
             if ← defEqList (knot mode C n) C.fe d aa bb then pure true
-            else stuckIrrel (knot mode C n) C.fe d a b
-          else stuckIrrel (knot mode C n) C.fe d a b
-        else stuckIrrel (knot mode C n) C.fe d a b) (PostB (ctxH C Hb)) := by
+            else stuckIrrel mode (knot mode C n) C.fe d a b
+          else stuckIrrel mode (knot mode C n) C.fe d a b
+        else stuckIrrel mode (knot mode C n) C.fe d a b) (PostB (ctxH C Hb)) := by
   unfold dkAA
   refine specR_callNIH (C := ctxH C H) dkXa ExG.fGaa [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv dkA] (ExG.gaaBody C)
     [BitVec.ofNat 64 coreWalkFuel, Enc.idxW a] (by decide) rfl (by decide) hc2.gaa
@@ -2797,170 +1920,6 @@ theorem dk_aa (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)
   refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
   simp only [↓reduceIte]
   exact specR_returnI _ 1 rfl (fun t ht => ⟨H4, hbH4, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
-theorem dk_la (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState) (Γ : Env) (M : Mem)
-    (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hDd : Γ.get kD = some (BitVec.ofNat 64 d))
-    (hA : Γ.get dkA = some (Enc.idxW a)) (hB : Γ.get dkB = some (Enc.idxW b)) (l : ConLeche.Literal) (fo x : EIdx) (Pl Pp : BitVec 64)
-    (hPl : Γ.get dkPa = some Pl) (hPp : Γ.get dkPb = some Pp)
-    (hMl : ∀ y ∈ wordsAt Pl (encEView (.lit l)), y ∈ M) (hmp0 : (Pp + BitVec.ofNat 64 0, Enc.idxW fo) ∈ M)
-    (hv : s.store.view a = some (.lit l))
-    (hFle : Γ.get lFle = some C.FLe) (hDir : Γ.get lDir = some C.L.DIR) :
-    SpecR (σ := σ) (Inv (ctxH C H) s Γ M DK) (dkLA C) s (strArmL (knot mode C n) C.fe d a b l fo) (PostB (ctxH C Hb)) := by
-  unfold dkLA strArmL
-  have hpH : C.H <+: H := hpb.trans hbH
-  cases l with
-  | natVal m =>
-    refine specR_loadI' dkW0 (vv dkPa) Pl (Pl + BitVec.ofNat 64 0) 0 (by decide) (by simp [hPl]) (by simp)
-      (hMl _ (by simpa [encEView, Enc.encLit] using wordsAt_mem0 Pl 0 (limbs m) [])) ?_
-    refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-  | strVal st =>
-    refine specR_loadI' dkW0 (vv dkPa) Pl (Pl + BitVec.ofNat 64 0) 1 (by decide) (by simp [hPl]) (by simp)
-      (hMl _ (by simpa [encEView, Enc.encLit] using wordsAt_mem0 Pl 1 (strW st) [])) ?_
-    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    refine specR_loadI' dkFo (vv dkPb) Pp (Pp + BitVec.ofNat 64 0) (Enc.idxW fo) (by decide) (by simp [hPp]) (by simp) hmp0 ?_
-    refine specR_dropM ?_
-    refine Knot.specR_tagIteV dkFo fo 3 (by decide) (by decide) (by simp) (fun htc => ?_) (fun htc => ?_)
-    swap
-    · rw [ite_eq_right (show ¬ (fo.tag == ETag.const) = true by simpa [ETag.const] using htc)]
-      exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-    rw [ite_eq_left (show (fo.tag == ETag.const) = true by simp [htc, ETag.const])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp [hFle]) ?_
-    refine specR_assignI lDh (vv dkFo) (Enc.idxW fo) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H) fo (by simp) (by simp; rfl)
-      (by simp [hDir]; rfl) (by decide) (fun v P hv2 htn _ => ?_)
-    refine specR_congr (Big.view_bind_eq fo v _ s hv2) ?_
-    have h3 : v.tagN = 3 := by rw [htn, htc]; rfl
-    obtain ⟨cO, usO, rfl⟩ := UD.tagN_const h3
-    dsimp only
-    refine specR_loadI' dkCo (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW cO) (by decide) (by simp) (by simp)
-      (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW cO) [Enc.idxW usO] []) ?_
-    refine specR_loadI' dkUo _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW usO) (by decide) (by simp +decide [sev]) rfl
-      (by simpa [encEView, Enc.encConst] using wordsAt_mem1 P (Enc.idxW cO) (Enc.idxW usO) [] []) ?_
-    refine specR_dropM ?_
-    refine specR_pinXI (C := ctxH C H) (ctxOK_H hok H) emptyLevels 0 C.pins.emptyLevels _
-      (fun s hp => pinEmptyLevels_run (ctxOK_H hok H) hp) (pin_emptyLevels_cell (ctxOK_H hok H)) dkEl (by decide) ?_
-    unfold pinStringOfList
-    refine specR_pinAtI (C := ctxH C H) (ctxOK_H hok H) PIN_STRING_OF_LIST (by decide) dkSl (by decide) ?_
-    by_cases h1 : cO = (ctxH C H).pins.names[PIN_STRING_OF_LIST]'(by rw [(ctxOK_H hok H).pinsRel.1]; decide)
-    swap
-    · have hne : Enc.idxW cO ≠ Enc.idxW ((ctxH C H).pins.names[PIN_STRING_OF_LIST]'(by rw [(ctxOK_H hok H).pinsRel.1]; decide)) :=
-        fun e => h1 (Enc.idxW_inj e)
-      refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]) (fun h => absurd rfl h) (fun _ => ?_)
-      rw [ite_eq_right (fun h => h1 h.1)]
-      exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h1]) (fun _ => ?_) (fun h => absurd h (by decide))
-    by_cases h2 : usO = (ctxH C H).pins.emptyLevels
-    swap
-    · have hne : Enc.idxW usO ≠ Enc.idxW (ctxH C H).pins.emptyLevels := fun e => h2 (Enc.idxW_inj e)
-      refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]) (fun h => absurd rfl h) (fun _ => ?_)
-      rw [ite_eq_right (fun h => h2 h.2.1)]
-      exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h2]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_gLitI dkLt (by decide) ?_
-    by_cases hsl : (ctxH C H).fe.strLit = true
-    swap
-    · have hf : (ctxH C H).fe.strLit = false := by simpa using hsl
-      refine specR_ifI _ 0 (by simp [sev, litW_and2, hf, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
-      rw [ite_eq_right (fun h => hsl h.2.2)]
-      exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-    refine specR_ifI _ 2 (by simp [sev, litW_and2, hsl, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
-    rw [ite_eq_left ⟨h1, h2, hsl⟩]
-    refine specR_callKH (C := ctxH C H) dkC Str.fTc [Str.tcH] [vv dkA] (Str.tcBody C) [Enc.idxW a] (by decide) rfl (by decide)
-      hc2.tc ⟨by simp [hA], trivial⟩ (hTC H s a st hpH hv) (fun c s1 H1 hp1 => ?_)
-    refine specR_congr (m' := (knot mode C n).defeq d c b >>= fun r => pure r) (by simp) ?_
-    refine specR_callNIH (C := ctxH C H1) dkR2 fD dParams [vv kFu, vv kD, vv dkC, vv dkB] (dE C)
-      [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, Enc.idxW b] (by decide) rfl (by decide) hc2.d
-      ⟨by simp [hFu], by simp [hDd], by simp [hA, hB], by simp [hA, hB], trivial⟩
-      (PostB (ctxH C H1)) (fun r_ w _ _ => w = boolW r_) (fun r_ w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => hD H1 s1 d c b (hpH.trans hp1) hdd u hu (fun i hi _ => hlk i (by omega)))
-      (fun r w s2 H2 hp2 hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW r) (by simp) (fun t ht => ⟨H2, hbH.trans (hp1.trans hp2), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
-theorem dk_al (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) (Hb H : List (BitVec 64)) (hpb : C.H <+: Hb) (hbH : Hb <+: H) (s : AState) (Γ : Env) (M : Mem)
-    (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hDd : Γ.get kD = some (BitVec.ofNat 64 d))
-    (hA : Γ.get dkA = some (Enc.idxW a)) (hB : Γ.get dkB = some (Enc.idxW b)) (l : ConLeche.Literal) (fo x : EIdx) (Pl Pp : BitVec 64)
-    (hPl : Γ.get dkPb = some Pl) (hPp : Γ.get dkPa = some Pp)
-    (hMl : ∀ y ∈ wordsAt Pl (encEView (.lit l)), y ∈ M) (hmp0 : (Pp + BitVec.ofNat 64 0, Enc.idxW fo) ∈ M)
-    (hv : s.store.view b = some (.lit l))
-    (hFle : Γ.get lFle = some C.FLe) (hDir : Γ.get lDir = some C.L.DIR) :
-    SpecR (σ := σ) (Inv (ctxH C H) s Γ M DK) (dkAL C) s (strArmR (knot mode C n) C.fe d a b l fo) (PostB (ctxH C Hb)) := by
-  unfold dkAL strArmR
-  have hpH : C.H <+: H := hpb.trans hbH
-  cases l with
-  | natVal m =>
-    refine specR_loadI' dkW0 (vv dkPb) Pl (Pl + BitVec.ofNat 64 0) 0 (by decide) (by simp [hPl]) (by simp)
-      (hMl _ (by simpa [encEView, Enc.encLit] using wordsAt_mem0 Pl 0 (limbs m) [])) ?_
-    refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-  | strVal st =>
-    refine specR_loadI' dkW0 (vv dkPb) Pl (Pl + BitVec.ofNat 64 0) 1 (by decide) (by simp [hPl]) (by simp)
-      (hMl _ (by simpa [encEView, Enc.encLit] using wordsAt_mem0 Pl 1 (strW st) [])) ?_
-    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    dsimp only
-    refine specR_loadI' dkFo (vv dkPa) Pp (Pp + BitVec.ofNat 64 0) (Enc.idxW fo) (by decide) (by simp [hPp]) (by simp) hmp0 ?_
-    refine specR_dropM ?_
-    refine Knot.specR_tagIteV dkFo fo 3 (by decide) (by decide) (by simp) (fun htc => ?_) (fun htc => ?_)
-    swap
-    · rw [ite_eq_right (show ¬ (fo.tag == ETag.const) = true by simpa [ETag.const] using htc)]
-      exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-    rw [ite_eq_left (show (fo.tag == ETag.const) = true by simp [htc, ETag.const])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp [hFle]) ?_
-    refine specR_assignI lDh (vv dkFo) (Enc.idxW fo) (by decide) (by simp) ?_
-    refine specR_viewP (C := ctxH C H) fo (by simp) (by simp; rfl)
-      (by simp [hDir]; rfl) (by decide) (fun v P hv2 htn _ => ?_)
-    refine specR_congr (Big.view_bind_eq fo v _ s hv2) ?_
-    have h3 : v.tagN = 3 := by rw [htn, htc]; rfl
-    obtain ⟨cO, usO, rfl⟩ := UD.tagN_const h3
-    dsimp only
-    refine specR_loadI' dkCo (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW cO) (by decide) (by simp) (by simp)
-      (by simpa [encEView, Enc.encConst] using wordsAt_mem0 P (Enc.idxW cO) [Enc.idxW usO] []) ?_
-    refine specR_loadI' dkUo _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW usO) (by decide) (by simp +decide [sev]) rfl
-      (by simpa [encEView, Enc.encConst] using wordsAt_mem1 P (Enc.idxW cO) (Enc.idxW usO) [] []) ?_
-    refine specR_dropM ?_
-    refine specR_pinXI (C := ctxH C H) (ctxOK_H hok H) emptyLevels 0 C.pins.emptyLevels _
-      (fun s hp => pinEmptyLevels_run (ctxOK_H hok H) hp) (pin_emptyLevels_cell (ctxOK_H hok H)) dkEl (by decide) ?_
-    unfold pinStringOfList
-    refine specR_pinAtI (C := ctxH C H) (ctxOK_H hok H) PIN_STRING_OF_LIST (by decide) dkSl (by decide) ?_
-    by_cases h1 : cO = (ctxH C H).pins.names[PIN_STRING_OF_LIST]'(by rw [(ctxOK_H hok H).pinsRel.1]; decide)
-    swap
-    · have hne : Enc.idxW cO ≠ Enc.idxW ((ctxH C H).pins.names[PIN_STRING_OF_LIST]'(by rw [(ctxOK_H hok H).pinsRel.1]; decide)) :=
-        fun e => h1 (Enc.idxW_inj e)
-      refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]) (fun h => absurd rfl h) (fun _ => ?_)
-      rw [ite_eq_right (fun h => h1 h.1)]
-      exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h1]) (fun _ => ?_) (fun h => absurd h (by decide))
-    by_cases h2 : usO = (ctxH C H).pins.emptyLevels
-    swap
-    · have hne : Enc.idxW usO ≠ Enc.idxW (ctxH C H).pins.emptyLevels := fun e => h2 (Enc.idxW_inj e)
-      refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne]) (fun h => absurd rfl h) (fun _ => ?_)
-      rw [ite_eq_right (fun h => h2 h.2.1)]
-      exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, h2]) (fun _ => ?_) (fun h => absurd h (by decide))
-    refine specR_gLitI dkLt (by decide) ?_
-    by_cases hsl : (ctxH C H).fe.strLit = true
-    swap
-    · have hf : (ctxH C H).fe.strLit = false := by simpa using hsl
-      refine specR_ifI _ 0 (by simp [sev, litW_and2, hf, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
-      rw [ite_eq_right (fun h => hsl h.2.2)]
-      exact dk_si mode n C hc hSI hEC d hdd a b Hb H hpb (hbH) s _ _ (by simp [hFu]) (by simp [hDd]) (by simp [hA]) (by simp [hB])
-    refine specR_ifI _ 2 (by simp [sev, litW_and2, hsl, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
-    rw [ite_eq_left ⟨h1, h2, hsl⟩]
-    refine specR_callKH (C := ctxH C H) dkC Str.fTc [Str.tcH] [vv dkB] (Str.tcBody C) [Enc.idxW b] (by decide) rfl (by decide)
-      hc2.tc ⟨by simp [hB], trivial⟩ (hTC H s b st hpH hv) (fun c s1 H1 hp1 => ?_)
-    refine specR_congr (m' := (knot mode C n).defeq d a c >>= fun r => pure r) (by simp) ?_
-    refine specR_callNIH (C := ctxH C H1) dkR2 fD dParams [vv kFu, vv kD, vv dkA, vv dkC] (dE C)
-      [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW c] (by decide) rfl (by decide) hc2.d
-      ⟨by simp [hFu], by simp [hDd], by simp [hA, hB], by simp [hA, hB], trivial⟩
-      (PostB (ctxH C H1)) (fun r_ w _ _ => w = boolW r_) (fun r_ w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => hD H1 s1 d a c (hpH.trans hp1) hdd u hu (fun i hi _ => hlk i (by omega)))
-      (fun r w s2 H2 hp2 hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW r) (by simp) (fun t ht => ⟨H2, hbH.trans (hp1.trans hp2), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     SpecR (σ := σ) (Pre C s (dkParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b])) (dkBody C) s
@@ -3078,7 +2037,7 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     try dsimp only
-    exact dk_fv mode n C hok hc hSI hEC hc2 hD hLS hTC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) i1 i2 ty1 ty2 Pa Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    exact dk_fv mode n C hok hc hSI hEC hc2 hD hLS d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) i1 i2 ty1 ty2 Pa Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
       (fun y hy => List.mem_append_right _ (List.mem_append_left _ hy)) hla (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (fun y hy => List.mem_append_left _ hy) hlb
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -3250,7 +2209,7 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     try dsimp only
-    exact dk_cc mode n C hok hc hSI hEC hc2 hD hLS hTC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) n1 n2 us1 us2 Pa Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    exact dk_cc mode n C hok hc hSI hEC hc2 hD hLS d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) n1 n2 us1 us2 Pa Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
       (List.mem_append_right _ (by simpa [encEView, Enc.encConst] using wordsAt_mem0 Pa (Enc.idxW n1) [Enc.idxW us1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encConst] using wordsAt_mem1 Pa (Enc.idxW n1) (Enc.idxW us1) [] []))
       (by simpa [encEView, Enc.encConst] using wordsAt_mem0 Pb (Enc.idxW n2) [Enc.idxW us2] _)
@@ -3338,7 +2297,7 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     try dsimp only
-    exact dk_aa mode n C hok hc hSI hEC hc2 hD hLS hTC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    exact dk_aa mode n C hok hc hSI hEC hc2 hD hLS d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -3366,9 +2325,7 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     try dsimp only
-    exact dk_al mode n C hok hc hSI hEC hc2 hD hLS hTC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) l2 f1 x1 Pb Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-      (fun y hy => List.mem_append_left _ hy)
-      (List.mem_append_right _ (by simpa [encEView, Enc.encApp] using wordsAt_mem0 Pa (Enc.idxW f1) [Enc.idxW x1] [])) hvb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -3466,88 +2423,6 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     exact dk_etaA mode n C hc hSI hEC d hdd a b ty1 bd1 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pa (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pa (Enc.idxW ty1) [Enc.idxW bd1] []))
       (List.mem_append_right _ (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pa (Enc.idxW ty1) (Enc.idxW bd1) [] []))
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    try dsimp only
-    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
-      (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-    try dsimp only
-    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -3630,6 +2505,88 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     try dsimp only
     exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    try dsimp only
+    exact dk_etaB mode n C hc hSI hEC d hdd a b ty2 bd2 C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+      (by simpa [encEView, Enc.encBind] using wordsAt_mem0 Pb (Enc.idxW ty2) [Enc.idxW bd2] _)
+      (by simpa [encEView, Enc.encBind] using wordsAt_mem1 Pb (Enc.idxW ty2) (Enc.idxW bd2) [] _)
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+  · refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+    try dsimp only
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
@@ -3653,9 +2610,7 @@ theorem dk_spec (s : AState) (d : Nat) (hdd : d < 2 ^ 63) (a b : EIdx) :
   · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     try dsimp only
-    exact dk_la mode n C hok hc hSI hEC hc2 hD hLS hTC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) l1 f2 x2 Pa Pb (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
-      (fun y hy => List.mem_append_right _ (List.mem_append_left _ hy))
-      (by simpa [encEView, Enc.encApp] using wordsAt_mem0 Pb (Enc.idxW f2) [Enc.idxW x2] _) hva (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
+    exact dk_si mode n C hc hSI hEC d hdd a b C.H C.H (List.prefix_refl _) (List.prefix_refl _) s _ _ (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv]) (by simp +decide [Env.get, dkParams, ctxEnv])
   · refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))

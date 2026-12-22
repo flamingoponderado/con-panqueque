@@ -101,9 +101,9 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
   have hpl : p.toNat < b.size := by have := lt_of_byteL hq34 (by decide); simpa using this
   have hp1 : (p + 1).toNat = p.toNat + 1 := ConLeche.Frontend.usizeStep b p ((hp.lt_iff p).mpr hpl)
   have hb34 : byteAt b p = 34 := byteAt_of_byteL hp p 34 (by decide) hq34
-  -- ke := keyEnd b (p + 1)
-  obtain ⟨ke, hked⟩ : ∃ ke, ke = keyEnd b (p + 1) := ⟨_, rfl⟩
-  have hkeL := keyEnd_eq hp _ (p + 1) rfl
+  -- ke := keyEndU b (p + 1)
+  obtain ⟨ke, hked⟩ : ∃ ke, ke = keyEndU b (p + 1) := ⟨_, rfl⟩
+  have hkeL := keyEndU_eq hp (p + 1)
   rw [← hked, hp1] at hkeL
   have lb2 : u2.locals.lookup sB = some (.val (.word A)) := by lk [u2]; rw [lo1 sB (by decide)]; exact lb
   have ln2 : u2.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) := by
@@ -114,12 +114,14 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
     (eval_vv u2 sB _ lb2) (eval_vv u2 sN _ ln2)
     (by rw [eval_add_c u2 sHP _ _ lp2, hp1]; congr 3; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; try omega)
     (by lk [u2]; rw [lo1 sK (by decide)]; exact lK) (fun callee h1 h2 h3 => by
-      rw [hked]; exact keyEnd_refines (callEntryStateHOLFinite u2 callee) A b hp
+      rw [hked]; exact keyEndU_refines (callEntryStateHOLFinite u2 callee) A b hp
         (bytesAt_congr hb m1 d1 b1) (p + 1) (by omega) hc1.2.2.1 h1 h2 h3) (fun u3 hs3 => ?_)
   obtain ⟨m3, d3, g3, c3, b3, lk3, lo3⟩ := hs3
   have hc3 : HintCodes u3 := hc1.congr c3
   refine retP_ite (eval_eq_c u3 sK ke.toNat 0 (usz_lt ke) (by decide) lk3) (fun _ => retP_hang _ _) (fun hw => ?_)
   have hk0 : ke.toNat ≠ 0 := by intro h; simp [bw, h] at hw
+  have hkE : keyEnd b (p + 1) = ke := by
+    rw [hked]; exact keyEnd_eqU hp _ (by rw [← hked]; intro h; exact hk0 (by rw [h]; rfl))
   obtain ⟨hkel, hpke⟩ := keyEndL_lt b.data.toList (p.toNat + 1) (by rw [← hkeL]; exact hk0)
   rw [← hkeL] at hkel hpke
   replace hkel : ke.toNat < b.size := by simpa using hkel
@@ -133,7 +135,7 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
   have hkl : (ke - (p + 1)).toNat = ke.toNat - (p.toNat + 1) := by
     rw [USize.toNat_sub_of_le, hp1]; rw [USize.le_iff_toNat_le, hp1]; omega
   refine retP_call4 (v1 := A) (v2 := BitVec.ofNat 64 b.size) (v3 := BitVec.ofNat 64 p.toNat)
-    (v4 := BitVec.ofNat 64 (ke - (p + 1)).toNat) (v := BitVec.ofNat 64 (keyAt b p (ke - (p + 1))).ctorIdx)
+    (v4 := BitVec.ofNat 64 (ke - (p + 1)).toNat) (v := BitVec.ofNat 64 (keyOfMember b p ke).ctorIdx)
     (w0 := wKK) (by decide) hc3.2.2.2.2.2.2
     (eval_vv u3 sB _ lb3) (eval_vv u3 sN _ ln3) (eval_vv u3 sHP _ lp3)
     (by
@@ -141,15 +143,15 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
       rw [hkl]; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_sub, BitVec.toNat_add]; omega)
     (by rw [lo3 sKK (by decide)]; lk [u2]; rw [lo1 sKK (by decide)]; exact lKK)
     (fun callee h1 h2 h3 h4 => keyAt_refines (callEntryStateHOLFinite u3 callee) A b hp
-      (bytesAt_congr hb (m3.trans m1) (d3.trans d1) (b3.trans b1)) p (ke - (p + 1)) (by omega) h1 h2 h3 h4)
+      (bytesAt_congr hb (m3.trans m1) (d3.trans d1) (b3.trans b1)) p ke (by omega) h1 h2 h3 h4)
     (fun u4 hs4 => ?_)
   obtain ⟨m4, d4, g4, c4, b4, lkk4, lo4⟩ := hs4
   have hc4 : HintCodes u4 := hc3.congr c4
   refine retP_ite (eval_eq_c u4 sKK _ Key.kRegular.ctorIdx
-    (by have := key_ctorIdx_lt (keyAt b p (ke - (p + 1))); omega)
+    (by have := key_ctorIdx_lt (keyOfMember b p ke); omega)
     (by have := key_ctorIdx_lt Key.kRegular; omega) lkk4) (fun hw => ?_) (fun _ => retP_hang _ _)
-  have hkr : keyAt b p (ke - (p + 1)) = .kRegular := key_ctorIdx_inj (by
-    by_cases h : (keyAt b p (ke - (p + 1))).ctorIdx = Key.kRegular.ctorIdx
+  have hkr : keyOfMember b p ke = .kRegular := key_ctorIdx_inj (by
+    by_cases h : (keyOfMember b p ke).ctorIdx = Key.kRegular.ctorIdx
     · exact h
     · simp [bw, h] at hw)
   have lb4 : u4.locals.lookup sB = some (.val (.word A)) := by rw [lo4 sB (by decide)]; exact lb3
@@ -188,8 +190,8 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
   have ln5 : u5.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) := by
     rw [lo5 sN (by decide)]; exact ln4
   -- numEnd
-  obtain ⟨e, hed⟩ : ∃ x, x = numEnd b vv' := ⟨_, rfl⟩
-  have heL := numEnd_eq hp vv' hvle
+  obtain ⟨e, hed⟩ : ∃ x, x = numEndU b vv' := ⟨_, rfl⟩
+  have heL := numEndU_eq hp vv' hvle
   rw [← hed] at heL
   have hele : e.toNat ≤ b.size := by
     have := numEndL_le b.data.toList vv'.toNat (by simpa using hvle)
@@ -200,7 +202,7 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
     (by rw [lo5 sE2 (by decide), lo4 sE2 (by decide), lo3 sE2 (by decide)]; lk [u2]
         rw [lo1 sE2 (by decide)]; exact lE)
     (fun callee h1 h2 h3 => by
-      rw [hed]; exact numEnd_refines (callEntryStateHOLFinite u5 callee) A b hp
+      rw [hed]; exact numEndU_refines (callEntryStateHOLFinite u5 callee) A b hp
         (bytesAt_congr hb (m5.trans (m4.trans (m3.trans m1))) (d5.trans (d4.trans (d3.trans d1)))
           (b5.trans (b4.trans (b3.trans b1)))) vv' hvle hc5.2.1 h1 h2 h3)
     (fun u6 hs6 => ?_)
@@ -212,6 +214,8 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
   rw [bw_eq _ _ (usz_lt e) (usz_lt vv')] at hcmp2
   refine retP_ite hcmp2 (fun _ => retP_hang _ _) (fun hw => ?_)
   have hev : e.toNat ≠ vv'.toNat := by intro h; simp [bw, h] at hw
+  have hnE : numEnd b vv' = e := by
+    rw [hed]; exact numEnd_eqU hp _ hvle (by rw [← hed]; intro h; exact hev (by rw [h]))
   have lb6 : u6.locals.lookup sB = some (.val (.word A)) := by rw [lo6 sB (by decide)]; exact lb5
   have ln6 : u6.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) := by
     rw [lo6 sN (by decide)]; exact ln5
@@ -295,44 +299,12 @@ theorem hvr_sound (u0 : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteA
   · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
   · have h34 : (byteAt b v == 34) = false := by rw [hbyte]; rfl
     have h123 : (byteAt b v == 123) = true := by rw [hbyte]; rfl
-    simp only [scanHints, h34, h123, Bool.false_eq_true, ↓reduceIte, ← hpd, bne_false_of hb34, ← hked, hke0,
-      hkr, ← hvd, beq_false_of_toNat hvp, ← hed, beq_false_of_toNat hev, ← hqd, hb125]
+    simp only [scanHints, h34, h123, Bool.false_eq_true, ↓reduceIte, ← hpd, bne_false_of hb34, hkE, hke0,
+      hkr, ← hvd, beq_false_of_toNat hvp, hnE, beq_false_of_toNat hev, ← hqd, hb125]
     rfl
   · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 
-
-/-- `x = abbrev` exactly when the byte after the quote is `a` (on a quoted hint con-leche accepts). -/
-theorem hint_quoted {b : ByteArray} (hp : Plat b) {v e : USize} {x : HintsRec} (hvl : v.toNat < b.size)
-    (hbyte : byteAt b v = 34) (h : scanHints b v = .ok x e) :
-    (x = .«abbrev» ∧ (byteL b.data.toList (v.toNat + 1)).toNat = 97) ∨
-    (x = .«opaque» ∧ (byteL b.data.toList (v.toNat + 1)).toNat = 111) := by
-  have hroom := hp.room
-  have hv1 : (v + 1).toNat = v.toNat + 1 := ConLeche.Frontend.usizeStep b v ((hp.lt_iff v).mpr hvl)
-  have ma := matchLit_L hp "abbrev\"".toUTF8 (by decide) (by decide) _ (v + 1) 0 rfl
-    (by have : "abbrev\"".toUTF8.size = 7 := by decide
-        rw [this, hv1]; simp only [USize.toNat_zero]; omega) (by simp)
-  have mo := matchLit_L hp "opaque\"".toUTF8 (by decide) (by decide) _ (v + 1) 0 rfl
-    (by have : "opaque\"".toUTF8.size = 7 := by decide
-        rw [this, hv1]; simp only [USize.toNat_zero]; omega) (by simp)
-  have da : "abbrev\"".toUTF8.data.toList = [97, 98, 98, 114, 101, 118, 34] := by decide
-  have dq : "opaque\"".toUTF8.data.toList = [111, 112, 97, 113, 117, 101, 34] := by decide
-  simp only [da, dq, List.drop_zero, USize.toNat_zero, hv1] at ma mo
-  have hb34 : (byteAt b v == 34) = true := by rw [hbyte]; rfl
-  rw [scanHints, ite_eq_left hb34, ma, mo] at h
-  split at h
-  · rename_i ha
-    simp only [ScanRes.ok.injEq] at h
-    left; refine ⟨h.1.symm, ?_⟩
-    have := litsL_get _ _ _ 0 ha 0 (by decide)
-    simp at this; rw [this]; rfl
-  · split at h
-    · rename_i ha ho
-      simp only [ScanRes.ok.injEq] at h
-      right; refine ⟨h.1.symm, ?_⟩
-      have := litsL_get _ _ _ 0 ho 0 (by decide)
-      simp at this; rw [this]; rfl
-    · simp at h
 
 def fHintV := ofString "hintValue"
 
@@ -422,7 +394,7 @@ theorem hvFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
       (eval_vv t3 sI _ li3) (by lk [t3, t2])
       (fun callee h1 h2 h3 => hiFun_sound (callEntryStateHOLFinite t3 callee) A b hp (bytesAt_congr hb rfl rfl rfl)
         hc.1 v hv h1 h2 h3) (fun w1 u1 hq1 hs1 => ?_)
-    obtain ⟨e1', -, -, x, hx⟩ := hq1
+    obtain ⟨e1', -, -, x, hx, hxq⟩ := hq1
     obtain ⟨m1, d1, g1, c1, b1, le1, lo1⟩ := hs1
     have hv1 : (v + 1).toNat = v.toNat + 1 := ConLeche.Frontend.usizeStep b v ((hp.lt_iff v).mpr hvl)
     have e2 := bAt_spec u1 A b.data.toList sC (.op .add [vv sI, .const 1]) (v.toNat + 1) (bytesAt_congr hb m1 d1 b1)
@@ -433,7 +405,7 @@ theorem hvFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
     refine retP_seq e2 ?_ rfl rfl rfl rfl rfl
     let u2 := setVarHOLFinite sC (.val (.word (BitVec.ofNat 64 (byteL b.data.toList (v.toNat + 1)).toNat))) u1
     have hc2 := UInt8.toNat_lt (byteL b.data.toList (v.toNat + 1))
-    rcases hint_quoted hp hvl hbyte hx with ⟨rfl, h97⟩ | ⟨rfl, h111⟩
+    rcases hxq hbyte with ⟨rfl, h97⟩ | ⟨rfl, h111⟩
     · refine retP_ite (eval_eq_c u2 sC (byteL b.data.toList (v.toNat + 1)).toNat 97 (by omega) (by decide) (by lk [u2])) (fun _ => ?_) (fun hw => ?_)
       · exact retP_return_const u2 1 _ ⟨_, e1', hx, rfl, by simp [hintN]⟩
       · simp [bw, h97] at hw

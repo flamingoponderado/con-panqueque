@@ -26,10 +26,10 @@ open ConLeche ConLeche.Frontend
 
 /-- Pin slot of each pinned operation, and its ground's slots. -/
 def opTable : List (Nat × List Nat) :=
-  [(14, [14]), (15, [15]), (16, [14, 16]), (17, [15, 17]), (18, [15, 17, 18]), (19, [19]), (20, [20]),
-   (21, [14, 16, 20, 21]), (22, [14, 16, 20, 22]), (23, [20, 22, 23]), (24, [15, 17, 20, 21, 22, 24]),
-   (25, [15, 16, 17, 20, 21, 22, 25]), (26, [15, 17, 20, 21, 22, 26]), (27, [16, 17, 20, 27]),
-   (28, [16, 20, 21, 28])]
+  [(13, [13]), (14, [14]), (15, [13, 15]), (16, [14, 16]), (17, [14, 16, 17]), (18, [18]), (19, [19]),
+   (20, [13, 15, 19, 20]), (21, [13, 15, 19, 21]), (22, [19, 21, 22]), (23, [14, 16, 19, 20, 21, 23]),
+   (24, [14, 15, 16, 19, 20, 21, 24]), (25, [14, 16, 19, 20, 21, 25]), (26, [15, 16, 19, 26]),
+   (27, [15, 19, 20, 27])]
 
 theorem opTable_bool : (ConLeche.natDivModNames ++ ConLeche.natOpNames).all (fun c => opTable.any (fun og =>
     pinNames[og.1]? == some c && natOpDeps c == og.2.map (fun g => pinNames[g]!))) = true := by
@@ -40,7 +40,7 @@ theorem opTable_back : opTable.all (fun og => (ConLeche.natDivModNames.contains 
     true := by
   decide +kernel
 
-theorem opTable_lt : ∀ og ∈ opTable, og.1 < 52 ∧ ∀ g ∈ og.2, g < 52 := by decide
+theorem opTable_lt : ∀ og ∈ opTable, og.1 < 63 ∧ ∀ g ∈ og.2, g < 63 := by decide
 
 theorem opTable_spec {c : Name} (hc : (ConLeche.natDivModNames.contains c || ConLeche.natOpNames.contains c) = true) :
     ∃ o gs, (o, gs) ∈ opTable ∧ pinNames[o]? = some c ∧ natOpDeps c = gs.map (fun g => pinNames[g]!) := by
@@ -75,9 +75,9 @@ theorem denoteNL_get' {st : EStore} : ∀ {hs : List NIdx} {xs : List ConLeche.N
   | _ :: _, [], h => h.elim
 
 theorem pinH_denote {st : EStore} {pinH : Array NIdx} (hp : denoteNL st pinH.toList pinNames) (i : Nat)
-    (hi : i < 52) : denoteN st.ns pinH[i]! = some pinNames[i]! := by
+    (hi : i < 63) : denoteN st.ns pinH[i]! = some pinNames[i]! := by
   obtain ⟨hl, hg⟩ := denoteNL_get' hp
-  have hlen : pinNames.length = 52 := by decide
+  have hlen : pinNames.length = 63 := by decide
   have hi' : i < pinH.size := by simp at hl; omega
   have := hg i (by omega) (by simpa using hi')
   rw [getElem!_pos pinH i hi', getElem!_pos pinNames i (by omega)]
@@ -341,17 +341,17 @@ theorem seedW_iff {st : EStore} (hwf : StoreWF st) {pinH : Array NIdx} (hp : den
     split at hdi
     · rename_i cvP x hcvP _
       simp only [Option.some.injEq] at hdi
-      have ho52 := (opTable_lt _ hog).1
-      have hg52 := (opTable_lt _ hog).2 g hg
+      have ho63 := (opTable_lt _ hog).1
+      have hg63 := (opTable_lt _ hog).2 g hg
       have hname : cvP.name = pinNames[o]! := by
         have h1 := (denoteCV_inv hcvP).1
-        rw [hcv, pinH_denote hp o ho52] at h1
+        rw [hcv, pinH_denote hp o ho63] at h1
         exact (Option.some.inj h1).symm
       obtain ⟨hop, hdeps⟩ := opTable_op hog
       refine ⟨cvP.name, ?_, pinNames[g]!, ?_, ?_, hij⟩
       · rw [← hdi]; simp only [ConLeche.Frontend.isNatOpRecord]; rw [hname]; simp only [hop, ite_true]
       · rw [hname, hdeps]; exact List.mem_map_of_mem hg
-      · rw [← firstW_denote hwf hL (pinH_denote hp g hg52)]; exact hf
+      · rw [← firstW_denote hwf hL (pinH_denote hp g hg63)]; exact hf
     · cases hdi
   · rintro ⟨c, hc, g', hg', hf, hij⟩
     cases hXi : X.toArray[i]! with
@@ -362,8 +362,8 @@ theorem seedW_iff {st : EStore} (hwf : StoreWF st) {pinH : Array NIdx} (hp : den
       · rename_i hop
         simp only [Option.some.injEq] at hc; subst hc
         obtain ⟨o, gs, hog, hpo, hdeps⟩ := opTable_spec hop
-        have ho52 := (opTable_lt _ hog).1
-        have hpl : pinNames.length = 52 := by decide
+        have ho63 := (opTable_lt _ hog).1
+        have hpl : pinNames.length = 63 := by decide
         have hpo2 : pinNames[o]! = cvP.name := by
           rw [getElem!_pos pinNames o (by omega)]
           rw [List.getElem?_eq_getElem (by omega)] at hpo
@@ -379,12 +379,12 @@ theorem seedW_iff {st : EStore} (hwf : StoreWF st) {pinH : Array NIdx} (hp : den
             obtain ⟨rfl, -, -⟩ := hdi
             have hn := (denoteCV_inv hcvQ).1
             have hname : cv.name = pinH[o]! :=
-              denoteN_injS hwf hn (by rw [pinH_denote hp o ho52, hpo2])
+              denoteN_injS hwf hn (by rw [pinH_denote hp o ho63, hpo2])
             rw [hdeps] at hg'
             obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hg'
-            have hg52 := (opTable_lt _ hog).2 g hg
+            have hg63 := (opTable_lt _ hog).2 g hg
             exact ⟨o, gs, hog, ⟨cv, v, hh', hLi, hname⟩, g, hg,
-              by rw [firstW_denote hwf hL (pinH_denote hp g hg52)]; exact hf, hij⟩
+              by rw [firstW_denote hwf hL (pinH_denote hp g hg63)]; exact hf, hij⟩
           · cases hdi
         | _ =>
           rw [hLi] at hdi

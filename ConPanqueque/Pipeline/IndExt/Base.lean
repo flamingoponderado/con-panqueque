@@ -101,7 +101,19 @@ theorem envExt_prepend {X₁ X₂ : Env} (R : List ConstantInfo) (Qr : List Proj
     intro n ⟨ci, h⟩ hm; rw [(hfr1 n hm).1] at h; cases h
   -- the plain lookups
   have fe : ∀ (X : Env) (ts : List ProjTable) n, Env.find? ⟨X.consts, ts⟩ n = X.find? n := fun _ _ _ => rfl
-  refine ⟨fun n ci h => ?_, fun T hT => ?_, ?_⟩
+  have hdefs : ∀ n cv v h, Env.find? ⟨R ++ X₂.consts, Qr ++ X₂.tables⟩ n = some (.defnInfo cv v h) →
+      Env.find? ⟨R ++ X₁.consts, Qr ++ X₁.tables⟩ n = some (.defnInfo cv v h) := by
+    intro n cv v h hf
+    rcases find?_prepend_mem hf with ⟨hm, hn⟩ | ⟨hn, h1⟩
+    · have hmn : n ∈ R.map (·.name) := List.mem_map.mpr ⟨_, hm, hn⟩
+      rw [find?_prepend] at hf ⊢
+      have e : Env.find? ⟨X₁.consts, Qr ++ X₁.tables⟩ n = X₁.find? n := rfl
+      have e2 : Env.find? ⟨X₂.consts, Qr ++ X₂.tables⟩ n = X₂.find? n := rfl
+      rw [e, (hfr1 _ hmn).1]; rw [e2, (hfr1 _ hmn).2] at hf
+      exact hf
+    · rw [find?_prepend_of_not_mem hn]
+      exact hx.defs n cv v h h1
+  refine ⟨fun n ci h => ?_, fun T hT => ?_, ?_, hdefs⟩
   · rcases find?_prepend_mem h with ⟨hm, rfl⟩ | ⟨hn, h1⟩
     · -- found in `R`: the same element on the other side
       rw [find?_prepend] at h ⊢
@@ -120,7 +132,7 @@ theorem envExt_prepend {X₁ X₂ : Env} (R : List ConstantInfo) (Qr : List Proj
         obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp hT
         rw [show Env.find? ⟨X₂.consts, Qr ++ X₂.tables⟩ T = X₂.find? T from rfl, hx.find T ci (by simpa [fe] using hci)]
         rfl
-    rw [if_pos hT, if_pos hT2]
+    rw [ite_eq_left hT, ite_eq_left hT2]
     simp only [List.find?_append]
     cases hq : Qr.find? (·.structName == T) with
     | some t => rfl
@@ -133,7 +145,7 @@ theorem envExt_prepend {X₁ X₂ : Env} (R : List ConstantInfo) (Qr : List Proj
         have := hx.table T hT1
         unfold Env.findTable? at this
         obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp hT1
-        rw [if_pos hT1, if_pos (by rw [hx.find T ci hci]; rfl)] at this
+        rw [ite_eq_left hT1, ite_eq_left (by rw [hx.find T ci hci]; rfl)] at this
         exact this
   · obtain ⟨hwf, hnat, hrc0, htc0, hbool⟩ := hx.facts
     have nR : ∀ m, (∀ c ∈ R, c.name ≠ m) → m ∉ R.map (·.name) := by
@@ -164,13 +176,13 @@ theorem envExt_prepend {X₁ X₂ : Env} (R : List ConstantInfo) (Qr : List Proj
           have hst : tbl.structName = T := by simpa using List.find?_some hT
           have hT1 : (X₁.find? T).isSome = true := by
             have := ht1 tbl (List.mem_of_find?_eq_some hT); rwa [hst] at this
-          have : X₁.findTable? T = some tbl := by unfold Env.findTable?; rw [if_pos hT1]; exact hT
+          have : X₁.findTable? T = some tbl := by unfold Env.findTable?; rw [ite_eq_left hT1]; exact hT
           exact find?_prepend_isSome (htc0 T tbl this)
       · cases hT
     · have hop : ∀ m ∈ natOpNames, m ∉ R.map (·.name) := fun m hm => nR m (fun c hc e => by
         have := (hfr c hc).1.1; rw [e] at this; simp [natOpName, hm] at this)
       have n4 := nR boolTrueName (fun c hc => (hfr c hc).1.2.2.2.2.2.1)
-      have n5 := nR boolFalseName (fun c hc => (hfr c hc).1.2.2.2.2.2.2)
+      have n5 := nR boolFalseName (fun c hc => (hfr c hc).1.2.2.2.2.2.2.1)
       rw [keep _ (hop _ (by simp [natOpNames])), keep _ (hop _ (by simp [natOpNames])), keep _ n4, keep _ n5]
       exact hbool
 

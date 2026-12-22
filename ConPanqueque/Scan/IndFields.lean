@@ -43,6 +43,11 @@ def optWord : Option Nat → BitVec 64
   | none => BitVec.ofNat 64 listSentinel
   | some x => natW x
 
+/-- An optional flag's word. -/
+def flagWord : Option Bool → BitVec 64
+  | none => BitVec.ofNat 64 listSentinel
+  | some x => bw (x = true)
+
 theorem optWord_ne (x : Nat) : optWord (some x) ≠ optWord none := by
   intro h
   have := congrArg BitVec.toNat h
@@ -69,6 +74,12 @@ theorem slotOK_opt {b : ByteArray} {w : BitVec 64} {sv : SVal} (h : SlotOK b w s
   · simpa [SlotOK, SVal.opt, optWord, listSentinel] using h
   · cases sv <;> simp [SVal.kind] at hk; simpa [SlotOK, SVal.opt, optWord, natW] using h
 
+theorem slotOK_optB {b : ByteArray} {w : BitVec 64} {sv : SVal} (h : SlotOK b w sv)
+    (hk : sv = .p (2 ^ 63) ∨ sv.kind = 3) : w = flagWord sv.optB := by
+  rcases hk with rfl | hk
+  · simpa [SlotOK, SVal.optB, flagWord, listSentinel] using h
+  · cases sv <;> simp [SVal.kind] at hk; exact h
+
 /-- A slot's kind, when the spec writes only that kind to it. -/
 theorem slots_kind {b : ByteArray} {sp : ObjSpec} {slots0 slots' : List SVal} (h : SlotsOK b sp slots0 slots')
     (sl K : Nat) (hl : sl < slots0.length) (h0 : slots0[sl].kind = K)
@@ -82,11 +93,11 @@ theorem slots_kind {b : ByteArray} {sp : ObjSpec} {slots0 slots' : List SVal} (h
     simp only [Option.some.injEq, Prod.mk.injEq] at this
     exact this.2
 
-/-- An optional slot: its initial value, or a number. -/
-theorem slots_opt {b : ByteArray} {sp : ObjSpec} {slots0 slots' : List SVal} (h : SlotsOK b sp slots0 slots')
-    (sl : Nat) (hl : sl < slots0.length)
-    (hw : ∀ e ∈ sp.keys, e.2.2.wr.map Prod.fst = some sl → e.2.2.wr = some (sl, 0)) (hl' : sl < slots'.length) :
-    slots'[sl] = slots0[sl] ∨ slots'[sl].kind = 0 := by
+/-- An optional slot: its initial value, or a value of the one kind written to it. -/
+theorem slots_optK {b : ByteArray} {sp : ObjSpec} {slots0 slots' : List SVal} (h : SlotsOK b sp slots0 slots')
+    (sl K : Nat) (hl : sl < slots0.length)
+    (hw : ∀ e ∈ sp.keys, e.2.2.wr.map Prod.fst = some sl → e.2.2.wr = some (sl, K)) (hl' : sl < slots'.length) :
+    slots'[sl] = slots0[sl] ∨ slots'[sl].kind = K := by
   rcases h.2.1 sl hl hl' with he | he
   · exact Or.inl he
   · obtain ⟨e, hm, hwe⟩ := wrBy_kind he
@@ -94,6 +105,13 @@ theorem slots_opt {b : ByteArray} {sp : ObjSpec} {slots0 slots' : List SVal} (h 
     rw [hwe] at this
     simp only [Option.some.injEq, Prod.mk.injEq] at this
     exact Or.inr this.2
+
+/-- An optional number's slot. -/
+theorem slots_opt {b : ByteArray} {sp : ObjSpec} {slots0 slots' : List SVal} (h : SlotsOK b sp slots0 slots')
+    (sl : Nat) (hl : sl < slots0.length)
+    (hw : ∀ e ∈ sp.keys, e.2.2.wr.map Prod.fst = some sl → e.2.2.wr = some (sl, 0)) (hl' : sl < slots'.length) :
+    slots'[sl] = slots0[sl] ∨ slots'[sl].kind = 0 :=
+  slots_optK h sl 0 hl hw hl'
 
 theorem getD_of {l : List SVal} {k : Nat} (h : k < l.length) : l.getD k default = l[k] := by
   simp [List.getD_eq_getElem?_getD, List.getElem?_eq_getElem h]
@@ -103,7 +121,7 @@ theorem getD_of {l : List SVal} {k : Nat} (h : k < l.length) : l.getD k default 
 def IndTypeField (b : ByteArray) (r : IndTypeRec) : Nat → BitVec 64 → Prop
   | 0, w => ListAt b w r.ctors
   | 1, w => w = bw (r.isRec = true)
-  | 2, w => w = bw (r.isReflexive = true)
+  | 2, w => ListAt b w r.all
   | 3, w => w = bw (r.isUnsafe = true)
   | 4, w => ListAt b w r.cv.levelParams
   | 5, w => w = natW r.cv.name
@@ -111,6 +129,11 @@ def IndTypeField (b : ByteArray) (r : IndTypeRec) : Nat → BitVec 64 → Prop
   | 7, w => w = natW r.numNested
   | 8, w => w = natW r.numParams
   | 9, w => w = natW r.cv.type
+  | 10, w => w = flagWord r.isImpredicative
+  | 11, w => w = flagWord r.isK
+  | 12, w => w = flagWord r.hasProjections
+  | 13, w => w = flagWord r.hasEta
+  | 14, w => w = flagWord r.hasLargeElim
   | _, _ => True
 
 def IndCtorField (b : ByteArray) (r : IndCtorRec) : Nat → BitVec 64 → Prop
@@ -135,6 +158,7 @@ def IndRecField (b : ByteArray) (r : IndRecRec) : Nat → BitVec 64 → Prop
   | 7, w => w = natW r.numParams
   | 8, w => ∃ (p e : USize), w = BitVec.ofNat 64 p.toNat ∧ scanRules b p = .ok r.rules e
   | 9, w => w = natW r.cv.type
+  | 10, w => ListAt b w r.all
   | _, _ => True
 
 def RuleField (r : RuleRec) : Nat → BitVec 64 → Prop
@@ -159,18 +183,17 @@ theorem indTypeField_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))))
-    (k : Nat) (hk : k < 10) (r : IndTypeRec) (e0 : USize) (hd : scanIndType b i = .ok r e0) :
+    (k : Nat) (hk : k < 15) (r : IndTypeRec) (e0 : USize) (hd : scanIndType b i = .ok r e0) :
     RetP t (recFun indTypeSpec indTypeInits (vv (slotName k))) (IndTypeField b r k) := by
   refine retP_mono (indTypeSlot_sound t A b hp hb hc i hi lb ln li k hk r e0 hd) ?_
   rintro w ⟨sl, rfl, hS, hw⟩
-  have hlen : sl.length = 10 := hS.1
+  have hlen : sl.length = 15 := hS.1
   have hw' := hw (by omega)
-  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 by omega) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 ∨ k = 11 ∨ k = 12 ∨ k = 13 ∨ k = 14 by omega) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
   simp (disch := omega) only [IndTypeField, indTypeOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem, Option.getD_some]
   · exact slotOK_l hw' (slots_kind hS 0 1 (by decide) rfl (by decide) (by omega))
   · exact slotOK_b hw' (slots_kind hS 1 3 (by decide) rfl (by decide) (by omega))
-  · exact slotOK_b hw' (slots_kind hS 2 3 (by decide) rfl (by decide) (by omega))
+  · exact slotOK_l hw' (slots_kind hS 2 1 (by decide) rfl (by decide) (by omega))
   · exact slotOK_b hw' (slots_kind hS 3 3 (by decide) rfl (by decide) (by omega))
   · exact slotOK_l hw' (slots_kind hS 4 1 (by decide) rfl (by decide) (by omega))
   · exact slotOK_n hw' (slots_kind hS 5 0 (by decide) rfl (by decide) (by omega))
@@ -178,6 +201,11 @@ theorem indTypeField_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b
   · exact slotOK_n hw' (slots_kind hS 7 0 (by decide) rfl (by decide) (by omega))
   · exact slotOK_n hw' (slots_kind hS 8 0 (by decide) rfl (by decide) (by omega))
   · exact slotOK_n hw' (slots_kind hS 9 0 (by decide) rfl (by decide) (by omega))
+  · exact slotOK_optB hw' (slots_optK hS 10 3 (by decide) (by decide) (by omega))
+  · exact slotOK_optB hw' (slots_optK hS 11 3 (by decide) (by decide) (by omega))
+  · exact slotOK_optB hw' (slots_optK hS 12 3 (by decide) (by decide) (by omega))
+  · exact slotOK_optB hw' (slots_optK hS 13 3 (by decide) (by decide) (by omega))
+  · exact slotOK_optB hw' (slots_optK hS 14 3 (by decide) (by decide) (by omega))
 
 theorem indCtorField_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
     (hb : BytesAt t A b.data.toList) (hc : ScanCodes t) (i : USize) (hi : i.toNat ≤ b.size)
@@ -216,14 +244,13 @@ theorem indRecField_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b 
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))))
-    (k : Nat) (hk : k < 10) (r : IndRecRec) (e0 : USize) (hd : scanIndRec b i = .ok r e0) :
+    (k : Nat) (hk : k < 11) (r : IndRecRec) (e0 : USize) (hd : scanIndRec b i = .ok r e0) :
     RetP t (recFun indRecSpec indRecInits (vv (slotName k))) (IndRecField b r k) := by
   refine retP_mono (indRecSlot_sound t A b hp hb hc (sub0_ok t hc hic) i hi lb ln li k hk r e0 hd) ?_
   rintro w ⟨sl, rfl, hS, hw⟩
-  have hlen : sl.length = 10 := hS.1
+  have hlen : sl.length = 11 := hS.1
   have hw' := hw (by omega)
-  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 by omega) with
-    rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
+  rcases (show k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 ∨ k = 4 ∨ k = 5 ∨ k = 6 ∨ k = 7 ∨ k = 8 ∨ k = 9 ∨ k = 10 by omega) with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
   simp (disch := omega) only [IndRecField, indRecOf, List.getD_eq_getElem?_getD, List.getElem?_eq_getElem, Option.getD_some]
   · exact slotOK_b hw' (slots_kind hS 0 3 (by decide) rfl (by decide) (by omega))
   · exact slotOK_b hw' (slots_kind hS 1 3 (by decide) rfl (by decide) (by omega))
@@ -248,6 +275,7 @@ theorem indRecField_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b 
       obtain ⟨-, rfl⟩ := hsc
       exact ⟨v, e', hw', by simp only [SVal.pos]; rw [rescanL_of hr]; exact hr⟩
   · exact slotOK_n hw' (slots_kind hS 9 0 (by decide) rfl (by decide) (by omega))
+  · exact slotOK_l hw' (slots_kind hS 10 1 (by decide) rfl (by decide) (by omega))
 
 theorem ruleField_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
     (hb : BytesAt t A b.data.toList) (hc : ScanCodes t) (i : USize) (hi : i.toNat ≤ b.size)

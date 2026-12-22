@@ -56,7 +56,7 @@ def lineLoopI (tbl : List (Key × LAct)) (b : ByteArray) (i : USize) (wantMember
         if ke == 0 then .err ⟨i.toNat, .expectedKey⟩
         else if v == i then .err ⟨i.toNat, .expectedColon⟩
         else
-          match lookupL (keyAt b i (ke - (i + 1))) tbl with
+          match lookupL (keyOfMember b i ke) tbl with
           | .idx kind =>
             if idxKind != 0 then .err ⟨i.toNat, .duplicateKey⟩
             else
@@ -113,11 +113,15 @@ def declQuot (b : ByteArray) (v : USize) : ScanRes LinePayload := srMap .decl (s
 def declInd (b : ByteArray) (v : USize) : ScanRes LinePayload := srMap .decl (scanIndDecl b v)
 def natValPl (b : ByteArray) (v : USize) : ScanRes LinePayload := srMap (fun n => .expr (.natVal n)) (scanQuotedNat b v)
 
-/-- The header's value: a `{`-opened object skipped by bracket depth. -/
+/-- A byte array literal: a string of pairs of hexadecimal digits. -/
+def bytesPl (b : ByteArray) (v : USize) : ScanRes LinePayload :=
+  srMap (fun n => .expr (.byteArrayVal n)) (scanQuotedHex b v)
+
+/-- The header's value: a JSON object, skipped. -/
 def metaHdr (b : ByteArray) (v : USize) : ScanRes LinePayload :=
   if byteAt b v != 123 then .err ⟨v.toNat, .expectedObject⟩
   else
-    let e := skipBraced b (v + 1) 0
+    let e := skipValue b v
     if e == 0 then .err ⟨v.toNat, .expectedObject⟩ else .ok .header e
 
 /-- `max`/`imax`: a two-element number list. -/
@@ -167,7 +171,7 @@ def lineTbl : List (Key × LAct) :=
    (.kDef, .objPl declDef), (.kThm, .objPl declThm), (.kOpaque, .objPl declOpaque),
    (.kMeta, .objPl metaHdr), (.kMax, .objPl levMax), (.kImax, .objPl levImax),
    (.kNatVal, .objPl natValPl), (.kAxiom, .objPl declAx), (.kQuot, .objPl declQuot),
-   (.kInductive, .objPl declInd)]
+   (.kInductive, .objPl declInd), (.kByteArrayVal, .objPl bytesPl)]
 
 theorem srMap_ok {α β : Type} {f : α → β} {x : ScanRes α} {y : β} {p : USize} (h : srMap f x = .ok y p) :
     ∃ a, x = .ok a p ∧ y = f a := by
@@ -235,7 +239,7 @@ theorem lineLoopI_sound (b : ByteArray) :
       by_cases hv : (v == i) = true
       · simp [hv] at hok
       simp only [hv, Bool.false_eq_true, ↓reduceIte] at hok ⊢
-      generalize keyAt b i (ke - (i + 1)) = k at hok ⊢
+      generalize keyOfMember b i ke = k at hok ⊢
       cases k <;> simp only [lookupL, lineTbl, reduceCtorEq, ↓reduceIte] at hok <;> (try simp at hok; done)
       case kIn =>
         dsimp only
@@ -562,7 +566,7 @@ theorem lineLoopI_sound (b : ByteArray) :
         by_cases hb1 : (byteAt b v != 123) = true
         · simp only [hb1, ↓reduceIte] at hok; simp at hok
         simp only [hb1, Bool.false_eq_true, ↓reduceIte] at hok ⊢
-        by_cases he0 : (skipBraced b (v + 1) 0 == 0) = true
+        by_cases he0 : (skipValue b v == 0) = true
         · simp only [he0, ↓reduceIte] at hok; simp at hok
         simp only [he0, Bool.false_eq_true, ↓reduceIte] at hok ⊢
         split at hok
@@ -669,6 +673,23 @@ theorem lineLoopI_sound (b : ByteArray) :
         rw [ite_eq_right hpl]
         simp only [natValPl] at hok
         cases hsc : scanQuotedNat b v with
+        | err er => rw [hsc] at hok; simp [srMap] at hok
+        | ok r0 e =>
+          rw [hsc] at hok
+          simp only [srMap] at hok ⊢
+          split at hok
+          · rename_i hie
+            rw [dite_eq_left hie]
+            exact ih _ (by have := USize.lt_iff_toNat_lt.mp hie; omega) _ _ _ _ _ _ _ rfl hok
+          · simp at hok
+      case kByteArrayVal =>
+        dsimp only
+        split at hok
+        · simp at hok
+        rename_i hpl
+        rw [ite_eq_right hpl]
+        simp only [bytesPl] at hok
+        cases hsc : scanQuotedHex b v with
         | err er => rw [hsc] at hok; simp [srMap] at hok
         | ok r0 e =>
           rw [hsc] at hok

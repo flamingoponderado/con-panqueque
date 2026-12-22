@@ -201,7 +201,7 @@ def brBody (C : Ctx) : ProgHOL 64 := prologue brLocals
   (allocP C brT (.shift .lsl (.op .add [.shift .lsl (vv brN) (.const 1), .const 1]) (.const 3))
   (.seq (.store (vv brT) (vv brN))
   (.seq (.call (some (some (.local, brX3), none)) fTfFill
-    [vv brOm, vv brNz, vv brT, .const 0, .const 0, vv brK, vv brIr, vv brAll, vv brNp])
+    [vv brOm, vv brNz, vv brT, .const 0, .const 0, vv brK, vv brIr, vv brAll, vv brNp, vv brS])
   (.seq (.call (some (some (.local, brX4), none)) fTmFill [vv brOm, vv brT, vv brK, .const 0, vv brK, vv brNp])
   (.seq (.call (some (some (.local, brX5), none)) fTqFill
     [vv brOr, vv brF1, vv brT, .op .add [vv brK, vv brNc], .const 0, vv brNr])

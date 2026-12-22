@@ -10,9 +10,9 @@ open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
 
 /-!
-# `familyNeverZeroAt`: is a family's sort never zero at the use's levels
+# `formerNeverZeroAt`: is a family's sort never zero at the use's levels
 
-The stored `neverZero` bit first; otherwise `formerNeverZeroAt`: a stored type ending in a sort is read off
+A stored type ending in a sort is read off
 (`formerNeverZero`); any other is instantiated at the use's levels (`instLPFast`, its level parameters copied
 from the environment to a fresh block) and walked by `formerSortLoop`; no sort answers `false`.
 -/
@@ -443,13 +443,6 @@ def fzaLocals : List MlS := fzLocals ++ [lDh, lFl, lDt, lDg, lDi, lRp, lRn]
 def fzaBody (C : Ctx) : ProgHOL 64 :=
   prologue fzaLocals (.seq (.assign .local lDh (vv fzU)) (.seq (.assign .local lFl (vv lFls)) (.seq lsViewP (fzaCore C))))
 
-def fzCore : ProgHOL 64 :=
-  .seq (.assign .local fzN (.load .one (.op .add [vv fzQ, .const 72])))
-  (.ite (vv fzN) (.return (.const 1))
-  (.seq (.call (some (some (.local, fzX), none)) fFza [vv kFu, vv kD, vv fzQ, vv fzU]) (.return (vv fzX))))
-
-def fzBody : ProgHOL 64 := prologue fzLocals fzCore
-
 structure FzCodes (C : Ctx) : Prop where
   fs : C.code.lookup fFs = some ([(fsT, ShapeHOL.one)], fsBody, .one)
   pir : C.code.lookup ExM.fPir = some ([(pFu, .one), (pH, .one)], ExM.pirBody, .one)
@@ -461,14 +454,9 @@ structure FzCodes (C : Ctx) : Prop where
   ilpf : C.code.lookup fInstLPF = some (ilpParams.map (fun p => (p, ShapeHOL.one)), ilpfBody C, .one)
   ilp : CodesILP C (ilpBody C)
   fq : FqCodes C
-  fza : C.code.lookup fFza = some (fzParams.map (fun p => (p, ShapeHOL.one)), fzaBody C, .one)
 
 section
 variable {σ : Type}
-
-theorem fz_none (C : Ctx) (vals : List (BitVec 64)) :
-    ∀ x, x ∈ fzLocals → (ctxEnv C ++ fzParams.zip vals).get x = none :=
-  Knot.params_none C fzLocals fzParams vals (by decide) (by decide)
 
 theorem fz_ecell72 (C : Ctx) (o : Nat) : ecell C o + 72 = ecell C (o + 9) := by simpa using ecell_add C o 9
 theorem fz_ecell48 (C : Ctx) (o : Nat) : ecell C o + 48 = ecell C (o + 6) := by simpa using ecell_add C o 6
@@ -640,46 +628,6 @@ theorem fza_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     subst hw
     exact specR_returnI _ (boolW b) (by simp [Env.get])
       (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
-theorem fz_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (hc : FzCodes C) (hn : n < 2 ^ 64)
-    (hW : ∀ (H : List (BitVec 64)) s1, C.H <+: H → ∀ d e', d < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
-      [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e'] (whnfE C fWB) s1 ((knot mode C n).whnf d e')
-      (PostK (ctxH C H)))
-    (s : AState) (d : Nat) (cvT : IConstantVal) (caps : IIndCaps) (o : Nat)
-    (hci : CIE C.EB C.EH o (.indInfo cvT caps)) (us : LsIdx)
-    (hwf : LStoreWF s.store.ls) (hst : StateOK s)
-    (ks : List ConLeche.Name) (hks : Frontend.denoteNList s.store.ns cvT.levelParams = some ks)
-    (hrn : ReadNCacheOK s.caches.readNC s.store) (hrl : ReadLCacheOK s.caches.readLC s.store)
-    (hrls : ReadLsCacheOK s.caches.readLsC s.store) (hden : (denoteE s.store cvT.type).isSome = true)
-    (hlen : cvT.levelParams.length + 1 < 2 ^ 60) (hK : caps.nparams + caps.nIdx < 2 ^ 63) :
-    SpecR (σ := σ) (Pre C s (fzParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C o, Enc.idxW us]))
-      fzBody s (familyNeverZeroAt (knot mode C n) cvT caps us) (PostB C) := by
-  have hnz : C.EH[o + 9]? = some (boolW caps.neverZero) := hci.2.2.2.2.2.2.2
-  refine specR_prologue (postB_locals C) (fz_none C _) ?_
-  unfold fzCore
-  refine specR_envLoadI fzN (.op .add [vv fzQ, .const 72]) (o + 9) _ (by decide)
-    (by simp +decide [sev, Env.get, fzParams, ctxEnv]; exact fz_ecell72 C o) hnz ?_
-  unfold familyNeverZeroAt
-  by_cases hz : caps.neverZero = true
-  · rw [ite_eq_left hz]
-    refine specR_ifI _ (boolW caps.neverZero) (by simp +decide [sev, Env.get]) (fun _ => ?_)
-      (fun h => absurd h (by simp [boolW, hz]))
-    exact specR_returnI _ 1 rfl (fun t ht => ⟨C.H, List.prefix_refl _, by simp [boolW], sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right hz]
-  refine specR_ifI _ (boolW caps.neverZero) (by simp +decide [sev, Env.get])
-    (fun h => absurd h (by simp [boolW, hz])) (fun _ => ?_)
-  refine specR_bindPure ?_
-  refine specR_callNIH fzX fFza fzParams [vv kFu, vv kD, vv fzQ, vv fzU] (fzaBody C)
-    [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C o, Enc.idxW us] (by decide) rfl (by decide) hc.fza
-    ⟨by simp +decide [Env.get, fzParams, ctxEnv], by simp +decide [Env.get, fzParams, ctxEnv],
-      by simp +decide [Env.get, fzParams, ctxEnv], by simp +decide [Env.get, fzParams, ctxEnv], trivial⟩
-    (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu fzParams _ rfl hlk)
-      (fza_spec ra mode n C hok hc hn hW s d cvT caps o hci us hwf hst ks hks hrn hrl hrls hden hlen hK))
-    (fun b w s1 H1 hp1 hw => ?_)
-  subst hw
-  exact specR_returnI _ (boolW b) (by simp) (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

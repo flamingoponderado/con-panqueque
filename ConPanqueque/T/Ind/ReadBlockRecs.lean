@@ -57,6 +57,7 @@ theorem blockMemberCounts_bound {nPd k nC : Nat} {names : List ConLeche.Name}
     subst h; intro n hn; exact absurd hn (List.not_mem_nil)
   | cvT :: ts, m, nIdxs, h => by
     rw [ConLeche.blockMemberCounts] at h
+    dsimp only at h
     cases hc : ConLeche.blockCounts nPd k nC rs.length cvT
         ((rs.find? fun q => ConLeche.recTargetOf names q.2.1 q.1.type == m).map
           fun q => (q.1.name, q.2.1, q.2.2.1)) with

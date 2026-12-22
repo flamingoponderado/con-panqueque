@@ -150,6 +150,7 @@ def nsfNp := ofString "nsf_np"
 def nsfLv := ofString "nsf_lv"
 def nsfPp := ofString "nsf_pp"
 def nsfSrt := ofString "nsf_srt"
+def nsfBd := ofString "nsf_bd"
 def nsfL := ofString "nsf_l"
 def nsfSp := ofString "nsf_sp"
 def nsfKr := ofString "nsf_kr"
@@ -168,7 +169,7 @@ def nsfNs2 := ofString "nsf_ns2"
 def nsfR := ofString "nsf_r"
 def fNsf := ofString "nestSeedsF"
 
-def nsfParams : List MlS := [nsfA, nsfK, nsfNs, nsfPg, nsfMs, nsfNp, nsfLv, nsfPp, nsfSrt]
+def nsfParams : List MlS := [nsfA, nsfK, nsfNs, nsfPg, nsfMs, nsfNp, nsfLv, nsfPp, nsfSrt, nsfBd]
 def nsfLocals : List MlS := [nsfL, nsfSp, nsfKr, nsfNpc, nsfCi, nsfUs, nsfDs, nsfDl, nsfF, nsfLm, nsfHi0, nsfNi, nsfCty,
   nsfQ, nsfNs2, nsfR, lCn, lSrc, lDst, lCi, lCz, lFl, lDh, lDt, lDg, lDi, lRp, lRn]
 
@@ -195,10 +196,10 @@ def nsfBody : ProgHOL 64 := prologue nsfLocals
     (.ite (.cmp .notLower (vv nsfDl) (.const (BitVec.ofNat 64 (2 ^ 56)))) hang
     (.seq (.call (some (some (.local, nsfQ), none)) fNck
         [vv nsfF, .const 0, vv nsfCi, vv nsfUs, vv nsfDs, vv nsfNpc, vv nsfCty, vv nsfPg, vv nsfNs, vv nsfMs, vv nsfNp,
-          vv nsfLv, vv nsfPp, vv nsfSrt])
+          vv nsfLv, vv nsfPp, vv nsfSrt, vv nsfBd])
     (.seq (.assign .local nsfNs2 (.load .one (.op .add [vv nsfQ, .const 8])))
     (.seq (.call (some (some (.local, nsfR), none)) fNsf
-        [vv nsfA, .op .add [vv nsfK, .const 1], vv nsfNs2, vv nsfPg, vv nsfMs, vv nsfNp, vv nsfLv, vv nsfPp, vv nsfSrt])
+        [vv nsfA, .op .add [vv nsfK, .const 1], vv nsfNs2, vv nsfPg, vv nsfMs, vv nsfNp, vv nsfLv, vv nsfPp, vv nsfSrt, vv nsfBd])
       (.return (vv nsfR)))))))))))))))))))))))
     (.return (vv nsfNs))))
 
@@ -655,7 +656,7 @@ theorem nsf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     ∀ f k (ns : NestState) (ons : Nat) (H : List (BitVec 64)) (s : AState), sds.length - k = f → k ≤ sds.length →
       H0 <+: H → NSRep C H ons ns →
       SpecR (σ := σ) (Pre (ctxH C H) s (nsfParams.zip [cellA C osd, BitVec.ofNat 64 k, cellA C ons, cellA C pg,
-        cellA C om, BitVec.ofNat 64 ctx.nP, Enc.idxW ctx.lvls, cellA C pp, Enc.idxW ctx.sort])) nsfBody s
+        cellA C om, BitVec.ofNat 64 ctx.nP, Enc.idxW ctx.lvls, cellA C pp, Enc.idxW ctx.sort, boolW ctx.bound])) nsfBody s
         (nestSeeds mode C.fe ctx (sds.drop k) ns) (PostNS (ctxH C H)) := by
   have hok := hG.hok
   have hE := hG.hE
@@ -777,12 +778,12 @@ theorem nsf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       nGood_St (nGood_H hG H2 (hpH.trans hpH2)) s2.store hx2
     refine specR_callNIH (C := ctxH C H2) nsfQ fNck nckParams
       [vv nsfF, .const 0, vv nsfCi, vv nsfUs, vv nsfDs, vv nsfNpc, vv nsfCty, vv nsfPg, vv nsfNs, vv nsfMs, vv nsfNp,
-        vv nsfLv, vv nsfPp, vv nsfSrt] (nckBody C)
+        vv nsfLv, vv nsfPp, vv nsfSrt, vv nsfBd] (nckBody C)
       ([BitVec.ofNat 64 fu, BitVec.ofNat 64 0, Enc.idxW key.cname, Enc.idxW key.lvls, cellA C od, BitVec.ofNat 64 nPc,
         Enc.idxW cty, cellA C pg, cellA C ons] ++ cxW C om ctx pp) (by decide) rfl (by decide) hG.hc.nck
       ⟨by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
         by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons],
-        (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), trivial⟩
+        (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, cxW, ctxEnv]), trivial⟩
       (PostKNS (ctxH C H2)) (fun r w _ H' => ∃ o on, w = cellA C o ∧ H'[o + 1]? = some (cellA C on) ∧ NSRep C H' on r.2)
       (fun r w s' st ⟨H', o, on, hp', hw, _, h2, h3, hsr⟩ => ⟨H', hp', ⟨o, on, hw, h2, h3⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nckParams _ rfl hlk)
@@ -801,11 +802,11 @@ theorem nsf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     refine specR_congr (m' := nestSeeds mode C.fe ctx (sds.drop (k + 1)) r.2 >>= fun r => pure r)
       (by simp only [bind_pure]) ?_
     refine specR_callNIH (C := ctxH C H3) nsfR fNsf nsfParams
-      [vv nsfA, .op .add [vv nsfK, .const 1], vv nsfNs2, vv nsfPg, vv nsfMs, vv nsfNp, vv nsfLv, vv nsfPp, vv nsfSrt]
+      [vv nsfA, .op .add [vv nsfK, .const 1], vv nsfNs2, vv nsfPg, vv nsfMs, vv nsfNp, vv nsfLv, vv nsfPp, vv nsfSrt, vv nsfBd]
       nsfBody [cellA C osd, BitVec.ofNat 64 (k + 1), cellA C on3, cellA C pg, cellA C om, BitVec.ofNat 64 ctx.nP,
-        Enc.idxW ctx.lvls, cellA C pp, Enc.idxW ctx.sort] (by decide) rfl (by decide) hc.nsf
+        Enc.idxW ctx.lvls, cellA C pp, Enc.idxW ctx.sort, boolW ctx.bound] (by decide) rfl (by decide) hc.nsf
       ⟨(by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]; exact e_succ k,
-        by simp +decide [sev, Env.get_cons] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), trivial⟩
+        by simp +decide [sev, Env.get_cons] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nsfParams, ctxEnv]), trivial⟩
       (PostNS (ctxH C H3)) (fun r w _ H' => ∃ o, w = cellA C o ∧ NSRep C H' o r)
       (fun r w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nsfParams _ rfl hlk)

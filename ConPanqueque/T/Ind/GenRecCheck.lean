@@ -1,3 +1,4 @@
+import ConPanqueque.T.Ind.CtxTrG
 import ConPanqueque.T.Ind.FeR
 import ConPanqueque.T.Ind.RecTys
 import ConPanqueque.T.Ind.RecGen
@@ -36,16 +37,14 @@ theorem classRecTyOk_shape {mode : ConLeche.CheckMode} {fe : IFEnv} {g : ClassGe
   obtain ⟨ci, s1, -, h2⟩ := AM.bind_ok h
   dsimp only at h2
   split at h2
-  · obtain ⟨_, s2, -, h3⟩ := AM.bind_ok h2
-    split at h3
-    · obtain ⟨_, s3, -, h4⟩ := AM.bind_ok h3
-      obtain ⟨o, s4, -, h5⟩ := AM.bind_ok h4
+  · split at h2
+    · obtain ⟨o, s4, -, h5⟩ := AM.bind_ok h2
       split at h5
       · exact (AM.fail_ok h5).elim
       · obtain ⟨_, s5, -, h6⟩ := AM.bind_ok h5
         obtain ⟨rfl, -⟩ := AM.pure_ok h6
         exact ⟨rfl, rfl⟩
-    · obtain ⟨_, s3, h3', -⟩ := AM.bind_ok h3
+    · obtain ⟨_, s3, h3', -⟩ := AM.bind_ok h2
       exact (AM.fail_ok h3').elim
   · obtain ⟨_, s2, h2', -⟩ := AM.bind_ok h2
     exact (AM.fail_ok h2').elim
@@ -236,7 +235,7 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (fun a w s' st ⟨hrun, H', o, hp', hw, hcv, hsr⟩ => ⟨H', hp', ⟨hrun, o, hw, hcv⟩, hsr⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu crsParams _ rfl hlk)
       (by
-        have h := crs_spec (σ := σ) mode ra (ctxH C H1) hok1 hs (by ctx_tr hc.crs) { g0 with pre := pre } opr hpl56 hpr
+        have h := crs_spec (σ := σ) mode ra (ctxH C H1) hok1 hs (by ctx_trg hc.crs) { g0 with pre := pre } opr hpl56 hpr
           oms fts osl (tmBlkR_mono hp1' hT) (blkAt_mono hfts hp1') (slotBlk_mono hp1' hsb) hnP hsll p.k hk62 p.recs orl
           (ptrsRep_mono hp1' (fun _ _ => recRep_mono hp1') hR) recCls orc (blkAt_mono hRC hp1') hrcb
           (fun rc' hm => by have := hlr rc' hm; omega)
@@ -297,7 +296,7 @@ theorem gb_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (fun r w s' st ⟨hrun, EH, envM, H, o, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11⟩ =>
       ⟨_, ⟨EH, envM, H, o, rfl, h1, h2, h3, h5, h6, h7, h8, h9, hrun, h10, h11⟩, h4⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu cfkParams _ rfl hlk)
-      (cfk_spec mode ra (ctxSt (ctxH C H2) s2.store) hokS hs hpl (by ctx_tr hc.cfk) hg hF hL p { g0 with pre := pre } recCls
+      (cfk_spec mode ra (ctxSt (ctxH C H2) s2.store) hokS hs hpl (by ctx_trg hc.cfk) hg hF hL p { g0 with pre := pre } recCls
         cvs hppl hsll hcb hpl56 hnP
         (fun cv hm => by obtain ⟨rc, hrc, hlps⟩ := hlpsL cv hm; rw [hlps]; exact hlr rc hrc)
         hrcb hxb hden hksL

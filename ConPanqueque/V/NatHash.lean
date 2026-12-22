@@ -6,9 +6,8 @@ open ConPanqueque.Logic ConPanqueque.Hash
 /-!
 # A `Nat` literal's hash in Pancake
 
-con-leche's `natHash n` is `n` below `2^64` and its vendored `natBigHash`
-above; both are `leanNatHash` over the number's 64-bit words (under the
-runtime assumption for the big case). `natHashP` folds the words (held as
+con-leche's `natHash n` is the runtime's `lean_nat_hash`: `leanNatHash` over the
+number's 64-bit words (a runtime assumption). `natHashP` folds the words (held as
 `Enc.limbs`, `nn` of them at `na`) from the least significant.
 -/
 
@@ -24,18 +23,7 @@ theorem natWords_limbs (n : Nat) : (natWords n).map UInt64.toBitVec = Enc.limbs 
       rw [ih _ (Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide))]
       congr 1; apply BitVec.eq_of_toNat_eq; simp
 
-theorem natHash_eq (ra : RuntimeAssumptions) (n : Nat) : ConLeche.natHash n = leanNatHash n := by
-  unfold ConLeche.natHash
-  split
-  · rename_i h
-    unfold leanNatHash natWords
-    by_cases h0 : n = 0
-    · subst h0; rfl
-    · have : n / 2 ^ 64 = 0 := Nat.div_eq_of_lt (by simpa [ConLeche.natHashWordBound] using h)
-      simp only [h0, ↓reduceDIte, this]
-      rw [natWords]; simp
-  · rename_i h
-    exact ra.natBigHash n (by simpa [ConLeche.natHashWordBound] using h)
+theorem natHash_eq (ra : RuntimeAssumptions) (n : Nat) : ConLeche.natHash n = leanNatHash n := ra.natHash n
 
 def lNa := ofString "na"
 def lNn := ofString "nn"

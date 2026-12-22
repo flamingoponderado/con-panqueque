@@ -69,7 +69,9 @@ set_option maxHeartbeats 16000000 in
 theorem srs_spec (C : Ctx) (hc : C.code.lookup fSrs = some (srsParams.map (fun p => (p, ShapeHOL.one)), srsBody, .one))
     (rs : List IRecRule) (orl : Nat) (hl : C.H[orl]? = some (BitVec.ofNat 64 rs.length))
     (hr : ∀ i (hi : i < rs.length), ∃ q, C.H[orl + 1 + i]? = some (cellA C q) ∧ RuleE C.HB C.H q rs[i])
-    (cs : List (IConstantVal × Nat)) (oq : Nat) (hcr : CtorsRep C C.H oq cs) (hlen : rs.length = cs.length)
+    (cs : List (IConstantVal × Nat)) (oq : Nat)
+    (hcr : ∀ i (hi : i < cs.length), ∃ oc, C.H[oq + 1 + 2 * i]? = some (cellA C oc) ∧ CVRep C C.H oc cs[i].1 ∧
+      NatE C.H (oq + 2 + 2 * i) cs[i].2) (hlen : rs.length = cs.length)
     (hcl : cs.length < 2 ^ 58) :
     ∀ f i (s : AState), cs.length - i = f → i ≤ cs.length →
       SpecR (σ := σ) (Pre C s (srsParams.zip [cellA C orl, cellA C oq, BitVec.ofNat 64 i, BitVec.ofNat 64 cs.length]))
@@ -100,7 +102,7 @@ theorem srs_spec (C : Ctx) (hc : C.code.lookup fSrs = some (srsParams.map (fun p
     refine UD.specR_heapLoadI' (C := C) srsC (vv srsR) q _ hct (by decide) (by simp [sev, Env.get_cons]) ?_
     refine UD.specR_heapLoadI' (C := C) srsF _ (q + 1) _ hnf (by decide)
       (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C q) ?_
-    obtain ⟨oc, hoc, hcv, ⟨hcf, hcfb⟩⟩ := hcr.2 i hin
+    obtain ⟨oc, hoc, hcv, ⟨hcf, hcfb⟩⟩ := hcr i hin
     refine UD.specR_heapLoadI' (C := C) srsO _ (oq + 1 + 2 * i) _ hoc (by decide)
       (by simp +decide [sev, Env.get_cons, Env.get, srsParams, ctxEnv]; exact cellA_pair1 C oq i (by omega)) ?_
     refine UD.specR_heapLoadI' (C := C) srsCn (vv srsO) oc _ hcv.1 (by decide) (by simp [sev, Env.get_cons]) ?_

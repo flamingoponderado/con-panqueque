@@ -27,6 +27,7 @@ def cbnN := ofString "cbn_n"
 def cbnIr := ofString "cbn_ir"
 def cbnAll := ofString "cbn_all"
 def cbnNP := ofString "cbn_np"
+def cbnSh := ofString "cbn_sh"
 def cbnMi := ofString "cbn_mi"
 def cbnD := ofString "cbn_d"
 def cbnDn := ofString "cbn_dn"
@@ -38,7 +39,7 @@ def cbnF := ofString "cbn_f"
 def cbnR := ofString "cbn_r"
 def fCbn := ofString "consBlockIndsAll"
 
-def cbnParams : List MlS := [cbnOm, cbnI, cbnN, cbnIr, cbnAll, cbnNP]
+def cbnParams : List MlS := [cbnOm, cbnI, cbnN, cbnIr, cbnAll, cbnNP, cbnSh]
 def cbnLocals : List MlS := [cbnMi, cbnD, cbnDn, cbnY, cbnNz, cbnX, cbnRi, cbnF, cbnR]
 
 def cbnBody (C : Ctx) : ProgHOL 64 := prologue cbnLocals
@@ -49,11 +50,11 @@ def cbnBody (C : Ctx) : ProgHOL 64 := prologue cbnLocals
     (envFindP C cbnY (vv cbnDn)
     (.ite (.cmp .notEqual (vv cbnY) (.const 0)) hang
     (.seq (.call (some (some (.local, cbnNz), none)) fMemberNZ [vv cbnD])
-    (.seq (.call (some (some (.local, cbnX), none)) fFormerRec [vv cbnMi, vv cbnIr, vv cbnAll, vv cbnNP, vv cbnNz])
+    (.seq (.call (some (some (.local, cbnX), none)) fFormerRec [vv cbnMi, vv cbnIr, vv cbnAll, vv cbnNP, vv cbnNz, vv cbnSh, vv cbnI])
     (idxInsP C (vv cbnDn) (vv cbnX) cbnRi
     (.seq (.call (some (some (.local, cbnF), none)) fFlags [])
     (.seq (.call (some (some (.local, cbnR), none)) fCbn
-        [vv cbnOm, .op .add [vv cbnI, .const 1], vv cbnN, vv cbnIr, vv cbnAll, vv cbnNP])
+        [vv cbnOm, .op .add [vv cbnI, .const 1], vv cbnN, vv cbnIr, vv cbnAll, vv cbnNP, vv cbnSh])
       (.return (.const 0))))))))))))
     (.return (.const 0)))
 
@@ -63,6 +64,7 @@ structure CBNCodes (C : Ctx) : Prop where
   mv : MVCodes C
   mvf : C.code.lookup fMemberNZ = some (mvParams.map (fun p => (p, ShapeHOL.one)), mvBody, .one)
   cp : C.code.lookup fCpy = some (Decl.cpParams.map (fun p => (p, ShapeHOL.one)), cpyBody, .one)
+  fga : C.code.lookup fFga = some (fgaParams.map (fun p => (p, ShapeHOL.one)), fgaBody, .one)
   cn : C.code.lookup fCnFill = some (cnParams.map (fun p => (p, ShapeHOL.one)), cnBody, .one)
   cw : C.code.lookup fConstRec = some (cwParams.map (fun p => (p, ShapeHOL.one)), cwBody C, .one)
   fm : C.code.lookup fFormerRec = some (fmParams.map (fun p => (p, ShapeHOL.one)), fmBody C, .one)
@@ -74,6 +76,21 @@ structure CBNCodes (C : Ctx) : Prop where
 
 section
 variable {σ : Type}
+
+/-- A block's shape record does not read the environment. -/
+theorem shapeRep_tr {C : Ctx} {H : List (BitVec 64)} {o : Nat} {p : BlockShape} (h : ShapeRep C H o p) (fe : IFEnv)
+    (EH : List (BitVec 64)) (envM : Std.HashMap NIdx (BitVec 64)) (H' : List (BitVec 64)) :
+    ShapeRep ({ C with fe := fe, EH := EH, envM := envM, H := H' } : Ctx) H o p := h
+
+/-- `ctxNew` forgets the fields it replaces. -/
+theorem ctxNew_tr (C : Ctx) (fe : IFEnv) (EH : List (BitVec 64)) (envM : Std.HashMap NIdx (BitVec 64))
+    (H H1 H2 : List (BitVec 64)) (r : IFEnv) (E : List (BitVec 64)) (M : Std.HashMap NIdx (BitVec 64)) (H7 : List (BitVec 64)) :
+    ctxNew (ctxH ({ C with fe := fe, EH := EH, envM := envM, H := H } : Ctx) H1) r E M H7 = ctxNew (ctxH C H2) r E M H7 := rfl
+
+set_option maxHeartbeats 4000000 in
+/-- The code bundle at a grown context (for any new fields, so that the bundles are compared cheaply). -/
+theorem cbnCodes_tr {C : Ctx} (h : CBNCodes C) (fe : IFEnv) (EH : List (BitVec 64)) (envM : Std.HashMap NIdx (BitVec 64))
+    (H : List (BitVec 64)) : CBNCodes ({ C with fe := fe, EH := EH, envM := envM, H := H } : Ctx) := by ctx_tr h
 
 theorem cbn_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ cbnLocals → (ctxEnv C ++ cbnParams.zip vals).get x = none :=
@@ -91,19 +108,19 @@ theorem postCBN_locals (C : Ctx) (p : BlockShape) : ∀ a w s' (st : PState σ) 
 
 set_option maxHeartbeats 32000000 in
 /-- **`consBlockInds`** over the members from `i` on. -/
-theorem cbn_spec (p : BlockShape) (om : Nat) (isRec : Bool) (wAll : BitVec 64) (hml : p.members.length < 2 ^ 58)
+theorem cbn_spec (p : BlockShape) (om osh : Nat) (isRec : Bool) (wAll : BitVec 64) (hml : p.members.length < 2 ^ 58)
     (hnP : p.nP < 2 ^ 62) :
     ∀ f (C : Ctx), CtxOK C → CBNCodes C → TblGate C.fe → FlagsOK C.fe → LitsPinned C.fe C.pins →
-      PtrsRep C C.H om (MemberRep C C.H) p.members → ENList C.EB C.EH wAll p.memberNames →
+      PtrsRep C C.H om (MemberRep C C.H) p.members → ShapeRep C C.H osh p → ENList C.EB C.EH wAll p.memberNames →
       (∀ ms ∈ p.members, ms.nIdx < 2 ^ 62 ∧ CVDen ms.declared C.St) →
       ∀ i (H : List (BitVec 64)) (s : AState), p.members.length - i = f → i ≤ p.members.length → C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (cbnParams.zip [cellA C om, BitVec.ofNat 64 i,
-        BitVec.ofNat 64 p.members.length, boolW isRec, wAll, BitVec.ofNat 64 p.nP])) (cbnBody C) s
+        BitVec.ofNat 64 p.members.length, boolW isRec, wAll, BitVec.ofNat 64 p.nP, cellA C osh])) (cbnBody C) s
         (consBlockInds p isRec ((p.members.drop i).map (·.declared)) i C.fe) (PostCBN (ctxH C H) p) := by
   intro f
   induction f with
   | zero =>
-    intro C hok hc hg hF hL hM hall hmem i H s hf hi hp
+    intro C hok hc hg hF hL hM hsh hall hmem i H s hf hi hp
     have hin : i = p.members.length := by omega
     subst hin
     refine specR_prologue (postCBN_locals _ _) (cbn_none _ _) ?_
@@ -114,7 +131,7 @@ theorem cbn_spec (p : BlockShape) (om : Nat) (isRec : Bool) (wAll : BitVec 64) (
     exact specR_returnI _ 0 rfl (fun t ht => ⟨C.EH, C.envM, H, List.prefix_refl _, List.prefix_refl _, ctxOK_H hok H,
       sr_of_eq ht.sr rfl rfl rfl rfl, hg, hF, hL, fun n _ => rfl⟩)
   | succ f ih =>
-    intro C hok hc hg hF hL hM hall hmem i H s hf hi hp
+    intro C hok hc hg hF hL hM hsh hall hmem i H s hf hi hp
     have hin : i < p.members.length := by omega
     refine specR_prologue (postCBN_locals _ _) (cbn_none _ _) ?_
     have hlw := nd_lt_iff i p.members.length (by omega) (by omega)
@@ -151,10 +168,10 @@ theorem cbn_spec (p : BlockShape) (om : Nat) (isRec : Bool) (wAll : BitVec 64) (
     refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
     have hnew : C.fe.find? ms.declared.name = none := hfn
     -- the record
-    have hcaps : blockCapsAt p i isRec = (formerZ ms.declared >>= fun z => pure (capsOf p ms isRec z.isNever)) :=
+    have hcaps : blockCapsAt p i isRec = (formerZ ms.declared >>= fun z => pure (capsOf p i ms isRec z.isNever)) :=
       blockCapsAt_eq p i isRec ms (List.getElem?_eq_getElem hin)
     refine specR_congr (m' := (formerZ ms.declared >>= fun z => pure z.isNever) >>= fun nz =>
-      (pure (IConstantInfo.indInfo ms.declared (capsOf p ms isRec nz)) : AM IConstantInfo) >>= fun ci =>
+      (pure (IConstantInfo.indInfo ms.declared (capsOf p i ms isRec nz)) : AM IConstantInfo) >>= fun ci =>
         consBlockInds p isRec ((p.members.drop (i + 1)).map (·.declared)) (i + 1) (C.fe.push ci))
       (by simp [consBlockInds, hcaps, bind_assoc]) ?_
     refine specR_callNIH (C := ctxH C H) cbnNz fMemberNZ mvParams [vv cbnD] mvBody [cellA C od] (by decide) rfl
@@ -168,10 +185,10 @@ theorem cbn_spec (p : BlockShape) (om : Nat) (isRec : Bool) (wAll : BitVec 64) (
     have hpC3 : C.H <+: H3 := hp.trans hp3'
     set Cfm := ctxH C H3 with hCfm
     have hokfm : CtxOK Cfm := ctxOK_H hok H3
-    set ci : IConstantInfo := .indInfo ms.declared (capsOf p ms isRec nz) with hci
+    set ci : IConstantInfo := .indInfo ms.declared (capsOf p i ms isRec nz) with hci
     refine specR_callNC (C := Cfm) (D := ctxLocals ++ cbnLocals) cbnX fFormerRec fmParams
-      [vv cbnMi, vv cbnIr, vv cbnAll, vv cbnNP, vv cbnNz] (fmBody C)
-      [cellA C oi, boolW isRec, wAll, BitVec.ofNat 64 p.nP, boolW nz]
+      [vv cbnMi, vv cbnIr, vv cbnAll, vv cbnNP, vv cbnNz, vv cbnSh, vv cbnI] (fmBody C)
+      [cellA C oi, boolW isRec, wAll, BitVec.ofNat 64 p.nP, boolW nz, cellA C osh, BitVec.ofNat 64 i]
       (by decide) rfl (by decide) hc.fm ?_
       (fun a w s' st => (pure ci : AM IConstantInfo) s3 = .ok (a, s') ∧ PostFM Cfm a w s' st)
       (fun a w s' C' => s' = s3 ∧ a = ci ∧ ∃ H5 EH5 ox, C' = ctxE (ctxH Cfm H5) EH5 ∧ Cfm.H <+: H5 ∧
@@ -181,13 +198,15 @@ theorem cbn_spec (p : BlockShape) (om : Nat) (isRec : Bool) (wAll : BitVec 64) (
         obtain ⟨rfl, rfl⟩ := hrun
         exact ⟨_, ⟨rfl, rfl, H5, EH5, ox, rfl, hp5, hpE5, hw, hcie⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu fmParams _ rfl hlk)
-        (specR_run (fm_spec Cfm hokfm hc.cp hc.cn (by ctx_tr hc.cw) p ms oi (memberRep_mono hpC3 hrep) isRec wAll hall
+        (specR_run (fm_spec Cfm hokfm hc.fga hc.cp hc.cn (by ctx_tr hc.cw) p ms oi (memberRep_mono hpC3 hrep) osh i
+          (shapeRep_mono hpC3 hsh) (List.getElem?_eq_getElem hin) isRec wAll hall
           (show p.nP < 2 ^ 63 by omega) (by omega) (by have := hcd.2.2; omega) nz s3)))
       (fun a w s4 C4 ⟨hs4, ha, H5, EH5, ox, eC, hp5, hpE5, hw, hcie⟩ => ?_)
     · exact ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
-        by simp +decide [sev, Env.get_cons], trivial⟩
+        by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv], trivial⟩
     subst eC hs4 ha hw
     have hp5' : H3 <+: H5 := hp5
     have hpC5 : C.H <+: H5 := hpC3.trans hp5'
@@ -229,16 +248,20 @@ theorem cbn_spec (p : BlockShape) (om : Nat) (isRec : Bool) (wAll : BitVec 64) (
     -- the rest of the members
     set C6 := ctxFe (ctxH (ctxIns (ctxH Cfm H5) ((C.fe.push ci).setFlags C.fe.natLit C.fe.strLit) EH5
       (C.envM.insert ci.name (ecell C ox))) H6) (C.fe.push ci) with hC6
-    have hc6 : CBNCodes C6 := by ctx_tr hc
+    have hc6 : CBNCodes C6 := cbnCodes_tr hc (C.fe.push ci) EH5 (C.envM.insert ci.name (ecell C ox)) H6
     have hpE6 : C.EH <+: C6.EH := hpE5
+    have hsh6 : ShapeRep C6 C6.H osh p :=
+      shapeRep_tr (shapeRep_mono hpC6 hsh) (C.fe.push ci) EH5 (C.envM.insert ci.name (ecell C ox)) H6
     refine specR_congr (m' := consBlockInds p isRec ((p.members.drop (i + 1)).map (·.declared)) (i + 1) (C.fe.push ci)
       >>= fun r => pure r) (by rw [bind_pure]) ?_
     refine specR_callNC (C := C6) (D := ctxLocals ++ cbnLocals) cbnR fCbn cbnParams
-      [vv cbnOm, .op .add [vv cbnI, .const 1], vv cbnN, vv cbnIr, vv cbnAll, vv cbnNP] (cbnBody C6)
-      [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 p.members.length, boolW isRec, wAll, BitVec.ofNat 64 p.nP]
+      [vv cbnOm, .op .add [vv cbnI, .const 1], vv cbnN, vv cbnIr, vv cbnAll, vv cbnNP, vv cbnSh] (cbnBody C6)
+      [cellA C om, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 p.members.length, boolW isRec, wAll, BitVec.ofNat 64 p.nP,
+        cellA C osh]
       (by decide) rfl (by decide) hc6.self
       ⟨by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv]; exact word_add1_eq i,
+        by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, cbnParams, ctxEnv],
@@ -251,9 +274,12 @@ theorem cbn_spec (p : BlockShape) (om : Nat) (isRec : Bool) (wAll : BitVec 64) (
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cbnParams _ rfl hlk)
         (ih C6 hokF hc6 (hg.push ci) (hF.push ci)
           (show LitsPinned (C.fe.push ci) C.pins by unfold LitsPinned; rw [IFEnv.push_base]; exact hL)
-          (ptrsRep_mono hpC6 (fun _ _ => memberRep_mono hpC6) hM) (enlist_mono hpE6 hall)
+          (ptrsRep_mono hpC6 (fun _ _ => memberRep_mono hpC6) hM) hsh6 (enlist_mono hpE6 hall)
           (fun m hm => ⟨(hmem m hm).1, (hmem m hm).2⟩) (i + 1) H6 s5 (by omega) (by omega) (List.prefix_refl _)))
       (fun r w s7 C7 ⟨EH7, envM7, H7, eC7, hpE7, hp7, hok7, hg7, hF7, hL7, hfr7⟩ => ?_)
+    have eN : ctxNew (ctxH C6 H6) r EH7 envM7 H7 = ctxNew (ctxH C H) r EH7 envM7 H7 :=
+      ctxNew_tr C (C.fe.push ci) EH5 (C.envM.insert ci.name (ecell C ox)) H6 H6 H r EH7 envM7 H7
+    rw [eN] at eC7
     subst eC7
     refine specR_returnI _ 0 rfl (fun t ht => ?_)
     refine ⟨EH7, envM7, H7, hpE6.trans hpE7, hp3'.trans (hp5'.trans (hp6.trans hp7)), hok7,

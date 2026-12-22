@@ -16,43 +16,43 @@ open ConPanqueque.T.NEq ConPanqueque.T.LComb ConPanqueque.T.LSimp ConPanqueque.T
 /-! ## The twin's case order -/
 
 theorem rest_pp (n : Nat) (a x : ConLeche.Name) (d : Int) :
-    ConLeche.Level.rest n (.param a) (.param x) d = some (decide (a = x) && decide (d ≥ 0)) := by
-  unfold ConLeche.Level.rest; simp
+    ConPanqueque.LvlAlg.rest n (.param a) (.param x) d = some (decide (a = x) && decide (d ≥ 0)) := by
+  unfold ConPanqueque.LvlAlg.rest; simp
 
-theorem rest_pz (n : Nat) (a : ConLeche.Name) (d : Int) : ConLeche.Level.rest n (.param a) .zero d = some false := by
-  unfold ConLeche.Level.rest; simp
+theorem rest_pz (n : Nat) (a : ConLeche.Name) (d : Int) : ConPanqueque.LvlAlg.rest n (.param a) .zero d = some false := by
+  unfold ConPanqueque.LvlAlg.rest; simp
 
-theorem rest_zp (n : Nat) (a : ConLeche.Name) (d : Int) : ConLeche.Level.rest n .zero (.param a) d = some (decide (d ≥ 0)) := by
-  unfold ConLeche.Level.rest; simp
+theorem rest_zp (n : Nat) (a : ConLeche.Name) (d : Int) : ConPanqueque.LvlAlg.rest n .zero (.param a) d = some (decide (d ≥ 0)) := by
+  unfold ConPanqueque.LvlAlg.rest; simp
 
-theorem rest_sl (n : Nat) (u r : ConLeche.Level) (d : Int) : ConLeche.Level.rest n (.succ u) r d = ConLeche.Level.leqCore n u r (d - 1) := by
-  unfold ConLeche.Level.rest; cases r <;> simp
+theorem rest_sl (n : Nat) (u r : ConLeche.Level) (d : Int) : ConPanqueque.LvlAlg.rest n (.succ u) r d = ConPanqueque.LvlAlg.leqCore n u r (d - 1) := by
+  unfold ConPanqueque.LvlAlg.rest; cases r <;> simp
 
 theorem rest_sr (n : Nat) (l u : ConLeche.Level) (d : Int) (h : ltag l ≠ 1) :
-    ConLeche.Level.rest n l (.succ u) d = ConLeche.Level.leqCore n l u (d + 1) := by
-  unfold ConLeche.Level.rest; cases l <;> simp_all [ltag]
+    ConPanqueque.LvlAlg.rest n l (.succ u) d = ConPanqueque.LvlAlg.leqCore n l u (d + 1) := by
+  unfold ConPanqueque.LvlAlg.rest; cases l <;> simp_all [ltag]
 
 theorem rest_ml (n : Nat) (a b r : ConLeche.Level) (d : Int) (h : ltag r ≠ 1) :
-    ConLeche.Level.rest n (.max a b) r d = (match ConLeche.Level.leqCore n a r d with
-      | none => none | some false => some false | some true => ConLeche.Level.leqCore n b r d) := by
-  unfold ConLeche.Level.rest; cases r <;> simp_all [ltag] <;> rcases ConLeche.Level.leqCore n a _ d with _ | _ | _ <;> rfl
+    ConPanqueque.LvlAlg.rest n (.max a b) r d = (match ConPanqueque.LvlAlg.leqCore n a r d with
+      | none => none | some false => some false | some true => ConPanqueque.LvlAlg.leqCore n b r d) := by
+  unfold ConPanqueque.LvlAlg.rest; cases r <;> simp_all [ltag] <;> rcases ConPanqueque.LvlAlg.leqCore n a _ d with _ | _ | _ <;> rfl
 
 theorem rest_mr (n : Nat) (l x y : ConLeche.Level) (d : Int) (h : ltag l = 0 ∨ ltag l = 4) :
-    ConLeche.Level.rest n l (.max x y) d = (match ConLeche.Level.leqCore n l x d with
-      | none => none | some true => some true | some false => ConLeche.Level.leqCore n l y d) := by
-  unfold ConLeche.Level.rest; cases l <;> simp_all [ltag] <;> rcases ConLeche.Level.leqCore n _ x d with _ | _ | _ <;> rfl
+    ConPanqueque.LvlAlg.rest n l (.max x y) d = (match ConPanqueque.LvlAlg.leqCore n l x d with
+      | none => none | some true => some true | some false => ConPanqueque.LvlAlg.leqCore n l y d) := by
+  unfold ConPanqueque.LvlAlg.rest; cases l <;> simp_all [ltag] <;> rcases ConPanqueque.LvlAlg.leqCore n _ x d with _ | _ | _ <;> rfl
 
 theorem rest_ii (n : Nat) (a b x y : ConLeche.Level) (d : Int) :
-    ConLeche.Level.rest n (.imax a b) (.imax x y) d =
+    ConPanqueque.LvlAlg.rest n (.imax a b) (.imax x y) d =
       if decide (a = x) && decide (b = y) && decide (d ≥ 0) then some true
-      else ConLeche.Level.imaxRules n (.imax a b) (.imax x y) d := by
-  unfold ConLeche.Level.rest; simp
+      else ConPanqueque.LvlAlg.imaxRules n (.imax a b) (.imax x y) d := by
+  unfold ConPanqueque.LvlAlg.rest; simp
 
 theorem rest_else (n : Nat) (l r : ConLeche.Level) (d : Int) (h1 : ltag l ≠ 1) (h2 : ltag r ≠ 1) (h3 : ltag l ≠ 2)
     (h4 : ¬ (ltag l = 4 ∧ ltag r = 4)) (h5 : ¬ (ltag l = 4 ∧ ltag r = 0)) (h6 : ¬ (ltag l = 0 ∧ ltag r = 4))
     (h7 : ¬ (ltag r = 2 ∧ ltag l ≠ 3)) (h8 : ¬ (ltag l = 3 ∧ ltag r = 3)) :
-    ConLeche.Level.rest n l r d = ConLeche.Level.imaxRules n l r d := by
-  unfold ConLeche.Level.rest; cases l <;> cases r <;> simp_all [ltag]
+    ConPanqueque.LvlAlg.rest n l r d = ConPanqueque.LvlAlg.imaxRules n l r d := by
+  unfold ConPanqueque.LvlAlg.rest; cases l <;> cases r <;> simp_all [ltag]
 
 /-! ## The program -/
 
@@ -205,6 +205,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     (hcB : C.code.lookup fByC = some (bcParams.map (fun p => (p, ShapeHOL.one)), bcBody C, .one))
     (hcI : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one))
@@ -215,7 +216,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
     ∀ (H : List (BitVec 64)) (l r : ConLeche.Level) (wl wr : BitVec 64) (d : Int) (s : AState),
       LRep C.HB H s.store.ls wl l → LRep C.HB H s.store.ls wr r → d.natAbs + n + 1 < 2 ^ 62 →
       SpecR (Pre (σ := σ) (ctxH C H) s (leqParams.zip [BitVec.ofNat 64 n, wl, wr, iW d])) restBody s
-        (pure (ConLeche.Level.rest n l r d)) (PostOB (ctxH C H)) := by
+        (pure (ConPanqueque.LvlAlg.rest n l r d)) (PostOB (ctxH C H)) := by
   intro H l r wl wr d s hl hr hd
   have hok' := ctxOK_H hok H
   have hdl : -2 ^ 63 ≤ d := by omega
@@ -317,13 +318,13 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
     refine specR_loadI' lA1 (vv lA3) Pc (Pc + BitVec.ofNat 64 (8 * 0)) wa (by decide) (by simp [gA3]) (by simp) ma ?_
     refine specR_loadI' lB (.op .add [vv lA3, .const 8]) (Pc + 8) (Pc + BitVec.ofNat 64 (8 * 1)) wb (by decide)
       (by simp +decide [sev, gA3]) (by simp) mb ?_
-    refine specR_congr (m' := pure (ConLeche.Level.leqCore n a r d) >>= fun o => pure (match o with
-      | none => none | some false => some false | some true => ConLeche.Level.leqCore n b r d)) (by simp) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.leqCore n a r d) >>= fun o => pure (match o with
+      | none => none | some false => some false | some true => ConPanqueque.LvlAlg.leqCore n b r d)) (by simp) ?_
     refine callOB_spec (C := ctxH C H) lV fLeq leqParams [vv pFu, vv lA1, vv pLb, vv pD] B
       [BitVec.ofNat 64 n, wa, wr, iW d] (by decide) rfl (by decide) hcL
       ⟨by simp +decide [gFu], by simp +decide, by simp +decide [gLb], by simp +decide [gD], trivial⟩ _
       (ih H a r wa wr d s ra hr hd0) ?_
-    rcases ho : ConLeche.Level.leqCore n a r d with _ | b0
+    rcases ho : ConPanqueque.LvlAlg.leqCore n a r d with _ | b0
     · refine specR_ifI _ 1 (by simp +decide [eqC, sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun _ => specR_retOB 0 _ rfl) (fun h => absurd h (by decide))
     cases b0
@@ -346,7 +347,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
       exact callRetOB (C := ctxH C H) fImax leqParams [vv pFu, vv pLa, vv pLb, vv pD] (imBody C)
           [BitVec.ofNat 64 n, wl, wr, iW d] (by decide) rfl (by decide) hcR
           ⟨by simp +decide [gFu], by simp +decide [gLa], by simp +decide [gLb], by simp +decide [gD], trivial⟩ _
-          (im_spec C hok hcS hcN hcM hcC hcB hcI B hcL n hn ih H l r wl wr d s hl hr hd0)
+          (im_spec C hok hcS hcN hcM hcZn hcC hcB hcI B hcL n hn ih H l r wl wr d s hl hr hd0)
     · obtain ⟨x, y, rfl⟩ : ∃ x y, r = .max x y := by cases r <;> simp_all [ltag]
       obtain ⟨wx, wy, mx, my, rx, ry⟩ := hk2
       rw [rest_mr n l x y d (by omega)]
@@ -355,13 +356,13 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
         (by simp) mx ?_
       refine specR_loadI' lB (.op .add [vv lY, .const 8]) (Pr + 8) (Pr + BitVec.ofNat 64 (8 * 1)) wy (by decide)
         (by simp +decide [sev, hy2]) (by simp) my ?_
-      refine specR_congr (m' := pure (ConLeche.Level.leqCore n l x d) >>= fun o => pure (match o with
-        | none => none | some true => some true | some false => ConLeche.Level.leqCore n l y d)) (by simp) ?_
+      refine specR_congr (m' := pure (ConPanqueque.LvlAlg.leqCore n l x d) >>= fun o => pure (match o with
+        | none => none | some true => some true | some false => ConPanqueque.LvlAlg.leqCore n l y d)) (by simp) ?_
       refine callOB_spec (C := ctxH C H) lV fLeq leqParams [vv pFu, vv pLa, vv lA1, vv pD] B
         [BitVec.ofNat 64 n, wl, wx, iW d] (by decide) rfl (by decide) hcL
         ⟨by simp +decide [gFu], by simp +decide [gLa], by simp +decide, by simp +decide [gD], trivial⟩ _
         (ih H l x wl wx d s hl rx hd0) ?_
-      rcases ho : ConLeche.Level.leqCore n l x d with _ | b0
+      rcases ho : ConPanqueque.LvlAlg.leqCore n l x d with _ | b0
       · refine specR_ifI _ 1 (by simp +decide [eqC, sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun _ => specR_retOB 0 _ rfl) (fun h => absurd h (by decide))
       cases b0
@@ -393,7 +394,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
     refine specR_loadI' lD1 (.op .add [vv lY, .const 8]) (Pr + 8) (Pr + BitVec.ofNat 64 (8 * 1)) wy (by decide)
       (by simp +decide [sev, hy2]) (by simp) my ?_
     generalize hV : (if decide (a = x) && decide (b = y) && decide (d ≥ 0) then some true
-      else ConLeche.Level.imaxRules n (.imax a b) (.imax x y) d) = V
+      else ConPanqueque.LvlAlg.imaxRules n (.imax a b) (.imax x y) d) = V
     refine specR_congr (m' := pure (decide (a = x)) >>= fun _ => pure V) (by simp) ?_
     refine callEq_spec (C := ctxH C H) hcE lE0 lA1 lZ a x wa wx (by decide) (by simp +decide) (by simp +decide)
       (lvlEq_spec (ctxH C H) hok' hcN hcE a wa wx x s ra rx) ?_
@@ -406,7 +407,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
       exact callRetOB (C := ctxH C H) fImax leqParams [vv pFu, vv pLa, vv pLb, vv pD] (imBody C)
           [BitVec.ofNat 64 n, wl, wr, iW d] (by decide) rfl (by decide) hcR
           ⟨by simp +decide [gFu], by simp +decide [gLa], by simp +decide [gLb], by simp +decide [gD], trivial⟩ _
-          (im_spec C hok hcS hcN hcM hcC hcB hcI B hcL n hn ih H (.imax a b) (.imax x y) wl wr d s hl hr hd0)
+          (im_spec C hok hcS hcN hcM hcZn hcC hcB hcI B hcL n hn ih H (.imax a b) (.imax x y) wl wr d s hl hr hd0)
     subst hax
     simp only [decide_true, Bool.true_and] at hV
     refine specR_ifI _ 0 (by simp +decide [eqC, sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
@@ -423,7 +424,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
       exact callRetOB (C := ctxH C H) fImax leqParams [vv pFu, vv pLa, vv pLb, vv pD] (imBody C)
           [BitVec.ofNat 64 n, wl, wr, iW d] (by decide) rfl (by decide) hcR
           ⟨by simp +decide [gFu], by simp +decide [gLa], by simp +decide [gLb], by simp +decide [gD], trivial⟩ _
-          (im_spec C hok hcS hcN hcM hcC hcB hcI B hcL n hn ih H _ _ wl wr d s hl hr hd0)
+          (im_spec C hok hcS hcN hcM hcZn hcC hcB hcI B hcL n hn ih H _ _ wl wr d s hl hr hd0)
     subst hby
     simp only [decide_true, Bool.true_and] at hV
     refine specR_ifI _ 0 (by simp +decide [eqC, sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
@@ -435,7 +436,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
       exact callRetOB (C := ctxH C H) fImax leqParams [vv pFu, vv pLa, vv pLb, vv pD] (imBody C)
           [BitVec.ofNat 64 n, wl, wr, iW d] (by decide) rfl (by decide) hcR
           ⟨by simp +decide [gFu], by simp +decide [gLa], by simp +decide [gLb], by simp +decide [gD], trivial⟩ _
-          (im_spec C hok hcS hcN hcM hcC hcB hcI B hcL n hn ih H _ _ wl wr d s hl hr hd0)
+          (im_spec C hok hcS hcN hcM hcZn hcC hcB hcI B hcL n hn ih H _ _ wl wr d s hl hr hd0)
     · simp only [ge_iff_le, hpos, decide_true, ite_true] at hV
       subst hV
       exact specR_retOB 2 _ rfl
@@ -443,7 +444,7 @@ theorem rest_spec (C : Ctx) (hok : CtxOK C)
   exact callRetOB (C := ctxH C H) fImax leqParams [vv pFu, vv pLa, vv pLb, vv pD] (imBody C)
       [BitVec.ofNat 64 n, wl, wr, iW d] (by decide) rfl (by decide) hcR
       ⟨by simp +decide [gFu], by simp +decide [gLa], by simp +decide [gLb], by simp +decide [gD], trivial⟩ _
-      (im_spec C hok hcS hcN hcM hcC hcB hcI B hcL n hn ih H l r wl wr d s hl hr hd0)
+      (im_spec C hok hcS hcN hcM hcZn hcC hcB hcI B hcL n hn ih H l r wl wr d s hl hr hd0)
 
 end
 

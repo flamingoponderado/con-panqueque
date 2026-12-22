@@ -325,6 +325,14 @@ theorem rn_spec (C : Ctx) (hok : CtxOK C) (hc : BigCodes C) (s : AState) (h : EI
       show SpecR _ _ s (pure none) _
       refine specR_returnI _ 0 rfl (fun t ht => ?_)
       exact ⟨rfl, C.H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl, rfl⟩
+    | byteArrayVal b =>
+      refine specR_loadI' qW (vv lRp) P (P + BitVec.ofNat 64 0) 2 (by decide) (by simp) (by simp)
+        (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 2 _ []) ?_
+      refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+        (fun _ => ?_)
+      show SpecR _ _ s (pure none) _
+      refine specR_returnI _ 0 rfl (fun t ht => ?_)
+      exact ⟨rfl, C.H, List.prefix_refl _, sr_of_eq ht.sr rfl rfl rfl rfl, rfl⟩
   have h8w : BitVec.ofNat 64 v.tagN ≠ 8#64 := by
     have : v.tagN < 16 := by cases v <;> simp [ENodeView.tagN]
     intro e; have := congrArg BitVec.toNat e; simp at this; omega

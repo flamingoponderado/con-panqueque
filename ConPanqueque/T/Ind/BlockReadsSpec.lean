@@ -28,6 +28,7 @@ structure BRCodes (C : Ctx) : Prop where
   cp : C.code.lookup fCpy = some (Decl.cpParams.map (fun p => (p, ShapeHOL.one)), cpyBody, .one)
   cn : C.code.lookup fCnFill = some (cnParams.map (fun p => (p, ShapeHOL.one)), cnBody, .one)
   cw : C.code.lookup fConstRec = some (cwParams.map (fun p => (p, ShapeHOL.one)), cwBody C, .one)
+  fga : C.code.lookup fFga = some (fgaParams.map (fun p => (p, ShapeHOL.one)), fgaBody, .one)
   fm : C.code.lookup fFormerRec = some (fmParams.map (fun p => (p, ShapeHOL.one)), fmBody C, .one)
   tf : C.code.lookup fTfFill = some (tfParams.map (fun p => (p, ShapeHOL.one)), tfBody, .one)
   cr : C.code.lookup fCtorRec = some (crParams.map (fun p => (p, ShapeHOL.one)), crBody C, .one)
@@ -63,8 +64,8 @@ theorem blockDen_of (p : BlockShape) (isRec : Bool) (nzs : List Bool) (fs : List
   simp only [List.mem_append] at hci
   rcases hci with (h | h) | h
   · simp only [formersOf, List.mem_map] at h
-    obtain ⟨⟨ms, nz⟩, hm, rfl⟩ := h
-    have hms := List.of_mem_zip hm |>.1
+    obtain ⟨⟨⟨ms, nz⟩, j⟩, hm, rfl⟩ := h
+    have hms := List.of_mem_zip (List.fst_mem_of_mem_zipIdx hm) |>.1
     refine ⟨(hCV.1 ms hms).1, (fun _ _ _ h => by cases h), fun cv caps h => ?_⟩
     cases h
     simp only [capsOf]; exact hcap ms hms
@@ -113,7 +114,7 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
   have hHN' : C.H.length ≤ C.HN := hHN
   have hlay := hok.heapLay
-  obtain ⟨⟨om, hom, hpm⟩, ⟨orr, hor, hpr⟩, ⟨hnp, hnpb⟩, -, -, -, -⟩ := hsh
+  obtain ⟨⟨om, hom, hpm⟩, ⟨orr, hor, hpr⟩, ⟨hnp, hnpb⟩, -, -, -, -, -⟩ := id hsh
   have hK : p.members.length + 2 < 2 ^ 61 := by
     have h0 := (List.getElem?_eq_some_iff.mp hpm.1).1
     rcases Nat.lt_or_ge 0 p.members.length with h | h
@@ -337,9 +338,9 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hok1 : CtxOK (ctxE C EH1) := ctxOK_E hok hpe1
   refine specR_pureBind () ?_
   refine specR_callNC (C := ctxE (ctxH C B9) EH1) (D := ctxLocals ++ brLocals) brX3 fTfFill tfParams
-    [vv brOm, vv brNz, vv brT, .const 0, .const 0, vv brK, vv brIr, vv brAll, vv brNp] tfBody
+    [vv brOm, vv brNz, vv brT, .const 0, .const 0, vv brK, vv brIr, vv brAll, vv brNp, vv brS] tfBody
     [cellA C om, cellA C H2.length, cellA C H9.length, BitVec.ofNat 64 0, BitVec.ofNat 64 0,
-      BitVec.ofNat 64 p.members.length, boolW isRec, ecell C C.EH.length, BitVec.ofNat 64 p.nP]
+      BitVec.ofNat 64 p.members.length, boolW isRec, ecell C C.EH.length, BitVec.ofNat 64 p.nP, cellA C os]
     (by decide) rfl (by decide) hc.tf ?_
     (fun a w s' st => (pure () : AM Unit) s4 = .ok (a, s') ∧
       PostTF (ctxE C EH1) Hc9 EH1 B9.length H9.length 0 (formersOf p isRec p.members nzs) 0 a w s' st)
@@ -351,15 +352,15 @@ theorem br_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       ⟨_, ⟨pure_run_unit _ _ _ hr, H', EH', rfl, hp', hpe', hl', hc'⟩, hs'⟩)
     (fun u hu _ hlk => specR_run (fun w' hw' => by
       subst hw'
-      exact (tf_spec (ctxE C EH1) hok1 hc.cp hc.cn hc.cw hc.fm hc.tf p isRec nzs hnzl om H2.length H9.length 0 Hc9
-        (ptrsRep_mono hpH9 (fun oi a h => memberRep_mono hpH9 h) hpm)
+      exact (tf_spec (ctxE C EH1) hok1 hc.fga hc.cp hc.cn hc.cw hc.fm hc.tf p isRec nzs hnzl om H2.length H9.length 0 Hc9
+        (ptrsRep_mono hpH9 (fun oi a h => memberRep_mono hpH9 h) hpm) os (shapeRep_mono hpH9 hsh)
         (fun j hj => get_prefix (by simpa using hnz3 j hj) hp39) (ecell C C.EH.length) hall hnpb hni hlD
         _ 0 B9 Hc9 EH1 s4 rfl (Nat.zero_le _) (List.prefix_refl _) (by omega) (List.take_prefix _ _) (by omega)
         (List.prefix_refl _)) _ (pre_of_lookups hu tfParams _ rfl hlk)))
     (fun _ w10 s6 C10 ⟨hs6, H10, EH2, eC10, hp10, hpe2, hl10, hfm⟩ => ?_)
   · exact ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl, by simp +decide [sev, Env.get] <;> rfl,
       rfl, rfl, by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], by simp +decide [sev, Env.get] <;> rfl,
-      by simp +decide [sev, Env.get], trivial⟩
+      by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, brParams, ctxEnv], trivial⟩
   subst eC10; subst s6
   have hfml : (formersOf p isRec p.members nzs).length = p.members.length := by simp [formersOf, hnzl]
   have hmcl : (membersCtors p.nP p.members).length = nC := by rw [membersCtors_length]

@@ -7,76 +7,14 @@ open ConRon.Arena ConRon.Bridge
 # The division family's syntactic guards
 
 con-ron's `groundGuards`, `typePinGuard`/`typePinsGuard` (over a type-pin list in the value heap),
-`substConstAll`, `substConst0List` and `constsResolveAll`.  The pin sets' heap shapes (`EList`, `TPList`,
-`OpsRep`, `SetsRep`) are here too.
+`substConstAll`, `substConst0List` and `constsResolveAll`.  The pin sets' heap shapes are in
+`T/Decl/Lists.lean`.
 -/
 
 namespace ConPanqueque.T.Decl
 
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.Big ConPanqueque.T.WC
 open ConPanqueque.V.Enc
-
-/-! ## Heap shapes -/
-
-/-- A handle list at word `w`: `[x, next]` cells, `0` at the end. -/
-def EList (HB : BitVec 64) (H : List (BitVec 64)) : BitVec 64 → List EIdx → Prop
-  | w, [] => w = 0
-  | w, x :: L => ∃ o w', w = HB + BitVec.ofNat 64 (8 * o) ∧ H[o]? = some (Enc.idxW x) ∧ H[o + 1]? = some w' ∧
-      EList HB H w' L
-
-/-- A type-pin list at word `w`: `[name, type, next]` cells, `0` at the end. -/
-def TPList (HB : BitVec 64) (H : List (BitVec 64)) : BitVec 64 → List (NIdx × EIdx) → Prop
-  | w, [] => w = 0
-  | w, (n, t) :: L => ∃ o w', w = HB + BitVec.ofNat 64 (8 * o) ∧ H[o]? = some (Enc.idxW n) ∧
-      H[o + 1]? = some (Enc.idxW t) ∧ H[o + 2]? = some w' ∧ TPList HB H w' L
-
-/-- One operation's pins: the value pin, the certificate proofs, the type pins. -/
-abbrev OpPins := EIdx × List EIdx × List (NIdx × EIdx)
-
-/-- The operations of a pin set at word `w`: `[pin, proofs, typePins, next]` cells, `0` at the end. -/
-def OpsRep (HB : BitVec 64) (H : List (BitVec 64)) : BitVec 64 → List OpPins → Prop
-  | w, [] => w = 0
-  | w, (p, prf, tp) :: L => ∃ o w1 w2 w', w = HB + BitVec.ofNat 64 (8 * o) ∧ H[o]? = some (Enc.idxW p) ∧
-      H[o + 1]? = some w1 ∧ EList HB H w1 prf ∧ H[o + 2]? = some w2 ∧ TPList HB H w2 tp ∧ H[o + 3]? = some w' ∧
-      OpsRep HB H w' L
-
-/-- A pin set's operations in con-ron's field order (`natDivModNames`'). -/
-def opsOf (ps : INatOpPinSet) : List OpPins :=
-  [(ps.divPin, ps.divProofs, ps.divTypePins), (ps.modPin, ps.modProofs, ps.modTypePins),
-   (ps.gcdPin, ps.gcdProofs, ps.gcdTypePins), (ps.landPin, ps.landProofs, ps.landTypePins),
-   (ps.lorPin, ps.lorProofs, ps.lorTypePins), (ps.xorPin, ps.xorProofs, ps.xorTypePins),
-   (ps.shiftLeftPin, ps.shiftLeftProofs, ps.shiftLeftTypePins),
-   (ps.shiftRightPin, ps.shiftRightProofs, ps.shiftRightTypePins)]
-
-/-- The pin sets at word `w`: `[operations, next]` cells, `0` at the end. -/
-def SetsRep (HB : BitVec 64) (H : List (BitVec 64)) : BitVec 64 → List INatOpPinSet → Prop
-  | w, [] => w = 0
-  | w, ps :: L => ∃ o w1 w', w = HB + BitVec.ofNat 64 (8 * o) ∧ H[o]? = some w1 ∧ OpsRep HB H w1 (opsOf ps) ∧
-      H[o + 1]? = some w' ∧ SetsRep HB H w' L
-
-theorem eList_mono {HB : BitVec 64} {H H' : List (BitVec 64)} (hp : H <+: H') :
-    ∀ (L : List EIdx) (w : BitVec 64), EList HB H w L → EList HB H' w L
-  | [], _, h => h
-  | _ :: L, _, ⟨o, w', h1, h2, h3, h4⟩ => ⟨o, w', h1, get_prefix h2 hp, get_prefix h3 hp, eList_mono hp L w' h4⟩
-
-theorem tpList_mono {HB : BitVec 64} {H H' : List (BitVec 64)} (hp : H <+: H') :
-    ∀ (L : List (NIdx × EIdx)) (w : BitVec 64), TPList HB H w L → TPList HB H' w L
-  | [], _, h => h
-  | (_, _) :: L, _, ⟨o, w', h1, h2, h3, h4, h5⟩ =>
-    ⟨o, w', h1, get_prefix h2 hp, get_prefix h3 hp, get_prefix h4 hp, tpList_mono hp L w' h5⟩
-
-theorem opsRep_mono {HB : BitVec 64} {H H' : List (BitVec 64)} (hp : H <+: H') :
-    ∀ (L : List OpPins) (w : BitVec 64), OpsRep HB H w L → OpsRep HB H' w L
-  | [], _, h => h
-  | (_, _, _) :: L, _, ⟨o, w1, w2, w', h1, h2, h3, h4, h5, h6, h7, h8⟩ =>
-    ⟨o, w1, w2, w', h1, get_prefix h2 hp, get_prefix h3 hp, eList_mono hp _ _ h4, get_prefix h5 hp,
-      tpList_mono hp _ _ h6, get_prefix h7 hp, opsRep_mono hp L w' h8⟩
-
-theorem setsRep_mono {HB : BitVec 64} {H H' : List (BitVec 64)} (hp : H <+: H') :
-    ∀ (L : List INatOpPinSet) (w : BitVec 64), SetsRep HB H w L → SetsRep HB H' w L
-  | [], _, h => h
-  | _ :: L, _, ⟨o, w1, w', h1, h2, h3, h4, h5⟩ =>
-    ⟨o, w1, w', h1, get_prefix h2 hp, opsRep_mono hp _ _ h3, get_prefix h4 hp, setsRep_mono hp L w' h5⟩
 
 section
 variable {σ : Type}
@@ -86,21 +24,10 @@ theorem exmPostB {C : Ctx} {P : PState σ → Prop} {B : ProgHOL 64} {s : AState
     (h : SpecR P B s m (ExM.PostB C)) : SpecR P B s m (PostB C) :=
   specR_mono h (fun _ h => h) (fun b w s' st ⟨hw, hsr⟩ => ⟨C.H, List.prefix_refl _, by rw [hw]; cases b <;> rfl, hsr⟩)
 
-/-- A `false` answer. -/
-theorem specR_retF {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (H : List (BitVec 64)) (hp : C.H <+: H) :
-    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (.return (.const 0)) s (pure false) (PostB C) :=
-  specR_returnI _ 0 rfl (fun t ht => ⟨H, hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
-/-- A `true` answer. -/
-theorem specR_retT {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (H : List (BitVec 64)) (hp : C.H <+: H) :
-    SpecR (σ := σ) (Inv (ctxH C H) s Γ M D) (.return (.const 1)) s (pure true) (PostB C) :=
-  specR_returnI _ 1 rfl (fun t ht => ⟨H, hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
 end
 
 /-! ## `groundGuards` -/
 
-def fGg := ofString "groundGuards"
 def ggP := ofString "gg_p"
 def ggR := ofString "gg_r"
 def ggZ := ofString "gg_z"
@@ -220,7 +147,6 @@ end
 /-! ## `typePinGuard`, `typePinsGuard` -/
 
 def fTpg := ofString "typePinGuard"
-def fTpgs := ofString "typePinsGuard"
 def tpN := ofString "tp_n"
 def tpT := ofString "tp_t"
 def tpW := ofString "tp_w"

@@ -1,4 +1,4 @@
-import ConPanqueque.T.Core.StructEtaArms
+import ConPanqueque.T.Core.RecEta
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -6,7 +6,7 @@ open ConRon.Arena ConRon.Bridge
 /-!
 # `stuckIrrel`: the fallbacks for structurally distinct stuck terms
 
-Structure η both ways, unit-likeness, proof irrelevance. `structUnitCert` (function `fSuc`, any body `sB`
+Recursor η both ways (`recEtaCert`), structure η both ways, unit-likeness, proof irrelevance. `structUnitCert` (function `fSuc`, any body `sB`
 refining it) is a callee here; its port is separate.
 -/
 
@@ -21,6 +21,7 @@ def siX := ofString "sti_six"
 def siY := ofString "sti_siy"
 def siZ := ofString "sti_siz"
 def siR := ofString "sti_sir"
+def siV := ofString "sti_siv"
 def fSi := ofString "stuckIrrel"
 def fSuc := ofString "structUnitCert"
 def sucParams : List MlS := [kFu, kD, ofString "suc_a", ofString "suc_b"]
@@ -235,11 +236,57 @@ def sucParams : List MlS := [kFu, kD, ofString "suc_a", ofString "suc_b"]
 @[simp] theorem sti_kFu_ne_siR : kFu ≠ siR := by decide
 @[simp] theorem sti_siR_ne_kD : siR ≠ kD := by decide
 @[simp] theorem sti_kD_ne_siR : kD ≠ siR := by decide
+@[simp] theorem sti_siA_ne_siV : siA ≠ siV := by decide
+@[simp] theorem sti_siB_ne_siV : siB ≠ siV := by decide
+@[simp] theorem sti_siX_ne_siV : siX ≠ siV := by decide
+@[simp] theorem sti_siY_ne_siV : siY ≠ siV := by decide
+@[simp] theorem sti_siZ_ne_siV : siZ ≠ siV := by decide
+@[simp] theorem sti_siV_ne_siA : siV ≠ siA := by decide
+@[simp] theorem sti_siV_ne_siB : siV ≠ siB := by decide
+@[simp] theorem sti_siV_ne_siX : siV ≠ siX := by decide
+@[simp] theorem sti_siV_ne_siY : siV ≠ siY := by decide
+@[simp] theorem sti_siV_ne_siZ : siV ≠ siZ := by decide
+@[simp] theorem sti_siV_ne_lFl : siV ≠ lFl := by decide
+@[simp] theorem sti_lFl_ne_siV : lFl ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lDh : siV ≠ lDh := by decide
+@[simp] theorem sti_lDh_ne_siV : lDh ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lDt : siV ≠ lDt := by decide
+@[simp] theorem sti_lDt_ne_siV : lDt ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lDg : siV ≠ lDg := by decide
+@[simp] theorem sti_lDg_ne_siV : lDg ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lDi : siV ≠ lDi := by decide
+@[simp] theorem sti_lDi_ne_siV : lDi ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lRp : siV ≠ lRp := by decide
+@[simp] theorem sti_lRp_ne_siV : lRp ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lRn : siV ≠ lRn := by decide
+@[simp] theorem sti_lRn_ne_siV : lRn ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lFle : siV ≠ lFle := by decide
+@[simp] theorem sti_lFle_ne_siV : lFle ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lKb : siV ≠ lKb := by decide
+@[simp] theorem sti_lKb_ne_siV : lKb ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lDir : siV ≠ lDir := by decide
+@[simp] theorem sti_lDir_ne_siV : lDir ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lFln : siV ≠ lFln := by decide
+@[simp] theorem sti_lFln_ne_siV : lFln ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lFll : siV ≠ lFll := by decide
+@[simp] theorem sti_lFll_ne_siV : lFll ≠ siV := by decide
+@[simp] theorem sti_siV_ne_lFls : siV ≠ lFls := by decide
+@[simp] theorem sti_lFls_ne_siV : lFls ≠ siV := by decide
+@[simp] theorem sti_siV_ne_kFu : siV ≠ kFu := by decide
+@[simp] theorem sti_kFu_ne_siV : kFu ≠ siV := by decide
+@[simp] theorem sti_siV_ne_kD : siV ≠ kD := by decide
+@[simp] theorem sti_kD_ne_siV : kD ≠ siV := by decide
+@[simp] theorem sti_siR_ne_siV : siR ≠ siV := by decide
+@[simp] theorem sti_siV_ne_siR : siV ≠ siR := by decide
 
 def siParams : List MlS := [kFu, kD, siA, siB]
-def siBody : ProgHOL 64 := prologue [siX, siY, siZ, siR] (.seq (.call (some (some (.local, siX), none)) fSc [(vv kFu), (vv kD), (vv siA), (vv siB)]) (.ite (vv siX) (.return (.const 1)) (.seq (.call (some (some (.local, siY), none)) fSc [(vv kFu), (vv kD), (vv siB), (vv siA)]) (.ite (vv siY) (.return (.const 1)) (.seq (.call (some (some (.local, siZ), none)) fSuc [(vv kFu), (vv kD), (vv siA), (vv siB)]) (.ite (vv siZ) (.return (.const 1)) (.seq (.call (some (some (.local, siR), none)) fPi [(vv kFu), (vv kD), (vv siA), (vv siB)]) (.return (vv siR)))))))))
+def siBody : ProgHOL 64 := prologue [siX, siY, siZ, siR, siV]
+  (.seq (.call (some (some (.local, siV), none)) fRec [vv kFu, vv kD, vv siA, vv siB]) (.ite (vv siV) (.return (.const 1))
+  (.seq (.call (some (some (.local, siV), none)) fRec [vv kFu, vv kD, vv siB, vv siA]) (.ite (vv siV) (.return (.const 1))
+  (.seq (.call (some (some (.local, siX), none)) fSc [(vv kFu), (vv kD), (vv siA), (vv siB)]) (.ite (vv siX) (.return (.const 1)) (.seq (.call (some (some (.local, siY), none)) fSc [(vv kFu), (vv kD), (vv siB), (vv siA)]) (.ite (vv siY) (.return (.const 1)) (.seq (.call (some (some (.local, siZ), none)) fSuc [(vv kFu), (vv kD), (vv siA), (vv siB)]) (.ite (vv siZ) (.return (.const 1)) (.seq (.call (some (some (.local, siR), none)) fPi [(vv kFu), (vv kD), (vv siA), (vv siB)]) (.return (vv siR)))))))))))))
 
 structure SiCodes (C : Ctx) (sB : ProgHOL 64) : Prop where
+  re : C.code.lookup fRec = some (recParams.map (fun p => (p, ShapeHOL.one)), recBody, .one)
   sc : C.code.lookup fSc = some (ccParams.map (fun p => (p, ShapeHOL.one)), ccBody, .one)
   su : C.code.lookup fSuc = some (sucParams.map (fun p => (p, ShapeHOL.one)), sB, .one)
   pi : C.code.lookup fPi = some (piParams.map (fun p => (p, ShapeHOL.one)), piBody C, .one)
@@ -248,6 +295,9 @@ section
 variable {σ : Type}
 
 theorem si_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (sB : ProgHOL 64) (hc : SiCodes C sB)
+    (hRE : ∀ (H : List (BitVec 64)) s1 d a b, C.H <+: H → d < 2 ^ 63 → SpecR (σ := σ) (Pre (ctxH C H) s1 (recParams.zip
+      [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b])) recBody s1
+      (recEtaCert mode (knot mode C n) C.fe d a b) (PostB (ctxH C H)))
     (hSC : ∀ (H : List (BitVec 64)) s1 d a b, C.H <+: H → d < 2 ^ 63 → SpecR (σ := σ) (Pre (ctxH C H) s1 (ccParams.zip
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b])) ccBody s1
       (structEtaCert (knot mode C n) C.fe d a b) (PostB (ctxH C H)))
@@ -259,10 +309,40 @@ theorem si_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (sB : ProgHOL 64
       (proofIrrel (knot mode C n) C.fe d a b) (PostB (ctxH C H))) :
     ∀ (H : List (BitVec 64)) (s : AState) (d : Nat) (a b : EIdx), C.H <+: H → d < 2 ^ 63 →
       SpecR (σ := σ) (Pre (ctxH C H) s (siParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b]))
-        siBody s (stuckIrrel (knot mode C n) C.fe d a b) (PostB (ctxH C H)) := by
-  intro H s d a b hpH hdd
-  refine specR_prologue (postB_locals _) (Knot.params_none _ [siX, siY, siZ, siR] siParams _ (by decide) (by decide)) ?_
+        siBody s (stuckIrrel mode (knot mode C n) C.fe d a b) (PostB (ctxH C H)) := by
+  intro H0 s0 d a b hpH0 hdd
+  refine specR_prologue (postB_locals _) (Knot.params_none _ [siX, siY, siZ, siR, siV] siParams _ (by decide) (by decide)) ?_
   unfold stuckIrrel
+  refine specR_callNIH (C := ctxH C H0) siV fRec recParams [vv kFu, vv kD, vv siA, vv siB] recBody
+    [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.re
+    ⟨by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], trivial⟩
+    (PostB (ctxH C H0)) (fun r_ w _ _ => w = boolW r_) (fun r_ w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu recParams _ rfl hlk) (hRE H0 s0 d a b hpH0 hdd))
+    (fun v w1 sa Ha hpa hw1 => ?_)
+  subst hw1
+  cases v
+  swap
+  · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    simp only [↓reduceIte]
+    exact specR_returnI _ 1 rfl (fun t ht => ⟨Ha, hpa, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  refine specR_callNIH (C := ctxH C Ha) siV fRec recParams [vv kFu, vv kD, vv siB, vv siA] recBody
+    [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b, Enc.idxW a] (by decide) rfl (by decide) hc.re
+    ⟨by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], trivial⟩
+    (PostB (ctxH C Ha)) (fun r_ w _ _ => w = boolW r_) (fun r_ w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu recParams _ rfl hlk) (hRE Ha sa d b a (hpH0.trans hpa) hdd))
+    (fun v w1 s H hpb hw1 => ?_)
+  subst hw1
+  cases v
+  swap
+  · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    simp only [↓reduceIte]
+    exact specR_returnI _ 1 rfl (fun t ht => ⟨H, hpa.trans hpb, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [Bool.false_eq_true, ↓reduceIte]
+  have h0H : H0 <+: H := hpa.trans hpb
+  have hpH : C.H <+: H := hpH0.trans h0H
   refine specR_callNIH (C := ctxH C H) siX fSc ccParams [(vv kFu), (vv kD), (vv siA), (vv siB)] ccBody
     [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.sc
     ⟨by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], by simp +decide [Env.get, siParams, ctxEnv], trivial⟩
@@ -274,7 +354,7 @@ theorem si_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (sB : ProgHOL 64
   swap
   · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [↓reduceIte]
-    exact specR_returnI _ 1 rfl (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ 1 rfl (fun t ht => ⟨H1, h0H.trans hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
   simp only [Bool.false_eq_true, ↓reduceIte]
   refine specR_callNIH (C := ctxH C H1) siY fSc ccParams [(vv kFu), (vv kD), (vv siB), (vv siA)] ccBody
@@ -288,7 +368,7 @@ theorem si_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (sB : ProgHOL 64
   swap
   · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [↓reduceIte]
-    exact specR_returnI _ 1 rfl (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ 1 rfl (fun t ht => ⟨H2, h0H.trans (hp1.trans hp2), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
   simp only [Bool.false_eq_true, ↓reduceIte]
   refine specR_callNIH (C := ctxH C H2) siZ fSuc sucParams [(vv kFu), (vv kD), (vv siA), (vv siB)] sB
@@ -302,7 +382,7 @@ theorem si_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (sB : ProgHOL 64
   swap
   · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     simp only [↓reduceIte]
-    exact specR_returnI _ 1 rfl (fun t ht => ⟨H3, hp1.trans (hp2.trans hp3), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    exact specR_returnI _ 1 rfl (fun t ht => ⟨H3, h0H.trans (hp1.trans (hp2.trans hp3)), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
   simp only [Bool.false_eq_true, ↓reduceIte]
   refine specR_congr (m' := proofIrrel (knot mode C n) C.fe d a b >>= fun r => pure r) (by simp) ?_
@@ -313,7 +393,7 @@ theorem si_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (sB : ProgHOL 64
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu piParams _ rfl hlk) (hPI H3 s3 d a b (hpH.trans (hp1.trans (hp2.trans hp3))) hdd))
     (fun r w4 s4 H4 hp4 hw4 => ?_)
   subst hw4
-  exact specR_returnI _ (boolW r) (by simp) (fun t ht => ⟨H4, hp1.trans (hp2.trans (hp3.trans hp4)), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  exact specR_returnI _ (boolW r) (by simp) (fun t ht => ⟨H4, h0H.trans (hp1.trans (hp2.trans (hp3.trans hp4))), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

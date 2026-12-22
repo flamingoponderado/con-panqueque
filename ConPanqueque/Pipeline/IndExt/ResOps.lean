@@ -1,3 +1,4 @@
+import ConPanqueque.Pipeline.Ext
 import ConPanqueque.Pipeline.IndExt.InferRes
 import ConLeche.Kernel.Inductives.Positivity
 import ConLeche.Kernel.Inductives.FieldTele
@@ -5,11 +6,12 @@ import ConLeche.Kernel.Inductives.FieldTele
 /-! # Resolution under the inductive checker's term operations
 
 The positivity walk and the recursor stage build terms by telescope closing, Π instantiation,
-whole-application and free-variable replacement.  Each keeps resolution, given resolving pieces. -/
+whole-application and free-variable replacement.  Each keeps resolution, given resolving pieces.
+The last section has the field-sort walk and a former's reduct at an extension. -/
 
 namespace ConPanqueque.Pipeline.IndExt
 
-open ConLeche ConLeche.Verify
+open ConLeche ConLeche.Verify ConPanqueque.Pipeline
 
 set_option autoImplicit false
 
@@ -169,5 +171,77 @@ theorem res_take {xs : List Expr} (h : ResL env xs) (n : Nat) : ResL env (xs.tak
 
 theorem res_drop {xs : List Expr} (h : ResL env xs) (n : Nat) : ResL env (xs.drop n) :=
   fun x hx => h x (List.mem_of_mem_drop hx)
+
+/-- The variables an opening introduces resolve. -/
+theorem res_openPisAtFvars : ∀ (n : Nat) {e : Expr} (i : Nat) {fvs : List Expr} {b : Expr},
+    Res env e → openPisAtFvars n e i = some (fvs, b) → ∀ x ∈ fvs, Res env x
+  | 0, _, _, _, _, _, h => by
+    simp only [openPisAtFvars, Option.some.injEq, Prod.mk.injEq] at h
+    intro x hx
+    rw [← h.1] at hx
+    exact nomatch hx
+  | n + 1, e, i, fvs, b, he, h => by
+    cases e with
+    | forallE dom body =>
+      obtain ⟨hd, hb⟩ := res_forall.mp he
+      simp only [openPisAtFvars] at h
+      split at h
+      · rename_i fvs' e' heq
+        simp only [Option.some.injEq, Prod.mk.injEq] at h
+        obtain ⟨rfl, rfl⟩ := h
+        intro x hx
+        rcases List.mem_cons.mp hx with rfl | hx
+        · exact res_fvar.mpr hd
+        · exact res_openPisAtFvars n (i + 1) (res_open hd hb) heq x hx
+      · exact nomatch h
+    | _ => simp [openPisAtFvars] at h
+
+/-! ## Runs on opened telescopes -/
+
+/-- A free variable's annotation resolves where the variable does. -/
+theorem res_fvarTypeD {env : Env} {e : Expr} (h : Res env e) : Res env e.fvarTypeD := by
+  cases e <;> simp only [Expr.fvarTypeD] <;> first | exact res_fvar.mp h | exact h
+
+theorem mem_of_getElem? {α : Type} {l : List α} {i : Nat} {a : α} (h : l[i]? = some a) : a ∈ l := by
+  obtain ⟨hi, rfl⟩ := List.getElem?_eq_some_iff.mp h
+  exact List.getElem_mem hi
+
+theorem unwrapOr_none_bind {α β : Type} (err : CheckError) (f g : α → CheckM β) :
+    (unwrapOr (m := CheckM) (none : Option α) err >>= f) = (unwrapOr (m := CheckM) none err >>= g) := rfl
+
+theorem error_bind_eq {α β : Type} (e : CheckError) (f g : α → CheckM β) :
+    (Except.error e >>= f : CheckM β) = (Except.error e >>= g) := rfl
+
+
+theorem ok_bind_eq {α β : Type} (a : α) (f : α → CheckM β) : (Except.ok a >>= f : CheckM β) = f a := rfl
+
+/-- **A former's reduct at an extension is the one at the prefix.** -/
+theorem reducedFormer_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) {cv : ConstantVal} {n : Nat} {f : ConstantVal}
+    (hr : Res X₁ cv.type) (h : reducedFormer (pureOps .verified) X₁ cv n = .ok f) :
+    reducedFormer (pureOps .verified) X₂ cv n = .ok f := by
+  unfold reducedFormer at h ⊢
+  rw [whnfTelescope_ext hx n 0 hr]
+  exact h
+
+/-- The field-sort walk, on resolving fields. -/
+theorem checkStructFieldSortsI_eq {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (isProp large : Bool) (s : Level)
+    (nP : Nat) (fvs idxArgs : List Expr) (hfv : ∀ x ∈ fvs, Res X₁ x) :
+    ∀ n, checkStructFieldSortsI (m := CheckM) (pureOps .verified) X₂ isProp large s nP fvs idxArgs n =
+      checkStructFieldSortsI (m := CheckM) (pureOps .verified) X₁ isProp large s nP fvs idxArgs n
+  | 0 => rfl
+  | j + 1 => by
+    simp only [checkStructFieldSortsI]
+    cases hf : fvs[j]? with
+    | none => exact unwrapOr_none_bind _ _ _
+    | some fv =>
+      simp only [unwrapOr, pure_bind]
+      have hr : Res X₁ fv.fvarTypeD := res_fvarTypeD (hfv fv (mem_of_getElem? hf))
+      rw [(ops_infer hx _ hr).1]
+      cases hi : (pureOps .verified).inferType X₁ (nP + j) fv.fvarTypeD with
+      | error e => exact error_bind_eq _ _ _
+      | ok ty =>
+        simp only [ok_bind_eq]
+        rw [ops_ensureSort hx _ ((ops_infer hx _ hr).2 ty hi),
+          checkStructFieldSortsI_eq hx isProp large s nP fvs idxArgs hfv j]
 
 end ConPanqueque.Pipeline.IndExt

@@ -1163,13 +1163,13 @@ theorem specR_projReadI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M0 : Mem}
 theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) (hc : LprCodes C mode.verifiedChecks)
     (Q : AState → Prop) (d : Nat) (sn : NIdx) (i : Nat)
     (hQld : ∀ s1 a b r s2, Q s1 → lazyDeltaStep mode (knot mode C n) C.fe d a b s1 = .ok (r, s2) → Q s2)
-    (hQrp : ∀ s1 e r s2, Q s1 → reduceProjCore mode (knot mode C n) C.fe d sn i e s1 = .ok (r, s2) → Q s2)
+    (hQrp : ∀ s1 e r s2, Q s1 → reduceProjCore mode C.fe sn i e s1 = .ok (r, s2) → Q s2)
     (hQd : ∀ s1 a b r s2, Q s1 → (knot mode C n).defeq d a b s1 = .ok (r, s2) → Q s2)
     (hLD : ∀ (H : List (BitVec 64)) s1, C.H <+: H → Q s1 → ∀ a b, SpecR (σ := σ) (Pre (ctxH C H) s1 (ldParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d,
       Enc.idxW a, Enc.idxW b])) ldBody s1 (lazyDeltaStep mode (knot mode C n) C.fe d a b) (PostDS (ctxH C H)))
     (hRP : ∀ (H : List (BitVec 64)) s1, C.H <+: H → Q s1 → ∀ e, SpecR (σ := σ) (Pre (ctxH C H) s1 (rpcParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d,
       Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW e])) (rpcBody mode.verifiedChecks C) s1
-      (reduceProjCore mode (knot mode C n) C.fe d sn i e) (UD.PostO (ctxH C H)))
+      (reduceProjCore mode C.fe sn i e) (UD.PostO (ctxH C H)))
     (hD : ∀ (H : List (BitVec 64)) s1, C.H <+: H → Q s1 → ∀ a b, Callee (σ := σ) (ctxH C H) dParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] (dE C) s1 ((knot mode C n).defeq d a b)
       (PostB (ctxH C H))) :
@@ -1235,7 +1235,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       refine specR_callNIH (C := ctxH C H1) lpX fRPC rpcParams [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpA)] (rpcBody mode.verifiedChecks C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW a] (by decide) rfl (by decide) hc.rp
         ⟨by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], trivial⟩
-        (fun r_ w s' st => reduceProjCore mode (knot mode C n) C.fe d sn i a s1 = .ok (r_, s') ∧ UD.PostO (ctxH C H1) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ reduceProjCore mode (knot mode C n) C.fe d sn i a s1 = .ok (r_, s'))
+        (fun r_ w s' st => reduceProjCore mode C.fe sn i a s1 = .ok (r_, s') ∧ UD.PostO (ctxH C H1) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ reduceProjCore mode C.fe sn i a s1 = .ok (r_, s'))
         (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
         (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu rpcParams _ rfl hlk) (hRP H1 s1 hpa1 hq1 a)))
         (fun ox w2 s2 H2 hp2 ⟨hw2, hrun2⟩ => ?_)
@@ -1265,7 +1265,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       refine specR_callNIH (C := ctxH C H2) lpY fRPC rpcParams [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpB)] (rpcBody mode.verifiedChecks C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW b] (by decide) rfl (by decide) hc.rp
         ⟨by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], trivial⟩
-        (fun r_ w s' st => reduceProjCore mode (knot mode C n) C.fe d sn i b s2 = .ok (r_, s') ∧ UD.PostO (ctxH C H2) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ reduceProjCore mode (knot mode C n) C.fe d sn i b s2 = .ok (r_, s'))
+        (fun r_ w s' st => reduceProjCore mode C.fe sn i b s2 = .ok (r_, s') ∧ UD.PostO (ctxH C H2) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ reduceProjCore mode C.fe sn i b s2 = .ok (r_, s'))
         (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
         (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu rpcParams _ rfl hlk) (hRP H2 s2 hpa2 hq2 b)))
         (fun oy w4 s4 H4 hp4 ⟨hw4, hrun4⟩ => ?_)
@@ -1312,7 +1312,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       refine specR_callNIH (C := ctxH C H1) lpX fRPC rpcParams [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpA)] (rpcBody mode.verifiedChecks C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW a] (by decide) rfl (by decide) hc.rp
         ⟨by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], trivial⟩
-        (fun r_ w s' st => reduceProjCore mode (knot mode C n) C.fe d sn i a s1 = .ok (r_, s') ∧ UD.PostO (ctxH C H1) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ reduceProjCore mode (knot mode C n) C.fe d sn i a s1 = .ok (r_, s'))
+        (fun r_ w s' st => reduceProjCore mode C.fe sn i a s1 = .ok (r_, s') ∧ UD.PostO (ctxH C H1) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ reduceProjCore mode C.fe sn i a s1 = .ok (r_, s'))
         (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
         (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu rpcParams _ rfl hlk) (hRP H1 s1 hpa1 hq1 a)))
         (fun ox w7 s7 H7 hp7 ⟨hw7, hrun7⟩ => ?_)
@@ -1342,7 +1342,7 @@ theorem lpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
       refine specR_callNIH (C := ctxH C H7) lpY fRPC rpcParams [(vv kFu), (vv kD), (vv lpN), (vv lpI), (vv lpB)] (rpcBody mode.verifiedChecks C)
         [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW b] (by decide) rfl (by decide) hc.rp
         ⟨by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], by simp +decide [Env.get, lprParams, ctxEnv], trivial⟩
-        (fun r_ w s' st => reduceProjCore mode (knot mode C n) C.fe d sn i b s7 = .ok (r_, s') ∧ UD.PostO (ctxH C H7) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ reduceProjCore mode (knot mode C n) C.fe d sn i b s7 = .ok (r_, s'))
+        (fun r_ w s' st => reduceProjCore mode C.fe sn i b s7 = .ok (r_, s') ∧ UD.PostO (ctxH C H7) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ reduceProjCore mode C.fe sn i b s7 = .ok (r_, s'))
         (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
         (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu rpcParams _ rfl hlk) (hRP H7 s7 hpa7 hq7 b)))
         (fun oy w9 s9 H9 hp9 ⟨hw9, hrun9⟩ => ?_)

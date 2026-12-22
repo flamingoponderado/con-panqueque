@@ -54,7 +54,7 @@ structure NEnv (C : Ctx) (ms : List MemberShape) (om : Nat) (ctx : NestCtx) (pp 
 
 /-- The context words every member of the group passes on. -/
 def cxW (C : Ctx) (om : Nat) (ctx : NestCtx) (pp : Nat) : List (BitVec 64) :=
-  [cellA C om, BitVec.ofNat 64 ctx.nP, Enc.idxW ctx.lvls, cellA C pp, Enc.idxW ctx.sort]
+  [cellA C om, BitVec.ofNat 64 ctx.nP, Enc.idxW ctx.lvls, cellA C pp, Enc.idxW ctx.sort, boolW ctx.bound]
 
 section
 variable {σ : Type}

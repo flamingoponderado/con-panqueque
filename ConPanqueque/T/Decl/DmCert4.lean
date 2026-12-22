@@ -194,7 +194,6 @@ end
 
 /-! ## `checkTypePins` -/
 
-def fCtp := ofString "checkTypePins"
 def ctpLocals : List MlS := [sbA, sbB, sbX, sbZ, tpW, tpQ]
 
 def ctpRest : ProgHOL 64 :=

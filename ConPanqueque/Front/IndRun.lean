@@ -3,6 +3,7 @@ import ConPanqueque.T.Ind.ReadBlockRecs
 import ConPanqueque.T.Ind.NestCtxRun
 import ConPanqueque.T.Ind.ReadBlockSplit
 import ConPanqueque.T.Ind.CrtDischarge
+import ConPanqueque.T.Ind.IndArm2
 
 /-! # The inductive record's twin-run facts, from the front end
 
@@ -281,20 +282,20 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
     · rw [h2]; omega
     · rw [h3]; omega
   have htb : ∀ (s₁ : AState) (Q : List IProjTable) (s₂ : AState), StateOK s₁ → Ext C'.St s₁.store →
-      blockTables p p.members s₁ = .ok (some Q, s₂) → ∀ t ∈ Q, ConPanqueque.T.Decl.NewTblDen t s₂.store ∧
+      blockTables p p.projMembers s₁ = .ok (some Q, s₂) → ∀ t ∈ Q, ConPanqueque.T.Decl.NewTblDen t s₂.store ∧
         (∃ ks : List ConLeche.Name, ∃ hkl : ks.length = t.levelParams.length,
           ∀ j (hj : j < t.levelParams.length), denoteN s₂.store.ns t.levelParams[j] = some (ks[j]'(by rw [hkl]; exact hj))) ∧
         t.levelParams.length < 2 ^ 59 ∧ t.numParams < 2 ^ 62 ∧ t.numFields < 2 ^ 63 ∧ t.bodies.size < 2 ^ 58 := by
     intro s₁ Q s₂ hst hxs hbt t ht
     rw [hSt] at hxs
     have hd1 := ConRon.Bridge.Inductives.dShape_ext hxs _ _ hdsh
-    obtain ⟨-, -, hR⟩ := ConRon.Bridge.Inductives.blockTables_run p.members pP.members hst hd1
-      (ConRon.Bridge.Inductives.dShape_inv hd1).1 hbt
+    obtain ⟨-, -, hR⟩ := ConRon.Bridge.Inductives.blockTables_run p.projMembers pP.projMembers hst hd1
+      (ConRon.Bridge.Inductives.BlockShape.projMembers_spec hd1) hbt
     obtain ⟨q, hq, hRT⟩ := hR
     obtain ⟨hQ, hok⟩ := hRT
     obtain ⟨pt, hpt, hdt⟩ := denoteProjTableList_mem hQ t ht
     obtain ⟨hl, hnp, hnf, hbd⟩ := denoteProjTable_parts hdt
-    obtain ⟨hlps, hnP', m, hm, c, hc, hnfc⟩ := blockTables_mem pP.members q hq pt hpt
+    obtain ⟨hlps, hnP', m, hm, c, hc, hnfc⟩ := blockTables_mem pP.projMembers q hq pt hpt
     have hlpsP : pP.lps.length < 2 ^ 55 := by
       unfold ConLeche.BlockShape.lps
       cases hmm : pP.members with
@@ -304,7 +305,7 @@ theorem indRun_of_front {C : Ctx} {block : List IConstantInfo} {nP : Nat} (hB : 
         have : m0.cvT.levelParams.length < 2 ^ 55 := (H1 _ hind).1
         simpa using this
     have hc2 : c.2 < 2 ^ 55 := by
-      obtain ⟨-, -, -, hcts⟩ := hmemP m hm
+      obtain ⟨-, -, -, hcts⟩ := hmemP m (ConLeche.mem_projMembers hm)
       obtain ⟨np, T, hct⟩ := hcts c hc
       exact (H2 _ _ _ _ hct).2
     have hlen := denoteNList_length hl

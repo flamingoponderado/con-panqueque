@@ -1,3 +1,4 @@
+import ConPanqueque.T.Ind.CtxTrG
 import ConPanqueque.T.Ind.TblWrite
 import ConPanqueque.T.Ind.RecInstall
 import ConPanqueque.T.Ind.RecInstallAll
@@ -185,7 +186,7 @@ theorem ti_spec (Q : List IProjTable) (oQ : Nat) (hQl : Q.length < 2 ^ 58) :
       (fun _ w s9 C9 ⟨es9, EH9, tblM9, eC, hpE9, hok9⟩ => ?_)
     subst eC es9
     have hc9 : TICodes (ctxTb K (K.fe.pushTable Q[i]) EH9 tblM9) :=
-      ⟨by ctx_tr hc.self, by ctx_tr hc.tw, hc.cp, hc.mS, hc.mI, hc.mG, hc.mP⟩
+      ⟨by ctx_trg hc.self, by ctx_trg hc.tw, hc.cp, hc.mS, hc.mI, hc.mG, hc.mP⟩
     have hg9 : TblGate (K.fe.pushTable Q[i]) := tblGate_pushTable hg Q[i] hs
     have hF9 : FlagsOK (K.fe.pushTable Q[i]) := FlagsOK.of_same hF rfl (fun n => find?_pushTable _ Q[i] n) rfl rfl
     have hL9 : LitsPinned (K.fe.pushTable Q[i]) K.pins := by unfold LitsPinned; exact hL
@@ -258,7 +259,7 @@ theorem ci_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (K : Ctx) (hok : Ctx
   subst eC
   have hp8' : K.H <+: H8 := hp8
   have hti8 : TICodes (ctxNew K fe' EH8 envM8 H8) :=
-    ⟨by ctx_tr hti.self, by ctx_tr hti.tw, hti.cp, hti.mS, hti.mI, hti.mG, hti.mP⟩
+    ⟨by ctx_trg hti.self, by ctx_trg hti.tw, hti.cp, hti.mS, hti.mI, hti.mG, hti.mP⟩
   obtain ⟨qps, hqQl, hqQb, hqQr⟩ := hqQ
   have hqQ8 : PRep (ctxNew K fe' EH8 envM8 H8) H8 oQ
       (fun H o t => TblVRep K H o t) Q :=

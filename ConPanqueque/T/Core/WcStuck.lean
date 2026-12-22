@@ -56,6 +56,8 @@ def iU := ofString "iou"
 def iQ := ofString "ioq"
 def iA := ofString "ioa"
 def iK := ofString "iok"
+def iE := ofString "ioe"
+def iN := ofString "ione"
 def fIota := ofString "iotaRecAt"
 
 @[simp] theorem wt_tC_ne_tU : tC ≠ tU := by decide
@@ -980,7 +982,7 @@ def fIota := ofString "iotaRecAt"
 @[simp] theorem wv_lRn_ne_kC : lRn ≠ kC := by decide
 @[simp] theorem wv_kC_ne_lRn : kC ≠ lRn := by decide
 
-def ioParams : List MlS := [kFu, kD, iC, iU, iQ, iA, iK]
+def ioParams : List MlS := [kFu, kD, iC, iU, iQ, iA, iK, iE, iN]
 def wstLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, tC, tU, tW, tQ, tT, tLp, tLl, tM, tA, tLen, tO, tR]
 
 def wstDone : ProgHOL 64 := .return (.shift .lsl (vv sE) (.const 1))
@@ -1002,7 +1004,7 @@ def wstCore (C : Ctx) : ProgHOL 64 :=
     (.seq (.assign .local tLen (.load .one (vv tA)))
     (.ite (.cmp .lower (vv tLen) (.op .add [vv tM, .const 1])) wstDone
     (.seq (.call (some (some (.local, tO), none)) fIota
-      [vv kFu, vv kD, vv tC, vv tU, vv tQ, vv tA, .op .add [vv tM, .const 1]])
+      [vv kFu, vv kD, vv tC, vv tU, vv tQ, vv tA, .op .add [vv tM, .const 1], vv sE, vv tLen])
     (.ite (.cmp .equal (vv tO) (.const 0)) wstDone
     (.seq (.call (some (some (.local, tR), none)) ExK.fMka
       [.op .sub [vv tO, .const 1], vv tA, .op .add [vv tM, .const 1], vv tLen])
@@ -1035,8 +1037,8 @@ theorem wst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       BlkAt H o (sargs.map Enc.idxW) → C.fe.find? c = some (.recInfo cv mI rP isK rules) →
       CIE C.EB C.EH q (.recInfo cv mI rP isK rules) → mI + 1 ≤ sargs.length →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (ioParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, Enc.idxW us,
-        ecell C q, cellA C o, BitVec.ofNat 64 (mI + 1)])) Bio s1
-        (iotaRecAt mode (knot mode C n) C.fe d c us cv mI rP isK rules (takeEidx sargs.toArray (mI + 1)))
+        ecell C q, cellA C o, BitVec.ofNat 64 (mI + 1), Enc.idxW e, BitVec.ofNat 64 sargs.length])) Bio s1
+        (iotaRecAt mode (knot mode C n) C.fe d c us cv mI rP isK rules e sargs.length (takeEidx sargs.toArray (mI + 1)))
         (UD.PostO (ctxH C H))) :
     SpecR (σ := σ) (Pre C s (stParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW h, Enc.idxW e]))
       (wstBody C) s (whnfStuck mode (knot mode C n) C.fe d h e) (PostWS C) := by
@@ -1141,11 +1143,11 @@ theorem wst_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         refine specR_ifI _ 0 (by simp [sev, hadd, Flapjack.Compiler.Encoders.Asm.wordCmpHOL,
           (not_congr hwlt).mpr (by omega)]) (fun h => absurd rfl h) (fun _ => ?_)
         refine specR_callNIH (C := ctxH C H2) tO fIota ioParams
-          [vv kFu, vv kD, vv tC, vv tU, vv tQ, vv tA, .op .add [vv tM, .const 1]] Bio
+          [vv kFu, vv kD, vv tC, vv tU, vv tQ, vv tA, .op .add [vv tM, .const 1], vv sE, vv tLen] Bio
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, Enc.idxW us, ecell C o, cellA C o2,
-            BitVec.ofNat 64 (mI + 1)] (by decide) rfl (by decide) hcio
+            BitVec.ofNat 64 (mI + 1), Enc.idxW e, BitVec.ofNat 64 args.length] (by decide) rfl (by decide) hcio
           ⟨by simp +decide [Env.get, stParams, ctxEnv], by simp +decide [Env.get, stParams, ctxEnv], by simp,
-            by simp, by simp, by simp, by simp [sev, hadd], trivial⟩
+            by simp, by simp, by simp, by simp [sev, hadd], by simp +decide [Env.get, stParams, ctxEnv], by simp, trivial⟩
           (UD.PostO (ctxH C H2)) (fun r w _ _ => w = optW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ioParams _ rfl hlk)
             (hIota H2 s2 o2 args c us o cv mI rP isK rules hp2 hb hfind hci' hle))

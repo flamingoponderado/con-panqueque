@@ -761,7 +761,7 @@ theorem pcs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_ifI _ 1 (by
         simp +decide [sev, Env.get, pcsParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hil])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    obtain ⟨os, hosl, hosb, hosr⟩ := hblk
+    obtain ⟨os, hosl, hosb, hosr, hosf⟩ := hblk
     obtain ⟨ps, hpsl, hpsb, hpsr⟩ := hpb
     have hb1 := hosb.2 i (by simp; omega)
     simp only [List.getElem_map] at hb1
@@ -802,7 +802,7 @@ theorem pcs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (fun a w s' st ⟨h0, H', hp', hsr⟩ => ⟨H', hp', h0, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pcsParams _ rfl hlk)
         (ih (i + 1) H1 s1 (hpH.trans hp01)
-          ⟨os, hosl, blkAt_mono hosb hp01, fun j hj ho => cie_mono hp01 (hosr j hj ho)⟩
+          (indBlk_mono ⟨os, hosl, hosb, hosr, hosf⟩ hp01)
           (pinBlk_mono ⟨ps, hpsl, hpsb, hpsr⟩ hp01) (denoteCIList_mono hst1.ext _ _ hB)
           (denoteCIList_mono hst1.ext _ _ hP) (by omega) (by omega)))
       (fun b w s2 H2 hp2 hb2 => ?_)

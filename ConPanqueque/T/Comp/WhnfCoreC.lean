@@ -1,6 +1,7 @@
 import ConPanqueque.T.Comp.IotaC
 import ConPanqueque.T.Core.WhnfCore
 import ConPanqueque.T.Core.WcStep
+import ConPanqueque.T.Core.RecEta
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -56,7 +57,7 @@ section
 variable {σ : Type}
 
 theorem wcs_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx}
-    (hok : CtxOK C) (hc : WcAll mode C) (hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C)
+    (hok : CtxOK C) (hc : WcAll mode C) (hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C) (hLJ : LitPjAt σ C)
     (s : AState) (cheap : Bool) (d : Nat) (hd : d < 2 ^ 63) (h e : EIdx) :
     SpecR (σ := σ) (Pre C s (wcsParams.zip [BitVec.ofNat 64 n, boolW cheap, BitVec.ofNat 64 d, Enc.idxW h,
       Enc.idxW e])) wcsBody s (whnfCoreStep mode (knot mode C n) C.fe cheap d h e) (PostWS C) := by
@@ -64,7 +65,7 @@ theorem wcs_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   · -- stuck head
     refine wst_spec ra mode n C hok _ hc.mg hc.mp hc.gaa hc.mka hc.iapp hc.cio s d h e ?_
     intro H s1 o sargs c us q cv mI rP isK rules hp hb hfc hci hle
-    exact io_pre ra mode n (ctxOK_H hok H) (by ctx_tr hc.io) hn (hE.at H C.St) s1 d hd c us cv mI rP isK rules q hci hfc
+    exact io_pre ra mode n (ctxOK_H hok H) (by ctx_tr hc.io) hn (hE.at H C.St) s1 d hd e c us cv mI rP isK rules q hci hfc
       sargs o hb hle
   · -- application
     refine wsa_spec mode n C hok hc.gsp hc.pc hc.wc hc.af hc.gaa hc.wap hc.cc s cheap d e
@@ -75,9 +76,9 @@ theorem wcs_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       hba hbn hnd has
       (fun H2 s2 t st hp2 hst i hi hsi => bp_spec ra (ctxH C H2) (ctxOK_H hok H2) (by ctx_tr hc.be1.a) hc.bp
         args oa (blkAt_mono hba hp2) (by omega) st hst (args.size - i) t i s2 rfl hi hsi)
-      (fun H2 s2 hd2 va2 ov2 hp2 hb2 hsz2 => wai_spec mode n (ctxH C H2) (ctxOK_H hok H2) _ hc.mg hc.mp hc.cio s2 d hd2
+      (fun H2 s2 node hd2 va2 ov2 hp2 hb2 hsz2 => wai_spec mode n (ctxH C H2) (ctxOK_H hok H2) _ hc.mg hc.mp hc.cio s2 d node hd2
         va2 ov2 hb2 hsz2 (fun sargs c us q cv mI rP isK rules hb3 hfc hci hle =>
-          io_pre ra mode n (ctxOK_H hok H2) (by ctx_tr hc.io) hn (hE.at H2 C.St) s2 d hd c us cv mI rP isK rules q hci
+          io_pre ra mode n (ctxOK_H hok H2) (by ctx_tr hc.io) hn (hE.at H2 C.St) s2 d hd node c us cv mI rP isK rules q hci
             hfc sargs ov2 hb3 hle))
       (args.size - 0) H0 H s1 v hd' va ov c0 same 0 (List.prefix_refl _) hLH hbv hva rfl (Nat.zero_le _)
     exact hw
@@ -86,16 +87,25 @@ theorem wcs_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     exact wpr_spec mode n C _ hc.crpc hc.wc hc.w s cheap d e pe sn i (hE.hWC C.H s true d pe (List.prefix_refl _) hd)
       (hE.hW C.H s d pe (List.prefix_refl _) hd)
       (fun H s1 c hp => rpc_spec ra mode n (ctxH C H) (ctxOK_H hok H) (by ctx_tr hc.rpc) s1 d sn i c hi
-        (fun H2 s2 hp2 e' => (hE.at H C.St).hW H2 s2 d e' hp2 hd))
+        (fun H' => hLJ H'))
+
+/-- `whnfAppIota` at every heap image. -/
+theorem wai_at (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx}
+    (hok : CtxOK C) (hc : WcAll mode C) (hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C) : WaiSpec σ mode n C := by
+  intro H s1 d node hd2 va o hp hd hb hsz
+  exact wai_spec mode n (ctxH C H) (ctxOK_H hok H) _ hc.mg hc.mp hc.cio s1 d node hd2 va o hb hsz
+    (fun sargs c us q cv mI rP isK rules hb3 hfc hci hle =>
+      io_pre ra mode n (ctxOK_H hok H) (by ctx_tr hc.io) hn (hE.at H C.St) s1 d hd node c us cv mI rP isK rules q hci
+        hfc sargs o hb3 hle)
 
 theorem wcb_body (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx}
-    (hok : CtxOK C) (hc : WcAll mode C) (hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C)
+    (hok : CtxOK C) (hc : WcAll mode C) (hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C) (hLJ : LitPjAt σ C)
     (s : AState) (cheap : Bool) (d : Nat) (hd : d < 2 ^ 63) (e : EIdx) :
     SpecR (σ := σ) (Pre C s (wcParams.zip [BitVec.ofNat 64 n, boolW cheap, BitVec.ofNat 64 d, Enc.idxW e])) wcbBody s
       (whnfCoreBody mode (knot mode C n) C.fe cheap d e) (PostK C) :=
   wcb_spec mode n C hok wcsBody hc.scf hc.scc hc.ms hc.mi hc.mg hc.mp hc.af hc.wcs hc.wcl (fun _ => True)
     (fun _ _ _ _ _ _ _ _ _ => trivial)
-    (fun H s1 _ _ cheap' d' h e' hd' => wcs_pre ra mode n (ctxOK_H hok H) (by ctx_tr hc) hn (hE.at H C.St) s1 cheap' d'
+    (fun H s1 _ _ cheap' d' h e' hd' => wcs_pre ra mode n (ctxOK_H hok H) (by ctx_tr hc) hn (hE.at H C.St) (fun H' => hLJ H') s1 cheap' d'
       hd' h e')
     s trivial cheap d hd e
 

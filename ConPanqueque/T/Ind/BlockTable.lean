@@ -25,6 +25,7 @@ def tfK := ofString "tf_k"
 def tfIr := ofString "tf_ir"
 def tfAll := ofString "tf_all"
 def tfNp := ofString "tf_np"
+def tfSh := ofString "tf_sh"
 def tfO := ofString "tf_o"
 def tfDc := ofString "tf_dc"
 def tfN := ofString "tf_n"
@@ -33,7 +34,7 @@ def tfX := ofString "tf_x"
 def tfR := ofString "tf_r"
 def fTfFill := ofString "formersTable"
 
-def tfParams : List MlS := [tfMs, tfNz, tfT, tfT0, tfI, tfK, tfIr, tfAll, tfNp]
+def tfParams : List MlS := [tfMs, tfNz, tfT, tfT0, tfI, tfK, tfIr, tfAll, tfNp, tfSh]
 def tfLocals : List MlS := [tfO, tfDc, tfN, tfZ, tfX, tfR]
 
 /-- The formers' records (members' pointer block at `tfMs`, never-zero bits at `tfNz`, from `tfI`) into the table at
@@ -44,11 +45,11 @@ def tfBody : ProgHOL 64 := prologue tfLocals
     (.seq (.assign .local tfDc (.load .one (.op .add [vv tfO, .const 8])))
     (.seq (.assign .local tfN (.load .one (vv tfDc)))
     (.seq (.assign .local tfZ (.load .one (.op .add [vv tfNz, .op .add [.panop .mul [vv tfI, .const 8], .const 8]])))
-    (.seq (.call (some (some (.local, tfX), none)) fFormerRec [vv tfO, vv tfIr, vv tfAll, vv tfNp, vv tfZ])
+    (.seq (.call (some (some (.local, tfX), none)) fFormerRec [vv tfO, vv tfIr, vv tfAll, vv tfNp, vv tfZ, vv tfSh, vv tfI])
     (.seq (.store (.op .add [vv tfT, .op .add [.panop .mul [.op .add [vv tfT0, vv tfI], .const 16], .const 8]]) (vv tfN))
     (.seq (.store (.op .add [vv tfT, .op .add [.panop .mul [.op .add [vv tfT0, vv tfI], .const 16], .const 16]]) (vv tfX))
     (.seq (.call (some (some (.local, tfR), none)) fTfFill
-      [vv tfMs, vv tfNz, vv tfT, vv tfT0, .op .add [vv tfI, .const 1], vv tfK, vv tfIr, vv tfAll, vv tfNp])
+      [vv tfMs, vv tfNz, vv tfT, vv tfT0, .op .add [vv tfI, .const 1], vv tfK, vv tfIr, vv tfAll, vv tfNp, vv tfSh])
       (.return (.const 0))))))))))
     (.return (.const 0)))
 
@@ -78,6 +79,7 @@ theorem tf_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- **`formersTable`**: the formers' records and table entries from position `i`. -/
 theorem tf_spec (C : Ctx) (hok : CtxOK C)
+    (hcg : C.code.lookup fFga = some (fgaParams.map (fun p => (p, ShapeHOL.one)), fgaBody, .one))
     (hcp : C.code.lookup fCpy = some (cpParams.map (fun p => (p, ShapeHOL.one)), cpyBody, .one))
     (hcn : C.code.lookup fCnFill = some (cnParams.map (fun p => (p, ShapeHOL.one)), cnBody, .one))
     (hcw : C.code.lookup fConstRec = some (cwParams.map (fun p => (p, ShapeHOL.one)), cwBody C, .one))
@@ -85,6 +87,7 @@ theorem tf_spec (C : Ctx) (hok : CtxOK C)
     (hcode : C.code.lookup fTfFill = some (tfParams.map (fun p => (p, ShapeHOL.one)), tfBody, .one))
     (p : BlockShape) (isRec : Bool) (nzs : List Bool) (hnzl : nzs.length = p.members.length)
     (om onz ob t0 : Nat) (H0 : List (BitVec 64)) (hms : PtrsRep C H0 om (MemberRep C H0) p.members)
+    (osh : Nat) (hsh : ShapeRep C H0 osh p)
     (hnz : ∀ j (hj : j < nzs.length), H0[onz + 1 + j]? = some (boolW nzs[j]))
     (wAll : BitVec 64) (hall : ENList C.EB C.EH wAll p.memberNames) (hnp : p.nP < 2 ^ 63)
     (hni : ∀ ms ∈ p.members, ms.nIdx < 2 ^ 63) (hlps : ∀ ms ∈ p.members, ms.declared.levelParams.length < 2 ^ 60) :
@@ -93,7 +96,7 @@ theorem tf_spec (C : Ctx) (hok : CtxOK C)
       C.EH <+: EH →
       SpecR (Pre (σ := σ) (ctxE (ctxH C H) EH) s (tfParams.zip [cellA C om, cellA C onz, cellA C ob,
         BitVec.ofNat 64 t0, BitVec.ofNat 64 i, BitVec.ofNat 64 p.members.length, boolW isRec, wAll,
-        BitVec.ofNat 64 p.nP])) tfBody s (pure ())
+        BitVec.ofNat 64 p.nP, cellA C osh])) tfBody s (pure ())
         (PostTF C Hc EH H.length ob t0 (formersOf p isRec p.members nzs) i) := by
   have hfl : (formersOf p isRec p.members nzs).length = p.members.length := by simp [formersOf, hnzl]
   intro k
@@ -134,14 +137,15 @@ theorem tf_spec (C : Ctx) (hok : CtxOK C)
       (by simp +decide [sev, Env.get_cons, Env.get, tfParams, ctxEnv]; exact cellA_mulIdx C onz i (by omega)) ?_
     have hokE : CtxOK (ctxE (ctxH C H) EH) := ctxOK_E (ctxOK_H hok H) hpe
     have hmem : p.members[i] ∈ p.members := List.getElem_mem hil
-    let ci : IConstantInfo := .indInfo p.members[i].declared (capsOf p p.members[i] isRec (nzs[i]'(by omega)))
+    let ci : IConstantInfo := .indInfo p.members[i].declared (capsOf p i p.members[i] isRec (nzs[i]'(by omega)))
     refine specR_congr (m' := (pure ci : AM IConstantInfo) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNC (C := ctxE (ctxH C H) EH) tfX fFormerRec fmParams
-      [vv tfO, vv tfIr, vv tfAll, vv tfNp, vv tfZ] (fmBody C)
-      [cellA C oi, boolW isRec, wAll, BitVec.ofNat 64 p.nP, boolW (nzs[i]'(by omega))] (by decide) rfl (by decide) hcf
+      [vv tfO, vv tfIr, vv tfAll, vv tfNp, vv tfZ, vv tfSh, vv tfI] (fmBody C)
+      [cellA C oi, boolW isRec, wAll, BitVec.ofNat 64 p.nP, boolW (nzs[i]'(by omega)), cellA C osh, BitVec.ofNat 64 i] (by decide) rfl (by decide) hcf
       ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, tfParams, ctxEnv],
         by simp +decide [sev, Env.get, tfParams, ctxEnv], by simp +decide [sev, Env.get, tfParams, ctxEnv],
-        by simp +decide [sev, Env.get], trivial⟩
+        by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, tfParams, ctxEnv],
+        by simp +decide [sev, Env.get, tfParams, ctxEnv], trivial⟩
       (fun c w s' st => (pure ci : AM IConstantInfo) s = .ok (c, s') ∧ PostFM (ctxE (ctxH C H) EH) c w s' st)
       (fun c w s' C' => c = ci ∧ ∃ H1 EH1 o, C' = ctxE (ctxH C H1) EH1 ∧ H <+: H1 ∧ EH <+: EH1 ∧ w = ecell C o ∧
         CIE C.EB EH1 o c)
@@ -150,7 +154,8 @@ theorem tf_spec (C : Ctx) (hok : CtxOK C)
         exact ⟨_, ⟨hr.1.symm, H1, EH1, o, rfl, h1, h2, h4, h5⟩, h6⟩)
       (fun u hu _ hlk => specR_run (fun w' hw' => by
         subst hw'
-        exact fm_spec (ctxE (ctxH C H) EH) hokE hcp hcn hcw p p.members[i] oi hmr' isRec wAll (enlist_mono hpe hall) hnp
+        exact fm_spec (ctxE (ctxH C H) EH) hokE hcg hcp hcn hcw p p.members[i] oi hmr' osh i
+          (shapeRep_mono h0H hsh) (List.getElem?_eq_getElem hil) isRec wAll (enlist_mono hpe hall) hnp
           (hni _ hmem) (hlps _ hmem) (nzs[i]'(by omega)) s _ (pre_of_lookups hu fmParams _ rfl hlk)))
       (fun c w s1 C1 ⟨ec, H1, EH1, o, eC1, hp1, hpe1, hw, hcie⟩ => ?_)
     subst eC1 hw ec
@@ -194,9 +199,9 @@ theorem tf_spec (C : Ctx) (hok : CtxOK C)
       exact get_prefix (List.getElem?_eq_getElem hj) hpB
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNC (C := ctxE (ctxH C B) EH1) (D := ctxLocals ++ tfLocals) tfR fTfFill tfParams
-      [vv tfMs, vv tfNz, vv tfT, vv tfT0, .op .add [vv tfI, .const 1], vv tfK, vv tfIr, vv tfAll, vv tfNp] tfBody
+      [vv tfMs, vv tfNz, vv tfT, vv tfT0, .op .add [vv tfI, .const 1], vv tfK, vv tfIr, vv tfAll, vv tfNp, vv tfSh] tfBody
       [cellA C om, cellA C onz, cellA C ob, BitVec.ofNat 64 t0, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 p.members.length,
-        boolW isRec, wAll, BitVec.ofNat 64 p.nP] (by decide) rfl (by decide) hcode ?_
+        boolW isRec, wAll, BitVec.ofNat 64 p.nP, cellA C osh] (by decide) rfl (by decide) hcode ?_
       (PostTF C Hc' EH1 B.length ob t0 (formersOf p isRec p.members nzs) (i + 1))
       (fun a w s' C' => ∃ H' EH', C' = ctxE (ctxH C H') EH' ∧ Hc' <+: H' ∧ EH1 <+: EH' ∧ B.length ≤ H'.length ∧
         ∀ j (hj : j < (formersOf p isRec p.members nzs).length), i + 1 ≤ j → ∃ o,
@@ -215,6 +220,7 @@ theorem tf_spec (C : Ctx) (hok : CtxOK C)
         by simp +decide [sev, Env.get_cons, Env.get, tfParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, tfParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, tfParams, ctxEnv],
+        by simp +decide [sev, Env.get_cons, Env.get, tfParams, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, tfParams, ctxEnv], trivial⟩
     subst eC
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H', EH', hHcc.trans hp', hpe1.trans hpe', by omega,
@@ -227,12 +233,12 @@ theorem tf_spec (C : Ctx) (hok : CtxOK C)
           refine ⟨o, ?_, ?_, ?_⟩
           · have := get_prefix (show Hc'[ob + 1 + 2 * (t0 + j)]? = some (Enc.idxW p.members[j].declared.name) by
               simp only [Hc']; rw [List.getElem?_take_of_lt (by omega)]; exact hBn) hp'
-            simp only [formersOf, List.getElem_map, List.getElem_zip]
+            simp only [formersOf, List.getElem_map, List.getElem_zipIdx, List.getElem_zip, Nat.zero_add]
             exact this
           · exact get_prefix (show Hc'[ob + 2 + 2 * (t0 + j)]? = some (ecell C o) by
               simp only [Hc']; rw [List.getElem?_take_of_lt (by omega)]; exact hBo) hp'
           · have := cie_mono hpe' hcie
-            simp only [formersOf, List.getElem_map, List.getElem_zip]
+            simp only [formersOf, List.getElem_map, List.getElem_zipIdx, List.getElem_zip, Nat.zero_add]
             exact this⟩)
 
 end

@@ -35,7 +35,7 @@ def RecKOut (sp : ObjSpec) (b : ByteArray) (i : USize) (slots : List SVal) (r k0
 
 theorem recBodyKB_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (b : ByteArray)
     (hp : Plat b) (hb : BytesAt t A b.data.toList) (hc : ScanCodes t)
-    (hks : ∀ e ∈ sp.keys, ActOK nS e.2.2) (hn10 : nS ≤ 10)
+    (hks : ∀ e ∈ sp.keys, ActOK nS e.2.2) (hn10 : nS ≤ 15)
     (i : USize) (hi : i.toNat ≤ b.size) (slots : List SVal) (hlen : slots.length = nS)
     (r k0 k1 k2 : Nat) (hr : r < nS) (h0 : k0 < nS) (h1 : k1 < nS) (h2 : k2 < nS)
     (u : PanSemStateFiniteExact 64 σ)
@@ -62,7 +62,7 @@ theorem recBodyKB_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 
   subst hn
   obtain ⟨m', d', c', g', b', -, -, -, j', wm, seen, sl2, hj', hlen2, li', -, -, hsl2, br⟩ := hI
   have hR2 := (br.resolve_left (fun ⟨h1, _⟩ => by rw [hg] at h1; cases h1)).2
-  simp only [ScanRes.ok.injEq] at hR2
+  simp only [ConLeche.Frontend.ScanRes.ok.injEq] at hR2
   obtain ⟨rfl, rfl⟩ := hR2
   obtain ⟨w, hw, hok⟩ := hsl2 r (by omega)
   obtain ⟨w0, hw0, hok0⟩ := hsl2 k0 (by omega)
@@ -118,7 +118,7 @@ theorem defKB_sound (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (b : B
   have e := recBodyKB_spec (σ := σ) scanDefDeclSpec 6 t A KB b hp hb hc hks (by decide) i hi
     [.h (.regular 0), .l [], .n 0, .s "", .n 0, .n 0] rfl r k0 k1 k2 hr h0 h1 h2
     ((recLocals [BitVec.ofNat 64 listSentinel, BitVec.ofNat 64 listSentinel, 0, BitVec.ofNat 64 listSentinel, 0, 0]).foldl (fun s (x, w) => setVarHOLFinite x (.val (.word w)) s) t) (foldl_setVar_memory _ _) rfl rfl rfl rfl
-    hKB hdom
+    (by exact hKB) (by exact hdom)
     (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact lb)
     (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact ln)
     (by rw [hlk]; simp (config := {decide := true}) [recLocals, slotName, slotNames, sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]; exact li)

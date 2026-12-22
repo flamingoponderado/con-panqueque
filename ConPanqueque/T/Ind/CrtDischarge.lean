@@ -50,8 +50,8 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
     (hp : dShape s0.store p₀ = some p₀P) (hb : Frontend.denoteCIList s0.store block = some b)
     (hpre : cbkPre .verified fe p₀ s0 = .ok ((ms, isRec), s))
     (hpass : checkBlockPass .verified fe { p₀ with members := ms } isRec s = .ok (q, s5))
-    (htab : blockTables p₀ p₀.members s5 = .ok (some Q, s6))
-    (hctb : ctbPre .verified q.env1 q.p s6 = .ok ((), s3))
+    (htab : blockTables p₀ p₀.projMembers s5 = .ok (some Q, s6))
+    (hctb : ctbPre .verified q.env1 q q.p s6 = .ok ((), s3))
     (hga : gaPreL .verified (consBlockCtors q.p.nP q.p.ctorGroups q.env1) q.p nb q.params q.tbl q.rd q.cls block s3 =
       .ok ((g0, cvRis), s7))
     (hpb : g0.prefixBinders s7 = .ok (some pre, s1))
@@ -66,8 +66,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   obtain ⟨c1, msP, hmsP, hF1⟩ := reduceMembers_spec fe hk henv p₀.nP p₀.members p₀P.members s0 s₁ ms' hck hms₀ h1
   have hnP₀ := (dShape_inv hp).2.2.1
   rw [hnP₀] at hF1
-  obtain ⟨F1, hF1'⟩ := id hF1
-  rw [ConLeche.reduceMembers_datF] at hF1'
+  have hF1' := hF1
   obtain ⟨hAt, -⟩ := ConLeche.reduceMembers_inv hd hF1'
   obtain ⟨u, s₂, h3, h4⟩ := AM.bind_ok h2
   obtain ⟨c2, i2, hs2⟩ := ReadOK.flush c1.ok.toR h3
@@ -81,13 +80,13 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   -- the pass
   obtain ⟨env₁, qP, i4, c4, hrel4, henv₁, hq, hT, henv₂, hMs, -, -⟩ :=
     checkBlockPass_of (p₀P := { p₀P with members := msP }) hk henv c3.ok
-      (hrel.mono x13) (BT.dShape_members (dShape_ext x13 _ _ hp)
+      (hrel.mono x13) (ConRon.Bridge.Inductives.BT.dShape_members (dShape_ext x13 _ _ hp)
         (dMember_ext.list (show Ext s₁.store s.store by rw [← hs2]; exact p3.ext) _ _ hmsP))
       (fun m hm => (hAt m hm).declaredWF) hpass
   have x4 := i4.ext
   -- the tables
-  obtain ⟨p41, -, -⟩ := blockTables_run p₀.members p₀P.members i4.state
-    (dShape_ext (x13.trans x4) _ _ hp) (dMember_ext.list (x13.trans x4) _ _ hms₀) htab
+  obtain ⟨p41, -, -⟩ := blockTables_run p₀.projMembers p₀P.projMembers i4.state
+    (dShape_ext (x13.trans x4) _ _ hp) (BlockShape.projMembers_spec (dShape_ext (x13.trans x4) _ _ hp)) htab
   have c41 := p41.toCore c4
   have x06 : Ext s0.store s6.store := (x13.trans x4).trans p41.ext
   have hq6 := dPass_ext p41.ext hq
@@ -98,15 +97,60 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   obtain ⟨hmsq, hrecs, hnP, -, -, hlarge, -⟩ := dShape_inv hsh
   have hzT : ∀ ms ∈ pP.members, ConLeche.Expr.WScoped 0 ms.cvT.type :=
     fun ms hms => hT ms.cvT (List.mem_map_of_mem hms)
-  -- the tail's index sorts, the constructors consed, the flush
+  -- the declared feature flags
   unfold ctbPre at hctb
+  obtain ⟨uf, sF, h01, h02⟩ := AM.bind_ok hctb
+  have cF : CoreStep env₁ q.env1 s6 sF := by
+    unfold checkBlockFlags at h01
+    cases hf : q.p.flags with
+    | none =>
+      rw [hf] at h01
+      obtain ⟨-, rfl⟩ := AM.pure_ok h01
+      exact CoreStep.refl c41.ok
+    | some fl =>
+      rw [hf] at h01
+      obtain ⟨b1, sa, ka, za⟩ := AM.bind_ok h01
+      obtain ⟨pa, -⟩ := blockIsRec_spec q.p pP s6 sa b1 c41.ok.state hsh ka
+      obtain ⟨pb, -⟩ := blockFlagsCheck_run pa.ok c41.ok.caches.readL pa (c41.ok.ienv.mono pa.ext)
+        (dShape_ext pa.ext _ _ hsh) (dMajor_ext.list pa.ext _ _ hcl) za
+      exact (pa.trans pb).toCore c41.ok
+  -- the field bound at a bounded proposition
+  obtain ⟨ub, sB, h03, hctb⟩ := AM.bind_ok h02
+  have cB : CoreStep env₁ q.env1 sF sB := by
+    unfold checkBlockBound at h03
+    cases hbq : q.p.boundedProp with
+    | false =>
+      rw [hbq] at h03
+      obtain ⟨-, rfl⟩ := AM.pure_ok h03
+      exact CoreStep.refl cF.ok
+    | true =>
+      rw [hbq] at h03
+      simp only [↓reduceIte] at h03
+      obtain ⟨cb, -⟩ := checkBlockCtors_specF q.env1 q.env1 hk henv₁
+        { q.p with isProp := false } { pP with isProp := false } env₁ q.p.members pP.members hzT
+        sF sB ub cF.ok
+        ⟨dShape_setIsProp false (dShape_ext cF.ext _ _ hsh), dMember_ext.list cF.ext _ _ hmsq,
+          (hrel4.mono (p41.ext.trans cF.ext)).ienv⟩ h03
+      exact cb
+  have xB : Ext s6.store sB.store := cF.ext.trans cB.ext
+  have x41 : Ext s5.store sB.store := p41.ext.trans xB
+  replace x06 := x06.trans xB
+  replace hsh := dShape_ext xB _ _ hsh
+  replace hmsq := dMember_ext.list xB _ _ hmsq
+  replace hrecs := dRec_ext.list xB _ _ hrecs
+  replace hpa := denoteEList_ext xB _ _ hpa
+  replace hrd := dClassRead_ext xB _ _ hrd
+  replace hcl := dMajor_ext.list xB _ _ hcl
+  replace htb := dCtorNf_ext.list xB _ _ htb
+  -- the tail's index sorts, the constructors consed, the flush
+  unfold ctbPreI at hctb
   obtain ⟨u1, s₄, g1, g2⟩ := AM.bind_ok hctb
-  obtain ⟨c5, -, -, -⟩ := checkBlockIdxSorts_specF q.env1 hk henv₁ q.p pP q.p.members pP.members hzT s6 s₄ u1
-    c41.ok ⟨hsh, hmsq⟩ g1
+  obtain ⟨c5, -, -, -⟩ := checkBlockIdxSorts_specF q.env1 hk henv₁ q.p pP q.p.members pP.members hzT sB s₄ u1
+    cB.ok ⟨hsh, hmsq⟩ g1
   have hcss : q.p.ctorGroups.mapM (dGroup s₄.store) = some pP.ctorGroups :=
     ctorGroups_denote (dShape_ext c5.ext _ _ hsh)
   obtain ⟨env₂, hrel₂, he₂⟩ := (consBlockCtors_spec c5.ok.state.wf q.p.nP q.p.ctorGroups
-    pP.ctorGroups q.env1 env₁ hcss (hrel4.mono (p41.ext.trans c5.ext))).denote
+    pP.ctorGroups q.env1 env₁ hcss (hrel4.mono (x41.trans c5.ext))).denote
   rw [hnP] at he₂
   rw [← he₂] at henv₂
   generalize hfe₂ : consBlockCtors q.p.nP q.p.ctorGroups q.env1 = fe₂ at hrel₂ hga hcro
@@ -122,7 +166,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   have cc1 := pp1.toCore c6
   obtain ⟨cvRis', t2, k2, z2⟩ := AM.bind_ok z1
   have hcvRout := classStreamRecs_out q.p.recs t1 t2 cvRis' k2
-  have hx3t1 : Ext s6.store t1.store := (c5.ext.trans x43).trans cc1.ext
+  have hx3t1 : Ext sB.store t1.store := (c5.ext.trans x43).trans cc1.ext
   obtain ⟨cc2, cvRisP, ⟨hcvRis, hwRis⟩, -⟩ := classStreamRecs_spec fe₂ hk henv₂ q.p.recs pP.recs t1 t2 cvRis' cc1.ok
     (dRec_ext.list hx3t1 _ _ hrecs) k2
   obtain ⟨u3, t3, k3, z3⟩ := AM.bind_ok z2
@@ -168,7 +212,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   obtain ⟨c7, fTCP, hfTC, -⟩ := GR.mapM_cspecF dMajor dMajor_ext (fun st e => denoteE st e)
     dExt_denoteE (fun st => q.p.formers.mapM (Frontend.denoteCV st) = some pP.formers)
     (fun hx h => dExt_denoteCV.list hx _ _ h) (classFormerTy .verified fe₂ q.p.formers)
-    (ConLeche.classFormerTy (ConLeche.fueledOpsM .verified) (ConLeche.mkFEnv env₂) pP.formers)
+    (ConLeche.classFormerTy (ConLeche.pureOps .verified) (ConLeche.mkFEnv env₂) pP.formers)
     (fun m mP s₀ s' r hok hpre hrun => classFormerTy_spec fe₂ hk henv₂ q.p.formers pP.formers
       m mP s₀ s' r hok ⟨hpre.1, hpre.2⟩ hrun) ms2 Ms2P t6 t7 fTC cc5.ok
     ⟨dExt_denoteCV.list x3t5 _ _ hcvT, dMajor_ext.list cc5.ext _ _ hms2⟩ k7
@@ -181,10 +225,10 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   have c8 := p8.toCore c7.ok
   rw [hlarge] at helim
   have x3t8 : Ext s3.store s7.store := x3t5.trans (c7.ext.trans p8.ext)
-  have x68 : Ext s6.store s7.store := (c5.ext.trans x43).trans x3t8
+  have x68 : Ext sB.store s7.store := (c5.ext.trans x43).trans x3t8
   have hg0 : dClassGen s7.store (⟨q.p.nP, q.params, ms2, fTC, q.rd.slots, ctors, elim, []⟩ : ClassGen) =
       some ⟨pP.nP, paramsP, Ms2P, fTCP, rdP.slots, ctorsP, ConLeche.structElimLevel pP.elim pP.large, []⟩ := by
-    have hsl : q.rd.slots.mapM (dSlot s6.store) = some rdP.slots := by
+    have hsl : q.rd.slots.mapM (dSlot sB.store) = some rdP.slots := by
       simp only [dClassRead, Option.map_eq_some_iff] at hrd
       obtain ⟨q', hq', rfl⟩ := hrd
       exact hq'
@@ -199,7 +243,7 @@ theorem crt_discharge {env : ConLeche.Env} {fe : IFEnv} {p₀ : BlockShape} {p�
   obtain ⟨preP, -, hpre'⟩ := ho
   have hg := dClassGen_pre (dClassGen_ext p9.ext _ _ hg0) hpre'
   have c9 := p9.toCore c8.ok
-  have x69 : Ext s6.store s1.store := x68.trans p9.ext
+  have x69 : Ext sB.store s1.store := x68.trans p9.ext
   have xt2s1 : Ext t2.store s1.store :=
     cc3.ext.trans (cc4.ext.trans (cc5.ext.trans (c7.ext.trans (p8.ext.trans p9.ext))))
   obtain ⟨-, v, ⟨hv, -⟩, -⟩ := classRecTysOk_spec fe₂ hk henv₂ _ _ q.p.k q.p.recs pP.recs _ cvRisP

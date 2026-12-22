@@ -18,7 +18,7 @@ open ConPanqueque.Front ConPanqueque.T
 variable {σ : Type}
 
 theorem pinWord {C : Ctx} {P : ConRon.Arena.Pins} (hb : ConPanqueque.Start.PinBlock C.EH P)
-    (h52 : P.names.size = 52) (g : Nat) (hg : g < 52) : C.EH[64 + g]? = some (Enc.idxW P.names[g]!) := by
+    (h63 : P.names.size = 63) (g : Nat) (hg : g < 63) : C.EH[80 + g]? = some (Enc.idxW P.names[g]!) := by
   rw [getElem!_pos P.names g (by omega)]; exact hb.names g (by omega)
 
 theorem shl1_ofNat (i : Nat) (hi : 2 * i < 2 ^ 64) : BitVec.ofNat 64 i <<< (1 : Nat) = BitVec.ofNat 64 (2 * i) := by
@@ -61,10 +61,10 @@ theorem seedP_step {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array IDec
   have hDz : ∀ x ∈ hzVars, x ∈ D := fun x hx => hD x (List.mem_append_right _ hx)
   have hDo : ∀ x ∈ ovVars, x ∈ D := fun x hx => hD x (List.mem_append_left _ hx)
   have hℓ8 := hz.hℓ61
-  have hg52 : g < 52 := (opTable_lt _ hog).2 g hg
+  have hg63 : g < 63 := (opTable_lt _ hog).2 g hg
   unfold seedP
-  refine step_seq (ConPanqueque.Start.step_envLoadI (C := ctxH C0 H) ovKey _ (64 + g) _ (hDo _ (by simp [ovVars]))
-    (by simp [sev]; exact (hz.hEB (64 + g)).symm) (pinWord hz.hb hz.h52 g hg52)) ?_
+  refine step_seq (ConPanqueque.Start.step_envLoadI (C := ctxH C0 H) ovKey _ (80 + g) _ (hDo _ (by simp [ovVars]))
+    (by simp [sev]; exact (hz.hEB (80 + g)).symm) (pinWord hz.hb hz.h63 g hg63)) ?_
   refine step_cont (firstP_step (C := ctxH C0 H) hD (hz.drH hh) hz.hℓ hz.hcap
     (hzFix_ctxH (hzFix_cons hfix ovKey (by decide) _) H) P.names[g]!
     (by simp (config := {decide := true}) [T.Env.get_cons])) (fun t ⟨Γ2, gJ, hag2, ht2⟩ => ?_)
@@ -197,9 +197,9 @@ theorem opsP_step {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array IDecl
     have hDo : ∀ x ∈ ovVars, x ∈ D := fun x hx => hD x (List.mem_append_left _ hx)
     have hDz : ∀ x ∈ hzVars, x ∈ D := fun x hx => hD x (List.mem_append_right _ hx)
     have hog := hsub _ (List.mem_cons_self ..)
-    have ho52 := (opTable_lt _ hog).1
-    refine step_seq (ConPanqueque.Start.step_envLoadI (C := ctxH C0 H) hzX _ (64 + o) _ (hDz _ (by simp [hzVars]))
-      (by simp [sev]; exact (hz.hEB (64 + o)).symm) (pinWord hz.hb hz.h52 o ho52)) ?_
+    have ho63 := (opTable_lt _ hog).1
+    refine step_seq (ConPanqueque.Start.step_envLoadI (C := ctxH C0 H) hzX _ (80 + o) _ (hDz _ (by simp [hzVars]))
+      (by simp [sev]; exact (hz.hEB (80 + o)).symm) (pinWord hz.hb hz.h63 o ho63)) ?_
     let Γ1 : Env := (hzX, Enc.idxW P.names[o]!) :: Γ
     have g1 : ∀ z, z ∉ opsMods → Γ1.get z = Γ.get z := fun z hz' => by
       rw [get_cons_ne _ _ _ _ (fun e => hz' (by simp [e, opsMods]))]

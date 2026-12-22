@@ -127,15 +127,15 @@ theorem lp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     subst H'; subst hwi
     have hix := dmIdx_lt C c
     refine specR_callPure (C := ctxH (ctxH C H) H) lpP fNth [ntW, ntI] [vv lpO, vv lpI] nthBody
-      [w1, BitVec.ofNat 64 (dmIdx C c)] ((opsOf ps)[dmIdx C c]'(by rw [opsOf_length]; exact hix))
+      [w1, BitVec.ofNat 64 (dmIdx C c)] ((opsOf ps)[dmIdx C c]'(by rw [opsOf_length]; omega))
       (by decide) rfl (by decide) hc.nth ⟨by simp +decide [sev, Env.get], by simp +decide [sev, Env.get], trivial⟩
       (PostOp (ctxH C H)) (fun a w _ H' => H' = H ∧ OpCell C.HB H w a)
       (fun a w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [ntW, ntI] _ rfl hlk)
-        (nth_spec (ctxH C H) hokH hc.nth (dmIdx C c) (opsOf ps) w1 s (by rw [opsOf_length]; exact hix) hix hops))
+        (nth_spec (ctxH C H) hokH hc.nth (dmIdx C c) (opsOf ps) w1 s (by rw [opsOf_length]; omega) (by omega) hops))
       (fun wp H' _ ⟨eH, hcell⟩ => ?_)
     subst H'
-    set op := (opsOf ps)[dmIdx C c]'(by rw [opsOf_length]; exact hix) with hop
+    set op := (opsOf ps)[dmIdx C c]'(by rw [opsOf_length]; omega) with hop
     obtain ⟨pin, prf, tp⟩ := op
     obtain ⟨oc, wPrf, wTp, rfl, c0, c1, cPrf, c2, cTp⟩ := hcell
     refine UD.specR_heapLoadI' (C := ctxH C H) lpPin (vv lpP) oc _ c0 (by decide) (by simp +decide [sev, Env.get]; rfl) ?_
@@ -145,7 +145,7 @@ theorem lp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (by simp +decide [sev, Env.get]; exact cellA_add_ofNat C oc 2) ?_
     -- the selectors, on the twin
     have hgi : (opsOf ps)[dmIdx C c]! = (pin, prf, tp) := by
-      rw [getElem!_pos (opsOf ps) (dmIdx C c) (by rw [opsOf_length]; exact hix)]; exact hop.symm
+      rw [getElem!_pos (opsOf ps) (dmIdx C c) (by rw [opsOf_length]; omega)]; exact hop.symm
     have hsel : ∀ s' : AState, s'.pins = C.pins → divModDeclPin ps c s' = .ok (pin, s') ∧
         divModCertProofs ps c s' = .ok (prf, s') ∧ divModTypePins ps c s' = .ok (tp, s') := by
       intro s' hp'

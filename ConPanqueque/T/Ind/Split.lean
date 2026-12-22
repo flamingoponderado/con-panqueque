@@ -106,7 +106,7 @@ theorem tr_spec (C : Ctx) (hc : C.code.lookup fTagRun = some (trParams.map (fun 
   | succ k ih =>
     intro j H s hp hb hk hj
     have hjl : j < blk.length := by omega
-    obtain ⟨os, hosl, hblk, hcie⟩ := id hb
+    obtain ⟨os, hosl, hblk, hcie, -⟩ := id hb
     have hoj : j < os.length := by omega
     refine specR_prologue (postN_locals _) (tr_none _ _) ?_
     have hlw := nd_lt_iff j blk.length (by omega) (by omega)

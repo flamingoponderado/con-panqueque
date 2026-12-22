@@ -1,4 +1,4 @@
-import ConPanqueque.T.Core.PeelPis
+import ConPanqueque.T.Big.ReduceNat
 import ConPanqueque.T.Big.LitCopyG
 import ConPanqueque.T.Str.Utf8
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString

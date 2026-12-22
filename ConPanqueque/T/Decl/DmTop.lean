@@ -82,7 +82,7 @@ theorem dm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       ht'.mem, ht'.decl⟩
   refine UD.specR_heapLoadI' (C := C1) npN _ q _ (get_prefix hn hp1) (by decide)
     (by simp +decide [Env.get, dmParams, ctxEnv]; rfl) ?_
-  have hcL : DlpCodes mode C1 := by ctx_tr hc.lp
+  have hcL : DlpCodes mode C1 := by rw [hC1, ← fe_setBase (feBack_base C.fe ci)]; ctx_tr hc.lp
   refine specR_callNIH (C := C1) npR fLoop dlpParams [vv npN, vv npV, vv lpS] lpBody
     [Enc.idxW cv.name, Enc.idxW v, w] (by decide) rfl (by decide) hcL.self
     ⟨by simp +decide [Env.get], by simp +decide [Env.get, dmParams, ctxEnv], by simp +decide [Env.get, dmParams, ctxEnv],
@@ -103,7 +103,7 @@ def fDmm := ofString "divModPinAt"
 
 def dmmBody (C : Ctx) : ProgHOL 64 := prologue dmLocals <|
   .seq (.assign .local npN (.load .one (vv npC))) <|
-  callX npR fPim [vv npN, .const 21, .const 29] <|
+  callX npR fPim [vv npN, .const (BitVec.ofNat 64 PIN_NAT_DIV), .const (BitVec.ofNat 64 (PIN_NAT_SHIFT_RIGHT + 1))] <|
   .ite (.cmp .equal (vv npR) (.const 0)) (.return (.const 0)) <|
   callX npR fDm [vv npC, vv npV, vv lpS] (.return (.const 0))
 
@@ -134,22 +134,22 @@ theorem dmm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   refine specR_atEntry fun t0 ht0 => ?_
   refine specR_runBind (divModNames_run' hok ht0.sr.pins) ?_
   rw [rangeL_contains']
-  refine specR_callPure (C := C) npR fPim pmParams [vv npN, .const 21, .const 29] (pimBody C)
-    [Enc.idxW cv.name, BitVec.ofNat 64 21, BitVec.ofNat 64 29] (pinIn C 21 29 cv.name) (by decide) rfl (by decide) hc.pim
+  refine specR_callPure (C := C) npR fPim pmParams [vv npN, .const (BitVec.ofNat 64 PIN_NAT_DIV), .const (BitVec.ofNat 64 (PIN_NAT_SHIFT_RIGHT + 1))] (pimBody C)
+    [Enc.idxW cv.name, BitVec.ofNat 64 PIN_NAT_DIV, BitVec.ofNat 64 (PIN_NAT_SHIFT_RIGHT + 1)] (pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) cv.name) (by decide) rfl (by decide) hc.pim
     ⟨(by simp +decide [Env.get, ctxEnv]), rfl, rfl, trivial⟩ (PostB C) (fun b w _ _ => w = boolW b)
     (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pmParams _ rfl hlk)
-      (pim_spec C hok hc.pim s cv.name 29 (by decide) _ 21 C.H (List.prefix_refl _) rfl (by omega)))
+      (pim_spec C hok hc.pim s cv.name (PIN_NAT_SHIFT_RIGHT + 1) (by decide) _ PIN_NAT_DIV C.H (List.prefix_refl _) rfl (by decide)))
     (fun w1 H1 hp1 hw => ?_)
   subst hw
-  refine specR_ifI _ (boolW (!pinIn C 21 29 cv.name)) (by simp +decide [sev, Env.get]; exact eqz_w _)
+  refine specR_ifI _ (boolW (!pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) cv.name)) (by simp +decide [sev, Env.get]; exact eqz_w _)
     (fun h => ?_) (fun h => ?_)
-  · have e : pinIn C 21 29 cv.name = false := by cases e : pinIn C 21 29 cv.name <;> simp_all [boolW]
-    rw [show 21 + 8 = 29 from rfl, e]
+  · have e : pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) cv.name = false := by cases e : pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) cv.name <;> simp_all [boolW]
+    rw [show PIN_NAT_DIV + 8 = PIN_NAT_SHIFT_RIGHT + 1 from rfl, e]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl, fun _ => rfl, fun _ => rfl,
       rfl, rfl, rfl⟩)
-  have e : pinIn C 21 29 cv.name = true := by cases e : pinIn C 21 29 cv.name <;> simp_all [boolW]
-  rw [show 21 + 8 = 29 from rfl, e, ite_eq_left rfl]
+  have e : pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) cv.name = true := by cases e : pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) cv.name <;> simp_all [boolW]
+  rw [show PIN_NAT_DIV + 8 = PIN_NAT_SHIFT_RIGHT + 1 from rfl, e, ite_eq_left rfl]
   refine specR_congr (m' := checkDivModPin mode pins C.fe (.defnInfo cv v hint) cv.name >>= fun fe => pure fe)
     (by simp) ?_
   refine specR_callNC (C := ctxH C H1) npR fDm dmParams [vv npC, vv npV, vv lpS] dmBody [cellA C q, Enc.idxW v, w]

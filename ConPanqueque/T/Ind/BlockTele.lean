@@ -22,6 +22,7 @@ structure CcvCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   g : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one)
   pr : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one)
   pim : C.code.lookup fPim = some (Decl.pmParams.map (fun p => (p, ShapeHOL.one)), pimBody C, .one)
+  non : C.code.lookup Decl.fNon = some ([Decl.pmN].map (fun p => (p, ShapeHOL.one)), Decl.pinMemBody C Decl.natOpPins, .one)
   k : KCodes C Comp.kBodies
   ac : Comp.AllCodes mode C
   cl : C.code.lookup fLso = some ([lsQ].map (fun p => (p, ShapeHOL.one)), lsoBody C, .one)
@@ -140,7 +141,7 @@ theorem ct_spec (mode : ConLeche.CheckMode) (fe : IFEnv) (ra : ConPanqueque.Hash
     ⟨by simp +decide [sev, Env.get, ctParams, ctxEnv], rfl, rfl, rfl, trivial⟩
     (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-      (ccv_full mode (ctxH C H) (ctxOK_H hok H) hcc.g hcc.pr hcc.pim ra hs (by ctx_tr hcc.k) (by ctx_tr hcc.ac) hcc.cl
+      (ccv_full mode (ctxH C H) (ctxOK_H hok H) hcc.g hcc.pr hcc.pim hcc.non ra hs (by ctx_tr hcc.k) (by ctx_tr hcc.ac) hcc.cl
         (by ctx_tr hcc.lso) hcc.ndh hcc.ndg hcc.lbb (by ctx_tr hcc.cB) hcc.bvb hcc.hf (by ctx_tr hcc.cF) hcc.fvb hcc.atl
         (by ctx_tr hcc.al) hcc.crff (by ctx_tr hcc.crf) hcc.ens fe hfe ms.cvT false false false oc ol hn0
         (by show H[oc + 1]? = _; rw [hwl, hwlo]; rfl) hty hbl hlen ks hkl hks s))

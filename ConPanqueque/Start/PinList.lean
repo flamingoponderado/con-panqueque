@@ -40,14 +40,14 @@ theorem envRel_Cb (code : Code) (H EH : List (BitVec 64)) : EnvRel (Cb code H EH
   ⟨fun n => by simp only [Cb, ctxOf, feStart_find]; simp,
    fun n => by simp only [Cb, ctxOf, feStart_findTable]; simp⟩
 
-theorem pinsE_Cb (code : Code) (H EH : List (BitVec 64)) (hEH : ∀ j, j < 64 → EH[j]? = EH0[j]?) :
+theorem pinsE_Cb (code : Code) (H EH : List (BitVec 64)) (hEH : ∀ j, j < 80 → EH[j]? = EH0[j]?) :
     PinsE (Cb code H EH) := by
   refine ⟨by simp [Cb, ctxOf, P0, pinCount], fun i hi => ?_, ?_, ?_, ?_, ⟨?_, by simp [Cb, ctxOf, maxNatSizeDefault,
-    P0, Pins.empty]⟩, ⟨w64 (base + E0 + 8 * 57), ?_, 57, ?_, ?_, fun i hi => absurd hi (by simp [Cb, ctxOf, P0, Pins.empty])⟩⟩
-  · have hi' : i < 52 := by simpa [Cb, ctxOf, P0, pinCount] using hi
+    P0, Pins.empty]⟩, ⟨w64 (base + E0 + 8 * 68), ?_, 68, ?_, ?_, fun i hi => absurd hi (by simp [Cb, ctxOf, P0, Pins.empty])⟩⟩
+  · have hi' : i < 63 := by simpa [Cb, ctxOf, P0, pinCount] using hi
     simp only [Cb, ctxOf, P0, PO0, Nat.zero_add, Array.getElem_replicate]
     rw [hEH _ (by omega)]
-    simp [EH0, show i < 64 by omega, show i ≠ 55 by omega, show i ≠ 56 by omega]; rfl
+    simp [EH0, show i < 80 by omega, show i ≠ 66 by omega, show i ≠ 67 by omega]; rfl
   · simp only [Cb, ctxOf, PO0]; rw [hEH _ (by simp [pinCount])]; simp [EH0, pinCount, P0, Pins.empty]; rfl
   · simp only [Cb, ctxOf, PO0]; rw [hEH _ (by simp [pinCount])]; simp [EH0, pinCount, P0, Pins.empty]; rfl
   · simp only [Cb, ctxOf, PO0]; rw [hEH _ (by simp [pinCount])]; simp [EH0, pinCount, P0, Pins.empty]; rfl
@@ -58,7 +58,7 @@ theorem pinsE_Cb (code : Code) (H EH : List (BitVec 64)) (hEH : ∀ j, j < 64 �
   · simp only [Cb, ctxOf, P0, Pins.empty, List.map_nil, List.length_nil]
     rw [hEH _ (by omega)]; simp [EH0]
 
-theorem ctxOK_Cb (code : Code) (H EH : List (BitVec 64)) (hEH : ∀ j, j < 64 → EH[j]? = EH0[j]?) :
+theorem ctxOK_Cb (code : Code) (H EH : List (BitVec 64)) (hEH : ∀ j, j < 80 → EH[j]? = EH0[j]?) :
     CtxOK (Cb code H EH) :=
   ctxOK_ctxOf _ _ _ _ _ _ _ _ _ _ (envRel_Cb code H EH) (pinsE_Cb code H EH hEH)
 
@@ -100,9 +100,9 @@ set_option maxHeartbeats 2000000 in
 theorem names_spec {β : Type} (ra : ConPanqueque.Hash.RuntimeAssumptions) (code : Code)
     (hcN : code.lookup fInternNStr = some ([(pKeyN, .one), (lEn, .one), (lEp, .one), (lHn, .one)], nameStrBody, .one))
     (D : List MlS) (hPn : vPn ∈ D) (hKa : vKa ∈ D) {rest : ProgHOL 64} {R : β → BitVec 64 → AState → PState σ → Prop}
-    (H : List (BitVec 64)) (b : Nat) (hb : 64 ≤ b) (bv : MlS) (hbv1 : bv ≠ vPn) (hbv2 : bv ≠ vKa) :
+    (H : List (BitVec 64)) (b : Nat) (hb : 80 ≤ b) (bv : MlS) (hbv1 : bv ≠ vPn) (hbv2 : bv ≠ vKa) :
     ∀ (ns : List ConLeche.Name) (css : List (List String)) (i : Nat) (EH : List (BitVec 64)) (s : AState) (Γ : Env)
-      (M : Mem) (k : List NIdx → AM β), NamesOK ns css → (∀ j, j < 64 → EH[j]? = EH0[j]?) →
+      (M : Mem) (k : List NIdx → AM β), NamesOK ns css → (∀ j, j < 80 → EH[j]? = EH0[j]?) →
     Γ.get bv = some (ecell (Cb code H EH) b) → b + i + ns.length ≤ EH.length →
     (∀ hs s' (EH' : List (BitVec 64)) (Γ' : Env), EH'.length = EH.length → (∀ j, j < b + i → EH'[j]? = EH[j]?) →
       (∀ j (hj : j < ns.length), EH'[b + i + j]? = some (Enc.idxW (hs[j]?.getD default))) →

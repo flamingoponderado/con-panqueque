@@ -695,12 +695,12 @@ theorem wpr_rest (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (Brpc : ProgHOL
     {H : List (BitVec 64)} {s1 : AState} {Γ : Env} {D : List MlS} (hpre : C.H <+: H) (d : Nat) (e c : EIdx)
     (sn : NIdx) (i : Nat)
     (hRPC : SpecR (σ := σ) (Pre (ctxH C H) s1 (rpcParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn,
-      BitVec.ofNat 64 i, Enc.idxW c])) Brpc s1 (reduceProjCore mode (knot mode C n) C.fe d sn i c) (UD.PostO (ctxH C H)))
+      BitVec.ofNat 64 i, Enc.idxW c])) Brpc s1 (reduceProjCore mode C.fe sn i c) (UD.PostO (ctxH C H)))
     (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hD0 : Γ.get kD = some (BitVec.ofNat 64 d))
     (hN : Γ.get sN = some (Enc.idxW sn)) (hI : Γ.get sI = some (BitVec.ofNat 64 i))
     (hX : Γ.get zX2 = some (Enc.idxW c)) (hE : Γ.get sE = some (Enc.idxW e)) (hDN : zN2 ∈ D) :
     SpecR (σ := σ) (Inv (ctxH C H) s1 Γ [] D) wprRest s1
-      (reduceProjCore mode (knot mode C n) C.fe d sn i c >>= fun o => match o with
+      (reduceProjCore mode C.fe sn i c >>= fun o => match o with
         | some m' => pure (WhnfStep.cont m')
         | none => pure (WhnfStep.done e)) (PostWS C) := by
   unfold wprRest
@@ -733,7 +733,7 @@ theorem wpr_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Brpc : ProgHOL
       ((knot mode C n).whnf d pe) (PostK C))
     (hRPC : ∀ (H : List (BitVec 64)) s1 c, C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (rpcParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn,
-        BitVec.ofNat 64 i, Enc.idxW c])) Brpc s1 (reduceProjCore mode (knot mode C n) C.fe d sn i c)
+        BitVec.ofNat 64 i, Enc.idxW c])) Brpc s1 (reduceProjCore mode C.fe sn i c)
         (UD.PostO (ctxH C H))) :
     SpecR (σ := σ) (Pre C s (prParams.zip [BitVec.ofNat 64 n, boolW cheap, BitVec.ofNat 64 d, Enc.idxW e, Enc.idxW sn,
       BitVec.ofNat 64 i, Enc.idxW pe])) wprBody s

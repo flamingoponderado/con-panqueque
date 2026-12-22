@@ -472,10 +472,16 @@ theorem np_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (fun v P hv htn _ => ?_)
     have h8 : v.tagN = 8 := by rw [htn, htg]; rfl
     obtain ⟨l, rfl⟩ := tagN_lit h8
-    rcases l with m | str
-    swap
+    rcases l with m | str | bs
+    rotate_left
     · refine specR_loadI' npW (vv lRp) P (P + BitVec.ofNat 64 0) 1 (by decide) (by simp) (by simp)
         (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 1 (strW str) []) ?_
+      refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+        (fun _ => ?_)
+      dsimp only
+      exact hno (H := C.H) (List.prefix_refl _)
+    · refine specR_loadI' npW (vv lRp) P (P + BitVec.ofNat 64 0) 2 (by decide) (by simp) (by simp)
+        (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 2 (Enc.bytesW bs) []) ?_
       refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
         (fun _ => ?_)
       dsimp only

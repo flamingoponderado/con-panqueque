@@ -94,7 +94,7 @@ theorem top_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinSe
         ∃ nb bs : List (BitVec 8), nb.length = 8 * Lw ∧
           t.ffi.ioEvents ++ [⟨.extCall fRead, [], bs.zip nb⟩] <+: (evaluateHOLFiniteState t topP).2.ffi.ioEvents ∧
           ∃ rc, ConLeche.Frontend.parseBytes (inputOf nb (leNat (nb.take 8))) = .ok rc ∧
-            ∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') pinsP rc.decls.toList
+            ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP rc.decls.toList
               = .ok (ConLeche.streamEnv rc.decls.toList)) := by
   rcases read_step C hok s Γ M D j0 Lw fRead hal hcells (by omega) hRA hRL fRead_ne t ht hbe with
     hst0 | ⟨hn, nb, bs, hl, hio, hinv⟩
@@ -132,7 +132,7 @@ theorem top_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinSe
       simp only [sev, vv, Γ2, Env.get_cons, ite_eq_right (show kRM ≠ kBN by decide)]; exact hRM) w.isLt (by omega)
   rw [ite_word t2 _ _ _ _ (inv_ev hinv1 hg)] at hio' ⊢
   by_cases hgd : w.toNat < 8 * Lw - 16
-  swap
+  rotate_left
   · rw [ite_eq_right (by simp [bw, hgd])]; exact Or.inl (stop_hang _)
   rw [ite_eq_left (by simp [bw, hgd])] at hio' ⊢
   rcases step_assignI (C := C1) kBA (.op .add [vv kRA, .const 8]) (cellA C1 (j0 + 1)) (hD _ (by simp)) (by

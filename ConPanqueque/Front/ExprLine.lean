@@ -46,7 +46,7 @@ def binLineP (f : MlS) (fF : Nat → MlS) : ProgHOL 64 :=
       (capG fI (capG fU (capG fV2 (exBinP f)))))
 
 theorem binLine_spec (C : Ctx) (hok : CtxOK C) (f : MlS) (fF : Nat → MlS) (body : Nat → ProgHOL 64)
-    (rmk : Nat → Nat → ExprRec) (hinj : ∀ a c a' c', rmk a c = rmk a' c' → a = a' ∧ c = c') (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
+    (rmk : Nat → Nat → ExprRec → Prop) (hinj : ∀ a c a' c' d, rmk a c d → rmk a' c' d → a = a' ∧ c = c') (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [fU, fV2], x ∈ D) (st : StateD) (jE cap : Nat)
     (b : ByteArray) (bufJ : Nat) (r : ExprRec) (pos : USize) (i : Nat)
     (hcT : ∀ k, k < 2 → C.code.lookup (fF k) = some ([(sB, .one), (sN, .one), (sI, .one)], body k, .one))
@@ -55,12 +55,12 @@ theorem binLine_spec (C : Ctx) (hok : CtxOK C) (f : MlS) (fF : Nat → MlS) (bod
       callee.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) →
       callee.lookup sI = some (.val (.word (BitVec.ofNat 64 pos.toNat))) →
       RetP (callEntryStateHOLFinite t callee) (body k) (fun w => ∃ sl : List SVal, KindsOK [0, 0] sl ∧
-        r = rmk (sl.getD 1 default).nat (sl.getD 0 default).nat ∧ ∀ hk' : k < sl.length, SlotOK b w sl[k]))
-    (hspec : ∀ (Γ' : Env) (a c : Nat), a < 2 ^ 64 → c < 2 ^ 64 → i < 2 ^ 64 →
+        rmk (sl.getD 1 default).nat (sl.getD 0 default).nat r ∧ ∀ hk' : k < sl.length, SlotOK b w sl[k]))
+    (hspec : ∀ (Γ' : Env) (a c : Nat), rmk a c r → a < 2 ^ 64 → c < 2 ^ 64 → i < 2 ^ 64 →
       Γ'.get fTE = some (cellA C jE) → Γ'.get fCap = some (BitVec.ofNat 64 cap) →
       Γ'.get fI = some (BitVec.ofNat 64 i) → Γ'.get fU = some (BitVec.ofNat 64 a) →
       Γ'.get fV2 = some (BitVec.ofNat 64 c) →
-      SpecR (Inv (σ := σ) C s Γ' M D) (exBinP f) s (parseExprEntryD st i (rmk a c)) (ExPost C jE cap st i))
+      SpecR (Inv (σ := σ) C s Γ' M D) (exBinP f) s (parseExprEntryD st i r) (ExPost C jE cap st i))
     (hTE : Γ.get fTE = some (cellA C jE)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hI : Γ.get fI = some (BitVec.ofNat 64 (min i natCap)))
     (hP : Γ.get kPos = some (BitVec.ofNat 64 pos.toNat))
@@ -79,9 +79,8 @@ theorem binLine_spec (C : Ctx) (hok : CtxOK C) (f : MlS) (fF : Nat → MlS) (bod
     (by simp only [sev, vv]; rw [g1 _ (by decide)]; exact hP)
     (fun t callee ht c1 c2 c3 => hsl 0 (by decide) t callee _ _ ht c1 c2 c3) (fun w0 ⟨s0, hK0, hr0, hs0⟩ => ?_)
   have hn0 := slotN hK0 rfl hs0
-  obtain ⟨e1, -⟩ := hinj _ _ _ _ (hr1.symm.trans hr0)
+  obtain ⟨e1, -⟩ := hinj _ _ _ _ _ hr1 hr0
   rw [e1] at hn1
-  rw [hr0]
   let Γ2 : Env := (fV2, w0) :: (fU, w1) :: Γ
   have g2 : ∀ y, y ≠ fV2 → y ≠ fU → Γ2.get y = Γ.get y := fun y h h' => by
     simp only [Γ2, Env.get_cons, ite_eq_right h, ite_eq_right h']
@@ -89,7 +88,7 @@ theorem binLine_spec (C : Ctx) (hok : CtxOK C) (f : MlS) (fF : Nat → MlS) (bod
   refine specR_capG fU _ (by simp only [Γ2, Env.get_cons, ite_eq_right (show fU ≠ fV2 by decide), ite_eq_left]; rw [hn1])
     (fun haN hU' => ?_)
   refine specR_capG fV2 _ (by simp only [Γ2, Env.get_cons, ite_eq_left]; rw [hn0]) (fun hcN hV' => ?_)
-  exact hspec Γ2 _ _ (by have := natCap_lt; omega) (by have := natCap_lt; omega) (by have := natCap_lt; omega)
+  exact hspec Γ2 _ _ hr0 (by have := natCap_lt; omega) (by have := natCap_lt; omega) (by have := natCap_lt; omega)
     (by rw [g2 _ (by decide) (by decide)]; exact hTE) (by rw [g2 _ (by decide) (by decide)]; exact hC) hI' hU' hV'
 
 def appInits : List (BitVec 64) := [0, 0]
@@ -109,14 +108,14 @@ theorem appLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     (hP : Γ.get kPos = some (BitVec.ofNat 64 pos.toNat))
     (hBA : Γ.get kBA = some (cellA C bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size)) :
     SpecR (Inv (σ := σ) C s Γ M D) (binLineP fInternApp fAppF) s (parseExprEntryD st i r) (ExPost C jE cap st i) :=
-  binLine_spec C hok fInternApp fAppF (fun k => recFun appSpec appInits (vv (slotName k))) ExprRec.app
-    (fun a c a' c' h => by injection h with h1 h2; exact ⟨h1, h2⟩) s Γ M D
+  binLine_spec C hok fInternApp fAppF (fun k => recFun appSpec appInits (vv (slotName k))) (fun a c d => d = .app a c)
+    (fun a c a' c' d h h' => by injection h.symm.trans h' with h1 h2; exact ⟨h1, h2⟩) s Γ M D
     (fun x hx => hD x (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp))
     st jE cap b bufJ r pos i hcT
     (fun k hk t callee Δ M' ht c1 c2 c3 => appSlot_sound (callEntryStateHOLFinite t callee) (cellA C bufJ) b hbuf.plat
       (bytesAt_congr (t := t) (bufOK_bytes (H := C.H) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk (Nat.le_refl _))
         rfl rfl rfl) (hsc _ (by show t.code = C.code; exact ht.sr.code)) pos hpos c1 c2 c3 k hk r e hr)
-    (fun Γ' a c ha hc hi h1 h2 h3 h4 h5 =>
+    (fun Γ' a c hd ha hc hi h1 h2 h3 h4 h5 => hd ▸
       exApp_spec ra C hok hcA s Γ' M D (fun x hx => hD x (by
         simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl | rfl | rfl <;> simp)) st jE cap hrel hcap i a c hi ha hc h1 h2 h3 h4 h5)
     hTE hC hI hP hBA hBN
@@ -138,16 +137,16 @@ theorem lamLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     (hP : Γ.get kPos = some (BitVec.ofNat 64 pos.toNat))
     (hBA : Γ.get kBA = some (cellA C bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size)) :
     SpecR (Inv (σ := σ) C s Γ M D) (binLineP fInternLam fLamF) s (parseExprEntryD st i r) (ExPost C jE cap st i) :=
-  binLine_spec C hok fInternLam fLamF (fun k => recFun scanLamExprSpec lamInits (vv (slotName k))) ExprRec.lam
-    (fun a c a' c' h => by injection h with h1 h2; exact ⟨h1, h2⟩) s Γ M D
+  binLine_spec C hok fInternLam fLamF (fun k => recFun scanLamExprSpec lamInits (vv (slotName k))) (fun a c d => ∃ nm bi, d = .lam nm bi a c)
+    (fun a c a' c' d ⟨_, _, h⟩ ⟨_, _, h'⟩ => by injection h.symm.trans h' with _ _ h1 h2; exact ⟨h1, h2⟩) s Γ M D
     (fun x hx => hD x (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp))
     st jE cap b bufJ r pos i hcT
     (fun k hk t callee Δ M' ht c1 c2 c3 => lamSlot_sound (callEntryStateHOLFinite t callee) (cellA C bufJ) b hbuf.plat
       (bytesAt_congr (t := t) (bufOK_bytes (H := C.H) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk (Nat.le_refl _))
         rfl rfl rfl) (hsc _ (by show t.code = C.code; exact ht.sr.code)) pos hpos c1 c2 c3 k hk r e hr)
-    (fun Γ' a c ha hc hi h1 h2 h3 h4 h5 =>
+    (fun Γ' a c ⟨nm, bi, hd⟩ ha hc hi h1 h2 h3 h4 h5 => hd ▸
       exLam_spec ra C hok hcA s Γ' M D (fun x hx => hD x (by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl | rfl | rfl <;> simp)) st jE cap hrel hcap i a c hi ha hc h1 h2 h3 h4 h5)
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl | rfl | rfl <;> simp)) st jE cap hrel hcap nm bi i a c hi ha hc h1 h2 h3 h4 h5)
     hTE hC hI hP hBA hBN
 
 def allInits : List (BitVec 64) := [0, 0]
@@ -167,16 +166,16 @@ theorem allLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     (hP : Γ.get kPos = some (BitVec.ofNat 64 pos.toNat))
     (hBA : Γ.get kBA = some (cellA C bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size)) :
     SpecR (Inv (σ := σ) C s Γ M D) (binLineP fInternForallE fAllF) s (parseExprEntryD st i r) (ExPost C jE cap st i) :=
-  binLine_spec C hok fInternForallE fAllF (fun k => recFun scanForallExprSpec allInits (vv (slotName k))) ExprRec.forallE
-    (fun a c a' c' h => by injection h with h1 h2; exact ⟨h1, h2⟩) s Γ M D
+  binLine_spec C hok fInternForallE fAllF (fun k => recFun scanForallExprSpec allInits (vv (slotName k))) (fun a c d => ∃ nm bi, d = .forallE nm bi a c)
+    (fun a c a' c' d ⟨_, _, h⟩ ⟨_, _, h'⟩ => by injection h.symm.trans h' with _ _ h1 h2; exact ⟨h1, h2⟩) s Γ M D
     (fun x hx => hD x (by simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl <;> simp))
     st jE cap b bufJ r pos i hcT
     (fun k hk t callee Δ M' ht c1 c2 c3 => forallSlot_sound (callEntryStateHOLFinite t callee) (cellA C bufJ) b hbuf.plat
       (bytesAt_congr (t := t) (bufOK_bytes (H := C.H) hok hbuf (by rw [ctxH_self]; exact ht) hbuf.pk (Nat.le_refl _))
         rfl rfl rfl) (hsc _ (by show t.code = C.code; exact ht.sr.code)) pos hpos c1 c2 c3 k hk r e hr)
-    (fun Γ' a c ha hc hi h1 h2 h3 h4 h5 =>
+    (fun Γ' a c ⟨nm, bi, hd⟩ ha hc hi h1 h2 h3 h4 h5 => hd ▸
       exForall_spec ra C hok hcA s Γ' M D (fun x hx => hD x (by
-        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl | rfl | rfl <;> simp)) st jE cap hrel hcap i a c hi ha hc h1 h2 h3 h4 h5)
+        simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl | rfl | rfl <;> simp)) st jE cap hrel hcap nm bi i a c hi ha hc h1 h2 h3 h4 h5)
     hTE hC hI hP hBA hBN
 
 /-- A field call: `x := fn(buf, len, pos)`. -/
@@ -243,25 +242,25 @@ theorem letLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     letSlot_sound u (cellA C bufJ) b hbuf.plat hb hc pos hpos l1 l2 l3 k hk r e hr)
   unfold letLineP
   refine specR_fieldI fU (fLetF 1) _ bufJ b pos _ (hD _ (by simp)) (hcT 1 (by decide)) hBA hBN hP (hS 1 (by decide))
-    (fun w1 ⟨s1, hK1, hr1, hs1⟩ => ?_)
+    (fun w1 ⟨s1, hK1, ⟨_, _, hr1⟩, hs1⟩ => ?_)
   have hn1 := slotN hK1 rfl hs1
   have g1 : ∀ y, y ≠ fU → Env.get ((fU, w1) :: Γ) y = Γ.get y := fun y h => by simp only [Env.get_cons, ite_eq_right h]
   refine specR_fieldI fV2 (fLetF 2) _ bufJ b pos _ (hD _ (by simp)) (hcT 2 (by decide))
     (by rw [g1 _ (by decide)]; exact hBA) (by rw [g1 _ (by decide)]; exact hBN) (by rw [g1 _ (by decide)]; exact hP)
-    (hS 2 (by decide)) (fun w2 ⟨s2, hK2, hr2, hs2⟩ => ?_)
+    (hS 2 (by decide)) (fun w2 ⟨s2, hK2, ⟨_, _, hr2⟩, hs2⟩ => ?_)
   have hn2 := slotN hK2 rfl hs2
   let Γ2 : Env := (fV2, w2) :: (fU, w1) :: Γ
   have g2 : ∀ y, y ≠ fV2 → y ≠ fU → Γ2.get y = Γ.get y := fun y h h' => by
     simp only [Γ2, Env.get_cons, ite_eq_right h, ite_eq_right h']
   refine specR_fieldI fTN (fLetF 0) _ bufJ b pos _ (hD _ (by simp)) (hcT 0 (by decide))
     (by rw [g2 _ (by decide) (by decide)]; exact hBA) (by rw [g2 _ (by decide) (by decide)]; exact hBN)
-    (by rw [g2 _ (by decide) (by decide)]; exact hP) (hS 0 (by decide)) (fun w0 ⟨s0, hK0, hr0, hs0⟩ => ?_)
+    (by rw [g2 _ (by decide) (by decide)]; exact hP) (hS 0 (by decide)) (fun w0 ⟨s0, hK0, ⟨nm, nd, hr0⟩, hs0⟩ => ?_)
   have hn0 := slotN hK0 rfl hs0
   have q1 := hr1.symm.trans hr0
   have q2 := hr2.symm.trans hr0
   simp only [ExprRec.letE.injEq] at q1 q2
-  rw [q1.1] at hn1
-  rw [q2.2.1] at hn2
+  rw [q1.2.1] at hn1
+  rw [q2.2.2.1] at hn2
   rw [hr0]
   let Γ3 : Env := (fTN, w0) :: Γ2
   have g3 : ∀ y, y ≠ fTN → y ≠ fV2 → y ≠ fU → Γ3.get y = Γ.get y := fun y h0 h h' => by
@@ -275,7 +274,7 @@ theorem letLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
   have := natCap_lt
   exact exLet_spec ra C hok hcL s Γ3 M D (fun x hx => hD x (by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx ⊢; rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp))
-    st jE cap hrel hcap i _ _ _ (by omega) (by omega) (by omega) (by omega)
+    st jE cap hrel hcap nm nd i _ _ _ (by omega) (by omega) (by omega) (by omega)
     (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hTE) (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hC)
     hI' hU' hV' hW'
 

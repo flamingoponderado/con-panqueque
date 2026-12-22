@@ -14,7 +14,7 @@ def Cemit : ConPanqueque.T.Ctx := C1 emptyCode [] [] P0
   let es := ConPanqueque.Logic.narrowEntries (ConPanqueque.Logic.dieEntries (codeEntries Cemit))
   let globs : List (String × Nat) :=
     [("Gdir", base), ("Gfln", base + 4096), ("Gfll", base + 4104), ("Gfls", base + 4112), ("Gfle", base + 4120),
-     ("Gkb", base + 8192), ("Ght", base + H0 + 8 * NH), ("Geo", 0), ("Glit", 0), ("Get", base + E0 + 8 * 64)]
+     ("Gkb", base + 8192), ("Ght", base + H0 + 8 * NH), ("Geo", 0), ("Glit", 0), ("Get", base + E0 + 8 * 80)]
   let gdecls := String.join (globs.map (fun (g, v) => s!"var 1 v_{g} = {v};\n"))
   let mainF := s!"fun 1 main() \{\n  {progStr mainBodyPool}\n}\n"
   let src := gdecls ++ mainF ++ String.join (es.map (fun (f, ps, b, r) => funStr f ps b r))

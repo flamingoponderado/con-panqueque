@@ -108,7 +108,6 @@ theorem applyLine_withPre (P : Array IDeclaration) (st : StateD) (r : ConLeche.F
     | level i e => simp [applyRecord, parseLevelEntryD_withPre, preOut]
     | decl d => simp [applyRecord, applyDeclD, processLineCoreD_withPre]
     | header => simp [applyRecord, preOut]
-    | blank => simp [applyRecord, preOut]
   · simp only [fail, throwThe, MonadExceptOf.throw]
     funext s; rfl
 

@@ -756,7 +756,7 @@ theorem ds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
       (PostB (ctxH C H)))
     (hLS : ∀ (H : List (BitVec 64)) s1 (u v : LsIdx), C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (LLeq.lsParams.zip [Enc.idxW u, Enc.idxW v, BitVec.ofNat 64 0])) LLeq.lsGoBody
-        s1 (lvlsEq? u v) (LLeq.PostOB (ctxH C H)))
+        s1 (lvlsEq? u v) (LLeq.PostLB (ctxH C H)))
     (s : AState) (a b : EIdx) :
     SpecR (σ := σ) (Pre C s (dsParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b])) dsBody s
       (defeqSpine (knot mode C n) C.fe d a b) (PostB C) := by
@@ -875,18 +875,16 @@ theorem ds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
   refine specR_callNIH (C := ctxH C H2) dsQ LLeq.fLsGo LLeq.lsParams [vv dsU, vv dsU2, .const 0] LLeq.lsGoBody
     [Enc.idxW us, Enc.idxW us2, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.ls
     ⟨by simp +decide [Env.get, dsParams, ctxEnv], by simp +decide [Env.get, dsParams, ctxEnv], rfl, trivial⟩
-    (LLeq.PostOB (ctxH C H2)) (fun o w _ H' => H' = H2 ∧ w = LLeq.obW o)
+    (LLeq.PostLB (ctxH C H2)) (fun o w _ H' => H' = H2 ∧ w = LLeq.obW (some o))
     (fun o w s' st ⟨hw, hsr⟩ => ⟨H2, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu LLeq.lsParams _ rfl hlk)
       (hLS H2 s2 us us2 hp12)) (fun o w s3 H3 _ ⟨eH, hw⟩ => ?_)
   subst H3; subst hw
-  rcases o with _ | ⟨_ | _⟩
-  · refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-    exact specR_returnI _ 0 rfl (fun t ht => ⟨H2, hp12, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  rcases o with _ | _
   · refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H2, hp12, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-  dsimp only
+  try dsimp only
   refine specR_congr (m' := defEqList (knot mode C n) C.fe d aa.reverse bb.reverse >>= fun r => pure r) (by simp) ?_
   refine specR_callNIH (C := ctxH C H2) dsR fDlr dlParams
     [vv kFu, vv kD, .op .add [vv dsXa, .shift .lsl (vv dsLa) (.const 3)], vv dsLa,

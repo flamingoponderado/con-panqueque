@@ -95,15 +95,6 @@ theorem eval_eq_c (u : PanSemStateFiniteExact 64 σ) (x : MlS) (c : Nat) (k : Na
     (by simp [evalHOLExact]), bw_eq c k hc hk]
 
 
-theorem numEndL_le (bs : List UInt8) (i : Nat) (hi : i ≤ bs.length) : numEndL bs i ≤ bs.length := by
-  have := skipL_le_length isDigitN bs _ i rfl hi
-  unfold numEndL skipDigitsL; simp only
-  split
-  · exact hi
-  split
-  · exact hi
-  · exact this
-
 theorem nl_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
     (R : ConLeche.Frontend.ScanRes (List Nat))
     (hb : BytesAt t A b.data.toList) (hc : NumEndCode t) (hc2 : SkipDigitsCode t)
@@ -236,7 +227,7 @@ theorem nl_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
   · simp only [bw, hdg0, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]; exact Or.inl (stop_hang v1)
   have hdg : isDigitN c.toNat = true := by simpa using hdg0
   simp only [bw, hdg, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-  rw [isDigit_eq, hdg] at hstep; simp only [↓reduceIte] at hstep
+  rw [isDigit_eq, hdg] at hstep; simp only [Bool.true_or, ↓reduceIte] at hstep
   rw [ite_word v1 _ _ _ _ (eval_vv v1 sW _ lw1)]
   cases wi
   · simp only [bw, Bool.false_eq_true, ↓reduceIte, ne_eq, not_true_eq_false]; exact Or.inl (stop_hang v1)
@@ -244,19 +235,19 @@ theorem nl_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
   simp only [Bool.not_true, Bool.false_eq_true, ↓reduceIte] at hstep
   have hcode1 : v1.code.lookup fNumEnd = some ([(sB, .one), (sN, .one), (sI, .one)], neFun, .one) := by
     show u.code.lookup fNumEnd = _; rw [c0]; exact hc
-  have hne := numEnd_eq hp j (by omega)
+  have hne := numEndU_eq hp j (by omega)
   have hnel := numEndL_le b.data.toList j.toNat (by simp; omega)
   have hcall := call3_ret v1 sE2 fNumEnd sB sN sI neFun (vv sB) (vv sN) (vv sI) A
-    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 j.toNat) (BitVec.ofNat 64 (ConLeche.Frontend.numEnd b j).toNat) we
+    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 j.toNat) (BitVec.ofNat 64 (numEndU b j).toNat) we
     (by decide) (by decide) (by decide) hcode1 (eval_vv v1 sB _ (by lk [v1, v]; exact lb))
     (eval_vv v1 sN _ (by lk [v1, v]; exact ln)) (eval_vv v1 sI _ li1) (by lk [v1, v]; exact le)
-    (fun callee h1 h2 h3 => numEnd_refines _ A b hp (bytesAt_congr hb (by exact m0) (by exact d0) (by exact b0))
+    (fun callee h1 h2 h3 => numEndU_refines _ A b hp (bytesAt_congr hb (by exact m0) (by exact d0) (by exact b0))
       j (by omega) (skipDigitsCode_entry callee hc2 (by exact c0)) h1 h2 h3)
   rcases hcall with hs | ⟨w, hw, m1, d1, g1, c1, b1, le1, lo1⟩
   · exact Or.inl (seq_stop v1 _ _ hs)
   rw [seq_normal _ hw]
-  obtain ⟨e, he⟩ : ∃ e, e = ConLeche.Frontend.numEnd b j := ⟨_, rfl⟩
-  rw [← he] at le1 hstep hne
+  obtain ⟨e, he⟩ : ∃ e, e = numEndU b j := ⟨_, rfl⟩
+  rw [← he] at le1 hne
   have hel : e.toNat ≤ b.size := by rw [hne]; simpa using hnel
   have li2 : w.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) := by
     rw [lo1 sI (by decide)]; exact li1
@@ -267,7 +258,7 @@ theorem nl_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
     exact Or.inl (stop_hang w)
   simp only [bw, hej, ↓reduceIte, ne_eq, not_true_eq_false]
   have hej' : (e == j) = false := beq_eq_false_iff_ne.mpr (fun h => hej (by rw [h]))
-  rw [hej'] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
+  rw [numEnd_eqU hp j (by omega) (by rw [← he]; intro h; exact hej (by rw [h])), ← he, hej'] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
   rw [ite_word w _ _ _ _ (eval_lower w (vv sI) (vv sE2) j.toNat e.toNat (by omega) (by omega)
     (eval_vv w sI _ li2) (eval_vv w sE2 _ le1))]
   by_cases hlt0 : ¬ j.toNat < e.toNat

@@ -1,3 +1,4 @@
+import ConPanqueque.T.Ind.CtxTrG
 import ConPanqueque.T.Ind.RuleCheck
 import ConPanqueque.T.Ind.ConsCtors
 import ConPanqueque.T.Decl.IdxInsRec
@@ -262,7 +263,7 @@ theorem cfr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         by simpa [boolW] using hfs 2 (by simp), ecell C C.EH.length, by simpa using hfs 3 (by simp),
         rulesE_mono hp2 hrb⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu cwParams _ rfl hlk)
-      (cw_spec (ctxE C EH1) hok1 (by ctx_tr hc.csc.cp) cvG q ⟨hn0, ⟨_, hwl, ol, rfl, hebl⟩, hty⟩
+      (cw_spec (ctxE C EH1) hok1 (by ctx_trg hc.csc.cp) cvG q ⟨hn0, ⟨_, hwl, ol, rfl, hebl⟩, hty⟩
         (by have := hden.2.2; omega) 5 _ _ _ _ _ _ s))
     (fun _ w s3 C3 ⟨hs3, EH2, ox, eC, hpE2, hw, hcie⟩ => ?_)
   · exact ⟨by simp +decide [sev, Env.get_cons, Env.get, cfrParams, ctxEnv], rfl, by simp +decide [sev, Env.get_cons],
@@ -294,10 +295,11 @@ theorem cfr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       C.fe.strLit) EH2 (C.envM.insert ci.name (ecell C ox))) H6) (C.fe.push ci) ∧ C.H <+: H6)
     (fun a w s' st ⟨⟨H6, hp6, hsr⟩, hs'⟩ => ⟨_, ⟨hs', H6, rfl, hp6⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [] _ rfl hlk)
-      (specR_pureState (fl_spec _ hokI (by ctx_tr hc.csc.natF) (by ctx_tr hc.csc.strF) (by ctx_tr hc.csc.k.g)
-        (by ctx_tr hc.csc.k.p) s hfP htP hfn' hfs')))
+      (specR_pureState (fl_spec _ hokI (by ctx_trg hc.csc.natF) (by ctx_trg hc.csc.strF) (by ctx_trg hc.csc.k.g)
+        (by ctx_trg hc.csc.k.p) s hfP htP hfn' hfs')))
     (fun _ w s5 C5 ⟨hs5, H6, eC, hp6⟩ => ?_)
   subst eC s5
+  have hLp : LitsPinned (C.fe.push ci) C.pins := by unfold LitsPinned; rw [IFEnv.push_base]; exact hL
   have hokF := ctxOK_fe (ctxOK_H hokI H6) (fe := C.fe.push ci) (fun n => hfP n) (fun n => htP n)
   refine specR_flushTopI hokF hpl false flushCaches rfl (by decide) ?_
   have hpC6 : C.H <+: H6 := hp6
@@ -350,7 +352,7 @@ theorem cfr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (fun rs w _ H' => ∃ o, w = cellA C o ∧ BlkAt H' o (rs.map Enc.idxW))
     (fun rs w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu crlParams _ rfl hlk)
-      (crl_spec mode ra _ hokF hs hpl (by ctx_tr hc.crl) g [0] [cvG] 0 oms (by decide) (tmBlkR_mono hpC6 hT)
+      (crl_spec mode ra _ hokF hs hpl (by ctx_trg hc.crl) g [0] [cvG] 0 oms (by decide) (tmBlkR_mono hpC6 hT)
         [some cvG.name] H7b.length (fun t ht => by
           have : t = 0 := by simp at ht; omega
           subst this; simp [classRecOf]) opm
@@ -414,8 +416,8 @@ theorem cfr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       ((C.envM.insert ci.name (ecell C ox)).erase cvG.name)) H9) fe2 ∧ H8 <+: H9)
     (fun a w s' st ⟨⟨H9, hp9, hsr⟩, hs'⟩ => ⟨_, ⟨hs', H9, rfl, hp9⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [] _ rfl hlk)
-      (specR_pureState (fl_spec _ hokV (by ctx_tr hc.csc.natF) (by ctx_tr hc.csc.strF) (by ctx_tr hc.csc.k.g)
-        (by ctx_tr hc.csc.k.p) s8 hfV htV hnV hsV)))
+      (specR_pureState (fl_spec _ hokV (by ctx_trg hc.csc.natF) (by ctx_trg hc.csc.strF) (by ctx_trg hc.csc.k.g)
+        (by ctx_trg hc.csc.k.p) s8 hfV htV hnV hsV)))
     (fun _ w s9 C9 ⟨hs9, H9, eC, hp9⟩ => ?_)
   subst eC s9
   have hokFin := ctxOK_fe (ctxOK_H hokV H9) (fe := fe2) (fun n => hfV n) (fun n => htV n)

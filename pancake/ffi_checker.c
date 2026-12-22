@@ -54,10 +54,12 @@ void ffiread(unsigned char *c, long clen, unsigned char *a, long alen) {
    one.  con-leche consults the pins only when it checks a definition named in `natDivModNames` (Nat.div,
    Nat.mod, Nat.gcd, Nat.land, Nat.lor, Nat.xor, Nat.shiftLeft, Nat.shiftRight; ConLeche/Kernel/CheckDecl.lean),
    and then only that operation's own, so the file has to cover the operations whose names the input has.
-   Partial file k covers the operations of level <= k below (scripts/gen_pins_text.py, LEVELS).
+   It consults the string certificates' pins only at `String`, `String.ofList` and `Char.ofNat`: an input naming
+   `String` or `Char.ofNat` gets the whole file.
+   Partial file k covers the operations of level <= k below (scripts/gen_pin_records.py, LEVELS).
    The scan reads the name lines as lean4export writes them, `{"in":N,"str":{"pre":P,"str":"S"}}`, or with a space after each colon and comma; anything it
    does not recognise counts as needing the whole file: an input that is not a regular file or is large, one
-   not marked as lean4export's or whose first name line looks different, two names `Nat`, and a `\u00xx` escape
+   not marked as lean4export's or whose first name line looks different, two names `Nat` or `Char`, and a `\u00xx` escape
    in a name (the only `\u` escapes that can spell one of these ASCII names).
    This is not part of the proofs: they hold for whatever bytes the pin read returns, and an empty pin file
    parses and decodes to no pin sets.  A wrong choice here could only make the checker refuse. */
@@ -83,7 +85,7 @@ static int scan_pin_level(const char *m, size_t len) {
   const char *in = styles[sp].in, *mark = styles[sp].mark, *mid = styles[sp].mid;
   size_t inl = strlen(in), markl = strlen(mark), midl = strlen(mid);
   if (!memmem(m, nl - m, styles[sp].meta, strlen(styles[sp].meta)) || memcmp(nl + 1, in, inl) != 0) return PIN_FULL;
-  unsigned long nat = 0; /* the index of the name `Nat` */
+  unsigned long nat = 0, chr = 0; /* the indices of the names `Nat` and `Char` */
   int level = 0;
   for (const char *p = m; (p = memmem(p, end - p, mark, markl)) != NULL; ) {
     /* the name's index, the digits before the mark */
@@ -109,6 +111,10 @@ static int scan_pin_level(const char *m, size_t len) {
     size_t n = (size_t)(p - s);
     if (pre == 0) {
       if (n == 3 && memcmp(s, "Nat", 3) == 0) { if (nat) return PIN_FULL; nat = id; }
+      if (n == 4 && memcmp(s, "Char", 4) == 0) { if (chr) return PIN_FULL; chr = id; }
+      if (n == 6 && memcmp(s, "String", 6) == 0) return PIN_FULL;
+    } else if (pre == chr) {
+      if (n == 5 && memcmp(s, "ofNat", 5) == 0) return PIN_FULL;
     } else if (pre == nat) {
       int l = pin_level_of(s, n);
       if (l > level) level = l;

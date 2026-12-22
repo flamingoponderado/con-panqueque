@@ -160,6 +160,7 @@ structure VECodes (C : Ctx) : Prop where
   cS : C.code.lookup LSub.fSubst = some (LSub.substParams.map (fun p => (p, ShapeHOL.one)), LSub.substBody C, .one)
   cN : C.code.lookup NEq.fNeq = some ([(NEq.pNa, .one), (NEq.pNb, .one)], NEq.neqBody, .one)
   cM : C.code.lookup LSimp.fSimp = some ([(pLa, .one)], LSimp.simpBody C, .one)
+  cZ : C.code.lookup LLeq.fNz = some ([(LEq.pLa, .one)], LLeq.nzBody, .one)
   cC : C.code.lookup LComb.fComb = some ([(pLa, .one), (pLb, .one)], LComb.combBody C, .one)
   cB : C.code.lookup fByC = some (LLeq.bcParams.map (fun p => (p, ShapeHOL.one)), LLeq.bcBody C, .one)
   cI : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one)
@@ -167,6 +168,7 @@ structure VECodes (C : Ctx) : Prop where
   cE : C.code.lookup fLvlEq = some ([(pLa, .one), (pLb, .one)], lvlEqBody, .one)
   cT : C.code.lookup fRest = some (LLeq.leqParams.map (fun p => (p, ShapeHOL.one)), restBody, .one)
   cL : C.code.lookup fLeq = some (LLeq.leqParams.map (fun p => (p, ShapeHOL.one)), leqBody, .one)
+  cX : LLeq.LvlXC C
   cV : C.code.lookup fEqv = some ([(pLa, .one), (pLb, .one)], eqvBody, .one)
   cG : C.code.lookup fLsGo = some (lsParams.map (fun p => (p, ShapeHOL.one)), lsGoBody, .one)
 
@@ -179,8 +181,8 @@ theorem ve_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ veLocals → (ctxEnv C ++ veParams.zip vals).get x = none :=
   Knot.params_none C veLocals veParams vals (by decide) (by decide)
 
-theorem obW_eq2 (o : Option Bool) : (obW o == 2#64) = (o == some true) := by
-  rcases o with _ | _ | _ <;> rfl
+theorem obW_eq2 (o : Bool) : (obW (some o) == 2#64) = o := by
+  cases o <;> rfl
 
 theorem wcE' (a b : Nat) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) : Flapjack.Compiler.Encoders.Asm.wordCmpHOL .equal
     (BitVec.ofNat 64 a) (BitVec.ofNat 64 b) = decide (a = b) := by
@@ -386,24 +388,24 @@ theorem veSort_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) (H : List (BitVec
     (hPa : Γ.get vePa = some Pa) (hPb : Γ.get lRp = some Pb)
     (m1 : (Pa + BitVec.ofNat 64 0, Enc.idxW u) ∈ M) (m2 : (Pb + BitVec.ofNat 64 0, Enc.idxW u') ∈ M) :
     SpecR (σ := σ) (Inv (ctxH C H) s Γ M (ctxLocals ++ veLocals)) veSort s
-      (pure (Level.isEquiv lu lu' == some true)) (PostB (ctxH C H)) := by
+      (pure (Level.isEquiv lu lu')) (PostB (ctxH C H)) := by
   unfold veSort
   refine specR_loadI' veX1 _ (Pa + 0) (Pa + BitVec.ofNat 64 0) (Enc.idxW u) (by decide) (by simp [sev, hPa]) rfl m1 ?_
   refine specR_loadI' veY1 _ (Pb + 0) (Pb + BitVec.ofNat 64 0) (Enc.idxW u') (by decide)
     (by simp +decide [sev, Env.get_cons, hPb]) rfl m2 ?_
-  refine specR_congr (m' := pure (Level.isEquiv lu lu') >>= fun o => pure (o == some true)) (by simp) ?_
+  refine specR_congr (m' := pure (Level.isEquiv lu lu') >>= fun o => pure o) (by simp) ?_
   refine specR_callNIH (C := ctxH C H) veR fEqv [pLa, pLb] [vv veX1, vv veY1] eqvBody [Enc.idxW u, Enc.idxW u']
     (by decide) rfl (by decide) hc.cV ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], trivial⟩
-    (PostOB (ctxH C H)) (fun o w _ _ => w = obW o) (fun o w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, hw, hsr⟩)
+    (LLeq.PostLB (ctxH C H)) (fun o w _ _ => w = obW o) (fun o w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, hw, hsr⟩)
     (fun v hv _ hlk => Knot.specR_of_pre v (pre_of_lookups hv [pLa, pLb] _ rfl hlk)
-      (eqv_spec C hok hc.cS hc.cN hc.cM hc.cC hc.cB hc.cI hc.cR hc.cE hc.cT hc.cL H lu lu' _ _ s
+      (eqv_spec C hok hc.cS hc.cN hc.cM hc.cZ hc.cC hc.cB hc.cI hc.cR hc.cE hc.cT hc.cL hc.cX H lu lu' _ _ s
         (lrep_arena _ _ _ u _ lu hu) (lrep_arena _ _ _ u' _ lu' hu')))
     (fun o w s1 H1 hp1 hw => ?_)
   subst hw
-  exact specR_returnI _ (boolW (o == some true)) (by
+  exact specR_returnI _ (boolW o) (by
       simp only [veEqC]
-      rw [sev_cmp2 _ _ _ _ (obW o) (BitVec.ofNat 64 2) (by simp [sev, Env.get_cons]) rfl]
-      rcases o with _ | _ | _ <;> rfl)
+      rw [sev_cmp2 _ _ _ _ (obW (some o)) (BitVec.ofNat 64 2) (by simp [sev, Env.get_cons]) rfl]
+      cases o <;> rfl)
     (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- The const arm at equal names, against the pure answer. -/
@@ -417,26 +419,26 @@ theorem veConst_spec (C : Ctx) (hok : CtxOK C) (hc : VECodes C) (H : List (BitVe
       (.seq (.assign .local veX2 (.load .one (.op .add [vv vePa, .const 8])))
       (.seq (.assign .local veY2 (.load .one (.op .add [vv lRp, .const 8])))
       (.seq (.call (some (some (.local, veR), none)) fLsGo [vv veX2, vv veY2, .const 0]) (.return (veEqC veR 2))))) s
-      (pure (Level.isEquivList lu lu' == some true)) (PostB (ctxH C H)) := by
+      (pure (Level.isEquivList lu lu')) (PostB (ctxH C H)) := by
   refine specR_loadI' veX2 _ (Pa + 8) (Pa + BitVec.ofNat 64 8) (Enc.idxW us) (by decide) (by simp [sev, hPa]) rfl m2 ?_
   refine specR_loadI' veY2 _ (Pb + 8) (Pb + BitVec.ofNat 64 8) (Enc.idxW us') (by decide)
     (by simp +decide [sev, Env.get_cons, hPb]) rfl m4 ?_
-  refine specR_congr (m' := pure (Level.isEquivList (lu.drop 0) (lu'.drop 0)) >>= fun o => pure (o == some true))
+  refine specR_congr (m' := pure (Level.isEquivList (lu.drop 0) (lu'.drop 0)) >>= fun o => pure o)
     (by simp) ?_
   refine specR_callNIH (C := ctxH C H) veR fLsGo lsParams [vv veX2, vv veY2, .const 0] lsGoBody
     [Enc.idxW us, Enc.idxW us', BitVec.ofNat 64 0]
     (by decide) rfl (by decide) hc.cG ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], rfl,
       trivial⟩
-    (PostOB (ctxH C H)) (fun o w _ _ => w = obW o) (fun o w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, hw, hsr⟩)
+    (LLeq.PostLB (ctxH C H)) (fun o w _ _ => w = obW o) (fun o w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, hw, hsr⟩)
     (fun v hv _ hlk => Knot.specR_of_pre v (pre_of_lookups hv lsParams _ rfl hlk)
-      (lsGo_spec C hok hc.cS hc.cN hc.cM hc.cC hc.cB hc.cI hc.cR hc.cE hc.cT hc.cL hc.cV hc.cG H us us' ua ub lu lu' s
+      (lsGo_spec C hok hc.cS hc.cN hc.cM hc.cZ hc.cC hc.cB hc.cI hc.cR hc.cE hc.cT hc.cL hc.cX hc.cV hc.cG H us us' ua ub lu lu' s
         ha hb hua hub _ 0 rfl (Nat.zero_le _) (Nat.zero_le _)))
     (fun o w s1 H1 hp1 hw => ?_)
   subst hw
-  exact specR_returnI _ (boolW (o == some true)) (by
+  exact specR_returnI _ (boolW o) (by
       simp only [veEqC]
-      rw [sev_cmp2 _ _ _ _ (obW o) (BitVec.ofNat 64 2) (by simp [sev, Env.get_cons]) rfl]
-      rcases o with _ | _ | _ <;> rfl)
+      rw [sev_cmp2 _ _ _ _ (obW (some o)) (BitVec.ofNat 64 2) (by simp [sev, Env.get_cons]) rfl]
+      cases o <;> rfl)
     (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- **`lvlEq`** at fuel below `2 ^ 63`. -/

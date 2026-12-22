@@ -203,6 +203,8 @@ structure CrfCodes (C : Ctx) : Prop where
   leaf : C.code.lookup fCrl = some ([crH].map (fun p => (p, ShapeHOL.one)), crLeafBody C, .one)
   mg : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one)
   mp : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one)
+  /-- The literal names are the pinned handles (a string or byte array literal's support is read there). -/
+  lits : LitsPinned C.fe C.pins
 
 /-- The walk's spec at fuel `n`, for every argument. -/
 def CrfRec (C : Ctx) (n : Nat) : Prop :=
@@ -409,7 +411,7 @@ theorem crf_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) : ∀ n, n < 2 ^ 64
       (by decide) hc.leaf ⟨by simp [sev, hH], trivial⟩ (PostB (ctxH C H)) (fun b w _ _ => w = boolW b)
       (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [crH] _ rfl hlk)
-        (cr_leaf_spec (ctxH C H) hok' hc.mg hc.mp s h hleaf))
+        (cr_leaf_spec (ctxH C H) hok' hc.mg hc.mp hc.lits s h hleaf))
       (fun b w s1 H1 hp1 hw => ?_)
     subst hw
     exact specR_crfRetI hok (vv crfR) (vv crfM) b pm memo (by decide) (fun w => by simp +decide [Env.get])
@@ -687,7 +689,7 @@ theorem crff_spec (C : Ctx) (hok : CtxOK C) (hc : CrfCodes C) (s : AState) (e : 
   unfold constsResolveFFast
   refine specR_markI crffM (by decide) (fun H₀ hp₀ => ?_)
   have hok₀ : CtxOK (ctxH C H₀) := ctxOK_H hok H₀
-  have hc₀ : CrfCodes (ctxH C H₀) := ⟨hc.ml, hc.hml, hc.hmi, hc.self, hc.leaf, hc.mg, hc.mp⟩
+  have hc₀ : CrfCodes (ctxH C H₀) := ⟨hc.ml, hc.hml, hc.hmi, hc.self, hc.leaf, hc.mg, hc.mp, hc.lits⟩
   refine specR_callNIH (C := ctxH C H₀) crffK fCrf crfParams [.const (BitVec.ofNat 64 coreWalkFuel), vv crffE, .const 0]
     (crfBody (ctxH C H₀)) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW e, 0] (by decide) rfl (by decide) hc₀.self
     ⟨rfl, by simp +decide [Env.get, ctxEnv], rfl, trivial⟩ (PostCr (ctxH C H₀))

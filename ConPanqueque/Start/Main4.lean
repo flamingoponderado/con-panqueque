@@ -293,7 +293,7 @@ theorem core_verdict3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syst
       denoteN s1.store.ns bh = some boolRecName → PersN bh → Γ1.get vBr = some (Enc.idxW bh) →
       (∀ y, y ∉ [vPn, vKa, vBr] → Γ1.get y = Γ2.get y) →
       ∀ sP (EH' : List (BitVec 64)) (Γ' : Env), internReservedPins s1 = .ok ((), sP) →
-      PinBlock EH' sP.pins → sP.pins.zeroLevel = default → EH'.length = 138 →
+      PinBlock EH' sP.pins → sP.pins.zeroLevel = default → EH'.length = 165 →
       (∀ y, y ∉ [vPn, vKa, vPb, vRs] → Γ'.get y = Γ1.get y) →
       SpecR (σ := σ) (Inv (C1 codeTP H' EH' sP.pins) sP Γ' [] mainLocals3)
         (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8)) (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns3 (ConPanqueque.Prelude.restP3G fcP Cprog capF))))))
@@ -306,18 +306,18 @@ theorem core_verdict3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syst
     rw [envAllocP_congr (C := Cprog) (C' := C1 codeTP H' EH' sP.pins) rfl rfl]
     refine specR_envAllocI vPb _ 1 (by decide) (hD _ (by decide)) (fun v => rfl) (fun ws hws hroom => ?_)
     show SpecR (Inv (C1 codeTP H' (EH' ++ ws) sP.pins) sP _ [] mainLocals3) _ sP _ _
-    have hag2 : ∀ j, j < 138 → (EH' ++ ws)[j]? = EH'[j]? := fun j hj => List.getElem?_append_left (by omega)
+    have hag2 : ∀ j, j < 165 → (EH' ++ ws)[j]? = EH'[j]? := fun j hj => List.getElem?_append_left (by omega)
     have hb2 := pinBlock_agree hb hr16 hag2
-    have hl2 : (EH' ++ ws).length = 139 := by simp [hlen, hws]
-    refine specR_envStoreI (ctxOK_C1 _ _ _ _ hb2) (vv vPb) (vv vBr) 138 (by rw [C1_EH, hl2]; omega) (Enc.idxW bh)
+    have hl2 : (EH' ++ ws).length = 166 := by simp [hlen, hws]
+    refine specR_envStoreI (ctxOK_C1 _ _ _ _ hb2) (vv vPb) (vv vBr) 165 (by rw [C1_EH, hl2]; omega) (Enc.idxW bh)
       (by simp only [sev, vv, T.Env.get_cons, ite_true, C1_EH, hlen]; rfl)
       (by simp only [sev, vv, T.Env.get_cons, show vBr ≠ vPb by decide, ite_false]
           rw [hag _ (by decide), hbr]) ?_
-    show SpecR (Inv (C1 codeTP H' ((EH' ++ ws).set 138 (Enc.idxW bh)) sP.pins) sP _ [] mainLocals3) _ sP _ _
-    let EH3 := (EH' ++ ws).set 138 (Enc.idxW bh)
+    show SpecR (Inv (C1 codeTP H' ((EH' ++ ws).set 165 (Enc.idxW bh)) sP.pins) sP _ [] mainLocals3) _ sP _ _
+    let EH3 := (EH' ++ ws).set 165 (Enc.idxW bh)
     have hb3 : PinBlock EH3 sP.pins := pinBlock_agree hb2 hr16 (fun j hj => by
       simp only [EH3]; rw [List.getElem?_set, ite_eq_right (by omega)])
-    have hB3 : EH3[138]? = some (Enc.idxW bh) := List.getElem?_set_self (by omega)
+    have hB3 : EH3[165]? = some (Enc.idxW bh) := List.getElem?_set_self (by omega)
     have hbdP : denoteN sP.store.ns bh = some boolRecName := denoteN_ext hbd1 hextP
     let C := C1 codeTP H' EH3 sP.pins
     have hC : C.code = codeMap (codeEntries C) := code_C1 _ _ _
@@ -396,7 +396,7 @@ theorem core_verdict3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syst
         (ctxOK_St (ctxOK_H (ctxOK_C1 _ _ _ _ hb3) H'') _)
         (by ctx_tr (frontOK_C1 codeTP H' EH3 sP.pins))
         (let h := scrLay_C1 codeTP H' EH3 sP.pins; ⟨h.sep, h.fld, h.flm⟩)
-        (frontCodes_St (frontCodes_ctxH (front_ok σ C hC)) _) (foldCodes_St (foldCodes_ctxH (fold_ok C hC) H'') _) rfl rfl rfl
+        (frontCodes_St (frontCodes_ctxH (front_ok σ C hC)) _) (foldCodes_St (foldCodes_ctxH (fold_ok C hC (litsPinned_start _)) H'') _) rfl rfl rfl
         (feed_ok C hC) (fun _ => rfl) rfl rfl s' hokP' hoff'.1 hpo' hpp' trivial
         (ConRon.Bridge.denoteN_ext (ConRon.Bridge.denoteN_ext hA1 hextP) hist.ext) hb3' _ [] mainLocals3
         (fun x hx => by
@@ -430,8 +430,8 @@ theorem core_verdict3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syst
         (fcP := fcP) (Tw := Tw) (Q := Q)
         (hFC _ (ctxOK_St (ctxOK_H (ctxOK_C1 _ _ _ _ hb3) H'') _) (by ctx_tr (frontOK_C1 codeTP H' EH3 sP.pins))
           (let h := scrLay_C1 codeTP H' EH3 sP.pins; ⟨h.sep, h.fld, h.flm⟩)
-          (foldCodes_St (foldCodes_ctxH (fold_ok C hC) H'') _)
-          (ConPanqueque.Front.jobsCodes_St (ConPanqueque.T.Decl.jobsCodes_H (ConPanqueque.Code.pool_ok C hC) H'') _)
+          (foldCodes_St (foldCodes_ctxH (fold_ok C hC (litsPinned_start _)) H'') _)
+          (ConPanqueque.Front.jobsCodes_St (ConPanqueque.T.Decl.jobsCodes_H (ConPanqueque.Code.pool_ok C hC (litsPinned_start _)) H'') _)
           rfl rfl rfl hbiS rfl rfl rfl)
         tf ⟨sr_raise htf.sr, htf.env, htf.mem, htf.decl⟩ with
         hs | ⟨w, hret, a, s3, -, hpost⟩
@@ -525,6 +525,15 @@ theorem main_verdict3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
       by rw [h3]; exact et⟩
   exact core_verdict3 ra hbits t' hm' hg' (by rw [h5]; exact hbe) h6
 
+/-- The wholesale parse's result is the one-chunk parse's: con-leche states the two parses' agreement on results only. -/
+theorem parseChunks_one {b : ByteArray} {r : ConLeche.Frontend.ParseResultD} (hsz : b.size < USize.size)
+    (h : ConLeche.Frontend.parseBytes b = .ok r) : ConLeche.Frontend.parseChunks [b] = .ok r := by
+  have e := ConLeche.Frontend.parseChunks_toOption_parseBytes [b] (by simpa [ConLeche.Frontend.concatBytes] using hsz)
+  rw [show ConLeche.Frontend.concatBytes [b] = b by simp [ConLeche.Frontend.concatBytes], h] at e
+  cases hp : ConLeche.Frontend.parseChunks [b] with
+  | error x => rw [hp] at e; simp [Except.toOption] at e
+  | ok x => rw [hp] at e; simp [Except.toOption] at e; rw [e]
+
 /-- **con-leche's fold accepts what the program accepts, at con-leche's built-in prelude.**  If
 `main` returns, the read input parses (con-leche's one-chunk parse `parseChunks`), con-leche's
 built-in prelude parses, and con-leche's pure fold accepts the input prepared with that prelude
@@ -545,8 +554,7 @@ theorem main_pipeline_prelude_P (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbi
     have h1 : (inputOf nb (leNat (nb.take 8))).size ≤ nb.length := by
       simp [inputOf, ByteArray.size]
     rw [USize.size_eq_two_pow, hbits]; rw [hl] at h1; simp [Lw, LwP] at h1; omega
-  rw [ConLeche.Frontend.parseChunks_eq_parseBytes [_] (by simpa [ConLeche.Frontend.concatBytes] using hsz)]
-  simpa [ConLeche.Frontend.concatBytes] using hrc
+  exact parseChunks_one hsz hrc
 
 /-! ## The emitted program
 

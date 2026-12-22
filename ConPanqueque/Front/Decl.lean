@@ -469,7 +469,7 @@ theorem dfP_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       subst hw
       exact ⟨ht, hb⟩
   by_cases hbound : Scan.hintN hints < 2 ^ 63
-  swap
+  rotate_left
   · intro t ⟨_, hb⟩; exact absurd hb hbound
   refine specR_mono (P := Inv C s ((kHv, BitVec.ofNat 64 (Scan.hintN hints)) :: Γ4) M D) ?_ (fun t ht => ht.1)
     (fun _ _ _ _ h => h)
@@ -755,7 +755,7 @@ theorem vdP_spec (C : Ctx) (hok : CtxOK C)
   let Γ3 : Env := (kVh, Enc.idxW vlh) :: (kVh, Enc.idxW vlh + 1) :: Γ2
   have g3 : ∀ y, y ≠ kVh → y ≠ fz → y ≠ fy → Env.get Γ3 y = Env.get Γ y := fun y h0 h1 h2 => by
     simp only [Γ3, Env.get_cons, ite_eq_right h0]; exact g2 y h1 h2
-  refine vdTail_spec C hok hnc hcN s Γ3 M D (fun x hx => hD x (by simp only [List.mem_append, List.mem_cons] at hx ⊢; tauto)) st F rb capD jN jL jE cap bufJ b
+  refine vdTail_spec C hok hnc hcN s Γ3 M D (fun x hx => hD x (by simp only [List.mem_append, List.mem_cons] at hx ⊢; grind)) st F rb capD jN jL jE cap bufJ b
     hlay hreln hcap hcapN hbuf hdr hcapD cv.levelParams hus wpos hslot kd (Enc.idxW nmh) (Enc.idxW tyh) (Enc.idxW vlh)
     (fun lpsH => mk ⟨nmh, lpsH, tyh⟩ vlh)
     (fun H r o hr ho h0 h1 h2 h3 h4 hb => hrec _ vlh H r hr h0

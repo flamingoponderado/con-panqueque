@@ -6,6 +6,14 @@ namespace ConPanqueque.Scan
 
 open ConLeche.Frontend
 
+/-- An expression record without the fields the front end does not read (a binder's name and binder
+info, a `letE`'s name and `nondep`): the Pancake scanner checks them and drops them. -/
+def eraseE : ExprRec → ExprRec
+  | .lam _ _ ty bd => .lam 0 .default ty bd
+  | .forallE _ _ ty bd => .forallE 0 .default ty bd
+  | .letE _ ty vl bd _ => .letE 0 ty vl bd false
+  | r => r
+
 def scanStrNameSpec : ObjSpec := ⟨[(.kPre, 1, .natSet 0), (.kStr, 2, .str 1)], 3⟩
 
 theorem scanStrNameLoop_eq (b : ByteArray) :
@@ -56,7 +64,7 @@ theorem scanStrNameLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanStrNameSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kPre =>
           split
@@ -140,7 +148,7 @@ theorem scanNumNameLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanNumNameSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kI =>
           split
@@ -177,13 +185,13 @@ theorem scanNumNameLoop_eq (b : ByteArray) :
 def scanLamExprSpec : ObjSpec := ⟨[(.kBinderInfo, 1, .binder), (.kBody, 2, .natSet 0), (.kName, 4, .natDrop), (.kType, 8, .natSet 1)], 15⟩
 
 theorem scanLamExprLoop_eq (b : ByteArray) :
-    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (bd : Nat) (ty : Nat), b.size - i.toNat = msr →
-      scanLamExprLoop b i wm seen bd ty =
-        srMap (fun sl => (ExprRec.lam (sl.getD 1 default).nat (sl.getD 0 default).nat)) (objLoop scanLamExprSpec b i wm seen [.n bd, .n ty]) := by
+    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (bi : BinderInfoRec) (bd nm ty : Nat), b.size - i.toNat = msr →
+      srMap eraseE (scanLamExprLoop b i wm seen bi bd nm ty) =
+        srMap (fun sl => (ExprRec.lam 0 .default (sl.getD 1 default).nat (sl.getD 0 default).nat)) (objLoop scanLamExprSpec b i wm seen [.n bd, .n ty]) := by
   intro msr
   induction msr using Nat.strongRecOn with
   | _ msr ih =>
-    intro i wm seen bd ty hn
+    intro i wm seen bi bd nm ty hn
     rw [scanLamExprLoop, objLoop]
     by_cases h : i < b.usize
     · rw [dite_eq_left h, dite_eq_left h]
@@ -191,7 +199,7 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
       have hb := usizeInBounds b i h
       generalize b.uget i (usizeInBounds b i h) = c
       by_cases hw : isWs c
-      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ rfl
+      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ rfl
       simp only [hw, Bool.false_eq_true, ↓reduceIte]
       by_cases h125 : c = 125
       · subst h125
@@ -199,14 +207,14 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanLamExprSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          by_cases h2 : ((seen &&& 15) != 15) = true <;> simp only [h2, ↓reduceIte, srMap, Bool.false_eq_true] <;> first | rfl | simp [ SVal.pos, SVal.nat, SVal.list, SVal.bool]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
       · subst h44
         simp only [beq_self_eq_true, ↓reduceIte]
         cases wm
-        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ rfl
+        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ rfl
         · simp [srMap]
       have n44 : (c == 44) = false := beq_eq_false_iff_ne.mpr h44
       simp only [n44, Bool.false_eq_true, ↓reduceIte]
@@ -224,22 +232,22 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanLamExprSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kBinderInfo =>
           split
           · simp [srMap]
           simp only [stepVal]
-          generalize scanBinderInfo b v = e
-          by_cases he : (e == 0) = true
-          · simp [he, srMap]
-          simp only [he, Bool.false_eq_true, ↓reduceIte]
-          by_cases hie : i < e
-          · rw [dite_eq_left hie, dite_eq_left hie]
-            have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+          cases hx : scanBinderInfo b v with
+          | err er => simp [srMap]
+          | ok x e =>
+            simp only
+            by_cases hie : i < e
+            · rw [dite_eq_left hie, dite_eq_left hie]
+              have := USize.lt_iff_toNat_lt.mp hie
+              rw [ih _ (by omega) e false _ _ _ _ _ rfl]
+              simp only [applyUpd, List.set] <;> try rfl
+            · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kBody =>
           split
           · simp [srMap]
@@ -251,9 +259,9 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kName =>
           split
           · simp [srMap]
@@ -265,9 +273,9 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kType =>
           split
           · simp [srMap]
@@ -279,9 +287,9 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
       have n34 : (c == 34) = false := beq_eq_false_iff_ne.mpr h34
       simp [n34, srMap]
     · rw [dite_eq_right h, dite_eq_right h]; rfl
@@ -289,13 +297,13 @@ theorem scanLamExprLoop_eq (b : ByteArray) :
 def scanForallExprSpec : ObjSpec := ⟨[(.kBinderInfo, 1, .binder), (.kBody, 2, .natSet 0), (.kName, 4, .natDrop), (.kType, 8, .natSet 1)], 15⟩
 
 theorem scanForallExprLoop_eq (b : ByteArray) :
-    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (bd : Nat) (ty : Nat), b.size - i.toNat = msr →
-      scanForallExprLoop b i wm seen bd ty =
-        srMap (fun sl => (ExprRec.forallE (sl.getD 1 default).nat (sl.getD 0 default).nat)) (objLoop scanForallExprSpec b i wm seen [.n bd, .n ty]) := by
+    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (bi : BinderInfoRec) (bd nm ty : Nat), b.size - i.toNat = msr →
+      srMap eraseE (scanForallExprLoop b i wm seen bi bd nm ty) =
+        srMap (fun sl => (ExprRec.forallE 0 .default (sl.getD 1 default).nat (sl.getD 0 default).nat)) (objLoop scanForallExprSpec b i wm seen [.n bd, .n ty]) := by
   intro msr
   induction msr using Nat.strongRecOn with
   | _ msr ih =>
-    intro i wm seen bd ty hn
+    intro i wm seen bi bd nm ty hn
     rw [scanForallExprLoop, objLoop]
     by_cases h : i < b.usize
     · rw [dite_eq_left h, dite_eq_left h]
@@ -303,7 +311,7 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
       have hb := usizeInBounds b i h
       generalize b.uget i (usizeInBounds b i h) = c
       by_cases hw : isWs c
-      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ rfl
+      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ rfl
       simp only [hw, Bool.false_eq_true, ↓reduceIte]
       by_cases h125 : c = 125
       · subst h125
@@ -311,14 +319,14 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanForallExprSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          by_cases h2 : ((seen &&& 15) != 15) = true <;> simp only [h2, ↓reduceIte, srMap, Bool.false_eq_true] <;> first | rfl | simp [ SVal.pos, SVal.nat, SVal.list, SVal.bool]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
       · subst h44
         simp only [beq_self_eq_true, ↓reduceIte]
         cases wm
-        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ rfl
+        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ rfl
         · simp [srMap]
       have n44 : (c == 44) = false := beq_eq_false_iff_ne.mpr h44
       simp only [n44, Bool.false_eq_true, ↓reduceIte]
@@ -336,22 +344,22 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanForallExprSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kBinderInfo =>
           split
           · simp [srMap]
           simp only [stepVal]
-          generalize scanBinderInfo b v = e
-          by_cases he : (e == 0) = true
-          · simp [he, srMap]
-          simp only [he, Bool.false_eq_true, ↓reduceIte]
-          by_cases hie : i < e
-          · rw [dite_eq_left hie, dite_eq_left hie]
-            have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+          cases hx : scanBinderInfo b v with
+          | err er => simp [srMap]
+          | ok x e =>
+            simp only
+            by_cases hie : i < e
+            · rw [dite_eq_left hie, dite_eq_left hie]
+              have := USize.lt_iff_toNat_lt.mp hie
+              rw [ih _ (by omega) e false _ _ _ _ _ rfl]
+              simp only [applyUpd, List.set] <;> try rfl
+            · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kBody =>
           split
           · simp [srMap]
@@ -363,9 +371,9 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kName =>
           split
           · simp [srMap]
@@ -377,9 +385,9 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kType =>
           split
           · simp [srMap]
@@ -391,9 +399,9 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
       have n34 : (c == 34) = false := beq_eq_false_iff_ne.mpr h34
       simp [n34, srMap]
     · rw [dite_eq_right h, dite_eq_right h]; rfl
@@ -401,13 +409,13 @@ theorem scanForallExprLoop_eq (b : ByteArray) :
 def scanLetExprSpec : ObjSpec := ⟨[(.kBody, 1, .natSet 0), (.kName, 2, .natDrop), (.kNondep, 4, .boolDrop), (.kType, 8, .natSet 1), (.kValue, 16, .natSet 2)], 27⟩
 
 theorem scanLetExprLoop_eq (b : ByteArray) :
-    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (bd : Nat) (ty : Nat) (vl : Nat), b.size - i.toNat = msr →
-      scanLetExprLoop b i wm seen bd ty vl =
-        srMap (fun sl => (ExprRec.letE (sl.getD 1 default).nat (sl.getD 2 default).nat (sl.getD 0 default).nat)) (objLoop scanLetExprSpec b i wm seen [.n bd, .n ty, .n vl]) := by
+    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (bd nm : Nat) (nd : Bool) (ty vl : Nat), b.size - i.toNat = msr →
+      srMap eraseE (scanLetExprLoop b i wm seen bd nm nd ty vl) =
+        srMap (fun sl => (ExprRec.letE 0 (sl.getD 1 default).nat (sl.getD 2 default).nat (sl.getD 0 default).nat false)) (objLoop scanLetExprSpec b i wm seen [.n bd, .n ty, .n vl]) := by
   intro msr
   induction msr using Nat.strongRecOn with
   | _ msr ih =>
-    intro i wm seen bd ty vl hn
+    intro i wm seen bd nm nd ty vl hn
     rw [scanLetExprLoop, objLoop]
     by_cases h : i < b.usize
     · rw [dite_eq_left h, dite_eq_left h]
@@ -415,7 +423,7 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
       have hb := usizeInBounds b i h
       generalize b.uget i (usizeInBounds b i h) = c
       by_cases hw : isWs c
-      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ rfl
+      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ rfl
       simp only [hw, Bool.false_eq_true, ↓reduceIte]
       by_cases h125 : c = 125
       · subst h125
@@ -423,14 +431,14 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, scanLetExprSpec]
-          split <;> simp_all [srMap, SVal.nat, SVal.list, SVal.str, SVal.bool, SVal.hint]
+          by_cases h2 : ((seen &&& 27) != 27) = true <;> simp only [h2, ↓reduceIte, srMap, Bool.false_eq_true] <;> first | rfl | simp [ SVal.pos, SVal.nat, SVal.list, SVal.bool]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
       · subst h44
         simp only [beq_self_eq_true, ↓reduceIte]
         cases wm
-        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ rfl
+        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ rfl
         · simp [srMap]
       have n44 : (c == 44) = false := beq_eq_false_iff_ne.mpr h44
       simp only [n44, Bool.false_eq_true, ↓reduceIte]
@@ -448,7 +456,7 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanLetExprSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kBody =>
           split
@@ -461,9 +469,9 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kName =>
           split
           · simp [srMap]
@@ -475,9 +483,9 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNondep =>
           split
           · simp [srMap]
@@ -489,9 +497,9 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ rfl]
-              simp only [applyUpd, List.set] <;> rfl
-            · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+              rw [ih _ (by omega) e false _ _ _ _ _ _ rfl]
+              simp only [applyUpd, List.set] <;> try rfl
+            · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kType =>
           split
           · simp [srMap]
@@ -503,9 +511,9 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kValue =>
           split
           · simp [srMap]
@@ -517,12 +525,61 @@ theorem scanLetExprLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ rfl]
-            simp only [applyUpd, List.set] <;> rfl
-          · rw [dite_eq_right hie, dite_eq_right hie]; rfl
+            rw [ih _ (by omega) e false _ _ _ _ _ _ rfl]
+            simp only [applyUpd, List.set] <;> try rfl
+          · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
       have n34 : (c == 34) = false := beq_eq_false_iff_ne.mpr h34
       simp [n34, srMap]
     · rw [dite_eq_right h, dite_eq_right h]; rfl
+
+/-- An accepted object at `i` is the record, with the dropped fields somehow. -/
+theorem scanLamExpr_of {b : ByteArray} {i j : USize} {sl : List SVal} (hb : (byteAt b i == 123) = true)
+    (h : objLoop scanLamExprSpec b (i + 1) true 0 [.n 0, .n 0] = .ok sl j) :
+    ∃ nm bi, scanLamExpr b i = .ok (.lam nm bi (sl.getD 1 default).nat (sl.getD 0 default).nat) j := by
+  have e := scanLamExprLoop_eq b _ (i + 1) true 0 .default 0 0 0 rfl
+  rw [h] at e
+  rw [scanLamExpr, ite_eq_left hb]
+  cases hs : scanLamExprLoop b (i + 1) true 0 .default 0 0 0 with
+  | err er => rw [hs] at e; simp [srMap] at e
+  | ok r p =>
+    rw [hs] at e
+    simp only [srMap, ScanRes.ok.injEq] at e
+    obtain ⟨e1, rfl⟩ := e
+    cases r <;> simp only [eraseE, reduceCtorEq, ExprRec.lam.injEq, true_and] at e1
+    obtain ⟨rfl, rfl⟩ := e1; exact ⟨_, _, rfl⟩
+
+/-- An accepted object at `i` is the record, with the dropped fields somehow. -/
+theorem scanForallExpr_of {b : ByteArray} {i j : USize} {sl : List SVal} (hb : (byteAt b i == 123) = true)
+    (h : objLoop scanForallExprSpec b (i + 1) true 0 [.n 0, .n 0] = .ok sl j) :
+    ∃ nm bi, scanForallExpr b i = .ok (.forallE nm bi (sl.getD 1 default).nat (sl.getD 0 default).nat) j := by
+  have e := scanForallExprLoop_eq b _ (i + 1) true 0 .default 0 0 0 rfl
+  rw [h] at e
+  rw [scanForallExpr, ite_eq_left hb]
+  cases hs : scanForallExprLoop b (i + 1) true 0 .default 0 0 0 with
+  | err er => rw [hs] at e; simp [srMap] at e
+  | ok r p =>
+    rw [hs] at e
+    simp only [srMap, ScanRes.ok.injEq] at e
+    obtain ⟨e1, rfl⟩ := e
+    cases r <;> simp only [eraseE, reduceCtorEq, ExprRec.forallE.injEq, true_and] at e1
+    obtain ⟨rfl, rfl⟩ := e1; exact ⟨_, _, rfl⟩
+
+/-- An accepted object at `i` is the record, with the dropped fields somehow. -/
+theorem scanLetExpr_of {b : ByteArray} {i j : USize} {sl : List SVal} (hb : (byteAt b i == 123) = true)
+    (h : objLoop scanLetExprSpec b (i + 1) true 0 [.n 0, .n 0, .n 0] = .ok sl j) :
+    ∃ nm nd, scanLetExpr b i =
+      .ok (.letE nm (sl.getD 1 default).nat (sl.getD 2 default).nat (sl.getD 0 default).nat nd) j := by
+  have e := scanLetExprLoop_eq b _ (i + 1) true 0 0 0 false 0 0 rfl
+  rw [h] at e
+  rw [scanLetExpr, ite_eq_left hb]
+  cases hs : scanLetExprLoop b (i + 1) true 0 0 0 false 0 0 with
+  | err er => rw [hs] at e; simp [srMap] at e
+  | ok r p =>
+    rw [hs] at e
+    simp only [srMap, ScanRes.ok.injEq] at e
+    obtain ⟨e1, rfl⟩ := e
+    cases r <;> simp only [eraseE, reduceCtorEq, ExprRec.letE.injEq, true_and, and_true] at e1
+    obtain ⟨rfl, rfl, rfl⟩ := e1; exact ⟨_, _, rfl⟩
 
 def scanConstExprSpec : ObjSpec := ⟨[(.kName, 1, .natSet 0), (.kUs, 2, .natList 1)], 3⟩
 
@@ -574,7 +631,7 @@ theorem scanConstExprLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanConstExprSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kName =>
           split
@@ -658,7 +715,7 @@ theorem scanProjExprLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanProjExprSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kIdx =>
           split
@@ -756,7 +813,7 @@ theorem scanDefDeclLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanDefDeclSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kAll =>
           split
@@ -910,7 +967,7 @@ theorem scanThmDeclLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanThmDeclSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kAll =>
           split
@@ -1036,7 +1093,7 @@ theorem scanOpaqueDeclLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanOpaqueDeclSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kAll =>
           split
@@ -1176,7 +1233,7 @@ theorem scanAxiomDeclLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanAxiomDeclSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kIsUnsafe =>
           split

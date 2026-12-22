@@ -345,7 +345,7 @@ def targetMajorOutside (mode : ConLeche.CheckMode) (fe : IFEnv) (p : BlockShape)
                     generates no such auxiliary recursor: `elim_nested_inductive`, \
                     `is_nested`)")
                 let (nIdx, sI) ← targetOutsideInst mode fe I us ds
-                unless ← liftFueled "level comparison" (← lvlEq? sI p.resSort) do
+                unless ← lvlEq? sI p.resSort do
                   fail (.invalid "target rec: the recursor's major lives in another \
                     universe than the block (Q1)")
                 pure { ind := I, lvls := us, ds := ds, nPc := nPc, nIdx := nIdx,
@@ -431,7 +431,7 @@ theorem tmx_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (p : BlockShape) (pfvs args : List EIdx) (I : NIdx) (us : LsIdx) (om oa : Nat) (H : List (BitVec 64))
     (hp : C.H <+: H) (hM : PtrsRep C H om (MemberRep C H) p.members) (hml : p.members.length < 2 ^ 59)
     (hpnP : p.nP < 2 ^ 63) (hba : BlkAt H oa (args.map Enc.idxW)) (lrs : ConLeche.Level)
@@ -581,20 +581,18 @@ theorem tmx_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_callNIH (C := ctxH C H5) tmxE LLeq.fEqv [LEq.pLa, LEq.pLb] [vv tmxSi, vv tmxRs] LLeq.eqvBody
     [Enc.idxW sI, Enc.idxW p.resSort] (by decide) rfl (by decide) hc.eqv
     ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv], trivial⟩
-    (LLeq.PostOB (ctxH C H5)) (fun o w s' H' => H' = H5 ∧ w = LLeq.obW o)
+    (LLeq.PostLB (ctxH C H5)) (fun o w s' H' => H' = H5 ∧ w = LLeq.obW o)
     (fun o w s' st ⟨hw, hsr⟩ => ⟨H5, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
       (heqS H5 sI p.resSort s5 lsI lrs hlsI hrsD ht5.sr.cok))
     (fun o w s6 H6 hp6 ⟨eH6, hw⟩ => ?_)
   subst hw; subst eH6
-  rcases o with _ | ⟨_ | _⟩
-  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun h => absurd rfl h) (fun _ => specR_hangI)
+  rcases o with _ | _
   · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => specR_hangI)
   refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
     (fun _ => ?_) (fun h => absurd h (by decide))
-  simp only [liftFueled, pure_bind, ite_true]
+  simp only [ite_true]
   refine specR_alloc4I (ctxOK_H hok H6) tmxRa (vv tmxI) (vv tmxUs) (vv tmxDs) (vv tmxNp)
     (Enc.idxW I) (Enc.idxW us) (cellA C od) (BitVec.ofNat 64 np) (by decide)
     (fun _ => by simp +decide [sev, Env.get_cons, Env.get, tmxParams, ctxEnv])
@@ -713,7 +711,7 @@ theorem tmo_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (p : BlockShape) (pfvs : List EIdx) (mty : EIdx) (om ol pf : Nat)
     (H : List (BitVec 64)) (hp : C.H <+: H) (hM : PtrsRep C H om (MemberRep C H) p.members)
     (hml : p.members.length < 2 ^ 59) (hpnP : p.nP < 2 ^ 63)
@@ -996,7 +994,7 @@ theorem cmj_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (p : BlockShape) (pfvs : List EIdx) (keys : List ClassKey)
     (ok om ol pf : Nat) (H0 : List (BitVec 64)) (hK : KeyBlk C H0 ok keys) (hM : PtrsRep C H0 om (MemberRep C H0) p.members)
     (hml : p.members.length < 2 ^ 59) (hpnP : p.nP < 2 ^ 62)
@@ -1202,7 +1200,7 @@ theorem cbc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (p : BlockShape) (pfvs : List EIdx) (om orr ol pp : Nat) (H : List (BitVec 64))
     (hp : C.H <+: H) (hM : PtrsRep C H om (MemberRep C H) p.members) (hR : PtrsRep C H orr (RecRep C H) p.recs)
     (hml : p.members.length < 2 ^ 59) (hpnP : p.nP < 2 ^ 56) (hrl : p.recs.length < 2 ^ 59)

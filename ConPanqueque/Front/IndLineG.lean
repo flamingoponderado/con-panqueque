@@ -85,7 +85,7 @@ structure RecTwin (st : StateD) (s : AState) (t : IndTypeRec) (cts : List IndCto
 
 /-- The type former and the constructors of the block. -/
 def indHead (st : StateD) (t : IndTypeRec) (cts : List IndCtorRec) (T : NIdx) : List IConstantInfo :=
-  [.indInfo (cvOfD st t.cv) {}] ++ cts.map (fun c => .ctorInfo (cvOfD st c.cv) c.numParams c.numFields T)
+  [.indInfo (cvOfD st t.cv) { flags := indTypeRecFlags t }] ++ cts.map (fun c => .ctorInfo (cvOfD st c.cv) c.numParams c.numFields T)
 
 def recInfoD (st : StateD) (r : IndRecRec) : IConstantInfo :=
   .recInfo (cvOfD st r.cv) (r.numParams + r.numMotives + r.numMinors + r.numIndices)
@@ -136,15 +136,20 @@ theorem indBlk_final (C0 : Ctx) (F : Nat) (st : StateD) (t : IndTypeRec) (cts : 
   have hl : (os ++ [oR]).length = (indHead st t cts T ++ [recInfoD st r]).length := by
     simp [indHead_length, hosl]
   have hkX : KeepsAbove (ob + cts.length + 3) Hf H' := keepsAbove_mono hk (by omega)
-  refine ⟨os ++ [oR], hl, blkAt_keep hk ⟨by simpa [hosl] using hob0, fun i hi => ?_⟩ hF, fun i hi ho => ?_⟩
-  · simp only [List.length_map, List.length_append, List.length_singleton, hosl] at hi
-    by_cases e : i < os.length
-    · simp only [List.getElem_map, List.getElem_append_left e]; exact hos i e
-    · have : i = os.length := by omega
-      subst this
-      simp only [List.getElem_map, List.getElem_append_right (Nat.le_refl _), Nat.sub_self,
-        List.getElem_singleton]
-      rw [show ob + 1 + os.length = ob + 2 + cts.length by omega]; exact hslot
+  suffices hall : ∀ i (hi : i < (indHead st t cts T ++ [recInfoD st r]).length) (ho : i < (os ++ [oR]).length),
+      CIE C0.HB H' (os ++ [oR])[i] (indHead st t cts T ++ [recInfoD st r])[i] ∧
+      ConPanqueque.T.Ind.FlagCell H' (os ++ [oR])[i] (indHead st t cts T ++ [recInfoD st r])[i] by
+   refine ⟨os ++ [oR], hl, blkAt_keep hk ⟨by simpa [hosl] using hob0, fun i hi => ?_⟩ hF,
+    fun i hi ho => (hall i hi ho).1, fun i hi ho => (hall i hi ho).2⟩
+   · simp only [List.length_map, List.length_append, List.length_singleton, hosl] at hi
+     by_cases e : i < os.length
+     · simp only [List.getElem_map, List.getElem_append_left e]; exact hos i e
+     · have : i = os.length := by omega
+       subst this
+       simp only [List.getElem_map, List.getElem_append_right (Nat.le_refl _), Nat.sub_self,
+         List.getElem_singleton]
+       rw [show ob + 1 + os.length = ob + 2 + cts.length by omega]; exact hslot
+  intro i hi ho
   · by_cases e : i < os.length
     · rw [List.getElem_append_left e, List.getElem_append_left (by rw [indHead_length]; omega)]
       exact hhead i (by rw [indHead_length]; omega) e H' hkX

@@ -1,3 +1,4 @@
+import ConPanqueque.T.Ind.CtxTrG
 import ConPanqueque.T.Ind.RecTyCheck
 import ConPanqueque.T.Ind.StreamChk
 
@@ -77,7 +78,8 @@ theorem sr2_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (rP : Nat) (hrP : rP < 2 ^ 62)
     (rs : List IRecRule) (orl : Nat)
     (hr : ∀ i (hi : i < rs.length), ∃ q, C.H[orl + 1 + i]? = some (cellA C q) ∧ RuleE C.HB C.H q rs[i])
-    (gs : List EIdx) (og : Nat) (hg : BlkAt C.H og (gs.map Enc.idxW)) (hlen : rs.length = gs.length)
+    (gs : List EIdx) (og : Nat)
+    (hg : ∀ i (hi : i < gs.length), C.H[og + 1 + i]? = some (Enc.idxW gs[i])) (hlen : rs.length = gs.length)
     (hgl : gs.length < 2 ^ 58) :
     ∀ f i (H : List (BitVec 64)) (s : AState), gs.length - i = f → i ≤ gs.length → C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (sr2Params.zip [cellA C orl, cellA C og, BitVec.ofNat 64 i, BitVec.ofNat 64 gs.length,
@@ -138,9 +140,9 @@ theorem sr2_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have hne : cellA C ob' ≠ 0 := cellA_ne0 C hok ob' (by omega)
     refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
       (fun h => absurd rfl h) (fun _ => ?_)
-    simp only [pure_bind]
-    have hgi := hg.2 i (by simp; omega)
-    simp only [List.getElem_map] at hgi
+    try simp only [pure_bind]
+    have hgi := hg i (by omega)
+    try simp only [List.getElem_map] at hgi
     refine UD.specR_heapLoadI' (C := ctxH C H1) sr2Gv _ (og + 1 + i) _ (get_prefix hgi (hp.trans hpH1)) (by decide)
       (by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv]; exact cellA_mulIdx C og i (by omega)) ?_
     have hpC1 : C.H <+: H1 := hp.trans hpH1
@@ -151,7 +153,7 @@ theorem sr2_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
         by simp +decide [sev, Env.get_cons, Env.get, sr2Params, ctxEnv], trivial⟩
       (Decl.PostU (ctxH C H1)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ragParams _ rfl hlk)
-        (rag_spec mode ra (ctxH C H1) (ctxOK_H hok H1) hs (by ctx_tr hrag) lpsG lpsR wg wr (enlist_mono hpC1 hG)
+        (rag_spec mode ra (ctxH C H1) (ctxOK_H hok H1) hs (by ctx_trg hrag) lpsG lpsR wg wr (enlist_mono hpC1 hG)
           (enlist_mono hpC1 hR) hlr ks hkl hks rs[i].rhs gs[i] s1))
       (fun _ w s2 H2 hp2 _ => ?_)
     have hp2' : H1 <+: H2 := hp2

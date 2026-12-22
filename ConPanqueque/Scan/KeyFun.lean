@@ -6,7 +6,9 @@ import ConPanqueque.Scan.ReadNat
 
 `genBytes`/`genLens`/`genFirst`/`genLit` compile a key table to nested Pancake conditionals; one
 proof by induction over the table says the code returns the table's interpreter's answer
-(`evalKL`), and `keyAt_L` makes that con-leche's `keyAt`. -/
+(`evalKL`), and `keyAt_L` makes that con-leche's `keyAt`.  At a key outside the table the code stops:
+con-leche either rejects it, or decodes its escapes first (`keyOfMember`), and no exporter escapes a
+character of a key. -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
@@ -35,16 +37,16 @@ def genLit : List UInt8 → Nat → ProgHOL 64
 def retK (k : ConLeche.Frontend.Key) : ProgHOL 64 := .return (.const (BitVec.ofNat 64 k.ctorIdx))
 
 def genFirst : List (List UInt8 × ConLeche.Frontend.Key) → ProgHOL 64
-  | [] => retK .kUnknown
+  | [] => hang
   | (cs, k) :: r => .seq (.assign .local sOk (.const 1))
       (.seq (genLit cs 0) (.ite (vv sOk) (retK k) (genFirst r)))
 
 def genLens : List (USize × List (List UInt8 × ConLeche.Frontend.Key)) → ProgHOL 64
-  | [] => retK .kUnknown
+  | [] => hang
   | (l, cs) :: r => .ite (.cmp .equal (vv sL) (.const (BitVec.ofNat 64 l.toNat))) (genFirst cs) (genLens r)
 
 def genBytes : KeyTbl → ProgHOL 64
-  | [] => retK .kUnknown
+  | [] => hang
   | (y, lens) :: r => .ite (.cmp .equal (vv sX) (.const (BitVec.ofNat 64 y.toNat))) (genLens lens) (genBytes r)
 
 /-- `keyAt(b, n, i, kl)`. -/
@@ -195,23 +197,34 @@ theorem retSpec_frame {t u : PanSemStateFiniteExact 64 σ} {c : ProgHOL 64} {v :
     (h : RetSpec u c v) (m : u.memory = t.memory) (d : u.memaddrs = t.memaddrs) (g : u.globals = t.globals)
     (cc : u.code = t.code) (b : u.be = t.be) : RetSpec u c v := h
 
+/-- The code answers a table's key `k`: it returns its index, or `k` is `kUnknown` and it stops. -/
+def RetKey (u : PanSemStateFiniteExact 64 σ) (c : ProgHOL 64) (k : ConLeche.Frontend.Key) : Prop :=
+  ∀ v, (k ≠ .kUnknown → v = BitVec.ofNat 64 k.ctorIdx) → RetSpec u c v
+
+theorem retKey_retK (u : PanSemStateFiniteExact 64 σ) {k : ConLeche.Frontend.Key} (hk : k ≠ .kUnknown) :
+    RetKey u (retK k) k := fun v hv => by rw [hv hk]; exact retK_spec u k
+
+theorem retKey_hang (u : PanSemStateFiniteExact 64 σ) (k : ConLeche.Frontend.Key) : RetKey u hang k :=
+  fun _ _ => Or.inl (hang_stop u)
+
 theorem genFirst_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (j kl : Nat)
     (hb : BytesAt t A bs) (hj : j + 16 < 2 ^ 64) :
     ∀ (cands : List (List UInt8 × ConLeche.Frontend.Key)) (u : PanSemStateFiniteExact 64 σ),
-      (∀ c ∈ cands, c.1.length ≤ 16) → KF t A bs j kl u →
-      RetSpec u (genFirst cands) (BitVec.ofNat 64 (firstL bs j cands).ctorIdx) := by
+      (∀ c ∈ cands, c.1.length ≤ 16 ∧ c.2 ≠ .kUnknown) → KF t A bs j kl u →
+      RetKey u (genFirst cands) (firstL bs j cands) := by
   intro cands
   induction cands with
-  | nil => intro u _ _; exact retK_spec u _
+  | nil => intro u _ _; exact retKey_hang u _
   | cons c r ih =>
     intro u hl hu
     obtain ⟨cs, k⟩ := c
     have h1 := hl (cs, k) (List.mem_cons_self ..)
     obtain ⟨_, _, _, _, _, _, _, _, _, _, _, ⟨wo, lo⟩⟩ := id hu
+    intro v hv
     unfold genFirst
     let u1 := setVarHOLFinite sOk (.val (.word 1)) u
     have hu1 : KF t A bs j kl u1 := kf_set t u A bs j kl hu sOk _ (Or.inr (Or.inr rfl))
-    obtain ⟨u2, e2, hu2, lo2, -⟩ := genLit_spec t A bs j kl hb cs 0 true u1 hu1 (by simp at h1; omega)
+    obtain ⟨u2, e2, hu2, lo2, -⟩ := genLit_spec t A bs j kl hb cs 0 true u1 hu1 (by have := h1.1; simp at this; omega)
       (by lk [u1]; rfl)
     obtain ⟨m1, d1, c1, g1, b1, -⟩ := hu1
     obtain ⟨m2, d2, c2, g2, b2, -⟩ := id hu2
@@ -224,24 +237,25 @@ theorem genFirst_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : L
         cases h : litsL bs j cs 0
         · simp [bw, h] at hw
         · rfl
-      simp only [firstL, hlit, ↓reduceIte]; exact retK_spec u2 k
+      simp only [firstL, hlit, ↓reduceIte] at hv; exact retKey_retK u2 h1.2 v hv
     · have hlit : ¬ litsL bs j cs 0 = true := by
         intro h; simp [bw, h] at hw
-      simp only [firstL, hlit, Bool.false_eq_true, ↓reduceIte]
-      exact ih u2 (fun c hc => hl c (List.mem_cons_of_mem _ hc)) hu2
+      simp only [firstL, hlit, Bool.false_eq_true, ↓reduceIte] at hv
+      exact ih u2 (fun c hc => hl c (List.mem_cons_of_mem _ hc)) hu2 v hv
 
 theorem genLens_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (j kl : Nat)
     (hb : BytesAt t A bs) (hj : j + 16 < 2 ^ 64) (hkl : kl < 2 ^ 64) :
     ∀ (lens : List (USize × List (List UInt8 × ConLeche.Frontend.Key))) (u : PanSemStateFiniteExact 64 σ),
-      (∀ l ∈ lens, ∀ c ∈ l.2, c.1.length ≤ 16) → KF t A bs j kl u →
-      RetSpec u (genLens lens) (BitVec.ofNat 64 (lensL bs j kl lens).ctorIdx) := by
+      (∀ l ∈ lens, ∀ c ∈ l.2, c.1.length ≤ 16 ∧ c.2 ≠ .kUnknown) → KF t A bs j kl u →
+      RetKey u (genLens lens) (lensL bs j kl lens) := by
   intro lens
   induction lens with
-  | nil => intro u _ _; exact retK_spec u _
+  | nil => intro u _ _; exact retKey_hang u _
   | cons l r ih =>
     intro u hl hu
     obtain ⟨len, cs⟩ := l
     obtain ⟨_, _, _, _, _, _, _, _, ll, _⟩ := id hu
+    intro v hv
     unfold genLens
     have hc := ConsLoop.eval_cmp_of u .equal (vv sL) (.const (BitVec.ofNat 64 len.toNat)) _
       (BitVec.ofNat 64 len.toNat) (eval_vv u sL _ ll) (by simp [evalHOLExact])
@@ -250,24 +264,25 @@ theorem genLens_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Li
     refine retSpec_ite hc (fun hw => ?_) (fun hw => ?_)
     · have h : kl = len.toNat := by
         cases hh : decide (kl = len.toNat) <;> simp_all [bw]
-      simp only [lensL, h, ↓reduceIte]
-      exact genFirst_spec t A bs j kl hb hj cs u (hl _ (List.mem_cons_self ..)) hu
+      simp only [lensL, h, ↓reduceIte] at hv
+      exact genFirst_spec t A bs j kl hb hj cs u (hl _ (List.mem_cons_self ..)) hu v hv
     · have h : ¬ kl = len.toNat := by intro h; simp [bw, h] at hw
-      simp only [lensL, h, ↓reduceIte]
-      exact ih u (fun l hl' => hl l (List.mem_cons_of_mem _ hl')) hu
+      simp only [lensL, h, ↓reduceIte] at hv
+      exact ih u (fun l hl' => hl l (List.mem_cons_of_mem _ hl')) hu v hv
 
 theorem genBytes_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (j kl : Nat)
     (x : UInt8) (hb : BytesAt t A bs) (hj : j + 16 < 2 ^ 64) (hkl : kl < 2 ^ 64) :
     ∀ (tb : KeyTbl) (u : PanSemStateFiniteExact 64 σ),
-      (∀ e ∈ tb, ∀ l ∈ e.2, ∀ c ∈ l.2, c.1.length ≤ 16) → KF t A bs j kl u →
+      (∀ e ∈ tb, ∀ l ∈ e.2, ∀ c ∈ l.2, c.1.length ≤ 16 ∧ c.2 ≠ .kUnknown) → KF t A bs j kl u →
       u.locals.lookup sX = some (.val (.word (BitVec.ofNat 64 x.toNat))) →
-      RetSpec u (genBytes tb) (BitVec.ofNat 64 (bytesL bs j kl x tb).ctorIdx) := by
+      RetKey u (genBytes tb) (bytesL bs j kl x tb) := by
   intro tb
   induction tb with
-  | nil => intro u _ _ _; exact retK_spec u _
+  | nil => intro u _ _ _; exact retKey_hang u _
   | cons e r ih =>
     intro u hl hu lx
     obtain ⟨y, lens⟩ := e
+    intro v hv
     unfold genBytes
     have hc := ConsLoop.eval_cmp_of u .equal (vv sX) (.const (BitVec.ofNat 64 y.toNat)) _
       (BitVec.ofNat 64 y.toNat) (eval_vv u sX _ lx) (by simp [evalHOLExact])
@@ -276,11 +291,11 @@ theorem genBytes_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : L
     · have h : x = y := by
         apply UInt8.toNat_inj.mp
         cases hh : decide (x.toNat = y.toNat) <;> simp_all [bw]
-      simp only [bytesL, h, ↓reduceIte]
-      exact genLens_spec t A bs j kl hb hj hkl lens u (hl _ (List.mem_cons_self ..)) hu
+      simp only [bytesL, h, ↓reduceIte] at hv
+      exact genLens_spec t A bs j kl hb hj hkl lens u (hl _ (List.mem_cons_self ..)) hu v hv
     · have h : ¬ x = y := by intro h; simp [bw, h] at hw
-      simp only [bytesL, h, ↓reduceIte]
-      exact ih u (fun e he => hl e (List.mem_cons_of_mem _ he)) hu lx
+      simp only [bytesL, h, ↓reduceIte] at hv
+      exact ih u (fun e he => hl e (List.mem_cons_of_mem _ he)) hu lx v hv
 
 theorem retSpec_dec {u : PanSemStateFiniteExact 64 σ} {x : MlS} {e : ExpHOL 64} {body : ProgHOL 64}
     {w v : BitVec 64}
@@ -291,13 +306,16 @@ theorem retSpec_dec {u : PanSemStateFiniteExact 64 σ} {x : MlS} {e : ExpHOL 64}
   rw [dec_word_eq u x e w body he]
   exact h
 
-theorem kaFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i kl : Nat)
+theorem keyTbl_ok : ∀ e ∈ keyTbl, ∀ l ∈ e.2, ∀ c ∈ l.2, c.1.length ≤ 16 ∧ c.2 ≠ .kUnknown := by decide
+
+theorem kaFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i kl : Nat) (v : BitVec 64)
+    (hv : evalKL bs i kl ≠ .kUnknown → v = BitVec.ofNat 64 (evalKL bs i kl).ctorIdx)
     (hb : BytesAt t A bs) (hi : i + 18 < 2 ^ 64) (hkl : kl < 2 ^ 64)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i))))
     (ll : t.locals.lookup sL = some (.val (.word (BitVec.ofNat 64 kl)))) :
-    RetSpec t kaFun (BitVec.ofNat 64 (evalKL bs i kl).ctorIdx) := by
+    RetSpec t kaFun v := by
   unfold kaFun
   refine retSpec_dec (w := 0) (by simp [evalHOLExact]) ?_
   refine retSpec_dec (w := 0) (by simp [evalHOLExact]) ?_
@@ -321,20 +339,21 @@ theorem kaFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List
     ⟨BitVec.ofNat 64 (byteL bs (i + 1)).toNat, by lk [t5]⟩,
     ⟨0, by lk [t5, t4, t3]⟩, ⟨0, by lk [t5, t4, t3]⟩⟩
   refine retSpec_seq e ?_ rfl rfl rfl rfl rfl
-  exact genBytes_spec t A bs (i + 2) kl _ hb (by omega) hkl keyTbl t5 keyTbl_short hkf (by lk [t5])
+  exact genBytes_spec t A bs (i + 2) kl _ hb (by omega) hkl keyTbl t5 keyTbl_ok hkf (by lk [t5]) v hv
 
-/-- **`keyAt` in Pancake is con-leche's `keyAt`**: the key's index (`Key.ctorIdx`). -/
+/-- **`keyAt` in Pancake is con-leche's `keyOfMember`**: the key's index (`Key.ctorIdx`). -/
 theorem keyAt_refines (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
-    (hb : BytesAt t A b.data.toList) (i kl : USize) (hi : i.toNat + 18 < 2 ^ 64)
+    (hb : BytesAt t A b.data.toList) (i ke : USize) (hi : i.toNat + 18 < 2 ^ 64)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))))
-    (ll : t.locals.lookup sL = some (.val (.word (BitVec.ofNat 64 kl.toNat)))) :
-    RetSpec t kaFun (BitVec.ofNat 64 (ConLeche.Frontend.keyAt b i kl).ctorIdx) := by
-  rw [keyAt_L hp i kl hi]
-  have hkl : kl.toNat < 2 ^ 64 := Nat.lt_of_lt_of_le (USize.toNat_lt_two_pow_numBits kl)
+    (ll : t.locals.lookup sL = some (.val (.word (BitVec.ofNat 64 (ke - (i + 1)).toNat)))) :
+    RetSpec t kaFun (BitVec.ofNat 64 (ConLeche.Frontend.keyOfMember b i ke).ctorIdx) := by
+  have hkl : (ke - (i + 1)).toNat < 2 ^ 64 := Nat.lt_of_lt_of_le (USize.toNat_lt_two_pow_numBits _)
     (Nat.pow_le_pow_right (by decide) (by rcases System.Platform.numBits_eq with h | h <;> omega))
-  exact kaFun_spec t A b.data.toList i.toNat kl.toNat hb hi hkl lb (by simpa using ln) li ll
+  refine kaFun_spec t A b.data.toList i.toNat (ke - (i + 1)).toNat _ (fun h => ?_) hb hi hkl lb (by simpa using ln) li ll
+  rw [← keyAt_L hp i _ hi] at h ⊢
+  rw [keyOfMember_eq h]
 
 end
 

@@ -1,6 +1,6 @@
 import ConRon.Bridge.Inductives.BlockInstall
 import ConRon.Bridge.Inductives.Positivity
-import ConLeche.Verify.Denote.IndFrame
+import ConLeche.Verify.IndFrame
 
 /-! # The walk's context at a well-formed store
 
@@ -18,7 +18,7 @@ theorem dShape_at {st : EStore} {p : BlockShape} {pP : ConLeche.BlockShape} (hp 
     (s0 : LIdx) (ip : Bool) (l : ConLeche.Level) (hl : denoteL st.ls s0 = some l) :
     dShape st { p with resSort := s0, isProp := ip } = some { pP with resSort := l, isProp := ip } := by
   obtain ⟨h1, h2, h3, h4, -, h6, -⟩ := dShape_inv hp
-  simp only [dShape, h1, h2, h4, hl, Option.bind_eq_bind, Option.bind_some, Option.pure_def, h3, h6]
+  simp only [dShape, h1, h2, h4, hl, Option.bind_eq_bind, Option.bind_some, Option.pure_def, h3, h6, dShape_flags hp]
 
 theorem denoteEList_len {st : EStore} : ∀ {xs : List EIdx} {ys : List ConLeche.Expr},
     Frontend.denoteEList st xs = some ys → xs.length = ys.length

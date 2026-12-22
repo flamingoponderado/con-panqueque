@@ -151,7 +151,7 @@ theorem pri_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
     (hLE : ∀ (H : List (BitVec 64)) s1 (u v : LIdx), C.H <+: H → (denoteL s1.store.ls u).isSome = true →
       (denoteL s1.store.ls v).isSome = true →
       SpecR (σ := σ) (Pre (ctxH C H) s1 [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s1 (lvlEq? u v)
-        (LLeq.PostOB (ctxH C H))) :
+        (LLeq.PostLB (ctxH C H))) :
     ∀ (H : List (BitVec 64)), C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (priParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b]))
         (priBody C) s (propIrrel (knot mode C n) C.fe d a b) (PostB (ctxH C H)) := by

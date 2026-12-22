@@ -1,6 +1,7 @@
 import ConPanqueque.T.Ind.ReadBlockTwin
 import ConPanqueque.T.Ind.IndParams
 import ConPanqueque.T.Ind.AllLps
+import ConPanqueque.T.Ind.AllocWr
 
 /-!
 # `readBlock`
@@ -105,6 +106,37 @@ theorem img7_get (H2 ws : List (BitVec 64)) (w0 w1 w2 w3 w4 w5 w6 : BitVec 64) (
     rfl
 
 end
+
+def alloc9 (C : Ctx) (x : MlS) (e0 e1 e2 e3 e4 e5 e6 e7 e8 : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
+  allocWr C x [e0, e1, e2, e3, e4, e5, e6, e7, e8] rest
+
+theorem specR_alloc9I {σ α : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
+    {rest : ProgHOL 64} {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (x : MlS)
+    (e0 e1 e2 e3 e4 e5 e6 e7 e8 : ExpHOL 64) (w0 w1 w2 w3 w4 w5 w6 w7 w8 : BitVec 64) (hx : x ∈ D)
+    (h0 : ∀ v, sev ((x, v) :: Γ) e0 = some w0) (h1 : ∀ v, sev ((x, v) :: Γ) e1 = some w1)
+    (h2 : ∀ v, sev ((x, v) :: Γ) e2 = some w2) (h3 : ∀ v, sev ((x, v) :: Γ) e3 = some w3)
+    (h4 : ∀ v, sev ((x, v) :: Γ) e4 = some w4) (h5 : ∀ v, sev ((x, v) :: Γ) e5 = some w5)
+    (h6 : ∀ v, sev ((x, v) :: Γ) e6 = some w6) (h7 : ∀ v, sev ((x, v) :: Γ) e7 = some w7)
+    (h8 : ∀ v, sev ((x, v) :: Γ) e8 = some w8)
+    (hk : ∀ (H' : List (BitVec 64)) (r : Nat), C.H <+: H' →
+      (∀ i (hi : i < 9), H'[r + i]? = some ([w0, w1, w2, w3, w4, w5, w6, w7, w8][i]'(by simp; omega))) →
+      SpecR (Inv (ctxH C H') s ((x, cellA C r) :: Γ) [] D) rest s m R) :
+    SpecR (Inv C s Γ M D) (alloc9 C x e0 e1 e2 e3 e4 e5 e6 e7 e8 rest) s m R := by
+  unfold alloc9
+  refine specR_allocWrI C hok x hx _ [w0, w1, w2, w3, w4, w5, w6, w7, w8] rfl (by simp) (fun v i hi => ?_)
+    (fun H' r hp _ _ hg => hk H' r hp (fun i hi => hg i (by simp; omega)))
+  simp only [List.length_cons, List.length_nil] at hi
+  rcases i with _ | _ | _ | _ | _ | _ | _ | _ | _ | i
+  · exact h0 v
+  · exact h1 v
+  · exact h2 v
+  · exact h3 v
+  · exact h4 v
+  · exact h5 v
+  · exact h6 v
+  · exact h7 v
+  · exact h8 v
+  · omega
 
 def rbP := ofString "rb_p"
 def rbNP := ofString "rb_np"
@@ -223,9 +255,9 @@ theorem rb_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ rbLocals → (ctxEnv C ++ rbParams.zip vals).get x = none :=
   Knot.params_none C rbLocals rbParams vals (by decide) (by decide)
 
-/-- The block's shape, a record in a bigger heap. -/
+/-- The block's shape without its feature flags, a record in a bigger heap. -/
 def PostRB (C : Ctx) (p : BlockShape) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
-  ∃ H', C.H <+: H' ∧ SR (ctxH C H') s' st ∧ ∃ o, w = cellA C o ∧ ShapeRep C H' o p
+  ∃ H', C.H <+: H' ∧ SR (ctxH C H') s' st ∧ ∃ o, w = cellA C o ∧ p.flags = none ∧ ShapeRep0 C H' o p
 
 theorem postRB_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
     PostRB C a w s' st → PostRB C a w s' { st with locals := L } :=
@@ -310,7 +342,7 @@ theorem recT_fst {c : IConstantInfo} (h : kindOf c = 5) : (recT c).1 = c.toConst
   cases c <;> simp [kindOf] at h; rfl
 
 set_option maxHeartbeats 8000000 in
-/-- **`readBlock`**. -/
+/-- **`readBlockShape`**. -/
 theorem rb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : RBCodes C)
     (blk : List IConstantInfo) (ob nPd : Nat) (hlen : blk.length < 2 ^ 59) (hnP : nPd < 2 ^ 59)
     (hlp : ∀ i (hi : i < blk.length), blk[i].toConstantVal.levelParams.length < 2 ^ 59)
@@ -318,12 +350,12 @@ theorem rb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (hLE : ∀ (H : List (BitVec 64)) s1 (u v : LIdx), C.H <+: H → (denoteL s1.store.ls u).isSome = true →
       (denoteL s1.store.ls v).isSome = true →
       SpecR (σ := σ) (Pre (ctxH C H) s1 [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s1 (lvlEq? u v)
-        (LLeq.PostOB (ctxH C H)))
+        (LLeq.PostLB (ctxH C H)))
     (H : List (BitVec 64)) (s : AState) (hp : C.H <+: H) (hblk : IndBlk C H ob blk) :
     SpecR (σ := σ) (Pre (ctxH C H) s (rbParams.zip [cellA C ob, BitVec.ofNat 64 nPd])) (rbBody C) s
-      (unwrapE (readBlock nPd blk)) (PostRB (ctxH C H)) := by
+      (unwrapE (readBlockShape nPd blk)) (PostRB (ctxH C H)) := by
   refine specR_prologue (postRB_locals _) (rb_none _ _) ?_
-  obtain ⟨os, hosl, hblkp, hcie⟩ := id hblk
+  obtain ⟨os, hosl, hblkp, hcie, -⟩ := id hblk
   let Γ0 : Env := ctxEnv (ctxH C H) ++ rbParams.zip [cellA C ob, BitVec.ofNat 64 nPd]
   have vP : Γ0.get rbP = some (cellA C ob) := by simp +decide [Γ0, Env.get, rbParams, ctxEnv]
   have vNP : Γ0.get rbNP = some (BitVec.ofNat 64 nPd) := by simp +decide [Γ0, Env.get, rbParams, ctxEnv]
@@ -348,7 +380,7 @@ theorem rb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   -- the types' run
   let K := runEnd blk 3 (blk.length - 0) 0
   obtain ⟨-, hK, h3, h3n⟩ := runEnd_spec blk 3 (blk.length - 0) 0 (by omega) (by omega)
-  refine specR_congr (m' := (pure K : AM Nat) >>= fun _ => unwrapE (readBlock nPd blk)) (by simp) ?_
+  refine specR_congr (m' := (pure K : AM Nat) >>= fun _ => unwrapE (readBlockShape nPd blk)) (by simp) ?_
   refine rb_tagRun C hc blk ob 3 0 (by decide) hlen (by omega) H s hp hblk rbK _ (by simp +decide [ctxLocals, rbLocals])
     ⟨gP1, rfl, gN1, rfl, trivial⟩ (fun H1 hp1 => ?_)
   let Γ2 : Env := (rbK, BitVec.ofNat 64 K) :: Γ1
@@ -360,7 +392,7 @@ theorem rb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   -- the constructors' run
   let E := runEnd blk 4 (blk.length - K) K
   obtain ⟨hKE, hE, h4, h4n⟩ := runEnd_spec blk 4 (blk.length - K) K (by omega) hK
-  refine specR_congr (m' := (pure E : AM Nat) >>= fun _ => unwrapE (readBlock nPd blk)) (by simp) ?_
+  refine specR_congr (m' := (pure E : AM Nat) >>= fun _ => unwrapE (readBlockShape nPd blk)) (by simp) ?_
   refine rb_tagRun C hc blk ob 4 K (by decide) hlen hK H1 s (hp.trans hp1) hb1 rbE _ (by simp +decide [ctxLocals, rbLocals])
     ⟨pk Γ2 hΓ2 rbP (by decide) _ vP, gK2, gN2, rfl, trivial⟩ (fun H2 hp2 => ?_)
   let Γ3 : Env := (rbE, BitVec.ofNat 64 E) :: Γ2
@@ -373,7 +405,7 @@ theorem rb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   -- the recursors' run
   let F := runEnd blk 5 (blk.length - E) E
   obtain ⟨hEF, hF, h5, -⟩ := runEnd_spec blk 5 (blk.length - E) E (by omega) hE
-  refine specR_congr (m' := (pure F : AM Nat) >>= fun _ => unwrapE (readBlock nPd blk)) (by simp) ?_
+  refine specR_congr (m' := (pure F : AM Nat) >>= fun _ => unwrapE (readBlockShape nPd blk)) (by simp) ?_
   refine rb_tagRun C hc blk ob 5 E (by decide) hlen hE H2 s ((hp.trans hp1).trans hp2) hb2 rbF _
     (by simp +decide [ctxLocals, rbLocals]) ⟨pk Γ3 hΓ3 rbP (by decide) _ vP, gE3, gN3, rfl, trivial⟩ (fun H3 hp3 => ?_)
   let Γ4 : Env := (rbF, BitVec.ofNat 64 F) :: Γ3
@@ -808,7 +840,7 @@ theorem rb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       Γ.get rbMS = some (cellA C om) → Γ.get rbRC = some (cellA C orc) → Γ.get rbEL = some (Enc.idxW el) →
       Γ.get rbS = some (Enc.idxW us) → Γ.get rbIP = some (boolW ipb) →
       SpecR (σ := σ) (Inv (ctxH C H14) s14 Γ [] (ctxLocals ++ rbLocals)) (rbShape C (.const (boolW lb))) s14
-        (pure ⟨ms, recsL, nPd, el, us, lb, ipb⟩) (PostRB (ctxH C H)) := by
+        (pure ⟨ms, recsL, nPd, el, us, lb, ipb, none⟩) (PostRB (ctxH C H)) := by
     intro el lb Γ hΓ gMS gRC gEL gS gIP
     refine specR_alloc7I (C := ctxH C H14) (ctxOK_H hok H14) rbO _ _ _ _ _ _ _ (cellA C om) (cellA C orc)
       (BitVec.ofNat 64 nPd) (Enc.idxW el) (Enc.idxW us) (boolW lb) (boolW ipb) (by simp +decide [ctxLocals, rbLocals])
@@ -828,7 +860,7 @@ theorem rb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
       (boolW ipb) hws15
     have hpI : H14 <+: I7 := hp1415.trans hI7
     exact specR_returnI _ (cellA C H15.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ⟨I7,
-      hHH14.trans hpI, sr_of_eq ht.sr rfl rfl rfl rfl, H15.length, rfl,
+      hHH14.trans hpI, sr_of_eq ht.sr rfl rfl rfl rfl, H15.length, rfl, rfl,
       ⟨om, hg 0 (by decide), ptrsRep_mono hpI (fun _ _ h => memberRep_mono hpI h) hms14⟩,
       ⟨orc, hg 1 (by decide), ptrsRep_mono hpI (fun _ _ h => recRep_mono hpI h) hrc14⟩,
       ⟨hg 2 (by decide), show nPd < 2 ^ 63 by omega⟩, hg 3 (by decide), hg 4 (by decide), hg 5 (by decide), hg 6 (by decide)⟩)

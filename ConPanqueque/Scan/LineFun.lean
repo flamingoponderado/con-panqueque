@@ -4,6 +4,7 @@ import ConPanqueque.Scan.Line
 import ConPanqueque.Scan.Braced
 import ConPanqueque.Scan.LevPair
 import ConPanqueque.Scan.QNat
+import ConPanqueque.Scan.HexFun
 import ConPanqueque.Scan.IndFuns
 
 /-! # The line loop in Pancake
@@ -66,7 +67,8 @@ def lineTblP : List (Key × LActP) :=
    (.kMax, .objP 18 2 fRecMax levMax), (.kImax, .objP 19 2 fRecImax levImax),
    (.kNatVal, .objP 20 3 fRecNatVal natValPl),
    (.kAxiom, .objP 21 0 fRecAxiom declAx), (.kQuot, .objP 22 0 fRecQuot declQuot),
-   (.kInductive, .objP 23 0 fRecInd declInd)]
+   (.kInductive, .objP 23 0 fRecInd declInd),
+   (.kByteArrayVal, .objP 24 3 fRecBytes bytesPl)]
 
 theorem lineTblP_toLAct : lineTblP.map (fun e => (e.1, e.2.toLAct)) = lineTbl := rfl
 
@@ -240,14 +242,14 @@ theorem plOK_tag {b : ByteArray} {wpl ws0 : BitVec 64} {pl : LinePayload} (h : P
   · simp only [lineTblP, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hm
     rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
       ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+      ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
       simp only [PlEntry] at he
     all_goals first
       | exact he.elim
       | (obtain ⟨rfl, n, rfl, -⟩ := he; simp [LinePayload.isAbsent]; done)
       | (obtain ⟨rfl, v, e, hsc, -⟩ := he
          simp only [nameStr, nameNum, exprApp, exprLam, exprForall, exprLet, exprConst, exprProj, declDef,
-           declThm, declOpaque, natValPl, declAx, declQuot, declInd] at hsc
+           declThm, declOpaque, natValPl, bytesPl, declAx, declQuot, declInd] at hsc
          obtain ⟨r, -, rfl⟩ := srMap_ok hsc
          simp [LinePayload.isAbsent]; done)
       | (obtain ⟨rfl, v, e, hsc, -⟩ := he
@@ -322,19 +324,21 @@ theorem lact_idx (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
       ne_eq, not_true_eq_false]
     obtain ⟨e0, le0⟩ := hk.scratch sE2 (by simp)
     have hcall := call3_ret u sE2 fNumEnd sB sN sI neFun (vv sB) (vv sN) (vv sV) A
-      (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) (BitVec.ofNat 64 (ConLeche.Frontend.numEnd b v).toNat) e0
+      (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) (BitVec.ofNat 64 (numEndU b v).toNat) e0
       (by decide) (by decide) (by decide) hcu.2.2.2.2.1 (eval_vv u sB _ hk.lb) (eval_vv u sN _ hk.ln)
       (eval_vv u sV _ hk.lv) le0
-      (fun callee h1 h2 h3 => numEnd_refines (callEntryStateHOLFinite u callee) A b hp
+      (fun callee h1 h2 h3 => numEndU_refines (callEntryStateHOLFinite u callee) A b hp
         (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) v hk.hv
         ((hcu.entry rfl callee).2.1) h1 h2 h3)
     rcases hcall with hs | ⟨u1, hu1, m1, d1, g1, k1, b1, le1, lo1⟩
     · exact Or.inl (seq_stop u _ _ hs)
     rw [seq_normal _ hu1]
-    obtain ⟨E, hE⟩ : ∃ E, E = ConLeche.Frontend.numEnd b v := ⟨_, rfl⟩
+    obtain ⟨E, hE⟩ : ∃ E, E = numEndU b v := ⟨_, rfl⟩
     rw [← hE] at le1
-    have hne := numEnd_eq hp v hk.hv
+    have hne := numEndU_eq hp v hk.hv
     rw [← hE] at hne
+    have hnE : E.toNat ≠ v.toNat → numEnd b v = E := fun h => by
+      rw [hE]; exact numEnd_eqU hp v hk.hv (by rw [← hE]; intro e; exact h (by rw [e]))
     have hEl : E.toNat ≤ b.size := by
       have := numEndL_le b.data.toList v.toNat (by simp; exact hk.hv); rw [hne]; simpa using this
     have lv1 : u1.locals.lookup sV = some (.val (.word (BitVec.ofNat 64 v.toNat))) := by
@@ -387,7 +391,7 @@ theorem lact_idx (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
         rw [lookup_setVar_other _ _ h1, lookup_setVar_other _ _ h2, lookup_setVar_other _ _ h3, lo2 y h4, lo1 y h5]
     have hR' : lineLoopI lineTbl b E false kind (ConLeche.Frontend.readNatAt b v E) pl = R := by
       rw [← hR]; unfold lineCont; simp only [show ik = 0 from rfl] at *
-      simp only [show ((0 : UInt8) != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte, ← hE]
+      simp only [show ((0 : UInt8) != 0) = false from rfl, Bool.false_eq_true, ↓reduceIte, hnE hEv]
       have : (E == v) = false := beq_eq_false_iff_ne.mpr (fun h => hEv (by rw [h]))
       rw [this]; simp only [Bool.false_eq_true, ↓reduceIte]
       rw [dite_eq_left (USize.lt_iff_toNat_lt.mpr hjE)]
@@ -449,19 +453,21 @@ theorem lact_nat (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
       ne_eq, not_true_eq_false]
     obtain ⟨e0, le0⟩ := hk.scratch sE2 (by simp)
     have hcall := call3_ret u sE2 fNumEnd sB sN sI neFun (vv sB) (vv sN) (vv sV) A
-      (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) (BitVec.ofNat 64 (ConLeche.Frontend.numEnd b v).toNat) e0
+      (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) (BitVec.ofNat 64 (numEndU b v).toNat) e0
       (by decide) (by decide) (by decide) hcu.2.2.2.2.1 (eval_vv u sB _ hk.lb) (eval_vv u sN _ hk.ln)
       (eval_vv u sV _ hk.lv) le0
-      (fun callee h1 h2 h3 => numEnd_refines (callEntryStateHOLFinite u callee) A b hp
+      (fun callee h1 h2 h3 => numEndU_refines (callEntryStateHOLFinite u callee) A b hp
         (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) v hk.hv
         ((hcu.entry rfl callee).2.1) h1 h2 h3)
     rcases hcall with hs | ⟨u1, hu1, m1, d1, g1, k1, b1, le1, lo1⟩
     · exact Or.inl (seq_stop u _ _ hs)
     rw [seq_normal _ hu1]
-    obtain ⟨E, hE⟩ : ∃ E, E = ConLeche.Frontend.numEnd b v := ⟨_, rfl⟩
+    obtain ⟨E, hE⟩ : ∃ E, E = numEndU b v := ⟨_, rfl⟩
     rw [← hE] at le1
-    have hne := numEnd_eq hp v hk.hv
+    have hne := numEndU_eq hp v hk.hv
     rw [← hE] at hne
+    have hnE : E.toNat ≠ v.toNat → numEnd b v = E := fun h => by
+      rw [hE]; exact numEnd_eqU hp v hk.hv (by rw [← hE]; intro e; exact h (by rw [e]))
     have hEl : E.toNat ≤ b.size := by
       have := numEndL_le b.data.toList v.toNat (by simp; exact hk.hv); rw [hne]; simpa using this
     have lv1 : u1.locals.lookup sV = some (.val (.word (BitVec.ofNat 64 v.toNat))) := by
@@ -514,7 +520,7 @@ theorem lact_nat (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArr
         rw [lookup_setVar_other _ _ h1, lookup_setVar_other _ _ h2, lookup_setVar_other _ _ h3, lo2 y h4, lo1 y h5]
     have hR' : lineLoopI lineTbl b E false ik idx (f (ConLeche.Frontend.readNatAt b v E)) = R := by
       rw [← hR]; unfold lineCont
-      simp only [hab, Bool.not_true, Bool.false_eq_true, ↓reduceIte, ← hE]
+      simp only [hab, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hnE hEv]
       have : (E == v) = false := beq_eq_false_iff_ne.mpr (fun h => hEv (by rw [h]))
       rw [this]; simp only [Bool.false_eq_true, ↓reduceIte]
       rw [dite_eq_left (USize.lt_iff_toNat_lt.mpr hjE)]
@@ -871,14 +877,14 @@ theorem plOK_end {b : ByteArray} {wpl ws0 : BitVec 64} {pl : LinePayload} (h : P
     apply UInt8.toNat_inj.mp; rw [h, UInt8.toNat_ofNat']; omega
   rcases hm with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
     ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ |
-    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp only [PlEntry] at he
+    ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> simp only [PlEntry] at he
   all_goals first
     | exact he.elim
     | (obtain ⟨rfl, n, rfl, -⟩ := he
        exact ⟨_, _, rfl, by decide, rfl, fun hg => by rw [hik _ (by decide) hg]; simp [lineEnd]⟩)
     | (obtain ⟨rfl, v, e, hsc, -⟩ := he
        simp only [nameStr, nameNum, exprApp, exprLam, exprForall, exprLet, exprConst, exprProj, declDef,
-         declThm, declOpaque, natValPl, declAx, declQuot, declInd] at hsc
+         declThm, declOpaque, natValPl, bytesPl, declAx, declQuot, declInd] at hsc
        obtain ⟨r, -, rfl⟩ := srMap_ok hsc
        exact ⟨_, _, rfl, by decide, rfl, fun hg => by rw [hik _ (by decide) hg]; simp [lineEnd]⟩)
     | (obtain ⟨rfl, v, e, hsc, -⟩ := he
@@ -1148,20 +1154,20 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
   -- keyEnd
   obtain ⟨wk, lk0⟩ := hscr1 sK (by simp)
   have hcall1 := call3_ret v1 sK fKeyEnd sB sN sI keFun (vv sB) (vv sN) (.op .add [vv sI, .const 1]) A
-    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 (j + 1).toNat) (BitVec.ofNat 64 (ConLeche.Frontend.keyEnd b (j + 1)).toNat) wk
+    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 (j + 1).toNat) (BitVec.ofNat 64 (keyEndU b (j + 1)).toNat) wk
     (by decide) (by decide) (by decide) hcu.2.2.2.2.2.2.2.2.2.2.1
     (eval_vv v1 sB _ (by lk [v1, v0]; exact lb)) (eval_vv v1 sN _ (by lk [v1, v0]; exact ln))
     (by rw [eval_add_c v1 sI _ _ li1, hj1]; congr 3; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; try omega)
     lk0
-    (fun callee h1 h2 h3 => keyEnd_refines (callEntryStateHOLFinite v1 callee) A b hp
+    (fun callee h1 h2 h3 => keyEndU_refines (callEntryStateHOLFinite v1 callee) A b hp
       (bytesAt_congr hb (by exact m0) (by exact d0) (by exact b0)) (j + 1) (by omega)
       (hcu.entry rfl callee).2.2.1 h1 h2 h3)
   rcases hcall1 with hs | ⟨u1, hu1, m1, d1, g1, k1, b1, lke, lo1⟩
   · exact Or.inl (seq_stop v1 _ _ hs)
   rw [seq_normal _ hu1]
-  obtain ⟨ke, hke⟩ : ∃ ke, ke = ConLeche.Frontend.keyEnd b (j + 1) := ⟨_, rfl⟩
-  rw [← hke] at lke hstep
-  have hkeL := keyEnd_eq hp _ (j + 1) rfl
+  obtain ⟨ke, hke⟩ : ∃ ke, ke = keyEndU b (j + 1) := ⟨_, rfl⟩
+  rw [← hke] at lke
+  have hkeL := keyEndU_eq hp (j + 1)
   rw [← hke, hj1] at hkeL
   have hz := eval_eq_c u1 sK ke.toNat 0 (usz_lt ke) (by decide) lke
   rw [show BitVec.ofNat 64 0 = (0 : BitVec 64) from rfl] at hz
@@ -1171,7 +1177,7 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
     exact Or.inl (stop_hang u1)
   simp only [bw, hk0, ↓reduceIte, ne_eq, not_true_eq_false]
   have hk0' : (ke == 0) = false := beq_eq_false_iff_ne.mpr (fun h => hk0 (by rw [h]; rfl))
-  rw [hk0'] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
+  rw [keyEnd_eqU hp (j + 1) (by rw [← hke]; intro h; exact hk0 (by rw [h]; rfl)), ← hke, hk0'] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
   obtain ⟨hkel, hjke⟩ := keyEndL_lt b.data.toList (j.toNat + 1) (by rw [← hkeL]; exact hk0)
   rw [← hkeL] at hkel hjke
   replace hkel : ke.toNat < b.size := by simpa using hkel
@@ -1216,7 +1222,7 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
   have hcall3 := call4_ret u2 sKK fKeyAt sB sN sI sL kaFun (vv sB) (vv sN) (vv sI)
     (.op .sub [vv sK, .op .add [vv sI, .const 1]]) A (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 j.toNat)
     (BitVec.ofNat 64 (ke - (j + 1)).toNat)
-    (BitVec.ofNat 64 (ConLeche.Frontend.keyAt b j (ke - (j + 1))).ctorIdx) wq (by decide)
+    (BitVec.ofNat 64 (ConLeche.Frontend.keyOfMember b j ke).ctorIdx) wq (by decide)
     (by rw [k2, k1]; exact hcu.2.2.2.2.2.2.2.2.2.2.2.2.1)
     (eval_vv u2 sB _ (by rw [lo2 sB (by decide), lof sB (by decide)]; lk [v1, v0]; exact lb))
     (eval_vv u2 sN _ (by rw [lo2 sN (by decide), lof sN (by decide)]; lk [v1, v0]; exact ln))
@@ -1229,7 +1235,7 @@ theorem line_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteAr
     (by rw [lo2 sKK (by decide), lof sKK (by decide)]; exact lq0)
     (fun callee h1 h2 h3 h4 => keyAt_refines (callEntryStateHOLFinite u2 callee) A b hp
       (bytesAt_congr hb (by exact m2.trans (m1.trans m0)) (by exact d2.trans (d1.trans d0))
-        (by exact b2.trans (b1.trans b0))) j (ke - (j + 1)) (by omega) h1 h2 h3 h4)
+        (by exact b2.trans (b1.trans b0))) j ke (by omega) h1 h2 h3 h4)
   rcases hcall3 with hs | ⟨u3, hu3, m3, d3, g3, k3, b3, lq3, lo3⟩
   · exact Or.inl (seq_stop u2 _ _ hs)
   rw [seq_normal _ hu3]
@@ -1302,27 +1308,20 @@ open ConLeche.Frontend
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 
-/-- The line's kind word: `0` a blank line or an incomplete tail, `1` a record. -/
-def sLK := ofString "lk"
-
-/-- One line from `i`: whitespace, then a newline (blank), the end of the buffer (incomplete: next
-position `0`), or a record and whitespace to the newline.  The next position is left in `i`. -/
+/-- One line from `i`: whitespace, a record, and whitespace to the newline or to the end of the buffer
+(next position `0`).  The next position is left in `i`. -/
 def lineStmt : ProgHOL 64 :=
   .seq (callTo sE2 fSkipWs [vv sB, vv sN, vv sI])
     (.seq (bAt sC (vv sE2))
-      (.ite (.cmp .equal (vv sC) (.const 10))
-        (.assign .local sI (.op .add [vv sE2, .const 1]))
-        (.ite (.cmp .lower (vv sE2) (vv sN))
-          (.ite (.cmp .equal (vv sC) (.const 123))
-            (.seq (.assign .local sI (.op .add [vv sE2, .const 1]))
-              (.seq lineLoopP
-                (.seq (callTo sE2 fSkipWs [vv sB, vv sN, vv sI])
-                  (.seq (bAt sC (vv sE2))
-                    (.ite (.cmp .equal (vv sC) (.const 10))
-                      (.assign .local sI (.op .add [vv sE2, .const 1]))
-                      (.ite (.cmp .lower (vv sE2) (vv sN)) hang (.assign .local sI (.const 0))))))))
-            hang)
-          (.assign .local sI (.const 0)))))
+      (.ite (.cmp .equal (vv sC) (.const 123))
+        (.seq (.assign .local sI (.op .add [vv sE2, .const 1]))
+          (.seq lineLoopP
+            (.seq (callTo sE2 fSkipWs [vv sB, vv sN, vv sI])
+              (.seq (bAt sC (vv sE2))
+                (.ite (.cmp .equal (vv sC) (.const 10))
+                  (.assign .local sI (.op .add [vv sE2, .const 1]))
+                  (.ite (.cmp .lower (vv sE2) (vv sN)) hang (.assign .local sI (.const 0))))))))
+        hang))
 
 section
 variable {σ : Type}
@@ -1331,14 +1330,12 @@ variable {σ : Type}
 def LineOut (b : ByteArray) (i : USize) (u : PanSemStateFiniteExact 64 σ) : Prop :=
   ∃ (rec : LineRec) (next : USize), scanLineFwd b i = .ok rec next ∧
     u.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 next.toNat))) ∧
-    ((rec = .blank ∧ u.locals.lookup sPl = some (.val (.word 0)) ∧
-      ∀ y ∈ [sIK, sIdx, slotName 0], ∃ w, u.locals.lookup y = some (.val (.word w))) ∨
-     (∃ (ik : UInt8) (idx : Nat) (pl : LinePayload) (wpl ws0 : BitVec 64) (j0 j' : USize),
+    (∃ (ik : UInt8) (idx : Nat) (pl : LinePayload) (wpl ws0 : BitVec 64) (j0 j' : USize),
         u.locals.lookup sIK = some (.val (.word (BitVec.ofNat 64 ik.toNat))) ∧
         u.locals.lookup sIdx = some (.val (.word (BitVec.ofNat 64 (min idx natCap)))) ∧
         u.locals.lookup sPl = some (.val (.word wpl)) ∧
         u.locals.lookup (slotName 0) = some (.val (.word ws0)) ∧ PlOK b wpl ws0 pl ∧
-        lineEnd j0 ik idx pl = .ok rec j'))
+        lineEnd j0 ik idx pl = .ok rec j')
 
 theorem lineStmt_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray)
     (hp : Plat b) (hb : BytesAt t A b.data.toList) (hc : LineCodes t) (i : USize) (hi : i.toNat ≤ b.size)
@@ -1397,74 +1394,22 @@ theorem lineStmt_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
   have hbA := byteAt_eq hp S
   have hfwd := (ConLeche.Frontend.scanLineFwd.eq_1 b i)
   simp only [← hS, hbA] at hfwd
-  change scanLineFwd b i = if (byteL b.data.toList S.toNat == 10) = true then _ else _ at hfwd
   have hframe : ∀ (w : PanSemStateFiniteExact 64 σ), w.memory = u2.memory → w.memaddrs = u2.memaddrs →
       w.globals = u2.globals → w.code = u2.code → w.be = u2.be →
       w.memory = t.memory ∧ w.memaddrs = t.memaddrs ∧ w.globals = t.globals ∧ w.code = t.code ∧ w.be = t.be :=
     fun w a1 a2 a3 a4 a5 => ⟨a1.trans (m1.trans m0), a2.trans (d1.trans d0), a3.trans (g1.trans g0),
       a4.trans (k1.trans c0), a5.trans (b1.trans b0)⟩
-  have hc10 := eval_eq_c u2 sC _ 10 (by omega) (by decide) lc2
-  simp only [show (10 : BitVec 64) = BitVec.ofNat 64 10 from rfl] at *
-  rw [ite_word u2 _ _ _ _ hc10]
   have li2 : ∃ w, u2.locals.lookup sI = some (.val (.word w)) :=
     ⟨_, by lk [u2]; rw [lo1 sI (by decide)]; exact li⟩
   obtain ⟨wi, li2⟩ := li2
-  by_cases h10 : (byteL b.data.toList S.toNat).toNat = 10
-  · simp only [bw, h10, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-    have hSl : S.toNat < b.size := by
-      by_cases h : S.toNat < b.size
-      · exact h
-      · simp [byteL, List.getElem?_eq_none (by simp; omega : b.data.toList.length ≤ S.toNat)] at h10
-    have hS1 : (S + 1).toNat = S.toNat + 1 := ConLeche.Frontend.usizeStep b S ((hp.lt_iff S).mpr hSl)
-    have h10' : (byteL b.data.toList S.toNat == 10) = true := by
-      rw [show (10 : UInt8) = UInt8.ofNat 10 from rfl, beq_ofNat _ 10 (by decide)]; simp [h10]
-    rw [h10'] at hfwd; simp only [↓reduceIte] at hfwd
-    rw [ConsLoop.assign_local u2 sI _ (BitVec.ofNat 64 (S + 1).toNat) wi (by
-      rw [eval_add_c u2 sE2 _ _ (by lk [u2]; exact le1), hS1]; congr 3; apply BitVec.eq_of_toNat_eq
-      simp [BitVec.toNat_add]; try omega) li2]
-    obtain ⟨f1, f2, f3, f4, f5⟩ := hframe (setVarHOLFinite sI _ u2) rfl rfl rfl rfl rfl
-    exact Or.inr ⟨rfl, ⟨.blank, S + 1, hfwd, by lk, Or.inl ⟨rfl, by lk [u2]; rw [lo1 sPl (by decide)]; exact lpl,
-        fun y hy => by
-          simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hy
-          rcases hy with rfl | rfl | rfl
-          · exact ⟨_, by lk [u2]; rw [lo1 sIK (by decide)]; exact lik⟩
-          · exact ⟨_, by lk [u2]; rw [lo1 sIdx (by decide)]; exact lidx⟩
-          · obtain ⟨w0, h0⟩ := ls0; exact ⟨w0, by lk [u2]; rw [lo1 _ (by decide)]; exact h0⟩⟩⟩,
-      f1, f2, f3, f4, f5⟩
-  simp only [bw, h10, ↓reduceIte, ne_eq, not_true_eq_false]
-  have h10' : (byteL b.data.toList S.toNat == 10) = false := by
-    rw [show (10 : UInt8) = UInt8.ofNat 10 from rfl, beq_ofNat _ 10 (by decide)]; simp [h10]
-  rw [h10'] at hfwd; simp only [Bool.false_eq_true, ↓reduceIte] at hfwd
-  have ln2 : u2.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))) := by
-    lk [u2]; rw [lo1 sN (by decide)]; exact ln
-  rw [ite_word u2 _ _ _ _ (eval_lower u2 (vv sE2) (vv sN) S.toNat b.size (by omega) hL
-    (eval_vv u2 sE2 _ (by lk [u2]; exact le1)) (eval_vv u2 sN _ ln2))]
-  by_cases hSl0 : ¬ S.toNat < b.size
-  · simp only [bw, hSl0, ↓reduceIte, ne_eq, not_true_eq_false]
-    have hle : b.usize ≤ S := by
-      rw [USize.le_iff_toNat_le, hp.usize_toNat]; omega
-    rw [ite_eq_left hle] at hfwd
-    rw [ConsLoop.assign_local u2 sI (.const 0) 0 wi (by simp [evalHOLExact]) li2]
-    obtain ⟨f1, f2, f3, f4, f5⟩ := hframe (setVarHOLFinite sI _ u2) rfl rfl rfl rfl rfl
-    exact Or.inr ⟨rfl, ⟨.blank, 0, hfwd, by lk; rfl, Or.inl ⟨rfl, by lk [u2]; rw [lo1 sPl (by decide)]; exact lpl,
-        fun y hy => by
-          simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hy
-          rcases hy with rfl | rfl | rfl
-          · exact ⟨_, by lk [u2]; rw [lo1 sIK (by decide)]; exact lik⟩
-          · exact ⟨_, by lk [u2]; rw [lo1 sIdx (by decide)]; exact lidx⟩
-          · obtain ⟨w0, h0⟩ := ls0; exact ⟨w0, by lk [u2]; rw [lo1 _ (by decide)]; exact h0⟩⟩⟩,
-      f1, f2, f3, f4, f5⟩
-  have hSl : S.toNat < b.size := by omega
-  simp only [bw, hSl, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
-  have hle : ¬ b.usize ≤ S := by rw [USize.le_iff_toNat_le, hp.usize_toNat]; omega
-  rw [ite_eq_right hle] at hfwd
   have hc123 := eval_eq_c u2 sC _ 123 (by omega) (by decide) lc2
-  simp only [show (123 : BitVec 64) = BitVec.ofNat 64 123 from rfl] at *
+  simp only [show (123 : BitVec 64) = BitVec.ofNat 64 123 from rfl, show (10 : BitVec 64) = BitVec.ofNat 64 10 from rfl] at *
   rw [ite_word u2 _ _ _ _ hc123]
   by_cases h123 : ¬ (byteL b.data.toList S.toNat).toNat = 123
   · simp only [bw, h123, ↓reduceIte, ne_eq, not_true_eq_false]; exact Or.inl (stop_hang u2)
   have h123' : (byteL b.data.toList S.toNat).toNat = 123 := by omega
   simp only [bw, h123', ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
+  have hSl : S.toNat < b.size := by have := lt_of_byteL h123' (by decide); simpa using this
   have h123b : (b.data.toList[S.toNat]?.getD 0 != 123) = false := by
     show (byteL b.data.toList S.toNat != 123) = false
     simp only [bne, Bool.not_eq_false']
@@ -1546,7 +1491,7 @@ theorem lineStmt_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
       w.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 nx.toNat))) →
       scanLineFwd b i = .ok rec nx → LineOut b i w := by
     intro w nx hlo hli hsc
-    refine ⟨rec, nx, hsc, hli, Or.inr ⟨ik4, idx4, pl4, wpl4, ws04, j0, J, ?_, ?_, ?_, ?_, hpl4, hend⟩⟩
+    refine ⟨rec, nx, hsc, hli, ⟨ik4, idx4, pl4, wpl4, ws04, j0, J, ?_, ?_, ?_, ?_, hpl4, hend⟩⟩
     · rw [hlo sIK (by decide), lo6 sIK (by decide) (by decide)]; exact lik4
     · rw [hlo sIdx (by decide), lo6 sIdx (by decide) (by decide)]; exact lidx4
     · rw [hlo sPl (by decide), lo6 sPl (by decide) (by decide)]; exact lpl4
@@ -1657,14 +1602,10 @@ theorem lineFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byt
     simp only [List.mem_cons, List.mem_singleton, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl
     · exact ⟨_, hli⟩
-    all_goals rcases hk with ⟨-, hpl, hrest⟩ | ⟨ik, idx, pl, wpl, ws0, j0, j', lik, lidx, lpl, ls0, -⟩
-    · exact ⟨_, hpl⟩
+    all_goals obtain ⟨ik, idx, pl, wpl, ws0, j0, j', lik, lidx, lpl, ls0, -⟩ := hk
     · exact ⟨_, lpl⟩
-    · exact hrest sIK (by simp)
     · exact ⟨_, lik⟩
-    · exact hrest sIdx (by simp)
     · exact ⟨_, lidx⟩
-    · exact hrest _ (by simp)
     · exact ⟨_, ls0⟩
   obtain ⟨w, lw⟩ := hw
   obtain ⟨q1, q2, q3, q4, q5, q6⟩ := return_vv u1 x w lw
@@ -1721,14 +1662,12 @@ theorem lineFunPk_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : B
   refine retP_seq he ?_ f1 f2 f3 f4 f5
   obtain ⟨wpl, lpl⟩ : ∃ w, u1.locals.lookup sPl = some (.val (.word w)) := by
     obtain ⟨rec, next, -, -, hk⟩ := hout
-    rcases hk with ⟨-, hpl, -⟩ | ⟨ik, idx, pl, wpl, ws0, j0, j', -, -, lpl, -, -⟩
-    · exact ⟨_, hpl⟩
-    · exact ⟨_, lpl⟩
+    obtain ⟨ik, idx, pl, wpl, ws0, j0, j', -, -, lpl, -, -⟩ := hk
+    exact ⟨_, lpl⟩
   obtain ⟨ws0, ls0⟩ : ∃ w, u1.locals.lookup (slotName 0) = some (.val (.word w)) := by
     obtain ⟨rec, next, -, -, hk⟩ := hout
-    rcases hk with ⟨-, -, hrest⟩ | ⟨ik, idx, pl, wpl, ws0, j0, j', -, -, -, ls0, -⟩
-    · exact hrest _ (by simp)
-    · exact ⟨_, ls0⟩
+    obtain ⟨ik, idx, pl, wpl, ws0, j0, j', -, -, -, ls0, -⟩ := hk
+    exact ⟨_, ls0⟩
   have hev : @evalHOLExact 64 σ _ u1.toExact (fun a => Classical.propDecidable (u1.memaddrs a))
       (.op .add [vv sPl, .shift .lsl (vv (slotName 0)) (.const (BitVec.ofNat 64 8))]) =
       some (.val (.word (wpl + (ws0 <<< (8 : Nat))))) := by
@@ -1778,7 +1717,9 @@ def RecTable (t : PanSemStateFiniteExact 64 σ) : Prop :=
   t.code.lookup fRecAxiom = some ([(sB, .one), (sN, .one), (sI, .one)], recFun scanAxiomDeclSpec [0, BitVec.ofNat 64 listSentinel, 0, 0] (vv sI), .one) ∧
   t.code.lookup fRecQuot = some ([(sB, .one), (sN, .one), (sI, .one)], recFun scanQuotDeclSpec [BitVec.ofNat 64 listSentinel, BitVec.ofNat 64 listSentinel, 0, 0] (vv sI), .one) ∧
   t.code.lookup fRecInd = some ([(sB, .one), (sN, .one), (sI, .one)], recFun indDeclSpec indDeclInits (vv sI), .one) ∧
-  IndCodes t
+  IndCodes t ∧
+  t.code.lookup fRecBytes = some ([(sB, .one), (sN, .one), (sI, .one)], hxFun, .one) ∧
+  HexCode t ∧ DecCode t
 
 theorem recCode_of {α : Type} (t : PanSemStateFiniteExact 64 σ) (hc : ScanCodes t) (fn : MlS) (body : ProgHOL 64)
     (scanX : ByteArray → USize → ScanRes α) (wrap : α → LinePayload)
@@ -1800,11 +1741,11 @@ theorem recCode_of {α : Type} (t : PanSemStateFiniteExact 64 σ) (hc : ScanCode
 theorem lineCodes_of (t : PanSemStateFiniteExact 64 σ) (hc : ScanCodes t) (hr : RecTable t) : LineCodes t := by
   refine ⟨hc, ?_⟩
   intro k tag g fn scan hm
-  obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18, r19⟩ := hr
+  obtain ⟨r0, r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11, r12, r13, r14, r15, r16, r17, r18, r19, r20, r21, r22⟩ := hr
   simp only [lineTblP, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false, reduceCtorEq, false_and,
     LActP.objP.injEq] at hm
   simp only [and_false, false_or, or_false] at hm
-  rcases hm with ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩
+  rcases hm with ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl, rfl, rfl⟩
   · exact recCode_of t hc _ _ _ .name r0 (fun u A b hp hb hcu v hv lb ln li => strnameEnd_sound u A b hp hb hcu v hv lb ln li)
   · exact recCode_of t hc _ _ _ .name r1 (fun u A b hp hb hcu v hv lb ln li => numnameEnd_sound u A b hp hb hcu v hv lb ln li)
   · exact recCode_of t hc _ _ _ .expr r2 (fun u A b hp hb hcu v hv lb ln li => appEnd_sound u A b hp hb hcu v hv lb ln li)
@@ -1818,7 +1759,8 @@ theorem lineCodes_of (t : PanSemStateFiniteExact 64 σ) (hc : ScanCodes t) (hr :
   · exact recCode_of t hc _ _ _ .decl r10 (fun u A b hp hb hcu v hv lb ln li => opaquedeclEnd_sound u A b hp hb hcu v hv lb ln li)
   · refine ⟨_, r11, fun u A b v hp hb hcu hv lb ln li => ?_⟩
     have hbr : BracedCode u := by unfold BracedCode; rw [hcu]; exact r12
-    exact hdrEnd_sound u A b hp hb (hc.congr hcu).2.2.2.1 hbr v hv lb ln li
+    have hsc := hc.congr hcu
+    exact hdrEnd_sound u A b hp hb ⟨hbr, hsc.1, hsc.2.2.2.1, hsc.2.2.2.2.2.2.2.2.1⟩ v hv lb ln li
   · refine ⟨_, r13, fun u A b v hp hb hcu hv lb ln li => ?_⟩
     have hsc := hc.congr hcu
     refine retP_mono (lpFun_sound u A b hp hb ⟨hsc.1, hsc.2.1, hsc.2.2.2.2.1⟩ v hv lb ln li) ?_
@@ -1830,13 +1772,20 @@ theorem lineCodes_of (t : PanSemStateFiniteExact 64 σ) (hc : ScanCodes t) (hr :
     rintro w ⟨e, hw, he, a, d, hl⟩
     exact ⟨e, hw, by omega, .level (.imax a d), by simp [levImax, hl]⟩
   · exact recCode_of t hc _ _ _ (fun n => .expr (.natVal n)) r15 (fun u A b hp hb hcu v hv lb ln li =>
-      retP_mono (qnFun_sound u A b hp hb hcu.2.1 v hv lb ln li) (fun w ⟨e, hw, he, n, h⟩ => ⟨e, hw, by omega, n, h⟩))
+      retP_mono (qnFun_sound u A b hp hb hcu.2.1 v hv lb ln li) (fun w ⟨e, hw, he, c, h⟩ => ⟨e, hw, by omega, _, quotedNat_scan h⟩))
   · exact recCode_of t hc _ _ _ .decl r16 (fun u A b hp hb hcu v hv lb ln li => axiomdeclEnd_sound u A b hp hb hcu v hv lb ln li)
   · exact recCode_of t hc _ _ _ .decl r17 (fun u A b hp hb hcu v hv lb ln li => quotdeclEnd_sound u A b hp hb hcu v hv lb ln li)
   · refine ⟨_, r18, fun u A b v hp hb hcu hv lb ln li => ?_⟩
     refine retP_mono (recInd_sound u A b hp hb (hc.congr hcu) (r19.congr hcu) v hv lb ln li) ?_
     rintro w ⟨j, hw, hj, r, hr⟩
     exact ⟨j, hw, hj, .decl r, by simp [declInd, hr, srMap]⟩
+  · refine ⟨_, r20, fun u A b v hp hb hcu hv lb ln li => ?_⟩
+    have hsc := hc.congr hcu
+    have h1 : HexCode u := by unfold HexCode; rw [hcu]; exact r21
+    have h2 : DecCode u := by unfold DecCode; rw [hcu]; exact r22
+    refine retP_mono (hxFun_sound u A b hp hb hsc.2.2.2.1 hsc.2.2.2.2.2.2.2.2.1 h2 h1 v hv lb ln li) ?_
+    rintro w ⟨j, hw, hj, r, hr⟩
+    exact ⟨j, hw, by omega, .expr (.byteArrayVal r), by simp [bytesPl, hr, srMap]⟩
 
 end
 

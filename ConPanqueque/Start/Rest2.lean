@@ -46,7 +46,7 @@ theorem rest_verdict2 (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
     (s : AState) (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s)
     (hpp : ConRon.Bridge.PersPins s) (hpins : ConRon.Bridge.PinsDenote s.store pins pinsP)
     (hA : denoteN s.store.ns default = some .anonymous)
-    (hb : PinBlock C.EH s.pins) (bh : NIdx) (hB : C.EH[138]? = some (Enc.idxW bh))
+    (hb : PinBlock C.EH s.pins) (bh : NIdx) (hB : C.EH[165]? = some (Enc.idxW bh))
     (hbd : denoteN s.store.ns bh = some boolRecName) (hbp : ConRon.Bridge.PersN bh)
     (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [kZ, kR0, kN0, kR1, kBN, kBA, fCap, kZn, fTL, fTE], x ∈ D)
     (hDF : ∀ x ∈ forbidVars, x ∈ D)
@@ -68,7 +68,7 @@ theorem rest_verdict2 (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPin
     Stop (evaluateHOLFiniteState t (restP2 capM)).1 ∨
       ((∃ w, (evaluateHOLFiniteState t (restP2 capM)).1 = some (.returned (.val (.word w)))) ∧
         ∃ rc, ConLeche.Frontend.parseBytes (inputOf nb (leNat (nb.take 8))) = .ok rc ∧
-          (∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') pinsP rc.decls.toList
+          (ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP rc.decls.toList
             = .ok (ConLeche.streamEnv rc.decls.toList)) ∧
           ∀ d ∈ rc.decls.toList, ∀ n, ConPanqueque.Pipeline.recName d = some n → n ∉ FN) := by
   let Cp := ctxH C Hb

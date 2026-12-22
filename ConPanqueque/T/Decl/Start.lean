@@ -6,7 +6,7 @@ open ConRon.Arena ConRon.Bridge
 /-! # The driver's start
 
 `checkDeclsPure` opens with `mkIFEnvLits IEnv.empty`: an index with no constants, no
-tables, and the ten pinned literal names.  This file names that index, proves the fold's
+tables, and the fourteen pinned literal names.  This file names that index, proves the fold's
 three environment invariants hold of it, and composes the start with `fold_spec`. -/
 
 namespace ConPanqueque.T.Decl
@@ -20,15 +20,15 @@ def feStart (p : Pins) : IFEnv :=
 
 theorem mkIFEnvLits_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) :
     mkIFEnvLits IEnv.empty s = .ok (feStart C.pins, s) := by
-  simp only [mkIFEnvLits, strLitNames, natLitNames, pinNat, pinNatZero, pinNatSucc, pinString,
-    pinStringOfList, pinList, pinListNil, pinListCons, pinChar, pinCharOfNat, bind, StateT.bind,
-    Except.bind, pinAt_run hok hp PIN_NAT (by decide), pinAt_run hok hp PIN_NAT_ZERO (by decide),
-    pinAt_run hok hp PIN_NAT_SUCC (by decide)]
-  simp [feStart, strPins, pure, StateT.pure, Except.pure, IEnv.empty, mkIFEnvGo, mkIFEnvTblsGo,
-    pinAt_run hok hp PIN_STRING (by decide), pinAt_run hok hp PIN_STRING_OF_LIST (by decide),
-    pinAt_run hok hp PIN_LIST (by decide), pinAt_run hok hp PIN_LIST_NIL (by decide),
-    pinAt_run hok hp PIN_LIST_CONS (by decide), pinAt_run hok hp PIN_CHAR (by decide),
-    pinAt_run hok hp PIN_CHAR_OF_NAT (by decide)]
+  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
+  simp only [mkIFEnvLits, strLitNames, natLitNames, pinNat, pinNatZero, pinNatSucc, pinByteArray, pinByteArrayMk,
+    pinArray, pinArrayMk, pinUInt8, pinUInt8OfNat, pinList, pinListNil, pinListCons, pinString, pinStringOfByteArray,
+    bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure,
+    h PIN_NAT (by decide), h PIN_NAT_ZERO (by decide), h PIN_NAT_SUCC (by decide), h PIN_BYTE_ARRAY (by decide),
+    h PIN_BYTE_ARRAY_MK (by decide), h PIN_ARRAY (by decide), h PIN_ARRAY_MK (by decide), h PIN_UINT8 (by decide),
+    h PIN_UINT8_OF_NAT (by decide), h PIN_LIST (by decide), h PIN_LIST_NIL (by decide), h PIN_LIST_CONS (by decide),
+    h PIN_STRING (by decide), h PIN_STRING_OF_BYTE_ARRAY (by decide)]
+  rfl
 
 theorem tblGate_start (p : Pins) : TblGate (feStart p) := by
   intro n t ht

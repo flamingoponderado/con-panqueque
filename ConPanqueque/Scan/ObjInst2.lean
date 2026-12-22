@@ -56,7 +56,7 @@ theorem scanQuotDeclLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, scanQuotDeclSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kKind =>
           split

@@ -34,6 +34,7 @@ structure LvlCodes (C : Ctx) : Prop where
   sub : C.code.lookup LSub.fSubst = some (LSub.substParams.map (fun p => (p, ShapeHOL.one)), LSub.substBody C, .one)
   neq : C.code.lookup NEq.fNeq = some ([(NEq.pNa, .one), (NEq.pNb, .one)], NEq.neqBody, .one)
   simp : C.code.lookup LSimp.fSimp = some ([(LEq.pLa, .one)], LSimp.simpBody C, .one)
+  nz : C.code.lookup LLeq.fNz = some ([(LEq.pLa, .one)], LLeq.nzBody, .one)
   comb : C.code.lookup LComb.fComb = some ([(LEq.pLa, .one), (LEq.pLb, .one)], LComb.combBody C, .one)
   byc : C.code.lookup LLeq.fByC = some (LLeq.bcParams.map (fun p => (p, ShapeHOL.one)), LLeq.bcBody C, .one)
   itag : C.code.lookup LLeq.fITag = some ([(LEq.pLa, .one)], LLeq.itagBody, .one)
@@ -41,6 +42,7 @@ structure LvlCodes (C : Ctx) : Prop where
   eq : C.code.lookup LEq.fLvlEq = some ([(LEq.pLa, .one), (LEq.pLb, .one)], LEq.lvlEqBody, .one)
   rest : C.code.lookup LLeq.fRest = some (LLeq.leqParams.map (fun p => (p, ShapeHOL.one)), LLeq.restBody, .one)
   leq : C.code.lookup LLeq.fLeq = some (LLeq.leqParams.map (fun p => (p, ShapeHOL.one)), LLeq.leqBody, .one)
+  x : LLeq.LvlXC C
 
 section
 variable {σ : Type}
@@ -50,8 +52,8 @@ theorem eqvS_of {C : Ctx} (hok : CtxOK C) (hl : LvlCodes C) :
     ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st) := fun H u v s lu lv hu hv hco =>
-  specR_mono (LLeq.lvlEqQ_spec C hok hl.sub hl.neq hl.simp hl.comb hl.byc hl.itag hl.imax hl.eq hl.rest hl.leq H u v s
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st) := fun H u v s lu lv hu hv hco =>
+  specR_mono (LLeq.lvlEqQ_spec C hok hl.sub hl.neq hl.simp hl.nz hl.comb hl.byc hl.itag hl.imax hl.eq hl.rest hl.leq hl.x H u v s
     lu lv hu hv hco.rl hco.le) (fun _ h => h) (fun _ _ _ _ h => h.2.2)
 
 /-- The level comparison's spec at every context laid out as `C`, as the inductive step takes it. -/
@@ -59,7 +61,7 @@ theorem eqvA_of {C : Ctx} (hl : LvlCodes C) :
     ∀ (C' : Ctx), SameLay C C' → CtxOK C' → ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState)
       (lu lv : ConLeche.Level), denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C' H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C' H) o w s' st) := by
+        (fun o w s' st => LLeq.PostLB (ctxH C' H) o w s' st) := by
   intro C' hsl hok'
   have hl' : LvlCodes C' := by rw [hsl]; ctx_tr hl
   exact eqvS_of hok' hl'
@@ -69,7 +71,7 @@ theorem hLE_of {C : Ctx} (hok : CtxOK C) (hl : LvlCodes C) :
     ∀ (H : List (BitVec 64)) s1 (u v : LIdx), C.H <+: H → (denoteL s1.store.ls u).isSome = true →
       (denoteL s1.store.ls v).isSome = true →
       SpecR (σ := σ) (Pre (ctxH C H) s1 [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s1 (lvlEq? u v)
-        (LLeq.PostOB (ctxH C H)) := by
+        (LLeq.PostLB (ctxH C H)) := by
   intro H s1 u v _ hu hv
   refine specR_atEntry fun t ht => ?_
   obtain ⟨lu, hlu⟩ := Option.isSome_iff_exists.mp hu
@@ -179,9 +181,45 @@ structure FoldCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   rp : RpCodes mode C
 
 set_option maxRecDepth 8000 in
-theorem foldCodes_new {mode : ConLeche.CheckMode} {C : Ctx} (hc : FoldCodes mode C) (fe : IFEnv)
-    (EH : List (BitVec 64)) (envM tblM : Std.HashMap NIdx (BitVec 64)) (H : List (BitVec 64)) :
-    FoldCodes mode (ctxNewT C fe EH envM tblM H) := by ctx_tr hc
+/-- The inductive record's code at the next record's context, at any store floor. -/
+theorem kiCodes_newS {mode : ConLeche.CheckMode} {C : Ctx} (hc : Ind.KICodes mode C) {fe : IFEnv}
+    (hb : fe.base.lits = C.fe.base.lits) (St : EStore) (EH : List (BitVec 64)) (envM tblM : Std.HashMap NIdx (BitVec 64))
+    (H : List (BitVec 64)) : Ind.KICodes mode (ctxNewS C St fe EH envM tblM H) where
+  bh := by rw [← fe_setLits hb]; ctx_tr hc.bh
+  bp := by rw [← fe_setLits hb]; ctx_tr hc.bp
+  rbf := by rw [← fe_setLits hb]; ctx_tr hc.rbf
+  ipo := by rw [← fe_setLits hb]; ctx_tr hc.ipo
+  pst := by rw [← fe_setLits hb]; ctx_tr hc.pst
+  br := by rw [← fe_setLits hb]; ctx_tr hc.br
+  brS := by rw [← fe_setLits hb]; ctx_tr hc.brS
+  cbk := by rw [← fe_setLits hb]; ctx_tr hc.cbk
+  spk := by rw [← fe_setLits hb]; ctx_tr hc.spk
+  bsq := by rw [← fe_setLits hb]; ctx_tr hc.bsq
+  self := by rw [← fe_setLits hb]; ctx_tr hc.self
+  bg := bgCodes_newS hc.bg hb St EH envM tblM H
+
+set_option maxRecDepth 8000 in
+theorem foldCodes_newS {mode : ConLeche.CheckMode} {C : Ctx} (hc : FoldCodes mode C) {fe : IFEnv}
+    (hb : fe.base.lits = C.fe.base.lits) (St : EStore) (EH : List (BitVec 64)) (envM tblM : Std.HashMap NIdx (BitVec 64))
+    (H : List (BitVec 64)) : FoldCodes mode (ctxNewS C St fe EH envM tblM H) where
+  dc := by rw [← fe_setLits hb]; ctx_tr hc.dc
+  lc := by ctx_tr hc.lc
+  step := by ctx_tr hc.step
+  fold := by ctx_tr hc.fold
+  kd := by ctx_tr hc.kd
+  kt := by ctx_tr hc.kt
+  ko := by ctx_tr hc.ko
+  ka := by ctx_tr hc.ka
+  ic := ⟨by ctx_tr hc.ic.ki, kiCodes_newS hc.ic.kc hb St EH envM tblM H⟩
+  kq := by ctx_tr hc.kq
+  qc := by rw [← fe_setLits hb]; ctx_tr hc.qc
+  dec := by ctx_tr hc.dec
+  dk := ⟨by rw [← fe_setLits hb]; ctx_tr hc.dk.dmm, by ctx_tr hc.dk.fdmm, dgCodes_newS hc.dk.dg hb St EH envM tblM H⟩
+  rp := by rw [← fe_setLits hb]; ctx_tr hc.rp
+
+theorem foldCodes_new {mode : ConLeche.CheckMode} {C : Ctx} (hc : FoldCodes mode C) {fe : IFEnv}
+    (hb : fe.base.lits = C.fe.base.lits) (EH : List (BitVec 64)) (envM tblM : Std.HashMap NIdx (BitVec 64))
+    (H : List (BitVec 64)) : FoldCodes mode (ctxNewT C fe EH envM tblM H) := foldCodes_newS hc hb C.St EH envM tblM H
 
 theorem recCV_new {C : Ctx} {q : Nat} {cv : IConstantVal} (h : RecCV C q cv) {fe : IFEnv} {EH : List (BitVec 64)}
     {envM tblM : Std.HashMap NIdx (BitVec 64)} {H : List (BitVec 64)} (hp : C.H <+: H) :
@@ -308,7 +346,7 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
     refine specR_markI foM (by decide) (fun H0 hp0 => ?_)
     let C0 := ctxNewT C C.fe C.EH C.envM C.tblM H0
     have hok0 : CtxOK C0 := ctxOK_H hok H0
-    have hc0 : FoldCodes mode C0 := foldCodes_new hc C.fe C.EH C.envM C.tblM H0
+    have hc0 : FoldCodes mode C0 := foldCodes_new hc (fe := C.fe) rfl C.EH C.envM C.tblM H0
     have hfr0 : ConPanqueque.Front.FrontOK C0 := by ctx_tr hfr
     have hsl0 : ScrLay C0 := scrLay_new hsl C.fe C.EH C.envM C.tblM H0
     have hS0 : wS = 0 ∨ SetsRep C0.HB C0.H wS pins := hS.imp id (setsRep_mono hp0 pins wS)
@@ -354,10 +392,10 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
       refine specR_callNC (C := ctxNewT C0 a EH envM tblM H0) (D := ctxLocals ++ foLocals) foR fFold foParams
         [vv foP, .op .add [vv foI, .const 1], vv foN, vv foS] (foldBody (ctxNewT C0 a EH envM tblM H0))
         [cellA C ob, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rs.length, wS] (by decide) rfl (by decide)
-        (foldCodes_new hc0 a EH envM tblM H0).fold hev PostFold
+        (foldCodes_new hc0 (fe := a) (hlp.trans hL.symm) EH envM tblM H0).fold hev PostFold
         (fun _ _ _ _ => True) (fun a w s' st ⟨C', h⟩ => ⟨C', trivial, h⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu foParams _ rfl hlk)
-          (ih (i + 1) (ctxNewT C0 a EH envM tblM H0) s2 hokN0 (foldCodes_new hc0 a EH envM tblM H0) (by ctx_tr hfr)
+          (ih (i + 1) (ctxNewT C0 a EH envM tblM H0) s2 hokN0 (foldCodes_new hc0 (fe := a) (hlp.trans hL.symm) EH envM tblM H0) (by ctx_tr hfr)
             (scrLay_new hsl0 a EH envM tblM H0) (Or.inl hSt1) hS0 hA hs hpl
             hgt hfl hlp
             (blkAt_mono hb hp0) (fun j hj hij => recOK_new (hrec0 j hj (by omega)) (List.prefix_refl _)) (by omega)
@@ -368,13 +406,13 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
     have stepAt : ∀ (s' : AState) (Γ : Env) (rest : ProgHOL 64) {β : Type} (kk : IFEnv → AM β)
         (R : β → BitVec 64 → AState → PState σ → Prop),
         sev Γ (vv foQ) = some (cellA C rs[i].1) → sev Γ (vv foS) = some wS → foR ∈ ctxLocals ++ foLocals →
-        ConPanqueque.Bridge.SeqOK env C.fe s' → (∃ d, Frontend.denoteDecl s'.store rs[i].2 = some d) →
+        ConPanqueque.Bridge.SeqOK env C.fe s' → (∃ d, Frontend.denoteDecl s'.store rs[i].2 = some d) → PinsDenote s'.store pins pinsP →
         (∀ a w s1 EH envM tblM H1, checkDeclStep mode pins C.fe rs[i].2 s' = .ok (a, s1) → H0 <+: H1 →
           CtxOK (ctxNewT C0 a EH envM tblM H1) → TblGate a → FlagsOK a → LitsPinned a C.pins →
           SpecR (σ := σ) (Inv (ctxNewT C0 a EH envM tblM H1) s1 ((foR, w) :: Γ) [] (ctxLocals ++ foLocals)) rest s1
             (kk a) R) →
         SpecR (σ := σ) (Inv C0 s' Γ [] (ctxLocals ++ foLocals)) (stepCallP rest) s' (checkDeclStep mode pins C.fe rs[i].2 >>= kk) R := by
-      intro s' Γ rest β kk R hq hs' hR hseq' hden' hk'
+      intro s' Γ rest β kk R hq hs' hR hseq' hden' hpins' hk'
       refine specR_callNC (C := C0) (D := ctxLocals ++ foLocals) foR fStep [stQ, stS] [vv foQ, vv foS] (stepBody C0)
         [cellA C rs[i].1, wS]
         (by decide) rfl hR hc0.step ⟨hq, hs', trivial⟩
@@ -388,7 +426,7 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
           (step_spec mode pins C0 hok0 hc0.dc hc0.dk ra hs hpl hg hF hL hc0.kd hc0.kt hc0.ko hc0.ka (eqvS_of hok0 hc0.lc)
             hc0.ic hc0.kq hc0.qc hfr0 hc0.rp hA (eqvA_of hc0.lc)
             (hLE_of hok0 hc0.lc) rs[i].1 rs[i].2
-            (hrec0 i hil (le_refl _)) s' hmode env hseq' hden' wS hS0)))
+            (hrec0 i hil (le_refl _)) s' hmode env hseq' hden' wS hS0 pinsP hpins')))
         (fun a w s1 C1 ⟨hstr, EH, envM, tblM, H1, eC, hpH, hokN, hgt, hfl, hlp⟩ => ?_)
       subst eC
       exact hk' a w s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
@@ -405,7 +443,8 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
       have hxo := ConPanqueque.Bridge.ext_open hseq.state hoff
       refine stepAt _ _ _ _ _ (by rw [sev_vv, get_kill1 _ foQ (by decide)]; simp +decide [Env.get])
         (by rw [sev_vv, get_kill1 _ foS (by decide)]; simp +decide [Env.get, foParams, ctxEnv])
-        (by decide) (ConPanqueque.Bridge.seqOK_open hseq hoff) ⟨di, Frontend.denoteDecl_ext hxo hdi⟩ ?_
+        (by decide) (ConPanqueque.Bridge.seqOK_open hseq hoff) ⟨di, Frontend.denoteDecl_ext hxo hdi⟩
+        (PinsDenote.mono hxo _ _ hpins) ?_
       intro a w1 s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
       have hout1 := (ConPanqueque.Bridge.step_value (pinsP := pinsP) (by subst hmode; exact ConRon.Bridge.CoreSpec.of_core)
         ConRon.Bridge.Inductives.indSpec_of_bridge (ConPanqueque.Bridge.seqOK_open hseq hoff)
@@ -428,7 +467,7 @@ theorem fold_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (ra : C
       refine specR_requireOffI (fun hoff => ?_)
       refine specR_valE rs[i].2 (by simp [Env.get]) (fun h0 => absurd hv (by simp [h0])) (fun _ => ?_)
       refine stepAt _ _ _ _ _ (by simp +decide [sev, Env.get]) (by simp +decide [sev, Env.get, foParams, ctxEnv])
-        (by decide) hseq ⟨di, hdi⟩ ?_
+        (by decide) hseq ⟨di, hdi⟩ hpins ?_
       intro a w1 s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
       refine common _ a _ EH envM tblM H1 (by simp +decide [Env.get]) ?_ hpH hokN hgt hfl hlp
         (ConPanqueque.Bridge.stepB_other hv hoff hstr)

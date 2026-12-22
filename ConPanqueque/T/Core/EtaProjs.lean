@@ -173,4 +173,15 @@ theorem ef_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C0 : Ctx) (hok0 : C
 
 end
 
+/-- Equality of two numbers as a word test. -/
+theorem sev_eqNatB {Γ : Env} {a b : ExpHOL 64} {x y : Nat} (hx : x < 2 ^ 64) (hy : y < 2 ^ 64)
+    (ha : sev Γ a = some (BitVec.ofNat 64 x)) (hb : sev Γ b = some (BitVec.ofNat 64 y)) :
+    sev Γ (.cmp .equal a b) = some (boolW (x == y)) := by
+  simp only [sev, ha, hb]
+  by_cases he : x = y
+  · subst he; simp [boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
+  · have : BitVec.ofNat 64 x ≠ BitVec.ofNat 64 y := by
+      intro e; have := congrArg BitVec.toNat e; simp at this; omega
+    simp [boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, this, he]
+
 end ConPanqueque.T.WC

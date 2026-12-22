@@ -93,11 +93,8 @@ theorem lineFunKB_spec (t : PanSemStateFiniteExact 64 σ) (A KB : BitVec 64) (b 
   obtain ⟨rec, next, hsc, hli, hk⟩ := id hout
   have hw : ∃ wt ws wi, u1.locals.lookup sPl = some (.val (.word wt)) ∧
       u1.locals.lookup (slotName 0) = some (.val (.word ws)) ∧ u1.locals.lookup sIdx = some (.val (.word wi)) := by
-    rcases hk with ⟨-, hpl, hrest⟩ | ⟨ik, idx, pl, wpl, ws0, j0, j', lik, lidx, lpl, ls0, -⟩
-    · obtain ⟨ws, hws⟩ := hrest (slotName 0) (by simp)
-      obtain ⟨wi, hwi⟩ := hrest sIdx (by simp)
-      exact ⟨0, ws, wi, hpl, hws, hwi⟩
-    · exact ⟨wpl, ws0, _, lpl, ls0, lidx⟩
+    obtain ⟨ik, idx, pl, wpl, ws0, j0, j', lik, lidx, lpl, ls0, -⟩ := hk
+    exact ⟨wpl, ws0, _, lpl, ls0, lidx⟩
   obtain ⟨wt, ws, wi, lt, ls, lix⟩ := hw
   unfold RetK
   rw [seq_normal _ he]
@@ -147,13 +144,11 @@ theorem specR_scanPhaseK {α : Type} {m : AM α} {R : α → BitVec 64 → AStat
         (Nat.le_refl _)) rfl rfl rfl)
       (hlc _ (by show t.code = C.code; exact ht.sr.code)) i hi
       (by show t.globals.lookup gKb = _; exact ht.sr.gkb) (fun j hj => ht.sr.kbuf j hj) c1 c2 c3)
-    (fun wn wt ws wi ⟨u', ho, hn', hpl', hs0', hix'⟩ => hk wt ws wi wn ⟨?_, ?_, fun hnb => ?_⟩)
-  · rcases (lineOut_rec hs ho).2 with ⟨hb, hp⟩ | ⟨hnb, ik, idx, wpl, ws0, j0, j', -, hp, -, hpl, -⟩
-    · subst hb; exact (lk_word hpl' hp)
-    · rw [lk_word hpl' hp]; exact plOK_tag_eq hpl
+    (fun wn wt ws wi ⟨u', ho, hn', hpl', hs0', hix'⟩ => hk wt ws wi wn ⟨?_, ?_, ?_⟩)
+  · obtain ⟨ik, idx, wpl, ws0, j0, j', -, hp, -, hpl, -⟩ := (lineOut_rec hs ho).2
+    rw [lk_word hpl' hp]; exact plOK_tag_eq hpl
   · exact (lk_word hn' (lineOut_rec hs ho).1)
-  · rcases (lineOut_rec hs ho).2 with ⟨hb, -⟩ | ⟨-, ik, idx, wpl, ws0, j0, j', hi3, hp, hs2, hpl, hle⟩
-    · exact absurd hb hnb
+  · obtain ⟨ik, idx, wpl, ws0, j0, j', hi3, hp, hs2, hpl, hle⟩ := (lineOut_rec hs ho).2
     refine ⟨?_, j0, ik, idx, j', hle, lk_word hix' hi3⟩
     rw [lk_word hs0' hs2, lk_word hpl' hp]; exact hpl
 

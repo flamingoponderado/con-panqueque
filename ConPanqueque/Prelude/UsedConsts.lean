@@ -95,7 +95,7 @@ theorem node_done {e : Expr} {seen S : Std.HashSet Expr} {A acc : Array Name} (h
 theorem go_seen {e : Expr} {seen : Std.HashSet Expr} {acc : Array Name} (h : SeenOK seen acc (sizeOf e))
     (hc : seen.contains e = true) : GoPost e seen acc := by
   have he : usedConstsGo seen acc e = (seen, acc) := by
-    rw [usedConstsGo, ite_cond_eq_true _ _ (by simpa using hc)]
+    rw [usedConstsGo.eq_def, ite_eq_left_of_eq_true _ _ (by simpa using hc)]
   have hcomp : ∀ n, Occ n e → n ∈ acc := by
     rcases h e (Std.HashSet.contains_iff_mem.mp hc) with h1 | h1
     · exact h1
@@ -118,6 +118,25 @@ theorem go_leaf {e : Expr} {seen : Std.HashSet Expr} {acc A : Array Name} (h : S
   · exact Or.inr (fun n hn => (hA n).mpr (Or.inr hn))
   · exact Or.inl he'
 
+/-- The walk of a node not seen yet. -/
+theorem go_step {e : Expr} {seen : Std.HashSet Expr} {acc : Array Name} (hc : ¬ seen.contains e = true) :
+    usedConstsGo seen acc e =
+      match e with
+      | .const n _ => (seen.insert e, acc.push n)
+      | .app f a =>
+        usedConstsGo (usedConstsGo (seen.insert e) acc f).1 (usedConstsGo (seen.insert e) acc f).2 a
+      | .lam ty b | .forallE ty b =>
+        usedConstsGo (usedConstsGo (seen.insert e) acc ty).1 (usedConstsGo (seen.insert e) acc ty).2 b
+      | .letE ty v b =>
+        usedConstsGo
+          (usedConstsGo (usedConstsGo (seen.insert e) acc ty).1 (usedConstsGo (seen.insert e) acc ty).2 v).1
+          (usedConstsGo (usedConstsGo (seen.insert e) acc ty).1 (usedConstsGo (seen.insert e) acc ty).2 v).2 b
+      | .proj sn _ x => usedConstsGo (seen.insert e) (acc.push sn) x
+      | .fvar _ ty => usedConstsGo (seen.insert e) acc ty
+      | _ => (seen.insert e, acc) := by
+  rw [usedConstsGo.eq_def, ite_eq_right hc]
+  cases e <;> rfl
+
 theorem usedConstsGo_spec : ∀ (e : Expr) (seen : Std.HashSet Expr) (acc : Array Name),
     SeenOK seen acc (sizeOf e) → GoPost e seen acc := by
   intro e
@@ -126,32 +145,32 @@ theorem usedConstsGo_spec : ∀ (e : Expr) (seen : Std.HashSet Expr) (acc : Arra
     intro seen acc h
     by_cases hc : seen.contains (.bvar i) = true
     · exact go_seen h hc
-    · exact go_leaf h (by rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl) (fun n => ⟨Or.inl, fun h' => h'.elim id
+    · exact go_leaf h (by rw [go_step hc]) (fun n => ⟨Or.inl, fun h' => h'.elim id
         (fun ho => absurd ho (occ_leaf rfl))⟩)
   | sort u =>
     intro seen acc h
     by_cases hc : seen.contains (.sort u) = true
     · exact go_seen h hc
-    · exact go_leaf h (by rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl) (fun n => ⟨Or.inl, fun h' => h'.elim id
+    · exact go_leaf h (by rw [go_step hc]) (fun n => ⟨Or.inl, fun h' => h'.elim id
         (fun ho => absurd ho (occ_leaf rfl))⟩)
   | lit l =>
     intro seen acc h
     by_cases hc : seen.contains (.lit l) = true
     · exact go_seen h hc
-    · exact go_leaf h (by rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl) (fun n => ⟨Or.inl, fun h' => h'.elim id
+    · exact go_leaf h (by rw [go_step hc]) (fun n => ⟨Or.inl, fun h' => h'.elim id
         (fun ho => absurd ho (occ_leaf rfl))⟩)
   | const n' us =>
     intro seen acc h
     by_cases hc : seen.contains (.const n' us) = true
     · exact go_seen h hc
-    · refine go_leaf h (A := acc.push n') (by rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl) (fun n => ?_)
+    · refine go_leaf h (A := acc.push n') (by rw [go_step hc]) (fun n => ?_)
       rw [Array.mem_push, occ_const]; constructor <;> rintro (h | h) <;> first | exact Or.inl h | exact Or.inr h.symm
   | fvar i ty ih =>
     intro seen acc h
     by_cases hc : seen.contains (.fvar i ty) = true
     · exact go_seen h hc
     · have heq : usedConstsGo seen acc (.fvar i ty) = usedConstsGo (seen.insert (.fvar i ty)) acc ty := by
-        rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl
+        rw [go_step hc]
       have hQ := belowOK_start h
       obtain ⟨q1, q2, q3⟩ := child_step (by simp; omega) ih hQ
       have hocc : ∀ n, Occ n (.fvar i ty) ↔ Occ n ty := fun n => by simp [Occ, Expr.mentionsAnyConst]
@@ -165,7 +184,7 @@ theorem usedConstsGo_spec : ∀ (e : Expr) (seen : Std.HashSet Expr) (acc : Arra
     · exact go_seen h hc
     · have heq : usedConstsGo seen acc (.app f a) =
           usedConstsGo (usedConstsGo (seen.insert (.app f a)) acc f).1 (usedConstsGo (seen.insert (.app f a)) acc f).2 a := by
-        rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl
+        rw [go_step hc]
       have hQ := belowOK_start h
       obtain ⟨q1, q2, q3⟩ := child_step (by simp; omega) ihf hQ
       obtain ⟨r1, r2, r3⟩ := child_step (by simp; omega) iha q1
@@ -182,7 +201,7 @@ theorem usedConstsGo_spec : ∀ (e : Expr) (seen : Std.HashSet Expr) (acc : Arra
     · exact go_seen h hc
     · have heq : usedConstsGo seen acc (.lam ty b) =
           usedConstsGo (usedConstsGo (seen.insert (.lam ty b)) acc ty).1 (usedConstsGo (seen.insert (.lam ty b)) acc ty).2 b := by
-        rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl
+        rw [go_step hc]
       have hQ := belowOK_start h
       obtain ⟨q1, q2, q3⟩ := child_step (by simp; omega) ihf hQ
       obtain ⟨r1, r2, r3⟩ := child_step (by simp; omega) iha q1
@@ -199,7 +218,7 @@ theorem usedConstsGo_spec : ∀ (e : Expr) (seen : Std.HashSet Expr) (acc : Arra
     · exact go_seen h hc
     · have heq : usedConstsGo seen acc (.forallE ty b) =
           usedConstsGo (usedConstsGo (seen.insert (.forallE ty b)) acc ty).1 (usedConstsGo (seen.insert (.forallE ty b)) acc ty).2 b := by
-        rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl
+        rw [go_step hc]
       have hQ := belowOK_start h
       obtain ⟨q1, q2, q3⟩ := child_step (by simp; omega) ihf hQ
       obtain ⟨r1, r2, r3⟩ := child_step (by simp; omega) iha q1
@@ -214,11 +233,10 @@ theorem usedConstsGo_spec : ∀ (e : Expr) (seen : Std.HashSet Expr) (acc : Arra
     intro seen acc h
     by_cases hc : seen.contains (.letE ty v b) = true
     · exact go_seen h hc
-    · let S0 := seen.insert (.letE ty v b)
-      have heq : usedConstsGo seen acc (.letE ty v b) =
-          usedConstsGo (usedConstsGo (usedConstsGo S0 acc ty).1 (usedConstsGo S0 acc ty).2 v).1
-            (usedConstsGo (usedConstsGo S0 acc ty).1 (usedConstsGo S0 acc ty).2 v).2 b := by
-        rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl
+    · have heq : usedConstsGo seen acc (.letE ty v b) =
+          usedConstsGo (usedConstsGo (usedConstsGo (seen.insert (.letE ty v b)) acc ty).1 (usedConstsGo (seen.insert (.letE ty v b)) acc ty).2 v).1
+            (usedConstsGo (usedConstsGo (seen.insert (.letE ty v b)) acc ty).1 (usedConstsGo (seen.insert (.letE ty v b)) acc ty).2 v).2 b := by
+        rw [go_step hc]
       have hQ := belowOK_start h
       obtain ⟨q1, q2, q3⟩ := child_step (by simp; omega) iht hQ
       obtain ⟨r1, r2, r3⟩ := child_step (by simp; omega) ihv q1
@@ -226,8 +244,8 @@ theorem usedConstsGo_spec : ∀ (e : Expr) (seen : Std.HashSet Expr) (acc : Arra
       have hocc : ∀ n, Occ n (.letE ty v b) ↔ Occ n ty ∨ Occ n v ∨ Occ n b := fun n => by
         simp only [Occ, Expr.mentionsAnyConst, Bool.or_eq_true, or_assoc]
       rw [GoPost, heq]
-      have hn : ∀ n, n ∈ (usedConstsGo (usedConstsGo (usedConstsGo S0 acc ty).1 (usedConstsGo S0 acc ty).2 v).1
-            (usedConstsGo (usedConstsGo S0 acc ty).1 (usedConstsGo S0 acc ty).2 v).2 b).2 ↔
+      have hn : ∀ n, n ∈ (usedConstsGo (usedConstsGo (usedConstsGo (seen.insert (.letE ty v b)) acc ty).1 (usedConstsGo (seen.insert (.letE ty v b)) acc ty).2 v).1
+            (usedConstsGo (usedConstsGo (seen.insert (.letE ty v b)) acc ty).1 (usedConstsGo (seen.insert (.letE ty v b)) acc ty).2 v).2 b).2 ↔
           n ∈ acc ∨ Occ n (.letE ty v b) := fun n => by
         rw [u2, r2, q2, hocc]; simp only [or_assoc]
       obtain ⟨d1, d2⟩ := node_done (acc := acc) u1 (fun n hn' => (hn n).mpr (Or.inr hn')) hn
@@ -237,7 +255,7 @@ theorem usedConstsGo_spec : ∀ (e : Expr) (seen : Std.HashSet Expr) (acc : Arra
     by_cases hc : seen.contains (.proj sn i x) = true
     · exact go_seen h hc
     · have heq : usedConstsGo seen acc (.proj sn i x) = usedConstsGo (seen.insert (.proj sn i x)) (acc.push sn) x := by
-        rw [usedConstsGo, ite_cond_eq_false _ _ (by simpa using hc)] <;> rfl
+        rw [go_step hc]
       have hQ := belowOK_push (belowOK_start h) sn
       obtain ⟨q1, q2, q3⟩ := child_step (by simp; omega) ih hQ
       have hocc : ∀ n, Occ n (.proj sn i x) ↔ sn = n ∨ Occ n x := fun n => by

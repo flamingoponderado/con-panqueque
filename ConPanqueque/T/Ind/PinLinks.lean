@@ -118,7 +118,7 @@ theorem namesAt_mono {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H') {ob : N
 
 theorem namesAt_ind {C : Ctx} {H : List (BitVec 64)} {ob : Nat} {blk : List IConstantInfo}
     (h : IndBlk C H ob blk) : NamesAt C H ob (blk.map (·.name)) := by
-  obtain ⟨os, hl, hb, hc⟩ := h
+  obtain ⟨os, hl, hb, hc, -⟩ := h
   refine ⟨by rw [List.length_map, ← hl]; simpa using hb.1, fun i hi => ?_⟩
   simp only [List.length_map] at hi
   refine ⟨os[i]'(by omega), by have := hb.2 i (by simp; omega); rw [List.getElem_map] at this; exact this, ?_⟩
@@ -758,7 +758,7 @@ theorem rll_spec (C : Ctx) (hok : CtxOK C) (hc : PLCodes C) (blk pins : List ICo
     obtain ⟨hjpl, hcn2⟩ := constNamed_some hjp
     have hp02 : H <+: H2 := hp1.trans hp2
     -- the two constructors' level-parameter blocks
-    obtain ⟨os, hosl, hosb, hosr⟩ := hblk
+    obtain ⟨os, hosl, hosb, hosr, hosf⟩ := hblk
     obtain ⟨ps, hpsl, hpsb, hpsr⟩ := hpb
     have hb1 := hosb.2 jc (by simp; omega)
     simp only [List.getElem_map] at hb1
@@ -843,7 +843,7 @@ theorem rll_spec (C : Ctx) (hok : CtxOK C) (hc : PLCodes C) (blk pins : List ICo
       (fun b _ s' _ => b = true ∧ s'.store = s.store)
       (fun a w s' st ⟨h0, h1, H', hp', hsr⟩ => ⟨H', hp', ⟨h0, h1⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rllParams _ rfl hlk)
-        (ih (j + 1) H3 _ (hpH.trans hp03) ⟨os, hosl, blkAt_mono hosb hp03, fun i hi ho => cie_mono hp03 (hosr i hi ho)⟩
+        (ih (j + 1) H3 _ (hpH.trans hp03) (indBlk_mono ⟨os, hosl, hosb, hosr, hosf⟩ hp03)
           (pinBlk_mono ⟨ps, hpsl, hpsb, hpsr⟩ hp03) (pinRulesAt_mono hp03 hpr) (eblk_mono hR hp03)
           (eblk_mono hRp hp03) hB hP hrT hrpT (by omega) (by omega)))
       (fun b w s5 H5 hp5 ⟨hb5, hs5⟩ => ?_)
@@ -913,7 +913,7 @@ theorem bll_spec (C : Ctx) (hok : CtxOK C) (hc : PLCodes C) (blk pins : List ICo
         (fun b w s2 H2 hp2 ⟨hb2, hs2⟩ => ?_)
       subst hb2
       exact specR_returnI _ 1 rfl (fun t ht => ⟨rfl, hs2.trans hs', H2, hp'.trans hp2, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    obtain ⟨os, hosl, hosb, hosr⟩ := hblk
+    obtain ⟨os, hosl, hosb, hosr, hosf⟩ := hblk
     obtain ⟨ps, hpsl, hpsb, hpsr⟩ := hpb
     have hb1 := hosb.2 i (by simp; omega)
     simp only [List.getElem_map] at hb1
@@ -929,7 +929,7 @@ theorem bll_spec (C : Ctx) (hok : CtxOK C) (hc : PLCodes C) (blk pins : List ICo
       (by simp +decide [sev, Env.get_cons] <;> rfl) ?_
     rw [List.drop_eq_getElem_cons hil, List.drop_eq_getElem_cons hilp]
     simp only [blockLinksOkGo]
-    have hblkH : IndBlk C H ob blk := ⟨os, hosl, hosb, hosr⟩
+    have hblkH : IndBlk C H ob blk := ⟨os, hosl, hosb, hosr, hosf⟩
     have hpbH : PinBlk C H opb pins := ⟨ps, hpsl, hpsb, hpsr⟩
     obtain ⟨ocl, hocl, hecl⟩ := cie_lps hci
     have hcl59 : blk[i].toConstantVal.levelParams.length < 2 ^ 59 := hlb _ (List.getElem_mem hil)

@@ -1,4 +1,6 @@
-import ConPanqueque.T.Decl.DmTop
+import ConPanqueque.T.Decl.NatPin
+import ConPanqueque.T.Decl.OpAt
+import ConPanqueque.T.Decl.DmSel
 import ConPanqueque.Prelude.PinsDec
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V

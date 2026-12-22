@@ -8,8 +8,7 @@ import ConPanqueque.T.Ind.IndArm
 (`Eq`, `Nat`, `Empty`, `False`): the kind word of the first match (`basisWord`), `0` for none (`hitW`).
 `ibkBody`: the block's names free (`ibnBody`) only when no pinned block matched.
 
-Twin facts: at a block under pinned block `k`'s names the `And` pin's test passes (the reserved names are none of
-the pinned `And` names) and `basisNamesOk` is `pinListOk` against the pin's interning (a no-op).
+Twin fact: at a block under pinned block `k`'s names `basisNamesOk` is `pinListOk` against the pin's interning (a no-op).
 -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
@@ -201,70 +200,6 @@ theorem hitAt_of_hitW {blk : List IConstantInfo} {rs : List NIdx} (hrs : rs.leng
   · simp [h3, h4, h2] at h
 
 /-! ## The twin at a hit -/
-
-theorem denoteNL_get {st : EStore} : ∀ (xs : List NIdx) (ns : List ConLeche.Name), denoteNL st xs ns →
-    ∀ i (hi : i < xs.length), ∃ h2 : i < ns.length, denoteN st.ns xs[i] = some ns[i]
-  | [], _, _, i, hi => by simp at hi
-  | x :: xs, n :: ns, h, 0, _ => ⟨by simp, h.1⟩
-  | x :: xs, n :: ns, h, i + 1, hi => by
-    obtain ⟨h2, h3⟩ := denoteNL_get xs ns h.2 i (by simpa using hi)
-    exact ⟨by simp; omega, h3⟩
-  | _ :: _, [], h, _, _ => h.elim
-
-set_option maxRecDepth 100000 in
-theorem reserved_ne_and : ∀ x ∈ reservedBasisNameValues, x ≠ pinNames[11]! ∧ x ≠ pinNames[48]! ∧ x ≠ pinNames[49]! := by
-  decide
-
-/-- The reserved names are none of the pinned `And` names. -/
-theorem reserved_not_and {C : Ctx} (hok : CtxOK C) {s : AState} (hp : PinsOK s) (hps : s.pins = C.pins) :
-    ∀ n ∈ C.pins.reserved, n ≠ C.pins.names[11]! ∧ n ≠ C.pins.names[48]! ∧ n ≠ C.pins.names[49]! := by
-  intro n hn
-  obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hn
-  have hres := hp.reserved
-  rw [hps] at hres
-  obtain ⟨hj2, hdj⟩ := denoteNL_get _ _ hres j hj
-  have hnm := hp.names
-  rw [hps] at hnm
-  have hsz : C.pins.names.size = pinCount := hok.pinsRel.1
-  have hpin : ∀ i, i < pinCount → denoteN s.store.ns C.pins.names[i]! = some pinNames[i]! := by
-    intro i hi
-    have hi' : i < C.pins.names.toList.length := by simp [hsz]; exact hi
-    obtain ⟨h2, h3⟩ := denoteNL_get _ _ hnm i hi'
-    have e1 : C.pins.names[i]! = C.pins.names.toList[i] := by
-      rw [getElem!_pos C.pins.names i (by omega)]; simp
-    rw [e1, h3, getElem!_pos pinNames i h2]
-  have hr := reserved_ne_and _ (List.getElem_mem hj2)
-  refine ⟨fun e => hr.1 ?_, fun e => hr.2.1 ?_, fun e => hr.2.2 ?_⟩ <;>
-  · apply Option.some.inj
-    first
-    | (rw [← hdj, e]; exact hpin _ (by decide))
-
-theorem blockAndNamed_res {C : Ctx} (hok : CtxOK C) {s : AState} (hp : PinsOK s) (hps : s.pins = C.pins) :
-    ∀ (block : List IConstantInfo), (∀ c ∈ block, c.name ∈ C.pins.reserved) →
-      blockAndNamed [C.pins.names[11]!, C.pins.names[48]!, C.pins.names[49]!] block = false
-  | [], _ => rfl
-  | c :: cs, h => by
-    obtain ⟨f1, f2, f3⟩ := reserved_not_and hok hp hps c.name (h c (by simp))
-    simp only [blockAndNamed, List.contains_cons, List.contains_nil, Bool.or_false, Bool.or_eq_false_iff,
-      beq_eq_false_iff_ne]
-    exact ⟨⟨f1, f2, f3⟩, blockAndNamed_res hok hp hps cs (fun x hx => h x (by simp [hx]))⟩
-
-theorem names_mem_res {rs : List NIdx} {blk : List IConstantInfo} {k : ConLeche.BasisKind}
-    (h : resSlice k rs = blk.map (·.name)) : ∀ c ∈ blk, c.name ∈ rs := by
-  intro c hc
-  have : c.name ∈ resSlice k rs := by rw [h]; exact List.mem_map_of_mem hc
-  cases k <;> simp only [resSlice] at this <;>
-    first | exact List.mem_of_mem_drop (List.mem_of_mem_take this) | simp at this
-
-/-- **`andPinOk` at a block under a pinned basis block's names**: `true`, the state kept. -/
-theorem andPinOk_hit {C : Ctx} (hok : CtxOK C) {s : AState} (hps : s.pins = C.pins) (hp : PinsOK s)
-    (block : List IConstantInfo) (nP : Nat) (hn : ∀ c ∈ block, c.name ∈ C.pins.reserved) :
-    andPinOk (.indDecl block nP) s = .ok (true, s) := by
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hps i hi
-  unfold andPinOk andPinNameHs
-  simp only [pinAnd, pinAndIntro, pinAndRec, PIN_AND, PIN_AND_INTRO, PIN_AND_REC]
-  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, h _ (show 11 < pinCount by decide),
-    h _ (show 48 < pinCount by decide), h _ (show 49 < pinCount by decide), blockAndNamed_res hok hp hps block hn]
 
 /-- **`basisNamesOk` at a block under pinned block `k`'s names** is `pinListOk` against the pin's interning. -/
 theorem basisNamesOk_hit {σ : Type} {C : Ctx} (hb : BasisInv C) {s : AState} {t : PState σ}

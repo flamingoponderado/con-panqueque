@@ -9,7 +9,7 @@ open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.
 open ConPanqueque.Logic ConPanqueque.V
 
 /-- Every key, in constructor order. -/
-def allKeys : List Key := [.kUnknown, .kAll, .kApp, .kArg, .kAxiom, .kBinderInfo, .kBody, .kBvar, .kCidx, .kConst, .kCtor, .kCtors, .kDef, .kFn, .kForallE, .kHints, .kI, .kIdx, .kIe, .kIl, .kImax, .kIn, .kInduct, .kInductive, .kIsRec, .kIsReflexive, .kIsUnsafe, .kK, .kKind, .kLam, .kLetE, .kLevelParams, .kMax, .kMeta, .kName, .kNatVal, .kNfields, .kNondep, .kNum, .kNumFields, .kNumIndices, .kNumMinors, .kNumMotives, .kNumNested, .kNumParams, .kOpaque, .kParam, .kPre, .kProj, .kQuot, .kRecs, .kRegular, .kRhs, .kRules, .kSafety, .kSort, .kStr, .kStrVal, .kStruct, .kSucc, .kThm, .kType, .kTypeName, .kTypes, .kUs, .kValue]
+def allKeys : List Key := [.kUnknown, .kAll, .kApp, .kArg, .kAxiom, .kBinderInfo, .kBody, .kBvar, .kByteArrayVal, .kCidx, .kConst, .kCtor, .kCtors, .kDef, .kFn, .kForallE, .kHasEta, .kHasLargeElim, .kHasProjections, .kHints, .kI, .kIdx, .kIe, .kIl, .kImax, .kIn, .kInduct, .kInductive, .kIsImpredicative, .kIsK, .kIsRec, .kIsReflexive, .kIsUnsafe, .kK, .kKind, .kLam, .kLetE, .kLevelParams, .kMax, .kMeta, .kName, .kNatVal, .kNfields, .kNondep, .kNum, .kNumFields, .kNumIndices, .kNumMinors, .kNumMotives, .kNumNested, .kNumParams, .kOpaque, .kParam, .kPre, .kProj, .kQuot, .kRecs, .kRegular, .kRhs, .kRules, .kSafety, .kSort, .kStr, .kStrVal, .kStruct, .kSucc, .kThm, .kType, .kTypeName, .kTypes, .kUs, .kValue]
 
 def keyOfIdx (n : Nat) : Key := allKeys.getD n .kUnknown
 
@@ -36,7 +36,8 @@ theorem word_or_u32 (a b : UInt32) :
 
 def slotNames : List MlS :=
   [ofString "s0", ofString "s1", ofString "s2", ofString "s3", ofString "s4", ofString "s5",
-    ofString "s6", ofString "s7", ofString "s8", ofString "s9"]
+    ofString "s6", ofString "s7", ofString "s8", ofString "s9",
+    ofString "s10", ofString "s11", ofString "s12", ofString "s13", ofString "s14"]
 
 def slotName (k : Nat) : MlS := slotNames.getD k (ofString "sx")
 def sS := ofString "seen"
@@ -82,13 +83,5 @@ theorem valueAtL_le (bs : List UInt8) (i ke : Nat) (hi : i ≤ bs.length) (hke :
 theorem usz_lt (x : USize) : x.toNat < 2 ^ 64 :=
   Nat.lt_of_lt_of_le (USize.toNat_lt_two_pow_numBits x)
     (Nat.pow_le_pow_right (by decide) (by rcases System.Platform.numBits_eq with h | h <;> omega))
-
-theorem numEndL_skip (bs : List UInt8) (i : Nat) (h : numEndL bs i ≠ i) : numEndL bs i = skipDigitsL bs i := by
-  unfold numEndL at *; simp only at *
-  split at h
-  · exact absurd rfl h
-  · rename_i h1; rw [ite_eq_right h1]; split at h
-    · exact absurd rfl h
-    · rename_i h2; rw [ite_eq_right h2]
 
 end ConPanqueque.Scan

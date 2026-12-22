@@ -1,3 +1,4 @@
+import ConPanqueque.T.Floor
 import ConPanqueque.Front.IndGNest
 
 /-! # The inductive line, general
@@ -75,13 +76,17 @@ structure ILCodesG (σ : Type) (C : Ctx) : Prop where
   cNP : C.code.lookup T.Ind.fNmPre = some ([(T.Ex.pH, .one)], T.Ind.nmpreBody, .one)
   cat : T.Ind.CatCodes C
   cN : C.code.lookup fNestAny = some (naPs.map (fun p => (p, ShapeHOL.one)), prologue naL naCore, .one)
+  cF : C.code.lookup fFlagsOf = some (ffPs.map (fun p => (p, ShapeHOL.one)), prologue ffL ffCore, .one)
+  ac : AllCodes C
+  cTA : C.code.lookup fTypesAll = some (taPs.map (fun p => (p, ShapeHOL.one)), prologue taL taCore, .one)
 
 theorem ILCodesG.toH {C : Ctx} (cc : ILCodesG σ C) (H : List (BitVec 64)) : ILCodesG σ (ctxH C H) :=
-  ⟨cc.il.toH H, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self, cc.cat.bc⟩, cc.cN⟩
+  ⟨cc.il.toH H, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self, cc.cat.bc⟩, cc.cN, cc.cF,
+    ⟨cc.ac.cmp, cc.ac.self⟩, cc.cTA⟩
 
 
 /-- After the type loop: the names fit, are distinct; the recursors; the record and the push. -/
-def indTailG (C : Ctx) : ProgHOL 64 :=
+def indTailG0 (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local ilCB (vv ilZ))
   (.seq (.assign .local ilNL (.load .one (vv ilCB)))
   (.ite (.cmp .notEqual (vv ilNL) (vv ilNc)) hang
@@ -89,6 +94,11 @@ def indTailG (C : Ctx) : ProgHOL 64 :=
   (.seq (.call (some (some (.local, ilNs), none)) fNestAny [vv kBA, vv kBN, vv ilTpz, .const 0, vv ilNt])
   (.seq (.call (some (some (.local, ilZ), none)) fRecLoop (recArgsG (.const 0)))
   (allocWr C kR [.const 4, vv ilP, vv ilOT] regPushP))))))
+
+/-- The type records' `all` lists against the type names, then the rest. -/
+def indTailG (C : Ctx) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, ilX), none)) fTypesAll
+    [vv kBA, vv kBN, vv fTN, vv fCap, vv ilTpz, .const 0, vv ilNt, vv ilOT]) (indTailG0 C)
 
 /-- The pointer block, the empty block, the empty name block, the bases; the type loop. -/
 def indAllocG (C : Ctx) : ProgHOL 64 :=
@@ -191,8 +201,29 @@ theorem indBlockG_bounds (st : StateD) (tys : List IndTypeRec) (cts : List IndCt
 
 /-! ## After the type loop -/
 
+/-- The flags are all or none on every record, and the records agree: the twin's flag check passes. -/
+theorem blockFlags_ok (tys : List IndTypeRec) (hp : ∀ i (hi : i < tys.length), indTypeRecFlagsPartial tys[i] = false)
+    (hs : ∀ i (hi : i < tys.length), (indTypeRecFlags tys[i]).isSome = flSome tys) : blockFlagsErrD tys = none := by
+  have h1 : tys.any indTypeRecFlagsPartial = false := by
+    rw [List.any_eq_false]; intro t ht
+    obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht; simp [hp i hi]
+  unfold blockFlagsErrD
+  rw [h1]
+  cases hf : flSome tys with
+  | true =>
+    have h2 : tys.all (fun t => (indTypeRecFlags t).isSome) = true := by
+      rw [List.all_eq_true]; intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht; rw [hs i hi, hf]
+    simp [h2]
+  | false =>
+    have h2 : tys.all (fun t => (indTypeRecFlags t).isNone) = true := by
+      rw [List.all_eq_true]; intro t ht
+      obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht
+      have := hs i hi; rw [hf] at this; simpa using this
+    simp [h2]
+
 set_option maxHeartbeats 800000 in
-theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
+theorem indTailG0_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (hrL : C.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C), .one))
     (s : AState) (Γ : Env) (D : List MlS) (hD : ∀ x ∈ indModsG, x ∈ D)
     (st : StateD) (F rb capD jN jE cap bufJ : Nat) (b : ByteArray)
@@ -208,12 +239,13 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (hob0 : H[ob]? = some (BitVec.ofNat 64 (tys.length + cts.length + rcs.length)))
     (hfb : BlkAt H ofb (namesFrom st tys 0)) (hfit : tyOff tys tys.length ≤ cts.length)
     (htys : ∀ i (hi : i < tys.length), ∃ o, X ≤ o ∧ H[ob + 1 + i]? = some (cellA C o) ∧
-      RCIE X C H o (.indInfo (cvOfD st tys[i].cv) {}) ∧ TyOKG st nP tys[i])
+      RCIE X C H o (.indInfo (cvOfD st tys[i].cv) { flags := indTypeRecFlags tys[i] }) ∧ TyOKG st (flSome tys) nP tys[i])
     (hcts : ∀ i (hi : i < tys.length) j (hj : j < tys[i].ctors.length) (hg : tyOff tys i + j < cts.length),
       ∃ o, X ≤ o ∧ H[ob + 1 + tys.length + (tyOff tys i + j)]? = some (cellA C o) ∧
       RCIE X C H o (.ctorInfo (cvOfD st cts[tyOff tys i + j].cv) cts[tyOff tys i + j].numParams
         cts[tyOff tys i + j].numFields (tyName st tys[i])) ∧
       CtorOK st s tys[i] (tyName st tys[i]) cts[tyOff tys i + j] j ((st.names.get? tys[i].ctors[j]).getD default))
+    (hallT : ∀ t ∈ tys, AllIs st (tys.map (tyName st)) t.all)
     (hBA : Γ.get kBA = some (cellA C bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size))
     (hTN : Γ.get fTN = some (cellA C jN)) (hTE : Γ.get fTE = some (cellA C jE))
     (hC : Γ.get fCap = some (BitVec.ofNat 64 cap)) (hRB : Γ.get kRB = some (cellA C rb))
@@ -222,7 +254,7 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (hNc : Γ.get ilNc = some (BitVec.ofNat 64 cts.length)) (hP : Γ.get ilP = some (BitVec.ofNat 64 nP))
     (hOT : Γ.get ilOT = some (cellA C ob)) (hOR : Γ.get ilOR = some (cellA C (ob + tys.length + cts.length)))
     (hZ : Γ.get ilZ = some (cellA C ofb)) (hTp : Γ.get ilTpz = some (BitVec.ofNat 64 pT.toNat)) :
-    SpecR (Inv (σ := σ) (ctxH C H) s Γ [] D) (indTailG C) s (processLineCoreD st (.ind tys cts rcs))
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ [] D) (indTailG0 C) s (processLineCoreD st (.ind tys cts rcs))
       (fun a w s' t' => ∃ blk nP', DeclPost C F rb capD C.H st (.indDecl blk nP') a w s' t') := by
   have hB : B55 = 2 ^ 55 := rfl
   have hnT : tys.length < B55 := by omega
@@ -233,7 +265,7 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
   have hFl : F ≤ C.H.length := hdr.2.2.2.1
   have hlnm : (namesFrom st tys 0).length = tyOff tys tys.length := by
     rw [namesFrom_zero, List.length_map, length_flatten_tyOff _ (fun t => by simp)]
-  unfold indTailG
+  unfold indTailG0
   refine specR_assignI ilCB (vv ilZ) (cellA C ofb) (hD ilCB (by decide)) (by simp only [sev, vv]; exact hZ) ?_
   refine specR_heapLoadV (C := ctxH C H) ilNL (vv ilCB) ofb (BitVec.ofNat 64 (namesFrom st tys 0).length) hfb.1
     (hD ilNL (by decide)) (by simp only [sev, vv]; envg; rfl) ?_
@@ -256,7 +288,7 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
       H[o + 1]? = some (Enc.idxW (Ts[i]'(by omega))) ∧ H[o + 3]? = some (Enc.idxW (tyhs[i]'(by omega))) := by
     intro i hi
     obtain ⟨o, hXo, hsl, hrc, htk⟩ := htys i hi
-    have hcie := hrc H (keepsAbove_refl _ _)
+    have hcie := (hrc H (keepsAbove_refl _ _)).1
     obtain ⟨h1, -, h3⟩ := hcie.1
     obtain ⟨T, hT⟩ := Option.isSome_iff_exists.mp htk.nm
     obtain ⟨ty, hty⟩ := Option.isSome_iff_exists.mp htk.ty
@@ -294,7 +326,7 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
       (ob + tys.length + cts.length) (nestFrom tys 0))
     (RecPostG (ctxH C H) s st Ts tyhs nP tys.length cts.length (nestFrom tys 0) rcs (ob + tys.length + cts.length) X 0)
     (fun _ _ _ _ _ ⟨h0, H'', h1, h2⟩ => ⟨h0, H'', sr_of_eq h1 rfl rfl rfl rfl, h2⟩)
-    (recCoreG_spec C hok cc.il hrL cc.cX cc.cNP cc.cR s st jN jE cap bufJ b hreln hrele hcap hcapN hbuf Ts tyhs nP
+    (recCoreG_spec C hok cc.il cc.ac hrL cc.cX cc.cNP cc.cR s st jN jE cap bufJ b hreln hrele hcap hcapN hbuf Ts tyhs nP
       tys.length cts.length (nestFrom tys 0) hTl hyl hnP hnT hnC rcs pR eRs hpR hnR ob (ob + tys.length + cts.length) X (by omega)
       (by omega) (by omega) rcs.length 0 H (by omega) (Nat.zero_le _) hp0 hXH hcell)
     (fun _ _ s'' H'' => s'' = s ∧ RecFactsG (ctxH C H) s st Ts tyhs nP tys.length cts.length (nestFrom tys 0) rcs
@@ -351,7 +383,8 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     have := flatten_tyOff (fun t => t.ctors.map fun x => (st.names.get? x).getD default) (fun t => by simp) tys i hi j hj hg
     simpa using this
   have hrecs : ∀ R (hR : R < rcs.length), ∃ o, X ≤ o ∧ H1[ob + tys.length + cts.length + 1 + R]? = some (cellA C o) ∧
-      RCIE X C H1 o (recInfoT st rcs[R]) ∧ RecOKG st s Ts tyhs nP tys.length cts.length (nestFrom tys 0) rcs[R] :=
+      RCIE X C H1 o (recInfoT st rcs[R]) ∧ RecOKG st s Ts tyhs nP tys.length cts.length (nestFrom tys 0) rcs[R] ∧
+      AllIs st Ts rcs[R].all :=
     fun R hR => hrecs1 R (Nat.zero_le _) hR
   have hm : processLineCoreD st (.ind tys cts rcs) s =
       (pure (.inl { st with decls := st.decls.push (.indDecl (indBlockG st tys cts rcs Ts) nP) }) :
@@ -371,7 +404,8 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
         have htk := (htys i hi).choose_spec.2.2.2
         obtain ⟨h, hh⟩ := Option.isSome_iff_exists.mp (htk.cn j hj)
         refine ⟨by rw [hnsget i hi j hj (by omega), hh]; rfl, ⟨hok'.cidx, fun iw hiw => by
-          rw [hok'.ind iw hiw]; simp [Ts], ?_⟩⟩
+          rw [hok'.ind iw hiw]; simp [Ts], ?_, ?_⟩⟩
+        · have h1 := hok'.nf; have h2 := htk.np; unfold B55 at hnP h1; omega
         obtain ⟨ch, h1, h2, -⟩ := hok'.ty
         exact ⟨ch, h1, by rw [← htk.np]; exact h2⟩)
       (fun g hg => by
@@ -381,8 +415,14 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
       (by have := hnd; rw [namesFrom_zero] at this; exact nodup_of_mapG _ this)
       (fun r hr => by
         obtain ⟨R, hR, rfl⟩ := List.getElem_of_mem hr
-        obtain ⟨-, -, -, -, hrk⟩ := hrecs R hR
-        exact ⟨fun h => hrk.tw (by simpa [nestFrom] using h), hrk.nm, hrk.ty, hrk.lps, hrk.rules⟩)]
+        obtain ⟨-, -, -, -, hrk, -⟩ := hrecs R hR
+        exact ⟨fun h => hrk.tw (by simpa [nestFrom] using h), hrk.nm, hrk.ty, hrk.lps, hrk.rules,
+          Nat.lt_trans hrk.mi (by decide)⟩)
+      (blockFlags_ok tys (fun i hi => (htys i hi).choose_spec.2.2.2.fp) (fun i hi => (htys i hi).choose_spec.2.2.2.fs))
+      hallT
+      (fun r hr => by
+        obtain ⟨R, hR, rfl⟩ := List.getElem_of_mem hr
+        exact (hrecs R hR).choose_spec.2.2.2.2)]
     rfl
   refine specR_congr hm ?_
   -- the record's encoding
@@ -396,7 +436,7 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     by_cases h1 : k < tys.length
     · obtain ⟨o, -, hsl, hrc, -⟩ := htys k h1
       refine ⟨o, getElem?_prefix hp2' (hpres1' _ _ hsl (Or.inl (by omega))), ?_⟩
-      have e : (indBlockG st tys cts rcs Ts)[k]'hk0 = .indInfo (cvOfD st tys[k].cv) {} := by
+      have e : (indBlockG st tys cts rcs Ts)[k]'hk0 = .indInfo (cvOfD st tys[k].cv) { flags := indTypeRecFlags tys[k] } := by
         simp only [indBlockG]
         rw [List.getElem_append_left (by simp [hcl]; omega), List.getElem_append_left (by simp; omega)]
         simp
@@ -434,7 +474,7 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (fun c hc => by obtain ⟨g, hg, rfl⟩ := List.getElem_of_mem hc; exact ⟨(hcok g hg).1, (hcok g hg).2.1, (hcok g hg).2.2.1⟩)
     (fun r hr => by
       obtain ⟨R, hR, rfl⟩ := List.getElem_of_mem hr
-      obtain ⟨-, -, -, -, hrk⟩ := hrecs R hR
+      obtain ⟨-, -, -, -, hrk, -⟩ := hrecs R hR
       exact ⟨hrk.lpl, hrk.mi, hrk.nr, hrk.nf⟩)
   have hFob : F ≤ ob := by omega
   refine specR_mono (regPush_spec C hok s _ D (hD kCnt (by decide)) F rb capD C.H H2 st
@@ -448,6 +488,80 @@ theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     by rw [hblen]; unfold B55 at hK; omega, by unfold B55 at hnP; omega, fun i hi => ?_⟩
   have := hbounds.lps _ (List.getElem_mem hi)
   omega
+
+theorem indTailG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
+    (hrL : C.code.lookup fRuleLoop = some (rulePs.map (fun p => (p, ShapeHOL.one)), prologue ruleL (ruleCore C), .one))
+    (s : AState) (Γ : Env) (D : List MlS) (hD : ∀ x ∈ indModsG, x ∈ D)
+    (st : StateD) (F rb capD jN jE cap bufJ : Nat) (b : ByteArray)
+    (hreln : TblRel C.H jN cap st.names) (hrele : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
+    (hcapN : cap ≤ natCap) (hbuf : BufOK C bufJ b) (hdr : DeclsRel C F rb capD C.H st.decls)
+    (hcapD : 8 * (rb + 1 + capD) < 2 ^ 64)
+    (tys : List IndTypeRec) (cts : List IndCtorRec) (rcs : List IndRecRec) (pR eRs : USize)
+    (hpR : scanIndRecs b pR = .ok rcs eRs) (pT eT : USize) (hpT : scanIndTypes b pT = .ok tys eT)
+    (nP : Nat) (hne : tys ≠ []) (hnP : nP < B55)
+    (hK : tys.length + cts.length + rcs.length < B55)
+    (H : List (BitVec 64)) (hp0 : C.H <+: H) (ob ofb X : Nat) (hob : C.H.length ≤ ob)
+    (hX : X = ob + 1 + tys.length + cts.length + rcs.length) (hXH : X ≤ H.length)
+    (hob0 : H[ob]? = some (BitVec.ofNat 64 (tys.length + cts.length + rcs.length)))
+    (hfb : BlkAt H ofb (namesFrom st tys 0)) (hfit : tyOff tys tys.length ≤ cts.length)
+    (htys : ∀ i (hi : i < tys.length), ∃ o, X ≤ o ∧ H[ob + 1 + i]? = some (cellA C o) ∧
+      RCIE X C H o (.indInfo (cvOfD st tys[i].cv) { flags := indTypeRecFlags tys[i] }) ∧ TyOKG st (flSome tys) nP tys[i])
+    (hcts : ∀ i (hi : i < tys.length) j (hj : j < tys[i].ctors.length) (hg : tyOff tys i + j < cts.length),
+      ∃ o, X ≤ o ∧ H[ob + 1 + tys.length + (tyOff tys i + j)]? = some (cellA C o) ∧
+      RCIE X C H o (.ctorInfo (cvOfD st cts[tyOff tys i + j].cv) cts[tyOff tys i + j].numParams
+        cts[tyOff tys i + j].numFields (tyName st tys[i])) ∧
+      CtorOK st s tys[i] (tyName st tys[i]) cts[tyOff tys i + j] j ((st.names.get? tys[i].ctors[j]).getD default))
+    (hBA : Γ.get kBA = some (cellA C bufJ)) (hBN : Γ.get kBN = some (BitVec.ofNat 64 b.size))
+    (hTN : Γ.get fTN = some (cellA C jN)) (hTE : Γ.get fTE = some (cellA C jE))
+    (hC : Γ.get fCap = some (BitVec.ofNat 64 cap)) (hRB : Γ.get kRB = some (cellA C rb))
+    (hCD : Γ.get kCapD = some (BitVec.ofNat 64 capD)) (hRp : Γ.get ilRpz = some (BitVec.ofNat 64 pR.toNat))
+    (hNr : Γ.get ilNr = some (BitVec.ofNat 64 rcs.length)) (hNt : Γ.get ilNt = some (BitVec.ofNat 64 tys.length))
+    (hNc : Γ.get ilNc = some (BitVec.ofNat 64 cts.length)) (hP : Γ.get ilP = some (BitVec.ofNat 64 nP))
+    (hOT : Γ.get ilOT = some (cellA C ob)) (hOR : Γ.get ilOR = some (cellA C (ob + tys.length + cts.length)))
+    (hZ : Γ.get ilZ = some (cellA C ofb)) (hTp : Γ.get ilTpz = some (BitVec.ofNat 64 pT.toNat)) :
+    SpecR (Inv (σ := σ) (ctxH C H) s Γ [] D) (indTailG C) s (processLineCoreD st (.ind tys cts rcs))
+      (fun a w s' t' => ∃ blk nP', DeclPost C F rb capD C.H st (.indDecl blk nP') a w s' t') := by
+  have hB : B55 = 2 ^ 55 := rfl
+  have hnT : tys.length < B55 := by omega
+  unfold indTailG
+  have hTN' : TyNames C H ob (tys.map (tyName st)) := by
+    intro i hi
+    have hi' : i < tys.length := by simpa using hi
+    obtain ⟨o, hXo, hsl, hrc, htk⟩ := htys i hi'
+    obtain ⟨T, hT⟩ := Option.isSome_iff_exists.mp htk.nm
+    refine ⟨o, hsl, ?_⟩
+    have h1 := (hrc H (keepsAbove_refl _ _)).1.1.1
+    simpa [tyName, hT, cvOfD, IConstantInfo.toConstantVal] using h1
+  refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => processLineCoreD st (.ind tys cts rcs)) rfl ?_
+  refine specR_protoCall (C := ctxH C H) ilX fTypesAll taPs (by decide) taL taCore
+    [vv kBA, vv kBN, vv fTN, vv fCap, vv ilTpz, .const 0, vv ilNt, vv ilOT]
+    (taVals (ctxH C H) bufJ b.size jN cap pT.toNat 0 tys.length ob) rfl (hD ilX (by decide)) cc.cTA
+    (by simp only [EvAll, taVals, sev, vv]; exact ⟨hBA, hBN, hTN, hC, hTp, rfl, hNt, hOT, trivial⟩)
+    (Knot.params_none _ taL taPs _ (by decide) (by decide)) (TaPost (ctxH C H) s st (tys.map (tyName st)) tys 0)
+    (fun _ _ _ _ _ ⟨h0, ⟨H'', h1, h2⟩, h3⟩ => ⟨h0, ⟨H'', h1, sr_of_eq h2 rfl rfl rfl rfl⟩, h3⟩)
+    (taCore_spec (ctxH C H) (ctxOK_H hok H) (cc.il.toH H) ⟨cc.ac.cmp, cc.ac.self⟩ cc.cTA s st jN cap bufJ b
+      (tblRel_prefix hreln hp0) hcap hcapN (bufOK_prefix hbuf hp0) tys pT eT hpT hnT (tys.map (tyName st)) (by simp) ob
+      hTN' tys.length 0 H (by omega) (Nat.zero_le _) (List.prefix_refl _))
+    (fun _ w s'' H'' => s'' = s ∧ H <+: H'' ∧ ∀ i (_ : 0 ≤ i) (hi : i < tys.length),
+      AllIs st (tys.map (tyName st)) tys[i].all)
+    (fun a w s'' u ⟨h0, ⟨H'', h1, h2⟩, h3⟩ => ⟨H'', ⟨h0, h1, h3⟩, by rw [h0]; exact h2⟩) ?_
+  intro a w s'' H1 ⟨h0, hp1, hall⟩
+  subst s''
+  have hl1 := hp1.length_le
+  have hk1 : KeepsAbove X H H1 := keepsAbove_prefix hp1
+  have g : ∀ y, y ≠ ilX → Env.get ((ilX, w) :: Γ) y = Γ.get y := fun y h => by
+    simp only [ConPanqueque.T.Env.get_cons, ite_eq_right h]
+  exact indTailG0_spec C hok cc hrL s _ D hD st F rb capD jN jE cap bufJ b hreln hrele hcap hcapN hbuf hdr hcapD tys cts
+    rcs pR eRs hpR pT eT hpT nP hne hnP hK H1 (hp0.trans hp1) ob ofb X hob hX (by omega) (getElem?_prefix hp1 hob0)
+    (blkAt_mono hfb hp1) hfit
+    (fun i hi => let ⟨o, h1, h2, h3, h4⟩ := htys i hi; ⟨o, h1, getElem?_prefix hp1 h2, rcie_keep h3 hk1, h4⟩)
+    (fun i hi j hj hg => let ⟨o, h1, h2, h3, h4⟩ := hcts i hi j hj hg
+      ⟨o, h1, getElem?_prefix hp1 h2, rcie_keep h3 hk1, h4⟩)
+    (fun t ht => by obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem ht; exact hall i (Nat.zero_le _) hi)
+    ((g _ (by decide)).trans hBA) ((g _ (by decide)).trans hBN) ((g _ (by decide)).trans hTN) ((g _ (by decide)).trans hTE)
+    ((g _ (by decide)).trans hC) ((g _ (by decide)).trans hRB) ((g _ (by decide)).trans hCD) ((g _ (by decide)).trans hRp)
+    ((g _ (by decide)).trans hNr) ((g _ (by decide)).trans hNt) ((g _ (by decide)).trans hNc) ((g _ (by decide)).trans hP)
+    ((g _ (by decide)).trans hOT) ((g _ (by decide)).trans hOR) ((g _ (by decide)).trans hZ) ((g _ (by decide)).trans hTp)
 
 /-! ## The line -/
 
@@ -598,7 +712,7 @@ theorem indLineG_spec (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)
     (tyLG_none (ctxH C H4) bufJ b.size jN jE cap pT.toNat pC.toNat 0 tys.length cts.length ob obC oe tys[0].numParams ofb)
     (TyPostG (ctxH C H4) s st tys cts tys[0].numParams ob obC X 0 [])
     (fun _ _ _ _ _ ⟨h0, H'', h1, h2, h3⟩ => ⟨h0, H'', sr_of_eq h1 rfl rfl rfl rfl, h2, h3⟩)
-    (tyCoreG_spec C hok cc.il cc.cL cc.cT cc.cat s st jN jE cap bufJ b hreln hrele hcap hcapN hbuf tys pT eT hpT cts pC eC
+    (tyCoreG_spec C hok cc.il cc.cL cc.cT cc.cat cc.cF s st jN jE cap bufJ b hreln hrele hcap hcapN hbuf tys pT eT hpT cts pC eC
       hpC hnT hnC tys[0].numParams hnP ob obC oe X (by simp only [obC]; omega) hob (by simp only [obC, X, K]; omega)
       hoe' tys.length 0 H4 [] ofb (by omega) (Nat.zero_le _) hp04 (by omega) hfb4 (by omega) (by simp [tyOff_zero])
       (by simp [tyOff_zero]) (getElem?_prefix hp4' he3))
@@ -636,6 +750,7 @@ def indLineP (C : Ctx) : ProgHOL 64 := indLinePG C
 theorem ILCodesG.toSt {C : Ctx} (cc : ILCodesG σ C) (St : EStore) : ILCodesG σ (ctxSt C St) :=
   ⟨⟨cc.il.nc, cc.il.sc, cc.il.ic, cc.il.cN, cc.il.cI, cc.il.cP, cc.il.cV, cc.il.rulesN, cc.il.ctorsN, cc.il.recsN,
     cc.il.typesN, cc.il.rulesAt, cc.il.ctorsAt, cc.il.recsAt, cc.il.typesAt, cc.il.declF, cc.il.typeF, cc.il.ctorF,
-    cc.il.recF, cc.il.ruleF⟩, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self, cc.cat.bc⟩, cc.cN⟩
+    cc.il.recF, cc.il.ruleF⟩, cc.cL, cc.cT, cc.cR, cc.cX, cc.cNP, ⟨cc.cat.app, cc.cat.self, cc.cat.bc⟩, cc.cN, cc.cF,
+    ⟨cc.ac.cmp, cc.ac.self⟩, cc.cTA⟩
 
 end ConPanqueque.Front

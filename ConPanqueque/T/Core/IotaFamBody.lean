@@ -1634,9 +1634,9 @@ theorem fm_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ fmLocals → (ctxEnv C ++ fmParams.zip vals).get x = none :=
   Knot.params_none C fmLocals fmParams vals (by decide) (by decide)
 
-/-- An optional verdict, the heap extended, any final state. -/
-def PostOBX (C : Ctx) (o : Option Bool) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
-  ∃ H', C.H <+: H' ∧ w = LLeq.obW o ∧ SR (ctxH C H') s' st
+/-- A level comparison's verdict, the heap extended, any final state. -/
+def PostOBX (C : Ctx) (o : Bool) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  ∃ H', C.H <+: H' ∧ w = LLeq.obW (some o) ∧ SR (ctxH C H') s' st
 
 theorem fm_e (C : Ctx) (o i : Nat) : ecell C o + BitVec.ofNat 64 (8 * i) = ecell C (o + i) := ecell_add C o i
 
@@ -1785,7 +1785,7 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     [Enc.idxW usj, Enc.idxW L, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.ls
     ⟨by simp +decide [Env.get, fmParams, ctxEnv], by simp +decide [Env.get], rfl, trivial⟩
     (fun a w s' st => lvlsEq? usj L s3 = .ok (a, s') ∧ PostOBX (ctxH C H3) a w s' st)
-    (fun a w s' _ => lvlsEq? usj L s3 = .ok (a, s') ∧ w = LLeq.obW a)
+    (fun a w s' _ => lvlsEq? usj L s3 = .ok (a, s') ∧ w = LLeq.obW (some a))
     (fun a w s' st ⟨hrun, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hrun, hw⟩, hsr⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu LLeq.lsParams _ rfl hlk)
       (hLs H3 s3 L (hp.trans hp13) hq3)))
@@ -1793,20 +1793,18 @@ theorem fm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   subst hw
   have hq4 := hQls s3 L o s4 hq3 hr4
   have hp14 : H <+: H4 := hp13.trans hp4
-  rcases o with _ | ⟨_ | _⟩
-  · exact specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI)
-      (fun h => absurd h (by decide))
+  rcases o with _ | _
   · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
-    simp only [liftFueled, pure_bind, Bool.false_eq_true, ↓reduceIte]
+    simp only [Bool.false_eq_true, ↓reduceIte]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H4, hp14, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
     (fun _ => ?_)
   refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
     (fun _ => ?_)
-  simp only [liftFueled, pure_bind, ↓reduceIte]
+  simp only [↓reduceIte]
   refine specR_callNIH (C := ctxH C H4) fmA fFa faParams [vv ioRq, vv fmKs, vv iU, vv fmAg, vv fmRp, vv fmCn] (faBody C)
     [ecell C qr, ecell C ok, Enc.idxW us, cellA C oA, BitVec.ofNat 64 rP, BitVec.ofNat 64 cnP] (by decide) rfl
     (by decide) hc.fa

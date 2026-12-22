@@ -16,8 +16,8 @@ store's equations.
 
 namespace ConPanqueque.V
 
-pan_exp lamDataE := fun (df da : UInt64) => Der.bindDataW 19 df da
-pan_exp forDataE := fun (df da : UInt64) => Der.bindDataW 23 df da
+pan_exp lamDataE := fun (df da : UInt64) => Der.bindDataW 29 df da
+pan_exp forDataE := fun (df da : UInt64) => Der.bindDataW 31 df da
 
 def eBin2With (E : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.store (vv lKb) (vv lEf))
@@ -409,9 +409,9 @@ theorem eInternLam_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : PanSemS
       (Stop (evaluateHOLFiniteState t (eBin2L lamDataE 14)).1 ∨ ((st.view ty).isSome = true ∧ (st.view b).isSome = true)) := by
   have hint := estore_internLam st ty b
   simp only at hint
-  have hd : st.derOfBindAt 19 ty b = Der.bindDataW 19 (st.derived ty) (st.derived b) := Der.derOfBind_eq ra st 19 ty b
+  have hd : st.derOfBindAt 29 ty b = Der.bindDataW 29 (st.derived ty) (st.derived b) := Der.derOfBind_eq ra st 29 ty b
   rw [hd] at hint
-  exact eBin2L_spec t L FLn FLl FLs FLe KB st ty b 14 lamDataE (Der.bindDataW 19) (fun s df da h1 h2 => lamDataE.eval s df da h1 h2)
+  exact eBin2L_spec t L FLn FLl FLs FLe KB st ty b 14 lamDataE (Der.bindDataW 29) (fun s df da h1 h2 => lamDataE.eval s df da h1 h2)
     Enc.encBind Enc.encBind_inj ⟨ty, b⟩ rfl (mkN ETag.lam 0) (mkN ETag.lam 1) (2 ^ 26)
     (fun i hi => by rw [hb0]; exact idxW_mkN ETag.lam 0 (by decide) (by decide) i hi)
     (fun i hi => by rw [hb1]; exact idxW_mkN ETag.lam 1 (by decide) (by decide) i hi) hS.cap
@@ -436,9 +436,9 @@ theorem eInternForallE_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (t : Pan
       (Stop (evaluateHOLFiniteState t (eBin2L forDataE 15)).1 ∨ ((st.view ty).isSome = true ∧ (st.view b).isSome = true)) := by
   have hint := estore_internForallE st ty b
   simp only at hint
-  have hd : st.derOfBindAt 23 ty b = Der.bindDataW 23 (st.derived ty) (st.derived b) := Der.derOfBind_eq ra st 23 ty b
+  have hd : st.derOfBindAt 31 ty b = Der.bindDataW 31 (st.derived ty) (st.derived b) := Der.derOfBind_eq ra st 31 ty b
   rw [hd] at hint
-  exact eBin2L_spec t L FLn FLl FLs FLe KB st ty b 15 forDataE (Der.bindDataW 23) (fun s df da h1 h2 => forDataE.eval s df da h1 h2)
+  exact eBin2L_spec t L FLn FLl FLs FLe KB st ty b 15 forDataE (Der.bindDataW 31) (fun s df da h1 h2 => forDataE.eval s df da h1 h2)
     Enc.encBind Enc.encBind_inj ⟨ty, b⟩ rfl (mkN ETag.forallE 0) (mkN ETag.forallE 1) (2 ^ 26)
     (fun i hi => by rw [hb0]; exact idxW_mkN ETag.forallE 0 (by decide) (by decide) i hi)
     (fun i hi => by rw [hb1]; exact idxW_mkN ETag.forallE 1 (by decide) (by decide) i hi) hS.cap

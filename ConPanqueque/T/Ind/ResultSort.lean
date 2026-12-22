@@ -27,17 +27,11 @@ def resSortT (n : Nat) (T : EIdx) : AM LIdx := do
     | _ => zeroLevel
   | none => zeroLevel
 
-/-- A decided `true`. -/
-def optTrue : Option Bool → Bool
-  | some true => true
-  | some false => false
-  | none => false
-
 /-- `readBlock`'s flag. -/
 def isPropT (s : LIdx) : AM Bool := do
   let z ← zeroLevel
   let eq ← lvlEq? s z
-  pure (optTrue eq)
+  pure eq
 
 def rsN := ofString "rs_n"
 def rsT := ofString "rs_t"
@@ -181,12 +175,12 @@ theorem ip_spec (C : Ctx) (hok : CtxOK C)
     (H : List (BitVec 64)) (s : AState) (u : LIdx) (hden : (denoteL s.store.ls u).isSome = true)
     (hLE : (denoteL s.store.ls C.pins.zeroLevel).isSome = true →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW C.pins.zeroLevel)]) LLeq.eqvBody s
-        (lvlEq? u C.pins.zeroLevel) (LLeq.PostOB (ctxH C H))) :
+        (lvlEq? u C.pins.zeroLevel) (LLeq.PostLB (ctxH C H))) :
     SpecR (σ := σ) (Pre (ctxH C H) s (ipParams.zip [Enc.idxW u])) (ipBody C) s (isPropT u) (PostB (ctxH C H)) := by
   refine specR_prologue (Knot.postB_locals _) (ip_none _ _) ?_
   unfold isPropT
   have hokX := ctxOK_H hok H
-  refine specR_congr (m' := pinZeroLevel >>= fun z => lvlEq? u z >>= fun eq => pure (optTrue eq))
+  refine specR_congr (m' := pinZeroLevel >>= fun z => lvlEq? u z >>= fun eq => pure eq)
     (by simp [zeroLevel]) ?_
   refine specR_pinXI (C := ctxH C H) hokX pinZeroLevel 1 C.pins.zeroLevel _
     (fun s hp => pinZeroLevel_run (C := ctxH C H) hokX hp) (pin_zeroLevel_cell hokX) ipxZ (by decide) ?_
@@ -194,13 +188,13 @@ theorem ip_spec (C : Ctx) (hok : CtxOK C)
   refine specR_callNIH (C := ctxH C H) ipxQ LLeq.fEqv [LEq.pLa, LEq.pLb] [vv ipxU, vv ipxZ] LLeq.eqvBody
     [Enc.idxW u, Enc.idxW C.pins.zeroLevel] (by decide) rfl (by decide) hcE
     ⟨by simp +decide [sev, Env.get, Env.get_cons, ipParams, ctxEnv], by simp [sev, Env.get_cons]; rfl, trivial⟩
-    (LLeq.PostOB (ctxH C H)) (fun o w _ H' => H' = H ∧ w = LLeq.obW o)
+    (LLeq.PostLB (ctxH C H)) (fun o w _ H' => H' = H ∧ w = LLeq.obW o)
     (fun o w s' st ⟨hw, hsr⟩ => ⟨H, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun v hv _ hlk => Knot.specR_of_pre v (pre_of_lookups hv [LEq.pLa, LEq.pLb] _ rfl hlk) (hLE hz))
     (fun o w s1 H1 _ ⟨eH, hw⟩ => ?_)
   subst eH; subst hw
-  exact specR_returnI _ (boolW (optTrue o))
-    (by rcases o with _ | _ | _ <;> simp [sev, Env.get_cons, LLeq.obW, boolW, optTrue, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+  exact specR_returnI _ (boolW o)
+    (by cases o <;> simp [sev, Env.get_cons, LLeq.obW, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
     (fun t ht => ⟨H1, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end

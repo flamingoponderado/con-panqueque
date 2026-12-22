@@ -6,7 +6,7 @@ import ConPanqueque.T.InstLP
 import ConPanqueque.T.Ex.InstList
 import ConPanqueque.Front.Tbl
 import ConPanqueque.T.Core.Unfold
-import ConPanqueque.T.Core.AndRescue
+import ConPanqueque.T.Core.EtaProjs
 
 /-!
 # `instantiateLiftGo`: substitute several variables, lifting the values

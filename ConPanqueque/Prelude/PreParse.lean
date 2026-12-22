@@ -194,12 +194,12 @@ def preStoreP (rest : ProgHOL 64) : ProgHOL 64 :=
 /-- The stored prelude is a buffer for the frontend (the words `ws` and the image `K` kept abstract:
 unfolding them would evaluate the prelude's words). -/
 theorem bufOK_pre (C : Ctx) (H K ws : List (BitVec 64)) (bufJ : Nat) (hws : ws = packW preBytes.data.toList)
-    (hwl : ws.length = 1963) (hK : kcH H bufJ ws ws.length = K)
+    (hwl : ws.length = 1127) (hK : kcH H bufJ ws ws.length = K)
     (hal : (cellA C bufJ).toNat % 8 = 0)
-    (hH : bufJ + 1963 < H.length) (hbits : System.Platform.numBits = 64) :
+    (hH : bufJ + 1127 < H.length) (hbits : System.Platform.numBits = 64) :
     BufOK (ctxH C K) bufJ preBytes := by
   have hs := preBytes_size
-  have hs' : preBytes.size = 15700 := hs
+  have hs' : preBytes.size = 9014 := hs
   have hpk : Packed (kcH H bufJ ws ws.length) bufJ preBytes.data.toList := by
     have h1 : bufJ + ws.length ≤ H.length := by omega
     have := packed_packW H bufJ preBytes.data.toList (hws ▸ h1)
@@ -216,11 +216,11 @@ theorem kcH_agree' (H : List (BitVec 64)) (r : Nat) (ws : List (BitVec 64)) (n :
 
 /-- The stores, for any word list `ws` that packs the prelude (kept abstract, see `bufOK_pre`). -/
 theorem preStore_gen {β : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List MlS}
-    (ws : List (BitVec 64)) (hws : ws = packW preBytes.data.toList) (hwl : ws.length = 1963)
+    (ws : List (BitVec 64)) (hws : ws = packW preBytes.data.toList) (hwl : ws.length = 1127)
     (hDN : kBN ∈ D) (r : Nat) (hkb : Γ.get kBA = some (cellA C r)) (hal : (cellA C r).toNat % 8 = 0)
-    (hH : r + 1963 < C.H.length) (h8 : 8 * (r + 1963) < 2 ^ 64) (hbits : System.Platform.numBits = 64)
+    (hH : r + 1127 < C.H.length) (h8 : 8 * (r + 1127) < 2 ^ 64) (hbits : System.Platform.numBits = 64)
     {rest : ProgHOL 64} {m : AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
-    (hk : ∀ H2 : List (BitVec 64), H2.length = C.H.length → (∀ c, (c < r ∨ r + 1963 ≤ c) → H2[c]? = C.H[c]?) →
+    (hk : ∀ H2 : List (BitVec 64), H2.length = C.H.length → (∀ c, (c < r ∨ r + 1127 ≤ c) → H2[c]? = C.H[c]?) →
       BufOK (ctxH C H2) r preBytes →
       SpecR (Inv (ctxH C H2) s ((kBN, BitVec.ofNat 64 preSize) :: Γ) [] D) rest s m R) :
     SpecR (Inv C s Γ [] D) (storesP kBA 0 (ws.map .const) (.seq (.assign .local kBN (.const (BitVec.ofNat 64 preSize))) rest))
@@ -238,12 +238,12 @@ theorem preStore_gen {β : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : En
     (bufOK_pre C C.H H2 ws r hws hwl hK2 hal hH hbits)
 
 /-- **The prelude's bytes stored**: the continuation runs at an image that agrees with the old one
-outside the 1963 words from `r` and holds the prelude as a buffer at `r`, with `kBN` its size. -/
+outside the 1127 words from `r` and holds the prelude as a buffer at `r`, with `kBN` its size. -/
 theorem preStore_spec {β : Type} {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {D : List MlS}
     (hDN : kBN ∈ D) (r : Nat) (hkb : Γ.get kBA = some (cellA C r)) (hal : (cellA C r).toNat % 8 = 0)
-    (hH : r + 1963 < C.H.length) (h8 : 8 * (r + 1963) < 2 ^ 64) (hbits : System.Platform.numBits = 64)
+    (hH : r + 1127 < C.H.length) (h8 : 8 * (r + 1127) < 2 ^ 64) (hbits : System.Platform.numBits = 64)
     {rest : ProgHOL 64} {m : AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
-    (hk : ∀ H2 : List (BitVec 64), H2.length = C.H.length → (∀ c, (c < r ∨ r + 1963 ≤ c) → H2[c]? = C.H[c]?) →
+    (hk : ∀ H2 : List (BitVec 64), H2.length = C.H.length → (∀ c, (c < r ∨ r + 1127 ≤ c) → H2[c]? = C.H[c]?) →
       BufOK (ctxH C H2) r preBytes →
       SpecR (Inv (ctxH C H2) s ((kBN, BitVec.ofNat 64 preSize) :: Γ) [] D) rest s m R) :
     SpecR (Inv C s Γ [] D) (preStoreP rest) s m R :=

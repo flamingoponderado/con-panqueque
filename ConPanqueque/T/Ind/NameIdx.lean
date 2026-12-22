@@ -125,7 +125,7 @@ theorem ni_spec (C : Ctx) (hc : C.code.lookup fNameIdx = some (niParams.map (fun
     intro j H s hp hb hf hj
     have hjk : j < k := by omega
     have hjl : j < blk.length := by omega
-    obtain ⟨os, hosl, hblk, hcie⟩ := id hb
+    obtain ⟨os, hosl, hblk, hcie, -⟩ := id hb
     have hoj : j < os.length := by omega
     refine specR_prologue (postN_locals _) (ni_none _ _) ?_
     have hlw := nd_lt_iff j k (by omega) (by omega)

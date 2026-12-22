@@ -64,11 +64,8 @@ theorem targetMajorOf_member {mode : ConLeche.CheckMode} {fe : IFEnv} {p : Block
     split at h
     · obtain ⟨_, s8, -, h⟩ := bind_ok_inv' h
       obtain ⟨_, s9, -, h⟩ := bind_ok_inv' h
-      obtain ⟨_, s10, -, h⟩ := bind_ok_inv' h
-      obtain ⟨_, s11, -, h⟩ := bind_ok_inv' h
       split at h
-      · obtain ⟨_, s12, -, h⟩ := bind_ok_inv' h
-        obtain ⟨rfl, -⟩ := pure_ok' h
+      · obtain ⟨rfl, -⟩ := pure_ok' h
         simp at ht
       · obtain ⟨_, s12, h12, -⟩ := bind_ok_inv' h
         exact (kf h12).elim
@@ -268,6 +265,7 @@ theorem classReadRecCls_c {nP : Nat} {motPos : List Nat} :
     exact absurd hc List.not_mem_nil
   | rc :: rest, s, s', cs, h, c, hc => by
     simp only [classReadRecCls] at h
+    obtain ⟨_, s0, -, h⟩ := bind_ok_inv' h
     obtain ⟨o, s1, -, h⟩ := bind_ok_inv' h
     rcases o with _ | ⟨fvs, concl⟩
     · obtain ⟨e, -⟩ := pure_ok' h; cases e

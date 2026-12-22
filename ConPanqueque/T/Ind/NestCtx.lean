@@ -371,7 +371,8 @@ theorem bn_none (C : Ctx) (vals : List (BitVec 64)) :
 def PostBN (C : Ctx) (p : BlockShape) (r : NestCtx × List EIdx) (w : BitVec 64) (s' : AState) (st : PState σ) :
     Prop :=
   ∃ H', C.H <+: H' ∧ SR (ctxH C H') s' st ∧ r.1.names = p.memberNames ∧ r.1.lps = p.lps ∧ r.1.nP = p.nP ∧
-    r.1.nIdxs = p.nIdxs ∧ r.1.sort = p.resSort ∧ r.1.formers = p.formers ∧ ∃ or_ oq oh, w = cellA C or_ ∧
+    r.1.nIdxs = p.nIdxs ∧ r.1.sort = p.resSort ∧ r.1.formers = p.formers ∧
+    r.1.bound = p.boundedProp ∧ ∃ or_ oq oh, w = cellA C or_ ∧
     H'[or_]? = some (cellA C oq) ∧ BlkAt H' oq (r.1.params.map Enc.idxW) ∧ H'[or_ + 1]? = some (Enc.idxW r.1.lvls) ∧
     H'[or_ + 2]? = some (cellA C oh) ∧ BlkAt H' oh (r.2.map Enc.idxW)
 
@@ -493,7 +494,7 @@ theorem bn_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nhParams _ rfl hlk) (by
       have := nh_spec (σ := σ) ra C hok hc.nh hc.ip hc.i1 hc.ic hc.fv
         { names := p.memberNames, lps := m0.cvT.levelParams, nP := p.nP,
-          nIdxs := p.nIdxs, params := pfv, sort := p.resSort, formers := p.formers, lvls := us }
+          nIdxs := p.nIdxs, params := pfv, sort := p.resSort, formers := p.formers, lvls := us, bound := p.boundedProp }
         (m0 :: rest) (by simp [BlockShape.formers, hms]) (by simp [BlockShape.memberNames, hms]) om oq (H3.length + 1) H0 (ptrsRep_mono hpH0 (fun _ _ h => memberRep_mono hpH0 h) hM0)
         hpfv0 (by simp; omega) (by simp; omega) (rest.length + 1) 0 H0 H4 s2 [] (by simp) (by simp) (List.prefix_refl _) h04
         (by simp only [H0, List.length_take, hl4]; omega) (by simp only [List.length_cons]; omega)
@@ -510,7 +511,7 @@ theorem bn_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
   have hp56 : H5 <+: H6 := hp6
   have h6 := img3_prefix H6 ws6 (cellA C oq) (Enc.idxW us) (cellA C H3.length) hws6
   refine specR_returnI (vv bnR) (cellA C H6.length) (by simp [sev, Env.get_cons]; rfl) (fun t ht => ?_)
-  refine ⟨_, (hpH5.trans hp56).trans h6, sr_of_eq ht.sr rfl rfl rfl rfl, rfl, by simp [hlps], rfl, rfl, rfl, rfl,
+  refine ⟨_, (hpH5.trans hp56).trans h6, sr_of_eq ht.sr rfl rfl rfl rfl, rfl, by simp [hlps], rfl, rfl, rfl, rfl, rfl,
     H6.length, oq, H3.length, rfl, g0, blkAt_mono hpfv0 ((h05.trans hp56).trans h6), g1, g2, ?_⟩
   refine ⟨?_, fun j hj => ?_⟩
   · simp only [List.length_map, hyl, Nat.sub_zero]

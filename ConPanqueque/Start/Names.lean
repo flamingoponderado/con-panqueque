@@ -33,7 +33,7 @@ theorem denoteNL_get {st : EStore} : ∀ {hs : List NIdx} {xs : List ConLeche.Na
 theorem name_notMem (st : EStore) (hwf : NStoreWF st.ns) (P : Pins) (EH : List (BitVec 64)) (hb : PinBlock EH P)
     (hdn : denoteNL st P.names.toList pinNames) (hdr : denoteNL st P.reserved reservedBasisNameValues)
     (hpn : ∀ n ∈ P.names, PersN n) (hpr : PersNList P.reserved)
-    (bh : NIdx) (hB : EH[138]? = some (Enc.idxW bh)) (hbd : denoteN st.ns bh = some boolRecName) (hbp : PersN bh)
+    (bh : NIdx) (hB : EH[165]? = some (Enc.idxW bh)) (hbd : denoteN st.ns bh = some boolRecName) (hbp : PersN bh)
     (h : NIdx) (n : ConLeche.Name) (hp : PersN h) (hd : denoteN st.ns h = some n)
     (hforb : ∀ j ∈ cellsF, EH[j]? ≠ some (Enc.idxW h)) : n ∉ FN := by
   intro hn
@@ -45,55 +45,66 @@ theorem name_notMem (st : EStore) (hwf : NStoreWF st.ns) (P : Pins) (EH : List (
     have hg' : denoteN st.ns P.names[i] = some pinNames[i] := by
       have := hg i hi (by simpa using hi'); simpa using this
     have e := ConPanqueque.Pipeline.denoteN_inj hwf hp (hpn _ (Array.getElem_mem hi')) hd hg'
-    have h52 : i < 52 := by have := pinNames_length; omega
-    exact hforb (64 + i) (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨i, List.mem_range.mpr h52, rfl⟩)))
+    have h52 : i < 63 := by have := pinNames_length; omega
+    exact hforb (80 + i) (List.mem_append_left _ (List.mem_append_left _ (List.mem_map.mpr ⟨i, List.mem_range.mpr h52, rfl⟩)))
       (by rw [hb.names i hi', e])
   · obtain ⟨i, hi, rfl⟩ := List.getElem_of_mem hn
     obtain ⟨hl, hg⟩ := denoteNL_get hdr
     have hi' : i < P.reserved.length := by omega
     have e := ConPanqueque.Pipeline.denoteN_inj hwf hp (hpr _ (List.getElem_mem hi')) hd (hg i hi hi')
     have h16 : i < 16 := by have := reserved_length; omega
-    exact hforb (122 + i) (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr h16, rfl⟩)))
+    exact hforb (149 + i) (List.mem_append_left _ (List.mem_append_right _ (List.mem_map.mpr ⟨i, List.mem_range.mpr h16, rfl⟩)))
       (by rw [hb.res i hi', e])
   · subst hn
     have e := ConPanqueque.Pipeline.denoteN_inj hwf hp hbp hd hbd
-    exact hforb 138 (by simp [cellsF]) (by rw [hB, e])
+    exact hforb 165 (by simp [cellsF]) (by rw [hB, e])
 
 /-- The names the environment's guards read are all forbidden. -/
 theorem guards_sub : (ConLeche.natOpNames ++ ConLeche.natDivModNames ++ ConLeche.reduceOpNames ++
-    [ConLeche.natName, ConLeche.natZeroName, ConLeche.natSuccName, ConLeche.boolTrueName, ConLeche.boolFalseName]).all (fun m => FN.contains m) = true := by
+    [ConLeche.natName, ConLeche.natZeroName, ConLeche.natSuccName, ConLeche.boolTrueName, ConLeche.boolFalseName, ConLeche.stringName] ++
+    (ConLeche.byteOpNames ++ ConLeche.ofListGateNames)).all (fun m => FN.contains m) = true := by
   decide +kernel
 
 theorem nameOK_of_notMem {n : ConLeche.Name} (h : n ∉ FN) : ConPanqueque.Pipeline.NameOK n := by
   have hs := guards_sub
   simp only [List.all_eq_true, List.contains_iff_mem, List.mem_append, List.mem_cons, List.mem_singleton,
     List.not_mem_nil, or_false] at hs
+  have nm2 : ∀ m, (m ∈ ConLeche.byteOpNames ∨ m ∈ ConLeche.ofListGateNames) → m ≠ n := by
+    intro m hm e; subst e; exact h (hs m (Or.inr hm))
   have nm : ∀ m, (m ∈ ConLeche.natOpNames ∨ m ∈ ConLeche.natDivModNames ∨ m ∈ ConLeche.reduceOpNames ∨ m = ConLeche.natName ∨ m = ConLeche.natZeroName ∨
-      m = ConLeche.natSuccName ∨ m = ConLeche.boolTrueName ∨ m = ConLeche.boolFalseName) → m ≠ n := by
+      m = ConLeche.natSuccName ∨ m = ConLeche.boolTrueName ∨ m = ConLeche.boolFalseName ∨ m = ConLeche.stringName) → m ≠ n := by
     intro m hm e; subst e; apply h
-    rcases hm with hm | hm | hm | hm | hm | hm | hm | hm
-    · exact hs m (Or.inl (Or.inl (Or.inl hm)))
+    rcases hm with hm | hm | hm | hm | hm | hm | hm | hm | hm
+    · exact hs m (Or.inl (Or.inl (Or.inl (Or.inl hm))))
+    · exact hs m (Or.inl (Or.inl (Or.inl (Or.inr hm))))
     · exact hs m (Or.inl (Or.inl (Or.inr hm)))
-    · exact hs m (Or.inl (Or.inr hm))
-    · exact hs m (Or.inr (Or.inl hm))
-    · exact hs m (Or.inr (Or.inr (Or.inl hm)))
-    · exact hs m (Or.inr (Or.inr (Or.inr (Or.inl hm))))
-    · exact hs m (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hm)))))
-    · exact hs m (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr hm)))))
+    · exact hs m (Or.inl (Or.inr (Or.inl hm)))
+    · exact hs m (Or.inl (Or.inr (Or.inr (Or.inl hm))))
+    · exact hs m (Or.inl (Or.inr (Or.inr (Or.inr (Or.inl hm)))))
+    · exact hs m (Or.inl (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hm))))))
+    · exact hs m (Or.inl (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl hm)))))))
+    · exact hs m (Or.inl (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr hm)))))))
   refine ⟨?_, fun hm => nm n (Or.inr (Or.inr (Or.inl hm))) rfl, fun e => nm _ (Or.inr (Or.inr (Or.inr (Or.inl rfl)))) e.symm,
     fun e => nm _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))) e.symm,
     fun e => nm _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))) e.symm,
     fun e => nm _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl))))))) e.symm,
-    fun e => nm _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl))))))) e.symm⟩
+    fun e => nm _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inl rfl)))))))) e.symm,
+    fun e => nm _ (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr (Or.inr rfl)))))))) e.symm⟩
   simp only [ConLeche.natOpName, Bool.or_eq_false_iff]
   -- `List.contains` on names
-  constructor
+  refine ⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
   · cases hc : ConLeche.natOpNames.contains n
     · rfl
     · exfalso; exact nm n (Or.inl (by simpa using hc)) rfl
   · cases hc : ConLeche.natDivModNames.contains n
     · rfl
     · exfalso; exact nm n (Or.inr (Or.inl (by simpa using hc))) rfl
+  · cases hc : ConLeche.byteOpNames.contains n
+    · rfl
+    · exfalso; exact nm2 n (Or.inl (by simpa using hc)) rfl
+  · cases hc : ConLeche.ofListGateNames.contains n
+    · rfl
+    · exfalso; exact nm2 n (Or.inr (by simpa using hc)) rfl
 
 theorem denoteDecls_mem {st : EStore} : ∀ {hs : List IDeclaration} {ds : List ConLeche.Declaration},
     denoteDecls st hs = some ds → ∀ d ∈ ds, ∃ dh ∈ hs, denoteDecl st dh = some d
@@ -192,7 +203,7 @@ theorem front_verdict2 {σ : Type} {F rb capD jN cap bufJ : Nat} {b : ByteArray}
     (hEB : ∀ j, ecell C j = ecb j)
     (s : AState) (hst : StateOK s) (hoff : s.store.scratchOn = false) (hpo : PinsOK s) (hpp : PersPins s)
     (hpins : PinsDenote s.store pins pinsP) (hA : denoteN s.store.ns default = some .anonymous)
-    (hb : PinBlock C.EH s.pins) (bh : NIdx) (hB : C.EH[138]? = some (Enc.idxW bh))
+    (hb : PinBlock C.EH s.pins) (bh : NIdx) (hB : C.EH[165]? = some (Enc.idxW bh))
     (hbd : denoteN s.store.ns bh = some boolRecName) (hbp : PersN bh)
     (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [kZ, kR0, kN0, kR1], x ∈ D) (hDF : ∀ x ∈ forbidVars, x ∈ D)
     (hfl : FrontLay F rb capD jN (jN + cap) (jN + 2 * cap) cap bufJ b) (hcap1 : 1 ≤ cap) (hcapN : cap ≤ ConPanqueque.Scan.natCap)
@@ -209,7 +220,7 @@ theorem front_verdict2 {σ : Type} {F rb capD jN cap bufJ : Nat} {b : ByteArray}
     Stop (evaluateHOLFiniteState t mainP2).1 ∨
       ((∃ w, (evaluateHOLFiniteState t mainP2).1 = some (.returned (.val (.word w)))) ∧
         ∃ rc, ConLeche.Frontend.parseBytes b = .ok rc ∧
-          (∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') pinsP rc.decls.toList
+          (ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP rc.decls.toList
             = .ok (ConLeche.streamEnv rc.decls.toList)) ∧
           ∀ d ∈ rc.decls.toList, ∀ n, ConPanqueque.Pipeline.recName d = some n → n ∉ FN) := by
   have hsz : b.size < USize.size := by
@@ -250,14 +261,14 @@ theorem front_verdict2 {σ : Type} {F rb capD jN cap bufJ : Nat} {b : ByteArray}
       · exact ConPanqueque.Bridge.front_axiom_names (hpo.mono hstep.ext hstep.pins) h01
       -- a standard axiom's record is named by a pin: the forbidden-name pass hung on it
       exfalso
-      have hi52 : i < 52 := by
+      have hi52 : i < 63 := by
         simp only [ConPanqueque.Bridge.stdPinSlots, List.mem_cons, List.not_mem_nil, or_false] at hi
         rcases hi with rfl | rfl | rfl | rfl | rfl <;> decide
       have hsz : i < s.pins.names.size := by rw [hb.size]; exact hi52
       have hni' : s.pins.names[i]? = some cv.name := by rw [hstep.pins] at hni; exact hni
       have hcell := hb.names i hsz
       rw [Array.getElem?_eq_getElem hsz, Option.some.injEq] at hni'
-      refine hforb k hk' (64 + i) (by simp [cellsF]; omega) ?_
+      refine hforb k hk' (80 + i) (by simp [cellsF]; omega) ?_
       simp only [Array.getElem_toList] at e
       rw [e, hcell, hni']; rfl) (hpersR _ (by show st'.decls[k] ∈ st'.decls; exact Array.getElem_mem hk')) hdd
   rw [hvn, Option.some.injEq] at hn0

@@ -43,7 +43,7 @@ theorem scanIndDecl_ind {b : ByteArray} {i e : USize} {r : DeclRec} (h : scanInd
 
 theorem tag_23 {k : Key} {a : LActP} (hm : (k, a) ∈ lineTblP) (ht : a.tag = 23) : a = .objP 23 0 fRecInd declInd := by
   simp only [lineTblP, List.mem_cons, List.not_mem_nil, or_false] at hm
-  rcases hm with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> (simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h) <;>
+  rcases hm with h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h | h <;> (simp only [Prod.mk.injEq] at h; obtain ⟨rfl, rfl⟩ := h) <;>
     first | rfl | (simp [LActP.tag] at ht)
 
 theorem indCore (C : Ctx) (hok : CtxOK C) (cc : ILCodesG σ C)

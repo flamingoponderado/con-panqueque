@@ -6,7 +6,7 @@ open ConRon.Arena
 /-!
 # The major premise's two read-only tests
 
-`isStrLit` (a string literal) and `isNatSuccApp` (an application of the level-free `Nat.succ`), answering `boolW`.
+`isNatSuccApp` (an application of the level-free `Nat.succ`), answering `boolW`.
 -/
 
 namespace ConPanqueque.T.WC
@@ -46,7 +46,6 @@ def nsC := ofString "nsc"
 def nsU := ofString "nsu"
 def nsL := ofString "nsl"
 def nsN := ofString "nsn"
-def fIsl := ofString "isStrLit"
 def fNs := ofString "isNatSuccApp"
 
 @[simp] theorem mt_isH_ne_isW : isH ≠ isW := by decide
@@ -268,13 +267,6 @@ def fNs := ofString "isNatSuccApp"
 
 def islLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, isW]
 
-def islBody : ProgHOL 64 :=
-  prologue islLocals
-  (.ite (tagIsE isH 8)
-    (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv isH)) (.seq eViewP
-    (.seq (.assign .local isW (.load .one (vv lRp))) (.return (.cmp .equal (vv isW) (.const 1)))))))
-    (.return (.const 0)))
-
 def nsLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, nsF, nsC, nsU, nsL, nsN]
 
 def nsBody (C : Ctx) : ProgHOL 64 :=
@@ -298,44 +290,9 @@ def nsBody (C : Ctx) : ProgHOL 64 :=
 section
 variable {σ : Type}
 
-theorem isl_none (C : Ctx) (vals : List (BitVec 64)) :
-    ∀ x, x ∈ islLocals → (ctxEnv C ++ [isH].zip vals).get x = none :=
-  Knot.params_none C islLocals [isH] vals (by decide) (by decide)
-
 theorem ns_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ nsLocals → (ctxEnv C ++ [nsE].zip vals).get x = none :=
   Knot.params_none C nsLocals [nsE] vals (by decide) (by decide)
-
-theorem isl_spec (C : Ctx) (s : AState) (h : EIdx) :
-    SpecR (σ := σ) (Pre C s [(isH, Enc.idxW h)]) islBody s (isStrLit h) (Knot.PostB C) := by
-  refine specR_prologue (Knot.postB_locals C) (isl_none C [Enc.idxW h]) ?_
-  unfold isStrLit
-  refine Knot.specR_tagIteV isH h 8 (by decide) (by decide) (by simp +decide [Env.get, ctxEnv])
-    (fun htg => ?_) (fun htg => ?_)
-  · rw [ite_eq_left (show (h.tag == ETag.lit) = true by simp [htg, ETag.lit])]
-    refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
-    refine specR_assignI lDh (vv isH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
-    refine specR_viewP h (by simp) (by simp +decide [Env.get]) (by simp +decide [Env.get, ctxEnv]) (by decide)
-      (fun v P hv htn _ => ?_)
-    have h8 : v.tagN = 8 := by rw [htn, htg]; rfl
-    obtain ⟨l, rfl⟩ := tagN_lit h8
-    have hvl : s.store.viewLit h = some l := viewLit_of_view (by rw [htg]; rfl) hv
-    refine specR_runBind (show ConRon.Arena.viewLit h s = .ok (some l, s) by
-      show Except.ok (s.store.viewLit h, s) = _; rw [hvl]) ?_
-    cases l with
-    | natVal m =>
-      refine specR_loadI' isW (vv lRp) P (P + BitVec.ofNat 64 0) 0 (by decide) (by simp) (by simp)
-        (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 0 (limbs m) []) ?_
-      exact specR_returnI _ (boolW false) (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-        (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    | strVal str =>
-      refine specR_loadI' isW (vv lRp) P (P + BitVec.ofNat 64 0) 1 (by decide) (by simp) (by simp)
-        (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 1 (strW str) []) ?_
-      exact specR_returnI _ (boolW true) (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-        (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · rw [ite_eq_right (show ¬ (h.tag == ETag.lit) = true by simpa [ETag.lit] using htg)]
-    exact specR_returnI _ (boolW false) (by simp [sev, boolW])
-      (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 theorem ns_spec (C : Ctx) (hok : CtxOK C) (s : AState) (e : EIdx) :
     SpecR (σ := σ) (Pre C s [(nsE, Enc.idxW e)]) (nsBody C) s (isNatSuccApp e) (Knot.PostB C) := by

@@ -30,7 +30,10 @@ def ldP := ofString "lds_p"
 def ldX2 := ofString "lds_x2"
 def ldY2 := ofString "lds_y2"
 def ldZ2 := ofString "lds_z2"
+def ldW := ofString "lds_w"
 def fLds := ofString "lazyDeltaStep"
+def fSoe := ofString "strOfListExpand"
+def soeParams : List MlS := [ofString "soe_a", ofString "soe_b"]
 
 @[simp] theorem lds_ldA_ne_ldB : ldA ≠ ldB := by decide
 @[simp] theorem lds_ldA_ne_ldUa : ldA ≠ ldUa := by decide
@@ -692,6 +695,66 @@ def fLds := ofString "lazyDeltaStep"
 @[simp] theorem lds_kFu_ne_ldZ2 : kFu ≠ ldZ2 := by decide
 @[simp] theorem lds_ldZ2_ne_kD : ldZ2 ≠ kD := by decide
 @[simp] theorem lds_kD_ne_ldZ2 : kD ≠ ldZ2 := by decide
+@[simp] theorem lds_ldA_ne_ldW : ldA ≠ ldW := by decide
+@[simp] theorem lds_ldB_ne_ldW : ldB ≠ ldW := by decide
+@[simp] theorem lds_ldUa_ne_ldW : ldUa ≠ ldW := by decide
+@[simp] theorem lds_ldUb_ne_ldW : ldUb ≠ ldW := by decide
+@[simp] theorem lds_ldX_ne_ldW : ldX ≠ ldW := by decide
+@[simp] theorem lds_ldY_ne_ldW : ldY ≠ ldW := by decide
+@[simp] theorem lds_ldZ_ne_ldW : ldZ ≠ ldW := by decide
+@[simp] theorem lds_ldR_ne_ldW : ldR ≠ ldW := by decide
+@[simp] theorem lds_ldHa_ne_ldW : ldHa ≠ ldW := by decide
+@[simp] theorem lds_ldHb_ne_ldW : ldHb ≠ ldW := by decide
+@[simp] theorem lds_ldS_ne_ldW : ldS ≠ ldW := by decide
+@[simp] theorem lds_ldP_ne_ldW : ldP ≠ ldW := by decide
+@[simp] theorem lds_ldX2_ne_ldW : ldX2 ≠ ldW := by decide
+@[simp] theorem lds_ldY2_ne_ldW : ldY2 ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_ldA : ldW ≠ ldA := by decide
+@[simp] theorem lds_ldW_ne_ldB : ldW ≠ ldB := by decide
+@[simp] theorem lds_ldW_ne_ldUa : ldW ≠ ldUa := by decide
+@[simp] theorem lds_ldW_ne_ldUb : ldW ≠ ldUb := by decide
+@[simp] theorem lds_ldW_ne_ldX : ldW ≠ ldX := by decide
+@[simp] theorem lds_ldW_ne_ldY : ldW ≠ ldY := by decide
+@[simp] theorem lds_ldW_ne_ldZ : ldW ≠ ldZ := by decide
+@[simp] theorem lds_ldW_ne_ldR : ldW ≠ ldR := by decide
+@[simp] theorem lds_ldW_ne_ldHa : ldW ≠ ldHa := by decide
+@[simp] theorem lds_ldW_ne_ldHb : ldW ≠ ldHb := by decide
+@[simp] theorem lds_ldW_ne_ldS : ldW ≠ ldS := by decide
+@[simp] theorem lds_ldW_ne_ldP : ldW ≠ ldP := by decide
+@[simp] theorem lds_ldW_ne_ldX2 : ldW ≠ ldX2 := by decide
+@[simp] theorem lds_ldW_ne_ldY2 : ldW ≠ ldY2 := by decide
+@[simp] theorem lds_ldW_ne_lFl : ldW ≠ lFl := by decide
+@[simp] theorem lds_lFl_ne_ldW : lFl ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lDh : ldW ≠ lDh := by decide
+@[simp] theorem lds_lDh_ne_ldW : lDh ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lDt : ldW ≠ lDt := by decide
+@[simp] theorem lds_lDt_ne_ldW : lDt ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lDg : ldW ≠ lDg := by decide
+@[simp] theorem lds_lDg_ne_ldW : lDg ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lDi : ldW ≠ lDi := by decide
+@[simp] theorem lds_lDi_ne_ldW : lDi ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lRp : ldW ≠ lRp := by decide
+@[simp] theorem lds_lRp_ne_ldW : lRp ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lRn : ldW ≠ lRn := by decide
+@[simp] theorem lds_lRn_ne_ldW : lRn ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lFle : ldW ≠ lFle := by decide
+@[simp] theorem lds_lFle_ne_ldW : lFle ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lKb : ldW ≠ lKb := by decide
+@[simp] theorem lds_lKb_ne_ldW : lKb ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lDir : ldW ≠ lDir := by decide
+@[simp] theorem lds_lDir_ne_ldW : lDir ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lFln : ldW ≠ lFln := by decide
+@[simp] theorem lds_lFln_ne_ldW : lFln ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lFll : ldW ≠ lFll := by decide
+@[simp] theorem lds_lFll_ne_ldW : lFll ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_lFls : ldW ≠ lFls := by decide
+@[simp] theorem lds_lFls_ne_ldW : lFls ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_kFu : ldW ≠ kFu := by decide
+@[simp] theorem lds_kFu_ne_ldW : kFu ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_kD : ldW ≠ kD := by decide
+@[simp] theorem lds_kD_ne_ldW : kD ≠ ldW := by decide
+@[simp] theorem lds_ldZ2_ne_ldW : ldZ2 ≠ ldW := by decide
+@[simp] theorem lds_ldW_ne_ldZ2 : ldW ≠ ldZ2 := by decide
 
 def hltE (x y : ExpHOL 64) : ExpHOL 64 :=
   .op .and [.cmp .notEqual y (.const 0), .op .and [.cmp .notEqual x (.const 1),
@@ -733,10 +796,11 @@ theorem sev_and_hsr (Γ : Env) (x y z : ExpHOL 64) (h1 h2 : ConLeche.Reducibilit
   simp [boolW_and]
 
 def ldParams : List MlS := [kFu, kD, ldA, ldB]
-def ldLocals : List MlS := [ldUa, ldUb, ldX, ldY, ldZ, ldR, ldHa, ldHb, ldS, ldP, ldX2, ldY2, ldZ2]
-def ldBody : ProgHOL 64 := prologue ldLocals (.seq (.call (some (some (.local, ldUa), none)) fUk [(vv ldA)]) (.seq (.call (some (some (.local, ldUb), none)) fUk [(vv ldB)]) (.ite (vv ldUa) (.ite (vv ldUb) (.seq (.call (some (some (.local, ldHa), none)) fHn [(vv ldA)]) (.seq (.call (some (some (.local, ldHb), none)) fHn [(vv ldB)]) (.ite (hltE (vv ldHb) (vv ldHa)) (.seq (.call (some (some (.local, ldX), none)) UD.fUnfold [(vv ldA)]) (.ite (.cmp .equal (vv ldX) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldY), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldY), (vv ldB)]) (.return (vv ldR)))))) (.ite (hltE (vv ldHa) (vv ldHb)) (.seq (.call (some (some (.local, ldX), none)) UD.fUnfold [(vv ldB)]) (.ite (.cmp .equal (vv ldX) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldY), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldA), (vv ldY)]) (.return (vv ldR)))))) (.seq (.call (some (some (.local, ldS), none)) fSq [(vv ldA), (vv ldB)]) (.ite (.op .and [(hsrE (vv ldHa) (vv ldHb)), (vv ldS)]) (.seq (.call (some (some (.local, ldP), none)) fDsp [(vv kFu), (vv kD), (vv ldA), (vv ldB)]) (.ite (vv ldP) (.return (.const 1)) (.seq (.call (some (some (.local, ldX2), none)) UD.fUnfold [(vv ldA)]) (.seq (.call (some (some (.local, ldY2), none)) UD.fUnfold [(vv ldB)]) (.ite (.cmp .equal (vv ldX2) (.const 0)) (.return (.const 0)) (.ite (.cmp .equal (vv ldY2) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldZ), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX2), (.const 1)])]) (.seq (.call (some (some (.local, ldZ2), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldY2), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldZ), (vv ldZ2)]) (.return (vv ldR))))))))))) (.seq (.call (some (some (.local, ldX2), none)) UD.fUnfold [(vv ldA)]) (.seq (.call (some (some (.local, ldY2), none)) UD.fUnfold [(vv ldB)]) (.ite (.cmp .equal (vv ldX2) (.const 0)) (.return (.const 0)) (.ite (.cmp .equal (vv ldY2) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldZ), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX2), (.const 1)])]) (.seq (.call (some (some (.local, ldZ2), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldY2), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldZ), (vv ldZ2)]) (.return (vv ldR))))))))))))))) (.seq (.call (some (some (.local, ldZ), none)) fTu [(vv kFu), (vv kD), (vv ldB)]) (.ite (.cmp .equal (vv ldZ) (.const 0)) (.seq (.call (some (some (.local, ldX), none)) UD.fUnfold [(vv ldA)]) (.ite (.cmp .equal (vv ldX) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldY), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldY), (vv ldB)]) (.return (vv ldR)))))) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldA), (.op .sub [(vv ldZ), (.const 1)])]) (.return (vv ldR)))))) (.ite (vv ldUb) (.seq (.call (some (some (.local, ldZ), none)) fTu [(vv kFu), (vv kD), (vv ldA)]) (.ite (.cmp .equal (vv ldZ) (.const 0)) (.seq (.call (some (some (.local, ldX), none)) UD.fUnfold [(vv ldB)]) (.ite (.cmp .equal (vv ldX) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldY), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldA), (vv ldY)]) (.return (vv ldR)))))) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (.op .sub [(vv ldZ), (.const 1)]), (vv ldB)]) (.return (vv ldR))))) (.return (.const 0))))))
+def ldLocals : List MlS := [ldUa, ldUb, ldX, ldY, ldZ, ldR, ldHa, ldHb, ldS, ldP, ldX2, ldY2, ldZ2, ldW]
+def ldBody : ProgHOL 64 := prologue ldLocals (.seq (.call (some (some (.local, ldUa), none)) fUk [(vv ldA)]) (.seq (.call (some (some (.local, ldUb), none)) fUk [(vv ldB)]) (.ite (vv ldUa) (.ite (vv ldUb) (.seq (.call (some (some (.local, ldHa), none)) fHn [(vv ldA)]) (.seq (.call (some (some (.local, ldHb), none)) fHn [(vv ldB)]) (.ite (hltE (vv ldHb) (vv ldHa)) (.seq (.call (some (some (.local, ldX), none)) UD.fUnfold [(vv ldA)]) (.ite (.cmp .equal (vv ldX) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldY), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldY), (vv ldB)]) (.return (vv ldR)))))) (.ite (hltE (vv ldHa) (vv ldHb)) (.seq (.call (some (some (.local, ldX), none)) UD.fUnfold [(vv ldB)]) (.ite (.cmp .equal (vv ldX) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldY), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldA), (vv ldY)]) (.return (vv ldR)))))) (.seq (.call (some (some (.local, ldS), none)) fSq [(vv ldA), (vv ldB)]) (.ite (.op .and [(hsrE (vv ldHa) (vv ldHb)), (vv ldS)]) (.seq (.call (some (some (.local, ldP), none)) fDsp [(vv kFu), (vv kD), (vv ldA), (vv ldB)]) (.ite (vv ldP) (.return (.const 1)) (.seq (.call (some (some (.local, ldX2), none)) UD.fUnfold [(vv ldA)]) (.seq (.call (some (some (.local, ldY2), none)) UD.fUnfold [(vv ldB)]) (.ite (.cmp .equal (vv ldX2) (.const 0)) (.return (.const 0)) (.ite (.cmp .equal (vv ldY2) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldZ), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX2), (.const 1)])]) (.seq (.call (some (some (.local, ldZ2), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldY2), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldZ), (vv ldZ2)]) (.return (vv ldR))))))))))) (.seq (.call (some (some (.local, ldX2), none)) UD.fUnfold [(vv ldA)]) (.seq (.call (some (some (.local, ldY2), none)) UD.fUnfold [(vv ldB)]) (.ite (.cmp .equal (vv ldX2) (.const 0)) (.return (.const 0)) (.ite (.cmp .equal (vv ldY2) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldZ), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX2), (.const 1)])]) (.seq (.call (some (some (.local, ldZ2), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldY2), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldZ), (vv ldZ2)]) (.return (vv ldR))))))))))))))) (.seq (.call (some (some (.local, ldW), none)) fSoe [(vv ldB), (vv ldA)]) (.ite (.cmp .equal (vv ldW) (.const 0)) (.seq (.call (some (some (.local, ldZ), none)) fTu [(vv kFu), (vv kD), (vv ldB)]) (.ite (.cmp .equal (vv ldZ) (.const 0)) (.seq (.call (some (some (.local, ldX), none)) UD.fUnfold [(vv ldA)]) (.ite (.cmp .equal (vv ldX) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldY), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldY), (vv ldB)]) (.return (vv ldR)))))) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldA), (.op .sub [(vv ldZ), (.const 1)])]) (.return (vv ldR))))) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldA), (.op .sub [(vv ldW), (.const 1)])]) (.return (vv ldR)))))) (.ite (vv ldUb) (.seq (.call (some (some (.local, ldW), none)) fSoe [(vv ldA), (vv ldB)]) (.ite (.cmp .equal (vv ldW) (.const 0)) (.seq (.call (some (some (.local, ldZ), none)) fTu [(vv kFu), (vv kD), (vv ldA)]) (.ite (.cmp .equal (vv ldZ) (.const 0)) (.seq (.call (some (some (.local, ldX), none)) UD.fUnfold [(vv ldB)]) (.ite (.cmp .equal (vv ldX) (.const 0)) (.return (.const 0)) (.seq (.call (some (some (.local, ldY), none)) fWC [(vv kFu), (.const 1), (vv kD), (.op .sub [(vv ldX), (.const 1)])]) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (vv ldA), (vv ldY)]) (.return (vv ldR)))))) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (.op .sub [(vv ldZ), (.const 1)]), (vv ldB)]) (.return (vv ldR))))) (.seq (.call (some (some (.local, ldR), none)) fDq [(vv kFu), (vv kD), (.op .sub [(vv ldW), (.const 1)]), (vv ldB)]) (.return (vv ldR))))) (.return (.const 0))))))
 
-structure LdCodes (C : Ctx) : Prop where
+structure LdCodes (C : Ctx) (Bsoe : ProgHOL 64) : Prop where
+  soe : C.code.lookup fSoe = some (soeParams.map (fun p => (p, ShapeHOL.one)), Bsoe, .one)
   uk : C.code.lookup fUk = some ([ukE].map (fun p => (p, ShapeHOL.one)), ukBody C, .one)
   hn : C.code.lookup fHn = some ([hnE].map (fun p => (p, ShapeHOL.one)), hnBody C, .one)
   sq : C.code.lookup fSq = some (sqParams.map (fun p => (p, ShapeHOL.one)), sqBody, .one)
@@ -749,7 +813,7 @@ structure LdCodes (C : Ctx) : Prop where
 section
 variable {σ : Type}
 
-theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : LdCodes C) (Q : AState → Prop) (d : Nat) (hdd : d < 2 ^ 63)
+theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Bsoe : ProgHOL 64) (hc : LdCodes C Bsoe) (Q : AState → Prop) (d : Nat) (hdd : d < 2 ^ 63)
     (hQuk : ∀ s1 e a s2, Q s1 → unfoldableHead C.fe e s1 = .ok (a, s2) → Q s2)
     (hQhn : ∀ s1 e a s2, Q s1 → headHint C.fe e s1 = .ok (a, s2) → Q s2)
     (hQsq : ∀ s1 a b r s2, Q s1 → sameConstHeads a b s1 = .ok (r, s2) → Q s2)
@@ -757,6 +821,9 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : LdCodes C
     (hQuf : ∀ s1 e r s2, Q s1 → unfoldDefinition C.fe e s1 = .ok (r, s2) → Q s2)
     (hQwc : ∀ s1 c d e r s2, Q s1 → (knot mode C n).whnfCore c d e s1 = .ok (r, s2) → Q s2)
     (hQds : ∀ s1 d a b r s2, Q s1 → defeqSpine (knot mode C n) C.fe d a b s1 = .ok (r, s2) → Q s2)
+    (hQso : ∀ s1 a b r s2, Q s1 → strOfListExpand C.fe a b s1 = .ok (r, s2) → Q s2)
+    (hSO : ∀ (H : List (BitVec 64)) s1, C.H <+: H → Q s1 → ∀ a b, SpecR (σ := σ) (Pre (ctxH C H) s1 (soeParams.zip
+      [Enc.idxW a, Enc.idxW b])) Bsoe s1 (strOfListExpand C.fe a b) (UD.PostO (ctxH C H)))
     (hUK : ∀ (H : List (BitVec 64)) s1, C.H <+: H → Q s1 → ∀ e, SpecR (σ := σ) (Pre (ctxH C H) s1 ([ukE].zip [Enc.idxW e])) (ukBody C) s1
       (unfoldableHead C.fe e) (PostB (ctxH C H)))
     (hHN : ∀ (H : List (BitVec 64)) s1, C.H <+: H → Q s1 → ∀ e, SpecR (σ := σ) (Pre (ctxH C H) s1 ([hnE].zip [Enc.idxW e])) (hnBody C) s1
@@ -807,15 +874,39 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : LdCodes C
   · refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     try dsimp only
-    refine specR_callNIH (C := ctxH C H2) ldZ fTu tuParams [(vv kFu), (vv kD), (vv ldA)] tuBody
+    refine specR_callNIH (C := ctxH C H2) ldW fSoe soeParams [(vv ldA), (vv ldB)] Bsoe
+      [Enc.idxW a, Enc.idxW b] (by decide) rfl (by decide) hc.soe
+      ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
+      (fun r_ w s' st => strOfListExpand C.fe a b s2 = .ok (r_, s') ∧ UD.PostO (ctxH C H2) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ strOfListExpand C.fe a b s2 = .ok (r_, s'))
+      (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
+      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu soeParams _ rfl hlk) (hSO H2 s2 hpa2 hq2 a b)))
+      (fun oe we sE HE hpe ⟨hwe, hrune⟩ => ?_)
+    have hqE := hQso s2 a b oe sE hq2 hrune
+    have hpaE : C.H <+: HE := hpa2.trans hpe
+    subst hwe
+    rcases oe with _ | oev
+    swap
+    · refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne oev) (fun h => absurd rfl h) (fun _ => ?_)
+      try dsimp only
+      refine specR_congr (m' := deltaQuick mode (knot mode C n) d oev b >>= fun r => pure r) (by simp) ?_
+      refine specR_callNIH (C := ctxH C HE) ldR fDq dqParams [vv kFu, vv kD, .op .sub [vv ldW, .const 1], vv ldB] (dqBody C)
+        [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW oev, Enc.idxW b] (by decide) rfl (by decide) hc.dq
+        ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [sev, Env.get, ldParams, ctxEnv, optWG]; exact BitVec.add_sub_cancel _ _, by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
+        (PostDS (ctxH C HE)) (fun r_ w _ H' => dsW C H' r_ w) (fun r_ w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+        (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dqParams _ rfl hlk) (hDQ HE sE hpaE hqE oev b))
+        (fun r7 w7 s7 H7 hp7 hw7 => ?_)
+      exact specR_returnI _ w7 (by simp) (fun t ht => ⟨H7, hpaE.trans hp7, hw7, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    try dsimp only
+    refine specR_callNIH (C := ctxH C HE) ldZ fTu tuParams [(vv kFu), (vv kD), (vv ldA)] tuBody
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a] (by decide) rfl (by decide) hc.tu
       ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
-      (fun r_ w s' st => tryUnfoldProjApp (knot mode C n) d a s2 = .ok (r_, s') ∧ UD.PostO (ctxH C H2) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ tryUnfoldProjApp (knot mode C n) d a s2 = .ok (r_, s'))
+      (fun r_ w s' st => tryUnfoldProjApp (knot mode C n) d a sE = .ok (r_, s') ∧ UD.PostO (ctxH C HE) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ tryUnfoldProjApp (knot mode C n) d a sE = .ok (r_, s'))
       (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
-      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu tuParams _ rfl hlk) (hTU H2 s2 hpa2 hq2 d a hdd)))
+      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu tuParams _ rfl hlk) (hTU HE sE hpaE hqE d a hdd)))
       (fun oz w3 s3 H3 hp3 ⟨hw3, hrun3⟩ => ?_)
-    have hq3 := hQtu s2 d a oz s3 hq2 hrun3
-    have hpa3 : C.H <+: H3 := hpa2.trans hp3
+    have hq3 := hQtu sE d a oz s3 hqE hrun3
+    have hpa3 : C.H <+: H3 := hpaE.trans hp3
     subst hw3
     rcases oz with _ | ozv
     · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
@@ -870,15 +961,39 @@ theorem lds_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hc : LdCodes C
   · refine specR_ifI _ 1 (by simp [boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
     refine specR_ifI _ 0 (by simp [boolW]) (fun h => absurd rfl h) (fun _ => ?_)
     try dsimp only
-    refine specR_callNIH (C := ctxH C H2) ldZ fTu tuParams [(vv kFu), (vv kD), (vv ldB)] tuBody
+    refine specR_callNIH (C := ctxH C H2) ldW fSoe soeParams [(vv ldB), (vv ldA)] Bsoe
+      [Enc.idxW b, Enc.idxW a] (by decide) rfl (by decide) hc.soe
+      ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
+      (fun r_ w s' st => strOfListExpand C.fe b a s2 = .ok (r_, s') ∧ UD.PostO (ctxH C H2) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ strOfListExpand C.fe b a s2 = .ok (r_, s'))
+      (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
+      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu soeParams _ rfl hlk) (hSO H2 s2 hpa2 hq2 b a)))
+      (fun oe we sE HE hpe ⟨hwe, hrune⟩ => ?_)
+    have hqE := hQso s2 b a oe sE hq2 hrune
+    have hpaE : C.H <+: HE := hpa2.trans hpe
+    subst hwe
+    rcases oe with _ | oev
+    swap
+    · refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact idxW_add_one_ne oev) (fun h => absurd rfl h) (fun _ => ?_)
+      try dsimp only
+      refine specR_congr (m' := deltaQuick mode (knot mode C n) d a oev >>= fun r => pure r) (by simp) ?_
+      refine specR_callNIH (C := ctxH C HE) ldR fDq dqParams [vv kFu, vv kD, vv ldA, .op .sub [vv ldW, .const 1]] (dqBody C)
+        [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW oev] (by decide) rfl (by decide) hc.dq
+        ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [sev, Env.get, ldParams, ctxEnv, optWG]; exact BitVec.add_sub_cancel _ _, trivial⟩
+        (PostDS (ctxH C HE)) (fun r_ w _ H' => dsW C H' r_ w) (fun r_ w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+        (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu dqParams _ rfl hlk) (hDQ HE sE hpaE hqE a oev))
+        (fun r7 w7 s7 H7 hp7 hw7 => ?_)
+      exact specR_returnI _ w7 (by simp) (fun t ht => ⟨H7, hpaE.trans hp7, hw7, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    try dsimp only
+    refine specR_callNIH (C := ctxH C HE) ldZ fTu tuParams [(vv kFu), (vv kD), (vv ldB)] tuBody
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b] (by decide) rfl (by decide) hc.tu
       ⟨by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], by simp +decide [Env.get, ldParams, ctxEnv], trivial⟩
-      (fun r_ w s' st => tryUnfoldProjApp (knot mode C n) d b s2 = .ok (r_, s') ∧ UD.PostO (ctxH C H2) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ tryUnfoldProjApp (knot mode C n) d b s2 = .ok (r_, s'))
+      (fun r_ w s' st => tryUnfoldProjApp (knot mode C n) d b sE = .ok (r_, s') ∧ UD.PostO (ctxH C HE) r_ w s' st) (fun r_ w s' H' => w = optW r_ ∧ tryUnfoldProjApp (knot mode C n) d b sE = .ok (r_, s'))
       (fun r_ w s' st ⟨hr, H', hp', hw, hsr⟩ => ⟨H', hp', ⟨hw, hr⟩, hsr⟩)
-      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu tuParams _ rfl hlk) (hTU H2 s2 hpa2 hq2 d b hdd)))
+      (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu tuParams _ rfl hlk) (hTU HE sE hpaE hqE d b hdd)))
       (fun oz w8 s8 H8 hp8 ⟨hw8, hrun8⟩ => ?_)
-    have hq8 := hQtu s2 d b oz s8 hq2 hrun8
-    have hpa8 : C.H <+: H8 := hpa2.trans hp8
+    have hq8 := hQtu sE d b oz s8 hqE hrun8
+    have hpa8 : C.H <+: H8 := hpaE.trans hp8
     subst hw8
     rcases oz with _ | ozv
     · refine specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))

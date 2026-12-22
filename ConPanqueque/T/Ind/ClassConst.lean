@@ -170,7 +170,7 @@ theorem gcc_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
     rw [hrel]
     refine specR_failIteT (c := false) _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd h (by decide)) (fun _ => rfl) (fun _ => ?_)
-    simp only [pure_bind]
+    try simp only [pure_bind]
     -- litShapeOk
     refine specR_callNIH (C := ctxH C C.H) cvR fLso [lsQ] [vv cvQ] LB [cellA C q] (by decide) rfl (by decide) hcl
       ⟨(by simp +decide [Env.get, gccParams, ctxEnv]), trivial⟩ (PostB (ctxH C C.H)) (fun b w _ _ => w = boolW b)

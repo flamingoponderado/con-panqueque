@@ -22,6 +22,7 @@ structure IbioAll (C : Ctx) : Prop where
   sort : C.code.lookup fInternSort = some ([(lEu, .one)], sortBody, .one)
   ic : C.code.lookup fInternConst = some ([(lEn, .one), (lEus, .one)], constBody, .one)
   ik : IkCodes C
+  sp : Str.PartCodes C
   io : C.code.lookup fIO = some (pmap kParams, inferIOE C fIOB, .one)
   cw : C.code.lookup fW = some (pmap kParams, whnfE C fWB, .one)
   cI : C.code.lookup ExI.fInst1F = some ([pFu, pH, ExI.pV, ExI.pD].map (fun p => (p, ShapeHOL.one)),
@@ -55,14 +56,14 @@ theorem pjio_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
 
 theorem ibio_body (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx}
     (hok : CtxOK C) (hc : IbioAll C) (hn : n < 2 ^ 64) (hE : Ents (σ := σ) mode n C)
-    (s : AState) (d : Nat) (e : EIdx) (hd : d < 2 ^ 63) :
+    (Blb : ProgHOL 64) (hLB : Str.LitByteAt σ C Blb) (s : AState) (d : Nat) (e : EIdx) (hd : d < 2 ^ 63) :
     SpecR (σ := σ) (Pre C s (kParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e])) ibioBody s
       (ConRon.Arena.inferBodyIO (CoreFnsA.ioView (knot mode C n)) C.fe d e) (PostK C) :=
   ibio_spec mode n C _ _ _ _ _ _ _ _ hc.ibio s d e (by omega)
     (fun u => is_spec ra C hok hc.lsucc hc.sort s u)
     (fun c us _ => ikIO_spec C hok hc.ik.mg hc.ik.mp hc.ik.ct s c us
       (fun ci _ ok hf _ hblk => ct_pre ra hok hc.ik s hf ok hblk us))
-    (fun l hv => il_spec ra C hok hc.ic s e l hv)
+    (fun l hv => il_spec ra C hok hc.ic hc.sp Blb hLB s e l hv)
     (fun ty b => qfo_spec ra mode n C hok hc.io hc.cw hc.cI hc.cI' hc.fv hc.im hc.sort hE.hIO hE.hW s d hd ty b)
     (fun ty b => qmo_spec ra mode n C hok hc.io hc.cI hc.cI' hc.fv hc.cA hc.cA' hE.hIO s d hd ty b)
     (qao_spec ra mode n C hok hc.qao hE.hIO hE.hW s d hd e)

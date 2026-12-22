@@ -1,4 +1,4 @@
-import ConPanqueque.T.Core.AndRescue
+import ConPanqueque.T.Core.EtaProjs
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena

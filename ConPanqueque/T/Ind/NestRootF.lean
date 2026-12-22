@@ -29,6 +29,7 @@ def nrfDn := ofString "nrf_dn"
 def nrfPs := ofString "nrf_ps"
 def nrfPg := ofString "nrf_pg"
 def nrfSrt := ofString "nrf_srt"
+def nrfBd := ofString "nrf_bd"
 def nrfL := ofString "nrf_l"
 def nrfP := ofString "nrf_p"
 def nrfCs := ofString "nrf_cs"
@@ -40,7 +41,7 @@ def nrfOuts2 := ofString "nrf_outs2"
 def nrfR2 := ofString "nrf_r2"
 def fNrf := ofString "nestRootF"
 
-def nrfParams : List MlS := [nrfT, nrfNs, nrfOuts, nrfMs, nrfNP, nrfHi, nrfUs, nrfDH, nrfDn, nrfPs, nrfPg, nrfSrt]
+def nrfParams : List MlS := [nrfT, nrfNs, nrfOuts, nrfMs, nrfNP, nrfHi, nrfUs, nrfDH, nrfDn, nrfPs, nrfPg, nrfSrt, nrfBd]
 def nrfLocals : List MlS := [nrfL, nrfP, nrfCs, nrfE0, nrfR, nrfO, nrfNs2, nrfOuts2, nrfR2]
 
 def nrfBody (C : Ctx) : ProgHOL 64 := prologue nrfLocals
@@ -51,13 +52,13 @@ def nrfBody (C : Ctx) : ProgHOL 64 := prologue nrfLocals
     (alloc1 C nrfE0 (.const 0)
     (.seq (.call (some (some (.local, nrfR), none)) fNcg
         [vv nrfCs, .const 0, vv nrfNs, vv nrfE0, vv nrfHi, vv nrfUs, vv nrfPs, vv nrfDH, vv nrfDn, vv nrfMs, vv nrfPg,
-          .const 0, .const 1, vv nrfMs, vv nrfNP, vv nrfUs, vv nrfPs, vv nrfSrt])
+          .const 0, .const 1, vv nrfMs, vv nrfNP, vv nrfUs, vv nrfPs, vv nrfSrt, vv nrfBd])
     (.seq (.assign .local nrfO (.load .one (vv nrfR)))
     (.seq (.assign .local nrfNs2 (.load .one (.op .add [vv nrfR, .const 8])))
     (.seq (.call (some (some (.local, nrfOuts2), none)) ExPre.fAppend [vv nrfOuts, vv nrfO])
     (.seq (.call (some (some (.local, nrfR2), none)) fNrf
         [.op .add [vv nrfT, .const 1], vv nrfNs2, vv nrfOuts2, vv nrfMs, vv nrfNP, vv nrfHi, vv nrfUs, vv nrfDH,
-          vv nrfDn, vv nrfPs, vv nrfPg, vv nrfSrt])
+          vv nrfDn, vv nrfPs, vv nrfPg, vv nrfSrt, vv nrfBd])
       (.return (vv nrfR2))))))))))
     (alloc2 C nrfR (vv nrfOuts) (vv nrfNs) (.return (vv nrfR)))))
 
@@ -94,7 +95,7 @@ theorem nrf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       (s : AState), ms.length - t = f → t ≤ ms.length → C.H <+: H → NSRep C H ons ns → PRep C H oouts (OutsRep C) outs →
       SpecR (σ := σ) (Pre (ctxH C H) s (nrfParams.zip [BitVec.ofNat 64 t, cellA C ons, cellA C oouts, cellA C om,
         BitVec.ofNat 64 ctx.nP, BitVec.ofNat 64 (ctx.hiAt 0), Enc.idxW ctx.lvls, cellA C pdh,
-        BitVec.ofNat 64 ctx.params.length, cellA C pp, cellA C pg, Enc.idxW ctx.sort])) (nrfBody C) s
+        BitVec.ofNat 64 ctx.params.length, cellA C pp, cellA C pg, Enc.idxW ctx.sort, boolW ctx.bound])) (nrfBody C) s
         (nestRoot mode C.fe ctx holes ((ms.drop t).map (·.ctors)) ns outs) (PostNRF (ctxH C H)) := by
   have hok := hG.hok
   have hE := hG.hE
@@ -146,13 +147,13 @@ theorem nrf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     have hnms : PtrsRep C C.H om (NameRep C C.H) ctx.names := by rw [hE.hN]; exact ptrsRep_names hM
     refine specR_callNIH (C := ctxH C _) nrfR fNcg ncgParams
       [vv nrfCs, .const 0, vv nrfNs, vv nrfE0, vv nrfHi, vv nrfUs, vv nrfPs, vv nrfDH, vv nrfDn, vv nrfMs, vv nrfPg,
-        .const 0, .const 1, vv nrfMs, vv nrfNP, vv nrfUs, vv nrfPs, vv nrfSrt] (ncgBody C)
+        .const 0, .const 1, vv nrfMs, vv nrfNP, vv nrfUs, vv nrfPs, vv nrfSrt, vv nrfBd] (ncgBody C)
       ([cellA C ol, BitVec.ofNat 64 0, cellA C ons, cellA C Ha.length, BitVec.ofNat 64 (ctx.hiAt 0), Enc.idxW ctx.lvls,
         cellA C pp, cellA C pdh, BitVec.ofNat 64 ctx.params.length, cellA C om, cellA C pg, BitVec.ofNat 64 0,
         rtW true] ++ cxW C om ctx pp)
       (by decide) rfl (by decide) hcode.nfr.ncg
       ⟨by simp +decide [sev, Env.get_cons] <;> rfl, rfl, (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), by simp +decide [sev, Env.get_cons] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]),
-        (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), rfl, rfl, (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), trivial⟩
+        (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), rfl, rfl, (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, cxW, ctxEnv]), trivial⟩
       (PostNCG (ctxH C _)) (fun r w _ H' => ∃ o oo on, w = cellA C o ∧ H'[o]? = some (cellA C oo) ∧
         PRep C H' oo (OutRep C) r.1 ∧ H'[o + 1]? = some (cellA C on) ∧ NSRep C H' on r.2)
       (fun r w s' st ⟨H', o, oo, on, hp', hw, h1, h2, h3, h4, hsr⟩ => ⟨H', hp', ⟨o, oo, on, hw, h1, h2, h3, h4⟩, hsr⟩)
@@ -180,13 +181,13 @@ theorem nrf_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     have hpH2 : C.H <+: H2 := ((hp.trans hpa').trans hp1').trans hp2
     refine specR_callNIH (C := ctxH C H2) nrfR2 fNrf nrfParams
       [.op .add [vv nrfT, .const 1], vv nrfNs2, vv nrfOuts2, vv nrfMs, vv nrfNP, vv nrfHi, vv nrfUs, vv nrfDH, vv nrfDn,
-        vv nrfPs, vv nrfPg, vv nrfSrt] (nrfBody C)
+        vv nrfPs, vv nrfPg, vv nrfSrt, vv nrfBd] (nrfBody C)
       [BitVec.ofNat 64 (t + 1), cellA C on1, cellA C oo2, cellA C om, BitVec.ofNat 64 ctx.nP,
         BitVec.ofNat 64 (ctx.hiAt 0), Enc.idxW ctx.lvls, cellA C pdh, BitVec.ofNat 64 ctx.params.length, cellA C pp,
-        cellA C pg, Enc.idxW ctx.sort] (by decide) rfl (by decide) hcode.self
+        cellA C pg, Enc.idxW ctx.sort, boolW ctx.bound] (by decide) rfl (by decide) hcode.self
       ⟨by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]; exact e_succ t,
         by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl),
-        (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), trivial⟩
+        (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nrfParams, ctxEnv]), trivial⟩
       (PostNRF (ctxH C H2)) (fun r w _ H' => ∃ o oo on, w = cellA C o ∧ H'[o]? = some (cellA C oo) ∧
         PRep C H' oo (OutsRep C) r.1 ∧ H'[o + 1]? = some (cellA C on) ∧ NSRep C H' on r.2)
       (fun r w s' st ⟨H', o, oo, on, hp', hw, h1, h2, h3, h4, hsr⟩ => ⟨H', hp', ⟨o, oo, on, hw, h1, h2, h3, h4⟩, hsr⟩)

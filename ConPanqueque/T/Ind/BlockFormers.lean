@@ -1,4 +1,5 @@
 import ConPanqueque.T.Ind.EnvRules
+import ConPanqueque.T.Ind.Flags
 
 /-!
 # The block's formers and constructors in the environment heap
@@ -146,12 +147,12 @@ theorem cn_spec (C : Ctx) (hok : CtxOK C)
 end
 
 /-- `blockCapsAt`'s record at a present member, uniformly. -/
-def capsOf (p : BlockShape) (ms : MemberShape) (isRec : Bool) (nz : Bool) : IIndCaps :=
-  { eta := (ms.ctors.length == 1 && ms.nIdx == 0 && !isRec), all := p.memberNames, nparams := p.nP, nIdx := ms.nIdx,
+def capsOf (p : BlockShape) (i : Nat) (ms : MemberShape) (isRec : Bool) (nz : Bool) : IIndCaps :=
+  { eta := (ms.ctors.length == 1 && ms.nIdx == 0 && !isRec) && (p.flagsAt i).hasEta, all := p.memberNames, nparams := p.nP, nIdx := ms.nIdx,
     ctors := ms.ctors.map (·.1.name), neverZero := nz }
 
 theorem blockCapsAt_eq (p : BlockShape) (i : Nat) (isRec : Bool) (ms : MemberShape) (hmi : p.members[i]? = some ms) :
-    blockCapsAt p i isRec = (formerZ ms.declared >>= fun z => pure (capsOf p ms isRec z.isNever)) := by
+    blockCapsAt p i isRec = (formerZ ms.declared >>= fun z => pure (capsOf p i ms isRec z.isNever)) := by
   unfold blockCapsAt memberNeverZero
   simp only [hmi, bind_assoc, pure_bind]
   congr 1; funext z
@@ -159,7 +160,7 @@ theorem blockCapsAt_eq (p : BlockShape) (i : Nat) (isRec : Bool) (ms : MemberSha
   · simp [capsOf, hc]
   · simp only [capsOf, hc, List.length_singleton, List.map_cons, List.map_nil]
     congr 2
-    by_cases hn : ms.nIdx = 0 <;> cases isRec <;> simp [hn]
+    by_cases hn : ms.nIdx = 0 <;> cases isRec <;> cases (p.flagsAt i).hasEta <;> simp [hn]
   · simp [capsOf, hc]
 
 def fmM := ofString "fm_m"
@@ -177,28 +178,32 @@ def fmX := ofString "fm_x"
 def fmB := ofString "fm_b"
 def fmR := ofString "fm_r"
 def fmO := ofString "fm_o"
+def fmSh := ofString "fm_sh"
+def fmI := ofString "fm_i"
+def fmFl := ofString "fm_fl"
 def fFormerRec := ofString "formerRecW"
 
-def fmParams : List MlS := [fmM, fmIr, fmAll, fmNp, fmNz]
-def fmLocals : List MlS := [fmDc, fmNi, fmL, fmNc, fmE, fmV, fmX, fmB, fmR, fmO]
+def fmParams : List MlS := [fmM, fmIr, fmAll, fmNp, fmNz, fmSh, fmI]
+def fmLocals : List MlS := [fmDc, fmNi, fmL, fmNc, fmE, fmV, fmX, fmB, fmR, fmO, fmFl]
 
 /-- A former's environment record (member at `fmM`, the block's recursiveness, its names' environment block, its
-parameter count, its sort's never-zero bit). -/
+parameter count, its sort's never-zero bit, the block's shape and the member's position). -/
 def fmBody (C : Ctx) : ProgHOL 64 := prologue fmLocals
+  (.seq (.call (some (some (.local, fmFl), none)) fFga [vv fmSh, vv fmI])
   (.seq (.assign .local fmDc (.load .one (.op .add [vv fmM, .const 8])))
   (.seq (.assign .local fmNi (.load .one (.op .add [vv fmM, .const 16])))
   (.seq (.assign .local fmL (.load .one (.op .add [vv fmM, .const 24])))
   (.seq (.assign .local fmNc (.load .one (vv fmL)))
   (guardP fmNc 58
-  (.seq (.assign .local fmE (.op .and [.cmp .equal (vv fmNc) (.const 1),
-    .op .and [.cmp .equal (vv fmNi) (.const 0), .cmp .equal (vv fmIr) (.const 0)]]))
+  (.seq (.assign .local fmE (.op .and [.op .and [.cmp .equal (vv fmNc) (.const 1),
+    .op .and [.cmp .equal (vv fmNi) (.const 0), .cmp .equal (vv fmIr) (.const 0)]], flagT (vv fmFl) 16]))
   (allocP C fmV (.shift .lsl (.op .add [vv fmNc, .const 1]) (.const 3))
   (.seq (.store (vv fmV) (vv fmNc))
   (.seq (.call (some (some (.local, fmX), none)) fCnFill [vv fmL, vv fmV, .const 0, vv fmNc])
   (envBlkP C fmB fmV fmNc fmX
   (.seq (.call (some (some (.local, fmO), none)) fConstRec
     [vv fmDc, .const 3, vv fmE, vv fmAll, vv fmNp, vv fmNi, vv fmB, vv fmNz])
-    (.return (vv fmO)))))))))))))
+    (.return (vv fmO))))))))))))))
 
 section
 variable {σ : Type}
@@ -232,16 +237,32 @@ theorem eta_word (a b : Nat) (r : Bool) (ha : a < 2 ^ 63) (hb : b < 2 ^ 63) :
 
 /-- **A former's record**, its capabilities `blockCapsAt`'s. -/
 theorem fm_spec (C : Ctx) (hok : CtxOK C)
+    (hcg : C.code.lookup fFga = some (fgaParams.map (fun p => (p, ShapeHOL.one)), fgaBody, .one))
     (hcp : C.code.lookup fCpy = some (cpParams.map (fun p => (p, ShapeHOL.one)), cpyBody, .one))
     (hcn : C.code.lookup fCnFill = some (cnParams.map (fun p => (p, ShapeHOL.one)), cnBody, .one))
     (hcw : C.code.lookup fConstRec = some (cwParams.map (fun p => (p, ShapeHOL.one)), cwBody C, .one))
     (p : BlockShape) (ms : MemberShape) (om : Nat)
-    (hmr : MemberRep C C.H om ms) (isRec : Bool) (wAll : BitVec 64) (hall : ENList C.EB C.EH wAll p.memberNames)
+    (hmr : MemberRep C C.H om ms) (osh i : Nat) (hsh : ShapeRep C C.H osh p) (hmi : p.members[i]? = some ms) (isRec : Bool) (wAll : BitVec 64) (hall : ENList C.EB C.EH wAll p.memberNames)
     (hnp : p.nP < 2 ^ 63) (hni : ms.nIdx < 2 ^ 63) (hlps : ms.declared.levelParams.length < 2 ^ 60) (nz : Bool)
     (s : AState) :
-    SpecR (σ := σ) (Pre C s (fmParams.zip [cellA C om, boolW isRec, wAll, BitVec.ofNat 64 p.nP, boolW nz])) (fmBody C) s
-      (pure (IConstantInfo.indInfo ms.declared (capsOf p ms isRec nz))) (PostFM C) := by
+    SpecR (σ := σ) (Pre C s (fmParams.zip [cellA C om, boolW isRec, wAll, BitVec.ofNat 64 p.nP, boolW nz,
+        cellA C osh, BitVec.ofNat 64 i])) (fmBody C) s
+      (pure (IConstantInfo.indInfo ms.declared (capsOf p i ms isRec nz))) (PostFM C) := by
   refine specR_prologue (postFM_locals _) (fm_none _ _) ?_
+  have hil : i < p.members.length := (List.getElem?_eq_some_iff.mp hmi).1
+  refine specR_congr (m' := pure (p.flagsAt i) >>= fun _ => pure (IConstantInfo.indInfo ms.declared (capsOf p i ms isRec nz)))
+    (by simp) ?_
+  refine specR_callNIH (C := C) fmFl fFga fgaParams [vv fmSh, vv fmI] fgaBody [cellA C osh, BitVec.ofNat 64 i]
+    (by decide) rfl (by decide) hcg
+    ⟨by simp +decide [sev, Env.get, fmParams, ctxEnv], by simp +decide [sev, Env.get, fmParams, ctxEnv], trivial⟩
+    (fun a w s' st => (pure (p.flagsAt i) : AM _) s = .ok (a, s') ∧ PostFga C s a w s' st)
+    (fun a w s' H' => a = p.flagsAt i ∧ s' = s ∧ H' = C.H ∧ w = flagW a)
+    (fun a w s' st ⟨hr, h1, h2, h3⟩ => ⟨C.H, List.prefix_refl _, ⟨(AM.pure_ok hr).1, h1, rfl, h2⟩, by subst h1; exact h3⟩)
+    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu fgaParams _ rfl hlk)
+      (fga_spec C hok p osh hsh i hil (fun m hm => by rw [hmi] at hm; cases hm; omega) s)))
+    (fun fl w s' H' _ ⟨e0, e1, e2, e3⟩ => ?_)
+  subst e0 e2 e3
+  obtain rfl := e1.symm
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
   have hHN' : C.H.length ≤ C.HN := hHN
   have hlay := hok.heapLay
@@ -260,8 +281,14 @@ theorem fm_spec (C : Ctx) (hok : CtxOK C)
     · omega
   refine specR_guardI fmNc ms.ctors.length 58 (by decide) (by simp [Env.get]) (by omega) (fun hc58 => ?_)
   have hp1' : C.H <+: C.H := List.prefix_refl _
-  refine specR_assignI fmE _ (boolW (ms.ctors.length == 1 && ms.nIdx == 0 && !isRec)) (by decide)
+  have hew : boolW ((ms.ctors.length == 1 && ms.nIdx == 0 && !isRec) && (p.flagsAt i).hasEta) =
+      boolW (ms.ctors.length == 1 && ms.nIdx == 0 && !isRec) &&& boolW (p.flagsAt i).hasEta := by
+    cases (ms.ctors.length == 1 && ms.nIdx == 0 && !isRec) <;> cases (p.flagsAt i).hasEta <;> decide
+  refine specR_assignI fmE _ (boolW ((ms.ctors.length == 1 && ms.nIdx == 0 && !isRec) && (p.flagsAt i).hasEta)) (by decide)
     (by
+      rw [hew]
+      refine sev_andE ?_ (sev_flagT (w := flagW (p.flagsAt i)) (by simp +decide [sev, Env.get_cons]) (by decide)
+        (flagW_eta _))
       simp +decide only [sev, sev_vv, Env.get, Env.get_cons, fmParams, ctxEnv, ite_true, ite_false, List.zip,
         List.append, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]
       simp +decide [Env.get, fmParams, ctxEnv]
@@ -325,10 +352,10 @@ theorem fm_spec (C : Ctx) (hok : CtxOK C)
   -- the record
   have hok4 : CtxOK (ctxE (ctxH C H3) EH1) := ctxOK_E (ctxOK_H hok H3) hpe1
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ =>
-    (pure (IConstantInfo.indInfo ms.declared (capsOf p ms isRec nz)) : AM _)) (by simp) ?_
+    (pure (IConstantInfo.indInfo ms.declared (capsOf p i ms isRec nz)) : AM _)) (by simp) ?_
   refine specR_callNC (C := ctxE (ctxH C H3) EH1) fmO fConstRec cwParams
     [vv fmDc, .const 3, vv fmE, vv fmAll, vv fmNp, vv fmNi, vv fmB, vv fmNz] (cwBody C)
-    [cellA C od, 3, boolW (ms.ctors.length == 1 && ms.nIdx == 0 && !isRec), wAll, BitVec.ofNat 64 p.nP,
+    [cellA C od, 3, boolW ((ms.ctors.length == 1 && ms.nIdx == 0 && !isRec) && (p.flagsAt i).hasEta), wAll, BitVec.ofNat 64 p.nP,
       BitVec.ofNat 64 ms.nIdx, ecell C C.EH.length, boolW nz]
     (by decide) rfl (by decide) hcw
     ⟨by simp +decide [sev, Env.get], rfl, by simp +decide [sev, Env.get],
@@ -336,11 +363,11 @@ theorem fm_spec (C : Ctx) (hok : CtxOK C)
       by simp +decide [sev, Env.get, fmParams, ctxEnv], by simp +decide [sev, Env.get] <;> rfl,
       by simp +decide [sev, Env.get, fmParams, ctxEnv], trivial⟩
     (fun a w s' st => (pure () : AM Unit) s = .ok (a, s') ∧
-      PostCW (ctxE (ctxH C H3) EH1) ms.declared 3 [boolW (ms.ctors.length == 1 && ms.nIdx == 0 && !isRec), wAll,
+      PostCW (ctxE (ctxH C H3) EH1) ms.declared 3 [boolW ((ms.ctors.length == 1 && ms.nIdx == 0 && !isRec) && (p.flagsAt i).hasEta), wAll,
         BitVec.ofNat 64 p.nP, BitVec.ofNat 64 ms.nIdx, ecell C C.EH.length, boolW nz] s a w s' st)
     (fun a w s' C' => s' = s ∧ ∃ EH2 o, C' = ctxE (ctxH C H3) EH2 ∧ EH1 <+: EH2 ∧ EH1.length ≤ o ∧ w = ecell C o ∧
       CVE C.EB EH2 (o + 1) ms.declared ∧ EH2[o]? = some 3 ∧
-      (∀ j (hj : j < 6), EH2[o + 4 + j]? = some ([boolW (ms.ctors.length == 1 && ms.nIdx == 0 && !isRec), wAll,
+      (∀ j (hj : j < 6), EH2[o + 4 + j]? = some ([boolW ((ms.ctors.length == 1 && ms.nIdx == 0 && !isRec) && (p.flagsAt i).hasEta), wAll,
         BitVec.ofNat 64 p.nP, BitVec.ofNat 64 ms.nIdx, ecell C C.EH.length, boolW nz] : List (BitVec 64))[j]))
     (fun a w s' st ⟨hr, h0, EH2, o, h1, h2, h3, h4, h5, h6, h7⟩ =>
       ⟨_, ⟨pure_run_unit _ _ _ hr, EH2, o, rfl, h1, h2, h3, h4, h5, fun j hj => h6 j (by simpa using hj)⟩,
@@ -369,15 +396,16 @@ end
 /-! ## The twin's block constants, effects first -/
 
 /-- The formers' records from never-zero bits. -/
-def formersOf (p : BlockShape) (isRec : Bool) (ms : List MemberShape) (nzs : List Bool) : List IConstantInfo :=
-  (ms.zip nzs).map fun a => .indInfo a.1.declared (capsOf p a.1 isRec a.2)
+def formersOf (p : BlockShape) (isRec : Bool) (ms : List MemberShape) (nzs : List Bool) (k : Nat := 0) :
+    List IConstantInfo :=
+  ((ms.zip nzs).zipIdx k).map fun a => .indInfo a.1.1.declared (capsOf p a.2 a.1.1 isRec a.1.2)
 
 theorem blockFormers_go (p : BlockShape) (isRec : Bool) :
     ∀ (l : List MemberShape) (k : Nat), l = p.members.drop k →
       ((l.map (·.declared)).zipIdx k).mapM (fun (a : IConstantVal × Nat) => do
           pure (IConstantInfo.indInfo a.1 (← blockCapsAt p a.2 isRec))) =
         (l.mapM fun ms => formerZ ms.declared >>= fun z => pure z.isNever) >>= fun nzs =>
-          pure (formersOf p isRec l nzs)
+          pure (formersOf p isRec l nzs k)
   | [], k, _ => by simp [formersOf]
   | ms :: l, k, hl => by
     have hk : p.members[k]? = some ms := by

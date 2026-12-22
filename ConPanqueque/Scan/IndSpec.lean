@@ -60,6 +60,17 @@ def SVal.opt : SVal → Option Nat
   | .n x => some x
   | _ => none
 
+/-- An optional flag in a slot: `.b x` for `some x`, the sentinel position `2 ^ 63` for `none`. -/
+def optBSV : Option Bool → SVal
+  | none => .p (2 ^ 63)
+  | some x => .b x
+
+def SVal.optB : SVal → Option Bool
+  | .b x => some x
+  | _ => none
+
+@[simp] theorem optB_optBSV (o : Option Bool) : (optBSV o).optB = o := by cases o <;> rfl
+
 @[simp] theorem opt_optSV (o : Option Nat) : (optSV o).opt = o := by cases o <;> rfl
 
 /-! ## The list loops -/
@@ -353,7 +364,7 @@ theorem scanRuleLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, ruleSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kCtor =>
           split
@@ -401,18 +412,18 @@ theorem scanRuleLoop_eq (b : ByteArray) :
       simp [n34, srMap]
     · rw [dite_eq_right h, dite_eq_right h]; rfl
 
-def indTypeSpec : ObjSpec := ⟨[(.kAll, 1, .natListDrop), (.kCtors, 2, .natList 0), (.kIsRec, 4, .bool 1), (.kIsReflexive, 8, .bool 2), (.kIsUnsafe, 16, .bool 3), (.kLevelParams, 32, .natList 4), (.kName, 64, .natSet 5), (.kNumIndices, 128, .natSet 6), (.kNumNested, 256, .natSet 7), (.kNumParams, 512, .natSet 8), (.kType, 1024, .natSet 9)], 2046⟩
+def indTypeSpec : ObjSpec := ⟨[(.kAll, 1, .natList 2), (.kCtors, 2, .natList 0), (.kIsRec, 4, .bool 1), (.kIsReflexive, 8, .boolDrop), (.kIsUnsafe, 16, .bool 3), (.kLevelParams, 32, .natList 4), (.kName, 64, .natSet 5), (.kNumIndices, 128, .natSet 6), (.kNumNested, 256, .natSet 7), (.kNumParams, 512, .natSet 8), (.kType, 1024, .natSet 9), (.kIsImpredicative, 2048, .bool 10), (.kIsK, 4096, .bool 11), (.kHasProjections, 8192, .bool 12), (.kHasEta, 16384, .bool 13), (.kHasLargeElim, 32768, .bool 14)], 2039⟩
 
-def indTypeOf (sl : List SVal) : IndTypeRec := (⟨⟨(sl.getD 5 default).nat, (sl.getD 4 default).list, (sl.getD 9 default).nat⟩, (sl.getD 0 default).list, (sl.getD 1 default).bool, (sl.getD 2 default).bool, (sl.getD 3 default).bool, (sl.getD 6 default).nat, (sl.getD 7 default).nat, (sl.getD 8 default).nat⟩)
+def indTypeOf (sl : List SVal) : IndTypeRec := (⟨⟨(sl.getD 5 default).nat, (sl.getD 4 default).list, (sl.getD 9 default).nat⟩, (sl.getD 0 default).list, (sl.getD 1 default).bool, (sl.getD 3 default).bool, (sl.getD 6 default).nat, (sl.getD 7 default).nat, (sl.getD 8 default).nat, (sl.getD 2 default).list, (sl.getD 10 default).optB, (sl.getD 11 default).optB, (sl.getD 12 default).optB, (sl.getD 13 default).optB, (sl.getD 14 default).optB⟩)
 
 theorem scanIndTypeLoop_eq (b : ByteArray) :
-    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (ctors : List Nat) (isRec : Bool) (isRefl : Bool) (isUns : Bool) (lps : List Nat) (nm : Nat) (nIdx : Nat) (nNest : Nat) (nP : Nat) (ty : Nat), b.size - i.toNat = msr →
-      scanIndTypeLoop b i wm seen ctors isRec isRefl isUns lps nm nIdx nNest nP ty =
-        srMap (indTypeOf) (objLoop indTypeSpec b i wm seen [.l ctors, .b isRec, .b isRefl, .b isUns, .l lps, .n nm, .n nIdx, .n nNest, .n nP, .n ty]) := by
+    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (ctors : List Nat) (isRec isUns : Bool) (lps : List Nat) (nm nIdx nNest nP ty : Nat) (al : List Nat) (fI fK fP fE fL : Option Bool), b.size - i.toNat = msr →
+      scanIndTypeLoop b i wm seen ctors isRec isUns lps nm nIdx nNest nP ty al fI fK fP fE fL =
+        srMap (indTypeOf) (objLoop indTypeSpec b i wm seen [.l ctors, .b isRec, .l al, .b isUns, .l lps, .n nm, .n nIdx, .n nNest, .n nP, .n ty, optBSV fI, optBSV fK, optBSV fP, optBSV fE, optBSV fL]) := by
   intro msr
   induction msr using Nat.strongRecOn with
   | _ msr ih =>
-    intro i wm seen ctors isRec isRefl isUns lps nm nIdx nNest nP ty hn
+    intro i wm seen ctors isRec isUns lps nm nIdx nNest nP ty al fI fK fP fE fL hn
     rw [scanIndTypeLoop, objLoop]
     by_cases h : i < b.usize
     · rw [dite_eq_left h, dite_eq_left h]
@@ -420,7 +431,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
       have hb := usizeInBounds b i h
       generalize b.uget i (usizeInBounds b i h) = c
       by_cases hw : isWs c
-      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
+      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
       simp only [hw, Bool.false_eq_true, ↓reduceIte]
       by_cases h125 : c = 125
       · subst h125
@@ -428,15 +439,14 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, indTypeSpec]
-          by_cases h2 : ((seen &&& 2046) != 2046) = true <;> simp only [h2, ↓reduceIte, srMap, Bool.false_eq_true] <;>
-            first | rfl | simp [indTypeOf, opt_optSV, SVal.pos, SVal.nat, SVal.list, SVal.bool]
+          by_cases h2 : ((seen &&& 2039) != 2039) = true <;> simp only [h2, ↓reduceIte, srMap, Bool.false_eq_true] <;> first | rfl | simp [indTypeOf, optB_optBSV, opt_optSV, SVal.pos, SVal.nat, SVal.list, SVal.bool]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
       · subst h44
         simp only [beq_self_eq_true, ↓reduceIte]
         cases wm
-        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
+        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
         · simp [srMap]
       have n44 : (c == 44) = false := beq_eq_false_iff_ne.mpr h44
       simp only [n44, Bool.false_eq_true, ↓reduceIte]
@@ -454,7 +464,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, indTypeSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kAll =>
           split
@@ -467,7 +477,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kCtors =>
@@ -481,7 +491,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kIsRec =>
@@ -495,7 +505,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kIsReflexive =>
@@ -509,7 +519,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kIsUnsafe =>
@@ -523,7 +533,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kLevelParams =>
@@ -537,7 +547,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kName =>
@@ -551,7 +561,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNumIndices =>
@@ -565,7 +575,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNumNested =>
@@ -579,7 +589,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNumParams =>
@@ -593,7 +603,7 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kType =>
@@ -607,9 +617,79 @@ theorem scanIndTypeLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
+        case kIsImpredicative =>
+          split
+          · simp [srMap]
+          simp only [stepVal]
+          cases hx : scanBool b v with
+          | err er => simp [srMap]
+          | ok x e =>
+            simp only
+            by_cases hie : i < e
+            · rw [dite_eq_left hie, dite_eq_left hie]
+              have := USize.lt_iff_toNat_lt.mp hie
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
+              simp only [applyUpd, List.set] <;> try rfl
+            · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
+        case kIsK =>
+          split
+          · simp [srMap]
+          simp only [stepVal]
+          cases hx : scanBool b v with
+          | err er => simp [srMap]
+          | ok x e =>
+            simp only
+            by_cases hie : i < e
+            · rw [dite_eq_left hie, dite_eq_left hie]
+              have := USize.lt_iff_toNat_lt.mp hie
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
+              simp only [applyUpd, List.set] <;> try rfl
+            · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
+        case kHasProjections =>
+          split
+          · simp [srMap]
+          simp only [stepVal]
+          cases hx : scanBool b v with
+          | err er => simp [srMap]
+          | ok x e =>
+            simp only
+            by_cases hie : i < e
+            · rw [dite_eq_left hie, dite_eq_left hie]
+              have := USize.lt_iff_toNat_lt.mp hie
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
+              simp only [applyUpd, List.set] <;> try rfl
+            · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
+        case kHasEta =>
+          split
+          · simp [srMap]
+          simp only [stepVal]
+          cases hx : scanBool b v with
+          | err er => simp [srMap]
+          | ok x e =>
+            simp only
+            by_cases hie : i < e
+            · rw [dite_eq_left hie, dite_eq_left hie]
+              have := USize.lt_iff_toNat_lt.mp hie
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
+              simp only [applyUpd, List.set] <;> try rfl
+            · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
+        case kHasLargeElim =>
+          split
+          · simp [srMap]
+          simp only [stepVal]
+          cases hx : scanBool b v with
+          | err er => simp [srMap]
+          | ok x e =>
+            simp only
+            by_cases hie : i < e
+            · rw [dite_eq_left hie, dite_eq_left hie]
+              have := USize.lt_iff_toNat_lt.mp hie
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl]
+              simp only [applyUpd, List.set] <;> try rfl
+            · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
       have n34 : (c == 34) = false := beq_eq_false_iff_ne.mpr h34
       simp [n34, srMap]
     · rw [dite_eq_right h, dite_eq_right h]; rfl
@@ -667,7 +747,7 @@ theorem scanIndCtorLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, indCtorSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kCidx =>
           split
@@ -785,18 +865,18 @@ theorem scanIndCtorLoop_eq (b : ByteArray) :
       simp [n34, srMap]
     · rw [dite_eq_right h, dite_eq_right h]; rfl
 
-def indRecSpec : ObjSpec := ⟨[(.kAll, 1, .natListDrop), (.kIsUnsafe, 2, .bool 0), (.kK, 4, .bool 1), (.kLevelParams, 8, .natList 2), (.kName, 16, .natSet 3), (.kNumIndices, 32, .natSet 4), (.kNumMinors, 64, .natSet 5), (.kNumMotives, 128, .natSet 6), (.kNumParams, 256, .natSet 7), (.kRules, 512, .sub 0 scRulesU 8), (.kType, 1024, .natSet 9)], 2046⟩
+def indRecSpec : ObjSpec := ⟨[(.kAll, 1, .natList 10), (.kIsUnsafe, 2, .bool 0), (.kK, 4, .bool 1), (.kLevelParams, 8, .natList 2), (.kName, 16, .natSet 3), (.kNumIndices, 32, .natSet 4), (.kNumMinors, 64, .natSet 5), (.kNumMotives, 128, .natSet 6), (.kNumParams, 256, .natSet 7), (.kRules, 512, .sub 0 scRulesU 8), (.kType, 1024, .natSet 9)], 2047⟩
 
-def indRecOf (b : ByteArray) (sl : List SVal) : IndRecRec := (⟨⟨(sl.getD 3 default).nat, (sl.getD 2 default).list, (sl.getD 9 default).nat⟩, (sl.getD 0 default).bool, (sl.getD 1 default).bool, (sl.getD 4 default).nat, (sl.getD 5 default).nat, (sl.getD 6 default).nat, (sl.getD 7 default).nat, (rescanL scanRules b (sl.getD 8 default).pos)⟩)
+def indRecOf (b : ByteArray) (sl : List SVal) : IndRecRec := (⟨⟨(sl.getD 3 default).nat, (sl.getD 2 default).list, (sl.getD 9 default).nat⟩, (sl.getD 0 default).bool, (sl.getD 1 default).bool, (sl.getD 4 default).nat, (sl.getD 5 default).nat, (sl.getD 6 default).nat, (sl.getD 7 default).nat, (rescanL scanRules b (sl.getD 8 default).pos), (sl.getD 10 default).list⟩)
 
 theorem scanIndRecLoop_eq (b : ByteArray) :
-    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (isUns : Bool) (kf : Bool) (lps : List Nat) (nm : Nat) (nIdx : Nat) (nMin : Nat) (nMot : Nat) (nP : Nat) (prules : Nat) (ty : Nat), b.size - i.toNat = msr →
-      scanIndRecLoop b i wm seen isUns kf lps nm nIdx nMin nMot nP (rescanL scanRules b prules) ty =
-        srMap (indRecOf b) (objLoop indRecSpec b i wm seen [.b isUns, .b kf, .l lps, .n nm, .n nIdx, .n nMin, .n nMot, .n nP, .p prules, .n ty]) := by
+    ∀ msr (i : USize) (wm : Bool) (seen : UInt32) (isUns kf : Bool) (lps : List Nat) (nm nIdx nMin nMot nP prules ty : Nat) (al : List Nat), b.size - i.toNat = msr →
+      scanIndRecLoop b i wm seen isUns kf lps nm nIdx nMin nMot nP (rescanL scanRules b prules) ty al =
+        srMap (indRecOf b) (objLoop indRecSpec b i wm seen [.b isUns, .b kf, .l lps, .n nm, .n nIdx, .n nMin, .n nMot, .n nP, .p prules, .n ty, .l al]) := by
   intro msr
   induction msr using Nat.strongRecOn with
   | _ msr ih =>
-    intro i wm seen isUns kf lps nm nIdx nMin nMot nP prules ty hn
+    intro i wm seen isUns kf lps nm nIdx nMin nMot nP prules ty al hn
     rw [scanIndRecLoop, objLoop]
     by_cases h : i < b.usize
     · rw [dite_eq_left h, dite_eq_left h]
@@ -804,7 +884,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
       have hb := usizeInBounds b i h
       generalize b.uget i (usizeInBounds b i h) = c
       by_cases hw : isWs c
-      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
+      · simp only [hw, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
       simp only [hw, Bool.false_eq_true, ↓reduceIte]
       by_cases h125 : c = 125
       · subst h125
@@ -812,15 +892,14 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
         by_cases h1 : (wm && seen != 0) = true
         · simp [h1, srMap]
         · simp only [h1, Bool.false_eq_true, ↓reduceIte, indRecSpec]
-          by_cases h2 : ((seen &&& 2046) != 2046) = true <;> simp only [h2, ↓reduceIte, srMap, Bool.false_eq_true] <;>
-            first | rfl | simp [indRecOf, opt_optSV, SVal.pos, SVal.nat, SVal.list, SVal.bool]
+          by_cases h2 : ((seen &&& 2047) != 2047) = true <;> simp only [h2, ↓reduceIte, srMap, Bool.false_eq_true] <;> first | rfl | simp [indRecOf, opt_optSV, SVal.pos, SVal.nat, SVal.list, SVal.bool]
       have n125 : (c == 125) = false := beq_eq_false_iff_ne.mpr h125
       simp only [n125, Bool.false_eq_true, ↓reduceIte]
       by_cases h44 : c = 44
       · subst h44
         simp only [beq_self_eq_true, ↓reduceIte]
         cases wm
-        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
+        · simp only [Bool.false_eq_true, ↓reduceIte]; exact ih _ (by omega) _ _ _ _ _ _ _ _ _ _ _ _ _ _ rfl
         · simp [srMap]
       have n44 : (c == 44) = false := beq_eq_false_iff_ne.mpr h44
       simp only [n44, Bool.false_eq_true, ↓reduceIte]
@@ -838,7 +917,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, indRecSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kAll =>
           split
@@ -851,7 +930,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kIsUnsafe =>
@@ -865,7 +944,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kK =>
@@ -879,7 +958,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kLevelParams =>
@@ -893,7 +972,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kName =>
@@ -907,7 +986,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNumIndices =>
@@ -921,7 +1000,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNumMinors =>
@@ -935,7 +1014,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNumMotives =>
@@ -949,7 +1028,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kNumParams =>
@@ -963,7 +1042,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kRules =>
@@ -977,7 +1056,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
             by_cases hie : i < e
             · rw [dite_eq_left hie, dite_eq_left hie]
               have := USize.lt_iff_toNat_lt.mp hie
-              rw [← rescanL_of hx, ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+              rw [← rescanL_of hx, ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
               simp only [applyUpd, List.set] <;> try rfl
             · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
         case kType =>
@@ -991,7 +1070,7 @@ theorem scanIndRecLoop_eq (b : ByteArray) :
           by_cases hie : i < e
           · rw [dite_eq_left hie, dite_eq_left hie]
             have := USize.lt_iff_toNat_lt.mp hie
-            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ rfl]
+            rw [ih _ (by omega) e false _ _ _ _ _ _ _ _ _ _ _ _ rfl]
             simp only [applyUpd, List.set] <;> try rfl
           · rw [dite_eq_right hie, dite_eq_right hie] <;> rfl
       have n34 : (c == 34) = false := beq_eq_false_iff_ne.mpr h34
@@ -1051,7 +1130,7 @@ theorem scanIndDeclLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, indDeclSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         case kAll =>
           split

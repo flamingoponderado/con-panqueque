@@ -324,11 +324,13 @@ def rmsW3 := ofString "rms_w3"
 def rmsW4 := ofString "rms_w4"
 def rmsW5 := ofString "rms_w5"
 def rmsW6 := ofString "rms_w6"
+def rmsW7 := ofString "rms_w7"
+def rmsW8 := ofString "rms_w8"
 def rmsZ := ofString "rms_z"
 def fRms := ofString "reduceMembersShape"
 
 def rmsParams : List MlS := [rmsSh]
-def rmsLocals : List MlS := [rmsOm, rmsK, rmsNp, rmsE, rmsM, rmsW1, rmsW2, rmsW3, rmsW4, rmsW5, rmsW6, rmsZ]
+def rmsLocals : List MlS := [rmsOm, rmsK, rmsNp, rmsE, rmsM, rmsW1, rmsW2, rmsW3, rmsW4, rmsW5, rmsW6, rmsW7, rmsW8, rmsZ]
 
 def rmsBody (C : Ctx) : ProgHOL 64 := prologue rmsLocals
   (.seq (.assign .local rmsOm (.load .one (vv rmsSh)))
@@ -342,8 +344,10 @@ def rmsBody (C : Ctx) : ProgHOL 64 := prologue rmsLocals
   (.seq (.assign .local rmsW4 (.load .one (.op .add [vv rmsSh, .const 32])))
   (.seq (.assign .local rmsW5 (.load .one (.op .add [vv rmsSh, .const 40])))
   (.seq (.assign .local rmsW6 (.load .one (.op .add [vv rmsSh, .const 48])))
-  (alloc7 C rmsZ (vv rmsM) (vv rmsW1) (vv rmsW2) (vv rmsW3) (vv rmsW4) (vv rmsW5) (vv rmsW6)
-    (.return (vv rmsZ))))))))))))))
+  (.seq (.assign .local rmsW7 (.load .one (.op .add [vv rmsSh, .const 56])))
+  (.seq (.assign .local rmsW8 (.load .one (.op .add [vv rmsSh, .const 64])))
+  (alloc9 C rmsZ (vv rmsM) (vv rmsW1) (vv rmsW2) (vv rmsW3) (vv rmsW4) (vv rmsW5) (vv rmsW6) (vv rmsW7) (vv rmsW8)
+    (.return (vv rmsZ))))))))))))))))
 
 /-- The code `rms` runs. -/
 structure RMSCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
@@ -365,6 +369,20 @@ theorem postRMS_locals (C : Ctx) (p₀ : BlockShape) : ∀ a w s' (st : PState �
     PostRMS C p₀ a w s' st → PostRMS C p₀ a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨H', o, h1, h2, h3, h4⟩ => ⟨H', o, h1, h2, h3, sr_of_eq h4 rfl rfl rfl rfl⟩
 
+theorem reduceMembers_len (mode : ConLeche.CheckMode) (fe : IFEnv) (nP : Nat) :
+    ∀ (ms : List MemberShape) (s s' : AState) (r : List MemberShape), reduceMembers mode fe nP ms s = .ok (r, s') →
+      r.length = ms.length
+  | [], s, s', r, h => by
+    rw [reduceMembers] at h
+    obtain ⟨rfl, -⟩ := AM.pure_ok h; rfl
+  | m :: ms, s, s', r, h => by
+    rw [reduceMembers] at h
+    obtain ⟨-, s0, -, h⟩ := AM.bind_ok h
+    obtain ⟨m', s1, -, h1⟩ := AM.bind_ok h
+    obtain ⟨r', s2, h2, h3⟩ := AM.bind_ok h1
+    obtain ⟨rfl, -⟩ := AM.pure_ok h3
+    simp [reduceMembers_len mode fe nP ms s1 s2 r' h2]
+
 set_option maxHeartbeats 16000000 in
 /-- **The members at their telescopes, in a fresh shape** (`reduceMembers` at the block's members). -/
 theorem rms_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
@@ -374,7 +392,7 @@ theorem rms_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     SpecR (σ := σ) (Pre (ctxH C H) s (rmsParams.zip [cellA C osh])) (rmsBody C) s
       (reduceMembers mode C.fe p₀.nP p₀.members) (PostRMS (ctxH C H) p₀) := by
   refine specR_prologue (postRMS_locals _ p₀) (rms_none _ _) ?_
-  obtain ⟨⟨om, hom, hM⟩, ⟨orr, horr, hR⟩, hnP0, hel, hrs, hlg, hip⟩ := hsh
+  obtain ⟨⟨om, hom, hM⟩, ⟨orr, horr, hR⟩, hnP0, hel, hrs, hlg, hip, ⟨fw, bw, hfw, hbw, hflw⟩⟩ := hsh
   refine UD.specR_heapLoadI' (C := ctxH C H) rmsOm _ osh _ hom (by decide)
     (by simp +decide [sev, Env.get, rmsParams, ctxEnv] <;> rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H) rmsK (vv rmsOm) om _ hM.1 (by decide) (by simp [sev, Env.get_cons] <;> rfl) ?_
@@ -394,17 +412,18 @@ theorem rms_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       cellA C H2.length] (by decide) rfl (by decide) (by ctx_tr hc.rm.self)
     ⟨by simp +decide [sev, Env.get_cons] <;> rfl, by simp [sev] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl,
       by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
-    (fun r w s' st => ∃ H' o, H3 <+: H' ∧ w = cellA C o ∧ PtrsRep (ctxH C H3) H' o (MemberRep (ctxH C H3) H') ([] ++ r) ∧
+    (fun r w s' st => reduceMembers mode C.fe p₀.nP p₀.members s = .ok (r, s') ∧ ∃ H' o, H3 <+: H' ∧ w = cellA C o ∧ PtrsRep (ctxH C H3) H' o (MemberRep (ctxH C H3) H') ([] ++ r) ∧
       SR (ctxH (ctxH C H3) H') s' st)
-    (fun r w _ H' => ∃ o, w = cellA C o ∧ PtrsRep C H' o (MemberRep C H') r)
-    (fun r w s' st ⟨H', o, hp', hw, hr, hs⟩ => ⟨H', hp', ⟨o, hw, by rw [List.nil_append] at hr; exact hr⟩, hs⟩)
-    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rmParams _ rfl hlk)
+    (fun r w _ H' => r.length = p₀.members.length ∧ ∃ o, w = cellA C o ∧ PtrsRep C H' o (MemberRep C H') r)
+    (fun r w s' st ⟨hrun, H', o, hp', hw, hr, hs⟩ => ⟨H', hp', ⟨reduceMembers_len _ _ _ _ _ _ _ hrun, o, hw,
+      by rw [List.nil_append] at hr; exact hr⟩, hs⟩)
+    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu rmParams _ rfl hlk)
       (by
         have h := rm_spec (σ := σ) mode ra (ctxH C H3) (ctxOK_H hok H3) hs hpl (by ctx_tr hc.rm) p₀.nP hnP p₀.members
           om hM3 hmf _ 0 H3 s [] H2.length rfl (Nat.zero_le _) (List.prefix_refl _) (memsAt_nil g0)
         rw [List.drop_zero] at h
-        exact h))
-    (fun r w s1 H4 hp4 ⟨o4, hw4, hr4⟩ => ?_)
+        exact h)))
+    (fun r w s1 H4 hp4 ⟨hrl, o4, hw4, hr4⟩ => ?_)
   subst hw4
   have hp4' : H3 <+: H4 := hp4
   have hp04 : H <+: H4 := hp2'.trans hp4'
@@ -420,25 +439,30 @@ theorem rms_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (by simp +decide [sev, Env.get, Env.get_cons, rmsParams, ctxEnv]; exact cellA_add_ofNat C osh 5) ?_
   refine UD.specR_heapLoadI' (C := ctxH C H4) rmsW6 _ (osh + 6) _ (get_prefix hip hp04) (by decide)
     (by simp +decide [sev, Env.get, Env.get_cons, rmsParams, ctxEnv]; exact cellA_add_ofNat C osh 6) ?_
-  refine specR_alloc7I (ctxOK_H hok H4) rmsZ (vv rmsM) (vv rmsW1) (vv rmsW2) (vv rmsW3) (vv rmsW4) (vv rmsW5) (vv rmsW6)
+  refine UD.specR_heapLoadI' (C := ctxH C H4) rmsW7 _ (osh + 7) _ (get_prefix hfw hp04) (by decide)
+    (by simp +decide [sev, Env.get, Env.get_cons, rmsParams, ctxEnv]; exact cellA_add_ofNat C osh 7) ?_
+  refine UD.specR_heapLoadI' (C := ctxH C H4) rmsW8 _ (osh + 8) _ (get_prefix hbw hp04) (by decide)
+    (by simp +decide [sev, Env.get, Env.get_cons, rmsParams, ctxEnv]; exact cellA_add_ofNat C osh 8) ?_
+  refine specR_alloc9I (ctxOK_H hok H4) rmsZ (vv rmsM) (vv rmsW1) (vv rmsW2) (vv rmsW3) (vv rmsW4) (vv rmsW5) (vv rmsW6)
+    (vv rmsW7) (vv rmsW8)
     (cellA C o4) (cellA C orr) (BitVec.ofNat 64 p₀.nP) (Enc.idxW p₀.elim) (Enc.idxW p₀.resSort) (boolW p₀.large)
-    (boolW p₀.isProp) (by decide)
+    (boolW p₀.isProp) fw bw (by decide)
     (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl) (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl)
     (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl) (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl)
     (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl) (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl)
-    (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl) (fun H6 ws7 hp6 hws7 => ?_)
-  have g := img7_get H6 ws7 (cellA C o4) (cellA C orr) (BitVec.ofNat 64 p₀.nP) (Enc.idxW p₀.elim)
-    (Enc.idxW p₀.resSort) (boolW p₀.large) (boolW p₀.isProp) hws7
-  have hp7 := (hp6 : H4 <+: H6).trans (img7_prefix H6 ws7 (cellA C o4) (cellA C orr) (BitVec.ofNat 64 p₀.nP)
-    (Enc.idxW p₀.elim) (Enc.idxW p₀.resSort) (boolW p₀.large) (boolW p₀.isProp) hws7)
+    (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl) (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl)
+    (fun _ => by simp +decide [sev, Env.get_cons] <;> rfl) (fun H7 o9 hp7 g => ?_)
+  have hp7 : H4 <+: H7 := hp7
   have hp07 := hp04.trans hp7
-  refine specR_returnI _ (cellA C H6.length) (by simp +decide [sev, Env.get_cons] <;> rfl) (fun t ht => ?_)
-  refine ⟨_, H6.length, hp07, rfl, ⟨⟨o4, by have h := g 0 (by decide); simp only [Nat.add_zero, List.getElem_cons_zero] at h; exact h, ptrsRep_mono hp7
+  refine specR_returnI _ (cellA C o9) (by simp +decide [sev, Env.get_cons] <;> rfl) (fun t ht => ?_)
+  exact ⟨_, o9, hp07, rfl, ⟨⟨o4, g 0 (by decide), ptrsRep_mono hp7
       (fun _ _ h => memberRep_mono hp7 h) hr4⟩,
-    ⟨orr, by have h := g 1 (by decide); simp only [List.getElem_cons_succ, List.getElem_cons_zero] at h; exact h, ptrsRep_mono (hp2'.trans (hp4'.trans hp7))
-      (fun _ _ h => recRep_mono (hp2'.trans (hp4'.trans hp7)) h) hR⟩,
-    ⟨by have h := g 2 (by decide); simp only [List.getElem_cons_succ, List.getElem_cons_zero] at h; exact h, hnP0.2⟩, by have h := g 3 (by decide); simp only [List.getElem_cons_succ, List.getElem_cons_zero] at h; exact h, by have h := g 4 (by decide); simp only [List.getElem_cons_succ, List.getElem_cons_zero] at h; exact h,
-    by have h := g 5 (by decide); simp only [List.getElem_cons_succ, List.getElem_cons_zero] at h; exact h, by have h := g 6 (by decide); simp only [List.getElem_cons_succ, List.getElem_cons_zero] at h; exact h⟩, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+    ⟨orr, g 1 (by decide), ptrsRep_mono hp07 (fun _ _ h => recRep_mono hp07 h) hR⟩,
+    ⟨by simpa using g 2 (by decide), hnP0.2⟩, by simpa using g 3 (by decide), by simpa using g 4 (by decide),
+    by simpa using g 5 (by decide), by simpa using g 6 (by decide),
+    ⟨fw, bw, by simpa using g 7 (by decide), by simpa using g 8 (by decide),
+      by show FlagsW C H7 r.length fw bw p₀.flags; rw [hrl]; exact flagsW_mono hp07 hflw⟩⟩,
+    sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
 end
 

@@ -25,6 +25,18 @@ def qnFun : ProgHOL 64 :=
       (.return (.op .add [vv sE2, .const 1])) hang))))
     hang)))
 
+/-- The plain form of a quoted number: `c`, where the digits after `v` end, is the closing quote. -/
+def QuotedNat (b : ByteArray) (v c e : USize) : Prop :=
+  byteAt b v = 34 ∧ c = skipDigits b (v + 1) ∧ c ≠ v + 1 ∧ byteAt b c = 34 ∧ e = c + 1
+
+theorem quotedNat_scan {b : ByteArray} {v c e : USize} (h : QuotedNat b v c e) :
+    scanQuotedNat b v = .ok (readNatAt b (v + 1) c) e := by
+  obtain ⟨h1, h2, h3, h4, rfl⟩ := h
+  have hne : (c != v + 1) = true := bne_iff_ne.mpr h3
+  have hv : (byteAt b v != 34) = false := by rw [h1]; rfl
+  simp only [scanQuotedNat, hv, ← h2, hne, h4, Bool.false_eq_true, ↓reduceIte]
+  rfl
+
 section
 variable {σ : Type}
 
@@ -35,7 +47,7 @@ theorem qnFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 v.toNat)))) :
     RetP t qnFun (fun w => ∃ e : USize, w = BitVec.ofNat 64 e.toNat ∧ e.toNat ≤ b.size ∧
-      ∃ n, scanQuotedNat b v = .ok n e) := by
+      ∃ c, QuotedNat b v c e) := by
   have hL : b.size < 2 ^ 64 := hp.size
   have hroom := hp.room
   unfold qnFun
@@ -106,10 +118,8 @@ theorem qnFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
   rw [hsum] at hret
   unfold RetP
   rw [evaluateHOLFiniteState_eq_evaluate_def u2 (.return _)]
-  refine Or.inr ⟨BitVec.ofNat 64 (E + 1).toNat, ?_, ⟨E + 1, rfl, by omega, readNatAt b (v + 1) E, ?_⟩, ?_⟩
+  refine Or.inr ⟨BitVec.ofNat 64 (E + 1).toNat, ?_, ⟨E + 1, rfl, by omega, E, hb34, hEd, fun h => hEv (by rw [h]), hbE, rfl⟩, ?_⟩
   · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL]
-  · simp only [scanQuotedNat, bne_false_of hb34, ← hEd, beq_false_of_toNat hEv, bne_false_of hbE,
-      Bool.false_or, Bool.false_eq_true, ↓reduceIte]
   · simp [hret, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL, emptyLocalsHOLFinite] <;>
       exact ⟨rfl, rfl, rfl, rfl, rfl⟩
 

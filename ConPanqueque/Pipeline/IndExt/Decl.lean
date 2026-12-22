@@ -19,11 +19,11 @@ theorem ruleReadsB_ctor {f : Name → Option ConstantInfo} {cv : ConstantVal} {m
     exact ⟨cvj, cnP, a, b, hf⟩
   · exact nomatch h
 
-theorem checkDecl_indK {F : Nat} {pins : List NatOpPinSet} {env E : Env} {block : List ConstantInfo} {nP : Nat}
-    (h : checkDecl .verified (fueledOps .verified F) pins env (.indDecl block nP) = .ok E) :
+theorem checkDecl_indK {pins : List NatOpPinSet} {env E : Env} {block : List ConstantInfo} {nP : Nat}
+    (h : checkDecl .verified (pureOps .verified) pins env (.indDecl block nP) = .ok E) :
     indParamsOk nP block = true ∧ ∃ p₀, readBlock nP block = .ok p₀ ∧
-      checkBlock (m := CheckM) (fueledOps .verified F) env block p₀ = .ok E ∧ blockReadsOk E.find? p₀ = .ok () := by
-  obtain ⟨hK, -⟩ := ConLeche.checkDecl_inv h
+      checkBlock (m := CheckM) (pureOps .verified) env block p₀ = .ok E ∧ blockReadsOk E.find? p₀ = .ok () := by
+  obtain ⟨hK, -⟩ := checkDecl_kind h
   simp only [ConLeche.checkDeclKind] at hK
   by_cases hok : indParamsOk nP block = true
   · rw [ite_eq_left hok] at hK
@@ -55,12 +55,14 @@ theorem blockRecs_isRec (p : BlockShape) : ∀ {rcs : List RecShape} {c : Consta
 
 variable {env₁ env₂ : Env}
 
-/-- **An inductive declaration carries over to an extension.** -/
-theorem checkDecl_ind_ext (hx : EnvExt env₁ env₂) (hw2 : EnvWF env₂) (hca : CtorsAgree env₁ env₂) (F : Nat)
+/-- **An inductive declaration carries over to an extension**, unless it declares `String` (whose record
+also runs the string literal's certificates, at the pins). -/
+theorem checkDecl_ind_ext (hx : EnvExt env₁ env₂) (hw2 : EnvWF env₂) (hca : CtorsAgree env₁ env₂)
     (pins pins' : List NatOpPinSet) (block : List ConstantInfo) (nP : Nat)
-    (hfr : ∀ c ∈ declConstants (.indDecl block nP), NameOK c.name ∧ env₂.find? c.name = none) {E : Env}
-    (h : checkDecl .verified (fueledOps .verified F) pins env₁ (.indDecl block nP) = .ok E) :
-    ∃ E₂, checkDecl .verified (fueledOps .verified F) pins' env₂ (.indDecl block nP) = .ok E₂ ∧ EnvExt E E₂ ∧
+    (hfr : ∀ c ∈ declConstants (.indDecl block nP), NameOK c.name ∧ env₂.find? c.name = none)
+    (hstr : declStoresString (.indDecl block nP) = false) {E : Env}
+    (h : checkDecl .verified (pureOps .verified) pins env₁ (.indDecl block nP) = .ok E) :
+    ∃ E₂, checkDecl .verified (pureOps .verified) pins' env₂ (.indDecl block nP) = .ok E₂ ∧ EnvExt E E₂ ∧
       EnvWF E₂ ∧ CtorsAgree E E₂ ∧
       E = env₁.pushDelta (declConstants (.indDecl block nP)) (declTables (.indDecl block nP)) ∧
       E₂ = env₂.pushDelta (declConstants (.indDecl block nP)) (declTables (.indDecl block nP)) := by
@@ -70,11 +72,11 @@ theorem checkDecl_ind_ext (hx : EnvExt env₁ env₂) (hw2 : EnvWF env₂) (hca 
   have hb := checkDecl_basis h
   obtain ⟨hok, p₀, hp, hcb, hrd⟩ := checkDecl_indK h
   have hdc : declConstants (.indDecl block nP) = blockConstants p₀ := by simp [declConstants, hp]
-  have hdt : declTables (.indDecl block nP) = (blockTables p₀ p₀.members).getD [] := by simp [declTables, hp]
+  have hdt : declTables (.indDecl block nP) = (blockTables p₀ p₀.projMembers).getD [] := by simp [declTables, hp]
   rw [hdc] at hnd hfr
-  have hcb2 := checkBlock_ext hx (tablesStored_of_wf hw2) hca F block p₀ (ConLeche.readBlock_declared hp) hnd
+  have hcb2 := checkBlock_ext hx (tablesStored_of_wf hw2) hca block p₀ (ConLeche.readBlock_declared hp) hnd
     (fun n hn => by obtain ⟨c, hc, rfl⟩ := List.mem_map.mp hn; exact hfr c hc) hcb
-  generalize hQ : (blockTables p₀ p₀.members).getD [] = Q at *
+  generalize hQ : (blockTables p₀ p₀.projMembers).getD [] = Q at *
   have eE : E = ⟨(blockConstants p₀).reverse ++ env₁.consts, Q.reverse ++ env₁.tables⟩ := by
     rw [hEp, hdc, hdt]; rfl
   have hxE : EnvExt E (env₂.pushDelta (blockConstants p₀) Q) := by
@@ -93,12 +95,13 @@ theorem checkDecl_ind_ext (hx : EnvExt env₁ env₂) (hw2 : EnvWF env₂) (hca 
       rw [← eE]
       exact ruleReadsB_ctor this
     · intro t ht
-      cases hbt : blockTables p₀ p₀.members with
+      cases hbt : blockTables p₀ p₀.projMembers with
       | none => rw [hbt] at hQ; simp only [Option.getD_none] at hQ; subst hQ; simp at ht
       | some Q' =>
       rw [hbt] at hQ; simp only [Option.getD_some] at hQ; subst hQ
       have hQ' := hbt
       obtain ⟨ms, hms, c, hc, hct⟩ := ConLeche.Cached.blockTables_ctor p₀ _ _ hQ' t (List.mem_reverse.mp ht)
+      have hms := mem_projMembers hms
       rw [hct]
       apply find?_mem_name
       rw [List.map_reverse, List.mem_reverse, ConLeche.Cached.blockConstants_names]
@@ -106,9 +109,9 @@ theorem checkDecl_ind_ext (hx : EnvExt env₁ env₂) (hw2 : EnvWF env₂) (hca 
         (List.mem_map_of_mem (List.mem_flatten.mpr ⟨ms.ctors, List.mem_map_of_mem hms, hc⟩)))
   have hrd2 : blockReadsOk (env₂.pushDelta (blockConstants p₀) Q).find? p₀ = .ok () :=
     blockReadsOk_mono (grows_ext hxE) p₀ hrd
-  have h2 : checkDecl .verified (fueledOps .verified F) pins' env₂ (.indDecl block nP) =
+  have h2 : checkDecl .verified (pureOps .verified) pins' env₂ (.indDecl block nP) =
       .ok (env₂.pushDelta (blockConstants p₀) Q) := by
-    unfold checkDecl
+    rw [checkDecl_noStr _ _ hstr]
     simp only [ConLeche.checkDeclKind, hok, ↓reduceIte, hp, bind, Except.bind]
     rw [hcb2]
     simp only [hrd2, hb, pure, Except.pure]

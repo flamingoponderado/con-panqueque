@@ -1,5 +1,7 @@
 import ConPanqueque.T.Decl.CheckConst
 import ConPanqueque.T.Str.StrCtor
+import ConPanqueque.T.Str.Shapes
+import ConPanqueque.T.Decl.Lists
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -66,7 +68,6 @@ def lszBody (C : Ctx) : ProgHOL 64 := prologue [lsA, lsE, lsC]
 def lsB := ofString "ls_b"
 def lsR := ofString "ls_r"
 def fLsu := ofString "litShapeSucc"
-def fLco := ofString "litShapeCharOfNat"
 
 /-- `lps = []` and the type is `Nat → Nat` (`Nat.succ`). -/
 def lsuBody (C : Ctx) : ProgHOL 64 := prologue [lsA, lsE, lsC, lsR]
@@ -77,41 +78,9 @@ def lsuBody (C : Ctx) : ProgHOL 64 := prologue [lsA, lsE, lsC, lsR]
   (.seq (.call (some (some (.local, lsR), none)) fArr [vv lsT, vv lsC, vv lsC])
   (.return (vv lsR)))))))
 
-/-- `lps = []` and the type is `Nat → Char` (`Char.ofNat`). -/
-def lscBody (C : Ctx) : ProgHOL 64 := prologue [lsA, lsE, lsC, lsB, lsR]
-  (.ite (.cmp .notEqual (vv lsN) (.const 0)) (.return (.const 0))
-  (.seq (.assign .local lsA (.load .one (.const (ecell C (C.PO + PIN_NAT)))))
-  (.seq (.assign .local lsE (.load .one (.const (ecell C (C.PO + pinCount + 0)))))
-  (.seq (.call (some (some (.local, lsC), none)) fInternConst [vv lsA, vv lsE])
-  (.seq (.assign .local lsA (.load .one (.const (ecell C (C.PO + PIN_CHAR)))))
-  (.seq (.assign .local lsE (.load .one (.const (ecell C (C.PO + pinCount + 0)))))
-  (.seq (.call (some (some (.local, lsB), none)) fInternConst [vv lsA, vv lsE])
-  (.seq (.call (some (some (.local, lsR), none)) fArr [vv lsT, vv lsC, vv lsB])
-  (.return (vv lsR))))))))))
-
 def lsK := ofString "ls_k"
 def lsZ := ofString "ls_z"
 def lsD := ofString "ls_d"
-def fLsl := ofString "litShapeStrOfList"
-
-/-- `lps = []` and the type is `List.{0} Char → String` (`String.ofList`). -/
-def lslBody (C : Ctx) : ProgHOL 64 := prologue [lsA, lsE, lsK, lsZ, lsC, lsB, lsD, lsS, lsR]
-  (.ite (.cmp .notEqual (vv lsN) (.const 0)) (.return (.const 0))
-  (.seq (.assign .local lsZ (.load .one (.const (ecell C (C.PO + pinCount + 1)))))
-  (allocP C lsK (.const 8)
-  (.seq (.store (vv lsK) (vv lsZ))
-  (.seq (.call (some (some (.local, lsZ), none)) fInternLs [vv lsK, .const 1])
-  (.seq (.assign .local lsA (.load .one (.const (ecell C (C.PO + PIN_LIST)))))
-  (.seq (.call (some (some (.local, lsC), none)) fInternConst [vv lsA, vv lsZ])
-  (.seq (.assign .local lsA (.load .one (.const (ecell C (C.PO + PIN_CHAR)))))
-  (.seq (.assign .local lsE (.load .one (.const (ecell C (C.PO + pinCount + 0)))))
-  (.seq (.call (some (some (.local, lsB), none)) fInternConst [vv lsA, vv lsE])
-  (.seq (.call (some (some (.local, lsD), none)) fInternApp [vv lsC, vv lsB])
-  (.seq (.assign .local lsA (.load .one (.const (ecell C (C.PO + PIN_STRING)))))
-  (.seq (.assign .local lsE (.load .one (.const (ecell C (C.PO + pinCount + 0)))))
-  (.seq (.call (some (some (.local, lsS), none)) fInternConst [vv lsA, vv lsE])
-  (.seq (.call (some (some (.local, lsR), none)) fArr [vv lsT, vv lsD, vv lsS])
-  (.return (vv lsR)))))))))))))))))
 
 def lsP := ofString "ls_p"
 def fLli := ofString "litShapeList"
@@ -144,11 +113,36 @@ def fLlc := ofString "litShapeListCons"
 def lcBody (C : Ctx) : ProgHOL 64 := prologue lnLocals
   (.ite (.cmp .notEqual (vv lsN) (.const 1)) (.return (.const 0)) (.seq (.assign .local lsA (.load .one (.op .add [vv lsP, .const 8]))) (.seq (.call (some (some (.local, lsC), none)) fInternLParam [vv lsA]) (.seq (.call (some (some (.local, lsD), none)) fInternLSucc [vv lsC]) (.seq (.call (some (some (.local, lsB), none)) fInternSort [vv lsD]) (allocP C lsK (.const 8) (.seq (.store (vv lsK) (vv lsC)) (.seq (.call (some (some (.local, lsZ), none)) fInternLs [vv lsK, .const 1]) (.seq (.assign .local lsS (.load .one (.const (ecell C (C.PO + PIN_LIST))))) (.seq (.call (some (some (.local, lsE), none)) fInternBVar [.const 0]) (.seq (.call (some (some (.local, lsF), none)) fInternBVar [.const 1]) (.seq (.call (some (some (.local, lsX), none)) fInternBVar [.const 2]) (.seq (.call (some (some (.local, lsL), none)) fInternConst [vv lsS, vv lsZ]) (.seq (.call (some (some (.local, lsU), none)) fInternApp [vv lsL, vv lsF]) (.seq (.call (some (some (.local, lsL), none)) fInternApp [vv lsL, vv lsX]) (.ite (tagIsE lsT 6) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv lsT)) (.seq eViewP (.seq (.assign .local lsD (.load .one (vv lRp))) (.seq (.assign .local lsF (.load .one (.op .add [vv lRp, .const 8]))) (.ite (.cmp .notEqual (vv lsD) (vv lsB)) (.return (.const 0)) (.ite (tagIsE lsF 6) (.seq (.assign .local lDh (vv lsF)) (.seq eViewP (.seq (.assign .local lsD (.load .one (vv lRp))) (.seq (.assign .local lsF (.load .one (.op .add [vv lRp, .const 8]))) (.ite (.cmp .notEqual (vv lsD) (vv lsE)) (.return (.const 0)) (.seq (.call (some (some (.local, lsR), none)) fArr [vv lsF, vv lsU, vv lsL]) (.return (vv lsR)))))))) (.return (.const 0))))))))) (.return (.const 0))))))))))))))))))
 
-def fLso' := fLso
+/-- One arm of the dispatch: the name at pin `i` answers with the call `f es`. -/
+def lsoArm (C : Ctx) (i : Nat) (f : MlS) (es : List (ExpHOL 64)) (rest : ProgHOL 64) : ProgHOL 64 :=
+  .seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + i)))))
+  (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) f es) (.return (vv lsR))) rest)
 
 /-- `litShapeOk`: dispatch on the declaration's name (the record's constant value at `lsQ`). -/
 def lsoBody (C : Ctx) : ProgHOL 64 := prologue [lsA, lsP, lsT, lsN, lsX, lsR]
-  (.seq (.assign .local lsA (.load .one (vv lsQ))) (.seq (.assign .local lsP (.load .one (.op .add [vv lsQ, .const 8]))) (.seq (.assign .local lsT (.load .one (.op .add [vv lsQ, .const 16]))) (.seq (.assign .local lsN (.load .one (vv lsP))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_NAT))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLss [vv lsN, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_NAT_ZERO))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLsz [vv lsN, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_NAT_SUCC))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLsu [vv lsN, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_STRING))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLss [vv lsN, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_STRING_OF_LIST))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLsl [vv lsN, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_LIST))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLli [vv lsN, vv lsP, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_LIST_NIL))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLln [vv lsN, vv lsP, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_LIST_CONS))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLlc [vv lsN, vv lsP, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_CHAR))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLss [vv lsN, vv lsT]) (.return (vv lsR))) (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_CHAR_OF_NAT))))) (.ite (.cmp .equal (vv lsA) (vv lsX)) (.seq (.call (some (some (.local, lsR), none)) fLco [vv lsN, vv lsT]) (.return (vv lsR))) (.return (.const 1))))))))))))))))))))))))))
+  (.seq (.assign .local lsA (.load .one (vv lsQ)))
+  (.seq (.assign .local lsP (.load .one (.op .add [vv lsQ, .const 8])))
+  (.seq (.assign .local lsT (.load .one (.op .add [vv lsQ, .const 16])))
+  (.seq (.assign .local lsN (.load .one (vv lsP)))
+  (lsoArm C PIN_NAT fLss [vv lsN, vv lsT]
+  (lsoArm C PIN_NAT_ZERO fLsz [vv lsN, vv lsT]
+  (lsoArm C PIN_NAT_SUCC fLsu [vv lsN, vv lsT]
+  (lsoArm C PIN_STRING fLss [vv lsN, vv lsT]
+  (lsoArm C PIN_STRING_OF_BYTE_ARRAY Str.fSobTy [vv lsN, vv lsT]
+  (lsoArm C PIN_LIST fLli [vv lsN, vv lsP, vv lsT]
+  (lsoArm C PIN_LIST_NIL fLln [vv lsN, vv lsP, vv lsT]
+  (lsoArm C PIN_LIST_CONS fLlc [vv lsN, vv lsP, vv lsT]
+  (lsoArm C PIN_BYTE_ARRAY fLss [vv lsN, vv lsT]
+  (lsoArm C PIN_BYTE_ARRAY_MK Str.fBamTy [vv lsN, vv lsT]
+  (lsoArm C PIN_ARRAY fLli [vv lsN, vv lsP, vv lsT]
+  (lsoArm C PIN_ARRAY_MK Str.fArrMkTy [vv lsN, vv lsP, vv lsT]
+  (lsoArm C PIN_UINT8 fLss [vv lsN, vv lsT]
+  (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_UINT8_OF_NAT)))))
+  (.ite (.cmp .equal (vv lsA) (vv lsX))
+    (.seq (.assign .local lsA (.load .one (.const (ecell C (C.PO + PIN_NAT)))))
+    (.seq (.assign .local lsX (.load .one (.const (ecell C (C.PO + PIN_UINT8)))))
+    (.seq (.call (some (some (.local, lsR), none)) Str.fArrowTy [vv lsN, vv lsT, vv lsA, vv lsX]) (.return (vv lsR)))))
+  (.return (.const 1)))))))))))))))))))))
 
 section
 variable {σ : Type}
@@ -285,131 +279,6 @@ theorem lsu_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (fun b H' s' hp => ?_)
     exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-/-- **`Char.ofNat` shape**. -/
-theorem lsc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
-    (hic : C.code.lookup fInternConst = some ([(lEn, .one), (lEus, .one)], constBody, .one))
-    (hca : C.code.lookup fArr = some (arParams.map (fun p => (p, ShapeHOL.one)), arrBody, .one))
-    (s : AState) (lps : List NIdx) (hl : lps.length < 2 ^ 62) (t : EIdx) :
-    SpecR (σ := σ) (Pre C s (lsParams.zip [BitVec.ofNat 64 lps.length, Enc.idxW t])) (lscBody C) s
-      (if !lps.isEmpty then pure false else do
-        let nt ← pinNat; let nc ← constE nt; let ch ← pinChar; let cc ← constE ch; arrT t nc cc) (PostB C) := by
-  refine specR_prologue (postB_locals C) (Knot.params_none C [lsA, lsE, lsC, lsB, lsR] lsParams _ (by decide) (by decide)) ?_
-  refine specR_ifI _ (boolW (!lps.isEmpty)) (by simp +decide [sev, Env.get, lsParams, ctxEnv]; exact notEmpty_w lps hl)
-    (fun h => ?_) (fun h => ?_)
-  · have he : (!lps.isEmpty) = true := by cases e : (!lps.isEmpty) <;> simp_all [boolW]
-    rw [ite_eq_left he]
-    exact specR_returnI _ 0 rfl (fun t' ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · have he : (!lps.isEmpty) = false := by cases e : (!lps.isEmpty) <;> simp_all [boolW]
-    rw [ite_eq_right (by simp [he])]
-    simp only [pinNat, pinChar, constE, emptyLevels, bind_assoc]
-    refine specR_pinAtI hok PIN_NAT (by decide) lsA (by decide) ?_
-    refine specR_pinXI hok pinEmptyLevels 0 C.pins.emptyLevels _ (fun s hp => pinEmptyLevels_run hok hp)
-      (pin_emptyLevels_cell hok) lsE (by decide) ?_
-    refine ILP.callE_spec lsC fInternConst [lEn, lEus] [vv lsA, vv lsE] constBody
-      [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hic
-      ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
-      (by exact const_body_spec ra C hok s _ _) (fun nc s1 => ?_)
-    refine specR_pinAtI hok PIN_CHAR (by decide) lsA (by decide) ?_
-    refine specR_pinXI hok pinEmptyLevels 0 C.pins.emptyLevels _ (fun s hp => pinEmptyLevels_run hok hp)
-      (pin_emptyLevels_cell hok) lsE (by decide) ?_
-    refine ILP.callE_spec lsB fInternConst [lEn, lEus] [vv lsA, vv lsE] constBody
-      [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hic
-      ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
-      (by exact const_body_spec ra C hok s1 _ _) (fun cc s2 => ?_)
-    refine specR_congr (m' := arrT t nc cc >>= fun b => pure b) (by simp) ?_
-    refine specR_arrI hca lsR (vv lsT) (vv lsC) (vv lsB) t nc cc (by decide) (by simp +decide [Env.get, lsParams, ctxEnv]) (by simp +decide [Env.get]) (by simp)
-      (fun b H' s' hp => ?_)
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
-
-structure LsCodes (C : Ctx) : Prop where
-  ic : C.code.lookup fInternConst = some ([(lEn, .one), (lEus, .one)], constBody, .one)
-  ia : C.code.lookup fInternApp = some ([(lEf, .one), (lEa, .one)], internAppBody, .one)
-  ls : C.code.lookup fInternLs = some ([(pKey, .one), (lEc, .one)], internLsBody, .one)
-  ar : C.code.lookup fArr = some (arParams.map (fun p => (p, ShapeHOL.one)), arrBody, .one)
-
-/-- **`String.ofList` shape**. -/
-theorem lsl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : LsCodes C)
-    (s : AState) (lps : List NIdx) (hl : lps.length < 2 ^ 62) (t : EIdx) :
-    SpecR (σ := σ) (Pre C s (lsParams.zip [BitVec.ofNat 64 lps.length, Enc.idxW t])) (lslBody C) s
-      (if !lps.isEmpty then pure false else do
-        let z ← zeroLevel
-        let zs ← internLsNode [z]
-        let li ← pinList
-        let lc ← internE (.const li zs)
-        let ch ← pinChar
-        let cc ← constE ch
-        let dom ← internE (.app lc cc)
-        let st ← pinString
-        let sc ← constE st
-        arrT t dom sc) (PostB C) := by
-  refine specR_prologue (postB_locals C) (Knot.params_none C [lsA, lsE, lsK, lsZ, lsC, lsB, lsD, lsS, lsR] lsParams _
-    (by decide) (by decide)) ?_
-  refine specR_ifI _ (boolW (!lps.isEmpty)) (by simp +decide [sev, Env.get, lsParams, ctxEnv]; exact notEmpty_w lps hl)
-    (fun h => ?_) (fun h => ?_)
-  · have he : (!lps.isEmpty) = true := by cases e : (!lps.isEmpty) <;> simp_all [boolW]
-    rw [ite_eq_left he]
-    exact specR_returnI _ 0 rfl (fun t' ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  · have he : (!lps.isEmpty) = false := by cases e : (!lps.isEmpty) <;> simp_all [boolW]
-    rw [ite_eq_right (by simp [he])]
-    simp only [zeroLevel, pinList, pinChar, pinString, constE, emptyLevels, bind_assoc]
-    refine specR_pinXI hok pinZeroLevel 1 C.pins.zeroLevel _ (fun s hp => pinZeroLevel_run hok hp)
-      (pin_zeroLevel_cell hok) lsZ (by decide) ?_
-    refine specR_allocI (C := C) lsK (.const 8) 1 (by norm_num) (by decide) (fun _ => by simp [sev])
-      (fun H3 ws3 hpre hwl hcap => ?_)
-    have hpl := hpre.length_le
-    have hj : H3.length < (ctxH (ctxH C C.H) (H3 ++ ws3)).H.length := by show _ < (H3 ++ ws3).length; simp; omega
-    refine specR_heapStoreI (ctxOK_H hok _) (vv lsK) (vv lsZ) _ hj (Enc.idxW C.pins.zeroLevel)
-      (by simp +decide [Env.get] <;> rfl) (by simp +decide [Env.get] <;> rfl) ?_
-    let H4 := (H3 ++ ws3).set H3.length (Enc.idxW C.pins.zeroLevel)
-    have hp34 : H3 <+: H4 := prefix_set_ge (List.prefix_append _ _) _ (le_refl _) _
-    have hp13 : C.H <+: H3 := hpre
-    refine specR_callNIA (C := ctxH C H4) lsZ fInternLs [pKey, lEc] [vv lsK, .const 1] internLsBody
-      [cellA C H3.length, BitVec.ofNat 64 1] (by decide) rfl (by decide) hc.ls
-      ⟨by simp +decide [Env.get] <;> rfl, rfl, trivial⟩
-      (fun a w s' st => internLsNode [C.pins.zeroLevel] s = .ok (a, s') ∧ PostLs (ctxH (ctxH C H4) H3) a w s' st)
-      (fun a w s' H' => H' = H3 ∧ internLsNode [C.pins.zeroLevel] s = .ok (a, s') ∧ w = Enc.idxW a)
-      (fun a w s' st ⟨hr, hw, hsr⟩ => ⟨H3, ⟨rfl, hr, hw⟩, hsr⟩)
-      (fun u hu _ hlk => specR_run (fun w' hw' => by
-        subst hw'
-        exact internLs_body_spec ra (ctxH C H4) (ctxOK_H hok H4) s [C.pins.zeroLevel] H3.length H3 hp34
-          (le_refl _) (by show H3.length + 1 ≤ H4.length; simp [H4]; omega) (by norm_num)
-          (fun j hj => by
-            have : j = 0 := by simpa using hj
-            subst this
-            show ((H3 ++ ws3).set H3.length _)[H3.length + 0]? = _
-            rw [Nat.add_zero, List.getElem?_set_self (by simp; omega)]; rfl)
-          _ (pre_of_lookups hu [pKey, lEc] _ rfl hlk)))
-      (fun zs w s2 H' ⟨e, hr2, hw⟩ => ?_)
-    subst H'; subst hw
-    have hok3 := ctxOK_H hok H3
-    refine specR_pinAtI (C := ctxH C H3) hok3 PIN_LIST (by decide) lsA (by decide) ?_
-    refine ILP.callE_spec (C := ctxH C H3) lsC fInternConst [lEn, lEus] [vv lsA, vv lsZ] constBody
-      [_, Enc.idxW zs] (by decide) rfl (by decide) hc.ic
-      ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
-      (by exact const_body_spec ra (ctxH C H3) hok3 s2 _ _) (fun lc s3 => ?_)
-    refine specR_pinAtI (C := ctxH C H3) hok3 PIN_CHAR (by decide) lsA (by decide) ?_
-    refine specR_pinXI (C := ctxH C H3) hok3 pinEmptyLevels 0 C.pins.emptyLevels _
-      (fun s hp => pinEmptyLevels_run (C := ctxH C H3) hok3 hp) (pin_emptyLevels_cell hok3) lsE (by decide) ?_
-    refine ILP.callE_spec (C := ctxH C H3) lsB fInternConst [lEn, lEus] [vv lsA, vv lsE] constBody
-      [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hc.ic
-      ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
-      (by exact const_body_spec ra (ctxH C H3) hok3 s3 _ _) (fun cc s4 => ?_)
-    refine specR_internAppI (C := ctxH C H3) ra hok3 hc.ia lsD (vv lsC) (vv lsB) lc cc
-      (by decide) (by simp +decide [Env.get]) (by simp) (fun dom s5 => ?_)
-    refine specR_pinAtI (C := ctxH C H3) hok3 PIN_STRING (by decide) lsA (by decide) ?_
-    refine specR_pinXI (C := ctxH C H3) hok3 pinEmptyLevels 0 C.pins.emptyLevels _
-      (fun s hp => pinEmptyLevels_run (C := ctxH C H3) hok3 hp) (pin_emptyLevels_cell hok3) lsE (by decide) ?_
-    refine ILP.callE_spec (C := ctxH C H3) lsS fInternConst [lEn, lEus] [vv lsA, vv lsE] constBody
-      [_, Enc.idxW C.pins.emptyLevels] (by decide) rfl (by decide) hc.ic
-      ⟨by first | (simp <;> rfl) | rfl, by first | (simp <;> rfl) | rfl, trivial⟩
-      (by exact const_body_spec ra (ctxH C H3) hok3 s5 _ _) (fun sc s6 => ?_)
-    refine specR_congr (m' := arrT t dom sc >>= fun b => pure b) (by simp) ?_
-    refine specR_arrI (C := ctxH C H3) hc.ar lsR (vv lsT) (vv lsD) (vv lsS) t dom sc (by decide)
-      (by simp +decide [Env.get, lsParams, ctxEnv]) (by simp +decide [Env.get]) (by simp) (fun b H' s' hp => ?_)
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp13.trans hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
-
 structure LlCodes (C : Ctx) : Prop where
   lp : C.code.lookup fInternLParam = some ([(lEn, .one)], internLParamBody, .one)
   lsu : C.code.lookup fInternLSucc = some ([(lEu, .one)], internLSuccBody, .one)
@@ -455,7 +324,7 @@ theorem lli_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     rw [hm]
     exact specR_returnI _ 0 rfl (fun t' ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · have h1 : lps.length = 1 := by
-      by_contra e; simp [e, boolW] at h
+      refine Decidable.byContradiction fun e => ?_; simp [e, boolW] at h
     obtain ⟨p, rfl⟩ : ∃ p, lps = [p] := by
       match lps, h1 with
       | [p], _ => exact ⟨p, rfl⟩
@@ -477,7 +346,7 @@ theorem lli_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
 
 theorem limbs_len0 (i : Nat) : (Enc.limbs i).length = 0 ↔ i = 0 := by
   constructor
-  · intro h; by_contra e; rw [Enc.limbs, dite_eq_right e] at h; simp at h
+  · intro h; refine Decidable.byContradiction fun e => ?_; rw [Enc.limbs, dite_eq_right e] at h; simp at h
   · intro e; subst e; rw [Enc.limbs]; simp
 
 theorem neIdx_w {k : IdxKind} (a b : Idx k) :
@@ -536,7 +405,7 @@ theorem lln_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     | [_], h1 => exact absurd rfl h1
     | _ :: _ :: _, _ => exact specR_returnI _ 0 rfl (fun t' ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · have h1 : lps.length = 1 := by
-      by_contra e; simp [e, boolW] at h
+      refine Decidable.byContradiction fun e => ?_; simp [e, boolW] at h
     obtain ⟨p, rfl⟩ : ∃ p, lps = [p] := by
       match lps, h1 with
       | [p], _ => exact ⟨p, rfl⟩
@@ -550,7 +419,7 @@ theorem lln_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       hc.ll.lsu ⟨by simp +decide [Env.get], trivial⟩ (.succ pl) (internLSucc_body_spec ra C hok s1 pl) (fun sp s2 _ => ?_)
     refine ILP.callE_spec lsB fInternSort [lEu] [vv lsD] sortBody [Enc.idxW sp] (by decide) rfl (by decide) hc.ll.so
       ⟨by simp +decide [Env.get], trivial⟩ (by exact sort_body_spec ra C hok s2 sp) (fun srt s3 => ?_)
-    refine specR_allocI (C := C) lsK (.const 8) 1 (by norm_num) (by decide) (fun _ => by simp [sev])
+    refine specR_allocI (C := C) lsK (.const 8) 1 (by decide) (by decide) (fun _ => by simp [sev])
       (fun H3 ws3 hpre hwl hcap => ?_)
     have hpl := hpre.length_le
     have hj : H3.length < (ctxH (ctxH C C.H) (H3 ++ ws3)).H.length := by show _ < (H3 ++ ws3).length; simp; omega
@@ -568,7 +437,7 @@ theorem lln_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (fun u hu _ hlk => specR_run (fun w' hw' => by
         subst hw'
         exact internLs_body_spec ra (ctxH C H4) (ctxOK_H hok H4) s3 [pl] H3.length H3 hp34
-          (le_refl _) (by show H3.length + 1 ≤ H4.length; simp [H4]; omega) (by norm_num)
+          (le_refl _) (by show H3.length + 1 ≤ H4.length; simp [H4]; omega) (by simp)
           (fun j hj => by
             have : j = 0 := by simpa using hj
             subst this
@@ -722,7 +591,7 @@ theorem llc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     | [_], h1 => exact absurd rfl h1
     | _ :: _ :: _, _ => exact specR_returnI _ 0 rfl (fun t' ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · have h1 : lps.length = 1 := by
-      by_contra e; simp [e, boolW] at h
+      refine Decidable.byContradiction fun e => ?_; simp [e, boolW] at h
     obtain ⟨p, rfl⟩ : ∃ p, lps = [p] := by
       match lps, h1 with
       | [p], _ => exact ⟨p, rfl⟩
@@ -736,7 +605,7 @@ theorem llc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       hc.ll.lsu ⟨by simp +decide [Env.get], trivial⟩ (.succ pl) (internLSucc_body_spec ra C hok s1 pl) (fun sp s2 _ => ?_)
     refine ILP.callE_spec lsB fInternSort [lEu] [vv lsD] sortBody [Enc.idxW sp] (by decide) rfl (by decide) hc.ll.so
       ⟨by simp +decide [Env.get], trivial⟩ (by exact sort_body_spec ra C hok s2 sp) (fun srt s3 => ?_)
-    refine specR_allocI (C := C) lsK (.const 8) 1 (by norm_num) (by decide) (fun _ => by simp [sev])
+    refine specR_allocI (C := C) lsK (.const 8) 1 (by decide) (by decide) (fun _ => by simp [sev])
       (fun H3 ws3 hpre hwl hcap => ?_)
     have hpl := hpre.length_le
     have hj : H3.length < (ctxH (ctxH C C.H) (H3 ++ ws3)).H.length := by show _ < (H3 ++ ws3).length; simp; omega
@@ -754,7 +623,7 @@ theorem llc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       (fun u hu _ hlk => specR_run (fun w' hw' => by
         subst hw'
         exact internLs_body_spec ra (ctxH C H4) (ctxOK_H hok H4) s3 [pl] H3.length H3 hp34
-          (le_refl _) (by show H3.length + 1 ≤ H4.length; simp [H4]; omega) (by norm_num)
+          (le_refl _) (by show H3.length + 1 ≤ H4.length; simp [H4]; omega) (by simp)
           (fun j hj => by
             have : j = 0 := by simpa using hj
             subst this
@@ -839,13 +708,50 @@ structure LsoCodes (C : Ctx) : Prop where
   ss : C.code.lookup fLss = some (lsParams.map (fun p => (p, ShapeHOL.one)), lssBody C, .one)
   sz : C.code.lookup fLsz = some (lsParams.map (fun p => (p, ShapeHOL.one)), lszBody C, .one)
   su : C.code.lookup fLsu = some (lsParams.map (fun p => (p, ShapeHOL.one)), lsuBody C, .one)
-  sl : C.code.lookup fLsl = some (lsParams.map (fun p => (p, ShapeHOL.one)), lslBody C, .one)
-  co : C.code.lookup fLco = some (lsParams.map (fun p => (p, ShapeHOL.one)), lscBody C, .one)
   li : C.code.lookup fLli = some (lpParams.map (fun p => (p, ShapeHOL.one)), lliBody, .one)
   ln : C.code.lookup fLln = some (lpParams.map (fun p => (p, ShapeHOL.one)), lnBody C, .one)
   lc : C.code.lookup fLlc = some (lpParams.map (fun p => (p, ShapeHOL.one)), lcBody C, .one)
-  lsc : LsCodes C
+  sob : C.code.lookup Str.fSobTy = some (Str.tyParams.map (fun p => (p, ShapeHOL.one)), Str.sobBody C, .one)
+  bam : C.code.lookup Str.fBamTy = some (Str.tyParams.map (fun p => (p, ShapeHOL.one)), Str.bamBody C, .one)
+  am : C.code.lookup Str.fArrMkTy = some (Str.arrMkParams.map (fun p => (p, ShapeHOL.one)), Str.arrMkBody C, .one)
+  aw : C.code.lookup Str.fArrowTy = some (Str.arrowParams.map (fun p => (p, ShapeHOL.one)), Str.arrowBody, .one)
   lcc : LcCodes C
+  amc : Str.ArrMkCodes C
+
+theorem specR_retCallI {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {m : AM Bool} {f : MlS}
+    (ps : List MlS) (es : List (ExpHOL 64)) (body : ProgHOL 64) (vals : List (BitVec 64)) (hlv : vals.length = ps.length)
+    (hnd : ps.Nodup) (hD : lsR ∈ D)
+    (hf : C.code.lookup f = some (ps.map (fun p => (p, ShapeHOL.one)), body, .one)) (he : EvAll (fun e v => sev Γ e = some v) es vals)
+    (hs : SpecR (σ := σ) (Pre C s (ps.zip vals)) body s m (PostB C)) :
+    SpecR (σ := σ) (Inv C s Γ M D) (.seq (.call (some (some (.local, lsR), none)) f es) (.return (vv lsR))) s m (PostB C) := by
+  refine specR_bindPure ?_
+  refine specR_callNIH lsR f ps es body vals hnd hlv hD hf he
+    (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ps _ hlv hlk) hs)
+    (fun b w s' H' hp hw => ?_)
+  subst hw
+  exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+/-- One arm: the name's pin, then the shape's own function. -/
+theorem specR_lsoArmI {C : Ctx} (hok : CtxOK C) {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
+    {m k : NIdx → AM Bool} (i : Nat) (hi : i < pinCount) (n : NIdx) {f : MlS} {es : List (ExpHOL 64)}
+    (ps : List MlS) (body : ProgHOL 64) (vals : List (BitVec 64)) (hA : Γ.get lsA = some (Enc.idxW n))
+    (hlv : vals.length = ps.length) (hnd : ps.Nodup) (hD : lsR ∈ D ∧ lsX ∈ D)
+    (hf : C.code.lookup f = some (ps.map (fun p => (p, ShapeHOL.one)), body, .one))
+    (he : ∀ w, EvAll (fun e v => sev ((lsX, w) :: Γ) e = some v) es vals)
+    (hs : SpecR (σ := σ) (Pre C s (ps.zip vals)) body s (m C.pins.names[i]!) (PostB C))
+    (hk : SpecR (σ := σ) (Inv C s ((lsX, Enc.idxW C.pins.names[i]!) :: Γ) M D) rest s (k C.pins.names[i]!) (PostB C)) :
+    SpecR (σ := σ) (Inv C s Γ M D) (lsoArm C i f es rest) s
+      (pinAt i >>= fun p => if (n == p) = true then m p else k p) (PostB C) := by
+  have hi' : i < C.pins.names.size := by rw [hok.pinsRel.1]; exact hi
+  rw [getElem!_pos C.pins.names i hi'] at hk hs
+  refine specR_pinAtI hok i hi lsX hD.2 ?_
+  refine specR_ifI _ (boolW (n == C.pins.names[i])) (by simp +decide [sev, Env.get, hA]; exact eqIdx_w' _ _)
+    (fun h => ?_) (fun h => ?_)
+  · rw [ite_eq_left (show (n == _) = true by cases e : (n == C.pins.names[i]) <;> simp_all [boolW])]
+    exact specR_retCallI ps es body vals hlv hnd hD.1 hf (he _) hs
+  · rw [ite_eq_right (show ¬ (n == _) = true by cases e : (n == C.pins.names[i]) <;> simp_all [boolW])]
+    exact hk
 
 /-- **`litShapeOk`** at a record's constant value (a `CVE` block at `q` in the value heap). -/
 theorem lso_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : LsoCodes C)
@@ -857,141 +763,70 @@ theorem lso_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_prologue (postB_locals C) (Knot.params_none C [lsA, lsP, lsT, lsN, lsX, lsR] [lsQ] [cellA C q] (by decide) (by decide)) ?_
   unfold litShapeOk
   dsimp only
-  simp only [show (IConstantInfo.axiomInfo cv).name = cv.name from rfl, pinNat, pinNatZero, pinNatSucc, pinString, pinStringOfList, pinList, pinListNil, pinListCons, pinChar,
-    pinCharOfNat]
   refine UD.specR_heapLoadI' (C := C) lsA _ q _ hn (by decide) (by simp +decide [Env.get, ctxEnv]) ?_
   refine UD.specR_heapLoadI' (C := C) lsP _ (q + 1) _ hl (by decide)
     (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add8 C q) ?_
   refine UD.specR_heapLoadI' (C := C) lsT _ (q + 2) _ ht (by decide)
     (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add_ofNat C q 2) ?_
   refine UD.specR_heapLoadI' (C := C) lsN _ o _ (by simpa using hb.1) (by decide) (by simp +decide [Env.get]) ?_
-  refine specR_pinAtI hok PIN_NAT (by decide) lsX (by decide) ?_
+  refine specR_lsoArmI hok PIN_NAT (by decide) cv.name lsParams _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.ss (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lss_spec C hok s cv.levelParams hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_NAT_ZERO (by decide) cv.name lsParams _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.sz (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lsz_spec ra C hok hc.lcc.ic s cv.levelParams hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_NAT_SUCC (by decide) cv.name lsParams _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.su (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lsu_spec ra C hok hc.lcc.ic hc.lcc.ll.ar s cv.levelParams hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_STRING (by decide) cv.name lsParams _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.ss (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lss_spec C hok s cv.levelParams hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_STRING_OF_BYTE_ARRAY (by decide) cv.name Str.tyParams _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.sob (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact Str.sob_spec ra C hok hc.amc.s s (some (.axiomInfo cv)) _ _ (Str.tyT_some (.axiomInfo cv) (by show cv.levelParams.length < _; omega))) ?_
+  refine specR_lsoArmI hok PIN_LIST (by decide) cv.name lpParams _ [BitVec.ofNat 64 cv.levelParams.length, cellA C o, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.li (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lli_spec ra C hok hc.lcc.ll s cv.levelParams o hb hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_LIST_NIL (by decide) cv.name lpParams _ [BitVec.ofNat 64 cv.levelParams.length, cellA C o, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.ln (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lln_spec ra C hok ⟨hc.lcc.ll, hc.lcc.ls⟩ s cv.levelParams o hb hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_LIST_CONS (by decide) cv.name lpParams _ [BitVec.ofNat 64 cv.levelParams.length, cellA C o, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.lc (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact llc_spec ra C hok hc.lcc s cv.levelParams o hb hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_BYTE_ARRAY (by decide) cv.name lsParams _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.ss (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lss_spec C hok s cv.levelParams hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_BYTE_ARRAY_MK (by decide) cv.name Str.tyParams _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.bam (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact Str.bam_spec ra C hok hc.amc.s.p s (some (.axiomInfo cv)) _ _ (Str.tyT_some (.axiomInfo cv) (by show cv.levelParams.length < _; omega))) ?_
+  refine specR_lsoArmI hok PIN_ARRAY (by decide) cv.name lpParams _ [BitVec.ofNat 64 cv.levelParams.length, cellA C o, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.li (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lli_spec ra C hok hc.lcc.ll s cv.levelParams o hb hlen cv.type) ?_
+  refine specR_lsoArmI hok PIN_ARRAY_MK (by decide) cv.name Str.arrMkParams _ [BitVec.ofNat 64 cv.levelParams.length, cellA C o, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.am (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact Str.arrMk_spec ra C hok hc.amc s (.axiomInfo cv) o hb hlen) ?_
+  refine specR_lsoArmI hok PIN_UINT8 (by decide) cv.name lsParams _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type]
+    (by simp +decide [Env.get]) rfl (by decide) (by decide) hc.ss (fun w => ⟨by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩)
+    (by exact lss_spec C hok s cv.levelParams hlen cv.type) ?_
+  refine specR_congr (m' := pinAt PIN_UINT8_OF_NAT >>= fun p => if (cv.name == p) = true then
+    uint8OfNatTyOk (some (.axiomInfo cv)) else pure true) rfl ?_
+  refine specR_pinAtI hok PIN_UINT8_OF_NAT (by decide) lsX (by decide) ?_
   refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLss lsParams [vv lsN, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type] (by decide) rfl (by decide) hc.ss ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParams _ rfl hlk) (by exact lss_spec C hok s cv.levelParams hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_NAT_ZERO (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLsz lsParams [vv lsN, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type] (by decide) rfl (by decide) hc.sz ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParams _ rfl hlk) (by exact lsz_spec ra C hok hc.lsc.ic s cv.levelParams hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_NAT_SUCC (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLsu lsParams [vv lsN, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type] (by decide) rfl (by decide) hc.su ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParams _ rfl hlk) (by exact lsu_spec ra C hok hc.lsc.ic hc.lsc.ar s cv.levelParams hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_STRING (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLss lsParams [vv lsN, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type] (by decide) rfl (by decide) hc.ss ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParams _ rfl hlk) (by exact lss_spec C hok s cv.levelParams hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_STRING_OF_LIST (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLsl lsParams [vv lsN, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type] (by decide) rfl (by decide) hc.sl ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParams _ rfl hlk) (by exact lsl_spec ra C hok hc.lsc s cv.levelParams hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_LIST (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLli lpParams [vv lsN, vv lsP, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, cellA C o, Enc.idxW cv.type] (by decide) rfl (by decide) hc.li ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lpParams _ rfl hlk) (by exact lli_spec ra C hok hc.lcc.ll s cv.levelParams o hb hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_LIST_NIL (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLln lpParams [vv lsN, vv lsP, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, cellA C o, Enc.idxW cv.type] (by decide) rfl (by decide) hc.ln ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lpParams _ rfl hlk) (by exact lln_spec ra C hok ⟨hc.lcc.ll, hc.lcc.ls⟩ s cv.levelParams o hb hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_LIST_CONS (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLlc lpParams [vv lsN, vv lsP, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, cellA C o, Enc.idxW cv.type] (by decide) rfl (by decide) hc.lc ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lpParams _ rfl hlk) (by exact llc_spec ra C hok hc.lcc s cv.levelParams o hb hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_CHAR (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLss lsParams [vv lsN, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type] (by decide) rfl (by decide) hc.ss ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParams _ rfl hlk) (by exact lss_spec C hok s cv.levelParams hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  refine specR_pinAtI hok PIN_CHAR_OF_NAT (by decide) lsX (by decide) ?_
-  refine specR_ifI _ (boolW (cv.name == _)) (by simp +decide [sev, Env.get]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
-  · rw [ite_eq_left (show (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-    refine specR_bindPure ?_
-    refine specR_callNIH lsR fLco lsParams [vv lsN, vv lsT] _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type] (by decide) rfl (by decide) hc.co ⟨(by simp +decide [Env.get]), (by simp +decide [Env.get]), trivial⟩
-      (PostB C) (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lsParams _ rfl hlk) (by exact lsc_spec ra C hok hc.lsc.ic hc.lsc.ar s cv.levelParams hlen cv.type))
-      (fun b w s' H' hp hw => ?_)
-    subst hw
-    exact specR_returnI _ (boolW b) (by simp) (fun t' ht => ⟨H', hp, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
-  exact specR_returnI _ 1 rfl (fun t' ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
-
-theorem get_prefix {H H' : List (BitVec 64)} {i : Nat} {v : BitVec 64} (h : H[i]? = some v) (hp : H <+: H') :
-    H'[i]? = some v := by
-  obtain ⟨r, rfl⟩ := hp
-  rw [List.getElem?_append_left (by
-    rcases Nat.lt_or_ge i H.length with hl | hl
-    · exact hl
-    · rw [List.getElem?_eq_none hl] at h; simp at h)]
-  exact h
+    refine specR_pinAtI hok PIN_NAT (by decide) lsA (by decide) ?_
+    refine specR_pinAtI hok PIN_UINT8 (by decide) lsX (by decide) ?_
+    exact specR_retCallI Str.arrowParams _ _ [BitVec.ofNat 64 cv.levelParams.length, Enc.idxW cv.type, _, _] rfl (by decide) (by decide) hc.aw
+      ⟨by simp +decide [Env.get], by simp +decide [Env.get], by simp +decide [Env.get] <;> rfl, by simp +decide [Env.get] <;> rfl, trivial⟩
+      (by exact Str.arrow_spec ra C hok hc.amc.s.p s (lpFreeTyIs (some (.axiomInfo cv))) _ _ (Str.tyT_some (.axiomInfo cv) (by show cv.levelParams.length < _; omega)) _ _)
+  · rw [ite_eq_right (show ¬ (cv.name == _) = true by cases e : (cv.name == _) <;> simp_all [boolW])]
+    exact specR_returnI _ 1 rfl (fun t' ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 /-- **`checkConstantVal`**, `litShapeOk` discharged. -/
 theorem ccv_full (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
     (hg : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
     (hpr : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
     (hpim : C.code.lookup fPim = some (pmParams.map (fun p => (p, ShapeHOL.one)), pimBody C, .one))
+    (hnon : C.code.lookup fNon = some ([pmN].map (fun p => (p, ShapeHOL.one)), pinMemBody C natOpPins, .one))
     (ra : ConPanqueque.Hash.RuntimeAssumptions) (hs : C.side = false) (hk : KCodes C Comp.kBodies)
     (hac : Comp.AllCodes mode C)
     (hcl : C.code.lookup fLso = some ([lsQ].map (fun p => (p, ShapeHOL.one)), lsoBody C, .one)) (hlso : LsoCodes C)
@@ -1014,7 +849,7 @@ theorem ccv_full (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
     (s : AState) :
     SpecR (σ := σ) (Pre C s (ccvParams.zip [cellA C q, boolW aO, boolW aR, boolW aS])) (ccvBody C) s
       (checkConstantVal mode fe cv aO aR aS) (PostU C) :=
-  ccv_spec mode C hok hg hpr hpim ra hs hk hac (lsoBody C) hcl hndh hndg hlbb hcB hbvb hhf hcF hfvb hat hal hcrff hcrf
+  ccv_spec mode C hok hg hpr hpim hnon ra hs hk hac (lsoBody C) hcl hndh hndg hlbb hcB hbvb hhf hcF hfvb hat hal hcrff hcrf
     hens fe hfe cv aO aR aS q o hn hl ht hb hlen ks hkl hks
     (fun H s1 hp => lso_spec ra (ctxH C H) (ctxOK_H hok H) (by ctx_tr hlso) s1 cv q o (get_prefix hn hp) (get_prefix hl hp)
       (get_prefix ht hp) (blkAt_mono hb hp) hlen) s

@@ -1,5 +1,6 @@
 import ConPanqueque.T.Decl.Names
 import ConPanqueque.T.Decl.FeSwitch
+import ConPanqueque.T.Decl.CertEqs
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -275,31 +276,31 @@ def chkL (C : Ctx) : List Nat → ProgHOL 64 → ProgHOL 64
 
 /-- The seven structural operations' grounds, by the operation's pin (`natOpDeps`); any other name stops. -/
 def ndBody (C : Ctx) : ProgHOL 64 := prologue npdLocals
-  (ldPin C npD 14 (.ite (.cmp .equal (vv npN) (vv npD)) (chkP C npD (.return (.const 1)))
-  (ldPin C npD 15 (.ite (.cmp .equal (vv npN) (vv npD)) (chkP C npD (.return (.const 1)))
-  (ldPin C npD 16 (.ite (.cmp .equal (vv npN) (vv npD))
-    (ldPin C npE 14 (chkP C npE (chkP C npD (.return (.const 1)))))
-  (ldPin C npD 17 (.ite (.cmp .equal (vv npN) (vv npD))
-    (ldPin C npE 15 (chkP C npE (chkP C npD (.return (.const 1)))))
-  (ldPin C npD 18 (.ite (.cmp .equal (vv npN) (vv npD))
-    (ldPin C npE 15 (ldPin C npF 17 (chkP C npE (chkP C npF (chkP C npD (.return (.const 1)))))))
-  (ldPin C npD 19 (.ite (.cmp .equal (vv npN) (vv npD)) (chkP C npD (.return (.const 1)))
-  (ldPin C npD 20 (.ite (.cmp .equal (vv npN) (vv npD)) (chkP C npD (.return (.const 1)))
-    (ldPin C npD 21 (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [14, 16, 20, 21] (.return (.const 1)))
-    (ldPin C npD 22 (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [14, 16, 20, 22] (.return (.const 1)))
-    (ldPin C npD 23 (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [20, 22, 23] (.return (.const 1)))
-    (ldPin C npD 24 (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [15, 17, 20, 21, 22, 24] (.return (.const 1)))
-    (ldPin C npD 25 (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [15, 16, 17, 20, 21, 22, 25] (.return (.const 1)))
-    (ldPin C npD 26 (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [15, 17, 20, 21, 22, 26] (.return (.const 1)))
-    (ldPin C npD 27 (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [16, 17, 20, 27] (.return (.const 1)))
-    (ldPin C npD 28 (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [16, 20, 21, 28] (.return (.const 1)))
+  (ldPin C npD PIN_NAT_PRED (.ite (.cmp .equal (vv npN) (vv npD)) (chkP C npD (.return (.const 1)))
+  (ldPin C npD PIN_NAT_ADD (.ite (.cmp .equal (vv npN) (vv npD)) (chkP C npD (.return (.const 1)))
+  (ldPin C npD PIN_NAT_SUB (.ite (.cmp .equal (vv npN) (vv npD))
+    (ldPin C npE PIN_NAT_PRED (chkP C npE (chkP C npD (.return (.const 1)))))
+  (ldPin C npD PIN_NAT_MUL (.ite (.cmp .equal (vv npN) (vv npD))
+    (ldPin C npE PIN_NAT_ADD (chkP C npE (chkP C npD (.return (.const 1)))))
+  (ldPin C npD PIN_NAT_POW (.ite (.cmp .equal (vv npN) (vv npD))
+    (ldPin C npE PIN_NAT_ADD (ldPin C npF PIN_NAT_MUL (chkP C npE (chkP C npF (chkP C npD (.return (.const 1)))))))
+  (ldPin C npD PIN_NAT_BEQ (.ite (.cmp .equal (vv npN) (vv npD)) (chkP C npD (.return (.const 1)))
+  (ldPin C npD PIN_NAT_BLE (.ite (.cmp .equal (vv npN) (vv npD)) (chkP C npD (.return (.const 1)))
+    (ldPin C npD PIN_NAT_DIV (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [PIN_NAT_PRED, PIN_NAT_SUB, PIN_NAT_BLE, PIN_NAT_DIV] (.return (.const 1)))
+    (ldPin C npD PIN_NAT_MOD (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [PIN_NAT_PRED, PIN_NAT_SUB, PIN_NAT_BLE, PIN_NAT_MOD] (.return (.const 1)))
+    (ldPin C npD PIN_NAT_GCD (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [PIN_NAT_BLE, PIN_NAT_MOD, PIN_NAT_GCD] (.return (.const 1)))
+    (ldPin C npD PIN_NAT_LAND (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [PIN_NAT_ADD, PIN_NAT_MUL, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_LAND] (.return (.const 1)))
+    (ldPin C npD PIN_NAT_LOR (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [PIN_NAT_ADD, PIN_NAT_SUB, PIN_NAT_MUL, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_LOR] (.return (.const 1)))
+    (ldPin C npD PIN_NAT_XOR (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [PIN_NAT_ADD, PIN_NAT_MUL, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_XOR] (.return (.const 1)))
+    (ldPin C npD PIN_NAT_SHIFT_LEFT (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [PIN_NAT_SUB, PIN_NAT_MUL, PIN_NAT_BLE, PIN_NAT_SHIFT_LEFT] (.return (.const 1)))
+    (ldPin C npD PIN_NAT_SHIFT_RIGHT (.ite (.cmp .equal (vv npN) (vv npD)) (chkL C [PIN_NAT_SUB, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_SHIFT_RIGHT] (.return (.const 1)))
     hang))))))))))))))))))))))))))))))
 
 /-- `natOpDeps` off the pin table. -/
 def depsOf (P : Array NIdx) (c : NIdx) : List NIdx :=
-  let pr := P[14]!; let ad := P[15]!; let su := P[16]!; let mu := P[17]!; let po := P[18]!; let be := P[19]!
-  let bl := P[20]!; let di := P[21]!; let mo := P[22]!; let gc := P[23]!; let la := P[24]!; let lo := P[25]!
-  let xo := P[26]!; let sl := P[27]!; let sr := P[28]!
+  let pr := P[PIN_NAT_PRED]!; let ad := P[PIN_NAT_ADD]!; let su := P[PIN_NAT_SUB]!; let mu := P[PIN_NAT_MUL]!; let po := P[PIN_NAT_POW]!; let be := P[PIN_NAT_BEQ]!
+  let bl := P[PIN_NAT_BLE]!; let di := P[PIN_NAT_DIV]!; let mo := P[PIN_NAT_MOD]!; let gc := P[PIN_NAT_GCD]!; let la := P[PIN_NAT_LAND]!; let lo := P[PIN_NAT_LOR]!
+  let xo := P[PIN_NAT_XOR]!; let sl := P[PIN_NAT_SHIFT_LEFT]!; let sr := P[PIN_NAT_SHIFT_RIGHT]!
   if c == pr then [pr] else if c == ad then [ad] else if c == su then [pr, su] else if c == mu then [ad, mu]
   else if c == po then [ad, mu, po] else if c == be then [be] else if c == bl then [bl]
   else if c == di then [pr, su, bl, di] else if c == mo then [pr, su, bl, mo] else if c == gc then [bl, mo, gc]
@@ -315,19 +316,8 @@ theorem ite_run {α : Type} {p : Prop} [Decidable p] {a b : α} {m : AM α} {s :
 
 theorem natOpDeps_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) (c : NIdx) :
     natOpDeps c s = .ok (depsOf C.pins.names c, s) := by
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
-  simp only [natOpDeps, natPredName, natAddName, natSubName, natMulName, natPowName, natBeqName, natBleName,
-    natDivName, natModName, natGcdName, natLandName, natLorName, natXorName, natShiftLeftName, natShiftRightName,
-    pinNatPred, pinNatAdd, pinNatSub, pinNatMul, pinNatPow, pinNatBeq, pinNatBle, pinNatDiv, pinNatMod, pinNatGcd,
-    pinNatLand, pinNatLor, pinNatXor, pinNatShiftLeft, pinNatShiftRight, PIN_NAT_PRED, PIN_NAT_ADD,
-    PIN_NAT_SUB, PIN_NAT_MUL, PIN_NAT_POW, PIN_NAT_BEQ, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_GCD,
-    PIN_NAT_LAND, PIN_NAT_LOR, PIN_NAT_XOR, PIN_NAT_SHIFT_LEFT, PIN_NAT_SHIFT_RIGHT]
-  simp only [bind, StateT.bind, Except.bind, h _ (show 14 < pinCount by decide),
-    h _ (show 15 < pinCount by decide), h _ (show 16 < pinCount by decide), h _ (show 17 < pinCount by decide),
-    h _ (show 18 < pinCount by decide), h _ (show 19 < pinCount by decide), h _ (show 20 < pinCount by decide),
-    h _ (show 21 < pinCount by decide), h _ (show 22 < pinCount by decide), h _ (show 23 < pinCount by decide),
-    h _ (show 24 < pinCount by decide), h _ (show 25 < pinCount by decide), h _ (show 26 < pinCount by decide),
-    h _ (show 27 < pinCount by decide), h _ (show 28 < pinCount by decide)]
+  unfold natOpDeps
+  iterate 15 refine (pinAt_step hok hp _ (by decide) _).trans ?_
   unfold depsOf
   simp only []
   repeat apply ite_run
@@ -427,8 +417,8 @@ theorem nd_spec (C : Ctx) (hok : CtxOK C) (hc : NlCodes C) (s : AState) (ci : IC
     fun Γ' => specR_returnI _ 1 rfl (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   have hret0 := fun Γ' => hret Γ' C.H (List.prefix_refl _)
   have pc := fun i (hi : i < pinCount) => pin_cell hok i hi
-  refine specR_envLoadI npD _ (C.PO + 14) _ (by decide) rfl (pc 14 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[14]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_PRED) _ (by decide) rfl (pc PIN_NAT_PRED (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_PRED]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h14 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, Bool.false_eq_true, ite_false, e, ite_true]
@@ -436,8 +426,8 @@ theorem nd_spec (C : Ctx) (hok : CtxOK C) (hc : NlCodes C) (s : AState) (ci : IC
     exact hret1 _
 
   have e14 := eqb_w' _ _ h14
-  refine specR_envLoadI npD _ (C.PO + 15) _ (by decide) rfl (pc 15 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[15]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_ADD) _ (by decide) rfl (pc PIN_NAT_ADD (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_ADD]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h15 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, Bool.false_eq_true, ite_false, e, ite_true]
@@ -445,43 +435,43 @@ theorem nd_spec (C : Ctx) (hok : CtxOK C) (hc : NlCodes C) (s : AState) (ci : IC
     exact hret1 _
 
   have e15 := eqb_w' _ _ h15
-  refine specR_envLoadI npD _ (C.PO + 16) _ (by decide) rfl (pc 16 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[16]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_SUB) _ (by decide) rfl (pc PIN_NAT_SUB (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_SUB]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h16 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, Bool.false_eq_true, ite_false, e, ite_true]
-    refine specR_envLoadI npE _ (C.PO + 14) _ (by decide) rfl (pc 14 (by decide)) ?_
+    refine specR_envLoadI npE _ (C.PO + PIN_NAT_PRED) _ (by decide) rfl (pc PIN_NAT_PRED (by decide)) ?_
     refine chk_spec hok hc.mg hc.mp npE _ (by simp +decide [Env.get]) ci (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (by decide) (by decide) _ (fun w0 => ?_) (fun _ => hret0 _)
     refine chk_spec hok hc.mg hc.mp npD _ (by simp +decide [Env.get]) ci (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (by decide) (by decide) _ (fun w1 => ?_) (fun _ => hret0 _)
     exact hret1 _
 
   have e16 := eqb_w' _ _ h16
-  refine specR_envLoadI npD _ (C.PO + 17) _ (by decide) rfl (pc 17 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[17]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_MUL) _ (by decide) rfl (pc PIN_NAT_MUL (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_MUL]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h17 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, Bool.false_eq_true, ite_false, e, ite_true]
-    refine specR_envLoadI npE _ (C.PO + 15) _ (by decide) rfl (pc 15 (by decide)) ?_
+    refine specR_envLoadI npE _ (C.PO + PIN_NAT_ADD) _ (by decide) rfl (pc PIN_NAT_ADD (by decide)) ?_
     refine chk_spec hok hc.mg hc.mp npE _ (by simp +decide [Env.get]) ci (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (by decide) (by decide) _ (fun w0 => ?_) (fun _ => hret0 _)
     refine chk_spec hok hc.mg hc.mp npD _ (by simp +decide [Env.get]) ci (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (by decide) (by decide) _ (fun w1 => ?_) (fun _ => hret0 _)
     exact hret1 _
 
   have e17 := eqb_w' _ _ h17
-  refine specR_envLoadI npD _ (C.PO + 18) _ (by decide) rfl (pc 18 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[18]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_POW) _ (by decide) rfl (pc PIN_NAT_POW (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_POW]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h18 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, Bool.false_eq_true, ite_false, e, ite_true]
-    refine specR_envLoadI npE _ (C.PO + 15) _ (by decide) rfl (pc 15 (by decide)) ?_
-    refine specR_envLoadI npF _ (C.PO + 17) _ (by decide) rfl (pc 17 (by decide)) ?_
+    refine specR_envLoadI npE _ (C.PO + PIN_NAT_ADD) _ (by decide) rfl (pc PIN_NAT_ADD (by decide)) ?_
+    refine specR_envLoadI npF _ (C.PO + PIN_NAT_MUL) _ (by decide) rfl (pc PIN_NAT_MUL (by decide)) ?_
     refine chk_spec hok hc.mg hc.mp npE _ (by simp +decide [Env.get]) ci (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (by decide) (by decide) _ (fun w0 => ?_) (fun _ => hret0 _)
     refine chk_spec hok hc.mg hc.mp npF _ (by simp +decide [Env.get]) ci (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (by decide) (by decide) _ (fun w1 => ?_) (fun _ => hret0 _)
     refine chk_spec hok hc.mg hc.mp npD _ (by simp +decide [Env.get]) ci (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv]) (by decide) (by decide) (by decide) _ (fun w2 => ?_) (fun _ => hret0 _)
     exact hret1 _
 
   have e18 := eqb_w' _ _ h18
-  refine specR_envLoadI npD _ (C.PO + 19) _ (by decide) rfl (pc 19 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[19]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_BEQ) _ (by decide) rfl (pc PIN_NAT_BEQ (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_BEQ]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h19 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, Bool.false_eq_true, ite_false, e, ite_true]
@@ -489,8 +479,8 @@ theorem nd_spec (C : Ctx) (hok : CtxOK C) (hc : NlCodes C) (s : AState) (ci : IC
     exact hret1 _
 
   have e19 := eqb_w' _ _ h19
-  refine specR_envLoadI npD _ (C.PO + 20) _ (by decide) rfl (pc 20 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[20]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_BLE) _ (by decide) rfl (pc PIN_NAT_BLE (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_BLE]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h20 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, Bool.false_eq_true, ite_false, e, ite_true]
@@ -498,61 +488,61 @@ theorem nd_spec (C : Ctx) (hok : CtxOK C) (hc : NlCodes C) (s : AState) (ci : IC
     exact hret1 _
 
   have e20 := eqb_w' _ _ h20
-  refine specR_envLoadI npD _ (C.PO + 21) _ (by decide) rfl (pc 21 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[21]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_DIV) _ (by decide) rfl (pc PIN_NAT_DIV (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_DIV]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h21 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, e20, Bool.false_eq_true, ite_false, e, ite_true]
-    exact chkL_spec C hok hc s ci [14, 16, 20, 21] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+    exact chkL_spec C hok hc s ci [PIN_NAT_PRED, PIN_NAT_SUB, PIN_NAT_BLE, PIN_NAT_DIV] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
   have e21 := eqb_w' _ _ h21
-  refine specR_envLoadI npD _ (C.PO + 22) _ (by decide) rfl (pc 22 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[22]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_MOD) _ (by decide) rfl (pc PIN_NAT_MOD (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_MOD]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h22 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, e20, e21, Bool.false_eq_true, ite_false, e, ite_true]
-    exact chkL_spec C hok hc s ci [14, 16, 20, 22] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+    exact chkL_spec C hok hc s ci [PIN_NAT_PRED, PIN_NAT_SUB, PIN_NAT_BLE, PIN_NAT_MOD] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
   have e22 := eqb_w' _ _ h22
-  refine specR_envLoadI npD _ (C.PO + 23) _ (by decide) rfl (pc 23 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[23]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_GCD) _ (by decide) rfl (pc PIN_NAT_GCD (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_GCD]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h23 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, e20, e21, e22, Bool.false_eq_true, ite_false, e, ite_true]
-    exact chkL_spec C hok hc s ci [20, 22, 23] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+    exact chkL_spec C hok hc s ci [PIN_NAT_BLE, PIN_NAT_MOD, PIN_NAT_GCD] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
   have e23 := eqb_w' _ _ h23
-  refine specR_envLoadI npD _ (C.PO + 24) _ (by decide) rfl (pc 24 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[24]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_LAND) _ (by decide) rfl (pc PIN_NAT_LAND (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_LAND]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h24 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, Bool.false_eq_true, ite_false, e, ite_true]
-    exact chkL_spec C hok hc s ci [15, 17, 20, 21, 22, 24] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+    exact chkL_spec C hok hc s ci [PIN_NAT_ADD, PIN_NAT_MUL, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_LAND] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
   have e24 := eqb_w' _ _ h24
-  refine specR_envLoadI npD _ (C.PO + 25) _ (by decide) rfl (pc 25 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[25]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_LOR) _ (by decide) rfl (pc PIN_NAT_LOR (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_LOR]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h25 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24, Bool.false_eq_true, ite_false, e, ite_true]
-    exact chkL_spec C hok hc s ci [15, 16, 17, 20, 21, 22, 25] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+    exact chkL_spec C hok hc s ci [PIN_NAT_ADD, PIN_NAT_SUB, PIN_NAT_MUL, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_LOR] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
   have e25 := eqb_w' _ _ h25
-  refine specR_envLoadI npD _ (C.PO + 26) _ (by decide) rfl (pc 26 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[26]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_XOR) _ (by decide) rfl (pc PIN_NAT_XOR (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_XOR]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h26 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24, e25, Bool.false_eq_true, ite_false, e, ite_true]
-    exact chkL_spec C hok hc s ci [15, 17, 20, 21, 22, 26] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+    exact chkL_spec C hok hc s ci [PIN_NAT_ADD, PIN_NAT_MUL, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_XOR] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
   have e26 := eqb_w' _ _ h26
-  refine specR_envLoadI npD _ (C.PO + 27) _ (by decide) rfl (pc 27 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[27]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_SHIFT_LEFT) _ (by decide) rfl (pc PIN_NAT_SHIFT_LEFT (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_SHIFT_LEFT]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h27 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24, e25, e26, Bool.false_eq_true, ite_false, e, ite_true]
-    exact chkL_spec C hok hc s ci [16, 17, 20, 27] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+    exact chkL_spec C hok hc s ci [PIN_NAT_SUB, PIN_NAT_MUL, PIN_NAT_BLE, PIN_NAT_SHIFT_LEFT] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
   have e27 := eqb_w' _ _ h27
-  refine specR_envLoadI npD _ (C.PO + 28) _ (by decide) rfl (pc 28 (by decide)) ?_
-  refine specR_ifI _ (boolW (ci.name == C.pins.names[28]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
+  refine specR_envLoadI npD _ (C.PO + PIN_NAT_SHIFT_RIGHT) _ (by decide) rfl (pc PIN_NAT_SHIFT_RIGHT (by decide)) ?_
+  refine specR_ifI _ (boolW (ci.name == C.pins.names[PIN_NAT_SHIFT_RIGHT]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _)
     (fun h => ?_) (fun h28 => ?_)
   · have e := eqb_w _ _ h
     simp only [depsOf, e14, e15, e16, e17, e18, e19, e20, e21, e22, e23, e24, e25, e26, e27, Bool.false_eq_true, ite_false, e, ite_true]
-    exact chkL_spec C hok hc s ci [16, 20, 21, 28] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
+    exact chkL_spec C hok hc s ci [PIN_NAT_SUB, PIN_NAT_BLE, PIN_NAT_DIV, PIN_NAT_SHIFT_RIGHT] _ (by decide) (by simp +decide [Env.get, ctxEnv]) (by simp +decide [Env.get, ctxEnv])
   have e28 := eqb_w' _ _ h28
   exact specR_hangI
 
@@ -584,22 +574,14 @@ def nbBody (C : Ctx) : ProgHOL 64 := prologue npbLocals
   (ldPin C npD PIN_NAT_BEQ (ldPin C npE PIN_NAT_BLE
   (.seq (.assign .local npG (.op .or [.cmp .equal (vv npN) (vv npD), .cmp .equal (vv npN) (vv npE)]))
   (.ite (.cmp .equal (vv npG) (.const 0))
-    (.seq (.call (some (some (.local, npR), none)) fPim [vv npN, .const 21, .const 29])
+    (.seq (.call (some (some (.local, npR), none)) fPim [vv npN, (.const (BitVec.ofNat 64 PIN_NAT_DIV)), (.const (BitVec.ofNat 64 (PIN_NAT_SHIFT_RIGHT + 1)))])
       (.ite (.cmp .notEqual (vv npR) (.const 0))
         (bcStep C PIN_BOOL_TRUE (bcStep C PIN_BOOL_FALSE (.return (.const 1)))) (.return (.const 1))))
     (bcStep C PIN_BOOL_TRUE (bcStep C PIN_BOOL_FALSE (.return (.const 1))))))))
 
 theorem divModNames_run' {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) :
-    natDivModNames s = .ok ((List.range' 21 8).map (fun i => C.pins.names[i]!), s) := by
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
-  simp only [natDivModNames, natDivName, natModName, natGcdName, natLandName, natLorName, natXorName,
-    natShiftLeftName, natShiftRightName, pinNatDiv, pinNatMod, pinNatGcd, pinNatLand, pinNatLor, pinNatXor,
-    pinNatShiftLeft, pinNatShiftRight, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_GCD, PIN_NAT_LAND, PIN_NAT_LOR, PIN_NAT_XOR,
-    PIN_NAT_SHIFT_LEFT, PIN_NAT_SHIFT_RIGHT]
-  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, List.range',
-    h _ (show 21 < pinCount by decide), h _ (show 22 < pinCount by decide), h _ (show 23 < pinCount by decide),
-    h _ (show 24 < pinCount by decide), h _ (show 25 < pinCount by decide), h _ (show 26 < pinCount by decide),
-    h _ (show 27 < pinCount by decide), h _ (show 28 < pinCount by decide)]
+    natDivModNames s = .ok ((List.range' PIN_NAT_DIV 8).map (fun i => C.pins.names[i]!), s) := by
+  exact natDivModNames_run hok hp
 
 theorem rangeL_contains' (C : Ctx) (i n : Nat) (x : NIdx) :
     ((List.range' i n).map (fun j => C.pins.names[j]!)).contains x = pinIn C i (i + n) x := by
@@ -757,19 +739,19 @@ theorem nb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     have e : (ci.name == be || ci.name == bl) = false := by
       cases e : (ci.name == be || ci.name == bl) <;> simp_all [boolW]
     rw [e, Bool.false_or]
-    refine specR_callPure (C := C) npR fPim pmParams [vv npN, .const 21, .const 29] (pimBody C)
-      [Enc.idxW ci.name, BitVec.ofNat 64 21, BitVec.ofNat 64 29] (pinIn C 21 29 ci.name) (by decide) rfl (by decide) hc.pim
+    refine specR_callPure (C := C) npR fPim pmParams [vv npN, (.const (BitVec.ofNat 64 PIN_NAT_DIV)), (.const (BitVec.ofNat 64 (PIN_NAT_SHIFT_RIGHT + 1)))] (pimBody C)
+      [Enc.idxW ci.name, BitVec.ofNat 64 PIN_NAT_DIV, BitVec.ofNat 64 (PIN_NAT_SHIFT_RIGHT + 1)] (pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) ci.name) (by decide) rfl (by decide) hc.pim
       ⟨(by simp +decide [Env.get, ctxEnv]), rfl, rfl, trivial⟩ (PostB C) (fun b w _ _ => w = boolW b)
       (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pmParams _ rfl hlk)
-        (pim_spec C hok hc.pim s ci.name 29 (by decide) _ 21 C.H (List.prefix_refl _) rfl (by omega)))
+        (pim_spec C hok hc.pim s ci.name (PIN_NAT_SHIFT_RIGHT + 1) (by decide) _ PIN_NAT_DIV C.H (List.prefix_refl _) rfl (by decide)))
       (fun w H3 hp3 hw => ?_)
     subst hw
-    refine specR_ifI _ (boolW (pinIn C 21 29 ci.name)) (by simp +decide [sev, Env.get]; exact nez_b _)
+    refine specR_ifI _ (boolW (pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) ci.name)) (by simp +decide [sev, Env.get]; exact nez_b _)
       (fun h => ?_) (fun h => ?_)
-    · have e2 : pinIn C 21 29 ci.name = true := by
-        cases e2 : pinIn C 21 29 ci.name <;> simp_all [boolW]
-      rw [show 21 + 8 = 29 from rfl, e2, ite_eq_left rfl]
+    · have e2 : pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) ci.name = true := by
+        cases e2 : pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) ci.name <;> simp_all [boolW]
+      rw [show PIN_NAT_DIV + 8 = PIN_NAT_SHIFT_RIGHT + 1 from rfl, e2, ite_eq_left rfl]
       have hok3 := ctxOK_H hok H3
       refine specR_congr (m' := pinAt PIN_BOOL_TRUE >>= fun a => (match (C.fe.push ci).find? a with
         | some ci => boolCtorOk ci
@@ -785,9 +767,9 @@ theorem nb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
         | none => pure false) >>= fun b => if (!b) = true then pure false else pure true) (by simp only [bif_bind_true]) ?_
       refine bc_step ra C hok hc PIN_BOOL_FALSE (by decide) ci H1 (hp3.trans hp1) s1 _ g1 g2 _ _ (fun H2 s2 Γ2 hp2 _ _ => ?_)
       exact specR_returnI _ 1 rfl (fun t ht => ⟨H2, hp3.trans (hp1.trans hp2), rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    have e2 : pinIn C 21 29 ci.name = false := by
-      cases e2 : pinIn C 21 29 ci.name <;> simp_all [boolW]
-    rw [show 21 + 8 = 29 from rfl, e2]
+    have e2 : pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) ci.name = false := by
+      cases e2 : pinIn C PIN_NAT_DIV (PIN_NAT_SHIFT_RIGHT + 1) ci.name <;> simp_all [boolW]
+    rw [show PIN_NAT_DIV + 8 = PIN_NAT_SHIFT_RIGHT + 1 from rfl, e2]
     exact specR_returnI _ 1 rfl (fun t ht => ⟨H3, hp3, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · have e : (ci.name == be || ci.name == bl) = true := by
       cases e : (ci.name == be || ci.name == bl) <;> simp_all [boolW]
@@ -1195,6 +1177,20 @@ def fSub := ofString "substConst0"
 def sbParams : List MlS := [pFu, pH, npN, npR]
 def sbLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, sbA, sbB, sbX, sbY, sbZ]
 
+/-- The projection arm once its index is in `sbB`: the struct walked, the node interned. -/
+def sbProjK : ProgHOL 64 :=
+  .ite (.cmp .notLower (vv sbB) (.const (BitVec.ofNat 64 (2 ^ 63)))) hang
+  (.seq (.assign .local sbA (.load .one (.op .add [vv lRp, .const 8])))
+  (.seq (.call (some (some (.local, sbX), none)) fSub [.op .sub [vv pFu, .const 1], vv sbA, vv npN, vv npR])
+  (.seq (.call (some (some (.local, sbZ), none)) fInternProj [vv sbY, vv sbX, vv sbB]) (.return (vv sbZ)))))
+
+/-- The projection arm: two words before the index's limbs; an index of two limbs or more stops. -/
+def sbProj : ProgHOL 64 :=
+  .seq (.assign .local sbY (.load .one (vv lRp)))
+  (.ite (.cmp .equal (vv lRn) (.const 2)) (.seq (.assign .local sbB (.const 0)) sbProjK)
+  (.ite (.cmp .equal (vv lRn) (.const 3)) (.seq (.assign .local sbB (.load .one (.op .add [vv lRp, .const 16]))) sbProjK)
+    hang))
+
 def sbBody (C : Ctx) : ProgHOL 64 := prologue sbLocals
   (.ite (.cmp .equal (vv pFu) (.const 0)) hang
   (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv pH)) (.seq eViewP
@@ -1210,11 +1206,12 @@ def sbBody (C : Ctx) : ProgHOL 64 := prologue sbLocals
     (.seq (.call (some (some (.local, sbX), none)) fSub [.op .sub [vv pFu, .const 1], vv sbA, vv npN, vv npR])
     (.seq (.call (some (some (.local, sbY), none)) fSub [.op .sub [vv pFu, .const 1], vv sbB, vv npN, vv npR])
     (.seq (.call (some (some (.local, sbZ), none)) fInternApp [vv sbX, vv sbY]) (.return (vv sbZ)))))))
-    (.return (vv pH))))))))
+  (.ite (.cmp .equal (vv lDg) (.const 9)) sbProj (.return (vv pH)))))))))
 
 structure SbCodes (C : Ctx) : Prop where
   self : C.code.lookup fSub = some (sbParams.map (fun p => (p, ShapeHOL.one)), sbBody C, .one)
   app : C.code.lookup fInternApp = some ([(lEf, .one), (lEa, .one)], internAppBody, .one)
+  pj : C.code.lookup fInternProj = some ([(lEp, .one), (lEe, .one), (lIw, .one)], projBody, .one)
 
 section
 variable {σ : Type}
@@ -1246,7 +1243,7 @@ theorem sb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_assignI lFl (vv lFle) C.FLe (by decide) (by simp +decide [Env.get, ctxEnv] <;> rfl) ?_
     refine specR_assignI lDh (vv pH) (Enc.idxW h) (by decide) (by simp +decide [Env.get, sbParams, ctxEnv]) ?_
     refine specR_viewP (C := C) h (by simp) (by simp +decide [Env.get] <;> rfl)
-      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn _ => ?_)
+      (by simp +decide [Env.get, ctxEnv] <;> rfl) (by decide) (fun vw P hv htn hlen => ?_)
     refine specR_congr (view_bind_eq h vw _ s hv) ?_
     have hret : ∀ (Γ : Env) (M : Mem), Γ.get pH = some (Enc.idxW h) →
         SpecR (σ := σ) (Inv C s Γ M (ctxLocals ++ sbLocals)) (.return (vv pH)) s (pure h) (PostE C) :=
@@ -1296,12 +1293,85 @@ theorem sb_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
           by simp +decide [sev, Env.get], by simp +decide [sev, Env.get, sbParams, ctxEnv],
           by simp +decide [sev, Env.get, sbParams, ctxEnv], trivial⟩
         (ih (by omega) s1 a) (fun a' s2 => ?_)
-      refine specR_congr (m' := internAppE f' a' >>= fun z => pure z) (by simp only [bind_pure]; rfl) ?_
+      refine specR_congr (m' := internAppE f' a' >>= fun z => pure z) (by first | rfl | (simp only [bind_pure]; rfl) | (simp only [bind_pure]) | simp) ?_
       refine specR_internAppI ra hok hc.app sbZ (vv sbX) (vv sbY) f' a' (by decide) (by simp +decide [sev, Env.get])
         (by simp +decide [sev, Env.get]) (fun z s3 => ?_)
       exact specR_returnI _ _ (by simp +decide [sev, Env.get]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+    | proj nm i e =>
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun h => absurd rfl h) (fun _ => ?_)
+      refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+        (fun _ => ?_) (fun h => absurd h (by decide))
+      have hlenp : (encEView (.proj nm i e)).length = 2 + (Enc.limbs i).length := by simp [encEView, Enc.encProj]; omega
+      unfold sbProj
+      refine specR_loadI' sbY (vv lRp) P (P + BitVec.ofNat 64 0) (Enc.idxW nm) (by decide) (by simp) (by simp)
+        (by simpa [encEView, Enc.encProj] using wordsAt_mem0 P (Enc.idxW nm) (Enc.idxW e :: Enc.limbs i) []) ?_
+      -- the index in `sbB`: the struct, then the node
+      have hK : ∀ (Γ : Env), i < 2 ^ 63 → Γ.get lRp = some P → Γ.get sbB = some (BitVec.ofNat 64 i) →
+          Γ.get sbY = some (Enc.idxW nm) → Γ.get pFu = some (BitVec.ofNat 64 (k + 1)) → Γ.get npN = some (Enc.idxW n) →
+          Γ.get npR = some (Enc.idxW r) →
+          SpecR (σ := σ) (Inv C s Γ (wordsAt P (encEView (.proj nm i e)) ++ []) (ctxLocals ++ sbLocals)) sbProjK s
+            (substConst0 n r k e >>= fun x => internE (.proj nm i x)) (PostE C) := by
+        intro Γ i63 gP gB gY gF gN gR
+        unfold sbProjK
+        have hlt : ¬ (2 ^ 63 ≤ i) := by omega
+        refine specR_ifI _ 0 (by simp only [sev, sev_vv, gB]; simp [Flapjack.Compiler.Encoders.Asm.wordCmpHOL] <;> omega)
+          (fun h => absurd rfl h) (fun _ => ?_)
+        refine specR_loadI' sbA _ (P + 8) (P + BitVec.ofNat 64 8) (Enc.idxW e) (by decide) (by simp [sev, gP]) rfl
+          (by simpa [encEView, Enc.encProj] using wordsAt_mem1 P (Enc.idxW nm) (Enc.idxW e) (Enc.limbs i) []) ?_
+        refine specR_dropM ?_
+        refine ILP.callE_spec sbX fSub sbParams [.op .sub [vv pFu, .const 1], vv sbA, vv npN, vv npR] (sbBody C)
+          [BitVec.ofNat 64 k, Enc.idxW e, Enc.idxW n, Enc.idxW r] (by decide) rfl (by decide) hc.self
+          ⟨by simp +decide [sev, Env.get_cons, gF]; exact Ex.ofNat_succ_sub_one k,
+            by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, gN],
+            by simp +decide [sev, Env.get_cons, gR], trivial⟩
+          (ih (by omega) s e) (fun e' s1 => ?_)
+        refine specR_congr (m' := internProjE nm i e' >>= fun z => pure z) (by first | rfl | (simp only [bind_pure]; rfl)) ?_
+        refine specR_internProjI ra hok hc.pj sbZ (vv sbY) (vv sbX) (vv sbB) nm i e' i63 (by decide)
+          (by simp +decide [sev, Env.get_cons, gY]) (by simp +decide [sev, Env.get_cons])
+          (by simp +decide [sev, Env.get_cons, gB]) (fun z s3 => ?_)
+        exact specR_returnI _ _ (by simp +decide [sev, Env.get_cons]) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      by_cases i0 : i = 0
+      · subst i0
+        refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, hlenp, Enc.limbs, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+          (fun _ => ?_) (fun h => absurd h (by decide))
+        refine specR_assignI sbB (.const 0) 0 (by decide) rfl ?_
+        exact hK _ (by decide) (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons])
+          (by simp +decide [Env.get_cons]) (by simp +decide [Env.get, sbParams, ctxEnv])
+          (by simp +decide [Env.get, sbParams, ctxEnv]) (by simp +decide [Env.get, sbParams, ctxEnv])
+      by_cases ib : i < 2 ^ 64
+      · have hl : Enc.limbs i = [BitVec.ofNat 64 i] := by rw [limbs_small i ib]; simp [i0]
+        refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hlenp, hl, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+          (fun h => absurd rfl h) (fun _ => ?_)
+        refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, hlenp, hl, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+          (fun _ => ?_) (fun h => absurd h (by decide))
+        refine specR_loadI' sbB _ (P + 16) (P + BitVec.ofNat 64 16) (BitVec.ofNat 64 i) (by decide)
+          (by simp +decide [sev, Env.get_cons]) rfl
+          (by simpa [encEView, Enc.encProj, hl] using wordsAt_mem2 P (Enc.idxW nm) (Enc.idxW e) (BitVec.ofNat 64 i) [] []) ?_
+        by_cases h63 : i < 2 ^ 63
+        · exact hK _ h63 (by simp +decide [Env.get_cons]) (by simp +decide [Env.get_cons])
+            (by simp +decide [Env.get_cons]) (by simp +decide [Env.get, sbParams, ctxEnv])
+            (by simp +decide [Env.get, sbParams, ctxEnv]) (by simp +decide [Env.get, sbParams, ctxEnv])
+        · unfold sbProjK
+          exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega)
+            (fun _ => specR_hangI) (fun h => absurd h (by decide))
+      have hge : 2 ≤ (Enc.limbs i).length := by
+        have := (Big.limbs_length_lt_iff i 1).not.mpr (by simp [Big.B]; omega); omega
+      have hsh' : 2 + (Enc.limbs i).length < 2 ^ 61 := by rw [← hlenp]; exact hlen
+      have hn2 : BitVec.ofNat 64 (2 + (Enc.limbs i).length) ≠ 2#64 := by
+        intro e'; have := congrArg BitVec.toNat e'; simp at this; omega
+      have hn3 : BitVec.ofNat 64 (2 + (Enc.limbs i).length) ≠ 3#64 := by
+        intro e'; have := congrArg BitVec.toNat e'; simp at this; omega
+      refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hlenp, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hn2)
+        (fun h => absurd rfl h) (fun _ => ?_)
+      exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hlenp, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hn3)
+        (fun h => absurd rfl h) (fun _ => specR_hangI)
     | _ =>
       all_goals
+        refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+          (fun h => absurd rfl h) (fun _ => ?_)
         refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun h => absurd rfl h) (fun _ => ?_)
         refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ENodeView.tagN, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
@@ -1398,18 +1468,6 @@ end
 
 /-! ## Equation lists -/
 
-/-- A list of pairs at word `w`: `[a, b, next]` cells, `0` at the end. -/
-def PairList (HB : BitVec 64) (H : List (BitVec 64)) : BitVec 64 → List (EIdx × EIdx) → Prop
-  | w, [] => w = 0
-  | w, (a, b) :: L => ∃ o w', w = HB + BitVec.ofNat 64 (8 * o) ∧ H[o]? = some (Enc.idxW a) ∧
-      H[o + 1]? = some (Enc.idxW b) ∧ H[o + 2]? = some w' ∧ PairList HB H w' L
-
-theorem pairList_mono {HB : BitVec 64} {H H' : List (BitVec 64)} (hp : H <+: H') :
-    ∀ (L : List (EIdx × EIdx)) (w : BitVec 64), PairList HB H w L → PairList HB H' w L
-  | [], _, h => h
-  | (_, _) :: L, _, ⟨o, w', h1, h2, h3, h4, h5⟩ =>
-    ⟨o, w', h1, get_prefix h2 hp, get_prefix h3 hp, get_prefix h4 hp, pairList_mono hp L w' h5⟩
-
 def eqW := ofString "eq_w"
 def eqV := ofString "eq_v"
 
@@ -1420,13 +1478,6 @@ def mkR (C : Ctx) : List (MlS × MlS) → ProgHOL 64
 
 section
 variable {σ : Type}
-
-def PostPL (C : Ctx) (L : List (EIdx × EIdx)) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
-  ∃ H', C.H <+: H' ∧ PairList C.HB H' w L ∧ SR (ctxH C H') s' st
-
-theorem postPL_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
-    PostPL C a w s' st → PostPL C a w s' { st with locals := L } :=
-  fun _ _ _ _ _ ⟨H', hp, hl, hsr⟩ => ⟨H', hp, hl, sr_of_eq hsr rfl rfl rfl rfl⟩
 
 theorem mkR_spec (C0 : Ctx) (hok0 : CtxOK C0) (D : List MlS) (hW : eqW ∈ D) (hV : eqV ∈ D) :
     ∀ (L : List (MlS × MlS)) (Vs : List (EIdx × EIdx)), L.length = Vs.length →
@@ -1490,9 +1541,6 @@ def eqsLocals : List MlS := [eqA, eqE, eqT, eqX, eqY, eqZ, eqSN, eqSX, eqSY, eqB
 def ldE (C : Ctx) (k : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local eqE (.load .one (.const (ecell C (C.PO + pinCount + 0))))) k
 
-def callX (x f : MlS) (es : List (ExpHOL 64)) (k : ProgHOL 64) : ProgHOL 64 :=
-  .seq (.call (some (some (.local, x), none)) f es) k
-
 /-- The recurrence equations of the operation `npN`, over the free variables `0`, `1`, as a pair list. -/
 def eqsBody (C : Ctx) : ProgHOL 64 := prologue eqsLocals
   (ldPin C eqA PIN_NAT (ldE C (callX eqT fInternConst [vv eqA, vv eqE]
@@ -1502,32 +1550,32 @@ def eqsBody (C : Ctx) : ProgHOL 64 := prologue eqsLocals
   (ldPin C eqA PIN_BOOL_TRUE (ldE C (callX eqBT fInternConst [vv eqA, vv eqE]
   (ldPin C eqA PIN_BOOL_FALSE (ldE C (callX eqBF fInternConst [vv eqA, vv eqE]
   (.seq (.assign .local eqW (.const 0))
-  (ldPin C eqP 14 (.ite (.cmp .equal (vv npN) (vv eqP))
+  (ldPin C eqP PIN_NAT_PRED (.ite (.cmp .equal (vv npN) (vv eqP))
     (callX eqL1 fAp1 [vv npN, vv eqZ] (callX eqL2 fAp1 [vv npN, vv eqSX]
       (mkR C [(eqL2, eqX), (eqL1, eqZ)])))
-  (ldPin C eqP 15 (.ite (.cmp .equal (vv npN) (vv eqP))
+  (ldPin C eqP PIN_NAT_ADD (.ite (.cmp .equal (vv npN) (vv eqP))
     (callX eqL1 fAp2 [vv npN, vv eqX, vv eqZ] (callX eqL2 fAp2 [vv npN, vv eqX, vv eqSY]
       (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY] (callX eqR2 fAp1 [vv eqSN, vv eqR1]
       (mkR C [(eqL2, eqR2), (eqL1, eqX)])))))
-  (ldPin C eqP 16 (.ite (.cmp .equal (vv npN) (vv eqP))
+  (ldPin C eqP PIN_NAT_SUB (.ite (.cmp .equal (vv npN) (vv eqP))
     (callX eqL1 fAp2 [vv npN, vv eqX, vv eqZ] (callX eqL2 fAp2 [vv npN, vv eqX, vv eqSY]
-      (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY] (ldPin C eqA 14 (callX eqR2 fAp1 [vv eqA, vv eqR1]
+      (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY] (ldPin C eqA PIN_NAT_PRED (callX eqR2 fAp1 [vv eqA, vv eqR1]
       (mkR C [(eqL2, eqR2), (eqL1, eqX)]))))))
-  (ldPin C eqP 17 (.ite (.cmp .equal (vv npN) (vv eqP))
+  (ldPin C eqP PIN_NAT_MUL (.ite (.cmp .equal (vv npN) (vv eqP))
     (callX eqL1 fAp2 [vv npN, vv eqX, vv eqZ] (callX eqL2 fAp2 [vv npN, vv eqX, vv eqSY]
-      (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY] (ldPin C eqA 15 (callX eqR2 fAp2 [vv eqA, vv eqR1, vv eqX]
+      (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY] (ldPin C eqA PIN_NAT_ADD (callX eqR2 fAp2 [vv eqA, vv eqR1, vv eqX]
       (mkR C [(eqL2, eqR2), (eqL1, eqZ)]))))))
-  (ldPin C eqP 18 (.ite (.cmp .equal (vv npN) (vv eqP))
+  (ldPin C eqP PIN_NAT_POW (.ite (.cmp .equal (vv npN) (vv eqP))
     (callX eqL1 fAp2 [vv npN, vv eqX, vv eqZ] (callX eqL3 fAp1 [vv eqSN, vv eqZ]
       (callX eqL2 fAp2 [vv npN, vv eqX, vv eqSY]
-      (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY] (ldPin C eqA 17 (callX eqR2 fAp2 [vv eqA, vv eqR1, vv eqX]
+      (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY] (ldPin C eqA PIN_NAT_MUL (callX eqR2 fAp2 [vv eqA, vv eqR1, vv eqX]
       (mkR C [(eqL2, eqR2), (eqL1, eqL3)])))))))
-  (ldPin C eqP 19 (.ite (.cmp .equal (vv npN) (vv eqP))
+  (ldPin C eqP PIN_NAT_BEQ (.ite (.cmp .equal (vv npN) (vv eqP))
     (callX eqL1 fAp2 [vv npN, vv eqZ, vv eqZ] (callX eqL2 fAp2 [vv npN, vv eqZ, vv eqSY]
       (callX eqL3 fAp2 [vv npN, vv eqSX, vv eqZ] (callX eqL4 fAp2 [vv npN, vv eqSX, vv eqSY]
       (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY]
       (mkR C [(eqL4, eqR1), (eqL3, eqBF), (eqL2, eqBF), (eqL1, eqBT)]))))))
-  (ldPin C eqP 20 (.ite (.cmp .equal (vv npN) (vv eqP))
+  (ldPin C eqP PIN_NAT_BLE (.ite (.cmp .equal (vv npN) (vv eqP))
     (callX eqL1 fAp2 [vv npN, vv eqZ, vv eqY] (callX eqL2 fAp2 [vv npN, vv eqSX, vv eqZ]
       (callX eqL3 fAp2 [vv npN, vv eqSX, vv eqSY] (callX eqR1 fAp2 [vv npN, vv eqX, vv eqY]
       (mkR C [(eqL3, eqR1), (eqL2, eqBF), (eqL1, eqBT)])))))
@@ -1597,31 +1645,31 @@ theorem eqs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
   refine specR_ldEI hok (by decide) ?_
   refine ILP.callE_spec eqBF fInternConst [lEn, lEus] [vv eqA, vv eqE] constBody [_, Enc.idxW C.pins.emptyLevels]
     (by decide) rfl (by decide) hc.ap.ic ⟨(by simp +decide [sev, Env.get, ctxEnv]; try rfl), (by simp +decide [sev, Env.get, ctxEnv]), trivial⟩ (by exact const_body_spec ra C hok _ _ _) (fun bF _ => ?_)
-  refine specR_pinRun hok (fun t ht => ht.sr) 14 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 15 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 16 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 17 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 18 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 19 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 20 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 21 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 22 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 23 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 24 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 25 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 26 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 27 (by decide) ?_
-  refine specR_pinRun hok (fun t ht => ht.sr) 28 (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_PRED (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_ADD (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_SUB (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_MUL (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_POW (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_BEQ (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_BLE (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_DIV (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_MOD (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_GCD (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_LAND (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_LOR (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_XOR (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_SHIFT_LEFT (by decide) ?_
+  refine specR_pinRun hok (fun t ht => Inv.sr ht) PIN_NAT_SHIFT_RIGHT (by decide) ?_
   refine specR_assignI eqW (.const 0) 0 (by decide) rfl ?_
-  refine specR_envLoadI eqP _ (C.PO + 14) _ (by decide) rfl (pin_cell hok 14 (by decide)) ?_
-  refine specR_ifI _ (boolW (c == C.pins.names[14]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+  refine specR_envLoadI eqP _ (C.PO + PIN_NAT_PRED) _ (by decide) rfl (pin_cell hok PIN_NAT_PRED (by decide)) ?_
+  refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_PRED]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     refine specR_ap1I ra hok hc.ap eqL1 (vv npN) (vv eqZ) _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l1 _ => ?_)
     refine specR_ap1I ra hok hc.ap eqL2 (vv npN) (vv eqSX) _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l2 _ => ?_)
     refine specR_congr (m' := pure ([(l2, x), (l1, z)].reverse ++ [])) (by simp) (mkR_spec C hok _ (by decide) (by decide) [(eqL2, eqX), (eqL1, eqZ)] [(l2, x), (l1, z)] rfl [] C.H 0 _ _ (List.prefix_refl _) rfl (by simp +decide [sev, Env.get, ctxEnv]) (fun i hi hv => by rcases i with _ | _ | _ | _ | i <;> simp +decide [Env.get, ctxEnv] at hi hv ⊢ <;> omega) (by decide))
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
-  refine specR_envLoadI eqP _ (C.PO + 15) _ (by decide) rfl (pin_cell hok 15 (by decide)) ?_
-  refine specR_ifI _ (boolW (c == C.pins.names[15]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+  refine specR_envLoadI eqP _ (C.PO + PIN_NAT_ADD) _ (by decide) rfl (pin_cell hok PIN_NAT_ADD (by decide)) ?_
+  refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_ADD]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     refine specR_ap2I ra hok hc.ap eqL1 (vv npN) (vv eqX) (vv eqZ) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l1 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqL2 (vv npN) (vv eqX) (vv eqSY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l2 _ => ?_)
@@ -1629,39 +1677,39 @@ theorem eqs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_ap1I ra hok hc.ap eqR2 (vv eqSN) (vv eqR1) _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun r2 _ => ?_)
     refine specR_congr (m' := pure ([(l2, r2), (l1, x)].reverse ++ [])) (by simp) (mkR_spec C hok _ (by decide) (by decide) [(eqL2, eqR2), (eqL1, eqX)] [(l2, r2), (l1, x)] rfl [] C.H 0 _ _ (List.prefix_refl _) rfl (by simp +decide [sev, Env.get, ctxEnv]) (fun i hi hv => by rcases i with _ | _ | _ | _ | i <;> simp +decide [Env.get, ctxEnv] at hi hv ⊢ <;> omega) (by decide))
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
-  refine specR_envLoadI eqP _ (C.PO + 16) _ (by decide) rfl (pin_cell hok 16 (by decide)) ?_
-  refine specR_ifI _ (boolW (c == C.pins.names[16]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+  refine specR_envLoadI eqP _ (C.PO + PIN_NAT_SUB) _ (by decide) rfl (pin_cell hok PIN_NAT_SUB (by decide)) ?_
+  refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_SUB]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     refine specR_ap2I ra hok hc.ap eqL1 (vv npN) (vv eqX) (vv eqZ) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l1 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqL2 (vv npN) (vv eqX) (vv eqSY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l2 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqR1 (vv npN) (vv eqX) (vv eqY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun r1 _ => ?_)
-    refine specR_envLoadI eqA _ (C.PO + 14) _ (by decide) rfl (pin_cell hok 14 (by decide)) ?_
+    refine specR_envLoadI eqA _ (C.PO + PIN_NAT_PRED) _ (by decide) rfl (pin_cell hok PIN_NAT_PRED (by decide)) ?_
     refine specR_ap1I ra hok hc.ap eqR2 (vv eqA) (vv eqR1) _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun r2 _ => ?_)
     refine specR_congr (m' := pure ([(l2, r2), (l1, x)].reverse ++ [])) (by simp) (mkR_spec C hok _ (by decide) (by decide) [(eqL2, eqR2), (eqL1, eqX)] [(l2, r2), (l1, x)] rfl [] C.H 0 _ _ (List.prefix_refl _) rfl (by simp +decide [sev, Env.get, ctxEnv]) (fun i hi hv => by rcases i with _ | _ | _ | _ | i <;> simp +decide [Env.get, ctxEnv] at hi hv ⊢ <;> omega) (by decide))
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
-  refine specR_envLoadI eqP _ (C.PO + 17) _ (by decide) rfl (pin_cell hok 17 (by decide)) ?_
-  refine specR_ifI _ (boolW (c == C.pins.names[17]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+  refine specR_envLoadI eqP _ (C.PO + PIN_NAT_MUL) _ (by decide) rfl (pin_cell hok PIN_NAT_MUL (by decide)) ?_
+  refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_MUL]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     refine specR_ap2I ra hok hc.ap eqL1 (vv npN) (vv eqX) (vv eqZ) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l1 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqL2 (vv npN) (vv eqX) (vv eqSY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l2 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqR1 (vv npN) (vv eqX) (vv eqY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun r1 _ => ?_)
-    refine specR_envLoadI eqA _ (C.PO + 15) _ (by decide) rfl (pin_cell hok 15 (by decide)) ?_
+    refine specR_envLoadI eqA _ (C.PO + PIN_NAT_ADD) _ (by decide) rfl (pin_cell hok PIN_NAT_ADD (by decide)) ?_
     refine specR_ap2I ra hok hc.ap eqR2 (vv eqA) (vv eqR1) (vv eqX) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun r2 _ => ?_)
     refine specR_congr (m' := pure ([(l2, r2), (l1, z)].reverse ++ [])) (by simp) (mkR_spec C hok _ (by decide) (by decide) [(eqL2, eqR2), (eqL1, eqZ)] [(l2, r2), (l1, z)] rfl [] C.H 0 _ _ (List.prefix_refl _) rfl (by simp +decide [sev, Env.get, ctxEnv]) (fun i hi hv => by rcases i with _ | _ | _ | _ | i <;> simp +decide [Env.get, ctxEnv] at hi hv ⊢ <;> omega) (by decide))
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
-  refine specR_envLoadI eqP _ (C.PO + 18) _ (by decide) rfl (pin_cell hok 18 (by decide)) ?_
-  refine specR_ifI _ (boolW (c == C.pins.names[18]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+  refine specR_envLoadI eqP _ (C.PO + PIN_NAT_POW) _ (by decide) rfl (pin_cell hok PIN_NAT_POW (by decide)) ?_
+  refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_POW]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     refine specR_ap2I ra hok hc.ap eqL1 (vv npN) (vv eqX) (vv eqZ) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l1 _ => ?_)
     refine specR_ap1I ra hok hc.ap eqL3 (vv eqSN) (vv eqZ) _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l3 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqL2 (vv npN) (vv eqX) (vv eqSY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l2 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqR1 (vv npN) (vv eqX) (vv eqY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun r1 _ => ?_)
-    refine specR_envLoadI eqA _ (C.PO + 17) _ (by decide) rfl (pin_cell hok 17 (by decide)) ?_
+    refine specR_envLoadI eqA _ (C.PO + PIN_NAT_MUL) _ (by decide) rfl (pin_cell hok PIN_NAT_MUL (by decide)) ?_
     refine specR_ap2I ra hok hc.ap eqR2 (vv eqA) (vv eqR1) (vv eqX) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun r2 _ => ?_)
     refine specR_congr (m' := pure ([(l2, r2), (l1, l3)].reverse ++ [])) (by simp) (mkR_spec C hok _ (by decide) (by decide) [(eqL2, eqR2), (eqL1, eqL3)] [(l2, r2), (l1, l3)] rfl [] C.H 0 _ _ (List.prefix_refl _) rfl (by simp +decide [sev, Env.get, ctxEnv]) (fun i hi hv => by rcases i with _ | _ | _ | _ | i <;> simp +decide [Env.get, ctxEnv] at hi hv ⊢ <;> omega) (by decide))
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
-  refine specR_envLoadI eqP _ (C.PO + 19) _ (by decide) rfl (pin_cell hok 19 (by decide)) ?_
-  refine specR_ifI _ (boolW (c == C.pins.names[19]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+  refine specR_envLoadI eqP _ (C.PO + PIN_NAT_BEQ) _ (by decide) rfl (pin_cell hok PIN_NAT_BEQ (by decide)) ?_
+  refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_BEQ]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     refine specR_ap2I ra hok hc.ap eqL1 (vv npN) (vv eqZ) (vv eqZ) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l1 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqL2 (vv npN) (vv eqZ) (vv eqSY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l2 _ => ?_)
@@ -1670,8 +1718,8 @@ theorem eqs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     refine specR_ap2I ra hok hc.ap eqR1 (vv npN) (vv eqX) (vv eqY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun r1 _ => ?_)
     refine specR_congr (m' := pure ([(l4, r1), (l3, bF), (l2, bF), (l1, bT)].reverse ++ [])) (by simp) (mkR_spec C hok _ (by decide) (by decide) [(eqL4, eqR1), (eqL3, eqBF), (eqL2, eqBF), (eqL1, eqBT)] [(l4, r1), (l3, bF), (l2, bF), (l1, bT)] rfl [] C.H 0 _ _ (List.prefix_refl _) rfl (by simp +decide [sev, Env.get, ctxEnv]) (fun i hi hv => by rcases i with _ | _ | _ | _ | i <;> simp +decide [Env.get, ctxEnv] at hi hv ⊢ <;> omega) (by decide))
   rw [ite_eq_right (by simp [eqb_w' _ _ h])]
-  refine specR_envLoadI eqP _ (C.PO + 20) _ (by decide) rfl (pin_cell hok 20 (by decide)) ?_
-  refine specR_ifI _ (boolW (c == C.pins.names[20]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
+  refine specR_envLoadI eqP _ (C.PO + PIN_NAT_BLE) _ (by decide) rfl (pin_cell hok PIN_NAT_BLE (by decide)) ?_
+  refine specR_ifI _ (boolW (c == C.pins.names[PIN_NAT_BLE]!)) (by simp +decide [sev, Env.get, ctxEnv]; exact eqIdx_w' _ _) (fun h => ?_) (fun h => ?_)
   · rw [ite_eq_left (eqb_w _ _ h)]
     refine specR_ap2I ra hok hc.ap eqL1 (vv npN) (vv eqZ) (vv eqY) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l1 _ => ?_)
     refine specR_ap2I ra hok hc.ap eqL2 (vv npN) (vv eqSX) (vv eqZ) _ _ _ (by decide) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (by simp +decide [sev, Env.get, ctxEnv]) (fun l2 _ => ?_)
@@ -1683,10 +1731,9 @@ theorem eqs_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
 
 end
 
-/-! ## `substConst0Pairs`, `certifyNatEqs` -/
+/-! ## `substConst0Pairs` -/
 
 def fSubs := ofString "substConst0Pairs"
-def fCert := ofString "certifyNatEqs"
 def ssParams : List MlS := [npN, npR, eqW]
 def ssLocals : List MlS := [sbA, sbB, sbX, sbY, sbZ, eqV]
 
@@ -1699,17 +1746,6 @@ def ssBody (C : Ctx) : ProgHOL 64 := prologue ssLocals
   (callX sbY fSub [.const (BitVec.ofNat 64 coreWalkFuel), vv sbB, vv npN, vv npR]
   (callX sbZ fSubs [vv npN, vv npR, vv sbZ]
   (alloc3 C eqV (vv sbX) (vv sbY) (vv sbZ) (.return (vv eqV))))))))))
-
-def ctLocals' : List MlS := [sbA, sbB, sbX, sbZ]
-
-def certBody : ProgHOL 64 := prologue ctLocals'
-  (.ite (.cmp .equal (vv eqW) (.const 0)) (.return (.const 1))
-  (.seq (.assign .local sbA (.load .one (vv eqW)))
-  (.seq (.assign .local sbB (.load .one (.op .add [vv eqW, .const 8])))
-  (callX sbX fD [.const (BitVec.ofNat 64 checkFuel), .const 2, vv sbA, vv sbB]
-  (.ite (.cmp .equal (vv sbX) (.const 0)) (.return (.const 0))
-  (.seq (.assign .local sbZ (.load .one (.op .add [vv eqW, .const 16])))
-  (callX sbX fCert [vv sbZ] (.return (vv sbX)))))))))
 
 structure SsCodes (C : Ctx) : Prop where
   sb : SbCodes C
@@ -1782,67 +1818,6 @@ theorem ss_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
 
 end
 
-section
-variable {σ : Type}
-
-theorem cert_none (C : Ctx) (vals : List (BitVec 64)) :
-    ∀ x, x ∈ ctLocals' → (ctxEnv C ++ [eqW].zip vals).get x = none :=
-  Knot.params_none C ctLocals' [eqW] vals (by decide) (by decide)
-
-/-- **`certifyNatEqs`**: each equation by the knot's `defeq` at depth `2`. -/
-theorem cert_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
-    (hk : KCodes C Comp.kBodies) (hac : Comp.AllCodes mode C) (hs : C.side = false)
-    (hcc : C.code.lookup fCert = some ([eqW].map (fun p => (p, ShapeHOL.one)), certBody, .one)) :
-    ∀ (L : List (EIdx × EIdx)) (w : BitVec 64) (H : List (BitVec 64)) (s : AState), C.H <+: H →
-      PairList C.HB H w L →
-      SpecR (σ := σ) (Pre (ctxH C H) s [(eqW, w)]) certBody s (certifyNatEqs mode C.fe L) (PostB (ctxH C H))
-  | [], w, H, s, hp, hl => by
-    refine specR_prologue (postB_locals _) (cert_none _ [w]) ?_
-    simp only [PairList] at hl; subst hl
-    refine specR_ifI _ 1 (by simp +decide [sev, Env.get, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun _ => ?_) (fun h => absurd h (by decide))
-    exact specR_returnI _ 1 rfl (fun t ht => ⟨H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  | (a, b) :: L, w, H, s, hp, hl => by
-    obtain ⟨o, w', rfl, h0, h1, h2, hL⟩ := hl
-    refine specR_prologue (postB_locals _) (cert_none _ [_]) ?_
-    have hokH := ctxOK_H hok H
-    refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
-    have hol : o < H.length := (List.getElem?_eq_some_iff.mp h0).1
-    have hHN' : H.length ≤ C.HN := hHN
-    have hne : cellA C o ≠ 0 := ExSP.cellA_ne0 C hok o (by omega)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne)
-      (fun h => absurd rfl h) (fun _ => ?_)
-    refine UD.specR_heapLoadI' (C := ctxH C H) sbA (vv eqW) o _ h0 (by decide)
-      (by simp +decide [sev, Env.get, ctxEnv]; rfl) ?_
-    refine UD.specR_heapLoadI' (C := ctxH C H) sbB _ (o + 1) _ h1 (by decide)
-      (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add8 C o) ?_
-    simp only [certifyNatEqs]
-    have hk2 := kcodes_H hk H
-    refine specR_callCB (C := ctxH C H) sbX fD dParams [.const (BitVec.ofNat 64 checkFuel), .const 2, vv sbA, vv sbB]
-      (dE (ctxH C H)) [BitVec.ofNat 64 checkFuel, BitVec.ofNat 64 2, Enc.idxW a, Enc.idxW b] (by decide) rfl
-      (by decide) hk2.ed ⟨rfl, rfl, by simp +decide [Env.get], by simp +decide [Env.get], trivial⟩
-      (Comp.defeqTop ra mode hokH hk2 (allCodes_H hac H) hs s 2 (by decide) a b) (fun r s1 H1 hp1 _ => ?_)
-    refine specR_ifI _ (boolW (!r)) (by simp +decide [sev, Env.get]; exact eqz_w _) (fun h => ?_) (fun h => ?_)
-    · have e : r = false := by cases r <;> simp_all [boolW]
-      subst e
-      exact specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-    have e : r = true := by cases r <;> simp_all [boolW]
-    subst e
-    simp only [ite_true]
-    refine UD.specR_heapLoadI' (C := ctxH (ctxH C H) H1) sbZ _ (o + 2) _ (get_prefix h2 hp1) (by decide)
-      (by simp +decide [sev, Env.get, ctxEnv]; exact cellA_add_ofNat C o 2) ?_
-    refine specR_congr (m' := certifyNatEqs mode C.fe L >>= fun x => pure x) (by simp) ?_
-    refine specR_callNIH (C := ctxH C H1) sbX fCert [eqW] [vv sbZ] certBody [w'] (by decide) rfl (by decide) hcc
-      ⟨by simp +decide [sev, Env.get], trivial⟩ (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b)
-      (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [eqW] _ rfl hlk)
-        (cert_spec ra mode C hok hk hac hs hcc L w' H1 s1 (hp.trans hp1) (pairList_mono hp1 L w' hL)))
-      (fun b w s2 H2 hp2 hw => ?_)
-    subst hw
-    exact specR_returnI _ _ (by simp +decide [sev, Env.get]) (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-
-end
-
 /-! ## `checkStructuralNatPin` -/
 
 def npV := ofString "np_v"
@@ -1857,7 +1832,7 @@ def npBody : ProgHOL 64 := prologue npLocals
   (.seq (.assign .local npN (.load .one (vv npC)))
   (callX eqW fEqs [vv npN]
   (callX eqW fSubs [vv npN, vv npV, vv eqW]
-  (callX npR fCert [vv eqW]
+  (callX npR fCeq [vv eqW, .const 2]
   (.ite (.cmp .equal (vv npR) (.const 0)) hang (.return (.const 0))))))))
 
 /-- The code the gate calls. -/
@@ -1869,7 +1844,7 @@ structure NpCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   ac : Comp.AllCodes mode C
   fng : C.code.lookup fNg = some ([npC].map (fun p => (p, ShapeHOL.one)), ngBody, .one)
   feqs : C.code.lookup fEqs = some ([npN].map (fun p => (p, ShapeHOL.one)), eqsBody C, .one)
-  fcert : C.code.lookup fCert = some ([eqW].map (fun p => (p, ShapeHOL.one)), certBody, .one)
+  fceq : C.code.lookup fCeq = some (ceqParams.map (fun p => (p, ShapeHOL.one)), ceqBody, .one)
 
 /-- The environment the gate hands back: the pushed definition popped, the flags set back. -/
 def feBack (fe : IFEnv) (ci : IConstantInfo) : IFEnv :=
@@ -1973,13 +1948,13 @@ theorem np_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ssParams _ rfl hlk)
       (ss_spec ra C1 hok1 hcS cv.name v L w H2 s2 hp2 hl2))
     (fun L' w' s3 H3 hp3 hl3 => ?_)
-  refine specR_callNIH (C := ctxH (ctxH C1 H2) H3) npR fCert [eqW] [vv eqW] certBody [w'] (by decide) rfl (by decide)
-    hc.fcert ⟨by simp +decide [Env.get], trivial⟩ (PostB (ctxH C1 H3)) (fun b w _ _ => w = boolW b)
-    (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [eqW] _ rfl hlk)
-      (cert_spec ra mode C1 hok1 (by ctx_tr hc.k) (by ctx_tr hc.ac) hs hc.fcert L' w' H3 s3 (hp2.trans hp3) hl3))
-    (fun b wb s4 H4 hp4 hw => ?_)
-  subst hw
+  have hac1 : Comp.AllCodes mode C1 := by
+    have hl : ∃ r : List NIdx, C1.fe.base.lits = Str.bytePins.map (fun i => C1.pins.names[i]!) ++ r := by
+      obtain ⟨r, hr⟩ := hc.ac.lits
+      exact ⟨r, (congrArg (fun b => b.lits) (feBack_base C.fe ci)).trans hr⟩
+    exact ⟨by ctx_tr hc.ac.wcE, by ctx_tr hc.ac.wb, by ctx_tr hc.ac.wc, by ctx_tr hc.ac.ib, by ctx_tr hc.ac.ibio, by ctx_tr hc.ac.bq, by ctx_tr hc.ac.raw, by ctx_tr hc.ac.bs, by ctx_tr hc.ac.bg, by ctx_tr hc.ac.prc, by ctx_tr hc.ac.ljc, by ctx_tr hc.ac.lbf, hl⟩
+  refine specR_fnB (C := ctxH C1 H3) (ceq_fn hok1 (defeqFns_of ra hok1 (by ctx_tr hc.k) hac1 hs) hc.fceq 2
+    (by decide) L' w' H3 (hp2.trans hp3) hl3) npR _ (by decide) ⟨by simp +decide [Env.get], rfl, trivial⟩ (fun b s4 H4 hp4 => ?_)
   refine specR_ifI _ (boolW (!b)) (by simp +decide [sev, Env.get]; exact eqz_w _) (fun _ => specR_hangI) (fun h => ?_)
   have e : b = true := by cases b <;> simp_all [boolW]
   subst e
@@ -1996,7 +1971,7 @@ def npmLocals : List MlS := [npN, npR]
 
 def npmBody (C : Ctx) : ProgHOL 64 := prologue npmLocals
   (.seq (.assign .local npN (.load .one (vv npC)))
-  (callX npR fPim [vv npN, .const 14, .const 21]
+  (callX npR fPim [vv npN, .const (BitVec.ofNat 64 PIN_NAT_PRED), .const (BitVec.ofNat 64 (PIN_NAT_BLE + 1))]
   (.ite (.cmp .equal (vv npR) (.const 0)) (.return (.const 0))
   (callX npR fNp [vv npC, vv npV] (.return (.const 0))))))
 
@@ -2006,17 +1981,10 @@ structure NpmCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   fnp : C.code.lookup fNp = some (npParams.map (fun p => (p, ShapeHOL.one)), npBody, .one)
 
 theorem natOpNames_contains {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) (n : NIdx) :
-    natOpNames s = .ok ((List.range' 14 7).map (fun i => C.pins.names[i]!), s) ∧
-    ((List.range' 14 7).map (fun i => C.pins.names[i]!)).contains n = pinIn C 14 21 n := by
-  refine ⟨?_, rangeL_contains' C 14 7 n⟩
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
-  simp only [natOpNames, natPredName, natAddName, natSubName, natMulName, natPowName, natBeqName, natBleName,
-    pinNatPred, pinNatAdd, pinNatSub, pinNatMul, pinNatPow, pinNatBeq, pinNatBle, PIN_NAT_PRED, PIN_NAT_ADD,
-    PIN_NAT_SUB, PIN_NAT_MUL, PIN_NAT_POW, PIN_NAT_BEQ, PIN_NAT_BLE]
-  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, List.range',
-    h _ (show 14 < pinCount by decide), h _ (show 15 < pinCount by decide), h _ (show 16 < pinCount by decide),
-    h _ (show 17 < pinCount by decide), h _ (show 18 < pinCount by decide), h _ (show 19 < pinCount by decide),
-    h _ (show 20 < pinCount by decide)]
+    natOpNames s = .ok ((List.range' PIN_NAT_PRED 7).map (fun i => C.pins.names[i]!), s) ∧
+    ((List.range' PIN_NAT_PRED 7).map (fun i => C.pins.names[i]!)).contains n = pinIn C PIN_NAT_PRED (PIN_NAT_BLE + 1) n := by
+  refine ⟨?_, rangeL_contains' C PIN_NAT_PRED 7 n⟩
+  exact natOpNames_run hok hp
 
 theorem natOp_dist {β : Type} (m : AM (List NIdx)) (n : NIdx) (A : AM IFEnv) (fe : IFEnv) (K : IFEnv → AM β)
     (s : AState) :
@@ -2058,21 +2026,21 @@ theorem npm_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   obtain ⟨hrun, hcont⟩ := natOpNames_contains hok ht0.sr.pins cv.name
   refine specR_runBind hrun ?_
   rw [hcont]
-  refine specR_callPure (C := C) npR fPim pmParams [vv npN, .const 14, .const 21] (pimBody C)
-    [Enc.idxW cv.name, BitVec.ofNat 64 14, BitVec.ofNat 64 21] (pinIn C 14 21 cv.name) (by decide) rfl (by decide) hc.pim
+  refine specR_callPure (C := C) npR fPim pmParams [vv npN, .const (BitVec.ofNat 64 PIN_NAT_PRED), .const (BitVec.ofNat 64 (PIN_NAT_BLE + 1))] (pimBody C)
+    [Enc.idxW cv.name, BitVec.ofNat 64 PIN_NAT_PRED, BitVec.ofNat 64 (PIN_NAT_BLE + 1)] (pinIn C PIN_NAT_PRED (PIN_NAT_BLE + 1) cv.name) (by decide) rfl (by decide) hc.pim
     ⟨(by simp +decide [Env.get, ctxEnv]), rfl, rfl, trivial⟩ (PostB C) (fun b w _ _ => w = boolW b)
     (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pmParams _ rfl hlk)
-      (pim_spec C hok hc.pim s cv.name 21 (by decide) _ 14 C.H (List.prefix_refl _) rfl (by omega)))
+      (pim_spec C hok hc.pim s cv.name (PIN_NAT_BLE + 1) (by decide) _ PIN_NAT_PRED C.H (List.prefix_refl _) rfl (by decide)))
     (fun w H1 hp1 hw => ?_)
   subst hw
-  refine specR_ifI _ (boolW (!pinIn C 14 21 cv.name)) (by simp +decide [sev, Env.get]; exact eqz_w _)
+  refine specR_ifI _ (boolW (!pinIn C PIN_NAT_PRED (PIN_NAT_BLE + 1) cv.name)) (by simp +decide [sev, Env.get]; exact eqz_w _)
     (fun h => ?_) (fun h => ?_)
-  · have e : pinIn C 14 21 cv.name = false := by cases e : pinIn C 14 21 cv.name <;> simp_all [boolW]
+  · have e : pinIn C PIN_NAT_PRED (PIN_NAT_BLE + 1) cv.name = false := by cases e : pinIn C PIN_NAT_PRED (PIN_NAT_BLE + 1) cv.name <;> simp_all [boolW]
     rw [e]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl, fun _ => rfl, fun _ => rfl,
       rfl, rfl, rfl⟩)
-  have e : pinIn C 14 21 cv.name = true := by cases e : pinIn C 14 21 cv.name <;> simp_all [boolW]
+  have e : pinIn C PIN_NAT_PRED (PIN_NAT_BLE + 1) cv.name = true := by cases e : pinIn C PIN_NAT_PRED (PIN_NAT_BLE + 1) cv.name <;> simp_all [boolW]
   rw [e, ite_eq_left rfl]
   refine specR_congr (m' := checkStructuralNatPin mode C.fe (.defnInfo cv v hint) cv.name >>= fun fe => pure fe)
     (by simp) ?_

@@ -30,13 +30,6 @@ def itagBody : ProgHOL 64 :=
 section
 variable {σ : Type}
 
-def PostNat (C : Ctx) (a : Nat) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
-  w = BitVec.ofNat 64 a ∧ SR C s' st
-
-theorem postNat_locals (C : Ctx) : ∀ (a : Nat) w s' (st : PState σ)
-    (L : HolFiniteMapExact MlS (ValueHOL 64)), PostNat C a w s' st → PostNat C a w s' { st with locals := L } :=
-  fun _ _ _ _ _ ⟨h1, h2⟩ => ⟨h1, sr_of_eq h2 rfl rfl rfl rfl⟩
-
 theorem itag_spec (C : Ctx) (hok : CtxOK C) (H : List (BitVec 64)) (w : BitVec 64) (l : ConLeche.Level)
     (s : AState) (hl : LRep C.HB H s.store.ls w l) :
     SpecR (Pre (σ := σ) (ctxH C H) s [(pLa, w)]) itagBody s (pure (innerCode l)) (PostNat (ctxH C H)) := by
@@ -62,106 +55,86 @@ theorem itag_spec (C : Ctx) (hok : CtxOK C) (H : List (BitVec 64)) (w : BitVec 6
     rw [e9]
     exact specR_returnI (.const 9) _ rfl (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
-theorem callNat_spec {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
-    {k : Nat → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
-    (x f : MlS) (ps : List MlS) (es : List (ExpHOL 64)) (B : ProgHOL 64) (vs : List (BitVec 64))
-    (hnd : ps.Nodup) (hl : vs.length = ps.length)
-    (hx : x ∈ D) (hC : C.code.lookup f = some (ps.map (fun p => (p, ShapeHOL.one)), B, .one))
-    (hes : EvAll (fun e v => sev Γ e = some v) es vs) (o : Nat)
-    (hspec : SpecR (Pre (σ := σ) C s (ps.zip vs)) B s (pure o) (PostNat C))
-    (hk : SpecR (Inv C s ((x, BitVec.ofNat 64 o) :: Γ) [] D) rest s (k o) R) :
-    SpecR (Inv C s Γ M D) (.seq (.call (some (some (.local, x), none)) f es) rest) s (pure o >>= k) R := by
-  refine specR_callNIM x f ps es B vs hnd hl hx hC hes (fun a w s' st => s' = s ∧ a = o ∧ PostNat C a w s' st)
-    (fun _ _ _ _ hp => hp.2.2.2)
-    (fun u hu _ hlk => by
-      have H0 : SpecR (· = u) B s (pure o : AM Nat) (PostNat C) :=
-        fun w hw => by subst hw; exact hspec _ (pre_of_lookups hu ps vs hl hlk)
-      refine specR_mono (specR_run H0) (fun _ h => h) (fun a w s' st hp => ?_)
-      obtain ⟨hrun, hp⟩ := hp
-      simp only [pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hrun
-      exact ⟨hrun.2.symm, hrun.1.symm, hp⟩)
-    (fun a w s' st ⟨hs, ha, hw, _⟩ => by subst hs ha hw; exact hk)
-
 end
 
 /-! ## The twin's rule order by inner tags -/
 
 theorem ir_c1 (n : Nat) (l r : ConLeche.Level) (d : Int) (h : innerCode l = 4) :
-    ∃ u p, l = .imax u (.param p) ∧ ConLeche.Level.imaxRules n l r d = ConLeche.Level.byCases n p l r d := by
+    ∃ u p, l = .imax u (.param p) ∧ ConPanqueque.LvlAlg.imaxRules n l r d = ConPanqueque.LvlAlg.byCases n p l r d := by
   cases l with
-  | imax u b => cases b <;> simp_all [innerCode, ltag, ConLeche.Level.imaxRules]; exact ⟨_, _, ⟨rfl, rfl⟩, rfl⟩
+  | imax u b => cases b <;> simp_all [innerCode, ltag, ConPanqueque.LvlAlg.imaxRules]; exact ⟨_, _, ⟨rfl, rfl⟩, rfl⟩
   | _ => simp [innerCode] at h
 
 theorem ir_c2 (n : Nat) (l r : ConLeche.Level) (d : Int) (h1 : innerCode l ≠ 4) (h : innerCode r = 4) :
-    ∃ u p, r = .imax u (.param p) ∧ ConLeche.Level.imaxRules n l r d = ConLeche.Level.byCases n p l r d := by
+    ∃ u p, r = .imax u (.param p) ∧ ConPanqueque.LvlAlg.imaxRules n l r d = ConPanqueque.LvlAlg.byCases n p l r d := by
   cases r with
   | imax u b =>
     cases b <;> simp [innerCode, ltag] at h
     rename_i p
     refine ⟨u, p, rfl, ?_⟩
     cases l with
-    | imax a c => cases c <;> simp_all [innerCode, ltag, ConLeche.Level.imaxRules]
-    | _ => simp [ConLeche.Level.imaxRules]
+    | imax a c => cases c <;> simp_all [innerCode, ltag, ConPanqueque.LvlAlg.imaxRules]
+    | _ => simp [ConPanqueque.LvlAlg.imaxRules]
   | _ => simp [innerCode] at h
 
 theorem ir_c3 (n : Nat) (l r : ConLeche.Level) (d : Int) (h1 : innerCode l = 3) (h2 : innerCode r ≠ 4) :
     ∃ a x y, l = .imax a (.imax x y) ∧
-      ConLeche.Level.imaxRules n l r d = ConLeche.Level.leqCore n (.max (.imax a y) (.imax x y)) r d := by
+      ConPanqueque.LvlAlg.imaxRules n l r d = ConPanqueque.LvlAlg.leqCore n (.max (.imax a y) (.imax x y)) r d := by
   cases l with
   | imax a b =>
     cases b <;> simp [innerCode, ltag] at h1
     rename_i x y
     refine ⟨a, x, y, rfl, ?_⟩
     cases r with
-    | imax u c => cases c <;> simp_all [innerCode, ltag, ConLeche.Level.imaxRules]
-    | _ => simp [ConLeche.Level.imaxRules]
+    | imax u c => cases c <;> simp_all [innerCode, ltag, ConPanqueque.LvlAlg.imaxRules]
+    | _ => simp [ConPanqueque.LvlAlg.imaxRules]
   | _ => simp [innerCode] at h1
 
 theorem ir_c4 (n : Nat) (l r : ConLeche.Level) (d : Int) (h1 : innerCode l = 2) (h2 : innerCode r ≠ 4) :
     ∃ a x y, l = .imax a (.max x y) ∧
-      ConLeche.Level.imaxRules n l r d = ConLeche.Level.leqCore n (ConLeche.Level.simplify (.max (.imax a x) (.imax a y))) r d := by
+      ConPanqueque.LvlAlg.imaxRules n l r d = ConPanqueque.LvlAlg.leqCore n (ConPanqueque.LvlAlg.simplify (.max (.imax a x) (.imax a y))) r d := by
   cases l with
   | imax a b =>
     cases b <;> simp [innerCode, ltag] at h1
     rename_i x y
     refine ⟨a, x, y, rfl, ?_⟩
     cases r with
-    | imax u c => cases c <;> simp_all [innerCode, ltag, ConLeche.Level.imaxRules]
-    | _ => simp [ConLeche.Level.imaxRules]
+    | imax u c => cases c <;> simp_all [innerCode, ltag, ConPanqueque.LvlAlg.imaxRules]
+    | _ => simp [ConPanqueque.LvlAlg.imaxRules]
   | _ => simp [innerCode] at h1
 
 theorem ir_c5 (n : Nat) (l r : ConLeche.Level) (d : Int) (h1 : innerCode l ≠ 4) (h2 : innerCode l ≠ 3)
     (h3 : innerCode l ≠ 2) (h : innerCode r = 3) :
     ∃ x j k, r = .imax x (.imax j k) ∧
-      ConLeche.Level.imaxRules n l r d = ConLeche.Level.leqCore n l (.max (.imax x k) (.imax j k)) d := by
+      ConPanqueque.LvlAlg.imaxRules n l r d = ConPanqueque.LvlAlg.leqCore n l (.max (.imax x k) (.imax j k)) d := by
   cases r with
   | imax u b =>
     cases b <;> simp [innerCode, ltag] at h
     rename_i x y
     refine ⟨u, x, y, rfl, ?_⟩
     cases l with
-    | imax a c => cases c <;> simp_all [innerCode, ltag, ConLeche.Level.imaxRules]
-    | _ => simp [ConLeche.Level.imaxRules]
+    | imax a c => cases c <;> simp_all [innerCode, ltag, ConPanqueque.LvlAlg.imaxRules]
+    | _ => simp [ConPanqueque.LvlAlg.imaxRules]
   | _ => simp [innerCode] at h
 
 theorem ir_c6 (n : Nat) (l r : ConLeche.Level) (d : Int) (h1 : innerCode l ≠ 4) (h2 : innerCode l ≠ 3)
     (h3 : innerCode l ≠ 2) (h : innerCode r = 2) :
     ∃ x j k, r = .imax x (.max j k) ∧
-      ConLeche.Level.imaxRules n l r d = ConLeche.Level.leqCore n l (ConLeche.Level.simplify (.max (.imax x j) (.imax x k))) d := by
+      ConPanqueque.LvlAlg.imaxRules n l r d = ConPanqueque.LvlAlg.leqCore n l (ConPanqueque.LvlAlg.simplify (.max (.imax x j) (.imax x k))) d := by
   cases r with
   | imax u b =>
     cases b <;> simp [innerCode, ltag] at h
     rename_i x y
     refine ⟨u, x, y, rfl, ?_⟩
     cases l with
-    | imax a c => cases c <;> simp_all [innerCode, ltag, ConLeche.Level.imaxRules]
-    | _ => simp [ConLeche.Level.imaxRules]
+    | imax a c => cases c <;> simp_all [innerCode, ltag, ConPanqueque.LvlAlg.imaxRules]
+    | _ => simp [ConPanqueque.LvlAlg.imaxRules]
   | _ => simp [innerCode] at h
 
 theorem ir_c7 (n : Nat) (l r : ConLeche.Level) (d : Int) (h1 : innerCode l ≠ 4) (h2 : innerCode l ≠ 3)
     (h3 : innerCode l ≠ 2) (h4 : innerCode r ≠ 4) (h5 : innerCode r ≠ 3) (h6 : innerCode r ≠ 2) :
-    ConLeche.Level.imaxRules n l r d = none := by
-  unfold ConLeche.Level.imaxRules
+    ConPanqueque.LvlAlg.imaxRules n l r d = none := by
+  unfold ConPanqueque.LvlAlg.imaxRules
   split <;> simp_all [innerCode, ltag]
 
 /-! ## Fetching the parts of `imax a b` -/
@@ -271,8 +244,6 @@ def leqRet (a b : MlS) : ProgHOL 64 := .seq (callLeqP lV a b (vv pD)) (.return (
 
 def simpW (rest : ProgHOL 64) : ProgHOL 64 := .seq (.call (some (some (.local, lW), none)) fSimp [vv lW]) rest
 
-def eqC (x : MlS) (k : Nat) : ExpHOL 64 := .cmp .equal (vv x) (.const (BitVec.ofNat 64 k))
-
 def imBody (C : Ctx) : ProgHOL 64 :=
   prologue imLocals
    (.seq (.call (some (some (.local, lTb), none)) fITag [vv pLa])
@@ -290,18 +261,6 @@ theorem innerCode_lt (l : ConLeche.Level) : innerCode l < 10 := by
 
 section
 variable {σ : Type}
-
-theorem specR_ifEq {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {c1 c2 : ProgHOL 64}
-    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (x : MlS) (a b : Nat) (ha : a < 2 ^ 64)
-    (hb : b < 2 ^ 64) (hx : Γ.get x = some (BitVec.ofNat 64 a))
-    (h1 : a = b → SpecR (Inv C s Γ M D) c1 s m R) (h2 : a ≠ b → SpecR (Inv C s Γ M D) c2 s m R) :
-    SpecR (Inv C s Γ M D) (.ite (eqC x b) c1 c2) s m R := by
-  by_cases e : a = b
-  · subst e
-    exact specR_ifI _ 1 (by simp [eqC, sev, hx, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => h1 rfl)
-      (fun h => absurd h (by decide))
-  · exact specR_ifI _ 0 (by simp [eqC, sev, hx, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, word_eq_iff a b ha hb, e])
-      (fun h => absurd rfl h) (fun _ => h2 e)
 
 theorem params_noneIM (vals : List (BitVec 64)) (C : Ctx) :
     ∀ x, x ∈ imLocals → (ctxEnv C ++ leqParams.zip vals).get x = none := by
@@ -345,6 +304,7 @@ theorem im_spec (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     (hcB : C.code.lookup fByC = some (bcParams.map (fun p => (p, ShapeHOL.one)), bcBody C, .one))
     (hcI : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one))
@@ -353,11 +313,11 @@ theorem im_spec (C : Ctx) (hok : CtxOK C)
     ∀ (H : List (BitVec 64)) (l r : ConLeche.Level) (wl wr : BitVec 64) (d : Int) (s : AState),
       LRep C.HB H s.store.ls wl l → LRep C.HB H s.store.ls wr r → d.natAbs + n < 2 ^ 62 →
       SpecR (Pre (σ := σ) (ctxH C H) s (leqParams.zip [BitVec.ofNat 64 n, wl, wr, iW d])) (imBody C) s
-        (pure (ConLeche.Level.imaxRules n l r d)) (PostOB (ctxH C H)) := by
+        (pure (ConPanqueque.LvlAlg.imaxRules n l r d)) (PostOB (ctxH C H)) := by
   intro H l r wl wr d s hl hr hd
   refine specR_prologue (postOB_locals _) (params_noneIM _ _) ?_
   refine specR_congr (m' := pure (innerCode l) >>= fun _ => pure (innerCode r) >>= fun _ =>
-    pure (ConLeche.Level.imaxRules n l r d)) (by simp) ?_
+    pure (ConPanqueque.LvlAlg.imaxRules n l r d)) (by simp) ?_
   refine callNat_spec (C := ctxH C H) lTb fITag [pLa] [vv pLa] itagBody [wl] (by decide) rfl (by decide) hcI
     ⟨by simp +decide [ctxEnv, leqParams], trivial⟩ _ (itag_spec C hok H wl l s hl) ?_
   refine callNat_spec (C := ctxH C H) lPb fITag [pLa] [vv pLb] itagBody [wr] (by decide) rfl (by decide) hcI
@@ -379,21 +339,21 @@ theorem im_spec (C : Ctx) (hok : CtxOK C)
   · obtain ⟨u, p, rfl, heq⟩ := ir_c1 n l r d e
     rw [heq]
     refine fetch1P_spec hok' pLa wl u p gLa hl gFl gDir (fun Γ' M' nh f hp gbx hnd => ?_)
-    refine specR_congr (m' := pure (ConLeche.Level.byCases n p (.imax u (.param p)) r d) >>= fun o => pure o) (by simp) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.byCases n p (.imax u (.param p)) r d) >>= fun o => pure o) (by simp) ?_
     refine callOB_spec (C := ctxH C H) lV fByC bcParams [vv pFu, vv lBx, vv pLa, vv pLb, vv pD] (bcBody C)
       [BitVec.ofNat 64 n, Enc.idxW nh, wl, wr, iW d] (by decide) rfl (by decide) hcB
       ⟨by simp only [sev_vv]; rw [hp _ (by decide)]; exact gFu, by simp [gbx], by simp only [sev_vv]; rw [hp _ (by decide)]; exact gLa, by simp only [sev_vv]; rw [hp _ (by decide)]; exact gLb, by simp only [sev_vv]; rw [hp _ (by decide)]; exact gD, trivial⟩ _
-      (bc_spec C hok hcS hcN hcM hcC B hcL n hn ih H nh f p _ _ wl wr d s hnd hl hr hd) ?_
+      (bc_spec C hok hcS hcN hcM hcZn hcC B hcL n hn ih H nh f p _ _ wl wr d s hnd hl hr hd) ?_
     exact specR_returnI (vv lV) _ (by simp) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine specR_ifEq lPb (innerCode r) 4 (by omega) (by decide) gTr (fun e => ?_) (fun e2 => ?_)
   · obtain ⟨u, p, rfl, heq⟩ := ir_c2 n l r d e1 e
     rw [heq]
     refine fetch1P_spec hok' pLb wr u p gLb hr gFl gDir (fun Γ' M' nh f hp gbx hnd => ?_)
-    refine specR_congr (m' := pure (ConLeche.Level.byCases n p l (.imax u (.param p)) d) >>= fun o => pure o) (by simp) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.byCases n p l (.imax u (.param p)) d) >>= fun o => pure o) (by simp) ?_
     refine callOB_spec (C := ctxH C H) lV fByC bcParams [vv pFu, vv lBx, vv pLa, vv pLb, vv pD] (bcBody C)
       [BitVec.ofNat 64 n, Enc.idxW nh, wl, wr, iW d] (by decide) rfl (by decide) hcB
       ⟨by simp only [sev_vv]; rw [hp _ (by decide)]; exact gFu, by simp [gbx], by simp only [sev_vv]; rw [hp _ (by decide)]; exact gLa, by simp only [sev_vv]; rw [hp _ (by decide)]; exact gLb, by simp only [sev_vv]; rw [hp _ (by decide)]; exact gD, trivial⟩ _
-      (bc_spec C hok hcS hcN hcM hcC B hcL n hn ih H nh f p _ _ wl wr d s hnd hl hr hd) ?_
+      (bc_spec C hok hcS hcN hcM hcZn hcC B hcL n hn ih H nh f p _ _ wl wr d s hnd hl hr hd) ?_
     exact specR_returnI (vv lV) _ (by simp) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   refine specR_ifEq lTb (innerCode l) 3 (by omega) (by decide) gTl (fun e => ?_) (fun e3 => ?_)
   · obtain ⟨a, x, y, rfl, heq⟩ := ir_c3 n l r d e e2
@@ -402,7 +362,7 @@ theorem im_spec (C : Ctx) (hok : CtxOK C)
     refine mkMI_spec C hok lA0 lBy lBx lBy (by decide) a y x y wa wy wx wy ga gy gx gy ra ry rx ry (fun H3 w Γ3 hp3 hw g3 hp3' => ?_)
     have gg : ∀ z, z ∉ fScr → z ≠ lW → z ≠ lW1 → z ≠ lW2 → Env.get Γ3 z = Env.get G z :=
       fun z h1 h2 h3 h4 => by rw [hp3' z h2 h3 h4, hp z h1]
-    refine specR_congr (m' := pure (ConLeche.Level.leqCore n (.max (.imax a y) (.imax x y)) r d) >>= fun o => pure o) (by simp) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.leqCore n (.max (.imax a y) (.imax x y)) r d) >>= fun o => pure o) (by simp) ?_
     refine callOB_spec (C := ctxH C H3) lV fLeq leqParams [vv pFu, vv lW, vv pLb, vv pD] B [BitVec.ofNat 64 n, w, wr, iW d] (by decide) rfl (by decide) hcL
       ⟨by simp only [sev_vv]; rw [gg _ (by decide) (by decide) (by decide) (by decide)]; exact gFu, by simp [g3], by simp only [sev_vv]; rw [gg _ (by decide) (by decide) (by decide) (by decide)]; exact gLb, by simp only [sev_vv]; rw [gg _ (by decide) (by decide) (by decide) (by decide)]; exact gD, trivial⟩ _ (ih H3 _ _ w wr d s hw (lrep_mono hp3 _ wr hr) hd) ?_
     exact specR_returnI (vv lV) _ (by simp) (fun t ht => ⟨rfl, sr_weakenH (C := ctxH C H) (H := H3)
@@ -414,10 +374,10 @@ theorem im_spec (C : Ctx) (hok : CtxOK C)
     refine mkMI_spec C hok lA0 lBx lA0 lBy (by decide) a x a y wa wx wa wy ga gx ga gy ra rx ra ry (fun H3 w Γ3 hp3 hw g3 hp3' => ?_)
     have gg : ∀ z, z ∉ fScr → z ≠ lW → z ≠ lW1 → z ≠ lW2 → Env.get Γ3 z = Env.get G z :=
       fun z h1 h2 h3 h4 => by rw [hp3' z h2 h3 h4, hp z h1]
-    refine specR_congr (m' := pure (ConLeche.Level.simplify (.max (.imax a x) (.imax a y))) >>= (fun F => pure (ConLeche.Level.leqCore n F r d) >>= fun o => pure o)) (by simp) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.simplify (.max (.imax a x) (.imax a y))) >>= (fun F => pure (ConPanqueque.LvlAlg.leqCore n F r d) >>= fun o => pure o)) (by simp) ?_
     unfold simpW
     refine callLv_spec (C := ctxH C H3) lW fSimp [pLa] [vv lW] (simpBody C) [w] (by decide) rfl (by decide) hcM
-      ⟨by simp [g3], trivial⟩ _ (simp_spec C hok hcM hcC _ H3 w s hw) (fun H4 w4 hp4 hr4 => ?_)
+      ⟨by simp [g3], trivial⟩ _ (simp_spec C hok hcM hcZn hcC _ H3 w s hw) (fun H4 w4 hp4 hr4 => ?_)
     refine callOB_spec (C := ctxH C H4) lV fLeq leqParams [vv pFu, vv lW, vv pLb, vv pD] B [BitVec.ofNat 64 n, w4, wr, iW d] (by decide) rfl (by decide) hcL
       ⟨by simp only [sev_vv, Env.get_cons]; rw [ite_eq_right (by decide), gg _ (by decide) (by decide) (by decide) (by decide)]; exact gFu, by simp, by simp only [sev_vv, Env.get_cons]; rw [ite_eq_right (by decide), gg _ (by decide) (by decide) (by decide) (by decide)]; exact gLb, by simp only [sev_vv, Env.get_cons]; rw [ite_eq_right (by decide), gg _ (by decide) (by decide) (by decide) (by decide)]; exact gD, trivial⟩ _ (ih H4 _ _ w4 wr d s hr4 (lrep_mono (hp3.trans hp4) _ wr hr) hd) ?_
     exact specR_returnI (vv lV) _ (by simp) (fun t ht => ⟨rfl, sr_weakenH (C := ctxH C H) (H := H4)
@@ -429,7 +389,7 @@ theorem im_spec (C : Ctx) (hok : CtxOK C)
     refine mkMI_spec C hok lA0 lBy lBx lBy (by decide) a y x y wa wy wx wy ga gy gx gy ra ry rx ry (fun H3 w Γ3 hp3 hw g3 hp3' => ?_)
     have gg : ∀ z, z ∉ fScr → z ≠ lW → z ≠ lW1 → z ≠ lW2 → Env.get Γ3 z = Env.get G z :=
       fun z h1 h2 h3 h4 => by rw [hp3' z h2 h3 h4, hp z h1]
-    refine specR_congr (m' := pure (ConLeche.Level.leqCore n l (.max (.imax a y) (.imax x y)) d) >>= fun o => pure o) (by simp) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.leqCore n l (.max (.imax a y) (.imax x y)) d) >>= fun o => pure o) (by simp) ?_
     refine callOB_spec (C := ctxH C H3) lV fLeq leqParams [vv pFu, vv pLa, vv lW, vv pD] B [BitVec.ofNat 64 n, wl, w, iW d] (by decide) rfl (by decide) hcL
       ⟨by simp only [sev_vv]; rw [gg _ (by decide) (by decide) (by decide) (by decide)]; exact gFu, by simp only [sev_vv]; rw [gg _ (by decide) (by decide) (by decide) (by decide)]; exact gLa, by simp [g3], by simp only [sev_vv]; rw [gg _ (by decide) (by decide) (by decide) (by decide)]; exact gD, trivial⟩ _ (ih H3 _ _ wl w d s (lrep_mono hp3 _ wl hl) hw hd) ?_
     exact specR_returnI (vv lV) _ (by simp) (fun t ht => ⟨rfl, sr_weakenH (C := ctxH C H) (H := H3)
@@ -441,10 +401,10 @@ theorem im_spec (C : Ctx) (hok : CtxOK C)
     refine mkMI_spec C hok lA0 lBx lA0 lBy (by decide) a x a y wa wx wa wy ga gx ga gy ra rx ra ry (fun H3 w Γ3 hp3 hw g3 hp3' => ?_)
     have gg : ∀ z, z ∉ fScr → z ≠ lW → z ≠ lW1 → z ≠ lW2 → Env.get Γ3 z = Env.get G z :=
       fun z h1 h2 h3 h4 => by rw [hp3' z h2 h3 h4, hp z h1]
-    refine specR_congr (m' := pure (ConLeche.Level.simplify (.max (.imax a x) (.imax a y))) >>= (fun F => pure (ConLeche.Level.leqCore n l F d) >>= fun o => pure o)) (by simp) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.simplify (.max (.imax a x) (.imax a y))) >>= (fun F => pure (ConPanqueque.LvlAlg.leqCore n l F d) >>= fun o => pure o)) (by simp) ?_
     unfold simpW
     refine callLv_spec (C := ctxH C H3) lW fSimp [pLa] [vv lW] (simpBody C) [w] (by decide) rfl (by decide) hcM
-      ⟨by simp [g3], trivial⟩ _ (simp_spec C hok hcM hcC _ H3 w s hw) (fun H4 w4 hp4 hr4 => ?_)
+      ⟨by simp [g3], trivial⟩ _ (simp_spec C hok hcM hcZn hcC _ H3 w s hw) (fun H4 w4 hp4 hr4 => ?_)
     refine callOB_spec (C := ctxH C H4) lV fLeq leqParams [vv pFu, vv pLa, vv lW, vv pD] B [BitVec.ofNat 64 n, wl, w4, iW d] (by decide) rfl (by decide) hcL
       ⟨by simp only [sev_vv, Env.get_cons]; rw [ite_eq_right (by decide), gg _ (by decide) (by decide) (by decide) (by decide)]; exact gFu, by simp only [sev_vv, Env.get_cons]; rw [ite_eq_right (by decide), gg _ (by decide) (by decide) (by decide) (by decide)]; exact gLa, by simp, by simp only [sev_vv, Env.get_cons]; rw [ite_eq_right (by decide), gg _ (by decide) (by decide) (by decide) (by decide)]; exact gD, trivial⟩ _ (ih H4 _ _ wl w4 d s (lrep_mono (hp3.trans hp4) _ wl hl) hr4 hd) ?_
     exact specR_returnI (vv lV) _ (by simp) (fun t ht => ⟨rfl, sr_weakenH (C := ctxH C H) (H := H4)

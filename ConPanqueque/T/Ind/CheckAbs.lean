@@ -125,7 +125,7 @@ theorem cas_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (ctx : NestCtx) (isProp : Bool) (lsr : ConLeche.Level) (hSd : denoteL C.St.ls ctx.sort = some lsr)
     (hi : Nat) (hhi : ctx.hiAt 0 = hi) (hhi' : hi < 2 ^ 57)
     (olp : Nat) (ks : List ConLeche.Name) (hlpb : BlkAt C.H olp (ctx.lps.map Enc.idxW)) (hkl : ks.length = ctx.lps.length)
@@ -279,7 +279,7 @@ theorem caa_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (ctx : NestCtx) (isProp : Bool) (lsr : ConLeche.Level) (hSd : denoteL C.St.ls ctx.sort = some lsr)
     (hi : Nat) (hhi : ctx.hiAt 0 = hi) (hhi' : hi < 2 ^ 57)
     (olp : Nat) (ks : List ConLeche.Name) (hlpb : BlkAt C.H olp (ctx.lps.map Enc.idxW)) (hkl : ks.length = ctx.lps.length)

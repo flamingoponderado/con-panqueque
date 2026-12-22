@@ -27,17 +27,17 @@ theorem checkStructProjTable_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (t : 
       have hb := this i hi
       simp only [Bool.and_eq_true] at hb ⊢
       exact ⟨⟨⟨hb.1.1.1, hb.1.1.2⟩, res_ext hx hb.1.2⟩, hb.2⟩
-    rw [if_pos h1] at h; rw [if_pos h1']
+    rw [ite_eq_left h1] at h; rw [ite_eq_left h1']
     simp only [pure, Except.pure] at h ⊢
     by_cases h2 : (X₁.find? t.structName).isSome = true
-    · rw [if_pos h2] at h
+    · rw [ite_eq_left h2] at h
       obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp h2
       have h2' : (X₂.find? t.structName).isSome = true := by rw [hx.find _ ci hci]; rfl
-      rw [if_pos h2']
+      rw [ite_eq_left h2']
       rw [hx.table _ h2]
       exact h
-    · rw [if_neg h2] at h; exact nomatch h
-  · rw [if_neg h1] at h; exact nomatch h
+    · rw [ite_eq_right h2] at h; exact nomatch h
+  · rw [ite_eq_right h1] at h; exact nomatch h
 
 theorem checkBlockTables_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) :
     ∀ (Q : List ProjTable), checkBlockTables (m := CheckM) X₁ Q = .ok () → checkBlockTables (m := CheckM) X₂ Q = .ok ()

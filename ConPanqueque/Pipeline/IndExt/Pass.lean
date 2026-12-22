@@ -2,7 +2,7 @@ import ConPanqueque.Pipeline.IndExt.Classes
 import ConPanqueque.Pipeline.IndExt.PosTop
 import ConPanqueque.Pipeline.IndExt.Agree
 import ConPanqueque.Pipeline.IndExt.Inds
-import ConLeche.Verify.Denote.IndFrame
+import ConLeche.Verify.IndFrame
 
 /-! # The block's pass at an extension
 
@@ -21,16 +21,16 @@ theorem res_prepend {X : Env} (R : List ConstantInfo) (ts : List ProjTable) {e :
     Res ⟨R ++ X.consts, ts⟩ e :=
   Expr.constsResolve_of_find (fun n hn => find?_prepend_isSome (ts := X.tables) hn) h
 
-theorem checkBlockTele_resIn {F nP : Nat} {env : Env} {ms : MemberShape} {q : ConstantVal × Level}
-    (h : checkBlockTele (m := CheckM) (fueledOps .verified F) env nP ms = .ok q) : Res env ms.cvT.type := by
+theorem checkBlockTele_resIn {nP : Nat} {env : Env} {ms : MemberShape} {q : ConstantVal × Level}
+    (h : checkBlockTele (m := CheckM) (pureOps .verified) env nP ms = .ok q) : Res env ms.cvT.type := by
   unfold checkBlockTele at h
   obtain ⟨u, hu, -⟩ := exceptBind_ok h
   cases u
-  exact (checkConstantVal_res F env ms.cvT _ _ _ hu).1
+  exact (checkConstantVal_res env ms.cvT _ _ _ hu).1
 
-theorem checkBlockTeles_resIn {F nP : Nat} {env : Env} :
+theorem checkBlockTeles_resIn {nP : Nat} {env : Env} :
     ∀ {mss : List MemberShape} {cvs : List (ConstantVal × Level)},
-      checkBlockTeles (m := CheckM) (fueledOps .verified F) env nP mss = .ok cvs → ∀ ms ∈ mss, Res env ms.cvT.type
+      checkBlockTeles (m := CheckM) (pureOps .verified) env nP mss = .ok cvs → ∀ ms ∈ mss, Res env ms.cvT.type
   | [], _, _, _, hm => nomatch hm
   | ms :: rest, cvs, h, x, hm => by
     unfold checkBlockTeles at h
@@ -40,8 +40,8 @@ theorem checkBlockTeles_resIn {F nP : Nat} {env : Env} :
     · exact checkBlockTele_resIn hq
     · exact checkBlockTeles_resIn hqs x hm
 
-theorem checkBlockInds_resIn {F : Nat} {env A : Env} {p p₁ : BlockShape} {isRec : Bool}
-    (h : checkBlockInds (m := CheckM) (fueledOps .verified F) env p isRec = .ok (A, p₁)) :
+theorem checkBlockInds_resIn {env A : Env} {p p₁ : BlockShape} {isRec : Bool}
+    (h : checkBlockInds (m := CheckM) (pureOps .verified) env p isRec = .ok (A, p₁)) :
     ∀ ms ∈ p.members, Res env ms.cvT.type := by
   obtain ⟨ms0, rest, cvTa0, s0, cvs, hm, -, -, h0, hr, -⟩ := checkBlockInds_shape h
   intro ms hms
@@ -50,10 +50,10 @@ theorem checkBlockInds_resIn {F : Nat} {env A : Env} {p p₁ : BlockShape} {isRe
   · exact checkBlockTele_resIn h0
   · exact checkBlockTeles_resIn hr ms hms
 
-theorem checkSumCtors_resIn {F : Nat} {env₀ env : Env} {T : Name} {lps : List Name} {nP nIdx : Nat}
+theorem checkSumCtors_resIn {env₀ env : Env} {T : Name} {lps : List Name} {nP nIdx : Nat}
     {resSort : Level} {isProp large : Bool} {cvTa : ConstantVal} :
     ∀ {cs : List (ConstantVal × Nat)},
-      checkSumCtors (m := CheckM) (fueledOps .verified F) env₀ env T lps nP nIdx resSort isProp large cvTa cs = .ok () →
+      checkSumCtors (m := CheckM) (pureOps .verified) env₀ env T lps nP nIdx resSort isProp large cvTa cs = .ok () →
       ∀ c ∈ cs, Res env c.1.type
   | [], _, _, hm => nomatch hm
   | c :: cs, h, x, hm => by
@@ -63,11 +63,11 @@ theorem checkSumCtors_resIn {F : Nat} {env₀ env : Env} {T : Name} {lps : List 
     · unfold checkSumCtor at hu
       obtain ⟨u', hu', -⟩ := exceptBind_ok hu
       cases u'
-      exact (checkConstantVal_res F env _ _ _ _ hu').1
+      exact (checkConstantVal_res env _ _ _ _ hu').1
     · exact checkSumCtors_resIn h x hm
 
-theorem checkBlockCtors_resIn {F : Nat} {env₀ env : Env} {p : BlockShape} :
-    ∀ {l : List MemberShape}, checkBlockCtors (m := CheckM) (fueledOps .verified F) env₀ env p l = .ok () →
+theorem checkBlockCtors_resIn {env₀ env : Env} {p : BlockShape} :
+    ∀ {l : List MemberShape}, checkBlockCtors (m := CheckM) (pureOps .verified) env₀ env p l = .ok () →
       ∀ cs ∈ l.map (·.ctors), ∀ c ∈ cs, Res env c.1.type
   | [], _, _, hm => nomatch hm
   | ms :: rest, h, cs, hm => by
@@ -97,10 +97,10 @@ theorem blockCapsAt_ctors_mem {p : BlockShape} {i : Nat} {isRec : Bool} {n : Nam
     · exact ⟨_, hm, c, hc, rfl⟩
     · rw [he] at hc; exact nomatch hc
 
-theorem checkSumCtors_fresh {F : Nat} {env₀ env : Env} {T : Name} {lps : List Name} {nP nIdx : Nat}
+theorem checkSumCtors_fresh {env₀ env : Env} {T : Name} {lps : List Name} {nP nIdx : Nat}
     {resSort : Level} {isProp large : Bool} {cvTa : ConstantVal} :
     ∀ {cs : List (ConstantVal × Nat)},
-      checkSumCtors (m := CheckM) (fueledOps .verified F) env₀ env T lps nP nIdx resSort isProp large cvTa cs = .ok () →
+      checkSumCtors (m := CheckM) (pureOps .verified) env₀ env T lps nP nIdx resSort isProp large cvTa cs = .ok () →
       ∀ c ∈ cs, env.find? c.1.name = none
   | [], _, _, hm => nomatch hm
   | c :: cs, h, x, hm => by
@@ -110,11 +110,11 @@ theorem checkSumCtors_fresh {F : Nat} {env₀ env : Env} {T : Name} {lps : List 
     · unfold checkSumCtor at hu
       obtain ⟨u', hu', -⟩ := exceptBind_ok hu
       cases u'
-      exact (checkConstantVal_res F env _ _ _ _ hu').2
+      exact (checkConstantVal_res env _ _ _ _ hu').2
     · exact checkSumCtors_fresh h x hm
 
-theorem checkBlockCtors_fresh {F : Nat} {env₀ env : Env} {p : BlockShape} :
-    ∀ {l : List MemberShape}, checkBlockCtors (m := CheckM) (fueledOps .verified F) env₀ env p l = .ok () →
+theorem checkBlockCtors_fresh {env₀ env : Env} {p : BlockShape} :
+    ∀ {l : List MemberShape}, checkBlockCtors (m := CheckM) (pureOps .verified) env₀ env p l = .ok () →
       ∀ ms ∈ l, ∀ c ∈ ms.ctors, env.find? c.1.name = none
   | [], _, _, hm => nomatch hm
   | ms :: rest, h, x, hm => by
@@ -153,14 +153,14 @@ theorem formersR_mem {p₁ : BlockShape} {isRec : Bool} {cvs : List ConstantVal}
   exact ⟨cv, List.fst_mem_of_mem_zipIdx hm, i, rfl⟩
 
 /-- **The pass at an extension.** -/
-theorem checkBlockPass_ext (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂) (hca : CtorsAgree X₁ X₂) (F : Nat)
+theorem checkBlockPass_ext (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂) (hca : CtorsAgree X₁ X₂)
     {p : BlockShape} {isRec : Bool} {q : BlockPass Env}
     (hfrF : ∀ ms ∈ p.members, NameOK ms.declared.name ∧ X₂.find? ms.declared.name = none)
     (hdn : ∀ ms ∈ p.members, ms.cvT.name = ms.declared.name)
     (hfrC : ∀ ms ∈ p.members, ∀ c ∈ ms.ctors, X₂.find? c.1.name = none)
-    (hwA : ∀ A p₁, checkBlockInds (m := CheckM) (fueledOps .verified F) X₁ p isRec = .ok (A, p₁) → EnvWF A)
-    (h : checkBlockPass (m := CheckM) (fueledOps .verified F) X₁ p isRec = .ok q) :
-    checkBlockPass (m := CheckM) (fueledOps .verified F) X₂ p isRec =
+    (hwA : ∀ A p₁, checkBlockInds (m := CheckM) (pureOps .verified) X₁ p isRec = .ok (A, p₁) → EnvWF A)
+    (h : checkBlockPass (m := CheckM) (pureOps .verified) X₁ p isRec = .ok q) :
+    checkBlockPass (m := CheckM) (pureOps .verified) X₂ p isRec =
         .ok { q with env₁ := consBlockInds q.p isRec (p.members.map (·.declared)) 0 X₂ } ∧
       q.env₁ = consBlockInds q.p isRec (p.members.map (·.declared)) 0 X₁ ∧
       EnvExt q.env₁ (consBlockInds q.p isRec (p.members.map (·.declared)) 0 X₂) ∧
@@ -230,7 +230,7 @@ theorem checkBlockPass_ext (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂) (hc
     rw [find?_prepend_of_not_mem hnR]
     rw [hp1m] at hms
     exact hfrC ms hms c hc
-  rw [checkBlockCtors_ext hxA F p₁ _ hfrC2 (fun ms hm => by rw [hp1m] at hm; exact hT ms hm) h2]
+  rw [checkBlockCtors_ext hxA p₁ _ hfrC2 (fun ms hm => by rw [hp1m] at hm; exact hT ms hm) h2]
   simp only [bind, Except.bind] at h ⊢
   -- the walk's context
   obtain ⟨⟨ctx, holes⟩, h3, h⟩ := exceptBind_ok h
@@ -247,12 +247,12 @@ theorem checkBlockPass_ext (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂) (hc
   have hh := res_nestHoles hpar hfm' hn
   -- the classes
   obtain ⟨⟨rd, Ms⟩, h4, h⟩ := exceptBind_ok h
-  obtain ⟨h4', hMs, -, -⟩ := checkBlockClasses_ext hcA hxA F hpar (by omega) h4
+  obtain ⟨h4', hMs, -, -⟩ := checkBlockClasses_ext hcA hxA hpar (by omega) h4
   rw [show (atF ctx (consBlockInds p₁ isRec cvs 0 X₂).find?).params = ctx.params from rfl, h4']
   simp only [bind, Except.bind] at h ⊢
   -- positivity
   obtain ⟨⟨outs, pos⟩, h5, h⟩ := exceptBind_ok h
-  rw [checkBlockPositivity_ext hcA hxA F p₁ (fun ms hm => by rw [hp1m] at hm; exact hT ms hm)
+  rw [checkBlockPositivity_ext hcA hxA p₁ (fun ms hm => by rw [hp1m] at hm; exact hT ms hm)
     (fun cs hcs c hc => by
       simp only [BlockShape.memberCtors] at hcs
       exact hCres cs hcs c hc) h5]
@@ -260,7 +260,7 @@ theorem checkBlockPass_ext (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂) (hc
   -- the seeds
   obtain ⟨st, h6, h⟩ := exceptBind_ok h
   have e7 : classSeeds (atF ctx (consBlockInds p₁ isRec cvs 0 X₂).find?) holes Ms = classSeeds ctx holes Ms := rfl
-  rw [e7, nestSeeds_ext hcA hxA F hf _ _ _ (res_classSeeds hpar hh hMs) h6]
+  rw [e7, nestSeeds_ext hcA hxA hf _ _ _ (res_classSeeds hpar hh hMs) h6]
   simp only [pure, Except.pure, Except.ok.injEq] at h ⊢
   subst h
   refine ⟨rfl, hA, hxA, hcA, hp1m, hpar, by rw [hlen, hp1n], hMs,

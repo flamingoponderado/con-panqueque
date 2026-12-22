@@ -212,7 +212,7 @@ theorem gf_spec (C : Ctx) (hok : CtxOK C)
       (fun _ => ?_) (fun h => absurd h (by decide))
     rw [drop_take_cons blk j n hjn' hn, List.map_cons, filterAuxM_cons]
     have hbH : Hb <+: H := hb0.trans h0
-    obtain ⟨os, hosl, hblkp, hcie⟩ := id hblk
+    obtain ⟨os, hosl, hblkp, hcie, -⟩ := id hblk
     have hoj : j < os.length := by omega
     have hci := hcie j (by omega) hoj
     have hk4 := hkind j hkj hjn'

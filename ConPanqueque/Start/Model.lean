@@ -1,5 +1,5 @@
 import ConPanqueque.Start.Main3
-import ConLeche.Model.Fold
+import ConLeche.Model.IndTier
 
 /-! # What an accepting run means
 
@@ -24,12 +24,12 @@ theorem main_model (V : Type w) [ConLeche.SetTheory V] (ra : ConPanqueque.Hash.R
     (hret : (evaluateHOLFiniteState t mainBody2).1 = some (.returned (.val (.word w)))) :
     ∃ nb bs : List (BitVec 8), ⟨.extCall fRead, [], bs.zip nb⟩ ∈ (evaluateHOLFiniteState t mainBody2).2.ffi.ioEvents ∧
       ∃ rc, ConLeche.Frontend.parseBytes (inputOf nb (leNat (nb.take 8))) = .ok rc ∧
-        Nonempty (ConLeche.Model.EnvModelM V (ConLeche.streamEnv rc.decls.toList)) ∧
+        Nonempty (ConLeche.Model.EnvModel V (ConLeche.streamEnv rc.decls.toList)) ∧
         ∀ c ∈ (ConLeche.streamEnv rc.decls.toList).consts,
           c.toConstantVal.type = .const ConLeche.falseName [] → False := by
-  rcases main_verdict2 ra hbits t hm hg hbe with hs | ⟨-, nb, bs, -, hev, rc, hrc, ⟨F', hacc⟩, -⟩
+  rcases main_verdict2 ra hbits t hm hg hbe with hs | ⟨-, nb, bs, -, hev, rc, hrc, hacc, -⟩
   · exact absurd hret (stop_ne_returned hs _)
-  exact ⟨nb, bs, hev, rc, hrc, ConLeche.Model.checkDeclsPure_sound_of (V := V) hacc,
+  exact ⟨nb, bs, hev, rc, hrc, (ConLeche.Model.checkDeclsPure_inv (ConLeche.Model.indTier (V := V)) hacc).nonempty,
     ConLeche.Model.no_proof_of_False_pure V hacc⟩
 
 end ConPanqueque.Start

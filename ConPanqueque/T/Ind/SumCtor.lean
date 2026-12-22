@@ -1033,6 +1033,7 @@ structure FSCodes (C : Ctx) : Prop where
   lS : C.code.lookup LSub.fSubst = some (LSub.substParams.map (fun p => (p, ShapeHOL.one)), LSub.substBody C, .one)
   lN : C.code.lookup NEq.fNeq = some ([(NEq.pNa, .one), (NEq.pNb, .one)], NEq.neqBody, .one)
   lM : C.code.lookup LSimp.fSimp = some ([(LEq.pLa, .one)], LSimp.simpBody C, .one)
+  lZ : C.code.lookup LLeq.fNz = some ([(LEq.pLa, .one)], LLeq.nzBody, .one)
   lC : C.code.lookup LComb.fComb = some ([(LEq.pLa, .one), (LEq.pLb, .one)], LComb.combBody C, .one)
   lB : C.code.lookup LLeq.fByC = some (LLeq.bcParams.map (fun p => (p, ShapeHOL.one)), LLeq.bcBody C, .one)
   lI : C.code.lookup LLeq.fITag = some ([(LEq.pLa, .one)], LLeq.itagBody, .one)
@@ -1040,6 +1041,7 @@ structure FSCodes (C : Ctx) : Prop where
   lE : C.code.lookup LEq.fLvlEq = some ([(LEq.pLa, .one), (LEq.pLb, .one)], LEq.lvlEqBody, .one)
   lT : C.code.lookup LLeq.fRest = some (LLeq.leqParams.map (fun p => (p, ShapeHOL.one)), LLeq.restBody, .one)
   lL : C.code.lookup LLeq.fLeq = some (LLeq.leqParams.map (fun p => (p, ShapeHOL.one)), LLeq.leqBody, .one)
+  lX : LLeq.LvlXC C
 
 section
 variable {σ : Type}
@@ -1070,7 +1072,7 @@ theorem fs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (isProp large : Bool) (sr : LIdx) (lsr : ConLeche.Level) (hSd : denoteL C.St.ls sr = some lsr)
     (nP : Nat) (fvs xs : List EIdx) (q : Nat) (hq : q ≤ xs.length) (pa px : Nat) :
     ∀ j (H : List (BitVec 64)) (s : AState), nP + j < 2 ^ 62 → C.H <+: H →
@@ -1171,38 +1173,34 @@ theorem fs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
       refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, fsParams, ctxEnv, boolW,
           Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
       rw [if_pos (by rfl)]
-      refine specR_congr (m' := (readLevelM u >>= fun a => readLevelM sr >>= fun b => pure (a.leq b)) >>= fun o =>
-          liftFueled "level comparison" o >>= fun b =>
+      refine specR_congr (m' := (readLevelM u >>= fun a => readLevelM sr >>= fun b => pure (a.leq b)) >>= fun b =>
             if b = true then checkStructFieldSortsI mode C.fe false large sr nP fvs (xs.drop q) j
-            else (do fail (CheckError.invalid "direct sum: field universe too large")
+            else (do fail (CheckError.invalid "a constructor field lives in a larger universe than its inductive type")
                      checkStructFieldSortsI mode C.fe false large sr nP fvs (xs.drop q) j)) (by simp only [bind_assoc, pure_bind]) ?_
       obtain ⟨s4, hrun, e1, e2, e3, e4, hco4⟩ := readLvl2_run (fun a b => ConLeche.Level.leq a b) u sr s3 lu lsr hlu hsrD hco3
       refine specR_runBind hrun ?_
       refine specR_mono (P := Inv (ctxH (ctxH C H2) H3) s4 _ [] _) ?_
         (fun t ht => ⟨LLeq.sr_congrS ht.sr e1 e2 e3 e4 hco4, ht.env, ht.mem, ht.decl⟩) (fun _ _ _ _ h => h)
-      refine specR_congr (m' := (pure (ConLeche.Level.leq lu lsr) : AM (Option Bool)) >>= fun o =>
-          liftFueled "level comparison" o >>= fun b =>
+      refine specR_congr (m' := (pure (ConLeche.Level.leq lu lsr) : AM Bool) >>= fun b =>
             if b = true then checkStructFieldSortsI mode C.fe false large sr nP fvs (xs.drop q) j
-            else (do fail (CheckError.invalid "direct sum: field universe too large")
+            else (do fail (CheckError.invalid "a constructor field lives in a larger universe than its inductive type")
                      checkStructFieldSortsI mode C.fe false large sr nP fvs (xs.drop q) j)) (by simp) ?_
       refine specR_callNIH (C := ctxH C H3) fsO LLeq.fLeqTop [LEq.pLa, LEq.pLb] [vv fsU, vv fsS] LLeq.leqTopBody
         [Enc.idxW u, Enc.idxW sr] (by decide) rfl (by decide) hc.lqt
         ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, fsParams, ctxEnv], trivial⟩
-        (LLeq.PostOB (ctxH C H3)) (fun o w s' H' => H' = H3 ∧ w = LLeq.obW o)
+        (LLeq.PostLB (ctxH C H3)) (fun o w s' H' => H' = H3 ∧ w = LLeq.obW (some o))
         (fun o w s' st ⟨hw, hsr⟩ => ⟨H3, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
         (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
-          (LLeq.leqTop_spec C hok hc.lS hc.lN hc.lM hc.lC hc.lB hc.lI hc.lR hc.lE hc.lT hc.lL H3 lu lsr _ _ s4
+          (LLeq.leqTop_spec C hok hc.lS hc.lN hc.lM hc.lZ hc.lC hc.lB hc.lI hc.lR hc.lE hc.lT hc.lL hc.lX H3 lu lsr _ _ s4
             (lrep_arena _ _ _ u _ lu (by rw [e1]; exact hlu)) (lrep_arena _ _ _ sr _ lsr (by rw [e1]; exact hsrD))))
         (fun o w s5 H5 hp5 ⟨eH5, hw⟩ => ?_)
       subst hw; subst H5
-      rcases o with _ | ⟨_ | _⟩
-      · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-          (fun h => absurd rfl h) (fun _ => specR_rejectI)
+      rcases o with _ | _
       · refine specR_ifI _ 0 (by simp +decide [sev, Env.get, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun h => absurd rfl h) (fun _ => specR_rejectI)
       · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun _ => ?_) (fun h => absurd h (by decide))
-        simp only [liftFueled, pure_bind, ↓reduceIte]
+        simp only [↓reduceIte]
         exact hrec _ H3 s5 hp3H (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv])
           (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv])
           (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv])
@@ -1225,26 +1223,25 @@ theorem fs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
         refine specR_callNIH (C := ctxH C H3) fsO LLeq.fEqv [LEq.pLa, LEq.pLb] [vv fsU, vv fsZ] LLeq.eqvBody
           [Enc.idxW u, Enc.idxW C.pins.zeroLevel] (by decide) rfl (by decide) hc.eqv
           ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons] <;> rfl, trivial⟩
-          (LLeq.PostOB (ctxH C H3)) (fun o w s' H' => H' = H3 ∧ w = LLeq.obW o)
+          (LLeq.PostLB (ctxH C H3)) (fun o w s' H' => H' = H3 ∧ w = LLeq.obW o)
           (fun o w s' st ⟨hw, hsr⟩ => ⟨H3, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
           (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
             (heqS H3 u C.pins.zeroLevel s3 lu .zero hlu hz hco3))
           (fun o w s4 H4 hp4 ⟨eH4, hw⟩ => ?_)
         subst hw; subst H4
-        by_cases ho : o = some true
+        by_cases ho : o = true
         · subst ho
           refine specR_ifI _ 1 (by simp +decide [sev, Env.get, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
             (fun _ => ?_) (fun h => absurd h (by decide))
           rw [if_pos (by simp)]
           exact hrec _ H3 s4 hp3H (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv]) (by simp +decide [Env.get_cons, Env.get, fsParams, ctxEnv])
         have hob : LLeq.obW o ≠ 2#64 := by
-          rcases o with _ | ⟨_ | _⟩
-          · decide
+          cases o
           · decide
           · exact absurd rfl ho
         refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hob)
           (fun h => absurd rfl h) (fun _ => ?_)
-        have hoF : (o == some true) = false := by simpa using ho
+        have hoF : o = false := by simpa using ho
         simp only [hoF, Bool.false_or]
         refine UD.specR_heapLoadI' (C := ctxH C H3) fsN (vv fsX) px _ hX3.1 (by decide)
           (by simp +decide [sev, Env.get_cons, Env.get, fsParams, ctxEnv]; rfl) ?_
@@ -1395,7 +1392,7 @@ theorem sc_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (lps : List NIdx) (nP nIdx : Nat) (resSort : LIdx) (lsr : ConLeche.Level) (hSd : denoteL C.St.ls resSort = some lsr)
     (isProp large : Bool) (cvC : IConstantVal) (nF : Nat) (cvTa : IConstantVal)
     (hb : nP + nF < 2 ^ 56) (hni : nIdx < 2 ^ 56) (hlp : lps.length < 2 ^ 59)
@@ -1419,7 +1416,7 @@ theorem sc_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
     ⟨by simp +decide [sev, Env.get, scParams, ctxEnv], rfl, rfl, rfl, trivial⟩
     (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-      (ccv_full mode (ctxH C H) (ctxOK_H hok H) hc.cc.g hc.cc.pr hc.cc.pim ra hs (by ctx_tr hc.cc.k) (by ctx_tr hc.cc.ac)
+      (ccv_full mode (ctxH C H) (ctxOK_H hok H) hc.cc.g hc.cc.pr hc.cc.pim hc.cc.non ra hs (by ctx_tr hc.cc.k) (by ctx_tr hc.cc.ac)
         hc.cc.cl (by ctx_tr hc.cc.lso) hc.cc.ndh hc.cc.ndg hc.cc.lbb (by ctx_tr hc.cc.cB) hc.cc.bvb hc.cc.hf
         (by ctx_tr hc.cc.cF) hc.cc.fvb hc.cc.atl (by ctx_tr hc.cc.al) hc.cc.crff (by ctx_tr hc.cc.crf) hc.cc.ens C.fe rfl
         cvC false false false oc olc hn0 (by show H[oc + 1]? = _; rw [hwl, hwlo]; rfl) hty hblc hlen ks hkl hks s))
@@ -1789,7 +1786,7 @@ theorem scs_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (lps : List NIdx) (nP nIdx : Nat) (resSort : LIdx) (lsr : ConLeche.Level) (hSd : denoteL C.St.ls resSort = some lsr)
     (isProp large : Bool) (cvTa : IConstantVal) (cs : List (IConstantVal × Nat))
     (hni : nIdx < 2 ^ 56) (hlp : lps.length < 2 ^ 59) (hcsl : cs.length < 2 ^ 58)

@@ -129,7 +129,7 @@ def EqvS (σ : Type) (C : Ctx) : Prop :=
   ∀ (C' : Ctx), SameLay C C' → CtxOK C' → ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState)
     (lu lv : ConLeche.Level), denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
     SpecR (σ := σ) (Pre (ctxH C' H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-      (fun o w s' st => LLeq.PostOB (ctxH C' H) o w s' st)
+      (fun o w s' st => LLeq.PostLB (ctxH C' H) o w s' st)
 
 theorem eqvS_H {σ : Type} {C : Ctx} (h : EqvS σ C) (H : List (BitVec 64)) : EqvS σ (ctxH C H) :=
   fun C' hl => h C' hl
@@ -244,7 +244,9 @@ theorem nfr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     pure (ctors.drop 0) >>= fun ctors' =>
     (holesFrom hi 0 ((grp.map (·.2)).drop 0) >>= fun r => pure ([] ++ r)) >>= fun holes =>
     nestCtors mode C.fe ctx false n (prog ++ fr) (hi + grp.length) us ds (grp.map (·.1)) holes ctors' ns [] >>= fun r =>
-    pure r.2) (by simp only [List.drop_zero, List.nil_append, bind_pure, pure_bind, framesOf, ← holesFrom_zipIdx]) ?_
+    (if ctx.bound then nestFrameSorts mode C.fe ctx.sort (hi + grp.length) ctors' r.1 else pure ()) >>= fun _ =>
+    pure r.2) (by simp only [List.drop_zero, List.nil_append, bind_pure, pure_bind, framesOf, ← holesFrom_zipIdx]
+                  cases ctx.bound <;> simp) ?_
   refine specR_callNIH (C := ctxH C _) nfrFr fFro froParams
     [vv nfrGn, vv nfrGt, .const 0, vv nfrA0, vv nfrUs, vv nfrDs, vv nfrHi] (froBody C)
     [cellA C gn, cellA C gt, BitVec.ofNat 64 0, cellA C Ha.length, Enc.idxW us, cellA C od, BitVec.ofNat 64 hi]
@@ -397,6 +399,7 @@ theorem nfr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   -- the names, members-shaped
   refine specR_congr (m' := (pure ([] ++ (grp.map (·.1)).drop 0) : AM (List NIdx)) >>= fun _ =>
     nestCtors mode C.fe ctx false n (prog ++ fr) (hi + grp.length) us ds (grp.map (·.1)) holes cs ns [] >>= fun r =>
+    (if ctx.bound then nestFrameSorts mode C.fe ctx.sort (hi + grp.length) cs r.1 else pure ()) >>= fun _ =>
     pure r.2) (by simp) ?_
   refine specR_alloc1I (ctxOK_H hok H7) nfrN0 (.const 0) 0 (by decide) (fun _ => rfl) (fun Hn wsn hpn hwsn => ?_)
   have gn0 : ((Hn ++ wsn).set Hn.length 0)[Hn.length]? = some 0 := by simp [List.getElem?_set, hwsn]
@@ -445,14 +448,15 @@ theorem nfr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
   have hG2 : NGood σ mode C2 ms om ctx pp := nGood_St (nGood_H hG H9 (hp.trans hpH9)) s6.store hx9
   refine specR_callNIH (C := C2) nfrR fNcg ncgParams
     ([vv nfrCs, .const 0, vv nfrNs, vv nfrO0, vv nfrHi2, vv nfrUs, vv nfrDs, vv nfrDh, vv nfrDl, vv nfrNmb,
-      vv nfrPg2, vv nfrFu, .const 0] ++ cxArgs nfrMs nfrNp nfrLv nfrPp nfrSrt) (ncgBody C)
+      vv nfrPg2, vv nfrFu, .const 0] ++ cxArgs nfrMs nfrNp nfrLv nfrPp nfrSrt nfrBd) (ncgBody C)
     ([cellA C ocs, BitVec.ofNat 64 0, cellA C ons, cellA C Ho.length, BitVec.ofNat 64 (hi + grp.length), Enc.idxW us,
       cellA C od, cellA C odh, BitVec.ofNat 64 ds.length, cellA C onm, cellA C opg, BitVec.ofNat 64 n, 0] ++
       cxW C om ctx pp) (by decide) rfl (by decide) hc.ncg
     ⟨(by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), rfl, (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons], (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]),
-      rfl, (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), trivial⟩
-    (PostNCG C2) (fun r w _ H' => ∃ o oo on, w = cellA C o ∧ H'[o + 1]? = some (cellA C on) ∧ NSRep C H' on r.2)
-    (fun r w s' st ⟨H', o, oo, on, hp', hw, h1, h2, h3, h4, hsr⟩ => ⟨H', hp', ⟨o, oo, on, hw, h3, h4⟩, hsr⟩)
+      rfl, (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), trivial⟩
+    (PostNCG C2) (fun r w _ H' => ∃ o oo on, w = cellA C o ∧ H'[o]? = some (cellA C oo) ∧ PRep C H' oo (OutRep C) r.1 ∧
+      H'[o + 1]? = some (cellA C on) ∧ NSRep C H' on r.2)
+    (fun r w s' st ⟨H', o, oo, on, hp', hw, h1, h2, h3, h4, hsr⟩ => ⟨H', hp', ⟨o, oo, on, hw, h1, h2, h3, h4⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ncgParams _ rfl hlk)
       (hncg C2 hG2 (prog ++ fr) opg ns ons [] Ho.length (hi + grp.length) us ds holes od odh (grp.map (·.1)) onm cs
         ocs 0 H9 s6 (List.prefix_refl _)
@@ -463,12 +467,47 @@ theorem nfr_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         hcsH9 hcsl
         (fun c hc' => envCV_den hden9 (hcsE c hc')) (Nat.zero_le _)
         (by rw [hhi]; simp [NestCtx.hiAt, hfrlen]; omega) hn))
-    (fun r wr s10 H10 hp10 ⟨o10, oo10, on10, hwr, h10, hns10⟩ => ?_)
+    (fun r wr s10 H10 hp10 ⟨o10, oo10, on10, hwr, h10a, hout10, h10, hns10⟩ => ?_)
   subst hwr
+  obtain ⟨outs, ns2⟩ := r
+  simp only at hout10 hns10 ⊢
+  refine UD.specR_heapLoadI' (C := ctxH C2 H10) nfrOs (vv nfrR) o10 _ h10a (by decide)
+    (by simp [sev, Env.get_cons]; rfl) ?_
   refine UD.specR_heapLoadI' (C := ctxH C2 H10) nfrNs2 _ (o10 + 1) _ h10 (by decide)
     (by simp +decide [sev, Env.get_cons]; exact cellA_add8 C o10) ?_
-  exact specR_returnI _ (cellA C on10) (by simp [sev, Env.get_cons])
-    (fun t ht => ⟨H10, on10, hpH9.trans hp10, rfl, hns10, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  rcases hbd : ctx.bound with _ | _
+  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv, hbd, boolW,
+      Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
+    simp only [Bool.false_eq_true, if_false, pure_bind]
+    exact specR_returnI _ (cellA C on10) (by simp [sev, Env.get_cons])
+      (fun t ht => ⟨H10, on10, hpH9.trans hp10, rfl, hns10, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv, hbd, boolW,
+    Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
+  simp only [if_true]
+  refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN10 => ?_)
+  have hHN10' : H10.length ≤ C.HN := hHN10
+  have hcapx := hok.heapCap
+  obtain ⟨lsrt, hsrt⟩ := hG2.hE.hSd
+  refine specR_callNIH (C := ctxH C2 H10) nfrU2 fNfs nfsParams [vv nfrCs, vv nfrOs, .const 0, vv nfrHi2, vv nfrSrt]
+    (nfsBody C) [cellA C ocs, cellA C oo10, BitVec.ofNat 64 0, BitVec.ofNat 64 (hi + grp.length), Enc.idxW ctx.sort]
+    (by decide) rfl (by decide) hc.nfs.self
+    ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons],
+      (by simp +decide [sev, Env.get_cons, Env.get, nfrParams, cxW, ctxEnv]), trivial⟩
+    (Decl.PostU (ctxH C2 H10)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfsParams _ rfl hlk)
+      (by
+        have h := nfs_spec (σ := σ) mode ra (ctxH C2 H10) (ctxOK_H hG2.hok H10) hG2.hs (by ctx_tr hG2.hk)
+          (by ctx_tr hG2.hac) (by ctx_tr hc.nfs) (hG2.heq _ rfl (ctxOK_H hG2.hok H10)) ctx lsrt hsrt (hi + grp.length)
+          (by simp only [NestCtx.hiAt, hE.hN, List.length_map] at hhi
+              have := hE.hml; have := hE.hnP; have := hprog2.2.1
+              simp only [List.length_append, hfrlen] at this; omega)
+          cs ocs (ctorsRep_mono (C := C) hp10 hcsH9) hcsl outs oo10 hout10
+          (pRep_len58 (by show H10.length < _; omega) hout10) _ 0 H10 s10 rfl (Nat.zero_le _) (List.prefix_refl _)
+        rw [List.drop_zero, List.drop_zero] at h; exact h))
+    (fun r w s11 H11 hp11 _ => ?_)
+  exact specR_returnI _ (cellA C on10) (by simp +decide [sev, Env.get_cons])
+    (fun t ht => ⟨H11, on10, (hpH9.trans hp10).trans hp11, rfl, nsRep_mono (C := C) hp11 hns10,
+      sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

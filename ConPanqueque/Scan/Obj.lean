@@ -56,8 +56,9 @@ def stepVal (b : ByteArray) (i v : USize) : VAct → ScanRes (Option (Nat × SVa
       if e == v then .err ⟨v.toNat, .expectedNat⟩ else .ok (some (sl, .n (readNatAt b v e))) e
   | .natDrop => let e := numEnd b v
       if e == v then .err ⟨v.toNat, .expectedNat⟩ else .ok none e
-  | .binder => let e := scanBinderInfo b v
-      if e == 0 then .err ⟨v.toNat, .badBinderInfo⟩ else .ok none e
+  | .binder => match scanBinderInfo b v with
+      | .err er => .err er
+      | .ok _ e => .ok none e
   | .natList sl => match scanNatList b v with
       | .err er => .err er
       | .ok x e => .ok (some (sl, .l x)) e
@@ -105,7 +106,7 @@ def objLoop (sp : ObjSpec) (b : ByteArray) (i : USize) (wantMember : Bool) (seen
         if ke == 0 then .err ⟨i.toNat, .expectedKey⟩
         else if v == i then .err ⟨i.toNat, .expectedColon⟩
         else
-        match lookupKey (keyAt b i (ke - (i + 1))) sp.keys with
+        match lookupKey (keyOfMember b i ke) sp.keys with
         | some (bit, a) =>
           if (seen &&& bit) != 0 then .err ⟨i.toNat, .duplicateKey⟩
           else
@@ -202,7 +203,7 @@ theorem scanAppExprLoop_eq (b : ByteArray) :
         by_cases hv : (v == i) = true
         · simp [hv, srMap]
         simp only [hv, Bool.false_eq_true, ↓reduceIte]
-        generalize keyAt b i (ke - (i + 1)) = k
+        generalize keyOfMember b i ke = k
         cases k <;> simp only [lookupKey, appSpec, reduceCtorEq, ↓reduceIte] <;> try (simp [srMap]; done)
         all_goals
           split

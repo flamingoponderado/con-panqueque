@@ -37,7 +37,6 @@ theorem flatMap_ascii (l : List UInt8) (h : ∀ x ∈ l, x.toNat < 128) :
 theorem ascii_valid (b : ByteArray) (h : ∀ x ∈ b.data.toList, x.toNat < 128) : ByteArray.IsValidUTF8 b := by
   refine ⟨asciiChars b.data.toList, ?_⟩
   simp only [List.utf8Encode, flatMap_ascii _ h]
-  apply ByteArray.ext; simp [List.data_toByteArray]
 
 theorem strClose_plain {b : ByteArray} (hp : Plat b) (e : USize) (he : e.toNat < b.size)
     (hq : b.data.toList[e.toNat]'(by simpa using he) = 34) :
@@ -173,21 +172,14 @@ theorem scanString_walk {b : ByteArray} (hp : Plat b) (i e : USize) (hi : i.toNa
     rw [bAtL_eq (by simp; omega)]
     congr 1
     simp only [body, extract_toList', hi1, List.getElem_take, List.getElem_drop]
-  have hU := unesc_walk hpB b.data.toList (i.toNat + 1) e.toNat hbs hBL hw 0 (by omega) ByteArray.empty
-  have hval : ByteArray.IsValidUTF8 (ByteArray.empty ++ out.toByteArray) := by
-    apply ValidL.isValid
-    have : (ByteArray.empty ++ out.toByteArray).data.toList = out := by
-      simp [ByteArray.data_append, List.data_toByteArray]
-    rw [this]; exact hw.valid
-  refine ⟨String.fromUTF8 _ hval, ?_, by
-    show (ByteArray.empty ++ out.toByteArray).data.toList = out
-    simp [ByteArray.data_append, List.data_toByteArray]⟩
+  obtain ⟨s, hU, hs⟩ := unesc_walk hpB b.data.toList (i.toNat + 1) e.toNat hbs hBL _ _ out rfl hw 0 (by omega) ""
+  refine ⟨s, ?_, by rw [hs]; rfl⟩
   rw [ConLeche.Frontend.scanString, byteAt_eq hp, List.getElem?_eq_getElem (by simpa using hi)]
   simp only [Option.getD_some, hq0, bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, hclose, hesc]
   have hne : (e == 0) = false := by
     apply beq_eq_false_iff_ne.mpr; intro h; rw [h] at hie; simp at hie
   simp only [hne, Bool.false_eq_true, ↓reduceIte]
-  rw [show (0 : USize) = USize.ofNat 0 from rfl, hU, String.fromUTF8?, dite_eq_left hval]
+  rw [show (0 : USize) = USize.ofNat 0 from rfl, hU]
 
 theorem isStrN_of_plain {c : Nat} (h : isPlainN c = true) : isStrN c = true := by
   simp only [isPlainN, Bool.and_eq_true, decide_eq_true_eq] at h

@@ -1,7 +1,7 @@
 import ConPanqueque.T.Core.NzWalk
 import ConPanqueque.T.Core.LvlZero
 import ConPanqueque.T.LvlView
-import ConRon.Bridge.Checker.Canon
+import ConPanqueque.Bridge.LevelInv
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena

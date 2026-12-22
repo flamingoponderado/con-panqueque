@@ -60,16 +60,16 @@ def memoTblL : List (BitVec 64 × BitVec 64) :=
 
 /-- The placeholder pin block's index in the environment heap, and the code's (real) one. -/
 def PO0 : Nat := 0
-def PO1 : Nat := 64
+def PO1 : Nat := 80
 
 /-- The placeholder environment heap: the pin block of `P0` (all handles word 0), its
-`maxNatSize`, and its empty reserved-name list (a zero count at index 57). -/
+`maxNatSize`, and its empty reserved-name list (a zero count at index 68). -/
 def EH0 : List (BitVec 64) :=
-  (List.range 64).map fun i => if i = 55 then w64 maxNatSizeDefault else if i = 56 then w64 (base + E0 + 8 * 57) else 0
+  (List.range 80).map fun i => if i = 66 then w64 maxNatSizeDefault else if i = 67 then w64 (base + E0 + 8 * 68) else 0
 
 /-- The environment heap's two words, then (above the environment heap) the persistent `app` table's. -/
 def envL : List (BitVec 64 × BitVec 64) :=
-  [(w64 (base + E0 + 8 * 55), w64 maxNatSizeDefault), (w64 (base + E0 + 8 * 56), w64 (base + E0 + 8 * 57))] ++ appTblL
+  [(w64 (base + E0 + 8 * 66), w64 maxNatSizeDefault), (w64 (base + E0 + 8 * 67), w64 (base + E0 + 8 * 68))] ++ appTblL
 
 def initL : List (BitVec 64 × BitVec 64) := storeDescL ++ memoDescL ++ storeTblL ++ memoTblL ++ envL
 

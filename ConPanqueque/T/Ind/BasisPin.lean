@@ -118,7 +118,7 @@ theorem bpnTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
       (PostPin (ctxH C H0) (fun b => b = true)) := by
   have hD : ∀ x ∈ bpnLocals, x ∈ ctxLocals ++ bpnLocals := fun x hx => List.mem_append_right _ hx
   unfold bpnTail
-  obtain ⟨os, hosl, hosb, hosr⟩ := hblk
+  obtain ⟨os, hosl, hosb, hosr, hosf⟩ := hblk
   obtain ⟨ps, hpsl, hpsb, hpsr⟩ := hpb
   refine UD.specR_heapLoadI' (C := ctxH C H) bpN _ ob _ (by simpa [hosl, ctxH] using hosb.1)
     (hD _ (by simp [bpnLocals])) (by simp [sev, hO]; rfl) ?_
@@ -141,7 +141,7 @@ theorem bpnTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     (fun b _ s' _ => pinCopiesOk blk pins s = .ok (b, s') ∧ b = true)
     (fun a w s' st ⟨hr, h0, H', hp', hsr⟩ => ⟨H', hp', ⟨hr, h0⟩, hsr⟩)
     (fun u hu _ hlk => specR_run (by
-      have := pcs_spec (σ := σ) ra C hok hc.pc blk pins ob opb hlen hbl hlb B P _ 0 H s hpH ⟨os, hosl, hosb, hosr⟩
+      have := pcs_spec (σ := σ) ra C hok hc.pc blk pins ob opb hlen hbl hlb B P _ 0 H s hpH ⟨os, hosl, hosb, hosr, hosf⟩
         ⟨ps, hpsl, hpsb, hpsr⟩ hB hP rfl (Nat.zero_le _)
       simp only [List.drop_zero] at this
       exact Knot.specR_of_pre u (pre_of_lookups hu pcsParams _ rfl hlk) this))
@@ -176,7 +176,7 @@ theorem bpnTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     (fun u hu _ hlk => by
       have := bll_spec (σ := σ) C hok hc.pl blk pins ob opb ofm blk[0].toConstantVal.levelParams hlen hbl
         (hlb _ (List.getElem_mem hne)) hlb hlpn B P _ 0 H1 s1 (hpH.trans hp01)
-        ⟨os, hosl, blkAt_mono hosb hp01, fun j hj ho => cie_mono hp01 (hosr j hj ho)⟩
+        (indBlk_mono ⟨os, hosl, hosb, hosr, hosf⟩ hp01)
         (pinBlk_mono ⟨ps, hpsl, hpsb, hpsr⟩ hp01) (eblk_mono hefm hp01) (denoteCIList_mono hst1.ext _ _ hB)
         (denoteCIList_mono hst1.ext _ _ hP) rfl (Nat.zero_le _)
       simp only [List.drop_zero] at this

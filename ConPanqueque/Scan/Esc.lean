@@ -3,11 +3,12 @@ import ConPanqueque.Scan.Utf8
 /-! # String bodies with escapes: the list model
 
 A string body is walked token by token (`Tok`): a UTF-8 character as `Scan/Utf8.lean` walks it (no
-control byte, `"` or `\`), a simple escape `\" \\ \/ \b \f \n \r \t`, or a `\uXXXX` escape whose
-value is not a surrogate (a surrogate costs completeness, never soundness: the Pancake scanner
-rejects it).  `Walk bs a e out`: the tokens cover `[a, e)` and decode to `out`.
+control byte, `"` or `\`), a simple escape `\" \\ \/ \b \f \n \r \t`, a `\uXXXX` escape whose value is
+not a surrogate, or a surrogate pair `\uD8xx\uDCxx` (high then low), which is one character above
+`U+FFFF` (`Pair`).  con-leche rejects every other surrogate, and so does the Pancake scanner.
+`Walk bs a e out`: the tokens cover `[a, e)` and decode to `out`.
 
-Against con-leche (`ConLeche/Frontend/Scan/Fast.lean`): a walked body ending at a closing quote is
+Against con-leche (`ConLeche.Frontend.Scan.Scanner.lean`): a walked body ending at a closing quote is
 accepted by `scanString`, with `out` as the string's UTF-8 bytes (`scanString_walk`); an escape-free
 walk decodes to the body's own bytes (`Walk.plain`). -/
 
@@ -44,6 +45,28 @@ def hex4N (bs : List UInt8) (j : Nat) : Nat :=
 def Hex4 (bs : List UInt8) (j : Nat) : Prop :=
   hexN (bAtL bs j) < 16 ∧ hexN (bAtL bs (j + 1)) < 16 ∧ hexN (bAtL bs (j + 2)) < 16 ∧ hexN (bAtL bs (j + 3)) < 16
 
+instance (bs : List UInt8) (j : Nat) : Decidable (Hex4 bs j) := by unfold Hex4; infer_instance
+
+/-- The UTF-8 bytes of a code point from `U+10000` on. -/
+def enc4N (v : Nat) : List UInt8 :=
+  [UInt8.ofNat (v / 262144 + 240), UInt8.ofNat (v / 4096 % 64 + 128), UInt8.ofNat (v / 64 % 64 + 128),
+    UInt8.ofNat (v % 64 + 128)]
+
+/-- A surrogate pair escape at `j`: `\uXXXX\uYYYY`, a high surrogate and a low one. -/
+def Pair (bs : List UInt8) (j : Nat) : Prop :=
+  (bAtL bs j = 92 ∧ bAtL bs (j + 1) = 117 ∧ Hex4 bs (j + 2)) ∧
+  (55296 ≤ hex4N bs (j + 2) ∧ hex4N bs (j + 2) < 56320) ∧
+  (bAtL bs (j + 6) = 92 ∧ bAtL bs (j + 7) = 117 ∧ Hex4 bs (j + 8)) ∧
+  (56320 ≤ hex4N bs (j + 8) ∧ hex4N bs (j + 8) < 57344)
+
+instance (bs : List UInt8) (j : Nat) : Decidable (Pair bs j) := by unfold Pair; infer_instance
+
+/-- The code point of the surrogate pair `u`, `u2`. -/
+def pairV (u u2 : Nat) : Nat := 65536 + (u - 55296) * 1024 + (u2 - 56320)
+
+/-- The code point of the surrogate pair escape at `j`. -/
+def pairL (bs : List UInt8) (j : Nat) : Nat := pairV (hex4N bs (j + 2)) (hex4N bs (j + 8))
+
 /-- A token at `j`: its length and its decoded bytes. -/
 inductive Tok (bs : List UInt8) (j : Nat) : Nat → List UInt8 → Prop
   | ch (k : Nat) (hk : stepL bs j = k) (h0 : k ≠ 0) : Tok bs j k ((bs.drop j).take k)
@@ -51,6 +74,7 @@ inductive Tok (bs : List UInt8) (j : Nat) : Nat → List UInt8 → Prop
       Tok bs j 2 [UInt8.ofNat (simpN (bAtL bs (j + 1)))]
   | uni (h92 : bAtL bs j = 92) (hu : bAtL bs (j + 1) = 117) (hx : Hex4 bs (j + 2))
       (hs : hex4N bs (j + 2) < 55296 ∨ 57344 ≤ hex4N bs (j + 2)) : Tok bs j 6 (encN (hex4N bs (j + 2)))
+  | pair (hp : Pair bs j) : Tok bs j 12 (enc4N (pairL bs j))
 
 /-- Tokens covering `[a, e)`, decoding to `out`. -/
 inductive Walk (bs : List UInt8) : Nat → Nat → List UInt8 → Prop
@@ -95,6 +119,17 @@ theorem encN_valid (v : Nat) (h1 : v < 65536) (h2 : v < 55296 ∨ 57344 ≤ v) :
         (by simp [UInt8.toNat_ofNat']; omega) (by simp [UInt8.toNat_ofNat']; omega)
         (by simp [UInt8.toNat_ofNat']; omega) (by simp [UInt8.toNat_ofNat']; omega)
 
+theorem enc4N_valid (v : Nat) (h1 : 65536 ≤ v) (h2 : v < 1114112) : ValidL (enc4N v) := by
+  unfold enc4N
+  exact enc4 _ _ _ _ (by simp [UInt8.toNat_ofNat']; omega) (by simp [UInt8.toNat_ofNat']; omega)
+    (by simp [UInt8.toNat_ofNat']; omega) (by simp [UInt8.toNat_ofNat']; omega)
+    (by simp [UInt8.toNat_ofNat']; omega) (by simp [UInt8.toNat_ofNat']; omega)
+    (by simp [UInt8.toNat_ofNat']; omega) (by simp [UInt8.toNat_ofNat']; omega)
+    (by simp [UInt8.toNat_ofNat']; omega) (by simp [UInt8.toNat_ofNat']; omega)
+
+theorem Pair.range {bs : List UInt8} {j : Nat} (h : Pair bs j) : 65536 ≤ pairL bs j ∧ pairL bs j < 1114112 := by
+  obtain ⟨-, h1, -, h2⟩ := h; unfold pairL pairV; omega
+
 theorem hex4N_lt {bs : List UInt8} {j : Nat} (h : Hex4 bs j) : hex4N bs j < 65536 := by
   obtain ⟨h1, h2, h3, h4⟩ := h; unfold hex4N; omega
 
@@ -127,6 +162,9 @@ theorem Tok.facts {bs : List UInt8} {j k : Nat} {o : List UInt8} (h : Tok bs j k
     have hl := encN_length (hex4N bs (j + 2))
     refine ⟨by omega, by omega, by omega, encN_valid _ (hex4N_lt hx) hs, fun h => ?_⟩
     omega
+  | pair hp =>
+    have := hp.2.2.1.2.2.range
+    exact ⟨by omega, by omega, by simp [enc4N], enc4N_valid _ hp.range.1 hp.range.2, fun h => by simp [enc4N] at h⟩
 
 theorem Walk.le {bs : List UInt8} {a e : Nat} {out : List UInt8} (h : Walk bs a e out) : a ≤ e := by
   induction h with
@@ -186,8 +224,9 @@ theorem Walk.backslash {bs : List UInt8} {a e : Nat} {out : List UInt8} (h : Wal
       | ch k hk h0 => simp at h1; omega
       | esc h92 _ => exact ⟨a, Nat.le_refl _, by omega, h92⟩
       | uni h92 _ _ _ => exact ⟨a, Nat.le_refl _, by omega, h92⟩
+      | pair hp => exact ⟨a, Nat.le_refl _, by omega, hp.1.1⟩
 
-/-! ## Against con-leche's `strClose`, `hasEscape` and `unescape` -/
+/-! ## Against con-leche's `strClose`, `hasEscape` and `unescapeGo` -/
 
 section
 variable {b : ByteArray}
@@ -266,6 +305,16 @@ theorem sc_seg (hp : Plat b) (m : Nat) : ∀ (j : Nat) (hjm : j + m ≤ b.size),
 theorem getElem_of_bAtL {bs : List UInt8} {p : Nat} (hp : p < bs.length) : (bs[p]).toNat = bAtL bs p :=
   (bAtL_eq hp).symm
 
+/-- `strClose` passes a `\uXXXX` escape. -/
+theorem sc_uni (hp : Plat b) (a : Nat) (h92 : bAtL b.data.toList a = 92) (hu : bAtL b.data.toList (a + 1) = 117)
+    (hx : Hex4 b.data.toList (a + 2)) : strClose b (USize.ofNat a) = strClose b (USize.ofNat (a + 6)) := by
+  have R := hx.range
+  rw [sc_esc hp a (by simp at R; omega) (by rw [getElem_of_bAtL]; exact h92) (by rw [getElem_of_bAtL]; omega)]
+  refine sc_seg hp 4 (a + 2) (by simp at R; omega) (fun r hr => ?_)
+  have := R.2 r hr
+  rw [getElem_of_bAtL]
+  exact isStrN_of _ (by omega) (by omega) this.2.2
+
 /-- **`strClose` after a walk**: it stops at the closing quote. -/
 theorem sc_walk (hp : Plat b) {a e : Nat} {out : List UInt8} (hw : Walk b.data.toList a e out)
     (he : e < b.size) (hq : (b.data.toList[e]'(by simpa using he)).toNat = 34) :
@@ -285,13 +334,8 @@ theorem sc_walk (hp : Plat b) {a e : Nat} {out : List UInt8} (hw : Walk b.data.t
       have h1 := bAtL_lt (show bAtL b.data.toList (a + 1) ≠ 0 by omega)
       exact sc_esc hp a (by simpa using h1) (by rw [getElem_of_bAtL]; exact h92)
         (by rw [getElem_of_bAtL]; omega)
-    | uni h92 hu hx hs =>
-      have R := hx.range
-      rw [sc_esc hp a (by simp at R; omega) (by rw [getElem_of_bAtL]; exact h92) (by rw [getElem_of_bAtL]; omega)]
-      refine sc_seg hp 4 (a + 2) (by simp at R; omega) (fun r hr => ?_)
-      have := R.2 r hr
-      rw [getElem_of_bAtL]
-      exact isStrN_of _ (by omega) (by omega) this.2.2
+    | uni h92 hu hx hs => exact sc_uni hp a h92 hu hx
+    | pair h => rw [sc_uni hp a h.1.1 h.1.2.1 h.1.2.2]; exact sc_uni hp (a + 6) h.2.2.1.1 h.2.2.1.2.1 h.2.2.1.2.2
 
 /-- **`hasEscape` on a body with a backslash.** -/
 theorem he_true (hp : Plat b) (k e : Nat) (hk : k < e) (he : e ≤ b.size)
@@ -319,41 +363,11 @@ theorem he_true (hp : Plat b) (k e : Nat) (hk : k < e) (he : e ≤ b.size)
 
 end
 
-/-! ## `unescape` -/
+/-! ## `unescapeGo` -/
 
-
-theorem orsh (x y k : Nat) (hy : y < 2 ^ k) : x <<< k ||| y = x * 2 ^ k + y := by
-  rw [← Nat.shiftLeft_add_eq_or_of_lt hy, Nat.shiftLeft_eq]
-
-theorem hex4_nat (a c d e : Nat) (hc : c < 16) (hd : d < 16) (he : e < 16) :
-    a <<< 12 ||| c <<< 8 ||| d <<< 4 ||| e = a * 4096 + c * 256 + d * 16 + e := by
-  have h1 : a <<< 12 ||| c <<< 8 = (a * 16 + c) <<< 8 := by
-    rw [show a <<< 12 = (a <<< 4) <<< 8 by rw [← Nat.shiftLeft_add], ← Nat.shiftLeft_or_distrib, orsh a c 4 hc]
-  have h2 : (a * 16 + c) <<< 8 ||| d <<< 4 = ((a * 16 + c) * 16 + d) <<< 4 := by
-    rw [show (a * 16 + c) <<< 8 = ((a * 16 + c) <<< 4) <<< 4 by rw [← Nat.shiftLeft_add], ← Nat.shiftLeft_or_distrib,
-      orsh _ d 4 hd]
-  rw [h1, h2, orsh _ e 4 he]; omega
-
-theorem hex4_u32 (a c d e : Nat) (ha : a < 16) (hc : c < 16) (hd : d < 16) (he : e < 16) :
-    (UInt32.ofNat a <<< 12 ||| UInt32.ofNat c <<< 8 ||| UInt32.ofNat d <<< 4 ||| UInt32.ofNat e) =
-      UInt32.ofNat (a * 4096 + c * 256 + d * 16 + e) := by
-  apply UInt32.toNat_inj.mp
-  simp only [UInt32.toNat_or, UInt32.toNat_shiftLeft, UInt32.toNat_ofNat']
-  rw [Nat.mod_eq_of_lt (show a < 2 ^ 32 by omega), Nat.mod_eq_of_lt (show c < 2 ^ 32 by omega),
-    Nat.mod_eq_of_lt (show d < 2 ^ 32 by omega), Nat.mod_eq_of_lt (show e < 2 ^ 32 by omega)]
-  simp only [show (12 : UInt32).toNat % 32 = 12 from rfl, show (8 : UInt32).toNat % 32 = 8 from rfl,
-    show (4 : UInt32).toNat % 32 = 4 from rfl]
-  rw [Nat.mod_eq_of_lt (show a <<< 12 < 2 ^ 32 by rw [Nat.shiftLeft_eq]; omega),
-    Nat.mod_eq_of_lt (show c <<< 8 < 2 ^ 32 by rw [Nat.shiftLeft_eq]; omega),
-    Nat.mod_eq_of_lt (show d <<< 4 < 2 ^ 32 by rw [Nat.shiftLeft_eq]; omega), hex4_nat a c d e hc hd he]
-  omega
-
-theorem utf8Of_eq (v : Nat) (h1 : v < 65536) (h2 : v < 55296 ∨ 57344 ≤ v) :
-    utf8Of (UInt32.ofNat v) = (encN v).toByteArray := by
-  have hv : (UInt32.ofNat v).toNat = v := by rw [UInt32.toNat_ofNat']; omega
-  simp only [utf8Of, String.toUTF8, hv, String.toByteArray_singleton, List.utf8Encode, List.flatMap_cons,
-    List.flatMap_nil, List.append_nil]
-  congr 1
+/-- `encN` is the UTF-8 encoding of the character with that code. -/
+theorem encN_char (v : Nat) (h1 : v < 65536) (h2 : v < 55296 ∨ 57344 ≤ v) :
+    String.utf8EncodeChar (Char.ofNat v) = encN v := by
   simp only [String.utf8EncodeChar, toNat_charOfNat v (by omega), encN]
   by_cases a1 : v < 128
   · rw [if_pos (by omega), if_pos a1]
@@ -364,91 +378,167 @@ theorem utf8Of_eq (v : Nat) (h1 : v < 65536) (h2 : v < 55296 ∨ 57344 ≤ v) :
     · rw [if_neg (by omega), if_neg a2, if_pos (by omega)]
       congr 2; omega
 
+/-- The bytes of a string with one more character. -/
+theorem push_bytes (acc : String) (v : Nat) (h1 : v < 65536) (h2 : v < 55296 ∨ 57344 ≤ v) :
+    (acc.push (Char.ofNat v)).toUTF8.data.toList = acc.toUTF8.data.toList ++ encN v := by
+  simp only [String.toUTF8, String.toByteArray_push, List.utf8Encode, List.flatMap_cons, List.flatMap_nil,
+    List.append_nil, encN_char v h1 h2]
+  simp [ByteArray.data_append, List.data_toByteArray]
+
+theorem enc4N_char (v : Nat) (h1 : 65536 ≤ v) (h2 : v < 1114112) :
+    String.utf8EncodeChar (Char.ofNat v) = enc4N v := by
+  simp only [String.utf8EncodeChar, toNat_charOfNat v (by omega), enc4N]
+  rw [if_neg (by omega), if_neg (by omega), if_neg (by omega)]
+  congr 2; omega
+
+theorem push_bytes4 (acc : String) (v : Nat) (h1 : 65536 ≤ v) (h2 : v < 1114112) :
+    (acc.push (Char.ofNat v)).toUTF8.data.toList = acc.toUTF8.data.toList ++ enc4N v := by
+  simp only [String.toUTF8, String.toByteArray_push, List.utf8Encode, List.flatMap_cons, List.flatMap_nil,
+    List.append_nil, enc4N_char v h1 h2]
+  simp [ByteArray.data_append, List.data_toByteArray]
+
 set_option maxRecDepth 10000 in
-theorem hexVal_eq' : ∀ n, n < 256 → hexN n < 16 → hexVal (UInt8.ofNat n) = some (UInt32.ofNat (hexN n)) := by
+theorem hexVal_eq' : ∀ n, n < 256 → hexN n < 16 → hexVal (UInt8.ofNat n) = some (hexN n) := by
   decide
 
-theorem hexVal_eq (c : UInt8) (h : hexN c.toNat < 16) : hexVal c = some (UInt32.ofNat (hexN c.toNat)) := by
+theorem hexVal_eq (c : UInt8) (h : hexN c.toNat < 16) : hexVal c = some (hexN c.toNat) := by
   have := hexVal_eq' c.toNat c.toNat_lt h
   rwa [UInt8.ofNat_toNat] at this
 
 set_option maxRecDepth 10000 in
-theorem simple_eq' : ∀ n, n < 256 → simpN n ≠ 0 →
-    (if (UInt8.ofNat n == 34) = true then some 34
-      else if (UInt8.ofNat n == 92) = true then some 92
-      else if (UInt8.ofNat n == 47) = true then some 47
-      else if (UInt8.ofNat n == 98) = true then some 8
-      else if (UInt8.ofNat n == 102) = true then some 12
-      else if (UInt8.ofNat n == 110) = true then some 10
-      else if (UInt8.ofNat n == 114) = true then some 13
-      else if (UInt8.ofNat n == 116) = true then some 9 else (none : Option UInt32)) =
-      some (UInt32.ofNat (simpN n)) := by
+theorem escChar_eq' : ∀ n, n < 256 → simpN n ≠ 0 → escChar (UInt8.ofNat n) = some (simpN n) := by
   decide
 
+theorem escChar_eq (c : UInt8) (h : simpN c.toNat ≠ 0) : escChar c = some (simpN c.toNat) := by
+  have := escChar_eq' c.toNat c.toNat_lt h
+  rwa [UInt8.ofNat_toNat] at this
+
 theorem simpN_117 : simpN 117 = 0 := by decide
+
+/-- A walk starts with a run without a backslash, up to a backslash or the walk's end. -/
+theorem Walk.split {bs : List UInt8} {a e : Nat} {out : List UInt8} (h : Walk bs a e out) :
+    ∃ m out2, a ≤ m ∧ m ≤ e ∧ SegOK bs a m ∧ Walk bs m e out2 ∧ out = (bs.drop a).take (m - a) ++ out2 ∧
+      (m = e ∨ bAtL bs m = 92) ∧ (a < e → bAtL bs a ≠ 92 → a < m) := by
+  induction h with
+  | nil a =>
+    exact ⟨a, [], Nat.le_refl _, Nat.le_refl _, segOK_refl .., .nil a, by simp, Or.inl rfl, fun h => absurd h (Nat.lt_irrefl _)⟩
+  | @cons a k e o out ht hw ih =>
+    have F := ht.facts
+    have W : Walk bs a e (o ++ out) := .cons ht hw
+    have stop : bAtL bs a = 92 → _ := fun h92 =>
+      (⟨a, o ++ out, Nat.le_refl _, W.le, segOK_refl .., W, by simp, Or.inr h92, fun _ h => absurd h92 h⟩ :
+        ∃ m out2, a ≤ m ∧ m ≤ e ∧ SegOK bs a m ∧ Walk bs m e out2 ∧ o ++ out = (bs.drop a).take (m - a) ++ out2 ∧
+          (m = e ∨ bAtL bs m = 92) ∧ (a < e → bAtL bs a ≠ 92 → a < m))
+    cases ht with
+    | ch k hk h0 =>
+      obtain ⟨m, out2, h1, h2, h3, h4, h5, h6, -⟩ := ih
+      have hs := (F.2.2.2.2 (by simp only [List.length_take, List.length_drop]; have := F.1; omega)).2
+      refine ⟨m, out2, by omega, h2, segOK_trans hs h3 (by omega) h1, h4, ?_, h6, fun _ _ => by omega⟩
+      rw [h5, show m - a = k + (m - (a + k)) by omega, List.take_add, List.drop_drop, List.append_assoc]
+    | esc h92 hs => exact stop h92
+    | uni h92 hu hx hs => exact stop h92
+    | pair hp => exact stop hp.1.1
 
 section
 variable {B : ByteArray}
 
-theorem unesc_raw (hp : Plat B) (t : Nat) (ht : t < B.size) (E : USize) (acc : ByteArray)
-    (hE : USize.ofNat t < E) (hc : (B.data.toList[t]'(by simpa using ht)) ≠ 92) :
-    unescape B (USize.ofNat t) E acc =
-      unescape B (USize.ofNat (t + 1)) E (acc.push (B.data.toList[t]'(by simpa using ht))) := by
-  have h : USize.ofNat t < B.usize := uN_lt hp ht
+theorem runEnd_run (hp : Plat B) (m : Nat) : ∀ (t : Nat) (ht : t + m ≤ B.size),
+    (∀ r (hr : r < m), (B.data.toList[t + r]'(by simp; omega)).toNat ≠ 92) →
+    (t + m = B.size ∨ bAtL B.data.toList (t + m) = 92) → runEnd B (USize.ofNat t) = USize.ofNat (t + m) := by
   have hS := hp.size
-  rw [unescape.eq_1, dite_eq_left h, if_pos hE]
-  simp only [uget_eq B _ (by rw [uN_toNat hp (by omega)]; exact ht) h, uN_toNat hp (show t < 2 ^ 64 by omega)]
-  have hj : USize.ofNat t < USize.ofNat (t + 1) := by
-    rw [USize.lt_iff_toNat_lt, uN_toNat hp (by omega), uN_toNat hp (by omega)]; omega
-  simp only [bne_iff_ne, ne_eq, hc, not_false_eq_true, ↓reduceIte, dite_eq_left hj, uN_succ]
+  induction m with
+  | zero =>
+    intro t ht _ he
+    rw [runEnd]
+    split
+    · rename_i h
+      have hl : t < B.size := by rw [hp.lt_iff, uN_toNat hp (by omega)] at h; exact h
+      rcases he with he | he
+      · omega
+      · rw [uget_eq B _ (by rw [uN_toNat hp (by omega)]; exact hl) h]
+        simp only [uN_toNat hp (show t < 2 ^ 64 by omega)]
+        have e92 : B.data.toList[t]'(by simpa using hl) = 92 := UInt8.toNat_inj.mp (by
+          rw [getElem_of_bAtL]; exact he)
+        simp [e92]
+    · rfl
+  | succ m ih =>
+    intro t ht h he
+    have h1 : USize.ofNat t < B.usize := uN_lt hp (by omega)
+    rw [runEnd, dite_eq_left h1, uget_eq B _ (by rw [uN_toNat hp (by omega)]; omega) h1]
+    simp only [uN_toNat hp (show t < 2 ^ 64 by omega)]
+    have n92 : (B.data.toList[t]'(by simp; omega) == 92) = false := byteN_ne _ 92 (by decide) (h 0 (by omega))
+    simp only [n92, Bool.false_eq_true, ↓reduceIte, uN_succ]
+    rw [ih (t + 1) (by omega)
+      (fun r hr => by have := h (r + 1) (by omega); simp only [show t + (r + 1) = t + 1 + r by omega] at this; exact this)
+      (by rw [show t + 1 + m = t + (m + 1) by omega]; exact he), show t + 1 + m = t + (m + 1) by omega]
 
-theorem unesc_end (t : Nat) (E : USize) (acc : ByteArray) (hE : ¬ USize.ofNat t < E) :
-    unescape B (USize.ofNat t) E acc = String.fromUTF8? acc := by
-  rw [unescape.eq_1]; split <;> simp_all
+theorem unesc_end (hp : Plat B) (t : Nat) (acc : String) (ht : B.size ≤ t) (htl : t < 2 ^ 64) :
+    unescapeGo B (USize.ofNat t) acc = .ok acc := by
+  rw [unescapeGo.eq_1, dite_eq_right (by rw [hp.lt_iff, uN_toNat hp htl]; omega)]
 
 theorem byteAt_list (hp : Plat B) (p : Nat) (hp' : p < B.size) :
     byteAt B (USize.ofNat p) = B.data.toList[p]'(by simpa using hp') := by
   rw [byteAt_eq hp, uN_toNat hp (by have := hp.size; omega), List.getElem?_eq_getElem]; rfl
 
-theorem unesc_simple (hp : Plat B) (t : Nat) (ht : t + 1 < B.size) (E : USize) (acc : ByteArray)
-    (hE : USize.ofNat t < E) (hc : (B.data.toList[t]'(by simp; omega)).toNat = 92)
+theorem uN_ltN (hp : Plat B) {x y : Nat} (h : x < y) (hy : y < 2 ^ 64) : USize.ofNat x < USize.ofNat y := by
+  rw [USize.lt_iff_toNat_lt, uN_toNat hp (by omega), uN_toNat hp hy]; exact h
+
+/-- A raw run. -/
+theorem unesc_raw (hp : Plat B) (t m : Nat) (hm : 0 < m) (ht : t + m ≤ B.size) (acc : String)
+    (hc : ∀ r (hr : r < m), (B.data.toList[t + r]'(by simp; omega)).toNat ≠ 92)
+    (he : t + m = B.size ∨ bAtL B.data.toList (t + m) = 92)
+    (hv : ValidL ((B.data.toList.drop t).take m)) :
+    ∃ s : String, unescapeGo B (USize.ofNat t) acc = unescapeGo B (USize.ofNat (t + m)) (acc ++ s) ∧
+      s.toUTF8.data.toList = (B.data.toList.drop t).take m := by
+  have hS := hp.size
+  have h : USize.ofNat t < B.usize := uN_lt hp (by omega)
+  have hx : (B.extract t (t + m)).data.toList = (B.data.toList.drop t).take m := by
+    rw [ByteArray.data_extract, Array.toList_extract, List.extract_eq_take_drop, Nat.add_sub_cancel_left]
+  have hval : ByteArray.IsValidUTF8 (B.extract t (t + m)) := ValidL.isValid _ (by rw [hx]; exact hv)
+  refine ⟨String.fromUTF8 _ hval, ?_, hx⟩
+  have hr : runEnd B (USize.ofNat (t + 1)) = USize.ofNat (t + m) := by
+    have := runEnd_run hp (m - 1) (t + 1) (by omega)
+      (fun r hr => by have := hc (r + 1) (by omega); simp only [show t + (r + 1) = t + 1 + r by omega] at this; exact this)
+      (by rw [show t + 1 + (m - 1) = t + m by omega]; exact he)
+    rwa [show t + 1 + (m - 1) = t + m by omega] at this
+  rw [unescapeGo.eq_1, dite_eq_left h]
+  simp only [uget_eq B _ (by rw [uN_toNat hp (by omega)]; omega) h, uN_toNat hp (show t < 2 ^ 64 by omega)]
+  have n92 : (B.data.toList[t]'(by simp; omega) == 92) = false := byteN_ne _ 92 (by decide) (hc 0 hm)
+  simp only [n92, Bool.false_eq_true, ↓reduceIte, uN_succ, hr, uN_toNat hp (show t + m < 2 ^ 64 by omega),
+    String.fromUTF8?, dite_eq_left hval, dite_eq_left (uN_ltN hp (show t < t + m by omega) (by omega))]
+
+theorem unesc_simple (hp : Plat B) (t : Nat) (ht : t + 1 < B.size) (acc : String)
+    (hc : (B.data.toList[t]'(by simp; omega)).toNat = 92)
     (hs : simpN (B.data.toList[t + 1]'(by simpa using ht)).toNat ≠ 0) :
-    unescape B (USize.ofNat t) E acc = unescape B (USize.ofNat (t + 2)) E
-      (acc ++ [UInt8.ofNat (simpN (B.data.toList[t + 1]'(by simpa using ht)).toNat)].toByteArray) := by
+    unescapeGo B (USize.ofNat t) acc = unescapeGo B (USize.ofNat (t + 2))
+      (acc.push (Char.ofNat (simpN (B.data.toList[t + 1]'(by simpa using ht)).toNat))) := by
   have h : USize.ofNat t < B.usize := uN_lt hp (by omega)
   have hS := hp.size
-  rw [unescape.eq_1, dite_eq_left h, if_pos hE]
+  rw [unescapeGo.eq_1, dite_eq_left h]
   have e92 : B.data.toList[t]'(by simp; omega) = 92 := UInt8.toNat_inj.mp (by rw [hc]; rfl)
+  have n117 : (B.data.toList[t + 1]'(by simpa using ht) == 117) = false :=
+    byteN_ne _ 117 (by decide) (fun h => hs (by rw [h]; decide))
   simp only [uget_eq B _ (by rw [uN_toNat hp (by omega)]; omega) h, uN_toNat hp (show t < 2 ^ 64 by omega), e92,
-    bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, uN_succ, byteAt_list hp (t + 1) ht]
-  have hsv := simple_eq' _ (UInt8.toNat_lt _) hs
-  rw [UInt8.ofNat_toNat] at hsv
-  rw [hsv]
-  have hj : USize.ofNat t < USize.ofNat (t + 1 + 1) := by
-    rw [USize.lt_iff_toNat_lt, uN_toNat hp (by omega), uN_toNat hp (by omega)]; omega
-  simp only [dite_eq_left hj]
-  have := simpN_ne hs
-  rw [utf8Of_eq _ (by omega) (by omega)]
-  simp only [encN, if_pos this.2]
+    beq_self_eq_true, ↓reduceIte, uN_succ, byteAt_list hp (t + 1) ht, n117, Bool.false_eq_true, escChar_eq _ hs,
+    dite_eq_left (uN_ltN hp (show t < t + 1 + 1 by omega) (by omega))]
 
 theorem hex4_eq (hp : Plat B) (t : Nat) (ht : t + 3 < B.size)
     (h0 : hexN (B.data.toList[t]'(by simp; omega)).toNat < 16)
     (h1 : hexN (B.data.toList[t + 1]'(by simp; omega)).toNat < 16)
     (h2 : hexN (B.data.toList[t + 2]'(by simp; omega)).toNat < 16)
     (h3 : hexN (B.data.toList[t + 3]'(by simp; omega)).toNat < 16) :
-    hex4 B (USize.ofNat t) = some (UInt32.ofNat (hexN (B.data.toList[t]'(by simp; omega)).toNat * 4096 +
+    hex4 B (USize.ofNat t) = some (hexN (B.data.toList[t]'(by simp; omega)).toNat * 4096 +
       hexN (B.data.toList[t + 1]'(by simp; omega)).toNat * 256 +
-      hexN (B.data.toList[t + 2]'(by simp; omega)).toNat * 16 + hexN (B.data.toList[t + 3]'(by simp; omega)).toNat)) := by
+      hexN (B.data.toList[t + 2]'(by simp; omega)).toNat * 16 + hexN (B.data.toList[t + 3]'(by simp; omega)).toNat) := by
   rw [hex4.eq_1]
   simp only [uN_succ, byteAt_list hp t (by omega), byteAt_list hp (t + 1) (by omega),
     byteAt_list hp (t + 1 + 1) (by omega), byteAt_list hp (t + 1 + 1 + 1) (by omega)]
   simp only [hexVal_eq _ h0, hexVal_eq _ h1, hexVal_eq _ h2, hexVal_eq _ h3, Option.bind_eq_bind, Option.bind_some,
     Option.some.injEq]
-  exact hex4_u32 _ _ _ _ h0 h1 h2 h3
+  omega
 
-
-theorem unesc_uni (hp : Plat B) (t : Nat) (ht : t + 5 < B.size) (E : USize) (acc : ByteArray)
-    (hE : USize.ofNat t < E) (hc : (B.data.toList[t]'(by simp; omega)).toNat = 92)
+theorem unesc_uni (hp : Plat B) (t : Nat) (ht : t + 5 < B.size) (acc : String)
+    (hc : (B.data.toList[t]'(by simp; omega)).toNat = 92)
     (hu : (B.data.toList[t + 1]'(by simp; omega)).toNat = 117)
     (h0 : hexN (B.data.toList[t + 2]'(by simp; omega)).toNat < 16)
     (h1 : hexN (B.data.toList[t + 2 + 1]'(by simp; omega)).toNat < 16)
@@ -458,71 +548,76 @@ theorem unesc_uni (hp : Plat B) (t : Nat) (ht : t + 5 < B.size) (E : USize) (acc
       hexN (B.data.toList[t + 2 + 1]'(by simp; omega)).toNat * 256 +
       hexN (B.data.toList[t + 2 + 2]'(by simp; omega)).toNat * 16 + hexN (B.data.toList[t + 2 + 3]'(by simp; omega)).toNat)
     (hs : v < 55296 ∨ 57344 ≤ v) :
-    unescape B (USize.ofNat t) E acc = unescape B (USize.ofNat (t + 6)) E (acc ++ (encN v).toByteArray) := by
+    unescapeGo B (USize.ofNat t) acc = unescapeGo B (USize.ofNat (t + 6)) (acc.push (Char.ofNat v)) := by
   have h : USize.ofNat t < B.usize := uN_lt hp (by omega)
   have hS := hp.size
-  have hvl : v < 65536 := by omega
-  rw [unescape.eq_1, dite_eq_left h, if_pos hE]
+  rw [unescapeGo.eq_1, dite_eq_left h]
   have e92 : B.data.toList[t]'(by simp; omega) = 92 := UInt8.toNat_inj.mp (by rw [hc]; rfl)
   have e117 : B.data.toList[t + 1]'(by simp; omega) = 117 := UInt8.toNat_inj.mp (by rw [hu]; rfl)
   simp only [uget_eq B _ (by rw [uN_toNat hp (by omega)]; omega) h, uN_toNat hp (show t < 2 ^ 64 by omega), e92,
-    bne_self_eq_false, Bool.false_eq_true, ↓reduceIte, uN_succ, byteAt_list hp (t + 1) (by omega), e117]
-  simp only [show ((117 : UInt8) == 34) = false from rfl, show ((117 : UInt8) == 92) = false from rfl,
-    show ((117 : UInt8) == 47) = false from rfl, show ((117 : UInt8) == 98) = false from rfl,
-    show ((117 : UInt8) == 102) = false from rfl, show ((117 : UInt8) == 110) = false from rfl,
-    show ((117 : UInt8) == 114) = false from rfl, show ((117 : UInt8) == 116) = false from rfl,
-    Bool.false_eq_true, ↓reduceIte, bne_self_eq_false]
+    beq_self_eq_true, ↓reduceIte, uN_succ, byteAt_list hp (t + 1) (by omega), e117]
   rw [hex4_eq hp (t + 1 + 1) (by omega) h0 h1 h2 h3]
   simp only [← hv]
-  have hvN : (UInt32.ofNat v).toNat = v := by rw [UInt32.toNat_ofNat']; omega
-  have : (decide (UInt32.ofNat v < 55296) || decide (57344 ≤ UInt32.ofNat v)) = true := by
-    rcases hs with hs | hs
-    · simp [UInt32.lt_iff_toNat_lt, hvN, hs]
-    · simp [UInt32.le_iff_toNat_le, hvN, hs]
-  have hj : USize.ofNat t < USize.ofNat (t + 1 + 1 + 1 + 1 + 1 + 1) := by
-    rw [USize.lt_iff_toNat_lt, uN_toNat hp (by omega), uN_toNat hp (by omega)]; omega
-  simp only [this, ↓reduceIte, dite_eq_left hj, utf8Of_eq v hvl hs]
+  have : (decide (v < 0xD800) || decide (0xE000 ≤ v)) = true := by
+    rcases hs with hs | hs <;> simp <;> omega
+  simp only [this, ↓reduceIte, dite_eq_left (uN_ltN hp (show t < t + 1 + 1 + 1 + 1 + 1 + 1 by omega) (by omega))]
 
-theorem ba_nil (acc : ByteArray) : acc ++ ([] : List UInt8).toByteArray = acc := by
-  apply ByteArray.ext; simp [ByteArray.data_append, List.data_toByteArray]
+/-- `hex4`, with the digits given by a list of numbers. -/
+theorem hex4_val (hp : Plat B) (t : Nat) (ht : t + 3 < B.size) (bs : List UInt8) (x : Nat) (hx : Hex4 bs x)
+    (hq : ∀ r (hr : r < 4), (B.data.toList[t + r]'(by simp; omega)).toNat = bAtL bs (x + r)) :
+    hex4 B (USize.ofNat t) = some (hex4N bs x) := by
+  obtain ⟨x0, x1, x2, x3⟩ := hx
+  have q0 := hq 0 (by omega); have q1 := hq 1 (by omega); have q2 := hq 2 (by omega); have q3 := hq 3 (by omega)
+  simp only [Nat.add_zero] at q0
+  rw [hex4_eq hp t ht (by rw [q0]; exact x0) (by rw [q1]; exact x1) (by rw [q2]; exact x2) (by rw [q3]; exact x3),
+    q0, q1, q2, q3]; rfl
 
-theorem ba_assoc (acc : ByteArray) (x y : List UInt8) :
-    acc ++ x.toByteArray ++ y.toByteArray = acc ++ (x ++ y).toByteArray := by
-  apply ByteArray.ext; simp [ByteArray.data_append, List.data_toByteArray]
+/-- A surrogate pair. -/
+theorem unesc_pair (hp : Plat B) (t : Nat) (ht : t + 11 < B.size) (acc : String) (bs : List UInt8) (x : Nat)
+    (hq : ∀ r (hr : r < 12), (B.data.toList[t + r]'(by simp; omega)).toNat = bAtL bs (x + r)) (hP : Pair bs x) :
+    unescapeGo B (USize.ofNat t) acc = unescapeGo B (USize.ofNat (t + 12)) (acc.push (Char.ofNat (pairL bs x))) := by
+  obtain ⟨⟨h0, h1, hx⟩, hu, ⟨h6, h7, hx'⟩, hu'⟩ := hP
+  have h : USize.ofNat t < B.usize := uN_lt hp (by omega)
+  have hS := hp.size
+  have g : ∀ r (hr : r < 12) (k : Nat), k < 256 → bAtL bs (x + r) = k →
+      B.data.toList[t + r]'(by simp; omega) = UInt8.ofNat k := fun r hr k hk e =>
+    UInt8.toNat_inj.mp (by rw [hq r hr, e, UInt8.toNat_ofNat']; omega)
+  have e0 : B.data.toList[t]'(by simp; omega) = 92 := g 0 (by omega) 92 (by decide) h0
+  have e1 : B.data.toList[t + 1]'(by simp; omega) = 117 := g 1 (by omega) 117 (by decide) h1
+  have e6 : B.data.toList[t + 1 + 1 + 1 + 1 + 1 + 1]'(by simp; omega) = 92 := g 6 (by omega) 92 (by decide) h6
+  have e7 : B.data.toList[t + 1 + 1 + 1 + 1 + 1 + 1 + 1]'(by simp; omega) = 117 := g 7 (by omega) 117 (by decide) h7
+  have H1 := hex4_val hp (t + 1 + 1) (by omega) bs (x + 2) hx (fun r hr => by
+    have := hq (2 + r) (by omega); simp only [← Nat.add_assoc] at this; exact this)
+  have H2 := hex4_val hp (t + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1) (by omega) bs (x + 8) hx' (fun r hr => by
+    have := hq (8 + r) (by omega); simp only [← Nat.add_assoc] at this; exact this)
+  rw [unescapeGo.eq_1, dite_eq_left h]
+  simp only [uget_eq B _ (by rw [uN_toNat hp (by omega)]; omega) h, uN_toNat hp (show t < 2 ^ 64 by omega), e0,
+    beq_self_eq_true, ↓reduceIte, uN_succ, byteAt_list hp (t + 1) (by omega), e1, H1]
+  have n1 : (decide (hex4N bs (x + 2) < 0xD800) || decide (0xE000 ≤ hex4N bs (x + 2))) = false := by
+    simp; omega
+  have n2 : ¬ 0xDC00 ≤ hex4N bs (x + 2) := by omega
+  have n3 : (decide (0xDC00 ≤ hex4N bs (x + 8)) && decide (hex4N bs (x + 8) < 0xE000)) = true := by
+    simp; omega
+  simp only [n1, Bool.false_eq_true, ↓reduceIte, n2, byteAt_list hp (t + 1 + 1 + 1 + 1 + 1 + 1) (by omega), e6,
+    byteAt_list hp (t + 1 + 1 + 1 + 1 + 1 + 1 + 1) (by omega), e7, beq_self_eq_true, Bool.and_self, H2, n3,
+    dite_eq_left (uN_ltN hp (show t < t + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 by omega) (by omega))]
+  rfl
 
-theorem ba_push (acc : ByteArray) (c : UInt8) (y : List UInt8) :
-    acc.push c ++ y.toByteArray = acc ++ (c :: y).toByteArray := by
-  apply ByteArray.ext; simp [ByteArray.data_append, ByteArray.data_push, List.data_toByteArray]
-
-theorem unesc_raws (hp : Plat B) (E : USize) (hEB : E = B.usize) (m : Nat) : ∀ (t : Nat) (acc : ByteArray)
-    (ht : t + m ≤ B.size), (∀ r (hr : r < m), (B.data.toList[t + r]'(by simp; omega)) ≠ 92) →
-    unescape B (USize.ofNat t) E acc =
-      unescape B (USize.ofNat (t + m)) E (acc ++ ((B.data.toList.drop t).take m).toByteArray) := by
-  induction m with
-  | zero => intro t acc _ _; simp [ba_nil]
-  | succ m ih =>
-    intro t acc ht h
-    have hS := hp.size
-    rw [unesc_raw hp t (by omega) E acc (by rw [hEB]; exact uN_lt hp (by omega)) (h 0 (by omega)),
-      ih (t + 1) _ (by omega) (fun r hr => by have := h (r + 1) (by omega); simp only [show t + (r + 1) = t + 1 + r by omega] at this; exact this),
-      ba_push, show t + 1 + m = t + (m + 1) by omega]
-    congr 2
-    rw [List.drop_eq_getElem_cons (i := t) (by simp; omega)]
-    simp
-
-/-- **`unescape` after a walk**: the body `B` is `bs` from `a` to `e`; the walk from `a + t` decodes
+/-- **`unescapeGo` after a walk**: the body `B` is `bs` from `a` to `e`; the walk from `a + t` decodes
 to `out`. -/
 theorem unesc_walk (hp : Plat B) (bs : List UInt8) (a e : Nat) (hBs : B.size = e - a)
-    (hBL : ∀ t (ht : t < B.size), (B.data.toList[t]'(by simpa using ht)).toNat = bAtL bs (a + t))
-    {x : Nat} {out : List UInt8} (hw : Walk bs x e out) :
-    ∀ t, x = a + t → ∀ acc, unescape B (USize.ofNat t) B.usize acc = String.fromUTF8? (acc ++ out.toByteArray) := by
+    (hBL : ∀ t (ht : t < B.size), (B.data.toList[t]'(by simpa using ht)).toNat = bAtL bs (a + t)) :
+    ∀ n x (out : List UInt8), e - x = n → Walk bs x e out → ∀ t, x = a + t → ∀ acc : String,
+      ∃ s : String, unescapeGo B (USize.ofNat t) acc = .ok s ∧
+        s.toUTF8.data.toList = acc.toUTF8.data.toList ++ out := by
   have hS := hp.size
-  induction hw with
-  | nil =>
-    intro t ht acc
-    rw [unesc_end t _ acc (by rw [hp.lt_iff, uN_toNat hp (by omega)]; omega), ba_nil]
-  | @cons x k e o out ht hw ih =>
-    intro t hxt acc
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+    intro x out hn hw t hxt acc
+    cases hw with
+    | nil => exact ⟨acc, unesc_end hp t acc (by omega) (by omega), by simp⟩
+    | @cons _ k _ o out ht hw =>
     have F := ht.facts
     have hle := hw.le
     have hBk : t + k ≤ B.size := by omega
@@ -532,31 +627,66 @@ theorem unesc_walk (hp : Plat B) (bs : List UInt8) (a e : Nat) (hBs : B.size = e
       intro r hr; rw [hBL (t + r) (by omega), hxt, Nat.add_assoc]
     cases ht with
     | ch k hk h0 =>
-      have hs := (F.2.2.2.2 (by simp only [List.length_take, List.length_drop]; have := F.1; omega)).2
-      have hseg : (B.data.toList.drop t).take k = (bs.drop x).take k := by
+      have hW : Walk bs x e ((bs.drop x).take k ++ out) := .cons (.ch k hk h0) hw
+      have hx92 : bAtL bs x ≠ 92 := by
+        have hs := (F.2.2.2.2 (by simp only [List.length_take, List.length_drop]; have := F.1; omega)).2
+        have := hs.2 x (by have := F.1; omega) (by omega) (by omega)
+        rw [getElem_of_bAtL] at this
+        intro h; rw [h] at this; simp [isStrN] at this
+      obtain ⟨m, out2, h1, h2, h3, h4, h5, h6, h7⟩ := hW.split
+      have hxm := h7 (by omega) hx92
+      have hbl : e ≤ bs.length := hW.bound (by omega)
+      have hseg : (B.data.toList.drop t).take (m - x) = (bs.drop x).take (m - x) := by
         apply List.ext_getElem
-        · simp; have := F.1; omega
-        · intro r h1 h2
+        · simp; omega
+        · intro r r1 r2
           simp only [List.getElem_take, List.getElem_drop]
           apply UInt8.toNat_inj.mp
-          simp at h1
-          rw [hBi r (by omega), getElem_of_bAtL]
-      rw [unesc_raws hp _ rfl k t acc hBk (fun r hr => by
-          intro e; have := hs.2 (x + r) (by have := F.1; omega) (by omega) (by omega)
-          rw [getElem_of_bAtL, ← hBi r hr, e] at this; simp [isStrN] at this),
-        hseg, ih hBs (t + k) (by omega), ba_assoc]
+          simp at r1
+          rw [hBL (t + r) (by omega), getElem_of_bAtL, hxt, Nat.add_assoc]
+      obtain ⟨s, e1, e2⟩ := unesc_raw hp t (m - x) (by omega) (by omega) acc
+        (fun r hr h => by
+          have := h3.2 (x + r) (by omega) (by omega) (by omega)
+          rw [hBL (t + r) (by omega), ← Nat.add_assoc, ← hxt] at h
+          rw [getElem_of_bAtL, h] at this; simp [isStrN] at this)
+        (by
+          rcases h6 with h6 | h6
+          · left; omega
+          · by_cases hme : m = e
+            · left; omega
+            · right
+              rw [bAtL_eq (by simp; omega), hBL _ (by omega), show a + (t + (m - x)) = m by omega]; exact h6)
+        (by rw [hseg]; exact h3.1)
+      obtain ⟨s', e3, e4⟩ := ih (e - m) (by omega) m out2 rfl h4 (t + (m - x)) (by omega) (acc ++ s)
+      refine ⟨s', e1.trans e3, ?_⟩
+      rw [e4, h5, ← hseg, ← e2, ← List.append_assoc]
+      simp [String.toUTF8, String.toByteArray_append, ByteArray.data_append]
     | esc h92 hs =>
-      rw [unesc_simple hp t (by omega) _ acc (uN_lt hp (by omega)) (by rw [hB0]; exact h92)
-          (by rw [hBi 1 (by omega)]; exact hs), ih hBs (t + 2) (by omega), ba_assoc, hBi 1 (by omega)]
+      have hs' := simpN_ne hs
+      obtain ⟨s, e1, e2⟩ := ih (e - (x + 2)) (by omega) (x + 2) out rfl hw (t + 2) (by omega)
+        (acc.push (Char.ofNat (simpN (bAtL bs (x + 1)))))
+      refine ⟨s, ?_, ?_⟩
+      · rw [unesc_simple hp t (by omega) acc (by rw [hB0]; exact h92) (by rw [hBi 1 (by omega)]; exact hs),
+          hBi 1 (by omega)]; exact e1
+      · rw [e2, push_bytes _ _ (by omega) (by omega)]; simp [encN, hs'.2]
     | uni h92 hu hx hs =>
+      have hl := hex4N_lt hx
       obtain ⟨x0, x1, x2, x3⟩ := hx
       have q : ∀ r (hr : r < 4), (B.data.toList[t + 2 + r]'(by have := hBk; simp; omega)).toNat = bAtL bs (x + 2 + r) := by
         intro r hr; have := hBi (2 + r) (by omega); simp only [← Nat.add_assoc] at this; exact this
-      rw [unesc_uni hp t (by omega) _ acc (uN_lt hp (by omega)) (by rw [hB0]; exact h92)
+      obtain ⟨s, e1, e2⟩ := ih (e - (x + 6)) (by omega) (x + 6) out rfl hw (t + 6) (by omega)
+        (acc.push (Char.ofNat (hex4N bs (x + 2))))
+      refine ⟨s, ?_, by rw [e2, push_bytes _ _ hl hs]; simp⟩
+      rw [unesc_uni hp t (by omega) acc (by rw [hB0]; exact h92)
           (by rw [hBi 1 (by omega)]; exact hu) (by rw [q 0 (by omega)]; exact x0) (by rw [q 1 (by omega)]; exact x1)
           (by rw [q 2 (by omega)]; exact x2) (by rw [q 3 (by omega)]; exact x3) (hex4N bs (x + 2))
-          (by rw [q 0 (by omega), q 1 (by omega), q 2 (by omega), q 3 (by omega)]; rfl) hs,
-        ih hBs (t + 6) (by omega), ba_assoc]
+          (by rw [q 0 (by omega), q 1 (by omega), q 2 (by omega), q 3 (by omega)]; rfl) hs]
+      exact e1
+    | pair hP =>
+      obtain ⟨s, e1, e2⟩ := ih (e - (x + 12)) (by omega) (x + 12) out rfl hw (t + 12) (by omega)
+        (acc.push (Char.ofNat (pairL bs x)))
+      refine ⟨s, ?_, by rw [e2, push_bytes4 _ _ hP.range.1 hP.range.2]; simp⟩
+      rw [unesc_pair hp t (by omega) acc bs x hBi hP]; exact e1
 
 end
 
@@ -584,8 +714,13 @@ def tokN (c u1 u2 u3 u4 u5 : Nat) : Nat × Nat × Nat :=
     else (stepN c u1 u2 u3, stepN c u1 u2 u3, c + u1 * 256 + u2 * 65536 + u3 * 16777216)
   else (stepN c u1 u2 u3, stepN c u1 u2 u3, c + u1 * 256 + u2 * 65536 + u3 * 16777216)
 
-/-- `tokN` at position `j` of a list. -/
+/-- The UTF-8 encoding of `v ≥ U+10000`, little-endian in a word. -/
+def enc4Dw (v : Nat) : Nat :=
+  (240 + v / 262144) + (128 + v / 4096 % 64) * 256 + (128 + v / 64 % 64) * 65536 + (128 + v % 64) * 16777216
+
+/-- The token at position `j` of a list: a surrogate pair, or `tokN` of the six bytes there. -/
 def tokL (bs : List UInt8) (j : Nat) : Nat × Nat × Nat :=
+  if Pair bs j then (12, 4, enc4Dw (pairL bs j)) else
   tokN (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4)) (bAtL bs (j + 5))
 
 theorem stepN_le4 (a b c d : Nat) : stepN a b c d ≤ 4 := by
@@ -700,11 +835,48 @@ theorem tokN_uk (c u1 u2 u3 u4 u5 : Nat) : (tokN c u1 u2 u3 u4 u5).1 ≤ 6 := by
     · rw [if_neg hu]; simp only; omega
   · rw [if_neg c92]; simp only; omega
 
-/-- **A token from its six bytes**: a nonzero length is a token, its decoding the word's first
+theorem tokL_pair {bs : List UInt8} {j : Nat} (h : Pair bs j) : tokL bs j = (12, 4, enc4Dw (pairL bs j)) := by
+  unfold tokL; rw [if_pos h]
+
+theorem tokL_six {bs : List UInt8} {j : Nat} (h : ¬ Pair bs j) : tokL bs j =
+    tokN (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4)) (bAtL bs (j + 5)) := by
+  unfold tokL; rw [if_neg h]
+
+theorem enc4Dw_lt {v : Nat} (hv : v < 1114112) : enc4Dw v < 2 ^ 32 := by unfold enc4Dw; omega
+
+theorem tokL_uk (bs : List UInt8) (j : Nat) : (tokL bs j).1 ≤ 12 := by
+  by_cases h : Pair bs j
+  · rw [tokL_pair h]; exact Nat.le_refl _
+  · rw [tokL_six h]; exact Nat.le_trans (tokN_uk ..) (by decide)
+
+theorem tokL_dl (bs : List UInt8) (j : Nat) : (tokL bs j).2.1 ≤ 4 := by
+  by_cases h : Pair bs j
+  · rw [tokL_pair h]; exact Nat.le_refl _
+  · rw [tokL_six h]; exact tokN_dl ..
+
+theorem tokL_dw (bs : List UInt8) (j : Nat) : (tokL bs j).2.2 < 2 ^ 32 := by
+  by_cases h : Pair bs j
+  · rw [tokL_pair h]; exact enc4Dw_lt h.range.2
+  · rw [tokL_six h]
+    exact tokN_dw _ _ _ _ _ _ (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _)
+
+theorem enc4N_bytes (v : Nat) (hv : v < 1114112) :
+    ∀ m (hm : m < (enc4N v).length), ((enc4N v)[m]).toNat = enc4Dw v / 256 ^ m % 256 := by
+  intro m hm
+  simp only [enc4N, List.length_cons, List.length_nil] at hm
+  unfold enc4Dw
+  rw [bytes4 _ _ _ _ m (by omega) (by omega) (by omega) (by omega) (by omega)]
+  obtain rfl | rfl | rfl | rfl : m = 0 ∨ m = 1 ∨ m = 2 ∨ m = 3 := by omega
+  all_goals simp [enc4N, UInt8.toNat_ofNat']; omega
+
+/-- **A token from its bytes**: a nonzero length is a token, its decoding the word's first
 bytes. -/
 theorem tokL_ok (bs : List UInt8) (j : Nat) (h : (tokL bs j).1 ≠ 0) :
     ∃ out, Tok bs j (tokL bs j).1 out ∧ out.length = (tokL bs j).2.1 ∧
       ∀ m (hm : m < out.length), (out[m]).toNat = (tokL bs j).2.2 / 256 ^ m % 256 := by
+  by_cases hP : Pair bs j
+  · rw [tokL_pair hP]; exact ⟨_, Tok.pair hP, rfl, enc4N_bytes _ hP.range.2⟩
+  rw [tokL_six hP] at h ⊢
   have h0 := UInt8.toNat_lt (byteL bs j)
   have h1 := UInt8.toNat_lt (byteL bs (j + 1))
   have h2 := UInt8.toNat_lt (byteL bs (j + 2))
@@ -723,7 +895,6 @@ theorem tokL_ok (bs : List UInt8) (j : Nat) (h : (tokL bs j).1 ≠ 0) :
     rw [getElem_of_bAtL]
     obtain rfl | rfl | rfl | rfl : m = 0 ∨ m = 1 ∨ m = 2 ∨ m = 3 := by omega
     all_goals simp
-  unfold tokL at h ⊢
   unfold tokN at h ⊢
   by_cases c92 : bAtL bs j = 92
   · rw [if_pos c92] at h ⊢

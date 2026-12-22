@@ -35,21 +35,25 @@ theorem enlist_nil {X : Nat} {C : Ctx} {H H' : List (BitVec 64)} (hk : KeepsAbov
     (hX : X ≤ oe) (h : H[oe]? = some 0) : ENList C.HB H' (cellA C oe) ([] : List NIdx) :=
   ⟨oe, rfl, ⟨by simpa using keep_get hk hX h, fun i hi => absurd hi (by simp)⟩⟩
 
-/-- The type former's record `[3, name, lps, type, 0, ∅, 0, 0, ∅, 0]`. -/
+/-- The type former's record `[3, name, lps, type, 0, ∅, 0, 0, ∅, 0, flags]`. -/
 theorem rcie_ind (X : Nat) (C : Ctx) (H : List (BitVec 64)) (o ol oe : Nat) (cv : IConstantVal)
-    (hX : X ≤ o) (hXl : X ≤ ol) (hXe : X ≤ oe)
-    (hr : ∀ i (hi : i < 10), H[o + i]? = some ([BitVec.ofNat 64 3, Enc.idxW cv.name, cellA C ol, Enc.idxW cv.type,
-      0, cellA C oe, 0, 0, cellA C oe, 0][i]'(by simpa using hi)))
+    (fl : Option ConLeche.IndFlags) (hX : X ≤ o) (hXl : X ≤ ol) (hXe : X ≤ oe)
+    (hr : ∀ i (hi : i < 11), H[o + i]? = some ([BitVec.ofNat 64 3, Enc.idxW cv.name, cellA C ol, Enc.idxW cv.type,
+      0, cellA C oe, 0, 0, cellA C oe, 0, T.Ind.flagOW fl][i]'(by simpa using hi)))
     (hb : BlkAt H ol (cv.levelParams.map Enc.idxW)) (he : H[oe]? = some 0) :
-    RCIE X C H o (.indInfo cv {}) := by
+    RCIE X C H o (.indInfo cv { flags := fl }) := by
   intro H' hk
-  have g : ∀ i (hi : i < 10), H'[o + i]? = some ([BitVec.ofNat 64 3, Enc.idxW cv.name, cellA C ol, Enc.idxW cv.type,
-      0, cellA C oe, 0, 0, cellA C oe, 0][i]'(by simpa using hi)) := fun i hi => keep_get hk (by omega) (hr i hi)
-  refine ⟨cve_keep (cv := cv) hk hX hXl (by simpa using hr 1 (by decide)) (by simpa using hr 2 (by decide))
-    (by simpa using hr 3 (by decide)) hb, ?_⟩
+  have g : ∀ i (hi : i < 11), H'[o + i]? = some ([BitVec.ofNat 64 3, Enc.idxW cv.name, cellA C ol, Enc.idxW cv.type,
+      0, cellA C oe, 0, 0, cellA C oe, 0, T.Ind.flagOW fl][i]'(by simpa using hi)) :=
+    fun i hi => keep_get hk (by omega) (hr i hi)
+  refine ⟨⟨cve_keep (cv := cv) hk hX hXl (by simpa using hr 1 (by decide)) (by simpa using hr 2 (by decide))
+    (by simpa using hr 3 (by decide)) hb, ?_⟩, fun cv' caps e => by
+      simp only [IConstantInfo.indInfo.injEq] at e
+      obtain ⟨-, rfl⟩ := e
+      simpa using g 10 (by decide)⟩
   refine ⟨by simpa using g 0 (by decide), by simpa [boolW] using g 4 (by decide),
-    ⟨_, by simpa using g 5 (by decide), enlist_nil hk hXe he⟩, ⟨by simpa using g 6 (by decide), by decide⟩,
-    ⟨by simpa using g 7 (by decide), by decide⟩, ⟨_, by simpa using g 8 (by decide), enlist_nil hk hXe he⟩,
+    ⟨_, by simpa using g 5 (by decide), enlist_nil hk hXe he⟩, ⟨by simpa using g 6 (by decide), by show (0:Nat) < 2 ^ 63; decide⟩,
+    ⟨by simpa using g 7 (by decide), by show (0:Nat) < 2 ^ 63; decide⟩, ⟨_, by simpa using g 8 (by decide), enlist_nil hk hXe he⟩,
     by simpa [boolW] using g 9 (by decide)⟩
 
 /-- A constructor's record `[4, name, lps, type, np, nf, T]`. -/
@@ -63,8 +67,8 @@ theorem rcie_ctor (X : Nat) (C : Ctx) (H : List (BitVec 64)) (o ol : Nat) (cv : 
   have g : ∀ i (hi : i < 7), H'[o + i]? = some ([BitVec.ofNat 64 4, Enc.idxW cv.name, cellA C ol, Enc.idxW cv.type,
       BitVec.ofNat 64 np, BitVec.ofNat 64 nf, Enc.idxW T][i]'(by simpa using hi)) :=
     fun i hi => keep_get hk (by omega) (hr i hi)
-  refine ⟨cve_keep (cv := cv) hk hX hXl (by simpa using hr 1 (by decide)) (by simpa using hr 2 (by decide))
-    (by simpa using hr 3 (by decide)) hb, ?_⟩
+  refine ⟨⟨cve_keep (cv := cv) hk hX hXl (by simpa using hr 1 (by decide)) (by simpa using hr 2 (by decide))
+    (by simpa using hr 3 (by decide)) hb, ?_⟩, fun _ _ e => by cases e⟩
   exact ⟨by simpa using g 0 (by decide), ⟨by simpa using g 4 (by decide), hnp⟩, ⟨by simpa using g 5 (by decide), hnf⟩,
     by simpa using g 6 (by decide)⟩
 
@@ -100,8 +104,8 @@ theorem rcie_rec (X : Nat) (C : Ctx) (H : List (BitVec 64)) (o ol orb : Nat) (cv
   have g : ∀ i (hi : i < 8), H'[o + i]? = some ([BitVec.ofNat 64 5, Enc.idxW cv.name, cellA C ol, Enc.idxW cv.type,
       BitVec.ofNat 64 mi, BitVec.ofNat 64 rp, boolW k, cellA C orb][i]'(by simpa using hi)) :=
     fun i hi => keep_get hk (by omega) (hr i hi)
-  refine ⟨cve_keep (cv := cv) hk hX hXl (by simpa using hr 1 (by decide)) (by simpa using hr 2 (by decide))
-    (by simpa using hr 3 (by decide)) hb, ?_⟩
+  refine ⟨⟨cve_keep (cv := cv) hk hX hXl (by simpa using hr 1 (by decide)) (by simpa using hr 2 (by decide))
+    (by simpa using hr 3 (by decide)) hb, ?_⟩, fun _ _ e => by cases e⟩
   refine ⟨by simpa using g 0 (by decide), ⟨by simpa using g 4 (by decide), hmi⟩, ⟨by simpa using g 5 (by decide), hrp⟩,
     by simpa using g 6 (by decide), _, by simpa [cellA] using g 7 (by decide), orb, rfl, ?_, fun i hi => ?_⟩
   · have := (blkAt_keep hk hrb hXr).1; simpa [hlo] using this
@@ -115,6 +119,6 @@ theorem indBlk_of {X : Nat} {C : Ctx} {H : List (BitVec 64)} {ob : Nat} {blk : L
     (hl : os.length = blk.length) (hb : BlkAt H ob (os.map (cellA C)))
     (hc : ∀ i (hi : i < blk.length) (ho : i < os.length), RCIE X C H os[i] blk[i])
     (H' : List (BitVec 64)) (hk : KeepsAbove X H H') (hob : X ≤ ob) : T.Ind.IndBlk C H' ob blk :=
-  ⟨os, hl, blkAt_keep hk hb hob, fun i hi ho => hc i hi ho H' hk⟩
+  ⟨os, hl, blkAt_keep hk hb hob, fun i hi ho => (hc i hi ho H' hk).1, fun i hi ho => (hc i hi ho H' hk).2⟩
 
 end ConPanqueque.Front

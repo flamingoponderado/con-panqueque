@@ -26,15 +26,16 @@ abbrev lineEnvF (C : Ctx) (jN jL jE cap : Nat) (wi wf wa : BitVec 64) (bufJ bsz 
   ctxEnv C ++ linePs.zip (lineVsF C jN jL jE cap wi wf wa bufJ bsz rb capD)
 
 theorem fastCoreG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
-    (fn : MlS) (mk : Nat → Nat → ConLeche.Frontend.ExprRec)
+    (fn : MlS) (rmk : Nat → Nat → ConLeche.Frontend.ExprRec → Prop)
     (s : AState) (st : StateD) (jN jL jE cap rb capD : Nat) (hrel : TblRel C.H jE cap st.exprs)
     (hcap : 8 * cap < 2 ^ 64) (bufJ bsz : Nat) (e f a : Nat) (he : e < natCap) (hf : f < natCap) (ha : a < natCap)
     (hex : ∀ (Γ : Env) (D : List MlS), (∀ x ∈ [fx, fy, fz, fh], x ∈ D) → ∀ (i a b : Nat), i < 2 ^ 64 → a < 2 ^ 64 →
       b < 2 ^ 64 → Γ.get fTE = some (cellA C jE) → Γ.get fCap = some (BitVec.ofNat 64 cap) →
-      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) →
-      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fn) s (parseExprEntryD st i (mk a b)) (ExPost C jE cap st i)) :
+      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) → ∀ r, rmk a b r →
+      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fn) s (parseExprEntryD st i r) (ExPost C jE cap st i))
+    (r : ConLeche.Frontend.ExprRec) (hr : rmk f a r) :
     SpecR (Inv (σ := σ) C s (lineEnvF C jN jL jE cap (BitVec.ofNat 64 e) (BitVec.ofNat 64 f) (BitVec.ofNat 64 a)
-      bufJ bsz rb capD) [] (ctxLocals ++ binL)) (fastCoreG fn) s (parseExprEntryD st e (mk f a)) (ExPost C jE cap st e) := by
+      bufJ bsz rb capD) [] (ctxLocals ++ binL)) (fastCoreG fn) s (parseExprEntryD st e r) (ExPost C jE cap st e) := by
   have hN := natCap_lt
   let Γ := lineEnvF C jN jL jE cap (BitVec.ofNat 64 e) (BitVec.ofNat 64 f) (BitVec.ofNat 64 a) bufJ bsz rb capD
   have gU : Γ.get fU = some (BitVec.ofNat 64 f) := by simp +decide [Γ, lineEnvF, ctxEnv, linePs, lineVsF, Env.get]
@@ -54,7 +55,7 @@ theorem fastCoreG_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl <;> simp +decide [binL, ctxLocals])
     e f a (by omega) (by omega) (by omega)
-    (by rw [L _ (by decide)]; exact gTE) (by rw [L _ (by decide)]; exact gC) hI hU hV
+    (by rw [L _ (by decide)]; exact gTE) (by rw [L _ (by decide)]; exact gC) hI hU hV r hr
 
 theorem binL_noneF (C : Ctx) (jN jL jE cap : Nat) (wi wf wa : BitVec 64) (bufJ bsz rb capD : Nat) :
     ∀ y, y ∈ binL → (lineEnvF C jN jL jE cap wi wf wa bufJ bsz rb capD).get y = none := by
@@ -126,16 +127,16 @@ theorem specR_fastTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
     {rest : ProgHOL 64} (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hf : FrontOK C)
     (fc : FrontCodes σ C)
     (fF fL fn : MlS) (body : ProgHOL 64) (model : List UInt8 → Nat → Option (Nat × Nat × Nat × Nat))
-    (mk : Nat → Nat → ConLeche.Frontend.ExprRec) (hfsp : FastFunSpec (σ := σ) body model)
+    (rmk : Nat → Nat → ConLeche.Frontend.ExprRec → Prop) (hfsp : FastFunSpec (σ := σ) body model)
     (hcF : C.code.lookup fF = some ([(sB, .one), (sN, .one), (sI, .one)], body, .one))
     (hl7 : C.code.lookup fL = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue binL (fastCoreG fn), .one))
     (hex : ∀ (s : AState) (st : StateD) (jE cap : Nat), TblRel C.H jE cap st.exprs →
       8 * cap < 2 ^ 64 → ∀ (Γ : Env) (D : List MlS), (∀ x ∈ [fx, fy, fz, fh], x ∈ D) → ∀ (i a b : Nat),
       i < 2 ^ 64 → a < 2 ^ 64 → b < 2 ^ 64 → Γ.get fTE = some (cellA C jE) → Γ.get fCap = some (BitVec.ofNat 64 cap) →
-      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) →
-      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fn) s (parseExprEntryD st i (mk a b)) (ExPost C jE cap st i))
+      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) → ∀ r, rmk a b r →
+      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fn) s (parseExprEntryD st i r) (ExPost C jE cap st i))
     (hsound : ∀ (b : ByteArray) (i : USize) (x y e q : Nat), Plat b → model b.data.toList i.toNat = some (x, y, e, q) →
-      ConLeche.Frontend.scanLineFwd b i = .ok (.expr e (mk y x)) (USize.ofNat q))
+      ∃ r, rmk y x r ∧ ConLeche.Frontend.scanLineFwd b i = .ok (.expr e r) (USize.ofNat q))
     (nxt : ProgHOL 64)
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS)
     (hD : ∀ x ∈ [kTg, kS0, kIx, kNx, kR0], x ∈ D) (st : StateD)
@@ -174,7 +175,7 @@ theorem specR_fastTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
     have hw0 : w ≠ 0 := by intro e; subst e; simp [bw] at h0
     rcases hP with e | ⟨a, f, e, q, hfa, ha, hf', he, hq, rfl, rfl, rfl, rfl⟩
     · exact absurd e hw0
-    have hs' := hsound b i a f e q hbuf.plat hfa
+    obtain ⟨r, hr, hs'⟩ := hsound b i a f e q hbuf.plat hfa
     rw [hs] at hs'
     simp only [ConLeche.Frontend.ScanRes.ok.injEq] at hs'
     obtain ⟨rfl, rfl⟩ := hs'
@@ -193,9 +194,9 @@ theorem specR_fastTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
     simp only [bind_assoc, pure_bind]
     refine specR_exLineCall kR0 fL binL (fastCoreG fn) lineArgsF
       (lineVsF C jN jL jE cap (BitVec.ofNat 64 e) (BitVec.ofNat 64 f) (BitVec.ofNat 64 a) bufJ b.size rb capD)
-      rfl (hD _ (by simp)) hl7 ?_ (binL_noneF C jN jL jE cap _ _ _ bufJ b.size rb capD) st e (mk f a) hic hfs
-      (fastCoreG_spec ra C hok fn mk s st jN jL jE cap rb capD hfs.tE hfs.lay.cap8 bufJ b.size e f a he hf' ha
-        (hex s st jE cap hfs.tE hfs.lay.cap8))
+      rfl (hD _ (by simp)) hl7 ?_ (binL_noneF C jN jL jE cap _ _ _ bufJ b.size rb capD) st e r hic hfs
+      (fastCoreG_spec ra C hok fn rmk s st jN jL jE cap rb capD hfs.tE hfs.lay.cap8 bufJ b.size e f a he hf' ha
+        (hex s st jE cap hfs.tE hfs.lay.cap8) r hr)
       (fun st' w' s' H' hf'' => hk st' s' H' _ hf''
         (fun y hy => by
           have hy' : y ≠ kR0 := fun e => hy (by simp [e])
@@ -221,10 +222,10 @@ theorem specR_fastTryErr {α : Type} {m : AM α} {R : α → BitVec 64 → AStat
     (C : Ctx) (hok : CtxOK C) (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b)
     (hsc : ∀ t : PState σ, t.code = C.code → ScanCodes t)
     (fF fL : MlS) (body : ProgHOL 64) (model : List UInt8 → Nat → Option (Nat × Nat × Nat × Nat))
-    (mk : Nat → Nat → ConLeche.Frontend.ExprRec) (hfsp : FastFunSpec (σ := σ) body model)
+    (rmk : Nat → Nat → ConLeche.Frontend.ExprRec → Prop) (hfsp : FastFunSpec (σ := σ) body model)
     (hcF : C.code.lookup fF = some ([(sB, .one), (sN, .one), (sI, .one)], body, .one))
     (hsound : ∀ (b : ByteArray) (i : USize) (x y e q : Nat), Plat b → model b.data.toList i.toNat = some (x, y, e, q) →
-      ConLeche.Frontend.scanLineFwd b i = .ok (.expr e (mk y x)) (USize.ofNat q))
+      ∃ r, rmk y x r ∧ ConLeche.Frontend.scanLineFwd b i = .ok (.expr e r) (USize.ofNat q))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [kTg, kS0, kIx, kNx], x ∈ D)
     (i : USize) (hi : i.toNat ≤ b.size) (er : ConLeche.Frontend.ScanErr)
     (hs : ConLeche.Frontend.scanLineFwd b i = .err er)
@@ -243,7 +244,8 @@ theorem specR_fastTryErr {α : Type} {m : AM α} {R : α → BitVec 64 → AStat
     (fun _ => hnext Γ4 g4) (fun h0 => ?_)
   rcases hP with e | ⟨x, y, e, q, hm, -⟩
   · subst e; simp [bw] at h0
-  · rw [hsound b i x y e q hbuf.plat hm] at hs; cases hs
+  · obtain ⟨r, -, hr⟩ := hsound b i x y e q hbuf.plat hm
+    rw [hr] at hs; cases hs
 
 /-! ## The let line: two scanners, four numbers -/
 
@@ -267,9 +269,9 @@ theorem fastCoreLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
     (hcL : C.code.lookup fInternLet = some ([(lEty, .one), (lEvl, .one), (lEbd, .one)], letBody, .one))
     (s : AState) (st : StateD) (jL jE cap rb capD : Nat) (hrel : TblRel C.H jE cap st.exprs)
     (hcap : 8 * cap < 2 ^ 64) (bufJ bsz : Nat) (bd e ty vl : Nat) (hbd : bd < natCap) (he : e < natCap)
-    (hty : ty < natCap) (hvl : vl < natCap) :
+    (hty : ty < natCap) (hvl : vl < natCap) (nm : Nat) (nd : Bool) :
     SpecR (Inv (σ := σ) C s (lineEnvL C bd jL jE cap e ty vl bufJ bsz rb capD) [] (ctxLocals ++ letL)) fastCoreLet s
-      (parseExprEntryD st e (.letE ty vl bd)) (ExPost C jE cap st e) := by
+      (parseExprEntryD st e (.letE nm ty vl bd nd)) (ExPost C jE cap st e) := by
   have hN := natCap_lt
   let Γ := lineEnvL C bd jL jE cap e ty vl bufJ bsz rb capD
   have gU : Γ.get fU = some (BitVec.ofNat 64 ty) := by simp +decide [Γ, lineEnvL, ctxEnv, linePs, lineVsL, Env.get]
@@ -291,7 +293,7 @@ theorem fastCoreLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (
   exact exLet_spec ra C hok hcL s _ [] _ (fun x hx => by
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl <;> simp +decide [letL, ctxLocals])
-    st jE cap hrel hcap e ty vl bd (by omega) (by omega) (by omega) (by omega)
+    st jE cap hrel hcap nm nd e ty vl bd (by omega) (by omega) (by omega) (by omega)
     (by rw [L _ (by decide)]; exact gTE) (by rw [L _ (by decide)]; exact gC) hI hU hV hW
 
 theorem fastLet_ok : FastFunSpec (σ := σ) fastLetFun fastLetAL := fastLetFun_spec
@@ -360,7 +362,7 @@ theorem specR_fastLetTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
   rcases hP with e | ⟨vl, ty, e, q, hfa, hvl, hty, he, hq, rfl, rfl, rfl, rfl⟩
   · exact absurd e hw0
   obtain ⟨bd0, hLet⟩ := fastLetL_of_A hfa
-  have hs' := fastLetL_sound hbuf.plat i ty vl bd0 e q hLet
+  obtain ⟨nm, nd, hs'⟩ := fastLetL_sound hbuf.plat i ty vl bd0 e q hLet
   rw [hs] at hs'
   simp only [ConLeche.Frontend.ScanRes.ok.injEq] at hs'
   obtain ⟨rfl, rfl⟩ := hs'
@@ -405,8 +407,8 @@ theorem specR_fastLetTry {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R
   simp only [bind_assoc, pure_bind]
   refine specR_exLineCall kR0 fLine10F letL fastCoreLet lineArgsL
     (lineVsL C bd0 jL jE cap e ty vl bufJ b.size rb capD)
-    rfl (hD _ (by simp)) fc.l10f ?_ (letL_noneF C bd0 jL jE cap e ty vl bufJ b.size rb capD) st e (.letE ty vl bd0) hic hfs
-    (fastCoreLet_spec ra C hok fc.cLet s st jL jE cap rb capD hfs.tE hfs.lay.cap8 bufJ b.size bd0 e ty vl hbd he hty hvl)
+    rfl (hD _ (by simp)) fc.l10f ?_ (letL_noneF C bd0 jL jE cap e ty vl bufJ b.size rb capD) st e (.letE nm ty vl bd0 nd) hic hfs
+    (fastCoreLet_spec ra C hok fc.cLet s st jL jE cap rb capD hfs.tE hfs.lay.cap8 bufJ b.size bd0 e ty vl hbd he hty hvl nm nd)
     (fun st' w'' s' H' hf'' => hk st' s' H' _ hf''
       (fun y hy => by
         have hy' : y ≠ kR0 := fun e => hy (by simp [e])
@@ -449,7 +451,8 @@ theorem specR_fastLetTryErr {α : Type} {m : AM α} {R : α → BitVec 64 → AS
   rcases hP with e | ⟨x, y, e, q, hm, -⟩
   · subst e; simp [bw] at h0
   · obtain ⟨bd, hLet⟩ := fastLetL_of_A hm
-    rw [fastLetL_sound hbuf.plat i _ _ _ _ _ hLet] at hs; cases hs
+    obtain ⟨nm, nd, hs'⟩ := fastLetL_sound hbuf.plat i _ _ _ _ _ hLet
+    rw [hs'] at hs; cases hs
 
 end
 
@@ -1061,42 +1064,48 @@ def applyLineF (rest : ProgHOL 64) : ProgHOL 64 :=
     (fastLetTryP rest (fastStrTryP rest (fastTryP fFastNum fLine6F rest
       (fastTryP fFastConst fLine11F rest (applyLineP rest)))))))
 
+/-- The records the fast lines of two sub-expressions stand for (the interner drops the binder's name and
+info). -/
+def AppR (f a : Nat) (r : ConLeche.Frontend.ExprRec) : Prop := r = .app f a
+def AllR (ty bd : Nat) (r : ConLeche.Frontend.ExprRec) : Prop := ∃ nm bi, r = .forallE nm bi ty bd
+def LamR (ty bd : Nat) (r : ConLeche.Frontend.ExprRec) : Prop := ∃ nm bi, r = .lam nm bi ty bd
+
 theorem exApp_hex (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (fc : FrontCodes σ C) :
     ∀ (s : AState) (st : StateD) (jE cap : Nat), TblRel C.H jE cap st.exprs →
       8 * cap < 2 ^ 64 → ∀ (Γ : Env) (D : List MlS), (∀ x ∈ [fx, fy, fz, fh], x ∈ D) → ∀ (i a b : Nat),
       i < 2 ^ 64 → a < 2 ^ 64 → b < 2 ^ 64 → Γ.get fTE = some (cellA C jE) → Γ.get fCap = some (BitVec.ofNat 64 cap) →
-      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) →
-      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fInternApp) s (parseExprEntryD st i (.app a b)) (ExPost C jE cap st i) :=
-  fun s st jE cap hrel hcap Γ D hD i a b hi ha hb hTE hC hI hU hV =>
-    exApp_spec ra C hok fc.cApp s Γ [] D hD st jE cap hrel hcap i a b hi ha hb hTE hC hI hU hV
+      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) → ∀ r, AppR a b r →
+      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fInternApp) s (parseExprEntryD st i r) (ExPost C jE cap st i) :=
+  fun s st jE cap hrel hcap Γ D hD i a b hi ha hb hTE hC hI hU hV r hr => by
+    obtain rfl := hr; exact exApp_spec ra C hok fc.cApp s Γ [] D hD st jE cap hrel hcap i a b hi ha hb hTE hC hI hU hV
 
 theorem exAll_hex (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (fc : FrontCodes σ C) :
     ∀ (s : AState) (st : StateD) (jE cap : Nat), TblRel C.H jE cap st.exprs →
       8 * cap < 2 ^ 64 → ∀ (Γ : Env) (D : List MlS), (∀ x ∈ [fx, fy, fz, fh], x ∈ D) → ∀ (i a b : Nat),
       i < 2 ^ 64 → a < 2 ^ 64 → b < 2 ^ 64 → Γ.get fTE = some (cellA C jE) → Γ.get fCap = some (BitVec.ofNat 64 cap) →
-      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) →
-      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fInternForallE) s (parseExprEntryD st i (.forallE a b)) (ExPost C jE cap st i) :=
-  fun s st jE cap hrel hcap Γ D hD i a b hi ha hb hTE hC hI hU hV =>
-    exForall_spec ra C hok fc.cAll s Γ [] D hD st jE cap hrel hcap i a b hi ha hb hTE hC hI hU hV
+      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) → ∀ r, AllR a b r →
+      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fInternForallE) s (parseExprEntryD st i r) (ExPost C jE cap st i) :=
+  fun s st jE cap hrel hcap Γ D hD i a b hi ha hb hTE hC hI hU hV r hr => by
+    obtain ⟨nm, bi, rfl⟩ := hr; exact exForall_spec ra C hok fc.cAll s Γ [] D hD st jE cap hrel hcap nm bi i a b hi ha hb hTE hC hI hU hV
 
 theorem exLam_hex (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (fc : FrontCodes σ C) :
     ∀ (s : AState) (st : StateD) (jE cap : Nat), TblRel C.H jE cap st.exprs →
       8 * cap < 2 ^ 64 → ∀ (Γ : Env) (D : List MlS), (∀ x ∈ [fx, fy, fz, fh], x ∈ D) → ∀ (i a b : Nat),
       i < 2 ^ 64 → a < 2 ^ 64 → b < 2 ^ 64 → Γ.get fTE = some (cellA C jE) → Γ.get fCap = some (BitVec.ofNat 64 cap) →
-      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) →
-      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fInternLam) s (parseExprEntryD st i (.lam a b)) (ExPost C jE cap st i) :=
-  fun s st jE cap hrel hcap Γ D hD i a b hi ha hb hTE hC hI hU hV =>
-    exLam_spec ra C hok fc.cLam s Γ [] D hD st jE cap hrel hcap i a b hi ha hb hTE hC hI hU hV
+      Γ.get fI = some (BitVec.ofNat 64 i) → Γ.get fU = some (BitVec.ofNat 64 a) → Γ.get fV2 = some (BitVec.ofNat 64 b) → ∀ r, LamR a b r →
+      SpecR (Inv (σ := σ) C s Γ [] D) (exBinP fInternLam) s (parseExprEntryD st i r) (ExPost C jE cap st i) :=
+  fun s st jE cap hrel hcap Γ D hD i a b hi ha hb hTE hC hI hU hV r hr => by
+    obtain ⟨nm, bi, rfl⟩ := hr; exact exLam_spec ra C hok fc.cLam s Γ [] D hD st jE cap hrel hcap nm bi i a b hi ha hb hTE hC hI hU hV
 
 theorem appSound : ∀ (b : ByteArray) (i : USize) (x y e q : Nat), Plat b → fastAppL b.data.toList i.toNat = some (x, y, e, q) →
-    ConLeche.Frontend.scanLineFwd b i = .ok (.expr e (ConLeche.Frontend.ExprRec.app y x)) (USize.ofNat q) :=
-  fun _ i x y e q hp h => fastAppL_sound hp i x y e q h
+    ∃ r, AppR y x r ∧ ConLeche.Frontend.scanLineFwd b i = .ok (.expr e r) (USize.ofNat q) :=
+  fun _ i x y e q hp h => ⟨_, rfl, fastAppL_sound hp i x y e q h⟩
 theorem allSound : ∀ (b : ByteArray) (i : USize) (x y e q : Nat), Plat b → fastAllL b.data.toList i.toNat = some (x, y, e, q) →
-    ConLeche.Frontend.scanLineFwd b i = .ok (.expr e (ConLeche.Frontend.ExprRec.forallE y x)) (USize.ofNat q) :=
-  fun _ i x y e q hp h => fastAllL_sound hp i y x e q h
+    ∃ r, AllR y x r ∧ ConLeche.Frontend.scanLineFwd b i = .ok (.expr e r) (USize.ofNat q) :=
+  fun _ i x y e q hp h => let ⟨nm, bi, h'⟩ := fastAllL_sound hp i y x e q h; ⟨_, ⟨nm, bi, rfl⟩, h'⟩
 theorem lamSound : ∀ (b : ByteArray) (i : USize) (x y e q : Nat), Plat b → fastLamL b.data.toList i.toNat = some (x, y, e, q) →
-    ConLeche.Frontend.scanLineFwd b i = .ok (.expr e (ConLeche.Frontend.ExprRec.lam y x)) (USize.ofNat q) :=
-  fun _ i x y e q hp h => fastLamL_sound hp i y x e q h
+    ∃ r, LamR y x r ∧ ConLeche.Frontend.scanLineFwd b i = .ok (.expr e r) (USize.ofNat q) :=
+  fun _ i x y e q hp h => let ⟨nm, bi, h'⟩ := fastLamL_sound hp i y x e q h; ⟨_, ⟨nm, bi, rfl⟩, h'⟩
 
 /-- **One line with the fast paths refines `applyLine`**, as `applyLine_spec`. -/
 theorem applyLineF_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
@@ -1119,12 +1128,12 @@ theorem applyLineF_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R 
     SpecR (Inv C s Γ M D) (applyLineF rest) s (applyLine st rec n >>= k) R := by
   have NI : ∀ y, y ∈ [kLI, kLn, fTN, fTL, fTE, fCap, kBA, kBN, kRB, kCapD] → y ∉ [kTg, kS0, kIx, kNx, kR0] := by decide
   unfold applyLineF
-  refine specR_fastTry ra C hok hf fc fFastApp fLine7F fInternApp fastFun fastAppL ConLeche.Frontend.ExprRec.app fastApp_ok fc.cFast fc.l7f
+  refine specR_fastTry ra C hok hf fc fFastApp fLine7F fInternApp fastFun fastAppL AppR fastApp_ok fc.cFast fc.l7f
     (exApp_hex ra C hok fc) appSound _ s Γ M D hD st hfs i hi rec next hs n hn64 hLI hLn h1 h2 h3 h4 h7 h8 h9 h10 hk
     (fun Γ1 g1 => ?_)
   have e1 : ∀ y, y ∈ [kLI, kLn, fTN, fTL, fTE, fCap, kBA, kBN, kRB, kCapD] → Γ1.get y = Γ.get y :=
     fun y hy => g1 y (NI y hy)
-  refine specR_fastTry ra C hok hf fc fFastAll fLine9F fInternForallE fastAllFun fastAllL ConLeche.Frontend.ExprRec.forallE fastAll_ok
+  refine specR_fastTry ra C hok hf fc fFastAll fLine9F fInternForallE fastAllFun fastAllL AllR fastAll_ok
     fc.cFastAll fc.l9f (exAll_hex ra C hok fc) allSound _ s Γ1 [] D hD st hfs i hi rec next hs n hn64
     (by rw [e1 _ (by simp)]; exact hLI) (by rw [e1 _ (by simp)]; exact hLn) (by rw [e1 _ (by simp)]; exact h1)
     (by rw [e1 _ (by simp)]; exact h2) (by rw [e1 _ (by simp)]; exact h3) (by rw [e1 _ (by simp)]; exact h4)
@@ -1134,7 +1143,7 @@ theorem applyLineF_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R 
     (fun Γ2 g2 => ?_)
   have e2 : ∀ y, y ∈ [kLI, kLn, fTN, fTL, fTE, fCap, kBA, kBN, kRB, kCapD] → Γ2.get y = Γ.get y :=
     fun y hy => by rw [g2 y (NI y hy), g1 y (NI y hy)]
-  refine specR_fastTry ra C hok hf fc fFastLam fLine8F fInternLam fastLamFun fastLamL ConLeche.Frontend.ExprRec.lam fastLam_ok
+  refine specR_fastTry ra C hok hf fc fFastLam fLine8F fInternLam fastLamFun fastLamL LamR fastLam_ok
     fc.cFastLam fc.l8f (exLam_hex ra C hok fc) lamSound _ s Γ2 [] D hD st hfs i hi rec next hs n hn64
     (by rw [e2 _ (by simp)]; exact hLI) (by rw [e2 _ (by simp)]; exact hLn) (by rw [e2 _ (by simp)]; exact h1)
     (by rw [e2 _ (by simp)]; exact h2) (by rw [e2 _ (by simp)]; exact h3) (by rw [e2 _ (by simp)]; exact h4)

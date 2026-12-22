@@ -173,7 +173,7 @@ theorem edgeP_step {C : Ctx} (hok : CtxOK C) (hc : WC.MxCodes C) {s : AState} (h
     cases dm with
     | indDecl block nP =>
       obtain ⟨-, -, -, -, ob, hob, h3, h4', h59, -⟩ := hrm
-      obtain ⟨os, hlen, hblk, hcie⟩ := h4' C.H (fun _ _ _ h => h)
+      obtain ⟨os, hlen, hblk, hcie, -⟩ := h4' C.H (fun _ _ _ h => h)
       refine step_seq (step_loadW hzBm (offE hzDm 2) (om + 2) _ h3 (hDz _ (by simp [hzVars]))
         (sev_off _ C hzDm om 2 (by simp (config := {decide := true}) [T.Env.get_cons]))) ?_
       refine step_seq (step_loadW hzQn (vv hzBm) ob _ hblk.1 (hDz _ (by simp [hzVars]))

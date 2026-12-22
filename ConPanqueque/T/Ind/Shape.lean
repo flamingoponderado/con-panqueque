@@ -10,7 +10,9 @@ value heap, every record a heap block reached by a pointer (`cellA C o`):
 * a member (`MemberShape`): `[cvT, declared, nIdx, ctors]`, `ctors` a block of `(constant, field count)` pairs
   (the index count as a word, its bound not recorded);
 * a recursor (`RecShape`): `[cvR, rP, mI, tgt, rules, isK]`, the rules in the environment's layout (`RulesE`);
-* the shape: `[members, recs, nP, elim, resSort, large, isProp]`, `members` and `recs` blocks of pointers.
+* the shape: `[members, recs, nP, elim, resSort, large, isProp, flagged, block]`, `members` and `recs` blocks of
+  pointers; `flagged` is `1` when the members declare feature flags, `block` then a block whose `i`-th pointer is
+  member `i`'s type record, its flags word at cell 10 (`FlagsRep`).
 
 Each representation is stable under heap growth (`…_mono`), so a record built once stays readable.
 -/
@@ -54,12 +56,30 @@ def PtrsRep {α : Type} (C : Ctx) (H : List (BitVec 64)) (o : Nat) (Rep : Nat �
   H[o]? = some (BitVec.ofNat 64 xs.length) ∧
     ∀ i (hi : i < xs.length), ∃ oi, H[o + 1 + i]? = some (cellA C oi) ∧ Rep oi xs[i]
 
+/-- The two words of a shape's declared feature flags: absent (`0`), or `1` and a block whose `i`-th pointer is
+member `i`'s type record, that record's flags word at cell 10. -/
+def FlagsW (C : Ctx) (H : List (BitVec 64)) (k : Nat) (fw bw : BitVec 64) : Option (List ConLeche.IndFlags) → Prop
+  | none => fw = 0
+  | some l => fw = 1 ∧ l.length = k ∧ ∃ ob, bw = cellA C ob ∧
+      ∀ i (hi : i < l.length), ∃ oi, H[ob + 1 + i]? = some (cellA C oi) ∧ H[oi + 10]? = some (flagW l[i])
+
+/-- The declared feature flags of a shape at `o`. -/
+def FlagsRep (C : Ctx) (H : List (BitVec 64)) (o k : Nat) (fl : Option (List ConLeche.IndFlags)) : Prop :=
+  ∃ fw bw, H[o + 7]? = some fw ∧ H[o + 8]? = some bw ∧ FlagsW C H k fw bw fl
+
+/-- The shape at `o`, without its flags. -/
+def ShapeRep0 (C : Ctx) (H : List (BitVec 64)) (o : Nat) (p : BlockShape) : Prop :=
+  (∃ om, H[o]? = some (cellA C om) ∧ PtrsRep C H om (MemberRep C H) p.members) ∧
+  (∃ or_, H[o + 1]? = some (cellA C or_) ∧ PtrsRep C H or_ (RecRep C H) p.recs) ∧
+  NatE H (o + 2) p.nP ∧ H[o + 3]? = some (Enc.idxW p.elim) ∧ H[o + 4]? = some (Enc.idxW p.resSort) ∧
+  H[o + 5]? = some (boolW p.large) ∧ H[o + 6]? = some (boolW p.isProp)
+
 /-- The shape at `o`. -/
 def ShapeRep (C : Ctx) (H : List (BitVec 64)) (o : Nat) (p : BlockShape) : Prop :=
   (∃ om, H[o]? = some (cellA C om) ∧ PtrsRep C H om (MemberRep C H) p.members) ∧
   (∃ or_, H[o + 1]? = some (cellA C or_) ∧ PtrsRep C H or_ (RecRep C H) p.recs) ∧
   NatE H (o + 2) p.nP ∧ H[o + 3]? = some (Enc.idxW p.elim) ∧ H[o + 4]? = some (Enc.idxW p.resSort) ∧
-  H[o + 5]? = some (boolW p.large) ∧ H[o + 6]? = some (boolW p.isProp)
+  H[o + 5]? = some (boolW p.large) ∧ H[o + 6]? = some (boolW p.isProp) ∧ FlagsRep C H o p.members.length p.flags
 
 section
 variable {C : Ctx} {H H' : List (BitVec 64)} (hp : H <+: H')
@@ -85,11 +105,23 @@ theorem ptrsRep_mono {α : Type} {o : Nat} {Rep Rep' : Nat → α → Prop} (hR 
     {xs : List α} (h : PtrsRep C H o Rep xs) : PtrsRep C H' o Rep' xs :=
   ⟨get_prefix h.1 hp, fun i hi => let ⟨oi, h1, h2⟩ := h.2 i hi; ⟨oi, get_prefix h1 hp, hR _ _ h2⟩⟩
 
+theorem flagsW_mono {k : Nat} {fw bw : BitVec 64} {fl : Option (List ConLeche.IndFlags)} (h : FlagsW C H k fw bw fl) :
+    FlagsW C H' k fw bw fl := by
+  cases fl with
+  | none => exact h
+  | some l =>
+    obtain ⟨h1, h2, ob, h3, h4⟩ := h
+    exact ⟨h1, h2, ob, h3, fun i hi => let ⟨oi, a, b⟩ := h4 i hi; ⟨oi, get_prefix a hp, get_prefix b hp⟩⟩
+
+theorem flagsRep_mono {o k : Nat} {fl : Option (List ConLeche.IndFlags)} (h : FlagsRep C H o k fl) :
+    FlagsRep C H' o k fl :=
+  let ⟨fw, bw, h1, h2, h3⟩ := h; ⟨fw, bw, get_prefix h1 hp, get_prefix h2 hp, flagsW_mono hp h3⟩
+
 theorem shapeRep_mono {o : Nat} {p : BlockShape} (h : ShapeRep C H o p) : ShapeRep C H' o p := by
-  obtain ⟨⟨om, a1, a2⟩, ⟨or_, b1, b2⟩, c, d, e, f, g⟩ := h
+  obtain ⟨⟨om, a1, a2⟩, ⟨or_, b1, b2⟩, c, d, e, f, g, i⟩ := h
   exact ⟨⟨om, get_prefix a1 hp, ptrsRep_mono hp (fun _ _ => memberRep_mono hp) a2⟩,
     ⟨or_, get_prefix b1 hp, ptrsRep_mono hp (fun _ _ => recRep_mono hp) b2⟩, natE_mono hp c, get_prefix d hp,
-    get_prefix e hp, get_prefix f hp, get_prefix g hp⟩
+    get_prefix e hp, get_prefix f hp, get_prefix g hp, flagsRep_mono hp i⟩
 
 end
 

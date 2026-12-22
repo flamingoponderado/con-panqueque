@@ -250,7 +250,7 @@ theorem bvarRestB_spec (C : Ctx) (hok : CtxOK C) (B : ProgHOL 64) (hc : CodesB C
     {M : Mem} (h : EIdx) (i : Nat) (hi : i < 2 ^ 64)
     (hh : Γ.get pH = some (Enc.idxW h)) (hkb : Γ.get lKb = some C.KB) (hb : Γ.get lB = some (BitVec.ofNat 64 i)) :
     SpecR (Inv (σ := σ) C s Γ M DI) (bvarRestB (C.mG (.n .bvarB))) s
-      (pure (i + 1) >>= fun r => do bvarBSet h r; pure r) (PostN C) := by
+      (addWord i 1 >>= fun r => do bvarBSet h r; pure r) (PostN C) := by
   unfold bvarRestB
   refine specR_ifI (.shift .lsr (vv lB) (.const 63)) (BitVec.ofNat 64 i >>> (63 : BitVec 64).toNat)
     (by simp [sev, hb]) (fun _ => specR_hangI) (fun hw => ?_)
@@ -259,7 +259,7 @@ theorem bvarRestB_spec (C : Ctx) (hok : CtxOK C) (B : ProgHOL 64) (hc : CodesB C
   refine specR_ifI (.shift .lsr (vv lW) (.const 63)) (BitVec.ofNat 64 (i + 1) >>> (63 : BitVec 64).toNat)
     (by simp [sev]) (fun _ => specR_hangI) (fun hw2 => ?_)
   have hs63 := (shr63_eq_zero (i + 1) (by omega)).mp hw2
-  refine specR_congr (by rw [pure_bind]) ?_
+  refine specR_congr (by rw [addWord_ok (by omega), pure_bind]) ?_
   exact setRetB_spec hok B hc h (i + 1) hs63 (by simp +decide [hh]) (by simp +decide [hkb]) (by simp +decide [natW])
 
 theorem leafB_spec (C : Ctx) (hok : CtxOK C) (B : ProgHOL 64) (hc : CodesB C B) {s : AState} {Γ : Env}

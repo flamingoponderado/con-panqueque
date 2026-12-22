@@ -28,10 +28,10 @@ def CtorsAgree (A₁ A₂ : Env) : Prop :=
 
 /-! ## The operations -/
 
-theorem whnf_rel (hx : EnvExt A₁ A₂) (F d : Nat) {e : Expr} (he : Res A₁ e) :
-    (fueledOps .verified F).whnf A₂ d e = (fueledOps .verified F).whnf A₁ d e ∧
-      ∀ y, (fueledOps .verified F).whnf A₁ d e = .ok y → Res A₁ y :=
-  ⟨ops_whnf hx F d he, ((knot_ext .verified hx F false).whnf d he).2⟩
+theorem whnf_rel (hx : EnvExt A₁ A₂) (d : Nat) {e : Expr} (he : Res A₁ e) :
+    (pureOps .verified).whnf A₂ d e = (pureOps .verified).whnf A₁ d e ∧
+      ∀ y, (pureOps .verified).whnf A₁ d e = .ok y → Res A₁ y :=
+  ⟨ops_whnf hx d he, ((knot_ext .verified hx false).whnf d he).2⟩
 
 theorem okBind {ε α β : Type} {m₁ m₂ : Except ε α} {k₁ k₂ : α → Except ε β} {r : β}
     (h : (m₁ >>= k₁) = .ok r) (hm : ∀ y, m₁ = .ok y → m₂ = .ok y)
@@ -42,9 +42,9 @@ theorem okBind {ε α β : Type} {m₁ m₂ : Except ε α} {k₁ k₂ : α → 
 
 /-! ## Telescopes -/
 
-theorem res_whnfTele (hx : EnvExt A₁ A₂) (F : Nat) :
+theorem res_whnfTele (hx : EnvExt A₁ A₂) :
     ∀ (n i : Nat) {e : Expr} {bs : List Expr} {s : Level}, Res A₁ e →
-      whnfTelescope (m := CheckM) (fueledOps .verified F) A₁ i n e = .ok (bs, s) → ResL A₁ bs
+      whnfTelescope (m := CheckM) (pureOps .verified) A₁ i n e = .ok (bs, s) → ResL A₁ bs
   | 0, i, e, bs, s, he, h => by
     unfold whnfTelescope at h
     obtain ⟨w, -, h⟩ := exceptBind_ok h
@@ -56,22 +56,22 @@ theorem res_whnfTele (hx : EnvExt A₁ A₂) (F : Nat) :
   | n + 1, i, e, bs, s, he, h => by
     unfold whnfTelescope at h
     obtain ⟨w, hw, h⟩ := exceptBind_ok h
-    have hrw := (whnf_rel hx F i he).2 w hw
+    have hrw := (whnf_rel hx i he).2 w hw
     split at h
     · rename_i dom body
       obtain ⟨⟨bs', s'⟩, hrec, h⟩ := exceptBind_ok h
       simp only [pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at h
       obtain ⟨rfl, -⟩ := h
       have hd := (res_forall.mp hrw).1
-      have ih := res_whnfTele hx F n (i + 1) (res_open hd (res_forall.mp hrw).2) hrec
+      have ih := res_whnfTele hx n (i + 1) (res_open hd (res_forall.mp hrw).2) hrec
       intro x hm
       rcases List.mem_cons.mp hm with rfl | hm
       · exact hd
       · exact ih x hm
     · simp [throw, throwThe, MonadExceptOf.throw] at h
 
-theorem res_familyTelescope (hx : EnvExt A₁ A₂) (F : Nat) {cv : ConstantVal} {caps : IndCaps} {t : Expr}
-    (hr : Res A₁ cv.type) (h : familyTelescope (m := CheckM) (fueledOps .verified F) A₁ cv caps = .ok t) :
+theorem res_familyTelescope (hx : EnvExt A₁ A₂) {cv : ConstantVal} {caps : IndCaps} {t : Expr}
+    (hr : Res A₁ cv.type) (h : familyTelescope (m := CheckM) (pureOps .verified) A₁ cv caps = .ok t) :
     Res A₁ t := by
   unfold familyTelescope at h
   split at h
@@ -80,7 +80,7 @@ theorem res_familyTelescope (hx : EnvExt A₁ A₂) (F : Nat) {cv : ConstantVal}
     unfold reducedFormer at hR
     obtain ⟨⟨bs, s⟩, hw, hR⟩ := exceptBind_ok hR
     simp only [pure, Except.pure, Except.ok.injEq] at hR; subst hR
-    exact res_closeTelescope bs 0 (res_whnfTele hx F _ 0 hr hw) res_sort
+    exact res_closeTelescope bs 0 (res_whnfTele hx _ 0 hr hw) res_sort
   · simp only [pure, Except.pure, Except.ok.injEq] at h; subst h; exact hr
 
 /-! ## The context's lookups -/
@@ -151,32 +151,32 @@ theorem nestContainer_stored {ctx : NestCtx} {C : Name} {q : Nat × List (Consta
 
 /-! ## A family at a key -/
 
-theorem checkSpineAt_ext (hx : EnvExt A₁ A₂) (F d : Nat) :
+theorem checkSpineAt_ext (hx : EnvExt A₁ A₂) (d : Nat) :
     ∀ (t : Expr) (as : List Expr), Res A₁ t → ResL A₁ as →
-      checkSpineAt (m := CheckM) (fueledOps .verified F) A₁ d t as = .ok () →
-      checkSpineAt (m := CheckM) (fueledOps .verified F) A₂ d t as = .ok ()
+      checkSpineAt (m := CheckM) (pureOps .verified) A₁ d t as = .ok () →
+      checkSpineAt (m := CheckM) (pureOps .verified) A₂ d t as = .ok ()
   | _, [], _, _, _ => rfl
   | t, a :: as, ht, has, h => by
     unfold checkSpineAt at h ⊢
     split at h
     · rename_i ty body
       have ha := has a (List.mem_cons_self ..)
-      refine okBind h (fun y hy => by rw [(ops_infer hx F d ha).1]; exact hy) (fun ta hta h => ?_)
-      have hrta := (ops_infer hx F d ha).2 ta hta
+      refine okBind h (fun y hy => by rw [(ops_infer hx d ha).1]; exact hy) (fun ta hta h => ?_)
+      have hrta := (ops_infer hx d ha).2 ta hta
       have hty := (res_forall.mp ht).1
-      refine okBind h (fun y hy => by rw [ops_defeq hx F d hrta hty]; exact hy) (fun b hb h => ?_)
+      refine okBind h (fun y hy => by rw [ops_defeq hx d hrta hty]; exact hy) (fun b hb h => ?_)
       split at h
       · rename_i hb'
         simp only [hb', bind, Except.bind] at h ⊢
-        exact checkSpineAt_ext hx F d _ as (res_instantiate1 ha body 0 (res_forall.mp ht).2)
+        exact checkSpineAt_ext hx d _ as (res_instantiate1 ha body 0 (res_forall.mp ht).2)
           (fun x hm => has x (List.mem_cons_of_mem _ hm)) h
       · simp [throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
     · simp [throw, throwThe, MonadExceptOf.throw] at h
 
-theorem familyKeyCheck_ext (hx : EnvExt A₁ A₂) (F d : Nat) (c : Name) (us : List Level) {ds : List Expr}
+theorem familyKeyCheck_ext (hx : EnvExt A₁ A₂) (d : Nat) (c : Name) (us : List Level) {ds : List Expr}
     (hds : ResL A₁ ds)
-    (h : familyKeyCheck (m := CheckM) (fueledOps .verified F) A₁ A₁.find? d c us ds = .ok ()) :
-    familyKeyCheck (m := CheckM) (fueledOps .verified F) A₂ A₂.find? d c us ds = .ok () := by
+    (h : familyKeyCheck (m := CheckM) (pureOps .verified) A₁ A₁.find? d c us ds = .ok ()) :
+    familyKeyCheck (m := CheckM) (pureOps .verified) A₂ A₂.find? d c us ds = .ok () := by
   unfold familyKeyCheck at h ⊢
   split at h
   · rename_i cv caps hI
@@ -186,20 +186,20 @@ theorem familyKeyCheck_ext (hx : EnvExt A₁ A₂) (F d : Nat) (c : Name) (us : 
     by_cases hlen : us.length = cv.levelParams.length
     · simp only [hlen, ↓reduceIte] at h ⊢
       try dsimp only at h ⊢
-      refine okBind h (fun y hy => by rw [ConLeche.Model.familyTelescope_ext hx F caps hrt]; exact hy) (fun ty hty h => ?_)
-      exact checkSpineAt_ext hx F d _ ds (res_inst _ _ (res_familyTelescope hx F hrt hty)) hds h
+      refine okBind h (fun y hy => by rw [ConLeche.Model.familyTelescope_ext hx caps hrt]; exact hy) (fun ty hty h => ?_)
+      exact checkSpineAt_ext hx d _ ds (res_inst _ _ (res_familyTelescope hx hrt hty)) hds h
     · simp [hlen, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
   · simp [throw, throwThe, MonadExceptOf.throw] at h
 
-theorem familyKeyChecks_ext (hx : EnvExt A₁ A₂) (F d : Nat) (us : List Level) {ds : List Expr}
+theorem familyKeyChecks_ext (hx : EnvExt A₁ A₂) (d : Nat) (us : List Level) {ds : List Expr}
     (hds : ResL A₁ ds) : ∀ (cs : List Name),
-      familyKeyChecks (m := CheckM) (fueledOps .verified F) A₁ A₁.find? d us ds cs = .ok () →
-      familyKeyChecks (m := CheckM) (fueledOps .verified F) A₂ A₂.find? d us ds cs = .ok ()
+      familyKeyChecks (m := CheckM) (pureOps .verified) A₁ A₁.find? d us ds cs = .ok () →
+      familyKeyChecks (m := CheckM) (pureOps .verified) A₂ A₂.find? d us ds cs = .ok ()
   | [], _ => rfl
   | c :: cs, h => by
     unfold familyKeyChecks at h ⊢
-    exact okBind h (fun y hy => by cases y; exact familyKeyCheck_ext hx F d c us hds hy)
-      (fun _ _ h => familyKeyChecks_ext hx F d us hds cs h)
+    exact okBind h (fun y hy => by cases y; exact familyKeyCheck_ext hx d c us hds hy)
+      (fun _ _ h => familyKeyChecks_ext hx d us hds cs h)
 
 end ConPanqueque.Pipeline.IndExt
 
@@ -209,9 +209,9 @@ open ConLeche ConLeche.Verify ConPanqueque.Pipeline
 
 variable {A₁ A₂ : Env}
 
-theorem nestInstType_res (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx} (hf : ctx.find? = A₁.find?)
+theorem nestInstType_res (hx : EnvExt A₁ A₂) {ctx : NestCtx} (hf : ctx.find? = A₁.find?)
     (hi : Nat) (key : NestKey) (hds : ResL A₁ key.ds) {r : Nat × Expr}
-    (h : nestInstType (m := CheckM) ctx (fueledOps .verified F) A₁ hi key = .ok r) : Res A₁ r.2 := by
+    (h : nestInstType (m := CheckM) ctx (pureOps .verified) A₁ hi key = .ok r) : Res A₁ r.2 := by
   unfold nestInstType at h
   rw [hf] at h
   cases hI : A₁.find? key.cname with
@@ -223,7 +223,7 @@ theorem nestInstType_res (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx} (hf :
       simp only [hI, unwrapOr, pure_bind] at h
       split at h
       · obtain ⟨tyC, ht, h⟩ := exceptBind_ok h
-        have hrC := res_familyTelescope hx F hrt ht
+        have hrC := res_familyTelescope hx hrt ht
         split at h
         · obtain ⟨ty, hp, h⟩ := exceptBind_ok h
           have hp' : instPisWith key.ds (tyC.instantiateLevelParams cv.levelParams key.lvls) = some ty := by
@@ -234,18 +234,17 @@ theorem nestInstType_res (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx} (hf :
           obtain ⟨s, -, h⟩ := exceptBind_ok h
           split at h
           · kill h
-          · obtain ⟨b, -, h⟩ := exceptBind_ok h
-            split at h
+          · split at h
             · simp only [pure, Except.pure, Except.ok.injEq] at h; subst h; exact hrty
             · kill h
         · kill h
       · kill h
     | _ => simp [hI, unwrapOr, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
 
-theorem nestInstType_eq (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx} (hf : ctx.find? = A₁.find?)
+theorem nestInstType_eq (hx : EnvExt A₁ A₂) {ctx : NestCtx} (hf : ctx.find? = A₁.find?)
     (hi : Nat) (key : NestKey) {r : Nat × Expr}
-    (h : nestInstType (m := CheckM) ctx (fueledOps .verified F) A₁ hi key = .ok r) :
-    nestInstType (m := CheckM) { ctx with find? := A₂.find? } (fueledOps .verified F) A₂ hi key = .ok r := by
+    (h : nestInstType (m := CheckM) ctx (pureOps .verified) A₁ hi key = .ok r) :
+    nestInstType (m := CheckM) { ctx with find? := A₂.find? } (pureOps .verified) A₂ hi key = .ok r := by
   unfold nestInstType at h ⊢
   rw [hf] at h
   dsimp only
@@ -256,7 +255,7 @@ theorem nestInstType_eq (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx} (hf : 
     | indInfo cv caps =>
       have hrt : Res A₁ cv.type := hx.facts.type hI
       simp only [hI, hx.find _ _ hI, unwrapOr, pure_bind] at h ⊢
-      rw [ConLeche.Model.familyTelescope_ext hx F caps hrt]
+      rw [ConLeche.Model.familyTelescope_ext hx caps hrt]
       exact h
     | _ => simp [hI, unwrapOr, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
 

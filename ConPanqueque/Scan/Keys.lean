@@ -37,12 +37,12 @@ def evalK (b : ByteArray) (i kl : USize) (t : KeyTbl) : Key :=
 
 def keyTbl : KeyTbl := [
   (97, [(3, [([112, 112], .kApp), ([114, 103], .kArg), ([108, 108], .kAll)]), (5, [([120, 105, 111, 109], .kAxiom)])]),
-  (98, [(4, [([111, 100, 121], .kBody), ([118, 97, 114], .kBvar)]), (10, [([105, 110, 100, 101, 114, 73, 110, 102, 111], .kBinderInfo)])]),
+  (98, [(4, [([111, 100, 121], .kBody), ([118, 97, 114], .kBvar)]), (10, [([105, 110, 100, 101, 114, 73, 110, 102, 111], .kBinderInfo)]), (12, [([121, 116, 101, 65, 114, 114, 97, 121, 86, 97, 108], .kByteArrayVal)])]),
   (99, [(5, [([111, 110, 115, 116], .kConst), ([116, 111, 114, 115], .kCtors)]), (4, [([116, 111, 114], .kCtor), ([105, 100, 120], .kCidx)])]),
   (100, [(3, [([101, 102], .kDef)])]),
   (102, [(2, [([110], .kFn)]), (7, [([111, 114, 97, 108, 108, 69], .kForallE)])]),
-  (104, [(5, [([105, 110, 116, 115], .kHints)])]),
-  (105, [(2, [([101], .kIe), ([110], .kIn), ([108], .kIl)]), (1, [([], .kI)]), (3, [([100, 120], .kIdx)]), (4, [([109, 97, 120], .kImax)]), (9, [([110, 100, 117, 99, 116, 105, 118, 101], .kInductive)]), (5, [([115, 82, 101, 99], .kIsRec)]), (11, [([115, 82, 101, 102, 108, 101, 120, 105, 118, 101], .kIsReflexive)]), (8, [([115, 85, 110, 115, 97, 102, 101], .kIsUnsafe)]), (6, [([110, 100, 117, 99, 116], .kInduct)])]),
+  (104, [(5, [([105, 110, 116, 115], .kHints)]), (6, [([97, 115, 69, 116, 97], .kHasEta)]), (12, [([97, 115, 76, 97, 114, 103, 101, 69, 108, 105, 109], .kHasLargeElim)]), (14, [([97, 115, 80, 114, 111, 106, 101, 99, 116, 105, 111, 110, 115], .kHasProjections)])]),
+  (105, [(2, [([101], .kIe), ([110], .kIn), ([108], .kIl)]), (1, [([], .kI)]), (3, [([100, 120], .kIdx), ([115, 75], .kIsK)]), (4, [([109, 97, 120], .kImax)]), (9, [([110, 100, 117, 99, 116, 105, 118, 101], .kInductive)]), (5, [([115, 82, 101, 99], .kIsRec)]), (11, [([115, 82, 101, 102, 108, 101, 120, 105, 118, 101], .kIsReflexive)]), (8, [([115, 85, 110, 115, 97, 102, 101], .kIsUnsafe)]), (6, [([110, 100, 117, 99, 116], .kInduct)]), (15, [([115, 73, 109, 112, 114, 101, 100, 105, 99, 97, 116, 105, 118, 101], .kIsImpredicative)])]),
   (107, [(4, [([105, 110, 100], .kKind)]), (1, [([], .kK)])]),
   (108, [(3, [([97, 109], .kLam)]), (4, [([101, 116, 69], .kLetE)]), (11, [([101, 118, 101, 108, 80, 97, 114, 97, 109, 115], .kLevelParams)])]),
   (109, [(3, [([97, 120], .kMax)]), (4, [([101, 116, 97], .kMeta)])]),
@@ -116,6 +116,24 @@ theorem litsAt_10 (b : ByteArray) (j : USize) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 : U
   have : j + USize.ofNat 0 = j := by rw [show USize.ofNat 0 = 0 from rfl]; simp
   rw [this]; try rfl
 
+theorem litsAt_11 (b : ByteArray) (j : USize) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 : UInt8) :
+    litsAt b j [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10] 0 = lit11 b j c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 := by
+  simp only [litsAt, lit11, Bool.and_true, Bool.and_assoc]
+  have : j + USize.ofNat 0 = j := by rw [show USize.ofNat 0 = 0 from rfl]; simp
+  rw [this]; try rfl
+
+theorem litsAt_13 (b : ByteArray) (j : USize) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 : UInt8) :
+    litsAt b j [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12] 0 = lit13 b j c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 := by
+  simp only [litsAt, lit13, Bool.and_true, Bool.and_assoc]
+  have : j + USize.ofNat 0 = j := by rw [show USize.ofNat 0 = 0 from rfl]; simp
+  rw [this]; try rfl
+
+theorem litsAt_14 (b : ByteArray) (j : USize) (c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 : UInt8) :
+    litsAt b j [c0, c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13] 0 = lit14 b j c0 c1 c2 c3 c4 c5 c6 c7 c8 c9 c10 c11 c12 c13 := by
+  simp only [litsAt, lit14, Bool.and_true, Bool.and_assoc]
+  have : j + USize.ofNat 0 = j := by rw [show USize.ofNat 0 = 0 from rfl]; simp
+  rw [this]; try rfl
+
 theorem litsAt_0 (b : ByteArray) (j : USize) : litsAt b j [] 0 = true := rfl
 
 
@@ -126,7 +144,7 @@ theorem keyAt_eq (b : ByteArray) (i kl : USize) : keyAt b i kl = evalK b i kl ke
   generalize byteAt b (i + 1) = x
   generalize i + 1 + 1 = j
   split <;> simp only [keyTbl, evalBytes, evalLens, firstLit, litsAt_0, litsAt_1, litsAt_2, litsAt_3,
-    litsAt_4, litsAt_5, litsAt_6, litsAt_7, litsAt_8, litsAt_9, litsAt_10, ↓reduceIte] <;> simp_all
+    litsAt_4, litsAt_5, litsAt_6, litsAt_7, litsAt_8, litsAt_9, litsAt_10, litsAt_11, litsAt_13, litsAt_14, ↓reduceIte] <;> simp_all (maxSteps := 1000000)
 /-! ## On a list -/
 
 def byteL (bs : List UInt8) (p : Nat) : UInt8 := bs[p]?.getD 0
@@ -148,12 +166,6 @@ def bytesL (bs : List UInt8) (j kl : Nat) (x : UInt8) : KeyTbl → Key
   | (y, lens) :: r => if x = y then lensL bs j kl lens else bytesL bs j kl x r
 
 def evalKL (bs : List UInt8) (i kl : Nat) : Key := bytesL bs (i + 2) kl (byteL bs (i + 1)) keyTbl
-
-theorem usize_add_toNat (h64 : System.Platform.numBits = 64) (a : USize) (k : Nat) (h : a.toNat + k < 2 ^ 64) :
-    (a + USize.ofNat k).toNat = a.toNat + k := by
-  rw [USize.toNat_add, USize.toNat_ofNat']
-  simp only [USize.size_eq_two_pow, h64]
-  rw [Nat.mod_eq_of_lt (by omega : k < 2 ^ 64)]; exact Nat.mod_eq_of_lt h
 
 theorem litsAt_L {b : ByteArray} (hp : Plat b) (j : USize) :
     ∀ (cs : List UInt8) (k : Nat), j.toNat + k + cs.length < 2 ^ 64 →
@@ -221,6 +233,12 @@ theorem keyAt_L {b : ByteArray} (hp : Plat b) (i kl : USize) (hi : i.toNat + 18 
     rw [show (i + 1 + 1) = (i + 1) + USize.ofNat 1 from rfl, usize_add_toNat hp.bits _ 1 (by omega), h1]
   rw [evalBytes_L hp _ kl _ (by omega) keyTbl keyTbl_short, h2, byteAt_eq hp, h1]
   rfl
+
+/-- con-leche's `keyOfMember` at a key its in-place classifier knows (a key written with escapes takes
+con-leche's slow path; the Pancake scanner rejects it). -/
+theorem keyOfMember_eq {b : ByteArray} {i ke : USize} (h : keyAt b i (ke - (i + 1)) ≠ .kUnknown) :
+    keyOfMember b i ke = keyAt b i (ke - (i + 1)) := by
+  rw [keyOfMember]; simp only [bne_iff_ne, ne_eq, h, not_false_eq_true, ↓reduceIte]
 
 theorem litsL_shift (bs : List UInt8) (j : Nat) :
     ∀ (cs : List UInt8) (k : Nat), litsL bs j cs (k + 1) = litsL bs (j + 1) cs k := by

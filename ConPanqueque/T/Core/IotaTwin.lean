@@ -128,13 +128,6 @@ theorem RO.pinEmptyLevels : RO ConRon.Arena.pinEmptyLevels := by
   unfold ConRon.Arena.pinEmptyLevels
   exact RO.bind RO.get (fun s => RO.ite _ (RO.pure _) (RO.fail _))
 
-theorem RO.isStrLit (h : EIdx) : RO (ConRon.Arena.isStrLit h) := by
-  unfold ConRon.Arena.isStrLit
-  refine RO.ite _ (RO.bind (RO.viewLit h) (fun o => ?_)) (RO.pure _)
-  rcases o with _ | l
-  · exact RO.failDanglingE
-  · cases l <;> exact RO.pure _
-
 theorem RO.isNatSuccApp (e : EIdx) : RO (ConRon.Arena.isNatSuccApp e) := by
   unfold ConRon.Arena.isNatSuccApp
   refine RO.ite _ (RO.bind (RO.view e) (fun v => ?_)) (RO.pure _)
@@ -179,41 +172,6 @@ theorem prepareMajorWhnf_view (mode : ConLeche.CheckMode) (r : CoreFnsA) (fe : I
   obtain ⟨_, _, _, h4⟩ := bind_ok_inv h2
   exact majorToCtor_view mode r fe d c isK rules _ _ mv s' h4
 
-theorem prepareMajor_view (mode : ConLeche.CheckMode) (r : CoreFnsA) (fe : IFEnv) (d : Nat) (c : NIdx)
-    (isK : Bool) (rules : List IRecRule) (m : EIdx) (s : AState) (mv : MajorView) (s' : AState)
-    (h : prepareMajor mode r fe d c isK rules m s = .ok (mv, s')) : CtorOK fe mv s' := by
-  unfold prepareMajor at h
-  cases isK
-  · simp only [Bool.false_eq_true, ite_false] at h
-    have hrest : ∀ (vE : MajorView) s1, CtorOK fe vE s1 →
-        (if vE.isCtor = true then (isNatSuccApp vE.expr >>= fun b =>
-            if b = true then prepareMajorWhnf mode r fe d c false rules vE.expr else pure vE)
-          else prepareMajorWhnf mode r fe d c false rules vE.expr) s1 = .ok (mv, s') → CtorOK fe mv s' := by
-      intro vE s1 hv1 h2
-      by_cases hc : vE.isCtor = true
-      · rw [ite_eq_left hc] at h2
-        obtain ⟨b, s2, h3, h4⟩ := bind_ok_inv h2
-        have e3 := RO.isNatSuccApp vE.expr s1 b s2 h3
-        cases b
-        · simp only [Bool.false_eq_true, ite_false] at h4
-          obtain ⟨rfl, rfl⟩ := pure_ok_inv h4
-          rw [e3]; exact hv1
-        · simp only [ite_true] at h4
-          exact prepareMajorWhnf_view mode r fe d c false rules _ _ mv s' h4
-      · rw [ite_eq_right hc] at h2
-        exact prepareMajorWhnf_view mode r fe d c false rules _ _ mv s' h2
-    obtain ⟨b, s0, h0, h1'⟩ := bind_ok_inv h
-    cases b
-    · simp only [Bool.false_eq_true, ite_false] at h1'
-      obtain ⟨vE, s1, h1, h2⟩ := bind_ok_inv h1'
-      exact hrest vE s1 (majorToCtor_view mode r fe d c false rules m s0 vE s1 h1) h2
-    · simp only [ite_true] at h1'
-      obtain ⟨vE, s1, h1, h2⟩ := bind_ok_inv h1'
-      obtain ⟨rfl, rfl⟩ := pure_ok_inv h1
-      exact hrest _ _ (fun hc => by simp [MajorView.isCtor] at hc) h2
-  · simp only [ite_true] at h
-    exact majorToCtor_view mode r fe d c true rules m s mv s' h
-
 /-- The ι step's fire certificate (`fam`), as the twin computes it. -/
 def iotaFam (mode : ConLeche.CheckMode) (r : CoreFnsA) (fe : IFEnv) (depth : Nat) (cv : IConstantVal) (us : LsIdx)
     (mI rP : Nat) (isK : Bool) (args : List EIdx) (usj : LsIdx) (cvj : IConstantVal) (cnP : Nat) (induct : NIdx)
@@ -224,7 +182,7 @@ def iotaFam (mode : ConLeche.CheckMode) (r : CoreFnsA) (fe : IFEnv) (depth : Nat
   else do
     let cmpL ← recFireLevels rl cv.levelParams us cvj.levelParams
     if ← iotaCase3At r fe isK induct cmpL then do
-      if ← liftFueled "level comparison" (← lvlsEq? usj cmpL) then do
+      if ← lvlsEq? usj cmpL then do
         let cmpA ← recFireArgs rl cnP cv.levelParams us args rP
         if ← defEqList r fe depth (margs.take cnP) cmpA then do
           let tyC ← constTyAt cvj usj
@@ -236,9 +194,30 @@ def iotaFam (mode : ConLeche.CheckMode) (r : CoreFnsA) (fe : IFEnv) (depth : Nat
       else pure false
     else pure true
 
+/-- A rule's right-hand side under its `k` leading λs, at the levels `us`. -/
+def ruleRaw (k : Nat) (rhs : EIdx) (lps : List NIdx) (us : LsIdx) : AM EIdx := do
+  let b ← lamBody k rhs
+  instLPFast coreWalkFuel lps us b
+
+/-- The reduct of a certified ι step. -/
+def iotaFire (c : NIdx) (us : LsIdx) (lps : List NIdx) (ctor : NIdx) (rhs : EIdx) (nf rP : Nat) (e : EIdx) (ne : Nat)
+    (args margs : List EIdx) (cnP : Nat) : AM EIdx := do
+  let pn ← dropArgs (ne - rP) e
+  if ← looseBVarsBoundedFast coreWalkFuel 0 pn then do
+    let body ← ruleBodyAt c ctor lps rhs rP nf us
+    let p := if rP < args.length then rP else args.length
+    let q := if cnP < margs.length then cnP else margs.length
+    instantiateListFast coreWalkFuel body (iotaValsAt pn args.toArray p margs.toArray q) 0
+  else do
+    let body ← ruleRaw (rP + nf) rhs lps us
+    let p := if rP < args.length then rP else args.length
+    let q := if cnP < margs.length then cnP else margs.length
+    instantiateListFast coreWalkFuel body (iotaVals args.toArray p margs.toArray q) 0
+
 /-- The ι step past the major's classification. -/
 def iotaTail (mode : ConLeche.CheckMode) (r : CoreFnsA) (fe : IFEnv) (depth : Nat) (c : NIdx) (us : LsIdx)
-    (cv : IConstantVal) (mI rP : Nat) (isK : Bool) (rules : List IRecRule) (args : List EIdx) :
+    (cv : IConstantVal) (mI rP : Nat) (isK : Bool) (rules : List IRecRule) (e : EIdx) (ne : Nat)
+    (args : List EIdx) :
     MajorView → AM (Option EIdx)
   | .ctor major cj usj cvj cnP _ induct =>
     match findRule rules cj with
@@ -247,12 +226,7 @@ def iotaTail (mode : ConLeche.CheckMode) (r : CoreFnsA) (fe : IFEnv) (depth : Na
       if margs.length = cnP + rl.nfields then do
         let fam ← iotaFam mode r fe depth cv us mI rP isK args usj cvj cnP induct rl margs
         if fam then do
-          let body ← ruleBodyAt c rl.ctor cv.levelParams rl.rhs
-            (rP + rl.nfields) us
-          let p := if rP < args.length then rP else args.length
-          let q := if cnP < margs.length then cnP else margs.length
-          let x ← instantiateListFast coreWalkFuel body
-            (iotaVals args.toArray p margs.toArray q) 0
+          let x ← iotaFire c us cv.levelParams rl.ctor rl.rhs rl.nfields rP e ne args margs cnP
           pure (some x)
         else pure none
       else pure none
@@ -264,15 +238,16 @@ theorem ite_bind' {α β : Type} (c : Prop) [Decidable c] (a b : AM α) (k : α 
   split <;> rfl
 
 theorem iotaRecAt_eq (mode : ConLeche.CheckMode) (r : CoreFnsA) (fe : IFEnv) (depth : Nat) (c : NIdx) (us : LsIdx)
-    (cv : IConstantVal) (mI rP : Nat) (isK : Bool) (rules : List IRecRule) (sargs : Array EIdx) :
-    iotaRecAt mode r fe depth c us cv mI rP isK rules sargs =
+    (cv : IConstantVal) (mI rP : Nat) (isK : Bool) (rules : List IRecRule) (e : EIdx) (ne : Nat)
+    (sargs : Array EIdx) :
+    iotaRecAt mode r fe depth c us cv mI rP isK rules e ne sargs =
       (peelPis (mI + 1) cv.type >>= fun o => match o with
         | none => pure none
         | some _ => internE (.bvar 0) >>= fun b0 =>
           prepareMajor mode r fe depth c isK rules (sargs.toList.getD mI b0) >>= fun mv =>
-            iotaTail mode r fe depth c us cv mI rP isK rules sargs.toList mv) := by
+            iotaTail mode r fe depth c us cv mI rP isK rules e ne sargs.toList mv) := by
   unfold iotaRecAt iotaTail
-  simp only [iotaFam, bind_assoc, ite_bind', pure_bind]
+  simp only [iotaFam, iotaFire, ruleRaw, bind_assoc, ite_bind', pure_bind]
   rfl
 
 theorem ctorView_ctor_inv (fe : IFEnv) (e : EIdx) (s : AState) (e' : EIdx) (cj : NIdx) (usj : LsIdx)

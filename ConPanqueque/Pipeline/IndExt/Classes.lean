@@ -94,21 +94,21 @@ theorem classRead_congr {f g : Name → Nat} {nP : Nat} {recs : List RecShape} {
 
 /-! ## The class check's environment -/
 
-theorem classEnvAgree_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) (p : BlockShape) :
-    ClassEnvAgree (fueledOps .verified F) p (mkFEnv A₁) (mkFEnv A₂) := by
+theorem classEnvAgree_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (p : BlockShape) :
+    ClassEnvAgree (pureOps .verified) p (mkFEnv A₁) (mkFEnv A₂) := by
   intro I cv caps _ hI
   rw [mkFEnv_find?] at hI
   refine ⟨by rw [mkFEnv_find?, mkFEnv_find?, hx.find _ _ hI, hI], ?_, ?_⟩
   · unfold targetCtorsOf
     rw [mkFEnv_find?_fun, mkFEnv_find?_fun]
-    have hs : ∃ q, nestContainer ⟨[], [], 0, [], [], .zero, A₁.find?, []⟩ I = some q := by
+    have hs : ∃ q, nestContainer ⟨[], [], 0, [], [], .zero, A₁.find?, [], false⟩ I = some q := by
       unfold nestContainer
       simp only [hI]
       split <;> exact ⟨_, rfl⟩
     obtain ⟨q, hq⟩ := hs
     rw [hq]
-    exact nestContainer_ext hc hx (ctx := ⟨[], [], 0, [], [], .zero, A₁.find?, []⟩) rfl hq
-  · exact ConLeche.Model.familyTelescope_ext hx F caps (hx.facts.type hI)
+    exact nestContainer_ext hc hx (ctx := ⟨[], [], 0, [], [], .zero, A₁.find?, [], false⟩) rfl hq
+  · exact ConLeche.Model.familyTelescope_ext hx caps (hx.facts.type hI)
 
 /-! ## Free variables of the class keys -/
 
@@ -164,30 +164,30 @@ theorem classKeys_facts {nP : Nat} {params : List Expr} (hpar : ResL A₁ params
 
 /-! ## The outside classes' pins -/
 
-theorem targetPinTys_res {A : Env} (F d : Nat) :
+theorem targetPinTys_res {A : Env} (d : Nat) :
     ∀ (xs : List Expr), (∀ x ∈ xs, FvRes A x) →
-      targetPinTys (m := CheckM) (fueledOps .verified F) A d xs = .ok () → ResL A xs
+      targetPinTys (m := CheckM) (pureOps .verified) A d xs = .ok () → ResL A xs
   | [], _, _ => fun _ hx => nomatch hx
   | x :: xs, hf, h => by
     unfold targetPinTys at h
     obtain ⟨t, ht, h⟩ := exceptBind_ok h
     have hx := inferType_ok_res (hf x (List.mem_cons_self ..)) ht
-    have ih := targetPinTys_res F d xs (fun y hy => hf y (List.mem_cons_of_mem _ hy)) h
+    have ih := targetPinTys_res d xs (fun y hy => hf y (List.mem_cons_of_mem _ hy)) h
     intro y hy
     rcases List.mem_cons.mp hy with rfl | hy
     · exact hx
     · exact ih y hy
 
-theorem targetPinTys_ext (hx : EnvExt A₁ A₂) (F d : Nat) :
+theorem targetPinTys_ext (hx : EnvExt A₁ A₂) (d : Nat) :
     ∀ (xs : List Expr), ResL A₁ xs →
-      targetPinTys (m := CheckM) (fueledOps .verified F) A₁ d xs = .ok () →
-      targetPinTys (m := CheckM) (fueledOps .verified F) A₂ d xs = .ok ()
+      targetPinTys (m := CheckM) (pureOps .verified) A₁ d xs = .ok () →
+      targetPinTys (m := CheckM) (pureOps .verified) A₂ d xs = .ok ()
   | [], _, _ => rfl
   | x :: xs, hr, h => by
     unfold targetPinTys at h ⊢
     have hx0 := hr x (List.mem_cons_self ..)
-    exact okBind h (fun y hy => by rw [(ops_infer hx F d hx0).1]; exact hy)
-      (fun _ _ h => targetPinTys_ext hx F d xs (fun y hy => hr y (List.mem_cons_of_mem _ hy)) h)
+    exact okBind h (fun y hy => by rw [(ops_infer hx d hx0).1]; exact hy)
+      (fun _ _ h => targetPinTys_ext hx d xs (fun y hy => hr y (List.mem_cons_of_mem _ hy)) h)
 
 /-! ## One class, checked as a major -/
 
@@ -199,20 +199,20 @@ theorem getAppArgs_const_mkAppN (I : Name) (us : List Level) (ds : List Expr) :
     (Expr.mkAppN (.const I us) ds).getAppArgs = ds := by
   rw [Expr.getAppArgs_mkAppN]; rfl
 
-theorem classMajor_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) (p : BlockShape)
+theorem classMajor_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (p : BlockShape)
     {params : List Expr} (hpar : ResL A₁ params) {key : ClassKey} {M : TargetMajor}
     (hds : ∀ x ∈ key.ds, FvRes A₁ x)
-    (hM : targetMajorOf (fueledOps .verified F) (mkFEnv A₁) p params params
+    (hM : targetMajorOf (pureOps .verified) (mkFEnv A₁) p params params
       (Expr.mkAppN (.const key.ind key.lvls) key.ds) = .ok M)
-    (hu : targetMajorPins (fueledOps .verified F) (mkFEnv A₁) p.nP M = .ok ()) :
-    targetMajorOf (fueledOps .verified F) (mkFEnv A₂) p params params
+    (hu : targetMajorPins (pureOps .verified) (mkFEnv A₁) p.nP M = .ok ()) :
+    targetMajorOf (pureOps .verified) (mkFEnv A₂) p params params
       (Expr.mkAppN (.const key.ind key.lvls) key.ds) = .ok M ∧
-    targetMajorPins (fueledOps .verified F) (mkFEnv A₂) p.nP M = .ok () ∧
+    targetMajorPins (pureOps .verified) (mkFEnv A₂) p.nP M = .ok () ∧
     (key.ind ∈ p.memberNames ∨ ∃ cv caps, A₁.find? key.ind = some (.indInfo cv caps)) ∧
     M.ind = key.ind ∧
     (M.member = none → ∃ cv caps, A₁.find? M.ind = some (.indInfo cv caps)) ∧
     ResL A₁ M.ds := by
-  have hM2 := targetMajorOf_transport (classEnvAgree_ext hc hx F p) hM
+  have hM2 := targetMajorOf_transport (classEnvAgree_ext hc hx p) hM
   refine ⟨hM2, ?_⟩
   obtain ⟨⟨R⟩, -⟩ := targetMajorOf_run hM
   cases R with
@@ -234,23 +234,23 @@ theorem classMajor_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : 
     simp only [Option.isNone_none, ↓reduceIte] at hu ⊢
     obtain ⟨u, hpt, hfk⟩ := exceptBind_ok hu
     have hres : ResL A₁ (key.ds.take nPc) :=
-      targetPinTys_res F _ _ (fun x hm => hds x (List.mem_of_mem_take hm)) hpt
+      targetPinTys_res _ _ (fun x hm => hds x (List.mem_of_mem_take hm)) hpt
     refine ⟨?_, Or.inr ⟨cv, caps, hI⟩, trivial, fun _ => ⟨cv, caps, hI⟩, hres⟩
-    have hpt2 := targetPinTys_ext hx F _ _ hres hpt
-    have hfk2 : familyKeyCheck (fueledOps .verified F) (mkFEnv A₁).env (mkFEnv A₁).find? p.nP
+    have hpt2 := targetPinTys_ext hx _ _ hres hpt
+    have hfk2 : familyKeyCheck (pureOps .verified) (mkFEnv A₁).env (mkFEnv A₁).find? p.nP
         key.ind key.lvls (key.ds.take nPc) = .ok () := by cases u; exact hfk
     rw [mkFEnv_find?_fun] at hfk2
-    have hfk3 := familyKeyCheck_ext hx F p.nP key.ind key.lvls hres hfk2
+    have hfk3 := familyKeyCheck_ext hx p.nP key.ind key.lvls hres hfk2
     rw [← mkFEnv_find?_fun A₂] at hfk3
     simp only [bind, Except.bind]
     rw [mkFEnv_env, hpt2]
     exact hfk3
 
-theorem classMajors_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) (p : BlockShape)
+theorem classMajors_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (p : BlockShape)
     {params : List Expr} (hpar : ResL A₁ params) :
     ∀ (keys : List ClassKey) (Ms : List TargetMajor), (∀ key ∈ keys, ∀ x ∈ key.ds, FvRes A₁ x) →
-      classMajors (m := CheckM) (fueledOps .verified F) (mkFEnv A₁) p params keys = .ok Ms →
-      classMajors (m := CheckM) (fueledOps .verified F) (mkFEnv A₂) p params keys = .ok Ms ∧
+      classMajors (m := CheckM) (pureOps .verified) (mkFEnv A₁) p params keys = .ok Ms →
+      classMajors (m := CheckM) (pureOps .verified) (mkFEnv A₂) p params keys = .ok Ms ∧
       (∀ key ∈ keys, key.ind ∈ p.memberNames ∨ ∃ cv caps, A₁.find? key.ind = some (.indInfo cv caps)) ∧
       (∀ M ∈ Ms, M.member = none → ∃ cv caps, A₁.find? M.ind = some (.indInfo cv caps)) ∧
       (∀ M ∈ Ms, ResL A₁ M.ds)
@@ -265,12 +265,12 @@ theorem classMajors_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F :
     obtain ⟨Ms', hMs, h⟩ := exceptBind_ok h
     simp only [pure, Except.pure, Except.ok.injEq] at h
     subst h
-    have hu' : targetMajorPins (fueledOps .verified F) (mkFEnv A₁) p.nP M = .ok () := by
+    have hu' : targetMajorPins (pureOps .verified) (mkFEnv A₁) p.nP M = .ok () := by
       cases u; exact hu
     obtain ⟨hM2, hu2, hhead, -, hMst, hMds⟩ :=
-      classMajor_ext hc hx F p hpar (hds key (List.mem_cons_self ..)) hM hu'
+      classMajor_ext hc hx p hpar (hds key (List.mem_cons_self ..)) hM hu'
     obtain ⟨ih1, ih2, ih3, ih4⟩ :=
-      classMajors_ext hc hx F p hpar keys Ms' (fun k hk => hds k (List.mem_cons_of_mem _ hk)) hMs
+      classMajors_ext hc hx p hpar keys Ms' (fun k hk => hds k (List.mem_cons_of_mem _ hk)) hMs
     refine ⟨?_, fun k hk => ?_, fun M' hM' => ?_, fun M' hM' => ?_⟩
     · simp only [hM2, hu2, ih1, bind, Except.bind, pure, Except.pure]
     · rcases List.mem_cons.mp hk with rfl | hk
@@ -296,17 +296,17 @@ theorem classNPcOf_ext (hx : EnvExt A₁ A₂) (p : BlockShape) {I : Name}
 /-- **The classes carry over** to an extension, with what later stages read of them: every
 class's parameters resolve at `A₁`, every outside class's head is a stored inductive of `A₁`, and
 every class head the pre-pass read is a member or a stored inductive of `A₁`. -/
-theorem checkBlockClasses_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) {p : BlockShape}
+theorem checkBlockClasses_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {p : BlockShape}
     {params : List Expr} (hpar : ResL A₁ params) (hlen : p.nP ≤ params.length)
     {rd : ClassRead} {Ms : List TargetMajor}
-    (h : checkBlockClasses (m := CheckM) (fueledOps .verified F) (mkFEnv A₁) p params = .ok (rd, Ms)) :
-    checkBlockClasses (m := CheckM) (fueledOps .verified F) (mkFEnv A₂) p params = .ok (rd, Ms) ∧
+    (h : checkBlockClasses (m := CheckM) (pureOps .verified) (mkFEnv A₁) p params = .ok (rd, Ms)) :
+    checkBlockClasses (m := CheckM) (pureOps .verified) (mkFEnv A₂) p params = .ok (rd, Ms) ∧
     (∀ M ∈ Ms, ResL A₁ M.ds) ∧
     (∀ M ∈ Ms, M.member = none → ∃ cv caps, A₁.find? M.ind = some (.indInfo cv caps)) ∧
     (∀ k ∈ rd.classes, k.ind ∈ p.memberNames ∨ ∃ cv caps, A₁.find? k.ind = some (.indInfo cv caps)) := by
   obtain ⟨R⟩ := checkBlockClasses_run h
   obtain ⟨hkds, hkind⟩ := classKeys_facts hpar hlen _ _ R.hkeys
-  obtain ⟨hMs2, hhead, hMst, hMds⟩ := classMajors_ext hc hx F p hpar _ _ hkds R.hMs
+  obtain ⟨hMs2, hhead, hMst, hMds⟩ := classMajors_ext hc hx p hpar _ _ hkds R.hMs
   have hcls : ∀ k ∈ rd.classes,
       k.ind ∈ p.memberNames ∨ ∃ cv caps, A₁.find? k.ind = some (.indInfo cv caps) := by
     intro k hk

@@ -750,11 +750,12 @@ structure LsRep {σ : Type} (t : PanSemStateFiniteExact 64 σ) (L : Layout) (FL 
   sl : TabAt t L 8 1 encList dWL st.scr.lists (mkN LsTag.list 1)
 
 /-- The literal table's probe hash: a `Nat` literal's is `finW` of its Lean hash (`litHash` computes it while
-copying the limbs), a string literal's the default `hashW` of its key. -/
+copying the limbs), a string or byte array literal's the default `hashW` of its key. -/
 def khLit (x : ConRon.Arena.LitNode) : BitVec 64 :=
   match x.l with
   | .natVal n => finW (foldW (ConPanqueque.Hash.natWords n)).toBitVec
   | .strVal s => hashW (Enc.encLit ⟨.strVal s⟩)
+  | .byteArrayVal b => hashW (Enc.encLit ⟨.byteArrayVal b⟩)
 
 open Enc in
 /-- The expression store in memory (kinds 9–18). -/

@@ -25,7 +25,8 @@ noncomputable def Cg : Ctx := C1 (codeMap []) [] [] P0
 /-- The code table the proofs use (the emitted one, `codeT` in `Start/Main4.lean`, adds `die`). -/
 noncomputable def codeTP : Code := codeMap (codeEntries Cg)
 
-theorem codeEntries_C1 (H EH : List (BitVec 64)) (P : Pins) : codeEntries (C1 codeTP H EH P) = codeEntries Cg := rfl
+theorem codeEntries_C1 (H EH : List (BitVec 64)) (P : Pins) : codeEntries (C1 codeTP H EH P) = codeEntries Cg := by
+  kernel_rfl
 
 theorem code_C1 (H EH : List (BitVec 64)) (P : Pins) :
     (C1 codeTP H EH P).code = codeMap (codeEntries (C1 codeTP H EH P)) := by rw [codeEntries_C1]; rfl
@@ -113,7 +114,7 @@ theorem initL_dom : ∀ p ∈ initL, p.1.toNat % 8 = 0 ∧ base ≤ p.1.toNat �
 /-- The verdict the program's return carries. -/
 def Verdict (nb : List (BitVec 8)) : Prop :=
   ∃ rc, ConLeche.Frontend.parseBytes (inputOf nb (leNat (nb.take 8))) = .ok rc ∧
-    ∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') [] rc.decls.toList
+    ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) [] rc.decls.toList
       = .ok (ConLeche.streamEnv rc.decls.toList)
 
 end ConPanqueque.Start

@@ -112,7 +112,7 @@ theorem nfg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     refine specR_assignI nfgDj _ (BitVec.ofNat 64 (base + j)) (by decide)
       (by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv]; rw [BitVec.ofNat_add_ofNat]) ?_
     refine specR_callNIH (C := ctxH C H) nfgQ fNqf nqfParams
-      ([vv nfgFu, vv nfgDj, .const 0, vv nfgA, vv nfgPg, vv nfgNs] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt) (nqfBody C)
+      ([vv nfgFu, vv nfgDj, .const 0, vv nfgA, vv nfgPg, vv nfgNs] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt nfgBd) (nqfBody C)
       ([BitVec.ofNat 64 n, BitVec.ofNat 64 (base + j), BitVec.ofNat 64 0, Enc.idxW a, cellA C pg, cellA C ons] ++
         cxW C om ctx pp) (by decide) rfl (by decide) hc.nqf
       ⟨by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv],
@@ -124,7 +124,7 @@ theorem nfg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv], trivial⟩
+        by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv], (by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv]), trivial⟩
       (PostNQF (ctxH C H)) (fun r w _ H' => ∃ op on, w = cellA C op ∧ H'[op]? = some (kindW r.1) ∧
         H'[op + 1]? = some (Enc.idxW r.2.1) ∧ H'[op + 2]? = some (cellA C on) ∧ NSRep C H' on r.2.2)
       (fun r w s' st ⟨H', op, on, hp', hw, h1, h2, h3, h4, hsr⟩ => ⟨H', hp', ⟨op, on, hw, h1, h2, h3, h4⟩, hsr⟩)
@@ -191,7 +191,7 @@ theorem nfg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
       fun r => pure r) (by simp) ?_
     refine specR_callNIH (C := ctxH C H3) nfgR fNfg nfgParams
       ([vv nfgFu, vv nfgBase, .op .sub [vv nfgNF, .const 1], .op .add [vv nfgJ, .const 1], vv nfgB2, vv nfgKs2,
-        vv nfgNds2, vv nfgPg, vv nfgNs2] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt) (nfgBody C)
+        vv nfgNds2, vv nfgPg, vv nfgNs2] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt nfgBd) (nfgBody C)
       ([BitVec.ofNat 64 n, BitVec.ofNat 64 base, BitVec.ofNat 64 nF, BitVec.ofNat 64 (j + 1), Enc.idxW b2,
         cellA C H2a.length, cellA C H3a.length, cellA C pg, cellA C on2] ++ cxW C om ctx pp) (by decide) rfl (by decide) hc.nfg
       ⟨by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv],
@@ -207,7 +207,7 @@ theorem nfg_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
         by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv],
         by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv],
-        by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv], trivial⟩
+        by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv], (by simp +decide [sev, Env.get_cons, Env.get, nfgParams, cxW, ctxEnv]), trivial⟩
       (PostNFG (ctxH C H3)) (fun r w _ H' => ∃ o ok on ons, w = cellA C o ∧ H'[o]? = some (cellA C ok) ∧
         BlkAt H' ok (r.1.map kindW) ∧ H'[o + 1]? = some (cellA C on) ∧ BlkAt H' on (r.2.1.map Enc.idxW) ∧
         H'[o + 2]? = some (Enc.idxW r.2.2.1) ∧ H'[o + 3]? = some (cellA C ons) ∧ NSRep C H' ons r.2.2.2)

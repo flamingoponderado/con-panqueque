@@ -132,7 +132,7 @@ theorem qtVd_spec (C : Ctx) (hok : CtxOK C)
   let Γ4 : Env := (kVh, BitVec.ofNat 64 k) :: Γ3
   have g4 : ∀ y, y ≠ kVh → y ≠ kT → y ≠ fz → y ≠ fy → Env.get Γ4 y = Env.get Γ y := fun y h h0 h1 h2 => by
     simp only [Γ4, Env.get_cons, ite_eq_right h]; exact g3 y h0 h1 h2
-  refine vdTail_spec C hok hnc hcN s Γ4 M D (fun x hx => hD x (by simp only [List.mem_append, List.mem_cons] at hx ⊢; tauto))
+  refine vdTail_spec C hok hnc hcN s Γ4 M D (fun x hx => hD x (by simp only [List.mem_append, List.mem_cons] at hx ⊢; grind))
     st F rb capD jN jL jE cap bufJ b hlay hreln hcap hcapN hbuf hdr hcapD cv.levelParams hus wpos hslot 6
     (Enc.idxW nmh) (Enc.idxW tyh) (BitVec.ofNat 64 k)
     (fun lpsH => .quotDecl (qkOfNat k) ⟨nmh, lpsH, tyh⟩)

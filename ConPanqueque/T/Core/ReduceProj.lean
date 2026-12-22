@@ -792,6 +792,16 @@ def tblFindP (C : Ctx) (x : MlS) (en : ExpHOL 64) (rest : ProgHOL 64) : ProgHOL 
   .seq (.store (.op .add [vv lKb, .const (BitVec.ofNat 64 (8 * 0))]) en)
     (.seq (.call (some (some (.local, x), none)) fMemoGet [.const (C.mG .tbl), .const 1]) rest)
 
+/-- A literal's projection (`litProj?`), given by name: its code and what it refines. -/
+def fLitPj := ofString "litProj"
+def lpjParams : List MlS := [sN, sI, sP]
+
+def LitPjAt (σ : Type) (C : Ctx) : Prop := ∀ H : List (BitVec 64), ∃ B : ProgHOL 64,
+  C.code.lookup fLitPj = some (lpjParams.map (fun p => (p, ShapeHOL.one)), B, .one) ∧
+  ∀ (s : AState) (sn : NIdx) (i : Nat) (c : EIdx), i < 2 ^ 64 →
+    SpecR (σ := σ) (Pre (ctxH C H) s (lpjParams.zip [Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW c])) B s
+      (litProj? C.fe sn i c) (UD.PostO (ctxH C H))
+
 /-- The fire certificate as the mode runs it: `projCert` at the verified mode, nothing at the trusted one. -/
 def rpcCert (v : Bool) : ProgHOL 64 :=
   if v then
@@ -803,7 +813,9 @@ def rpcLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, rqE, rqT, rqQ, r
   rqLp, rqLl, rqAl, rqB0, rqX, rqOk]
 
 def rpcCore (v : Bool) (C : Ctx) : ProgHOL 64 :=
-  (.seq (.call (some (some (.local, rqE), none)) fPl [vv kFu, vv kD, vv sP])
+  (.seq (.call (some (some (.local, rqX), none)) fLitPj [vv sN, vv sI, vv sP])
+  (.ite (.cmp .notEqual (vv rqX) (.const 0)) (.return (vv rqX))
+  (.seq (.assign .local rqE (vv sP))
   (tblFindP C rqT (vv sN)
   (.ite (.cmp .equal (vv rqT) (.const 0)) (.return (.const 0))
   (.seq (.assign .local rqQ (.op .sub [vv rqT, .const 1]))
@@ -832,7 +844,7 @@ def rpcCore (v : Bool) (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local rqX (.load .one (.op .add [vv rqA, .shift .lsl (.op .add [.op .add [vv rqNp, vv sI], .const 1]) (.const 3)])))
   (rpcCert v))))))))))))))))))))
   (.return (.const 0))))
-  (.return (.const 0))))))))
+  (.return (.const 0))))))))))
 
 def rpcBody (v : Bool) (C : Ctx) : ProgHOL 64 := prologue rpcLocals (rpcCore v C)
 
@@ -875,10 +887,6 @@ theorem rpc_none (C : Ctx) (vals : List (BitVec 64)) :
 
 /-- The code `reduceProjCore` calls. -/
 structure RpcCodes (C : Ctx) : Prop where
-  tc : TcCodes C
-  ttc : C.code.lookup fTc = some ([(tcH, ShapeHOL.one)], tcBody C, .one)
-  w : C.code.lookup fW = some (pmap kParams, whnfE C fWB, .one)
-  pl : C.code.lookup fPl = some (kParams.map (fun p => (p, ShapeHOL.one)), plBody, .one)
   mg : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one)
   mp : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one)
   af : C.code.lookup fGetAppFn = some ([(pFu, .one), (pH, .one)], getAppFnBody, .one)
@@ -888,8 +896,7 @@ structure RpcCodes (C : Ctx) : Prop where
   pp : C.code.lookup fPp = some (ppParams.map (fun p => (p, ShapeHOL.one)), ppBody, .one)
 
 theorem rpcCodes_H {C : Ctx} (hc : RpcCodes C) (H : List (BitVec 64)) : RpcCodes (ctxH C H) :=
-  ⟨⟨slCodes_H hc.tc.sl H, hc.tc.lit, hc.tc.ls, hc.tc.ic⟩, hc.ttc, hc.w, hc.pl, hc.mg, hc.mp, hc.af, hc.gaa, hc.bv,
-    hc.pc, hc.pp⟩
+  ⟨hc.mg, hc.mp, hc.af, hc.gaa, hc.bv, hc.pc, hc.pp⟩
 
 theorem arg_addr (C : Ctx) (o a b : Nat) (ha : a < 2 ^ 59) (hb : b < 2 ^ 59) :
     cellA C o + (BitVec.ofNat 64 a <<< (3 : Nat) + BitVec.ofNat 64 b <<< (3 : Nat) + 8#64) = cellA C (o + 1 + (a + b)) := by
@@ -899,19 +906,32 @@ theorem arg_addr (C : Ctx) (o a b : Nat) (ha : a < 2 ^ 59) (hb : b < 2 ^ 59) :
 
 theorem rpc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
     (hok : CtxOK C) (hc : RpcCodes C) (s : AState) (d : Nat) (sn : NIdx) (i : Nat) (c : EIdx) (hi : i < 2 ^ 64)
-    (hW : ∀ (H : List (BitVec 64)) s1, C.H <+: H → ∀ e', Callee (σ := σ) (ctxH C H) kParams
-      [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e'] (whnfE C fWB) s1 ((knot mode C n).whnf d e')
-      (PostK (ctxH C H))) :
+    (hLJ : LitPjAt σ C) :
     SpecR (σ := σ) (Pre C s (rpcParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW sn, BitVec.ofNat 64 i,
-      Enc.idxW c])) (rpcBody mode.verifiedChecks C) s (reduceProjCore mode (knot mode C n) C.fe d sn i c)
+      Enc.idxW c])) (rpcBody mode.verifiedChecks C) s (reduceProjCore mode C.fe sn i c)
       (UD.PostO C) := by
   refine specR_prologue (UD.postO_locals C) (rpc_none C _) ?_
   unfold rpcCore reduceProjCore
-  refine specR_callKH rqE fPl kParams [vv kFu, vv kD, vv sP] plBody
-    [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c] (by decide) rfl (by decide) hc.pl
+  obtain ⟨Blj, hclj, hslj⟩ := hLJ C.H
+  refine specR_callNIH rqX fLitPj lpjParams [vv sN, vv sI, vv sP] Blj
+    [Enc.idxW sn, BitVec.ofNat 64 i, Enc.idxW c] (by decide) rfl (by decide) hclj
     ⟨by simp +decide [Env.get, rpcParams, ctxEnv], by simp +decide [Env.get, rpcParams, ctxEnv],
-      by simp +decide [Env.get, rpcParams, ctxEnv], trivial⟩
-    (pl_spec ra mode n C hok hc.tc hc.ttc hc.w s d c hW) (fun e' s1 H1 hp1 => ?_)
+      by simp +decide [Env.get, rpcParams, ctxEnv], trivial⟩ (UD.PostO C)
+    (fun r w _ _ => w = optW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu lpjParams _ rfl hlk) (hslj s sn i c hi))
+    (fun r w s1 H1 hp1 hw => ?_)
+  subst hw
+  rcases r with _ | x
+  swap
+  · have hne : optW (some x) ≠ 0 := WB.idxW_succ_ne x
+    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne) (fun _ => ?_)
+      (fun h => absurd h (by decide))
+    exact specR_returnI _ (optW (some x)) (by simp) (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+    (fun _ => ?_)
+  refine specR_assignI rqE (vv sP) (Enc.idxW c) (by decide) (by simp +decide [Env.get, rpcParams, ctxEnv]) ?_
+  dsimp only
+  generalize c = e'
   have hok1 := ctxOK_H hok H1
   have hc1 := rpcCodes_H hc H1
   refine specR_tblFindI (C := ctxH C H1) hok1 hc.mg hc.mp rqT (vv sN) sn (by decide)

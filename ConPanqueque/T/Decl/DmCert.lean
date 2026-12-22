@@ -16,30 +16,6 @@ namespace ConPanqueque.T.Decl
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.Big ConPanqueque.T.WC
 open ConPanqueque.V.Enc
 
-/-- The certificate statements at word `w`: `[hypotheses, equation, next]` cells, `0` at the end. -/
-def StList (HB : BitVec 64) (H : List (BitVec 64)) : BitVec 64 → List (List EIdx × EIdx) → Prop
-  | w, [] => w = 0
-  | w, (hs, e) :: L => ∃ o wh w', w = HB + BitVec.ofNat 64 (8 * o) ∧ H[o]? = some wh ∧ EList HB H wh hs ∧
-      H[o + 1]? = some (Enc.idxW e) ∧ H[o + 2]? = some w' ∧ StList HB H w' L
-
-theorem stList_mono {HB : BitVec 64} {H H' : List (BitVec 64)} (hp : H <+: H') :
-    ∀ (L : List (List EIdx × EIdx)) (w : BitVec 64), StList HB H w L → StList HB H' w L
-  | [], _, h => h
-  | (_, _) :: L, _, ⟨o, wh, w', h1, h2, h3, h4, h5, h6⟩ =>
-    ⟨o, wh, w', h1, get_prefix h2 hp, eList_mono hp _ _ h3, get_prefix h4 hp, get_prefix h5 hp, stList_mono hp L w' h6⟩
-
-section
-variable {σ : Type}
-
-def PostEL (C : Ctx) (L : List EIdx) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
-  ∃ H', C.H <+: H' ∧ EList C.HB H' w L ∧ SR (ctxH C H') s' st
-
-theorem postEL_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
-    PostEL C a w s' st → PostEL C a w s' { st with locals := L } :=
-  fun _ _ _ _ _ ⟨H', hp, hl, hsr⟩ => ⟨H', hp, hl, sr_of_eq hsr rfl rfl rfl rfl⟩
-
-end
-
 /-! ## `substConst0List` -/
 
 def fSl := ofString "substConst0List"
@@ -119,7 +95,6 @@ end
 
 /-! ## `constsResolveAll` -/
 
-def fCra := ofString "constsResolveAll"
 
 def craBody : ProgHOL 64 := prologue [sbA, sbX, sbZ]
   (.ite (.cmp .equal (vv eqW) (.const 0)) (.return (.const 1))

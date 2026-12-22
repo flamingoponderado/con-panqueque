@@ -22,6 +22,14 @@ theorem find?_name {A : Env} {n : Name} {c : ConstantInfo} (h : A.find? n = some
   unfold Env.find? at h
   simpa using List.find?_some h
 
+/-- A class's container is stored. -/
+theorem targetCtorsOf_ind {A : Env} {I : Name} {q : Nat × List (ConstantVal × Nat)}
+    (h : targetCtorsOf (mkFEnv A) I = some q) : (A.find? I).isSome = true := by
+  obtain ⟨cv, caps, hI⟩ := nestContainer_found h
+  rw [show (⟨[], [], 0, [], [], .zero, (mkFEnv A).find?, [], false⟩ : NestCtx).find? = A.find? from
+    mkFEnv_find?_fun A] at hI
+  rw [hI]; rfl
+
 theorem targetCtorsOf_stored {A : Env} {I : Name} {q : Nat × List (ConstantVal × Nat)}
     (h : targetCtorsOf (mkFEnv A) I = some q) :
     ∀ c ∈ q.2, ∃ cv nP nF T, A.find? c.1.name = some (.ctorInfo cv nP nF T) := by
@@ -65,10 +73,11 @@ theorem targetCtorsOf_stored {A : Env} {I : Name} {q : Nat × List (ConstantVal 
       exact hmem x hx
   · cases h
 
-/-- What a class says of its constructors and its openers. -/
+/-- What a class says of its constructors, its openers and, when it is no member's, its container. -/
 def MajorFacts (A : Env) (p : BlockShape) (pfvs : List Expr) (M : TargetMajor) : Prop :=
-  M.pfvs = pfvs ∧ ∀ c ∈ M.ctors, (∃ ms ∈ p.members, c ∈ ms.ctors) ∨
-    ∃ cv nP nF T, A.find? c.1.name = some (.ctorInfo cv nP nF T)
+  M.pfvs = pfvs ∧ (∀ c ∈ M.ctors, (∃ ms ∈ p.members, c ∈ ms.ctors) ∨
+    ∃ cv nP nF T, A.find? c.1.name = some (.ctorInfo cv nP nF T)) ∧
+    (M.member.isNone = true → (A.find? M.ind).isSome = true)
 
 theorem targetMajorOf_facts {A : Env} {ops : CheckerOps CheckM} {p : BlockShape} {pfvs fvs : List Expr}
     {mty : Expr} {M : TargetMajor} (h : targetMajorOf ops (mkFEnv A) p pfvs fvs mty = .ok M) :
@@ -77,15 +86,13 @@ theorem targetMajorOf_facts {A : Env} {ops : CheckerOps CheckM} {p : BlockShape}
   refine ⟨hpf, ?_⟩
   cases R with
   | member I t ms hfn ht hms hpar nfs =>
-    intro c hc
-    exact Or.inl ⟨ms, List.mem_of_getElem? hms, hc⟩
+    exact ⟨fun c hc => Or.inl ⟨ms, List.mem_of_getElem? hms, hc⟩, fun h => nomatch h⟩
   | outside I us nPc nIdx ctors sI hfn ht hnq hct hdsLen hdsSc hment hinst hsort nfs =>
-    intro c hc
-    exact Or.inr (targetCtorsOf_stored hct c hc)
+    exact ⟨fun c hc => Or.inr (targetCtorsOf_stored hct c hc), fun _ => targetCtorsOf_ind hct⟩
 
-theorem classMajors_facts {A : Env} {F : Nat} {p : BlockShape} {pfvs : List Expr} :
+theorem classMajors_facts {A : Env} {p : BlockShape} {pfvs : List Expr} :
     ∀ {keys : List ClassKey} {Ms : List TargetMajor},
-      classMajors (m := CheckM) (fueledOps .verified F) (mkFEnv A) p pfvs keys = .ok Ms →
+      classMajors (m := CheckM) (pureOps .verified) (mkFEnv A) p pfvs keys = .ok Ms →
       ∀ M ∈ Ms, MajorFacts A p pfvs M
   | [], Ms, h, M, hM => by
     simp only [classMajors, pure, Except.pure, Except.ok.injEq] at h; subst h; exact nomatch hM
@@ -100,9 +107,9 @@ theorem classMajors_facts {A : Env} {F : Nat} {p : BlockShape} {pfvs : List Expr
     · exact targetMajorOf_facts h0
     · exact classMajors_facts h' M hM
 
-theorem checkBlockClasses_facts {A : Env} {F : Nat} {p : BlockShape} {params : List Expr} {rd : ClassRead}
+theorem checkBlockClasses_facts {A : Env} {p : BlockShape} {params : List Expr} {rd : ClassRead}
     {Ms : List TargetMajor}
-    (h : checkBlockClasses (m := CheckM) (fueledOps .verified F) (mkFEnv A) p params = .ok (rd, Ms)) :
+    (h : checkBlockClasses (m := CheckM) (pureOps .verified) (mkFEnv A) p params = .ok (rd, Ms)) :
     ∀ M ∈ Ms, MajorFacts A p params M := by
   unfold checkBlockClasses at h
   obtain ⟨rd', -, h⟩ := exceptBind_ok h
@@ -180,8 +187,37 @@ theorem find?_ctor_prepend {R : List ConstantInfo} {X : Env} (ts : List ProjTabl
       rw [List.find?_eq_none] at hr; exact absurd (hr x hx) (by simp)
     · exact ⟨cv, nP, nF, T, by rw [show Env.find? ⟨X.consts, ts⟩ n = X.find? n from rfl, hf]; rfl⟩
 
+theorem forIn_congr_mem {β : Type} {body₁ body₂ : TargetMajor → β → Except CheckError (ForInStep β)} :
+    ∀ (Ms : List TargetMajor) (b : β), (∀ M ∈ Ms, ∀ u, body₁ M u = body₂ M u) → forIn Ms b body₁ = forIn Ms b body₂
+  | [], _, _ => by simp
+  | M :: Ms, b, h => by
+    rw [List.forIn_cons, List.forIn_cons, h M (List.mem_cons_self ..)]
+    congr 1
+    funext r
+    cases r with
+    | done _ => rfl
+    | yield b' => exact forIn_congr_mem Ms b' (fun M' hM' => h M' (List.mem_cons_of_mem _ hM'))
+
+/-- The flags' check asks only whether the outside classes' containers have projections. -/
+theorem blockFlagsCheck_congr (p : BlockShape) (isRec : Bool) (Ms : List TargetMajor) {f g : Name → Bool}
+    (h : ∀ M ∈ Ms, M.member.isNone = true → f M.ind = g M.ind) :
+    blockFlagsCheck p isRec Ms f = blockFlagsCheck p isRec Ms g := by
+  unfold blockFlagsCheck
+  cases p.flags with
+  | none => rfl
+  | some fl =>
+    dsimp only
+    repeat' first
+      | rfl
+      | (refine forIn_congr_mem _ _ (fun M hM u => ?_)
+         cases hm : M.member with
+         | some _ => simp only [Option.isNone_some, Bool.false_and, Bool.false_eq_true, ite_false]
+         | none => rw [h M hM (by rw [hm]; rfl)])
+      | funext _
+      | congr 1
+
 /-- **The tail at an extension.** -/
-theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : TablesStored A₂) (F : Nat)
+theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : TablesStored A₂)
     (block : List ConstantInfo) (q : BlockPass Env) (hq : q.env₁ = A₁) (Q : List ProjTable)
     (hT : ∀ ms ∈ q.p.members, Res A₁ ms.cvT.type)
     (hMf : ∀ M ∈ q.cls, MajorFacts A₁ q.p q.params M) (hMo : ∀ M ∈ q.cls, ClassOutParams q.p.nP M)
@@ -190,15 +226,34 @@ theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : Tab
     (hRn : ∀ rc ∈ q.p.recs, NameOK rc.cvR.name ∧
       (consBlockCtors q.p.nP q.p.ctorGroups A₂).find? rc.cvR.name = none)
     (hwC : EnvWF (consBlockCtors q.p.nP q.p.ctorGroups A₁))
-    (h : checkBlockTail (m := CheckM) (fueledOps .verified F) block q Q = .ok ()) :
-    checkBlockTail (m := CheckM) (fueledOps .verified F) block { q with env₁ := A₂ } Q = .ok () := by
+    (h : checkBlockTail (m := CheckM) (pureOps .verified) block q Q = .ok ()) :
+    checkBlockTail (m := CheckM) (pureOps .verified) block { q with env₁ := A₂ } Q = .ok () := by
   subst hq
   unfold checkBlockTail at h ⊢
   dsimp only at h ⊢
+  -- the declared flags
+  obtain ⟨u, h0, h⟩ := exceptBind_ok h
+  rw [blockFlagsCheck_congr q.p (blockIsRec q.p) q.cls (f := fun n => (A₂.findTable? n).isSome)
+    (g := fun n => (q.env₁.findTable? n).isSome)
+    (fun M hM hn => by rw [hxA.table _ ((hMf M hM).2.2 hn)]), h0]
+  simp only [bind, Except.bind] at h ⊢
+  -- the ordinary field bound
+  obtain ⟨u, h0', h⟩ := exceptBind_ok h
+  cases u
+  have hbd : checkBlockBound (m := CheckM) (pureOps .verified) A₂ q.p = .ok () := by
+    unfold checkBlockBound at h0' ⊢
+    by_cases hb : q.p.boundedProp = true
+    · rw [ite_eq_left hb] at h0' ⊢
+      exact checkBlockCtors_ext hxA _ _ (fun c hc => by
+        obtain ⟨ms, hms, hc⟩ := List.mem_flatMap.mp hc
+        exact (hCn ms hms c hc).2) hT h0'
+    · rw [ite_eq_right hb]; rfl
+  rw [hbd]
+  simp only [bind, Except.bind] at h ⊢
   -- the index sorts
   obtain ⟨u, h1, h⟩ := exceptBind_ok h
   cases u
-  rw [checkBlockIdxSorts_ext hxA F q.p q.p.members hT h1]
+  rw [checkBlockIdxSorts_ext hxA q.p q.p.members hT h1]
   simp only [bind, Except.bind] at h ⊢
   -- the constructors' environment
   have eC : ∀ X : Env, consBlockCtors q.p.nP q.p.ctorGroups X = ⟨ctorsR q.p.nP q.p.ctorGroups ++ X.consts, X.tables⟩ :=
@@ -224,15 +279,15 @@ theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : Tab
     rw [eC]; exact res_prepend _ _ he
   -- the generated recursors
   obtain ⟨out, h2, h⟩ := exceptBind_ok h
-  have h2' : genRecCheck (m := CheckM) (fueledOps .verified F) (mkFEnv (consBlockCtors q.p.nP q.p.ctorGroups q.env₁))
+  have h2' : genRecCheck (m := CheckM) (pureOps .verified) (mkFEnv (consBlockCtors q.p.nP q.p.ctorGroups q.env₁))
       q.p (blockNestedBit q.p q.kinds) q.params q.tbl.toList q.rd q.cls block = .ok out := h2
   have hgr : GenRecRes (consBlockCtors q.p.nP q.p.ctorGroups q.env₁) q.p q.cls :=
     ⟨fun cv hcv => by
         simp only [BlockShape.formers, List.mem_map] at hcv
         obtain ⟨ms, hms, rfl⟩ := hcv; exact hresC (hT ms hms),
      fun M hM => by rw [(hMf M hM).1]; exact fun x hx => hresC (hpar x hx)⟩
-  have h2'' := genRecCheck_ext hxC htC F q.p _ q.params q.tbl.toList q.rd q.cls block hgr hRn h2'
-  show (checkBlockRec (m := CheckM) (fueledOps .verified F) (consBlockCtors q.p.nP q.p.ctorGroups A₂) q.p
+  have h2'' := genRecCheck_ext hxC htC q.p _ q.params q.tbl.toList q.rd q.cls block hgr hRn h2'
+  show (checkBlockRec (m := CheckM) (pureOps .verified) (consBlockCtors q.p.nP q.p.ctorGroups A₂) q.p
       (blockNestedBit q.p q.kinds) q.params q.tbl.toList q.rd q.cls block >>= _) = _
   unfold checkBlockRec
   rw [h2'']
@@ -246,63 +301,38 @@ theorem checkBlockTail_ext {A₁ A₂ : Env} (hxA : EnvExt A₁ A₂) (htA : Tab
     intro M hM c hc
     rw [eC]
     refine find?_ctor_prepend _ (fun c' hc' => by obtain ⟨g, -, c'', -, rfl⟩ := mem_ctorsR hc'; exact ⟨_, _, _, _, rfl⟩) ?_
-    rcases (hMf M hM).2 c hc with ⟨ms, hms, hc'⟩ | hst
+    rcases (hMf M hM).2.1 c hc with ⟨ms, hms, hc'⟩ | hst
     · left
       simp only [ctorsR, List.map_reverse, List.mem_reverse, List.map_flatMap, List.mem_flatMap, List.map_map]
       exact ⟨(ms.cvT.name, ms.ctors), List.mem_map_of_mem hms, by
         simp only [List.mem_map, Function.comp_def]
         exact ⟨c, hc', rfl⟩⟩
     · exact Or.inr hst
-  obtain ⟨hOres, hOct⟩ := genRecCheck_outFacts h2' hMs
-  have hwR := ConLeche.Cached.genRecCheck_recsWF hwC h2' hpl hMo
+  obtain ⟨hOres, -⟩ := genRecCheck_outFacts h2' hMs
+  have hwR := ConLeche.Cached.genRecCheck_bareWF hwC h2'
   have hnames := ConLeche.Cached.genRecCheck_out_names h2'
-  have hfreshO := genRecCheck_out_fresh h2'
-  have eR : ∀ X : Env, consBlockRecsT q.p 0 out X = ⟨(blockRecInfosTF q.p 0 out).reverse ++ X.consts, X.tables⟩ :=
-    fun X => consBlockRecsT_eq_infos q.p out 0 X
-  have hxR : EnvExt (consBlockRecsT q.p 0 out (consBlockCtors q.p.nP q.p.ctorGroups q.env₁))
-      (consBlockRecsT q.p 0 out (consBlockCtors q.p.nP q.p.ctorGroups A₂)) := by
-    rw [eR, eR]
-    have hnm : ∀ c ∈ (blockRecInfosTF q.p 0 out).reverse, ∃ g ∈ out, c.name = g.1.name := by
-      intro c hc
-      obtain ⟨g, hg, a, b, k, rfl⟩ := mem_blockRecInfosTF (List.mem_reverse.mp hc)
-      exact ⟨g, hg, rfl⟩
-    have hgrec : ∀ g ∈ out, ∃ rc ∈ q.p.recs, g.1.name = rc.cvR.name := by
-      intro g hg
-      have : g.1.name ∈ q.p.recs.map (·.cvR.name) := by rw [← hnames]; exact List.mem_map_of_mem hg
-      obtain ⟨rc, hrc, he⟩ := List.mem_map.mp this
-      exact ⟨rc, hrc, he.symm⟩
-    have := envExt_prepend (X₁ := consBlockCtors q.p.nP q.p.ctorGroups q.env₁)
-      (X₂ := consBlockCtors q.p.nP q.p.ctorGroups A₂) (blockRecInfosTF q.p 0 out).reverse [] hxC htC
-      (fun _ h => nomatch h)
-      (fun c hc => by
-        obtain ⟨g, hg, hcn⟩ := hnm c hc
-        obtain ⟨rc, hrc, hgn⟩ := hgrec g hg
-        rw [hcn, hgn]; exact hRn rc hrc)
-      (by rw [eR] at hwR; simpa using hwR)
-      (fun c hc cv mI rP isK rules he r hr => by
-        obtain ⟨g, hg, a, b, k, hge⟩ := mem_blockRecInfosTF (List.mem_reverse.mp hc)
-        rw [hge] at he
-        simp only [ConstantInfo.recInfo.injEq] at he
-        obtain ⟨-, -, -, -, rfl⟩ := he
-        obtain ⟨c', hc', hrc'⟩ := generatedRules_ctor hr
-        obtain ⟨cv', nP', nF', T', hf⟩ := hOct g hg c' hc'
-        refine ⟨cv', nP', nF', T', ?_⟩
-        have hnR : r.ctor ∉ ((blockRecInfosTF q.p 0 out).reverse).map (·.name) := by
-          intro hm
-          rw [List.map_reverse, List.mem_reverse, blockRecInfosTF_names] at hm
-          obtain ⟨o, ho, hon⟩ := List.mem_map.mp hm
-          have := hfreshO o ho
-          rw [hon, hrc', hf] at this; cases this
-        rw [find?_prepend_of_not_mem hnR, hrc']
-        simpa using hf)
-      (fun _ h => nomatch h)
-    simpa using this
+  have hxR : EnvExt (bareOut q.p out (consBlockCtors q.p.nP q.p.ctorGroups q.env₁))
+      (bareOut q.p out (consBlockCtors q.p.nP q.p.ctorGroups A₂)) := by
+    refine bareEnv_ext hxC htC q.p _ (fun x hx' => ?_) hwR
+    obtain ⟨g, hg, rfl⟩ := List.mem_map.mp hx'
+    have : g.1.name ∈ q.p.recs.map (·.cvR.name) := by rw [← hnames]; exact List.mem_map_of_mem hg
+    obtain ⟨rc, hrc, he⟩ := List.mem_map.mp this
+    dsimp only
+    rw [← he]; exact hRn rc hrc
   obtain ⟨u, h4, h⟩ := exceptBind_ok h
   cases u
   have hresR : ∀ {e}, Res (consBlockCtors q.p.nP q.p.ctorGroups q.env₁) e →
-      Res (consBlockRecsT q.p 0 out (consBlockCtors q.p.nP q.p.ctorGroups q.env₁)) e := fun he => by
-    rw [eR]; exact res_prepend _ _ he
-  rw [streamRecsCheck_ext hxR F q.p.recs out (fun g hg => ⟨hresR (hOres g hg).1, (hOres g hg).2⟩) h4]
+      Res (bareOut q.p out (consBlockCtors q.p.nP q.p.ctorGroups q.env₁)) e := fun he => by
+    unfold bareOut; rw [consBlockRecsBare_eq]; exact res_prepend _ _ he
+  have hro : ∀ g ∈ q.p.ruleOut out, Res (bareOut q.p out (consBlockCtors q.p.nP q.p.ctorGroups q.env₁)) g.1.type ∧
+      ∀ e ∈ g.2.2, Res (bareOut q.p out (consBlockCtors q.p.nP q.p.ctorGroups q.env₁)) e := by
+    intro g hg
+    unfold BlockShape.ruleOut at hg
+    split at hg
+    · obtain ⟨g', hg', rfl⟩ := List.mem_map.mp hg
+      exact ⟨hresR (hOres g' hg').1, fun _ he => nomatch he⟩
+    · exact ⟨hresR (hOres g hg).1, (hOres g hg).2⟩
+  rw [streamRecsCheck_ext hxR q.p.recs _ hro h4]
   simp only [bind, Except.bind] at h ⊢
   exact checkBlockTables_ext hxC Q h
 
@@ -316,12 +346,12 @@ theorem ctor_mem_of_map_eq {l l' : List MemberShape} (h : l'.map (·.ctors) = l.
 
 /-- **The block's check at an extension.** -/
 theorem checkBlock_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (ht2 : TablesStored X₂) (hca : CtorsAgree X₁ X₂)
-    (F : Nat) (block : List ConstantInfo) (p₀ : BlockShape) (hd : ∀ m ∈ p₀.members, m.declared = m.cvT)
+    (block : List ConstantInfo) (p₀ : BlockShape) (hd : ∀ m ∈ p₀.members, m.declared = m.cvT)
     (hnd : ((blockConstants p₀).map (·.name)).Nodup)
     (hfr2 : ∀ n ∈ (blockConstants p₀).map (·.name), NameOK n ∧ X₂.find? n = none) {E : Env}
-    (h : checkBlock (m := CheckM) (fueledOps .verified F) X₁ block p₀ = .ok E) :
-    checkBlock (m := CheckM) (fueledOps .verified F) X₂ block p₀ =
-      .ok (X₂.pushDelta (blockConstants p₀) ((blockTables p₀ p₀.members).getD [])) := by
+    (h : checkBlock (m := CheckM) (pureOps .verified) X₁ block p₀ = .ok E) :
+    checkBlock (m := CheckM) (pureOps .verified) X₂ block p₀ =
+      .ok (X₂.pushDelta (blockConstants p₀) ((blockTables p₀ p₀.projMembers).getD [])) := by
   have hE := ConLeche.Cached.checkBlock_pushes h
   rw [ConLeche.Cached.blockConstants_names] at hnd hfr2
   rw [List.nodup_append, List.nodup_append] at hnd
@@ -331,10 +361,10 @@ theorem checkBlock_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (ht2 : TablesSt
   simp only [bind, Except.bind] at h ⊢
   split at h
   · rename_i hg1
-    rw [if_pos hg1]
+    rw [ite_eq_left hg1]
     split at h
     · rename_i hg2
-      rw [if_pos hg2]
+      rw [ite_eq_left hg2]
       -- the members at their telescopes
       obtain ⟨ms, h1, h⟩ := exceptBind_ok h
       obtain ⟨hall, hdecl, hname, -, hctors⟩ := reduceMembers_inv hd h1
@@ -350,7 +380,7 @@ theorem checkBlock_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (ht2 : TablesSt
         exact List.mem_map.mpr ⟨m', hm', by rw [he]⟩
       have hCm : ∀ m ∈ ms, ∀ c ∈ m.ctors, c.1.name ∈ p₀.allCtors.map (·.1.name) := fun m hm c hc =>
         List.mem_map_of_mem (ctor_mem_of_map_eq hctors hm hc)
-      have hp := checkBlockPass_ext (p := { p₀ with members := ms }) hx ht2 hca F
+      have hp := checkBlockPass_ext (p := { p₀ with members := ms }) hx ht2 hca
         (fun m hm => hfr2 _ (List.mem_append_left _ (List.mem_append_left _ (hFm m hm))))
         (fun m hm => (hall m hm).name)
         (fun m hm c hc => (hfr2 _ (List.mem_append_left _ (List.mem_append_right _ (hCm m hm c hc)))).2)
@@ -358,7 +388,7 @@ theorem checkBlock_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (ht2 : TablesSt
       obtain ⟨h2', hqA, hxA, hcA, hqm, hpar, hpl, hMs, hT, hCr⟩ := hp
       rw [h2']
       simp only [bind, Except.bind] at h ⊢
-      cases hQ : blockTables p₀ p₀.members with
+      cases hQ : blockTables p₀ p₀.projMembers with
       | none => simp [hQ] at h; kill h
       | some Q =>
         simp only [hQ, unwrapOr, pure_bind, Option.getD_some] at h ⊢
@@ -405,7 +435,7 @@ theorem checkBlock_ext {X₁ X₂ : Env} (hx : EnvExt X₁ X₂) (ht2 : TablesSt
             have := tablesStored_prepend (X := X₂) ((((ms.map (·.declared)).zipIdx 0).map fun x =>
               ConstantInfo.indInfo x.1 (blockCapsAt q.p x.2 (blockIsRec p₀))).reverse) [] ht2
               (fun _ h => nomatch h)
-            simpa using this) F block q rfl Q
+            simpa using this) block q rfl Q
           (by rw [hqms]; exact hT) hMf hMo hpar (by
             obtain ⟨_, _, _, s0, _, _, hp1, _⟩ := ConLeche.checkBlockInds_shape hInd
             rw [hpl, hp1]; rfl)

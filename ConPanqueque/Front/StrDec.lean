@@ -242,37 +242,25 @@ theorem dcG_j (bs : List UInt8) (q : Nat) (ws : List (BitVec 64)) (w0 : BitVec 6
 
 theorem tokW_byte (bs : List UInt8) (J O : Nat) (hO : O < 4) :
     tokW bs J / 2 ^ (8 * O) % 2 ^ 8 = (tokL bs J).2.2 / 256 ^ O % 256 := by
-  have hd := tokN_dl (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5))
-  have hw := tokN_dw (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5)) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _)
+  have hd := tokL_dl bs J
+  have hw := tokL_dw bs J
   unfold tokW
-  unfold tokL at hd hw ⊢
-  generalize (tokN (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5))) = T at hd hw ⊢
+  generalize tokL bs J = T at hd hw ⊢
   obtain rfl | rfl | rfl | rfl : O = 0 ∨ O = 1 ∨ O = 2 ∨ O = 3 := by omega
   all_goals simp only [Nat.reducePow, Nat.reduceMul]; omega
 
 theorem tokW_dl (bs : List UInt8) (J : Nat) : tokW bs J / 2 ^ 32 % 2 ^ 4 = (tokL bs J).2.1 := by
-  have hd := tokN_dl (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5))
-  have hw := tokN_dw (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5)) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _)
+  have hd := tokL_dl bs J
+  have hw := tokL_dw bs J
   unfold tokW
-  unfold tokL at hd hw ⊢
-  generalize (tokN (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5))) = T at hd hw ⊢
+  generalize tokL bs J = T at hd hw ⊢
   simp only [Nat.reducePow]; omega
 
 theorem tokW_uk (bs : List UInt8) (J : Nat) : tokW bs J / 2 ^ 36 = (tokL bs J).1 := by
-  have hd := tokN_dl (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5))
-  have hw := tokN_dw (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5)) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _)
+  have hd := tokL_dl bs J
+  have hw := tokL_dw bs J
   unfold tokW
-  unfold tokL at hd hw ⊢
-  generalize (tokN (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5))) = T at hd hw ⊢
+  generalize tokL bs J = T at hd hw ⊢
   simp only [Nat.reducePow]; omega
 
 theorem ofNat_toNat_small (a : Nat) (h : a < 2 ^ 64) : (BitVec.ofNat 64 a).toNat = a := by
@@ -366,12 +354,8 @@ theorem dcFill {C0 : Ctx} (hok : CtxOK C0) {H2 : List (BitVec 64)} (hp2 : C0.H <
   generalize hP : wpos bs (q + 1) i = P at f1 f2 f3 f4 gS gJ hwi' ⊢
   obtain ⟨J, O⟩ := P
   simp only at f1 f2 f3 f4 gS gJ hwi' ⊢
-  have hk6 := tokN_uk (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5))
-  have hd4 := tokN_dl (bAtL bs J) (bAtL bs (J + 1)) (bAtL bs (J + 2)) (bAtL bs (J + 3)) (bAtL bs (J + 4))
-    (bAtL bs (J + 5))
-  have hk6' : (tokL bs J).1 ≤ 6 := hk6
-  have hd4' : (tokL bs J).2.1 ≤ 4 := hd4
+  have hk6' := tokL_uk bs J
+  have hd4' := tokL_dl bs J
   have hWl := tokW_lt bs J
   have hO8 : (BitVec.ofNat 64 (8 * O)).toNat = 8 * O := ofNat_toNat_small _ (by omega)
   -- kW := strTok(kBA, kBN, kJ)

@@ -1,5 +1,6 @@
 import ConPanqueque.Front.QuotRec
 import ConPanqueque.T.Ind.IndTele
+import ConPanqueque.T.Ind.IndBlkRel
 import ConPanqueque.Scan.IndFields
 
 /-! # The inductive line: generic pieces
@@ -51,9 +52,9 @@ theorem blkAt_keep {X : Nat} {H H' : List (BitVec 64)} (h : KeepsAbove X H H') {
     (hb : BlkAt H o xs) (ho : X ≤ o) : BlkAt H' o xs :=
   ⟨h o ho _ hb.1, fun i hi => h _ (by omega) _ (hb.2 i hi)⟩
 
-/-- A robust stored constant. -/
+/-- A robust stored constant (a type former's record with its flags cell). -/
 def RCIE (X : Nat) (C : Ctx) (H : List (BitVec 64)) (o : Nat) (ci : IConstantInfo) : Prop :=
-  ∀ H', KeepsAbove X H H' → CIE C.HB H' o ci
+  ∀ H', KeepsAbove X H H' → CIE C.HB H' o ci ∧ T.Ind.FlagCell H' o ci
 
 theorem rcie_keep {X : Nat} {C : Ctx} {H H' : List (BitVec 64)} {o : Nat} {ci : IConstantInfo}
     (h : RCIE X C H o ci) (hk : KeepsAbove X H H') : RCIE X C H' o ci :=

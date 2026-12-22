@@ -93,27 +93,6 @@ def flBody : ProgHOL 64 := prologue [flA, flB]
   (.seq (.assign .global gLit (.op .add [vv flA, .op .add [vv flB, vv flB]]))
   (.return (.const 0)))))
 
-/-- The base's literal names are the pinned literal handles. -/
-def LitsPinned (fe : IFEnv) (p : Pins) : Prop := fe.base.lits = strPins.map (fun i => p.names[i]!)
-
-theorem natLitStoredBy_pins {fe : IFEnv} {p : Pins} (hL : LitsPinned fe p) :
-    fe.natLitStoredBy = natPins.all (fun i => (fe.find? p.names[i]!).isSome) := by
-  unfold IFEnv.natLitStoredBy NAT_LIT_COUNT
-  rw [IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl), IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl),
-    IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl), IFEnv.litsStored_self]
-  simp [natPins, Bool.and_assoc]
-
-theorem strLitStoredBy_pins {fe : IFEnv} {p : Pins} (hL : LitsPinned fe p) :
-    fe.strLitStoredBy = strPins.all (fun i => (fe.find? p.names[i]!).isSome) := by
-  unfold IFEnv.strLitStoredBy
-  rw [natLitStoredBy_pins hL]
-  unfold STR_LIT_COUNT NAT_LIT_COUNT
-  rw [IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl), IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl),
-    IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl), IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl),
-    IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl), IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl),
-    IFEnv.litsStored_step fe (by decide) (by rw [hL]; rfl), IFEnv.litsStored_self]
-  simp [natPins, strPins, Bool.and_assoc]
-
 section
 variable {σ : Type}
 

@@ -201,7 +201,7 @@ def closureP : ProgHOL 64 :=
 
 /-- Ground slot `g` of the operation at `hz_i`. -/
 def seedP (g : Nat) : ProgHOL 64 :=
-  .seq (.assign .local ovKey (.load .one (.const (ConPanqueque.Start.ecb (64 + g)))))
+  .seq (.assign .local ovKey (.load .one (.const (ConPanqueque.Start.ecb (80 + g)))))
   (.seq firstP
     (.ite (.cmp .lower (vv hzI) (vv hzJ))
       (.ite (.cmp .lower (vv hzJ) (vv hzN))
@@ -217,7 +217,7 @@ def seedsP : List Nat → ProgHOL 64
 /-- At the record named `hz_nm`, each matching operation's grounds; `hz_op := 1` on a match. -/
 def opsP : List (Nat × List Nat) → ProgHOL 64
   | [] => .skip
-  | (o, gs) :: t => .seq (.assign .local hzX (.load .one (.const (ConPanqueque.Start.ecb (64 + o)))))
+  | (o, gs) :: t => .seq (.assign .local hzX (.load .one (.const (ConPanqueque.Start.ecb (80 + o)))))
       (.seq (.ite (.cmp .equal (vv hzNm) (vv hzX)) (.seq (seedsP gs) (.assign .local hzOp (.const 1))) .skip)
         (opsP t))
 
@@ -246,7 +246,7 @@ def initBody : ProgHOL 64 :=
 /-- `hz_op := 1` iff the record named `hz_nm` is a pinned operation's. -/
 def opTestP : List (Nat × List Nat) → ProgHOL 64
   | [] => .skip
-  | (o, _) :: t => .seq (.assign .local hzX (.load .one (.const (ConPanqueque.Start.ecb (64 + o)))))
+  | (o, _) :: t => .seq (.assign .local hzX (.load .one (.const (ConPanqueque.Start.ecb (80 + o)))))
       (.seq (.ite (.cmp .equal (vv hzNm) (vv hzX)) (.assign .local hzOp (.const 1)) .skip) (opTestP t))
 
 def moveBody : ProgHOL 64 :=

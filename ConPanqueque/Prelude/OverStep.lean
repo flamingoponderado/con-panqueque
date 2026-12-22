@@ -147,14 +147,14 @@ theorem keyP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x �
     (fun h4 => ?_)
   · -- a block
     have ht4 : tagOf p = 4 := by
-      by_contra hne
+      refine Classical.byContradiction fun hne => ?_
       have := tagOf_lt p
       apply h4; rw [if_neg]; intro e
       exact hne (tagOf_inj (tagOf_lt p) (by omega) e)
     cases p with
     | indDecl block nP =>
       obtain ⟨-, -, -, -, ob, hob, h3, h4', -⟩ := hr
-      obtain ⟨os, hlen, hblk, hcie⟩ := h4' C.H (fun _ _ _ h => h)
+      obtain ⟨os, hlen, hblk, hcie, -⟩ := h4' C.H (fun _ _ _ h => h)
       refine step_seq (step_loadW ovB (offE ovP 2) (o + 2) _ h3 (hD _ (by simp [ovVars]))
         (sev_off _ C ovP o 2 (by simp (config := {decide := true}) [T.Env.get_cons, hP]))) ?_
       have hB : T.Env.get ((ovB, cellA C ob) :: (ovT, BitVec.ofNat 64 (tagOf (IDeclaration.indDecl block nP))) :: Γ)

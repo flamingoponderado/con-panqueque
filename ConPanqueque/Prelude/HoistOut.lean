@@ -77,7 +77,7 @@ def opTestMods : List MlS := [hzX, hzOp]
 
 /-- **The operation test.** -/
 theorem opTestP_step {C : Ctx} {s : AState} {D : List MlS} (hD : ∀ x ∈ hzVars, x ∈ D) {P : Pins}
-    (hEB : ∀ j, ecell C j = ConPanqueque.Start.ecb j) (hb : ConPanqueque.Start.PinBlock C.EH P) (h52 : P.names.size = 52)
+    (hEB : ∀ j, ecell C j = ConPanqueque.Start.ecb j) (hb : ConPanqueque.Start.PinBlock C.EH P) (h63 : P.names.size = 63)
     (nm : NIdx) :
     ∀ (tbl : List (Nat × List Nat)), (∀ og ∈ tbl, og ∈ opTable) → ∀ (Γ : Env) (m0 : Bool),
       Γ.get hzNm = some (Enc.idxW nm) → Γ.get hzOp = some (boolW m0) →
@@ -88,10 +88,10 @@ theorem opTestP_step {C : Ctx} {s : AState} {D : List MlS} (hD : ∀ x ∈ hzVar
       ⟨hn, Γ, by simpa using hOp, fun _ _ => rfl, hq⟩)
   | (o, gs) :: tbl, hsub, Γ, m0, hNm, hOp => by
     have hog := hsub _ (List.mem_cons_self ..)
-    have ho52 := (opTable_lt _ hog).1
+    have ho63 := (opTable_lt _ hog).1
     unfold opTestP
-    refine step_seq (ConPanqueque.Start.step_envLoadI hzX _ (64 + o) _ (hD _ (by simp [hzVars]))
-      (by simp [sev]; exact (hEB (64 + o)).symm) (pinWord hb h52 o ho52)) ?_
+    refine step_seq (ConPanqueque.Start.step_envLoadI hzX _ (80 + o) _ (hD _ (by simp [hzVars]))
+      (by simp [sev]; exact (hEB (80 + o)).symm) (pinWord hb h63 o ho63)) ?_
     refine step_seq (Q := fun t => ∃ Γ2, Γ2.get hzOp = some (boolW (m0 || (nm == P.names[o]!))) ∧
         (∀ z, z ∉ opTestMods → Γ2.get z = Γ.get z) ∧ Inv C s Γ2 [] D t)
       (step_ifI _ _ (sev_eqv _ hzNm hzX (Enc.idxW nm) (Enc.idxW P.names[o]!)
@@ -106,7 +106,7 @@ theorem opTestP_step {C : Ctx} {s : AState} {D : List MlS} (hD : ∀ x ∈ hzVar
         fun z hz' => by rw [get_cons_ne _ _ _ _ (fun e => hz' (by simp [e, opTestMods]))], hq⟩)
       rw [get_cons_ne _ _ _ _ (by decide), hOp, beq_eq_false_iff_ne.mpr hne, Bool.or_false]
     · intro t ⟨Γ2, gOp2, hag2, ht2⟩
-      refine (opTestP_step hD hEB hb h52 nm tbl (fun og h => hsub og (List.mem_cons_of_mem _ h)) Γ2 _
+      refine (opTestP_step hD hEB hb h63 nm tbl (fun og h => hsub og (List.mem_cons_of_mem _ h)) Γ2 _
         (by rw [hag2 _ (by decide)]; exact hNm) gOp2 t ht2).imp id
         (fun ⟨hn, Γ3, gOp3, hag3, hq⟩ => ⟨hn, Γ3, by rw [gOp3]; simp only [List.any_cons, Bool.or_assoc],
           fun z hz' => by rw [hag3 z hz']; exact hag2 z hz', hq⟩)
@@ -370,7 +370,7 @@ theorem outBody_step {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array ID
     rw [show valName L[p]! = cv.name by rw [hdp]; rfl] at hname
     refine step_seq (step_loadW (C := ctxH C0 H) hzNm (offE hzD 1) (op + 1) _ hname (hD _ (by simp [hzVars]))
       (sev_off _ _ hzD op 1 (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]; rfl))) ?_
-    refine fun t ht => (opTestP_step (C := ctxH C0 H) hD (fun j => hz.hEB j) hz.hb hz.h52 cv.name opTable (fun og h => h)
+    refine fun t ht => (opTestP_step (C := ctxH C0 H) hD (fun j => hz.hEB j) hz.hb hz.h63 cv.name opTable (fun og h => h)
       ((hzNm, Enc.idxW cv.name) :: Γ1) false
       (by simp (config := {decide := true}) [T.Env.get_cons]) (by simp (config := {decide := true}) [Γ1, T.Env.get_cons]) t ht).imp id
       (fun ⟨hn, Γ2, gOp2, hag2, hq⟩ => ⟨hn, Γ2, _, gOp2, fun hb k hk => ?_, fun z hz' => ?_, hq⟩)

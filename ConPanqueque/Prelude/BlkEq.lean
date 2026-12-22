@@ -84,7 +84,7 @@ theorem declP_step {C : Ctx} {s : AState} {Γ : Env} {D : List MlS} (hD : ∀ x 
     cases d with
     | indDecl block nP =>
       obtain ⟨-, -, -, -, ob, hob, h3, h4', h59, -⟩ := hr
-      obtain ⟨os, hlen, hblk, hcie⟩ := h4' C.H (fun _ _ _ h => h)
+      obtain ⟨os, hlen, hblk, hcie, -⟩ := h4' C.H (fun _ _ _ h => h)
       refine step_seq (step_loadW ovQB (offE ovX 2) (o + 2) _ h3 (hD _ (by simp [ovVars]))
         (sev_off _ C ovX o 2 (frame_get f0 (by decide) hX))) ?_
       have f1 := frame_cons f0 ovQB (by simp [declMods]) (cellA C ob)

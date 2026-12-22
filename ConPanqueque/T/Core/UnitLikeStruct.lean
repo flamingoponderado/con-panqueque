@@ -83,7 +83,7 @@ theorem uls_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     (hLE : ∀ (H : List (BitVec 64)) s1 (u v : LIdx), C.H <+: H → (denoteL s1.store.ls u).isSome = true →
       (denoteL s1.store.ls v).isSome = true →
       SpecR (σ := σ) (Pre (ctxH C H) s1 [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s1 (lvlEq? u v)
-        (LLeq.PostOB (ctxH C H)))
+        (LLeq.PostLB (ctxH C H)))
     (hUL : ∀ (H : List (BitVec 64)) s1 d T, C.H <+: H → Q s1 → d < 2 ^ 63 →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (ullParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, BitVec.ofNat 64 F, Enc.idxW T]))
         ullBody s1 (unitLikeLoop (knot mode C n) C.fe F d T) (PostB (ctxH C H))) :

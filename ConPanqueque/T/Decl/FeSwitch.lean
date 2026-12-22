@@ -33,4 +33,33 @@ theorem specR_feI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : L
 
 end
 
+/-- An environment over a known base, that base written in: `rw [← fe_setBase hb]` before `ctx_tr` lets it carry
+a bundle that reads the base's literal names. -/
+theorem fe_setBase {fe : IFEnv} {b : IFBase} (hb : fe.base = b) : { fe with base := b } = fe := by subst hb; rfl
+
+/-- The knot's code table at another environment over the same base (its literal names are the base's). -/
+theorem allCodes_fe {mode : ConLeche.CheckMode} {C : Ctx} {fe : IFEnv} (hb : fe.base = C.fe.base)
+    (h : Comp.AllCodes mode C) : Comp.AllCodes mode (ctxFe C fe) where
+  wcE := by ctx_tr h.wcE
+  wb := by ctx_tr h.wb
+  wc := by ctx_tr h.wc
+  ib := by ctx_tr h.ib
+  ibio := by ctx_tr h.ibio
+  bq := by ctx_tr h.bq
+  raw := by ctx_tr h.raw
+  bs := by ctx_tr h.bs
+  bg := by ctx_tr h.bg
+  prc := by ctx_tr h.prc
+  ljc := by ctx_tr h.ljc
+  lbf := by ctx_tr h.lbf
+  lits := by
+    obtain ⟨r, hr⟩ := h.lits
+    exact ⟨r, by show fe.base.lits = _; rw [hb]; exact hr⟩
+
+theorem litsPinned_fe {fe fe' : IFEnv} {p : Pins} (hb : fe'.base = fe.base) (h : LitsPinned fe p) : LitsPinned fe' p := by
+  unfold LitsPinned; rw [hb]; exact h
+
+theorem crfCodes_fe {C : Ctx} {fe : IFEnv} (hb : fe.base = C.fe.base) (h : CrfCodes C) : CrfCodes (ctxFe C fe) :=
+  ⟨h.ml, h.hml, h.hmi, h.self, h.leaf, h.mg, h.mp, litsPinned_fe hb h.lits⟩
+
 end ConPanqueque.T.Decl

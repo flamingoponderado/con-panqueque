@@ -26,10 +26,10 @@ def rbTail (nPd k : Nat) (c0 : IConstantVal) (cvTs : List IConstantVal) (ctors :
   let recsL ← rsl.mapM (recShapeOf (cvTs.map (·.name)))
   let members : List MemberShape := ((cvTs.zip nIdxs).zip groups).map fun a => ⟨a.1.1, a.1.1, a.1.2, a.2⟩
   match largeT c0.levelParams r0lps with
-  | some elim => pure ⟨members, recsL, nPd, elim, s, true, isProp⟩
+  | some elim => pure ⟨members, recsL, nPd, elim, s, true, isProp, none⟩
   | none => do
     let anon ← internNNode .anonymous
-    pure ⟨members, recsL, nPd, anon, s, false, isProp⟩
+    pure ⟨members, recsL, nPd, anon, s, false, isProp, none⟩
 
 theorem unwrapE_pure {α : Type} (a : α) : unwrapE (pure (.ok a) : AM (Except CheckError α)) = pure a := by
   simp [unwrapE]
@@ -45,7 +45,7 @@ theorem rb_twin (nPd : Nat) (blk : List IConstantInfo) (k nC : Nat) (hle : k + n
     (c0 : IConstantVal) (cs : List IConstantVal) (hc : (blk.take k).map (·.toConstantVal) = c0 :: cs)
     (r0 : IConstantVal × Nat × Nat × Bool × List IRecRule) (rs : List (IConstantVal × Nat × Nat × Bool × List IRecRule))
     (hrs : ((blk.drop k).drop nC).map recT = r0 :: rs) :
-    unwrapE (readBlock nPd blk) = (do
+    unwrapE (readBlockShape nPd blk) = (do
       let nIdxs ← unwrapE (blockMemberCounts nPd (c0 :: cs).length (((blk.drop k).take nC).map ctorT).length
         ((c0 :: cs).map (·.name)) (r0 :: rs) 0 (c0 :: cs))
       if (!(c0 :: cs).all fun c => c.levelParams == c0.levelParams) = true then
@@ -58,7 +58,7 @@ theorem rb_twin (nPd : Nat) (blk : List IConstantInfo) (k nC : Nat) (hle : k + n
         else
           fail (CheckError.invalid "constructor declares other universe parameters than the block's inductive types")
       else rbTail nPd (c0 :: cs).length c0 (c0 :: cs) ((((blk.drop k).take nC).map ctorT).map (fun c => (c.1, c.2.2))) (r0 :: rs) r0.1.levelParams nIdxs) := by
-  rw [readBlock, blockSplit_runs blk k nC hle h3 h3n h4 h4n h5, hc, hrs]
+  rw [readBlockShape, blockSplit_runs blk k nC hle h3 h3n h4 h4n h5, hc, hrs]
   simp only []
   rw [unwrapE_bind]
   simp only [unwrapE, bind_assoc]
@@ -74,10 +74,6 @@ theorem rb_twin (nPd : Nat) (blk : List IConstantInfo) (k nC : Nat) (hle : k + n
     split
     · split <;> simp
     simp only [rbTail, resSortT, isPropT, bind_assoc]
-    have hopt : ∀ (eq : Option Bool), (match eq with
-        | some true => true
-        | some false => false
-        | none => false) = optTrue eq := fun eq => by rcases eq with _ | _ | _ <;> rfl
     congr 1; funext x
     cases x with
     | none =>
@@ -87,10 +83,8 @@ theorem rb_twin (nPd : Nat) (blk : List IConstantInfo) (k nC : Nat) (hle : k + n
       split
       next _ elim heq =>
         rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [unwrapE, pure_bind]
-        rcases eq with _ | _ | _ <;> rfl
       next _ heq =>
         rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [unwrapE, pure_bind, bind_assoc]
-        rcases eq with _ | _ | _ <;> rfl
     | some q =>
       simp only [bind_assoc]
       congr 1; funext v
@@ -102,9 +96,7 @@ theorem rb_twin (nPd : Nat) (blk : List IConstantInfo) (k nC : Nat) (hle : k + n
         split
         next _ elim heq =>
           rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [unwrapE, pure_bind]
-          rcases eq with _ | _ | _ <;> rfl
         next _ heq =>
           rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [unwrapE, pure_bind, bind_assoc]
-          rcases eq with _ | _ | _ <;> rfl
 
 end ConPanqueque.T.Ind

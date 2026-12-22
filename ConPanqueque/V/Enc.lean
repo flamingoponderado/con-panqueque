@@ -45,21 +45,24 @@ theorem map_inj {α β : Type} {f : α → β} (hf : ∀ a b, f a = f b → a = 
     simp only [List.map_cons, List.cons.injEq] at h
     rw [hf a b h.1, map_inj hf as bs h.2]
 
-/-- A string's UTF-8 bytes, one per word (packing is a later optimisation). -/
-def strW (s : String) : List (BitVec 64) := s.toByteArray.data.toList.map (fun b => BitVec.ofNat 64 b.toNat)
+/-- Bytes, one per word (packing is a later optimisation). -/
+def bytesW (b : ByteArray) : List (BitVec 64) := b.data.toList.map (fun b => BitVec.ofNat 64 b.toNat)
 
-theorem strW_inj {s t : String} (h : strW s = strW t) : s = t := by
+theorem bytesW_inj {a b : ByteArray} (h : bytesW a = bytesW b) : a = b := by
   have hm : ∀ a b : UInt8, BitVec.ofNat 64 a.toNat = BitVec.ofNat 64 b.toNat → a = b := by
     intro a b e
     have := congrArg BitVec.toNat e
     simp only [BitVec.toNat_ofNat] at this
     rw [Nat.mod_eq_of_lt (by have := a.toNat_lt; omega), Nat.mod_eq_of_lt (by have := b.toNat_lt; omega)] at this
     exact UInt8.toNat_inj.mp this
-  have h1 : s.toByteArray.data.toList = t.toByteArray.data.toList := map_inj hm _ _ h
-  have h2 : s.toByteArray.data = t.toByteArray.data := Array.toList_inj.mp h1
-  have h3 : s.toByteArray = t.toByteArray := by
-    cases hs : s.toByteArray; cases ht : t.toByteArray; rw [hs, ht] at h2; simp only at h2; rw [h2]
-  exact String.toByteArray_inj.mp h3
+  have h2 : a.data = b.data := Array.toList_inj.mp (map_inj hm _ _ h)
+  cases a; cases b; simp only at h2; rw [h2]
+
+/-- A string's UTF-8 bytes. -/
+def strW (s : String) : List (BitVec 64) := s.toByteArray.data.toList.map (fun b => BitVec.ofNat 64 b.toNat)
+
+theorem strW_inj {s t : String} (h : strW s = strW t) : s = t :=
+  String.toByteArray_inj.mp (bytesW_inj h)
 
 /-- A handle's word. -/
 def idxW {k : ConRon.Arena.IdxKind} (i : ConRon.Arena.Idx k) : BitVec 64 := i.word.toUInt64.toBitVec
@@ -93,6 +96,7 @@ def encLit (x : LitNode) : List (BitVec 64) :=
   match x.l with
   | .natVal n => 0 :: limbs n
   | .strVal s => 1 :: strW s
+  | .byteArrayVal b => 2 :: bytesW b
 def encProj (x : ProjNode) : List (BitVec 64) := idxW x.n :: idxW x.e :: limbs x.i
 
 theorem encAnon_inj : ∀ x y, encAnon x = encAnon y → x = y := by intro ⟨⟩ ⟨⟩ _; rfl
@@ -128,10 +132,11 @@ theorem encLet_inj : ∀ x y, encLet x = encLet y → x = y := by
 theorem encLit_inj : ∀ x y, encLit x = encLit y → x = y := by
   intro ⟨l⟩ ⟨m⟩ h
   cases l <;> cases m <;> simp only [encLit, List.cons.injEq] at h
-  · rw [limbs_inj h.2]
-  · exact absurd h.1 (by decide)
-  · exact absurd h.1 (by decide)
-  · rw [strW_inj h.2]
+  all_goals first
+    | exact absurd h.1 (by decide)
+    | rw [limbs_inj h.2]
+    | rw [strW_inj h.2]
+    | rw [bytesW_inj h.2]
 theorem encProj_inj : ∀ x y, encProj x = encProj y → x = y := by
   intro ⟨a, i, b⟩ ⟨c, j, d⟩ h; simp only [encProj, List.cons.injEq] at h
   rw [idxW_inj h.1, idxW_inj h.2.1, limbs_inj h.2.2]

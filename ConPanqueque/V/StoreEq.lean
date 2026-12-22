@@ -279,7 +279,7 @@ theorem estore_proj (st : EStore) (n : NIdx) (i : Nat) (e : EIdx) :
 theorem estore_internLam (st : EStore) (ty b : EIdx) :
     st.internLam ty b =
       let r := twoTier st.pers.lams st.scr.lams st.scratchOn (EStore.bindHasScratchChild ty b) ⟨ty, b⟩
-        (st.derOfBindAt 19 ty b) (mkN ETag.lam 0) (mkN ETag.lam 1)
+        (st.derOfBindAt 29 ty b) (mkN ETag.lam 0) (mkN ETag.lam 1)
       ({ st with pers := { st.pers with lams := r.1 }, scr := { st.scr with lams := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
   simp only [EStore.internLam, EStore.internBind, EStore.persFindBindMaybe, ETables.findBind, ETables.pushBind,
@@ -294,7 +294,7 @@ theorem estore_internLam (st : EStore) (ty b : EIdx) :
 theorem estore_internForallE (st : EStore) (ty b : EIdx) :
     st.internForallE ty b =
       let r := twoTier st.pers.foralls st.scr.foralls st.scratchOn (EStore.bindHasScratchChild ty b) ⟨ty, b⟩
-        (st.derOfBindAt 23 ty b) (mkN ETag.forallE 0) (mkN ETag.forallE 1)
+        (st.derOfBindAt 31 ty b) (mkN ETag.forallE 0) (mkN ETag.forallE 1)
       ({ st with pers := { st.pers with foralls := r.1 }, scr := { st.scr with foralls := r.2.1 } }, r.2.2) := by
   obtain ⟨lss, pers, scr, on⟩ := st
   simp only [EStore.internForallE, EStore.internBind, EStore.persFindBindMaybe, ETables.findBind, ETables.pushBind,

@@ -328,7 +328,7 @@ theorem lamSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))))
     (k : Nat) (hk : k < 2) (d : ExprRec) (e0 : USize) (hd : scanLamExpr b i = .ok d e0) :
-    RetP t (recFun scanLamExprSpec [0, 0] (vv (slotName k))) (fun w => ∃ slots', KindsOK [0, 0] slots' ∧ d = (fun sl => (ExprRec.lam (sl.getD 1 default).nat (sl.getD 0 default).nat)) slots' ∧
+    RetP t (recFun scanLamExprSpec [0, 0] (vv (slotName k))) (fun w => ∃ slots', KindsOK [0, 0] slots' ∧ (∃ nm bi, d = (fun sl => (ExprRec.lam nm bi (sl.getD 1 default).nat (sl.getD 0 default).nat)) slots') ∧
       ∀ hk' : k < slots'.length, SlotOK b w slots'[k]) := by
   unfold recFun
   apply retP_decsOf
@@ -354,8 +354,7 @@ theorem lamSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
   unfold RecOut at hro'
   split at hro'
   · rename_i hbyte
-    have hs : scanLamExpr b i = .ok ((fun sl => (ExprRec.lam (sl.getD 1 default).nat (sl.getD 0 default).nat)) slots') j := by
-      rw [scanLamExpr, scanLamExprLoop_eq b _ (i + 1) true 0 0 0 rfl, ite_eq_left hbyte, hro']; rfl
+    obtain ⟨nm, bi, hs⟩ := scanLamExpr_of hbyte hro'
     rw [hd] at hs
     simp only [ScanRes.ok.injEq] at hs
     have hsp : SpecKinds scanLamExprSpec [0, 0] := by
@@ -367,7 +366,7 @@ theorem lamSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
       refine ⟨rfl, fun k hk => ?_⟩
       simp only [List.length_cons, List.length_nil] at hk
       rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl <;> rfl
-    exact ⟨slots', objLoop_kinds scanLamExprSpec [0, 0] hsp b _ (i + 1) true 0 [.n 0, .n 0] rfl hK0 slots' j hro', hs.1,
+    exact ⟨slots', objLoop_kinds scanLamExprSpec [0, 0] hsp b _ (i + 1) true 0 [.n 0, .n 0] rfl hK0 slots' j hro', ⟨_, _, hs.1⟩,
       fun hk' => hsl k hk' rfl⟩
   · simp at hro'
 
@@ -377,7 +376,7 @@ theorem forallSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b :
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))))
     (k : Nat) (hk : k < 2) (d : ExprRec) (e0 : USize) (hd : scanForallExpr b i = .ok d e0) :
-    RetP t (recFun scanForallExprSpec [0, 0] (vv (slotName k))) (fun w => ∃ slots', KindsOK [0, 0] slots' ∧ d = (fun sl => (ExprRec.forallE (sl.getD 1 default).nat (sl.getD 0 default).nat)) slots' ∧
+    RetP t (recFun scanForallExprSpec [0, 0] (vv (slotName k))) (fun w => ∃ slots', KindsOK [0, 0] slots' ∧ (∃ nm bi, d = (fun sl => (ExprRec.forallE nm bi (sl.getD 1 default).nat (sl.getD 0 default).nat)) slots') ∧
       ∀ hk' : k < slots'.length, SlotOK b w slots'[k]) := by
   unfold recFun
   apply retP_decsOf
@@ -403,8 +402,7 @@ theorem forallSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b :
   unfold RecOut at hro'
   split at hro'
   · rename_i hbyte
-    have hs : scanForallExpr b i = .ok ((fun sl => (ExprRec.forallE (sl.getD 1 default).nat (sl.getD 0 default).nat)) slots') j := by
-      rw [scanForallExpr, scanForallExprLoop_eq b _ (i + 1) true 0 0 0 rfl, ite_eq_left hbyte, hro']; rfl
+    obtain ⟨nm, bi, hs⟩ := scanForallExpr_of hbyte hro'
     rw [hd] at hs
     simp only [ScanRes.ok.injEq] at hs
     have hsp : SpecKinds scanForallExprSpec [0, 0] := by
@@ -416,7 +414,7 @@ theorem forallSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b :
       refine ⟨rfl, fun k hk => ?_⟩
       simp only [List.length_cons, List.length_nil] at hk
       rcases (show k = 0 ∨ k = 1 by omega) with rfl | rfl <;> rfl
-    exact ⟨slots', objLoop_kinds scanForallExprSpec [0, 0] hsp b _ (i + 1) true 0 [.n 0, .n 0] rfl hK0 slots' j hro', hs.1,
+    exact ⟨slots', objLoop_kinds scanForallExprSpec [0, 0] hsp b _ (i + 1) true 0 [.n 0, .n 0] rfl hK0 slots' j hro', ⟨_, _, hs.1⟩,
       fun hk' => hsl k hk' rfl⟩
   · simp at hro'
 
@@ -426,7 +424,7 @@ theorem letSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat))))
     (k : Nat) (hk : k < 3) (d : ExprRec) (e0 : USize) (hd : scanLetExpr b i = .ok d e0) :
-    RetP t (recFun scanLetExprSpec [0, 0, 0] (vv (slotName k))) (fun w => ∃ slots', KindsOK [0, 0, 0] slots' ∧ d = (fun sl => (ExprRec.letE (sl.getD 1 default).nat (sl.getD 2 default).nat (sl.getD 0 default).nat)) slots' ∧
+    RetP t (recFun scanLetExprSpec [0, 0, 0] (vv (slotName k))) (fun w => ∃ slots', KindsOK [0, 0, 0] slots' ∧ (∃ nm nd, d = (fun sl => (ExprRec.letE nm (sl.getD 1 default).nat (sl.getD 2 default).nat (sl.getD 0 default).nat nd)) slots') ∧
       ∀ hk' : k < slots'.length, SlotOK b w slots'[k]) := by
   unfold recFun
   apply retP_decsOf
@@ -453,8 +451,7 @@ theorem letSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
   unfold RecOut at hro'
   split at hro'
   · rename_i hbyte
-    have hs : scanLetExpr b i = .ok ((fun sl => (ExprRec.letE (sl.getD 1 default).nat (sl.getD 2 default).nat (sl.getD 0 default).nat)) slots') j := by
-      rw [scanLetExpr, scanLetExprLoop_eq b _ (i + 1) true 0 0 0 0 rfl, ite_eq_left hbyte, hro']; rfl
+    obtain ⟨nm, bi, hs⟩ := scanLetExpr_of hbyte hro'
     rw [hd] at hs
     simp only [ScanRes.ok.injEq] at hs
     have hsp : SpecKinds scanLetExprSpec [0, 0, 0] := by
@@ -466,7 +463,7 @@ theorem letSlot_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : By
       refine ⟨rfl, fun k hk => ?_⟩
       simp only [List.length_cons, List.length_nil] at hk
       rcases (show k = 0 ∨ k = 1 ∨ k = 2 by omega) with rfl | rfl | rfl <;> rfl
-    exact ⟨slots', objLoop_kinds scanLetExprSpec [0, 0, 0] hsp b _ (i + 1) true 0 [.n 0, .n 0, .n 0] rfl hK0 slots' j hro', hs.1,
+    exact ⟨slots', objLoop_kinds scanLetExprSpec [0, 0, 0] hsp b _ (i + 1) true 0 [.n 0, .n 0, .n 0] rfl hK0 slots' j hro', ⟨_, _, hs.1⟩,
       fun hk' => hsl k hk' rfl⟩
   · simp at hro'
 

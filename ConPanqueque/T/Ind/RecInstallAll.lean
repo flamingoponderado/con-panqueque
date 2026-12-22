@@ -1,3 +1,4 @@
+import ConPanqueque.T.Ind.CtxTrG
 import ConPanqueque.T.Ind.RecInstall
 
 /-!
@@ -108,7 +109,7 @@ theorem ria_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hc : RIA
       (fun r w s' st ⟨EH', envM', H', h1, h2, h3, h4, h5⟩ =>
         ⟨_, ⟨EH', envM', H', rfl, hpE.trans h1, hpH.trans h2, h3, h5⟩, h4⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rinParams _ rfl hlk)
-        (rin_spec ra (ctxNew C fe EH envM H) hok (by ctx_tr hc.rin) hg hF hL p hkb rcs[i] ro (recRep_mono hpH hrep)
+        (rin_spec ra (ctxNew C fe EH envM H) hok (by ctx_trg hc.rin) hg hF hL p hkb rcs[i] ro (recRep_mono hpH hrep)
           (hlps _ hmem) (hden _ hmem) s
           (fun sb f h => hfd _ hmem s sb f (sr_stateOK hu) hu.pins hu.floor h)))
       (fun r w s6 C6 ⟨EH7, envM7, H7, eC, h1, h2, h3, h4, h5, h6⟩ => ?_)

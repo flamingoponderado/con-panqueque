@@ -1,7 +1,7 @@
 import ConPanqueque.T.Ind.PiBinders
 import ConPanqueque.T.Ind.RecTarget
 import ConPanqueque.Front.Tbl
-import ConPanqueque.T.Core.AndRescue
+import ConPanqueque.T.Core.EtaProjs
 
 /-!
 # `blockCounts`: one member's index count
@@ -39,15 +39,30 @@ def bcTail (nPd k nC nR : Nat) (r : Option (Nat × Nat)) : Option Nat → AM (Ex
       else if k < nR && nPd + nR + nC ≤ rP then pure (.ok (nPd, mI - rP))
       else pure (.error recCountsError)
 
-theorem blockCounts_eq (nPd k nC nR : Nat) (cvT : IConstantVal) (r : Option (Nat × Nat)) :
+theorem blockCounts_eq (nPd k nC nR : Nat) (cvT : IConstantVal) (r : Option (Nat × Nat))
+    (hb : nPd < 2 ^ 60 ∧ k < 2 ^ 60 ∧ nC < 2 ^ 60 ∧ nR < 2 ^ 60) :
     blockCounts nPd k nC nR cvT r = (pbcT coreWalkFuel cvT.type >>= bcTail nPd k nC nR r) := by
+  obtain ⟨h1, h2, h3, h4⟩ := hb
   unfold blockCounts pbcT
   simp only [bind_assoc]
   congr 1; funext q
   obtain ⟨bs, res⟩ := q
   simp only []
   congr 1; funext v
-  cases v <;> cases r <;> rfl
+  have hrec : ∀ mI rP : Nat, (do
+      let ck ← addWord nC k
+      if (decide (rP < ck) || decide (mI < rP)) = true then pure (.error recCountsError)
+      else if (rP - ck == nPd) = true then pure (.ok (nPd, mI - rP))
+      else if k < nR then do
+        let a ← addWord nPd nR
+        let s ← addWord a nC
+        if s ≤ rP then pure (.ok (nPd, mI - rP)) else pure (.error recCountsError)
+      else pure (.error recCountsError) : AM (Except CheckError (Nat × Nat))) =
+      bcTail nPd k nC nR (some (mI, rP)) none := fun mI rP => by
+    rw [addWord_ok (by omega), pure_bind, addWord_ok (by omega), pure_bind, addWord_ok (by omega), pure_bind]
+    simp only [bcTail]
+    by_cases c : k < nR <;> by_cases c' : nPd + nR + nC ≤ rP <;> simp [c, c']
+  cases v <;> cases r <;> first | rfl | exact hrec _ _
 
 def bcNP := ofString "bc_np"
 def bcK := ofString "bc_k"
@@ -126,7 +141,7 @@ theorem bc_spec (C : Ctx) (hcp : C.code.lookup fPbc = some ([(pFu, .one), (pH, .
       (unwrapE (blockCounts nPd k nC nR cvT r)) (PostBC (ctxH C H)) := by
   obtain ⟨h1, h2, h3, h4⟩ := hb
   refine specR_prologue (postBC_locals _) (bc_none _ _) ?_
-  rw [blockCounts_eq, unwrapE_bind]
+  rw [blockCounts_eq _ _ _ _ _ _ ⟨h1, h2, h3, h4⟩, unwrapE_bind]
   refine specR_callNIH (C := ctxH C H) bcV fPbc [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv bcT]
     (pbcBody fPbc) [BitVec.ofNat 64 coreWalkFuel, Enc.idxW cvT.type] (by decide) rfl
     (by simp +decide [ctxLocals, bcLocals]) hcp

@@ -549,18 +549,15 @@ theorem tcc_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
   refine specR_callNIH (C := ctxH C H0) tccO LLeq.fLsGo LLeq.lsParams [vv tccU, vv tccL, .const 0] LLeq.lsGoBody
     [Enc.idxW us, Enc.idxW lvls, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.ls.G
     ⟨by simp +decide [sev, Env.get, tccParams, ctxEnv], by simp +decide [sev, Env.get, tccParams, ctxEnv], rfl, trivial⟩
-    (fun o w s' st => s'.store = s.store ∧ s'.memos = s.memos ∧ LLeq.PostOB (ctxH (ctxH C H0) H0) o w s' st)
+    (fun o w s' st => s'.store = s.store ∧ s'.memos = s.memos ∧ LLeq.PostLB (ctxH (ctxH C H0) H0) o w s' st)
     (fun o w _ H' => H' = H0 ∧ w = LLeq.obW o)
     (fun o w s' st ⟨_, _, hw, hsr⟩ => ⟨H0, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu LLeq.lsParams _ rfl hlk)
-      (LLeq.lvlsEqQ_spec' (ctxH C H0) (ctxOK_H hok H0) hc.ls.S hc.ls.N hc.ls.M hc.ls.Cb hc.ls.B hc.ls.I hc.ls.R
-        hc.ls.E hc.ls.Tr hc.ls.L hc.ls.V hc.ls.G H0 us lvls s))
+      (LLeq.lvlsEqQ_spec' (ctxH C H0) (ctxOK_H hok H0) hc.ls.S hc.ls.N hc.ls.M hc.ls.Zn hc.ls.Cb hc.ls.B hc.ls.I hc.ls.R
+        hc.ls.E hc.ls.Tr hc.ls.L (by ctx_tr hc.ls.X) hc.ls.V hc.ls.G H0 us lvls s))
     (fun o w s1 H1 hp1 ⟨eH, hw⟩ => ?_)
   subst hw; subst H1
-  rcases o with _ | ⟨_ | _⟩
-  · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun h => absurd rfl h) (fun _ => specR_returnI _ 0 rfl (fun t ht => ⟨H0, List.prefix_refl _, rfl,
-        sr_of_eq ht.sr rfl rfl rfl rfl⟩))
+  rcases o with _ | _
   · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => specR_returnI _ 0 rfl (fun t ht => ⟨H0, List.prefix_refl _, rfl,
         sr_of_eq ht.sr rfl rfl rfl rfl⟩))

@@ -24,7 +24,7 @@ section
 variable {σ : Type}
 
 theorem dj_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx}
-    (hok : CtxOK C) (hc : DjAll mode C) (hE : Ents (σ := σ) mode n C) (s : AState) (d : Nat) (hd : d < 2 ^ 63)
+    (hok : CtxOK C) (hc : DjAll mode C) (hE : Ents (σ := σ) mode n C) (hLJ : LitPjAt σ C) (s : AState) (d : Nat) (hd : d < 2 ^ 63)
     (a b : EIdx) :
     SpecR (σ := σ) (Pre C s (djParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b]))
       (djBody mode.verifiedChecks C) s (defeqProjPair mode (knot mode C n) C.fe d a b) (PostB C) :=
@@ -33,7 +33,7 @@ theorem dj_pre (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Chec
       (fun _ _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ => trivial) (fun _ _ _ _ _ _ _ => trivial)
       (fun H2 s2 _ _ a2 b2 => lds_pre ra mode n (ctxOK_H hok H2) (by ctx_tr hc.ld) (hE.at H2 C.St) s2 d hd a2 b2)
       (fun H2 s2 _ _ e => rpc_spec ra mode n (ctxH C H2) (ctxOK_H hok H2) (by ctx_tr hc.rpc) s2 d sn i e hi
-        (fun H3 s3 hp3 e3 => (hE.at H2 C.St).hW H3 s3 d e3 hp3 hd))
+        (fun H' => hLJ H'))
       (fun H2 s2 _ _ a2 b2 => hE.d H2 C.St s2 d a2 b2 hd)
       defeqLoopFuel (by unfold defeqLoopFuel; omega) H s1 a1 b1 (List.prefix_refl _) trivial)
     s trivial a b

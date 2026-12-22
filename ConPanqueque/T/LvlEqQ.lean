@@ -59,19 +59,16 @@ theorem lvlEqQ_cok (u v : LIdx) (s : AState) (lu lv : Level) (hu : denoteL s.sto
   rcases hc : s.caches.lvlEqC[(u, v)]? with _ | r
   · obtain ⟨s1, h1, ok1, e1, q1⟩ := readLevelM_cok u s lu hco hu
     obtain ⟨s2, h2, ok2, e2, q2⟩ := readLevelM_cok v s1 lv ok1 (by rw [e1]; exact hv)
-    rcases hq : Level.isEquiv lu lv with _ | r
-    · refine ⟨s2, ?_, ok2⟩
-      simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, pure, StateT.pure,
-        Except.bind, Except.pure]
-    · refine ⟨{ s2 with caches := { s2.caches with lvlEqC := s2.caches.lvlEqC.insert (u, v) r } }, ?_,
-        ⟨ok2.rn, ok2.rl, ok2.rls, fun k b hk => ?_, ok2.les⟩⟩
-      · simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind, StateT.bind, pure,
-          StateT.pure, Except.bind, Except.pure]
-      · simp only [Std.HashMap.getElem?_insert] at hk
-        split at hk
-        · rename_i e; simp at e; subst e; simp at hk; subst hk
-          exact ⟨lu, lv, by rw [e2, e1]; exact hu, by rw [e2, e1]; exact hv, hq⟩
-        · exact ok2.le k b hk
+    generalize hq : Level.isEquiv lu lv = r
+    refine ⟨{ s2 with caches := { s2.caches with lvlEqC := s2.caches.lvlEqC.insert (u, v) r } }, ?_,
+      ⟨ok2.rn, ok2.rl, ok2.rls, fun k b hk => ?_, ok2.les⟩⟩
+    · simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind, StateT.bind, pure,
+        StateT.pure, Except.bind, Except.pure]
+    · simp only [Std.HashMap.getElem?_insert] at hk
+      split at hk
+      · rename_i e; simp at e; subst e; simp at hk; subst hk
+        exact ⟨lu, lv, by rw [e2, e1]; exact hu, by rw [e2, e1]; exact hv, hq⟩
+      · exact ok2.le k b hk
   · obtain ⟨u', v', hu', hv', hq⟩ := hco.le (u, v) r hc
     rw [hu] at hu'; cases hu'
     rw [hv] at hv'; cases hv'
@@ -88,14 +85,11 @@ theorem lvlEqQ_run (u v : LIdx) (s : AState) (lu lv : Level) (hu : denoteL s.sto
   rcases hc : s.caches.lvlEqC[(u, v)]? with _ | r
   · obtain ⟨s1, h1, e1, m1, ok1, _, c1, p1⟩ := readLevelM_run u s lu hrl hu
     obtain ⟨s2, h2, e2, m2, _, _, c2, p2⟩ := readLevelM_run v s1 lv ok1 (by rw [e1]; exact hv)
-    rcases hq : Level.isEquiv lu lv with _ | r
-    · refine ⟨s2, ?_, by rw [e2, e1], by rw [m2, m1], mirrorEq_trans c2 c1, p2.trans p1⟩
-      simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, pure, StateT.pure,
-        Except.bind, Except.pure]
-    · refine ⟨{ s2 with caches := { s2.caches with lvlEqC := s2.caches.lvlEqC.insert (u, v) r } }, ?_,
-        e2.trans e1, m2.trans m1, mirrorEq_trans c2 c1, p2.trans p1⟩
-      simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind, StateT.bind, pure,
-        StateT.pure, Except.bind, Except.pure]
+    generalize hq : Level.isEquiv lu lv = r
+    refine ⟨{ s2 with caches := { s2.caches with lvlEqC := s2.caches.lvlEqC.insert (u, v) r } }, ?_,
+      e2.trans e1, m2.trans m1, mirrorEq_trans c2 c1, p2.trans p1⟩
+    simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind, StateT.bind, pure,
+      StateT.pure, Except.bind, Except.pure]
   · obtain ⟨u', v', hu', hv', hq⟩ := hle (u, v) r hc
     rw [hu] at hu'; cases hu'
     rw [hv] at hv'; cases hv'
@@ -130,6 +124,7 @@ theorem lvlEqQ_spec (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     (hcB : C.code.lookup fByC = some (bcParams.map (fun p => (p, ShapeHOL.one)), bcBody C, .one))
     (hcI : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one))
@@ -137,13 +132,14 @@ theorem lvlEqQ_spec (C : Ctx) (hok : CtxOK C)
     (hcE : C.code.lookup fLvlEq = some ([(pLa, .one), (pLb, .one)], lvlEqBody, .one))
     (hcT : C.code.lookup fRest = some (leqParams.map (fun p => (p, ShapeHOL.one)), restBody, .one))
     (hcL : C.code.lookup fLeq = some (leqParams.map (fun p => (p, ShapeHOL.one)), leqBody, .one))
+    (hcX : LvlXC C)
     (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : Level)
     (hu : denoteL s.store.ls u = some lu) (hv : denoteL s.store.ls v = some lv)
     (hrl : ReadLCacheOK s.caches.readLC s.store) (hle : LvlEqCacheOK s.caches.lvlEqC s.store) :
     SpecR (Pre (σ := σ) (ctxH C H) s [(pLa, Enc.idxW u), (pLb, Enc.idxW v)]) eqvBody s (lvlEq? u v)
-      (fun o w s' st => s'.store = s.store ∧ s'.memos = s.memos ∧ PostOB (ctxH C H) o w s' st) := by
+      (fun o w s' st => s'.store = s.store ∧ s'.memos = s.memos ∧ PostLB (ctxH C H) o w s' st) := by
   obtain ⟨s', hrun, e1, e2, e3, e4⟩ := lvlEqQ_run u v s lu lv hu hv hrl hle
-  exact specR_ofRun hrun (eqv_spec C hok hcS hcN hcM hcC hcB hcI hcR hcE hcT hcL H lu lv _ _ s
+  exact specR_ofRun hrun (eqv_spec C hok hcS hcN hcM hcZn hcC hcB hcI hcR hcE hcT hcL hcX H lu lv _ _ s
       (lrep_arena _ _ _ u _ lu hu) (lrep_arena _ _ _ v _ lv hv))
     (fun w st ⟨hw, hsr⟩ => ⟨e1, e2, hw, sr_congrS hsr e1 e2 e3 e4 (by
       obtain ⟨s'', hr'', hc''⟩ := lvlEqQ_cok u v s lu lv hu hv hsr.cok

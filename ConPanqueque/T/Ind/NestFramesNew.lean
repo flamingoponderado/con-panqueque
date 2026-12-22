@@ -213,13 +213,13 @@ theorem ncn_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     have hpH8 : H <+: H8 := hpH4.trans hp48
     refine specR_callNIH (C := ctxH C H8) ncnNs2 fNfr nfrParams
       ([vv ncnFu, vv ncnWp, vv ncnHw, vv ncnUs, vv ncnDs, vv ncnNpc, vv ncnGn, vv ncnGt, vv ncnNs1] ++
-        cxArgs ncnMs ncnNp ncnLv ncnPp ncnSrt) (nfrBody C)
+        cxArgs ncnMs ncnNp ncnLv ncnPp ncnSrt ncnBd) (nfrBody C)
       ([BitVec.ofNat 64 n, cellA C pg, BitVec.ofNat 64 (ctx.hiAt (prog).length), Enc.idxW us, cellA C od,
         BitVec.ofNat 64 nPc, cellA C ogn, cellA C ogt, cellA C H7.length] ++ cxW C om ctx pp) (by decide) rfl (by decide)
       hc.nfr
       ⟨(by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons], (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]),
         by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl,
-        by simp +decide [sev, Env.get_cons] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), trivial⟩
+        by simp +decide [sev, Env.get_cons] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), trivial⟩
       (PostNS (ctxH C H8)) (fun r w _ H' => ∃ o, w = cellA C o ∧ NSRep C H' o r)
       (fun r w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfrParams _ rfl hlk)
@@ -516,13 +516,13 @@ theorem ncn_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Ch
     have hpH8 : H <+: H8 := hpH4.trans hp48
     refine specR_callNIH (C := ctxH C H8) ncnNs2 fNfr nfrParams
       ([vv ncnFu, vv ncnWp, vv ncnHw, vv ncnUs, vv ncnDs, vv ncnNpc, vv ncnGn, vv ncnGt, vv ncnNs1] ++
-        cxArgs ncnMs ncnNp ncnLv ncnPp ncnSrt) (nfrBody C)
+        cxArgs ncnMs ncnNp ncnLv ncnPp ncnSrt ncnBd) (nfrBody C)
       ([BitVec.ofNat 64 n, cellA C Hw.length, BitVec.ofNat 64 (ctx.hiAt (([] : List NestHole)).length), Enc.idxW us, cellA C od,
         BitVec.ofNat 64 nPc, cellA C ogn, cellA C ogt, cellA C H7.length] ++ cxW C om ctx pp) (by decide) rfl (by decide)
       hc.nfr
       ⟨(by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons], (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]),
         by simp +decide [sev, Env.get_cons] <;> rfl, by simp +decide [sev, Env.get_cons] <;> rfl,
-        by simp +decide [sev, Env.get_cons] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), trivial⟩
+        by simp +decide [sev, Env.get_cons] <;> rfl, (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv] <;> rfl), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), (by simp +decide [sev, Env.get_cons, Env.get, ncnParams, cxW, ctxEnv]), trivial⟩
       (PostNS (ctxH C H8)) (fun r w _ H' => ∃ o, w = cellA C o ∧ NSRep C H' o r)
       (fun r w s' st ⟨H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨o, hw, hr⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu nfrParams _ rfl hlk)

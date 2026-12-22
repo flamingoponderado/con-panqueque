@@ -257,7 +257,7 @@ theorem ipy_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
     (hLE : ∀ (H : List (BitVec 64)) s1 (u v : LIdx), C.H <+: H → (denoteL s1.store.ls u).isSome = true →
       (denoteL s1.store.ls v).isSome = true →
       SpecR (σ := σ) (Pre (ctxH C H) s1 [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s1 (lvlEq? u v)
-        (LLeq.PostOB (ctxH C H))) :
+        (LLeq.PostLB (ctxH C H))) :
     ∀ (H : List (BitVec 64)), C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s (ipyParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW T]))
         (ipyBody C) s (isPropType (knot mode C n) d T) (PostB (ctxH C H)) := by
@@ -294,22 +294,18 @@ theorem ipy_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
   have hokX := ctxOK_H hok H2
   refine specR_pinXI (C := ctxH C H2) hokX pinZeroLevel 1 C.pins.zeroLevel _
     (fun s hp => pinZeroLevel_run (C := ctxH C H2) hokX hp) (pin_zeroLevel_cell hokX) ipyZ (by decide) ?_
-  show SpecR _ _ _ (lvlEq? uT C.pins.zeroLevel >>= fun o => liftFueled "level comparison" o) _
-  refine specR_congr (m' := lvlEq? uT C.pins.zeroLevel >>= fun o => liftFueled "level comparison" o >>= fun r => pure r)
-    (by simp) ?_
+  refine specR_congr (m' := lvlEq? uT C.pins.zeroLevel >>= fun r => pure r)
+    (by simp <;> rfl) ?_
   refine specR_callNIH (C := ctxH C H2) ipyQ LLeq.fEqv [LEq.pLa, LEq.pLb] [vv ipyU, vv ipyZ] LLeq.eqvBody
     [Enc.idxW uT, Enc.idxW C.pins.zeroLevel] (by decide) rfl (by decide) hc.e ⟨by simp, by simp <;> rfl, trivial⟩
-    (LLeq.PostOB (ctxH C H2)) (fun o w _ H' => H' = H2 ∧ w = LLeq.obW o)
+    (LLeq.PostLB (ctxH C H2)) (fun o w _ H' => H' = H2 ∧ w = LLeq.obW (some o))
     (fun o w s' st ⟨hw, hsr⟩ => ⟨H2, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
       (hLE H2 s2 uT C.pins.zeroLevel hp02 (sr_sortSome hu hv) (sr_zeroSome (C := ctxH C H2) hu))) (fun o w s3 H3 _ ⟨eH, hw⟩ => ?_)
   subst H3; subst hw
-  rcases o with _ | ok
-  · refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI)
-      (fun h => absurd h (by decide))
+  obtain ⟨ok, rfl⟩ : ∃ x, x = o := ⟨o, rfl⟩
   have hne : LLeq.obW (some ok) ≠ 0 := by cases ok <;> decide
   refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact hne) (fun h => absurd rfl h) (fun _ => ?_)
-  simp only [liftFueled, pure_bind]
   exact specR_returnI _ (boolW ok) (by simp [sev]; exact obW_sub1 ok)
     (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 

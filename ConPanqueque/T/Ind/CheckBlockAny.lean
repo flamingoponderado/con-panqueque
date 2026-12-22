@@ -26,7 +26,7 @@ theorem cbk_spec_any (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.Runtime
     (heqS : ∀ (C' : Ctx), SameLay C C' → CtxOK C' → ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState)
       (lu lv : ConLeche.Level), denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C' H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C' H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C' H) o w s' st))
     (block : List IConstantInfo) (p₀ : BlockShape) (osh : Nat) (hsh : ShapeRep C C.H osh p₀)
     (hfacts : CBKFacts mode C block p₀) (s : AState)
     (hck : ∃ env, CheckOK false env C.fe s ∧ ConLeche.EnvWF env ∧ ConRon.Bridge.Inductives.EnvRel env C.fe s.store)

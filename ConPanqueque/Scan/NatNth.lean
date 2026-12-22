@@ -209,8 +209,8 @@ theorem nn_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
   have hjl : j.toNat < b.size := by have := lt_of_digit hd; simpa using this
   have hdA : isDigit (byteAt b j) = true := by rw [isDigit_eq, byteAt_eq hp j]; simpa [byteL] using hd
   -- numEnd
-  obtain ⟨e, hed⟩ : ∃ x, x = numEnd b j := ⟨_, rfl⟩
-  have heL := numEnd_eq hp j hj
+  obtain ⟨e, hed⟩ : ∃ x, x = numEndU b j := ⟨_, rfl⟩
+  have heL := numEndU_eq hp j hj
   rw [← hed] at heL
   have hele : e.toNat ≤ b.size := by
     have := numEndL_le b.data.toList j.toNat (by simpa using hj)
@@ -220,7 +220,7 @@ theorem nn_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
     (eval_vv v1 sB _ (by rw [L1 _ (by decide)]; exact lb)) (eval_vv v1 sN _ (by rw [L1 _ (by decide)]; exact ln))
     (eval_vv v1 sHP _ (by rw [L1 _ (by decide)]; exact lj)) (by rw [L1 _ (by decide)]; exact le)
     (fun callee h1 h2 h3 => by
-      rw [hed]; exact numEnd_refines (callEntryStateHOLFinite v1 callee) A b hp (bytesAt_congr hbv rfl rfl rfl)
+      rw [hed]; exact numEndU_refines (callEntryStateHOLFinite v1 callee) A b hp (bytesAt_congr hbv rfl rfl rfl)
         j hj hcv.2.1 h1 h2 h3) (fun u1 hs1 => ?_)
   obtain ⟨m1, d1, g1, c1, b1, le1, lo1⟩ := hs1
   have L2 : ∀ y, y ≠ sE2 → y ≠ sC → u1.locals.lookup y = u.locals.lookup y := fun y h h' => by
@@ -231,7 +231,7 @@ theorem nn_step (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
   refine ok_ite hcmp (fun _ => ok_hang _ _) (fun hw => ?_)
   have hej : e.toNat ≠ j.toNat := by intro h; simp [bw, h] at hw
   have hje' : j.toNat < e.toNat := by omega
-  have hdig := nlLoop_digit (acc := acc) ((hp.lt_iff j).mpr hjl) _ rfl hdA hed.symm (fun h => hej (by rw [h]))
+  have hdig := nlLoop_digit (acc := acc) ((hp.lt_iff j).mpr hjl) _ rfl hdA (by rw [hed]; exact numEnd_eqU hp j hj (by rw [← hed]; intro h; exact hej (by rw [h]))) (fun h => hej (by rw [h]))
     (USize.lt_iff_toNat_lt.mpr hje')
   rw [hdig] at hR
   obtain ⟨hal, hux⟩ := prefix_get (nlLoop_prefix b _ _ _ _ _ _ rfl hR)

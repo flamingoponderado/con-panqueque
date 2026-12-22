@@ -156,7 +156,7 @@ theorem ins_spec (C : Ctx) (hok : CtxOK C) (hc : DeclCodes .verified C) (ra : Co
       (fun a w s' H' => checkConstantVal .verified C.fe cv true false false s1 = .ok (a, s'))
       (fun a w s' st ⟨hrun, H', hp', hsr⟩ => ⟨H', hp', hrun, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-        (specR_run (ccv_full .verified C hok hc.k.g hc.k.p hc.pim ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb
+        (specR_run (ccv_full .verified C hok hc.k.g hc.k.p hc.pim hc.non ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb
           hc.cB hc.bvb hc.hf hc.cF hc.fvb hc.atc hc.al hc.crff hc.crf hc.ens C.fe rfl cv true false false (o + 1) ol
           hn hl ht hb (by omega) ks hkl hks s1)))
       (fun _ w s2 H1 hp1 hrun1 => ?_)
@@ -209,7 +209,7 @@ theorem ins_spec (C : Ctx) (hok : CtxOK C) (hc : DeclCodes .verified C) (ra : Co
       (fun a w s' H' => checkConstantVal .verified C.fe cv false false false s1 = .ok (a, s'))
       (fun a w s' st ⟨hrun, H', hp', hsr⟩ => ⟨H', hp', hrun, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-        (specR_run (ccv_full .verified C hok hc.k.g hc.k.p hc.pim ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb
+        (specR_run (ccv_full .verified C hok hc.k.g hc.k.p hc.pim hc.non ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb
           hc.cB hc.bvb hc.hf hc.cF hc.fvb hc.atc hc.al hc.crff hc.crf hc.ens C.fe rfl cv false false false (o + 1) ol
           hn hl ht hb (by omega) ks hkl hks s1)))
       (fun _ w s3 H2 hp12 hrun1 => ?_)
@@ -248,7 +248,7 @@ theorem ins_spec (C : Ctx) (hok : CtxOK C) (hc : DeclCodes .verified C) (ra : Co
       (fun a w s' H' => checkConstantVal .verified C.fe cv false true false s1 = .ok (a, s'))
       (fun a w s' st ⟨hrun, H', hp', hsr⟩ => ⟨H', hp', hrun, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-        (specR_run (ccv_full .verified C hok hc.k.g hc.k.p hc.pim ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb
+        (specR_run (ccv_full .verified C hok hc.k.g hc.k.p hc.pim hc.non ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb
           hc.cB hc.bvb hc.hf hc.cF hc.fvb hc.atc hc.al hc.crff hc.crf hc.ens C.fe rfl cv false true false (o + 1) ol
           hn hl ht hb (by omega) ks hkl hks s1)))
       (fun _ w s3 H2 hp12 hrun1 => ?_)
@@ -637,7 +637,7 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
   refine specR_markI foM (by decide) (fun H0 hp0 => ?_)
   let C0 := ctxNewT C C.fe C.EH C.envM C.tblM H0
   have hok0 : CtxOK C0 := ctxOK_H hok H0
-  have hc0 : FoldCodes .verified C0 := foldCodes_new hcf C.fe C.EH C.envM C.tblM H0
+  have hc0 : FoldCodes .verified C0 := foldCodes_new hcf (fe := C.fe) rfl C.EH C.envM C.tblM H0
   have hfr0 : ConPanqueque.Front.FrontOK C0 := by ctx_tr hfr
   have hsl0 : ScrLay C0 := scrLay_new hsl C.fe C.EH C.envM C.tblM H0
   have hS0 : wS = 0 ∨ SetsRep C0.HB C0.H wS pins := hS.imp id (setsRep_mono hp0 pins wS)
@@ -725,13 +725,14 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
       (R : β → BitVec 64 → AState → PState σ → Prop),
       sev Γ (vv foQ) = some (cellA C rs[i].1) → sev Γ (vv foS) = some wS → foR ∈ ctxLocals ++ jpLocals →
       ConPanqueque.Bridge.SeqOK env C.fe s' → (∃ d, Frontend.denoteDecl s'.store rs[i].2 = some d) →
+      PinsDenote s'.store pins pinsP →
       (∀ a w s1 EH envM tblM H1, checkDeclStep .verified pins C.fe rs[i].2 s' = .ok (a, s1) → H0 <+: H1 →
         CtxOK (ctxNewT C0 a EH envM tblM H1) → TblGate a → FlagsOK a → LitsPinned a C.pins →
         SpecR (σ := σ) (Inv (ctxNewT C0 a EH envM tblM H1) s1 ((foR, w) :: Γ) [] (ctxLocals ++ jpLocals)) rest s1
           (kk a) R) →
       SpecR (σ := σ) (Inv C0 s' Γ [] (ctxLocals ++ jpLocals)) (stepCallP rest) s'
         (checkDeclStep .verified pins C.fe rs[i].2 >>= kk) R := by
-    intro s' Γ rest β kk R hq hs' hR hseq' hden' hk'
+    intro s' Γ rest β kk R hq hs' hR hseq' hden' hpins' hk'
     refine specR_callNC (C := C0) (D := ctxLocals ++ jpLocals) foR fStep [stQ, stS] [vv foQ, vv foS] (stepBody C0)
       [cellA C rs[i].1, wS]
       (by decide) rfl hR hc0.step ⟨hq, hs', trivial⟩
@@ -744,7 +745,7 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
       (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu [stQ, stS] _ rfl hlk)
         (step_spec .verified pins C0 hok0 hc0.dc hc0.dk ra hs hpl hg hF hL hc0.kd hc0.kt hc0.ko hc0.ka
           (eqvS_of hok0 hc0.lc) hc0.ic hc0.kq hc0.qc hfr0 hc0.rp hA (eqvA_of hc0.lc)
-          (hLE_of hok0 hc0.lc) rs[i].1 rs[i].2 hrec0 s' rfl env hseq' hden' wS hS0)))
+          (hLE_of hok0 hc0.lc) rs[i].1 rs[i].2 hrec0 s' rfl env hseq' hden' wS hS0 pinsP hpins')))
       (fun a w s1 C1 ⟨hstr, EH, envM, tblM, H1, eC, hpH, hokN, hgt, hfl, hlp⟩ => ?_)
     subst eC
     exact hk' a w s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
@@ -789,7 +790,8 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
       have hxo := ConPanqueque.Bridge.ext_open hseq.state hoff
       refine stepAt _ _ _ _ _ (by rw [sev_vv, get_kill1 _ foQ (by decide)]; simp +decide [Env.get])
         (by rw [sev_vv, get_kill1 _ foS (by decide)]; simp +decide [Env.get, jpParams, ctxEnv])
-        (by decide) (ConPanqueque.Bridge.seqOK_open hseq hoff) ⟨di, Frontend.denoteDecl_ext hxo hdi⟩ ?_
+        (by decide) (ConPanqueque.Bridge.seqOK_open hseq hoff) ⟨di, Frontend.denoteDecl_ext hxo hdi⟩
+        (PinsDenote.mono hxo _ _ hpins) ?_
       intro a w1 s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
       have hout1 := (ConPanqueque.Bridge.step_value (pinsP := pinsP) ConRon.Bridge.CoreSpec.of_core
         ConRon.Bridge.Inductives.indSpec_of_bridge (ConPanqueque.Bridge.seqOK_open hseq hoff)
@@ -805,7 +807,7 @@ theorem jobPos_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAs
         (by rw [AM.bind_apply, hoffE]; rfl) ?_
       refine specR_valE rs[i].2 (by simp [Env.get]) (fun h0 => absurd hv (by simp [h0])) (fun _ => ?_)
       refine stepAt _ _ _ _ _ (by simp +decide [sev, Env.get]) (by simp +decide [sev, Env.get, jpParams, ctxEnv])
-        (by decide) hseq ⟨di, hdi⟩ ?_
+        (by decide) hseq ⟨di, hdi⟩ hpins ?_
       intro a w1 s1 EH envM tblM H1 hstr hpH hokN hgt hfl hlp
       exact tail _ a s1 EH envM tblM H1 (by simp +decide [Env.get]) hpH hokN hgt hfl hlp
 
@@ -965,16 +967,18 @@ structure JobsCodes (C : Ctx) : Prop where
   pc : PoolCodes C
   jobs : C.code.lookup fJobs = some (joParams.map (fun p => (p, ShapeHOL.one)), joBody, .one)
 
-theorem poolCodes_new {C : Ctx} (hc : PoolCodes C) (fe : IFEnv) (EH : List (BitVec 64))
+theorem poolCodes_new {C : Ctx} (hc : PoolCodes C) {fe : IFEnv}
+    (hb : fe.base.lits = C.fe.base.lits) (EH : List (BitVec 64))
     (envM tblM : Std.HashMap NIdx (BitVec 64)) (H : List (BitVec 64)) : PoolCodes (ctxNewT C fe EH envM tblM H) :=
-  ⟨foldCodes_new hc.fc fe EH envM tblM H, by ctx_tr hc.ins, by ctx_tr hc.pos⟩
+  ⟨foldCodes_new hc.fc hb EH envM tblM H, by ctx_tr hc.ins, by ctx_tr hc.pos⟩
 
-theorem jobsCodes_new {C : Ctx} (hc : JobsCodes C) (fe : IFEnv) (EH : List (BitVec 64))
+theorem jobsCodes_new {C : Ctx} (hc : JobsCodes C) {fe : IFEnv}
+    (hb : fe.base.lits = C.fe.base.lits) (EH : List (BitVec 64))
     (envM tblM : Std.HashMap NIdx (BitVec 64)) (H : List (BitVec 64)) : JobsCodes (ctxNewT C fe EH envM tblM H) :=
-  ⟨poolCodes_new hc.pc fe EH envM tblM H, hc.jobs⟩
+  ⟨poolCodes_new hc.pc hb EH envM tblM H, hc.jobs⟩
 
 theorem jobsCodes_H {C : Ctx} (hc : JobsCodes C) (H : List (BitVec 64)) : JobsCodes (ctxH C H) :=
-  jobsCodes_new hc C.fe C.EH C.envM C.tblM H
+  jobsCodes_new hc (fe := C.fe) rfl C.EH C.envM C.tblM H
 
 set_option maxHeartbeats 8000000 in
 /-- **A worker's walk** from position `i` (`JobsPost`), from the fold's invariants at the boundary and the walk's
@@ -1075,13 +1079,13 @@ theorem jobs_spec (pins : List INatOpPinSet) (ra : ConPanqueque.Hash.RuntimeAssu
       refine specR_mono (specR_callRetP (C := ctxNewT C fe' EH envM tblM H) joR fJobs joParams
         [vv foP, .op .add [vv foI, .const 1], vv foN, vv foS] joBody
         [cellA C ob, BitVec.ofNat 64 (i + 1), BitVec.ofNat 64 rs.length, wS] (by decide) rfl (by decide)
-        (jobsCodes_new hc fe' EH envM tblM H).jobs
+        (jobsCodes_new hc (hlp.trans hL.symm) EH envM tblM H).jobs
         ⟨by simp +decide [sev, Env.get, joParams, ctxEnv],
           by simp +decide [sev, Env.get, joParams, ctxEnv]; exact word_add1_eq i,
           by simp +decide [sev, Env.get, joParams, ctxEnv], by simp +decide [sev, Env.get, joParams, ctxEnv], trivial⟩
         (JobsPost pinsP dsP rs.length (i + 1)) (jobsPost_mono pinsP dsP _ _)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu joParams _ rfl hlk)
-          (ih (i + 1) (ctxNewT C fe' EH envM tblM H) s' hokN (jobsCodes_new hc fe' EH envM tblM H) (by ctx_tr hfr)
+          (ih (i + 1) (ctxNewT C fe' EH envM tblM H) s' hokN (jobsCodes_new hc (hlp.trans hL.symm) EH envM tblM H) (by ctx_tr hfr)
             (scrLay_new hsl fe' EH envM tblM H) hHB hSt' (hS.imp id (setsRep_mono hpH pins wS)) hA hs hpl
             hgt hfl hlp (blkAt_mono hb hpH) (fun j hj hij => recOK_new (hrec j hj (by omega)) hpH) (by omega)
             (by omega) hinv')))

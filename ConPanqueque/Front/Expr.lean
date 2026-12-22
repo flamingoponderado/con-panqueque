@@ -194,13 +194,13 @@ theorem exApp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
 theorem exLam_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hcL : C.code.lookup fInternLam = some ([(lEf, .one), (lEa, .one)], bin2Body lamDataE 14, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [fx, fy, fz, fh], x ∈ D)
-    (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
+    (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64) (nm : Nat) (bi : ConLeche.Frontend.BinderInfoRec)
     (i a b : Nat) (hi : i < 2 ^ 64) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
     (hTE : Γ.get fTE = some (cellA C jE)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hI : Γ.get fI = some (BitVec.ofNat 64 i)) (hU : Γ.get fU = some (BitVec.ofNat 64 a))
     (hV : Γ.get fV2 = some (BitVec.ofNat 64 b)) :
-    SpecR (Inv (σ := σ) C s Γ M D) (exBinP fInternLam) s (parseExprEntryD st i (.lam a b)) (ExPost C jE cap st i) :=
-  exBin_spec C hok fInternLam internLamE ExprRec.lam
+    SpecR (Inv (σ := σ) C s Γ M D) (exBinP fInternLam) s (parseExprEntryD st i (.lam nm bi a b)) (ExPost C jE cap st i) :=
+  exBin_spec C hok fInternLam internLamE (ExprRec.lam nm bi)
     (fun s Γ M D rest k R x e1 e2 a b hx h1 h2 hk => specR_internLamI ra hok hcL x e1 e2 a b hx h1 h2 hk)
     (fun st i a b ea eb h1 h2 h3 => by
       simp [parseExprEntryD, StateD.freshExpr, StateD.expr, IdTable.bound_eq, h1, h2, h3, internE])
@@ -209,14 +209,14 @@ theorem exLam_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
 theorem exForall_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hcF : C.code.lookup fInternForallE = some ([(lEf, .one), (lEa, .one)], bin2Body forDataE 15, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [fx, fy, fz, fh], x ∈ D)
-    (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
+    (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64) (nm : Nat) (bi : ConLeche.Frontend.BinderInfoRec)
     (i a b : Nat) (hi : i < 2 ^ 64) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64)
     (hTE : Γ.get fTE = some (cellA C jE)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hI : Γ.get fI = some (BitVec.ofNat 64 i)) (hU : Γ.get fU = some (BitVec.ofNat 64 a))
     (hV : Γ.get fV2 = some (BitVec.ofNat 64 b)) :
-    SpecR (Inv (σ := σ) C s Γ M D) (exBinP fInternForallE) s (parseExprEntryD st i (.forallE a b))
+    SpecR (Inv (σ := σ) C s Γ M D) (exBinP fInternForallE) s (parseExprEntryD st i (.forallE nm bi a b))
       (ExPost C jE cap st i) :=
-  exBin_spec C hok fInternForallE internForallEE ExprRec.forallE
+  exBin_spec C hok fInternForallE internForallEE (ExprRec.forallE nm bi)
     (fun s Γ M D rest k R x e1 e2 a b hx h1 h2 hk => specR_internForallEI ra hok hcF x e1 e2 a b hx h1 h2 hk)
     (fun st i a b ea eb h1 h2 h3 => by
       simp [parseExprEntryD, StateD.freshExpr, StateD.expr, IdTable.bound_eq, h1, h2, h3, internE])
@@ -235,12 +235,12 @@ def exLetP : ProgHOL 64 :=
 theorem exLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hcL : C.code.lookup fInternLet = some ([(lEty, .one), (lEvl, .one), (lEbd, .one)], letBody, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [fx, fy, fz, fW3, fh], x ∈ D)
-    (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
+    (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64) (nm : Nat) (nd : Bool)
     (i a b c : Nat) (hi : i < 2 ^ 64) (ha : a < 2 ^ 64) (hb : b < 2 ^ 64) (hc : c < 2 ^ 64)
     (hTE : Γ.get fTE = some (cellA C jE)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hI : Γ.get fI = some (BitVec.ofNat 64 i)) (hU : Γ.get fU = some (BitVec.ofNat 64 a))
     (hV : Γ.get fV2 = some (BitVec.ofNat 64 b)) (hW : Γ.get fTN = some (BitVec.ofNat 64 c)) :
-    SpecR (Inv (σ := σ) C s Γ M D) exLetP s (parseExprEntryD st i (.letE a b c)) (ExPost C jE cap st i) := by
+    SpecR (Inv (σ := σ) C s Γ M D) exLetP s (parseExprEntryD st i (.letE nm a b c nd)) (ExPost C jE cap st i) := by
   unfold exLetP
   refine specR_exFresh (hD fx (by simp)) st jE cap hrel hcap i hi hTE hC hI (fun hic hg => ?_)
   have g1 : ∀ y, y ≠ fx → Env.get ((fx, 0) :: Γ) y = Env.get Γ y := fun y h => by rw [Env.get_cons, ite_eq_right h]
@@ -263,7 +263,7 @@ theorem exLet_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide)]; exact hTE)
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide)]; exact hC) c hc
     (by simp only [sev, vv]; rw [g3 _ (by decide) (by decide) (by decide)]; exact hW) (fun ec hec => ?_)
-  have hm : parseExprEntryD st i (.letE a b c) =
+  have hm : parseExprEntryD st i (.letE nm a b c nd) =
       (internLetEE ea eb ec >>= fun e => (pure { st with exprs := st.exprs.insert i e } : AM StateD)) := by
     simp [parseExprEntryD, StateD.freshExpr, StateD.expr, IdTable.bound_eq, hg, hea, heb, hec, internLetEE]
   rw [hm]

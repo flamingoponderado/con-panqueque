@@ -27,8 +27,10 @@ def bcParams : List MlS := [pFu, pSp, pLa, pLb, pD]
 def leqLocals : List MlS := lvlLocals ++ [lV, lE0]
 abbrev DQ : List MlS := ctxLocals ++ leqLocals
 
-def callLeqP (x a b : MlS) (dE : ExpHOL 64) : ProgHOL 64 :=
-  .call (some (some (.local, x), none)) fLeq [vv pFu, vv a, vv b, dE]
+def callLeqG (g x a b : MlS) (dE : ExpHOL 64) : ProgHOL 64 :=
+  .call (some (some (.local, x), none)) g [vv pFu, vv a, vv b, dE]
+
+abbrev callLeqP (x a b : MlS) (dE : ExpHOL 64) : ProgHOL 64 := callLeqG fLeq x a b dE
 
 /-- `l` and `r` with `p := v` (the value in `v`), simplified, into `a1` and `z`. -/
 def substBoth (v : MlS) (rest : ProgHOL 64) : ProgHOL 64 :=
@@ -37,17 +39,20 @@ def substBoth (v : MlS) (rest : ProgHOL 64) : ProgHOL 64 :=
   (.seq (.call (some (some (.local, lZ), none)) fSubst [vv pLb, vv pSp, vv v])
   (.seq (.call (some (some (.local, lZ), none)) fSimp [vv lZ]) rest)))
 
-def bcBody (C : Ctx) : ProgHOL 64 :=
+/-- The two cases of a split, each compared by `g`. -/
+def bcBodyG (g : MlS) (C : Ctx) : ProgHOL 64 :=
   prologue leqLocals
    (alloc1 C lW (.const 0)
    (substBoth lW
-   (.seq (callLeqP lV lA1 lZ (vv pD))
+   (.seq (callLeqG g lV lA1 lZ (vv pD))
    (.ite (.cmp .equal (vv lV) (.const 0)) (.return (.const 0))
    (.ite (.cmp .equal (vv lV) (.const 1)) (.return (.const 1))
    (alloc2 C lW (.const 4) (vv pSp)
    (alloc2 C lE0 (.const 1) (vv lW)
    (substBoth lE0
-   (.seq (callLeqP lV lA1 lZ (vv pD)) (.return (vv lV)))))))))))
+   (.seq (callLeqG g lV lA1 lZ (vv pD)) (.return (vv lV)))))))))))
+
+abbrev bcBody (C : Ctx) : ProgHOL 64 := bcBodyG fLeq C
 
 section
 variable {σ : Type}
@@ -57,6 +62,7 @@ theorem substBoth_spec {α : Type} (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     {H : List (BitVec 64)} {s : AState} {Γ : Env} {M : Mem} {rest : ProgHOL 64} {m : AM α}
     {R : α → BitVec 64 → AState → PState σ → Prop} (v : MlS) (hv : v ≠ lA1 ∧ v ≠ lZ)
@@ -66,8 +72,8 @@ theorem substBoth_spec {α : Type} (C : Ctx) (hok : CtxOK C)
     (ha : Γ.get pLa = some wl) (hb : Γ.get pLb = some wr) (hs : Γ.get pSp = some (Enc.idxW nh))
     (hw : Γ.get v = some wv)
     (hk : ∀ (H2 : List (BitVec 64)) (c1 c2 : BitVec 64) (Γ' : Env), H <+: H2 →
-      LRep C.HB H2 s.store.ls c1 (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [vl] l)) →
-      LRep C.HB H2 s.store.ls c2 (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [vl] r)) →
+      LRep C.HB H2 s.store.ls c1 (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [vl] l)) →
+      LRep C.HB H2 s.store.ls c2 (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [vl] r)) →
       Γ'.get lA1 = some c1 → Γ'.get lZ = some c2 → (∀ y, y ≠ lA1 → y ≠ lZ → Γ'.get y = Γ.get y) →
       SpecR (Inv (σ := σ) (ctxH C H2) s Γ' [] DQ) rest s m R) :
     SpecR (Inv (σ := σ) (ctxH C H) s Γ M DQ) (substBoth v rest) s m R := by
@@ -76,49 +82,58 @@ theorem substBoth_spec {α : Type} (C : Ctx) (hok : CtxOK C)
   refine callLv_spec (C := ctxH C H) lA1 fSubst substParams [vv pLa, vv pSp, vv v] (substBody C) [wl, Enc.idxW nh, wv]
     (by decide) rfl (by decide) hcS ⟨by simp [ha], by simp [hs], by simp [hw], trivial⟩ _
     (subst_spec C hok hcS hcN l H wl nh f pn vl wv s hl hn hvl) (fun H1 c0 hp1 hc0 => ?_)
-  refine specR_congr (m' := pure (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [vl] l)) >>= fun _ => m)
+  refine specR_congr (m' := pure (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [vl] l)) >>= fun _ => m)
     (by simp) ?_
   refine callLv_spec (C := ctxH C H1) lA1 fSimp [pLa] [vv lA1] (simpBody C) [c0] (by decide) rfl (by decide) hcM
-    ⟨by simp, trivial⟩ _ (simp_spec C hok hcM hcC _ H1 c0 s hc0) (fun H2 c1 hp2 hc1 => ?_)
+    ⟨by simp, trivial⟩ _ (simp_spec C hok hcM hcZn hcC _ H1 c0 s hc0) (fun H2 c1 hp2 hc1 => ?_)
   refine specR_congr (m' := pure (ConLeche.Level.subst [pn] [vl] r) >>= fun _ => m) (by simp) ?_
   refine callLv_spec (C := ctxH C H2) lZ fSubst substParams [vv pLb, vv pSp, vv v] (substBody C) [wr, Enc.idxW nh, wv]
     (by decide) rfl (by decide) hcS
     ⟨by simp +decide [hb], by simp +decide [hs], by simp [Env.get, hv.1, hv.2, hw], trivial⟩ _
     (subst_spec C hok hcS hcN r H2 wr nh f pn vl wv s (lrep_mono (hp1.trans hp2) r wr hr) hn
       (lrep_mono (hp1.trans hp2) vl wv hvl)) (fun H3 c2' hp3 hc2' => ?_)
-  refine specR_congr (m' := pure (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [vl] r)) >>= fun _ => m)
+  refine specR_congr (m' := pure (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [vl] r)) >>= fun _ => m)
     (by simp) ?_
   refine callLv_spec (C := ctxH C H3) lZ fSimp [pLa] [vv lZ] (simpBody C) [c2'] (by decide) rfl (by decide) hcM
-    ⟨by simp, trivial⟩ _ (simp_spec C hok hcM hcC _ H3 c2' s hc2') (fun H4 c2 hp4 hc2 => ?_)
+    ⟨by simp, trivial⟩ _ (simp_spec C hok hcM hcZn hcC _ H3 c2' s hc2') (fun H4 c2 hp4 hc2 => ?_)
   refine hk H4 c1 c2 _ (hp1.trans (hp2.trans (hp3.trans hp4))) (lrep_mono (hp3.trans hp4) _ c1 hc1) hc2
     (by simp +decide) (by simp) (fun y h1 h2 => ?_)
   simp [Env.get, h1, h2]
 
 end
 
+/-- A split decided by `F`. -/
+def splitF (F : ConLeche.Level → ConLeche.Level → Int → Option Bool) (pn : ConLeche.Name) (l r : ConLeche.Level)
+    (d : Int) : Option Bool :=
+  match F (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.zero] l))
+      (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.zero] r)) d with
+  | none => none
+  | some false => some false
+  | some true => F
+      (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] l))
+      (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] r)) d
+
 theorem bc_eq (n : Nat) (pn : ConLeche.Name) (l r : ConLeche.Level) (d : Int) :
-    ConLeche.Level.byCases n pn l r d =
-      match ConLeche.Level.leqCore n (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.zero] l))
-          (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.zero] r)) d with
-      | none => none
-      | some false => some false
-      | some true => ConLeche.Level.leqCore n
-          (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] l))
-          (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] r)) d := by
-  rw [ConLeche.Level.byCases]
-  cases ConLeche.Level.leqCore n _ _ d with
-  | none => rfl
-  | some b => cases b <;> rfl
+    ConPanqueque.LvlAlg.byCases n pn l r d =
+      splitF (ConPanqueque.LvlAlg.leqCore n) pn l r d := by
+  rw [ConPanqueque.LvlAlg.byCases, splitF]
+  dsimp only
+  generalize ConPanqueque.LvlAlg.leqCore n (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.zero] l)) _ d = o
+  rcases o with _ | _ | _ <;> rfl
 
 section
 variable {σ : Type}
 
-/-- The `leqCore` spec at fuel `n`, for a given body. -/
-def RecLeq (C : Ctx) (B : ProgHOL 64) (n : Nat) : Prop :=
+/-- The spec at fuel `n` of a comparison `F`, for a given body. -/
+def RecLeqG (C : Ctx) (B : ProgHOL 64) (n : Nat) (F : ConLeche.Level → ConLeche.Level → Int → Option Bool) : Prop :=
   ∀ (H : List (BitVec 64)) (l r : ConLeche.Level) (wl wr : BitVec 64) (d : Int) (s : AState),
     LRep C.HB H s.store.ls wl l → LRep C.HB H s.store.ls wr r → d.natAbs + n < 2 ^ 62 →
     SpecR (Pre (σ := σ) (ctxH C H) s (leqParams.zip [BitVec.ofNat 64 n, wl, wr, iW d])) B s
-      (pure (ConLeche.Level.leqCore n l r d)) (PostOB (ctxH C H))
+      (pure (F l r d)) (PostOB (ctxH C H))
+
+/-- The `leqCore` spec at fuel `n`, for a given body. -/
+abbrev RecLeq (C : Ctx) (B : ProgHOL 64) (n : Nat) : Prop :=
+  RecLeqG (σ := σ) C B n (ConPanqueque.LvlAlg.leqCore n)
 
 theorem params_noneBC (vals : List (BitVec 64)) (C : Ctx) :
     ∀ x, x ∈ leqLocals → (ctxEnv C ++ bcParams.zip vals).get x = none := by
@@ -158,25 +173,27 @@ end
 section
 variable {σ : Type}
 
-theorem bc_spec (C : Ctx) (hok : CtxOK C)
+theorem bcG_spec (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
-    (B : ProgHOL 64) (hcL : C.code.lookup fLeq = some (leqParams.map (fun p => (p, ShapeHOL.one)), B, .one))
-    (n : Nat) (hn : n < 2 ^ 64) (ih : RecLeq (σ := σ) C B n) :
+    (g : MlS) (F : ConLeche.Level → ConLeche.Level → Int → Option Bool)
+    (B : ProgHOL 64) (hcL : C.code.lookup g = some (leqParams.map (fun p => (p, ShapeHOL.one)), B, .one))
+    (n : Nat) (hn : n < 2 ^ 64) (ih : RecLeqG (σ := σ) C B n F) :
     ∀ (H : List (BitVec 64)) (nh : NIdx) (f : Nat) (pn : ConLeche.Name) (l r : ConLeche.Level)
       (wl wr : BitVec 64) (d : Int) (s : AState),
       denoteNAux s.store.ns f nh = some pn → LRep C.HB H s.store.ls wl l → LRep C.HB H s.store.ls wr r →
       d.natAbs + n < 2 ^ 62 →
-      SpecR (Pre (σ := σ) (ctxH C H) s (bcParams.zip [BitVec.ofNat 64 n, Enc.idxW nh, wl, wr, iW d])) (bcBody C) s
-        (pure (ConLeche.Level.byCases n pn l r d)) (PostOB (ctxH C H)) := by
+      SpecR (Pre (σ := σ) (ctxH C H) s (bcParams.zip [BitVec.ofNat 64 n, Enc.idxW nh, wl, wr, iW d])) (bcBodyG g C) s
+        (pure (splitF F pn l r d)) (PostOB (ctxH C H)) := by
   intro H nh f pn l r wl wr d s hnd hl hr hd
   refine specR_prologue (postOB_locals _) (params_noneBC _ _) ?_
   refine specR_alloc1I (C := ctxH C H) (ctxOK_H hok H) lW (.const 0) 0 (by decide) (fun _ => rfl)
     (fun I1 ws hp1 hws => ?_)
   have hz := lrep_mkZero (ctxH C H) s.store.ls I1 ws hws
-  refine substBoth_spec C hok hcS hcN hcM hcC (H := (I1 ++ ws).set I1.length (BitVec.ofNat 64 0)) lW (by decide)
+  refine substBoth_spec C hok hcS hcN hcM hcZn hcC (H := (I1 ++ ws).set I1.length (BitVec.ofNat 64 0)) lW (by decide)
     l r .zero wl wr (cellA C I1.length) nh f pn
     (lrep_mono (hp1.trans (img1_prefix I1 ws _ hws)) l wl hl) (lrep_mono (hp1.trans (img1_prefix I1 ws _ hws)) r wr hr)
     hz hnd (by simp +decide [ctxEnv, bcParams]) (by simp +decide [ctxEnv, bcParams])
@@ -187,19 +204,19 @@ theorem bc_spec (C : Ctx) (hok : CtxOK C)
   have gLb : Γ'.get pLb = some wr := by rw [gfr _ (by decide) (by decide)]; simp +decide [ctxEnv, bcParams]
   have gSp : Γ'.get pSp = some (Enc.idxW nh) := by
     rw [gfr _ (by decide) (by decide)]; simp +decide [ctxEnv, bcParams]
-  rw [bc_eq]
-  generalize hl0 : ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.zero] l) = l0 at hc1
-  generalize hr0 : ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.zero] r) = r0 at hc2
-  refine specR_congr (m' := pure (ConLeche.Level.leqCore n l0 r0 d) >>= fun o => pure (match o with
+  unfold splitF
+  generalize hl0 : ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.zero] l) = l0 at hc1
+  generalize hr0 : ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.zero] r) = r0 at hc2
+  refine specR_congr (m' := pure (F l0 r0 d) >>= fun o => pure (match o with
       | none => none
       | some false => some false
-      | some true => ConLeche.Level.leqCore n
-          (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] l))
-          (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] r)) d)) (by simp) ?_
-  refine callOB_spec (C := ctxH C H2) lV fLeq leqParams [vv pFu, vv lA1, vv lZ, vv pD] B [BitVec.ofNat 64 n, c1, c2, iW d]
+      | some true => F
+          (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] l))
+          (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] r)) d)) (by simp) ?_
+  refine callOB_spec (C := ctxH C H2) lV g leqParams [vv pFu, vv lA1, vv lZ, vv pD] B [BitVec.ofNat 64 n, c1, c2, iW d]
     (by decide) rfl (by decide) hcL ⟨by simp [gFu], by simp [g1], by simp [g2], by simp [gD], trivial⟩ _
     (ih H2 l0 r0 c1 c2 d s hc1 hc2 hd) ?_
-  rcases ho : ConLeche.Level.leqCore n l0 r0 d with _ | b
+  rcases ho : F l0 r0 d with _ | b
   · refine specR_ifI _ 1 (by simp +decide [sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw => absurd hw (by decide))
     exact specR_returnI (.const 0) 0 rfl (fun t ht => ⟨rfl, sr_weakenH (C := ctxH C H) (H := H2) (sr_of_eq ht.sr rfl rfl rfl rfl)
       (hp1.trans ((img1_prefix I1 ws _ hws).trans hp2))⟩)
@@ -221,14 +238,14 @@ theorem bc_spec (C : Ctx) (hok : CtxOK C)
   have hpre : H2 <+: ((I4 ++ ws4).set I4.length (BitVec.ofNat 64 1)).set (I4.length + 1) (cellA C I3.length) :=
     hp3.trans ((img2_prefix I3 ws3 _ _ hws3).trans (hp4.trans (img2_prefix I4 ws4 _ _ hws4)))
   have hpre0 : H <+: H2 := hp1.trans ((img1_prefix I1 ws _ hws).trans hp2)
-  refine substBoth_spec C hok hcS hcN hcM hcC lE0 (by decide) l r (.succ (.param pn)) wl wr (cellA C I4.length) nh f pn
+  refine substBoth_spec C hok hcS hcN hcM hcZn hcC lE0 (by decide) l r (.succ (.param pn)) wl wr (cellA C I4.length) nh f pn
     (lrep_mono (hpre0.trans hpre) l wl hl) (lrep_mono (hpre0.trans hpre) r wr hr) hsuc hnd
     (by simp +decide [gLa]) (by simp +decide [gLb]) (by simp +decide [gSp]) (by simp +decide <;> rfl)
     (fun H5 c3 c4 Γ5 hp5 hc3 hc4 g3 g4 gfr5 => ?_)
-  refine specR_congr (m' := pure (ConLeche.Level.leqCore n
-      (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] l))
-      (ConLeche.Level.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] r)) d) >>= fun o => pure o) (by simp) ?_
-  refine callOB_spec (C := ctxH C H5) lV fLeq leqParams [vv pFu, vv lA1, vv lZ, vv pD] B
+  refine specR_congr (m' := pure (F
+      (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] l))
+      (ConPanqueque.LvlAlg.simplify (ConLeche.Level.subst [pn] [.succ (.param pn)] r)) d) >>= fun o => pure o) (by simp) ?_
+  refine callOB_spec (C := ctxH C H5) lV g leqParams [vv pFu, vv lA1, vv lZ, vv pD] B
     [BitVec.ofNat 64 n, c3, c4, iW d] (by decide) rfl (by decide) hcL
     ⟨by rw [show (vv pFu : ExpHOL 64) = vv pFu from rfl]; simp only [sev_vv]; rw [gfr5 _ (by decide) (by decide)]; simp +decide [gFu],
       by simp [g3], by simp [g4],
@@ -236,6 +253,24 @@ theorem bc_spec (C : Ctx) (hok : CtxOK C)
     (ih H5 _ _ c3 c4 d s hc3 hc4 hd) ?_
   exact specR_returnI (vv lV) _ (by simp) (fun t ht => ⟨rfl, sr_weakenH (C := ctxH C H) (H := H5) (sr_of_eq ht.sr rfl rfl rfl rfl)
     (hpre0.trans (hpre.trans hp5))⟩)
+
+theorem bc_spec (C : Ctx) (hok : CtxOK C)
+    (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
+    (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
+    (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
+    (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
+    (B : ProgHOL 64) (hcL : C.code.lookup fLeq = some (leqParams.map (fun p => (p, ShapeHOL.one)), B, .one))
+    (n : Nat) (hn : n < 2 ^ 64) (ih : RecLeq (σ := σ) C B n) :
+    ∀ (H : List (BitVec 64)) (nh : NIdx) (f : Nat) (pn : ConLeche.Name) (l r : ConLeche.Level)
+      (wl wr : BitVec 64) (d : Int) (s : AState),
+      denoteNAux s.store.ns f nh = some pn → LRep C.HB H s.store.ls wl l → LRep C.HB H s.store.ls wr r →
+      d.natAbs + n < 2 ^ 62 →
+      SpecR (Pre (σ := σ) (ctxH C H) s (bcParams.zip [BitVec.ofNat 64 n, Enc.idxW nh, wl, wr, iW d])) (bcBody C) s
+        (pure (ConPanqueque.LvlAlg.byCases n pn l r d)) (PostOB (ctxH C H)) := by
+  intro H nh f pn l r wl wr d s hnd hl hr hd
+  rw [bc_eq]
+  exact bcG_spec C hok hcS hcN hcM hcZn hcC fLeq _ B hcL n hn ih H nh f pn l r wl wr d s hnd hl hr hd
 
 end
 

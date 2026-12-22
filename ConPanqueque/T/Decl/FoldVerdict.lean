@@ -35,7 +35,7 @@ theorem fold_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
     (ht : Pre C s (foParams.zip [cellA C ob, BitVec.ofNat 64 0, BitVec.ofNat 64 rs.length, 0]) t) :
     Stop (evaluateHOLFiniteState t (foldBody C)).1 ∨
       ((∃ w, (evaluateHOLFiniteState t (foldBody C)).1 = some (.returned (.val (.word w)))) ∧
-        ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pinsP dsP
+        ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP dsP
           = .ok (ConLeche.streamEnv dsP)) := by
   have hdd : ∀ j (hj : j < rs.length), (∃ d, Frontend.denoteDecl s.store rs[j].2 = some d) ∧
       ConPanqueque.Bridge.IsChecked s.store.ns rs[j].2 := by

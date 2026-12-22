@@ -143,6 +143,26 @@ theorem checkDivModPin_ret (mode : CheckMode) (pins : List INatOpPinSet) (fe : I
   unfold ConRon.Arena.checkDivModPin popped
   ret_auto
 
+theorem checkByteOp_ret (mode : CheckMode) (fe : IFEnv) (ci : IConstantInfo) (n : NIdx) :
+    Returns (checkByteOp mode fe ci n) (· = popped fe ci n) := by
+  unfold ConRon.Arena.checkByteOp popped
+  dsimp only
+  refine Returns.bind fun v => ?_
+  cases v with
+  | none => exact Returns.bind fun _ => Returns.pure rfl
+  | some v => ret_auto
+
+theorem checkOfListGate_ret (mode : CheckMode) (pins : List INatOpPinSet) (fe : IFEnv) (ci : IConstantInfo)
+    (n : NIdx) : Returns (checkOfListGate mode pins fe ci n) (fun a => a = fe ∨ a = popped fe ci n) := by
+  unfold ConRon.Arena.checkOfListGate popped
+  refine Returns.bind fun _ => ?_
+  dsimp only
+  refine Returns.ite (Returns.pure (Or.inl rfl)) ?_
+  refine Returns.bind fun _ => ?_
+  refine Returns.bind fun _ => ?_
+  refine Returns.bind fun _ => ?_
+  exact Returns.pure (Or.inr rfl)
+
 theorem checkReducePin_ret (mode : CheckMode) (fe : IFEnv) (ci : IConstantInfo) (n : NIdx) (v : EIdx) :
     Returns (checkReducePin mode fe ci n v) (· = popped fe ci n) := by
   unfold ConRon.Arena.checkReducePin popped
@@ -193,10 +213,20 @@ theorem checkDeclKind_shape (mode : CheckMode) (pins : List INatOpPinSet) (fe : 
     refine Returns.bind fun _ => ?_
     try dsimp only
     refine Returns.jp (Q := fun fe4 => IFEnv.SameView fe4 fe)
-      (Returns.mono (checkDivModPin_ret mode pins fe3 _ cv.name)
+      (Returns.mono (checkByteOp_ret mode fe3 _ cv.name)
           fun a ha => ha ▸ SameView.trans (sameView_popped fe3 (.defnInfo cv v hint)) h3)
       h3 fun fe4 h4 => ?_
-    exact Returns.pure ⟨fe4, _, h4, rfl, rfl⟩
+    refine Returns.bind fun _ => ?_
+    try dsimp only
+    refine Returns.jp (Q := fun fe5 => IFEnv.SameView fe5 fe)
+      (Returns.mono (checkDivModPin_ret mode pins fe4 _ cv.name)
+          fun a ha => ha ▸ SameView.trans (sameView_popped fe4 (.defnInfo cv v hint)) h4)
+      h4 fun fe5 h5 => ?_
+    refine Returns.bindR (checkOfListGate_ret mode pins fe5 _ cv.name) fun fe6 h6 => ?_
+    refine Returns.pure ⟨fe6, _, ?_, rfl, rfl⟩
+    rcases h6 with rfl | rfl
+    · exact h5
+    · exact SameView.trans (sameView_popped fe5 (.defnInfo cv v hint)) h5
   | thmDecl cv v =>
     unfold ConRon.Arena.checkDeclKind
     refine Returns.bind fun _ => ?_
@@ -223,18 +253,14 @@ theorem checkDeclStep_shape (mode : CheckMode) (pins : List INatOpPinSet) (fe : 
     (hv : isValueB pd = true) : Returns (ConRon.Arena.checkDeclStep mode pins fe pd) (ValueShape pd fe) := by
   unfold ConRon.Arena.checkDeclStep ConRon.Arena.checkDecl
   refine Returns.bind fun _ => ?_
-  dsimp only
-  refine Returns.ite ?_ ?_
-  all_goals
-    refine Returns.bind fun _ => ?_
-    try dsimp only
-    refine Returns.bind fun _ => ?_
-    refine Returns.bind fun _ => ?_
-    refine Returns.bind fun _ => ?_
-    refine Returns.bindR (checkDeclKind_shape mode pins fe pd hv) fun fe2 h2 => ?_
-    refine Returns.bind fun _ => ?_
-    refine Returns.bind fun _ => ?_
-    exact Returns.ite (Returns.pure h2) (Returns.bind fun _ => Returns.fail)
+  refine Returns.bind fun _ => ?_
+  refine Returns.bind fun _ => ?_
+  refine Returns.bind fun _ => ?_
+  refine Returns.bindR (checkDeclKind_shape mode pins fe pd hv) fun fe2 h2 => ?_
+  refine Returns.bind fun _ => ?_
+  refine Returns.bind fun _ => ?_
+  refine Returns.bind fun _ => ?_
+  exact Returns.ite (Returns.pure h2) (Returns.bind fun _ => Returns.fail)
 
 /-! ## Persistence across the drop -/
 
@@ -447,7 +473,7 @@ theorem seq_foldB
     rw [List.drop_eq_getElem_cons hlt, checkDeclsBGo] at hrun
     obtain ⟨fe1, s1, h1, h2⟩ := AM.bind_ok hrun
     obtain ⟨hout, hseq⟩ := step_valueB hk hind hok hpins hdk (hval _ (List.getElem_mem hlt)) h1
-    obtain ⟨env', F, hF⟩ := hout.run
+    obtain ⟨env', hF⟩ := hout.run
     obtain ⟨henv', hndD, hfr⟩ := kernelPushes pinsP hF
     obtain ⟨hstream, -⟩ := prefix_step hltP henv' hndD hfr hnd
     obtain ⟨hP', hnd'⟩ := PrefixOK.step (kernelPushes pinsP) hltP hP hF hnd
@@ -466,15 +492,15 @@ theorem seq_bridgeB
     (hpins : PinsDenote s.store pins pinsP) (hden : denoteDecls s.store ds = some dsP)
     (hval : ∀ pd ∈ ds, IsChecked s.store.ns pd)
     (hrun : checkDeclsPureB .verified pins ds s = .ok (fe', s')) :
-    ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pinsP dsP
+    ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP dsP
       = .ok (ConLeche.streamEnv dsP) := by
   simp only [checkDeclsPureB, bind, StateT.bind, mkIFEnvLits_driver hp, Except.bind] at hrun
   have hP := seq_foldB (pinsP := pinsP) hk hind ds.length 0 _ fe' s s' (by simp) (by simp) hval
-    (by rw [List.take_zero]; exact seqOK_start hst hp hpp) ⟨0, fun _ _ => rfl⟩
+    (by rw [List.take_zero]; exact seqOK_start hst hp hpp) rfl
     (by simp [ConLeche.Cached.recsConsts]) hpins hden (by simpa using hrun)
-  obtain ⟨F, hF⟩ := hP
-  rw [List.take_of_length_le (Nat.le_refl _)] at hF
-  exact ⟨F, hF F (Nat.le_refl _)⟩
+  unfold PrefixOK at hP
+  rw [List.take_of_length_le (Nat.le_refl _)] at hP
+  exact hP
 
 /-- `seq_bridgeB` with con-ron's Core-tier and inductive hypotheses discharged. -/
 theorem seq_bridgeB'
@@ -484,7 +510,7 @@ theorem seq_bridgeB'
     (hpins : PinsDenote s.store pins pinsP) (hden : denoteDecls s.store ds = some dsP)
     (hval : ∀ pd ∈ ds, IsChecked s.store.ns pd)
     (hrun : checkDeclsPureB .verified pins ds s = .ok (fe', s')) :
-    ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pinsP dsP
+    ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP dsP
       = .ok (ConLeche.streamEnv dsP) :=
   seq_bridgeB CoreSpec.of_core Inductives.indSpec_of_bridge hst hp hpp hpins hden hval hrun
 

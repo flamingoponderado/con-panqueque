@@ -24,6 +24,7 @@ partial def collectCodes (ty : Expr) (seen : IO.Ref (Std.HashSet String)) (out :
           collectCodes xt seen out
     else if n == ``Eq then
       let args := ty.getAppArgs
+      if !(args[2]!.isAppOf ``Option.some) then return
       let lhs := args[1]!
       let rhs := args[2]!
       let nm := if lhs.getAppNumArgs > 0 then lhs.appArg! else lhs

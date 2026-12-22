@@ -1,8 +1,8 @@
-import ConLeche.Frontend.Scan.Fast
+import ConLeche.Frontend.Scan.Scanner
 
 /-! # The scanner's list model
 
-con-leche's scanner (`ConLeche/Frontend/Scan/Fast.lean`) indexes a `ByteArray` by `USize`.  The
+con-leche's scanner (`ConLeche.Frontend.Scan.Scanner.lean`) indexes a `ByteArray` by `USize`.  The
 Pancake scanner is specified against list models of its functions, indexed by `Nat`; each model is
 tied to the `USize` original by a lemma under two runtime facts: the platform is 64-bit, and the
 buffer is smaller than `USize.size` (con-leche's own `sizeError` guard). -/
@@ -238,36 +238,63 @@ theorem skipL_all (p : Nat → Bool) (bs : List UInt8) :
       · omega
     · omega
 
-/-- con-leche's `readNat`: the value of the whole digit run at `i`. -/
-theorem readNat_eq {b : ByteArray} (hp : Plat b) :
-    ∀ n (i : USize) (acc : Nat), b.size - i.toNat = n →
-      ConLeche.Frontend.readNat b i acc =
-        readL b.data.toList i.toNat (skipDigitsL b.data.toList i.toNat) acc := by
+theorem readL_acc (bs : List UInt8) (e : Nat) :
+    ∀ n i acc, e - i = n → e ≤ bs.length → readL bs i e acc = acc * 10 ^ (e - i) + readL bs i e 0 := by
+  intro n
+  induction n with
+  | zero => intro i acc hn _; rw [readL_end _ _ _ _ (by omega), readL_end _ _ _ _ (by omega), hn]; simp
+  | succ n ih =>
+    intro i acc hn he
+    have hi : i < bs.length := by omega
+    rw [readL_step _ _ _ _ (by omega) hi, readL_step _ _ _ 0 (by omega) hi, ih (i + 1) _ (by omega) he,
+      ih (i + 1) (0 * 10 + _) (by omega) he, show e - i = e - (i + 1) + 1 by omega, Nat.pow_succ]
+    simp only [Nat.zero_mul, Nat.zero_add, Nat.add_mul, Nat.mul_assoc, Nat.mul_comm 10, Nat.add_assoc]
+
+/-- A digit run's value from its two halves. -/
+theorem readL_split (bs : List UInt8) (m e : Nat) (hme : m ≤ e) (he : e ≤ bs.length) :
+    ∀ n i acc, m - i = n → i ≤ m → readL bs i e acc = readL bs m e (readL bs i m acc) := by
+  intro n
+  induction n with
+  | zero => intro i acc hn hi; obtain rfl : i = m := by omega
+            rw [readL_end bs i i acc (Nat.lt_irrefl _)]
+  | succ n ih =>
+    intro i acc hn hi
+    have hl : i < bs.length := by omega
+    rw [readL_step _ _ _ _ (by omega) hl, readL_step _ i m _ (by omega) hl, ih (i + 1) _ (by omega) (by omega)]
+
+/-- con-leche's `readNatDC`: the value of the `n`-digit run at `i`, read in halves. -/
+theorem readNatDC_eq {b : ByteArray} (hp : Plat b) :
+    ∀ n (i : USize), i.toNat + n ≤ b.size →
+      (∀ k (hk : k < b.data.toList.length), i.toNat ≤ k → k < i.toNat + n →
+        isDigitN b.data.toList[k].toNat = true) →
+      ConLeche.Frontend.readNatDC b i n = readL b.data.toList i.toNat (i.toNat + n) 0 := by
+  have add : ∀ (i : USize) (n : Nat), i.toNat + n ≤ b.size → (i + n.toUSize).toNat = i.toNat + n := by
+    intro i n h
+    have hs := hp.size
+    rw [USize.toNat_add, Nat.toUSize, USize.toNat_ofNat', hp.bits]
+    rw [Nat.mod_eq_of_lt (by omega : n < 2 ^ 64)]; exact Nat.mod_eq_of_lt (by omega)
   intro n
   induction n using Nat.strongRecOn with
   | _ n ih =>
-    intro i acc hn
-    rw [ConLeche.Frontend.readNat]
-    by_cases h : i < b.usize
-    · have hl : i.toNat < b.size := (hp.lt_iff i).mp h
-      have hl' : i.toNat < b.data.toList.length := by simpa using hl
-      rw [dite_eq_left h]
-      simp only
-      rw [uget_eq b i hl h, isDigit_eq]
-      have hsk := skipL_step isDigitN b.data.toList i.toNat hl'
-      split
-      · rename_i hd
-        rw [ite_eq_left hd] at hsk
-        have hs := ConLeche.Frontend.usizeStep b i h
-        have hge := skipL_ge isDigitN b.data.toList _ (i.toNat + 1) rfl
-        rw [ih (b.size - (i + 1).toNat) (by omega) (i + 1) _ rfl, hs, skipDigitsL, hsk,
-          readL_step _ _ _ _ (by omega) hl']
-      · rename_i hd
-        rw [ite_eq_right hd] at hsk
-        rw [skipDigitsL, hsk, readL_end _ _ _ _ (Nat.lt_irrefl _)]
-    · have hl : ¬ i.toNat < b.data.toList.length := by
-        have : ¬ i.toNat < b.size := fun h' => h ((hp.lt_iff i).mpr h'); simpa using this
-      rw [dite_eq_right h, skipDigitsL, skipL_end _ _ _ hl, readL_end _ _ _ _ (Nat.lt_irrefl _)]
+    intro i hi hd
+    rw [ConLeche.Frontend.readNatDC]
+    split
+    · rename_i h18
+      have hA := add i n hi
+      rw [readNat64_eq hp _ (by omega) _ i 0 rfl (fun k hk h1 h2 => hd k hk h1 (by omega)) (by
+        rw [hA]
+        simp only [UInt64.toNat_zero, Nat.zero_add, Nat.one_mul]
+        calc 10 ^ (i.toNat + n - i.toNat) ≤ 10 ^ 18 := Nat.pow_le_pow_right (by decide) (by omega)
+          _ ≤ 10 ^ 19 := by decide), hA]
+      rfl
+    · rename_i h18
+      have hA := add i (n - n / 2) (by omega)
+      rw [ih (n - n / 2) (by omega) i (by omega) (fun k hk h1 h2 => hd k hk h1 (by omega)),
+        ih (n / 2) (by omega) _ (by omega) (fun k hk h1 h2 => hd k hk (by omega) (by omega)), hA,
+        show i.toNat + (n - n / 2) + n / 2 = i.toNat + n by omega,
+        readL_split _ (i.toNat + (n - n / 2)) (i.toNat + n) (by omega) (by simpa using hi) _ i.toNat 0 rfl (by omega),
+        readL_acc _ _ _ (i.toNat + (n - n / 2)) (readL _ _ _ _) rfl (by simpa using hi),
+        show i.toNat + n - (i.toNat + (n - n / 2)) = n / 2 by omega]
 
 /-- **con-leche's `readNatAt` on a digit run is `readL`**: at the end `e` of the digit run at `i`. -/
 theorem readNatAt_eq {b : ByteArray} (hp : Plat b) (i e : USize)
@@ -286,6 +313,19 @@ theorem readNatAt_eq {b : ByteArray} (hp : Plat b) (i e : USize)
     · have hes : e.toNat ≤ b.size := by
         have := skipL_le_length isDigitN b.data.toList _ i.toNat rfl (by simpa using hi)
         simp only [skipDigitsL] at he; simp at this; omega
+      have hno : (e - i == 2 && ConLeche.Frontend.byteAt b i == 45) = false := by
+        by_cases h2 : e - i = 2
+        · have h2' : e.toNat - i.toNat = 2 := by rw [← hsub, h2]; simp
+          have hil : i.toNat < b.data.toList.length := by simp; omega
+          have hdg := hall i.toNat hil (Nat.le_refl _) (by simp only [skipDigitsL] at he; omega)
+          have hbt : ConLeche.Frontend.byteAt b i = b.data.toList[i.toNat] := by
+            rw [ConLeche.Frontend.byteAt, dite_eq_left ((hp.lt_iff i).mpr (by simpa using hil)),
+              uget_eq b i (by simpa using hil) ((hp.lt_iff i).mpr (by simpa using hil))]
+          have : (ConLeche.Frontend.byteAt b i == 45) = false := by
+            rw [hbt, beq_eq_false_iff_ne]; intro h45; rw [h45] at hdg; exact absurd hdg (by decide)
+          rw [this, Bool.and_false]
+        · rw [beq_eq_false_iff_ne.mpr h2, Bool.false_and]
+      rw [hno, ite_eq_right (by decide)]
       rw [readNat64_eq hp e hes _ i 0 rfl
         (fun k hk h1 h2 => hall k hk h1 (by simp only [skipDigitsL] at he; omega))
         (by
@@ -298,11 +338,25 @@ theorem readNatAt_eq {b : ByteArray} (hp : Plat b) (i e : USize)
         rw [he, skipDigitsL, skipL_end _ _ _ hn]
       rw [ConLeche.Frontend.readNat64, dite_eq_right (fun h => hn (by simpa using (hp.lt_iff i).mp h)),
         readL_end _ _ _ _ (by omega)]
-      rfl
-  · rw [readNat_eq hp _ i 0 rfl, ← he]
+      split <;> rfl
+  · rename_i hle
+    have hgt : 18 < e.toNat - i.toNat := by
+      rw [USize.le_iff_toNat_le, hsub] at hle; simp at hle; omega
+    have hi : i.toNat ≤ b.size := by
+      by_cases hi : i.toNat ≤ b.size
+      · exact hi
+      · have hn : ¬ i.toNat < b.data.toList.length := by simp; omega
+        rw [skipDigitsL, skipL_end _ _ _ hn] at he; omega
+    have hes : e.toNat ≤ b.size := by
+      have := skipL_le_length isDigitN b.data.toList _ i.toNat rfl (by simpa using hi)
+      simp only [skipDigitsL] at he; simp at this; omega
+    rw [hsub, readNatDC_eq hp _ i (by omega)
+      (fun k hk h1 h2 => hall k hk h1 (by simp only [skipDigitsL] at he; omega)),
+      show i.toNat + (e.toNat - i.toNat) = e.toNat by omega]
 
-/-- `numEnd`, on a list: the end of the digit run at `i`, unless there is none or it is a
-leading `0` followed by more digits. -/
+/-- `intEnd`, on a list: the end of the digit run at `i`, unless there is none or it is a
+leading `0` followed by more digits.  This is `numEnd` at every number but `-0` (which con-leche reads
+as `0`, and the Pancake scanner rejects). -/
 def numEndL (bs : List UInt8) (i : Nat) : Nat :=
   let e := skipDigitsL bs i
   if e = i then i
@@ -321,13 +375,13 @@ theorem byteAt_eq {b : ByteArray} (hp : Plat b) (i : USize) :
       have : ¬ i.toNat < b.size := fun h' => h ((hp.lt_iff i).mpr h'); simpa using this
     rw [List.getElem?_eq_none (by omega)]; rfl
 
-theorem numEnd_eq {b : ByteArray} (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.size) :
-    (ConLeche.Frontend.numEnd b i).toNat = numEndL b.data.toList i.toNat := by
+theorem intEnd_eq {b : ByteArray} (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.size) :
+    (ConLeche.Frontend.intEnd b i).toNat = numEndL b.data.toList i.toNat := by
   have hs := skipDigits_eq hp _ i rfl
   have hle := skipL_le_length isDigitN b.data.toList _ i.toNat rfl (by simpa using hi)
   have hge := skipL_ge isDigitN b.data.toList _ i.toNat rfl
   have hb64 : b.size < 2 ^ 64 := hp.size
-  simp only [ConLeche.Frontend.numEnd, numEndL]
+  simp only [ConLeche.Frontend.intEnd, numEndL]
   have heq : (ConLeche.Frontend.skipDigits b i == i) = decide (skipDigitsL b.data.toList i.toNat = i.toNat) := by
     rw [← hs]
     by_cases h : ConLeche.Frontend.skipDigits b i = i
@@ -355,59 +409,246 @@ theorem numEnd_eq {b : ByteArray} (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.
     by_cases hz : g.toNat = 48 <;>
       by_cases hn : skipL isDigitN b.data.toList i.toNat = i.toNat + 1 <;> simp [hz, hn, hs]
 
+/-- **con-leche's `numEnd` where there is a digit.** -/
+theorem numEnd_eq {b : ByteArray} (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.size)
+    (hne : skipDigitsL b.data.toList i.toNat ≠ i.toNat) :
+    (ConLeche.Frontend.numEnd b i).toNat = numEndL b.data.toList i.toNat := by
+  rw [ConLeche.Frontend.numEnd]
+  split
+  · rename_i h45
+    exfalso; apply hne
+    rw [byteAt_eq hp] at h45
+    have h45 := eq_of_beq h45
+    by_cases hl : i.toNat < b.data.toList.length
+    · rw [List.getElem?_eq_getElem hl, Option.getD_some] at h45
+      have : skipL isDigitN b.data.toList i.toNat = i.toNat := by
+        rw [skipL_step _ _ _ hl, h45]; rfl
+      exact this
+    · exact skipL_end _ _ _ hl
+  · exact intEnd_eq hp i hi
+
 /-- A byte inside a key: not the closing quote, not a control byte, not a backslash. -/
 def isKeyN (c : Nat) : Bool := !(c == 34) && !(decide (c < 32) || c == 92)
 
-/-- `keyEnd`, on a list: the closing quote of the key whose contents start at `j`, or `0`. -/
+/-- `keyEnd`, on a list: the closing quote of the key whose contents start at `j`, or `0` (also at a
+backslash, where con-leche's goes on). -/
 def keyEndL (bs : List UInt8) (j : Nat) : Nat :=
   let k := skipL isKeyN bs j
   if (bs[k]?.getD 0).toNat = 34 then k else 0
 
+/-- **con-leche's `keyEnd` where the model finds the closing quote.** -/
 theorem keyEnd_eq {b : ByteArray} (hp : Plat b) :
-    ∀ n (j : USize), b.size - j.toNat = n →
+    ∀ n (j : USize), b.size - j.toNat = n → (b.data.toList[skipL isKeyN b.data.toList j.toNat]?.getD 0).toNat = 34 →
       (ConLeche.Frontend.keyEnd b j).toNat = keyEndL b.data.toList j.toNat := by
   intro n
   induction n using Nat.strongRecOn with
   | _ n ih =>
-    intro j hn
-    rw [ConLeche.Frontend.keyEnd, keyEndL, skipL]
+    intro j hn h0
     by_cases h : j < b.usize
     · have hl : j.toNat < b.size := (hp.lt_iff j).mp h
       have hl' : j.toNat < b.data.toList.length := by simpa using hl
-      rw [dite_eq_left h, dite_eq_left hl']
+      rw [ConLeche.Frontend.keyEnd, dite_eq_left h]
       simp only
       rw [uget_eq b j hl h]
-      generalize hc : b.data.toList[j.toNat] = c
+      have hstep := skipL_step isKeyN b.data.toList j.toNat hl'
+      have hgj : b.data.toList[j.toNat]? = some b.data.toList[j.toNat] := List.getElem?_eq_getElem hl'
+      generalize hc : b.data.toList[j.toNat] = c at hstep hgj
       have e34 := beq_ofNat c 34 (by decide)
       have e92 := beq_ofNat c 92 (by decide)
-      have e32 : (c < 32) = (c.toNat < 32) := by
-        simp [UInt8.lt_iff_toNat_lt]
+      have hlt : (c < UInt8.ofNat 32) = decide (c.toNat < 32) := by simp [UInt8.lt_iff_toNat_lt]
       rw [show (34 : UInt8) = UInt8.ofNat 34 from rfl, show (92 : UInt8) = UInt8.ofNat 92 from rfl,
         show (32 : UInt8) = UInt8.ofNat 32 from rfl, e34, e92]
       by_cases q : c.toNat = 34
-      · have : isKeyN c.toNat = false := by simp [isKeyN, q]
-        simp [q, this, List.getElem?_eq_getElem hl', hc, show isKeyN 34 = false from rfl]
+      · have hk : isKeyN c.toNat = false := by simp [isKeyN, q]
+        rw [hk] at hstep
+        simp only [Bool.false_eq_true, ↓reduceIte] at hstep
+        simp [keyEndL, q, hstep, hgj]
       · by_cases bad : c.toNat < 32 ∨ c.toNat = 92
-        · have : isKeyN c.toNat = false := by simp [isKeyN, q]; omega
-          have hlt : (c < UInt8.ofNat 32) = decide (c.toNat < 32) := by
-            simp [UInt8.lt_iff_toNat_lt]
-          simp only [q, this, hlt, beq_iff_eq, ↓reduceIte, Bool.false_eq_true, decide_eq_true_eq]
-          have hb' : (decide (c.toNat < 32) || c.toNat == 92) = true := by
-            rcases bad with h | h <;> simp [h]
-          rw [ite_eq_left hb', List.getElem?_eq_getElem hl', hc]
-          simp [q]
-        · have : isKeyN c.toNat = true := by simp [isKeyN, q]; omega
-          have hlt : (c < UInt8.ofNat 32) = decide (c.toNat < 32) := by
-            simp [UInt8.lt_iff_toNat_lt]
+        · have hk : isKeyN c.toNat = false := by simp [isKeyN, q]; omega
+          rw [hk] at hstep
+          simp only [Bool.false_eq_true, ↓reduceIte] at hstep
+          rw [hstep, hgj] at h0; exact absurd h0 q
+        · have hk : isKeyN c.toNat = true := by simp [isKeyN, q]; omega
+          rw [hk] at hstep
+          simp only [↓reduceIte] at hstep
           have hs := ConLeche.Frontend.usizeStep b j h
-          simp only [q, this, hlt, beq_iff_eq, decide_eq_true_eq, ↓reduceIte, Bool.not_eq_true',
-            Bool.false_eq_true, Bool.or_eq_true, decide_eq_false_iff_not]
-          rw [ite_eq_right (by omega), ih (b.size - (j + 1).toNat) (by omega) (j + 1) rfl, hs]
-          rfl
+          have hK : keyEndL b.data.toList j.toNat = keyEndL b.data.toList (j.toNat + 1) := by
+            simp only [keyEndL, hstep]
+          have q' : (c.toNat == 34) = false := beq_eq_false_iff_ne.mpr q
+          have q2 : (c.toNat == 92) = false := beq_eq_false_iff_ne.mpr (by omega)
+          simp only [q', q2, Bool.false_eq_true, ↓reduceIte]
+          rw [ite_eq_right (by rw [UInt8.lt_iff_toNat_lt]; simp; omega),
+            ih (b.size - (j + 1).toNat) (by omega) (j + 1) rfl (by rw [hs, ← hstep]; exact h0), hs, hK]
     · have hl : ¬ j.toNat < b.data.toList.length := by
         have : ¬ j.toNat < b.size := fun h' => h ((hp.lt_iff j).mpr h'); simpa using this
-      rw [dite_eq_right h, dite_eq_right hl, List.getElem?_eq_none (by omega)]
-      simp
+      have h1 : b.data.toList[j.toNat]? = none := List.getElem?_eq_none (by omega)
+      rw [skipL_end _ _ _ hl, h1] at h0; simp at h0
+
+theorem usize_add_toNat (h64 : System.Platform.numBits = 64) (a : USize) (k : Nat) (h : a.toNat + k < 2 ^ 64) :
+    (a + USize.ofNat k).toNat = a.toNat + k := by
+  rw [USize.toNat_add, USize.toNat_ofNat']
+  simp only [USize.size_eq_two_pow, h64]
+  rw [Nat.mod_eq_of_lt (by omega : k < 2 ^ 64)]; exact Nat.mod_eq_of_lt h
+
+theorem strClose_lt {b : ByteArray} (hp : Plat b) :
+    ∀ n (j : USize), b.size - j.toNat = n → ConLeche.Frontend.strClose b j ≠ 0 →
+      j.toNat ≤ (ConLeche.Frontend.strClose b j).toNat ∧ (ConLeche.Frontend.strClose b j).toNat < b.size := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+    intro j hn h0
+    rw [ConLeche.Frontend.strClose] at h0 ⊢
+    split at h0
+    · rename_i h
+      have hl := (hp.lt_iff j).mp h
+      have hs := ConLeche.Frontend.usizeStep b j h
+      simp only [dite_eq_left h] at h0 ⊢
+      split at h0
+      · rename_i c; rw [ite_eq_left c]; exact ⟨Nat.le_refl _, hl⟩
+      rename_i c; rw [ite_eq_right c]
+      split at h0
+      · rename_i c; rw [ite_eq_left c]
+        split at h0
+        · rename_i h2
+          have hs2 := ConLeche.Frontend.usizeStep b (j + 1) h2
+          simp only [dite_eq_left h2] at h0 ⊢
+          split at h0
+          · exact absurd rfl h0
+          · rename_i c; rw [ite_eq_right c]
+            have := ih _ (by omega) (j + 1 + 1) rfl h0; omega
+        · exact absurd rfl h0
+      rename_i c; rw [ite_eq_right c]
+      split at h0
+      · exact absurd rfl h0
+      · rename_i c; rw [ite_eq_right c]
+        have := ih _ (by omega) (j + 1) rfl h0; omega
+    · exact absurd rfl h0
+
+/-- con-leche's `keyEnd`, when it is not `0`, is a position of the buffer at or after the start. -/
+theorem keyEnd_lt {b : ByteArray} (hp : Plat b) :
+    ∀ n (j : USize), b.size - j.toNat = n → ConLeche.Frontend.keyEnd b j ≠ 0 →
+      j.toNat ≤ (ConLeche.Frontend.keyEnd b j).toNat ∧ (ConLeche.Frontend.keyEnd b j).toNat < b.size := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | _ n ih =>
+    intro j hn h0
+    rw [ConLeche.Frontend.keyEnd] at h0 ⊢
+    split at h0
+    · rename_i h
+      have hl := (hp.lt_iff j).mp h
+      have hs := ConLeche.Frontend.usizeStep b j h
+      simp only [dite_eq_left h] at h0 ⊢
+      split at h0
+      · rename_i c; rw [ite_eq_left c]; exact ⟨Nat.le_refl _, hl⟩
+      rename_i c; rw [ite_eq_right c]
+      split at h0
+      · rename_i c; rw [ite_eq_left c]; exact strClose_lt hp _ j rfl h0
+      rename_i c; rw [ite_eq_right c]
+      split at h0
+      · exact absurd rfl h0
+      · rename_i c; rw [ite_eq_right c]
+        have := ih _ (by omega) (j + 1) rfl h0; omega
+    · exact absurd rfl h0
+
+/-- con-leche's `numEnd`: at or after the start, and inside the buffer. -/
+theorem numEnd_bounds {b : ByteArray} (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.size) :
+    i.toNat ≤ (ConLeche.Frontend.numEnd b i).toNat ∧ (ConLeche.Frontend.numEnd b i).toNat ≤ b.size := by
+  by_cases hd : skipDigitsL b.data.toList i.toNat = i.toNat
+  · rw [ConLeche.Frontend.numEnd]
+    split
+    · rename_i h45
+      split
+      · rename_i h48
+        have hrd : ∀ (p : USize) (k : UInt8), k ≠ 0 → (ConLeche.Frontend.byteAt b p == k) = true → p < b.usize := by
+          intro p k hk h
+          rw [ConLeche.Frontend.byteAt] at h
+          split at h
+          · assumption
+          · exact absurd (eq_of_beq h).symm hk
+        have h1 := hrd i 45 (by decide) h45
+        have h2 := hrd (i + 1) 48 (by decide) (by simp only [Bool.and_eq_true] at h48; exact h48.1)
+        have s1 := ConLeche.Frontend.usizeStep b i h1
+        have s2 := ConLeche.Frontend.usizeStep b (i + 1) h2
+        have l2 := (hp.lt_iff (i + 1)).mp h2
+        have hz := hp.size
+        have e : (i + 2).toNat = i.toNat + 2 := usize_add_toNat hp.bits i 2 (by omega)
+        rw [e]; omega
+      · exact ⟨Nat.le_refl _, hi⟩
+    · rw [intEnd_eq hp i hi]
+      simp only [numEndL, hd, ↓reduceIte]; exact ⟨Nat.le_refl _, hi⟩
+  · rw [numEnd_eq hp i hi hd]
+    have hle := skipL_le_length isDigitN b.data.toList _ i.toNat rfl (by simpa using hi)
+    have hge := skipL_ge isDigitN b.data.toList _ i.toNat rfl
+    simp only [numEndL, skipDigitsL]
+    split
+    · exact ⟨Nat.le_refl _, hi⟩
+    · split
+      · exact ⟨Nat.le_refl _, hi⟩
+      · exact ⟨hge, by simpa using hle⟩
+
+/-- `numEnd` as the Pancake scanner reads it: the start where no digit is. -/
+def numEndU (b : ByteArray) (i : USize) : USize := USize.ofNat (numEndL b.data.toList i.toNat)
+
+/-- `keyEnd` as the Pancake scanner reads it: `0` where a backslash comes before the closing quote. -/
+def keyEndU (b : ByteArray) (j : USize) : USize := USize.ofNat (keyEndL b.data.toList j.toNat)
+
+theorem numEndL_le (bs : List UInt8) (i : Nat) (hi : i ≤ bs.length) : numEndL bs i ≤ bs.length := by
+  have := skipL_le_length isDigitN bs _ i rfl hi
+  unfold numEndL skipDigitsL; simp only
+  split
+  · exact hi
+  split
+  · exact hi
+  · exact this
+
+theorem numEndL_skip (bs : List UInt8) (i : Nat) (h : numEndL bs i ≠ i) : numEndL bs i = skipDigitsL bs i := by
+  unfold numEndL at *; simp only at *
+  split at h
+  · exact absurd rfl h
+  · rename_i h1; rw [ite_eq_right h1]; split at h
+    · exact absurd rfl h
+    · rename_i h2; rw [ite_eq_right h2]
+
+theorem ofNat_toNat64 {b : ByteArray} (hp : Plat b) {n : Nat} (h : n < 2 ^ 64) : (USize.ofNat n).toNat = n := by
+  rw [USize.toNat_ofNat', hp.bits]; exact Nat.mod_eq_of_lt h
+
+theorem numEndU_eq {b : ByteArray} (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.size) :
+    (numEndU b i).toNat = numEndL b.data.toList i.toNat := by
+  have := numEndL_le b.data.toList i.toNat (by simpa using hi)
+  have := hp.size
+  exact ofNat_toNat64 hp (by simp at *; omega)
+
+/-- Where the Pancake scanner reads a number, con-leche reads the same. -/
+theorem numEnd_eqU {b : ByteArray} (hp : Plat b) (i : USize) (hi : i.toNat ≤ b.size)
+    (h : numEndU b i ≠ i) : ConLeche.Frontend.numEnd b i = numEndU b i := by
+  have e := numEndU_eq hp i hi
+  apply USize.toNat_inj.mp
+  rw [e]
+  refine numEnd_eq hp i hi (fun hs => h (USize.toNat_inj.mp ?_))
+  rw [e, numEndL, if_pos hs]
+
+theorem keyEndU_eq {b : ByteArray} (hp : Plat b) (j : USize) :
+    (keyEndU b j).toNat = keyEndL b.data.toList j.toNat := by
+  refine ofNat_toNat64 hp ?_
+  have := hp.size
+  unfold keyEndL; simp only
+  split
+  · rename_i hq
+    have : skipL isKeyN b.data.toList j.toNat < b.data.toList.length := by
+      refine Nat.lt_of_not_le (fun hl => ?_)
+      rw [List.getElem?_eq_none hl] at hq; simp at hq
+    simp at this; omega
+  · decide
+
+/-- Where the Pancake scanner finds a key, con-leche finds the same. -/
+theorem keyEnd_eqU {b : ByteArray} (hp : Plat b) (j : USize) (h : keyEndU b j ≠ 0) :
+    ConLeche.Frontend.keyEnd b j = keyEndU b j := by
+  have e := keyEndU_eq hp j
+  apply USize.toNat_inj.mp
+  rw [e]
+  refine keyEnd_eq hp _ j rfl ?_
+  refine Decidable.byContradiction (fun hq => h (USize.toNat_inj.mp ?_))
+  rw [e]; simp only [keyEndL]; rw [if_neg hq]; rfl
 
 /-- `valueAt`, on a list: past the colon after the key's closing quote `ke`, whitespace skipped on
 both sides; `i` when the colon is missing. -/

@@ -987,8 +987,8 @@ theorem rd_leaf (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C) 
   refine specR_returnI _ (optW r) (by simp) (fun t ht => ?_)
   exact ⟨Hm, hpm0, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
 
-def opTab : List (Nat × NatBinOp) := [(15, .add), (16, .sub), (17, .mul), (18, .pow), (19, .beq), (20, .ble),
-  (21, .div), (22, .mod), (23, .gcd), (24, .land), (25, .lor), (26, .xor), (27, .shiftLeft), (28, .shiftRight)]
+def opTab : List (Nat × NatBinOp) := [(14, .add), (15, .sub), (16, .mul), (17, .pow), (18, .beq), (19, .ble),
+  (20, .div), (21, .mod), (22, .gcd), (23, .land), (24, .lor), (25, .xor), (26, .shiftLeft), (27, .shiftRight)]
 
 def opFind (names : Array NIdx) (c : NIdx) : List (Nat × NatBinOp) → Option NatBinOp
   | [] => none
@@ -1003,7 +1003,7 @@ theorem ite_ok {α : Type} (s : AState) (p : Prop) [Decidable p] (a : α) (m : A
 set_option maxHeartbeats 2000000 in
 theorem natBinOpOfName_run {C : Ctx} (hok : CtxOK C) (s : AState) (hp : s.pins = C.pins) (c : NIdx) :
     natBinOpOfName? c s = .ok (opFind C.pins.names c opTab, s) := by
-  have hsz : C.pins.names.size = 52 := hok.pinsRel.1
+  have hsz : C.pins.names.size = 63 := hok.pinsRel.1
   simp (config := { maxSteps := 4000000 }) [natBinOpOfName?, natAddName, natSubName, natMulName, natPowName, natBeqName, natBleName, natDivName,
     natModName, natGcdName, natLandName, natLorName, natXorName, natShiftLeftName, natShiftRightName,
     pinNatAdd, pinNatSub, pinNatMul, pinNatPow, pinNatBeq, pinNatBle, pinNatDiv, pinNatMod, pinNatGcd,
@@ -1028,10 +1028,10 @@ structure NbE where
   fn : MlS
   body : Ctx → ProgHOL 64
 
-def rdChain (C : Ctx) : List (Nat × MlS) → ProgHOL 64
-  | [] => .return (.const 0)
+def rdChain (C : Ctx) (K : ProgHOL 64) : List (Nat × MlS) → ProgHOL 64
+  | [] => K
   | (i, fn) :: r => .seq (.assign .local zP (.load .one (.const (ecell C (C.PO + i)))))
-      (.ite (.cmp .equal (vv zC) (vv zP)) (rdLeaf fn) (rdChain C r))
+      (.ite (.cmp .equal (vv zC) (vv zP)) (rdLeaf fn) (rdChain C K r))
 
 theorem rd_chain (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C) (hc : BigCodes C)
     (hcr : C.code.lookup fRaw = some ([(qH, ShapeHOL.one)], rnBody C, .one))
@@ -1041,7 +1041,11 @@ theorem rd_chain (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C)
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e] (whnfE C fWB) s1 ((knot mode C n).whnf d e)
       (PostK (ctxH C H)))
     {H0 : List (BitVec 64)} {s : AState} {D : List MlS} (hs : Q s) (hp0 : C.H <+: H0) (d : Nat) (hd : d < 2 ^ 63) (a b : EIdx)
-    (c : NIdx) (hDD : zW ∈ D ∧ zX ∈ D ∧ zY ∈ D ∧ zR ∈ D ∧ zP ∈ D) (hzM : zM ∈ D) :
+    (c : NIdx) (hDD : zW ∈ D ∧ zX ∈ D ∧ zY ∈ D ∧ zR ∈ D ∧ zP ∈ D) (hzM : zM ∈ D)
+    (K : ProgHOL 64) (mN : AM (Option EIdx))
+    (hK : ∀ (Γ : Env), Γ.get kFu = some (BitVec.ofNat 64 n) → Γ.get kD = some (BitVec.ofNat 64 d) →
+      Γ.get zA = some (Enc.idxW a) → Γ.get zB = some (Enc.idxW b) → Γ.get zC = some (Enc.idxW c) →
+      SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] D) K s mN (UD.PostO C)) :
     ∀ (L : List NbE) (Γ : Env), (∀ e ∈ L, e.i < pinCount ∧
       C.code.lookup e.fn = some (nbParams.map (fun p => (p, ShapeHOL.one)), e.body C, .one) ∧
       ∀ (H : List (BitVec 64)) s1 px py a b, C.H <+: H → BlkAt H px (limbs a) → BlkAt H py (limbs b) →
@@ -1050,13 +1054,11 @@ theorem rd_chain (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C)
     Γ.get kFu = some (BitVec.ofNat 64 n) → Γ.get kD = some (BitVec.ofNat 64 d) →
     Γ.get zA = some (Enc.idxW a) → Γ.get zB = some (Enc.idxW b) → Γ.get zC = some (Enc.idxW c) →
     Γ.get zX = none →
-    SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] D) (rdChain C (L.map fun e => (e.i, e.fn))) s
+    SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] D) (rdChain C K (L.map fun e => (e.i, e.fn))) s
       (match opFind C.pins.names c (L.map fun e => (e.i, e.op)) with
         | some op => leafT (knot mode C n) d a b op
-        | none => pure none) (UD.PostO C)
-  | [], Γ, _, _, _, _, _, _, _ => by
-    refine specR_returnI _ 0 rfl (fun t ht => ?_)
-    exact ⟨H0, hp0, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+        | none => mN) (UD.PostO C)
+  | [], Γ, _, hFu, hD0, hA, hB, hC, _ => hK Γ hFu hD0 hA hB hC
   | e :: L, Γ, hL, hFu, hD0, hA, hB, hC, hnX => by
     obtain ⟨hi, hcf, hfn⟩ := hL e (List.mem_cons_self ..)
     have hi' : e.i < C.pins.names.size := by rw [hok.pinsRel.1]; exact hi
@@ -1073,7 +1075,7 @@ theorem rd_chain (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C)
       refine specR_ifI _ 0 (by simp [sev, hC, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
         (fun h => absurd rfl h) (fun _ => ?_)
       rw [ite_eq_right hce]
-      exact rd_chain mode n hok hc hcr hcw Q hQ hW hs hp0 d hd a b c hDD hzM L _
+      exact rd_chain mode n hok hc hcr hcw Q hQ hW hs hp0 d hd a b c hDD hzM K mN hK L _
         (fun e' he' => hL e' (List.mem_cons_of_mem _ he')) (by simp [hFu]) (by simp [hD0]) (by simp [hA])
         (by simp [hB]) (by simp [hC]) (by simp [hnX])
 
@@ -1246,13 +1248,15 @@ theorem reduceNat_eq (r : CoreFnsA) (fe : IFEnv) (d : Nat) (e : EIdx) : reduceNa
     (view e >>= fun v => match v with
       | .app f b => view f >>= fun vf => match vf with
         | .const c us => emptyLevels >>= fun el => if (us != el) = true then pure none else
-            pinNatSucc >>= fun ns => if (c == ns && fe.natLit) = true then succT r d b else pure none
+            pinNatSucc >>= fun ns => if (c == ns && fe.natLit) = true then succT r d b else
+              byteArraySizeName >>= fun sz => if (c == sz) = true then reduceNatByteSize r fe d b else pure none
         | .app g a => if (g.tag == ETag.const) = true then
             (view g >>= fun vg => match vg with
               | .const c us => emptyLevels >>= fun el => if (us != el) = true then pure none else
                   natBinOpOfName? c >>= fun oop => match oop with
                     | some op => leafT r d a b op
-                    | none => pure none
+                    | none => byteArrayGetAsNatName >>= fun gt =>
+                        if (c == gt) = true then reduceNatByteGet r fe d a b else pure none
               | _ => pure none)
           else pure none
         | _ => pure none
@@ -1261,12 +1265,12 @@ theorem reduceNat_eq (r : CoreFnsA) (fe : IFEnv) (d : Nat) (e : EIdx) : reduceNa
   rfl
 
 
-def rdTab : List NbE := [⟨15, .add, fNbAdd, nbAddBody⟩, ⟨16, .sub, fNbSub, nbSubBody⟩, ⟨17, .mul, fNbMul, nbMulBody⟩,
-  ⟨18, .pow, fNbPow, nbPowBody⟩, ⟨19, .beq, fNbBeq, fun C => nbCmpBody C false⟩,
-  ⟨20, .ble, fNbBle, fun C => nbCmpBody C true⟩, ⟨21, .div, fNbDiv, fun C => nbDmBody C false⟩,
-  ⟨22, .mod, fNbMod, fun C => nbDmBody C true⟩, ⟨23, .gcd, fNbGcd, nbGcdBody⟩,
-  ⟨24, .land, fNbLand, nbBitBody .and⟩, ⟨25, .lor, fNbLor, nbBitBody .or⟩, ⟨26, .xor, fNbXor, nbBitBody .xor⟩,
-  ⟨27, .shiftLeft, fNbShl, nbShlBody⟩, ⟨28, .shiftRight, fNbShr, nbShrBody⟩]
+def rdTab : List NbE := [⟨14, .add, fNbAdd, nbAddBody⟩, ⟨15, .sub, fNbSub, nbSubBody⟩, ⟨16, .mul, fNbMul, nbMulBody⟩,
+  ⟨17, .pow, fNbPow, nbPowBody⟩, ⟨18, .beq, fNbBeq, fun C => nbCmpBody C false⟩,
+  ⟨19, .ble, fNbBle, fun C => nbCmpBody C true⟩, ⟨20, .div, fNbDiv, fun C => nbDmBody C false⟩,
+  ⟨21, .mod, fNbMod, fun C => nbDmBody C true⟩, ⟨22, .gcd, fNbGcd, nbGcdBody⟩,
+  ⟨23, .land, fNbLand, nbBitBody .and⟩, ⟨24, .lor, fNbLor, nbBitBody .or⟩, ⟨25, .xor, fNbXor, nbBitBody .xor⟩,
+  ⟨26, .shiftLeft, fNbShl, nbShlBody⟩, ⟨27, .shiftRight, fNbShr, nbShrBody⟩]
 
 theorem rdTab_ops : rdTab.map (fun e => (e.i, e.op)) = opTab := rfl
 
@@ -1329,8 +1333,37 @@ theorem rdTab_ok (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} (hok : Ct
 def rdLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, zF, zB, zG, zA, zC, zU, zE, zN, zL, zP, zW, zX, zY,
   zR, zO, zM]
 
+def fBSz := ofString "natByteSize"
+def fBGt := ofString "natByteGet"
+def bsParams : List MlS := [kFu, kD, zB]
+def bgParams : List MlS := [kFu, kD, zA, zB]
+
+/-- `ByteArray.size` of the argument, when the head is that constant. -/
+def rdSz (C : Ctx) : ProgHOL 64 :=
+  .seq (.assign .local zN (.load .one (.const (ecell C (C.PO + PIN_BYTE_ARRAY_SIZE)))))
+  (.ite (.cmp .equal (vv zC) (vv zN))
+    (.seq (.call (some (some (.local, zR), none)) fBSz [vv kFu, vv kD, vv zB]) (.return (vv zR)))
+    (.return (.const 0)))
+
+/-- `ByteArray.getAsNat!` of the arguments, when the head is that constant. -/
+def rdGt (C : Ctx) : ProgHOL 64 :=
+  .seq (.assign .local zN (.load .one (.const (ecell C (C.PO + PIN_BYTE_ARRAY_GET_AS_NAT)))))
+  (.ite (.cmp .equal (vv zC) (vv zN))
+    (.seq (.call (some (some (.local, zR), none)) fBGt [vv kFu, vv kD, vv zA, vv zB]) (.return (vv zR)))
+    (.return (.const 0)))
+
+/-- The two byte array reductions, given by name: their code and what it refines. -/
+structure RdBytes (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (Q : AState → Prop) (bsB bgB : ProgHOL 64) : Prop where
+  bs : C.code.lookup fBSz = some (bsParams.map (fun p => (p, ShapeHOL.one)), bsB, .one)
+  bg : C.code.lookup fBGt = some (bgParams.map (fun p => (p, ShapeHOL.one)), bgB, .one)
+  bsS : ∀ (s : AState) (d : Nat) (b : EIdx), Q s → d < 2 ^ 63 → SpecR (σ := σ) (Pre C s (bsParams.zip
+    [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b])) bsB s (reduceNatByteSize (knot mode C n) C.fe d b) (UD.PostO C)
+  bgS : ∀ (s : AState) (d : Nat) (a b : EIdx), Q s → d < 2 ^ 63 → SpecR (σ := σ) (Pre C s (bgParams.zip
+    [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b])) bgB s
+    (reduceNatByteGet (knot mode C n) C.fe d a b) (UD.PostO C)
+
 def rdCore (C : Ctx) : ProgHOL 64 :=
-  .seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv kE)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 4)) (.seq (.assign .local zF (.load .one (vv lRp))) (.seq (.assign .local zB (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local lDh (vv zF)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 3)) (.seq (.assign .local zC (.load .one (vv lRp))) (.seq (.assign .local zU (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local zE (.load .one (.const (ecell C (C.PO + pinCount + 0))))) (.ite (.cmp .equal (vv zU) (vv zE)) (.seq (.assign .local zN (.load .one (.const (ecell C (C.PO + PIN_NAT_SUCC))))) (.seq (.assign .local zL (.var .global gLit)) (.ite (.cmp .equal (vv zC) (vv zN)) (.ite (.op .and [vv zL, .const 1]) (rdSucc C) (.return (.const 0))) (.return (.const 0))))) (.return (.const 0)))))) (.ite (.cmp .equal (vv lDg) (.const 4)) (.seq (.assign .local zG (.load .one (vv lRp))) (.seq (.assign .local zA (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local lDh (vv zG)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 3)) (.seq (.assign .local zC (.load .one (vv lRp))) (.seq (.assign .local zU (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local zE (.load .one (.const (ecell C (C.PO + pinCount + 0))))) (.ite (.cmp .equal (vv zU) (vv zE)) (rdChain C (rdTab.map fun e => (e.i, e.fn))) (.return (.const 0)))))) (.return (.const 0))))))) (.return (.const 0)))))))) (.return (.const 0)))))
+  .seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv kE)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 4)) (.seq (.assign .local zF (.load .one (vv lRp))) (.seq (.assign .local zB (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local lDh (vv zF)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 3)) (.seq (.assign .local zC (.load .one (vv lRp))) (.seq (.assign .local zU (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local zE (.load .one (.const (ecell C (C.PO + pinCount + 0))))) (.ite (.cmp .equal (vv zU) (vv zE)) (.seq (.assign .local zN (.load .one (.const (ecell C (C.PO + PIN_NAT_SUCC))))) (.seq (.assign .local zL (.var .global gLit)) (.ite (.cmp .equal (vv zC) (vv zN)) (.ite (.op .and [vv zL, .const 1]) (rdSucc C) (rdSz C)) (rdSz C)))) (.return (.const 0)))))) (.ite (.cmp .equal (vv lDg) (.const 4)) (.seq (.assign .local zG (.load .one (vv lRp))) (.seq (.assign .local zA (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local lDh (vv zG)) (.seq eViewP (.ite (.cmp .equal (vv lDg) (.const 3)) (.seq (.assign .local zC (.load .one (vv lRp))) (.seq (.assign .local zU (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.assign .local zE (.load .one (.const (ecell C (C.PO + pinCount + 0))))) (.ite (.cmp .equal (vv zU) (vv zE)) (rdChain C (rdGt C) (rdTab.map fun e => (e.i, e.fn))) (.return (.const 0)))))) (.return (.const 0))))))) (.return (.const 0)))))))) (.return (.const 0)))))
 
 def rdBody (C : Ctx) : ProgHOL 64 := prologue rdLocals (rdCore C)
 
@@ -1362,12 +1395,71 @@ end
 section
 variable {σ : Type}
 
+/-- A call whose answer is the caller's. -/
+theorem callRetO {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (x f : MlS) (ps : List MlS)
+    (es : List (ExpHOL 64)) (B : ProgHOL 64) (vs : List (BitVec 64)) (m : AM (Option EIdx))
+    (hnd : ps.Nodup) (hl : vs.length = ps.length) (hx : x ∈ D)
+    (hC : C.code.lookup f = some (ps.map (fun p => (p, ShapeHOL.one)), B, .one))
+    (hes : EvAll (fun e v => sev Γ e = some v) es vs) (hs : SpecR (σ := σ) (Pre C s (ps.zip vs)) B s m (UD.PostO C)) :
+    SpecR (σ := σ) (Inv C s Γ M D) (.seq (.call (some (some (.local, x), none)) f es) (.return (vv x))) s m (UD.PostO C) := by
+  refine specR_congr (m' := m >>= fun r => pure r) (by simp) ?_
+  refine specR_callNIH x f ps es B vs hnd hl hx hC hes (UD.PostO C)
+    (fun r w _ _ => w = optW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ps _ hl hlk) hs)
+    (fun r w s' H5 hp5 hw => ?_)
+  subst hw
+  exact specR_returnI _ (optW r) (by simp) (fun t ht => ⟨H5, hp5, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+theorem rdSz_spec {mode : ConLeche.CheckMode} {n : Nat} {C : Ctx} (hok : CtxOK C) {Q : AState → Prop} {bsB bgB : ProgHOL 64}
+    (hb : RdBytes (σ := σ) mode n C Q bsB bgB) {s : AState} (hs : Q s) {Γ : Env} (d : Nat) (hd : d < 2 ^ 63) (b : EIdx)
+    (c : NIdx) (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hD0 : Γ.get kD = some (BitVec.ofNat 64 d))
+    (hB : Γ.get zB = some (Enc.idxW b)) (hC : Γ.get zC = some (Enc.idxW c)) :
+    SpecR (σ := σ) (Inv C s Γ [] (ctxLocals ++ rdLocals)) (rdSz C) s (byteArraySizeName >>= fun sz =>
+      if (c == sz) = true then reduceNatByteSize (knot mode C n) C.fe d b else pure none) (UD.PostO C) := by
+  unfold rdSz
+  refine specR_pinAtI hok PIN_BYTE_ARRAY_SIZE (by decide) zN (by decide) ?_
+  by_cases hcn : c = C.pins.names[PIN_BYTE_ARRAY_SIZE]'(by rw [hok.pinsRel.1]; decide)
+  · refine specR_ifI _ 1 (by simp +decide [sev, hC, hcn, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
+      (fun h => absurd h (by decide))
+    rw [ite_eq_left (by simp [hcn])]
+    exact callRetO zR fBSz bsParams _ bsB [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW b] _ (by decide) rfl (by decide) hb.bs
+      ⟨by simp +decide [hFu], by simp +decide [hD0], by simp +decide [hB], trivial⟩ (hb.bsS s d b hs hd)
+  · have hne : Enc.idxW c ≠ Enc.idxW (C.pins.names[PIN_BYTE_ARRAY_SIZE]'(by rw [hok.pinsRel.1]; decide)) :=
+      fun h => hcn (Enc.idxW_inj h)
+    refine specR_ifI _ 0 (by simp +decide [sev, hC, hne, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    rw [ite_eq_right (by simp [hcn])]
+    exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+theorem rdGt_spec {mode : ConLeche.CheckMode} {n : Nat} {C : Ctx} (hok : CtxOK C) {Q : AState → Prop} {bsB bgB : ProgHOL 64}
+    (hb : RdBytes (σ := σ) mode n C Q bsB bgB) {s : AState} (hs : Q s) {Γ : Env} (d : Nat) (hd : d < 2 ^ 63) (a b : EIdx)
+    (c : NIdx) (hFu : Γ.get kFu = some (BitVec.ofNat 64 n)) (hD0 : Γ.get kD = some (BitVec.ofNat 64 d))
+    (hA : Γ.get zA = some (Enc.idxW a)) (hB : Γ.get zB = some (Enc.idxW b)) (hC : Γ.get zC = some (Enc.idxW c)) :
+    SpecR (σ := σ) (Inv C s Γ [] (ctxLocals ++ rdLocals)) (rdGt C) s (byteArrayGetAsNatName >>= fun gt =>
+      if (c == gt) = true then reduceNatByteGet (knot mode C n) C.fe d a b else pure none) (UD.PostO C) := by
+  unfold rdGt
+  refine specR_pinAtI hok PIN_BYTE_ARRAY_GET_AS_NAT (by decide) zN (by decide) ?_
+  by_cases hcn : c = C.pins.names[PIN_BYTE_ARRAY_GET_AS_NAT]'(by rw [hok.pinsRel.1]; decide)
+  · refine specR_ifI _ 1 (by simp +decide [sev, hC, hcn, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
+      (fun h => absurd h (by decide))
+    rw [ite_eq_left (by simp [hcn])]
+    exact callRetO zR fBGt bgParams _ bgB [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b] _ (by decide) rfl (by decide) hb.bg
+      ⟨by simp +decide [hFu], by simp +decide [hD0], by simp +decide [hA], by simp +decide [hB], trivial⟩
+      (hb.bgS s d a b hs hd)
+  · have hne : Enc.idxW c ≠ Enc.idxW (C.pins.names[PIN_BYTE_ARRAY_GET_AS_NAT]'(by rw [hok.pinsRel.1]; decide)) :=
+      fun h => hcn (Enc.idxW_inj h)
+    refine specR_ifI _ 0 (by simp +decide [sev, hC, hne, Env.get, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+      (fun h => absurd rfl h) (fun _ => ?_)
+    rw [ite_eq_right (by simp [hcn])]
+    exact specR_returnI _ 0 rfl (fun t ht => ⟨C.H, List.prefix_refl _, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
 theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
     (hok : CtxOK C) (hc : BigCodes C) (hr : RdCodes C)
     (Q : AState → Prop) (hQ : ∀ s1 d e a s2, Q s1 → (knot mode C n).whnf d e s1 = .ok (a, s2) → Q s2)
     (hW : ∀ (H : List (BitVec 64)) s1, C.H <+: H → Q s1 → ∀ d e, d < 2 ^ 63 → Callee (σ := σ) (ctxH C H) kParams
       [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e] (whnfE C fWB) s1 ((knot mode C n).whnf d e)
       (PostK (ctxH C H)))
+    {bsB bgB : ProgHOL 64} (hb : RdBytes (σ := σ) mode n C Q bsB bgB)
     (s : AState) (hs : Q s) (d : Nat) (hd : d < 2 ^ 63) (e : EIdx) :
     SpecR (σ := σ) (Pre C s (kParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW e])) (rdBody C) s
       (reduceNat (knot mode C n) C.fe d e) (UD.PostO C) := by
@@ -1420,18 +1512,20 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           · refine specR_ifI _ 1 (by simp [sev, litW_and1, hnl, boolW]) (fun _ => ?_)
               (fun h => absurd h (by decide))
             rw [ite_eq_left (by simp [hcn, hnl])]
-            exact rd_succ ra mode n hok hc hr.raw hr.w (hr.nb ⟨15, .add, fNbAdd, nbAddBody⟩ (by simp [rdTab])) Q hW hs
+            exact rd_succ ra mode n hok hc hr.raw hr.w (hr.nb ⟨14, .add, fNbAdd, nbAddBody⟩ (by simp [rdTab])) Q hW hs
               (List.prefix_refl _) d hd b (by simp +decide [Env.get, kParams, ctxEnv])
               (by simp +decide [Env.get, kParams, ctxEnv]) (by simp) (by decide) (by decide)
           · refine specR_ifI _ 0 (by simp [sev, litW_and1, hnl, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
             rw [ite_eq_right (by simp [hnl])]
-            exact hret0
+            exact rdSz_spec hok hb hs d hd b c (by simp +decide [Env.get, kParams, ctxEnv])
+              (by simp +decide [Env.get, kParams, ctxEnv]) (by simp +decide [Env.get]) (by simp +decide [Env.get])
         · have hne : Enc.idxW c ≠ Enc.idxW (C.pins.names[PIN_NAT_SUCC]'(by rw [hok.pinsRel.1]; decide)) :=
             fun h => hcn (Enc.idxW_inj h)
           refine specR_ifI _ 0 (by simp [sev, hne, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
             (fun h => absurd rfl h) (fun _ => ?_)
           rw [ite_eq_right (by simp [hcn])]
-          exact hret0
+          exact rdSz_spec hok hb hs d hd b c (by simp +decide [Env.get, kParams, ctxEnv])
+            (by simp +decide [Env.get, kParams, ctxEnv]) (by simp +decide [Env.get]) (by simp +decide [Env.get])
       · have hne : Enc.idxW us ≠ Enc.idxW C.pins.emptyLevels := fun h => hue (Enc.idxW_inj h)
         refine specR_ifI _ 0 (by simp [sev, hne, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun h => absurd rfl h) (fun _ => ?_)
@@ -1473,7 +1567,8 @@ theorem rd_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
           refine specR_atEntry fun t0 ht0 => ?_
           refine specR_runBind (natBinOpOfName_run hok s ht0.sr.pins c) ?_
           rw [← rdTab_ops]
-          exact rd_chain mode n hok hc hr.raw hr.w Q hQ hW hs (List.prefix_refl _) d hd a b c (by decide) (by decide) rdTab _
+          exact rd_chain mode n hok hc hr.raw hr.w Q hQ hW hs (List.prefix_refl _) d hd a b c (by decide) (by decide) (rdGt C) _
+            (fun Γ g1 g2 g3 g4 g5 => rdGt_spec hok hb hs d hd a b c g1 g2 g3 g4 g5) rdTab _
             (rdTab_ok ra hok hc hr) (by simp +decide [Env.get, kParams, ctxEnv])
             (by simp +decide [Env.get, kParams, ctxEnv]) (by simp) (by simp) (by simp)
             (by simp +decide [Env.get, kParams, ctxEnv])

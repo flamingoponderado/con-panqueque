@@ -407,7 +407,7 @@ theorem nit_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (ctx : NestCtx) (ms : List MemberShape) (om : Nat) (hM : PtrsRep C C.H om (MemberRep C C.H) ms)
     (hml : ms.length < 2 ^ 59) (hnames : ctx.names = ms.map (·.cvT.name)) (hnp : ctx.nP < 2 ^ 63) (hi : Nat)
     (hhi : hi < 2 ^ 63) (lsrt : ConLeche.Level) (hSd : denoteL C.St.ls ctx.sort = some lsrt)
@@ -637,20 +637,18 @@ theorem nit_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
         refine specR_callNIH (C := ctxH C H6) nitEq LLeq.fEqv [LEq.pLa, LEq.pLb] [vv nitLv, vv nitSrt] LLeq.eqvBody
           [Enc.idxW l, Enc.idxW ctx.sort] (by decide) rfl (by decide) hc.eqv
           ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, nitParams, ctxEnv], trivial⟩
-          (LLeq.PostOB (ctxH C H6)) (fun o w s' H' => H' = H6 ∧ w = LLeq.obW o)
+          (LLeq.PostLB (ctxH C H6)) (fun o w s' H' => H' = H6 ∧ w = LLeq.obW o)
           (fun o w s' st ⟨hw, hsr⟩ => ⟨H6, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
             (heqS H6 l ctx.sort s5 lsI lsrt hlsI hrsD ht6.sr.cok))
           (fun o w s7 H7 hp7 ⟨eH7, hw⟩ => ?_)
         subst hw; subst H7
-        rcases o with _ | ⟨_ | _⟩
-        · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-            (fun _ => specR_hangI) (fun h => absurd h (by decide))
+        rcases o with _ | _
         · exact specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
             (fun _ => specR_hangI) (fun h => absurd h (by decide))
         refine specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun h => absurd rfl h) (fun _ => ?_)
-        simp only [liftFueled, pure_bind, ite_true]
+        simp only [ite_true]
         have hbb6 := blkAt_mono hbb hp6'
         refine UD.specR_heapLoadI' (C := ctxH C H6) nitNn (vv nitBb) odb _ hbb6.1 (by decide)
           (by simp [sev, Env.get_cons]; rfl) ?_

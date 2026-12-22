@@ -36,11 +36,19 @@ def ibLitT (fe : IFEnv) : ConLeche.Literal → AM EIdx
         constE nn
     else fail (.invalid "Nat literal without the Nat basis declarations")
   | .strVal _ => do
-    if fe.strLit then do
+    let ok ← if fe.strLit then strTableOk fe else pure false
+    if ok then do
       let sn ← pinString
       constE sn
     else fail (.notImplemented
       "string literals before the String support declarations")
+  | .byteArrayVal _ => do
+    let ok ← if fe.byteLitStoredBy then byteTableOk fe else pure false
+    if ok then do
+      let bn ← pinByteArray
+      constE bn
+    else fail (.notImplemented
+      "byte array literals before the ByteArray support declarations, or with a ByteArray that is not the structure ByteArray.mk (data : Array UInt8)")
 
 def ibLetT (r : CoreFnsA) (fe : IFEnv) (depth : Nat) (ty v b : EIdx) : AM EIdx := do
   let tty ← r.infer depth ty

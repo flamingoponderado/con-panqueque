@@ -35,11 +35,9 @@ theorem lineLoop_num {b : ByteArray} (hp : Plat b) (p pE : Nat) (ik : UInt8) (id
   rw [ke, va, ne0_u hp (show p + 1 + 3 ≠ 0 by omega) (by omega),
     ne_u hp (show p + 3 + 3 ≠ p by omega) (by omega) (by omega)]
   simp only [Bool.false_eq_true, ↓reduceIte]
-  rw [keyAt_L hp _ _ (by rw [toNat_u hp (by omega)]; have := hp.room; omega), toNat_u hp (by omega),
-    sub_u hp (by omega)]
   have hk : evalKL b.data.toList p 3 = .kNum := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, show p + 1 + 1 = p + 2 by omega, show p + 1 + 2 = p + 3 by omega, show p + 1 + 3 = p + 4 by omega, show p + 2 + 1 = p + 3 by omega, show p + 2 + 2 = p + 4 by omega, show p + 2 + 3 = p + 5 by omega, show p + 3 + 1 = p + 4 by omega, show p + 3 + 2 = p + 5 by omega, show p + 3 + 3 = p + 6 by omega]
-  rw [hk, show p + 3 + 3 = p + 6 by omega]
+  rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk, show p + 3 + 3 = p + 6 by omega]
   simp only [LinePayload.isAbsent, Bool.not_true, Bool.false_eq_true, ↓reduceIte, hr,
     dif_pos (lt_u hp (show p < pE by omega) hlen)]
 
@@ -64,15 +62,14 @@ theorem numLoop_i {b : ByteArray} (hp : Plat b) (p l x : Nat)
   rw [ke, va, ne0_u hp (show p + 1 + 1 ≠ 0 by omega) (by omega),
     ne_u hp (show p + 3 + 1 ≠ p by omega) (by omega) (by omega)]
   simp only [Bool.false_eq_true, ↓reduceIte]
-  rw [keyAt_L hp _ _ (by rw [toNat_u hp (by omega)]; have := hp.room; omega), toNat_u hp (by omega),
-    sub_u hp (by omega)]
   have hk : evalKL b.data.toList p 1 = .kI := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1]
-  rw [hk]
+  rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk]
   have hne : numEnd b (USize.ofNat (p + 3 + 1)) = USize.ofNat (p + 4 + l) := by
     apply u_eq _ (by have := hp.room; omega) hp.bits
-    rw [numEnd_eq hp _ (by rw [toNat_u hp (by omega)]; omega), toNat_u hp (by omega), show p + 3 + 1 = p + 4 by omega,
-      hX.numEnd]
+    rw [numEnd_eq hp _ (by rw [toNat_u hp (by omega)]; omega)
+      (by rw [toNat_u hp (by omega), show p + 3 + 1 = p + 4 by omega, hX.run]; have := hX.pos; omega), toNat_u hp (by omega),
+      show p + 3 + 1 = p + 4 by omega, hX.numEnd]
   have hrd : readNatAt b (USize.ofNat (p + 3 + 1)) (USize.ofNat (p + 4 + l)) = x := by
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 1 = p + 4 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 1 = p + 4 by omega, hX.val]
@@ -104,15 +101,14 @@ theorem numLoop_pre {b : ByteArray} (hp : Plat b) (p l x n : Nat)
   rw [ke, va, ne0_u hp (show p + 1 + 3 ≠ 0 by omega) (by omega),
     ne_u hp (show p + 3 + 3 ≠ p by omega) (by omega) (by omega)]
   simp only [Bool.false_eq_true, ↓reduceIte]
-  rw [keyAt_L hp _ _ (by rw [toNat_u hp (by omega)]; have := hp.room; omega), toNat_u hp (by omega),
-    sub_u hp (by omega)]
   have hk : evalKL b.data.toList p 3 = .kPre := by
     simp [evalKL, bytesL, lensL, keyTbl, firstL, litsL, h1, h2, h3, show p + 2 + 1 = p + 3 by omega]
-  rw [hk]
+  rw [keyOf_L hp _ _ (by omega) (by rw [hk]; nofun), hk]
   have hne : numEnd b (USize.ofNat (p + 3 + 3)) = USize.ofNat (p + 6 + l) := by
     apply u_eq _ (by have := hp.room; omega) hp.bits
-    rw [numEnd_eq hp _ (by rw [toNat_u hp (by omega)]; omega), toNat_u hp (by omega), show p + 3 + 3 = p + 6 by omega,
-      hX.numEnd]
+    rw [numEnd_eq hp _ (by rw [toNat_u hp (by omega)]; omega)
+      (by rw [toNat_u hp (by omega), show p + 3 + 3 = p + 6 by omega, hX.run]; have := hX.pos; omega), toNat_u hp (by omega),
+      show p + 3 + 3 = p + 6 by omega, hX.numEnd]
   have hrd : readNatAt b (USize.ofNat (p + 3 + 3)) (USize.ofNat (p + 6 + l)) = x := by
     rw [readNatAt_eq hp _ _ (by rw [toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 3 = p + 6 by omega, hX.run]),
       toNat_u hp (by omega), toNat_u hp (by omega), show p + 3 + 3 = p + 6 by omega, hX.val]

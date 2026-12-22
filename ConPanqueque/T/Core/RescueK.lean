@@ -976,7 +976,7 @@ theorem rk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (hLE : ∀ (H : List (BitVec 64)) s1 (u v : LIdx), C.H <+: H → (denoteL s1.store.ls u).isSome = true →
       (denoteL s1.store.ls v).isSome = true →
       SpecR (σ := σ) (Pre (ctxH C H) s1 [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s1 (lvlEq? u v)
-        (LLeq.PostOB (ctxH C H))) :
+        (LLeq.PostLB (ctxH C H))) :
     SpecR (σ := σ) (Pre C s (rkParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C qr, ecell C qj, Enc.idxW T,
       Enc.idxW m])) (rkBody mode.verifiedChecks) s (rescueK mode (knot mode C n) C.fe d rl cvj cnP T m) (PostK C) := by
   refine specR_prologue (Knot.postK_locals C) (rk_none C _) ?_

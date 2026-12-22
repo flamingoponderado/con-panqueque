@@ -22,7 +22,6 @@ def sbW := ofString "sb_w"
 def sbI := ofString "sb_i"
 def saT := ofString "sa_t"
 def saK := ofString "sa_k"
-def fSa := ofString "substConstAll"
 def fSaGo := ofString "substConstAllGo"
 def saLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, sbA, sbB, sbC, sbX, sbY, sbZ, sbW, sbI, saT, saK]
 def saWLocals : List MlS := [sbX, lJ0]

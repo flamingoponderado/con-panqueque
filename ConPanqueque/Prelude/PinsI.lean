@@ -36,16 +36,19 @@ def pinRoleI (st : EStore) : IDeclaration → Option (String × List NIdx × EId
 /-- A finished set at handles. -/
 def PinAccI.finish (a : PinAccI) : Option INatOpPinSet :=
   match a.ops with
-  | [dv, md, gc, la, lo, xo, sl, sr] => some
+  | [dv, md, gc, la, lo, xo, sl, sr, st, ol, cn] => some
       { toolchain := a.toolchain
         divPin := dv.pin, modPin := md.pin, gcdPin := gc.pin, landPin := la.pin, lorPin := lo.pin,
-        xorPin := xo.pin, shiftLeftPin := sl.pin, shiftRightPin := sr.pin
+        xorPin := xo.pin, shiftLeftPin := sl.pin, shiftRightPin := sr.pin,
+        stringPin := st.pin, ofListPin := ol.pin
         divProofs := dv.proofs, modProofs := md.proofs, gcdProofs := gc.proofs,
         landProofs := la.proofs, lorProofs := lo.proofs, xorProofs := xo.proofs,
-        shiftLeftProofs := sl.proofs, shiftRightProofs := sr.proofs
+        shiftLeftProofs := sl.proofs, shiftRightProofs := sr.proofs,
+        stringProofs := st.proofs, ofListProofs := ol.proofs, charOfNatProofs := cn.proofs
         divTypePins := dv.typePins, modTypePins := md.typePins, gcdTypePins := gc.typePins,
         landTypePins := la.typePins, lorTypePins := lo.typePins, xorTypePins := xo.typePins,
-        shiftLeftTypePins := sl.typePins, shiftRightTypePins := sr.typePins }
+        shiftLeftTypePins := sl.typePins, shiftRightTypePins := sr.typePins,
+        stringTypePins := st.typePins, ofListTypePins := ol.typePins, charOfNatTypePins := cn.typePins }
   | _ => none
 
 def PinAccI.mapLast (a : PinAccI) (f : PinOpI → PinOpI) : Option PinAccI :=
@@ -155,7 +158,7 @@ theorem finish_rel (st : EStore) (a : PinAccI) (a' : PinAcc) (h : AccRel st a a'
   obtain ⟨ht, hops⟩ := h
   unfold PinAccI.finish at hx
   split at hx
-  · rename_i dv md gc la lo xo sl sr he
+  · rename_i dv md gc la lo xo sl sr sg ol cn he
     simp only [Option.some.injEq] at hx; subst hx
     rw [he] at hops
     obtain ⟨b0, l, e0, r0, hops⟩ := opsRel_cons hops
@@ -166,11 +169,15 @@ theorem finish_rel (st : EStore) (a : PinAccI) (a' : PinAcc) (h : AccRel st a a'
     obtain ⟨b5, l, e5, r5, hops⟩ := opsRel_cons hops
     obtain ⟨b6, l, e6, r6, hops⟩ := opsRel_cons hops
     obtain ⟨b7, l, e7, r7, hops⟩ := opsRel_cons hops
-    have e8 := opsRel_nil hops
-    subst e8 e7 e6 e5 e4 e3 e2 e1
+    obtain ⟨b8, l, e8, r8, hops⟩ := opsRel_cons hops
+    obtain ⟨b9, l, e9, r9, hops⟩ := opsRel_cons hops
+    obtain ⟨b10, l, e10, r10, hops⟩ := opsRel_cons hops
+    have e11 := opsRel_nil hops
+    subst e11 e10 e9 e8 e7 e6 e5 e4 e3 e2 e1
     refine ⟨_, by unfold PinAcc.finish; rw [e0], ?_⟩
-    exact ⟨ht, r0.1, r1.1, r2.1, r3.1, r4.1, r5.1, r6.1, r7.1, r0.2.1, r1.2.1, r2.2.1, r3.2.1, r4.2.1, r5.2.1,
-      r6.2.1, r7.2.1, r0.2.2, r1.2.2, r2.2.2, r3.2.2, r4.2.2, r5.2.2, r6.2.2, r7.2.2⟩
+    exact ⟨ht, r0.1, r1.1, r2.1, r3.1, r4.1, r5.1, r6.1, r7.1, r8.1, r9.1,
+      r0.2.1, r1.2.1, r2.2.1, r3.2.1, r4.2.1, r5.2.1, r6.2.1, r7.2.1, r8.2.1, r9.2.1, r10.2.1,
+      r0.2.2, r1.2.2, r2.2.2, r3.2.2, r4.2.2, r5.2.2, r6.2.2, r7.2.2, r8.2.2, r9.2.2, r10.2.2⟩
   · cases hx
 
 theorem pinRole_rel (st : EStore) (d : IDeclaration) (d' : Declaration) (hd : Frontend.denoteDecl st d = some d')

@@ -2199,8 +2199,8 @@ theorem postONs_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMap
     PostONs (σ := σ) C a w s' st → PostONs C a w s' { st with locals := L } :=
   fun _ _ _ _ _ ⟨H', hp, hs, h⟩ => ⟨H', hp, sr_of_eq hs rfl rfl rfl rfl, h⟩
 
-theorem classReadRecCls_drop (nP : Nat) (motPos : List Nat) (recs : List RecShape) (i : Nat) (hi : i < recs.length) :
-    classReadRecCls nP motPos (recs.drop i) = (do
+theorem classReadRecCls_drop (nP : Nat) (motPos : List Nat) (recs : List RecShape) (i : Nat) (hi : i < recs.length)
+    (hm : recs[i].mI + 1 < 2 ^ 64) : classReadRecCls nP motPos (recs.drop i) = (do
       match ← openPisAtFvarsF (recs[i].mI + 1) recs[i].cvR.type 0 with
       | none => pure none
       | some (_, concl) =>
@@ -2213,7 +2213,7 @@ theorem classReadRecCls_drop (nP : Nat) (motPos : List Nat) (recs : List RecShap
             match ← classReadRecCls nP motPos (recs.drop (i + 1)) with
             | none => pure none
             | some cs => pure (some (c :: cs))) := by
-  rw [List.drop_eq_getElem_cons hi, classReadRecCls]; rfl
+  rw [List.drop_eq_getElem_cons hi, classReadRecCls, addWord_ok hm, pure_bind]; rfl
 
 end
 
@@ -2254,7 +2254,7 @@ theorem rcc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     have hlw := nd_lt_iff i recs.length (by omega) (by omega)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, rccParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hin])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    rw [classReadRecCls_drop nP motPos recs i hin]
+    rw [classReadRecCls_drop nP motPos recs i hin (by have := hmI i hin; omega)]
     obtain ⟨ori, hori, hrep⟩ := hR.2 i hin
     obtain ⟨⟨oc, hoc, hcv⟩, -, ⟨hmIW, -⟩, -⟩ := hrep
     obtain ⟨-, -, hty⟩ := hcv

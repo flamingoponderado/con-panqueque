@@ -5,7 +5,7 @@ import ConPanqueque.T.Decl.StepKd
 # An opaque record, with the reduce-operation gate
 
 `checkDecl` at an `opaque`: the front door, the value check, then con-ron's `checkReducePin` at
-`Lean.reduceNat`/`Lean.reduceBool` (pins 43, 44; every other name passes the environment through), the
+`Lean.reduceNat`/`Lean.reduceBool` (pins 42, 43; every other name passes the environment through), the
 install, the flags, the flush and the reserved names.
 
 The gate (`rpmBody`, `reducePinAt`): the record is the pinned reduce constant (`reduceStoredOk` at the
@@ -68,7 +68,7 @@ def rpArmP (C : Ctx) (ie : Nat) (ce cr : ConLeche.ConstantVal) (pe : ConLeche.Ex
 /-- **The reduce-operation gate at an opaque** (its constant value at `kdQ`, value `kdV`). -/
 def rpmBody (C : Ctx) : ProgHOL 64 := prologue kqLocals
   (.seq (.assign .local kdN (.load .one (vv kdQ)))
-  (callR kdX fPim [vv kdN, .const 43, .const 45]
+  (callR kdX fPim [vv kdN, .const 42, .const 44]
   (.ite (.cmp .equal (vv kdX) (.const 0)) (.return (.const 0))
   (ldPin C kdL PIN_REDUCE_NAT
   (.ite (.cmp .equal (vv kdN) (vv kdL))
@@ -255,7 +255,7 @@ theorem rpTail_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche
   have hT := feBack_findTable C.fe ci
   have hlit : litW (feBack C.fe ci) = litW C.fe := rfl
   have hokB : CtxOK (ctxFe C (feBack C.fe ci)) := ctxOK_fe hok hF hT
-  have hcB : RpCodes mode (ctxFe C (feBack C.fe ci)) := by ctx_tr hc
+  have hcB : RpCodes mode (ctxFe C (feBack C.fe ci)) := by rw [← fe_setBase (feBack_base C.fe ci)]; ctx_tr hc
   have G := genEnv_kq hok hf hA hc.q.e
   have SD := stdD
   unfold rpTailP rpTail reducePinGuard
@@ -596,23 +596,24 @@ theorem rp_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     (by simp +decide [Env.get, kdParams, ctxEnv]) ?_
   refine specR_atEntry fun t0 ht0 => ?_
   refine specR_runBind (reduceOpNames_run hok ht0.sr.pins) ?_
-  rw [reduceOps_contains]
-  refine specR_callPure (C := C) kdX fPim pmParams [vv kdN, .const 43, .const 45] (pimBody C)
-    [Enc.idxW cv.name, BitVec.ofNat 64 43, BitVec.ofNat 64 45] (pinIn C 43 45 cv.name) (by decide) rfl
+  have e42 : pinIn C PIN_REDUCE_NAT (PIN_REDUCE_BOOL + 1) cv.name = pinIn C 42 44 cv.name := rfl
+  rw [reduceOps_contains, e42]
+  refine specR_callPure (C := C) kdX fPim pmParams [vv kdN, .const 42, .const 44] (pimBody C)
+    [Enc.idxW cv.name, BitVec.ofNat 64 42, BitVec.ofNat 64 44] (pinIn C 42 44 cv.name) (by decide) rfl
     (kq_mem (by simp [kqLocals])) hc.q.d.pim
     ⟨(by simp +decide [Env.get, ctxEnv]), rfl, rfl, trivial⟩ (PostB C) (fun b w _ _ => w = boolW b)
     (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pmParams _ rfl hlk)
-      (pim_spec C hok hc.q.d.pim s cv.name 45 (by decide) _ 43 C.H (List.prefix_refl _) rfl (by omega)))
+      (pim_spec C hok hc.q.d.pim s cv.name 44 (by decide) _ 42 C.H (List.prefix_refl _) rfl (by omega)))
     (fun w1 H1 hp1 hw => ?_)
   subst hw
-  refine specR_ifI _ (boolW (!pinIn C 43 45 cv.name)) (by simp +decide [sev, Env.get]; exact eqz_w _)
+  refine specR_ifI _ (boolW (!pinIn C 42 44 cv.name)) (by simp +decide [sev, Env.get]; exact eqz_w _)
     (fun h => ?_) (fun h => ?_)
-  · have e : pinIn C 43 45 cv.name = false := by cases e : pinIn C 43 45 cv.name <;> simp_all [boolW]
+  · have e : pinIn C 42 44 cv.name = false := by cases e : pinIn C 42 44 cv.name <;> simp_all [boolW]
     rw [e]
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl, fun _ => rfl, fun _ => rfl,
       rfl, rfl, rfl⟩)
-  have e : pinIn C 43 45 cv.name = true := by cases e : pinIn C 43 45 cv.name <;> simp_all [boolW]
+  have e : pinIn C 42 44 cv.name = true := by cases e : pinIn C 42 44 cv.name <;> simp_all [boolW]
   rw [e, ite_eq_left rfl]
   unfold ldPin
   have hrn : PIN_REDUCE_NAT < C.pins.names.size := by rw [hok.pinsRel.1]; decide
@@ -652,13 +653,16 @@ theorem ko_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     (hlen : cv.levelParams.length < 2 ^ 59) (ks : List ConLeche.Name) (hkl : ks.length = cv.levelParams.length)
     (hks : ∀ j (hj : j < cv.levelParams.length), denoteN C.St.ns cv.levelParams[j] = some (ks[j]'(by omega)))
     (htyD : (denoteE C.St cv.type).isSome = true) (hrp : RpCodes mode C) (hfr : ConPanqueque.Front.FrontOK C)
-    (hA : denoteN C.St.ns default = some .anonymous) (s : AState) :
+    (hA : denoteN C.St.ns default = some .anonymous)
+    (hns : cv.name ≠ C.pins.names[PIN_STRING]!) (s : AState) :
     SpecR (σ := σ) (Pre C s (kdParams.zip [cellA C q, Enc.idxW v, 0])) (koBody C) s
       (checkDecl mode pins C.fe (.opaqueDecl cv v)) (PostStep C) := by
   refine specR_prologue (postStep_locals C) (kd_none C _) ?_
   unfold checkDecl checkDeclKind
   dsimp only
   simp only [bind_assoc]
+  refine specR_atEntry fun t0 ht0 => ?_
+  refine specR_runBind (strBefore_run hok ht0.sr.pins rfl hns mode pins C.fe) ?_
   refine UD.specR_heapLoadI' (C := C) kdN _ q _ hn (by decide) (by simp +decide [Env.get, kdParams, ctxEnv]) ?_
   -- the front door
   refine specR_callNIH (C := C) kdX fCcv ccvParams [vv kdQ, .const 0, .const 1, .const 0] (ccvBody C)
@@ -668,7 +672,7 @@ theorem ko_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     (fun a w s' H' => checkConstantVal mode C.fe cv false true false s = .ok (a, s'))
     (fun a w s' st ⟨hrun, H', hp', hsr⟩ => ⟨H', hp', hrun, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-      (specR_run (ccv_full mode C hok hc.k.g hc.k.p hc.pim ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb hc.cB
+      (specR_run (ccv_full mode C hok hc.k.g hc.k.p hc.pim hc.non ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb hc.cB
         hc.bvb hc.hf hc.cF hc.fvb hc.atc hc.al hc.crff hc.crf hc.ens C.fe rfl cv false true false q o hn hl ht hb
         (by omega) ks hkl hks s)))
     (fun _ w s1 H1 hp1 hrun1 => ?_)
@@ -755,6 +759,7 @@ theorem ko_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     unfold IFEnv.findTable?; rw [IFEnv.setFlags_find?, IFEnv.setFlags_rawTable?]
   obtain ⟨hfn, hfs⟩ := push_flags_found (C := ctxFe (ctxH C H4) fe1) hF1 hL1 ci ox EH
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => (pure (fe1.push ci) >>= fun fe₂ => (do
+      strGateAfter fe₂ (IDeclaration.opaqueDecl cv v)
       flushCaches
       let b ← basisNamesOk (IDeclaration.opaqueDecl cv v)
       if b = true then pure fe₂ else do
@@ -772,6 +777,8 @@ theorem ko_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
   -- the flush
   have hokF : CtxOK (ctxFe (ctxH CI H5) (fe1.push ci)) :=
     ctxOK_fe (ctxOK_H hokI H5) (fun n => hfP n) (fun n => htP n)
+  refine specR_atEntry fun tg htg => ?_
+  refine specR_runBind (strAfter_run hokF htg.sr.pins rfl hns _) ?_
   refine specR_flushTopI hokF hpl false flushCaches rfl (by decide) ?_
   -- the reserved names
   simp only [basisNamesOk]

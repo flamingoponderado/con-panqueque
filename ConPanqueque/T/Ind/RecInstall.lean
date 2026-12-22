@@ -1,3 +1,4 @@
+import ConPanqueque.T.Ind.CtxTrG
 import ConPanqueque.T.Ind.TblWrite
 import ConPanqueque.T.Ind.EnvRules
 import ConPanqueque.T.Decl.IdxInsPlain
@@ -155,7 +156,7 @@ theorem rin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       CIE C.EB EH o ci)
     (fun _ w s' st ⟨hs', H', EH, o, hpH, hpE, _, hw, hcie, hsr⟩ => by subst hs'; exact ⟨_, ⟨rfl, H', EH, o, rfl, hpH, hpE, hw, hcie⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu rqParams _ rfl hlk)
-      (rq_spec (ctxH C H1') hok1 (by ctx_tr hc.csc.cp) (by ctx_tr hc.fw) (by ctx_tr hc.rw) (by ctx_tr hc.csc.cw) rc orc
+      (rq_spec (ctxH C H1') hok1 (by ctx_trg hc.csc.cp) (by ctx_trg hc.fw) (by ctx_trg hc.rw) (by ctx_trg hc.csc.cw) rc orc
         (recRep_mono hp1' hrr) hlps f ofi hfi s1))
     (fun _ w s3 C3 ⟨hs3, H2, EH2, ox, eC, hpH2, hpE2, hw, hcie⟩ => ?_)
   subst eC hw s3
@@ -192,8 +193,8 @@ theorem rin_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       C.fe.strLit) EH2 (C.envM.insert ci.name (ecell C ox))) H6) (C.fe.push ci) ∧ H2 <+: H6)
     (fun a w s1' st ⟨⟨H6, hp6, hsr⟩, hs'⟩ => ⟨_, ⟨hs', H6, rfl, hp6⟩, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [] _ rfl hlk)
-      (specR_pureState (fl_spec _ hokI (by ctx_tr hc.csc.natF) (by ctx_tr hc.csc.strF) (by ctx_tr hc.csc.k.g)
-        (by ctx_tr hc.csc.k.p) s1 hfP htP hfn' hfs')))
+      (specR_pureState (fl_spec _ hokI (by ctx_trg hc.csc.natF) (by ctx_trg hc.csc.strF) (by ctx_trg hc.csc.k.g)
+        (by ctx_trg hc.csc.k.p) s1 hfP htP hfn' hfs')))
     (fun _ w s5 C5 ⟨hs5, H6, eC, hp6⟩ => ?_)
   subst eC s5
   have hokF := ctxOK_fe (ctxOK_H hokI H6) (fe := C.fe.push ci) (fun n => hfP n) (fun n => htP n)

@@ -17,8 +17,8 @@ open ConPanqueque.Front ConPanqueque.T ConPanqueque.T.Decl
 
 variable {σ : Type}
 
-/-- The cells the pass compares against: the 52 pinned names, the 16 reserved names, `Bool.rec`. -/
-def cellsF : List Nat := (List.range 52).map (64 + ·) ++ (List.range 16).map (122 + ·) ++ [138]
+/-- The cells the pass compares against: the 63 pinned names, the 16 reserved names, `Bool.rec`. -/
+def cellsF : List Nat := (List.range 63).map (80 + ·) ++ (List.range 16).map (149 + ·) ++ [165]
 
 def mainP2 : ProgHOL 64 := parseP (forbidP cellsF (foldCallP (.const 0)))
 

@@ -1,4 +1,5 @@
 import ConPanqueque.T.Ind.NestFields
+import ConPanqueque.T.Decl.PinNames
 import ConPanqueque.T.EIntern2
 import ConPanqueque.T.Ind.BlockTele
 
@@ -345,20 +346,15 @@ theorem reduceMember_eq (mode : ConLeche.CheckMode) (fe : IFEnv) (ms : MemberSha
       split <;> simp only [pure_bind, fail_bind']
 
 theorem declinedAtDefinition_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) :
-    declinedAtDefinition s = .ok ([C.pins.names[6]!, C.pins.names[8]!, C.pins.names[9]!, C.pins.names[12]!,
-      C.pins.names[29]!], s) := by
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
-  simp only [declinedAtDefinition, pinStringOfList, pinListNil, pinListCons, pinCharOfNat, pinBool, PIN_STRING_OF_LIST,
-    PIN_LIST_NIL, PIN_LIST_CONS, PIN_CHAR_OF_NAT, PIN_BOOL]
-  simp [bind, StateT.bind, Except.bind, h _ (show 6 < pinCount by decide), h _ (show 8 < pinCount by decide),
-    h _ (show 9 < pinCount by decide), h _ (show 12 < pinCount by decide), h _ (show 29 < pinCount by decide),
-    pure, StateT.pure, Except.pure]
+    declinedAtDefinition s = .ok ([C.pins.names[49]!, C.pins.names[8]!, C.pins.names[9]!, C.pins.names[28]!, C.pins.names[53]!, C.pins.names[55]!, C.pins.names[57]!], s) := by
+  unfold declinedAtDefinition
+  iterate 7 refine (pinAt_step hok hp _ (by decide) _).trans ?_
+  rfl
 
 theorem declined_contains (C : Ctx) (n : NIdx) :
-    [C.pins.names[6]!, C.pins.names[8]!, C.pins.names[9]!, C.pins.names[12]!, C.pins.names[29]!].contains n =
-      (pinIn C 6 7 n || pinIn C 8 10 n || pinIn C 12 13 n || pinIn C 29 30 n) := by
+    [C.pins.names[49]!, C.pins.names[8]!, C.pins.names[9]!, C.pins.names[28]!, C.pins.names[53]!, C.pins.names[55]!, C.pins.names[57]!].contains n =
+      (pinIn C 49 50 n || pinIn C 8 10 n || pinIn C 28 29 n || pinIn C 53 54 n || pinIn C 55 56 n || pinIn C 57 58 n) := by
   rw [Bool.eq_iff_iff]; simp [pinIn, List.range', or_assoc]
-
 
 def rmcQ := ofString "rmc_q"
 def rmcN := ofString "rmc_n"
@@ -385,13 +381,13 @@ def rmcBody (C : Ctx) : ProgHOL 64 := prologue rmcLocals
   (.seq (.call (some (some (.local, rmcR), none)) WC.fFs [vv rmcT])
   (.ite (.cmp .notEqual (vv rmcR) (.const 0)) (.return (vv rmcQ))
   (.seq (.assign .local rmcNm (.load .one (vv rmcQ)))
-  (rmcPin C 6 7 (rmcPin C 8 10 (rmcPin C 12 13 (rmcPin C 29 30
+  (rmcPin C 49 50 (rmcPin C 8 10 (rmcPin C 28 29 (rmcPin C 53 54 (rmcPin C 55 56 (rmcPin C 57 58
   (.seq (.call (some (some (.local, rmcY), none)) fCcv [vv rmcQ, .const 0, .const 0, .const 0])
   (.seq (.call (some (some (.local, rmcTy), none)) fReducedTy [vv rmcT, vv rmcN])
   (.seq (.call (some (some (.local, rmcB), none)) fD [.const (BitVec.ofNat 64 checkFuel), .const 0, vv rmcT, vv rmcTy])
   (.ite (.cmp .equal (vv rmcB) (.const 0)) hang
   (.seq (.assign .local rmcL (.load .one (.op .add [vv rmcQ, .const 8])))
-    (alloc3 C rmcZ (vv rmcNm) (vv rmcL) (vv rmcTy) (.return (vv rmcZ))))))))))))))))
+    (alloc3 C rmcZ (vv rmcNm) (vv rmcL) (vv rmcTy) (.return (vv rmcZ))))))))))))))))))
 
 /-- The code `reduceMember` runs besides the knot. -/
 structure RMCCodes (C : Ctx) : Prop where
@@ -505,23 +501,27 @@ theorem rmc_spec (mode : ConLeche.CheckMode) (fe : IFEnv) (ra : ConPanqueque.Has
   refine UD.specR_heapLoadI' (C := ctxH C H1) rmcNm (vv rmcQ) q _ (get_prefix hn0 hp1') (by decide)
     (by simp +decide [sev, Env.get_cons, Env.get, rmcParams, ctxEnv]; rfl) ?_
   have hpH1 : C.H <+: H1 := hp.trans hp1'
-  refine specR_pimSkip hok hcc.pim hpH1 cv.name 6 7 (by decide) (by decide) (by decide) (by simp +decide [Env.get_cons])
-    (fun h1 H2 hp2 => ?_)
+  refine specR_pimSkip hok hcc.pim hpH1 cv.name 49 50 (by decide) (by decide) (by decide)
+    (by simp +decide [Env.get_cons]) (fun h1 H2 hp2 => ?_)
   refine specR_pimSkip hok hcc.pim (hpH1.trans hp2) cv.name 8 10 (by decide) (by decide) (by decide)
     (by simp +decide [Env.get_cons]) (fun h2 H3 hp3 => ?_)
-  refine specR_pimSkip hok hcc.pim ((hpH1.trans hp2).trans hp3) cv.name 12 13 (by decide) (by decide) (by decide)
+  refine specR_pimSkip hok hcc.pim ((hpH1.trans hp2).trans hp3) cv.name 28 29 (by decide) (by decide) (by decide)
     (by simp +decide [Env.get_cons]) (fun h3 H4 hp4 => ?_)
-  refine specR_pimSkip hok hcc.pim (((hpH1.trans hp2).trans hp3).trans hp4) cv.name 29 30 (by decide) (by decide)
-    (by decide) (by simp +decide [Env.get_cons]) (fun h4 H5 hp5 => ?_)
-  simp only [h1, h2, h3, h4, Bool.false_or, Bool.false_eq_true, ite_false]
-  have hp05 : H <+: H5 := hp1'.trans (hp2.trans (hp3.trans (hp4.trans hp5)))
+  refine specR_pimSkip hok hcc.pim (((hpH1.trans hp2).trans hp3).trans hp4) cv.name 53 54 (by decide) (by decide) (by decide)
+    (by simp +decide [Env.get_cons]) (fun h4 H41 hp41 => ?_)
+  refine specR_pimSkip hok hcc.pim ((((hpH1.trans hp2).trans hp3).trans hp4).trans hp41) cv.name 55 56 (by decide) (by decide) (by decide)
+    (by simp +decide [Env.get_cons]) (fun h5 H42 hp42 => ?_)
+  refine specR_pimSkip hok hcc.pim (((((hpH1.trans hp2).trans hp3).trans hp4).trans hp41).trans hp42) cv.name 57 58 (by decide) (by decide) (by decide)
+    (by simp +decide [Env.get_cons]) (fun h6 H5 hp5 => ?_)
+  simp only [h1, h2, h3, h4, h5, h6, Bool.false_or, Bool.false_eq_true, ite_false]
+  have hp05 : H <+: H5 := hp1'.trans (hp2.trans (hp3.trans (hp4.trans (hp41.trans (hp42.trans hp5)))))
   refine specR_callNIH (C := ctxH C H5) rmcY fCcv ccvParams [vv rmcQ, .const 0, .const 0, .const 0] (ccvBody C)
     [cellA C q, boolW false, boolW false, boolW false] (by decide) rfl (by decide) hcc.ccv
     ⟨by simp +decide [sev, Env.get_cons, Env.get, rmcParams, ctxEnv], rfl, rfl, rfl, trivial⟩
     (Decl.PostU (ctxH C H5)) (fun _ _ _ _ => True)
     (fun (a : Unit) (w : BitVec 64) (s' : AState) (st : PState σ) ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-      (ccv_full mode (ctxH C H5) (ctxOK_H hok H5) hcc.g hcc.pr hcc.pim ra hs (by ctx_tr hcc.k) (by ctx_tr hcc.ac) hcc.cl
+      (ccv_full mode (ctxH C H5) (ctxOK_H hok H5) hcc.g hcc.pr hcc.pim hcc.non ra hs (by ctx_tr hcc.k) (by ctx_tr hcc.ac) hcc.cl
         (by ctx_tr hcc.lso) hcc.ndh hcc.ndg hcc.lbb (by ctx_tr hcc.cB) hcc.bvb hcc.hf (by ctx_tr hcc.cF) hcc.fvb hcc.atl
         (by ctx_tr hcc.al) hcc.crff (by ctx_tr hcc.crf) hcc.ens C.fe rfl cv false false false q ol (get_prefix hn0 hp05)
         (by show H5[q + 1]? = _; rw [get_prefix hwl hp05, hwlo]; rfl) (get_prefix hty hp05) (blkAt_mono hbl hp05) hlen ks

@@ -140,7 +140,7 @@ theorem sbFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
 def binderCands : List (List UInt8 × Nat) := [([34, 100, 101, 102, 97, 117, 108, 116, 34], 9), ([34, 105, 109, 112, 108, 105, 99, 105, 116, 34], 10), ([34, 115, 116, 114, 105, 99, 116, 73, 109, 112, 108, 105, 99, 105, 116, 34], 16), ([34, 105, 110, 115, 116, 73, 109, 112, 108, 105, 99, 105, 116, 34], 14)]
 
 /-- `scanBinderInfo(b, n, i)`: the position after a binder-info string at `i`; anything else is
-rejected (con-leche's `0`, which every caller rejects). -/
+rejected (con-leche also decodes a spelling with escapes, which no exporter writes). -/
 def biFun : ProgHOL 64 :=
   .dec sJ .one (vv sI) (.dec sL .one (.const 0) (.dec sX .one (.const 0) (.dec sY .one (.const 0)
     (.dec sOk .one (.const 0) (genChoice hang binderCands)))))
@@ -159,15 +159,15 @@ theorem litsL_quote (bs : List UInt8) (i : Nat) (rest : List UInt8) :
     litsL bs i (34 :: rest) 0 = (byteL bs i == 34 && litsL bs (i + 1) rest 0) := by
   simp only [litsL, Nat.add_zero, litsL_shift]
 
-/-- **`scanBinderInfo` in Pancake is sound for con-leche's**: it returns con-leche's (nonzero)
+/-- **`scanBinderInfo` in Pancake is sound for con-leche's**: it returns con-leche's
 position. -/
 theorem biFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
     (hb : BytesAt t A b.data.toList) (i : USize) (hi : i.toNat + 32 < 2 ^ 64)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i.toNat)))) :
-    RetP t biFun (fun w => ∃ (e : USize), w = BitVec.ofNat 64 e.toNat ∧
-      ConLeche.Frontend.scanBinderInfo b i = e ∧ e ≠ 0) := by
+    RetP t biFun (fun w => ∃ (e : USize), w = BitVec.ofNat 64 e.toNat ∧ e.toNat ≤ i.toNat + 16 ∧
+      ∃ r, ConLeche.Frontend.scanBinderInfo b i = .ok r e) := by
   rcases biFun_spec t A b.data.toList i.toNat hb hi lb (by simpa using ln) li with hs | ⟨w, r1, ⟨off, hc, rfl⟩, r2⟩
   · exact Or.inl hs
   · right
@@ -200,20 +200,16 @@ theorem biFun_sound (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : Byte
       ↓reduceIte] at hc ⊢
     · split at hc
       · rename_i h; simp only [Option.some.injEq] at hc; subst hc
-        refine ⟨i + 9, by rw [h9], by simp [h], ?_⟩
-        intro e; have := congrArg USize.toNat e; rw [h9] at this; simp at this
+        refine ⟨i + 9, by rw [h9], by omega, .default, by simp [h]⟩
       split at hc
       · rename_i h1 h; simp only [Option.some.injEq] at hc; subst hc
-        refine ⟨i + 10, by rw [h10], by simp [h1, h], ?_⟩
-        intro e; have := congrArg USize.toNat e; rw [h10] at this; simp at this
+        refine ⟨i + 10, by rw [h10], by omega, .implicit, by simp [h1, h]⟩
       split at hc
       · rename_i h1 h2 h; simp only [Option.some.injEq] at hc; subst hc
-        refine ⟨i + 16, by rw [h16], by simp [h1, h2, h], ?_⟩
-        intro e; have := congrArg USize.toNat e; rw [h16] at this; simp at this
+        refine ⟨i + 16, by rw [h16], by omega, .strictImplicit, by simp [h1, h2, h]⟩
       split at hc
       · rename_i h1 h2 h3 h; simp only [Option.some.injEq] at hc; subst hc
-        refine ⟨i + 14, by rw [h14], by simp [h1, h2, h3, h], ?_⟩
-        intro e; have := congrArg USize.toNat e; rw [h14] at this; simp at this
+        refine ⟨i + 14, by rw [h14], by omega, .instImplicit, by simp [h1, h2, h3, h]⟩
       simp at hc
     · simp at hc
 

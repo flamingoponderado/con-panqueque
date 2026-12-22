@@ -149,7 +149,7 @@ theorem spc_spec (C : Ctx) (hok : CtxOK C)
     ∀ f j pos (s : AState), cs.length - j = f → j ≤ cs.length → pos ≤ blk.length →
       SpecR (σ := σ) (Pre C s (spcParams.zip [cellA C oq, BitVec.ofNat 64 j, BitVec.ofNat 64 cs.length, cellA C ob,
         BitVec.ofNat 64 pos, BitVec.ofNat 64 blk.length])) spcBody s (pure ()) (PostSPC C s cs blk j pos) := by
-  obtain ⟨os, hosl, hosb, hosr⟩ := hblk
+  obtain ⟨os, hosl, hosb, hosr, -⟩ := hblk
   intro f
   induction f with
   | zero =>
@@ -462,7 +462,7 @@ theorem spk_spec (C : Ctx) (hok : CtxOK C) (hc : SPKCodes C) (p : BlockShape) (o
   have hHN' : C.H.length ≤ C.HN := hHN
   have hlay := hok.heapLay
   have hbl : blk.length < 2 ^ 61 := by
-    obtain ⟨os, hosl, hosb, -⟩ := hblk
+    obtain ⟨os, hosl, hosb, -, -⟩ := hblk
     have := ConPanqueque.T.blkAt_len hosb; simp only [List.length_map] at this; omega
   refine UD.specR_heapLoadI' (C := C) spkOm (vv spkSh) osh _ hom (by decide) (by simp +decide [sev, Env.get, spkParams, ctxEnv]) ?_
   refine UD.specR_heapLoadI' (C := C) spkK (vv spkOm) om _ hM.1 (by decide) (by simp [sev, Env.get_cons]) ?_

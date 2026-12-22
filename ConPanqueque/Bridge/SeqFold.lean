@@ -18,7 +18,7 @@ for streams of value records (definitions, theorems, opaques), the kinds the por
 * each value arm of con-ron's per-declaration bridge, re-proved with one more output: the
   index the arm returns answers the pushed environment (`StepOK`), which con-ron's `DeclKindOut`
   drops because the pooled route reads every record's environment off a prebuilt index;
-* the step (`andPinOk`, the flush, fresh memos, `checkDecl`) carrying a cache-free invariant
+* the step (the flush, fresh memos, `checkDecl`) carrying a cache-free invariant
   `SeqOK` from one environment to the next;
 * the fold, by induction on the stream with con-ron's `PrefixOK`, ending in
   `seq_bridge`: an accepting twin `checkDeclsPure .verified` run is an accepting con-leche
@@ -138,7 +138,7 @@ theorem isChecked_ext {a b : EStore} (hx : Ext a b) {pd : IDeclaration} (h : IsC
 answering the pushed environment, and the index's table list unchanged. -/
 structure KindOut (pinsP : List NatOpPinSet) (env : Env) (d : Declaration) (fe fe' : IFEnv)
     (s s' : AState) : Prop where
-  out : DeclKindOut pinsP env d s s'
+  out : DeclKindOut pinsP env d fe' s s'
   step : StepOK (env.pushDelta (declConstants d) (declTables d)) fe' s'
   tbls : (∀ t ∈ fe.env.tables, IProjTableOK t) → ∀ t ∈ fe'.env.tables, IProjTableOK t
 
@@ -163,12 +163,12 @@ theorem kind_thm
   have hout := checkDeclKind_bridge_thm (pinsP := pinsP) hk hok hcv hv hrun
   simp only [ConRon.Arena.checkDeclKind] at hrun
   obtain ⟨_, s1, g1, r1⟩ := AM.bind_ok hrun
-  obtain ⟨hstep1, F1, hpure1⟩ := checkConstantVal_bridge_of_fold hk hok hcv g1
+  obtain ⟨hstep1, hpure1⟩ := checkConstantVal_bridge_of_fold hk hok hcv g1
   have hcA : Frontend.denoteCV s1.store cv = some c := denoteCV_ext hcv hstep1.ext
   have hok1 : FoldOK env fe s1 := hok.ofCore hstep1
   have hv1 : denoteE s1.store value = some x := denote_ext hv hstep1.ext
   obtain ⟨ci, s2, g2, r2⟩ := AM.bind_ok r1
-  obtain ⟨hstep2, rfl, hci2, hcw2, hsh2, -, -⟩ :=
+  obtain ⟨hstep2, rfl, hci2, hcw2, hsh2, -⟩ :=
     checkThmVal_bridge hk hok1 hcA (checkConstantVal_typeWF hpure1) hv1 g2
   obtain ⟨rfl, rfl⟩ := AM.pure_ok r2
   have hok2 : FoldOK env fe _ := hok1.ofCore hstep2
@@ -188,12 +188,12 @@ theorem kind_opaque
   have hout := checkDeclKind_bridge_opaque (pinsP := pinsP) hk hok hcv hv hrun
   simp only [ConRon.Arena.checkDeclKind] at hrun
   obtain ⟨_, s1, g1, r1⟩ := AM.bind_ok hrun
-  obtain ⟨hstep1, F1, hpure1⟩ := checkConstantVal_bridge_of_fold hk hok hcv g1
+  obtain ⟨hstep1, hpure1⟩ := checkConstantVal_bridge_of_fold hk hok hcv g1
   have hcA : Frontend.denoteCV s1.store cv = some c := denoteCV_ext hcv hstep1.ext
   have hok1 : FoldOK env fe s1 := hok.ofCore hstep1
   have hv1 : denoteE s1.store value = some x := denote_ext hv hstep1.ext
   obtain ⟨ci, s2, g2, r2⟩ := AM.bind_ok r1
-  obtain ⟨hstep2, rfl, hci2, hcw2, hsh2, F2, hpure2⟩ :=
+  obtain ⟨hstep2, rfl, hci2, hcw2, hsh2, hpure2⟩ :=
     checkOpaqueVal_bridge hk hok1 hcA (checkConstantVal_typeWF hpure1) hv1 g2
   have hx2 : Ext s1.store s2.store := hstep2.ext
   have hok2 : FoldOK env fe s2 := hok1.ofCore hstep2
@@ -206,7 +206,7 @@ theorem kind_opaque
   · obtain ⟨fe4, s4, g4, r4⟩ := AM.bind_ok hgood
     have hok2' : StepOK ⟨.axiomInfo c :: env.consts, env.tables⟩ (fe.push (.axiomInfo cv)) s3 :=
       hok2.toStepOK.push hok2.check.state hci2 hsh2 hcw2
-    obtain ⟨hstep4, hsv4, -, -⟩ :=
+    obtain ⟨hstep4, hsv4, -⟩ :=
       checkReducePin_bridge hk hok2.check hok2.envWF hok2' rfl hnm2 hv2
         (ConLeche.Expr.WScoped.of_not_hasFvar (checkOpaqueVal_noFvar hpure2)) g4
     obtain ⟨rfl, rfl⟩ := AM.pure_ok r4
@@ -232,12 +232,12 @@ theorem kind_defn
   have hout := checkDeclKind_bridge_defn hk hok hpins hcv hv hrun
   simp only [ConRon.Arena.checkDeclKind] at hrun
   obtain ⟨_, s1, g1, r1⟩ := AM.bind_ok hrun
-  obtain ⟨hstep1, F1, hpure1⟩ := checkConstantVal_bridge_of_fold hk hok hcv g1
+  obtain ⟨hstep1, hpure1⟩ := checkConstantVal_bridge_of_fold hk hok hcv g1
   have hcA : Frontend.denoteCV s1.store cv = some c := denoteCV_ext hcv hstep1.ext
   have hok1 : FoldOK env fe s1 := hok.ofCore hstep1
   have hv1 : denoteE s1.store value = some x := denote_ext hv hstep1.ext
   obtain ⟨ci, s2, g2, r2⟩ := AM.bind_ok r1
-  obtain ⟨hstep2, rfl, hci2, hcw2, hsh2, F2, hpure2⟩ :=
+  obtain ⟨hstep2, rfl, hci2, hcw2, hsh2, hpure2⟩ :=
     checkDefnVal_bridge hk hok1 hcA (checkConstantVal_typeWF hpure1) hv1 g2
   have hok2 : FoldOK env fe s2 := hok1.ofCore hstep2
   have hnm2 : denoteN s2.store.ns cv.name = some c.name :=
@@ -245,51 +245,103 @@ theorem kind_defn
   obtain ⟨ns, s3, g3, r3⟩ := AM.bind_ok r2
   obtain ⟨e3, -⟩ := natOpNames_run hok2.check.pins g3
   rw [e3] at r3
-  -- the rest, from the index the first gate hands back
-  have tail : ∀ (fe3 : IFEnv) (s4 : AState), CoreStep env fe s2 s4 →
-      ConRon.Bridge.IFEnv.SameView fe3 fe →
+  have hx2 : Ext s.store s2.store := hstep1.ext.trans hstep2.ext
+  have at_ : ∀ {fe₄ : IFEnv} {s₄ : AState}, FoldOK env fe₄ s₄ → Ext s2.store s₄.store →
+      denoteN s₄.store.ns cv.name = some c.name ∧
+      StepOK ⟨.defnInfo c x hint :: env.consts, env.tables⟩
+        (fe₄.push (.defnInfo cv value hint)) s₄ ∧ PinsDenote s₄.store pins pinsP := by
+    intro fe₄ s₄ hok₄ hx₄
+    exact ⟨denoteN_ext hnm2 hx₄,
+      hok₄.toStepOK.push hok₄.check.state (denoteCI_ext hci2 hx₄) hsh2 hcw2,
+      PinsDenote.mono (hx2.trans hx₄) _ _ hpins⟩
+  -- the `String.ofList`/`Char.ofNat` gate, at every definition, then the push
+  have tailO : ∀ (fe₆ : IFEnv) (s₆ : AState), FoldOK env fe₆ s₆ → Ext s2.store s₆.store →
+      fe₆.env.tables = fe.env.tables →
+      (do
+          let y ← ConRon.Arena.checkOfListGate .verified pins fe₆ (.defnInfo cv value hint) cv.name
+          pure (y.push (.defnInfo cv value hint))) s₆ = .ok (fe', s') →
+      KindOut pinsP env (.defnDecl c x hint) fe fe' s s' := by
+    intro fe₆ s₆ hok₆ hx₆ ht₆ r₆
+    obtain ⟨hnm₆, hok₆', hpins₆⟩ := at_ hok₆ hx₆
+    obtain ⟨fe₇, s₇, g₇, r₇⟩ := AM.bind_ok r₆
+    obtain ⟨rfl, rfl⟩ := AM.pure_ok r₇
+    obtain ⟨hstep₇, hsv₇, -⟩ :=
+      checkOfListGate_bridge hk hok₆.check hok₆.envWF hok₆' rfl hpins₆ hnm₆ g₇
+    have hok₇ : FoldOK env fe₇ _ := (hok₆.ofCore hstep₇).sameView hsv₇
+    exact ⟨hout, (at_ hok₇ (hx₆.trans hstep₇.ext)).2.1, tbls_of_eq (by simp [hsv₇.env, ht₆])⟩
+  -- the `Nat.div`/`Nat.mod` gate
+  have tailD : ∀ (fe₅ : IFEnv) (s₅ : AState), FoldOK env fe₅ s₅ → Ext s2.store s₅.store →
+      fe₅.env.tables = fe.env.tables →
       (do
           let d ← ConRon.Arena.natDivModNames
           if d.contains cv.name = true then do
-            let y ← ConRon.Arena.checkDivModPin .verified pins fe3 (.defnInfo cv value hint) cv.name
+            let y ← ConRon.Arena.checkDivModPin .verified pins fe₅ (.defnInfo cv value hint) cv.name
+            let y ← ConRon.Arena.checkOfListGate .verified pins y (.defnInfo cv value hint) cv.name
             pure (y.push (.defnInfo cv value hint))
           else do
-            let y ← pure fe3
-            pure (y.push (.defnInfo cv value hint))) s4 = .ok (fe', s') →
-      StepOK ⟨.defnInfo c x hint :: env.consts, env.tables⟩ fe' s' ∧
-        fe'.env.tables = fe.env.tables := by
-    intro fe3 s4 hstep4 hsv4 r4
-    have hok4 : FoldOK env fe3 s4 := (hok2.ofCore hstep4).sameView hsv4
-    have hnm4 : denoteN s4.store.ns cv.name = some c.name := denoteN_ext hnm2 hstep4.ext
-    have hci4 : Frontend.denoteCI s4.store (.defnInfo cv value hint) =
-        some (.defnInfo c x hint) := denoteCI_ext hci2 hstep4.ext
-    obtain ⟨ds, s5, g5, r5⟩ := AM.bind_ok r4
-    obtain ⟨e5, -⟩ := natDivModNames_run hok4.check.pins g5
-    rw [e5] at r5
-    have hx4 : Ext s.store s4.store := (hstep1.ext.trans hstep2.ext).trans hstep4.ext
-    rcases AM.ite_ok r5 with ⟨-, k5⟩ | ⟨-, k5⟩
-    · obtain ⟨fe5, s6, g6, r6⟩ := AM.bind_ok k5
-      obtain ⟨rfl, rfl⟩ := AM.pure_ok r6
-      have hok4' := hok4.toStepOK.push hok4.check.state hci4 hsh2 hcw2
-      obtain ⟨hstep6, hsv6, -⟩ := checkDivModPin_bridge hk hok4.check hok4.envWF hok4' rfl
-        (PinsDenote.mono hx4 _ _ hpins) hnm4 g6
-      have hok6 : FoldOK env fe5 _ := (hok4.ofCore hstep6).sameView hsv6
-      exact ⟨hok6.toStepOK.push hok6.check.state (denoteCI_ext hci4 hstep6.ext) hsh2 hcw2,
-        by simp [hsv6.env, hsv4.env]⟩
-    · replace k5 := AM.pure_bind_ok k5
-      obtain ⟨rfl, rfl⟩ := AM.pure_ok k5
-      exact ⟨hok4.toStepOK.push hok4.check.state hci4 hsh2 hcw2, by simp [hsv4.env]⟩
+            let y ← pure fe₅
+            let y ← ConRon.Arena.checkOfListGate .verified pins y (.defnInfo cv value hint) cv.name
+            pure (y.push (.defnInfo cv value hint))) s₅ = .ok (fe', s') →
+      KindOut pinsP env (.defnDecl c x hint) fe fe' s s' := by
+    intro fe₅ s₅ hok₅ hx₅ ht₅ r₅
+    obtain ⟨hnm₅, hok₅', hpins₅⟩ := at_ hok₅ hx₅
+    obtain ⟨ds, s₅', g₅, k₅⟩ := AM.bind_ok r₅
+    obtain ⟨e₅, -⟩ := natDivModNames_run hok₅.check.pins g₅
+    rw [e₅] at k₅
+    rcases AM.ite_ok k₅ with ⟨-, k₆⟩ | ⟨-, k₆⟩
+    · obtain ⟨fe₆, s₆, g₆, r₆⟩ := AM.bind_ok k₆
+      obtain ⟨hstep₆, hsv₆, -⟩ :=
+        checkDivModPin_bridge hk hok₅.check hok₅.envWF hok₅' rfl hpins₅ hnm₅ g₆
+      exact tailO fe₆ s₆ ((hok₅.ofCore hstep₆).sameView hsv₆) (hx₅.trans hstep₆.ext)
+        (by rw [hsv₆.env, ht₅]) r₆
+    · exact tailO fe₅ s₅ hok₅ hx₅ ht₅ (AM.pure_bind_ok k₆)
+  -- the byte array gate
+  have tailB : ∀ (fe₄ : IFEnv) (s₄ : AState), FoldOK env fe₄ s₄ → Ext s2.store s₄.store →
+      fe₄.env.tables = fe.env.tables →
+      (do
+          let b ← ConRon.Arena.byteOpNames
+          if b.contains cv.name = true then do
+            let y ← ConRon.Arena.checkByteOp .verified fe₄ (.defnInfo cv value hint) cv.name
+            let d ← ConRon.Arena.natDivModNames
+            if d.contains cv.name = true then do
+              let y ← ConRon.Arena.checkDivModPin .verified pins y (.defnInfo cv value hint) cv.name
+              let y ← ConRon.Arena.checkOfListGate .verified pins y (.defnInfo cv value hint) cv.name
+              pure (y.push (.defnInfo cv value hint))
+            else do
+              let y ← pure y
+              let y ← ConRon.Arena.checkOfListGate .verified pins y (.defnInfo cv value hint) cv.name
+              pure (y.push (.defnInfo cv value hint))
+          else do
+            let y ← pure fe₄
+            let d ← ConRon.Arena.natDivModNames
+            if d.contains cv.name = true then do
+              let y ← ConRon.Arena.checkDivModPin .verified pins y (.defnInfo cv value hint) cv.name
+              let y ← ConRon.Arena.checkOfListGate .verified pins y (.defnInfo cv value hint) cv.name
+              pure (y.push (.defnInfo cv value hint))
+            else do
+              let y ← pure y
+              let y ← ConRon.Arena.checkOfListGate .verified pins y (.defnInfo cv value hint) cv.name
+              pure (y.push (.defnInfo cv value hint))) s₄ = .ok (fe', s') →
+      KindOut pinsP env (.defnDecl c x hint) fe fe' s s' := by
+    intro fe₄ s₄ hok₄ hx₄ ht₄ r₄
+    obtain ⟨hnm₄, hok₄', -⟩ := at_ hok₄ hx₄
+    obtain ⟨bs, s₄', g₄, k₄⟩ := AM.bind_ok r₄
+    obtain ⟨e₄, -⟩ := byteOpNames_run hok₄.check.pins g₄
+    rw [e₄] at k₄
+    rcases AM.ite_ok k₄ with ⟨-, k₅⟩ | ⟨-, k₅⟩
+    · obtain ⟨fe₅, s₅, g₅, r₅⟩ := AM.bind_ok k₅
+      obtain ⟨hstep₅, hsv₅, -⟩ :=
+        checkByteOp_bridge hk hok₄.check hok₄.envWF hok₄' rfl hnm₄ g₅
+      exact tailD fe₅ s₅ ((hok₄.ofCore hstep₅).sameView hsv₅) (hx₄.trans hstep₅.ext)
+        (by rw [hsv₅.env, ht₄]) r₅
+    · exact tailD fe₄ s₄ hok₄ hx₄ ht₄ (AM.pure_bind_ok k₅)
   rcases AM.ite_ok r3 with ⟨-, k3⟩ | ⟨-, k3⟩
   · obtain ⟨fe3, s4, g4, r4⟩ := AM.bind_ok k3
-    have hok2' := hok2.toStepOK.push hok2.check.state hci2 hsh2 hcw2
+    obtain ⟨-, hok2', -⟩ := at_ hok2 (Ext.refl _)
     obtain ⟨hs, hsv, -⟩ :=
       checkStructuralNatPin_bridge hk hok2.check hok2.envWF hok2' rfl hnm2 g4
-    obtain ⟨h1, h2⟩ := tail fe3 s4 hs hsv r4
-    exact ⟨hout, h1, tbls_of_eq h2⟩
-  · replace k3 := AM.pure_bind_ok k3
-    obtain ⟨h1, h2⟩ := tail fe s2 (CoreStep.refl hok2.check)
-      ⟨fun _ => rfl, fun _ => rfl, rfl, rfl, rfl, id⟩ k3
-    exact ⟨hout, h1, tbls_of_eq h2⟩
+    exact tailB fe3 s4 ((hok2.ofCore hs).sameView hsv) hs.ext (by rw [hsv.env]) r4
+  · exact tailB fe s2 hok2 (Ext.refl _) rfl (AM.pure_bind_ok k3)
 
 /-! ## The invariant between records -/
 
@@ -328,7 +380,7 @@ theorem kind_sorry
   rcases AM.ite_ok r1 with ⟨hyes, -⟩ | ⟨-, hgood⟩
   · exact absurd (hqs.mp hyes) (by rw [hs]; decide)
   obtain ⟨_, s2, g2, r2⟩ := AM.bind_ok hgood
-  obtain ⟨hstep2, F2, hpure2⟩ := checkConstantVal_bridge_of_fold hk hok hcv g2
+  obtain ⟨hstep2, hpure2⟩ := checkConstantVal_bridge_of_fold hk hok hcv g2
   have hcA : Frontend.denoteCV s2.store cv = some c := denoteCV_ext hcv hstep2.ext
   have hok2 : FoldOK env fe s2 := hok.ofCore hstep2
   obtain ⟨b3, s3, g3, r3⟩ := AM.bind_ok r2
@@ -381,7 +433,7 @@ theorem kind_sorry
     exact hok3.toStepOK
   · exact absurd (hsn.mpr hs) hn10
 
-open ConLeche.Term ConLeche.Verify ConLeche.Cached ConLeche.Semantics in
+open ConLeche.Verify ConLeche.Cached ConLeche.Semantics in
 /-- A quotient record's check, at the index it hands on. -/
 theorem quot_core {env : Env}
     {fe fe' : IFEnv} {s s' : AState} {k : QuotKind} {v : IConstantVal} {c : ConstantVal}
@@ -394,56 +446,37 @@ theorem quot_core {env : Env}
   obtain ⟨c1, s₁, g1, k1⟩ := AM.bind_ok hrun
   obtain ⟨hs1, hc1⟩ := quotPinHit_run hst hr hcv g1
   obtain ⟨hy1, k2⟩ := AM.dunless_ok AM.Never.fail_any k1
-  replace k2 := AM.pure_bind_ok k2
   have hhit : ConLeche.quotPinHit k c = true := by rw [← hc1]; simpa using hy1
   obtain ⟨c2, s₂, g2, k3⟩ := AM.bind_ok k2
   obtain ⟨rfl, hc2⟩ := quotPredsOk_run hs1.ok (hok.check.pins.mono hs1.ext hs1.pins)
     (hok.check.ienv.mono hs1.ext) g2
   obtain ⟨hy2, k4⟩ := AM.dunless_ok AM.Never.fail_any k3
-  replace k4 := AM.pure_bind_ok k4
   have hpred : ConLeche.quotPredsOk env.find? k = true := by rw [← hc2]; simpa using hy2
-  obtain ⟨ci, s₃, g3, k5⟩ := AM.bind_ok k4
-  obtain ⟨hs3, hci⟩ := quotAt_run hs1.ok hs1.read (denoteCV_ext hcv hs1.ext) g3
-  simp only [ConRon.Arena.installBasisDecl] at k5
-  obtain ⟨-, k6⟩ := AM.dunless_ok AM.Never.fail_any k5
-  replace k6 := AM.pure_bind_ok k6
-  obtain ⟨rfl, rfl⟩ := AM.pure_ok k6
-  -- the pushed constant's well-formedness (con-leche's `declQuotRun_envWF`, piece by piece)
-  simp only [ConLeche.quotPinHit, Bool.and_eq_true, beq_iff_eq] at hhit
-  obtain ⟨⟨-, hlen⟩, -⟩ := hhit
-  have hname : (ConLeche.quotAt k c).name = (ConLeche.quotPin k).name := atLps_name _ _
-  have hpred' : ∀ n ∈ quotNeeds k, n ≠ (ConLeche.quotPin k).name → (env.find? n).isSome = true := by
-    intro n hn hne
-    cases k <;> simp only [quotNeeds, List.mem_cons, List.not_mem_nil, or_false] at hn <;>
-      simp only [ConLeche.quotPredsOk, Bool.and_eq_true] at hpred <;>
-      rcases hn with rfl | rfl | rfl | rfl <;> simp_all
-  have hdom : ∀ n, ((quotStub k).find? n).isSome = true →
-      (Env.find? ⟨ConLeche.quotAt k c :: env.consts, env.tables⟩ n).isSome = true := by
-    intro n hn
-    rw [Env.find?_cons]
-    by_cases hs : (ConLeche.quotAt k c).name = n
-    · rw [ite_eq_left hs]; rfl
-    · rw [ite_eq_right hs]
-      exact hpred' n (quotStub_find hn) fun he => hs (hname.trans he.symm)
-  obtain ⟨f1, f2, f3, f4, f5, f6, f7⟩ := quotPin_facts k
-  have hshape : litShapeOk (ConLeche.quotAt k c) = true :=
-    litShapeOk_of_not_lit (by rw [hname]; cases k <;> decide)
+  obtain ⟨c3, s₂, g3, k5⟩ := AM.bind_ok k4
+  obtain ⟨hs2, hc3⟩ := quotFormOk_run hs1.ok hs1.read
+    (hok.check.pins.mono hs1.ext hs1.pins) (hok.check.ienv.mono hs1.ext)
+    (denoteCV_ext hcv hs1.ext) g3
+  obtain ⟨hy3, k6⟩ := AM.dunless_ok AM.Never.fail_any k5
+  have hform : ConLeche.quotFormOk env.find? k c = true := by rw [← hc3]; simpa using hy3
+  have hs12 := hs1.trans hs2
+  obtain ⟨ci, s₃, g4, k7⟩ := AM.bind_ok k6
+  obtain ⟨hs3, hci⟩ := quotAt_run hs12.ok hs12.read (denoteCV_ext hcv hs12.ext) g4
+  have hs13 := hs12.trans hs3
+  simp only [ConRon.Arena.installBasisDecl] at k7
+  obtain ⟨hdup, k8⟩ := AM.dunless_ok AM.Never.fail_any k7
+  obtain ⟨rfl, rfl⟩ := AM.pure_ok k8
+  have hfind : fe.find? ci.name = none := by
+    cases hf : fe.find? ci.name with
+    | none => rfl
+    | some d => rw [hf] at hdup; exact absurd hdup (by simp)
+  have hfindP : env.find? (ConLeche.quotAt k c).name = none :=
+    IFEnvOK.miss hs3.ok (hok.check.ienv.mono hs13.ext) (denoteCI_name hci) hfind
   refine ⟨?_, by simp only [IFEnv.push]; split <;> rfl⟩
-  exact (hok.toStepOK.mono (hs1.ext.trans hs3.ext)).push hs3.ok hci hshape
-    (constWF_atLps hdom (by rw [hlen]) f1 f2 f3 f4 f5 f6)
-    (by
-      intro cv' caps h hn
-      cases k <;> simp [ConLeche.quotAt, ConLeche.quotPin, ConLeche.ConstantInfo.atLps, ConLeche.BasisKind.decls, ConLeche.QuotKind.slot,
-        ConLeche.quotBasis, ConLeche.quotA, ConLeche.quotMkA, ConLeche.quotLiftA, ConLeche.quotIndA, ConLeche.quotSoundA] at h
-      obtain ⟨-, rfl⟩ := h
-      exact nomatch hn)
-    (by
-      intro cv' nP nF T h
-      cases k <;> simp [ConLeche.quotAt, ConLeche.quotPin, ConLeche.ConstantInfo.atLps, ConLeche.BasisKind.decls, ConLeche.QuotKind.slot,
-        ConLeche.quotBasis, ConLeche.quotA, ConLeche.quotMkA, ConLeche.quotLiftA, ConLeche.quotIndA, ConLeche.quotSoundA] at h
-      obtain ⟨rfl, -, -, rfl⟩ := h
-      exact ⟨_, rfl⟩)
-    (ruleWF_atLps _ f7)
+  exact
+    { ienv := (hok.check.ienv.mono hs13.ext).pushStored hs3.ok hok.gate (TablesStored.of_envWF hok.envWF) hci
+      envWF := declQuotRun_envWF hok.envWF ⟨hhit, hpred, hform, by rw [hfindP]; rfl, rfl⟩
+      coh := hok.coh.push ci
+      gate := hok.gate.push ci }
 
 theorem kind_quot
     {pins : List INatOpPinSet} {pinsP : List NatOpPinSet} {env : Env}
@@ -490,7 +523,7 @@ theorem kind_ind
   have hout := checkDeclKind_bridge_ind (pinsP := pinsP) Inductives.indSpec_of_bridge hok hb hrun
   simp only [ConRon.Arena.checkDeclKind] at hrun
   have r := Inductives.checkIndRoute_bridgeW (pinsP := pinsP) hk hok hb hrun
-  obtain ⟨env', F, -, henv', hwf, hie, hbi⟩ := r.run
+  obtain ⟨env', -, henv', hwf, hie, hbi⟩ := r.run
   subst henv'
   exact ⟨hout, ⟨hie, hwf, hbi.1 hok.coh, hbi.2.2⟩, hbi.2.1⟩
 
@@ -517,11 +550,15 @@ theorem kind_stdAx
   have hdc : ConLeche.declConstants (.axiomDecl c) = [.axiomInfo c] := by
     simp [ConLeche.declConstants, hnq, hns]
   -- con-leche's environment after the record
-  obtain ⟨env', F, hL⟩ := hout.run
-  have hL' : ConLeche.checkDecl .verified (ConLeche.fueledOps .verified F) pinsP env (.axiomDecl c) = .ok env' := by
+  obtain ⟨env', hL, -⟩ := hout.run
+  have hL' : ConLeche.checkDecl .verified (ConLeche.pureOps .verified) pinsP env (.axiomDecl c) = .ok env' := by
+    have hst : ConLeche.declStoresString (.axiomDecl c) = false := by
+      simp only [ConLeche.declStoresString]
+      rcases hs with h | h | h | h | h <;> rw [h] <;> decide
     unfold ConLeche.checkDecl
     rw [hL]
-    simp [stdAx_basisNamesOk hs, bind, Except.bind, pure, Except.pure]
+    simp [stdAx_basisNamesOk hs, ConLeche.strGateBefore, ConLeche.strGateAfter, hst, bind, Except.bind, pure,
+      Except.pure]
   have hE' := ConLeche.Cached.checkDecl_pushes hL'
   rw [hdc] at hE'
   have hwE' : EnvWF env' := ConLeche.Semantics.checkDecl_envWF hok.envWF hL'
@@ -540,7 +577,7 @@ theorem kind_stdAx
   rcases AM.ite_ok r1 with ⟨hyes, -⟩ | ⟨-, hgood⟩
   · exact absurd (hqs.mp hyes) hnq
   obtain ⟨_, s2, g2, r2⟩ := AM.bind_ok hgood
-  obtain ⟨hstep2, F2, hpure2⟩ := checkConstantVal_bridge_of_fold hk hok hcv g2
+  obtain ⟨hstep2, hpure2⟩ := checkConstantVal_bridge_of_fold hk hok hcv g2
   have hcA : Frontend.denoteCV s2.store cv = some c := denoteCV_ext hcv hstep2.ext
   have hok2 : FoldOK env fe s2 := hok.ofCore hstep2
   obtain ⟨b3, s3, g3, r3⟩ := AM.bind_ok r2
@@ -551,7 +588,7 @@ theorem kind_stdAx
   have hci : ∀ st : EStore, Frontend.denoteCV st cv = some c →
       Frontend.denoteCI st (.axiomInfo cv) = some (.axiomInfo c) := fun st h => by
     simp [Frontend.denoteCI, h]
-  have fin : ∀ s₄ : AState, DeclKindOut pinsP env (.axiomDecl c) s s₄ → FoldOK env fe s₄ →
+  have fin : ∀ s₄ : AState, DeclKindOut pinsP env (.axiomDecl c) (fe.push (.axiomInfo cv)) s s₄ → FoldOK env fe s₄ →
       Frontend.denoteCV s₄.store cv = some c →
       KindOut pinsP env (.axiomDecl c) fe (fe.push (.axiomInfo cv)) s s₄ := fun s₄ hout₄ hok₄ hc₄ => by
     refine ⟨hout₄, ?_, tbls_of_eq (by simp)⟩
@@ -701,28 +738,37 @@ theorem decl_value
     DeclOut pinsP env d s s' ∧ SeqOK (env.pushDelta (declConstants d) (declTables d)) fe' s' := by
   have hout := ConRon.Bridge.Arena.checkDecl_bridge hk hind hok hpins hd hrun
   simp only [ConRon.Arena.checkDecl] at hrun
-  obtain ⟨fe₂, s1, h1, h2⟩ := AM.bind_ok hrun
-  have ko := kind_value hk hok hpins hd hval h1
-  obtain ⟨u, s2, h3, h4⟩ := AM.bind_ok h2
-  have e3 : flushCaches s1 = .ok ((), { s1 with caches := Caches.empty }) := rfl
-  rw [e3] at h3
-  obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h3)
-  obtain ⟨b, s3, h5, h6⟩ := AM.bind_ok h4
-  have hrd : ReadOK { s1 with caches := Caches.empty } :=
+  obtain ⟨u0, s0, h0, k0⟩ := AM.bind_ok hrun
+  obtain ⟨c0, -⟩ := strGateBefore_bridge hk hok.envWF hok.check hpins hd h0
+  have hok0 : FoldOK env fe s0 := hok.ofCore c0
+  obtain ⟨fe₂, s1, h1, h2⟩ := AM.bind_ok k0
+  have ko := kind_value hk hok0 (PinsDenote.mono c0.ext _ _ hpins) (Frontend.denoteDecl_ext c0.ext hd)
+    (isChecked_ext c0.ext hval) h1
+  have hx1 : Ext s.store s1.store := c0.ext.trans ko.out.ext
+  have hp1 : s1.pins = s.pins := by rw [ko.out.pins, c0.pins]
+  have hd1 : Frontend.denoteDecl s1.store pd = some d := Frontend.denoteDecl_ext hx1 hd
+  obtain ⟨env', -, hie⟩ := ko.out.run
+  obtain ⟨u2, s2, h3, h4⟩ := AM.bind_ok h2
+  obtain ⟨rfl, -⟩ := strGateAfter_bridge ko.out.state (hok.check.pins.mono hx1 hp1) hie hd1 h3
+  obtain ⟨u, s3, h5, h6⟩ := AM.bind_ok h4
+  have e5 : flushCaches s2 = .ok ((), { s2 with caches := Caches.empty }) := rfl
+  rw [e5] at h5
+  obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h5)
+  obtain ⟨b, s4, h7, h8⟩ := AM.bind_ok h6
+  have hrd : ReadOK { s2 with caches := Caches.empty } :=
     ⟨by intro k x hk; simp [Caches.empty] at hk, by intro k x hk; simp [Caches.empty] at hk,
       by intro k x hk; simp [Caches.empty] at hk⟩
-  have hst2 : StateOK { s1 with caches := Caches.empty } := ⟨ko.out.state.wf⟩
-  have hp2 : PinsOK { s1 with caches := Caches.empty } :=
-    hok.check.pins.mono ko.out.ext ko.out.pins
-  obtain ⟨hs3, -⟩ := basisNamesOk_run hst2 hrd hp2 (Frontend.denoteDecl_ext ko.out.ext hd) h5
-  rcases AM.ite_ok h6 with ⟨-, k⟩ | ⟨-, k⟩
+  have hst2 : StateOK { s2 with caches := Caches.empty } := ⟨ko.out.state.wf⟩
+  have hp2 : PinsOK { s2 with caches := Caches.empty } := hok.check.pins.mono hx1 hp1
+  obtain ⟨hs4, -⟩ := basisNamesOk_run hst2 hrd hp2 hd1 h7
+  rcases AM.ite_ok h8 with ⟨-, k⟩ | ⟨-, k⟩
   · obtain ⟨rfl, rfl⟩ := AM.pure_ok k
-    have hstep := ko.step.mono hs3.ext
+    have hstep := ko.step.mono hs4.ext
     refine ⟨hout, ⟨hout.state, hok.check.pins.mono hout.ext hout.pins, hstep.ienv, hstep.envWF,
       ko.tbls hok.tblShape, hok.persPins.mono hout.pins, hstep.coh, hstep.gate⟩⟩
   · exact absurd k (AM.Never.bind (fun _ => AM.Never.fail _) _ _ _)
 
-/-- **The twin's step** (`checkDeclStep`: the `And` pin, the flush, fresh memos, `checkDecl`) on
+/-- **The twin's step** (`checkDeclStep`: the flush, fresh memos, `checkDecl`) on
 a value record, from the invariant to the invariant at the pushed environment. -/
 theorem step_value
     {pins : List INatOpPinSet} {pinsP : List NatOpPinSet} {env : Env}
@@ -732,20 +778,13 @@ theorem step_value
     (hd : Frontend.denoteDecl s.store pd = some d) (hval : IsChecked s.store.ns pd)
     (hrun : ConRon.Arena.checkDeclStep .verified pins fe pd s = .ok (fe', s')) :
     DeclOut pinsP env d s s' ∧ SeqOK (env.pushDelta (declConstants d) (declTables d)) fe' s' := by
-  simp only [ConRon.Arena.checkDeclStep] at hrun
-  obtain ⟨b, s1, ha, k1⟩ := AM.bind_ok hrun
-  obtain ⟨hst1, hx1, -, hp1⟩ := andPinOk_run hok.state hok.pins hd ha
-  rcases AM.ite_ok k1 with ⟨-, k2⟩ | ⟨-, k2⟩
-  · let s2 : AState := { store := s1.store, memos := Memos.empty, caches := Caches.empty, pins := s1.pins }
-    have e : ConRon.Arena.checkDecl .verified pins fe pd s2 = .ok (fe', s') := k2
-    have hok2 : SeqOK env fe s2 :=
-      ⟨⟨hst1.wf⟩, hok.pins.mono hx1 hp1, hok.ienv.mono hx1, hok.envWF, hok.tblShape,
-        hok.persPins.mono hp1, hok.coh, hok.gate⟩
-    obtain ⟨hout, hseq⟩ := decl_value hk hind (hok2.fold rfl)
-      (PinsDenote.mono hx1 _ _ hpins) (Frontend.denoteDecl_ext hx1 hd) (isChecked_ext hx1 hval) e
-    exact ⟨⟨hout.state, hx1.trans hout.ext, hout.pins.trans hp1, hout.run⟩, hseq⟩
-  · obtain ⟨_, _, hf, -⟩ := AM.bind_ok k2
-    exact absurd hf (AM.Never.fail _ _ _ _)
+  let s2 : AState := { store := s.store, memos := Memos.empty, caches := Caches.empty, pins := s.pins }
+  have e : ConRon.Arena.checkDecl .verified pins fe pd s2 = .ok (fe', s') := hrun
+  have hok2 : SeqOK env fe s2 :=
+    ⟨⟨hok.state.wf⟩, hok.pins.mono (Ext.refl _) rfl, hok.ienv.mono (Ext.refl _), hok.envWF, hok.tblShape,
+      hok.persPins.mono rfl, hok.coh, hok.gate⟩
+  obtain ⟨hout, hseq⟩ := decl_value hk hind (hok2.fold rfl) hpins hd hval e
+  exact ⟨⟨hout.state, hout.ext, hout.pins, hout.run⟩, hseq⟩
 
 /-! ## The fold -/
 
@@ -778,7 +817,7 @@ theorem seq_fold
     rw [List.drop_eq_getElem_cons hlt, ConRon.Arena.checkDeclsPureGo] at hrun
     obtain ⟨fe1, s1, h1, h2⟩ := AM.bind_ok hrun
     obtain ⟨hout, hseq⟩ := step_value hk hind hok hpins hdk (hval _ (List.getElem_mem hlt)) h1
-    obtain ⟨env', F, hF⟩ := hout.run
+    obtain ⟨env', hF⟩ := hout.run
     obtain ⟨henv', hndD, hfr⟩ := kernelPushes pinsP hF
     obtain ⟨hstream, -⟩ := prefix_step hltP henv' hndD hfr hnd
     obtain ⟨hP', hnd'⟩ := PrefixOK.step (kernelPushes pinsP) hltP hP hF hnd
@@ -795,13 +834,20 @@ theorem mkIFEnvLits_driver {s : AState} (hp : PinsOK s) :
     have hlt : i < s.pins.names.size := by rw [hp.ready]; exact hi
     simp [pinAt, hlt, get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, pure,
       StateT.pure, Except.bind, Except.pure, Array.getD_eq_getD_getElem?]
-  simp only [mkIFEnvLits, ConRon.Arena.strLitNames, ConRon.Arena.natLitNames, pinNat, pinNatZero, pinNatSucc, pinString,
-    pinStringOfList, pinList, pinListNil, pinListCons, pinChar, pinCharOfNat, bind, StateT.bind,
-    Except.bind, hr PIN_NAT (by decide), hr PIN_NAT_ZERO (by decide), hr PIN_NAT_SUCC (by decide)]
+  simp only [mkIFEnvLits, ConRon.Arena.strLitNames, ConRon.Arena.natLitNames, pinNat, pinNatZero, pinNatSucc, pinByteArray, pinByteArrayMk, pinArray, pinArrayMk, pinUInt8, pinUInt8OfNat, pinList, pinListNil, pinListCons, pinString, pinStringOfByteArray,
+    bind, StateT.bind, Except.bind, hr PIN_NAT (by decide), hr PIN_NAT_ZERO (by decide), hr PIN_NAT_SUCC (by decide)]
   simp [driverFE, pure, StateT.pure, Except.pure, IEnv.empty, mkIFEnvGo, mkIFEnvTblsGo,
-    hr PIN_STRING (by decide), hr PIN_STRING_OF_LIST (by decide), hr PIN_LIST (by decide),
-    hr PIN_LIST_NIL (by decide), hr PIN_LIST_CONS (by decide), hr PIN_CHAR (by decide),
-    hr PIN_CHAR_OF_NAT (by decide)]
+    hr PIN_BYTE_ARRAY (by decide),
+    hr PIN_BYTE_ARRAY_MK (by decide),
+    hr PIN_ARRAY (by decide),
+    hr PIN_ARRAY_MK (by decide),
+    hr PIN_UINT8 (by decide),
+    hr PIN_UINT8_OF_NAT (by decide),
+    hr PIN_LIST (by decide),
+    hr PIN_LIST_NIL (by decide),
+    hr PIN_LIST_CONS (by decide),
+    hr PIN_STRING (by decide),
+    hr PIN_STRING_OF_BYTE_ARRAY (by decide)]
 
 /-- The invariant at the driver's start. -/
 theorem seqOK_start {s : AState} (hst : StateOK s) (hp : PinsOK s) (hpp : PersPins s) :
@@ -834,16 +880,16 @@ theorem seq_bridge
     (hpins : PinsDenote s.store pins pinsP) (hden : denoteDecls s.store ds = some dsP)
     (hval : ∀ pd ∈ ds, IsChecked s.store.ns pd)
     (hrun : ConRon.Arena.checkDeclsPure .verified pins ds s = .ok (fe', s')) :
-    ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pinsP dsP
+    ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP dsP
       = .ok (ConLeche.streamEnv dsP) := by
   simp only [ConRon.Arena.checkDeclsPure, bind, StateT.bind, mkIFEnvLits_driver hp,
     Except.bind] at hrun
   have hP := seq_fold (pinsP := pinsP) hk hind ds.length 0 _ fe' s s' (by simp) (by simp) hval
-    (by rw [List.take_zero]; exact seqOK_start hst hp hpp) ⟨0, fun _ _ => rfl⟩
+    (by rw [List.take_zero]; exact seqOK_start hst hp hpp) rfl
     (by simp [ConLeche.Cached.recsConsts]) hpins hden (by simpa using hrun)
-  obtain ⟨F, hF⟩ := hP
-  rw [List.take_of_length_le (Nat.le_refl _)] at hF
-  exact ⟨F, hF F (Nat.le_refl _)⟩
+  unfold PrefixOK at hP
+  rw [List.take_of_length_le (Nat.le_refl _)] at hP
+  exact hP
 
 /-- `seq_bridge` with con-ron's Core-tier and inductive hypotheses discharged
 (`CoreSpec.of_core`, `indSpec_of_bridge`). -/
@@ -854,7 +900,7 @@ theorem seq_bridge'
     (hpins : PinsDenote s.store pins pinsP) (hden : denoteDecls s.store ds = some dsP)
     (hval : ∀ pd ∈ ds, IsChecked s.store.ns pd)
     (hrun : ConRon.Arena.checkDeclsPure .verified pins ds s = .ok (fe', s')) :
-    ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pinsP dsP
+    ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP dsP
       = .ok (ConLeche.streamEnv dsP) :=
   seq_bridge CoreSpec.of_core Inductives.indSpec_of_bridge hst hp hpp hpins hden hval hrun
 

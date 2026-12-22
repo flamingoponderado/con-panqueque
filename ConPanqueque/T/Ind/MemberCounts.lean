@@ -201,7 +201,7 @@ theorem bm_spec (C : Ctx) (hok : CtxOK C)
             pure (c.2 :: ns)) (PostBM C H0 oa m) := by
       intro H1 s1 rc Γ hpH1 hpar hrc gH gI gR
       have hbI1 : IndBlk C H1 ob blk := indBlk_mono hbI hpH1
-      obtain ⟨os, hosl, hblkp, hcie⟩ := id hbI1
+      obtain ⟨os, hosl, hblkp, hcie, -⟩ := id hbI1
       have hom : m < os.length := by omega
       have hpa : ∀ y, y ∈ bmParams → ∀ v, (ctxEnv (ctxH C H) ++ bmParams.zip [cellA C ob, BitVec.ofNat 64 m,
           BitVec.ofNat 64 k, BitVec.ofNat 64 nC, BitVec.ofNat 64 nR, BitVec.ofNat 64 nPd, cellA C oa]).get y = some v →
@@ -352,7 +352,7 @@ theorem bm_spec (C : Ctx) (hok : CtxOK C)
       · simp +decide [Env.get_cons, rWords]
     · -- recursor `r`
       have hk5 := hrk r hr1 hr
-      obtain ⟨os, hosl, hblkp, hcie⟩ := id hbI1
+      obtain ⟨os, hosl, hblkp, hcie, -⟩ := id hbI1
       have hor : r < os.length := by omega
       have hci := hcie r hr hor
       refine specR_ifI _ _ (ConPanqueque.Front.sev_lower Γ1 (vv bmJ) bmN r blk.length (by simp [Γ1, sev, Env.get_cons])

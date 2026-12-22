@@ -24,14 +24,14 @@ def leqBody : ProgHOL 64 :=
   (.seq (.assign .local lQ (vv pLb)) (lvViewP
   (.ite (eqC lA2 0) (.ite signNeg leqK (retK 2)) leqK)))))))
 
-theorem leqCore_zero (l r : ConLeche.Level) (d : Int) : ConLeche.Level.leqCore 0 l r d = none := by
-  unfold ConLeche.Level.leqCore; rfl
+theorem leqCore_zero (l r : ConLeche.Level) (d : Int) : ConPanqueque.LvlAlg.leqCore 0 l r d = none := by
+  unfold ConPanqueque.LvlAlg.leqCore; rfl
 
 theorem leqCore_succ (n : Nat) (l r : ConLeche.Level) (d : Int) :
-    ConLeche.Level.leqCore (n + 1) l r d =
+    ConPanqueque.LvlAlg.leqCore (n + 1) l r d =
       if l = .zero ∧ d ≥ 0 then some true else if r = .zero ∧ d < 0 then some false
-      else ConLeche.Level.rest n l r d := by
-  conv => lhs; unfold ConLeche.Level.leqCore
+      else ConPanqueque.LvlAlg.rest n l r d := by
+  conv => lhs; unfold ConPanqueque.LvlAlg.leqCore
 
 theorem fuel_pred (n : Nat) (h : n + 1 < 2 ^ 64) : BitVec.ofNat 64 (n + 1) - 1 = BitVec.ofNat 64 n := by
   apply BitVec.eq_of_toNat_eq; simp; omega
@@ -43,6 +43,7 @@ theorem leq_all (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     (hcB : C.code.lookup fByC = some (bcParams.map (fun p => (p, ShapeHOL.one)), bcBody C, .one))
     (hcI : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one))
@@ -95,16 +96,16 @@ theorem leq_all (C : Ctx) (hok : CtxOK C)
     have gA2 : Env.get Γ2 lA2 = some (BitVec.ofNat 64 (ltag l)) := by rw [hp2 _ (by decide)]; simp +decide
     have tl := ltag_lt l
     have tr := ltag_lt r
-    have callR : SpecR (Inv (σ := σ) (ctxH C H) s Γ2 M2 DQ) callRestP s (pure (ConLeche.Level.rest n l r d))
+    have callR : SpecR (Inv (σ := σ) (ctxH C H) s Γ2 M2 DQ) callRestP s (pure (ConPanqueque.LvlAlg.rest n l r d))
         (PostOB (ctxH C H)) :=
       callRetOB (C := ctxH C H) fRest leqParams [.op .sub [vv pFu, .const 1], vv pLa, vv pLb, vv pD] restBody
         [BitVec.ofNat 64 n, wl, wr, iW d] (by decide) rfl (by decide) hcT
         ⟨by simp [sev, gFu]; exact fuel_pred n hn, by simp [gLa], by simp [gLb], by simp [gD], trivial⟩ _
-        (rest_spec C hok hcS hcN hcM hcC hcB hcI hcR hcE leqBody hcL n (by omega) ihn H l r wl wr d s hl hr
+        (rest_spec C hok hcS hcN hcM hcZn hcC hcB hcI hcR hcE leqBody hcL n (by omega) ihn H l r wl wr d s hl hr
           (by omega))
     have hK : ¬ (l = .zero ∧ d ≥ 0) → SpecR (Inv (σ := σ) (ctxH C H) s Γ2 M2 DQ) leqK s
         (pure (if l = .zero ∧ d ≥ 0 then some true else if r = .zero ∧ d < 0 then some false
-          else ConLeche.Level.rest n l r d)) (PostOB (ctxH C H)) := by
+          else ConPanqueque.LvlAlg.rest n l r d)) (PostOB (ctxH C H)) := by
       intro hnz
       rw [ite_eq_right hnz]
       unfold leqK

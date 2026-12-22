@@ -4,6 +4,7 @@ import ConPanqueque.Front.AxiomDisp
 import ConPanqueque.Front.QuotDisp
 import ConPanqueque.Front.IndDisp
 import ConPanqueque.Front.LitDisp
+import ConPanqueque.Front.BytesV
 import ConPanqueque.Front.FastApp
 import ConPanqueque.Front.FastLet
 import ConPanqueque.Front.FastStr
@@ -116,6 +117,9 @@ structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   cLitB : ConPanqueque.T.Big.LitHash.LitBCode C
   l13 : C.code.lookup (fLine 13) = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue strVL (strVLineP C), .one)
   l20 : C.code.lookup (fLine 20) = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue natVL (natVLineP C), .one)
+  cHexB : C.code.lookup fHexByte = some ([(sB, .one), (sN, .one), (sI, .one), (sKk, .one)], hbFun, .one)
+  cLitBy : C.code.lookup ConPanqueque.T.Str.fLitBytes = some ([(ConPanqueque.T.Str.lbP, .one)], ConPanqueque.T.Str.lbBody, .one)
+  l24 : C.code.lookup (fLine 24) = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue bytVL (bytVLineP C), .one)
   cMul : C.code.lookup ConPanqueque.T.Big.fMul = some (ConPanqueque.T.Big.mulParams.map (fun p => (p, ShapeHOL.one)),
     ConPanqueque.T.Big.mulBody C, .one)
   cAdd : C.code.lookup ConPanqueque.T.Big.fAdd = some (ConPanqueque.T.Big.addParams.map (fun p => (p, ShapeHOL.one)),
@@ -154,7 +158,7 @@ def chainP (rest : ProgHOL 64) : List Nat → ProgHOL 64
   | [] => hang
   | t :: ts => .ite (.cmp .equal (vv kTg) (.const (BitVec.ofNat 64 t))) (branchP rest t) (chainP rest ts)
 
-def dispTags : List Nat := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23]
+def dispTags : List Nat := [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 18, 19, 20, 21, 22, 23, 24]
 
 /-- The dispatch after the scan phase. -/
 def dispatchP (rest : ProgHOL 64) : ProgHOL 64 :=
@@ -191,7 +195,6 @@ theorem recPl_header {rec : ConLeche.Frontend.LineRec} (h : plTag (recPl rec) = 
   | expr i r => cases r <;> simp [recPl, plTag] at h
   | decl d => cases d <;> simp [recPl, plTag] at h
   | header => rfl
-  | blank => simp [recPl, plTag] at h
 
 theorem specR_guardIx {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {c : ProgHOL 64}
     {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (idx cap : Nat) (hcapN : cap ≤ natCap)
@@ -259,13 +262,10 @@ theorem dispatch_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
     have ht32 : t < 32 := by simp only [dispTags, List.mem_cons, List.not_mem_nil, or_false] at ht; omega
     have hpt : plTag (recPl rec) = t := by
       rw [hwt] at he; exact ofNat_lt32_inj (plTag_lt _) ht32 he
-    have hnb : rec ≠ .blank := by
-      intro hb; subst hb; simp only [recPl, plTag] at hpt; subst hpt
-      simp [dispTags] at ht
-    obtain ⟨hpl, j0, ik, idx, j', hle, hwi⟩ := hpay hnb
+    obtain ⟨hpl, j0, ik, idx, j', hle, hwi⟩ := hpay
     rw [he] at hpl
     simp only [dispTags, List.mem_cons, List.not_mem_nil, or_false] at ht
-    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
+    rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
     · show SpecR _ (guardIx (callLine 1 rest)) _ _ _
       refine specR_guardIx idx cap hfs.lay.capN (by have := hfs.lay.cap8; omega) (by rw [hIx, hwi]) h4 (fun hi => ?_)
       exact brBVar ra C hok fc.cBVar (fLine 1) fc.l1 s Γ M D hx st hfs ws (recPl rec) hpl j0 j' ik idx rec hle n hn hi h1 h2 h3 h4 (by rw [hIx, hwi]) hS0 h7 h8 h9 h10 hk'
@@ -326,6 +326,9 @@ theorem dispatch_spec {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : 
       exact brQt C hok fc.hnc fc.hsc fc.cNth fc.cQK fc.fQt (fLine 22) fc.l22 s Γ M D hx st hfs ws (recPl rec) hpl j0 j' ik idx rec hle n hn h1 h2 h3 h4 (by rw [hIx, hwi]) hS0 h7 h8 h9 h10 hk'
     · show SpecR _ (callLine 23 rest) _ _ _
       exact brInd C hok fc.ilc fc.cCL fc.cRL (fLine 23) fc.l23 s Γ M D hx st hfs ws (recPl rec) hpl j0 j' ik idx rec hle n hn h1 h2 h3 h4 (by rw [hIx, hwi]) hS0 h7 h8 h9 h10 hk'
+    · show SpecR _ (guardIx (callLine 24 rest)) _ _ _
+      refine specR_guardIx idx cap hfs.lay.capN (by have := hfs.lay.cap8; omega) (by rw [hIx, hwi]) h4 (fun hi => ?_)
+      exact brBytV ra C hok fc.cLitBy fc.hsc fc.cHexB fc.cStr (fLine 24) fc.l24 s Γ M D hx st hfs ws (recPl rec) hpl j0 j' ik idx rec hle n hn hi h1 h2 h3 h4 (by rw [hIx, hwi]) hS0 h7 h8 h9 h10 hk'
 
 end
 

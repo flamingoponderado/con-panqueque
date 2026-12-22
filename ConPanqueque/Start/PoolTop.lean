@@ -250,15 +250,15 @@ theorem main_pipeline_pool (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : 
       obtain ⟨t, ht, rfl⟩ := List.mem_map.mp has
       rw [hasOf t ht]
       exact (Classical.choose_spec (hsame t ht)).2.2)
-  obtain ⟨⟨F, hF⟩, -⟩ := hP
+  obtain ⟨hF, -⟩ := hP
+  simp only [PrefixOK] at hF
   rw [List.take_of_length_le (Nat.le_refl _)] at hF
   have hsz : (inputOf nb0 (leNat (nb0.take 8))).size < USize.size := by
     have h1 : (inputOf nb0 (leNat (nb0.take 8))).size ≤ nb0.length := by
       simp [inputOf, ByteArray.size]
     rw [USize.size_eq_two_pow, hbits]; rw [hl0] at h1; simp [Lw, LwP] at h1; omega
   refine ⟨nb0, bs0, hev0, rc, ?_, pre, hpre, nbP0, pins, ⟨rP, hrP, hps⟩, _,
-    ConLeche.PureRun.of_foldlM (pins := pins) (F := F) dsP (hF F (Nat.le_refl _))⟩
-  rw [ConLeche.Frontend.parseChunks_eq_parseBytes [_] (by simpa [ConLeche.Frontend.concatBytes] using hsz)]
-  simpa [ConLeche.Frontend.concatBytes] using hrc
+    ConLeche.PureRun.of_foldlM (pins := pins) dsP hF⟩
+  exact parseChunks_one hsz hrc
 
 end ConPanqueque.Start

@@ -109,10 +109,12 @@ theorem recNames_natOp {d : Declaration} {ns : List Name} (h : recNames d = some
   · exact recName_natOp hn (hok n (List.mem_singleton_self _))
   · rfl
 
-/-- **The prepared stream accepts**: con-leche's prelude accepted, and the stream accepted alone. -/
+/-- **The prepared stream accepts**: con-leche's prelude (which has no definition) accepted, and the
+stream accepted alone. -/
 theorem pipeline_of_stream (pins pins₀ : List NatOpPinSet) (pre : PreludeIx) (ds : Array Declaration)
     {envP E₁ : Env} (hP : PureRun pins pre.decls.toList Env.empty envP)
     (hpOp : ∀ p ∈ pre.decls.toList, isNatOpRecord p = none)
+    (hPd : ∀ p ∈ pre.decls.toList, ∀ cv v h, p ≠ .defnDecl cv v h)
     (hS : PureRun pins₀ ds.toList Env.empty E₁) (hok : ∀ d ∈ ds.toList, RecOK pre envP d) :
     ∃ E, PureRun pins (preparePrelude pre ds).toList Env.empty E := by
   rw [preparePrelude_eq pre ds (fun p hp d hd => by
@@ -126,7 +128,7 @@ theorem pipeline_of_stream (pins pins₀ : List NatOpPinSet) (pre : PreludeIx) (
       rcases List.mem_append.mp hd with h | h
       · exact hpOp d h
       · obtain ⟨ns, hns, hall⟩ := hok d h; exact recNames_natOp hns (fun n hn => (hall n hn).1))]
-  exact prelude_then_streamI pins pins₀ _ _ hP hS (fun d hd => by
+  exact prelude_then_streamI pins pins₀ _ _ hP hPd hS (fun d hd => by
     obtain ⟨ns, hns, hall⟩ := hok d hd
     exact ⟨ns, hns, fun n hn => ⟨(hall n hn).1, (hall n hn).2.1, (hall n hn).2.2.2⟩⟩)
 

@@ -1,3 +1,4 @@
+import ConPanqueque.T.Ind.IndBlkRel
 import ConPanqueque.T.Ind.PiSortTele
 import ConPanqueque.T.Decl.NameNodup
 import ConPanqueque.T.Decl.EnvGrow
@@ -21,14 +22,13 @@ namespace ConPanqueque.T.Ind
 
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.Decl
 
-/-- The block's records in the value heap: pointer block at `ob`, record `i` at `os[i]`. -/
-def IndBlk (C : Ctx) (H : List (BitVec 64)) (ob : Nat) (blk : List IConstantInfo) : Prop :=
-  ∃ os : List Nat, os.length = blk.length ∧ BlkAt H ob (os.map (cellA C)) ∧
-    ∀ i (hi : i < blk.length) (ho : i < os.length), CIE C.HB H os[i] blk[i]
+theorem flagCell_mono {H H' : List (BitVec 64)} {o : Nat} {ci : IConstantInfo} (hp : H <+: H')
+    (h : FlagCell H o ci) : FlagCell H' o ci := fun cv caps e => get_prefix (h cv caps e) hp
 
 theorem indBlk_mono {C : Ctx} {H H' : List (BitVec 64)} {ob : Nat} {blk : List IConstantInfo}
     (h : IndBlk C H ob blk) (hp : H <+: H') : IndBlk C H' ob blk :=
-  let ⟨os, hl, hb, hc⟩ := h; ⟨os, hl, blkAt_mono hb hp, fun i hi ho => cie_mono hp (hc i hi ho)⟩
+  let ⟨os, hl, hb, hc, hf⟩ := h
+  ⟨os, hl, blkAt_mono hb hp, fun i hi ho => cie_mono hp (hc i hi ho), fun i hi ho => flagCell_mono hp (hf i hi ho)⟩
 
 def ipP := ofString "ip_p"
 def ipJ := ofString "ip_j"
@@ -118,7 +118,7 @@ theorem ipo_spec (C : Ctx) (hc : C.code.lookup fIpo = some (ipoParams.map (fun p
   | succ k ih =>
     intro j H s hp hb hk hj
     have hjl : j < blk.length := by omega
-    obtain ⟨os, hosl, hblk, hcie⟩ := id hb
+    obtain ⟨os, hosl, hblk, hcie, -⟩ := id hb
     have hoj : j < os.length := by omega
     refine specR_prologue (postB_locals _) (ipo_none _ _) ?_
     have hlw := nd_lt_iff j blk.length (by omega) (by omega)

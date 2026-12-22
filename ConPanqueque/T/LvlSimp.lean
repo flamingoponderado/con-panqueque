@@ -1,4 +1,4 @@
-import ConPanqueque.T.LvlComb
+import ConPanqueque.T.LvlNz
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
@@ -6,13 +6,13 @@ open ConRon.Arena
 /-!
 # `simplify`
 
-con-leche's `Level.simplify`: `succ` and `max` normalize their children (`combining` for `max`), and an
+con-leche's `ConPanqueque.LvlAlg.simplify`: `succ` and `max` normalize their children (`combining` for `max`), and an
 `imax` collapses when its left side is `0` or `1` or its right side is `0` or a successor.
 -/
 
 namespace ConPanqueque.T.LSimp
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.ExS ConPanqueque.T.ExI ConPanqueque.T.ExM ConPanqueque.T.LEq
-open ConPanqueque.T.LComb
+open ConPanqueque.T.LComb ConPanqueque.T.LLeq
 
 def fSimp := ofString "simplify"
 
@@ -20,9 +20,10 @@ def fSimp := ofString "simplify"
 def imaxR (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local lQ (vv lZ)) (lvViewP
     (.ite (.cmp .equal (vv lX) (.const 0)) (.return (vv lZ))
-      (.ite (.cmp .equal (vv lX) (.const 1))
-        (.seq (.call (some (some (.local, lW), none)) fComb [vv lA1, vv lZ]) (.return (vv lW)))
-        (alloc3 C lW (.const 3) (vv lA1) (vv lZ) (.return (vv lW))))))
+      (.seq (.call (some (some (.local, lD1), none)) fNz [vv lZ])
+      (.ite (eqC lD1 0)
+        (alloc3 C lW (.const 3) (vv lA1) (vv lZ) (.return (vv lW)))
+        (.seq (.call (some (some (.local, lW), none)) fComb [vv lA1, vv lZ]) (.return (vv lW)))))))
 
 /-- The left side `0` or `1` answers `rs`; otherwise the right side decides. -/
 def imaxT (C : Ctx) : ProgHOL 64 :=
@@ -53,30 +54,25 @@ def simpCore (C : Ctx) : ProgHOL 64 :=
 
 def simpBody (C : Ctx) : ProgHOL 64 := prologue lvlLocals (simpCore C)
 
-/-- The twin's `imax` case after both sides are simplified. -/
-def imaxTw (ls rs : ConLeche.Level) : ConLeche.Level :=
-  if ls = .zero || ls = .succ .zero then rs
-  else match rs with
-    | .zero => .zero
-    | .succ _ => ConLeche.Level.combining ls rs
-    | _ => .imax ls rs
-
 /-- The `imax` case once the left side is neither `0` nor `1`. -/
 def imaxRTw (ls rs : ConLeche.Level) : ConLeche.Level :=
-  match rs with
-  | .zero => .zero
-  | .succ _ => ConLeche.Level.combining ls rs
-  | _ => .imax ls rs
+  if rs = .zero then .zero
+  else if ConLeche.Level.isNeverZero rs then ConPanqueque.LvlAlg.combining ls rs
+  else .imax ls rs
+
+/-- The twin's `imax` case after both sides are simplified. -/
+def imaxTw (ls rs : ConLeche.Level) : ConLeche.Level :=
+  if ls = .zero || ls = .succ .zero then rs else imaxRTw ls rs
 
 theorem simplify_imax (l r : ConLeche.Level) :
-    ConLeche.Level.simplify (.imax l r) = imaxTw (ConLeche.Level.simplify l) (ConLeche.Level.simplify r) := by
-  simp only [ConLeche.Level.simplify, imaxTw]
-  split <;> rfl
+    ConPanqueque.LvlAlg.simplify (.imax l r) = imaxTw (ConPanqueque.LvlAlg.simplify l) (ConPanqueque.LvlAlg.simplify r) := by
+  simp only [ConPanqueque.LvlAlg.simplify, imaxTw, imaxRTw]
 
 section
 variable {σ : Type}
 
 theorem imaxR_spec (C : Ctx) (hok : CtxOK C)
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     {s : AState} {Γ : Env} {M : Mem} (ls rs : ConLeche.Level) (wl wr : BitVec 64)
     (h1 : Γ.get lA1 = some wl) (hz : Γ.get lZ = some wr) (hfl : Γ.get lFll = some C.FLl)
@@ -89,29 +85,33 @@ theorem imaxR_spec (C : Ctx) (hok : CtxOK C)
     (fun Γ1 M1 Pc hp1 hx1 hy1 hmm1 hkd1 => ?_)
   have hA1 : Γ1.get lA1 = some wl := by rw [hp1 _ (by decide)]; simp +decide [h1]
   have hZ : Γ1.get lZ = some wr := by rw [hp1 _ (by decide)]; simp +decide [hz]
-  cases rs
-  case zero =>
-    simp only [imaxRTw]
-    refine specR_ifI _ 1 (by simp +decide [sev, hx1, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw => absurd hw (by decide))
-    exact specR_returnI (vv lZ) wr (by simp [hZ]) (fun t ht => ⟨C.H, List.prefix_refl _, hrr, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  case succ v =>
-    simp only [imaxRTw]
-    refine specR_ifI _ 0 (by simp +decide [sev, hx1, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun hw => absurd rfl hw) (fun _ => ?_)
-    refine specR_ifI _ 1 (by simp +decide [sev, hx1, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw => absurd hw (by decide))
-    refine specR_congr (m' := pure (ConLeche.Level.combining ls (.succ v)) >>= fun r => pure r) (by simp) ?_
-    refine callLv_spec lW fComb [pLa, pLb] [vv lA1, vv lZ] (combBody C) [wl, wr] (by decide) rfl (by decide) hcC
-      ⟨by simp [hA1], by simp [hZ], trivial⟩ _ (comb_spec C hok hcC ls wl wr (.succ v) s hrl hrr)
-      (fun H1 c hp hc => ?_)
-    exact specR_returnI (vv lW) c (by simp) (fun t ht => ⟨H1, hp, hc, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
-  all_goals
-    simp only [imaxRTw]
-    refine specR_ifI _ 0 (by simp +decide [sev, hx1, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun hw => absurd rfl hw) (fun _ => ?_)
-    refine specR_ifI _ 0 (by simp +decide [sev, hx1, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun hw => absurd rfl hw) (fun _ => ?_)
+  have tr := ltag_lt rs
+  refine specR_ifEq lX (ltag rs) 0 (by omega) (by decide) hx1 (fun e => ?_) (fun e => ?_)
+  · have e0 : rs = .zero := by cases rs <;> simp_all [ltag]
+    subst e0
+    exact specR_returnI (vv lZ) wr (by simp [hZ]) (fun t ht => ⟨C.H, List.prefix_refl _, by simpa [imaxRTw] using hrr, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+  have e0 : rs ≠ .zero := by intro h; subst h; exact e rfl
+  refine callW_spec (· = BitVec.ofNat 64 (ConLeche.Level.isNeverZero rs).toNat) lD1 fNz [pLa] [vv lZ] nzBody [wr]
+    (by decide) rfl (by decide) hcZn ⟨by simp [hZ], trivial⟩ (nzW_spec C hok hcZn rs C.H wr s hrr) (fun w hw => ?_)
+  subst hw
+  refine specR_ifEq lD1 (ConLeche.Level.isNeverZero rs).toNat 0 (by cases ConLeche.Level.isNeverZero rs <;> decide) (by decide)
+    (by simp) (fun hn => ?_) (fun hn => ?_)
+  · have hn' : ConLeche.Level.isNeverZero rs = false := by cases h : ConLeche.Level.isNeverZero rs <;> simp_all
+    have et : imaxRTw ls rs = .imax ls rs := by simp [imaxRTw, e0, hn']
+    rw [et]
     refine specR_alloc3I hok lW (.const 3) (vv lA1) (vv lZ) 3 wl wr (by decide) (fun _ => rfl)
       (fun _ => by simp +decide [hA1]) (fun _ => by simp +decide [hZ]) (fun H2 ws hp2 hws => ?_)
     refine specR_returnI (vv lW) (cellA C H2.length) (by simp +decide) (fun t ht => ?_)
     exact ⟨_, hp2.trans (img3_prefix H2 ws _ wl wr hws),
       lrep_mkImax C s.store.ls H2 ws wl wr ls _ hws hp2 hrl hrr, sr_of_eq ht.sr rfl rfl rfl rfl⟩
+  · have hn' : ConLeche.Level.isNeverZero rs = true := by cases h : ConLeche.Level.isNeverZero rs <;> simp_all
+    have et : imaxRTw ls rs = ConPanqueque.LvlAlg.combining ls rs := by simp [imaxRTw, e0, hn']
+    rw [et]
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.combining ls rs) >>= fun r => pure r) (by simp) ?_
+    refine callLv_spec lW fComb [pLa, pLb] [vv lA1, vv lZ] (combBody C) [wl, wr] (by decide) rfl (by decide) hcC
+      ⟨by simp +decide [hA1], by simp +decide [hZ], trivial⟩ _ (comb_spec C hok hcC ls wl wr rs s hrl hrr)
+      (fun H1 c hp hc => ?_)
+    exact specR_returnI (vv lW) c (by simp) (fun t ht => ⟨H1, hp, hc, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 
@@ -120,9 +120,10 @@ variable {σ : Type}
 
 theorem imaxTw_else (ls rs : ConLeche.Level) (h0 : ls ≠ .zero) (h1 : ls ≠ .succ .zero) :
     imaxTw ls rs = imaxRTw ls rs := by
-  simp [imaxTw, imaxRTw, h0, h1]
+  simp [imaxTw, h0, h1]
 
 theorem imaxT_spec (C : Ctx) (hok : CtxOK C)
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     {s : AState} {Γ : Env} {M : Mem} (ls rs : ConLeche.Level) (wl wr : BitVec 64)
     (h1 : Γ.get lA1 = some wl) (hz : Γ.get lZ = some wr) (hfl : Γ.get lFll = some C.FLl)
@@ -164,25 +165,18 @@ theorem imaxT_spec (C : Ctx) (hok : CtxOK C)
     refine specR_ifI _ 0 (by simp +decide [sev, hx2, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ofNat_ltag_ne _ 0 (ltag_lt c) (by decide) hc0])
       (fun hw => absurd rfl hw) (fun _ => ?_)
     rw [imaxTw_else _ rs (by simp) (by simpa using ec)]
-    exact imaxR_spec C hok hcC (.succ c) rs wl wr (by rw [hp2 _ (by decide)]; simp +decide [hA1])
+    exact imaxR_spec C hok hcZn hcC (.succ c) rs wl wr (by rw [hp2 _ (by decide)]; simp +decide [hA1])
       (by rw [hp2 _ (by decide)]; simp +decide [hZ]) (by rw [hp2 _ (by decide)]; simp +decide [hFl])
       (by rw [hp2 _ (by decide)]; simp +decide [hDir]) hrl hrr
   · refine specR_ifI _ 0 (by simp +decide [sev, hx1, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, ofNat_ltag_ne _ 1 (ltag_lt ls) (by decide) e1])
       (fun hw => absurd rfl hw) (fun _ => ?_)
     rw [imaxTw_else ls rs e0 (fun e => by rw [e] at e1; simp [ltag] at e1)]
-    exact imaxR_spec C hok hcC ls rs wl wr hA1 hZ hFl hDir hrl hrr
+    exact imaxR_spec C hok hcZn hcC ls rs wl wr hA1 hZ hFl hDir hrl hrr
 
 end
 
 section
 variable {σ : Type}
-
-theorem params_noneS (va : BitVec 64) (C : Ctx) :
-    ∀ x, x ∈ lvlLocals → (ctxEnv C ++ [(pLa, va)]).get x = none := by
-  intro x hx
-  simp only [lvlLocals, inst1Locals, List.cons_append, List.nil_append, List.mem_cons, List.not_mem_nil,
-    or_false] at hx
-  rcases hx with rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl|rfl <;> rfl
 
 theorem simp_view (C : Ctx) (hok : CtxOK C) (H : List (BitVec 64)) (w : BitVec 64) (l : ConLeche.Level)
     (s : AState) (hl : LRep C.HB H s.store.ls w l) (m : AM ConLeche.Level)
@@ -205,10 +199,11 @@ theorem simp_view (C : Ctx) (hok : CtxOK C) (H : List (BitVec 64)) (w : BitVec 6
 /-- `simplify` refined, at any image. -/
 theorem simp_spec (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one)) :
     ∀ (l : ConLeche.Level) (H : List (BitVec 64)) (w : BitVec 64) (s : AState),
       LRep C.HB H s.store.ls w l →
-      SpecR (Pre (σ := σ) (ctxH C H) s [(pLa, w)]) (simpBody C) s (pure (ConLeche.Level.simplify l))
+      SpecR (Pre (σ := σ) (ctxH C H) s [(pLa, w)]) (simpBody C) s (pure (ConPanqueque.LvlAlg.simplify l))
         (PostLv (ctxH C H)) := by
   intro l
   induction l with
@@ -235,7 +230,7 @@ theorem simp_spec (C : Ctx) (hok : CtxOK C)
     refine specR_loadI' lD1 (vv lA3) Pc (Pc + BitVec.ofNat 64 (8 * 0)) wu (by decide) (by simp +decide [h3])
       (by simp) m1 ?_
     refine specR_ifI _ 1 (by simp +decide [sev, h2, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw' => absurd hw' (by decide))
-    refine specR_congr (m' := pure (ConLeche.Level.simplify u) >>= fun c => pure (ConLeche.Level.succ c)) rfl ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.simplify u) >>= fun c => pure (ConLeche.Level.succ c)) rfl ?_
     refine callLv_spec (C := ctxH C H) lA1 fSimp [pLa] [vv lD1] (simpBody C) [wu] (by decide) rfl (by decide) hcS
       ⟨by simp +decide, trivial⟩ _ (ih H wu s r1) (fun H1 c hp1 hc => ?_)
     refine specR_alloc2I (C := ctxH C H1) (ctxOK_H hok H1) lW (.const 1) (vv lA1) 1 c (by decide) (fun _ => rfl)
@@ -256,15 +251,15 @@ theorem simp_spec (C : Ctx) (hok : CtxOK C)
     refine specR_ifI _ 0 (by simp +decide [sev, h2, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun hw' => absurd rfl hw') (fun _ => ?_)
     refine specR_loadI' lB _ (Pc + 8) (Pc + BitVec.ofNat 64 (8 * 1)) wv (by decide) (by simp +decide [sev, h3])
       (by simp) m2 ?_
-    refine specR_congr (m' := pure (ConLeche.Level.simplify u) >>= fun a =>
-      pure (ConLeche.Level.simplify v) >>= fun b => pure (ConLeche.Level.combining a b)) (by simp [ConLeche.Level.simplify]) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.simplify u) >>= fun a =>
+      pure (ConPanqueque.LvlAlg.simplify v) >>= fun b => pure (ConPanqueque.LvlAlg.combining a b)) (by simp [ConPanqueque.LvlAlg.simplify]) ?_
     refine callLv_spec (C := ctxH C H) lA1 fSimp [pLa] [vv lD1] (simpBody C) [wu] (by decide) rfl (by decide) hcS
       ⟨by simp +decide, trivial⟩ _ (ihu H wu s r1) (fun H1 c1 hp1 hc1 => ?_)
     refine callLv_spec (C := ctxH C H1) lZ fSimp [pLa] [vv lB] (simpBody C) [wv] (by decide) rfl (by decide) hcS
       ⟨by simp +decide, trivial⟩ _ (ihv H1 wv s (lrep_mono hp1 v wv r2)) (fun H2 c2 hp2 hc2 => ?_)
     have hc1' := lrep_mono hp2 _ c1 hc1
     refine specR_ifI _ 1 (by simp +decide [sev, h2, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun hw' => absurd hw' (by decide))
-    refine specR_congr (m' := pure (ConLeche.Level.combining (ConLeche.Level.simplify u) (ConLeche.Level.simplify v))
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.combining (ConPanqueque.LvlAlg.simplify u) (ConPanqueque.LvlAlg.simplify v))
       >>= fun r => pure r) (by simp) ?_
     refine callLv_spec (C := ctxH C H2) lW fComb [pLa, pLb] [vv lA1, vv lZ] (combBody C) [c1, c2] (by decide) rfl
       (by decide) hcC ⟨by simp +decide, by simp +decide, trivial⟩ _
@@ -282,15 +277,15 @@ theorem simp_spec (C : Ctx) (hok : CtxOK C)
     refine specR_ifI _ 0 (by simp +decide [sev, h2, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun hw' => absurd rfl hw') (fun _ => ?_)
     refine specR_loadI' lB _ (Pc + 8) (Pc + BitVec.ofNat 64 (8 * 1)) wv (by decide) (by simp +decide [sev, h3])
       (by simp) m2 ?_
-    refine specR_congr (m' := pure (ConLeche.Level.simplify u) >>= fun a =>
-      pure (ConLeche.Level.simplify v) >>= fun b => pure (imaxTw a b)) (by simp only [pure_bind, simplify_imax]) ?_
+    refine specR_congr (m' := pure (ConPanqueque.LvlAlg.simplify u) >>= fun a =>
+      pure (ConPanqueque.LvlAlg.simplify v) >>= fun b => pure (imaxTw a b)) (by simp only [pure_bind, simplify_imax]) ?_
     refine callLv_spec (C := ctxH C H) lA1 fSimp [pLa] [vv lD1] (simpBody C) [wu] (by decide) rfl (by decide) hcS
       ⟨by simp +decide, trivial⟩ _ (ihu H wu s r1) (fun H1 c1 hp1 hc1 => ?_)
     refine callLv_spec (C := ctxH C H1) lZ fSimp [pLa] [vv lB] (simpBody C) [wv] (by decide) rfl (by decide) hcS
       ⟨by simp +decide, trivial⟩ _ (ihv H1 wv s (lrep_mono hp1 v wv r2)) (fun H2 c2 hp2 hc2 => ?_)
     have hc1' := lrep_mono hp2 _ c1 hc1
     refine specR_ifI _ 0 (by simp +decide [sev, h2, ltag, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun hw' => absurd rfl hw') (fun _ => ?_)
-    refine specR_mono (imaxT_spec (ctxH C H2) (ctxOK_H hok H2) hcC _ _ c1 c2 (by simp +decide)
+    refine specR_mono (imaxT_spec (ctxH C H2) (ctxOK_H hok H2) hcZn hcC _ _ c1 c2 (by simp +decide)
       (by simp +decide) (by simp +decide; rw [hfl]; rfl) (by simp +decide; rw [hdir]; rfl) hc1' hc2) (fun _ h => h)
       (fun a w' s' st ⟨H3, hp3, hr, hs⟩ => ⟨H3, hp1.trans (hp2.trans hp3), hr, hs⟩)
 

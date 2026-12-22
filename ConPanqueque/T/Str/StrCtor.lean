@@ -5,7 +5,7 @@ open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena
 
 /-!
-# `strLitToConstructor`: a string literal's constructor form
+# `strLitOfList`: a string literal's old constructor form
 
 `String.ofList (List.cons.{0} Char (Char.ofNat (lit c₁)) (… (List.nil.{0} Char)))`: copy the literal's bytes to
 the heap, intern the pieces in the twin's order, and build the spine (`strLitSpine`).
@@ -580,10 +580,10 @@ theorem specR_callPG {β : Type} {C : Ctx} {s : AState} {Γ : Env} {D : List MlS
 
 theorem tc_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : TcCodes C)
     (s : AState) (h : EIdx) (str : String) (hv : s.store.view h = some (.lit (.strVal str))) :
-    SpecR (σ := σ) (Pre C s [(tcH, Enc.idxW h)]) (tcBody C) s (strLitToConstructor str) (PostK C) := by
+    SpecR (σ := σ) (Pre C s [(tcH, Enc.idxW h)]) (tcBody C) s (strLitOfList str) (PostK C) := by
   refine specR_prologue (Knot.postK_locals C) (tc_none C [Enc.idxW h]) ?_
   unfold tcCore
-  simp only [strLitToConstructor, constE, emptyLevels, zeroLevel, pinChar, pinListNil, pinListCons, pinCharOfNat,
+  simp only [strLitOfList, constE, emptyLevels, zeroLevel, pinChar, pinListNil, pinListCons, pinCharOfNat,
     pinStringOfList, bind_assoc]
   refine specR_callPG tcB fLitH [cH] [vv tcH] (litBody C) [Enc.idxW h] (Enc.strW str) (by decide) rfl (by decide)
     hc.lit ⟨by simp +decide [Env.get, ctxEnv], trivial⟩ (litg_spec C hok s h _ 1 (Enc.strW str) hv rfl)

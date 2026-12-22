@@ -48,7 +48,8 @@ theorem pri_pre (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx} (hok : CtxOK C) 
     (le_pre hok hc.dk.ls) H hp t ht
 
 theorem bq_body (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) {C : Ctx}
-    (hok : CtxOK C) (hc : BqAll mode C) (hE : Ents (σ := σ) mode n C) (s : AState) (d : Nat) (hd : d < 2 ^ 63)
+    (hok : CtxOK C) (hc : BqAll mode C) (hE : Ents (σ := σ) mode n C) (hB : BytesAt (σ := σ) mode n C)
+    (hLJ : LitPjAt σ C) (hAI : WaiSpec σ mode n C) (s : AState) (d : Nat) (hd : d < 2 ^ 63)
     (a b : EIdx) :
     SpecR (σ := σ) (Pre C s (dParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b]))
       (bqBody C) s (defeqBody mode C.side (knot mode C n) C.fe d a b) (PostB C) := by
@@ -75,13 +76,13 @@ theorem bq_body (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     · intro H2 s2 hp2 _ c e
       exact hE'.hWC H2 s2 c d e hp2 hd
     · intro H2 s2 hp2 _ a2 b2
-      exact ldr_pre ra mode n hok C.side rfl hc.ldr hE H2 s2 d hd a2 b2 (hp.trans hp2)
+      exact ldr_pre ra mode n hok C.side rfl hc.ldr hE hB H2 s2 d hd a2 b2 (hp.trans hp2)
     · intro H2 s2 _ _ a2 b2
-      exact dj_pre ra mode n (ctxOK_H hok H2) (by ctx_tr hc.dj) (hE.at H2 C.St) s2 d hd a2 b2
+      exact dj_pre ra mode n (ctxOK_H hok H2) (by ctx_tr hc.dj) (hE.at H2 C.St) (fun H' => hLJ H') s2 d hd a2 b2
     · intro H2 s2 _ _ e
       exact hp_spec (ctxH C H2) hc.af s2 e
-    · intro H2 s2 _ _ a2 b2
-      exact dk_pre ra mode n (ctxOK_H hok H2) (by ctx_tr hc.dk) (hE.at H2 C.St) s2 d hd a2 b2
+    · intro H2 s2 hp2 _ a2 b2
+      exact dk_pre ra mode n (ctxOK_H hok H2) (by ctx_tr hc.dk) (hE.at H2 C.St) ((hAI.at hp).at hp2) s2 d hd a2 b2
     · intro H2 s2 hp2 _ a2 b2
       exact hE'.hD H2 s2 d a2 b2 hp2 hd
 

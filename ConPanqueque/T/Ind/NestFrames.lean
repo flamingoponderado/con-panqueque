@@ -1,4 +1,5 @@
 import ConPanqueque.T.Ind.RFFrame
+import ConPanqueque.T.Ind.NestFrameSorts
 import ConPanqueque.T.Ind.NestCtors
 import ConPanqueque.T.Ind.K53Tkb
 import ConPanqueque.T.Ex.BinderPair
@@ -38,6 +39,7 @@ def nqfNp := ofString "nqf_np"
 def nqfLv := ofString "nqf_lv"
 def nqfPp := ofString "nqf_pp"
 def nqfSrt := ofString "nqf_srt"
+def nqfBd := ofString "nqf_bd"
 def nqfLm := ofString "nqf_lm"
 def nqfHi0 := ofString "nqf_hi0"
 def nqfLp := ofString "nqf_lp"
@@ -65,7 +67,7 @@ def nqfUs := ofString "nqf_us"
 def nqfM := ofString "nqf_m"
 def nqfR := ofString "nqf_r"
 def fNqf := ofString "nestPosF"
-def nqfParams : List MlS := [nqfFu, nqfD, nqfKb, nqfE, nqfPg, nqfNs, nqfMs, nqfNp, nqfLv, nqfPp, nqfSrt]
+def nqfParams : List MlS := [nqfFu, nqfD, nqfKb, nqfE, nqfPg, nqfNs, nqfMs, nqfNp, nqfLv, nqfPp, nqfSrt, nqfBd]
 def nqfLocals : List MlS := [nqfLm, nqfHi0, nqfLp, nqfHi, nqfW, nqfO, nqfA, nqfB, nqfF, nqfB2, nqfQ, nqfK, nqfNb, nqfNs2, nqfNb2, nqfR2, nqfG, nqfHd, nqfI, nqfHn, nqfLg, nqfT, nqfN, nqfUs, nqfM, nqfR]
 
 def ncfFu := ofString "ncf_fu"
@@ -80,6 +82,7 @@ def ncfNp := ofString "ncf_np"
 def ncfLv := ofString "ncf_lv"
 def ncfPp := ofString "ncf_pp"
 def ncfSrt := ofString "ncf_srt"
+def ncfBd := ofString "ncf_bd"
 def ncfC := ofString "ncf_c"
 def ncfNpc := ofString "ncf_npc"
 def ncfLm := ofString "ncf_lm"
@@ -95,7 +98,7 @@ def ncfNI := ofString "ncf_nI"
 def ncfCty := ofString "ncf_cty"
 def ncfR := ofString "ncf_r"
 def fNcf := ofString "nestContF"
-def ncfParams : List MlS := [ncfFu, ncfKb, ncfN, ncfUs, ncfArgs, ncfPg, ncfNs, ncfMs, ncfNp, ncfLv, ncfPp, ncfSrt]
+def ncfParams : List MlS := [ncfFu, ncfKb, ncfN, ncfUs, ncfArgs, ncfPg, ncfNs, ncfMs, ncfNp, ncfLv, ncfPp, ncfSrt, ncfBd]
 def ncfLocals : List MlS := [ncfC, ncfNpc, ncfLm, ncfLp, ncfHp, ncfLa, ncfO, ncfQ, ncfDs, ncfPc, ncfNi, ncfNI, ncfCty, ncfR]
 
 def nckFu := ofString "nck_fu"
@@ -112,6 +115,7 @@ def nckNp := ofString "nck_np"
 def nckLv := ofString "nck_lv"
 def nckPp := ofString "nck_pp"
 def nckSrt := ofString "nck_srt"
+def nckBd := ofString "nck_bd"
 def nckAct := ofString "nck_act"
 def nckLa := ofString "nck_la"
 def nckDl := ofString "nck_dl"
@@ -125,7 +129,7 @@ def nckM2 := ofString "nck_m2"
 def nckKk := ofString "nck_kk"
 def nckR := ofString "nck_r"
 def fNck := ofString "nestContKeyF"
-def nckParams : List MlS := [nckFu, nckKb, nckN, nckUs, nckDs, nckNpc, nckCty, nckPg, nckNs, nckMs, nckNp, nckLv, nckPp, nckSrt]
+def nckParams : List MlS := [nckFu, nckKb, nckN, nckUs, nckDs, nckNpc, nckCty, nckPg, nckNs, nckMs, nckNp, nckLv, nckPp, nckSrt, nckBd]
 def nckLocals : List MlS := [nckAct, nckLa, nckDl, nckM, nckLm, nckHi0, nckCl, nckKy, nckLk, nckM2, nckKk, nckR]
 
 def ncnFu := ofString "ncn_fu"
@@ -142,6 +146,7 @@ def ncnNp := ofString "ncn_np"
 def ncnLv := ofString "ncn_lv"
 def ncnPp := ofString "ncn_pp"
 def ncnSrt := ofString "ncn_srt"
+def ncnBd := ofString "ncn_bd"
 def ncnLm := ofString "ncn_lm"
 def ncnHi0 := ofString "ncn_hi0"
 def ncnDl := ofString "ncn_dl"
@@ -174,7 +179,7 @@ def ncnNs3 := ofString "ncn_ns3"
 def ncnKk := ofString "ncn_kk"
 def ncnR := ofString "ncn_r"
 def fNcn := ofString "nestContNewF"
-def ncnParams : List MlS := [ncnFu, ncnKb, ncnN, ncnUs, ncnDs, ncnNpc, ncnCty, ncnPg, ncnNs, ncnMs, ncnNp, ncnLv, ncnPp, ncnSrt]
+def ncnParams : List MlS := [ncnFu, ncnKb, ncnN, ncnUs, ncnDs, ncnNpc, ncnCty, ncnPg, ncnNs, ncnMs, ncnNp, ncnLv, ncnPp, ncnSrt, ncnBd]
 def ncnLocals : List MlS := [ncnLm, ncnHi0, ncnDl, ncnCl, ncnWp, ncnMt, ncnLw, ncnHw, ncnG0n, ncnG0t, ncnLmt, ncnGrp, ncnGn, ncnGt, ncnAct, ncnLa, ncnA0, ncnKs, ncnAct2, ncnKy, ncnNfs, ncnNs1, ncnNs2, ncnCl2, ncnKy2, ncnLg, ncnKy3, ncnNfs2, ncnNs3, ncnKk, ncnR]
 
 def nfrFu := ofString "nfr_fu"
@@ -191,6 +196,9 @@ def nfrNp := ofString "nfr_np"
 def nfrLv := ofString "nfr_lv"
 def nfrPp := ofString "nfr_pp"
 def nfrSrt := ofString "nfr_srt"
+def nfrBd := ofString "nfr_bd"
+def nfrOs := ofString "nfr_os"
+def nfrU2 := ofString "nfr_u2"
 def nfrDl := ofString "nfr_dl"
 def nfrLg := ofString "nfr_lg"
 def nfrU := ofString "nfr_u"
@@ -213,8 +221,8 @@ def nfrNs2 := ofString "nfr_ns2"
 def nfrLh := ofString "nfr_lh"
 def nfrN0 := ofString "nfr_n0"
 def fNfr := ofString "nestFrameF"
-def nfrParams : List MlS := [nfrFu, nfrWp, nfrHi, nfrUs, nfrDs, nfrNpc, nfrGn, nfrGt, nfrNs, nfrMs, nfrNp, nfrLv, nfrPp, nfrSrt]
-def nfrLocals : List MlS := [nfrDl, nfrLg, nfrU, nfrA0, nfrFr, nfrLw, nfrPg2, nfrC0, nfrCr, nfrCs, nfrH0, nfrHs, nfrDh, nfrM0, nfrNmb, nfrO0, nfrHi2, nfrR, nfrNs2, nfrLh, nfrN0]
+def nfrParams : List MlS := [nfrFu, nfrWp, nfrHi, nfrUs, nfrDs, nfrNpc, nfrGn, nfrGt, nfrNs, nfrMs, nfrNp, nfrLv, nfrPp, nfrSrt, nfrBd]
+def nfrLocals : List MlS := [nfrDl, nfrLg, nfrU, nfrA0, nfrFr, nfrLw, nfrPg2, nfrC0, nfrCr, nfrCs, nfrH0, nfrHs, nfrDh, nfrM0, nfrNmb, nfrO0, nfrHi2, nfrR, nfrNs2, nfrLh, nfrN0, nfrOs, nfrU2]
 
 def ncgCs := ofString "ncg_cs"
 def ncgJ := ofString "ncg_j"
@@ -234,6 +242,7 @@ def ncgNp := ofString "ncg_np"
 def ncgLv := ofString "ncg_lv"
 def ncgPp := ofString "ncg_pp"
 def ncgSrt := ofString "ncg_srt"
+def ncgBd := ofString "ncg_bd"
 def ncgL := ofString "ncg_l"
 def ncgQ := ofString "ncg_q"
 def ncgNF := ofString "ncg_nF"
@@ -271,7 +280,7 @@ def ncgLo := ofString "ncg_lo"
 def ncgOuts2 := ofString "ncg_outs2"
 def ncgR := ofString "ncg_r"
 def fNcg := ofString "nestCtorsF"
-def ncgParams : List MlS := [ncgCs, ncgJ, ncgNs, ncgOuts, ncgHi, ncgUs, ncgDs, ncgDh, ncgDn, ncgNmb, ncgPg, ncgFu, ncgRt, ncgMs, ncgNp, ncgLv, ncgPp, ncgSrt]
+def ncgParams : List MlS := [ncgCs, ncgJ, ncgNs, ncgOuts, ncgHi, ncgUs, ncgDs, ncgDh, ncgDn, ncgNmb, ncgPg, ncgFu, ncgRt, ncgMs, ncgNp, ncgLv, ncgPp, ncgSrt, ncgBd]
 def ncgLocals : List MlS := [ncgL, ncgQ, ncgNF, ncgLp, ncgLn, ncgNd, ncgTp, ncgCty, ncgCr, ncgTy, ncgU, ncgFu2, ncgK0, ncgN0, ncgR3, ncgKs, ncgNds, ncgCur, ncgNs2, ncgCl, ncgU4, ncgRh, ncgG, ncgOcc, ncgNm, ncgLpg, ncgNnf, ncgNfs, ncgNfs2, ncgKy, ncgAct, ncgNs3, ncgOp, ncgLo, ncgOuts2, ncgR]
 
 def nfgFu := ofString "nfg_fu"
@@ -288,6 +297,7 @@ def nfgNp := ofString "nfg_np"
 def nfgLv := ofString "nfg_lv"
 def nfgPp := ofString "nfg_pp"
 def nfgSrt := ofString "nfg_srt"
+def nfgBd := ofString "nfg_bd"
 def nfgDj := ofString "nfg_dj"
 def nfgA := ofString "nfg_a"
 def nfgB := ofString "nfg_b"
@@ -303,7 +313,7 @@ def nfgLn := ofString "nfg_ln"
 def nfgNds2 := ofString "nfg_nds2"
 def nfgR := ofString "nfg_r"
 def fNfg := ofString "nestFieldsF"
-def nfgParams : List MlS := [nfgFu, nfgBase, nfgNF, nfgJ, nfgCur, nfgKs, nfgNds, nfgPg, nfgNs, nfgMs, nfgNp, nfgLv, nfgPp, nfgSrt]
+def nfgParams : List MlS := [nfgFu, nfgBase, nfgNF, nfgJ, nfgCur, nfgKs, nfgNds, nfgPg, nfgNs, nfgMs, nfgNp, nfgLv, nfgPp, nfgSrt, nfgBd]
 def nfgLocals : List MlS := [nfgDj, nfgA, nfgB, nfgQ, nfgK, nfgNd, nfgNs2, nfgF, nfgB2, nfgLk, nfgKs2, nfgLn, nfgNds2, nfgR]
 
 def ksoGn := ofString "kso_gn"
@@ -451,7 +461,7 @@ def rcvBody (C : Ctx) : ProgHOL 64 := prologue rcvLocals
 /-! ## The mutual group -/
 
 /-- The context arguments every member of the group passes on. -/
-def cxArgs (ms np lv pp srt : MlS) : List (ExpHOL 64) := [vv ms, vv np, vv lv, vv pp, vv srt]
+def cxArgs (ms np lv pp srt bd : MlS) : List (ExpHOL 64) := [vv ms, vv np, vv lv, vv pp, vv srt, vv bd]
 
 def nqfRet (C : Ctx) (k x n : ExpHOL 64) : ProgHOL 64 := alloc3 C nqfR k x n (.return (vv nqfR))
 
@@ -481,7 +491,7 @@ def nqfConst (C : Ctx) : ProgHOL 64 :=
   (.ite (.cmp .equal (vv nqfM) (.const 0))
     (.seq (.call (some (some (.local, nqfQ), none)) fNcf
         ([.op .sub [vv nqfFu, .const 1], vv nqfKb, vv nqfN, vv nqfUs, vv nqfG, vv nqfPg, vv nqfNs] ++
-          cxArgs nqfMs nqfNp nqfLv nqfPp nqfSrt))
+          cxArgs nqfMs nqfNp nqfLv nqfPp nqfSrt nqfBd))
     (.seq (.assign .local nqfK (.load .one (vv nqfQ)))
     (.seq (.assign .local nqfNs2 (.load .one (.op .add [vv nqfQ, .const 8])))
       (nqfRet C (vv nqfK) (vv nqfW) (vv nqfNs2)))))
@@ -508,7 +518,7 @@ def nqfForall (C : Ctx) : ProgHOL 64 :=
         [.const (BitVec.ofNat 64 coreWalkFuel), vv nqfB, vv nqfF, .const 0])
     (.seq (.call (some (some (.local, nqfQ), none)) fNqf
         ([.op .sub [vv nqfFu, .const 1], .op .add [vv nqfD, .const 1], .op .add [vv nqfKb, .const 1], vv nqfB2,
-          vv nqfPg, vv nqfNs] ++ cxArgs nqfMs nqfNp nqfLv nqfPp nqfSrt))
+          vv nqfPg, vv nqfNs] ++ cxArgs nqfMs nqfNp nqfLv nqfPp nqfSrt nqfBd))
     (.seq (.assign .local nqfK (.load .one (vv nqfQ)))
     (.seq (.assign .local nqfNb (.load .one (.op .add [vv nqfQ, .const 8])))
     (.seq (.assign .local nqfNs2 (.load .one (.op .add [vv nqfQ, .const 16])))
@@ -559,7 +569,7 @@ def ncfBody (C : Ctx) : ProgHOL 64 := prologue ncfLocals
     (.ite (.cmp .equal (vv ncfLa) (.op .add [vv ncfNpc, vv ncfNI]))
       (.seq (.call (some (some (.local, ncfR), none)) fNck
           ([vv ncfFu, vv ncfKb, vv ncfN, vv ncfUs, vv ncfDs, vv ncfNpc, vv ncfCty, vv ncfPg, vv ncfNs] ++
-            cxArgs ncfMs ncfNp ncfLv ncfPp ncfSrt))
+            cxArgs ncfMs ncfNp ncfLv ncfPp ncfSrt ncfBd))
         (.return (vv ncfR)))
       hang))))))))))
     hang)))))))))))
@@ -571,7 +581,7 @@ def nckRet (C : Ctx) (n : ExpHOL 64) : ProgHOL 64 :=
 def nckNew : ProgHOL 64 :=
   .seq (.call (some (some (.local, nckR), none)) fNcn
       ([vv nckFu, vv nckKb, vv nckN, vv nckUs, vv nckDs, vv nckNpc, vv nckCty, vv nckPg, vv nckNs] ++
-        cxArgs nckMs nckNp nckLv nckPp nckSrt))
+        cxArgs nckMs nckNp nckLv nckPp nckSrt nckBd))
     (.return (vv nckR))
 
 /-- **`nestContKey`** under the frames: in progress, cached, or a new frame. -/
@@ -622,7 +632,7 @@ def ncnMid (C : Ctx) : ProgHOL 64 :=
   (alloc3 C ncnNs1 (vv ncnKy) (vv ncnAct2) (vv ncnNfs)
   (.seq (.call (some (some (.local, ncnNs2), none)) fNfr
       ([vv ncnFu, vv ncnWp, vv ncnHw, vv ncnUs, vv ncnDs, vv ncnNpc, vv ncnGn, vv ncnGt, vv ncnNs1] ++
-        cxArgs ncnMs ncnNp ncnLv ncnPp ncnSrt))
+        cxArgs ncnMs ncnNp ncnLv ncnPp ncnSrt ncnBd))
   (.seq (.call (some (some (.local, ncnCl2), none)) fFvClosedAll [vv ncnDs, .const 0, vv ncnDl, vv ncnHi0])
   (.seq (.assign .local ncnKy2 (.load .one (vv ncnNs2)))
   (.ite (.cmp .equal (vv ncnCl2) (.const 0)) (.seq (.assign .local ncnKy3 (vv ncnKy2)) (ncnEnd C))
@@ -668,9 +678,12 @@ def nfrBody (C : Ctx) : ProgHOL 64 := prologue nfrLocals
   (.seq (.assign .local nfrHi2 (.op .add [vv nfrHi, vv nfrLg]))
   (.seq (.call (some (some (.local, nfrR), none)) fNcg
       ([vv nfrCs, .const 0, vv nfrNs, vv nfrO0, vv nfrHi2, vv nfrUs, vv nfrDs, vv nfrDh, vv nfrDl, vv nfrNmb,
-        vv nfrPg2, vv nfrFu, .const 0] ++ cxArgs nfrMs nfrNp nfrLv nfrPp nfrSrt))
+        vv nfrPg2, vv nfrFu, .const 0] ++ cxArgs nfrMs nfrNp nfrLv nfrPp nfrSrt nfrBd))
+  (.seq (.assign .local nfrOs (.load .one (vv nfrR)))
   (.seq (.assign .local nfrNs2 (.load .one (.op .add [vv nfrR, .const 8])))
-    (.return (vv nfrNs2))))))))))))))))))))))))))
+  (.ite (.cmp .equal (vv nfrBd) (.const 0)) (.return (vv nfrNs2))
+    (.seq (.call (some (some (.local, nfrU2), none)) fNfs [vv nfrCs, vv nfrOs, .const 0, vv nfrHi2, vv nfrSrt])
+      (.return (vv nfrNs2)))))))))))))))))))))))))))))
 
 /-- The tail of one constructor's walk: the result head and indices, the record, the outputs, the next. -/
 def ncgTail (C : Ctx) : ProgHOL 64 :=
@@ -692,7 +705,7 @@ def ncgTail (C : Ctx) : ProgHOL 64 :=
     (.seq (.call (some (some (.local, ncgOuts2), none)) ExPre.fAppend [vv ncgOuts, vv ncgOp])
     (.seq (.call (some (some (.local, ncgR), none)) fNcg
         ([vv ncgCs, .op .add [vv ncgJ, .const 1], vv ncgNs3, vv ncgOuts2, vv ncgHi, vv ncgUs, vv ncgDs, vv ncgDh,
-          vv ncgDn, vv ncgNmb, vv ncgPg, vv ncgFu, vv ncgRt] ++ cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt))
+          vv ncgDn, vv ncgNmb, vv ncgPg, vv ncgFu, vv ncgRt] ++ cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt ncgBd))
       (.return (vv ncgR)))))))))))))
     hang))))
 
@@ -702,7 +715,7 @@ def ncgAfter (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local ncgK0 (.const 0)) (.seq (.assign .local ncgN0 (.const 0))
   (.seq (.call (some (some (.local, ncgR3), none)) fNfg
       ([vv ncgFu2, vv ncgHi, vv ncgNF, .const 0, vv ncgCr, vv ncgK0, vv ncgN0, vv ncgPg, vv ncgNs] ++
-        cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt))
+        cxArgs ncgMs ncgNp ncgLv ncgPp ncgSrt ncgBd))
   (.seq (.assign .local ncgKs (.load .one (vv ncgR3)))
   (.seq (.assign .local ncgNds (.load .one (.op .add [vv ncgR3, .const 8])))
   (.seq (.assign .local ncgCur (.load .one (.op .add [vv ncgR3, .const 16])))
@@ -747,7 +760,7 @@ def nfgBody (C : Ctx) : ProgHOL 64 := prologue (gaaLocals ++ nfgLocals)
     (.seq (.assign .local nfgB (.load .one (.op .add [vv lRp, .const 8])))
     (.seq (.assign .local nfgDj (.op .add [vv nfgBase, vv nfgJ]))
     (.seq (.call (some (some (.local, nfgQ), none)) fNqf
-        ([vv nfgFu, vv nfgDj, .const 0, vv nfgA, vv nfgPg, vv nfgNs] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt))
+        ([vv nfgFu, vv nfgDj, .const 0, vv nfgA, vv nfgPg, vv nfgNs] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt nfgBd))
     (.seq (.assign .local nfgK (.load .one (vv nfgQ)))
     (.seq (.assign .local nfgNd (.load .one (.op .add [vv nfgQ, .const 8])))
     (.seq (.assign .local nfgNs2 (.load .one (.op .add [vv nfgQ, .const 16])))
@@ -758,7 +771,7 @@ def nfgBody (C : Ctx) : ProgHOL 64 := prologue (gaaLocals ++ nfgLocals)
     (alloc2 C nfgNds2 (vv nfgNd) (vv nfgNds)
     (.seq (.call (some (some (.local, nfgR), none)) fNfg
         ([vv nfgFu, vv nfgBase, .op .sub [vv nfgNF, .const 1], .op .add [vv nfgJ, .const 1], vv nfgB2, vv nfgKs2,
-          vv nfgNds2, vv nfgPg, vv nfgNs2] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt))
+          vv nfgNds2, vv nfgPg, vv nfgNs2] ++ cxArgs nfgMs nfgNp nfgLv nfgPp nfgSrt nfgBd))
       (.return (vv nfgR)))))))))))))))))
     hang))
 
@@ -779,6 +792,7 @@ structure NFRCodes (C : Ctx) : Prop where
   ppr : C.code.lookup fPrependPair = some (pprParams.map (fun p => (p, ShapeHOL.one)), pprBody C, .one)
   -- the walk
   nt : NTCodes C
+  nfs : NFSCodes C
   w : C.code.lookup fW = some (pmap kParams, whnfE C fWB, .one)
   fv : C.code.lookup fInternFVar = some ([(lEty, .one), (lIw, .one)], fvarBody, .one)
   i1 : C.code.lookup ExI.fInst1F = some ([pFu, pH, ExI.pV, ExI.pD].map (fun p => (p, ShapeHOL.one)),

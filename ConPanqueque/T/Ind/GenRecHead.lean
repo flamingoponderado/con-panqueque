@@ -1,3 +1,4 @@
+import ConPanqueque.T.Ind.CtxTrG
 import ConPanqueque.T.Ind.GenRecCheck
 import ConPanqueque.T.Ind.ClassCtorRec
 import ConPanqueque.T.Ind.LargeElim
@@ -475,6 +476,7 @@ structure GACodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   ccv : C.code.lookup fCcv = some (ccvParams.map (fun p => (p, ShapeHOL.one)), ccvBody C, .one)
   csr : C.code.lookup fCsr = some (csrParams.map (fun p => (p, ShapeHOL.one)), csrBody C, .one)
   pim : C.code.lookup fPim = some (Decl.pmParams.map (fun p => (p, ShapeHOL.one)), pimBody C, .one)
+  non : C.code.lookup Decl.fNon = some ([Decl.pmN].map (fun p => (p, ShapeHOL.one)), Decl.pinMemBody C Decl.natOpPins, .one)
   nz : C.code.lookup fNz0 = some ([(nzU, ShapeHOL.one)], nzBody, .one)
   lea : C.code.lookup fLea = some (leaParams.map (fun p => (p, ShapeHOL.one)), leaBody, .one)
   lgd : C.code.lookup fLgd = some (lgdParams.map (fun p => (p, ShapeHOL.one)), lgdBody, .one)
@@ -560,7 +562,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
   have hlay := hok.heapLay
   have hrlen : p.recs.length < 2 ^ 58 := hrl58
   have hcsrC : CSRCodes mode C :=
-    ⟨hc.gcc, hc.pim, hc.gb.crs.cro.k, hc.gb.crs.cro.ac, hc.ccv, hc.csr⟩
+    ⟨hc.gcc, hc.pim, hc.non, hc.gb.crs.cro.k, hc.gb.crs.cro.ac, hc.ccv, hc.csr⟩
   refine specR_callNIH (C := ctxH C H1) gaX fCsr csrParams [vv gaOrl, .const 0, vv gaNrl] (csrBody C)
     [cellA C orl, BitVec.ofNat 64 0, BitVec.ofNat 64 p.recs.length] (by decide) rfl (by decide) hc.csr
     ⟨by simp +decide [sev, Env.get_cons], rfl, by simp +decide [sev, Env.get_cons], trivial⟩
@@ -682,7 +684,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
       ∃ o, w = cellA C o ∧ PRep C H' o (fun H o xs => PRep C H o (fun H o cc => CCRep C H o cc) xs) xss)
     (fun a w s' st ⟨hrun, H', o, hp', hw, hr, hsr⟩ => ⟨H', hp', ⟨hrun, o, hw, hr⟩, hsr⟩)
     (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu ccsParams _ rfl hlk) (by
-      have h := ccs_spec (σ := σ) mode ra (ctxH C H4) (ctxOK_H hok H4) hs (by ctx_tr hc.ccs) p
+      have h := ccs_spec (σ := σ) mode ra (ctxH C H4) (ctxOK_H hok H4) hs (by ctx_trg hc.ccs) p
         (p.formers.map (·.type)) rfl hml 0 0
         rd ms2 oms (tmBlkR_mono hpC4 hT2) params (fun m hm => (hmem2 m hm).2.1) (by omega)
         (fun m hm => (hmem2 m hm).2.2.1) (fun m hm => (hmem2 m hm).2.2.2)
@@ -847,7 +849,7 @@ theorem ga_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssum
       w = cellA C o ∧ PRep C H o (fun H o t => RRRep C H o t) r.2)
     (fun r w s' st ⟨EH, envM, H, o, h1, h2, h3, h4, h5⟩ => ⟨_, ⟨EH, envM, H, o, rfl, h1, h2, h3, h5⟩, h4⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu gbParams _ rfl hlk)
-      (gb_spec mode ra (ctxH C H9) (ctxOK_H hok H9) hs hpl (by ctx_tr hc.gb) hg hF hL p (by unfold BlockShape.k; omega) hlr hks
+      (gb_spec mode ra (ctxH C H9) (ctxOK_H hok H9) hs hpl (by ctx_trg hc.gb) hg hF hL p (by unfold BlockShape.k; omega) hlr hks
         ⟨p.nP, params, ms2, fTC, rd.slots, xss, elim, []⟩ opm osl hpml (blkAt_mono hpm hpC9) hsl
         (slotBlk_mono hpC9 hsb) hxb (by show p.nP < _; omega)
         (fun sl h c C' ihs e => (hcb sl h c C' ihs e).1) oms (tmBlkR_mono hpC9 hT2)

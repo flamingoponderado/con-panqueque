@@ -40,9 +40,9 @@ structure ILCodes (σ : Type) (C : Ctx) : Prop where
   recsAt : C.code.lookup fIndRecsAt = some ([(sB, .one), (sN, .one), (sI, .one), (sL, .one)], olFun4 fIndRec sR, .one)
   typesAt : C.code.lookup fIndTypesAt = some ([(sB, .one), (sN, .one), (sI, .one), (sL, .one)], olFun4 fIndType sR, .one)
   declF : ∀ k, k < 3 → C.code.lookup (fIdF k) = some ([(sB, .one), (sN, .one), (sI, .one)], recFun indDeclSpec indDeclInits (vv (slotName k)), .one)
-  typeF : ∀ k, k < 10 → C.code.lookup (fItF k) = some ([(sB, .one), (sN, .one), (sI, .one)], recFun indTypeSpec indTypeInits (vv (slotName k)), .one)
+  typeF : ∀ k, k < 15 → C.code.lookup (fItF k) = some ([(sB, .one), (sN, .one), (sI, .one)], recFun indTypeSpec indTypeInits (vv (slotName k)), .one)
   ctorF : ∀ k, k < 8 → C.code.lookup (fIcF k) = some ([(sB, .one), (sN, .one), (sI, .one)], recFun indCtorSpec indCtorInits (vv (slotName k)), .one)
-  recF : ∀ k, k < 10 → C.code.lookup (fIrF k) = some ([(sB, .one), (sN, .one), (sI, .one)], recFun indRecSpec indRecInits (vv (slotName k)), .one)
+  recF : ∀ k, k < 11 → C.code.lookup (fIrF k) = some ([(sB, .one), (sN, .one), (sI, .one)], recFun indRecSpec indRecInits (vv (slotName k)), .one)
   ruleF : ∀ k, k < 3 → C.code.lookup (fRuF k) = some ([(sB, .one), (sN, .one), (sI, .one)], recFun ruleSpec ruleInits (vv (slotName k)), .one)
 
 theorem ILCodes.toH {C : Ctx} (cc : ILCodes σ C) (H : List (BitVec 64)) : ILCodes σ (ctxH C H) :=

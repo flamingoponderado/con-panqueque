@@ -94,7 +94,7 @@ def decSetsI (st : EStore) (ds : List IDeclaration) (j : Nat) : Option (List INa
     if pRole st ds[j] = 1 then
       match strLit st (tyOf ds[j]) with
       | some s =>
-        (decOpsE st ds (skipNI st ds (j + 1)) 8 (j + 1)).bind fun os =>
+        (decOpsE st ds (skipNI st ds (j + 1)) 11 (j + 1)).bind fun os =>
           (PinAccI.finish { toolchain := s, ops := os }).bind fun p =>
             have : ds.length - skipNI st ds (j + 1) < ds.length - j := by
               have := skipNI_ge st ds (j + 1); omega
@@ -379,7 +379,7 @@ theorem decSetsI_sound (st : EStore) (ds : List IDeclaration) (hA : denoteN st.n
           rcases hcase with ⟨_, hrole⟩ | ⟨h1, _⟩ | ⟨h1, _⟩ | ⟨h1, _⟩
           · have htc : tcString st cv.type = some s := by
               have := strLit_tc st _ s hs; rwa [hdj] at this
-            obtain ⟨hgo, -⟩ := go_ops st ds hA hden (done ++ pOpt) s e 8 (j + 1) [] os hos
+            obtain ⟨hgo, -⟩ := go_ops st ds hA hden (done ++ pOpt) s e 11 (j + 1) [] os hos
             rw [List.drop_eq_getElem_cons hj]
             have hstep : decodePinsGoI st done cur (ds[j] :: ds.drop (j + 1)) =
                 decodePinsGoI st (done ++ pOpt) (some { toolchain := s }) (ds.drop (j + 1)) := by

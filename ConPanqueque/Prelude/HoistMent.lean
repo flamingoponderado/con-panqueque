@@ -474,7 +474,7 @@ theorem mentP_step {C : Ctx} (hok : CtxOK C) (hc : WC.MxCodes C) {s : AState} (h
     cases d with
     | indDecl block nP =>
       obtain ⟨-, -, -, -, ob, hob, h3, h4', h59, -⟩ := hr
-      obtain ⟨os, hlen, hblk, hcie⟩ := h4' C.H (fun _ _ _ h => h)
+      obtain ⟨os, hlen, hblk, hcie, -⟩ := h4' C.H (fun _ _ _ h => h)
       refine step_seq (step_loadW hzBk (offE hzDk 2) (o + 2) _ h3 (hD _ (by simp [hzVars])) (sev_off _ C hzDk o 2 gDk1)) ?_
       refine step_seq (step_loadW hzQn2 (vv hzBk) ob _ hblk.1 (hD _ (by simp [hzVars]))
         (by simp (config := {decide := true}) [sev, vv, T.Env.get_cons])) ?_

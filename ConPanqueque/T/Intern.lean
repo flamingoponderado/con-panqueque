@@ -841,7 +841,7 @@ theorem internLamE_eq (s : AState) (ty b : EIdx)
         have h2 : s.store.scratchOn = true → s.store.scr.lams.find? ⟨ty, b⟩ = none := by
           intro hon; rw [hon] at hf; simpa [ETables.findBind] using hf
         have T := twoTier_miss_size s.store.pers.lams s.store.scr.lams s.store.scratchOn
-          (EStore.bindHasScratchChild ty b) ⟨ty, b⟩ (s.store.derOfBindAt 19 ty b) (mkN ETag.lam 0) (mkN ETag.lam 1)
+          (EStore.bindHasScratchChild ty b) ⟨ty, b⟩ (s.store.derOfBindAt 29 ty b) (mkN ETag.lam 0) (mkN ETag.lam 1)
           (by rw [e1, hpm]) h2
         rw [hint] at hP hS
         simp only at hP hS
@@ -906,7 +906,7 @@ theorem internForallEE_eq (s : AState) (ty b : EIdx)
         have h2 : s.store.scratchOn = true → s.store.scr.foralls.find? ⟨ty, b⟩ = none := by
           intro hon; rw [hon] at hf; simpa [ETables.findBind, show (ETag.forallE == ETag.lam) = false from rfl, show (ETag.forallE == ETag.forallE) = true from rfl] using hf
         have T := twoTier_miss_size s.store.pers.foralls s.store.scr.foralls s.store.scratchOn
-          (EStore.bindHasScratchChild ty b) ⟨ty, b⟩ (s.store.derOfBindAt 23 ty b) (mkN ETag.forallE 0) (mkN ETag.forallE 1)
+          (EStore.bindHasScratchChild ty b) ⟨ty, b⟩ (s.store.derOfBindAt 31 ty b) (mkN ETag.forallE 0) (mkN ETag.forallE 1)
           (by rw [e1, hpm]) h2
         rw [hint] at hP hS
         simp only at hP hS

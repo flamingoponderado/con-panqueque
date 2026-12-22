@@ -19,8 +19,6 @@ theorem parseBytes_of_feedAll {s s' : AState} (hok : StateOK s) (hoff : s.store.
   unfold tailRun at ht
   obtain ⟨x, s1, hfc, hrest⟩ := AM.bind_ok ht
   rw [parseBytes, ite_eq_right (by omega)]
-  rw [bind_ok_apply (show (pure PUnit.unit : AM PUnit) s = .ok (PUnit.unit, s) from rfl)]
-  simp only
   rw [bind_ok_apply (stateD_init_probe hok hoff hp)]
   rw [bind_ok_apply hfc]
   cases x with

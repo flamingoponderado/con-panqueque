@@ -1,6 +1,9 @@
 import ConPanqueque.Scan.KeyFun
 
-/-! # `keyEnd` in Pancake: skip the key's plain bytes, then the closing quote or `0`. -/
+/-! # `keyEnd` in Pancake: skip the key's plain bytes, then the closing quote.
+
+Without the quote the function stops: con-leche either has no key there, which every caller rejects,
+or goes on past a backslash, and no exporter escapes a character of a key. -/
 
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
@@ -23,11 +26,11 @@ def lowerTest : ExpHOL 64 := .cmp .lower (.op .sub [vv sC, .const 97]) (.const 2
 
 def isLowerN (c : Nat) : Bool := decide (97 ≤ c) && decide (c ≤ 122)
 
-/-- The general path: `skipKey` from `i`, then the closing quote or `0`. -/
+/-- The general path: `skipKey` from `i`, then the closing quote. -/
 def keTail : ProgHOL 64 :=
   .seq (.call (some (some (.local, sK), none)) fSkipKey [vv sB, vv sN, vv sI])
     (.seq (bAt sY (vv sK))
-      (.ite (.cmp .equal (vv sY) (.const 34)) (.return (vv sK)) (.return (.const 0))))
+      (.ite (.cmp .equal (vv sY) (.const 34)) (.return (vv sK)) hang))
 
 /-- `keyEnd(b, n, i)`: an inline loop over lowercase letters first; if a quote stops it, that is
 the answer, otherwise `skipKey` goes on from there. -/
@@ -112,13 +115,14 @@ theorem skipL_le_self (p : Nat → Bool) (bs : List UInt8) :
     · exact Nat.le_refl _
 
 theorem keTail_spec (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 : Nat)
-    (hb : BytesAt u A bs) (hi : i0 ≤ bs.length) (hc : SkipKeyCode u) (wk wy : BitVec 64)
+    (v : BitVec 64)
+    (hv : (byteL bs (skipL isKeyN bs i0)).toNat = 34 → v = BitVec.ofNat 64 (keyEndL bs i0)) (hb : BytesAt u A bs) (hi : i0 ≤ bs.length) (hc : SkipKeyCode u) (wk wy : BitVec 64)
     (lb : u.locals.lookup sB = some (.val (.word A)))
     (ln : u.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
     (li : u.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i0))))
     (lk0 : u.locals.lookup sK = some (.val (.word wk)))
     (ly0 : u.locals.lookup sY = some (.val (.word wy))) :
-    RetSpec u keTail (BitVec.ofNat 64 (keyEndL bs i0)) := by
+    RetSpec u keTail v := by
   have hL : bs.length < 2 ^ 64 := by have := hb.2.2.1; omega
   have hle := skipL_le_length isKeyN bs _ i0 rfl hi
   unfold keTail
@@ -147,26 +151,20 @@ theorem keTail_spec (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Lis
   refine retSpec_ite hcmp (fun hw => ?_) (fun hw => ?_)
   · have h34 : (byteL bs (skipL isKeyN bs i0)).toNat = 34 := by
       cases hh : decide ((byteL bs (skipL isKeyN bs i0)).toNat = 34) <;> simp_all [bw]
-    have hv : keyEndL bs i0 = skipL isKeyN bs i0 := by
+    have hk : keyEndL bs i0 = skipL isKeyN bs i0 := by
       simp only [keyEndL]; rw [ite_eq_left (by simpa [byteL] using h34)]
-    rw [hv]
+    rw [hv h34, hk]
     obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u2 sK _ (by lk [u2]; exact lk1)
     exact Or.inr ⟨r1, r2, r3, r4, r5, r6⟩
-  · have h34 : ¬ (byteL bs (skipL isKeyN bs i0)).toNat = 34 := by intro h; simp [bw, h] at hw
-    have hv : keyEndL bs i0 = 0 := by
-      simp only [keyEndL]; rw [ite_eq_right (by simpa [byteL] using h34)]
-    rw [hv]
-    right
-    rw [evaluateHOLFiniteState_eq_evaluate_def u2 (.return _)]
-    simp [evalHOLExact, shapeOfHOLExact, Flapjack.Pancake.PanLang.sizeOfShapeWithContextHOL,
-      emptyLocalsHOLFinite, u2]
+  · exact Or.inl (hang_stop u2)
 
 theorem keFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List UInt8) (i0 : Nat)
-    (hb : BytesAt t A bs) (hi : i0 ≤ bs.length) (hc : SkipKeyCode t)
+    (v : BitVec 64)
+    (hv : (byteL bs (skipL isKeyN bs i0)).toNat = 34 → v = BitVec.ofNat 64 (keyEndL bs i0)) (hb : BytesAt t A bs) (hi : i0 ≤ bs.length) (hc : SkipKeyCode t)
     (lb : t.locals.lookup sB = some (.val (.word A)))
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 bs.length))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 i0)))) :
-    RetSpec t keFun (BitVec.ofNat 64 (keyEndL bs i0)) := by
+    RetSpec t keFun v := by
   have hL : bs.length < 2 ^ 64 := by have := hb.2.2.1; omega
   unfold keFun
   refine retSpec_dec (w := 1) (by simp [evalHOLExact]) ?_
@@ -183,8 +181,8 @@ theorem keFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List
   subst hn
   obtain ⟨m0, d0, c0, g0, b0, lb0, ln0, -, -, -, -, -⟩ := hI
   have hi1 := skipL_le_length isLowerN bs _ i0 rfl hi
-  rw [← keyEndL_lower bs i0]
-  generalize skipL isLowerN bs i0 = i1 at hres hi1 ⊢
+  rw [← keyEndL_lower bs i0, ← skipL_absorb isKeyN isLowerN lower_key bs _ i0 rfl] at hv
+  generalize skipL isLowerN bs i0 = i1 at hres hi1 hv
   refine retSpec_seq hu ?_ m0 d0 g0 c0 b0
   refine retSpec_dec (w := 0) (by simp [evalHOLExact]) ?_
   let u := setVarHOLFinite sY (.val (.word 0)) u0
@@ -208,19 +206,19 @@ theorem keFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : List
       refine Nat.lt_of_not_le (fun hge => ?_)
       have : byteL bs i1 = 0 := by simp [byteL, List.getElem?_eq_none hge]
       rw [this] at h34; simp at h34
-    have hv : keyEndL bs i1 = i1 := by
-      have hk : skipL isKeyN bs i1 = i1 := by
-        rw [skipL_step isKeyN bs i1 hlt]
-        have : bs[i1].toNat = 34 := by simpa [byteL, List.getElem?_eq_getElem hlt] using h34
-        simp [this, isKeyN]
+    have hk : skipL isKeyN bs i1 = i1 := by
+      rw [skipL_step isKeyN bs i1 hlt]
+      have : bs[i1].toNat = 34 := by simpa [byteL, List.getElem?_eq_getElem hlt] using h34
+      simp [this, isKeyN]
+    have hv' : keyEndL bs i1 = i1 := by
       simp only [keyEndL, hk]
       rw [ite_eq_left (by simpa [byteL] using h34)]
-    rw [hv]
+    rw [hv (by rw [hk]; exact h34), hv']
     obtain ⟨r1, r2, r3, r4, r5, r6⟩ := return_vv u2 sI _ (by lk [u2]; exact hres1)
     exact Or.inr ⟨r1, r2, r3, r4, r5, r6⟩
   · refine retSpec_dec (w := 0) (by simp [evalHOLExact]) ?_
     let u3 := setVarHOLFinite sK (.val (.word 0)) u2
-    exact keTail_spec u3 A bs i1 (bytesAt_congr hbu rfl rfl rfl) hi1
+    exact keTail_spec u3 A bs i1 v hv (bytesAt_congr hbu rfl rfl rfl) hi1
       (by unfold SkipKeyCode at hc ⊢; rw [show u3.code = t.code from c1]; exact hc) 0 (BitVec.ofNat 64 (byteL bs i1).toNat)
       (by lk [u3, u2]; exact lb1) (by lk [u3, u2]; exact ln1) (by lk [u3, u2]; exact hres1) (by lk [u3])
       (by lk [u3, u2])
@@ -232,8 +230,18 @@ theorem keyEnd_refines (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : B
     (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
     (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat)))) :
     RetSpec t keFun (BitVec.ofNat 64 (ConLeche.Frontend.keyEnd b j).toNat) := by
-  rw [keyEnd_eq hp _ j rfl]
-  exact keFun_spec t A b.data.toList j.toNat hb (by simpa using hj) hc lb (by simpa using ln) li
+  exact keFun_spec t A b.data.toList j.toNat _ (fun h => by rw [keyEnd_eq hp _ j rfl (by simpa [byteL] using h)])
+    hb (by simpa using hj) hc lb (by simpa using ln) li
+
+/-- **`keyEnd` in Pancake is `keyEndU`**, which is con-leche's `keyEnd` where the key has no backslash. -/
+theorem keyEndU_refines (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray) (hp : Plat b)
+    (hb : BytesAt t A b.data.toList) (j : USize) (hj : j.toNat ≤ b.size) (hc : SkipKeyCode t)
+    (lb : t.locals.lookup sB = some (.val (.word A)))
+    (ln : t.locals.lookup sN = some (.val (.word (BitVec.ofNat 64 b.size))))
+    (li : t.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat)))) :
+    RetSpec t keFun (BitVec.ofNat 64 (keyEndU b j).toNat) :=
+  keFun_spec t A b.data.toList j.toNat _ (fun _ => by rw [keyEndU_eq hp j]) hb (by simpa using hj) hc lb
+    (by simpa using ln) li
 
 end
 

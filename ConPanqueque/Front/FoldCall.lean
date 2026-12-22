@@ -58,16 +58,15 @@ def foldCallP (ePS : ExpHOL 64) : ProgHOL 64 :=
   .seq (.assign .local kN0 (.load .one (vv kRB)))
     (.seq (.call (some (some (.local, kR1), none)) fFold [vv kRB, .const 0, vv kN0, ePS]) (.return (vv kR1)))
 
-set_option maxRecDepth 8000 in
 theorem foldCodes_St {mode : ConLeche.CheckMode} {C : Ctx} (hc : FoldCodes mode C) (St : EStore) :
-    FoldCodes mode (ctxSt C St) := by ctx_tr hc
+    FoldCodes mode (ctxSt C St) := foldCodes_newS hc (fe := C.fe) rfl St C.EH C.envM C.tblM C.H
 
 theorem ILCodes.toSt {C : Ctx} (cc : ILCodes σ C) (St : EStore) : ILCodes σ (ctxSt C St) :=
   ⟨cc.nc, cc.sc, cc.ic, cc.cN, cc.cI, cc.cP, cc.cV, cc.rulesN, cc.ctorsN, cc.recsN, cc.typesN, cc.rulesAt, cc.ctorsAt,
     cc.recsAt, cc.typesAt, cc.declF, cc.typeF, cc.ctorF, cc.recF, cc.ruleF⟩
 
 theorem frontCodes_St {C : Ctx} (h : FrontCodes σ C) (St : EStore) : FrontCodes σ (ctxSt C St) :=
-  ⟨h.hsc, h.hnc, h.hhc, h.hlc, h.cNth, h.cSafe, h.cHintV, h.cStr, h.cApp, h.cLam, h.cAll, h.cLet, h.cProj, h.cLs, h.cConst, h.cBVar, h.cSort, h.cSucc, h.cParam, h.cMax, h.cImax, h.cNNum, h.cNStr, h.fApp, h.fLam, h.fAll, h.fLet, h.fProj, h.fConst, h.fNum, h.fStrN, h.fThm, h.fOpq, h.fAx, h.fQt, h.cQK, h.fDef, h.cLnPl, h.cLnS0, h.cLnIx, h.cLnNx, h.l1, h.l2, h.l3, h.l4, h.l5, h.l6, h.l7, h.l8, h.l9, h.l10, h.l11, h.l12, h.l14, h.l15, h.l16, h.l21, h.l22, h.l18, h.l19, h.cLnKB, h.ilc.toSt St, h.cCL, h.cRL, h.l23, h.cLitS, h.cQN, h.cRN, h.cLitW, h.cLitB, h.l13, h.l20, h.cMul, h.cAdd, h.cDec, h.cFast, h.l7f, h.cFastAll, h.cFastLam, h.l8f, h.l9f, h.cFastLet, h.cFastLetB, h.l10f, h.cFastStr, h.cFastStrT, h.l5f, h.cFastNum, h.l6f, h.cFastConst, h.l11f⟩
+  ⟨h.hsc, h.hnc, h.hhc, h.hlc, h.cNth, h.cSafe, h.cHintV, h.cStr, h.cApp, h.cLam, h.cAll, h.cLet, h.cProj, h.cLs, h.cConst, h.cBVar, h.cSort, h.cSucc, h.cParam, h.cMax, h.cImax, h.cNNum, h.cNStr, h.fApp, h.fLam, h.fAll, h.fLet, h.fProj, h.fConst, h.fNum, h.fStrN, h.fThm, h.fOpq, h.fAx, h.fQt, h.cQK, h.fDef, h.cLnPl, h.cLnS0, h.cLnIx, h.cLnNx, h.l1, h.l2, h.l3, h.l4, h.l5, h.l6, h.l7, h.l8, h.l9, h.l10, h.l11, h.l12, h.l14, h.l15, h.l16, h.l21, h.l22, h.l18, h.l19, h.cLnKB, h.ilc.toSt St, h.cCL, h.cRL, h.l23, h.cLitS, h.cQN, h.cRN, h.cLitW, h.cLitB, h.l13, h.l20, h.cHexB, h.cLitBy, h.l24, h.cMul, h.cAdd, h.cDec, h.cFast, h.l7f, h.cFastAll, h.cFastLam, h.l8f, h.l9f, h.cFastLet, h.cFastLetB, h.l10f, h.cFastStr, h.cFastStrT, h.l5f, h.cFastNum, h.l6f, h.cFastConst, h.l11f⟩
 
 theorem declsRel_St {C : Ctx} {F rb capD : Nat} {H : List (BitVec 64)} {ds : Array IDeclaration}
     (h : DeclsRel C F rb capD H ds) (St : EStore) : DeclsRel (ctxSt C St) F rb capD H ds := by

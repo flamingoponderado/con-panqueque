@@ -154,7 +154,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     (hkq : C.code.lookup Quot.fKq = some (kdParams.map (fun p => (p, ShapeHOL.one)), Quot.kqBody C, .one))
     (hqc : Quot.QCodes mode C) (hfr : ConPanqueque.Front.FrontOK C)
     (hA : denoteN C.St.ns default = some .anonymous)
-    (s : AState) :
+    (hns : cv.name ≠ C.pins.names[PIN_STRING]!) (s : AState) :
     SpecR (σ := σ) (Pre C s (kdParams.zip [cellA C q, wv, 0])) (kaBody C) s
       (checkDecl mode pins C.fe (.axiomDecl cv)) (PostStep C) := by
   refine specR_prologue (postStep_locals C) (kd_none C _) ?_
@@ -179,7 +179,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
         ⟨ctxNewT C a EH envM tblM H, ⟨EH, envM, tblM, H, rfl, hpE, hpH, hokN, hgt, hfl, hlp⟩, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu kdParams _ rfl hlk)
         (Quot.kqSound_spec ra mode pins C hok hqc hs hpl hg hF hL hfr hA cv (by simp [hqs', hq]) q
-          ⟨o, ks, hn, hl, ht, hb, by omega, hkl, hks, htyD⟩ _))
+          ⟨o, ks, hn, hl, ht, hb, by omega, hkl, hks, htyD⟩ hns _))
       (fun a w s5 C5 ⟨EH, envM, tblM, H, eC, hpE, hpH, hokN, hgt, hfl, hlp⟩ => ?_)
     subst eC
     exact specR_returnI _ w (by simp +decide [Env.get])
@@ -187,6 +187,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
   refine specR_ifI _ 0 (by simp +decide [sev, Env.get]; exact cmpEq_idxW_f hq) (fun h => absurd rfl h) (fun _ => ?_)
   refine specR_atEntry fun ta hta => ?_
   unfold pinQuotSound
+  refine specR_runBind (strBefore_run hok hta.sr.pins rfl hns mode pins C.fe) ?_
   refine specR_runBind (pinAt_run hok hta.sr.pins _ (by decide)) ?_
   have hq' : ¬ ((cv.name == C.pins.names[PIN_QUOT_SOUND]!) = true) := by simp [hqs', hq]
   rw [ite_bindM, if_neg hq']
@@ -199,7 +200,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     (fun a w s' H' => checkConstantVal mode C.fe cv false false true s = .ok (a, s'))
     (fun a w s' st ⟨hrun, H', hp', hsr⟩ => ⟨H', hp', hrun, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-      (specR_run (ccv_full mode C hok hc.k.g hc.k.p hc.pim ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb hc.cB
+      (specR_run (ccv_full mode C hok hc.k.g hc.k.p hc.pim hc.non ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb hc.cB
         hc.bvb hc.hf hc.cF hc.fvb hc.atc hc.al hc.crff hc.crf hc.ens C.fe rfl cv false false true q o hn hl ht hb
         (by omega) ks hkl hks s)))
     (fun _ w s1 H1 hp1' _ => ?_)
@@ -248,13 +249,13 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
   refine sguard PIN_PROPEXT (by decide) 0 (by decide) _ _ (by simp +decide [Env.get_cons])
     (by simp +decide [Env.get_cons, Env.get, kdParams, ctxEnv]) (fun he Γ' hB' => ?_) (fun h1 => ?_)
   · simp only [prog_eq]
-    exact Quot.stdPropext_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq
+    exact Quot.stdPropext_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq hns
       (by rw [bang_eq hok PIN_PROPEXT (by decide)]; exact he) H1 hp1' s1 Γ' hB' _
   have h1' : cv.name ≠ C.pins.names[PIN_PROPEXT]! := by rw [bang_eq hok PIN_PROPEXT (by decide)]; exact h1
   refine sguard PIN_CHOICE (by decide) 1 (by decide) _ _ (by simp +decide [Env.get_cons])
     (by simp +decide [Env.get_cons, Env.get, kdParams, ctxEnv]) (fun he Γ' hB' => ?_) (fun h2 => ?_)
   · simp only [prog_eq]
-    exact Quot.stdChoice_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq h1'
+    exact Quot.stdChoice_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq hns h1'
       (by rw [bang_eq hok PIN_CHOICE (by decide)]; exact he) H1 hp1' s1 Γ' hB' _
   have h2' : cv.name ≠ C.pins.names[PIN_CHOICE]! := by rw [bang_eq hok PIN_CHOICE (by decide)]; exact h2
   have hsf := stdAxiomOk_false hok hp1 C.fe cv h1' h2'
@@ -266,7 +267,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     have he' : cv.name = C.pins.names[PIN_TRUST_COMPILER]! := by
       rw [bang_eq hok PIN_TRUST_COMPILER (by decide)]; exact he
     simp only [← he', beq_self_eq_true, ↓reduceIte, bind_assoc, prog_eq]
-    exact Quot.stdTrust_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq H1 hp1' s1 Γ' hB' _
+    exact Quot.stdTrust_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq hns H1 hp1' s1 Γ' hB' _
   have h3' : cv.name ≠ C.pins.names[PIN_TRUST_COMPILER]! := by
     rw [bang_eq hok PIN_TRUST_COMPILER (by decide)]; exact h3
   have h3b : (cv.name == C.pins.names[PIN_TRUST_COMPILER]!) = false := by simpa using h3'
@@ -281,7 +282,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     have he' : cv.name = C.pins.names[PIN_OF_REDUCE_NAT]! := by
       rw [bang_eq hok PIN_OF_REDUCE_NAT (by decide)]; exact he
     simp only [← he', beq_self_eq_true, Bool.true_or, ↓reduceIte, bind_assoc, prog_eq]
-    exact Quot.stdOfRedNat_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq he' H1 hp1' s1 Γ' hB' _
+    exact Quot.stdOfRedNat_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq hns he' H1 hp1' s1 Γ' hB' _
   have h4' : cv.name ≠ C.pins.names[PIN_OF_REDUCE_NAT]! := by
     rw [bang_eq hok PIN_OF_REDUCE_NAT (by decide)]; exact h4
   have h4b : (cv.name == C.pins.names[PIN_OF_REDUCE_NAT]!) = false := by simpa using h4'
@@ -296,7 +297,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     have he' : cv.name = C.pins.names[PIN_OF_REDUCE_BOOL]! := by
       rw [bang_eq hok PIN_OF_REDUCE_BOOL (by decide)]; exact he
     simp only [h4b, ← he', beq_self_eq_true, Bool.false_or, ↓reduceIte, bind_assoc, prog_eq]
-    exact Quot.stdOfRedBool_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq h4' he' H1 hp1' s1 Γ' hB' _
+    exact Quot.stdOfRedBool_spec ra mode C hok hqc hpl hg hF hL hfr hA cv q hrc hnq hns h4' he' H1 hp1' s1 Γ' hB' _
   -- `sorryAx`
   refine specR_envLoadI (C := ctxH C H1) kdL _ (C.PO + PIN_SORRY_AX) _ (by decide) rfl (hok1.pinsRel.2.1 _ hsz) ?_
   by_cases h6 : cv.name = C.pins.names[PIN_SORRY_AX]
@@ -308,6 +309,7 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
   have hp1 : s1.pins = C.pins := ht1.sr.pins
   have hr := axTail_run C.fe cv s1 C.pins hp1 (by rw [hok.pinsRel.1]) h1 h2 h3 h4 h5 h6
   refine specR_congr (m' := (do
+      strGateAfter C.fe (IDeclaration.axiomDecl cv)
       flushCaches
       let b ← basisNamesOk (IDeclaration.axiomDecl cv)
       if b = true then pure C.fe else do
@@ -315,7 +317,9 @@ theorem ka_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
         fail e)) ?_ ?_
   · rw [← bind_assoc]
     exact bind_run_of hr
-  -- the flush
+  -- the string gate, the flush
+  refine specR_atEntry fun tg htg => ?_
+  refine specR_runBind (strAfter_run hok1 htg.sr.pins rfl hns _) ?_
   refine specR_flushTopI hok1 hpl false flushCaches rfl (by decide) ?_
   -- the reserved names
   refine specR_atEntry fun t4 ht4 => ?_

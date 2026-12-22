@@ -302,27 +302,15 @@ theorem lt_of_byteAt {b : ByteArray} (hp : Plat b) {i : USize} (h : byteAt b i =
       rw [byteAt_eq hp i]; simp [List.getElem?_eq_none (by simp; omega : b.data.toList.length ≤ i.toNat)]
     rw [this] at h; simp at h
 
-/-- What a successful `scanQuotedNat` gives: the closing quote `c` ends the digit run after `v`. -/
-theorem scanQuotedNat_facts {b : ByteArray} (hp : Plat b) {v e : USize} {n : Nat}
-    (h : ConLeche.Frontend.scanQuotedNat b v = .ok n e) :
-    ∃ c : USize, v.toNat < b.size ∧ c.toNat < b.size ∧ e.toNat = c.toNat + 1 ∧ (v + 1).toNat = v.toNat + 1 ∧
-      c.toNat = skipDigitsL b.data.toList (v + 1).toNat ∧ n = ConLeche.Frontend.readNatAt b (v + 1) c := by
-  unfold ConLeche.Frontend.scanQuotedNat at h
-  by_cases hb : byteAt b v = 34
-  · rw [if_neg (by simp [hb])] at h
-    have hv := lt_of_byteAt hp hb
-    have hv1 : (v + 1).toNat = v.toNat + 1 := ConLeche.Frontend.usizeStep b v ((hp.lt_iff v).mpr hv)
-    by_cases hc : (ConLeche.Frontend.skipDigits b (v + 1) == v + 1 ||
-        byteAt b (ConLeche.Frontend.skipDigits b (v + 1)) != 34) = true
-    · rw [if_pos hc] at h; simp at h
-    · rw [if_neg hc] at h
-      simp only [ScanRes.ok.injEq] at h
-      obtain ⟨rfl, rfl⟩ := h
-      simp only [Bool.or_eq_true, beq_iff_eq, bne_iff_ne, ne_eq, not_or, Decidable.not_not] at hc
-      have hcl := lt_of_byteAt hp hc.2
-      refine ⟨_, hv, hcl, ConLeche.Frontend.usizeStep b _ ((hp.lt_iff _).mpr hcl), hv1,
-        skipDigits_eq hp _ _ rfl, rfl⟩
-  · rw [if_pos (by simp [hb])] at h; simp at h
+/-- What a quoted number's plain form gives: the closing quote `c` ends the digit run after `v`. -/
+theorem quotedNat_facts {b : ByteArray} (hp : Plat b) {v c e : USize} (h : QuotedNat b v c e) :
+    v.toNat < b.size ∧ c.toNat < b.size ∧ e.toNat = c.toNat + 1 ∧ (v + 1).toNat = v.toNat + 1 ∧
+      c.toNat = skipDigitsL b.data.toList (v + 1).toNat := by
+  obtain ⟨h1, h2, h3, h4, rfl⟩ := h
+  have hv := lt_of_byteAt hp h1
+  have hcl := lt_of_byteAt hp h4
+  exact ⟨hv, hcl, ConLeche.Frontend.usizeStep b _ ((hp.lt_iff _).mpr hcl),
+    ConLeche.Frontend.usizeStep b v ((hp.lt_iff v).mpr hv), by rw [h2]; exact skipDigits_eq hp _ _ rfl⟩
 
 /-- `natVal n` at index `i`, `n` in `kW` (below the cap): `litWord` interns it. -/
 def exNatVP : ProgHOL 64 :=
@@ -384,7 +372,7 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     (hcD : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one))
     (s : AState) (Γ : Env) (M : Mem) (D : List MlS) (hD : ∀ x ∈ [kSE, kQ, kN, kW, fx, fh, kD2, kM2, kH2, kL2, kX2, kT2, kY2, kP2, kS2], x ∈ D)
     (st : StateD) (jE cap : Nat) (hrel : TblRel C.H jE cap st.exprs) (hcap : 8 * cap < 2 ^ 64)
-    (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b) (pos e : USize) (n : Nat)
+    (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b) (pos e : USize) (hpos : pos.toNat ≤ b.size) (n : Nat)
     (hr : ConLeche.Frontend.scanQuotedNat b pos = .ok n e) (i : Nat)
     (hTE : Γ.get fTE = some (cellA C jE)) (hC : Γ.get fCap = some (BitVec.ofNat 64 cap))
     (hI : Γ.get fI = some (BitVec.ofNat 64 (min i natCap)))
@@ -393,16 +381,18 @@ theorem natVLine_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok
     SpecR (Inv (σ := σ) C s Γ M D) (natVLineP C) s (parseExprEntryD st i (.natVal n)) (ExPost C jE cap st i) := by
   have hplat := hbuf.plat
   have hsmall := hbuf.small
-  obtain ⟨c, hvb, hcb, hec, hv1, hcs, hn⟩ := scanQuotedNat_facts hplat hr
   unfold natVLineP
   refine specR_retP3 kSE fRecNatVal sB sN sI qnFun (vv kBA) (vv kBN) (vv kPos) (cellA C bufJ)
     (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 pos.toNat) _ (by decide) (by decide) (by decide) (hD _ (by simp)) hcQ
     (by simpa [sev, vv] using hBA) (by simpa [sev, vv] using hBN) (by simpa [sev, vv] using hP)
     (fun t callee ht c1 c2 c3 => slotCall (s := s) (D := D) hok hbuf hsc pos qnFun _ (fun u hb hc l1 l2 l3 =>
-      qnFun_sound u (cellA C bufJ) b hplat hb hc.2.1 pos (Nat.le_of_lt hvb) l1 l2 l3) t callee _ _ ht c1 c2 c3)
-    (fun w3 ⟨ee, hw3, hee, n', hs'⟩ => ?_)
-  have hee' : ee = e := by rw [hr] at hs'; simp only [ScanRes.ok.injEq] at hs'; exact hs'.2.symm
-  subst hee'
+      qnFun_sound u (cellA C bufJ) b hplat hb hc.2.1 pos hpos l1 l2 l3) t callee _ _ ht c1 c2 c3)
+    (fun w3 ⟨ee, hw3, hee, c, hs'⟩ => ?_)
+  obtain ⟨hvb, hcb, hec, hv1, hcs⟩ := quotedNat_facts hplat hs'
+  have hr' := hr
+  rw [quotedNat_scan hs'] at hr'
+  simp only [ScanRes.ok.injEq] at hr'
+  have hn := hr'.1.symm
   let Γ3 : Env := (kSE, w3) :: Γ
   have g3 : ∀ y, y ≠ kSE → Γ3.get y = Γ.get y := fun y h0 => by simp only [Γ3, Env.get_cons, ite_eq_right h0]
   refine specR_assignI kQ _ (BitVec.ofNat 64 (pos.toNat + 1)) (hD _ (by simp))
@@ -524,7 +514,7 @@ theorem natVCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       ConPanqueque.T.Big.addBody C, .one))
     (hcD : C.code.lookup fBigDec = some (bdParams.map (fun p => (p, ShapeHOL.one)), bdBody C, .one))
     (s : AState) (st : StateD) (jN jL jE cap rb capD : Nat) (hrel : TblRel C.H jE cap st.exprs)
-    (hcap : 8 * cap < 2 ^ 64) (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b) (pos e : USize)
+    (hcap : 8 * cap < 2 ^ 64) (bufJ : Nat) (b : ByteArray) (hbuf : BufOK C bufJ b) (pos e : USize) (hpos : pos.toNat ≤ b.size)
     (n : Nat) (hr : ConLeche.Frontend.scanQuotedNat b pos = .ok n e) (i : Nat) :
     SpecR (Inv (σ := σ) C s (lineEnv C jN jL jE cap (BitVec.ofNat 64 (min i natCap)) (BitVec.ofNat 64 pos.toNat)
       bufJ b.size rb capD) [] (ctxLocals ++ natVL)) (natVLineP C) s (parseExprEntryD st i (.natVal n))
@@ -534,7 +524,7 @@ theorem natVCore (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
       simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
       rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;>
         simp +decide [natVL, ctxLocals])
-    st jE cap hrel hcap bufJ b hbuf pos e n hr i (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_I ..)
+    st jE cap hrel hcap bufJ b hbuf pos e hpos n hr i (lineEnv_TE ..) (lineEnv_Cap ..) (lineEnv_I ..)
     (lineEnv_Pos ..) (lineEnv_BA ..) (lineEnv_BN ..)
 
 section
@@ -611,10 +601,16 @@ theorem brNatV {β : Type} {k : StateD ⊕ RecordVerdict → AM β} {R : β → 
   rw [lineEnd_expr hle, applyLine_expr _ _ _ _ hn]
   simp only [bind_assoc, pure_bind]
   have hbuf : BufOK C bufJ b := by have := hfs.buf; rwa [ctxH_self] at this
+  have hpos : v.toNat ≤ b.size := by
+    refine Nat.le_of_lt (lt_of_byteAt hbuf.plat ?_)
+    unfold ConLeche.Frontend.scanQuotedNat at hsc'
+    by_cases hb : byteAt b v = 34
+    · exact hb
+    · simp [hb] at hsc'
   exact specR_exLineCall kR0 fL natVL _ lineArgs _ rfl hx hcL
     (evAll_lineArgs Γ C jN jL jE cap _ _ bufJ b.size rb capD h1 h2 h3 h4 h5 h6 h7 h8 h9 h10)
     (natVL_none C jN jL jE cap _ _ bufJ b.size rb capD) st idx _ hi hfs
-    (natVCore ra C hok hsc hcQ hcR hcW hcB hcM hcA hcD s st jN jL jE cap rb capD hfs.tE hfs.lay.cap8 bufJ b hbuf v e r' hsc' idx)
+    (natVCore ra C hok hsc hcQ hcR hcW hcB hcM hcA hcD s st jN jL jE cap rb capD hfs.tE hfs.lay.cap8 bufJ b hbuf v e hpos r' hsc' idx)
     hk
 
 end

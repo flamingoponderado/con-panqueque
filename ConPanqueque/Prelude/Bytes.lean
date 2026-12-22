@@ -68,7 +68,7 @@ theorem packW_get : ∀ (bs : List UInt8) (i : Nat) (hi : i < bs.length),
       have hlt := leNum_lt (bs.take 8)
       have hlen : (bs.take 8).length ≤ 8 := by simp
       have h64 : leNum (bs.take 8) < 2 ^ 64 :=
-        Nat.lt_of_lt_of_le hlt (by rw [show (2 : Nat) ^ 64 = 256 ^ 8 by norm_num]; exact Nat.pow_le_pow_right (by omega) hlen)
+        Nat.lt_of_lt_of_le hlt (by rw [show (2 : Nat) ^ 64 = 256 ^ 8 by decide]; exact Nat.pow_le_pow_right (by omega) hlen)
       unfold ConPanqueque.Logic.byteW
       rw [BitVec.toNat_ofNat, Nat.mod_eq_of_lt h64, show i % 8 = i by omega,
         leNum_byte (bs.take 8) i (by simp; omega)]
@@ -96,7 +96,7 @@ theorem packed_packW (H : List (BitVec 64)) (r : Nat) (bs : List UInt8)
 def preBytes : ByteArray := ConLeche.Frontend.builtinPreludeText.toUTF8
 
 /-- The prelude's size in bytes. -/
-def preSize : Nat := 15700
+def preSize : Nat := 9014
 
 theorem preBytes_size : preBytes.size = preSize := Text.preludeText_size
 

@@ -22,6 +22,7 @@ structure DeclCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   k : KCodes C Comp.kBodies
   ac : Comp.AllCodes mode C
   pim : C.code.lookup fPim = some (pmParams.map (fun p => (p, ShapeHOL.one)), pimBody C, .one)
+  non : C.code.lookup fNon = some ([pmN].map (fun p => (p, ShapeHOL.one)), pinMemBody C natOpPins, .one)
   ccv : C.code.lookup fCcv = some (ccvParams.map (fun p => (p, ShapeHOL.one)), ccvBody C, .one)
   lso : C.code.lookup fLso = some ([lsQ].map (fun p => (p, ShapeHOL.one)), lsoBody C, .one)
   lsoc : LsoCodes C
@@ -51,50 +52,37 @@ structure DeclCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   npm : NpmCodes mode C
   fnpm : C.code.lookup fNpm = some (npParams.map (fun p => (p, ShapeHOL.one)), npmBody C, .one)
 
-theorem natOpNames_list {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) (n : NIdx) :
-    (natOpNames >>= fun l => (pure (l.contains n) : AM Bool)) s = .ok (pinIn C 14 21 n, s) := by
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
-  simp only [natOpNames, natPredName, natAddName, natSubName, natMulName, natPowName, natBeqName, natBleName,
-    pinNatPred, pinNatAdd, pinNatSub, pinNatMul, pinNatPow, pinNatBeq, pinNatBle, PIN_NAT_PRED, PIN_NAT_ADD,
-    PIN_NAT_SUB, PIN_NAT_MUL, PIN_NAT_POW, PIN_NAT_BEQ, PIN_NAT_BLE]
-  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, h _ (show 14 < pinCount by decide),
-    h _ (show 15 < pinCount by decide), h _ (show 16 < pinCount by decide), h _ (show 17 < pinCount by decide),
-    h _ (show 18 < pinCount by decide), h _ (show 19 < pinCount by decide), h _ (show 20 < pinCount by decide)]
-  simp only [pinIn, List.range', List.any_cons, List.any_nil, Bool.or_false, Nat.reduceAdd, Nat.reduceSub]
-  apply Bool.eq_iff_iff.mpr
-  simp only [Bool.or_eq_true, beq_iff_eq, decide_eq_true_eq, List.mem_cons, List.mem_nil_iff, or_false]
+/-! ## The string literal's gate at a record of one constant
 
+The twin's two gates (`strGateBefore`, `strGateAfter`) act at the declaration storing `String` only.  A record of
+one constant under that name always fails there (its `String` has no projection table), so the program stops at the
+name (`stepKind`) and its record checks know the name is another. -/
 
-def natOpsL (C : Ctx) : List NIdx := (List.range' 14 7).map (fun i => C.pins.names[i]!)
-def divModsL (C : Ctx) : List NIdx := (List.range' 21 8).map (fun i => C.pins.names[i]!)
+/-- The name of a record of one constant whose check runs the string gates. -/
+def oneName : IDeclaration → Option NIdx
+  | .defnDecl cv _ _ => some cv.name
+  | .thmDecl cv _ => some cv.name
+  | .opaqueDecl cv _ => some cv.name
+  | .axiomDecl cv => some cv.name
+  | _ => none
 
-theorem natOpNames_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) :
-    natOpNames s = .ok (natOpsL C, s) := by
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
-  simp only [natOpNames, natPredName, natAddName, natSubName, natMulName, natPowName, natBeqName, natBleName,
-    pinNatPred, pinNatAdd, pinNatSub, pinNatMul, pinNatPow, pinNatBeq, pinNatBle, PIN_NAT_PRED, PIN_NAT_ADD,
-    PIN_NAT_SUB, PIN_NAT_MUL, PIN_NAT_POW, PIN_NAT_BEQ, PIN_NAT_BLE]
-  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, natOpsL, List.range',
-    h _ (show 14 < pinCount by decide), h _ (show 15 < pinCount by decide), h _ (show 16 < pinCount by decide), h _ (show 17 < pinCount by decide), h _ (show 18 < pinCount by decide), h _ (show 19 < pinCount by decide), h _ (show 20 < pinCount by decide)] 
+theorem declStores_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) {d : IDeclaration} {n : NIdx}
+    (hd : oneName d = some n) (hn : n ≠ C.pins.names[PIN_STRING]!) : declStoresString d s = .ok (false, s) := by
+  have h : (n == C.pins.names[PIN_STRING]!) = false := by simpa using hn
+  unfold declStoresString
+  refine (pinAt_step hok hp PIN_STRING (by decide) _).trans ?_
+  cases d <;> simp only [oneName, Option.some.injEq, reduceCtorEq] at hd <;> subst hd <;> exact congrArg (fun b => Except.ok (b, s)) h
 
-theorem divModNames_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) :
-    natDivModNames s = .ok (divModsL C, s) := by
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
-  simp only [natDivModNames, natDivName, natModName, natGcdName, natLandName, natLorName, natXorName,
-    natShiftLeftName, natShiftRightName, pinNatDiv, pinNatMod, pinNatGcd, pinNatLand, pinNatLor, pinNatXor,
-    pinNatShiftLeft, pinNatShiftRight, PIN_NAT_DIV, PIN_NAT_MOD, PIN_NAT_GCD, PIN_NAT_LAND, PIN_NAT_LOR, PIN_NAT_XOR,
-    PIN_NAT_SHIFT_LEFT, PIN_NAT_SHIFT_RIGHT]
-  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, divModsL, List.range',
-    h _ (show 21 < pinCount by decide), h _ (show 22 < pinCount by decide), h _ (show 23 < pinCount by decide), h _ (show 24 < pinCount by decide), h _ (show 25 < pinCount by decide), h _ (show 26 < pinCount by decide), h _ (show 27 < pinCount by decide), h _ (show 28 < pinCount by decide)]
+theorem strBefore_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) {d : IDeclaration} {n : NIdx}
+    (hd : oneName d = some n) (hn : n ≠ C.pins.names[PIN_STRING]!) (mode : ConLeche.CheckMode)
+    (pins : List INatOpPinSet) (fe : IFEnv) : strGateBefore mode pins fe d s = .ok ((), s) := by
+  unfold strGateBefore
+  exact run_bind (declStores_run hok hp hd hn) rfl
 
-theorem rangeL_contains (C : Ctx) (i n : Nat) (x : NIdx) :
-    ((List.range' i n).map (fun j => C.pins.names[j]!)).contains x = pinIn C i (i + n) x := by
-  unfold pinIn
-  rw [show i + n - i = n by omega]
-  induction (List.range' i n) with
-  | nil => rfl
-  | cons a l ih =>
-    simp only [List.map_cons, List.contains_cons, List.any_cons, ih]
+theorem strAfter_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) {d : IDeclaration} {n : NIdx}
+    (hd : oneName d = some n) (hn : n ≠ C.pins.names[PIN_STRING]!) (fe : IFEnv) : strGateAfter fe d s = .ok ((), s) := by
+  unfold strGateAfter
+  exact run_bind (declStores_run hok hp hd hn) rfl
 
 theorem basisUnres_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) (n : NIdx) :
     basisNameUnreserved n s = .ok (!C.pins.reserved.contains n, s) := by
@@ -234,7 +222,7 @@ theorem checkThmVal_ci {mode : ConLeche.CheckMode} {fe : IFEnv} {cv : IConstantV
       let stype ← inferTypeCore mode fe checkFuel 0 cv.type
       let u ← ensureSortCore mode fe checkFuel 0 stype
       let z ← zeroLevel
-      unless ← liftFueled "level comparison" (← lvlEq? u z) do
+      unless ← lvlEq? u z do
         fail (.invalid "type of theorem is not a proposition")
       valueGuards fe cv v
       let vtype ← inferTypeCore mode fe checkFuel 0 v
@@ -256,8 +244,8 @@ theorem kt_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
-    (cv : IConstantVal) (v : EIdx) (q o : Nat)
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
+    (cv : IConstantVal) (hstr : cv.name ≠ C.pins.names[PIN_STRING]!) (v : EIdx) (q o : Nat)
     (hn : C.H[q]? = some (Enc.idxW cv.name)) (hl : C.H[q + 1]? = some (cellA C o))
     (ht : C.H[q + 2]? = some (Enc.idxW cv.type)) (hb : BlkAt C.H o (cv.levelParams.map Enc.idxW))
     (hlen : cv.levelParams.length < 2 ^ 59) (ks : List ConLeche.Name) (hkl : ks.length = cv.levelParams.length)
@@ -269,6 +257,8 @@ theorem kt_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
   unfold checkDecl checkDeclKind
   dsimp only
   simp only [bind_assoc]
+  refine specR_atEntry fun t0 ht0 => ?_
+  refine specR_runBind (strBefore_run hok ht0.sr.pins rfl hstr mode pins C.fe) ?_
   refine UD.specR_heapLoadI' (C := C) kdN _ q _ hn (by decide) (by simp +decide [Env.get, kdParams, ctxEnv]) ?_
   -- the front door
   refine specR_callNIH (C := C) kdX fCcv ccvParams [vv kdQ, .const 0, .const 0, .const 0] (ccvBody C)
@@ -278,7 +268,7 @@ theorem kt_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     (fun a w s' H' => checkConstantVal mode C.fe cv false false false s = .ok (a, s'))
     (fun a w s' st ⟨hrun, H', hp', hsr⟩ => ⟨H', hp', hrun, hsr⟩)
     (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-      (specR_run (ccv_full mode C hok hc.k.g hc.k.p hc.pim ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb hc.cB
+      (specR_run (ccv_full mode C hok hc.k.g hc.k.p hc.pim hc.non ra hs hc.k hc.ac hc.lso hc.lsoc hc.ndh hc.ndg hc.lbb hc.cB
         hc.bvb hc.hf hc.cF hc.fvb hc.atc hc.al hc.crff hc.crf hc.ens C.fe rfl cv false false false q o hn hl ht hb
         (by omega) ks hkl hks s)))
     (fun _ w s1 H1 hp1 hrun1 => ?_)
@@ -344,6 +334,7 @@ theorem kt_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     unfold IFEnv.findTable?; rw [IFEnv.setFlags_find?, IFEnv.setFlags_rawTable?]
   obtain ⟨hfn, hfs⟩ := push_flags_found (C := ctxH C H2) hF hL ci ox EH
   refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => (pure (C.fe.push ci) >>= fun fe₂ => (do
+      strGateAfter fe₂ (IDeclaration.thmDecl cv v)
       flushCaches
       let b ← basisNamesOk (IDeclaration.thmDecl cv v)
       if b = true then pure fe₂ else do
@@ -358,9 +349,11 @@ theorem kt_spec (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (C : Ctx)
     (fun _ w s4 C4 ⟨hs4, H5, eC, hp5⟩ => ?_)
   subst eC hs4
   simp only [pure_bind]
-  -- the flush
+  -- the string gate, the flush
   have hokF : CtxOK (ctxFe (ctxH CI H5) (C.fe.push ci)) :=
     ctxOK_fe (ctxOK_H hokI H5) (fun n => hfP n) (fun n => htP n)
+  refine specR_atEntry fun tg htg => ?_
+  refine specR_runBind (strAfter_run hokF htg.sr.pins rfl hstr _) ?_
   refine specR_flushTopI hokF hpl false flushCaches rfl (by decide) ?_
   -- the reserved names
   simp only [basisNamesOk]
@@ -426,17 +419,23 @@ theorem kcodes_new {C : Ctx} (hc : KCodes C Comp.kBodies) (fe : IFEnv) (EH : Lis
     (envM : Std.HashMap NIdx (BitVec 64)) (H : List (BitVec 64)) : KCodes (ctxNew C fe EH envM H) Comp.kBodies :=
   ⟨hc.g, hc.p, hc.s, hc.i, hc.ewc, hc.ew, hc.ei, hc.ed, hc.ede, hc.eio, hc.bwc, hc.bw, hc.bi, hc.bd, hc.bio⟩
 
-theorem allCodes_new {mode : ConLeche.CheckMode} {C : Ctx} (hac : Comp.AllCodes mode C) (fe : IFEnv)
+/-- An environment over a base with known literal names, those names written in (as `fe_setBase`). -/
+theorem fe_setLits {fe : IFEnv} {l : List NIdx} (h : fe.base.lits = l) :
+    { fe with base := { fe.base with lits := l } } = fe := by subst h; rfl
+
+theorem allCodes_new {mode : ConLeche.CheckMode} {C : Ctx} (hac : Comp.AllCodes mode C) {fe : IFEnv}
+    (hb : fe.base.lits = C.fe.base.lits)
     (EH : List (BitVec 64)) (envM : Std.HashMap NIdx (BitVec 64)) (H : List (BitVec 64)) :
-    Comp.AllCodes mode (ctxNew C fe EH envM H) := by ctx_tr hac
+    Comp.AllCodes mode (ctxNew C fe EH envM H) := by rw [← fe_setLits hb]; ctx_tr hac
 
 end ConPanqueque.T.Decl
 
 namespace ConPanqueque.T.Decl
 open ConPanqueque.T ConPanqueque.T.Knot
 
-theorem declCodes_new {mode : ConLeche.CheckMode} {C : Ctx} (hc : DeclCodes mode C) (fe : IFEnv)
+theorem declCodes_new {mode : ConLeche.CheckMode} {C : Ctx} (hc : DeclCodes mode C) {fe : IFEnv}
+    (hb : fe.base.lits = C.fe.base.lits)
     (EH : List (BitVec 64)) (envM : Std.HashMap NIdx (BitVec 64)) (H : List (BitVec 64)) :
-    DeclCodes mode (ctxNew C fe EH envM H) := by ctx_tr hc
+    DeclCodes mode (ctxNew C fe EH envM H) := by rw [← fe_setLits hb]; ctx_tr hc
 
 end ConPanqueque.T.Decl

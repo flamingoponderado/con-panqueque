@@ -1,4 +1,7 @@
-import ConPanqueque.T.Ind.MotiveLevel
+import ConPanqueque.T.Ind.PiTele
+import ConPanqueque.T.Ind.ReadBlock
+import ConPanqueque.T.Core.FormerSort
+import ConPanqueque.T.Ex.Inst1
 
 /-!
 # A recursor's minor premises (`isMinorAt`, `minorsFrom`)
@@ -15,6 +18,10 @@ namespace ConPanqueque.T.Ind
 
 open ConPanqueque.T ConPanqueque.T.Ex ConPanqueque.T.Knot ConPanqueque.T.Decl ConPanqueque.T.ExSP ConPanqueque.T.ExI
 open ConPanqueque.T.WC ConPanqueque.T.ExS ConPanqueque.T.ExG ConPanqueque.T.ExPre ConPanqueque.T.ExA
+
+/-- The prefix's domains in cells from `op + 1`. -/
+def EElems (H : List (BitVec 64)) (op : Nat) (xs : List EIdx) : Prop :=
+  ∀ j (hj : j < xs.length), H[op + 1 + j]? = some (Enc.idxW xs[j])
 
 def imP := ofString "im_p"
 def imM := ofString "im_m"

@@ -1,5 +1,6 @@
 import ConPanqueque.T.Core.InferApp
 import ConPanqueque.T.Big.NatBin
+import ConPanqueque.T.Str.Proj
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -8,8 +9,10 @@ open ConRon.Arena ConRon.Bridge
 # The literal arm: `inferLit`
 
 A `Nat` numeral (row word `0`) under the `natLit` flag, not above the run's maximum `Nat` size, has type the
-constant `Nat`; a string literal (row word `1`) under the `strLit` flag has type `String`. The twin's failures
-(a flag off, a refused numeral) are halts.
+constant `Nat`; a string literal (row word `1`) under the `strLit` flag, `String` being the literal's structure
+(`strTblOk`), has type `String`; a byte array literal (row word `2`), its constants stored (`litByteFound`) and
+`ByteArray` being the literal's structure (`byteTblOk`), has type `ByteArray`. The twin's failures (a test off, a
+refused numeral) are halts.
 -/
 
 namespace ConPanqueque.T.WC
@@ -242,9 +245,20 @@ def ilCore (C : Ctx) : ProgHOL 64 :=
       (.ite (.cmp .lower (vv ilM) ilSizeE) hang
         (.seq (.assign .local ilS (.load .one (.const (ecell C (C.PO + PIN_NAT))))) (ilConst C)))))
       hang)
-    (.ite (.op .and [vv ilL, .const 2])
-      (.seq (.assign .local ilS (.load .one (.const (ecell C (C.PO + PIN_STRING))))) (ilConst C))
-      hang))))))
+    (.ite (.cmp .equal (vv ilW) (.const 1))
+      (.ite (.op .and [vv ilL, .const 2])
+        (.seq (.call (some (some (.local, ilR), none)) Str.fStrTbl [])
+        (.ite (vv ilR)
+          (.seq (.assign .local ilS (.load .one (.const (ecell C (C.PO + PIN_STRING))))) (ilConst C))
+          hang))
+        hang)
+      (.seq (.call (some (some (.local, ilR), none)) Str.fLitByte [])
+      (.ite (vv ilR)
+        (.seq (.call (some (some (.local, ilR), none)) Str.fByteTbl [])
+        (.ite (vv ilR)
+          (.seq (.assign .local ilS (.load .one (.const (ecell C (C.PO + PIN_BYTE_ARRAY))))) (ilConst C))
+          hang))
+        hang))))))))
 
 def ilBody (C : Ctx) : ProgHOL 64 := prologue ilLocals (ilCore C)
 
@@ -295,6 +309,7 @@ theorem specR_ilSizeIte {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} 
 
 theorem il_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C)
     (hcic : C.code.lookup fInternConst = some ([(lEn, .one), (lEus, .one)], constBody, .one))
+    (hcp : Str.PartCodes C) (B : ProgHOL 64) (hLB : Str.LitByteAt σ C B)
     (s : AState) (e : EIdx) (l : ConLeche.Literal) (hvl : s.store.view e = some (.lit l)) :
     SpecR (σ := σ) (Pre C s (iblParams.zip [Enc.idxW e])) (ilBody C) s (ibLitT C.fe l) (PostK C) := by
   refine specR_prologue (postK_locals C) (il_none C _) ?_
@@ -348,17 +363,55 @@ theorem il_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ctx
     refine specR_gLitI ilL (by decide) ?_
     refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
       (fun _ => ?_)
+    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
+      (fun h => absurd h (by decide))
     unfold ibLitT
     dsimp only
     by_cases hsl : C.fe.strLit = true
     · refine specR_ifI _ 2 (by simp [sev, litW_and2, hsl, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
       rw [ite_eq_left hsl]
+      refine Str.callBR_spec (Str.ROk.strTable _) ilR Str.fStrTbl [] [] (Str.strTblBody C) [] (by decide) rfl
+        (by decide) hcp.st trivial (Str.st_spec C hok hcp s) (fun b => ?_)
+      cases b
+      · exact specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
+      refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+      rw [ite_eq_left rfl]
       unfold pinString
       refine specR_pinAtI hok PIN_STRING (by decide) ilS (by decide) ?_
       exact il_const ra hok hcic _ (by simp) ⟨by decide, by decide⟩
     · have hf : C.fe.strLit = false := by simpa using hsl
       refine specR_ifI _ 0 (by simp [sev, litW_and2, hf, boolW]) (fun h => absurd rfl h) (fun _ => ?_)
       exact specR_hangI
+  | byteArrayVal b =>
+    refine specR_loadI' ilW (vv lRp) P (P + BitVec.ofNat 64 0) 2 (by decide) (by simp) (by simp)
+      (by simpa [encEView, Enc.encLit] using wordsAt_mem0 P 2 (Enc.bytesW b) []) ?_
+    refine specR_dropM ?_
+    refine specR_gLitI ilL (by decide) ?_
+    refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+      (fun _ => ?_)
+    refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
+      (fun _ => ?_)
+    unfold ibLitT
+    dsimp only
+    generalize hfl : C.fe.byteLitStoredBy = fl
+    refine specR_congr (m' := (pure fl : AM Bool) >>= fun g => (if g = true then byteTableOk C.fe else pure false) >>=
+      fun ok => if ok = true then (pinByteArray >>= fun bn => constE bn) else fail (.notImplemented
+        "byte array literals before the ByteArray support declarations, or with a ByteArray that is not the structure ByteArray.mk (data : Array UInt8)")) (by cases fl <;> rfl) ?_
+    refine Str.callBR_spec (Str.ROk.pure _) ilR Str.fLitByte [] [] B [] (by decide) rfl (by decide) hLB.1 trivial
+      (hfl ▸ hLB.2 C.H (List.prefix_refl _) s) (fun g => ?_)
+    cases g
+    · exact specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
+    refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    rw [ite_eq_left rfl]
+    refine Str.callBR_spec (Str.ROk.byteTable _) ilR Str.fByteTbl [] [] (Str.byteTblBody C) [] (by decide) rfl
+      (by decide) hcp.bt trivial (Str.bt_spec C hok hcp s) (fun g => ?_)
+    cases g
+    · exact specR_ifI _ 0 (by simp [sev, boolW]) (fun h => absurd rfl h) (fun _ => specR_hangI)
+    refine specR_ifI _ 1 (by simp [sev, boolW]) (fun _ => ?_) (fun h => absurd h (by decide))
+    rw [ite_eq_left rfl]
+    unfold pinByteArray
+    refine specR_pinAtI hok PIN_BYTE_ARRAY (by decide) ilS (by decide) ?_
+    exact il_const ra hok hcic _ (by simp) ⟨by decide, by decide⟩
 
 end
 

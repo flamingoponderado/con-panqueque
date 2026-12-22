@@ -28,26 +28,21 @@ def fLnNx := ofString "lnnx"
 /-- What the four words say about the line. -/
 def ScanOut (b : ByteArray) (rec : LineRec) (next : USize) (wt ws wi wn : BitVec 64) : Prop :=
   wt = BitVec.ofNat 64 (plTag (recPl rec)) ∧ wn = BitVec.ofNat 64 next.toNat ∧
-  (rec ≠ .blank → PlOK b wt ws (recPl rec) ∧
-    ∃ j0 ik idx j', lineEnd j0 ik idx (recPl rec) = .ok rec j' ∧ wi = BitVec.ofNat 64 (min idx natCap))
+  PlOK b wt ws (recPl rec) ∧
+    ∃ j0 ik idx j', lineEnd j0 ik idx (recPl rec) = .ok rec j' ∧ wi = BitVec.ofNat 64 (min idx natCap)
 
 theorem lineOut_rec {b : ByteArray} {i : USize} {rec : LineRec} {next : USize} (hs : scanLineFwd b i = .ok rec next)
     {u : PanSemStateFiniteExact 64 σ} (h : LineOut b i u) :
     u.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 next.toNat))) ∧
-    ((rec = .blank ∧ u.locals.lookup sPl = some (.val (.word 0))) ∨
-     (rec ≠ .blank ∧ ∃ (ik : UInt8) (idx : Nat) (wpl ws0 : BitVec 64) (j0 j' : USize),
+    (∃ (ik : UInt8) (idx : Nat) (wpl ws0 : BitVec 64) (j0 j' : USize),
         u.locals.lookup sIdx = some (.val (.word (BitVec.ofNat 64 (min idx natCap)))) ∧
         u.locals.lookup sPl = some (.val (.word wpl)) ∧
         u.locals.lookup (slotName 0) = some (.val (.word ws0)) ∧ PlOK b wpl ws0 (recPl rec) ∧
-        lineEnd j0 ik idx (recPl rec) = .ok rec j')) := by
-  obtain ⟨rec', next', hs', hI, hc⟩ := h
+        lineEnd j0 ik idx (recPl rec) = .ok rec j') := by
+  obtain ⟨rec', next', hs', hI, ik, idx, pl, wpl, ws0, j0, j', h1, h2, h3, h4, h5, h6⟩ := h
   rw [hs] at hs'; simp only [ScanRes.ok.injEq] at hs'; obtain ⟨rfl, rfl⟩ := hs'
-  refine ⟨hI, ?_⟩
-  rcases hc with ⟨hb, hp, -⟩ | ⟨ik, idx, pl, wpl, ws0, j0, j', h1, h2, h3, h4, h5, h6⟩
-  · exact Or.inl ⟨hb, hp⟩
-  · have hpl := lineEnd_pl h6; subst hpl
-    refine Or.inr ⟨fun hb => ?_, ik, idx, wpl, ws0, j0, j', h2, h3, h4, h5, h6⟩
-    subst hb; simp [recPl, lineEnd] at h6
+  have hpl := lineEnd_pl h6; subst hpl
+  exact ⟨hI, ik, idx, wpl, ws0, j0, j', h2, h3, h4, h5, h6⟩
 
 theorem lk_word {u : PanSemStateFiniteExact 64 σ} {x : MlS} {w w' : BitVec 64}
     (h : u.locals.lookup x = some (.val (.word w))) (h' : u.locals.lookup x = some (.val (.word w'))) : w = w' := by
@@ -103,19 +98,15 @@ theorem specR_scanPhase {α : Type} {m : AM α} {R : α → BitVec 64 → AState
   refine lc Γ3 kNx fLnNx sI _ (hD _ (by simp)) (by simp) hc4 (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hBA)
     (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hBN)
     (by rw [g3 _ (by decide) (by decide) (by decide)]; exact hLI) (fun wn ⟨u4, ho4, hl4⟩ => ?_)
-  refine hk wt ws wi wn ⟨?_, ?_, fun hnb => ?_⟩
-  · rcases (lineOut_rec hs ho1).2 with ⟨hb, hp⟩ | ⟨hnb, ik, idx, wpl, ws0, j0, j', -, hp, -, hpl, -⟩
-    · subst hb; exact (lk_word hl1 hp)
-    · rw [lk_word hl1 hp]; exact plOK_tag_eq hpl
+  refine hk wt ws wi wn ⟨?_, ?_, ?_⟩
+  · obtain ⟨ik, idx, wpl, ws0, j0, j', -, hp, -, hpl, -⟩ := (lineOut_rec hs ho1).2
+    rw [lk_word hl1 hp]; exact plOK_tag_eq hpl
   · exact (lk_word hl4 (lineOut_rec hs ho4).1)
   · have ht1 : wt = BitVec.ofNat 64 (plTag (recPl rec)) := by
-      rcases (lineOut_rec hs ho1).2 with ⟨hb, -⟩ | ⟨-, ik, idx, wpl, ws0, j0, j', -, hp, -, hpl, -⟩
-      · exact absurd hb hnb
-      · rw [lk_word hl1 hp]; exact plOK_tag_eq hpl
-    rcases (lineOut_rec hs ho2).2 with ⟨hb, -⟩ | ⟨-, ik2, idx2, wpl2, ws2, j02, j2', -, hp2, hs2, hpl2, -⟩
-    · exact absurd hb hnb
-    rcases (lineOut_rec hs ho3).2 with ⟨hb, -⟩ | ⟨-, ik3, idx3, wpl3, ws3, j03, j3', hi3, -, -, -, hle3⟩
-    · exact absurd hb hnb
+      obtain ⟨ik, idx, wpl, ws0, j0, j', -, hp, -, hpl, -⟩ := (lineOut_rec hs ho1).2
+      rw [lk_word hl1 hp]; exact plOK_tag_eq hpl
+    obtain ⟨ik2, idx2, wpl2, ws2, j02, j2', -, hp2, hs2, hpl2, -⟩ := (lineOut_rec hs ho2).2
+    obtain ⟨ik3, idx3, wpl3, ws3, j03, j3', hi3, -, -, -, hle3⟩ := (lineOut_rec hs ho3).2
     refine ⟨?_, j03, ik3, idx3, j3', hle3, lk_word hl3 hi3⟩
     rw [lk_word hl2 hs2, ht1, ← plOK_tag_eq hpl2]; exact hpl2
 

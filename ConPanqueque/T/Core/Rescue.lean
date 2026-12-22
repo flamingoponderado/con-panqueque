@@ -8,7 +8,7 @@ open ConRon.Arena
 # `majorToCtorRescue`: the dispatch
 
 A single rule; its constructor's record; the constructor's family's record; then the K branch, or the
-structure-η branch at the table `etaRescueTable?` finds, or the `And` branch (each a callee). Every miss answers
+structure-η branch at the table `etaRescueTable?` finds (each a callee). Every miss answers
 the major itself.
 -/
 
@@ -31,7 +31,6 @@ def rsE := ofString "rse"
 def rsX := ofString "rsx"
 def fRk := ofString "rescueK"
 def fRe := ofString "rescueEta"
-def fRa := ofString "rescueAnd"
 def rkR := ofString "rkr"
 def rkJ := ofString "rkj"
 def rkT := ofString "rkt"
@@ -367,8 +366,7 @@ def rsBody (C : Ctx) : ProgHOL 64 := prologue rsLocals
   (.ite (.cmp .notEqual (vv rsE) (.const 0))
   (.seq (.call (some (some (.local, rsX), none)) fRe [vv kFu, vv kD, vv rsQ, vv rsJ, vv rsT, vv pmM, vv rsF, .op .sub [vv rsE, .const 1]])
   (.return (vv rsX)))
-  (.seq (.call (some (some (.local, rsX), none)) fRa [vv kFu, vv kD, vv rsQ, vv rsJ, vv rsT, vv pmM])
-  (.return (vv rsX)))))))))))))))))))))
+  (.return (vv pmM))))))))))))))))))))
 
 section
 variable {σ : Type}
@@ -377,17 +375,16 @@ theorem rs_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ rsLocals → (ctxEnv C ++ pmParams.zip vals).get x = none :=
   Knot.params_none C rsLocals pmParams vals (by decide) (by decide)
 
-structure RsCodes (C : Ctx) (Brk Bre Bra : ProgHOL 64) : Prop where
+structure RsCodes (C : Ctx) (Brk Bre : ProgHOL 64) : Prop where
   mg : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one)
   mp : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one)
   lq : C.code.lookup fLq = some (lqParams.map (fun p => (p, ShapeHOL.one)), lqBody, .one)
   er : C.code.lookup fEr = some (erParams.map (fun p => (p, ShapeHOL.one)), erBody C, .one)
   rk : C.code.lookup fRk = some (rkParams.map (fun p => (p, ShapeHOL.one)), Brk, .one)
   re : C.code.lookup fRe = some (reParams.map (fun p => (p, ShapeHOL.one)), Bre, .one)
-  ra : C.code.lookup fRa = some (rkParams.map (fun p => (p, ShapeHOL.one)), Bra, .one)
 
-theorem rs_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) (Brk Bre Bra : ProgHOL 64)
-    (hc : RsCodes C Brk Bre Bra) (s : AState) (d : Nat) (c : NIdx) (isK : Bool) (rules : List IRecRule)
+theorem rs_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) (Brk Bre : ProgHOL 64)
+    (hc : RsCodes C Brk Bre) (s : AState) (d : Nat) (c : NIdx) (isK : Bool) (rules : List IRecRule)
     (rw : BitVec 64) (m : EIdx) (hrules : RulesE C.EB C.EH rw rules)
     (hK : ∀ (H : List (BitVec 64)) s1 (rl : IRecRule) qr cvj cnP nF T qj, C.H <+: H → RuleE C.EB C.EH qr rl →
       CIE C.EB C.EH qj (.ctorInfo cvj cnP nF T) →
@@ -399,11 +396,7 @@ theorem rs_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
       TblE C.EB C.EH o tbl →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (reParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C qr, ecell C qj,
         Enc.idxW T, Enc.idxW m, ecell C qT, ecell C o])) Bre s1
-        (rescueEta mode (knot mode C n) C.fe d rl cvj cnP T m cvT caps tbl) (PostK (ctxH C H)))
-    (hA : ∀ (H : List (BitVec 64)) s1 (rl : IRecRule) qr cvj cnP nF T qj, C.H <+: H → RuleE C.EB C.EH qr rl →
-      CIE C.EB C.EH qj (.ctorInfo cvj cnP nF T) →
-      SpecR (σ := σ) (Pre (ctxH C H) s1 (rkParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C qr, ecell C qj,
-        Enc.idxW T, Enc.idxW m])) Bra s1 (rescueAnd mode (knot mode C n) C.fe d rl cvj cnP T m) (PostK (ctxH C H))) :
+        (rescueEta mode (knot mode C n) C.fe d rl cvj cnP T m cvT caps tbl) (PostK (ctxH C H))) :
     SpecR (σ := σ) (Pre C s (pmParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, boolW isK, rw,
       Enc.idxW m])) (rsBody C) s (majorToCtorRescue mode (knot mode C n) C.fe d c isK rules m) (PostK C) := by
   refine specR_prologue (Knot.postK_locals C) (rs_none C _) ?_
@@ -508,15 +501,8 @@ theorem rs_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C) 
           subst hr
           refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
             (fun _ => ?_)
-          refine specR_bindPure ?_
-          refine specR_callKH (C := ctxH C H1) rsX fRa rkParams [vv kFu, vv kD, vv rsQ, vv rsJ, vv rsT, vv pmM] Bra
-            [BitVec.ofNat 64 n, BitVec.ofNat 64 d, ecell C qr, ecell C qj, Enc.idxW T, Enc.idxW m] (by decide) rfl
-            (by decide) hc.ra
-            ⟨by simp +decide [Env.get, pmParams, ctxEnv], by simp +decide [Env.get, pmParams, ctxEnv],
-              by simp; rfl, by simp, by simp, by simp +decide [Env.get, pmParams, ctxEnv], trivial⟩
-            (hA H1 s rl qr cvj cnP nF T qj hp1 hrule hcij) (fun r s2 H2 hp2 => ?_)
-          exact specR_returnI _ (Enc.idxW r) (by simp)
-            (fun t ht => ⟨H2, hp1.trans hp2, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+          exact specR_returnI _ (Enc.idxW m) (by simp +decide [Env.get, pmParams, ctxEnv])
+            (fun t ht => ⟨H1, hp1, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
         · obtain ⟨ot, hw, hotE, htb⟩ := hr
           subst hw
           refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact ecell_succ_ne hok hotE)

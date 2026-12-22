@@ -123,9 +123,9 @@ end
 /-- The fixed locals of the object loop. -/
 def fixedLocals : List MlS := [sB, sN, sI, sG, sW, sS, sC, sK, sV, sKK, sE2]
 
-theorem slotName_fixed : ∀ k, k < 10 → ∀ x ∈ fixedLocals, slotName k ≠ x := by decide
+theorem slotName_fixed : ∀ k, k < 15 → ∀ x ∈ fixedLocals, slotName k ≠ x := by decide
 
-theorem slotName_inj : ∀ k, k < 10 → ∀ k', k' < 10 → k ≠ k' → slotName k ≠ slotName k' := by decide
+theorem slotName_inj : ∀ k, k < 15 → ∀ k', k' < 15 → k ≠ k' → slotName k ≠ slotName k' := by decide
 
 /-! ## The code table the scanner needs -/
 
@@ -212,7 +212,7 @@ structure KCtx (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray
   scratch : ∀ x ∈ [sC, sK, sV, sKK, sE2], ∃ w, u.locals.lookup x = some (.val (.word w))
   slotsOK : ∀ k (hk : k < slots.length), ∃ w, u.locals.lookup (slotName k) = some (.val (.word w)) ∧
     SlotOK b w slots[k]
-  short : slots.length ≤ 10
+  short : slots.length ≤ 15
   hj : j.toNat < b.size
   hv : v.toNat ≤ b.size
 
@@ -236,7 +236,7 @@ theorem advance_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ
     (li : ∃ w, u.locals.lookup sI = some (.val (.word w)))
     (hslots : ∀ k (hk : k < slots.length), ∃ w, u.locals.lookup (slotName k) = some (.val (.word w)) ∧
       SlotOK b w slots[k])
-    (hshort : slots.length ≤ 10) (hE : E.toNat ≤ b.size + 64) (hn : slots.length = nS)
+    (hshort : slots.length ≤ 15) (hE : E.toNat ≤ b.size + 64) (hn : slots.length = nS)
     (hR : objLoop sp b E false (seen ||| bit) slots = R) :
     ∃ u', evaluateHOLFiniteState u (advance bit) = (none, u') ∧ ObjI sp nS t A b R u' := by
   obtain ⟨ww, lw⟩ := lw
@@ -256,7 +256,7 @@ theorem advance_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ
   rw [ConsLoop.assign_local u2 sI (vv sE2) (BitVec.ofNat 64 E.toNat) wi (eval_vv u2 sE2 _ (by lk [u2, u1]; exact lE))
     (by lk [u2, u1]; exact li)]
   let u3 := setVarHOLFinite sI (.val (.word (BitVec.ofNat 64 E.toNat))) u2
-  have hfx : ∀ k, k < 10 → ∀ x ∈ fixedLocals, slotName k ≠ x := slotName_fixed
+  have hfx : ∀ k, k < 15 → ∀ x ∈ fixedLocals, slotName k ≠ x := slotName_fixed
   refine ⟨u3, rfl, m0, d0, c0, g0, b0, by lk [u3, u2, u1]; exact lb, by lk [u3, u2, u1]; exact ln, ?_,
     E, false, seen ||| bit, slots, hE, hn, by lk [u3], by lk [u3, u2]; rfl, by lk [u3, u2, u1], ?_,
     Or.inl ⟨by lk [u3, u2, u1]; exact lg, hR⟩⟩
@@ -329,19 +329,19 @@ theorem act_natSet (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) 
   have hcu : ScanCodes u := hc.congr hk.code
   obtain ⟨e0, le0⟩ := hk.scratch sE2 (by simp)
   have hcall := call3_ret u sE2 fNumEnd sB sN sI neFun (vv sB) (vv sN) (vv sV) A
-    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) (BitVec.ofNat 64 (ConLeche.Frontend.numEnd b v).toNat) e0
+    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) (BitVec.ofNat 64 (numEndU b v).toNat) e0
     (by decide) (by decide) (by decide) hcu.2.2.2.2.1 (eval_vv u sB _ hk.lb) (eval_vv u sN _ hk.ln)
     (eval_vv u sV _ hk.lv) le0
-    (fun callee h1 h2 h3 => numEnd_refines (callEntryStateHOLFinite u callee) A b hp
+    (fun callee h1 h2 h3 => numEndU_refines (callEntryStateHOLFinite u callee) A b hp
       (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) v hk.hv
       ((hcu.entry rfl callee).2.1) h1 h2 h3)
   simp only [actCode, callTo]
   rcases hcall with hs | ⟨u1, hu1, m1, d1, g1, k1, b1, le1, lo1⟩
   · exact Or.inl (seq_stop u _ _ hs)
   rw [seq_normal _ hu1]
-  obtain ⟨E, hE⟩ : ∃ E, E = ConLeche.Frontend.numEnd b v := ⟨_, rfl⟩
+  obtain ⟨E, hE⟩ : ∃ E, E = numEndU b v := ⟨_, rfl⟩
   rw [← hE] at le1
-  have hne := numEnd_eq hp v hk.hv
+  have hne := numEndU_eq hp v hk.hv
   rw [← hE] at hne
   have hEl : E.toNat ≤ b.size := by
     have := numEndL_le b.data.toList v.toNat (by simp; exact hk.hv); rw [hne]; simpa using this
@@ -380,7 +380,7 @@ theorem act_natSet (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) 
   rw [seq_normal _ hu2]
   have hR' : objLoop sp b E false (seen ||| bit)
       (slots.set sl (.n (ConLeche.Frontend.readNatAt b v E))) = R := by
-    rw [← hR]; unfold contAfter stepVal; simp only [← hE]
+    rw [← hR]; unfold contAfter stepVal; simp only [numEnd_eqU hp v hk.hv (by rw [← hE]; intro h; exact hEv (by rw [h])), ← hE]
     have : (E == v) = false := beq_eq_false_iff_ne.mpr (fun h => hEv (by rw [h]))
     rw [this]; simp only [Bool.false_eq_true, ↓reduceIte, applyUpd]
     rw [ite_eq_left (USize.lt_iff_toNat_lt.mpr hjE)]
@@ -458,10 +458,10 @@ theorem adv_from_ctx (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ
     ⟨_, q sI (by simp [fixedLocals]) (by decide) _ hk.li⟩ hslots (by rw [hlen]; exact hk.short) hE (by rw [hlen, hn]) hR
 
 /-- The slots of a state that changed only fixed locals. -/
-theorem slots_keep (b : ByteArray) (u u2 : PanSemStateFiniteExact 64 σ) (slots : List SVal) (hshort : slots.length ≤ 10)
-    (hlo : ∀ y, (∀ k, k < 10 → y ≠ slotName k) → u2.locals.lookup y = u.locals.lookup y)
+theorem slots_keep (b : ByteArray) (u u2 : PanSemStateFiniteExact 64 σ) (slots : List SVal) (hshort : slots.length ≤ 15)
+    (hlo : ∀ y, (∀ k, k < 15 → y ≠ slotName k) → u2.locals.lookup y = u.locals.lookup y)
     (hs : ∀ k (hk : k < slots.length), ∃ w, u.locals.lookup (slotName k) = some (.val (.word w)) ∧ SlotOK b w slots[k])
-    (hkeep : ∀ k, k < 10 → u2.locals.lookup (slotName k) = u.locals.lookup (slotName k)) :
+    (hkeep : ∀ k, k < 15 → u2.locals.lookup (slotName k) = u.locals.lookup (slotName k)) :
     ∀ k (hk : k < slots.length), ∃ w, u2.locals.lookup (slotName k) = some (.val (.word w)) ∧ SlotOK b w slots[k] :=
   fun k hk => by rw [hkeep k (by omega)]; exact hs k hk
 
@@ -483,19 +483,19 @@ theorem act_natDrop (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ)
   have hcu : ScanCodes u := hc.congr hk.code
   obtain ⟨e0, le0⟩ := hk.scratch sE2 (by simp)
   have hcall := call3_ret u sE2 fNumEnd sB sN sI neFun (vv sB) (vv sN) (vv sV) A
-    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) (BitVec.ofNat 64 (ConLeche.Frontend.numEnd b v).toNat) e0
+    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 v.toNat) (BitVec.ofNat 64 (numEndU b v).toNat) e0
     (by decide) (by decide) (by decide) hcu.2.2.2.2.1 (eval_vv u sB _ hk.lb) (eval_vv u sN _ hk.ln)
     (eval_vv u sV _ hk.lv) le0
-    (fun callee h1 h2 h3 => numEnd_refines (callEntryStateHOLFinite u callee) A b hp
+    (fun callee h1 h2 h3 => numEndU_refines (callEntryStateHOLFinite u callee) A b hp
       (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) v hk.hv
       ((hcu.entry rfl callee).2.1) h1 h2 h3)
   simp only [actCode, callTo]
   rcases hcall with hs | ⟨u1, hu1, m1, d1, g1, k1, b1, le1, lo1⟩
   · exact Or.inl (seq_stop u _ _ hs)
   rw [seq_normal _ hu1]
-  obtain ⟨E, hE⟩ : ∃ E, E = ConLeche.Frontend.numEnd b v := ⟨_, rfl⟩
+  obtain ⟨E, hE⟩ : ∃ E, E = numEndU b v := ⟨_, rfl⟩
   rw [← hE] at le1
-  have hne := numEnd_eq hp v hk.hv
+  have hne := numEndU_eq hp v hk.hv
   rw [← hE] at hne
   have hEl : E.toNat ≤ b.size := by
     have := numEndL_le b.data.toList v.toNat (by simp; exact hk.hv); rw [hne]; simpa using this
@@ -516,7 +516,7 @@ theorem act_natDrop (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ)
   have hjE : j.toNat < E.toNat := by omega
   simp only [bw, hjE, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
   have hR' : objLoop sp b E false (seen ||| bit) slots = R := by
-    rw [← hR]; unfold contAfter stepVal; simp only [← hE]
+    rw [← hR]; unfold contAfter stepVal; simp only [numEnd_eqU hp v hk.hv (by rw [← hE]; intro h; exact hEv (by rw [h])), ← hE]
     have : (E == v) = false := beq_eq_false_iff_ne.mpr (fun h => hEv (by rw [h]))
     rw [this]; simp only [Bool.false_eq_true, ↓reduceIte, applyUpd]
     rw [ite_eq_left (USize.lt_iff_toNat_lt.mpr hjE)]
@@ -547,24 +547,9 @@ theorem act_binder (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) 
     (fun callee h1 h2 h3 => biFun_sound (callEntryStateHOLFinite u callee) A b hp
       (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) v (by omega) h1 h2 h3)
   simp only [actCode, callTo]
-  rcases hcall with hs | ⟨w, u1, ⟨E, rfl, hbi, hE0⟩, hu1, m1, d1, g1, k1, b1, le1, lo1⟩
+  rcases hcall with hs | ⟨w, u1, ⟨E, rfl, hEl, rbi, hbi⟩, hu1, m1, d1, g1, k1, b1, le1, lo1⟩
   · exact Or.inl (seq_stop u _ _ hs)
   rw [seq_normal _ hu1]
-  have hv16 : ∀ k : Nat, k ≤ 16 → (v + USize.ofNat k).toNat = v.toNat + k := fun k hk =>
-    usize_add_toNat hp.bits v k (by omega)
-  have hEl : E.toNat ≤ v.toNat + 16 := by
-    rw [← hbi]; unfold ConLeche.Frontend.scanBinderInfo
-    split
-    · simp
-    split
-    · rw [show (v + 9) = v + USize.ofNat 9 from rfl, hv16 9 (by decide)]; omega
-    split
-    · rw [show (v + 10) = v + USize.ofNat 10 from rfl, hv16 10 (by decide)]; omega
-    split
-    · rw [show (v + 16) = v + USize.ofNat 16 from rfl, hv16 16 (by decide)]; omega
-    split
-    · rw [show (v + 14) = v + USize.ofNat 14 from rfl, hv16 14 (by decide)]; omega
-    · simp
   have li1 : u1.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) := by
     rw [lo1 sI (by decide)]; exact hk.li
   rw [ite_word u1 _ _ _ _ (eval_lower u1 (vv sI) (vv sE2) j.toNat E.toNat (by omega) (by omega)
@@ -575,8 +560,7 @@ theorem act_binder (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) 
   simp only [bw, hjE, ↓reduceIte, ne_eq, show ¬ (1 : BitVec 64) = 0 from by decide, not_false_eq_true]
   have hR' : objLoop sp b E false (seen ||| bit) slots = R := by
     rw [← hR]; unfold contAfter stepVal; simp only [hbi]
-    have : (E == 0) = false := beq_eq_false_iff_ne.mpr hE0
-    rw [this]; simp only [Bool.false_eq_true, ↓reduceIte, applyUpd]
+    simp only [applyUpd]
     rw [ite_eq_left (USize.lt_iff_toNat_lt.mpr hjE)]
   obtain ⟨u3, hu3, hI⟩ := adv_from_ctx sp nS t A b R u u1 j v E seen bit slots slots hk m1 d1 k1 g1 b1
     (fun y _ hy => lo1 y hy) le1
@@ -719,7 +703,7 @@ theorem act_hints (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (
       (bytesAt_congr hb (by exact hk.mem) (by exact hk.dom) (by exact hk.be)) (hcu.entry rfl callee).hint v hk.hv
       h1 h2 h3)
   simp only [actCode, callTo]
-  rcases hcall with hs | ⟨w, u1, ⟨E, rfl, hEl, xs, hnl⟩, hu1, m1, d1, g1, k1, b1, le1, lo1⟩
+  rcases hcall with hs | ⟨w, u1, ⟨E, rfl, hEl, xs, hnl, -⟩, hu1, m1, d1, g1, k1, b1, le1, lo1⟩
   · exact Or.inl (seq_stop u _ _ hs)
   rw [seq_normal _ hu1]
   have li1 : u1.locals.lookup sI = some (.val (.word (BitVec.ofNat 64 j.toNat))) := by
@@ -1136,7 +1120,7 @@ variable {σ : Type}
 
 theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray)
     (hp : Plat b) (hb : BytesAt t A b.data.toList) (hc : ScanCodes t) (R : ScanRes (List SVal))
-    (hks : ∀ e ∈ sp.keys, ActOKX t nS e.2.2) (hn10 : nS ≤ 10)
+    (hks : ∀ e ∈ sp.keys, ActOKX t nS e.2.2) (hn10 : nS ≤ 15)
     (u : PanSemStateFiniteExact 64 σ) (hu : ObjI sp nS t A b R u)
     (hg : u.locals.lookup sG = some (.val (.word 1))) :
     Stop (evaluateHOLFiniteState (decClockHOLFinite u) (objBody sp)).1 ∨
@@ -1374,20 +1358,20 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
   -- keyEnd
   obtain ⟨wk, lk0⟩ := hscr1 sK (by simp)
   have hcall1 := call3_ret v1 sK fKeyEnd sB sN sI keFun (vv sB) (vv sN) (.op .add [vv sI, .const 1]) A
-    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 (j + 1).toNat) (BitVec.ofNat 64 (ConLeche.Frontend.keyEnd b (j + 1)).toNat) wk
+    (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 (j + 1).toNat) (BitVec.ofNat 64 (keyEndU b (j + 1)).toNat) wk
     (by decide) (by decide) (by decide) hcu.2.2.2.2.2.2.2.2.2.2.1
     (eval_vv v1 sB _ (by lk [v1, v0]; exact lb)) (eval_vv v1 sN _ (by lk [v1, v0]; exact ln))
     (by rw [eval_add_c v1 sI _ _ li1, hj1]; congr 3; apply BitVec.eq_of_toNat_eq; simp [BitVec.toNat_add]; try omega)
     lk0
-    (fun callee h1 h2 h3 => keyEnd_refines (callEntryStateHOLFinite v1 callee) A b hp
+    (fun callee h1 h2 h3 => keyEndU_refines (callEntryStateHOLFinite v1 callee) A b hp
       (bytesAt_congr hb (by exact m0) (by exact d0) (by exact b0)) (j + 1) (by omega)
       (hcu.entry rfl callee).2.2.1 h1 h2 h3)
   rcases hcall1 with hs | ⟨u1, hu1, m1, d1, g1, k1, b1, lke, lo1⟩
   · exact Or.inl (seq_stop v1 _ _ hs)
   rw [seq_normal _ hu1]
-  obtain ⟨ke, hke⟩ : ∃ ke, ke = ConLeche.Frontend.keyEnd b (j + 1) := ⟨_, rfl⟩
-  rw [← hke] at lke hstep
-  have hkeL := keyEnd_eq hp _ (j + 1) rfl
+  obtain ⟨ke, hke⟩ : ∃ ke, ke = keyEndU b (j + 1) := ⟨_, rfl⟩
+  rw [← hke] at lke
+  have hkeL := keyEndU_eq hp (j + 1)
   rw [← hke, hj1] at hkeL
   have hz := eval_eq_c u1 sK ke.toNat 0 (usz_lt ke) (by decide) lke
   rw [show BitVec.ofNat 64 0 = (0 : BitVec 64) from rfl] at hz
@@ -1397,7 +1381,7 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
     exact Or.inl (stop_hang u1)
   simp only [bw, hk0, ↓reduceIte, ne_eq, not_true_eq_false]
   have hk0' : (ke == 0) = false := beq_eq_false_iff_ne.mpr (fun h => hk0 (by rw [h]; rfl))
-  rw [hk0'] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
+  rw [keyEnd_eqU hp (j + 1) (by rw [← hke]; intro h; exact hk0 (by rw [h]; rfl)), ← hke, hk0'] at hstep; simp only [Bool.false_eq_true, ↓reduceIte] at hstep
   obtain ⟨hkel, hjke⟩ := keyEndL_lt b.data.toList (j.toNat + 1) (by rw [← hkeL]; exact hk0)
   rw [← hkeL] at hkel hjke
   replace hkel : ke.toNat < b.size := by simpa using hkel
@@ -1442,7 +1426,7 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
   have hcall3 := call4_ret u2 sKK fKeyAt sB sN sI sL kaFun (vv sB) (vv sN) (vv sI)
     (.op .sub [vv sK, .op .add [vv sI, .const 1]]) A (BitVec.ofNat 64 b.size) (BitVec.ofNat 64 j.toNat)
     (BitVec.ofNat 64 (ke - (j + 1)).toNat)
-    (BitVec.ofNat 64 (ConLeche.Frontend.keyAt b j (ke - (j + 1))).ctorIdx) wq (by decide)
+    (BitVec.ofNat 64 (ConLeche.Frontend.keyOfMember b j ke).ctorIdx) wq (by decide)
     (by rw [k2, k1]; exact hcu.2.2.2.2.2.2.2.2.2.2.2.2.1)
     (eval_vv u2 sB _ (by rw [lo2 sB (by decide), lof sB (by decide)]; lk [v1, v0]; exact lb))
     (eval_vv u2 sN _ (by rw [lo2 sN (by decide), lof sN (by decide)]; lk [v1, v0]; exact ln))
@@ -1455,7 +1439,7 @@ theorem obj_step (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A
     (by rw [lo2 sKK (by decide), lof sKK (by decide)]; exact lq0)
     (fun callee h1 h2 h3 h4 => keyAt_refines (callEntryStateHOLFinite u2 callee) A b hp
       (bytesAt_congr hb (by exact m2.trans (m1.trans m0)) (by exact d2.trans (d1.trans d0))
-        (by exact b2.trans (b1.trans b0))) j (ke - (j + 1)) (by omega) h1 h2 h3 h4)
+        (by exact b2.trans (b1.trans b0))) j ke (by omega) h1 h2 h3 h4)
   rcases hcall3 with hs | ⟨u3, hu3, m3, d3, g3, k3, b3, lq3, lo3⟩
   · exact Or.inl (seq_stop u2 _ _ hs)
   rw [seq_normal _ hu3]
@@ -1501,7 +1485,7 @@ variable {σ : Type}
 `go = 0`, where con-leche's loop has accepted the object (`R = .ok slots j`, the slots related). -/
 theorem objLoopP_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray)
     (hp : Plat b) (hb : BytesAt t A b.data.toList) (hc : ScanCodes t) (R : ScanRes (List SVal))
-    (hks : ∀ e ∈ sp.keys, ActOKX t nS e.2.2) (hn10 : nS ≤ 10)
+    (hks : ∀ e ∈ sp.keys, ActOKX t nS e.2.2) (hn10 : nS ≤ 15)
     (u : PanSemStateFiniteExact 64 σ) (hu : ObjI sp nS t A b R u) :
     Stop (evaluateHOLFiniteState u (objLoopP sp)).1 ∨ ((evaluateHOLFiniteState u (objLoopP sp)).1 = none ∧
       ObjI sp nS t A b R (evaluateHOLFiniteState u (objLoopP sp)).2 ∧
@@ -1534,7 +1518,7 @@ variable {σ : Type}
 
 theorem objStmt_specX (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray)
     (hp : Plat b) (hb : BytesAt t A b.data.toList) (hc : ScanCodes t)
-    (hks : ∀ e ∈ sp.keys, ActOKX t nS e.2.2) (hn10 : nS ≤ 10)
+    (hks : ∀ e ∈ sp.keys, ActOKX t nS e.2.2) (hn10 : nS ≤ 15)
     (i : USize) (hi : i.toNat ≤ b.size) (slots : List SVal) (hlen : slots.length = nS)
     (u : PanSemStateFiniteExact 64 σ)
     (m0 : u.memory = t.memory) (d0 : u.memaddrs = t.memaddrs) (c0 : u.code = t.code) (g0 : u.globals = t.globals)
@@ -1658,7 +1642,7 @@ def RecOut (sp : ObjSpec) (b : ByteArray) (i : USize) (slots : List SVal) (j : U
 
 theorem recBody_specX (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray)
     (hp : Plat b) (hb : BytesAt t A b.data.toList) (hc : ScanCodes t)
-    (hks : ∀ e ∈ sp.keys, ActOKX t nS e.2.2) (hn10 : nS ≤ 10)
+    (hks : ∀ e ∈ sp.keys, ActOKX t nS e.2.2) (hn10 : nS ≤ 15)
     (i : USize) (hi : i.toNat ≤ b.size) (slots : List SVal) (hlen : slots.length = nS)
     (x : MlS) (hx : x = sI ∨ ∃ k, k < nS ∧ x = slotName k)
     (u : PanSemStateFiniteExact 64 σ)
@@ -1737,7 +1721,7 @@ variable {σ : Type}
 
 theorem objStmt_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray)
     (hp : Plat b) (hb : BytesAt t A b.data.toList) (hc : ScanCodes t)
-    (hks : ∀ e ∈ sp.keys, ActOK nS e.2.2) (hn10 : nS ≤ 10)
+    (hks : ∀ e ∈ sp.keys, ActOK nS e.2.2) (hn10 : nS ≤ 15)
     (i : USize) (hi : i.toNat ≤ b.size) (slots : List SVal) (hlen : slots.length = nS)
     (u : PanSemStateFiniteExact 64 σ)
     (m0 : u.memory = t.memory) (d0 : u.memaddrs = t.memaddrs) (c0 : u.code = t.code) (g0 : u.globals = t.globals)
@@ -1762,7 +1746,7 @@ theorem objStmt_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ
 
 theorem recBody_spec (sp : ObjSpec) (nS : Nat) (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArray)
     (hp : Plat b) (hb : BytesAt t A b.data.toList) (hc : ScanCodes t)
-    (hks : ∀ e ∈ sp.keys, ActOK nS e.2.2) (hn10 : nS ≤ 10)
+    (hks : ∀ e ∈ sp.keys, ActOK nS e.2.2) (hn10 : nS ≤ 15)
     (i : USize) (hi : i.toNat ≤ b.size) (slots : List SVal) (hlen : slots.length = nS)
     (x : MlS) (hx : x = sI ∨ ∃ k, k < nS ∧ x = slotName k)
     (u : PanSemStateFiniteExact 64 σ)

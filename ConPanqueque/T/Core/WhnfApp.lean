@@ -782,7 +782,7 @@ def wapLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, yA, yNo, yB, yX,
   ExPre.aX]
 
 def wapRest (C : Ctx) : ProgHOL 64 :=
-  .seq (.assign .local yS2 (.cmp .equal (vv yAp) (vv yNo))) (.seq (.call (some (some (.local, yVa2), none)) ExPre.fPushC [vv yVa, vv yA]) (.seq (.assign .local yK (.load .one (vv yVa2))) (.seq (.call (some (some (.local, yO), none)) fWai [vv kFu, vv kD, vv yHd, vv yVa2, vv yK]) (.ite (.cmp .equal (vv yO) (.const 0)) (.seq (.call (some (some (.local, yX), none)) fWap [vv kFu, vv kD, vv yAp, vv yHd, vv yVa2, vv yS2, vv yAr, vv yNd, .op .add [vv yI, .const 1], vv yN]) (.return (vv yX))) (.seq (.call (some (some (.local, yE3), none)) ExK.fMka [.op .sub [vv yO, .const 1], vv yAr, .op .add [vv yI, .const 1], vv yN]) (.return (.op .add [.shift .lsl (vv yE3) (.const 1), .const 1])))))))
+  .seq (.assign .local yS2 (.cmp .equal (vv yAp) (vv yNo))) (.seq (.call (some (some (.local, yVa2), none)) ExPre.fPushC [vv yVa, vv yA]) (.seq (.assign .local yK (.load .one (vv yVa2))) (.seq (.call (some (some (.local, yO), none)) fWai [vv kFu, vv kD, vv yHd, vv yVa2, vv yK, vv yAp]) (.ite (.cmp .equal (vv yO) (.const 0)) (.seq (.call (some (some (.local, yX), none)) fWap [vv kFu, vv kD, vv yAp, vv yHd, vv yVa2, vv yS2, vv yAr, vv yNd, .op .add [vv yI, .const 1], vv yN]) (.return (vv yX))) (.seq (.call (some (some (.local, yE3), none)) ExK.fMka [.op .sub [vv yO, .const 1], vv yAr, .op .add [vv yI, .const 1], vv yN]) (.return (.op .add [.shift .lsl (vv yE3) (.const 1), .const 1])))))))
 
 def wapCore (C : Ctx) : ProgHOL 64 :=
   .ite (.cmp .lower (vv yI) (vv yN)) (.seq (.assign .local yA (.load .one (.op .add [vv yAr, .op .add [.panop .mul [vv yI, .const 8], .const 8]]))) (.seq (.assign .local yNo (.load .one (.op .add [vv yNd, .op .add [.panop .mul [vv yI, .const 8], .const 8]]))) (.ite (tagIsE yV 5) (.seq (.assign .local lFl (vv lFle)) (.seq (.assign .local lDh (vv yV)) (.seq eViewP (.seq (.assign .local yB (.load .one (.op .add [vv lRp, .const 8]))) (.seq (.call (some (some (.local, yX), none)) fBp [vv yB, vv yI, vv yAr, .op .add [vv yI, .const 1], vv yN]) (.return (vv yX))))))) (.ite (vv ySm) (.seq (.assign .local yAp (vv yNo)) (wapRest C)) (.seq (.call (some (some (.local, yAp), none)) fInternApp [vv yV, vv yA]) (wapRest C)))))) (.return (.shift .lsl (vv yV) (.const 1)))
@@ -835,10 +835,10 @@ theorem wap_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.C
     (hBp : ∀ (H : List (BitVec 64)) s1 t st, C.H <+: H → st < 2 ^ 63 → ∀ i, i ≤ args.size → st ≤ i →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (bpParams.zip [Enc.idxW t, BitVec.ofNat 64 st, cellA C oa, BitVec.ofNat 64 i,
         BitVec.ofNat 64 args.size])) bpBody s1 (betaPeel t st args i) (PostWS (ctxH C H)))
-    (hWai : ∀ (H : List (BitVec 64)) s1 hd (va : Array EIdx) ov, C.H <+: H → BlkAt H ov (va.toList.map Enc.idxW) →
+    (hWai : ∀ (H : List (BitVec 64)) s1 node hd (va : Array EIdx) ov, C.H <+: H → BlkAt H ov (va.toList.map Enc.idxW) →
       va.size < 2 ^ 63 → SpecR (σ := σ) (Pre (ctxH C H) s1 (waiParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d,
-        Enc.idxW hd, cellA C ov, BitVec.ofNat 64 va.size])) (waiBody C) s1
-        (whnfAppIota mode (knot mode C n) C.fe d hd va va.size) (UD.PostO (ctxH C H))) :
+        Enc.idxW hd, cellA C ov, BitVec.ofNat 64 va.size, Enc.idxW node])) (waiBody C) s1
+        (whnfAppIota mode (knot mode C n) C.fe d node hd va va.size) (UD.PostO (ctxH C H))) :
     ∀ k (HL H : List (BitVec 64)) s v hd (va : Array EIdx) ov c same i, C.H <+: HL → HL <+: H →
       CapAt H HL.length ov (va.toList.map Enc.idxW) c → va.size < 2 ^ 58 → args.size - i = k → i ≤ args.size →
       SpecR (σ := σ) (Pre (ctxH C H) s (wapParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW v, Enc.idxW hd,
@@ -887,7 +887,7 @@ theorem wap_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.C
         Γ.get yAr = some (cellA C oa) → Γ.get yNd = some (cellA C on) → Γ.get yI = some (BitVec.ofNat 64 i) →
         Γ.get yN = some (BitVec.ofNat 64 args.size) →
         SpecR (σ := σ) (Inv (ctxH C H) s1 Γ [] (ctxLocals ++ wapLocals)) (wapRest C) s1
-          (whnfAppIota mode (knot mode C n) C.fe d hd (va.push args[i]) (va.push args[i]).size >>= fun o =>
+          (whnfAppIota mode (knot mode C n) C.fe d ap hd (va.push args[i]) (va.push args[i]).size >>= fun o =>
             match o with
             | none => whnfApp mode (knot mode C n) C.fe d ap hd (va.push args[i]) (ap == nodes[i]!) args nodes (i + 1)
             | some e2 => mkAppNFrom e2 args (i + 1) >>= fun e3 => pure (WhnfStep.cont e3)) (PostWS (ctxH C HL)) := by
@@ -918,12 +918,12 @@ theorem wap_specC (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.C
       have hsm := blk_small0 (C := ctxH C H2) (ctxOK_H hok _) ht2.sr hb2'
       simp only [List.length_map, Array.length_toList] at hsm
       refine UD.specR_heapLoadI' (C := ctxH C H2) yK (vv yVa2) o2 _ hw0 (by decide) (by simp; rfl) ?_
-      refine specR_callNIH (C := ctxH C H2) yO fWai waiParams [vv kFu, vv kD, vv yHd, vv yVa2, vv yK] (waiBody C)
-        [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW hd, cellA C o2, BitVec.ofNat 64 (va.push args[i]).size]
-        (by decide) rfl (by decide) hcwai ⟨by simp [hFu], by simp [hD], by simp [hHd], by simp; rfl, by simp, trivial⟩
+      refine specR_callNIH (C := ctxH C H2) yO fWai waiParams [vv kFu, vv kD, vv yHd, vv yVa2, vv yK, vv yAp] (waiBody C)
+        [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW hd, cellA C o2, BitVec.ofNat 64 (va.push args[i]).size, Enc.idxW ap]
+        (by decide) rfl (by decide) hcwai ⟨by simp [hFu], by simp [hD], by simp [hHd], by simp; rfl, by simp, by simp [hAp], trivial⟩
         (UD.PostO (ctxH C H2)) (fun r w _ _ => w = optW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
         (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu waiParams _ rfl hlk)
-          (hWai H2 s1 hd (va.push args[i]) o2 hpre2 hb2' (by simp; omega)))
+          (hWai H2 s1 ap hd (va.push args[i]) o2 hpre2 hb2' (by simp; omega)))
         (fun r w s2 H3 hp3 hw => ?_)
       subst hw
       rcases r with _ | e2

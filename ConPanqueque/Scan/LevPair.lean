@@ -81,7 +81,7 @@ theorem nlLoop_digit {b : ByteArray} {p e : USize} {acc : List Nat} (h : p < b.u
     revert hd; simp only [isDigit, Bool.and_eq_true, decide_eq_true_eq, beq_eq_false_iff_ne]
     intro ⟨h1, _⟩ hh; rw [hh] at h1; have := UInt8.le_iff_toNat_le.mp h1; simp at this
   rw [scanNatListLoop.eq_def b p acc true, dite_eq_left h, hc]
-  simp only [hws, h93, h44, hd, Bool.false_eq_true, ↓reduceIte, Bool.not_true, he,
+  simp only [hws, h93, h44, hd, Bool.true_or, Bool.false_eq_true, ↓reduceIte, Bool.not_true, he,
     beq_eq_false_iff_ne.mpr hep, dite_eq_left hpe]
 
 theorem nlLoop_comma {b : ByteArray} {p : USize} {acc : List Nat} (h : p < b.usize)
@@ -156,8 +156,8 @@ theorem lp_item (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
   have hpl' : p.toNat < b.size := by have := lt_of_digit hd; simpa using this
   have hdA : isDigit (byteAt b p) = true := by
     rw [isDigit_eq, byteAt_eq hp p]; simpa [byteL] using hd
-  obtain ⟨e, hed⟩ : ∃ x, x = numEnd b p := ⟨_, rfl⟩
-  have heL := numEnd_eq hp p hpl
+  obtain ⟨e, hed⟩ : ∃ x, x = numEndU b p := ⟨_, rfl⟩
+  have heL := numEndU_eq hp p hpl
   rw [← hed] at heL
   have hele : e.toNat ≤ b.size := by
     have := numEndL_le b.data.toList p.toNat (by simpa using hpl)
@@ -168,7 +168,7 @@ theorem lp_item (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
     (eval_vv u1 sB _ (by lk [u1]; exact lb)) (eval_vv u1 sN _ (by lk [u1]; exact ln))
     (eval_vv u1 sHP _ (by lk [u1]; exact lp)) (by lk [u1]; exact le)
     (fun callee h1 h2 h3 => by
-      rw [hed]; exact numEnd_refines (callEntryStateHOLFinite u1 callee) A b hp
+      rw [hed]; exact numEndU_refines (callEntryStateHOLFinite u1 callee) A b hp
         (bytesAt_congr hb rfl rfl rfl) p hpl hc.2.1 h1 h2 h3)
     (fun u2 hs2 => ?_)
   obtain ⟨m2, d2, g2, c2, b2, le2, lo2⟩ := hs2
@@ -178,7 +178,7 @@ theorem lp_item (u : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (b : ByteArra
   rw [bw_eq _ _ (usz_lt e) (usz_lt p)] at hcmp
   refine retP_ite hcmp (fun _ => retP_hang _ _) (fun hw => ?_)
   have hep : e.toNat ≠ p.toNat := by intro h; simp [bw, h] at hw
-  exact k u2 e hpl' (by omega) hele hdA hed.symm m2 d2 g2 c2 b2 le2
+  exact k u2 e hpl' (by omega) hele hdA (by rw [hed]; exact numEnd_eqU hp p hpl (by rw [← hed]; intro h; exact hep (by rw [h]))) m2 d2 g2 c2 b2 le2
     (fun y h1 h2 => by rw [lo2 y h1]; show (setVarHOLFinite _ _ u).locals.lookup y = _
                        rw [lookup_setVar_other _ _ h2])
     ⟨_, by rw [lo2 sC (by decide)]; lk [u1] <;> rfl⟩

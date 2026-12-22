@@ -9,7 +9,7 @@ input. The gaps below are documented future work.
 
 [`ConPanqueque.Start.main_pipeline_prelude`](ConPanqueque/Start/Main4.lean) says:
 take the Pancake program `mainBody3`, the program that `scripts/Emit.lean` emits
-and `cake --pancake` compiles (the proved program `mainBody3P` with every failure exit `hang`
+and the Pancake compiler compiles (the proved program `mainBody3P` with every failure exit `hang`
 replaced by a tail call to the one function `die`; `ConPanqueque/Logic/Die.lean` proves the
 replacement only adds ways to stop). Start it from the initial state (`InitMem`,
 `InitGlobals`, little-endian). If it returns, then:
@@ -44,8 +44,8 @@ every record position is claimed by some process): see [docs/SOUNDNESS.md](docs/
 
 ## Hypotheses of the theorem
 
-1. `RuntimeAssumptions` (`Hash.lean`): Lean's runtime `mixHash`, `String.hash` and
-   big-`Nat` hash agree with their written-out definitions.
+1. `RuntimeAssumptions` (`Hash.lean`): Lean's runtime `mixHash`, `mixHash32`, `String.hash`,
+   `ByteArray.hash` and big-`Nat` hash agree with their written-out definitions.
 2. `System.Platform.numBits = 64`.
 
 (The former hypothesis `PreludeOK` is gone: the program checks the prelude's records itself.)
@@ -56,22 +56,25 @@ every record position is claimed by some process): see [docs/SOUNDNESS.md](docs/
   checker (`Cached.checkDecls`) at `natOpPinSets`. The theorem reaches the pure checker at
   the pin list `[]` only.
 - **Completeness.** The direction "con-leche accepts ⇒ port accepts" is not proved.
-- **Coverage.** Not yet accepted (the port hangs, which is sound): nested inductive blocks
-  (the stateful positivity walk, `T/Ind/GENERAL.md` §17), inductive members stored at a
-  definition (`reduceMember` is proved but not wired), the `Nat` division-family pins (they
-  need the theorem's pin list changed), and surrogate `\u` escapes.
+- **Coverage.** Known inputs that con-leche accepts and the port rejects: JSON escapes in object
+  keys or in fixed words such as `"default"`, the number `-0`, header values other than strings and
+  objects, constructor records listed in another order than the type's, nested inductives whose
+  container is reached through a definition, one delta-reducible recursive-field shape, a few very
+  large `Nat` powers, record indices with huge gaps, and some streams that declare a tolerated
+  axiom outside the three standard ones. All of these are sound rejections.
 - **Prelude override.** Like con-leche's `preparePrelude` (`frontOf`), the override pass
   (`Prelude/OverPass.lean`) moves the stream's first remaining record declaring each prelude
   key into that prelude slot, whatever it says, and keeps the other stream records after the
   prelude in order (`overP_spec`, proved against `frontSpec` via `frontW_idx`/`frontW_denote`);
-  the fold then checks the stream's copy.  Exit 385 (4 fixtures: `natop_order`, `nat_size`, …)
-  is the hoist pass (`hoistNatOpGround` must be the identity in the port).
+  the fold then checks the stream's copy.
 
 ## Executable evidence (not proofs)
 
-- 394 translated functions round-trip.
-- End-to-end run over the 612 con-leche e2e fixtures (commit 7f2cbac, `cake --pancake
-  --reg_alg=4`): 186 accepted, 168 of them expected-accept (of 329). The other 18 accepts
-  have no standalone reject expectation that applies: 12 `cmp_*_s` compare halves, 3
-  `nat_*_bad_base` unpatched bases, and 3 `nat_size_limit_*` that con-leche rejects only under
-  `--max-nat-size=16`. No fixture expected to reject, decline or error is accepted otherwise.
+For the port to Lean v4.37.0 and lean4export format 3.2.0, `checker_pool` built with `x64main`, one worker,
+compared with con-leche at the revision in `deps/con-leche` (`--verified --jobs=1`):
+
+- 1042 translated functions and `main` round-trip through Flapjack's parser.
+- Lean Kernel Arena tests in the site's download on 2026-12-22 (466 files): every valid file accepted
+  (248 of 248), no invalid file accepted.
+- con-leche's end-to-end fixtures (683 `.ndjson` files, most in format 3.1.0): nothing is accepted that
+  con-leche does not accept. con-leche accepts 11 files the port rejects (the shapes listed under Coverage).

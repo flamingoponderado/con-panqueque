@@ -45,7 +45,7 @@ theorem rest_verdict (pins : List INatOpPinSet) (pinsP : List ConLeche.NatOpPinS
     Stop (evaluateHOLFiniteState t restP).1 ∨
       ((∃ w, (evaluateHOLFiniteState t restP).1 = some (.returned (.val (.word w)))) ∧
         ∃ rc, ConLeche.Frontend.parseBytes (inputOf nb (leNat (nb.take 8))) = .ok rc ∧
-          ∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') pinsP rc.decls.toList
+          ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pinsP rc.decls.toList
             = .ok (ConLeche.streamEnv rc.decls.toList)) := by
   let Cp := ctxH C Hb
   have eC : C = ctxH Cp (writeH Hb (cellA C j0) j0 0 nb) := by

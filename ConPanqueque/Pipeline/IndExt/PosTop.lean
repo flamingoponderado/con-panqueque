@@ -67,10 +67,10 @@ theorem blockNestCtx_atF (p : BlockShape) (g : Name → Option ConstantInfo) {ct
         obtain ⟨rfl, rfl⟩ := h
         exact ⟨rfl, rfl, hh, ⟨cvTa0, rest, rfl, pq.2, by rw [ho]; rfl⟩, hn⟩
 
-theorem checkAbsCtorSorts_ext (hx : EnvExt A₁ A₂) (F : Nat) (ctx : NestCtx) (g : Name → Option ConstantInfo) :
+theorem checkAbsCtorSorts_ext (hx : EnvExt A₁ A₂) (ctx : NestCtx) (g : Name → Option ConstantInfo) :
     ∀ (cs : List (ConstantVal × Nat)) (os : List (List NestFieldKind × Expr)), (∀ o ∈ os, Res A₁ o.2) →
-      checkAbsCtorSorts (m := CheckM) (fueledOps .verified F) A₁ ctx cs os = .ok () →
-      checkAbsCtorSorts (m := CheckM) (fueledOps .verified F) A₂ (atF ctx g) cs os = .ok ()
+      checkAbsCtorSorts (m := CheckM) (pureOps .verified) A₁ ctx cs os = .ok () →
+      checkAbsCtorSorts (m := CheckM) (pureOps .verified) A₂ (atF ctx g) cs os = .ok ()
   | [], _, _, _ => rfl
   | _ :: _, [], _, _ => rfl
   | c :: cs, o :: os, hos, h => by
@@ -87,38 +87,38 @@ theorem checkAbsCtorSorts_ext (hx : EnvExt A₁ A₂) (F : Nat) (ctx : NestCtx) 
       | some xq =>
         have hrq := (resOpen_open ho c.2 (ctx.nP + ctx.names.length)) xq.1 xq.2 (by rw [hq])
         simp only [hq, unwrapOr, pure_bind] at h ⊢
-        rw [checkStructFieldSortsI_eq hx F _ _ _ _ _ _ hrq.1]
+        rw [checkStructFieldSortsI_eq hx _ _ _ _ _ _ hrq.1]
         obtain ⟨u, hu, h⟩ := exceptBind_ok h
         rw [hu]
-        exact checkAbsCtorSorts_ext hx F ctx g cs os (fun o' h' => hos o' (List.mem_cons_of_mem _ h')) h
+        exact checkAbsCtorSorts_ext hx ctx g cs os (fun o' h' => hos o' (List.mem_cons_of_mem _ h')) h
     · kill h
 
-theorem checkAbsCtorSortsAll_ext (hx : EnvExt A₁ A₂) (F : Nat) (ctx : NestCtx) (g : Name → Option ConstantInfo) :
+theorem checkAbsCtorSortsAll_ext (hx : EnvExt A₁ A₂) (ctx : NestCtx) (g : Name → Option ConstantInfo) :
     ∀ (css : List (List (ConstantVal × Nat))) (oss : List (List (List NestFieldKind × Expr))),
       (∀ os ∈ oss, ∀ o ∈ os, Res A₁ o.2) →
-      checkAbsCtorSortsAll (m := CheckM) (fueledOps .verified F) A₁ ctx css oss = .ok () →
-      checkAbsCtorSortsAll (m := CheckM) (fueledOps .verified F) A₂ (atF ctx g) css oss = .ok ()
+      checkAbsCtorSortsAll (m := CheckM) (pureOps .verified) A₁ ctx css oss = .ok () →
+      checkAbsCtorSortsAll (m := CheckM) (pureOps .verified) A₂ (atF ctx g) css oss = .ok ()
   | [], _, _, _ => rfl
   | _ :: _, [], _, _ => rfl
   | cs :: css, os :: oss, hos, h => by
     unfold checkAbsCtorSortsAll at h ⊢
     obtain ⟨u, hu, h⟩ := exceptBind_ok h
-    rw [checkAbsCtorSorts_ext hx F ctx g cs os (hos os (List.mem_cons_self ..)) hu]
-    exact checkAbsCtorSortsAll_ext hx F ctx g css oss (fun os' h' => hos os' (List.mem_cons_of_mem _ h')) h
+    rw [checkAbsCtorSorts_ext hx ctx g cs os (hos os (List.mem_cons_self ..)) hu]
+    exact checkAbsCtorSortsAll_ext hx ctx g css oss (fun os' h' => hos os' (List.mem_cons_of_mem _ h')) h
 
-theorem nestRoot_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx}
+theorem nestRoot_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : NestCtx}
     (hf : ctx.find? = A₁.find?) (hp : ResL A₁ ctx.params) {holes : List Expr} (hh : ResL A₁ holes) :
     ∀ (css : List (List (ConstantVal × Nat))) (st : NestState) (r : List (List (List NestFieldKind × Expr)) × NestState),
       (∀ cs ∈ css, ∀ c ∈ cs, Res A₁ c.1.type) →
-      nestRoot (m := CheckM) (fueledOps .verified F) A₁ ctx holes css st = .ok r →
-      nestRoot (m := CheckM) (fueledOps .verified F) A₂ (atF ctx A₂.find?) holes css st = .ok r ∧
+      nestRoot (m := CheckM) (pureOps .verified) A₁ ctx holes css st = .ok r →
+      nestRoot (m := CheckM) (pureOps .verified) A₂ (atF ctx A₂.find?) holes css st = .ok r ∧
         ∀ os ∈ r.1, ∀ o ∈ os, Res A₁ o.2
   | [], st, r, _, h => by
     simp only [nestRoot, pure, Except.pure, Except.ok.injEq] at h ⊢; subst h; exact ⟨rfl, fun _ h => nomatch h⟩
   | cs :: css, st, r, hcs, h => by
     unfold nestRoot at h ⊢
     obtain ⟨⟨o, st1⟩, h1, h⟩ := exceptBind_ok h
-    obtain ⟨h1', ho⟩ := nestCtors_ext hx F ctx (fun crest => nestPos_ext hc hx F hf (whnfWalkFuel crest)) [] _ _ hp hh
+    obtain ⟨h1', ho⟩ := nestCtors_ext hx ctx (fun crest => nestPos_ext hc hx hf (whnfWalkFuel crest)) [] _ _ hp hh
       _ cs st _ (hcs cs (List.mem_cons_self ..)) h1
     have e : (atF ctx A₂.find?).hiAt 0 = ctx.hiAt 0 := rfl
     have e2 : (atF ctx A₂.find?).lps = ctx.lps := rfl
@@ -127,7 +127,7 @@ theorem nestRoot_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Na
     rw [e, e2, e3, e4, h1']
     simp only [bind, Except.bind] at h ⊢
     obtain ⟨⟨os, st2⟩, h2, h⟩ := exceptBind_ok h
-    obtain ⟨h2', hos⟩ := nestRoot_ext hc hx F hf hp hh css st1 _ (fun cs' h' => hcs cs' (List.mem_cons_of_mem _ h')) h2
+    obtain ⟨h2', hos⟩ := nestRoot_ext hc hx hf hp hh css st1 _ (fun cs' h' => hcs cs' (List.mem_cons_of_mem _ h')) h2
     rw [h2']
     simp only [pure, Except.pure, Except.ok.injEq] at h ⊢
     subst h
@@ -139,11 +139,11 @@ theorem nestRoot_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Na
 theorem nestUniform_atF (ctx : NestCtx) (g : Name → Option ConstantInfo) (css : List (List (ConstantVal × Nat))) :
     nestUniform (m := CheckM) (atF ctx g) css = nestUniform (m := CheckM) ctx css := rfl
 
-theorem checkBlockPositivity_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) (p : BlockShape)
+theorem checkBlockPositivity_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (p : BlockShape)
     (hT : ∀ ms ∈ p.members, Res A₁ ms.cvT.type) (hC : ∀ cs ∈ p.memberCtors, ∀ c ∈ cs, Res A₁ c.1.type)
     {r : List (List (List NestFieldKind × Expr)) × NestState}
-    (h : checkBlockPositivity (m := CheckM) (fueledOps .verified F) A₁ A₁.find? p = .ok r) :
-    checkBlockPositivity (m := CheckM) (fueledOps .verified F) A₂ A₂.find? p = .ok r := by
+    (h : checkBlockPositivity (m := CheckM) (pureOps .verified) A₁ A₁.find? p = .ok r) :
+    checkBlockPositivity (m := CheckM) (pureOps .verified) A₂ A₂.find? p = .ok r := by
   unfold checkBlockPositivity at h ⊢
   obtain ⟨⟨ctx, holes⟩, h1, h⟩ := exceptBind_ok h
   obtain ⟨h1', hf, hfm, ⟨cvTa0, rest, hfs, b, hop⟩, hn⟩ := blockNestCtx_atF p A₂.find? h1
@@ -160,11 +160,11 @@ theorem checkBlockPositivity_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A
   rw [hu]
   simp only [bind, Except.bind] at h ⊢
   obtain ⟨⟨outs, st⟩, h2, h⟩ := exceptBind_ok h
-  obtain ⟨h2', hos⟩ := nestRoot_ext hc hx F hf hp hh _ {} _ hC h2
+  obtain ⟨h2', hos⟩ := nestRoot_ext hc hx hf hp hh _ {} _ hC h2
   rw [h2']
   simp only [bind, Except.bind] at h ⊢
   obtain ⟨u, hu, h⟩ := exceptBind_ok h
-  rw [checkAbsCtorSortsAll_ext hx F ctx A₂.find? _ _ hos hu]
+  rw [checkAbsCtorSortsAll_ext hx ctx A₂.find? _ _ hos hu]
   exact h
 
 theorem nestInstType_found {ctx : NestCtx} {ops : CheckerOps CheckM} {env : Env} {hi : Nat} {key : NestKey}
@@ -174,11 +174,11 @@ theorem nestInstType_found {ctx : NestCtx} {ops : CheckerOps CheckM} {env : Env}
   | none => simp [hI, unwrapOr, throw, throwThe, MonadExceptOf.throw, bind, Except.bind] at h
   | some ci => rfl
 
-theorem nestSeeds_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : Nat) {ctx : NestCtx}
+theorem nestSeeds_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) {ctx : NestCtx}
     (hf : ctx.find? = A₁.find?) :
     ∀ (keys : List (NestKey × Nat)) (st r : NestState), (∀ k ∈ keys, ResL A₁ k.1.ds) →
-      nestSeeds (m := CheckM) (fueledOps .verified F) A₁ ctx keys st = .ok r →
-      nestSeeds (m := CheckM) (fueledOps .verified F) A₂ (atF ctx A₂.find?) keys st = .ok r
+      nestSeeds (m := CheckM) (pureOps .verified) A₁ ctx keys st = .ok r →
+      nestSeeds (m := CheckM) (pureOps .verified) A₂ (atF ctx A₂.find?) keys st = .ok r
   | [], st, r, _, h => h
   | (key, nPc) :: ks, st, r, hk, h => by
     have hds : ResL A₁ key.ds := hk _ (List.mem_cons_self ..)
@@ -186,13 +186,13 @@ theorem nestSeeds_ext (hc : CtorsAgree A₁ A₂) (hx : EnvExt A₁ A₂) (F : N
     dsimp only at h ⊢
     obtain ⟨⟨k, cty⟩, h1, h⟩ := exceptBind_ok h
     have hn : (A₁.find? key.cname).isSome = true := by have := nestInstType_found h1; rwa [hf] at this
-    have hcty := nestInstType_res hx F hf _ key hds h1
+    have hcty := nestInstType_res hx hf _ key hds h1
     have e : (atF ctx A₂.find?).hiAt 0 = ctx.hiAt 0 := rfl
-    rw [e, nestInstType_eq hx F hf _ key h1]
+    rw [e, nestInstType_eq hx hf _ key h1]
     simp only [bind, Except.bind] at h ⊢
     obtain ⟨⟨k2, st1⟩, h2, h⟩ := exceptBind_ok h
-    rw [nestContKey_ext hc hx F hf (nestPos_ext hc hx F hf _) [] 0 key.cname hn key.lvls hds nPc hcty st _ h2]
+    rw [nestContKey_ext hc hx hf (nestPos_ext hc hx hf _) [] 0 key.cname hn key.lvls hds nPc hcty st _ h2]
     simp only [bind, Except.bind] at h ⊢
-    exact nestSeeds_ext hc hx F hf ks st1 r (fun k' h' => hk k' (List.mem_cons_of_mem _ h')) h
+    exact nestSeeds_ext hc hx hf ks st1 r (fun k' h' => hk k' (List.mem_cons_of_mem _ h')) h
 
 end ConPanqueque.Pipeline.IndExt

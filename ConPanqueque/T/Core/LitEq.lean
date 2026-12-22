@@ -34,9 +34,10 @@ def leCore : ProgHOL 64 :=
 def leBody : ProgHOL 64 := prologue inst1Locals leCore
 
 theorem encLit_inj (l1 l2 : ConLeche.Literal) (h : encEView (.lit l1) = encEView (.lit l2)) : l1 = l2 := by
-  rcases l1 with m1 | s1 <;> rcases l2 with m2 | s2 <;> simp [encEView, Enc.encLit] at h
+  rcases l1 with m1 | s1 | b1 <;> rcases l2 with m2 | s2 | b2 <;> simp [encEView, Enc.encLit] at h
   · rw [limbs_inj h]
   · rw [strW_inj h]
+  · rw [bytesW_inj h]
 
 theorem head_tail_eq {w1 w2 : List (BitVec 64)} (h1 : 1 ≤ w1.length) (h2 : 1 ≤ w2.length) (ht : w1.tail = w2.tail)
     (e0 : w1[0]'(by omega) = w2[0]'(by omega)) : w1 = w2 := by

@@ -245,6 +245,10 @@ theorem spec_congr {α : Type} {P : PState σ → Prop} {c : ProgHOL 64} {s : AS
   · exact Or.inl hs
   · exact Or.inr ⟨hn, a, s', by rw [e]; exact hm, hq⟩
 
+/-- The checked addition where it cannot overflow. -/
+theorem addWord_ok {a b : Nat} (h : a + b < 2 ^ 64) : addWord a b = pure (a + b) := by
+  unfold addWord; rw [ite_eq_right (by omega)]
+
 theorem specR_congr {α : Type} {P : PState σ → Prop} {c : ProgHOL 64} {s : AState} {m m' : AM α}
     {R : α → BitVec 64 → AState → PState σ → Prop} (e : m s = m' s) (h : SpecR P c s m' R) : SpecR P c s m R := by
   intro t ht

@@ -30,8 +30,12 @@ remains.
 
 ### A2. Runtime hashes match their definitions (`RuntimeAssumptions`)
 
-`ConPanqueque/Hash.lean`: Lean's runtime `mixHash`, `String.hash` and big-`Nat`
-hash equal the written-out functions the Pancake code implements.
+`ConPanqueque/Hash.lean`: five of the Lean runtime's opaque hash functions equal the
+written-out functions the Pancake code implements: `mixHash`, `mixHash32`, `String.hash`,
+`ByteArray.hash` (the string hash of the bytes) and con-leche's `natHash` (Lean's runtime
+hash of a `Nat`). `mixHash32` and `ByteArray.hash` are new with export format 3.2.0
+(con-leche hashes byte array literals); each equation was compared with the running
+Lean 4.37 runtime on sample values, which is a test, not a proof.
 
 ### A3. 64-bit platform
 
@@ -41,9 +45,15 @@ hash equal the written-out functions the Pancake code implements.
 
 - Lean's kernel, with the axioms `propext`, `Classical.choice` and `Quot.sound`.
   No `sorry`, `native_decide` or `bv_decide`.
-- Flapjack's Lean model of Pancake semantics is faithful to the `cake --pancake`
-  compiler that builds the binary. CakeML's own correctness theorem covers the
-  compiler, not the Flapjack port of its semantics.
+- The compiler. By default the binary is built with `x64main`, the Pancake compiler
+  written in Lean in Flapjack. Flapjack proves it correct end to end
+  (`x64CLIOutput_correct`, `panToTargetCompileSemanticsX64Executable`) at the revision
+  pinned in `pancake/Makefile`; the program theorems here use the Pancake semantics of
+  the revision in `deps/flapjack`. No theorem in this repository composes the two, so
+  that they fit together is an assumption. With `make COMPILER=cake` (the CakeML
+  release's `cake --pancake`) CakeML's correctness theorem is about its own HOL
+  semantics, and Flapjack's Lean port of them must be faithful.
+- The assembler and linker (`cc`), which turn the generated assembly into the binary.
 - The C harness `pancake/ffi_checker.c`, read by hand: it exits 0 only on
   `cml_exit(0)`.
 

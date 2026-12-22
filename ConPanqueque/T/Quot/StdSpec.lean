@@ -23,142 +23,6 @@ open ConPanqueque.T.Lit ConPanqueque.Logic.PlainIntern
 section
 variable {σ : Type}
 
-/-! ## Small steps -/
-
-theorem get_head (Γ : Env) (x : MlS) (w : BitVec 64) : Env.get ((x, w) :: Γ) x = some w := by simp
-
-theorem sev_ecell {Γ : Env} {e : ExpHOL 64} {C : Ctx} {o : Nat} (h : sev Γ e = some (ecell C o)) (c : BitVec 64)
-    (k : Nat) (hc : c = BitVec.ofNat 64 (8 * k)) : sev Γ (.op .add [e, .const c]) = some (ecell C (o + k)) := by
-  simp [sev, h, hc, ecell_addk]
-
-theorem sev_cellA {Γ : Env} {e : ExpHOL 64} {C : Ctx} {o : Nat} (h : sev Γ e = some (cellA C o)) (c : BitVec 64)
-    (k : Nat) (hc : c = BitVec.ofNat 64 (8 * k)) : sev Γ (.op .add [e, .const c]) = some (cellA C (o + k)) := by
-  have : cellA C o + BitVec.ofNat 64 (8 * k) = cellA C (o + k) := by
-    unfold cellA; rw [BitVec.add_assoc, BitVec.ofNat_add_ofNat]; congr 2; omega
-  simp [sev, h, hc, this]
-
-theorem sev_vvG {Γ : Env} {x : MlS} {w : BitVec 64} (h : Γ.get x = some w) : sev Γ (vv x) = some w := by
-  simp [sev_vv, h]
-
-/-- `if x ≠ n then hang` (a constant): past it the word is `n`. -/
-theorem specR_guardNeC {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
-    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (x : MlS) (a : BitVec 64) (n : Nat)
-    (ha : Γ.get x = some a) (hk : a = BitVec.ofNat 64 n → SpecR (Inv C s Γ M D) rest s m R) :
-    SpecR (Inv C s Γ M D) (.ite (.cmp .notEqual (vv x) (.const (BitVec.ofNat 64 n))) hang rest) s m R := by
-  by_cases e : a = BitVec.ofNat 64 n
-  · subst e
-    exact specR_ifI _ 0 (by simp [sev, sev_vv, ha, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun h => absurd rfl h) (fun _ => hk rfl)
-  · exact specR_ifI _ 1 (by simp [sev, sev_vv, ha, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, e])
-      (fun _ => specR_hangI) (fun h => absurd h (by decide))
-
-theorem cie_tag0 {EB : BitVec 64} {H : List (BitVec 64)} {o : Nat} {ci : IConstantInfo} (h : CIE EB H o ci)
-    (ht : H[o]? = some (BitVec.ofNat 64 0)) : ∃ v, ci = .axiomInfo v := by
-  obtain ⟨-, h2⟩ := h
-  cases ci with
-  | axiomInfo v => exact ⟨v, rfl⟩
-  | defnInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | thmInfo => rw [h2] at ht; exact absurd ht (by decide)
-  | indInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | ctorInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | recInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-
-theorem cie_tag3 {EB : BitVec 64} {H : List (BitVec 64)} {o : Nat} {ci : IConstantInfo} (h : CIE EB H o ci)
-    (ht : H[o]? = some (BitVec.ofNat 64 3)) : ∃ v caps, ci = .indInfo v caps := by
-  obtain ⟨-, h2⟩ := h
-  cases ci with
-  | indInfo v caps => exact ⟨v, caps, rfl⟩
-  | axiomInfo => rw [h2] at ht; exact absurd ht (by decide)
-  | defnInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | thmInfo => rw [h2] at ht; exact absurd ht (by decide)
-  | ctorInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | recInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-
-theorem cie_tag4 {EB : BitVec 64} {H : List (BitVec 64)} {o : Nat} {ci : IConstantInfo} (h : CIE EB H o ci)
-    (ht : H[o]? = some (BitVec.ofNat 64 4)) : ∃ v np nf T, ci = .ctorInfo v np nf T := by
-  obtain ⟨-, h2⟩ := h
-  cases ci with
-  | ctorInfo v np nf T => exact ⟨v, np, nf, T, rfl⟩
-  | axiomInfo => rw [h2] at ht; exact absurd ht (by decide)
-  | defnInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | thmInfo => rw [h2] at ht; exact absurd ht (by decide)
-  | indInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | recInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-
-theorem cie_tag5 {EB : BitVec 64} {H : List (BitVec 64)} {o : Nat} {ci : IConstantInfo} (h : CIE EB H o ci)
-    (ht : H[o]? = some (BitVec.ofNat 64 5)) : ∃ v mi rp k rs, ci = .recInfo v mi rp k rs := by
-  obtain ⟨-, h2⟩ := h
-  cases ci with
-  | recInfo v mi rp k rs => exact ⟨v, mi, rp, k, rs, rfl⟩
-  | axiomInfo => rw [h2] at ht; exact absurd ht (by decide)
-  | defnInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | thmInfo => rw [h2] at ht; exact absurd ht (by decide)
-  | indInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-  | ctorInfo => rw [h2.1] at ht; exact absurd ht (by decide)
-
-/-- A small count read back. -/
-theorem natE_eq {H : List (BitVec 64)} {i n k : Nat} (h : NatE H i n) (w : BitVec 64) (hw : H[i]? = some w)
-    (hk : k < 2 ^ 63) (he : w = BitVec.ofNat 64 k) : n = k := by
-  rw [h.1] at hw
-  have : BitVec.ofNat 64 n = BitVec.ofNat 64 k := (Option.some.inj hw).trans he
-  exact (UD.ofNat_eq_iff_small n k (by have := h.2; omega) (by omega)).mp this
-
-/-- **A stored constant at pin `i`'s name of tag `tg`**, else a hang. -/
-theorem specR_findTagI {α : Type} {C : Ctx} (hok : CtxOK C)
-    (hcG : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
-    (hcP : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
-    {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64} {m : AM α}
-    {R : α → BitVec 64 → AState → PState σ → Prop} (i tg : Nat) (hi : i < pinCount)
-    (hD : kqF ∈ D ∧ kqG ∈ D ∧ kqE ∈ D) (hkb : Γ.get lKb = some C.KB)
-    (hk : ∀ ci o (Γ' : Env), C.fe.find? C.pins.names[i]! = some ci → CIE C.EB C.EH o ci →
-      C.EH[o]? = some (BitVec.ofNat 64 tg) → Γ'.get kqG = some (ecell C o) →
-      (∀ y, y ≠ kqF → y ≠ kqG → y ≠ kqE → Γ'.get y = Γ.get y) →
-      SpecR (Inv C s Γ' [] D) rest s m R) :
-    SpecR (Inv C s Γ M D) (findTagP C i tg rest) s m R := by
-  have hi' : i < C.pins.names.size := by rw [hok.pinsRel.1]; exact hi
-  unfold findTagP
-  refine specR_envLoadI kqF _ (C.PO + i) _ hD.1 rfl (hok.pinsRel.2.1 i hi') ?_
-  refine specR_envFindI hok hcG hcP kqF (vv kqF) C.pins.names[i] hD.1 (by simp [sev, Env.get_cons])
-    (by rw [Env.get_cons, ite_eq_right_iff.mpr (fun e => absurd e (by decide))]; exact hkb) ?_
-  have hrel := find_rel hok C.pins.names[i]
-  have hb : C.pins.names[i]! = C.pins.names[i] := by simp [hi']
-  revert hrel
-  rcases hfn : C.fe.find? C.pins.names[i] with _ | ci0
-  · intro hrel
-    simp only at hrel
-    rw [hrel]
-    exact specR_ifI _ 1 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-      (fun _ => specR_hangI) (fun h => absurd h (by decide))
-  · intro ⟨o', hm, hci⟩
-    rw [hm]
-    refine specR_atEntry fun t ht => ?_
-    have hoE : o' < C.EN := Nat.lt_of_lt_of_le (cie_lt hci) ht.sr.env.1.len
-    refine specR_ifI _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; exact ecell_succ_ne hok hoE)
-      (fun h => absurd rfl h) (fun _ => ?_)
-    refine specR_assignI kqG _ (ecell C o') hD.2.1 (by simp [sev, optWG, Env.get_cons, BitVec.add_sub_cancel]) ?_
-    have hlt := cie_lt hci
-    refine specR_envLoadI kqE (vv kqG) o' _ hD.2.2 (by simp [sev_vv, Env.get_cons])
-      (List.getElem?_eq_getElem hlt) ?_
-    refine specR_guardNeC kqE _ tg (get_head _ _ _) (fun htg => ?_)
-    refine hk ci0 o' _ (by rw [hb, hfn]) hci (by rw [List.getElem?_eq_getElem hlt, htg])
-      (by simp +decide [Env.get_cons]) (fun y h1 h2 h3 => ?_)
-    simp only [Env.get_cons, ite_eq_right_iff.mpr (fun e => absurd e h1), ite_eq_right_iff.mpr (fun e => absurd e h2),
-      ite_eq_right_iff.mpr (fun e => absurd e h3)]
-
-/-- **A stored count**: word `k` of the stored constant is `n`, else a hang. -/
-theorem specR_fieldI {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
-    {m : AM α} {R : α → BitVec 64 → AState → PState σ → Prop} (k n o : Nat) (w : BitVec 64) (hD : kqE ∈ D)
-    (hg : Γ.get kqG = some (ecell C o)) (hw : C.EH[o + k]? = some w)
-    (hk : w = BitVec.ofNat 64 n → SpecR (Inv C s ((kqE, w) :: Γ) M D) rest s m R) :
-    SpecR (Inv C s Γ M D) (fieldP k n rest) s m R := by
-  unfold fieldP
-  refine specR_envLoadI kqE _ (o + k) w hD (by simp [sev, sev_vv, hg, ecell_addk]) hw ?_
-  exact specR_guardNeC kqE w n (get_head _ _ _) hk
-
-theorem cellA_add16 (C : Ctx) (k : Nat) : cellA C k + 16 = cellA C (k + 2) := by
-  rw [show (16 : BitVec 64) = 8 + 8 from rfl, ← BitVec.add_assoc, cellA_add8, cellA_add8]
-
-/-- Two constant values with equal handles. -/
 theorem cv_eq_of {v p : IConstantVal} (h1 : v.name = p.name) (h2 : v.levelParams = p.levelParams)
     (h3 : v.type = p.type) : v = p := by
   cases v; cases p; simp_all
@@ -335,12 +199,6 @@ theorem internCV_of_plain {cv : ConLeche.ConstantVal} {s s' : AState} {r : ICons
   unfold ConRon.Arena.internCV
   simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e]
 
-theorem internCI_of_plain {ci : ConLeche.ConstantInfo} {s s' : AState} {r : IConstantInfo}
-    (ho : InternRerun.Off s.store) (h : plainCI ci s = .ok (r, s')) : ConRon.Arena.internCI ci s = .ok (r, s') := by
-  obtain ⟨-, m', e, -⟩ := internCI_plain ci ∅ s r s' ho (memoOK_empty s) h
-  unfold ConRon.Arena.internCI
-  simp [bind, StateT.bind, Except.bind, pure, StateT.pure, Except.pure, e]
-
 /-- **A standard pin `internCV`'d** (the scratch tier off, else a hang). -/
 theorem specR_pinI (ra : ConPanqueque.Hash.RuntimeAssumptions) {C : Ctx} {D : List MlS} (G : GenEnv C D 12)
     (hq : ∀ x ∈ [qN, qL, qT, qU, qX, qW], x ∈ D) (hoc : ocA ∈ D ∧ ocB ∈ D ∧ ocC ∈ D ∧ ocD ∈ D)
@@ -444,9 +302,11 @@ set_option maxHeartbeats 4000000 in
 theorem stdInst_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc : QCodes mode C)
     (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
     (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (hnq : cv.name ≠ C.pins.names[PIN_QUOT_SOUND]!)
+    (hns : cv.name ≠ C.pins.names[PIN_STRING]!)
     (H0 : List (BitVec 64)) (hH0 : C.H <+: H0) (s : AState) (Γ : Env) (hB : Base C q Γ) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] (ctxLocals ++ kqLocals)) (stdInstP C) s
-      (flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) (PostStep C) := by
+      (strGateAfter (C.fe.push (.axiomInfo cv)) (.axiomDecl cv) >>= fun _ =>
+        flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) (PostStep C) := by
   obtain ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩ := hrc
   have hD : ∀ x ∈ kqLocals, x ∈ ctxLocals ++ kqLocals := fun x hx => List.mem_append_right _ hx
   have hokH := ctxOK_H hok H0
@@ -525,6 +385,7 @@ theorem stdInst_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C) (hc :
     [.const 0, vv kdQ, .const 0, .const 0, .const 0, .const 0, .const 0, .const 0] 0 0 0 0 0 0 0
     ⟨rfl, by simp +decide [Env.get_cons]; exact hB.1, rfl, rfl, rfl, rfl, rfl, rfl, trivial⟩
     (fun EH ox b hpE hlay => ?_) hfn hden (fun _ _ _ _ _ e => by cases e) (stdTail cv) hT
+    (fun fe₂ => strGateAfter fe₂ (.axiomDecl cv)) (fun fe s' hp => strAfter_run (d := .axiomDecl cv) hok hp rfl hns fe)
   obtain ⟨h1, h2, h3, hw, hbl⟩ := hlay
   exact ⟨⟨h1, ⟨ecell C b, h2, b, rfl, hbl⟩, h3⟩, hw 0 (by simp)⟩
 
@@ -562,7 +423,7 @@ theorem lit_nonemptyName : NameLit ConLeche.nonemptyName := nameLit_of (by decid
 theorem plainCI_ind_nil (v : ConLeche.ConstantVal) (c : ConLeche.IndCaps) (h1 : c.all = []) (h2 : c.ctors = [])
     (s : AState) (r : IConstantVal) (s' : AState)
     (h : plainCV (ConLeche.ConstantInfo.indInfo v c).toConstantVal s = .ok (r, s')) :
-    plainCI (.indInfo v c) s = .ok (.indInfo r ⟨c.eta, [], c.nparams, c.nIdx, [], c.neverZero⟩, s') := by
+    plainCI (.indInfo v c) s = .ok (.indInfo r ⟨c.eta, [], c.nparams, c.nIdx, [], c.neverZero, c.flags⟩, s') := by
   simp only [plainCI]
   refine bind_ok_of h ?_
   simp [Frontend.internCaps, h1, h2, Frontend.internNameList, bind, StateT.bind, Except.bind, pure, StateT.pure,
@@ -620,10 +481,12 @@ theorem stdTrust_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLec
     (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
     (hf : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous)
     (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (hnq : cv.name ≠ C.pins.names[PIN_QUOT_SOUND]!)
+    (hns : cv.name ≠ C.pins.names[PIN_STRING]!)
     (H0 : List (BitVec 64)) (hH0 : C.H <+: H0) (s : AState) (Γ : Env) (hB : Base C q Γ) (F : AM IFEnv) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] (ctxLocals ++ kqLocals)) (stdP C 2) s
       (trustCompilerOk C.fe cv >>= fun b =>
-        if b = true then (flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
+        if b = true then (strGateAfter (C.fe.push (.axiomInfo cv)) (.axiomDecl cv) >>= fun _ =>
+        flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
   obtain ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩ := id hrc
   have G := genEnv_kq hok hf hA hc.e
   have SD := stdD
@@ -689,7 +552,7 @@ theorem stdTrust_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLec
     refine base_of hB6 ?_ ?_
     · rw [g8 _ (by decide) (by decide) (by decide) (by decide) (by decide), k7 _ (by simp)]
     · rw [g8 _ (by decide) (by decide) (by decide) (by decide) (by decide), k7 _ (by simp)]
-  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq H3 hp03 s3 Γ8 hB8
+  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq hns H3 hp03 s3 Γ8 hB8
 
 set_option maxHeartbeats 8000000 in
 /-- **`propext`**: `stdAxiomOk`, then the install. -/
@@ -698,11 +561,13 @@ theorem stdPropext_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConL
     (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
     (hf : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous)
     (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (hnq : cv.name ≠ C.pins.names[PIN_QUOT_SOUND]!)
+    (hns : cv.name ≠ C.pins.names[PIN_STRING]!)
     (hpe : cv.name = C.pins.names[PIN_PROPEXT]!)
     (H0 : List (BitVec 64)) (hH0 : C.H <+: H0) (s : AState) (Γ : Env) (hB : Base C q Γ) (F : AM IFEnv) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] (ctxLocals ++ kqLocals)) (stdP C 0) s
       (stdAxiomOk C.fe cv >>= fun b =>
-        if b = true then (flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
+        if b = true then (strGateAfter (C.fe.push (.axiomInfo cv)) (.axiomDecl cv) >>= fun _ =>
+        flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
   obtain ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩ := id hrc
   have G := genEnv_kq hok hf hA hc.e
   have SD := stdD
@@ -818,7 +683,7 @@ theorem stdPropext_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConL
     refine base_of hB9 ?_ ?_
     · rw [g11 _ (by decide) (by decide) (by decide) (by decide) (by decide), k10 _ (by simp)]
     · rw [g11 _ (by decide) (by decide) (by decide) (by decide) (by decide), k10 _ (by simp)]
-  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq H4 hp04 s4 Γ11 hB11
+  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq hns H4 hp04 s4 Γ11 hB11
 
 set_option maxHeartbeats 8000000 in
 /-- **`Classical.choice`**: `stdAxiomOk`, then the install. -/
@@ -827,11 +692,13 @@ theorem stdChoice_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLe
     (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
     (hf : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous)
     (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (hnq : cv.name ≠ C.pins.names[PIN_QUOT_SOUND]!)
+    (hns : cv.name ≠ C.pins.names[PIN_STRING]!)
     (hne : cv.name ≠ C.pins.names[PIN_PROPEXT]!) (hce : cv.name = C.pins.names[PIN_CHOICE]!)
     (H0 : List (BitVec 64)) (hH0 : C.H <+: H0) (s : AState) (Γ : Env) (hB : Base C q Γ) (F : AM IFEnv) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] (ctxLocals ++ kqLocals)) (stdP C 1) s
       (stdAxiomOk C.fe cv >>= fun b =>
-        if b = true then (flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
+        if b = true then (strGateAfter (C.fe.push (.axiomInfo cv)) (.axiomDecl cv) >>= fun _ =>
+        flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
   obtain ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩ := id hrc
   have G := genEnv_kq hok hf hA hc.e
   have SD := stdD
@@ -943,7 +810,7 @@ theorem stdChoice_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLe
     refine base_of hB9 ?_ ?_
     · rw [g11 _ (by decide) (by decide) (by decide) (by decide) (by decide), k10 _ (by simp)]
     · rw [g11 _ (by decide) (by decide) (by decide) (by decide) (by decide), k10 _ (by simp)]
-  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq H4 hp04 s4 Γ11 hB11
+  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq hns H4 hp04 s4 Γ11 hB11
 
 set_option maxHeartbeats 8000000 in
 /-- **`Lean.ofReduceNat`**: `ofReduceAxOk`, then the install. -/
@@ -952,11 +819,13 @@ theorem stdOfRedNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Con
     (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
     (hf : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous)
     (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (hnq : cv.name ≠ C.pins.names[PIN_QUOT_SOUND]!)
+    (hns : cv.name ≠ C.pins.names[PIN_STRING]!)
     (hon : cv.name = C.pins.names[PIN_OF_REDUCE_NAT]!)
     (H0 : List (BitVec 64)) (hH0 : C.H <+: H0) (s : AState) (Γ : Env) (hB : Base C q Γ) (F : AM IFEnv) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] (ctxLocals ++ kqLocals)) (stdP C 3) s
       (ofReduceAxOk C.fe cv >>= fun b =>
-        if b = true then (flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
+        if b = true then (strGateAfter (C.fe.push (.axiomInfo cv)) (.axiomDecl cv) >>= fun _ =>
+        flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
   obtain ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩ := id hrc
   have G := genEnv_kq hok hf hA hc.e
   have SD := stdD
@@ -1037,7 +906,7 @@ theorem stdOfRedNat_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Con
     refine base_of hB6 ?_ ?_
     · rw [g11 _ (by decide) (by decide) (by decide) (by decide) (by decide), k10 _ (by simp)]
     · rw [g11 _ (by decide) (by decide) (by decide) (by decide) (by decide), k10 _ (by simp)]
-  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq H4 hp04 s4 Γ11 hB11
+  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq hns H4 hp04 s4 Γ11 hB11
 
 set_option maxHeartbeats 8000000 in
 /-- **`Lean.ofReduceBool`**: `ofReduceAxOk`, then the install. -/
@@ -1046,11 +915,13 @@ theorem stdOfRedBool_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Co
     (hpl : C.saved = none) (hg : TblGate C.fe) (hF : FlagsOK C.fe) (hL : LitsPinned C.fe C.pins)
     (hf : ConPanqueque.Front.FrontOK C) (hA : denoteN C.St.ns default = some .anonymous)
     (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (hnq : cv.name ≠ C.pins.names[PIN_QUOT_SOUND]!)
+    (hns : cv.name ≠ C.pins.names[PIN_STRING]!)
     (hnon : cv.name ≠ C.pins.names[PIN_OF_REDUCE_NAT]!) (hob : cv.name = C.pins.names[PIN_OF_REDUCE_BOOL]!)
     (H0 : List (BitVec 64)) (hH0 : C.H <+: H0) (s : AState) (Γ : Env) (hB : Base C q Γ) (F : AM IFEnv) :
     SpecR (σ := σ) (Inv (ctxH C H0) s Γ [] (ctxLocals ++ kqLocals)) (stdP C 4) s
       (ofReduceAxOk C.fe cv >>= fun b =>
-        if b = true then (flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
+        if b = true then (strGateAfter (C.fe.push (.axiomInfo cv)) (.axiomDecl cv) >>= fun _ =>
+        flushCaches >>= fun _ => stdTail cv (C.fe.push (.axiomInfo cv))) else F) (PostStep C) := by
   obtain ⟨ol, ks, hn, hl, ht, hb, hlen, hkl, hks, htyD⟩ := id hrc
   have G := genEnv_kq hok hf hA hc.e
   have SD := stdD
@@ -1150,7 +1021,7 @@ theorem stdOfRedBool_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : Co
     refine base_of hB6 ?_ ?_
     · rw [g11 _ (by decide) (by decide) (by decide) (by decide) (by decide), k10 _ (by simp)]
     · rw [g11 _ (by decide) (by decide) (by decide) (by decide) (by decide), k10 _ (by simp)]
-  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq H4 hp04 s4 Γ11 hB11
+  exact stdInst_spec mode C hok hc hpl hg hF hL cv q hrc hnq hns H4 hp04 s4 Γ11 hB11
 
 /-! ## The entry -/
 

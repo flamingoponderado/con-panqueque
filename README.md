@@ -27,19 +27,17 @@ for the exact statement and gaps, and [PLAN.md](PLAN.md) for the design.
 
 ## Layout
 
-- `deps/con-leche`, `deps/flapjack`: submodules (Lean v4.36.0).
+- `deps/con-leche`, `deps/con-ron`, `deps/flapjack`: submodules (Lean v4.37.0).
 - `ConPanqueque/`: the Lean side (specifications, translator, proofs).
 - `pancake/`: Pancake programs and the C FFI harness; `make -C pancake test`
-  downloads the CakeML compiler release (checked against its SHA-256),
-  compiles `count.pnk` with `cake --pancake` and runs it.
+  builds the compiler, compiles `count.pnk` and runs it.
 
 ## Platform
 
-Linux x86-64 only; tested on Ubuntu (26.04). The Makefile fetches the x86-64 CakeML compiler
-(`cake-x64-64`) and builds an x86-64 binary. CakeML's Pancake compiler also targets RISC-V and ARM
-(among others); a build for those targets would need the matching `cake` release, a harness compiled
-for that target, and a check that the fixed memory address in `ffi_checker.c` is available there. None
-of this is set up yet.
+Linux x86-64 only; tested on Ubuntu (26.04). The Makefile clones a pinned revision of Flapjack, builds its
+x86-64 Pancake compiler `x64main` (this needs `elan`; that revision uses its own Lean version, v4.36.0,
+separate from the proofs'), and links an x86-64 binary. `make COMPILER=cake` uses CakeML's own compiler
+release instead (checked against its SHA-256). Other targets are not set up.
 
 ## Building
 
@@ -53,13 +51,13 @@ make -C pancake test  # the Pancake toolchain check
 
 The checker is the Pancake program `mainBody3` (`ConPanqueque/Start/Main4.lean`), the program the theorem
 is about. `scripts/Emit.lean` prints it as Pancake source and checks that the printed text parses back to
-the same program; `cake --pancake` compiles it; `pancake/ffi_checker.c` is the C harness (input on stdin,
+the same program; Flapjack's `x64main` compiles it; `pancake/ffi_checker.c` is the C harness (input on stdin,
 memory mapped at a fixed address).
 
 ```sh
 lake build                          # the proofs must build first
 lake env lean scripts/Emit.lean     # writes pancake/checker.pnk
-make -C pancake checker             # cake --pancake + cc -> pancake/build/checker (~2 min)
+make -C pancake checker             # x64main + cc -> pancake/build/checker
 pancake/build/checker < deps/con-leche/tests/e2e/wide_ok.ndjson
 ```
 
@@ -96,6 +94,8 @@ PNK_JOBS=8 pancake/build/checker_pool < deps/con-leche/tests/e2e/wide_ok.ndjson
 arena's: 0 accept, 1 reject, 2 declined.
 
 ## Benchmarks
+
+These numbers are from before the move to Lean v4.37.0 and lean4export format 3.2.0.
 
 Wall time and peak resident memory, one run each, on one machine (32 hardware threads, 125 GiB,
 Ubuntu 26.04; load about 4). These runs are sequential: con-ron and con-leche (the

@@ -152,7 +152,7 @@ theorem cag_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     (heqS : ∀ (H : List (BitVec 64)) (u v : LIdx) (s : AState) (lu lv : ConLeche.Level),
       denoteL s.store.ls u = some lu → denoteL s.store.ls v = some lv → CachesOK s →
       SpecR (σ := σ) (Pre (ctxH C H) s [(LEq.pLa, Enc.idxW u), (LEq.pLb, Enc.idxW v)]) LLeq.eqvBody s (lvlEq? u v)
-        (fun o w s' st => LLeq.PostOB (ctxH C H) o w s' st))
+        (fun o w s' st => LLeq.PostLB (ctxH C H) o w s' st))
     (p : BlockShape) (om : Nat) (hM : PtrsRep C C.H om (MemberRep C C.H) p.members)
     (hml : p.members.length < 2 ^ 58) (hnP : p.nP < 2 ^ 56) (cv0 : IConstantVal) (s0 : LIdx) (l0 : ConLeche.Level)
     (hs0 : denoteL C.St.ls s0 = some l0) :
@@ -340,20 +340,18 @@ theorem cag_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
     refine specR_callNIH (C := ctxH C H5) cagO LLeq.fEqv [LEq.pLa, LEq.pLb] [vv cagSv, vv cagS0] LLeq.eqvBody
       [Enc.idxW sv, Enc.idxW s0] (by decide) rfl (by decide) hc.eqv
       ⟨by simp +decide [sev, Env.get_cons], by simp +decide [sev, Env.get_cons, Env.get, cagParams, ctxEnv], trivial⟩
-      (LLeq.PostOB (ctxH C H5)) (fun o w s' H' => H' = H5 ∧ w = LLeq.obW o)
+      (LLeq.PostLB (ctxH C H5)) (fun o w s' H' => H' = H5 ∧ w = LLeq.obW (some o))
       (fun o w s' st ⟨hw, hsr⟩ => ⟨H5, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
       (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu [LEq.pLa, LEq.pLb] _ rfl hlk)
         (heqS H5 sv s0 s5 lv l0 (denoteL_ext hlv ht5.sr.floor) (denoteL_ext hs0 ht5.sr.floor) ht5.sr.cok))
       (fun o w s6 H6 hp6 ⟨eH6, hw⟩ => ?_)
     subst hw; subst H6
-    rcases o with _ | ⟨_ | _⟩
-    · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-        (fun h => absurd rfl h) (fun _ => specR_hangI)
+    rcases o with _ | _
     · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
         (fun h => absurd rfl h) (fun _ => specR_hangI)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get_cons, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun _ => ?_) (fun h => absurd h (by decide))
-    simp only [liftFueled, pure_bind, ↓reduceIte]
+    simp only [↓reduceIte]
     refine UD.specR_heapLoadI' (C := ctxH C H5) cagNx _ (o1 + 1) _ (get_prefix ho1n hpH5) (by decide)
       (by simp +decide [sev, Env.get_cons, Env.get, cagParams, ctxEnv]; exact cellA_add8 C o1) ?_
     refine specR_congr (m' := checkBlockAgree mode C.fe p.nP cv0 s0 rest >>= fun r => pure r) (by rw [bind_pure]) ?_

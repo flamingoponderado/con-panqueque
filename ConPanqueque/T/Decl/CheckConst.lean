@@ -1,5 +1,6 @@
 import ConPanqueque.T.Decl.PinNames
-import ConPanqueque.T.Comp.Entries
+import ConPanqueque.T.Decl.EnsureSort
+import ConPanqueque.T.Decl.Lists
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact Flapjack.Basis.Pure.MlString
 open ConPanqueque.Logic ConPanqueque.V
 open ConRon.Arena ConRon.Bridge
@@ -29,7 +30,6 @@ def cvX := ofString "cv_x"
 def cvR := ofString "cv_r"
 def fLso := ofString "litShapeOk"
 def fAt := ofString "allLevelParamsDefined"
-def fCrff := ofString "constsResolveFFast"
 def lsQ := ofString "ls_q"
 
 def ccvParams : List MlS := [cvQ, cvAO, cvAR, cvAS]
@@ -45,9 +45,9 @@ def ccvBody (C : Ctx) : ProgHOL 64 := prologue ccvLocals
   (.seq (.assign .local cvLn (.load .one (vv cvL)))
   (envFindP C cvY (vv cvN)
   (.ite (.cmp .notEqual (vv cvY) (.const 0)) rejectP
-  (callR cvX fPim [vv cvN, .const 14, .const 29]
+  (callR cvX fNon [vv cvN]
   (.ite (.op .and [vv cvX, .cmp .equal (vv cvAO) (.const 0)]) rejectP
-  (callR cvX fPim [vv cvN, .const 43, .const 45]
+  (callR cvX fPim [vv cvN, .const (BitVec.ofNat 64 PIN_REDUCE_NAT), .const (BitVec.ofNat 64 (PIN_REDUCE_BOOL + 1))]
   (.ite (.op .and [vv cvX, .cmp .equal (vv cvAR) (.const 0)]) rejectP
   (.seq (.assign .local cvX (.load .one (.const (ecell C (C.PO + PIN_SORRY_AX)))))
   (.ite (.op .and [.cmp .equal (vv cvX) (vv cvN), .cmp .equal (vv cvAS) (.const 0)]) rejectP
@@ -89,26 +89,18 @@ theorem specR_failIteF {α : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {
   · rw [ite_eq_left rfl]; exact specR_ifI _ v hv (fun h => absurd (hvt rfl) h) (fun _ => hk rfl)
 
 theorem reduceOpNames_run {C : Ctx} (hok : CtxOK C) {s : AState} (hp : s.pins = C.pins) :
-    reduceOpNames s = .ok ([C.pins.names[43]!, C.pins.names[44]!], s) := by
-  have h := fun i (hi : i < pinCount) => pinAt_run hok hp i hi
-  simp only [reduceOpNames, reduceNatName, reduceBoolName, pinReduceNat, pinReduceBool, PIN_REDUCE_NAT,
-    PIN_REDUCE_BOOL]
-  simp [bind, StateT.bind, Except.bind, h _ (show 43 < pinCount by decide), h _ (show 44 < pinCount by decide),
-    pure, StateT.pure, Except.pure]
+    reduceOpNames s = .ok ([C.pins.names[PIN_REDUCE_NAT]!, C.pins.names[PIN_REDUCE_BOOL]!], s) := by
+  unfold reduceOpNames
+  iterate 2 refine (pinAt_step hok hp _ (by decide) _).trans ?_
+  rfl
 
 theorem reduceOps_contains (C : Ctx) (n : NIdx) :
-    [C.pins.names[43]!, C.pins.names[44]!].contains n = pinIn C 43 45 n := by
-  simp only [pinIn, List.range', List.any_cons, List.any_nil, Bool.or_false, Nat.reduceAdd, Nat.reduceSub]
+    [C.pins.names[PIN_REDUCE_NAT]!, C.pins.names[PIN_REDUCE_BOOL]!].contains n =
+      pinIn C PIN_REDUCE_NAT (PIN_REDUCE_BOOL + 1) n := by
+  unfold pinIn
+  show _ = List.any [PIN_REDUCE_NAT, PIN_REDUCE_BOOL] _
   apply Bool.eq_iff_iff.mpr
-  simp only [List.contains_cons, List.contains_nil, Bool.or_false, Bool.or_eq_true, beq_iff_eq]
-
-/-- The answer of a check with no value: the heap may have grown. -/
-def PostU (C : Ctx) (_ : Unit) (_ : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
-  ∃ H', C.H <+: H' ∧ SR (ctxH C H') s' st
-
-theorem postU_locals (C : Ctx) : ∀ a w s' (st : PState σ) (L : HolFiniteMapExact MlS (ValueHOL 64)),
-    PostU C a w s' st → PostU C a w s' { st with locals := L } :=
-  fun _ _ _ _ _ ⟨H', hp, h⟩ => ⟨H', hp, sr_of_eq h rfl rfl rfl rfl⟩
+  simp
 
 theorem ccv_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ ccvLocals → (ctxEnv C ++ ccvParams.zip vals).get x = none :=
@@ -207,6 +199,7 @@ theorem ccv_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
     (hg : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
     (hpr : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
     (hpim : C.code.lookup fPim = some (pmParams.map (fun p => (p, ShapeHOL.one)), pimBody C, .one))
+    (hnon : C.code.lookup fNon = some ([pmN].map (fun p => (p, ShapeHOL.one)), pinMemBody C natOpPins, .one))
     (ra : ConPanqueque.Hash.RuntimeAssumptions) (hs : C.side = false) (hk : KCodes C Comp.kBodies) (hac : Comp.AllCodes mode C)
     (LB : ProgHOL 64) (hcl : C.code.lookup fLso = some ([lsQ].map (fun p => (p, ShapeHOL.one)), LB, .one))
     (hndh : C.code.lookup fNdh = some (ndhParams.map (fun p => (p, ShapeHOL.one)), ndhBody, .one))
@@ -250,31 +243,31 @@ theorem ccv_spec (mode : ConLeche.CheckMode) (C : Ctx) (hok : CtxOK C)
     rw [hrel]
     refine specR_failIteT (c := false) _ 0 (by simp [sev, optWG, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd h (by decide)) (fun _ => rfl) (fun _ => ?_)
-    simp only [pure_bind]
+    try simp only [pure_bind]
     refine specR_atEntry fun t ht => ?_
     have hpins := ht.sr.pins
     refine specR_runBind (natOpName_run hok hpins cv.name) ?_
-    refine specR_callPure cvX fPim pmParams [vv cvN, .const 14, .const 29] (pimBody C)
-      [Enc.idxW cv.name, BitVec.ofNat 64 14, BitVec.ofNat 64 29] (pinIn C 14 29 cv.name) (by decide) rfl (by decide) hpim
-      ⟨(by simp +decide [Env.get, ccvParams, ctxEnv]), rfl, rfl, trivial⟩ (PostB C) (fun b w _ _ => w = boolW b)
+    refine specR_callPure cvX fNon [pmN] [vv cvN] (pinMemBody C natOpPins)
+      [Enc.idxW cv.name] (pinMem C natOpPins cv.name) (by decide) rfl (by decide) hnon
+      ⟨(by simp +decide [Env.get, ccvParams, ctxEnv]), trivial⟩ (PostB C) (fun b w _ _ => w = boolW b)
       (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pmParams _ rfl hlk)
-        (pim_spec C hok hpim s cv.name 29 (by decide) _ 14 C.H (List.prefix_refl _) rfl (by omega)))
+      (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pmN] _ rfl hlk)
+        (pinMem_spec C hok natOpPins (by decide) s cv.name))
       (fun w H1 hp1 hw => ?_)
     subst hw
-    refine specR_failIteT (c := pinIn C 14 29 cv.name && !aO) _ (boolW (pinIn C 14 29 cv.name && !aO))
+    refine specR_failIteT (c := pinMem C natOpPins cv.name && !aO) _ (boolW (pinMem C natOpPins cv.name && !aO))
       (by simp +decide [sev, Env.get, ccvParams, ctxEnv]; exact and_eqz _ _) (boolW_ne _) (boolW_eq _) (fun _ => ?_)
     refine specR_runBind (reduceOpNames_run hok hpins) ?_
     rw [reduceOps_contains]
-    refine specR_callPure (C := ctxH C H1) cvX fPim pmParams [vv cvN, .const 43, .const 45] (pimBody C)
-      [Enc.idxW cv.name, BitVec.ofNat 64 43, BitVec.ofNat 64 45] (pinIn C 43 45 cv.name) (by decide) rfl (by decide) hpim
+    refine specR_callPure (C := ctxH C H1) cvX fPim pmParams [vv cvN, .const (BitVec.ofNat 64 PIN_REDUCE_NAT), .const (BitVec.ofNat 64 (PIN_REDUCE_BOOL + 1))] (pimBody C)
+      [Enc.idxW cv.name, BitVec.ofNat 64 PIN_REDUCE_NAT, BitVec.ofNat 64 (PIN_REDUCE_BOOL + 1)] (pinIn C PIN_REDUCE_NAT (PIN_REDUCE_BOOL + 1) cv.name) (by decide) rfl (by decide) hpim
       ⟨(by simp +decide [Env.get, ccvParams, ctxEnv]), rfl, rfl, trivial⟩ (PostB (ctxH C H1)) (fun b w _ _ => w = boolW b)
       (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pmParams _ rfl hlk)
-        (pim_spec C hok hpim s cv.name 45 (by decide) _ 43 H1 hp1 rfl (by omega)))
+        (pim_spec C hok hpim s cv.name (PIN_REDUCE_BOOL + 1) (by decide) _ PIN_REDUCE_NAT H1 hp1 rfl (by decide)))
       (fun w H2 hp2 hw => ?_)
     subst hw
-    refine specR_failIteT (c := pinIn C 43 45 cv.name && !aR) _ (boolW (pinIn C 43 45 cv.name && !aR))
+    refine specR_failIteT (c := pinIn C PIN_REDUCE_NAT (PIN_REDUCE_BOOL + 1) cv.name && !aR) _ (boolW (pinIn C PIN_REDUCE_NAT (PIN_REDUCE_BOOL + 1) cv.name && !aR))
       (by simp +decide [sev, Env.get, ccvParams, ctxEnv]; exact and_eqz _ _) (boolW_ne _) (boolW_eq _) (fun _ => ?_)
     have hok2 := ctxOK_H hok H2
     refine specR_pinAtI (C := ctxH C H2) hok2 PIN_SORRY_AX (by decide) cvX (by decide) ?_

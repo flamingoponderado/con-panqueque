@@ -7,7 +7,7 @@ import ConPanqueque.Code.Basis
 /-! # The whole program with the forbidden-name pass
 
 `mainCore2`: as `mainCore`, with `Bool.rec` interned before the pin phase (its handle kept in
-`vBr`), stored into environment cell 138 after it, and `restP2` (parse, the pass, the fold) as the
+`vBr`), stored into environment cell 165 after it, and `restP2` (parse, the pass, the fold) as the
 rest.  `main_verdict2`: if it returns, the read input parses, con-leche's pure checker accepts it,
 and every declaration is a value record at a name outside `FN`. -/
 
@@ -25,10 +25,10 @@ set_option maxRecDepth 100000
 def vBr := ofString "pbr"
 
 theorem pinBlock_agree {EH EH' : List (BitVec 64)} {P : Pins} (h : PinBlock EH P) (hr : P.reserved.length ≤ 16)
-    (hag : ∀ j, j < 138 → EH'[j]? = EH[j]?) : PinBlock EH' P where
+    (hag : ∀ j, j < 165 → EH'[j]? = EH[j]?) : PinBlock EH' P where
   size := h.size
   names i hi := by
-    have : i < 52 := by have := h.size; simp [pinCount] at this; omega
+    have : i < 63 := by have := h.size; simp [pinCount] at this; omega
     rw [hag _ (by omega)]; exact h.names i hi
   us := by rw [hag _ (by omega)]; exact h.us
   z := by rw [hag _ (by omega)]; exact h.z
@@ -59,7 +59,7 @@ def mainBody2 : ProgHOL 64 := decsZ mainLocals2 mainCore2
 /-- The verdict the program's return carries, with the pass. -/
 def Verdict2 (nb : List (BitVec 8)) : Prop :=
   ∃ rc, ConLeche.Frontend.parseBytes (inputOf nb (leNat (nb.take 8))) = .ok rc ∧
-    (∃ F', ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F') [] rc.decls.toList
+    (ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) [] rc.decls.toList
       = .ok (ConLeche.streamEnv rc.decls.toList)) ∧
     ∀ d ∈ rc.decls.toList, ∀ n, ConPanqueque.Pipeline.recName d = some n → n ∉ FN
 
@@ -150,7 +150,7 @@ theorem core_verdict2 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
       denoteN s1.store.ns bh = some boolRecName → PersN bh → Γ1.get vBr = some (Enc.idxW bh) →
       (∀ y, y ∉ [vPn, vKa, vBr] → Γ1.get y = Γ2.get y) →
       ∀ sP (EH' : List (BitVec 64)) (Γ' : Env), internReservedPins s1 = .ok ((), sP) →
-      PinBlock EH' sP.pins → sP.pins.zeroLevel = default → EH'.length = 138 →
+      PinBlock EH' sP.pins → sP.pins.zeroLevel = default → EH'.length = 165 →
       (∀ y, y ∉ [vPn, vKa, vPb, vRs] → Γ'.get y = Γ1.get y) →
       SpecR (σ := σ) (Inv (C1 codeTP H' EH' sP.pins) sP Γ' [] mainLocals2)
         (envAllocP Cprog vPb (.const (BitVec.ofNat 64 8)) (.seq (.store (vv vPb) (vv vBr)) (offCheckP Cprog (ConPanqueque.T.Lit.basisP Cprog ConPanqueque.T.Lit.basisKinds (frontAssigns (restP2 capF))))))
@@ -163,18 +163,18 @@ theorem core_verdict2 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
     rw [envAllocP_congr (C := Cprog) (C' := C1 codeTP H' EH' sP.pins) rfl rfl]
     refine specR_envAllocI vPb _ 1 (by decide) (hD _ (by decide)) (fun v => rfl) (fun ws hws hroom => ?_)
     show SpecR (Inv (C1 codeTP H' (EH' ++ ws) sP.pins) sP _ [] mainLocals2) _ sP _ _
-    have hag2 : ∀ j, j < 138 → (EH' ++ ws)[j]? = EH'[j]? := fun j hj => List.getElem?_append_left (by omega)
+    have hag2 : ∀ j, j < 165 → (EH' ++ ws)[j]? = EH'[j]? := fun j hj => List.getElem?_append_left (by omega)
     have hb2 := pinBlock_agree hb hr16 hag2
-    have hl2 : (EH' ++ ws).length = 139 := by simp [hlen, hws]
-    refine specR_envStoreI (ctxOK_C1 _ _ _ _ hb2) (vv vPb) (vv vBr) 138 (by rw [C1_EH, hl2]; omega) (Enc.idxW bh)
+    have hl2 : (EH' ++ ws).length = 166 := by simp [hlen, hws]
+    refine specR_envStoreI (ctxOK_C1 _ _ _ _ hb2) (vv vPb) (vv vBr) 165 (by rw [C1_EH, hl2]; omega) (Enc.idxW bh)
       (by simp only [sev, vv, T.Env.get_cons, ite_true, C1_EH, hlen]; rfl)
       (by simp only [sev, vv, T.Env.get_cons, show vBr ≠ vPb by decide, ite_false]
           rw [hag _ (by decide), hbr]) ?_
-    show SpecR (Inv (C1 codeTP H' ((EH' ++ ws).set 138 (Enc.idxW bh)) sP.pins) sP _ [] mainLocals2) _ sP _ _
-    let EH3 := (EH' ++ ws).set 138 (Enc.idxW bh)
+    show SpecR (Inv (C1 codeTP H' ((EH' ++ ws).set 165 (Enc.idxW bh)) sP.pins) sP _ [] mainLocals2) _ sP _ _
+    let EH3 := (EH' ++ ws).set 165 (Enc.idxW bh)
     have hb3 : PinBlock EH3 sP.pins := pinBlock_agree hb2 hr16 (fun j hj => by
       simp only [EH3]; rw [List.getElem?_set, ite_eq_right (by omega)])
-    have hB3 : EH3[138]? = some (Enc.idxW bh) := List.getElem?_set_self (by omega)
+    have hB3 : EH3[165]? = some (Enc.idxW bh) := List.getElem?_set_self (by omega)
     have hbdP : denoteN sP.store.ns bh = some boolRecName := denoteN_ext hbd1 hextP
     let C := C1 codeTP H' EH3 sP.pins
     have hC : C.code = codeMap (codeEntries C) := code_C1 _ _ _
@@ -237,7 +237,7 @@ theorem core_verdict2 (ra : ConPanqueque.Hash.RuntimeAssumptions) (hbits : Syste
     rcases rest_verdict2 (hbi := hbiS) [] [] ra (ctxSt (ctxH C H'') s'.store) (ctxOK_St (ctxOK_H (ctxOK_C1 _ _ _ _ hb3) H'') _)
         (by ctx_tr (frontOK_C1 codeTP H' EH3 sP.pins))
         (let h := scrLay_C1 codeTP H' EH3 sP.pins; ⟨h.sep, h.fld, h.flm⟩)
-        (frontCodes_St (frontCodes_ctxH (front_ok σ C hC)) _) (foldCodes_St (foldCodes_ctxH (fold_ok C hC) H'') _) rfl rfl rfl
+        (frontCodes_St (frontCodes_ctxH (front_ok σ C hC)) _) (foldCodes_St (foldCodes_ctxH (fold_ok C hC (litsPinned_start _)) H'') _) rfl rfl rfl
         (fun _ => rfl) (feed_ok C hC) s' hokP' hoff'.1 hpo' hpp' trivial
         (ConRon.Bridge.denoteN_ext (ConRon.Bridge.denoteN_ext hA1 hextP) hist.ext) hb3' bh hB3 hbd' hbp _ [] mainLocals2 (fun x hx => by
           simp only [List.mem_cons, List.not_mem_nil, or_false] at hx

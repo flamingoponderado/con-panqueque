@@ -15,15 +15,15 @@ namespace ConPanqueque.V.Der
 
 /-- `app` from the children's derived words. -/
 def appDataW (df da : UInt64) : UInt64 :=
-  ConLeche.hash32 (leanMixHash 17 (leanMixHash (ConLeche.hashOfData df) (ConLeche.hashOfData da)))
+  ConLeche.hash32 (mixW (ConLeche.hashOfData df) (ConLeche.hashOfData da))
       * 4294967296 +
     maxU (ConLeche.bvarOfData df) (ConLeche.bvarOfData da) * 65536 +
     maxU (ConLeche.fvarOfData df) (ConLeche.fvarOfData da) * 2 +
     maxU (lpU df) (lpU da)
 
-/-- A binder (`tag` 19 for `lam`, 23 for `forallE`) from the type's and body's derived words. -/
+/-- A binder (`tag` 29 for `lam`, 31 for `forallE`) from the type's and body's derived words. -/
 def bindDataW (tag dt db : UInt64) : UInt64 :=
-  ConLeche.hash32 (leanMixHash tag (leanMixHash (ConLeche.hashOfData dt) (ConLeche.hashOfData db)))
+  ConLeche.hash32 (mixW (mixW tag (ConLeche.hashOfData dt)) (ConLeche.hashOfData db))
       * 4294967296 +
     maxU (ConLeche.bvarOfData dt) (satPredU (ConLeche.bvarOfData db)) * 65536 +
     maxU (ConLeche.fvarOfData dt) (ConLeche.fvarOfData db) * 2 +
@@ -41,17 +41,17 @@ variable (ra : RuntimeAssumptions) (st : EStore)
 include ra
 
 theorem derOfApp_eq (f a : EIdx) : st.derOfApp f a = appDataW (st.derived f) (st.derived a) := by
-  simp only [EStore.derOfApp, ConLeche.packData, ra.mixHash, appDataW, maxU_eq]
+  simp only [EStore.derOfApp, ConLeche.packData, hash32_mix ra, appDataW, maxU_eq]
   rw [lp_or, lp_bit, lp_bit]
 
 theorem derOfBind_eq (tag : UInt64) (ty b : EIdx) :
     st.derOfBindAt tag ty b = bindDataW tag (st.derived ty) (st.derived b) := by
-  simp only [EStore.derOfBindAt, derOfBind, ConLeche.packData, ra.mixHash, bindDataW, maxU_eq, satPredU_eq]
+  simp only [EStore.derOfBindAt, derOfBind, ConLeche.packData, hash32_mix2 ra, bindDataW, maxU_eq, satPredU_eq]
   rw [lp_or, lp_bit, lp_bit]
 
 theorem derOfLet_eq (ty v b : EIdx) :
     st.derOfLetAt ty v b = letDataW (st.derived ty) (st.derived v) (st.derived b) := by
-  simp only [EStore.derOfLetAt, derOfLet, ConLeche.packData, ra.mixHash, letDataW, maxU_eq, satPredU_eq]
+  simp only [EStore.derOfLetAt, derOfLet, ConLeche.packData, hash32_mix3 ra, letDataW, maxU_eq, satPredU_eq]
   rw [lp_or, lp_or, lp_bit, lp_bit, lp_bit]
 
 theorem derOfSort_eq (u : LIdx) :
@@ -66,7 +66,7 @@ theorem derOfConst_eq (n : NIdx) (us : LsIdx) :
 
 theorem derOfProj_eq (s : NIdx) (i : Nat) (e : EIdx) :
     st.derOfProj s i e = projDataW (st.nder s) (UInt64.ofNat i) (st.derived e) := by
-  simp only [EStore.derOfProj, ConLeche.packData, ra.mixHash, projDataW, lp_bit]
+  simp only [EStore.derOfProj, ConLeche.packData, hash32_mixL ra, ra.mixHash, projDataW, lp_bit]
   rfl
 
 theorem derOfLit_eq (l : ConLeche.Literal) : st.derOfLit l = litDataW (ConLeche.Literal.hash l) := by
@@ -93,7 +93,7 @@ theorem derOfFVar_eq (idx : Nat) (hi : idx < 2 ^ 63) (ty : EIdx) :
     split <;> rename_i h <;> rw [UInt64.lt_iff_toNat_lt, ht, h32] at h <;> apply UInt64.toNat_inj.mp
     · rw [UInt64.toNat_add, ht]; simp; omega
     · simp; omega
-  simp only [EStore.derOfFVar, ConLeche.packData, ra.mixHash, fvarDataW, ConLeche.satSucc, ConLeche.satRange, hs,
+  simp only [EStore.derOfFVar, ConLeche.packData, hash32_mixL ra, ra.mixHash, fvarDataW, ConLeche.satSucc, ConLeche.satRange, hs,
     lp_bit]
   simp; rfl
 

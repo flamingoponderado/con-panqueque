@@ -27,9 +27,9 @@ def lsStep : ProgHOL 64 :=
   .seq (.assign .local lZ (.load .one (.op .add [vv lA1, .shift .lsl (vv pIx) (.const 3)])))
   (.seq (.assign .local lD1 (.load .one (.op .add [vv lRp, .shift .lsl (vv pIx) (.const 3)])))
   (.seq (.call (some (some (.local, lV), none)) fEqv [vv lZ, vv lD1])
-  (.ite (eqC lV 0) (retK 0) (.ite (eqC lV 1) (retK 1)
+  (.ite (eqC lV 1) (retK 1)
   (.seq (.call (some (some (.local, lV), none)) fLsGo [vv pLa, vv pLb, .op .add [vv pIx, .const 1]])
-    (.return (vv lV)))))))
+    (.return (vv lV))))))
 
 def lsGoBody : ProgHOL 64 :=
   prologue leqLocals
@@ -58,13 +58,13 @@ theorem denoteLList_get (st : LStore) : ∀ (xs : List LIdx) (ys : List Level), 
 
 theorem isEquivList_cons (a : Level) (as : List Level) (b : Level) (bs : List Level) :
     Level.isEquivList (a :: as) (b :: bs) = (match Level.isEquiv a b with
-      | none => none | some false => some false | some true => Level.isEquivList as bs) := by
+      | false => false | true => Level.isEquivList as bs) := by
   simp only [Level.isEquivList]
-  rcases Level.isEquiv a b with _ | _ | _ <;> rfl
+  cases Level.isEquiv a b <;> rfl
 
 theorem isEquivList_fin (us vs : List Level) (i : Nat) (h1 : i ≤ us.length) (h2 : i ≤ vs.length)
     (h : ¬ (i < us.length ∧ i < vs.length)) :
-    Level.isEquivList (us.drop i) (vs.drop i) = some (decide (us.length = vs.length)) := by
+    Level.isEquivList (us.drop i) (vs.drop i) = decide (us.length = vs.length) := by
   rcases Nat.lt_or_ge i us.length with hu | hu
   · have hv : vs.length = i := by omega
     rw [List.drop_eq_nil_of_le (by omega : vs.length ≤ i), List.drop_eq_getElem_cons hu]
@@ -116,10 +116,48 @@ end
 section
 variable {σ : Type}
 
+theorem specR_retB {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} (k : Nat) (b : Bool)
+    (hk : BitVec.ofNat 64 k = obW (some b)) : SpecR (σ := σ) (Inv C s Γ M D) (retK k) s (pure b) (PostLB C) :=
+  specR_returnI _ _ rfl (fun t ht => ⟨hk, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+
+/-- Calling a Boolean function that answers in `obW`'s words. -/
+theorem callB_spec {β : Type} {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS} {rest : ProgHOL 64}
+    {k : Bool → AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
+    (x f : MlS) (ps : List MlS) (es : List (ExpHOL 64)) (B : ProgHOL 64) (vs : List (BitVec 64))
+    (hnd : ps.Nodup) (hl : vs.length = ps.length)
+    (hx : x ∈ D) (hC : C.code.lookup f = some (ps.map (fun p => (p, ShapeHOL.one)), B, .one))
+    (hes : EvAll (fun e v => sev Γ e = some v) es vs) (o : Bool)
+    (hspec : SpecR (Pre (σ := σ) C s (ps.zip vs)) B s (pure o) (PostLB C))
+    (hk : SpecR (Inv C s ((x, obW (some o)) :: Γ) [] D) rest s (k o) R) :
+    SpecR (Inv C s Γ M D) (.seq (.call (some (some (.local, x), none)) f es) rest) s (pure o >>= k) R := by
+  refine specR_callNIM x f ps es B vs hnd hl hx hC hes (fun a w s' st => s' = s ∧ a = o ∧ PostLB C a w s' st)
+    (fun _ _ _ _ hp => hp.2.2.2)
+    (fun u hu _ hlk => by
+      have H0 : SpecR (· = u) B s (pure o : AM Bool) (PostLB C) :=
+        fun w hw => by subst hw; exact hspec _ (pre_of_lookups hu ps vs hl hlk)
+      refine specR_mono (specR_run H0) (fun _ h => h) (fun a w s' st hp => ?_)
+      obtain ⟨hrun, hp⟩ := hp
+      simp only [pure, StateT.pure, Except.pure, Except.ok.injEq, Prod.mk.injEq] at hrun
+      exact ⟨hrun.2.symm, hrun.1.symm, hp⟩)
+    (fun a w s' st ⟨hs, ha, hw, _⟩ => by subst hs ha hw; exact hk)
+
+theorem callRetB {C : Ctx} {s : AState} {Γ : Env} {M : Mem} {D : List MlS}
+    (f : MlS) (ps : List MlS) (es : List (ExpHOL 64)) (B : ProgHOL 64) (vs : List (BitVec 64))
+    (hnd : ps.Nodup) (hl : vs.length = ps.length)
+    (hx : lV ∈ D) (hC : C.code.lookup f = some (ps.map (fun p => (p, ShapeHOL.one)), B, .one))
+    (hes : EvAll (fun e v => sev Γ e = some v) es vs) (o : Bool)
+    (hspec : SpecR (Pre (σ := σ) C s (ps.zip vs)) B s (pure o) (PostLB C)) :
+    SpecR (Inv (σ := σ) C s Γ M D) (.seq (.call (some (some (.local, lV), none)) f es) (.return (vv lV))) s (pure o)
+      (PostLB C) := by
+  refine specR_congr (m' := pure o >>= fun o => pure o) (by simp) ?_
+  exact callB_spec lV f ps es B vs hnd hl hx hC hes o hspec
+    (specR_returnI (vv lV) _ (by simp) (fun t ht => ⟨rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩))
+
 theorem lsGo_spec (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     (hcB : C.code.lookup fByC = some (bcParams.map (fun p => (p, ShapeHOL.one)), bcBody C, .one))
     (hcI : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one))
@@ -127,6 +165,7 @@ theorem lsGo_spec (C : Ctx) (hok : CtxOK C)
     (hcE : C.code.lookup fLvlEq = some ([(pLa, .one), (pLb, .one)], lvlEqBody, .one))
     (hcT : C.code.lookup fRest = some (leqParams.map (fun p => (p, ShapeHOL.one)), restBody, .one))
     (hcL : C.code.lookup fLeq = some (leqParams.map (fun p => (p, ShapeHOL.one)), leqBody, .one))
+    (hcX : LvlXC C)
     (hcV : C.code.lookup fEqv = some ([(pLa, .one), (pLb, .one)], eqvBody, .one))
     (hcG : C.code.lookup fLsGo = some (lsParams.map (fun p => (p, ShapeHOL.one)), lsGoBody, .one))
     (H : List (BitVec 64)) (a b : LsIdx) (ua ub : List LIdx) (us vs : List Level) (s : AState)
@@ -134,14 +173,14 @@ theorem lsGo_spec (C : Ctx) (hok : CtxOK C)
     (hus : denoteLList s.store.ls ua = some us) (hvs : denoteLList s.store.ls ub = some vs) :
     ∀ n i, ua.length - i = n → i ≤ ua.length → i ≤ ub.length →
       SpecR (Pre (σ := σ) (ctxH C H) s (lsParams.zip [Enc.idxW a, Enc.idxW b, BitVec.ofNat 64 i])) lsGoBody s
-        (pure (Level.isEquivList (us.drop i) (vs.drop i))) (PostOB (ctxH C H)) := by
+        (pure (Level.isEquivList (us.drop i) (vs.drop i))) (PostLB (ctxH C H)) := by
   obtain ⟨hlu, hgu⟩ := denoteLList_get _ ua us hus
   obtain ⟨hlv, hgv⟩ := denoteLList_get _ ub vs hvs
   intro n
   induction n using Nat.strongRecOn with
   | ind n ih =>
     intro i hn hi1 hi2
-    refine specR_prologue (postOB_locals _) (params_noneLs _ _) ?_
+    refine specR_prologue (fun a => postOB_locals _ (some a)) (params_noneLs _ _) ?_
     refine specR_assignI lDh (vv pLa) (Enc.idxW a) (by decide) (by simp +decide [ctxEnv, lsParams]) ?_
     refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [ctxEnv, lsParams] <;> rfl) ?_
     refine specR_lsviewPI (C := ctxH C H) a (by simp +decide) (by simp +decide <;> rfl)
@@ -160,15 +199,15 @@ theorem lsGo_spec (C : Ctx) (hok : CtxOK C)
     have fin : ∀ {Γ' : Env} {M' : Mem}, Env.get Γ' lA2 = some (BitVec.ofNat 64 ua.length) →
         Env.get Γ' lRn = some (BitVec.ofNat 64 ub.length) → ¬ (i < ua.length ∧ i < ub.length) →
         SpecR (Inv (σ := σ) (ctxH C H) s Γ' M' DQ) lsFin s
-          (pure (Level.isEquivList (us.drop i) (vs.drop i))) (PostOB (ctxH C H)) := by
+          (pure (Level.isEquivList (us.drop i) (vs.drop i))) (PostLB (ctxH C H)) := by
       intro Γ' M' g1 g2 hnot
       rw [isEquivList_fin us vs i (by omega) (by omega) (by omega)]
       unfold lsFin
       by_cases el : ua.length = ub.length
-      · refine specR_ifI _ 1 (by simp +decide [sev, g1, g2, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, el]) (fun _ => specR_retOB 2 _ ?_) (fun h => absurd h (by decide))
+      · refine specR_ifI _ 1 (by simp +decide [sev, g1, g2, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, el]) (fun _ => specR_retB 2 _ ?_) (fun h => absurd h (by decide))
         simp [obW, hlu, hlv, el]
       · refine specR_ifI _ 0 (by simp +decide [sev, g1, g2, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, word_eq_iff _ _ (by omega : ua.length < 2 ^ 64)
-          (by omega : ub.length < 2 ^ 64), el]) (fun h => absurd rfl h) (fun _ => specR_retOB 1 _ ?_)
+          (by omega : ub.length < 2 ^ 64), el]) (fun h => absurd rfl h) (fun _ => specR_retB 1 _ ?_)
         simp [obW, hlu, hlv, el]
     by_cases c1 : i < ua.length
     · refine specR_ifI _ 1 (by simp +decide [sev, ctxEnv, lsParams, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, word_lt_iff _ _ (by omega : i < 2 ^ 64)
@@ -189,25 +228,19 @@ theorem lsGo_spec (C : Ctx) (hok : CtxOK C)
         refine specR_loadI' lD1 _ (P2 + BitVec.ofNat 64 (8 * i)) _ (Enc.idxW ub[i]) (by decide)
           (by simp +decide [sev, ctxEnv, lsParams]; rw [shl_ofNat _ _ (by omega)]) rfl m2 ?_
         refine specR_congr (m' := pure (Level.isEquiv us[i] vs[i]) >>= fun o => pure (match o with
-          | none => none | some false => some false
-          | some true => Level.isEquivList (us.drop (i + 1)) (vs.drop (i + 1)))) (by simp) ?_
-        refine callOB_spec (C := ctxH C H) lV fEqv [pLa, pLb] [vv lZ, vv lD1] eqvBody [Enc.idxW ua[i], Enc.idxW ub[i]]
+          | false => false
+          | true => Level.isEquivList (us.drop (i + 1)) (vs.drop (i + 1)))) (by simp) ?_
+        refine callB_spec (C := ctxH C H) lV fEqv [pLa, pLb] [vv lZ, vv lD1] eqvBody [Enc.idxW ua[i], Enc.idxW ub[i]]
           (by decide) rfl (by decide) hcV ⟨by simp +decide, by simp +decide, trivial⟩ _
-          (eqv_spec C hok hcS hcN hcM hcC hcB hcI hcR hcE hcT hcL H us[i] vs[i] _ _ s
+          (eqv_spec C hok hcS hcN hcM hcZn hcC hcB hcI hcR hcE hcT hcL hcX H us[i] vs[i] _ _ s
             (lrep_arena _ _ _ _ _ _ (hgu i c1)) (lrep_arena _ _ _ _ _ _ (hgv i c2))) ?_
-        rcases ho : Level.isEquiv us[i] vs[i] with _ | b0
-        · refine specR_ifI _ 1 (by simp +decide [eqC, sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-            (fun _ => specR_retOB 0 _ rfl) (fun h => absurd h (by decide))
+        generalize Level.isEquiv us[i] vs[i] = b0
         cases b0
-        · refine specR_ifI _ 0 (by simp +decide [eqC, sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-            (fun h => absurd rfl h) (fun _ => ?_)
-          refine specR_ifI _ 1 (by simp +decide [eqC, sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-            (fun _ => specR_retOB 1 _ rfl) (fun h => absurd h (by decide))
+        · refine specR_ifI _ 1 (by simp +decide [eqC, sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
+            (fun _ => specR_retB 1 _ rfl) (fun h => absurd h (by decide))
         refine specR_ifI _ 0 (by simp +decide [eqC, sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
           (fun h => absurd rfl h) (fun _ => ?_)
-        refine specR_ifI _ 0 (by simp +decide [eqC, sev, obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
-          (fun h => absurd rfl h) (fun _ => ?_)
-        exact callRetOB (C := ctxH C H) fLsGo lsParams [vv pLa, vv pLb, .op .add [vv pIx, .const 1]] lsGoBody
+        exact callRetB (C := ctxH C H) fLsGo lsParams [vv pLa, vv pLb, .op .add [vv pIx, .const 1]] lsGoBody
             [Enc.idxW a, Enc.idxW b, BitVec.ofNat 64 (i + 1)] (by decide) rfl (by decide) hcG
             ⟨by simp +decide [ctxEnv, lsParams], by simp +decide [ctxEnv, lsParams],
               by simp +decide [sev, ctxEnv, lsParams]; exact word_add1_eq i, trivial⟩ _
@@ -262,19 +295,16 @@ theorem lvlsEqQ_cok (u v : LsIdx) (s : AState) (lu lv : List Level) (hu : denote
   rcases hc : s.caches.lvlsEqC[(u, v)]? with _ | r
   · obtain ⟨s1, h1, ok1, e1⟩ := readLevelsM_cok u s lu hco hu
     obtain ⟨s2, h2, ok2, e2⟩ := readLevelsM_cok v s1 lv ok1 (by rw [e1]; exact hv)
-    rcases hq : Level.isEquivList lu lv with _ | r
-    · refine ⟨s2, ?_, ok2⟩
-      simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, pure, StateT.pure,
-        Except.bind, Except.pure]
-    · refine ⟨{ s2 with caches := { s2.caches with lvlsEqC := s2.caches.lvlsEqC.insert (u, v) r } }, ?_,
-        ⟨ok2.rn, ok2.rl, ok2.rls, ok2.le, fun k b hk => ?_⟩⟩
-      · simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind, StateT.bind, pure,
-          StateT.pure, Except.bind, Except.pure]
-      · simp only [Std.HashMap.getElem?_insert] at hk
-        split at hk
-        · rename_i e; simp at e; subst e; simp at hk; subst hk
-          exact ⟨lu, lv, by rw [e2, e1]; exact hu, by rw [e2, e1]; exact hv, hq⟩
-        · exact ok2.les k b hk
+    generalize hq : Level.isEquivList lu lv = r
+    refine ⟨{ s2 with caches := { s2.caches with lvlsEqC := s2.caches.lvlsEqC.insert (u, v) r } }, ?_,
+      ⟨ok2.rn, ok2.rl, ok2.rls, ok2.le, fun k b hk => ?_⟩⟩
+    · simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind, StateT.bind, pure,
+        StateT.pure, Except.bind, Except.pure]
+    · simp only [Std.HashMap.getElem?_insert] at hk
+      split at hk
+      · rename_i e; simp at e; subst e; simp at hk; subst hk
+        exact ⟨lu, lv, by rw [e2, e1]; exact hu, by rw [e2, e1]; exact hv, hq⟩
+      · exact ok2.les k b hk
   · obtain ⟨u', v', hu', hv', hq⟩ := hco.les (u, v) r hc
     rw [hu] at hu'; cases hu'
     rw [hv] at hv'; cases hv'
@@ -291,14 +321,11 @@ theorem lvlsEqQ_run (u v : LsIdx) (s : AState) (lu lv : List Level) (hu : denote
   rcases hc : s.caches.lvlsEqC[(u, v)]? with _ | r
   · obtain ⟨s1, h1, e1, m1, ok1, _, c1, p1⟩ := readLevelsM_run u s lu hrl hu
     obtain ⟨s2, h2, e2, m2, _, _, c2, p2⟩ := readLevelsM_run v s1 lv ok1 (by rw [e1]; exact hv)
-    rcases hq : Level.isEquivList lu lv with _ | r
-    · refine ⟨s2, ?_, by rw [e2, e1], by rw [m2, m1], mirrorEq_trans c2 c1, p2.trans p1⟩
-      simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, bind, StateT.bind, pure, StateT.pure,
-        Except.bind, Except.pure]
-    · refine ⟨{ s2 with caches := { s2.caches with lvlsEqC := s2.caches.lvlsEqC.insert (u, v) r } }, ?_,
-        e2.trans e1, m2.trans m1, mirrorEq_trans c2 c1, p2.trans p1⟩
-      simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind, StateT.bind, pure,
-        StateT.pure, Except.bind, Except.pure]
+    generalize hq : Level.isEquivList lu lv = r
+    refine ⟨{ s2 with caches := { s2.caches with lvlsEqC := s2.caches.lvlsEqC.insert (u, v) r } }, ?_,
+      e2.trans e1, m2.trans m1, mirrorEq_trans c2 c1, p2.trans p1⟩
+    simp [hc, h1, h2, hq, get, getThe, MonadStateOf.get, StateT.get, set, StateT.set, bind, StateT.bind, pure,
+      StateT.pure, Except.bind, Except.pure]
   · obtain ⟨u', v', hu', hv', hq⟩ := hle (u, v) r hc
     rw [hu] at hu'; cases hu'
     rw [hv] at hv'; cases hv'
@@ -314,6 +341,7 @@ theorem lvlsEqQ_spec (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     (hcB : C.code.lookup fByC = some (bcParams.map (fun p => (p, ShapeHOL.one)), bcBody C, .one))
     (hcI : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one))
@@ -321,6 +349,7 @@ theorem lvlsEqQ_spec (C : Ctx) (hok : CtxOK C)
     (hcE : C.code.lookup fLvlEq = some ([(pLa, .one), (pLb, .one)], lvlEqBody, .one))
     (hcT : C.code.lookup fRest = some (leqParams.map (fun p => (p, ShapeHOL.one)), restBody, .one))
     (hcL : C.code.lookup fLeq = some (leqParams.map (fun p => (p, ShapeHOL.one)), leqBody, .one))
+    (hcX : LvlXC C)
     (hcV : C.code.lookup fEqv = some ([(pLa, .one), (pLb, .one)], eqvBody, .one))
     (hcG : C.code.lookup fLsGo = some (lsParams.map (fun p => (p, ShapeHOL.one)), lsGoBody, .one))
     (H : List (BitVec 64)) (u v : LsIdx) (s : AState) (lu lv : List Level)
@@ -328,7 +357,7 @@ theorem lvlsEqQ_spec (C : Ctx) (hok : CtxOK C)
     (hrl : ReadLsCacheOK s.caches.readLsC s.store) (hle : LvlsEqCacheOK s.caches.lvlsEqC s.store) :
     SpecR (Pre (σ := σ) (ctxH C H) s (lsParams.zip [Enc.idxW u, Enc.idxW v, BitVec.ofNat 64 0])) lsGoBody s
       (lvlsEq? u v)
-      (fun o w s' st => s'.store = s.store ∧ s'.memos = s.memos ∧ PostOB (ctxH C H) o w s' st) := by
+      (fun o w s' st => s'.store = s.store ∧ s'.memos = s.memos ∧ PostLB (ctxH C H) o w s' st) := by
   obtain ⟨s', hrun, e1, e2, e3, e4⟩ := lvlsEqQ_run u v s lu lv hu hv hrl hle
   have hu' := hu; have hv' := hv
   unfold denoteLs at hu' hv'
@@ -338,7 +367,7 @@ theorem lvlsEqQ_spec (C : Ctx) (hok : CtxOK C)
   split at hv'
   · simp at hv'
   rename_i ub hub
-  have hsp := lsGo_spec (σ := σ) C hok hcS hcN hcM hcC hcB hcI hcR hcE hcT hcL hcV hcG H u v ua ub lu lv s hua hub
+  have hsp := lsGo_spec (σ := σ) C hok hcS hcN hcM hcZn hcC hcB hcI hcR hcE hcT hcL hcX hcV hcG H u v ua ub lu lv s hua hub
     hu' hv' _ 0 rfl (Nat.zero_le _) (Nat.zero_le _)
   simp only [List.drop_zero] at hsp
   exact specR_ofRun hrun hsp (fun w st ⟨hw, hsr⟩ => ⟨e1, e2, hw, sr_congrS hsr e1 e2 e3 e4 (by
@@ -352,6 +381,7 @@ theorem lvlsEqQ_spec' (C : Ctx) (hok : CtxOK C)
     (hcS : C.code.lookup fSubst = some (substParams.map (fun p => (p, ShapeHOL.one)), substBody C, .one))
     (hcN : C.code.lookup fNeq = some ([(pNa, .one), (pNb, .one)], neqBody, .one))
     (hcM : C.code.lookup fSimp = some ([(pLa, .one)], simpBody C, .one))
+    (hcZn : C.code.lookup fNz = some ([(pLa, .one)], nzBody, .one))
     (hcC : C.code.lookup fComb = some ([(pLa, .one), (pLb, .one)], combBody C, .one))
     (hcB : C.code.lookup fByC = some (bcParams.map (fun p => (p, ShapeHOL.one)), bcBody C, .one))
     (hcI : C.code.lookup fITag = some ([(pLa, .one)], itagBody, .one))
@@ -359,21 +389,22 @@ theorem lvlsEqQ_spec' (C : Ctx) (hok : CtxOK C)
     (hcE : C.code.lookup fLvlEq = some ([(pLa, .one), (pLb, .one)], lvlEqBody, .one))
     (hcT : C.code.lookup fRest = some (leqParams.map (fun p => (p, ShapeHOL.one)), restBody, .one))
     (hcL : C.code.lookup fLeq = some (leqParams.map (fun p => (p, ShapeHOL.one)), leqBody, .one))
+    (hcX : LvlXC C)
     (hcV : C.code.lookup fEqv = some ([(pLa, .one), (pLb, .one)], eqvBody, .one))
     (hcG : C.code.lookup fLsGo = some (lsParams.map (fun p => (p, ShapeHOL.one)), lsGoBody, .one))
     (H : List (BitVec 64)) (u v : LsIdx) (s : AState) :
     SpecR (Pre (σ := σ) (ctxH C H) s (lsParams.zip [Enc.idxW u, Enc.idxW v, BitVec.ofNat 64 0])) lsGoBody s
       (lvlsEq? u v)
-      (fun o w s' st => s'.store = s.store ∧ s'.memos = s.memos ∧ PostOB (ctxH C H) o w s' st) := by
+      (fun o w s' st => s'.store = s.store ∧ s'.memos = s.memos ∧ PostLB (ctxH C H) o w s' st) := by
   by_cases hu : (s.store.lss.view u).isSome = true
   · by_cases hv : (s.store.lss.view v).isSome = true
     · intro t ht
       obtain ⟨rk, w⟩ := ht.1.twf
       obtain ⟨lu, hlu⟩ := Option.isSome_iff_exists.mp (denoteLs_total' w.lss hu)
       obtain ⟨lv, hlv⟩ := Option.isSome_iff_exists.mp (denoteLs_total' w.lss hv)
-      exact lvlsEqQ_spec C hok hcS hcN hcM hcC hcB hcI hcR hcE hcT hcL hcV hcG H u v s lu lv hlu hlv
+      exact lvlsEqQ_spec C hok hcS hcN hcM hcZn hcC hcB hcI hcR hcE hcT hcL hcX hcV hcG H u v s lu lv hlu hlv
         ht.1.cok.rls ht.1.cok.les t ht
-    · refine specR_prologue (fun a w s' st L ⟨e1, e2, h⟩ => ⟨e1, e2, postOB_locals _ a w s' st L h⟩) (params_noneLs _ _) ?_
+    · refine specR_prologue (fun a w s' st L ⟨e1, e2, h⟩ => ⟨e1, e2, postOB_locals _ (some a) w s' st L h⟩) (params_noneLs _ _) ?_
       refine specR_assignI lDh (vv pLa) (Enc.idxW u) (by decide) (by simp +decide [ctxEnv, lsParams]) ?_
       refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [ctxEnv, lsParams] <;> rfl) ?_
       refine specR_lsviewPI (C := ctxH C H) u (by simp +decide) (by simp +decide <;> rfl)
@@ -387,7 +418,7 @@ theorem lvlsEqQ_spec' (C : Ctx) (hok : CtxOK C)
         (by simp +decide [ctxEnv, lsParams] <;> rfl) ⟨by decide, by decide, by decide, by decide, by decide⟩
         (fun v2 P2 hv2 _ hl2 => ?_)
       exact absurd (by rw [hv2]; rfl) hv
-  · refine specR_prologue (fun a w s' st L ⟨e1, e2, h⟩ => ⟨e1, e2, postOB_locals _ a w s' st L h⟩) (params_noneLs _ _) ?_
+  · refine specR_prologue (fun a w s' st L ⟨e1, e2, h⟩ => ⟨e1, e2, postOB_locals _ (some a) w s' st L h⟩) (params_noneLs _ _) ?_
     refine specR_assignI lDh (vv pLa) (Enc.idxW u) (by decide) (by simp +decide [ctxEnv, lsParams]) ?_
     refine specR_assignI lFl (vv lFls) C.FLs (by decide) (by simp +decide [ctxEnv, lsParams] <;> rfl) ?_
     refine specR_lsviewPI (C := ctxH C H) u (by simp +decide) (by simp +decide <;> rfl)

@@ -197,7 +197,7 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (hcapM1 : 1 ≤ capM) (hcapMr : jN + 3 * capM ≤ rb) (hcapMN : capM ≤ ConPanqueque.Scan.natCap)
     (hlayP : j0 + 4096 + 2 + capD ≤ F) (hcapD8 : 8 * (j0 + 4096 + 1 + capD) < 2 ^ 64) (hFH : F ≤ C.H.length)
     (hbuf : BufOK C (j0 + 1) b)
-    (pJ : Nat) (bP : ByteArray) (hbufPin : BufOK C pJ bP) (hpJ : j0 + 1 + 1963 ≤ pJ)
+    (pJ : Nat) (bP : ByteArray) (hbufPin : BufOK C pJ bP) (hpJ : j0 + 1 + 1127 ≤ pJ)
     (hpF : pJ + bP.size / 8 + 1 ≤ F)
     (hZb : Γ.get kZb = some (cellA C jN)) (hZn : Γ.get kZn = some (BitVec.ofNat 64 (3 * cap)))
     (hTN : Γ.get fTN = some (cellA C jN)) (hTL : Γ.get fTL = some (cellA C (jN + cap)))
@@ -244,8 +244,8 @@ theorem main_spec3G (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
   have hFH1 : F ≤ H1.length := hdr1.2.2.2.1
   have hrb1 : rb + 1 + capD ≤ j0 + 1 := hfl.buf
   refine preStore_spec (C := ctxH C H1) (ctxOK_ctxH hok) (hD' _ (by simp [rest3Vars])) (j0 + 1) hBA2 hbuf.al
-    (by show j0 + 1 + 1963 < H1.length; omega) (by omega) hbuf.plat.bits (fun H2 hl2 ha2 hbufP => ?_)
-  have hA2 : Agree (j0 + 1) (j0 + 1 + 1963) H1 H2 := ⟨hl2, ha2⟩
+    (by show j0 + 1 + 1127 < H1.length; omega) (by omega) hbuf.plat.bits (fun H2 hl2 ha2 hbufP => ?_)
+  have hA2 : Agree (j0 + 1) (j0 + 1 + 1127) H1 H2 := ⟨hl2, ha2⟩
   have hpin2 : PinX.OK ⟨pJ, bP.data.toList⟩ rb capD F H2 := by
     refine ⟨fun i hi => ?_, hfs1.pin.2⟩
     obtain ⟨w, hw, hbw⟩ := hfs1.pin.1 i hi
@@ -547,7 +547,7 @@ theorem main_spec3 (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx)
     (hcapM1 : 1 ≤ capM) (hcapMr : jN + 3 * capM ≤ rb) (hcapMN : capM ≤ ConPanqueque.Scan.natCap)
     (hlayP : j0 + 4096 + 2 + capD ≤ F) (hcapD8 : 8 * (j0 + 4096 + 1 + capD) < 2 ^ 64) (hFH : F ≤ C.H.length)
     (hbuf : BufOK C (j0 + 1) b)
-    (pJ : Nat) (bP : ByteArray) (hbufPin : BufOK C pJ bP) (hpJ : j0 + 1 + 1963 ≤ pJ)
+    (pJ : Nat) (bP : ByteArray) (hbufPin : BufOK C pJ bP) (hpJ : j0 + 1 + 1127 ≤ pJ)
     (hpF : pJ + bP.size / 8 + 1 ≤ F)
     (hZb : Γ.get kZb = some (cellA C jN)) (hZn : Γ.get kZn = some (BitVec.ofNat 64 (3 * cap)))
     (hTN : Γ.get fTN = some (cellA C jN)) (hTL : Γ.get fTL = some (cellA C (jN + cap)))

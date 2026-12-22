@@ -2849,7 +2849,7 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       (PostB (ctxH C H)))
     (hLS : ∀ (H : List (BitVec 64)) s1 (u v : LsIdx), C.H <+: H →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (LLeq.lsParams.zip [Enc.idxW u, Enc.idxW v, BitVec.ofNat 64 0])) LLeq.lsGoBody
-        s1 (lvlsEq? u v) (LLeq.PostOB (ctxH C H)))
+        s1 (lvlsEq? u v) (LLeq.PostLB (ctxH C H)))
     (s : AState) (a b wtb : EIdx) :
     SpecR (σ := σ) (Pre C s (swParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW a, Enc.idxW b,
       Enc.idxW wtb])) (swBody C) s (structEtaCertWith (knot mode C n) C.fe d a b wtb) (PostB C) := by
@@ -3138,20 +3138,19 @@ theorem sw_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
       refine specR_callNIH (C := ctxH C H3) swL LLeq.fLsGo LLeq.lsParams [vv swU, vv swU2, .const 0] LLeq.lsGoBody
         [Enc.idxW us, Enc.idxW us', BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.ls
         ⟨by simp +decide [Env.get, swParams, ctxEnv], by simp +decide [Env.get, swParams, ctxEnv], rfl, trivial⟩
-        (LLeq.PostOB (ctxH C H3)) (fun o w _ H' => H' = H3 ∧ w = LLeq.obW o)
+        (LLeq.PostLB (ctxH C H3)) (fun o w _ H' => H' = H3 ∧ w = LLeq.obW (some o))
         (fun o w s' st ⟨hw, hsr⟩ => ⟨H3, List.prefix_refl _, ⟨rfl, hw⟩, hsr⟩)
         (fun u' hu _ hlk => Knot.specR_of_pre u' (pre_of_lookups hu LLeq.lsParams _ rfl hlk)
           (hLS H3 s2 us us' hp123)) (fun ol w s3 H4 _ ⟨eH, hw⟩ => ?_)
       subst H4; subst hw
-      rcases ol with _ | ⟨_ | _⟩
-      · exact specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => specR_hangI) (fun h => absurd h (by decide))
+      rcases ol with _ | _
       · refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
         refine specR_ifI _ 1 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_) (fun h => absurd h (by decide))
-        simp only [liftFueled, pure_bind, Bool.false_eq_true, ↓reduceIte]
+        simp only [Bool.false_eq_true, ↓reduceIte]
         exact specR_returnI _ 0 rfl (fun t ht => ⟨H3, hp123, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
       refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
       refine specR_ifI _ 0 (by simp [sev, LLeq.obW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h) (fun _ => ?_)
-      simp only [liftFueled, pure_bind, ↓reduceIte]
+      simp only [↓reduceIte]
       have hnp63 : tb.numParams < 2 ^ 63 := htnl
       refine specR_assignI swT2 _ (if BitVec.ofNat 64 tb.numParams < BitVec.ofNat 64 aargs.length then 1#64 else 0#64)
         (by decide) (by simp +decide [sev, Env.get, swParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) ?_

@@ -166,7 +166,7 @@ def fWai := ofString "whnfAppIota"
 @[simp] theorem wq_qR_ne_tO : qR ≠ tO := by decide
 @[simp] theorem wq_tO_ne_qR : tO ≠ qR := by decide
 
-def waiParams : List MlS := [kFu, kD, sH, qA, qN]
+def waiParams : List MlS := [kFu, kD, sH, qA, qN, sE]
 def waiLocals : List MlS := [lFl, lDh, lDt, lDg, lDi, lRp, lRn, tC, tU, tW, tQ, tT, tLp, tLl, tM, tO]
 
 def waiNone : ProgHOL 64 := .return (.const 0)
@@ -185,7 +185,7 @@ def waiCore (C : Ctx) : ProgHOL 64 :=
     (.seq (.assign .local tLl (.load .one (vv tLp)))
     (.seq (.assign .local lFl (vv lFls)) (.seq (.assign .local lDh (vv tU)) (.seq lsViewP
     (.ite (.cmp .notEqual (vv lRn) (vv tLl)) waiNone
-    (.seq (.call (some (some (.local, tO), none)) fIota [vv kFu, vv kD, vv tC, vv tU, vv tQ, vv qA, vv qN])
+    (.seq (.call (some (some (.local, tO), none)) fIota [vv kFu, vv kD, vv tC, vv tU, vv tQ, vv qA, vv qN, vv sE, vv qN])
       (.return (vv tO)))))))))))))))))))))
     waiNone
 
@@ -207,17 +207,17 @@ theorem wai_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
     (hcodeG : C.code.lookup fMemoGet = some ([(pG, .one), (pLen, .one)], memoGetBody, .one))
     (hcodeP : C.code.lookup fMemoProbe = some ([(pG, .one), (pLen, .one)], memoProbeBody, .one))
     (hcio : C.code.lookup fIota = some (ioParams.map (fun p => (p, ShapeHOL.one)), Bio, .one))
-    (s : AState) (d : Nat) (hd : EIdx) (va : Array EIdx) (o : Nat) (hblk : BlkAt C.H o (va.toList.map Enc.idxW))
+    (s : AState) (d : Nat) (node hd : EIdx) (va : Array EIdx) (o : Nat) (hblk : BlkAt C.H o (va.toList.map Enc.idxW))
     (hsz : va.size < 2 ^ 63)
     (hIota : ∀ (sargs : List EIdx) c us q cv mI rP isK rules,
       BlkAt C.H o (sargs.map Enc.idxW) → C.fe.find? c = some (.recInfo cv mI rP isK rules) →
       CIE C.EB C.EH q (.recInfo cv mI rP isK rules) → mI + 1 ≤ sargs.length →
       SpecR (σ := σ) (Pre C s (ioParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, Enc.idxW us,
-        ecell C q, cellA C o, BitVec.ofNat 64 (mI + 1)])) Bio s
-        (iotaRecAt mode (knot mode C n) C.fe d c us cv mI rP isK rules (takeEidx sargs.toArray (mI + 1)))
+        ecell C q, cellA C o, BitVec.ofNat 64 (mI + 1), Enc.idxW node, BitVec.ofNat 64 sargs.length])) Bio s
+        (iotaRecAt mode (knot mode C n) C.fe d c us cv mI rP isK rules node sargs.length (takeEidx sargs.toArray (mI + 1)))
         (UD.PostO C)) :
     SpecR (σ := σ) (Pre C s (waiParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW hd, cellA C o,
-      BitVec.ofNat 64 va.size])) (waiBody C) s (whnfAppIota mode (knot mode C n) C.fe d hd va va.size) (UD.PostO C) := by
+      BitVec.ofNat 64 va.size, Enc.idxW node])) (waiBody C) s (whnfAppIota mode (knot mode C n) C.fe d node hd va va.size) (UD.PostO C) := by
   refine specR_prologue (UD.postO_locals C) (wai_none C _) ?_
   unfold waiCore whnfAppIota
   have hnone : ∀ {s' : AState} {Γ : Env} {M : Mem} {D : List MlS},
@@ -299,14 +299,15 @@ theorem wai_spec (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx) (hok : CtxOK C)
           (fun _ => ?_)
         refine specR_dropM ?_
         have hta : takeEidx va.toList.toArray (mI + 1) = va := by rw [← hn]; simpa using takeEidx_self va
-        refine specR_congr (m' := iotaRecAt mode (knot mode C n) C.fe d c us cv mI rP isK rules
-          (takeEidx va.toList.toArray (mI + 1)) >>= fun r => pure r) (by rw [hta]; simp) ?_
-        refine specR_callNIH tO fIota ioParams [vv kFu, vv kD, vv tC, vv tU, vv tQ, vv qA, vv qN] Bio
+        refine specR_congr (m' := iotaRecAt mode (knot mode C n) C.fe d c us cv mI rP isK rules node
+          va.toList.length (takeEidx va.toList.toArray (mI + 1)) >>= fun r => pure r) (by rw [hta]; simp) ?_
+        refine specR_callNIH tO fIota ioParams [vv kFu, vv kD, vv tC, vv tU, vv tQ, vv qA, vv qN, vv sE, vv qN] Bio
           [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, Enc.idxW us, ecell C q, cellA C o,
-            BitVec.ofNat 64 (mI + 1)] (by decide) rfl (by decide) hcio
+            BitVec.ofNat 64 (mI + 1), Enc.idxW node, BitVec.ofNat 64 va.toList.length] (by decide) rfl (by decide) hcio
           ⟨by simp +decide [Env.get, waiParams, ctxEnv], by simp +decide [Env.get, waiParams, ctxEnv], by simp,
             by simp, by simp, by simp +decide [Env.get, waiParams, ctxEnv],
-            by simp +decide [Env.get, waiParams, ctxEnv]; rw [hn], trivial⟩
+            by simp +decide [Env.get, waiParams, ctxEnv]; rw [hn],
+            by simp +decide [Env.get, waiParams, ctxEnv], by simp +decide [Env.get, waiParams, ctxEnv], trivial⟩
           (UD.PostO C) (fun r w _ _ => w = optW r) (fun r w s' st ⟨H', hp, hw, hsr⟩ => ⟨H', hp, hw, hsr⟩)
           (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ioParams _ rfl hlk)
             (hIota va.toList c us q cv mI rP isK rules (by simpa using hblk) hfind hci' (by simp; omega)))

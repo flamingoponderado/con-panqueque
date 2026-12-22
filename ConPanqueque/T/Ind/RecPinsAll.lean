@@ -418,10 +418,9 @@ def fTrl := ofString "recPinsLoop"
 def trlParams : List MlS := [trlOr, trlI, trlN, trlE, trlK]
 def trlLocals : List MlS := [trlR, trlCr, trlLr, trlB, trlTg, trlNr, trlA, trlX]
 
-/-- `a := pinNameMem(nr, i, e)`; a hit hangs. -/
-def trlPin (i e : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
-  .seq (.call (some (some (.local, trlA), none)) fPim [vv trlNr, .const (BitVec.ofNat 64 i), .const (BitVec.ofNat 64 e)])
-    (.ite (.cmp .equal (vv trlA) (.const 0)) rest hang)
+/-- `a := reservedRecName(nr)`; a hit hangs. -/
+def trlPin (rest : ProgHOL 64) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, trlA), none)) fRrn [vv trlNr]) (.ite (.cmp .equal (vv trlA) (.const 0)) rest hang)
 
 def trlBody : ProgHOL 64 := prologue trlLocals
   (.ite (.cmp .lower (vv trlI) (vv trlN))
@@ -431,22 +430,21 @@ def trlBody : ProgHOL 64 := prologue trlLocals
     (.seq (.call (some (some (.local, trlB), none)) fLpsEq [vv trlLr, vv trlE])
     (.ite (.cmp .equal (vv trlB) (.const 0)) hang
       (.seq (.assign .local trlNr (.load .one (vv trlCr)))
-      (trlPin 1 4 (trlPin 5 11 (trlPin 12 13 (trlPin 14 32
+      (trlPin
       (.seq (.call (some (some (.local, trlX), none)) fTrl
           [vv trlOr, .op .add [vv trlI, .const 1], vv trlN, vv trlE, vv trlK])
-        (.return (.const 0)))))))))))))
+        (.return (.const 0))))))))))
     (.return (.const 0)))
 
 structure TRLCodes (C : Ctx) : Prop where
-  pim : C.code.lookup fPim = some (Decl.pmParams.map (fun p => (p, ShapeHOL.one)), pimBody C, .one)
+  rrn : C.code.lookup fRrn = some ([pmN].map (fun p => (p, ShapeHOL.one)), pinMemBody C reservedPins, .one)
   leg : C.code.lookup fLpsEqGo = some (legParams.map (fun p => (p, ShapeHOL.one)), legBody, .one)
   le : C.code.lookup fLpsEq = some (leParams.map (fun p => (p, ShapeHOL.one)), leBody, .one)
   self : C.code.lookup fTrl = some (trlParams.map (fun p => (p, ShapeHOL.one)), trlBody, .one)
 
 /-- What `trl` checks of one record. -/
 def RecPinOK (C : Ctx) (ys : List NIdx) (k : Nat) (rc : RecShape) : Prop :=
-  rc.cvR.levelParams = ys ∧ pinIn C 1 4 rc.cvR.name = false ∧ pinIn C 5 11 rc.cvR.name = false ∧
-    pinIn C 12 13 rc.cvR.name = false ∧ pinIn C 14 32 rc.cvR.name = false
+  rc.cvR.levelParams = ys ∧ pinMem C reservedPins rc.cvR.name = false
 
 section
 variable {σ : Type}
@@ -464,24 +462,23 @@ theorem trl_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ trlLocals → (ctxEnv C ++ trlParams.zip vals).get x = none :=
   Knot.params_none C trlLocals trlParams vals (by decide) (by decide)
 
-/-- One pin range: the record's name in none of pins `i … e - 1` (else hang). -/
-theorem trlPin_spec {β : Type} (C : Ctx) (hok : CtxOK C) (hc : TRLCodes C) (n : NIdx) (i e : Nat) (he : e ≤ pinCount)
-    (hie : i ≤ e) (H : List (BitVec 64)) (hp : C.H <+: H) (s : AState) (Γ : Env) (gN : Γ.get trlNr = some (Enc.idxW n))
+/-- The record's name is no reserved name (else hang). -/
+theorem trlPin_spec {β : Type} (C : Ctx) (hok : CtxOK C) (hc : TRLCodes C) (n : NIdx)
+    (H : List (BitVec 64)) (s : AState) (Γ : Env) (gN : Γ.get trlNr = some (Enc.idxW n))
     {rest : ProgHOL 64} {m : AM β} {R : β → BitVec 64 → AState → PState σ → Prop}
-    (hk : ∀ H', H <+: H' → pinIn C i e n = false →
+    (hk : ∀ H', H <+: H' → pinMem C reservedPins n = false →
       SpecR (Inv (ctxH C H') s ((trlA, 0) :: Γ) [] (ctxLocals ++ trlLocals)) rest s m R) :
-    SpecR (Inv (ctxH C H) s Γ [] (ctxLocals ++ trlLocals)) (trlPin i e rest) s m R := by
+    SpecR (Inv (ctxH C H) s Γ [] (ctxLocals ++ trlLocals)) (trlPin rest) s m R := by
   unfold trlPin
-  refine specR_callPure (C := ctxH C H) trlA fPim Decl.pmParams
-    [vv trlNr, .const (BitVec.ofNat 64 i), .const (BitVec.ofNat 64 e)] (pimBody C)
-    [Enc.idxW n, BitVec.ofNat 64 i, BitVec.ofNat 64 e] (pinIn C i e n) (by decide) rfl
-    (by decide) hc.pim ⟨by simp +decide [sev, gN], rfl, rfl, trivial⟩ (PostB (ctxH C H))
+  refine specR_callPure (C := ctxH C H) trlA fRrn [pmN] [vv trlNr] (pinMemBody C reservedPins)
+    [Enc.idxW n] (pinMem C reservedPins n) (by decide) rfl
+    (by decide) hc.rrn ⟨by simp +decide [sev, gN], trivial⟩ (PostB (ctxH C H))
     (fun b w _ _ => w = boolW b) (fun b w s' st ⟨H', hp', hw, hsr⟩ => ⟨H', hp', hw, hsr⟩)
-    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu Decl.pmParams _ rfl hlk)
-      (pim_spec C hok hc.pim s n e he _ i H hp rfl hie))
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu [pmN] _ rfl hlk)
+      (pinMem_spec (ctxH C H) (ctxOK_H hok H) reservedPins (by decide) s n))
     (fun w H2 hqH2 hw => ?_)
   subst hw
-  cases hb : pinIn C i e n
+  cases hb : pinMem C reservedPins n
   swap
   · exact specR_ifI _ 0 (by simp +decide [sev, Env.get_cons, hb, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL])
       (fun h => absurd rfl h) (fun _ => specR_hangI)
@@ -549,16 +546,8 @@ theorem trl_spec (C : Ctx) (hok : CtxOK C) (hc : TRLCodes C) (rs : List RecShape
       (fun h => absurd rfl h) (fun _ => ?_)
     refine UD.specR_heapLoadI' (C := ctxH C H1) trlNr (vv trlCr) ocr _ (get_prefix hnr hpC1) (by decide)
       (by simp [sev, Env.get_cons]; rfl) ?_
-    refine trlPin_spec C hok hc rs[i].cvR.name 1 4 (by decide) (by decide) H1 hpC1 s _ ?_
-      (fun H2 hp2 hb1 => ?_)
-    · simp +decide [Env.get_cons]
-    refine trlPin_spec C hok hc rs[i].cvR.name 5 11 (by decide) (by decide) H2 (hpC1.trans hp2) s _
-      (by simp +decide [Env.get_cons]) (fun H3 hp3 hb5 => ?_)
-    refine trlPin_spec C hok hc rs[i].cvR.name 12 13 (by decide) (by decide) H3 ((hpC1.trans hp2).trans hp3) s _
-      (by simp +decide [Env.get_cons]) (fun H4 hp4 hb12 => ?_)
-    refine trlPin_spec C hok hc rs[i].cvR.name 14 32 (by decide) (by decide) H4
-      (((hpC1.trans hp2).trans hp3).trans hp4) s _ (by simp +decide [Env.get_cons]) (fun H5 hp5 hb14 => ?_)
-    have hpC5 : C.H <+: H5 := (((hpC1.trans hp2).trans hp3).trans hp4).trans hp5
+    refine trlPin_spec C hok hc rs[i].cvR.name H1 s _ (by simp +decide [Env.get_cons]) (fun H5 hp5 hb1 => ?_)
+    have hpC5 : C.H <+: H5 := hpC1.trans hp5
     rw [List.drop_eq_getElem_cons hil]
     refine specR_congr (m' := (pure () : AM Unit) >>= fun _ => pure ()) (by simp) ?_
     refine specR_callNIG (C := ctxH C H5) trlX fTrl trlParams
@@ -580,7 +569,7 @@ theorem trl_spec (C : Ctx) (hok : CtxOK C) (hc : TRLCodes C) (rs : List RecShape
     exact specR_returnI _ 0 rfl (fun t ht => ⟨H6, hp6, rfl, sr_of_eq ht.sr rfl rfl rfl rfl,
       fun rc hrc => by
         rcases List.mem_cons.mp hrc with rfl | hrc
-        · exact ⟨by simpa using hb, hb1, hb5, hb12, hb14⟩
+        · exact ⟨by simpa using hb, hb1⟩
         · exact hr rc hrc⟩)
 
 end
@@ -588,14 +577,13 @@ end
 /-! ## The assembly -/
 
 theorem blockRecNamesUnreserved_true {C : Ctx} (hok : CtxOK C) (s : AState) (hp : s.pins = C.pins) :
-    ∀ (rs : List RecShape), (∀ rc ∈ rs, pinIn C 1 4 rc.cvR.name = false ∧ pinIn C 5 11 rc.cvR.name = false ∧
-      pinIn C 12 13 rc.cvR.name = false ∧ pinIn C 14 32 rc.cvR.name = false) →
+    ∀ (rs : List RecShape), (∀ rc ∈ rs, pinMem C reservedPins rc.cvR.name = false) →
       blockRecNamesUnreserved rs s = .ok (true, s)
   | [], _ => rfl
   | rc :: rs, h => by
     simp only [blockRecNamesUnreserved]
-    obtain ⟨a, b, c, d⟩ := h rc List.mem_cons_self
-    rw [am_bind_run (reservedRecName_false hok hp rc.cvR.name a b c d)]
+    have a := h rc List.mem_cons_self
+    rw [am_bind_run ((reservedRecName_run hok hp rc.cvR.name).trans (by rw [a]))]
     simp only [Bool.false_eq_true, ite_false]
     exact blockRecNamesUnreserved_true hok s hp rs (fun r hr => h r (List.mem_cons_of_mem _ hr))
 
@@ -613,8 +601,7 @@ def trkM (p : BlockShape) (n0 : NIdx) (X : CheckError) : AM Unit :=
 
 theorem trk_twin {C : Ctx} (hok : CtxOK C) (p : BlockShape) (block : List IConstantInfo) (hsp : SplitOK p block)
     (hlps : blockRecLpsOk p = true)
-    (hpin : ∀ rc ∈ p.recs, pinIn C 1 4 rc.cvR.name = false ∧ pinIn C 5 11 rc.cvR.name = false ∧
-      pinIn C 12 13 rc.cvR.name = false ∧ pinIn C 14 32 rc.cvR.name = false)
+    (hpin : ∀ rc ∈ p.recs, pinMem C reservedPins rc.cvR.name = false)
     (n0 : NIdx) (hn0 : p.members.head?.map (·.cvT.name) = some n0) (X : CheckError) :
     ∀ a s s', s.pins = C.pins → trkM p n0 X s = .ok (a, s') → targetRecPins p block s = .ok (a, s') := by
   intro a s s' hps h
@@ -909,7 +896,7 @@ theorem trkRest_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok 
     rw [hys rc]
     simp [(hrok rc hrc).1]
   refine specR_okMono (fun a s' h => trk_twin hok p block hsp hlps
-    (fun rc hrc => let h := hrok rc hrc; ⟨h.2.1, h.2.2.1, h.2.2.2.1, h.2.2.2.2⟩)
+    (fun rc hrc => (hrok rc hrc).2)
     n0 hn0 (.internal "targetRecPins") a s1 s' hpins h) ?_
   unfold trkM
   -- the generated names' block
@@ -1137,7 +1124,7 @@ theorem trk_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : Ct
     (s : AState) (hpins : s.pins = C.pins) :
     SpecR (σ := σ) (Pre C s (trkParams.zip [cellA C osh])) (trkBody C) s (targetRecPins p block) (Decl.PostU C) := by
   refine specR_prologue (Decl.postU_locals _) (trk_none _ _) ?_
-  obtain ⟨⟨om, hom, hM⟩, ⟨or_, hor, hR⟩, hnPe, hel, hrs, hlg, hip⟩ := hsh
+  obtain ⟨⟨om, hom, hM⟩, ⟨or_, hor, hR⟩, hnPe, hel, hrs, hlg, hip, hflr⟩ := hsh
   refine specR_fact (fun t ht => inv_heapLen ht) (fun hHN => ?_)
   have hHN' : C.H.length ≤ C.HN := hHN
   have hlay := hok.heapLay

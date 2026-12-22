@@ -45,10 +45,12 @@ def kqB := ofString "kq_b"
 def kqC := ofString "kq_c"
 def kqD := ofString "kq_d"
 def kqG := ofString "kq_g"
+def kqLf := ofString "kq_lf"
+def kqQ := ofString "kq_q"
 def fKq := ofString "checkQuot"
 
 def kqLocals : List MlS := [kdN, kdX, kdL, kdLn, lJ0, kqRL, kqLn, kqPl, kqUs, kqTy, kqT2, kqR, kqF, kqE,
-  kqH, kqA, kqB, kqC, kqD, kqG,
+  kqH, kqA, kqB, kqC, kqD, kqG, kqLf, kqQ,
   ocA, ocB, ocC, ocD, qN, qL, qT, qU, qX, qW, ConPanqueque.Start.vPn, ConPanqueque.Start.vKa] ++ genLocals
 
 /-- Pin `i`'s constant stored, else a hang. -/
@@ -68,19 +70,41 @@ def atLpsP (rest : ProgHOL 64) : ProgHOL 64 :=
   callR kqUs fParamLevels [vv kqRL]
     (callR kqTy fInstLPF [.const (BitVec.ofNat 64 coreWalkFuel), vv qT, vv qL, vv kqUs] rest)
 
-/-- `quotPinHit`: as many level parameters as the pin's, distinct, then name and type the pin's at them. -/
+/-- `quotPinOf true`'s constant at a slot (`Quot` or `Quot.sound` in the lifted form). -/
+def liftCI : Nat → ConLeche.ConstantInfo
+  | 0 => ConLeche.quotAOf true
+  | _ => ConLeche.quotSoundAOf true
+
+/-- `quotPinOf f`: the slot's pin interned in form `f`, its handles kept (the scratch tier off, else a hang). -/
+def slotP (C : Ctx) (j : Nat) : Bool → ProgHOL 64 → ProgHOL 64
+  | true, rest => offCheckP C (genPinCI C (liftCI j) rest)
+  | false, rest => offCheckP C (quotSlotP C j rest)
+
+/-- The constant value at `x` against the pin at its own level parameters: the answer in `kqLf` (another name
+hangs). -/
+def atEqP (x : MlS) (rest : ProgHOL 64) : ProgHOL 64 :=
+  .seq (.assign .local kqRL (.load .one (.op .add [vv x, .const 8])))
+  (atLpsP
+  (.seq (.assign .local kdN (.load .one (vv x)))
+  (.ite (.cmp .notEqual (vv kdN) (vv qN)) hang
+  (.seq (.assign .local kqT2 (.load .one (.op .add [vv x, .const 16])))
+  (.seq (.assign .local kqLf (.cmp .equal (vv kqT2) (vv kqTy))) rest)))))
+
+/-- `quotPinHitAt`: as many level parameters as the pin's, distinct (else a hang), then `atEqP`. -/
 def hitP (rest : ProgHOL 64) : ProgHOL 64 :=
   .seq (.assign .local kqRL (.load .one (.op .add [vv kdQ, .const 8])))
   (.seq (.assign .local kqLn (.load .one (vv kqRL)))
   (.seq (.assign .local kqPl (.load .one (vv qL)))
   (.ite (.cmp .notEqual (vv kqLn) (vv kqPl)) hang
   (callR kdX fNdg [vv kqRL, .const 0, vv kqLn]
-  (.ite (.cmp .equal (vv kdX) (.const 0)) hang
-  (atLpsP
-  (.seq (.assign .local kdN (.load .one (vv kdQ)))
-  (.ite (.cmp .notEqual (vv kdN) (vv qN)) hang
-  (.seq (.assign .local kqT2 (.load .one (.op .add [vv kdQ, .const 16])))
-  (.ite (.cmp .notEqual (vv kqT2) (vv kqTy)) hang rest))))))))))
+  (.ite (.cmp .equal (vv kdX) (.const 0)) hang (atEqP kdQ rest))))))
+
+/-- The record against slot `j`'s pin in form `f`: the answer in `kqLf`. -/
+def pinHitP (C : Ctx) (j : Nat) (f : Bool) (rest : ProgHOL 64) : ProgHOL 64 := slotP C j f (hitP rest)
+
+/-- The answer is `f`, else a hang. -/
+def wantP (f : Bool) (rest : ProgHOL 64) : ProgHOL 64 :=
+  .ite (.cmp .notEqual (vv kqLf) (.const (boolW f))) hang rest
 
 /-- The literal flags, the flush, success. -/
 def tailP (C : Ctx) : ProgHOL 64 :=
@@ -93,11 +117,11 @@ def instP (C : Ctx) : Nat → ProgHOL 64
   | 1 => callR kdX fInstQ [.const 4, vv kqR, .const 2, .const 1, vv qX, .const 0, .const 0, .const 0] (tailP C)
   | _ => callR kdX fInstQ [.const 0, vv kqR, .const 0, .const 0, .const 0, .const 0, .const 0, .const 0] (tailP C)
 
-/-- `quotAt` and the install at a slot that is not a recursor. -/
-def restNR (C : Ctx) (j : Nat) : ProgHOL 64 :=
-  offCheckP C (quotSlotP C j (atLpsP
+/-- The pin in form `f` at the record's names (`quotAt`) and the install, at a slot that is not a recursor. -/
+def restNR (C : Ctx) (j : Nat) (f : Bool) : ProgHOL 64 :=
+  slotP C j f (atLpsP
   (alloc3 C kqR (vv qN) (vv kqRL) (vv kqTy)
-  (envFindP C kqF (vv qN) (.ite (.cmp .notEqual (vv kqF) (.const 0)) hang (instP C j))))))
+  (envFindP C kqF (vv qN) (.ite (.cmp .notEqual (vv kqF) (.const 0)) hang (instP C j)))))
 
 /-- A quotient recursor's major index (also its count of parameters, motives and minors before it). -/
 def recMI : Nat → Nat
@@ -122,15 +146,50 @@ def restR (C : Ctx) (j : Nat) : ProgHOL 64 :=
   (callR kdX fInstQ [.const 5, vv kqR, .const (BitVec.ofNat 64 (recMI j)), .const (BitVec.ofNat 64 (recMI j)),
     .const 0, vv kqG, .const 0, .const 0] (tailP C))))))))))))))))))))
 
-/-- `quotAt` and the install at slot `j`. -/
-def restP (C : Ctx) (j : Nat) : ProgHOL 64 :=
+/-- A stored constant at pin `i`'s name of tag `tg` (its cell in `kqG`), else a hang. -/
+def findTagP (C : Ctx) (i tg : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
+  .seq (.assign .local kqF (.load .one (.const (ecell C (C.PO + i)))))
+  (envFindP C kqF (vv kqF) (.ite (.cmp .equal (vv kqF) (.const 0)) hang
+  (.seq (.assign .local kqG (.op .sub [vv kqF, .const 1]))
+  (.seq (.assign .local kqE (.load .one (vv kqG)))
+  (.ite (.cmp .notEqual (vv kqE) (.const (BitVec.ofNat 64 tg))) hang rest)))))
+
+/-- `quotStoredLifted`: the stored `Quot`'s constant value copied to the value heap (one level parameter, else a
+hang), against the lifted pin; the answer in `kqLf`. -/
+def storedP (C : Ctx) (rest : ProgHOL 64) : ProgHOL 64 :=
+  findTagP C PIN_QUOT 3
+  (.seq (.assign .local kqA (.load .one (.op .add [vv kqG, .const 16])))
+  (.seq (.assign .local kqLn (.load .one (vv kqA)))
+  (.ite (.cmp .notEqual (vv kqLn) (.const (BitVec.ofNat 64 1))) hang
+  (.seq (.assign .local kqB (.load .one (.op .add [vv kqA, .const 8])))
+  (alloc3 C kqA (.const (BitVec.ofNat 64 1)) (vv kqB) (.const 0)
+  (.seq (.assign .local kdN (.load .one (.op .add [vv kqG, .const 8])))
+  (.seq (.assign .local kqT2 (.load .one (.op .add [vv kqG, .const 24])))
+  (alloc3 C kqQ (vv kdN) (vv kqA) (vv kqT2)
+  (slotP C 0 true (atEqP kqQ rest))))))))))
+
+/-- `quotFormOk` at a record matched in form `f`: `Quot.sound`'s form is the stored `Quot`'s. -/
+def formP (C : Ctx) (j : Nat) (f : Bool) (rest : ProgHOL 64) : ProgHOL 64 :=
+  match j with
+  | 4 => storedP C (wantP f (pinHitP C 4 true (wantP f rest)))
+  | _ => rest
+
+/-- `quotAt` and the install at slot `j`, at a record matched in form `f`. -/
+def restP (C : Ctx) (j : Nat) (f : Bool) : ProgHOL 64 :=
   match j with
   | 2 | 3 => restR C j
-  | _ => restNR C j
+  | 1 => restNR C 1 false
+  | _ => pinHitP C j true (wantP f (restNR C j f))
+
+/-- The record at slot `j`, past `quotLifted`'s answer `f`. -/
+def mainP (C : Ctx) (j : Nat) (f : Bool) : ProgHOL 64 :=
+  pinHitP C j f (wantP true (predsP C j (formP C j f (restP C j f))))
 
 /-- The record at slot `j`. -/
 def armP (C : Ctx) (j : Nat) : ProgHOL 64 :=
-  offCheckP C (quotSlotP C j (hitP (predsP C j (restP C j))))
+  match j with
+  | 0 | 4 => pinHitP C j true (.ite (vv kqLf) (mainP C j true) (mainP C j false))
+  | _ => mainP C j false
 
 /-! ## The standard and compiler-trust axioms
 
@@ -139,14 +198,6 @@ Each arm runs the twin's environment check (`stdAxiomOk`, `trustCompilerOk`, `of
 constant at a pinned name, of the pinned kind (and counts), equal to the pinned shape (`matchesPin`, handle
 equality against the pin interned by `genSCV`, the scratch tier checked off); the record equal to its pin;
 then the reserved names, the install (`axiomInfo`), the literal flags, the flush. Any mismatch hangs. -/
-
-/-- A stored constant at pin `i`'s name of tag `tg` (its cell in `kqG`), else a hang. -/
-def findTagP (C : Ctx) (i tg : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
-  .seq (.assign .local kqF (.load .one (.const (ecell C (C.PO + i)))))
-  (envFindP C kqF (vv kqF) (.ite (.cmp .equal (vv kqF) (.const 0)) hang
-  (.seq (.assign .local kqG (.op .sub [vv kqF, .const 1]))
-  (.seq (.assign .local kqE (.load .one (vv kqG)))
-  (.ite (.cmp .notEqual (vv kqE) (.const (BitVec.ofNat 64 tg))) hang rest)))))
 
 /-- The stored constant's word `k` is `n`, else a hang. -/
 def fieldP (k n : Nat) (rest : ProgHOL 64) : ProgHOL 64 :=
@@ -268,10 +319,26 @@ theorem denoteNList_of_get {ns : NStore} : ∀ (hs : List NIdx) (ks : List ConLe
     simp only [List.getElem_cons_zero] at h0
     simp [Frontend.denoteNList, h0, ih]
 
-theorem checkDecl_quot (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (fe : IFEnv) (k : ConLeche.QuotKind)
-    (cv : IConstantVal) :
-    checkDecl mode pins fe (.quotDecl k cv) = (checkQuotRecord fe k cv >>= fun fe₂ => flushCaches >>= fun _ => pure fe₂) := by
-  simp [checkDecl, checkDeclKind, basisNamesOk]
+/-- `checkDecl` at a quotient record, at a state holding the pinned names: the `String` gates read one name. -/
+theorem checkDecl_quot {C : Ctx} (hok : CtxOK C) (mode : ConLeche.CheckMode) (pins : List INatOpPinSet) (fe : IFEnv)
+    (k : ConLeche.QuotKind) (cv : IConstantVal) (s : AState) (hp : s.pins = C.pins) :
+    checkDecl mode pins fe (.quotDecl k cv) s =
+      (checkQuotRecord fe k cv >>= fun fe₂ =>
+        (strGateAfter fe₂ (.quotDecl k cv) >>= fun _ => flushCaches >>= fun _ => pure fe₂)) s := by
+  have h0 : strGateBefore mode pins fe (.quotDecl k cv) s = .ok ((), s) := by
+    have h := pinAt_run hok hp PIN_STRING (by decide)
+    simp [strGateBefore, declStoresString, pinString, bind, StateT.bind, Except.bind, h, pure, StateT.pure, Except.pure]
+  have e : checkDecl mode pins fe (.quotDecl k cv) = (strGateBefore mode pins fe (.quotDecl k cv) >>= fun _ =>
+      checkQuotRecord fe k cv >>= fun fe₂ =>
+        (strGateAfter fe₂ (.quotDecl k cv) >>= fun _ => flushCaches >>= fun _ => pure fe₂)) := by
+    simp [checkDecl, checkDeclKind, basisNamesOk]
+  rw [e]
+  simp [bind, StateT.bind, Except.bind, h0]
+
+theorem strAfter_quot {C : Ctx} (hok : CtxOK C) (fe : IFEnv) (k : ConLeche.QuotKind) (cv : IConstantVal) {s : AState}
+    (hp : s.pins = C.pins) : strGateAfter fe (.quotDecl k cv) s = .ok ((), s) := by
+  have h := pinAt_run hok hp PIN_STRING (by decide)
+  simp [strGateAfter, declStoresString, pinString, bind, StateT.bind, Except.bind, h, pure, StateT.pure, Except.pure]
 
 theorem kq_none (C : Ctx) (vals : List (BitVec 64)) :
     ∀ x, x ∈ kqLocals → (ctxEnv C ++ kdParams.zip vals).get x = none :=

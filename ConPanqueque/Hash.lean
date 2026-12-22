@@ -54,19 +54,32 @@ def natWords (n : Nat) : List UInt64 :=
 termination_by n
 decreasing_by exact Nat.div_lt_self (Nat.pos_of_ne_zero h) (by decide)
 
-/-- `lean_nat_big_hash` (con-leche's `native/nat_hash.c`, vendored from lean4#16146): the words mixed
-from the least significant. -/
+/-- `lean_nat_hash` (`lean.h` over the runtime's `lean_nat_big_hash`, lean4#16146): a number of one word is its
+own hash, and above that the words are mixed from the least significant. -/
 def leanNatHash (n : Nat) : UInt64 :=
   match natWords n with
   | [] => 0
   | w :: ws => ws.foldl leanMixHash w
 
-/-- What the final theorem assumes about the native code: the opaque hash primitives (the Lean
-runtime's two, and con-leche's vendored big-number hash) are the C functions they are implemented by. -/
+/-- `lean_uint32_mix_hash` (`lean.h`): one block step of MurmurHash3_x86_32, with `k ^= k >> 15` for its first
+rotation. -/
+def leanMixHash32 (h k : UInt32) : UInt32 :=
+  let k := k * 0xcc9e2d51
+  let k := k ^^^ (k >>> 15)
+  let k := k * 0x1b873593
+  let h := h ^^^ k
+  let h := (h <<< 13) ||| (h >>> 19)
+  h * 5 + 0xe6546b64
+
+/-- What the final theorem assumes about the native code: the opaque hash primitives
+are the C functions of the Lean runtime they are implemented by (a byte array's hash is the string hash of its
+bytes). -/
 structure RuntimeAssumptions : Prop where
   mixHash : ∀ h k, mixHash h k = leanMixHash h k
+  mixHash32 : ∀ h k, mixHash32 h k = leanMixHash32 h k
   stringHash : ∀ s : String, String.hash s = leanStringHash s.toByteArray.data.toList
-  natBigHash : ∀ n : Nat, 2 ^ 64 ≤ n → ConLeche.natBigHash n = leanNatHash n
+  byteArrayHash : ∀ b : ByteArray, ByteArray.hash b = leanStringHash b.data.toList
+  natHash : ∀ n : Nat, ConLeche.natHash n = leanNatHash n
 
 def M : ExpHOL 64 := .const 0xc6a4a7935bd1e995#64
 def vh : ExpHOL 64 := .var .local (ofString "h")

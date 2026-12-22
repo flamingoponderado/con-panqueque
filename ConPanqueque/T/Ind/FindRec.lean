@@ -102,7 +102,7 @@ theorem fr_spec (C : Ctx) (hok : CtxOK C)
   | succ f ih =>
     intro j H s hp hb hf hj hkd
     have hjl : j < blk.length := by omega
-    obtain ⟨os, hosl, hblk, hcie⟩ := id hb
+    obtain ⟨os, hosl, hblk, hcie, -⟩ := id hb
     have hoj : j < os.length := by omega
     refine specR_prologue (postFR_locals _ _ _ _) (fr_none _ _) ?_
     have hlw := nd_lt_iff j blk.length (by omega) (by omega)

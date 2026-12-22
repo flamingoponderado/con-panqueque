@@ -24,7 +24,7 @@ theorem rb_twin' (nPd : Nat) (blk : List IConstantInfo) (c0 : IConstantVal) (cs 
     (cs3 : List (IConstantVal × Nat × Nat))
     (r0 : IConstantVal × Nat × Nat × Bool × List IRecRule) (rs : List (IConstantVal × Nat × Nat × Bool × List IRecRule))
     (hsp : blockSplit blk = some (c0 :: cs, cs3, r0 :: rs)) :
-    unwrapE (readBlock nPd blk) = (do
+    unwrapE (readBlockShape nPd blk) = (do
       let nIdxs ← unwrapE (blockMemberCounts nPd (c0 :: cs).length cs3.length
         ((c0 :: cs).map (·.name)) (r0 :: rs) 0 (c0 :: cs))
       if (!(c0 :: cs).all fun c => c.levelParams == c0.levelParams) = true then
@@ -37,7 +37,7 @@ theorem rb_twin' (nPd : Nat) (blk : List IConstantInfo) (c0 : IConstantVal) (cs 
         else
           fail (CheckError.invalid "constructor declares other universe parameters than the block's inductive types")
       else rbTail nPd (c0 :: cs).length c0 (c0 :: cs) (cs3.map (fun c => (c.1, c.2.2))) (r0 :: rs) r0.1.levelParams nIdxs) := by
-  rw [readBlock, hsp]
+  rw [readBlockShape, hsp]
   simp only []
   rw [unwrapE_bind]
   simp only [unwrapE, bind_assoc]
@@ -53,10 +53,6 @@ theorem rb_twin' (nPd : Nat) (blk : List IConstantInfo) (c0 : IConstantVal) (cs 
     split
     · split <;> simp
     simp only [rbTail, resSortT, isPropT, bind_assoc]
-    have hopt : ∀ (eq : Option Bool), (match eq with
-        | some true => true
-        | some false => false
-        | none => false) = optTrue eq := fun eq => by rcases eq with _ | _ | _ <;> rfl
     congr 1; funext x
     cases x with
     | none =>
@@ -66,10 +62,8 @@ theorem rb_twin' (nPd : Nat) (blk : List IConstantInfo) (c0 : IConstantVal) (cs 
       split
       next _ elim heq =>
         rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [unwrapE, pure_bind]
-        rcases eq with _ | _ | _ <;> rfl
       next _ heq =>
         rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [unwrapE, pure_bind, bind_assoc]
-        rcases eq with _ | _ | _ <;> rfl
     | some q =>
       simp only [bind_assoc]
       congr 1; funext v
@@ -81,11 +75,17 @@ theorem rb_twin' (nPd : Nat) (blk : List IConstantInfo) (c0 : IConstantVal) (cs 
         split
         next _ elim heq =>
           rw [show largeT c0.levelParams r0.1.levelParams = some elim from heq]; simp only [unwrapE, pure_bind]
-          rcases eq with _ | _ | _ <;> rfl
         next _ heq =>
           rw [show largeT c0.levelParams r0.1.levelParams = none from heq]; simp only [unwrapE, pure_bind, bind_assoc]
-          rcases eq with _ | _ | _ <;> rfl
 
+
+theorem unwrapE_ok {α : Type} {x : AM (Except CheckError α)} {s s' : AState} {a : α}
+    (h : unwrapE x s = .ok (a, s')) : x s = .ok (.ok a, s') := by
+  unfold unwrapE at h
+  obtain ⟨r, s1, h1, h2⟩ := ConRon.Bridge.AM.bind_ok h
+  cases r with
+  | ok v => obtain ⟨rfl, rfl⟩ := ConRon.Bridge.AM.pure_ok h2; exact h1
+  | error e => exact (ConRon.Bridge.AM.fail_ok h2).elim
 
 theorem unwrapE_of_ok {α : Type} {x : AM (Except CheckError α)} {s s' : AState} {a : α}
     (h : x s = .ok (.ok a, s')) : unwrapE x s = .ok (a, s') := by
@@ -105,12 +105,12 @@ theorem blockGroups_out {names : List NIdx} {lvls : LsIdx} {nP k : Nat} {cs : Li
     have := mapM_len _ _ _ _ _ h
     simpa using this
 
-theorem readBlock_splitOK {nPd : Nat} {block : List IConstantInfo} {s s' : AState} {p : BlockShape}
-    (h : readBlock nPd block s = .ok (.ok p, s')) (hm : p.members.length = 1) : SplitOK p block := by
+theorem readBlockShape_splitOK {nPd : Nat} {block : List IConstantInfo} {s s' : AState} {p : BlockShape}
+    (h : readBlockShape nPd block s = .ok (.ok p, s')) (hm : p.members.length = 1) : SplitOK p block := by
   have hu := unwrapE_of_ok h
   -- the split
   have hspl : ∃ c0 cs cs3 r0 rs, blockSplit block = some (c0 :: cs, cs3, r0 :: rs) := by
-    unfold readBlock at h
+    unfold readBlockShape at h
     cases hsp : blockSplit block with
     | none => simp only [hsp] at h; obtain ⟨e, -⟩ := pure_ok_eq h; cases e
     | some q =>
@@ -162,14 +162,14 @@ theorem readBlock_splitOK {nPd : Nat} {block : List IConstantInfo} {s s' : AStat
       | [n0], _ => exact ⟨n0, rfl⟩
     simp [BlockShape.allCtors, hpm]
 
-/-- **What `readBlock` shows at any member count**: the split (one type record per member, one recursor record
+/-- **What `readBlockShape` shows at any member count**: the split (one type record per member, one recursor record
 per recursor) and every member at the block's level parameters. -/
-theorem readBlock_facts {nPd : Nat} {block : List IConstantInfo} {s s' : AState} {p : BlockShape}
-    (h : readBlock nPd block s = .ok (.ok p, s')) :
+theorem readBlockShape_facts {nPd : Nat} {block : List IConstantInfo} {s s' : AState} {p : BlockShape}
+    (h : readBlockShape nPd block s = .ok (.ok p, s')) :
     SplitPre p block ∧ ∀ ms ∈ p.members, p.lps = ms.cvT.levelParams := by
   have hu := unwrapE_of_ok h
   have hspl : ∃ c0 cs cs3 r0 rs, blockSplit block = some (c0 :: cs, cs3, r0 :: rs) := by
-    unfold readBlock at h
+    unfold readBlockShape at h
     cases hsp : blockSplit block with
     | none => simp only [hsp] at h; obtain ⟨e, -⟩ := pure_ok_eq h; cases e
     | some q =>
@@ -230,5 +230,31 @@ theorem readBlock_facts {nPd : Nat} {block : List IConstantInfo} {s s' : AState}
       simpa using this
   intro ms hms
   rw [hlps, hall' ms.cvT (hmem ms hms)]
+
+/-- `readBlock` is `readBlockShape` with the declared flags. -/
+theorem readBlock_shape {nPd : Nat} {block : List IConstantInfo} {s s' : AState} {p : BlockShape}
+    (h : readBlock nPd block s = .ok (.ok p, s')) :
+    ∃ p₀, readBlockShape nPd block s = .ok (.ok p₀, s') ∧ p = { p₀ with flags := blockFlagsOf block } := by
+  unfold readBlock at h
+  obtain ⟨r, s1, h1, h2⟩ := bind_ok_inv' h
+  cases r with
+  | error e => obtain ⟨e', -⟩ := pure_ok_eq h2; cases e'
+  | ok p₀ =>
+    obtain ⟨e', rfl⟩ := pure_ok_eq h2
+    exact ⟨p₀, h1, (Except.ok.inj e').symm⟩
+
+theorem readBlock_splitOK {nPd : Nat} {block : List IConstantInfo} {s s' : AState} {p : BlockShape}
+    (h : readBlock nPd block s = .ok (.ok p, s')) (hm : p.members.length = 1) : SplitOK p block := by
+  obtain ⟨p₀, h0, rfl⟩ := readBlock_shape h
+  have h1 : SplitOK p₀ block := readBlockShape_splitOK h0 hm
+  exact h1
+
+/-- **What `readBlock` shows at any member count**: `readBlockShape_facts`. -/
+theorem readBlock_facts {nPd : Nat} {block : List IConstantInfo} {s s' : AState} {p : BlockShape}
+    (h : readBlock nPd block s = .ok (.ok p, s')) :
+    SplitPre p block ∧ ∀ ms ∈ p.members, p.lps = ms.cvT.levelParams := by
+  obtain ⟨p₀, h0, rfl⟩ := readBlock_shape h
+  have h1 := readBlockShape_facts h0
+  exact h1
 
 end ConPanqueque.T.Ind

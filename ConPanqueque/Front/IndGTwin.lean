@@ -15,7 +15,6 @@ open ConLeche.Frontend (IdTable CVRec RuleRec DeclRec IndTypeRec IndCtorRec IndR
 open IndTwin
 
 set_option autoImplicit false
-set_option backward.do.legacy true
 
 /-- The constructor records grouped by type, each with its type's name handle. -/
 def ctorsOf : List IndTypeRec → List NIdx → List IndCtorRec → List (IndCtorRec × NIdx)
@@ -33,7 +32,7 @@ def recInfoT (st : StateD) (r : IndRecRec) : IConstantInfo :=
 /-- The block an inductive record installs: the types, the constructors in block order, the recursors. -/
 def indBlockG (st : StateD) (tys : List IndTypeRec) (cts : List IndCtorRec) (rcs : List IndRecRec)
     (Ts : List NIdx) : List IConstantInfo :=
-  tys.map (fun t => .indInfo (cvOfD st t.cv) {}) ++
+  tys.map (fun t => .indInfo (cvOfD st t.cv) { flags := indTypeRecFlags t }) ++
     (ctorsOf tys Ts cts).map (fun p => .ctorInfo (cvOfD st p.1.cv) p.1.numParams p.1.numFields p.2) ++
     rcs.map (recInfoT st)
 
@@ -120,27 +119,28 @@ theorem ctorsOf_get : ∀ (tys : List IndTypeRec) (Ts : List NIdx) (cs : List In
 structure CtorTw (st : StateD) (s : AState) (nPd : Nat) (T : NIdx) (c : IndCtorRec) (j : Nat) : Prop where
   cidx : c.cidx = none ∨ c.cidx = some j
   ind : ∀ iw, c.induct = some iw → st.names.get? iw = some T
+  fw : nPd + c.numFields < 2 ^ 64
   ty : ∃ ch, st.exprs.get? c.cv.type = some ch ∧ indPiTeleLen (s.store.nodeCount + 1) ch s = .ok (nPd + c.numFields, s)
 
 theorem stepG_ok (st : StateD) (s : AState) (T : NIdx) (ctorIx : Std.HashMap NIdx Nat)
     (cts : List IndCtorRec) (nPd : Nat) (n : NIdx) (g j : Nat) (hg : g < cts.length)
     (acc : Array (IndCtorRec × NIdx)) (hix : ctorIx[n]? = some g) (hc : CtorTw st s nPd T cts[g] j) :
     orderCtorStepD st (s.store.nodeCount + 1) T ctorIx cts.toArray nPd n j acc s =
-      .ok (.yield ⟨none, j + 1, acc.push (cts[g], T)⟩, s) := by
-  obtain ⟨hcidx, hind, ch, hch, ht⟩ := hc
+      .ok (.yield (none, acc.push (cts[g], T), j + 1), s) := by
+  obtain ⟨hcidx, hind, hw, ch, hch, ht⟩ := hc
   have hca : cts.toArray[g]? = some cts[g] := by simp [hg]
   unfold orderCtorStepD
   simp only [hix, hca]
-  generalize cts[g] = c at hcidx hind hch ht ⊢
+  generalize cts[g] = c at hcidx hind hw hch ht ⊢
   rcases c with ⟨cv, isU, nF, nP, cidx, induct⟩
-  simp only at hcidx hind hch ht ⊢
+  simp only at hcidx hind hw hch ht ⊢
   have hd : getDeclD st cv.type = pure ch := by simp [getDeclD, StateD.expr, hch]
   rcases hcidx with rfl | rfl <;> rcases induct with _ | iw
   all_goals first
     | (have hn : st.name iw = pure T := by simp [StateD.name, hind iw rfl]
        simp only [hd, hn, pure_bind, beq_self_eq_true, ↓reduceIte])
     | simp only [hd, pure_bind, beq_self_eq_true, ↓reduceIte]
-  all_goals (rw [bind_ok _ _ s _ ht]; simp only [beq_self_eq_true, ↓reduceIte]; rfl)
+  all_goals (rw [bind_ok _ _ s _ ht]; simp only [addWord_ok hw, pure_bind, beq_self_eq_true, ↓reduceIte]; rfl)
 
 theorem innerG_ok (st : StateD) (s : AState) (T : NIdx) (ctorIx : Std.HashMap NIdx Nat)
     (cts : List IndCtorRec) (nPd : Nat) (ns : List NIdx) (o : Nat) (hlen : o + ns.length ≤ cts.length)
@@ -148,7 +148,7 @@ theorem innerG_ok (st : StateD) (s : AState) (T : NIdx) (ctorIx : Std.HashMap NI
     (hc : ∀ j (hj : j < ns.length), CtorTw st s nPd T (cts[o + j]'(by omega)) j) :
     ∀ d k (acc : Array (IndCtorRec × NIdx)), k + d = ns.length →
       orderTypeCtorsD st (s.store.nodeCount + 1) T ctorIx cts.toArray nPd (ns.drop k) k acc s =
-        .ok (⟨none, ns.length, acc ++ ((((cts.drop o).take ns.length).drop k).map (·, T)).toArray⟩, s) := by
+        .ok ((none, acc ++ ((((cts.drop o).take ns.length).drop k).map (·, T)).toArray, ns.length), s) := by
   intro d
   induction d with
   | zero =>
@@ -194,7 +194,7 @@ theorem outerG_ok (st : StateD) (s : AState) (ctorIx : Std.HashMap NIdx Nat) (ct
       (∀ i (hi : i < tys.length) j (hj : j < (tys[i]).ctors.length) (hg : o + tyOff tys i + j < cts.length),
         CtorTw st s nPd (Ts[i]'(by omega)) cts[o + tyOff tys i + j] j) →
       orderBlockCtorsD st (s.store.nodeCount + 1) ctorIx cts.toArray nPd (Ts.zip ls) out s =
-        .ok (⟨none, out ++ (ctorsOf tys Ts (cts.drop o)).toArray⟩, s)
+        .ok ((none, out ++ (ctorsOf tys Ts (cts.drop o)).toArray), s)
   | [], Ts, ls, o, out, hT, hl, _, _, _, _ => by
     have : Ts = [] := List.eq_nil_of_length_eq_zero hT
     subst this
@@ -216,7 +216,7 @@ theorem outerG_ok (st : StateD) (s : AState) (ctorIx : Std.HashMap NIdx Nat) (ct
       l.length 0 out (by omega)
     simp only [List.drop_zero] at hin
     have hs : orderBlockStepD st (s.store.nodeCount + 1) ctorIx cts.toArray nPd (T, l) out s =
-        .ok (.yield ⟨none, out ++ (((cts.drop o).take l.length).map (·, T)).toArray⟩, s) := by
+        .ok (.yield (none, out ++ (((cts.drop o).take l.length).map (·, T)).toArray), s) := by
       unfold orderBlockStepD
       dsimp only
       rw [bind_ok _ _ s _ hin]
@@ -253,13 +253,13 @@ theorem outerG_ok (st : StateD) (s : AState) (ctorIx : Std.HashMap NIdx Nat) (ct
 
 /-! ## The recursor records -/
 
-theorem recIdxList_ok (fuel : Nat) (rn T : NIdx) (ni nPd : Nat) (s : AState) :
+theorem recIdxList_ok (fuel : Nat) (rn T : NIdx) (ni nPd : Nat) (s : AState) (hw : nPd + ni < 2 ^ 64) :
     ∀ (l : List (NIdx × EIdx)),
       (∀ p ∈ l, p.1 = T → ∃ o, piSortTeleLen? fuel p.2 s = .ok (o, s) ∧ ∀ n, o = some n → nPd + ni = n) →
-      checkRecIndicesD fuel rn T ni nPd l s = .ok (⟨none, PUnit.unit⟩, s)
+      checkRecIndicesD fuel rn T ni nPd l s = .ok ((none, ()), s)
   | [], _ => rfl
   | p :: l, h => by
-    have hs : recIndexStepD fuel rn T ni nPd p s = .ok (.yield ⟨none, PUnit.unit⟩, s) := by
+    have hs : recIndexStepD fuel rn T ni nPd p s = .ok (.yield (none, ()), s) := by
       rcases p with ⟨T', ty⟩
       unfold recIndexStepD
       dsimp only
@@ -270,12 +270,12 @@ theorem recIdxList_ok (fuel : Nat) (rn T : NIdx) (ni nPd : Nat) (s : AState) :
         rw [bind_ok _ _ s _ ho]
         rcases o with _ | n
         · rfl
-        · simp only [hn n rfl, beq_self_eq_true, ↓reduceIte]
+        · simp only [addWord_ok hw, pure_bind, hn n rfl, beq_self_eq_true, ↓reduceIte]
           rfl
       · rfl
     unfold checkRecIndicesD
     rw [List.forIn_cons, bind_ok _ _ s _ hs]
-    exact recIdxList_ok fuel rn T ni nPd s l (fun q hq => h q (by simp [hq]))
+    exact recIdxList_ok fuel rn T ni nPd s hw l (fun q hq => h q (by simp [hq]))
 
 /-- A recursor record's twin facts against a block of `nT` types named `Ts` with types `tyhs`. -/
 structure RecTw (st : StateD) (s : AState) (Ts : List NIdx) (tyhs : List EIdx) (nPd nT nC : Nat) (r : IndRecRec) :
@@ -284,27 +284,28 @@ structure RecTw (st : StateD) (s : AState) (Ts : List NIdx) (tyhs : List EIdx) (
     ∀ T x, v = .str T x → ∀ p ∈ Ts.zip tyhs, p.1 = T →
       ∃ o, piSortTeleLen? (s.store.nodeCount + 1) p.2 s = .ok (o, s) ∧ ∀ n, o = some n → nPd + r.numIndices = n
   rp : r.numParams = nPd
+  iw : nPd + r.numIndices < 2 ^ 64
   rm : r.numMotives = nT
   rmin : r.numMinors = nC
 
 theorem recsG_ok (st : StateD) (s : AState) (Ts : List NIdx) (tyhs : List EIdx) (nPd nT nC : Nat) :
     ∀ (rcs : List IndRecRec), (∀ r ∈ rcs, RecTw st s Ts tyhs nPd nT nC r) →
-      checkRecRecordsD st (s.store.nodeCount + 1) Ts tyhs nPd nT nC rcs s = .ok (⟨none, PUnit.unit⟩, s)
+      checkRecRecordsD st (s.store.nodeCount + 1) Ts tyhs nPd nT nC rcs s = .ok ((none, ()), s)
   | [], _ => rfl
   | r :: rcs, h => by
-    obtain ⟨⟨rn, v, hrn, hv, hidx⟩, hrp, hrm, hrmin⟩ := h r (by simp)
+    obtain ⟨⟨rn, v, hrn, hv, hidx⟩, hrp, hiw, hrm, hrmin⟩ := h r (by simp)
     have hvn : viewN rn s = .ok (v, s) := by
       unfold viewN
       rw [bind_ok _ _ s s rfl]
       simp only [hv]
       rfl
-    have hs : recStepD st (s.store.nodeCount + 1) Ts tyhs nPd nT nC r s = .ok (.yield ⟨none, PUnit.unit⟩, s) := by
+    have hs : recStepD st (s.store.nodeCount + 1) Ts tyhs nPd nT nC r s = .ok (.yield (none, ()), s) := by
       unfold recStepD
       simp only [StateD.name, hrn, hrp, hrm, hrmin, beq_self_eq_true, ↓reduceIte, pure_bind]
       rw [bind_ok _ _ s _ hvn]
       split
       · rename_i _ T'
-        rw [bind_ok _ _ s _ (recIdxList_ok _ rn T' r.numIndices nPd s _ (hidx T' "rec" rfl))]
+        rw [bind_ok _ _ s _ (recIdxList_ok _ rn T' r.numIndices nPd s hiw _ (hidx T' "rec" rfl))]
         rfl
       · rfl
     unfold checkRecRecordsD
@@ -321,13 +322,14 @@ theorem installG_ok (st : StateD) (tys : List IndTypeRec) (cps : List (IndCtorRe
       ∀ x ∈ p.1.cv.levelParams, (st.names.get? x).isSome)
     (hR : ∀ r ∈ rcs, (st.names.get? r.cv.name).isSome ∧ (st.exprs.get? r.cv.type).isSome ∧
       (∀ x ∈ r.cv.levelParams, (st.names.get? x).isSome) ∧
-      ∀ ru ∈ r.rules, (st.names.get? ru.ctor).isSome ∧ (st.exprs.get? ru.rhs).isSome) :
+      (∀ ru ∈ r.rules, (st.names.get? ru.ctor).isSome ∧ (st.exprs.get? ru.rhs).isSome) ∧
+      r.numParams + r.numMotives + r.numMinors + r.numIndices < 2 ^ 64) :
     installIndD st tys cps rcs nPd =
-      pure { st with decls := st.decls.push (.indDecl (tys.map (fun t => .indInfo (cvOfD st t.cv) {}) ++
+      pure { st with decls := st.decls.push (.indDecl (tys.map (fun t => .indInfo (cvOfD st t.cv) { flags := indTypeRecFlags t }) ++
         cps.map (fun p => .ctorInfo (cvOfD st p.1.cv) p.1.numParams p.1.numFields p.2) ++
         rcs.map (recInfoT st)) nPd) } := by
   unfold installIndD
-  rw [mapM_pure_of _ (fun t => IConstantInfo.indInfo (cvOfD st t.cv) {}) tys (by
+  rw [mapM_pure_of _ (fun t => IConstantInfo.indInfo (cvOfD st t.cv) { flags := indTypeRecFlags t }) tys (by
     intro t ht
     obtain ⟨h1, h2, h3⟩ := hT t ht
     simp [parseCVD_ok st t.cv h1 h2 h3])]
@@ -337,10 +339,11 @@ theorem installG_ok (st : StateD) (tys : List IndTypeRec) (cps : List (IndCtorRe
     simp [parseCVD_ok st p.1.cv h1 h2 h3])]
   rw [mapM_pure_of _ (recInfoT st) rcs (by
     intro r hr
-    obtain ⟨h1, h2, h3, h4⟩ := hR r hr
+    obtain ⟨h1, h2, h3, h4, hw⟩ := hR r hr
     have hru := mapM_pure_of (parseRuleD st) (ruleOfD st) r.rules
       (fun ru hru => parseRuleD_ok st ru (h4 ru hru).1 (h4 ru hru).2)
-    simp [parseCVD_ok st r.cv h1 h2 h3, hru, recInfoT])]
+    simp [parseCVD_ok st r.cv h1 h2 h3, hru, recInfoT, addWord_ok (show r.numParams + r.numMotives < 2 ^ 64 by omega),
+      addWord_ok (show r.numParams + r.numMotives + r.numMinors < 2 ^ 64 by omega), addWord_ok hw])]
   simp [pushDecl]
 
 /-! ## The whole record -/
@@ -387,7 +390,11 @@ theorem processIndG_ok (st : StateD) (s : AState) (tys : List IndTypeRec) (cts :
     (hR : ∀ r ∈ rcs, (tys.any (·.numNested != 0) = false → RecTw st s Ts tyhs nPd tys.length cts.length r) ∧
       (st.names.get? r.cv.name).isSome ∧ (st.exprs.get? r.cv.type).isSome ∧
       (∀ x ∈ r.cv.levelParams, (st.names.get? x).isSome) ∧
-      ∀ ru ∈ r.rules, (st.names.get? ru.ctor).isSome ∧ (st.exprs.get? ru.rhs).isSome) :
+      (∀ ru ∈ r.rules, (st.names.get? ru.ctor).isSome ∧ (st.exprs.get? ru.rhs).isSome) ∧
+      r.numParams + r.numMotives + r.numMinors + r.numIndices < 2 ^ 64)
+    (hfl : blockFlagsErrD tys = none)
+    (hallT : ∀ t ∈ tys, t.all.map (fun x => st.names.get? x) = Ts.map some)
+    (hallR : ∀ r ∈ rcs, r.all.map (fun x => st.names.get? x) = Ts.map some) :
     processLineCoreD st (.ind tys cts rcs) s =
       .ok (.inl { st with decls := st.decls.push (.indDecl (indBlockG st tys cts rcs Ts) nPd) }, s) := by
   obtain ⟨t0, ts0, rfl⟩ := List.exists_cons_of_ne_nil hne
@@ -449,10 +456,26 @@ theorem processIndG_ok (st : StateD) (s : AState) (tys : List IndTypeRec) (cts :
   simp only [List.drop_zero, List.toArray] at hout
   have hctsO : (#[] ++ (ctorsOf tys Ts cts).toArray).toList.length = cts.length := by
     simp [ctorsOf_length tys Ts cts hTl hoff]
+  have hmA : ∀ (l : List Nat) (Ts : List NIdx), l.map (fun x => st.names.get? x) = Ts.map some →
+      l.mapM st.name = pure Ts := by
+    intro l
+    induction l with
+    | nil => intro Ts h; rcases Ts with _ | ⟨T, Ts⟩
+             · rfl
+             · simp at h
+    | cons x l ih =>
+      intro Ts h
+      rcases Ts with _ | ⟨T, Ts⟩
+      · simp at h
+      · simp only [List.map_cons, List.cons.injEq] at h
+        rw [List.mapM_cons, ih Ts h.2]
+        simp [StateD.name, h.1]
+  have ham := allMismatchD_ok st s Ts tys rcs (fun t ht => hmA _ _ (hallT t ht)) (fun r hr => hmA _ _ (hallR r hr))
   have hv : validateIndD st tys cts rcs s = .ok (.inr (ctorsOf tys Ts cts, nPd), s) := by
     rw [validateIndD_unfold]
-    simp only [hany, hnPd, hall, hTn, hTy, hls, hcnm, pure_bind, hflat, hnd, hns, ↓reduceIte, Bool.false_eq_true,
-      beq_self_eq_true]
+    simp only [hany, hnPd, hall, hTn, hfl, pure_bind, ↓reduceIte, Bool.false_eq_true]
+    rw [bind_ok _ _ s _ ham]
+    simp only [hTy, hls, hcnm, pure_bind, hflat, hnd, hns, ↓reduceIte, beq_self_eq_true]
     rw [bind_ok _ _ s _ (rfl : storeFuel s = .ok (s.store.nodeCount + 1, s))]
     rw [bind_ok _ _ s _ hout]
     dsimp only
@@ -478,8 +501,8 @@ theorem processIndG_ok (st : StateD) (s : AState) (tys : List IndTypeRec) (cts :
       obtain ⟨h1, h2, h3⟩ := hcn g hg
       rw [← e]; exact ⟨by simp [h1], h2, h3⟩)
     (fun r hr => by
-      obtain ⟨-, h1, h2, h3, h4⟩ := hR r hr
-      exact ⟨h1, h2, h3, h4⟩)]
+      obtain ⟨-, h1, h2, h3, h4, h5⟩ := hR r hr
+      exact ⟨h1, h2, h3, h4, h5⟩)]
   rfl
 
 end ConPanqueque.Front

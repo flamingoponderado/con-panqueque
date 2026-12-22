@@ -22,7 +22,7 @@ theorem litW_feStart (P : Pins) : litW (feStart P) = 0 := by
   have h : ConRon.Bridge.litsStoredOn ∅ { lits := List.map (fun i => P.names[i]!) strPins } 0 NAT_LIT_COUNT = false := by
     unfold ConRon.Bridge.litsStoredOn; rw [IFEnv.litsStored]
     simp [NAT_LIT_COUNT, strPins, IFEnv.find?, IFEnv.lookup, IFBase.find?]
-  simp [litW, feStart, IFEnv.ofParts, IFEnv.natLitStoredBy, IFEnv.strLitStoredBy, boolW, h]
+  simp [litW, feStart, IFEnv.ofParts, IFEnv.natLitStoredBy, IFEnv.byteLitStoredBy, IFEnv.strLitStoredBy, boolW, h]
 
 def namesOKb : List ConLeche.Name → List (List String) → Bool
   | [], [] => true
@@ -44,7 +44,7 @@ def resCss : List (List String) := reservedBasisNameValues.map fun n => (strComp
 theorem pinCss_ok : NamesOK pinNames pinCss := namesOK_of _ _ (by decide +kernel)
 theorem resCss_ok : NamesOK reservedBasisNameValues resCss := namesOK_of _ _ (by decide +kernel)
 
-theorem pinNames_length : pinNames.length = 52 := by decide
+theorem pinNames_length : pinNames.length = 63 := by decide
 theorem reserved_length : reservedBasisNameValues.length = 16 := by decide
 
 theorem internNameList_length : ∀ (ns : List ConLeche.Name) (s s' : AState) (hs : List NIdx),
@@ -107,27 +107,27 @@ theorem envRel_C1 (code : Code) (H EH : List (BitVec 64)) (P : Pins) : EnvRel (C
   ⟨fun n => by simp only [C1, ctxOf, feStart_find]; simp,
    fun n => by simp only [C1, ctxOf, feStart_findTable]; simp⟩
 
-/-- The pin block at `PO1 = 64`, the reserved names' block at `121`. -/
+/-- The pin block at `PO1 = 80`, the reserved names' block at `148`. -/
 structure PinBlock (EH : List (BitVec 64)) (P : Pins) : Prop where
   size : P.names.size = pinCount
-  names : ∀ i (hi : i < P.names.size), EH[64 + i]? = some (Enc.idxW P.names[i])
-  us : EH[64 + 52]? = some (Enc.idxW P.emptyLevels)
-  z : EH[64 + 53]? = some (Enc.idxW P.zeroLevel)
-  s1 : EH[64 + 54]? = some (Enc.idxW P.sortOne)
-  mx : EH[64 + 55]? = some (BitVec.ofNat 64 maxNatSizeDefault) ∧ P.maxNatSize = maxNatSizeDefault
-  ptr : EH[64 + 56]? = some (BitVec.ofNat 64 (base + E0) + BitVec.ofNat 64 (8 * 121))
-  cnt : EH[121]? = some (BitVec.ofNat 64 P.reserved.length)
-  res : ∀ i (hi : i < P.reserved.length), EH[122 + i]? = some (Enc.idxW P.reserved[i])
+  names : ∀ i (hi : i < P.names.size), EH[80 + i]? = some (Enc.idxW P.names[i])
+  us : EH[80 + 63]? = some (Enc.idxW P.emptyLevels)
+  z : EH[80 + 64]? = some (Enc.idxW P.zeroLevel)
+  s1 : EH[80 + 65]? = some (Enc.idxW P.sortOne)
+  mx : EH[80 + 66]? = some (BitVec.ofNat 64 maxNatSizeDefault) ∧ P.maxNatSize = maxNatSizeDefault
+  ptr : EH[80 + 67]? = some (BitVec.ofNat 64 (base + E0) + BitVec.ofNat 64 (8 * 148))
+  cnt : EH[148]? = some (BitVec.ofNat 64 P.reserved.length)
+  res : ∀ i (hi : i < P.reserved.length), EH[149 + i]? = some (Enc.idxW P.reserved[i])
 
 theorem pinsE_C1 (code : Code) (H EH : List (BitVec 64)) (P : Pins) (hb : PinBlock EH P) :
     PinsE (C1 code H EH P) := by
   refine ⟨hb.size, fun i hi => ?_, hb.us, hb.z, hb.s1, ⟨by simp only [C1, ctxOf]; rw [hb.mx.2]; exact hb.mx.1, by
-    simp only [C1, ctxOf]; rw [hb.mx.2]; simp [maxNatSizeDefault]⟩, ⟨_, hb.ptr, 121, rfl, ?_, fun i hi => ?_⟩⟩
+    simp only [C1, ctxOf]; rw [hb.mx.2]; simp [maxNatSizeDefault]⟩, ⟨_, hb.ptr, 148, rfl, ?_, fun i hi => ?_⟩⟩
   · exact hb.names i hi
   · simp only [C1, ctxOf, List.length_map]; exact hb.cnt
   · simp only [List.length_map] at hi
     simp only [C1, ctxOf, List.getElem_map]
-    rw [show 121 + 1 + i = 122 + i by omega]; exact hb.res i hi
+    rw [show 148 + 1 + i = 149 + i by omega]; exact hb.res i hi
 
 theorem ctxOK_C1 (code : Code) (H EH : List (BitVec 64)) (P : Pins) (hb : PinBlock EH P) :
     CtxOK (C1 code H EH P) :=

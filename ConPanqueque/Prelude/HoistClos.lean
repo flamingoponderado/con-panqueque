@@ -29,7 +29,7 @@ structure HzSt (C0 : Ctx) (s : AState) (F r2 capD ℓ : Nat) (L : Array IDeclara
   hnames : ∀ k, k < ℓ → ∀ h ∈ L[k]!.names, ∃ nm, denoteN s.store.ns h = some nm
   hEB : ∀ j, ecell C0 j = ConPanqueque.Start.ecb j
   hb : ConPanqueque.Start.PinBlock C0.EH P
-  h52 : P.names.size = 52
+  h63 : P.names.size = 63
 
 theorem HzSt.hℓcap {C0 : Ctx} {s : AState} {F r2 capD ℓ : Nat} {L : Array IDeclaration} {P : Pins}
     (hz : HzSt C0 s F r2 capD ℓ L P) : ℓ ≤ capD := by rw [← hz.hℓ]; exact hz.hdr.2.1

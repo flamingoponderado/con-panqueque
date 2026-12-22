@@ -42,6 +42,7 @@ def csrBody (C : Ctx) : ProgHOL 64 := prologue csrLocals
 structure CSRCodes (mode : ConLeche.CheckMode) (C : Ctx) : Prop where
   gcc : GCCCodes C
   pim : C.code.lookup fPim = some (Decl.pmParams.map (fun p => (p, ShapeHOL.one)), pimBody C, .one)
+  non : C.code.lookup Decl.fNon = some ([Decl.pmN].map (fun p => (p, ShapeHOL.one)), Decl.pinMemBody C Decl.natOpPins, .one)
   k : KCodes C Comp.kBodies
   ac : Comp.AllCodes mode C
   ccv : C.code.lookup fCcv = some (ccvParams.map (fun p => (p, ShapeHOL.one)), ccvBody C, .one)
@@ -112,7 +113,7 @@ theorem csr_spec (mode : ConLeche.CheckMode) (ra : ConPanqueque.Hash.RuntimeAssu
       ⟨by simp +decide [sev, Env.get_cons], rfl, rfl, rfl, trivial⟩
       (Decl.PostU (ctxH C H)) (fun _ _ _ _ => True) (fun a w s' st ⟨H', hp', hsr⟩ => ⟨H', hp', trivial, hsr⟩)
       (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu ccvParams _ rfl hlk)
-        (ccv_full mode (ctxH C H) hok1 (by ctx_tr hc.gcc.hg) (by ctx_tr hc.gcc.hpr) (by ctx_tr hc.pim) ra hs
+        (ccv_full mode (ctxH C H) hok1 (by ctx_tr hc.gcc.hg) (by ctx_tr hc.gcc.hpr) (by ctx_tr hc.pim) (by ctx_tr hc.non) ra hs
           (kcodes_H hc.k H) (allCodes_H hc.ac H)
           (by ctx_tr hc.gcc.hcl) (by ctx_tr hc.gcc.hlso) (by ctx_tr hc.gcc.hndh) (by ctx_tr hc.gcc.hndg)
           (by ctx_tr hc.gcc.hlbb) (by ctx_tr hc.gcc.hcB) (by ctx_tr hc.gcc.hbvb) (by ctx_tr hc.gcc.hhf)

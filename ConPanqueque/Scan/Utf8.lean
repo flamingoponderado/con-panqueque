@@ -33,7 +33,6 @@ theorem ValidL.isValid (b : ByteArray) (h : ValidL b.data.toList) : ByteArray.Is
   obtain ⟨cs, hcs⟩ := h
   refine ⟨cs, ?_⟩
   simp only [List.utf8Encode, hcs]
-  apply ByteArray.ext; simp [List.data_toByteArray]
 
 theorem toNat_charOfNat (v : Nat) (h : v < 0xd800 ∨ (0xdfff < v ∧ v < 0x110000)) :
     (Char.ofNat v).val.toNat = v := by

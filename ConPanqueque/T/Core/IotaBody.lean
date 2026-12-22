@@ -60,7 +60,9 @@ def pmR := ofString "pmr"
 def pmM := ofString "pmm"
 def pmParams : List MlS := [kFu, kD, pmC, pmK, pmR, pmM]
 def fmParams : List MlS := [kFu, kD, iC, iU, iQ, iA, iK, ioUj, ioQj, ioRq, ioMa]
-def rbParams : List MlS := [pmC, pmK, pmR, pmM, ioRp, ioUj]
+def rbParams : List MlS := [pmC, pmK, pmR, pmM, ioRp, ioNf, ioUj]
+def fFi := ofString "iotaFire"
+def fiParams : List MlS := [iC, iU, ioRc, ioLp, ioRh, ioNf, ioRp, iE, iN, iA, iK, ioMa, ioNp]
 
 @[simp] theorem io_ioTy_ne_ioPp : ioTy ≠ ioPp := by decide
 @[simp] theorem io_ioTy_ne_ioB0 : ioTy ≠ ioB0 := by decide
@@ -2284,15 +2286,9 @@ def ioCore (v : Bool) (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local ioLp (.load .one (.op .add [vv iQ, .const 16])))
   (.seq (.assign .local ioRc (.load .one (vv ioRq)))
   (.seq (.assign .local ioRh (.load .one (.op .add [vv ioRq, .const 40])))
-  (.seq (.call (some (some (.local, ioBd), none)) fRb [vv iC, vv ioRc, vv ioLp, vv ioRh, .op .add [vv ioRp, vv ioNf], vv iU])
-  (.seq (.assign .local ioT1 (.cmp .lower (vv ioRp) (vv iK)))
-  (.seq (.assign .local ioP (.op .add [vv iK, .op .and [.op .sub [vv ioRp, vv iK], .op .sub [.const 0, vv ioT1]]]))
-  (.seq (.assign .local ioT2 (.cmp .lower (vv ioNp) (vv ioMl)))
-  (.seq (.assign .local ioQq (.op .add [vv ioMl, .op .and [.op .sub [vv ioNp, vv ioMl], .op .sub [.const 0, vv ioT2]]]))
-  (.seq (.call (some (some (.local, ioV), none)) fIv [vv iA, vv ioP, vv ioMa, vv ioQq])
-  (.seq (.assign .local ioVl (.load .one (vv ioV)))
-  (.seq (.call (some (some (.local, ioX), none)) ExQ.fIrr [vv ioV, .const 0, vv ioVl, .const (BitVec.ofNat 64 coreWalkFuel), vv ioBd, .const 0])
-  (.return (.op .add [vv ioX, .const 1]))))))))))))))))))))))))))))))))))))))))))
+  (.seq (.call (some (some (.local, ioX), none)) fFi [vv iC, vv iU, vv ioRc, vv ioLp, vv ioRh, vv ioNf, vv ioRp,
+    vv iE, vv iN, vv iA, vv iK, vv ioMa, vv ioNp])
+  (.return (.op .add [vv ioX, .const 1])))))))))))))))))))))))))))))))))))
 
 def ioBody (v : Bool) (C : Ctx) : ProgHOL 64 := prologue ioLocals (ioCore v C)
 
@@ -2308,6 +2304,10 @@ def encMV (mv : MajorView) : BitVec 64 := (Enc.idxW mv.expr <<< (1 : Nat)) + (if
 
 def PostMV (C : Ctx) (mv : MajorView) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
   ∃ H', C.H <+: H' ∧ w = encMV mv ∧ SR (ctxH C H') s' st
+
+/-- `PostMV`, and a constructor classification is `ctorView` of its term in the state it is returned in. -/
+def PostMVc (C : Ctx) (mv : MajorView) (w : BitVec 64) (s' : AState) (st : PState σ) : Prop :=
+  PostMV C mv w s' st ∧ CtorOK C.fe mv s'
 
 theorem encMV_toNat (mv : MajorView) :
     (encMV mv).toNat = 2 * (Enc.idxW mv.expr).toNat + (if mv.isCtor then 1 else 0) := by
@@ -2331,7 +2331,7 @@ theorem encMV_shr1 (mv : MajorView) : encMV mv >>> (1 : Nat) = Enc.idxW mv.expr 
   cases mv.isCtor <;> simp <;> omega
 
 /-- The code `iotaRecAt` calls (the three big callees are given by their specs). -/
-structure IoCodes (C : Ctx) (Bpm Bfm Brb : ProgHOL 64) : Prop where
+structure IoCodes (C : Ctx) (Bpm Bfm Bfi : ProgHOL 64) : Prop where
   pp : C.code.lookup fPp = some (ppParams.map (fun p => (p, ShapeHOL.one)), ppBody, .one)
   bv : C.code.lookup fInternBVar = some ([(lIw, .one)], bvarBody, .one)
   pm : C.code.lookup fPm = some (pmParams.map (fun p => (p, ShapeHOL.one)), Bpm, .one)
@@ -2341,10 +2341,7 @@ structure IoCodes (C : Ctx) (Bpm Bfm Brb : ProgHOL 64) : Prop where
   fr : C.code.lookup fFr = some (frParams.map (fun p => (p, ShapeHOL.one)), frBody, .one)
   gaa : C.code.lookup ExG.fGaa = some ([(pFu, .one), (pH, .one)], ExG.gaaBody C, .one)
   fm : C.code.lookup fFam = some (fmParams.map (fun p => (p, ShapeHOL.one)), Bfm, .one)
-  rb : C.code.lookup fRb = some (rbParams.map (fun p => (p, ShapeHOL.one)), Brb, .one)
-  iv : C.code.lookup fIv = some (ivParams.map (fun p => (p, ShapeHOL.one)), ivBody C, .one)
-  irr : C.code.lookup ExQ.fIrr = some (ExQ.irrParams.map (fun p => (p, ShapeHOL.one)), ExQ.irrBody C, .one)
-  q : ExQ.CodesQ C
+  fi : C.code.lookup fFi = some (fiParams.map (fun p => (p, ShapeHOL.one)), Bfi, .one)
 
 end
 
@@ -2403,14 +2400,14 @@ theorem findRule_mem : ∀ {rules : List IRecRule} {c : NIdx} {rl : IRecRule}, f
     · exact List.mem_cons_of_mem _ (findRule_mem h)
 
 theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.CheckMode) (n : Nat) (C : Ctx)
-    (hok : CtxOK C) (Bpm Bfm Brb : ProgHOL 64) (hc : IoCodes C Bpm Bfm Brb)
-    (s : AState) (d : Nat) (c : NIdx) (us : LsIdx) (cv : IConstantVal) (mI rP : Nat) (isK : Bool)
+    (hok : CtxOK C) (Bpm Bfm Bfi : ProgHOL 64) (hc : IoCodes C Bpm Bfm Bfi)
+    (s : AState) (d : Nat) (node : EIdx) (c : NIdx) (us : LsIdx) (cv : IConstantVal) (mI rP : Nat) (isK : Bool)
     (rules : List IRecRule) (q : Nat) (hci : CIE C.EB C.EH q (.recInfo cv mI rP isK rules))
     (hfc : C.fe.find? c = some (.recInfo cv mI rP isK rules))
     (sargs : List EIdx) (oa : Nat) (hba : BlkAt C.H oa (sargs.map Enc.idxW)) (hle : mI + 1 ≤ sargs.length)
     (hPm : ∀ (H : List (BitVec 64)) s1 (m : EIdx) (rw : BitVec 64), C.H <+: H → RulesE C.EB C.EH rw rules →
       SpecR (σ := σ) (Pre (ctxH C H) s1 (pmParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, boolW isK,
-        rw, Enc.idxW m])) Bpm s1 (prepareMajor mode (knot mode C n) C.fe d c isK rules m) (PostMV (ctxH C H)))
+        rw, Enc.idxW m])) Bpm s1 (prepareMajor mode (knot mode C n) C.fe d c isK rules m) (PostMVc (ctxH C H)))
     (hFam : mode.verifiedChecks = true → ∀ (H : List (BitVec 64)) s1 (usj : LsIdx) qj cvj cnP nF ind qr
       (rl : IRecRule) om (margs : List EIdx), C.H <+: H → CIE C.EB C.EH qj (.ctorInfo cvj cnP nF ind) →
       RuleE C.EB C.EH qr rl → (∃ cj, C.fe.find? cj = some (.ctorInfo cvj cnP nF ind)) → rl ∈ rules →
@@ -2419,14 +2416,18 @@ theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
         ecell C q, cellA C oa, BitVec.ofNat 64 (mI + 1), Enc.idxW usj, ecell C qj, ecell C qr, cellA C om])) Bfm s1
         (iotaFam mode (knot mode C n) C.fe d cv us mI rP isK (sargs.take (mI + 1)) usj cvj cnP ind rl margs)
         (Knot.PostB (ctxH C H)))
-    (hRb : ∀ (H : List (BitVec 64)) s1 (wl : BitVec 64) (rl : IRecRule) (k : Nat), C.H <+: H →
-      ENList C.EB C.EH wl cv.levelParams → rl ∈ rules → k < 2 ^ 64 →
-      SpecR (σ := σ) (Pre (ctxH C H) s1 (rbParams.zip [Enc.idxW c, Enc.idxW rl.ctor, wl, Enc.idxW rl.rhs,
-        BitVec.ofNat 64 k, Enc.idxW us])) Brb s1 (ruleBodyAt c rl.ctor cv.levelParams rl.rhs k us)
+    (hFi : ∀ (H : List (BitVec 64)) s1 (wl : BitVec 64) (rl : IRecRule) om (margs : List EIdx) (cnP : Nat), C.H <+: H →
+      ENList C.EB C.EH wl cv.levelParams → rl ∈ rules → rl.nfields < 2 ^ 62 → rP < 2 ^ 63 → cnP < 2 ^ 62 →
+      BlkAt H om (margs.map Enc.idxW) →
+      SpecR (σ := σ) (Pre (ctxH C H) s1 (fiParams.zip [Enc.idxW c, Enc.idxW us, Enc.idxW rl.ctor, wl, Enc.idxW rl.rhs,
+        BitVec.ofNat 64 rl.nfields, BitVec.ofNat 64 rP, Enc.idxW node, BitVec.ofNat 64 sargs.length, cellA C oa,
+        BitVec.ofNat 64 (mI + 1), cellA C om, BitVec.ofNat 64 cnP])) Bfi s1
+        (iotaFire c us cv.levelParams rl.ctor rl.rhs rl.nfields rP node sargs.length (sargs.take (mI + 1)) margs cnP)
         (PostK (ctxH C H))) :
     SpecR (σ := σ) (Pre C s (ioParams.zip [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, Enc.idxW us, ecell C q,
-      cellA C oa, BitVec.ofNat 64 (mI + 1)])) (ioBody mode.verifiedChecks C) s
-      (iotaRecAt mode (knot mode C n) C.fe d c us cv mI rP isK rules (takeEidx sargs.toArray (mI + 1)))
+      cellA C oa, BitVec.ofNat 64 (mI + 1), Enc.idxW node, BitVec.ofNat 64 sargs.length])) (ioBody mode.verifiedChecks C) s
+      (iotaRecAt mode (knot mode C n) C.fe d c us cv mI rP isK rules node sargs.length
+        (takeEidx sargs.toArray (mI + 1)))
       (UD.PostO C) := by
   refine specR_prologue (UD.postO_locals C) (io_none C _) ?_
   unfold ioCore
@@ -2485,16 +2486,13 @@ theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     [BitVec.ofNat 64 n, BitVec.ofNat 64 d, Enc.idxW c, boolW isK, wr, Enc.idxW sargs[mI]] (by decide) rfl (by decide)
     hc.pm ⟨by simp +decide [Env.get, ioParams, ctxEnv], by simp +decide [Env.get, ioParams, ctxEnv],
       by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp, by simp, trivial⟩
-    (fun mv w s' st => prepareMajor mode (knot mode C n) C.fe d c isK rules sargs[mI] s2 = .ok (mv, s') ∧
-      PostMV (ctxH C H1) mv w s' st)
-    (fun mv w s' _ => prepareMajor mode (knot mode C n) C.fe d c isK rules sargs[mI] s2 = .ok (mv, s') ∧
-      w = encMV mv)
-    (fun mv w s' st ⟨hrun, H', hp, hw, hsr⟩ => ⟨H', hp, ⟨hrun, hw⟩, hsr⟩)
-    (fun u hu _ hlk => specR_run (Knot.specR_of_pre u (pre_of_lookups hu pmParams _ rfl hlk)
-      (hPm H1 s2 sargs[mI] wr hp1 hrules)))
-    (fun mv w s3 H3 hp3 ⟨hrun, hw⟩ => ?_)
+    (PostMVc (ctxH C H1))
+    (fun mv w s' _ => CtorOK C.fe mv s' ∧ w = encMV mv)
+    (fun mv w s' st ⟨⟨H', hp, hw, hsr⟩, hv⟩ => ⟨H', hp, ⟨hv, hw⟩, hsr⟩)
+    (fun u hu _ hlk => Knot.specR_of_pre u (pre_of_lookups hu pmParams _ rfl hlk)
+      (hPm H1 s2 sargs[mI] wr hp1 hrules))
+    (fun mv w s3 H3 hp3 ⟨hview, hw⟩ => ?_)
   subst hw
-  have hview := prepareMajor_view mode (knot mode C n) C.fe d c isK rules _ _ mv s3 hrun
   cases hct : mv.isCtor
   · refine specR_ifI _ 1 (by simp [sev, encMV_and1, hct, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
       (fun h => absurd h (by decide))
@@ -2513,7 +2511,7 @@ theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
   have hok3 := ctxOK_H hok H3
   refine specR_assignI ioMe _ (Enc.idxW major) (by decide) (by simp [sev]; exact encMV_shr1 _) ?_
   refine specR_congr (m' := getAppFn coreWalkFuel major >>= fun _ => iotaTail mode (knot mode C n) C.fe d c us cv
-    mI rP isK rules (takeEidx sargs.toArray (mI + 1)).toList (.ctor major cj usj cvj cnP nF ind))
+    mI rP isK rules node sargs.length (takeEidx sargs.toArray (mI + 1)).toList (.ctor major cj usj cvj cnP nF ind))
     (by simp only [bind, StateT.bind]; rw [hgaf]; rfl) ?_
   refine specR_callNIM (C := ctxH C H3) ioHd fGetAppFn [pFu, pH] [.const (BitVec.ofNat 64 coreWalkFuel), vv ioMe]
     getAppFnBody [BitVec.ofNat 64 coreWalkFuel, Enc.idxW major] (by decide) rfl (by decide) hc.af
@@ -2630,56 +2628,18 @@ theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     refine specR_envLoadI (C := ctxH C H5) ioRc (vv ioRq) qr _ (by decide) (by simp; rfl) hrct ?_
     refine specR_envLoadI (C := ctxH C H5) ioRh (.op .add [vv ioRq, .const 40]) (qr + 5) _ (by decide)
       (by simp [sev, vv]; rw [show (40#64 : BitVec 64) = BitVec.ofNat 64 (8 * 5) from rfl, ecell_add]; rfl) hrrhs ?_
-    have hokX := ctxOK_H hok H5
-    refine specR_callKH (C := ctxH C H5) ioBd fRb rbParams
-      [vv iC, vv ioRc, vv ioLp, vv ioRh, .op .add [vv ioRp, vv ioNf], vv iU] Brb
-      [Enc.idxW c, Enc.idxW rl.ctor, wl, Enc.idxW rl.rhs, BitVec.ofNat 64 (rP + rl.nfields), Enc.idxW us]
-      (by decide) rfl (by decide) hc.rb
-      ⟨by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp, by simp,
-        by simp +decide [sev, Env.get, ioParams, ctxEnv, BitVec.ofNat_add_ofNat], by simp +decide [Env.get, ioParams, ctxEnv],
-        trivial⟩
-      (hRb H5 s5 wl rl (rP + rl.nfields) hpX hlps (findRule_mem hfrr) (by omega)) (fun body s7 H7 hp7 => ?_)
-    have hpX7 : C.H <+: H7 := hpX.trans hp7
-    have hok7 := ctxOK_H hok H7
-    set pp := if rP < mI + 1 then rP else mI + 1 with hpp
-    set qq := if cnP < margs.length then cnP else margs.length with hqq
-    refine specR_assignI ioT1 _ (if BitVec.ofNat 64 rP < BitVec.ofNat 64 (mI + 1) then 1#64 else 0#64) (by decide)
-      (by simp +decide [sev, Env.get, ioParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) ?_
-    refine specR_assignI ioP _ (BitVec.ofNat 64 pp) (by decide)
-      (by simp +decide [sev, Env.get, ioParams, ctxEnv]; exact min_word rP (mI + 1) (by omega) (by omega)) ?_
-    refine specR_assignI ioT2 _ (if BitVec.ofNat 64 cnP < BitVec.ofNat 64 margs.length then 1#64 else 0#64)
-      (by decide) (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) ?_
-    refine specR_assignI ioQq _ (BitVec.ofNat 64 qq) (by decide)
-      (by simp [sev]; exact min_word cnP margs.length (by omega) (by omega)) ?_
-    have hpl : pp ≤ sargs.length := by rw [hpp]; split <;> omega
-    have hql : qq ≤ margs.length := by rw [hqq]; split <;> omega
-    refine specR_callPG (C := ctxH C H7) ioV fIv ivParams [vv iA, vv ioP, vv ioMa, vv ioQq] (ivBody C)
-      [cellA C oa, BitVec.ofNat 64 pp, cellA C om, BitVec.ofNat 64 qq]
-      ((sargs.take pp ++ margs.drop qq).map Enc.idxW) (by decide) rfl (by decide) hc.iv
-      ⟨by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp, by simp, trivial⟩
-      (iv_spec (ctxH C H7) hok7 sargs margs oa om pp qq (blkAt_mono hba hpX7)
-        (blkAt_mono hbm (hpXm.trans hp7)) hpl hql s7) (fun H8 ov hp8 hbv => ?_)
-    have hok8 := ctxOK_H hok H8
-    refine UD.specR_heapLoadI' (C := ctxH C H8) ioVl (vv ioV) ov _ hbv.1 (by decide) (by simp; rfl) ?_
-    refine specR_atEntry fun t8 ht8 => ?_
-    have hvsz := blk_small0 hok8 ht8.sr hbv
-    simp only [List.length_map] at hvsz
-    have hvals : iotaVals (List.take (mI + 1) sargs).toArray pp margs.toArray qq =
-        (sargs.take pp ++ margs.drop qq).toArray := by
-      rw [iotaVals_eq]
-      simp only [List.toList_toArray, List.take_take]
-      rw [show min pp (mI + 1) = pp by rw [hpp]; split <;> omega]
-    have hlen1 : (List.take (mI + 1) sargs).length = mI + 1 := by simp; omega
-    simp only [hlen1, ← hpp, ← hqq, hvals]
-    refine ILP.callE_spec (C := ctxH C H8) ioX ExQ.fIrr ExQ.irrParams
-      [vv ioV, .const 0, vv ioVl, .const (BitVec.ofNat 64 coreWalkFuel), vv ioBd, .const 0] (ExQ.irrBody C)
-      [cellA C ov, BitVec.ofNat 64 0, BitVec.ofNat 64 (sargs.take pp ++ margs.drop qq).toArray.size,
-        BitVec.ofNat 64 coreWalkFuel, Enc.idxW body, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-      ⟨by simp; rfl, rfl, by simp, rfl, by simp, rfl, trivial⟩
-      (ExQ.ilFast_spec ra (ctxH C H8) hok8 (codesQ_H hc.q H8) _ ov hbv (by simp; omega) s7 coreWalkFuel 0 body
-        CV.coreWalkFuel_lt (by decide)) (fun x s9 => ?_)
+    refine specR_callKH (C := ctxH C H5) ioX fFi fiParams
+      [vv iC, vv iU, vv ioRc, vv ioLp, vv ioRh, vv ioNf, vv ioRp, vv iE, vv iN, vv iA, vv iK, vv ioMa, vv ioNp] Bfi
+      [Enc.idxW c, Enc.idxW us, Enc.idxW rl.ctor, wl, Enc.idxW rl.rhs, BitVec.ofNat 64 rl.nfields, BitVec.ofNat 64 rP,
+        Enc.idxW node, BitVec.ofNat 64 sargs.length, cellA C oa, BitVec.ofNat 64 (mI + 1), cellA C om, BitVec.ofNat 64 cnP]
+      (by decide) rfl (by decide) hc.fi
+      ⟨by simp +decide [Env.get, ioParams, ctxEnv], by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp,
+        by simp, by simp, by simp, by simp +decide [Env.get, ioParams, ctxEnv], by simp +decide [Env.get, ioParams, ctxEnv],
+        by simp +decide [Env.get, ioParams, ctxEnv], by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp, trivial⟩
+      (hFi H5 s5 wl rl om margs cnP hpX hlps (findRule_mem hfrr) (by omega) (by omega) (by omega)
+        (blkAt_mono hbm hpXm)) (fun x s7 H7 hp7 => ?_)
     exact specR_returnI _ (optW (some x)) (by simp [sev, vv, optWG])
-      (fun t ht => ⟨H8, hpX7.trans hp8, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      (fun t ht => ⟨H7, hpX.trans hp7, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
   · simp only [ioFam, ite_true]
     refine specR_callNIH (C := ctxH C H5) ioF fFam fmParams
       [vv kFu, vv kD, vv iC, vv iU, vv iQ, vv iA, vv iK, vv ioUj, vv ioQj, vv ioRq, vv ioMa] Bfm
@@ -2710,56 +2670,18 @@ theorem io_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.Che
     refine specR_envLoadI (C := ctxH C H6) ioRc (vv ioRq) qr _ (by decide) (by simp; rfl) hrct ?_
     refine specR_envLoadI (C := ctxH C H6) ioRh (.op .add [vv ioRq, .const 40]) (qr + 5) _ (by decide)
       (by simp [sev, vv]; rw [show (40#64 : BitVec 64) = BitVec.ofNat 64 (8 * 5) from rfl, ecell_add]; rfl) hrrhs ?_
-    have hokX := ctxOK_H hok H6
-    refine specR_callKH (C := ctxH C H6) ioBd fRb rbParams
-      [vv iC, vv ioRc, vv ioLp, vv ioRh, .op .add [vv ioRp, vv ioNf], vv iU] Brb
-      [Enc.idxW c, Enc.idxW rl.ctor, wl, Enc.idxW rl.rhs, BitVec.ofNat 64 (rP + rl.nfields), Enc.idxW us]
-      (by decide) rfl (by decide) hc.rb
-      ⟨by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp, by simp,
-        by simp +decide [sev, Env.get, ioParams, ctxEnv, BitVec.ofNat_add_ofNat], by simp +decide [Env.get, ioParams, ctxEnv],
-        trivial⟩
-      (hRb H6 s6 wl rl (rP + rl.nfields) hpX hlps (findRule_mem hfrr) (by omega)) (fun body s7 H7 hp7 => ?_)
-    have hpX7 : C.H <+: H7 := hpX.trans hp7
-    have hok7 := ctxOK_H hok H7
-    set pp := if rP < mI + 1 then rP else mI + 1 with hpp
-    set qq := if cnP < margs.length then cnP else margs.length with hqq
-    refine specR_assignI ioT1 _ (if BitVec.ofNat 64 rP < BitVec.ofNat 64 (mI + 1) then 1#64 else 0#64) (by decide)
-      (by simp +decide [sev, Env.get, ioParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) ?_
-    refine specR_assignI ioP _ (BitVec.ofNat 64 pp) (by decide)
-      (by simp +decide [sev, Env.get, ioParams, ctxEnv]; exact min_word rP (mI + 1) (by omega) (by omega)) ?_
-    refine specR_assignI ioT2 _ (if BitVec.ofNat 64 cnP < BitVec.ofNat 64 margs.length then 1#64 else 0#64)
-      (by decide) (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) ?_
-    refine specR_assignI ioQq _ (BitVec.ofNat 64 qq) (by decide)
-      (by simp [sev]; exact min_word cnP margs.length (by omega) (by omega)) ?_
-    have hpl : pp ≤ sargs.length := by rw [hpp]; split <;> omega
-    have hql : qq ≤ margs.length := by rw [hqq]; split <;> omega
-    refine specR_callPG (C := ctxH C H7) ioV fIv ivParams [vv iA, vv ioP, vv ioMa, vv ioQq] (ivBody C)
-      [cellA C oa, BitVec.ofNat 64 pp, cellA C om, BitVec.ofNat 64 qq]
-      ((sargs.take pp ++ margs.drop qq).map Enc.idxW) (by decide) rfl (by decide) hc.iv
-      ⟨by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp, by simp, trivial⟩
-      (iv_spec (ctxH C H7) hok7 sargs margs oa om pp qq (blkAt_mono hba hpX7)
-        (blkAt_mono hbm (hpXm.trans hp7)) hpl hql s7) (fun H8 ov hp8 hbv => ?_)
-    have hok8 := ctxOK_H hok H8
-    refine UD.specR_heapLoadI' (C := ctxH C H8) ioVl (vv ioV) ov _ hbv.1 (by decide) (by simp; rfl) ?_
-    refine specR_atEntry fun t8 ht8 => ?_
-    have hvsz := blk_small0 hok8 ht8.sr hbv
-    simp only [List.length_map] at hvsz
-    have hvals : iotaVals (List.take (mI + 1) sargs).toArray pp margs.toArray qq =
-        (sargs.take pp ++ margs.drop qq).toArray := by
-      rw [iotaVals_eq]
-      simp only [List.toList_toArray, List.take_take]
-      rw [show min pp (mI + 1) = pp by rw [hpp]; split <;> omega]
-    have hlen1 : (List.take (mI + 1) sargs).length = mI + 1 := by simp; omega
-    simp only [hlen1, ← hpp, ← hqq, hvals]
-    refine ILP.callE_spec (C := ctxH C H8) ioX ExQ.fIrr ExQ.irrParams
-      [vv ioV, .const 0, vv ioVl, .const (BitVec.ofNat 64 coreWalkFuel), vv ioBd, .const 0] (ExQ.irrBody C)
-      [cellA C ov, BitVec.ofNat 64 0, BitVec.ofNat 64 (sargs.take pp ++ margs.drop qq).toArray.size,
-        BitVec.ofNat 64 coreWalkFuel, Enc.idxW body, BitVec.ofNat 64 0] (by decide) rfl (by decide) hc.irr
-      ⟨by simp; rfl, rfl, by simp, rfl, by simp, rfl, trivial⟩
-      (ExQ.ilFast_spec ra (ctxH C H8) hok8 (codesQ_H hc.q H8) _ ov hbv (by simp; omega) s7 coreWalkFuel 0 body
-        CV.coreWalkFuel_lt (by decide)) (fun x s9 => ?_)
+    refine specR_callKH (C := ctxH C H6) ioX fFi fiParams
+      [vv iC, vv iU, vv ioRc, vv ioLp, vv ioRh, vv ioNf, vv ioRp, vv iE, vv iN, vv iA, vv iK, vv ioMa, vv ioNp] Bfi
+      [Enc.idxW c, Enc.idxW us, Enc.idxW rl.ctor, wl, Enc.idxW rl.rhs, BitVec.ofNat 64 rl.nfields, BitVec.ofNat 64 rP,
+        Enc.idxW node, BitVec.ofNat 64 sargs.length, cellA C oa, BitVec.ofNat 64 (mI + 1), cellA C om, BitVec.ofNat 64 cnP]
+      (by decide) rfl (by decide) hc.fi
+      ⟨by simp +decide [Env.get, ioParams, ctxEnv], by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp,
+        by simp, by simp, by simp, by simp +decide [Env.get, ioParams, ctxEnv], by simp +decide [Env.get, ioParams, ctxEnv],
+        by simp +decide [Env.get, ioParams, ctxEnv], by simp +decide [Env.get, ioParams, ctxEnv], by simp, by simp, trivial⟩
+      (hFi H6 s6 wl rl om margs cnP hpX hlps (findRule_mem hfrr) (by omega) (by omega) (by omega)
+        (blkAt_mono hbm hpXm)) (fun x s7 H7 hp7 => ?_)
     exact specR_returnI _ (optW (some x)) (by simp [sev, vv, optWG])
-      (fun t ht => ⟨H8, hpX7.trans hp8, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
+      (fun t ht => ⟨H7, hpX.trans hp7, rfl, sr_of_eq ht.sr rfl rfl rfl rfl⟩)
 
 end
 

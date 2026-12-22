@@ -32,13 +32,10 @@ def tokW (bs : List UInt8) (j : Nat) : Nat :=
   (tokL bs j).2.2 + (2 ^ 32 * (tokL bs j).2.1 + 2 ^ 36 * (tokL bs j).1)
 
 theorem tokW_lt (bs : List UInt8) (j : Nat) : tokW bs j < 2 ^ 64 := by
-  have hk := tokN_uk (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4))
-    (bAtL bs (j + 5))
-  have hd := tokN_dl (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4))
-    (bAtL bs (j + 5))
-  have hw := tokN_dw (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4))
-    (bAtL bs (j + 5)) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _)
-  unfold tokW tokL; omega
+  have hk := tokL_uk bs j
+  have hd := tokL_dl bs j
+  have hw := tokL_dw bs j
+  unfold tokW; omega
 
 section
 variable {σ : Type}
@@ -63,15 +60,11 @@ theorem tokFun_spec (t : PanSemStateFiniteExact 64 σ) (A : BitVec 64) (bs : Lis
     tokP_spec u1 A bs j (bytesAt_congr hb rfl rfl rfl) hroom hj (by lk [u1, declState]; exact lb)
       (by lk [u1, declState]; exact ln) (by lk [u1]) hw
   refine retP_seq e2 ?_ m2 d2 g2 c2 b2
-  have hk := tokN_uk (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4))
-    (bAtL bs (j + 5))
-  have hd := tokN_dl (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4))
-    (bAtL bs (j + 5))
-  have hdw := tokN_dw (bAtL bs j) (bAtL bs (j + 1)) (bAtL bs (j + 2)) (bAtL bs (j + 3)) (bAtL bs (j + 4))
-    (bAtL bs (j + 5)) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _) (UInt8.toNat_lt _)
+  have hk := tokL_uk bs j
+  have hd := tokL_dl bs j
+  have hdw := tokL_dw bs j
   have E : EVN u2 packE (tokW bs j) := by
-    unfold tokL at tk tl tw
-    unfold packE tokW tokL
+    unfold packE tokW
     exact evn_add u2 (evn_var u2 sDw _ (by omega) tw)
       (evn_add u2 (evn_shl u2 32 (by decide) (evn_var u2 sDl _ (by omega) tl) (by omega))
         (evn_shl u2 36 (by decide) (evn_var u2 sUK _ (by omega) tk) (by omega)) (by omega)) (by omega)
@@ -97,29 +90,41 @@ theorem Tok.unique {bs : List UInt8} {j k k' : Nat} {o o' : List UInt8} (h : Tok
     | ch k' hk' h0' => subst hk; subst hk'; exact ⟨rfl, rfl⟩
     | esc h92 _ => have := stepL_92 h92; omega
     | uni h92 _ _ _ => have := stepL_92 h92; omega
+    | pair hP => have := stepL_92 hP.1.1; omega
   | esc h92 hs =>
     cases h' with
     | ch k' hk' h0' => have := stepL_92 h92; omega
     | esc _ _ => exact ⟨rfl, rfl⟩
     | uni _ hu _ _ => exact absurd (by rw [hu]; decide) hs
+    | pair hP => exact absurd (by rw [hP.1.2.1]; decide) hs
   | uni h92 hu hx hs =>
     cases h' with
     | ch k' hk' h0' => have := stepL_92 h92; omega
     | esc _ hs' => exact absurd (by rw [hu]; decide) hs'
     | uni _ _ _ _ => exact ⟨rfl, rfl⟩
+    | pair hP => have := hP.2.1; omega
+  | pair hP =>
+    cases h' with
+    | ch k' hk' h0' => have := stepL_92 hP.1.1; omega
+    | esc _ hs' => exact absurd (by rw [hP.1.2.1]; decide) hs'
+    | uni _ _ _ hs' => have := hP.2.1; omega
+    | pair _ => exact ⟨rfl, rfl⟩
 
 theorem Tok.tokL_ne {bs : List UInt8} {j k : Nat} {o : List UInt8} (h : Tok bs j k o) : (tokL bs j).1 ≠ 0 := by
   cases h with
   | ch k hk h0 =>
     have c92 : bAtL bs j ≠ 92 := fun e => by have := stepL_92 e; omega
-    unfold tokL tokN; rw [if_neg c92]; show stepL bs j ≠ 0; omega
-  | esc h92 hs => unfold tokL tokN; rw [if_pos h92, if_pos hs]; simp
+    rw [tokL_six (fun h => c92 h.1.1)]; unfold tokN; rw [if_neg c92]; show stepL bs j ≠ 0; omega
+  | esc h92 hs =>
+    rw [tokL_six (fun h => hs (by rw [h.1.2.1]; decide))]; unfold tokN; rw [if_pos h92, if_pos hs]; simp
   | uni h92 hu hx hs =>
     have hv : hex4N bs (j + 2) = hexN (bAtL bs (j + 2)) * 4096 + hexN (bAtL bs (j + 3)) * 256 +
         hexN (bAtL bs (j + 4)) * 16 + hexN (bAtL bs (j + 5)) := rfl
     have hs1 : ¬ simpN (bAtL bs (j + 1)) ≠ 0 := by rw [hu]; decide
-    unfold tokL tokN
+    rw [tokL_six (fun h => by have := h.2.1; omega)]
+    unfold tokN
     rw [if_pos h92, if_neg hs1, if_pos ⟨hu, hx.1, hx.2.1, hx.2.2.1, hx.2.2.2⟩, ← hv, if_pos hs]; simp
+  | pair hP => rw [tokL_pair hP]; simp
 
 theorem Tok.tokL {bs : List UInt8} {j k : Nat} {o : List UInt8} (h : Tok bs j k o) :
     (tokL bs j).1 = k ∧ (tokL bs j).2.1 = o.length ∧
@@ -135,6 +140,7 @@ theorem Tok.out_pos {bs : List UInt8} {j k : Nat} {o : List UInt8} (h : Tok bs j
   | ch k hk h0 => simp only [List.length_take, List.length_drop]; omega
   | esc _ _ => simp
   | uni _ _ _ _ => unfold encN; split <;> (try split) <;> simp
+  | pair _ => simp [enc4N]
 
 /-! ## Where a decoded byte sits -/
 

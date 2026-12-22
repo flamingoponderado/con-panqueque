@@ -296,11 +296,13 @@ theorem bvarRestL_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (ho
     (hA : Γ.get pA = some (BitVec.ofNat 64 am)) (hh : Γ.get pH = some (Enc.idxW h))
     (hcc : Γ.get pD = some (BitVec.ofNat 64 c)) (hb : Γ.get lB = some (BitVec.ofNat 64 i)) :
     SpecR (Inv (σ := σ) C s Γ M DI) bvarRestL s
-      (if i ≥ c then internE (.bvar (i + am)) else pure h) (PostE C) := by
+      (if i ≥ c then (do internE (.bvar (← addWord i am))) else pure h) (PostE C) := by
   unfold bvarRestL
   refine specR_ifI (.shift .lsr (vv lB) (.const 63)) (BitVec.ofNat 64 i >>> (63 : BitVec 64).toNat)
     (by simp [sev, hb]) (fun _ => specR_hangI) (fun hw => ?_)
   have hi63 := (shr63_eq_zero i hi).mp hw
+  refine specR_congr (m' := if i ≥ c then internE (.bvar (i + am)) else pure h)
+    (by rw [addWord_ok (by omega)]; rfl) ?_
   by_cases g : i < c
   · have hlt : BitVec.ofNat 64 i < BitVec.ofNat 64 c := (word_lt_iff i c hi (by omega)).mpr g
     refine specR_ifI _ 1 (by simp [sev, hb, hcc, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlt]) (fun _ => ?_)

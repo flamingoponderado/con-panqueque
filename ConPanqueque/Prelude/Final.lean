@@ -29,7 +29,7 @@ theorem final_verdict {st : EStore} (hwf : StoreWF st) {pinH : Array NIdx} (hp :
     (hK : KeyW P) {dsP : List Declaration}
     (hds : denoteDecls st (hoistI st pinH ((frontW P Q).1 ++ (frontW P Q).2).toArray) = some dsP)
     {pins : List ConLeche.NatOpPinSet}
-    (hacc : ∃ F, ConLeche.checkDeclsPure .verified (ConLeche.fueledOps .verified F) pins dsP =
+    (hacc : ConLeche.checkDeclsPure .verified (ConLeche.pureOps .verified) pins dsP =
       .ok (ConLeche.streamEnv dsP)) :
     ∃ pre, builtinPreludeE = .ok pre ∧
       ∃ E, ConLeche.PureRun pins (preparePrelude pre rc.decls).toList Env.empty E := by
@@ -47,7 +47,6 @@ theorem final_verdict {st : EStore} (hwf : StoreWF st) {pinH : Array NIdx} (hp :
   rw [preparePrelude_eq ⟨rP.decls⟩ rc.decls]
   simp only at e ⊢
   rw [← e]
-  obtain ⟨F, hF⟩ := hacc
-  exact ⟨_, ConLeche.PureRun.of_foldlM (pins := pins) (F := F) dsP hF⟩
+  exact ⟨_, ConLeche.PureRun.of_foldlM (pins := pins) dsP hacc⟩
 
 end ConPanqueque.Prelude

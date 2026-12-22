@@ -260,9 +260,7 @@ def erBody (C : Ctx) : ProgHOL 64 := prologue erLocals
   (.seq (.assign .local erNb (.load .one (vv erLb)))
   (.ite (.cmp .notEqual (vv erNa) (vv erNb)) (.return (.const 0))
   (.seq (.call (some (some (.local, erR), none)) fLq [.op .add [vv erLa, .const 8], .op .add [vv erLb, .const 8], .const 0, vv erNa])
-  (.ite (.cmp .equal (vv erR) (.const 0)) (.return (.const 0))
-  (.seq (.assign .local erAi (.load .one (.const (ecell C (C.PO + PIN_AND_INTRO)))))
-  (.ite (.cmp .equal (vv erC) (vv erAi)) (.return (.const 0)) (.return (vv erW))))))))))))))))))
+  (.ite (.cmp .equal (vv erR) (.const 0)) (.return (.const 0)) (.return (vv erW))))))))))))))))
 
 section
 variable {σ : Type}
@@ -288,7 +286,7 @@ theorem er_spec (C : Ctx) (hok : CtxOK C)
     (s : AState) (T ctor : NIdx) (cvj cvT : IConstantVal) (caps : IIndCaps) (qj qT npj nfj : Nat) (indj : NIdx)
     (hcj : CIE C.EB C.EH qj (.ctorInfo cvj npj nfj indj)) (hcT : CIE C.EB C.EH qT (.indInfo cvT caps)) :
     SpecR (σ := σ) (Pre C s (erParams.zip [Enc.idxW T, Enc.idxW ctor, ecell C qj, ecell C qT])) (erBody C) s
-      (etaRescueTable? (C.fe.findTable? T) ctor cvj cvT caps) (PostTB C s) := by
+      (pure (etaRescueTable? (C.fe.findTable? T) ctor cvj cvT caps)) (PostTB C s) := by
   refine specR_prologue (postTB_locals C s) (er_none C _) ?_
   unfold etaRescueTable?
   have hret0 : ∀ {Γ : Env} {M : Mem} {H : List (BitVec 64)}, C.H <+: H →
@@ -392,21 +390,9 @@ theorem er_spec (C : Ctx) (hok : CtxOK C)
     exact hret0 hp1
   refine specR_ifI _ 0 (by simp [sev, boolW, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun h => absurd rfl h)
     (fun _ => ?_)
-  rw [ite_eq_left (by simp [hce, hk, hb])]
-  show SpecR _ _ _ (pinAt PIN_AND_INTRO >>= fun ai => if ctor != ai then pure (some tb) else pure none) _
-  refine specR_pinAtI (C := ctxH C H1) hok1 PIN_AND_INTRO (by decide) erAi (by decide) ?_
-  by_cases hai : ctor = (ctxH C H1).pins.names[PIN_AND_INTRO]'(by rw [hok1.pinsRel.1]; decide)
-  · refine specR_ifI _ 1 (by simp +decide [sev, Env.get, erParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hai])
-      (fun _ => ?_) (fun h => absurd h (by decide))
-    rw [ite_eq_right (by simp [hai])]
-    exact hret0 hp1
-  · have hne : Enc.idxW ctor ≠ Enc.idxW ((ctxH C H1).pins.names[PIN_AND_INTRO]'(by rw [hok1.pinsRel.1]; decide)) :=
-      fun e => hai (Enc.idxW_inj e)
-    refine specR_ifI _ 0 (by simp +decide [sev, Env.get, erParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hne])
-      (fun h => absurd rfl h) (fun _ => ?_)
-    rw [ite_eq_left (by simp [hai])]
-    exact specR_returnI _ (ecell C o + 1) (by simp [optWG])
-      (fun t ht => ⟨rfl, ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl⟩, o, rfl, hoE, htb⟩)
+  rw [ite_eq_left (by simp [hk, hb])]
+  exact specR_returnI _ (ecell C o + 1) (by simp [optWG])
+    (fun t ht => ⟨rfl, ⟨H1, hp1, sr_of_eq ht.sr rfl rfl rfl rfl⟩, o, rfl, hoE, htb⟩)
 
 end
 

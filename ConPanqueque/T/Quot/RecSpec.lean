@@ -127,10 +127,11 @@ theorem restR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.
     (k : ConLeche.QuotKind) (j : Nat) (hkj : QKR k j)
     (cv : IConstantVal) (q : Nat) (hrc : RecCVQ C q cv) (ol : Nat) (hb : BlkAt C.H ol (cv.levelParams.map Enc.idxW))
     (T : IFEnv → AM IFEnv) (hT : ∀ fe s', s'.pins = C.pins → T fe s' = .ok (fe, s'))
+    (Gt : IFEnv → AM Unit) (hGt : ∀ fe s', s'.pins = C.pins → Gt fe s' = .ok ((), s'))
     (H4 : List (BitVec 64)) (hp04 : C.H <+: H4) (s3 : AState) (Γ' : Env) (hB' : Base C q Γ')
     (hRL : Γ'.get kqRL = some (cellA C ol)) :
     SpecR (σ := σ) (Inv (ctxH C H4) s3 Γ' [] (ctxLocals ++ kqLocals))
-      (restR C j) s3 (do let ci ← quotAt k cv; let fe₂ ← installBasisDecl C.fe ci; flushCaches; T fe₂)
+      (restR C j) s3 (do let ci ← quotAt k cv; let fe₂ ← installBasisDecl C.fe ci; Gt fe₂; flushCaches; T fe₂)
       (PostStep C) := by
   have hj5 : j < 5 := by rcases hkj with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> decide
   have hslot : k.slot = j := by rcases hkj with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> rfl
@@ -143,7 +144,10 @@ theorem restR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.
     simp only [List.mem_cons, List.not_mem_nil, or_false] at hx
     rcases hx with rfl | rfl | rfl | rfl | rfl | rfl <;> simp [kqLocals])
   unfold restR
-  unfold quotAt quotPin
+  have hlf : quotLifted k cv = pure false := by rcases hkj with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> rfl
+  rw [quotAt_eq, hlf]
+  simp only [pure_bind, quotPinOf_false]
+  unfold quotPin
   simp only [bind_assoc]
   refine specR_fact (fun t ht => sr_stateOK ht.sr) (fun hst3 => ?_)
   refine specR_offCheckI ⟨hD _ (by simp [kqLocals]), hD _ (by simp [kqLocals]), hD _ (by simp [kqLocals]),
@@ -473,7 +477,7 @@ theorem restR_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (mode : ConLeche.
       .const 0, .const 0] 5 (BitVec.ofNat 64 (recMI j)) (BitVec.ofNat 64 (recMI j)) 0 (ecell C E3.length) 0 0
     ⟨rfl, by simp +decide only [sev, sev_vv, Env.get_cons, ite_false, ite_true]; rfl, rfl, rfl, rfl,
       by simp +decide only [sev, sev_vv, Env.get_cons, ite_false, ite_true]; rfl, rfl, rfl, trivial⟩
-    (fun EH ox b hpE hlay => ?_) hnew hden ?_ T hT
+    (fun EH ox b hpE hlay => ?_) hnew hden ?_ T hT Gt hGt
   · obtain ⟨h1, h2, h3, hw, hbl⟩ := hlay
     have hmi : recMI j < 2 ^ 63 := by rcases hkj with ⟨-, rfl⟩ | ⟨-, rfl⟩ <;> decide
     refine ⟨⟨h1, ⟨ecell C b, h2, b, rfl, hbl⟩, h3⟩, hw 0 (by simp), ⟨hw 4 (by simp), hmi⟩, ⟨hw 5 (by simp), hmi⟩,

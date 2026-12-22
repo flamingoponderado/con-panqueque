@@ -197,7 +197,7 @@ theorem mf_spec (C : Ctx) (hok : CtxOK C)
     refine specR_ifI _ 1 (by simp +decide [sev, Env.get, mfParams, ctxEnv, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hlw.mpr hmk])
       (fun _ => ?_) (fun h => absurd h (by decide))
     rw [List.drop_eq_getElem_cons (by omega), memberList_get blk k nIdxs gs hk hn hg m hmk]
-    obtain ⟨os, hosl, hblkp, hcie⟩ := id hblk
+    obtain ⟨os, hosl, hblkp, hcie, -⟩ := id hblk
     have hom : m < os.length := by omega
     have hcv := (hcie m (by omega) hom).1
     obtain ⟨og', hgo, hgrep⟩ := hgs.2 m (by omega)
