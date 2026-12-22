@@ -7,6 +7,8 @@ import ConPanqueque.Front.LitDisp
 import ConPanqueque.Front.FastApp
 import ConPanqueque.Front.FastLet
 import ConPanqueque.Front.FastStr
+import ConPanqueque.Front.FastNum
+import ConPanqueque.Front.FastConst
 
 /-! # The frontend's code table and the line dispatcher
 
@@ -29,6 +31,8 @@ def fLine8F : MlS := ofString "line8f"
 def fLine9F : MlS := ofString "line9f"
 def fLine10F : MlS := ofString "line10f"
 def fLine5F : MlS := ofString "line5f"
+def fLine6F : MlS := ofString "line6f"
+def fLine11F : MlS := ofString "line11f"
 
 /-- The fast binary line (`FastLine`): `fI` the index, `fU` the second matched number, `kPos` the first. -/
 def fastCoreG (fn : MlS) : ProgHOL 64 :=
@@ -129,6 +133,10 @@ structure FrontCodes (σ : Type) (C : Ctx) : Prop where
   cFastStr : C.code.lookup fFastStr = some ([(sB, .one), (sN, .one), (sI, .one)], fastStrFun, .one)
   cFastStrT : C.code.lookup fFastStrT = some ([(sB, .one), (sN, .one), (sI, .one)], fastStrTFun, .one)
   l5f : C.code.lookup fLine5F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue strL (strLineFP C), .one)
+  cFastNum : C.code.lookup fFastNum = some ([(sB, .one), (sN, .one), (sI, .one)], fastNumFun, .one)
+  l6f : C.code.lookup fLine6F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue numL (numLineFP C), .one)
+  cFastConst : C.code.lookup fFastConst = some ([(sB, .one), (sN, .one), (sI, .one)], fastConstFun, .one)
+  l11f : C.code.lookup fLine11F = some (linePs.map (fun p => (p, ShapeHOL.one)), prologue constL (constLineFP C), .one)
 
 variable {σ : Type}
 
