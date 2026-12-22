@@ -24,8 +24,11 @@ CC     ?= cc
 CAKEFLAGS ?= --reg_alg=2
 CAKEHEAP  ?= 4000
 CFLAGS ?= -O2
-# Static linking saves about 0.14 ms of start-up per run; `make LDFLAGS=` links dynamically.
-LDFLAGS ?= -static -no-pie
+# Static linking saves about 0.14 ms of start-up per run.  It needs a static C library; where there is
+# none (Nix's shell, for example) the binary is linked dynamically.
+ifeq ($(origin LDFLAGS),undefined)
+LDFLAGS := $(shell echo 'int main(void){return 0;}' | $(CC) -static -no-pie -x c - -o /dev/null 2>/dev/null && echo -static) -no-pie
+endif
 B       = build
 
 all: $(B)/count
