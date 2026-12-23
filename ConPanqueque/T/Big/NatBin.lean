@@ -552,6 +552,25 @@ theorem nbShl_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
     (fun H' r hp' hbr => ?_)
   exact tail_plain ra hok (a <<< b) r (hp.trans hp') hbr hc.litb (by simp; rfl) (by decide)
 
+theorem powGuard_run1 (a b : Nat) (s : AState) (hb : b ≤ 4294967295) (ha : a ≤ 1) :
+    powGuard a b s = .ok ((), s) := by
+  unfold powGuard
+  rw [ite_eq_right (by omega)]
+  have hr : powRefused a b s = .ok (false, s) := by
+    unfold powRefused
+    simp [ha]; rfl
+  simp only [bind, StateT.bind, hr]
+  rfl
+
+def nbPowCall (C : Ctx) : ProgHOL 64 :=
+  .seq (.call (some (some (.local, nR), none)) fPow [vv nX, vv nE]) (nbTail C)
+
+def nbPowChecked (C : Ctx) : ProgHOL 64 :=
+  .seq (.assign .local nM (.load .one (.const (ecell C (C.PO + pinCount + 3)))))
+  (.ite (.cmp .lower (vv nM) (.panop .mul [nbSizeE, vv nE])) hang (nbPowCall C))
+
+/-- The size estimate `8 * limbs * exponent` is skipped for the bases 0 and 1 (con-leche's `natOpRefusal`:
+a base `≤ 1` gives 0 or 1): the base is 0 when it has no limb, and at most 1 when its one limb is. -/
 def nbPowMid (C : Ctx) : ProgHOL 64 :=
   .seq (.assign .local nL (.load .one (vv nX)))
   (.seq (.assign .local nT (.load .one (vv nY)))
@@ -559,11 +578,53 @@ def nbPowMid (C : Ctx) : ProgHOL 64 :=
   (.seq (.assign .local nE (.load .one (.op .add [vv nY, .panop .mul [vv nT, .const 8]])))
   (.ite (.cmp .lower (.const 4294967295) (vv nE)) hang
   (.ite (.cmp .lower (.const 268435455) (vv nL)) hang
-  (.seq (.assign .local nM (.load .one (.const (ecell C (C.PO + pinCount + 3)))))
-  (.ite (.cmp .lower (vv nM) (.panop .mul [nbSizeE, vv nE])) hang
-  (.seq (.call (some (some (.local, nR), none)) fPow [vv nX, vv nE]) (nbTail C)))))))))
+  (.ite (.cmp .equal (vv nL) (.const 0)) (nbPowCall C)
+  (.ite (.cmp .lower (.const 1) (vv nL)) (nbPowChecked C)
+  (.seq (.assign .local nS (.load .one (.op .add [vv nX, .const 8])))
+  (.ite (.cmp .lower (.const 1) (vv nS)) (nbPowChecked C) (nbPowCall C))))))))))
 
 def nbPowBody (C : Ctx) : ProgHOL 64 := prologue nbLocals (nbPowMid C)
+
+set_option hygiene false in
+local macro "pow_call_small" : tactic => `(tactic| (
+  unfold nbPowCall
+  refine specR_runBind (powGuard_run1 a b s (by omega) (by omega)) ?_
+  refine specR_callPH (C := ctxH C H) (k := fun r => internE (.lit (.natVal r)) >>= fun x => pure (some x))
+    nR fPow powParams _ (powBody C) [cellA C ox, BitVec.ofNat 64 b] (a ^ b) (by decide) rfl (by decide) hc.pow
+    ⟨by simp, by simp, trivial⟩ (pow_spec b (ctxH C H) (ctxOK_H hok _) s a ox hc.mul hc.pow hbx hbB)
+    (fun H' r hp' hbr => ?_)
+  exact tail_plain ra hok (a ^ b) r (hp.trans hp') hbr hc.litb (by simp; rfl) (by decide)))
+
+set_option hygiene false in
+local macro "pow_checked" : tactic => `(tactic| (
+  have hsz := sev_size Γ5 (limbs a).length hsa (by simp [Γ5])
+  have hmax : 8 * max (limbs a).length 1 ≤ 2 ^ 31 := by omega
+  have hprod : 8 * max (limbs a).length 1 * b < 2 ^ 63 := by
+    calc 8 * max (limbs a).length 1 * b ≤ 2 ^ 31 * b := Nat.mul_le_mul_right _ hmax
+      _ < 2 ^ 63 := by omega
+  have hmulw : BitVec.ofNat 64 (8 * max (limbs a).length 1) * BitVec.ofNat 64 b =
+      BitVec.ofNat 64 (8 * max (limbs a).length 1 * b) := by
+    apply BitVec.eq_of_toNat_eq
+    simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
+    rw [Nat.mod_eq_of_lt (show 8 * max (limbs a).length 1 < 2 ^ 64 by omega),
+      Nat.mod_eq_of_lt (show b < 2 ^ 64 from hbB)]
+  have hP : sev Γ5 (.panop .mul [nbSizeE, vv nE]) = some (BitVec.ofNat 64 (8 * max (limbs a).length 1 * b)) := by
+    have hE : sev Γ5 (vv nE) = some (BitVec.ofNat 64 b) := by simp [Γ5, vv, sev]
+    simp only [sev]; rw [hsz, hE]; simp [hmulw]
+  have hcmp := word_lt_iff C.pins.maxNatSize (8 * max (limbs a).length 1 * b) (by unfold B; omega)
+    (by unfold B; omega)
+  by_cases hm : C.pins.maxNatSize < 8 * max (limbs a).length 1 * b
+  · exact specR_ifI _ 1 (by simp only [sev] at hP ⊢; simp [Γ5] at hP; simp [hP, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hcmp.mpr hm])
+      (fun _ => specR_hangI) (fun h => absurd h (by decide))
+  refine specR_ifI _ 0 (by simp only [sev] at hP ⊢; simp [Γ5] at hP; simp [hP, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega)
+    (fun h => absurd rfl h) (fun _ => ?_)
+  unfold nbPowCall
+  refine specR_runBind (powGuard_run' a b s (by omega) (by rw [hpins, natSizeBytes_limbs]; omega)) ?_
+  refine specR_callPH (C := ctxH C H) (k := fun r => internE (.lit (.natVal r)) >>= fun x => pure (some x))
+    nR fPow powParams _ (powBody C) [cellA C ox, BitVec.ofNat 64 b] (a ^ b) (by decide) rfl (by decide) hc.pow
+    ⟨by simp, by simp, trivial⟩ (pow_spec b (ctxH C H) (ctxOK_H hok _) s a ox hc.mul hc.pow hbx hbB)
+    (fun H' r hp' hbr => ?_)
+  exact tail_plain ra hok (a ^ b) r (hp.trans hp') hbr hc.litb (by simp; rfl) (by decide)))
 
 theorem nbPow_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : CtxOK C) (hc : BigCodes C)
     (s : AState) (a b px py : Nat)
@@ -608,38 +669,50 @@ theorem nbPow_spec (ra : ConPanqueque.Hash.RuntimeAssumptions) (C : Ctx) (hok : 
       omega)
     (fun h => absurd rfl h) (fun _ => ?_)
   have hpm := hok.pinsRel.2.2.2.2.2.1
-  refine specR_envLoadI (C := ctxH C H) nM _ (C.PO + pinCount + 3) _ (by decide) rfl hpm.1 ?_
   have hm63 := hpm.2
-  let Γ5 : Env := (nM, BitVec.ofNat 64 C.pins.maxNatSize) :: (nE, BitVec.ofNat 64 b) ::
-      (nT, BitVec.ofNat 64 (limbs b).length) :: (nL, BitVec.ofNat 64 (limbs a).length) ::
-      (nY, cellA C oy) :: (nX, cellA C ox) :: (ctxEnv C ++ nbParams.zip [cellA C px, cellA C py])
-  have hsz := sev_size Γ5 (limbs a).length hsa (by simp [Γ5])
-  have hmax : 8 * max (limbs a).length 1 ≤ 2 ^ 31 := by omega
-  have hprod : 8 * max (limbs a).length 1 * b < 2 ^ 63 := by
-    calc 8 * max (limbs a).length 1 * b ≤ 2 ^ 31 * b := Nat.mul_le_mul_right _ hmax
-      _ < 2 ^ 63 := by omega
-  have hmulw : BitVec.ofNat 64 (8 * max (limbs a).length 1) * BitVec.ofNat 64 b =
-      BitVec.ofNat 64 (8 * max (limbs a).length 1 * b) := by
-    apply BitVec.eq_of_toNat_eq
-    simp only [BitVec.toNat_mul, BitVec.toNat_ofNat]
-    rw [Nat.mod_eq_of_lt (show 8 * max (limbs a).length 1 < 2 ^ 64 by omega),
-      Nat.mod_eq_of_lt (show b < 2 ^ 64 from hbB)]
-  have hP : sev Γ5 (.panop .mul [nbSizeE, vv nE]) = some (BitVec.ofNat 64 (8 * max (limbs a).length 1 * b)) := by
-    have hE : sev Γ5 (vv nE) = some (BitVec.ofNat 64 b) := by simp [Γ5, vv, sev]
-    simp only [sev]; rw [hsz, hE]; simp [hmulw]
-  have hcmp := word_lt_iff C.pins.maxNatSize (8 * max (limbs a).length 1 * b) (by unfold B; omega)
-    (by unfold B; omega)
-  by_cases hm : C.pins.maxNatSize < 8 * max (limbs a).length 1 * b
-  · exact specR_ifI _ 1 (by simp only [sev] at hP ⊢; simp [Γ5] at hP; simp [hP, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hcmp.mpr hm])
-      (fun _ => specR_hangI) (fun h => absurd h (by decide))
-  refine specR_ifI _ 0 (by simp only [sev] at hP ⊢; simp [Γ5] at hP; simp [hP, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]; omega)
+  -- base 0: no limb
+  by_cases ha0 : (limbs a).length = 0
+  · have haz : a = 0 := by have := (limbs_length_lt_iff a 0).mp (by omega); simpa using this
+    refine specR_ifI _ 1 (by simp [sev, ha0, Flapjack.Compiler.Encoders.Asm.wordCmpHOL]) (fun _ => ?_)
+      (fun h => absurd h (by decide))
+    pow_call_small
+  have hw0 : BitVec.ofNat 64 (limbs a).length ≠ 0#64 := by
+    intro e; have := congrArg BitVec.toNat e; simp at this; omega
+  refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hw0])
     (fun h => absurd rfl h) (fun _ => ?_)
-  refine specR_runBind (powGuard_run' a b s (by omega) (by rw [hpins, natSizeBytes_limbs]; omega)) ?_
-  refine specR_callPH (C := ctxH C H) (k := fun r => internE (.lit (.natVal r)) >>= fun x => pure (some x))
-    nR fPow powParams _ (powBody C) [cellA C ox, BitVec.ofNat 64 b] (a ^ b) (by decide) rfl (by decide) hc.pow
-    ⟨by simp, by simp, trivial⟩ (pow_spec b (ctxH C H) (ctxOK_H hok _) s a ox hc.mul hc.pow hbx hbB)
-    (fun H' r hp' hbr => ?_)
-  exact tail_plain ra hok (a ^ b) r (hp.trans hp') hbr hc.litb (by simp; rfl) (by decide)
+  have hwa := word_lt_iff 1 (limbs a).length (by decide) (by unfold B; omega)
+  by_cases ha1 : 1 < (limbs a).length
+  · -- two limbs or more: the size estimate
+    refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hwa.mpr ha1])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    unfold nbPowChecked
+    refine specR_envLoadI (C := ctxH C H) nM _ (C.PO + pinCount + 3) _ (by decide) rfl hpm.1 ?_
+    let Γ5 : Env := (nM, BitVec.ofNat 64 C.pins.maxNatSize) :: (nE, BitVec.ofNat 64 b) ::
+        (nT, BitVec.ofNat 64 (limbs b).length) :: (nL, BitVec.ofNat 64 (limbs a).length) ::
+        (nY, cellA C oy) :: (nX, cellA C ox) :: (ctxEnv C ++ nbParams.zip [cellA C px, cellA C py])
+    pow_checked
+  refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, (not_congr hwa).mpr ha1])
+    (fun h => absurd rfl h) (fun _ => ?_)
+  -- one limb: the base itself
+  have hlen1 : (limbs a).length = 1 := by omega
+  obtain ⟨haB, haw⟩ := blk_word hbx (by omega)
+  rw [hlen1] at haw
+  refine UD.specR_heapLoadI' (C := ctxH C H) nS _ (ox + 1) _ haw (by decide)
+    (by simp [sev]; exact (by simpa using cellA_mul8 C ox 1 : cellA C ox + 8#64 = cellA C (ox + 1))) ?_
+  have hwa1 := word_lt_iff 1 a (by decide) haB
+  by_cases hagt : 1 < a
+  · refine specR_ifI _ 1 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, hwa1.mpr hagt])
+      (fun _ => ?_) (fun h => absurd h (by decide))
+    unfold nbPowChecked
+    refine specR_envLoadI (C := ctxH C H) nM _ (C.PO + pinCount + 3) _ (by decide) rfl hpm.1 ?_
+    let Γ5 : Env := (nM, BitVec.ofNat 64 C.pins.maxNatSize) :: (nS, BitVec.ofNat 64 a) ::
+        (nE, BitVec.ofNat 64 b) ::
+        (nT, BitVec.ofNat 64 (limbs b).length) :: (nL, BitVec.ofNat 64 (limbs a).length) ::
+        (nY, cellA C oy) :: (nX, cellA C ox) :: (ctxEnv C ++ nbParams.zip [cellA C px, cellA C py])
+    pow_checked
+  refine specR_ifI _ 0 (by simp [sev, Flapjack.Compiler.Encoders.Asm.wordCmpHOL, (not_congr hwa1).mpr hagt])
+    (fun h => absurd rfl h) (fun _ => ?_)
+  pow_call_small
 
 end
 

@@ -20,6 +20,7 @@
    Any other end (out of fuel, out of space, a rejected record) is not an acceptance. */
 #define _GNU_SOURCE /* memmem */
 #include <stdio.h>
+#include <unistd.h>
 #include <stdlib.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -42,11 +43,31 @@ static unsigned long read_all(FILE *f, unsigned char *buf, unsigned long cap) {
   return getc(f) == EOF ? n : ~0UL;
 }
 
+/* A regular file on stdin is mapped over the buffer instead of copied into it (MAP_PRIVATE: the program's
+   stores into the buffer stay its own).  The buffer then reads exactly as after the copy -- the file's bytes,
+   and zeros from there to the end of the last page, as fresh memory reads -- but its pages are the file's
+   cached pages, which the kernel can drop and read again, where the copy was memory of the process's own
+   (6.7 GB for a Mathlib export).  This needs the buffer's first byte on a page boundary (the program reads
+   into heap cell j0F, placed for it: ConPanqueque/Start/InitCtx.lean) and the descriptor at offset 0;
+   otherwise, and with PNK_NOMAP set, the input is copied as before.  A mapped file must not change while
+   the checker runs (docs/SOUNDNESS.md): the proofs take the buffer's content as what the read returned. */
+static int map_input(unsigned char *p, unsigned long cap, unsigned long *n) {
+  struct stat st;
+  if (getenv("PNK_NOMAP") || ((unsigned long)p & 4095UL)) return 0;
+  if (fstat(0, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size <= 0) return 0;
+  if ((unsigned long)st.st_size > cap || lseek(0, 0, SEEK_CUR) != 0) return 0;
+  void *m = mmap(p, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, 0, 0);
+  if (m != (void *)p) { perror("mmap input"); exit(3); }
+  *n = (unsigned long)st.st_size;
+  return 1;
+}
+
 void ffiread(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
   if (alen < 16) exit(4);
   unsigned long cap = (unsigned long)alen - 8;
-  unsigned long n = read_all(stdin, a + 8, cap);
+  unsigned long n;
+  if (!map_input(a + 8, cap, &n)) n = read_all(stdin, a + 8, cap);
   memcpy(a, &n, 8);
 }
 
@@ -432,6 +453,66 @@ static pid_t *pool_kids;
 static unsigned long pool_n = 0, pool_k = 0, pool_mine = 0;
 static int pool_have = 0;
 
+/* How many processes memory allows.  After the fork each process writes to memory the others then no longer
+   share: its scratch tables and memos, and the persistent tables' slot arrays, whose inserts land on pages all
+   over them.  Measured, that is 0.4-0.56 of the parent's own (non-file) memory at the fork, per process
+   (std 0.55, cslib 0.56, mathlib about 0.4).  So with A that memory and M what the machine (or the control
+   group, if it has a smaller limit) can still give, the pool takes the largest w <= PNK_JOBS with
+   w * 0.6 * A <= M - reserve, and at least one.  PNK_NOMEMCAP=1 turns this off.  Fewer processes change
+   nothing the proofs speak of: the claim counter covers every position for any number of them. */
+static unsigned long status_kb(const char *file, const char *key) {
+  FILE *f = fopen(file, "r"); if (!f) return 0;
+  char line[256]; unsigned long v = 0; size_t kl = strlen(key);
+  while (fgets(line, sizeof line, f)) if (!strncmp(line, key, kl)) { v = strtoul(line + kl, NULL, 10); break; }
+  fclose(f); return v;
+}
+static unsigned long file_ul(const char *file) {
+  FILE *f = fopen(file, "r"); if (!f) return ~0UL;
+  char line[64]; unsigned long v = ~0UL;
+  if (fgets(line, sizeof line, f) && line[0] >= '0' && line[0] <= '9') v = strtoul(line, NULL, 10);
+  fclose(f); return v;
+}
+static long mem_jobs(long jobs) {
+  if (jobs <= 1 || getenv("PNK_NOMEMCAP")) return jobs;
+  unsigned long avail = status_kb("/proc/meminfo", "MemAvailable:"), total = status_kb("/proc/meminfo", "MemTotal:");
+  unsigned long anon = status_kb("/proc/self/status", "RssAnon:");
+  if (!avail || !total || !anon) return jobs;
+  /* the process's control group and its ancestors (cgroup v2: one line "0::/path" in /proc/self/cgroup) */
+  char cg[512] = "", path[640];
+  FILE *f = fopen("/proc/self/cgroup", "r");
+  if (f) {
+    char line[600];
+    while (fgets(line, sizeof line, f)) if (!strncmp(line, "0::", 3)) { snprintf(cg, sizeof cg, "%.500s", line + 3); break; }
+    fclose(f);
+    size_t l = strlen(cg); while (l && (cg[l - 1] == '\n' || cg[l - 1] == '/')) cg[--l] = 0;
+  }
+  for (;;) {
+    snprintf(path, sizeof path, "/sys/fs/cgroup%s/memory.max", cg);
+    unsigned long cmax = file_ul(path);
+    snprintf(path, sizeof path, "/sys/fs/cgroup%s/memory.current", cg);
+    unsigned long ccur = file_ul(path);
+    if (cmax != ~0UL && ccur != ~0UL) {
+      /* the group's own file pages can be dropped, so they are room too */
+      snprintf(path, sizeof path, "/sys/fs/cgroup%s/memory.stat", cg);
+      unsigned long filekb = status_kb(path, "file ") >> 10;
+      unsigned long room = (cmax > ccur ? (cmax - ccur) >> 10 : 0) + filekb;
+      if (room < avail) avail = room;
+      if ((cmax >> 10) < total) total = cmax >> 10;
+    }
+    char *sl = strrchr(cg, '/');
+    if (!sl) break;
+    *sl = 0;
+  }
+  unsigned long reserve = total / 20 + (256UL << 10);
+  unsigned long room = avail > reserve ? avail - reserve : 0;
+  unsigned long each = anon / 10 * 6;
+  long w = each ? (long)(room / each) : jobs;
+  if (w < 1) w = 1;
+  if (getenv("PNK_MEMLOG")) fprintf(stderr, "mem_jobs: avail %lu MB, own %lu MB, per process %lu MB: %ld of %ld\n",
+                                    avail >> 10, anon >> 10, each >> 10, w < jobs ? w : jobs, jobs);
+  return w < jobs ? w : jobs;
+}
+
 void ffispawn(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
   if (alen != 8 || pool_sh) exit(4);
@@ -440,6 +521,7 @@ void ffispawn(unsigned char *c, long clen, unsigned char *a, long alen) {
   long jobs = e ? strtol(e, NULL, 10) : 1;
   if (jobs < 1) jobs = 1;
   if (jobs > 1024) jobs = 1024;
+  jobs = mem_jobs(jobs);
   pool_sh = mmap(NULL, 4096, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
   if (pool_sh == MAP_FAILED) { perror("mmap shared"); exit(3); }
   pool_sh->next = 0; pool_sh->abort = 0; pool_sh->declined = 0;

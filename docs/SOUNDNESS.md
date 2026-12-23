@@ -56,6 +56,10 @@ Lean 4.37 runtime on sample values, which is a test, not a proof.
 - The assembler and linker (`cc`), which turn the generated assembly into the binary.
 - The C harness `pancake/ffi_checker.c`, read by hand: it exits 0 only on
   `cml_exit(0)`.
+- The input file does not change while the checker runs. When the input is a regular file the harness
+  maps it into the read buffer instead of copying it (`map_input`), so the buffer reads as the file reads at
+  that moment; the proofs take the buffer's content to be the bytes the one `read` returned. `PNK_NOMAP=1`
+  copies the input as earlier versions did.
 
 ## The parallel program (`checker_pool`)
 

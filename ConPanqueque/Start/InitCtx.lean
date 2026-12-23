@@ -30,7 +30,10 @@ def capD : Nat := 2 ^ 24
 def Lw : Nat := 2 ^ 33
 def LwP : Nat := 2 ^ 18
 def rbF : Nat := 3 * capF
-def j0F : Nat := rbF + capD
+/-- 511 cells past the registry: the read buffer is `[length word][bytes...]` from cell `j0F`, and cell `j0F` is
+at a 4 KiB boundary minus 8, so the bytes start on a page boundary and the C driver can map the input file
+there instead of copying it (`map_input`, pancake/ffi_checker.c). -/
+def j0F : Nat := rbF + capD + 511
 def jP : Nat := j0F + (Lw - LwP)
 def NH : Nat := j0F + Lw
 
