@@ -103,8 +103,8 @@ theorem walkIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
 /-! ## A `∀`-closure -/
 
 /-- `inferPiIO`, stateful. -/
-def inferPiIOS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ Val) (ty b : Expr) (inst : Inst)
-    (slots : List Val) : M σ Val :=
+def inferPiIOS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ Val)
+    (ty b : Expr) (inst : Inst) (slots : List Val) : M σ Val :=
   match eval ty ⟨inst, slots⟩ with
   | none => M.fail
   | some dom => do
@@ -260,7 +260,8 @@ def inferIOStepS (rc : Expr → Frame → M σ Unit) (env : Env)
     | none => M.fail
 
 theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    {I : σ → Prop} {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {wc wh : Val → M σ Val} {inf : Val → M σ Val}
+    {I : σ → Prop} {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc)
+    {wc wh : Val → M σ Val} {inf : Val → M σ Val}
     (hwc : ∀ d, RedFnS m d I wc) (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, IoFnS m d I inf)
     {v : Val} (hv : v.GoodAt env d) :
     Triple I (inferIOStepS rc env wc wh inf v) fun t =>

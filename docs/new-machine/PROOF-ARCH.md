@@ -75,8 +75,9 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
 | `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand`, `InferSemIO.expandN`, `Val.redHead` (a λ or any thunk: F2), `Val.neutTag`, `ioExpand_ok` | done (458) |
 | `NM/Reader.lean` | the stored-data readers of `is_proof` (section 18.2): `typeSortV`, `readProof`, `readProof_sound` (con-leche's `prf_core` on the readback of a spine); `readProofRb`, `readProof2` (the reader on the readback: λ/`let` descent, `∀`-typed variables; section 20.3) | done (207) |
+| `NM/NodeRead.lean` | the readers as walks of nodes and frames (section 21.3): `nodePW`, `valPW` (`fast_class`'s term side), `nodePW_rb`, `valPW_rb`, `readNode`, `readNode_eq`, `readProof_rb`, `readProof2_eq_rb` (`readProof2 = readProofRb` on good values) | done (286) |
 | `NM/Origin.lean` | closure congruence at a recorded origin (section 18.5): `Org` (an untrusted hint), `OrgOk`, `orgPair`, `sameOrg`/`sameOrgS` with soundness | done (120); wired in the stateful machine (19.3) |
-| `NM/Orgs.lean` | the origins an evaluation produces (section 20.1): `orgsOf`/`orgsSp`/`orgsHA`, `EvOk` (the side conditions of an evaluation), `OrgGood`, `orgs_good`, `orgsCore` (ζ, force), `orgsBeta`, `orgsDelta` with goodness, `Clo.evOk`, `lam_body_evOk`, `beta_evOk` | done (365) |
+| `NM/Orgs.lean` | the origins an evaluation produces (section 20.1): `orgsOf`/`orgsSp`/`orgsHA`, `EvOk` (the side conditions of an evaluation), `OrgGood`, `orgs_good`, `orgsCore` (ζ, force), `orgsBeta`, `orgsDelta` with goodness, `Clo.evOk`, `Clo.evOkDom`, `EvOk.letTy`, `lam_body_evOk`, `beta_evOk` | done (379) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -89,12 +90,12 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/UF.lean` | union-find | dropped (section 16.7) |
 | `NM/S/Monad.lean` | the machine's monad `M σ α` (ok / out of budget / error), `M.probe`, the Hoare triple `Triple I c Q` and its rules | done (163) |
 | `NM/S/Kit.lean` | the contracts of the stateful operations (`RecFnS` (origin hook, 20.1), `InfPFnS`/`dropOg` (type with origin, 20.2), `RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (138) |
-| `NM/S/State.lean` | `St` (the tables), the rows, `St.Inv`, `St.Sub`, `St.Inv.weaken` (flush), `Policy`, `St.Inv.stable`, `St.Inv.mono`, `ChkPSem` (check of a closure, grading a premise), the table operations with their triples, `tick`, `probeS`; `putOrgs` (20.1); `PendRow`, `PSem.agree` (the origin of a stored λ-type, 20.2) | done (772) |
+| `NM/S/State.lean` | `St` (the tables), the rows, `St.Inv`, `St.Sub`, `St.Inv.weaken` (flush), `Policy`, `St.Inv.stable`, `St.Inv.mono`, `ChkPSem` (check of a closure, grading a premise), the table operations with their triples, `tick`, `probeS`; `putOrgs` (20.1); `sip`, `sipGuard`, `sipGuard_spec` (the in-progress guard, 21.2); `PendRow`, `PSem.agree` (the origin of a stored λ-type, 20.2) | done (772) |
 | `NM/S/Lit.lean` | `reduceNatS`, `reduceByteS`, `reduceLitS` (twins of `NM/Lit`) | done (192) |
 | `NM/S/Iota.lean` | `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS` | done (458) |
 | `NM/S/Rescue.lean` | `peekCtorS`, `rescueKS`, `rescueEtaS`, `majorToCtorS` | done (236) |
 | `NM/S/WhnfSteps.lean` | `prepareMajorS`, `appStepS`, `coreStepS` | done (199) |
-| `NM/S/Whnf.lean` | `memo`, `memo_spec`, `applyAllS`/`whnfCoreS`/`whnfS` with `wcc`, `w`, `red`, `machineS_sound`; origin writes at β, ζ, force, δ (20.1) | done (278) |
+| `NM/S/Whnf.lean` | `memo`, `memo_spec`, `applyAllS`/`whnfCoreS`/`whnfS` with `wcc`, `w`, `red`, `machineS_sound`; origin writes at β, ζ, force, δ (20.1); `rcS`, `rhS` (the machine's origin hooks, 21.1) | done (278) |
 | `NM/S/InferRules.lean` | `ensureSortS`, `inferPiS`, `inferLamS`, `walkS`, `inferLetS`, `checkLamS`; `walkPS` returns the origin; the `rc` hook (20.1, 20.2) | done (466) |
 | `NM/S/Unit.lean` | `propTypeS`, `unitFieldsS`, `unitLikeS` | done (176) |
 | `NM/S/Proj.lean` | `formerSortS`, `projGuardS`, `guardRowsS`, `inferProjS` | done (372) |
@@ -103,7 +104,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/S/Knot.lean` | `case3S`, `isProofS` (`prf`, cheap filter), `majorIsProofS`, `checkValS`, `stepOracleS`, `oracleAtS_sound` | done (258) |
 | `NM/S/ConvRules.lean` | `convPiS`, `extRuleS`, `lamsRuleS`, `convUStepS`, `appRuleS`, `natRuleS`, `unfoldS`, `oneSidedS`, `deltaPhaseS`, `lazyStepS`; `HdFnS`, `headTyS` (`IO_VAL` at a projection head, 20.4) | done (876) |
 | `NM/S/ConvEta.lean` | `setaRuleS`, `extMoreS`, `unitRuleS`, `moreStepS` | done (247) |
-| `NM/S/ClosCongr.lean` | `pairEqS`, `entriesEqS`, `sameClosS`, `sameClosS_sound` | done (137) |
+| `NM/S/ClosCongr.lean` | `pairEqS`, `entriesEqS`, `sameClosS` (entry loop under a guard, `GdFnS`; 21.2), `sameClosS_sound` | done (137) |
 | `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (325) |
 | `NM/S/Core.lean` | `engineRecordS`, `checkRecordS`, `checkRecordS_sound`, `nmCoreS` (tables retained across declarations, any flush policy), `nm_modelS` | done (164) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
@@ -316,6 +317,79 @@ flat layer must either run or prove redundant.
    (`frame_fab`).
 
 ## 9. Status
+
+### 9.0 The authoritative table: every rule of the prototype's X (PROTO-REPORT A10.S) against the Lean development
+
+"L1" = proved for the stateful machine `nm_modelS` (and where marked "both", also for the
+memo-free `nm_model`). "L2 refinement" = the prototype computes the L1 function by other
+means; nothing to prove at L1, the lemma L2 needs is named. Sections 9.1 onwards and the
+per-stage tables (16.3, 18.9, 19.5, 20.6, 21.5) are history; where they disagree, this table
+is right.
+
+| rule of X (A10.S) | Lean definition | theorem | status |
+|---|---|---|---|
+| **inference** | | | |
+| `infer_val_full` with the type memo `tyt`/`tyf` | `inferPS`, `inferS` | `inferPCheckS_sound`, `inferCheckS_sound` | L1 (both: `inferM`) |
+| `appRule` with the `lamTy` walk; origin `Pend` per walk (19.1) | `walkPS` | `walkPS_sound`, `Infer.app_lam_substs`, `SameSem.app_lam_substs` | L1 (both) |
+| origin started from and returned to the type memo of the SUBJECT (20.2, `NM_LSUB=5`, `tyo`) | `inferPS`, `inferStepS` (`tyf` holds `(type, origin)`) | `inferStepS_sound`, `PendRow.agree`, `PendRow.push` | L1 |
+| σ without the entry of an unused variable | - | - | L2 refinement (21.4 item 8) |
+| `substVs` simultaneous, first entry of a level | `substVs` | `Val.substs_good`, `eval_replFs` | L1 (both) |
+| `checkLam` | `checkLamS` | `checkLamS_sound`, `checkLamS_clos` | L1 (both) |
+| `chk` memo keyed (closure, `whnf A`) (17.3) | `checkS` | `inferPCheckS_sound` (row `ChkRowS`, `ChkPSem.transport`) | L1 |
+| strict cheap grade with F1, F2 (18.1) | `inferIOStepS`, `inferIOS` (`tyio`) | `inferIOStepS_sound`, `inferIOS_sound` | L1 (both; F1 stateful only) |
+| guard rows of a projection | `projGuardS`, `guardRowsS`, `inferProjS` | `projGuardS_sound`, `guardRowsS_fn`, `inferProjS_sound` | L1 (both) |
+| an application value through its origin's node (`NM_ORGTY`, 19.3) | `orgThunk`, `inferPS` | `orgThunk_spec` | L1; the `tyt` key is the thunk value (21.4 item 4) |
+| inference on NODES instead of values (PO-35) | - | - | L2 refinement up to `rb` of types (21.4 item 6) |
+| **`is_proof`** | | | |
+| `readProof2`: head reader (18.2), then `proofPW` of the readback (20.3) | `readProof`, `readProofRb`, `readProof2` | `readProof2_sound`; `readProof2_eq_rb` (`= readProofRb`) | L1 (both) |
+| computed by `fast_class` (node walk) | `nodePW`, `valPW`, `readNode` | `valPW_rb`, `readNode_eq` | term side L1; type side an L2 statement (21.3) |
+| memo `prf` → filter (F1) → full rows | `isProofS`, `isProofFilterS`, `isProofFullS` | `isProofS_sound` | L1 (memo-free: no memo, no filter) |
+| **conversion** | | | |
+| identity; pair caches keeping every typed verdict (19.2) | `convTS`, `posHit`, `negHit`, `assoc2All` | `convS_sound` (row `PosRowS`; `neg` no row) | L1 |
+| `same_closure` (17.2) | `sameClosS`, `entriesEqS`, `pairEqS` | `sameClosS_sound` | L1 (both: `sameClos`) |
+| `same_origin` (18.5, 19.3) | `sameOrgS`, `orgPair`, `sameCS` | `sameOrgS_sound`, `sameCS_sound` | L1 (memo-free: with the empty origin hint) |
+| in-progress guard (`NM_SIP`) | `sipGuard`, state `sip` | `sipGuard_spec` (`GdFnS`) | L1 (21.2) |
+| no `is_proof` at sort/`∀` pairs by tag | `Val.isSortPi` in `convTS` | none needed (skipping a rule) | L1 |
+| lazy δ with the `Nat` step: closed side alone; open side under budget 32 and only against a literal (18.3) | `lazyStepS`, `natStepS`, `natProbeS`, `natRuleS` | `lazyStepS_sound`, `natProbeS_sound`, `natRuleS_sound` | L1 (memo-free: closed side only) |
+| same-head attempt: regular outright, abbreviation under budget 32 | `deltaPhaseS`, `probeB` | `deltaPhaseS_sound`, `probeB_spec` | L1 (memo-free: regular only) |
+| stuck phase: `app_rule` with the spine walk `spineT` | `stuckStepS`, `appRuleS`, `spineTS` | `stuckStepS_sound`, `appRuleS_sound`, `spineTS_sound` | L1 (both) |
+| the spine walk as a telescope (`SPTEL`) | - | `trimFor_rb` (same readbacks) | L2 refinement (21.4 item 5) |
+| head type: cheap grade at a `PROJ` head (20.4, `NM_PJIO`) | `headTyS` | `headTyS_fn`, `SpSem.baseIO` | L1 |
+| `lam_rule` (typed λ/η; two λs unconditionally) | `lamRuleS`, `extRuleS`, `lamsRuleS`, `etaRuleS`, `convUStepS` | `extRuleS_sound`, `lamsRuleS_sound`, `convUStepS_sound` | L1 (both) |
+| `ext_more` (S6, partial S7) | `extMoreS` | `extMoreS_sound` | L1 (both) |
+| `seta_rule` | `setaRuleS` | `setaRuleS_sound` | L1 (both) |
+| `unit_rule` with the pre-test (18.4) | `unitRuleS`, `unitPreS`, `unitLikeS` | `unitRuleS_sound`, `unitLikeS_sound` | L1 (pre-test stateful only) |
+| `∀` against `∀` | `convPiS` | `convPiS_sound` | L1 (both) |
+| **weak-head reduction** | | | |
+| `whnf_core`, `whnf`, `apply_all`, memos `wcc`, `w`, `red` | `whnfCoreS`, `whnfS`, `applyAllS` | `machineS_sound` | L1 (both, memo-free without memos) |
+| ι with case-3 certificates, K and structure-η rescue | `iotaFireS`, `iotaCertsS`, `majorToCtorS`, `case3S` | `iotaFireS_sound`, `majorToCtorS_sound`, `case3S_sound` | L1 (both) |
+| literals | `reduceLitS` | `reduceLitS_sound` | L1 (both) |
+| budgets (`tick` at an `unfold` miss and at ι) | `tick`, `probeS` | `tick_spec`, `probeS_spec` | L1; placement has no claim (18.8) |
+| **origins** | | | |
+| `org[v] := (node, trimmed frame)`, first wins | `putOrgs`, `St.orgOf` | `putOrgs_spec`, `getOrg_spec` (row `OrgRowS`) | L1 |
+| written at every strict application node evaluated (nested included) | `orgsOf`, `orgsSp`, `orgsHA` | `orgs_good`, `orgsHA_good` | L1 |
+| sites of X: β, force, ζ, δ, codomain of the full walk (mask 31) | `applyAllS`, `whnfCoreS`, `whnfS`, `walkPS` | `orgsBeta_good`, `orgsCore_good`, `orgsDelta_good`, `Clo.evOk` | L1 (20.1) |
+| sites of X' (mask 511): ι right-hand sides, domains, inference's spine arguments, `inferPi`/`inferLet`/`check_lam`, conversion rules, cheap grade | the `rc`/`rh` hooks (`rcS`, `rhS`) | `rcS_fn`, `rhS_fn`, `Clo.evOkDom`, `EvOk.letTy` | L1 except projection type walks, ι certificates, `unit_like`, `case3`, `dom0`, record top (21.1) |
+| an `ev` hit records the top entry only | - | `St.Inv.weaken`; every rule for every `RecFnS` hook | L2 refinement (21.4 item 3) |
+| **tables, flush, top level** | | | |
+| any eviction / per-declaration flush / size limit | `Policy` | `St.Inv.weaken`, every theorem for every `P` | L1 |
+| tables kept across declarations | `nmCoreS` | `St.Inv.stable`, `St.Inv.mono` | L1 |
+| the record check | `checkRecordS`, `engineRecordS` | `checkRecordS_sound`, `nm_modelS` | L1 (both: `nm_model`) |
+| scans and table keys on hash-consed terms (DAG inputs) | - | - | L2 (16.8): L1 terms are trees |
+| **NOT in X** (A10.S) | | | |
+| union-find | - | - | dropped (16.7) |
+| `eagerReduce`, `spf`, exact accounting of `args_conv_probe` | - | - | not done, no obstacle known |
+| early stop of the spine walk | - | - | provable, not done (18.7) |
+| liberal cheap grade, `IO_VAL` (except 20.4), `IO_BODY`, `IO_BETA` | - | - | NOT provable (18.6, 18.7); alternative in use: retyping by `substVs` (17.1, 19.1) |
+| round-6 closure congruence (an entry inference dropped) | - | - | NOT provable (17.2, 20.5); alternative in use: `sameClosS` with both entries typed |
+| the `lso` table (origin by the closure), composed origins (`NM_LSUB=2`) | - | - | not proved (20.2); alternative in use: the origin in the subject's `tyf` entry |
+
+### 9.1 History by stage
+
+**Stage 8 (section 21): the origin write sites of X' (inference's spine arguments, `inferPi`,
+`inferLet`, `check_lam`, the conversion rules, domains, ι right-hand sides, the cheap grade);
+the in-progress guard of the closure congruence as state; the node-walk reader's term side
+and `readProof2 = readProofRb`; A10.5's unstated assumptions classified. Table: 21.5.**
 
 **Stage 7 (section 20): origins written at every evaluation of the weak-head machine and of
 the full walk (`orgsOf`); a reduced `loop-unfolded-once` replayed; the origin of a substituted
@@ -2248,7 +2322,7 @@ thunks (18.5) is the provable form of the second.
 | item | state | where |
 |---|---|---|
 | origin write sites: β (all nested), ζ, force, δ, walk codomain, walk root body, `infer_lam` body | proved (stateful) | 20.1; `NM/Orgs.lean`, `putOrgs`, `RecFnS` |
-| other evaluations (`∀` inference, `let` inference, `check_lam`, conversion rules, cheap grade, ι right-hand sides, domains) | not hooked; same pattern, no obstacle | 20.1 |
+| other evaluations (`∀` inference, `let` inference, `check_lam`, conversion rules, cheap grade, ι right-hand sides, domains) | hooked in stage 8 (21.1), except the walks listed there | 21.1 |
 | reduced `loop-unfolded-once` | replayed: accepted; out of fuel without the origin table | 20.1; `NM/Smoke.lean`, `NM/SmokeData/` |
 | origin of a substituted λ-type in the type memo | proved (stateful): `tyf` holds `(type, origin)`, keyed by the SUBJECT | 20.2 |
 | composed origins (`NM_LSUB >= 2`); lookup of an origin by the closure alone (`lso[s]`) | not proved | 20.2 |
@@ -2260,3 +2334,212 @@ Still open from 18/19: cheap typing at an applied λ (18.6, not provable), `IO_B
 at `conv_u` and at a bound variable (18.7, blocked by 18.6 item 1), early stop of the spine
 walk (18.7), `eagerReduce`, the scans on hash-consed terms (16.8).
 
+## 21. Stage 8: the origin write sites of X', the in-progress guard, the node-walk reader; what X assumes (PROTO-REPORT A10)
+
+The authoritative status table is section 9.0. `nm_model`, `nm_modelS` on `propext`,
+`Classical.choice`, `Quot.sound`; 0 `sorry`. Smoke: `NM/Smoke.lean`, section "§21.2".
+
+### 21.1 Origin write sites: the rest of inference, conversion, ι and the cheap grade. PROVED (stateful)
+
+Same pattern as 20.1 (`rc e fr` with `RecFnS`: it keeps the invariant wherever `EvOk env d e fr`;
+it returns nothing). The hook is now a parameter of every rule function below; the knots pass
+`rcS P = fun e fr => putOrgs P (orgsOf e fr)` and, at `evalHeadArgs`,
+`rhS P = fun e fr => putOrgs P (orgsHA e fr)` (`NM/S/Whnf.lean`; `rcS_fn`, `rhS_fn`).
+
+| evaluation (prototype bit of `NM_ORGW`) | where | lemma for `EvOk` |
+|---|---|---|
+| head and arguments of a thunk spine in inference (`evalHeadArgs` in `infer_step`; 128) | `inferStepS`, thunk case: `rh e (inst, slots)` | `EvOk.of_thunk` |
+| `∀` inference: domain, body (256, 64) | `inferPiS` | `Clo.evOkDom`, `Clo.evOk` |
+| `let` inference: value, declared type, body (256) | `inferLetS` | `EvOk.letVal`, `EvOk.letTy`, `EvOk.letBody` |
+| `check_lam`: both domains, body, codomain (256, 64) | `checkLamS` (and `checkLamS_clos`) | `Clo.evOkDom`, `Clo.evOk` |
+| conversion: `∀`/`∀` domains and bodies; typed λ rule: domain, codomain; two λs: domains, bodies; spine walk: domain, codomain (256, 64) | `convPiS`, `extRuleS`, `lamsRuleS`, `spineTS` | the same |
+| the full walk's domain (64) | `walkPS`, both cases (the domain under the SUBSTITUTED frame; the root's `dom0` is not hooked) | `Clo.evOkDom` |
+| `infer_lam`'s domain (64) | `inferLamS` | `Clo.evOkDom` |
+| ι: the rule's right-hand side under the frame of parameters and fields (32) | `iotaFireS` (through `appStepS`, `coreStepS`) | built in `iotaFireS_sound` from the rule's `stripLams` facts |
+| cheap grade: codomain of `tel_apply`; domain and body of a `∀` (256) | `walkIOS`, `inferPiIOS` (through `inferIOStepS`) | `Clo.evOk`, `Clo.evOkDom` |
+
+Threaded through: `lamRuleS`, `convUStepS`, `appRuleS`, `etaRuleS`, `stuckStepS`, `deltaPhaseS`,
+`lazyStepS`, `extMoreS`, `moreStepS` (one more parameter and one more hypothesis each; no proof
+changed otherwise).
+
+**Still not hooked** (same pattern; each needs `rc` threaded through one more family of
+functions; A10.2 measured none of them separately): projection type walks (`inferProjS`,
+`inferProjIOS`, `formerSortS`, `projGuardS`, `guardRowsS`), the ι certificates' telescope
+(`certWalkS`, `iotaCertsS`), `unit_like`'s walks (`unitFieldsS`, `unitLikeS`), `case3S`, the
+root domain `dom0` of the λ-type walk, a record's top-level `eval` (`engineRecordS`). So:
+L1's origin set now contains what the prototype's mask 511 writes at bits 1, 2, 4, 8, 16, 32,
+64 (except `dom0` and the walks just listed), 128 and, of 256, `inferPi`/`inferLet`/`check_lam`,
+the conversion rules and the cheap grade's `∀` and telescope. X' = X is reached for those
+bits; the prototype must leave the listed walks out of its mask (or the hooks be added) for
+"X' writes a subset of L1".
+
+Two differences that remain by construction (both "fewer or other origins", 21.4 items 3, 6):
+L1 evaluates ALL of a thunk spine's arguments in `infer_step` (`orgsHA`), the prototype only
+those the codomain mentions; L1 has no `ev` memo.
+
+### 21.2 The in-progress guard of the closure congruence (`NM_SIP`). PROVED (stateful): a guard carries no claim
+
+```
+state:  sip : list of pairs of values          (no row: St.Inv does not mention it)
+        sipOn : bool, default true             (false: the machine without the guard; for measurement and the smoke test only)
+conv_t(a, b): ... same_closure(a, b) under guard(a, b); false -> same_origin(a, b) under guard(a, b) ...     (sameCS)
+same_closure(x, y) under g:   same node and instance -> g(entry loop over the two frames);  else false      (sameClosS)
+same_origin(a, b) under g:    (ta, tb) = the two origin thunks (18.5) -> same_closure(ta, tb) under g        (sameOrgS)
+guard(a, b)(c):  sipOn false -> c
+                 (a, b) in sip -> false                              -- "not established by this rule"; the other rules decide
+                 else push (a, b); r = c; sip := the stack before; r -- restored also when c ends "out of budget"
+```
+
+- The key is the pair of VALUES given to `conv_t` (for an application: the application
+  values, not their origin thunks), ordered, as in the prototype (`sip[k] == (a, b)`); the
+  stack is restored on every exit that returns (result or out of budget), as the
+  prototype's `truncate` after `same_entries` returns either way.
+- One difference from the prototype's placement, without effect: the prototype tests the
+  stack only when some entry pair differs; L1 tests before the loop. A pair on the stack has
+  a differing entry (frames do not change, there is no union-find in X), so the two agree.
+- **Contract** (`GdFnS I gd`): for every attempt `c` and proposition `Q`, if `c` keeps the
+  invariant and its `true` gives `Q`, so does `gd c`. `sameClosS_sound`, `sameOrgS_sound`
+  hold for every such guard; `sipGuard_spec` is the instance (`St.Inv.sip`: the invariant
+  ignores the stack). `GdFnS.id` is the machine without a guard. Nothing about termination is
+  claimed or needed: the guard turns "fuel error" into "the other rules decide".
+- Memo-free machine: no state, no guard (it runs out of fuel on such a cycle).
+- **Smoke** (§21.2 of `NM/Smoke.lean`): `a = G₁ x`, `b = G₂ x` with origins
+  `(#1 #2, [p, G₁, x])`, `(#1 #2, [q, G₂, x])`, `p = fun y => G₁ y`, `q = fun y => G₂ y`, `x` the
+  fresh variable the λ rule opens `p`, `q` at. `conv_t(a, b)`: with the guard `false`
+  (fuel 40); with `sipOn = false` a fuel error at fuel 40 and at 200. The cycle is
+  `same_origin(a, b)` → entries `(p, q)` → `conv_u` → two λs (`lamsRule`) → bodies
+  `(a, b)` → `conv_u` → `conv_t(a, b)` → `same_origin(a, b)`. (The prototype's instance goes
+  through the typed rule at a partially applied constructor, A10.2; the same mechanism.)
+
+### 21.3 The node-walk reader (`fast_class`). Term side PROVED (`NM/NodeRead.lean`); type side: statement
+
+```
+nodePW(e, inst, slots, k):                 -- term_class_node: the head of node e, k binders deep
+   LAM(_, b) / LET(_, _, b) -> nodePW(b, k + 1);   APP(f, _) -> nodePW(f, k)
+   BVAR j, j < k -> unknown;   BVAR j, j >= k -> rd(slots[j - k])  (unknown if absent)
+   CONST(c, us) -> headProofPW(CONST(c, us[inst]));   SORT / PI / literal -> never a proof
+   PROJ(S, j, _) -> headProofPW(PROJ(S, j, _));   else unknown
+valPW(n, v):                               -- fast_class; n bounds the chain of heads and slots
+   THUNK(e, i, s) -> nodePW(e, i, s, 0) with rd = valPW(n - 1);   LAM(_, b, i, s) -> nodePW(b, i, s, 1)
+   APP(h, _) -> valPW(n - 1, h);   CONST -> headProofPW;   VAR(_, ty) -> typeSortV(ty)
+   SORT / PI closure / literal -> never;   PROJ -> headProofPW;   dummy -> unknown
+readNode(v) = verdict(valPW(8, v))
+```
+
+Proved (pure functions, no model):
+
+- `nodePW_rb`: if `rd` answers `proofPW` of the readback on every slot, then
+  `nodePW e i s k = some pw → proofPW ((e[i]).instantiateList (rbs s) k) = some pw` (induction
+  on the node; the bound-variable case is `instantiateList_bvar_of_get` + `rbs_closed`).
+- `valPW_rb`: `valPW n v = some pw → proofPW (rb v) = some pw` for `v` well formed, resolved
+  and in scope. `readNode_rb`, `readNode_eq`: where the node walk answers, `readProofRb` and
+  `readProof2` give the same answer, both answers. `readNode_sound`.
+- `readProof_rb`, `readProof2_eq_rb`: the head reader of 18.2 agrees with the reader on the
+  readback in BOTH answers, so on good values **`readProof2 = readProofRb`**: the function L1
+  calls in `is_proof` is `verdict ∘ proofPW ∘ rb`, and the head reader and the node walk are
+  two ways to compute it.
+
+So the L2 obligation for the term side is only "the Pancake loop refines `valPW`" (the
+prototype's `term_class_node`/`fast_class` are `nodePW`/`valPW` literally, with `const_class`
+= `headProofPW` at a constant and `proj_class` = `headProofPW` at a projection; a per-value
+flag cache and `pd_state` are memos of a pure function). `is_proof` is NOT rewired to
+`readNode`: `readProof2` answers whenever `readNode` does, with the same answer.
+
+**Type side, not proved; precise statement.** `valPW` at a variable calls `typeSortV`
+(18.2: a sort; a variable of type `Sort u`; a constant-headed spine). The prototype's
+`applied_type_class(ty, 0)` answers on more type values: a `∀`-closure and a thunk over an
+application (`type_class_node`: peel the `∀` nodes counting `d`, then the head of the
+residual), a variable-headed application (`var_applied_class`). Needed:
+
+```
+typeValPW(ty) = some pw  →  typeSortPW(rb ty) = some pw        for ty good
+   where typeValPW mirrors applied_type_class / type_class_node / var_applied_class / head_type_class
+```
+
+Lemmas this needs, none hard, each a commuting of `instantiateList (rbs slots) k` with one
+helper of con-leche's reader: (a) `typeSortPWGo` peels `∀` nodes: the instantiated node is a
+`∀` exactly when the node is (a slot's value at the head position is the only exception:
+`applied_type_class(v, n)` continues on the value with `n` pending arguments, which is
+`typeSortPWGo` on `mkAppN (rb v) args`); (b) `getAppFn`/`numArgs` of an instantiated spine
+whose head is not a slot are those of the node (`typeSortPWGo_other` is the entry);
+(c) a telescope-bound head (`i < d`): `binderDom` of the instantiated root is the
+instantiated `binderDom`; then `n` syntactic `∀`s and a sort, which instantiation preserves
+(`peelPisW` at a `∀` is `peelPis`; `unwrapIdDefs` is the identity at a sort); (d) per
+constant, the cached `(pi_arity, res_sort)` is `residualPW (peelPisW n type)` WITHOUT
+identity-wrapper unfolding: where con-leche unfolds a wrapper the prototype answers
+"unknown" (fewer answers). Estimated 250 lines. Until then: the prototype's type-side
+answers are covered at L1 by `readProofRb` (the same answer by the statement above, not by a
+Lean theorem), and a wrong "not a proof" there has no claim; only a wrong "proof" would
+matter, i.e. the statement restricted to `pw.isProp`.
+
+### 21.4 What X assumes without a Lean statement (A10.5), item by item
+
+| # | item | status | detail |
+|---|---|---|---|
+| 1 | in-progress guard of `same_closure` | **proved at L1** | 21.2 |
+| 2 | `fast_class = readProof2` | **term side proved at L1**; type side an L2 statement | 21.3 |
+| 3 | an `ev` hit under a writing site does not revisit nested applications | **L2 refinement** (fewer origins) | below |
+| 4 | `NM_ORGTY` reads `tyt` by the origin's key | **proved at L1** | below |
+| 5 | `SPTEL` (telescope walk of `app_rule`) | **L2 refinement**; readback identity proved, value identity stated | below |
+| 6 | node walk of inference against the value walk (PO-35) | **L2 refinement up to convertible type values**; the alternative in use is proved | below |
+| 7 | `tick` placement; `pi_of`/`sort_of` at a "Pi-like" type; the guard walk's loose-variable test | decided in 18.8: no claim / unreachable / same function | 18.8 |
+| 8 | the entry `(l0, a)` left out of σ when the root's body does not mention its variable (A10.1) | **L2 refinement**: `substVs` never looks the level up | below |
+
+3. **`ev` hit.** L1 writes `orgsOf(node, frame)` at every evaluation; the prototype writes,
+   at an `ev` hit, the top entry only. Every origin the prototype writes is one L1 writes at
+   the same call (same node, same trimmed frame). Soundness does not depend on which are
+   written: each rule lemma is proved for EVERY hook with `RecFnS` (in particular the hook
+   that writes a sublist: `putOrgs_spec` needs only that each written entry is good), and
+   the state invariant survives dropping entries (`St.Inv.weaken`; every theorem holds for
+   every `Policy`). Not a Lean statement: "the prototype's table is L1's under some policy"
+   is false as stated, because a `Policy` is a function of the state and the prototype's
+   choice depends on the `ev` memo, which L1 does not have. What L2 needs: its own hook
+   satisfies `RecFnS` (immediate from `orgs_good` for a sublist), and the knots
+   (`inferPS`, `checkS`, `convTS`, `whnfCoreS`), which today fix `rcS P`, taken with `rc` as a
+   parameter (mechanical: `rcS P`/`rhS P` occur at 8 call sites of the definitions). The order matters for completeness
+   only ("first origin wins").
+4. **`NM_ORGTY` key.** L1 (`inferPS`, 19.3/20.2): an application value with a usable origin
+   is typed as `THUNK(node, trimmed frame)`, whose `tyf` key is that thunk VALUE, i.e. the
+   prototype's `tyt` key `(frame, node)`; the origin entry holds the trimmed frame
+   (`orgsOf` stores `trimFor`). The row read is the thunk's own (`orgThunk_spec`: equal
+   readbacks). L2 needs only what every table needs: equal ids iff equal values
+   (hash-consing), here for frames.
+5. **`SPTEL`.** L1's `spineTS` evaluates the codomain to a `∀`-closure
+   `PI(ty', b', inst, trim(a :: slots))` and then the next domain under that TRIMMED frame;
+   the prototype keeps `(∀ node, frame, pending arguments)` and evaluates the domain under
+   the untrimmed frame. Proved: the two domains have the same readback (`trimFor_rb`), and
+   every claim of the walk is about readbacks, so the steps of `spineTS_sound`'s proof (the domain's readback
+   equation and its side conditions) are the ones a proof of the telescope form needs; that
+   proof is not written. Not proved: that they are the same VALUE, which is what "same
+   function" needs (`conv_t`'s identity test and cache keys see values). Statement for L2:
+   `FV(e) ⊆ FV(e') → eval e (trimFor e' fr) = eval e fr` (by `eval`'s induction; needs
+   `trimFor e (trimFor e' fr) = trimFor e fr`, a statement about `nmask` under inclusion of loose
+   variables that was not checked here, in particular where a mask overflows). PO-35 already
+   says "identical whenever the trimmed frames coincide, same terms otherwise". Cheapest
+   provable alternative if the identity fails somewhere: a second L1 function `spineTelS`
+   with the same soundness proof.
+6. **PO-35 (inference on nodes).** L1 types VALUES: `infer_step` at a thunk over an
+   application evaluates head and arguments (`evalHeadArgs`) and walks the argument values;
+   a lazy argument is `THUNK(node, frame)`, whose `tyf` entry is the prototype's
+   `tyt[(frame, node)]`; a strictly evaluated argument is typed through its origin
+   (item 4), which is that node unless the value had an earlier origin; then L1 types the
+   earlier thunk: same readback, a possibly different but convertible type value. So the
+   prototype's node walk computes L1's function up to the choice of origin; verdicts can
+   differ only through value identity of types (a `check_arg` shortcut, a cache hit),
+   never in soundness. No L1 change; L2's simulation relation must be "types equal up to
+   `rb`", not "equal values", at this point.
+8. **σ without unused entries.** L1's `σ' = (l0, a) :: σ` always; the prototype omits the
+   entry when the root's body does not mention its variable (it has not evaluated `a`).
+   `substVs` looks up a level only at a `VAR` of that level; the body's type has none, and
+   no later root is deeper (19.1 item 2). Lemma for L2: `substVs` is unchanged by removing
+   an entry whose level does not occur in the value (induction on the value; not stated in
+   Lean).
+
+### 21.5 Status of stage 8
+
+| item | state | where |
+|---|---|---|
+| origin write sites of X' (bits 32, 64, 128, 256) | proved (stateful) except projection type walks, ι certificates, `unit_like`, `case3`, `dom0`, record top | 21.1 |
+| in-progress guard | proved (stateful); smoke case | 21.2 |
+| node-walk reader | term side proved, `readProof2 = readProofRb` proved; type side stated | 21.3 |
+| A10.5's unstated assumptions | 2 proved, 1 half proved, 4 L2 refinements with the lemma named, 1 decided earlier | 21.4 |
