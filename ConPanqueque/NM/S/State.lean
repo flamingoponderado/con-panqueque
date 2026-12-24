@@ -619,9 +619,12 @@ def St.orgOf (st : St) (v : Val) : Option (Expr × Inst × List Val) :=
   | none => none
 def getOrg : M St (Val → Option (Expr × Inst × List Val)) := fun st => .ok st.orgOf st
 /-- **The origin write**: the origins of one evaluation, in evaluation order, AFTER the entries
-already there (the first origin recorded for a value is the one read, as in the prototype). -/
+already there (the first origin recorded for a value is the one read, as in the prototype).
+The policy is applied at EVERY call, also when the evaluation has no origin: the number of
+policy applications of a run is then a function of its call sequence, which is what lets the
+flat layer name each of them (`Policy.trace`, `L2/Tab`). -/
 def putOrgs (l : List OrgE) : M St Unit :=
-  M.modify fun st => if l.isEmpty then st else P.f { st with org := st.org ++ l }
+  M.modify fun st => P.f { st with org := st.org ++ l }
 def getPrf (v : Val) : M St (Option Bool) := fun st => .ok (assoc v st.prf) st
 def putPrf (v : Val) (r : Bool) : M St Unit :=
   M.modify fun st => P.f { st with prf := (v, r) :: st.prf }
@@ -810,14 +813,12 @@ theorem getNeg_spec (a b : Val) : Triple (St.Inv env M) (getNeg a b) fun _ => Tr
 theorem putOrgs_spec {l : List OrgE} {d : Nat} (h : ∀ p ∈ l, OrgGood env d p) :
     Triple (St.Inv env M) (putOrgs P l) fun _ => True :=
   Triple.modify fun st hI => by
-    split
-    · exact hI
-    · refine St.Inv.weaken (st := { st with org := st.org ++ l })
-        { hI with org := fun p hp => ?_ } (P.sub _)
-      rcases List.mem_append.mp hp with hp | hp
-      · exact hI.org p hp
-      · have := (h p hp).at_vd
-        rwa [Val.vd] at this
+    refine St.Inv.weaken (st := { st with org := st.org ++ l })
+      { hI with org := fun p hp => ?_ } (P.sub _)
+    rcases List.mem_append.mp hp with hp | hp
+    · exact hI.org p hp
+    · have := (h p hp).at_vd
+      rwa [Val.vd] at this
 /-- The origins read are in scope wherever their values are (`OrgOk`, at every depth). -/
 theorem getOrg_spec : Triple (St.Inv env M) getOrg fun org =>
     ∀ d v e i s, org v = some (e, i, s) → v.GoodAt env d → (Val.thunk e i s).GoodAt env d := by
