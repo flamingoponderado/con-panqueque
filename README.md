@@ -62,6 +62,7 @@ use only `propext`, `Classical.choice` and `Quot.sound`.
 |---|---|---|
 | released checker (`main`) | [`main_model`](ConPanqueque/Start/Model.lean) | the compiled machine code, through Flapjack's compiler theorem, under the assumptions in [docs/SOUNDNESS.md](docs/SOUNDNESS.md) |
 | new core (this branch) | `NM.nm_model`, `NM.nm_modelS` ([ConPanqueque/NM](ConPanqueque/NM)) | the Lean model of the machine only; **not yet** the Pancake program or its machine code |
+| new core, flat-memory layer (this branch, in progress) | `NM.L2.nm_modelL2` ([ConPanqueque/NM/L2](ConPanqueque/NM/L2)) | a machine over hash-consed flat stores and tables, **conditional**: the theorem is proved over an explicit list of hypotheses (rules not yet simulated, and service contracts) recorded in [docs/new-machine/L2-ARCH.md](docs/new-machine/L2-ARCH.md); it does not yet support any claim about a program |
 
 For the new core the flat-memory layer, the Pancake program's proof, the input reader's proof
 and the connection to the compiler theorem are still to be done; until then the claim above
