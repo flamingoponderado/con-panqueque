@@ -629,6 +629,332 @@ theorem sim_natRule {lo : LitOps} (hlo : lo.OK) {cv2 : Nat → Nat → Option Na
           subst hr
           exact Sim.pure fun _ _ _ => rfl
 
+/-! ## The probe budget -/
+
+theorem Inv.setBurn {s : State} (hI : Inv s) (b : Option Nat) :
+    Inv (setT (fun t => { t with burn := b }) s) ∧
+      s.Le (setT (fun t => { t with burn := b }) s) := by
+  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with burn := b }
+  exact ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, hI.unf, hI.ty.setT _ rfl rfl rfl,
+    hI.cov.setT hI.wf _, hI.fixC_setT _ rfl, hI.fixW_setT _ rfl⟩, hle⟩
+
+theorem TRel.setBurn {s : State} {t : St} (hT : TRel env s t) (b : Option Nat) :
+    TRel env (setT (fun t => { t with burn := b }) s) { t with burn := b } := by
+  have hP := absP_setT (fun t => { t with burn := b }) s
+  exact ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w, by rw [hP]; exact hT.red,
+    by rw [absOrg_setT]; exact hT.org, rfl, fun p hp' => by rw [absV_setT]; exact hT.dred p hp',
+    fun p hp' => by rw [absV_setT, absV_setT]; exact hT.unf p hp', hT.ct,
+    (hT.ty.setT _ rfl rfl rfl).st rfl rfl rfl⟩
+
+/-- **Run under a budget** (`reduce_nat_probe`, `app_rule_probe`: `G_FUEL` set unless a probe is
+running, the handler of `Probe`, `G_FUEL` cleared): "out of budget" is the answer `none`. -/
+def probe2 (k : Nat) (c : K (Option α)) : K (Option α) := fun s =>
+  match s.c.t.burn with
+  | some _ => c s
+  | none =>
+    match c (setT (fun t => { t with burn := some k }) s) with
+    | .ok o s' seg => .ok o (setT (fun t => { t with burn := none }) s') seg
+    | .out s' seg => .ok none (setT (fun t => { t with burn := none }) s') seg
+    | .err e => .err e
+
+/-- **The probe is L1's `probeS`.** -/
+theorem sim_probe {k : Nat} {pre : State → Prop} {c2 : K (Option α)}
+    {cS : NM.M St (Option β)} {R : State → Option α → Option β → Prop}
+    (hpre : ∀ s b, pre s → pre (setT (fun t => { t with burn := b }) s))
+    (hR : ∀ s b o o', R s o o' → R (setT (fun t => { t with burn := b }) s) o o')
+    (hnone : ∀ s, R s none none) (h : Sim env tr pre c2 cS R) :
+    Sim env tr pre (probe2 k c2) (probeS k cS) R := by
+  intro s t hI hp hT
+  unfold probe2
+  have hb := hT.burn
+  cases hburn : s.c.t.burn with
+  | some j =>
+    rw [hburn] at hb
+    have g := h s t hI hp hT
+    have e : probeS k cS t = cS t := by unfold probeS; rw [hb]
+    rw [e]
+    exact g
+  | none =>
+    rw [hburn] at hb
+    obtain ⟨hI1, hle1⟩ := hI.setBurn (some k)
+    have hT1 := hT.setBurn (some k)
+    have g := h _ _ hI1 (hpre s _ hp) hT1
+    have e : probeS k cS t =
+        match cS { t with burn := some k } with
+        | .ok o st' => .ok o { st' with burn := none }
+        | .out st' => .ok none { st' with burn := none }
+        | .err => .err := by
+      unfold probeS; simp only [hb]; cases cS { t with burn := some k } <;> rfl
+    rw [e]
+    dsimp only
+    cases hm : c2 (setT (fun t => { t with burn := some k }) s) with
+    | err e => trivial
+    | ok o s' seg =>
+      rw [hm] at g
+      dsimp only
+      intro hag
+      obtain ⟨hI', hle, b, t', e1, hT', hc, hr⟩ := g hag
+      obtain ⟨hI2, hle2⟩ := hI'.setBurn none
+      refine ⟨hI2, (hle1.trans hle).trans hle2, b, { t' with burn := none }, ?_,
+        hT'.setBurn none, hc, hR _ _ _ _ hr⟩
+      rw [e1]
+    | out s' seg =>
+      rw [hm] at g
+      dsimp only
+      intro hag
+      obtain ⟨hI', hle, t', e1, hT', hc⟩ := g hag
+      obtain ⟨hI2, hle2⟩ := hI'.setBurn none
+      refine ⟨hI2, (hle1.trans hle).trans hle2, none, { t' with burn := none }, ?_,
+        hT'.setBurn none, hc, hnone _⟩
+      rw [e1]
+
+theorem VR.setT {s : State} {v : Nat} {X : Val} (h : VR s v X) (f : Tabs → Tabs) :
+    VR (L2.setT f s) v X := ⟨h.1, by rw [absV_setT]; exact h.2⟩
+
+theorem OptR.setT {s : State} {o : Option Nat} {o' : Option Val} (h : OptR s o o')
+    (f : Tabs → Tabs) : OptR (L2.setT f s) o o' :=
+  ⟨by rw [h.1, show absV (L2.setT f s) = absV s from funext (absV_setT f s)], h.2⟩
+
+theorem natProbeS_closed {P : Policy} {O : OracleS St} {n : Nat} {X : Val} (Y : Val)
+    (h0 : X.vd = 0) : natProbeS P O env n X Y = reduceLitS env (whnfS P O env n) X := by
+  unfold natProbeS; rw [if_pos h0]
+
+theorem natProbeS_lit {P : Policy} {O : OracleS St} {n : Nat} {X : Val} (m : Nat)
+    (h0 : ¬X.vd = 0) : natProbeS P O env n X (.lit (.natVal m)) =
+      probeS natProbeBudget (reduceLitS env (whnfS P O env n) X) := by
+  unfold natProbeS; rw [if_neg h0]
+
+theorem natProbeS_noLit {P : Policy} {O : OracleS St} {n : Nat} {X Y : Val}
+    (h0 : ¬X.vd = 0) (hl : natLitV Y = none) : natProbeS P O env n X Y = pure none := by
+  unfold natProbeS
+  rw [if_neg h0]
+  cases Y with
+  | lit l => cases l with
+    | natVal m => exact nomatch hl
+    | _ => rfl
+  | _ => rfl
+
+/-- **The literal step of one side** (`cv_lazy` of `14_cv.pk`: `reduce_nat` on a closed side,
+`reduce_nat_probe` on an open side when the other side is a `Nat` literal). -/
+def natProbe2 (lit2 : Nat → K (Option Nat)) (v other : Nat) : K (Option Nat) :=
+  K.read (fun s => (vdOf s v, natLit2 s other)) >>= fun q =>
+    if q.1 = 0 then lit2 v
+    else
+      match q.2 with
+      | some _ => probe2 natProbeBudget (lit2 v)
+      | none => pure none
+
+/-- **The literal step is L1's `natProbeS`.** -/
+theorem sim_natProbe {O : OracleS St} {n : Nat} {lit2 : Nat → K (Option Nat)}
+    (hlit : ∀ v X, Sim env tr (fun s => VR s v X) (lit2 v)
+      (reduceLitS env (whnfS (Policy.trace tr) O env n) X) OptR) (v other : Nat) (X Y : Val) :
+    Sim env tr (fun s => VR s v X ∧ VR s other Y) (natProbe2 lit2 v other)
+      (natProbeS (Policy.trace tr) O env n X Y) OptR := by
+  unfold natProbe2
+  refine Sim.readL fun s0 hI0 ⟨hv, ho⟩ => ?_
+  dsimp only
+  rw [hv.vd, natLit2_spec hI0 ho]
+  by_cases h0 : X.vd = 0
+  · rw [if_pos h0, natProbeS_closed Y h0]
+    exact (hlit v X).pre (by rintro s - rfl; exact hv)
+  · rw [if_neg h0]
+    cases hl : natLitV Y with
+    | some m =>
+      obtain rfl := natLitV_some hl
+      rw [natProbeS_lit m h0]
+      exact (sim_probe (pre := fun s => VR s v X) (fun s b h => h.setT _)
+        (fun s b o o' h => h.setT _) (fun s => optR_none) (hlit v X)).pre (by
+          rintro s - rfl; exact hv)
+    | none =>
+      rw [natProbeS_noLit h0 hl]
+      exact Sim.pure fun _ _ _ => optR_none
+
+/-! ## One round -/
+
+/-- The verdict of two sorts. -/
+def sortEqV : Val → Val → Bool
+  | .sort u, .sort v => Level.isEquiv u v
+  | _, _ => false
+
+/-- L1's round after the quick tests: the `Nat` rule, the literal step of either side, the δ
+phase `dl`. -/
+def lazyRestS {σ : Type} (cv loop : CvS σ) (wc : Val → NM.M σ Val)
+    (nat : Val → Val → NM.M σ (Option Val)) (dl : CvS σ) (a b : Val) (A : Option Val) :
+    NM.M σ Bool :=
+  natRuleS cv a b >>= fun o =>
+    match o with
+    | some r => pure r
+    | none =>
+      nat a b >>= fun oa =>
+        match oa with
+        | some a₂ => wc a₂ >>= fun a₃ => loop a₃ b A
+        | none =>
+          nat b a >>= fun ob =>
+            match ob with
+            | some b₂ => wc b₂ >>= fun b₃ => loop a b₃ A
+            | none => dl a b A
+
+/-- **`lazyStepS` by tags.** -/
+theorem lazyStepS_eq {σ : Type} (rc : Expr → Frame → NM.M σ Unit) (cv loop : CvS σ)
+    (cu : Val → Val → NM.M σ Bool) (more : CvS σ) (wh wc wcf unf : Val → NM.M σ Val)
+    (ap : Val → List Val → NM.M σ Val) (inf : Val → NM.M σ TVal)
+    (nat : Val → Val → NM.M σ (Option Val)) (pr : NM.M σ Bool → NM.M σ Bool) (a b : Val)
+    (A : Option Val) :
+    lazyStepS rc env cv loop cu more wh wc wcf unf ap inf nat pr a b A =
+      if a = b then pure true
+      else if kindV a = 1 ∧ kindV b = 1 then pure (sortEqV a b)
+      else if kindV a = 6 ∧ kindV b = 6 then convPiS rc cv a b
+      else if kindV a = 5 ∧ kindV b = 5 then lamRuleS rc cv cu wh ap a b A
+      else if kindV a = 2 ∧ kindV b = 2 then pure false
+      else lazyRestS cv loop wc nat
+        (deltaPhaseS rc env cv loop cu more wh wc wcf unf ap inf pr) a b A := by
+  unfold lazyStepS
+  by_cases h : a = b
+  · rw [if_pos h, if_pos h]
+  · rw [if_neg h, if_neg h]
+    cases a <;> cases b <;> rfl
+
+/-- The verdict of two sort rows. -/
+def sortEq2 (cmp : LvlCmp) (s : State) (a b : Nat) : Bool :=
+  match rowD s a, rowD s b with
+  | .sort l1, .sort l2 => cmp.eq s.atoms l1 l2
+  | _, _ => false
+
+theorem row_sort_of_kind {r : VRec} (h : r.kind = 1) : ∃ l, r = .sort l := by
+  cases r <;> first | exact ⟨_, rfl⟩ | exact absurd h (by simp [VRec.kind])
+
+theorem sortEq2_spec {cmp : LvlCmp} (hcmp : cmp.OK) {s : State} (hI : Inv s) {a b : Nat}
+    {X Y : Val} (ha : VR s a X) (hb : VR s b Y) (hka : (rowD s a).kind = 1)
+    (hkb : (rowD s b).kind = 1) : sortEq2 cmp s a b = sortEqV X Y := by
+  obtain ⟨l1, h1⟩ := row_sort_of_kind hka
+  obtain ⟨l2, h2⟩ := row_sort_of_kind hkb
+  obtain ⟨rfl, hl1⟩ := ha.sort hI h1
+  obtain ⟨rfl, hl2⟩ := hb.sort hI h2
+  unfold sortEq2
+  rw [h1, h2]
+  exact hcmp.eq _ _ _ hl1 hl2
+
+/-- The round after the quick tests, on ids. -/
+def lazyRest2 (natRule2 : Nat → Nat → K (Option Bool)) (nat2 : Nat → Nat → K (Option Nat))
+    (wc2 : Nat → K Nat) (loop2 dl2 : Nat → Nat → Option Nat → K Bool) (a b : Nat)
+    (A : Option Nat) : K Bool :=
+  natRule2 a b >>= fun o =>
+    match o with
+    | some r => pure r
+    | none =>
+      nat2 a b >>= fun oa =>
+        match oa with
+        | some a₂ => wc2 a₂ >>= fun a₃ => loop2 a₃ b A
+        | none =>
+          nat2 b a >>= fun ob =>
+            match ob with
+            | some b₂ => wc2 b₂ >>= fun b₃ => loop2 a b₃ A
+            | none => dl2 a b A
+
+theorem sim_lazyRest {natRule2 : Nat → Nat → K (Option Bool)}
+    {nat2 : Nat → Nat → K (Option Nat)} {wc2 : Nat → K Nat}
+    {loop2 dl2 : Nat → Nat → Option Nat → K Bool} {cvS loopS dlS : CvS St}
+    {wcS : Val → NM.M St Val} {natS : Val → Val → NM.M St (Option Val)}
+    (hnr : ∀ a b X Y, Sim env tr (fun s => VR s a X ∧ VR s b Y) (natRule2 a b)
+      (natRuleS cvS X Y) fun _ o o' => o' = o)
+    (hnat : ∀ v o X Y, Sim env tr (fun s => VR s v X ∧ VR s o Y) (nat2 v o) (natS X Y) OptR)
+    (hwc : RedSim env tr wc2 wcS) (hloop : TCvSim env tr loop2 loopS)
+    (hdl : TCvSim env tr dl2 dlS) :
+    TCvSim env tr (lazyRest2 natRule2 nat2 wc2 loop2 dl2) (lazyRestS cvS loopS wcS natS dlS) := by
+  intro a b A X Y T
+  unfold lazyRest2 lazyRestS
+  refine Sim.bindM CP.mono ((hnr a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩) fun o o' =>
+    Sim.fix fun s1 hI1 ⟨ho, hP1⟩ => ?_
+  subst ho
+  cases o' with
+  | some r => exact Sim.pure fun _ _ _ => rfl
+  | none =>
+    dsimp only
+    refine Sim.bindF ((hnat a b X Y).pre (by rintro s - rfl; exact ⟨hP1.1, hP1.2.1⟩))
+      fun oa oa' s2 hI2 hle2 ⟨hoa, hva⟩ => ?_
+    subst hoa
+    have hP2 := CP.mono _ _ hI1 hle2 hP1
+    cases oa with
+    | some a₂ =>
+      dsimp only [Option.map_some]
+      refine Sim.bindF ((hwc a₂ (absV s2 a₂)).pre (by
+        rintro s - rfl; exact ⟨hva a₂ rfl, rfl⟩)) fun a₃ A₃ s3 hI3 hle3 ha3 => ?_
+      exact (hloop a₃ b A A₃ Y T).pre (by
+        rintro s - rfl
+        exact ⟨ha3, hP2.2.1.mono hI2.wf hle3, hP2.2.2.mono hI2.wf hle3⟩)
+    | none =>
+      dsimp only [Option.map_none]
+      refine Sim.bindF ((hnat b a Y X).pre (by rintro s - rfl; exact ⟨hP2.2.1, hP2.1⟩))
+        fun ob ob' s3 hI3 hle3 ⟨hob, hvb⟩ => ?_
+      subst hob
+      have hP3 := CP.mono _ _ hI2 hle3 hP2
+      cases ob with
+      | some b₂ =>
+        dsimp only [Option.map_some]
+        refine Sim.bindF ((hwc b₂ (absV s3 b₂)).pre (by
+          rintro s - rfl; exact ⟨hvb b₂ rfl, rfl⟩)) fun b₃ B₃ s4 hI4 hle4 hb3 => ?_
+        exact (hloop a b₃ A X B₃ T).pre (by
+          rintro s - rfl
+          exact ⟨hP3.1.mono hI3.wf hle4, hb3, hP3.2.2.mono hI3.wf hle4⟩)
+      | none =>
+        dsimp only [Option.map_none]
+        exact (hdl a b A X Y T).pre (by rintro s - rfl; exact hP3)
+
+/-- **One round of `cv_lazy`, the quick tests in front** (`14_cv.pk`: identity; by equal tags:
+two sorts (`lv_eq`), two `∀` (`cv_pi`), two `λ` (`lam_rule`); two literals). -/
+def lazyStep2 (cmp : LvlCmp) (cvPi2 : Nat → Nat → K Bool)
+    (lam2 rest2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
+  if a = b then pure true
+  else
+    K.read (fun s => ((rowD s a).kind, (rowD s b).kind, sortEq2 cmp s a b)) >>= fun q =>
+      if q.1 = 1 ∧ q.2.1 = 1 then pure q.2.2
+      else if q.1 = 6 ∧ q.2.1 = 6 then cvPi2 a b
+      else if q.1 = 5 ∧ q.2.1 = 5 then lam2 a b A
+      else if q.1 = 2 ∧ q.2.1 = 2 then pure false
+      else rest2 a b A
+
+/-- **The quick tests are L1's** (`lazyStepS_eq`). -/
+theorem sim_lazyStep {cmp : LvlCmp} (hcmp : cmp.OK) {cvPi2 : Nat → Nat → K Bool}
+    {lam2 rest2 : Nat → Nat → Option Nat → K Bool} {piS : Val → Val → NM.M St Bool}
+    {lamS restS : CvS St} (hpi : CvSim env tr cvPi2 piS) (hlam : TCvSim env tr lam2 lamS)
+    (hrest : TCvSim env tr rest2 restS) :
+    TCvSim env tr (lazyStep2 cmp cvPi2 lam2 rest2) fun X Y T =>
+      if X = Y then pure true
+      else if kindV X = 1 ∧ kindV Y = 1 then pure (sortEqV X Y)
+      else if kindV X = 6 ∧ kindV Y = 6 then piS X Y
+      else if kindV X = 5 ∧ kindV Y = 5 then lamS X Y T
+      else if kindV X = 2 ∧ kindV Y = 2 then pure false
+      else restS X Y T := by
+  intro a b A X Y T
+  unfold lazyStep2
+  refine Sim.fix fun s0 hI0 ⟨ha, hb, hA⟩ => ?_
+  have hab : X = Y ↔ a = b := by
+    rw [← ha.2, ← hb.2]; exact absV_eq_iff hI0.wf hI0.inj ha.1.2 hb.1.2
+  dsimp only
+  by_cases h : a = b
+  · rw [if_pos h, if_pos (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
+  rw [if_neg h, if_neg (mt hab.mp h)]
+  refine Sim.readL fun s1 hI1 hs => ?_
+  subst hs
+  dsimp only
+  rw [VR.kind hI1 ha, VR.kind hI1 hb]
+  by_cases h1 : (rowD s1 a).kind = 1 ∧ (rowD s1 b).kind = 1
+  · rw [if_pos h1, if_pos h1, sortEq2_spec hcmp hI1 ha hb h1.1 h1.2]
+    exact Sim.pure fun _ _ _ => rfl
+  rw [if_neg h1, if_neg h1]
+  by_cases h6 : (rowD s1 a).kind = 6 ∧ (rowD s1 b).kind = 6
+  · rw [if_pos h6, if_pos h6]
+    exact (hpi a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩)
+  rw [if_neg h6, if_neg h6]
+  by_cases h5 : (rowD s1 a).kind = 5 ∧ (rowD s1 b).kind = 5
+  · rw [if_pos h5, if_pos h5]
+    exact (hlam a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
+  rw [if_neg h5, if_neg h5]
+  by_cases h2 : (rowD s1 a).kind = 2 ∧ (rowD s1 b).kind = 2
+  · rw [if_pos h2, if_pos h2]; exact Sim.pure fun _ _ _ => rfl
+  rw [if_neg h2, if_neg h2]
+  exact (hrest a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
+
 end
 
 end NM.L2
@@ -636,3 +962,5 @@ end NM.L2
 #print axioms NM.L2.sim_convPi
 #print axioms NM.L2.sim_lamRule
 #print axioms NM.L2.sim_natRule
+#print axioms NM.L2.sim_natProbe
+#print axioms NM.L2.sim_lazyStep
