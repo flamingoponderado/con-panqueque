@@ -35,6 +35,8 @@ structure LvlCmp where
   eqs : Atoms → Nat → Nat → Bool
   /-- `lv_eq(u, 0)`: the test of the record driver that a theorem's sort is `Prop` -/
   zero : Atoms → Nat → Bool
+  /-- `lv_never_zero(u)`: the level is zero under no assignment (`proj_class`) -/
+  never : Atoms → Nat → Bool
 
 /-- Their contract: `Level.isEquiv` of the two levels, `Level.isEquivList` of the two lists. -/
 structure LvlCmp.OK (c : LvlCmp) : Prop where
@@ -43,6 +45,7 @@ structure LvlCmp.OK (c : LvlCmp) : Prop where
   eqs : ∀ (a : Atoms) (l1 l2 : Nat), l1 < a.nls → l2 < a.nls →
     c.eqs a l1 l2 = Level.isEquivList (a.lvls l1) (a.lvls l2)
   zero : ∀ (a : Atoms) (l : Nat), l < a.nl → c.zero a l = Level.isEquiv (a.lvl l) .zero
+  never : ∀ (a : Atoms) (l : Nat), l < a.nl → c.never a l = (a.lvl l).isNeverZero
 
 /-! ## Store steps -/
 

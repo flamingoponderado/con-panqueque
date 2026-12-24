@@ -1,4 +1,5 @@
 import ConPanqueque.NM.L2.TyKey
+import ConPanqueque.NM.FastClass
 
 /-!
 # NM/L2/Tab: the tables that are L1 state, and the simulation of the stateful machine
@@ -312,6 +313,22 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
     a.name cfg.listCons = listConsName ∧ a.name cfg.strOfList = stringOfListName ∧
     a.name cfg.uint8 = uint8Name ∧ a.name cfg.uint8OfNat = uint8OfNatName ∧
     a.name cfg.arrayMk = arrayMkName
+  /-- every constant's row (`fe_inst`): `CLPS`, `CNLPS`, `CTY`, `CARITY` (the leading `∀` of the
+  type, counted on the node) and `CRESSORT` (the level of the sort under them, or none) -/
+  gen : ∀ c ci, env.find? (a.name c) = some ci →
+    (ct c).lps = ci.toConstantVal.levelParams ∧
+    (ct c).nlps = ci.toConstantVal.levelParams.length ∧
+    (ct c).ty < ns.size ∧ absN a ns (ct c).ty = ci.toConstantVal.type ∧
+    (ct c).arity = piCount ci.toConstantVal.type ∧
+    match (ct c).res with
+    | some l => l < a.nl ∧ formerResSort ci.toConstantVal.type = some (a.lvl l)
+    | none => formerResSort ci.toConstantVal.type = none
+  /-- `CTBODIES`, `CTNBODIES`: every field body of a structure's table is stored, as a node
+  with a nonzero id -/
+  bodies : ∀ c t, env.findTable? (a.name c) = some t →
+    (ct c).bodies.length = t.bodies.size ∧
+    ∀ i n, (ct c).bodies[i]? = some n →
+      0 < n ∧ n < ns.size ∧ absN a ns n = t.bodies.getD i default
 
 /-- The constant table of a state against the environment. -/
 def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
@@ -321,11 +338,28 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
   refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_⟩
-  iterate 3 rotate_right
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  iterate 5 rotate_right
   · rw [hle.atoms.name]; exact h.induct
   · rw [hle.atoms.name]; exact h.nz
   · rw [hle.atoms.name]; exact h.lits
+  · rw [hle.atoms.name]
+    intro c ci hf
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h.gen c ci hf
+    obtain ⟨e, he⟩ := get_of_lt h3
+    refine ⟨h1, h2, lt_of_get (hle.nodes _ e he), by rw [absN_le hwf hle h3]; exact h4, h5, ?_⟩
+    cases hr : (s.ct c).res with
+    | none => rw [hr] at h6; exact h6
+    | some l =>
+      rw [hr] at h6
+      exact ⟨Nat.lt_of_lt_of_le h6.1 hle.atoms.nl, by rw [hle.atoms.lvl l h6.1]; exact h6.2⟩
+  · rw [hle.atoms.name]
+    intro c t hf
+    obtain ⟨h1, h2⟩ := h.bodies c t hf
+    refine ⟨h1, fun i n hn => ?_⟩
+    obtain ⟨h3, h4, h5⟩ := h2 i n hn
+    obtain ⟨e, he⟩ := get_of_lt h4
+    exact ⟨h3, lt_of_get (hle.nodes _ e he), by rw [absN_le hwf hle h4]; exact h5⟩
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf

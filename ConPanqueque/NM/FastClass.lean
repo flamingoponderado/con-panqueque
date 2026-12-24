@@ -63,17 +63,22 @@ inductive TLeaf where
   | slot (j n : Nat)
   | unk
 
-/-- The head of the residual `R` of the telescope `root`, `d` binders deep. -/
-def headLeaf (root : Expr) (d : Nat) (R : Expr) : TLeaf :=
-  match R.getAppFn with
-  | .const c us => .const c us R.numArgs
+/-- The leaf at the head `H` of a residual with `n` arguments, in the telescope `root`, `d`
+binders deep. -/
+def headLeafH (root : Expr) (d : Nat) (H : Expr) (n : Nat) : TLeaf :=
+  match H with
+  | .const c us => .const c us n
   | .bvar i =>
     if i < d then
       match root.binderDom (d - 1 - i) with
-      | some D => .bound D R.numArgs
+      | some D => .bound D n
       | none => .unk
-    else .slot (i - d) R.numArgs
+    else .slot (i - d) n
   | _ => .unk
+
+/-- The head of the residual `R` of the telescope `root`, `d` binders deep. -/
+def headLeaf (root : Expr) (d : Nat) (R : Expr) : TLeaf :=
+  headLeafH root d R.getAppFn R.numArgs
 
 /-- **The walk of `type_class_node`**: the `∀` telescope peeled, then the head of the residual:
 a sort; a constant; a variable of the telescope (its binder's domain); a variable of the frame;
@@ -121,27 +126,37 @@ def varTC (ty : Val) (n : Nat) : Option Bool :=
     | _ => none
   | _ => none
 
+/-- A family at its full arity whose result sort is never zero (`CARITY`, `CRESSORT`,
+`lv_never_zero`). -/
+def famTC (env : Env) (c : Name) (n : Nat) : Option Bool :=
+  match env.find? c with
+  | none => none
+  | some ci =>
+    if n = piCount ci.toConstantVal.type then
+      match formerResSort ci.toConstantVal.type with
+      | some u => if u.isNeverZero then some false else none
+      | none => none
+    else none
+
+/-- At the head of a field body's residual. -/
+def headFamTC (env : Env) (H : Expr) (n : Nat) : Option Bool :=
+  match H with
+  | .const c _ => famTC env c n
+  | _ => none
+
+/-- At a field body's residual. -/
+def bodyTC (env : Env) (R : Expr) : Option Bool :=
+  match R with
+  | .sort _ => some false
+  | R => headFamTC env R.getAppFn R.numArgs
+
 /-- **`proj_class`**: only "not a proof", where the field's stored type ends in a sort or in a
 family at its full arity whose result sort is never zero. -/
 def projTC (env : Env) (S : Name) (i : Nat) : Option Bool :=
   match env.findTable? S with
   | none => none
   | some tbl =>
-    if i < tbl.numFields ∧ i < tbl.bodies.size then
-      match (tbl.entry i).body.piResult with
-      | .sort _ => some false
-      | R =>
-        match R.getAppFn with
-        | .const c _ =>
-          match env.find? c with
-          | none => none
-          | some ci =>
-            if R.numArgs = piCount ci.toConstantVal.type then
-              match formerResSort ci.toConstantVal.type with
-              | some u => if u.isNeverZero then some false else none
-              | none => none
-            else none
-        | _ => none
+    if i < tbl.numFields ∧ i < tbl.bodies.size then bodyTC env (tbl.entry i).body.piResult
     else none
 
 /-- What the walk of a term node ends at. -/
@@ -172,6 +187,12 @@ def mleafTC (env : Env) (i : Inst) : MLeaf → Option Bool
   | .proj S j => projTC env S j
   | .never => some false
   | .unk => none
+
+/-- **`term_class_node`**; `slotf j`: the answer at slot `j` of the frame. -/
+def termNodeC (env : Env) (slotf : Nat → Option Bool) (e : Expr) (i : Inst) : Option Bool :=
+  match termLeaf e 0 with
+  | .slot j => slotf j
+  | l => mleafTC env i l
 
 mutual
 /-- **`applied_type_class`**: the type value `v` applied to `n` arguments. -/
@@ -229,6 +250,142 @@ def fastSlot (env : Env) : List Val → Nat → Option Bool
   | v :: _, 0 => fastV env v
   | _ :: vs, j + 1 => fastSlot env vs j
 end
+
+/-! ## The equations the flat layer reads the definitions by -/
+
+section Eqs
+variable {env : Env}
+
+theorem atc_pi (ty b : Expr) (i : Inst) (s : List Val) :
+    atc env (.pi ty b i s) 0 = typeNodeC env (atcSlot env s) (.forallE ty b) i := by
+  rw [atc]; exact if_pos rfl
+
+theorem atc_pi_ne (ty b : Expr) (i : Inst) (s : List Val) {n : Nat} (h : n ≠ 0) :
+    atc env (.pi ty b i s) n = none := by
+  rw [atc]; exact if_neg h
+
+theorem atc_thunk {e : Expr} (i : Inst) (s : List Val) (h : isAppE e = true) :
+    atc env (.thunk e i s) 0 = typeNodeC env (atcSlot env s) e i := by
+  rw [atc]; exact if_pos ⟨rfl, h⟩
+
+theorem atc_thunk_ne {e : Expr} (i : Inst) (s : List Val) {n : Nat}
+    (h : ¬(n = 0 ∧ isAppE e = true)) : atc env (.thunk e i s) n = none := by
+  rw [atc]; exact if_neg h
+
+theorem fastV_lam (ty b : Expr) (i : Inst) (s : List Val) :
+    fastV env (.lam ty b i s) = termNodeC env (fastSlot env s) (.lam ty b) i := by
+  rw [fastV]; rfl
+
+theorem fastV_thunk (e : Expr) (i : Inst) (s : List Val) :
+    fastV env (.thunk e i s) = termNodeC env (fastSlot env s) e i := by
+  rw [fastV]; rfl
+
+theorem atcSlot_get : ∀ (s : List Val) (j n : Nat),
+    atcSlot env s j n = match s[j]? with
+      | some v => atc env v n
+      | none => none
+  | [], _, _ => by rw [atcSlot]; rfl
+  | _ :: _, 0, _ => by rw [atcSlot]; rfl
+  | _ :: vs, j + 1, n => by rw [atcSlot, atcSlot_get vs j n]; rfl
+
+theorem fastSlot_get : ∀ (s : List Val) (j : Nat),
+    fastSlot env s j = match s[j]? with
+      | some v => fastV env v
+      | none => none
+  | [], _ => by rw [fastSlot]; rfl
+  | _ :: _, 0 => by rw [fastSlot]; rfl
+  | _ :: vs, j + 1 => by rw [fastSlot, fastSlot_get vs j]; rfl
+
+theorem headTC_none {c : Name} (us : List Level) (n : Nat) (h : env.find? c = none) :
+    headTC env c us n = none := by
+  unfold headTC; rw [h]
+
+theorem headTC_len {c : Name} {ci : ConstantInfo} {us : List Level} (n : Nat)
+    (h : env.find? c = some ci) (hl : us.length ≠ ci.toConstantVal.levelParams.length) :
+    headTC env c us n = none := by
+  unfold headTC; rw [h]; exact if_neg hl
+
+theorem headTC_eq {c : Name} {ci : ConstantInfo} {us : List Level} {n : Nat} {u : Level}
+    (h : env.find? c = some ci) (hl : us.length = ci.toConstantVal.levelParams.length)
+    (hp : Expr.peelPis n ci.toConstantVal.type = some (.sort u)) :
+    headTC env c us n = zcl (Inst.mk' ci.toConstantVal.levelParams us) u := by
+  unfold headTC; rw [h]; dsimp only; rw [if_pos hl, hp]
+
+theorem headTC_peel {c : Name} {ci : ConstantInfo} {us : List Level} {n : Nat}
+    (h : env.find? c = some ci)
+    (hp : ∀ u, Expr.peelPis n ci.toConstantVal.type ≠ some (.sort u)) :
+    headTC env c us n = none := by
+  unfold headTC; rw [h]; dsimp only
+  split
+  · split
+    · rename_i u hu; exact absurd hu (hp u)
+    · rfl
+  · rfl
+
+theorem constTC_none {c : Name} (us : List Level) (h : env.find? c = none) :
+    constTC env c us = none := by
+  unfold constTC; rw [h]
+
+theorem constTC_len {c : Name} {ci : ConstantInfo} {us : List Level}
+    (h : env.find? c = some ci) (hl : us.length ≠ ci.toConstantVal.levelParams.length) :
+    constTC env c us = none := by
+  unfold constTC; rw [h]; exact if_neg hl
+
+theorem constTC_eq {c : Name} {ci : ConstantInfo} {us : List Level}
+    (h : env.find? c = some ci) (hl : us.length = ci.toConstantVal.levelParams.length) :
+    constTC env c us = typeNodeC env (fun _ _ => none) ci.toConstantVal.type
+      (Inst.mk' ci.toConstantVal.levelParams us) := by
+  unfold constTC; rw [h]; exact if_pos hl
+
+theorem varTC_pi_eq {t b : Expr} (i : Inst) (s : List Val) {n : Nat} {u : Level}
+    (hp : (Expr.forallE t b).peelPis n = some (.sort u)) : varTC (.pi t b i s) n = zcl i u := by
+  unfold varTC; dsimp only; rw [hp]
+
+theorem varTC_pi_none {t b : Expr} (i : Inst) (s : List Val) {n : Nat}
+    (hp : ∀ u, (Expr.forallE t b).peelPis n ≠ some (.sort u)) : varTC (.pi t b i s) n = none := by
+  unfold varTC; dsimp only
+  split
+  · rename_i u hu; exact absurd hu (hp u)
+  · rfl
+
+theorem leafTC_bound_eq (i : Inst) {D : Expr} {n : Nat} {u : Level}
+    (hp : D.peelPis n = some (.sort u)) : leafTC env i (.bound D n) = zcl i u := by
+  unfold leafTC; dsimp only; rw [hp]
+
+theorem leafTC_bound_none (i : Inst) {D : Expr} {n : Nat}
+    (hp : ∀ u, D.peelPis n ≠ some (.sort u)) : leafTC env i (.bound D n) = none := by
+  unfold leafTC; dsimp only
+  split
+  · rename_i u hu; exact absurd hu (hp u)
+  · rfl
+
+theorem bodyTC_of_ne {R : Expr} (h : ∀ u, R ≠ .sort u) :
+    bodyTC env R = headFamTC env R.getAppFn R.numArgs := by
+  cases R <;> first | rfl | exact absurd rfl (h _)
+
+theorem peelPis_piCount : ∀ e : Expr, Expr.peelPis (piCount e) e = some e.piResult := by
+  intro e
+  induction e with
+  | forallE a b _ ihb => simpa only [piCount, Expr.peelPis, Expr.piResult] using ihb
+  | _ => rfl
+
+theorem peelPis_gt : ∀ (e : Expr) (n : Nat), piCount e < n → Expr.peelPis n e = none := by
+  intro e
+  induction e with
+  | forallE a b _ ihb =>
+    intro n hn
+    cases n with
+    | zero => exact absurd hn (Nat.not_lt_zero _)
+    | succ n =>
+      simp only [Expr.peelPis]
+      exact ihb n (by simp only [piCount] at hn; omega)
+  | _ =>
+    intro n hn
+    cases n with
+    | zero => exact absurd hn (Nat.not_lt_zero _)
+    | succ n => rfl
+
+end Eqs
 
 /-! ## Soundness of the answer "proof" -/
 
@@ -448,7 +605,7 @@ theorem typeNode_sound {slotf : Nat → Nat → Option Bool} {e : Expr} {i : Ins
   · have hns : ∀ u, e.piResult ≠ .sort u := fun u hu => hsort ⟨u, hu⟩
     rw [typeLeaf_of_ne hns] at h
     have hR := Expr.mkAppN_getApp e.piResult
-    unfold headLeaf at h
+    unfold headLeaf headLeafH at h
     cases hf : e.piResult.getAppFn with
     | const c cs =>
       rw [hf] at h hR
@@ -644,7 +801,7 @@ theorem constTC_sound (hwf : EnvWF env) {c : Name} {us : List Level}
         exact nomatch h
       · have hns : ∀ u, ty.piResult ≠ .sort u := fun u hu => hsort ⟨u, hu⟩
         rw [typeLeaf_of_ne hns] at h
-        unfold headLeaf at h
+        unfold headLeaf headLeafH at h
         cases hf : ty.piResult.getAppFn with
         | const c' cs =>
           rw [hf] at h
@@ -710,7 +867,7 @@ theorem constTC_sound (hwf : EnvWF env) {c : Name} {us : List Level}
 
 theorem projTC_ne_true (env : Env) (S : Name) (i : Nat) : projTC env S i ≠ some true := by
   intro h
-  unfold projTC at h
+  unfold projTC bodyTC headFamTC famTC at h
   repeat' split at h
   all_goals first | exact nomatch h | exact Bool.noConfusion (Option.some.inj h)
 

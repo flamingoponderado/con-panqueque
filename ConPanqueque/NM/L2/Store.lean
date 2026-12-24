@@ -412,6 +412,10 @@ structure CEnt where
   induct : Nat := 0
   /-- bit 2 of `CFLAGS`: an inductive whose sort is never zero -/
   nz : Bool := false
+  /-- `CRESSORT`: the level id of the sort under the type's leading `∀` (`none` = `NONE32`) -/
+  res : Option Nat := none
+  /-- `CTBODIES`: a structure's field-type body nodes, by field -/
+  bodies : List Nat := []
 
 /-- The constant table: constant (name) id ↦ row. -/
 abbrev CTab := Nat → CEnt
