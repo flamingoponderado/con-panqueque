@@ -60,21 +60,22 @@ theorem sortOfS_sound {env : Env} {m : EnvModel V env} {I : σ → Prop} {wh : V
 /-! ## The telescope walk, arguments not looked at (`tel_apply`) -/
 
 /-- `walkIO`, stateful. -/
-def walkIOS (wh : Val → M σ Val) : Val → List Val → M σ Val
+def walkIOS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) : Val → List Val → M σ Val
   | t, [] => pure t
   | t, a :: as => do
     let p ← piOfS wh t
     match p with
     | .pi _ b inst slots =>
       match eval b (trimFor b ⟨inst, a :: slots⟩) with
-      | some t' => walkIOS wh t' as
+      | some t' => rc b (trimFor b ⟨inst, a :: slots⟩) >>= fun _ => walkIOS rc wh t' as
       | none => M.fail
     | _ => M.fail
 
-theorem walkIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
+theorem walkIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {wh : Val → M σ Val}
     (hwh : RedFnS m d I wh) : ∀ (as : List Val) (t : Val) (f : Expr),
     InferIOAt m.M d f t.rb → t.GoodAt env d → Goods env d as →
-    Triple I (walkIOS wh t as) fun t' =>
+    Triple I (walkIOS rc wh t as) fun t' =>
       InferIOAt m.M d (Expr.mkAppN f (rbs as)) t'.rb ∧ t'.GoodAt env d
   | [], t, f, hT, hG, _ => by
     rw [walkIOS]; exact Triple.pure ⟨hT, hG⟩
@@ -94,32 +95,36 @@ theorem walkIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : V
         have hstep : InferIOAt m.M d (.app f a.rb) t₁.rb := by
           rw [hb1]
           exact fun φ => Infer.app_soundIO (env := env) (hrow φ) Red.refl_sound .refl
-        exact walkIOS_sound m hwh as t₁ (.app f a.rb) hstep hbG hrest
+        refine Triple.bind (hrc _ _ _ (hc.evOk ha).trim) fun _ _ => ?_
+        exact walkIOS_sound m hrc hwh as t₁ (.app f a.rb) hstep hbG hrest
       · exact Triple.fail
     · exact Triple.fail
 
 /-! ## A `∀`-closure -/
 
 /-- `inferPiIO`, stateful. -/
-def inferPiIOS (wh : Val → M σ Val) (inf : Val → M σ Val) (ty b : Expr) (inst : Inst)
+def inferPiIOS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ Val) (ty b : Expr) (inst : Inst)
     (slots : List Val) : M σ Val :=
   match eval ty ⟨inst, slots⟩ with
   | none => M.fail
   | some dom => do
+    rc ty ⟨inst, slots⟩
     let td ← inf dom
     let u ← sortOfS wh td
     match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
     | none => M.fail
     | some body => do
+      rc b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩)
       let tb ← inf body
       let w ← sortOfS wh tb
       pure (.sort (.imax u w))
 
-theorem inferPiIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
+theorem inferPiIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {wh : Val → M σ Val}
     {inf : Val → M σ Val} (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, IoFnS m d I inf)
     {ty b : Expr} {inst : Inst} {slots : List Val}
     (hv : (Val.pi ty b inst slots).GoodAt env d) :
-    Triple I (inferPiIOS wh inf ty b inst slots) fun t =>
+    Triple I (inferPiIOS rc wh inf ty b inst slots) fun t =>
       InferIOAt m.M d (Val.pi ty b inst slots).rb t.rb ∧ t.GoodAt env d := by
   have hld : vds slots ≤ d := by
     have := hv.below.vd_le; rwa [Val.vd] at this
@@ -131,12 +136,15 @@ theorem inferPiIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh 
   · exact Triple.fail
   rename_i dom hdom
   obtain ⟨-, hdG⟩ := hc.dom hdom
+  refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
   refine Triple.bind (hinf _ dom hdG) fun td ⟨h1, h2⟩ => ?_
   refine Triple.bind (sortOfS_sound (hwh _) h2 h1) fun u hs => ?_
   split
   · exact Triple.fail
   rename_i body hbody
   obtain ⟨hrb, -, hcrb, hbG⟩ := pi_open hvl hdom hbody
+  refine Triple.bind (hrc _ _ _ ((hc.mono (Nat.le_succ _)).evOk (fresh_good hdG)).trim)
+    fun _ _ => ?_
   refine Triple.bind (hinf _ body hbG) fun tb ⟨h3, h4⟩ => ?_
   refine Triple.bind (sortOfS_sound (hwh _) h4 h3) fun w hbs => ?_
   refine Triple.pure ⟨?_, ⟨⟨trivial, rfl, trivial⟩, trivial⟩⟩
@@ -227,7 +235,8 @@ theorem inferProjIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {w
 /-! ## The machine -/
 
 /-- **One step of cheap inference** (`inferIOStep`), stateful. -/
-def inferIOStepS (env : Env) (wc wh : Val → M σ Val) (inf : Val → M σ Val) :
+def inferIOStepS (rc : Expr → Frame → M σ Unit) (env : Env)
+    (wc wh : Val → M σ Val) (inf : Val → M σ Val) :
     Val → M σ Val
   | .dummy => M.fail
   | .sort u => pure (.sort (.succ u))
@@ -235,7 +244,7 @@ def inferIOStepS (env : Env) (wc wh : Val → M σ Val) (inf : Val → M σ Val)
   | .const c us => M.lift (constType env c us)
   | .var _ ty => pure ty
   | .lam .. => M.fail
-  | .pi ty b inst slots => inferPiIOS wh inf ty b inst slots
+  | .pi ty b inst slots => inferPiIOS rc wh inf ty b inst slots
   | .proj s i subj =>
     inferProjIOS env wh inf (projGuardS env wh (guardRowsS env wh inf)) s i subj
   | v =>
@@ -243,7 +252,7 @@ def inferIOStepS (env : Env) (wc wh : Val → M σ Val) (inf : Val → M σ Val)
     | some (h, args) =>
       if h.ioHead = true then do
         let t ← inf h
-        walkIOS wh t args
+        walkIOS rc wh t args
       else if h.redHead = true then do
         let r ← wc v
         if (h.redHead0 || r.neutTag) = true then inf r else M.fail
@@ -251,17 +260,17 @@ def inferIOStepS (env : Env) (wc wh : Val → M σ Val) (inf : Val → M σ Val)
     | none => M.fail
 
 theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    {I : σ → Prop} {wc wh : Val → M σ Val} {inf : Val → M σ Val}
+    {I : σ → Prop} {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {wc wh : Val → M σ Val} {inf : Val → M σ Val}
     (hwc : ∀ d, RedFnS m d I wc) (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, IoFnS m d I inf)
     {v : Val} (hv : v.GoodAt env d) :
-    Triple I (inferIOStepS env wc wh inf v) fun t =>
+    Triple I (inferIOStepS rc env wc wh inf v) fun t =>
       InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d := by
   have spine : ∀ w : Val, w.GoodAt env d →
       Triple I (match w.spine? with
         | some (h, args) =>
           if h.ioHead = true then do
             let t ← inf h
-            walkIOS wh t args
+            walkIOS rc wh t args
           else if h.redHead = true then do
             let r ← wc w
             if (h.redHead0 || r.neutTag) = true then inf r else M.fail
@@ -274,7 +283,7 @@ theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, Rules
       split
       · refine Triple.bind (hinf d hd hhd) fun th ⟨h1, h2⟩ => ?_
         rw [hrb]
-        exact walkIOS_sound m (hwh d) args th hd.rb h1 h2 hargs
+        exact walkIOS_sound m hrc (hwh d) args th hd.rb h1 h2 hargs
       · split
         · rename_i hred
           refine Triple.bind (hwc d w hw) fun r ⟨hrow, hrG⟩ => ?_
@@ -308,7 +317,7 @@ theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, Rules
     rw [Val.rb]
     exact Infer.fvar_sound hbl.1
   · exact Triple.fail
-  · exact inferPiIOS_sound m hwh hinf hv
+  · exact inferPiIOS_sound m hrc hwh hinf hv
   · exact inferProjIOS_sound m (hwh d) (hinf d)
       (fun entry us => projGuardS_sound m hwh (guardRowsS_fn m hwh hinf)) hv
   · exact spine _ hv

@@ -235,7 +235,7 @@ def inferIOS : Nat → Val → M St Val
   | 0, _ => M.fail
   | n + 1, v =>
     memo (getTyio v) (putTyio P v)
-      (inferIOStepS env (whnfCoreS P O env n true) (whnfS P O env n) (inferIOS n) v)
+      (inferIOStepS (rcS P) env (whnfCoreS P O env n true) (whnfS P O env n) (inferIOS n) v)
 
 mutual
 /-- **`infer_val_full` with the origin of a λ-type**, with the memo `tyf` (the entry holds the
@@ -279,7 +279,7 @@ theorem inferIOS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       (Q := fun d t => InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d) (getTyio_spec v)
       (fun r hr => putTyio_spec hr) (fun r hr => (ioRow_iff hv).mp hr)
       (fun r hr => (ioRow_iff hv).mpr hr) (fun d hv => ?_) hv
-    exact inferIOStepS_sound m hin (fun d => (machineS_sound m hin hO n d).2.1 true)
+    exact inferIOStepS_sound m hin rcS_fn (fun d => (machineS_sound m hin hO n d).2.1 true)
       (fun d => (machineS_sound m hin hO n d).2.2) (fun d => inferIOS_sound m hin hO n d) hv
 
 /-- **Inference (with origins) and checking are sound**, with the type memo. -/
