@@ -15,7 +15,8 @@ at the value (`VTY(v)`), then by the row
 * a projection (`:683-687`): the type of the subject, `infer_proj` (`projType2`, with the guard
   `guard2`).
 
-`sim_ioVal` discharges `Arms.OK.ioVal`.
+`sim_ioVal` discharges `Arms.OK.ioVal`.  `valP2`, `sim_valP`: `infer_val_full_x` (`:693-742`)
+at an atom and at a projection, for any arm `appV` of the spine that simulates.
 -/
 
 namespace NM.L2
@@ -192,6 +193,75 @@ theorem sim_litTyV (kd x : Nat) (l : Literal) :
       exact sim_internConst.pre (by rintro s - rfl; exact hct.bytesTy)
     · rw [if_neg hf]; exact Sim.fail
 
+/-- L1's type of an atom. -/
+def atomS (env : Env) : Val → NM.M St Val
+  | .sort u => pure (.sort (.succ u))
+  | .lit l => M.lift (litType env l)
+  | .const c us => M.lift (constType env c us)
+  | .var _ ty => pure ty
+  | _ => M.fail
+
+theorem ioStepS_atom (rc : Expr → Frame → NM.M St Unit)
+    (gm : Val → Nat → NM.M St Bool → NM.M St Bool) (wc wh inf : Val → NM.M St Val) {X : Val}
+    (h : kindV X = 1 ∨ kindV X = 2 ∨ kindV X = 3 ∨ kindV X = 4) :
+    inferIOStepS rc env gm wc wh inf X = atomS env X := by
+  cases X <;> first | rfl | (simp [kindV] at h)
+
+theorem inferStepS_atom (gm : Val → Nat → NM.M St Bool → NM.M St Bool)
+    (rc rh : Expr → Frame → NM.M St Unit) (wh : Val → NM.M St Val)
+    (infp : Val → NM.M St (TVal × Pend)) (chk : Val → TVal → Val → NM.M St Bool)
+    (infv : Val → NM.M St Val) {X : Val}
+    (h : kindV X = 1 ∨ kindV X = 2 ∨ kindV X = 3 ∨ kindV X = 4) :
+    inferStepS env gm rc rh wh infp chk infv X =
+      atomS env X >>= fun t => pure (TVal.val t, none) := by
+  cases X <;> first
+    | rfl
+    | exact noOg_lift_val _
+    | (simp [kindV] at h)
+
+/-- **`infer_atom`** (`13_tc.pk:634-642`) by the row: a sort, a constant, a variable, a
+literal. -/
+def inferAtom2 (ops : AtomOps) (io : InstOps) (lo : LvlOps) (k : Nat) : VRec → K Nat
+  | .sort l => K.lift (atomM fun a => lo.succ a l) >>= fun l2 => K.lift (internV (.sort l2))
+  | .const c ls => constTy2 ops io k c ls
+  | .var _ ty => pure ty
+  | .lit kd x => litTyV2 kd x
+  | _ => K.fail .internal
+
+theorem sim_inferAtom {ops : AtomOps} {io : InstOps} {lo : LvlOps} (hops : ops.OK)
+    (hk : ops.KeepsInj) (hio : io.OK) (hlo : lo.OK) {k : Nat} (v : Nat) (X : Val) (r : VRec) :
+    Sim env tr (fun s => VR s v X ∧ s.vals[v]? = some r) (inferAtom2 ops io lo k r)
+      (atomS env X) VR := by
+  refine Sim.fix fun s0 hI0 ⟨hv, hr⟩ => ?_
+  have hX : X = absRow s0.atoms s0.nodes s0.frames (absV s0) r := by
+    rw [← hv.2, hI0.wf.absV_eq hr]
+  have hok := hI0.wf.rows v r hr
+  unfold inferAtom2
+  cases r with
+  | sort l =>
+    subst hX
+    have hl : l < s0.atoms.nl := hok
+    refine Sim.eqS (mS' := (Pure.pure (Val.sort (.succ (s0.atoms.lvl l))) : NM.M St Val)) rfl ?_
+    refine Sim.bindLF (b := Level.succ (s0.atoms.lvl l)) (R := LvR)
+      (sim_atom fun s l' a' hI hs hm => ?_) fun l2 s2 hI2 hle2 hl2 => ?_
+    · subst hs
+      obtain ⟨hx, h1, h2⟩ := hlo.succ _ _ _ _ hl hm
+      exact ⟨hx, hlo.succInj _ _ _ _ hI.inj hm, h1, h2⟩
+    exact sim_internSort.pre (by rintro s - rfl; exact hl2)
+  | const c ls =>
+    subst hX
+    exact (sim_constTy hops hk hio c ls _ _).pre (by rintro s - rfl; exact ⟨hok, rfl, rfl⟩)
+  | var lv ty =>
+    subst hX
+    refine Sim.eqS (mS' := (Pure.pure (absV s0 ty) : NM.M St Val)) rfl ?_
+    exact Sim.pure (by
+      rintro s - rfl
+      exact ⟨⟨hok.1, Nat.lt_trans hok.2 hv.1.2⟩, rfl⟩)
+  | lit kd x =>
+    subst hX
+    exact (sim_litTyV kd x _).pre (by rintro s - rfl; rfl)
+  | _ => exact Sim.fail
+
 /-! ## The telescope walk (`tel_apply`), one binder at a time -/
 
 /-- **`tel_apply`** (`13_tc.pk:619-633`), one binder at a time: `ensure_pi`, `pi_cod`. -/
@@ -304,10 +374,10 @@ def ioStep2 (ops : AtomOps) (io : InstOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat
     (wc2 wh2 infio2 : Nat → K Nat) (v : Nat) : K Nat :=
   K.read (fun s => rowD s v) >>= fun r =>
     match r with
-    | .sort l => K.lift (atomM fun a => lo.succ a l) >>= fun l2 => K.lift (internV (.sort l2))
-    | .const c ls => constTy2 ops io k c ls
-    | .var _ ty => pure ty
-    | .lit kd x => litTyV2 kd x
+    | .sort l => inferAtom2 ops io lo k (.sort l)
+    | .const c ls => inferAtom2 ops io lo k (.const c ls)
+    | .var l ty => inferAtom2 ops io lo k (.var l ty)
+    | .lit kd x => inferAtom2 ops io lo k (.lit kd x)
     | .app h args =>
       K.read (fun s => ioK (rowD s h).kind) >>= fun b =>
         match b with
@@ -356,37 +426,24 @@ theorem sim_ioStep (v : Nat) (X : Val) :
   have hX : X = absRow s0.atoms s0.nodes s0.frames (absV s0) r := by
     rw [← hv.2, hI0.wf.absV_eq hr]
   have hok := hI0.wf.rows v r hr
+  have hkX : kindV X = r.kind := by rw [← hv.2]; exact kind_abs hI0.wf hr
   rw [rowD_of hr]
   cases r with
   | none => exact Sim.fail
   | lam n f => exact Sim.fail
   | pi n f => exact Sim.fail
   | sort l =>
-    subst hX
-    dsimp only
-    have hl : l < s0.atoms.nl := hok
-    refine Sim.eqS (mS' := (Pure.pure (Val.sort (.succ (s0.atoms.lvl l))) : NM.M St Val)) rfl ?_
-    refine Sim.bindLF (b := Level.succ (s0.atoms.lvl l)) (R := LvR)
-      (sim_atom fun s l' a' hI hs hm => ?_) fun l2 s2 hI2 hle2 hl2 => ?_
-    · subst hs
-      obtain ⟨hx, h1, h2⟩ := hlo.succ _ _ _ _ hl hm
-      exact ⟨hx, hlo.succInj _ _ _ _ hI.inj hm, h1, h2⟩
-    exact sim_internSort.pre (by rintro s - rfl; exact hl2)
+    exact Sim.eqS (ioStepS_atom _ _ _ _ _ (hkX.trans rfl ▸ .inl rfl))
+      ((sim_inferAtom hops hk hio hlo v X _).pre (by rintro s - rfl; exact ⟨hv, hr⟩))
   | const c ls =>
-    subst hX
-    dsimp only
-    exact (sim_constTy hops hk hio c ls _ _).pre (by rintro s - rfl; exact ⟨hok, rfl, rfl⟩)
+    exact Sim.eqS (ioStepS_atom _ _ _ _ _ (hkX.trans rfl ▸ .inr (.inr (.inl rfl))))
+      ((sim_inferAtom hops hk hio hlo v X _).pre (by rintro s - rfl; exact ⟨hv, hr⟩))
   | var lv ty =>
-    subst hX
-    dsimp only
-    refine Sim.eqS (mS' := (Pure.pure (absV s0 ty) : NM.M St Val)) rfl ?_
-    exact Sim.pure (by
-      rintro s - rfl
-      exact ⟨⟨hok.1, Nat.lt_trans hok.2 hv.1.2⟩, rfl⟩)
+    exact Sim.eqS (ioStepS_atom _ _ _ _ _ (hkX.trans rfl ▸ .inr (.inr (.inr rfl))))
+      ((sim_inferAtom hops hk hio hlo v X _).pre (by rintro s - rfl; exact ⟨hv, hr⟩))
   | lit kd x =>
-    subst hX
-    dsimp only
-    exact (sim_litTyV kd x _).pre (by rintro s - rfl; rfl)
+    exact Sim.eqS (ioStepS_atom _ _ _ _ _ (hkX.trans rfl ▸ .inr (.inl rfl)))
+      ((sim_inferAtom hops hk hio hlo v X _).pre (by rintro s - rfl; exact ⟨hv, hr⟩))
   | app h args =>
     subst hX
     dsimp only
@@ -581,6 +638,135 @@ theorem sim_ioVal (v : Nat) (X : Val) :
 
 end Val
 
+/-! ## `infer_val_full_x` away from the spines (`13_tc.pk:693-742`) -/
+
+theorem valStepS_plain {O : OracleS St} {n : Nat} {infpS : Val → NM.M St (TVal × Pend)}
+    {chkS : Val → TVal → Val → NM.M St Bool} {infioS : Val → NM.M St Val} {X : Val}
+    (h : kindV X ≠ 7) :
+    valStepS O env tr n infpS chkS infioS X =
+      memo (getTyf X) (putTyf (Policy.trace tr) X)
+        (inferStepS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr))
+          (rhS (Policy.trace tr)) (whnfS (Policy.trace tr) O env n) infpS chkS infioS X) := by
+  unfold valStepS
+  cases X <;> first | rfl | exact absurd rfl h
+
+/-- A type that is a value, without origin. -/
+theorem sim_valOg {pre : State → Prop} {c2 : K Nat} {cS : NM.M St Val}
+    (h : Sim env tr pre c2 cS VR) :
+    Sim env tr pre (c2 >>= fun t => pure (T2.val t, none))
+      (cS >>= fun t => pure (TVal.val t, none)) TPR :=
+  Sim.bind h fun t T => Sim.pure fun s _ hp =>
+    ⟨(show TR s (T2.val t) (TVal.val T) from ⟨hp.1.1, congrArg TVal.val hp.1.2⟩),
+      ⟨trivial, rfl⟩, trivial⟩
+
+/-- **`infer_val_full_x`** at a value that is not a thunk or a closure: the memo `VTYF(v)`;
+`infer_atom`; a projection through the type of its subject and `infer_proj`.  The spine
+(`:701-731`, the origin entry and the walk over the argument values) is the parameter
+`appV`. -/
+def valP2 (ops : AtomOps) (io : InstOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
+    (appV : Nat → K (T2 × Pend2)) (wh2 : Nat → K Nat) (infp2 : Nat → K (T2 × Pend2))
+    (infio2 : Nat → K Nat) (v : Nat) : K (T2 × Pend2) :=
+  K.read (fun s => rowD s v) >>= fun r =>
+    match r with
+    | .app _ _ => appV v
+    | .proj sn i subj =>
+      memo2 (getTyf2 (.val v)) (putTyf2 (.val v))
+        (noOg2 ((infp2 subj >>= fun p => pure p.1) >>= fun T =>
+          match T with
+          | .val tp =>
+            projType2 ops io k (guard2 ops io cmp k wh2 infio2) wh2 (fun t => pure (.val t))
+              sn i tp subj
+          | .lamTy _ _ => K.fail .internal))
+    | .lam _ _ => K.fail .internal
+    | .pi _ _ => K.fail .internal
+    | .thunk _ _ => K.fail .internal
+    | .none => K.fail .internal
+    | r =>
+      memo2 (getTyf2 (.val v)) (putTyf2 (.val v))
+        (inferAtom2 ops io lo k r >>= fun t => pure (.val t, none))
+
+theorem sim_valP {ops : AtomOps} {io : InstOps} {lo : LvlOps} {cmp : LvlCmp} (hops : ops.OK)
+    (hk : ops.KeepsInj) (hio : io.OK) (hlo : lo.OK) (hcmp : cmp.OK) {k m : Nat}
+    {O : OracleS St} {wh2 : Nat → K Nat}
+    (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m))
+    {infp2 : Nat → K (T2 × Pend2)} {infpS : Val → NM.M St (TVal × Pend)}
+    (hinfp : InfPSim env tr infp2 infpS) {infio2 : Nat → K Nat} {infioS : Val → NM.M St Val}
+    (hinf : IoSim env tr infio2 infioS) {chkS : Val → TVal → Val → NM.M St Bool}
+    {appV : Nat → K (T2 × Pend2)}
+    (happ : ∀ v X, kindV X = 7 → Sim env tr (fun s => VR s v X) (appV v)
+      (valStepS O env tr m infpS chkS infioS X) TPR) (v : Nat) (X : Val) :
+    Sim env tr (fun s => VR s v X) (valP2 ops io lo cmp k appV wh2 infp2 infio2 v)
+      (valStepS O env tr m infpS chkS infioS X) TPR := by
+  unfold valP2
+  refine Sim.readL fun s0 hI0 hv => ?_
+  obtain ⟨r, hr⟩ := get_of_lt hv.1.2
+  have hkX : kindV X = r.kind := by rw [← hv.2]; exact kind_abs hI0.wf hr
+  rw [rowD_of hr]
+  have hmono : ∀ s s', Inv s → s.Le s' → (VR s v X ∧ s.vals[v]? = some r) →
+      (VR s' v X ∧ s'.vals[v]? = some r) :=
+    fun s s' hI hle h => ⟨h.1.mono hI.wf hle, hle.vals v r h.2⟩
+  have hpre : ∀ s, Inv s → s = s0 → VR s v X ∧ s.vals[v]? = some r := by
+    rintro s - rfl; exact ⟨hv, hr⟩
+  have hval : r.isClos = false →
+      ∀ s, Inv s → (VR s v X ∧ s.vals[v]? = some r) → KR s (.val v) X :=
+    fun hcl s _ ⟨hv', hr'⟩ =>
+      ⟨⟨hv'.1, fun r' h => by rw [hr'] at h; exact Option.some.inj h ▸ hcl⟩, hv'.2⟩
+  have hatom : r.kind = 1 ∨ r.kind = 2 ∨ r.kind = 3 ∨ r.kind = 4 → r.isClos = false →
+      Sim env tr (fun s => s = s0)
+        (memo2 (getTyf2 (.val v)) (putTyf2 (.val v))
+          (inferAtom2 ops io lo k r >>= fun t => pure (.val t, none)))
+        (valStepS O env tr m infpS chkS infioS X) TPR := by
+    intro hat hcl
+    have hat' : kindV X = 1 ∨ kindV X = 2 ∨ kindV X = 3 ∨ kindV X = 4 := by rw [hkX]; exact hat
+    rw [valStepS_plain (by rcases hat' with h | h | h | h <;> rw [h] <;> decide)]
+    exact (sim_memoTyf (hval hcl) hmono (Sim.eqS (inferStepS_atom _ _ _ _ _ _ _ hat')
+      (sim_valOg (sim_inferAtom hops hk hio hlo v X r)))).pre hpre
+  cases r with
+  | none => exact Sim.fail
+  | lam n f => exact Sim.fail
+  | pi n f => exact Sim.fail
+  | thunk n f => exact Sim.fail
+  | app h args => exact (happ v X hkX).pre (by rintro s - rfl; exact hv)
+  | sort l => exact hatom (.inl rfl) rfl
+  | lit kd x => exact hatom (.inr (.inl rfl)) rfl
+  | const c ls => exact hatom (.inr (.inr (.inl rfl))) rfl
+  | var lv ty => exact hatom (.inr (.inr (.inr rfl))) rfl
+  | proj sn i subj =>
+    rw [valStepS_plain (by rw [hkX]; exact fun h => nomatch h)]
+    refine (sim_memoTyf (hval rfl) hmono ?_).pre hpre
+    refine Sim.fix fun s1 hI1 ⟨hv1, hr1⟩ => ?_
+    obtain rfl : X = .proj (s1.atoms.name sn) i (absV s1 subj) := by
+      rw [← hv1.2, hI1.wf.absV_eq hr1]; rfl
+    have hok := hI1.wf.rows v _ hr1
+    have hsb : VR s1 subj (absV s1 subj) := ⟨⟨hok.1, Nat.lt_trans hok.2 hv1.1.2⟩, rfl⟩
+    refine Sim.eqS (mS' := noOg (dropOg infpS (absV s1 subj) >>= fun T =>
+        match T with
+        | .val tp =>
+          projTailS env (whnfS (Policy.trace tr) O env m)
+            (fun entry us => guardMemoS (Policy.trace tr) (.const (s1.atoms.name sn) us) i
+              (projGuardS env (whnfS (Policy.trace tr) O env m)
+                (guardRowsS env (whnfS (Policy.trace tr) O env m) infioS) entry us))
+            finVal (s1.atoms.name sn) i (absV s1 subj) tp
+        | _ => M.fail)) (congrArg noOg (inferProjS_tail _ _ _ _ _ _)) ?_
+    refine sim_noOg ?_
+    refine Sim.bindF (R := TR) (Sim.bind ((hinfp subj _).pre (by rintro s - rfl; exact hsb))
+      fun p P => Sim.pure fun s _ hp => hp.1.1) fun T T' s2 hI2 hle2 hT => ?_
+    cases T with
+    | lamTy a b => exact Sim.fail
+    | val tp =>
+      obtain ⟨htok, rfl⟩ := hT
+      have htp : VR s2 tp (absV s2 tp) := ⟨htok, rfl⟩
+      have hfin : ∀ (t : Nat) (T : Val), Sim env tr (fun s => VR s t T)
+          (Pure.pure (T2.val t) : K T2) (finVal (some T) : NM.M St TVal) TR := fun t T =>
+        Sim.pure (b := TVal.val T) fun s _ ht =>
+          (show TR s (T2.val t) (TVal.val T) from ⟨ht.1, congrArg TVal.val ht.2⟩)
+      exact (sim_projTail (R := TR) (fin2 := fun t => Pure.pure (T2.val t)) (fin := finVal)
+        hops hk hio hwh (sim_guard hops hk hio hcmp hwh hinf) hfin sn i tp subj _
+        (absV s2 tp) _).pre (by
+          rintro s - rfl
+          exact ⟨by rw [hle2.atoms.name], htp, hsb.mono hI1.wf hle2⟩)
+
 #print axioms NM.L2.sim_ioVal
+#print axioms NM.L2.sim_valP
 
 end NM.L2
