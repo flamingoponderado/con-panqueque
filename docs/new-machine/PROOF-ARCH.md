@@ -3,7 +3,7 @@
 Scope: the verified version of the environment machine of `PROTOTYPE-SPEC.md` Part C, for
 theorem and plain-definition records, against con-leche's set model. Lean sources:
 `ConPanqueque/NM/` (build: `lake build ConPanqueque.NM`; not imported by `ConPanqueque.lean`).
-Status of what is proved is in section 8.
+Status of what is proved is in section 9; the oracle contract of units 3 and 4 in section 10.
 
 ## 1. Layers
 
@@ -60,11 +60,13 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Canon.lean` | `Val.beq`, `DecidableEq Val` | done (118); canonical forms, `vd`, `fresh` (PO-1) to do |
 | `NM/Res.lean` | `Val.Res`, supports, resolution kept by `eval` and the steps, monotone | done (382) |
 | `NM/Ok.lean` | `Val.Good`, `EvalRel`, the `eval`/`evalTop` fields of `MachineSound` | done (70) |
-| `NM/Oracle.lean` | `Oracle`, `Oracle.Sound` (what whnf asks of inference and conversion), `PtRow`, `Goods` | done (110) |
-| `NM/Iota.lean` | `certWalk`, `convAll`, `fireParams`, `iotaCerts`, `iotaFire` and `iotaFire_sound` (ι on a constructor major, case 3 certificates) | done (650) |
+| `NM/Oracle.lean` | `Oracle`, `Oracle.Sound` (what whnf asks of inference and conversion), `PtRow`, `InferRowIO`, `Goods` | done (102) |
+| `NM/Iota.lean` | `certWalk`, `convAll`, `fireParams`, `iotaCerts`, `iotaFire` and `iotaFire_sound` (ι on a constructor major, case 3 certificates) | done (651) |
+| `NM/Lit.lean` | `litToCtor`, `reduceNat` (`Nat.succ`, binary operations), `projLit` (string literal) | done (215); byte arrays to do |
+| `NM/Rescue.lean` | `peekCtor`, `rescueK`, `rescueEta`, `majorToCtor`, `Val.neverPi`, `InferSemIO.red` | done (399) |
+| `NM/Whnf.lean` | `coreStep`, `prepareMajor`, `deltaStep`, `unfoldable`, `applyAllM`/`whnfCoreM`/`whnfM` over fuel, `machine_sound`, `whnf_sound` | done (523), memo-free |
 | `NM/State.lean` | machine state, monad, `Inv`, `stable`, `mono`, supports | to do |
-| `NM/Whnf.lean` | `whnfCore`, `whnf`, `unfold` with memos | to do |
-| `NM/Iota.lean`, `NM/Lit.lean` | ι (three cases, K, rescues), literal acceleration | to do |
+| `NM/WhnfMemo.lean` | `whnfCore`, `whnf`, `unfold` WITH the memos `wcc`, `w`, `red`, `unf` over `NM/State` | to do |
 | `NM/Infer.lean` | `infer`, `infer_val`, telescopes, projection typing, `V_LAMTY` | to do |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
 | `NM/Conv.lean`, `NM/UF.lean` | conversion, pair caches, union-find with scopes | to do |
@@ -249,7 +251,32 @@ values is needed at all. Cost: one inference of the body per distinct argument.
 
 Neither is proved yet (unit 3 of stage 2).
 
-### 8.2 Nothing else so far.
+### 8.2 From unit 2 (weak-head reduction): checks L1 runs that the pseudo-code does not show
+
+None changes a verdict on a well-formed environment; each is what the row needed and the
+flat layer must either run or prove redundant.
+
+1. **ι, case 3, level count.** `iotaCerts` requires `len(mh.levels) = nlps(ctor)` next to C1.
+   `fr_root(inst_mk(lps, us))` reads as `instantiateLevelParams` only at equal lengths
+   (`Inst.mk'_inst`). At a `.plain` rule C1 implies it; at `.nested`/`.levels` rules it would
+   follow from an install invariant `EnvWF` does not state.
+2. **ι, C4.** The residual type's spine is read off the value WITHOUT reduction
+   (`Val.spine?`: a thunk's head and arguments are evaluated, no β), and its head must be a
+   constant. `Red.iota_sound` compares the indices of the syntactic residual
+   (`piResidual`), and a `RedRow` to a reduced residual would not give them. Same value as
+   `whnf_core(ct, cheap)` whenever the head is the family's constant, which `CtorWF` makes it.
+3. **Structure-η rescue.** After `infer_val(major)` the rescue is abandoned (major unchanged)
+   if the type value may read back as a Π (`Val.neverPi = false`: a `pi`, a thunk over a
+   node that is no application and no `let`, an application with no argument). On canonical
+   values this is "tag = V_PI", where the later test "head is the structure" fails anyway.
+4. **`Nat` operations returning `Bool`.** The result constant must be stored
+   (`natResult`), else the redex is stuck; needed for `Val.Res` of the result only.
+5. **`whnf`'s first test** (`whnf-tag`, undefined in the spec) is taken to be: not an
+   application, projection, thunk or constant (`Val.whnfTag`).
+6. **Scope guards of the rescues.** con-leche's rules carry three boolean guards on the
+   fabrication (`wscopedB`, `looseBVarsBounded`, leaves within the major's). The machine runs
+   none: they follow from the frames of the io row and of the reduction of the type
+   (`frame_fab`).
 
 ## 9. Status
 
@@ -292,13 +319,68 @@ Stage 2, unit 1 (done):
   `core_model` unchanged in statement and still proved.
 - `evalRel_sound`, `evalTop_sound`: the `eval` and `evalTop` fields for the concrete `eval`.
 
-Stage 2, unit 2 (in progress): `iotaFire_sound` (ι on a constructor-headed major, all of
-`Red.iota_sound`'s hypotheses discharged from the machine's checks, `EnvWF` and `Oracle.Sound`).
+Stage 2, unit 2 (done; `NM/Oracle`, `Iota`, `Lit`, `Rescue`, `Whnf`, 1890 lines). Everything
+is relative to an oracle `O` with `hO : O.Sound m` (section 10) and to
+`hin : ∀ φ, RulesInputs m φ` (from `OffBase`, con-leche's `rulesInputsS_of`):
 
-Stage 2, not started: the rest of unit 2 (ι, literals, `Quot`, lazy δ, full `whnf`), unit 3 (inference),
-unit 4 (conversion), unit 5 (driver, `nm_model`). **Next unit: 2**, beginning with ι on a
-constructor-headed major (`Red.iota_sound`, `IotaSound.lean:923`; its hypotheses have not yet
-been compared with §3.7).
+- `iotaFire_sound : Goods env all → RedFn m prep → iotaFire O env prep c us all = some (some
+  (r, rest)) → RedRow m.M (mkAppN (.const c us) (rbs all)) (mkAppN r.rb (rbs rest)) ∧ r.Good
+  env ∧ Goods env rest`. Every hypothesis of `Red.iota_sound` is discharged: head, record,
+  arity (the spine is split at the major, the rest by head congruence), level count, the
+  major's row, rule lookup, field count, `IotaCaseSem` (`Oracle.case3`), C1
+  (`Level.isEquivList`), C2 (`convAll_sound`, pins by `fireParams_sound` through
+  `instantiateList_reverse_eq_instSpine` and `NestedRead`), the recursor's telescope arity
+  (`teleArity_sound` from `peelPis`), C3 (`certWalk_sound`, by `CertsF.cert_sound`), residual
+  and C4, `m.ctor_arity`; the reduct is `RecRule.iotaReduct` by `RuleWF` and `Covers.stripLams`.
+- `litToCtor_sound` (`Red.natLit_soundU`), `reduceNat_sound` (`Red.natSucc_sound`,
+  `Red.natOp_sound`; gate `natLitStored env`), `projLit_sound` (`Red.strProj_sound`; gates
+  `strLitStored`, `strTableOk`).
+- `rescueK_sound` (K rule; the major-type comparison is run, the proof reads only
+  `Oracle.isProof`), `rescueEta_sound` (`Red.rescueEta_sound`), `majorToCtor_sound`,
+  `prepareMajor_sound`.
+- `deltaStep_sound : deltaStep env v = some (body, args) → RedRowU m.M v.rb (mkAppN body.rb
+  (rbs args))` (δ before `reapply`); `unfoldable` (rank, regular flag, name) with
+  `deltaStep_isSome_of_unfoldable`.
+- `coreStep_sound` (ζ, forcing, projection, ι, projection head, and the raw spine of §8.1 A:
+  `appStep` applies a λ-closure or thunk head to its arguments).
+- `machine_sound : ∀ n, AppFn m (applyAllM O env n) ∧ (∀ cheap, RedFn m (whnfCoreM O env n
+  cheap)) ∧ RedFn m (whnfM O env n)`, and its projections `applyAll_sound`,
+  `whnfCore_sound'`, `whnf_sound : v.Good env → whnfM O env n v = some r → RedRow m.M v.rb
+  r.rb ∧ r.Good env`.
+
+Mismatches between con-leche's lemmas and what the machine knows (unit 2):
+
+1. `Red.rescueEta_sound` takes `htmajr : Rules.Red env d tm tmaj`, a derivation; the machine
+   has a row. The lemma reads only "a ∀ reduces to itself" off it (`IORel.mem_of_red`).
+   Resolved WITHOUT a new model lemma: `InferSemIO.red` moves the io row to the normal form
+   of the type when the type is no ∀ (`Val.neverPi`, §8.2 item 3), and the lemma is applied
+   with `Red.refl`. The same shape will recur at `DefEq.structEta_sound`, `unitLike_sound`
+   and the projection guard (`GuardRowsSem` contains a `Rules.Red`): use the same adapter.
+2. The rescues need the io grade (`InferSemIO`); `MachineSound.infer` has only the full
+   grade. `Oracle.Sound.inferIO` asks for `InferRowIO`. A full row gives it for free
+   (`IORelN.of_mem`), so unit 3 may implement `inferIO` by full inference first.
+3. `MachineSound.unfold` asks `RedRowU`. That holds for δ before `reapply` (`deltaStep`);
+   `unfold` as specified ends with `apply_all`, whose β is conditional, so the machine's
+   `unfold` has `RedRow`. Either the field becomes `RedRow` (enough for `DefEq.redL_sound`)
+   or `Unfold` is instantiated by `deltaStep` and a raw spine. Decide in unit 4.
+4. `Red.rescueK_sound`: the model needs only "the major is a proof". The kept type
+   comparison and the io type of the fabrication are control flow.
+5. No mismatch at `Red.iota_sound`, but two machine checks had to be made explicit (§8.2
+   items 1, 2).
+
+Not in L1 yet (unit 2 leftovers, none blocks units 3–5):
+
+- byte arrays (`ByteArray.size`, get-as-`Nat`, field 0 of `ByteArray`: `Red.byteSize_sound`,
+  `byteGet_sound`, `byteProj_sound`; the last needs `byteLitData` as a value);
+- `Red.strOfList_soundU` (a conversion rule, unit 4);
+- the size limits of `reduce_nat` (errors of the flat layer) and the budgeted probe
+  `reduce_nat_probe`/`burn` (L1 state; conversion's concern);
+- the memos (`NM/WhnfMemo.lean` over `NM/State.lean`);
+- `Oracle.case3` and `Oracle.majorIsProof` are not implemented (unit 3: the former-sort walk
+  needs `fresh`; section 10).
+
+Stage 2, not started: unit 3 (inference), unit 4 (conversion), unit 5 (driver, `nm_model`).
+**Next unit: 3**; it starts from section 10.
 
 **Stated only:** nothing in Lean. Sections 4 (items 3, 6, 7), 6 and 7 of this note are plans.
 
@@ -318,6 +400,71 @@ been compared with §3.7).
   `hp != h`. The final machine follows the prototype.
 - PO-34 and mask exactness are not proof obligations (section 4, item 4). PO-4 is
   `nmask_sound` plus `Covers`.
+- `Whnf.lean`'s functions are `applyAllM`, `whnfCoreM`, `whnfM` (the pilot `Whnf0` keeps the
+  unsuffixed names). ι's result type is `Option (Option _)`: error / stuck / reduct.
 - **No change to the algorithm was forced by stage 1.** Two are anticipated and need the
   prototype's attention before M8: `subst` (problem 1) and the placement of `V_LAMTY`
   (problem 2).
+
+## 10. The oracle: the contract between weak-head reduction and units 3–4
+
+`NM/Oracle.lean`. Weak-head reduction is a function of an `Oracle` and proved for every
+oracle satisfying `Oracle.Sound m`:
+
+```lean
+structure Oracle where
+  conv : Val → Val → Option Bool          -- conv / conv_ty (C2, C3, C4, K's type comparison)
+  inferFull : Val → Option Val            -- infer_val_full (C3)
+  inferIO : Val → Option Val              -- infer_val (the two rescues)
+  isProof : Val → Option Bool             -- is_proof (K)
+  case3 : Bool → Name → List Level → Option Bool   -- iota_case3 isk induct cmp_lvls
+  majorIsProof : Name → Val → Option Bool -- major_is_proof (control only, no claim)
+
+structure Oracle.Sound (O : Oracle) (m : EnvModel V env) : Prop where
+  conv      : a.Good env → b.Good env → O.conv a b = some true → ConvRow m.M a.rb b.rb
+  inferFull : v.Good env → O.inferFull v = some t → InferRow m.M v.rb t.rb ∧ t.Good env
+  inferIO   : v.Good env → O.inferIO v = some t → InferRowIO m.M v.rb t.rb ∧ t.Good env
+  isProof   : v.Good env → O.isProof v = some true → PtRow m.M v.rb
+  case3     : env.find? cj = some (.ctorInfo cvj cnP cnF T) → O.case3 isK T us = some false →
+              ∀ φ, IotaCaseSem env m.M φ isK cvj us false
+```
+
+`none` is an error and propagates; `InferRowIO M e t := ∀ φ d, InferSemIO M φ d e t`;
+`PtRow M e := ∀ φ d, Frame d e → ∀ σ, FvarsOk M φ σ e → WellDenoted M φ σ ρ₀ e → eval M φ σ ρ₀
+e = pt`.
+
+**Tying the knot.** The oracle is a plain record of functions and `whnfM O env n` has its own
+fuel `n`, so no mutual definition across modules is needed:
+
+```lean
+def oracleAt : Nat → Oracle            -- fuel k: built from inferAt k, convAt k
+def whnfAt (k : Nat) := whnfM (oracleAt k) env (k + 1)    -- any fuel of its own will do
+-- inferAt (k+1), convAt (k+1) call whnfAt k and inferAt k, convAt k; oracleAt 0 answers none
+theorem oracleAt_sound : ∀ k, (oracleAt k).Sound m
+-- induction on k: step = (unit 3/4 rows, given RedFn m (whnfAt k)) ∘ (whnf_sound at oracleAt k)
+```
+
+How each field is discharged:
+
+- `conv`: unit 4's verdict row, unchanged.
+- `inferFull`: unit 3's membership row on VALUES (`infer_val_full`), not on nodes: the
+  subject is `v.rb`.
+- `inferIO`: either the io row of cheap inference, or `inferFull`'s row through
+  `IORelN.of_mem`.
+- `isProof`: `PtRow` from "the type of `v` has a type that reduces to `Sort 0`": io row of
+  `v` at `tp` plus `PropPt tp` (con-leche's `prop_pt_io`, `Sound.lean:190`, or the
+  syntactic `prf_of_isProofFast`), then `IORel` at a proposition is the point.
+- `case3`: `false` only where (a) `isK`, or the family's record says never zero at this
+  level count: `iotaNoCert_sem` (`FormerSound.lean:126`); (b) `formerNeverZero cvT us`:
+  `IotaCase.never_sound`; (c) the walk of the family's type to its sort
+  (`former_sort_walk`): `IotaCase.walk_sound`, whose premise `FormerSortSem` is `whnf` rows
+  under fresh variables (`FormerSort.sort_sound`, `pi_sound`). (a) and (b) are pure and need
+  only `m.wf.ctorHead`; (c) needs `fresh`/`vd` (M3) and `whnf_sound`.
+- `majorIsProof`: no obligation.
+
+What units 3 and 4 get from unit 2: `whnf_sound`, `whnfCore_sound'`, `applyAll_sound`
+(values in, `RedRow` between readbacks and `Val.Good` out), `deltaStep_sound` and
+`unfoldable` for lazy δ, `Val.spine?_good`, `eval_good`/`evalTrim_good`, `certWalk` as the
+model of a telescope walk on values (`pi_dom` is `eval ty ⟨inst, slots⟩`, `pi_cod(ct, a)` is
+`eval b (trimFor b ⟨inst, a :: slots⟩)`, with `clos_forallE` and `clos_cons` for the
+readbacks).
