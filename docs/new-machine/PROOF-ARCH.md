@@ -111,7 +111,9 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/Inj.lean` | `absN_inj`, `absV_inj`, `absV_eq_iff`: id equality is structural equality | done (300) |
 | `NM/L2/Eval.lean` | `eval` on the flat stores with `ev`, the leaf cache, `cval`, the origin column (`frFor`, `strictHead2`, `mkApp2`, `evalSp`); `State.COK`; `eval_sim`: refines `NM.eval`, hit or miss | done (973) |
 | `NM/L2/Subst.lean` | `vdOf`, `vdOf_row`; `subst_fix` (the `vd` shortcut); `substm` with its memo; `substm_sim`: refines `substVs` | done (539) |
-| `NM/L2/Beta.lean` | `frMake`, `betaTarget2`, `betaStep2`; `betaStep2_sim`: refines `betaStep` | done (184) |
+| `NM/L2/Beta.lean` | `frMake`, `betaTarget2`, `betaStep2`; `betaStep2_sim`: refines `betaStep`, with the origin frame `Fr` | done (220) |
+| `NM/L2/Tab.lean` | monad `K` (snapshots of the origin column at L1's policy points), `Sim` and its rules, `Inv`, `TRel`; the columns `wcc`, `w`, `red`, the budget, `sim_hook` | done (635) |
+| `NM/L2/Whnf.lean` | `applyAll2`, `whnfCore2`, `whnf2` over `Steps`; `knot_sim`: refine `applyAllS`, `whnfCoreS`, `whnfS` under `Policy.trace`, conditional on `Steps.OK` (ζ, force, projection, ι, literals, δ not yet defined) | knot done (594) |
 | `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
@@ -376,7 +378,7 @@ is right.
 | written at every strict application node evaluated (nested included) | `orgsOf`, `orgsSp`, `orgsHA` | `orgs_good`, `orgsHA_good` | L1 |
 | sites of X: β, force, ζ, δ, codomain of the full walk (mask 31) | `applyAllS`, `whnfCoreS`, `whnfS`, `walkPS` | `orgsBeta_good`, `orgsCore_good`, `orgsDelta_good`, `Clo.evOk` | L1 (20.1) |
 | sites of X' (mask 511): ι right-hand sides, domains, inference's spine arguments, `inferPi`/`inferLet`/`check_lam`, conversion rules, cheap grade | the `rc`/`rh` hooks (`rcS`, `rhS`) | `rcS_fn`, `rhS_fn`, `Clo.evOkDom`, `EvOk.letTy` | L1 except projection type walks, ι certificates, `unit_like`, `case3`, `dom0`, record top (21.1) |
-| origins recorded at `ev` misses only (nothing at a hit) | `St.clk`, `Policy.trace` | `St.Inv.weaken`; every theorem for every `Policy` | L1 (the choice is the policy's; L2-ARCH decision 8). Open: L1 must hook every `eval` call (21.1's list) |
+| origins recorded at `ev` misses only (nothing at a hit) | `St.clk`, `Policy.trace` | `St.Inv.weaken`; every theorem for every `Policy` | L1 (the choice is the policy's; L2-ARCH decision 8). Settled (L2-ARCH decision 9): the Pancake evaluator has a writing copy (`evalw*`) called only at sites L1 hooks; no further L1 hook needed |
 | **tables, flush, top level** | | | |
 | any eviction / per-declaration flush / size limit | `Policy`; `nmCoreS.Run` from any `st₀.Sub st` (flush between records) | `St.Inv.weaken`, every theorem for every `P` | L1 |
 | tables kept across declarations | `nmCoreS` | `St.Inv.stable`, `St.Inv.mono` | L1 |

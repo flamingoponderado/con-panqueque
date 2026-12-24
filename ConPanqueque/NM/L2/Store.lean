@@ -300,16 +300,15 @@ them to an L1 state (`TRel`).
 * `wcc`, `w`, `red`: the memo columns of the value rows (`VWCC`, `VW`, `VRED`), as association
   lists in write order (newest first), like L1's.
 * `burn`: the probe budget (`G_FUEL`; `none` = `NOFUEL`).
-* `olog`: GHOST (no Pancake counterpart).  One entry per point where L1 applies its `Policy`
-  (every table write of L1): the origin column at that point, newest first.  The L1 run that
-  an L2 run simulates is the one under the policy that keeps, at its `j`-th application, the
-  origins of entry `j` (`Policy.trace`; `L2-ARCH.md` decision 8). -/
+
+The origin column's history, which the simulation of the stateful functions needs (one snapshot
+per point where L1 applies its `Policy`), is not state: it is in the outcome of the monad `K`
+(`L2/Tab.lean`). -/
 structure Tabs where
   wcc : List (Nat × Nat) := []
   w : List (Nat × Nat) := []
   red : List (Nat × Nat) := []
   burn : Option Nat := none
-  olog : List (List (Nat × (Nat × Nat))) := []
 
 /-- The tables `eval` reads and writes (`L2/Eval.lean` gives their invariant, `State.COK`).
 Each memoises a pure function of ids; none is part of the store invariant `State.WF`.

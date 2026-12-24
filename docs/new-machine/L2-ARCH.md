@@ -187,6 +187,38 @@ and `out` (probe budget exhausted) maps to `out`. The final theorem is
 `checkRecord2 … s = .ok true s' → ∃ k t', checkRecordS P env k … t = … t'` followed by the
 existing `checkRecordS_sound`.
 
+9. **The origin question of section 9.4 risk 2 is settled without hooking more L1 sites**
+   (third unit). The premise "the Pancake `eval_c` writes an origin at every `ev` miss,
+   whatever the caller" was true of nm-pancake at 223c59b and is false from ffff1fd on
+   (re-read at eb8cb9e): `src/11_eval.pkt` generates TWO copies of the evaluator. `eval`,
+   `eval_c`, `force_app`, `eval_n` write no origin. `evalw`, `evalw_c`, `force_appw`,
+   `evalw_n` (the lines `//W`, `11_eval.pkt:67,76`) write `org[v] = (frame << 32 | node)` for
+   a `V_APP` value whose column is `0`, at an `ev` miss AND at an `ev` hit. The writing copy
+   is called only at β (`apply`, `apply_all`: `11_eval.pk:296,306`), ζ and the force of a
+   thunk (`core_step`: `12_red.pk:44,47` and `force_appw`), δ (`unfold`: `12_red.pk:143`,
+   only when the `VUNF` cache is empty) and the codomain of the FULL walk
+   (`13_tc.pk:119,403,432`). These are sites where L1 already has its hook (PROOF-ARCH 20.1).
+   So at every point "what L2 wrote ⊆ what L1 appended", which is what `Policy.trace` needs;
+   the L1 sites without a hook (projection type walks, ι certificates, `unit_like`, `case3`,
+   `dom0`, record top, the pure walks) use the non-writing copy in Pancake and need nothing.
+   L2 follows: `eval ops (wr : Bool)`, one definition, the flag is the copy.
+   One L1 change was needed: `putOrgs` now applies the policy at EVERY call, also with an
+   empty list (5 lines, `NM/S/State`; `nm_modelS` unchanged), so that the number of policy
+   applications of an L1 run is a function of its control flow and not of whether an origin
+   list happens to be empty. If total hooking is wanted later anyway: the direct `eval` sites
+   of `NM/S` have `EvOk` at hand (`hc.evOkDom`, `((hc.mono _).evOk (fresh_good _)).trim`,
+   root frames from `m.wf.consts`); the pure walks (`openParamsM`, `guardRowsM`, the literal
+   expansions) would each need an `orgsX` list with its goodness lemma (300–500 lines).
+10. **The stateful L2 functions live in a writer-style monad `K`** (`L2/Tab`): the outcome
+   carries the list of origin-table snapshots taken at the points where L1 applies its
+   policy (`K.snap`, `K.hook`). `Sim env tr pre m2 mS R`: from related states (`Inv`,
+   `TRel`), if the trace `tr` agrees with the run's snapshots from the L1 clock on
+   (`AgreeSeg`), the L1 computation `mS` under `Policy.trace tr` has the same outcome kind,
+   related results, related tables, and its clock advanced by the number of snapshots. The
+   snapshots are ghost: no Pancake counterpart, nothing in the state. (A ghost log in the
+   STATE was tried first and is circular: the agreement hypothesis would be needed at
+   intermediate states that the hypothesis itself quantifies over.)
+
 ## 4. Tables that are L1 state, and `Policy`
 
 | L1 table (`NM/S/State.lean`) | L2 | relation |
@@ -230,6 +262,12 @@ eviction maps to it:
   Today it is used for the origin table only. If a later Pancake version evicts another
   table inside a record, `Policy.trace` is extended to that table; no proof changes.
 
+Proved for `wcc`, `w`, `red`, `org`, `burn` (`L2/Tab`): `TRel env s t` is equality of the
+association lists read through `absV` (`absP`), `t.org = absOrg s` (the column in write
+order), equal budgets, plus one side condition `dred`: every key of `red` unfolds
+(`deltaStep`), because Pancake reads `red` AFTER the unfoldability test and L1 before. `Inv`
+(what the stateful functions keep): `WF`, `COK`, `Atoms.Inj`, valid ids in the columns.
+
 Insertion semantics to fix before U4: L1's association lists are "first entry wins";
 `tab_put` on a key that is present OVERWRITES the value (`01_tab.pk:60`). They agree where the
 Pancake code only puts after a miss. Where it puts on a present key (`T_TYT`: an entry
@@ -265,7 +303,7 @@ services are parameters (a miss may grow the atom store).
 
 | item | what L2 does | lemma needed | where |
 |---|---|---|---|
-| 3 origins recorded at `ev` misses only | `eval_c` writes `org[v]` at an `ev` miss when the column is empty, at EVERY evaluation, whatever the caller (`11_eval.pk:64`); nothing at a hit | decision 8: L1 appends `orgsOf`, `Policy.trace` keeps what L2 wrote (L1 done). Open: every origin L2 writes must be one L1 appends at the same point, so L1 needs its hook at EVERY `eval` call; the sites PROOF-ARCH 21.1 lists as not hooked (projection type walks, ι certificates, `unit_like`, `case3`, `dom0`, record top) must be hooked (same pattern as 21.1), or the Pancake `eval_c` must not write there | L1 change before the origin table (U4/U5) |
+| 3 origins recorded by the writing copy only | `evalw*` writes `org[v]` when the column is empty, at a hit or a miss, only where called (decision 9) | decision 8 + 9: L1 appends `orgsOf` at its hooks, `Policy.trace` keeps what L2 wrote; `Fr ops wr s s' L` (`L2/Eval`): the entries a run adds to the column are in `L`, none when `wr = false` | done for `eval`, β, and the knot (`sim_hook`) |
 | 4 `ORGTY` key | `tyt[(frame, node)]` read by the origin's key | frame injectivity: `absF s f = absF s f' → f = f'` (inside `absV_inj`; to be exported as `absF_inj`) | U5 |
 | 5 `SPTEL` telescope walk | domain evaluated under the untrimmed frame | `FV(e) ⊆ FV(e') → eval e (trimFor e' fr) = eval e fr` as L1 values; needs `trimFor e (trimFor e' fr) = trimFor e fr`, i.e. `nmask e ⊆ nmask e'` bitwise when the loose indices are included, INCLUDING the overflow bit (unchecked; if false at overflow, a second L1 function `spineTelS` with the same soundness proof) | L1 lemma, before U5 |
 | 6 PO-35 node walk of inference | types nodes, L1 types values | decision 7: L1 gets `inferNS` on (node, frame), sound against `TyRowS`; L2 refines it by equality | L1 change before U5 |
@@ -285,8 +323,12 @@ rates of section 9.2.
 | U3 | `L2/Subst` | `vdOf` and its recurrence; `subst_fix`; `substm` with the per-call memo; `substm_sim` | 3 (`Val.vd`, `substVs`, `substVss`) | 539 (done; est. 600–900 with `fresh` and the σ lemma, which moved to U4/U5) |
 | U4a | `L2/Beta` | `frMake` (`fr_for`/`fr_open`/`fr_make_n` as one interned trimmed frame), `betaTarget2`, `betaStep2`, `betaStep2_sim` | 3 (`peelLams`, `betaTarget`, `betaStep`) | 184 (done) |
 | L1 | `NM/S/Core`, `NM/S/State` | flush between records; `St.clk`, `Policy.trace` | - | 40 (done) |
-| L1 | `NM/S/*` | hooks at the remaining `eval` sites (section 6 item 3); `inferNS` (decision 7) | - | 300–500; 600–1,000 |
-| U4 | `L2/Tab`, `L2/Whnf` | table relation (section 4), memo columns; `apply`, `apply_all` (multi-binder β: `fr_make_n`), `whnf_core`, `core_step`, projections, δ (`unfold`, `red`), ι, literals (`Nat` operations as parameters like `AtomOps`), `whnf` | ~45 | 4,500–6,500 |
+| L1 | `NM/S/State` | `putOrgs` applies the policy at every call (decision 9) | - | 5 (done) |
+| L1 | `NM/S/*` | `inferNS` (decision 7) | - | 600–1,000 (not started) |
+| U4b | `L2/Eval` (in place), `L2/Subst` | the two copies of `eval` (`wr`), `Fr` (origin frame of a run, `Atoms.Inj` kept), `fresh2` | 1 (`fresh`) | +209 in `Eval`, +36 in `Beta`, +24 in `Subst` (done) |
+| U4c | `L2/Tab` | monad `K`, `Sim` and its rules, `Inv`, `TRel`, the columns `wcc`/`w`/`red`, the budget, the origin hook | 8 (table operations, `tick`, `putOrgs`) | 635 (done) |
+| U4d | `L2/Whnf` | the knot `applyAll2`/`whnfCore2`/`whnf2` over `Steps`; `knot_sim` | 6 (`applyAllS`, `whnfCoreS`, `whnfS`, `memo`, `forceThunkS`, `applyHeadS`) | 594 (done) |
+| U4e | `L2/Env`, `L2/Whnf*` | the constant table as L2 state (kind, level-parameter count, value node, `VUNF`, constructor and recursor data); the five steps of `Steps`: `core_step` (ζ, `force_appw`, λ/thunk/projection head, ι), `reduce_proj_core`, literals, `unfoldable`, `unfold` | ~35 | 3,000–4,500 |
 | U5 | `L2/Infer` | `infer`, cheap grade, `check`, spine walk (items 5, 6), `is_proof` readers, origins (items 3, 4) | ~60 | 6,000–9,000 |
 | U6 | `L2/Conv` | `conv_t`, lazy δ, η, unit, closure congruence with guard, pair caches, `Nat` probe | ~50 | 5,000–7,500 |
 | U7 | `L2/Record` | record driver, flush, `checkRecord2_sim`, composition with `nm_modelS` | ~8 | 800–1,200 |
@@ -311,10 +353,24 @@ rates of section 9.2.
   (`VTAG` is neither `V_LAM` nor `V_THUNK`). The Pancake proof needs this one case of
   `apply_all` before U4 defines the rest.
 - `fr_for`'s shortcut and `frc`: section 2.3.
+- `eval`/`evalw`: one L2 definition with a flag. The Pancake copies differ only in the `//W`
+  lines.
+- The knot (`L2/Whnf`) is written call for call like L1's, by recursion on fuel. Pancake's
+  `whnf_core_run` and `whnf` are loops that write `wcc`/`w` for the values on the PATH and
+  in another order (and write the self entry `wcc[v] = v` for a stuck value, which L2 also
+  does, through `memo2`); L2's recursion writes one entry per recursive call on return. The
+  Pancake proof must show the loops leave the same association lists (same keys, same
+  values; the order differs only among keys written by one loop run, and L1's lists are
+  read by `assoc` only: if the order cannot be matched, `TRel` is weakened from list
+  equality to equal lookups, which every rule of `L2/Tab` already tolerates except
+  `sim_put*`).
+- L1 reads `deltaStep` before the `red` column, Pancake reads `VRED` after `unfoldable`;
+  L2 follows Pancake and `TRel.dred` bridges.
+- `K.snap`/`K.hook`: the policy points. No Pancake text.
 - Literals: node tags `N_NAT..N_BYTES` map to value tags by `t - 6`; L2 has one `lit kind x`
   row with the same `kind` on both sides.
 
-## 9. Status (2026-12-24, after the second unit)
+## 9. Status (2026-12-24, after the third unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
@@ -332,6 +388,13 @@ rates of section 9.2.
 | **`subst_fix`** | `L2/Subst` | in a well-formed store, `(absV s v).vd ≤` every level of `τ` ⇒ `substVs τ (absV s v) = absV s v` |
 | **`substm_sim`** (`go_gos_sim`) | `L2/Subst` | `substm σ k v s = .ok (r, s')` ⇒ `s.Le s'`, `s'.WF`, `s'.c = s.c`, `r` a value id, `absV s' r = substVs (absσ s σ) (absV s v)` |
 | `frMake_spec`, `betaTarget2_spec`, **`betaStep2_sim`** | `L2/Beta` | one round of `apply_all` at a λ-closure: `betaStep2 ops k f a rest s = .ok ((v, rest'), s')` ⇒ growth, `WF`, `COK`, and `NM.betaStep b inst slots (absV a) (rest.map absV) = some (absV s' v, rest'.map absV)` where `absV s f = .lam ty b inst slots` |
+| `eval_sim`, `betaStep2_sim` (extended) | `L2/Eval`, `L2/Beta` | additionally `Fr ops wr s s' (orgsOf …)` (resp. `orgsSp`, `orgsBeta`): the tables of `L2/Tab` untouched, `Atoms.Inj` kept (under `AtomOps.KeepsInj`), and every entry the run added to the origin column is, read through `absO` in any later state, one of L1's origins of that evaluation; none if `wr = false` |
+| `fresh2_spec`, `fresh2_eq` | `L2/Subst` | `fresh(vd, ty)` of `10_store.pk:412-416` interns `var (max l (vd ty)) ty`; it is L1's `fresh l ty` when `vd ty ≤ l` |
+| `Sim.bind`, `Sim.bindL`, `Sim.readL`, `Sim.fix`, `Sim.pre`, `Sim.weaken`, `Sim.pure`, `Sim.fail`, `Sim.read`, `Sim.lift` | `L2/Tab` | the rules of the simulation relation of decision 10 |
+| **`sim_hook`** | `L2/Tab` | an `M` computation with `Fr ops wr s s' L`, followed by a snapshot, simulates `putOrgs (Policy.trace tr) L` |
+| `sim_getWcc/W/Red`, `sim_putWcc/W/Red`, `sim_tick`, `sim_snap` | `L2/Tab` | the columns and the budget against L1's table operations under the trace policy |
+| `kind_abs`, `projHead2_spec`, `sim_memo`, `sim_force`, **`sim_applyHead`** | `L2/Whnf` | a row and its value have the same constructor; the projection test of `whnf_core_full`; the memo rule; the force of a thunk head; one round of `apply_all` (β with the hook, or one spine) |
+| **`knot_sim`** | `L2/Whnf` | for `ops` with `AtomOps.OK`, `KeepsInj` and steps with `Steps.OK`: at every fuel `applyAll2`, `whnfCore2` (both grades), `whnf2` simulate `applyAllS`, `whnfCoreS`, `whnfS` under `Policy.trace tr` |
 | `st0_wf`, `ops0_ok`, `run6_l1` | `L2/Smoke` (not in the default build) | `State.WF` (with `NodesOK` on seven nodes) and `AtomOps.OK` have models; `eval_sim` applied to a concrete run |
 | `nm_modelS` (re-proved) | `NM/S/Core` | unchanged statement; `nmCoreS.Run` now admits a flush before a record |
 
@@ -340,10 +403,24 @@ row for a two-argument application, `ev`/`org`/`cval`/leaf-cache entries, a seco
 hit that changes nothing); `substm` on a spine and on a closure, and above the value's depth;
 one β step with an argument left over.
 
-L1 statement changes: none in `nm_model`, `nm_modelS` (text and axioms). Changed definitions
+`knot_sim` is CONDITIONAL on `Steps.OK`: the five steps (`core`, `proj`, `lit`, `unf`,
+`delta`) are parameters with their simulation statements, not yet defined (U4e). What the
+knot itself does (force, β rounds, the three memos, the projection loop, the budget tick, the
+order of the tests in `whnf`) is proved outright.
+
+L1 statement changes: none in `nm_model`, `nm_modelS` (text and axioms). Third unit:
+`putOrgs` applies the policy also for an empty list (decision 9). Changed definitions
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
+
+Assumed as parameters (third unit): `AtomOps.KeepsInj` (the level services keep the atom
+stores hash-consed; separate from `AtomOps.OK` because `eval` alone does not need it and the
+smoke model's `ops0` is not hash-consing); `Steps.OK`. Obligation that `Steps.OK.unf` will
+raise: `unf v = (deltaStep env X).isSome` needs "the stored value of a definition
+evaluates" (`deltaBody` is `some`), an eval-totality fact L1 has only inside soundness
+proofs (from `EnvModel.wf.consts`); to be exported as an L1 lemma or carried in the L2
+environment invariant.
 
 Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectivity only),
 `Atoms.OK` (instance `0` identity, level list `0` empty), `NodesOK` of the initial state.
@@ -358,7 +435,11 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | tables of `eval` (U2: 4 tables, 3 row kinds) | +302 in `Eval`, +55 in `Store` | 0 | 90 per table |
 | `L2/Subst` (U3) | 539: 95 definitions, 444 proof | 3 | 180 |
 | `L2/Beta` (first piece of U4) | 184: 45 definitions, 139 proof | 3 | 61 |
-| `L2/Smoke` | 270 | - | - |
+| two copies of `eval` + `Fr` (U4b) | +209 in `Eval`, +36 in `Beta` | 0 | - |
+| `fresh2` | 24 | 1 | 24 |
+| `L2/Tab` (one-time: monad, rules, 4 tables, hook) | 635 | 8 | 80 |
+| `L2/Whnf` (the knot) | 594: 190 definitions and statements, 400 proof | 6 | 99 |
+| `L2/Smoke` | 278 | - | - |
 | L1 (flush, clock, trace policy) | 40 | - | - |
 
 - A table that memoises a pure function costs about 90 lines once its row is stated in the
@@ -367,31 +448,43 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 - `substm` cost 180 lines per L1 function, above the 112 of `eval`: three closure cases that
   are copies (lam, pi, thunk; 20 lines each), the memo, and `subst_fix` (60 lines), which is
   a fact about the STORE (canonical spines) that L1 did not have.
-- Every build of the L2 modules takes under 5 s; both units took one session each.
+- The stateful layer is NOT more expensive per function than the pure one once the rules of
+  `Sim` exist: the knot cost 99 lines per L1 function against L1's own ~120. The reason is
+  that `Sim.bind` carries the invariant, the growth, the table relation and the clock, so a
+  case of the knot is one `Sim.bind` per call plus the monotonicity of the relation of the
+  values in scope (`VR.mono`). The one-time cost was 635 (`Tab`) + 209 (`Fr`).
+- Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
-Unchanged in total, with the lower half better supported: **20–34k lines for L2 ⟶ L1**
-(done: 2,757 without the smoke module). Per-function rate for pure functions 110–180; the
-stateful units (U4–U6) are still unmeasured, and they carry the table relation of section 4
-and now also the trace policy (decision 8), so the 110–150 assumed for them is a floor.
-New L1 work found by this unit: hooks at the remaining `eval` sites (300–500 lines by the
-rate of PROOF-ARCH 21.1) and `inferNS` (600–1,000). U9 and U10 as before.
+**18–30k lines for L2 ⟶ L1** (was 20–34k; done: 4,273 without the smoke module). The
+stateful rate is now measured (80–100 lines per function for table plumbing and control
+flow), below the 110–150 assumed, and the 300–500 lines of L1 hooks are not needed
+(decision 9). Not yet measured: functions that build values AND walk the environment (ι,
+literals, the spine walk of inference), where the pure rate of 110–180 applies on top; and
+the constant table (U4e), a one-time cost like `Store` (500–800). L1: `inferNS` 600–1,000 as
+before. U9 and U10 as before.
 
 ### 9.4 Risks
 
 1. **Tables steering control flow need equality, not inclusion** (section 4). Unchanged. The
    Pancake engine is still being edited; it must stay rule for rule equal to L1
    (PROOF-ARCH §9.0) or the difference must be one of section 6's refinements.
-2. **Origins: the Pancake writes at every `ev` miss, L1 only where a hook is** (section 6
-   item 3). `Policy.trace` can drop entries, not add them. Until L1 hooks every `eval` call
-   the origin tables cannot be related by equality at the unhooked sites. This is the first
-   thing to settle in U4, because `whnf_core` already reads nothing from `org` but writes it.
+2. **Origins**: settled (decision 9). Residual risk: the Pancake engine is still edited;
+   every NEW call of `evalw*` must be at a site where L1 hooks, and `evalw` at a site must
+   write only origins of the list L1 appends there (`orgsOf` of the same node and frame).
+   The codomain of the full walk (`13_tc.pk:403,432`) writes only when `full`; whether L1's
+   hook there (PROOF-ARCH 20.1) fires in both grades was not re-checked: if it does, the
+   trace policy absorbs the difference; it must fire at least in the full grade.
 3. **PO-35**: decided (decision 7); the cost moved to L1 and is an estimate.
 4. **`SPTEL` (item 5)** depends on an unchecked mask-inclusion fact at overflow.
 5. **Injectivity of atoms** is assumed: the level store must be hash-consed without
    normalisation and `linst` must return the id of exactly `Level.subst`.
-6. **Literals** are static in `Atoms`; `Nat` literal reduction creates literals (U4).
+6. **Literals** are static in `Atoms`; `Nat` literal reduction creates literals (U4e). At
+   nm-pancake eb8cb9e numerals above 2^32 are ids of DIGIT STRINGS in the front end's name
+   store with no arithmetic in the engine (`docs/LAYOUT-CHANGES.md`): the literal contract
+   is then "small results, or a failure", and `Atoms.Inj` for literals needs "no leading
+   zeros" from the front end.
 7. **`findIx` twin vs table**: `T_VT`'s slot holds 32 hash bits, `Tab64` holds the key in the
    slot: new table models (PLAN §1.4). `T_EV` is now L2 state as an association list:
    "`tab_get`/`tab_put` on `Tab64` = `assoc`/cons, never dropping inside a region" is a
@@ -403,20 +496,30 @@ rate of PROOF-ARCH 21.1) and `inferNS` (600–1,000). U9 and U10 as before.
 
 ### 9.5 Next piece
 
-U4, in this order: (1) L1 hooks at the unhooked `eval` sites, or the decision that the
-Pancake `eval_c` takes a flag; (2) `fresh` (β is done: `L2/Beta`); (3) the table relation
-`TRel` for `wcc` with `Policy.trace`, then the knot `apply_all`/`whnf_core`/`whnf`
-(`applyAllS`, `whnfCoreS`, `whnfS` of `NM/S/Whnf.lean`): the force of a thunk head, the loop
-over `betaStep2`, ζ, projections, ι with the stored recursor data, literals with a contract
-for the bignum operations like `AtomOps`, the memos `w` and `red`. The Pancake packing facts
-β adds to section 10: `fr_open` and `fr_make_n` build the row `frMake` interns (in
-particular `fr_make_n` fails with `E_INTERNAL` where a used binding is `0`, and L2a does not
-fail there: L2 fails more often is allowed, the Pancake failing more often than L2a is a
-refinement L2b must state as "fails or agrees").
+U4e, in this order: (1) `L2/Env`: the constant table as state with its invariant against
+`env` (kind, number of level parameters, value node and its root frame, the `VUNF` column as
+a pure-function cache like `cval`), and the eval-totality lemma for stored values; (2)
+`Steps.unf`, `Steps.delta` (`unfoldable`, `unfold`: `evalw` of the stored value under the
+instance frame, `orgsDelta`) with `Steps.OK.unf/delta`; (3) the thunk part of `Steps.core`:
+ζ (`evalw` of the value, one frame cons, `evalw` of the body: the pieces are `frMake` and
+`eval_sim`) and `force_appw` (`evalHeadArgs`, which is NOT `evalSp`: the head is evaluated,
+not looked up; a new 150-line recursion with `orgsHA`); (4) projection head and
+`reduce_proj_core`; (5) ι with the stored recursor data; (6) literals. Then L1 `inferNS`.
+The Pancake packing facts β adds to section 10: `fr_open` and `fr_make_n` build the row
+`frMake` interns (in particular `fr_make_n` fails with `E_INTERNAL` where a used binding is
+`0`, and L2a does not fail there: L2 fails more often is allowed, the Pancake failing more
+often than L2a is a refinement L2b must state as "fails or agrees").
 
 ## 10. Facts the Pancake program must satisfy that L2 assumes and nobody has checked against the source
 
-"Read" = compared with the source text by eye in this or the previous unit; none is a proof.
+"Read" = compared with the source text by eye; none is a proof. Rows without a commit id
+were read at nm-pancake 223c59b/77a948f (first two units) and not re-read; line numbers of
+the third unit are at eb8cb9e. `docs/LAYOUT-CHANGES.md` of nm-pancake (untracked there at the
+time of reading, describes eb8cb9e against 223c59b) was read at the end of the third unit:
+it changes nothing L2a models (rows written whole; `CVB` validity by generation stamp
+instead of clearing, which is the same "emptied when value ids die"; big numerals, see 9.4
+risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `LSQB`,
+`SIPB`) belong to U5/U6.
 
 | fact | where L2 uses it | status |
 |---|---|---|
@@ -433,7 +536,11 @@ refinement L2b must state as "fails or agrees").
 | `T_EV` keeps every entry inside a region; `tab_get` returns the value last put for the key | `Caches.ev` as an association list | growth read (`01_tab.pk`); probe not |
 | the leaf cache slot is `((inst + 1) << 32 | n) * GOLD >> 48`, the key is compared in full | `lcSlot`, `lcGet` | read (`11_eval.pk:19-27`) |
 | `CVB[c]` is written only with `intern(V_CONST, c, 0)` and is emptied when value ids die | `CvRow`, flush | write read; reset not checked |
-| the `org` column is written only when it is `0`, with the key `(trimmed frame, node)` of the `ev` entry just put | `evPut`, `EvRow` for `org` | read (`11_eval.pk:61-64`) |
+| the `org` column is written only by the `//W` lines, only when it is `0`, only for a `V_APP` value, with the key `(trimmed frame, node)` of the `ev` entry just put or just hit | `orgW`, `Fr`, `EvRow` | read at eb8cb9e (`11_eval.pkt:67,76`) |
+| `evalw`/`evalw_c`/`force_appw`/`evalw_n` are called only from β, ζ, thunk force, δ (empty `VUNF`), codomain of the full walk | decision 9; `Sim` of each such site uses `K.hook` | read at eb8cb9e (`11_eval.pk:296,306`, `12_red.pk:44,47,143`, `13_tc.pk:119,403,432`) |
+| `fresh(vd, ty)` interns `V_VAR` at level `max(vd, VVD(ty))` | `fresh2` | read at 1c8cc58 (`10_store.pk:412-416`) |
+| `whnf_core_run`/`whnf` leave in `VWCC`/`VW` the entries L2's recursion writes (section 8); `VRED` is read after `unfoldable` and written once after `apply_all`; `burn` is called once per δ, before `unfold` | `memo2`, `whnfCore2`, `whnf2`, `tick2` | read at 1c8cc58 (`12_red.pk:13-117`), order of writes NOT matched |
+| the level services never merge or rename level, level-list, instance ids | `AtomOps.KeepsInj` | not checked |
 | `force_app` at a strict head: `apply_all` reduces to `mk_app` | `eval` calls `mkApp2` | not checked (needs `apply_all`'s first case) |
 | `region_reset` empties `T_EV`, `LCB`, `CVB`, the `org` column and every table of section 4 together with the stores | flush = empty state | not checked beyond the call site |
 | the `vd` column of a row is the recurrence of `vdOf_row`; of a frame, the maximum over entries and far list | `vdOf`, `fvdOf` | read for `intern`, `mk_app`; frames (`fr_commit`, `far_cons`) not |
