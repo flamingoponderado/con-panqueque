@@ -105,7 +105,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/S/ConvRules.lean` | `convPiS`, `extRuleS`, `lamsRuleS`, `convUStepS`, `appRuleS`, `natRuleS`, `unfoldS`, `oneSidedS`, `deltaPhaseS`, `lazyStepS`; `HdFnS`, `headTyS` (`IO_VAL` at a projection head, 20.4) | done (876) |
 | `NM/S/ConvEta.lean` | `setaRuleS`, `extMoreS`, `unitRuleS`, `moreStepS` | done (247) |
 | `NM/S/ClosCongr.lean` | `pairEqS`, `entriesEqS`, `sameClosS` (entry loop under a guard, `GdFnS`; 21.2), `sameClosS_sound` | done (137) |
-| `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (325) |
+| `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS` (since L2's eleventh unit: the literal step is `reduceLitS`, the probe's gate a `Nat` literal; L2-ARCH 9.7 items 8, 9), `probeB`, `convS_sound`, `machineOracleS_sound` | done (327) |
 | `NM/S/Core.lean` | `engineRecordS`, `checkRecordS`, `checkRecordS_sound`, `nmCoreS` (tables retained across declarations, any flush policy), `nm_modelS` | done (164) |
 | `NM/L2/Store.lean` | layer L2 (`L2-ARCH.md`): atoms, node/value/frame rows, the tables of `eval` (`Caches`), `absN`/`absV`/`absF`, `NodesOK` (ingest invariant), `State.WF` (canonical spines), `State.Le`, `absN_ext`, `absV_le`, `absF_le`, `internV_spec`, `internF_spec` | done (761) |
 | `NM/L2/Inj.lean` | `absN_inj`, `absV_inj`, `absV_eq_iff`: id equality is structural equality | done (300) |
@@ -127,6 +127,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/Check.lean` | `check_lam` on ids after the reduction of the type (`sim_checkLamW` against `checkLamTail`), the id tests, `check_ty` under the verdict memo (`sim_checkT` against `checkS`) | done (440) |
 | `NM/L2/Walk.lean` | the application walk on ids: the step at a type value (`sim_walkVal`) and at a λ-type with its origin (`sim_walkLam`), `sim_walkP` against `walkPS`, the `N_APP` arm (`appSpine_spec`, `sim_inferApp`), the node step (`sim_nodeStep` against `nodeStepS`; the projection arm a parameter); `PT` (an origin belongs to its type) is in `L2/TyKey` | done (983) |
 | `NM/L2/Knot.lean` | the fuel knots of inference on ids: `inferIO2`/`inferION2` and `inferP2`/`infer2`/`check2`, with `knotIO_sim`, `knot2_sim`, `knot2_flat` against `inferIOS`/`inferIONS` and `inferPS`/`inferNS`/`checkS`, over the oracle contract `Orc2.OK` and four arms that are still parameters (`Arms.OK`: the value steps of both grades, `infer_proj` at both grades); the literal leaf (`sim_litTy`, `leaf2_ok`); the cheap node step (`sim_inferPiIO`, `sim_nodeStepIO`) | knot done (615) |
+| `NM/L2/Conv.lean` | conversion on ids, first part: the pair caches (`sim_getPos`, `sim_putPos`, `sim_getNeg`, `sim_putNeg`, `posHit_abs`, `negHit_abs`), `cv` (`cvShell`, `sim_cvShell` against `convTS`), the fuel knot `convT2`/`lazy2`/`convU2` over three rules that are still parameters (`CvArms`, `knotCv_sim`), and the tower of oracle levels (`Orc6`, `Parts`, `orcAt2`, `tower_ok` against `machineOracleS`; `knot2_tower`: `knot2_flat` without `CvSim`). L2-ARCH decisions 20, 21, section 9.7 (L1 against `14_cv.pk`) | done (702) |
 | `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
@@ -375,7 +376,7 @@ is right.
 | `same_origin` (18.5, 19.3) | `sameOrgS`, `orgPair`, `sameCS` | `sameOrgS_sound`, `sameCS_sound` | L1 (memo-free: with the empty origin hint) |
 | in-progress guard (`NM_SIP`) | `sipGuard`, state `sip` | `sipGuard_spec` (`GdFnS`) | L1 (21.2) |
 | no `is_proof` at sort/`∀` pairs by tag | `Val.isSortPi` in `convTS` | none needed (skipping a rule) | L1 |
-| lazy δ with the `Nat` step: closed side alone; open side under budget 32 and only against a literal (18.3) | `lazyStepS`, `natStepS`, `natProbeS`, `natRuleS` | `lazyStepS_sound`, `natProbeS_sound`, `natRuleS_sound` | L1 (memo-free: closed side only) |
+| lazy δ with the literal step (`reduceLitS`): closed side alone; open side under budget 32 and only against a `Nat` literal (18.3) | `lazyStepS`, `natStepS`, `natProbeS`, `natRuleS` | `lazyStepS_sound`, `natProbeS_sound`, `natRuleS_sound` | L1 (memo-free: closed side only) |
 | same-head attempt: regular outright, abbreviation under budget 32 | `deltaPhaseS`, `probeB` | `deltaPhaseS_sound`, `probeB_spec` | L1 (memo-free: regular only) |
 | stuck phase: `app_rule` with the spine walk `spineT` | `stuckStepS`, `appRuleS`, `spineTS` | `stuckStepS_sound`, `appRuleS_sound`, `spineTS_sound` | L1 (both) |
 | the spine walk as a telescope (`SPTEL`) | - | `trimFor_rb` (same readbacks) | L2 refinement (21.4 item 5) |
@@ -1830,8 +1831,11 @@ binder's domain peeled `|as|` times must be a sort).
 ### 18.3 The literal gate of the `Nat` probe (`PGATE`), stateful only
 
 `natProbeS v other`: a closed side runs outright; an open side is probed (budget 32) only
-when the OTHER side is a literal by tag (`.lit _`). `lazyStepS` passes the other side
-(`nat a b`, `nat b a`). No claim is involved: not probing is "no reduct".
+when the OTHER side is a `Nat` literal by tag (`.lit (.natVal _)`; it was `.lit _` until L2's
+eleventh unit: the Pancake gate `ISLIT` is `V_NAT`/`V_BIG`). The step itself is `reduceLitS`
+(the `Nat` cases, then the byte-array cases, as `reduce_nat` has them; it was `reduceNatS`).
+`lazyStepS` passes the other side (`nat a b`, `nat b a`). No claim is involved: not probing
+is "no reduct".
 
 ### 18.4 The cheap pre-test of the untyped unit rule (stateful only)
 
