@@ -129,17 +129,18 @@ def Covers (e : Expr) (env : List Val) : Prop :=
   ∀ i, e.hasLooseBVar i = true → ∃ v, env[i]? = some v ∧ v.isDummy = false
 
 mutual
-/-- **Well-formed values**: every closure's environment covers its node, hereditarily. -/
+/-- **Well-formed values**: every closure's environment covers its node, and `dummy` occurs
+only as an environment slot, hereditarily. -/
 def Val.WF : Val → Prop
   | .dummy => True
   | .sort _ => True
   | .lit _ => True
   | .const _ _ => True
-  | .var _ ty => ty.WF
+  | .var _ ty => ty.WF ∧ ty.isDummy = false
   | .lam ty body _ env => Covers (.lam ty body) env ∧ WFs env
   | .pi ty body _ env => Covers (.forallE ty body) env ∧ WFs env
-  | .app h args => h.WF ∧ WFs args
-  | .proj _ _ v => v.WF
+  | .app h args => (h.WF ∧ WFs args) ∧ h.isDummy = false ∧ ∀ x ∈ args, x.isDummy = false
+  | .proj _ _ v => v.WF ∧ v.isDummy = false
   | .thunk e _ env => Covers e env ∧ WFs env
 /-- All of a list are well formed. -/
 def WFs : List Val → Prop
@@ -249,11 +250,11 @@ theorem Val.rb_closed : ∀ (v : Val), v.WF → v.rb.looseBVarsBounded 0 = true
   | .app hd args, h => by
     rw [Val.WF] at h
     rw [Val.rb]
-    exact mkAppN_closed (Val.rb_closed hd h.1) (rbs_closed args h.2)
+    exact mkAppN_closed (Val.rb_closed hd h.1.1) (rbs_closed args h.1.2)
   | .proj _ _ v, h => by
     rw [Val.WF] at h
     rw [Val.rb, Expr.looseBVarsBounded]
-    exact Val.rb_closed v h
+    exact Val.rb_closed v h.1
   | .thunk e i env, h => by
     rw [Val.WF] at h
     rw [Val.rb]

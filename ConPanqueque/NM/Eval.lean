@@ -126,13 +126,25 @@ theorem rb_mkApp (f : Val) (more : List Val) :
   | cons x xs =>
     cases f <;> simp only [mkApp, Val.rb, rbs_append, mkAppN_append]
 
-theorem WF_mkApp {f : Val} {more : List Val} (hf : f.WF) (hm : WFs more) : (mkApp f more).WF := by
+theorem WF_mkApp {f : Val} {more : List Val} (hf : f.WF) (hfd : f.isDummy = false)
+    (hm : WFs more) (hmd : ∀ x ∈ more, x.isDummy = false) : (mkApp f more).WF := by
   cases more with
   | nil => exact hf
   | cons x xs =>
-    cases f <;> simp only [mkApp, Val.WF] <;> first
-      | exact ⟨hf, hm⟩
-      | (rw [Val.WF] at hf; exact ⟨hf.1, hf.2.append hm⟩)
+    cases f with
+    | dummy => exact nomatch hfd
+    | app h args =>
+      rw [Val.WF] at hf
+      show (Val.app h (args ++ x :: xs)).WF
+      rw [Val.WF]
+      refine ⟨⟨hf.1.1, hf.1.2.append hm⟩, hf.2.1, fun y hy => ?_⟩
+      rcases List.mem_append.mp hy with hy | hy
+      · exact hf.2.2 y hy
+      · exact hmd y hy
+    | _ =>
+      show (Val.app _ (x :: xs)).WF
+      rw [Val.WF]
+      exact ⟨⟨hf, hm⟩, hfd, hmd⟩
 
 theorem isDummy_mkApp {f : Val} {more : List Val} (hf : f.isDummy = false) :
     (mkApp f more).isDummy = false := by
@@ -161,7 +173,8 @@ theorem Frame.rb_bvar {fr : Frame} (hwf : WFs fr.slots) {i : Nat} {v : Val}
 theorem eval_evalSp_rb : ∀ (e : Expr) (fr : Frame), fr.WF e →
     (∀ v, eval e fr = some v → v.rb = fr.rb e ∧ v.WF ∧ v.isDummy = false) ∧
     (∀ h args, evalSp e fr = some (h, args) →
-      Expr.mkAppN h.rb (rbs args) = fr.rb e ∧ h.WF ∧ WFs args ∧ h.isDummy = false) := by
+      Expr.mkAppN h.rb (rbs args) = fr.rb e ∧ h.WF ∧ WFs args ∧ h.isDummy = false ∧
+        ∀ x ∈ args, x.isDummy = false) := by
   intro e
   induction e with
   | bvar i =>
@@ -175,7 +188,7 @@ theorem eval_evalSp_rb : ∀ (e : Expr) (fr : Frame), fr.WF e →
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
       obtain ⟨hg, hd⟩ := Frame.lookup_some h
       exact ⟨(Frame.rb_bvar hwf.slots hg).symm, WFs_iff.mp hwf.slots v (List.mem_of_getElem? hg),
-        trivial, hd⟩
+        trivial, hd, fun _ hx => nomatch hx⟩
   | fvar _ _ =>
     intro fr _
     refine ⟨fun v h => ?_, fun h args hs => ?_⟩
@@ -198,7 +211,7 @@ theorem eval_evalSp_rb : ∀ (e : Expr) (fr : Frame), fr.WF e →
     · rw [evalSp] at hs
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs)
       exact ⟨by simp [Val.rb, rbs, Expr.mkAppN, Frame.rb, clos, Expr.instantiateLevelParams,
-        Expr.instantiateList], trivial, trivial, rfl⟩
+        Expr.instantiateList], trivial, trivial, rfl, fun _ hx => nomatch hx⟩
   | lit l =>
     intro fr _
     refine ⟨fun v h => ?_, fun h args hs => by rw [evalSp] at hs; exact nomatch hs⟩
@@ -212,14 +225,14 @@ theorem eval_evalSp_rb : ∀ (e : Expr) (fr : Frame), fr.WF e →
     refine ⟨fun v h => ?_, fun h args hs => ?_⟩
     · rw [eval, Option.map_eq_some_iff] at h
       obtain ⟨w, hw, rfl⟩ := h
-      obtain ⟨h1, h2, -⟩ := (ih fr hwe).1 w hw
-      exact ⟨by rw [Val.rb, h1]; exact (clos_proj ..).symm, by rw [Val.WF]; exact h2, rfl⟩
+      obtain ⟨h1, h2, h3⟩ := (ih fr hwe).1 w hw
+      exact ⟨by rw [Val.rb, h1]; exact (clos_proj ..).symm, by rw [Val.WF]; exact ⟨h2, h3⟩, rfl⟩
     · rw [evalSp, Option.map_eq_some_iff] at hs
       obtain ⟨w, hw, he⟩ := hs
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj he
-      obtain ⟨h1, h2, -⟩ := (ih fr hwe).1 w hw
+      obtain ⟨h1, h2, h3⟩ := (ih fr hwe).1 w hw
       exact ⟨by rw [rbs, Expr.mkAppN, Val.rb, h1]; exact (clos_proj ..).symm,
-        by rw [Val.WF]; exact h2, trivial, rfl⟩
+        by rw [Val.WF]; exact ⟨h2, h3⟩, trivial, rfl, fun _ hx => nomatch hx⟩
   | lam ty b _ _ =>
     intro fr hwf
     refine ⟨fun v h => ?_, fun h args hs => by rw [evalSp] at hs; exact nomatch hs⟩
@@ -246,13 +259,16 @@ theorem eval_evalSp_rb : ∀ (e : Expr) (fr : Frame), fr.WF e →
     have spine : ∀ (fr : Frame), fr.WF (.app f a) → ∀ h args v,
         evalSp f fr = some (h, args) → eval a fr = some v →
         Expr.mkAppN h.rb (rbs (args ++ [v])) = fr.rb (.app f a) ∧ h.WF ∧ WFs (args ++ [v]) ∧
-          h.isDummy = false := by
+          h.isDummy = false ∧ ∀ x ∈ args ++ [v], x.isDummy = false := by
       intro fr hwf h args v hs hv
-      obtain ⟨h1, h2, h3, h4⟩ := (ihf fr ⟨hwf.slots, hwf.covers.app.1⟩).2 h args hs
-      obtain ⟨h5, h6, -⟩ := (iha fr ⟨hwf.slots, hwf.covers.app.2⟩).1 v hv
-      refine ⟨?_, h2, h3.append (by rw [WFs]; exact ⟨h6, trivial⟩), h4⟩
-      rw [rbs_append, show rbs [v] = [v.rb] from rfl, mkAppN_append_one, h1, h5]
-      exact (clos_app ..).symm
+      obtain ⟨h1, h2, h3, h4, h7⟩ := (ihf fr ⟨hwf.slots, hwf.covers.app.1⟩).2 h args hs
+      obtain ⟨h5, h6, h8⟩ := (iha fr ⟨hwf.slots, hwf.covers.app.2⟩).1 v hv
+      refine ⟨?_, h2, h3.append (by rw [WFs]; exact ⟨h6, trivial⟩), h4, fun x hx => ?_⟩
+      · rw [rbs_append, show rbs [v] = [v.rb] from rfl, mkAppN_append_one, h1, h5]
+        exact (clos_app ..).symm
+      · rcases List.mem_append.mp hx with hx | hx
+        · exact h7 x hx
+        · rw [List.mem_singleton.mp hx]; exact h8
     refine ⟨fun v h => ?_, fun h args hs => ?_⟩
     · rw [eval] at h
       have ht := trimFor_WF hwf
@@ -261,8 +277,8 @@ theorem eval_evalSp_rb : ∀ (e : Expr) (fr : Frame), fr.WF e →
       · split at h
         · rename_i hd args w hs hw
           obtain rfl := Option.some.inj h
-          obtain ⟨h1, h2, h3, h4⟩ := spine _ ht hd args w hs hw
-          exact ⟨by rw [rb_mkApp, h1]; exact trimFor_rb hwf, WF_mkApp h2 h3, isDummy_mkApp h4⟩
+          obtain ⟨h1, h2, h3, h4, h5⟩ := spine _ ht hd args w hs hw
+          exact ⟨by rw [rb_mkApp, h1]; exact trimFor_rb hwf, WF_mkApp h2 h4 h3 h5, isDummy_mkApp h4⟩
         · exact nomatch h
       · obtain rfl := Option.some.inj h
         exact ⟨by rw [Val.rb]; exact trimFor_rb hwf, by rw [Val.WF]; exact ⟨ht.covers, ht.slots⟩, rfl⟩
