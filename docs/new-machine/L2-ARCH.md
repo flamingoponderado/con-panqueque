@@ -59,6 +59,17 @@ read at 9a05134. `docs/LAYOUT-CHANGES.md` re-read at the end of the unit: 177 li
 section "M3" (the σ alignment; the telescope mode, `og_of_subject`, `og_store` stated as
 unchanged).
 
+Thirteenth unit (`app_rule`, `conv_u`, `ext_gate`, the record driver): nm-pancake read at
+commit 9d886ec (later commits to the end of the unit, 63bccc9 and b9eb9e2, change
+`10_store.pk` and a report only; working tree clean but for an untracked tool). Read there:
+`14_cv.pk:53-145` (`conv`, `cv`, `cv_main`, `same_closure`), `:174-200` (`conv_u`), `:201-216`
+(`head_ok`), `:217-284` (`app_rule`), `:285-294` (`ext_gate`), `:295-340` (`seta_rule`),
+`:341-405` (`unit_like`, `unit_rule`), `:406-448` (`nat_zero_like`, `nat_pred_of`,
+`one_sided`), `:459-482` (the head of `cv_lazy`), `:538-558` (`nm_check`), `10_store.pk:470-477`
+(`nm_boundary`). 9.7 items 1 and 7 (a), (b), (c) are now COMMITTED (586f26b, 9d886ec) and were
+re-read there (9.7 status). `docs/LAYOUT-CHANGES.md` re-read at the end (274 lines; new since
+the twelfth unit: the paragraphs on items 1 and 7, which say what 9.7 says).
+
 Twelfth unit (`cv_lazy`): started at nm-pancake 74131c5 (`14_cv.pk`, `12_red.pk`, `13_tc.pk`,
 `11_eval.pk`, `02_lvl.pk` as at 2484ab2); at the end nm-pancake was at 2c63db0 with an
 uncommitted working tree in `10_store.pk`, `12_red.pk`, `14_cv.pk`, `60_xo.pk`. Read: the diff
@@ -597,8 +608,9 @@ rates of section 9.2.
 | U6-2 | `L2/Conv` | the pair caches (`getPos2`, `putPos2`, `getNeg2`, `putNeg2`, the hit functions); `cv` (`cvShell`, `cvMain2`, `sim_cvShell`); the fuel knot `convT2`/`lazy2`/`convU2` over `CvArms` (`knotCv_sim`); the tower (`Orc6`, `Parts`, `step2`, `orcAt2`, `tower_ok`, `knot2_tower`, `conv_tower`) | 9 (`getPos`, `putPos`, `getNeg`, `putNeg`, `posHit`, `negHit`, `convTS`, `checkValS`, `stepOracleS`/`oracleAtS`) | 702 (done) |
 | L1 | `NM/S/Conv` | 9.7 items 8, 9: the literal gate of the probe at a `Nat` literal only; the literal step is `reduceLitS` | - | +9/−7 (done) |
 | U6-3 | `L2/Lazy` | DONE (twelfth unit): `LvlCmp`; one round of `cv_lazy` (`lazyArm`, `lazyArm_ok`) with `cv_pi`, `lam_rule`, the `Nat` rule, the probes, `unfoldable`/`unfold`/`one_sided`/the δ phase, `head_ok`, the stuck phase; over `LzArms` (`moreStepS`, `appRuleS`, the string arm of `one_sided`) | 14 | 1,618 |
-| U6-4… | `L2/Conv*` (new) | what is left of: the three rules of `CvArms`: `lazy` (quick tests with a level-comparison service; `cv_pi`; `lam_rule`; the `Nat` rule and the literal step with the probe; `unfoldable` ranks, `one_sided`, `unfold`; `head_ok`, `app_rule` with `spineT`; η; `ext_gate`; `seta_rule`; `unit_rule` with `unit_like`), `convU`, `same` (closure and origin congruence under `sipGuard`); then `is_proof` with the readers | ~40 | 4,300–6,800 |
-| U7 | `L2/Record` | record driver, flush, `checkRecord2_sim`, composition with `nm_modelS` | ~8 | 800–1,200 |
+| U6-4 | `L2/Spine`, `L2/ConvU`, `L2/More`, `L2/CvArm` | DONE (thirteenth unit): `app_rule` with `spineT`, `headTy`, `convArgs`; `lamsRule`, `conv_u`; `ext_gate`, `extMore`, `moreStepS`; `lazyArm` in `Parts` (`partsOf_ok`) | 9 | 1,083 (done) |
+| U6-5… | `L2/Conv*` (new) | what is left (`seta_rule`, `unit_rule` with `unit_like`, `same`, `is_proof` with the readers, the string arm; 1,800–2,800) of: the three rules of `CvArms`: `lazy` (quick tests with a level-comparison service; `cv_pi`; `lam_rule`; the `Nat` rule and the literal step with the probe; `unfoldable` ranks, `one_sided`, `unfold`; `head_ok`, `app_rule` with `spineT`; η; `ext_gate`; `seta_rule`; `unit_rule` with `unit_like`), `convU`, `same` (closure and origin congruence under `sipGuard`); then `is_proof` with the readers | ~40 | 4,300–6,800 |
+| U7 | `L2/Record` | DONE (thirteenth unit): `engineRecord2`, `sim_engineRecord`, `Rec2`, `Run2`, `nm_modelL2` by `nm_modelS`; reset before every record (retention: open) | 1 | 354 (done) |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
 | U9 | `L2/Lvl` | the level store of `02_lvl.pk` as an instance of `AtomOps` (+ comparison); or the bridge to con-ron's level store | - | 2,000–3,500 |
 | U10 | `L2/Ingest` | front end establishes `NodesOK` (Stage A conversion or Stage B ingest, PLAN §2) | - | PLAN §2 (3–5k / 15–25k) |
@@ -760,12 +772,36 @@ rates of section 9.2.
   `a == b`; for two applications, equal origins have one `T_EV` value. To be discharged
   with the `same` arm.
 
-## 9. Status (2026-12-24, after the twelfth unit)
+- Thirteenth unit (`L2/Spine`, `L2/ConvU`, `L2/More`, `L2/Record`; Pancake at 9d886ec).
+  (a) `spineT2` reduces the type of every step by `wh2` and reads the Π row after it;
+  `app_rule` (`14_cv.pk:217-284`) keeps the telescope in a mode variable, tests `p != q` before
+  it converts an argument pair and takes the codomain only while arguments remain. L2 follows
+  `spineTS`. (b) `conv_u` (`:174-200`) calls `check_ty` only `if ta != tb`; `convUStep2` has no
+  such guard, as `convUStepS` has none (L1 converts, and the pair cache answers an identical
+  pair at once: the tables differ by what that call writes; to be settled like the items of
+  9.7, by a guard in L1 or by its removal in Pancake). (c) `headTy2` reads the node row of a
+  λ-type before it answers (`lamTyOf` denotes a `TVal.lamTy` only at a `.lam` row); the
+  Pancake tests the tag `V_LAMTY`. (d) `extMore2` reduces the type by `wh2` and `lam_rule`
+  reduces it again (as `extMoreS`); `14_cv.pk` passes the reduced type on. (e)
+  `engineRecord2` reduces the type of the type by `wh2` and tests the row; `nm_check`
+  (`:541-558`) calls `ensure_sort` (the row first, `whnf` only at a non-sort) and at a λ-type
+  of the value calls `check_lam` on the evaluated value, which is `check2` at a `T2.lamTy`.
+  (f) `Rec2` starts every record from empty caches; `nm_check` calls `nm_boundary`
+  (`10_store.pk:470-477`), which resets only when the region is large, and the pair caches,
+  the type tables and the values of earlier records are otherwise kept.
+
+## 9. Status (2026-12-24, after the thirteenth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
 | theorem | module | statement |
 |---|---|---|
+| **`nm_modelL2`** (thirteenth unit) | `L2/Record` | **the end-to-end theorem of the flat machine**: a stream accepted by `Run2 (Rec2 ops io li lo cmp P)` from the empty environment (con-leche's `checkDecl` on every other record; on a theorem or definition record the guards `headerB`, `valueB` and a run of `engineRecord2` = `nm_check` on ids over the tower, returning `true` from a state with empty caches that satisfies `Inv` and `CtOK` and holds nodes for the type and the value) has a model (`Nonempty (EnvModel V (streamEnv ds))`) and no constant of type `False`. Hypotheses: `AtomOps.OK`/`KeepsInj`, `InstOps.OK`, `LitOps.OK`, `LvlOps.OK`, `LvlCmp.OK`, and `∀ env tr, Rest.OK P env tr` (the open list, below). By `rec2_run` (a `Rec2` record is a `checkRecordS` run from `{clk := c}` under `Policy.trace tr` for every trace that agrees with its segment), `run2_crun`, `nm_modelS` |
+| `sim_engineRecord` | `L2/Record` | `engineRecord2` simulates `engineRecordS` (`engineRecordS_eq`) for every node walk, reduction and check that simulate, at a closed type and value; `sim_rootF0`, `TRel.fresh` |
+| **`partsOf_ok`**, `cvArms_ok`, `lzArms_ok` | `L2/CvArm` | `Parts.OK (partsOf ops io li lo cmp k P) env tr` from the services and `Rest.OK P env tr`: `lazyArm` is in `Parts.cva` with `LzArms.more := more2 …`, `LzArms.app := appRule2 …`, and `CvArms.convU := convUStep2 …` |
+| `sim_appRule` (with `sim_convArgs`, `sim_spineT`, `sim_headTy`) | `L2/Spine` | `appRule2` (`app_rule`: lengths, `head_ok`, the head's type by `infer_proj` at a projection head and `infer` else, then the telescope walk or the plain argument walk) simulates `appRuleS` for `cv2`, `wh2`, `infp2`, `infio2` that simulate |
+| `sim_convUStep` (with `sim_lamsRule`) | `L2/ConvU` | `convUStep2` (`conv_u`: two λ by two `fresh`; else both sides typed, the types converted, `check_ty`) simulates `convUStepS` |
+| `sim_more` (with `extGate2_spec`, `sim_extMore`) | `L2/More` | `more2` (`ext_gate` on the constant table: `CMI`, `CCNP + CCNF`; `extMore`; then `seta_rule` both ways and `unit_rule` as parameters) simulates `moreStepS` |
 | **`lazyArm_ok`** (twelfth unit) | `L2/Lazy` | the statement of `CvArms.OK.lazy`: `lazyArm ops S li cmp k L n cv2 lz2 cu2` (one round of `cv_lazy`: quick tests, `Nat` rule, literal step, δ phase, stuck phase, as flat text) simulates `lazyS` at fuel `n + 1`, for every `cv2`, `lz2`, `cu2` that simulate `convTS`, `lazyS`, `convUS` at fuel `n`. Hypotheses: `AtomOps.OK`/`KeepsInj`, `Steps.OK`, `LitOps.OK`, `LvlCmp.OK`, and `LzArms.OK` (three functions: `moreStepS`, `appRuleS`, `oneSidedS` at a string literal) |
 | `sim_convPi`, `sim_lamRule` (`sim_extRule`) | `L2/Lazy` | `cv_pi` on ids (`piKids`, two `eval`s of the domains, `fresh2` at the larger depth with the RIGHT domain, two `eval`s of the codomains) against `convPiS`; `lam_rule` (the type by `whnf2`, `ensurePi2`, `fresh(extLevel, d)`, `apply` left then right, `cv2`/`cu2`) against `lamRuleS`/`extRuleS` |
 | `sim_natRule` | `L2/Lazy` | the `Nat` rule on ids (`natLit2`, `isZeroC`, `succArg`, the predecessor by `LitOps.mkNat`) against `natRuleS`, by eight case lemmas of `natRuleS` |
@@ -884,6 +920,25 @@ rules of `S/InferRules`. The memo-free machine (`nm_model`) is untouched. Third 
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
+
+**What is still a parameter after the thirteenth unit.** `nm_modelL2` exists; its hypothesis
+list IS the open list. The services (`AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK`,
+`LvlOps.OK`, `LvlCmp.OK` with the new field `zero` for `lv_eq(u, 0)`), and the record `Rest`
+(`L2/CvArm`), each field a function of the oracle `o` of the level below, stated against the
+L1 text over any `O` with `o.OK env tr O`:
+
+- `Rest.sub` (`Sub.OK`): iota (`iotaS`), `projLit`.
+- `Rest.arms` (`Arms.OK`): `valP`, `proj`, `ioVal`, `ioProj`.
+- `Rest.cvr` (`CvRest.OK`): `same` (`same_closure` with the origin congruence, against
+  `sameCS`), `seta` (`seta_rule` against `setaRuleS`), `unit` (`unit_rule`/`unit_like` against
+  `unitRuleS`), `str` (`one_sided` at a string literal).
+- `Rest.isProof`, `Rest.case3`, `Rest.majorIsProof`.
+
+And what `Rec2` assumes of the caller (the ingest and the driver, section 10): the start state
+of every record satisfies `Inv` and `CtOK env`, has empty caches, and holds nodes that denote
+the record's type and value; all other record kinds go through con-leche's `checkDecl`.
+`LzArms.more`, `LzArms.app`, `CvArms.convU` and the placing of `lazyArm` in `Parts` are no
+longer parameters. No L1 definition changed in this unit.
 
 **What is still a parameter after the twelfth unit.** As after the eleventh (list below),
 with item 1 replaced: `CvArms.OK.lazy` is `lazyArm_ok` over `LzArms.OK`, whose three fields
@@ -1028,6 +1083,8 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Check` | 440: 150 definitions and statements, 290 proof | 5 (`checkLamS`, `checkS`, `idChk`, `idConv`, `lamLevel`) | 88 |
 | `L2/Walk` (ninth unit) | 983: `.val` step 400 (of which one-time `sim_substm`/`sim_substFr`/`sim_ensurePiW`/`ArgR` 110), `.lamTy` step 260, walk 85, `appSpine`/`N_APP` 140, node step 100; plus 55 for `PT` in four modules | 5 (`walkPS` both arms, `walkS`, `nodeArgs`, `nodeStepS`) | 200 per arm |
 
+| `L2/Spine`, `L2/ConvU`, `L2/More`, `L2/CvArm` (thirteenth unit) | 1,083 for 9 L1 functions (120 per function): `convArgs` 60, `spineT` 150, `headTy` 110, `app_rule` 90; `lamsRule` 110, `conv_u` 180; `ext_gate` 70, `extMore` 60, `moreStepS` 75; assembly into `Parts` 178; +5 in `Store`/`Tab`/`Core` for the column `CCNF` |
+| `L2/Record` (thirteenth unit) | 354: `nm_check` and its simulation 190; `TRel.fresh` 10; `Rec2`, `Run2`, `rec2_run`, `run2_crun`, `nm_modelL2` 150; +3 in `Lazy` (`LvlCmp.zero`) |
 | `L2/Lazy` (twelfth unit) | 1,618 for 14 L1 functions (116 per function): level service, `cv_pi`, `lam_rule`/`extRule` 400 (of which `piKids`, `sim_fresh2`, `sim_piCod` 130); `Nat` rule 250 (case lemmas of `natRuleS` 90); probe 200; quick tests and `lazyStepS_eq` 240; δ phase 330 (`unfoldable` 50, `unfold` 55, `one_sided` 95, phase 130); stuck phase 190; assembly 75; +10 in `Store`/`Tab` for the two columns. L1: +75 (`unfoldMS` 40, the four small changes 35) |
 | `L2/Conv` (eleventh unit) | 702: small rules and `OTR`/`CP` 70, pair caches 190 (of which definitions 25), `cv` shell 200 (definitions and the L1 text with holes 75), rules as parameters and the knot 75, oracle record, `Parts`, tower 165; +130 in `Store`/`TyKey`/`Tab`/`TyTab` for the four tables | 9 | 92 |
 | `L2/Knot` (tenth unit) | 615: the knots and their two theorems 230 (of which definitions and contracts 120), literal leaf and `leaf2` 75, cheap `N_PI` and node step 115, `VR.clos` and selection lemmas 70, oracle 35; +15 in `Store`/`Tab` | 8 | 77 |
@@ -1073,6 +1130,20 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Thirteenth unit: L2 is at 15,153 lines (14,875 without the smoke module). U6 is at 3,543
+(+1,083) with 32 of its ~50 L1 functions done; the three pieces came in inside the estimates
+of the twelfth unit (`convArgs`/`spineT`/`app_rule`/`headTy` 407 of 400–650; `lamsRule` and
+`conv_u` 291 of 250–400; `ext_gate`/`extMore` with the assembly of `moreStepS` 207 of
+150–250). Left of U6, unchanged: `seta_rule` 350–500; `unit_rule`, `unit_like`,
+`is_prop_type` 500–800; `same_closure` 500–800; `is_proof` with `case3`/`majorIsProof`
+250–400; `one_sided` at a string 200–300: 1,800–2,800, so U6 lands at 5,350–6,350. U7 is DONE
+at 354 against 800–1,200: the driver modelled resets before every record and leaves the other
+record kinds to con-leche's checker, so there is no flush logic and no second record kind in
+it; retention across records (`nm_boundary` resets only a large region) is a refinement that
+needs `TRel` against a non-empty L1 state (`St.Sub` already permits it: 200–400). Still open
+besides U6: the four `Arms` and `Sub` (U5c-7…, U4e-5, U4e-6, as estimated). The total below
+is unchanged.
 
 Twelfth unit: L2 is at 13,711 lines (13,433 without the smoke module). U6 is at 2,460 (the
 tables 140, `L2/Conv` 702, `L2/Lazy` 1,618) with 23 of its ~50 L1 functions done; measured in
@@ -1186,7 +1257,22 @@ before. U9 and U10 as before.
 
 ### 9.5 Next piece
 
-After the twelfth unit (`cv_lazy` is flat text with `lazyArm_ok`, over three rules):
+After the thirteenth unit (`nm_modelL2` is proved over `Rest.OK`; items 1, 2 and the
+`ext_gate` part of 3 of the list below are done, U7 was taken AHEAD of the remaining arms so
+that the top-level theorem exists):
+
+1. `CvRest.seta`: `seta_rule` (`14_cv.pk:295-340` at 9d886ec) against `setaRuleS`: the
+   inductive's columns (`CF_ETA`, kind, lps), `LvlCmp.eqs`, the projection rows of
+   `etaProjVals`, `infer_proj`/`inferIO` of the other side.
+2. `CvRest.unit`: `unit_like` and `unit_rule` (`:341-405`) against `unitLikeS`, `unitRuleS`.
+3. `CvRest.same` (`sipGuard` on `K`: the pattern of `sim_probe`; `slotsShape` on rows;
+   `entriesEq`; `orgPair`), `Rest.isProof` with the readers, `CvRest.str`, `case3`,
+   `majorIsProof`.
+4. `Rest.arms`: `valP`, `proj`, `ioVal`, `ioProj`.
+5. `Rest.sub`: iota, `projLit`.
+6. Retention across records in `Rec2` (start from related, non-empty tables).
+
+Earlier list (twelfth unit). After the twelfth unit (`cv_lazy` is flat text with `lazyArm_ok`, over three rules):
 
 1. `LzArms.app`: `convArgs2`, `spineT2` (per argument: `whnf2` of the type, `ensurePi2`,
    `is_proof`-skipping as `spineTS` has it, `cv2` at the domain, the codomain by `sim_piCod`),
@@ -1478,6 +1564,15 @@ a program that differs from the Pancake text in these two branches.
 
 ### 9.7 L1 conversion (`NM/S/Conv`, `S/ConvRules`, `S/ConvEta`, `S/ClosCongr`, `NM/Origin`, `S/Unit`, `S/Knot`) against `nm-pancake/src/14_cv.pk` (2484ab2)
 
+**Status after the thirteenth unit (Pancake at 9d886ec).** Items 1 and 7 (a), (b), (c) are
+COMMITTED and were re-read at the commit: item 1 in 586f26b (no `G_CCHIT` in `src/` at
+9d886ec but the comment at `10_store.pk:9`; `cv_main` stores a verdict of `same_closure` at the
+query's type), item 7 in 9d886ec (`14_cv.pk:468-469` two literals of any kinds answer `0`;
+`:471-476` the `Nat` rule without a test of `G_NATLIT`; `unit_rule` `:384-405` refuses a
+`V_PI`/`V_LAMTY` head). No item of this list is open on the Pancake side. One new difference
+was found and is recorded as a deviation (section 8, thirteenth unit, (b)): `conv_u` skips
+`check_ty` when the two types are the same id.
+
 **Status after the twelfth unit (Pancake at 2c63db0 plus an uncommitted working tree).**
 Items 2, 3, 4, 5: DONE IN L1 (below, each item). Item 10 is new (found while proving
 `sim_lamRule`) and DONE in L1. Item 6: FIXED IN PANCAKE at 2c63db0 (`conv`/`conv_ty` and the
@@ -1724,3 +1819,8 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | the mask word and the far/count word of two frame rows are equal exactly when the two slot lists have the same dummy pattern and the same slots from index 63 on (this needs a canonical length of a frame's slot list for its node) | L1's `slotsShape`; `same` to be written against it | not checked; the canonical-length invariant is not an L2 invariant yet |
 | the `Nat` rule interns the predecessor literal (`nat_pred`, a bignum row above `2^32`) before the recursive `cv`, and nothing when the literal is `0` | `natRule2`: `LitOps.mkNat` then `cv2` | not read line by line |
 | `one_sided` at a non-string: `whnf_core_full(s)` only at a `V_PROJ` head, `0` when the result is `s` | `oneSided2` | read at 2c63db0 (`14_cv.pk:425-445`); the string arm is `LzArms.str` (not modelled) |
+| `ext_gate`: the head constant's row is a constructor row whose inductive has one constructor and no indices, and the spine has `CCNP + CCNF` arguments | `extGate2`, `CtOK.ctor` (`cnp`, `cnf`), `CEnt.cnf` | read at 9d886ec (`14_cv.pk:285-294`); that the columns `CCNP`, `CCNF`, `CMI` hold the constructor's counts is an obligation of the ingest |
+| `app_rule`, `head_ok`, `conv_u` | `appRule2`, `convUStep2` | read at 9d886ec (`14_cv.pk:201-284`, `:174-200`); differences: section 8, thirteenth unit (a), (b), (c) |
+| `lv_eq(u, 0)` decides `Level.isEquiv u .zero` (level id 0 is `zero`) | `LvlCmp.OK.zero` | not checked (`02_lvl.pk`; U9) |
+| every record starts from a state with `Inv`, `CtOK env`, empty caches, and nodes that denote its type and value | `Rec2` | NOT what `nm_boundary` does (it keeps the region unless large): section 8, thirteenth unit (f); `Inv`/`CtOK`/the nodes are the ingest's (U10) |
+| every record that is not a theorem or definition is checked as con-leche's `checkDecl` checks it | `Run2.old` | not modelled (the other record kinds of the Pancake driver, `70_rk_*.pk`) |
