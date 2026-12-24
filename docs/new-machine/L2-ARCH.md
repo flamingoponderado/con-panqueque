@@ -272,6 +272,11 @@ rates of section 9.2.
 | `strictHead2_eq`, `lookup_sim`, `mkApp2_spec` | `L2/Eval` | the strictness test, `fr_lookup` and `mk_app` are L1's |
 | **`eval_sim`** (`eval_evalSp_sim`) | `L2/Eval` | `eval ops k n env s = .ok (v, s')` from `s.WF` ⇒ `s.Le s'`, `s'.WF`, `v` a value id of `s'`, `NM.eval (absN n) (absF s env) = some (absV s' v)`; for every `ops` with `AtomOps.OK` |
 
+No executable check exists yet: there is no `#guard` run of `eval`, and no concrete state is
+shown to satisfy `State.WF` (the empty store with row `0` and a root frame is the intended
+witness; proving `NodesOK` for a non-empty node store is the ingest's job). Until one is
+written the invariant is not known to be satisfiable beyond inspection.
+
 Not proved in this unit: caches (section 5), packing (2.3), `vd`, everything from `substVs`
 on. Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (for injectivity
 only), `NodesOK` of the initial state (ingest).
