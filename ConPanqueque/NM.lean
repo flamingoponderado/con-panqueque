@@ -21,6 +21,9 @@ import ConPanqueque.NM.InferRules
 import ConPanqueque.NM.Proj
 import ConPanqueque.NM.Infer
 import ConPanqueque.NM.Knot
+import ConPanqueque.NM.ConvKit
+import ConPanqueque.NM.ConvRules
+import ConPanqueque.NM.Conv
 
 /-!
 # NM: the new environment-machine core (work in progress; see `docs/new-machine/PROOF-ARCH.md`)
