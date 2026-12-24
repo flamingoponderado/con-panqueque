@@ -1044,7 +1044,7 @@ rates of section 9.2.
   walk runs exactly where `formerResSort` of the type is none (`CtOK'.gen`).
 
 - Seventeenth unit, `infer_proj` (`13_tc.pk:521-542` at 3953d8e) and `infer` at `N_PROJ`
-  (`:629-633`), `L2/ProjArm`. No L1 change. (a) The program's tests come in the order
+  (`:629-633`), `L2/ProjArm`. No L1 change for `infer_proj` itself. (a) The program's tests come in the order
   `CF_TBL`, `i < CTNBODIES`, `t = sn`, `na = CTNP`, level count; `projHead` makes them in one
   read (they only fail). (b) L2 has no `CTLPS` column (`00_defs.pk:173`): `projHead` reads
   `CLPS` of the structure's row, and `CtOK'.tlps` says it is the table's `levelParams` (an
@@ -1054,12 +1054,13 @@ rates of section 9.2.
   subject's type is "visibly no `∀`" (`neverPi`); the program has no such test and fails at
   `VTAG(h) != V_CONST` (a `∀` row is its own `whnf` and its own head): `ioProj2` has L1's
   test, the outcomes agree. (e) At the full grade a λ-type as the subject's type fails in
-  both. (f) The guard is a parameter (`Guard`); READ against L1 with TWO differences that
-  must be settled in L1 before it can be simulated (9.5 item 1): the memo `T_GUARD` (L1 has
-  no table) and the stored-sort branch (the program instantiates `CRESSORT`, asks
-  `lv_never_zero`, and runs the rows with the instantiated sort; L1 answers `true` without
-  rows where the stored sort is not `isAlwaysZero`, and runs the rows with `.zero`
-  otherwise).
+  both. (f) The guard is a parameter (`Guard`); READ against L1 with TWO differences.
+  The stored-sort branch is SETTLED by an L1 change: the program tests the level count,
+  instantiates `CRESSORT`, asks `lv_never_zero`, and runs the rows with the instantiated
+  sort; L1's `projGuardS` answered `true` without rows where the stored sort is not
+  `isAlwaysZero` and ran the rows with `.zero` otherwise; it is now the program's text
+  (`NM/S/Proj`, `projGuardS_sound` re-proved: +18/−6; L1 accepts less than before, as the
+  program does). The memo `T_GUARD` is OPEN (L1 has no table; 9.5 item 1).
 
 ## 9. Status (2026-12-24, after the seventeenth unit)
 
@@ -1214,7 +1215,10 @@ is: the services `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK`, `LvlOps.OK
 value inference that simulates), `vals` (`ValArms.OK`: `valP` against `valStepS`, `ioVal`
 against `ioStepS`). `Arms.proj` and `Arms.ioProj` are gone (`Rest.arms` is a definition,
 `Rest.OK.arms` a theorem). The driver's assumptions (i)–(iv) are unchanged. New in `CtOK`:
-`CtOK'.tlps` (a structure's `CLPS` is its table's `levelParams`). No L1 change.
+`CtOK'.tlps` (a structure's `CLPS` is its table's `levelParams`). ONE L1 definition changed:
+`projGuardS` at a family whose type shows its sort (level count tested, the stored sort
+instantiated, `isNeverZero`, the rows at the instantiated sort); `Guard.OK` is stated against
+it.
 `nm_model`, `nm_modelS` statements untouched; axioms of `nm_modelL2`, `sim_projN`,
 `sim_ioProj` re-printed: [propext, Classical.choice, Quot.sound].
 
@@ -1656,9 +1660,8 @@ before. U9 and U10 as before.
 
 After the seventeenth unit (`proj`, `ioProj` of item 1 below are done over the guard):
 
-1. `Rest.guard`, L1 first. (a) `projGuardS`, stored-sort branch: make it the program's
-   (`gs := s.subst lps us`; `true` where `gs.isNeverZero`; else the rows with `gs`) and
-   re-prove `projGuardS_sound` (the walk branch already has this shape with `zeronessOf`).
+1. `Rest.guard`, L1 first. (a) DONE: `projGuardS`, stored-sort branch, is the program's
+   (`gs := s.subst lps us`; `true` where `gs.isNeverZero`; else the rows with `gs`).
    (b) `T_GUARD`: key `(head value, field + 1)`; a hit skips everything. L1 has no table and
    `Sim` needs L1 to answer `true` again: add `guard : List (Val × Nat)` to `St` with the
    row invariant "`ProjGuardSem` for every `φ`" (stable, like `prf`), the L2 table in `Tabs`,

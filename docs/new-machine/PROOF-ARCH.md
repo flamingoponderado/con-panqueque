@@ -372,6 +372,7 @@ is right.
 | `readProof2`: head reader (18.2), then `proofPW` of the readback (20.3) | `readProof`, `readProofRb`, `readProof2` | `readProof2_sound`; `readProof2_eq_rb` (`= readProofRb`) | L1 (both) |
 | `fast_class` as the program computes it (L2-ARCH, sixteenth unit): the reader `isProofS` calls since then; answers on fewer values than `readProof2` | `fastV`, `atc`, `typeNodeC`, `constTC`, `projTC` (`NM/FastClass`) | `fastV_sound`, `fastV_pt` | L1 (stateful: `isProofS`; the memo-free `isProofM` keeps `readProof2`) |
 | `iota_case3` where `former_sort_walk` reaches no sort: the certificates run (L2-ARCH, sixteenth unit; the stateful text failed there) | `formerSortOS`, `case3S` | `formerSortOS_sound`, `case3S_sound` | L1 (both: `case3M` always answered so) |
+| `check_proj_guard` at a family whose type shows its sort (L2-ARCH, seventeenth unit): level count tested, the stored sort instantiated, `true` where never zero, else the rows at the instantiated sort (was: `true` unless `isAlwaysZero`, else the rows at `.zero`) | `projGuardS` | `projGuardS_sound` (statement unchanged) |
 | computed by `fast_class` (node walk) | `nodePW`, `valPW`, `readNode` | `valPW_rb`, `readNode_eq` | term side L1; type side an L2 statement (21.3) |
 | memo `prf` → filter (F1) → full rows | `isProofS`, `isProofFilterS`, `isProofFullS` | `isProofS_sound` | L1 (memo-free: no memo, no filter) |
 | **conversion** | | | |

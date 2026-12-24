@@ -151,7 +151,11 @@ def projGuardS (env : Env) (wh : Val → M σ Val) (rows : ProjEntry → List Le
   match env.find? entry.structName with
   | some (.indInfo cvT caps) =>
     match formerResSort cvT.type with
-    | some s => if s.isAlwaysZero = false then pure true else rows entry us .zero
+    | some s =>
+      if us.length = cvT.levelParams.length then
+        if (s.subst cvT.levelParams us).isNeverZero = true then pure true
+        else rows entry us (s.subst cvT.levelParams us)
+      else M.fail
     | none =>
       if us.length = cvT.levelParams.length then
         match eval cvT.type (Frame.root (Inst.mk' cvT.levelParams us)) with
@@ -173,12 +177,22 @@ theorem projGuardS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh 
     split
     · rename_i s hs
       split
-      · rename_i hz
-        exact Triple.pure fun _ φ => fun _ _ _ _ _ _ _ => .inl ⟨_, _, _, hT, hs, hz⟩
-      · rename_i hz
-        refine Triple.mono (hrows entry us _) fun r hr h φ => ?_
-        obtain ⟨rs, hr, hg⟩ := hr h
-        exact fun _ _ _ _ hfC hus _ => .inr (.inl (rowsAt_of_rows m hfC hus hr (hg φ) rfl))
+      · split
+        · rename_i hnz
+          refine Triple.pure fun _ φ => fun _ _ _ _ _ _ _ => .inl ⟨_, _, _, hT, hs, ?_⟩
+          cases hz : s.isAlwaysZero with
+          | false => rfl
+          | true =>
+            exact absurd (by rw [Level.eval_subst]; exact Level.isAlwaysZero_iff.mp hz _)
+              (Level.isNeverZero_sound φ _ hnz)
+        · refine Triple.mono (hrows entry us _) fun r hr h φ => ?_
+          obtain ⟨rs, hr, hg⟩ := hr h
+          cases hz : s.isAlwaysZero with
+          | false => exact fun _ _ _ _ _ _ _ => .inl ⟨_, _, _, hT, hs, hz⟩
+          | true =>
+            exact fun _ _ _ _ hfC hus _ => .inr (.inl (rowsAt_of_rows m hfC hus hr (hg φ)
+              (by rw [Level.eval_subst]; exact Level.isAlwaysZero_iff.mp hz _)))
+      · exact Triple.fail
     · rename_i hnone
       split
       · rename_i hlen
