@@ -16,6 +16,8 @@ import ConPanqueque.NM.Rescue
 import ConPanqueque.NM.Whnf
 import ConPanqueque.NM.OracleKit
 import ConPanqueque.NM.Depth
+import ConPanqueque.NM.InferKit
+import ConPanqueque.NM.Infer
 
 /-!
 # NM: the new environment-machine core (work in progress; see `docs/new-machine/PROOF-ARCH.md`)
