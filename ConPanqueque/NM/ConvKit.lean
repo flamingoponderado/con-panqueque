@@ -142,6 +142,18 @@ theorem SpSem.base {f₁ f₂ T : Expr} (ht : InferSemFull M φ d f₁ T) (hc : 
   obtain ⟨-, hT, hm⟩ := hX σ hσ₁
   exact ⟨hc hf₁ hf₂ σ hσ₁ hσ₂ hw₁ hw₂ hn₁ hn₂, hT, hm⟩
 
+/-- **The heads, the first typed at the cheap grade** (`IO_VAL` at the head of the spine walk;
+PROOF-ARCH §20.4): at an io-neutral head the cheap claim is "the point, or a member of the
+graded type", and the invariant is void where the head is the point. -/
+theorem SpSem.baseIO {f₁ f₂ T : Expr} (ht : InferSemIO M φ d f₁ T) (hn : f₁.ioNeutral = true)
+    (hc : DefEqSem M φ d f₁ f₂) : SpSem M φ d f₁ f₂ T := by
+  intro hf₁ hf₂
+  obtain ⟨hfT, hsub, hX⟩ := ht hf₁
+  refine ⟨hfT, hsub, fun σ hσ₁ hσ₂ hw₁ hw₂ hn₁ hn₂ => ?_⟩
+  rcases (hX σ hσ₁ hw₁).2 hn with h | h
+  · exact absurd h hn₁
+  · exact ⟨hc hf₁ hf₂ σ hσ₁ hσ₂ hw₁ hw₂ hn₁ hn₂, h.1, h.2⟩
+
 theorem SpSem.conv {f₁ f₂ T : Expr} (h : SpSem M φ d f₁ f₂ T) : DefEqSem M φ d f₁ f₂ :=
   fun hf₁ hf₂ σ hσ₁ hσ₂ hw₁ hw₂ hn₁ hn₂ => ((h hf₁ hf₂).2.2 σ hσ₁ hσ₂ hw₁ hw₂ hn₁ hn₂).1
 

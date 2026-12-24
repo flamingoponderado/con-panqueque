@@ -423,6 +423,40 @@ theorem spineTS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : C
     simp only [spineTS]
     exact Triple.pure fun h => nomatch h
 
+/-- **The claim of the head-type function of the spine walk**: a type VALUE it returns starts
+the walk's invariant against any convertible head.  Full inference has it (`InfFnS.hd`); so
+has the cheap grade at an io-neutral head (`headTyS`; PROOF-ARCH §20.4). -/
+def HdFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (hd : Val → M σ TVal) :
+    Prop :=
+  ∀ h, h.GoodAt env d → Triple I (hd h) fun T => ∀ t, T = .val t →
+    (∀ φ f₂, DefEqSem m.M φ d h.rb f₂ → SpSem m.M φ d h.rb f₂ t.rb) ∧ t.GoodAt env d
+
+theorem InfFnS.hd {env : Env} {m : EnvModel V env} {I : σ → Prop} {inf : Val → M σ TVal}
+    (h : InfFnS m d I inf) : HdFnS m d I inf := fun hd hhd =>
+  (h hd hhd).mono fun T hT t e => by
+    subst e
+    exact ⟨fun φ f₂ hc => SpSem.base (hT.1 φ) hc, hT.2⟩
+
+/-- **The head's type for the spine walk**: the cheap grade at a projection head (`IO_VAL`),
+full inference at every other head. -/
+def headTyS (inf : Val → M σ TVal) (infio : Val → M σ Val) (h : Val) : M σ TVal :=
+  match h with
+  | .proj s i subj => infio (.proj s i subj) >>= fun t => pure (.val t)
+  | h => inf h
+
+theorem headTyS_fn {env : Env} {m : EnvModel V env} {I : σ → Prop} {inf : Val → M σ TVal}
+    {infio : Val → M σ Val} (hinf : InfFnS m d I inf) (hio : IoFnS m d I infio) :
+    HdFnS m d I (headTyS inf infio) := by
+  intro h hh
+  unfold headTyS
+  split
+  · rename_i s i subj
+    refine Triple.bind (hio _ hh) fun t ht => Triple.pure fun t' e => ?_
+    obtain rfl := TVal.val.inj e
+    exact ⟨fun φ f₂ hc =>
+      SpSem.baseIO (ht.1 φ) (Val.neutTag_rb (r := .proj s i subj) rfl) hc, ht.2⟩
+  · exact hinf.hd h hh
+
 /-- **`args_conv` on two applications** (`appRule`).  An error of `inf` is an error. -/
 def appRuleS (cv : CvS σ) (wh : Val → M σ Val) (inf : Val → M σ TVal) (a b : Val) :
     M σ Bool :=
@@ -440,7 +474,7 @@ def appRuleS (cv : CvS σ) (wh : Val → M σ Val) (inf : Val → M σ TVal) (a 
 
 theorem appRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : CvS σ}
     {wh : Val → M σ Val} {inf : Val → M σ TVal} (hcv : TCvFnS m d I cv)
-    (hwh : RedFnS m d I wh) (hinf : InfFnS m d I inf) {a b : Val} (ha : a.GoodAt env d)
+    (hwh : RedFnS m d I wh) (hinf : HdFnS m d I inf) {a b : Val} (ha : a.GoodAt env d)
     (hb : b.GoodAt env d) :
     Triple I (appRuleS cv wh inf a b) fun r => r = true → ConvAt m.M d a.rb b.rb := by
   unfold appRuleS
@@ -452,11 +486,11 @@ theorem appRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : 
     · refine andThenS_true (headOkS_sound m hcv hhd hhd') fun hhead => ?_
       rw [Val.rb, Val.rb]
       refine Triple.bind (hinf hd hhd) fun T hT => ?_
-      obtain ⟨hcl, htG⟩ := hT
       split
       · rename_i t
+        obtain ⟨hcl, htG⟩ := hT t rfl
         exact spineTS_sound m hcv hwh as bs t _ _ htG has hbs
-          (fun φ => SpSem.base (hcl φ) (hhead φ))
+          (fun φ => hcl φ _ (hhead φ))
       · exact convArgsS_sound m hcv as bs _ _ has hbs hhead
     · exact Triple.pure fun h => nomatch h
   · exact Triple.pure fun h => nomatch h
@@ -631,7 +665,7 @@ theorem stuckStepS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv 
     {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
     (hcv : ∀ d, TCvFnS m d I cv) (hcu : UFnS m d I cu) (hmore : TCvFnS m d I more)
     (hwh : ∀ d, RedFnS m d I wh) (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap)
-    (hinf : InfFnS m d I inf) : TCvFnS m d I (stuckStepS cv cu more wh wcf ap inf) := by
+    (hinf : HdFnS m d I inf) : TCvFnS m d I (stuckStepS cv cu more wh wcf ap inf) := by
   intro a b A ha hb hA
   unfold stuckStepS
   refine orElseS_true ((headOkS_sound m (hcv d) ha hb).mono fun r hr h => (hr h).tc _) ?_
@@ -692,7 +726,7 @@ theorem deltaPhaseS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
     (hcv : ∀ d, TCvFnS m d I cv) (hloop : TCvFnS m d I loop) (hcu : UFnS m d I cu)
     (hmore : TCvFnS m d I more) (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
-    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : InfFnS m d I inf)
+    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : HdFnS m d I inf)
     {pr : M σ Bool → M σ Bool}
     (hpr : ∀ (c : M σ Bool) (Q : Prop), Triple I c (fun r => r = true → Q) →
       Triple I (pr c) fun r => r = true → Q) :
@@ -794,7 +828,7 @@ theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesIn
     {wh wc wcf : Val → M σ Val} {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
     (hcv : ∀ d, TCvFnS m d I cv) (hloop : TCvFnS m d I loop) (hcu : UFnS m d I cu)
     (hmore : TCvFnS m d I more) (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
-    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : InfFnS m d I inf)
+    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : HdFnS m d I inf)
     {nat : Val → Val → M σ (Option Val)}
     (hnat : ∀ v o, v.GoodAt env d → Triple I (nat v o) fun o => ∀ r, o = some r →
       RedAt m.M d v.rb r.rb ∧ r.GoodAt env d)
