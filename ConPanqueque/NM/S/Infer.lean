@@ -159,6 +159,36 @@ theorem ioRow_iff {env : Env} {M : Name → List Nat → V} {v t : Val} {d₀ : 
     IoRowS env M v t ↔ ∀ d, v.GoodAt env d → InferIOAt M d v.rb t.rb ∧ t.GoodAt env d :=
   ⟨fun h d hd => h.2 d hd.below, fun h => ⟨hv.toGood, fun d hb => h d ⟨hv.toGood, hb⟩⟩⟩
 
+/-- **The thunk an evaluated application is the value of**, by its recorded origin, the
+evaluation checked (`NM_ORGTY`; PROOF-ARCH §19.3). -/
+def orgThunk (org : Val → Option (Expr × Inst × List Val)) (v : Val) : Option Val :=
+  match v with
+  | .app _ _ =>
+    match org v with
+    | some (e, i, s) => if eval e ⟨i, s⟩ = some v then some (.thunk e i s) else none
+    | none => none
+  | _ => none
+
+theorem orgThunk_spec {env : Env} {d : Nat} {org : Val → Option (Expr × Inst × List Val)}
+    (horg : ∀ v e i s, org v = some (e, i, s) → v.GoodAt env d → (Val.thunk e i s).GoodAt env d)
+    {v t : Val} (hv : v.GoodAt env d) (h : orgThunk org v = some t) :
+    t.GoodAt env d ∧ v.rb = t.rb := by
+  unfold orgThunk at h
+  split at h
+  · split at h
+    · rename_i e i s ho
+      split at h
+      · rename_i he
+        obtain rfl := Option.some.inj h
+        have ht := horg _ e i s ho hv
+        have hwf := ht.wf
+        rw [Val.WF] at hwf
+        obtain ⟨h1, -, -⟩ := eval_rb (fr := ⟨i, s⟩) ⟨hwf.2, hwf.1⟩ he
+        exact ⟨ht, by rw [h1, Val.rb]; rfl⟩
+      · exact nomatch h
+    · exact nomatch h
+  · exact nomatch h
+
 section Machine
 variable (P : Policy) (O : OracleS St) (env : Env)
 
@@ -175,7 +205,11 @@ def inferS : Nat → Val → M St TVal
   | 0, _ => M.fail
   | n + 1, v =>
     memo (getTyf v) (putTyf P v)
-      (inferStepS env (whnfS P O env n) (inferS n) (checkS n) (inferIOS P O env n) v)
+      (getOrg >>= fun org =>
+        match orgThunk org v with
+        | some t => inferS n t
+        | none =>
+          inferStepS env (whnfS P O env n) (inferS n) (checkS n) (inferIOS P O env n) v)
 /-- **`check_arg`**: conversion, or the λ-against-`∀` check. -/
 def checkS : Nat → Val → TVal → Val → M St Bool
   | 0, _, _, _ => M.fail
@@ -226,7 +260,13 @@ theorem inferCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         (Q := fun d T => TClaim m.M d v.rb T ∧ T.GoodAt env d) (getTyf_spec v)
         (fun r hr => putTyf_spec hr) (fun r hr => (tyRow_iff hv).mp hr)
         (fun r hr => (tyRow_iff hv).mpr hr) (fun d hv => ?_) hv
-      exact inferStepS_sound m hin hwh ihI ihC (fun d => inferIOS_sound m hin hO n d) hv
+      refine Triple.bind getOrg_spec fun org horg => ?_
+      split
+      · rename_i t ht
+        obtain ⟨htG, hrb⟩ := orgThunk_spec (horg d) hv ht
+        rw [hrb]
+        exact ihI d t htG
+      · exact inferStepS_sound m hin hwh ihI ihC (fun d => inferIOS_sound m hin hO n d) hv
     · cases Ta with
       | val ta =>
         rw [checkS]
