@@ -42,6 +42,96 @@ def InfPSim (env : Env) (tr : Nat → Option Snap) (inf2 : Nat → K (T2 × Pend
     (infS : Val → NM.M St (TVal × Pend)) : Prop :=
   ∀ v X, Sim env tr (fun s => VR s v X) (inf2 v) (infS X) TPR
 
+/-! ## The literal leaf, and the leaves of the flat machine -/
+
+/-- `intern(V_CONST, c, 0)`. -/
+theorem sim_internConst {c : Nat} {N : Name} :
+    Sim env tr (fun s => s.atoms.name c = N) (K.lift (internV (.const c 0)))
+      (Pure.pure (Val.const N []) : NM.M St Val) VR := by
+  refine Sim.lift fun s v s' hI hp hm => ?_
+  obtain ⟨hle, hwf, hv0, hv, habs⟩ := internV_abs hI.wf (r := .const c 0) hI.wf.atoms.nls
+    (fun hh => nomatch hh) hm
+  have hc := internV_c hm
+  exact ⟨hle, hwf, hI.cok.mono hI.wf hle hc, internV_atoms hm ▸ hI.inj, by rw [hc], by rw [hc],
+    hI.cov.plain hI.wf hle (internV_plain rfl hm), ⟨hv0, hv⟩, by
+      rw [habs]; simp only [absRow]; rw [hp, hI.wf.atoms.lvls0]⟩
+
+/-- **The type of a literal node** (`nat_type`, `str_type`, `bytes_type`: `13_tc.pk:542-550`):
+the type constant, under the flag of its kind. -/
+def litTy2 (n : Nat) : K Nat :=
+  K.read (fun s => (nodeRow s n, s.cfg, s.atoms)) >>= fun q =>
+    match q.1 with
+    | some (.lit kd x) =>
+      match q.2.2.lit kd x with
+      | .natVal _ =>
+        if q.2.1.natLit = true then K.lift (internV (.const q.2.1.natTy 0)) else K.fail .internal
+      | .strVal _ =>
+        if q.2.1.strOk = true then K.lift (internV (.const q.2.1.strTy 0)) else K.fail .internal
+      | .byteArrayVal _ =>
+        if q.2.1.bytesOk = true then K.lift (internV (.const q.2.1.bytesTy 0))
+        else K.fail .internal
+    | _ => K.fail .internal
+
+/-- **The literal leaf satisfies `Leaf2.OK.lit`.** -/
+theorem sim_litTy (n : Nat) (l : Literal) :
+    Sim env tr (fun s => NR s n (.lit l)) (litTy2 n) (M.lift (litType env l)) VR := by
+  unfold litTy2
+  refine Sim.readLT fun s0 hI0 hn hct _ => ?_
+  obtain ⟨en, hen⟩ := get_of_lt hn.1
+  have hrow : nodeRow s0 n = some en.row := by simp [nodeRow, hen]
+  have habs := absN_eq (a := s0.atoms) (hI0.wf.nodes.kids n en hen) hen
+  rw [hn.2] at habs
+  rw [hrow]
+  cases hr : en.row with
+  | lit kd x =>
+    rw [hr] at habs
+    obtain rfl : l = s0.atoms.lit kd x := Expr.lit.inj habs
+    dsimp only
+    cases hl : s0.atoms.lit kd x with
+    | natVal m =>
+      dsimp only
+      by_cases hf : s0.cfg.natLit = true
+      · have hf' : natLitStored env = true := by rw [← hct.natLit]; exact hf
+        rw [if_pos hf]
+        show Sim env tr _ _ (M.lift (if natLitStored env = true then _ else _)) _
+        rw [if_pos hf']
+        exact sim_internConst.pre (by rintro s - rfl; exact hct.natTy)
+      · rw [if_neg hf]; exact Sim.fail
+    | strVal m =>
+      dsimp only
+      by_cases hf : s0.cfg.strOk = true
+      · have hf' : strLitStored env = true ∧ strTableOk env = true := by
+          rw [hct.strOk] at hf; simpa using hf
+        rw [if_pos hf]
+        show Sim env tr _ _ (M.lift (if strLitStored env = true ∧ strTableOk env = true then _
+          else _)) _
+        rw [if_pos hf']
+        exact sim_internConst.pre (by rintro s - rfl; exact hct.strTy)
+      · rw [if_neg hf]; exact Sim.fail
+    | byteArrayVal m =>
+      dsimp only
+      by_cases hf : s0.cfg.bytesOk = true
+      · have hf' : byteLitStored env = true ∧ byteTableOk env = true := by
+          rw [hct.bytesOk] at hf; simpa using hf
+        rw [if_pos hf]
+        show Sim env tr _ _ (M.lift (if byteLitStored env = true ∧ byteTableOk env = true then _
+          else _)) _
+        rw [if_pos hf']
+        exact sim_internConst.pre (by rintro s - rfl; exact hct.bytesTy)
+      · rw [if_neg hf]; exact Sim.fail
+  | _ => exact Sim.fail
+
+/-- The leaves of the flat machine. -/
+def leaf2 (ops : AtomOps) (lo : LvlOps) : Leaf2 where
+  sortTy := sortTy2 ops lo
+  litTy := litTy2
+
+/-- **The leaves of the flat machine satisfy `Leaf2.OK`.** -/
+theorem leaf2_ok {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lo : LvlOps}
+    (hlo : lo.OK) : (leaf2 ops lo).OK env tr where
+  sort := sim_sortTy hops hk hlo
+  lit := sim_litTy
+
 /-! ## The oracle of inference -/
 
 /-- **What inference calls and does not define**: the conversion test and the two reductions

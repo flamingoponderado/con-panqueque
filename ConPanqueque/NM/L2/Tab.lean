@@ -276,6 +276,11 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
       a.name tc = t.ctor ∧ np = t.numParams ∧ nf = t.numFields ∧ nl = t.levelParams.length
     | none, none => True
     | _, _ => False
+  strOk : cfg.strOk = (strLitStored env && strTableOk env)
+  bytesOk : cfg.bytesOk = (byteLitStored env && byteTableOk env)
+  natTy : a.name cfg.natTy = natName
+  strTy : a.name cfg.strTy = stringName
+  bytesTy : a.name cfg.bytesTy = byteArrayName
 
 /-- The constant table of a state against the environment. -/
 def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
@@ -284,7 +289,7 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
     CtOK env s' := by
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
-  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_⟩
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf
@@ -297,6 +302,9 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
     obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h.recr c cv mI rP isK rules hf
     exact ⟨h1, h2, h3, h4, h5, h6.mono hwf hle⟩
   · rw [hle.atoms.name]; exact h.tbl
+  · rw [hle.atoms.name]; exact h.natTy
+  · rw [hle.atoms.name]; exact h.strTy
+  · rw [hle.atoms.name]; exact h.bytesTy
 
 /-- **The table relation**: the memo columns and the origin column are L1's tables, entry for
 entry; the budgets are equal.  `dred`: a key of `red` unfolds (L1 tests `deltaStep` before it

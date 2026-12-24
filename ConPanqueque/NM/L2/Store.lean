@@ -406,6 +406,13 @@ structure LitCfg where
   byteLit : Bool := false
   boolTrue : Nat := 0
   boolFalse : Nat := 0
+  /-- `G_STRLIT` with the table test of `str_type`; the same for byte arrays. -/
+  strOk : Bool := false
+  bytesOk : Bool := false
+  /-- The constants `Nat`, `String`, `ByteArray` (`G_P_NAT`, …). -/
+  natTy : Nat := 0
+  strTy : Nat := 0
+  bytesTy : Nat := 0
 
 /-- **The L2 state**: the stores, the tables of `eval` and of the stateful machine, and the
 constant table `ct`.  The engine only READS `ct` (`State.Le.ct`); it grows between records, in
