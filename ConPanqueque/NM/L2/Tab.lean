@@ -296,6 +296,9 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
   /-- `CLPS` of a constructor -/
   clps : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
     (ct c).lps = cv.levelParams
+  /-- `CNLPS`, `CTY` of a constructor -/
+  cty : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
+    (ct c).nlps = cv.levelParams.length ∧ (ct c).ty < ns.size ∧ absN a ns (ct c).ty = cv.type
 
 /-- The constant table of a state against the environment. -/
 def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
@@ -305,7 +308,7 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
   refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_, ?_,
-    ?_⟩
+    ?_, ?_⟩
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf
@@ -324,6 +327,11 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   · rw [hle.atoms.name]; exact h.hint
   · rw [hle.atoms.name]; exact h.ind
   · rw [hle.atoms.name]; exact h.clps
+  · rw [hle.atoms.name]
+    intro c cv np nf ind hf
+    obtain ⟨h1, h2, h3⟩ := h.cty c cv np nf ind hf
+    obtain ⟨e, he⟩ := get_of_lt h2
+    exact ⟨h1, lt_of_get (hle.nodes _ e he), by rw [absN_le hwf hle h2]; exact h3⟩
 
 /-- **The table relation**: the memo columns and the origin column are L1's tables, entry for
 entry; the budgets are equal.  `dred`: a key of `red` unfolds (L1 tests `deltaStep` before it

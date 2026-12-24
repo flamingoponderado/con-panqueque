@@ -1,4 +1,4 @@
-import ConPanqueque.NM.L2.Seta
+import ConPanqueque.NM.L2.UnitLike
 
 /-!
 # NM/L2/CvArm: the rules of conversion assembled over the oracle of a level (U6)
@@ -6,10 +6,11 @@ import ConPanqueque.NM.L2.Seta
 `CvArms` (`L2/Conv`) was three parameters.  Two of them are flat text now:
 
 * `CvRest`, `CvRest.OK`: **what of conversion is still a parameter**: `same_closure`
-  (`sameCS`), `unit_rule` (`unitRuleS` with `unitLikeS`), and `one_sided` at a string literal.
-  (`seta_rule` is `seta2` of `L2/Seta`.)
+  (`sameCS`) and `one_sided` at a string literal. (`seta_rule` is `seta2` of `L2/Seta`,
+  `unit_rule` is `unitRule2` over `unitLike2` of `L2/UnitLike`.)
 * `lzArms`, `lzArms_ok`: the three fields of `LzArms` of one level: the chain after λ-η
-  (`more2` over `extMore2` and `seta2`), `app_rule` (`appRule2` with `headTy2` over the inference knots of
+  (`more2` over `extMore2`, `seta2` and `unitRule2`), `app_rule` (`appRule2` with `headTy2`
+  over the inference knots of
   the level), the string arm.
 * `cvArms`, **`cvArms_ok`**: `CvArms` of one level: `same` (parameter), `lazy` = `lazyArm`,
   `convU` = `convUStep2` over the inference knots of the level; `CvArms.OK` from the services,
@@ -29,8 +30,6 @@ structure CvRest where
   /-- `same_closure` (`14_cv.pk`): closure congruence and the congruence at the recorded
   origins, under the in-progress guard. -/
   same : Nat → (Nat → Nat → K Bool) → Nat → Nat → K Bool
-  /-- `unit_rule` with `unit_like` at fuel 64. -/
-  unit : Nat → Nat → Nat → Option Nat → K Bool
   /-- `one_sided` at a string literal (`str_lit_of_list`). -/
   str : Nat → Nat → K (Option Nat)
 
@@ -40,11 +39,6 @@ structure CvRest.OK (R : CvRest) (env : Env) (tr : Nat → Option Snap) (O : Ora
   same : ∀ n cu2, CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
     CvSim env tr (R.same n cu2)
       (sameCS (inferS (Policy.trace tr) O env n) O.isProof (convUS (Policy.trace tr) O env n))
-  unit : ∀ n, TCvSim env tr (R.unit n)
-    (unitRuleS
-      (unitLikeS env (whnfS (Policy.trace tr) O env n) (inferS (Policy.trace tr) O env n) 64)
-      (inferS (Policy.trace tr) O env n) (checkS (Policy.trace tr) O env n)
-      (inferIOS (Policy.trace tr) O env n))
   str : ∀ (wcf : Val → NM.M St Val) s u l Y,
     Sim env tr (fun st => VR st s (.lit (.strVal l)) ∧ VR st u Y) (R.str s u)
       (oneSidedS env wcf (.lit (.strVal l)) Y) OptR
@@ -62,7 +56,12 @@ def lzArms : LzArms where
         (applyAll2 ops (steps ops io li Sb k) n))
       (seta2 cmp cv2 (whnf2 ops (steps ops io li Sb k) n)
         (inferIO2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n))
-      (R.unit n)
+      (unitRule2
+        (unitLike2 io ops cmp k (whnf2 ops (steps ops io li Sb k) n)
+          (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n) 64)
+        (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)
+        (check2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)
+        (inferIO2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n))
   app := fun n cv2 =>
     appRule2 ops k (headOk2 cmp cv2)
       (headTy2 (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)
@@ -94,8 +93,10 @@ theorem lzArms_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK
   refine ⟨fun n cv2 cu2 hcv hcu => ?_, fun n cv2 hcv => ?_, hR.str⟩
   · obtain ⟨hap, -, hwh⟩ := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k n
     intro a b T X Y TX
-    exact sim_more (sim_extMore hops hk hcv hcu hwh.red hap)
-      (sim_seta hcmp hcv hwh.red (knotIO_sim hops hk hlo hlf hO2 hA n).1) (hR.unit n)
+    have hkn := knot2_sim (env := env) (tr := tr) (k := k) hops hk hlo hlf hO2 hA n
+    have hkio := (knotIO_sim (env := env) (tr := tr) (k := k) hops hk hlo hlf hO2 hA n).1
+    exact sim_more (sim_extMore hops hk hcv hcu hwh.red hap) (sim_seta hcmp hcv hwh.red hkio)
+      (sim_unitRule (sim_unitLike hops hk hio hcmp hwh.red hkn.1 64) hkn.1 hkn.2.2 hkio)
       a b T X Y TX
   · obtain ⟨-, -, hwh⟩ := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k n
     exact sim_appRule hops hk hcv hwh.red (sim_headOk hcmp hcv)
