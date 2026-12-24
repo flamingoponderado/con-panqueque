@@ -66,6 +66,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Rescue.lean` | `peekCtor`, `rescueK`, `rescueEta`, `majorToCtor`, `Val.neverPi`, `InferSemIO.red` | done (399) |
 | `NM/Whnf.lean` | `coreStep`, `prepareMajor`, `deltaStep`, `unfoldable`, `applyAllM`/`whnfCoreM`/`whnfM` over fuel, `machine_sound`, `whnf_sound` | done (523), memo-free |
 | `NM/State.lean` | machine state, monad, `Inv`, `stable`, `mono`, supports | to do |
+| `NM/OracleKit.lean` | `InferRow.toIO`, `PtRow.of_full`, `PtRow.of_io`, `case3Static` with `case3Static_sound` | done (84) |
 | `NM/WhnfMemo.lean` | `whnfCore`, `whnf`, `unfold` WITH the memos `wcc`, `w`, `red`, `unf` over `NM/State` | to do |
 | `NM/Infer.lean` | `infer`, `infer_val`, telescopes, projection typing, `V_LAMTY` | to do |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -365,6 +366,15 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 2):
    or `Unfold` is instantiated by `deltaStep` and a raw spine. Decide in unit 4.
 4. `Red.rescueK_sound`: the model needs only "the major is a proof". The kept type
    comparison and the io type of the fabrication are control flow.
+6. `is_proof` at the io grade: con-leche's `prop_pt_io` (`Sound.lean:190`) is a recursion over
+   a `Rules.Infer` derivation of the TYPE and takes `Rules.Red` derivations
+   (`propPt_forallE`, `propPt_of_mem`, `DefEqSound.lean:186–226`). The machine has neither.
+   Proved instead (`NM/OracleKit.lean`): `PtRow.of_full` — `e : t` and `t : tt` at the FULL
+   grade and `tt` reducing to a sort that is zero at every valuation make `e` the point; no
+   derivation. So `is_proof` must be backed by full rows of the subject and of its type
+   (cache bit `VF_FULL`), or a new model lemma is needed for the io grade at a ∀ type
+   ("`PropPt` of a ∀ from `PropPt` of its body opened", stated on rows). Affects
+   `Oracle.isProof` and proof irrelevance in conversion (unit 4).
 5. No mismatch at `Red.iota_sound`, but two machine checks had to be made explicit (§8.2
    items 1, 2).
 
@@ -451,15 +461,16 @@ How each field is discharged:
   subject is `v.rb`.
 - `inferIO`: either the io row of cheap inference, or `inferFull`'s row through
   `IORelN.of_mem`.
-- `isProof`: `PtRow` from "the type of `v` has a type that reduces to `Sort 0`": io row of
-  `v` at `tp` plus `PropPt tp` (con-leche's `prop_pt_io`, `Sound.lean:190`, or the
-  syntactic `prf_of_isProofFast`), then `IORel` at a proposition is the point.
+- `isProof`: `PtRow.of_full` (full rows of the subject and of its type, and the type's type
+  reducing to a sort that is zero at every valuation), or `PtRow.of_io` where a `PropPt` of
+  the io type is at hand (mismatch 6 of section 9: con-leche's own `prop_pt_io` needs
+  derivations).
 - `case3`: `false` only where (a) `isK`, or the family's record says never zero at this
   level count: `iotaNoCert_sem` (`FormerSound.lean:126`); (b) `formerNeverZero cvT us`:
   `IotaCase.never_sound`; (c) the walk of the family's type to its sort
   (`former_sort_walk`): `IotaCase.walk_sound`, whose premise `FormerSortSem` is `whnf` rows
-  under fresh variables (`FormerSort.sort_sound`, `pi_sound`). (a) and (b) are pure and need
-  only `m.wf.ctorHead`; (c) needs `fresh`/`vd` (M3) and `whnf_sound`.
+  under fresh variables (`FormerSort.sort_sound`, `pi_sound`). (a) and (b) are pure and are
+  `case3Static` with `case3Static_sound` (`NM/OracleKit.lean`); (c) needs `fresh`/`vd` (M3) and `whnf_sound`.
 - `majorIsProof`: no obligation.
 
 What units 3 and 4 get from unit 2: `whnf_sound`, `whnfCore_sound'`, `applyAll_sound`
