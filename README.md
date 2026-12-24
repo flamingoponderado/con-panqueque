@@ -25,6 +25,52 @@ not reach con-leche's cached checker and it does not prove completeness. See
 [docs/SOUNDNESS.md](docs/SOUNDNESS.md) for every assumption, [STATUS.md](STATUS.md)
 for the exact statement and gaps, and [PLAN.md](PLAN.md) for the design.
 
+## What acceptance means: consistency
+
+An accepted input cannot contain a proof of `False`, assuming a set theory of the strength
+Lean is known to need. This section states that claim and how far down it currently reaches.
+It is kept current with the proofs.
+
+**The statement.** If the checker accepts a stream of declarations `ds`, then
+
+- the resulting environment has a model in the set universe `V`
+  (`Nonempty (EnvModel V (streamEnv ds))`), and
+- no constant of it (theorem, definition or axiom) has type `False`.
+
+The second part follows from the first: the model interprets `False` as the empty set.
+
+**Which axioms.** The input does not choose its axioms. An axiom record is installed only if
+it is one of:
+
+- `propext`, `Classical.choice`, `Quot.sound`, with exactly the pinned statements; the model
+  interprets them;
+- the compiler-trust family `Lean.trustCompiler`, `Lean.ofReduceBool`, `Lean.ofReduceNat`,
+  over pinned identity functions.
+
+`sorryAx` may be declared but installs nothing, so any use of it is declined. Any other axiom
+is declined at its own record. A file declaring `axiom bad : False` is therefore not accepted.
+
+**The set-theoretic hypothesis.** The theorems hold for every `V` with con-leche's
+`SetTheory V` interface, which is calibrated to ZFC plus a strictly increasing ω-sequence of
+inaccessible cardinals (Carneiro, *The Type Theory of Lean*, 2019). If no such `V` exists the
+statement is vacuous; consistency of that theory is the assumption. The Lean proofs themselves
+use only `propext`, `Classical.choice` and `Quot.sound`.
+
+**How far down it reaches.**
+
+| checker | theorem | level |
+|---|---|---|
+| released checker (`main`) | [`main_model`](ConPanqueque/Start/Model.lean) | the compiled machine code, through Flapjack's compiler theorem, under the assumptions in [docs/SOUNDNESS.md](docs/SOUNDNESS.md) |
+| new core (this branch) | `NM.nm_model`, `NM.nm_modelS` ([ConPanqueque/NM](ConPanqueque/NM)) | the Lean model of the machine only; **not yet** the Pancake program or its machine code |
+
+For the new core the flat-memory layer, the Pancake program's proof, the input reader's proof
+and the connection to the compiler theorem are still to be done; until then the claim above
+does not hold for a binary built from the new core.
+
+**What it is not.** It is soundness, not completeness: acceptance implies a model, and a valid
+file may still be declined or rejected. It is not a proof that the verdict equals con-leche's
+or Lean's.
+
 ## Layout
 
 - `deps/con-leche`, `deps/con-ron`, `deps/flapjack`: submodules (Lean v4.37.0).
