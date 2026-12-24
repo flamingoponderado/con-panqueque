@@ -362,6 +362,8 @@ is right.
 | `chk` memo keyed (closure, `whnf A`) (17.3) | `checkS` | `inferPCheckS_sound` (row `ChkRowS`, `ChkPSem.transport`) | L1 |
 | strict cheap grade with F1, F2 (18.1) | `inferIOStepS`, `inferIOS` (`tyio`) | `inferIOStepS_sound`, `inferIOS_sound` | L1 (both; F1 stateful only) |
 | guard rows of a projection | `projGuardS`, `guardRowsS`, `inferProjS` | `projGuardS_sound`, `guardRowsS_fn`, `inferProjS_sound` | L1 (both) |
+| the memo of the guard (`T_GUARD`; L2-ARCH, eighteenth unit) | `St.guard`, `guardMemoS`, `memoGuard` | row `GuardRowS` (closed under growth of the environment `EnvLeT` and agreement of the model), `guardRow_of_sem`, `guardMemoS_spec`, `memoGuard_sound`; `Core.mono` takes "pushed tables sit at pushed names" | L1 stateful |
+| engine queries outside a theorem or definition record (L2-ARCH, eighteenth unit) | `Core.Qry`, `CRun.qry`; `EngineS`, `QryS` | `Core.qry`, `CRun.inv`; `EngineS.whnf`, `.inferN`, `.hasType`, `.bind`, `QryS.inv` | L1 (both cores; trivial in `nmCore`) |
 | an application value through its origin's node (`NM_ORGTY`, 19.3) | `orgThunk`, `inferPS` | `orgThunk_spec` | L1; the `tyt` key is the thunk value (21.4 item 4) |
 | inference on NODES instead of values (PO-35) | `inferNS`, `inferNodeS`, `nodeStepS`, `nodeArgs`, `nodeKey` (`NM/S/Infer.lean`); the record driver `engineRecordS` on nodes | `inferNPCheckS_sound`, `nodeStepS_sound`, `inferNodeS_sound` | L1 (stateful), full grade (L2-ARCH decision 7, 9.6) |
 | the cheap grade on nodes (`infer(n, env, 0)`) | `inferIONS`, `inferIONodeS`, `nodeStepIOS`; `inferIOS` at a `∀`-closure is the node walk | `inferIONS_sound`, `inferIONodeS_sound`, `nodeStepIOS_sound` | L1 (stateful) (L2-ARCH decision 16) |
@@ -405,7 +407,7 @@ is right.
 | origins recorded at `ev` misses only (nothing at a hit) | `St.clk`, `Policy.trace` | `St.Inv.weaken`; every theorem for every `Policy` | L1 (the choice is the policy's; L2-ARCH decision 8). Settled (L2-ARCH decision 9): the Pancake evaluator has a writing copy (`evalw*`) called only at sites L1 hooks; no further L1 hook needed |
 | **tables, flush, top level** | | | |
 | any eviction / per-declaration flush / size limit | `Policy`; `nmCoreS.Run` from any `st₀.Sub st` (flush between records) | `St.Inv.weaken`, every theorem for every `P` | L1 |
-| the engine's tables written by the checkers of OTHER record kinds (`60_xo.pk`) and kept | - | - | not in L1: `CStep.old` leaves the tables alone (L2-ARCH section 10; a decision is needed) |
+| the engine's tables written by the checkers of OTHER record kinds (`60_xo.pk`) and kept | `CRun.qry` | `Core.qry` | L1 for queries at the environment before or after the record; a query at a staged table (an inductive block's formers pushed) is not in L1 (L2-ARCH section 10: needs a model of the intermediate environment) |
 | tables kept across declarations | `nmCoreS` | `St.Inv.stable`, `St.Inv.mono` | L1 |
 | the record check | `checkRecordS`, `engineRecordS` | `checkRecordS_sound`, `nm_modelS` | L1 (both: `nm_model`) |
 | scans and table keys on hash-consed terms (DAG inputs) | - | - | L2 (16.8): L1 terms are trees |

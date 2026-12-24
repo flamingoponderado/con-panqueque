@@ -162,6 +162,12 @@ new: "Representation changes of M4 (no proof-side decision needed)": node hash t
 head; an entry exists only for a strict application; `eval_app1`/`eval_app2`; `force_app`'s
 scratch block). Section 10 has the row. Nothing in it touches `infer_proj`.
 
+Eighteenth unit (the memo of the guard; engine queries outside `nm_check`; the M4 order of
+`eval`): nm-pancake read at ab85d44 (`13_tc.pk:455-543` `check_proj_guard`, `infer_proj`;
+`11_eval.pk:45-165,268-366` `eval`, `eval_app1`, `eval_app2` and the writing copies;
+`60_xo.pk:1-48,370-493,606-672` the bridge `xc_*`, `xe_*`; `70_rk_base.pk:14-26`).
+`docs/LAYOUT-CHANGES.md` re-read at the end at ab85d44: 402 lines, nothing new since 3953d8e.
+
 ## 1. Decisions
 
 1. **Monad.** L2 computations are `M α := State → Except Err (α × State)`, i.e.
@@ -1060,9 +1066,26 @@ rates of section 9.2.
   sort; L1's `projGuardS` answered `true` without rows where the stored sort is not
   `isAlwaysZero` and ran the rows with `.zero` otherwise; it is now the program's text
   (`NM/S/Proj`, `projGuardS_sound` re-proved: +18/−6; L1 accepts less than before, as the
-  program does). The memo `T_GUARD` is OPEN (L1 has no table; 9.5 item 1).
+  program does). The memo `T_GUARD` was open here; it is L1 and L2 state since the eighteenth
+  unit (next item).
+- Eighteenth unit, the memo of `check_proj_guard` (`13_tc.pk:459-462,518` at ab85d44),
+  `guardMemo2` in `L2/ProjArm`. (a) The program's key is `(hval << 32) | (idx + 1)` in one
+  table word; L2's is the pair (head value id, field). (b) The stored value is `1 + may`; L2
+  stores presence (the program reads it as nonzero only). (c) The program writes the entry
+  once, at the end of a guard that did not throw; `guardMemo2` writes where the guard
+  answered `true` (a `false` is the program's throw: `projType2` fails on it). (d) The guard
+  itself (the three loops) is still the parameter `Guard`.
+- Eighteenth unit, engine queries outside `nm_check` (`Run2.qry`, `Qry2`). (a) `xc_begin`
+  (`60_xo.pk:378-388`) sets `G_FUEL = NOFUEL`, `G_SIPN = 0` (and `G_SS`, `G_CHEAP`, `G_LSPN`,
+  which have no L2a cell): `Qry2` starts at `recStart`, as a record does. (b) The step is
+  placed BETWEEN records and runs at the environment stored so far; the program's queries
+  happen inside the other record's checker. For a query made before that record installs
+  anything the two are the same; a query made at a staged constant table (an inductive
+  block's formers installed, its constructors not yet) is NOT covered (section 10). (c) No
+  `xe_*` entry is flat text yet: `Qry2` is stated for any flat computation with a `Sim`
+  against an `EngineS` computation.
 
-## 9. Status (2026-12-24, after the seventeenth unit)
+## 9. Status (2026-12-24, after the eighteenth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
@@ -1207,6 +1230,42 @@ rules of `S/InferRules`. The memo-free machine (`nm_model`) is untouched. Third 
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
+
+**What is still a parameter after the eighteenth unit.** The hypothesis list of `nm_modelL2`
+is unchanged in its names: the services `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK`,
+`LvlOps.OK`, `LvlCmp.OK`; and `Rest.OK` with THREE fields: `sub` (`Sub.OK`: iota, `projLit`),
+`guard` (`Guard.OK`), `vals` (`ValArms.OK`: `valP`, `ioVal`). What changed:
+
+- `Guard.OK` is the BODY of `check_proj_guard` only (the stored-sort branch or the walk, then
+  the three loops) against `projGuardS` over `guardRowsS`. The memo around it is proved: the
+  L1 text of a projection is `guardMemoS P (.const s us) i (projGuardS …)` (`memoGuard`,
+  `NM/S/Proj`), the flat text `guardMemo2 hv i (g …)` with `hv` the head value of the
+  subject's type (`projType2`), and `sim_guardMemo` relates them; a hit that skips the guard
+  is a hit of L1.
+- The run relation has a fourth step: `Run2.qry` (a boundary `Bnd`, then `Qry2`: from
+  `recStart`, a flat computation with a `Sim` against an L1 computation that is `EngineS`,
+  i.e. keeps `St.Inv` at every model of the environment). `qry2_run` turns it into L1's
+  `CRun.qry` over `QryS`. So assumption (iv) of the caller is now: every record that is not a
+  theorem or definition is checked as con-leche's `checkDecl` checks it (`Run2.old`), and
+  what its checker asks the engine is a sequence of `Run2.qry` steps at the environment
+  stored BEFORE or AFTER the record's installs, on inputs for which the `Sim` and the
+  `EngineS` statements hold (good values, good nodes under good frames: `EngineS.whnf`,
+  `.inferN`, `.hasType`). Not covered: a query at a staged constant table (section 10).
+- L1 changes. `St` has the table `guard : List (Val × Nat)` with the row `GuardRowS` ("at
+  every environment that grew from this one (`EnvLeT`) and every model that agrees on the
+  stored names, the entry found for this structure and field satisfies `ProjGuardSem` for
+  every `φ`"); `St.Inv`, `St.Sub` have a tenth field. `guardRow_of_sem` pays for the row at
+  the write (the entry of a stored structure is the same entry later: `EnvLeT`; the claim
+  reads the model at the constructor's and the structure's types only: `towerRowsAtS_back`,
+  `eval_congr_M`). The four step functions (`inferStepS`, `nodeStepS`, `nodeStepIOS`,
+  `inferIOStepS`) take the memo as a parameter `gm` with the contract `GmFnS`; the knots pass
+  `guardMemoS P`. `Core.mono` has one more hypothesis: the pushed tables sit at pushed names
+  (`declTables_former` at `CStep.old`, no table at a theorem or definition); `St.Inv.mono`
+  needs it, because a guard row speaks of "the table found for this structure" and a table
+  pushed for an OLD name would change it. `Core` has the fields `Qry`, `qry`; `CRun` the
+  constructor `qry`; `nmCoreS.Qry = QryS` (`EngineS`, its closure lemmas). `nmCore`: both
+  trivial. Statements of `nm_model`, `nm_modelS` untouched in text; both re-proved; axioms of
+  `nm_model`, `nm_modelS`, `nm_modelL2` re-printed: [propext, Classical.choice, Quot.sound].
 
 **What is still a parameter after the seventeenth unit.** The hypothesis list of `nm_modelL2`
 is: the services `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK`, `LvlOps.OK`,
@@ -1490,6 +1549,19 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
+Eighteenth unit: L2 is at 20,462 lines (+188 net); L1 +263 net (`S/State` +137, `S/Core` +65,
+`S/Proj` +26, `Sem` +22, the rest threading). The guard table cost 317 net of L1 and L2
+together (181 and 136) against "300–500 of L1" estimated: the row in closure form (`GuardRowS`
+quantifies over the grown environment and the agreeing model) makes `stable` and `mono` two
+lines each, and the L2 side is the `prf` memo copied. The query step cost 134 net (L1 82, L2
+52) and was not in the estimate. Left of `Rest`: the body of the guard 800–1,200 (three
+loops; no L1 change expected), `ioVal` 800–1,200, `valP` 900–1,300, `Sub` 2,000–3,000:
+4,500–6,700. New, for the other record kinds: the `xe_*` entries as flat text with their
+`Sim` (`xc_vars`: a frame of fresh variables; `xe_whnf`, `xe_infer`, `xe_defeq`,
+`xe_has_type`, `xe_ensure_sort`; read-back is outside the engine) 600–1,000; the facts that
+make their inputs good (9.5 item 4) are the record checkers' (U10) and not estimated; the
+restriction lemma for staged tables (section 10) 400–800 of L1, in con-leche's terms.
+
 Seventeenth unit: L2 is at 20,274 lines. The node arms of `infer_proj` came in at 478 against
 500–1,000 for one. What is left of `Arms`, repriced after reading the program text: the guard
 900–1,400 of L2 plus 300–500 of L1 (a `guard` table in `St` with its row invariant, or a
@@ -1657,6 +1729,33 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the eighteenth unit (item 1(b) of the list below is done; `Rest` still has three
+fields):
+
+1. `Rest.guard`, the body: the three loops of `check_proj_guard` (`13_tc.pk:486-517` at
+   ab85d44) against `openParamsM`, `guardRowsM`, `rowsOkS`, with `sim_formerSort` (`L2/Case3`)
+   for the walk branch and `LvlCmp.never` for the stored-sort branch. Its statement is
+   `Guard.OK` as it stands (the memo is outside it). Compare first: a row of an earlier field
+   is kept where `NM1(NB(VA(ct)))`; `infer_val_p` is `infer_val_io` under `G_CHEAP`; a level
+   service `lv_zero_where_zero` may be needed in `LvlCmp`.
+2. `Rest.vals.ioVal`, then `valP` (one-at-a-time `tel_apply` with a deviation: decided).
+3. `Rest.sub`: iota, `projLit`. Then `Rest` is deleted.
+4. The other record kinds, what is left after `Run2.qry`: (a) the `xe_*` entries as flat
+   text; (b) goodness of their inputs: `EngineS.whnf` needs `v.GoodAt env d`, `.inferN` needs
+   `EvOk env d e fr` and a good value of the node, `.hasType` a good type value in addition;
+   from `60_xo.pk` the node is the abstraction of an open term over ALL its free variables
+   (no `N_FVAR` reaches the engine, `:1-15`), the frame holds `fresh(i, type)` with the type
+   evaluated under the variables before it and `VVD(type) <= i` tested (`:467-491`), so
+   scoping is the program's; RESOLUTION (every constant of the term is stored, at its level
+   count) is not tested by `xe_whnf`, `xe_defeq`, `xe_ensure_sort` before they evaluate, and
+   has to come from the caller: in con-leche's `checkDecl` every term handed to `whnf` /
+   `isDefEq` / `ensureSort` was inferred before or is built from inferred terms and results
+   (`Kernel/Checker.lean`, `Kernel/DeclCheck.lean`, `Kernel/Inductives/*`), so the fact is
+   derivable per call site, but it is a per-call-site obligation of U10, not a general lemma;
+   (c) staged tables: section 10.
+5. U8 addition from the M4 comparison (section 10): `State.COK` gets "an `ev` entry exists
+   only at a strict head" (60–100 lines; true of L2's `eval`, not stated).
 
 After the seventeenth unit (`proj`, `ioProj` of item 1 below are done over the guard):
 
@@ -2290,15 +2389,16 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `app_rule`, `head_ok`, `conv_u` | `appRule2`, `convUStep2` | read at 9d886ec (`14_cv.pk:201-284`, `:174-200`); differences: section 8, thirteenth unit (a), (b), (c) |
 | `lv_eq(u, 0)` decides `Level.isEquiv u .zero` (level id 0 is `zero`) | `LvlCmp.OK.zero` | not checked (`02_lvl.pk`; U9) |
 | every theorem or definition record starts from a state with `CtOK env` and nodes that denote its type and value; the state of the boot has `Inv` and empty caches | `Rec2`, `nm_modelL2` | the ingest's and the installs' (U10); not checked |
-| `nm_boundary` either leaves the region alone or calls `region_reset`; `region_reset` empties every table L2 has as state (`T_EV`, `LCB`, `CVB` by generation, the value columns with the rows, `T_TYT`, `T_TYI`, `T_POS`, `T_NEG`, `T_PX`, `PDB`, `T_CHKM`, `T_TYO`, `SIPB`) and the value and frame stores | `Bnd.reset` (empty caches), `Bnd.keep` | read at b9eb9e2 (`10_store.pk:430-477`); `T_GUARD` (the guard of `check_proj_guard`) is cleared too and has no L2 state yet; `T_LINST`, `T_LSINST` are cleared only when large (pure caches of the level services, below L2a) |
+| `nm_boundary` either leaves the region alone or calls `region_reset`; `region_reset` empties every table L2 has as state (`T_EV`, `LCB`, `CVB` by generation, the value columns with the rows, `T_TYT`, `T_TYI`, `T_POS`, `T_NEG`, `T_PX`, `PDB`, `T_CHKM`, `T_TYO`, `SIPB`) and the value and frame stores | `Bnd.reset` (empty caches), `Bnd.keep` | read at b9eb9e2 (`10_store.pk:430-477`); `T_GUARD` (the guard of `check_proj_guard`) is cleared too (`Tabs.guard` since the eighteenth unit); `T_LINST`, `T_LSINST` are cleared only when large (pure caches of the level services, below L2a) |
 | between two runs of `nm_check` without a reset: no value row, frame or table entry of the region changes; node ids, level, level-list, instance and name ids in use keep their denotation; the grown node store is well formed (`NodesOK`) and the atom stores hash-consed | `Bnd.keep` | not checked; FALSE at b9eb9e2 when a record of another kind lies between (next row) |
-| **OPEN, a decision is needed**: the checkers of the other record kinds run the engine in the retained region (`60_xo.pk:610-709` at b9eb9e2: `xe_whnf`, `xe_infer`, `xe_infer_whnf`, the conversion and check entries; called from `72_ind2.pk`–`72_ind5.pk`, `74_pin4_gate.pk`) and the region is not reset after them (`70_rk_base.pk:26`: "region_reset() is too dear to call per record"). The entries they write are sound for the same reason the engine's are, but they are not entries of an L1 run of the stream: L1's `CStep.old` leaves the tables alone and `nmCoreS.Run` starts a record from a PART of the tables the last record left | `Run2.old` keeps the flat state; `Bnd.keep` needs the same value rows, frames and caches | two ways. (a) Pancake: a flag set by the `xe_*` entries, and `nm_boundary` resets when it is set (cost to be measured by the performance side: a reset after every inductive block that is followed by a theorem or definition). (b) Proof: model `60_xo.pk`'s entries as flat text, and give L1's `Core` a step for them (`CStep.old` with a table change that keeps `St.Inv` at the model of the prefix: the engine's soundness triples give it for closed, resolved inputs; the staged installs of `70_rk_base.pk:22-26` are the difficulty, because the engine then runs at a constant table that is neither the old nor the new environment). Until one is done, `nm_modelL2` covers the Pancake driver only on streams where every record of another kind is followed by a reset before the next theorem or definition, or does not call the engine |
+| DECIDED (eighteenth unit; the reset is not adopted, +11.8% on mathlib): the checkers of the other record kinds run the engine in the retained region (`60_xo.pk:606-672` at ab85d44: `xe_whnf`, `xe_infer`, `xe_infer_whnf`, `xe_sort_of`, `xe_ensure_sort`, `xe_defeq`, `xe_has_type`; every one passes through `xc_begin`) and the region is not reset after them | `Run2.qry` over `Qry2` (L1: `CRun.qry` over `QryS`, `EngineS`): a query step at the environment stored so far keeps `Inv` and `TRelN`, so the next boundary may be a `Bnd.keep` | proved for any flat computation with a `Sim` against an `EngineS` computation. NOT checked against the source: that each `xe_*` entry is such a computation (9.5 item 4(a), (b)) |
+| **OPEN**: a query at a STAGED constant table. con-leche checks an inductive block's constructors, positivity and index sorts at `env₁` = the environment with the block's formers pushed (`Kernel/Inductives/BlockInstall.lean:171-187,203,284,300`), and the program installs in stages too (`70_rk_base.pk:22-26` at ab85d44). The rows such a query writes hold at a model of `env₁`; `IndTier.install` (con-leche `Model/Fold.lean:89-97`) gives a model of the old and of the final environment only | `Run2.qry` runs at the environment before or after the record, not between | precondition that cannot be supplied today: `EnvModel V env₁` whose `M` is the final model's. Cheapest fix (proof side, no cost at run time): a restriction lemma "a model of `env₂` is a model of every `env₁` between `env` and `env₂` that is well-formed" (every law of `EnvModel` quantifies over STORED constants and tables, so it restricts; `EnvWF env₁` is the work), then `CStep.old` takes a list of `(env₁, Qry env₁)` and `CStep.inv` runs them at the final model: `stable`, `mono` to `env₁` (needs `Core.mono` for a growth that is not one `pushDelta`: `EnvLeT` is already the form `St.Inv.push` takes), `qry`, `mono` to `env₂`. Estimate 400–800. Until then `nm_modelL2` covers the driver on streams whose inductive blocks are followed by a reset before the next retained use, or whose staged queries write no row |
 | `same_closure` | `same2` | read at 4b647de (`14_cv.pk:87-145`); differences: section 8, fifteenth unit, `L2/Same` (a)–(d). Needs: `VORG(v)` set to `k` ⇒ `T_EV[k] = v` while the region lives; the value with an origin is a spine row and the frame stored with the origin is the trimmed one (`COK.org`, `COK.orgT` are the L2 side) |
 | `lit_list`, `str_lit_of_list`, `str_table_ok` | `litList2`, `strBuild`, `LitCfg.ofList` | read at 4b647de (`12_red.pk:322-366`); the UTF-8 walk of the string row and `ll_mk(b, 1, 0)` are below L2a (`strOf`, `LitOps.zeroList`) |
 | the guard of the old string rule is `ofListOn env`; the cells `G_P_CHAR`, `G_P_CHAR_OFNAT`, `G_P_LIST_NIL`, `G_P_LIST_CONS`, `G_P_STRING_OFLIST`, `G_P_UINT8`, `G_P_UINT8_OFNAT`, `G_P_ARRAY_MK` hold the ids of those names | `CtOK'.lits` | not checked (front end) |
 | `CINDUCT` of a constructor's row is its family; bit 2 of `CFLAGS` of an inductive's row is `caps.neverZero` | `CtOK'.induct`, `CtOK'.nz`; `neverZero2` | not checked (front end); `rules_never_zero` read at 4b647de (`12_red.pk:457-464`) |
 | `nm_check` clears the budget and the in-progress stack at the start of every record (`st G_FUEL, NOFUEL; st G_SIPN, 0`) | `recStart` | read at 4b647de (`14_cv.pk:542-543`); documented in `LAYOUT-CHANGES.md` at 3953d8e ("What `nm_check` resets per record and what it keeps"), which agrees |
-| **REQUESTED (decision (1) of the fifteenth unit)**: a record checker of another kind that runs the engine sets a dirty flag, and `nm_boundary` resets the region when it is set | `Bnd` as it is: after such a record the boundary is a `Bnd.reset` | NOT on nm-pancake main (3953d8e): on the branch `m4-xdirty` (0bf02a4) only, measured at +20.3% / +14.3% / +11.8% (init / cslib / mathlib), far above the 0.5% named as the limit (LAYOUT-CHANGES, M4). **OPEN AGAIN, a decision is needed**: accept the cost, or model `60_xo.pk`'s entries (way (b)) |
+| a record checker of another kind that runs the engine sets a dirty flag, and `nm_boundary` resets the region when it is set (requested in the fifteenth unit) | not needed since the eighteenth unit (`Run2.qry`), except for staged tables (row above) | WITHDRAWN: measured at +20.3% / +14.3% / +11.8% (init / cslib / mathlib) on the branch `m4-xdirty` (0bf02a4), not adopted on main (LAYOUT-CHANGES, M4) |
 | **REQUESTED (decision (3))**: two Pancake tests of table counts: `seta_with` (`CTNP + CTNF` against the constructor's `CCNP + CCNF`) and `unit_like` (the constructor's level-parameter count) | L2 follows L1 (`seta2`, `unitHead`) | IN at nm-pancake 60e3a77 (LAYOUT-CHANGES, M4; not re-read line by line). Left: where the constructor's sum passes and the table's differs the program answers before the argument walks, the model after them; needs the environment fact "the table's counts are the constructor's" |
 | `fe_inst` writes for EVERY constant `CTY`, `CLPS`, `CNLPS`, `CARITY` (the count of leading `N_PI` of the type node) and `CRESSORT` (the level of the `N_SORT` under them, else `NONE32`) | `CtOK'.gen`; `headTC2`, `resAt`, `constTC2`, `famTC2` | read at 3953d8e (`50_fe_3rec.pk:144-157`): the loop and the stores are as stated; that every kind of record goes through `fe_inst` not checked |
 | a structure's `CTBODIES` holds `CTNBODIES` = `bodies.size` node ids, none of them 0, each denoting the field's body | `CtOK'.bodies`; `projTC2` | not checked (front end). If a body can be absent (id 0), `proj_class` answers 0 there and `CtOK'.bodies` must be weakened with L1's `projTC` |
@@ -2306,8 +2406,8 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `VF_CLASS` of a value's flags, where nonzero, is `fast_class` of the value; `CPD(c)`, where nonzero, is `const_class(c, us) + 1` for the empty level list | not modelled (section 8, sixteenth unit, `fast_class` (a)) | read at 093467d (`13_tc.pk:874-883`, `:908-921`): written only there, with the function's own result |
 | `CNPARAMS`, `CNIDX` of an inductive's row are `caps.nparams`, `caps.nIdx` | `CtOK'.icaps`; `case3_2` | not checked (front end); `iota_case3`, `former_never_zero_at`, `former_sort_walk` read at 3953d8e (`12_red.pk:556-592`) |
 | `CTLPS(t)` of a structure's row is the list `CLPS(t)` (the table's level parameters are the inductive's) | `CtOK'.tlps`; `projHead` reads `lps` | not checked (front end); `infer_proj` read at 3953d8e (`13_tc.pk:521-542`), the macro at `00_defs.pk:173` |
-| `T_GUARD` holds `(head value, field + 1) ↦ 1 + may` only after `check_proj_guard` ran to its end for that key | not modelled yet (`Guard` is a parameter; 9.5 item 1) | read at 3953d8e (`13_tc.pk:461-520`): one `tab_put`, at the end |
-| M4 call structure of `eval` (LAYOUT-CHANGES, "Representation changes of M4"): `T_EV` is probed before the strict/thunk test of the head, an entry exists only for a strict application | `eval` (`L2/Eval`): NOT compared in this unit (the record says no proof-side decision is needed; the order of the probe and the strictness test matters only if an entry could exist for a non-strict application) | record read at 3953d8e (402 lines); `11_eval.pk` not re-read: to check against `L2/Eval` before U8 |
-| every record that is not a theorem or definition is checked as con-leche's `checkDecl` checks it | `Run2.old` | not modelled (the other record kinds of the Pancake driver, `72_ind*.pk`, `74_pin*.pk`) |
+| `T_GUARD` holds `(head value, field + 1) ↦ 1 + may` only after `check_proj_guard` ran to its end for that key; a hit returns before any other test of the guard | `Tabs.guard`, `guardMemo2`, `sim_guardMemo` (L1 `St.guard`, `GuardRowS`, `guardMemoS`); `CvInv.guard`: the key's value id is a row | read at ab85d44 (`13_tc.pk:459-462`: the probe is the first statement; `:518`: one `tab_put`, the last statement); the key's head value is region-local and `region_reset` clears the table (`Bnd.reset`: empty caches) |
+| M4 call structure of `eval` (LAYOUT-CHANGES, "Representation changes of M4"): `T_EV` is probed before the strict/thunk test of the head; an entry exists only for a strict application; a miss inserts at its own probe's empty slot when the table has not grown | `eval` (`L2/Eval`, the `.app` arm): `frFor`, then `strictHead2`, then the probe `assoc (f, n) ev`; hit: the value (and `orgW`); miss: `evalSp`, `mkApp2`, `evPut`, `orgW` | COMPARED at ab85d44 (`11_eval.pk:56-96` `eval_app2`, `:97-101` `eval_app1`, `:105-165` `eval`; the writing copies `:273-321`, `:325-370`). Entries, values and their order are L2's: the only writer is the strict arm of `eval_app2` (`:83-95`, the store at `:88`), keyed `(f << 32) \| n` with `f = fr_for(env, n)` (or `env` itself where the node's mask is the frame's), value `force_app(n, f)`; the hit paths and the miss path write the origin where `orgW` does (`:281,303,359`; at a miss the program writes the origin before the entry, L2 after: two writes to different tables). The insertion at the probe's slot is `tab_put` of an absent key: no entry is removed inside a region and `force_app` evaluates proper subterms only, so the key is still absent and an empty `p` is still the end of its probe sequence; otherwise the program falls back to `tab_put`. The ORDER differs from L2's text (probe first, strictness second) and agrees with it under "an `ev` entry exists only at a strict head", which holds of L2's `eval` (`evPut` is called under `strictHead2 = true` only, and `strictHead2` of a node under a frame does not change when the stores grow) but is NOT a field of `State.COK`: to add at U8 (9.5 item 5). No change of L2 text |
+| every record that is not a theorem or definition is checked as con-leche's `checkDecl` checks it, with the engine's answers (`xe_*`) in the place of con-leche's `pureOps` | `Run2.old` (acceptance), `Run2.qry` (the tables) | not modelled (the other record kinds of the Pancake driver, `72_ind*.pk`, `74_pin*.pk`): that the engine's answers decide what `pureOps` decides is U10's |
 | bignum ids (nm-pancake efe05c2): `bg_trim` is called only by `region_reset`; it keeps the ids below `G_BGKEEP` with their rows and re-enters them in `T_BIG`; `nd_new` raises `G_BGKEEP` above the id of every `N_BIG` node; no other holder of a bignum id survives a reset | decision 23: `Bnd.reset` asks nothing across the boundary; `NodesOK`, `CtOK`, `NR` of the new state under its own `Atoms.lit` | read at efe05c2 (`03_big.pk:135-162`, `10_store.pk:440`, `50_fe_1node.pk:220-221`); "no other holder" (the pins tables, the front end's literal table, `CVB`, a constant row) not checked: a holder that is not a node and survives a reset would make `CtOK` or `NodesOK` of the new state false, not the model unsound |
 | `NF_OK` is set by a sweep in id order before a value record's syntactic tests (nm-pancake 74131c5, `fe_ok_sweep`) | nothing: `NF_OK` is front-end state, not in `NodesOK`, read by no L2 function (`headerB`/`valueB` are con-leche's guards on terms) | commit message and file list read; the flag becomes a fact for U10 ("`NF_OK` of a node ⇔ `Expr.constsResolve` of its term at the environment of the sweep"), where the order of the sweep against the installs matters |
