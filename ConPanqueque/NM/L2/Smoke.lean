@@ -166,7 +166,7 @@ theorem ops0_ok : ops0.OK where
 
 /-- The result id and the two stores after `eval` of node `n` under the root frame. -/
 def run (n : Nat) : Option (Nat × Array VRec × Array FRec) :=
-  match eval ops0 9 n 0 st0 with
+  match eval ops0 true 9 n 0 st0 with
   | .ok (v, s) => some (v, s.vals, s.frames)
   | .error _ => none
 
@@ -184,8 +184,8 @@ def run (n : Nat) : Option (Nat × Array VRec × Array FRec) :=
 #guard run 6 ==
   some (4, #[.none, .const 0 0, .lam 3 0, .sort 1, .app 1 [2, 3]], #[⟨0, []⟩])
 -- running twice returns the same id and adds no row (hash-consing)
-#guard (match eval ops0 9 5 0 st0 with
-  | .ok (v, s) => (match eval ops0 9 5 0 s with
+#guard (match eval ops0 true 9 5 0 st0 with
+  | .ok (v, s) => (match eval ops0 true 9 5 0 s with
     | .ok (v', s') => v == v' && s'.vals.size == s.vals.size
     | .error _ => false)
   | .error _ => false)
@@ -193,7 +193,7 @@ def run (n : Nat) : Option (Nat × Array VRec × Array FRec) :=
 /-- The tables after `eval` of node `n`: `ev`, `org`, `cval`, and the keys of `lc`. -/
 def tabs (n : Nat) : Option (List ((Nat × Nat) × Nat) × List (Nat × Nat × Nat) × List (Nat × Nat) ×
     List ((Nat × Nat) × Nat)) :=
-  match eval ops0 9 n 0 st0 with
+  match eval ops0 true 9 n 0 st0 with
   | .ok (_, s) => some (s.c.ev, s.c.org, s.c.cval, s.c.lc.map (·.2))
   | .error _ => none
 
@@ -202,24 +202,32 @@ def tabs (n : Nat) : Option (List ((Nat × Nat) × Nat) × List (Nat × Nat × N
 -- the sort in the leaf cache at instance 0
 #guard tabs 6 == some ([((0, 6), 4)], [(4, 0, 6)], [(0, 1)], [((0, 1), 3)])
 -- a second run is a hit of `ev`: the same id, no new row, the tables unchanged
-#guard (match eval ops0 9 6 0 st0 with
-  | .ok (v, s) => (match eval ops0 9 6 0 s with
+#guard (match eval ops0 true 9 6 0 st0 with
+  | .ok (v, s) => (match eval ops0 true 9 6 0 s with
     | .ok (v', s') => v == v' && s'.vals.size == s.vals.size && s'.c.ev == s.c.ev &&
         s'.c.org == s.c.org
     | .error _ => false)
   | .error _ => false)
 
+-- the non-writing copy (`eval`, `eval_c`) leaves the origin column empty; a later hit of the
+-- writing copy (`evalw_c`) on the same key writes the origin
+#guard (match eval ops0 false 9 6 0 st0 with
+  | .ok (v, s) => s.c.org == [] && (match eval ops0 true 9 6 0 s with
+    | .ok (v', s') => v == v' && s'.c.ev == s.c.ev && s'.c.org == [(4, 0, 6)]
+    | .error _ => false)
+  | .error _ => false)
+
 /-- `eval_sim` on a concrete run: L1's `eval` of `c (fun x => x) (Sort 0)` under the root frame
 returns the value the L2 result denotes. -/
-theorem run6_l1 : ∃ v s', eval ops0 9 6 0 st0 = .ok (v, s') ∧ s'.WF ∧
+theorem run6_l1 : ∃ v s', eval ops0 true 9 6 0 st0 = .ok (v, s') ∧ s'.WF ∧
     NM.eval e6 (Frame.root Inst.id) = some (absV s' v) := by
-  obtain ⟨v, s', h⟩ : ∃ v s', eval ops0 9 6 0 st0 = .ok (v, s') := ⟨_, _, rfl⟩
+  obtain ⟨v, s', h⟩ : ∃ v s', eval ops0 true 9 6 0 st0 = .ok (v, s') := ⟨_, _, rfl⟩
   obtain ⟨-, hwf, -, -, -, hev⟩ :=
     eval_sim ops0_ok st0_wf (State.COK.empty rfl) (fr0 := ⟨0, []⟩) rfl h
   refine ⟨v, s', h, hwf, ?_⟩
   have hF : absF st0 0 = Frame.root Inst.id := absF_of (fr := ⟨0, []⟩) rfl
   rw [show st0.atoms = at0 from rfl, show st0.nodes = nodes0 from rfl, abs6, hF] at hev
-  exact hev
+  exact hev.1
 
 /-! ## `substm` -/
 
@@ -229,8 +237,8 @@ what the substitution walks); then `substm [(0, c)]` on the spine, and `substm [
 the closure. -/
 def substRun : Option (Nat × Nat × Nat × Array VRec × Array FRec) :=
   let m : M (Nat × Nat × Nat) := fun s => do
-    let (c, s) ← eval ops0 9 2 0 s
-    let (ty, s) ← eval ops0 9 1 0 s
+    let (c, s) ← eval ops0 true 9 2 0 s
+    let (ty, s) ← eval ops0 true 9 1 0 s
     let (x0, s) ← internV (.var 0 ty) s
     let (x1, s) ← internV (.var 1 ty) s
     let (sp, s) ← mkApp2 c [x0, x1] s
@@ -257,8 +265,8 @@ def substRun : Option (Nat × Nat × Nat × Array VRec × Array FRec) :=
 frame `[c]`, the value is `c`, one argument is left. -/
 def betaRun : Option (Nat × Nat × List Nat × Array FRec) :=
   let m : M (Nat × Nat × List Nat) := fun s => do
-    let (lam, s) ← eval ops0 9 3 0 s
-    let (c, s) ← eval ops0 9 2 0 s
+    let (lam, s) ← eval ops0 true 9 3 0 s
+    let (c, s) ← eval ops0 true 9 2 0 s
     let ((v, rest), s) ← betaStep2 ops0 9 lam c [lam] s
     pure ((c, v, rest), s)
   match m st0 with

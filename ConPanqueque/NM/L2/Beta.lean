@@ -31,6 +31,13 @@ theorem frMake_c {s s1 : State} {env n f : Nat} {pend : List Nat}
   · exact internF_c h
   · exact nomatch h
 
+theorem frMake_atoms {s s1 : State} {env n f : Nat} {pend : List Nat}
+    (h : frMake env n pend s = .ok (f, s1)) : s1.atoms = s.atoms := by
+  unfold frMake at h
+  split at h
+  · exact internF_atoms h
+  · exact nomatch h
+
 theorem frMake_spec {s s1 : State} {env n f : Nat} {pend : List Nat} {e : NEnt} {fr0 : FRec}
     (hwf : s.WF) (he : s.nodes[n]? = some e) (hfr : s.frames[env]? = some fr0)
     (hp : ∀ x ∈ pend, x < s.vals.size) (h : frMake env n pend s = .ok (f, s1)) :
@@ -128,7 +135,7 @@ def betaStep2 (ops : AtomOps) (k f a : Nat) (rest : List Nat) : M (Nat × List N
       | .lam _ b => do
         let t := betaTarget2 s b rest.length
         let (fid, s1) ← frMake fr t.2 (a :: rest.take t.1) s
-        let (v, s2) ← eval ops k t.2 fid s1
+        let (v, s2) ← eval ops true k t.2 fid s1
         pure ((v, rest.drop t.1), s2)
       | _ => .error .internal
     | none => .error .internal
@@ -143,7 +150,8 @@ theorem betaStep2_sim {ops : AtomOps} (hops : ops.OK) {k f a n fr v : Nat}
     s.Le s' ∧ s'.WF ∧ s'.COK ∧ (0 < v ∧ v < s'.vals.size) ∧
       ∃ ty b inst slots, absV s f = .lam ty b inst slots ∧
         betaStep b inst slots (absV s a) (rest.map (absV s)) =
-          some (absV s' v, rest'.map (absV s)) := by
+          some (absV s' v, rest'.map (absV s)) ∧
+        Fr ops true s s' (orgsBeta (absV s f) (absV s a) (rest.map (absV s))) := by
   have hok := hwf.rows f _ hf
   obtain ⟨⟨e, tn, bn, he, hrow⟩, fr0, hfr, -⟩ := hok
   have hkids := hwf.nodes.kids n e he
@@ -163,12 +171,12 @@ theorem betaStep2_sim {ops : AtomOps} (hops : ops.OK) {k f a n fr v : Nat}
     rcases List.mem_cons.mp hx with rfl | hx
     · exact ha
     · exact hrest x (List.mem_of_mem_take hx)) h1
-  obtain ⟨hle2, hwf2, hc2, hv0, hv, hev⟩ :=
+  obtain ⟨hle2, hwf2, hc2, hv0, hv, hev, hfr2⟩ :=
     eval_sim hops hwf1 (hc.mono hwf hle1 (frMake_c h1)) hf' h2
   dsimp only at h
   obtain ⟨⟨rfl, rfl⟩, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
   refine ⟨hle1.trans hle2, hwf2, hc2, ⟨hv0, hv⟩, absN s.atoms s.nodes tn,
-    absN s.atoms s.nodes bn, s.atoms.inst fr0.inst, fr0.slots.map (absV s), ?_, ?_⟩
+    absN s.atoms s.nodes bn, s.atoms.inst fr0.inst, fr0.slots.map (absV s), ?_, ?_, ?_⟩
   · rw [hwf.absV_eq hf]
     simp only [absRow, hN, absEnv_of hfr]
   · unfold betaStep
@@ -178,6 +186,18 @@ theorem betaStep2_sim {ops : AtomOps} (hops : ops.OK) {k f a n fr v : Nat}
       List.map_take, List.map_drop] at hev ⊢
     rw [hev]
     rfl
+  · have hA : absV s f = .lam (absN s.atoms s.nodes tn) (absN s.atoms s.nodes bn)
+        (s.atoms.inst fr0.inst) (fr0.slots.map (absV s)) := by
+      rw [hwf.absV_eq hf]
+      simp only [absRow, hN, absEnv_of hfr]
+    rw [hA]
+    unfold orgsBeta
+    dsimp only
+    rw [List.length_map, ht2]
+    rw [absN_le hwf hle1 ht1, hF, absF_of hfr] at hfr2
+    simp only [List.map_cons, List.reverse_cons, List.append_assoc, List.singleton_append,
+      List.map_take] at hfr2 ⊢
+    exact (Fr.of_c hle1 (frMake_atoms h1) (frMake_c h1)).trans0 hfr2
 
 end NM.L2
 

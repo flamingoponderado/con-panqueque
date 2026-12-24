@@ -15,15 +15,6 @@ the level-list store, the instance table and the name and literal stores provide
 namespace NM.L2
 open ConLeche
 
-/-- The atom stores are hash-consed.  (`name` and `lit` are ghost functions on all ids; the
-stores' denotations are extended injectively outside their ranges.) -/
-structure Atoms.Inj (a : Atoms) : Prop where
-  lvl : ∀ (i j : Nat), i < a.nl → j < a.nl → a.lvl i = a.lvl j → i = j
-  lvls : ∀ (i j : Nat), i < a.nls → j < a.nls → a.lvls i = a.lvls j → i = j
-  inst : ∀ (i j : Nat), i < a.nin → j < a.nin → a.inst i = a.inst j → i = j
-  name : ∀ (i j : Nat), a.name i = a.name j → i = j
-  lit : ∀ (k x k' x' : Nat), a.lit k x = a.lit k' x' → k = k' ∧ x = x'
-
 theorem map_inj_on {α β : Type} {g : α → β} : ∀ {xs ys : List α},
     (∀ x ∈ xs, ∀ y ∈ ys, g x = g y → x = y) → xs.map g = ys.map g → xs = ys
   | [], [], _, _ => rfl

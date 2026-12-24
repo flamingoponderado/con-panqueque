@@ -128,6 +128,15 @@ theorem Atoms.OK.ext {a a' : Atoms} (h : a.OK) (hx : a.Ext a') : a'.OK :=
   ⟨Nat.lt_of_lt_of_le h.nin hx.nin, by rw [hx.inst 0 h.nin, h.inst0],
     Nat.lt_of_lt_of_le h.nls hx.nls, by rw [hx.lvls 0 h.nls, h.lvls0]⟩
 
+/-- The atom stores are hash-consed.  (`name` and `lit` are ghost functions on all ids; the
+stores' denotations are extended injectively outside their ranges.) -/
+structure Atoms.Inj (a : Atoms) : Prop where
+  lvl : ∀ (i j : Nat), i < a.nl → j < a.nl → a.lvl i = a.lvl j → i = j
+  lvls : ∀ (i j : Nat), i < a.nls → j < a.nls → a.lvls i = a.lvls j → i = j
+  inst : ∀ (i j : Nat), i < a.nin → j < a.nin → a.inst i = a.inst j → i = j
+  name : ∀ (i j : Nat), a.name i = a.name j → i = j
+  lit : ∀ (k x k' x' : Nat), a.lit k x = a.lit k' x' → k = k' ∧ x = x'
+
 /-! ## Nodes -/
 
 /-- A node row, decoded: `tag` and the fields `a`, `b`, `c` of the 16-byte node.  In `app` the
@@ -285,6 +294,23 @@ structure FRec where
   slots : List Nat
   deriving DecidableEq
 
+/-- **The tables that are L1 state** (`NM/S/State.lean`, `St`), on ids; `L2/Tab.lean` relates
+them to an L1 state (`TRel`).
+
+* `wcc`, `w`, `red`: the memo columns of the value rows (`VWCC`, `VW`, `VRED`), as association
+  lists in write order (newest first), like L1's.
+* `burn`: the probe budget (`G_FUEL`; `none` = `NOFUEL`).
+* `olog`: GHOST (no Pancake counterpart).  One entry per point where L1 applies its `Policy`
+  (every table write of L1): the origin column at that point, newest first.  The L1 run that
+  an L2 run simulates is the one under the policy that keeps, at its `j`-th application, the
+  origins of entry `j` (`Policy.trace`; `L2-ARCH.md` decision 8). -/
+structure Tabs where
+  wcc : List (Nat × Nat) := []
+  w : List (Nat × Nat) := []
+  red : List (Nat × Nat) := []
+  burn : Option Nat := none
+  olog : List (List (Nat × (Nat × Nat))) := []
+
 /-- The tables `eval` reads and writes (`L2/Eval.lean` gives their invariant, `State.COK`).
 Each memoises a pure function of ids; none is part of the store invariant `State.WF`.
 
@@ -300,6 +326,7 @@ structure Caches where
   lc : List (Nat × ((Nat × Nat) × Nat)) := []
   cval : List (Nat × Nat) := []
   org : List (Nat × (Nat × Nat)) := []
+  t : Tabs := {}
 
 /-- **The L2 state**: the stores, and the tables of `eval` (the tables of the later units are
 added with them). -/
