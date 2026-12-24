@@ -22,6 +22,7 @@ open ConLeche
 structure Inst where
   ps : List Name
   us : List Level
+  deriving DecidableEq
 
 /-- The identity instance. -/
 def Inst.id : Inst := ⟨[], []⟩
