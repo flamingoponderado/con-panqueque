@@ -447,4 +447,27 @@ def hitN (a b : Val) (A : Option Val) : Bool :=
 -- negative: any entry answers the untyped query, a typed one the identical type only
 #guard hitN vP vQ none && hitN vP vQ (some vP) && !hitN vP vQ (some vQ)
 
+/-! ### §19.3: the origin table as state (written at β, read by `sameCS` in `conv_t`) -/
+
+/-- The closure `fun X => Q X` over `[Q]`: its body `Q X` is a strict application. -/
+def lamQ : Val := .lam prop (.app (.bvar 1) (.bvar 0)) Inst.id [qV]
+/-- β at `P` and at `(fun Z => Z) P` on the stateful machine, then the congruence of the two
+results by their origins; also the number of origins written and the plain closure rule. -/
+def orgRun : Option (Bool × Nat × Bool) :=
+  let O := machineOracleS Policy.keep Env.empty 8
+  match applyAllS Policy.keep O Env.empty 20 lamQ [vP] {} with
+  | .ok a st1 =>
+    match applyAllS Policy.keep O Env.empty 20 lamQ [idP] st1 with
+    | .ok b st2 =>
+      match sameCS (inferS Policy.keep O Env.empty 50) O.isProof
+          (convUS Policy.keep O Env.empty 50) a b st2,
+        sameClosS (inferS Policy.keep O Env.empty 50) O.isProof
+          (convUS Policy.keep O Env.empty 50) a b st2 with
+      | .ok r _, .ok r0 _ => some (r, st2.org.length, r0)
+      | _, _ => none
+    | _ => none
+  | _ => none
+-- two origins written; `Q P` and `Q ((fun Z => Z) P)` are congruent by origin, not as closures
+#guard orgRun == some (true, 2, false)
+
 end NM.Smoke

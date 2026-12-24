@@ -76,6 +76,101 @@ def applyHeadS {σ : Type} (cont : Val → List Val → M σ Val) (f a : Val) (r
     | none => M.fail
   | f => pure (mkApp f (a :: rest))
 
+/-- **The node and trimmed frame the β step evaluates**: the origin of its value. -/
+def betaOrg (b : Expr) (inst : Inst) (slots : List Val) (a : Val) (rest : List Val) :
+    Expr × Inst × List Val :=
+  let t := betaTarget b rest.length
+  let fr := trimFor t.2 ⟨inst, (rest.take t.1).reverse ++ a :: slots⟩
+  (t.2, fr.inst, fr.slots)
+
+theorem betaOrg_good {env : Env} {d : Nat} {ty b : Expr} {inst : Inst} {slots : List Val}
+    {a : Val} {rest : List Val} (hf : (Val.lam ty b inst slots).GoodAt env d)
+    (ha : a.GoodAt env d) (hr : Goods env d rest) :
+    (Val.thunk (betaOrg b inst slots a rest).1 (betaOrg b inst slots a rest).2.1
+      (betaOrg b inst slots a rest).2.2).GoodAt env d := by
+  have hwf := hf.wf
+  have hres := hf.res
+  have hbl := hf.below
+  rw [Val.WF] at hwf
+  rw [Val.Res] at hres
+  rw [Val.Below] at hbl
+  obtain ⟨hcov, henv⟩ := hwf
+  unfold betaOrg
+  dsimp only
+  obtain ⟨hj, bs, hs⟩ := betaTarget_spec b rest.length
+  generalize betaTarget b rest.length = t at hj hs ⊢
+  obtain ⟨j, b'⟩ := t
+  dsimp only at hj hs ⊢
+  let xs : List Val := a :: rest.take j
+  have hxl : xs.length = j + 1 := by simp [xs]; omega
+  have hslots : (rest.take j).reverse ++ a :: slots = xs.reverse ++ slots := by simp [xs]
+  have hmem : ∀ x ∈ xs.reverse ++ slots, x = a ∨ x ∈ rest ∨ x ∈ slots := by
+    intro x hx
+    rcases List.mem_append.mp hx with h | h
+    · rcases List.mem_cons.mp (List.mem_reverse.mp h) with rfl | h
+      · exact .inl rfl
+      · exact .inr (.inl (List.mem_of_mem_take h))
+    · exact .inr (.inr h)
+  have hxs : WFs xs := by
+    rw [WFs_iff]
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ha.wf
+    · exact (hr x (List.mem_of_mem_take hx)).wf
+  have hxd : ∀ x ∈ xs, x.isDummy = false := by
+    intro x hx
+    rcases List.mem_cons.mp hx with rfl | hx
+    · exact ha.nd
+    · exact (hr x (List.mem_of_mem_take hx)).nd
+  have hstrip : (Expr.lam ty b).stripLams xs.reverse.length = some (ty :: bs, b') := by
+    rw [List.length_reverse, hxl]; simp only [Expr.stripLams, hs, Option.map_some]
+  have hfr : (Frame.mk inst (xs.reverse ++ slots)).WF b' :=
+    ⟨(WFs_iff.mpr fun x hx => WFs_iff.mp hxs x (List.mem_reverse.mp hx)).append henv,
+      Covers.stripLams hstrip hcov fun x hx => hxd x (List.mem_reverse.mp hx)⟩
+  rw [hslots]
+  have hT := trimFor_WF hfr
+  have hb : Verify.Res env b := by
+    have := hres.1
+    simp only [Verify.Res, Expr.constsResolve, Bool.and_eq_true] at this; exact this.2
+  have hFb : b.hasFvar = false := by
+    have := hbl.1; simp only [Expr.hasFvar, Bool.or_eq_false_iff] at this; exact this.2
+  have hRs : Ress env (xs.reverse ++ slots) := Ress_iff.mpr fun x hx => by
+    rcases hmem x hx with rfl | h | h
+    · exact ha.res
+    · exact (hr x h).res
+    · exact Ress_iff.mp hres.2 x h
+  have hBs : Belows d (xs.reverse ++ slots) := Belows_iff.mpr fun x hx => by
+    rcases hmem x hx with rfl | h | h
+    · exact ha.below
+    · exact (hr x h).below
+    · exact Belows_iff.mp hbl.2 x h
+  refine ⟨⟨?_, rfl, ?_⟩, ?_⟩
+  · rw [Val.WF]; exact ⟨hT.covers, hT.slots⟩
+  · rw [Val.Res]; exact ⟨res_stripLams _ b hs hb, Ress_trimGo hRs⟩
+  · rw [Val.Below]; exact ⟨hasFvar_stripLams _ _ hs hFb, Belows_trimGo hBs⟩
+
+/-- **The origin write at β** (`org[v] := (node, trimmed frame)` where an application value is
+built by evaluating a closure's body; PROOF-ARCH §19.3). -/
+def recBetaS (P : Policy) (f a : Val) (rest : List Val) : M St Unit :=
+  match f with
+  | .lam _ b inst slots =>
+    match betaStep b inst slots a rest with
+    | some (.app h args, _) =>
+      putOrg P (.app h args) (betaOrg b inst slots a rest).1 (betaOrg b inst slots a rest).2.1
+        (betaOrg b inst slots a rest).2.2
+    | _ => pure ()
+  | _ => pure ()
+
+theorem recBetaS_spec {P : Policy} {env : Env} {M : Name → List Nat → V} {d : Nat} {f a : Val}
+    {rest : List Val} (hf : f.GoodAt env d) (ha : a.GoodAt env d) (hr : Goods env d rest) :
+    Triple (St.Inv env M) (recBetaS P f a rest) fun _ => True := by
+  unfold recBetaS
+  split
+  · split
+    · exact putOrg_spec (betaOrg_good hf ha hr)
+    · exact Triple.pure trivial
+  · exact Triple.pure trivial
+
 section Machine
 variable (P : Policy) (O : OracleS St) (env : Env)
 
@@ -85,7 +180,8 @@ def applyAllS : Nat → Val → List Val → M St Val
   | _, f, [] => pure f
   | 0, _, _ :: _ => M.fail
   | n + 1, f, a :: rest =>
-    forceThunkS (whnfCoreS n true) f >>= fun f' => applyHeadS (applyAllS n) f' a rest
+    forceThunkS (whnfCoreS n true) f >>= fun f' =>
+      recBetaS P f' a rest >>= fun _ => applyHeadS (applyAllS n) f' a rest
 /-- `whnf_core(v, cheap)`, with the memo `wcc`. -/
 def whnfCoreS : Nat → Bool → Val → M St Val
   | 0, _, v => if v.redTag then M.fail else pure v
@@ -173,6 +269,7 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
           · exact ihW d true _ hf
           · exact Triple.pure ⟨redAt_refl _ _ _, hf⟩
         refine Triple.bind hforce fun f' ⟨h1, h2⟩ => ?_
+        refine Triple.bind (recBetaS_spec h2 ha hrest) fun _ _ => ?_
         unfold applyHeadS
         split
         · rename_i ty b inst slots

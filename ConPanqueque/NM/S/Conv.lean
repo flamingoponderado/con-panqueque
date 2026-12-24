@@ -1,6 +1,7 @@
 import ConPanqueque.NM.S.Knot
 import ConPanqueque.NM.S.ConvEta
 import ConPanqueque.NM.S.ClosCongr
+import ConPanqueque.NM.Origin
 
 /-!
 # NM/S/Conv: conversion of the stateful machine with the pair caches, and the closed knot
@@ -113,6 +114,29 @@ theorem natProbeS_sound {P : Policy} {O : OracleS St} {env : Env} (m : EnvModel 
         (reduceNatS_sound m hin hv (machineS_sound m hin hO n d).2.2)
     · exact Triple.pure fun _ h => nomatch h
 
+/-- **Closure congruence, then congruence at the recorded origins** (`same_closure`,
+`same_origin`: PROOF-ARCH §17.2, §18.5, §19.3).  The origin table is read from the state; an
+origin whose frame is deeper than its value is not used (`St.orgOf`). -/
+def sameCS (inf : Val → M St TVal) (isp : Val → M St Bool) (cu : Val → Val → M St Bool)
+    (a b : Val) : M St Bool :=
+  sameClosS inf isp cu a b >>= fun sc =>
+    match sc with
+    | true => pure true
+    | false => getOrg >>= fun org => sameOrgS org inf isp cu a b
+
+theorem sameCS_sound {env : Env} (m : EnvModel V env) {d : Nat} {inf : Val → M St TVal}
+    {isp : Val → M St Bool} {cu : Val → Val → M St Bool}
+    (hinf : InfFnS m d (St.Inv env m.M) inf) (hisp : PrfFnS m d (St.Inv env m.M) isp)
+    (hcu : UFnS m d (St.Inv env m.M) cu) {a b : Val} (ha : a.GoodAt env d)
+    (hb : b.GoodAt env d) :
+    Triple (St.Inv env m.M) (sameCS inf isp cu a b) fun r => r = true → EqUAt m.M d a.rb b.rb := by
+  unfold sameCS
+  refine Triple.bind (sameClosS_sound m hinf hisp hcu ha hb) fun sc hsc => ?_
+  split
+  · exact Triple.pure fun _ => hsc rfl
+  · exact Triple.bind getOrg_spec fun org horg =>
+      sameOrgS_sound m (horg d) hinf hisp hcu ha hb
+
 section Machine
 variable (P : Policy) (O : OracleS St) (env : Env)
 
@@ -129,7 +153,7 @@ def convTS : Nat → Val → Val → Option Val → M St Bool
           getNeg a b >>= fun q =>
             if negHit q A then pure false
             else
-              (sameClosS (inferS P O env n) O.isProof (convUS n) a b >>= fun sc =>
+              (sameCS (inferS P O env n) O.isProof (convUS n) a b >>= fun sc =>
                 match sc with
                 | true => pure true
                 | false =>
@@ -218,7 +242,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       -- the main computation, at every depth at which the query is in scope
       have hmain : ∀ d, (a.GoodAt env d ∧ b.GoodAt env d ∧ ∀ T, A = some T → T.GoodAt env d) →
           Triple (St.Inv env m.M)
-            (sameClosS (inferS P O env n) O.isProof (convUS P O env n) a b >>= fun sc =>
+            (sameCS (inferS P O env n) O.isProof (convUS P O env n) a b >>= fun sc =>
               match sc with
               | true => pure true
               | false =>
@@ -230,7 +254,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
                       whnfCoreS P O env n true b >>= fun b₁ => lazyS P O env n a₁ b₁ A)
             fun r => r = true → TcAt m.M d a.rb b.rb (A.map Val.rb) := by
         intro d ⟨ha, hb, hA⟩
-        refine Triple.bind (sameClosS_sound m (hinf.1 d) (fun v hv => (hO d).isProof hv) (ihU d)
+        refine Triple.bind (sameCS_sound m (hinf.1 d) (fun v hv => (hO d).isProof hv) (ihU d)
           ha hb) fun sc hsc => ?_
         split
         · exact Triple.pure fun _ => (hsc rfl).tc _

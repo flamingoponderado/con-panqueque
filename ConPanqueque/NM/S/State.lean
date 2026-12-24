@@ -135,6 +135,8 @@ structure St where
   prf : List (Val × Bool) := []
   /-- verdict memo of the λ-against-`∀` check: (λ-closure, type) ↦ verdict -/
   chk : List ((Val × Val) × Bool) := []
+  /-- origins (`org`): an evaluated application ↦ a node and trimmed frame it is the value of -/
+  org : List (Val × (Expr × Inst × List Val)) := []
   /-- the probe budget: `none` outside a probe -/
   burn : Option Nat := none
 
@@ -237,6 +239,11 @@ def PrfRowS (v : Val) (r : Bool) : Prop :=
 def ChkRowS (L A : Val) (r : Bool) : Prop :=
   r = true → L.Good env ∧ A.Good env ∧ ∀ d, L.Below d → A.Below d → ChkPAt M d L.rb A.rb
 
+/-- An origin entry: the recorded thunk is good at its own depth.  (That the value is the
+evaluation of the node in the frame is NOT in the row: the reader re-evaluates.) -/
+def OrgRowS (o : Expr × Inst × List Val) : Prop :=
+  (Val.thunk o.1 o.2.1 o.2.2).GoodAt env (vds o.2.2)
+
 /-- **The state invariant**: every entry of every table satisfies its row. -/
 structure St.Inv (st : St) : Prop where
   wcc : ∀ p ∈ st.wcc, RedRowS env M p.1 p.2
@@ -247,6 +254,7 @@ structure St.Inv (st : St) : Prop where
   pos : ∀ p ∈ st.pos, PosRowS env M p.1.1 p.1.2 p.2
   prf : ∀ p ∈ st.prf, PrfRowS env M p.1 p.2
   chk : ∀ p ∈ st.chk, ChkRowS env M p.1.1 p.1.2 p.2
+  org : ∀ p ∈ st.org, OrgRowS env p.2
 
 end Rows
 
@@ -260,10 +268,11 @@ structure St.Sub (st' st : St) : Prop where
   pos : ∀ p ∈ st'.pos, p ∈ st.pos
   prf : ∀ p ∈ st'.prf, p ∈ st.prf
   chk : ∀ p ∈ st'.chk, p ∈ st.chk
+  org : ∀ p ∈ st'.org, p ∈ st.org
 
 theorem St.Sub.refl (st : St) : st.Sub st :=
   ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
-    fun _ h => h, fun _ h => h⟩
+    fun _ h => h, fun _ h => h, fun _ h => h⟩
 
 /-- **Flush is sound, whatever is dropped and whenever**: a state with fewer entries (and any
 negative cache, any budget) satisfies the invariant. -/
@@ -272,12 +281,13 @@ theorem St.Inv.weaken {env : Env} {M : Name → List Nat → V} {st st' : St}
   ⟨fun p hp => h.wcc p (hs.wcc p hp), fun p hp => h.w p (hs.w p hp),
     fun p hp => h.red p (hs.red p hp), fun p hp => h.tyio p (hs.tyio p hp),
     fun p hp => h.tyf p (hs.tyf p hp), fun p hp => h.pos p (hs.pos p hp),
-    fun p hp => h.prf p (hs.prf p hp), fun p hp => h.chk p (hs.chk p hp)⟩
+    fun p hp => h.prf p (hs.prf p hp), fun p hp => h.chk p (hs.chk p hp),
+    fun p hp => h.org p (hs.org p hp)⟩
 
 theorem St.Inv.init (env : Env) (M : Name → List Nat → V) : St.Inv env M {} :=
   ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
     fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
-    fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
+    fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
 
 /-- **A flush / eviction policy**: any function that only drops entries.  The machine applies
 it at every table write. -/
@@ -438,6 +448,7 @@ theorem St.Inv.stable {st : St} (hM : AgreeOn env M M') (h : St.Inv env M st) :
     ⟨g, fun d hb => PtAt.agree hM g.supp (r d hb)⟩
   chk p hp := fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
     ⟨g, gA, fun d hb hbA => ChkPAt.agree hM g.supp gA.supp (r d hb hbA)⟩
+  org := h.org
 
 end Agree
 
@@ -478,6 +489,7 @@ theorem St.Inv.push (hf : ∀ n, (env.find? n).isSome = true → (env'.find? n).
     ⟨g.push hf, r⟩
   chk p hp := fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
     ⟨g.push hf, gA.push hf, r⟩
+  org p hp := Val.GoodAt.push hf (h.org p hp)
 
 /-- **`Core.mono`**: the invariant survives the push of constants and tables. -/
 theorem St.Inv.mono {env : Env} {L : List ConstantInfo} {Q : List ProjTable} {st : St}
@@ -513,6 +525,15 @@ def putPos (a b : Val) (A : Option Val) : M St Unit :=
 def getNeg (a b : Val) : M St (List (Option Val)) := fun st => .ok (assoc2All a b st.neg) st
 def putNeg (a b : Val) (A : Option Val) : M St Unit :=
   M.modify fun st => P.f { st with neg := ((a, b), A) :: st.neg }
+/-- The origin of a value, if one is recorded AND its frame is in scope where the value is
+(`vd(frame) <= vd(value)`: the read-side test for `OrgOk`). -/
+def St.orgOf (st : St) (v : Val) : Option (Expr × Inst × List Val) :=
+  match assoc v st.org with
+  | some o => if vds o.2.2 ≤ v.vd then some o else none
+  | none => none
+def getOrg : M St (Val → Option (Expr × Inst × List Val)) := fun st => .ok st.orgOf st
+def putOrg (v : Val) (e : Expr) (i : Inst) (s : List Val) : M St Unit :=
+  M.modify fun st => P.f { st with org := (v, (e, i, s)) :: st.org }
 def getPrf (v : Val) : M St (Option Bool) := fun st => .ok (assoc v st.prf) st
 def putPrf (v : Val) (r : Bool) : M St Unit :=
   M.modify fun st => P.f { st with prf := (v, r) :: st.prf }
@@ -553,7 +574,7 @@ budget of the outer one.  The invariant does not mention `burn`. -/
 theorem St.Inv.burn {st : St} (h : St.Inv env M st) (b : Option Nat) :
     St.Inv env M { st with burn := b } :=
   h.weaken ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
-    fun _ h => h, fun _ h => h⟩
+    fun _ h => h, fun _ h => h, fun _ h => h⟩
 
 theorem tick_spec : Triple (St.Inv env M) tick fun _ => True := by
   intro st hI
@@ -656,6 +677,28 @@ theorem getPos_spec (a b : Val) :
   fun _ hI => ⟨fun _ h => (assoc2All_mem h).imp (hI.pos _) (hI.pos _), hI⟩
 theorem getNeg_spec (a b : Val) : Triple (St.Inv env M) (getNeg a b) fun _ => True :=
   fun _ hI => ⟨trivial, hI⟩
+theorem putOrg_spec {v : Val} {e : Expr} {i : Inst} {s : List Val} {d : Nat}
+    (h : (Val.thunk e i s).GoodAt env d) : Triple (St.Inv env M) (putOrg P v e i s) fun _ => True :=
+  have h' : OrgRowS env (e, i, s) := by
+    have := h.at_vd; rwa [Val.vd] at this
+  Triple.modify fun st hI =>
+    St.Inv.weaken (st := { st with org := (v, (e, i, s)) :: st.org })
+      { hI with org := fun _ hp => mem_cons_elim (Q := fun p => OrgRowS env p.2) h' hI.org hp }
+      (P.sub _)
+/-- The origins read are in scope wherever their values are (`OrgOk`, at every depth). -/
+theorem getOrg_spec : Triple (St.Inv env M) getOrg fun org =>
+    ∀ d v e i s, org v = some (e, i, s) → v.GoodAt env d → (Val.thunk e i s).GoodAt env d := by
+  intro st hI
+  refine ⟨fun d v e i s ho hv => ?_, hI⟩
+  unfold St.orgOf at ho
+  split at ho
+  · rename_i o ho2
+    split at ho
+    · rename_i hle
+      obtain rfl := Option.some.inj ho
+      exact (hI.org _ (assoc_mem ho2)).mono (Nat.le_trans hle hv.below.vd_le)
+    · exact nomatch ho
+  · exact nomatch ho
 theorem getPrf_spec (v : Val) :
     Triple (St.Inv env M) (getPrf v) fun o => ∀ r, o = some r → PrfRowS env M v r :=
   fun _ hI => ⟨fun _ h => hI.prf _ (assoc_mem h), hI⟩
