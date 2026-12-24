@@ -290,6 +290,12 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
   /-- `CRANK`, `CF_REGULAR`: the rank and the kind of a definition's hint -/
   hint : ∀ c cv value hint, env.find? (a.name c) = some (.defnInfo cv value hint) →
     (ct c).rank = hintRank hint ∧ (ct c).reg = hintReg hint
+  /-- an inductive's row: `CLPS`, `CNLPS`, `CF_ETA` -/
+  ind : ∀ c cv caps, env.find? (a.name c) = some (.indInfo cv caps) →
+    (ct c).lps = cv.levelParams ∧ (ct c).nlps = cv.levelParams.length ∧ (ct c).eta = caps.eta
+  /-- `CLPS` of a constructor -/
+  clps : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
+    (ct c).lps = cv.levelParams
 
 /-- The constant table of a state against the environment. -/
 def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
@@ -298,7 +304,8 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
     CtOK env s' := by
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
-  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_⟩
+  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_, ?_,
+    ?_⟩
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf
@@ -315,6 +322,8 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   · rw [hle.atoms.name]; exact h.strTy
   · rw [hle.atoms.name]; exact h.bytesTy
   · rw [hle.atoms.name]; exact h.hint
+  · rw [hle.atoms.name]; exact h.ind
+  · rw [hle.atoms.name]; exact h.clps
 
 /-- **The table relation**: the memo columns and the origin column are L1's tables, entry for
 entry; the budgets are equal.  `dred`: a key of `red` unfolds (L1 tests `deltaStep` before it

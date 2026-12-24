@@ -24,6 +24,7 @@ import ConPanqueque.NM.L2.Lazy
 import ConPanqueque.NM.L2.Spine
 import ConPanqueque.NM.L2.ConvU
 import ConPanqueque.NM.L2.More
+import ConPanqueque.NM.L2.Seta
 import ConPanqueque.NM.L2.CvArm
 import ConPanqueque.NM.L2.Bound
 import ConPanqueque.NM.L2.Record

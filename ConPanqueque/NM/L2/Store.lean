@@ -406,6 +406,8 @@ structure CEnt where
   rank : Option Nat := none
   /-- `CF_REGULAR` -/
   reg : Bool := false
+  /-- `CF_ETA`: an inductive with structure η -/
+  eta : Bool := false
 
 /-- The constant table: constant (name) id ↦ row. -/
 abbrev CTab := Nat → CEnt
