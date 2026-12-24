@@ -583,6 +583,20 @@ Stage 2, unit 6 (completeness of the memo-free machine; `NM/Proj` rows, `NM/Unit
   constructor reaches its fields and `setaRule`. `RecEtaSound.lean` (`RecEtaTele`, which builds
   `.lam dom (e.abstract1 d)`; a value cannot be abstracted) is NOT used: no new model lemma,
   the soundness is `extRule_sound` (`DefEqExpand.step_sound`).
+- `NM_NATOPEN` (L6). The first half is in: a CLOSED side is computed alone, whatever the
+  other side is (`natStep env wh v := if vd v = 0 then reduce_nat v`; before: both sides
+  closed). Soundness needed nothing: `reduceNat_sound` never assumed closedness (the operands
+  reduce to literals, `Red.natSucc_sound`/`Red.natOp_sound`). The second half, an OPEN side
+  read against a numeral under the 256-step budget (`reduce_nat_probe`), is NOT in, and not
+  for lack of a model lemma (the same `reduceNat_sound` covers it): "budget out → no" turns a
+  failure of the probe's `whnf` into a verdict. The memo-free L1 has one failure signal,
+  `none`, shared by errors and by exhaustion of the termination fuel; a rule that maps `none`
+  to "no" makes the machine's answer non-monotone in the fuel, and "the Pancake run at clock
+  `c` is matched by L1 at fuel `c`" (section 5) is then false. Without the budget the rule
+  must not be added: con-leche's fixture `reducenat_guard` (`x + 2147483647 + 1 = Nat.succ (x
+  + 2147483647)`) grinds the literal down unarily. Needed: the probe counter `burn` as L1
+  state with a result type that separates `probe_out` from `ERR` (stage 3, section 15); no
+  algorithm change.
 - Replay of con-leche's e2e fixtures through `checkRecord` (theorem and definition records;
   the other kinds are installed unchecked): see `NM/Smoke.lean`.
 
@@ -1021,7 +1035,7 @@ proves at that level, and moves the claim up by `ConvAt.mono`/`TcAt.mono`/`EqUAt
    erring attempt, and an `ERR` there is not "no".
 6. Proof irrelevance runs in typed mode too and has no `TY` exemption in L1 (the flat layer
    may skip it for types with a lemma "a type is never a proof", or L1 gets the flag).
-7. L6 is `reduce_nat` on closed sides only; no probe (`reduce_nat_probe`, `args_conv_probe`,
+7. L6 is `reduce_nat` of a closed side (the other side may be open; unit 6); no probe (`reduce_nat_probe`, `args_conv_probe`,
    `NM_ABBREV`): the same-head attempt needs `reg`.
 8. S7 as proved (`setaRule`, tried as `(a, b)` then `(b, a)`): `a`'s head is a constructor `c`
    with `nargs(a) = cnp + cnf`; `tb = infer_val_full(b)` must be a type value that is not

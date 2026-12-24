@@ -792,9 +792,11 @@ theorem deltaPhase_sound {env : Env} (m : EnvModel V env) {cv loop more : Cv}
             exact TcAt.red hra hrb (hloop a₂ b₂ A haG hbG hA h)
           · exact nomatch h
 
-/-- **L6** on closed sides: `Nat` acceleration of one side. -/
-def natStep (env : Env) (wh : Val → Option Val) (a b v : Val) : Option (Option Val) :=
-  if a.vd = 0 ∧ b.vd = 0 then reduceNat env wh v else some none
+/-- **L6**: `Nat` acceleration of a CLOSED side, whatever the other side is (`NM_NATOPEN`'s
+"a closed side is computed alone").  The budgeted probe of an open side against a numeral is
+not here: "budget out" needs the probe counter as state (PROOF-ARCH §9, unit 6). -/
+def natStep (env : Env) (wh : Val → Option Val) (v : Val) : Option (Option Val) :=
+  if v.vd = 0 then reduceNat env wh v else some none
 
 /-- **One round of `lazy_delta`** on two values in cheap weak-head form: identity, sorts, `∀`,
 λ, distinct literals, `Nat` offsets, `Nat` acceleration, δ by rank, the stuck phase. -/
@@ -812,14 +814,14 @@ def lazyStep (env : Env) (cv loop : Cv) (cu : Val → Val → Option Bool) (more
       match natRule cv a b with
       | some r => r
       | none =>
-        match natStep env wh a b a with
+        match natStep env wh a with
         | none => none
         | some (some a₂) =>
           match wc a₂ with
           | some a₃ => loop a₃ b A
           | none => none
         | some none =>
-          match natStep env wh a b b with
+          match natStep env wh b with
           | none => none
           | some (some b₂) =>
             match wc b₂ with
@@ -839,14 +841,14 @@ theorem lazyStep_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInpu
       (match natRule cv a b with
         | some r => r
         | none =>
-          match natStep env wh a b a with
+          match natStep env wh a with
           | none => none
           | some (some a₂) =>
             match wc a₂ with
             | some a₃ => loop a₃ b A
             | none => none
           | some none =>
-            match natStep env wh a b b with
+            match natStep env wh b with
             | none => none
             | some (some b₂) =>
               match wc b₂ with
