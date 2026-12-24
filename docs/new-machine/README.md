@@ -1,0 +1,21 @@
+# New evaluation core (work in progress, not on main)
+
+Goal: an environment-machine core for con-panqueque that is as fast as the
+fastest verified checkers, written in Pancake, with a soundness theorem at the
+machine-code level proved directly against con-leche's set-theoretic model.
+
+Status: design fixed by an unverified Rust prototype (branch `proto-nm` of the
+con-ron repository). Nothing here is verified yet and nothing is wired into the
+checker.
+
+- `PROTOTYPE-SPEC.md`: the prototype's report; Part C is the engine
+  specification (layouts, tables, pseudo-code, proof obligations), Part B the
+  front end and record driver.
+- `SEMANTICS.md`: the semantic invariant and the checks the model requires.
+- `Sem.lean.txt`: Lean skeleton of the top-level composition (typechecks
+  against this repository with `lake env lean` when renamed to `.lean`).
+- `MODEL-ROUTE.md`: how con-leche's model proof can be reused.
+- `LITERATURE.md`: survey of techniques.
+
+Prototype, single thread, instructions (10^9): Mathlib 562.6 (leap built
+locally 621.6, current algorithm 3499.2); init 33.7 (47.1, 194.2).
