@@ -580,11 +580,14 @@ structure Core (V : Type w) [SetTheory V] where
   mono : ∀ {env : Env} {L : List ConstantInfo} {Q : List ProjTable} {M : Name → List Nat → V}
     {st : St}, (∀ c ∈ L, env.find? c.name = none) → Inv env M st → Inv (env.pushDelta L Q) M st
   init_inv : ∀ M, Inv Env.empty M init
-  /-- the front door on one theorem (`true`) or definition (`false`) record -/
-  run : Env → St → ConstantVal → Expr → Bool → Option St
+  /-- the front door on one theorem (`true`) or definition (`false`) record: "the run on this
+  record from this state succeeded with that state".  A relation, not a function: the concrete
+  machine is indexed by fuel (`∃ fuel, runFuel fuel … = some st'`), and the fold needs nothing
+  but the result. -/
+  Run : Env → St → ConstantVal → Expr → Bool → St → Prop
   /-- **the core's whole obligation** -/
   sound : ∀ {env : Env} (m : EnvModel V env) {st st' : St} {cv : ConstantVal} {value : Expr}
-    {isThm : Bool}, OffBase env m.M → Inv env m.M st → run env st cv value isThm = some st' →
+    {isThm : Bool}, OffBase env m.M → Inv env m.M st → Run env st cv value isThm st' →
       HeaderGuards env cv ∧ ValueGuards env cv value ∧ ValueRows m.M cv value ∧
         (isThm = true → PropRows m.M cv) ∧ Inv env m.M st'
 
@@ -604,10 +607,10 @@ inductive CStep (pins : List NatOpPinSet) : Env → C.St → Declaration → Env
   | old {env env₂ : Env} {st : C.St} {d : Declaration} :
       checkDecl .verified (pureOps .verified) pins env d = .ok env₂ → CStep pins env st d env₂ st
   | thm {env : Env} {st st' : C.St} {cv : ConstantVal} {value : Expr} :
-      C.run env st cv value true = some st' →
+      C.Run env st cv value true st' →
       CStep pins env st (.thmDecl cv value) (env.consC (thmC cv)) st'
   | defn {env : Env} {st st' : C.St} {cv : ConstantVal} {value : Expr} {hint : ReducibilityHint} :
-      C.run env st cv value false = some st' →
+      C.Run env st cv value false st' →
       CStep pins env st (.defnDecl cv value hint) (env.consC (defnC cv value hint)) st'
 
 inductive CRun (pins : List NatOpPinSet) : Env → C.St → List Declaration → Env → C.St → Prop

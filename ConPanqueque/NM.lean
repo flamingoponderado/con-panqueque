@@ -1,0 +1,13 @@
+import ConPanqueque.NM.Sem
+import ConPanqueque.NM.Subst
+import ConPanqueque.NM.Value
+import ConPanqueque.NM.Mask
+import ConPanqueque.NM.Eval
+import ConPanqueque.NM.Step
+import ConPanqueque.NM.Whnf0
+
+/-!
+# NM: the new environment-machine core (work in progress; see `docs/new-machine/PROOF-ARCH.md`)
+
+Not imported by `ConPanqueque.lean`: build with `lake build ConPanqueque.NM`.
+-/

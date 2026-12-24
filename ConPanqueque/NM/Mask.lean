@@ -71,7 +71,7 @@ theorem keep_clip {m : Mask} {r i : Nat} (hi : i < r) (h : m.keep i = true) :
   by_cases hr : r ≤ 63
   · have h2 : i < 63 := by omega
     simp only [keep, h2, ↓reduceIte] at h
-    simp [keep, clip, hr, h2, Nat.testBit_and, Nat.testBit_two_pow_sub_one, h, hi]
+    simp [keep, clip, hr, h2, h, hi]
   · simp only [clip, hr, ↓reduceIte]; exact h
 
 end Mask
