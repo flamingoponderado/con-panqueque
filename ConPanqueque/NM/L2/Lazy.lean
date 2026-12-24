@@ -21,7 +21,7 @@ callee that simulates:
 -/
 
 namespace NM.L2
-open ConLeche
+open ConLeche ConLeche.Rules
 
 section
 variable {env : Env} {tr : Nat → Option Snap} {α β γ δ : Type}
@@ -317,9 +317,322 @@ theorem sim_lamRule {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k n : N
     exact (sim_extRule hops hk hcv hwh hap a b t X Y (absV s0 t)).pre (by
       rintro s - rfl; exact ⟨ha, hb, hA.1 t rfl, rfl⟩)
 
+/-! ## `Nat` literals against constructor forms -/
+
+/-- The number of a `Nat` literal. -/
+def natLitV : Val → Option Nat
+  | .lit (.natVal n) => some n
+  | _ => none
+
+theorem natLitV_some {X : Val} {n : Nat} (h : natLitV X = some n) : X = .lit (.natVal n) := by
+  cases X with
+  | lit l => cases l with
+    | natVal m => simp only [natLitV, Option.some.injEq] at h; rw [h]
+    | _ => exact nomatch h
+  | _ => exact nomatch h
+
+theorem natLitV_none {X : Val} (h : natLitV X = none) (n : Nat) : X ≠ .lit (.natVal n) := by
+  rintro rfl; exact nomatch h
+
+theorem natRuleS_zeroL {σ : Type} (cv : CvS σ) (Y : Val) :
+    natRuleS cv (.lit (.natVal 0)) Y =
+      if Y = .const natZeroName [] then pure (some true) else pure none := by
+  cases Y with
+  | const c us =>
+    cases us with
+    | nil => by_cases h : c = natZeroName <;> simp [natRuleS, h]
+    | cons u us => simp [natRuleS]
+  | _ => simp [natRuleS]
+
+theorem natRuleS_zeroR {σ : Type} (cv : CvS σ) (X : Val) :
+    natRuleS cv X (.lit (.natVal 0)) =
+      if X = .const natZeroName [] then pure (some true) else pure none := by
+  cases X with
+  | const c us =>
+    cases us with
+    | nil => by_cases h : c = natZeroName <;> simp [natRuleS, h]
+    | cons u us => simp [natRuleS]
+  | lit l => cases l with
+    | natVal n => cases n <;> simp [natRuleS]
+    | _ => simp [natRuleS]
+  | _ => simp [natRuleS]
+
+theorem natRuleS_succL {σ : Type} (cv : CvS σ) (k : Nat) (x : Val) :
+    natRuleS cv (.lit (.natVal (k + 1))) (.app (.const natSuccName []) [x]) =
+      (cv (.lit (.natVal k)) x none >>= fun r => pure (some r)) := by
+  simp [natRuleS]
+
+theorem natRuleS_succR {σ : Type} (cv : CvS σ) (k : Nat) (x : Val) :
+    natRuleS cv (.app (.const natSuccName []) [x]) (.lit (.natVal (k + 1))) =
+      (cv x (.lit (.natVal k)) none >>= fun r => pure (some r)) := by
+  simp [natRuleS]
+
+theorem natRuleS_noSuccL {σ : Type} (cv : CvS σ) (k : Nat) {Y : Val}
+    (h : ∀ x, Y ≠ .app (.const natSuccName []) [x]) :
+    natRuleS cv (.lit (.natVal (k + 1))) Y = pure none := by
+  cases Y with
+  | app hd args =>
+    cases hd with
+    | const c us =>
+      cases us with
+      | nil =>
+        cases args with
+        | nil => simp [natRuleS]
+        | cons x t =>
+          cases t with
+          | nil =>
+            have hc : c ≠ natSuccName := fun hc => h x (by rw [hc])
+            simp [natRuleS, hc]
+          | cons y t => simp [natRuleS]
+      | cons u us => simp [natRuleS]
+    | _ => simp [natRuleS]
+  | const c us => cases us <;> simp [natRuleS]
+  | lit l => cases l with
+    | natVal n => cases n <;> simp [natRuleS]
+    | _ => simp [natRuleS]
+  | _ => simp [natRuleS]
+
+theorem natRuleS_noSuccR {σ : Type} (cv : CvS σ) (k : Nat) {X : Val}
+    (h : ∀ x, X ≠ .app (.const natSuccName []) [x]) :
+    natRuleS cv X (.lit (.natVal (k + 1))) = pure none := by
+  cases X with
+  | app hd args =>
+    cases hd with
+    | const c us =>
+      cases us with
+      | nil =>
+        cases args with
+        | nil => simp [natRuleS]
+        | cons x t =>
+          cases t with
+          | nil =>
+            have hc : c ≠ natSuccName := fun hc => h x (by rw [hc])
+            simp [natRuleS, hc]
+          | cons y t => simp [natRuleS]
+      | cons u us => simp [natRuleS]
+    | _ => simp [natRuleS]
+  | const c us => cases us <;> simp [natRuleS]
+  | lit l => cases l with
+    | natVal n => cases n <;> simp [natRuleS]
+    | _ => simp [natRuleS]
+  | _ => simp [natRuleS]
+
+theorem natRuleS_noLit {σ : Type} (cv : CvS σ) {X Y : Val} (hX : natLitV X = none)
+    (hY : natLitV Y = none) : natRuleS cv X Y = pure none := by
+  unfold natRuleS
+  split
+  · exact nomatch hX
+  · exact nomatch hY
+  · exact nomatch hX
+  · exact nomatch hY
+  · rfl
+
+theorem natRuleS_lits {σ : Type} (cv : CvS σ) (n m : Nat) :
+    natRuleS cv (.lit (.natVal n)) (.lit (.natVal m)) = pure none := by
+  cases n <;> cases m <;> simp [natRuleS]
+
+/-- The number of a `Nat` literal row. -/
+def natLit2 (s : State) (v : Nat) : Option Nat :=
+  match rowD s v with
+  | .lit k x =>
+    match s.atoms.lit k x with
+    | .natVal n => some n
+    | _ => none
+  | _ => none
+
+theorem natLit2_spec {s : State} (hI : Inv s) {v : Nat} {X : Val} (h : VR s v X) :
+    natLit2 s v = natLitV X := by
+  obtain ⟨r, hr⟩ := get_of_lt h.1.2
+  have hX : X = absRow s.atoms s.nodes s.frames (absV s) r := by rw [← h.2, hI.wf.absV_eq hr]
+  have hkd : kindV X = r.kind := by rw [← h.2]; exact kind_abs hI.wf hr
+  unfold natLit2
+  rw [rowD_of hr]
+  cases r with
+  | lit k x =>
+    have hXl : X = .lit (s.atoms.lit k x) := hX
+    rw [hXl]
+    dsimp only
+    cases s.atoms.lit k x <;> rfl
+  | _ =>
+    all_goals
+      have h2 : kindV X ≠ 2 := by rw [hkd]; simp [VRec.kind]
+      cases X <;> first | rfl | exact absurd rfl h2
+
+/-- `Nat.zero` with no levels (`nat_zero_like` at a constant). -/
+def isZeroC (s : State) (v : Nat) : Bool :=
+  match rowD s v with
+  | .const c ls => decide (s.atoms.name c = natZeroName ∧ ls = 0)
+  | _ => false
+
+theorem isZeroC_spec {s : State} (hI : Inv s) {v : Nat} {X : Val} (h : VR s v X) :
+    isZeroC s v = true ↔ X = .const natZeroName [] := by
+  obtain ⟨r, hr⟩ := get_of_lt h.1.2
+  have hkd : kindV X = r.kind := by rw [← h.2]; exact kind_abs hI.wf hr
+  unfold isZeroC
+  rw [rowD_of hr]
+  by_cases hk3 : r.kind = 3
+  · obtain ⟨c, ls, rfl⟩ := row_const_of_kind hk3
+    have hls : ls < s.atoms.nls := hI.wf.rows v _ hr
+    have hc := absV_const hI.wf hr
+    rw [h.2] at hc
+    rw [hc]
+    simp only [decide_eq_true_eq, Val.const.injEq]
+    exact ⟨fun ⟨h1, h2⟩ => ⟨h1, (lvls_nil_iff hI hls).mpr h2⟩,
+      fun ⟨h1, h2⟩ => ⟨h1, (lvls_nil_iff hI hls).mp h2⟩⟩
+  · have h3 : kindV X ≠ 3 := by rw [hkd]; exact hk3
+    constructor
+    · intro hh; cases r <;> first | exact absurd rfl hk3 | exact absurd hh Bool.false_ne_true
+    · rintro rfl; exact absurd rfl h3
+
+/-- The argument of `Nat.succ x` (`is_nat_succ_app`). -/
+def succArg (s : State) (v : Nat) : Option Nat :=
+  match litShape s v with
+  | some (N, [x]) => if N = natSuccName then some x else none
+  | _ => none
+
+theorem succArg_spec {s : State} (hI : Inv s) {v : Nat} {X : Val} (h : VR s v X) :
+    (∀ x, succArg s v = some x → X = .app (.const natSuccName []) [absV s x] ∧ VOK s x) ∧
+      (succArg s v = none → ∀ x, X ≠ .app (.const natSuccName []) [x]) := by
+  obtain ⟨hsome, hnone⟩ := litShape_spec hI h
+  unfold succArg
+  cases hsh : litShape s v with
+  | none =>
+    refine ⟨fun x hx => (nomatch hx), fun _ x hX => hnone hsh _ _ hX⟩
+  | some p =>
+    obtain ⟨N, args⟩ := p
+    obtain ⟨hX, hargs⟩ := hsome N args hsh
+    match args, hX, hargs with
+    | [], hX, _ =>
+      dsimp only
+      exact ⟨fun x hx => (nomatch hx), fun _ x hx => by rw [hX] at hx; simp at hx⟩
+    | [y], hX, hargs =>
+      dsimp only
+      by_cases hN : N = natSuccName
+      · rw [if_pos hN]
+        refine ⟨fun x hx => ?_, fun hx => nomatch hx⟩
+        obtain rfl := Option.some.inj hx
+        exact ⟨by rw [hX, hN]; rfl, hargs _ List.mem_cons_self⟩
+      · rw [if_neg hN]
+        refine ⟨fun x hx => (nomatch hx), fun _ x hx => ?_⟩
+        rw [hX] at hx
+        simp only [Val.app.injEq, Val.const.injEq] at hx
+        exact hN hx.1.1
+    | y :: z :: more, hX, _ =>
+      dsimp only
+      exact ⟨fun x hx => (nomatch hx), fun _ x hx => by rw [hX] at hx; simp at hx⟩
+
+/-- **The `Nat` rule** (`cv_lazy` of `14_cv.pk`: `nat_zero_like` of both sides, then
+`nat_pred_of` of both sides and `cv` of the predecessors).  The predecessor of a literal is
+interned before the other side is inspected, as `nat_pred_of(a)` does. -/
+def natRule2 (lo : LitOps) (cv2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) :
+    K (Option Bool) :=
+  K.read (fun s => (natLit2 s a, natLit2 s b, isZeroC s a, isZeroC s b, succArg s a,
+      succArg s b)) >>= fun q =>
+    match q.1, q.2.1 with
+    | some 0, none => pure (if q.2.2.2.1 = true then some true else none)
+    | none, some 0 => pure (if q.2.2.1 = true then some true else none)
+    | some (k + 1), none =>
+      K.lift (mkNatM lo k) >>= fun p =>
+        match q.2.2.2.2.2 with
+        | some x => cv2 p x none >>= fun r => pure (some r)
+        | none => pure none
+    | none, some (k + 1) =>
+      match q.2.2.2.2.1 with
+      | some x => K.lift (mkNatM lo k) >>= fun p => cv2 x p none >>= fun r => pure (some r)
+      | none => pure none
+    | _, _ => pure none
+
+/-- `mk_small` under `K`, against the literal. -/
+theorem sim_mkNatV {lo : LitOps} (hlo : lo.OK) (m : Nat) {pre : State → Prop} :
+    Sim env tr pre (K.lift (mkNatM lo m)) (Pure.pure (Val.lit (.natVal m)) : NM.M St Val) VR := by
+  refine Sim.lift fun s v s' hI _ hm => ?_
+  obtain ⟨hle, hwf, hc, hinj, hcc, hv, habs⟩ := mkNatM_spec hlo hI.wf hI.cok hm
+  exact ⟨hle, hwf, hc, hinj hI.inj, by rw [hcc], by rw [hcc],
+    hI.cov.plain hI.wf hle (mkNatM_plain hm), hv, habs⟩
+
+/-- **The `Nat` rule is L1's `natRuleS`.** -/
+theorem sim_natRule {lo : LitOps} (hlo : lo.OK) {cv2 : Nat → Nat → Option Nat → K Bool}
+    {cvS : Val → Val → Option Val → NM.M St Bool} (hcv : TCvSim env tr cv2 cvS) (a b : Nat)
+    (X Y : Val) :
+    Sim env tr (fun s => VR s a X ∧ VR s b Y) (natRule2 lo cv2 a b) (natRuleS cvS X Y)
+      fun _ o o' => o' = o := by
+  unfold natRule2
+  refine Sim.readL fun s0 hI0 ⟨ha, hb⟩ => ?_
+  dsimp only
+  rw [natLit2_spec hI0 ha, natLit2_spec hI0 hb]
+  have hza := isZeroC_spec hI0 ha
+  have hzb := isZeroC_spec hI0 hb
+  obtain ⟨hsa, hna⟩ := succArg_spec hI0 ha
+  obtain ⟨hsb, hnb⟩ := succArg_spec hI0 hb
+  cases hla : natLitV X with
+  | none =>
+    cases hlb : natLitV Y with
+    | none =>
+      rw [natRuleS_noLit cvS hla hlb]
+      exact Sim.pure fun _ _ _ => rfl
+    | some m =>
+      obtain rfl := natLitV_some hlb
+      cases m with
+      | zero =>
+        dsimp only
+        rw [natRuleS_zeroR]
+        by_cases hz : isZeroC s0 a = true
+        · rw [if_pos hz, if_pos (hza.mp hz)]; exact Sim.pure fun _ _ _ => rfl
+        · rw [if_neg hz, if_neg (mt hza.mpr hz)]; exact Sim.pure fun _ _ _ => rfl
+      | succ k =>
+        dsimp only
+        cases hs : succArg s0 a with
+        | none =>
+          rw [natRuleS_noSuccR cvS k (hna hs)]
+          exact Sim.pure fun _ _ _ => rfl
+        | some x =>
+          obtain ⟨rfl, hx⟩ := hsa x hs
+          dsimp only
+          rw [natRuleS_succR]
+          refine Sim.bindLF (R := VR) ((sim_mkNatV hlo k).pre (fun _ _ _ => trivial))
+            fun p s1 hI1 hle1 hp => ?_
+          refine Sim.bindF ((hcv x p none _ _ none).pre (by
+            rintro s - rfl; exact ⟨⟨hx.mono hle1, by rw [absV_le' hI0.wf hle1 hx.2]⟩, hp,
+              OTR.none⟩)) fun r r' s2 _ _ hr => ?_
+          subst hr
+          exact Sim.pure fun _ _ _ => rfl
+  | some n =>
+    obtain rfl := natLitV_some hla
+    cases hlb : natLitV Y with
+    | some m =>
+      obtain rfl := natLitV_some hlb
+      rw [natRuleS_lits]
+      cases n <;> exact Sim.pure fun _ _ _ => rfl
+    | none =>
+      cases n with
+      | zero =>
+        dsimp only
+        rw [natRuleS_zeroL]
+        by_cases hz : isZeroC s0 b = true
+        · rw [if_pos hz, if_pos (hzb.mp hz)]; exact Sim.pure fun _ _ _ => rfl
+        · rw [if_neg hz, if_neg (mt hzb.mpr hz)]; exact Sim.pure fun _ _ _ => rfl
+      | succ k =>
+        dsimp only
+        refine Sim.bindLF (R := VR) ((sim_mkNatV hlo k).pre (fun _ _ _ => trivial))
+          fun p s1 hI1 hle1 hp => ?_
+        cases hs : succArg s0 b with
+        | none =>
+          rw [natRuleS_noSuccL cvS k (hnb hs)]
+          exact Sim.pure fun _ _ _ => rfl
+        | some x =>
+          obtain ⟨rfl, hx⟩ := hsb x hs
+          dsimp only
+          rw [natRuleS_succL]
+          refine Sim.bindF ((hcv p x none _ _ none).pre (by
+            rintro s - rfl; exact ⟨hp, ⟨hx.mono hle1, by rw [absV_le' hI0.wf hle1 hx.2]⟩,
+              OTR.none⟩)) fun r r' s2 _ _ hr => ?_
+          subst hr
+          exact Sim.pure fun _ _ _ => rfl
+
 end
 
 end NM.L2
 
 #print axioms NM.L2.sim_convPi
 #print axioms NM.L2.sim_lamRule
+#print axioms NM.L2.sim_natRule
