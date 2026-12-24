@@ -15,6 +15,11 @@ source is what L2 follows, because it is the program to be proved. Fourth unit (
 `12_red.pk` read in full at nm-pancake eb8cb9e (its working tree differs from eb8cb9e only in
 `fe/`, `rt/ffi.c`, `src/50_fe_*.pk`, `src/51_fe_canon.pk`, which L2 does not model yet);
 `docs/LAYOUT-CHANGES.md` re-read at the start and at the end of the unit (unchanged, 44 lines).
+At the end of the unit nm-pancake was at 0794d90: `git diff eb8cb9e 0794d90` touches no file
+cited in section 10 for U4e (`src/00_defs.pk`, `02_lvl.pk`, `10_store.pk`, `11_eval.pk*`,
+`12_red.pk` are identical); it changes `src/50_fe_*.pk`, `51_fe_canon.pk`, `rt/ffi.c`, which
+bear on the unchecked `CtOK` rows (ingest) only. `LAYOUT-CHANGES.md` was committed in ae2bb1b
+with the text read here.
 
 ## 1. Decisions
 
