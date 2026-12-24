@@ -809,6 +809,20 @@ theorem appSpine_spec {s : State} (hI : Inv s) {inf : Expr → NM.M St TVal}
     | proj a i b =>
       exact leaf (by rw [appSpine, hrd, hrow]) (by rw [habs, hrow]; rfl)
 
+theorem nodeStepS_app {σ : Type} (env : Env) (rc : Expr → Frame → NM.M σ Unit)
+    (wh : Val → NM.M σ Val) (infn : Expr → Frame → NM.M σ (TVal × Pend))
+    (chk : Val → TVal → Val → NM.M σ Bool) (infv : Val → NM.M σ Val) (g a : Expr) (fr : Frame) :
+    nodeStepS env rc wh infn chk infv (.app g a) fr =
+      (match nodeArgs (fun x => dropN infn x fr) fr (.app g a) with
+        | some (h, as) =>
+          infn h fr >>= fun Th => walkS rc wh (fun e fr _ => dropN infn e fr) chk Th as
+        | none => M.fail) := by
+  rw [nodeStepS]
+  generalize nodeArgs (fun x => dropN infn x fr) fr (.app g a) = o
+  cases o with
+  | none => rfl
+  | some p => cases p; rfl
+
 /-- A node walk with origins simulates L1's. -/
 def InfNSim (env : Env) (tr : Nat → Option Snap) (infn2 : Nat → Nat → K (T2 × Pend2))
     (infnS : Expr → Frame → NM.M St (TVal × Pend)) : Prop :=
@@ -835,22 +849,21 @@ def inferApp2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat)
   K.read (fun s => appSpine s (n + 1) n) >>= fun p =>
     infn2 p.1 f >>= fun Th => walkP2 ops k wh2 (dropN2 infn2) chk2 f Th.1 Th.2 p.2
 
-/-- **The application arm is L1's**: `nodeArgs`, the head's type, `walkS`. -/
+/-- **The application arm is L1's** (`nodeStepS` at an application: `nodeArgs`, the head's
+type, `walkS`). -/
 theorem sim_inferApp {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : OracleS St}
     {m k : Nat} {wh2 : Nat → K Nat}
     (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m))
     {infn2 : Nat → Nat → K (T2 × Pend2)} {infnS : Expr → Frame → NM.M St (TVal × Pend)}
     (hinf : InfNSim env tr infn2 infnS) {chk2 : T2 → Nat → K Bool}
     {chkS : Val → TVal → Val → NM.M St Bool} (hchk : ChkSim env tr chk2 chkS)
-    {n f : Nat} {g a : Expr} {fr : Frame} (hcv : Covers (.app g a) fr.slots) :
+    {infvS : Val → NM.M St Val} {n f : Nat} {g a : Expr} {fr : Frame}
+    (hcv : Covers (.app g a) fr.slots) :
     Sim env tr (fun s => NR s n (.app g a) ∧ FR s f fr)
       (inferApp2 ops k wh2 infn2 chk2 n f)
-      (match nodeArgs (fun x => dropN infnS x fr) fr (.app g a) with
-        | some (h, as) =>
-          infnS h fr >>= fun Th =>
-            walkS (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m)
-              (fun e fr _ => dropN infnS e fr) chkS Th as
-        | none => M.fail) TPR := by
+      (nodeStepS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS infvS
+        (.app g a) fr) TPR := by
+  rw [nodeStepS_app]
   unfold inferApp2
   refine Sim.readL fun s0 hI0 ⟨hn, hf⟩ => ?_
   have hfw : WFs fr.slots := by rw [← hf.2]; exact hI0.cov.slots hI0.wf f
@@ -865,6 +878,100 @@ theorem sim_inferApp {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Or
   exact (sim_walkP hops hk hwh hinf.drop hchk _ AS Th.1 Th.2 TH.1 TH.2).pre (by
     rintro s - rfl; exact ⟨hf.mono hI0.wf hle1, h4.mono hI0.wf hle1, hTh⟩)
 
+/-! ## The node step -/
+
+/-- A type without origin. -/
+def noOg2 (c : K T2) : K (T2 × Pend2) := c >>= fun T => pure (T, none)
+
+theorem sim_noOg {pre : State → Prop} {c2 : K T2} {cS : NM.M St TVal}
+    (h : Sim env tr pre c2 cS TR) : Sim env tr pre (noOg2 c2) (noOg cS) TPR :=
+  Sim.bind h fun T _ => Sim.pure fun _ _ hp => ⟨hp.1, ⟨trivial, rfl⟩, by cases T <;> trivial⟩
+
+/-- **One step of the node walk** (`infer` after the `T_TYT` miss, `13_tc.pk:565-614`), by the
+row of the node, under the frame trimmed for it.  The projection arm (`infer_proj` with its
+guard) is a parameter. -/
+def nodeStep2 (ops : AtomOps) (lo : LvlOps) (k : Nat) (wh2 : Nat → K Nat)
+    (infn2 : Nat → Nat → K (T2 × Pend2)) (chk2 : T2 → Nat → K Bool)
+    (proj2 : Nat → Nat → K (T2 × Pend2)) (n f : Nat) : K (T2 × Pend2) :=
+  K.read (fun s => nodeRow s n) >>= fun r =>
+    match r with
+    | some (.lam dn bn) => noOg2 (inferLam2 ops k wh2 (dropN2 infn2) n dn bn f)
+    | some (.pi dn bn) => noOg2 (inferPi2 ops lo k wh2 (dropN2 infn2) dn bn f)
+    | some (.letE tn vn bn) => noOg2 (inferLet2 ops k wh2 (dropN2 infn2) chk2 tn vn bn f)
+    | some (.app _ _ _) => inferApp2 ops k wh2 infn2 chk2 n f
+    | some (.proj _ _ _) => proj2 n f
+    | _ => K.fail .internal
+
+/-- **The node step on ids is L1's `nodeStepS`**, for every projection arm that simulates
+L1's. -/
+theorem sim_nodeStep {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lo : LvlOps}
+    (hlo : lo.OK) {O : OracleS St} {m k : Nat} {wh2 : Nat → K Nat}
+    (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m))
+    {infn2 : Nat → Nat → K (T2 × Pend2)} {infnS : Expr → Frame → NM.M St (TVal × Pend)}
+    (hinf : InfNSim env tr infn2 infnS) {chk2 : T2 → Nat → K Bool}
+    {chkS : Val → TVal → Val → NM.M St Bool} (hchk : ChkSim env tr chk2 chkS)
+    {infvS : Val → NM.M St Val} {proj2 : Nat → Nat → K (T2 × Pend2)}
+    (hproj : ∀ n f sn i x fr, Covers (.proj sn i x) fr.slots →
+      Sim env tr (fun s => NR s n (.proj sn i x) ∧ FR s f fr) (proj2 n f)
+        (nodeStepS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS
+          infvS (.proj sn i x) fr) TPR)
+    (n f : Nat) (e : Expr) (fr : Frame) (hcv : Covers e fr.slots) :
+    Sim env tr (fun s => NR s n e ∧ FR s f fr) (nodeStep2 ops lo k wh2 infn2 chk2 proj2 n f)
+      (nodeStepS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS infvS
+        e fr) TPR := by
+  unfold nodeStep2
+  refine Sim.readL fun s0 hI0 ⟨hn, hf⟩ => ?_
+  obtain ⟨en, hen⟩ := get_of_lt hn.1
+  have hkids := hI0.wf.nodes.kids n en hen
+  have hrow : nodeRow s0 n = some en.row := by simp [nodeRow, hen]
+  have habs := absN_eq (a := s0.atoms) hkids hen
+  rw [hn.2] at habs
+  have hkid : ∀ x ∈ en.row.kids, NR s0 x (absN s0.atoms s0.nodes x) :=
+    fun x hx => ⟨Nat.lt_trans (hkids x hx) hn.1, rfl⟩
+  have hfr : FR s0 f ⟨fr.inst, fr.slots⟩ := hf
+  rw [hrow]
+  cases hr : en.row with
+  | lam dn bn =>
+    rw [hr] at habs hkid
+    obtain rfl : e = .lam (absN s0.atoms s0.nodes dn) (absN s0.atoms s0.nodes bn) := habs
+    dsimp only
+    exact sim_noOg ((sim_inferLam hops hk hwh hinf.drop hcv).pre (by
+      rintro s - rfl
+      exact ⟨hn, hkid dn (by simp [NRec.kids]), hkid bn (by simp [NRec.kids]), hfr⟩))
+  | pi dn bn =>
+    rw [hr] at habs hkid
+    obtain rfl : e = .forallE (absN s0.atoms s0.nodes dn) (absN s0.atoms s0.nodes bn) := habs
+    dsimp only
+    exact sim_noOg ((sim_inferPi hops hk hlo hwh hinf.drop hcv).pre (by
+      rintro s - rfl
+      exact ⟨hkid dn (by simp [NRec.kids]), hkid bn (by simp [NRec.kids]), hfr⟩))
+  | letE tn vn bn =>
+    rw [hr] at habs hkid
+    obtain rfl : e = .letE (absN s0.atoms s0.nodes tn) (absN s0.atoms s0.nodes vn)
+      (absN s0.atoms s0.nodes bn) := habs
+    dsimp only
+    exact sim_noOg ((sim_inferLet hops hk hwh hinf.drop hchk hcv).pre (by
+      rintro s - rfl
+      exact ⟨hkid tn (by simp [NRec.kids]), hkid vn (by simp [NRec.kids]),
+        hkid bn (by simp [NRec.kids]), hfr⟩))
+  | app g a hd =>
+    rw [hr] at habs
+    obtain rfl : e = .app (absN s0.atoms s0.nodes g) (absN s0.atoms s0.nodes a) := habs
+    show Sim env tr _ (inferApp2 ops k wh2 infn2 chk2 n f) _ _
+    refine Sim.pre (pre' := fun s => NR s n (.app (absN s0.atoms s0.nodes g)
+      (absN s0.atoms s0.nodes a)) ∧ FR s f fr) (sim_inferApp hops hk hwh hinf hchk hcv) ?_
+    rintro s - rfl
+    exact ⟨hn, hf⟩
+  | proj sn i x =>
+    rw [hr] at habs
+    obtain rfl : e = .proj (s0.atoms.name sn) i (absN s0.atoms s0.nodes x) := habs
+    dsimp only
+    exact (hproj n f _ i _ fr hcv).pre (by rintro s - rfl; exact ⟨hn, hf⟩)
+  | bvar i => exact Sim.fail
+  | sort l => exact Sim.fail
+  | const c ls => exact Sim.fail
+  | lit kd x => exact Sim.fail
+
 end
 
 end NM.L2
@@ -873,3 +980,4 @@ end NM.L2
 #print axioms NM.L2.sim_walkLam
 #print axioms NM.L2.sim_walkP
 #print axioms NM.L2.sim_inferApp
+#print axioms NM.L2.sim_nodeStep
