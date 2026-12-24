@@ -205,13 +205,13 @@ theorem projCtor2_spec {env : Env} {s : State} (hI : Inv s) (hct : CtOK env s) {
                 (s.atoms.lvls ls).length = t.levelParams.length ∧
                 (headArgs2 s c).2.length ≤ (s.ct tc).arity
             · obtain ⟨c1, c2, c3, c4⟩ := hcond
-              rw [ite_cond_eq_true _ _ (eq_true ⟨hname.mpr c1, hi, c2, c3, (hctor _).mp c4⟩),
-                ite_cond_eq_true _ _ (eq_true ⟨c1, c2, c3, hk5, c4⟩), List.getElem?_map]
-            · rw [ite_cond_eq_false _ _ (eq_false fun h =>
+              rw [ite_eq_left_of_eq_true _ _ (eq_true ⟨hname.mpr c1, hi, c2, c3, (hctor _).mp c4⟩),
+                ite_eq_left_of_eq_true _ _ (eq_true ⟨c1, c2, c3, hk5, c4⟩), List.getElem?_map]
+            · rw [ite_eq_right_of_eq_false _ _ (eq_false fun h =>
                   hcond ⟨hname.mp h.1, h.2.2.1, h.2.2.2.1, (hctor _).mpr h.2.2.2.2⟩),
-                ite_cond_eq_false _ _ (eq_false fun h => hcond ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩)]
+                ite_eq_right_of_eq_false _ _ (eq_false fun h => hcond ⟨h.1, h.2.1, h.2.2.1, h.2.2.2.2⟩)]
               rfl
-          · rw [ite_cond_eq_false _ _ (eq_false fun h => hk5 h.2.2.2.1)]
+          · rw [ite_eq_right_of_eq_false _ _ (eq_false fun h => hk5 h.2.2.2.1)]
             have hne : ∀ cv np' nf' ind, env.find? t.ctor ≠ some (.ctorInfo cv np' nf' ind) :=
               fun cv np' nf' ind hfd => hk5 (hkk ▸ kindOf_eq_five.mpr ⟨_, _, _, _, hfd⟩)
             cases hfd : env.find? t.ctor with
@@ -223,4 +223,357 @@ theorem projCtor2_spec {env : Env} {s : State} (hI : Inv s) (hct : CtOK env s) {
     rw [projStep_not_const (by rw [hha, hkd]; exact hk3)]
     rfl
 
+/-! ## The steps that are still parameters -/
+
+/-- The relation of ι's result. -/
+def OptPR (s : State) (o : Option (Nat × List Nat)) (o' : Option (Val × List Val)) : Prop :=
+  match o, o' with
+  | some p, some p' => VR s p.1 p'.1 ∧ VRs s p.2 p'.2
+  | none, none => True
+  | _, _ => False
+
+/-- **The steps not yet defined on the flat stores.**
+
+* `iota wc wh c ls args`: ι at the recursor `c` with level list `ls` on the spine `args`
+  (`iota` of `12_red.pk` before its final `apply_all`): the reduct and the arguments left.
+* `projLit sn i c`: `reduce_proj_core` at a string or byte-array literal `c`.
+* `lit wh v`: `reduce_nat`. -/
+structure Sub where
+  iota : (Nat → K Nat) → (Nat → K Nat) → Nat → Nat → List Nat → K (Option (Nat × List Nat))
+  projLit : Nat → Nat → Nat → K (Option Nat)
+  lit : (Nat → K Nat) → Nat → K (Option Nat)
+
+section Sims
+variable {env : Env} {tr : Nat → Option Snap}
+
+/-- The statements of the parameters, against L1's `iotaFireS` (with `prepareMajorS` and the
+origin hook `rcS`), `projLit`, `reduceLitS`. -/
+structure Sub.OK (Sb : Sub) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) : Prop where
+  iota : ∀ wc2 wh2 wcS whS, RedSim env tr wc2 wcS → RedSim env tr wh2 whS →
+    ∀ c ls args N us Args,
+      Sim env tr (fun s => s.atoms.name c = N ∧ (ls < s.atoms.nls ∧ s.atoms.lvls ls = us) ∧
+          VRs s args Args) (Sb.iota wc2 wh2 c ls args)
+        (iotaFireS O env tick (rcS (Policy.trace tr)) (prepareMajorS O env wcS whS N) N us Args)
+        OptPR
+  projLit : ∀ sn i c N C, Sim env tr (fun s => s.atoms.name sn = N ∧ VR s c C) (Sb.projLit sn i c)
+    (Pure.pure (NM.projLit env N i C) : NM.M St (Option Val)) OptR
+  lit : ∀ wh2 whS, RedSim env tr wh2 whS → ∀ v X,
+    Sim env tr (fun s => VR s v X) (Sb.lit wh2 v) (reduceLitS env whS X) OptR
+
+/-! ## The projection step -/
+
+/-- **`reduce_proj_core`**: the literal cases, else the constructor case. -/
+def proj2 (Sb : Sub) (sn i c : Nat) : K (Option Nat) :=
+  K.read (fun s => (rowD s c).kind) >>= fun kd =>
+    if kd = 2 then Sb.projLit sn i c else K.read (fun s => projCtor2 s sn i c)
+
+theorem projLit_not_lit {N : Name} {i : Nat} {C : Val} (h : kindV C ≠ 2) :
+    projLit env N i C = none := by
+  cases C <;> first | rfl | exact absurd rfl h
+
+theorem sim_proj {Sb : Sub} {O : OracleS St} (hSb : Sb.OK env tr O) (sn i c : Nat) (N : Name)
+    (C : Val) :
+    Sim env tr (fun s => s.atoms.name sn = N ∧ VR s c C) (proj2 Sb sn i c)
+      (Pure.pure (projRed env N i C) : NM.M St (Option Val)) OptR := by
+  unfold proj2
+  refine Sim.readL fun s0 hI0 ⟨hN, hc⟩ => ?_
+  have hkd := VR.kind hI0 hc
+  by_cases hk2 : (rowD s0 c).kind = 2
+  · simp only [hk2, ↓reduceIte]
+    have hps : projStep env N i C = none := by
+      refine projStep_not_const ?_
+      rw [headArgs_of_kind (by rw [hkd, hk2]; decide), hkd, hk2]
+      decide
+    have : projRed env N i C = projLit env N i C := by unfold projRed; rw [hps]
+    rw [this]
+    refine Sim.pre (hSb.projLit sn i c N C) ?_
+    rintro s hI rfl
+    exact ⟨hN, hc⟩
+  · simp only [hk2, ↓reduceIte]
+    have hpl : projLit env N i C = none := projLit_not_lit (by rw [hkd]; exact hk2)
+    have : projRed env N i C = projStep env N i C := by
+      unfold projRed; rw [hpl]; cases projStep env N i C <;> rfl
+    rw [this]
+    refine Sim.readT fun s hI hct hs => ?_
+    subst hs
+    obtain ⟨h1, h2⟩ := projCtor2_spec hI hct hc sn i
+    rw [hN] at h1
+    exact ⟨h1, h2⟩
+
+/-! ## `core_step` -/
+
+/-- The row of a node id. -/
+def nodeRow (s : State) (n : Nat) : Option NRec := (s.nodes[n]?).map (·.row)
+
+/-- **`core_step`** at a thunk, an application or a projection (`12_red.pk:38-66`).  The
+policy point of L1's hook at the step comes first in every case. -/
+def core2 (ops : AtomOps) (Sb : Sub) (k : Nat) (ap : Nat → List Nat → K Nat)
+    (wc wh : Nat → K Nat) (v : Nat) : K (Option Nat) :=
+  K.read (fun s => rowD s v) >>= fun r =>
+    match r with
+    | .thunk n f =>
+      K.read (fun s => nodeRow s n) >>= fun nr =>
+        match nr with
+        | some (.letE _ _ _) => K.hook (zeta2 ops k v) >>= fun z => pure (some z)
+        | some (.app _ _ _) =>
+          K.hook (evalHA ops true k n f) >>= fun p => ap p.1 p.2 >>= fun r => pure (some r)
+        | _ => K.fail .internal
+    | .proj sn i subj => K.snap >>= fun _ => wc subj >>= fun c => proj2 Sb sn i c
+    | .app h args =>
+      K.snap >>= fun _ =>
+        K.read (fun s => (rowD s h, s.ct)) >>= fun q =>
+          match q.1 with
+          | .lam _ _ => ap h args >>= fun r => pure (some r)
+          | .thunk _ _ => ap h args >>= fun r => pure (some r)
+          | .const c ls =>
+            if (q.2 c).kind = 6 then
+              Sb.iota wc wh c ls args >>= fun o =>
+                match o with
+                | none => pure none
+                | some p => ap p.1 p.2 >>= fun r => pure (some r)
+            else pure none
+          | .proj _ _ _ =>
+            wc h >>= fun hp =>
+              if hp = h then pure none else ap hp args >>= fun r => pure (some r)
+          | _ => pure none
+    | _ => K.fail .internal
+
+theorem M.pure_bind {σ α β : Type} (a : α) (f : α → NM.M σ β) :
+    ((Pure.pure a : NM.M σ α) >>= f) = f a := by
+  funext st; rfl
+
+theorem kindOf_eq_six {o : Option ConstantInfo} :
+    kindOf o = 6 ↔ ∃ cv mI rP isK rules, o = some (.recInfo cv mI rP isK rules) := by
+  constructor
+  · intro h
+    cases o with
+    | none => exact nomatch h
+    | some ci => cases ci <;> first | exact ⟨_, _, _, _, _, rfl⟩ | exact nomatch h
+  · rintro ⟨cv, mI, rP, isK, rules, rfl⟩; rfl
+
+theorem iotaFireS_not_rec {σ : Type} {O : OracleS σ} {tk : NM.M σ Unit}
+    {rc : Expr → Frame → NM.M σ Unit} {prep : Val → NM.M σ Val} {c : Name} {us : List Level}
+    {all : List Val} (h : kindOf (env.find? c) ≠ 6) :
+    iotaFireS O env tk rc prep c us all = Pure.pure none := by
+  unfold iotaFireS
+  split
+  · rename_i hf; exact absurd (kindOf_eq_six.mpr ⟨_, _, _, _, _, hf⟩) h
+  · rfl
+
+theorem appStepS_other {σ : Type} {O : OracleS σ} {tk : NM.M σ Unit}
+    {rc : Expr → Frame → NM.M σ Unit} {ap : Val → List Val → NM.M σ Val}
+    {wc wh : Val → NM.M σ Val} {H : Val} {args : List Val} (h5 : kindV H ≠ 5)
+    (h9 : kindV H ≠ 9) (h3 : kindV H ≠ 3) (h8 : kindV H ≠ 8) :
+    appStepS O env tk rc ap wc wh H args = Pure.pure none := by
+  cases H <;>
+    first | rfl | exact absurd rfl h5 | exact absurd rfl h9 | exact absurd rfl h3 |
+      exact absurd rfl h8
+
+theorem Sim.readL0 {α γ δ : Type} {s0 : State} {f : State → α} {f2 : α → K γ}
+    {mS : NM.M St δ} {Q : State → γ → δ → Prop}
+    (h : Inv s0 → CtOK env s0 → Sim env tr (fun s => s = s0) (f2 (f s0)) mS Q) :
+    Sim env tr (fun s => s = s0) (K.read f >>= f2) mS Q :=
+  Sim.readLT fun s1 hI hs hct _ => by subst hs; exact h hI hct
+
+/-- A step that ends in `some` of the result of `apply_all`. -/
+theorem sim_apSome {ap2 : Nat → List Nat → K Nat} {apS : Val → List Val → NM.M St Val}
+    (hap : ApSim env tr ap2 apS) {pre : State → Prop} {f : Nat} {args : List Nat} {F : Val}
+    {Args : List Val} (hp : ∀ s, Inv s → pre s → VR s f F ∧ VRs s args Args) :
+    Sim env tr pre (ap2 f args >>= fun r => pure (some r))
+      (apS F Args >>= fun r => pure (some r)) OptR :=
+  Sim.bind ((hap f args F Args).pre hp) fun r R =>
+    Sim.pure fun s hI h => ⟨by rw [← h.1.2]; rfl, fun r' hr' => by cases hr'; exact h.1.1⟩
+
+/-- **`core_step` on the flat stores is L1's `coreStepS` with its origin hook.** -/
+theorem sim_core {ops : AtomOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
+    (hk : ops.KeepsInj) (hSb : Sb.OK env tr O) (k : Nat) {ap2 : Nat → List Nat → K Nat}
+    {wc2 wh2 : Nat → K Nat} {apS : Val → List Val → NM.M St Val} {wcS whS : Val → NM.M St Val}
+    (hap : ApSim env tr ap2 apS) (hwc : RedSim env tr wc2 wcS) (hwh : RedSim env tr wh2 whS)
+    (v : Nat) (X : Val) :
+    Sim env tr (fun s => VR s v X) (core2 ops Sb k ap2 wc2 wh2 v)
+      (putOrgs (Policy.trace tr) (orgsCore X) >>= fun _ =>
+        coreStepS O env tick (rcS (Policy.trace tr)) apS wcS whS X) OptR := by
+  unfold core2
+  refine Sim.readL fun s0 hI0 hv => ?_
+  obtain ⟨r, hr⟩ := get_of_lt hv.1.2
+  have hX : X = absRow s0.atoms s0.nodes s0.frames (absV s0) r := by
+    rw [← hv.2, hI0.wf.absV_eq hr]
+  have hok := hI0.wf.rows v r hr
+  rw [rowD_of hr]
+  cases r with
+  | thunk n f =>
+    obtain ⟨⟨e, he⟩, fr0, hfr, -⟩ := hok
+    have hXt : X = .thunk (absN s0.atoms s0.nodes n) (absF s0 f).inst (absF s0 f).slots := by
+      rw [hX]; simp only [absRow, absEnv_of hfr, absF_of hfr]
+    have hE := absN_eq (a := s0.atoms) (hI0.wf.nodes.kids n e he) he
+    dsimp only
+    refine Sim.readL0 fun _ _ => ?_
+    have hnr : nodeRow s0 n = some e.row := by simp [nodeRow, he]
+    rw [hnr]
+    cases hrow : e.row with
+    | letE ty x b =>
+      dsimp only
+      refine Sim.bind (R := fun s1 z _ => VOK s1 z ∧ ∃ ty' x' b' inst slots,
+          X = .thunk (.letE ty' x' b') inst slots ∧
+            zetaStep x' b' ⟨inst, slots⟩ = some (absV s1 z))
+        (sim_hook hk (wr := true) fun s z s' hI hs hm => ?_) fun z _ => ?_
+      · subst hs
+        obtain ⟨hle, hwf', hc', hr', ty', x', b', inst, slots, hA, hz, hfr'⟩ :=
+          zeta2_sim hops hI.wf hI.cok hr he hrow hm
+        rw [hv.2] at hA hfr'
+        exact ⟨hwf', hc', hfr', hr', _, _, _, _, _, hA, hz⟩
+      · refine Sim.fix fun s1 hI1 ⟨⟨hz0, ty', x', b', inst, slots, hA, hz⟩, _⟩ => ?_
+        subst hA
+        simp only [coreStepS, hz]
+        exact Sim.pure (by rintro s hI rfl; exact ⟨rfl, fun r hr => by cases hr; exact hz0⟩)
+    | app fn x hd =>
+      dsimp only
+      rw [hrow] at hE
+      have hN : absN s0.atoms s0.nodes n =
+          .app (absN s0.atoms s0.nodes fn) (absN s0.atoms s0.nodes x) := hE
+      rw [hN] at hXt
+      subst hXt
+      refine Sim.bind (R := fun s1 p _ => VOK s1 p.1 ∧ (∀ y ∈ p.2, VOK s1 y) ∧
+          evalHeadArgs (.app (absN s0.atoms s0.nodes fn) (absN s0.atoms s0.nodes x))
+            ⟨(absF s0 f).inst, (absF s0 f).slots⟩ = some (absV s1 p.1, p.2.map (absV s1)))
+        (sim_hook hk (wr := true) fun s p s' hI hs hm => ?_) fun p _ => ?_
+      · subst hs
+        obtain ⟨hle, hwf', hc', hp1, hp2, hev, hfr'⟩ := evalHA_sim hops k true n f _ _ p fr0
+          hI.wf hI.cok hfr hm
+        rw [hN] at hev hfr'
+        exact ⟨hwf', hc', hfr', hp1, hp2, hev⟩
+      · refine Sim.fix fun s1 hI1 ⟨⟨hp1, hp2, hev⟩, _⟩ => ?_
+        simp only [coreStepS, hev]
+        exact sim_apSome hap (by rintro s hI rfl; exact ⟨⟨hp1, rfl⟩, hp2, rfl⟩)
+    | _ => exact Sim.fail
+  | proj sn i subj =>
+    have hXp : X = .proj (s0.atoms.name sn) i (absV s0 subj) := hX
+    subst hXp
+    dsimp only
+    simp only [coreStepS]
+    refine Sim.bind sim_snap fun _ _ => ?_
+    refine Sim.bind ((hwc subj (absV s0 subj)).pre (by
+      rintro s hI ⟨-, s', hI', rfl, hle⟩
+      exact VR.mono hI'.wf hle ⟨⟨hok.1, Nat.lt_trans hok.2 hv.1.2⟩, rfl⟩)) fun c C => ?_
+    refine Sim.pre (sim_proj hSb sn i c (s0.atoms.name sn) C) ?_
+    rintro s hI ⟨hc, s2, hI2, ⟨-, s', hI', rfl, hle⟩, hle2⟩
+    exact ⟨by rw [(hle.trans hle2).atoms.name], hc⟩
+  | app h args =>
+    obtain ⟨⟨hhd, hargs⟩, -, rh, hrh, -⟩ := hok
+    have hXa : X = .app (absV s0 h) (args.map (absV s0)) := hX
+    subst hXa
+    have hh : VR s0 h (absV s0 h) := ⟨⟨hhd.1, Nat.lt_trans hhd.2 hv.1.2⟩, rfl⟩
+    have hargs' : VRs s0 args (args.map (absV s0)) :=
+      ⟨fun y hy => ⟨(hargs y hy).1, Nat.lt_trans (hargs y hy).2 hv.1.2⟩, rfl⟩
+    have hkh := kind_abs hI0.wf hrh
+    dsimp only
+    simp only [coreStepS]
+    refine Sim.bind sim_snap fun _ _ => ?_
+    refine Sim.readLT fun s1 hI1 ⟨_, s0', hI0', hs, hle⟩ hct _ => ?_
+    subst s0'
+    rw [rowD_of (hle.vals h rh hrh)]
+    have hh1 := hh.mono hI0.wf hle
+    have hargs1 := hargs'.mono hI0.wf hle
+    cases rh with
+    | lam n f =>
+      obtain ⟨ty, b, hF⟩ := absV_lam hI0.wf hrh
+      rw [hF] at hh1 ⊢
+      simp only [appStepS]
+      exact sim_apSome hap (by rintro s hI rfl; exact ⟨hh1, hargs1⟩)
+    | thunk n f =>
+      have hF : absV s0 h = .thunk _ _ _ := hI0.wf.absV_eq hrh
+      rw [hF] at hh1 ⊢
+      simp only [appStepS]
+      exact sim_apSome hap (by rintro s hI rfl; exact ⟨hh1, hargs1⟩)
+    | const c ls =>
+      have hF := absV_const hI0.wf hrh
+      have hls : ls < s0.atoms.nls := hI0.wf.rows h _ hrh
+      rw [hF] at hh1 ⊢
+      simp only [appStepS]
+      have hkk := hct.kind c
+      rw [hle.atoms.name] at hkk
+      by_cases hk6 : (s1.ct c).kind = 6
+      · simp only [hk6, ↓reduceIte]
+        refine Sim.bind ((hSb.iota _ _ _ _ hwc hwh c ls args _ _ _).pre (by
+          rintro s hI rfl
+          exact ⟨hle.atoms.name ▸ rfl,
+            ⟨Nat.lt_of_lt_of_le hls hle.atoms.nls, hle.atoms.lvls ls hls⟩, hargs1⟩)) fun o o' => ?_
+        refine Sim.fix fun s2 hI2 ⟨ho, _⟩ => ?_
+        cases o with
+        | none =>
+          cases o' with
+          | none => exact Sim.pure fun _ _ _ => ⟨rfl, fun _ h => nomatch h⟩
+          | some p' => exact ho.elim
+        | some p =>
+          cases o' with
+          | none => exact ho.elim
+          | some p' => exact sim_apSome hap (by rintro s hI rfl; exact ho)
+      · simp only [hk6, ↓reduceIte]
+        rw [iotaFireS_not_rec (by rw [← hkk]; exact hk6), M.pure_bind]
+        exact Sim.pure fun _ _ _ => ⟨rfl, fun _ h => nomatch h⟩
+    | proj sn i subj =>
+      have hF : absV s0 h = .proj (s0.atoms.name sn) i (absV s0 subj) := hI0.wf.absV_eq hrh
+      rw [hF] at hh1 ⊢
+      simp only [appStepS]
+      refine Sim.bind ((hwc h _).pre (by rintro s hI rfl; exact hh1)) fun hp HP => ?_
+      refine Sim.fix fun s2 hI2 ⟨hhp, s1', hI1', hs, hle2⟩ => ?_
+      subst s1'
+      have hh2 := hh1.mono hI1.wf hle2
+      by_cases he : hp = h
+      · have hE : HP = .proj (s0.atoms.name sn) i (absV s0 subj) := by
+          rw [← hhp.2, ← hh2.2, he]
+        simp only [he, hE, ↓reduceIte]
+        exact Sim.pure fun _ _ _ => ⟨rfl, fun _ h => nomatch h⟩
+      · have hE : HP ≠ .proj (s0.atoms.name sn) i (absV s0 subj) := by
+          rw [← hhp.2, ← hh2.2]
+          exact fun h' => he ((absV_eq_iff hI2.wf hI2.inj hhp.1.2 hh2.1.2).mp h')
+        simp only [he, hE, ↓reduceIte]
+        exact sim_apSome hap (by
+          rintro s hI rfl; exact ⟨hhp, hargs1.mono hI1.wf hle2⟩)
+    | _ =>
+      dsimp only
+      rw [appStepS_other (by rw [hkh]; simp [VRec.kind]) (by rw [hkh]; simp [VRec.kind])
+        (by rw [hkh]; simp [VRec.kind]) (by rw [hkh]; simp [VRec.kind])]
+      exact Sim.pure fun _ _ _ => ⟨rfl, fun _ h => nomatch h⟩
+  | _ => exact Sim.fail
+
+/-! ## The knot, closed -/
+
+/-- **The steps of the knot**, over the parameters `Sub`.  `k` is the fuel of the
+evaluations inside a step. -/
+def steps (ops : AtomOps) (io : InstOps) (Sb : Sub) (k : Nat) : Steps where
+  core := core2 ops Sb k
+  proj := proj2 Sb
+  lit := Sb.lit
+  unf := unf2
+  delta := delta2 ops io k
+
+/-- **`Steps.OK` is discharged** up to the parameters of `Sub`. -/
+theorem steps_ok {ops : AtomOps} {io : InstOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
+    (hk : ops.KeepsInj) (hio : io.OK) (hSb : Sb.OK env tr O) (k : Nat) :
+    (steps ops io Sb k).OK env tr O where
+  core _ _ _ _ _ _ hap hwc hwh v X := sim_core hops hk hSb k hap hwc hwh v X
+  proj sn i c N C := sim_proj hSb sn i c N C
+  lit := hSb.lit
+  unf := sim_unf
+  delta v X B Args hd := sim_delta hops hk hio k v X B Args hd
+
+/-- **The knot of weak-head reduction on the flat stores simulates L1's**: β, ζ, the force of a
+thunk, the head cases of `core_step`, projections of constructor applications, unfoldability
+and δ are those of the flat machine; ι and the literal steps are the parameters `Sub`. -/
+theorem knot_sim' {ops : AtomOps} {io : InstOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
+    (hk : ops.KeepsInj) (hio : io.OK) (hSb : Sb.OK env tr O) (k n : Nat) :
+    ApSim env tr (applyAll2 ops (steps ops io Sb k) n) (applyAllS (Policy.trace tr) O env n) ∧
+      (∀ cheap, RedSim env tr (whnfCore2 ops (steps ops io Sb k) n cheap)
+        (whnfCoreS (Policy.trace tr) O env n cheap)) ∧
+      RedSim env tr (whnf2 ops (steps ops io Sb k) n) (whnfS (Policy.trace tr) O env n) :=
+  knot_sim hops hk (steps_ok hops hk hio hSb k) n
+
+end Sims
+
 end NM.L2
+
+#print axioms NM.L2.evalHA_sim
+#print axioms NM.L2.projCtor2_spec
+#print axioms NM.L2.sim_core
+#print axioms NM.L2.knot_sim'
