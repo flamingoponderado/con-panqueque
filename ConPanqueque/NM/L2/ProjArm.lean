@@ -5,7 +5,11 @@ import ConPanqueque.NM.L2.Case3
 
 `infer_proj` (`13_tc.pk:521-542` at nm-pancake 3953d8e) and its two callers on nodes
 (`infer` at `N_PROJ`, `:629-633`) against L1's `inferProjS`/`inferProjIOS` under `nodeStepS`/
-`nodeStepIOS`.  The guard `check_proj_guard` stays a parameter (`Guard`, `Guard.OK`).
+`nodeStepIOS`.  The body of the guard `check_proj_guard` stays a parameter (`Guard`,
+`Guard.OK`); its memo `T_GUARD` (`:459-462,518` at ab85d44) is here.
+
+* `getGuard2`, `putGuard2`, `guardMemo2`, **`sim_guardMemo`**: the memo around the guard against
+  L1's `guardMemoS`.
 
 * `projTailS`: what the two L1 texts share after the subject's type (`inferProjIOS_tail`,
   `inferProjS_tail`).
