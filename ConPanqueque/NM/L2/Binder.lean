@@ -411,6 +411,101 @@ theorem sim_inferLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Or
   rw [(hn.mono hI0.wf hle07).2, (hf.mono hI0.wf hle07).2]
   rfl
 
+/-! ## `let` -/
+
+/-- A check of a value's type against a type simulates L1's. -/
+def ChkSim (env : Env) (tr : Nat → Option Snap) (chk2 : Nat → T2 → Nat → K Bool)
+    (chkS : Val → TVal → Val → NM.M St Bool) : Prop :=
+  ∀ a Ta A x Tx X, Sim env tr (fun s => VR s a x ∧ TR s Ta Tx ∧ VR s A X) (chk2 a Ta A)
+    (chkS x Tx X) fun _ r r' => r' = r
+
+/-- **The `N_LET` arm of `infer`** (`13_tc.pk:593-603`): the type must be a sort, the value's
+type is checked against the value of the type, and the body is typed under the frame opened
+with the VALUE. -/
+def inferLet2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat) (inf2 : Nat → Nat → K T2)
+    (chk2 : Nat → T2 → Nat → K Bool) (tn vn bn f : Nat) : K T2 :=
+  K.snap >>= fun _ => K.snap >>= fun _ =>
+    (inf2 tn f >>= ensureSortT2 wh2) >>= fun _ =>
+      inf2 vn f >>= fun Tx =>
+        K.lift (eval ops false k tn f) >>= fun A =>
+          K.lift (eval ops false k vn f) >>= fun x =>
+            chk2 x Tx A >>= fun r =>
+              match r with
+              | true =>
+                K.lift (frMake f bn [x]) >>= fun f2 => K.snap >>= fun _ => inf2 bn f2
+              | false => K.fail .internal
+
+/-- **The `N_LET` arm is L1's `inferLetS`.** -/
+theorem sim_inferLet {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : OracleS St}
+    {m k : Nat} {wh2 : Nat → K Nat}
+    (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m)) {inf2 : Nat → Nat → K T2}
+    {infS : Expr → Frame → Val → NM.M St TVal} (hinf : InfSim env tr inf2 infS)
+    {chk2 : Nat → T2 → Nat → K Bool} {chkS : Val → TVal → Val → NM.M St Bool}
+    (hchk : ChkSim env tr chk2 chkS)
+    {tn vn bn f : Nat} {ty v b : Expr} {inst : Inst} {slots : List Val}
+    (hcv : Covers (.letE ty v b) slots) :
+    Sim env tr (fun s => NR s tn ty ∧ NR s vn v ∧ NR s bn b ∧ FR s f ⟨inst, slots⟩)
+      (inferLet2 ops k wh2 inf2 chk2 tn vn bn f)
+      (inferLetS (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infS chkS ty v b
+        inst slots) TR := by
+  refine Sim.fix fun s0 hI0 ⟨hnt, hnv, hnb, hf⟩ => ?_
+  have hFty : ty.hasFvar = false := by rw [← hnt.2]; exact absN_noFvar hI0.wf.nodes tn
+  have hFv : v.hasFvar = false := by rw [← hnv.2]; exact absN_noFvar hI0.wf.nodes vn
+  have hFb : b.hasFvar = false := by rw [← hnb.2]; exact absN_noFvar hI0.wf.nodes bn
+  have hct : Covers ty slots := hcv.mono fun i hi => by simp [Expr.hasLooseBVar, hi]
+  have hcvv : Covers v slots := hcv.mono fun i hi => by simp [Expr.hasLooseBVar, hi]
+  obtain ⟨A, hA⟩ := eval_total (fr := ⟨inst, slots⟩) hct hFty
+  obtain ⟨X, hX⟩ := eval_total (fr := ⟨inst, slots⟩) hcvv hFv
+  unfold inferLet2 inferLetS
+  rw [hX, hA]
+  dsimp only
+  refine Sim.bindF sim_snap fun _ _ s1 hI1 hle1 _ => ?_
+  refine Sim.bindF sim_snap fun _ _ s2 hI2 hle2 _ => ?_
+  have hle02 := hle1.trans hle2
+  refine Sim.bindF (Sim.bind ((hinf tn f ty ⟨inst, slots⟩ A hct).pre (by
+    rintro s - rfl; exact ⟨hnt.mono hI0.wf hle02, hf.mono hI0.wf hle02⟩)) fun T Y =>
+      (sim_ensureSortT hwh T Y).pre fun s _ hp => hp.1) fun _ _ s3 hI3 hle3 _ => ?_
+  have hle03 := hle02.trans hle3
+  refine Sim.bindF ((hinf vn f v ⟨inst, slots⟩ X hcvv).pre (by
+    rintro s - rfl; exact ⟨hnv.mono hI0.wf hle03, hf.mono hI0.wf hle03⟩))
+    fun Tx TX s4 hI4 hle4 hTx => ?_
+  have hle04 := hle03.trans hle4
+  refine Sim.bindLF (b := A) (R := VR) ((sim_evalP hops hk hct hA).pre (by
+    rintro s - rfl; exact ⟨hnt.mono hI0.wf hle04, hf.mono hI0.wf hle04⟩))
+    fun a s5 hI5 hle5 ha => ?_
+  have hle05 := hle04.trans hle5
+  refine Sim.bindLF (b := X) (R := VR) ((sim_evalP hops hk hcvv hX).pre (by
+    rintro s - rfl; exact ⟨hnv.mono hI0.wf hle05, hf.mono hI0.wf hle05⟩))
+    fun x s6 hI6 hle6 hx => ?_
+  have hle06 := hle05.trans hle6
+  refine Sim.bindF ((hchk x Tx a X TX A).pre (by
+    rintro s - rfl
+    exact ⟨hx, hTx.mono hI4.wf (hle5.trans hle6), ha.mono hI5.wf hle6⟩))
+    fun r r' s7 hI7 hle7 hr => ?_
+  subst hr
+  have hle07 := hle06.trans hle7
+  cases r' with
+  | false => exact Sim.fail
+  | true =>
+    have hXd : X.isDummy = false := by
+      rw [← hx.2]; exact hI6.wf.absV_ne_dummy hx.1.1 hx.1.2
+    have hcb : Covers b (X :: slots) :=
+      Covers.cons (fun i hi => by simp [Expr.hasLooseBVar, hi]) hcv hXd
+    obtain ⟨body, hbody⟩ := eval_total (fr := trimFor b ⟨inst, X :: slots⟩)
+      (trimFor_covers hcb) hFb
+    dsimp only
+    rw [hbody]
+    dsimp only
+    refine Sim.bindLF (b := trimFor b ⟨inst, X :: slots⟩) (R := FR)
+      ((sim_frOpen (fr := ⟨inst, slots⟩)).pre (by
+        rintro s - rfl
+        exact ⟨hnb.mono hI0.wf hle07, hf.mono hI0.wf hle07, hx.mono hI6.wf hle7⟩))
+      fun f2 s8 hI8 hle8 hf2 => ?_
+    refine Sim.bindF sim_snap fun _ _ s9 hI9 hle9 _ => ?_
+    exact (hinf bn f2 b _ body (trimFor_covers hcb)).pre (by
+      rintro s - rfl
+      exact ⟨hnb.mono hI0.wf ((hle07.trans hle8).trans hle9), hf2.mono hI8.wf hle9⟩)
+
 end
 
 end NM.L2
@@ -418,3 +513,4 @@ end NM.L2
 #print axioms NM.L2.sim_sortTy
 #print axioms NM.L2.sim_inferPi
 #print axioms NM.L2.sim_inferLam
+#print axioms NM.L2.sim_inferLet
