@@ -185,8 +185,8 @@ def andThen2 (r k : K Bool) : K Bool :=
     | false => pure false
 
 /-- **`conv_u`** (`14_cv.pk`): identical ids; the two types at the full grade, left then right;
-at a value type on the left, the right type is checked against it and the sides are compared
-at it; at a λ-type on the left and a value type on the right, the same the other way round; at
+at a value type on the left, the right type is checked against it unless it is the same id
+(`if ta != tb`) and the sides are compared at it; at a λ-type on the left and a value type on the right, the same the other way round; at
 two λ-types, `lamsRule2`. -/
 def convUStep2 (ops : AtomOps) (k : Nat) (cv2 : Nat → Nat → Option Nat → K Bool)
     (cu2 : Nat → Nat → K Bool) (infp2 : Nat → K (T2 × Pend2)) (chk2 : T2 → Nat → K Bool)
@@ -197,7 +197,7 @@ def convUStep2 (ops : AtomOps) (k : Nat) (cv2 : Nat → Nat → Option Nat → K
       dropP2 infp2 b >>= fun Tb =>
         K.read (fun s => (tyQ s Ta, tyQ s Tb)) >>= fun q =>
           match q.1 with
-          | .val t => andThen2 (chk2 Tb t) (cv2 a b (some t))
+          | .val t => andThen2 (idChk2 chk2 Tb t) (cv2 a b (some t))
           | .lam d1 b1 f1 =>
             match q.2 with
             | .val t => andThen2 (chk2 Ta t) (cv2 a b (some t))
@@ -253,9 +253,9 @@ theorem sim_convUStep {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : N
   cases Ta with
   | val t =>
     obtain ⟨hta, rfl⟩ := hTa2
-    show Sim env tr _ (andThen2 (chk2 Tb t) (cv2 a b (some t))) _ _
+    show Sim env tr _ (andThen2 (idChk2 chk2 Tb t) (cv2 a b (some t))) _ _
     exact (sim_andThen (hm (T := Tb) (TX := TXb) (t := t) (Z := absV s2' t))
-      ((hchk Tb t Y TXb _).pre fun s _ hp => ⟨hp.2.2.1, hp.2.2.2⟩)
+      ((sim_idChk hchk Tb t Y TXb _).pre fun s _ hp => ⟨hp.2.2.1, hp.2.2.2⟩)
       ((hcv a b (some t) X Y (some (absV s2' t))).pre fun s _ hp =>
         ⟨hp.1, hp.2.1, OTR.some hp.2.2.2⟩)).pre (by
           rintro s - rfl; exact ⟨ha2, hb2, hTb, hta, rfl⟩)

@@ -287,7 +287,8 @@ theorem lamsRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
 
 /-- **The unconditional comparison** (`convUStep`): identical values are equal outright
 (`conv_u`, `14_cv.pk`: `if a == b { return 1; }`); else both sides are inferred, left then
-right. -/
+right; at a value type on the left, the right type is checked against it only if it is not the
+same value (`if ta != tb { … check_ty … }`: `idChk`). -/
 def convUStepS (rc : Expr → Frame → M σ Unit)
     (cv : CvS σ) (cu : Val → Val → M σ Bool) (inf : Val → M σ TVal)
     (chk : Val → TVal → Val → M σ Bool) (a b : Val) : M σ Bool :=
@@ -295,7 +296,7 @@ def convUStepS (rc : Expr → Frame → M σ Unit)
   let Ta ← inf a
   let Tb ← inf b
   match Ta, Tb with
-  | .val t, Tb => andThenS (chk b Tb t) (cv a b (some t))
+  | .val t, Tb => andThenS (idChk chk b Tb t) (cv a b (some t))
   | .lamTy ty₁ b₁ i₁ s₁, .val t =>
     andThenS (chk a (.lamTy ty₁ b₁ i₁ s₁) t) (cv a b (some t))
   | .lamTy ty₁ b₁ i₁ s₁, .lamTy ty₂ b₂ i₂ s₂ =>
@@ -321,7 +322,7 @@ theorem convUStepS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
   | val t =>
     have htG : t.GoodAt env d := hTaG
     refine Triple.mono (P := fun r => r = true → _ ∧ _) (andThenS_both
-      (hchk b Tb t hb htG hcb hTbG) fun _ => (hcv d).typed ha hb htG) fun r hr h => ?_
+      (idChk_fn hchk b Tb t hb htG hcb hTbG) fun _ => (hcv d).typed ha hb htG) fun r hr h => ?_
     obtain ⟨hck, hk⟩ := hr h
     exact fun φ => DefEqSemU.of_typed (hca φ) (hck φ) (hk φ)
   | lamTy ty₁ b₁ i₁ s₁ =>
