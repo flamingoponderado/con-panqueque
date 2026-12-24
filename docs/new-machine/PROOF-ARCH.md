@@ -1661,3 +1661,61 @@ is_proof filter(v):  v a LAM -> false
 ```
 
 The filter has no claim (16.5); only the invariant is kept. The full rows run on `v`.
+
+### 18.2 The stored-data readers of `is_proof` (`NM_PCLASS=2`, `fast_class`). Changes fed back to the prototype
+
+**Proved, both answers, both machines** (`NM/Reader.lean`; `isProofM`, `isProofS`).
+
+```
+is_proof(v):  r = read_proof(v, 8);  r known -> r           -- BEFORE the memo, the filter, the full rows
+              else as before (memo prf, cheap filter, full rows)
+read_proof(v, k):  k == 0 -> unknown
+   (h; args) = the spine of v  (v itself with no arguments; a thunk: its node's head evaluated
+                                 in its frame; ONLY THE HEAD VALUE is used)
+   h CONST c us          -> datum(headProofPW(c, us))        -- at ANY arity
+   h VAR(_, ty)          -> datum(type_sort(ty))
+   h SORT, PI, literal   -> not a proof
+   h APP or THUNK        -> read_proof(h, k - 1)             -- a bound head
+   else (LAM, PROJ, dummy) -> unknown
+type_sort(ty):  SORT -> never;  VAR(_, SORT u) -> zeroness(u)
+   ty's spine (CONST k us; args) -> headTypePW(k, us, |args|)   -- k's stored type, |args| Pis peeled
+                                                                 -- (through outParam-like wrappers), the residual a sort
+   else unknown
+datum(some pw) = "proof" if pw is "zero at every level assignment", else "not a proof";  datum(none) = unknown
+```
+
+`headProofPW`, `headTypePW`, `typeSortPW` are con-leche's readers (`Kernel/PropRead.lean`),
+unchanged: `headProofPW(c, us)` is `typeSortPW` of `c`'s stored type at `us` (peel all leading
+`∀`; a sort residual: never; a residual `k as` or `bvar as`: the head's stored type / the
+binder's domain peeled `|as|` times must be a sort).
+
+- **"proof" has a claim**: `readProof_sound : readProof env k v = some true → PtAt v.rb`.
+  Proof: `proofPW` of the readback is known and always zero (`readProof_pw`: the readback of a
+  spine is `mkAppN h.rb args`, and `proofPW` reads the head only, `proofPW_mkAppN`), then
+  con-leche's `prf_core` (`Model/Rules/ProofFastSound.lean`): the constant's value is a member of
+  its stored type's value (`EnvModel.const_at`), a `∀` tower ending in a truth value is a truth
+  value, a member of a truth value is the point, the point applied is the point.
+- **"not a proof" has no claim** (16.5).
+- **Nothing is stored at install time and nothing is needed from the old checker path**: the
+  datum is a pure function of the constant's stored type and the use's levels; `EnvModel`
+  (which every installed constant satisfies, whoever checked it) supplies the membership. The
+  prototype's `pd_state`/`res_sort` fields are caches of that function.
+- Differences from the prototype's `fast_class` (C 3.10), for the prototype worker:
+  1. a THUNK or APP is read through its HEAD VALUE (L1 `spine?`); the prototype's
+     `term_class_node` walks the node and looks a bound head up in the frame: the same answer
+     where the head is a constant, a variable or a bound spine. NOT covered by L1 (unknown, so
+     the slow path): `term_class_node` THROUGH a λ or `let` node (a λ-closure, a thunk over a
+     `let`), `proj_class`, a variable whose type is a `∀`-closure or a thunk
+     (`applied_type_class` at PI/THUNK, `var_applied_class` with arguments). con-leche's
+     `proofPW` covers the λ/`let` descent and the `∀` type on READBACKS; on values it needs
+     "the reader commutes with `instantiateList`" (con-leche has `proofPW_instantiate1`,
+     `typeSortPW_instantiateLevelParams`); not done.
+  2. "not a proof" is `!pw.isProp`: zero at SOME assignments only is "not a proof", as
+     `zclass`. The strict reading (`strict_class`) is not used by a proved rule.
+  3. The bound `k = 8` on bound heads is arbitrary.
+
+### 18.3 The literal gate of the `Nat` probe (`PGATE`), stateful only
+
+`natProbeS v other`: a closed side runs outright; an open side is probed (budget 32) only
+when the OTHER side is a literal by tag (`.lit _`). `lazyStepS` passes the other side
+(`nat a b`, `nat b a`). No claim is involved: not probing is "no reduct".

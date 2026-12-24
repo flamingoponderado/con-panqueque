@@ -90,23 +90,29 @@ theorem probeB_spec {env : Env} {Mo : Name → List Nat → V} {k : Nat} {c : M 
 /-- The budget of a `Nat` probe on an open side (`reduce_nat_probe`). -/
 def natProbeBudget : Nat := 32
 
-/-- **The `Nat` literal step of one side**: outright on a closed side, under the probe budget
-on an open one (out of budget: no reduct). -/
-def natProbeS (P : Policy) (O : OracleS St) (env : Env) (n : Nat) (v : Val) :
+/-- **The `Nat` literal step of one side**: outright on a closed side; on an open one under
+the probe budget, and only when the OTHER side is a literal by tag (the prototype's gate
+`PGATE`; out of budget: no reduct). -/
+def natProbeS (P : Policy) (O : OracleS St) (env : Env) (n : Nat) (v other : Val) :
     M St (Option Val) :=
   if v.vd = 0 then reduceNatS env (whnfS P O env n) v
-  else probeS natProbeBudget (reduceNatS env (whnfS P O env n) v)
+  else
+    match other with
+    | .lit _ => probeS natProbeBudget (reduceNatS env (whnfS P O env n) v)
+    | _ => pure none
 
 theorem natProbeS_sound {P : Policy} {O : OracleS St} {env : Env} (m : EnvModel V env)
     (hin : ∀ φ, RulesInputs m φ) (hO : ∀ d, O.Sound m d (St.Inv env m.M)) {n d : Nat} {v : Val}
-    (hv : v.GoodAt env d) :
-    Triple (St.Inv env m.M) (natProbeS P O env n v) fun o => ∀ r, o = some r →
+    (hv : v.GoodAt env d) (other : Val) :
+    Triple (St.Inv env m.M) (natProbeS P O env n v other) fun o => ∀ r, o = some r →
       RedAt m.M d v.rb r.rb ∧ r.GoodAt env d := by
   unfold natProbeS
   split
   · exact reduceNatS_sound m hin hv (machineS_sound m hin hO n d).2.2
-  · exact probeS_spec (fun _ h => nomatch h)
-      (reduceNatS_sound m hin hv (machineS_sound m hin hO n d).2.2)
+  · split
+    · exact probeS_spec (fun _ h => nomatch h)
+        (reduceNatS_sound m hin hv (machineS_sound m hin hO n d).2.2)
+    · exact Triple.pure fun _ h => nomatch h
 
 section Machine
 variable (P : Policy) (O : OracleS St) (env : Env)
@@ -269,7 +275,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         (moreStepS_fn m ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1
           (hinf.2 d) (inferIOS_sound m hin hO n d))
         (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
-        (fun d => (hmach d).1) (hinf.1 d) (fun v hv => natProbeS_sound m hin hO hv)
+        (fun d => (hmach d).1) (hinf.1 d) (fun v o hv => natProbeS_sound m hin hO hv o)
         (fun c Q h => probeB_spec h)
     · rw [show convUS P O env (n + 1) = convUStepS (convTS P O env n) (convUS P O env n)
         (inferS P O env n) (checkS P O env n) from by funext a b; rw [convUS]]
