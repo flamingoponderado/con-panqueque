@@ -31,6 +31,15 @@ nm-pancake 69a7b28 (`13_tc.pk`, `14_cv.pk` as at 8ed485f); at the end nm-pancake
 `T_CHKM`; `nat_pred_of` at a `V_BIG`). `docs/LAYOUT-CHANGES.md` re-read at 582ca39 (101
 lines: section "M2", the bignum store, the behaviour changes of `reduce_nat`); `12_red.pk`,
 `03_big.pk` at 582ca39 were NOT re-read (section 10 says which rows that leaves open).
+Seventh unit (coverage, the fixed points of `wcc`/`w`, 9.6 items 8–10): started at nm-pancake
+582ca39, which moved to b2e5fc9 during the unit; `12_red.pk:1-120` (`whnf_core`,
+`whnf_core_run`, `core_step`, `whnf`) and `13_tc.pk:1-34,505-527` were read at b2e5fc9; `git
+diff 582ca39 b2e5fc9 -- src/12_red.pk src/13_tc.pk` is the one line of 9.6 item 8. At the end
+nm-pancake was at 4754b69 (its working tree in a merge the proof side did not touch): `git
+diff b2e5fc9 4754b69` changes `src/03_big.pk` and tests only (size refusals of the bignum
+operations become rejections: failures, about which L2 claims nothing).
+`docs/LAYOUT-CHANGES.md` re-read at 4754b69: 102 lines, one row more than at 582ca39 (the
+level of `check_lam`'s variable).
 
 ## 1. Decisions
 
@@ -126,6 +135,10 @@ lines: section "M2", the bignum store, the behaviour changes of `reduce_nat`); `
 | frames | `frames : Array FRec`, `FRec = {inst, slots : List Nat}` (slot `0` = no binding) | at `f << 3`: `inst vd mask far n entries…` | packing: 2.3 |
 
 | tables of `eval` | `c : Caches`: `ev`, `lc`, `cval`, `org` (association lists; `lc` keyed by SLOT, first entry of a slot = its content) | `T_EV`, `LCB`, `CVB`, aux column `org` | invariant `State.COK` (`L2/Eval`), not part of `State.WF` |
+
+`RowOK` of a thunk row says its node is an application or a `let` (`NRec.isAL`; seventh unit):
+`eval` suspends nothing else and `substm` keeps the node. `neverPi_abs` needs it. `State.Le`
+(growth) also says that the columns `wcc` and `w` keep what they hold for a key (decision 17).
 
 `RowOK` of a spine row says it is canonical: at least one argument, and the head's row is not
 a spine (`mk_app` extends, never nests). `subst_fix` needs it.
@@ -270,7 +283,8 @@ existing `checkRecordS_sound`.
    the puts are on the return path of the recursion); (b) `wcc`/`w` values are fixed points
    (`assoc r wcc = some r` for a reducible value `r` in the range), because the Pancake loop
    re-writes `wcc[m] = m` after a memo hit `m` (`12_red.pk:31`), a no-op only under (b).
-   (b) is an L2 invariant to add to `Inv` (est. 150 lines; needs "the result of
+   (b) is an L2 invariant, DONE in the seventh unit with a change of the writes: decision
+   17 (was: est. 150 lines; needs "the result of
    `whnfCore2` is stuck or memoised to itself").
 13. **Numerals: the denotation is read, one service creates.** (`L2/Lit`.) A numeral is a
    literal row `(kind, x)` with `Atoms.lit kind x = natVal n`. L2a reads `n` from the
@@ -330,6 +344,40 @@ existing `checkRecordS_sound`.
    (`IoEFnS`), `inferProjIOS_sound` a claim for its subject only. An application or `let`
    node has no L1 memo entry of its own at the cheap grade: Pancake's `T_TYI` entry for it
    (`13_tc.pk:564`) is a second cache of the value's `VTY` entry (section 8).
+
+17. **The fixed points of `wcc` and `w` are an invariant, at the price of guarded writes**
+   (seventh unit; closes decision 12 (b)). `FixC s r`: the row of `r` is not reducible by its
+   tag, or `wcc` holds `r` for `r`; `FixW` the same for `w` and `whnfTag`. `Inv.fixC`,
+   `Inv.fixW`: every id the column holds is one. The invariant is NOT provable for the
+   columns as L1 and Pancake write them: `memo` writes its key after the computation, and a
+   nested run (ι's oracle calls, a probe under another budget) may have written the same key
+   with another id in between; L1's `putW` then hides the earlier entry (first-wins `assoc`),
+   Pancake's `st32` overwrites the cell, and an id the column held elsewhere for a third key
+   is no fixed point any more; Pancake's re-write `wcc[m] = m` after a hit then differs from
+   L1. Nothing we have proved excludes this, and it was not shown to occur. Resolution:
+   `putWcc2`/`putW2` FAIL with `Err.internal` unless the key has no entry or holds the id
+   being written (a same-id write conses a duplicate, so `TRel` stays equality with L1's
+   list); L1 is unchanged (L2 fails more often, decision 5). With the guard, a column keeps
+   what it holds, which is stated once as two fields of `State.Le` (`wcc`, `w`: lookup
+   monotonicity under every growth), so `FixC.mono`/`FixW.mono` hold across arbitrary
+   computations and the knot's proof carries the fixed point through the projection case.
+   The Pancake side: an explicit test at the three write sites, or a proof that the cell is
+   `0` or equal (section 10). Uses: 9.6 item 9 (`whnfS_again`), and the Pancake proof of the
+   two loops.
+18. **Coverage is a property of rows, checked against L1's `Covers`** (seventh unit).
+   `RCov s`: for every `lam`/`pi`/`thunk` row `(n, f)`, `Covers (absN n) (absF f).slots`.
+   It is syntactic in the store (one statement per row, no recursion through values) and
+   implies the semantic fact (`RCov.wf`: every id denotes a `Val.WF` value) by induction on
+   ids. Preservation is by `Plain s s'` ("the rows added are no closures or thunks") for
+   every operation but the four that create such rows (`eval`'s closure and thunk cases, β's
+   frame, ζ's frame, `substm`), each of which is an L1 covering lemma (`trimFor_covers`,
+   `Covers.app`/`.letBody`/`.stripLams`, `beta_covers`). `Inv.cov`; `Sim.lift` and `sim_hook`
+   ask for `RCov` of the result. A node under a frame enters a simulation with the hypothesis
+   `Covers e fr.slots` (the shells, `Sim.evalL`); the record driver starts from closed nodes
+   (`Covers.of_closed`).
+19. **`neverPi` is the tag test** (seventh unit; 9.6 item 10). See 9.6: with `RowOK` of a
+   thunk row strengthened to "application or `let` node", `neverPi (absV s v)` is "row of `v`
+   is not a `∀`", and the cheap grade's F1/F2 tests are the Pancake tag tests.
 
 ## 4. Tables that are L1 state, and `Policy`
 
@@ -450,7 +498,10 @@ rates of section 9.2.
 | U4e-6 | `L2/Lit` (in place) | `projLit` (`str_to_bytes`, `byte_lit_data`: values built by `mk_const`/`mk_app`, to be shown equal to `eval (byteLitData b)`); a byte-array service like `mkNat` | 2 | 300–450 |
 | U5a | `L2/Store`, `L2/TyKey`, `L2/Tab`, `L2/TyTab` | the type memos as state: `TKey`, `T2`, `Pend2`, readings, injectivity, `TyInv`/`TyRel`, reads and writes, `fr_for` as a `Sim` rule, the node key | 6 (`getTyio`, `putTyio`, `getTyf`, `putTyf`, `getChk`, `putChk`) + `nodeKey` | 260 + 228 + 90 in `Tab` + 30 in `Store` (done) |
 | U5b | `L2/Infer` | `Sim.evalL`, the three memo rules, the shells `inferNode2`, `inferIONode2` over `Leaf2` | 2 (`inferNodeS`, `inferIONodeS`) | 415 (done) |
-| U5c | `L2/Infer` (cont.) | coverage in `Inv` (below, 9.5), `Leaf2` from a level service (`succ`, `imax`) and the literal type constants, `ensure_sort`, binders (`inferPiS`, `inferLamS`), `let`, the spine walk with the origin (`walkPS`, `og_of_subject`, `og_store`: items 5, 6, 8), `infer_proj` with the guard, `check`/`check_lam`, the value walks (`inferPS`, `inferIOStepS`), the knot, `is_proof` readers | ~55 | 5,500–8,000 |
+| U5c-1 | `L2/Cov`, `L2/Tab` (in place) | coverage as an invariant: `RCov`, `Plain`, `RCov.wf`, `eval_ret`, `eval_rcov`, β, ζ, `force_app`; `Inv.cov`; L1 `defn_value_closed` | 0 | 573 + 130 (done; est. 300–500) |
+| U5c-2 | `L2/Store`, `L2/Tab`, `L2/Whnf` (in place) | fixed points of `wcc`/`w` (decisions 12 (b), 17): `FixC`, `FixW`, `Inv.fixC/fixW`, guarded writes, `knot_simF`, `whnfS_again` | 0 | +367/−90 (done; est. 150) |
+| U5c-3 | `L2/Ensure` | `neverPi_abs`; `ensure_sort`, `ensure_pi` | 2 (`sortOfS`, `piOfS`) | 160 (done) |
+| U5c-4… | `L2/Infer` (cont.) | `substm_rcov`, `Leaf2` from a level service (`succ`, `imax`) and the literal type constants, `ensure_sort`, binders (`inferPiS`, `inferLamS`), `let`, the spine walk with the origin (`walkPS`, `og_of_subject`, `og_store`: items 5, 6, 8), `infer_proj` with the guard, `check`/`check_lam`, the value walks (`inferPS`, `inferIOStepS`), the knot, `is_proof` readers | ~55 | 5,500–8,000 |
 | U6 | `L2/Conv` | `conv_t`, lazy δ, η, unit, closure congruence with guard, pair caches, `Nat` probe | ~50 | 5,000–7,500 |
 | U7 | `L2/Record` | record driver, flush, `checkRecord2_sim`, composition with `nm_modelS` | ~8 | 800–1,200 |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
@@ -521,13 +572,29 @@ rates of section 9.2.
   to satisfy it (U5c).
 - Literals: node tags `N_NAT..N_BYTES` map to value tags by `t - 6`; L2 has one `lit kind x`
   row with the same `kind` on both sides.
+- `putWcc2`/`putW2` FAIL (`Err.internal`) when the key holds another id (decision 17);
+  the Pancake loops write without a test. A requested edit (section 10), or a proof that the
+  case does not occur.
+- `ensureSort2`/`ensurePi2` fail at a `∀` row (resp. return it) before calling `whnf`;
+  `ensure_sort` calls `whnf` on a `V_PI`, which returns at its first line (section 10).
+- The shells of inference and `Sim.evalL` take `Covers e fr.slots` of the node under the
+  frame: a hypothesis of the simulation, not a test of the program.
 
-## 9. Status (2026-12-24, after the sixth unit)
+## 9. Status (2026-12-24, after the seventh unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
 | theorem | module | statement |
 |---|---|---|
+| `RCov.wf`, `RCov.slots`, `RCov.frame` (seventh unit) | `L2/Cov` | under `RCov` (every closure and thunk row's frame covers its node) every value id denotes a `Val.WF` value, every frame a `Frame.WF` |
+| `absN_noFvar`, `eval_ret` | `L2/Cov` | a node of the store has no `fvar`; L1's `eval` of a node under a covering frame returns |
+| **`eval_rcov`** (`eval_evalSp_cov`), `betaStep2_rcov`, `zeta2_rcov`, `evalHA_rcov`, `RCov.internV`, `mkApp2_plain`, `fresh2_plain`, `mkNatM_plain`, `RCov.setT` | `L2/Cov`, `Core`, `Lit`, `Tab` | coverage is kept by `eval` from a covering frame, β, ζ, `force_app`, `mk_app`, the leaf rows, every table write; `Inv.cov` carries it through `Sim` |
+| `defn_value_closed` | `NM/EvalTotal` (L1) | the stored value of a definition is closed (so the root frame covers it) |
+| `sim_putWcc`, `sim_putW`, `sim_getWcc`, `sim_getW` (restated) | `L2/Tab` | the write of an id that is the key or a fixed point keeps `Inv` with `Inv.fixC`/`Inv.fixW` (every id a column holds is a fixed point of it) and returns the fixed point; a read returns one |
+| **`knot_simF`**, `knot_simF'`, `sim_memoF` | `L2/Whnf`, `L2/Lit` | `knot_sim` with: every result of `whnfCore2` is `FixC`, of `whnf2` is `FixW`; `knot_sim`, `knot_sim'` are corollaries |
+| `whnfS_fix`, **`whnfS_again`**, `Sim.stepS` | `L2/Whnf`, `L2/Tab` | L1's `whnfS` of a `whnfTag` value, or at positive fuel of a value `w` maps to itself, returns it in the same state; on related states that is every `FixW` id; the L1 side of a `Sim` may be replaced by what it equals on related states |
+| **`neverPi_abs`**, `VR.neverPi` | `L2/Ensure` | on a stored value, `neverPi` is "the row is not a `∀` row" |
+| `sim_ensureSort`, `sim_ensurePi` | `L2/Ensure` | `ensure_sort` is `sortOfS` over `whnfS`; `ensure_pi` is `piOfS` over any reduction that simulates, and returns a `∀` row |
 | `absN_ext`, `absV_le`, `absF_le`, `absN_le` | `L2/Store` | an id of a well-formed state denotes the same term/value/frame in every grown state |
 | `State.WF.absV_ne_dummy` | `L2/Store` | a non-zero value id does not denote `dummy` |
 | `internV_spec`, `internF_spec` | `L2/Store` | the constructor returns an id holding the row; the state grows, stays well formed (hash-consed), only that store changes |
@@ -653,6 +720,9 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | L1, 9.6 items 3, 4 (sixth unit) | +293/−37: 95 definitions and statements, 160 proof | 5 new (`idChk`, `idConv`, `nodeStepIOS`, `inferIONodeS`, `inferIONS`), 4 changed | 50 per new function |
 | type memos as state (`Store`, `TyKey`, `Tab`, `TyTab`) | 30 + 260 + 90 + 228 = 608 | 6 table operations, `nodeKey` | 200 per table, of which 110 one-time (keys, injectivity) |
 | `L2/Infer` (rule, memo rules, two shells) | 415: 75 definitions and statements, 340 proof | 2 | 125 per shell, 165 one-time |
+| `L2/Cov` (coverage as an invariant; seventh unit) | 573, plus 130 at the call sites of `Sim.lift`/`sim_hook` and in the shells | 0 (an invariant kept by 9 store operations) | 60 per operation |
+| fixed points of `wcc`/`w` (`Store`, `Tab`, `Whnf`, `Lit`) | +367/−90: `FixC`/`FixW` and the two guarded writes 150, `sim_memoF` and `knot_simF` 85 net, `whnfS_fix`/`whnfS_again` 35, `State.Le` 20 | 0 | - |
+| `L2/Ensure` | 160: 35 definitions and statements, 125 proof (of which `neverPi_abs` 25, +15 for `RowOK` of a thunk at 6 sites) | 2 (`sortOfS`, `piOfS`) | 60 |
 
 - A table that memoises a pure function costs about 90 lines once its row is stated in the
   monotone form; the estimate (150) was high. The proof change in the function that uses it
@@ -677,6 +747,12 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Seventh unit: L2 is at 8,329 lines (8,051 without the smoke module); U5 is at 2,100 of an
+estimated 6,500–9,000 (coverage 690, fixed points 280, `Ensure` 170 came in inside their
+estimates of 300–500 + 150 once the 190 lines of call-site changes are counted with them).
+**18–28k for L2 ⟶ L1**, unchanged. Not in the estimate before and now counted: `substm_rcov`
+(60–100).
 
 Sixth unit: L2 is at 7,240 lines (6,962 without the smoke module); U5 is at 1,023 of an
 estimated 6,500–9,000 (was 6,000–9,000: the three type tables cost 200 lines each where 90
@@ -732,6 +808,19 @@ before. U9 and U10 as before.
 
 ### 9.5 Next piece
 
+After the seventh unit (items 1 and 3a of the list below are done; `check_lam` is unblocked):
+
+1. `substm_rcov` (coverage kept by `substm`: the closure cases re-intern a frame whose slots
+   are substituted; `Covers` depends on which slots are bound only, so 60–100 lines), needed
+   at the first use of `substm` under `K`.
+2. `Leaf2` from a level service `succ`/`imax` and the literal type constants.
+3. `inferPiS`/`inferLamS` on ids with `ensureSort2` (`fresh2`, `frMake`; coverage of the body
+   under the variable from `RCov` of the closure's frame, `Covers` of a binder node).
+4. `walkPS` with `Pend2`; `check`/`check_lam` (`whnfS_again` for the second reduction, the
+   memo `chk`, `idChk`/`idConv` as id tests); `let`; `infer_proj` and the guard (`neverPi_abs`).
+5. The value walks, the fuel knot over `Orc2`, the readers.
+
+
 After the sixth unit, U5c in this order:
 
 1. **Coverage as an invariant.** L1 evaluates where Pancake does not (the body of a binder
@@ -782,6 +871,30 @@ The Pancake packing facts β adds to section 10: `fr_open` and `fr_make_n` build
 often than L2a is a refinement L2b must state as "fails or agrees").
 
 ### 9.6 L1 inference after `inferNS` against `nm-pancake/src/13_tc.pk` (8ed485f)
+
+**Status after the seventh unit (Pancake at b2e5fc9; 4754b69 at the end, which changes
+`03_big.pk` only).** Item 5: accepted as dead code for L2a (decision 15), and recorded in
+section 10 as an OBLIGATION of the Pancake proof (unreachability of every `V_LAMTY` arm), not
+as settled. Item 8: FIXED IN PANCAKE (`var lvl = VVD(wa);`, `13_tc.pk:317` at b2e5fc9, read;
+`LAYOUT-CHANGES.md` records it); L1 is unchanged and L2 follows L1 (`lamLevel L W slots`).
+Item 9: SETTLED. `whnfS_again` (`L2/Whnf`): on related states, L1's `whnfS` at fuel `> 0` of
+a value whose id is a fixed point of the column `w` (`FixW`) returns it in the same state; at
+any fuel if the value is `whnfTag`. `knot_simF` gives `FixW` for every result of `whnf2`. So
+`check_lam` on ids calls `whnf` once and the L1 side's second call is removed by `Sim.stepS`.
+The fuel side condition: `checkS` at fuel `n + 1` calls `checkLamS` with `wh` at fuel `n`; at
+`n = 0` the first `whnfS 0` returns only `whnfTag` values or fails, so the lemma applies at
+every fuel. Item 10: SETTLED, no difference. `neverPi_abs` (`L2/Ensure`): on a value of the
+store `neverPi` is exactly "the row is not a `∀` row", because the two other cases where
+`neverPi` is `false` (a thunk over a node that is neither an application nor a `let`; a spine
+without arguments) are excluded by `RowOK`. So `sortOfS`/`piOfS`/`inferProjIOS`/`rowOkS`
+reduce exactly when the tag is not `V_PI`, and at `V_PI` Pancake's `whnf` returns at its first
+line and the rule then throws (`E_SORT`, or `E_PROJ` since a `∀` is no constant application),
+where L1 fails without the call. `ensure_pi` returns a `V_PI` type without `whnf` on both
+sides. `sim_ensureSort`, `sim_ensurePi` are proved; `infer_proj` and `rowOkS` use the same
+lemma (U5). New:
+
+11. **A memo column of `whnf_core`/`whnf` must not be overwritten with another id**
+   (decision 17): requested Pancake edit, section 10.
 
 **Status after the sixth unit (Pancake at 582ca39).** Item 1: FIXED IN PANCAKE (`VTYF`
 column for the full grade, `VTY` for the cheap one, `T_TYT` full entries only, `T_TYI` for
@@ -916,7 +1029,7 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `inst_mk(lps, us)` returns `0` for `lps == 0` and otherwise the id of the pair, the same id for the same pair | `InstOps.OK` (`Inst.mk'`), `Atoms.Inj.inst` | read at eb8cb9e (`02_lvl.pk:321-332`); that the instance DENOTES `⟨names of lps, levels of us⟩` is the level store's (U9) |
 | `fr_root(inst)` is the frame with that instance and no slot | `rootFrame` | call read (`10_store.pk:126`), `fr_commit` not |
 | `core_step`: at a thunk `N_APP` → `force_appw`, else ζ with `evalw`, `fr_open`, `evalw`; at `V_APP` by the head's tag: `V_CONST` → `iota` only if `CKIND == K_REC`; `V_LAM`/`V_THUNK` → `reapply(h, cur)`; `V_PROJ` → `whnf_core(h)`, `reapply` if changed; at `V_PROJ`: `whnf_core` of the subject, `reduce_proj_core(VA, VHEAD, c)` | `core2` | read at eb8cb9e (`12_red.pk:38-66`) |
-| a thunk's node is `N_APP` or `N_LET`; `core_step` is called on `V_THUNK`/`V_APP`/`V_PROJ` only | `core2` fails elsewhere | callers read (`12_red.pk:24-28`: the tag test `<+ V_APP` precedes); thunk creation (`11_eval.pkt:79,83`) read in part, the `N_PROJ` case of `eval_c` not |
+| a thunk's node is `N_APP` or `N_LET`; `core_step` is called on `V_THUNK`/`V_APP`/`V_PROJ` only | `core2` fails elsewhere; since the seventh unit ALSO `RowOK` of a thunk row (`NRec.isAL`), proved for L2's `eval` and `substm`, used by `neverPi_abs` | callers read (`12_red.pk:24-28`: the tag test `<+ V_APP` precedes); thunk creation (`11_eval.pkt:79,83`) read in part, the `N_PROJ` case of `eval_c` not |
 | `force_app`: head evaluated first, then the arguments left to right, all under the thunk's frame, by the copy it is in | `evalHA` | read at eb8cb9e (`11_eval.pkt:108-121`) |
 | `reduce_proj_core`: literal tags first; head `V_CONST`; `CF_TBL`; `VA(h) == CTCTOR(s)`; `i < CTNF`; `nargs == CTNP + CTNF`; `LLLEN(VB(h)) == LLLEN(CTLPS(s))`; `CKIND(tc) == K_CTOR`; `CARITY(tc) >= nargs`; result = argument `np + i` | `projRow`, `projCtor2_spec` | read at eb8cb9e (`12_red.pk:343-371`) |
 | `CARITY(c)` of a constructor = number of leading `∀` of its stored type (`Expr.peelPis n ty` is `some` iff `n ≤ CARITY`); `CF_TBL` and the `CT*` fields = `env.findTable?` of the name; `CKIND` = kind of the stored constant, `K_NONE` for an id that is no constant | `CtOK.ctor`, `.tbl`, `.kind` | not checked (front end, `50_fe_3rec.pk`) |
@@ -926,7 +1039,10 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | a `Nat` literal row is `V_NAT` (value below `2^32`) or `V_BIG`; `mk_small` throws above; each u64 routine of `reduce_nat` computes `natOpResult` or throws | `LitOps.OK` for `mk_small`; decision 13 | read at eb8cb9e (`12_red.pk:148-163`, `222-255`); the routines not proved |
 | `nat_arg`: a `V_CONST` operand is `0` iff its id is `G_P_NAT_ZERO` and its level list is `0` | `rawNat2` | read at eb8cb9e (`12_red.pk:149-155`) |
 | the `whnf` loop after `reduce_nat`: a literal result ends the loop, any other result is the next `cur` | `whnf2` calls `whnf2` on the result (a literal returns at once) | read at eb8cb9e (`12_red.pk:93-104`) |
-| `VWCC`/`VW` values are fixed points of the column (decision 12 (b)) | Pancake proof of the two loops | not proved in L2 |
+| `VWCC`/`VW` values are fixed points of the column (decision 12 (b)) | Pancake proof of the two loops (the re-write `wcc[m] = m` after a hit is then a no-op) | PROVED in L2 (seventh unit): `Inv.fixC`, `Inv.fixW`, `knot_simF`, under the next row |
+| **Pancake edit REQUESTED (decision 17)**: a write of `VWCC(k)` / `VW(k)` (the self-write and the path loop of `whnf_core_run`, `12_red.pk:31-35`; of `whnf`, `12_red.pk:114-116`, at b2e5fc9) finds the cell `0` or already holding the value written; otherwise `throw Err E_INTERNAL`. Without the test the program OVERWRITES, L1 hides the old entry, and the fixed points of the row above are not an invariant | `putWcc2`, `putW2` fail on a key that holds another id; `State.Le.wcc`, `.w` | not in the source at 4754b69; whether an overwrite with another id is reachable was not determined (it needs a nested run, through ι's oracle calls or a budgeted probe, to finish the same key with another result) |
+| `whnf` returns its argument at its first line, without a write, when the tag is below `V_APP` and not `V_CONST` (`12_red.pk:88`) | `ensureSort2`/`ensurePi2` test the `∀` row first and fail where `13_tc.pk:5,10` call `whnf` and then throw | read at b2e5fc9 |
+| `ensure_sort`: tag `V_SORT` → `VA`; else `whnf`, tag test, `E_SORT`. `ensure_pi`: tag `V_PI` → the value; else `whnf` and the tag test | `sim_ensureSort`, `sim_ensurePi` | read at b2e5fc9 (`13_tc.pk:3-22`) |
 | `infer(n, env, 1)`: `N_BVAR` → `infer_val(fr_lookup)`; `N_SORT` → `intern(V_SORT, succ(linst))` without a memo; `N_CONST` → `infer_val(eval)`; literals → the type constant under the flag; else `T_TYT` at `(fr_for(env, n), n)`, the step, `tab_put` with the grade bit | `inferNodeS`, `nodeKey` | read at 8ed485f (`13_tc.pk:528-617`) |
 | `infer_app`: the head is the innermost non-application node, typed by `infer(h, f, full)`; arguments in order, each `infer(a, f, 1)` then `pi_dom`, `check_arg`, the codomain; the walk's origin starts from `og_of_subject` only for a `N_BVAR` head with a λ-type and is stored at the node's key | `nodeArgs`, `nodeStepS`, `walkPS` | read at 8ed485f (`13_tc.pk:361-440`); the telescope mode is section 6 item 5 |
 | `N_LAM`, `N_PI`, `N_LET`: sub-nodes typed under `f` resp. `fr_open(b, f, fresh(FVD(f), d))` resp. `fr_open(c, f, eval(v, f))`; `let`: declared type first, then the value | `inferLamS`, `inferPiS`, `inferLetS` with the node walk | read at 8ed485f (`13_tc.pk:565-610`) |
@@ -936,9 +1052,9 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | field widths: `nargs ≤ 65535`, value ids below `2^27`, frame ids, node ids in 32 bits | `Err.cap` in `mkApp2`, `vCap`, `fCap` | caps modelled for `nargs` and the two stores only |
 | numerals above `2^32` are computed by `src/03_big.pk` (582ca39) instead of `E_DEFER` | `LitOps.OK` is then case (ii) of decision 13: `mkNat` allocates, `Atoms.Ext.lit` needs the counter | not read; `LAYOUT-CHANGES.md` states the invariants (canonical limbs, hash-consed rows) |
 | **Pancake edit requested by 9.6 item 1, made at 582ca39**: `infer_val_full_x` reads and writes `VTYF` only; `infer_val_io` reads and writes `VTY` only; atoms are typed by `infer_atom` without a memo read; `infer(n, env, 1)` reads and writes `T_TYT`, `infer(n, env, 0)` reads and writes `T_TYI` | `Tabs.tyf`, `Tabs.tyio` as two tables (decision 14) | read at 582ca39 (`13_tc.pk:552-566,618,644-651,699-743`); the `VTYF` column's reset with the region not checked |
-| **Pancake edit requested by 9.6 item 2, made at 582ca39**: `check_lam` reads `T_CHKM` at `(w, whnf a)` before the `∀` test and stores the verdict `0` for a non-`∀` and for a failed domain comparison | `checkS`'s memo encloses `checkLamS` | read at 582ca39 (`13_tc.pk:308-341`). **MISMATCH** left: the variable's level, 9.6 item 8 |
+| **Pancake edit requested by 9.6 item 2, made at 582ca39**: `check_lam` reads `T_CHKM` at `(w, whnf a)` before the `∀` test and stores the verdict `0` for a non-`∀` and for a failed domain comparison | `checkS`'s memo encloses `checkLamS` | read at 582ca39 (`13_tc.pk:308-341`). the variable's level (9.6 item 8) is FIXED at b2e5fc9: `var lvl = VVD(wa);` (`13_tc.pk:317`, read) |
 | `check_arg`: `ta == d` accepts; `check_lam`: `d != d2` guards `cv`, `tb != cod` guards the recursive check; `cv` returns `1` at identical ids before any table access | `idChk`, `idConv` in L1 (decision 16) | read at 582ca39 (`13_tc.pk:305,325,333`, `14_cv.pk:52`) |
 | `infer(n, env, 0)`: `N_LAM` throws; `N_APP`/`N_LET`: `eval(n, fr_for(env, n))`, `infer_val_io`, a `T_TYI` put; `N_PI`/`N_PROJ` recurse at the cheap grade; `infer_val_io` at `V_PI` is `infer(VA, VB, 0)` | `inferIONS`, `inferIONode2` | read at 582ca39 (`13_tc.pk:557-566,579-591,608-613,675`) |
 | `full == 0` in `infer` exactly when `G_CHEAP` is set (so `infer_val` inside the cheap walk is `infer_val_io`) | `inferIONodeS` types a variable and a constant by `inferIOS` | read: every `infer(…, 0)` call is under `ch`/`G_CHEAP` (`13_tc.pk:133,139,330`) or inside `infer_val_io`; that `infer_val_io` at `V_PI` runs only with the flag set was traced through its callers, not proved |
-| no `V_LAMTY` id is passed where a value is expected (decision 15) | the `V_LAMTY` arms of `check_lam`, `cv_main`, `infer_val_io`, `infer_val_full_x`, `unit_like`, `former_sort_walk`, ι are not in L2a | traced by reading at 582ca39; not a proof |
+| **OBLIGATION of the Pancake proof (decision 15; not settled)**: no `V_LAMTY` id is ever passed where a value is expected, i.e. the `V_LAMTY` arms of `check_lam`, `cv_main`, `infer_val_io`, `infer_val_full_x`, `unit_like`, `former_sort_walk`, ι and the second accepted tag of `ensure_pi`/`ensure_pi_slow` (`13_tc.pk:12,19`) are unreachable | L2a has no `V_LAMTY` row and none of these arms; if one is reachable, L2 and L1 lack a rule the program has | traced by reading at 582ca39, NOT a proof; to be proved as an invariant of the Pancake state (a λ-type lives only in `T2`-typed positions: the `tyf` values, the `chk` key, the walk's current type) |
 | the second caches of the type memos (`VTYF`/`VTY` of a thunk or closure value against the table entry at its node key; `T_TYI` of an application or `let` node against `VTY` of its value) hold the first cache's type | section 8 | not checked |

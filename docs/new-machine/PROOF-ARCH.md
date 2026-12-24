@@ -113,12 +113,14 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/Subst.lean` | `vdOf`, `vdOf_row`; `subst_fix` (the `vd` shortcut); `substm` with its memo; `substm_sim`: refines `substVs` | done (539) |
 | `NM/L2/Beta.lean` | `frMake`, `betaTarget2`, `betaStep2`; `betaStep2_sim`: refines `betaStep`, with the origin frame `Fr` | done (220) |
 | `NM/L2/Tab.lean` | monad `K` (snapshots of the origin column at L1's policy points), `Sim` and its rules, `Inv`, `TRel` (with `CtOK` and the row of `VUNF`); the columns `wcc`, `w`, `red`, `unf`, the budget, `sim_hook` | done (741) |
-| `NM/L2/Whnf.lean` | `applyAll2`, `whnfCore2`, `whnf2` over `Steps`; `knot_sim`: refine `applyAllS`, `whnfCoreS`, `whnfS` under `Policy.trace`, conditional on `Steps.OK` (discharged up to ι and the literal projections in `L2/Lit`: `steps_ok`) | knot done (594) |
+| `NM/L2/Whnf.lean` | `applyAll2`, `whnfCore2`, `whnf2` over `Steps`; `knot_sim`, `knot_simF` (results are fixed points of the columns `wcc`/`w`), `whnfS_again`: refine `applyAllS`, `whnfCoreS`, `whnfS` under `Policy.trace`, conditional on `Steps.OK` (discharged up to ι and the literal projections in `L2/Lit`: `steps_ok`) | knot done (594) |
 | `NM/L2/Zeta.lean` | `zeta2`; `zeta2_sim`: refines `zetaStep` with the origins of `orgsCore` | done (83) |
 | `NM/EvalTotal.lean` | L1: `eval_total` (a covered node without `fvar` evaluates), `deltaBody_isSome`, `deltaStep_isSome_iff` (what `unfoldable` by the constant table needs) | done (111) |
 | `NM/L2/Env.lean` | the constant table against the environment (`CtOK`, defined in `L2/Tab`; `State.ct` in `L2/Store`), `InstOps`, `unf2`, `delta2` with the column `VUNF`; `sim_unf`, `sim_delta` | done (304) |
 | `NM/L2/Core.lean` | `evalHA` (`force_app`), `projCtor2`, `proj2`, `core2` (`core_step`); `evalHA_sim`, `projCtor2_spec`, `sim_core`; `Sub` (ι, literal projections: still parameters) | done (541) |
 | `NM/L2/Lit.lean` | `LitOps` (numeral service and its contract), `lit2` (`reduce_nat`); `sim_lit`; `steps_ok`, `knot_sim'`: the knot conditional on `Sub.OK` only | done (545) |
+| `NM/L2/Cov.lean` | coverage as an invariant: `RCov` (every closure and thunk row's frame covers its node), `RCov.wf` (every id denotes a `Val.WF` value), `eval_ret`, `eval_rcov`, β, ζ; carried by `Inv.cov` | done (573) |
+| `NM/L2/Ensure.lean` | `neverPi_abs` (`neverPi` on a stored value is the tag test); `ensure_sort`, `ensure_pi`: `sim_ensureSort`, `sim_ensurePi` | done (160) |
 | `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
