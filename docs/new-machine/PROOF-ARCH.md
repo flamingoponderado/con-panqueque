@@ -107,9 +107,11 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/S/ClosCongr.lean` | `pairEqS`, `entriesEqS`, `sameClosS` (entry loop under a guard, `GdFnS`; 21.2), `sameClosS_sound` | done (137) |
 | `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (325) |
 | `NM/S/Core.lean` | `engineRecordS`, `checkRecordS`, `checkRecordS_sound`, `nmCoreS` (tables retained across declarations, any flush policy), `nm_modelS` | done (164) |
-| `NM/L2/Store.lean` | layer L2 (`L2-ARCH.md`): atoms, node/value/frame rows, `absN`/`absV`/`absF`, `NodesOK` (ingest invariant), `State.WF`, `State.Le`, `absN_ext`, `absV_le`, `absF_le`, `internV_spec`, `internF_spec` | done (706) |
+| `NM/L2/Store.lean` | layer L2 (`L2-ARCH.md`): atoms, node/value/frame rows, the tables of `eval` (`Caches`), `absN`/`absV`/`absF`, `NodesOK` (ingest invariant), `State.WF` (canonical spines), `State.Le`, `absN_ext`, `absV_le`, `absF_le`, `internV_spec`, `internF_spec` | done (761) |
 | `NM/L2/Inj.lean` | `absN_inj`, `absV_inj`, `absV_eq_iff`: id equality is structural equality | done (300) |
-| `NM/L2/Eval.lean` | `eval` on the flat stores (`frFor`, `strictHead2`, `mkApp2`, `evalSp`), `eval_sim`: refines `NM.eval` | done (671) |
+| `NM/L2/Eval.lean` | `eval` on the flat stores with `ev`, the leaf cache, `cval`, the origin column (`frFor`, `strictHead2`, `mkApp2`, `evalSp`); `State.COK`; `eval_sim`: refines `NM.eval`, hit or miss | done (973) |
+| `NM/L2/Subst.lean` | `vdOf`, `vdOf_row`; `subst_fix` (the `vd` shortcut); `substm` with its memo; `substm_sim`: refines `substVs` | done (539) |
+| `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval` and `substm`, `eval_sim` on a run | done (254) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
@@ -342,7 +344,7 @@ is right.
 | strict cheap grade with F1, F2 (18.1) | `inferIOStepS`, `inferIOS` (`tyio`) | `inferIOStepS_sound`, `inferIOS_sound` | L1 (both; F1 stateful only) |
 | guard rows of a projection | `projGuardS`, `guardRowsS`, `inferProjS` | `projGuardS_sound`, `guardRowsS_fn`, `inferProjS_sound` | L1 (both) |
 | an application value through its origin's node (`NM_ORGTY`, 19.3) | `orgThunk`, `inferPS` | `orgThunk_spec` | L1; the `tyt` key is the thunk value (21.4 item 4) |
-| inference on NODES instead of values (PO-35) | - | - | L2 refinement up to `rb` of types (21.4 item 6) |
+| inference on NODES instead of values (PO-35) | - (`inferNS`, to be written) | - | DECIDED (L2-ARCH decision 7): L1 gets the node walk, L2 refines it by equality; not started |
 | **`is_proof`** | | | |
 | `readProof2`: head reader (18.2), then `proofPW` of the readback (20.3) | `readProof`, `readProofRb`, `readProof2` | `readProof2_sound`; `readProof2_eq_rb` (`= readProofRb`) | L1 (both) |
 | computed by `fast_class` (node walk) | `nodePW`, `valPW`, `readNode` | `valPW_rb`, `readNode_eq` | term side L1; type side an L2 statement (21.3) |
@@ -373,9 +375,9 @@ is right.
 | written at every strict application node evaluated (nested included) | `orgsOf`, `orgsSp`, `orgsHA` | `orgs_good`, `orgsHA_good` | L1 |
 | sites of X: β, force, ζ, δ, codomain of the full walk (mask 31) | `applyAllS`, `whnfCoreS`, `whnfS`, `walkPS` | `orgsBeta_good`, `orgsCore_good`, `orgsDelta_good`, `Clo.evOk` | L1 (20.1) |
 | sites of X' (mask 511): ι right-hand sides, domains, inference's spine arguments, `inferPi`/`inferLet`/`check_lam`, conversion rules, cheap grade | the `rc`/`rh` hooks (`rcS`, `rhS`) | `rcS_fn`, `rhS_fn`, `Clo.evOkDom`, `EvOk.letTy` | L1 except projection type walks, ι certificates, `unit_like`, `case3`, `dom0`, record top (21.1) |
-| an `ev` hit records the top entry only | - | `St.Inv.weaken`; every rule for every `RecFnS` hook | L2 refinement (21.4 item 3) |
+| origins recorded at `ev` misses only (nothing at a hit) | `St.clk`, `Policy.trace` | `St.Inv.weaken`; every theorem for every `Policy` | L1 (the choice is the policy's; L2-ARCH decision 8). Open: L1 must hook every `eval` call (21.1's list) |
 | **tables, flush, top level** | | | |
-| any eviction / per-declaration flush / size limit | `Policy` | `St.Inv.weaken`, every theorem for every `P` | L1 |
+| any eviction / per-declaration flush / size limit | `Policy`; `nmCoreS.Run` from any `st₀.Sub st` (flush between records) | `St.Inv.weaken`, every theorem for every `P` | L1 |
 | tables kept across declarations | `nmCoreS` | `St.Inv.stable`, `St.Inv.mono` | L1 |
 | the record check | `checkRecordS`, `engineRecordS` | `checkRecordS_sound`, `nm_modelS` | L1 (both: `nm_model`) |
 | scans and table keys on hash-consed terms (DAG inputs) | - | - | L2 (16.8): L1 terms are trees |
