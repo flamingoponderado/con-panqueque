@@ -1136,7 +1136,7 @@ rates of section 9.2.
   (`RowOK` has "not a spine" only); section 10. (e) The memo is `VTY(v)` for every tag; L2's
   `tyio` is keyed by the value at an atom, spine or projection and by (node, frame) at a
   thunk or λ-closure (`L2/TyKey`), where it is one entry with `infer`'s cheap memo of that
-  node under that frame: the "second cache" of the fourth unit, now also on this side.
+  node under that frame: the "second cache" recorded above in this section and in section 10.
   (f) `r == v` after `whnf_core` fails in both. (g) The subject's type at a projection has
   L1's `neverPi` test (seventeenth unit (d)). (h) `infer_atom` picks the literal's type by
   the tag (`V_BIG`, `V_STR`, bytes); `litTyV2` by the literal the atom store returns for the
@@ -1633,15 +1633,17 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 
 | `L2/Case3` (sixteenth unit) | 374 + 60 of L1 for two L1 functions: `case3S` by the program's cases 70, the stored-sort branch 45, the walk 75 (a copy of the `∀` branch of `sim_unitLike`), the rule 120. Four builds. Below the estimate (450–700) made two hours earlier: `pi_evals`, `sim_evalP`, `sim_fresh2`, `sim_piCod`, `sim_instFrame`, `eval_total` and the new `AStep` specs were all there |
 | `L2/ProjArm` (seventeenth unit) | 418 + 60 in `L2/CvArm`: the table tests 75, `infer_proj` 115, the two node arms 130, the L1 texts factored through one tail 45. Five builds, all elaboration (`subst` direction of `BR`, unification of `pre` under `Sim.readL`, a name clash with `Core.proj2`). Cheap because it only RUNS the machine: every step is an existing lemma (`sim_evalP`, `sim_instFrame`, `frMake_spec`, `headArgs2_spec`, `projEntry_body_wf`) |
+| `L2/Guard` (nineteenth unit) | 594: the guard sort at a stored result sort 20, the third loop (rows) 85, the first loop (parameters, with the `vd` invariant for `fresh`) 65, the second loop (fields) 105, the rows of a guard 100, the two branches and the level-count test 160. Three builds; the errors were the state equation of `Sim.pure` closures and `match … = M.lift … >>= …` not closing by `rfl` | 5 | 119 |
+| `L2/IoVal` (nineteenth unit) | 772: L1 facts 70, `infer_atom` (constant type, literal type, sort) 165, the telescope walk 65, the step with the thunk, spine and projection cases 230, the memo with the two kinds of key 80, `infer_val_full_x` away from spines 130. Six builds (two of them one-line fixes) | 3 | 257 |
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
 Nineteenth unit: L2 is at 21,823 lines (+1,361 net: `L2/Guard` 594, `L2/IoVal` 772, the rest
 wiring); L1 +32/−17 (`NM/Proj`, `S/Proj`). The body of the guard cost 594 against 800–1,200
-estimated (the walk branch and the level services were there; the three loops are 330 of
-it). `infer_val_io` cost about 620 of `L2/IoVal` against 800–1,200 (the projection is
+estimated (the walk branch and the level services were there; the three loops are 255 of
+it). `infer_val_io` cost about 640 of `L2/IoVal` against 800–1,200 (the projection is
 `sim_projTail` with `sim_guard`; the thunk case needs only the head of `evalHeadArgs`,
-`evalHeadArgs_fn`); `valP` away from the spines about 150. Left of `Rest`: `appV` 900–1,300
+`evalHeadArgs_fn`); `valP` away from the spines about 130. Left of `Rest`: `appV` 900–1,300
 (the walk over argument VALUES: `walkVal2`/`walkLam2` of `L2/Walk` take argument NODES under
 a frame, `ArgR`; either they are generalised over the argument, about 450 lines of proofs
 touched, or copied; plus the origin read: `VORG` and `T_EV` against `getOrg`/`orgThunk`,
