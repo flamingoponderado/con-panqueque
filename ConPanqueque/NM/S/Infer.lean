@@ -735,8 +735,8 @@ theorem ioMemo_spec (m : EnvModel V env) {k : Val} {c : M St Val} {d : Nat}
       InferIOAt m.M d k.rb t.rb ∧ t.GoodAt env d :=
   memo_spec (Row := IoRowS env m.M k) (Pd := fun d => k.GoodAt env d)
     (Q := fun d t => InferIOAt m.M d k.rb t.rb ∧ t.GoodAt env d) (getTyio_spec k)
-    (fun r hr => putTyio_spec hr) (fun r hr => (ioRow_iff hk).mp hr)
-    (fun r hr => (ioRow_iff hk).mpr hr) hc hk
+    (fun _ hr => putTyio_spec hr) (fun _ hr => (ioRow_iff hk).mp hr)
+    (fun _ hr => (ioRow_iff hk).mpr hr) hc hk
 
 /-- **Cheap inference on values and the cheap node walk are sound**, with their memo. -/
 theorem inferIONS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
