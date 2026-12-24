@@ -33,6 +33,7 @@ import ConPanqueque.NM.L2.FastClass
 import ConPanqueque.NM.L2.Case3
 import ConPanqueque.NM.L2.ProjArm
 import ConPanqueque.NM.L2.Guard
+import ConPanqueque.NM.L2.IoVal
 import ConPanqueque.NM.L2.CvArm
 import ConPanqueque.NM.L2.Bound
 import ConPanqueque.NM.L2.Record
