@@ -1,0 +1,238 @@
+import ConPanqueque.NM.S.Knot
+import ConPanqueque.NM.S.ConvEta
+
+/-!
+# NM/S/Conv: conversion of the stateful machine with the pair caches, and the closed knot
+
+`convTS n a b A` (`cv(a, b, ty)` of the prototype under typed conversion):
+
+1. identity;
+2. `pos`: ONE entry per unordered pair, `none` (an untyped `true`) or `some T` (a `true` at the
+   type `T`).  An untyped entry answers every query; a typed entry answers the query at the
+   identical type value only (`posHit`).  The row of an entry is `TcAt` at the stored type;
+   an untyped claim gives every typed one (`ConvAt.tc`), a typed one nothing else.
+3. `neg`: one entry per pair, `none` (an untyped `false`) or `some T`.  Any entry answers an
+   UNTYPED query `false`; a typed entry answers the query at the identical type `false`
+   (`negHit`).  A negative entry has no row: the answer `false` carries no claim.
+4. `convMainS`: one-sided proof irrelevance on the unreduced left side (skipped when both
+   sides are a sort or a `∀`-closure by tag), cheap `whnf_core` of both, `lazy_delta`.
+5. on `true`: write `pos` at the query's type (an untyped entry already there would have
+   answered); on `false`: write `neg` at the query's type, except that an untyped `false`
+   does not replace an entry.  An error or "out of budget" writes nothing.
+
+**Why a negative entry cannot become an acceptance.**  Every claim of every function of the
+machine that returns a verdict is a claim about `true` (`TCvFnS`, `UFnS`, `ConvFnS`,
+`ChkFnS`, the oracle's `isProof`); each rule is proved for EVERY conversion function whose
+`true` answers are sound, in particular for one that answers `false` at will.  The only
+verdict whose `false` is evidence is `case3` ("no certificate needed"), which is not a
+conversion verdict and never reads `neg`.
+
+`machineOracleS`, `machineOracleS_sound`: the knot closed, no operation abstract.
+-/
+
+namespace NM
+open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model SetTheory
+open ConLeche.Model.Rules ConLeche.Rules
+
+universe w
+variable {V : Type w} [SetTheory V]
+
+theorem ConvAt.symm {M : Name → List Nat → V} {d : Nat} {a b : Expr} (h : ConvAt M d a b) :
+    ConvAt M d b a :=
+  fun φ hfb hfa σ hσb hσa hwb hwa hnb hna => (h φ hfa hfb σ hσa hσb hwa hwb hna hnb).symm
+
+theorem TcAt.symm {M : Name → List Nat → V} {d : Nat} {a b : Expr} {A : Option Expr}
+    (h : TcAt M d a b A) : TcAt M d b a A := by
+  cases A with
+  | none => exact ConvAt.symm h
+  | some T => exact fun φ => DefEqExpand.symm (h φ)
+
+/-- Does a positive entry answer the query at `A`? -/
+def posHit : Option (Option Val) → Option Val → Bool
+  | some none, _ => true
+  | some (some T), some T' => T = T'
+  | _, _ => false
+
+/-- Does a negative entry answer the query at `A`? -/
+def negHit : Option (Option Val) → Option Val → Bool
+  | some _, none => true
+  | some (some T), some T' => T = T'
+  | _, _ => false
+
+/-- A sort or a `∀`-closure, by tag: never asked `is_proof`. -/
+def Val.isSortPi : Val → Bool
+  | .sort _ | .pi .. => true
+  | _ => false
+
+section Machine
+variable (P : Policy) (O : OracleS St) (env : Env)
+
+mutual
+/-- **`cv(a, b, ty)`**: identity, the pair caches, `convMainS`. -/
+def convTS : Nat → Val → Val → Option Val → M St Bool
+  | 0, _, _, _ => M.fail
+  | n + 1, a, b, A =>
+    if a = b then pure true
+    else
+      getPos a b >>= fun p =>
+        if posHit p A then pure true
+        else
+          getNeg a b >>= fun q =>
+            if negHit q A then pure false
+            else
+              ((if a.isSortPi && b.isSortPi then pure false else O.isProof a) >>= fun pr =>
+                match pr with
+                | true => pure true
+                | false =>
+                  whnfCoreS P O env n true a >>= fun a₁ =>
+                    whnfCoreS P O env n true b >>= fun b₁ => lazyS n a₁ b₁ A) >>= fun r =>
+                (match r with
+                  | true => putPos P a b A
+                  | false => if A.isNone && q.isSome then pure () else putNeg P a b A) >>=
+                  fun _ => pure r
+/-- **`lazy_delta`**, one round per unit of fuel. -/
+def lazyS : Nat → Val → Val → Option Val → M St Bool
+  | 0, _, _, _ => M.fail
+  | n + 1, a, b, A =>
+    lazyStepS env (convTS n) (lazyS n) (convUS n)
+      (moreStepS env (convTS n) (convUS n) (whnfS P O env n) (applyAllS P O env n)
+        (inferS P O env n) (checkS P O env n) (inferIOS P O env n)) (whnfS P O env n)
+      (whnfCoreS P O env n true) (whnfCoreS P O env n false) (applyAllS P O env n)
+      (inferS P O env n) a b A
+/-- **The unconditional comparison**. -/
+def convUS : Nat → Val → Val → M St Bool
+  | 0, _, _ => M.fail
+  | n + 1, a, b =>
+    convUStepS (convTS n) (convUS n) (inferS P O env n) (checkS P O env n) a b
+end
+
+/-- **`conv`**: the oracle's field at fuel `k`. -/
+def convS (k : Nat) (a b : Val) : M St Bool := convTS P O env k a b none
+
+end Machine
+
+variable {P : Policy} {O : OracleS St} {env : Env}
+
+/-- **Conversion with the pair caches is sound.** -/
+theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+    (hO : ∀ d, O.Sound m d (St.Inv env m.M)) : ∀ n : Nat,
+    (∀ d, TCvFnS m d (St.Inv env m.M) (convTS P O env n)) ∧
+      (∀ d, TCvFnS m d (St.Inv env m.M) (lazyS P O env n)) ∧
+      (∀ d, UFnS m d (St.Inv env m.M) (convUS P O env n)) := by
+  intro n
+  induction n with
+  | zero =>
+    refine ⟨fun d a b A _ _ _ => ?_, fun d a b A _ _ _ => ?_, fun d a b _ _ => ?_⟩
+    · rw [convTS]; exact Triple.fail
+    · rw [lazyS]; exact Triple.fail
+    · rw [convUS]; exact Triple.fail
+  | succ n ih =>
+    obtain ⟨ihT, ihL, ihU⟩ := ih
+    have hmach := fun d => machineS_sound (P := P) m hin hO n d
+    have hinf := inferCheckS_sound (P := P) m hin hO n
+    refine ⟨fun d a b A ha hb hA => ?_, fun d => ?_, fun d => ?_⟩
+    · rw [convTS]
+      split
+      · rename_i he
+        subst he
+        exact Triple.pure fun _ => ConvAt.tc (fun φ => DefEq.refl_sound) _
+      refine Triple.bind (getPos_spec a b) fun p hp => ?_
+      split
+      · rename_i hit
+        refine Triple.pure fun _ => ?_
+        have key : ∀ X, p = some X → (X = none ∨ X = A) → TcAt m.M d a.rb b.rb (A.map Val.rb) := by
+          intro X hX hXA
+          have hA' : ∀ T, X = some T → T.Below d := fun T hT => by
+            rcases hXA with h | h
+            · rw [h] at hT; exact nomatch hT
+            · exact (hA T (h ▸ hT)).below
+          have h1 : TcAt m.M d a.rb b.rb (X.map Val.rb) := by
+            rcases hp X hX with h | h
+            · exact h.2.2.2 d ha.below hb.below hA'
+            · exact (h.2.2.2 d hb.below ha.below hA').symm
+          rcases hXA with h | h
+          · subst h; exact ConvAt.tc h1 _
+          · subst h; exact h1
+        unfold posHit at hit
+        split at hit
+        · exact key none rfl (.inl rfl)
+        · rename_i T T'
+          have : T = T' := by simpa using hit
+          subst this
+          exact key (some T) rfl (.inr rfl)
+        · exact nomatch hit
+      refine Triple.bind (getNeg_spec a b) fun q _ => ?_
+      split
+      · exact Triple.pure fun h => nomatch h
+      -- the main computation, at every depth at which the query is in scope
+      have hmain : ∀ d, (a.GoodAt env d ∧ b.GoodAt env d ∧ ∀ T, A = some T → T.GoodAt env d) →
+          Triple (St.Inv env m.M)
+            ((if a.isSortPi && b.isSortPi then pure false else O.isProof a) >>= fun pr =>
+              match pr with
+              | true => pure true
+              | false =>
+                whnfCoreS P O env n true a >>= fun a₁ =>
+                  whnfCoreS P O env n true b >>= fun b₁ => lazyS P O env n a₁ b₁ A)
+            fun r => r = true → TcAt m.M d a.rb b.rb (A.map Val.rb) := by
+        intro d ⟨ha, hb, hA⟩
+        have hpr : Triple (St.Inv env m.M)
+            (if a.isSortPi && b.isSortPi then pure false else O.isProof a)
+            fun r => r = true → PtAt m.M d a.rb := by
+          split
+          · exact Triple.pure fun h => nomatch h
+          · exact (hO d).isProof ha
+        refine Triple.bind hpr fun pr hpr => ?_
+        split
+        · exact Triple.pure fun _ => (hpr rfl).tc _ _
+        · refine Triple.bind ((hmach d).2.1 true a ha) fun a₁ ⟨hra, haG⟩ => ?_
+          refine Triple.bind ((hmach d).2.1 true b hb) fun b₁ ⟨hrb, hbG⟩ => ?_
+          exact (ihL d a₁ b₁ A haG hbG hA).mono fun r hr h => TcAt.red hra hrb (hr h)
+      refine Triple.bind (Triple.all (hmain d ⟨ha, hb, hA⟩) hmain) fun r hr => ?_
+      have hstore : Triple (St.Inv env m.M)
+          (match r with
+            | true => putPos P a b A
+            | false => if A.isNone && q.isSome then pure () else putNeg P a b A)
+          fun _ => True := by
+        split
+        · refine putPos_spec ⟨ha.toGood, hb.toGood, fun T hT => (hA T hT).toGood,
+            fun d' ha' hb' hA' => hr.2 d' ⟨⟨ha.toGood, ha'⟩, ⟨hb.toGood, hb'⟩,
+              fun T hT => ⟨(hA T hT).toGood, hA' T hT⟩⟩ rfl⟩
+        · split
+          · exact Triple.pure trivial
+          · exact putNeg_spec a b A
+      exact Triple.bind hstore fun _ _ => Triple.pure hr.1
+    · rw [show lazyS P O env (n + 1) = fun a b A => lazyStepS env (convTS P O env n)
+        (lazyS P O env n) (convUS P O env n)
+        (moreStepS env (convTS P O env n) (convUS P O env n) (whnfS P O env n)
+          (applyAllS P O env n) (inferS P O env n) (checkS P O env n) (inferIOS P O env n))
+        (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false)
+        (applyAllS P O env n) (inferS P O env n) a b A from by
+          funext a b A; rw [lazyS]]
+      exact lazyStepS_sound m hin ihT (ihL d) (ihU d)
+        (moreStepS_fn m ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1
+          (hinf.2 d) (inferIOS_sound m hin hO n d))
+        (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
+        (fun d => (hmach d).1) (hinf.1 d)
+    · rw [show convUS P O env (n + 1) = convUStepS (convTS P O env n) (convUS P O env n)
+        (inferS P O env n) (checkS P O env n) from by funext a b; rw [convUS]]
+      exact convUStepS_sound m ihT ihU (hinf.1 d) (hinf.2 d)
+
+/-- The oracle's contract for `convS`. -/
+theorem convS_fn (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) (k : Nat) (O : OracleS St)
+    (hO : ∀ d, O.Sound m d (St.Inv env m.M)) (d : Nat) :
+    ConvFnS m d (St.Inv env m.M) (convS P O env k) :=
+  fun _ _ ha hb => ((convS_sound m hin hO k).1 d).conv ha hb
+
+/-- **The stateful machine's oracle at fuel level `k`**: every field concrete. -/
+def machineOracleS (P : Policy) (env : Env) : Nat → OracleS St :=
+  oracleAtS P env fun k O => convS P O env k
+
+/-- **The knot is closed.** -/
+theorem machineOracleS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) (k d : Nat) :
+    (machineOracleS P env k).Sound m d (St.Inv env m.M) :=
+  oracleAtS_sound m hin (convS_fn m hin) k d
+
+end NM
+
+#print axioms NM.convS_sound
+#print axioms NM.machineOracleS_sound
