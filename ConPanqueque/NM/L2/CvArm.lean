@@ -1,6 +1,7 @@
 import ConPanqueque.NM.L2.UnitLike
 import ConPanqueque.NM.L2.Same
 import ConPanqueque.NM.L2.LitList
+import ConPanqueque.NM.L2.IsProof
 
 /-!
 # NM/L2/CvArm: the rules of conversion assembled over the oracle of a level (U6)
@@ -207,18 +208,41 @@ theorem sim_majorIsProof {isp2 : Nat → K Bool} {P : Policy} {O : OracleS St} {
 structure Rest where
   sub : Orc6 → Sub
   arms : Orc6 → Arms
-  isProof : Orc6 → Nat → Nat → K Bool
+  /-- the reader of `is_proof` (`fast_class`) -/
+  rd : Nat → K (Option Bool)
   case3 : Orc6 → Nat → Bool → Nat → Nat → K Bool
 
 /-- **The statements of the parameters.** -/
 structure Rest.OK (P : Rest) (env : Env) (tr : Nat → Option Snap) : Prop where
   sub : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O
   arms : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → (P.arms o).OK env tr O
-  isProof : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → (P.arms o).OK env tr O → ∀ n,
-    PrfSim env tr (P.isProof o n) (isProofS (Policy.trace tr) O env n)
+  rd : RdSim env tr P.rd (readProof2 env)
   case3 : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → ∀ n isK c ls N us,
     Sim env tr (fun s => s.atoms.name c = N ∧ ls < s.atoms.nls ∧ s.atoms.lvls ls = us)
       (P.case3 o n isK c ls) (case3S env (whnfS (Policy.trace tr) O env n) isK N us) BR
+
+/-- **`is_proof` of one level**: `isProof2` over the reductions and the inference knots of the
+level. -/
+def isProofOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
+    (P : Rest) (o : Orc6) (n : Nat) : Nat → K Bool :=
+  isProof2 P.rd cmp (whnfCore2 ops (steps ops io li (P.sub o) k) n true)
+    (whnf2 ops (steps ops io li (P.sub o) k) n)
+    (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li (P.sub o) k o.conv) (P.arms o) k n)
+    (inferIO2 ops lo (leaf2 ops lo) (orc2 ops io li (P.sub o) k o.conv) (P.arms o) k n)
+
+theorem isProofOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
+    {k : Nat} {P : Rest} (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
+    (hlo : lo.OK) (hcmp : cmp.OK) (hrd : RdSim env tr P.rd (readProof2 env)) {o : Orc6}
+    {O : OracleS St} (ho : o.OK env tr O) (hSb : (P.sub o).OK env tr O)
+    (hA : (P.arms o).OK env tr O) (n : Nat) :
+    PrfSim env tr (isProofOf ops io li lo cmp k P o n) (isProofS (Policy.trace tr) O env n) := by
+  have hO2 : (orc2 ops io li (P.sub o) k o.conv).OK env tr O :=
+    orc2_ok hops hk hio hli hSb k ho.conv
+  have hlf := leaf2_ok (env := env) (tr := tr) hops hk hlo
+  obtain ⟨-, hwc, hwh⟩ := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k n
+  exact sim_isProof hrd hcmp rfl (hwc true).red hwh.red
+    (knot2_sim (env := env) (tr := tr) (k := k) hops hk hlo hlf hO2 hA n).1
+    (knotIO_sim (env := env) (tr := tr) (k := k) hops hk hlo hlf hO2 hA n).1
 
 /-- `Parts` of the flat machine: the rules of conversion are `cvArms`. -/
 def partsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
@@ -226,9 +250,9 @@ def partsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : Lv
   sub := P.sub
   arms := P.arms
   cva := fun o => cvArms ops io li lo cmp k (P.sub o) (P.arms o) o
-  isProof := P.isProof
+  isProof := isProofOf ops io li lo cmp k P
   case3 := P.case3
-  majorIsProof := fun o n => majorIsProof2 (P.isProof o n)
+  majorIsProof := fun o n => majorIsProof2 (isProofOf ops io li lo cmp k P o n)
 
 /-- **`Parts.OK` from `Rest.OK`** and the services. -/
 theorem partsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
@@ -239,9 +263,10 @@ theorem partsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {c
   arms := hP.arms
   cva := fun o O ho hSb hA =>
     cvArms_ok hops hk hio hli hlo hcmp ho hSb hA
-  isProof := hP.isProof
+  isProof := fun o O ho hSb hA n => isProofOf_ok hops hk hio hli hlo hcmp hP.rd ho hSb hA n
   case3 := hP.case3
-  majorIsProof := fun o O ho hSb hA n => sim_majorIsProof (hP.isProof o O ho hSb hA n)
+  majorIsProof := fun o O ho hSb hA n =>
+    sim_majorIsProof (isProofOf_ok hops hk hio hli hlo hcmp hP.rd ho hSb hA n)
 
 end
 
