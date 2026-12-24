@@ -126,6 +126,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/Binder.lean` | `LvlOps`; the sort leaf (`sim_sortTy`); `ensure_sort` on a type; the `N_PI`, `N_LAM`, `N_LET` arms on ids: `sim_inferPi`, `sim_inferLam`, `sim_inferLet` | done (518) |
 | `NM/L2/Check.lean` | `check_lam` on ids after the reduction of the type (`sim_checkLamW` against `checkLamTail`), the id tests, `check_ty` under the verdict memo (`sim_checkT` against `checkS`) | done (440) |
 | `NM/L2/Walk.lean` | the application walk on ids: the step at a type value (`sim_walkVal`) and at a λ-type with its origin (`sim_walkLam`), `sim_walkP` against `walkPS`, the `N_APP` arm (`appSpine_spec`, `sim_inferApp`), the node step (`sim_nodeStep` against `nodeStepS`; the projection arm a parameter); `PT` (an origin belongs to its type) is in `L2/TyKey` | done (983) |
+| `NM/L2/Knot.lean` | the fuel knots of inference on ids: `inferIO2`/`inferION2` and `inferP2`/`infer2`/`check2`, with `knotIO_sim`, `knot2_sim`, `knot2_flat` against `inferIOS`/`inferIONS` and `inferPS`/`inferNS`/`checkS`, over the oracle contract `Orc2.OK` and four arms that are still parameters (`Arms.OK`: the value steps of both grades, `infer_proj` at both grades); the literal leaf (`sim_litTy`, `leaf2_ok`); the cheap node step (`sim_inferPiIO`, `sim_nodeStepIO`) | knot done (615) |
 | `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
@@ -352,7 +353,7 @@ is right.
 | `infer_val_full` with the type memo `tyt`/`tyf` | `inferPS`, `inferS` | `inferPCheckS_sound`, `inferCheckS_sound` | L1 (both: `inferM`) |
 | `appRule` with the `lamTy` walk; origin `Pend` per walk (19.1) | `walkPS` | `walkPS_sound`, `Infer.app_lam_substs`, `SameSem.app_lam_substs` | L1 (both) |
 | origin started from and returned to the type memo of the SUBJECT (20.2, `NM_LSUB=5`, `tyo`) | `inferPS`, `inferStepS` (`tyf` holds `(type, origin)`) | `inferStepS_sound`, `PendRow.agree`, `PendRow.push` | L1 |
-| σ without the entry of an unused variable | - | - | L2 refinement (21.4 item 8) |
+| σ without the entry of an unused variable | - | - | no longer a difference: nm-pancake 9a05134 always stores the entry (L2-ARCH 9.6 item 10); was an L2 refinement (21.4 item 8) |
 | `substVs` simultaneous, first entry of a level | `substVs` | `Val.substs_good`, `eval_replFs` | L1 (both) |
 | `checkLam` | `checkLamS` | `checkLamS_sound`, `checkLamS_clos` | L1 (both) |
 | `chk` memo keyed (closure, `whnf A`) (17.3) | `checkS` | `inferPCheckS_sound` (row `ChkRowS`, `ChkPSem.transport`) | L1 |
