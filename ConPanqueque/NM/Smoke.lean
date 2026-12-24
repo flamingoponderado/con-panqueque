@@ -1,0 +1,172 @@
+import ConPanqueque.NM.Core
+import ConLeche.Frontend.ExportC
+
+/-!
+# NM/Smoke: executable checks of the memo-free machine (NOT part of the proved modules)
+
+Nothing here is proved and nothing imports this file; it guards against a machine that is
+sound and useless.  Build: `lake build ConPanqueque.NM.Smoke` (a failed expectation is a build
+error).
+
+Two kinds of checks, all through the front door `checkRecord env k n cv value isThm`:
+
+* hand-written records over the empty environment (`#guard`);
+* replays of con-leche's end-to-end fixtures (`deps/con-leche/tests/e2e/*.ndjson`, read at
+  elaboration time relative to the package root): every theorem and definition record of the
+  stream is given to `checkRecord` on the environment of the records before it; every record
+  is then installed unchecked (`declConstants`, `declTables`), so the other record kinds
+  (inductive blocks, axioms, quotients) are trusted here.  The expectation of a fixture is the
+  exact list of records that are NOT accepted, each with the stage that refused it:
+  `H` the header guards (the certified `Nat` operations are refused there by design: they are
+  con-leche's), `V` the value guards, `F` the engine answered "no", `E` the engine erred or
+  ran out of fuel.
+
+Fuel: `k` is the oracle's level (the fuel of every conversion an inference asks for), `n` the
+driver's own fuel.  The machine has no memo, so its cost grows fast with `k`; some valid
+fixtures need more than is practical here and are not listed.
+-/
+
+namespace NM.Smoke
+open ConLeche
+
+/-! ## Hand-written records, empty environment -/
+
+def prop : Expr := .sort .zero
+def arrow (a b : Expr) : Expr := .forallE a b
+def nm (s : String) : Name := .str .anonymous s
+
+def thm (ty value : Expr) : Bool :=
+  checkRecord Env.empty 8 200 ⟨nm "t", [], ty⟩ value true
+
+/-- `(Prop → Prop) → Prop`, closed. -/
+def predTy : Expr := arrow (arrow prop prop) prop
+
+-- `∀ P : Prop, P → P`, by `fun P h => h`
+#guard thm (.forallE prop (arrow (.bvar 0) (.bvar 1))) (.lam prop (.lam (.bvar 0) (.bvar 0)))
+-- the same statement, by `fun P h => P`: rejected
+#guard !thm (.forallE prop (arrow (.bvar 0) (.bvar 1))) (.lam prop (.lam (.bvar 0) (.bvar 1)))
+-- a λ against a type with a β-redex: `(fun A : Prop => A → A) P`
+#guard thm (.forallE prop (.app (.lam prop (arrow (.bvar 0) (.bvar 1))) (.bvar 0)))
+  (.lam prop (.lam (.bvar 0) (.bvar 0)))
+-- typed λ-congruence under a variable-headed spine:
+-- `∀ Q, Q (fun x => x) → Q (fun y => (fun z => z) y)`, by `fun Q h => h`
+#guard thm
+  (.forallE predTy (arrow (.app (.bvar 0) (.lam prop (.bvar 0)))
+    (.app (.bvar 1) (.lam prop (.app (.lam prop (.bvar 0)) (.bvar 0))))))
+  (.lam predTy (.lam (.app (.bvar 0) (.lam prop (.bvar 0))) (.bvar 0)))
+-- λ-η: `∀ Q f, Q f → Q (fun x => f x)`, by `fun Q f h => h`
+#guard thm
+  (.forallE predTy (.forallE (arrow prop prop) (arrow (.app (.bvar 1) (.bvar 0))
+    (.app (.bvar 2) (.lam prop (.app (.bvar 2) (.bvar 0)))))))
+  (.lam predTy (.lam (arrow prop prop) (.lam (.app (.bvar 1) (.bvar 0)) (.bvar 0))))
+-- two distinct variables are not convertible: `∀ Q f g, Q f → Q g`, by `fun Q f g h => h`
+#guard !thm
+  (.forallE predTy (.forallE (arrow prop prop) (.forallE (arrow prop prop)
+    (arrow (.app (.bvar 2) (.bvar 1)) (.app (.bvar 3) (.bvar 1))))))
+  (.lam predTy (.lam (arrow prop prop) (.lam (arrow prop prop)
+    (.lam (.app (.bvar 2) (.bvar 1)) (.bvar 0)))))
+-- proof irrelevance: `∀ (P : Prop) (R : P → Prop) (h₁ h₂ : P), R h₁ → R h₂`
+#guard thm
+  (.forallE prop (.forallE (arrow (.bvar 0) prop) (.forallE (.bvar 1) (.forallE (.bvar 2)
+    (arrow (.app (.bvar 2) (.bvar 1)) (.app (.bvar 3) (.bvar 1)))))))
+  (.lam prop (.lam (arrow (.bvar 0) prop) (.lam (.bvar 1) (.lam (.bvar 2)
+    (.lam (.app (.bvar 2) (.bvar 1)) (.bvar 0))))))
+-- a theorem whose statement is not a proposition is rejected; the same record as a definition
+-- is accepted
+#guard !thm (.sort (.succ .zero)) prop
+#guard checkRecord Env.empty 8 200 ⟨nm "d", [], .sort (.succ .zero)⟩ prop false
+-- an ill-typed application in the value
+#guard !thm (.forallE prop (arrow (.bvar 0) (.bvar 1)))
+  (.lam prop (.lam (.bvar 0) (.app (.bvar 0) (.bvar 0))))
+
+/-! ## Fixture replay -/
+
+/-- The stage that refused a record (`""`: accepted). -/
+def stage (env : Env) (k n : Nat) (cv : ConstantVal) (v : Expr) (isThm : Bool) : String :=
+  if !headerB env cv then "H"
+  else if !valueB env cv v then "V"
+  else
+    match engineRecord env k n cv v isThm with
+    | some true => ""
+    | some false => "F"
+    | none => "E"
+
+def showName : Name → String
+  | .anonymous => ""
+  | .str p s => (if showName p == "" then "" else showName p ++ ".") ++ s
+  | .num p n => showName p ++ "." ++ toString n
+
+/-- The records of the stream that `checkRecord` does not accept, with their stage. -/
+def refused (k n : Nat) (ds : List Declaration) : List (String × String) :=
+  (ds.foldl (fun (p : Env × List (String × String)) d =>
+    let acc :=
+      match d with
+      | .thmDecl cv v =>
+        let s := stage p.1 k n cv v true
+        if s == "" then p.2 else (showName cv.name, s) :: p.2
+      | .defnDecl cv v _ =>
+        let s := stage p.1 k n cv v false
+        if s == "" then p.2 else (showName cv.name, s) :: p.2
+      | _ => p.2
+    (p.1.pushDelta (declConstants d) (declTables d), acc)) (Env.empty, [])).2.reverse
+
+/-- Replay one fixture and compare with the expectation. -/
+def fixture (name : String) (expect : List (String × String)) (k : Nat := 24) (n : Nat := 300) :
+    IO Unit := do
+  let b ← IO.FS.readBinFile ("deps/con-leche/tests/e2e/" ++ name ++ ".ndjson")
+  match Frontend.parseBytes b with
+  | .error _ => throw (IO.userError s!"{name}: parse error")
+  | .ok r =>
+    let got := refused k n r.decls.toList
+    unless got == expect do
+      throw (IO.userError s!"{name}: refused {got}, expected {expect}")
+
+/-! ### Accepted -/
+
+-- projection out of a proof of a `Prop` structure (`h.second`; the guard's rows)
+#eval fixture "prop_proj" []
+#eval fixture "prop_proj_raw" []
+-- `And.rec` on a definition, structure-η rescue of a major
+#eval fixture "and_rec_def" []
+#eval fixture "eta_struct_major_and_no_whnf" []
+#eval fixture "eta_prop_struct" []
+-- unit-like η (S8)
+#eval fixture "unitlike_fieldless" []
+#eval fixture "ind_flags_unitlike" []
+#eval fixture "corner_punit_unit_eta" []
+-- recursor η (S6)
+#eval fixture "rec_eta" []
+#eval fixture "psigma_rec_eta" []
+-- structure η (S7), fully and partially applied constructors
+#eval fixture "ctor_sc_struct_eta" []
+#eval fixture "eta_partial_ctor" []
+#eval fixture "ctor_sc_partial_eta" []
+-- `Nat` literal computation (the certified operations themselves are con-leche's: `H`)
+#eval fixture "nat_ops"
+  [("Nat.add", "H"), ("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.mul", "H"), ("Nat.pow", "H"),
+    ("Nat.beq", "H"), ("Nat.ble", "H")]
+-- proof irrelevance
+#eval fixture "irrel_commit" []
+-- the K rule, ι on indexed families
+#eval fixture "direct_idx_eq" []
+#eval fixture "k_skip_open_eta" []
+#eval fixture "direct_idx_vec" []
+-- structural recursion through `brecOn`, well-founded recursion through `Acc.rec`
+#eval fixture "direct_fix_nat" []
+#eval fixture "direct_fix_acc" []
+
+/-! ### Refused -/
+
+#eval fixture "rec_eta_eqrec_bad" [("reEqRecMustReject", "F")]
+#eval fixture "rec_eta_struct_bad" [("reProdSwapMustReject", "F")]
+#eval fixture "rec_eta_noeta_bad" [("reNoEtaMustReject", "F")]
+#eval fixture "eta_partial_ctor_bad" [("etaExplicitMustReject", "F")]
+#eval fixture "unitlike_wide_foo_nat_bad" [("foo_nat", "F")]
+#eval fixture "direct_fix_struct_eta" [("Chain.eta", "F"), ("Chain.eta_use", "F")]
+#eval fixture "nat_add_wrong"
+  [("Nat.add", "H"), ("addOk", "F"), ("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.mul", "H"),
+    ("Nat.pow", "H")]
+#eval fixture "nat_beq_wrong" [("Nat.beq", "H"), ("t", "F")]
+#eval fixture "proj_non_structure" [("bad", "E")]
+
+end NM.Smoke

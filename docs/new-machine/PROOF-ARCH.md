@@ -83,6 +83,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `extMore` (S6 recursor η and the partially applied constructor of S7, as extensionality at the type), `unitRule` (S8), `convArgs_list`, `moreStep` | done (270) |
 | `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (167) |
 | `NM/UF.lean` | pair caches, union-find with scopes | to do |
+| `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (180) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
 ## 3. L1 data
@@ -950,8 +951,8 @@ or a bit, as `ST` did).
 (`none` propagates; in typed mode too, there is no `TY` flag); cheap `whnf_core` of both;
 `lazyM`. One round of `lazyM` (`lazyStep`): identity; sort/sort `Level.isEquiv`; `∀`/`∀`
 `convPi`; λ/λ `lamRule`; literal/literal `false`; `natRule` (literal `0` vs `Nat.zero`,
-literal `k+1` vs `Nat.succ x` → `conv (lit k) x`); `reduceNat` of the left then of the right
-side when both sides have depth `0`, then cheap `whnf_core` and loop; `deltaPhase`.
+literal `k+1` vs `Nat.succ x` → `conv (lit k) x`); `reduceNat` of the left side if it is closed
+(`vd = 0`), else of the right side if it is closed, then cheap `whnf_core` and loop; `deltaPhase`.
 
 `deltaPhase`: neither unfoldable → `stuckStep`. One unfoldable → `oneSided` of the other
 (a string literal against `String.ofList x`, where `ofListOn`: its constructor form, full
@@ -963,7 +964,8 @@ unfold BOTH and loop. `unfoldM` = δ, `apply_all`, cheap `whnf_core`.
 `stuckStep`: `headOk a b` (S1 same constant with `isEquivList` levels, S2 same projection with
 `conv` of the subjects, untyped); full `whnf_core` of both, and if either moved `convT a₂ b₂
 A` (S3); `appRule` (S4); `etaRule` (S5: exactly one side a λ-closure, the other an
-application, constant, variable or projection → `lamRule`); `moreStep` (S7 `setaRule a b`, then `setaRule b a`; S6 and S8 are not there).
+application, constant, variable or projection → `lamRule`); `moreStep` (`extMore`: S6 and the
+partial S7 as extensionality; S7 `setaRule a b`, then `setaRule b a`; S8 `unitRule`).
 
 **Π congruence** (`convPi`): `cv dom₁ dom₂ none`; `x = fresh (max (vds slots₁) (vds slots₂))
 dom₂`; `cv cod₁[x] cod₂[x] none`. `DefEq.forallE_sound` at that level, then `ConvAt.mono`.
