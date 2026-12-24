@@ -1,4 +1,4 @@
-import ConPanqueque.NM.ConvRules
+import ConPanqueque.NM.ConvEta
 
 /-!
 # NM/Conv: conversion of the memo-free machine, and the closed knot
@@ -24,10 +24,6 @@ variable {V : Type w} [SetTheory V] {d : Nat}
 section Machine
 variable (O : Oracle) (env : Env)
 
-/-- The rules after λ-η in the stuck phase (S6–S8: recursor η, structure η, unit-like η).
-Not in L1 yet: they answer `false`. -/
-def moreRule : Cv := fun _ _ _ => some false
-
 mutual
 /-- **`conv_t`/`conv_main`**, without memo: identity, one-sided proof irrelevance on the
 unreduced left side, cheap `whnf_core` of both sides, `lazy_delta`. -/
@@ -47,7 +43,8 @@ def convT : Nat → Val → Val → Option Val → Option Bool
 def lazyM : Nat → Val → Val → Option Val → Option Bool
   | 0, _, _, _ => none
   | n + 1, a, b, A =>
-    lazyStep env (convT n) (lazyM n) (convUM n) moreRule (whnfM O env n)
+    lazyStep env (convT n) (lazyM n) (convUM n)
+      (moreStep env (convT n) (whnfM O env n) (inferM O env n)) (whnfM O env n)
       (whnfCoreM O env n true) (whnfCoreM O env n false) (applyAllM O env n) (inferM O env n)
       a b A
 /-- **The unconditional comparison** (an untyped comparison that met a λ). -/
@@ -60,9 +57,6 @@ end
 def convM (k : Nat) (a b : Val) : Option Bool := convT O env k a b none
 
 end Machine
-
-theorem moreRule_fn {env : Env} (m : EnvModel V env) (d : Nat) : TCvFn m d moreRule :=
-  fun _ _ _ _ _ _ h => nomatch h
 
 /-- **Conversion is sound**, at every fuel and at every depth, relative to an oracle sound at
 every depth. -/
@@ -98,10 +92,10 @@ theorem conv_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ φ, 
             exact TcAt.red hra hrb (ihL d a₁ b₁ A haG hbG hA h)
           · exact nomatch h
     · have := lazyStep_sound m hin (cv := convT O env n) (loop := lazyM O env n)
-        (more := moreRule) (cu := convUM O env n) (wh := whnfM O env n)
+        (more := moreStep env (convT O env n) (whnfM O env n) (inferM O env n)) (cu := convUM O env n) (wh := whnfM O env n)
         (wc := whnfCoreM O env n true) (wcf := whnfCoreM O env n false)
         (ap := applyAllM O env n) (inf := inferM O env n) (d := d) ihT (ihL d) (ihU d)
-        (moreRule_fn m d) (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
+        (moreStep_fn m (ihT d) (hmach d).2.2 (hinf.1 d)) (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
         (fun d => (hmach d).1) (hinf.1 d)
       intro a b A ha hb hA h
       rw [lazyM] at h
