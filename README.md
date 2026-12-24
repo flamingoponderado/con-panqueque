@@ -71,6 +71,47 @@ does not hold for a binary built from the new core.
 file may still be declined or rejected. It is not a proof that the verdict equals con-leche's
 or Lean's.
 
+## Where the ideas come from
+
+The new core on this branch is not an original design. Its proofs are our own, but most of what
+makes it fast was learned from other checkers and from the literature. No code was copied.
+
+- **[leap](https://github.com/zksecurity/leap)** (zksecurity; Apache-2.0) is the main source,
+  and the checker this work measures itself against. Taken from its design: checking by an
+  environment machine instead of substitution, with a closure as (term, environment, universe
+  instance); variables that carry their type and are independent of the context, so that
+  results can be kept across declarations; memo tables retained from one declaration to the
+  next and bounded by a flush; neutral applications kept folded and unfolded lazily; a bounded
+  "compare arguments first, then unfold" strategy in conversion; checking a lambda against a
+  known function type in lockstep; and removing checks that the soundness argument shows to be
+  redundant. leap is also formally verified, against a typing judgment; its practice of
+  proving by induction on finite successful runs, with one contract per cache, shaped how our
+  cache invariants are stated.
+- **[con-leche](https://github.com/leanprover/con-leche)** supplies the set-theoretic model,
+  the per-rule model lemmas, the pure checker that the record kinds follow, and the idea of
+  proving acceptance sound directly against a model. The released checker on `main` is a port
+  of it.
+- **hyperlean** and **AITP** (other entries on the Lean Kernel Arena), from their documentation:
+  exact free-variable masks per node with environment trimming and memo keys on the trimmed
+  environment; sizing of retained tables; cheap rejection of distinct constructors.
+- **Lean's own kernel, nanoda and lean4lean** (Carneiro): lazy unfolding ordered by definition
+  height, the inference and reduction caches, the treatment of literals, eta and proof
+  irrelevance that every Lean checker has to reproduce.
+- **Rocq's `cClosure`** and **smalltt** (Kovács): delayed substitution of terms and universe
+  instances together; glued evaluation; levels for values and indices for terms.
+- **Courant and Leroy, "A Lazy, Concurrent Convertibility Checker"** (POPL 2026): the analysis
+  of why conversion heuristics blow up, and evidence for what a soundness-only proof of a lazy
+  conversion machine costs.
+- **[CakeML](https://cakeml.org) and Pancake**, through
+  [Flapjack](https://github.com/flamingoponderado/flapjack): the language, the verified
+  compiler and its correctness theorem.
+
+The fuller survey, with what was measured and what was not adopted, is in
+[docs/new-machine/LITERATURE.md](docs/new-machine/LITERATURE.md). Two faster checkers on the
+arena, bee-lean and lean-meat, are published under a licence that reserves rights against
+automated systems such as the one that wrote most of this code; their source was not read and
+nothing here derives from it.
+
 ## Layout
 
 - `deps/con-leche`, `deps/con-ron`, `deps/flapjack`: submodules (Lean v4.37.0).
