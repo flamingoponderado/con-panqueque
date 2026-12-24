@@ -48,6 +48,7 @@ import ConPanqueque.NM.S.Knot
 import ConPanqueque.NM.S.ConvRules
 import ConPanqueque.NM.S.ConvEta
 import ConPanqueque.NM.S.ClosCongr
+import ConPanqueque.NM.Origin
 import ConPanqueque.NM.S.Conv
 import ConPanqueque.NM.S.Core
 

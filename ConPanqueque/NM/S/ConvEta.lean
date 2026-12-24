@@ -173,31 +173,53 @@ theorem extMoreS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : 
 
 /-! ## Unit-like η (S8) -/
 
+/-- The cheap pre-test of the untyped S8: `unit_like` of the CHEAP type of a side that is
+neutral by tag (no claim: `false` gives the rule up before the full inference). -/
+def unitPreS (ul : Val → M σ Bool) (infv : Val → M σ Val) (a : Val) : M σ Bool :=
+  if a.neutTag = true then do
+    let t ← infv a
+    ul t
+  else pure true
+
 /-- **S8** (`unitRule`). -/
 def unitRuleS (ul : Val → M σ Bool) (inf : Val → M σ TVal)
-    (chk : Val → TVal → Val → M σ Bool) (a b : Val) : Option Val → M σ Bool
+    (chk : Val → TVal → Val → M σ Bool) (infv : Val → M σ Val) (a b : Val) :
+    Option Val → M σ Bool
   | some T => ul T
   | none => do
-    let Ta ← inf a
-    match Ta with
-    | .val ta => do
-      let r ← ul ta
-      match r with
-      | true => do
-        let Tb ← inf b
-        chk b Tb ta
-      | false => pure false
-    | .lamTy .. => pure false
+    let p ← unitPreS ul infv a
+    match p with
+    | false => pure false
+    | true => do
+      let Ta ← inf a
+      match Ta with
+      | .val ta => do
+        let r ← ul ta
+        match r with
+        | true => do
+          let Tb ← inf b
+          chk b Tb ta
+        | false => pure false
+      | .lamTy .. => pure false
 
 theorem unitRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {ul : Val → M σ Bool}
     {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool} (hul : UlFnS m I ul)
-    (hinf : InfFnS m d I inf) (hchk : ChkFnS m d I chk) :
-    TCvFnS m d I (unitRuleS ul inf chk) := by
+    (hinf : InfFnS m d I inf) (hchk : ChkFnS m d I chk) {infv : Val → M σ Val}
+    (hinfv : IoFnS m d I infv) :
+    TCvFnS m d I (unitRuleS ul inf chk infv) := by
   intro a b A ha hb hA
   cases A with
   | some T => exact (hul d T (hA T rfl)).mono fun r hr h φ => DefEqExpand.of_unit (hr h φ)
   | none =>
     simp only [unitRuleS]
+    have hpre : Triple I (unitPreS ul infv a) fun _ => True := by
+      unfold unitPreS
+      split
+      · exact Triple.bind (hinfv a ha) fun t ht => (hul d t ht.2).mono fun _ _ => trivial
+      · exact Triple.pure trivial
+    refine Triple.bind hpre fun p _ => ?_
+    split
+    · exact Triple.pure fun h => nomatch h
     refine Triple.bind (hinf a ha) fun Ta hTa => ?_
     obtain ⟨hca, hTaG⟩ := hTa
     split
@@ -223,7 +245,7 @@ def moreStepS (env : Env) (cv : CvS σ) (cu : Val → Val → M σ Bool) (wh : V
     orElseS (extMoreS env cv cu wh ap a b A)
       (orElseS (setaRuleS env cv wh infv a b)
         (orElseS (setaRuleS env cv wh infv b a)
-          (unitRuleS (unitLikeS env wh inf 64) inf chk a b A)))
+          (unitRuleS (unitLikeS env wh inf 64) inf chk infv a b A)))
 
 theorem moreStepS_fn {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : CvS σ}
     {cu : Val → Val → M σ Bool} {wh : Val → M σ Val} {ap : Val → List Val → M σ Val}
@@ -239,7 +261,7 @@ theorem moreStepS_fn {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : Cv
   refine orElseS_true
     ((setaRuleS_sound m (hcv d) (hwh d) hinfv hb ha).mono fun r hr h =>
       ConvAt.tc (fun φ => DefEq.symm_sound (hr h φ)) _) ?_
-  exact unitRuleS_sound m (unitLikeS_sound m hwh hinf 64) (hinf d) hchk a b A ha hb hA
+  exact unitRuleS_sound m (unitLikeS_sound m hwh hinf 64) (hinf d) hchk hinfv a b A ha hb hA
 
 end NM
 
