@@ -3,7 +3,7 @@ import ConPanqueque.NM.L2.UnitLike
 /-!
 # NM/L2/Iota: ι on the flat stores (U4e-5)
 
-`iota` of `12_red.pk` (`:656-711` at nm-pancake ab85d44) before its final `apply_all`, against
+`iota` of `12_red.pk` (`:656-712` at nm-pancake 2e2d75e) before its final `apply_all`, against
 L1's `iotaFireS` (`NM/S/Iota`):
 
 * `frBuild`, `sim_frBuild`: `fr_build(inst, vs, len, n)` (`10_store.pk:283-313`): the frame of
@@ -17,7 +17,7 @@ L1's `iotaFireS` (`NM/S/Iota`):
 The columns it reads beyond those of the earlier units: `CF_ISK` (`CEnt.isk`, `CtOK'.isk`), and
 per rule `RFIRE`, `RLVLS` and the pins (`RuleEnt.fire`, `.lvls`, `.pins`; `FireR` inside
 `RulesR`).  One level service is new: `InstOps.lparams` (the level list of a constructor's
-parameters at the recursor's instance: `lv_mk(L_PARAM, …)`, `linst`, `ll_mk`, `:683-691`).
+parameters at the recursor's instance: `lv_mk(L_PARAM, …)`, `linst`, `ll_mk`, `:683-693`).
 -/
 
 namespace NM.L2
@@ -133,7 +133,7 @@ theorem iotaTailS_head {O : OracleS σ} {rc : Expr → Frame → NM.M σ Unit}
 
 /-! ## The tests on the prepared major -/
 
-/-- **The tests of `iota` on the prepared major** (`12_red.pk:666-678`): the head is a constant
+/-- **The tests of `iota` on the prepared major** (`12_red.pk:666-679`): the head is a constant
 whose row is a constructor, the recursor has a rule for it (searched by constructor id), and
 the major has exactly the constructor's parameters and the rule's fields.  The constructor's
 id, its level list, the arguments, the rule and the constructor's row. -/
@@ -254,7 +254,7 @@ def CertsSim (env : Env) (tr : Nat → Option Snap) (O : OracleS St) (wcS : Val 
       (certs2 re c cj i lsj cmpl args margs)
       (iotaCertsS O wcS rl cv mI rP us cvj cnP usj Args Margs) BR
 
-/-- **`iota`** before its final `apply_all` (`12_red.pk:656-708`): the budget, the tests on the
+/-- **`iota`** before its final `apply_all` (`12_red.pk:656-709`): the budget, the tests on the
 recursor's row and the spine, the major prepared, the rule, the instance and the comparand
 levels, `iota_case3`, the certificates where it asks for them, and the rule body evaluated (by
 the copy of `eval` that writes no origin) under the frame of the leading arguments and the
@@ -661,7 +661,7 @@ theorem sim_pinsConv {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Na
               by rw [hle03.atoms.inst i hi.1]; exact hi.2⟩, has.mono hI0.wf hle03,
               hms.mono hI0.wf hle03⟩)
 
-/-- **The walk of the constructor's type along the major's arguments** (`:627-638`): each
+/-- **The walk of the constructor's type along the major's arguments** (`:628-638`): each
 argument checked against the domain, then the codomain at it.  (The program infers the
 argument's type and then reads the domain; here the domain is read first, as L1 does.) -/
 def certWalk2 (ops : AtomOps) (k : Nat) (chk : Nat → Nat → K Bool) : Nat → List Nat →
@@ -799,7 +799,7 @@ theorem iotaCertsS_eq {O : OracleS σ} {wc : Val → NM.M σ Val} {rl : RecRule}
         show _ >>= _ = _ >>= _
         congr 1
 
-/-- **The end of `iota_certs`** (`:639-652`): where the recursor has indices, the residual
+/-- **The end of `iota_certs`** (`:640-652`): where the recursor has indices, the residual
 reduced by `whnf_core` (it must not move: an internal error otherwise), its head a constant,
 the count of its arguments, and the indices compared. -/
 def certsEnd2 (o : Orc6) (wc2 : Nat → K Nat) (mi rp cnp : Nat) (args : List Nat) (res : Nat) :

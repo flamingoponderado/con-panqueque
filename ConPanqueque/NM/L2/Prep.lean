@@ -158,7 +158,7 @@ theorem projG {s s' : State} {T j b v : Nat} (hwf : s.WF) (hc : s.COK) (hb : VOK
   exact ⟨⟨hle, hwf', hc.mono hwf hle hcc, fun hi => internV_atoms h ▸ hi, hcc,
     internV_plain rfl h⟩, ⟨hv0, hv⟩, by rw [habs]; rfl⟩
 
-/-- `mk_const(c, ls)`, then `apply_all` where there are arguments (`:491-493`, `:515-517`). -/
+/-- `mk_const(c, ls)`, then `apply_all` where there are arguments (`:494-496`, `:518-520`). -/
 def fabM (c ls : Nat) (args : List Nat) : M Nat := fun s => do
   let (h, s1) ← internV (.const c ls) s
   mkApp2 h args s1
@@ -178,7 +178,7 @@ theorem fabG {s s' : State} {c ls v : Nat} {args : List Nat} (hwf : s.WF) (hc : 
     refine ⟨g1.trans g2, hv2, ?_⟩
     rw [ha2, ha1, List.map_congr_left fun x hx => absV_le' hwf g1.le (ha x hx).2]
 
-/-! ## The K rule (`major_to_ctor`, `:482-500`) -/
+/-! ## The K rule (`major_to_ctor`, `:483-503`) -/
 
 /-- L1's `rescueKS` from the fabricated constructor application on. -/
 def kBodyS (O : OracleS σ) (major tmaj fab : Val) : NM.M σ Val :=
@@ -216,7 +216,7 @@ theorem rescueKTailS_head {O : OracleS σ} {major : Val} {ctor : Name} {cvj : Co
   obtain ⟨H, xs⟩ := p
   cases H <;> first | rfl | exact absurd rfl h
 
-/-- **The tests of the K rule on the major's reduced type** (`:486-491`): the head is the
+/-- **The tests of the K rule on the major's reduced type** (`:487-493`): the head is the
 family, the level count is the constructor's, there are at least the parameters.  The level
 list and the parameters. -/
 def kHead (s : State) (ctor t tmaj : Nat) : Option (Nat × List Nat) :=
@@ -261,7 +261,7 @@ theorem kHead_spec {s : State} (hI : Inv s) {ctor t tmaj : Nat} {C T : Name}
     rw [ite_pos' hc, List.map_take]
   · exact .inr ⟨ite_neg' hc _ _, ite_neg' hc _ _⟩
 
-/-- **The K rule** (`:482-500`): the major's type reduced, the tests, the constructor at the
+/-- **The K rule** (`:483-503`): the major's type reduced, the tests, the constructor at the
 type's levels applied to its parameters, the two types compared, `is_proof` of the major. -/
 def rescueK2 (o : Orc6) (wh2 : Nat → K Nat) (major ctor t : Nat) : K Nat :=
   o.inferIO major >>= fun tm =>
@@ -334,7 +334,7 @@ theorem sim_rescueK {o : Orc6} {O : OracleS St} (ho : o.OK env tr O) {wh2 : Nat 
       exact Sim.pure (by
         rintro s - rfl; exact hfab.mono hI3.wf ((hle4.trans hle5).trans hle6))
 
-/-! ## The structure η rescue (`major_to_ctor`, `:501-527`) -/
+/-! ## The structure η rescue (`major_to_ctor`, `:504-527`) -/
 
 /-- L1's `rescueEtaS` at the reduced type of the major. -/
 def rescueEtaTailS (major : Val) (T : Name) (cvT : ConstantVal) (tbl : ProjTable)
@@ -361,7 +361,7 @@ theorem rescueEtaTailS_head {major : Val} {T : Name} {cvT : ConstantVal} {tbl : 
   obtain ⟨H, xs⟩ := p
   cases H <;> first | rfl | exact absurd rfl h
 
-/-- **The tests of the η rescue on the major's reduced type** (`:509-514`): the head is the
+/-- **The tests of the η rescue on the major's reduced type** (`:512-517`): the head is the
 family, the argument count is the table's parameter count, the level count is the family's.
 The level list, the parameters and the field count. -/
 def etaHead (s : State) (t tmaj : Nat) : Option (Nat × List Nat × Nat) :=
@@ -417,7 +417,7 @@ theorem mkApp_const_append (C : Name) (us : List Level) (xs ys : List Val) :
     NM.mkApp (NM.mkApp (.const C us) xs) ys = NM.mkApp (.const C us) (xs ++ ys) := by
   cases xs <;> cases ys <;> simp [NM.mkApp]
 
-/-- The loop of the η rescue (`:518-523`): the projections of the major, one argument at a
+/-- The loop of the η rescue (`:521-526`): the projections of the major, one argument at a
 time. -/
 def etaFab (t major : Nat) : Nat → Nat → Nat → M Nat
   | 0, _, fab => fun s => .ok (fab, s)
@@ -462,7 +462,7 @@ theorem etaFabG {t major : Nat} {C : Name} {us : List Level} :
       List.append_assoc]
     rfl
 
-/-- `mk_const`, `apply_all` over the parameters, then the loop (`:515-523`). -/
+/-- `mk_const`, `apply_all` over the parameters, then the loop (`:518-526`). -/
 def fabEtaM (ctor t major lsh : Nat) (targs : List Nat) (nf : Nat) : M Nat := fun s =>
   match fabM ctor lsh targs s with
   | .error e => .error e
@@ -470,7 +470,7 @@ def fabEtaM (ctor t major lsh : Nat) (targs : List Nat) (nf : Nat) : M Nat := fu
 
 theorem bne_six {n : Nat} : ((n != 6) = false) ↔ n = 6 := by simp
 
-/-- **The structure η rescue** (`:501-527`): the major's type (not a `∀`) reduced, the tests,
+/-- **The structure η rescue** (`:504-527`): the major's type (not a `∀`) reduced, the tests,
 the constructor at the type's levels applied to the type's parameters and to the projections
 of the major. -/
 def rescueEta2 (o : Orc6) (wh2 : Nat → K Nat) (major ctor t : Nat) : K Nat :=
@@ -538,7 +538,7 @@ theorem sim_rescueEta {o : Orc6} {O : OracleS St} (ho : o.OK env tr O) {wh2 : Na
     rw [ha2, hC2, etaProjVals_eq, g1.le.atoms.name, hT2, absV_le' hI.wf g1.le hmaj2.1.2,
       hmaj2.2]
 
-/-! ## The choice of the rescue (`major_to_ctor`, `:477-482`, `:502-505`) -/
+/-! ## The choice of the rescue (`major_to_ctor`, `:477-483`, `:505-508`) -/
 
 /-- L1's `majorToCtorS` where the major is no constructor application. -/
 def rescueS (O : OracleS σ) (env : Env) (wh : Val → NM.M σ Val) (c : Name) (major : Val) :
