@@ -106,10 +106,12 @@ theorem sim_putTyio {k : TKey} {r : Nat} {x y : Val} :
         · exact ⟨(hI.ty.tyio p hp').1.setT _, (hI.ty.tyio p hp').2⟩,
       fun p hp' => ⟨(hI.ty.tyf p hp').1.setT _, (hI.ty.tyf p hp').2.1.setT _,
         (hI.ty.tyf p hp').2.2.1.setT _, (hI.ty.tyf p hp').2.2.2.setT _⟩,
-      fun p hp' => ⟨(hI.ty.chk p hp').1.setT _, (hI.ty.chk p hp').2⟩⟩
+      fun p hp' => ⟨(hI.ty.chk p hp').1.setT _, (hI.ty.chk p hp').2⟩,
+      hI.ty.cv.setT _ rfl rfl rfl rfl⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with tyio := (x, y) :: t.tyio, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl ⟨?_, ?_, ?_⟩, rfl, trivial⟩
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      ⟨?_, ?_, ?_, (hT.ty.cv.setT _ rfl rfl rfl rfl).st rfl rfl rfl rfl rfl⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with tyio := (x, y) :: t.tyio }) = _
     rw [trace_keep (st := { t with tyio := (x, y) :: t.tyio }) hag']
   · rw [absIo_setT]
@@ -151,10 +153,12 @@ theorem sim_putTyf {k : TKey} {T : T2 × Pend2} {x : Val} {X : TVal × Pend} :
         · exact ⟨hp.1.1.setT _, hp.2.1.1.setT _, hp.2.2.1.1.setT _, hp.2.2.2.setT _⟩
         · exact ⟨(hI.ty.tyf p hp').1.setT _, (hI.ty.tyf p hp').2.1.setT _,
             (hI.ty.tyf p hp').2.2.1.setT _, (hI.ty.tyf p hp').2.2.2.setT _⟩,
-      fun p hp' => ⟨(hI.ty.chk p hp').1.setT _, (hI.ty.chk p hp').2⟩⟩
+      fun p hp' => ⟨(hI.ty.chk p hp').1.setT _, (hI.ty.chk p hp').2⟩,
+      hI.ty.cv.setT _ rfl rfl rfl rfl⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with tyf := (x, X) :: t.tyf, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl ⟨?_, ?_, ?_⟩, rfl, trivial⟩
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      ⟨?_, ?_, ?_, (hT.ty.cv.setT _ rfl rfl rfl rfl).st rfl rfl rfl rfl rfl⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with tyf := (x, X) :: t.tyf }) = _
     rw [trace_keep (st := { t with tyf := (x, X) :: t.tyf }) hag']
   · rw [absIo_setT]; exact hT.ty.tyio
@@ -204,10 +208,12 @@ theorem sim_putChk {n f w : Nat} {r : Bool} {L A : Val} :
       fun p hp' => by
         rcases List.mem_cons.mp hp' with rfl | hp'
         · exact ⟨hp.1.1.setT _, hp.2.1⟩
-        · exact ⟨(hI.ty.chk p hp').1.setT _, (hI.ty.chk p hp').2⟩⟩
+        · exact ⟨(hI.ty.chk p hp').1.setT _, (hI.ty.chk p hp').2⟩,
+      hI.ty.cv.setT _ rfl rfl rfl rfl⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with chk := ((L, A), r) :: t.chk, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl ⟨?_, ?_, ?_⟩, rfl, trivial⟩
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      ⟨?_, ?_, ?_, (hT.ty.cv.setT _ rfl rfl rfl rfl).st rfl rfl rfl rfl rfl⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with chk := ((L, A), r) :: t.chk }) = _
     rw [trace_keep (st := { t with chk := ((L, A), r) :: t.chk }) hag']
   · rw [absIo_setT]; exact hT.ty.tyio

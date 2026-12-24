@@ -737,21 +737,62 @@ theorem PT.setT {s : State} {T : T2} {p : Pend2} (h : PT s T p) (f : Tabs → Ta
       rw [absF_setT, absF_setT]
       exact h.2
 
-/-- The type memos' invariant after a change of other columns. -/
-theorem TyInv.setT {s : State} (h : TyInv s) (f : Tabs → Tabs)
+theorem absPr_setT (f : Tabs → Tabs) (s : State) : absPr (setT f s) = absPr s := by
+  funext p; unfold absPr; rw [absV_setT, absV_setT, funext (absV_setT f s)]
+
+theorem absSp_setT (f : Tabs → Tabs) (s : State) : absSp (setT f s) = absSp s := by
+  funext p; unfold absSp; rw [absV_setT, absV_setT]
+
+theorem absPf_setT (f : Tabs → Tabs) (s : State) : absPf (setT f s) = absPf s := by
+  funext p; unfold absPf; rw [absV_setT]
+
+/-- The tables of conversion after a change of other columns. -/
+theorem CvInv.setT {s : State} (h : CvInv s) (f : Tabs → Tabs)
+    (e1 : (f s.c.t).pos = s.c.t.pos) (e2 : (f s.c.t).neg = s.c.t.neg)
+    (e3 : (f s.c.t).sip = s.c.t.sip) (e4 : (f s.c.t).prf = s.c.t.prf) : CvInv (setT f s) :=
+  ⟨fun p hp => h.pos p (e1 ▸ hp), fun p hp => h.neg p (e2 ▸ hp), fun p hp => h.sip p (e3 ▸ hp),
+    fun p hp => h.prf p (e4 ▸ hp)⟩
+
+theorem CvRel.setT {s : State} {t : St} (h : CvRel s t) (f : Tabs → Tabs)
+    (e1 : (f s.c.t).pos = s.c.t.pos) (e2 : (f s.c.t).neg = s.c.t.neg)
+    (e3 : (f s.c.t).sip = s.c.t.sip) (e4 : (f s.c.t).prf = s.c.t.prf) : CvRel (setT f s) t := by
+  refine ⟨?_, ?_, ?_, h.sipOn, ?_⟩
+  · rw [absPr_setT]; show t.pos = (f s.c.t).pos.map _; rw [e1]; exact h.pos
+  · rw [absPr_setT]; show t.neg = (f s.c.t).neg.map _; rw [e2]; exact h.neg
+  · rw [absSp_setT]; show t.sip = (f s.c.t).sip.map _; rw [e3]; exact h.sip
+  · rw [absPf_setT]; show t.prf = (f s.c.t).prf.map _; rw [e4]; exact h.prf
+
+/-- The type memos' invariant after a change of other columns; `hcv`: the tables of
+conversion, by default unchanged too. -/
+theorem TyInv.setT' {s : State} (h : TyInv s) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
-    (e3 : (f s.c.t).chk = s.c.t.chk) : TyInv (setT f s) :=
+    (e3 : (f s.c.t).chk = s.c.t.chk) (hcv : CvInv (setT f s)) : TyInv (setT f s) :=
   ⟨fun p hp => h.tyio p (e1 ▸ hp), fun p hp =>
     have h0 := h.tyf p (e2 ▸ hp)
-    ⟨h0.1.setT f, h0.2.1.setT f, h0.2.2.1.setT f, h0.2.2.2.setT f⟩, fun p hp => h.chk p (e3 ▸ hp)⟩
+    ⟨h0.1.setT f, h0.2.1.setT f, h0.2.2.1.setT f, h0.2.2.2.setT f⟩, fun p hp => h.chk p (e3 ▸ hp),
+    hcv⟩
 
-theorem TyRel.setT {s : State} {t : St} (h : TyRel s t) (f : Tabs → Tabs)
+theorem TyInv.setT {s : State} (h : TyInv s) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
-    (e3 : (f s.c.t).chk = s.c.t.chk) : TyRel (setT f s) t := by
-  refine ⟨?_, ?_, ?_⟩
+    (e3 : (f s.c.t).chk = s.c.t.chk)
+    (e4 : (f s.c.t).pos = s.c.t.pos := by rfl) (e5 : (f s.c.t).neg = s.c.t.neg := by rfl)
+    (e6 : (f s.c.t).sip = s.c.t.sip := by rfl) (e7 : (f s.c.t).prf = s.c.t.prf := by rfl) :
+    TyInv (setT f s) := h.setT' f e1 e2 e3 (h.cv.setT f e4 e5 e6 e7)
+
+theorem TyRel.setT' {s : State} {t : St} (h : TyRel s t) (f : Tabs → Tabs)
+    (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
+    (e3 : (f s.c.t).chk = s.c.t.chk) (hcv : CvRel (setT f s) t) : TyRel (setT f s) t := by
+  refine ⟨?_, ?_, ?_, hcv⟩
   · rw [absIo_setT]; show t.tyio = (f s.c.t).tyio.map _; rw [e1]; exact h.tyio
   · rw [absTf_setT]; show t.tyf = (f s.c.t).tyf.map _; rw [e2]; exact h.tyf
   · rw [absCk_setT]; show t.chk = (f s.c.t).chk.map _; rw [e3]; exact h.chk
+
+theorem TyRel.setT {s : State} {t : St} (h : TyRel s t) (f : Tabs → Tabs)
+    (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
+    (e3 : (f s.c.t).chk = s.c.t.chk)
+    (e4 : (f s.c.t).pos = s.c.t.pos := by rfl) (e5 : (f s.c.t).neg = s.c.t.neg := by rfl)
+    (e6 : (f s.c.t).sip = s.c.t.sip := by rfl) (e7 : (f s.c.t).prf = s.c.t.prf := by rfl) :
+    TyRel (setT f s) t := h.setT' f e1 e2 e3 (h.cv.setT f e4 e5 e6 e7)
 
 /-- The fixed points after a change of other columns. -/
 theorem Inv.fixC_setT {s : State} (hI : Inv s) (f : Tabs → Tabs)
@@ -1055,7 +1096,7 @@ theorem sim_snap {pre : State → Prop} {L : List OrgE} :
   have hsub : ∀ p ∈ absOrg s, p ∈ t.org ++ L := fun p hp =>
     List.mem_append_left _ (hT.org ▸ hp)
   refine ⟨hI, .refl _, (), { t with clk := t.clk + 1, org := absOrg s }, ?_,
-    ⟨hT.wcc, hT.w, hT.red, rfl, hT.burn, hT.dred, hT.unf, hT.ct, ⟨hT.ty.tyio, hT.ty.tyf, hT.ty.chk⟩⟩,
+    ⟨hT.wcc, hT.w, hT.red, rfl, hT.burn, hT.dred, hT.unf, hT.ct, hT.ty.st rfl rfl rfl⟩,
       rfl, trivial⟩
   show Out.ok () ((Policy.trace tr).f { t with org := t.org ++ L }) = _
   rw [trace_f (st := { t with org := t.org ++ L }) hag' hsub]

@@ -342,6 +342,14 @@ structure Tabs where
   tyio : List (TKey × Nat) := []
   tyf : List (TKey × (T2 × Pend2)) := []
   chk : List (((Nat × Nat) × Nat) × Bool) := []
+  /-- positive pair cache (`T_POS` with `PDB`, `T_PX`): (a, b) ↦ untyped or the type id -/
+  pos : List ((Nat × Nat) × Option Nat) := []
+  /-- negative pair cache (`T_NEG`) -/
+  neg : List ((Nat × Nat) × Option Nat) := []
+  /-- the pairs whose closure-congruence attempt is running (`SIPB[0 .. G_SIPN)`) -/
+  sip : List (Nat × Nat) := []
+  /-- the `is_proof` memo (`VF_PRF` with the verdict bit) -/
+  prf : List (Nat × Bool) := []
 
 /-- The tables `eval` reads and writes (`L2/Eval.lean` gives their invariant, `State.COK`).
 Each memoises a pure function of ids; none is part of the store invariant `State.WF`.
