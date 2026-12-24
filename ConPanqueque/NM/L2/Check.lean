@@ -3,7 +3,7 @@ import ConPanqueque.NM.L2.Binder
 /-!
 # L2: `check_lam` on ids (`docs/new-machine/L2-ARCH.md` §9.5)
 
-`check_lam` of `13_tc.pk:306-339` after the reduction of the type and inside the verdict memo:
+`check_lam` of `13_tc.pk:308-341` after the reduction of the type and inside the verdict memo:
 the λ-type `(n, f)` of a subject against a reduced type `w`.
 
 * `checkLamTail`: L1's `checkLamS` after its `wh` (`checkLamS_eq`, by `rfl`);
@@ -88,7 +88,7 @@ def onPiN (o : Option NRec) (y : Nat → Nat → K Bool) : K Bool :=
   | some (.pi d b) => y d b
   | _ => K.fail .internal
 
-/-- The id test before a conversion (`if d != d2` of `13_tc.pk:323`). -/
+/-- The id test before a conversion (`if d != d2` of `13_tc.pk:325`). -/
 def idConv2 (cv2 : Nat → Nat → K Bool) (a b : Nat) : K Bool :=
   if a = b then pure true else cv2 a b
 
@@ -107,7 +107,7 @@ theorem sim_idConv {cv2 : Nat → Nat → K Bool} {cvS : Val → Val → NM.M St
     rw [if_neg hab, if_neg this]
     exact (hcv a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩)
 
-/-- The id test before a check (`if tb != cod` of `13_tc.pk:331`). -/
+/-- The id test before a check (`if tb != cod` of `13_tc.pk:333`). -/
 def idChk2 (rec2 : T2 → Nat → K Bool) (Tb : T2) (c : Nat) : K Bool :=
   match Tb with
   | .val tb => if tb = c then pure true else rec2 (.val tb) c
@@ -145,7 +145,7 @@ theorem sim_idChk {rec2 : T2 → Nat → K Bool} {recS : Val → TVal → Val �
     rw [key]
     exact (hrec (.lamTy n f) c x TB C).pre (by rintro s - rfl; exact ⟨hT, hc⟩)
 
-/-- **`fresh(max(VVD(wa), VVD(w)), d)`** of `check_lam` (`13_tc.pk:316-317,324`). -/
+/-- **`fresh(max(VVD(wa), VVD(w)), d)`** of `check_lam` (`13_tc.pk:317-318,326`). -/
 def freshL (f w d : Nat) : M Nat := fun s =>
   fresh2 (max (max (fvdOf s f) (vdOf s w)) (fvdOf s f)) d s
 
@@ -165,7 +165,7 @@ theorem sim_freshL {f w d : Nat} {fr : Frame} {W D : Val} (hD : D.vd ≤ vds fr.
     exact Nat.le_trans hD (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))) hm',
     hde, hfv, hwv]
 
-/-- **`check_lam` after the reduction of the type** (`13_tc.pk:320-337`, inside the memo): the
+/-- **`check_lam` after the reduction of the type** (`13_tc.pk:320-339`, inside the memo): the
 λ-type of the node with children `dn`, `bn` over the frame `f`, against the reduced type `w`. -/
 def checkLamW2 (ops : AtomOps) (k : Nat) (cv2 : Nat → Nat → K Bool) (inf2 : Nat → Nat → K T2)
     (rec2 : T2 → Nat → K Bool) (dn bn f w : Nat) : K Bool :=
@@ -337,7 +337,7 @@ open ConLeche
 section
 variable {env : Env} {tr : Nat → Option Snap} {O : OracleS St}
 
-/-- **`check_ty`** (`13_tc.pk:292-295`, `check_lam` `:306-339`): a value type is converted; a
+/-- **`check_ty`** (`13_tc.pk:291-294`, `check_lam` `:308-341`): a value type is converted; a
 λ-type `(n, f)` is checked against the reduction `w` of the type under the verdict memo keyed
 by `(n, f, w)`. -/
 def checkT2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat) (cv2 : Nat → Nat → K Bool)

@@ -121,6 +121,10 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/Lit.lean` | `LitOps` (numeral service and its contract), `lit2` (`reduce_nat`); `sim_lit`; `steps_ok`, `knot_sim'`: the knot conditional on `Sub.OK` only | done (545) |
 | `NM/L2/Cov.lean` | coverage as an invariant: `RCov` (every closure and thunk row's frame covers its node), `RCov.wf` (every id denotes a `Val.WF` value), `eval_ret`, `eval_rcov`, β, ζ; carried by `Inv.cov` | done (573) |
 | `NM/L2/Ensure.lean` | `neverPi_abs` (`neverPi` on a stored value is the tag test); `ensure_sort`, `ensure_pi`: `sim_ensureSort`, `sim_ensurePi` | done (160) |
+| `NM/EvalVd.lean` | L1: `eval_vd` (the depth of the value of a node is at most the depth of the frame's slots); no existing definition changed | done (164) |
+| `NM/L2/SubstCov.lean` | `substm_rcov` (`substm` keeps coverage and the atom stores); `substFr` (`substm` at a λ-type) with `substFr_spec` | done (297) |
+| `NM/L2/Binder.lean` | `LvlOps`; the sort leaf (`sim_sortTy`); `ensure_sort` on a type; the `N_PI`, `N_LAM`, `N_LET` arms on ids: `sim_inferPi`, `sim_inferLam`, `sim_inferLet` | done (518) |
+| `NM/L2/Check.lean` | `check_lam` on ids after the reduction of the type (`sim_checkLamW` against `checkLamTail`), the id tests, `check_ty` under the verdict memo (`sim_checkT` against `checkS`) | done (440) |
 | `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |

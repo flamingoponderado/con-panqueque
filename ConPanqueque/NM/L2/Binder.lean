@@ -414,14 +414,14 @@ theorem sim_inferLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Or
 /-! ## `let` -/
 
 /-- A check of a subject's type against a type simulates L1's, whatever the subject (L1's
-`checkS` does not read it; `check_lam` of `13_tc.pk:306` takes its depth and does not read it
+`checkS` does not read it; `check_lam` of `13_tc.pk:308` takes its depth and does not read it
 either). -/
 def ChkSim (env : Env) (tr : Nat → Option Snap) (chk2 : T2 → Nat → K Bool)
     (chkS : Val → TVal → Val → NM.M St Bool) : Prop :=
   ∀ Ta A x Tx X, Sim env tr (fun s => TR s Ta Tx ∧ VR s A X) (chk2 Ta A)
     (chkS x Tx X) fun _ r r' => r' = r
 
-/-- **The `N_LET` arm of `infer`** (`13_tc.pk:593-603`): the type must be a sort, the value's
+/-- **The `N_LET` arm of `infer`** (`13_tc.pk:593-606`): the type must be a sort, the value's
 type is checked against the value of the type, and the body is typed under the frame opened
 with the VALUE. -/
 def inferLet2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat) (inf2 : Nat → Nat → K T2)

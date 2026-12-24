@@ -40,6 +40,16 @@ diff b2e5fc9 4754b69` changes `src/03_big.pk` and tests only (size refusals of t
 operations become rejections: failures, about which L2 claims nothing).
 `docs/LAYOUT-CHANGES.md` re-read at 4754b69: 102 lines, one row more than at 582ca39 (the
 level of `check_lam`'s variable).
+Eighth unit (the rules of inference on ids): started at nm-pancake 4a4c992, which moved to
+5308d14 during the unit (working tree there: `src/73_rk_drive.pk` modified). `13_tc.pk:1-34,
+100-617` and `02_lvl.pk:5-24` were read at 4a4c992; `git diff 4a4c992 5308d14 -- src/13_tc.pk
+src/02_lvl.pk src/11_eval.pk` is empty, so the line numbers of this unit hold at 5308d14.
+`docs/LAYOUT-CHANGES.md` re-read at 5308d14: 152 lines. New against 4754b69: the guarded
+`VWCC`/`VW` writes of decision 17 are IN (33602af; `E_MEMO` = 21, an abnormal stop, see
+section 10); the pins slice and the inductive slice add regions, cells and tables of the
+record driver and the front end (`PINB`, `AUXB`, `IB`, `T_PN`, `T_IX`, `T_IMEM`, `T_IX2`,
+`T_IALL`) and no row layout L2a models; "a definition at a reserved name is stored only after
+its gate passed" and "`sorryAx` is no longer stored" are facts for `CtOK` at U7/U10.
 
 ## 1. Decisions
 
@@ -501,7 +511,8 @@ rates of section 9.2.
 | U5c-1 | `L2/Cov`, `L2/Tab` (in place) | coverage as an invariant: `RCov`, `Plain`, `RCov.wf`, `eval_ret`, `eval_rcov`, β, ζ, `force_app`; `Inv.cov`; L1 `defn_value_closed` | 0 | 573 + 130 (done; est. 300–500) |
 | U5c-2 | `L2/Store`, `L2/Tab`, `L2/Whnf` (in place) | fixed points of `wcc`/`w` (decisions 12 (b), 17): `FixC`, `FixW`, `Inv.fixC/fixW`, guarded writes, `knot_simF`, `whnfS_again` | 0 | +367/−90 (done; est. 150) |
 | U5c-3 | `L2/Ensure` | `neverPi_abs`; `ensure_sort`, `ensure_pi` | 2 (`sortOfS`, `piOfS`) | 160 (done) |
-| U5c-4… | `L2/Infer` (cont.) | `substm_rcov`, `Leaf2` from a level service (`succ`, `imax`) and the literal type constants, `ensure_sort`, binders (`inferPiS`, `inferLamS`), `let`, the spine walk with the origin (`walkPS`, `og_of_subject`, `og_store`: items 5, 6, 8), `infer_proj` with the guard, `check`/`check_lam`, the value walks (`inferPS`, `inferIOStepS`), the knot, `is_proof` readers | ~55 | 5,500–8,000 |
+| U5c-5… | `L2/Walk`, `L2/Infer` (cont.) | the literal type constants (`Leaf2.OK.lit`), the spine walk with the origin (`walkPS`, `og_of_subject`, `og_store`: items 5, 6, 8; the telescope mode), `infer_proj` with the guard, the node step (`nodeStepS`), the value walks (`inferPS`, `inferIOStepS`), the cheap grade, the knot over `Orc2`, `is_proof` readers | ~45 | 4,200–6,500 |
+| U5c-4 | `L2/SubstCov`, `NM/EvalVd` (L1), `L2/Binder`, `L2/Check`, `L2/TyKey`/`Store` (in place) | `substm_rcov`, `substFr`; `eval_vd`; the sort leaf over `LvlOps`; `ensure_sort` on a type; `N_PI`, `N_LAM`, `N_LET`; `check_lam` after the reduction, the id tests, `check_ty` under the verdict memo; `TOK` with coverage, `Pend2` with the root's node | 9 (`ensureSortS`, `inferPiS`, `inferLamS`, `inferLetS`, `checkLamS`, `checkS`, `idChk`, `idConv`, `lamLevel`) | 297 + 164 + 518 + 440 + 40 (done) |
 | U6 | `L2/Conv` | `conv_t`, lazy δ, η, unit, closure congruence with guard, pair caches, `Nat` probe | ~50 | 5,000–7,500 |
 | U7 | `L2/Record` | record driver, flush, `checkRecord2_sim`, composition with `nm_modelS` | ~8 | 800–1,200 |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
@@ -580,12 +591,41 @@ rates of section 9.2.
 - The shells of inference and `Sim.evalL` take `Covers e fr.slots` of the node under the
   frame: a hypothesis of the simulation, not a test of the program.
 
-## 9. Status (2026-12-24, after the seventh unit)
+- Eighth unit. (a) `LvlOps` (`succ`, `imax`: `lv_mk` of `02_lvl.pk:5-24`) is a parameter
+  with the contract `LvlOps.OK` (the id of exactly `Level.succ u` / `Level.imax u v`, the atom
+  store grown and still injective), like `AtomOps`. (b) `inferPi2`/`inferLam2`/`inferLet2`/
+  `checkLamW2` evaluate what the Pancake arms evaluate, in their order, EXCEPT: `check_lam`
+  evaluates the λ's body when its type is a λ-type (`13_tc.pk:335`, for a depth it does not
+  read) and `N_LET` evaluates the value twice in that case (`:600,604`); L2 does not (first)
+  resp. once: a second `eval` is a hit of `T_EV` on the same frame. (c) L1 evaluates the
+  body of a binder under its variable and the value of a `let` before typing; these are pure
+  on the L1 side (`eval_total` under coverage) and have no L2 step. (d) `ensureSortT2` fails
+  at a λ-type; `ensure_sort` on a `V_LAMTY` id calls `whnf`, which returns it, and throws
+  `E_SORT`. (e) `T2`/`Pend2` are sums and pairs of ids, not `V_LAMTY` rows: a λ-type is
+  `(node, frame)` (the row's `VA`, `VB`), an origin is `(root node, root frame, σ)` (the `og`
+  block's `w0` and `LSPB[off .. off + len)`); "a `V_LAMTY` row is hash-consed on `(VA, VB)`,
+  so the id test `tb != cod` on a λ-type is the test on the pair" is a fact for L2b. (f)
+  `checkT2` reads the children of the λ node from the node store; `check_lam` reads
+  `NB(VA(w))` and `pi_dom(w)` from the `V_LAMTY` row. (g) the level of `check_lam`'s variable
+  is `max (max (FVD f) (VVD wa)) (FVD f)` in L2 (L1's `lamLevel` at a λ-closure),
+  `max(VVD(wa), VVD(w))` in `13_tc.pk:317-318`: equal when `VVD` of a `V_LAMTY` row is the
+  depth of its frame (to be stated with the row, L2b).
+
+## 9. Status (2026-12-24, after the eighth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
 | theorem | module | statement |
 |---|---|---|
+| **`substm_rcov`** (eighth unit), `go_gos_cov`, `substFr_spec` | `L2/SubstCov` | `substm` keeps coverage and the atom stores; `substFr` (`substm` at a λ-type row: the frame re-interned with substituted slots) denotes `substVss` of the slots and covers what the frame covered |
+| `eval_vd` | `NM/EvalVd` (L1, new module; no definition changed) | the depth of the value of a node is at most the depth of the frame's slots (so `fresh(FVD(f), d)` is L1's `fresh (vds slots) dom`) |
+| **`sim_sortTy`** | `L2/Binder` | the `N_SORT` arm over `LvlOps` satisfies the statement of `Leaf2.OK.sort` |
+| `sim_ensureSortV`, `sim_ensureSortT` | `L2/Binder` | `ensure_sort` on a type is L1's `ensureSortS` over `whnfS` |
+| **`sim_inferPi`**, **`sim_inferLam`**, **`sim_inferLet`** | `L2/Binder` | the `N_PI`, `N_LAM`, `N_LET` arms on ids are `inferPiS`, `inferLamS`, `inferLetS`, over any node walk that simulates (`InfSim`), any reduction that simulates, any check that simulates (`ChkSim`) |
+| `sim_idConv`, `sim_idChk` | `L2/Check` | the id tests before `cv` and before the recursive check are L1's `idConv`, `idChk` (by injectivity of value ids; a λ-type never passes the test) |
+| **`sim_checkLamW`** | `L2/Check` | `check_lam` after the reduction of the type is the tail of `checkLamS` (`checkLamS_eq`: `checkLamS = wh A >>= checkLamTail`, by `rfl`) at the reduced type |
+| **`sim_checkT`** | `L2/Check` | `check_ty` (`cv`, or `whnf` + the verdict memo around `check_lam`) is one unfolding of L1's `checkS` at fuel `m + 1`, `0 < m`: the second `whnfS` of `checkLamS` is discharged by `whnfS_again` |
+| `TOK`, `POK` (restated) | `L2/TyKey` | a λ-type of the state covers its node (kept by growth: `TOK.mono` now needs `State.WF`); an origin holds its root λ-type |
 | `RCov.wf`, `RCov.slots`, `RCov.frame` (seventh unit) | `L2/Cov` | under `RCov` (every closure and thunk row's frame covers its node) every value id denotes a `Val.WF` value, every frame a `Frame.WF` |
 | `absN_noFvar`, `eval_ret` | `L2/Cov` | a node of the store has no `fvar`; L1's `eval` of a node under a covering frame returns |
 | **`eval_rcov`** (`eval_evalSp_cov`), `betaStep2_rcov`, `zeta2_rcov`, `evalHA_rcov`, `RCov.internV`, `mkApp2_plain`, `fresh2_plain`, `mkNatM_plain`, `RCov.setT` | `L2/Cov`, `Core`, `Lit`, `Tab` | coverage is kept by `eval` from a covering frame, β, ζ, `force_app`, `mk_app`, the leaf rows, every table write; `Inv.cov` carries it through `Sim` |
@@ -671,6 +711,13 @@ they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P e
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
 
+Assumed as parameters (eighth unit): `LvlOps.OK`; `Leaf2.OK.lit` (the literal type
+constants: not started); and, as hypotheses of each rule that the knot will discharge by its
+induction on fuel: `InfSim` (the node walk simulates L1's, given coverage of the node by the
+frame), `ChkSim`, `CvSim` (the conversion: `Orc2`, U6), `RedSim`/`RedSimW` of the reduction
+(`knot_simF'`, itself conditional on `Sub.OK`: ι and the literal projections). No rule is
+wired into `inferNode2` yet, and no `Leaf2` instance is assembled.
+
 Assumed as parameters (fourth unit): `InstOps.OK` (`inst_mk` returns the id of exactly
 `Inst.mk' lps us`, grows the atom store, keeps it hash-consed), `LitOps.OK` (decision 13),
 `CtOK env s` of the initial state (what the ingest must establish for the constant table:
@@ -723,6 +770,10 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Cov` (coverage as an invariant; seventh unit) | 573, plus 130 at the call sites of `Sim.lift`/`sim_hook` and in the shells | 0 (an invariant kept by 9 store operations) | 60 per operation |
 | fixed points of `wcc`/`w` (`Store`, `Tab`, `Whnf`, `Lit`) | +367/−90: `FixC`/`FixW` and the two guarded writes 150, `sim_memoF` and `knot_simF` 85 net, `whnfS_fix`/`whnfS_again` 35, `State.Le` 20 | 0 | - |
 | `L2/Ensure` | 160: 35 definitions and statements, 125 proof (of which `neverPi_abs` 25, +15 for `RowOK` of a thunk at 6 sites) | 2 (`sortOfS`, `piOfS`) | 60 |
+| `L2/SubstCov` (eighth unit) | 297: `substm_rcov` 229 (est. 60–100: the induction is a second pass over the three closure cases, and needed `substVs` keeps non-dummies), `substFr` 68 | 0 | - |
+| `NM/EvalVd` (L1) | 164 | - | - |
+| `L2/Binder` | 518: 105 definitions and statements, 410 proof (one-time: `Sim.bindF`/`bindLF`, `sim_evalP`, `sim_fresh`, `sim_frOpen`, `sim_atom` 130) | 4 (`ensureSortS`, `inferPiS`, `inferLamS`, `inferLetS`) + the sort leaf | 80 per rule |
+| `L2/Check` | 440: 150 definitions and statements, 290 proof | 5 (`checkLamS`, `checkS`, `idChk`, `idConv`, `lamLevel`) | 88 |
 
 - A table that memoises a pure function costs about 90 lines once its row is stated in the
   monotone form; the estimate (150) was high. The proof change in the function that uses it
@@ -744,9 +795,22 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
   row/value correspondence at each `match` on a row (`kind_abs`, `absV_const`, `absV_lam`,
   helper functions on rows with an `_of_kind` lemma for the fall-through arm): 10–20 lines
   per match.
+- Eighth unit: a rule of inference costs 80–90 lines with its simulation theorem, once the
+  five one-time rules exist. The shape is fixed: `Sim.fix` the entry state, compute every
+  pure L1 `eval` up front by `eval_total` (coverage) and rewrite the L1 side to its `some`
+  arm, then one `Sim.bindF` (a call) or `Sim.bindLF` (an L2 store step against a pure L1
+  value) per line of the program, moving the facts in scope along `State.Le`. Each of
+  `sim_inferLet`, `sim_checkLamW`, `sim_checkT` compiled at the first or second attempt.
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Eighth unit: L2 is at 9,600 lines (9,322 without the smoke module); U5 is at 3,400 of an
+estimated 6,500–9,000, with 14 of its ~55 L1 functions done at 80–90 lines each. The rest of
+U5 (walk with origins and the telescope mode, `infer_proj` with the guard, node step, value
+walks, cheap grade, knot, readers, literal leaf): 4,200–6,500 (the walk is the one piece
+where the pure rate applies on top: `substFr`, the σ lists, three L1 `eval`s per step).
+**18–27k for L2 ⟶ L1** (was 18–28k).
 
 Seventh unit: L2 is at 8,329 lines (8,051 without the smoke module); U5 is at 2,100 of an
 estimated 6,500–9,000 (coverage 690, fixed points 280, `Ensure` 170 came in inside their
@@ -807,6 +871,26 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the eighth unit (items 1–3 of the list below and `check`/`check_lam`/`let` of item 4
+are done):
+
+1. The node step for an application: the `.val` arm of `walkPS` first (`ensurePi2`, the
+   domain, `inf2` of the argument, `idChk2` over `checkT2`, the codomain under the argument's
+   value; the argument is evaluated only when the codomain's mask has bit 0, `13_tc.pk:371`,
+   so `frMake` needs a variant with an unused slot), then the `.lamTy` arm with `Pend2`
+   (`substFr` for a λ-type result, `substm` + `substm_rcov` for a value; the root's body is a
+   memo hit of `inf2`), then `og_of_subject`/`og_store` as the origin part of `tyf`, then the
+   telescope mode as a refinement (section 6 item 5).
+2. `infer_proj` with the guard; the literal type constants (`Leaf2.OK.lit`: `LitCfg` ids of
+   `Nat`/`String`/`ByteArray` and the two table tests against `strTableOk`/`byteTableOk`).
+3. `nodeStepS` on ids (dispatch on the node row to `inferPi2`/`inferLam2`/`inferLet2`/the
+   walk, with `noOg`/`dropN`), inside `inferNode2`.
+4. The value walks, the cheap grade, the fuel knot (`infer2`/`inferIO2`/`check2`) against
+   L1's over `Orc2`. `sim_checkT` needs `0 < m` for the callees' fuel: the knot's fuel map
+   must give `whnf` positive fuel wherever `check` runs (L1's `checkS 1` fails or returns at
+   a `whnfTag` value only).
+5. U6, U4e-5, U4e-6, U7 as before.
 
 After the seventh unit (items 1 and 3a of the list below are done; `check_lam` is unblocked):
 
@@ -1058,3 +1142,9 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `full == 0` in `infer` exactly when `G_CHEAP` is set (so `infer_val` inside the cheap walk is `infer_val_io`) | `inferIONodeS` types a variable and a constant by `inferIOS` | read: every `infer(…, 0)` call is under `ch`/`G_CHEAP` (`13_tc.pk:133,139,330`) or inside `infer_val_io`; that `infer_val_io` at `V_PI` runs only with the flag set was traced through its callers, not proved |
 | **OBLIGATION of the Pancake proof (decision 15; not settled)**: no `V_LAMTY` id is ever passed where a value is expected, i.e. the `V_LAMTY` arms of `check_lam`, `cv_main`, `infer_val_io`, `infer_val_full_x`, `unit_like`, `former_sort_walk`, ι and the second accepted tag of `ensure_pi`/`ensure_pi_slow` (`13_tc.pk:12,19`) are unreachable | L2a has no `V_LAMTY` row and none of these arms; if one is reachable, L2 and L1 lack a rule the program has | traced by reading at 582ca39, NOT a proof; to be proved as an invariant of the Pancake state (a λ-type lives only in `T2`-typed positions: the `tyf` values, the `chk` key, the walk's current type) |
 | the second caches of the type memos (`VTYF`/`VTY` of a thunk or closure value against the table entry at its node key; `T_TYI` of an application or `let` node against `VTY` of its value) hold the first cache's type | section 8 | not checked |
+| **Pancake edit of decision 17, made at 33602af**: a write of `VWCC(k)` / `VW(k)` stores only into an empty cell, leaves a cell holding the same id, and stops with `E_MEMO` on a different id | `putWcc2`, `putW2` fail on a key that holds another id | read at 5308d14 (`12_red.pk:33-36,117-119`, `00_defs.pk:290`); `E_MEMO` is an abnormal stop (exit 3), a failure about which L2 claims nothing |
+| `lv_mk(tag, a, b)` returns the id of exactly the level `succ a` / `imax a b` (no normalisation), hash-consed | `LvlOps.OK` (`succ`, `imax`, `succInj`, `imaxInj`) | read at 4a4c992 (`02_lvl.pk:5-24`); unchanged at 5308d14 |
+| `N_SORT`: `lv_mk(L_SUCC, linst(ld32 q, FINST(env)), 0)` then `intern(V_SORT, …)`; `N_PI`: `infer` of the domain, `ensure_sort`, `eval` of the domain, `fresh(FVD(f), d)`, `fr_open`, `infer` of the body, `ensure_sort`, `lv_mk(L_IMAX, u1, u2)`; `N_LAM`: the same without the second `ensure_sort`, result the `V_LAMTY` of `(n, f)` | `sortTy2`, `inferPi2`, `inferLam2` | read at 4a4c992 (`13_tc.pk:537-541,566-586`); unchanged at 5308d14 |
+| `N_LET`: `infer(tn)`, `ensure_sort`, `infer(vn)`, `eval(tn)`, `check_lam` or `cv` (no id test before it: `cv` returns `1` at identical ids, `14_cv.pk:52`), `E_LET` on `0`, `eval(vn)`, `fr_open`, `infer` of the body | `inferLet2` (its `chk2` is to be instantiated by `idChk2` over `checkT2`, as L1's knot passes `idChk`) | read at 5308d14 (`13_tc.pk:593-606`) |
+| `check_lam(svd, w, a)` does not read `svd`; after `whnf`: `T_CHKM` at `(w, wa)`; not a `V_PI` → `0`; `pi_dom` of both, `d != d2` guards `cv`; `fresh(max(VVD(wa), VVD(w)), d)`; `infer` of the body under `fr_open(body, VB(w), x)`; `pi_cod(wa, x)` = `eval` under `fr_open(NB(VA(wa)), VB(wa), x)` for a `V_PI`; `tb != cod` guards the recursive check or `cv` | `checkLamW2`, `checkT2`, `freshL` | read at 5308d14 (`13_tc.pk:308-341,115-121`); the `V_LAMTY` first arm (`conv_pi`, `:312`) is unreachable under the obligation of decision 15 |
+| `VVD` of a `V_LAMTY` row `(n, f)` is `FVD(f)`; the row is hash-consed on `(VA, VB)` | section 8, eighth unit (e), (g) | not checked |
