@@ -602,6 +602,13 @@ structure Core (V : Type w) [SetTheory V] where
     {isThm : Bool}, OffBase env m.M → Inv env m.M st → Run env st cv value isThm st' →
       HeaderGuards env cv ∧ ValueGuards env cv value ∧ ValueRows m.M cv value ∧
         (isThm = true → PropRows m.M cv) ∧ Inv env m.M st'
+  /-- **engine queries outside a theorem or definition record**: "a finite sequence of engine
+  operations at this environment took the state from here to there" (the record checkers of the
+  other kinds ask the engine about their own terms and may use or ignore the answers) -/
+  Qry : Env → St → St → Prop
+  /-- the queries keep the invariant: the closure of the engine operations' own theorems -/
+  qry : ∀ {env : Env} (m : EnvModel V env) {st st' : St}, OffBase env m.M → Inv env m.M st →
+    Qry env st st' → Inv env m.M st'
 
 variable (C : Core V)
 
@@ -630,6 +637,9 @@ inductive CRun (pins : List NatOpPinSet) : Env → C.St → List Declaration →
   | cons {env env₁ env₂ : Env} {st st₁ st₂ : C.St} {d : Declaration} {ds : List Declaration} :
       CStep C pins env st d env₁ st₁ → CRun pins env₁ st₁ ds env₂ st₂ →
       CRun pins env st (d :: ds) env₂ st₂
+  /-- engine queries between two steps, at the environment stored so far -/
+  | qry {env env₂ : Env} {st st₁ st₂ : C.St} {ds : List Declaration} :
+      C.Qry env st st₁ → CRun pins env st₁ ds env₂ st₂ → CRun pins env st ds env₂ st₂
 
 theorem CStep.inv (hind : IndTier V) {env env₂ : Env} {st st₂ : C.St} {d : Declaration}
     (h : CStep C pins env st d env₂ st₂) (hinv : FoldInvC C env st) : FoldInvC C env₂ st₂ := by
@@ -683,12 +693,17 @@ theorem CRun.inv (hind : IndTier V) {env env₂ : Env} {st st₂ : C.St} {ds : L
   induction h with
   | nil => exact hinv
   | cons hs _ ih => exact ih (hs.inv C hind hinv)
+  | qry hq _ ih =>
+    obtain ⟨⟨m, hcov, hI⟩, hN, hnd⟩ := hinv
+    exact ih ⟨⟨m, hcov, C.stable (fun n hn => (m.normalize_agree n hn).symm)
+      (C.qry m.normalize m.normalize_offBase (C.stable m.normalize_agree hI) hq)⟩, hN, hnd⟩
 
 theorem CRun.streamEnv {env env₂ : Env} {st st₂ : C.St} {ds : List Declaration}
     (h : CRun C pins env st ds env₂ st₂) : env₂ = streamEnv ds env := by
   induction h with
   | nil => rfl
   | cons hs _ ih => rw [ih, hs.pushes]; rfl
+  | qry _ _ ih => exact ih
 
 /-- **The target theorem** (the model half of `main_model`'s conclusion), for a stream accepted
 by the hybrid of con-leche's checker and a stateful new core. -/

@@ -148,6 +148,69 @@ theorem checkRecordS_sound {P : Policy} {env : Env} (m : EnvModel V env)
     · exact nomatch h
   · exact nomatch h
 
+/-! ## Engine queries outside a record of the engine's kinds -/
+
+/-- **A computation of the engine**: one that keeps the state invariant at every model of the
+environment.  Every operation of the stateful machine is one at good inputs (its `_sound`
+theorem), and they compose (`EngineS.bind`); what an operation answers may be used or ignored. -/
+def EngineS (V : Type w) [SetTheory V] (env : Env) {α : Type} (c : M St α)
+    (Q : (m : EnvModel V env) → α → Prop) : Prop :=
+  ∀ m : EnvModel V env, OffBase env m.M → Triple (St.Inv env m.M) c (Q m)
+
+theorem EngineS.pure {env : Env} {α : Type} (a : α) :
+    EngineS V env (Pure.pure a : M St α) fun _ _ => True :=
+  fun _ _ => Triple.pure trivial
+
+theorem EngineS.bind {env : Env} {α β : Type} {c : M St α} {f : α → M St β}
+    {Q : (m : EnvModel V env) → α → Prop} {R : (m : EnvModel V env) → β → Prop}
+    (h1 : EngineS V env c Q)
+    (h2 : ∀ a, ∀ m : EnvModel V env, OffBase env m.M → Q m a →
+      Triple (St.Inv env m.M) (f a) (R m)) :
+    EngineS V env (c >>= f) R :=
+  fun m hoff => Triple.bind (h1 m hoff) fun a ha => h2 a m hoff ha
+
+/-- `whnf` at a good value, at any depth (an open term's variables are the machine's). -/
+theorem EngineS.whnf {P : Policy} {env : Env} (k n d : Nat) {v : Val} (hv : v.GoodAt env d) :
+    EngineS V env (whnfS P (machineOracleS P env k) env n v) fun _ w => w.GoodAt env d :=
+  fun m hoff =>
+    have hin : ∀ φ, RulesInputs m φ := fun φ => rulesInputsS_of m hoff φ
+    have hO := fun d => machineOracleS_sound (P := P) m hin k d
+    Triple.mono ((machineS_sound m hin hO n d).2.2 v hv) fun _ h => h.2
+
+/-- `infer(node, frame, 1)` at a good node under a good frame, at any depth. -/
+theorem EngineS.inferN {P : Policy} {env : Env} (k n d : Nat) {e : Expr} {fr : Frame} {v : Val}
+    (he : EvOk env d e fr) (hv : eval e fr = some v) (hG : v.GoodAt env d) :
+    EngineS V env (dropN (inferNS P (machineOracleS P env k) env n) e fr)
+      fun m T => TClaim m.M d v.rb T ∧ T.GoodAt env d :=
+  fun m hoff =>
+    have hin : ∀ φ, RulesInputs m φ := fun φ => rulesInputsS_of m hoff φ
+    have hO := fun d => machineOracleS_sound (P := P) m hin k d
+    ((inferNPCheckS_sound (P := P) m hin hO n).2.1 d).toE _ _ v he hv hG
+
+/-- The value check after an inference (`xe_has_type`): the answer of `infer` is what the
+check needs. -/
+theorem EngineS.hasType {P : Policy} {env : Env} (k n d : Nat) {e : Expr} {fr : Frame}
+    {v T : Val} (he : EvOk env d e fr) (hv : eval e fr = some v) (hG : v.GoodAt env d)
+    (hT : T.GoodAt env d) :
+    EngineS V env (dropN (inferNS P (machineOracleS P env k) env n) e fr >>= fun Tv =>
+      checkS P (machineOracleS P env k) env (n + 1) v Tv T) fun _ _ => True :=
+  EngineS.bind (EngineS.inferN k n d he hv hG) fun Tv m hoff ⟨h1, h2⟩ =>
+    have hin : ∀ φ, RulesInputs m φ := fun φ => rulesInputsS_of m hoff φ
+    have hO := fun d => machineOracleS_sound (P := P) m hin k d
+    Triple.mono ((inferNPCheckS_sound (P := P) m hin hO (n + 1)).2.2 d v Tv T hG hT h1 h2)
+      fun _ _ => trivial
+
+/-- **The query step**: from a part of the tables (the budget cleared, the in-progress stack
+emptied, any flush), a computation of the engine ran to its end. -/
+def QryS (V : Type w) [SetTheory V] (env : Env) (st st' : St) : Prop :=
+  ∃ (st₀ : St) (α : Type) (c : M St α) (Q : (m : EnvModel V env) → α → Prop) (a : α),
+    st₀.Sub st ∧ EngineS V env c Q ∧ c st₀ = .ok a st'
+
+theorem QryS.inv {env : Env} (m : EnvModel V env) (hoff : OffBase env m.M) {st st' : St}
+    (hinv : St.Inv env m.M st) (h : QryS V env st st') : St.Inv env m.M st' :=
+  let ⟨_, _, _, _, _, hs, hc, he⟩ := h
+  ((hc m hoff).ok (hinv.weaken hs) he).2
+
 /-- **The new core with retained caches**, under a flush policy.  A record runs from the tables
 the records before it left or from any part of them (`st₀.Sub st`: a FLUSH between records;
 `st₀ = st` is "no flush", empty tables are the flat layer's `region_reset`, after which no id of
@@ -166,6 +229,8 @@ def nmCoreS (V : Type w) [SetTheory V] (P : Policy) : Core V where
   sound := fun m _ _ _ _ _ hoff hinv hrun =>
     let ⟨_, _, _, hs, h⟩ := hrun
     checkRecordS_sound m hoff (hinv.weaken hs) h
+  Qry := fun env st st' => QryS V env st st'
+  qry := fun m _ _ hoff hinv h => h.inv m hoff hinv
 
 /-- **The end-to-end theorem with caches retained across declarations**: a stream accepted by
 the hybrid of con-leche's checker and the stateful machine's record driver, the tables carried

@@ -158,6 +158,8 @@ def nmCore (V : Type w) [SetTheory V] : Core V where
     let ⟨_, _, h⟩ := hrun
     let ⟨a, b, c, e⟩ := checkRecord_sound m hoff h
     ⟨a, b, c, e, trivial⟩
+  Qry := fun _ _ _ => True
+  qry := fun _ _ _ _ _ _ => trivial
 
 /-- **The end-to-end theorem**: a stream accepted by the hybrid of con-leche's checker (every
 record kind but theorems and plain definitions) and the new machine's record driver has a
