@@ -199,6 +199,22 @@ theorem betaStep2_sim {ops : AtomOps} (hops : ops.OK) {k f a n fr v : Nat}
       List.map_take] at hfr2 ⊢
     exact (Fr.of_c hle1 (frMake_atoms h1) (frMake_c h1)).trans0 hfr2
 
+/-- The arguments left by a β step are among the arguments given. -/
+theorem betaStep2_rest {ops : AtomOps} {k f a v : Nat} {rest rest' : List Nat} {s s' : State}
+    (h : betaStep2 ops k f a rest s = .ok ((v, rest'), s')) : ∀ x ∈ rest', x ∈ rest := by
+  unfold betaStep2 at h
+  split at h
+  · split at h
+    · split at h
+      · obtain ⟨⟨fid, s1⟩, -, h⟩ := ebind_ok.mp h
+        obtain ⟨⟨w, s2⟩, -, h⟩ := ebind_ok.mp h
+        dsimp only at h
+        obtain ⟨⟨-, rfl⟩, -⟩ := Prod.mk.inj (Except.ok.inj h)
+        exact fun x hx => List.mem_of_mem_drop hx
+      · exact nomatch h
+    · exact nomatch h
+  · exact nomatch h
+
 end NM.L2
 
 #print axioms NM.L2.betaStep2_sim

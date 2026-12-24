@@ -3,6 +3,8 @@ import ConPanqueque.NM.L2.Inj
 import ConPanqueque.NM.L2.Eval
 import ConPanqueque.NM.L2.Subst
 import ConPanqueque.NM.L2.Beta
+import ConPanqueque.NM.L2.Tab
+import ConPanqueque.NM.L2.Whnf
 
 /-!
 # NM/L2: the flat twin of the new machine (layer L2)

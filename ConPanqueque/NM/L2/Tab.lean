@@ -289,6 +289,43 @@ theorem Sim.bind {pre : State → Prop} {m2 : K α} {mS : NM.M St β} {f2 : α �
       rw [e1]
       exact e2
 
+/-- A read of the L2 state, with nothing on the L1 side: the rest runs from the same state. -/
+theorem Sim.readL {pre : State → Prop} {f : State → α} {f2 : α → K γ} {mS : NM.M St δ}
+    {Q : State → γ → δ → Prop}
+    (h : ∀ s0, Inv s0 → pre s0 → Sim env tr (fun s => s = s0) (f2 (f s0)) mS Q) :
+    Sim env tr pre (K.read f >>= f2) mS Q := by
+  intro s t hI hp hT
+  have g := h s hI hp s t hI rfl hT
+  rw [K.bind_eq]
+  unfold K.bind K.read
+  dsimp only
+  cases hf : f2 (f s) s with
+  | err e => trivial
+  | out s' seg => rw [hf] at g; exact g
+  | ok c s' seg => rw [hf] at g; exact g
+
+/-- An L2 step against a PURE L1 value `b` that the L1 side does not bind (it matches on it,
+or does not compute it at all). -/
+theorem Sim.bindL {pre : State → Prop} {m2 : K α} {f2 : α → K γ} {mS : NM.M St δ} {b : β}
+    {R : State → α → β → Prop} {Q : State → γ → δ → Prop}
+    (h1 : Sim env tr pre m2 (Pure.pure b : NM.M St β) R)
+    (h2 : ∀ a, Sim env tr (fun s1 => R s1 a b ∧ ∃ s0, Inv s0 ∧ pre s0 ∧ s0.Le s1) (f2 a) mS Q) :
+    Sim env tr pre (m2 >>= f2) mS Q := by
+  have h1' : Sim env tr pre m2 (Pure.pure b : NM.M St β) fun s a b' => b' = b ∧ R s a b := by
+    intro s t hI hp hT
+    have g := h1 s t hI hp hT
+    cases hm : m2 s with
+    | err e => trivial
+    | out s' seg => rw [hm] at g; exact g
+    | ok a s' seg =>
+      rw [hm] at g
+      intro hag
+      obtain ⟨hI', hle, b0, t', e, hT', hc, hr⟩ := g hag
+      cases e
+      exact ⟨hI', hle, b, t, rfl, hT', hc, rfl, hr⟩
+  exact Sim.bind (fS := fun _ => mS) h1' fun a b' =>
+    Sim.fix fun s1 _ hp1 => (h2 a).pre (by rintro s _ rfl; exact ⟨hp1.1.1 ▸ hp1.1.2, hp1.2⟩)
+
 /-- A read of the L2 state against a pure L1 value. -/
 theorem Sim.read {pre : State → Prop} {f : State → α} {b : β} {R : State → α → β → Prop}
     (h : ∀ s, Inv s → pre s → R s (f s) b) :
