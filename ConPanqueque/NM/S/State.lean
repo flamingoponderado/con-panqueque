@@ -143,6 +143,10 @@ structure St where
   sip : List (Val × Val) := []
   /-- the in-progress guard is on (the prototype's `NM_SIP`; `false` only for measurement) -/
   sipOn : Bool := true
+  /-- a clock the machine never reads or writes (no row, not in `St.Sub`): a `Policy` may count
+  its own applications in it, so that what it drops at a write can depend on WHICH write it is
+  (`Policy.trace`; the flat layer's choice of the origins it records, PROOF-ARCH §21.4 item 3) -/
+  clk : Nat := 0
 
 /-! ## The check of a closure, its grading a premise
 
@@ -313,6 +317,29 @@ structure Policy where
 
 /-- The policy that keeps everything. -/
 def Policy.keep : Policy := ⟨id, St.Sub.refl⟩
+
+/-- **The policy of a trace**: at its `j`-th application the origin table becomes `tr j`,
+provided that only drops entries (`tr j = none`, or a list that is not contained in the table:
+nothing is dropped); every other table is kept.  The policy counts its applications in `clk`.
+With it, "which of the origins of an evaluation are recorded, and in which order" is a
+parameter of the machine: the origin write appends all of them (`putOrgs`) and the policy
+keeps the ones the trace names. -/
+def Policy.trace (tr : Nat → Option (List (Val × (Expr × Inst × List Val)))) : Policy where
+  f st :=
+    { st with
+      clk := st.clk + 1
+      org := match tr st.clk with
+        | some l => if ∀ p ∈ l, p ∈ st.org then l else st.org
+        | none => st.org }
+  sub st :=
+    ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
+      fun _ h => h, fun _ h => h, fun p hp => by
+        dsimp only at hp
+        split at hp
+        · split at hp
+          · rename_i h; exact h p hp
+          · exact hp
+        · exact hp⟩
 
 /-! ## Rows survive a change of the model off the stored names -/
 

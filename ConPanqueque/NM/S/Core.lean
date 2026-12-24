@@ -134,7 +134,12 @@ theorem checkRecordS_sound {P : Policy} {env : Env} (m : EnvModel V env)
     · exact nomatch h
   · exact nomatch h
 
-/-- **The new core with retained caches**, under a flush policy. -/
+/-- **The new core with retained caches**, under a flush policy.  A record runs from the tables
+the records before it left or from any part of them (`st₀.Sub st`: a FLUSH between records;
+`st₀ = st` is "no flush", empty tables are the flat layer's `region_reset`, after which no id of
+the old tables exists; the fields without a row, `clk` among them, are free;
+`docs/new-machine/L2-ARCH.md` §4).  Inside a record the tables change only by the machine's
+writes and the policy. -/
 def nmCoreS (V : Type w) [SetTheory V] (P : Policy) : Core V where
   St := St
   init := {}
@@ -143,10 +148,10 @@ def nmCoreS (V : Type w) [SetTheory V] (P : Policy) : Core V where
   mono := fun _ h => h.mono
   init_inv := fun M => St.Inv.init _ M
   Run := fun env st cv value isThm st' =>
-    ∃ k n, checkRecordS P env k n st cv value isThm = some st'
+    ∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ cv value isThm = some st'
   sound := fun m _ _ _ _ _ hoff hinv hrun =>
-    let ⟨_, _, h⟩ := hrun
-    checkRecordS_sound m hoff hinv h
+    let ⟨_, _, _, hs, h⟩ := hrun
+    checkRecordS_sound m hoff (hinv.weaken hs) h
 
 /-- **The end-to-end theorem with caches retained across declarations**: a stream accepted by
 the hybrid of con-leche's checker and the stateful machine's record driver, the tables carried
