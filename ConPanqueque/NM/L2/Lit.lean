@@ -36,12 +36,19 @@ structure LitOps where
   mkNat : Atoms → Nat → Except Err ((Nat × Nat) × Atoms)
   /-- the level list `[0]` (`ll_mk(b, 1, 0)` of `lit_list`, `12_red.pk`) -/
   zeroList : Atoms → Except Err (Nat × Atoms) := fun _ => .error .internal
+  /-- the byte array literal of the UTF-8 bytes of the string literal `(k, x)` (`str_to_bytes`,
+  `12_red.pk:386-401` at nm-pancake ab85d44: the encoding loop, `blob_mk(1, …)`) -/
+  strBytes : Atoms → Nat → Nat → Except Err ((Nat × Nat) × Atoms) :=
+    fun _ _ _ => .error .internal
 
 structure LitOps.OK (lo : LitOps) : Prop where
   mkNat : ∀ (a a' : Atoms) (m k x : Nat), lo.mkNat a m = .ok ((k, x), a') →
     a.Ext a' ∧ a'.lit k x = .natVal m ∧ (a.Inj → a'.Inj)
   zeroList : ∀ (a a' : Atoms) (l : Nat), lo.zeroList a = .ok (l, a') →
     a.Ext a' ∧ l < a'.nls ∧ a'.lvls l = [.zero] ∧ (a.Inj → a'.Inj)
+  strBytes : ∀ (a a' : Atoms) (k x k' x' : Nat), lo.strBytes a k x = .ok ((k', x'), a') →
+    a.Ext a' ∧ (a.Inj → a'.Inj) ∧
+      ∀ str, a.lit k x = .strVal str → a'.lit k' x' = .byteArrayVal str.toUTF8
 
 /-- The value of the numeral `m` (`mk_small`). -/
 def mkNatM (lo : LitOps) (m : Nat) : M Nat := fun s =>
