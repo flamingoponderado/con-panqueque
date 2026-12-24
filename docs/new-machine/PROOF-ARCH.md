@@ -60,13 +60,14 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Canon.lean` | `Val.beq`, `DecidableEq Val` | done (118); canonical forms, `vd`, `fresh` (PO-1) to do |
 | `NM/Res.lean` | `Val.Res`, supports, resolution kept by `eval` and the steps, monotone | done (382) |
 | `NM/Ok.lean` | `Val.Good`, `EvalRel`, the `eval`/`evalTop` fields of `MachineSound` | done (70) |
-| `NM/Oracle.lean` | `Oracle`, `Oracle.Sound` (what whnf asks of inference and conversion), `PtRow`, `InferRowIO`, `Goods` | done (102) |
-| `NM/Iota.lean` | `certWalk`, `convAll`, `fireParams`, `iotaCerts`, `iotaFire` and `iotaFire_sound` (ι on a constructor major, case 3 certificates) | done (651) |
-| `NM/Lit.lean` | `litToCtor`, `reduceNat` (`Nat.succ`, binary operations), `reduceByte`, `reduceLit`, `projLit` (string and byte array literals), `strOfListVal` | done (388) |
-| `NM/Rescue.lean` | `peekCtor`, `rescueK`, `rescueEta`, `majorToCtor`, `Val.neverPi`, `InferSemIO.red` | done (399) |
-| `NM/Whnf.lean` | `coreStep`, `prepareMajor`, `deltaStep`, `unfoldable`, `applyAllM`/`whnfCoreM`/`whnfM` over fuel, `machine_sound`, `whnf_sound` | done (523), memo-free |
+| `NM/Below.lean` | `Val.Below d` (a value in scope at a depth), monotone, kept by `eval`, trimming, `mkApp` and the steps | done (283) |
+| `NM/Oracle.lean` | `Oracle`, `Oracle.Sound m d` (what whnf asks of inference and conversion, at one depth), `Val.GoodAt`, `Goods`, the rows at a depth `RedAt`, `ConvAt`, `InferAt`, `InferIOAt`, `PtAt` | done (149) |
+| `NM/Iota.lean` | `certWalk`, `convAll`, `fireParams`, `iotaCerts`, `iotaFire` and `iotaFire_sound` (ι on a constructor major, case 3 certificates) | done (658) |
+| `NM/Lit.lean` | `litToCtor`, `reduceNat` (`Nat.succ`, binary operations), `reduceByte`, `reduceLit`, `projLit` (string and byte array literals), `strOfListVal` | done (389) |
+| `NM/Rescue.lean` | `peekCtor`, `rescueK`, `rescueEta`, `majorToCtor`, `Val.neverPi`, `InferSemIO.red` | done (401) |
+| `NM/Whnf.lean` | `coreStep`, `prepareMajor`, `deltaStep`, `unfoldable`, `applyAllM`/`whnfCoreM`/`whnfM` over fuel, `machine_sound`, `whnf_sound` | done (529), memo-free |
 | `NM/State.lean` | machine state, monad, `Inv`, `stable`, `mono`, supports | to do |
-| `NM/OracleKit.lean` | `InferRow.toIO`, `PtRow.of_full`, `PtRow.of_io`, `case3Static` with `case3Static_sound` | done (84) |
+| `NM/OracleKit.lean` | `InferAt.toIO`, `PtAt.of_full`, `PtAt.of_io`, `case3Static` with `case3Static_sound` | done (86) |
 | `NM/WhnfMemo.lean` | `whnfCore`, `whnf`, `unfold` WITH the memos `wcc`, `w`, `red`, `unf` over `NM/State` | to do |
 | `NM/Infer.lean` | `infer`, `infer_val`, telescopes, projection typing, `V_LAMTY` | to do |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -321,12 +322,12 @@ Stage 2, unit 1 (done):
 - `evalRel_sound`, `evalTop_sound`: the `eval` and `evalTop` fields for the concrete `eval`.
 
 Stage 2, unit 2 (done; `NM/Oracle`, `Iota`, `Lit`, `Rescue`, `Whnf`, `OracleKit`, 2147 lines). Everything
-is relative to an oracle `O` with `hO : O.Sound m` (section 10) and to
+is relative to an oracle `O` with `hO : O.Sound m d`, at ONE depth `d` (section 11) (section 10) and to
 `hin : ∀ φ, RulesInputs m φ` (from `OffBase`, con-leche's `rulesInputsS_of`):
 
-- `iotaFire_sound : Goods env all → RedFn m prep → iotaFire O env prep c us all = some (some
-  (r, rest)) → RedRow m.M (mkAppN (.const c us) (rbs all)) (mkAppN r.rb (rbs rest)) ∧ r.Good
-  env ∧ Goods env rest`. Every hypothesis of `Red.iota_sound` is discharged: head, record,
+- `iotaFire_sound : Goods env d all → RedFn m d prep → iotaFire O env prep c us all = some (some
+  (r, rest)) → RedAt m.M d (mkAppN (.const c us) (rbs all)) (mkAppN r.rb (rbs rest)) ∧ r.GoodAt
+  env d ∧ Goods env d rest`. Every hypothesis of `Red.iota_sound` is discharged: head, record,
   arity (the spine is split at the major, the rest by head congruence), level count, the
   major's row, rule lookup, field count, `IotaCaseSem` (`Oracle.case3`), C1
   (`Level.isEquivList`), C2 (`convAll_sound`, pins by `fireParams_sound` through
@@ -343,15 +344,15 @@ is relative to an oracle `O` with `hO : O.Sound m` (section 10) and to
 - `rescueK_sound` (K rule; the major-type comparison is run, the proof reads only
   `Oracle.isProof`), `rescueEta_sound` (`Red.rescueEta_sound`), `majorToCtor_sound`,
   `prepareMajor_sound`.
-- `deltaStep_sound : deltaStep env v = some (body, args) → RedRowU m.M v.rb (mkAppN body.rb
+- `deltaStep_sound : deltaStep env v = some (body, args) → RedAtU m.M d v.rb (mkAppN body.rb
   (rbs args))` (δ before `reapply`); `unfoldable` (rank, regular flag, name) with
   `deltaStep_isSome_of_unfoldable`.
 - `coreStep_sound` (ζ, forcing, projection, ι, projection head, and the raw spine of §8.1 A:
   `appStep` applies a λ-closure or thunk head to its arguments).
-- `machine_sound : ∀ n, AppFn m (applyAllM O env n) ∧ (∀ cheap, RedFn m (whnfCoreM O env n
-  cheap)) ∧ RedFn m (whnfM O env n)`, and its projections `applyAll_sound`,
-  `whnfCore_sound'`, `whnf_sound : v.Good env → whnfM O env n v = some r → RedRow m.M v.rb
-  r.rb ∧ r.Good env`.
+- `machine_sound : ∀ n, AppFn m (applyAllM O env n) ∧ (∀ cheap, RedFn m d (whnfCoreM O env n
+  cheap)) ∧ RedFn m d (whnfM O env n)`, and its projections `applyAll_sound`,
+  `whnfCore_sound'`, `whnf_sound : v.GoodAt env d → whnfM O env n v = some r → RedAt m.M d v.rb
+  r.rb ∧ r.GoodAt env d`.
 
 Mismatches between con-leche's lemmas and what the machine knows (unit 2):
 
@@ -362,7 +363,7 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 2):
    with `Red.refl`. The same shape will recur at `DefEq.structEta_sound`, `unitLike_sound`
    and the projection guard (`GuardRowsSem` contains a `Rules.Red`): use the same adapter.
 2. The rescues need the io grade (`InferSemIO`); `MachineSound.infer` has only the full
-   grade. `Oracle.Sound.inferIO` asks for `InferRowIO`. A full row gives it for free
+   grade. `Oracle.Sound.inferIO` asks for `InferIOAt`. A full row gives it for free
    (`IORelN.of_mem`), so unit 3 may implement `inferIO` by full inference first.
 3. `MachineSound.unfold` asks `RedRowU`. That holds for δ before `reapply` (`deltaStep`);
    `unfold` as specified ends with `apply_all`, whose β is conditional, so the machine's
@@ -373,7 +374,7 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 2):
 6. `is_proof` at the io grade: con-leche's `prop_pt_io` (`Sound.lean:190`) is a recursion over
    a `Rules.Infer` derivation of the TYPE and takes `Rules.Red` derivations
    (`propPt_forallE`, `propPt_of_mem`, `DefEqSound.lean:186–226`). The machine has neither.
-   Proved instead (`NM/OracleKit.lean`): `PtRow.of_full` — `e : t` and `t : tt` at the FULL
+   Proved instead (`NM/OracleKit.lean`): `PtAt.of_full` — `e : t` and `t : tt` at the FULL
    grade and `tt` reducing to a sort that is zero at every valuation make `e` the point; no
    derivation. So `is_proof` must be backed by full rows of the subject and of its type
    (cache bit `VF_FULL`), or a new model lemma is needed for the io grade at a ∀ type
@@ -432,16 +433,18 @@ structure Oracle where
   majorIsProof : Name → Val → Option Bool -- major_is_proof (control only, no claim)
 
 structure Oracle.Sound (O : Oracle) (m : EnvModel V env) : Prop where
-  conv      : a.Good env → b.Good env → O.conv a b = some true → ConvRow m.M a.rb b.rb
-  inferFull : v.Good env → O.inferFull v = some t → InferRow m.M v.rb t.rb ∧ t.Good env
-  inferIO   : v.Good env → O.inferIO v = some t → InferRowIO m.M v.rb t.rb ∧ t.Good env
-  isProof   : v.Good env → O.isProof v = some true → PtRow m.M v.rb
+  -- Oracle.Sound O m d: every claim at ONE depth d, of values in scope at d (section 11)
+  conv      : a.GoodAt env d → b.GoodAt env d → O.conv a b = some true → ConvAt m.M d a.rb b.rb
+  inferFull : v.GoodAt env d → O.inferFull v = some t → InferAt m.M d v.rb t.rb ∧ t.GoodAt env d
+  inferIO   : v.GoodAt env d → O.inferIO v = some t → InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d
+  isProof   : v.GoodAt env d → O.isProof v = some true → PtAt m.M d v.rb
   case3     : env.find? cj = some (.ctorInfo cvj cnP cnF T) → O.case3 isK T us = some false →
               ∀ φ, IotaCaseSem env m.M φ isK cvj us false
 ```
 
-`none` is an error and propagates; `InferRowIO M e t := ∀ φ d, InferSemIO M φ d e t`;
-`PtRow M e := ∀ φ d, Frame d e → ∀ σ, FvarsOk M φ σ e → WellDenoted M φ σ ρ₀ e → eval M φ σ ρ₀
+`none` is an error and propagates; `Val.GoodAt env d v` is `Val.Good env v` and `v.Below d`; `XAt M d …` is the row `X` at the one
+depth `d` (`InferIOAt M d e t := ∀ φ, InferSemIO M φ d e t`);
+`PtAt M d e := ∀ φ, Frame d e → ∀ σ, FvarsOk M φ σ e → WellDenoted M φ σ ρ₀ e → eval M φ σ ρ₀
 e = pt`.
 
 **Tying the knot.** The oracle is a plain record of functions and `whnfM O env n` has its own
@@ -462,8 +465,8 @@ How each field is discharged:
   subject is `v.rb`.
 - `inferIO`: either the io row of cheap inference, or `inferFull`'s row through
   `IORelN.of_mem`.
-- `isProof`: `PtRow.of_full` (full rows of the subject and of its type, and the type's type
-  reducing to a sort that is zero at every valuation), or `PtRow.of_io` where a `PropPt` of
+- `isProof`: `PtAt.of_full` (full rows of the subject and of its type, and the type's type
+  reducing to a sort that is zero at every valuation), or `PtAt.of_io` where a `PropPt` of
   the io type is at hand (mismatch 6 of section 9: con-leche's own `prop_pt_io` needs
   derivations).
 - `case3`: `false` only where (a) `isK`, or the family's record says never zero at this
@@ -481,7 +484,7 @@ model of a telescope walk on values (`pi_dom` is `eval ty ⟨inst, slots⟩`, `p
 `eval b (trimFor b ⟨inst, a :: slots⟩)`, with `clos_forallE` and `clos_cons` for the
 readbacks).
 
-## 11. Depths: what unit 3 must change in the row format (found at the end of unit 2)
+## 11. Depths: rows hold from the frame's depth only (found at the end of unit 2; applied to it)
 
 **Finding.** Every row of `Sem.lean` and every field of `Oracle.Sound` is quantified over ALL
 depths `d` (`∀ φ d, InferSemFull M φ d e t`). Membership rows produced under a binder cannot
@@ -521,19 +524,23 @@ rules at `d = vd(f)`, and `Below` gives `Frame`. Top-level terms are closed (`Be
 every depth. V_LAMTY reads back as `.forallE dom.rb ((rb t).abstract1 l)` with `l` the level
 of the canonical variable.
 
-**What this does to unit 2.** Nothing in its proofs depends on the quantifier: every use of an
-oracle row in `Iota`, `Rescue`, `Lit`, `Whnf` is at the same `(φ, d)` as the conclusion
-(checked while writing them: `iotaFire_sound` starts with `intro φ d` and feeds that `d` to
-every certificate; the rescues use the io row and the reduction of the type at the subject's
-`d`). The change is mechanical:
+**Applied to unit 2 (done).** Nothing in its proofs depended on the quantifier: every use of
+an oracle row in `Iota`, `Rescue`, `Lit`, `Whnf` is at the same `(φ, d)` as the conclusion.
 
-1. add `NM/Below.lean` (`Val.Below`, monotone, kept by `eval`, `trimFor`, the steps, `mkApp`,
-   `headArgs`, `evalHeadArgs`: the mirror of `NM/Res.lean`; δ bodies and rule bodies are
-   closed, so they are `Below` every depth given their frame's slots are);
-2. add `below : v.Below d` to the side conditions (`Val.Good env d v`), state `Oracle.Sound`
-   and every theorem of unit 2 at a fixed `d` (`RedFn`, `AppFn`, `machine_sound`), with the
-   results `Below d`;
-3. the `∀ d` rows of `MachineSound` stay for the top-level entries only.
+1. `NM/Below.lean`: `Val.Below`, `Belows`, monotone (`Val.Below.mono`), kept by `eval`
+   (`eval_below`, `evalTrim_below`, `evalHeadArgs_below`), `mkApp`, `headArgs`, β, ζ, proj;
+   a δ body is `Below` every depth (`deltaBody_below`).
+2. `Val.GoodAt env d v` = `Val.Good env v` + `v.Below d`; `Goods env d`; the rows at a depth
+   `RedAt`, `RedAtU`, `ConvAt`, `InferAt`, `InferIOAt`, `PtAt`; `Oracle.Sound O m d`; every
+   theorem of unit 2 is stated at a fixed `d` and returns `GoodAt env d`:
+   `whnf_sound : O.Sound m d → v.GoodAt env d → whnfM O env n v = some r →
+   RedAt m.M d v.rb r.rb ∧ r.GoodAt env d`.
+3. The `∀ d` rows of `MachineSound` (`Sem.lean`) are untouched: they are for top-level entries,
+   whose values are closed, hence `Below` every depth.
 
-This is the FIRST task of unit 3; `Oracle.Sound` as written in section 10 is the special case
-"all values closed" and is too strong for inference under binders to discharge.
+**Left for unit 3.** `vd` and `fresh` (`NM/Canon.lean`, M3) with `v.Below (vd v)`; the opened
+variable `Val.var l dom` is `Below (l+1)` when `dom.Below l`; the binder rules then take the
+body's row at depth `l+1` from an oracle sound at `l+1` and conclude at `l`, and weaken to any
+`d ≥ l` only where a caller needs it (weakening a row in `d` needs `Frame` monotone plus
+`Below`, since `RedSem`'s premise is `Frame d e`). The knot (section 10) is therefore tied by
+fuel level AND for all depths at once: `∀ d, (oracleAt k).Sound m d`.

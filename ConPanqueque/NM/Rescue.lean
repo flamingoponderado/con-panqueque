@@ -27,7 +27,7 @@ open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model SetTheory
 open ConLeche.Model.Rules ConLeche.Rules
 
 universe w
-variable {V : Type w} [SetTheory V]
+variable {V : Type w} [SetTheory V] {d : Nat}
 
 /-! ## Values that do not read back as a Π -/
 
@@ -109,11 +109,11 @@ theorem frame_fab {d : Nat} {major : Expr} (c : Name) (us : List Level) {xs : Li
 
 /-- **The K rule's row**: the major is a proof, so the reduction claims nothing beyond the
 fabrication's frame. -/
-theorem rescueK_row {M : Name → List Nat → V} {major fab : Expr} (hpt : PtRow M major)
-    (hfab : ∀ d, Sem.Frame d major → Sem.Frame d fab ∧ LeavesSub fab major) : RedRow M major fab := by
-  intro φ d hfM
-  obtain ⟨hfF, hsub⟩ := hfab d hfM
-  exact ⟨hfF, hsub, fun σ hσ hg hne => absurd (hpt φ d hfM σ hσ hg) hne⟩
+theorem rescueK_row {M : Name → List Nat → V} {major fab : Expr} (hpt : PtAt M d major)
+    (hfab : Sem.Frame d major → Sem.Frame d fab ∧ LeavesSub fab major) : RedAt M d major fab := by
+  intro φ hfM
+  obtain ⟨hfF, hsub⟩ := hfab hfM
+  exact ⟨hfF, hsub, fun σ hσ hg hne => absurd (hpt φ hfM σ hσ hg) hne⟩
 
 /-! ## The machine's steps -/
 
@@ -217,19 +217,20 @@ def majorToCtor (O : Oracle) (env : Env) (wc wh : Val → Option Val) (c : Name)
 /-! ## Soundness -/
 
 theorem const_good {env : Env} {c : Name} (h : (env.find? c).isSome = true) (us : List Level) :
-    (Val.const c us).Good env := ⟨trivial, rfl, h⟩
+    (Val.const c us).GoodAt env d := ⟨⟨trivial, rfl, h⟩, trivial⟩
 
-theorem mkApp_good {env : Env} {f : Val} {more : List Val} (hf : f.Good env)
-    (hm : Goods env more) : (mkApp f more).Good env :=
-  ⟨WF_mkApp hf.wf hf.nd hm.wfs hm.nd, isDummy_mkApp hf.nd, Res_mkApp hf.res hm.ress⟩
+theorem mkApp_good {env : Env} {f : Val} {more : List Val} (hf : f.GoodAt env d)
+    (hm : Goods env d more) : (mkApp f more).GoodAt env d :=
+  ⟨⟨WF_mkApp hf.wf hf.nd hm.wfs hm.nd, isDummy_mkApp hf.nd, Res_mkApp hf.res hm.ress⟩,
+    Below_mkApp hf.below hm.belows⟩
 
-theorem rescueK_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m)
+theorem rescueK_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m d)
     {wh : Val → Option Val} {major r : Val} {ctor : Name} {cvj : ConstantVal} {cnP : Nat}
-    {T : Name} (hmaj : major.Good env) (hctor : (env.find? ctor).isSome = true)
-    (hwh : ∀ x y, x.Good env → wh x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
+    {T : Name} (hmaj : major.GoodAt env d) (hctor : (env.find? ctor).isSome = true)
+    (hwh : ∀ x y, x.GoodAt env d → wh x = some y → RedAt m.M d x.rb y.rb ∧ y.GoodAt env d)
     (h : rescueK O wh major ctor cvj cnP T = some r) :
-    RedRow m.M major.rb r.rb ∧ r.Good env := by
-  have refl : RedRow m.M major.rb major.rb ∧ major.Good env := ⟨fun _ _ => Red.refl_sound, hmaj⟩
+    RedAt m.M d major.rb r.rb ∧ r.GoodAt env d := by
+  have refl : RedAt m.M d major.rb major.rb ∧ major.GoodAt env d := ⟨fun _ => Red.refl_sound, hmaj⟩
   unfold rescueK at h
   split at h
   · exact nomatch h
@@ -256,11 +257,11 @@ theorem rescueK_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Soun
   · obtain rfl := Option.some.inj h; exact refl
   rename_i hprf
   obtain rfl := Option.some.inj h
-  have hfabG : (mkApp (.const ctor ust) (targs.take cnP)).Good env :=
+  have hfabG : (mkApp (.const ctor ust) (targs.take cnP)).GoodAt env d :=
     mkApp_good (const_good hctor ust) (htargs.take cnP)
-  refine ⟨rescueK_row (hO.isProof hmaj hprf) fun d hfM => ?_, hfabG⟩
-  obtain ⟨hft, hsub, -⟩ := hio (fun _ => 0) d hfM
-  obtain ⟨hft', hsub', -⟩ := hred (fun _ => 0) d hft
+  refine ⟨rescueK_row (hO.isProof hmaj hprf) fun hfM => ?_, hfabG⟩
+  obtain ⟨hft, hsub, -⟩ := hio (fun _ => 0) hfM
+  obtain ⟨hft', hsub', -⟩ := hred (fun _ => 0) hft
   rw [rb_mkApp]
   refine frame_fab ctor ust fun x hx => ?_
   have hx' : x ∈ tmaj.rb.getAppArgs := by
@@ -273,18 +274,18 @@ theorem rescueK_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Soun
   obtain ⟨h1, h2⟩ := Frame.spine hft' x hx'
   exact ⟨h1, LeavesSub.trans (LeavesSub.trans h2 hsub') hsub⟩
 
-theorem rescueEta_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m)
+theorem rescueEta_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m d)
     {wh : Val → Option Val} {major r : Val} {recName : Name} {cv : ConstantVal} {mI rP : Nat}
     {isK : Bool} {rl : RecRule} {cvj : ConstantVal} {cnP cnF : Nat} {T : Name}
-    {cvT : ConstantVal} {caps : IndCaps} {tbl : ProjTable} (hmaj : major.Good env)
+    {cvT : ConstantVal} {caps : IndCaps} {tbl : ProjTable} (hmaj : major.GoodAt env d)
     (hrec : env.find? recName = some (.recInfo cv mI rP isK [rl]))
     (hctor : env.find? rl.ctor = some (.ctorInfo cvj cnP cnF T))
     (hind : env.find? T = some (.indInfo cvT caps))
     (heta : etaRescueTable? (env.findTable? T) rl.ctor cvj cvT caps = some tbl)
-    (hwh : ∀ x y, x.Good env → wh x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
+    (hwh : ∀ x y, x.GoodAt env d → wh x = some y → RedAt m.M d x.rb y.rb ∧ y.GoodAt env d)
     (h : rescueEta O wh major T cvT tbl = some r) :
-    RedRow m.M major.rb r.rb ∧ r.Good env := by
-  have refl : RedRow m.M major.rb major.rb ∧ major.Good env := ⟨fun _ _ => Red.refl_sound, hmaj⟩
+    RedAt m.M d major.rb r.rb ∧ r.GoodAt env d := by
+  have refl : RedAt m.M d major.rb major.rb ∧ major.GoodAt env d := ⟨fun _ => Red.refl_sound, hmaj⟩
   unfold rescueEta at h
   split at h
   · exact nomatch h
@@ -312,15 +313,16 @@ theorem rescueEta_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.So
   obtain rfl := Option.some.inj h
   obtain ⟨-, -, hectr, -⟩ := etaRescueTable?_inv heta
   have hTs : (env.find? T').isSome = true := by rw [hind]; rfl
-  have hprojs : Goods env (etaProjVals T' major tbl.numFields) := by
+  have hprojs : Goods env d (etaProjVals T' major tbl.numFields) := by
     intro x hx
     simp only [etaProjVals, List.mem_map] at hx
     obtain ⟨j, -, rfl⟩ := hx
-    exact ⟨by rw [Val.WF]; exact ⟨hmaj.wf, hmaj.nd⟩, rfl, by rw [Val.Res]; exact ⟨hTs, hmaj.res⟩⟩
+    exact ⟨⟨by rw [Val.WF]; exact ⟨hmaj.wf, hmaj.nd⟩, rfl, by rw [Val.Res]; exact ⟨hTs, hmaj.res⟩⟩,
+      by rw [Val.Below]; exact hmaj.below⟩
   have hfabG : (mkApp (.const tbl.ctor ust)
-      (targs ++ etaProjVals T' major tbl.numFields)).Good env :=
+      (targs ++ etaProjVals T' major tbl.numFields)).GoodAt env d :=
     mkApp_good (const_good (by rw [hectr, hctor]; rfl) ust) (htargs.append hprojs)
-  refine ⟨fun φ d hfM => ?_, hfabG⟩
+  refine ⟨fun φ hfM => ?_, hfabG⟩
   have htrb : tmaj.rb = Expr.mkAppN (.const T' ust) (rbs targs) := Val.rb_of_headArgs hha
   have hga : tmaj.rb.getAppArgs = rbs targs := by rw [htrb]; exact getAppArgs_const_spine _ _ _
   have hfabrb : (mkApp (.const tbl.ctor ust) (targs ++ etaProjVals T' major tbl.numFields)).rb =
@@ -328,7 +330,7 @@ theorem rescueEta_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.So
         (etaFabArgsE T' tmaj.rb.getAppArgs major.rb tbl.numFields) := by
     rw [rb_mkApp, rbs_append, rbs_etaProjVals, hga]; rfl
   have hio' : InferSemIO m.M φ d major.rb tmaj.rb :=
-    InferSemIO.red (hio φ d) (hred φ d) (Val.neverPi_rb hnp)
+    InferSemIO.red (hio φ) (hred φ) (Val.neverPi_rb hnp)
   obtain ⟨hft', hsub', -⟩ := hio' hfM
   -- the fabrication's frame
   obtain ⟨hfF, hsubF⟩ : Sem.Frame d (Expr.mkAppN (.const tbl.ctor ust)
@@ -349,10 +351,10 @@ theorem rescueEta_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.So
     (List.all_eq_true.mpr fun l hl => by simpa using hsubF l hl) hfM
 
 theorem peekCtor_sound {env : Env} (M : Name → List Nat → V) {wc : Val → Option Val} {v r : Val}
-    (hv : v.Good env)
-    (hwc : ∀ x y, x.Good env → wc x = some y → RedRow M x.rb y.rb ∧ y.Good env)
-    (h : peekCtor env wc v = some r) : RedRow M v.rb r.rb ∧ r.Good env := by
-  have refl : RedRow M v.rb v.rb ∧ v.Good env := ⟨fun _ _ => Red.refl_sound, hv⟩
+    (hv : v.GoodAt env d)
+    (hwc : ∀ x y, x.GoodAt env d → wc x = some y → RedAt M d x.rb y.rb ∧ y.GoodAt env d)
+    (h : peekCtor env wc v = some r) : RedAt M d v.rb r.rb ∧ r.GoodAt env d := by
+  have refl : RedAt M d v.rb v.rb ∧ v.GoodAt env d := ⟨fun _ => Red.refl_sound, hv⟩
   unfold peekCtor at h
   split at h
   · split at h
@@ -363,19 +365,19 @@ theorem peekCtor_sound {env : Env} (M : Name → List Nat → V) {wc : Val → O
   · obtain rfl := Option.some.inj h; exact refl
 
 /-- **`major_to_ctor` is sound.** -/
-theorem majorToCtor_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m)
-    {wc wh : Val → Option Val} {c : Name} {v r : Val} (hv : v.Good env)
-    (hwc : ∀ x y, x.Good env → wc x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
-    (hwh : ∀ x y, x.Good env → wh x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
-    (h : majorToCtor O env wc wh c v = some r) : RedRow m.M v.rb r.rb ∧ r.Good env := by
+theorem majorToCtor_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m d)
+    {wc wh : Val → Option Val} {c : Name} {v r : Val} (hv : v.GoodAt env d)
+    (hwc : ∀ x y, x.GoodAt env d → wc x = some y → RedAt m.M d x.rb y.rb ∧ y.GoodAt env d)
+    (hwh : ∀ x y, x.GoodAt env d → wh x = some y → RedAt m.M d x.rb y.rb ∧ y.GoodAt env d)
+    (h : majorToCtor O env wc wh c v = some r) : RedAt m.M d v.rb r.rb ∧ r.GoodAt env d := by
   unfold majorToCtor at h
   split at h
   · exact nomatch h
   rename_i major hpeek
   obtain ⟨hrow, hmaj⟩ := peekCtor_sound m.M hv hwc hpeek
-  have refl : RedRow m.M v.rb major.rb ∧ major.Good env := ⟨hrow, hmaj⟩
-  have step : ∀ r' : Val, (RedRow m.M major.rb r'.rb ∧ r'.Good env) →
-      RedRow m.M v.rb r'.rb ∧ r'.Good env := fun r' hr => ⟨hrow.trans hr.1, hr.2⟩
+  have refl : RedAt m.M d v.rb major.rb ∧ major.GoodAt env d := ⟨hrow, hmaj⟩
+  have step : ∀ r' : Val, (RedAt m.M d major.rb r'.rb ∧ r'.GoodAt env d) →
+      RedAt m.M d v.rb r'.rb ∧ r'.GoodAt env d := fun r' hr => ⟨hrow.trans hr.1, hr.2⟩
   split at h
   · obtain rfl := Option.some.inj h; exact refl
   split at h

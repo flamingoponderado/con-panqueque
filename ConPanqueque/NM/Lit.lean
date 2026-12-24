@@ -29,7 +29,7 @@ open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model SetTheory
 open ConLeche.Model.Rules ConLeche.Rules
 
 universe w
-variable {V : Type w} [SetTheory V]
+variable {V : Type w} [SetTheory V] {d : Nat}
 
 /-! ## A `Nat` literal in constructor form -/
 
@@ -39,22 +39,23 @@ def litToCtor : Val → Val
   | .lit (.natVal (n + 1)) => .app (.const natSuccName []) [.lit (.natVal n)]
   | v => v
 
-theorem litToCtor_sound {env : Env} (M : Name → List Nat → V) {v : Val} (hv : v.Good env) :
-    RedRow M v.rb (litToCtor v).rb ∧ (litToCtor v).Good env := by
-  have refl : RedRow M v.rb v.rb ∧ v.Good env := ⟨fun _ _ => Red.refl_sound, hv⟩
+theorem litToCtor_sound {env : Env} (M : Name → List Nat → V) {v : Val} (hv : v.GoodAt env d) :
+    RedAt M d v.rb (litToCtor v).rb ∧ (litToCtor v).GoodAt env d := by
+  have refl : RedAt M d v.rb v.rb ∧ v.GoodAt env d := ⟨fun _ => Red.refl_sound, hv⟩
   unfold litToCtor
   split
   · have hres := hv.res
     simp only [Val.Res, Verify.Res, Expr.constsResolve, Bool.and_eq_true] at hres
-    exact ⟨fun φ d => (Red.natLit_soundU (n := 0)).cond, trivial, rfl, hres.1.2⟩
+    exact ⟨fun φ => (Red.natLit_soundU (n := 0)).cond, ⟨trivial, rfl, hres.1.2⟩, trivial⟩
   · rename_i n
     have hres := hv.res
     have hres' := hres
     simp only [Val.Res, Verify.Res, Expr.constsResolve, Bool.and_eq_true] at hres'
-    refine ⟨fun φ d => (Red.natLit_soundU (n := n + 1)).cond, ?_, rfl, ?_⟩
+    refine ⟨fun φ => (Red.natLit_soundU (n := n + 1)).cond, ⟨?_, rfl, ?_⟩, ?_⟩
     · simp [Val.WF, WFs, Val.isDummy]
     · simp only [Val.Res, Ress, and_true]
       exact ⟨hres'.2, hres⟩
+    · simp [Val.Below, Belows]
   · exact refl
 
 /-! ## `Nat` acceleration -/
@@ -110,16 +111,16 @@ def reduceNat (env : Env) (wh : Val → Option Val) (v : Val) : Option (Option V
   | _ => some none
 
 theorem natLit_good {env : Env} (h : natLitStored env = true) (n : Nat) :
-    (Val.lit (.natVal n)).Good env := by
-  refine ⟨trivial, rfl, ?_⟩
+    (Val.lit (.natVal n)).GoodAt env d := by
+  refine ⟨⟨trivial, rfl, ?_⟩, trivial⟩
   simp only [natLitStored, Bool.and_eq_true] at h
   simp only [Val.Res, Verify.Res, Expr.constsResolve, Bool.and_eq_true]
   exact h
 
 theorem reduceNat_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    {wh : Val → Option Val} {v r : Val} (hv : v.Good env)
-    (hwh : ∀ x y, x.Good env → wh x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
-    (h : reduceNat env wh v = some (some r)) : RedRow m.M v.rb r.rb ∧ r.Good env := by
+    {wh : Val → Option Val} {v r : Val} (hv : v.GoodAt env d)
+    (hwh : ∀ x y, x.GoodAt env d → wh x = some y → RedAt m.M d x.rb y.rb ∧ y.GoodAt env d)
+    (h : reduceNat env wh v = some (some r)) : RedAt m.M d v.rb r.rb ∧ r.GoodAt env d := by
   unfold reduceNat at h
   split at h
   · rename_i c a
@@ -135,7 +136,7 @@ theorem reduceNat_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
         split at h
         · rename_i n hn
           obtain rfl := Option.some.inj (Option.some.inj h)
-          exact ⟨fun φ d => Red.natSucc_sound m (hin φ) hst (hrow φ d) (Val.rawNat?_rb hn),
+          exact ⟨fun φ => Red.natSucc_sound m (hin φ) hst (hrow φ) (Val.rawNat?_rb hn),
             natLit_good hst _⟩
         · exact nomatch h
     · exact nomatch h
@@ -162,10 +163,10 @@ theorem reduceNat_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
             · rename_i n₂ hn₂
               have h' := Option.some.inj h
               have key : ∀ e : Expr, natOpResult c n₁ n₂ = some e → r.rb = e →
-                  RedRow m.M (Val.app (.const c []) [a, b]).rb r.rb := by
-                intro e he hre φ d
+                  RedAt m.M d (Val.app (.const c []) [a, b]).rb r.rb := by
+                intro e he hre φ
                 rw [hre]
-                exact Red.natOp_sound m (hin φ) hc (hrowa φ d) (Val.rawNat?_rb hn₁) (hrowb φ d)
+                exact Red.natOp_sound m (hin φ) hc (hrowa φ) (Val.rawNat?_rb hn₁) (hrowb φ)
                   (Val.rawNat?_rb hn₂) he
               unfold natResult at h'
               split at h'
@@ -179,7 +180,7 @@ theorem reduceNat_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
                 split at h'
                 · rename_i hk
                   obtain rfl := Option.some.inj h'
-                  exact ⟨key _ hres rfl, trivial, rfl, hk⟩
+                  exact ⟨key _ hres rfl, ⟨trivial, rfl, hk⟩, trivial⟩
                 · exact nomatch h'
               · exact nomatch h'
     · exact nomatch h
@@ -191,9 +192,9 @@ theorem reduceNat_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
 itself. -/
 theorem evalClosed_good {env : Env} {e : Expr} {v : Val} (hcl : e.looseBVarsBounded 0 = true)
     (hr : Verify.Res env e) (h : eval e (Frame.root Inst.id) = some v) :
-    v.rb = e ∧ v.Good env := by
+    v.rb = e ∧ v.GoodAt env d := by
   obtain ⟨h1, h2⟩ := eval_good (fr := Frame.root Inst.id) ⟨trivial, Covers.of_closed hcl _⟩ hr
-    trivial h
+    trivial trivial h
   refine ⟨?_, h2⟩
   rw [h1]
   show clos e Inst.id (rbs []) = e
@@ -250,9 +251,9 @@ def reduceByte (env : Env) (wh : Val → Option Val) (v : Val) : Option (Option 
   | _ => some none
 
 theorem reduceByte_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    {wh : Val → Option Val} {v r : Val} (hv : v.Good env)
-    (hwh : ∀ x y, x.Good env → wh x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
-    (h : reduceByte env wh v = some (some r)) : RedRow m.M v.rb r.rb ∧ r.Good env := by
+    {wh : Val → Option Val} {v r : Val} (hv : v.GoodAt env d)
+    (hwh : ∀ x y, x.GoodAt env d → wh x = some y → RedAt m.M d x.rb y.rb ∧ y.GoodAt env d)
+    (h : reduceByte env wh v = some (some r)) : RedAt m.M d v.rb r.rb ∧ r.GoodAt env d := by
   unfold reduceByte at h
   split at h
   · rename_i c a
@@ -268,7 +269,7 @@ theorem reduceByte_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesIn
         split at h
         · rename_i b hb
           obtain rfl := Option.some.inj (Option.some.inj h)
-          exact ⟨fun φ d => Red.byteSize_sound m (hin φ) hst (hrow φ d) (Val.rawBytes?_rb hb),
+          exact ⟨fun φ => Red.byteSize_sound m (hin φ) hst (hrow φ) (Val.rawBytes?_rb hb),
             natLit_good (natLitStored_of_byte hst) _⟩
         · exact nomatch h
     · exact nomatch h
@@ -294,8 +295,8 @@ theorem reduceByte_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesIn
             · exact nomatch h
             · rename_i n hn
               obtain rfl := Option.some.inj (Option.some.inj h)
-              exact ⟨fun φ d => Red.byteGet_sound m (hin φ) hst (hrowa φ d)
-                  (Val.rawBytes?_rb hb) (hrowi φ d) (Val.rawNat?_rb hn),
+              exact ⟨fun φ => Red.byteGet_sound m (hin φ) hst (hrowa φ)
+                  (Val.rawBytes?_rb hb) (hrowi φ) (Val.rawNat?_rb hn),
                 natLit_good (natLitStored_of_byte hst) _⟩
     · exact nomatch h
   · exact nomatch h
@@ -307,9 +308,9 @@ def reduceLit (env : Env) (wh : Val → Option Val) (v : Val) : Option (Option V
   | r => r
 
 theorem reduceLit_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    {wh : Val → Option Val} {v r : Val} (hv : v.Good env)
-    (hwh : ∀ x y, x.Good env → wh x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
-    (h : reduceLit env wh v = some (some r)) : RedRow m.M v.rb r.rb ∧ r.Good env := by
+    {wh : Val → Option Val} {v r : Val} (hv : v.GoodAt env d)
+    (hwh : ∀ x y, x.GoodAt env d → wh x = some y → RedAt m.M d x.rb y.rb ∧ y.GoodAt env d)
+    (h : reduceLit env wh v = some (some r)) : RedAt m.M d v.rb r.rb ∧ r.GoodAt env d := by
   unfold reduceLit at h
   split at h
   · exact reduceByte_sound m hin hv hwh h
@@ -334,7 +335,7 @@ def projLit (env : Env) (s : Name) (i : Nat) (c : Val) : Option Val :=
 
 theorem projLit_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) {s : Name}
     {i : Nat} {c r : Val} (h : projLit env s i c = some r) :
-    RedRow m.M (Val.proj s i c).rb r.rb ∧ r.Good env := by
+    RedAt m.M d (Val.proj s i c).rb r.rb ∧ r.GoodAt env d := by
   unfold projLit at h
   split at h
   · rename_i str
@@ -342,7 +343,7 @@ theorem projLit_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInput
     · rename_i hc
       obtain ⟨rfl, rfl, hst, ht⟩ := hc
       obtain rfl := Option.some.inj h
-      refine ⟨fun φ d => Red.strProj_sound m (hin φ) hst ht, trivial, rfl, ?_⟩
+      refine ⟨fun φ => Red.strProj_sound m (hin φ) hst ht, ⟨trivial, rfl, ?_⟩, trivial⟩
       simp only [strLitStored, Bool.and_eq_true] at hst
       simp only [Val.Res, Verify.Res, Expr.constsResolve]
       exact hst.1.1
@@ -352,7 +353,7 @@ theorem projLit_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInput
     · rename_i hc
       obtain ⟨rfl, rfl, hst, ht⟩ := hc
       obtain ⟨h1, h2⟩ := evalClosed_good (byteLitData_looseBVars b 0) (Verify.res_byteLitData hst) h
-      refine ⟨fun φ d => ?_, h2⟩
+      refine ⟨fun φ => ?_, h2⟩
       rw [h1]
       exact Red.byteProj_sound m (hin φ) hst ht
     · exact nomatch h
@@ -365,8 +366,8 @@ def strOfListVal (env : Env) (s : String) : Option Val :=
   if ofListOn env = true then eval (strLitOfList s) (Frame.root Inst.id) else none
 
 theorem strOfListVal_sound {env : Env} (m : EnvModel V env) {s : String} {r : Val}
-    (hl : (Val.lit (.strVal s)).Good env) (h : strOfListVal env s = some r) :
-    RedRowU m.M (Val.lit (.strVal s)).rb r.rb ∧ r.Good env := by
+    (hl : (Val.lit (.strVal s)).GoodAt env d) (h : strOfListVal env s = some r) :
+    RedAtU m.M d (Val.lit (.strVal s)).rb r.rb ∧ r.GoodAt env d := by
   unfold strOfListVal at h
   split at h
   · rename_i ho
@@ -374,7 +375,7 @@ theorem strOfListVal_sound {env : Env} (m : EnvModel V env) {s : String} {r : Va
     rw [Val.Res] at hres
     obtain ⟨h1, h2⟩ := evalClosed_good (strLitOfList_looseBVars s 0)
       (Verify.res_strLitOfList hres ho) h
-    refine ⟨fun φ d => ?_, h2⟩
+    refine ⟨fun φ => ?_, h2⟩
     rw [h1]
     exact Red.strOfList_soundU m ho
   · exact nomatch h

@@ -17,8 +17,9 @@ rescues of a major call.
   head by the full `whnf` of its subject.
 * `whnf` — `whnfCore`, then `reduceLit` (`Nat` and byte array acceleration), then δ (`deltaStep` and `apply_all`), repeated.
 
-`whnf_sound`: for every sound oracle and every fuel, a successful run is a `RedRow` between
-readbacks and keeps `Val.Good`.
+`whnf_sound`: at every depth `d`, for every oracle sound at `d` and every fuel, a successful
+run on a value in scope at `d` is a `RedAt … d` between readbacks and keeps `Val.GoodAt`
+(PROOF-ARCH §11; closed values are in scope at every depth, which gives `RedRow`).
 -/
 
 namespace NM
@@ -26,19 +27,16 @@ open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model SetTheory
 open ConLeche.Model.Rules ConLeche.Rules
 
 universe w
-variable {V : Type w} [SetTheory V]
+variable {V : Type w} [SetTheory V] {d : Nat}
 
 /-- The claim of a reduction function: a row between readbacks, side conditions kept. -/
-def RedFn {env : Env} (m : EnvModel V env) (f : Val → Option Val) : Prop :=
-  ∀ x y, x.Good env → f x = some y → RedRow m.M x.rb y.rb ∧ y.Good env
+def RedFn {env : Env} (m : EnvModel V env) (d : Nat) (f : Val → Option Val) : Prop :=
+  ∀ x y, x.GoodAt env d → f x = some y → RedAt m.M d x.rb y.rb ∧ y.GoodAt env d
 
 /-- The claim of an application function. -/
-def AppFn {env : Env} (m : EnvModel V env) (ap : Val → List Val → Option Val) : Prop :=
-  ∀ f args r, f.Good env → Goods env args → ap f args = some r →
-    RedRow m.M (Expr.mkAppN f.rb (rbs args)) r.rb ∧ r.Good env
-
-theorem redRow_refl (M : Name → List Nat → V) (e : Expr) : RedRow M e e :=
-  fun _ _ => Red.refl_sound
+def AppFn {env : Env} (m : EnvModel V env) (d : Nat) (ap : Val → List Val → Option Val) : Prop :=
+  ∀ f args r, f.GoodAt env d → Goods env d args → ap f args = some r →
+    RedAt m.M d (Expr.mkAppN f.rb (rbs args)) r.rb ∧ r.GoodAt env d
 
 /-! ## δ: the lookup functions -/
 
@@ -88,8 +86,8 @@ theorem deltaStep_isSome_of_unfoldable {env : Env} {v : Val} {x : Option Nat × 
 /-- **δ is sound, unconditionally** (`MachineSound.unfold`'s row, for the step before
 `reapply`; the machine's `unfold` continues with `apply_all`, whose β is conditional). -/
 theorem deltaStep_sound {env : Env} (m : EnvModel V env) {v body : Val} {args : List Val}
-    (hv : v.Good env) (h : deltaStep env v = some (body, args)) :
-    RedRowU m.M v.rb (Expr.mkAppN body.rb (rbs args)) ∧ body.Good env ∧ Goods env args := by
+    (hv : v.GoodAt env d) (h : deltaStep env v = some (body, args)) :
+    RedAtU m.M d v.rb (Expr.mkAppN body.rb (rbs args)) ∧ body.GoodAt env d ∧ Goods env d args := by
   unfold deltaStep at h
   split at h
   · rename_i c us as hha
@@ -98,7 +96,8 @@ theorem deltaStep_sound {env : Env} (m : EnvModel V env) {v body : Val} {args : 
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
     obtain ⟨h1, h2, h3⟩ := deltaBody_sound m hb (rbs as)
     rw [Val.rb_of_headArgs hha]
-    exact ⟨h1, ⟨h2, h3, deltaBody_res m.wf hb⟩, (Val.headArgs_good hv hha).2⟩
+    exact ⟨h1.at d, ⟨⟨h2, h3, deltaBody_res m.wf hb⟩, deltaBody_below d hb⟩,
+      (Val.headArgs_good hv hha).2⟩
   · exact nomatch h
 
 /-! ## Projection -/
@@ -110,23 +109,25 @@ def projRed (env : Env) (s : Name) (i : Nat) (c : Val) : Option Val :=
   | none => projLit env s i c
 
 theorem projRed_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) {s : Name}
-    {i : Nat} {c r : Val} (hc : c.Good env) (h : projRed env s i c = some r) :
-    RedRow m.M (Val.proj s i c).rb r.rb ∧ r.Good env := by
+    {i : Nat} {c r : Val} (hc : c.GoodAt env d) (h : projRed env s i c = some r) :
+    RedAt m.M d (Val.proj s i c).rb r.rb ∧ r.GoodAt env d := by
   unfold projRed at h
   split at h
   · rename_i r' hr
     obtain rfl := Option.some.inj h
     obtain ⟨h1, h2, h3⟩ := projStep_sound m hc.wf hr
-    exact ⟨h1, h2, h3, projStep_res hc.res hr⟩
+    exact ⟨h1.at d, ⟨h2, h3, projStep_res hc.res hr⟩, projStep_below hc.below hr⟩
   · exact projLit_sound m hin h
 
 theorem proj_good_inv {env : Env} {s : Name} {i : Nat} {subj : Val}
-    (h : (Val.proj s i subj).Good env) : subj.Good env := by
+    (h : (Val.proj s i subj).GoodAt env d) : subj.GoodAt env d := by
   have hwf := h.wf
   have hres := h.res
+  have hbl := h.below
   rw [Val.WF] at hwf
   rw [Val.Res] at hres
-  exact ⟨hwf.1, hwf.2, hres.2⟩
+  rw [Val.Below] at hbl
+  exact ⟨⟨hwf.1, hwf.2, hres.2⟩, hbl⟩
 
 /-! ## The major's preparation -/
 
@@ -158,9 +159,9 @@ def prepareMajor (O : Oracle) (env : Env) (wc wh : Val → Option Val) (c : Name
         | none => none
         | some m0 => majorToCtor O env wc wh c (litToCtor m0)
 
-theorem prepareMajor_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m)
-    {wc wh : Val → Option Val} (hwc : RedFn m wc) (hwh : RedFn m wh) (c : Name) :
-    RedFn m (prepareMajor O env wc wh c) := by
+theorem prepareMajor_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m d)
+    {wc wh : Val → Option Val} (hwc : RedFn m d wc) (hwh : RedFn m d wh) (c : Name) :
+    RedFn m d (prepareMajor O env wc wh c) := by
   intro v r hv h
   unfold prepareMajor at h
   split at h
@@ -218,18 +219,18 @@ def coreStep (O : Oracle) (env : Env) (ap : Val → List Val → Option Val) (wc
   | .app h args => appStep O env ap wc wh h args
   | _ => some none
 
-theorem app_good_inv {env : Env} {h : Val} {args : List Val} (hv : (Val.app h args).Good env) :
-    h.Good env ∧ Goods env args := Val.headArgs_good (v := .app h args) hv rfl
+theorem app_good_inv {env : Env} {h : Val} {args : List Val} (hv : (Val.app h args).GoodAt env d) :
+    h.GoodAt env d ∧ Goods env d args := Val.headArgs_good (v := .app h args) hv rfl
 
-theorem appStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m)
-    {ap : Val → List Val → Option Val} {wc wh : Val → Option Val} (hap : AppFn m ap)
-    (hwc : RedFn m wc) (hwh : RedFn m wh) {h : Val} {args : List Val} {nx : Val}
-    (hh : h.Good env) (hargs : Goods env args)
+theorem appStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sound m d)
+    {ap : Val → List Val → Option Val} {wc wh : Val → Option Val} (hap : AppFn m d ap)
+    (hwc : RedFn m d wc) (hwh : RedFn m d wh) {h : Val} {args : List Val} {nx : Val}
+    (hh : h.GoodAt env d) (hargs : Goods env d args)
     (hs : appStep O env ap wc wh h args = some (some nx)) :
-    RedRow m.M (Expr.mkAppN h.rb (rbs args)) nx.rb ∧ nx.Good env := by
-  have viaAp : ∀ (f : Val) (as : List Val), f.Good env → Goods env as →
+    RedAt m.M d (Expr.mkAppN h.rb (rbs args)) nx.rb ∧ nx.GoodAt env d := by
+  have viaAp : ∀ (f : Val) (as : List Val), f.GoodAt env d → Goods env d as →
       (ap f as).map some = some (some nx) →
-      RedRow m.M (Expr.mkAppN f.rb (rbs as)) nx.rb ∧ nx.Good env := by
+      RedAt m.M d (Expr.mkAppN f.rb (rbs as)) nx.rb ∧ nx.GoodAt env d := by
     intro f as hf has hm
     rw [Option.map_eq_some_iff] at hm
     obtain ⟨r, hr, heq⟩ := hm
@@ -259,9 +260,9 @@ theorem appStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Soun
   · exact nomatch hs
 
 theorem coreStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    (hO : O.Sound m) {ap : Val → List Val → Option Val} {wc wh : Val → Option Val}
-    (hap : AppFn m ap) (hwc : RedFn m wc) (hwh : RedFn m wh) {v nx : Val} (hv : v.Good env)
-    (hs : coreStep O env ap wc wh v = some (some nx)) : RedRow m.M v.rb nx.rb ∧ nx.Good env := by
+    (hO : O.Sound m d) {ap : Val → List Val → Option Val} {wc wh : Val → Option Val}
+    (hap : AppFn m d ap) (hwc : RedFn m d wc) (hwh : RedFn m d wh) {v nx : Val} (hv : v.GoodAt env d)
+    (hs : coreStep O env ap wc wh v = some (some nx)) : RedAt m.M d v.rb nx.rb ∧ nx.GoodAt env d := by
   unfold coreStep at hs
   split at hs
   · -- ζ
@@ -273,8 +274,11 @@ theorem coreStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ 
     have hres := hv.res
     rw [Val.WF] at hwf
     rw [Val.Res] at hres
+    have hbl := hv.below
+    rw [Val.Below] at hbl
     obtain ⟨h1, h2, h3⟩ := zetaStep_sound m.M (ty := ty) ⟨hwf.2, hwf.1⟩ hz
-    exact ⟨by rw [Val.rb]; exact h1.cond, h2, h3, zetaStep_res (ty := ty) hres.1 hres.2 hz⟩
+    exact ⟨by rw [Val.rb]; exact h1.cond.at d,
+      ⟨h2, h3, zetaStep_res (ty := ty) hres.1 hres.2 hz⟩, zetaStep_below (fr := ⟨inst, slots⟩) hbl hz⟩
   · -- a thunk over an application
     rename_i e inst slots _
     have hwf := hv.wf
@@ -288,9 +292,11 @@ theorem coreStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ 
       obtain rfl := Option.some.inj heq
       obtain ⟨h1, h2, h3⟩ := evalHeadArgs_rb e ⟨inst, slots⟩ hd args ⟨hwf.2, hwf.1⟩ hha
       obtain ⟨h4, h5⟩ := evalHeadArgs_res e ⟨inst, slots⟩ hd args hres.1 hres.2 hha
-      have hargs : Goods env args :=
-        fun x hx => ⟨WFs_iff.mp h3.1 x hx, h3.2 x hx, Ress_iff.mp h5 x hx⟩
-      obtain ⟨h6, h7⟩ := hap hd args r ⟨h2.1, h2.2, h4⟩ hargs hr
+      have hbl := hv.below
+      rw [Val.Below] at hbl
+      obtain ⟨h8, h9⟩ := evalHeadArgs_below e ⟨inst, slots⟩ hd args hbl hha
+      have hargs : Goods env d args := Goods.of h3.1 h3.2 h5 h9
+      obtain ⟨h6, h7⟩ := hap hd args r ⟨⟨h2.1, h2.2, h4⟩, h8⟩ hargs hr
       refine ⟨?_, h7⟩
       rw [Val.rb, show clos e inst (rbs slots) = (Frame.mk inst slots).rb e from rfl, ← h1]
       exact h6
@@ -302,7 +308,7 @@ theorem coreStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ 
     · rename_i c hc
       obtain ⟨h1, h2⟩ := hwc subj c (proj_good_inv hv) hc
       obtain ⟨h3, h4⟩ := projRed_sound m hin h2 (Option.some.inj hs)
-      exact ⟨RedRow.trans (by rw [Val.rb]; exact h1.proj s i) h3, h4⟩
+      exact ⟨RedAt.trans (by rw [Val.rb]; exact h1.proj s i) h3, h4⟩
   · rename_i h args
     obtain ⟨hh, hargs⟩ := app_good_inv hv
     rw [Val.rb]
@@ -382,43 +388,43 @@ end
 end Machine
 
 /-- **The fuel induction of the whole machine.** -/
-theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env)
-    (hin : ∀ φ, RulesInputs m φ) (hO : O.Sound m) : ∀ n : Nat,
-    AppFn m (applyAllM O env n) ∧ (∀ cheap, RedFn m (whnfCoreM O env n cheap)) ∧
-      RedFn m (whnfM O env n) := by
+theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env) (d : Nat)
+    (hin : ∀ φ, RulesInputs m φ) (hO : O.Sound m d) : ∀ n : Nat,
+    AppFn m d (applyAllM O env n) ∧ (∀ cheap, RedFn m d (whnfCoreM O env n cheap)) ∧
+      RedFn m d (whnfM O env n) := by
   intro n
   induction n with
   | zero =>
     refine ⟨fun f args r hf _ h => ?_, fun cheap v r hv h => ?_, fun v r hv h => ?_⟩
     · cases args with
-      | nil => rw [applyAllM] at h; obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hf⟩
+      | nil => rw [applyAllM] at h; obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hf⟩
       | cons _ _ => rw [applyAllM] at h; exact nomatch h
     · rw [whnfCoreM] at h
       split at h
       · exact nomatch h
-      · obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hv⟩
+      · obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hv⟩
     · rw [whnfM] at h
       split at h
-      · obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hv⟩
+      · obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hv⟩
       · exact nomatch h
   | succ n ih =>
     obtain ⟨ihA, ihW, ihH⟩ := ih
     refine ⟨fun f args r hf hargs h => ?_, fun cheap v r hv h => ?_, fun v r hv h => ?_⟩
     · -- apply_all
       cases args with
-      | nil => rw [applyAllM] at h; obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hf⟩
+      | nil => rw [applyAllM] at h; obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hf⟩
       | cons a rest =>
         rw [applyAllM] at h
         have ha := hargs a List.mem_cons_self
-        have hrest : Goods env rest := fun x hx => hargs x (List.mem_cons_of_mem _ hx)
+        have hrest : Goods env d rest := fun x hx => hargs x (List.mem_cons_of_mem _ hx)
         split at h
         · rename_i f' hfo
-          have hhead : RedRow m.M f.rb f'.rb ∧ f'.Good env := by
+          have hhead : RedAt m.M d f.rb f'.rb ∧ f'.GoodAt env d := by
             unfold forceThunk at hfo
             split at hfo
             · exact ihW true _ f' hf hfo
             · obtain rfl := Option.some.inj hfo
-              exact ⟨redRow_refl _ _, hf⟩
+              exact ⟨redAt_refl _ _ _, hf⟩
           obtain ⟨h1, h2⟩ := hhead
           unfold applyHead at h
           split at h
@@ -428,9 +434,9 @@ theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env)
               obtain ⟨h3, h4, h5, h6, h7⟩ :=
                 betaStep_sound m.M h2.wf ha.wf ha.nd hrest.wfs hrest.nd hb
               obtain ⟨h8, h9⟩ := betaStep_res h2.res ha.res hrest.ress hb
-              obtain ⟨h10, h11⟩ := ihA z rest' r ⟨h4, h5, h8⟩
-                (fun x hx => ⟨WFs_iff.mp h6 x hx, h7 x hx, Ress_iff.mp h9 x hx⟩) h
-              exact ⟨((h1.spine _).trans h3).trans h10, h11⟩
+              obtain ⟨h12, h13⟩ := betaStep_below h2.below ha.below hrest.belows hb
+              obtain ⟨h10, h11⟩ := ihA z rest' r ⟨⟨h4, h5, h8⟩, h12⟩ (Goods.of h6 h7 h9 h13) h
+              exact ⟨((h1.spine _).trans (h3.at d)).trans h10, h11⟩
             · exact nomatch h
           · obtain rfl := Option.some.inj h
             refine ⟨?_, mkApp_good h2 hargs⟩
@@ -446,7 +452,7 @@ theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env)
         obtain ⟨h3, h4⟩ := ihW cheap nx r h2 h
         exact ⟨h1.trans h3, h4⟩
       · split at h
-        · obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hv⟩
+        · obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hv⟩
         split at h
         · rename_i s i subj args hha
           obtain ⟨hpG, hargs⟩ := Val.headArgs_good hv hha
@@ -455,7 +461,7 @@ theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env)
           rename_i c hc
           obtain ⟨h1, h2⟩ := ihH subj c (proj_good_inv hpG) hc
           split at h
-          · obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hv⟩
+          · obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hv⟩
           rename_i x hx
           obtain ⟨h3, h4⟩ := projRed_sound m hin h2 hx
           split at h
@@ -465,12 +471,12 @@ theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env)
           obtain ⟨h7, h8⟩ := ihW false y r h6 h
           refine ⟨?_, h8⟩
           rw [Val.rb_of_headArgs hha]
-          exact (((RedRow.trans (by rw [Val.rb]; exact h1.proj s i) h3).spine _).trans h5).trans h7
-        · obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hv⟩
+          exact (((RedAt.trans (by rw [Val.rb]; exact h1.proj s i) h3).spine _).trans h5).trans h7
+        · obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hv⟩
     · -- whnf
       rw [whnfM] at h
       split at h
-      · obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hv⟩
+      · obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hv⟩
       split at h
       · exact nomatch h
       rename_i e1 he1
@@ -485,7 +491,7 @@ theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env)
         obtain ⟨h5, h6⟩ := ihH e2 r h4 h
         exact ⟨h3.trans h5, h6⟩
       · split at h
-        · obtain rfl := Option.some.inj h; exact ⟨redRow_refl _ _, hv⟩
+        · obtain rfl := Option.some.inj h; exact ⟨redAt_refl _ _ _, hv⟩
         rename_i body args hd
         obtain ⟨h3, h4, h5⟩ := deltaStep_sound m hv hd
         split at h
@@ -498,23 +504,23 @@ theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env)
 /-- **Weak-head reduction to core normal form is sound** (`MachineSound.whnf`'s row), at
 every fuel, relative to the oracle. -/
 theorem whnfCore_sound' {O : Oracle} {env : Env} (m : EnvModel V env)
-    (hin : ∀ φ, RulesInputs m φ) (hO : O.Sound m) {n : Nat} {cheap : Bool} {v r : Val}
-    (hv : v.Good env) (h : whnfCoreM O env n cheap v = some r) :
-    RedRow m.M v.rb r.rb ∧ r.Good env :=
-  (machine_sound m hin hO n).2.1 cheap v r hv h
+    (hin : ∀ φ, RulesInputs m φ) (hO : O.Sound m d) {n : Nat} {cheap : Bool} {v r : Val}
+    (hv : v.GoodAt env d) (h : whnfCoreM O env n cheap v = some r) :
+    RedAt m.M d v.rb r.rb ∧ r.GoodAt env d :=
+  (machine_sound m d hin hO n).2.1 cheap v r hv h
 
 /-- **Weak-head reduction is sound**, at every fuel, relative to the oracle. -/
 theorem whnf_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    (hO : O.Sound m) {n : Nat} {v r : Val} (hv : v.Good env) (h : whnfM O env n v = some r) :
-    RedRow m.M v.rb r.rb ∧ r.Good env :=
-  (machine_sound m hin hO n).2.2 v r hv h
+    (hO : O.Sound m d) {n : Nat} {v r : Val} (hv : v.GoodAt env d) (h : whnfM O env n v = some r) :
+    RedAt m.M d v.rb r.rb ∧ r.GoodAt env d :=
+  (machine_sound m d hin hO n).2.2 v r hv h
 
 /-- **`apply_all` is sound.** -/
 theorem applyAll_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    (hO : O.Sound m) {n : Nat} {f : Val} {args : List Val} {r : Val} (hf : f.Good env)
-    (hargs : Goods env args) (h : applyAllM O env n f args = some r) :
-    RedRow m.M (Expr.mkAppN f.rb (rbs args)) r.rb ∧ r.Good env :=
-  (machine_sound m hin hO n).1 f args r hf hargs h
+    (hO : O.Sound m d) {n : Nat} {f : Val} {args : List Val} {r : Val} (hf : f.GoodAt env d)
+    (hargs : Goods env d args) (h : applyAllM O env n f args = some r) :
+    RedAt m.M d (Expr.mkAppN f.rb (rbs args)) r.rb ∧ r.GoodAt env d :=
+  (machine_sound m d hin hO n).1 f args r hf hargs h
 
 end NM
 
