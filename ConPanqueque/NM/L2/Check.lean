@@ -328,3 +328,113 @@ end
 end NM.L2
 
 #print axioms NM.L2.sim_checkLamW
+
+/-! ## `check_arg`: the conversion, or `check_lam` under the verdict memo -/
+
+namespace NM.L2
+open ConLeche
+
+section
+variable {env : Env} {tr : Nat → Option Snap} {O : OracleS St}
+
+/-- **`check_ty`** (`13_tc.pk:292-295`, `check_lam` `:306-339`): a value type is converted; a
+λ-type `(n, f)` is checked against the reduction `w` of the type under the verdict memo keyed
+by `(n, f, w)`. -/
+def checkT2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat) (cv2 : Nat → Nat → K Bool)
+    (inf2 : Nat → Nat → K T2) (rec2 : T2 → Nat → K Bool) (T : T2) (A : Nat) : K Bool :=
+  match T with
+  | .val ta => cv2 ta A
+  | .lamTy n f =>
+    K.read (fun s => (s.nodes[n]?).map (·.row)) >>= fun (nr : Option NRec) =>
+      match nr with
+      | some (.lam dn bn) =>
+        wh2 A >>= fun w =>
+          memo2 (getChk2 n f w) (putChk2 n f w) (checkLamW2 ops k cv2 inf2 rec2 dn bn f w)
+      | _ => K.fail .internal
+
+/-- **`check_ty` on ids is one unfolding of L1's `checkS`** at a positive fuel of the callees:
+the second reduction of the type in `checkLamS` is a read of the column `w` on the L1 side. -/
+theorem sim_checkT {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k m : Nat} (hm : 0 < m)
+    {wh2 : Nat → K Nat} (hwh : RedSimW env tr wh2 (whnfS (Policy.trace tr) O env m))
+    {cv2 : Nat → Nat → K Bool} (hcvS : CvSim env tr cv2 O.conv)
+    {inf2 : Nat → Nat → K T2}
+    (hinf : InfSim env tr inf2 fun e fr _ => dropN (inferNS (Policy.trace tr) O env m) e fr)
+    {rec2 : T2 → Nat → K Bool} (hrec : ChkSim env tr rec2 (checkS (Policy.trace tr) O env m))
+    (T : T2) (A : Nat) (x : Val) (TX : TVal) (X : Val) :
+    Sim env tr (fun s => TR s T TX ∧ VR s A X) (checkT2 ops k wh2 cv2 inf2 rec2 T A)
+      (checkS (Policy.trace tr) O env (m + 1) x TX X) fun _ r r' => r' = r := by
+  refine Sim.fix fun s0 hI0 ⟨hT, hA⟩ => ?_
+  cases T with
+  | val ta =>
+    obtain ⟨hta, rfl⟩ := hT
+    show Sim env tr _ (cv2 ta A) (checkS (Policy.trace tr) O env (m + 1) x (.val (absV s0 ta)) X) _
+    rw [checkS]
+    exact (hcvS ta A _ X).pre (by rintro s - rfl; exact ⟨⟨hta, rfl⟩, hA⟩)
+  | lamTy n f =>
+    obtain ⟨⟨hn, hf, hcov⟩, hTX⟩ := hT
+    obtain ⟨e, he⟩ := get_of_lt hn
+    have hkids := hI0.wf.nodes.kids n e he
+    unfold checkT2
+    dsimp only
+    refine Sim.readL fun s0' _ hs => ?_
+    subst hs
+    have hrd : (s0'.nodes[n]?).map (·.row) = some e.row := by rw [he]; rfl
+    rw [hrd]
+    cases hrow : e.row with
+    | lam dn bn =>
+      dsimp only
+      have hdn : dn < s0'.nodes.size :=
+        Nat.lt_trans (hkids dn (by rw [hrow]; simp [NRec.kids])) hn
+      have hbn : bn < s0'.nodes.size :=
+        Nat.lt_trans (hkids bn (by rw [hrow]; simp [NRec.kids])) hn
+      have hN : absN s0'.atoms s0'.nodes n =
+          .lam (absN s0'.atoms s0'.nodes dn) (absN s0'.atoms s0'.nodes bn) := by
+        rw [absN_eq hkids he, hrow]; rfl
+      have hcv : Covers (.lam (absN s0'.atoms s0'.nodes dn) (absN s0'.atoms s0'.nodes bn))
+          (absF s0' f).slots := by rw [← hN]; exact hcov
+      have hnd : NR s0' dn (absN s0'.atoms s0'.nodes dn) := ⟨hdn, rfl⟩
+      have hnb : NR s0' bn (absN s0'.atoms s0'.nodes bn) := ⟨hbn, rfl⟩
+      have hfr : FR s0' f ⟨(absF s0' f).inst, (absF s0' f).slots⟩ := ⟨hf, rfl⟩
+      have hkr : KR s0' (.node n f) (.lam (absN s0'.atoms s0'.nodes dn)
+          (absN s0'.atoms s0'.nodes bn) (absF s0' f).inst (absF s0' f).slots) := by
+        refine ⟨⟨hn, hf⟩, ?_⟩
+        show nodeVal _ _ = _
+        rw [hN]; rfl
+      have hTX' : TX = .lamTy (absN s0'.atoms s0'.nodes dn) (absN s0'.atoms s0'.nodes bn)
+          (absF s0' f).inst (absF s0' f).slots := by
+        rw [← hTX]
+        show lamTyOf _ _ = _
+        rw [hN]; rfl
+      generalize absN s0'.atoms s0'.nodes dn = ty at hcv hnd hkr hTX'
+      generalize absN s0'.atoms s0'.nodes bn = b at hcv hnb hkr hTX'
+      generalize (absF s0' f).inst = inst at hfr hkr hTX'
+      generalize (absF s0' f).slots = slots at hcv hfr hkr hTX'
+      subst hTX'
+      rw [checkS]
+      refine Sim.bindF ((hwh A X).pre (by rintro s - rfl; exact hA))
+        fun w W s1 hI1 hle1 hw => ?_
+      refine (sim_memoChk (L := .lam ty b inst slots) (A := W)
+        (pre := fun s => (NR s dn ty ∧ NR s bn b ∧ FR s f ⟨inst, slots⟩ ∧ VR s w W) ∧
+          FixW s w ∧ KR s (.node n f) (.lam ty b inst slots))
+        (fun s _ hp => ⟨hp.2.2, hp.1.2.2.2⟩)
+        (fun s s' hI hle hp => ⟨⟨hp.1.1.mono hI.wf hle, hp.1.2.1.mono hI.wf hle,
+          hp.1.2.2.1.mono hI.wf hle, hp.1.2.2.2.mono hI.wf hle⟩,
+          hp.2.1.mono hle hp.1.2.2.2.1.2, hp.2.2.mono hI.wf hle⟩) ?_).pre (by
+          rintro s - rfl
+          exact ⟨⟨hnd.mono hI0.wf hle1, hnb.mono hI0.wf hle1, hfr.mono hI0.wf hle1, hw.1⟩,
+            hw.2, hkr.mono hI0.wf hle1⟩)
+      refine Sim.eqS (checkLamS_eq ..) (Sim.stepS (mS' := checkLamTail (rcS (Policy.trace tr))
+        O.conv (fun e fr _ => dropN (inferNS (Policy.trace tr) O env m) e fr)
+        (checkS (Policy.trace tr) O env m) (.lam ty b inst slots) ty b inst slots W W)
+        (fun s t hI hp hT => ?_)
+        ((sim_checkLamW hops hk hcvS hinf hrec hcv).pre fun s _ hp => hp.1))
+      show M.bind _ _ t = _
+      unfold M.bind
+      rw [whnfS_again hI hT hp.1.2.2.2 hp.2.1 hm]
+    | _ => exact Sim.fail
+
+end
+
+end NM.L2
+
+#print axioms NM.L2.sim_checkT
