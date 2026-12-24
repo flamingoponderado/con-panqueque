@@ -216,7 +216,7 @@ structure Rest where
 structure Rest.OK (P : Rest) (env : Env) (tr : Nat → Option Snap) : Prop where
   sub : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O
   arms : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → (P.arms o).OK env tr O
-  rd : RdSim env tr P.rd (readProof2 env)
+  rd : RdSim env tr P.rd (fastV env)
   case3 : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → ∀ n isK c ls N us,
     Sim env tr (fun s => s.atoms.name c = N ∧ ls < s.atoms.nls ∧ s.atoms.lvls ls = us)
       (P.case3 o n isK c ls) (case3S env (whnfS (Policy.trace tr) O env n) isK N us) BR
@@ -232,7 +232,7 @@ def isProofOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : 
 
 theorem isProofOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
     {k : Nat} {P : Rest} (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
-    (hlo : lo.OK) (hcmp : cmp.OK) (hrd : RdSim env tr P.rd (readProof2 env)) {o : Orc6}
+    (hlo : lo.OK) (hcmp : cmp.OK) (hrd : RdSim env tr P.rd (fastV env)) {o : Orc6}
     {O : OracleS St} (ho : o.OK env tr O) (hSb : (P.sub o).OK env tr O)
     (hA : (P.arms o).OK env tr O) (n : Nat) :
     PrfSim env tr (isProofOf ops io li lo cmp k P o n) (isProofS (Policy.trace tr) O env n) := by

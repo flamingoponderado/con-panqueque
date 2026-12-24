@@ -1,4 +1,5 @@
 import ConPanqueque.NM.S.Infer
+import ConPanqueque.NM.FastClass
 
 /-!
 # NM/S/Knot: the stateful oracle's fields and the knot by fuel level
@@ -117,10 +118,12 @@ def isProofFilterS (n : Nat) (v : Val) : M St Bool :=
               | .sort u => pure u.isAlwaysZero
               | _ => pure false
 
-/-- **`is_proof`**: the stored-data readers (`readProof2`, both answers, before the memo), then
-memo `prf`, the cheap filter, the full rows. -/
+/-- **`is_proof`**: the stored-data reader as the program computes it (`fastV` of
+`NM/FastClass`: `fast_class`, both answers, before the memo), then memo `prf`, the cheap
+filter, the full rows.  (Until the fifteenth unit of L2 the reader here was `readProof2`,
+con-leche's reader on the readback, which answers on more values than the program's.) -/
 def isProofS (n : Nat) (v : Val) : M St Bool :=
-  match readProof2 env v with
+  match fastV env v with
   | some r => pure r
   | none =>
     memo (getPrf v) (putPrf P v)
@@ -156,7 +159,7 @@ theorem isProofS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
   unfold isProofS
   split
   · rename_i r hr
-    exact Triple.pure fun h => readProof2_sound m hv (h ▸ hr)
+    exact Triple.pure fun h => fastV_pt m hv (h ▸ hr)
   have hwh := fun d => (machineS_sound (P := P) m hin hO n d).2.2
   have hinf := (inferCheckS_sound (P := P) m hin hO n).1
   have hio := fun d => inferIOS_sound (P := P) m hin hO n d

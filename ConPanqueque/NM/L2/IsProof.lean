@@ -225,7 +225,7 @@ def isProof2 (rd2 : Nat → K (Option Bool)) (cmp : LvlCmp) (wc2 wh2 : Nat → K
           | false => pure false
           | true => isProofFull2 cmp wh2 infp2 v)
 
-theorem sim_isProof {rd2 : Nat → K (Option Bool)} (hrd : RdSim env tr rd2 (readProof2 env))
+theorem sim_isProof {rd2 : Nat → K (Option Bool)} (hrd : RdSim env tr rd2 (fastV env))
     {cmp : LvlCmp} (hcmp : cmp.OK) {P : Policy} {O : OracleS St} {n : Nat}
     (hP : P = Policy.trace tr)
     {wc2 : Nat → K Nat} (hwc : RedSim env tr wc2 (whnfCoreS P O env n true))
