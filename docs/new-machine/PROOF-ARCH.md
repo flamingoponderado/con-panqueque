@@ -76,6 +76,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand`, `InferSemIO.expandN`, `Val.redHead` (a λ or any thunk: F2), `Val.neutTag`, `ioExpand_ok` | done (458) |
 | `NM/Reader.lean` | the stored-data readers of `is_proof` (section 18.2): `typeSortV`, `readProof`, `readProof_sound` (con-leche's `prf_core` on the readback of a spine); `readProofRb`, `readProof2` (the reader on the readback: λ/`let` descent, `∀`-typed variables; section 20.3) | done (207) |
 | `NM/NodeRead.lean` | the readers as walks of nodes and frames (section 21.3): `nodePW`, `valPW` (`fast_class`'s term side), `nodePW_rb`, `valPW_rb`, `readNode`, `readNode_eq`, `readProof_rb`, `readProof2_eq_rb` (`readProof2 = readProofRb` on good values) | done (286) |
+| `NM/FastClass.lean` | the reader of `is_proof` as the program computes it (`fast_class`, `13_tc.pk:771-921`): `headTC`, `typeLeaf`, `typeNodeC`, `constTC`, `varTC`, `atc`, `termLeaf`, `projTC`, `fastV`; `fastV_sound` (answer "proof" ⇒ `proofPW` of the readback is known and always zero), `fastV_pt`; the reading equations L2 uses | done (990) |
 | `NM/Origin.lean` | closure congruence at a recorded origin (section 18.5): `Org` (an untrusted hint), `OrgOk`, `orgPair`, `sameOrg`/`sameOrgS` with soundness | done (120); wired in the stateful machine (19.3) |
 | `NM/Orgs.lean` | the origins an evaluation produces (section 20.1): `orgsOf`/`orgsSp`/`orgsHA`, `EvOk` (the side conditions of an evaluation), `OrgGood`, `orgs_good`, `orgsCore` (ζ, force), `orgsBeta`, `orgsDelta` with goodness, `Clo.evOk`, `Clo.evOkDom`, `EvOk.letTy`, `lam_body_evOk`, `beta_evOk` | done (379) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
@@ -369,6 +370,7 @@ is right.
 | a `V_LAMTY` value where a value is expected | - | - | unreachable by typing in L1 (`TVal`/`Val`); L2-ARCH decision 15 |
 | **`is_proof`** | | | |
 | `readProof2`: head reader (18.2), then `proofPW` of the readback (20.3) | `readProof`, `readProofRb`, `readProof2` | `readProof2_sound`; `readProof2_eq_rb` (`= readProofRb`) | L1 (both) |
+| `fast_class` as the program computes it (L2-ARCH, sixteenth unit): the reader `isProofS` calls since then; answers on fewer values than `readProof2` | `fastV`, `atc`, `typeNodeC`, `constTC`, `projTC` (`NM/FastClass`) | `fastV_sound`, `fastV_pt` | L1 (stateful: `isProofS`; the memo-free `isProofM` keeps `readProof2`) |
 | computed by `fast_class` (node walk) | `nodePW`, `valPW`, `readNode` | `valPW_rb`, `readNode_eq` | term side L1; type side an L2 statement (21.3) |
 | memo `prf` → filter (F1) → full rows | `isProofS`, `isProofFilterS`, `isProofFullS` | `isProofS_sound` | L1 (memo-free: no memo, no filter) |
 | **conversion** | | | |
