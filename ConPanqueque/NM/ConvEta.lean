@@ -1,4 +1,4 @@
-import ConPanqueque.NM.ConvRules
+import ConPanqueque.NM.Unit
 
 /-!
 # NM/ConvEta: structure η (S7), the rules after λ-η in the stuck phase
@@ -11,8 +11,9 @@ converts with the projection of `b`.  `setaRule_sound` is `DefEq.structEta_sound
 `Rules.Red` derivation of the type's reduction is `Red.refl` after `InferSemIO.red` (the
 inferred type is tested `neverPi` first; PROOF-ARCH §9 mismatches 1 and 17).
 
-`moreStep` is the stuck phase's continuation: the rule in both orientations.  Not here:
-the partially applied constructor, recursor η (S6), unit-like η (S8).
+`moreStep` is the stuck phase's continuation: recursor η (S6) and the partially applied
+constructor as extensionality at the type (`extMore`), the rule above in both orientations,
+unit-like η (S8, `unitRule` over `NM/Unit.lean`).
 -/
 
 namespace NM
@@ -147,18 +148,121 @@ theorem setaRule_sound {env : Env} (m : EnvModel V env) {cv : Cv} {wh : Val → 
     · exact nomatch h
   · exact nomatch h
 
-/-- **The rules after λ-η** (S7 in both orientations). -/
-def moreStep (env : Env) (cv : Cv) (wh : Val → Option Val) (inf : Val → Option TVal) : Cv :=
-  fun a b _ => orElse (setaRule env cv wh inf a b) (setaRule env cv wh inf b a)
+/-! ## Extensionality as a fallback: recursor η (S6), the partially applied constructor (S7) -/
 
-theorem moreStep_fn {env : Env} (m : EnvModel V env) {cv : Cv} {wh : Val → Option Val}
-    {inf : Val → Option TVal} (hcv : TCvFn m d cv) (hwh : RedFn m d wh) (hinf : InfFn m d inf) :
-    TCvFn m d (moreStep env cv wh inf) := by
-  intro a b A ha hb _ h
+/-- The sides the fallback is tried for: a recursor applied to at most its arguments up to the
+major (`try_receta`'s `nb ≤ mi`), a constructor short of its fields. -/
+def extGate (env : Env) (v : Val) : Bool :=
+  match v.headArgs with
+  | (.const c _, args) =>
+    match env.find? c with
+    | some (.recInfo _ mI _ _ _) => decide (args.length ≤ mI)
+    | some (.ctorInfo _ cnP cnF _) => decide (args.length < cnP + cnF)
+    | _ => false
+  | _ => false
+
+/-- **S6 and the partial S7, as extensionality.**  At a type that reduces to a `∀`: `extRule`
+(both sides applied to one fresh variable, compared at the codomain; the recursor then fires on
+the variable through the structure-η or K rescue of ι, the constructor reaches its fields and
+`setaRule`).  With no type: the unconditional comparison, which infers one and comes back
+typed. -/
+def extMore (env : Env) (cv : Cv) (cu : Val → Val → Option Bool) (wh : Val → Option Val)
+    (ap : Val → List Val → Option Val) (a b : Val) (A : Option Val) : Option Bool :=
+  if extGate env a = true ∨ extGate env b = true then
+    match A with
+    | some T =>
+      match wh T with
+      | some (.pi ..) => extRule cv wh ap a b T
+      | some _ => some false
+      | none => none
+    | none => cu a b
+  else some false
+
+theorem extMore_sound {env : Env} (m : EnvModel V env) {cv : Cv}
+    {cu : Val → Val → Option Bool} {wh : Val → Option Val} {ap : Val → List Val → Option Val}
+    (hcv : ∀ d, TCvFn m d cv) (hcu : UFn m d cu) (hwh : ∀ d, RedFn m d wh)
+    (hap : ∀ d, AppFn m d ap) : TCvFn m d (extMore env cv cu wh ap) := by
+  intro a b A ha hb hA h
+  unfold extMore at h
+  split at h
+  · cases A with
+    | none => exact (hcu a b ha hb h).tc none
+    | some T =>
+      simp only [] at h
+      split at h
+      · exact extRule_sound m hcv hwh hap ha hb (hA T rfl) h
+      · exact nomatch h
+      · exact nomatch h
+  · exact nomatch h
+
+/-! ## Unit-like η (S8) -/
+
+/-- **S8.**  At a type: the type is unit-like.  With no type: the type of the left side is
+unit-like and the right side checks against it. -/
+def unitRule (ul : Val → Option Bool) (inf : Val → Option TVal)
+    (chk : Val → TVal → Val → Option Bool) (a b : Val) : Option Val → Option Bool
+  | some T => ul T
+  | none =>
+    match inf a with
+    | some (.val ta) =>
+      match ul ta with
+      | some true =>
+        match inf b with
+        | some Tb => chk b Tb ta
+        | none => none
+      | r => r
+    | some (.lamTy ..) => some false
+    | none => none
+
+theorem unitRule_sound {env : Env} (m : EnvModel V env) {ul : Val → Option Bool}
+    {inf : Val → Option TVal} {chk : Val → TVal → Val → Option Bool} (hul : UlFn m ul)
+    (hinf : InfFn m d inf) (hchk : ChkFn m d chk) : TCvFn m d (unitRule ul inf chk) := by
+  intro a b A ha hb hA h
+  cases A with
+  | some T => exact fun φ => DefEqExpand.of_unit (hul d T (hA T rfl) h φ)
+  | none =>
+    simp only [unitRule] at h
+    split at h
+    · rename_i ta hia
+      obtain ⟨hca, htG⟩ := hinf a _ ha hia
+      split at h
+      · rename_i hu
+        split at h
+        · rename_i Tb hib
+          obtain ⟨hcb, hTbG⟩ := hinf b _ hb hib
+          have hck := hchk b Tb ta hb htG hcb hTbG h
+          exact EqUAt.tc (fun φ => DefEqSemU.of_typed (hca φ) (hck φ)
+            (DefEqExpand.of_unit (hul d ta htG hu φ))) none
+        · exact nomatch h
+      · rename_i hne
+        exact absurd h (hne ·)
+    · exact nomatch h
+    · exact nomatch h
+
+/-- **The rules after λ-η**: S6 and the partial S7 (`extMore`), S7 in both orientations, S8. -/
+def moreStep (env : Env) (cv : Cv) (cu : Val → Val → Option Bool) (wh : Val → Option Val)
+    (ap : Val → List Val → Option Val) (inf : Val → Option TVal)
+    (chk : Val → TVal → Val → Option Bool) : Cv :=
+  fun a b A =>
+    orElse (extMore env cv cu wh ap a b A)
+      (orElse (setaRule env cv wh inf a b)
+        (orElse (setaRule env cv wh inf b a)
+          (unitRule (unitLikeM env wh inf 64) inf chk a b A)))
+
+theorem moreStep_fn {env : Env} (m : EnvModel V env) {cv : Cv} {cu : Val → Val → Option Bool}
+    {wh : Val → Option Val} {ap : Val → List Val → Option Val} {inf : Val → Option TVal}
+    {chk : Val → TVal → Val → Option Bool} (hcv : ∀ d, TCvFn m d cv) (hcu : UFn m d cu)
+    (hwh : ∀ d, RedFn m d wh) (hap : ∀ d, AppFn m d ap) (hinf : ∀ d, InfFn m d inf)
+    (hchk : ChkFn m d chk) : TCvFn m d (moreStep env cv cu wh ap inf chk) := by
+  intro a b A ha hb hA h
   rcases orElse_true h with h | h
-  · exact (setaRule_sound m hcv hwh hinf ha hb h).tc _
-  · have h' := setaRule_sound m hcv hwh hinf hb ha h
+  · exact extMore_sound m hcv hcu hwh hap a b A ha hb hA h
+  rcases orElse_true h with h | h
+  · exact (setaRule_sound m (hcv d) (hwh d) (hinf d) ha hb h).tc _
+  rcases orElse_true h with h | h
+  · have h' := setaRule_sound m (hcv d) (hwh d) (hinf d) hb ha h
     exact ConvAt.tc (fun φ => DefEq.symm_sound (h' φ)) _
+  · exact unitRule_sound m (unitLikeM_sound m hwh hinf 64) (hinf d) hchk a b A ha hb hA h
 
 end NM
 

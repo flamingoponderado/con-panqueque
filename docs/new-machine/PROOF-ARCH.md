@@ -72,13 +72,14 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/WhnfMemo.lean` | `whnfCore`, `whnf`, `unfold` WITH the memos `wcc`, `w`, `red`, `unf` over `NM/State` | to do |
 | `NM/InferKit.lean` | model side of the typing rules: `GradedSem`, `SameSem`, `ChkSem` lemmas (`Infer.app_chk`, `SameSem.beta`, `SameSem.zeta`, `GradedSem.lam`, `ChkSem.lam`, `ChkSem.red`, `ChkSem.of_infer`), their `…At` forms and monotonicity | done (254) |
 | `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `walkM` (telescope walk), `inferLet`, `checkLam`, each with its soundness | done (625) |
-| `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (478) |
+| `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
 | `NM/ConvKit.lean` | model side of conversion: `TcSem` (untyped `DefEqSem` / typed `DefEqExpandSem`), reduction of a side and of the type, `TcSem.of_pt`, `DefEqSemU.of_typed`, the spine invariant `SpSem` (`base`, `step`, `conv`), `TcAt.mono` | done (230) |
 | `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided` (projection head; string literal vs `String.ofList`), `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (905) |
-| `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `convArgs_list`, `moreStep` | done (165) |
+| `NM/Unit.lean` | `unitLikeM` (`unit_like`: a `∀` into a unit-like type; an η family whose fields are propositions or unit-like), `propTypeM`, `unitFieldsM`, `unitShapeM`, `unitLikeM_sound : UlFn m (unitLikeM env wh inf f)` (con-leche's `UnitLikeSem` at every depth), `UnitLike.red`, `UnitLike.of_prop`, `DefEqExpand.of_unit` | done (294) |
+| `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `extMore` (S6 recursor η and the partially applied constructor of S7, as extensionality at the type), `unitRule` (S8), `convArgs_list`, `moreStep` | done (270) |
 | `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (167) |
 | `NM/UF.lean` | pair caches, union-find with scopes | to do |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
@@ -527,8 +528,8 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 4):
     constructor's telescope) and `RecEtaSound`: not attempted, S6 and S8 answer `false`.
 
 Missing from L1's conversion (each answers `false` or is skipped; sound, incomplete):
-S6 recursor η, S7 on a PARTIALLY applied constructor, S8 unit-like η, `reduce_nat` on open terms and all
-budgeted probes, the flag `TY`, `same_closure`, `pos`/`neg`, the union-find.
+`reduce_nat` on open terms and all budgeted probes, the flag `TY`, `same_closure`, `pos`/`neg`,
+the union-find. S6, the partial S7 and S8 are in (unit 6, below).
 
 Stage 2, unit 5 (done for the memo-free machine; `NM/Core.lean`, 174 lines):
 
@@ -554,6 +555,28 @@ Stage 2, unit 5 (done for the memo-free machine; `NM/Core.lean`, 174 lines):
   `∀ P : Prop, P → P` with `fun P h => h`, rejects `fun P h => P`, accepts a value at a type
   with a β-redex, an η-expanded value, and `∀ Q, Q (fun x => x) → Q (fun y => (fun z => z) y)`
   with `fun Q h => h` (typed λ comparison under a variable-headed spine) at `k = 8, n = 200`.
+
+Stage 2, unit 6 (completeness of the memo-free machine; `NM/Proj` rows, `NM/Unit`, `NM/ConvEta`):
+
+- The guard rows: mismatch 10 above (`guardRows_fn`); `inferM` types a projection out of a
+  structure that may be a proposition.
+- S8, unit-like η (`unitRule`, `unitLikeM_sound`). Typed mode: `unitLikeM T` alone
+  (`DefEqExpand.of_unit`: two members of a unit-like type are equal; the claim of the typed
+  comparison IS `UnitLikeSem` applied). Untyped: `ta = infer(a)` a type value, `unitLikeM ta`,
+  then `b` CHECKED against `ta` (`DefEqSemU.of_typed`). `DefEq.unitLike_sound` (io rows,
+  `Rules.Red`, `ioNeutral`) is NOT used; `UnitLike.pi_sound`, `UnitLike.struct_sound`,
+  `UnitFields.cons_sound` are. A field that is a proposition: `UnitLike.of_prop` from full rows
+  (`propTypeM`), in place of `UnitFields.prop_sound`'s `PropPt`.
+- S6, recursor η, and S7 on a partially applied constructor: ONE rule, `extMore`. If either
+  side is a recursor applied to at most `majorIdx` arguments or a constructor short of its
+  fields: at a type whose `whnf` is a `∀`, `extRule` (both sides applied to one fresh variable,
+  compared at the codomain); with no type, `convUM` (infer one side, check the other, come back
+  typed). The recursor then fires on the variable through ι's structure-η or K rescue, the
+  constructor reaches its fields and `setaRule`. `RecEtaSound.lean` (`RecEtaTele`, which builds
+  `.lam dom (e.abstract1 d)`; a value cannot be abstracted) is NOT used: no new model lemma,
+  the soundness is `extRule_sound` (`DefEqExpand.step_sound`).
+- Replay of con-leche's e2e fixtures through `checkRecord` (theorem and definition records;
+  the other kinds are installed unchecked): see `NM/Smoke.lean`.
 
 **Next**: (1) the guard rows (mismatch 10): until then `inferM` ERRS on every projection out
 of a structure that may be a proposition (`h.1` of a conjunction), which is the largest
@@ -986,6 +1009,28 @@ proves at that level, and moves the claim up by `ConvAt.mono`/`TcAt.mono`/`EqUAt
    Pi-like BEFORE reduction (`neverPi`, as in 8.2 item 3; else `false`); `w = whnf(tb)` headed
    by a constant `T us'` that is an inductive with a table, `eta`, `tbl.ctor = c`, `nargs(w) =
    np`, `len(us') = nlps(T)`, `lps(c) = lps(T)`, `lvs_eq(us, us')`; parameters then fields by
-   `conv_t(·, ·, none)` left to right. Errors of `infer_val_full(b)` propagate. S6
-   (`try_receta`), S8 (`try_unit`) and the partially applied constructor are not in L1.
+   `conv_t(·, ·, none)` left to right. Errors of `infer_val_full(b)` propagate. S6,
+   S8 and the partially applied constructor: items 10–12.
 9. `pos`/`neg`: a typed verdict is valid at that type only; an untyped verdict at every type.
+10. S6 (`try_receta`) and the partial case of S7 as proved, one rule tried BEFORE S7: if `a`
+    or `b` is headed by a recursor with `nargs ≤ mi` or by a constructor with `nargs < cnp +
+    cnf`: with a type `T`: `w = whnf(T)`; not `V_PI` → `false`; else `x = fresh(max(vd a, vd b,
+    vd T), pi_dom(w))` and `conv_t(apply_all(a,[x]), apply_all(b,[x]), some(pi_cod(w, x)))`
+    (the rule of item 3; it repeats while the codomain is a `∀`, then the recursor's major is
+    the variable and ι's rescues fire, or it is stuck and the answer is `false`). With no
+    type: the untyped rule of item 4. `try_receta`'s own loop, its `iota(f)` call, the
+    `NM_IOTA` type comparison and `tg`/`tf` are gone; `isk`/"one rule of an η family" is not
+    tested (the rescues test it).
+11. S8 (`try_unit`) as proved. With a type `T`: `unit_like(T, 64)` and nothing else (no
+    `TY` exemption needed: the answer is about the type). With no type: `ta = infer_val_full(a)`
+    (a λ-closure: `false`), `unit_like(ta, 64)`, then `check_arg(b, ta)` in place of
+    `conv_ty(wta, wtb)`.
+12. `unit_like(t, fuel)` as proved: `w = whnf(t)`; `V_PI` → codomain under `fresh(vd(w),
+    pi_dom(w))`; else head `V_CONST(s, us)` an inductive with a table, `eta`, `len(us) =
+    nlps(s) = nlps(ctor)`, `nargs(w) = tbl.np`, the constructor stored; `tele = eval(body,
+    frame(inst_mk(lps(ctor), us), reverse(args(w))))` with `body` the constructor's type NODE
+    after `np` binders (not `pi_cod` step by step; a constructor type with fewer than `np`
+    syntactic binders: `false`); for each of the `nf` fields: `tag(tele) = V_PI` else `false`,
+    `d = pi_dom(tele)`, need `is_prop_type(d)` or `unit_like(d, fuel-1)`, `tele = pi_cod(tele,
+    fresh(vd(tele), d))`. `is_prop_type(d)`: `s = infer_val_full(d)` is a type value and
+    `whnf(s)` is a sort that is zero at every valuation.

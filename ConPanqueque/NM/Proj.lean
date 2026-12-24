@@ -297,13 +297,13 @@ theorem guardRowsM_sound {env : Env} : ∀ (k d : Nat) (v : Val) (rows : List (N
                 Expr.hasLooseBVar_instantiateLevelParams]
             rw [hrb, projGuardRowsGo, hocc]
             by_cases hb : b.hasLooseBVar 0 = true
-            · simp only [hb, if_true]
+            · simp only [hb, ite_true]
               rw [← hcrb, hgo]
               refine ⟨rfl, fun p hp => ?_⟩
               rcases List.mem_cons.mp hp with rfl | hp
               · exact hdG
               · exact hgood p hp
-            · simp only [hb, Bool.false_eq_true, if_false]
+            · simp only [hb, Bool.false_eq_true, ite_false]
               refine ⟨?_, hgood⟩
               have hcl := Val.rb_closed _ hv.wf
               rw [hrb] at hcl

@@ -23,6 +23,7 @@ import ConPanqueque.NM.Infer
 import ConPanqueque.NM.Knot
 import ConPanqueque.NM.ConvKit
 import ConPanqueque.NM.ConvRules
+import ConPanqueque.NM.Unit
 import ConPanqueque.NM.ConvEta
 import ConPanqueque.NM.Conv
 import ConPanqueque.NM.Core
