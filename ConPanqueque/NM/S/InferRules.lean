@@ -66,8 +66,8 @@ def inferPiS (wh : Val → M σ Val) (inf : Val → M σ TVal) (ty b : Expr) (in
         (inf body >>= ensureSortS wh) >>= fun w => pure (.val (.sort (.imax u w)))
 
 /-- A λ-closure (`inferLam`), stateful. -/
-def inferLamS (wh : Val → M σ Val) (inf : Val → M σ TVal) (ty b : Expr) (inst : Inst)
-    (slots : List Val) : M σ TVal :=
+def inferLamS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ TVal)
+    (ty b : Expr) (inst : Inst) (slots : List Val) : M σ TVal :=
   match eval ty ⟨inst, slots⟩ with
   | none => M.fail
   | some dom =>
@@ -75,7 +75,8 @@ def inferLamS (wh : Val → M σ Val) (inf : Val → M σ TVal) (ty b : Expr) (i
       match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
       | none => M.fail
       | some body =>
-        inf body >>= fun _ => pure (.lamTy ty b inst slots)
+        rc b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) >>= fun _ =>
+          inf body >>= fun _ => pure (.lamTy ty b inst slots)
 
 theorem inferPiS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
     {inf : Val → M σ TVal} (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf)
@@ -108,11 +109,13 @@ theorem inferPiS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : 
   rw [hrb]
   exact Infer.forallE_sound (hs1 φ) (hs2 φ) (hbs1 φ) (hbs2 φ)
 
-theorem inferLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
-    {inf : Val → M σ TVal} (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf)
+theorem inferLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
+    {inf : Val → M σ TVal} (hrc : RecFnS env I rc) (hwh : ∀ d, RedFnS m d I wh)
+    (hinf : ∀ d, InfFnS m d I inf)
     {ty b : Expr} {inst : Inst} {slots : List Val}
     (hv : (Val.lam ty b inst slots).GoodAt env d) :
-    Triple I (inferLamS wh inf ty b inst slots) fun T =>
+    Triple I (inferLamS rc wh inf ty b inst slots) fun T =>
       TClaim m.M d (Val.lam ty b inst slots).rb T ∧ T.GoodAt env d := by
   have hld : vds slots ≤ d := by
     have := hv.below.vd_le; rwa [Val.vd] at this
@@ -129,6 +132,7 @@ theorem inferLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh :
   · exact Triple.fail
   rename_i body hbody
   obtain ⟨hb1, hbG⟩ := (hc.mono (Nat.le_succ _)).body (fresh_good hdG) hbody
+  refine Triple.bind (hrc _ _ _ (lam_body_evOk hv hdom).trim) fun _ _ => ?_
   refine Triple.bind (hinf _ body hbG) fun Tb ⟨hTb1, _⟩ => ?_
   refine Triple.pure ⟨?_, hv⟩
   have hrb : (Val.lam ty b inst slots).rb = .lam dom.rb
@@ -143,8 +147,8 @@ theorem inferLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh :
 /-! ## The telescope walk -/
 
 /-- **The type of a head applied to argument values** (`walkP`), stateful. -/
-def walkPS (wh : Val → M σ Val) (inf : Val → M σ TVal) (chk : Val → TVal → Val → M σ Bool) :
-    TVal → Pend → List Val → M σ TVal
+def walkPS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ TVal)
+    (chk : Val → TVal → Val → M σ Bool) : TVal → Pend → List Val → M σ TVal
   | T, _, [] => pure T
   | .val t, _, a :: as =>
     wh t >>= fun w =>
@@ -158,7 +162,9 @@ def walkPS (wh : Val → M σ Val) (inf : Val → M σ TVal) (chk : Val → TVal
               match r with
               | true =>
                 match eval b (trimFor b ⟨inst, a :: slots⟩) with
-                | some t' => walkPS wh inf chk (.val t') none as
+                | some t' =>
+                  rc b (trimFor b ⟨inst, a :: slots⟩) >>= fun _ =>
+                    walkPS rc wh inf chk (.val t') none as
                 | none => M.fail
               | false => M.fail
       | _ => M.fail
@@ -175,15 +181,17 @@ def walkPS (wh : Val → M σ Val) (inf : Val → M σ TVal) (chk : Val → TVal
               match eval b (trimFor b ⟨inst, fresh (vds (og.getD (slots, [])).1) dom0 ::
                   (og.getD (slots, [])).1⟩) with
               | some body =>
+                rc b (trimFor b ⟨inst, fresh (vds (og.getD (slots, [])).1) dom0 ::
+                  (og.getD (slots, [])).1⟩) >>= fun _ =>
                 inf body >>= fun Tb =>
                   match Tb with
                   | .val t =>
-                    walkPS wh inf chk
+                    walkPS rc wh inf chk
                       (.val (substVs
                         ((vds (og.getD (slots, [])).1, a) :: (og.getD (slots, [])).2) t))
                       none as
                   | .lamTy ty' b' inst' slots' =>
-                    walkPS wh inf chk
+                    walkPS rc wh inf chk
                       (.lamTy ty' b' inst' (substVss
                         ((vds (og.getD (slots, [])).1, a) :: (og.getD (slots, [])).2) slots'))
                       (some (slots',
@@ -193,16 +201,17 @@ def walkPS (wh : Val → M σ Val) (inf : Val → M σ TVal) (chk : Val → TVal
           | false => M.fail
 
 /-- The walk from a head's type value (`walkM`). -/
-def walkS (wh : Val → M σ Val) (inf : Val → M σ TVal) (chk : Val → TVal → Val → M σ Bool)
-    (T : TVal) (as : List Val) : M σ TVal :=
-  walkPS wh inf chk T none as
+def walkS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ TVal)
+    (chk : Val → TVal → Val → M σ Bool) (T : TVal) (as : List Val) : M σ TVal :=
+  walkPS rc wh inf chk T none as
 
-theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
+theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
     {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool}
-    (hwh : RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) (hchk : ChkFnS m d I chk) :
+    (hrc : RecFnS env I rc) (hwh : RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) (hchk : ChkFnS m d I chk) :
     ∀ (as : List Val) (T : TVal) (og : Pend) (f : Expr), TClaim m.M d f T → T.GoodAt env d →
       PendInv m d f T og → Goods env d as →
-      Triple I (walkPS wh inf chk T og as) fun T' =>
+      Triple I (walkPS rc wh inf chk T og as) fun T' =>
         TClaim m.M d (Expr.mkAppN f (rbs as)) T' ∧ T'.GoodAt env d
   | [], T, og, f, hT, hG, _, _ => by
     cases T <;> (rw [walkPS]; exact Triple.pure ⟨hT, hG⟩)
@@ -233,7 +242,9 @@ theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Va
             show InferAt m.M d (.app f a.rb) t'.rb
             rw [hb1]
             exact fun φ => Infer.app_chk (hT φ) (hred φ) (hcA φ)
-          exact walkPS_sound m hwh hinf hchk as (.val t') none (.app f a.rb) hrow hbG trivial hrest
+          refine Triple.bind (hrc _ _ _ (hc.evOk ha).trim) fun _ _ => ?_
+          exact walkPS_sound m hrc hwh hinf hchk as (.val t') none (.app f a.rb) hrow hbG trivial
+            hrest
         · exact Triple.fail
       · exact Triple.fail
     · exact Triple.fail
@@ -257,30 +268,32 @@ theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Va
       · rename_i dom0 hdom0
         split
         · rename_i body hbody
+          refine Triple.bind (hrc _ _ _ (lam_body_evOk hP.root hdom0).trim) fun _ _ => ?_
           refine Triple.bind (hinf _ body (lamTy_body hP.root hdom0 hbody))
             fun Tb ⟨hTb1, hTb2⟩ => ?_
           cases Tb with
           | val t =>
             obtain ⟨h1, h2⟩ := lamTy_substs_val m hT hG hP ha hdom hcA hdom0 hbody hTb1 hTb2
-            exact walkPS_sound m hwh hinf hchk as (.val _) none (.app f a.rb) h1 h2 trivial
+            exact walkPS_sound m hrc hwh hinf hchk as (.val _) none (.app f a.rb) h1 h2 trivial
               hrest
           | lamTy ty' b' inst' slots' =>
             obtain ⟨h1, h2, h3⟩ :=
               lamTy_substs_lam m hT hG hP ha hdom hcA hdom0 hbody hTb1 hTb2
-            exact walkPS_sound m hwh hinf hchk as (.lamTy _ _ _ _) (some (_, _)) (.app f a.rb)
+            exact walkPS_sound m hrc hwh hinf hchk as (.lamTy _ _ _ _) (some (_, _)) (.app f a.rb)
               h1 h2 h3 hrest
         · exact Triple.fail
       · exact Triple.fail
     · exact Triple.fail
 
-theorem walkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
+theorem walkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
     {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool}
-    (hwh : RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) (hchk : ChkFnS m d I chk)
+    (hrc : RecFnS env I rc) (hwh : RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) (hchk : ChkFnS m d I chk)
     (as : List Val) (T : TVal) (f : Expr) (hT : TClaim m.M d f T) (hG : T.GoodAt env d)
     (has : Goods env d as) :
-    Triple I (walkS wh inf chk T as) fun T' =>
+    Triple I (walkS rc wh inf chk T as) fun T' =>
       TClaim m.M d (Expr.mkAppN f (rbs as)) T' ∧ T'.GoodAt env d :=
-  walkPS_sound m hwh hinf hchk as T none f hT hG (by cases T <;> trivial) has
+  walkPS_sound m hrc hwh hinf hchk as T none f hT hG (by cases T <;> trivial) has
 
 /-! ## `let` -/
 

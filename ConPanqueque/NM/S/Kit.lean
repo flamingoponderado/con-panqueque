@@ -1,4 +1,5 @@
 import ConPanqueque.NM.Conv
+import ConPanqueque.NM.Orgs
 import ConPanqueque.NM.S.Monad
 
 /-!
@@ -69,6 +70,12 @@ def UFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (cu : Val 
     Prop :=
   ∀ a b, a.GoodAt env d → b.GoodAt env d →
     Triple I (cu a b) fun r => r = true → EqUAt m.M d a.rb b.rb
+
+/-- **The claim of the origin hook** (`rc e fr` runs where `eval e fr` is called; PROOF-ARCH
+§20.1): it keeps the invariant wherever the evaluation's side conditions hold.  It returns
+nothing; `fun _ _ => pure ()` is the machine without origins. -/
+def RecFnS (env : Env) (I : σ → Prop) (rc : Expr → Frame → M σ Unit) : Prop :=
+  ∀ d e fr, EvOk env d e fr → Triple I (rc e fr) fun _ => True
 
 /-- The claim of a unit-likeness test, at every depth. -/
 def UlFnS {env : Env} (m : EnvModel V env) (I : σ → Prop) (ul : Val → M σ Bool) : Prop :=

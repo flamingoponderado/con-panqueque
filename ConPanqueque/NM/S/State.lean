@@ -532,8 +532,10 @@ def St.orgOf (st : St) (v : Val) : Option (Expr × Inst × List Val) :=
   | some o => if vds o.2.2 ≤ v.vd then some o else none
   | none => none
 def getOrg : M St (Val → Option (Expr × Inst × List Val)) := fun st => .ok st.orgOf st
-def putOrg (v : Val) (e : Expr) (i : Inst) (s : List Val) : M St Unit :=
-  M.modify fun st => P.f { st with org := (v, (e, i, s)) :: st.org }
+/-- **The origin write**: the origins of one evaluation, in evaluation order, AFTER the entries
+already there (the first origin recorded for a value is the one read, as in the prototype). -/
+def putOrgs (l : List OrgE) : M St Unit :=
+  M.modify fun st => if l.isEmpty then st else P.f { st with org := st.org ++ l }
 def getPrf (v : Val) : M St (Option Bool) := fun st => .ok (assoc v st.prf) st
 def putPrf (v : Val) (r : Bool) : M St Unit :=
   M.modify fun st => P.f { st with prf := (v, r) :: st.prf }
@@ -677,14 +679,17 @@ theorem getPos_spec (a b : Val) :
   fun _ hI => ⟨fun _ h => (assoc2All_mem h).imp (hI.pos _) (hI.pos _), hI⟩
 theorem getNeg_spec (a b : Val) : Triple (St.Inv env M) (getNeg a b) fun _ => True :=
   fun _ hI => ⟨trivial, hI⟩
-theorem putOrg_spec {v : Val} {e : Expr} {i : Inst} {s : List Val} {d : Nat}
-    (h : (Val.thunk e i s).GoodAt env d) : Triple (St.Inv env M) (putOrg P v e i s) fun _ => True :=
-  have h' : OrgRowS env (e, i, s) := by
-    have := h.at_vd; rwa [Val.vd] at this
-  Triple.modify fun st hI =>
-    St.Inv.weaken (st := { st with org := (v, (e, i, s)) :: st.org })
-      { hI with org := fun _ hp => mem_cons_elim (Q := fun p => OrgRowS env p.2) h' hI.org hp }
-      (P.sub _)
+theorem putOrgs_spec {l : List OrgE} {d : Nat} (h : ∀ p ∈ l, OrgGood env d p) :
+    Triple (St.Inv env M) (putOrgs P l) fun _ => True :=
+  Triple.modify fun st hI => by
+    split
+    · exact hI
+    · refine St.Inv.weaken (st := { st with org := st.org ++ l })
+        { hI with org := fun p hp => ?_ } (P.sub _)
+      rcases List.mem_append.mp hp with hp | hp
+      · exact hI.org p hp
+      · have := (h p hp).at_vd
+        rwa [Val.vd] at this
 /-- The origins read are in scope wherever their values are (`OrgOk`, at every depth). -/
 theorem getOrg_spec : Triple (St.Inv env M) getOrg fun org =>
     ∀ d v e i s, org v = some (e, i, s) → v.GoodAt env d → (Val.thunk e i s).GoodAt env d := by

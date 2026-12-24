@@ -24,7 +24,8 @@ universe w
 variable {V : Type w} [SetTheory V]
 
 /-- **One step of inference**, by the shape of the value. -/
-def inferStepS {σ : Type} (env : Env) (wh : Val → M σ Val) (inf : Val → M σ TVal)
+def inferStepS {σ : Type} (env : Env) (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val)
+    (inf : Val → M σ TVal)
     (chk : Val → TVal → Val → M σ Bool) (infv : Val → M σ Val) : Val → M σ TVal
   | .dummy => M.fail
   | .sort u => pure (.val (.sort (.succ u)))
@@ -32,31 +33,31 @@ def inferStepS {σ : Type} (env : Env) (wh : Val → M σ Val) (inf : Val → M 
   | .const c us => M.lift ((constType env c us).map .val)
   | .var _ ty => pure (.val ty)
   | .pi ty b inst slots => inferPiS wh inf ty b inst slots
-  | .lam ty b inst slots => inferLamS wh inf ty b inst slots
-  | .app h args => inf h >>= fun Th => walkS wh inf chk Th args
+  | .lam ty b inst slots => inferLamS rc wh inf ty b inst slots
+  | .app h args => inf h >>= fun Th => walkS rc wh inf chk Th args
   | .proj s i subj =>
     inferProjS env wh inf (projGuardS env wh (guardRowsS env wh infv)) s i subj
   | .thunk (.letE ty v b) inst slots => inferLetS wh inf chk ty v b inst slots
   | .thunk e inst slots =>
     match evalHeadArgs e ⟨inst, slots⟩ with
-    | some (h, args) => inf h >>= fun Th => walkS wh inf chk Th args
+    | some (h, args) => inf h >>= fun Th => walkS rc wh inf chk Th args
     | none => M.fail
 
 theorem inferStepS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    {I : σ → Prop} {wh : Val → M σ Val} {inf : Val → M σ TVal}
-    {chk : Val → TVal → Val → M σ Bool} {infv : Val → M σ Val}
+    {I : σ → Prop} {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val} {inf : Val → M σ TVal}
+    {chk : Val → TVal → Val → M σ Bool} {infv : Val → M σ Val} (hrc : RecFnS env I rc)
     (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) (hchk : ∀ d, ChkFnS m d I chk)
     (hinfv : ∀ d, IoFnS m d I infv) {d : Nat} {v : Val} (hv : v.GoodAt env d) :
-    Triple I (inferStepS env wh inf chk infv v) fun T =>
+    Triple I (inferStepS env rc wh inf chk infv v) fun T =>
       TClaim m.M d v.rb T ∧ T.GoodAt env d := by
   have spine : ∀ (hd : Val) (args : List Val), v.rb = Expr.mkAppN hd.rb (rbs args) →
       hd.GoodAt env d → Goods env d args →
-      Triple I (inf hd >>= fun Th => walkS wh inf chk Th args) fun T =>
+      Triple I (inf hd >>= fun Th => walkS rc wh inf chk Th args) fun T =>
         TClaim m.M d v.rb T ∧ T.GoodAt env d := by
     intro hd args hrb hhd hargs
     refine Triple.bind (hinf d hd hhd) fun Th ⟨h1, h2⟩ => ?_
     rw [hrb]
-    exact walkS_sound m (hwh d) hinf (hchk d) args Th hd.rb h1 h2 hargs
+    exact walkS_sound m hrc (hwh d) hinf (hchk d) args Th hd.rb h1 h2 hargs
   unfold inferStepS
   split
   · exact Triple.fail
@@ -80,7 +81,7 @@ theorem inferStepS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀
     rw [Val.rb]
     exact Infer.fvar_sound hbl.1
   · exact inferPiS_sound m hwh hinf hv
-  · exact inferLamS_sound m hwh hinf hv
+  · exact inferLamS_sound m hrc hwh hinf hv
   · rename_i hd args
     obtain ⟨h1, h2⟩ := app_good_inv hv
     exact spine hd args (by rw [Val.rb]) h1 h2
@@ -209,7 +210,8 @@ def inferS : Nat → Val → M St TVal
         match orgThunk org v with
         | some t => inferS n t
         | none =>
-          inferStepS env (whnfS P O env n) (inferS n) (checkS n) (inferIOS P O env n) v)
+          inferStepS env (fun e fr => putOrgs P (orgsOf e fr)) (whnfS P O env n) (inferS n)
+            (checkS n) (inferIOS P O env n) v)
 /-- **`check_arg`**: conversion, or the λ-against-`∀` check. -/
 def checkS : Nat → Val → TVal → Val → M St Bool
   | 0, _, _, _ => M.fail
@@ -266,7 +268,8 @@ theorem inferCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         obtain ⟨htG, hrb⟩ := orgThunk_spec (horg d) hv ht
         rw [hrb]
         exact ihI d t htG
-      · exact inferStepS_sound m hin hwh ihI ihC (fun d => inferIOS_sound m hin hO n d) hv
+      · exact inferStepS_sound m hin (fun _ _ _ h => putOrgs_spec (orgsOf_good h)) hwh ihI ihC
+          (fun d => inferIOS_sound m hin hO n d) hv
     · cases Ta with
       | val ta =>
         rw [checkS]
