@@ -55,7 +55,7 @@ def lsinstM (ops : AtomOps) (l i : Nat) : M Nat := fun s =>
 theorem State.WF.setAtoms {s : State} (hwf : s.WF) {a' : Atoms} (hx : s.atoms.Ext a') :
     s.Le { s with atoms := a' } ∧ ({ s with atoms := a' } : State).WF := by
   have hle : s.Le { s with atoms := a' } :=
-    ⟨hx, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl⟩
+    ⟨hx, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl, rfl⟩
   exact ⟨hle, hwf.atoms.ext hx, hwf.nodes.ext hx, hwf.v0, fun id r h => (hwf.rows id r h).mono hle,
     fun f fr h => ⟨Nat.lt_of_lt_of_le (hwf.frames f fr h).1 hx.nin, (hwf.frames f fr h).2⟩,
     hwf.vnodup, hwf.fnodup⟩

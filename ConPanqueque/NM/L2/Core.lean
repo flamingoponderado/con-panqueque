@@ -11,9 +11,8 @@ import ConPanqueque.NM.L2.Zeta
   the structure's row.  `projCtor2_spec`: it is L1's `projStep`.
 * `core2` (`core_step`): ζ (`zeta2`), the force of a thunk over an application, a
   λ/thunk/projection head, the projection value; the recursor head calls ι.
-* `Sub`: the steps that are still parameters (ι, the literal projections, the literal
-  reductions), with their statements `Sub.OK`.
-* `steps`, `steps_ok`: `Steps.OK` from `Sub.OK`; `knot_sim'`.
+* `Sub`: the steps that are still parameters (ι, the literal projections), with their
+  statements `Sub.OK`.  The knot is closed in `L2/Lit`.
 -/
 
 namespace NM.L2
@@ -236,18 +235,16 @@ def OptPR (s : State) (o : Option (Nat × List Nat)) (o' : Option (Val × List V
 
 * `iota wc wh c ls args`: ι at the recursor `c` with level list `ls` on the spine `args`
   (`iota` of `12_red.pk` before its final `apply_all`): the reduct and the arguments left.
-* `projLit sn i c`: `reduce_proj_core` at a string or byte-array literal `c`.
-* `lit wh v`: `reduce_nat`. -/
+* `projLit sn i c`: `reduce_proj_core` at a string or byte-array literal `c`. -/
 structure Sub where
   iota : (Nat → K Nat) → (Nat → K Nat) → Nat → Nat → List Nat → K (Option (Nat × List Nat))
   projLit : Nat → Nat → Nat → K (Option Nat)
-  lit : (Nat → K Nat) → Nat → K (Option Nat)
 
 section Sims
 variable {env : Env} {tr : Nat → Option Snap}
 
 /-- The statements of the parameters, against L1's `iotaFireS` (with `prepareMajorS` and the
-origin hook `rcS`), `projLit`, `reduceLitS`. -/
+origin hook `rcS`) and `projLit`. -/
 structure Sub.OK (Sb : Sub) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) : Prop where
   iota : ∀ wc2 wh2 wcS whS, RedSim env tr wc2 wcS → RedSim env tr wh2 whS →
     ∀ c ls args N us Args,
@@ -257,8 +254,6 @@ structure Sub.OK (Sb : Sub) (env : Env) (tr : Nat → Option Snap) (O : OracleS 
         OptPR
   projLit : ∀ sn i c N C, Sim env tr (fun s => s.atoms.name sn = N ∧ VR s c C) (Sb.projLit sn i c)
     (Pure.pure (NM.projLit env N i C) : NM.M St (Option Val)) OptR
-  lit : ∀ wh2 whS, RedSim env tr wh2 whS → ∀ v X,
-    Sim env tr (fun s => VR s v X) (Sb.lit wh2 v) (reduceLitS env whS X) OptR
 
 /-! ## The projection step -/
 
@@ -537,38 +532,6 @@ theorem sim_core {ops : AtomOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
       exact Sim.pure fun _ _ _ => ⟨rfl, fun _ h => nomatch h⟩
   | _ => exact Sim.fail
 
-/-! ## The knot, closed -/
-
-/-- **The steps of the knot**, over the parameters `Sub`.  `k` is the fuel of the
-evaluations inside a step. -/
-def steps (ops : AtomOps) (io : InstOps) (Sb : Sub) (k : Nat) : Steps where
-  core := core2 ops Sb k
-  proj := proj2 Sb
-  lit := Sb.lit
-  unf := unf2
-  delta := delta2 ops io k
-
-/-- **`Steps.OK` is discharged** up to the parameters of `Sub`. -/
-theorem steps_ok {ops : AtomOps} {io : InstOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
-    (hk : ops.KeepsInj) (hio : io.OK) (hSb : Sb.OK env tr O) (k : Nat) :
-    (steps ops io Sb k).OK env tr O where
-  core _ _ _ _ _ _ hap hwc hwh v X := sim_core hops hk hSb k hap hwc hwh v X
-  proj sn i c N C := sim_proj hSb sn i c N C
-  lit := hSb.lit
-  unf := sim_unf
-  delta v X B Args hd := sim_delta hops hk hio k v X B Args hd
-
-/-- **The knot of weak-head reduction on the flat stores simulates L1's**: β, ζ, the force of a
-thunk, the head cases of `core_step`, projections of constructor applications, unfoldability
-and δ are those of the flat machine; ι and the literal steps are the parameters `Sub`. -/
-theorem knot_sim' {ops : AtomOps} {io : InstOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
-    (hk : ops.KeepsInj) (hio : io.OK) (hSb : Sb.OK env tr O) (k n : Nat) :
-    ApSim env tr (applyAll2 ops (steps ops io Sb k) n) (applyAllS (Policy.trace tr) O env n) ∧
-      (∀ cheap, RedSim env tr (whnfCore2 ops (steps ops io Sb k) n cheap)
-        (whnfCoreS (Policy.trace tr) O env n cheap)) ∧
-      RedSim env tr (whnf2 ops (steps ops io Sb k) n) (whnfS (Policy.trace tr) O env n) :=
-  knot_sim hops hk (steps_ok hops hk hio hSb k) n
-
 end Sims
 
 end NM.L2
@@ -576,4 +539,3 @@ end NM.L2
 #print axioms NM.L2.evalHA_sim
 #print axioms NM.L2.projCtor2_spec
 #print axioms NM.L2.sim_core
-#print axioms NM.L2.knot_sim'

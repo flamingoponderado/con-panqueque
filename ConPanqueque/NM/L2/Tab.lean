@@ -144,9 +144,13 @@ def kindOf : Option ConstantInfo → Nat
 reads: names, nodes).  The environment is well formed; the kind of every id is the kind of the
 constant of its name; a definition's row holds its level parameters and the node of its value;
 a constructor's `arity` counts the leading `∀` of its type; a structure's row holds its
-projection table exactly when the environment has one. -/
-structure CtOK' (env : Env) (ct : CTab) (a : Atoms) (ns : Array NEnt) : Prop where
+projection table exactly when the environment has one; the literal flags are the
+environment's. -/
+structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array NEnt) :
+    Prop where
   wf : EnvWF env
+  natLit : cfg.natLit = natLitStored env
+  byteLit : cfg.byteLit = byteLitStored env
   kind : ∀ c, (ct c).kind = kindOf (env.find? (a.name c))
   defn : ∀ c cv value hint, env.find? (a.name c) = some (.defnInfo cv value hint) →
     (ct c).lps = cv.levelParams ∧ (ct c).nlps = cv.levelParams.length ∧ (ct c).val < ns.size ∧
@@ -161,13 +165,13 @@ structure CtOK' (env : Env) (ct : CTab) (a : Atoms) (ns : Array NEnt) : Prop whe
     | _, _ => False
 
 /-- The constant table of a state against the environment. -/
-def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.atoms s.nodes
+def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
 
 theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle : s.Le s') :
     CtOK env s' := by
   unfold CtOK at *
-  rw [hle.ct]
-  refine ⟨h.wf, ?_, ?_, ?_, ?_⟩
+  rw [hle.ct, hle.cfg]
+  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_⟩
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf

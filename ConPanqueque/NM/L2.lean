@@ -8,6 +8,7 @@ import ConPanqueque.NM.L2.Whnf
 import ConPanqueque.NM.L2.Zeta
 import ConPanqueque.NM.L2.Env
 import ConPanqueque.NM.L2.Core
+import ConPanqueque.NM.L2.Lit
 
 /-!
 # NM/L2: the flat twin of the new machine (layer L2)

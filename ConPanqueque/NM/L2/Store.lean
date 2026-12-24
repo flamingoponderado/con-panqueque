@@ -354,6 +354,16 @@ structure CEnt where
 /-- The constant table: constant (name) id ↦ row. -/
 abbrev CTab := Nat → CEnt
 
+/-- The cells of the literal reductions (`reduce_nat`, `12_red.pk`): the flags `G_NATLIT`,
+`G_BYTELIT` and the ids `G_P_BOOL_TRUE`, `G_P_BOOL_FALSE`.  (The other `G_P_*` cells are
+compared with a constant id; L2a compares the NAMES of the ids, which is the same test where
+names are hash-consed.) -/
+structure LitCfg where
+  natLit : Bool := false
+  byteLit : Bool := false
+  boolTrue : Nat := 0
+  boolFalse : Nat := 0
+
 /-- **The L2 state**: the stores, the tables of `eval` and of the stateful machine, and the
 constant table `ct`.  The engine only READS `ct` (`State.Le.ct`); it grows between records, in
 the record driver.  Its relation to the L1 environment is `CtOK` (`L2/Tab.lean`). -/
@@ -364,6 +374,7 @@ structure State where
   frames : Array FRec
   c : Caches := {}
   ct : CTab := fun _ => {}
+  cfg : LitCfg := {}
 
 /-- The slots of a frame id. -/
 def kidsF (fs : Array FRec) (f : Nat) : List Nat :=
@@ -503,14 +514,15 @@ structure State.Le (s s' : State) : Prop where
   vals : ∀ (i : Nat) (r : VRec), s.vals[i]? = some r → s'.vals[i]? = some r
   frames : ∀ (f : Nat) (fr : FRec), s.frames[f]? = some fr → s'.frames[f]? = some fr
   ct : s'.ct = s.ct
+  cfg : s'.cfg = s.cfg
 
 theorem State.Le.refl (s : State) : s.Le s :=
-  ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl⟩
+  ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl, rfl⟩
 
 theorem State.Le.trans {a b c : State} (h1 : a.Le b) (h2 : b.Le c) : a.Le c :=
   ⟨h1.atoms.trans h2.atoms, fun n e h => h2.nodes n e (h1.nodes n e h),
     fun n e h => h2.vals n e (h1.vals n e h), fun n e h => h2.frames n e (h1.frames n e h),
-    h2.ct.trans h1.ct⟩
+    h2.ct.trans h1.ct, h2.cfg.trans h1.cfg⟩
 
 theorem State.Le.vlt {s s' : State} (h : s.Le s') {i : Nat} (hi : i < s.vals.size) :
     i < s'.vals.size := by
@@ -731,7 +743,7 @@ theorem internV_spec {s s' : State} {r : VRec} {v : Nat} (hwf : s.WF)
       have hnew : ∀ i, s.vals[i]? ≠ some r := fun i hg =>
         findIx_none hi (List.mem_of_getElem? (by rw [Array.getElem?_toList]; exact hg))
       have hle : s.Le { s with vals := s.vals.push r } :=
-        ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h, rfl⟩
+        ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h, rfl, rfl⟩
       refine ⟨hle, ?_, by simp, lt_of_get hwf.v0, rfl, rfl, rfl⟩
       refine ⟨hwf.atoms, hwf.nodes, get_push_old hwf.v0, ?_, ?_, ?_, hwf.fnodup⟩
       · intro id r' hg
@@ -774,7 +786,7 @@ theorem internF_c {s s' : State} {fr : FRec} {f : Nat} (h : internF fr s = .ok (
 theorem State.WF.setC {s : State} (hwf : s.WF) (c' : Caches) :
     s.Le { s with c := c' } ∧ ({ s with c := c' } : State).WF := by
   have hle : s.Le { s with c := c' } :=
-    ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl⟩
+    ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl, rfl⟩
   exact ⟨hle, hwf.atoms, hwf.nodes, hwf.v0, fun id r h => (hwf.rows id r h).mono hle, hwf.frames,
     hwf.vnodup, hwf.fnodup⟩
 
@@ -798,7 +810,7 @@ theorem internF_spec {s s' : State} {fr : FRec} {f : Nat} (hwf : s.WF)
       have hnew : ∀ i, s.frames[i]? ≠ some fr := fun i hg =>
         findIx_none hfi (List.mem_of_getElem? (by rw [Array.getElem?_toList]; exact hg))
       have hle : s.Le { s with frames := s.frames.push fr } :=
-        ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => get_push_old h, rfl⟩
+        ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => get_push_old h, rfl, rfl⟩
       refine ⟨hle, ?_, by simp, rfl, rfl, rfl⟩
       refine ⟨hwf.atoms, hwf.nodes, hwf.v0, fun id r' hg => (hwf.rows id r' hg).mono hle, ?_,
         hwf.vnodup, ?_⟩
