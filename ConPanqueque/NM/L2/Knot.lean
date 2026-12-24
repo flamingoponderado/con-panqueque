@@ -593,9 +593,23 @@ theorem knot2_sim (hops : ops.OK) (hk : ops.KeepsInj) (hlo : lo.OK) (hlf : lf.OK
       · rw [if_neg h0]
         exact sim_checkT hops hk (Nat.pos_of_ne_zero h0) (ho.wh n) ho.cv ihN.drop ihC Ta a x Tx X
 
+/-- **The knot of the flat machine**: with the leaves `leaf2` and the reductions of the flat
+weak-head machine, the node walk and the check on ids simulate L1's at every fuel.  What it
+still assumes: the services (`AtomOps`, `InstOps`, `LitOps`, `LvlOps`), the conversion test
+(`CvSim`), ι and the literal projections (`Sub.OK`), and the four arms (`Arms.OK`). -/
+theorem knot2_flat {io : InstOps} {li : LitOps} {Sb : Sub} {cv : Nat → Nat → K Bool}
+    (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK)
+    (hSb : Sb.OK env tr O) (hcv : CvSim env tr cv O.conv) (hA : A.OK env tr O) (k n : Nat) :
+    InfNSim env tr (infer2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k cv) A k n)
+        (inferNS (Policy.trace tr) O env n) ∧
+      ChkSim env tr (check2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k cv) A k n)
+        (checkS (Policy.trace tr) O env n) :=
+  (knot2_sim hops hk hlo (leaf2_ok hops hk hlo) (orc2_ok hops hk hio hli hSb k hcv) hA n).2
+
 end
 
 end NM.L2
 
+#print axioms NM.L2.knot2_flat
 #print axioms NM.L2.knotIO_sim
 #print axioms NM.L2.knot2_sim
