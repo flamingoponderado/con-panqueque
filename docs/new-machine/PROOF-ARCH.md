@@ -74,13 +74,13 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `TVal.subst`, `lamTy_subst`, `Pend`, `PendOk`, `lamTy_substs_val`, `lamTy_substs_lam`, `walkP`/`walkM` (telescope walk; at a λ-typed head the ROOT's body type under one simultaneous substitution, 19.1), `inferLet`, `checkLam`, each with its soundness | done (948) |
 | `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
 | `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand`, `InferSemIO.expandN`, `Val.redHead` (a λ or any thunk: F2), `Val.neutTag`, `ioExpand_ok` | done (458) |
-| `NM/Reader.lean` | the stored-data readers of `is_proof` (section 18.2): `typeSortV`, `readProof`, `readProof_sound` (con-leche's `prf_core` on the readback of a spine) | done (171) |
+| `NM/Reader.lean` | the stored-data readers of `is_proof` (section 18.2): `typeSortV`, `readProof`, `readProof_sound` (con-leche's `prf_core` on the readback of a spine); `readProofRb`, `readProof2` (the reader on the readback: λ/`let` descent, `∀`-typed variables; section 20.3) | done (207) |
 | `NM/Origin.lean` | closure congruence at a recorded origin (section 18.5): `Org` (an untrusted hint), `OrgOk`, `orgPair`, `sameOrg`/`sameOrgS` with soundness | done (120); wired in the stateful machine (19.3) |
 | `NM/Orgs.lean` | the origins an evaluation produces (section 20.1): `orgsOf`/`orgsSp`/`orgsHA`, `EvOk` (the side conditions of an evaluation), `OrgGood`, `orgs_good`, `orgsCore` (ζ, force), `orgsBeta`, `orgsDelta` with goodness, `Clo.evOk`, `lam_body_evOk`, `beta_evOk` | done (365) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
-| `NM/ConvKit.lean` | model side of conversion: `TcSem` (untyped `DefEqSem` / typed `DefEqExpandSem`), reduction of a side and of the type, `TcSem.of_pt`, `DefEqSemU.of_typed`, the spine invariant `SpSem` (`base`, `step`, `conv`), `TcAt.mono` | done (230) |
+| `NM/ConvKit.lean` | model side of conversion: `TcSem` (untyped `DefEqSem` / typed `DefEqExpandSem`), reduction of a side and of the type, `TcSem.of_pt`, `DefEqSemU.of_typed`, the spine invariant `SpSem` (`base`, `step`, `conv`), `TcAt.mono`; `SpSem.baseIO` (20.4) | done (242) |
 | `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided` (projection head; string literal vs `String.ofList`), `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (905) |
 | `NM/Unit.lean` | `unitLikeM` (`unit_like`: a `∀` into a unit-like type; an η family whose fields are propositions or unit-like), `propTypeM`, `unitFieldsM`, `unitShapeM`, `unitLikeM_sound : UlFn m (unitLikeM env wh inf f)` (con-leche's `UnitLikeSem` at every depth), `UnitLike.red`, `UnitLike.of_prop`, `DefEqExpand.of_unit` | done (294) |
 | `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `extMore` (S6 recursor η and the partially applied constructor of S7, as extensionality at the type), `unitRule` (S8), `convArgs_list`, `moreStep` | done (270) |
@@ -88,25 +88,25 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (180) |
 | `NM/UF.lean` | union-find | dropped (section 16.7) |
 | `NM/S/Monad.lean` | the machine's monad `M σ α` (ok / out of budget / error), `M.probe`, the Hoare triple `Triple I c Q` and its rules | done (163) |
-| `NM/S/Kit.lean` | the contracts of the stateful operations (`RecFnS` (origin hook, 20.1), `InfPFnS`/`dropOg` (type with origin, 20.2), `RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (116) |
-| `NM/S/State.lean` | `St` (the tables), the rows, `St.Inv`, `St.Sub`, `St.Inv.weaken` (flush), `Policy`, `St.Inv.stable`, `St.Inv.mono`, `ChkPSem` (check of a closure, grading a premise), the table operations with their triples, `tick`, `probeS` | done (649) |
+| `NM/S/Kit.lean` | the contracts of the stateful operations (`RecFnS` (origin hook, 20.1), `InfPFnS`/`dropOg` (type with origin, 20.2), `RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (138) |
+| `NM/S/State.lean` | `St` (the tables), the rows, `St.Inv`, `St.Sub`, `St.Inv.weaken` (flush), `Policy`, `St.Inv.stable`, `St.Inv.mono`, `ChkPSem` (check of a closure, grading a premise), the table operations with their triples, `tick`, `probeS`; `putOrgs` (20.1); `PendRow`, `PSem.agree` (the origin of a stored λ-type, 20.2) | done (772) |
 | `NM/S/Lit.lean` | `reduceNatS`, `reduceByteS`, `reduceLitS` (twins of `NM/Lit`) | done (192) |
 | `NM/S/Iota.lean` | `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS` | done (458) |
 | `NM/S/Rescue.lean` | `peekCtorS`, `rescueKS`, `rescueEtaS`, `majorToCtorS` | done (236) |
 | `NM/S/WhnfSteps.lean` | `prepareMajorS`, `appStepS`, `coreStepS` | done (199) |
-| `NM/S/Whnf.lean` | `memo`, `memo_spec`, `applyAllS`/`whnfCoreS`/`whnfS` with `wcc`, `w`, `red`, `machineS_sound` | done (266) |
-| `NM/S/InferRules.lean` | `ensureSortS`, `inferPiS`, `inferLamS`, `walkS`, `inferLetS`, `checkLamS` | done (404) |
+| `NM/S/Whnf.lean` | `memo`, `memo_spec`, `applyAllS`/`whnfCoreS`/`whnfS` with `wcc`, `w`, `red`, `machineS_sound`; origin writes at β, ζ, force, δ (20.1) | done (278) |
+| `NM/S/InferRules.lean` | `ensureSortS`, `inferPiS`, `inferLamS`, `walkS`, `inferLetS`, `checkLamS`; `walkPS` returns the origin; the `rc` hook (20.1, 20.2) | done (466) |
 | `NM/S/Unit.lean` | `propTypeS`, `unitFieldsS`, `unitLikeS` | done (176) |
 | `NM/S/Proj.lean` | `formerSortS`, `projGuardS`, `guardRowsS`, `inferProjS` | done (372) |
 | `NM/S/InferIO.lean` | `piOfS`, `sortOfS`, `walkIOS`, `inferIOStepS` | done (322) |
-| `NM/S/Infer.lean` | `inferStepS`, `checkLamS_clos`, `inferIOS` (`tyio`), `inferS`/`checkS` (`tyf`, `chk`), `inferCheckS_sound` | done (252) |
-| `NM/S/Knot.lean` | `case3S`, `isProofS` (`prf`, cheap filter), `majorIsProofS`, `checkValS`, `stepOracleS`, `oracleAtS_sound` | done (243) |
-| `NM/S/ConvRules.lean` | `convPiS`, `extRuleS`, `lamsRuleS`, `convUStepS`, `appRuleS`, `natRuleS`, `unfoldS`, `oneSidedS`, `deltaPhaseS`, `lazyStepS` | done (841) |
+| `NM/S/Infer.lean` | `inferStepS`, `checkLamS_clos`, `inferIOS` (`tyio`), `inferS`/`checkS` (`tyf`, `chk`), `inferCheckS_sound`; `inferPS` (type with origin, `tyf` holds the pair), `inferPCheckS_sound` (20.2) | done (339) |
+| `NM/S/Knot.lean` | `case3S`, `isProofS` (`prf`, cheap filter), `majorIsProofS`, `checkValS`, `stepOracleS`, `oracleAtS_sound` | done (258) |
+| `NM/S/ConvRules.lean` | `convPiS`, `extRuleS`, `lamsRuleS`, `convUStepS`, `appRuleS`, `natRuleS`, `unfoldS`, `oneSidedS`, `deltaPhaseS`, `lazyStepS`; `HdFnS`, `headTyS` (`IO_VAL` at a projection head, 20.4) | done (876) |
 | `NM/S/ConvEta.lean` | `setaRuleS`, `extMoreS`, `unitRuleS`, `moreStepS` | done (247) |
 | `NM/S/ClosCongr.lean` | `pairEqS`, `entriesEqS`, `sameClosS`, `sameClosS_sound` | done (137) |
-| `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (296) |
+| `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (325) |
 | `NM/S/Core.lean` | `engineRecordS`, `checkRecordS`, `checkRecordS_sound`, `nmCoreS` (tables retained across declarations, any flush policy), `nm_modelS` | done (164) |
-| `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (335) |
+| `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
 ## 3. L1 data
@@ -316,6 +316,11 @@ flat layer must either run or prove redundant.
    (`frame_fab`).
 
 ## 9. Status
+
+**Stage 7 (section 20): origins written at every evaluation of the weak-head machine and of
+the full walk (`orgsOf`); a reduced `loop-unfolded-once` replayed; the origin of a substituted
+λ-type stored with the type in `tyf`; the reader on the readback (λ/`let` descent, `∀`-typed
+variables); `IO_VAL` at a projection head of the spine walk: proved. Table: 20.6.**
 
 **Stage 5 (section 18): repairs F1/F2, the readers of `is_proof`, the probe's literal gate, the
 unit rule's pre-test: proved; congruence at an origin: rule proved, table not built; cheap
@@ -2027,7 +2032,7 @@ infer_val_full(v), v an APP, orgOf(v) = (n, i, s), eval(n, frame(i, s)) == v:
 
 ## 20. Stage 7: origins at every evaluation; the origin of a substituted λ-type in the type memo; small rules
 
-Status table at the end (20.5). `nm_model`, `nm_modelS` on `propext`, `Classical.choice`,
+Status table at the end (20.6). `nm_model`, `nm_modelS` on `propext`, `Classical.choice`,
 `Quot.sound`; 0 `sorry`. Smoke: `NM/Smoke.lean`, section "§20.1".
 
 ### 20.1 Origin write sites. PROVED (stateful): every evaluation of the weak-head machine and of the full walk
@@ -2173,3 +2178,85 @@ is typed `Prop` from that entry.
 **Not done.** The memo-free machine (no memo, nothing to store). The composed origin
 (`substVs` of an origin's arguments by the outer ones, `NM_LSUB >= 2`): needs `PSem` closed
 under composition of substitutions (`updS` of `updS`); A9.2 says it never fires on cslib.
+
+### 20.3 Readers' descent through λ/`let` nodes and at `∀`-typed variables. PROVED (both machines), as the reader on the readback
+
+```
+is_proof(v):  r = read_proof(v, 8)                      -- 18.2, the head reader
+              r unknown -> r = datum(proofPW(rb(v)))    -- NEW (readProofRb): con-leche's reader on the readback
+              r known -> r;  else memo prf, cheap filter, full rows (unchanged)
+proofPW(λ _. b) = proofPW(b);  proofPW(let _ := _; b) = proofPW(b);  proofPW(f a) = proofPW(f);  else headProofPW
+```
+
+`readProofRb_sound`: "proof" gives `PtAt v.rb`, directly from con-leche's `prf_core` (the
+head reader's soundness already went through `proofPW` of the readback). "Not a proof" has no
+claim. Covered now, in L1: a λ-closure, a thunk over a `let`, a thunk or λ whose body's head
+is bound in the frame (the readback has the slot's value there), a variable whose type is a
+`∀`-closure or any value whose readback `typeSortPW` reads (it peels the `∀`s). Smoke §20.3.
+
+**For the prototype (L2, not proved here):** `term_class_node(node, frame)` must COMPUTE
+`proofPW(rb(THUNK(node, frame)))`. It can do so without building the readback, because
+`proofPW` follows one path: `λ`/`let` to the body (binder depth `k + 1`), an application to its
+function, and at the end of the path
+`BVAR i`, `i < k` → unknown; `BVAR i`, `i >= k` → the reader on the frame's slot value
+`i - k`; a constant (levels instantiated by the frame's instance), a sort, a `∀`, a literal, a
+projection → `headProofPW`. The equation "this walk = `proofPW ∘ rb`" is the commuting lemma
+18.2 asked for (`proofPW` against `instantiateList` at depth `k`, by induction on the node,
+from `instantiateList_bvar_of_get` and `proofPW_mkAppN`; for the type of a variable the same
+for `typeSortPWGo`); it is a statement about two pure functions, no model. NOT proved; the
+exact obstacle is only its size (`typeSortPWGo` has three helper recursions). Until then the
+proved rule is the one on the readback.
+
+### 20.4 `IO_VAL` at a projection head of the spine walk. PROVED (stateful)
+
+```
+app_rule(APP(h, as), APP(h', bs)):  |as| = |bs|, heads convertible (unchanged), then
+   t = infer_val(h)       (cheap grade, memo tyio)   if h is a PROJ           -- NEW (headTyS)
+     = infer_val_full(h)                              otherwise (a type VALUE; else untyped args, unchanged)
+   spine walk of the argument pairs from t (unchanged)
+```
+
+No restatement of `SpSem` was needed (18.7 expected one): its clause is already conditional
+on both prefixes not being the point. `SpSem.baseIO`: at an io-neutral head (`ioNeutral`; a
+projection is) the cheap claim `IORelN` is "the point, or a member of the graded type", which
+is the invariant's base. The walk's steps are unchanged. In the code the head-type function
+of `appRuleS`/`stuckStepS`/`deltaPhaseS`/`lazyStepS` now has the contract `HdFnS` ("a type
+value it returns starts `SpSem` against any convertible head"; `InfFnS.hd`, `headTyS_fn`).
+The same lemma covers ANY io-neutral head (a constant, a variable: there the cheap and the
+full type are the same value). Memo-free machine: unchanged (full inference).
+
+### 20.5 The two entry-rule candidates of 19.4 for the closure congruence. No new rule: both ARE the proved rule
+
+`same_closure`'s entry premise is `infer_val_full(p)`, `infer_val_full(q)` (17.2). The two
+candidates of 19.4 are behaviours of that function in the stateful machine, so they are
+covered by `sameClosS_sound` as it stands:
+
+1. "A `tyf` hit when the entry was typed before": `inferS` is the memoised function; the hit
+   is the row read at the reader's depth (16.2). Cost: one lookup per differing entry.
+2. "An application entry typed through its origin's node" (`NM_ORGTY`): `inferS` at an `APP`
+   with a usable origin types `THUNK(node, frame)` (19.3); with 20.1 more applications have
+   origins, with 20.2 a thunk entry's type keeps its origin.
+
+A rule that DROPS an inference (e.g. `conv_t(p, q, 0)` alone, or "both entries have the same
+origin node, compare their frames" without typing the entries) is not provable for the reason
+of 17.2: the grading of an entry is not implied by the grading of the closure, and every
+verdict is conditional on it. The recursion `same_origin` → `same_closure` on the two origin
+thunks (18.5) is the provable form of the second.
+
+### 20.6 Status of stage 7
+
+| item | state | where |
+|---|---|---|
+| origin write sites: β (all nested), ζ, force, δ, walk codomain, walk root body, `infer_lam` body | proved (stateful) | 20.1; `NM/Orgs.lean`, `putOrgs`, `RecFnS` |
+| other evaluations (`∀` inference, `let` inference, `check_lam`, conversion rules, cheap grade, ι right-hand sides, domains) | not hooked; same pattern, no obstacle | 20.1 |
+| reduced `loop-unfolded-once` | replayed: accepted; out of fuel without the origin table | 20.1; `NM/Smoke.lean`, `NM/SmokeData/` |
+| origin of a substituted λ-type in the type memo | proved (stateful): `tyf` holds `(type, origin)`, keyed by the SUBJECT | 20.2 |
+| composed origins (`NM_LSUB >= 2`); lookup of an origin by the closure alone (`lso[s]`) | not proved | 20.2 |
+| readers through λ/`let`, `∀`-typed variables | proved on the readback (both machines); the node walk's equation with it is L2, not proved | 20.3 |
+| `IO_VAL` at a projection head of the spine walk | proved (stateful) | 20.4 |
+| cheaper entry rule of the closure congruence | the two candidates are the proved rule; dropping an inference is not provable | 20.5 |
+
+Still open from 18/19: cheap typing at an applied λ (18.6, not provable), `IO_BODY`, `IO_VAL`
+at `conv_u` and at a bound variable (18.7, blocked by 18.6 item 1), early stop of the spine
+walk (18.7), `eagerReduce`, the scans on hash-consed terms (16.8).
+
