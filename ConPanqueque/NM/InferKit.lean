@@ -19,7 +19,7 @@ So next to membership (`InferSemFull`) the proof carries three claims, all about
 * `SameSem d e e'` — `e` and `e'` are graded and have the same value, UNCONDITIONALLY (the
   point included; this is what β and ζ give once the argument is known to lie in the domain,
   where `Red.beta_sound` must exclude the point);
-* `ChkSem d e A` — `e` CHECKS against `A`: wherever `A` is a graded type, `e` is graded and
+* `ChkSem d e A` (defined in `NM/Oracle.lean`) — `e` CHECKS against `A`: wherever `A` is a graded type, `e` is graded and
   lies in it (the bidirectional reading of the application rule's premise; a λ checks against
   a `∀` without a `∀` being built for it, `ChkSem.lam`).
 
@@ -42,12 +42,6 @@ def SameSem (M : Name → List Nat → V) (φ : Name → Nat) (d : Nat) (e e' : 
   Sem.Frame d e → Sem.Frame d e' ∧ LeavesSub e' e ∧
     ∀ σ : Nat → V, FvarsOk M φ σ e →
       WellDenoted M φ σ ρ₀ e ∧ WellDenoted M φ σ ρ₀ e' ∧ Sem.eval M φ σ ρ₀ e = Sem.eval M φ σ ρ₀ e'
-
-/-- **Checking**: wherever the type is a graded type, the subject is graded and lies in it. -/
-def ChkSem (M : Name → List Nat → V) (φ : Name → Nat) (d : Nat) (e A : Expr) : Prop :=
-  Sem.Frame d e → Sem.Frame d A → ∀ σ : Nat → V, FvarsOk M φ σ e → FvarsOk M φ σ A →
-    WellDenotedTy M φ σ ρ₀ A →
-    WellDenoted M φ σ ρ₀ e ∧ Sem.eval M φ σ ρ₀ e ∈ˢ Sem.eval M φ σ ρ₀ A
 
 theorem InferSemFull.graded {e t : Expr} (h : InferSemFull M φ d e t) : GradedSem M φ d e :=
   fun hf σ hσ => ((h hf).2.2 σ hσ).1
@@ -223,8 +217,6 @@ theorem ChkSem.lam {e ty b ty' b' : Expr} (h : SameSem M φ d e (.lam ty b))
 def GradedAt (M : Name → List Nat → V) (d : Nat) (e : Expr) : Prop := ∀ φ, GradedSem M φ d e
 /-- `SameSem` at every level valuation. -/
 def SameAt (M : Name → List Nat → V) (d : Nat) (e e' : Expr) : Prop := ∀ φ, SameSem M φ d e e'
-/-- `ChkSem` at every level valuation. -/
-def ChkAt (M : Name → List Nat → V) (d : Nat) (e A : Expr) : Prop := ∀ φ, ChkSem M φ d e A
 
 variable {l : Nat}
 

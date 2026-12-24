@@ -18,6 +18,7 @@ import ConPanqueque.NM.OracleKit
 import ConPanqueque.NM.Depth
 import ConPanqueque.NM.InferKit
 import ConPanqueque.NM.Infer
+import ConPanqueque.NM.Knot
 
 /-!
 # NM: the new environment-machine core (work in progress; see `docs/new-machine/PROOF-ARCH.md`)

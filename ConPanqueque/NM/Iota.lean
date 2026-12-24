@@ -189,25 +189,46 @@ theorem convAll_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.Soun
 
 /-! ## The telescope walk (C3) -/
 
+/-- The certified slot, from a check (`CertsF.cert_sound`, which reads of its two premises
+exactly the check). -/
+theorem CertsF.cert_chk {M : Name → List Nat → V} {φ : Name → Nat} {ty body arg : Expr}
+    {rest : List Expr} (hc : ChkSem M φ d arg ty)
+    (hrest : CertsFSem M φ d (body.instantiate1 arg) rest) :
+    CertsFSem M φ d (.forallE ty body) (arg :: rest) := by
+  intro hfT hargs σ hσT hσa hwT
+  have hfarg := hargs arg List.mem_cons_self
+  have hσarg := hσa arg List.mem_cons_self
+  obtain ⟨hfty, hwb, hbb, hLb, hsty, hsb⟩ := Frame.binder (Or.inr rfl) hfT
+  obtain ⟨hfbi, hsubbi⟩ := ConLeche.Model.Rules.Frame.inst hwb hbb hLb hfarg
+  have hσbi : FvarsOk M φ σ (body.instantiate1 arg) := fun l hl =>
+    (hsubbi l hl).elim (fun h => hσT l (hsb l h)) (hσarg l)
+  rw [WD_forallE] at hwT
+  obtain ⟨hwty, hIty, hwbody, -⟩ := hwT
+  obtain ⟨hokA, hmemA⟩ := hc hfarg hfty σ hσarg (hσT.of_subset hsty) ⟨hwty, hIty⟩
+  obtain ⟨hgrest, hfit⟩ := hrest hfbi (fun x hx => hargs x (List.mem_cons_of_mem arg hx)) σ hσbi
+    (fun x hx => hσa x (List.mem_cons_of_mem arg hx))
+    ((WD_inst0 hfarg.2.1 body hokA).mpr (hwbody _ hmemA))
+  refine ⟨fun x hx => ?_, hmemA, hfit⟩
+  rcases List.mem_cons.mp hx with rfl | hx'
+  · exact hokA
+  · exact hgrest x hx'
+
 /-- **Certificate C3 and the residual**: walk the constructor's type value along the major's
-arguments; each argument's full-grade type converts to the binder's domain; the type value is
-a Π at each step WITHOUT reduction.  `some none`: a certificate failed. -/
+arguments; each argument checks, at the full grade, against the binder's domain; the type
+value is a Π at each step WITHOUT reduction.  `some none`: a certificate failed. -/
 def certWalk (O : Oracle) : Val → List Val → Option (Option Val)
   | ct, [] => some (some ct)
   | .pi ty b inst slots, a :: as =>
-    match O.inferFull a with
+    match eval ty ⟨inst, slots⟩ with
     | none => none
-    | some ta =>
-      match eval ty ⟨inst, slots⟩ with
+    | some dom =>
+      match O.check a dom with
       | none => none
-      | some dom =>
-        match O.conv ta dom with
+      | some false => some none
+      | some true =>
+        match eval b (trimFor b ⟨inst, a :: slots⟩) with
         | none => none
-        | some false => some none
-        | some true =>
-          match eval b (trimFor b ⟨inst, a :: slots⟩) with
-          | none => none
-          | some ct' => certWalk O ct' as
+        | some ct' => certWalk O ct' as
   | _, _ :: _ => some none
 
 theorem certWalk_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.Sound m d) :
@@ -237,11 +258,7 @@ theorem certWalk_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.Sou
         have := hres.1
         simp only [Verify.Res, Expr.constsResolve, Bool.and_eq_true] at this
         exact this
-      split at h
-      · exact nomatch h
-      · rename_i ta hta
-        obtain ⟨hrowA, htaG⟩ := hO.inferFull ha hta
-        split at h
+      · split at h
         · exact nomatch h
         · rename_i dom hdom
           have hfty : (Frame.mk inst slots).WF ty :=
@@ -254,7 +271,7 @@ theorem certWalk_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.Sou
           · exact nomatch h
           · exact nomatch h
           · rename_i hconv
-            have hrowC := hO.conv htaG hdG hconv
+            have hrowC := hO.check ha hdG hconv
             split at h
             · exact nomatch h
             · rename_i ct' hct'
@@ -275,7 +292,7 @@ theorem certWalk_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.Sou
                 rw [rbs, clos_cons]
               rw [hrbct, show rbs (a :: as) = a.rb :: rbs as from rfl]
               rw [hrbct'] at ih1 ih2
-              exact ⟨fun φ => CertsF.cert_sound (hrowA φ) (hrowC φ) (ih1 φ), ih2, ih3⟩
+              exact ⟨fun φ => CertsF.cert_chk (hrowC φ) (ih1 φ), ih2, ih3⟩
     · exact nomatch h
 
 /-! ## The comparands of a firing rule (C1, C2) -/

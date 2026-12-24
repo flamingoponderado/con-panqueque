@@ -93,6 +93,18 @@ def PtAt (M : Name → List Nat → V) (d : Nat) (e : Expr) : Prop :=
   ∀ (φ : Name → Nat), Sem.Frame d e → ∀ σ : Nat → V, FvarsOk M φ σ e →
     WellDenoted M φ σ ρ₀ e → Sem.eval M φ σ ρ₀ e = pt
 
+/-- **Checking** (PROOF-ARCH §13): wherever the type is a graded type, the subject is graded
+and lies in it.  What the application rule and ι's certificate C3 need of an argument; weaker
+than a membership row at an inferred type plus a conversion, and available for a λ-closure,
+whose type is no value. -/
+def ChkSem (M : Name → List Nat → V) (φ : Name → Nat) (d : Nat) (e A : Expr) : Prop :=
+  Sem.Frame d e → Sem.Frame d A → ∀ σ : Nat → V, FvarsOk M φ σ e → FvarsOk M φ σ A →
+    WellDenotedTy M φ σ ρ₀ A →
+    WellDenoted M φ σ ρ₀ e ∧ Sem.eval M φ σ ρ₀ e ∈ˢ Sem.eval M φ σ ρ₀ A
+
+/-- `ChkSem` at every level valuation. -/
+def ChkAt (M : Name → List Nat → V) (d : Nat) (e A : Expr) : Prop := ∀ φ, ChkSem M φ d e A
+
 theorem RedRow.at {M : Name → List Nat → V} {e e' : Expr} (h : RedRow M e e') (d : Nat) :
     RedAt M d e e' := fun φ => h φ d
 
@@ -120,8 +132,9 @@ theorem redAt_refl (M : Name → List Nat → V) (d : Nat) (e : Expr) : RedAt M 
 structure Oracle where
   /-- conversion (`conv`; ι's certificates C2 and C4, and `conv_ty` in C3) -/
   conv : Val → Val → Option Bool
-  /-- the full-grade type of a value (`infer_val_full`; ι's certificate C3) -/
-  inferFull : Val → Option Val
+  /-- the full-grade check of a value against a type (`infer_val_full` then `conv_ty`; ι's
+  certificate C3) -/
+  check : Val → Val → Option Bool
   /-- the type of a value at the cheap grade (`infer_val`; the two rescues of a major) -/
   inferIO : Val → Option Val
   /-- `is_proof` (the K rule) -/
@@ -137,8 +150,8 @@ claims are made of values in scope at `d` and at that depth (PROOF-ARCH §11). -
 structure Oracle.Sound (O : Oracle) {env : Env} (m : EnvModel V env) (d : Nat) : Prop where
   conv : ∀ {a b : Val}, a.GoodAt env d → b.GoodAt env d → O.conv a b = some true →
     ConvAt m.M d a.rb b.rb
-  inferFull : ∀ {v t : Val}, v.GoodAt env d → O.inferFull v = some t →
-    InferAt m.M d v.rb t.rb ∧ t.GoodAt env d
+  check : ∀ {a A : Val}, a.GoodAt env d → A.GoodAt env d → O.check a A = some true →
+    ChkAt m.M d a.rb A.rb
   inferIO : ∀ {v t : Val}, v.GoodAt env d → O.inferIO v = some t →
     InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d
   isProof : ∀ {v : Val}, v.GoodAt env d → O.isProof v = some true → PtAt m.M d v.rb
