@@ -283,6 +283,7 @@ rates of section 9.2.
 | U1 | `L2/Store`, `L2/Inj`, `L2/Eval` | stores, abstraction, growth, interning, injectivity, `eval` | 6 | 1,677 (done) |
 | U2 | `L2/Eval` (in place), `L2/Store` | `ev`, `lc`, `cval`, the origin column as state; `State.COK`; `eval_sim` with them | 0 | 357 (done; est. 300–450) |
 | U3 | `L2/Subst` | `vdOf` and its recurrence; `subst_fix`; `substm` with the per-call memo; `substm_sim` | 3 (`Val.vd`, `substVs`, `substVss`) | 539 (done; est. 600–900 with `fresh` and the σ lemma, which moved to U4/U5) |
+| U4a | `L2/Beta` | `frMake` (`fr_for`/`fr_open`/`fr_make_n` as one interned trimmed frame), `betaTarget2`, `betaStep2`, `betaStep2_sim` | 3 (`peelLams`, `betaTarget`, `betaStep`) | 184 (done) |
 | L1 | `NM/S/Core`, `NM/S/State` | flush between records; `St.clk`, `Policy.trace` | - | 40 (done) |
 | L1 | `NM/S/*` | hooks at the remaining `eval` sites (section 6 item 3); `inferNS` (decision 7) | - | 300–500; 600–1,000 |
 | U4 | `L2/Tab`, `L2/Whnf` | table relation (section 4), memo columns; `apply`, `apply_all` (multi-binder β: `fr_make_n`), `whnf_core`, `core_step`, projections, δ (`unfold`, `red`), ι, literals (`Nat` operations as parameters like `AtomOps`), `whnf` | ~45 | 4,500–6,500 |
@@ -330,12 +331,14 @@ rates of section 9.2.
 | `vdOf_row` | `L2/Subst` | the recurrence of the `vd` column |
 | **`subst_fix`** | `L2/Subst` | in a well-formed store, `(absV s v).vd ≤` every level of `τ` ⇒ `substVs τ (absV s v) = absV s v` |
 | **`substm_sim`** (`go_gos_sim`) | `L2/Subst` | `substm σ k v s = .ok (r, s')` ⇒ `s.Le s'`, `s'.WF`, `s'.c = s.c`, `r` a value id, `absV s' r = substVs (absσ s σ) (absV s v)` |
+| `frMake_spec`, `betaTarget2_spec`, **`betaStep2_sim`** | `L2/Beta` | one round of `apply_all` at a λ-closure: `betaStep2 ops k f a rest s = .ok ((v, rest'), s')` ⇒ growth, `WF`, `COK`, and `NM.betaStep b inst slots (absV a) (rest.map absV) = some (absV s' v, rest'.map absV)` where `absV s f = .lam ty b inst slots` |
 | `st0_wf`, `ops0_ok`, `run6_l1` | `L2/Smoke` (not in the default build) | `State.WF` (with `NodesOK` on seven nodes) and `AtomOps.OK` have models; `eval_sim` applied to a concrete run |
 | `nm_modelS` (re-proved) | `NM/S/Core` | unchanged statement; `nmCoreS.Run` now admits a flush before a record |
 
 Executable checks (`L2/Smoke`, `#guard`): `eval` on the seven nodes (rows created, one spine
 row for a two-argument application, `ev`/`org`/`cval`/leaf-cache entries, a second run is a
-hit that changes nothing); `substm` on a spine and on a closure, and above the value's depth.
+hit that changes nothing); `substm` on a spine and on a closure, and above the value's depth;
+one β step with an argument left over.
 
 L1 statement changes: none in `nm_model`, `nm_modelS` (text and axioms). Changed definitions
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
@@ -354,7 +357,8 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Eval` without tables (U1) | 671 | 6 | 112 |
 | tables of `eval` (U2: 4 tables, 3 row kinds) | +302 in `Eval`, +55 in `Store` | 0 | 90 per table |
 | `L2/Subst` (U3) | 539: 95 definitions, 444 proof | 3 | 180 |
-| `L2/Smoke` | 254 | - | - |
+| `L2/Beta` (first piece of U4) | 184: 45 definitions, 139 proof | 3 | 61 |
+| `L2/Smoke` | 270 | - | - |
 | L1 (flush, clock, trace policy) | 40 | - | - |
 
 - A table that memoises a pure function costs about 90 lines once its row is stated in the
@@ -368,7 +372,7 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
 Unchanged in total, with the lower half better supported: **20–34k lines for L2 ⟶ L1**
-(done: 2,573 without the smoke module). Per-function rate for pure functions 110–180; the
+(done: 2,757 without the smoke module). Per-function rate for pure functions 110–180; the
 stateful units (U4–U6) are still unmeasured, and they carry the table relation of section 4
 and now also the trace policy (decision 8), so the 110–150 assumed for them is a floor.
 New L1 work found by this unit: hooks at the remaining `eval` sites (300–500 lines by the
@@ -400,11 +404,15 @@ rate of PROOF-ARCH 21.1) and `inferNS` (600–1,000). U9 and U10 as before.
 ### 9.5 Next piece
 
 U4, in this order: (1) L1 hooks at the unhooked `eval` sites, or the decision that the
-Pancake `eval_c` takes a flag; (2) `fresh`; `fr_open`/`fr_make_n` as `internF` of
-`trimGoI mask 0 (args.reverse ++ slots)` and β: `betaStep` (`NM/Step.lean`) with
-`betaTarget` on nodes; (3) the table relation `TRel` for `wcc` with `Policy.trace`, then
-`apply_all`, `whnf_core` (ζ, projections, ι with the stored recursor data, literals with a
-contract for the bignum operations like `AtomOps`), `whnf` with `w` and `red`.
+Pancake `eval_c` takes a flag; (2) `fresh` (β is done: `L2/Beta`); (3) the table relation
+`TRel` for `wcc` with `Policy.trace`, then the knot `apply_all`/`whnf_core`/`whnf`
+(`applyAllS`, `whnfCoreS`, `whnfS` of `NM/S/Whnf.lean`): the force of a thunk head, the loop
+over `betaStep2`, ζ, projections, ι with the stored recursor data, literals with a contract
+for the bignum operations like `AtomOps`, the memos `w` and `red`. The Pancake packing facts
+β adds to section 10: `fr_open` and `fr_make_n` build the row `frMake` interns (in
+particular `fr_make_n` fails with `E_INTERNAL` where a used binding is `0`, and L2a does not
+fail there: L2 fails more often is allowed, the Pancake failing more often than L2a is a
+refinement L2b must state as "fails or agrees").
 
 ## 10. Facts the Pancake program must satisfy that L2 assumes and nobody has checked against the source
 
@@ -432,4 +440,6 @@ contract for the bignum operations like `AtomOps`), `whnf` with `w` and `red`.
 | `substm`: `lmin` is the least level of the pairs; the first pair of a level wins; values with tag below `V_LAM` other than `VAR` are returned; a far cell with `vd ≤ lmin` is kept | `substGo`, `look`, `subst_fix` | read (`13_tc.pk:35-110`) |
 | `substm`'s closure case re-interns the frame with the SAME mask word | `internF ⟨fr.inst, xs⟩` with the same zero pattern | read; relies on "a substituted value is never id `0`" (proved: `GoSim`) |
 | `T_SUB` entries of an earlier generation are never read | memo starts empty | read (`G_SUBGEN` in the key) |
+| `fr_for`, `fr_open`, `fr_make_n`, `fr_make_c` (with `FRCB`) return the id of the row `⟨inst if NF_LP else 0, trimGoI mask 0 (pend.reverse ++ slots)⟩`, or fail | `frFor`, `frMake` | not checked (L2b); `fr_make_n` read |
+| `apply_all`'s inner loop opens `j` binders exactly when `betaTarget2` says so (nested `N_LAM` bodies up to the number of arguments left; `j = 1` when the body reached has `OVF`) | `betaTarget2`, `betaStep2` | read (`11_eval.pk:97-111`) |
 | field widths: `nargs ≤ 65535`, value ids below `2^27`, frame ids, node ids in 32 bits | `Err.cap` in `mkApp2`, `vCap`, `fCap` | caps modelled for `nargs` and the two stores only |

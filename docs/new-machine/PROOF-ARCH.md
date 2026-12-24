@@ -111,7 +111,8 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/Inj.lean` | `absN_inj`, `absV_inj`, `absV_eq_iff`: id equality is structural equality | done (300) |
 | `NM/L2/Eval.lean` | `eval` on the flat stores with `ev`, the leaf cache, `cval`, the origin column (`frFor`, `strictHead2`, `mkApp2`, `evalSp`); `State.COK`; `eval_sim`: refines `NM.eval`, hit or miss | done (973) |
 | `NM/L2/Subst.lean` | `vdOf`, `vdOf_row`; `subst_fix` (the `vd` shortcut); `substm` with its memo; `substm_sim`: refines `substVs` | done (539) |
-| `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval` and `substm`, `eval_sim` on a run | done (254) |
+| `NM/L2/Beta.lean` | `frMake`, `betaTarget2`, `betaStep2`; `betaStep2_sim`: refines `betaStep` | done (184) |
+| `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
