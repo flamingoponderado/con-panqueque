@@ -12,7 +12,8 @@ import ConPanqueque.NM.S.State
 * `w` — `whnf` of a value that is not in weak-head form by its tag;
 * `red` — `unfold(v)`: δ of a constant-headed spine followed by `apply_all`.
 
-An entry is written only when the computation completed (an error or "out of budget" leaves
+`tick` spends one unit of the probe budget at every `unfold` that misses its memo
+(`NM/S/State.lean`).  An entry is written only when the computation completed (an error or "out of budget" leaves
 none).  `memo_spec` is the one place where a table is read and written: reading instantiates
 the row at the reader's depth, writing needs the claim at every depth at which the key is in
 scope, which the fuel induction supplies because it is stated for all depths.
@@ -122,7 +123,8 @@ def whnfS : Nat → Val → M St Val
                 match deltaStep env v with
                 | none => pure v
                 | some (body, args) =>
-                  memo (getRed v) (putRed P v) (applyAllS n body args) >>= fun e2 => whnfS n e2)
+                  memo (getRed v) (putRed P v)
+                    (tick >>= fun _ => applyAllS n body args) >>= fun e2 => whnfS n e2)
 end
 
 end Machine
@@ -246,13 +248,14 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         · exact Triple.pure ⟨redAt_refl _ _ _, hv⟩
         rename_i body args hd
         have hred : Triple (St.Inv env m.M)
-            (memo (getRed v) (putRed P v) (applyAllS P O env n body args))
+            (memo (getRed v) (putRed P v) (tick >>= fun _ => applyAllS P O env n body args))
             fun e2 => RedAt m.M d v.rb e2.rb ∧ e2.GoodAt env d := by
           refine memo_spec (Row := RedRowS env m.M v) (Pd := fun d => v.GoodAt env d)
             (Q := fun d r => RedAt m.M d v.rb r.rb ∧ r.GoodAt env d) (getRed_spec v)
             (fun r hr => putRed_spec hr) (fun r hr => (redRow_iff hv).mp hr)
             (fun r hr => (redRow_iff hv).mpr hr) (fun d' hv' => ?_) hv
           obtain ⟨h3, h4, h5⟩ := deltaStep_sound m hv' hd
+          refine Triple.bind tick_spec fun _ _ => ?_
           exact (ihA d' body args h4 h5).mono fun e2 ⟨h6, h7⟩ => ⟨h3.cond.trans h6, h7⟩
         refine Triple.bind hred fun e2 ⟨h6, h7⟩ => ?_
         exact (ihH d e2 h7).mono fun r ⟨h8, h9⟩ => ⟨h6.trans h8, h9⟩

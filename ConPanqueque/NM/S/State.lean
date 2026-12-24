@@ -113,8 +113,78 @@ structure St where
   neg : List ((Val × Val) × Option Val) := []
   /-- `is_proof` memo -/
   prf : List (Val × Bool) := []
+  /-- verdict memo of the λ-against-`∀` check: (λ-closure, type) ↦ verdict -/
+  chk : List ((Val × Val) × Bool) := []
   /-- the probe budget: `none` outside a probe -/
   burn : Option Nat := none
+
+/-! ## The check of a closure, its grading a premise
+
+`ChkAt` of a λ-closure against a type cannot be the row of the verdict memo of `check_lam`:
+`ChkAt` CONCLUDES that the closure is well denoted, and a closure is well denoted only where
+its SUBJECT is (the subject's free variables may be what makes the closure's frame meaningful;
+`SameAt subject closure` gives the closure's grading only under the subject's `FvarsOk`).  The
+row is the membership with the closure's grading as a PREMISE; a subject's own `SameAt` claim
+supplies the premise and transports the membership (`ChkPSem.transport`). -/
+
+/-- Membership of a graded term in a graded type; the term's grading is a premise. -/
+def ChkPSem (M : Name → List Nat → V) (φ : Name → Nat) (d : Nat) (e A : Expr) : Prop :=
+  Sem.Frame d e → Sem.Frame d A → ∀ σ : Nat → V, FvarsOk M φ σ e → FvarsOk M φ σ A →
+    WellDenoted M φ σ ρ₀ e → WellDenotedTy M φ σ ρ₀ A →
+    Sem.eval M φ σ ρ₀ e ∈ˢ Sem.eval M φ σ ρ₀ A
+
+/-- `ChkPSem` at every level valuation. -/
+def ChkPAt (M : Name → List Nat → V) (d : Nat) (e A : Expr) : Prop := ∀ φ, ChkPSem M φ d e A
+
+theorem ChkPSem.transport {M : Name → List Nat → V} {φ : Name → Nat} {d : Nat} {e e' A : Expr}
+    (h : SameSem M φ d e e') (hp : ChkPSem M φ d e' A) : ChkSem M φ d e A := by
+  intro hfe hfA σ hσ hσA hA
+  obtain ⟨hfl, hsub, hX⟩ := h hfe
+  obtain ⟨hwe, hwl, heq⟩ := hX σ hσ
+  exact ⟨hwe, heq ▸ hp hfl hfA σ (hσ.of_subset hsub) hσA hwl hA⟩
+
+theorem ChkPSem.red {M : Name → List Nat → V} {φ : Name → Nat} {d : Nat} {e A A' : Expr}
+    (hr : RedSem M φ d A A') (h : ChkPSem M φ d e A') : ChkPSem M φ d e A := by
+  intro hf hfA σ hσ hσA hw hA
+  obtain ⟨hfA', hsub, hX⟩ := hr hfA
+  obtain ⟨hw', heq⟩ := hX σ hσA hA.1 hA.2.ne_pt
+  have x2 := h hf hfA' σ hσ (hσA.of_subset hsub) hw ⟨hw', heq ▸ hA.2⟩
+  rw [heq]; exact x2
+
+/-- **The λ rule for a closure**: `ChkSem.lam` with the λ itself as the subject and its
+grading a premise. -/
+theorem ChkPSem.lam {M : Name → List Nat → V} {φ : Name → Nat} {d : Nat} {ty b ty' b' : Expr}
+    (hd : DefEqSem M φ d ty ty')
+    (hc : ChkSem M φ (d + 1) (b.instantiate1 (.fvar d ty)) (b'.instantiate1 (.fvar d ty))) :
+    ChkPSem M φ d (.lam ty b) (.forallE ty' b') := by
+  intro hfl hfP σ hσl hσP hwl hP
+  obtain ⟨hfty, hwb, hbb, hLb, hsty, hsb⟩ := Frame.binder (Or.inl rfl) hfl
+  obtain ⟨hfty', hwb', hbb', hLb', hsty', hsb'⟩ := Frame.binder (Or.inr rfl) hfP
+  rw [WD_lam] at hwl
+  obtain ⟨hwty, hTty, hwbody⟩ := hwl
+  have hP' := hP.1
+  rw [WD_forallE] at hP'
+  obtain ⟨hwty', hTty', hwb'x, hTb'x⟩ := hP'
+  have hdom : Sem.eval M φ σ ρ₀ ty = Sem.eval M φ σ ρ₀ ty' :=
+    hd hfty hfty' σ (hσl.of_subset hsty) (hσP.of_subset hsty') hwty hwty' hTty.ne_pt hTty'.ne_pt
+  have hT : WellDenotedTy M φ σ ρ₀ ty := ⟨hwty, hTty⟩
+  have key : ∀ x, x ∈ˢ Sem.eval M φ σ ρ₀ ty →
+      Sem.eval M φ σ (push x ρ₀) b ∈ˢ Sem.eval M φ σ (push x ρ₀) b' := by
+    intro x hx
+    have hx' : x ∈ˢ Sem.eval M φ σ ρ₀ ty' := hdom ▸ hx
+    have hσb := FvarsOk.open (hσl.of_subset hsty) (hσl.of_subset hsb) hfty.1 hwb hx hT
+    have hσb' := FvarsOk.open (hσl.of_subset hsty) (hσP.of_subset hsb') hfty.1 hwb' hx hT
+    have h1 := hc (Frame.open hfty hwb hbb hLb) (Frame.open hfty hwb' hbb' hLb') (setF σ d x)
+      hσb hσb' ⟨(WD_open hwb'.fvarsBelow x ρ₀).mpr (hwb'x x hx'),
+        by rw [eval_open hwb'.fvarsBelow]; exact hTb'x x hx'⟩
+    rw [eval_open hwb.fvarsBelow, eval_open hwb'.fvarsBelow] at h1
+    exact h1.2
+  rw [eval_lam, eval_forallE, ← hdom]
+  exact lamV_mem key (fun x hx => hTb'x x (hdom ▸ hx))
+
+theorem ChkPAt.mono {M : Name → List Nat → V} {d l : Nat} {e A : Expr} (h : ChkPAt M l e A)
+    (hw : Expr.WScoped l e) (hwA : Expr.WScoped l A) : ChkPAt M d e A := fun φ hf hfA =>
+  h φ (frame_lower hf hw) (frame_lower hfA hwA)
 
 /-! ## The rows -/
 
@@ -143,6 +213,10 @@ def PosRowS (a b : Val) (A : Option Val) : Prop :=
 def PrfRowS (v : Val) (r : Bool) : Prop :=
   r = true → v.Good env ∧ ∀ d, v.Below d → PtAt M d v.rb
 
+/-- A row of the λ-check memo: a `true` is the closure's membership, its grading a premise. -/
+def ChkRowS (L A : Val) (r : Bool) : Prop :=
+  r = true → L.Good env ∧ A.Good env ∧ ∀ d, L.Below d → A.Below d → ChkPAt M d L.rb A.rb
+
 /-- **The state invariant**: every entry of every table satisfies its row. -/
 structure St.Inv (st : St) : Prop where
   wcc : ∀ p ∈ st.wcc, RedRowS env M p.1 p.2
@@ -152,6 +226,7 @@ structure St.Inv (st : St) : Prop where
   tyf : ∀ p ∈ st.tyf, TyRowS env M p.1 p.2
   pos : ∀ p ∈ st.pos, PosRowS env M p.1.1 p.1.2 p.2
   prf : ∀ p ∈ st.prf, PrfRowS env M p.1 p.2
+  chk : ∀ p ∈ st.chk, ChkRowS env M p.1.1 p.1.2 p.2
 
 end Rows
 
@@ -164,10 +239,11 @@ structure St.Sub (st' st : St) : Prop where
   tyf : ∀ p ∈ st'.tyf, p ∈ st.tyf
   pos : ∀ p ∈ st'.pos, p ∈ st.pos
   prf : ∀ p ∈ st'.prf, p ∈ st.prf
+  chk : ∀ p ∈ st'.chk, p ∈ st.chk
 
 theorem St.Sub.refl (st : St) : st.Sub st :=
   ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
-    fun _ h => h⟩
+    fun _ h => h, fun _ h => h⟩
 
 /-- **Flush is sound, whatever is dropped and whenever**: a state with fewer entries (and any
 negative cache, any budget) satisfies the invariant. -/
@@ -176,12 +252,12 @@ theorem St.Inv.weaken {env : Env} {M : Name → List Nat → V} {st st' : St}
   ⟨fun p hp => h.wcc p (hs.wcc p hp), fun p hp => h.w p (hs.w p hp),
     fun p hp => h.red p (hs.red p hp), fun p hp => h.tyio p (hs.tyio p hp),
     fun p hp => h.tyf p (hs.tyf p hp), fun p hp => h.pos p (hs.pos p hp),
-    fun p hp => h.prf p (hs.prf p hp)⟩
+    fun p hp => h.prf p (hs.prf p hp), fun p hp => h.chk p (hs.chk p hp)⟩
 
 theorem St.Inv.init (env : Env) (M : Name → List Nat → V) : St.Inv env M {} :=
   ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
     fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
-    fun _ h => (nomatch h)⟩
+    fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
 
 /-- **A flush / eviction policy**: any function that only drops entries.  The machine applies
 it at every table write. -/
@@ -301,6 +377,13 @@ theorem PtAt.agree (hM : AgreeOn env M M') {d : Nat} {e : Expr} (he : Supp env e
   rw [← eval_congr_M hM ρ₀ he.1]
   exact h φ hf σ ((fvarsOk_congr hM he).mpr hσ) ((WD_congr_M hM ρ₀ he.1).mpr hw)
 
+theorem ChkPAt.agree (hM : AgreeOn env M M') {d : Nat} {e A : Expr} (he : Supp env e)
+    (hA : Supp env A) (h : ChkPAt M d e A) : ChkPAt M' d e A := by
+  intro φ hf hfA σ hσ hσA hw hwA
+  rw [← eval_congr_M hM ρ₀ he.1, ← eval_congr_M hM ρ₀ hA.1]
+  exact h φ hf hfA σ ((fvarsOk_congr hM he).mpr hσ) ((fvarsOk_congr hM hA).mpr hσA)
+    ((WD_congr_M hM ρ₀ he.1).mpr hw) (wdTy_congr (AgreeOn.symm' hM) hA.1 hwA)
+
 theorem TClaim.agree (hM : AgreeOn env M M') {d : Nat} {e : Expr} {T : TVal} (he : Supp env e)
     (hT : T.GoodAt env d) (h : TClaim M d e T) : TClaim M' d e T := by
   cases T with
@@ -333,6 +416,8 @@ theorem St.Inv.stable {st : St} (hM : AgreeOn env M M') (h : St.Inv env M st) :
       (r d ha hb hA)⟩
   prf p hp := fun ht => let ⟨g, r⟩ := h.prf p hp ht
     ⟨g, fun d hb => PtAt.agree hM g.supp (r d hb)⟩
+  chk p hp := fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
+    ⟨g, gA, fun d hb hbA => ChkPAt.agree hM g.supp gA.supp (r d hb hbA)⟩
 
 end Agree
 
@@ -371,6 +456,8 @@ theorem St.Inv.push (hf : ∀ n, (env.find? n).isSome = true → (env'.find? n).
     ⟨ga.push hf, gb.push hf, fun T hT => (gA T hT).push hf, r⟩
   prf p hp := fun ht => let ⟨g, r⟩ := h.prf p hp ht
     ⟨g.push hf, r⟩
+  chk p hp := fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
+    ⟨g.push hf, gA.push hf, r⟩
 
 /-- **`Core.mono`**: the invariant survives the push of constants and tables. -/
 theorem St.Inv.mono {env : Env} {L : List ConstantInfo} {Q : List ProjTable} {st : St}
@@ -409,33 +496,69 @@ def putNeg (a b : Val) (A : Option Val) : M St Unit :=
 def getPrf (v : Val) : M St (Option Bool) := fun st => .ok (assoc v st.prf) st
 def putPrf (v : Val) (r : Bool) : M St Unit :=
   M.modify fun st => P.f { st with prf := (v, r) :: st.prf }
+/-- One unit of probe budget. -/
+def tick : M St Unit := fun st =>
+  match st.burn with
+  | none => .ok () st
+  | some 0 => .out st
+  | some (k + 1) => .ok () { st with burn := some k }
+
+/-- **Run under a budget**: "out of budget" is the answer `none`. -/
+def probeS {α : Type} (k : Nat) (c : M St (Option α)) : M St (Option α) := fun st =>
+  match st.burn with
+  | some _ => c st
+  | none =>
+    match c { st with burn := some k } with
+    | .ok o st' => .ok o { st' with burn := none }
+    | .out st' => .ok none { st' with burn := none }
+    | .err => .err
+
+def getChk (L A : Val) : M St (Option Bool) := fun st => .ok (assoc (L, A) st.chk) st
+def putChk (L A : Val) (r : Bool) : M St Unit :=
+  M.modify fun st => P.f { st with chk := ((L, A), r) :: st.chk }
 
 variable {env : Env} {M : Name → List Nat → V} {P}
 
-theorem getWcc_spec (v : Val) :
-    Triple (St.Inv env M) (getWcc v) fun o => ∀ r, o = some r → RedRowS env M v r :=
-  fun _ hI => ⟨fun _ h => hI.wcc _ (assoc_mem h), hI⟩
-theorem getW_spec (v : Val) :
-    Triple (St.Inv env M) (getW v) fun o => ∀ r, o = some r → RedRowS env M v r :=
-  fun _ hI => ⟨fun _ h => hI.w _ (assoc_mem h), hI⟩
-theorem getRed_spec (v : Val) :
-    Triple (St.Inv env M) (getRed v) fun o => ∀ r, o = some r → RedRowS env M v r :=
-  fun _ hI => ⟨fun _ h => hI.red _ (assoc_mem h), hI⟩
-theorem getTyio_spec (v : Val) :
-    Triple (St.Inv env M) (getTyio v) fun o => ∀ r, o = some r → IoRowS env M v r :=
-  fun _ hI => ⟨fun _ h => hI.tyio _ (assoc_mem h), hI⟩
-theorem getTyf_spec (v : Val) :
-    Triple (St.Inv env M) (getTyf v) fun o => ∀ r, o = some r → TyRowS env M v r :=
-  fun _ hI => ⟨fun _ h => hI.tyf _ (assoc_mem h), hI⟩
-theorem getPos_spec (a b : Val) :
-    Triple (St.Inv env M) (getPos a b) fun o => ∀ A, o = some A →
-      PosRowS env M a b A ∨ PosRowS env M b a A :=
-  fun _ hI => ⟨fun _ h => (assoc2_mem h).imp (hI.pos _) (hI.pos _), hI⟩
-theorem getNeg_spec (a b : Val) : Triple (St.Inv env M) (getNeg a b) fun _ => True :=
-  fun _ hI => ⟨trivial, hI⟩
-theorem getPrf_spec (v : Val) :
-    Triple (St.Inv env M) (getPrf v) fun o => ∀ r, o = some r → PrfRowS env M v r :=
-  fun _ hI => ⟨fun _ h => hI.prf _ (assoc_mem h), hI⟩
+theorem getChk_spec (L A : Val) :
+    Triple (St.Inv env M) (getChk L A) fun o => ∀ r, o = some r → ChkRowS env M L A r :=
+  fun _ hI => ⟨fun _ h => hI.chk _ (assoc_mem h), hI⟩
+/-! ### The probe budget
+
+`burn = none`: no probe is running.  A probe sets the budget; `tick` (at every `unfold` that
+misses its memo) spends one unit and answers "out of budget" at zero; the probe's starter turns
+that into "no result" and clears the budget.  Whatever was written before the budget ran out
+stays (each write was a completed computation).  A probe started inside a probe shares the
+budget of the outer one.  The invariant does not mention `burn`. -/
+
+theorem St.Inv.burn {st : St} (h : St.Inv env M st) (b : Option Nat) :
+    St.Inv env M { st with burn := b } :=
+  h.weaken ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
+    fun _ h => h, fun _ h => h⟩
+
+theorem tick_spec : Triple (St.Inv env M) tick fun _ => True := by
+  intro st hI
+  unfold tick
+  split
+  · exact ⟨trivial, hI⟩
+  · exact hI
+  · exact ⟨trivial, hI.burn _⟩
+
+theorem probeS_spec {α : Type} {k : Nat} {c : NM.M St (Option α)} {Q : Option α → Prop}
+    (hnone : Q none) (h : Triple (St.Inv env M) c Q) :
+    Triple (St.Inv env M) (probeS k c) Q := by
+  intro st hI
+  unfold probeS
+  split
+  · exact h st hI
+  · have h' := h { st with burn := some k } (hI.burn _)
+    split
+    · rename_i o st' he
+      rw [he] at h'
+      exact ⟨h'.1, h'.2.burn _⟩
+    · rename_i st' he
+      rw [he] at h'
+      exact ⟨hnone, St.Inv.burn h' _⟩
+    · trivial
 
 theorem mem_cons_elim {α : Type} {p x : α} {l : List α} {Q : α → Prop} (hx : Q x)
     (hl : ∀ q ∈ l, Q q) (hp : p ∈ x :: l) : Q p := by
@@ -484,6 +607,38 @@ theorem putPrf_spec {v : Val} {r : Bool} (h : PrfRowS env M v r) :
   Triple.modify fun st hI => St.Inv.weaken (st := { st with prf := (v, r) :: st.prf })
     { hI with prf := fun _ hp => mem_cons_elim (Q := fun p => PrfRowS env M p.1 p.2) h hI.prf hp }
     (P.sub _)
+
+theorem putChk_spec {L A : Val} {r : Bool} (h : ChkRowS env M L A r) :
+    Triple (St.Inv env M) (putChk P L A r) fun _ => True :=
+  Triple.modify fun st hI => St.Inv.weaken (st := { st with chk := ((L, A), r) :: st.chk })
+    { hI with chk := fun _ hp =>
+        mem_cons_elim (Q := fun p => ChkRowS env M p.1.1 p.1.2 p.2) h hI.chk hp }
+    (P.sub _)
+
+theorem getWcc_spec (v : Val) :
+    Triple (St.Inv env M) (getWcc v) fun o => ∀ r, o = some r → RedRowS env M v r :=
+  fun _ hI => ⟨fun _ h => hI.wcc _ (assoc_mem h), hI⟩
+theorem getW_spec (v : Val) :
+    Triple (St.Inv env M) (getW v) fun o => ∀ r, o = some r → RedRowS env M v r :=
+  fun _ hI => ⟨fun _ h => hI.w _ (assoc_mem h), hI⟩
+theorem getRed_spec (v : Val) :
+    Triple (St.Inv env M) (getRed v) fun o => ∀ r, o = some r → RedRowS env M v r :=
+  fun _ hI => ⟨fun _ h => hI.red _ (assoc_mem h), hI⟩
+theorem getTyio_spec (v : Val) :
+    Triple (St.Inv env M) (getTyio v) fun o => ∀ r, o = some r → IoRowS env M v r :=
+  fun _ hI => ⟨fun _ h => hI.tyio _ (assoc_mem h), hI⟩
+theorem getTyf_spec (v : Val) :
+    Triple (St.Inv env M) (getTyf v) fun o => ∀ r, o = some r → TyRowS env M v r :=
+  fun _ hI => ⟨fun _ h => hI.tyf _ (assoc_mem h), hI⟩
+theorem getPos_spec (a b : Val) :
+    Triple (St.Inv env M) (getPos a b) fun o => ∀ A, o = some A →
+      PosRowS env M a b A ∨ PosRowS env M b a A :=
+  fun _ hI => ⟨fun _ h => (assoc2_mem h).imp (hI.pos _) (hI.pos _), hI⟩
+theorem getNeg_spec (a b : Val) : Triple (St.Inv env M) (getNeg a b) fun _ => True :=
+  fun _ hI => ⟨trivial, hI⟩
+theorem getPrf_spec (v : Val) :
+    Triple (St.Inv env M) (getPrf v) fun o => ∀ r, o = some r → PrfRowS env M v r :=
+  fun _ hI => ⟨fun _ h => hI.prf _ (assoc_mem h), hI⟩
 
 end Ops
 

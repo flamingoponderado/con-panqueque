@@ -745,10 +745,12 @@ theorem natStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInpu
   · exact reduceNatS_sound m hin hv hwh
   · exact Triple.pure fun _ h => nomatch h
 
-/-- **One round of `lazy_delta`** (`lazyStep`). -/
+/-- **One round of `lazy_delta`** (`lazyStep`).  `nat` is the `Nat` literal step of a side
+(`natStepS` on a closed side; the knot adds the budgeted probe on an open side). -/
 def lazyStepS (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ)
     (wh wc wcf : Val → M σ Val) (ap : Val → List Val → M σ Val)
-    (inf : Val → M σ TVal) (a b : Val) (A : Option Val) : M σ Bool :=
+    (inf : Val → M σ TVal) (nat : Val → M σ (Option Val)) (a b : Val) (A : Option Val) :
+    M σ Bool :=
   if a = b then pure true
   else
     match a, b with
@@ -761,26 +763,29 @@ def lazyStepS (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (m
       match o with
       | some r => pure r
       | none => do
-        let oa ← natStepS env wh a
+        let oa ← nat a
         match oa with
         | some a₂ => do
           let a₃ ← wc a₂
           loop a₃ b A
         | none => do
-          let ob ← natStepS env wh b
+          let ob ← nat b
           match ob with
           | some b₂ => do
             let b₃ ← wc b₂
             loop a b₃ A
           | none => deltaPhaseS env cv loop cu more wh wc wcf ap inf a b A
 
-theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesInputs m φ)
     {I : σ → Prop} {cv loop more : CvS σ} {cu : Val → Val → M σ Bool}
     {wh wc wcf : Val → M σ Val} {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
     (hcv : ∀ d, TCvFnS m d I cv) (hloop : TCvFnS m d I loop) (hcu : UFnS m d I cu)
     (hmore : TCvFnS m d I more) (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
-    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : InfFnS m d I inf) :
-    TCvFnS m d I (lazyStepS env cv loop cu more wh wc wcf ap inf) := by
+    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : InfFnS m d I inf)
+    {nat : Val → M σ (Option Val)}
+    (hnat : ∀ v, v.GoodAt env d → Triple I (nat v) fun o => ∀ r, o = some r →
+      RedAt m.M d v.rb r.rb ∧ r.GoodAt env d) :
+    TCvFnS m d I (lazyStepS env cv loop cu more wh wc wcf ap inf nat) := by
   intro a b A ha hb hA
   unfold lazyStepS
   split
@@ -799,14 +804,14 @@ theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
       split
       · rename_i r
         exact Triple.pure fun h => (ho (by rw [h])).tc _
-      · refine Triple.bind (natStepS_sound m hin ha (hwh d)) fun oa hoa => ?_
+      · refine Triple.bind (hnat a ha) fun oa hoa => ?_
         split
         · rename_i a₂
           obtain ⟨hr1, hG1⟩ := hoa a₂ rfl
           refine Triple.bind (hwc a₂ hG1) fun a₃ h₃ => ?_
           exact (hloop a₃ b A h₃.2 hb hA).mono fun r hr h =>
             TcAt.red (hr1.trans h₃.1) (redAt_refl _ _ _) (hr h)
-        · refine Triple.bind (natStepS_sound m hin hb (hwh d)) fun ob hob => ?_
+        · refine Triple.bind (hnat b hb) fun ob hob => ?_
           split
           · rename_i b₂
             obtain ⟨hr1, hG1⟩ := hob b₂ rfl

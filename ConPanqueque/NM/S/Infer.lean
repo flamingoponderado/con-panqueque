@@ -10,6 +10,8 @@ import ConPanqueque.NM.S.InferIO
 * `inferS` / `checkS` — the full grade (`infer_val_full`, `check_arg`), memo `tyf`: keyed by
   the value; for a thunk or a closure the value IS "node + trimmed frame", the prototype's
   `tyt` key; the entry is the type value or "the type of this λ-closure" (`TVal`).
+* `checkS` at a λ-closure type: the verdict memo `chk`, keyed by (closure, type), whoever the
+  subject is; the row is `ChkPAt` (the closure's grading a premise, `NM/S/State.lean`).
 * `inferCheckS_sound`, `inferIOS_sound`: sound at every fuel and depth, for every policy,
   relative to a stateful oracle sound at every depth.
 -/
@@ -92,6 +94,60 @@ theorem inferStepS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀
       exact spine hd args h1 h2 h3
     · exact Triple.fail
 
+/-- **The λ-against-`∀` check of a closure, for the verdict memo**: `checkLamS` with the
+closure itself as the subject (the fresh variable is at the closure's and the type's own
+level, whoever the subject is); the claim is about the closure, its grading a premise. -/
+theorem checkLamS_clos {σ : Type} {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {cv : Val → Val → M σ Bool} {wh : Val → M σ Val} {inf : Val → M σ TVal}
+    {rec : Val → TVal → Val → M σ Bool}
+    (hcv : ∀ d, ConvFnS m d I cv) (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf)
+    (hrec : ∀ d, ChkFnS m d I rec) {d : Nat} {A : Val} {ty b : Expr} {inst : Inst}
+    {slots : List Val} (hA : A.GoodAt env d) (hG : (Val.lam ty b inst slots).GoodAt env d) :
+    Triple I (checkLamS cv wh inf rec (.lam ty b inst slots) ty b inst slots A) fun r =>
+      r = true → ChkPAt m.M d (Val.lam ty b inst slots).rb A.rb := by
+  have hAl : A.GoodAt env (lamLevel (.lam ty b inst slots) A slots) :=
+    hA.at_vd.mono (Nat.le_trans (Nat.le_max_right _ _) (Nat.le_max_left _ _))
+  have hGl : (Val.lam ty b inst slots).GoodAt env (lamLevel (.lam ty b inst slots) A slots) :=
+    hG.at_vd.mono (Nat.le_trans (Nat.le_max_left _ _) (Nat.le_max_left _ _))
+  have hc := Clo.of_lam hGl
+  unfold checkLamS
+  refine Triple.bind (hwh _ A hAl) fun w ⟨hred, hpG⟩ => ?_
+  split
+  · rename_i ty' b' inst' slots' _
+    have hc' := Clo.of_pi hpG
+    split
+    · rename_i dom dom' hdom hdom'
+      obtain ⟨hd1, hdG⟩ := hc.dom hdom
+      obtain ⟨hd1', hdG'⟩ := hc'.dom hdom'
+      refine Triple.bind (hcv _ dom dom' hdG hdG') fun r hr => ?_
+      split
+      · have hconv' := hr rfl
+        split
+        · rename_i body cod hbody hcod
+          obtain ⟨hb1, hbG⟩ := (hc.mono (Nat.le_succ _)).body (fresh_good hdG) hbody
+          obtain ⟨hcd1, hcdG⟩ := (hc'.mono (Nat.le_succ _)).body (fresh_good hdG) hcod
+          refine Triple.bind (hinf _ body hbG) fun Tb ⟨hTb1, hTb2⟩ => ?_
+          refine Triple.mono (hrec _ body Tb cod hbG hcdG hTb1 hTb2) fun r' hr' h => ?_
+          have hck := hr' h
+          rw [hb1, hcd1, fresh_rb] at hck
+          have hrb : (Val.lam ty b inst slots).rb = .lam dom.rb
+              ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1) := by
+            rw [Val.rb, clos_lam, hd1]
+          have hrb' : (Val.pi ty' b' inst' slots').rb = .forallE dom'.rb
+              ((b'.instantiateLevelParams inst'.ps inst'.us).instantiateList (rbs slots')
+                1) := by
+            rw [Val.rb, clos_forallE, hd1']
+          have hwl := hGl.below.wscoped (Val.lam ty b inst slots)
+          rw [hrb'] at hred
+          refine ChkPAt.mono (l := lamLevel (.lam ty b inst slots) A slots) ?_ hwl
+            (hAl.below.wscoped _)
+          rw [hrb]
+          exact fun φ => ChkPSem.red (hred φ) (ChkPSem.lam (hconv' φ) (hck φ))
+        · exact Triple.fail
+      · exact Triple.pure fun h => nomatch h
+    · exact Triple.fail
+  · exact Triple.pure fun h => nomatch h
+
 /-- The row of the full type table is the inference claim at every depth. -/
 theorem tyRow_iff {env : Env} {M : Name → List Nat → V} {v : Val} {T : TVal} {d₀ : Nat}
     (hv : v.GoodAt env d₀) :
@@ -125,7 +181,9 @@ def checkS : Nat → Val → TVal → Val → M St Bool
   | 0, _, _, _ => M.fail
   | _ + 1, _, .val ta, A => O.conv ta A
   | n + 1, a, .lamTy ty b inst slots, A =>
-    checkLamS O.conv (whnfS P O env n) (inferS n) (checkS n) a ty b inst slots A
+    memo (getChk (.lam ty b inst slots) A) (putChk P (.lam ty b inst slots) A)
+      (checkLamS O.conv (whnfS P O env n) (inferS n) (checkS n) (.lam ty b inst slots) ty b inst
+        slots A)
 end
 
 end Machine
@@ -174,7 +232,16 @@ theorem inferCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         exact ((hO d).conv hG hA).mono fun r hr h φ => ChkSem.of_infer (hT φ) (hr h φ)
       | lamTy ty b inst slots =>
         rw [checkS]
-        exact checkLamS_sound m (fun d a b ha hb => (hO d).conv ha hb) hwh ihI ihC ha hA hT hG
+        have hG' : (Val.lam ty b inst slots).GoodAt env d := hG
+        refine Triple.mono (memo_spec (Row := ChkRowS env m.M (.lam ty b inst slots) A)
+          (Pd := fun d => (Val.lam ty b inst slots).GoodAt env d ∧ A.GoodAt env d)
+          (Q := fun d r => r = true → ChkPAt m.M d (Val.lam ty b inst slots).rb A.rb)
+          (getChk_spec _ A) (fun r hr => putChk_spec hr)
+          (fun r hr d hd ht => (hr ht).2.2 d hd.1.below hd.2.below)
+          (fun r hr ht => ⟨hG'.toGood, hA.toGood, fun d hb hbA =>
+            hr d ⟨⟨hG'.toGood, hb⟩, ⟨hA.toGood, hbA⟩⟩ ht⟩)
+          (fun d hd => checkLamS_clos m (fun d a b ha hb => (hO d).conv ha hb) hwh ihI ihC
+            hd.2 hd.1) ⟨hG', hA⟩) fun r hr h φ => ChkPSem.transport (hT φ) (hr h φ)
 
 end NM
 
