@@ -300,6 +300,9 @@ them to an L1 state (`TRel`).
 * `wcc`, `w`, `red`: the memo columns of the value rows (`VWCC`, `VW`, `VRED`), as association
   lists in write order (newest first), like L1's.
 * `burn`: the probe budget (`G_FUEL`; `none` = `NOFUEL`).
+* `unf`: the column `VUNF` of a constant value: the body it unfolds to.  Not an L1 table (it
+  memoises the pure `deltaBody`); it lives here because its row needs the environment, which
+  the table relation of `L2/Tab.lean` has and the invariant of `eval`'s tables has not.
 
 The origin column's history, which the simulation of the stateful functions needs (one snapshot
 per point where L1 applies its `Policy`), is not state: it is in the outcome of the monad `K`
@@ -309,6 +312,7 @@ structure Tabs where
   w : List (Nat × Nat) := []
   red : List (Nat × Nat) := []
   burn : Option Nat := none
+  unf : List (Nat × Nat) := []
 
 /-- The tables `eval` reads and writes (`L2/Eval.lean` gives their invariant, `State.COK`).
 Each memoises a pure function of ids; none is part of the store invariant `State.WF`.
@@ -327,14 +331,39 @@ structure Caches where
   org : List (Nat × (Nat × Nat)) := []
   t : Tabs := {}
 
-/-- **The L2 state**: the stores, and the tables of `eval` (the tables of the later units are
-added with them). -/
+/-- **A row of the constant table**, decoded (`CIB + (c << 7)`, `00_defs.pk`): what the engine
+reads of a constant.  The id of a constant is its NAME id.
+
+* `kind`: `CKIND` (`K_NONE` 0, `K_AX` 1, `K_DEFN` 2, `K_THM` 3, `K_IND` 4, `K_CTOR` 5,
+  `K_REC` 6).
+* `lps`: the names of the level-parameter list `CLPS` (a list id of the level store in Pancake;
+  L2a holds the names, as it holds lists of ids in a spine row); `nlps` = `CNLPS`.
+* `ty`, `val`: the type node and the value node (`CTY`, `CVAL`).
+* `arity`: `CARITY`, the number of leading `∀` of the type node.
+* `tbl`: the projection table of a structure (`CF_TBL`): `CTCTOR`, `CTNP`, `CTNF`, and the
+  length of the list `CTLPS`. -/
+structure CEnt where
+  kind : Nat := 0
+  lps : List Name := []
+  nlps : Nat := 0
+  ty : Nat := 0
+  val : Nat := 0
+  arity : Nat := 0
+  tbl : Option (Nat × Nat × Nat × Nat) := none
+
+/-- The constant table: constant (name) id ↦ row. -/
+abbrev CTab := Nat → CEnt
+
+/-- **The L2 state**: the stores, the tables of `eval` and of the stateful machine, and the
+constant table `ct`.  The engine only READS `ct` (`State.Le.ct`); it grows between records, in
+the record driver.  Its relation to the L1 environment is `CtOK` (`L2/Tab.lean`). -/
 structure State where
   atoms : Atoms
   nodes : Array NEnt
   vals : Array VRec
   frames : Array FRec
   c : Caches := {}
+  ct : CTab := fun _ => {}
 
 /-- The slots of a frame id. -/
 def kidsF (fs : Array FRec) (f : Nat) : List Nat :=
@@ -473,13 +502,15 @@ structure State.Le (s s' : State) : Prop where
   nodes : ∀ (n : Nat) (e : NEnt), s.nodes[n]? = some e → s'.nodes[n]? = some e
   vals : ∀ (i : Nat) (r : VRec), s.vals[i]? = some r → s'.vals[i]? = some r
   frames : ∀ (f : Nat) (fr : FRec), s.frames[f]? = some fr → s'.frames[f]? = some fr
+  ct : s'.ct = s.ct
 
 theorem State.Le.refl (s : State) : s.Le s :=
-  ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h⟩
+  ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl⟩
 
 theorem State.Le.trans {a b c : State} (h1 : a.Le b) (h2 : b.Le c) : a.Le c :=
   ⟨h1.atoms.trans h2.atoms, fun n e h => h2.nodes n e (h1.nodes n e h),
-    fun n e h => h2.vals n e (h1.vals n e h), fun n e h => h2.frames n e (h1.frames n e h)⟩
+    fun n e h => h2.vals n e (h1.vals n e h), fun n e h => h2.frames n e (h1.frames n e h),
+    h2.ct.trans h1.ct⟩
 
 theorem State.Le.vlt {s s' : State} (h : s.Le s') {i : Nat} (hi : i < s.vals.size) :
     i < s'.vals.size := by
@@ -700,7 +731,7 @@ theorem internV_spec {s s' : State} {r : VRec} {v : Nat} (hwf : s.WF)
       have hnew : ∀ i, s.vals[i]? ≠ some r := fun i hg =>
         findIx_none hi (List.mem_of_getElem? (by rw [Array.getElem?_toList]; exact hg))
       have hle : s.Le { s with vals := s.vals.push r } :=
-        ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h⟩
+        ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h, rfl⟩
       refine ⟨hle, ?_, by simp, lt_of_get hwf.v0, rfl, rfl, rfl⟩
       refine ⟨hwf.atoms, hwf.nodes, get_push_old hwf.v0, ?_, ?_, ?_, hwf.fnodup⟩
       · intro id r' hg
@@ -742,7 +773,8 @@ theorem internF_c {s s' : State} {fr : FRec} {f : Nat} (h : internF fr s = .ok (
 /-- A change of the tables alone is a growth, and keeps the store invariant. -/
 theorem State.WF.setC {s : State} (hwf : s.WF) (c' : Caches) :
     s.Le { s with c := c' } ∧ ({ s with c := c' } : State).WF := by
-  have hle : s.Le { s with c := c' } := ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h⟩
+  have hle : s.Le { s with c := c' } :=
+    ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl⟩
   exact ⟨hle, hwf.atoms, hwf.nodes, hwf.v0, fun id r h => (hwf.rows id r h).mono hle, hwf.frames,
     hwf.vnodup, hwf.fnodup⟩
 
@@ -766,7 +798,7 @@ theorem internF_spec {s s' : State} {fr : FRec} {f : Nat} (hwf : s.WF)
       have hnew : ∀ i, s.frames[i]? ≠ some fr := fun i hg =>
         findIx_none hfi (List.mem_of_getElem? (by rw [Array.getElem?_toList]; exact hg))
       have hle : s.Le { s with frames := s.frames.push fr } :=
-        ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => get_push_old h⟩
+        ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => get_push_old h, rfl⟩
       refine ⟨hle, ?_, by simp, rfl, rfl, rfl⟩
       refine ⟨hwf.atoms, hwf.nodes, hwf.v0, fun id r' hg => (hwf.rows id r' hg).mono hle, ?_,
         hwf.vnodup, ?_⟩

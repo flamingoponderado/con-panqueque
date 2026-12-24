@@ -126,12 +126,61 @@ structure Inv (s : State) : Prop where
   wcc : ∀ p ∈ s.c.t.wcc, VOK s p.1 ∧ VOK s p.2
   w : ∀ p ∈ s.c.t.w, VOK s p.1 ∧ VOK s p.2
   red : ∀ p ∈ s.c.t.red, VOK s p.1 ∧ VOK s p.2
+  unf : ∀ p ∈ s.c.t.unf, VOK s p.1 ∧ VOK s p.2
 
 def absP (s : State) (p : Nat × Nat) : Val × Val := (absV s p.1, absV s p.2)
 
+/-- `CKIND` of a stored constant. -/
+def kindOf : Option ConstantInfo → Nat
+  | none => 0
+  | some (.axiomInfo _) => 1
+  | some (.defnInfo ..) => 2
+  | some (.thmInfo _) => 3
+  | some (.indInfo ..) => 4
+  | some (.ctorInfo ..) => 5
+  | some (.recInfo ..) => 6
+
+/-- **The constant table against the L1 environment** (on the components of the state it
+reads: names, nodes).  The environment is well formed; the kind of every id is the kind of the
+constant of its name; a definition's row holds its level parameters and the node of its value;
+a constructor's `arity` counts the leading `∀` of its type; a structure's row holds its
+projection table exactly when the environment has one. -/
+structure CtOK' (env : Env) (ct : CTab) (a : Atoms) (ns : Array NEnt) : Prop where
+  wf : EnvWF env
+  kind : ∀ c, (ct c).kind = kindOf (env.find? (a.name c))
+  defn : ∀ c cv value hint, env.find? (a.name c) = some (.defnInfo cv value hint) →
+    (ct c).lps = cv.levelParams ∧ (ct c).nlps = cv.levelParams.length ∧ (ct c).val < ns.size ∧
+      absN a ns (ct c).val = value
+  ctor : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
+    ∀ n, n ≤ (ct c).arity ↔ (Expr.peelPis n cv.type).isSome = true
+  tbl : ∀ c,
+    match (ct c).tbl, env.findTable? (a.name c) with
+    | some (tc, np, nf, nl), some t =>
+      a.name tc = t.ctor ∧ np = t.numParams ∧ nf = t.numFields ∧ nl = t.levelParams.length
+    | none, none => True
+    | _, _ => False
+
+/-- The constant table of a state against the environment. -/
+def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.atoms s.nodes
+
+theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle : s.Le s') :
+    CtOK env s' := by
+  unfold CtOK at *
+  rw [hle.ct]
+  refine ⟨h.wf, ?_, ?_, ?_, ?_⟩
+  · rw [hle.atoms.name]; exact h.kind
+  · rw [hle.atoms.name]
+    intro c cv value hint hf
+    obtain ⟨h1, h2, h3, h4⟩ := h.defn c cv value hint hf
+    obtain ⟨e, he⟩ := get_of_lt h3
+    exact ⟨h1, h2, lt_of_get (hle.nodes _ e he), by rw [absN_le hwf hle h3]; exact h4⟩
+  · rw [hle.atoms.name]; exact h.ctor
+  · rw [hle.atoms.name]; exact h.tbl
+
 /-- **The table relation**: the memo columns and the origin column are L1's tables, entry for
 entry; the budgets are equal.  `dred`: a key of `red` unfolds (L1 tests `deltaStep` before it
-reads the memo, the flat machine after). -/
+reads the memo, the flat machine after).  `unf`: the column `VUNF` holds bodies of `deltaBody`
+(a pure-function cache; stated here because its row mentions the environment). -/
 structure TRel (env : Env) (s : State) (t : St) : Prop where
   wcc : t.wcc = s.c.t.wcc.map (absP s)
   w : t.w = s.c.t.w.map (absP s)
@@ -139,6 +188,9 @@ structure TRel (env : Env) (s : State) (t : St) : Prop where
   org : t.org = absOrg s
   burn : t.burn = s.c.t.burn
   dred : ∀ p ∈ s.c.t.red, (deltaStep env (absV s p.1)).isSome = true
+  unf : ∀ p ∈ s.c.t.unf, ∃ c us, absV s p.1 = .const c us ∧
+    deltaBody env c us = some (absV s p.2)
+  ct : CtOK env s
 
 theorem VOK.mono {s s' : State} {v : Nat} (hle : s.Le s') (h : VOK s v) : VOK s' v :=
   ⟨h.1, hle.vlt h.2⟩
@@ -160,10 +212,11 @@ theorem absOrg_le {s s' : State} (hwf : s.WF) (hc : s.COK) (hle : s.Le s')
 /-- The invariant after a growth of the stores that leaves the memo columns alone. -/
 theorem Inv.grow {s s' : State} (h : Inv s) (hle : s.Le s') (hwf : s'.WF) (hc : s'.COK)
     (hinj : s'.atoms.Inj) (ht : s'.c.t = s.c.t) : Inv s' := by
-  refine ⟨hwf, hc, hinj, ?_, ?_, ?_⟩ <;> rw [ht]
+  refine ⟨hwf, hc, hinj, ?_, ?_, ?_, ?_⟩ <;> rw [ht]
   · exact fun p hp => ⟨(h.wcc p hp).1.mono hle, (h.wcc p hp).2.mono hle⟩
   · exact fun p hp => ⟨(h.w p hp).1.mono hle, (h.w p hp).2.mono hle⟩
   · exact fun p hp => ⟨(h.red p hp).1.mono hle, (h.red p hp).2.mono hle⟩
+  · exact fun p hp => ⟨(h.unf p hp).1.mono hle, (h.unf p hp).2.mono hle⟩
 
 theorem absP_le {s s' : State} (hwf : s.WF) (hle : s.Le s') {l : List (Nat × Nat)}
     (hl : ∀ p ∈ l, VOK s p.1 ∧ VOK s p.2) : l.map (absP s') = l.map (absP s) :=
@@ -174,7 +227,7 @@ theorem absP_le {s s' : State} (hwf : s.WF) (hle : s.Le s') {l : List (Nat × Na
 /-- The relation after a growth that leaves the memo columns and the origin column alone. -/
 theorem TRel.grow {env : Env} {s s' : State} {t : St} (hI : Inv s) (h : TRel env s t)
     (hle : s.Le s') (ht : s'.c.t = s.c.t) (ho : s'.c.org = s.c.org) : TRel env s' t := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, h.ct.mono hI.wf hle⟩
   · rw [ht, absP_le hI.wf hle hI.wcc]; exact h.wcc
   · rw [ht, absP_le hI.wf hle hI.w]; exact h.w
   · rw [ht, absP_le hI.wf hle hI.red]; exact h.red
@@ -184,6 +237,10 @@ theorem TRel.grow {env : Env} {s s' : State} {t : St} (hI : Inv s) (h : TRel env
     intro p hp
     rw [absV_le' hI.wf hle (hI.red p hp).1.2]
     exact h.dred p hp
+  · rw [ht]
+    intro p hp
+    rw [absV_le' hI.wf hle (hI.unf p hp).1.2, absV_le' hI.wf hle (hI.unf p hp).2.2]
+    exact h.unf p hp
 
 /-! ## The simulation relation -/
 
@@ -401,7 +458,7 @@ theorem sim_hook (hk : ops.KeepsInj) {wr : Bool} {pre : State → Prop} {m : M �
     refine ⟨hI', hfr.le, (), { t with clk := t.clk + 1, org := absOrg s' }, ?_, ?_, rfl, hr⟩
     · show Out.ok () ((Policy.trace tr).f { t with org := t.org ++ L }) = _
       rw [trace_f (st := { t with org := t.org ++ L }) (agree_one hag) hsub]
-    · refine ⟨?_, ?_, ?_, rfl, ?_, ?_⟩
+    · refine ⟨?_, ?_, ?_, rfl, ?_, ?_, ?_, hT.ct.mono hI.wf hfr.le⟩
       · rw [hfr.t, absP_le hI.wf hfr.le hI.wcc]; exact hT.wcc
       · rw [hfr.t, absP_le hI.wf hfr.le hI.w]; exact hT.w
       · rw [hfr.t, absP_le hI.wf hfr.le hI.red]; exact hT.red
@@ -410,6 +467,10 @@ theorem sim_hook (hk : ops.KeepsInj) {wr : Bool} {pre : State → Prop} {m : M �
         intro p hp
         rw [absV_le' hI.wf hfr.le (hI.red p hp).1.2]
         exact hT.dred p hp
+      · rw [hfr.t]
+        intro p hp
+        rw [absV_le' hI.wf hfr.le (hI.unf p hp).1.2, absV_le' hI.wf hfr.le (hI.unf p hp).2.2]
+        exact hT.unf p hp
 
 end Hook
 
@@ -529,7 +590,7 @@ theorem sim_putWcc {v r : Nat} {x y : Val} :
   obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with wcc := (v, r) :: t.wcc }
   have hag' := agree_one hag
   rw [← hT.org] at hag'
-  refine ⟨⟨hwf, hc, hI.inj, fun p hp' => ?_, hI.w, hI.red⟩, hle, (),
+  refine ⟨⟨hwf, hc, hI.inj, fun p hp' => ?_, hI.w, hI.red, hI.unf⟩, hle, (),
     { t with wcc := (x, y) :: t.wcc, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
   · rcases List.mem_cons.mp hp' with rfl | hp'
     · exact ⟨hp.1.1, hp.2.1⟩
@@ -539,7 +600,8 @@ theorem sim_putWcc {v r : Nat} {x y : Val} :
   · have hP := absP_setT (fun t => { t with wcc := (v, r) :: t.wcc }) s
     refine ⟨?_, by rw [hP]; exact hT.w, by rw [hP]; exact hT.red,
       by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => by
-        rw [absV_setT]; exact hT.dred p hp'⟩
+        rw [absV_setT]; exact hT.dred p hp',
+      fun p hp' => by rw [absV_setT, absV_setT]; exact hT.unf p hp', hT.ct⟩
     rw [hP]
     show (x, y) :: t.wcc = absP s (v, r) :: s.c.t.wcc.map (absP s)
     rw [hT.wcc]; unfold absP; rw [hp.1.2, hp.2.2]
@@ -551,7 +613,7 @@ theorem sim_putW {v r : Nat} {x y : Val} :
   obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with w := (v, r) :: t.w }
   have hag' := agree_one hag
   rw [← hT.org] at hag'
-  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, fun p hp' => ?_, hI.red⟩, hle, (),
+  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, fun p hp' => ?_, hI.red, hI.unf⟩, hle, (),
     { t with w := (x, y) :: t.w, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
   · rcases List.mem_cons.mp hp' with rfl | hp'
     · exact ⟨hp.1.1, hp.2.1⟩
@@ -561,7 +623,8 @@ theorem sim_putW {v r : Nat} {x y : Val} :
   · have hP := absP_setT (fun t => { t with w := (v, r) :: t.w }) s
     refine ⟨by rw [hP]; exact hT.wcc, ?_, by rw [hP]; exact hT.red,
       by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => by
-        rw [absV_setT]; exact hT.dred p hp'⟩
+        rw [absV_setT]; exact hT.dred p hp',
+      fun p hp' => by rw [absV_setT, absV_setT]; exact hT.unf p hp', hT.ct⟩
     rw [hP]
     show (x, y) :: t.w = absP s (v, r) :: s.c.t.w.map (absP s)
     rw [hT.w]; unfold absP; rw [hp.1.2, hp.2.2]
@@ -574,7 +637,7 @@ theorem sim_putRed {v r : Nat} {x y : Val} :
   obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with red := (v, r) :: t.red }
   have hag' := agree_one hag
   rw [← hT.org] at hag'
-  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, fun p hp' => ?_⟩, hle, (),
+  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, fun p hp' => ?_, hI.unf⟩, hle, (),
     { t with red := (x, y) :: t.red, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
   · rcases List.mem_cons.mp hp' with rfl | hp'
     · exact ⟨hp.1.1, hp.2.1.1⟩
@@ -583,7 +646,8 @@ theorem sim_putRed {v r : Nat} {x y : Val} :
     rw [trace_keep (st := { t with red := (x, y) :: t.red }) hag']
   · have hP := absP_setT (fun t => { t with red := (v, r) :: t.red }) s
     refine ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w, ?_,
-      by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => ?_⟩
+      by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => ?_,
+      fun p hp' => by rw [absV_setT, absV_setT]; exact hT.unf p hp', hT.ct⟩
     · rw [hP]
       show (x, y) :: t.red = absP s (v, r) :: s.c.t.red.map (absP s)
       rw [hT.red]; unfold absP; rw [hp.1.2, hp.2.1.2]
@@ -608,10 +672,36 @@ theorem sim_tick {pre : State → Prop} :
     | succ k =>
       obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with burn := some k }
       have hP := absP_setT (fun t => { t with burn := some k }) s
-      exact fun _ => ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red⟩, hle, (), { t with burn := some k },
+      exact fun _ => ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, hI.unf⟩, hle, (),
+        { t with burn := some k },
         by unfold tick; rw [hb], ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w,
           by rw [hP]; exact hT.red, by rw [absOrg_setT]; exact hT.org, rfl, fun p hp' => by
-            rw [absV_setT]; exact hT.dred p hp'⟩, rfl, trivial⟩
+            rw [absV_setT]; exact hT.dred p hp',
+          fun p hp' => by rw [absV_setT, absV_setT]; exact hT.unf p hp', hT.ct⟩, rfl, trivial⟩
+
+/-- The write of the column `VUNF` (no L1 table, no policy point): the entry must be a body of
+`deltaBody`. -/
+def putUnf2 (h b : Nat) : K Unit := fun s =>
+  .ok () (setT (fun t => { t with unf := (h, b) :: t.unf }) s) []
+
+theorem sim_putUnf {h b : Nat} {c : Name} {us : List Level} :
+    Sim env tr (fun s => VOK s h ∧ VOK s b ∧ absV s h = .const c us ∧
+        deltaBody env c us = some (absV s b)) (putUnf2 h b) (Pure.pure () : NM.M St Unit)
+      fun _ _ _ => True := by
+  intro s t hI hp hT _
+  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with unf := (h, b) :: t.unf }
+  have hP := absP_setT (fun t => { t with unf := (h, b) :: t.unf }) s
+  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, fun p hp' => ?_⟩, hle, (), t, rfl,
+    ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w, by rw [hP]; exact hT.red,
+      by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => by
+        rw [absV_setT]; exact hT.dred p hp', fun p hp' => ?_, hT.ct⟩, rfl, trivial⟩
+  · rcases List.mem_cons.mp hp' with rfl | hp'
+    · exact ⟨hp.1, hp.2.1⟩
+    · exact hI.unf p hp'
+  · rw [absV_setT, absV_setT]
+    rcases List.mem_cons.mp hp' with rfl | hp'
+    · exact ⟨c, us, hp.2.2.1, hp.2.2.2⟩
+    · exact hT.unf p hp'
 
 /-- A policy point without a write against `putOrgs` of an evaluation the flat machine does
 not perform (or whose origins it does not record). -/
@@ -622,7 +712,7 @@ theorem sim_snap {pre : State → Prop} {L : List OrgE} :
   have hsub : ∀ p ∈ absOrg s, p ∈ t.org ++ L := fun p hp =>
     List.mem_append_left _ (hT.org ▸ hp)
   refine ⟨hI, .refl _, (), { t with clk := t.clk + 1, org := absOrg s }, ?_,
-    ⟨hT.wcc, hT.w, hT.red, rfl, hT.burn, hT.dred⟩, rfl, trivial⟩
+    ⟨hT.wcc, hT.w, hT.red, rfl, hT.burn, hT.dred, hT.unf, hT.ct⟩, rfl, trivial⟩
   show Out.ok () ((Policy.trace tr).f { t with org := t.org ++ L }) = _
   rw [trace_f (st := { t with org := t.org ++ L }) hag' hsub]
 
