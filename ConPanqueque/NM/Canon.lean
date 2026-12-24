@@ -114,4 +114,28 @@ instance : DecidableEq Val := fun a b =>
   if h : a.beq b = true then isTrue (Val.beq_iff.mp h)
   else isFalse fun e => h (Val.beq_iff.mpr e)
 
+/-! ## The depth of a value, fresh variables (PO-1) -/
+
+mutual
+/-- **The depth of a value** (`vd`): one more than the greatest level of a variable in it, `0`
+if there is none.  The least depth at which the value is in scope (`Val.Below.at_vd`,
+`Val.Below.vd_le` of `NM/Depth.lean`). -/
+def Val.vd : Val → Nat
+  | .var l _ => l + 1
+  | .lam _ _ _ slots => vds slots
+  | .pi _ _ _ slots => vds slots
+  | .app h args => max h.vd (vds args)
+  | .proj _ _ v => v.vd
+  | .thunk _ _ slots => vds slots
+  | _ => 0
+/-- The depth of a list of values. -/
+def vds : List Val → Nat
+  | [] => 0
+  | v :: vs => max v.vd (vds vs)
+end
+
+/-- **The fresh variable** of a binder opened at level `l` with domain value `dom`
+(`fresh(vd(f), dom)`; the level is the depth of what the binder closes over). -/
+def fresh (l : Nat) (dom : Val) : Val := .var l dom
+
 end NM

@@ -96,7 +96,7 @@ theorem deltaStep_sound {env : Env} (m : EnvModel V env) {v body : Val} {args : 
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj heq
     obtain ⟨h1, h2, h3⟩ := deltaBody_sound m hb (rbs as)
     rw [Val.rb_of_headArgs hha]
-    exact ⟨h1.at d, ⟨⟨h2, h3, deltaBody_res m.wf hb⟩, deltaBody_below d hb⟩,
+    exact ⟨h1.at d, ⟨⟨h2, h3, deltaBody_res m.wf hb⟩, deltaBody_below m.wf d hb⟩,
       (Val.headArgs_good hv hha).2⟩
   · exact nomatch h
 
@@ -278,7 +278,10 @@ theorem coreStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ 
     rw [Val.Below] at hbl
     obtain ⟨h1, h2, h3⟩ := zetaStep_sound m.M (ty := ty) ⟨hwf.2, hwf.1⟩ hz
     exact ⟨by rw [Val.rb]; exact h1.cond.at d,
-      ⟨h2, h3, zetaStep_res (ty := ty) hres.1 hres.2 hz⟩, zetaStep_below (fr := ⟨inst, slots⟩) hbl hz⟩
+      ⟨h2, h3, zetaStep_res (ty := ty) hres.1 hres.2 hz⟩, zetaStep_below (fr := ⟨inst, slots⟩)
+        (by have := hbl.1; simp only [Expr.hasFvar, Bool.or_eq_false_iff] at this; exact this.1.2)
+        (by have := hbl.1; simp only [Expr.hasFvar, Bool.or_eq_false_iff] at this; exact this.2)
+        hbl.2 hz⟩
   · -- a thunk over an application
     rename_i e inst slots _
     have hwf := hv.wf
@@ -294,7 +297,7 @@ theorem coreStep_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ 
       obtain ⟨h4, h5⟩ := evalHeadArgs_res e ⟨inst, slots⟩ hd args hres.1 hres.2 hha
       have hbl := hv.below
       rw [Val.Below] at hbl
-      obtain ⟨h8, h9⟩ := evalHeadArgs_below e ⟨inst, slots⟩ hd args hbl hha
+      obtain ⟨h8, h9⟩ := evalHeadArgs_below e ⟨inst, slots⟩ hd args hbl.1 hbl.2 hha
       have hargs : Goods env d args := Goods.of h3.1 h3.2 h5 h9
       obtain ⟨h6, h7⟩ := hap hd args r ⟨⟨h2.1, h2.2, h4⟩, h8⟩ hargs hr
       refine ⟨?_, h7⟩

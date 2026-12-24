@@ -34,16 +34,18 @@ theorem Covers.of_bounded {e : Expr} {k : Nat} (h : e.looseBVarsBounded k = true
 
 /-- `eval` at a well-formed, resolving frame: the readback and the side conditions. -/
 theorem eval_good {env : Env} {e : Expr} {fr : Frame} {v : Val} (hwf : fr.WF e)
-    (he : Verify.Res env e) (hs : Ress env fr.slots) (hb : Belows d fr.slots)
+    (he : Verify.Res env e) (hF : e.hasFvar = false) (hs : Ress env fr.slots)
+    (hb : Belows d fr.slots)
     (h : eval e fr = some v) : v.rb = fr.rb e ∧ v.GoodAt env d := by
   obtain ⟨h1, h2, h3⟩ := eval_rb hwf h
-  exact ⟨h1, ⟨h2, h3, eval_res he hs h⟩, eval_below hb h⟩
+  exact ⟨h1, ⟨h2, h3, eval_res he hs h⟩, eval_below hF hb h⟩
 
 /-- The same under the trimmed frame. -/
 theorem evalTrim_good {env : Env} {e : Expr} {fr : Frame} {v : Val} (hwf : fr.WF e)
-    (he : Verify.Res env e) (hs : Ress env fr.slots) (hb : Belows d fr.slots)
+    (he : Verify.Res env e) (hF : e.hasFvar = false) (hs : Ress env fr.slots)
+    (hb : Belows d fr.slots)
     (h : eval e (trimFor e fr) = some v) : v.rb = fr.rb e ∧ v.GoodAt env d := by
-  obtain ⟨h1, h2⟩ := eval_good (trimFor_WF hwf) he (Ress_trimGo hs) (Belows_trimGo hb) h
+  obtain ⟨h1, h2⟩ := eval_good (trimFor_WF hwf) he hF (Ress_trimGo hs) (Belows_trimGo hb) h
   rw [trimFor_rb hwf] at h1
   exact ⟨h1, h2⟩
 
@@ -143,7 +145,7 @@ theorem Val.spine?_good {env : Env} {v h : Val} {args : List Val} (hv : v.GoodAt
     rw [Val.Below] at hbl
     obtain ⟨h1, h2, h3⟩ := evalHeadArgs_rb e ⟨inst, slots⟩ h args ⟨hwf.2, hwf.1⟩ hs
     obtain ⟨h4, h5⟩ := evalHeadArgs_res e ⟨inst, slots⟩ h args hres.1 hres.2 hs
-    obtain ⟨h6, h7⟩ := evalHeadArgs_below e ⟨inst, slots⟩ h args hbl hs
+    obtain ⟨h6, h7⟩ := evalHeadArgs_below e ⟨inst, slots⟩ h args hbl.1 hbl.2 hs
     exact ⟨h1.symm, ⟨⟨h2.1, h2.2, h4⟩, h6⟩, Goods.of h3.1 h3.2 h5 h7⟩
   | dummy => exact other _ hv hs
   | sort _ => exact other _ hv hs
@@ -244,7 +246,10 @@ theorem certWalk_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.Sou
         · rename_i dom hdom
           have hfty : (Frame.mk inst slots).WF ty :=
             ⟨hwf.2, hwf.1.mono fun i hi => by simp [Expr.hasLooseBVar, hi]⟩
-          obtain ⟨hdrb, hdG⟩ := eval_good hfty hrty.1 hres.2 hbl hdom
+          have hFtb : ty.hasFvar = false ∧ b.hasFvar = false := by
+            have := hbl.1
+            simp only [Expr.hasFvar, Bool.or_eq_false_iff] at this; exact this
+          obtain ⟨hdrb, hdG⟩ := eval_good hfty hrty.1 hFtb.1 hres.2 hbl.2 hdom
           split at h
           · exact nomatch h
           · exact nomatch h
@@ -256,8 +261,8 @@ theorem certWalk_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.Sou
               have hfb : (Frame.mk inst (a :: slots)).WF b :=
                 ⟨by rw [WFs]; exact ⟨ha.wf, hwf.2⟩,
                   Covers.cons (fun i hi => by simp [Expr.hasLooseBVar, hi]) hwf.1 ha.nd⟩
-              obtain ⟨hcrb, hcG⟩ := evalTrim_good hfb hrty.2
-                (by rw [Ress]; exact ⟨ha.res, hres.2⟩) (by rw [Belows]; exact ⟨ha.below, hbl⟩) hct'
+              obtain ⟨hcrb, hcG⟩ := evalTrim_good hfb hrty.2 hFtb.2
+                (by rw [Ress]; exact ⟨ha.res, hres.2⟩) (by rw [Belows]; exact ⟨ha.below, hbl.2⟩) hct'
               obtain ⟨ih1, ih2, ih3⟩ := certWalk_sound hO as ct' res hcG hrest h
               have hrbct : (Val.pi ty b inst slots).rb = .forallE dom.rb
                   ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1) := by
@@ -297,7 +302,8 @@ def evalList : List Expr → Frame → Option (List Val)
 
 theorem evalList_good {env : Env} {fr : Frame} (hs : WFs fr.slots) (hr : Ress env fr.slots)
     (hb : Belows d fr.slots) :
-    ∀ (ps : List Expr) (vs : List Val), (∀ p ∈ ps, Covers p fr.slots ∧ Verify.Res env p) →
+    ∀ (ps : List Expr) (vs : List Val),
+    (∀ p ∈ ps, Covers p fr.slots ∧ Verify.Res env p ∧ p.hasFvar = false) →
     evalList ps fr = some vs → rbs vs = ps.map fr.rb ∧ Goods env d vs
   | [], vs, _, h => by
     rw [evalList] at h
@@ -308,8 +314,8 @@ theorem evalList_good {env : Env} {fr : Frame} (hs : WFs fr.slots) (hr : Ress en
     split at h
     · rename_i v ws hv hws
       obtain rfl := Option.some.inj h
-      obtain ⟨h1, h2⟩ := eval_good ⟨hs, (hp p List.mem_cons_self).1⟩ (hp p List.mem_cons_self).2 hr
-        hb hv
+      obtain ⟨h1, h2⟩ := eval_good ⟨hs, (hp p List.mem_cons_self).1⟩ (hp p List.mem_cons_self).2.1
+        (hp p List.mem_cons_self).2.2 hr hb hv
       obtain ⟨h3, h4⟩ := evalList_good hs hr hb ps ws (fun q hq => hp q (List.mem_cons_of_mem _ hq)) hws
       exact ⟨by rw [rbs, h1, h3]; rfl, Goods.cons h2 h4⟩
     · exact nomatch h
@@ -330,7 +336,7 @@ theorem fireParams_sound {env : Env} {rl : RecRule} {cnP : Nat} {lps : List Name
     {us : List Level} {args : List Val} {rP : Nat} {ps : List Val} (cvjLps : List Name)
     (hus : us.length = lps.length) (hargs : Goods env d args) (hrP : rP ≤ args.length)
     (hpins : ∀ lvls pins, rl.fire = .nested lvls pins →
-      ∀ pin ∈ pins, Verify.Res env pin ∧ pin.looseBVarsBounded rP = true)
+      ∀ pin ∈ pins, Verify.Res env pin ∧ pin.looseBVarsBounded rP = true ∧ pin.hasFvar = false)
     (h : fireParams rl cnP (Inst.mk' lps us) args rP = some (some ps)) :
     rbs ps = (recFireComparands rl cnP lps us cvjLps (rbs args) rP).2 ∧ Goods env d ps := by
   unfold fireParams at h
@@ -347,8 +353,8 @@ theorem fireParams_sound {env : Env} {rl : RecRule} {cnP : Nat} {lps : List Name
       have hlen : (args.take rP).reverse.length = rP := by simp; omega
       obtain ⟨h1, h2⟩ := evalList_good (fr := ⟨Inst.mk' lps us, (args.take rP).reverse⟩)
         htk.wfs htk.ress htk.belows pins vs (fun p hp =>
-          ⟨Covers.of_bounded (hpins lvls pins hfire p hp).2 (by rw [hlen]; exact Nat.le_refl _)
-            htk.nd, (hpins lvls pins hfire p hp).1⟩) hvs
+          ⟨Covers.of_bounded (hpins lvls pins hfire p hp).2.1 (by rw [hlen]; exact Nat.le_refl _)
+            htk.nd, (hpins lvls pins hfire p hp).1, (hpins lvls pins hfire p hp).2.2⟩) hvs
       refine ⟨?_, h2⟩
       rw [h1]
       refine List.map_congr_left fun p _ => ?_
@@ -406,7 +412,7 @@ theorem iotaCerts_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.So
     (hus : us.length = cv.levelParams.length) (hargs : Goods env d args) (hrP : rP ≤ args.length)
     (hm : Goods env d margs)
     (hpins : ∀ lvls pins, rl.fire = .nested lvls pins →
-      ∀ pin ∈ pins, Verify.Res env pin ∧ pin.looseBVarsBounded rP = true)
+      ∀ pin ∈ pins, Verify.Res env pin ∧ pin.looseBVarsBounded rP = true ∧ pin.hasFvar = false)
     (h : iotaCerts O rl cv mI rP us cvj cnP usj args margs = some true) :
     Level.isEquivList usj (fireLevels rl cv.levelParams us cvj.levelParams) = true ∧
     (∀ φ, DefEqListSem m.M φ d ((rbs margs).take cnP)
@@ -440,9 +446,9 @@ theorem iotaCerts_sound {O : Oracle} {env : Env} {m : EnvModel V env} (hO : O.So
   split at h
   · exact nomatch h
   rename_i ct hct
-  obtain ⟨-, -, htres, hcl, -, -⟩ := m.wf.consts _ (Env.find?_mem hctor)
+  obtain ⟨htF, -, htres, hcl, -, -⟩ := m.wf.consts _ (Env.find?_mem hctor)
   obtain ⟨hctrb, hctG⟩ := eval_good (fr := Frame.root (Inst.mk' cvj.levelParams usj))
-    ⟨trivial, Covers.of_closed hcl _⟩ htres trivial trivial hct
+    ⟨trivial, Covers.of_closed hcl _⟩ htres htF trivial trivial hct
   have hctrb' : ct.rb = cvj.type.instantiateLevelParams cvj.levelParams usj := by
     rw [hctrb]
     show clos cvj.type (Inst.mk' cvj.levelParams usj) (rbs []) = _
@@ -568,14 +574,15 @@ theorem iotaFire_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sou
   -- the record's well-formedness
   have hrl : rl ∈ rules := List.mem_of_find?_eq_some hrule
   obtain ⟨-, -, -, -, -, hrecwf⟩ := m.wf.consts _ (Env.find?_mem hrec)
-  obtain ⟨-, -, hrhsres, hrhscl, hnested⟩ := hrecwf cv mI rP isK rules rfl rl hrl
+  obtain ⟨hrhsF, -, hrhsres, hrhscl, hnested⟩ := hrecwf cv mI rP isK rules rfl rl hrl
   obtain ⟨hrPle, hbinds⟩ := m.wf.rules _ (Env.find?_mem hrec) cv mI rP isK rules rfl rl hrl
   obtain ⟨⟨bs, b⟩, hs⟩ := Option.isSome_iff_exists.mp hbinds
   have hpins : ∀ lvls pins, rl.fire = .nested lvls pins →
-      ∀ pin ∈ pins, Verify.Res env pin ∧ pin.looseBVarsBounded rP = true := by
+      ∀ pin ∈ pins, Verify.Res env pin ∧ pin.looseBVarsBounded rP = true ∧
+        pin.hasFvar = false := by
     intro lvls pins hf pin hp
     obtain ⟨-, -, hp', -⟩ := hnested lvls pins hf
-    exact ⟨(hp' pin hp).2.2.1, (hp' pin hp).2.2.2⟩
+    exact ⟨(hp' pin hp).2.2.1, (hp' pin hp).2.2.2, (hp' pin hp).1⟩
   -- the reduct
   have hvs : Goods env d (all.take rP ++ margs.drop cnP).reverse :=
     ((hall.take rP).append (hmargs.drop cnP)).reverse
@@ -588,7 +595,8 @@ theorem iotaFire_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hO : O.Sou
     have := Covers.stripLams (env := []) (xs := (all.take rP ++ margs.drop cnP).reverse)
       (by rw [hvlen]; exact hs) (Covers.of_closed hrhscl _) hvs.nd
     rwa [List.append_nil] at this
-  obtain ⟨hrrb, hrG⟩ := evalTrim_good hfr (res_stripLams _ _ hs hrhsres) hvs.ress hvs.belows hr'
+  obtain ⟨hrrb, hrG⟩ := evalTrim_good hfr (res_stripLams _ _ hs hrhsres)
+    (hasFvar_stripLams _ _ hs hrhsF) hvs.ress hvs.belows hr'
   refine ⟨?_, hrG, hall.drop _⟩
   -- the redex: the recursor applied to exactly its telescope
   have hsplit : rbs all = rbs (all.take (mI + 1)) ++ rbs (all.drop (mI + 1)) := by

@@ -191,9 +191,10 @@ theorem reduceNat_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
 /-- A closed, resolving node under the root frame of the identity instance reads back as
 itself. -/
 theorem evalClosed_good {env : Env} {e : Expr} {v : Val} (hcl : e.looseBVarsBounded 0 = true)
-    (hr : Verify.Res env e) (h : eval e (Frame.root Inst.id) = some v) :
+    (hr : Verify.Res env e) (hF : e.hasFvar = false)
+    (h : eval e (Frame.root Inst.id) = some v) :
     v.rb = e ∧ v.GoodAt env d := by
-  obtain ⟨h1, h2⟩ := eval_good (fr := Frame.root Inst.id) ⟨trivial, Covers.of_closed hcl _⟩ hr
+  obtain ⟨h1, h2⟩ := eval_good (fr := Frame.root Inst.id) ⟨trivial, Covers.of_closed hcl _⟩ hr hF
     trivial trivial h
   refine ⟨?_, h2⟩
   rw [h1]
@@ -352,7 +353,8 @@ theorem projLit_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInput
     split at h
     · rename_i hc
       obtain ⟨rfl, rfl, hst, ht⟩ := hc
-      obtain ⟨h1, h2⟩ := evalClosed_good (byteLitData_looseBVars b 0) (Verify.res_byteLitData hst) h
+      obtain ⟨h1, h2⟩ := evalClosed_good (byteLitData_looseBVars b 0) (Verify.res_byteLitData hst)
+        (byteLitData_hasFvar b) h
       refine ⟨fun φ => ?_, h2⟩
       rw [h1]
       exact Red.byteProj_sound m (hin φ) hst ht
@@ -374,7 +376,7 @@ theorem strOfListVal_sound {env : Env} (m : EnvModel V env) {s : String} {r : Va
     have hres := hl.res
     rw [Val.Res] at hres
     obtain ⟨h1, h2⟩ := evalClosed_good (strLitOfList_looseBVars s 0)
-      (Verify.res_strLitOfList hres ho) h
+      (Verify.res_strLitOfList hres ho) (strLitOfList_hasFvar s) h
     refine ⟨fun φ => ?_, h2⟩
     rw [h1]
     exact Red.strOfList_soundU m ho

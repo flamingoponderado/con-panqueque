@@ -57,10 +57,11 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Eval.lean` | `eval`, `evalSp`, `mkApp`, `eval_rb`, `eval_sound`, `eval_den` | done (315) |
 | `NM/Step.lean` | `betaStep`, `zetaStep`, `deltaBody`, `projStep` and their rows | done (311) |
 | `NM/Whnf0.lean` | pilot of the fuel induction: memo-free, ι-free cheap whnf-core | done (287) |
-| `NM/Canon.lean` | `Val.beq`, `DecidableEq Val` | done (118); canonical forms, `vd`, `fresh` (PO-1) to do |
+| `NM/Canon.lean` | `Val.beq`, `DecidableEq Val`, `Val.vd`, `fresh` | done (147); canonical forms to do |
 | `NM/Res.lean` | `Val.Res`, supports, resolution kept by `eval` and the steps, monotone | done (382) |
 | `NM/Ok.lean` | `Val.Good`, `EvalRel`, the `eval`/`evalTop` fields of `MachineSound` | done (70) |
-| `NM/Below.lean` | `Val.Below d` (a value in scope at a depth), monotone, kept by `eval`, trimming, `mkApp` and the steps | done (283) |
+| `NM/Below.lean` | `Val.Below d` (a value in scope at a depth, and its closure nodes carry no `fvar`), monotone, kept by `eval`, trimming, `mkApp` and the steps | done (310) |
+| `NM/Depth.lean` | `Val.Below.vd_le`, `Val.Below.at_vd`, `fresh_below`, `Val.Below.wscoped`, the rows monotone in the depth (`RedAt.mono`, `ConvAt.mono`, `InferAt.mono`, `InferIOAt.mono`, `PtAt.mono`) | done (175) |
 | `NM/Oracle.lean` | `Oracle`, `Oracle.Sound m d` (what whnf asks of inference and conversion, at one depth), `Val.GoodAt`, `Goods`, the rows at a depth `RedAt`, `ConvAt`, `InferAt`, `InferIOAt`, `PtAt` | done (149) |
 | `NM/Iota.lean` | `certWalk`, `convAll`, `fireParams`, `iotaCerts`, `iotaFire` and `iotaFire_sound` (ι on a constructor major, case 3 certificates) | done (658) |
 | `NM/Lit.lean` | `litToCtor`, `reduceNat` (`Nat.succ`, binary operations), `reduceByte`, `reduceLit`, `projLit` (string and byte array literals), `strOfListVal` | done (389) |
@@ -544,3 +545,49 @@ body's row at depth `l+1` from an oracle sound at `l+1` and conclude at `l`, and
 `d ≥ l` only where a caller needs it (weakening a row in `d` needs `Frame` monotone plus
 `Below`, since `RedSem`'s premise is `Frame d e`). The knot (section 10) is therefore tied by
 fuel level AND for all depths at once: `∀ d, (oracleAt k).Sound m d`.
+
+## 12. Depths and caches: every row kind is monotone in the depth (unit 3)
+
+**Question.** Rows are stated at one depth `d`. A cached row produced at depth `d1` and
+consulted at `d2 ≥ d1` for the same values (which are `Below d1`) needs either a
+depth-monotonicity lemma or the depth in the cache key.
+
+**Answer: all row kinds are monotone, no depth in any key.** Proved in `NM/Depth.lean`, from
+the definitions of con-leche's motives alone (no new model lemma, no renaming of levels):
+
+```lean
+theorem RedAt.mono     : RedAt M l e e'   → WScoped l e → l ≤ d → RedAt M d e e'      -- also RedAtU
+theorem ConvAt.mono    : ConvAt M l a b   → WScoped l a → WScoped l b → l ≤ d → ConvAt M d a b
+theorem InferAt.mono   : InferAt M l e t  → WScoped l e → l ≤ d → InferAt M d e t
+theorem InferIOAt.mono : InferIOAt M l e t → WScoped l e → l ≤ d → InferIOAt M d e t
+theorem PtAt.mono      : PtAt M l e       → WScoped l e → l ≤ d → PtAt M d e
+theorem Val.Below.wscoped : v.Below d → Expr.WScoped d v.rb
+```
+
+Why: `RedSem`, `DefEqSem`, `InferSemFull`, `InferSemIO` and `PropPt` read the depth ONLY through
+the premise `Frame d subject` and the conclusion `Frame d result`; the part quantified over
+valuations `σ` does not mention `d`. `Frame d e` is `WScoped d e ∧ looseBVarsBounded 0 e ∧
+LeavesBounded e`, the last two do not mention `d`, and `WScoped` is monotone
+(`Expr.WScoped.mono`). So a row at `l` gives the row at `d ≥ l` as soon as the SUBJECT(S) are
+`WScoped l`, which is `Val.Below l` of the value(s) (`Val.Below.wscoped`).
+
+Consequences:
+
+- A cache entry keyed by values only (`wcc`, `w`, `red`, `unf`, `ty`, `tyt`, `pos`, class
+  flags) is sound at every depth at which its key values are in scope: store the row at
+  `l = max vd(keys)` (it was produced at some `d1 ≥ l`; rows also go DOWN to `l`, since
+  `Frame l e → Frame d1 e` and the result's `Frame` is recovered from `Below`), consult at any
+  `d2 ≥ l`. The prototype's context-independent caches can be kept as designed.
+- Downward: a row at `d` restricted to `l ≤ d` needs the RESULT to be `WScoped l` too. That is
+  `GoodAt l` of the result value, which every operation proves when run on inputs `GoodAt l`
+  (`whnf_sound` at `l`), so in practice the row is simply re-derived at `l = vd` of the key.
+  Not needed for cache soundness.
+- NOT monotone downward in general, and no lemma moves a row to a depth at which the subject
+  is not in scope (no renaming of levels in con-leche; MODEL-ROUTE §4). Negative entries
+  (`neg`) carry no claim.
+- **What made this provable: `Val.Below` now includes "closure nodes carry no `fvar`"**
+  (`(Expr.lam ty b).hasFvar = false` etc.). Without it a closure's readback could contain a
+  free variable of any level and `Below d → WScoped d` would be false. The fact comes from
+  `EnvWF` (stored types, values, rule right-hand sides, nested pins, projection bodies are
+  `fvar`-free), from the literal data, and from the front door's `hasFvar` guard; `eval`, β, ζ,
+  δ, ι keep it (subterms). The flat layer needs no run-time check.
