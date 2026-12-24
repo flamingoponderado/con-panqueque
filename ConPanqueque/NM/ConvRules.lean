@@ -585,30 +585,57 @@ def rankGt : Option Nat → Option Nat → Bool
   | some x, some y => decide (y < x)
   | _, none => false
 
-/-- **`one_sided`**, projection case: a side that cannot unfold and is headed by a projection
-is given a full `whnf_core`; `some none` when that changes nothing. -/
-def oneSided (wcf : Val → Option Val) (s : Val) : Option (Option Val) :=
-  match s.headArgs.1 with
-  | .proj .. =>
-    match wcf s with
-    | some s₂ => some (if s₂ = s then none else some s₂)
-    | none => none
-  | _ => some none
+/-- **`one_sided`**: a side `s` that cannot unfold, against the unfoldable side `u`.  A string
+literal against an application of `String.ofList` becomes its old constructor form (where
+`ofListOn` holds); a side headed by a projection is given a full `whnf_core`.  `some none`:
+nothing changed. -/
+def oneSided (env : Env) (wcf : Val → Option Val) (s u : Val) : Option (Option Val) :=
+  match s with
+  | .lit (.strVal str) =>
+    match u with
+    | .app (.const c []) [_] =>
+      if c = stringOfListName then
+        match strOfListVal env str with
+        | some r => (wcf r).map some
+        | none => some none
+      else some none
+    | _ => some none
+  | _ =>
+    match s.headArgs.1 with
+    | .proj .. =>
+      match wcf s with
+      | some s₂ => some (if s₂ = s then none else some s₂)
+      | none => none
+    | _ => some none
 
-theorem oneSided_sound {env : Env} {m : EnvModel V env} {wcf : Val → Option Val}
-    (hwcf : RedFn m d wcf) {s s₂ : Val} (hs : s.GoodAt env d)
-    (h : oneSided wcf s = some (some s₂)) : RedAt m.M d s.rb s₂.rb ∧ s₂.GoodAt env d := by
+theorem oneSided_sound {env : Env} (m : EnvModel V env) {wcf : Val → Option Val}
+    (hwcf : RedFn m d wcf) {s u s₂ : Val} (hs : s.GoodAt env d)
+    (h : oneSided env wcf s u = some (some s₂)) : RedAt m.M d s.rb s₂.rb ∧ s₂.GoodAt env d := by
   unfold oneSided at h
   split at h
   · split at h
-    · rename_i s' hs'
-      have h' := Option.some.inj h
-      split at h'
-      · exact nomatch h'
-      · obtain rfl := Option.some.inj h'
-        exact hwcf s _ hs hs'
+    · split at h
+      · split at h
+        · rename_i r hr
+          obtain ⟨h1, h2⟩ := strOfListVal_sound m hs hr
+          rw [Option.map_eq_some_iff] at h
+          obtain ⟨r', hr', he⟩ := h
+          obtain rfl := Option.some.inj he
+          obtain ⟨h3, h4⟩ := hwcf r _ h2 hr'
+          exact ⟨h1.cond.trans h3, h4⟩
+        · exact nomatch h
+      · exact nomatch h
     · exact nomatch h
-  · exact nomatch h
+  · split at h
+    · split at h
+      · rename_i s' hs'
+        have h' := Option.some.inj h
+        split at h'
+        · exact nomatch h'
+        · obtain rfl := Option.some.inj h'
+          exact hwcf s _ hs hs'
+      · exact nomatch h
+    · exact nomatch h
 
 /-! ## The stuck phase -/
 
@@ -676,7 +703,7 @@ def deltaPhase (env : Env) (cv loop : Cv) (cu : Val → Val → Option Bool) (mo
   match unfoldable env a, unfoldable env b with
   | none, none => stuckStep cv cu more wh wcf ap inf a b A
   | some _, none =>
-    match oneSided wcf b with
+    match oneSided env wcf b a with
     | none => none
     | some (some b₂) => loop a b₂ A
     | some none =>
@@ -684,7 +711,7 @@ def deltaPhase (env : Env) (cv loop : Cv) (cu : Val → Val → Option Bool) (mo
       | some a₂ => loop a₂ b A
       | none => none
   | none, some _ =>
-    match oneSided wcf a with
+    match oneSided env wcf a b with
     | none => none
     | some (some a₂) => loop a₂ b A
     | some none =>
@@ -729,7 +756,7 @@ theorem deltaPhase_sound {env : Env} (m : EnvModel V env) {cv loop more : Cv}
   · split at h
     · exact nomatch h
     · rename_i b₂ ho
-      obtain ⟨hr, hG⟩ := oneSided_sound hwcf hb ho
+      obtain ⟨hr, hG⟩ := oneSided_sound m hwcf hb ho
       exact TcAt.red (redAt_refl _ _ _) hr (hloop a b₂ A ha hG hA h)
     · split at h
       · rename_i a₂ hu
@@ -738,7 +765,7 @@ theorem deltaPhase_sound {env : Env} (m : EnvModel V env) {cv loop more : Cv}
   · split at h
     · exact nomatch h
     · rename_i a₂ ho
-      obtain ⟨hr, hG⟩ := oneSided_sound hwcf ha ho
+      obtain ⟨hr, hG⟩ := oneSided_sound m hwcf ha ho
       exact TcAt.red hr (redAt_refl _ _ _) (hloop a₂ b A hG hb hA h)
     · split at h
       · rename_i b₂ hu
