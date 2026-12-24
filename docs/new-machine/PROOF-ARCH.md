@@ -480,3 +480,60 @@ What units 3 and 4 get from unit 2: `whnf_sound`, `whnfCore_sound'`, `applyAll_s
 model of a telescope walk on values (`pi_dom` is `eval ty ⟨inst, slots⟩`, `pi_cod(ct, a)` is
 `eval b (trimFor b ⟨inst, a :: slots⟩)`, with `clos_forallE` and `clos_cons` for the
 readbacks).
+
+## 11. Depths: what unit 3 must change in the row format (found at the end of unit 2)
+
+**Finding.** Every row of `Sem.lean` and every field of `Oracle.Sound` is quantified over ALL
+depths `d` (`∀ φ d, InferSemFull M φ d e t`). Membership rows produced under a binder cannot
+be proved in that form. con-leche's binder rules fix the opened variable's level to the
+row's depth:
+
+```lean
+Infer.forallE_sound : InferSemFull M φ d ty s → RedSem M φ d s (.sort u) →
+  InferSemFull M φ (d+1) (body.instantiate1 (.fvar d ty)) bs → … →
+  InferSemFull M φ d (.forallE ty body) (.sort (.imax u v))
+Infer.lam_sound : … → InferSemFull M φ (d+1) (body.instantiate1 (.fvar d ty)) bt →
+  InferSemFull M φ d (.lam ty body) (.forallE ty (bt.abstract1 d))
+```
+
+The machine opens a binder with `fresh(vd(f), dom)`: ONE level `l = vd(f)`. So it obtains the
+conclusion at depth `l`, and at every `d ≥ l` by weakening (`Frame l e` is known to the
+machine, frames are monotone in `d`), but not at `d < l`, where `Frame d e` can still hold
+(a frame slot the node does not use, kept by an over-approximating mask). Proving it there
+needs a renaming lemma for free-variable levels on the motives, which con-leche does not have
+(MODEL-ROUTE §4: no depth-shift lemma).
+
+**Consequence.** The claim of a value is "at every depth at which the value is in scope":
+
+```lean
+def Val.Below (d : Nat) : Val → Prop      -- hereditary, like Val.Res; monotone in d
+  | .var l ty => l < d ∧ ty.Below l       -- matches WScoped d (.fvar l ty)
+  | .lam _ _ _ slots | .pi _ _ _ slots | .thunk _ _ slots => every slot Below d (dummy: True)
+  | .app h args => h.Below d ∧ every arg Below d | .proj _ _ v => v.Below d | _ => True
+-- rows: ∀ φ d, v.Below d → RedSem m.M φ d v.rb r.rb   (and r.Below d)
+--       ∀ φ d, v.Below d → InferSemFull m.M φ d v.rb t.rb   (and t.Below d)
+--       ∀ φ d, a.Below d → b.Below d → DefEqSem m.M φ d a.rb b.rb
+```
+
+`vd v` is the least such `d`; `fresh` at `vd(f)` then gives exactly the premise of the binder
+rules at `d = vd(f)`, and `Below` gives `Frame`. Top-level terms are closed (`Below 0`), so
+`rows_of_accepts` and `core_model` are unaffected: they use rows of closed terms, which hold at
+every depth. V_LAMTY reads back as `.forallE dom.rb ((rb t).abstract1 l)` with `l` the level
+of the canonical variable.
+
+**What this does to unit 2.** Nothing in its proofs depends on the quantifier: every use of an
+oracle row in `Iota`, `Rescue`, `Lit`, `Whnf` is at the same `(φ, d)` as the conclusion
+(checked while writing them: `iotaFire_sound` starts with `intro φ d` and feeds that `d` to
+every certificate; the rescues use the io row and the reduction of the type at the subject's
+`d`). The change is mechanical:
+
+1. add `NM/Below.lean` (`Val.Below`, monotone, kept by `eval`, `trimFor`, the steps, `mkApp`,
+   `headArgs`, `evalHeadArgs`: the mirror of `NM/Res.lean`; δ bodies and rule bodies are
+   closed, so they are `Below` every depth given their frame's slots are);
+2. add `below : v.Below d` to the side conditions (`Val.Good env d v`), state `Oracle.Sound`
+   and every theorem of unit 2 at a fixed `d` (`RedFn`, `AppFn`, `machine_sound`), with the
+   results `Below d`;
+3. the `∀ d` rows of `MachineSound` stay for the top-level entries only.
+
+This is the FIRST task of unit 3; `Oracle.Sound` as written in section 10 is the special case
+"all values closed" and is too strong for inference under binders to discharge.
