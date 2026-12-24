@@ -27,6 +27,7 @@ import ConPanqueque.NM.L2.More
 import ConPanqueque.NM.L2.Seta
 import ConPanqueque.NM.L2.UnitLike
 import ConPanqueque.NM.L2.Same
+import ConPanqueque.NM.L2.LitList
 import ConPanqueque.NM.L2.CvArm
 import ConPanqueque.NM.L2.Bound
 import ConPanqueque.NM.L2.Record

@@ -299,6 +299,13 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
   /-- `CNLPS`, `CTY` of a constructor -/
   cty : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
     (ct c).nlps = cv.levelParams.length ∧ (ct c).ty < ns.size ∧ absN a ns (ct c).ty = cv.type
+  /-- the guard of the old string-literal rule, and the constants of the constructor forms of
+  literals -/
+  lits : cfg.ofList = ofListOn env ∧ a.name cfg.charC = charName ∧
+    a.name cfg.charOfNat = charOfNatName ∧ a.name cfg.listNil = listNilName ∧
+    a.name cfg.listCons = listConsName ∧ a.name cfg.strOfList = stringOfListName ∧
+    a.name cfg.uint8 = uint8Name ∧ a.name cfg.uint8OfNat = uint8OfNatName ∧
+    a.name cfg.arrayMk = arrayMkName
 
 /-- The constant table of a state against the environment. -/
 def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
@@ -308,7 +315,9 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
   refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_⟩
+    ?_, ?_, ?_⟩
+  rotate_right
+  · rw [hle.atoms.name]; exact h.lits
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf

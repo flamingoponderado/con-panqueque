@@ -428,6 +428,20 @@ structure LitCfg where
   natTy : Nat := 0
   strTy : Nat := 0
   bytesTy : Nat := 0
+  /-- The guard of the old string-literal rule (`one_sided`: `G_STRLIT`, `str_table_ok()` and
+  the three kind tests), as one stored boolean. -/
+  ofList : Bool := false
+  /-- The constants of the constructor forms of literals (`G_P_CHAR`, `G_P_CHAR_OFNAT`,
+  `G_P_LIST_NIL`, `G_P_LIST_CONS`, `G_P_STRING_OFLIST`, `G_P_UINT8`, `G_P_UINT8_OFNAT`,
+  `G_P_ARRAY_MK`). -/
+  charC : Nat := 0
+  charOfNat : Nat := 0
+  listNil : Nat := 0
+  listCons : Nat := 0
+  strOfList : Nat := 0
+  uint8 : Nat := 0
+  uint8OfNat : Nat := 0
+  arrayMk : Nat := 0
 
 /-- **The L2 state**: the stores, the tables of `eval` and of the stateful machine, and the
 constant table `ct`.  The engine only READS `ct` (`State.Le.ct`); it grows between records, in

@@ -34,10 +34,14 @@ open ConLeche ConLeche.Rules
 /-- `mkNat a m`: the literal row of the numeral `m`. -/
 structure LitOps where
   mkNat : Atoms → Nat → Except Err ((Nat × Nat) × Atoms)
+  /-- the level list `[0]` (`ll_mk(b, 1, 0)` of `lit_list`, `12_red.pk`) -/
+  zeroList : Atoms → Except Err (Nat × Atoms) := fun _ => .error .internal
 
 structure LitOps.OK (lo : LitOps) : Prop where
   mkNat : ∀ (a a' : Atoms) (m k x : Nat), lo.mkNat a m = .ok ((k, x), a') →
     a.Ext a' ∧ a'.lit k x = .natVal m ∧ (a.Inj → a'.Inj)
+  zeroList : ∀ (a a' : Atoms) (l : Nat), lo.zeroList a = .ok (l, a') →
+    a.Ext a' ∧ l < a'.nls ∧ a'.lvls l = [.zero] ∧ (a.Inj → a'.Inj)
 
 /-- The value of the numeral `m` (`mk_small`). -/
 def mkNatM (lo : LitOps) (m : Nat) : M Nat := fun s =>
