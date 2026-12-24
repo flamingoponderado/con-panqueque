@@ -145,7 +145,7 @@ src/12_red.pk`: empty): `ZCLASS`, `head_type_class`, `var_applied_class`,
 `fast_class`, `is_prop_sort`, `is_prop_type_full`, `is_proof_full`, `is_proof`
 (`13_tc.pk:771-967`), `major_is_proof` (`12_red.pk:465-472`), `fe_inst`
 (`50_fe_3rec.pk:144-157`: `CARITY`, `CRESSORT`), `former_sort_walk`, `former_never_zero_at`,
-`iota_case3` (`12_red.pk:556-592`, for the estimate of `case3` only). `docs/LAYOUT-CHANGES.md`
+`iota_case3` (`12_red.pk:556-592`). `docs/LAYOUT-CHANGES.md`
 re-read at the end: 388 lines; new since the fifteenth unit: (i) the dirty flag `G_XDIRTY` is
 on the branch `m4-xdirty` only, NOT on main (measured +11.8% on mathlib): decision (1) of the
 fifteenth unit is open again (section 10); (ii) the two count tests requested by decision (3)
@@ -698,7 +698,8 @@ rates of section 9.2.
 | U6-6 | `L2/Same`, `L2/Eval` (in place) | DONE (fifteenth unit): `same_closure` (`closPair`, `slotsShape2`, `orgOf2`/`orgPair2`, `sipGuard2`, `pairEq2`, `entriesEq2`, `same2`); invariant `COK.orgT` | 6 (`sameCS`, `sameClosS`, `sipGuard`, `pairEqS`, `entriesEqS`, `sameOrgS`) | 668 + 74 (done; est. 500–800) |
 | U6-7 | `L2/LitList`, `L2/Store`/`Tab`/`Lit` (in place) | DONE (fifteenth unit): `lit_list`, `str_lit_of_list`, the string arm of `one_sided` (`litList2`, `strBuild`, `str2`); `LitCfg.ofList` and eight constant ids, `CtOK'.lits`; service `LitOps.zeroList` | 1 (`oneSidedS` at a string; `strOfListVal` pure) | 381 + 30 (done; est. 200–300) |
 | U6-8a | `L2/CvArm`, `L2/Store`/`Tab` (in place) | DONE (fifteenth unit): `major_is_proof` over `is_proof` (`neverZero2`, `majorIsProof2`); columns `CINDUCT`, never-zero flag | 1 (`majorIsProofS`) | 95 + 12 (done; part of est. 250–400) |
-| U6-8b | `L2/IsProof`, `L2/FastClass`, `NM/FastClass` (L1), `L2/Store`/`Tab`/`Lazy` (in place) | DONE (sixteenth unit): `is_proof` (`getPrf2`/`putPrf2` on `Tabs.prf`, `isProofFilter2`, `isProofFull2`, `isProof2`) and its reader `fast_class` (`fast2`, `atc2`, `typeNode2`, `termNode2`, `headTC2`, `varTC2`, `constTC2`, `projTC2`); columns `CRESSORT`, `CTBODIES`; `CtOK'.gen`, `CtOK'.bodies`; service `LvlCmp.never` | 3 (`isProofS`, `isProofFilterS`, `isProofFullS`) + the L1 reader `fastV` (new) | 261 + 1,188 + 990 (L1) + 45 (done; est. 350–550 with `case3`, which is NOT done) |
+| U6-8b | `L2/IsProof`, `L2/FastClass`, `NM/FastClass` (L1), `L2/Store`/`Tab`/`Lazy` (in place) | DONE (sixteenth unit): `is_proof` (`getPrf2`/`putPrf2` on `Tabs.prf`, `isProofFilter2`, `isProofFull2`, `isProof2`) and its reader `fast_class` (`fast2`, `atc2`, `typeNode2`, `termNode2`, `headTC2`, `varTC2`, `constTC2`, `projTC2`); columns `CRESSORT`, `CTBODIES`; `CtOK'.gen`, `CtOK'.bodies`; service `LvlCmp.never` | 3 (`isProofS`, `isProofFilterS`, `isProofFullS`) + the L1 reader `fastV` (new) | 261 + 1,188 + 990 (L1) + 45 (done; est. 350–550 with `case3`) |
+| U6-8c | `L2/Case3`, `NM/S/Proj`, `NM/S/Knot` (L1), `L2/Store`/`Tab` (in place) | DONE (sixteenth unit): `iota_case3` (`case3_2`, `neverAt`, `formerSort2`); columns `CNPARAMS`, `CNIDX`; `CtOK'.icaps` | 2 (`case3S`, `formerSortOS` (new)) | 374 + 60 (L1) + 8 (done; est. 450–700) |
 | U7c | `L2/Record` | DONE (fifteenth unit): `Rec2` starts from `recStart` (budget cleared, in-progress stack emptied) | 0 | +30 (done) |
 | L1 | `NM/S/ConvRules`, `L2/ConvU` | the identity guard of `conv_u` (`idChk` at the right type) | - | +5/−3 (done) |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
@@ -1022,6 +1023,16 @@ rates of section 9.2.
   (`readProof2`): no unfolding of identity wrappers, the stored result sort only at the full
   arity, a thunk's type only at an application node.
 
+- Sixteenth unit, `iota_case3` (`12_red.pk:556-592` at 3953d8e), `L2/Case3`. (a) L1 was
+  changed, not L2: where `former_sort_walk` reaches no sort it returns 0 and `iota_case3`
+  answers 1 (the certificates run); L1's `case3S` failed there (`formerSortS`) and now
+  answers `true` (`formerSortOS`), as the memo-free `case3M` always did. (b) The walk passes a
+  `V_LAMTY` as well as a `V_PI`; `formerSort2` has `∀` rows only (decision 15: no λ-type
+  value). (c) `pi_dom(w)` is `eval` of the domain node under the row's frame, as in
+  `unitFields2` (the column `wcc` of a `∀` row caches it: section 5). (d) `fr_root(inst)` is
+  `instFrame` with no slot. (e) `former_never_zero_at` reads `CRESSORT` before the walk: the
+  walk runs exactly where `formerResSort` of the type is none (`CtOK'.gen`).
+
 ## 9. Status (2026-12-24, after the sixteenth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
@@ -1038,6 +1049,8 @@ rates of section 9.2.
 | **`sim_isProof`** (sixteenth unit), `sim_getPrf`, `sim_putPrf`, `sim_memoPrf`, `sim_isProofFilter`, `sim_isProofFull`, `isProofFullS_eq`, `isProofFilterS_eq` | `L2/IsProof` | `isProof2 rd` (the reader; `some b` answers; else the memo `Tabs.prf` around the filter (`λ` row, `whnf_core`, cheap inference twice, the sort test) and the full test (`dropP2` of the full inference, `propType2`)) simulates `isProofS` for every reader that computes `fastV env` and every `whnf_core`/`whnf`/inference that simulate |
 | **`fastRd_sim`**, **`fast2_spec`**, `atc2_spec`, `typeNode2_spec`, `termNode2_spec`, `headTC2_spec`, `varTC2_spec`, `constTC2_spec`, `projTC2_spec`, `typeLeaf2_spec`, `termLeaf2_spec`, `stripPi_spec`, `stripApp_spec`, `domAt_spec`, `peelSort_spec`, `resAt_spec`, `J.step` (sixteenth unit) | `L2/FastClass` | `fast2 (v+1) v` on a state with `Inv` and `CtOK`, where it returns, has grown the atom stores only (`AStep`) and returns `fastV env (absV s v)`. `RdSim env tr (fastRd ops io cmp) (fastV env)`. `Rest.rd` is gone: `isProofOf` is closed over the services |
 | **`fastV_sound`**, `fastV_pt`, `atc_sound`, `typeNode_sound`, `constTC_sound`, `headTC_sound`, `varTC_sound`, `termLeaf_sound` (sixteenth unit; L1) | `NM/FastClass` | `fastV env v = some true`, `v.WF`, `EnvWF env` ⇒ `proofPW env.find? env.findTable? v.rb = some pw` with `pw.isProp`; so `v.rb` is the point wherever it is graded (`prf_core`). `isProofS` reads by `fastV`; `isProofS_sound`, `nm_modelS` re-proved, statements unchanged. The memo-free `NM/Knot` (`isProofM`) still reads by `readProof2` |
+| **`sim_case3`**, `sim_formerSort`, `neverAt_spec`, `sortRow_spec`, `case3S_k/noFam/len/nz/res/walk`, `isNever_zeronessOf`, `Sim.astep` (sixteenth unit) | `L2/Case3` | `case3_2` (K flag; `CKIND = K_IND`; `CNLPS` against the level count; the never-zero flag; the stored result sort under `inst_mk`/`linst` with `LvlCmp.never`; else `eval` of `CTY` under the root frame and the walk of `CNPARAMS + CNIDX` `∀` rows on `whnf2`, each entered under a fresh variable, to a sort row) simulates `case3S` over any `whnf` that simulates. `Rest.case3` is gone |
+| `formerSortOS_sound`, `case3S_sound` re-proved (sixteenth unit; L1) | `NM/S/Proj`, `NM/S/Knot` | the walk with the answer "no sort reached"; `case3S` answers `true` there. `nm_modelS` re-checked, statement unchanged |
 | `rec2_run`, `run2_crun` restated (fifteenth unit) | `L2/Record` | a record that the flat machine accepts from `recStart s` is accepted by `checkRecordS` from an L1 state `t₁` with `t₁.Sub t`, `t₁.clk = t.clk` |
 | `Inv.setCt`, `TRelN.setCt`, `State.WF.setCt`, `State.COK.setCt`, `absV_setCt` and 17 more | `L2/Bound` | the invariant, the table relation without `CtOK` and every reading (`absV`, `absF`, `absKey`, `absT`, `absPend`, the entry readings) do not depend on the constant table or the literal cells |
 | `EnvLe.push`, `deltaBody_envLe`, `deltaStep_envLe`, `TRelN.envLe` | `L2/Bound` | pushing fresh constants keeps every stored constant; `deltaBody` keeps its value and `deltaStep` stays `some`; so the rows `dred`, `unf` survive the growth of the environment |
@@ -1167,15 +1180,18 @@ they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P e
 
 **What is still a parameter after the sixteenth unit.** The hypothesis list of `nm_modelL2`
 is: the services `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK`, `LvlOps.OK`, `LvlCmp.OK`
-(new field `never`: `lv_never_zero(l) = (lvl l).isNeverZero`); and `Rest.OK`, which has THREE
-fields: `sub` (iota, `projLit`), `arms` (`valP`, `proj`, `ioVal`, `ioProj`), `case3`.
-`isProof` is gone, reader included. The driver's assumptions (i)–(iv) are unchanged. New in
-`CtOK` (the ingest's): `CtOK'.gen` (for EVERY constant: `CLPS`, `CNLPS`, `CTY` denotes the
-type, `CARITY = piCount` of the type, `CRESSORT` = the level of `formerResSort` of the type or
-none) and `CtOK'.bodies` (a structure's `CTBODIES` has `bodies.size` entries, each a nonzero
-node id that denotes the field body). New columns `CEnt.res`, `CEnt.bodies`. ONE L1 definition
-changed: `isProofS` (`NM/S/Knot`) calls `fastV env` (`NM/FastClass`) where it called
-`readProof2 env`; `nm_model`, `nm_modelS` statements untouched, both re-checked.
+(new field `never`: `lv_never_zero(l) = (lvl l).isNeverZero`); and `Rest.OK`, which has TWO
+fields: `sub` (iota, `projLit`) and `arms` (`valP`, `proj`, `ioVal`, `ioProj`). `isProof`
+(reader included) and `case3` are gone: every field of the oracle is closed over the
+services. The driver's assumptions (i)–(iv) are unchanged. New in `CtOK` (the ingest's):
+`CtOK'.gen` (for EVERY constant: `CLPS`, `CNLPS`, `CTY` denotes the type, `CARITY = piCount`
+of the type, `CRESSORT` = the level of `formerResSort` of the type or none), `CtOK'.bodies` (a
+structure's `CTBODIES` has `bodies.size` entries, each a nonzero node id that denotes the
+field body), `CtOK'.icaps` (an inductive's `CNPARAMS`, `CNIDX` are `caps.nparams`,
+`caps.nIdx`). New columns `CEnt.res`, `CEnt.bodies`, `CEnt.inp`, `CEnt.nidx`. TWO L1
+definitions changed: `isProofS` (`NM/S/Knot`) calls `fastV env` (`NM/FastClass`) where it
+called `readProof2 env`; `case3S` walks by `formerSortOS` and answers `true` where the walk
+reaches no sort (it failed). `nm_model`, `nm_modelS` statements untouched, both re-checked.
 
 **What is still a parameter after the fifteenth unit.** The hypothesis list of `nm_modelL2`
 is: the services `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK` (new field `zeroList`),
@@ -1425,23 +1441,20 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/IsProof` (sixteenth unit) | 261 for three L1 functions: the memo pair 55 (copies of `sim_getChk`/`sim_putNeg`), the full test 45, the filter 75, the rule 50. Two builds (one `cases <;> rfl` that needed the inner match unfolded) |
 | `L2/FastClass` + `NM/FastClass` (sixteenth unit) | 1,188 + 990. L1 (990): the reader as the program computes it 250 (leaf walks `typeLeaf`/`termLeaf`, the interpreters, two mutual structural recursions on `Val`), its soundness against `proofPW` of the readback 560 (the telescope lemmas for `ins = instLP ∘ instantiateList`: `tsGo_ins`, `binderDom_ins_lt/ge`, `peelPis_ins`; `TSound` with the root telescope generalised; `constTC_sound` through `headTypePW_instantiateLevelParams`), reading equations 180. L2 (1,188): node loops with specs 330, the readers in `M` with `AStep` specs 700 (each spec is "reads, then at most three service calls", composed by `AStep.trans`; the value recursion is a tail call at the unchanged state, so nothing is transported across it), the `Sim` 40. Six builds for L1, four for L2. The estimate of the fifteenth unit (350–550 for `is_proof` with `case3`) missed by a factor of four: it priced the reader as a table lookup, and the reader is a second, different implementation of con-leche's `proofPW` whose agreement with it is a soundness proof, not a simulation |
 
+| `L2/Case3` (sixteenth unit) | 374 + 60 of L1 for two L1 functions: `case3S` by the program's cases 70, the stored-sort branch 45, the walk 75 (a copy of the `∀` branch of `sim_unitLike`), the rule 120. Four builds. Below the estimate (450–700) made two hours earlier: `pi_evals`, `sim_evalP`, `sim_fresh2`, `sim_piCod`, `sim_instFrame`, `eval_total` and the new `AStep` specs were all there |
+
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
-Sixteenth unit: L2 is at 19,427 lines (plus 990 of L1 for the reader). `is_proof` with its
-reader came in at 1,449 of L2 and 990 of L1 against 350–550 (with `case3`); see 9.2 for why.
-Left of U6: `case3` (`iota_case3`, `12_red.pk:556-592`): `iotaNoCert` and `ctorFamily` as
-table columns, `former_never_zero_at` (`CRESSORT`, `linst`, `LvlCmp.never`: all exist now),
-`former_sort_walk` (the loop `whnf`, `pi_dom`, `fresh`, `pi_cod` on `whnf2`, by the pattern of
-`unitFields2`): 450–700. One difference is already visible and needs a decision before the
-proof: where the walk does not reach a sort, `former_sort_walk` returns 0 and `iota_case3`
-answers 1 (the certificates run), while L1's `formerSortS` fails (`M.fail`); and the walk
-passes a `V_LAMTY` as well as a `V_PI`. Either L1's `case3S` answers `true` there (cheap:
-`case3S_sound` has no claim at `true`), or the difference is recorded. Unchanged: the four
-`Arms` 2,300–3,600, `Sub` 1,700–2,450, U8 2,500–4,000, the nested-trimming lemma 300–500.
-Lesson for the remaining estimates: every piece that READS STORED DATA to decide something
-(the guard of projections, the columns of `infer_proj`, `peek_ctor`, `major_to_ctor`) has an
-L1 side that must first be made the program's reader; price it at L1 + L2, as here. With that,
-`Arms` is more likely 3,000–4,500 and `Sub` 2,200–3,200.
+Sixteenth unit: L2 is at 19,806 lines (plus 1,050 of L1). `is_proof` with its reader came
+in at 1,449 of L2 and 990 of L1, `case3` at 382 and 60, against 350–550 for both; see 9.2 for
+why the reader was mispriced. U6 (the oracle's fields and the rules of conversion) is done.
+Unchanged in kind: the four `Arms`, `Sub`, U8 2,500–4,000, the nested-trimming lemma 300–500.
+Lesson for the two that are left: a piece that READS STORED DATA to decide something (the
+guard of projections, the columns of `infer_proj`, `peek_ctor`, `major_to_ctor` with K and
+structure η) has an L1 side that must first be made the program's reader (or checked to be
+it already), and that is a soundness proof, not a simulation; a piece that only RUNS the
+machine over existing lemmas (`case3`'s walk) costs what the estimates said or less. With
+that, `Arms` is more likely 2,600–4,200 and `Sub` 2,000–3,000.
 
 Fifteenth unit: L2 is at 17,915 lines. `same_closure` came in at 742 against 500–800, the
 string arm at 411 against 200–300, `major_is_proof` at 107. Left of U6: `is_proof` (the
@@ -1591,15 +1604,18 @@ before. U9 and U10 as before.
 
 ### 9.5 Next piece
 
-After the sixteenth unit (item 1 of the list below is done, reader included):
+After the sixteenth unit (items 1 and 2 of the list below are done, reader included):
 
-1. `Rest.case3`: decide the walk-failure difference (9.3); then `case3Static` on columns
-   (`CKIND = K_IND`, `CNLPS`, `CF_NEVERZ`, `CRESSORT` with `linst` and `LvlCmp.never`), the
-   walk on `whnf2` with `fresh`.
-2. `Rest.arms`: constant-table columns for projections and inductives, the guard,
-   `infer_proj` at both grades; `valP`, `ioVal`.
-3. `Rest.sub`: iota, `projLit` (`byte_lit_data` over `litList2`).
-4. The decision about the other record kinds, open again (section 10).
+1. `Rest.arms`: constant-table columns for projections and inductives (`CTBODIES` is in),
+   the guard (`T_GUARD`), `infer_proj` at both grades (`proj`, `ioProj`); the value steps
+   `valP` (memo at the value, `getOrg`/`orgThunk` through the `ev` entry, `inferStepS`;
+   `sim_walkP` generalised to value arguments) and `ioVal`. First step: read L1's
+   `projGuardS`/`guardRowsS`/`inferProjS` against `13_tc.pk` for reader differences of the
+   kind `is_proof` had.
+2. `Rest.sub`: iota (`peek_ctor`, `major_to_ctor` with K and structure η, `prepare_major`,
+   the certificates, the fire) over the oracle, which is now closed; `projLit`
+   (`byte_lit_data` over `litList2`).
+3. The decision about the other record kinds, open again (section 10).
 
 After the fifteenth unit (item 1 and `majorIsProof` of item 2 of the list below are done):
 
@@ -2218,6 +2234,7 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | a structure's `CTBODIES` holds `CTNBODIES` = `bodies.size` node ids, none of them 0, each denoting the field's body | `CtOK'.bodies`; `projTC2` | not checked (front end). If a body can be absent (id 0), `proj_class` answers 0 there and `CtOK'.bodies` must be weakened with L1's `projTC` |
 | `LF_ZERO` of a level row (bit 1 of the byte at `+9`) is set exactly when the level is zero under every assignment; `lv_never_zero(l)` is `Level.isNeverZero` | `LvlCmp.zero` (already the contract of `lv_eq(l, 0)`), `LvlCmp.never` | `02_lvl.pk:15-16` read at 3953d8e (`max`: both flags; `imax`: the right flag), the rest not; a fact of U9 |
 | `VF_CLASS` of a value's flags, where nonzero, is `fast_class` of the value; `CPD(c)`, where nonzero, is `const_class(c, us) + 1` for the empty level list | not modelled (section 8, sixteenth unit, `fast_class` (a)) | read at 093467d (`13_tc.pk:874-883`, `:908-921`): written only there, with the function's own result |
+| `CNPARAMS`, `CNIDX` of an inductive's row are `caps.nparams`, `caps.nIdx` | `CtOK'.icaps`; `case3_2` | not checked (front end); `iota_case3`, `former_never_zero_at`, `former_sort_walk` read at 3953d8e (`12_red.pk:556-592`) |
 | every record that is not a theorem or definition is checked as con-leche's `checkDecl` checks it | `Run2.old` | not modelled (the other record kinds of the Pancake driver, `72_ind*.pk`, `74_pin*.pk`) |
 | bignum ids (nm-pancake efe05c2): `bg_trim` is called only by `region_reset`; it keeps the ids below `G_BGKEEP` with their rows and re-enters them in `T_BIG`; `nd_new` raises `G_BGKEEP` above the id of every `N_BIG` node; no other holder of a bignum id survives a reset | decision 23: `Bnd.reset` asks nothing across the boundary; `NodesOK`, `CtOK`, `NR` of the new state under its own `Atoms.lit` | read at efe05c2 (`03_big.pk:135-162`, `10_store.pk:440`, `50_fe_1node.pk:220-221`); "no other holder" (the pins tables, the front end's literal table, `CVB`, a constant row) not checked: a holder that is not a node and survives a reset would make `CtOK` or `NodesOK` of the new state false, not the model unsound |
 | `NF_OK` is set by a sweep in id order before a value record's syntactic tests (nm-pancake 74131c5, `fe_ok_sweep`) | nothing: `NF_OK` is front-end state, not in `NodesOK`, read by no L2 function (`headerB`/`valueB` are con-leche's guards on terms) | commit message and file list read; the flag becomes a fact for U10 ("`NF_OK` of a node ⇔ `Expr.constsResolve` of its term at the environment of the sweep"), where the order of the sweep against the installs matters |
