@@ -24,6 +24,13 @@ with the text read here. Fifth unit (L1 `inferNS`): `13_tc.pk` read in full and 
 `14_cv.pk`, `10_store.pk`, `11_eval.pk*` identical and adds two explicit errors to `core_step`
 (`12_red.pk:44-45,66-67`), which discharge one deviation of section 8.
 `docs/LAYOUT-CHANGES.md` re-read at the end of the unit: unchanged (44 lines).
+Sixth unit (9.6 items 3–5 in L1; the type memos and the shells of inference in L2): started at
+nm-pancake 69a7b28 (`13_tc.pk`, `14_cv.pk` as at 8ed485f); at the end nm-pancake was at
+582ca39, where the two edits requested by 9.6 items 1 and 2 are in (`git diff 8ed485f 582ca39
+-- src/13_tc.pk src/14_cv.pk` read in full: `VTYF`, `T_TYI`, `infer_atom`, the placement of
+`T_CHKM`; `nat_pred_of` at a `V_BIG`). `docs/LAYOUT-CHANGES.md` re-read at 582ca39 (101
+lines: section "M2", the bignum store, the behaviour changes of `reduce_nat`); `12_red.pk`,
+`03_big.pk` at 582ca39 were NOT re-read (section 10 says which rows that leaves open).
 
 ## 1. Decisions
 
@@ -126,9 +133,10 @@ a spine (`mk_app` extends, never nests). `subst_fix` needs it.
 | constant table | `ct : CTab`, `CEnt = {kind, lps, nlps, ty, val, arity, tbl}` | 128 B at `CIB + (c << 7)`: `CKIND`, `CLPS`, `CNLPS`, `CTY`, `CVAL`, `CARITY`, `CF_TBL` with `CTCTOR`/`CTNP`/`CTNF`/`CTLPS` | read-only (`State.Le.ct`); `CtOK env s` in `TRel`. Also `cnp` (`CCNP`), `mi` (`CMI`), `rp` (`CRP`), `rules : List RuleEnt` (`CRULES`: constructor id, field count, body node `RBODY`) with `CtOK.recr`, `RulesR`, `RulesR.find` (rule lookup by constructor id = by name): in place, not yet read by any function. `CF_ISK`, fire mode and pins, `CINDUCT`, `CF_ETA`, never-zero data arrive with ι |
 | literal cells | `cfg : LitCfg` = `natLit`, `byteLit`, `boolTrue`, `boolFalse` | `G_NATLIT`, `G_BYTELIT`, `G_P_BOOL_TRUE`, `G_P_BOOL_FALSE` | read-only; flags = `natLitStored env`, `byteLitStored env` (`CtOK`) |
 | `VUNF` | `c.t.unf` (association list) | u32 at `v << 5 + 16` of a constant value | row `TRel.unf`; decision 11 |
+| type memos | `c.t.tyio : List (TKey × Nat)`, `c.t.tyf : List (TKey × (T2 × Pend2))`, `c.t.chk : List (((node, frame), value) × Bool)` | `VTY` and `T_TYI`; `VTYF`, `T_TYT` and `T_TYO`; `T_CHKM` | decision 14; `TyInv` in `Inv`, `TyRel` in `TRel` |
 
 Not yet in `State` (each arrives with the unit that reads it): the tables of section 4 other
-than `wcc`/`w`/`red`/`org`/`burn`, scalars (`G_CHEAP`, counters), the recursor rules. `vd` is not a
+than `wcc`/`w`/`red`/`org`/`burn`/`tyio`/`tyf`/`chk`, scalars (`G_CHEAP`, counters), the recursor rules. `vd` is not a
 stored column in L2a (2.4). The per-call memo of `substm` is an argument, not state.
 
 ### 2.2 Abstraction
@@ -279,17 +287,61 @@ existing `checkRecordS_sound`.
    `RowOK` and `Atoms.Inj.lit` get the bound (est. 200 lines in `Store`/`Inj`/`Eval`). Not
    done because (i) needs no allocation.
 
+14. **The type memos are keyed by `TKey`; a λ-type is a `T2`, not a value row** (sixth unit,
+   `L2/Store`, `L2/TyKey`). L1 keys `tyf`/`tyio` by a VALUE, and for a node under a frame by
+   the thunk (closure) of the node over the trimmed frame (`nodeKey`); Pancake keys `T_TYT`/
+   `T_TYI` by `frame << 32 | node` and creates no value row. L2a: `TKey = val v | node n f`,
+   read by `absKey` (`node n f` ↦ `nodeVal (absN n) (absF f)`). A value key must not be a
+   thunk or closure row (`KOK`; those are typed through their node), which makes `absKey`
+   injective (`absKey_inj`, from `absV_eq_iff`, `absN_inj` and the new `absF_inj`), so a
+   lookup by the L2 key is L1's lookup by the value (`assoc_map_key`) and `TRel` stays
+   equality of lists. A type is `T2 = val v | lamTy n f` (`absT`: `TVal`), an origin is
+   `Pend2 = Option (frame id × List (level × value id))` (`absPend`). L2a has NO `V_LAMTY`
+   row: `VRec`, `absV`, the injectivity proof and every proved module are unchanged. The
+   Pancake row `intern(V_LAMTY, n, f)` is the L2b image of `T2.lamTy n f`.
+15. **9.6 item 5 needs no L1 function** (this replaces "to be done on the L1 side"). In L1
+   and in L2a a λ-type cannot occur where a value is expected, by typing (`TVal`/`Val`,
+   `T2`/value id). Every Pancake branch on `V_LAMTY` in a value position was traced at
+   582ca39 and is unreachable if no `V_LAMTY` id is ever passed where a value is expected:
+   `check_lam`'s `ta == V_LAMTY → conv_pi` (its third argument is a `pi_dom`, an `eval` of a
+   declared type, or a `pi_cod` of a `V_PI`: `13_tc.pk:299,336`, `14_cv.pk:179,546`;
+   `check_ty`'s callers pass a domain or a type tested non-`V_LAMTY`: `12_red.pk`,
+   `14_cv.pk:175,398`), `conv_lamty` (reached from `cv_main` only with a `V_LAMTY` operand;
+   `cv`'s operands are terms, domains, codomains of `V_PI`, or types tested first), the
+   `V_LAMTY` arms of `infer_val_io`/`infer_val_full_x` (their callers test the tag:
+   `is_proof_full`, `unit_rule`, `is_prop_type_full`), the `V_LAMTY` tests after `whnf` in
+   `unit_like`, `former_sort_walk`, the ι certificates. Giving L1 these branches would mean
+   new semantics ("the type of the type of a λ-closure") for dead code. Instead the Pancake
+   proof carries the invariant "a value id in a `Val` position of L2 is not a `V_LAMTY`
+   row" (true of the L2b image by decision 14) and discharges each branch by it. This is an
+   argument by reading, not a proof; it becomes one when L2b states the image.
+16. **Identity shortcuts and the cheap node walk are in L1** (9.6 items 3, 4; `NM/S/Kit`,
+   `S/InferRules`, `S/InferIO`, `S/Infer`). `idChk chk a Ta A`: a type VALUE identical to the
+   expected type is accepted without calling `chk` (`check_arg`'s `ta == d`,
+   `13_tc.pk:305`; `check_lam`'s `tb != cod`, `:333`; the value walk's `ta != d`); used in
+   `walkPS` (both cases) and for `checkLamS`'s recursive check. `idConv cv`: the same for
+   `check_lam`'s domain comparison (`d != d2`, `:325`). `inferLetS` calls `chk` without the
+   shortcut, as `infer` does at `N_LET` (`cv` itself starts with `a == b`, `14_cv.pk:52`).
+   `inferIONS` is `infer(n, env, 0)`: a bound variable, a constant, an application and a
+   `let` are typed through their VALUE (`inferIOS`; the last two under the trimmed frame), a
+   `λ` fails, a sort and a literal directly, a `∀` and a projection node recurse on their
+   sub-nodes with the memo `tyio` at `nodeKey`; `inferIOS` at a `∀`-closure IS the node walk
+   (`infer_val_io`: `tg == V_PI → infer(VA, VB, 0)`). `inferPiIOS` takes (node, frame, value)
+   (`IoEFnS`), `inferProjIOS_sound` a claim for its subject only. An application or `let`
+   node has no L1 memo entry of its own at the cheap grade: Pancake's `T_TYI` entry for it
+   (`13_tc.pk:564`) is a second cache of the value's `VTY` entry (section 8).
+
 ## 4. Tables that are L1 state, and `Policy`
 
 | L1 table (`NM/S/State.lean`) | L2 | relation |
 |---|---|---|
 | `wcc`, `w` | value columns `wcc`, `w` (u32 at `v << 5 + 24/28`) | column of `v` is `r ≠ 0` ⇒ `(absV v, absV r) ∈ t.wcc` |
 | `red` | aux column `red` | same |
-| `tyio`, `tyf` on values | aux column `ty` + flag `VF_FULL` | `tyf` holds `TVal × Pend`: the encoding of the `lamTy` case (`V_LAMTY`) is part of U5 |
-| `tyf` on thunks/closures | `T_TYT`: `(frame << 32 | node) ↦ (type << 1) | full` | key ↦ the thunk VALUE `thunk (absN n) (absF f)`; needs frame injectivity (PROOF-ARCH 21.4 item 4) |
+| `tyio` | `Tabs.tyio`; Pancake: column `VTY` (values), `T_TYI` (nodes) | DONE (`TyRel.tyio`, `sim_getTyio`, `sim_putTyio`): key by `absKey`, type by `absV` |
+| `tyf` | `Tabs.tyf`; Pancake: column `VTYF` (values, 582ca39), `T_TYT` (nodes), origin part `T_TYO` | DONE (`TyRel.tyf`, `sim_getTyf`, `sim_putTyf`): `(absKey k, (absT T, absPend og))`; frame injectivity is `absF_inj` |
 | `pos`, `neg` | `T_POS`, `T_NEG`, pair numbers (`PDB`), `T_PX` | unordered pair of ids ↦ pair of values; typed entries carry the type id |
 | `prf` | flags `VF_PRF`, `VF_PRFT`, class bits | |
-| `chk` | `T_CHKM` | |
+| `chk` | `Tabs.chk`; Pancake `T_CHKM` keyed `(V_LAMTY id << 32) | reduced type` | DONE (`TyRel.chk`, `sim_getChk`, `sim_putChk`): key `((n, f), w)` ↦ (the λ-closure of `n` over `f`, `absV w`). The Pancake value also holds `lvl + 1`: not L1 state |
 | `org` | aux column `org` (u64 key `frame << 32 | node`) | first origin wins in both |
 | in-progress guard `sip` | `T_GUARD` | no claim (21.2) |
 | `burn` | `G_FUEL` | equal |
@@ -364,7 +416,7 @@ services are parameters (a miss may grow the atom store).
 | item | what L2 does | lemma needed | where |
 |---|---|---|---|
 | 3 origins recorded by the writing copy only | `evalw*` writes `org[v]` when the column is empty, at a hit or a miss, only where called (decision 9) | decision 8 + 9: L1 appends `orgsOf` at its hooks, `Policy.trace` keeps what L2 wrote; `Fr ops wr s s' L` (`L2/Eval`): the entries a run adds to the column are in `L`, none when `wr = false` | done for `eval`, β, and the knot (`sim_hook`) |
-| 4 `ORGTY` key | `tyt[(frame, node)]` read by the origin's key | frame injectivity: `absF s f = absF s f' → f = f'` (inside `absV_inj`; to be exported as `absF_inj`) | U5 |
+| 4 `ORGTY` key | `tyt[(frame, node)]` read by the origin's key | frame injectivity: `absF_inj` (`L2/TyKey`), and `absKey_inj` for the keys | lemma done; the reader is U5 |
 | 5 `SPTEL` telescope walk | domain evaluated under the untrimmed frame | `FV(e) ⊆ FV(e') → eval e (trimFor e' fr) = eval e fr` as L1 values; needs `trimFor e (trimFor e' fr) = trimFor e fr`, i.e. `nmask e ⊆ nmask e'` bitwise when the loose indices are included, INCLUDING the overflow bit (unchecked; if false at overflow, a second L1 function `spineTelS` with the same soundness proof) | L1 lemma, before U5 |
 | 6 PO-35 node walk of inference | types nodes, L1 types values | decision 7: L1 gets `inferNS` on (node, frame), sound against `TyRowS`; L2 refines it by equality | L1 change before U5 |
 | 8 σ without unused entries | omits `(l0, a)` when the body does not mention the variable | `substVs` unchanged by removing an entry whose level does not occur in the value. Not proved. `subst_fix` (proved) is the neighbouring fact "no level of σ below `vd`"; the entry-removal lemma is an induction of the same shape and is needed only where the σ is built (U5) | L1 lemma, U5 |
@@ -385,7 +437,7 @@ rates of section 9.2.
 | L1 | `NM/S/Core`, `NM/S/State` | flush between records; `St.clk`, `Policy.trace` | - | 40 (done) |
 | L1 | `NM/S/State` | `putOrgs` applies the policy at every call (decision 9) | - | 5 (done) |
 | L1 | `NM/S/Infer`, `S/InferRules`, `S/Kit`, `S/Proj`, `S/Core` | `inferNS` (decision 7), full grade: `nodeKey`, `nodeArgs`, `nodeStepS`, `inferNodeS`, `inferNS` in the knot with `inferPS`/`checkS`, the record driver on nodes | - | +395 net (done) |
-| L1 | `NM/S/*` | the rest of 9.6: cheap grade on nodes (`infer(n, env, 0)`), one type column for both grades, `check_lam`'s memo placement | - | 400–700 (not started) |
+| L1 | `NM/S/Kit`, `S/InferRules`, `S/InferIO`, `S/Infer` | 9.6 items 3, 4: `idChk`, `idConv`; the cheap node walk `inferIONS` in one knot with `inferIOS` | - | +293/−37 (done; items 1, 2 were done in Pancake, item 5 needs nothing: decision 15) |
 | U4b | `L2/Eval` (in place), `L2/Subst` | the two copies of `eval` (`wr`), `Fr` (origin frame of a run, `Atoms.Inj` kept), `fresh2` | 1 (`fresh`) | +209 in `Eval`, +36 in `Beta`, +24 in `Subst` (done) |
 | U4c | `L2/Tab` | monad `K`, `Sim` and its rules, `Inv`, `TRel`, the columns `wcc`/`w`/`red`, the budget, the origin hook | 8 (table operations, `tick`, `putOrgs`) | 635 (done) |
 | U4d | `L2/Whnf` | the knot `applyAll2`/`whnfCore2`/`whnf2` over `Steps`; `knot_sim` | 6 (`applyAllS`, `whnfCoreS`, `whnfS`, `memo`, `forceThunkS`, `applyHeadS`) | 594 (done) |
@@ -396,7 +448,9 @@ rates of section 9.2.
 | U4e-4 | `L2/Lit` | `LitOps`, readers, `natRed2`, `byteRed2`, `lit2`; `steps`, `steps_ok`, `knot_sim'` | 6 (`rawNat?`, `rawBytes?`, `natResult`, `reduceNatS`, `reduceByteS`, `reduceLitS`) | 545 (done) |
 | U4e-5 | `L2/Iota` | recursor columns of the constant table; `peek_ctor`, `major_to_ctor` (K, structure η), `prepare_major`, `iota_certs`, `iota`; over an L2 oracle `Orc2` (conv, check, inferIO, isProof, case3, majorIsProof) with contract | ~14 (`peekCtorS`, `rescueKS`, `rescueEtaS`, `majorToCtorS`, `prepareMajorS`, `litToCtor`, `fireLevels`, `fireParams`, `evalList`, `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS`, `etaRescueTable?`) | 1,400–2,000 |
 | U4e-6 | `L2/Lit` (in place) | `projLit` (`str_to_bytes`, `byte_lit_data`: values built by `mk_const`/`mk_app`, to be shown equal to `eval (byteLitData b)`); a byte-array service like `mkNat` | 2 | 300–450 |
-| U5 | `L2/Infer` | `infer`, cheap grade, `check`, spine walk (items 5, 6), `is_proof` readers, origins (items 3, 4) | ~60 | 6,000–9,000 |
+| U5a | `L2/Store`, `L2/TyKey`, `L2/Tab`, `L2/TyTab` | the type memos as state: `TKey`, `T2`, `Pend2`, readings, injectivity, `TyInv`/`TyRel`, reads and writes, `fr_for` as a `Sim` rule, the node key | 6 (`getTyio`, `putTyio`, `getTyf`, `putTyf`, `getChk`, `putChk`) + `nodeKey` | 260 + 228 + 90 in `Tab` + 30 in `Store` (done) |
+| U5b | `L2/Infer` | `Sim.evalL`, the three memo rules, the shells `inferNode2`, `inferIONode2` over `Leaf2` | 2 (`inferNodeS`, `inferIONodeS`) | 415 (done) |
+| U5c | `L2/Infer` (cont.) | coverage in `Inv` (below, 9.5), `Leaf2` from a level service (`succ`, `imax`) and the literal type constants, `ensure_sort`, binders (`inferPiS`, `inferLamS`), `let`, the spine walk with the origin (`walkPS`, `og_of_subject`, `og_store`: items 5, 6, 8), `infer_proj` with the guard, `check`/`check_lam`, the value walks (`inferPS`, `inferIOStepS`), the knot, `is_proof` readers | ~55 | 5,500–8,000 |
 | U6 | `L2/Conv` | `conv_t`, lazy δ, η, unit, closure congruence with guard, pair caches, `Nat` probe | ~50 | 5,000–7,500 |
 | U7 | `L2/Record` | record driver, flush, `checkRecord2_sim`, composition with `nm_modelS` | ~8 | 800–1,200 |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
@@ -451,10 +505,24 @@ rates of section 9.2.
 - L1 reads `deltaStep` before the `red` column, Pancake reads `VRED` after `unfoldable`;
   L2 follows Pancake and `TRel.dred` bridges.
 - `K.snap`/`K.hook`: the policy points. No Pancake text.
+- Type memos (decision 14): one L2 entry per L1 entry. Pancake has, for a thunk or closure
+  VALUE `v` with row `(n, f)`, the column `VTYF(v)` (`VTY(v)` at the cheap grade) next to the
+  table entry at `(fr_for(f, n), n)`; and at the cheap grade, for an application or `let`
+  NODE, the `T_TYI` entry next to `VTY` of the node's value. Each is a second cache: "if
+  set, it holds the type the first cache holds for the same L1 key". L2a models the first
+  cache only (a hit on the second is a hit on the first after a pure `eval` that hits `ev`);
+  the Pancake proof needs the two statements as invariants of its table relation.
+- `inferNode2`/`inferIONode2` read the node row first and call `fr_for` only for a keyed node;
+  `infer` calls `fr_for` before the grade test (`13_tc.pk:552`): the same frame, interned
+  earlier (no L1 state). At a `λ` node the cheap walk fails before `fr_for`; Pancake reads
+  `T_TYI` first (never set for a `λ`) and throws `E_FN`.
+- `Leaf2` (the type of a sort node, of a literal node) is a parameter with the contract
+  `Leaf2.OK`; `infer`'s `N_SORT` arm and `nat_type`/`str_type`/`bytes_type` are to be shown
+  to satisfy it (U5c).
 - Literals: node tags `N_NAT..N_BYTES` map to value tags by `t - 6`; L2 has one `lit kind x`
   row with the same `kind` on both sides.
 
-## 9. Status (2026-12-24, after the fifth unit)
+## 9. Status (2026-12-24, after the sixth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
@@ -492,6 +560,16 @@ rates of section 9.2.
 | `nm_modelS` (re-proved) | `NM/S/Core` | unchanged statement; `nmCoreS.Run` now admits a flush before a record |
 | `nodeVal_good`, `nodeKey_good`, `nodeArgs_spec`, `nodeStepS_sound`, `inferNodeS_sound`, **`inferNPCheckS_sound`** | `NM/S/Infer` (L1, fifth unit) | the node walk `inferNS` is sound with the type memo at the node's key, in one knot with `inferPS` and `checkS`, at every fuel and depth, for every policy |
 | `nm_modelS` (re-proved, fifth unit) | `NM/S/Core` | unchanged statement and axioms; `engineRecordS` types the type and the value as nodes under the root frame |
+| `idConv_fn`, `idChk_fn` | `NM/S/Kit` (L1, sixth unit) | the identity shortcuts keep `ConvFnS`, `ChkFnS` (reflexivity of conversion; `ChkSem.of_infer`) |
+| `nodeStepIOS_sound`, `inferIONodeS_sound`, **`inferIONS_sound`** | `NM/S/Infer` (L1, sixth unit) | the cheap node walk and `inferIOS` are sound in one knot, with `tyio` at the node's key, at every fuel and depth, for every policy |
+| `nm_modelS` (re-proved, sixth unit) | `NM/S/Core` | unchanged statement and axioms |
+| `absF_inj`, `nodeVal_inj`, `absV_ne_nodeVal`, **`absKey_inj`**, `assoc_map_key` | `L2/TyKey` | frame ids, and the keys of the type memos, are injective; a lookup through an injective reading of the keys is the lookup |
+| `absKey_le`, `absT_le`, `absPend_le`, `TyInv.grow`, `TyRel.grow`, `Inv.setTy`, `TRel.setTy` | `L2/TyKey`, `L2/Tab` | the readings survive growth; the invariant and the relation after a write to a type memo |
+| `sim_frFor`, `KR.node` | `L2/TyTab` | `fr_for(env, n)` denotes `trimFor`; `(n, fr_for(env, n))` is the key `nodeKey` |
+| **`sim_getTyio/Tyf/Chk`**, **`sim_putTyio/Tyf/Chk`** | `L2/TyTab` | the three type memos against L1's table operations under the trace policy |
+| `Sim.evalL` | `L2/Infer` | the non-writing `eval`, then a continuation, against an L1 `match eval e fr with …` |
+| `sim_memoTyf`, `sim_memoTyio`, `sim_memoChk` | `L2/Infer` | the memo rule at a key, for a monotone precondition |
+| **`sim_inferNode`**, **`sim_inferIONode`** | `L2/Infer` | `infer(n, env, 1)` and `infer(n, env, 0)` up to their steps are `inferNodeS` and `inferIONodeS` with the memo at `nodeKey`: for every value walk and step that simulate L1's, and leaves with `Leaf2.OK` |
 
 Executable checks (`L2/Smoke`, `#guard`): `eval` on the seven nodes (rows created, one spine
 row for a two-argument application, `ev`/`org`/`cval`/leaf-cache entries, a second run is a
@@ -508,7 +586,15 @@ force, β rounds, the three memos, the projection loop, the budget tick, ζ, `fo
 head cases of `core_step`, projection of a constructor application, the literal reductions,
 unfoldability, δ with `VUNF`.
 
-L1 statement changes: none in `nm_model`, `nm_modelS` (text and axioms). Fifth unit, changed
+Sixth unit: `sim_inferNode`, `sim_inferIONode` are CONDITIONAL on their parameters: the value
+walk, the step, and `Leaf2.OK`. Nothing of U5 is closed yet: no fuel knot, no step. The
+conversion-oracle contract has not been needed so far (the shells do not convert).
+
+L1 statement changes: none in `nm_model`, `nm_modelS` (text and axioms). Sixth unit, changed
+definitions that `nm_modelS` mentions through `nmCoreS`: `walkPS` and `checkLamS` (the
+identity shortcuts), `inferIOS` (a `∀`-closure goes to the node walk), `inferPiIOS` (its `inf`
+takes node, frame, value); new: `inferIONS`, `inferIONodeS`, `nodeStepIOS`, `idChk`, `idConv`.
+The memo-free machine is untouched. Fifth unit, changed
 definitions that `nm_modelS` mentions through `nmCoreS`: `engineRecordS` (nodes), `inferPS`
 (thunks and closures go to `inferNS`), `checkS` (the body of a λ-type is typed as a node),
 `inferLetS` (the declared type is typed before the value), the `inf` parameter of the five
@@ -564,6 +650,10 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | L1 (flush, clock, trace policy) | 40 | - | - |
 | L1 `inferNS`, full grade (fifth unit) | +533/−124 over `S/Infer`, `S/InferRules`, `S/Kit`, `S/Proj`, `S/Core`: 110 definitions and statements, 290 proof | 5 new (`nodeKey`, `nodeArgs`, `nodeStepS`, `inferNodeS`, `inferNS`), 7 changed | 80 per new function |
 
+| L1, 9.6 items 3, 4 (sixth unit) | +293/−37: 95 definitions and statements, 160 proof | 5 new (`idChk`, `idConv`, `nodeStepIOS`, `inferIONodeS`, `inferIONS`), 4 changed | 50 per new function |
+| type memos as state (`Store`, `TyKey`, `Tab`, `TyTab`) | 30 + 260 + 90 + 228 = 608 | 6 table operations, `nodeKey` | 200 per table, of which 110 one-time (keys, injectivity) |
+| `L2/Infer` (rule, memo rules, two shells) | 415: 75 definitions and statements, 340 proof | 2 | 125 per shell, 165 one-time |
+
 - A table that memoises a pure function costs about 90 lines once its row is stated in the
   monotone form; the estimate (150) was high. The proof change in the function that uses it
   is the hit case (5–10 lines) and one `mono` per intermediate state.
@@ -587,6 +677,12 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Sixth unit: L2 is at 7,240 lines (6,962 without the smoke module); U5 is at 1,023 of an
+estimated 6,500–9,000 (was 6,000–9,000: the three type tables cost 200 lines each where 90
+was assumed, because their keys are not value ids; the shells came in at the stateful rate).
+**18–28k for L2 ⟶ L1** (was 17–27k). The L1 work that 9.6 asked for is done or was done in
+Pancake; one new difference was found (9.6 item 8).
 
 Fifth unit: the estimate below is unchanged (no L2 line was added); the L1 item `inferNS`
 came in at 395 lines for the full grade against 600–1,000 estimated for both grades, and 9.6
@@ -636,6 +732,27 @@ before. U9 and U10 as before.
 
 ### 9.5 Next piece
 
+After the sixth unit, U5c in this order:
+
+1. **Coverage as an invariant.** L1 evaluates where Pancake does not (the body of a binder
+   under its variable, an argument the codomain does not mention: 9.6), as a `match eval …
+   with | none => M.fail`. For the simulation those `eval`s must return: `eval_total` needs
+   the frame to cover the node and the node to have no `fvar`. So every `Sim` statement
+   about a node under a frame needs L1's `EvOk`-like precondition, and results must give it
+   back: an `Inv` conjunct "every value row denotes a `Val.WF` value" (closures and thunks
+   cover their nodes), kept by `eval` (L1 has `eval_good`), `mk_app`, `fresh`, `substm`,
+   `fr_open`. Est. 300–500 lines; it is also what `core2`'s thunk cases silently assume.
+2. `Leaf2` from a level service `succ`/`imax` (contract as `AtomOps`) and the literal type
+   constants (`litType`: flags and `CtOK`).
+3. `ensure_sort`, then `inferPiS`/`inferLamS` on ids (`fresh2`, `frMake`), which closes the
+   first step and measures the rate for the rest.
+4. `walkPS` with `Pend2` (`substm` on a `T2.lamTy`: `substVss` on the frame's slots; the
+   entry-removal lemma of section 6 item 8), `og_of_subject`/`og_store` as `tyf`'s origin.
+5. `check`/`check_lam` (needs 9.6 item 8 settled), `let`, `infer_proj` and the guard.
+6. The value walks, the fuel knot over a conversion-oracle contract, the readers.
+
+Earlier text:
+
 After the fifth unit: (1) 9.6 items 1–3 (L1, or a Pancake edit where 9.6 says so); (2) the
 cheap grade on nodes (9.6 item 4); (3) then U5 in this order: `tyf` as L2 state (`T_TYT` with
 the full bit, the `ty` column, `T_TYO` for the origins) with its row in `TRel`; `nodeKey` on
@@ -665,6 +782,31 @@ The Pancake packing facts β adds to section 10: `fr_open` and `fr_make_n` build
 often than L2a is a refinement L2b must state as "fails or agrees").
 
 ### 9.6 L1 inference after `inferNS` against `nm-pancake/src/13_tc.pk` (8ed485f)
+
+**Status after the sixth unit (Pancake at 582ca39).** Item 1: FIXED IN PANCAKE (`VTYF`
+column for the full grade, `VTY` for the cheap one, `T_TYT` full entries only, `T_TYI` for
+the cheap node entries; read). Item 2: FIXED IN PANCAKE (`T_CHKM` read after the `whnf`,
+before the `∀` test; `0` stored for a non-`∀` and for a failed domain comparison; read),
+with one residue, item 8 below. Item 3: DONE in L1 (`idChk`, `idConv`; decision 16). Item 4:
+DONE in L1 (`inferIONS`; decision 16). Item 5: no L1 function needed (decision 15). Items 6,
+7: unchanged. New:
+
+8. **The level of `check_lam`'s variable.** `lvl = max(VVD(a), VVD(w))` with `a` the type
+   BEFORE `whnf` (`13_tc.pk:317-318` at 582ca39); L1's `checkS` reduces first and calls
+   `checkLamS` with the reduced type `W`, so its variable is at `lamLevel L W slots =
+   max(vd L, vd W, vds slots)`. `vd (whnf a) ≤ vd a` and the two differ when reduction drops
+   the deepest variable; then the two machines type the body under different variables and
+   write different `tyf`/`chk` entries. Fix in Pancake: `var lvl = VVD(wa);` (one line; the
+   memo key is already `wa`), or in L1: pass the unreduced type's depth to `checkLamS`
+   (`ChkRowS` is at every depth, so the proof change is small). Blocks `check_lam` in U5c.
+9. `checkLamS` reduces its type again (`wh W` on the result of `whnfS`); Pancake does not.
+   A no-op in L1 exactly when the result of `whnf` is a `whnfTag` value or has its own `w`
+   entry: decision 12 (b), still open.
+10. The cheap grade's F1/F2 repairs (PROOF-ARCH 18.1: `neverPi` before `whnf` in `piOfS`,
+   `sortOfS`, `inferProjIOS`) against `ensure_pi`/`ensure_sort`/`infer_proj`
+   (`13_tc.pk:3-22,505`), which reduce without that test: NOT compared in this unit.
+
+Text of the fifth unit:
 
 What the fifth unit did (L1, `NM/S`). `inferNS n e fr` is `infer(n, env, 1)` with `G_CHEAP`
 clear: a bound variable and a constant are typed as values (`inferPS` of the looked-up resp.
@@ -779,8 +921,8 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `reduce_proj_core`: literal tags first; head `V_CONST`; `CF_TBL`; `VA(h) == CTCTOR(s)`; `i < CTNF`; `nargs == CTNP + CTNF`; `LLLEN(VB(h)) == LLLEN(CTLPS(s))`; `CKIND(tc) == K_CTOR`; `CARITY(tc) >= nargs`; result = argument `np + i` | `projRow`, `projCtor2_spec` | read at eb8cb9e (`12_red.pk:343-371`) |
 | `CARITY(c)` of a constructor = number of leading `∀` of its stored type (`Expr.peelPis n ty` is `some` iff `n ≤ CARITY`); `CF_TBL` and the `CT*` fields = `env.findTable?` of the name; `CKIND` = kind of the stored constant, `K_NONE` for an id that is no constant | `CtOK.ctor`, `.tbl`, `.kind` | not checked (front end, `50_fe_3rec.pk`) |
 | `reduce_nat`: at most 2 arguments, head constant with level list `0`; `Nat.succ`: flag, `whnf`, `nat_arg`, `mk_small(x + 1)`; binary: the 14 ids of `G_P_OPS` are the names of `natBinOpNames`; flag; `whnf` and `nat_arg` of the first operand BEFORE the `whnf` of the second; a `Bool` result is `mk_const(G_P_BOOL_*, 0)` | `natRed2`, `natRes2` | read at eb8cb9e (`12_red.pk:164-257`); the cell contents not checked |
-| **MISMATCH**: the byte cases test `G_BYTELIT` AFTER `whnf` of the operand(s) (`12_red.pk:197-202`: `ByteArray.size`; `212-219`: get-as-`Nat`); L1 (`reduceByteS`) and L2 test the flag first and do not reduce when it is off | `byteRed2` | read at eb8cb9e. In an environment with `ByteArray.size` stored and `byteLitStored` false, Pancake writes `w`/`wcc` entries L1 does not. Fix on either side: move the test in Pancake before `whnf` (two lines), or reduce first in L1/L2 |
-| `G_NATLIT` set ⇒ a `Bool` constructor the engine returns from `Nat.beq`/`Nat.ble` is a stored constant | `natRes2` returns "not applicable" when `CKIND` of the id is `K_NONE` (as L1's `natResult`); Pancake returns the constant without the test | not checked; holds if `Nat.beq`/`Nat.ble` cannot be stored before `Bool.true`/`Bool.false` |
+| (was a MISMATCH at eb8cb9e; per `LAYOUT-CHANGES.md` at 582ca39 the flag is now tested before any operand is reduced; `12_red.pk` not re-read) the byte cases test `G_BYTELIT` AFTER `whnf` of the operand(s) (`12_red.pk:197-202`: `ByteArray.size`; `212-219`: get-as-`Nat`); L1 (`reduceByteS`) and L2 test the flag first and do not reduce when it is off | `byteRed2` | read at eb8cb9e. In an environment with `ByteArray.size` stored and `byteLitStored` false, Pancake writes `w`/`wcc` entries L1 does not. Fix on either side: move the test in Pancake before `whnf` (two lines), or reduce first in L1/L2 |
+| `G_NATLIT` set ⇒ a `Bool` constructor the engine returns from `Nat.beq`/`Nat.ble` is a stored constant | `natRes2` returns "not applicable" when `CKIND` of the id is `K_NONE` (as L1's `natResult`) | per `LAYOUT-CHANGES.md` at 582ca39 the rule now declines unless both constants are stored, BEFORE any operand is reduced; L2's `natRes2` tests after the operands: order to be compared when `12_red.pk` is re-read |
 | a `Nat` literal row is `V_NAT` (value below `2^32`) or `V_BIG`; `mk_small` throws above; each u64 routine of `reduce_nat` computes `natOpResult` or throws | `LitOps.OK` for `mk_small`; decision 13 | read at eb8cb9e (`12_red.pk:148-163`, `222-255`); the routines not proved |
 | `nat_arg`: a `V_CONST` operand is `0` iff its id is `G_P_NAT_ZERO` and its level list is `0` | `rawNat2` | read at eb8cb9e (`12_red.pk:149-155`) |
 | the `whnf` loop after `reduce_nat`: a literal result ends the loop, any other result is the next `cur` | `whnf2` calls `whnf2` on the result (a literal returns at once) | read at eb8cb9e (`12_red.pk:93-104`) |
@@ -792,3 +934,11 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `nm_check`: `infer(ty, root, 1)`, `ensure_sort`, the `Prop` test for a theorem, `eval(ty)`, `infer(vl, root, 1)`, `check_lam` or `cv` | `engineRecordS` | read at 8ed485f (`14_cv.pk:534-550`); L1 evaluates the value before typing it (pure) |
 | the `ty` column and `VF_FULL` of a thunk or closure value hold what `T_TYT` holds at `(VB, VA)` | `inferPS` has no memo of its own at such a value | not checked (9.6) |
 | field widths: `nargs ≤ 65535`, value ids below `2^27`, frame ids, node ids in 32 bits | `Err.cap` in `mkApp2`, `vCap`, `fCap` | caps modelled for `nargs` and the two stores only |
+| numerals above `2^32` are computed by `src/03_big.pk` (582ca39) instead of `E_DEFER` | `LitOps.OK` is then case (ii) of decision 13: `mkNat` allocates, `Atoms.Ext.lit` needs the counter | not read; `LAYOUT-CHANGES.md` states the invariants (canonical limbs, hash-consed rows) |
+| **Pancake edit requested by 9.6 item 1, made at 582ca39**: `infer_val_full_x` reads and writes `VTYF` only; `infer_val_io` reads and writes `VTY` only; atoms are typed by `infer_atom` without a memo read; `infer(n, env, 1)` reads and writes `T_TYT`, `infer(n, env, 0)` reads and writes `T_TYI` | `Tabs.tyf`, `Tabs.tyio` as two tables (decision 14) | read at 582ca39 (`13_tc.pk:552-564,618,644-651,699-743`); the `VTYF` column's reset with the region not checked |
+| **Pancake edit requested by 9.6 item 2, made at 582ca39**: `check_lam` reads `T_CHKM` at `(w, whnf a)` before the `∀` test and stores the verdict `0` for a non-`∀` and for a failed domain comparison | `checkS`'s memo encloses `checkLamS` | read at 582ca39 (`13_tc.pk:308-341`). **MISMATCH** left: the variable's level, 9.6 item 8 |
+| `check_arg`: `ta == d` accepts; `check_lam`: `d != d2` guards `cv`, `tb != cod` guards the recursive check; `cv` returns `1` at identical ids before any table access | `idChk`, `idConv` in L1 (decision 16) | read at 582ca39 (`13_tc.pk:305,325,333`, `14_cv.pk:52`) |
+| `infer(n, env, 0)`: `N_LAM` throws; `N_APP`/`N_LET`: `eval(n, fr_for(env, n))`, `infer_val_io`, a `T_TYI` put; `N_PI`/`N_PROJ` recurse at the cheap grade; `infer_val_io` at `V_PI` is `infer(VA, VB, 0)` | `inferIONS`, `inferIONode2` | read at 582ca39 (`13_tc.pk:556-566,580-590,608-613,681`) |
+| `full == 0` in `infer` exactly when `G_CHEAP` is set (so `infer_val` inside the cheap walk is `infer_val_io`) | `inferIONodeS` types a variable and a constant by `inferIOS` | read: every `infer(…, 0)` call is under `ch`/`G_CHEAP` (`13_tc.pk:133,139,330`) or inside `infer_val_io`; that `infer_val_io` at `V_PI` runs only with the flag set was traced through its callers, not proved |
+| no `V_LAMTY` id is passed where a value is expected (decision 15) | the `V_LAMTY` arms of `check_lam`, `cv_main`, `infer_val_io`, `infer_val_full_x`, `unit_like`, `former_sort_walk`, ι are not in L2a | traced by reading at 582ca39; not a proof |
+| the second caches of the type memos (`VTYF`/`VTY` of a thunk or closure value against the table entry at its node key; `T_TYI` of an application or `let` node against `VTY` of its value) hold the first cache's type | section 8 | not checked |

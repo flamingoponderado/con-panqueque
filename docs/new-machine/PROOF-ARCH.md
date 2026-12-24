@@ -352,7 +352,11 @@ is right.
 | strict cheap grade with F1, F2 (18.1) | `inferIOStepS`, `inferIOS` (`tyio`) | `inferIOStepS_sound`, `inferIOS_sound` | L1 (both; F1 stateful only) |
 | guard rows of a projection | `projGuardS`, `guardRowsS`, `inferProjS` | `projGuardS_sound`, `guardRowsS_fn`, `inferProjS_sound` | L1 (both) |
 | an application value through its origin's node (`NM_ORGTY`, 19.3) | `orgThunk`, `inferPS` | `orgThunk_spec` | L1; the `tyt` key is the thunk value (21.4 item 4) |
-| inference on NODES instead of values (PO-35) | `inferNS`, `inferNodeS`, `nodeStepS`, `nodeArgs`, `nodeKey` (`NM/S/Infer.lean`); the record driver `engineRecordS` on nodes | `inferNPCheckS_sound`, `nodeStepS_sound`, `inferNodeS_sound` | L1 (stateful), full grade (L2-ARCH decision 7, 9.6). Open: the cheap grade on nodes, one type column for both grades, `check_lam`'s memo placement (L2-ARCH 9.6 items 1, 2, 4) |
+| inference on NODES instead of values (PO-35) | `inferNS`, `inferNodeS`, `nodeStepS`, `nodeArgs`, `nodeKey` (`NM/S/Infer.lean`); the record driver `engineRecordS` on nodes | `inferNPCheckS_sound`, `nodeStepS_sound`, `inferNodeS_sound` | L1 (stateful), full grade (L2-ARCH decision 7, 9.6) |
+| the cheap grade on nodes (`infer(n, env, 0)`) | `inferIONS`, `inferIONodeS`, `nodeStepIOS`; `inferIOS` at a `∀`-closure is the node walk | `inferIONS_sound`, `inferIONodeS_sound`, `nodeStepIOS_sound` | L1 (stateful) (L2-ARCH decision 16) |
+| identity shortcuts of `check_arg` and `check_lam` (`ta == d`, `d != d2`, `tb != cod`) | `idChk`, `idConv` in `walkPS`, `checkLamS` | `idChk_fn`, `idConv_fn` | L1 (stateful) (L2-ARCH decision 16) |
+| one type column per grade; `check_lam`'s memo around the `∀` test and the domain comparison | `tyio`/`tyf`, `checkS` (unchanged) | - | L1 as it was; the prototype's successor nm-pancake was changed to it at 582ca39. Open: the level of `check_lam`'s variable (L2-ARCH 9.6 item 8) |
+| a `V_LAMTY` value where a value is expected | - | - | unreachable by typing in L1 (`TVal`/`Val`); L2-ARCH decision 15 |
 | **`is_proof`** | | | |
 | `readProof2`: head reader (18.2), then `proofPW` of the readback (20.3) | `readProof`, `readProofRb`, `readProof2` | `readProof2_sound`; `readProof2_eq_rb` (`= readProofRb`) | L1 (both) |
 | computed by `fast_class` (node walk) | `nodePW`, `valPW`, `readNode` | `valPW_rb`, `readNode_eq` | term side L1; type side an L2 statement (21.3) |
