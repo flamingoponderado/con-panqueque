@@ -73,6 +73,8 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `TVal.subst`, `lamTy_subst`, `walkM` (telescope walk; at a λ-typed head by substitution, 17.1), `inferLet`, `checkLam`, each with its soundness | done (737) |
 | `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
 | `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand`, `InferSemIO.expandN`, `Val.redHead` (a λ or any thunk: F2), `Val.neutTag`, `ioExpand_ok` | done (458) |
+| `NM/Reader.lean` | the stored-data readers of `is_proof` (section 18.2): `typeSortV`, `readProof`, `readProof_sound` (con-leche's `prf_core` on the readback of a spine) | done (171) |
+| `NM/Origin.lean` | closure congruence at a recorded origin (section 18.5): `Org` (an untrusted hint), `OrgOk`, `orgPair`, `sameOrg`/`sameOrgS` with soundness | done (120); not wired |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -312,6 +314,10 @@ flat layer must either run or prove redundant.
    (`frame_fab`).
 
 ## 9. Status
+
+**Stage 5 (section 18): repairs F1/F2, the readers of `is_proof`, the probe's literal gate, the
+unit rule's pre-test: proved; congruence at an origin: rule proved, table not built; cheap
+typing at an applied λ: not provable (18.6). Table: 18.9.**
 
 **Stage 3 (section 16): proved.** The stateful machine `NM/S` with the tables `wcc`, `w`,
 `red`, `tyio`, `tyf`, `chk`, `pos`, `neg`, `prf` and the probe budget as state;
@@ -1719,3 +1725,147 @@ binder's domain peeled `|as|` times must be a sort).
 `natProbeS v other`: a closed side runs outright; an open side is probed (budget 32) only
 when the OTHER side is a literal by tag (`.lit _`). `lazyStepS` passes the other side
 (`nat a b`, `nat b a`). No claim is involved: not probing is "no reduct".
+
+### 18.4 The cheap pre-test of the untyped unit rule (stateful only)
+
+```
+unit_rule(a, b, none):
+   pre:  a neutral by tag (18.1) -> t = infer_val_io(a); unit_like(t, 64) false -> false   (ERR propagates)
+         a not neutral by tag    -> no pre-test
+   then as before: ta = infer_val_full(a); LAMTY -> false; unit_like(ta, 64); check(b, infer_val_full(b), ta)
+```
+
+`unitPreS`, `unitRuleS` (`NM/S/ConvEta.lean`). The pre-test has no claim (`false` only). It
+uses the cheap grade and the same `unit_like` (field domains by full rows). `extMore` needs no
+pre-test: it is gated by the shape of the sides before anything is inferred.
+
+### 18.5 Closure congruence at an evaluated application, by its recorded origin (`NM_SAMEPA=1`)
+
+**The rule is proved; the table behind it is stated as an invariant and not built**
+(`NM/Origin.lean`; not called by `conv_t`).
+
+```
+same_origin(a, b):                              -- a, b any values (in practice APP)
+   org[a] = (e, i, sa), org[b] = (e', i', sb), e == e', i == i'        else false
+   [L1 only: eval(e, frame(i, sa)) == a and eval(e, frame(i, sb)) == b  else false]
+   same_closure(THUNK(e, i, sa), THUNK(e, i, sb))                      -- 17.2, unchanged
+```
+
+`sameOrg_sound`/`sameOrgS_sound`: `true` gives `EqUAt a b`. The origin is an UNTRUSTED HINT in
+L1 (`org : Val → Option (Expr × Inst × List Val)`, any function): the rule re-evaluates and
+compares, so no claim about the table is needed for the equation "this value is `eval e fr`"
+(`rb_of_origin`: the value's readback is the thunk's). One hypothesis remains on the hint,
+`OrgOk env d org`: *the recorded thunk `THUNK(e, i, s)` is good (well formed, resolved, in
+scope) at every depth at which the value is.* It is the precondition of the entry inferences
+of `same_closure`.
+
+**What the implementation must store, and what L2 must prove.** Per eagerly built
+application value: `(node, frame)` of ONE evaluation that produced it. Invariants: (1) `eval
+node frame` is this value (then the L1 re-evaluation is dropped); (2) `OrgOk`: the frame
+recorded is in scope where the value is. (2) holds if the frame is the TRIMMED frame of the
+node (every entry is used by the node and so occurs in the value) and fails for an untrimmed
+frame (an unused entry of a deeper level). The cheapest way to have (2) without a proof of
+"`eval` reflects scope": test `vd(frame) <= vd(value)` at the read (`Val.Below.at_vd` and
+monotonicity then give the scope from the scope at the evaluation's depth); for that the
+table's row is "the thunk is good at SOME depth" and the table is L1 state written where
+`eval` is called (a `Policy`-style table like `prf`). Not done: `eval` is a pure function in
+L1 and is called from the step functions (`betaStep`, `zetaStep`, `deltaBody`), so the write
+needs a stateful twin of those call sites.
+
+To wire it: `conv_t` runs `same_origin` right after `same_closure`; its `true` is stored
+untyped like `same_closure`'s. With `org = Org.none` the machine is the one proved.
+
+### 18.6 Cheap typing at an applied lambda (`IO_BETA`): NOT provable; what is, and what to measure
+
+The prototype (Y), in the full walk at a `V_LAMTY` head, argument `a` checked against the
+domain: `T' = infer(body, open(body, frame, a), cheap)`, the cheap type of the body under the
+argument, used as the type of `f a` (next: `ensure_pi(T')`, its domain checks the next
+argument; or `T'` is the result).
+
+What the rule would need: `InferAt (f a) T'`, i.e. at every valuation `T'` graded and
+`⟦f a⟧ ∈ ⟦T'⟧`. Three attempts, each with the exact point of failure:
+
+1. **Upgrade "io claim + full row of the same subject".** A full row exists: the body's type
+   `T` at the canonical variable gives `⟦f a⟧ ∈ ⟦T[a]⟧` (`Infer.app_lam_subst`). The cheap
+   claim for the instantiated body, in THIS machine, is stronger than con-leche's `IORelN`:
+   every rule of `inferIOStep` has an io-neutral subject, and a redex is reduced first, so
+   the hereditary case never arises and the claim is "the point, or a member of the graded
+   `T'`" (`IORelN`'s neutral clause; `InferSemIO.expandN` is the transport). So where
+   `⟦f a⟧ ≠ pt` the upgrade holds. Where `⟦f a⟧ = pt` (the application is a proof) the cheap
+   claim says NOTHING about `T'`, and the full row only says that `⟦T[a]⟧` is the true truth
+   value. The cheap rule loses information exactly at `h x` with `⟦h⟧ = pt`: `WellDenoted (h
+   x)` holds whatever `x` is (`AppliesTo pt x`), so "the argument is in the domain" is not
+   recoverable from the grading, and the codomain at `x` is ungrounded.
+2. **Split by class: cheap where the body is never a proof, `substV` where it may be.** Fails
+   in the model: `univ n` is cumulative over the truth values (`mem_univ_of_mem_univZero`), so
+   a sort row `T : Sort u` with `u` never zero does not make `⟦T⟧` strict, and
+   `⟦b⟧ ∈ ⟦T⟧` does not give `⟦b⟧ ≠ pt`. con-leche has no "never a proposition ⇒ not the
+   point" lemma (its `notProofFast` arm has no claim). A lemma of that kind per type former
+   (inductive families with `neverZero`) would make this variant provable for bodies whose
+   type is such a family; it is a model-side development (strictness of the family's value).
+3. **Simulation: the cheap type of `b[a]` equals `T[a]` in the model.** Needs, at each step of
+   the walk, the codomains of two `∀` values equal from the equality of the `∀` values:
+   false in a set model (an empty function space does not determine its domain or codomain).
+   A syntactic simulation needs a definitional-equality judgement with transitivity and
+   subject reduction, which the model proof does not have.
+
+So the rule stays 17.1 (`substV`), which is exact. **What the measurement should try instead
+(no proof change):** in L1 the value `substV(l, a, T)` and the prototype's cheap `T'` are the
+SAME value whenever `T'` is obtained without a reduction between the head's type and the
+result (`substV` of `THUNK(n, i, xc :: s)` is `THUNK(n, i, a :: s)`, which is what
+`eval(b, a :: s)` builds; they differ only where the variable is a spine head replaced by a
+λ, a raw spine against a thunk). The prototype's 24 % is therefore the cost of frames that are
+equal and not identical: `substV` allocates the frame `a :: s` again where `open(body, frame,
+a)` and the frame trimming of `eval` would return the cached one. Candidates: (a) `substV` on
+a frame goes through the same frame constructor / cache as `open` and the trimming (a memo
+`(frame, l, a) → frame` that lives across calls, or interned frames); (b) for
+`THUNK(n, frame)` with `frame = trim(n, open(body, F, xc))`, rebuild as `trim(n, open(body, F,
+a))`. Both are L2 refinements of `substV` (same L1 value).
+
+Also recorded for a later "third grade": the claim "graded, and the point or a member"
+(`GradedAt` + the neutral clause) is what the cheap grade of this machine proves for EVERY
+subject; it is closed under the telescope walk (at a head that is the point the application
+is the point; at a member the argument is in the domain by `AppliesTo`). It suffices for a
+consumer whose conclusion is void at the point (the spine walk of `app_rule`: both spines are
+the point if the head is) and not for `check_arg` or a returned type.
+
+### 18.7 `IO_VAL`, `IO_BODY`, the telescope walk, early stop
+
+- `IO_BODY` (cheap type of a body retyped by `check_lam`), `IO_VAL` at `conv_u` and at a
+  bound variable: blocked by 18.6 item 1 (the consumer needs a membership at a proof).
+- `IO_VAL` at the head of `app_rule`'s spine walk: for a constant or variable head the cheap
+  and the full type are the same value with the full claim (nothing to prove; the prototype
+  may use either). For a projection head it is provable by the pointwise argument of 18.6
+  (last paragraph): not done; needs `SpSem` restated with "the point or a member" for the
+  prefix.
+- Telescope walk (`XR` bit 512): the same values as `spineT`; an L2 refinement, no L1 change.
+- Early stop (bit 128): not L1's `spineT` where a later step errs (L1 errs, the prototype
+  answers `true`). Provable (the skipped pairs are identical, the conclusion does not need
+  their domains) but `spineT`'s loop would have to carry "all remaining pairs identical";
+  0.1 %; not done.
+
+### 18.8 The three small differences listed at the end of A8.2
+
+- `tick` placement: no claim on either side (`tick`'s triple is `True`); L1 follows the
+  prototype wherever it burns. The prototype need not change; L1's placement (17.3) differs
+  only in when a probe gives up.
+- `pi_of`/`sort_of` refusing a "Pi-like, not Pi" type before reduction: L1 is stricter only
+  on values the evaluator does not make; the prototype's rule (reduce) is provable for a
+  NEUTRAL subject by the claim of 18.6 (no hereditary case, so `InferSemIO.red`'s `neverPi`
+  premise is not needed there) and not for a redex subject. Decision: the prototype keeps its
+  rule; L1 unchanged (no reachable difference).
+- The guard walk's loose-variable test: identical below index 63; the prototype's mask bit
+  is the same function there. No change.
+
+### 18.9 Status of stage 5
+
+| item (A8.2.4) | state | where |
+|---|---|---|
+| F1, F2 | proved, both machines (F1 stateful only) | 18.1 |
+| readers, "proof" and "not a proof" | proved for constant, variable, projection and bound-spine heads; λ/`let` descent and `∀`-typed variables not covered (slow path) | 18.2, `NM/Reader.lean` |
+| literal gate of the Nat probe | proved (no claim) | 18.3 |
+| pre-test before `unitRule` | proved (no claim) | 18.4 |
+| congruence at a recorded origin | rule proved over an untrusted hint; table invariant `OrgOk` stated, table not built, not wired | 18.5, `NM/Origin.lean` |
+| cheap typing at an applied λ | not provable (three obstacles); measurement proposal | 18.6 |
+| `IO_VAL`, `IO_BODY`, telescope walk, early stop | blocked / L2 / not done | 18.7 |
+| tick, Pi-like refusal, loose-variable test | decided, no change | 18.8 |

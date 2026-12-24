@@ -11,6 +11,8 @@ import ConLeche.Model.Rules.ProofFastSound
   head read), instantiated at `us`;
 * a variable head: the same datum of the variable's type value (`typeSortV`: a sort, a
   constant-headed type former application, a variable of type `Sort u`);
+* a projection head: con-leche's reader of the field's stored type, which only ever answers
+  "not a proof";
 * a sort, a `∀`-closure, a literal: not a proof;
 * a head that is itself a spine (a bound head): the reader on the head, `k` times at most.
 
@@ -110,6 +112,7 @@ def readProof (env : Env) : Nat → Val → Option Bool
       match h with
       | .const c us => pwAns (headProofPW env.find? env.findTable? (.const c us))
       | .var _ ty => pwAns (typeSortV env ty)
+      | .proj s i _ => pwAns (headProofPW env.find? env.findTable? (.proj s i (.sort .zero)))
       | .sort _ => some false
       | .pi .. => some false
       | .lit _ => some false
@@ -147,6 +150,11 @@ theorem readProof_pw {env : Env} : ∀ (n : Nat) (v : Val), v.GoodAt env d →
         refine ⟨pw, ?_, h2⟩
         rw [Val.rb]
         simpa only [proofPW, headProofPW] using typeSortV_sound hty h1
+      · obtain ⟨pw, h1, h2⟩ := pwAns_true h
+        refine ⟨pw, ?_, h2⟩
+        rw [Val.rb]
+        simp only [proofPW, headProofPW] at h1 ⊢
+        exact h1
       · exact nomatch h
       · exact nomatch h
       · exact nomatch h

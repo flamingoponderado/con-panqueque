@@ -1,5 +1,6 @@
 import ConPanqueque.NM.Core
 import ConPanqueque.NM.S.Core
+import ConPanqueque.NM.Origin
 import ConLeche.Frontend.ExportC
 
 /-!
@@ -373,5 +374,34 @@ def ioS (v : Val) : Option Val :=
   (.thunk (.app (.bvar 0) (.bvar 1)) Inst.id [.var 2 vP, vP]) == some true
 -- a β-redex is not read (the head is a λ-closure)
 #guard readProof Env.empty readFuel constP == none
+
+/-! ### §18.5: closure congruence at a recorded origin (`sameOrg`, the origin a hint) -/
+
+/-- A variable `Q : Prop → Prop`. -/
+def qV : Val := .var 1 (.pi prop prop Inst.id [])
+/-- The node `Q X` (a strict head: it evaluates to a spine, not to a thunk). -/
+def orgE : Expr := .app (.bvar 0) (.bvar 1)
+def orgA : Option Val := eval orgE ⟨Inst.id, [qV, vP]⟩
+def orgB : Option Val := eval orgE ⟨Inst.id, [qV, idP]⟩
+def orgC : Option Val := eval orgE ⟨Inst.id, [qV, vQ]⟩
+def orgHint : Org := fun v =>
+  if some v == orgA then some (orgE, Inst.id, [qV, vP])
+  else if some v == orgB then some (orgE, Inst.id, [qV, idP])
+  else if some v == orgC then some (orgE, Inst.id, [qV, vQ])
+  else none
+
+def soM (org : Org) (a b : Option Val) : Option Bool :=
+  match a, b with
+  | some a, some b =>
+    let O := machineOracle Env.empty 8
+    sameOrg org (inferM O Env.empty 50) O.isProof (convUM O Env.empty 50) a b
+  | _, _ => none
+
+-- `Q P` and `Q ((fun Z => Z) P)`: one node under two frames with congruent entries
+#guard soM orgHint orgA orgB == some true
+-- `Q P` and `Q R`
+#guard soM orgHint orgA orgC == some false
+-- no origin recorded: the rule does not apply
+#guard soM Org.none orgA orgB == some false
 
 end NM.Smoke
