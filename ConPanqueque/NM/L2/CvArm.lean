@@ -109,6 +109,97 @@ theorem cvArms_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK
 
 end BuildOK
 
+/-! ## `major_is_proof` -/
+
+theorem kindOf_eq_four {o : Option ConstantInfo} :
+    kindOf o = 4 ↔ ∃ cv caps, o = some (.indInfo cv caps) := by
+  constructor
+  · intro h
+    cases o with
+    | none => exact nomatch h
+    | some ci => cases ci <;> first | exact ⟨_, _, rfl⟩ | exact nomatch h
+  · rintro ⟨cv, caps, rfl⟩; rfl
+
+/-- **`rules_never_zero`** (`12_red.pk:457-464`): the never-zero flag of the family of the
+first rule's constructor.  (The test that `c` is a recursor is L1's; the program calls it with
+a recursor only.) -/
+def neverZero2 (s : State) (c : Nat) : Bool :=
+  if (s.ct c).kind = 6 then
+    match (s.ct c).rules with
+    | [] => false
+    | re :: _ =>
+      if (s.ct re.ctor).kind = 5 then
+        if (s.ct (s.ct re.ctor).induct).kind = 4 then (s.ct (s.ct re.ctor).induct).nz else false
+      else false
+  else false
+
+theorem neverZero2_eq {s : State} (h : CtOK env s) (c : Nat) :
+    neverZero2 s c = recNeverZero env (s.atoms.name c) := by
+  unfold neverZero2 recNeverZero
+  by_cases hk : (s.ct c).kind = 6
+  · rw [if_pos hk]
+    obtain ⟨cv, mI, rP, isK, rules, hf⟩ := kindOf_eq_six.mp ((h.kind c).symm.trans hk)
+    have hr := (h.recr c cv mI rP isK rules hf).2.2.2.2.2
+    rw [hf]
+    dsimp only
+    cases hrl : (s.ct c).rules with
+    | nil =>
+      rw [hrl] at hr
+      cases rules with
+      | nil => rfl
+      | cons _ _ => exact hr.elim
+    | cons re l =>
+      rw [hrl] at hr
+      cases rules with
+      | nil => exact hr.elim
+      | cons rl l' =>
+        obtain ⟨⟨hn, -⟩, -⟩ := hr
+        dsimp only [rulesNeverZero]
+        by_cases h5 : (s.ct re.ctor).kind = 5
+        · rw [if_pos h5]
+          obtain ⟨cv', np, nf, T, hfc⟩ := kindOf_eq_five.mp ((h.kind re.ctor).symm.trans h5)
+          have hT := h.induct re.ctor cv' np nf T hfc
+          rw [← hn, hfc]
+          dsimp only [ctorFamily]
+          by_cases h4 : (s.ct (s.ct re.ctor).induct).kind = 4
+          · rw [if_pos h4]
+            obtain ⟨cvT, caps, hfi⟩ := kindOf_eq_four.mp ((h.kind _).symm.trans h4)
+            rw [← hT, hfi]
+            exact h.nz _ cvT caps hfi
+          · rw [if_neg h4]
+            have h4' : kindOf (env.find? T) ≠ 4 := by rw [← hT, ← h.kind]; exact h4
+            cases hfT : env.find? T with
+            | none => rfl
+            | some ci =>
+              cases ci <;> first | rfl | exact absurd (by rw [hfT]; rfl) h4'
+        · rw [if_neg h5]
+          have h5' : kindOf (env.find? rl.ctor) ≠ 5 := by rw [← hn, ← h.kind]; exact h5
+          cases hfc : env.find? rl.ctor with
+          | none => rfl
+          | some ci =>
+            cases ci <;> first | rfl | exact absurd (by rw [hfc]; rfl) h5'
+  · rw [if_neg hk]
+    have h6 : kindOf (env.find? (s.atoms.name c)) ≠ 6 := by rw [← h.kind]; exact hk
+    cases hf : env.find? (s.atoms.name c) with
+    | none => rfl
+    | some ci => cases ci <;> first | rfl | exact absurd (by rw [hf]; rfl) h6
+
+/-- **`major_is_proof`** (`12_red.pk:465-472`; the two `fast_class` answers are inside
+`is_proof`, as in L1). -/
+def majorIsProof2 (isp2 : Nat → K Bool) (c v : Nat) : K Bool :=
+  K.read (fun s => neverZero2 s c) >>= fun nz => if nz then pure false else isp2 v
+
+theorem sim_majorIsProof {isp2 : Nat → K Bool} {P : Policy} {O : OracleS St} {n : Nat}
+    (hisp : PrfSim env tr isp2 (isProofS P O env n)) (c v : Nat) (N : Name) (X : Val) :
+    Sim env tr (fun s => s.atoms.name c = N ∧ VR s v X) (majorIsProof2 isp2 c v)
+      (majorIsProofS P O env n N X) BR := by
+  unfold majorIsProof2 majorIsProofS
+  refine Sim.readLT fun s0 hI0 ⟨hN, hv⟩ hct _ => ?_
+  rw [neverZero2_eq hct, hN]
+  cases recNeverZero env N with
+  | true => exact Sim.pure fun _ _ _ => rfl
+  | false => exact (hisp v X).pre fun s _ hs => hs ▸ hv
+
 /-! ## `Parts` with the assembled rules -/
 
 /-- **Everything of the flat machine that is still a parameter** (after `cv_lazy`, `app_rule`,
@@ -118,7 +209,6 @@ structure Rest where
   arms : Orc6 → Arms
   isProof : Orc6 → Nat → Nat → K Bool
   case3 : Orc6 → Nat → Bool → Nat → Nat → K Bool
-  majorIsProof : Orc6 → Nat → Nat → Nat → K Bool
 
 /-- **The statements of the parameters.** -/
 structure Rest.OK (P : Rest) (env : Env) (tr : Nat → Option Snap) : Prop where
@@ -129,9 +219,6 @@ structure Rest.OK (P : Rest) (env : Env) (tr : Nat → Option Snap) : Prop where
   case3 : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → ∀ n isK c ls N us,
     Sim env tr (fun s => s.atoms.name c = N ∧ ls < s.atoms.nls ∧ s.atoms.lvls ls = us)
       (P.case3 o n isK c ls) (case3S env (whnfS (Policy.trace tr) O env n) isK N us) BR
-  majorIsProof : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → (P.arms o).OK env tr O →
-    ∀ n c v N X, Sim env tr (fun s => s.atoms.name c = N ∧ VR s v X)
-      (P.majorIsProof o n c v) (majorIsProofS (Policy.trace tr) O env n N X) BR
 
 /-- `Parts` of the flat machine: the rules of conversion are `cvArms`. -/
 def partsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
@@ -141,7 +228,7 @@ def partsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : Lv
   cva := fun o => cvArms ops io li lo cmp k (P.sub o) (P.arms o) o
   isProof := P.isProof
   case3 := P.case3
-  majorIsProof := P.majorIsProof
+  majorIsProof := fun o n => majorIsProof2 (P.isProof o n)
 
 /-- **`Parts.OK` from `Rest.OK`** and the services. -/
 theorem partsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
@@ -154,7 +241,7 @@ theorem partsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {c
     cvArms_ok hops hk hio hli hlo hcmp ho hSb hA
   isProof := hP.isProof
   case3 := hP.case3
-  majorIsProof := hP.majorIsProof
+  majorIsProof := fun o O ho hSb hA n => sim_majorIsProof (hP.isProof o O ho hSb hA n)
 
 end
 

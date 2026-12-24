@@ -408,6 +408,10 @@ structure CEnt where
   reg : Bool := false
   /-- `CF_ETA`: an inductive with structure η -/
   eta : Bool := false
+  /-- `CINDUCT`: a constructor's family -/
+  induct : Nat := 0
+  /-- bit 2 of `CFLAGS`: an inductive whose sort is never zero -/
+  nz : Bool := false
 
 /-- The constant table: constant (name) id ↦ row. -/
 abbrev CTab := Nat → CEnt

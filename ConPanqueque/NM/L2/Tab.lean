@@ -299,6 +299,12 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
   /-- `CNLPS`, `CTY` of a constructor -/
   cty : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
     (ct c).nlps = cv.levelParams.length ∧ (ct c).ty < ns.size ∧ absN a ns (ct c).ty = cv.type
+  /-- `CINDUCT` of a constructor -/
+  induct : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
+    a.name (ct c).induct = ind
+  /-- the never-zero flag of an inductive -/
+  nz : ∀ c cv caps, env.find? (a.name c) = some (.indInfo cv caps) →
+    (ct c).nz = caps.neverZero
   /-- the guard of the old string-literal rule, and the constants of the constructor forms of
   literals -/
   lits : cfg.ofList = ofListOn env ∧ a.name cfg.charC = charName ∧
@@ -315,8 +321,10 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
   refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_⟩
-  rotate_right
+    ?_, ?_, ?_, ?_, ?_⟩
+  iterate 3 rotate_right
+  · rw [hle.atoms.name]; exact h.induct
+  · rw [hle.atoms.name]; exact h.nz
   · rw [hle.atoms.name]; exact h.lits
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
