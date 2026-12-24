@@ -304,8 +304,8 @@ existing `checkRecordS_sound`.
    `T2`/value id). Every Pancake branch on `V_LAMTY` in a value position was traced at
    582ca39 and is unreachable if no `V_LAMTY` id is ever passed where a value is expected:
    `check_lam`'s `ta == V_LAMTY → conv_pi` (its third argument is a `pi_dom`, an `eval` of a
-   declared type, or a `pi_cod` of a `V_PI`: `13_tc.pk:299,336`, `14_cv.pk:179,546`;
-   `check_ty`'s callers pass a domain or a type tested non-`V_LAMTY`: `12_red.pk`,
+   declared type, or a `pi_cod` of a `V_PI`: `13_tc.pk:299,336,601`, `14_cv.pk:179,547`;
+   `check_ty`'s callers pass a domain or a type tested non-`V_LAMTY`: `12_red.pk:633`,
    `14_cv.pk:175,398`), `conv_lamty` (reached from `cv_main` only with a `V_LAMTY` operand;
    `cv`'s operands are terms, domains, codomains of `V_PI`, or types tested first), the
    `V_LAMTY` arms of `infer_val_io`/`infer_val_full_x` (their callers test the tag:
@@ -935,10 +935,10 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | the `ty` column and `VF_FULL` of a thunk or closure value hold what `T_TYT` holds at `(VB, VA)` | `inferPS` has no memo of its own at such a value | not checked (9.6) |
 | field widths: `nargs ≤ 65535`, value ids below `2^27`, frame ids, node ids in 32 bits | `Err.cap` in `mkApp2`, `vCap`, `fCap` | caps modelled for `nargs` and the two stores only |
 | numerals above `2^32` are computed by `src/03_big.pk` (582ca39) instead of `E_DEFER` | `LitOps.OK` is then case (ii) of decision 13: `mkNat` allocates, `Atoms.Ext.lit` needs the counter | not read; `LAYOUT-CHANGES.md` states the invariants (canonical limbs, hash-consed rows) |
-| **Pancake edit requested by 9.6 item 1, made at 582ca39**: `infer_val_full_x` reads and writes `VTYF` only; `infer_val_io` reads and writes `VTY` only; atoms are typed by `infer_atom` without a memo read; `infer(n, env, 1)` reads and writes `T_TYT`, `infer(n, env, 0)` reads and writes `T_TYI` | `Tabs.tyf`, `Tabs.tyio` as two tables (decision 14) | read at 582ca39 (`13_tc.pk:552-564,618,644-651,699-743`); the `VTYF` column's reset with the region not checked |
+| **Pancake edit requested by 9.6 item 1, made at 582ca39**: `infer_val_full_x` reads and writes `VTYF` only; `infer_val_io` reads and writes `VTY` only; atoms are typed by `infer_atom` without a memo read; `infer(n, env, 1)` reads and writes `T_TYT`, `infer(n, env, 0)` reads and writes `T_TYI` | `Tabs.tyf`, `Tabs.tyio` as two tables (decision 14) | read at 582ca39 (`13_tc.pk:552-566,618,644-651,699-743`); the `VTYF` column's reset with the region not checked |
 | **Pancake edit requested by 9.6 item 2, made at 582ca39**: `check_lam` reads `T_CHKM` at `(w, whnf a)` before the `∀` test and stores the verdict `0` for a non-`∀` and for a failed domain comparison | `checkS`'s memo encloses `checkLamS` | read at 582ca39 (`13_tc.pk:308-341`). **MISMATCH** left: the variable's level, 9.6 item 8 |
 | `check_arg`: `ta == d` accepts; `check_lam`: `d != d2` guards `cv`, `tb != cod` guards the recursive check; `cv` returns `1` at identical ids before any table access | `idChk`, `idConv` in L1 (decision 16) | read at 582ca39 (`13_tc.pk:305,325,333`, `14_cv.pk:52`) |
-| `infer(n, env, 0)`: `N_LAM` throws; `N_APP`/`N_LET`: `eval(n, fr_for(env, n))`, `infer_val_io`, a `T_TYI` put; `N_PI`/`N_PROJ` recurse at the cheap grade; `infer_val_io` at `V_PI` is `infer(VA, VB, 0)` | `inferIONS`, `inferIONode2` | read at 582ca39 (`13_tc.pk:556-566,580-590,608-613,681`) |
+| `infer(n, env, 0)`: `N_LAM` throws; `N_APP`/`N_LET`: `eval(n, fr_for(env, n))`, `infer_val_io`, a `T_TYI` put; `N_PI`/`N_PROJ` recurse at the cheap grade; `infer_val_io` at `V_PI` is `infer(VA, VB, 0)` | `inferIONS`, `inferIONode2` | read at 582ca39 (`13_tc.pk:557-566,579-591,608-613,675`) |
 | `full == 0` in `infer` exactly when `G_CHEAP` is set (so `infer_val` inside the cheap walk is `infer_val_io`) | `inferIONodeS` types a variable and a constant by `inferIOS` | read: every `infer(…, 0)` call is under `ch`/`G_CHEAP` (`13_tc.pk:133,139,330`) or inside `infer_val_io`; that `infer_val_io` at `V_PI` runs only with the flag set was traced through its callers, not proved |
 | no `V_LAMTY` id is passed where a value is expected (decision 15) | the `V_LAMTY` arms of `check_lam`, `cv_main`, `infer_val_io`, `infer_val_full_x`, `unit_like`, `former_sort_walk`, ι are not in L2a | traced by reading at 582ca39; not a proof |
 | the second caches of the type memos (`VTYF`/`VTY` of a thunk or closure value against the table entry at its node key; `T_TYI` of an application or `let` node against `VTY` of its value) hold the first cache's type | section 8 | not checked |
