@@ -72,7 +72,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/WhnfMemo.lean` | `whnfCore`, `whnf`, `unfold` WITH the memos `wcc`, `w`, `red`, `unf` over `NM/State` | to do |
 | `NM/InferKit.lean` | model side of the typing rules: `GradedSem`, `SameSem`, `ChkSem` lemmas (`Infer.app_chk`, `SameSem.beta`, `SameSem.zeta`, `GradedSem.lam`, `ChkSem.lam`, `ChkSem.red`, `ChkSem.of_infer`), their `…At` forms and monotonicity | done (254) |
 | `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `walkM` (telescope walk), `inferLet`, `checkLam`, each with its soundness | done (625) |
-| `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `inferProj` | done (270); the guard's rows (a `Prop` structure) to do |
+| `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (478) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -454,13 +454,19 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 3):
    `full = false` is a full inference in L1: sound, slower, and it REJECTS where the
    prototype's cheap grade would not look (an ill-typed argument under an `infer_only` call).
 10. `GuardRowsSem` (the projection guard's rows) contains `Rules.Red env d t (.sort u)`.
-    Usable with `t := .sort u` and `Red.refl` after `InferSemIO.red` (needs `Val.neverPi` of
-    the inferred type). The rows must be SYNTACTICALLY those of con-leche's `projGuardRows`
-    (`openPisAtFvars` from level `0`, `projGuardRowsGo` testing `hasLooseBVarB 0` of the
-    readback's body), so this walk opens binders at the counter level, not at `vd`. Not done:
-    `projGuardM` takes the rows as a parameter with the contract `RowsFn`, `inferStep`
-    instantiates it by `noRows`, so a projection out of a structure that may be a proposition
-    is an error in L1 today.
+    DONE (stage 2, unit 6; `NM/Proj.lean`, `guardRows`, `guardRows_fn : RowsFn m (guardRows env
+    wh inf)`). The rows are SYNTACTICALLY those of con-leche's `projGuardRows`: `ct = eval
+    ty(ctor)` under the use's levels (level count checked); `openParamsM np 0 ct` opens binder
+    `j` at `fresh j dom`, the COUNTER level, with NO reduction (each value must be a `pi`
+    closure as it stands; `openParamsM_sound`: the readback is `openPisAtFvars`'s result);
+    `guardRowsM idx np r` steps the fields, a row `(j, dom)` where the codomain NODE has
+    `hasLooseBVar 0` (exact occurrence, not the mask bit: an over-approximating mask would add
+    a row con-leche does not have) and the projected field's domain last (`guardRowsM_sound`:
+    the readbacks are `projGuardRowsGo`'s rows; the unused case by `instantiate1_eq_self`).
+    Each row: `inferM dom` at the FULL grade must be a type value with `neverPi`, `whnf` of it
+    a sort `u`, `Level.zeroWhereZero g u` (`rowOk_sound`: `InferAt.toIO`, `InferSemIO.red`,
+    `Red.refl`). No new model lemma. Completeness risk: a row whose type value is Pi-like
+    before reduction is an error (never the case for the type of a type).
 11. `MachineSound.infer`/`inferTop` (`NM/Sem.lean`) ask a value for the type of every term.
     A λ has none. The driver must CHECK the value against the declared type
     (`checkTop_sound`); `AcceptsRec`'s `InferTop value vT ∧ ConvTy vT T` becomes one
@@ -862,7 +868,11 @@ exactly `∀ k O, (∀ d, O.Sound m d) → ∀ d, ConvFn m d (cv k O)`.
 6. The closure nodes of every value are `fvar`-free (`Val.Below`); the front door's `hasFvar`
    guard and `EnvWF` give it, no run-time check.
 7. `former_sort_walk` opens at `fresh (vd w)` as specified; the projection guard's row walk
-   must open at the counter level `nparams + j` (mismatch 10).
+   opens binder number `j` of the constructor's telescope (parameters included, from `0`) at
+   the variable of LEVEL `j`, never reduces the telescope (`tag = V_PI` as it stands, else
+   `ERR`), decides "the codomain mentions the bound variable" by exact occurrence in the
+   codomain node (bit 0 of the mask only if masks are exact there), and each row's type
+   (`infer_val_full(d)`) must not be Pi-like before `whnf` (mismatch 10).
 8. The record driver checks the value against the declared type (`checkValM`), it does not
    infer it (mismatch 11).
 

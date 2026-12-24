@@ -35,7 +35,7 @@ def inferStep (wh : Val → Option Val) (inf : Val → Option TVal)
     match inf h with
     | some Th => walkM wh inf chk Th args
     | none => none
-  | .proj s i subj => inferProj env wh inf (projGuardM env wh noRows) s i subj
+  | .proj s i subj => inferProj env wh inf (projGuardM env wh (guardRows env wh inf)) s i subj
   | .thunk (.letE ty v b) inst slots => inferLet wh inf chk ty v b inst slots
   | .thunk e inst slots =>
     match evalHeadArgs e ⟨inst, slots⟩ with
@@ -106,7 +106,7 @@ theorem inferStep_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
     obtain ⟨h1, h2⟩ := app_good_inv hv
     exact spine hd args (by rw [Val.rb]) h1 h2 h
   · exact inferProj_sound m (hwh d) (hinf d)
-      (fun entry us hg φ => projGuardM_sound m hwh (noRows_fn m) hg φ) hv h
+      (fun entry us hg φ => projGuardM_sound m hwh (guardRows_fn m hwh hinf) hg φ) hv h
   · exact inferLet_sound m (hinf d) hv h
   · rename_i e inst slots _
     split at h

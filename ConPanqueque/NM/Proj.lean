@@ -167,11 +167,272 @@ theorem projGuardM_sound {env : Env} (m : EnvModel V env) {wh : Val → Option V
       · exact nomatch h
   · exact nomatch h
 
-/-- No row is shown (placeholder for the walk of the constructor's fields). -/
-def noRows : ProjEntry → List Level → Level → Option Bool := fun _ _ _ => some false
+/-! ## The rows of the guard: the constructor's telescope walked as values
 
-theorem noRows_fn {env : Env} (m : EnvModel V env) : RowsFn m noRows :=
-  fun _ _ _ h => by simp [noRows] at h
+`projGuardRows` of con-leche is a walk of the constructor's type as a TERM: the parameters are
+opened at the variables `.fvar 0 …`, `.fvar 1 …` (`openPisAtFvars` from level `0`), then the
+fields before the projected one are stepped, one row per field the rest of the telescope uses,
+and the projected field's domain is the last row.  The machine walks the same telescope as
+VALUES, opening binder number `j` at `fresh j dom` (the COUNTER level, not `vd`), and the
+readbacks of the domains it collects are syntactically con-leche's rows (`openParamsM_sound`,
+`guardRowsM_sound`).  Each row is then typed at the full grade, its type must be visibly no `∀`
+and reduce to a sort that is zero where the guard sort is (`rowsOk`). -/
+
+/-- An index below the cursor occurs after an instantiation by closed terms as it did. -/
+theorem hasLooseBVar_instantiateList_closed_lt : ∀ (vs : List Expr),
+    (∀ x ∈ vs, x.looseBVarsBounded 0 = true) → ∀ (e : Expr) {off i : Nat}, i < off →
+      (e.instantiateList vs off).hasLooseBVar i = e.hasLooseBVar i
+  | [], _, e, off, _, _ => by rw [Expr.instantiateList_nil]
+  | v :: vs, hvs, e, off, i, hi => by
+    rw [Expr.instantiateList_cons,
+      Expr.hasLooseBVar_instantiate1_lt (hvs v (List.mem_cons_self ..)) _ hi,
+      hasLooseBVar_instantiateList_closed_lt vs (fun x hx => hvs x (List.mem_cons_of_mem _ hx)) e
+        (Nat.lt_succ_of_lt hi)]
+
+/-- The readback of a `∀`-closure, and the parts of its side conditions the walks use. -/
+theorem pi_open {env : Env} {ty b : Expr} {inst : Inst} {slots : List Val} {dom cod : Val}
+    {j : Nat} (hv : (Val.pi ty b inst slots).GoodAt env j)
+    (hdom : eval ty ⟨inst, slots⟩ = some dom)
+    (hcod : eval b (trimFor b ⟨inst, fresh j dom :: slots⟩) = some cod) :
+    (Val.pi ty b inst slots).rb = .forallE dom.rb
+        ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1) ∧
+      dom.GoodAt env j ∧
+      cod.rb = ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots)
+        1).instantiate1 (.fvar j dom.rb) ∧ cod.GoodAt env (j + 1) := by
+  have hc := Clo.of_pi hv
+  obtain ⟨hd1, hdG⟩ := hc.dom hdom
+  obtain ⟨hb1, hbG⟩ := (hc.mono (Nat.le_succ _)).body (fresh_good hdG) hcod
+  rw [fresh_rb] at hb1
+  exact ⟨by rw [Val.rb, clos_forallE, hd1], hdG, hb1, hbG⟩
+
+/-- Open `n` binders of a telescope value at the variables of levels `i`, `i + 1`, …; no
+reduction: each must be a `∀`-closure as it stands. -/
+def openParamsM : Nat → Nat → Val → Option Val
+  | 0, _, v => some v
+  | n + 1, i, .pi ty b inst slots =>
+    match eval ty ⟨inst, slots⟩ with
+    | some dom =>
+      match eval b (trimFor b ⟨inst, fresh i dom :: slots⟩) with
+      | some cod => openParamsM n (i + 1) cod
+      | none => none
+    | none => none
+  | _ + 1, _, _ => none
+
+theorem openParamsM_sound {env : Env} : ∀ (n i : Nat) (v r : Val), v.GoodAt env i →
+    openParamsM n i v = some r →
+    r.GoodAt env (i + n) ∧ ∃ fvs, openPisAtFvars n v.rb i = some (fvs, r.rb)
+  | 0, i, v, r, hv, h => by
+    rw [openParamsM] at h
+    obtain rfl := Option.some.inj h
+    exact ⟨hv, [], rfl⟩
+  | n + 1, i, v, r, hv, h => by
+    cases v with
+    | pi ty b inst slots =>
+      rw [openParamsM] at h
+      split at h
+      · rename_i dom hdom
+        split at h
+        · rename_i cod hcod
+          obtain ⟨hrb, -, hcrb, hcG⟩ := pi_open hv hdom hcod
+          obtain ⟨hrG, fvs, hop⟩ := openParamsM_sound n (i + 1) cod r hcG h
+          refine ⟨by rw [← Nat.add_assoc, Nat.add_right_comm]; exact hrG, ?_⟩
+          rw [hrb, openPisAtFvars]
+          dsimp only
+          rw [← hcrb, hop]
+          exact ⟨_, rfl⟩
+        · exact nomatch h
+      · exact nomatch h
+    | _ => exact nomatch h
+
+/-- The field loop: `k` fields before the projected one remain, the current binder is number
+`d`.  A field the rest of the telescope mentions is a row; the projected field's domain is the
+last row.  The occurrence test is EXACT, on the node (`hasLooseBVar 0`), not the mask. -/
+def guardRowsM : Nat → Nat → Val → Option (List (Nat × Val))
+  | 0, d, .pi ty _ inst slots => (eval ty ⟨inst, slots⟩).map fun dom => [(d, dom)]
+  | k + 1, d, .pi ty b inst slots =>
+    match eval ty ⟨inst, slots⟩ with
+    | some dom =>
+      match eval b (trimFor b ⟨inst, fresh d dom :: slots⟩) with
+      | some cod =>
+        match guardRowsM k (d + 1) cod with
+        | some rows => some (if b.hasLooseBVar 0 = true then (d, dom) :: rows else rows)
+        | none => none
+      | none => none
+    | none => none
+  | _, _, _ => none
+
+/-- The rows as terms. -/
+def rowsRb (rows : List (Nat × Val)) : List (Nat × Expr) := rows.map fun p => (p.1, p.2.rb)
+
+theorem guardRowsM_sound {env : Env} : ∀ (k d : Nat) (v : Val) (rows : List (Nat × Val)),
+    v.GoodAt env d → guardRowsM k d v = some rows →
+    projGuardRowsGo k d v.rb = some (rowsRb rows) ∧ ∀ p ∈ rows, p.2.GoodAt env p.1
+  | 0, d, v, rows, hv, h => by
+    cases v with
+    | pi ty b inst slots =>
+      rw [guardRowsM, Option.map_eq_some_iff] at h
+      obtain ⟨dom, hdom, rfl⟩ := h
+      obtain ⟨hd1, hdG⟩ := (Clo.of_pi hv).dom hdom
+      refine ⟨?_, fun p hp => ?_⟩
+      · rw [Val.rb, clos_forallE, ← hd1]; rfl
+      · obtain rfl := List.mem_singleton.mp hp; exact hdG
+    | _ => exact nomatch h
+  | k + 1, d, v, rows, hv, h => by
+    cases v with
+    | pi ty b inst slots =>
+      rw [guardRowsM] at h
+      split at h
+      · rename_i dom hdom
+        split at h
+        · rename_i cod hcod
+          split at h
+          · rename_i rows' hrec
+            obtain rfl := Option.some.inj h
+            obtain ⟨hrb, hdG, hcrb, hcG⟩ := pi_open hv hdom hcod
+            obtain ⟨hgo, hgood⟩ := guardRowsM_sound k (d + 1) cod rows' hcG hrec
+            have hocc : ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots)
+                1).hasLooseBVarB 0 = b.hasLooseBVar 0 := by
+              rw [Expr.hasLooseBVarB_eq, hasLooseBVar_instantiateList_closed_lt _
+                (rbs_closed slots (Clo.of_pi hv).wfs) _ (Nat.zero_lt_one),
+                Expr.hasLooseBVar_instantiateLevelParams]
+            rw [hrb, projGuardRowsGo, hocc]
+            by_cases hb : b.hasLooseBVar 0 = true
+            · simp only [hb, if_true]
+              rw [← hcrb, hgo]
+              refine ⟨rfl, fun p hp => ?_⟩
+              rcases List.mem_cons.mp hp with rfl | hp
+              · exact hdG
+              · exact hgood p hp
+            · simp only [hb, Bool.false_eq_true, if_false]
+              refine ⟨?_, hgood⟩
+              have hcl := Val.rb_closed _ hv.wf
+              rw [hrb] at hcl
+              simp only [Expr.looseBVarsBounded, Bool.and_eq_true] at hcl
+              have hb0 := Expr.looseBVarsBounded_of_not_hasLooseBVar _ hcl.2
+                (by rw [← Expr.hasLooseBVarB_eq, hocc]; simpa using hb)
+              rw [Expr.instantiate1_eq_self hb0] at hcrb
+              rw [← hcrb, hgo]
+          · exact nomatch h
+        · exact nomatch h
+      · exact nomatch h
+    | _ => exact nomatch h
+
+/-- One row: the domain is typed (full grade), its type value is visibly no `∀` and reduces to
+a sort that is zero wherever the guard sort is. -/
+def rowOk (wh : Val → Option Val) (inf : Val → Option TVal) (g : Level) (dom : Val) :
+    Option Bool :=
+  match inf dom with
+  | some (.val t) =>
+    if t.neverPi = true then
+      match wh t with
+      | some (.sort u) => some (Level.zeroWhereZero g u)
+      | _ => none
+    else none
+  | _ => none
+
+/-- All rows, left to right; an error propagates, a row that fails answers `false`. -/
+def rowsOk (wh : Val → Option Val) (inf : Val → Option TVal) (g : Level) :
+    List (Nat × Val) → Option Bool
+  | [] => some true
+  | p :: rest =>
+    match rowOk wh inf g p.2 with
+    | some true => rowsOk wh inf g rest
+    | r => r
+
+theorem rowOk_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
+    {inf : Val → Option TVal} (hwh : RedFn m d wh) (hinf : InfFn m d inf) {g : Level} {dom : Val}
+    (hdom : dom.GoodAt env d) (h : rowOk wh inf g dom = some true) (φ : Name → Nat) :
+    ∃ (t : Expr) (u : Level), InferSemIO m.M φ d dom.rb t ∧ RedSem m.M φ d t (.sort u) ∧
+      Rules.Red env d t (.sort u) ∧ Level.zeroWhereZero g u = true := by
+  unfold rowOk at h
+  split at h
+  · rename_i t ht
+    obtain ⟨hrow, htG⟩ := hinf dom _ hdom ht
+    split at h
+    · rename_i hnp
+      split at h
+      · rename_i u hw
+        have hz : Level.zeroWhereZero g u = true := Option.some.inj h
+        obtain ⟨hred, -⟩ := hwh t _ htG hw
+        exact ⟨.sort u, u, InferSemIO.red (InferAt.toIO hrow φ) (hred φ) (Val.neverPi_rb hnp),
+          Red.refl_sound, .refl, hz⟩
+      · exact nomatch h
+    · exact nomatch h
+  · exact nomatch h
+
+theorem rowsOk_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
+    {inf : Val → Option TVal} (hwh : ∀ d, RedFn m d wh) (hinf : ∀ d, InfFn m d inf) {g : Level}
+    (φ : Name → Nat) : ∀ (rows : List (Nat × Val)), (∀ p ∈ rows, p.2.GoodAt env p.1) →
+    rowsOk wh inf g rows = some true → GuardRowsSem (env := env) m.M φ g (rowsRb rows)
+  | [], _, _ => GuardRows.nil_sound
+  | p :: rest, hG, h => by
+    rw [rowsOk] at h
+    split at h
+    · rename_i hp
+      obtain ⟨t, u, h1, h2, h3, h4⟩ :=
+        rowOk_sound m (hwh p.1) (hinf p.1) (hG p (List.mem_cons_self ..)) hp φ
+      exact GuardRows.row_sound h1 h2 h3 h4
+        (rowsOk_sound m hwh hinf φ rest (fun q hq => hG q (List.mem_cons_of_mem _ hq)) h)
+    · rename_i hne
+      exact absurd h (hne ·)
+
+/-- **The rows of `check_proj_guard`**: the constructor's type under the use's levels, its
+parameters opened, the fields stepped, every row a proposition where the guard sort is zero. -/
+def guardRows (env : Env) (wh : Val → Option Val) (inf : Val → Option TVal) (entry : ProjEntry)
+    (us : List Level) (g : Level) : Option Bool :=
+  match env.find? entry.ctor with
+  | some ci =>
+    if us.length = ci.toConstantVal.levelParams.length then
+      match eval ci.toConstantVal.type (Frame.root (Inst.mk' ci.toConstantVal.levelParams us)) with
+      | some ct =>
+        match openParamsM entry.numParams 0 ct with
+        | some r =>
+          match guardRowsM entry.idx entry.numParams r with
+          | some rows => rowsOk wh inf g rows
+          | none => none
+        | none => none
+      | none => none
+    else none
+  | none => none
+
+theorem guardRows_fn {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
+    {inf : Val → Option TVal} (hwh : ∀ d, RedFn m d wh) (hinf : ∀ d, InfFn m d inf) :
+    RowsFn m (guardRows env wh inf) := by
+  intro entry us g h
+  unfold guardRows at h
+  split at h
+  · rename_i ci hf
+    split at h
+    · rename_i hus
+      split at h
+      · rename_i ct hct
+        obtain ⟨htF, -, htres, hcl, -, -⟩ := m.wf.consts _ (Env.find?_mem hf)
+        obtain ⟨hrb, hG⟩ := eval_good (d := 0)
+          (fr := Frame.root (Inst.mk' ci.toConstantVal.levelParams us))
+          ⟨trivial, Covers.of_closed hcl _⟩ htres htF trivial trivial hct
+        have hrb' : ct.rb = ci.toConstantVal.type.instantiateLevelParams
+            ci.toConstantVal.levelParams us := by
+          rw [hrb]
+          show clos ci.toConstantVal.type (Inst.mk' ci.toConstantVal.levelParams us) (rbs []) = _
+          rw [clos, rbs, Expr.instantiateList_nil, Inst.mk'_inst _ hus]
+        split at h
+        · rename_i r hr
+          obtain ⟨hrG, fvs, hop⟩ := openParamsM_sound _ 0 ct r hG hr
+          rw [Nat.zero_add] at hrG
+          split at h
+          · rename_i rows hrows
+            obtain ⟨hgo, hgood⟩ := guardRowsM_sound _ _ r rows hrG hrows
+            refine ⟨rowsRb rows, ?_, fun φ => rowsOk_sound m hwh hinf φ rows hgood h⟩
+            unfold projGuardRows
+            rw [hf]
+            simp only []
+            rw [← hrb', hop]
+            exact hgo
+          · exact nomatch h
+        · exact nomatch h
+      · exact nomatch h
+    · exact nomatch h
+  · exact nomatch h
 
 /-! ## The type of a projection -/
 
