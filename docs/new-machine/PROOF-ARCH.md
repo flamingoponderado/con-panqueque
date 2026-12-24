@@ -77,8 +77,9 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
 | `NM/ConvKit.lean` | model side of conversion: `TcSem` (untyped `DefEqSem` / typed `DefEqExpandSem`), reduction of a side and of the type, `TcSem.of_pt`, `DefEqSemU.of_typed`, the spine invariant `SpSem` (`base`, `step`, `conv`), `TcAt.mono` | done (230) |
-| `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided`, `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (878) |
-| `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (173) |
+| `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided` (projection head; string literal vs `String.ofList`), `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (906) |
+| `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `convArgs_list`, `moreStep` | done (154) |
+| `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (167) |
 | `NM/UF.lean` | pair caches, union-find with scopes | to do |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
@@ -468,8 +469,8 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 3):
 12. `Infer.letE_sound` needs only the value typed. The declared type's sort and the check of
     the value against it are run (control flow, as in the prototype) and their rows unused.
 
-Stage 2, unit 4 (done except the rules listed as missing; `NM/ConvKit`, `ConvRules`, `Conv`,
-1281 lines). Design and reasons in section 14. Relative to `hin` only: **no operation is
+Stage 2, unit 4 (done except the rules listed as missing; `NM/ConvKit`, `ConvRules`, `ConvEta`,
+`Conv`, 1457 lines). Design and reasons in section 14. Relative to `hin` only: **no operation is
 abstract any more.**
 
 - `conv_sound : (∀ d, O.Sound m d) → ∀ n, (∀ d, TCvFn m d (convT O env n)) ∧ (∀ d, TCvFn m d
@@ -510,14 +511,17 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 4):
     `convUM` claims equality at the point too. So `convUM` does not reduce: it INFERS both
     sides (`SameAt` to a λ-closure, or a type value) and goes back to the typed comparison,
     which may reduce.
-17. `DefEq.structEta_sound`, `DefEq.unitLike_sound`, `RecEtaSound`: not attempted (rules S6–S8
-    answer `false`, `moreRule`). `structEta_sound` and `unitLike_sound` take `Rules.Red`
-    derivations of the type's reduction; use the adapter of mismatch 1 (`InferSemIO.red`,
-    `Val.neverPi`). In typed mode unit-like η needs only `UnitLikeSem` of the common type.
+17. `DefEq.structEta_sound` takes a `Rules.Red` derivation of the stuck side's type reduction.
+    DONE with the adapter of mismatch 1 (`setaRule_sound`): the stuck side is inferred at the
+    FULL grade (`InferAt.toIO`), its type value must be `neverPi`, `InferSemIO.red` moves the
+    row to the reduct and the lemma is applied with `Red.refl`. Parameters and fields are
+    compared UNTYPED (`convArgs`; a λ field goes through `convUM`); the fully applied
+    constructor only. `DefEq.unitLike_sound` (same adapter; in typed mode it needs only
+    `UnitLikeSem` of the common type, from `UnitLike.struct_sound`/`pi_sound`, a walk of the
+    constructor's telescope) and `RecEtaSound`: not attempted, S6 and S8 answer `false`.
 
 Missing from L1's conversion (each answers `false` or is skipped; sound, incomplete):
-S6 recursor η, S7 structure η, S8 unit-like η, the string-literal case of `one_sided`
-(`strOfListVal_sound` is proved, the rule is not wired), `reduce_nat` on open terms and all
+S6 recursor η, S7 on a PARTIALLY applied constructor, S8 unit-like η, `reduce_nat` on open terms and all
 budgeted probes, the flag `TY`, `same_closure`, `pos`/`neg`, the union-find.
 
 Stage 2, unit 5 (done for the memo-free machine; `NM/Core.lean`, 174 lines):
@@ -545,8 +549,14 @@ Stage 2, unit 5 (done for the memo-free machine; `NM/Core.lean`, 174 lines):
   with a β-redex, an η-expanded value, and `∀ Q, Q (fun x => x) → Q (fun y => (fun z => z) y)`
   with `fun Q h => h` (typed λ comparison under a variable-headed spine) at `k = 8, n = 200`.
 
-**Next**: (1) S7 structure η and S8 unit-like η through `moreRule` (mismatch 17), S6, the
-string case of `one_sided`; (2) the guard rows (mismatch 10) and the cheap grade (mismatch 9);
+**Next**: (1) the guard rows (mismatch 10): until then `inferM` ERRS on every projection out
+of a structure that may be a proposition (`h.1` of a conjunction), which is the largest
+completeness hole of L1; the machine has to walk the constructor's type as VALUES (domains
+under `fresh j dom` at the counter level `j`), infer each field domain, and the proof has to
+show that those readbacks are syntactically the rows of con-leche's `projGuardRows`
+(`openPisAtFvars`; a lemma of the kind of `instantiateList_reverse_eq_instSpine`); (2) S8
+unit-like η and S6 through `moreStep` (`NM/ConvEta.lean`), partial-constructor S7; the cheap
+grade (mismatch 9);
 (3) the memo tables (`NM/State`, `WhnfMemo`, `pos`/`neg`, union-find) with a real `Inv`,
 `stable`, `mono`; (4) L2.
 
@@ -878,7 +888,8 @@ literal `k+1` vs `Nat.succ x` → `conv (lit k) x`); `reduceNat` of the left the
 side when both sides have depth `0`, then cheap `whnf_core` and loop; `deltaPhase`.
 
 `deltaPhase`: neither unfoldable → `stuckStep`. One unfoldable → `oneSided` of the other
-(projection-headed: full `whnf_core`; if it moved, loop with it), else unfold. Both: greater
+(a string literal against `String.ofList x`, where `ofListOn`: its constructor form, full
+`whnf_core`; projection-headed: full `whnf_core`; if it moved, loop with it), else unfold. Both: greater
 rank unfolds (`rankGt`, an abbreviation is above every height); equal rank: if same constant
 and regular, `appRule` first (`true` answers, `false` falls through, `none` propagates), then
 unfold BOTH and loop. `unfoldM` = δ, `apply_all`, cheap `whnf_core`.
@@ -886,7 +897,7 @@ unfold BOTH and loop. `unfoldM` = δ, `apply_all`, cheap `whnf_core`.
 `stuckStep`: `headOk a b` (S1 same constant with `isEquivList` levels, S2 same projection with
 `conv` of the subjects, untyped); full `whnf_core` of both, and if either moved `convT a₂ b₂
 A` (S3); `appRule` (S4); `etaRule` (S5: exactly one side a λ-closure, the other an
-application, constant, variable or projection → `lamRule`); `moreRule` (S6–S8, `false`).
+application, constant, variable or projection → `lamRule`); `moreStep` (S7 `setaRule a b`, then `setaRule b a`; S6 and S8 are not there).
 
 **Π congruence** (`convPi`): `cv dom₁ dom₂ none`; `x = fresh (max (vds slots₁) (vds slots₂))
 dom₂`; `cv cod₁[x] cod₂[x] none`. `DefEq.forallE_sound` at that level, then `ConvAt.mono`.
@@ -959,6 +970,12 @@ proves at that level, and moves the claim up by `ConvAt.mono`/`TcAt.mono`/`EqUAt
 6. Proof irrelevance runs in typed mode too and has no `TY` exemption in L1 (the flat layer
    may skip it for types with a lemma "a type is never a proof", or L1 gets the flag).
 7. L6 is `reduce_nat` on closed sides only; no probe (`reduce_nat_probe`, `args_conv_probe`,
-   `NM_ABBREV`): the same-head attempt needs `reg`. `one_sided` has the projection case only.
-8. S6 (`try_receta`), S7 (`try_seta`), S8 (`try_unit`) are not in L1 (hook: `moreRule`).
+   `NM_ABBREV`): the same-head attempt needs `reg`.
+8. S7 as proved (`setaRule`, tried as `(a, b)` then `(b, a)`): `a`'s head is a constructor `c`
+   with `nargs(a) = cnp + cnf`; `tb = infer_val_full(b)` must be a type value that is not
+   Pi-like BEFORE reduction (`neverPi`, as in 8.2 item 3; else `false`); `w = whnf(tb)` headed
+   by a constant `T us'` that is an inductive with a table, `eta`, `tbl.ctor = c`, `nargs(w) =
+   np`, `len(us') = nlps(T)`, `lps(c) = lps(T)`, `lvs_eq(us, us')`; parameters then fields by
+   `conv_t(·, ·, none)` left to right. Errors of `infer_val_full(b)` propagate. S6
+   (`try_receta`), S8 (`try_unit`) and the partially applied constructor are not in L1.
 9. `pos`/`neg`: a typed verdict is valid at that type only; an untyped verdict at every type.
