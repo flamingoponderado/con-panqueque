@@ -5,6 +5,7 @@ import ConPanqueque.NM.L2.Subst
 import ConPanqueque.NM.L2.Beta
 import ConPanqueque.NM.L2.Zeta
 import ConPanqueque.NM.L2.Cov
+import ConPanqueque.NM.L2.SubstCov
 import ConPanqueque.NM.L2.TyKey
 import ConPanqueque.NM.L2.Tab
 import ConPanqueque.NM.L2.TyTab
