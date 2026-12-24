@@ -221,13 +221,19 @@ end
 section Top
 variable (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (P : Rest)
 
+/-- **The cells `nm_check` resets after `nm_boundary`** (`14_cv.pk:542-543` at nm-pancake
+4b647de: `st G_FUEL, NOFUEL; st G_SIPN, 0;`): no probe budget, an empty in-progress stack.  (The
+other three, `G_SS`, `G_CHEAP`, `G_LSPN`, have no cell in L2a.) -/
+def recStart (s : State) : State :=
+  setT (fun t => { t with sip := [] }) (setT (fun t => { t with burn := none }) s)
+
 /-- **One theorem (`isThm`) or definition record accepted by the flat machine**, from the state
 `s` to the state `s'`, with the snapshot segment `seg` of its run: the model-free guards of the
 front door hold, the state holds the constant table of the environment (`CtOK`: the obligation
 of the ingest and of the installs) and nodes `tn`, `vn` that denote the record's type and
 value, and `nm_check` over the machine of some level `j` at some fuels `k` (of `eval`) and `n`
-returns `true`.  Nothing is said of the caches of `s`: they are what the boundary before the
-record left (`Bnd`). -/
+returns `true` from `recStart s`.  Nothing is said of the caches of `s`: they are what the
+boundary before the record left (`Bnd`). -/
 def Rec2 (env : Env) (s s' : State) (cv : ConstantVal) (value : Expr) (isThm : Bool)
     (seg : List Snap) : Prop :=
   (headerB env cv && valueB env cv value) = true ∧
@@ -248,7 +254,7 @@ def Rec2 (env : Env) (s s' : State) (cv : ConstantVal) (value : Expr) (isThm : B
               (orcAt2 ops io li lo (partsOf ops io li lo cmp k P) k j))
             ((partsOf ops io li lo cmp k P).arms
               (orcAt2 ops io li lo (partsOf ops io li lo cmp k P) k j)) k (n + 1))
-          tn vn isThm s = .ok true s' seg
+          tn vn isThm (recStart s) = .ok true s' seg
 
 end Top
 
@@ -285,17 +291,23 @@ variable {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCm
 
 /-- **An accepted record of the flat machine is an accepted record of L1's stateful machine**:
 from a state related to the L1 tables `t` (`Inv`, `TRelN`), under the policy of any trace that
-names the record's snapshots from the clock of `t` on; the state it leaves is related to the
-L1 tables the record leaves. -/
+names the record's snapshots from the clock of `t` on; the L1 record starts from `t` with the
+budget cleared and the in-progress stack emptied (a part of `t`: `St.Sub` reads neither); the
+state it leaves is related to the L1 tables the record leaves. -/
 theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK)
     (hcmp : cmp.OK) (hP : ∀ env tr, P.OK env tr) {env : Env} {s s' : State} {cv : ConstantVal}
     {value : Expr} {isThm : Bool} {seg : List Snap}
     (h : Rec2 ops io li lo cmp P env s s' cv value isThm seg) {t : St} (hI : Inv s)
     (hT : TRelN env s t) (tr : Nat → Option Snap) (hag : AgreeSeg tr t.clk seg) :
     HeaderGuards env cv ∧
-      ∃ j n st', checkRecordS (Policy.trace tr) env j n t cv value isThm = some st' ∧
+      ∃ t₁ j n st', t₁.Sub t ∧ t₁.clk = t.clk ∧
+        checkRecordS (Policy.trace tr) env j n t₁ cv value isThm = some st' ∧
         st'.clk = t.clk + seg.length ∧ Inv s' ∧ TRelN env s' st' := by
   obtain ⟨hg, tn, vn, k, j, n, hct, hnt, hnv, hrun⟩ := h
+  obtain ⟨hIb, -⟩ := hI.setBurn none
+  obtain ⟨hIs, -⟩ := hIb.setSip [] (fun _ hp => nomatch hp)
+  have hTs : TRel env (recStart s) { t with burn := none, sip := [] } :=
+    ((hT.rel hct).setBurn none).setSip [] [] rfl
   have hPP := partsOf_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hcmp (hP env tr)
   have ho := tower_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hPP j
   have hSb := hPP.sub _ _ ho
@@ -306,11 +318,13 @@ theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
     (knot_simF' hops hk hio hli hSb k n).2.2.red
     (knot2_tower (k := k) hops hk hio hli hlo hPP j (n + 1)).2
     (headerB_sound hg'.1).closed (valueB_sound hg'.2).closed tn vn isThm
-    s t hI ⟨hnt, hnv⟩ (hT.rel hct)
+    (recStart s) { t with burn := none, sip := [] } hIs ⟨hnt, hnv⟩ hTs
   rw [hrun] at hsim
   obtain ⟨hI', -, b, t', hS, hT', hclk, hb⟩ := hsim hag
   obtain rfl : b = true := hb
-  refine ⟨headerB_sound hg'.1, j, n, t', ?_, hclk, hI', hT'.toN⟩
+  refine ⟨headerB_sound hg'.1, { t with burn := none, sip := [] }, j, n, t',
+    ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
+      fun _ h => h, fun _ h => h, fun _ h => h⟩, rfl, ?_, hclk, hI', hT'.toN⟩
   unfold checkRecordS
   rw [if_pos hg, engineRecordS_eq, hS]
 
@@ -321,12 +335,19 @@ the record before left (`Bnd.rel`). -/
 theorem run2_crun {R : Env → State → State → ConstantVal → Expr → Bool → List Snap → Prop}
     (hR : ∀ env s s' cv value isThm seg, R env s s' cv value isThm seg → ∀ t, Inv s →
       TRelN env s t → ∀ tr, AgreeSeg tr t.clk seg → HeaderGuards env cv ∧
-        ∃ j n st', checkRecordS (Policy.trace tr) env j n t cv value isThm = some st' ∧
+        ∃ t₁ j n st', t₁.Sub t ∧ t₁.clk = t.clk ∧
+          checkRecordS (Policy.trace tr) env j n t₁ cv value isThm = some st' ∧
           st'.clk = t.clk + seg.length ∧ Inv s' ∧ TRelN env s' st')
     {pins : List NatOpPinSet} {env env' : Env} {s : State} {ds : List Declaration}
     {L : List (List Snap)} (h : Run2 R pins env s ds env' L) :
     ∀ (tr : Nat → Option Snap) (st : St), AgreeSeg tr st.clk L.flatten → Carry env s st →
       ∃ st', CRun (nmCoreS V (Policy.trace tr)) pins env st ds env' st' := by
+  have subT : ∀ {a b c : St}, a.Sub b → b.Sub c → a.Sub c := fun h1 h2 =>
+    ⟨fun p h => h2.wcc p (h1.wcc p h), fun p h => h2.w p (h1.w p h),
+      fun p h => h2.red p (h1.red p h), fun p h => h2.tyio p (h1.tyio p h),
+      fun p h => h2.tyf p (h1.tyf p h), fun p h => h2.pos p (h1.pos p h),
+      fun p h => h2.prf p (h1.prf p h), fun p h => h2.chk p (h1.chk p h),
+      fun p h => h2.org p (h1.org p h)⟩
   induction h with
   | nil => exact fun _ st _ _ => ⟨st, .nil⟩
   | old hd _ ih =>
@@ -339,26 +360,28 @@ theorem run2_crun {R : Env → State → State → ConstantVal → Expr → Bool
     intro tr st hag hC
     rw [List.flatten_cons] at hag
     obtain ⟨hI0, t₀, hsub, hclk0, hT0⟩ := hb.rel hC
-    obtain ⟨g, j, n, st1, h1, hclk1, hI1, hT1⟩ :=
+    obtain ⟨g, t₁, j, n, st1, hsub1, -, h1, hclk1, hI1, hT1⟩ :=
       hR _ _ _ _ _ _ _ hr t₀ hI0 hT0 tr (hclk0 ▸ hag.left)
+    have hsub := subT hsub1 hsub
     have he : EnvLe env (env.consC (thmC cv)) :=
       EnvLe.push (L := [thmC cv]) (Q := [])
         (fun c hc => by rw [List.mem_singleton.mp hc]; exact g.fresh)
     obtain ⟨st', h'⟩ := ih tr st1 (by rw [hclk1, hclk0]; exact hag.right)
       (Carry.envLe ⟨hI1, env, EnvLe.refl _, hT1⟩ he)
-    exact ⟨st', .cons (.thm ⟨j, n, t₀, hsub, h1⟩) h'⟩
+    exact ⟨st', .cons (.thm ⟨j, n, t₁, hsub, h1⟩) h'⟩
   | @defn env env₂ s s₀ s₁ cv value hint ds seg L hb hr _ ih =>
     intro tr st hag hC
     rw [List.flatten_cons] at hag
     obtain ⟨hI0, t₀, hsub, hclk0, hT0⟩ := hb.rel hC
-    obtain ⟨g, j, n, st1, h1, hclk1, hI1, hT1⟩ :=
+    obtain ⟨g, t₁, j, n, st1, hsub1, -, h1, hclk1, hI1, hT1⟩ :=
       hR _ _ _ _ _ _ _ hr t₀ hI0 hT0 tr (hclk0 ▸ hag.left)
+    have hsub := subT hsub1 hsub
     have he : EnvLe env (env.consC (defnC cv value hint)) :=
       EnvLe.push (L := [defnC cv value hint]) (Q := [])
         (fun c hc => by rw [List.mem_singleton.mp hc]; exact g.fresh)
     obtain ⟨st', h'⟩ := ih tr st1 (by rw [hclk1, hclk0]; exact hag.right)
       (Carry.envLe ⟨hI1, env, EnvLe.refl _, hT1⟩ he)
-    exact ⟨st', .cons (.defn ⟨j, n, t₀, hsub, h1⟩) h'⟩
+    exact ⟨st', .cons (.defn ⟨j, n, t₁, hsub, h1⟩) h'⟩
 
 /-- **The end-to-end theorem of the flat machine, with the caches retained across records.**
 A stream accepted by the hybrid of con-leche's checker and the flat machine's record driver
