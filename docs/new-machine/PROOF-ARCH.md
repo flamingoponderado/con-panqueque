@@ -73,6 +73,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/InferKit.lean` | model side of the typing rules: `GradedSem`, `SameSem`, `ChkSem` lemmas (`Infer.app_chk`, `SameSem.beta`, `SameSem.zeta`, `GradedSem.lam`, `ChkSem.lam`, `ChkSem.red`, `ChkSem.of_infer`), their `…At` forms and monotonicity | done (254) |
 | `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `walkM` (telescope walk), `inferLet`, `checkLam`, each with its soundness | done (625) |
 | `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
+| `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand` | done (409) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -447,13 +448,20 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 3):
    replaced by `check`.
 9. The io grade. `Infer.app_soundIO`, `Infer.proj_soundIO`, `sortSem_ofG` (so
    `forallE_soundG`) take a `Rules.Red` derivation of the head type's reduction, used only
-   through `Red.rigid` ("a ∀ reduces to itself"). The machine has a row. NOT done: L1 has one
-   grade, the full one, and `Oracle.inferIO` is full inference (`InferAt.toIO`). A cheap grade
-   needs those three lemmas restated with "the type is syntactically the ∀, or is no ∀"
-   (`Val.neverPi`, as `InferSemIO.red` does), about 120 lines copied from con-leche, and the
-   machine test "tag is `pi`, else reduce". Until then every use of the prototype's
-   `full = false` is a full inference in L1: sound, slower, and it REJECTS where the
-   prototype's cheap grade would not look (an ill-typed argument under an `infer_only` call).
+   through `Red.rigid` ("a ∀ reduces to itself"). The machine has a row. DONE (unit 6,
+   `NM/InferIO.lean`, `inferIO_sound : (∀ d, O.Sound m d) → ∀ n d, IoFn m d (inferIOM O env
+   n)`) WITHOUT restating any lemma: the io row is first moved to the type's normal form by
+   `InferSemIO.red` (needs `Val.neverPi` of the type value), then con-leche's lemma is applied
+   with `Red.refl`. So the rule at an application, a projection and a sort is "the type value
+   is a `pi` closure as it stands, or it is `neverPi` and is reduced; else error" (`piOf`,
+   `sortOf`). Two more facts were needed: a subject that is not io-neutral (a spine with a
+   λ-closure or `let` head) has no io rule usable on values (`Infer.lam_soundIO` concludes at
+   `.forallE ty (bt.abstract1 d)`), so it is reduced by the cheap `whnf_core` and the reduct
+   is typed (`InferSemIO.expand`, new, 12 lines: an io row moves back along a `RedSem` when
+   the subject is not `ioNeutral`); and a bare λ-closure has no cheap type (`none`). Used by:
+   `Oracle.inferIO` (the two rescues), `setaRule` (S7), the guard rows. NOT by `is_proof`
+   (mismatch 6), the head type of `spineT`, `convUM`, `unit_like`'s `is_prop_type`: those
+   need membership.
 10. `GuardRowsSem` (the projection guard's rows) contains `Rules.Red env d t (.sort u)`.
     DONE (stage 2, unit 6; `NM/Proj.lean`, `guardRows`, `guardRows_fn : RowsFn m (guardRows env
     wh inf)`). The rows are SYNTACTICALLY those of con-leche's `projGuardRows`: `ct = eval
@@ -885,7 +893,18 @@ exactly `∀ k O, (∀ d, O.Sound m d) → ∀ d, ConvFn m d (cv k O)`.
    least `vd` of both sides and of the subject.
 3. ι's C3 is `check_arg(field, domain)` (so a λ field, e.g. `Acc.intro`'s, is certified by
    the λ-against-Π check), not "infer then conv".
-4. One grade (mismatch 9). `infer_val` (cheap) is to be reintroduced with its own lemmas.
+4. Two grades. `infer_val` (cheap) as proved (`inferIOM`; mismatch 9): `SORT`, literals,
+   `CONST`, `VAR` as specified; `LAM` → no type value (`ERR`; `V_LAMTY` does not exist);
+   `PI` → both sorts by `sort_of(infer_val(·))`; `PROJ` → `tp = infer_val(subj)`, `tp` must
+   not be Pi-like before `whnf` (else `ERR`), then `infer_proj` with the guard's rows typed
+   by `infer_val`; `APP`/`THUNK` with spine `h; a1..ak`: `h` a constant, variable,
+   projection, sort or literal → `tel_apply(infer_val(h), args)` where each step is
+   `pi_of(t)`; `h` a `V_LAM` or a `let` thunk → `infer_val(whnf_core(v, cheap))`; any other
+   head → `ERR`. `pi_of(t)` = `t` if `tag(t) = V_PI`, else `whnf(t)` if `t` is not Pi-like
+   (a thunk over an application or `let`, a spine with arguments, any non-thunk non-`V_PI`
+   tag), else `ERR`; `sort_of(t)` = the level of `whnf(t)` if `t` is not Pi-like and the
+   result is a sort, else `ERR`. `infer(n, env, full=false)` on a LAM node under a spine is
+   therefore "β first", not `V_LAMTY` + `pi_cod`.
 5. `is_proof` is backed by FULL rows of the subject and of its type (as section 9 mismatch 6
    asked) and answers `false` at a λ-closure.
 6. The closure nodes of every value are `fvar`-free (`Val.Below`); the front door's `hasFvar`

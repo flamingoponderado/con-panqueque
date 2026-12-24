@@ -19,6 +19,7 @@ import ConPanqueque.NM.Depth
 import ConPanqueque.NM.InferKit
 import ConPanqueque.NM.InferRules
 import ConPanqueque.NM.Proj
+import ConPanqueque.NM.InferIO
 import ConPanqueque.NM.Infer
 import ConPanqueque.NM.Knot
 import ConPanqueque.NM.ConvKit

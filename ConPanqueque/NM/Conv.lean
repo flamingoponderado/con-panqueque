@@ -45,7 +45,7 @@ def lazyM : Nat → Val → Val → Option Val → Option Bool
   | n + 1, a, b, A =>
     lazyStep env (convT n) (lazyM n) (convUM n)
       (moreStep env (convT n) (convUM n) (whnfM O env n) (applyAllM O env n) (inferM O env n)
-        (checkM O env n)) (whnfM O env n)
+        (checkM O env n) (inferIOM O env n)) (whnfM O env n)
       (whnfCoreM O env n true) (whnfCoreM O env n false) (applyAllM O env n) (inferM O env n)
       a b A
 /-- **The unconditional comparison** (an untyped comparison that met a λ). -/
@@ -94,10 +94,11 @@ theorem conv_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ φ, 
           · exact nomatch h
     · have := lazyStep_sound m hin (cv := convT O env n) (loop := lazyM O env n)
         (more := moreStep env (convT O env n) (convUM O env n) (whnfM O env n) (applyAllM O env n)
-          (inferM O env n) (checkM O env n)) (cu := convUM O env n) (wh := whnfM O env n)
+          (inferM O env n) (checkM O env n) (inferIOM O env n)) (cu := convUM O env n) (wh := whnfM O env n)
         (wc := whnfCoreM O env n true) (wcf := whnfCoreM O env n false)
         (ap := applyAllM O env n) (inf := inferM O env n) (d := d) ihT (ihL d) (ihU d)
-        (moreStep_fn m ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1 (hinf.2 d)) (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
+        (moreStep_fn m ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1 (hinf.2 d)
+          (inferIO_sound m hin hO n d)) (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
         (fun d => (hmach d).1) (hinf.1 d)
       intro a b A ha hb hA h
       rw [lazyM] at h

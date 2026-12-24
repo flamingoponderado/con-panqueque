@@ -317,21 +317,42 @@ theorem guardRowsM_sound {env : Env} : ∀ (k d : Nat) (v : Val) (rows : List (N
       · exact nomatch h
     | _ => exact nomatch h
 
-/-- One row: the domain is typed (full grade), its type value is visibly no `∀` and reduces to
+/-- The claim of an io-grade inference function at a depth: a type VALUE, the io row. -/
+def IoFn {env : Env} (m : EnvModel V env) (d : Nat) (f : Val → Option Val) : Prop :=
+  ∀ v t, v.GoodAt env d → f v = some t → InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d
+
+/-- Full inference as an io-grade function: the type value, where there is one. -/
+def valOf (inf : Val → Option TVal) (v : Val) : Option Val :=
+  match inf v with
+  | some (.val t) => some t
+  | _ => none
+
+theorem valOf_io {env : Env} {m : EnvModel V env} {inf : Val → Option TVal}
+    (hinf : InfFn m d inf) : IoFn m d (valOf inf) := by
+  intro v t hv h
+  unfold valOf at h
+  split at h
+  · rename_i t' ht
+    obtain rfl := Option.some.inj h
+    obtain ⟨h1, h2⟩ := hinf v _ hv ht
+    exact ⟨InferAt.toIO h1, h2⟩
+  · exact nomatch h
+
+/-- One row: the domain is typed (io grade), its type value is visibly no `∀` and reduces to
 a sort that is zero wherever the guard sort is. -/
-def rowOk (wh : Val → Option Val) (inf : Val → Option TVal) (g : Level) (dom : Val) :
+def rowOk (wh : Val → Option Val) (inf : Val → Option Val) (g : Level) (dom : Val) :
     Option Bool :=
   match inf dom with
-  | some (.val t) =>
+  | some t =>
     if t.neverPi = true then
       match wh t with
       | some (.sort u) => some (Level.zeroWhereZero g u)
       | _ => none
     else none
-  | _ => none
+  | none => none
 
 /-- All rows, left to right; an error propagates, a row that fails answers `false`. -/
-def rowsOk (wh : Val → Option Val) (inf : Val → Option TVal) (g : Level) :
+def rowsOk (wh : Val → Option Val) (inf : Val → Option Val) (g : Level) :
     List (Nat × Val) → Option Bool
   | [] => some true
   | p :: rest =>
@@ -340,7 +361,7 @@ def rowsOk (wh : Val → Option Val) (inf : Val → Option TVal) (g : Level) :
     | r => r
 
 theorem rowOk_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
-    {inf : Val → Option TVal} (hwh : RedFn m d wh) (hinf : InfFn m d inf) {g : Level} {dom : Val}
+    {inf : Val → Option Val} (hwh : RedFn m d wh) (hinf : IoFn m d inf) {g : Level} {dom : Val}
     (hdom : dom.GoodAt env d) (h : rowOk wh inf g dom = some true) (φ : Name → Nat) :
     ∃ (t : Expr) (u : Level), InferSemIO m.M φ d dom.rb t ∧ RedSem m.M φ d t (.sort u) ∧
       Rules.Red env d t (.sort u) ∧ Level.zeroWhereZero g u = true := by
@@ -354,14 +375,14 @@ theorem rowOk_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
       · rename_i u hw
         have hz : Level.zeroWhereZero g u = true := Option.some.inj h
         obtain ⟨hred, -⟩ := hwh t _ htG hw
-        exact ⟨.sort u, u, InferSemIO.red (InferAt.toIO hrow φ) (hred φ) (Val.neverPi_rb hnp),
+        exact ⟨.sort u, u, InferSemIO.red (hrow φ) (hred φ) (Val.neverPi_rb hnp),
           Red.refl_sound, .refl, hz⟩
       · exact nomatch h
     · exact nomatch h
   · exact nomatch h
 
 theorem rowsOk_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
-    {inf : Val → Option TVal} (hwh : ∀ d, RedFn m d wh) (hinf : ∀ d, InfFn m d inf) {g : Level}
+    {inf : Val → Option Val} (hwh : ∀ d, RedFn m d wh) (hinf : ∀ d, IoFn m d inf) {g : Level}
     (φ : Name → Nat) : ∀ (rows : List (Nat × Val)), (∀ p ∈ rows, p.2.GoodAt env p.1) →
     rowsOk wh inf g rows = some true → GuardRowsSem (env := env) m.M φ g (rowsRb rows)
   | [], _, _ => GuardRows.nil_sound
@@ -378,7 +399,7 @@ theorem rowsOk_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
 
 /-- **The rows of `check_proj_guard`**: the constructor's type under the use's levels, its
 parameters opened, the fields stepped, every row a proposition where the guard sort is zero. -/
-def guardRows (env : Env) (wh : Val → Option Val) (inf : Val → Option TVal) (entry : ProjEntry)
+def guardRows (env : Env) (wh : Val → Option Val) (inf : Val → Option Val) (entry : ProjEntry)
     (us : List Level) (g : Level) : Option Bool :=
   match env.find? entry.ctor with
   | some ci =>
@@ -396,7 +417,7 @@ def guardRows (env : Env) (wh : Val → Option Val) (inf : Val → Option TVal) 
   | none => none
 
 theorem guardRows_fn {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
-    {inf : Val → Option TVal} (hwh : ∀ d, RedFn m d wh) (hinf : ∀ d, InfFn m d inf) :
+    {inf : Val → Option Val} (hwh : ∀ d, RedFn m d wh) (hinf : ∀ d, IoFn m d inf) :
     RowsFn m (guardRows env wh inf) := by
   intro entry us g h
   unfold guardRows at h

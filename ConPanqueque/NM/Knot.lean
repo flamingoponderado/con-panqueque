@@ -142,7 +142,7 @@ reduction over `O` at fuel `n`. -/
 def stepOracle (cv : Val → Val → Option Bool) (n : Nat) : Oracle where
   conv := cv
   check := checkValM O env n
-  inferIO := inferValM O env n
+  inferIO := inferIOM O env n
   isProof := isProofM O env n
   case3 := case3M env (whnfM O env n)
   majorIsProof := majorIsProofM O env n
@@ -183,14 +183,7 @@ theorem stepOracle_sound {O : Oracle} {env : Env} (m : EnvModel V env)
     · rename_i Ta hTa
       obtain ⟨h1, h2⟩ := inferM_sound m hin hO ha hTa
       exact (infer_check_sound m hin hO (n + 1)).2 d a Ta A ha hA h1 h2 h
-  inferIO := fun {v t} hv h => by
-    simp only [stepOracle, inferValM] at h
-    split at h
-    · rename_i t' ht
-      obtain rfl := Option.some.inj h
-      obtain ⟨h1, h2⟩ := inferM_sound m hin hO hv ht
-      exact ⟨InferAt.toIO h1, h2⟩
-    · exact nomatch h
+  inferIO := fun {v t} hv h => inferIO_sound m hin hO n d v t hv h
   isProof := fun hv h => isProofM_sound m hin hO hv h
   case3 := fun hctor h φ =>
     case3M_sound m (fun d x y hx hxy => whnf_sound m hin (hO d) hx hxy) hctor h φ

@@ -9,7 +9,8 @@ the constructor's family at its parameters, a structure with η whose table name
 constructor; the levels are equivalent, the parameters convert, and every field of `a`
 converts with the projection of `b`.  `setaRule_sound` is `DefEq.structEta_sound`; its
 `Rules.Red` derivation of the type's reduction is `Red.refl` after `InferSemIO.red` (the
-inferred type is tested `neverPi` first; PROOF-ARCH §9 mismatches 1 and 17).
+inferred type is tested `neverPi` first; PROOF-ARCH §9 mismatches 1 and 17).  The type of `b`
+is inferred at the io grade (`NM/InferIO.lean`); a λ-closure `b` answers `false`.
 
 `moreStep` is the stuck phase's continuation: recursor η (S6) and the partially applied
 constructor as extensionality at the type (`extMore`), the rule above in both orientations,
@@ -45,15 +46,15 @@ theorem convArgs_list {env : Env} (m : EnvModel V env) {cv : Cv} (hcv : TCvFn m 
   | _ :: _, [], _, _, h => by simp [convArgs] at h
 
 /-- **Structure η** against a fully applied constructor `a`. -/
-def setaRule (env : Env) (cv : Cv) (wh : Val → Option Val) (inf : Val → Option TVal)
+def setaRule (env : Env) (cv : Cv) (wh : Val → Option Val) (inf : Val → Option Val)
     (a b : Val) : Option Bool :=
   match a.headArgs with
   | (.const c us, as) =>
     match env.find? c with
     | some (.ctorInfo cvc cnP cnF _) =>
       if as.length = cnP + cnF then
-        match inf b with
-        | some (.val tb) =>
+        match (if b.isLam = true then some none else (inf b).map some) with
+        | some (some tb) =>
           if tb.neverPi = false then some false
           else
             match wh tb with
@@ -71,14 +72,14 @@ def setaRule (env : Env) (cv : Cv) (wh : Val → Option Val) (inf : Val → Opti
                   else some false
                 | _, _ => some false
               | _ => some false
-        | some (.lamTy ..) => some false
+        | some none => some false
         | none => none
       else some false
     | _ => some false
   | _ => some false
 
 theorem setaRule_sound {env : Env} (m : EnvModel V env) {cv : Cv} {wh : Val → Option Val}
-    {inf : Val → Option TVal} (hcv : TCvFn m d cv) (hwh : RedFn m d wh) (hinf : InfFn m d inf)
+    {inf : Val → Option Val} (hcv : TCvFn m d cv) (hwh : RedFn m d wh) (hinf : IoFn m d inf)
     {a b : Val} (ha : a.GoodAt env d) (hb : b.GoodAt env d)
     (h : setaRule env cv wh inf a b = some true) : ConvAt m.M d a.rb b.rb := by
   unfold setaRule at h
@@ -92,6 +93,12 @@ theorem setaRule_sound {env : Env} (m : EnvModel V env) {cv : Cv} {wh : Val → 
       · rename_i hlen
         split at h
         · rename_i tb htb
+          have htb : inf b = some tb := by
+            split at htb
+            · exact nomatch htb
+            · rw [Option.map_eq_some_iff] at htb
+              obtain ⟨x, hx, hxe⟩ := htb
+              rw [hx, Option.some.inj hxe]
           obtain ⟨hib, htbG⟩ := hinf b _ hb htb
           split at h
           · exact nomatch h
@@ -127,7 +134,7 @@ theorem setaRule_sound {env : Env} (m : EnvModel V env) {cv : Cv} {wh : Val → 
                       rw [hwrb]; exact getAppArgs_const_spine _ _ _
                     intro φ
                     have hio : InferSemIO m.M φ d b.rb wtb.rb :=
-                      InferSemIO.red (InferAt.toIO hib φ) (hred φ) (Val.neverPi_rb hnp)
+                      InferSemIO.red (hib φ) (hred φ) (Val.neverPi_rb hnp)
                     exact DefEq.structEta_sound m hio Red.refl_sound Rules.Red.refl
                       (by rw [harb]; exact getAppFn_const_spine _ _ _) hctor
                       (by rw [hga, rbs_length]; exact hlen)
@@ -242,25 +249,27 @@ theorem unitRule_sound {env : Env} (m : EnvModel V env) {ul : Val → Option Boo
 /-- **The rules after λ-η**: S6 and the partial S7 (`extMore`), S7 in both orientations, S8. -/
 def moreStep (env : Env) (cv : Cv) (cu : Val → Val → Option Bool) (wh : Val → Option Val)
     (ap : Val → List Val → Option Val) (inf : Val → Option TVal)
-    (chk : Val → TVal → Val → Option Bool) : Cv :=
+    (chk : Val → TVal → Val → Option Bool) (infv : Val → Option Val) : Cv :=
   fun a b A =>
     orElse (extMore env cv cu wh ap a b A)
-      (orElse (setaRule env cv wh inf a b)
-        (orElse (setaRule env cv wh inf b a)
+      (orElse (setaRule env cv wh infv a b)
+        (orElse (setaRule env cv wh infv b a)
           (unitRule (unitLikeM env wh inf 64) inf chk a b A)))
 
 theorem moreStep_fn {env : Env} (m : EnvModel V env) {cv : Cv} {cu : Val → Val → Option Bool}
     {wh : Val → Option Val} {ap : Val → List Val → Option Val} {inf : Val → Option TVal}
-    {chk : Val → TVal → Val → Option Bool} (hcv : ∀ d, TCvFn m d cv) (hcu : UFn m d cu)
+    {chk : Val → TVal → Val → Option Bool} {infv : Val → Option Val}
+    (hcv : ∀ d, TCvFn m d cv) (hcu : UFn m d cu)
     (hwh : ∀ d, RedFn m d wh) (hap : ∀ d, AppFn m d ap) (hinf : ∀ d, InfFn m d inf)
-    (hchk : ChkFn m d chk) : TCvFn m d (moreStep env cv cu wh ap inf chk) := by
+    (hchk : ChkFn m d chk) (hinfv : IoFn m d infv) :
+    TCvFn m d (moreStep env cv cu wh ap inf chk infv) := by
   intro a b A ha hb hA h
   rcases orElse_true h with h | h
   · exact extMore_sound m hcv hcu hwh hap a b A ha hb hA h
   rcases orElse_true h with h | h
-  · exact (setaRule_sound m (hcv d) (hwh d) (hinf d) ha hb h).tc _
+  · exact (setaRule_sound m (hcv d) (hwh d) hinfv ha hb h).tc _
   rcases orElse_true h with h | h
-  · have h' := setaRule_sound m (hcv d) (hwh d) (hinf d) hb ha h
+  · have h' := setaRule_sound m (hcv d) (hwh d) hinfv hb ha h
     exact ConvAt.tc (fun φ => DefEq.symm_sound (h' φ)) _
   · exact unitRule_sound m (unitLikeM_sound m hwh hinf 64) (hinf d) hchk a b A ha hb hA h
 

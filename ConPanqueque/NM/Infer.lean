@@ -1,4 +1,4 @@
-import ConPanqueque.NM.Proj
+import ConPanqueque.NM.InferIO
 
 /-!
 # NM/Infer: type inference of the memo-free machine, at the full grade
@@ -23,7 +23,7 @@ variable (O : Oracle) (env : Env)
 
 /-- **One step of inference**, by the shape of the value. -/
 def inferStep (wh : Val → Option Val) (inf : Val → Option TVal)
-    (chk : Val → TVal → Val → Option Bool) : Val → Option TVal
+    (chk : Val → TVal → Val → Option Bool) (infv : Val → Option Val) : Val → Option TVal
   | .dummy => none
   | .sort u => some (.val (.sort (.succ u)))
   | .lit l => (litType env l).map .val
@@ -35,7 +35,7 @@ def inferStep (wh : Val → Option Val) (inf : Val → Option TVal)
     match inf h with
     | some Th => walkM wh inf chk Th args
     | none => none
-  | .proj s i subj => inferProj env wh inf (projGuardM env wh (guardRows env wh inf)) s i subj
+  | .proj s i subj => inferProj env wh inf (projGuardM env wh (guardRows env wh infv)) s i subj
   | .thunk (.letE ty v b) inst slots => inferLet wh inf chk ty v b inst slots
   | .thunk e inst slots =>
     match evalHeadArgs e ⟨inst, slots⟩ with
@@ -49,7 +49,7 @@ mutual
 /-- **`infer_val_full`**, without memo: the type value of a value, every check run. -/
 def inferM : Nat → Val → Option TVal
   | 0, _ => none
-  | n + 1, v => inferStep env (whnfM O env n) (inferM n) (checkM n) v
+  | n + 1, v => inferStep env (whnfM O env n) (inferM n) (checkM n) (inferIOM O env n) v
 /-- **The comparison of an inferred type value with a type** (`check_arg`): conversion, or the
 λ-against-`∀` check. -/
 def checkM : Nat → Val → TVal → Val → Option Bool
@@ -63,8 +63,10 @@ end Machine
 
 theorem inferStep_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     {wh : Val → Option Val} {inf : Val → Option TVal} {chk : Val → TVal → Val → Option Bool}
+    {infv : Val → Option Val}
     (hwh : ∀ d, RedFn m d wh) (hinf : ∀ d, InfFn m d inf) (hchk : ∀ d, ChkFn m d chk)
-    {v : Val} {T : TVal} (hv : v.GoodAt env d) (h : inferStep env wh inf chk v = some T) :
+    (hinfv : ∀ d, IoFn m d infv)
+    {v : Val} {T : TVal} (hv : v.GoodAt env d) (h : inferStep env wh inf chk infv v = some T) :
     TClaim m.M d v.rb T ∧ T.GoodAt env d := by
   have spine : ∀ (hd : Val) (args : List Val), v.rb = Expr.mkAppN hd.rb (rbs args) →
       hd.GoodAt env d → Goods env d args →
@@ -106,7 +108,7 @@ theorem inferStep_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
     obtain ⟨h1, h2⟩ := app_good_inv hv
     exact spine hd args (by rw [Val.rb]) h1 h2 h
   · exact inferProj_sound m (hwh d) (hinf d)
-      (fun entry us hg φ => projGuardM_sound m hwh (guardRows_fn m hwh hinf) hg φ) hv h
+      (fun entry us hg φ => projGuardM_sound m hwh (guardRows_fn m hwh hinfv) hg φ) hv h
   · exact inferLet_sound m (hinf d) hv h
   · rename_i e inst slots _
     split at h
@@ -132,7 +134,7 @@ theorem infer_check_sound {O : Oracle} {env : Env} (m : EnvModel V env)
       whnf_sound m hin (hO d) hx hxy
     refine ⟨fun d v T hv h => ?_, fun d a Ta A ha hA hT hG h => ?_⟩
     · rw [inferM] at h
-      exact inferStep_sound m hin hwh ihI ihC hv h
+      exact inferStep_sound m hin hwh ihI ihC (inferIO_sound m hin hO n) hv h
     · cases Ta with
       | val ta =>
         rw [checkM] at h
