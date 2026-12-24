@@ -516,9 +516,536 @@ theorem sim_iota {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.KeepsI
       · rintro s hI ⟨hr, s7', hI7', rfl, hle8⟩
         exact ⟨hr, (hA6.drop (mI + 1)).mono hI6.wf (hle7.trans hle8)⟩
 
+/-! ## The certificates (`iota_certs`, `12_red.pk:594-654`) -/
+
+/-- Pairwise conversion of two lists (the loops of `iota_certs`). -/
+def convAll2 (cv : Nat → Nat → K Bool) : List Nat → List Nat → K Bool
+  | [], [] => pure true
+  | a :: as, b :: bs =>
+    cv a b >>= fun r =>
+      match r with
+      | true => convAll2 cv as bs
+      | false => pure false
+  | _, _ => pure false
+
+theorem sim_convAll {cv : Nat → Nat → K Bool} {O : OracleS St} (hcv : CvSim env tr cv O.conv) :
+    ∀ (as bs : List Nat) (As Bs : List Val),
+      Sim env tr (fun s => VRs s as As ∧ VRs s bs Bs) (convAll2 cv as bs) (convAllS O As Bs) BR
+  | [], [], As, Bs => by
+    refine Sim.fix fun s0 hI0 ⟨ha, hb⟩ => ?_
+    obtain rfl := ha.nil
+    obtain rfl := hb.nil
+    rw [convAll2, convAllS]
+    exact Sim.pure fun _ _ _ => rfl
+  | a :: as, b :: bs, As, Bs => by
+    refine Sim.fix fun s0 hI0 ⟨ha, hb⟩ => ?_
+    obtain ⟨X, As', rfl, hx, has⟩ := ha.cons
+    obtain ⟨Y, Bs', rfl, hy, hbs⟩ := hb.cons
+    rw [convAll2, convAllS]
+    refine Sim.bindF ((hcv a b X Y).pre (by rintro s - rfl; exact ⟨hx, hy⟩))
+      fun r r' s1 hI1 hle1 hr => ?_
+    subst hr
+    cases r' with
+    | false => exact Sim.pure fun _ _ _ => rfl
+    | true =>
+      exact (sim_convAll hcv as bs As' Bs').pre (by
+        rintro s - rfl; exact ⟨has.mono hI0.wf hle1, hbs.mono hI0.wf hle1⟩)
+  | [], b :: bs, As, Bs => by
+    refine Sim.fix fun s0 hI0 ⟨ha, hb⟩ => ?_
+    obtain rfl := ha.nil
+    obtain ⟨Y, Bs', rfl, -, -⟩ := hb.cons
+    simp only [convAll2, convAllS]
+    exact Sim.pure fun _ _ _ => rfl
+  | a :: as, [], As, Bs => by
+    refine Sim.fix fun s0 hI0 ⟨ha, hb⟩ => ?_
+    obtain rfl := hb.nil
+    obtain ⟨X, As', rfl, -, -⟩ := ha.cons
+    simp only [convAll2, convAllS]
+    exact Sim.pure fun _ _ _ => rfl
+
+/-- **The loop over a nested rule's pins** (`:604-613`): each pin evaluated under the frame of
+the leading arguments built for it, and compared with the constructor's parameter. -/
+def pinsConv2 (ops : AtomOps) (k : Nat) (cv : Nat → Nat → K Bool) (i : Nat) (as : List Nat) :
+    List Nat → List Nat → K Bool
+  | [], [] => pure true
+  | pn :: pins, m :: ms =>
+    K.lift (frBuild pn i as) >>= fun fr =>
+      K.lift (eval ops false k pn fr) >>= fun pv =>
+        cv m pv >>= fun r =>
+          match r with
+          | true => pinsConv2 ops k cv i as pins ms
+          | false => pure false
+  | _, _ => pure false
+
+theorem NRs.length {a : Atoms} {ns : Array NEnt} : ∀ {l : List Nat} {l' : List Expr},
+    NRs a ns l l' → l.length = l'.length
+  | [], [], _ => rfl
+  | [], _ :: _, h => h.elim
+  | _ :: _, [], h => h.elim
+  | _ :: _, _ :: _, ⟨_, h⟩ => by rw [List.length_cons, List.length_cons, NRs.length h]
+
+theorem evalList_total {fr : Frame} : ∀ (ps : List Expr),
+    (∀ p ∈ ps, Covers p fr.slots ∧ p.hasFvar = false) → ∃ vs, evalList ps fr = some vs
+  | [], _ => ⟨[], rfl⟩
+  | p :: ps, h => by
+    obtain ⟨v, hv⟩ := eval_total (fr := trimFor p fr)
+      (trimFor_covers (h p List.mem_cons_self).1) (h p List.mem_cons_self).2
+    obtain ⟨vs, hvs⟩ := evalList_total ps fun q hq => h q (List.mem_cons_of_mem _ hq)
+    exact ⟨v :: vs, by rw [evalList, hv, hvs]⟩
+
+theorem sim_pinsConv {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
+    {cv : Nat → Nat → K Bool} {O : OracleS St} (hcv : CvSim env tr cv O.conv) {i : Nat}
+    {I : Inst} {as : List Nat} {As : List Val} :
+    ∀ (pins ms : List Nat) (Pins : List Expr) (Ms Ps : List Val),
+      evalList Pins ⟨I, As.reverse⟩ = some Ps → (∀ p ∈ Pins, Covers p As.reverse) →
+      Sim env tr (fun s => NRs s.atoms s.nodes pins Pins ∧
+          (i < s.atoms.nin ∧ s.atoms.inst i = I) ∧ VRs s as As ∧ VRs s ms Ms)
+        (pinsConv2 ops k cv i as pins ms) (convAllS O Ms Ps) BR
+  | [], [], Pins, Ms, Ps, hE, _ => by
+    refine Sim.fix fun s0 hI0 ⟨hp, _, _, hm⟩ => ?_
+    obtain rfl := hm.nil
+    cases Pins with
+    | cons _ _ => exact hp.elim
+    | nil =>
+      obtain rfl : Ps = [] := (Option.some.inj hE).symm
+      rw [pinsConv2, convAllS]
+      exact Sim.pure fun _ _ _ => rfl
+  | [], m :: ms, Pins, Ms, Ps, hE, _ => by
+    refine Sim.fix fun s0 hI0 ⟨hp, _, _, hm⟩ => ?_
+    obtain ⟨Y, Ms', rfl, -, -⟩ := hm.cons
+    cases Pins with
+    | cons _ _ => exact hp.elim
+    | nil =>
+      obtain rfl : Ps = [] := (Option.some.inj hE).symm
+      simp only [pinsConv2, convAllS]
+      exact Sim.pure fun _ _ _ => rfl
+  | pn :: pins, [], Pins, Ms, Ps, hE, _ => by
+    refine Sim.fix fun s0 hI0 ⟨hp, _, _, hm⟩ => ?_
+    obtain rfl := hm.nil
+    cases Pins with
+    | nil => exact hp.elim
+    | cons P Pins' =>
+      rw [evalList] at hE
+      split at hE
+      · obtain rfl := Option.some.inj hE
+        simp only [pinsConv2, convAllS]
+        exact Sim.pure fun _ _ _ => rfl
+      · exact nomatch hE
+  | pn :: pins, m :: ms, Pins, Ms, Ps, hE, hcov => by
+    refine Sim.fix fun s0 hI0 ⟨hp, hi, has, hm⟩ => ?_
+    obtain ⟨Y, Ms', rfl, hy, hms⟩ := hm.cons
+    cases Pins with
+    | nil => exact hp.elim
+    | cons P Pins' =>
+      obtain ⟨hP, hp'⟩ := hp
+      rw [evalList] at hE
+      split at hE
+      case h_2 => exact nomatch hE
+      rename_i v vs hv hvs
+      obtain rfl := Option.some.inj hE
+      rw [pinsConv2, convAllS]
+      refine Sim.bindLF (R := FR) ((sim_frBuild (e := P) (I := I)).pre (by
+        rintro s - rfl; exact ⟨hP, hi, has⟩)) fun fr s1 hI1 hle1 hfr => ?_
+      refine Sim.bindLF (R := VR) ((sim_evalP hops hk
+        (trimFor_covers (hcov P List.mem_cons_self)) hv).pre (by
+          rintro s - rfl
+          exact ⟨(show NR s0 pn P from hP).mono hI0.wf hle1, hfr⟩)) fun pv s2 hI2 hle2 hpv => ?_
+      have hle02 := hle1.trans hle2
+      refine Sim.bindF ((hcv m pv Y v).pre (by
+        rintro s - rfl; exact ⟨hy.mono hI0.wf hle02, hpv⟩)) fun r r' s3 hI3 hle3 hr => ?_
+      subst hr
+      have hle03 := hle02.trans hle3
+      cases r' with
+      | false => exact Sim.pure fun _ _ _ => rfl
+      | true =>
+        exact (sim_pinsConv hops hk hcv pins ms Pins' Ms' vs hvs
+          fun q hq => hcov q (List.mem_cons_of_mem _ hq)).pre (by
+            rintro s - rfl
+            exact ⟨hp'.mono hI0.wf hle03, ⟨Nat.lt_of_lt_of_le hi.1 hle03.atoms.nin,
+              by rw [hle03.atoms.inst i hi.1]; exact hi.2⟩, has.mono hI0.wf hle03,
+              hms.mono hI0.wf hle03⟩)
+
+/-- **The walk of the constructor's type along the major's arguments** (`:627-638`): each
+argument checked against the domain, then the codomain at it.  (The program infers the
+argument's type and then reads the domain; here the domain is read first, as L1 does.) -/
+def certWalk2 (ops : AtomOps) (k : Nat) (chk : Nat → Nat → K Bool) : Nat → List Nat →
+    K (Option Nat)
+  | ct, [] => pure (some ct)
+  | ct, a :: as =>
+    K.read (fun s => piKids s ct) >>= fun q =>
+      match q with
+      | none => pure none
+      | some (pd, pb, pf) =>
+        K.lift (eval ops false k pd pf) >>= fun dom =>
+          chk a dom >>= fun r =>
+            match r with
+            | false => pure none
+            | true => piCod2 ops k pb pf a >>= fun ct' => certWalk2 ops k chk ct' as
+
+theorem certWalkS_notPi {O : OracleS σ} {CT X : Val} {As : List Val} (h : kindV CT ≠ 6) :
+    certWalkS O CT (X :: As) = pure none := by
+  cases CT <;> first | rfl | exact absurd rfl h
+
+theorem sim_certWalk {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
+    {chk : Nat → Nat → K Bool} {O : OracleS St} (hchk : CvSim env tr chk O.check) :
+    ∀ (as : List Nat) (ct : Nat) (CT : Val) (As : List Val),
+      Sim env tr (fun s => VR s ct CT ∧ VRs s as As) (certWalk2 ops k chk ct as)
+        (certWalkS O CT As) OptR
+  | [], ct, CT, As => by
+    refine Sim.fix fun s0 hI0 ⟨hct, ha⟩ => ?_
+    obtain rfl := ha.nil
+    rw [certWalk2, certWalkS]
+    refine Sim.pure ?_
+    rintro s hI rfl
+    exact ⟨by rw [Option.map, hct.2], fun r hr => by obtain rfl := Option.some.inj hr; exact hct.1⟩
+  | a :: as, ct, CT, As => by
+    refine Sim.fix fun s0 hI0 ⟨hct, ha⟩ => ?_
+    obtain ⟨X, As', rfl, hx, has⟩ := ha.cons
+    rw [certWalk2]
+    refine Sim.readL0 fun _ _ => ?_
+    rcases piKids_spec hI0 hct with ⟨pd, pb, pf, ty, b, fr, hq, rfl, hcp, hnd, hnb, hf⟩ | ⟨hq, hk6⟩
+    case inr =>
+      rw [hq, certWalkS_notPi hk6]
+      exact Sim.pure fun _ _ _ => ⟨rfl, fun r hr => nomatch hr⟩
+    rw [hq]
+    dsimp only
+    obtain ⟨hcd, ⟨dom, hdom⟩, hcod⟩ := pi_evals hI0 hnd hnb hcp
+    have hXnd : X.isDummy = false := by
+      rw [← hx.2]; exact hI0.wf.absV_ne_dummy hx.1.1 hx.1.2
+    obtain ⟨hcb, C, hC⟩ := hcod X hXnd
+    rw [certWalkS]
+    have hdom' : NM.eval ty ⟨fr.inst, fr.slots⟩ = some dom := hdom
+    rw [hdom']
+    dsimp only
+    refine Sim.bindLF (R := VR) ((sim_evalP hops hk hcd hdom).pre (by
+      rintro s - rfl; exact ⟨hnd, hf⟩)) fun d s1 hI1 hle1 hd => ?_
+    refine Sim.bindF ((hchk a d X dom).pre (by
+      rintro s - rfl; exact ⟨hx.mono hI0.wf hle1, hd⟩)) fun r r' s2 hI2 hle2 hr => ?_
+    subst hr
+    have hle02 := hle1.trans hle2
+    cases r' with
+    | false => exact Sim.pure fun _ _ _ => ⟨rfl, fun r hr => nomatch hr⟩
+    | true =>
+      dsimp only
+      have hC' : NM.eval b (trimFor b ⟨fr.inst, X :: fr.slots⟩) = some C := hC
+      rw [hC']
+      dsimp only
+      refine Sim.bindLF (R := VR) ((sim_piCod hops hk hcb hC).pre (by
+        rintro s - rfl
+        exact ⟨hnb.mono hI0.wf hle02, hf.mono hI0.wf hle02, hx.mono hI0.wf hle02⟩))
+        fun ct' s3 hI3 hle3 hct' => ?_
+      exact (sim_certWalk hops hk hchk as ct' C As').pre (by
+        rintro s - rfl; exact ⟨hct', has.mono hI0.wf (hle02.trans hle3)⟩)
+
+/-- L1's `iotaCertsS` at the residual's spine. -/
+def certsResS (O : OracleS σ) (cnP mI rP : Nat) (args : List Val) (res : Val) : NM.M σ Bool :=
+  match res.headArgs with
+  | (.const _ _, rargs) =>
+    if rargs.length < cnP ∨ rargs.length - cnP ≠ mI - rP then pure false
+    else convAllS O (rargs.drop cnP) ((args.take mI).drop rP)
+  | _ => pure false
+
+theorem certsResS_of {O : OracleS σ} {cnP mI rP : Nat} {args : List Val} {res H : Val}
+    {xs : List Val} (h : res.headArgs = (H, xs)) :
+    certsResS O cnP mI rP args res =
+      if kindV H = 3 then
+        (if xs.length < cnP ∨ xs.length - cnP ≠ mI - rP then pure false
+          else convAllS O (xs.drop cnP) ((args.take mI).drop rP))
+      else pure false := by
+  unfold certsResS
+  rw [h]
+  cases H <;> rfl
+
+/-- L1's `iotaCertsS` from the residual on. -/
+def certsEndS (O : OracleS σ) (wc : Val → NM.M σ Val) (cnP mI rP : Nat) (args : List Val)
+    (res : Val) : NM.M σ Bool :=
+  if mI = rP then pure true
+  else
+    wc res >>= fun res' =>
+      if res' ≠ res then M.fail else certsResS O cnP mI rP args res
+
+/-- L1's `iotaCertsS` after the comparison of the parameters. -/
+def certsRestS (O : OracleS σ) (wc : Val → NM.M σ Val) (cvj : ConstantVal) (cnP : Nat)
+    (usj : List Level) (mI rP : Nat) (args margs : List Val) (r : Bool) : NM.M σ Bool :=
+  match r with
+  | false => pure false
+  | true =>
+    match NM.eval cvj.type (Frame.root (Inst.mk' cvj.levelParams usj)) with
+    | none => M.fail
+    | some ct =>
+      certWalkS O ct margs >>= fun o =>
+        match o with
+        | none => pure false
+        | some res => certsEndS O wc cnP mI rP args res
+
+theorem iotaCertsS_eq {O : OracleS σ} {wc : Val → NM.M σ Val} {rl : RecRule}
+    {cv : ConstantVal} {mI rP : Nat} {us : List Level} {cvj : ConstantVal} {cnP : Nat}
+    {usj : List Level} {args margs : List Val} :
+    iotaCertsS O wc rl cv mI rP us cvj cnP usj args margs =
+      if Level.isEquivList usj (fireLevels rl cv.levelParams us cvj.levelParams) = false ∨
+          usj.length ≠ cvj.levelParams.length then pure false
+      else
+        match fireParams rl cnP (Inst.mk' cv.levelParams us) args rP with
+        | none => M.fail
+        | some none => pure false
+        | some (some ps) =>
+          convAllS O (margs.take cnP) ps >>= certsRestS O wc cvj cnP usj mI rP args margs := by
+  unfold iotaCertsS
+  split
+  · rfl
+  · generalize fireParams rl cnP (Inst.mk' cv.levelParams us) args rP = fp
+    cases fp with
+    | none => rfl
+    | some q =>
+      cases q with
+      | none => rfl
+      | some ps =>
+        show _ >>= _ = _ >>= _
+        congr 1
+
+/-- **The end of `iota_certs`** (`:639-652`): where the recursor has indices, the residual
+reduced by `whnf_core` (it must not move: an internal error otherwise), its head a constant,
+the count of its arguments, and the indices compared. -/
+def certsEnd2 (o : Orc6) (wc2 : Nat → K Nat) (mi rp cnp : Nat) (args : List Nat) (res : Nat) :
+    K Bool :=
+  if mi = rp then pure true
+  else
+    wc2 res >>= fun res' =>
+      if res' ≠ res then K.fail .internal
+      else
+        K.read (fun s => ((rowD s (headArgs2 s res).1).kind, (headArgs2 s res).2)) >>= fun h =>
+          if h.1 = 3 then
+            (if h.2.length < cnp ∨ h.2.length - cnp ≠ mi - rp then pure false
+              else convAll2 o.conv (h.2.drop cnp) ((args.take mi).drop rp))
+          else pure false
+
+theorem sim_certsEnd {o : Orc6} {O : OracleS St} (ho : o.OK env tr O) {wc2 : Nat → K Nat}
+    {wcS : Val → NM.M St Val} (hwc : RedSim env tr wc2 wcS) (mi rp cnp : Nat)
+    (args : List Nat) (res : Nat) (Args : List Val) (Res : Val) :
+    Sim env tr (fun s => VR s res Res ∧ VRs s args Args) (certsEnd2 o wc2 mi rp cnp args res)
+      (certsEndS O wcS cnp mi rp Args Res) BR := by
+  unfold certsEnd2 certsEndS
+  by_cases hm : mi = rp
+  · rw [ite_pos' hm, ite_pos' hm]
+    exact Sim.pure fun _ _ _ => rfl
+  rw [ite_neg' hm, ite_neg' hm]
+  refine Sim.fix fun s0 hI0 ⟨hres, hargs⟩ => ?_
+  refine Sim.bindF ((hwc res Res).pre (by rintro s - rfl; exact hres))
+    fun res' Res' s1 hI1 hle1 hr' => ?_
+  by_cases hid : res' = res
+  case neg =>
+    rw [ite_pos' hid]
+    exact Sim.fail
+  subst hid
+  have hres1 := hres.mono hI0.wf hle1
+  obtain rfl : Res' = Res := by rw [← hr'.2, ← hres1.2]
+  simp only [ne_eq, not_true_eq_false, ↓reduceIte]
+  refine Sim.readL0 fun _ _ => ?_
+  obtain ⟨eX, hh, has⟩ := headArgs2_spec hI1 hres1
+  obtain ⟨r, hr⟩ := get_of_lt hh.2
+  rw [certsResS_of eX, kind_abs hI1.wf hr, rowD_of hr, List.length_map]
+  dsimp only
+  by_cases h3 : r.kind = 3
+  case neg =>
+    rw [ite_neg' h3, ite_neg' h3]
+    exact Sim.pure fun _ _ _ => rfl
+  rw [ite_pos' h3, ite_pos' h3]
+  by_cases hc : (headArgs2 s1 res').2.length < cnp ∨
+      (headArgs2 s1 res').2.length - cnp ≠ mi - rp
+  · rw [ite_pos' hc, ite_pos' hc]
+    exact Sim.pure fun _ _ _ => rfl
+  rw [ite_neg' hc, ite_neg' hc]
+  exact (sim_convAll ho.conv ((headArgs2 s1 res').2.drop cnp) ((args.take mi).drop rp)
+    (((headArgs2 s1 res').2.map (absV s1)).drop cnp) ((Args.take mi).drop rp)).pre (by
+    rintro s - rfl
+    exact ⟨VRs.drop ⟨has, rfl⟩ cnp, ((hargs.mono hI0.wf hle1).take mi).drop rp⟩)
+
+/-- **`iota_certs` after the comparison of the parameters** (`:623-652`): the constructor's
+type at the major's levels, the walk, the end. -/
+def certsRest2 (ops : AtomOps) (io : InstOps) (k : Nat) (o : Orc6) (wc2 : Nat → K Nat)
+    (cj lsj mi rp cnp : Nat) (args margs : List Nat) (r : Bool) : K Bool :=
+  match r with
+  | false => pure false
+  | true =>
+    K.read (fun s => s.ct cj) >>= fun ej =>
+      K.lift (instFrame io ej.lps lsj []) >>= fun cfr =>
+        K.lift (eval ops false k ej.ty cfr) >>= fun ct =>
+          certWalk2 ops k o.check ct margs >>= fun w =>
+            match w with
+            | none => pure false
+            | some res => certsEnd2 o wc2 mi rp cnp args res
+
+theorem sim_certsRest {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.KeepsInj)
+    (hio : io.OK) {k : Nat} {o : Orc6} {O : OracleS St} (ho : o.OK env tr O)
+    {wc2 : Nat → K Nat} {wcS : Val → NM.M St Val} (hwc : RedSim env tr wc2 wcS)
+    (cj lsj mi rp cnp : Nat) (args margs : List Nat) (r : Bool) (cvj : ConstantVal)
+    (cnP cnF : Nat) (cT : Name) (usj : List Level) (Args Margs : List Val) :
+    Sim env tr (fun s => env.find? (s.atoms.name cj) = some (.ctorInfo cvj cnP cnF cT) ∧
+        (lsj < s.atoms.nls ∧ s.atoms.lvls lsj = usj) ∧ VRs s args Args ∧ VRs s margs Margs)
+      (certsRest2 ops io k o wc2 cj lsj mi rp cnp args margs r)
+      (certsRestS O wcS cvj cnp usj mi rp Args Margs r) BR := by
+  unfold certsRest2 certsRestS
+  cases r with
+  | false => exact Sim.pure fun _ _ _ => rfl
+  | true =>
+    dsimp only
+    refine Sim.readLT fun s0 hI0 ⟨hf, hlsj, hargs, hmargs⟩ hct _ => ?_
+    obtain ⟨-, hty, htyN⟩ := hct.cty cj cvj cnP cnF cT hf
+    have hlps := hct.clps cj cvj cnP cnF cT hf
+    obtain ⟨-, -, -, hcl, -, -⟩ := hct.wf.consts _ (Env.find?_mem hf)
+    have hcov : Covers cvj.type (Frame.root (Inst.mk' cvj.levelParams usj)).slots :=
+      Covers.of_closed hcl _
+    have hFv : cvj.type.hasFvar = false := by rw [← htyN]; exact absN_noFvar hI0.wf.nodes _
+    obtain ⟨CT, hCT⟩ := eval_total hcov hFv
+    rw [hCT, hlps]
+    dsimp only
+    refine Sim.bindLF (b := Frame.root (Inst.mk' cvj.levelParams usj)) (R := FR)
+      ((sim_instFrame hio).pre (by
+        rintro s - rfl
+        exact ⟨hlsj.1, hlsj.2, ⟨fun _ hv => (nomatch hv), rfl⟩⟩)) fun fe s1 hI1 hle1 hfe => ?_
+    refine Sim.bindLF (R := VR) ((sim_evalP hops hk hcov hCT).pre (by
+      rintro s - rfl
+      exact ⟨(show NR s0 _ _ from ⟨hty, htyN⟩).mono hI0.wf hle1, hfe⟩))
+      fun ct s2 hI2 hle2 hct2 => ?_
+    have hle02 := hle1.trans hle2
+    refine Sim.bindF ((sim_certWalk hops hk ho.check margs ct CT Margs).pre (by
+      rintro s - rfl; exact ⟨hct2, hmargs.mono hI0.wf hle02⟩)) fun w W s3 hI3 hle3 hw => ?_
+    obtain ⟨rfl, hw2⟩ := hw
+    cases w with
+    | none => exact Sim.pure fun _ _ _ => rfl
+    | some res =>
+      exact (sim_certsEnd ho hwc mi rp cnp args res Args _).pre (by
+        rintro s - rfl
+        exact ⟨⟨hw2 res rfl, rfl⟩, hargs.mono hI0.wf (hle02.trans hle3)⟩)
+
+/-- **`iota_certs`** (`12_red.pk:594-654`): the major's levels against the comparand levels
+(and their count against the constructor's), the constructor's parameters against the pins of
+a nested rule or against the recursor's leading arguments, then the rest. -/
+def certs2 (ops : AtomOps) (io : InstOps) (cmp : LvlCmp) (k : Nat) (o : Orc6)
+    (wc2 : Nat → K Nat) (re : RuleEnt) (c cj i lsj cmpl : Nat) (args margs : List Nat) :
+    K Bool :=
+  K.read (fun s => (s.ct c, s.ct cj, cmp.eqs s.atoms lsj cmpl, (s.atoms.lvls lsj).length)) >>=
+    fun q =>
+    if q.2.2.1 = false ∨ q.2.2.2 ≠ q.2.1.nlps then pure false
+    else if re.fire = 1 then
+      (if re.pins.length ≠ q.2.1.cnp then pure false
+        else pinsConv2 ops k o.conv i (args.take q.1.rp) re.pins (margs.take q.2.1.cnp) >>=
+          certsRest2 ops io k o wc2 cj lsj q.1.mi q.1.rp q.2.1.cnp args margs)
+    else
+      (if args.length < q.2.1.cnp then pure false
+        else convAll2 o.conv (margs.take q.2.1.cnp) (args.take q.2.1.cnp) >>=
+          certsRest2 ops io k o wc2 cj lsj q.1.mi q.1.rp q.2.1.cnp args margs)
+
+theorem fireParams_flat {rl : RecRule} {cnP : Nat} {I : Inst} {args : List Val} {rP : Nat}
+    (h : ∀ lvls pins, rl.fire ≠ .nested lvls pins) :
+    fireParams rl cnP I args rP =
+      if args.length < cnP then some none else some (some (args.take cnP)) := by
+  unfold fireParams
+  split
+  · rename_i lvls pins hf; exact absurd hf (h lvls pins)
+  · rfl
+
+/-- **`iota_certs` is L1's `iotaCertsS`.** -/
+theorem sim_certs {ops : AtomOps} {io : InstOps} {cmp : LvlCmp} (hops : ops.OK)
+    (hk : ops.KeepsInj) (hio : io.OK) (hcmp : cmp.OK) {k : Nat} {o : Orc6} {O : OracleS St}
+    (ho : o.OK env tr O) {wc2 : Nat → K Nat} {wcS : Val → NM.M St Val}
+    (hwc : RedSim env tr wc2 wcS) : CertsSim env tr O wcS (certs2 ops io cmp k o wc2) := by
+  intro re c cj i lsj cmpl args margs rl cv mI rP isK rules us cvj cnP cnF cT usj Args Margs
+  unfold certs2
+  refine Sim.readLT fun s0 hI0 ⟨hrec, hrl, hfire, hf, hi, hlsj, hcm, hlen_us, hargs, hAlen,
+    hmargs, hMlen⟩ hct _ => ?_
+  obtain ⟨-, -, hmi, hrp, -, -⟩ := hct.recr c cv mI rP isK rules hrec
+  obtain ⟨hcnp, -, -⟩ := hct.ctor cj cvj cnP cnF cT hf
+  obtain ⟨hnl, -, -⟩ := hct.cty cj cvj cnP cnF cT hf
+  rw [iotaCertsS_eq]
+  simp only [hmi, hrp, hcnp, hnl, hcmp.eqs s0.atoms lsj cmpl hlsj.1 hcm.1, hlsj.2, hcm.2]
+  by_cases hc : Level.isEquivList usj (fireLevels rl cv.levelParams us cvj.levelParams) = false ∨
+      usj.length ≠ cvj.levelParams.length
+  · rw [ite_pos' hc, ite_pos' hc]
+    exact Sim.pure fun _ _ _ => rfl
+  rw [ite_neg' hc, ite_neg' hc]
+  have hlen : args.length = Args.length := by rw [← hargs.2, List.length_map]
+  have hrest : ∀ r r' s1, s0.Le s1 → r' = r →
+      Sim env tr (fun s => s = s1)
+        (certsRest2 ops io k o wc2 cj lsj mI rP cnP args margs r)
+        (certsRestS O wcS cvj cnP usj mI rP Args Margs r') BR := by
+    intro r r' s1 hle hr
+    subst hr
+    exact (sim_certsRest hops hk hio ho hwc cj lsj mI rP cnP args margs r' cvj cnP cnF cT usj
+      Args Margs).pre (by
+        rintro s - rfl
+        exact ⟨by rw [hle.atoms.name]; exact hf,
+          ⟨Nat.lt_of_lt_of_le hlsj.1 hle.atoms.nls, by rw [hle.atoms.lvls lsj hlsj.1]; exact hlsj.2⟩,
+          hargs.mono hI0.wf hle, hmargs.mono hI0.wf hle⟩)
+  have hflat : re.fire ≠ 1 → (∀ lvls pins, rl.fire ≠ .nested lvls pins) →
+      Sim env tr (fun s => s = s0)
+        (if re.fire = 1 then
+          (if re.pins.length ≠ cnP then pure false
+            else pinsConv2 ops k o.conv i (args.take rP) re.pins (margs.take cnP) >>=
+              certsRest2 ops io k o wc2 cj lsj mI rP cnP args margs)
+        else
+          (if args.length < cnP then pure false
+            else convAll2 o.conv (margs.take cnP) (args.take cnP) >>=
+              certsRest2 ops io k o wc2 cj lsj mI rP cnP args margs))
+        (match fireParams rl cnP (Inst.mk' cv.levelParams us) Args rP with
+          | none => M.fail
+          | some none => pure false
+          | some (some ps) =>
+            convAllS O (Margs.take cnP) ps >>= certsRestS O wcS cvj cnP usj mI rP Args Margs)
+        BR := by
+    intro h1 hnn
+    rw [ite_neg' h1, fireParams_flat hnn, hlen]
+    by_cases hlt : Args.length < cnP
+    · rw [ite_pos' hlt, ite_pos' hlt]
+      exact Sim.pure fun _ _ _ => rfl
+    rw [ite_neg' hlt, ite_neg' hlt]
+    dsimp only
+    refine Sim.bindF (R := BR) ?_ fun r r' s1 _ hle1 hr => hrest r r' s1 hle1 hr
+    exact (sim_convAll ho.conv (margs.take cnP) (args.take cnP) (Margs.take cnP)
+      (Args.take cnP)).pre (by rintro s - rfl; exact ⟨hmargs.take cnP, hargs.take cnP⟩)
+  unfold FireR at hfire
+  cases hfr : rl.fire with
+  | plain =>
+    rw [hfr] at hfire
+    exact hflat (by rw [hfire]; decide) (fun _ _ h => by rw [hfr] at h; exact nomatch h)
+  | levels lvls =>
+    rw [hfr] at hfire
+    exact hflat (by rw [hfire.1]; decide) (fun _ _ h => by rw [hfr] at h; exact nomatch h)
+  | nested lvls pins =>
+    rw [hfr] at hfire
+    obtain ⟨h1, -, hpins⟩ := hfire
+    rw [ite_pos' h1]
+    have hfp : fireParams rl cnP (Inst.mk' cv.levelParams us) Args rP =
+        if pins.length ≠ cnP then some none
+        else (evalList pins ⟨Inst.mk' cv.levelParams us, (Args.take rP).reverse⟩).map some := by
+      unfold fireParams; rw [hfr]
+    rw [hfp, hpins.length]
+    by_cases hpl : pins.length ≠ cnP
+    · rw [ite_pos' hpl, ite_pos' hpl]
+      exact Sim.pure fun _ _ _ => rfl
+    rw [ite_neg' hpl, ite_neg' hpl]
+    obtain ⟨-, -, -, -, -, hrecwf⟩ := hct.wf.consts _ (Env.find?_mem hrec)
+    obtain ⟨-, -, -, -, hnested⟩ := hrecwf cv mI rP isK rules rfl rl hrl
+    obtain ⟨hrPle, -⟩ := hct.wf.rules _ (Env.find?_mem hrec) cv mI rP isK rules rfl rl hrl
+    obtain ⟨-, -, hp', -⟩ := hnested lvls pins hfr
+    have hcovP : ∀ p ∈ pins, Covers p (Args.take rP).reverse := fun p hp =>
+      Covers.of_bounded (hp' p hp).2.2.2 (by
+        rw [List.length_reverse, List.length_take]; omega)
+        fun x hx => (hargs.take rP).nd hI0 x (List.mem_reverse.mp hx)
+    obtain ⟨Ps, hPs⟩ := evalList_total
+      (fr := ⟨Inst.mk' cv.levelParams us, (Args.take rP).reverse⟩) pins
+      fun p hp => ⟨hcovP p hp, (hp' p hp).1⟩
+    rw [hPs]
+    dsimp only [Option.map]
+    refine Sim.bindF (R := BR) ?_ fun r r' s1 _ hle1 hr => hrest r r' s1 hle1 hr
+    exact (sim_pinsConv hops hk ho.conv (i := i) (as := args.take rP) re.pins
+      (margs.take cnP) pins (Margs.take cnP) Ps hPs hcovP).pre (by
+      rintro s - rfl; exact ⟨hpins, hi, hargs.take rP, hmargs.take cnP⟩)
+
 end
 
 end NM.L2
 
 #print axioms NM.L2.iotaRule_spec
 #print axioms NM.L2.sim_iota
+#print axioms NM.L2.sim_certs
