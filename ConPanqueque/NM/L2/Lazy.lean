@@ -1313,6 +1313,77 @@ theorem sim_deltaPhase {stuck2 loop2 : Nat → Nat → Option Nat → K Bool}
           rintro s - rfl
           exact ⟨ha2.mono hI2.wf hle3, hb2, hA.mono hI0.wf ((hle1.trans hle2).trans hle3)⟩)
 
+/-! ## The round assembled -/
+
+/-- **What of one round of `cv_lazy` is not yet flat text**: the stuck phase, the same-head
+spine comparison (`app_rule`, which the δ phase also calls), and `one_sided` at a string
+literal (`str_lit_of_list` under the tests of the text). -/
+structure LzArms where
+  stuck : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → K Bool) → Nat → Nat →
+    Option Nat → K Bool
+  app : Nat → (Nat → Nat → Option Nat → K Bool) → Nat → Nat → K Bool
+  str : Nat → Nat → K (Option Nat)
+
+/-- Their statements, against the L1 text at the same fuel. -/
+structure LzArms.OK (L : LzArms) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) :
+    Prop where
+  stuck : ∀ n cv2 cu2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
+    CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
+    TCvSim env tr (L.stuck n cv2 cu2)
+      (stuckStepS (rcS (Policy.trace tr)) (convTS (Policy.trace tr) O env n)
+        (convUS (Policy.trace tr) O env n)
+        (moreStepS (rcS (Policy.trace tr)) env (convTS (Policy.trace tr) O env n)
+          (convUS (Policy.trace tr) O env n) (whnfS (Policy.trace tr) O env n)
+          (applyAllS (Policy.trace tr) O env n) (inferS (Policy.trace tr) O env n)
+          (checkS (Policy.trace tr) O env n) (inferIOS (Policy.trace tr) O env n))
+        (whnfS (Policy.trace tr) O env n) (whnfCoreS (Policy.trace tr) O env n false)
+        (applyAllS (Policy.trace tr) O env n)
+        (headTyS (inferS (Policy.trace tr) O env n) (inferIOS (Policy.trace tr) O env n)))
+  app : ∀ n cv2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
+    CvSim env tr (L.app n cv2)
+      (appRuleS (rcS (Policy.trace tr)) (convTS (Policy.trace tr) O env n)
+        (whnfS (Policy.trace tr) O env n)
+        (headTyS (inferS (Policy.trace tr) O env n) (inferIOS (Policy.trace tr) O env n)))
+  str : ∀ (wcf : Val → NM.M St Val) s u l Y,
+    Sim env tr (fun st => VR st s (.lit (.strVal l)) ∧ VR st u Y) (L.str s u)
+      (oneSidedS env wcf (.lit (.strVal l)) Y) OptR
+
+/-- **One round of `cv_lazy`** (`14_cv.pk`), in L1's order: the quick tests, the `Nat` rule,
+the literal step of either side, the δ phase.  It has the type of `CvArms.lazy`. -/
+def lazyArm (ops : AtomOps) (S : Steps) (li : LitOps) (cmp : LvlCmp) (k : Nat) (L : LzArms)
+    (n : Nat) (cv2 lz2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool) :
+    Nat → Nat → Option Nat → K Bool :=
+  lazyStep2 cmp (convPi2 ops k cv2)
+    (lamRule2 ops k cv2 cu2 (whnf2 ops S n) (applyAll2 ops S n))
+    (lazyRest2 (natRule2 li cv2) (natProbe2 (S.lit (whnf2 ops S n))) (whnfCore2 ops S n true)
+      lz2
+      (deltaPhase2 (L.stuck n cv2 cu2) (oneSided2 L.str (whnfCore2 ops S n false))
+        (fun v => unfoldM2 ops S n v >>= whnfCore2 ops S n true) (L.app n cv2) lz2))
+
+/-- **One round of `cv_lazy` on ids is L1's `lazyS` at fuel `n + 1`**: the statement of
+`CvArms.OK.lazy`, over the steps of the weak-head machine (`Steps.OK`), the numeral and
+level-comparison services, and `LzArms.OK`. -/
+theorem lazyArm_ok {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {S : Steps}
+    {O : OracleS St} (hS : S.OK env tr O) {li : LitOps} (hli : li.OK) {cmp : LvlCmp}
+    (hcmp : cmp.OK) {L : LzArms} (hL : L.OK env tr O) (k n : Nat)
+    (cv2 lz2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool)
+    (hcv : TCvSim env tr cv2 (convTS (Policy.trace tr) O env n))
+    (hlz : TCvSim env tr lz2 (lazyS (Policy.trace tr) O env n))
+    (hcu : CvSim env tr cu2 (convUS (Policy.trace tr) O env n)) :
+    TCvSim env tr (lazyArm ops S li cmp k L n cv2 lz2 cu2)
+      (lazyS (Policy.trace tr) O env (n + 1)) := by
+  obtain ⟨hap, hwc, hwh⟩ := knot_simF hops hk hS n
+  have hwhr := hwh.red
+  intro a b A X Y T
+  rw [lazyS, lazyStepS_eq]
+  exact sim_lazyStep hcmp (fun a b X Y => sim_convPi hops hk hcv a b X Y)
+    (sim_lamRule hops hk hcv hcu hwhr hap)
+    (sim_lazyRest (sim_natRule hli hcv)
+      (sim_natProbe (hS.lit _ _ hwhr)) (hwc true).red hlz
+      (sim_deltaPhase (hL.stuck n cv2 cu2 hcv hcu)
+        (sim_oneSided (hL.str _) (hwc false).red)
+        (sim_unfw (sim_unfoldM hS hap) (hwc true).red) (hL.app n cv2 hcv) hlz)) a b A X Y T
+
 end
 
 end NM.L2
@@ -1325,3 +1396,4 @@ end NM.L2
 #print axioms NM.L2.sim_unfoldM
 #print axioms NM.L2.sim_oneSided
 #print axioms NM.L2.sim_deltaPhase
+#print axioms NM.L2.lazyArm_ok
