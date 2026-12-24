@@ -526,4 +526,18 @@ def ogRun : Option (Bool × Bool × Bool) :=
   | _ => none
 #guard ogRun == some (true, true, true)
 
+/-! ## §20.3: the reader on the readback (λ descent, a `∀`-typed variable) -/
+
+/-- A proof variable `h : P`. -/
+def hP : Val := .var 1 vP
+/-- `fun _ : Prop => h` over `[h]`: a λ-closure whose body's head is bound in the frame. -/
+def lamH : Val := .lam prop (.bvar 1) Inst.id [hP]
+/-- A variable of type `∀ _ : Prop, P` (a `∀`-closure). -/
+def fPiP : Val := .var 2 (.pi prop (.bvar 1) Inst.id [vP])
+-- the head reader does not know; the reader on the readback answers "a proof"
+#guard readProof Env.empty readFuel lamH == none && readProof2 Env.empty lamH == some true
+#guard readProof Env.empty readFuel fPiP == none && readProof2 Env.empty fPiP == some true
+-- "not a proof" through a λ: `fun _ : Prop => P`
+#guard readProof2 Env.empty (.lam prop (.bvar 1) Inst.id [vP]) == some false
+
 end NM.Smoke

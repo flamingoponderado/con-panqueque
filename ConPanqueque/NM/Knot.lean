@@ -116,9 +116,9 @@ def isProofFullM (n : Nat) (v : Val) : Option Bool :=
       | some (.sort w) => some w.isAlwaysZero
       | some _ => some false
 
-/-- **`is_proof`**: the stored-data reader (`readProof`, both answers), else the full rows. -/
+/-- **`is_proof`**: the stored-data readers (`readProof2`, both answers), else the full rows. -/
 def isProofM (n : Nat) (v : Val) : Option Bool :=
-  match readProof env readFuel v with
+  match readProof2 env v with
   | some r => some r
   | none => isProofFullM O env n v
 
@@ -163,7 +163,7 @@ theorem isProofM_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ 
   split at h
   · rename_i r hr
     obtain rfl := Option.some.inj h
-    exact readProof_sound m hv hr
+    exact readProof2_sound m hv hr
   unfold isProofFullM at h
   split at h
   · exact nomatch h

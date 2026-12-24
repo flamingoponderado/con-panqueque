@@ -170,6 +170,38 @@ theorem readProof_sound {env : Env} (m : EnvModel V env) {n : Nat} {v : Val}
   intro φ hf σ hσ hw
   exact prf_core m _ v.rb (Nat.lt_succ_self _) hf hσ hw hpw hp
 
+/-! ## The reader on the readback (PROOF-ARCH §20.3): λ/`let` descent, `∀`-typed variables -/
+
+/-- **con-leche's reader on the readback of the value**: everything `proofPW` reads, i.e. also
+THROUGH a λ or `let` node (`proofPW (λ _. b) = proofPW b`, `proofPW (let _ := _; b) = proofPW b`),
+at a head bound in a frame (the readback has the slot's value there) and at a variable whose
+type is a `∀` (`typeSortPW` peels it), whatever value the type is. -/
+def readProofRb (env : Env) (v : Val) : Option Bool :=
+  pwAns (proofPW env.find? env.findTable? v.rb)
+
+theorem readProofRb_sound {env : Env} (m : EnvModel V env) {v : Val}
+    (h : readProofRb env v = some true) : PtAt m.M d v.rb := by
+  obtain ⟨pw, hpw, hp⟩ := pwAns_true h
+  intro φ hf σ hσ hw
+  exact prf_core m _ v.rb (Nat.lt_succ_self _) hf hσ hw hpw hp
+
+/-- **The readers of `is_proof`**: the head reader, and where it does not know, the reader on
+the readback. -/
+def readProof2 (env : Env) (v : Val) : Option Bool :=
+  match readProof env readFuel v with
+  | some r => some r
+  | none => readProofRb env v
+
+theorem readProof2_sound {env : Env} (m : EnvModel V env) {v : Val} (hv : v.GoodAt env d)
+    (h : readProof2 env v = some true) : PtAt m.M d v.rb := by
+  unfold readProof2 at h
+  split at h
+  · rename_i r hr
+    obtain rfl := Option.some.inj h
+    exact readProof_sound m hv hr
+  · exact readProofRb_sound m h
+
 end NM
 
 #print axioms NM.readProof_sound
+#print axioms NM.readProof2_sound
