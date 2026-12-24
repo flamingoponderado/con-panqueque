@@ -100,7 +100,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/S/Unit.lean` | `propTypeS`, `unitFieldsS`, `unitLikeS` | done (176) |
 | `NM/S/Proj.lean` | `formerSortS`, `projGuardS`, `guardRowsS`, `inferProjS` | done (372) |
 | `NM/S/InferIO.lean` | `piOfS`, `sortOfS`, `walkIOS`, `inferIOStepS` | done (322) |
-| `NM/S/Infer.lean` | `inferStepS`, `checkLamS_clos`, `inferIOS` (`tyio`), `inferS`/`checkS` (`tyf`, `chk`), `inferCheckS_sound`; `inferPS` (type with origin, `tyf` holds the pair), `inferPCheckS_sound` (20.2) | done (339) |
+| `NM/S/Infer.lean` | `inferStepS`, `checkLamS_clos`, `inferIOS` (`tyio`), `inferS`/`checkS` (`tyf`, `chk`), `inferCheckS_sound`; `inferPS` (type with origin, `tyf` holds the pair), `inferPCheckS_sound` (20.2); the node walk `inferNS` with `inferNPCheckS_sound` (PO-35; L2-ARCH 9.6) | done (699) |
 | `NM/S/Knot.lean` | `case3S`, `isProofS` (`prf`, cheap filter), `majorIsProofS`, `checkValS`, `stepOracleS`, `oracleAtS_sound` | done (258) |
 | `NM/S/ConvRules.lean` | `convPiS`, `extRuleS`, `lamsRuleS`, `convUStepS`, `appRuleS`, `natRuleS`, `unfoldS`, `oneSidedS`, `deltaPhaseS`, `lazyStepS`; `HdFnS`, `headTyS` (`IO_VAL` at a projection head, 20.4) | done (876) |
 | `NM/S/ConvEta.lean` | `setaRuleS`, `extMoreS`, `unitRuleS`, `moreStepS` | done (247) |
@@ -352,7 +352,7 @@ is right.
 | strict cheap grade with F1, F2 (18.1) | `inferIOStepS`, `inferIOS` (`tyio`) | `inferIOStepS_sound`, `inferIOS_sound` | L1 (both; F1 stateful only) |
 | guard rows of a projection | `projGuardS`, `guardRowsS`, `inferProjS` | `projGuardS_sound`, `guardRowsS_fn`, `inferProjS_sound` | L1 (both) |
 | an application value through its origin's node (`NM_ORGTY`, 19.3) | `orgThunk`, `inferPS` | `orgThunk_spec` | L1; the `tyt` key is the thunk value (21.4 item 4) |
-| inference on NODES instead of values (PO-35) | - (`inferNS`, to be written) | - | DECIDED (L2-ARCH decision 7): L1 gets the node walk, L2 refines it by equality; not started |
+| inference on NODES instead of values (PO-35) | `inferNS`, `inferNodeS`, `nodeStepS`, `nodeArgs`, `nodeKey` (`NM/S/Infer.lean`); the record driver `engineRecordS` on nodes | `inferNPCheckS_sound`, `nodeStepS_sound`, `inferNodeS_sound` | L1 (stateful), full grade (L2-ARCH decision 7, 9.6). Open: the cheap grade on nodes, one type column for both grades, `check_lam`'s memo placement (L2-ARCH 9.6 items 1, 2, 4) |
 | **`is_proof`** | | | |
 | `readProof2`: head reader (18.2), then `proofPW` of the readback (20.3) | `readProof`, `readProofRb`, `readProof2` | `readProof2_sound`; `readProof2_eq_rb` (`= readProofRb`) | L1 (both) |
 | computed by `fast_class` (node walk) | `nodePW`, `valPW`, `readNode` | `valPW_rb`, `readNode_eq` | term side L1; type side an L2 statement (21.3) |

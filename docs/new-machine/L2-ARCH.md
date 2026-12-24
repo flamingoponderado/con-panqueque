@@ -19,7 +19,11 @@ At the end of the unit nm-pancake was at 0794d90: `git diff eb8cb9e 0794d90` tou
 cited in section 10 for U4e (`src/00_defs.pk`, `02_lvl.pk`, `10_store.pk`, `11_eval.pk*`,
 `12_red.pk` are identical); it changes `src/50_fe_*.pk`, `51_fe_canon.pk`, `rt/ffi.c`, which
 bear on the unchecked `CtOK` rows (ingest) only. `LAYOUT-CHANGES.md` was committed in ae2bb1b
-with the text read here.
+with the text read here. Fifth unit (L1 `inferNS`): `13_tc.pk` read in full and `nm_check`
+(`14_cv.pk:534-550`) at nm-pancake 8ed485f; `git diff 0794d90 8ed485f` leaves `13_tc.pk`,
+`14_cv.pk`, `10_store.pk`, `11_eval.pk*` identical and adds two explicit errors to `core_step`
+(`12_red.pk:44-45,66-67`), which discharge one deviation of section 8.
+`docs/LAYOUT-CHANGES.md` re-read at the end of the unit: unchanged (44 lines).
 
 ## 1. Decisions
 
@@ -85,7 +89,9 @@ with the text read here.
    against the same row (`TyRowS`) from the lemmas of `walkPS`/`inferStepS`; `inferPS` at an
    application value with a usable origin calls it (it already types `orgThunk`). L2's
    `infer` then refines `inferNS` by equality. Estimated L1 cost: 600–1,000 lines, no new
-   semantic lemma (`orgThunk_spec`, `PendRow.*` are there). Not started.
+   semantic lemma (`orgThunk_spec`, `PendRow.*` are there). DONE for the full grade (fifth
+   unit, section 9.6): 395 lines net, no new semantic lemma. The cheap grade's node walk and
+   five differences from the Pancake text are open (9.6).
 8. **Which origins are recorded is a choice of the policy, not of the machine** (replaces
    "the origin hook as a parameter of the knots", section 6 item 3). The knots already take
    a `Policy`, applied at every write to the state AFTER the write, and a policy may drop any
@@ -378,7 +384,8 @@ rates of section 9.2.
 | U4a | `L2/Beta` | `frMake` (`fr_for`/`fr_open`/`fr_make_n` as one interned trimmed frame), `betaTarget2`, `betaStep2`, `betaStep2_sim` | 3 (`peelLams`, `betaTarget`, `betaStep`) | 184 (done) |
 | L1 | `NM/S/Core`, `NM/S/State` | flush between records; `St.clk`, `Policy.trace` | - | 40 (done) |
 | L1 | `NM/S/State` | `putOrgs` applies the policy at every call (decision 9) | - | 5 (done) |
-| L1 | `NM/S/*` | `inferNS` (decision 7) | - | 600–1,000 (not started) |
+| L1 | `NM/S/Infer`, `S/InferRules`, `S/Kit`, `S/Proj`, `S/Core` | `inferNS` (decision 7), full grade: `nodeKey`, `nodeArgs`, `nodeStepS`, `inferNodeS`, `inferNS` in the knot with `inferPS`/`checkS`, the record driver on nodes | - | +395 net (done) |
+| L1 | `NM/S/*` | the rest of 9.6: cheap grade on nodes (`infer(n, env, 0)`), one type column for both grades, `check_lam`'s memo placement | - | 400–700 (not started) |
 | U4b | `L2/Eval` (in place), `L2/Subst` | the two copies of `eval` (`wr`), `Fr` (origin frame of a run, `Atoms.Inj` kept), `fresh2` | 1 (`fresh`) | +209 in `Eval`, +36 in `Beta`, +24 in `Subst` (done) |
 | U4c | `L2/Tab` | monad `K`, `Sim` and its rules, `Inv`, `TRel`, the columns `wcc`/`w`/`red`, the budget, the origin hook | 8 (table operations, `tick`, `putOrgs`) | 635 (done) |
 | U4d | `L2/Whnf` | the knot `applyAll2`/`whnfCore2`/`whnf2` over `Steps`; `knot_sim` | 6 (`applyAllS`, `whnfCoreS`, `whnfS`, `memo`, `forceThunkS`, `applyHeadS`) | 594 (done) |
@@ -422,10 +429,9 @@ rates of section 9.2.
   RESOLVED by decision 12: `TRel` unchanged; the Pancake-side relation of a column is a
   lookup relation; obligation (b) there (fixed points) is open.
 - `core2` fails (`Err.internal`) at a value that is not a thunk, an application or a
-  projection, and at a thunk over a node that is neither an application nor a `let`;
-  `core_step` reads such a value as a projection resp. as a `let`. The Pancake proof needs
-  "`core_step` is called on `V_APP`/`V_PROJ`/`V_THUNK` only" (true of its two callers by the
-  tag test before the call) and "a thunk's node is `N_APP` or `N_LET`".
+  projection, and at a thunk over a node that is neither an application nor a `let`.
+  DISCHARGED at nm-pancake 8ed485f: `core_step` throws `E_INTERNAL` in both cases
+  (`12_red.pk:44-45,66-67`).
 - `unf2`, `delta2`, `projCtor2` read `LLLEN` of a level list as the length of its denotation
   and `CNLPS` as a stored number (`CtOK.defn`: it is the length of `lps`).
 - `delta2` passes the NAMES `(ct c).lps` to the instance service; Pancake passes the list id
@@ -448,7 +454,7 @@ rates of section 9.2.
 - Literals: node tags `N_NAT..N_BYTES` map to value tags by `t - 6`; L2 has one `lit kind x`
   row with the same `kind` on both sides.
 
-## 9. Status (2026-12-24, after the fourth unit)
+## 9. Status (2026-12-24, after the fifth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
@@ -484,6 +490,8 @@ rates of section 9.2.
 | **`steps_ok`**, **`knot_sim'`** | `L2/Lit` | `Steps.OK` for the steps of the flat machine; the knot simulates L1's at every fuel, for `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK` and `Sub.OK` |
 | `st0_wf`, `ops0_ok`, `run6_l1` | `L2/Smoke` (not in the default build) | `State.WF` (with `NodesOK` on seven nodes) and `AtomOps.OK` have models; `eval_sim` applied to a concrete run |
 | `nm_modelS` (re-proved) | `NM/S/Core` | unchanged statement; `nmCoreS.Run` now admits a flush before a record |
+| `nodeVal_good`, `nodeKey_good`, `nodeArgs_spec`, `nodeStepS_sound`, `inferNodeS_sound`, **`inferNPCheckS_sound`** | `NM/S/Infer` (L1, fifth unit) | the node walk `inferNS` is sound with the type memo at the node's key, in one knot with `inferPS` and `checkS`, at every fuel and depth, for every policy |
+| `nm_modelS` (re-proved, fifth unit) | `NM/S/Core` | unchanged statement and axioms; `engineRecordS` types the type and the value as nodes under the root frame |
 
 Executable checks (`L2/Smoke`, `#guard`): `eval` on the seven nodes (rows created, one spine
 row for a two-argument application, `ev`/`org`/`cval`/leaf-cache entries, a second run is a
@@ -500,7 +508,11 @@ force, β rounds, the three memos, the projection loop, the budget tick, ζ, `fo
 head cases of `core_step`, projection of a constructor application, the literal reductions,
 unfoldability, δ with `VUNF`.
 
-L1 statement changes: none in `nm_model`, `nm_modelS` (text and axioms). Third unit:
+L1 statement changes: none in `nm_model`, `nm_modelS` (text and axioms). Fifth unit, changed
+definitions that `nm_modelS` mentions through `nmCoreS`: `engineRecordS` (nodes), `inferPS`
+(thunks and closures go to `inferNS`), `checkS` (the body of a λ-type is typed as a node),
+`inferLetS` (the declared type is typed before the value), the `inf` parameter of the five
+rules of `S/InferRules`. The memo-free machine (`nm_model`) is untouched. Third unit:
 `putOrgs` applies the policy also for an empty list (decision 9). Changed definitions
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
@@ -550,6 +562,7 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Lit` (numerals, `reduce_nat`, closing the knot) | 545: 150 definitions and statements, 395 proof | 6 | 91 |
 | `L2/Smoke` | 278 | - | - |
 | L1 (flush, clock, trace policy) | 40 | - | - |
+| L1 `inferNS`, full grade (fifth unit) | +533/−124 over `S/Infer`, `S/InferRules`, `S/Kit`, `S/Proj`, `S/Core`: 110 definitions and statements, 290 proof | 5 new (`nodeKey`, `nodeArgs`, `nodeStepS`, `inferNodeS`, `inferNS`), 7 changed | 80 per new function |
 
 - A table that memoises a pure function costs about 90 lines once its row is stated in the
   monotone form; the estimate (150) was high. The proof change in the function that uses it
@@ -574,6 +587,12 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Fifth unit: the estimate below is unchanged (no L2 line was added); the L1 item `inferNS`
+came in at 395 lines for the full grade against 600–1,000 estimated for both grades, and 9.6
+adds 400–700 of L1 work that the estimate did not contain (one type column, the memo of
+`check_lam`). U5 cannot start before 9.6 items 1–3 are settled, because each of them changes
+which table entries exist, i.e. `TRel`.
 
 **17–27k lines for L2 ⟶ L1** (was 18–30k; done: 6,161 with the smoke module, 5,883
 without). U4e is at 1,651 of an estimated 3,000–4,500 with ι and the literal projections
@@ -617,7 +636,13 @@ before. U9 and U10 as before.
 
 ### 9.5 Next piece
 
-After the fourth unit: (1) U4e-5, ι, over `Orc2` (section 7): first the recursor columns in
+After the fifth unit: (1) 9.6 items 1–3 (L1, or a Pancake edit where 9.6 says so); (2) the
+cheap grade on nodes (9.6 item 4); (3) then U5 in this order: `tyf` as L2 state (`T_TYT` with
+the full bit, the `ty` column, `T_TYO` for the origins) with its row in `TRel`; `nodeKey` on
+ids (`frFor` then the row of the thunk/closure: needs `absF_inj`); `infer2` for the leaf
+cases and binders; `infer_app` without the telescope mode, then the telescope mode as a
+refinement (6 item 5); `check_lam`. U4e-5/U4e-6 (ι, literal projections) are independent of
+this and can go in parallel. List after the fourth unit: (1) U4e-5, ι, over `Orc2` (section 7): first the recursor columns in
 `CEnt`/`CtOK` (`CMI`, `CRP`, `CF_ISK`, rules with constructor id, field count, body node,
 fire mode, pins; `CINDUCT`, `CCNP`, `CF_ETA`, never-zero data), then `peek_ctor`/
 `is_ctor_app`/`lit_to_ctor`/`prepare_major`, then the two rescues, then the certificates,
@@ -638,6 +663,73 @@ The Pancake packing facts β adds to section 10: `fr_open` and `fr_make_n` build
 `frMake` interns (in particular `fr_make_n` fails with `E_INTERNAL` where a used binding is
 `0`, and L2a does not fail there: L2 fails more often is allowed, the Pancake failing more
 often than L2a is a refinement L2b must state as "fails or agrees").
+
+### 9.6 L1 inference after `inferNS` against `nm-pancake/src/13_tc.pk` (8ed485f)
+
+What the fifth unit did (L1, `NM/S`). `inferNS n e fr` is `infer(n, env, 1)` with `G_CHEAP`
+clear: a bound variable and a constant are typed as values (`inferPS` of the looked-up resp.
+evaluated value: `infer_val`); a sort and a literal directly, without a memo; every other
+node through `tyf` at `nodeKey e fr`, the value `thunk e` over `trimFor e fr` (for a `λ`/`∀`
+node the closure, which is the same key the value walk uses), the step under the trimmed
+frame: binders and `let` type their sub-nodes under the frames the Pancake text builds
+(`fresh (vds slots) dom`, `trimFor b (x :: slots)`), an application types its head NODE and
+walks the argument NODES under the application's frame (`nodeArgs`: each argument is its
+value with the computation `inferNS a fr`), a projection types the subject's node.
+`inferPS` on a thunk or a closure IS `inferNS` on its node and frame (no memo of its own:
+the Pancake column `ty` of such a value is a second cache of the same entry); on an
+application value with a usable origin it is `inferNS` at the origin; `checkS`'s λ-rule and
+the root body of the λ-type walk type the body as a node; the record driver types the
+record's type and value as nodes (`nm_check`). The rules of `S/InferRules` were generalised
+in place: their `inf` argument takes (node, frame, value) with the claim `InfEFnS` (the value
+walk ignores the node, the node walk ignores the value), and the spine walk takes
+`List (Val × M TVal)`. The pure `eval`s the rules perform where Pancake does not evaluate
+(the body of a λ under its variable, argument values the codomain does not mention) stay in
+L1: they have no effect on the state; L2 must show they return (`eval_total` from coverage of
+the frame, an `Inv` conjunct U5 needs: "every frame id covers the nodes it is used with").
+Fuel: a value typed through its node costs one more level; one fixture of `NM/Smoke` needed
+oracle level 28 instead of 24, nothing else changed.
+
+Differences that remain between L1 and the Pancake text, in the order they block U5:
+
+1. **One type column for both grades.** `infer_val_io` returns `VTY(v)` whenever it is set,
+   also when it was written by the full grade; `infer_val_full_x` types a value with tag
+   below `V_LAM` BY `infer_val_io`, and at the end writes `VTY(v)` only if it is still `0`
+   (`13_tc.pk:739-740`): after a cheap inference of `v`, the full grade keeps the CHEAP type
+   value and sets `VF_FULL`, and returns it from then on. L1 has two tables (`tyio`, `tyf`)
+   with two claims. To be decided: (a) L1 lemma "an io-grade type of a subject that has a
+   full-grade type is a full-grade type" (then `tyf` may hold the io value; whether
+   `InferIOAt` and `InferAt` combine that way was NOT checked), with `inferPS` reading
+   `tyio` first and `inferIOS` reading `tyf`; or (b) the Pancake stores the full type in a
+   second column. The same question for `T_TYT`: an entry written by the cheap grade
+   (`full` bit clear) is OVERWRITTEN by the full grade (`tab_put` on a present key), a full
+   entry is returned to the cheap grade (`13_tc.pk:553`).
+2. **`check_lam` (`13_tc.pk:308-339`) against `checkS`/`checkLamS`.** Pancake: `whnf` of the
+   type only if its tag is not `V_PI`; not a `∀` → `0`; domains compared (`d != d2` →
+   `cv`) BEFORE the `T_CHKM` read; a failed domain comparison returns `0` without a memo
+   write; then the memo; the recursive call on the body's λ-type is `check_lam` itself.
+   L1: the memo `chk` encloses the domain comparison and stores `false` for a non-`∀` and
+   for a failed comparison; `checkLamS` calls `wh` again on the already reduced type.
+   Cheapest: edit Pancake (memo read before the domain comparison, store the `0`s); else
+   `ChkRowS` becomes "if the domains convert at `d`, then the check holds at `d`"
+   (est. 150–250 lines in `S/State`, `S/Infer`).
+3. **`check_arg`'s identity test** (`ta == d` → accepted, `13_tc.pk:305`) and `check_lam`'s
+   (`tb != cod`, `13_tc.pk:331`): L1 calls `O.conv`; equal if `conv` at identical values returns `true`
+   without a table write (to be read off `convTS` when U6 starts).
+4. **The cheap grade on nodes** (`infer(n, env, 0)`: `N_LAM` fails, `N_APP`/`N_LET` are
+   typed through their value and stored with the `full` bit clear, `N_PI`/`N_PROJ` recurse
+   at the cheap grade) is not in L1: `inferIOS` types values. Needed where the engine runs
+   with `G_CHEAP` set (`is_proof_full`, `infer_val_p`, `pi_cod_og`, `check_lam` under the
+   flag). Depends on item 1.
+5. **A `V_LAMTY` VALUE in a type position** (`check_lam`: `ta == V_LAMTY → conv_pi`;
+   `infer_val_io` and `infer_val_full_x` at `V_LAMTY`; `conv_lamty`): L1's λ-types are
+   `TVal.lamTy`, never a `Val`. L2 needs the invariant "no `V_LAMTY` id reaches a `Val`
+   position" for the branches L1 does not have, or L1 gets them.
+6. Already listed as refinements (section 6): the telescope mode of `infer_app` (item 5),
+   `va = 0` for an unused variable (item 8), the canonical-variable memo `VW(w)` of
+   `pi_cod_og` at a λ-type (cheap grade only).
+7. Hooks: L1 calls `rc` at every domain, codomain, `let` part (PROOF-ARCH 21.1); the Pancake
+   node walk writes origins only at the codomain of the full walk (`pi_cod_og(w, x, 1)`,
+   `evalw_n`). Under `Policy.trace` each L1 hook is one ghost snapshot in L2; nothing to do.
 
 ## 10. Facts the Pancake program must satisfy that L2 assumes and nobody has checked against the source
 
@@ -693,4 +785,10 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `nat_arg`: a `V_CONST` operand is `0` iff its id is `G_P_NAT_ZERO` and its level list is `0` | `rawNat2` | read at eb8cb9e (`12_red.pk:149-155`) |
 | the `whnf` loop after `reduce_nat`: a literal result ends the loop, any other result is the next `cur` | `whnf2` calls `whnf2` on the result (a literal returns at once) | read at eb8cb9e (`12_red.pk:93-104`) |
 | `VWCC`/`VW` values are fixed points of the column (decision 12 (b)) | Pancake proof of the two loops | not proved in L2 |
+| `infer(n, env, 1)`: `N_BVAR` → `infer_val(fr_lookup)`; `N_SORT` → `intern(V_SORT, succ(linst))` without a memo; `N_CONST` → `infer_val(eval)`; literals → the type constant under the flag; else `T_TYT` at `(fr_for(env, n), n)`, the step, `tab_put` with the grade bit | `inferNodeS`, `nodeKey` | read at 8ed485f (`13_tc.pk:528-617`) |
+| `infer_app`: the head is the innermost non-application node, typed by `infer(h, f, full)`; arguments in order, each `infer(a, f, 1)` then `pi_dom`, `check_arg`, the codomain; the walk's origin starts from `og_of_subject` only for a `N_BVAR` head with a λ-type and is stored at the node's key | `nodeArgs`, `nodeStepS`, `walkPS` | read at 8ed485f (`13_tc.pk:361-440`); the telescope mode is section 6 item 5 |
+| `N_LAM`, `N_PI`, `N_LET`: sub-nodes typed under `f` resp. `fr_open(b, f, fresh(FVD(f), d))` resp. `fr_open(c, f, eval(v, f))`; `let`: declared type first, then the value | `inferLamS`, `inferPiS`, `inferLetS` with the node walk | read at 8ed485f (`13_tc.pk:565-610`) |
+| `infer_val_full_x`: `V_THUNK`/`V_PI`/`V_LAM` → `infer(VA, VB, 1)`; `V_APP` with `VORG` whose `T_EV` entry is the value → `infer` at the origin | `inferPS` | read at 8ed485f (`13_tc.pk:693-742`) |
+| `nm_check`: `infer(ty, root, 1)`, `ensure_sort`, the `Prop` test for a theorem, `eval(ty)`, `infer(vl, root, 1)`, `check_lam` or `cv` | `engineRecordS` | read at 8ed485f (`14_cv.pk:534-550`); L1 evaluates the value before typing it (pure) |
+| the `ty` column and `VF_FULL` of a thunk or closure value hold what `T_TYT` holds at `(VB, VA)` | `inferPS` has no memo of its own at such a value | not checked (9.6) |
 | field widths: `nargs ≤ 65535`, value ids below `2^27`, frame ids, node ids in 32 bits | `Err.cap` in `mkApp2`, `vCap`, `fCap` | caps modelled for `nargs` and the two stores only |
