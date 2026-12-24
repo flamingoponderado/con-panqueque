@@ -1,5 +1,6 @@
 import ConPanqueque.NM.Iota
 import ConLeche.Model.Rules.RedSoundLit
+import ConLeche.Verify.EnvExt.Reads
 
 /-!
 # NM/Lit: literal steps
@@ -13,8 +14,13 @@ import ConLeche.Model.Rules.RedSoundLit
 * `projLit` — field 0 of `String` at a string literal (`reduce_proj_core`, §3.6); row
   `Red.strProj_sound`.
 
-Not here (PROOF-ARCH §9): the byte array rules (`ByteArray.size`, get-as-`Nat`, field 0 of
-`ByteArray`), the size limits (errors of the flat layer), the budgeted probe
+* `reduceByte` — `ByteArray.size` and get-as-`Nat` on a byte array literal (rows
+  `Red.byteSize_sound`, `Red.byteGet_sound`); `projLit` also covers field 0 of `ByteArray`
+  (`Red.byteProj_sound`); `reduceLit` is `reduceNat` then `reduceByte`.
+* `strOfListVal` — a string literal's old constructor form, for conversion
+  (`Red.strOfList_soundU`).
+
+Not here (PROOF-ARCH §9): the size limits (errors of the flat layer), the budgeted probe
 `reduce_nat_probe`.
 -/
 
@@ -179,15 +185,150 @@ theorem reduceNat_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
     · exact nomatch h
   · exact nomatch h
 
-/-! ## Projection of a string literal -/
+/-! ## Closed nodes as values -/
 
-/-- `reduce_proj_core` at a string literal: field 0 of `String` is the byte array literal of
-the UTF-8 bytes. -/
+/-- A closed, resolving node under the root frame of the identity instance reads back as
+itself. -/
+theorem evalClosed_good {env : Env} {e : Expr} {v : Val} (hcl : e.looseBVarsBounded 0 = true)
+    (hr : Verify.Res env e) (h : eval e (Frame.root Inst.id) = some v) :
+    v.rb = e ∧ v.Good env := by
+  obtain ⟨h1, h2⟩ := eval_good (fr := Frame.root Inst.id) ⟨trivial, Covers.of_closed hcl _⟩ hr
+    trivial h
+  refine ⟨?_, h2⟩
+  rw [h1]
+  show clos e Inst.id (rbs []) = e
+  rw [clos, rbs, Expr.instantiateList_nil]
+  exact Expr.instantiateLevelParams_nil e
+
+theorem natLitStored_of_byte {env : Env} (h : byteLitStored env = true) :
+    natLitStored env = true := by
+  simp only [byteLitStored, Bool.and_eq_true] at h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨h, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := h
+  exact h
+
+/-! ## Byte array acceleration -/
+
+/-- A byte array literal reading. -/
+def Val.rawBytes? : Val → Option ByteArray
+  | .lit (.byteArrayVal b) => some b
+  | _ => none
+
+theorem Val.rawBytes?_rb {v : Val} {b : ByteArray} (h : v.rawBytes? = some b) :
+    rawByteLit? v.rb = some b := by
+  unfold Val.rawBytes? at h
+  split at h
+  · exact h
+  · exact nomatch h
+
+/-- `reduce_nat`'s byte array cases: `ByteArray.size` and get-as-`Nat`. -/
+def reduceByte (env : Env) (wh : Val → Option Val) (v : Val) : Option (Option Val) :=
+  match v with
+  | .app (.const c []) [a] =>
+    if c = byteArraySizeName ∧ byteLitStored env = true then
+      match wh a with
+      | none => none
+      | some w =>
+        match w.rawBytes? with
+        | some b => some (some (.lit (.natVal b.size)))
+        | none => some none
+    else some none
+  | .app (.const c []) [a, i] =>
+    if c = byteArrayGetAsNatName ∧ byteLitStored env = true then
+      match wh a with
+      | none => none
+      | some wa =>
+        match wa.rawBytes? with
+        | none => some none
+        | some b =>
+          match wh i with
+          | none => none
+          | some wi =>
+            match wi.rawNat? with
+            | none => some none
+            | some n => some (some (.lit (.natVal (byteGetAsNat b n))))
+    else some none
+  | _ => some none
+
+theorem reduceByte_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+    {wh : Val → Option Val} {v r : Val} (hv : v.Good env)
+    (hwh : ∀ x y, x.Good env → wh x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
+    (h : reduceByte env wh v = some (some r)) : RedRow m.M v.rb r.rb ∧ r.Good env := by
+  unfold reduceByte at h
+  split at h
+  · rename_i c a
+    obtain ⟨-, hargs⟩ := Val.headArgs_good (v := .app (.const c []) [a]) hv rfl
+    have ha := hargs a List.mem_cons_self
+    split at h
+    · rename_i hc
+      obtain ⟨rfl, hst⟩ := hc
+      split at h
+      · exact nomatch h
+      · rename_i w hw
+        obtain ⟨hrow, -⟩ := hwh a w ha hw
+        split at h
+        · rename_i b hb
+          obtain rfl := Option.some.inj (Option.some.inj h)
+          exact ⟨fun φ d => Red.byteSize_sound m (hin φ) hst (hrow φ d) (Val.rawBytes?_rb hb),
+            natLit_good (natLitStored_of_byte hst) _⟩
+        · exact nomatch h
+    · exact nomatch h
+  · rename_i c a i
+    obtain ⟨-, hargs⟩ := Val.headArgs_good (v := .app (.const c []) [a, i]) hv rfl
+    have ha := hargs a List.mem_cons_self
+    have hi := hargs i (List.mem_cons_of_mem _ List.mem_cons_self)
+    split at h
+    · rename_i hc
+      obtain ⟨rfl, hst⟩ := hc
+      split at h
+      · exact nomatch h
+      · rename_i wa hwa
+        obtain ⟨hrowa, -⟩ := hwh a wa ha hwa
+        split at h
+        · exact nomatch h
+        · rename_i b hb
+          split at h
+          · exact nomatch h
+          · rename_i wi hwi
+            obtain ⟨hrowi, -⟩ := hwh i wi hi hwi
+            split at h
+            · exact nomatch h
+            · rename_i n hn
+              obtain rfl := Option.some.inj (Option.some.inj h)
+              exact ⟨fun φ d => Red.byteGet_sound m (hin φ) hst (hrowa φ d)
+                  (Val.rawBytes?_rb hb) (hrowi φ d) (Val.rawNat?_rb hn),
+                natLit_good (natLitStored_of_byte hst) _⟩
+    · exact nomatch h
+  · exact nomatch h
+
+/-- **Literal acceleration**: `reduce_nat` with its byte array cases. -/
+def reduceLit (env : Env) (wh : Val → Option Val) (v : Val) : Option (Option Val) :=
+  match reduceNat env wh v with
+  | some none => reduceByte env wh v
+  | r => r
+
+theorem reduceLit_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+    {wh : Val → Option Val} {v r : Val} (hv : v.Good env)
+    (hwh : ∀ x y, x.Good env → wh x = some y → RedRow m.M x.rb y.rb ∧ y.Good env)
+    (h : reduceLit env wh v = some (some r)) : RedRow m.M v.rb r.rb ∧ r.Good env := by
+  unfold reduceLit at h
+  split at h
+  · exact reduceByte_sound m hin hv hwh h
+  · exact reduceNat_sound m hin hv hwh h
+
+/-! ## Projection of a literal -/
+
+/-- `reduce_proj_core` at a literal: field 0 of `String` at a string literal is the byte array
+literal of the UTF-8 bytes; field 0 of `ByteArray` at a byte array literal is its data, as a
+value. -/
 def projLit (env : Env) (s : Name) (i : Nat) (c : Val) : Option Val :=
   match c with
   | .lit (.strVal str) =>
     if s = stringName ∧ i = 0 ∧ strLitStored env = true ∧ strTableOk env = true then
       some (.lit (.byteArrayVal str.toUTF8))
+    else none
+  | .lit (.byteArrayVal b) =>
+    if s = byteArrayName ∧ i = 0 ∧ byteLitStored env = true ∧ byteTableOk env = true then
+      eval (byteLitData b) (Frame.root Inst.id)
     else none
   | _ => none
 
@@ -206,6 +347,36 @@ theorem projLit_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInput
       simp only [Val.Res, Verify.Res, Expr.constsResolve]
       exact hst.1.1
     · exact nomatch h
+  · rename_i b
+    split at h
+    · rename_i hc
+      obtain ⟨rfl, rfl, hst, ht⟩ := hc
+      obtain ⟨h1, h2⟩ := evalClosed_good (byteLitData_looseBVars b 0) (Verify.res_byteLitData hst) h
+      refine ⟨fun φ d => ?_, h2⟩
+      rw [h1]
+      exact Red.byteProj_sound m (hin φ) hst ht
+    · exact nomatch h
+  · exact nomatch h
+
+/-! ## A string literal's old constructor form (for conversion) -/
+
+/-- `String.ofList [Char.ofNat c₁, …]` as a value, where `ofListOn` holds. -/
+def strOfListVal (env : Env) (s : String) : Option Val :=
+  if ofListOn env = true then eval (strLitOfList s) (Frame.root Inst.id) else none
+
+theorem strOfListVal_sound {env : Env} (m : EnvModel V env) {s : String} {r : Val}
+    (hl : (Val.lit (.strVal s)).Good env) (h : strOfListVal env s = some r) :
+    RedRowU m.M (Val.lit (.strVal s)).rb r.rb ∧ r.Good env := by
+  unfold strOfListVal at h
+  split at h
+  · rename_i ho
+    have hres := hl.res
+    rw [Val.Res] at hres
+    obtain ⟨h1, h2⟩ := evalClosed_good (strLitOfList_looseBVars s 0)
+      (Verify.res_strLitOfList hres ho) h
+    refine ⟨fun φ d => ?_, h2⟩
+    rw [h1]
+    exact Red.strOfList_soundU m ho
   · exact nomatch h
 
 end NM
@@ -213,3 +384,5 @@ end NM
 #print axioms NM.reduceNat_sound
 #print axioms NM.projLit_sound
 #print axioms NM.litToCtor_sound
+#print axioms NM.reduceLit_sound
+#print axioms NM.strOfListVal_sound

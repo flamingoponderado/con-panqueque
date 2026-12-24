@@ -9,13 +9,13 @@ fuel, WITHOUT the memo tables (`wcc`, `w`, `red`, `unf`) and without the probe b
 rescues of a major call.
 
 * `coreStep` — one step of `whnf_core`: ζ, forcing a thunk over an application (β),
-  projection of a constructor application or a string literal, ι (`iotaFire` on the major
+  projection of a constructor application or a literal, ι (`iotaFire` on the major
   prepared by `prepareMajor`), a projection-headed spine whose head moves, and the RAW SPINE
   rule of PROOF-ARCH §8.1 variant A: an application value whose head is a λ-closure or a thunk
   is `apply_all` of its head to its arguments.
 * `whnfCore n cheap` — iterate `coreStep`; when stuck and not `cheap`, unblock a projection
   head by the full `whnf` of its subject.
-* `whnf` — `whnfCore`, then `reduceNat`, then δ (`deltaStep` and `apply_all`), repeated.
+* `whnf` — `whnfCore`, then `reduceLit` (`Nat` and byte array acceleration), then δ (`deltaStep` and `apply_all`), repeated.
 
 `whnf_sound`: for every sound oracle and every fuel, a successful run is a `RedRow` between
 readbacks and keeps `Val.Good`.
@@ -103,7 +103,7 @@ theorem deltaStep_sound {env : Env} (m : EnvModel V env) {v body : Val} {args : 
 
 /-! ## Projection -/
 
-/-- `reduce_proj_core`: a constructor application, else a string literal. -/
+/-- `reduce_proj_core`: a constructor application, else a literal. -/
 def projRed (env : Env) (s : Name) (i : Nat) (c : Val) : Option Val :=
   match projStep env s i c with
   | some r => some r
@@ -367,7 +367,7 @@ def whnfM : Nat → Val → Option Val
       | some e1 =>
         if e1 ≠ v then whnfM n e1
         else
-          match reduceNat env (whnfM n) v with
+          match reduceLit env (whnfM n) v with
           | none => none
           | some (some e2) => whnfM n e2
           | some none =>
@@ -481,7 +481,7 @@ theorem machine_sound {O : Oracle} {env : Env} (m : EnvModel V env)
       split at h
       · exact nomatch h
       · rename_i e2 hn
-        obtain ⟨h3, h4⟩ := reduceNat_sound m hin hv ihH hn
+        obtain ⟨h3, h4⟩ := reduceLit_sound m hin hv ihH hn
         obtain ⟨h5, h6⟩ := ihH e2 r h4 h
         exact ⟨h3.trans h5, h6⟩
       · split at h

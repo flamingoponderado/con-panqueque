@@ -62,7 +62,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Ok.lean` | `Val.Good`, `EvalRel`, the `eval`/`evalTop` fields of `MachineSound` | done (70) |
 | `NM/Oracle.lean` | `Oracle`, `Oracle.Sound` (what whnf asks of inference and conversion), `PtRow`, `InferRowIO`, `Goods` | done (102) |
 | `NM/Iota.lean` | `certWalk`, `convAll`, `fireParams`, `iotaCerts`, `iotaFire` and `iotaFire_sound` (ι on a constructor major, case 3 certificates) | done (651) |
-| `NM/Lit.lean` | `litToCtor`, `reduceNat` (`Nat.succ`, binary operations), `projLit` (string literal) | done (215); byte arrays to do |
+| `NM/Lit.lean` | `litToCtor`, `reduceNat` (`Nat.succ`, binary operations), `reduceByte`, `reduceLit`, `projLit` (string and byte array literals), `strOfListVal` | done (388) |
 | `NM/Rescue.lean` | `peekCtor`, `rescueK`, `rescueEta`, `majorToCtor`, `Val.neverPi`, `InferSemIO.red` | done (399) |
 | `NM/Whnf.lean` | `coreStep`, `prepareMajor`, `deltaStep`, `unfoldable`, `applyAllM`/`whnfCoreM`/`whnfM` over fuel, `machine_sound`, `whnf_sound` | done (523), memo-free |
 | `NM/State.lean` | machine state, monad, `Inv`, `stable`, `mono`, supports | to do |
@@ -320,7 +320,7 @@ Stage 2, unit 1 (done):
   `core_model` unchanged in statement and still proved.
 - `evalRel_sound`, `evalTop_sound`: the `eval` and `evalTop` fields for the concrete `eval`.
 
-Stage 2, unit 2 (done; `NM/Oracle`, `Iota`, `Lit`, `Rescue`, `Whnf`, 1890 lines). Everything
+Stage 2, unit 2 (done; `NM/Oracle`, `Iota`, `Lit`, `Rescue`, `Whnf`, `OracleKit`, 2147 lines). Everything
 is relative to an oracle `O` with `hO : O.Sound m` (section 10) and to
 `hin : ∀ φ, RulesInputs m φ` (from `OffBase`, con-leche's `rulesInputsS_of`):
 
@@ -334,8 +334,12 @@ is relative to an oracle `O` with `hO : O.Sound m` (section 10) and to
   (`teleArity_sound` from `peelPis`), C3 (`certWalk_sound`, by `CertsF.cert_sound`), residual
   and C4, `m.ctor_arity`; the reduct is `RecRule.iotaReduct` by `RuleWF` and `Covers.stripLams`.
 - `litToCtor_sound` (`Red.natLit_soundU`), `reduceNat_sound` (`Red.natSucc_sound`,
-  `Red.natOp_sound`; gate `natLitStored env`), `projLit_sound` (`Red.strProj_sound`; gates
-  `strLitStored`, `strTableOk`).
+  `Red.natOp_sound`; gate `natLitStored env`), `reduceByte_sound` (`Red.byteSize_sound`,
+  `Red.byteGet_sound`; gate `byteLitStored env`), `reduceLit_sound`, `projLit_sound`
+  (`Red.strProj_sound`, gates `strLitStored`, `strTableOk`; `Red.byteProj_sound`, gates
+  `byteLitStored`, `byteTableOk`, the data built by `eval` of `byteLitData`),
+  `strOfListVal_sound` (`Red.strOfList_soundU`, a `RedRowU`; the rule itself is fired by
+  conversion, unit 4).
 - `rescueK_sound` (K rule; the major-type comparison is run, the proof reads only
   `Oracle.isProof`), `rescueEta_sound` (`Red.rescueEta_sound`), `majorToCtor_sound`,
   `prepareMajor_sound`.
@@ -380,9 +384,6 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 2):
 
 Not in L1 yet (unit 2 leftovers, none blocks units 3–5):
 
-- byte arrays (`ByteArray.size`, get-as-`Nat`, field 0 of `ByteArray`: `Red.byteSize_sound`,
-  `byteGet_sound`, `byteProj_sound`; the last needs `byteLitData` as a value);
-- `Red.strOfList_soundU` (a conversion rule, unit 4);
 - the size limits of `reduce_nat` (errors of the flat layer) and the budgeted probe
   `reduce_nat_probe`/`burn` (L1 state; conversion's concern);
 - the memos (`NM/WhnfMemo.lean` over `NM/State.lean`);
