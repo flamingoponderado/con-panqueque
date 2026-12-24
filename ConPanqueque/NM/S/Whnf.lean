@@ -286,6 +286,36 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         refine Triple.bind hred fun e2 ⟨h6, h7⟩ => ?_
         exact (ihH d e2 h7).mono fun r ⟨h8, h9⟩ => ⟨h6.trans h8, h9⟩
 
+/-- **`unfold(v)` as conversion calls it** (`12_red.pk`, `unfold`; `cv_lazy` of `14_cv.pk`):
+the machine's δ step, the text `whnfS` has inline: the memo `red` is read; at a miss one unit
+of the budget is spent, the origins of the stored value's evaluation are recorded,
+`apply_all` runs and `red` is written.  It fails where the head is not an unfoldable
+definition (`cv_lazy` calls it at an unfoldable side only). -/
+def unfoldMS (P : Policy) (O : OracleS St) (env : Env) (n : Nat) (v : Val) : M St Val :=
+  match deltaStep env v with
+  | none => M.fail
+  | some (body, args) =>
+    memo (getRed v) (putRed P v)
+      (tick >>= fun _ => putOrgs P (orgsDelta env v) >>= fun _ => applyAllS P O env n body args)
+
+theorem unfoldMS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+    (hO : ∀ d, O.Sound m d (St.Inv env m.M)) (n d : Nat) :
+    RedFnS m d (St.Inv env m.M) (unfoldMS P O env n) := by
+  intro v hv
+  unfold unfoldMS
+  split
+  · exact Triple.fail
+  rename_i body args hd
+  refine memo_spec (Row := RedRowS env m.M v) (Pd := fun d => v.GoodAt env d)
+    (Q := fun d r => RedAt m.M d v.rb r.rb ∧ r.GoodAt env d) (getRed_spec v)
+    (fun r hr => putRed_spec hr) (fun r hr => (redRow_iff hv).mp hr)
+    (fun r hr => (redRow_iff hv).mpr hr) (fun d' hv' => ?_) hv
+  obtain ⟨h3, h4, h5⟩ := deltaStep_sound m hv' hd
+  refine Triple.bind tick_spec fun _ _ => ?_
+  refine Triple.bind (putOrgs_spec (d := d') (orgsDelta_good m.wf v)) fun _ _ => ?_
+  exact ((machineS_sound m hin hO n d').1 body args h4 h5).mono
+    fun e2 ⟨h6, h7⟩ => ⟨h3.cond.trans h6, h7⟩
+
 end NM
 
 #print axioms NM.machineS_sound

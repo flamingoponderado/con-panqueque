@@ -181,7 +181,8 @@ def lazyS : Nat → Val → Val → Option Val → M St Bool
     lazyStepS (rcS P) env (convTS n) (lazyS n) (convUS n)
       (moreStepS (rcS P) env (convTS n) (convUS n) (whnfS P O env n) (applyAllS P O env n)
         (inferS P O env n) (checkS P O env n) (inferIOS P O env n)) (whnfS P O env n)
-      (whnfCoreS P O env n true) (whnfCoreS P O env n false) (applyAllS P O env n)
+      (whnfCoreS P O env n true) (whnfCoreS P O env n false) (unfoldMS P O env n)
+      (applyAllS P O env n)
       (headTyS (inferS P O env n) (inferIOS P O env n)) (natProbeS P O env n)
       (probeB abbrevBudget) a b A
 /-- **The unconditional comparison**. -/
@@ -297,6 +298,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         (moreStepS (rcS P) env (convTS P O env n) (convUS P O env n) (whnfS P O env n)
           (applyAllS P O env n) (inferS P O env n) (checkS P O env n) (inferIOS P O env n))
         (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false)
+        (unfoldMS P O env n)
         (applyAllS P O env n) (headTyS (inferS P O env n) (inferIOS P O env n))
         (natProbeS P O env n) (probeB abbrevBudget) a b A from by
           funext a b A; rw [lazyS]]
@@ -304,7 +306,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         (moreStepS_fn m rcS_fn ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1
           (hinf.2 d) (inferIOS_sound m hin hO n d))
         (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
-        (fun d => (hmach d).1) (headTyS_fn (hinf.1 d) (inferIOS_sound m hin hO n d))
+        (unfoldMS_sound m hin hO n d) (fun d => (hmach d).1) (headTyS_fn (hinf.1 d) (inferIOS_sound m hin hO n d))
         (fun v o hv => natProbeS_sound m hin hO hv o)
         (fun c Q h => probeB_spec h)
     · rw [show convUS P O env (n + 1) = convUStepS (rcS P) (convTS P O env n)

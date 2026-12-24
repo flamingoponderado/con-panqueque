@@ -281,10 +281,13 @@ theorem lamsRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     · exact Triple.fail
   · exact Triple.fail
 
-/-- **The unconditional comparison** (`convUStep`): both sides are inferred, left then right. -/
+/-- **The unconditional comparison** (`convUStep`): identical values are equal outright
+(`conv_u`, `14_cv.pk`: `if a == b { return 1; }`); else both sides are inferred, left then
+right. -/
 def convUStepS (rc : Expr → Frame → M σ Unit)
     (cv : CvS σ) (cu : Val → Val → M σ Bool) (inf : Val → M σ TVal)
-    (chk : Val → TVal → Val → M σ Bool) (a b : Val) : M σ Bool := do
+    (chk : Val → TVal → Val → M σ Bool) (a b : Val) : M σ Bool :=
+  if a = b then pure true else do
   let Ta ← inf a
   let Tb ← inf b
   match Ta, Tb with
@@ -302,6 +305,10 @@ theorem convUStepS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     UFnS m d I (convUStepS rc cv cu inf chk) := by
   intro a b ha hb
   unfold convUStepS
+  split
+  · rename_i he
+    subst he
+    exact Triple.pure fun _ _ => DefEq.refl_soundU
   refine Triple.bind (hinf a ha) fun Ta hTa => ?_
   obtain ⟨hca, hTaG⟩ := hTa
   refine Triple.bind (hinf b hb) fun Tb hTb => ?_
@@ -603,29 +610,22 @@ theorem natRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : 
 
 /-! ## δ -/
 
-/-- **`whnf_core(unfold(v), cheap)`** (`unfoldM`). -/
-def unfoldS (env : Env) (ap : Val → List Val → M σ Val) (wc : Val → M σ Val) (v : Val) :
-    M σ Val :=
-  match deltaStep env v with
-  | some (body, args) => do
-    let r ← ap body args
-    wc r
-  | none => M.fail
+/-- **`whnf_core(unfold(v))`** (`14_cv.pk`: `var x = unfold(a); a = whnf_core(x);`).  `unf` is
+the machine's δ step (`unfoldMS`: the memo `red`, the budget tick, the origins of the stored
+value's evaluation, `apply_all`); the rule is proved for every reduction. -/
+def unfoldS (unf : Val → M σ Val) (wc : Val → M σ Val) (v : Val) : M σ Val :=
+  unf v >>= fun r => wc r
 
 theorem unfoldS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
-    {ap : Val → List Val → M σ Val} {wc : Val → M σ Val} (hap : AppFnS m d I ap)
-    (hwc : RedFnS m d I wc) : RedFnS m d I (unfoldS env ap wc) := by
+    {unf : Val → M σ Val} {wc : Val → M σ Val} (hunf : RedFnS m d I unf)
+    (hwc : RedFnS m d I wc) : RedFnS m d I (unfoldS unf wc) := by
   intro v hv
   unfold unfoldS
-  split
-  · rename_i body args hd
-    obtain ⟨h1, h2, h3⟩ := deltaStep_sound m hv hd
-    refine Triple.bind (hap body args h2 h3) fun r' hr' => ?_
-    obtain ⟨h4, h5⟩ := hr'
-    exact (hwc r' h5).mono fun r hr => ⟨(h1.cond.trans h4).trans hr.1, hr.2⟩
-  · exact Triple.fail
+  refine Triple.bind (hunf v hv) fun r' hr' => ?_
+  exact (hwc r' hr'.2).mono fun r hr => ⟨hr'.1.trans hr.1, hr.2⟩
 
-/-- **`one_sided`** (`oneSided`).  `none`: nothing changed. -/
+/-- **`one_sided`** (`oneSided`).  `none`: nothing changed.  At a string literal the constructor
+form is returned as built (`str_lit_of_list`, `14_cv.pk`: no `whnf_core` of it). -/
 def oneSidedS (env : Env) (wcf : Val → M σ Val) (s u : Val) : M σ (Option Val) :=
   match s with
   | .lit (.strVal str) =>
@@ -633,9 +633,7 @@ def oneSidedS (env : Env) (wcf : Val → M σ Val) (s u : Val) : M σ (Option Va
     | .app (.const c []) [_] =>
       if c = stringOfListName then
         match strOfListVal env str with
-        | some r => do
-          let r' ← wcf r
-          pure (some r')
+        | some r => pure (some r)
         | none => pure none
       else pure none
     | _ => pure none
@@ -657,10 +655,9 @@ theorem oneSidedS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wcf 
       · split
         · rename_i r hr
           obtain ⟨h1, h2⟩ := strOfListVal_sound m hs hr
-          refine Triple.bind (hwcf r h2) fun r' hr' => ?_
           refine Triple.pure fun s₂ h => ?_
           obtain rfl := Option.some.inj h
-          exact ⟨h1.cond.trans hr'.1, hr'.2⟩
+          exact ⟨h1.cond, h2⟩
         · exact Triple.pure fun _ h => nomatch h
       · exact Triple.pure fun _ h => nomatch h
     · exact Triple.pure fun _ h => nomatch h
@@ -734,7 +731,7 @@ when the constant has a regular hint and through `pr` (the knot's budgeted probe
 abbreviation; the memo-free machine has the regular case only. -/
 def deltaPhaseS (rc : Expr → Frame → M σ Unit)
     (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ)
-    (wh wc wcf : Val → M σ Val) (ap : Val → List Val → M σ Val)
+    (wh wc wcf unf : Val → M σ Val) (ap : Val → List Val → M σ Val)
     (inf : Val → M σ TVal) (pr : M σ Bool → M σ Bool) (a b : Val) (A : Option Val) : M σ Bool :=
   match unfoldable env a, unfoldable env b with
   | none, none => stuckStepS rc cv cu more wh wcf ap inf a b A
@@ -743,21 +740,21 @@ def deltaPhaseS (rc : Expr → Frame → M σ Unit)
     match o with
     | some b₂ => loop a b₂ A
     | none => do
-      let a₂ ← unfoldS env ap wc a
+      let a₂ ← unfoldS unf wc a
       loop a₂ b A
   | none, some _ => do
     let o ← oneSidedS env wcf a b
     match o with
     | some a₂ => loop a₂ b A
     | none => do
-      let b₂ ← unfoldS env ap wc b
+      let b₂ ← unfoldS unf wc b
       loop a b₂ A
   | some (ra, reg, ca), some (rb, _, cb) =>
     if rankGt ra rb then do
-      let a₂ ← unfoldS env ap wc a
+      let a₂ ← unfoldS unf wc a
       loop a₂ b A
     else if rankGt rb ra then do
-      let b₂ ← unfoldS env ap wc b
+      let b₂ ← unfoldS unf wc b
       loop a b₂ A
     else
       orElseS
@@ -765,29 +762,30 @@ def deltaPhaseS (rc : Expr → Frame → M σ Unit)
           (if reg = true then appRuleS rc cv wh inf a b else pr (appRuleS rc cv wh inf a b))
         else pure false)
         (do
-          let a₂ ← unfoldS env ap wc a
-          let b₂ ← unfoldS env ap wc b
+          let a₂ ← unfoldS unf wc a
+          let b₂ ← unfoldS unf wc b
           loop a₂ b₂ A)
 
 theorem deltaPhaseS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc)
-    {cv loop more : CvS σ} {cu : Val → Val → M σ Bool} {wh wc wcf : Val → M σ Val}
+    {cv loop more : CvS σ} {cu : Val → Val → M σ Bool} {wh wc wcf unf : Val → M σ Val}
     {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
     (hcv : ∀ d, TCvFnS m d I cv) (hloop : TCvFnS m d I loop) (hcu : UFnS m d I cu)
     (hmore : TCvFnS m d I more) (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
-    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : HdFnS m d I inf)
+    (hwcf : RedFnS m d I wcf) (hunf0 : RedFnS m d I unf) (hap : ∀ d, AppFnS m d I ap)
+    (hinf : HdFnS m d I inf)
     {pr : M σ Bool → M σ Bool}
     (hpr : ∀ (c : M σ Bool) (Q : Prop), Triple I c (fun r => r = true → Q) →
       Triple I (pr c) fun r => r = true → Q) :
-    TCvFnS m d I (deltaPhaseS rc env cv loop cu more wh wc wcf ap inf pr) := by
+    TCvFnS m d I (deltaPhaseS rc env cv loop cu more wh wc wcf unf ap inf pr) := by
   intro a b A ha hb hA
-  have hunf := unfoldS_sound (env := env) m (hap d) hwc
-  have left : Triple I (unfoldS env ap wc a >>= fun a₂ => loop a₂ b A) fun r => r = true →
+  have hunf := unfoldS_sound (env := env) m hunf0 hwc
+  have left : Triple I (unfoldS unf wc a >>= fun a₂ => loop a₂ b A) fun r => r = true →
       TcAt m.M d a.rb b.rb (A.map Val.rb) := by
     refine Triple.bind (hunf a ha) fun a₂ h₂ => ?_
     exact (hloop a₂ b A h₂.2 hb hA).mono fun r hr hl =>
       TcAt.red h₂.1 (redAt_refl _ _ _) (hr hl)
-  have right : Triple I (unfoldS env ap wc b >>= fun b₂ => loop a b₂ A) fun r => r = true →
+  have right : Triple I (unfoldS unf wc b >>= fun b₂ => loop a b₂ A) fun r => r = true →
       TcAt m.M d a.rb b.rb (A.map Val.rb) := by
     refine Triple.bind (hunf b hb) fun b₂ h₂ => ?_
     exact (hloop a b₂ A ha h₂.2 hA).mono fun r hr hl =>
@@ -845,7 +843,7 @@ theorem natStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInpu
 argument is the OTHER side (the probe's literal gate reads its tag). -/
 def lazyStepS (rc : Expr → Frame → M σ Unit)
     (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ)
-    (wh wc wcf : Val → M σ Val) (ap : Val → List Val → M σ Val)
+    (wh wc wcf unf : Val → M σ Val) (ap : Val → List Val → M σ Val)
     (inf : Val → M σ TVal) (nat : Val → Val → M σ (Option Val)) (pr : M σ Bool → M σ Bool)
     (a b : Val) (A : Option Val) : M σ Bool :=
   if a = b then pure true
@@ -871,23 +869,24 @@ def lazyStepS (rc : Expr → Frame → M σ Unit)
           | some b₂ => do
             let b₃ ← wc b₂
             loop a b₃ A
-          | none => deltaPhaseS rc env cv loop cu more wh wc wcf ap inf pr a b A
+          | none => deltaPhaseS rc env cv loop cu more wh wc wcf unf ap inf pr a b A
 
 theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesInputs m φ)
     {I : σ → Prop}
     {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv loop more : CvS σ}
     {cu : Val → Val → M σ Bool}
-    {wh wc wcf : Val → M σ Val} {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
+    {wh wc wcf unf : Val → M σ Val} {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
     (hcv : ∀ d, TCvFnS m d I cv) (hloop : TCvFnS m d I loop) (hcu : UFnS m d I cu)
     (hmore : TCvFnS m d I more) (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
-    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : HdFnS m d I inf)
+    (hwcf : RedFnS m d I wcf) (hunf : RedFnS m d I unf) (hap : ∀ d, AppFnS m d I ap)
+    (hinf : HdFnS m d I inf)
     {nat : Val → Val → M σ (Option Val)}
     (hnat : ∀ v o, v.GoodAt env d → Triple I (nat v o) fun o => ∀ r, o = some r →
       RedAt m.M d v.rb r.rb ∧ r.GoodAt env d)
     {pr : M σ Bool → M σ Bool}
     (hpr : ∀ (c : M σ Bool) (Q : Prop), Triple I c (fun r => r = true → Q) →
       Triple I (pr c) fun r => r = true → Q) :
-    TCvFnS m d I (lazyStepS rc env cv loop cu more wh wc wcf ap inf nat pr) := by
+    TCvFnS m d I (lazyStepS rc env cv loop cu more wh wc wcf unf ap inf nat pr) := by
   intro a b A ha hb hA
   unfold lazyStepS
   split
@@ -920,7 +919,7 @@ theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesIn
             refine Triple.bind (hwc b₂ hG1) fun b₃ h₃ => ?_
             exact (hloop a b₃ A ha h₃.2 hA).mono fun r hr h =>
               TcAt.red (redAt_refl _ _ _) (hr1.trans h₃.1) (hr h)
-          · exact deltaPhaseS_sound m hrc hcv hloop hcu hmore hwh hwc hwcf hap hinf hpr a b A ha
+          · exact deltaPhaseS_sound m hrc hcv hloop hcu hmore hwh hwc hwcf hunf hap hinf hpr a b A ha
               hb hA
 
 end NM

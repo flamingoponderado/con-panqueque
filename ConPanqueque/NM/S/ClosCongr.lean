@@ -54,13 +54,21 @@ def GdFnS (I : σ → Prop) (gd : M σ Bool → M σ Bool) : Prop :=
 
 theorem GdFnS.id {I : σ → Prop} : GdFnS I (fun c => c) := fun _ _ h => h
 
-/-- **`same_closure`**, stateful (`sameClos`).  The entry loop runs under the guard `gd` (the
-machine passes the in-progress guard of the pair, `sipGuard`). -/
+/-- **The shapes of two frames agree** (`same_closure`, `14_cv.pk`: the mask word and the word
+that holds the far list and the entry count are compared before any entry): the same slots are
+bound, and the slots beyond the 63 direct entries are identical (the far lists are one list). -/
+def slotsShape (s s' : List Val) : Bool :=
+  decide (s.map Val.isDummy = s'.map Val.isDummy) && decide (s.drop 63 = s'.drop 63)
+
+/-- **`same_closure`**, stateful (`sameClos`).  The rule declines unless the frames' shapes
+agree (`slotsShape`).  The entry loop runs under the guard `gd` (the machine passes the
+in-progress guard of the pair, `sipGuard`). -/
 def sameClosS (gd : M σ Bool → M σ Bool) (inf : Val → M σ TVal) (isp : Val → M σ Bool)
     (cu : Val → Val → M σ Bool) (a b : Val) : M σ Bool :=
   match a.closParts, b.closParts with
   | some (e, i, s), some (e', i', s') =>
-    if e = e' ∧ i = i' then gd (entriesEqS inf isp cu s s') else pure false
+    if e = e' ∧ i = i' ∧ slotsShape s s' = true then gd (entriesEqS inf isp cu s s')
+    else pure false
   | _, _ => pure false
 
 theorem pairEqS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {inf : Val → M σ TVal}
@@ -132,7 +140,7 @@ theorem sameClosS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
   · rename_i e i s e' i' s' hpa hpb
     split
     · rename_i hei
-      obtain ⟨rfl, rfl⟩ := hei
+      obtain ⟨rfl, rfl, -⟩ := hei
       obtain ⟨ra, wa, sa, ba⟩ := Val.closParts_spec (env := env) (d := d) hpa
       obtain ⟨rb', wb, sb, bb⟩ := Val.closParts_spec (env := env) (d := d) hpb
       rw [ra, rb']
