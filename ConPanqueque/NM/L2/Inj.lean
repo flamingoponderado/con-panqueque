@@ -256,8 +256,8 @@ theorem absV_inj {s : State} (hwf : s.WF) (hinj : s.atoms.Inj) :
       cases r' with
       | app hd' args' =>
         simp only [absRow, Val.app.injEq] at h
-        rw [kid hd hd' hok.1.2 hok'.1.2 h.1,
-          map_inj_on (fun x hx y hy => kid x y (hok.2 x hx).2 (hok'.2 y hy).2) h.2]
+        rw [kid hd hd' hok.1.1.2 hok'.1.1.2 h.1,
+          map_inj_on (fun x hx y hy => kid x y (hok.1.2 x hx).2 (hok'.1.2 y hy).2) h.2]
       | _ => exact absurd htag (by simp [VRec.tag])
     | lam n f =>
       cases r' with

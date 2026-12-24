@@ -307,10 +307,10 @@ theorem mkApp2_spec {s s' : State} {f v : Nat} {more : List Nat} (hwf : s.WF)
       simp only at h
       split at h
       · obtain ⟨hle, hwf', h0, hv, habs⟩ := internV_abs hwf (r := .app hd (args ++ x :: xs))
-          ⟨⟨hok.1.1, Nat.lt_trans hok.1.2 hf.2⟩, fun y hy => by
+          ⟨⟨⟨hok.1.1.1, Nat.lt_trans hok.1.1.2 hf.2⟩, fun y hy => by
             rcases List.mem_append.mp hy with hy | hy
-            · exact ⟨(hok.2 y hy).1, Nat.lt_trans (hok.2 y hy).2 hf.2⟩
-            · exact hm y hy⟩ (fun hh => nomatch hh) h
+            · exact ⟨(hok.1.2 y hy).1, Nat.lt_trans (hok.1.2 y hy).2 hf.2⟩
+            · exact hm y hy⟩, by simp, hok.2.2⟩ (fun hh => nomatch hh) h
         refine ⟨hle, hwf', h0, hv, ?_⟩
         rw [habs, hwf.absV_eq hr]
         simp [absRow, NM.mkApp]
@@ -323,7 +323,10 @@ theorem mkApp2_spec {s s' : State} {f v : Nat} {more : List Nat} (hwf : s.WF)
         | _ => exact h
       split at h'
       · obtain ⟨hle, hwf', h0, hv, habs⟩ := internV_abs hwf (r := .app f (x :: xs))
-          ⟨hf, hm⟩ (fun hh => nomatch hh) h'
+          ⟨⟨hf, hm⟩, by simp, r, hr, by
+            cases r with
+            | app hd args => exact absurd rfl (hna hd args)
+            | _ => rfl⟩ (fun hh => nomatch hh) h'
         refine ⟨hle, hwf', h0, hv, ?_⟩
         rw [habs, List.map_cons,
           mkApp_of_not_app (by rw [hwf.absV_eq hr]; exact absRow_not_app hna)]

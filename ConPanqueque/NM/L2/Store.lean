@@ -407,11 +407,16 @@ theorem absV_eq {s : State} {id : Nat} {r : VRec} (hk : ∀ x ∈ r.kids s.frame
 
 /-! ## The store invariant -/
 
+def VRec.isApp : VRec → Bool
+  | .app _ _ => true
+  | _ => false
+
 /-- The frame of a row exists and its slots are below the row. -/
 def FrOK (s : State) (id f : Nat) : Prop :=
   ∃ fr, s.frames[f]? = some fr ∧ ∀ x ∈ fr.slots, x < id
 
-/-- A well-formed row at `id`: what it refers to exists, and value ids are below `id`. -/
+/-- A well-formed row at `id`: what it refers to exists, and value ids are below `id`; a spine
+is canonical (it has an argument, and its head is not a spine: `mk_app` extends, never nests). -/
 def RowOK (s : State) (id : Nat) : VRec → Prop
   | .none => id = 0
   | .sort l => l < s.atoms.nl
@@ -420,7 +425,8 @@ def RowOK (s : State) (id : Nat) : VRec → Prop
   | .var _ ty => 0 < ty ∧ ty < id
   | .lam n f => (∃ e ty b, s.nodes[n]? = some e ∧ e.row = .lam ty b) ∧ FrOK s id f
   | .pi n f => (∃ e ty b, s.nodes[n]? = some e ∧ e.row = .pi ty b) ∧ FrOK s id f
-  | .app h args => (0 < h ∧ h < id) ∧ ∀ x ∈ args, 0 < x ∧ x < id
+  | .app h args => ((0 < h ∧ h < id) ∧ ∀ x ∈ args, 0 < x ∧ x < id) ∧ args ≠ [] ∧
+      ∃ rh, s.vals[h]? = some rh ∧ rh.isApp = false
   | .proj _ _ v => 0 < v ∧ v < id
   | .thunk n f => (∃ e, s.nodes[n]? = some e) ∧ FrOK s id f
 
@@ -483,7 +489,9 @@ theorem RowOK.mono {s s' : State} {id : Nat} {r : VRec} (hle : s.Le s') (h : Row
   | pi n f =>
     obtain ⟨⟨e, ty, b, he, hr⟩, hf⟩ := h
     exact ⟨⟨e, ty, b, hle.nodes n e he, hr⟩, hf.mono hle (Nat.le_refl _)⟩
-  | app hd args => exact h
+  | app hd args =>
+    obtain ⟨h1, h2, rh, h3, h4⟩ := h
+    exact ⟨h1, h2, rh, hle.vals hd rh h3, h4⟩
   | proj _ _ v => exact h
   | thunk n f =>
     obtain ⟨⟨e, he⟩, hf⟩ := h
@@ -501,8 +509,8 @@ theorem RowOK.kids {s : State} {id : Nat} {r : VRec} (h : RowOK s id r) :
     intro x hx
     simp only [VRec.kids, List.mem_cons] at hx
     rcases hx with rfl | hx
-    · exact h.1.2
-    · exact (h.2 x hx).2
+    · exact h.1.1.2
+    · exact (h.1.2 x hx).2
   | proj _ _ v => intro x hx; simp only [VRec.kids, List.mem_singleton] at hx; subst hx; exact h.2
   | _ => intro x hx; simp [VRec.kids] at hx
 
