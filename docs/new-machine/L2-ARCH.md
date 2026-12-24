@@ -177,6 +177,17 @@ spines): nm-pancake read at ab85d44 (`13_tc.pk:262-268` `const_type`, `:282-288`
 file read in the eighteenth unit (402 lines, the repository head has not moved); the rows on
 `VTY`/`VTYF` (M2) and on the 32-bit mask word (`NM1` = bit 0 of the mask) were read again.
 
+Twentieth unit (`infer_val_full_x` at a spine; the projection of a literal): nm-pancake read
+at ab85d44, working tree clean (`13_tc.pk:190-262` `og_store`, `og_of_subject`, `nat_type`;
+`:355-460` `infer_app_step`, `infer_app`; `:690-775` `infer_val_full_x`; `12_red.pk:318-432`
+`lit_list`, `byte_lit_data`, `str_lit_of_list`, the two table tests, `str_to_bytes`,
+`reduce_proj_core`; `:432-720` `peek_ctor` to `iota`, read for the plan of section 11, not
+modelled). `docs/LAYOUT-CHANGES.md` re-read in full at the end at ab85d44: 402 lines, the file
+of the eighteenth unit; the rows used here: `T_TYO` (key = type-memo key or
+`(value << 32) | NONE32`), value aux word 0 (the origin, written only for `V_APP` values, only
+if still 0), and "NOT changed: `og_of_subject` (called only for a `N_BVAR` head with a
+`V_LAMTY` type, and from `infer_val_full_x`), `og_store` and its `keep` test".
+
 ## 1. Decisions
 
 1. **Monad.** L2 computations are `M α := State → Except Err (α × State)`, i.e.
@@ -1150,13 +1161,58 @@ rates of section 9.2.
   the origin or the walk over the argument VALUES with `og_of_subject`, `og_store`) is the
   parameter `ValArms.appV`.
 
-## 9. Status (2026-12-24, after the nineteenth unit)
+- Twentieth unit, `infer_val_full_x` at a `V_APP` row (`13_tc.pk:731-757` at ab85d44),
+  `appV2` in `L2/AppV`. Two L1 changes made the texts the same (9.1): the origin is typed at
+  its NODE, and the root body of a λ-type in the walk is typed as a node. What is left:
+  (a) **the depth test.** `orgOf2` (as L1's `St.orgOf`) uses an origin only where
+  `fvdOf frame ≤ vdOf value`; the program has the test in `same_closure` only
+  (`14_cv.pk:99-100`) and none at `13_tc.pk:732-735` or in `og_of_subject` (`:224`). Where
+  the test fails the program types through the origin and L1/L2 by the walk over the
+  argument values: different `VTYF` entries (convertible types, not the same id in general).
+  `eval_vd` gives the other inequality (`value.vd ≤ vds frame`). The missing one holds for a
+  node whose mask has no overflow bit (every slot the trimmed frame keeps occurs in the
+  value) and is NOT proved; with the overflow bit a trimmed frame keeps slots the node does
+  not mention. To settle: one test in the program (`FVD(o >>> 32) <= VVD(v)` at `:733`), or
+  the invariant in L1 with the overflow case excluded. Section 10.
+  (b) The `T_EV` test (`tab_get(T_EV, o) == v`, `:733`) has no L2 text: `COK.org` makes it
+  true of every recorded origin (`orgNode_abs`), as in `same2` (fifteenth unit (c)).
+  (c) `og_of_subject` and `og_store` have no L2a text: the origin is the second component of
+  the pair the type memo holds (`TPR`, `tyf`); the program keeps it in `T_TYO` under the
+  type-memo key or `(v << 32) | NONE32`, reads it back only where `ld32 og == t` (the
+  origin belongs to the type) and writes it only where `keep` holds. L2b facts: `T_TYO` at
+  the key of a `VTYF`/`T_TYT` entry holds the origin L2 has in that entry or nothing, and an
+  absent record is the empty origin; that an absent record where L2 has a non-empty origin
+  only changes which σ the walk carries (the program then substitutes from `w` with no σ)
+  is the fall-back of section 10's `og` row, not proved.
+  (d) The loop (`:744-751`: `ensure_pi`, the argument's type, `pi_dom`, the id test and
+  `check_ty`, `pi_cod_walk`) is `walkVal2`/`walkLam2` at `valArg` in the same order; the
+  argument's value is the id itself, so `eval` is not called (the program passes `a`).
+  (e) Coverage of the origin's node by its frame is not in `COK`: it comes from the value
+  (`Inv.vwf`) by the new L1 lemma `eval_covers` (`NM/EvalTotal`: a node whose value is well
+  formed is covered by the frame).
+- Twentieth unit, the literal cases of `reduce_proj_core` (`12_red.pk:403-418` at ab85d44),
+  `projLit2` in `L2/ProjLit`. (a) The structure id is compared by NAME (`G_P_STRING`,
+  `G_P_BYTEARRAY` in the program): the same test where names are hash-consed and the cells
+  hold those ids (section 10). (b) `G_STRLIT` with `str_table_ok()` is the stored boolean
+  `LitCfg.strOk` (`CtOK'.strOk`), as in `infer` of a literal; the same for byte arrays.
+  (c) `str_to_bytes` (the UTF-8 loop over the code points, `blob_mk(1, …)`, `intern(V_BYTES)`)
+  is the new service field `LitOps.strBytes` followed by `internV`; its contract is stated on
+  denotations ("the literal `(k', x')` is the byte array `str.toUTF8`"), so the encoding loop
+  is a fact of the atom store (U9), not of L2a. (d) `byte_lit_data` reads the bytes from the
+  blob; `byteData` gets them from the denotation of the row (decision 13), and builds in the
+  program's order (`lit_list`, `ll_mk [0]`, `UInt8`, `Array.mk.{0}`, `mk_app`).
+
+## 9. Status (2026-12-25, after the twentieth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
 | theorem | module | statement |
 |---|---|---|
 | **`nm_modelL2`** (thirteenth unit; restated in the fourteenth: retention) | `L2/Record` | **the end-to-end theorem of the flat machine, caches retained across records**: a stream accepted by `Run2 (Rec2 ops io li lo cmp P)` from the empty environment and a state `s₀` with `Inv s₀` and empty caches (con-leche's `checkDecl` on every other record, the flat state untouched; before a theorem or definition record a boundary `Bnd` (region kept or reset), then the guards `headerB`, `valueB` and a run of `engineRecord2` = `nm_check` on ids over the tower, returning `true` from a state that satisfies `CtOK env` and holds nodes for the type and the value) has a model (`Nonempty (EnvModel V (streamEnv ds))`) and no constant of type `False`. Hypotheses: `AtomOps.OK`/`KeepsInj`, `InstOps.OK`, `LitOps.OK`, `LvlOps.OK`, `LvlCmp.OK`, and `∀ env tr, Rest.OK P env tr` (the open list, below). By `rec2_run` (a `Rec2` record from a state with `Inv` and `TRelN env s t` is a `checkRecordS` run from `t` under `Policy.trace tr` for every trace that agrees with its segment at the clock of `t`, and leaves `Inv`, `TRelN`), `run2_crun` (the L1 run starts each record from the `t₀` of `Bnd.rel`), `nm_modelS` |
+| **`sim_appV`** (twentieth unit), `orgNode_abs`, `valArg_ok`, `valArgs_ok` | `L2/AppV` | `appV2` (`infer_val_full_x` at a `V_APP` row: the memo `VTYF`, an origin typed by the node walk at its node under its frame, else the head with its origin and `walkP2` over the argument VALUES) simulates `valStepS` at an application value, for every reduction, value walk, node walk and check that simulate. `ValArms`, `Rest.vals` are gone |
+| `sim_walkVal`, `sim_walkLam`, `sim_walkP` over `WArg` (twentieth unit) | `L2/Walk` | the walk of the ninth unit for an ABSTRACT argument (`WArg`: its type computation, its value, its value where the codomain ignores it; `WArgR`); `nodeArg` (a node under a frame, `ArgR.toW`) and `valArg` (a value) are the two instances |
+| **`sim_projLit`** (twentieth unit), `eval_byteLitData`, `byteData_spec`, `bytesG` | `L2/ProjLit` | `projLit2` (`reduce_proj_core` at a string or byte array literal) simulates L1's `projLit`. `Sub.projLit` is no parameter: `Rest.sub li o = ⟨P.iota o, projLit2 li⟩`, `Rest.OK.sub` is a theorem |
+| `eval_covers`, `covers_of_trim`, `trimGo_get_inv` (twentieth unit) | `NM/EvalTotal` | `eval e fr = some v`, `v.WF` ⇒ `Covers e fr.slots` (the converse of `eval_total`) |
 | **`sim_seta`** (fourteenth unit), `setaHead_spec`, `setaTbl_spec`, `sim_etaArgs`, `sim_internProj` | `L2/Seta` | `seta2` (`seta_rule` with `seta_with`: the left side a constructor constant applied to `CCNP + CCNF` arguments, the right side not a λ row, its cheap type not a `∀` row and reduced; the tests on the reduced type by the columns `CKIND`, `CF_TBL` with `CTCTOR`/`CTNP`/`CTNF`, `CF_ETA`, `CNLPS`, `CLPS` of both rows and `LvlCmp.eqs`; the parameters by `convArgs2`, field `j` against the interned row `proj T j b`) simulates `setaRuleS` for every conversion, reduction and cheap inference that simulate. `CvRest.seta` is gone: `lzArms` passes `seta2` over `whnf2` and `inferIO2` of the level |
 | **`sim_unitRule`**, **`sim_unitLike`** (fourteenth unit), `sim_propType`, `sim_unitFields`, `unitHead_spec`, `peelN_spec`, `sim_instFrame`, `neut2_spec` | `L2/UnitLike` | `unitRule2` (`unit_rule`: at a known type `unit_like` of it; else the pre-test at a neutral left side by `neut2` and the cheap inference, `unit_like` of the full type, the check of the right side) simulates `unitRuleS`; `unitLike2` at every fuel (`whnf`; a `∀` row entered under `fresh`; else `unitHead`: `CKIND`, `CF_ETA`, `CF_TBL`, `CNLPS` of the inductive and of `CTCTOR`, the argument count, `peelN` of `CTY(tc)`; the frame `instFrame` of `inst_mk(CLPS(tc), VB(th))` over the parameters; the field loop `unitFields2` with `propType2` or the recursion) simulates `unitLikeS`; `propType2` (`is_prop_type_full` with `is_prop_sort`: `LvlCmp.zero`, by `Level.isAlwaysZero u = Level.isEquiv u 0`) simulates `propTypeS`. `CvRest.unit` is gone: `lzArms` passes `unitRule2` over `whnf2`, `inferP2`, `check2`, `inferIO2` of the level at fuel 64 |
 | **`Bnd.rel`** (fourteenth unit), `Carry.envLe` | `L2/Bound` | after a boundary from a state with `Carry env s t`: `Inv s'` and `TRelN env s' t₀` for an L1 state `t₀` with `t₀.Sub t` and `t₀.clk = t.clk` (`reset`: the empty tables; `keep`: `t` itself, by `Inv.grow`, `TRelN.grow` to the state with the old constant table, then `Inv.setCt`, `TRelN.setCt`) |
@@ -1295,6 +1351,32 @@ rules of `S/InferRules`. The memo-free machine (`nm_model`) is untouched. Third 
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
+
+**What is still a parameter after the twentieth unit.** `nm_modelL2` assumes the services
+(`LitOps.OK` has one more field, `strBytes`) and `Rest.OK` with ONE field:
+
+- `iota`: for every oracle `o` with `o.OK env tr O` and every pair of reductions that
+  simulate, `P.iota o wc2 wh2 c ls args` simulates
+  `iotaFireS O env tick (rcS (Policy.trace tr)) (prepareMajorS O env wcS whS N) N us Args`
+  from `s.atoms.name c = N`, `ls` a level list of the state denoting `us`, `VRs s args Args`,
+  with the result relation `OptPR` (the reduct and the arguments left).
+
+and the driver/ingest facts and the other record kinds as before. The complete list is
+section 11. L1 changes of this unit (`NM/S/Infer`; statements of `nm_model`, `nm_modelS`
+unchanged in text, both re-proved, axioms re-printed for them and for `nm_modelL2`,
+`sim_appV`, `sim_projLit`: [propext, Classical.choice, Quot.sound]):
+
+1. `inferStepS` has a parameter `infe : Expr → Frame → Val → M σ TVal` (the node walk for the
+   root body of a λ-type), passed to both calls of `walkS`, where it passed
+   `fun _ _ => dropOg infp` (the body's VALUE typed by the value walk); the knot passes
+   `fun e fr _ => dropN (inferNS n) e fr`. Reason: `pi_cod_walk` types that body by
+   `infer(body0, f2, 1)`, a `T_TYT` entry at (frame, node); L1 wrote the entry of the value.
+   `inferStepS_sound` takes `hinfe : ∀ d, InfEFnS m d I infe`.
+2. `inferPS (n+1) v` at a value that is not a thunk or closure: `match orgNode org v with
+   | some (e, fr) => inferNS n e fr | none => inferStepS …` (was: `orgThunk org v` and
+   `inferPS n` of the thunk VALUE, which went to `inferNS` one fuel unit later). New:
+   `orgNode`, `orgNode_eq`, `orgNode_spec`. Reason: `infer(o & 0xFFFFFFFF, o >>> 32, 1)` at
+   `13_tc.pk:735` needs no thunk row; L2 would have had to intern one.
 
 **What is still a parameter after the nineteenth unit.** `nm_modelL2` assumes: the services
 `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK`, `LvlOps.OK`, `LvlCmp.OK` (now with the
@@ -1636,7 +1718,29 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Guard` (nineteenth unit) | 594: the guard sort at a stored result sort 20, the third loop (rows) 85, the first loop (parameters, with the `vd` invariant for `fresh`) 65, the second loop (fields) 105, the rows of a guard 100, the two branches and the level-count test 160. Three builds; the errors were the state equation of `Sim.pure` closures and `match … = M.lift … >>= …` not closing by `rfl` | 5 | 119 |
 | `L2/IoVal` (nineteenth unit) | 772: L1 facts 70, `infer_atom` (constant type, literal type, sort) 165, the telescope walk 65, the step with the thunk, spine and projection cases 230, the memo with the two kinds of key 80, `infer_val_full_x` away from spines 130. Six builds (two of them one-line fixes) | 3 | 257 |
 
+| `L2/AppV` + `L2/Walk` (twentieth unit) | 189 new, `L2/Walk` +237/−145 (the three walk theorems restated over `WArg`; the proofs changed only where the argument was evaluated), `NM/EvalTotal` +162 (`eval_covers`), `NM/S/Infer` +67/−18, wiring 60. One build error in `L2/Walk` (a `-` in a `fun` pattern); `L2/AppV` and the knot compiled at the first build. Against 900–1,300 estimated: the origin needed no `Sim` rule (`Sim.stepS` with `orgOf_eq`, `org_row` of `L2/Same`), and `og_of_subject`/`og_store` are the pair of `TPR` | 1 arm | - |
+| `L2/ProjLit` (twentieth unit) | 256: L1 side 25, the two store steps 75, `litOf` 25, the rule 95. Two builds | 1 | 256 |
+
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Twentieth unit: L2 is at 22,359 lines (+536 net); L1 +193 net. `appV` cost about 700 lines
+in all against 900–1,300; `projLit` 256 (it was inside the 2,000–3,000 of `Sub`). Left of
+`Rest`: ι alone. Repriced after reading `12_red.pk:432-720` at ab85d44 against `NM/S/Iota`,
+`S/Rescue`, `S/WhnfSteps`: (i) new columns in `CEnt`/`RuleEnt` with their `CtOK'` rows and
+`CtOK.mono` (`CF_ISK`; per rule `RFIRE`, `RLVLS`, the pins `RPINOFF`/`RPINLEN`): 150–250;
+(ii) the step itself (`iota`: the three count tests, the rule search `RulesR.find`, the
+comparand levels by `lsinst` or by `linst` of the constructor's parameters, `iota_case3`
+through the oracle, the frame of the reduct by `instFrame`/`frMake`, `eval`, the hook):
+400–600, every piece exists; (iii) `iota_certs` (`fireParams` with `evalList` over the pins,
+`convAllS`, `certWalkS` = a walk with `check_ty_o` per argument, the index comparison after
+`whnf_core`): 500–800, of which `certWalkS` against the program's loop needs a comparison
+first (L1 evaluates domain and codomain by `eval`, the program uses `pi_dom`/`pi_cod` and
+accepts a `V_LAMTY`; `res.spine?` against `nargs_of` after `whnf_core`); (iv)
+`prepare_major`: `peek_ctor` 80–120, `is_ctor_app`/`is_nat_succ_app` 60, `lit_to_ctor`
+100–150 (`bg_pred` is a service), `major_to_ctor` with K (`infer_val_p`, `whnf`, `conv_ty`,
+`is_proof`) and structure η (the `V_PROJ` rows of `sim_internProj`, `L2/Seta`) 500–800:
+750–1,150. Total 1,800–2,800 for ι, two sessions. The rest of the estimate below is
+unchanged.
 
 Nineteenth unit: L2 is at 21,823 lines (+1,361 net: `L2/Guard` 594, `L2/IoVal` 772, the rest
 wiring); L1 +32/−17 (`NM/Proj`, `S/Proj`). The body of the guard cost 594 against 800–1,200
@@ -1831,6 +1935,22 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the twentieth unit (`appV` and `projLit` are done; `Rest` is `iota` alone):
+
+1. `Rest.iota`, in this order, each a committed piece with `Rest` shrinking to the parts
+   not done: (i) the columns (9.3 (i)) and `iota2` over two parameters `prep` and `certs`
+   (statement: `Rest.OK.iota` as it stands, with `prepareMajorS` and `iotaCertsS` replaced
+   by `Sim` hypotheses); (ii) `certs`; (iii) `prep` (`peek_ctor`, `lit_to_ctor`, K, η).
+   Compare first, per piece, the L1 text with `12_red.pk:436-720`; known before starting:
+   `iota` tests `CARITY(rec) ≥ mi + 1` (L1: `peelPis (mI + 1)` of the type, `CtOK'.recr`),
+   `RBODY == 0` declines (L1 has no such case: an ingest fact "every rule has a body"), the
+   rule search is by constructor id (`RulesR.find`), `burn()` comes before the count tests
+   (L1's `tk` after the lookup: the same), and the final `apply_all` is outside the step
+   (`Sub.iota` returns the arguments left).
+2. Then `Rest` is deleted and `nm_modelL2` is restated over the services, the ingest facts
+   and the other-record-kinds step (its hypothesis `hP` disappears; nothing else changes).
+3. Items 4 and 5 of the list below, unchanged.
 
 After the nineteenth unit (items 1 and the `ioVal` half of 2 of the list below are done;
 `Rest` has two fields, `vals` is one arm):
@@ -2535,3 +2655,166 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | every record that is not a theorem or definition is checked as con-leche's `checkDecl` checks it, with the engine's answers (`xe_*`) in the place of con-leche's `pureOps` | `Run2.old` (acceptance), `Run2.qry` (the tables) | not modelled (the other record kinds of the Pancake driver, `72_ind*.pk`, `74_pin*.pk`): that the engine's answers decide what `pureOps` decides is U10's |
 | bignum ids (nm-pancake efe05c2): `bg_trim` is called only by `region_reset`; it keeps the ids below `G_BGKEEP` with their rows and re-enters them in `T_BIG`; `nd_new` raises `G_BGKEEP` above the id of every `N_BIG` node; no other holder of a bignum id survives a reset | decision 23: `Bnd.reset` asks nothing across the boundary; `NodesOK`, `CtOK`, `NR` of the new state under its own `Atoms.lit` | read at efe05c2 (`03_big.pk:135-162`, `10_store.pk:440`, `50_fe_1node.pk:220-221`); "no other holder" (the pins tables, the front end's literal table, `CVB`, a constant row) not checked: a holder that is not a node and survives a reset would make `CtOK` or `NodesOK` of the new state false, not the model unsound |
 | `NF_OK` is set by a sweep in id order before a value record's syntactic tests (nm-pancake 74131c5, `fe_ok_sweep`) | nothing: `NF_OK` is front-end state, not in `NodesOK`, read by no L2 function (`headerB`/`valueB` are con-leche's guards on terms) | commit message and file list read; the flag becomes a fact for U10 ("`NF_OK` of a node ⇔ `Expr.constsResolve` of its term at the environment of the sweep"), where the order of the sweep against the installs matters |
+| an origin's frame is not deeper than its value: `VORG(v) = (f, n)` ⇒ `FVD(f) ≤ VVD(v)` (twentieth unit) | `orgOf2` in `appV2`: with it L2's depth test never fails and the texts agree with `13_tc.pk:732-735` and `og_of_subject` (`:224`), which have no test | NOT proved and not in the program; false in general only through the overflow bit of a mask (section 8, twentieth unit (a)). Either a Pancake edit (one test) or an L1 invariant |
+| `T_TYO` at the key of a full-grade type entry (`T_TYT` key, or `(v << 32) \| NONE32`) holds the origin record of that entry's type, or nothing; `og_of_subject` returns it only where `ld32 og == t`; `og_store` writes only under `keep` | the origin component of `TPR` (`tyf` holds the pair) | read at ab85d44 (`13_tc.pk:195-244`); an L2b statement, not made |
+| `str_to_bytes` returns the `V_BYTES` row of the UTF-8 encoding of the string row's code points (`12_red.pk:386-401`); the blob store hands out one id per byte sequence | `LitOps.OK.strBytes` | read at ab85d44; the four-way encoding against `String.toUTF8` not proved (U9) |
+| `G_P_UINT8`, `G_P_UINT8_OFNAT`, `G_P_ARRAY_MK`, `G_P_LIST_NIL`, `G_P_LIST_CONS` hold the ids of those names; `G_BYTELIT` with `byte_table_ok()` is `byteLitStored env && byteTableOk env` | `CtOK'.lits`, `CtOK'.bytesOk` in `sim_projLit` | not checked (front end); `byte_lit_data` read at ab85d44 (`12_red.pk:346-359`) |
+
+## 11. What is assumed, in one list (after the twentieth unit; for planning U8, U9, U10 and the Pancake proof)
+
+`nm_modelL2` (`L2/Record`) reads: for services `ops io li lo cmp` and a parameter `P : Rest`,
+from `Inv s₀`, `s₀.c = {}` and `Run2 (Rec2 ops io li lo cmp P) (Qry2 V) pins Env.empty s₀ ds
+env' L`, the stream `ds` has a model and no constant of type `False`. Everything below is a
+hypothesis of that statement or a fact hidden in `Run2`, `Rec2`, `Qry2`, `Bnd`, `Inv`. Line
+numbers of the program are at nm-pancake ab85d44.
+
+### 11.1 (a) Service contracts
+
+Each service is a function on the atom stores `Atoms` (levels `lvl`/`nl`, level lists
+`lvls`/`nls`, instances `inst`/`nin`, names, literals `lit k x`); "extends" is `Atoms.Ext`
+(ids in use keep their denotation; `name` and `lit` do not change as functions).
+
+| contract | field | statement | meant to satisfy it |
+|---|---|---|---|
+| `AtomOps.OK` | `linst a l i` | extends; the result is a level id denoting `Level.subst` of level `l` by instance `i` | `linst` (`02_lvl.pk`, with the cache `T_LINST`) |
+| | `lsinst a l i` | extends; the result is a level-list id denoting the map of `Level.subst` over list `l` | `lsinst` (`T_LSINST`) |
+| `AtomOps.KeepsInj` | both | `Atoms.Inj` (equal denotations ⇒ equal ids, for levels, lists, instances, names, literals) is kept | hash-consing of `T_LV`, `T_LL`, `T_INST` |
+| `InstOps.OK` | `instMk a ps ls` | extends; the result is an instance id denoting `Inst.mk' ps (lvls ls)`; keeps `Inj` | `inst_mk(CLPS, VB)` (`02_lvl.pk:321-332`); L2 passes the NAMES `ps`, the program a list id (U8: `CLPS` as a list id) |
+| `LitOps.OK` | `mkNat a m` | extends; the result `(k, x)` has `lit k x = natVal m`; keeps `Inj` | `mk_small`, `mk_num`, the bignum store `03_big.pk` (`V_NAT` below 2^32, `V_BIG` above) |
+| | `zeroList a` | extends; a level-list id denoting `[zero]`; keeps `Inj` | `ll_mk(b, 1, 0)` in `lit_list`, `byte_lit_data` |
+| | `strBytes a k x` (new) | extends; keeps `Inj`; if `lit k x = strVal s` the result denotes `byteArrayVal s.toUTF8` | `str_to_bytes` (`12_red.pk:386-401`) |
+| `LvlOps.OK` | `succ`, `imax` | extends; the result denotes `succ l` / `imax l1 l2` (no normalisation); `succInj`, `imaxInj`: keep `Inj` | `lv_mk(L_SUCC / L_IMAX, …)` (`02_lvl.pk:5-24`) |
+| `LvlCmp.OK` | `eq`, `eqs` | `= Level.isEquiv` / `Level.isEquivList` of the denotations | `lv_eq`, `lvs_eq` (`T_LVEQ`) |
+| | `zero` | `= Level.isEquiv l zero` | `lv_eq(u, 0)` (the theorem test of `nm_check`) |
+| | `never` | `= Level.isNeverZero` | `lv_never_zero`, `LF_ZERO` |
+| | `zww` | `= Level.zeroWhereZero` | `lv_zero_where_zero` (`02_lvl.pk:49-`) |
+
+Known gap of the service model (9.4, section 10): `Atoms.Ext.lit` says the literal function
+never changes, while `mk_small`/`mk_num`/`str_to_bytes` ALLOCATE ids and `bg_trim` drops
+bignums no node holds; the contract must become "ids in use keep their denotation" with a
+counter, as for levels, before U9 can discharge `LitOps.OK`. None of the services is proved
+against the program; all are U9 (level store, blobs, bignums).
+
+### 11.2 The one parameter that is not a service
+
+`Rest.OK.iota` (9.1, "after the twentieth unit"): ι before its final `apply_all`. Not flat
+text. Plan: 9.5 item 1; price: 9.3.
+
+### 11.3 (b) Ingest facts
+
+**Per record** (`Rec2`, the hypotheses of every theorem or definition record; U10):
+
+1. `headerB env cv && valueB env cv value` (`NM/Core`: the name is not stored, not a
+   reserved basis name and not a `Nat` operation; the level parameters have no duplicate;
+   type and value have no loose bound variable and no free variable, mention only declared
+   level parameters, their constants resolve in `env`; `litShapeOk`) hold of the record as
+   DECODED: the program's `pk_value` tests them on nodes (`NF_OK` by `fe_ok_sweep`, section 10
+   last row); that those tests are these booleans is not modelled.
+2. `NR s tn cv.type`, `NR s vn value`: the two node ids the driver passes are nodes of the
+   state and denote the record's type and value (`absN`).
+3. `CtOK env s` at the state the record starts from: the 24 rows of `CtOK'` (`L2/Tab`), all
+   front-end facts about the constant rows and the literal cells:
+   `wf` (`EnvWF env`); `natLit`, `byteLit`, `strOk`, `bytesOk`, `lits.1` (`G_NATLIT`,
+   `G_BYTELIT`, `G_STRLIT` with the two table tests, the guard of the old string rule);
+   `natTy`, `strTy`, `bytesTy`, `lits` (the `G_P_*` cells hold the ids of the eleven names);
+   `kind` (`CKIND`); `gen` (every constant: `CLPS`, `CNLPS`, `CTY`, `CARITY` = leading `∀`,
+   `CRESSORT`); `defn` (`CVAL`); `hint` (`CRANK`, `CF_REGULAR`); `ctor` (`CCNP`, `CCNF`,
+   `CARITY` against `peelPis`), `clps`, `cty`, `induct` (`CINDUCT`); `ind` (`CF_ETA`), `nz`
+   (flag bit 2), `icaps` (`CNPARAMS`, `CNIDX`); `recr` (`CMI`, `CRP`, `CARITY`, the rules:
+   `RCTOR`, `RNFIELDS`, `RBODY` denotes the right-hand side under its λs); `tbl` (`CF_TBL`,
+   `CTCTOR`, `CTNP`, `CTNF`, the level count), `bodies` (`CTBODIES`, none 0), `tlps`
+   (`CTLPS` = `CLPS`). NOT yet in `CtOK'` and needed by ι: `CF_ISK`, `RFIRE`, `RLVLS`, the
+   pins of a rule.
+4. The run itself, from `recStart s` (budget and in-progress stack cleared, as `nm_check`
+   does, `14_cv.pk:542-543`): `engineRecord2 … tn vn isThm (recStart s) = .ok true s' seg` for SOME
+   level `j` of the tower and fuels `k`, `n`: the Pancake proof must exhibit them for the
+   run of `nm_check` (the program has no fuel; a terminating run determines them).
+
+**Per boundary** (`Bnd s s'`, before every record and every query; `nm_boundary`,
+`10_store.pk:470-477`):
+
+5. `reset`: `Inv s'` and `s'.c = {}` (`region_reset` empties every table L2 has as state and
+   the new stores satisfy the invariant); or
+6. `keep`: the atom stores extend (`Atoms.Ext`), every node keeps its row, `vals`, `frames`
+   and all caches are unchanged, `s'.WF` (in particular `NodesOK` of the GROWN node store:
+   item 8) and `s'.atoms.Inj`. The constant table and the literal cells are free (they are
+   re-established by item 3).
+
+**Once**: 7. `Inv s₀`, `s₀.c = {}` for the state of the boot.
+
+**Inside `Inv`/`State.WF`, about stored data the engine did not build** (front end, U10):
+
+8. `NodesOK` (`L2/Store`): `kids` (children have smaller ids), `atoms` (the atom ids of a
+   row are in range), `mask` (the mask word is `nmask` of the denoted term, overflow bit
+   included), `lp` (`NF_LP` = `hasLevelParam`), `head` (field `c` of an application node is
+   the node of the spine's head), `nodup` (hash-consed on the row).
+9. `Atoms.OK` (instance 0 is the identity, level list 0 is empty), `Atoms.Inj`.
+10. The literal tag of a node (`N_NAT`/`N_BIG`, `N_STR`, `N_BYTES`) is the constructor of
+    the literal `Atoms.lit` gives (L2a reads the denotation, decision 13).
+
+**The other record kinds** (`Run2.old`, `Run2.qry`; U10):
+
+11. `Run2.old`: the record is accepted by con-leche's `checkDecl .verified (pureOps …)` and
+    the flat state is not touched. The program's checkers (`72_ind*.pk`, `74_pin*.pk`) must
+    be shown to accept only what `checkDecl` accepts, given the engine's answers.
+12. `Run2.qry`: each engine call of those checkers is a `Qry2` step: `CtOK env s` at the
+    environment stored so far, a flat computation with a `Sim` (for every trace) against an
+    L1 computation that is `EngineS` (keeps `St.Inv` at every model). No `xe_*` entry is
+    flat text yet (9.5 item 4 (a)); their inputs must be good (item 4 (b)); a query at a
+    STAGED table is not covered (section 10, "OPEN").
+
+### 11.4 (c) Deviations still open, and facts not read
+
+Open deviations of section 8 (the L2 text is not the program's text, and the difference is
+not discharged by a proved lemma). Each names what would close it.
+
+| deviation | where | closes by |
+|---|---|---|
+| origin depth test absent in the program | twentieth unit (a) | a Pancake test, or the L1 invariant without mask overflow |
+| `T_TYO`: the origin lives beside the type memo, read back under `ld32 og == t`, written under `keep` | twentieth unit (c) | an L2b statement of `T_TYO` against the pair of `tyf` |
+| `tel_apply` / the `tel` branch of `infer_app` open several binders with one frame (`eval_n`); L2 one at a time | nineteenth unit `ioVal2` (a); section 10 `infer_app` row | L2b with `eval_n` (same L1 values, other rows) |
+| second caches: `VTY`/`VTYF` of a thunk or closure value, `T_TYI` of an application or `let` node | nineteenth unit (e); section 10 | L2b: "the column holds what the table holds at the node key" |
+| `neutTag2` after `whnf_core`; neutral head of a spine | nineteenth unit (c), (d) | 11.5 |
+| `neverPi` before typing a row / a projection subject at the cheap grade | seventeenth (d), nineteenth guard (c) | outcomes agree (the program fails later); needs "`whnf` of a `∀` row is itself" on the Pancake side |
+| level-count tests L2 makes and the program does not (`guard2` in the walk branch; `guardRowsTop2` on the constructor) | nineteenth guard (a), (b) | environment facts: `CTLPS` = `CLPS`; a constructor has its inductive's level parameters |
+| a guard row that fails, a walk that finds no sort: the program throws, L2 answers `false` and fails later | nineteenth guard (d) | both fail; nothing to prove beyond "failure" |
+| `seta_with`: table counts tested before the argument walks, L2 after | LAYOUT-CHANGES M4 | environment fact "the table's counts are the constructor's" |
+| `same_closure`: answer at `np == 0` before the in-progress guard; the loop over differing entries only; the `T_EV` test of an origin | fifteenth unit (a)–(c) | (a) unreachable-pair argument, not proved; (b) the mask row of section 10; (c) "an origin does not outlive its `T_EV` entry in a region" |
+| order of the `VWCC`/`VW` writes | section 10 (`whnf_core_run` row) | decision 17 (`E_MEMO`) makes any order with the same final cells acceptable; the final-cell statement is not written |
+| engine queries placed BETWEEN records | eighteenth unit (b) | correct for queries before the record's installs; staged tables open |
+| scratch areas without an L2 cell (`G_SS`, `LSPB`/`G_LSPN`, the `og` block) | throughout | L2b: stack discipline (every user restores) |
+| names compared instead of ids (`G_P_*` cells, the δ phase) | `LitCfg` | `Atoms.Inj.name` and the cell contents (11.3 item 3) |
+
+Facts of section 10 that nobody has read against the source ("not checked", "not read"):
+the node store rows (hash-consing, head field, mask, child order); value id 0 and row
+order; `intern`/`fr_commit` returning existing rows (`T_VT`/`T_FT`); instance 0 and list 0;
+`linst`/`lsinst`, level and literal hash-consing, "never rename an id"; `tab_get` probing;
+the reset of `CVB`, of `VTYF`, of every region table together; `force_app` at a strict head;
+the `vd` column of frames (`fr_commit`, `far_cons`); `fr_for`/`fr_open`/`fr_make_*` with
+`FRCB`; `mk_app1`/`reapply`; the `CtOK` rows (all front end); the cell contents `G_P_*`;
+`lv_eq`/`lvs_eq`, `lv_zero_where_zero`, `LF_ZERO`; `03_big.pk` (`bg_*`, `nat_pred`); the
+u64 routines of `reduce_nat`; `pair_hit`/`pair_store` without eviction inside a record; the
+mask-word/far-word equality of two frames (needs a canonical slot-list length); `VVD` and
+hash-consing of `V_LAMTY` rows, `substm` at a `V_LAMTY`; `fr_open(n, f, 0)` where bit 0 is
+clear; "no `V_LAMTY` id where a value is expected" (decision 15, an invariant to prove);
+"a result of `whnf_core` is a λ-closure or neutral by tag"; "the head of a `V_APP` row is
+neutral"; the Probe handlers (no table write undone, nested probes); `nm_boundary`'s `keep`
+case across a record of another kind; the checkers of the other record kinds. Read but not
+proved: everything else in section 10 (a reading is not a proof).
+
+### 11.5 (d) Where L2 tests something the program does not, and can stop where the program goes on
+
+1. `ioStep2` (`L2/IoVal`), after `whnf_core` at a thunk whose head evaluates to a thunk:
+   `neutTag2` on the result. Never fails if "a result of `whnf_core` is a λ-closure or
+   neutral by tag" (PROOF-ARCH 18.1, argued, not proved).
+2. `ioStep2` at a spine: the head row must be a constant, variable, projection, sort or
+   literal before it is typed. Never fails if "the head of a `V_APP` row is neutral" (true
+   if every `mk_app` call has a head `apply_all` could not consume; not in `State.WF`).
+3. `orgOf2` (`L2/Same`), used by `appV2` and `same2`: an origin is used only where
+   `fvdOf frame ≤ vdOf value`. In `appV2` the program has no such test (11.4 first row);
+   here L2 does not stop, it takes the other branch (the walk), and the tables differ.
+
+In 1 and 2 a failing test makes the L2 run fail, so `nm_modelL2` says nothing about a
+program run that passes there: the Pancake proof needs the two facts, or the tests must go
+(which needs the facts in L1). All other extra tests of L2 (11.4: `neverPi`, the level
+counts) fail only where the program fails too.
