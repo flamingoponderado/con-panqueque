@@ -383,6 +383,7 @@ is right.
 | the spine walk as a telescope (`SPTEL`) | - | `trimFor_rb` (same readbacks) | L2 refinement (21.4 item 5) |
 | head type: cheap grade at a `PROJ` head (20.4, `NM_PJIO`) | `headTyS` | `headTyS_fn`, `SpSem.baseIO` | L1 |
 | `lam_rule` (typed λ/η; two λs unconditionally) | `lamRuleS`, `extRuleS`, `lamsRuleS`, `etaRuleS`, `convUStepS` | `extRuleS_sound`, `lamsRuleS_sound`, `convUStepS_sound` | L1 (both) |
+| `conv_u`: the right type checked against the left only if it is not the same value (`14_cv.pk:180`, nm-pancake 9d886ec) | `idChk` in `convUStepS` | `idChk_fn`, `convUStepS_sound` | L1 (stateful) (L2-ARCH 9.7 item 11) |
 | `ext_more` (S6, partial S7) | `extMoreS` | `extMoreS_sound` | L1 (both) |
 | `seta_rule` | `setaRuleS` | `setaRuleS_sound` | L1 (both) |
 | `unit_rule` with the pre-test (18.4) | `unitRuleS`, `unitPreS`, `unitLikeS` | `unitRuleS_sound`, `unitLikeS_sound` | L1 (pre-test stateful only) |
@@ -400,6 +401,7 @@ is right.
 | origins recorded at `ev` misses only (nothing at a hit) | `St.clk`, `Policy.trace` | `St.Inv.weaken`; every theorem for every `Policy` | L1 (the choice is the policy's; L2-ARCH decision 8). Settled (L2-ARCH decision 9): the Pancake evaluator has a writing copy (`evalw*`) called only at sites L1 hooks; no further L1 hook needed |
 | **tables, flush, top level** | | | |
 | any eviction / per-declaration flush / size limit | `Policy`; `nmCoreS.Run` from any `st₀.Sub st` (flush between records) | `St.Inv.weaken`, every theorem for every `P` | L1 |
+| the engine's tables written by the checkers of OTHER record kinds (`60_xo.pk`) and kept | - | - | not in L1: `CStep.old` leaves the tables alone (L2-ARCH section 10; a decision is needed) |
 | tables kept across declarations | `nmCoreS` | `St.Inv.stable`, `St.Inv.mono` | L1 |
 | the record check | `checkRecordS`, `engineRecordS` | `checkRecordS_sound`, `nm_modelS` | L1 (both: `nm_model`) |
 | scans and table keys on hash-consed terms (DAG inputs) | - | - | L2 (16.8): L1 terms are trees |
