@@ -126,6 +126,18 @@ record driver and the front end (`PINB`, `AUXB`, `IB`, `T_PN`, `T_IX`, `T_IMEM`,
 `T_IALL`) and no row layout L2a models; "a definition at a reserved name is stored only after
 its gate passed" and "`sorryAx` is no longer stored" are facts for `CtOK` at U7/U10.
 
+Fifteenth unit (order and decisions of the coordinator: `same_closure`, the string arm of
+`one_sided`, the per-record resets of `nm_check`, then `major_is_proof`): nm-pancake read at
+commit 4b647de: `same_closure` (`14_cv.pk:87-145`), `one_sided` (`:425-448`), `nm_check`
+(`:542-560`), `nm_boundary` (`10_store.pk:502-509`), `lit_list`, `byte_lit_data`,
+`str_lit_of_list`, `str_table_ok` (`12_red.pk:322-385`), `rules_never_zero`, `major_is_proof`
+(`12_red.pk:457-472`). At the end of the unit its head was 093467d (`git diff 4b647de 093467d
+-- src/12_red.pk src/14_cv.pk src/10_store.pk`: the keyword `inline` on function headers
+only); its working tree had `10_store.pk` and `60_xo.pk` modified and uncommitted: the dirty
+flag `G_XDIRTY` requested by decision (1) of this unit (set by `xc_begin`, read and cleared by
+`nm_boundary`, which then resets the region). `docs/LAYOUT-CHANGES.md` re-read at the end:
+274 lines, unchanged (the per-record resets of `nm_check` are not described there yet).
+
 ## 1. Decisions
 
 1. **Monad.** L2 computations are `M α := State → Except Err (α × State)`, i.e.
@@ -668,6 +680,10 @@ rates of section 9.2.
 | U6-5a | `L2/Seta`, `L2/Store`/`Tab` (in place) | DONE (fourteenth unit): `seta_rule` (`setaHead`, `setaTbl`, `etaArgs2`, `seta2`); columns `CF_ETA`, `CLPS` of inductives and constructors | 1 (`setaRuleS`) | 435 + 12 (done; est. 350–500) |
 | U6-5b | `L2/UnitLike`, `L2/Tab` (in place) | DONE (fourteenth unit): `unit_rule`, `unit_like`, `is_prop_type_full`; column `CTY`/`CNLPS` of a constructor | 5 (`unitRuleS`, `unitPreS`, `unitLikeS`, `unitFieldsS`, `propTypeS`; `unitShapeM` pure) | 677 + 9 (done; est. 500–800) |
 | U7b | `L2/Bound`, `L2/Record` | DONE (fourteenth unit): retention across records: `setCt`, `TRelN`, `EnvLe`, `Bnd`, `Carry`, `Bnd.rel`; `Run2` threads the state; `nm_modelL2` restated | 0 | 350 + 36 net in `Record` (done; est. 200–400) |
+| U6-6 | `L2/Same`, `L2/Eval` (in place) | DONE (fifteenth unit): `same_closure` (`closPair`, `slotsShape2`, `orgOf2`/`orgPair2`, `sipGuard2`, `pairEq2`, `entriesEq2`, `same2`); invariant `COK.orgT` | 6 (`sameCS`, `sameClosS`, `sipGuard`, `pairEqS`, `entriesEqS`, `sameOrgS`) | 668 + 74 (done; est. 500–800) |
+| U6-7 | `L2/LitList`, `L2/Store`/`Tab`/`Lit` (in place) | DONE (fifteenth unit): `lit_list`, `str_lit_of_list`, the string arm of `one_sided` (`litList2`, `strBuild`, `str2`); `LitCfg.ofList` and eight constant ids, `CtOK'.lits`; service `LitOps.zeroList` | 1 (`oneSidedS` at a string; `strOfListVal` pure) | 381 + 30 (done; est. 200–300) |
+| U6-8a | `L2/CvArm`, `L2/Store`/`Tab` (in place) | DONE (fifteenth unit): `major_is_proof` over `is_proof` (`neverZero2`, `majorIsProof2`); columns `CINDUCT`, never-zero flag | 1 (`majorIsProofS`) | 95 + 12 (done; part of est. 250–400) |
+| U7c | `L2/Record` | DONE (fifteenth unit): `Rec2` starts from `recStart` (budget cleared, in-progress stack emptied) | 0 | +30 (done) |
 | L1 | `NM/S/ConvRules`, `L2/ConvU` | the identity guard of `conv_u` (`idChk` at the right type) | - | +5/−3 (done) |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
 | U9 | `L2/Lvl` | the level store of `02_lvl.pk` as an instance of `AtomOps` (+ comparison); or the bridge to con-ron's level store | - | 2,000–3,500 |
@@ -907,7 +923,60 @@ rates of section 9.2.
   not need it: L1 carries the same two fields. The Pancake proof needs it, or `Rec2` gets the
   two resets with L1's start state changed in `burn` and `sip`, which `St.Sub` leaves free).
 
-## 9. Status (2026-12-24, after the fourteenth unit)
+- Fifteenth unit, `L2/Same` (Pancake `14_cv.pk:87-145` at 4b647de). (a) `same_closure`
+  returns 1 at `np == 0` (no differing direct entry) BEFORE the in-progress guard;
+  `same2`, as `sameCS`, enters the guard first. The same answer where the guard does not
+  refuse, and the guard refuses only a pair already in progress, which is not reachable with
+  two closures that differ in no entry and are not the same id (the caller tests `a == b`
+  first); stated here, not proved. (b) The Pancake loop runs over the DIFFERING direct entries
+  it collected; `pairEq2`/`entriesEq2` run over all slots with L1's tests (`p = q` answers
+  `true`, an empty slot on both sides is skipped): the same calls of `conv_u` in the same
+  order when the mask words say which slots differ (section 10, the mask row). (c) The origin
+  pair: the Pancake reads `VORG(v)` and tests `tab_get(T_EV, VORG) == v` before it uses the
+  origin, and dispatches on the tag of the node; `orgOf2` reads the origin column
+  (`Caches.org`) and has no such test: the invariants `COK.org` and the new `COK.orgT` (an
+  origin's value is a spine row, and the frame recorded with it is trimmed for the node:
+  `trimFor_idem`) make it always true on the L2 side. The Pancake-side fact is "`VORG(v) = k`
+  set ⇒ `T_EV[k] = v`, or the test fails and the origin is not used", and where the test
+  fails the Pancake answers without the origin congruence while L1/L2 use it: a completeness
+  difference only if an origin can outlive its `T_EV` entry inside a region (it cannot when
+  `T_EV` is only cleared with the region; not checked). `orgOf2_app` is the lemma for the tag
+  dispatch. (d) The depth test of `orgOf2` is `fvdOf ≤ vdOf` on the stored columns, L1's
+  `St.orgOf`.
+
+- Fifteenth unit, `L2/LitList` (Pancake `12_red.pk:322-366`, `14_cv.pk:426-440` at 4b647de).
+  (a) The guard of the string arm (`G_STRLIT`, `str_table_ok()`, the kind tests of `Char`,
+  `Char.ofNat`, `String.ofList`) is ONE stored boolean `LitCfg.ofList` with the row
+  `CtOK'.lits` (`= ofListOn env`); the Pancake evaluates the tests at each call from the
+  constant table (pure reads). The ingest's obligation is the equation, per environment
+  (the flag is a function of the environment, so it moves at a record boundary only:
+  `setCt`). (b) `str2` reads the code points of the literal from its denotation (`strOf`,
+  decision 13); the Pancake walks the bytes of the string row and decodes UTF-8
+  (`str_lit_of_list`): the decoder is U8/U9 (the literal store). (c) The level list `[0]` is
+  the service `LitOps.zeroList` (contract: an id whose denotation is `[Level.zero]`);
+  `ll_mk(b, 1, 0)` with level id 0 = `zero` in the Pancake (U9). (d) `litList2` builds in
+  the program's order (type, `nil`, `cons` applied once, `ofNat`, then the elements from the
+  last to the first: `mk_small`, `mk_app` twice); the ids of the eight constants are cells of
+  `LitCfg` (`G_P_*`), their names rows of `CtOK'.lits`. `uint8`, `uint8OfNat`, `arrayMk` are
+  stored for `byte_lit_data` (`projLit`, not written yet). (e) The other side's shape test is
+  `litShape` (an application whose head is a constant with the empty level list, one
+  argument), L1's match; the Pancake tests `VB(h) == 0` and `nargs == 1` on the row.
+
+- Fifteenth unit, `major_is_proof` (`12_red.pk:457-472` at 4b647de). (a) `neverZero2` tests
+  `CKIND(rec) = K_REC` first (L1's `recNeverZero` matches on a recursor); the program calls
+  it with a recursor only. (b) `major_is_proof` calls `fast_class` before `is_proof`;
+  `majorIsProof2` calls `is_proof` alone, as L1, whose `isProofS` begins with the same reader
+  (`readProof2`): equal when `is_proof` begins with `fast_class` (to be checked when
+  `is_proof` is written). (c) `CNRULES(rec) == 0` is the empty list of rule rows.
+
+- Fifteenth unit, `nm_check`'s resets (decision (4); `14_cv.pk:542-543` at 4b647de):
+  DISCHARGES (c) of the previous item. `Rec2` runs `engineRecord2` from `recStart s` (the
+  budget `Tabs.burn` cleared, the in-progress stack `Tabs.sip` emptied), and `rec2_run` runs
+  the L1 record from `{t with burn := none, sip := []}`, which is `St.Sub`-below `t` with the
+  same clock; `run2_crun` composes by transitivity of `St.Sub`. `G_SS`, `G_CHEAP`, `G_LSPN`
+  still have no L2 cell.
+
+## 9. Status (2026-12-24, after the fifteenth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
@@ -917,6 +986,10 @@ rates of section 9.2.
 | **`sim_seta`** (fourteenth unit), `setaHead_spec`, `setaTbl_spec`, `sim_etaArgs`, `sim_internProj` | `L2/Seta` | `seta2` (`seta_rule` with `seta_with`: the left side a constructor constant applied to `CCNP + CCNF` arguments, the right side not a λ row, its cheap type not a `∀` row and reduced; the tests on the reduced type by the columns `CKIND`, `CF_TBL` with `CTCTOR`/`CTNP`/`CTNF`, `CF_ETA`, `CNLPS`, `CLPS` of both rows and `LvlCmp.eqs`; the parameters by `convArgs2`, field `j` against the interned row `proj T j b`) simulates `setaRuleS` for every conversion, reduction and cheap inference that simulate. `CvRest.seta` is gone: `lzArms` passes `seta2` over `whnf2` and `inferIO2` of the level |
 | **`sim_unitRule`**, **`sim_unitLike`** (fourteenth unit), `sim_propType`, `sim_unitFields`, `unitHead_spec`, `peelN_spec`, `sim_instFrame`, `neut2_spec` | `L2/UnitLike` | `unitRule2` (`unit_rule`: at a known type `unit_like` of it; else the pre-test at a neutral left side by `neut2` and the cheap inference, `unit_like` of the full type, the check of the right side) simulates `unitRuleS`; `unitLike2` at every fuel (`whnf`; a `∀` row entered under `fresh`; else `unitHead`: `CKIND`, `CF_ETA`, `CF_TBL`, `CNLPS` of the inductive and of `CTCTOR`, the argument count, `peelN` of `CTY(tc)`; the frame `instFrame` of `inst_mk(CLPS(tc), VB(th))` over the parameters; the field loop `unitFields2` with `propType2` or the recursion) simulates `unitLikeS`; `propType2` (`is_prop_type_full` with `is_prop_sort`: `LvlCmp.zero`, by `Level.isAlwaysZero u = Level.isEquiv u 0`) simulates `propTypeS`. `CvRest.unit` is gone: `lzArms` passes `unitRule2` over `whnf2`, `inferP2`, `check2`, `inferIO2` of the level at fuel 64 |
 | **`Bnd.rel`** (fourteenth unit), `Carry.envLe` | `L2/Bound` | after a boundary from a state with `Carry env s t`: `Inv s'` and `TRelN env s' t₀` for an L1 state `t₀` with `t₀.Sub t` and `t₀.clk = t.clk` (`reset`: the empty tables; `keep`: `t` itself, by `Inv.grow`, `TRelN.grow` to the state with the old constant table, then `Inv.setCt`, `TRelN.setCt`) |
+| **`sim_same`** (fifteenth unit), `sameClos_eq`, `slotsShape2_eq`, `orgOf_eq`, `sameOrg_eq`, `sim_sipGuard`, `sim_pairEq`, `sim_entriesEq`, `sim_loop`, `trimFor_idem` | `L2/Same`, `L2/Eval` | `same2` (the guard `sipGuard2` on `Tabs.sip` around: `closPair` of the two rows, `slotsShape2` of the two frames, the loop over the slots with `conv_u`; then the origin pair `orgPair2` read from the origin column and the comparison of the two origins' spines under the proof-irrelevance test) simulates `sameCS` for every inference, `is_proof` and `conv_u` that simulate. `CvRest.same` is gone |
+| **`sim_str`**, **`litList2_spec`** (fifteenth unit), `eval_listLit`, `strLitOfList_eq`, `strOfListVal_eq`, `Grow`, `constG`, `appG`, `natG`, `zeroG`, `litGo_spec` | `L2/LitList` | `str2` (the other side is `String.ofList` without levels applied to one argument; the stored guard; `strBuild`: `litList2` at `Char`/`Char.ofNat`, the constant `String.ofList`, `mk_app`) simulates `oneSidedS` at a string literal; `litList2` returns an id that denotes `listLitV elem ofNat xs`, the value L1's `eval` gives the list literal under the root frame. `CvRest` is gone: `lzArms` passes `str2 li` |
+| **`sim_majorIsProof`**, `neverZero2_eq` (fifteenth unit) | `L2/CvArm` | `neverZero2 s c = recNeverZero env (name c)` under `CtOK`; `majorIsProof2` over any `is_proof` that simulates `isProofS` simulates `majorIsProofS`. `Rest.majorIsProof` is gone |
+| `rec2_run`, `run2_crun` restated (fifteenth unit) | `L2/Record` | a record that the flat machine accepts from `recStart s` is accepted by `checkRecordS` from an L1 state `t₁` with `t₁.Sub t`, `t₁.clk = t.clk` |
 | `Inv.setCt`, `TRelN.setCt`, `State.WF.setCt`, `State.COK.setCt`, `absV_setCt` and 17 more | `L2/Bound` | the invariant, the table relation without `CtOK` and every reading (`absV`, `absF`, `absKey`, `absT`, `absPend`, the entry readings) do not depend on the constant table or the literal cells |
 | `EnvLe.push`, `deltaBody_envLe`, `deltaStep_envLe`, `TRelN.envLe` | `L2/Bound` | pushing fresh constants keeps every stored constant; `deltaBody` keeps its value and `deltaStep` stays `some`; so the rows `dred`, `unf` survive the growth of the environment |
 | `sim_engineRecord` | `L2/Record` | `engineRecord2` simulates `engineRecordS` (`engineRecordS_eq`) for every node walk, reduction and check that simulate, at a closed type and value; `sim_rootF0`, `TRel.fresh` |
@@ -1042,6 +1115,18 @@ rules of `S/InferRules`. The memo-free machine (`nm_model`) is untouched. Third 
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
+
+**What is still a parameter after the fifteenth unit.** The hypothesis list of `nm_modelL2`
+is: the services `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK` (new field `zeroList`),
+`LvlOps.OK`, `LvlCmp.OK`; and `Rest.OK`, which has FOUR fields: `sub` (iota, `projLit`), `arms`
+(`valP`, `proj`, `ioVal`, `ioProj`), `isProof`, `case3`. `cvr` and `majorIsProof` are gone:
+nothing of conversion is a parameter. The driver's assumptions (i)–(iv) of the next paragraph
+are unchanged. New in `CtOK` (the ingest's): `CtOK'.lits` (the guard of the old
+string-literal rule = `ofListOn env`; the names of `Char`, `Char.ofNat`, `List.nil`,
+`List.cons`, `String.ofList`, `UInt8`, `UInt8.ofNat`, `Array.mk` at their cells),
+`CtOK'.induct` (a constructor's family), `CtOK'.nz` (an inductive's never-zero flag). New in
+the store invariant: `COK.orgT`. No L1 definition changed in this unit; `nm_model`,
+`nm_modelS` untouched.
 
 **What is still a parameter after the fourteenth unit.** The list of the thirteenth unit
 (next paragraph: the services and the four groups of `Rest.OK`) WITHOUT `CvRest.seta` and
@@ -1228,6 +1313,9 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Seta` (fourteenth unit) | 435 for one L1 function with 13 branches: the L1 text cut in two (`setaRuleS_eq`, `setaTailS`) 45, the constructor side 75, the type side 130 (of which 50 are the five other kinds of constant, one `simp` each), the field loop with `sim_internProj` 75, the rule 85. Compiled at the second build. The cost is the case analysis on `env.find?` against `CKIND`, not the simulation |
 | `L2/UnitLike` (fourteenth unit) | 677 for five L1 functions and one pure one: the L1 text in pieces 80, `propType2` 60, the field loop 65, `peelN` and `unitHead_spec` 190 (the table tests against `unitShapeM`: four nested lookups; the wildcard alternative of `cases` keeps the other kinds of constant at one line each), `instFrame` 30, `unitLike2` 110, `neut2` and the rule 110. Compiled at the second build. The `∀` steps are `piKids_spec`/`pi_evals`/`sim_piCod` of `cv_pi` unchanged: a third user of them |
 | `L2/Bound` and the driver of `L2/Record` (fourteenth unit) | 350 + 36 net: the `setCt` family 150 (22 lemmas, 18 of them copies of the `setT` family by text substitution), `TRelN` with `fresh`/`grow`/`setCt` 70, `EnvLe` and the two δ lemmas 45, `Bnd`, `Carry`, `Bnd.rel` 60; `Rec2`/`Run2`/`rec2_run`/`run2_crun`/`nm_modelL2` rewritten (+36). Compiled at the second build |
+| `L2/Same` (fifteenth unit) | 668 + 74 in `L2/Eval` for six L1 functions: the closure pair and the shape test on rows 150, the origin column against `St.orgOf` 170 (the reversed association list, the depth test, `absOv`), the guard 90 (`Inv.setSip`, `TRel.setSip` built field by field: the `.st` route gave the wrong L1 state), the two loops 130, the rule 110; `COK.orgT` with `trimFor_idem` and seven patched lemmas 74. Three builds. The estimate (500–800) held; the unplanned part was the invariant |
+| `L2/LitList` (fifteenth unit) | 381 + 30 for one arm: the L1 side (`eval` of the literal term under the root frame, by `simp` with the definitions) 85, `Grow` and the four store steps 65, `lit_list` 110, the arm 110. Above the estimate (200–300) by the store bookkeeping of eight sequential interns, which `Grow.trans` keeps at one line each. Compiled at the third build. `projLit` will reuse `litList2_spec` as it is |
+| `major_is_proof` in `L2/CvArm` (fifteenth unit) | 95 + 12: one table function against `recNeverZero` (three nested lookups, the wildcard `cases` for the other kinds) and a five-line simulation. Compiled at the first build |
 | `L2/Record` (thirteenth unit) | 354: `nm_check` and its simulation 190; `TRel.fresh` 10; `Rec2`, `Run2`, `rec2_run`, `run2_crun`, `nm_modelL2` 150; +3 in `Lazy` (`LvlCmp.zero`) |
 | `L2/Lazy` (twelfth unit) | 1,618 for 14 L1 functions (116 per function): level service, `cv_pi`, `lam_rule`/`extRule` 400 (of which `piKids`, `sim_fresh2`, `sim_piCod` 130); `Nat` rule 250 (case lemmas of `natRuleS` 90); probe 200; quick tests and `lazyStepS_eq` 240; δ phase 330 (`unfoldable` 50, `unfold` 55, `one_sided` 95, phase 130); stuck phase 190; assembly 75; +10 in `Store`/`Tab` for the two columns. L1: +75 (`unfoldMS` 40, the four small changes 35) |
 | `L2/Conv` (eleventh unit) | 702: small rules and `OTR`/`CP` 70, pair caches 190 (of which definitions 25), `cv` shell 200 (definitions and the L1 text with holes 75), rules as parameters and the knot 75, oracle record, `Parts`, tower 165; +130 in `Store`/`TyKey`/`Tab`/`TyTab` for the four tables | 9 | 92 |
@@ -1274,6 +1362,18 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Fifteenth unit: L2 is at 17,915 lines. `same_closure` came in at 742 against 500–800, the
+string arm at 411 against 200–300, `major_is_proof` at 107. Left of U6: `is_proof` (the
+reader `readProof2`/`fast_class`, the `T_PX` memo, the filter and the full test) with `case3`
+(`iotaNoCert`, `formerNeverZero`, `formerResSort` as table columns or node walks, the walk
+`formerSortS`, a zeroness service on levels): 350–550 (raised from 250–400 less 107: `case3`
+needs more of the constant table than was counted). Unchanged: the four `Arms` 2,300–3,600,
+`Sub` 1,700–2,450 (of which `projLit` is now 100–150, since `litList2_spec` exists), U8
+2,500–4,000, the nested-trimming lemma 300–500. The other record kinds: the Pancake edit was
+chosen (decision (1): a dirty flag that forces a reset at the next boundary; in the nm-pancake
+working tree, uncommitted, at the end of this unit), so `Bnd` stays as it is and no model of
+`60_xo.pk` is needed for `nm_modelL2`.
 
 Fourteenth unit: L2 is at 16,668 lines (16,390 without the smoke module). Retention came in at
 386 against 200–400, `seta_rule` at 447 against 350–500, `unit_rule` with `unit_like` and
@@ -1410,6 +1510,17 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the fifteenth unit (item 1 and `majorIsProof` of item 2 of the list below are done):
+
+1. `Rest.isProof`: `readProof2` (`fast_class`) on rows, the memo `T_PX`
+   (`getPrf`/`putPrf`), `isProofFilterS`, `isProofFullS` over `inferP2`/`inferIO2`/`whnf2` of
+   the level; check deviation (b) of `major_is_proof` (section 8) against it.
+2. `Rest.case3`: `case3Static` (new columns or node walks for `iotaNoCert`,
+   `formerNeverZero`, `formerResSort`), `formerSortS` on `whnf2`, the zeroness of a level.
+3. `Rest.arms`: constant-table columns for projections and inductives, the guard,
+   `infer_proj` at both grades; `valP`, `ioVal`.
+4. `Rest.sub`: iota, `projLit` (`byte_lit_data` over `litList2`).
 
 After the fourteenth unit (items 6 and the `conv_u` guard are done; the order of the rest is
 the coordinator's):
@@ -1992,9 +2103,9 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `CRANK(c)` holds `hintRank` of the definition's hint (abbreviation = the highest), `CF_REGULAR` is set exactly at a `regular` hint; the δ phase compares constants by name id | `CtOK'.hint`, `unfHead2`, `rankGt` on `Option Nat` | not checked (front end; the encoding of the rank word against `Option Nat` and the comparison in `cv_lazy` not read line by line) |
 | `unfold(v)` (`12_red.pk:134-` at 2c63db0): head tests (constant, `K_DEFN`, the number of level parameters), `VRED(v)` returned if set, else `burn()`, the body (`VUNF` or `evalw` of the value), `reapply`, the write of `VRED(v)` | `unfoldM2` = `S.unf`, `memo2 (getRed2 v) (putRed2 v) (tick2; S.delta; applyAll2)` | read (`:134-150`); `S.unf`/`S.delta` are the `Steps.OK` contracts of the weak-head machine; a `0` return is L1's `fail` and unreachable after `unfoldable` |
 | the handlers of `Probe` (`natlit_probe` in `12_red.pk`, `app_rule_probe` in `14_cv.pk`) restore `G_SS`, `G_CHEAP`, `G_LSPN`, `G_SIPN` and leave every table as the probed call left it; `G_FUEL` is `NOFUEL` again after both exits | `probe2`: `burn := some k`, the call, `burn := none` at `ok` and at `out`; nothing else is restored because L2 has no grade cell (item 6) and `sip` is restored by `sipGuard` in `same` | read at 2c63db0 for the restored cells; that no table write is undone, and nested probes (an inner budget replaces the outer one in L1's `probeS`; what `G_FUEL` holds after an inner probe returns), not checked |
-| the mask word and the far/count word of two frame rows are equal exactly when the two slot lists have the same dummy pattern and the same slots from index 63 on (this needs a canonical length of a frame's slot list for its node) | L1's `slotsShape`; `same` to be written against it | not checked; the canonical-length invariant is not an L2 invariant yet |
+| the mask word and the far/count word of two frame rows are equal exactly when the two slot lists have the same dummy pattern and the same slots from index 63 on (this needs a canonical length of a frame's slot list for its node) | L1's `slotsShape`; `slotsShape2` (fifteenth unit) reads the slot lists, not the words | not checked; the canonical-length invariant is not an L2 invariant yet |
 | the `Nat` rule interns the predecessor literal (`nat_pred`, a bignum row above `2^32`) before the recursive `cv`, and nothing when the literal is `0` | `natRule2`: `LitOps.mkNat` then `cv2` | not read line by line |
-| `one_sided` at a non-string: `whnf_core_full(s)` only at a `V_PROJ` head, `0` when the result is `s` | `oneSided2` | read at 2c63db0 (`14_cv.pk:425-445`); the string arm is `LzArms.str` (not modelled) |
+| `one_sided` at a non-string: `whnf_core_full(s)` only at a `V_PROJ` head, `0` when the result is `s` | `oneSided2` | read at 2c63db0 (`14_cv.pk:425-445`); the string arm is `str2` (fifteenth unit, read at 4b647de `:426-440`; differences: section 8, `L2/LitList` (a)–(e)) |
 | `CF_ETA` of an inductive's row is `caps.eta`; `CLPS`/`CNLPS` of an inductive's and of a constructor's row are its level parameters and their count (the same list id for the same list of names) | `CtOK'.ind`, `CtOK'.clps`; `setaTbl` | not checked (front end) |
 | `CTY`/`CNLPS` of a constructor's row: the node of its type, the number of its level parameters | `CtOK'.cty`; `unitHead` | not checked (front end) |
 | `unit_rule`, `unit_like`, `is_prop_type_full`, `is_prop_sort` | `unitRule2`, `unitLike2`, `propType2` | read at b9eb9e2 (`14_cv.pk:341-405`; unchanged at 4b647de, where `13_tc.pk` differs only in `//#C` counter lines); differences: section 8, fourteenth unit, `L2/UnitLike` (a)–(g). OPEN: (a) the constructor's type by `eval` and `pi_cod` against `peelN` and one frame (nested-trimming lemma); (f) the constructor's level-parameter count |
@@ -2006,6 +2117,13 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `nm_boundary` either leaves the region alone or calls `region_reset`; `region_reset` empties every table L2 has as state (`T_EV`, `LCB`, `CVB` by generation, the value columns with the rows, `T_TYT`, `T_TYI`, `T_POS`, `T_NEG`, `T_PX`, `PDB`, `T_CHKM`, `T_TYO`, `SIPB`) and the value and frame stores | `Bnd.reset` (empty caches), `Bnd.keep` | read at b9eb9e2 (`10_store.pk:430-477`); `T_GUARD` (the guard of `check_proj_guard`) is cleared too and has no L2 state yet; `T_LINST`, `T_LSINST` are cleared only when large (pure caches of the level services, below L2a) |
 | between two runs of `nm_check` without a reset: no value row, frame or table entry of the region changes; node ids, level, level-list, instance and name ids in use keep their denotation; the grown node store is well formed (`NodesOK`) and the atom stores hash-consed | `Bnd.keep` | not checked; FALSE at b9eb9e2 when a record of another kind lies between (next row) |
 | **OPEN, a decision is needed**: the checkers of the other record kinds run the engine in the retained region (`60_xo.pk:610-709` at b9eb9e2: `xe_whnf`, `xe_infer`, `xe_infer_whnf`, the conversion and check entries; called from `72_ind2.pk`–`72_ind5.pk`, `74_pin4_gate.pk`) and the region is not reset after them (`70_rk_base.pk:26`: "region_reset() is too dear to call per record"). The entries they write are sound for the same reason the engine's are, but they are not entries of an L1 run of the stream: L1's `CStep.old` leaves the tables alone and `nmCoreS.Run` starts a record from a PART of the tables the last record left | `Run2.old` keeps the flat state; `Bnd.keep` needs the same value rows, frames and caches | two ways. (a) Pancake: a flag set by the `xe_*` entries, and `nm_boundary` resets when it is set (cost to be measured by the performance side: a reset after every inductive block that is followed by a theorem or definition). (b) Proof: model `60_xo.pk`'s entries as flat text, and give L1's `Core` a step for them (`CStep.old` with a table change that keeps `St.Inv` at the model of the prefix: the engine's soundness triples give it for closed, resolved inputs; the staged installs of `70_rk_base.pk:22-26` are the difficulty, because the engine then runs at a constant table that is neither the old nor the new environment). Until one is done, `nm_modelL2` covers the Pancake driver only on streams where every record of another kind is followed by a reset before the next theorem or definition, or does not call the engine |
+| `same_closure` | `same2` | read at 4b647de (`14_cv.pk:87-145`); differences: section 8, fifteenth unit, `L2/Same` (a)–(d). Needs: `VORG(v)` set to `k` ⇒ `T_EV[k] = v` while the region lives; the value with an origin is a spine row and the frame stored with the origin is the trimmed one (`COK.org`, `COK.orgT` are the L2 side) |
+| `lit_list`, `str_lit_of_list`, `str_table_ok` | `litList2`, `strBuild`, `LitCfg.ofList` | read at 4b647de (`12_red.pk:322-366`); the UTF-8 walk of the string row and `ll_mk(b, 1, 0)` are below L2a (`strOf`, `LitOps.zeroList`) |
+| the guard of the old string rule is `ofListOn env`; the cells `G_P_CHAR`, `G_P_CHAR_OFNAT`, `G_P_LIST_NIL`, `G_P_LIST_CONS`, `G_P_STRING_OFLIST`, `G_P_UINT8`, `G_P_UINT8_OFNAT`, `G_P_ARRAY_MK` hold the ids of those names | `CtOK'.lits` | not checked (front end) |
+| `CINDUCT` of a constructor's row is its family; bit 2 of `CFLAGS` of an inductive's row is `caps.neverZero` | `CtOK'.induct`, `CtOK'.nz`; `neverZero2` | not checked (front end); `rules_never_zero` read at 4b647de (`12_red.pk:457-464`) |
+| `nm_check` clears the budget and the in-progress stack at the start of every record (`st G_FUEL, NOFUEL; st G_SIPN, 0`) | `recStart` | read at 4b647de (`14_cv.pk:542-543`); the Pancake worker documents the per-record resets in `LAYOUT-CHANGES.md` (not there at 093467d) |
+| **REQUESTED (decision (1) of the fifteenth unit)**: a record checker of another kind that runs the engine sets a dirty flag, and `nm_boundary` resets the region when it is set | `Bnd` as it is: after such a record the boundary is a `Bnd.reset` | in the nm-pancake working tree at 093467d, uncommitted (`G_XDIRTY`: `10_store.pk`, `60_xo.pk` `xc_begin`); not read line by line. Once committed, the row "OPEN, a decision is needed" above is closed by it |
+| **REQUESTED (decision (3))**: two Pancake tests of table counts: `seta_with` (`CTNP + CTNF` against the constructor's `CCNP + CCNF`) and `unit_like` (the constructor's level-parameter count) | L2 follows L1 (`seta2`, `unitHead`) | requested; closes section 8 fourteenth unit `L2/Seta` (a) and `L2/UnitLike` (f) when in |
 | every record that is not a theorem or definition is checked as con-leche's `checkDecl` checks it | `Run2.old` | not modelled (the other record kinds of the Pancake driver, `72_ind*.pk`, `74_pin*.pk`) |
 | bignum ids (nm-pancake efe05c2): `bg_trim` is called only by `region_reset`; it keeps the ids below `G_BGKEEP` with their rows and re-enters them in `T_BIG`; `nd_new` raises `G_BGKEEP` above the id of every `N_BIG` node; no other holder of a bignum id survives a reset | decision 23: `Bnd.reset` asks nothing across the boundary; `NodesOK`, `CtOK`, `NR` of the new state under its own `Atoms.lit` | read at efe05c2 (`03_big.pk:135-162`, `10_store.pk:440`, `50_fe_1node.pk:220-221`); "no other holder" (the pins tables, the front end's literal table, `CVB`, a constant row) not checked: a holder that is not a node and survives a reset would make `CtOK` or `NodesOK` of the new state false, not the model unsound |
 | `NF_OK` is set by a sweep in id order before a value record's syntactic tests (nm-pancake 74131c5, `fe_ok_sweep`) | nothing: `NF_OK` is front-end state, not in `NodesOK`, read by no L2 function (`headerB`/`valueB` are con-leche's guards on terms) | commit message and file list read; the flag becomes a fact for U10 ("`NF_OK` of a node ⇔ `Expr.constsResolve` of its term at the environment of the sweep"), where the order of the sweep against the installs matters |
