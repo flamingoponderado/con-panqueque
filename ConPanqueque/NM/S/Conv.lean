@@ -91,14 +91,15 @@ theorem probeB_spec {env : Env} {Mo : Name → List Nat → V} {k : Nat} {c : M 
 def natProbeBudget : Nat := 32
 
 /-- **The `Nat` literal step of one side**: outright on a closed side; on an open one under
-the probe budget, and only when the OTHER side is a literal by tag (the prototype's gate
-`PGATE`; out of budget: no reduct). -/
+the probe budget, and only when the OTHER side is a `Nat` literal by tag (the prototype's gate
+`PGATE`, `ISLIT` of `14_cv.pk:452,473,476`: a string or byte-array literal does not open the
+gate; out of budget: no reduct). -/
 def natProbeS (P : Policy) (O : OracleS St) (env : Env) (n : Nat) (v other : Val) :
     M St (Option Val) :=
   if v.vd = 0 then reduceNatS env (whnfS P O env n) v
   else
     match other with
-    | .lit _ => probeS natProbeBudget (reduceNatS env (whnfS P O env n) v)
+    | .lit (.natVal _) => probeS natProbeBudget (reduceNatS env (whnfS P O env n) v)
     | _ => pure none
 
 theorem natProbeS_sound {P : Policy} {O : OracleS St} {env : Env} (m : EnvModel V env)
