@@ -969,3 +969,5 @@ theorem State.COK.empty {s : State} (h : s.c = {}) : s.COK := by
   refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [h] <;> exact fun _ hp => nomatch hp
 
 end NM.L2
+
+#print axioms NM.L2.eval_sim

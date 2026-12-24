@@ -1,4 +1,4 @@
-import ConPanqueque.NM.L2.Eval
+import ConPanqueque.NM.L2.Subst
 
 /-!
 # NM/L2/Smoke: the store invariant is satisfiable, and `eval` runs (NOT part of the default build)
@@ -220,5 +220,35 @@ theorem run6_l1 : ∃ v s', eval ops0 9 6 0 st0 = .ok (v, s') ∧ s'.WF ∧
   have hF : absF st0 0 = Frame.root Inst.id := absF_of (fr := ⟨0, []⟩) rfl
   rw [show st0.atoms = at0 from rfl, show st0.nodes = nodes0 from rfl, abs6, hF] at hev
   exact hev
+
+/-! ## `substm` -/
+
+/-- `c`, `Sort 0`, the variables `x0 x1 : Sort 0`, the spine `c x0 x1` and the closure
+`fun (_ : Sort 0) => #0` over the frame `[x1]` (as a value: the node is closed, the frame is
+what the substitution walks); then `substm [(0, c)]` on the spine, and `substm [(1, c)]` on
+the closure. -/
+def substRun : Option (Nat × Nat × Nat × Array VRec × Array FRec) :=
+  let m : M (Nat × Nat × Nat) := fun s => do
+    let (c, s) ← eval ops0 9 2 0 s
+    let (ty, s) ← eval ops0 9 1 0 s
+    let (x0, s) ← internV (.var 0 ty) s
+    let (x1, s) ← internV (.var 1 ty) s
+    let (sp, s) ← mkApp2 c [x0, x1] s
+    let (f, s) ← internF ⟨0, [x1]⟩ s
+    let (lam, s) ← internV (.lam 3 f) s
+    let (r1, s) ← substm [(0, c)] 9 sp s
+    let (r2, s) ← substm [(1, c)] 9 lam s
+    let (r3, s) ← substm [(5, c)] 9 sp s
+    pure ((r1, r2, r3 - sp), s)
+  match m st0 with
+  | .ok ((r1, r2, d), s) => some (r1, r2, d, s.vals, s.frames)
+  | .error _ => none
+
+-- rows 1..6: c, Sort 0, x0, x1, `c x0 x1`, the closure; row 7 = `c c x1`; frame 2 = `[c]`,
+-- row 8 = the closure over it; a substitution above the value's depth returns the value
+#guard substRun == some (7, 8, 0,
+  #[.none, .const 0 0, .sort 1, .var 0 2, .var 1 2, .app 1 [3, 4], .lam 3 1, .app 1 [1, 4],
+    .lam 3 2],
+  #[⟨0, []⟩, ⟨0, [4]⟩, ⟨0, [1]⟩])
 
 end NM.L2.Smoke
