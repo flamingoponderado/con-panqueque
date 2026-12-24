@@ -76,6 +76,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand`, `InferSemIO.expandN`, `Val.redHead` (a λ or any thunk: F2), `Val.neutTag`, `ioExpand_ok` | done (458) |
 | `NM/Reader.lean` | the stored-data readers of `is_proof` (section 18.2): `typeSortV`, `readProof`, `readProof_sound` (con-leche's `prf_core` on the readback of a spine) | done (171) |
 | `NM/Origin.lean` | closure congruence at a recorded origin (section 18.5): `Org` (an untrusted hint), `OrgOk`, `orgPair`, `sameOrg`/`sameOrgS` with soundness | done (120); wired in the stateful machine (19.3) |
+| `NM/Orgs.lean` | the origins an evaluation produces (section 20.1): `orgsOf`/`orgsSp`/`orgsHA`, `EvOk` (the side conditions of an evaluation), `OrgGood`, `orgs_good`, `orgsCore` (ζ, force), `orgsBeta`, `orgsDelta` with goodness, `Clo.evOk`, `lam_body_evOk`, `beta_evOk` | done (365) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -2023,3 +2024,85 @@ infer_val_full(v), v an APP, orgOf(v) = (n, i, s), eval(n, frame(i, s)) == v:
 | origin table, `same_origin` in `conv_t` | proved (stateful); written at β only | `S/State.lean` (`org`), `S/Whnf.lean` (`recBetaS`), `S/Conv.lean` (`sameCS`) |
 | `NM_ORGTY` | proved (stateful) | `S/Infer.lean` (`orgThunk`) |
 | readers' descent, `IO_VAL` at a projection head, cheaper entry rule | not done | 19.4 |
+
+## 20. Stage 7: origins at every evaluation; the origin of a substituted λ-type in the type memo; small rules
+
+Status table at the end (20.5). `nm_model`, `nm_modelS` on `propext`, `Classical.choice`,
+`Quot.sound`; 0 `sorry`. Smoke: `NM/Smoke.lean`, section "§20.1".
+
+### 20.1 Origin write sites. PROVED (stateful): every evaluation of the weak-head machine and of the full walk
+
+**The pure list.** `orgsOf(node, frame)` (`NM/Orgs.lean`) is the list of origins `eval(node,
+frame)` produces, in evaluation order (inner before outer, spine arguments left to right):
+
+```
+orgsOf(PROJ(_, _, e), fr) = orgsOf(e, fr)
+orgsOf(APP(f, a), fr)     = let fr' = trim(APP(f, a), fr)
+                            if strict_head(head(f), fr'):  orgsSp(f, fr') ++ orgsOf(a, fr') ++ [(eval(APP(f, a), fr), APP(f, a), fr')]
+                            else []                               -- a thunk: nothing is evaluated
+orgsOf(other, fr)         = []                                    -- leaves; binders and `let` are closures/thunks
+orgsSp(APP(f, a), fr)     = orgsSp(f, fr) ++ orgsOf(a, fr)        -- the spine of ONE strict application: no entry of its own
+orgsSp(PROJ(_, _, e), fr) = orgsOf(e, fr);   orgsSp(other, fr) = []
+orgsHA(APP(f, a), fr)     = orgsHA(f, fr) ++ orgsOf(a, fr)        -- force_app (`evalHeadArgs`): no strictness test, no trim
+orgsHA(PROJ(_, _, e), fr) = orgsOf(e, fr);   orgsHA(other, fr) = []
+```
+
+This is exactly the prototype's "`ev` miss at a strict application node records `(n, f)`",
+without the `ev` memo (an `ev` hit records nothing new: the entry is there).
+
+**Goodness** (`orgs_good`, by the mutual induction of `eval`): if `EvOk env d e fr` (the frame
+is well formed for the node and resolves, the node resolves and has no `fvar`, the frame is in
+scope at `d`: the side conditions every call of `eval` in the machine already has), then for
+every entry `(v, n, i, s)` of `orgsOf(e, fr)` the thunk `THUNK(n, i, s)` is good at `d`. Hence
+at `vds(s)` (`Val.GoodAt.at_vd`), which is the table's row `OrgRowS` (19.3, unchanged). Nothing
+else is claimed: the readers (`same_origin`, `NM_ORGTY`) still re-evaluate and still test
+`vds(s) <= vd(v)`.
+
+**The write.** `putOrgs(l)`: `org := org ++ l` (then the policy). The FIRST origin recorded
+for a value is the one read, as in the prototype (`if org[v] == 0`); 19.3's single write at β
+consed. `putOrgs_spec`: every entry good at some depth.
+
+**The sites** (all of them are in the stateful machine only; the memo-free machine has no
+table):
+
+| evaluation | where | origins | lemma |
+|---|---|---|---|
+| β: the body reached, under the trimmed frame of the consumed arguments | `applyAllS`, every round, before `applyHeadS` | `orgsBeta(f', a, rest) = orgsOf(b', trim(b', frame))` (19.3 wrote the top entry only) | `beta_evOk`, `orgsBeta_good` |
+| ζ: the `let` value and the body | `whnfCoreS`, at a `wcc` miss, before `coreStepS` | `orgsCore(THUNK(let _ := x; b, i, s)) = orgsOf(x, (i, s)) ++ orgsOf(b, trim(b, (i, eval(x) :: s)))` | `orgsCore_good` (`EvOk.letVal`, `EvOk.letBody`) |
+| force of a thunk over an application: head and arguments | the same place | `orgsCore(THUNK(e, i, s)) = orgsHA(e, (i, s))` | `orgsHA_good` |
+| δ: the stored value under the root frame | `whnfS`, at a `red` miss, after `tick` | `orgsDelta(env, v) = orgsOf(value, root(inst))` | `orgsDelta_good` (from `EnvWF`) |
+| the walk's codomain at a `∀` (`eval(b, trim(b, a :: slots))`) | `walkPS`, `val` case | `rc(b, frame)` | `Clo.evOk` |
+| the walk's root body at a λ-type (19.1: `eval(b, trim(b, xc0 :: s0))`) | `walkPS`, `lamTy` case | `rc(b, frame)` | `lam_body_evOk` |
+| `infer_lam`'s body under the canonical variable | `inferLamS` | `rc(b, frame)` | `lam_body_evOk` |
+
+`rc` is a new parameter of `walkPS`/`walkS`/`inferLamS`/`inferStepS` with the contract
+`RecFnS env I rc`: "`rc e fr` keeps the invariant whenever `EvOk env d e fr`" (it returns
+nothing, so it cannot change a verdict). The knot passes `fun e fr => putOrgs (orgsOf e fr)`.
+The weak-head sites are hooked at the knot (`NM/S/Whnf.lean`); `coreStepS` is unchanged.
+
+**Not hooked** (same pattern, `rc` at the call; no obstacle, not asked for): the evaluations
+of `inferPiS` (domain, body), `inferLetS`, `checkLamS`, the conversion rules (`convPiS`,
+`extRuleS`, `lamsRuleS`), the cheap grade, ι (rule right-hand sides), projections' type
+walks, the top-level `eval` of a record. Domains (`eval(ty, frame)`) are not hooked anywhere.
+L1 therefore still has FEWER origins than the prototype (sound; less complete).
+
+**Replay** (`NM/Smoke.lean` §20.1). The arena export of `good/perf/loop-unfolded-once` is
+84 733 lines (4.3 MB, the closure of `Nat.allTR` and its bound proofs); not replayed as is: L1
+replays check every definition and theorem of the stream on tree terms (16.8). Reduced form,
+built programmatically: `NM/SmokeData/loop_unfolded_once_reduced.lean.txt` is the arena source
+with `Nat.allTR` replaced by the same loop without the bound proofs, written with `Nat.rec`;
+its `leanexport` (v4.37.0) is `loop_unfolded_once_reduced.ndjson` (59 declarations, 83 kB).
+Same statement, `N = 1000000`:
+
+```
+allInK 0 N (fun i => g w i) = decide (allT (N - 0) (fun k => (fun i => g w i) (0 + k)) = true)
+```
+
+Result, stateful machine, fuel `k = 24`, `n = 300` (the fixtures' default), tables retained
+from record to record: every record accepted except the three certified `Nat` operations
+refused at the header by design (`Nat.pred`, `Nat.sub`, `Nat.add`); 0.14 s; the theorem leaves
+333 origins. With the policy that drops the origin table (`noOrg`: the same machine, `org`
+always empty) the theorem runs out of fuel (`E`), also at `k = 40`, `n = 1000`. Both are exact
+expectations in the smoke file. With an empty state at the theorem (no tables from the
+earlier records) `k = 24`, `n = 300` is not enough and `k = 40`, `n = 1000` is (63 origins).
+Not measured: the machine of 19.3 (β's top entry only) on this file.

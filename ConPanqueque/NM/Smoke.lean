@@ -130,27 +130,28 @@ def fixture (name : String) (expect : List (String × String)) (k : Nat := 24) (
 /-! ## The stateful machine (`NM/S`), tables retained from record to record -/
 
 /-- The stage that refused a record and the state after it (`B`: out of budget). -/
-def stageS (env : Env) (k n : Nat) (st : St) (cv : ConstantVal) (v : Expr) (isThm : Bool) :
-    String × St :=
+def stageS (env : Env) (k n : Nat) (st : St) (cv : ConstantVal) (v : Expr) (isThm : Bool)
+    (P : Policy := Policy.keep) : String × St :=
   if !headerB env cv then ("H", st)
   else if !valueB env cv v then ("V", st)
   else
-    match engineRecordS Policy.keep env k n cv v isThm st with
+    match engineRecordS P env k n cv v isThm st with
     | .ok true st' => ("", st')
     | .ok false st' => ("F", st')
     | .out st' => ("B", st')
     | .err => ("E", st)
 
 /-- The records of the stream that the stateful machine does not accept, with their stage. -/
-def refusedS (k n : Nat) (ds : List Declaration) : List (String × String) :=
+def refusedS (k n : Nat) (ds : List Declaration) (P : Policy := Policy.keep) :
+    List (String × String) :=
   (ds.foldl (fun (p : Env × St × List (String × String)) d =>
     let (st, acc) :=
       match d with
       | .thmDecl cv v =>
-        let (s, st) := stageS p.1 k n p.2.1 cv v true
+        let (s, st) := stageS p.1 k n p.2.1 cv v true P
         (st, if s == "" then p.2.2 else (showName cv.name, s) :: p.2.2)
       | .defnDecl cv v _ =>
-        let (s, st) := stageS p.1 k n p.2.1 cv v false
+        let (s, st) := stageS p.1 k n p.2.1 cv v false P
         (st, if s == "" then p.2.2 else (showName cv.name, s) :: p.2.2)
       | _ => (p.2.1, p.2.2)
     (p.1.pushDelta (declConstants d) (declTables d), st, acc)) (Env.empty, {}, [])).2.2.reverse
@@ -469,5 +470,39 @@ def orgRun : Option (Bool × Nat × Bool) :=
   | _ => none
 -- two origins written; `Q P` and `Q ((fun Z => Z) P)` are congruent by origin, not as closures
 #guard orgRun == some (true, 2, false)
+
+
+
+/-! ## §20.1: origins of every evaluation; a reduced `good/perf/loop-unfolded-once`
+
+`SmokeData/loop_unfolded_once_reduced.ndjson` is the export (`leanexport`, Lean v4.37.0) of
+`SmokeData/loop_unfolded_once_reduced.lean.txt`: the arena file with `Nat.allTR` replaced by
+the same loop without its bound proofs, written with `Nat.rec` (59 declarations instead of
+the 84.7 k lines of the original export; same statement shape, same `N = 1000000`):
+
+    allInK 0 N (fun i => g w i) = decide (allT (N - 0) (fun k => (fun i => g w i) (0 + k)) = true)
+
+The stateful machine accepts every record at the fixtures' fuel (so it does not run the
+loop); with a policy that drops the origin table it runs out of fuel on the theorem. -/
+
+/-- Replay a stream at a path on the stateful machine under a policy. -/
+def fixtureAtS (path : String) (expect : List (String × String)) (P : Policy := Policy.keep)
+    (k : Nat := 24) (n : Nat := 300) : IO Unit := do
+  let b ← IO.FS.readBinFile path
+  match Frontend.parseBytes b with
+  | .error _ => throw (IO.userError s!"{path}: parse error")
+  | .ok r =>
+    let got := refusedS k n r.decls.toList P
+    unless got == expect do
+      throw (IO.userError s!"{path} (stateful): refused {got}, expected {expect}")
+
+/-- The policy that drops every origin (the machine without the origin table). -/
+def noOrg : Policy := ⟨fun st => { st with org := [] },
+  fun st => { (St.Sub.refl st) with org := fun _ h => nomatch h }⟩
+
+#eval fixtureAtS "ConPanqueque/NM/SmokeData/loop_unfolded_once_reduced.ndjson"
+  [("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.add", "H")]
+#eval fixtureAtS "ConPanqueque/NM/SmokeData/loop_unfolded_once_reduced.ndjson"
+  [("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.add", "H"), ("loop_unfolded_once", "E")] noOrg
 
 end NM.Smoke

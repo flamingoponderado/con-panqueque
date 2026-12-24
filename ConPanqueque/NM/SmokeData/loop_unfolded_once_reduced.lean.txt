@@ -1,0 +1,14 @@
+set_option debug.skipKernelTC true
+
+/-- `Nat.allTR` without the bound proofs: `f (n - m) && …`, by the recursor. -/
+noncomputable def allL (n : Nat) (f : Nat → Bool) (m : Nat) : Bool :=
+  @Nat.rec (fun _ => Bool) true (fun k ih => and (f (n - (k + 1))) ih) m
+
+noncomputable def allT (n : Nat) (f : Nat → Bool) : Bool := allL n f n
+
+noncomputable def allInK (lo hi : Nat) (p : Nat → Bool) : Bool := allT (hi - lo) fun k => p (lo + k)
+
+theorem loop_unfolded_once (w : Nat) (g : Nat → Nat → Bool) :
+    allInK 0 1000000 (fun i => g w i) =
+      decide (allT (1000000 - 0) (fun k => (fun i => g w i) (0 + k)) = true) :=
+  Eq.refl (decide (allT (1000000 - 0) (fun k => (fun i => g w i) (0 + k)) = true))
