@@ -1,23 +1,255 @@
-# nm prototype: report and specification (round 5)
+# nm prototype: report and specification (round 6)
 
-This file has four parts.
+This file has these parts.
 
-- Part A: round-5 results (engine changes that close the gap to leap, each measured; event and
-  per-declaration comparison with leap; what remains).
+- Part A: round-6 results (alignment with the soundness proof: `subst` without reduction below
+  a head, audit of every reduction site, placement of `V_LAMTY`, identity tests; memory).
+- Part A5: round-5 results (engine changes that closed the gap to leap). History.
 - Part A4: round-4 results (soundness verdicts and fixes, differential testing, native rejection),
   followed by the round-3 results as A.7. History; its performance figures are superseded.
 - Part B: specification of the front end and record driver (`nm/fe.rs`, switch `NM_FE=1`).
 - Part C: specification of the engine as built (data layouts, tables, pseudo-code, proof obligations).
-  Its text is updated to the code of round 5 (N-ary spines, multi-binder frames, telescope
-  typing, leaf cache: C 1.7, 3.2, 3.3, 3.9, PO-34 to PO-38); the list of suspected soundness
-  issues in C 4.1 is the round-3 list, with the round-4 verdicts in A4 A.2.
+  Its text is updated to the code of round 6 (changed in round 6: C 0.1, 1.4, 1.7, 3.3, 3.4, 3.9
+  `pi_cod` / `subst`, 3.11 `conv_t`, PO-18); the list of suspected soundness issues in C 4.1 is
+  the round-3 list, with the round-4 verdicts in A4 A.2.
 - Part D: the reports of rounds 1 and 2, unchanged (history, ablations, leap comparison). Where
   Part D disagrees with Parts A to C, Parts A to C are current.
 
-Code: worktree `con-ron-fe` (branch `proto-nm-r5`, local only). Measured binary:
-`bin/con-ron-f10`. Everything is unverified Rust.
+Code: worktree `con-ron-fe` (branch `proto-nm-r6`, local only). Measured binary:
+`bin/con-ron-g10`. Everything is unverified Rust.
 
-# Part A. Round 5 results (engine gap to leap closed)
+# Part A. Round 6 results (alignment with the soundness proof; memory)
+
+Code: worktree `con-ron-fe`, branch `proto-nm-r6` (from `proto-nm-r5`), commit 85a655e8, local only. Measured
+binary: `bin/con-ron-g10` (run with `NM_FE=1`). Scripts and raw outputs: `r6/` (`m.sh TAG INPUT
+[ENV..]`, `out-INPUT-TAG*.txt`, `g2-runs.log`, `g9-runs.log`), `res/r6-*.txt` (verdicts),
+`fuzz/r6-*.log`. Everything is unverified Rust. Part C describes the code of this round.
+
+## A.1 Results (instructions in G, `pstat`, one thread; RSS in MB)
+
+| input | leap | round 6 (`NM_FE=1`) | ratio to leap | round 5 |
+|---|---|---|---|---|
+| init | 47.1 / 339 | 33.7 / 929 | 0.72 | 33.7 / 957 |
+| std | 74.6 / 483 | 57.7 / 880 | 0.77 | 57.6 / 921 |
+| con-leche | rejected by leap (format) | 72.4 / 1007 | - | 72.2 / 1040 |
+| cslib | 235.5 / 1555 | 206.9 / 2232 | 0.88 | 206.2 / 2472 |
+| mathlib | 621.6 / 3291 | 565.6 / 4373 | 0.91 | 562.6 / 5154 |
+
+All five accepted with the expected declaration counts (68,493 / 120,898 / 46,386 / 476,170 /
+820,355). Speed is unchanged within 0.5 % (the proof-motivated change is free; 0.4 % on mathlib
+is paid for memory, A.5). Memory on mathlib went from 5.15 GB to 4.37 GB. The 4 GB target is
+NOT reached; A.5 says what is left and what it would cost.
+
+| tag | change | init | cslib | mathlib G / MB |
+|---|---|---|---|---|
+| f10 | round 5 | 33.69 | 206.2 | 562.6 / 5154 |
+| g2 | `subst` variant A (default), variant B and the round-5 rule behind `NM_SUBST` | 33.67 | 206.1 | 562.2 / 5096 |
+| g4 | `V_LAMTY` kept out of the union-find (`NM_LTX=1`) | 33.71 | | |
+| g8 | 32-bit mask words with a side table for wide masks | 33.70 | 206.4 / 2230 | 563.1 / 4643 (g9, `NM_LVF=0`) |
+| g10 (final) | level-instantiation memos dropped at a flush once they pass 2^20 slots (`NM_LVF`, `NM_LVFBITS`) | 33.70 | 206.9 / 2232 | 565.6 / 4373 |
+
+## A.2 Task 1: no reduction below a head
+
+The finding (PROOF-ARCH 7.1, 8.1): the round-5 `subst` rebuilt every spine whose head was the
+replaced variable with `apply_all`, so substituting a lambda for `x` in `f (x a)` beta-reduced
+`x a` inside an argument. The model justifies beta only at a redex that is being reduced at the
+head.
+
+Both candidate rules of PROOF-ARCH 8.1 are implemented behind `NM_SUBST` and measured.
+
+| | init | std | cslib | mathlib G / MB | 483-file verdicts |
+|---|---|---|---|---|---|
+| round-5 rule (`NM_SUBST=1`) | 33.67 | 57.6 | 206.2 | 562.6 / 5154 | identical |
+| variant A, raw spine (`NM_SUBST=2`, DEFAULT) | 33.67 | 57.55 | 206.09 | 562.2 / 5096 | identical |
+| variant B, no `subst` (`NM_SUBST=0`) | 36.56 (+8.6 %) | 61.09 (+6.2 %) | 209.33 (+1.6 %) | 566.6 / 5199 (+0.8 %) | ONE DIFFERENCE |
+
+- Variant A costs nothing (substitutions are rare: 0.6 M calls touching 0.9 M values on
+  mathlib; raw spines alive when a region is dropped, summed over the run: 12 on init, 13 to 93 on std / con-leche / cslib, 266 on mathlib).
+- Variant B is slower (one inference of the lambda body per distinct argument, and the type
+  it returns for a bound-variable body is the argument's inferred type, not the domain, so
+  later comparisons see different values) and it is INCOMPLETE in practice:
+  `good/perf/beta-ladder.ndjson` (accepted by stock and by variant A) dies with an 11 GB
+  allocation under B. All five large inputs are accepted under B.
+- Adopted: A. The exact rule is in C 3.9 ("The exact rule of round 6"), the value form in
+  C 1.7, the forcing in C 3.4 (`core_step`), the obligation in PO-18. In short: below the root
+  of the instantiated type, `go(APP(h; as)) = mk_app(go(h), go(as))` with NO reduction (a
+  `V_APP` whose head is a `V_LAM`/`V_THUNK`, hash-consed like any spine, extended if `go(h)` is
+  a spine); readback = application of the readbacks; forced only by `core_step` when the value
+  is itself being weak-head reduced; at the root, `apply_all` as before.
+- Difference from the wording of 8.1: raw spines are not built by `subst` only. `mk_app` on a
+  raw spine extends it, so the strict branch of `eval` (head variable bound to a raw spine)
+  and `apply_all` (function value is a raw spine, or beta returned one with arguments left)
+  also produce raw spines. None of these reduce; the extended spine is forced by the next
+  `core_step` when it is at a head. Excluding raw spines from the strict test would cost one
+  more load in the hottest path of `eval` for no benefit.
+- This also replaces the round-4 completeness fix ("`subst` calls `apply` unconditionally"):
+  a thunk-headed spine is no longer stuck, because `core_step` forces it.
+
+Audit: every place where a reduction step (beta, zeta, delta, iota, projection, literal
+arithmetic, forcing a thunk) can happen, and whether it can happen below a head.
+
+| place | what happens | verdict |
+|---|---|---|
+| `subst` (round 5) | `apply_all` at every rebuilt spine | WAS a reduction in argument position; fixed (variant A) |
+| `subst` (round 6) at the root | `apply_all(go(h), args)`: forces a thunk head, beta | head of a type: allowed |
+| `eval`, strict branch (`NM_STRICT=1`) | builds `mk_app(head value, argument values)`; head is a constant, a projection value, or a frame value that is not `V_LAM`/`V_THUNK` | no reduction (`apply_all` falls through to `mk_app`); a raw-spine head is extended, not forced |
+| `eval` with `NM_STRICT=2` | forces every application node in `eval` | REDUCES in argument position. Non-default diagnostic switch; must not be ported, should be deleted |
+| `eval` of `N_PROJ`, `N_LET`, `N_LAM`, `N_PI`, leaves; leaf cache `lc`; `cval` | closures, thunks, projection values over the evaluated subject | no reduction |
+| `eval_n`, `fr_make_n`, telescope walk in `infer_app`, `tel_apply` | instantiate a Pi telescope by building one frame; the result is `eval` of the codomain node | no reduction (same values as the step rule) |
+| `pi_cod(V_PI)`, `pi_dom`, `fresh` | `eval` of a node; variable types are `pi_dom` results (never reduced values) | no reduction |
+| `infer`, `infer_val`, `infer_val_full` | reduce only the TYPE of a function / subject / sort at its head (`ensure_pi`, `ensure_sort`, `whnf(tp)` in `infer_proj`); `N_LET` binds the evaluated value (a thunk) | head of a type only |
+| `apply_all` multi-binder beta (`NM_MBETA`) | j beta steps at once | callers: `force_app` from `core_step`, `reapply` from `core_step` / `unfold` / `whnf_core`, `iota` (rule body applied to the remaining arguments), `subst` root: all heads. From `force_app` in the strict `eval` branch it cannot fire |
+| `apply` | forces a thunk function, beta | callers `try_seta` (b is in whnf-core form and not a lambda: never fires), `try_receta` (`g` is a conversion side: head) |
+| `core_step`, `whnf_core`, `whnf`, `unfold` (+ `red`, `Val.unf`), `iota`, `reduce_nat`, `reduce_proj_core` | the reduction rules | applied to the value under reduction only. Inside they reduce: the recursor major (`prepare_major`, `peek_ctor`), a projection subject, literal operands, the major's type (K, structure eta): the scrutinee positions |
+| memos `vm.wcc`, `vm.w`, `red` | reduct of a value, read only by the functions above | a value is never REPLACED by its reduct inside another value, frame or spine (no in-place update); union-find parents are used for equality tests only |
+| `NM_UF=2` | unions a value with its reduct | non-default; equality only, no replacement |
+| `major_to_ctor`, `lit_to_ctor`, `try_seta`, `try_receta`, `try_eta`, `list_of`, `str_lit_of_list` | fabricate spines (`mk_app`) and projection values | no reduction; `prefix`-style rebuilding only |
+| conversion (`conv_t`, `lazy_delta`, `args_conv`, `conv_pi`, `conv_lam`, `same_closure`) | reduces each side at its head; arguments, binder bodies and frame entries are compared by recursive conversion (which reduces THEM at their heads), never rewritten | allowed |
+| `infer_proj` | field type = table body under a frame of the arguments of the whnf of the subject's type | head of a type, then `eval` |
+| front end (`fe.rs`), `hook.rs` | no value operations besides `infer` / `eval` / `conv_t` at the roots | none |
+
+So after this round the only reduction below a head in the tree is behind `NM_STRICT=2`
+(and the measurement switch `NM_SUBST=1`).
+
+## A.3 Task 2: where a `V_LAMTY` can sit
+
+Checked in the code and by a run-time scan (`NM_CHECK=1`: at every flush and at the end, every
+frame, far cell, spine, variable, projection value and union-find link of the region is
+inspected). Result on init, std, con-leche, cslib and mathlib: `V_LAMTY` in a frame 0, far cell
+0, spine head 0, spine argument 0, variable type 0, projection subject 0.
+
+- Why: `eval` never returns a `V_LAMTY`; frames, spines, variable types and projection subjects
+  are filled only with `eval` results, fresh variables, and values taken from frames and
+  spines. A `V_LAMTY` comes only from `infer(N_LAM)`, `infer_val(V_LAM)`, `infer_val_full` and
+  from `subst` applied to a type that is one (`go` keeps the tag).
+- Union-find: in round 5 YES (`conv_ty` carries UP, so two closed function types that compared
+  equal were united; 68,182 links on init). Changed: `conv_t` never unites when either side is
+  a `V_LAMTY` (`NM_LTX=1`, default). Cost: init 33.71 against 33.69 (+0.05 %).
+- Memo keys: a `V_LAMTY` id is still (a) the key of its own `VMemo` slots (`wcc` = domain,
+  `w` = codomain at the canonical variable, `ty` = its sort) and flags, (b) a VALUE in `tyt`
+  and `vm.ty` (the type of a lambda), (c) a member of a key pair of `pos` / `neg` (verdicts of
+  `conv_t` on types), (d) an entry of the value intern table. (c) can be removed as well
+  (`NM_LTX=2`): init 33.88 (+0.6 %), not adopted, because a pair cache over type values is no
+  harder to state than one over values. `spf`, `guard_ok`, `org`, `red`, `ev` never see one.
+- `same_closure` never applies to a `V_LAMTY` (round 4). `fast_class(V_LAMTY) = 2`.
+- A `V_LAMTY` can be INSIDE nothing, but its frame holds ordinary values, and `subst` maps
+  `V_LAMTY(n, fr)` to `V_LAMTY(n, fr')`.
+
+## A.4 Task 3: where control flow depends on identity of value ids
+
+Values are hash-consed, so "same id" is "same value term" (same tag and fields; frames and
+far cells are hash-consed too; nodes are NOT, a node id is a position in the store).
+Fast paths (identity implies the answer the slow path would give) are marked F; the others
+change what is computed.
+
+| place | test | role |
+|---|---|---|
+| `whnf` | `e1 != cur` after `whnf_core(cur, false)` | "whnf-core made progress"; otherwise try `reduce_nat`, then `unfold` |
+| `core_step`, spine with projection head | `hp != head` | the projection head reduced; otherwise stuck |
+| `whnf_core_run`, `whnf` | `vm.wcc == v`, `vm.w == v` written for a stuck value | memo of "stuck" (read as the equation v = v) |
+| `lazy_delta` S3 | `a2 != a or b2 != b` after full whnf-core | restart `conv_t` on the reducts; otherwise go on to the stuck rules |
+| `one_sided` | `s2 != s` | the projection-headed side made progress |
+| `conv_main` step 3 | `(a1 != a or b1 != b) and uf_eq(a1, b1)` | F |
+| `conv_t` steps 1, 2 | `a == b`, `find(a) == find(b)` | F for identity; union-find classes are state |
+| `lazy_delta` L4 | two literals of the same kind reaching it are different ids | answers `false` (distinct ids = distinct literals: needs literal interning to be complete) |
+| `lazy_delta` S4 | `ha == hb` (head values) | the ONLY way two variable-headed spines (or spines with any head other than constant / projection) get their arguments compared; a variable is the id of `(level, type id)` |
+| `args_conv`, `args_conv_fwd` | `p != q` per argument; `x == y` | F |
+| `same_closure` | equal node id; equal frame instance, mask, far-cell id, count; entries `uf_eq` | node identity is position identity; far lists are compared by id only |
+| `check_arg` | `ta != d` | F |
+| `pi_cod(V_LAMTY)` | `x == xc or x == 0` | return the memoised type; otherwise substitute |
+| `subst`, `go` | `v == xc` | an occurrence of the variable is exactly the value id `xc`; a variable at a level above `l` with another id is an internal error |
+| `fresh` | interned on `(level, type id)` | two binders opened at the same depth over identical domain ids get the SAME variable; convertible but non-identical domains get different ones. `tyt` and `vm[lamty].w` rely on the canonical variable being recomputed to the same id |
+| memo keys | `ev`, `tyt`, `frc`, `lc` (frame id, node id), `vm.*`, `red`, `org` (value id), `pos` / `neg` / `spf` (id pair), `guard_ok` (id of the head constant value, field) | a hit replaces the computation; `neg` and `spf` hits answer "no" without computing |
+| `eval`, strict branch | `org[v] == 0` | first origin wins; `same_closure` on spines uses it |
+| `union` | `ra < rb` | which root survives; no semantic effect |
+| `mk_app` | `off + n0 == |sp|` | representation only (in-place extension) |
+| `fr_make` | `m == mask(src)` | returns the same frame; representation only |
+| levels | `lv_eq`: `a == b` F; level lists `x == y` F; `try_seta` / `major_to_ctor`: `lps(ctor) == lps(t)` as list ids (interned, so structural) | |
+| dummy id 0 | `x == 0` / `va == 0` for "argument not evaluated", `v == 0` absent binding | sentinel, not a value |
+
+## A.5 Task 4: memory
+
+Mathlib, peak RSS, before (round 5, 5.15 to 5.2 GB) and after (4.37 GB). "Touched" is what the
+arrays actually use; capacities are larger but untouched pages are not resident.
+
+| part | round 5 | round 6 |
+|---|---|---|
+| nodes, 115.1 M of 16 bytes | 1842 MB | 1842 MB |
+| masks | 921 MB (8 bytes per node) | 491 MB (4 bytes per node + 3.79 M wide masks) |
+| `nps` (level-parameter set id per node, 2 bytes) | 230 MB | 230 MB |
+| `CInfo` (838,926 constants of 136 bytes + their vectors) | 136 MB + | 136 MB + |
+| levels, level lists, instances, `linst_memo`, `lsinst_memo` | 340 MB | 108 MB |
+| front-end index tables | 86 MB | 86 MB |
+| engine region at its peak (values 80, `sp` 32, `vt` 32, frames 84, `ft` 32, `ev` 128, `tyt` 64, pair caches 34, `org` + `red` 27, small caches 7) | 520 MB | 520 MB |
+| not itemised: con-ron's name store (4.76 M names), hash maps of the persistent tables (`lv_map`, `ll_map`, `cmap`, `inst_map`, `lveq_memo`, level trees), old-path environment (7,572 records, 1.4 M converted expression nodes), allocator | about 1.1 GB | about 0.96 GB |
+| total (RSS) | 5.15 to 5.2 GB | 4.37 GB |
+
+With `NM_FE_PARSEONLY=1` (ingest only, round-5 layout) the RSS is already 3.84 GB: 2.99 GB of
+node arrays, 0.2 GB of constants and index tables, 0.64 GB of con-ron's name store and reader.
+
+Adopted:
+
+1. Masks in 32-bit words (C 1.4): a mask below 2^31 is stored inline, others (7 % of the nodes
+   have a free index above 31) in a side array of 64-bit words; a wide mask equal to a child's
+   shares the child's entry (3.79 M entries for 8.1 M such nodes). mathlib 5096 to 4643 MB at
+   563.1 G against 562.2 G (+0.15 %); cslib 2436 to 2230 MB, 206.37 against 206.38 G.
+2. `linst_memo` / `lsinst_memo` become region tables with an adaptive rule: at a flush each is
+   dropped (and its memory returned) if it has grown past 2^20 slots (`NM_LVF=1`,
+   `NM_LVFBITS=20`). Results are interned levels and lists, so a dropped entry is recomputed
+   to the same id. mathlib 4643 to 4373 MB at 565.6 G (+0.44 %); cslib +0.27 %. THIS COSTS
+   SPEED; `NM_LVF=0` gives 563.1 G / 4643 MB. Dropping them at every flush (first attempt)
+   cost +0.8 % on mathlib for 4397 MB, so the adaptive rule is both cheaper and smaller.
+
+Measured and not adopted:
+
+- Flush threshold 1 M values instead of 2 M (`NM_FLUSH=1000000`): mathlib 571.8 G / 4453 MB
+  against 563.1 / 4643 (with `NM_LVF=0`): 190 MB for +1.5 %. The region is 0.5 GB per worker;
+  for several workers this is the switch to turn, and it is linear.
+
+Not done, with the expected gain:
+
+- con-ron's name store (0.6 GB at ingest). The native path needs names only as keys
+  (constant id by export name index exists already: `ncid`), for the pins, and for the
+  7,572 old-path records and what they reference. An own table (parent, component, 12 bytes +
+  string bytes) with con-ron names made on demand should save about 0.5 GB. It is front-end
+  surgery (`fe.rs`, written by another agent) and was not attempted.
+- `nps` (230 MB) is read only at declaration roots but is computed bottom-up through every
+  node; dropping it needs a per-declaration walk with marks or a set id folded into the node.
+- `Tab64` slots are 16 bytes for 12 of payload (key u64 + value u32): split arrays would save
+  a quarter of `ev`, `tyt`, `pos`, `neg` (about 60 MB at the peak).
+- The persistent level store grows during checking (1.73 M levels on mathlib, 52 k of them
+  from the file): levels made by instantiation could live in the region, but values and
+  persistent memos refer to level ids, so this is a design change.
+
+With the name store replaced and the flush threshold at 1 M the estimate is 3.7 GB; as
+measured today it is 4.37 GB (4.2 GB with `NM_FLUSH=1000000`, at +1.5 %).
+
+For several workers: the node arrays, masks, constants and names (3.3 GB now) are read-only
+after ingest of a prefix and could be shared; per worker the cost is the region (0.5 GB at the
+2 M threshold) plus level tables.
+
+## A.6 Checks after the adopted changes
+
+| binary | 483-file verdicts vs stock (`r4v.sh`) | fuzz (`fuzz.py`, seeds x attempts) | inputs accepted |
+|---|---|---|---|
+| g6 (variant A, `NM_LTX=1`) | identical | 81, 82 x 1500: 1,795 mutants (257 accepted by both, 1,538 rejected by both), 0 differences | init |
+| g6 with `NM_SUBST=0` (variant B) | ONE difference: `good/perf/beta-ladder.ndjson` aborts (allocation of 11 GB) | - | all five (g2) |
+| g10 (final) | identical | 91, 92, 93 x 1500: 2,580 mutants (410 / 2,170), 0 differences | all five |
+
+"Identical" as in round 5: same verdict on all 483 files; the diff against stock output has
+the same two lines (message text on `bad/bad-prelude/nat-zero-ctors-lit.ndjson`).
+
+## A.7 Not done in this round
+
+- Task 5 (fixed per-record cost; conversion strategy against leap's): not started.
+- The name store (A.5).
+- `NM_STRICT=2` and `NM_SUBST=1` are still in the tree as switches; both reduce below a head
+  and must not be ported.
+- Variant A's rule is checked by the verdict suite, the fuzz runs and the five inputs, not
+  proved. The `NM_CHECK` scan was run on the five inputs, not on the verdict suite.
+- RSS figures vary by about 50 MB between identical runs (cslib: 2230, 2281, 2232).
+
+# Part A5. Round 5 results (engine gap to leap closed; history, its performance and memory figures are superseded)
 
 Code: worktree `con-ron-fe`, branch `proto-nm-r5` (from `proto-nm-r4`), commits ba357f66,
 c8481460, d4ccc79f, local only. Measured binary: `bin/con-ron-f10` (run with `NM_FE=1`).
@@ -599,8 +831,8 @@ Additions of this round not in the text below: the step budget (`fuel`, `burn` i
 
 ## nm engine: specification of the code as built (default configuration)
 
-Round 5 changed the value layer; the text below describes the code of round 5 (branch
-`proto-nm-r5`). Sections changed in round 5: 0.1, 0.2, 1.4, 1.7, 1.8, 2.1, 3.2, 3.3, 3.9, 3.11
+Round 5 changed the value layer; round 6 changed `subst`, raw spines, the mask storage and the
+placement of `V_LAMTY`; the text below describes the code of round 6 (branch `proto-nm-r6`). Sections changed in round 5: 0.1, 0.2, 1.4, 1.7, 1.8, 2.1, 3.2, 3.3, 3.9, 3.11
 (`args_conv`), and obligations PO-2, PO-4, PO-5, PO-7, PO-17, PO-26, PO-31, PO-34 to PO-38.
 
 Source read: `con-ron/crates/con-ron-core/src/nm/{mod.rs,red.rs,tc.rs,syn.rs,hook.rs}`.
@@ -650,9 +882,13 @@ imperative; `intern`, `eval` and so on are the functions of section 3.
 | `NM_MBETA` | 1 | (round 5) several nested lambdas are entered by one beta step when the arguments are at hand (`apply_all`); 0: one binder per step |
 | `NM_TEL` | 1 | (round 5) `infer_app` and `tel_apply` walk the function type as a telescope `(Pi node, frame, pending arguments)`; 0: one Pi closure per argument (`pi_cod`) |
 | `NM_LC` | 1 | (round 5) leaf cache `lc` for sort nodes and constant nodes with level arguments |
+| `NM_SUBST` | 2 | (round 6) instantiation of a lambda type's codomain, `pi_cod(V_LAMTY, x)` with `x` not the canonical variable. 2 (variant A): pure substitution on values, raw spines below the root, beta only at the root (3.9). 0 (variant B): no substitution, the body is inferred again under the frame extended with `x`. 1: the round-5 rule (re-applies every spine whose head was replaced, so it reduces inside arguments; NOT provable, kept for measurement only) |
+| `NM_LTX` | 1 | (round 6) 1: a `V_LAMTY` value never enters the union-find. 2: it is in addition never a key of `pos` / `neg`. 0: round-5 behaviour |
+| `NM_LVF`, `NM_LVFBITS` | 1, 20 | (round 6) at a flush, `linst_memo` and `lsinst_memo` are each dropped if grown past `2^NM_LVFBITS` slots; `NM_LVF=0`: persistent as in round 5 |
+| `NM_CHECK` | 0 | (round 6) diagnostics: at every flush and at the end, count the `V_LAMTY` values found in frames, far cells, spine heads, spine arguments, variable types, projection subjects, the union-find, and the raw spines (line `NMCHK`) |
 | `NM_SYN` | 0 | budget for a syntactic readback-identity pre-check in `conv_t` (`syn.rs`); 0 = off, not specified further here |
 | `NM_STATS`, `NM_TRACE`, `NM_MAXVALS`, `NM_WATCH`, `NM_WCONST`, `NM_WARGS`, `NM_WTRACE`, `NM_KINDSTAT`, `NM_BIG` | off | diagnostics only (`NM_MAXVALS` panics past a value count) |
-| `NM_XCHK`, `NM_CHECK` | 0 | declared, unused |
+| `NM_XCHK` | 0 | declared, unused |
 | `NM_SKIPOLD` | 0 | measurement only: skips old-core whole-term walks; must stay 0 |
 | `NM_FE_DECL=file` with `NM_KINDSTAT=1` | off | (round 5) diagnostics: one line per natively checked record (kind, instructions, event deltas, name) |
 
@@ -745,7 +981,10 @@ Flags, computed at construction:
 ### 1.4 Nodes (immutable term store)
 
 `Node`, 16 bytes: `a: u32`, `b: u32`, `c: u32`, `tag: u8`, `flags: u8`, `rng: u16`; parallel
-array `nmask: [u64]`. Node 0 is a dummy. Nodes are NOT hash-consed: equal node ids imply equal
+mask table `nmask` (a 64-bit mask per node; stored since round 6 as one 32-bit word per node:
+a mask below 2^31 is the word itself, any other mask is the word `2^31 + k` with the mask in
+`wide[k]`, a second array of 64-bit words; at ingest a wide mask equal to a child's reuses the
+child's word). Node 0 is a dummy. Nodes are NOT hash-consed: equal node ids imply equal
 terms, not conversely.
 
 | tag | a | b | c |
@@ -872,9 +1111,19 @@ array `sp` (u32 words; word 0 is unused so that offset 0 never names a spine).
 * For tags other than `V_APP`: `head_of(v) = v`, `nargs(v) = 0`, `app_args(v) = []`.
 * Invariants of `V_APP` (maintained by `mk_app`, the only constructor): `nargs >= 1`; the head is
   not a `V_APP` (applying a spine to more arguments yields ONE longer spine with the same head);
-  the head is never `V_LAM` and never `V_THUNK` (every caller of `mk_app` passes a head that is
-  a constant, variable, projection, literal, or an existing spine; `apply`/`apply_all` test for
-  lambda and thunk first; `subst` goes through `apply_all`).
+  the head is never `V_LAM` and never `V_THUNK`, EXCEPT in a raw spine (round 6): `subst`
+  (3.9) builds, below the root of the type it instantiates, `mk_app(h', args')` also when the
+  substituted head `h'` is a lambda closure or a thunk, and `mk_app` on a raw spine extends
+  it (the strict branch of `eval` and `apply_all` do that when a frame entry or a function
+  value is a raw spine). A raw spine is an UNREDUCED application: its readback is the
+  application of the readbacks, like any spine; it is reducible by core (3.4) and is forced
+  only there. Every other caller of `mk_app` passes a head that is a constant, variable,
+  projection, literal, or an existing spine; `apply`/`apply_all` test for lambda and thunk first.
+  Consumers that read `head_of(v)` and expect a constant, variable or projection either run on
+  whnf-core results (`lazy_delta`, `iota`, `reduce_proj_core`, eta rules) or treat any other
+  head as "does not apply" (`unfoldable`, `unfold`, `reduce_nat`, `applied_type_class`,
+  `arg_flags`, `nat_pred_of`, `syn_head_const`); `fast_class(APP) = fast_class(head)` holds for
+  a lambda or thunk head as well (an application is a proof iff its function is).
 * Two spines may share words of `sp`: a spine that extends the spine whose arguments end the
   pool is written in place (same offset, larger count), and `prefix` reuses the offset. `sp`
   words are never modified once written.
@@ -924,7 +1173,7 @@ Flush policy. `boundary()` runs once per handled declaration, at the start of `c
 declaration, so one declaration can grow the region without bound. `reset_region` resets:
 `vals` (to the dummy), `vm`, `vt`, `fw` (to 8 zero words), `ft`, `ev`, `org`, `red`, the
 valid field of every `frc` slot, `tyt`, `neg`, `pos`, `fc` (to 5 zero words), `far_tab`,
-`spf`, `guard_ok`. Per-value fields (`unf`, flags, `VMemo`) die with `vals`.
+`spf`, `guard_ok`, and (round 6) `linst_memo` / `lsinst_memo` each when grown past 2^20 slots. Per-value fields (`unf`, flags, `VMemo`) die with `vals`.
 
 ### 2.1 Region tables
 
@@ -963,8 +1212,8 @@ valid field of every `frc` slot, `tyt`, `neg`, `pos`, `fc` (to 5 zero words), `f
 | `lveq_memo` | `(min,max)` level pair → bool | result of `klevel::is_equiv` | S (true entries), P (false) |
 | `ll_map` | content → list id | list interning | S |
 | `inst_map` | `(lps, us)` → instance | interning | S |
-| `linst_memo` | `(inst, level+1)` → level+1 | `linst(level, inst)` | S |
-| `lsinst_memo` | `(inst, list+1)` → list+1 | `lsinst(list, inst)` | S |
+| `linst_memo` | `(inst, level+1)` → level+1 | `linst(level, inst)`. Round 6: emptied at a flush when grown past 2^20 slots (results are interned, so nothing else changes) | S |
+| `lsinst_memo` | `(inst, list+1)` → list+1 | `lsinst(list, inst)`; emptied as `linst_memo` | S |
 | `lv_conv`, `ls_conv` | persistent front-end handle → level / list | front-end memo | S |
 | `amap`, `emap[tag]` | persistent term handle → node | `cv_node` memo | S |
 | `cmap` | name word → cid | | S |
@@ -1220,8 +1469,9 @@ In the strict branch with `NM_STRICT=1` the head is a constant, a projection val
 frame value that is not a lambda or thunk, so `apply_all` never fires beta and never forces: the
 result is ONE spine `mk_app(head, [a1..ak])` with each `ai = eval(arg_i)` (if the head value is
 itself a spine, the spine is extended). Arguments are themselves thunks or eager spines. Delta,
-iota, projection reduction are never performed by `eval`. Lambdas whose head variable later
-becomes a lambda are handled by `subst` (3.9), not by re-evaluation.
+iota, projection reduction are never performed by `eval`. A type computed at the canonical
+variable of a lambda type is instantiated by `subst` (3.9), which builds a raw spine (1.7)
+where the replaced variable headed a spine below the root.
 
 The multi-binder beta step is the composition of `j` single steps: the intermediate closures
 `V_LAM(λx2.., frame + a1)` are not created and the intermediate frames are not built; the final
@@ -1256,6 +1506,8 @@ core_step(cur):
    THUNK over LET node (ty, val, body), frame f:                 -- zeta
         vv = eval(val, f); some(eval(body, open(body, f, vv)))
    APP, head h:
+        h is V_LAM or V_THUNK : some(reapply(h, cur))            -- (round 6) a raw spine is forced HERE only:
+                                                                 -- apply_all(h, args) forces a thunk head, fires beta
         h is V_CONST with kind K_REC : iota(cur)                 -- some/none
         h is V_PROJ : hp = whnf_core(h, cheap); if hp != h: some(reapply(hp, cur)) else none
         else none
@@ -1490,7 +1742,8 @@ pi_cod(w, x):
    V_LAMTY: d = pi_dom(w); xc = fresh(vd(w), d)                -- the canonical variable
             t = vm[w].w; if t == 0: t = infer(body, open(body, frame(w), xc), full=false); vm[w].w = t
             if x == xc or x == 0: return t
-            return subst(t, xc, x)
+            NM_SUBST = 2 (default, variant A): return subst(t, xc, x)
+            NM_SUBST = 0 (variant B): return infer(body, open(body, frame(w), x), full=false)
 const_type(c, ls): kind NONE -> ERR(unknown constant; `sorryAx`: not implemented)
                    len(ls) != nlps -> ERR(levels)
                    eval(ty(c), fr_root(inst_mk(lps, ls)))
@@ -1622,19 +1875,40 @@ infer_val_full(v):                           -- full grade; flag VF_FULL
    SORT, literals, CONST, VAR -> infer_val(v)                   -- const_type / literal checks only
    set VF_FULL
 
-subst(t, xc, a):                             -- t with the variable value xc replaced by a
+subst(t, xc, a):                             -- t with the variable value xc replaced by a (round 6, variant A)
    l = level(xc); if vd(t) <= l: return t
-   go(v) with a per-call memo:
-       v == xc -> a
+   memo = {}                                                   -- per call
+   if t is APP(h; a1..ak):                                     -- the ROOT, and only the root:
+       return apply_all(go(h), [go(a1)..go(ak)])               --   forces a thunk head, fires beta (the head of a type)
+   return go(t)
+   go(v):                                                      -- pure: no forcing, no beta, no whnf
+       v == xc -> a                                            -- identity of value ids
        vd(v) <= l -> v
-       VAR(l', ty) -> ERR(internal)                             -- round 4; not reached on any input
-       APP(h; a1..ak) -> apply_all(go(h), [go(a1)..go(ak)])     -- forces a thunk head, beta
+       memo hit -> it
+       VAR(l', ty) -> ERR(internal)                            -- not reached on any input
+       APP(h; a1..ak) -> mk_app(go(h), [go(a1)..go(ak)])       -- a raw spine if go(h) is V_LAM or V_THUNK;
+                                                               -- one longer spine if go(h) is a spine (raw or not)
        PROJ(s, subj, i) -> intern(V_PROJ, s, go(subj), i)
        LAM/PI/LAMTY/THUNK(node, fr) -> same tag and node over
               fr_intern(inst(fr), mask(fr), far', [go(e) | e in entries(fr)])
               where far' = the far list with go applied to every cell whose suffix vd > l
        else v
 ```
+
+The exact rule of round 6 (variant A; this is what the proof formalises).
+* What is built. `go` maps `APP(h; a1..ak)` to the hash-consed spine with head `go(h)` and
+  arguments `go(ai)`, whatever `go(h)` is. If `go(h)` is a `V_LAM` or `V_THUNK` the result is a
+  raw spine (a `V_APP` with that head); if `go(h)` is itself a spine, raw or neutral, with head
+  `h0` and arguments `bs`, the result is the spine `(h0; bs ++ [go(a1)..go(ak)])`.
+* Readback. `rb(go(v)) = rb(v)[xc := rb(a)]` syntactically (application spines are flattened in
+  the readback, so the extension case is the same term). At the root the result is
+  `apply_all(go(h), args)`, which is related to that term by head reduction only.
+* When it is forced. Only by `core_step` (3.4), i.e. when the raw spine is the value being
+  weak-head reduced: the head of a term or type under `whnf_core` / `whnf`, a conversion side,
+  a recursor major, a projection subject, a literal operand. The result of forcing is memoised
+  in `vm.wcc` like a thunk's. Nothing looks inside a raw spine otherwise; `infer_val` types it
+  as any spine (`tel_apply(infer_val(head), args)`, with `infer_val(V_LAM) = V_LAMTY`).
+* No other code path reduces below a head (audit in Part A, A.2).
 
 What `full` does: the type RETURNED is the same in both modes; `full` adds (a) the check
 that binder domains and let types are sorts, (b) the check of every lambda body under a
@@ -1739,7 +2013,8 @@ conv_t(a, b, fl):
  4 if not eager: n = neg[key]; if n == 1 or (n == 2 and fl lacks ST): false
  5 r = conv_main(a, b, fl)                   -- ERR propagates, nothing recorded
  6 if r: if p != 2: pos[key] = (fl has ST) ? 1 : 2
-         if fl has UP and vd(a) == 0 and vd(b) == 0: union(a, b)        -- NM_UF = 1
+         if fl has UP and vd(a) == 0 and vd(b) == 0
+            and neither a nor b is a V_LAMTY: union(a, b)               -- NM_UF = 1; round 6 (NM_LTX = 1)
     else: if not eager: neg[key] = (fl has ST) ? 1 : 2
    return r
 
@@ -2140,21 +2415,19 @@ and literals; for `V_LAMTY(n, f)` this assumes `n` is typed under `f` although n
 checked at that frame. It is only used inside iota certificate C3 and recursor eta.
 **[SUSPECT, low]**: the certificate is weaker than its name, soundness then rests on (a).
 
-**PO-18 `V_LAMTY` and `subst`.** R: `V_LAMTY(n, f)` denotes `Π x : D. T` where `T` is the
-inferred type of the body; `pi_cod(w, x) = T[xc := x]`. `subst(t, xc, x)` must compute the
-capture-free substitution on VALUES, i.e. commute with everything `eval`/`infer` did while
-producing `t`: it relies on `vd` (a value with `vd <= level(xc)` cannot mention `xc`), on
-`xc` not occurring in the closure's frame (PO-1), and on re-normalising spines whose head was
-`xc`. It also returns `t` unchanged for `x = 0`, relying on the mask (PO-4).
-**Defect [INCOMPLETE, possibly more]:** in `subst_go` an application whose substituted
-function is not a `V_LAM` is rebuilt with `intern(V_APP, f', x')` instead of `apply`. When
-`f'` is a `V_THUNK` (the replacement is a thunk, or `apply` of a replacement lambda returned
-a thunk) the result is a `V_APP` with a thunk head, which no reduction rule handles
-(`core_step` returns none, `unfold`/`reduce_nat` need a constant head): a reducible type is
-treated as stuck, giving spurious "function expected"/mismatch rejections. It breaks the
-invariant of 1.7 that every other function assumes. Fix: call `apply` unconditionally.
-The `V_VAR` case re-interns a variable at its old level with a substituted type, which can
-break `l >= vd(type)`; it appears unreachable (PO-1 (i)).
+**PO-18 `V_LAMTY` and `subst` (rewritten in round 6).** R: `V_LAMTY(n, f)` denotes
+`Π x : D. T` where `T` is the inferred type of the body; `pi_cod(w, x)` is convertible to
+`T[xc := x]`. `subst(t, xc, x)` computes the capture-free substitution on VALUES: below the
+root `rb(go(v)) = rb(v)[xc := rb(x)]` holds syntactically (no reduction; raw spines, 1.7, 3.9);
+at the root one `apply_all` is a head reduction of a type. It relies on `vd` (a value with
+`vd <= level(xc)` cannot mention `xc`), on `xc` not occurring in the closure's frame (PO-1),
+on occurrences of `xc` being found by identity of value ids, and on `core_step` forcing raw
+spines (otherwise a reducible type would look stuck: the round-3 defect, now handled by the
+rule instead of by re-applying). It returns `t` unchanged for `x = 0`, relying on the mask
+(PO-4). The `V_VAR` case is an internal error; it appears unreachable (PO-1 (i)).
+A `V_LAMTY` is a type value only: it is never stored in a frame, a far cell, a spine, a
+variable's type, a projection subject or the union-find (checked by `NM_CHECK=1` on all five
+inputs: all counts 0), see Part A, A.3.
 
 **PO-19 Projection typing and guard.** R: `infer_proj` returns `bodies[i]` instantiated at
 the parameters read off the whnf of the subject's type and at the subject **[FE]** table

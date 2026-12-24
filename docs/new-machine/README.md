@@ -17,5 +17,5 @@ checker.
 - `MODEL-ROUTE.md`: how con-leche's model proof can be reused.
 - `LITERATURE.md`: survey of techniques.
 
-Prototype, single thread, instructions (10^9): Mathlib 562.6 (leap built
+Prototype, single thread, instructions (10^9): Mathlib 565.6 at 4.4 GB (leap built
 locally 621.6, current algorithm 3499.2); init 33.7 (47.1, 194.2).
