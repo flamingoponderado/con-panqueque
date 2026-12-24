@@ -70,11 +70,12 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/OracleKit.lean` | `InferAt.toIO`, `PtAt.of_full`, `PtAt.of_io`, `case3Static` with `case3Static_sound` | done (86) |
 | `NM/InferKit.lean` | model side of the typing rules: `GradedSem`, `SameSem`, `ChkSem` lemmas (`Infer.app_chk`, `SameSem.beta`, `SameSem.zeta`, `GradedSem.lam`, `ChkSem.lam`, `ChkSem.red`, `ChkSem.of_infer`), their `…At` forms and monotonicity | done (254) |
 | `NM/SubstV.lean` | substitution of a value for a variable (section 17.1): `replF`, `substF` (`(T.abstract1 l).instantiate1 a`), `substV`/`substs` (pure, raw spines by `mkApp`), `Val.subst_good` (readback is syntactic substitution; side conditions move from depth `l+1` to the argument's), `frame_substF`, `eval_substF`, `WD_substF`, `Infer.app_lam_subst`, `SameSem.app_lam_subst` | done (461) |
-| `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `TVal.subst`, `lamTy_subst`, `walkM` (telescope walk; at a λ-typed head by substitution, 17.1), `inferLet`, `checkLam`, each with its soundness | done (737) |
+| `NM/SubstVs.lean` | simultaneous substitution (section 19.1): `look`, `replFs`, `substVs`/`substVss`, `Val.substs_good`, `updS`, `eval_replFs`, `WD_replFs`, `fvarLeaves_replFs`, `KOk`, `Cov`, `PSem` (a λ-type with pending arguments), `Infer.app_lam_substs`, `SameSem.app_lam_substs` | done (691) |
+| `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `TVal.subst`, `lamTy_subst`, `Pend`, `PendOk`, `lamTy_substs_val`, `lamTy_substs_lam`, `walkP`/`walkM` (telescope walk; at a λ-typed head the ROOT's body type under one simultaneous substitution, 19.1), `inferLet`, `checkLam`, each with its soundness | done (948) |
 | `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
 | `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand`, `InferSemIO.expandN`, `Val.redHead` (a λ or any thunk: F2), `Val.neutTag`, `ioExpand_ok` | done (458) |
 | `NM/Reader.lean` | the stored-data readers of `is_proof` (section 18.2): `typeSortV`, `readProof`, `readProof_sound` (con-leche's `prf_core` on the readback of a spine) | done (171) |
-| `NM/Origin.lean` | closure congruence at a recorded origin (section 18.5): `Org` (an untrusted hint), `OrgOk`, `orgPair`, `sameOrg`/`sameOrgS` with soundness | done (120); not wired |
+| `NM/Origin.lean` | closure congruence at a recorded origin (section 18.5): `Org` (an untrusted hint), `OrgOk`, `orgPair`, `sameOrg`/`sameOrgS` with soundness | done (120); wired in the stateful machine (19.3) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -1874,3 +1875,151 @@ the point if the head is) and not for `check_arg` or a returned type.
 | cheap typing at an applied λ | not provable (three obstacles); measurement proposal | 18.6 |
 | `IO_VAL`, `IO_BODY`, telescope walk, early stop | blocked / L2 / not done | 18.7 |
 | tick, Pi-like refusal, loose-variable test | decided, no change | 18.8 |
+
+## 19. Stage 6: what separated X from X+ (PROTO-REPORT A9)
+
+Status table at the end (19.5). `nm_model`, `nm_modelS` on `propext`, `Classical.choice`,
+`Quot.sound`; 0 `sorry`. Smoke cases: `NM/Smoke.lean`, sections "§19.1" to "§19.3".
+
+### 19.1 `NM_LSUB`: a λ-type with pending arguments. PROVED, both machines. Changes fed back to the prototype
+
+**Representation.** No new `TVal` constructor. The WALK carries, next to the current type
+value, an origin `Pend = Option (root slots, σ)`: when the current type is
+`lamTy(n, i, slots)` made by this walk, `slots = substVs(σ, root slots)` and the root
+`lamTy(n, i, root slots)` is a λ-type whose frame holds canonical variables; `σ` is the list
+of (level, argument) supplied so far, newest first. `none` = the λ-type is its own root.
+
+**The rule as proved** (`walkP`/`walkPS`, the `lamTy` case; `walkM = walkP … none`):
+
+```
+walk(T = lamTy(λ ty. b, i, slots), og, a :: rest):
+   dom  = eval(ty, frame(i, slots));  check_arg(a, infer_full(a), dom)     -- unchanged: the domain under the SUBSTITUTED frame
+   (s0, σ) = og, or (slots, []) if og is none
+   l0   = vds(s0);  dom0 = eval(ty, frame(i, s0));  xc0 = fresh(l0, dom0)
+   body = eval(b, trim(b, frame(i, xc0 :: s0)));  Tb = infer_full(body)    -- the root's body: a `tyf` hit
+   σ'   = (l0, a) :: σ                                                     -- NO filter; lookup takes the FIRST entry of a level
+   Tb = val t                  -> walk(val(substVs(σ', t)), none, rest)
+   Tb = lamTy(n', i', slots')  -> walk(lamTy(n', i', substVs(σ', slots')), some(slots', σ'), rest)
+walk(val t, _, a :: rest): as before (17.1), continuing with origin none
+substVs(σ, v): substV of 17.1 with "VAR(l, _) -> the first entry of level l in σ, else v"; pure, no reduction;
+               the substituted values are not entered (simultaneous)
+```
+
+Differences from A9.S `NM_LSUB`, for the prototype worker:
+
+1. **The origin belongs to the walk, not to the closure.** A9.S keeps `lso[s]` in a region
+   table keyed by the substituted closure `s`, so a later walk whose head type happens to be
+   the same value `s` (a `tyt` hit of a prefix, `infer_lam` of the closure as a value, another
+   subject) uses the origin. That is NOT proved and is not provable from a row keyed by `s`
+   alone: the claim (`PSem`, below) says that the arguments of THIS subject were checked
+   against the domains; it is a fact about the subject, not about the closure. Proved: the
+   origin is created by the walk at one spine and dies with it. If the prototype types
+   `f a c` from the memoised type of the prefix `f a`, the origin must be stored with THAT
+   entry ((node, frame) of the prefix, next to the type), never looked up by the closure id.
+   L1 walks every spine from its head (`evalHeadArgs`), so it needs no such entry. To make
+   the origin survive in `tyf`, add a `TVal` constructor carrying `(s0, σ)` with the claim
+   `SameAt ∧ PSem` (the lemmas are stated for that; about 15 `match` sites gain a case).
+2. **`σ' = (l0, a) :: σ`, no restriction to levels below `vd(w0)`.** On values in scope the two
+   give the same value (an entry of a level `>= l0` other than the new one is never looked up:
+   the root body's type is in scope at `l0 + 1`); the proof needs no filter. The prototype may
+   keep its filter.
+3. **The composed case does not exist**: `infer_full(body)` returns a type without origin.
+   (A9.2: it never fires on cslib.)
+4. **No test `s != t`**: the origin is recorded also when the substitution changed nothing.
+5. `dom0` (the domain under the ROOT frame) is evaluated for the canonical variable; the
+   argument is checked against `dom` (under the substituted frame), as A9.S says.
+
+**Why it is sound** (`NM/SubstVs.lean`).
+
+- Values: `rb(substVs(σ, v)) = replFs(rb σ, rb v)` syntactically (`Val.substs_good`), for `v`
+  good at any depth `D`, entries good at `d`, and `Cov σ D d` (every level below `D` is below
+  `d` or has an entry); the result is good at `d`.
+- Model: `⟦replFs σ T⟧ν = ⟦T⟧(updS ν σ)`, `updS ν σ` = `ν` with every level of `σ` set to the
+  value of its entry AT `ν` (`eval_replFs`, `WD_replFs`: a direct induction on the term; not
+  by iterated `abstract1`/`instantiate1`, which would need fresh intermediate levels).
+- The walk's invariant at subject `f`, root `L = λ ty. b`, pending `σ` (`PendOk`):
+  `SameAt f (replFs σ L)` (the ordinary `lamTy` claim of the substituted closure) and
+  `PSem f L σ`: at every valuation `ν` placing `f`'s leaves, the ROOT's leaves are placed at
+  `updS ν σ` (`FvarsOk`: each canonical variable's value, the argument's, lies in its
+  annotation read at the updated valuation), the entries are graded, their leaves are `f`'s,
+  and the root's leaves at unsubstituted levels are `f`'s. Initially `σ = []` and `PSem` is
+  `SameAt`'s `LeavesSub` (`PSem.of_same`).
+- Step (`Infer.app_lam_substs`, `SameSem.app_lam_substs`), at one `(φ, d)`:
+
+```
+SameSem d f (replFs σ (λ ty. b));  PSem d f (λ ty. b) σ;  WScoped l (λ ty. b)
+ChkSem d a (replFs σ ty)
+InferSemFull (l+1) (b[fvar l ty]) T                      [or SameSem (l+1) (b[fvar l ty]) L']
+KOk ((l,a) :: σ) (l+1)                                   -- the unsubstituted levels below l+1 are closed downwards
+⊢ InferSemFull d (f a) (replFs ((l,a) :: σ) T)           [or SameSem d (f a) (replFs ((l,a)::σ) L') ∧ PSem d (f a) L' ((l,a)::σ)]
+```
+
+  Proof: `x = ⟦a⟧ν ∈ ⟦replFs σ ty⟧ν = ⟦ty⟧(updS ν σ)` by the check; `FvarsOk.open` at
+  `updS ν σ` (where the root's leaves are placed, by `PSem`) gives the opened body's leaves
+  placed at `setF (updS ν σ) l x = updS ν ((l,a) :: σ)`; β at a member (`app_lamV`,
+  `eval_open`); the body's row at that valuation. Leaves of the result: `fvarLeaves_replFs`
+  (needs `KOk`: an annotation of an unsubstituted leaf has no substituted leaf).
+  `KOk`/`Cov` are kept by `cons` because the new root's depth is at most `l + 1`.
+
+**Also closed by the same lemma, not wired:** 17.4's "`checkLam` with `subst`".
+
+### 19.2 `NM_PAIR2`: the pair caches keep every typed verdict. PROVED (stateful)
+
+`getPos`/`getNeg` return ALL entries of the unordered pair (`assoc2All`); `posHit(p, A)`: some
+entry is untyped or is `A`; `negHit(q, A)`: `A` untyped and `q` not empty, or some entry is
+`some A`; a `true` is consed at the query's type; an untyped `false` is written only if the
+pair has no negative entry. The invariant (`PosRowS` per entry) is unchanged; the prototype's
+`pd`/`px` layout is a representation of this list. No rule changed.
+
+### 19.3 The origin table as state; `same_origin` wired; `NM_ORGTY`. PROVED (stateful), with ONE write site
+
+```
+state:  org : value -> (node, instance, slots)            row: THUNK(node, instance, slots) is good at vds(slots)
+                                                           (NOT in the row: "eval node frame = value"; readers re-evaluate)
+read:   orgOf(v) = org[v] if vds(slots) <= vd(v), else none          -- the OrgOk test (St.orgOf, getOrg_spec)
+write:  apply_all, head a LAM closure (λ _. b, i, slots), arguments a :: rest:
+           (k, b') = beta_target(b, |rest|);  fr = trim(b', frame(i, reverse(take k rest) ++ a :: slots))
+           v = eval(b', fr);  v an APP -> org[v] := (b', fr)   (consed; the policy may drop it)       (recBetaS, betaOrg_good)
+conv_t: same_closure(a, b) false -> same_origin(a, b) with orgOf (18.5, unchanged: both origins, same node and
+           instance, eval(node, frame) == value for both, then same_closure on the two thunks); true is stored untyped  (sameCS)
+infer_val_full(v), v an APP, orgOf(v) = (n, i, s), eval(n, frame(i, s)) == v:
+           -> infer_val_full(THUNK(n, i, s))   (its `tyf` entry is the prototype's `tyt`), stored at v too          (orgThunk, inferS)
+        else the value walk
+```
+
+- `NM_ORGTY` needs no transport lemma: `rb(v) = rb(THUNK(n, i, s))` syntactically (`eval_rb`),
+  so the thunk's `TClaim` IS the value's. It is in `inferS`, i.e. wherever the full type of a
+  value is asked (bound variables' values, `conv_u`, entries of `same_closure`).
+- **Not done: the other write sites.** The prototype writes at every `ev` miss that builds an
+  application, i.e. also for NESTED strict applications inside an evaluated node and at the
+  evaluations of ζ, δ, the walk's codomain and `infer_lam`'s body. L1's `eval` is a pure
+  function; only the β site (top-level value of the body) is written. Needed for the rest:
+  (i) a pure `orgsOf(node, frame)` listing (value, sub-node, trimmed frame) of every strict
+  application met by `eval`, with "each thunk is good where the frame is" by the mutual
+  induction of `eval_rb`; (ii) a `putOrg` hook at each call site (each already has the frame's
+  `WF`/`Res`/`Below` facts: `zetaStep_*`, `deltaBody_*`, `Clo.body`). No obstacle in the
+  model: the row is only "the thunk is good". Until then L1 has FEWER origins than the
+  prototype (sound; less complete). `loop-unfolded-once` was not replayed.
+- The memo-free machine is unchanged (no state): `sameOrg` with `Org.none`.
+
+### 19.4 Not done in this unit
+
+- Readers' descent through λ/`let` nodes and at variables of `∀`/thunk type (18.2 item 1):
+  needs `proofPW`/`typeSortPW` commuting with `instantiateList` on readbacks; untouched.
+- `IO_VAL` at a projection head of the spine walk (18.7): needs `SpSem` restated with "the
+  point or a member"; untouched.
+- A cheaper entry rule for the closure congruence: nothing proved. Candidates to measure,
+  both inside the proved rule's function (no proof change): the two inferences per differing
+  pair are `tyf` hits when the entries were typed before (the cost is then two lookups), and
+  with 19.3's `NM_ORGTY` an application entry is typed through its origin's node.
+- Smoke: no reduced `loop-unfolded-once`.
+
+### 19.5 Status of stage 6
+
+| item | state | where |
+|---|---|---|
+| `NM_LSUB` | proved, both machines; origin per walk (differs from A9.S: 19.1 item 1) | `NM/SubstVs.lean`, `walkP`, `walkPS` |
+| `NM_PAIR2` | proved (stateful) | `S/State.lean` (`assoc2All`), `S/Conv.lean` (`posHit`, `negHit`) |
+| origin table, `same_origin` in `conv_t` | proved (stateful); written at β only | `S/State.lean` (`org`), `S/Whnf.lean` (`recBetaS`), `S/Conv.lean` (`sameCS`) |
+| `NM_ORGTY` | proved (stateful) | `S/Infer.lean` (`orgThunk`) |
+| readers' descent, `IO_VAL` at a projection head, cheaper entry rule | not done | 19.4 |
