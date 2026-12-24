@@ -658,6 +658,7 @@ rates of section 9.2.
 | U6-4 | `L2/Spine`, `L2/ConvU`, `L2/More`, `L2/CvArm` | DONE (thirteenth unit): `app_rule` with `spineT`, `headTy`, `convArgs`; `lamsRule`, `conv_u`; `ext_gate`, `extMore`, `moreStepS`; `lazyArm` in `Parts` (`partsOf_ok`) | 9 | 1,083 (done) |
 | U6-5… | `L2/Conv*` (new) | what is left (`seta_rule`, `unit_rule` with `unit_like`, `same`, `is_proof` with the readers, the string arm; 1,800–2,800) of: the three rules of `CvArms`: `lazy` (quick tests with a level-comparison service; `cv_pi`; `lam_rule`; the `Nat` rule and the literal step with the probe; `unfoldable` ranks, `one_sided`, `unfold`; `head_ok`, `app_rule` with `spineT`; η; `ext_gate`; `seta_rule`; `unit_rule` with `unit_like`), `convU`, `same` (closure and origin congruence under `sipGuard`); then `is_proof` with the readers | ~40 | 4,300–6,800 |
 | U7 | `L2/Record` | DONE (thirteenth unit): `engineRecord2`, `sim_engineRecord`, `Rec2`, `Run2`, `nm_modelL2` by `nm_modelS`; reset before every record (retention: U7b) | 1 | 354 (done) |
+| U6-5a | `L2/Seta`, `L2/Store`/`Tab` (in place) | DONE (fourteenth unit): `seta_rule` (`setaHead`, `setaTbl`, `etaArgs2`, `seta2`); columns `CF_ETA`, `CLPS` of inductives and constructors | 1 (`setaRuleS`) | 435 + 12 (done; est. 350–500) |
 | U7b | `L2/Bound`, `L2/Record` | DONE (fourteenth unit): retention across records: `setCt`, `TRelN`, `EnvLe`, `Bnd`, `Carry`, `Bnd.rel`; `Run2` threads the state; `nm_modelL2` restated | 0 | 350 + 36 net in `Record` (done; est. 200–400) |
 | L1 | `NM/S/ConvRules`, `L2/ConvU` | the identity guard of `conv_u` (`idChk` at the right type) | - | +5/−3 (done) |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
@@ -839,6 +840,21 @@ rates of section 9.2.
   fourteenth unit (decision 22) for sequences of theorem and definition records and for
   records of other kinds that do not write the region; see the next item.
 
+- Fourteenth unit, `L2/Seta` (Pancake at b9eb9e2, `14_cv.pk:295-340`). (a) `seta_with` tests
+  `nargs(a) == CTNP + CTNF` (the counts of the inductive's table) after `lvs_eq`; `seta2`, as
+  `setaRuleS`, has only the first test of `seta_rule` (`CCNP + CCNF` of the constructor's row)
+  and then walks `take np`/`drop np` of the arguments. Equal when the two sums are equal: a
+  fact of the environment (the table of a structure and the counts of its constructor), to be
+  added to `CtOK` or derived from `EnvWF`; where they differ L1 and L2 answer `false` after the
+  argument walks, the Pancake before them (a table difference). (b) `seta_with` compares the
+  list ids `CLPS(VA(h)) != CLPS(t)`; `setaTbl` compares the lists of names. (c) The tests of
+  `setaTbl` are one conjunction; the Pancake returns at the first that fails (pure reads, but
+  `lvs_eq` may write `T_LVEQ`, below L2a). (d) `setaTbl` reads `LLLEN` as the length of the
+  denotation (as `projCtor2`). (e) `infer_val_p` is the cheap inference `inferIO2` here
+  (9.7: compared), the three tag tests after it (`V_PI`, `V_LAMTY`, a `V_THUNK` over a node
+  that is neither an application nor a `let`) are "the row is a `∀`" by `VR.neverPi`
+  (`RowOK` of a thunk; decision 15 for `V_LAMTY`).
+
 - Fourteenth unit (`L2/Bound`, `L2/Record`; Pancake at b9eb9e2). (a) `Run2.old` leaves the
   state of the flat machine alone. The Pancake checkers of the other record kinds (inductive
   blocks, axioms, quotient, pins: `72_ind*.pk`, `74_pin*.pk`) call the engine through
@@ -863,6 +879,7 @@ rates of section 9.2.
 | theorem | module | statement |
 |---|---|---|
 | **`nm_modelL2`** (thirteenth unit; restated in the fourteenth: retention) | `L2/Record` | **the end-to-end theorem of the flat machine, caches retained across records**: a stream accepted by `Run2 (Rec2 ops io li lo cmp P)` from the empty environment and a state `s₀` with `Inv s₀` and empty caches (con-leche's `checkDecl` on every other record, the flat state untouched; before a theorem or definition record a boundary `Bnd` (region kept or reset), then the guards `headerB`, `valueB` and a run of `engineRecord2` = `nm_check` on ids over the tower, returning `true` from a state that satisfies `CtOK env` and holds nodes for the type and the value) has a model (`Nonempty (EnvModel V (streamEnv ds))`) and no constant of type `False`. Hypotheses: `AtomOps.OK`/`KeepsInj`, `InstOps.OK`, `LitOps.OK`, `LvlOps.OK`, `LvlCmp.OK`, and `∀ env tr, Rest.OK P env tr` (the open list, below). By `rec2_run` (a `Rec2` record from a state with `Inv` and `TRelN env s t` is a `checkRecordS` run from `t` under `Policy.trace tr` for every trace that agrees with its segment at the clock of `t`, and leaves `Inv`, `TRelN`), `run2_crun` (the L1 run starts each record from the `t₀` of `Bnd.rel`), `nm_modelS` |
+| **`sim_seta`** (fourteenth unit), `setaHead_spec`, `setaTbl_spec`, `sim_etaArgs`, `sim_internProj` | `L2/Seta` | `seta2` (`seta_rule` with `seta_with`: the left side a constructor constant applied to `CCNP + CCNF` arguments, the right side not a λ row, its cheap type not a `∀` row and reduced; the tests on the reduced type by the columns `CKIND`, `CF_TBL` with `CTCTOR`/`CTNP`/`CTNF`, `CF_ETA`, `CNLPS`, `CLPS` of both rows and `LvlCmp.eqs`; the parameters by `convArgs2`, field `j` against the interned row `proj T j b`) simulates `setaRuleS` for every conversion, reduction and cheap inference that simulate. `CvRest.seta` is gone: `lzArms` passes `seta2` over `whnf2` and `inferIO2` of the level |
 | **`Bnd.rel`** (fourteenth unit), `Carry.envLe` | `L2/Bound` | after a boundary from a state with `Carry env s t`: `Inv s'` and `TRelN env s' t₀` for an L1 state `t₀` with `t₀.Sub t` and `t₀.clk = t.clk` (`reset`: the empty tables; `keep`: `t` itself, by `Inv.grow`, `TRelN.grow` to the state with the old constant table, then `Inv.setCt`, `TRelN.setCt`) |
 | `Inv.setCt`, `TRelN.setCt`, `State.WF.setCt`, `State.COK.setCt`, `absV_setCt` and 17 more | `L2/Bound` | the invariant, the table relation without `CtOK` and every reading (`absV`, `absF`, `absKey`, `absT`, `absPend`, the entry readings) do not depend on the constant table or the literal cells |
 | `EnvLe.push`, `deltaBody_envLe`, `deltaStep_envLe`, `TRelN.envLe` | `L2/Bound` | pushing fresh constants keeps every stored constant; `deltaBody` keeps its value and `deltaStep` stays `some`; so the rows `dred`, `unf` survive the growth of the environment |
@@ -991,7 +1008,10 @@ they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P e
 `Policy.trace`.
 
 **What is still a parameter after the fourteenth unit.** The list of the thirteenth unit
-(next paragraph: the services and the four groups of `Rest.OK`), unchanged in its `Rest` part.
+(next paragraph: the services and the four groups of `Rest.OK`) WITHOUT `CvRest.seta`: `Rest.cvr`
+is `same`, `unit`, `str`. New in `CtOK` (the ingest's): an inductive's row holds its level
+parameters, their count and `CF_ETA` = `caps.eta` (`CtOK'.ind`); a constructor's row holds its
+level parameters (`CtOK'.clps`).
 What `Run2`/`Rec2` assume of the caller is now: (i) the state before the first record has
 `Inv` and empty caches; (ii) at the start of every theorem or definition record the state
 satisfies `CtOK env` and holds nodes that denote the record's type and value (ingest and
@@ -1165,6 +1185,7 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Walk` (ninth unit) | 983: `.val` step 400 (of which one-time `sim_substm`/`sim_substFr`/`sim_ensurePiW`/`ArgR` 110), `.lamTy` step 260, walk 85, `appSpine`/`N_APP` 140, node step 100; plus 55 for `PT` in four modules | 5 (`walkPS` both arms, `walkS`, `nodeArgs`, `nodeStepS`) | 200 per arm |
 
 | `L2/Spine`, `L2/ConvU`, `L2/More`, `L2/CvArm` (thirteenth unit) | 1,083 for 9 L1 functions (120 per function): `convArgs` 60, `spineT` 150, `headTy` 110, `app_rule` 90; `lamsRule` 110, `conv_u` 180; `ext_gate` 70, `extMore` 60, `moreStepS` 75; assembly into `Parts` 178; +5 in `Store`/`Tab`/`Core` for the column `CCNF` |
+| `L2/Seta` (fourteenth unit) | 435 for one L1 function with 13 branches: the L1 text cut in two (`setaRuleS_eq`, `setaTailS`) 45, the constructor side 75, the type side 130 (of which 50 are the five other kinds of constant, one `simp` each), the field loop with `sim_internProj` 75, the rule 85. Compiled at the second build. The cost is the case analysis on `env.find?` against `CKIND`, not the simulation |
 | `L2/Bound` and the driver of `L2/Record` (fourteenth unit) | 350 + 36 net: the `setCt` family 150 (22 lemmas, 18 of them copies of the `setT` family by text substitution), `TRelN` with `fresh`/`grow`/`setCt` 70, `EnvLe` and the two δ lemmas 45, `Bnd`, `Carry`, `Bnd.rel` 60; `Rec2`/`Run2`/`rec2_run`/`run2_crun`/`nm_modelL2` rewritten (+36). Compiled at the second build |
 | `L2/Record` (thirteenth unit) | 354: `nm_check` and its simulation 190; `TRel.fresh` 10; `Rec2`, `Run2`, `rec2_run`, `run2_crun`, `nm_modelL2` 150; +3 in `Lazy` (`LvlCmp.zero`) |
 | `L2/Lazy` (twelfth unit) | 1,618 for 14 L1 functions (116 per function): level service, `cv_pi`, `lam_rule`/`extRule` 400 (of which `piKids`, `sim_fresh2`, `sim_piCod` 130); `Nat` rule 250 (case lemmas of `natRuleS` 90); probe 200; quick tests and `lazyStepS_eq` 240; δ phase 330 (`unfoldable` 50, `unfold` 55, `one_sided` 95, phase 130); stuck phase 190; assembly 75; +10 in `Store`/`Tab` for the two columns. L1: +75 (`unfoldMS` 40, the four small changes 35) |
@@ -1213,12 +1234,11 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
-Fourteenth unit: L2 is at 15,541 lines (15,263 without the smoke module). Retention came in at
-386 against 200–400. Nothing of U6, U5c-7 or U4e was done in this unit, so the remaining work
-is as after the thirteenth unit: U6 1,800–2,800 (`seta_rule` 350–500; `unit_rule`, `unit_like`,
+Fourteenth unit: L2 is at 15,990 lines (15,712 without the smoke module). Retention came in at
+386 against 200–400, `seta_rule` at 447 against 350–500. Left of U6: `unit_rule`, `unit_like`,
 `is_prop_type` 500–800; `same_closure` 500–800; `is_proof` with `case3`/`majorIsProof`
-250–400; `one_sided` at a string 200–300), the four `Arms` 2,300–3,600, `Sub` 1,700–2,450,
-U8 2,500–4,000. New, not in the estimate: the other record kinds on the flat machine (section
+250–400; `one_sided` at a string 200–300: 1,450–2,300. Unchanged: the four `Arms`
+2,300–3,600, `Sub` 1,700–2,450, U8 2,500–4,000. New, not in the estimate: the other record kinds on the flat machine (section
 10), which is either a Pancake edit (a reset after a record that ran the engine) or a model of
 `60_xo.pk` with an L1 step for it (not estimated; larger than U7).
 
@@ -1351,8 +1371,11 @@ before. U9 and U10 as before.
 After the fourteenth unit (items 6 and the `conv_u` guard are done; the order of the rest is
 the coordinator's):
 
-1. `CvRest`: `seta` (`seta_rule`), `unit` (`unit_rule`/`unit_like`), `same` (`same_closure` and
-   the origin congruence under the guard), `str`.
+1. `CvRest`: `unit` (`unit_rule`/`unit_like`: `propTypeS` needs a level service for
+   `Level.isAlwaysZero` (`is_prop_sort`), `unitShapeM` the constructor's type node as a `CtOK`
+   row and `InstOps`, the two walks are `piKids`/`sim_piCod` of `L2/Lazy`; L2 follows L1's
+   `peelPis` on the type NODE, the Pancake's `pi_cod` loop is deviation (b) of 9.7), `same`
+   (`same_closure` and the origin congruence under the guard), `str`. (`seta` is done.)
 2. `Rest.isProof` (readers, `fast_class`), `case3`, `majorIsProof`.
 3. `Rest.arms`: constant-table columns for projections and inductives, the guard,
    `infer_proj` at both grades; `valP`, `ioVal`.
@@ -1931,6 +1954,8 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | the mask word and the far/count word of two frame rows are equal exactly when the two slot lists have the same dummy pattern and the same slots from index 63 on (this needs a canonical length of a frame's slot list for its node) | L1's `slotsShape`; `same` to be written against it | not checked; the canonical-length invariant is not an L2 invariant yet |
 | the `Nat` rule interns the predecessor literal (`nat_pred`, a bignum row above `2^32`) before the recursive `cv`, and nothing when the literal is `0` | `natRule2`: `LitOps.mkNat` then `cv2` | not read line by line |
 | `one_sided` at a non-string: `whnf_core_full(s)` only at a `V_PROJ` head, `0` when the result is `s` | `oneSided2` | read at 2c63db0 (`14_cv.pk:425-445`); the string arm is `LzArms.str` (not modelled) |
+| `CF_ETA` of an inductive's row is `caps.eta`; `CLPS`/`CNLPS` of an inductive's and of a constructor's row are its level parameters and their count (the same list id for the same list of names) | `CtOK'.ind`, `CtOK'.clps`; `setaTbl` | not checked (front end) |
+| `seta_rule`/`seta_with` | `seta2` | read at b9eb9e2 (`14_cv.pk:295-340`); differences: section 8, fourteenth unit, `L2/Seta` (a)–(e); (a) needs "the table's counts are the constructor's" |
 | `ext_gate`: the head constant's row is a constructor row whose inductive has one constructor and no indices, and the spine has `CCNP + CCNF` arguments | `extGate2`, `CtOK.ctor` (`cnp`, `cnf`), `CEnt.cnf` | read at 9d886ec (`14_cv.pk:285-294`); that the columns `CCNP`, `CCNF`, `CMI` hold the constructor's counts is an obligation of the ingest |
 | `app_rule`, `head_ok`, `conv_u` | `appRule2`, `convUStep2` | read at 9d886ec (`14_cv.pk:201-284`, `:174-200`); differences: section 8, thirteenth unit (a), (b), (c) |
 | `lv_eq(u, 0)` decides `Level.isEquiv u .zero` (level id 0 is `zero`) | `LvlCmp.OK.zero` | not checked (`02_lvl.pk`; U9) |
