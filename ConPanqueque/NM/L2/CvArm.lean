@@ -1,7 +1,7 @@
 import ConPanqueque.NM.L2.UnitLike
 import ConPanqueque.NM.L2.Same
 import ConPanqueque.NM.L2.LitList
-import ConPanqueque.NM.L2.FastClass
+import ConPanqueque.NM.L2.Case3
 
 /-!
 # NM/L2/CvArm: the rules of conversion assembled over the oracle of a level (U6)
@@ -208,15 +208,11 @@ theorem sim_majorIsProof {isp2 : Nat → K Bool} {P : Policy} {O : OracleS St} {
 structure Rest where
   sub : Orc6 → Sub
   arms : Orc6 → Arms
-  case3 : Orc6 → Nat → Bool → Nat → Nat → K Bool
 
 /-- **The statements of the parameters.** -/
 structure Rest.OK (P : Rest) (env : Env) (tr : Nat → Option Snap) : Prop where
   sub : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O
   arms : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → (P.arms o).OK env tr O
-  case3 : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → ∀ n isK c ls N us,
-    Sim env tr (fun s => s.atoms.name c = N ∧ ls < s.atoms.nls ∧ s.atoms.lvls ls = us)
-      (P.case3 o n isK c ls) (case3S env (whnfS (Policy.trace tr) O env n) isK N us) BR
 
 /-- **`is_proof` of one level**: `isProof2` over the reductions and the inference knots of the
 level. -/
@@ -248,7 +244,7 @@ def partsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : Lv
   arms := P.arms
   cva := fun o => cvArms ops io li lo cmp k (P.sub o) (P.arms o) o
   isProof := isProofOf ops io li lo cmp k P
-  case3 := P.case3
+  case3 := fun o n => case3_2 ops io cmp k (whnf2 ops (steps ops io li (P.sub o) k) n)
   majorIsProof := fun o n => majorIsProof2 (isProofOf ops io li lo cmp k P o n)
 
 /-- **`Parts.OK` from `Rest.OK`** and the services. -/
@@ -261,7 +257,9 @@ theorem partsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {c
   cva := fun o O ho hSb hA =>
     cvArms_ok hops hk hio hli hlo hcmp ho hSb hA
   isProof := fun o O ho hSb hA n => isProofOf_ok hops hk hio hli hlo hcmp ho hSb hA n
-  case3 := hP.case3
+  case3 := fun o O ho hSb n isK c ls N us =>
+    sim_case3 hops hk hio hcmp
+      (knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k n).2.2.red isK c ls N us
   majorIsProof := fun o O ho hSb hA n =>
     sim_majorIsProof (isProofOf_ok hops hk hio hli hlo hcmp ho hSb hA n)
 

@@ -416,6 +416,9 @@ structure CEnt where
   res : Option Nat := none
   /-- `CTBODIES`: a structure's field-type body nodes, by field -/
   bodies : List Nat := []
+  /-- `CNPARAMS`, `CNIDX`: an inductive's parameter and index counts -/
+  inp : Nat := 0
+  nidx : Nat := 0
 
 /-- The constant table: constant (name) id ↦ row. -/
 abbrev CTab := Nat → CEnt

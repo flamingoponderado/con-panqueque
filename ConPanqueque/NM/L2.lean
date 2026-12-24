@@ -30,6 +30,7 @@ import ConPanqueque.NM.L2.Same
 import ConPanqueque.NM.L2.LitList
 import ConPanqueque.NM.L2.IsProof
 import ConPanqueque.NM.L2.FastClass
+import ConPanqueque.NM.L2.Case3
 import ConPanqueque.NM.L2.CvArm
 import ConPanqueque.NM.L2.Bound
 import ConPanqueque.NM.L2.Record

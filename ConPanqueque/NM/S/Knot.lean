@@ -21,7 +21,9 @@ open ConLeche.Model.Rules ConLeche.Rules
 universe w
 variable {V : Type w} [SetTheory V]
 
-/-- **`iota_case3`**, stateful. -/
+/-- **`iota_case3`**, stateful.  Where the walk does not reach a sort the answer is `true`
+(the certificates run), as in the program and in `case3M` (until the sixteenth unit of L2 the
+walk failed there). -/
 def case3S {σ : Type} (env : Env) (wh : Val → M σ Val) (isK : Bool) (T : Name)
     (us : List Level) : M σ Bool :=
   if case3Static env isK T us = false then pure false
@@ -32,8 +34,10 @@ def case3S {σ : Type} (env : Env) (wh : Val → M σ Val) (isK : Bool) (T : Nam
         match eval cvT.type (Frame.root (Inst.mk' cvT.levelParams us)) with
         | none => M.fail
         | some t =>
-          formerSortS wh (caps.nparams + caps.nIdx) t >>= fun s =>
-            pure (!(Level.zeronessOf s).isNever)
+          formerSortOS wh (caps.nparams + caps.nIdx) t >>= fun r =>
+            match r with
+            | some s => pure (!(Level.zeronessOf s).isNever)
+            | none => pure true
       else pure true
     | none => pure true
 
@@ -70,17 +74,20 @@ theorem case3S_sound {σ : Type} {env : Env} (m : EnvModel V env) {I : σ → Pr
             rw [hrb]
             show clos cvT.type (Inst.mk' cvT.levelParams us) (rbs []) = _
             rw [clos, rbs, Expr.instantiateList_nil, Inst.mk'_inst _ hc.1.symm]
-          refine Triple.bind (formerSortS_sound m hwh _ 0 t hG) fun s hsem => ?_
-          refine Triple.pure fun h cj cvj cnP cnF hctor φ => ?_
-          cases isK with
-          | true => exact IotaCase.k_sound
-          | false =>
-            obtain ⟨us₀, hh⟩ := m.wf.ctorHead hctor
-            have hnv : (Level.zeronessOf s).isNever = true := by simpa using h
-            have hsem' := hsem φ
-            rw [hrb'] at hsem'
-            exact IotaCase.walk_sound m (by rw [ctorTypeFamilyS_eq hh]; exact hfam) hc.1 hc.2
-              hsem' hnv
+          refine Triple.bind (formerSortOS_sound m hwh _ 0 t hG) fun r hsem => ?_
+          cases r with
+          | none => exact Triple.pure fun h => nomatch h
+          | some s =>
+            refine Triple.pure fun h cj cvj cnP cnF hctor φ => ?_
+            cases isK with
+            | true => exact IotaCase.k_sound
+            | false =>
+              obtain ⟨us₀, hh⟩ := m.wf.ctorHead hctor
+              have hnv : (Level.zeronessOf s).isNever = true := by simpa using h
+              have hsem' := hsem s rfl φ
+              rw [hrb'] at hsem'
+              exact IotaCase.walk_sound m (by rw [ctorTypeFamilyS_eq hh]; exact hfam) hc.1 hc.2
+                hsem' hnv
       · exact Triple.pure fun h => nomatch h
     · exact Triple.pure fun h => nomatch h
 

@@ -78,6 +78,71 @@ theorem formerSortS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh
       · exact Triple.fail
     · exact Triple.fail
 
+/-- **`former_sort_walk` with its answer "no sort reached"** (`0` in the program,
+`12_red.pk:556-573`): `none` where a head normal form on the way is not a `∀`, or the last one
+is not a sort. -/
+def formerSortOS (wh : Val → M σ Val) : Nat → Val → M σ (Option Level)
+  | 0, t => do
+    let w ← wh t
+    match w with
+    | .sort s => pure (some s)
+    | _ => pure none
+  | n + 1, t => do
+    let w ← wh t
+    match w with
+    | .pi ty b inst slots =>
+      match eval ty ⟨inst, slots⟩ with
+      | some dom =>
+        match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
+        | some cod => formerSortOS wh n cod
+        | none => M.fail
+      | none => M.fail
+    | _ => pure none
+
+theorem formerSortOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
+    (hwh : ∀ d, RedFnS m d I wh) : ∀ (n d : Nat) (t : Val), t.GoodAt env d →
+    Triple I (formerSortOS wh n t) fun r => ∀ s, r = some s →
+      ∀ φ, FormerSortSem m.M φ d n t.rb s
+  | 0, d, t, ht => by
+    rw [formerSortOS]
+    refine Triple.bind (hwh d t ht) fun w hw => ?_
+    split
+    · rename_i s
+      exact Triple.pure fun s' hs φ => by
+        cases hs; exact FormerSort.sort_sound (hw.1 φ)
+    · exact Triple.pure fun _ hs => nomatch hs
+  | n + 1, d, t, ht => by
+    rw [formerSortOS]
+    refine Triple.bind (hwh d t ht) fun w hw => ?_
+    split
+    · rename_i ty b inst slots
+      obtain ⟨hred, hpG⟩ := hw
+      have hld : vds slots ≤ d := by
+        have := hpG.below.vd_le; rwa [Val.vd] at this
+      have hpl : (Val.pi ty b inst slots).GoodAt env (vds slots) := by
+        have := hpG.at_vd; rwa [Val.vd] at this
+      have hc := Clo.of_pi hpl
+      split
+      · rename_i dom hdom
+        obtain ⟨hd1, hdG⟩ := hc.dom hdom
+        split
+        · rename_i cod hcod
+          obtain ⟨hb1, hbG⟩ := (hc.mono (Nat.le_succ _)).body (fresh_good hdG) hcod
+          refine Triple.mono (formerSortOS_sound m hwh n _ cod hbG) fun r ih s hs φ => ?_
+          have ih := ih s hs φ
+          rw [hb1, fresh_rb] at ih
+          have hrb : (Val.pi ty b inst slots).rb = .forallE dom.rb
+              ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1) := by
+            rw [Val.rb, clos_forallE, hd1]
+          have hl : FormerSortSem m.M φ (vds slots) (n + 1) (Val.pi ty b inst slots).rb s := by
+            rw [hrb]
+            exact FormerSort.pi_sound Red.refl_sound ih
+          exact formerSort_red (hred φ) fun hf =>
+            hl (frame_lower hf (hpl.below.wscoped _))
+        · exact Triple.fail
+      · exact Triple.fail
+    · exact Triple.pure fun _ hs => nomatch hs
+
 /-! ## The projection guard -/
 
 /-- **`check_proj_guard`** (`projGuardM`), stateful. -/

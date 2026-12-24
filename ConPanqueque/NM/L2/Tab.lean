@@ -329,6 +329,9 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
     (ct c).bodies.length = t.bodies.size ∧
     ∀ i n, (ct c).bodies[i]? = some n →
       0 < n ∧ n < ns.size ∧ absN a ns n = t.bodies.getD i default
+  /-- `CNPARAMS`, `CNIDX` of an inductive -/
+  icaps : ∀ c cv caps, env.find? (a.name c) = some (.indInfo cv caps) →
+    (ct c).inp = caps.nparams ∧ (ct c).nidx = caps.nIdx
 
 /-- The constant table of a state against the environment. -/
 def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
@@ -338,8 +341,8 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
   refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  iterate 5 rotate_right
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+  iterate 6 rotate_right
   · rw [hle.atoms.name]; exact h.induct
   · rw [hle.atoms.name]; exact h.nz
   · rw [hle.atoms.name]; exact h.lits
@@ -360,6 +363,7 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
     obtain ⟨h3, h4, h5⟩ := h2 i n hn
     obtain ⟨e, he⟩ := get_of_lt h4
     exact ⟨h3, lt_of_get (hle.nodes _ e he), by rw [absN_le hwf hle h4]; exact h5⟩
+  · rw [hle.atoms.name]; exact h.icaps
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf
