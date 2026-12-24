@@ -1313,13 +1313,229 @@ theorem sim_deltaPhase {stuck2 loop2 : Nat → Nat → Option Nat → K Bool}
           rintro s - rfl
           exact ⟨ha2.mono hI2.wf hle3, hb2, hA.mono hI0.wf ((hle1.trans hle2).trans hle3)⟩)
 
+/-! ## The stuck phase -/
+
+theorem isLam_kind (X : Val) : X.isLam = (kindV X == 5) := by cases X <;> rfl
+
+theorem etaTag_kind (X : Val) :
+    X.etaTag = (kindV X == 7 || kindV X == 3 || kindV X == 4 || kindV X == 8) := by
+  cases X <;> rfl
+
+/-- λ-η by tags: exactly one side is a `λ` row, the other an application, a constant, a
+variable or a projection. -/
+def etaK (ka kb : Nat) : Bool :=
+  (ka == 5 && (kb == 7 || kb == 3 || kb == 4 || kb == 8)) ||
+    (kb == 5 && (ka == 7 || ka == 3 || ka == 4 || ka == 8))
+
+theorem row_proj_of_kind {r : VRec} (h : r.kind = 8) : ∃ sn i x, r = .proj sn i x := by
+  cases r <;> first | exact ⟨_, _, _, rfl⟩ | exact absurd h (by simp [VRec.kind])
+
+theorem headOkS_other {σ : Type} (cv : CvS σ) {X Y : Val} (hne : X ≠ Y)
+    (h3 : ¬(kindV X = 3 ∧ kindV Y = 3)) (h8 : ¬(kindV X = 8 ∧ kindV Y = 8)) :
+    headOkS cv X Y = pure false := by
+  unfold headOkS
+  rw [if_neg hne]
+  cases X <;> cases Y <;>
+    first | rfl | exact absurd ⟨rfl, rfl⟩ h3 | exact absurd ⟨rfl, rfl⟩ h8
+
+/-- What `head_ok` does at two rows. -/
+inductive HdQ where
+  | yes (r : Bool)
+  | sub (x x' : Nat)
+
+def headQ (cmp : LvlCmp) (s : State) (a b : Nat) : HdQ :=
+  match rowD s a, rowD s b with
+  | .const c ls, .const c' ls' => .yes (decide (c = c') && cmp.eqs s.atoms ls ls')
+  | .proj sn i x, .proj sn' i' x' => if sn = sn' ∧ i = i' then .sub x x' else .yes false
+  | _, _ => .yes false
+
+/-- **`head_ok`** (`14_cv.pk`): identical ids; two constants with the same name id and
+equivalent level lists (`lvs_eq`); two projections of the same field with convertible
+subjects. -/
+def headOk2 (cmp : LvlCmp) (cv2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) : K Bool :=
+  if a = b then pure true
+  else
+    K.read (fun s => headQ cmp s a b) >>= fun q =>
+      match q with
+      | .yes r => pure r
+      | .sub x x' => cv2 x x' none
+
+/-- **`head_ok` is L1's `headOkS`.** -/
+theorem sim_headOk {cmp : LvlCmp} (hcmp : cmp.OK) {cv2 : Nat → Nat → Option Nat → K Bool}
+    {cvS : CvS St} (hcv : TCvSim env tr cv2 cvS) :
+    CvSim env tr (headOk2 cmp cv2) (headOkS cvS) := by
+  intro a b X Y
+  unfold headOk2
+  refine Sim.fix fun s0 hI0 ⟨ha, hb⟩ => ?_
+  have hab : X = Y ↔ a = b := by
+    rw [← ha.2, ← hb.2]; exact absV_eq_iff hI0.wf hI0.inj ha.1.2 hb.1.2
+  by_cases h : a = b
+  · rw [if_pos h]
+    unfold headOkS
+    rw [if_pos (hab.mpr h)]
+    exact Sim.pure fun _ _ _ => rfl
+  rw [if_neg h]
+  have hne : X ≠ Y := mt hab.mp h
+  refine Sim.readL fun s1 hI1 hs => ?_
+  subst hs
+  obtain ⟨ra, hra⟩ := get_of_lt ha.1.2
+  obtain ⟨rb, hrb⟩ := get_of_lt hb.1.2
+  have hka : kindV X = ra.kind := by rw [← ha.2]; exact kind_abs hI1.wf hra
+  have hkb : kindV Y = rb.kind := by rw [← hb.2]; exact kind_abs hI1.wf hrb
+  unfold headQ
+  rw [rowD_of hra, rowD_of hrb]
+  by_cases h3 : ra.kind = 3 ∧ rb.kind = 3
+  · obtain ⟨c, ls, rfl⟩ := row_const_of_kind h3.1
+    obtain ⟨c', ls', rfl⟩ := row_const_of_kind h3.2
+    have hX := absV_const hI1.wf hra
+    rw [ha.2] at hX
+    have hY := absV_const hI1.wf hrb
+    rw [hb.2] at hY
+    subst hX
+    subst hY
+    unfold headOkS
+    rw [if_neg hne]
+    dsimp only
+    have e1 : decide (s1.atoms.name c = s1.atoms.name c') = decide (c = c') :=
+      decide_eq_decide.mpr ⟨hI1.inj.name c c', fun h => by rw [h]⟩
+    rw [e1, ← hcmp.eqs _ _ _ (hI1.wf.rows a _ hra) (hI1.wf.rows b _ hrb)]
+    exact Sim.pure fun _ _ _ => rfl
+  by_cases h8 : ra.kind = 8 ∧ rb.kind = 8
+  · obtain ⟨sn, i, x, rfl⟩ := row_proj_of_kind h8.1
+    obtain ⟨sn', i', x', rfl⟩ := row_proj_of_kind h8.2
+    have hX : X = .proj (s1.atoms.name sn) i (absV s1 x) := by
+      rw [← ha.2, hI1.wf.absV_eq hra]; rfl
+    have hY : Y = .proj (s1.atoms.name sn') i' (absV s1 x') := by
+      rw [← hb.2, hI1.wf.absV_eq hrb]; rfl
+    subst hX
+    subst hY
+    have hx := hI1.wf.rows a _ hra
+    have hx' := hI1.wf.rows b _ hrb
+    unfold headOkS
+    rw [if_neg hne]
+    dsimp only
+    by_cases hc : sn = sn' ∧ i = i'
+    · rw [if_pos hc, if_pos ⟨by rw [hc.1], hc.2⟩]
+      dsimp only
+      exact (hcv x x' none _ _ none).pre (by
+        rintro s - rfl
+        exact ⟨⟨⟨hx.1, Nat.lt_trans hx.2 ha.1.2⟩, rfl⟩,
+          ⟨⟨hx'.1, Nat.lt_trans hx'.2 hb.1.2⟩, rfl⟩, OTR.none⟩)
+    · rw [if_neg hc, if_neg (fun h => hc ⟨hI1.inj.name _ _ h.1, h.2⟩)]
+      exact Sim.pure fun _ _ _ => rfl
+  · rw [headOkS_other cvS hne (by rw [hka, hkb]; exact h3) (by rw [hka, hkb]; exact h8)]
+    cases ra <;> cases rb <;>
+      first
+        | exact Sim.pure fun _ _ _ => rfl
+        | exact absurd ⟨rfl, rfl⟩ h3
+        | exact absurd ⟨rfl, rfl⟩ h8
+
+/-- **The stuck phase** (`cv_lazy` of `14_cv.pk`, after the loop): `head_ok`; `whnf_core_full`
+of both sides and a restart through `cv` when either moved; `app_rule`; λ-η by tags; the rest
+(`ext_gate`, `seta_rule` both ways, `unit_rule`: `more2`). -/
+def stuck2 (hd2 : Nat → Nat → K Bool) (wcf2 : Nat → K Nat) (app2 : Nat → Nat → K Bool)
+    (lam2 more2 cv2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
+  hd2 a b >>= fun ok =>
+    match ok with
+    | true => pure true
+    | false =>
+      wcf2 a >>= fun a₂ =>
+        wcf2 b >>= fun b₂ =>
+          if a₂ = a ∧ b₂ = b then
+            app2 a b >>= fun ok =>
+              match ok with
+              | true => pure true
+              | false =>
+                K.read (fun s => etaK (rowD s a).kind (rowD s b).kind) >>= fun e =>
+                  (if e = true then lam2 a b A else pure false) >>= fun ok =>
+                    match ok with
+                    | true => pure true
+                    | false => more2 a b A
+          else cv2 a₂ b₂ A
+
+/-- **The stuck phase is L1's `stuckStepS`.** -/
+theorem sim_stuck {hd2 : Nat → Nat → K Bool} {wcf2 : Nat → K Nat} {app2 : Nat → Nat → K Bool}
+    {lam2 more2 cv2 : Nat → Nat → Option Nat → K Bool} {rc : Expr → Frame → NM.M St Unit}
+    {cvS moreS : CvS St} {cuS : Val → Val → NM.M St Bool} {whS wcfS : Val → NM.M St Val}
+    {apS : Val → List Val → NM.M St Val} {infS : Val → NM.M St TVal}
+    (hhd : CvSim env tr hd2 (headOkS cvS)) (hwcf : RedSim env tr wcf2 wcfS)
+    (happ : CvSim env tr app2 (appRuleS rc cvS whS infS))
+    (hlam : TCvSim env tr lam2 (lamRuleS rc cvS cuS whS apS))
+    (hmore : TCvSim env tr more2 moreS) (hcv : TCvSim env tr cv2 cvS) :
+    TCvSim env tr (stuck2 hd2 wcf2 app2 lam2 more2 cv2)
+      (stuckStepS rc cvS cuS moreS whS wcfS apS infS) := by
+  intro a b A X Y T
+  unfold stuck2 stuckStepS etaRuleS orElseS
+  refine Sim.fix fun s0 hI0 ⟨ha, hb, hA⟩ => ?_
+  refine Sim.bindF ((hhd a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩))
+    fun ok ok' s1 hI1 hle1 hok => ?_
+  subst hok
+  cases ok' with
+  | true => exact Sim.pure fun _ _ _ => rfl
+  | false =>
+    dsimp only
+    refine Sim.bindF ((hwcf a X).pre (by rintro s - rfl; exact ha.mono hI0.wf hle1))
+      fun a₂ A₂ s2 hI2 hle2 ha2 => ?_
+    refine Sim.bindF ((hwcf b Y).pre (by
+      rintro s - rfl; exact hb.mono hI0.wf (hle1.trans hle2))) fun b₂ B₂ s3 hI3 hle3 hb2 => ?_
+    have hle03 := (hle1.trans hle2).trans hle3
+    have ha3 := ha.mono hI0.wf hle03
+    have hb3 := hb.mono hI0.wf hle03
+    have hA3 := hA.mono hI0.wf hle03
+    have ha23 := ha2.mono hI2.wf hle3
+    have e1 : A₂ = X ↔ a₂ = a := by
+      rw [← ha23.2, ← ha3.2]; exact absV_eq_iff hI3.wf hI3.inj ha23.1.2 ha3.1.2
+    have e2 : B₂ = Y ↔ b₂ = b := by
+      rw [← hb2.2, ← hb3.2]; exact absV_eq_iff hI3.wf hI3.inj hb2.1.2 hb3.1.2
+    by_cases hc : a₂ = a ∧ b₂ = b
+    · rw [if_pos hc, if_pos ⟨e1.mpr hc.1, e2.mpr hc.2⟩]
+      refine Sim.bindF ((happ a b X Y).pre (by rintro s - rfl; exact ⟨ha3, hb3⟩))
+        fun ok ok' s4 hI4 hle4 hok => ?_
+      subst hok
+      cases ok' with
+      | true => exact Sim.pure fun _ _ _ => rfl
+      | false =>
+        dsimp only
+        refine Sim.readL fun s4' _ hs => ?_
+        subst hs
+        have ha4 := ha3.mono hI3.wf hle4
+        have hb4 := hb3.mono hI3.wf hle4
+        have hA4 := hA3.mono hI3.wf hle4
+        have he : (X.isLam && Y.etaTag || Y.isLam && X.etaTag) =
+            etaK (rowD s4' a).kind (rowD s4' b).kind := by
+          rw [isLam_kind, isLam_kind, etaTag_kind, etaTag_kind, VR.kind hI4 ha4,
+            VR.kind hI4 hb4]
+          rfl
+        rw [he]
+        have hmid : Sim env tr (fun s => s = s4')
+            (if etaK (rowD s4' a).kind (rowD s4' b).kind = true then lam2 a b A else pure false)
+            (if etaK (rowD s4' a).kind (rowD s4' b).kind = true then
+              lamRuleS rc cvS cuS whS apS X Y T else pure false) BR := by
+          by_cases hk : etaK (rowD s4' a).kind (rowD s4' b).kind = true
+          · rw [if_pos hk, if_pos hk]
+            exact (hlam a b A X Y T).pre (by rintro s - rfl; exact ⟨ha4, hb4, hA4⟩)
+          · rw [if_neg hk, if_neg hk]
+            exact Sim.pure fun _ _ _ => rfl
+        refine Sim.bindF hmid fun ok ok' s5 hI5 hle5 hok => ?_
+        subst hok
+        cases ok' with
+        | true => exact Sim.pure fun _ _ _ => rfl
+        | false =>
+          dsimp only
+          exact (hmore a b A X Y T).pre (by
+            rintro s - rfl
+            exact ⟨ha4.mono hI4.wf hle5, hb4.mono hI4.wf hle5, hA4.mono hI4.wf hle5⟩)
+    · rw [if_neg hc, if_neg (fun h => hc ⟨e1.mp h.1, e2.mp h.2⟩)]
+      exact (hcv a₂ b₂ A A₂ B₂ T).pre (by rintro s - rfl; exact ⟨ha23, hb2, hA3⟩)
+
 /-! ## The round assembled -/
 
-/-- **What of one round of `cv_lazy` is not yet flat text**: the stuck phase, the same-head
-spine comparison (`app_rule`, which the δ phase also calls), and `one_sided` at a string
-literal (`str_lit_of_list` under the tests of the text). -/
+/-- **What of one round of `cv_lazy` is not yet flat text**: the last rules of the stuck phase
+(`ext_gate`, `seta_rule` both ways, `unit_rule`: L1's `moreStepS`), the same-head spine
+comparison (`app_rule`, which the δ phase also calls), and `one_sided` at a string literal
+(`str_lit_of_list` under the tests of the text). -/
 structure LzArms where
-  stuck : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → K Bool) → Nat → Nat →
+  more : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → K Bool) → Nat → Nat →
     Option Nat → K Bool
   app : Nat → (Nat → Nat → Option Nat → K Bool) → Nat → Nat → K Bool
   str : Nat → Nat → K (Option Nat)
@@ -1327,18 +1543,13 @@ structure LzArms where
 /-- Their statements, against the L1 text at the same fuel. -/
 structure LzArms.OK (L : LzArms) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) :
     Prop where
-  stuck : ∀ n cv2 cu2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
+  more : ∀ n cv2 cu2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
     CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
-    TCvSim env tr (L.stuck n cv2 cu2)
-      (stuckStepS (rcS (Policy.trace tr)) (convTS (Policy.trace tr) O env n)
-        (convUS (Policy.trace tr) O env n)
-        (moreStepS (rcS (Policy.trace tr)) env (convTS (Policy.trace tr) O env n)
-          (convUS (Policy.trace tr) O env n) (whnfS (Policy.trace tr) O env n)
-          (applyAllS (Policy.trace tr) O env n) (inferS (Policy.trace tr) O env n)
-          (checkS (Policy.trace tr) O env n) (inferIOS (Policy.trace tr) O env n))
-        (whnfS (Policy.trace tr) O env n) (whnfCoreS (Policy.trace tr) O env n false)
-        (applyAllS (Policy.trace tr) O env n)
-        (headTyS (inferS (Policy.trace tr) O env n) (inferIOS (Policy.trace tr) O env n)))
+    TCvSim env tr (L.more n cv2 cu2)
+      (moreStepS (rcS (Policy.trace tr)) env (convTS (Policy.trace tr) O env n)
+        (convUS (Policy.trace tr) O env n) (whnfS (Policy.trace tr) O env n)
+        (applyAllS (Policy.trace tr) O env n) (inferS (Policy.trace tr) O env n)
+        (checkS (Policy.trace tr) O env n) (inferIOS (Policy.trace tr) O env n))
   app : ∀ n cv2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
     CvSim env tr (L.app n cv2)
       (appRuleS (rcS (Policy.trace tr)) (convTS (Policy.trace tr) O env n)
@@ -1349,7 +1560,8 @@ structure LzArms.OK (L : LzArms) (env : Env) (tr : Nat → Option Snap) (O : Ora
       (oneSidedS env wcf (.lit (.strVal l)) Y) OptR
 
 /-- **One round of `cv_lazy`** (`14_cv.pk`), in L1's order: the quick tests, the `Nat` rule,
-the literal step of either side, the δ phase.  It has the type of `CvArms.lazy`. -/
+the literal step of either side, the δ phase, the stuck phase.  It has the type of
+`CvArms.lazy`. -/
 def lazyArm (ops : AtomOps) (S : Steps) (li : LitOps) (cmp : LvlCmp) (k : Nat) (L : LzArms)
     (n : Nat) (cv2 lz2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool) :
     Nat → Nat → Option Nat → K Bool :=
@@ -1357,7 +1569,10 @@ def lazyArm (ops : AtomOps) (S : Steps) (li : LitOps) (cmp : LvlCmp) (k : Nat) (
     (lamRule2 ops k cv2 cu2 (whnf2 ops S n) (applyAll2 ops S n))
     (lazyRest2 (natRule2 li cv2) (natProbe2 (S.lit (whnf2 ops S n))) (whnfCore2 ops S n true)
       lz2
-      (deltaPhase2 (L.stuck n cv2 cu2) (oneSided2 L.str (whnfCore2 ops S n false))
+      (deltaPhase2
+        (stuck2 (headOk2 cmp cv2) (whnfCore2 ops S n false) (L.app n cv2)
+          (lamRule2 ops k cv2 cu2 (whnf2 ops S n) (applyAll2 ops S n)) (L.more n cv2 cu2) cv2)
+        (oneSided2 L.str (whnfCore2 ops S n false))
         (fun v => unfoldM2 ops S n v >>= whnfCore2 ops S n true) (L.app n cv2) lz2))
 
 /-- **One round of `cv_lazy` on ids is L1's `lazyS` at fuel `n + 1`**: the statement of
@@ -1380,7 +1595,9 @@ theorem lazyArm_ok {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {S : Step
     (sim_lamRule hops hk hcv hcu hwhr hap)
     (sim_lazyRest (sim_natRule hli hcv)
       (sim_natProbe (hS.lit _ _ hwhr)) (hwc true).red hlz
-      (sim_deltaPhase (hL.stuck n cv2 cu2 hcv hcu)
+      (sim_deltaPhase
+        (sim_stuck (sim_headOk hcmp hcv) (hwc false).red (hL.app n cv2 hcv)
+          (sim_lamRule hops hk hcv hcu hwhr hap) (hL.more n cv2 cu2 hcv hcu) hcv)
         (sim_oneSided (hL.str _) (hwc false).red)
         (sim_unfw (sim_unfoldM hS hap) (hwc true).red) (hL.app n cv2 hcv) hlz)) a b A X Y T
 
@@ -1396,4 +1613,6 @@ end NM.L2
 #print axioms NM.L2.sim_unfoldM
 #print axioms NM.L2.sim_oneSided
 #print axioms NM.L2.sim_deltaPhase
+#print axioms NM.L2.sim_headOk
+#print axioms NM.L2.sim_stuck
 #print axioms NM.L2.lazyArm_ok
