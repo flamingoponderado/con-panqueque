@@ -1,4 +1,4 @@
-import ConPanqueque.NM.L2.Subst
+import ConPanqueque.NM.L2.Beta
 
 /-!
 # NM/L2/Smoke: the store invariant is satisfiable, and `eval` runs (NOT part of the default build)
@@ -250,5 +250,21 @@ def substRun : Option (Nat × Nat × Nat × Array VRec × Array FRec) :=
   #[.none, .const 0 0, .sort 1, .var 0 2, .var 1 2, .app 1 [3, 4], .lam 3 1, .app 1 [1, 4],
     .lam 3 2],
   #[⟨0, []⟩, ⟨0, [4]⟩, ⟨0, [1]⟩])
+
+/-! ## β -/
+
+/-- `(fun (x : Sort 0) => x)` applied to `c` and one more argument: the body is entered with the
+frame `[c]`, the value is `c`, one argument is left. -/
+def betaRun : Option (Nat × Nat × List Nat × Array FRec) :=
+  let m : M (Nat × Nat × List Nat) := fun s => do
+    let (lam, s) ← eval ops0 9 3 0 s
+    let (c, s) ← eval ops0 9 2 0 s
+    let ((v, rest), s) ← betaStep2 ops0 9 lam c [lam] s
+    pure ((c, v, rest), s)
+  match m st0 with
+  | .ok ((c, v, rest), s) => some (c, v, rest, s.frames)
+  | .error _ => none
+
+#guard betaRun == some (2, 2, [1], #[⟨0, []⟩, ⟨0, [2]⟩])
 
 end NM.L2.Smoke
