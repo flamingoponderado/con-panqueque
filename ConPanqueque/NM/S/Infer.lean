@@ -39,10 +39,12 @@ theorem noOg_spec {σ : Type} {env : Env} {m : EnvModel V env} {I : σ → Prop}
 
 /-- **One step of inference**, by the shape of the value.  The result carries the origin of a
 λ-type (PROOF-ARCH §20.2): the walk of a spine starts from the head's type WITH its origin
-(`infp`) and returns the origin it ends with; every other shape has none. -/
+(`infp`) and returns the origin it ends with; every other shape has none.  The body of the root
+of a λ-type met by the walk is typed by `infe` (the flat engine: as a NODE under its frame,
+`pi_cod_walk`, `nm-pancake/src/13_tc.pk:171` at ab85d44). -/
 def inferStepS {σ : Type} (env : Env) (gm : Val → Nat → M σ Bool → M σ Bool)
     (rc rh : Expr → Frame → M σ Unit) (wh : Val → M σ Val)
-    (infp : Val → M σ (TVal × Pend))
+    (infp : Val → M σ (TVal × Pend)) (infe : Expr → Frame → Val → M σ TVal)
     (chk : Val → TVal → Val → M σ Bool) (infv : Val → M σ Val) : Val → M σ (TVal × Pend)
   | .dummy => M.fail
   | .sort u => pure (.val (.sort (.succ u)), none)
@@ -53,7 +55,7 @@ def inferStepS {σ : Type} (env : Env) (gm : Val → Nat → M σ Bool → M σ 
   | .lam ty b inst slots => noOg (inferLamS rc wh (fun _ _ => dropOg infp) ty b inst slots)
   | .app h args =>
     infp h >>= fun Th =>
-      walkS rc wh (fun _ _ => dropOg infp) chk Th (args.map fun a => (a, dropOg infp a))
+      walkS rc wh infe chk Th (args.map fun a => (a, dropOg infp a))
   | .proj s i subj =>
     noOg (inferProjS env wh (dropOg infp) (memoGuard env gm wh infv s i) s i subj)
   | .thunk (.letE ty v b) inst slots =>
@@ -62,24 +64,25 @@ def inferStepS {σ : Type} (env : Env) (gm : Val → Nat → M σ Bool → M σ 
     match evalHeadArgs e ⟨inst, slots⟩ with
     | some (h, args) =>
       rh e ⟨inst, slots⟩ >>= fun _ => infp h >>= fun Th =>
-        walkS rc wh (fun _ _ => dropOg infp) chk Th (args.map fun a => (a, dropOg infp a))
+        walkS rc wh infe chk Th (args.map fun a => (a, dropOg infp a))
     | none => M.fail
 
 theorem inferStepS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     {I : σ → Prop} {rc rh : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
-    {infp : Val → M σ (TVal × Pend)}
+    {infp : Val → M σ (TVal × Pend)} {infe : Expr → Frame → Val → M σ TVal}
     {chk : Val → TVal → Val → M σ Bool} {infv : Val → M σ Val} (hrc : RecFnS env I rc)
     (hrh : RecFnS env I rh) {gm : Val → Nat → M σ Bool → M σ Bool} (hgm : GmFnS m I gm)
     (hwh : ∀ d, RedFnS m d I wh) (hinfp : ∀ d, InfPFnS m d I infp)
+    (hinfe : ∀ d, InfEFnS m d I infe)
     (hchk : ∀ d, ChkFnS m d I chk)
     (hinfv : ∀ d, IoFnS m d I infv) {d : Nat} {v : Val} (hv : v.GoodAt env d) :
-    Triple I (inferStepS env gm rc rh wh infp chk infv v) fun T =>
+    Triple I (inferStepS env gm rc rh wh infp infe chk infv v) fun T =>
       TClaim m.M d v.rb T.1 ∧ T.1.GoodAt env d ∧ PendInv m d v.rb T.1 T.2 := by
   have hinf : ∀ d, InfFnS m d I (dropOg infp) := fun d => (hinfp d).drop
   have hinfE : ∀ d, InfEFnS m d I fun _ _ => dropOg infp := fun d => (hinf d).toE
   have spine : ∀ (hd : Val) (args : List Val), v.rb = Expr.mkAppN hd.rb (rbs args) →
       hd.GoodAt env d → Goods env d args →
-      Triple I (infp hd >>= fun Th => walkS rc wh (fun _ _ => dropOg infp) chk Th
+      Triple I (infp hd >>= fun Th => walkS rc wh infe chk Th
           (args.map fun a => (a, dropOg infp a))) fun T =>
         TClaim m.M d v.rb T.1 ∧ T.1.GoodAt env d ∧ PendInv m d v.rb T.1 T.2 := by
     intro hd args hrb hhd hargs
@@ -91,7 +94,7 @@ theorem inferStepS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀
       intro p hp
       obtain ⟨a, ha, rfl⟩ := List.mem_map.mp hp
       exact ⟨hargs a ha, hinf d a (hargs a ha)⟩
-    have := walkS_sound m hrc (hwh d) hinfE (hchk d) _ Th hd.rb h1 h2 h3 hok
+    have := walkS_sound m hrc (hwh d) hinfe (hchk d) _ Th hd.rb h1 h2 h3 hok
     rwa [hmap] at this
   unfold inferStepS
   split
@@ -247,6 +250,33 @@ theorem orgThunk_spec {env : Env} {d : Nat} {org : Val → Option (Expr × Inst 
       · exact nomatch h
     · exact nomatch h
   · exact nomatch h
+
+/-- **The node and frame an evaluated application is the value of**, by its recorded origin,
+the evaluation checked: the flat engine types the value by `infer` at that node under that frame
+(`infer_val_full_x`, `nm-pancake/src/13_tc.pk:732-735` at ab85d44). -/
+def orgNode (org : Val → Option (Expr × Inst × List Val)) (v : Val) : Option (Expr × Frame) :=
+  match orgThunk org v with
+  | some (.thunk e i s) => some (e, ⟨i, s⟩)
+  | _ => none
+
+theorem orgNode_eq {org : Val → Option (Expr × Inst × List Val)} {v : Val} {e : Expr}
+    {fr : Frame} (h : orgNode org v = some (e, fr)) :
+    orgThunk org v = some (.thunk e fr.inst fr.slots) := by
+  unfold orgNode at h
+  split at h
+  · rename_i e' i s ht
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj h)
+    exact ht
+  · exact nomatch h
+
+theorem orgNode_spec {env : Env} {d : Nat} {org : Val → Option (Expr × Inst × List Val)}
+    (horg : ∀ v e i s, org v = some (e, i, s) → v.GoodAt env d → (Val.thunk e i s).GoodAt env d)
+    {v : Val} {e : Expr} {fr : Frame} (hv : v.GoodAt env d) (h : orgNode org v = some (e, fr)) :
+    EvOk env d e fr ∧ v.rb = fr.rb e := by
+  obtain ⟨htG, hrb⟩ := orgThunk_spec horg hv (orgNode_eq h)
+  refine ⟨EvOk.of_thunk htG, ?_⟩
+  rw [hrb, Val.rb]
+  rfl
 
 /-! ## The node walk (PO-35; L2-ARCH decision 7)
 
@@ -705,11 +735,11 @@ def inferPS : Nat → Val → M St (TVal × Pend)
     | v =>
       memo (getTyf v) (putTyf P v)
         (getOrg >>= fun org =>
-          match orgThunk org v with
-          | some t => inferPS n t
+          match orgNode org v with
+          | some (e, fr) => inferNS n e fr
           | none =>
             inferStepS env (guardMemoS P) (rcS P) (rhS P) (whnfS P O env n) (inferPS n)
-              (checkS n) (inferIOS P O env n) v)
+              (fun e fr _ => dropN (inferNS n) e fr) (checkS n) (inferIOS P O env n) v)
 /-- **`infer(n, env, 1)`: the node walk**, with the memo `tyf` at the node's key (the thunk of
 the node over its trimmed frame, the closure for a binder: the prototype's `tyt`). -/
 def inferNS : Nat → Expr → Frame → M St (TVal × Pend)
@@ -833,20 +863,21 @@ theorem inferNPCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ
     refine ⟨fun d v hv => ?_, fun d => ?_, fun d a Ta A ha hA hT hG => ?_⟩
     · have rest : Triple (St.Inv env m.M) (memo (getTyf v) (putTyf P v)
           (getOrg >>= fun org =>
-            match orgThunk org v with
-            | some t => inferPS P O env n t
+            match orgNode org v with
+            | some (e, fr) => inferNS P O env n e fr
             | none =>
               inferStepS env (guardMemoS P) (rcS P) (rhS P) (whnfS P O env n) (inferPS P O env n)
-                (checkS P O env n) (inferIOS P O env n) v)) fun T =>
+                (fun e fr _ => dropN (inferNS P O env n) e fr) (checkS P O env n)
+                (inferIOS P O env n) v)) fun T =>
           TClaim m.M d v.rb T.1 ∧ T.1.GoodAt env d ∧ PendInv m d v.rb T.1 T.2 := by
         refine tyMemo_spec m hv fun d hv => ?_
         refine Triple.bind getOrg_spec fun org horg => ?_
         split
-        · rename_i t ht
-          obtain ⟨htG, hrb⟩ := orgThunk_spec (horg d) hv ht
+        · rename_i e fr ht
+          obtain ⟨hev, hrb⟩ := orgNode_spec (horg d) hv ht
           rw [hrb]
-          exact ihP d t htG
-        · exact inferStepS_sound m hin rcS_fn rhS_fn (guardMemoS_gm m) hwh ihP ihC
+          exact ihN d e fr hev
+        · exact inferStepS_sound m hin rcS_fn rhS_fn (guardMemoS_gm m) hwh ihP ihE ihC
             (fun d => inferIOS_sound m hin hO n d) hv
       cases v with
       | thunk e inst slots =>

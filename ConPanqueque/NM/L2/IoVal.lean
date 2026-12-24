@@ -209,10 +209,11 @@ theorem ioStepS_atom (rc : Expr → Frame → NM.M St Unit)
 
 theorem inferStepS_atom (gm : Val → Nat → NM.M St Bool → NM.M St Bool)
     (rc rh : Expr → Frame → NM.M St Unit) (wh : Val → NM.M St Val)
-    (infp : Val → NM.M St (TVal × Pend)) (chk : Val → TVal → Val → NM.M St Bool)
+    (infp : Val → NM.M St (TVal × Pend)) (infe : Expr → Frame → Val → NM.M St TVal)
+    (chk : Val → TVal → Val → NM.M St Bool)
     (infv : Val → NM.M St Val) {X : Val}
     (h : kindV X = 1 ∨ kindV X = 2 ∨ kindV X = 3 ∨ kindV X = 4) :
-    inferStepS env gm rc rh wh infp chk infv X =
+    inferStepS env gm rc rh wh infp infe chk infv X =
       atomS env X >>= fun t => pure (TVal.val t, none) := by
   cases X <;> first
     | rfl
@@ -641,12 +642,14 @@ end Val
 /-! ## `infer_val_full_x` away from the spines (`13_tc.pk:693-742`) -/
 
 theorem valStepS_plain {O : OracleS St} {n : Nat} {infpS : Val → NM.M St (TVal × Pend)}
+    {infnS : Expr → Frame → NM.M St (TVal × Pend)}
     {chkS : Val → TVal → Val → NM.M St Bool} {infioS : Val → NM.M St Val} {X : Val}
     (h : kindV X ≠ 7) :
-    valStepS O env tr n infpS chkS infioS X =
+    valStepS O env tr n infpS infnS chkS infioS X =
       memo (getTyf X) (putTyf (Policy.trace tr) X)
         (inferStepS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr))
-          (rhS (Policy.trace tr)) (whnfS (Policy.trace tr) O env n) infpS chkS infioS X) := by
+          (rhS (Policy.trace tr)) (whnfS (Policy.trace tr) O env n) infpS
+          (fun e fr _ => dropN infnS e fr) chkS infioS X) := by
   unfold valStepS
   cases X <;> first | rfl | exact absurd rfl h
 
@@ -692,11 +695,12 @@ theorem sim_valP {ops : AtomOps} {io : InstOps} {lo : LvlOps} {cmp : LvlCmp} (ho
     {infp2 : Nat → K (T2 × Pend2)} {infpS : Val → NM.M St (TVal × Pend)}
     (hinfp : InfPSim env tr infp2 infpS) {infio2 : Nat → K Nat} {infioS : Val → NM.M St Val}
     (hinf : IoSim env tr infio2 infioS) {chkS : Val → TVal → Val → NM.M St Bool}
+    {infnS : Expr → Frame → NM.M St (TVal × Pend)}
     {appV : Nat → K (T2 × Pend2)}
     (happ : ∀ v X, kindV X = 7 → Sim env tr (fun s => VR s v X) (appV v)
-      (valStepS O env tr m infpS chkS infioS X) TPR) (v : Nat) (X : Val) :
+      (valStepS O env tr m infpS infnS chkS infioS X) TPR) (v : Nat) (X : Val) :
     Sim env tr (fun s => VR s v X) (valP2 ops io lo cmp k appV wh2 infp2 infio2 v)
-      (valStepS O env tr m infpS chkS infioS X) TPR := by
+      (valStepS O env tr m infpS infnS chkS infioS X) TPR := by
   unfold valP2
   refine Sim.readL fun s0 hI0 hv => ?_
   obtain ⟨r, hr⟩ := get_of_lt hv.1.2
@@ -715,11 +719,11 @@ theorem sim_valP {ops : AtomOps} {io : InstOps} {lo : LvlOps} {cmp : LvlCmp} (ho
       Sim env tr (fun s => s = s0)
         (memo2 (getTyf2 (.val v)) (putTyf2 (.val v))
           (inferAtom2 ops io lo k r >>= fun t => pure (.val t, none)))
-        (valStepS O env tr m infpS chkS infioS X) TPR := by
+        (valStepS O env tr m infpS infnS chkS infioS X) TPR := by
     intro hat hcl
     have hat' : kindV X = 1 ∨ kindV X = 2 ∨ kindV X = 3 ∨ kindV X = 4 := by rw [hkX]; exact hat
     rw [valStepS_plain (by rcases hat' with h | h | h | h <;> rw [h] <;> decide)]
-    exact (sim_memoTyf (hval hcl) hmono (Sim.eqS (inferStepS_atom _ _ _ _ _ _ _ hat')
+    exact (sim_memoTyf (hval hcl) hmono (Sim.eqS (inferStepS_atom _ _ _ _ _ _ _ _ hat')
       (sim_valOg (sim_inferAtom hops hk hio hlo v X r)))).pre hpre
   cases r with
   | none => exact Sim.fail

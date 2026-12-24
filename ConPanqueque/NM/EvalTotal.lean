@@ -117,3 +117,165 @@ theorem deltaStep_isSome_iff {env : Env} (hwf : EnvWF env) (v : Val) :
 end NM
 
 #print axioms NM.deltaStep_isSome_iff
+
+/-! ## Coverage from a value (the converse of `eval_total`)
+
+A recorded origin is a node, a frame and the value of the node under it (`St.orgOf`); the flat
+layer (`L2/AppV`) needs that the frame covers the node, and has only that the value is well
+formed. -/
+
+namespace NM
+open ConLeche
+
+/-- A value slot of a trimmed environment is the slot of the environment. -/
+theorem trimGo_get_inv {m : Mask} : ∀ {env : List Val} {k i : Nat} {v : Val},
+    (trimGo m k env)[i]? = some v → v.isDummy = false → env[i]? = some v
+  | [], _, _, _, h, _ => by simp [trimGo] at h
+  | x :: xs, k, i, v, h, hd => by
+    by_cases hc : ((trimGo m (k + 1) xs).isEmpty && (if m.keep k then x else Val.dummy).isDummy)
+        = true
+    · simp only [trimGo, hc, ↓reduceIte] at h
+      exact nomatch h
+    · simp only [trimGo, hc, Bool.false_eq_true, ↓reduceIte] at h
+      cases i with
+      | zero =>
+        simp only [List.getElem?_cons_zero, Option.some.injEq] at h ⊢
+        by_cases hk : m.keep k = true
+        · simpa [hk] using h
+        · rw [if_neg hk] at h
+          subst h
+          exact nomatch hd
+      | succ i =>
+        simp only [List.getElem?_cons_succ] at h ⊢
+        exact trimGo_get_inv h hd
+
+theorem covers_of_trim {e : Expr} {fr : Frame} (h : Covers e (trimFor e fr).slots) :
+    Covers e fr.slots := fun i hi =>
+  let ⟨v, hv, hd⟩ := h i hi
+  ⟨v, trimGo_get_inv hv hd, hd⟩
+
+theorem mkApp_wf_inv {h : Val} {more : List Val} (hm : more ≠ []) (hw : (mkApp h more).WF) :
+    h.WF ∧ WFs more := by
+  cases more with
+  | nil => exact absurd rfl hm
+  | cons x l =>
+    cases h with
+    | app h' args' =>
+      simp only [mkApp] at hw
+      rw [Val.WF] at hw ⊢
+      obtain ⟨⟨h1, h2⟩, h3, h4⟩ := hw
+      rw [WFs_iff] at h2
+      exact ⟨⟨⟨h1, WFs_iff.mpr fun y hy => h2 y (List.mem_append_left _ hy)⟩, h3,
+        fun y hy => h4 y (List.mem_append_left _ hy)⟩,
+        WFs_iff.mpr fun y hy => h2 y (List.mem_append_right _ hy)⟩
+    | _ =>
+      simp only [mkApp] at hw
+      rw [Val.WF] at hw
+      exact ⟨hw.1.1, hw.1.2⟩
+
+/-- **A node whose value under a frame is well formed is covered by the frame.** -/
+theorem eval_evalSp_covers : ∀ (e : Expr) (fr : Frame),
+    (∀ v, eval e fr = some v → v.WF → Covers e fr.slots) ∧
+      (∀ h args, evalSp e fr = some (h, args) → h.WF → WFs args → Covers e fr.slots) := by
+  intro e
+  induction e with
+  | bvar i =>
+    intro fr
+    have key : ∀ v, fr.lookup i = some v → Covers (.bvar i) fr.slots := fun v hv j hj => by
+      obtain ⟨h1, h2⟩ := Frame.lookup_some hv
+      obtain rfl : j = i := by simpa [Expr.hasLooseBVar] using hj
+      exact ⟨v, h1, h2⟩
+    refine ⟨fun v hv _ => ?_, fun h args hs _ _ => ?_⟩
+    · rw [eval] at hv; exact key v hv
+    · rw [evalSp] at hs
+      obtain ⟨v, hv, -⟩ := Option.map_eq_some_iff.mp hs
+      exact key v hv
+  | fvar _ _ _ =>
+    intro fr
+    refine ⟨fun v hv _ => ?_, fun h args hs _ _ => ?_⟩
+    · rw [eval] at hv; exact nomatch hv
+    · rw [evalSp] at hs; exact nomatch hs
+  | sort u =>
+    intro fr
+    exact ⟨fun _ _ _ j hj => by simp [Expr.hasLooseBVar] at hj,
+      fun _ _ _ _ _ j hj => by simp [Expr.hasLooseBVar] at hj⟩
+  | const c us =>
+    intro fr
+    exact ⟨fun _ _ _ j hj => by simp [Expr.hasLooseBVar] at hj,
+      fun _ _ _ _ _ j hj => by simp [Expr.hasLooseBVar] at hj⟩
+  | lit l =>
+    intro fr
+    exact ⟨fun _ _ _ j hj => by simp [Expr.hasLooseBVar] at hj,
+      fun _ _ _ _ _ j hj => by simp [Expr.hasLooseBVar] at hj⟩
+  | lam ty b _ _ =>
+    intro fr
+    refine ⟨fun v hv hw => ?_, fun h args hs _ _ => by rw [evalSp] at hs; exact nomatch hs⟩
+    rw [eval] at hv
+    obtain rfl := Option.some.inj hv
+    rw [Val.WF] at hw
+    exact covers_of_trim hw.1
+  | forallE ty b _ _ =>
+    intro fr
+    refine ⟨fun v hv hw => ?_, fun h args hs _ _ => by rw [evalSp] at hs; exact nomatch hs⟩
+    rw [eval] at hv
+    obtain rfl := Option.some.inj hv
+    rw [Val.WF] at hw
+    exact covers_of_trim hw.1
+  | letE ty v b _ _ _ =>
+    intro fr
+    refine ⟨fun v hv hw => ?_, fun h args hs _ _ => by rw [evalSp] at hs; exact nomatch hs⟩
+    rw [eval] at hv
+    obtain rfl := Option.some.inj hv
+    rw [Val.WF] at hw
+    exact covers_of_trim hw.1
+  | proj s i e ih =>
+    intro fr
+    have key : ∀ v', eval e fr = some v' → v'.WF → Covers (.proj s i e) fr.slots :=
+      fun v' hv' hw' j hj => (ih fr).1 v' hv' hw' j (by simpa [Expr.hasLooseBVar] using hj)
+    refine ⟨fun v hv hw => ?_, fun h args hs hh _ => ?_⟩
+    · rw [eval] at hv
+      obtain ⟨v', hv', rfl⟩ := Option.map_eq_some_iff.mp hv
+      rw [Val.WF] at hw
+      exact key v' hv' hw.1
+    · rw [evalSp] at hs
+      obtain ⟨v', hv', he⟩ := Option.map_eq_some_iff.mp hs
+      obtain ⟨rfl, -⟩ := Prod.mk.inj he
+      rw [Val.WF] at hh
+      exact key v' hv' hh.1
+  | app f a ihf iha =>
+    intro fr
+    have key : ∀ (fr' : Frame) h args v', evalSp f fr' = some (h, args) → eval a fr' = some v' →
+        h.WF → WFs (args ++ [v']) → Covers (.app f a) fr'.slots := by
+      intro fr' h args v' hs hv' hh hws j hj
+      rw [WFs_iff] at hws
+      have h1 := (ihf fr').2 h args hs hh
+        (WFs_iff.mpr fun y hy => hws y (List.mem_append_left _ hy))
+      have h2 := (iha fr').1 v' hv' (hws v' (by simp))
+      simp only [Expr.hasLooseBVar, Bool.or_eq_true] at hj
+      rcases hj with hj | hj
+      · exact h1 j hj
+      · exact h2 j hj
+    refine ⟨fun v hv hw => ?_, fun h args hs hh hws => ?_⟩
+    · rw [eval] at hv
+      dsimp only at hv
+      split at hv
+      · split at hv
+        · rename_i h args v' hs hv'
+          obtain rfl := Option.some.inj hv
+          obtain ⟨hh, hws⟩ := mkApp_wf_inv (by simp) hw
+          exact covers_of_trim (key _ h args v' hs hv' hh hws)
+        · exact nomatch hv
+      · obtain rfl := Option.some.inj hv
+        rw [Val.WF] at hw
+        exact covers_of_trim hw.1
+    · rw [evalSp] at hs
+      split at hs
+      · rename_i h' args' v' hs' hv'
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hs)
+        exact key fr h' args' v' hs' hv' hh hws
+      · exact nomatch hs
+
+theorem eval_covers {e : Expr} {fr : Frame} {v : Val} (h : eval e fr = some v) (hw : v.WF) :
+    Covers e fr.slots := (eval_evalSp_covers e fr).1 v h hw
+
+end NM

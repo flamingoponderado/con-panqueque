@@ -292,16 +292,18 @@ theorem orc2_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {Sb : Sub} {O : Ora
 /-- L1's `inferPS` at a value that is not typed through a node: the memo at the value, the
 origin, the step. -/
 def valStepS (O : OracleS St) (env : Env) (tr : Nat → Option Snap) (n : Nat)
-    (infpS : Val → NM.M St (TVal × Pend)) (chkS : Val → TVal → Val → NM.M St Bool)
+    (infpS : Val → NM.M St (TVal × Pend)) (infnS : Expr → Frame → NM.M St (TVal × Pend))
+    (chkS : Val → TVal → Val → NM.M St Bool)
     (infioS : Val → NM.M St Val) (v : Val) : NM.M St (TVal × Pend) :=
   memo (getTyf v) (putTyf (Policy.trace tr) v)
     (getOrg >>= fun org =>
-      match orgThunk org v with
-      | some t => infpS t
+      match orgNode org v with
+      | some (e, fr) => infnS e fr
       | none =>
         inferStepS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr))
           (rhS (Policy.trace tr))
-          (whnfS (Policy.trace tr) O env n) infpS chkS infioS v)
+          (whnfS (Policy.trace tr) O env n) infpS (fun e fr _ => dropN infnS e fr) chkS infioS
+          v)
 
 /-- L1's `inferIOS` at a value that is not a `∀`-closure. -/
 def ioStepS (O : OracleS St) (env : Env) (tr : Nat → Option Snap) (n : Nat)
@@ -314,7 +316,8 @@ def ioStepS (O : OracleS St) (env : Env) (tr : Nat → Option Snap) (n : Nat)
 theorem inferPS_val {O : OracleS St} {n : Nat} {X : Val}
     (h : kindV X ≠ 5 ∧ kindV X ≠ 6 ∧ kindV X ≠ 9) :
     inferPS (Policy.trace tr) O env (n + 1) X =
-      valStepS O env tr n (inferPS (Policy.trace tr) O env n) (checkS (Policy.trace tr) O env n)
+      valStepS O env tr n (inferPS (Policy.trace tr) O env n) (inferNS (Policy.trace tr) O env n)
+        (checkS (Policy.trace tr) O env n)
         (inferIOS (Policy.trace tr) O env n) X := by
   cases X <;> first
     | (exfalso; simp [kindV] at h; done)
@@ -332,9 +335,10 @@ theorem inferIOS_val {O : OracleS St} {n : Nat} {X : Val} (h : kindV X ≠ 6) :
 /-- **The arms of the walks that are not yet flat text.**  Each takes the walks it calls and the
 fuel of its callees. -/
 structure Arms where
-  /-- `infer_val_full_x` at a value that is not a thunk or a closure. -/
-  valP : (Nat → K (T2 × Pend2)) → (T2 → Nat → K Bool) → (Nat → K Nat) → Nat → Nat →
-    K (T2 × Pend2)
+  /-- `infer_val_full_x` at a value that is not a thunk or a closure (the value walk, the
+  node walk, the check, the cheap value walk, the fuel of the callees, the value). -/
+  valP : (Nat → K (T2 × Pend2)) → (Nat → Nat → K (T2 × Pend2)) → (T2 → Nat → K Bool) →
+    (Nat → K Nat) → Nat → Nat → K (T2 × Pend2)
   /-- `infer_proj` at the full grade: node and frame. -/
   proj : (Nat → Nat → K (T2 × Pend2)) → (Nat → K Nat) → Nat → Nat → Nat → K (T2 × Pend2)
   /-- `infer_val_io` at a value that is not a `∀`-closure. -/
@@ -344,11 +348,12 @@ structure Arms where
 
 /-- **The statements of the arms**, against the L1 text, for every callee that simulates. -/
 structure Arms.OK (A : Arms) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) : Prop where
-  valP : ∀ (m : Nat) infp2 infpS chk2 chkS infio2 infioS, InfPSim env tr infp2 infpS →
+  valP : ∀ (m : Nat) infp2 infpS infn2 infnS chk2 chkS infio2 infioS,
+    InfPSim env tr infp2 infpS → InfNSim env tr infn2 infnS →
     ChkSim env tr chk2 chkS → IoSim env tr infio2 infioS → ∀ v X,
     kindV X ≠ 5 ∧ kindV X ≠ 6 ∧ kindV X ≠ 9 →
-    Sim env tr (fun s => VR s v X) (A.valP infp2 chk2 infio2 m v)
-      (valStepS O env tr m infpS chkS infioS X) TPR
+    Sim env tr (fun s => VR s v X) (A.valP infp2 infn2 chk2 infio2 m v)
+      (valStepS O env tr m infpS infnS chkS infioS X) TPR
   proj : ∀ (m : Nat) infn2 infnS infv2 infvS (chkS : Val → TVal → Val → NM.M St Bool),
     InfNSim env tr infn2 infnS → IoSim env tr infv2 infvS →
     ∀ n f sn i x fr, Covers (.proj sn i x) fr.slots →
@@ -454,7 +459,7 @@ def inferP2 : Nat → Nat → K (T2 × Pend2)
       | .thunk a f => infer2 n a f
       | .lam a f => infer2 n a f
       | .pi a f => infer2 n a f
-      | _ => A.valP (inferP2 n) (check2 n) (inferIO2 ops lo lf o A k n) n v
+      | _ => A.valP (inferP2 n) (infer2 n) (check2 n) (inferIO2 ops lo lf o A k n) n v
 /-- **`infer(n, env, 1)`** (`13_tc.pk:528-617`). -/
 def infer2 : Nat → Nat → Nat → K (T2 × Pend2)
   | 0, _, _ => K.fail .fuel
@@ -573,7 +578,8 @@ theorem knot2_sim (hops : ops.OK) (hk : ops.KeepsInj) (hlo : lo.OK) (hlf : lf.OK
               | exact hp ⟨_, _, .inr (.inr rfl)⟩)
         rw [inferPS_val hne]
         rw [pSel r _ _ hp]
-        exact (hA.valP n _ _ _ _ _ _ ihP ihC ihIO v X hne).pre (by rintro s - rfl; exact hv)
+        exact (hA.valP n _ _ _ _ _ _ _ _ ihP ihN ihC ihIO v X hne).pre (by
+          rintro s - rfl; exact hv)
     · rw [infer2, inferNS]
       exact sim_inferNode hops hk hlf ihP
         (fun n f e fr hcv => sim_nodeStep hops hk hlo (ho.wh _).red ihN ihC

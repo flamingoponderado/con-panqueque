@@ -208,29 +208,69 @@ theorem ArgR.mono {infS : Expr → Frame → Val → NM.M St TVal} {fr : Frame} 
   obtain ⟨ea, h1, h2⟩ := h
   exact ⟨ea, h1.mono hwf hle, h2⟩
 
+/-- **An argument as the walk uses it**: the computation of its type, its value, and its value
+where the codomain does not mention it (`0`: not evaluated).  For a node under the walk's frame
+(`infer_app_step`): `infer(a, f, 1)`, `eval(a, f)`, `0`.  For a value (`infer_val_full_x` at a
+spine, `13_tc.pk:745-750`): `infer_val_full_x(a)`, `a`, `a`. -/
+structure WArg where
+  ty : K T2
+  val : K Nat
+  val0 : K Nat
+
+/-- The argument node `a` under the frame `fe`. -/
+def nodeArg (ops : AtomOps) (k : Nat) (inf2 : Nat → Nat → K T2) (fe a : Nat) : WArg where
+  ty := inf2 a fe
+  val := K.lift (eval ops false k a fe)
+  val0 := pure 0
+
+/-- An argument against L1's pair of its value and the computation of its type: under a
+precondition that holds now and is kept by growth, the three computations simulate. -/
+def WArgR (env : Env) (tr : Nat → Option Snap) (s : State) (g : WArg)
+    (A : Val × NM.M St TVal) : Prop :=
+  ∃ P : State → Prop, P s ∧ (∀ s s', Inv s → s.Le s' → P s → P s') ∧ A.1.isDummy = false ∧
+    Sim env tr P g.ty A.2 TR ∧ Sim env tr P g.val (Pure.pure A.1 : NM.M St Val) VR ∧
+    Sim env tr P g.val0 (Pure.pure A.1 : NM.M St Val) fun s v X => v = 0 ∨ VR s v X
+
+theorem WArgR.mono {s s' : State} {g : WArg} {A : Val × NM.M St TVal} (hI : Inv s)
+    (hle : s.Le s') (h : WArgR env tr s g A) : WArgR env tr s' g A := by
+  obtain ⟨P, h0, hm, h⟩ := h
+  exact ⟨P, hm s s' hI hle h0, hm, h⟩
+
+/-- An argument node is an argument of the walk. -/
+theorem ArgR.toW {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
+    {inf2 : Nat → Nat → K T2} {infS : Expr → Frame → Val → NM.M St TVal}
+    (hinf : InfSim env tr inf2 infS) {fe : Nat} {fr : Frame} {s : State} {a : Nat}
+    {A : Val × NM.M St TVal} (hfe : FR s fe fr) (h : ArgR infS fr s a A) :
+    WArgR env tr s (nodeArg ops k inf2 fe a) A := by
+  obtain ⟨Av, Ac⟩ := A
+  obtain ⟨ea, hna, hca, hea, hAd, hA2⟩ := h
+  dsimp only at hea hAd hA2
+  subst hA2
+  exact ⟨fun s => NR s a ea ∧ FR s fe fr, ⟨hna, hfe⟩,
+    fun s s' hI hle hp => ⟨hp.1.mono hI.wf hle, hp.2.mono hI.wf hle⟩, hAd,
+    hinf a fe ea fr Av hca, sim_evalP hops hk hca hea, Sim.pure fun _ _ _ => .inl rfl⟩
+
 /-- **`check_arg`** (`13_tc.pk:295-307`): identical ids are accepted; a λ-type is checked after
 the argument has been evaluated (for a depth `check_lam` does not read), a value type is
-converted. -/
-def checkArg2 (ops : AtomOps) (k : Nat) (chk2 : T2 → Nat → K Bool) (a fe : Nat) (Ta : T2)
-    (d : Nat) : K Bool :=
+converted.  At an argument that is a value (`:749`) the evaluation is a read. -/
+def checkArg2 (chk2 : T2 → Nat → K Bool) (g : WArg) (Ta : T2) (d : Nat) : K Bool :=
   match Ta with
   | .val _ => idChk2 chk2 Ta d
-  | .lamTy _ _ => K.lift (eval ops false k a fe) >>= fun _ => idChk2 chk2 Ta d
+  | .lamTy _ _ => g.val >>= fun _ => idChk2 chk2 Ta d
 
-theorem sim_checkArg {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
-    {chk2 : T2 → Nat → K Bool} {chkS : Val → TVal → Val → NM.M St Bool}
-    (hchk : ChkSim env tr chk2 chkS) {a fe : Nat} {ea : Expr} {fr : Frame} {X : Val}
-    (hca : Covers ea fr.slots) (hea : NM.eval ea fr = some X) (Ta : T2) (d : Nat) (TA : TVal)
+theorem sim_checkArg {chk2 : T2 → Nat → K Bool} {chkS : Val → TVal → Val → NM.M St Bool}
+    (hchk : ChkSim env tr chk2 chkS) {g : WArg} {P : State → Prop} {X : Val}
+    (hgv : Sim env tr P g.val (Pure.pure X : NM.M St Val) VR) (Ta : T2) (d : Nat) (TA : TVal)
     (D : Val) :
-    Sim env tr (fun s => NR s a ea ∧ FR s fe fr ∧ TR s Ta TA ∧ VR s d D)
-      (checkArg2 ops k chk2 a fe Ta d) (idChk chkS X TA D) fun _ r r' => r' = r := by
+    Sim env tr (fun s => P s ∧ TR s Ta TA ∧ VR s d D)
+      (checkArg2 chk2 g Ta d) (idChk chkS X TA D) fun _ r r' => r' = r := by
   cases Ta with
-  | val ta => exact (sim_idChk hchk (.val ta) d X TA D).pre fun s _ hp => ⟨hp.2.2.1, hp.2.2.2⟩
+  | val ta => exact (sim_idChk hchk (.val ta) d X TA D).pre fun s _ hp => hp.2
   | lamTy n f =>
-    refine Sim.fix fun s0 hI0 ⟨hna, hfe, hT, hd⟩ => ?_
-    show Sim env tr _ (K.lift (eval ops false k a fe) >>= fun _ => idChk2 chk2 (.lamTy n f) d) _ _
-    refine Sim.bindLF (b := X) (R := VR) ((sim_evalP hops hk hca hea).pre (by
-      rintro s - rfl; exact ⟨hna, hfe⟩)) fun _ s1 hI1 hle1 _ => ?_
+    refine Sim.fix fun s0 hI0 ⟨hP, hT, hd⟩ => ?_
+    show Sim env tr _ (g.val >>= fun _ => idChk2 chk2 (.lamTy n f) d) _ _
+    refine Sim.bindLF (b := X) (R := VR) (hgv.pre (by rintro s - rfl; exact hP))
+      fun _ s1 hI1 hle1 _ => ?_
     exact (sim_idChk hchk (.lamTy n f) d X TA D).pre (by
       rintro s - rfl; exact ⟨hT.mono hI0.wf hle1, hd.mono hI0.wf hle1⟩)
 
@@ -243,9 +283,10 @@ def usesVar (s : State) (n : Nat) : Bool :=
   | none => false
 
 /-- **`infer_app_step` at a type value** (`13_tc.pk:361-371`, `pi_cod_walk` with `lam == 0`,
-`pi_cod_og(w, x, 1)`): the argument `a` under the frame `fe`. -/
-def walkVal2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat) (inf2 : Nat → Nat → K T2)
-    (chk2 : T2 → Nat → K Bool) (fe t a : Nat) (cont : T2 → Pend2 → K γ) : K γ :=
+`pi_cod_og(w, x, 1)`; and one round of the loop of `infer_val_full_x` at a spine,
+`:745-750`): the argument `g`. -/
+def walkVal2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat)
+    (chk2 : T2 → Nat → K Bool) (g : WArg) (t : Nat) (cont : T2 → Pend2 → K γ) : K γ :=
   ensurePi2 wh2 t >>= fun w =>
     K.read (fun s => rowD s w) >>= fun r =>
       match r with
@@ -254,13 +295,13 @@ def walkVal2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat) (inf2 : Nat → Nat
           match nr with
           | some (.pi pd pb) =>
             K.snap >>= fun _ =>
-              inf2 a fe >>= fun Ta =>
+              g.ty >>= fun Ta =>
                 K.lift (eval ops false k pd pf) >>= fun d =>
-                  checkArg2 ops k chk2 a fe Ta d >>= fun r =>
+                  checkArg2 chk2 g Ta d >>= fun r =>
                     match r with
                     | true =>
                       K.read (fun s => usesVar s pb) >>= fun u =>
-                        (if u = true then K.lift (eval ops false k a fe) else pure 0) >>= fun va =>
+                        (if u = true then g.val else g.val0) >>= fun va =>
                           K.lift (frMake pf pb [va]) >>= fun f2 =>
                             K.hook (eval ops true k pb f2) >>= fun c => cont (.val c) none
                     | false => K.fail .internal
@@ -270,21 +311,19 @@ def walkVal2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat) (inf2 : Nat → Nat
 /-- **The step at a type value is L1's.** -/
 theorem sim_walkVal {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : OracleS St}
     {m k : Nat} {wh2 : Nat → K Nat}
-    (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m)) {inf2 : Nat → Nat → K T2}
-    {infS : Expr → Frame → Val → NM.M St TVal} (hinf : InfSim env tr inf2 infS)
+    (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m))
     {chk2 : T2 → Nat → K Bool} {chkS : Val → TVal → Val → NM.M St Bool}
-    (hchk : ChkSim env tr chk2 chkS) {fe t a : Nat} {fr : Frame} {T : Val}
+    (hchk : ChkSim env tr chk2 chkS) {g : WArg} {t : Nat} {T : Val}
     {A : Val × NM.M St TVal} {C : State → Prop} (hC : ∀ s s', Inv s → s.Le s' → C s → C s')
     {cont2 : T2 → Pend2 → K γ} {contS : TVal → Pend → NM.M St δ} {Q : State → γ → δ → Prop}
     (hcont : ∀ T og TX OG, Sim env tr (fun s => C s ∧ TPR s (T, og) (TX, OG)) (cont2 T og)
       (contS TX OG) Q) :
-    Sim env tr (fun s => C s ∧ FR s fe fr ∧ ArgR infS fr s a A ∧ VR s t T)
-      (walkVal2 ops k wh2 inf2 chk2 fe t a cont2)
+    Sim env tr (fun s => C s ∧ WArgR env tr s g A ∧ VR s t T)
+      (walkVal2 ops k wh2 chk2 g t cont2)
       (walkValS (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) chkS T A contS) Q := by
   obtain ⟨Av, Ac⟩ := A
-  refine Sim.fix fun s0 hI0 ⟨hC0, hfe, ⟨ea, hna, hca, hea, hAd, hA2⟩, ht⟩ => ?_
-  dsimp only at hea hAd hA2
-  subst hA2
+  refine Sim.fix fun s0 hI0 ⟨hC0, ⟨P, hP0, hPm, hAd, hgt, hgv, hgv0⟩, ht⟩ => ?_
+  dsimp only at hAd hgt hgv hgv0
   unfold walkVal2 walkValS
   refine Sim.bindF ((sim_ensurePiW hwh t T).pre (by rintro s - rfl; exact ht))
     fun w W s1 hI1 hle1 ⟨hw, hk6⟩ => ?_
@@ -338,8 +377,7 @@ theorem sim_walkVal {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Ora
           ⟨hc.1, congrArg TVal.val hc.2⟩, ⟨trivial, rfl⟩, trivial⟩)
   refine Sim.bindF sim_snap fun _ _ s2 hI2 hle2 _ => ?_
   have hle02 := hle1.trans hle2
-  refine Sim.bindF ((hinf a fe ea fr Av hca).pre (by
-    rintro s - rfl; exact ⟨hna.mono hI0.wf hle02, hfe.mono hI0.wf hle02⟩))
+  refine Sim.bindF (hgt.pre (by rintro s - rfl; exact hPm _ _ hI0 hle02 hP0))
     fun Ta TA s3 hI3 hle3 hTa => ?_
   have hle03 := hle02.trans hle3
   have hle13 := hle2.trans hle3
@@ -349,9 +387,9 @@ theorem sim_walkVal {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Ora
     fun d s4 hI4 hle4 hd => ?_
   have hle04 := hle03.trans hle4
   have hle14 := hle13.trans hle4
-  refine Sim.bindF ((sim_checkArg hops hk hchk hca hea Ta d TA dom).pre (by
+  refine Sim.bindF ((sim_checkArg hchk hgv Ta d TA dom).pre (by
     rintro s - rfl
-    exact ⟨hna.mono hI0.wf hle04, hfe.mono hI0.wf hle04, hTa.mono hI3.wf hle4, hd⟩))
+    exact ⟨hPm _ _ hI0 hle04 hP0, hTa.mono hI3.wf hle4, hd⟩))
     fun r r' s5 hI5 hle5 hr => ?_
   subst hr
   have hle05 := hle04.trans hle5
@@ -373,8 +411,8 @@ theorem sim_walkVal {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Ora
     cases hbit : (nmask b').keep 0 with
     | true =>
       rw [if_pos rfl]
-      refine Sim.bindLF (b := Av) (R := VR) ((sim_evalP hops hk hca hea).pre (by
-        rintro s - rfl; exact ⟨hna.mono hI0.wf hle05, hfe.mono hI0.wf hle05⟩))
+      refine Sim.bindLF (b := Av) (R := VR) (hgv.pre (by
+        rintro s - rfl; exact hPm _ _ hI0 hle05 hP0))
         fun va s6 hI6 hle6 hva => ?_
       refine Sim.bindLF (b := trimFor b' ⟨fr'.inst, Av :: fr'.slots⟩) (R := FR)
         ((sim_frOpen (fr := fr')).pre (by
@@ -384,15 +422,23 @@ theorem sim_walkVal {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Ora
       exact tail s7 f2 hI7 ((hle05.trans hle6).trans hle7) ((hle15.trans hle6).trans hle7) hf2
     | false =>
       rw [if_neg (by decide)]
-      refine Sim.bindLF (b := ()) (R := fun _ va _ => va = 0) (Sim.pure fun _ _ _ => rfl)
+      refine Sim.bindLF (b := Av) (R := fun s v X => v = 0 ∨ VR s v X) (hgv0.pre (by
+        rintro s - rfl; exact hPm _ _ hI0 hle05 hP0))
         fun va s6 hI6 hle6 hva => ?_
-      subst hva
-      refine Sim.bindLF (b := trimFor b' ⟨fr'.inst, Av :: fr'.slots⟩) (R := FR)
-        ((sim_frOpen0 (fr := fr') hbit).pre (by
-          rintro s - rfl
-          exact ⟨hnpb.mono hI1.wf (hle15.trans hle6), hpf.mono hI1.wf (hle15.trans hle6)⟩))
-        fun f2 s7 hI7 hle7 hf2 => ?_
-      exact tail s7 f2 hI7 ((hle05.trans hle6).trans hle7) ((hle15.trans hle6).trans hle7) hf2
+      rcases hva with rfl | hva
+      · refine Sim.bindLF (b := trimFor b' ⟨fr'.inst, Av :: fr'.slots⟩) (R := FR)
+          ((sim_frOpen0 (fr := fr') hbit).pre (by
+            rintro s - rfl
+            exact ⟨hnpb.mono hI1.wf (hle15.trans hle6), hpf.mono hI1.wf (hle15.trans hle6)⟩))
+          fun f2 s7 hI7 hle7 hf2 => ?_
+        exact tail s7 f2 hI7 ((hle05.trans hle6).trans hle7) ((hle15.trans hle6).trans hle7) hf2
+      · refine Sim.bindLF (b := trimFor b' ⟨fr'.inst, Av :: fr'.slots⟩) (R := FR)
+          ((sim_frOpen (fr := fr')).pre (by
+            rintro s - rfl
+            exact ⟨hnpb.mono hI1.wf (hle15.trans hle6), hpf.mono hI1.wf (hle15.trans hle6),
+              hva⟩))
+          fun f2 s7 hI7 hle7 hf2 => ?_
+        exact tail s7 f2 hI7 ((hle05.trans hle6).trans hle7) ((hle15.trans hle6).trans hle7) hf2
 
 /-! ## The step at a λ-type -/
 
@@ -435,17 +481,17 @@ theorem root_facts {s : State} {n f : Nat} {og : Pend2} {OG : Pend} {ty b : Expr
 under the root's canonical variable; the argument and the pending ones are substituted at once.
 A body type that is again a λ-type is the next root. -/
 def walkLam2 (ops : AtomOps) (k : Nat) (inf2 : Nat → Nat → K T2) (chk2 : T2 → Nat → K Bool)
-    (fe n f : Nat) (og : Pend2) (a : Nat) (cont : T2 → Pend2 → K γ) : K γ :=
+    (g : WArg) (n f : Nat) (og : Pend2) (cont : T2 → Pend2 → K γ) : K γ :=
   K.read (fun s => nodeRow s n) >>= fun nr =>
     match nr with
     | some (.lam dn bn) =>
       K.snap >>= fun _ =>
-        inf2 a fe >>= fun Ta =>
+        g.ty >>= fun Ta =>
           K.lift (eval ops false k dn f) >>= fun d =>
-            checkArg2 ops k chk2 a fe Ta d >>= fun r =>
+            checkArg2 chk2 g Ta d >>= fun r =>
               match r with
               | true =>
-                K.lift (eval ops false k a fe) >>= fun va =>
+                g.val >>= fun va =>
                   K.lift (eval ops false k dn (rootF f og)) >>= fun d0 =>
                     K.lift (freshF (rootF f og) d0) >>= fun x0 =>
                       K.lift (frMake (rootF f og) bn [x0]) >>= fun f2 =>
@@ -471,19 +517,18 @@ theorem sim_walkLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat
     {inf2 : Nat → Nat → K T2} {infS : Expr → Frame → Val → NM.M St TVal}
     (hinf : InfSim env tr inf2 infS) {chk2 : T2 → Nat → K Bool}
     {chkS : Val → TVal → Val → NM.M St Bool} (hchk : ChkSim env tr chk2 chkS)
-    {wh : Val → NM.M St Val} {fe n f a : Nat} {og : Pend2} {fr : Frame} {TX : TVal} {OG : Pend}
+    {wh : Val → NM.M St Val} {g : WArg} {n f : Nat} {og : Pend2} {TX : TVal} {OG : Pend}
     {A : Val × NM.M St TVal} {C : State → Prop} (hC : ∀ s s', Inv s → s.Le s' → C s → C s')
     {cont2 : T2 → Pend2 → K γ} {contS : TVal → Pend → NM.M St δ} {Q : State → γ → δ → Prop}
     (hcont : ∀ T og TX OG, Sim env tr (fun s => C s ∧ TPR s (T, og) (TX, OG)) (cont2 T og)
       (contS TX OG) Q) :
     Sim env tr
-      (fun s => C s ∧ FR s fe fr ∧ ArgR infS fr s a A ∧ TPR s (.lamTy n f, og) (TX, OG))
-      (walkLam2 ops k inf2 chk2 fe n f og a cont2)
+      (fun s => C s ∧ WArgR env tr s g A ∧ TPR s (.lamTy n f, og) (TX, OG))
+      (walkLam2 ops k inf2 chk2 g n f og cont2)
       (walkTS (rcS (Policy.trace tr)) wh infS chkS TX OG A contS) Q := by
   obtain ⟨Av, Ac⟩ := A
-  refine Sim.fix fun s0 hI0 ⟨hC0, hfe, ⟨ea, hna, hca, hea, hAd, hA2⟩, hT, hog, hpt⟩ => ?_
-  dsimp only at hea hAd hA2 hT hog hpt
-  subst hA2
+  refine Sim.fix fun s0 hI0 ⟨hC0, ⟨P, hP0, hPm, hAd, hgt, hgv, _⟩, hT, hog, hpt⟩ => ?_
+  dsimp only at hAd hgt hgv hT hog hpt
   obtain ⟨⟨hn, hf, hcov⟩, hTX⟩ := hT
   obtain ⟨e, he⟩ := get_of_lt hn
   have hkids := hI0.wf.nodes.kids n e he
@@ -532,7 +577,7 @@ theorem sim_walkLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat
     obtain ⟨body, hbody⟩ := eval_total (fr := trimFor b ⟨inst, fresh (vds s0L) dom0 :: s0L⟩)
       (trimFor_covers hcb0) hFb
     show Sim env tr _ _ (walkLamS _ infS chkS ty b inst slots (OG.getD (slots, [])).1
-      (OG.getD (slots, [])).2 (Av, infS ea fr Av) contS) Q
+      (OG.getD (slots, [])).2 (Av, Ac) contS) Q
     rw [hOG]
     unfold walkLamS
     dsimp only
@@ -542,8 +587,7 @@ theorem sim_walkLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat
     dsimp only
     rw [hbody]
     refine Sim.bindF sim_snap fun _ _ s1 hI1 hle1 _ => ?_
-    refine Sim.bindF ((hinf a fe ea fr Av hca).pre (by
-      rintro s - rfl; exact ⟨hna.mono hI0.wf hle1, hfe.mono hI0.wf hle1⟩))
+    refine Sim.bindF (hgt.pre (by rintro s - rfl; exact hPm _ _ hI0 hle1 hP0))
       fun Ta TA s2 hI2 hle2 hTa => ?_
     have hle02 := hle1.trans hle2
     refine Sim.bindLF (b := dom) (R := VR)
@@ -551,9 +595,9 @@ theorem sim_walkLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat
         rintro s - rfl; exact ⟨hnd.mono hI0.wf hle02, hfr.mono hI0.wf hle02⟩))
       fun d s3 hI3 hle3 hd => ?_
     have hle03 := hle02.trans hle3
-    refine Sim.bindF ((sim_checkArg hops hk hchk hca hea Ta d TA dom).pre (by
+    refine Sim.bindF ((sim_checkArg hchk hgv Ta d TA dom).pre (by
       rintro s - rfl
-      exact ⟨hna.mono hI0.wf hle03, hfe.mono hI0.wf hle03, hTa.mono hI2.wf hle3, hd⟩))
+      exact ⟨hPm _ _ hI0 hle03 hP0, hTa.mono hI2.wf hle3, hd⟩))
       fun r r' s4 hI4 hle4 hr => ?_
     subst hr
     have hle04 := hle03.trans hle4
@@ -561,8 +605,8 @@ theorem sim_walkLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat
     | false => exact Sim.fail
     | true =>
       dsimp only
-      refine Sim.bindLF (b := Av) (R := VR) ((sim_evalP hops hk hca hea).pre (by
-        rintro s - rfl; exact ⟨hna.mono hI0.wf hle04, hfe.mono hI0.wf hle04⟩))
+      refine Sim.bindLF (b := Av) (R := VR) (hgv.pre (by
+        rintro s - rfl; exact hPm _ _ hI0 hle04 hP0))
         fun va s5 hI5 hle5 hva => ?_
       have hle05 := hle04.trans hle5
       refine Sim.bindLF (b := dom0) (R := VR)
@@ -655,15 +699,29 @@ theorem sim_walkLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat
 
 /-! ## The walk -/
 
-/-- **The walk of `infer_app` over the argument nodes** `as` under the frame `fe`, from a type
-and its origin; the result keeps the origin the walk ends with. -/
+/-- **The walk over the arguments** `as` (of `infer_app`: nodes under the frame; of
+`infer_val_full_x`: values), from a type and its origin; the result keeps the origin the walk
+ends with. -/
 def walkP2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat) (inf2 : Nat → Nat → K T2)
-    (chk2 : T2 → Nat → K Bool) (fe : Nat) : T2 → Pend2 → List Nat → K (T2 × Pend2)
+    (chk2 : T2 → Nat → K Bool) : T2 → Pend2 → List WArg → K (T2 × Pend2)
   | T, og, [] => pure (T, og)
   | .val t, _, a :: as =>
-    walkVal2 ops k wh2 inf2 chk2 fe t a fun T og => walkP2 ops k wh2 inf2 chk2 fe T og as
+    walkVal2 ops k wh2 chk2 a t fun T og => walkP2 ops k wh2 inf2 chk2 T og as
   | .lamTy n f, og, a :: as =>
-    walkLam2 ops k inf2 chk2 fe n f og a fun T og => walkP2 ops k wh2 inf2 chk2 fe T og as
+    walkLam2 ops k inf2 chk2 a n f og fun T og => walkP2 ops k wh2 inf2 chk2 T og as
+
+/-- The arguments against L1's list of values and typing computations. -/
+inductive WArgsR (env : Env) (tr : Nat → Option Snap) (s : State) :
+    List WArg → List (Val × NM.M St TVal) → Prop
+  | nil : WArgsR env tr s [] []
+  | cons {a : WArg} {A : Val × NM.M St TVal} {as : List WArg} {AS : List (Val × NM.M St TVal)} :
+    WArgR env tr s a A → WArgsR env tr s as AS → WArgsR env tr s (a :: as) (A :: AS)
+
+theorem WArgsR.mono {s s' : State} (hI : Inv s) (hle : s.Le s') {as : List WArg}
+    {AS : List (Val × NM.M St TVal)} (h : WArgsR env tr s as AS) : WArgsR env tr s' as AS := by
+  induction h with
+  | nil => exact .nil
+  | cons h1 _ ih => exact .cons (h1.mono hI hle) ih
 
 /-- The argument nodes against L1's list of values and typing computations. -/
 inductive ArgsR (infS : Expr → Frame → Val → NM.M St TVal) (fr : Frame) (s : State) :
@@ -693,34 +751,32 @@ theorem sim_walkP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Oracl
     (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m)) {inf2 : Nat → Nat → K T2}
     {infS : Expr → Frame → Val → NM.M St TVal} (hinf : InfSim env tr inf2 infS)
     {chk2 : T2 → Nat → K Bool} {chkS : Val → TVal → Val → NM.M St Bool}
-    (hchk : ChkSim env tr chk2 chkS) {fe : Nat} {fr : Frame} :
-    ∀ (as : List Nat) (AS : List (Val × NM.M St TVal)) (T : T2) (og : Pend2) (TX : TVal)
+    (hchk : ChkSim env tr chk2 chkS) :
+    ∀ (as : List WArg) (AS : List (Val × NM.M St TVal)) (T : T2) (og : Pend2) (TX : TVal)
       (OG : Pend),
-      Sim env tr (fun s => FR s fe fr ∧ ArgsR infS fr s as AS ∧ TPR s (T, og) (TX, OG))
-        (walkP2 ops k wh2 inf2 chk2 fe T og as)
+      Sim env tr (fun s => WArgsR env tr s as AS ∧ TPR s (T, og) (TX, OG))
+        (walkP2 ops k wh2 inf2 chk2 T og as)
         (walkPS (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infS chkS TX OG AS)
         TPR
   | [], AS, T, og, TX, OG => by
-    refine Sim.fix fun s0 hI0 ⟨hfe, has, hT⟩ => ?_
+    refine Sim.fix fun s0 hI0 ⟨has, hT⟩ => ?_
     cases has
     rw [walkPS_nil]
-    have e2 : walkP2 ops k wh2 inf2 chk2 fe T og [] = pure (T, og) := by cases T <;> rfl
+    have e2 : walkP2 ops k wh2 inf2 chk2 T og [] = pure (T, og) := by cases T <;> rfl
     rw [e2]
     exact Sim.pure (by rintro s - rfl; exact hT)
   | a :: as, AS, T, og, TX, OG => by
-    refine Sim.fix fun s0 hI0 ⟨hfe, has, hT⟩ => ?_
+    refine Sim.fix fun s0 hI0 ⟨has, hT⟩ => ?_
     cases has with
     | @cons _ A _ AS' hA hAS =>
-      have hC : ∀ s s', Inv s → s.Le s' → (FR s fe fr ∧ ArgsR infS fr s as AS') →
-          (FR s' fe fr ∧ ArgsR infS fr s' as AS') :=
-        fun s s' hI hle hp => ⟨hp.1.mono hI.wf hle, hp.2.mono hI.wf hle⟩
+      have hC : ∀ s s', Inv s → s.Le s' → WArgsR env tr s as AS' → WArgsR env tr s' as AS' :=
+        fun s s' hI hle hp => hp.mono hI hle
       have hcont : ∀ T og TX OG, Sim env tr
-          (fun s => (FR s fe fr ∧ ArgsR infS fr s as AS') ∧ TPR s (T, og) (TX, OG))
-          (walkP2 ops k wh2 inf2 chk2 fe T og as)
+          (fun s => WArgsR env tr s as AS' ∧ TPR s (T, og) (TX, OG))
+          (walkP2 ops k wh2 inf2 chk2 T og as)
           (walkPS (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infS chkS TX OG AS')
           TPR :=
-        fun T og TX OG => (sim_walkP hops hk hwh hinf hchk as AS' T og TX OG).pre
-          fun s _ hp => ⟨hp.1.1, hp.1.2, hp.2⟩
+        fun T og TX OG => sim_walkP hops hk hwh hinf hchk as AS' T og TX OG
       rw [walkPS_cons]
       cases T with
       | val t =>
@@ -728,12 +784,22 @@ theorem sim_walkP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Oracl
         obtain ⟨ht, hTX⟩ := hT1
         subst hTX
         rw [walkP2]
-        exact (sim_walkVal hops hk hwh hinf hchk hC hcont).pre (by
-          rintro s - rfl; exact ⟨⟨hfe, hAS⟩, hfe, hA, ht, rfl⟩)
+        exact (sim_walkVal hops hk hwh hchk hC hcont).pre (by
+          rintro s - rfl; exact ⟨hAS, hA, ht, rfl⟩)
       | lamTy n f =>
         rw [walkP2]
         exact (sim_walkLam hops hk hinf hchk hC hcont).pre (by
-          rintro s - rfl; exact ⟨⟨hfe, hAS⟩, hfe, hA, hT⟩)
+          rintro s - rfl; exact ⟨hAS, hA, hT⟩)
+
+/-- Argument nodes under a frame are arguments of the walk. -/
+theorem ArgsR.toW {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
+    {inf2 : Nat → Nat → K T2} {infS : Expr → Frame → Val → NM.M St TVal}
+    (hinf : InfSim env tr inf2 infS) {fe : Nat} {fr : Frame} {s : State} (hfe : FR s fe fr)
+    {as : List Nat} {AS : List (Val × NM.M St TVal)} (h : ArgsR infS fr s as AS) :
+    WArgsR env tr s (as.map (nodeArg ops k inf2 fe)) AS := by
+  induction h with
+  | nil => exact .nil
+  | cons h1 _ ih => exact .cons (h1.toW hops hk hinf hfe) ih
 
 /-! ## The application arm of the node step -/
 
@@ -848,7 +914,9 @@ def inferApp2 (ops : AtomOps) (k : Nat) (wh2 : Nat → K Nat)
     (infn2 : Nat → Nat → K (T2 × Pend2)) (chk2 : T2 → Nat → K Bool) (n f : Nat) :
     K (T2 × Pend2) :=
   K.read (fun s => appSpine s (n + 1) n) >>= fun p =>
-    infn2 p.1 f >>= fun Th => walkP2 ops k wh2 (dropN2 infn2) chk2 f Th.1 Th.2 p.2
+    infn2 p.1 f >>= fun Th =>
+      walkP2 ops k wh2 (dropN2 infn2) chk2 Th.1 Th.2
+        (p.2.map (nodeArg ops k (dropN2 infn2) f))
 
 /-- **The application arm is L1's** (`nodeStepS` at an application: `nodeArgs`, the head's
 type, `walkS`). -/
@@ -877,7 +945,8 @@ theorem sim_inferApp {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Or
   refine Sim.bindF ((hinf _ f _ fr h3).pre (by rintro s - rfl; exact ⟨⟨h2, rfl⟩, hf⟩))
     fun Th TH s1 hI1 hle1 hTh => ?_
   exact (sim_walkP hops hk hwh hinf.drop hchk _ AS Th.1 Th.2 TH.1 TH.2).pre (by
-    rintro s - rfl; exact ⟨hf.mono hI0.wf hle1, h4.mono hI0.wf hle1, hTh⟩)
+    rintro s - rfl
+    exact ⟨(h4.mono hI0.wf hle1).toW hops hk hinf.drop (hf.mono hI0.wf hle1), hTh⟩)
 
 /-! ## The node step -/
 

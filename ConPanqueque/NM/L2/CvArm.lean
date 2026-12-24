@@ -1,7 +1,7 @@
 import ConPanqueque.NM.L2.UnitLike
 import ConPanqueque.NM.L2.Same
 import ConPanqueque.NM.L2.LitList
-import ConPanqueque.NM.L2.IoVal
+import ConPanqueque.NM.L2.AppV
 
 /-!
 # NM/L2/CvArm: the rules of conversion assembled over the oracle of a level (U6)
@@ -194,39 +194,24 @@ theorem sim_majorIsProof {isp2 : Nat → K Bool} {P : Policy} {O : OracleS St} {
 
 /-! ## `Parts` with the assembled rules -/
 
-/-- **The value step that is still a parameter**: `infer_val_full_x` at a spine value
-(`13_tc.pk:701-731` at ab85d44: the memo, the origin entry, the walk over the argument
-values). -/
-structure ValArms where
-  /-- `infer_val_full_x` at a `V_APP` row. -/
-  appV : (Nat → K (T2 × Pend2)) → (T2 → Nat → K Bool) → (Nat → K Nat) → Nat → Nat →
-    K (T2 × Pend2)
-
-structure ValArms.OK (A : ValArms) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) :
-    Prop where
-  appV : ∀ (m : Nat) infp2 infpS chk2 chkS infio2 infioS, InfPSim env tr infp2 infpS →
-    ChkSim env tr chk2 chkS → IoSim env tr infio2 infioS → ∀ v X, kindV X = 7 →
-    Sim env tr (fun s => VR s v X) (A.appV infp2 chk2 infio2 m v)
-      (valStepS O env tr m infpS chkS infioS X) TPR
-
 /-- **Everything of the flat machine that is still a parameter** (after `cv_lazy`, `app_rule`,
 `conv_u`, `ext_gate`, the rules of conversion, `is_proof`, `iota_case3`, `infer_proj` on nodes
-its guard and `infer_val_io`): the reduction steps over the oracle, the full value step at a spine. -/
+its guard, `infer_val_io` and `infer_val_full_x` at a spine, `L2/AppV`): the reduction steps
+over the oracle (`Sub`: iota and the projection of a literal). -/
 structure Rest where
   sub : Orc6 → Sub
-  vals : Orc6 → ValArms
 
 /-- **The statements of the parameters.** -/
 structure Rest.OK (P : Rest) (env : Env) (tr : Nat → Option Snap) : Prop where
   sub : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O
-  vals : ∀ o O, o.OK env tr O → (P.sub o).OK env tr O → (P.vals o).OK env tr O
 
 /-- **The arms of the walks**: `infer_proj` on nodes with its guard (`guard2`) and
 `infer_val_io` (`ioVal2`) are flat text. -/
 def Rest.arms (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
     (P : Rest) (o : Orc6) : Arms where
-  valP := fun infp2 chk2 infio2 m =>
-    valP2 ops io lo cmp k ((P.vals o).appV infp2 chk2 infio2 m)
+  valP := fun infp2 infn2 chk2 infio2 m =>
+    valP2 ops io lo cmp k
+      (appV2 ops k (whnf2 ops (steps ops io li (P.sub o) k) m) infp2 infn2 chk2)
       (whnf2 ops (steps ops io li (P.sub o) k) m) infp2 infio2
   ioVal := fun infio2 m =>
     ioVal2 ops io lo cmp k (whnfCore2 ops (steps ops io li (P.sub o) k) m true)
@@ -245,10 +230,10 @@ theorem Rest.OK.arms {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} 
     (hlo : lo.OK) (hcmp : cmp.OK) (hP : P.OK env tr) (o : Orc6) (O : OracleS St)
     (ho : o.OK env tr O) (hSb : (P.sub o).OK env tr O) :
     (P.arms ops io li lo cmp k o).OK env tr O where
-  valP := fun m infp2 infpS chk2 chkS infio2 infioS hp hc hv v X _ =>
+  valP := fun m infp2 infpS infn2 infnS chk2 chkS infio2 infioS hp hn hc hv v X _ =>
     have hkn := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k m
     sim_valP hops hk hio hlo hcmp hkn.2.2.red hp hv
-      ((hP.vals o O ho hSb).appV m infp2 infpS chk2 chkS infio2 infioS hp hc hv) v X
+      (fun v X h7 => sim_appV hops hk hkn.2.2.red hp hn hc v X h7) v X
   ioVal := fun m infio2 infioS hinf v X _ =>
     have hkn := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k m
     sim_ioVal hops hk hio hlo hcmp (hkn.2.1 true).red hkn.2.2.red hinf v X
