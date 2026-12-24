@@ -245,8 +245,11 @@ theorem openParamsM_sound {env : Env} : ∀ (n i : Nat) (v r : Val), v.GoodAt en
     | _ => exact nomatch h
 
 /-- The field loop: `k` fields before the projected one remain, the current binder is number
-`d`.  A field the rest of the telescope mentions is a row; the projected field's domain is the
-last row.  The occurrence test is EXACT, on the node (`hasLooseBVar 0`), not the mask. -/
+`d`.  A field the rest of the telescope may mention is a row; the projected field's domain is
+the last row.  The occurrence test is the program's (`NM1(NB(VA(ct)))`, `13_tc.pk:504` at
+nm-pancake ab85d44): bit 0 of the MASK of the codomain's node, which over-approximates the
+exact test `hasLooseBVar 0` of con-leche's `projGuardRowsGo` (`nmask_sound`), so the machine's
+rows are a superset of con-leche's (`guardRowsM_sound`). -/
 def guardRowsM : Nat → Nat → Val → Option (List (Nat × Val))
   | 0, d, .pi ty _ inst slots => (eval ty ⟨inst, slots⟩).map fun dom => [(d, dom)]
   | k + 1, d, .pi ty b inst slots =>
@@ -255,7 +258,7 @@ def guardRowsM : Nat → Nat → Val → Option (List (Nat × Val))
       match eval b (trimFor b ⟨inst, fresh d dom :: slots⟩) with
       | some cod =>
         match guardRowsM k (d + 1) cod with
-        | some rows => some (if b.hasLooseBVar 0 = true then (d, dom) :: rows else rows)
+        | some rows => some (if (nmask b).keep 0 = true then (d, dom) :: rows else rows)
         | none => none
       | none => none
     | none => none
@@ -266,14 +269,15 @@ def rowsRb (rows : List (Nat × Val)) : List (Nat × Expr) := rows.map fun p => 
 
 theorem guardRowsM_sound {env : Env} : ∀ (k d : Nat) (v : Val) (rows : List (Nat × Val)),
     v.GoodAt env d → guardRowsM k d v = some rows →
-    projGuardRowsGo k d v.rb = some (rowsRb rows) ∧ ∀ p ∈ rows, p.2.GoodAt env p.1
+    (∃ rs, projGuardRowsGo k d v.rb = some rs ∧ ∀ p ∈ rs, p ∈ rowsRb rows) ∧
+      ∀ p ∈ rows, p.2.GoodAt env p.1
   | 0, d, v, rows, hv, h => by
     cases v with
     | pi ty b inst slots =>
       rw [guardRowsM, Option.map_eq_some_iff] at h
       obtain ⟨dom, hdom, rfl⟩ := h
       obtain ⟨hd1, hdG⟩ := (Clo.of_pi hv).dom hdom
-      refine ⟨?_, fun p hp => ?_⟩
+      refine ⟨⟨_, ?_, fun p hp => hp⟩, fun p hp => ?_⟩
       · rw [Val.rb, clos_forallE, ← hd1]; rfl
       · obtain rfl := List.mem_singleton.mp hp; exact hdG
     | _ => exact nomatch h
@@ -289,7 +293,7 @@ theorem guardRowsM_sound {env : Env} : ∀ (k d : Nat) (v : Val) (rows : List (N
           · rename_i rows' hrec
             obtain rfl := Option.some.inj h
             obtain ⟨hrb, hdG, hcrb, hcG⟩ := pi_open hv hdom hcod
-            obtain ⟨hgo, hgood⟩ := guardRowsM_sound k (d + 1) cod rows' hcG hrec
+            obtain ⟨⟨rs, hgo, hsub⟩, hgood⟩ := guardRowsM_sound k (d + 1) cod rows' hcG hrec
             have hocc : ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots)
                 1).hasLooseBVarB 0 = b.hasLooseBVar 0 := by
               rw [Expr.hasLooseBVarB_eq, hasLooseBVar_instantiateList_closed_lt _
@@ -297,21 +301,32 @@ theorem guardRowsM_sound {env : Env} : ∀ (k d : Nat) (v : Val) (rows : List (N
                 Expr.hasLooseBVar_instantiateLevelParams]
             rw [hrb, projGuardRowsGo, hocc]
             by_cases hb : b.hasLooseBVar 0 = true
-            · simp only [hb, ite_true]
+            · simp only [hb, ite_true, nmask_sound b 0 hb]
               rw [← hcrb, hgo]
-              refine ⟨rfl, fun p hp => ?_⟩
-              rcases List.mem_cons.mp hp with rfl | hp
-              · exact hdG
-              · exact hgood p hp
+              refine ⟨⟨_, rfl, fun p hp => ?_⟩, fun p hp => ?_⟩
+              · rcases List.mem_cons.mp hp with rfl | hp
+                · exact List.mem_cons_self ..
+                · exact List.mem_cons_of_mem _ (hsub p hp)
+              · rcases List.mem_cons.mp hp with rfl | hp
+                · exact hdG
+                · exact hgood p hp
             · simp only [hb, Bool.false_eq_true, ite_false]
-              refine ⟨?_, hgood⟩
               have hcl := Val.rb_closed _ hv.wf
               rw [hrb] at hcl
               simp only [Expr.looseBVarsBounded, Bool.and_eq_true] at hcl
               have hb0 := Expr.looseBVarsBounded_of_not_hasLooseBVar _ hcl.2
                 (by rw [← Expr.hasLooseBVarB_eq, hocc]; simpa using hb)
               rw [Expr.instantiate1_eq_self hb0] at hcrb
-              rw [← hcrb, hgo]
+              rw [← hcrb]
+              refine ⟨⟨rs, hgo, fun p hp => ?_⟩, fun p hp => ?_⟩
+              · split
+                · exact List.mem_cons_of_mem _ (hsub p hp)
+                · exact hsub p hp
+              · split at hp
+                · rcases List.mem_cons.mp hp with rfl | hp
+                  · exact hdG
+                  · exact hgood p hp
+                · exact hgood p hp
           · exact nomatch h
         · exact nomatch h
       · exact nomatch h
@@ -442,8 +457,8 @@ theorem guardRows_fn {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
           rw [Nat.zero_add] at hrG
           split at h
           · rename_i rows hrows
-            obtain ⟨hgo, hgood⟩ := guardRowsM_sound _ _ r rows hrG hrows
-            refine ⟨rowsRb rows, ?_, fun φ => rowsOk_sound m hwh hinf φ rows hgood h⟩
+            obtain ⟨⟨rs, hgo, hsub⟩, hgood⟩ := guardRowsM_sound _ _ r rows hrG hrows
+            refine ⟨rs, ?_, fun φ p hp => rowsOk_sound m hwh hinf φ rows hgood h p (hsub p hp)⟩
             unfold projGuardRows
             rw [hf]
             simp only []

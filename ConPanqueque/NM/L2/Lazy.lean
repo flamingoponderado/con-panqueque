@@ -37,6 +37,9 @@ structure LvlCmp where
   zero : Atoms → Nat → Bool
   /-- `lv_never_zero(u)`: the level is zero under no assignment (`proj_class`) -/
   never : Atoms → Nat → Bool
+  /-- `lv_zero_where_zero(s, u)`: `u` is zero under every assignment under which `s` is (the
+  rows of `check_proj_guard`) -/
+  zww : Atoms → Nat → Nat → Bool
 
 /-- Their contract: `Level.isEquiv` of the two levels, `Level.isEquivList` of the two lists. -/
 structure LvlCmp.OK (c : LvlCmp) : Prop where
@@ -46,6 +49,8 @@ structure LvlCmp.OK (c : LvlCmp) : Prop where
     c.eqs a l1 l2 = Level.isEquivList (a.lvls l1) (a.lvls l2)
   zero : ∀ (a : Atoms) (l : Nat), l < a.nl → c.zero a l = Level.isEquiv (a.lvl l) .zero
   never : ∀ (a : Atoms) (l : Nat), l < a.nl → c.never a l = (a.lvl l).isNeverZero
+  zww : ∀ (a : Atoms) (l1 l2 : Nat), l1 < a.nl → l2 < a.nl →
+    c.zww a l1 l2 = Level.zeroWhereZero (a.lvl l1) (a.lvl l2)
 
 /-! ## Store steps -/
 

@@ -347,9 +347,9 @@ theorem guardRowsS_fn {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : V
           rw [Nat.zero_add] at hrG
           split
           · rename_i rows hrows
-            obtain ⟨hgo, hgood⟩ := guardRowsM_sound _ _ r rows hrG hrows
+            obtain ⟨⟨rs, hgo, hsub⟩, hgood⟩ := guardRowsM_sound _ _ r rows hrG hrows
             refine Triple.mono (rowsOkS_sound m hwh hinf rows hgood) fun b hb h => ?_
-            refine ⟨rowsRb rows, ?_, hb h⟩
+            refine ⟨rs, ?_, fun φ p hp => hb h φ p (hsub p hp)⟩
             unfold projGuardRows
             rw [hf]
             simp only []

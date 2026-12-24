@@ -5,8 +5,8 @@ import ConPanqueque.NM.L2.Case3
 
 `infer_proj` (`13_tc.pk:521-542` at nm-pancake 3953d8e) and its two callers on nodes
 (`infer` at `N_PROJ`, `:629-633`) against L1's `inferProjS`/`inferProjIOS` under `nodeStepS`/
-`nodeStepIOS`.  The body of the guard `check_proj_guard` stays a parameter (`Guard`,
-`Guard.OK`); its memo `T_GUARD` (`:459-462,518` at ab85d44) is here.
+`nodeStepIOS`, for any guard that simulates (its body is `guard2` of `L2/Guard`); its memo
+`T_GUARD` (`:459-462,518` at ab85d44) is here.
 
 * `getGuard2`, `putGuard2`, `guardMemo2`, **`sim_guardMemo`**: the memo around the guard against
   L1's `guardMemoS`.
@@ -67,20 +67,6 @@ theorem inferProjS_tail {σ : Type} (wh : Val → NM.M σ Val) (inf : Val → NM
         match T with
         | .val tp => projTailS env wh guard finVal s i subj tp
         | _ => M.fail := rfl
-
-/-! ## The guard, a parameter -/
-
-/-- `check_proj_guard`: the cheap value inference, the fuel of `whnf`, the structure's
-constant id, the level list, the field. -/
-abbrev Guard := (Nat → K Nat) → Nat → Nat → Nat → Nat → K Bool
-
-/-- The guard simulates L1's `projGuardS` over `guardRowsS`. -/
-def Guard.OK (g : Guard) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) : Prop :=
-  ∀ (m : Nat) infv2 infvS, IoSim env tr infv2 infvS → ∀ (t ls i : Nat) entry us,
-    Sim env tr (fun s => env.findProj? (s.atoms.name t) i = some entry ∧ ls < s.atoms.nls ∧
-        s.atoms.lvls ls = us) (g infv2 m t ls i)
-      (projGuardS env (whnfS (Policy.trace tr) O env m)
-        (guardRowsS env (whnfS (Policy.trace tr) O env m) infvS) entry us) BR
 
 /-! ## The memo of the guard (`T_GUARD`) -/
 
