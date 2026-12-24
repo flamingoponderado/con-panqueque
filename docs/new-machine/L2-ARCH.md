@@ -59,6 +59,16 @@ read at 9a05134. `docs/LAYOUT-CHANGES.md` re-read at the end of the unit: 177 li
 section "M3" (the σ alignment; the telescope mode, `og_of_subject`, `og_store` stated as
 unchanged).
 
+Twelfth unit (`cv_lazy`): started at nm-pancake 74131c5 (`14_cv.pk`, `12_red.pk`, `13_tc.pk`,
+`11_eval.pk`, `02_lvl.pk` as at 2484ab2); at the end nm-pancake was at 2c63db0 with an
+uncommitted working tree in `10_store.pk`, `12_red.pk`, `14_cv.pk`, `60_xo.pk`. Read: the diff
+`2484ab2..2c63db0` of `12_red.pk`, `13_tc.pk`, `14_cv.pk` (9.7 item 6), the working-tree diff
+of `12_red.pk`, `14_cv.pk` (9.7 items 1 and 7; `10_store.pk` there only changes how globals
+are addressed), `fresh` (`10_store.pk:420-424`), `one_sided` (`14_cv.pk:425-445`), `unfold`
+(`12_red.pk:134-150`). `docs/LAYOUT-CHANGES.md` re-read at the end (257 lines; new since the
+eleventh unit: table capacities at a reset, the front door's resolve pass, resident region
+memory, none of which L2 models, and "Proof-side alignments of conversion", which is 9.7
+item 6).
 Eleventh unit (U6 begun: conversion): `14_cv.pk` read in full at nm-pancake 2484ab2 (its
 text is the same at 2298357, the head at the end of the unit: `git diff 2484ab2 2298357 --
 src/14_cv.pk src/12_red.pk src/13_tc.pk src/11_eval.pk src/02_lvl.pk` is empty; working tree
@@ -586,7 +596,8 @@ rates of section 9.2.
 | U6-1 | `L2/Store`, `L2/TyKey`, `L2/Tab`, `L2/TyTab` (in place) | the tables of conversion as state: `pos`, `neg`, `sip`, `prf`; `CvInv`, `CvRel` | 0 | +130 (done) |
 | U6-2 | `L2/Conv` | the pair caches (`getPos2`, `putPos2`, `getNeg2`, `putNeg2`, the hit functions); `cv` (`cvShell`, `cvMain2`, `sim_cvShell`); the fuel knot `convT2`/`lazy2`/`convU2` over `CvArms` (`knotCv_sim`); the tower (`Orc6`, `Parts`, `step2`, `orcAt2`, `tower_ok`, `knot2_tower`, `conv_tower`) | 9 (`getPos`, `putPos`, `getNeg`, `putNeg`, `posHit`, `negHit`, `convTS`, `checkValS`, `stepOracleS`/`oracleAtS`) | 702 (done) |
 | L1 | `NM/S/Conv` | 9.7 items 8, 9: the literal gate of the probe at a `Nat` literal only; the literal step is `reduceLitS` | - | +9/−7 (done) |
-| U6-3… | `L2/Conv*` (new) | the three rules of `CvArms`: `lazy` (quick tests with a level-comparison service; `cv_pi`; `lam_rule`; the `Nat` rule and the literal step with the probe; `unfoldable` ranks, `one_sided`, `unfold`; `head_ok`, `app_rule` with `spineT`; η; `ext_gate`; `seta_rule`; `unit_rule` with `unit_like`), `convU`, `same` (closure and origin congruence under `sipGuard`); then `is_proof` with the readers | ~40 | 4,300–6,800 |
+| U6-3 | `L2/Lazy` | DONE (twelfth unit): `LvlCmp`; one round of `cv_lazy` (`lazyArm`, `lazyArm_ok`) with `cv_pi`, `lam_rule`, the `Nat` rule, the probes, `unfoldable`/`unfold`/`one_sided`/the δ phase, `head_ok`, the stuck phase; over `LzArms` (`moreStepS`, `appRuleS`, the string arm of `one_sided`) | 14 | 1,618 |
+| U6-4… | `L2/Conv*` (new) | what is left of: the three rules of `CvArms`: `lazy` (quick tests with a level-comparison service; `cv_pi`; `lam_rule`; the `Nat` rule and the literal step with the probe; `unfoldable` ranks, `one_sided`, `unfold`; `head_ok`, `app_rule` with `spineT`; η; `ext_gate`; `seta_rule`; `unit_rule` with `unit_like`), `convU`, `same` (closure and origin congruence under `sipGuard`); then `is_proof` with the readers | ~40 | 4,300–6,800 |
 | U7 | `L2/Record` | record driver, flush, `checkRecord2_sim`, composition with `nm_modelS` | ~8 | 800–1,200 |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
 | U9 | `L2/Lvl` | the level store of `02_lvl.pk` as an instance of `AtomOps` (+ comparison); or the bridge to con-ron's level store | - | 2,000–3,500 |
@@ -749,12 +760,19 @@ rates of section 9.2.
   `a == b`; for two applications, equal origins have one `T_EV` value. To be discharged
   with the `same` arm.
 
-## 9. Status (2026-12-24, after the eleventh unit)
+## 9. Status (2026-12-24, after the twelfth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
 | theorem | module | statement |
 |---|---|---|
+| **`lazyArm_ok`** (twelfth unit) | `L2/Lazy` | the statement of `CvArms.OK.lazy`: `lazyArm ops S li cmp k L n cv2 lz2 cu2` (one round of `cv_lazy`: quick tests, `Nat` rule, literal step, δ phase, stuck phase, as flat text) simulates `lazyS` at fuel `n + 1`, for every `cv2`, `lz2`, `cu2` that simulate `convTS`, `lazyS`, `convUS` at fuel `n`. Hypotheses: `AtomOps.OK`/`KeepsInj`, `Steps.OK`, `LitOps.OK`, `LvlCmp.OK`, and `LzArms.OK` (three functions: `moreStepS`, `appRuleS`, `oneSidedS` at a string literal) |
+| `sim_convPi`, `sim_lamRule` (`sim_extRule`) | `L2/Lazy` | `cv_pi` on ids (`piKids`, two `eval`s of the domains, `fresh2` at the larger depth with the RIGHT domain, two `eval`s of the codomains) against `convPiS`; `lam_rule` (the type by `whnf2`, `ensurePi2`, `fresh(extLevel, d)`, `apply` left then right, `cv2`/`cu2`) against `lamRuleS`/`extRuleS` |
+| `sim_natRule` | `L2/Lazy` | the `Nat` rule on ids (`natLit2`, `isZeroC`, `succArg`, the predecessor by `LitOps.mkNat`) against `natRuleS`, by eight case lemmas of `natRuleS` |
+| `sim_probe`, `sim_probeB`, `sim_natProbe` | `L2/Lazy` | `probe2 k c` (the budget cell `Tabs.burn` set, `c` run, the cell cleared at `ok` and at `out`, `out` answered `none`) against `probeS`, for any precondition and relation stable under a write of `burn`; the verdict form against `probeB`; the literal step of a side (closed: outright; open: under the budget) against `natProbeS` |
+| `lazyStepS_eq`, `sim_lazyStep`, `sim_lazyRest` | `L2/Lazy` | L1's `lazyStepS` is an if-chain on `kindV` followed by `lazyRestS`; the quick tests on ids (identity, two sorts by `LvlCmp.eq`, two `∀`, two `λ`, two literals) and the round after them (the `Nat` rule, the literal step left then right with the restart through `whnf_core`, the δ phase) |
+| `unfHead2_spec`, `sim_unfoldM`, `sim_oneSided`, `sim_deltaPhase` | `L2/Lazy` | `unfoldable` by the columns `CRANK`, `CF_REGULAR` (`CEnt.rank`, `.reg`, row `CtOK'.hint`) with the name as a constant id; `unfold` as conversion calls it (`red`, `tick`, `S.delta`, `apply_all`, the write of `red`) against L1's new `unfoldMS`; `one_sided` away from a string literal; the δ phase (none / one side with `one_sided` first / ranks / the same-head attempt outright or under `abbrevBudget` / both, left first) against `deltaPhaseS` |
+| `sim_headOk`, `sim_stuck` | `L2/Lazy` | `head_ok` (identical ids; two constants: name id and `LvlCmp.eqs`; two projections: name id, index, `cv2` of the subjects) against `headOkS`; the stuck phase (`head_ok`, `whnf_core_full` of both and the restart through `cv2`, `app_rule`, η by tags `etaK`, the rest) against `stuckStepS` |
 | **`tower_ok`** (eleventh unit) | `L2/Conv` | for every level `j`: `(orcAt2 ops io li lo P k j).OK env tr (machineOracleS (Policy.trace tr) env j)`: the six oracle fields of the flat machine at level `j` simulate L1's machine oracle of level `j` (`step2_ok`: one level, against `stepOracleS … (convS … n) n`). Hypotheses: the services and `Parts.OK` |
 | **`knot2_tower`**, `conv_tower` | `L2/Conv` | `knot2_flat` with the conversion of the tower: `infer2`/`check2` over `orcAt2 j` simulate `inferNS`/`checkS` over `machineOracleS … j` at every fuel; `convOf (orcAt2 j) n` simulates `convTS` over it. No `CvSim` hypothesis; `Sub.OK`, `Arms.OK`, `CvArms.OK` come from `Parts.OK` |
 | **`knotCv_sim`** | `L2/Conv` | at every fuel `n`: `convT2 n`, `lazy2 n`, `convU2 n` simulate `convTS`, `lazyS`, `convUS` at fuel `n`, over a proof test that simulates `O.isProof`, a cheap `whnf_core` that simulates L1's at every fuel, and `CvArms.OK` |
@@ -866,6 +884,25 @@ rules of `S/InferRules`. The memo-free machine (`nm_model`) is untouched. Third 
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
+
+**What is still a parameter after the twelfth unit.** As after the eleventh (list below),
+with item 1 replaced: `CvArms.OK.lazy` is `lazyArm_ok` over `LzArms.OK`, whose three fields
+are, each against the L1 text at the same fuel:
+
+1a. `LzArms.more`: `ext_gate` (`extMore`), `seta_rule` both ways, `unit_rule` against
+    `moreStepS` (it needs `inferS`, `checkS`, `inferIOS` at fuel `n`: `knot2_sim`,
+    `knotIO_sim`).
+1b. `LzArms.app`: `app_rule` against `appRuleS` (lengths, `head_ok`, the head's type by
+    `headTyS`, `spineTS` or `convArgsS`); called by the δ phase and by the stuck phase.
+1c. `LzArms.str`: `one_sided` at a string literal against `oneSidedS … (.lit (.strVal l))`
+    (a string-literal service for `str_lit_of_list`, and the three table tests).
+
+The record `lazyArm` is not yet put into a `CvArms` (items 2 and 3 below, `convU` and `same`,
+are still open, and `LzArms` must become a function of the oracle `o` as the fields of `Parts`
+are). The level-comparison service of item 8 is declared: `LvlCmp` (`eq`, `eqs`), `LvlCmp.OK`
+(equal to `Level.isEquiv`, `Level.isEquivList` on ids in range). L1 changes of the twelfth
+unit: 9.7 items 2–5 and the new item 10; the statements of `nm_model`, `nm_modelS` are
+unchanged and both are re-proved.
 
 **What is still a parameter after the eleventh unit.** The hypotheses of `tower_ok` (and of
 `knot2_tower`, `conv_tower`) are the services and ONE record, `Parts.OK P env tr`; `CvSim` is
@@ -991,6 +1028,7 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Check` | 440: 150 definitions and statements, 290 proof | 5 (`checkLamS`, `checkS`, `idChk`, `idConv`, `lamLevel`) | 88 |
 | `L2/Walk` (ninth unit) | 983: `.val` step 400 (of which one-time `sim_substm`/`sim_substFr`/`sim_ensurePiW`/`ArgR` 110), `.lamTy` step 260, walk 85, `appSpine`/`N_APP` 140, node step 100; plus 55 for `PT` in four modules | 5 (`walkPS` both arms, `walkS`, `nodeArgs`, `nodeStepS`) | 200 per arm |
 
+| `L2/Lazy` (twelfth unit) | 1,618 for 14 L1 functions (116 per function): level service, `cv_pi`, `lam_rule`/`extRule` 400 (of which `piKids`, `sim_fresh2`, `sim_piCod` 130); `Nat` rule 250 (case lemmas of `natRuleS` 90); probe 200; quick tests and `lazyStepS_eq` 240; δ phase 330 (`unfoldable` 50, `unfold` 55, `one_sided` 95, phase 130); stuck phase 190; assembly 75; +10 in `Store`/`Tab` for the two columns. L1: +75 (`unfoldMS` 40, the four small changes 35) |
 | `L2/Conv` (eleventh unit) | 702: small rules and `OTR`/`CP` 70, pair caches 190 (of which definitions 25), `cv` shell 200 (definitions and the L1 text with holes 75), rules as parameters and the knot 75, oracle record, `Parts`, tower 165; +130 in `Store`/`TyKey`/`Tab`/`TyTab` for the four tables | 9 | 92 |
 | `L2/Knot` (tenth unit) | 615: the knots and their two theorems 230 (of which definitions and contracts 120), literal leaf and `leaf2` 75, cheap `N_PI` and node step 115, `VR.clos` and selection lemmas 70, oracle 35; +15 in `Store`/`Tab` | 8 | 77 |
 
@@ -1035,6 +1073,17 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Twelfth unit: L2 is at 13,711 lines (13,433 without the smoke module). U6 is at 2,460 (the
+tables 140, `L2/Conv` 702, `L2/Lazy` 1,618) with 23 of its ~50 L1 functions done; measured in
+`L2/Lazy`: 116 lines per L1 function, where the estimate of the eleventh unit for the same
+pieces (quick tests, `cv_pi`, `lam_rule`, the `Nat` rule and the probe, the δ phase, the stuck
+phase and η, `head_ok`) was 1,700–2,700: 1,618 is just below its lower end. Left of U6 at the
+same rate: `convArgs`, `spineT`, `app_rule`, `headTy` 400–650; `lamsRule` and `conv_u`
+250–400; `ext_gate`/`extMore` 150–250; `seta_rule` 350–500; `unit_rule`, `unit_like`,
+`is_prop_type` 500–800; `same_closure` 500–800; `is_proof` 250–400; `one_sided` at a string
+200–300: 2,600–4,100, so U6 lands at 5,100–6,600 (the eleventh unit said 4,900–7,400). The
+total below is unchanged.
 
 Eleventh unit: L2 is at 12,080 lines (11,802 without the smoke module). U6 is at 830 (the
 tables 130, `L2/Conv` 702) with 9 of its ~50 L1 functions done at the stateful rate (92 per
@@ -1136,6 +1185,19 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the twelfth unit (`cv_lazy` is flat text with `lazyArm_ok`, over three rules):
+
+1. `LzArms.app`: `convArgs2`, `spineT2` (per argument: `whnf2` of the type, `ensurePi2`,
+   `is_proof`-skipping as `spineTS` has it, `cv2` at the domain, the codomain by `sim_piCod`),
+   `headTy2` (`inferP2`, `inferIO2` at a projection head) against `appRuleS`; needs a `TVal`
+   relation for the head's type (`.val t` or a λ-type), which `L2/Walk` has as `PT`.
+2. `lamsRule2` (two `fresh2`, as `sim_convPi`) and `CvArms.OK.convU` against `convUStepS`.
+3. `LzArms.more`: `ext_gate`/`extMore`, `seta_rule` (columns `CF_ETA`, the inductive's counts),
+   `unit_rule`. Then make `LzArms` a function of the oracle and put `lazyArm` into `Parts.cva`.
+4. `CvArms.OK.same` (`sipGuard` on `K`: the pattern of `sim_probe`; `slotsShape` on rows;
+   `entriesEq`; `orgPair`), `Parts.isProof`, `LzArms.str`.
+5. The arms of `Arms.OK`, `Sub.OK` (U4e-5, U4e-6), U7.
 
 After the eleventh unit (conversion: the tables, `cv`, the knot and the tower are done; the
 rules are three parameters):
@@ -1416,6 +1478,17 @@ a program that differs from the Pancake text in these two branches.
 
 ### 9.7 L1 conversion (`NM/S/Conv`, `S/ConvRules`, `S/ConvEta`, `S/ClosCongr`, `NM/Origin`, `S/Unit`, `S/Knot`) against `nm-pancake/src/14_cv.pk` (2484ab2)
 
+**Status after the twelfth unit (Pancake at 2c63db0 plus an uncommitted working tree).**
+Items 2, 3, 4, 5: DONE IN L1 (below, each item). Item 10 is new (found while proving
+`sim_lamRule`) and DONE in L1. Item 6: FIXED IN PANCAKE at 2c63db0 (`conv`/`conv_ty` and the
+new `check_ty_o` clear `G_CHEAP` for the call; `conv_u` and a non-projection head of
+`app_rule` by `infer_val_full`; `check_lam`'s body by `infer(body, f2, 1)`; `G_CUFULL` gone;
+read in the diff `2484ab2..2c63db0` of `12_red.pk`, `13_tc.pk`, `14_cv.pk`). Items 1 and 7
+(a), (b), (c): the edits are in the Pancake WORKING TREE only (not committed at 2c63db0;
+read there: no `G_CCHIT`, two literals of any kinds answer `0`, no `G_NATLIT` test at the
+`Nat` rule, `unit_rule` refuses a `V_PI`/`V_LAMTY` head too); to be re-read at the commit that
+carries them. Line numbers of `14_cv.pk` below are those of 2484ab2.
+
 Read before any proof of U6, rule by rule. "Tables" = the difference changes which entries
 exist, so `TRel` (equality) cannot hold across it and it must be settled before the rule is
 proved. For each: the recommendation, and what the proofs of this unit assume (L2 follows L1
@@ -1443,13 +1516,15 @@ program).
    `unfoldS` takes the machine's δ step, the text `whnfS` has inline (`memo (getRed v)
    (putRed P v) (tick >>= fun _ => putOrgs P (orgsDelta env v) >>= fun _ => applyAllS n body
    args)`), with `RedRowS` as in `machineS_sound`; est. 80–150 lines in `S/Whnf`,
-   `S/ConvRules`, `S/Conv`. NOT DONE; it blocks the δ phase of `CvArms.lazy` and nothing
-   proved in this unit.
+   `S/ConvRules`, `S/Conv`. DONE (twelfth unit, 7edfbee): `unfoldMS P O env n` in `S/Whnf`
+   with `unfoldMS_sound` (a `RedFnS`); `unfoldS unf wc v = unf v >>= wc`; `deltaPhaseS`,
+   `lazyStepS` take `unf`; `lazyS` passes `unfoldMS … n`. 75 lines.
 3. **`conv_u` returns `1` at identical ids** (`14_cv.pk:170`); L1's `convUStepS` infers both
    sides first. Tables: `tyf` entries of the common value. Reachable (the recursive call on
    two bodies; the entries of `same_closure` are filtered by `p != q`, the other callers come
    from `cv_lazy` after its identity test). Recommendation: L1 change, `if a = b then pure
-   true` in front (reflexivity of `DefEqSemU`; est. 10–20 lines). NOT DONE.
+   true` in front (reflexivity of `DefEqSemU`; est. 10–20 lines). DONE (`convUStepS`,
+   `DefEq.refl_soundU`; 6 lines).
 4. **`same_closure` compares the frames' shapes before the entries** (`14_cv.pk:100-102`: the
    instance, the mask word, and the word that holds the far list and the entry count must be
    equal; the loop then runs over the 63 direct entries only). L1's `entriesEqS` walks both
@@ -1462,13 +1537,16 @@ program).
    `sameClosS` declines unless the two slot lists have the same `dummy` pattern and the same
    tail from index 63 on (a rule that declines more: one more `if`, est. 15–25 lines in
    `S/ClosCongr`; `orgPair`'s thunks inherit it). Alternative: Pancake walks the far lists
-   (and L2 gets the invariant "exactly trimmed", est. 150–250). NOT DONE.
+   (and L2 gets the invariant "exactly trimmed", est. 150–250). DONE: `slotsShape s s'`
+   (the two `isDummy` patterns are equal and `s.drop 63 = s'.drop 63`) is a third conjunct of
+   `sameClosS`'s test (`S/ClosCongr`; 8 lines). That the Pancake's test of the mask word and
+   of the far word IS `slotsShape` of the two rows is section 10.
 5. **`one_sided` at a string literal** returns the constructor form as built
    (`str_lit_of_list`, `14_cv.pk:431`); L1's `oneSidedS` applies `wcf` (`whnfCoreS … false`)
    to it. The form is an application of `String.ofList`, which `whnf_core` does not move, so
    the values agree; L1 writes a `wcc` entry for it. Recommendation: L1 change (drop the
    `wcf`, est. 5–10 lines) or the one-line Pancake edit `whnf_core_full(str_lit_of_list(…))`.
-   NOT DONE.
+   DONE in L1 (`oneSidedS`: `pure (some r)`; 3 lines).
 6. **The grade flags.** `conv_u` types its operands by `infer_val` unless `G_CUFULL`
    (`14_cv.pk:172-173`), `app_rule` types a non-projection head by `infer_val` (`:220`), and
    `check_lam` types the λ's body at the cheap grade under the flag (`13_tc.pk:329`):
@@ -1497,6 +1575,14 @@ program).
    `natProbeS` opened at any literal. DONE in L1 (`.lit (.natVal _)`).
 9. **The literal step is `reduce_nat`, which has the byte-array cases** (`12_red.pk:227-`);
    L1's `natProbeS` called `reduceNatS`. DONE in L1 (`reduceLitS`, as `whnfS` has it).
+10. **The variable of `lam_rule`** (twelfth unit). `fresh(l, d)` (`10_store.pk:420-424` at
+   2c63db0) interns the variable at `max l (VVD d)`; L1's `extRuleS` had `fresh (extLevel a b
+   T) dom`. The two are the same value whenever the domain is below the level (`extLevel`
+   takes the type's depth, and the domain of a `∀` is not deeper than the `∀`), which L1
+   proves from `GoodAt` but L2's `VR` does not carry. DONE in L1: the text is `fresh (max
+   (extLevel a b T) dom.vd) dom` and `extRuleS_sound` rewrites the `max` away
+   (`Val.Below.vd_le`; 5 lines). `convPiS` already had the `max` of the two depths, and its
+   flat text adds the domain's depth, shown equal by `VR.vd` and `absV_le'`.
 
 Refinements and deviations (same table entries; a lemma or an unreachability argument is
 needed, no rule changes): (a) the telescope mode of `app_rule` (`:225-273`) is section 6
@@ -1629,5 +1715,12 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | the in-progress stack holds the ordered pairs `(a << 32) \| b` of the running entry loops; it is restored at the return of `same_closure` and by both probe handlers; `nm_check` starts with it empty | `Tabs.sip`, `CvRel.sip` (L1's `sipGuard` restores at `ok` and at `out`) | read at 2484ab2 (`14_cv.pk:114-120,138,448,537`, `12_red.pk:318`) |
 | `T_POS`, `T_NEG`, `T_PX`, `PDB` (`G_PDN`), the `VF_PRF` flags are emptied only with the region | flush = empty state | call read (`10_store.pk:433,442-443`); the flag bits die with the value rows |
 | `pi_dom` writes the domain into the `VWCC` cell of a `V_PI` row (`13_tc.pk:23-32`) | L2's `wcc` column has entries at reducible rows only (`whnf_core` returns a `∀` at its first line); the Pancake-side lookup relation of the column must exclude `V_PI` rows, where the cell is a pure cache of `eval` of the domain | read at 2484ab2; not stated anywhere yet |
-| **Pancake edits REQUESTED by 9.7**: item 1 (no `G_CCHIT`; or the L1 change), item 6 (ι's oracle entries clear `G_CHEAP`; `conv_u` and `app_rule` then type at the full grade as L1 does), item 7 (a) (two literals of any kinds → `0`), (b) (no `G_NATLIT` test at the `Nat` rule), (c) (`unit_rule`'s neutrality by the head tags of `ioHead`) | `cvShell`; the arms of `CvArms` as they will be written | not in the source at 2298357 |
-| **L1 changes 9.7 asks for, not made**: item 2 (`unfold` in conversion = the machine's δ step with `red`, `tick`, origins), item 3 (`conv_u` at identical ids), item 4 (`same_closure`'s shape test), item 5 (`one_sided` without the reduction of the constructor form) | until made, the corresponding parts of `CvArms.OK.lazy`/`.convU`/`.same` are statements about a program that differs from the Pancake text in table contents | - |
+| **Pancake edits REQUESTED by 9.7**: item 1 (no `G_CCHIT`), item 6 (ι's oracle entries clear `G_CHEAP`; `conv_u` and `app_rule` then type at the full grade as L1 does), item 7 (a) (two literals of any kinds → `0`), (b) (no `G_NATLIT` test at the `Nat` rule), (c) (`unit_rule`'s neutrality by the head tags of `ioHead`) | `cvShell`; `lazyStep2` (two literals), `lazyRest2` (the `Nat` rule unconditionally); the arms of `CvArms` still to be written | item 6: made at 2c63db0, diff read. Items 1, 7: in the working tree after 2c63db0, uncommitted; read there, to be re-read at their commit |
+| **L1 changes 9.7 asked for (items 2–5, 10): made in the twelfth unit** | `unfoldM2`, `oneSided2`, `fresh2` in `lamRule2`; `convU`, `same` still to be written | L1 side proved (`nm_modelS`) |
+| `lv_eq(a, b)` / `lvs_eq(a, b)` (`02_lvl.pk`, with `T_LVEQ`) answer `Level.isEquiv` / `Level.isEquivList` of the denotations, and write nothing L2 has a row for | `LvlCmp.OK` | not read |
+| `CRANK(c)` holds `hintRank` of the definition's hint (abbreviation = the highest), `CF_REGULAR` is set exactly at a `regular` hint; the δ phase compares constants by name id | `CtOK'.hint`, `unfHead2`, `rankGt` on `Option Nat` | not checked (front end; the encoding of the rank word against `Option Nat` and the comparison in `cv_lazy` not read line by line) |
+| `unfold(v)` (`12_red.pk:134-` at 2c63db0): head tests (constant, `K_DEFN`, the number of level parameters), `VRED(v)` returned if set, else `burn()`, the body (`VUNF` or `evalw` of the value), `reapply`, the write of `VRED(v)` | `unfoldM2` = `S.unf`, `memo2 (getRed2 v) (putRed2 v) (tick2; S.delta; applyAll2)` | read (`:134-150`); `S.unf`/`S.delta` are the `Steps.OK` contracts of the weak-head machine; a `0` return is L1's `fail` and unreachable after `unfoldable` |
+| the handlers of `Probe` (`natlit_probe` in `12_red.pk`, `app_rule_probe` in `14_cv.pk`) restore `G_SS`, `G_CHEAP`, `G_LSPN`, `G_SIPN` and leave every table as the probed call left it; `G_FUEL` is `NOFUEL` again after both exits | `probe2`: `burn := some k`, the call, `burn := none` at `ok` and at `out`; nothing else is restored because L2 has no grade cell (item 6) and `sip` is restored by `sipGuard` in `same` | read at 2c63db0 for the restored cells; that no table write is undone, and nested probes (an inner budget replaces the outer one in L1's `probeS`; what `G_FUEL` holds after an inner probe returns), not checked |
+| the mask word and the far/count word of two frame rows are equal exactly when the two slot lists have the same dummy pattern and the same slots from index 63 on (this needs a canonical length of a frame's slot list for its node) | L1's `slotsShape`; `same` to be written against it | not checked; the canonical-length invariant is not an L2 invariant yet |
+| the `Nat` rule interns the predecessor literal (`nat_pred`, a bignum row above `2^32`) before the recursive `cv`, and nothing when the literal is `0` | `natRule2`: `LitOps.mkNat` then `cv2` | not read line by line |
+| `one_sided` at a non-string: `whnf_core_full(s)` only at a `V_PROJ` head, `0` when the result is `s` | `oneSided2` | read at 2c63db0 (`14_cv.pk:425-445`); the string arm is `LzArms.str` (not modelled) |

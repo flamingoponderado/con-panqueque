@@ -20,6 +20,7 @@ import ConPanqueque.NM.L2.Check
 import ConPanqueque.NM.L2.Walk
 import ConPanqueque.NM.L2.Knot
 import ConPanqueque.NM.L2.Conv
+import ConPanqueque.NM.L2.Lazy
 
 /-!
 # NM/L2: the flat twin of the new machine (layer L2)
