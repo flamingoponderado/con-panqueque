@@ -77,8 +77,8 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
 | `NM/ConvKit.lean` | model side of conversion: `TcSem` (untyped `DefEqSem` / typed `DefEqExpandSem`), reduction of a side and of the type, `TcSem.of_pt`, `DefEqSemU.of_typed`, the spine invariant `SpSem` (`base`, `step`, `conv`), `TcAt.mono` | done (230) |
-| `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided` (projection head; string literal vs `String.ofList`), `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (906) |
-| `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `convArgs_list`, `moreStep` | done (154) |
+| `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided` (projection head; string literal vs `String.ofList`), `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (905) |
+| `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `convArgs_list`, `moreStep` | done (165) |
 | `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (167) |
 | `NM/UF.lean` | pair caches, union-find with scopes | to do |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
@@ -470,7 +470,7 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 3):
     the value against it are run (control flow, as in the prototype) and their rows unused.
 
 Stage 2, unit 4 (done except the rules listed as missing; `NM/ConvKit`, `ConvRules`, `ConvEta`,
-`Conv`, 1457 lines). Design and reasons in section 14. Relative to `hin` only: **no operation is
+`Conv`, 1467 lines). Design and reasons in section 14. Relative to `hin` only: **no operation is
 abstract any more.**
 
 - `conv_sound : (∀ d, O.Sound m d) → ∀ n, (∀ d, TCvFn m d (convT O env n)) ∧ (∀ d, TCvFn m d
