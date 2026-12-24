@@ -53,6 +53,7 @@ import ConPanqueque.NM.S.ClosCongr
 import ConPanqueque.NM.Origin
 import ConPanqueque.NM.S.Conv
 import ConPanqueque.NM.S.Core
+import ConPanqueque.NM.L2
 
 /-!
 # NM: the new environment-machine core (work in progress; see `docs/new-machine/PROOF-ARCH.md`)
