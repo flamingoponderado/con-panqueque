@@ -324,22 +324,73 @@ stored column in L2a (2.4). The per-call memo of `substm` is an argument, not st
   L1's `==` on values, the identity shortcuts of `conv`, and every table keyed by a value need.
   Frames are injective inside the proof (`frames`), from `fnodup` and the slots' injectivity.
 
-### 2.3 L2b: packing (not started)
+### 2.3 L2b: packing (U8; design, first pieces in `L2/Pack`)
 
-- Frame `FRec ↔ (mask u64, entries, far)`: bit `i < 63` of the mask ⇔ `slots[i] ≠ 0`; entries
-  = the non-zero slots among the first 63, by increasing index (`fr_lookup` counts the mask
-  bits below `i`); bit 63 ⇔ the far list is not empty; far list = `slots[63..]` as hash-consed
-  cons cells with length and skip pointer (`far_cons`, `far_lookup`). Canonical because L1
-  frames are (no trailing `dummy`; `trimGoI` produces this form).
-- `fr_make_slow`, `fr_make_c` (`push` = 0/1/2), `fr_make_n`, `fr_build`: each is `internF` of
-  a list expression (`trimGoI m 0 slots`, `trimGoI m 0 (v :: slots)`, …). The shortcut of
-  `fr_for` (same mask and instance ⇒ the same frame id) needs "a frame trimmed by a mask equal
-  to its own mask is itself" and `fnodup`.
-- Spine `VRec.app h args ↔ (head, off, nargs)` with `sp[off..off+nargs) = args`; `mk_app`
-  extends in place when the old spine ends the pool: invisible in L2a because rows hold lists.
-- Lemmas: `popcount` by the clear-lowest-bit loop (no `bv_decide`: an induction on the number
-  of set bits), `Mask.keep` on words = `Nat.testBit` (L1's `Mask` is already `low : Nat`,
-  `ovf : Bool`).
+L2b has the control flow of L2a (the same functions in the same order, the same tables at the
+same points) on a state of machine words. It is a data refinement: a representation relation
+`Rep m s` between a memory `m` (bytes, with the cells `G_*`) and an L2a state `s`, and for
+every L2a function `f` its packed text `f'` with
+
+    Rep m s → f' m = .ok (r, m') → ∃ s', f s = .ok (r, s') ∧ Rep m' s'
+
+(the direction of decision 5: a packed run that succeeds is an L2a run; ids and booleans are
+the same numbers on both sides, so results need no relation). `nm_modelL2` is then restated
+with `Rep` in the place of the L2a state in `Rec2`/`Bnd`, by composing with `rec2_run`.
+
+**The state as words**, and what `Rep` says of each store:
+
+| store | words (`00_defs.pk` at nm-pancake 2e2d75e) | `Rep` |
+|---|---|---|
+| value rows | 32 B at `v << 5`: `a` u32 (0), `b` u32 (4), `head` u32 (8), `vd` u32 (12), `unf` u32 (16), tag u8 (20), flags u8 (21), `nargs` u16 (22), `wcc` u32 (24), `w` u32 (28); aux 16 B at `v << 4`: `org` u64, `ty` u32, `red` u32; `VTYF` u32 at `TYFB + (v << 2)` | for `v < G_VN`: `VRep sp (fields of row v) vals[v]` (`L2/Pack`: tags 1–13, the literal kind is the tag, a spine is `head`, `nargs` and `nargs` pool words at offset `a`, a projection has its index in `head`); `vd` = `vdOf s v` (2.4); the memo columns are the association lists of `Tabs` restricted to row keys (`wcc`, `w`, `red`, `unf`, `tyio`, `tyf` at a row key, `org`): a zero field = no entry |
+| spine pool | u32 words; `mk_app` extends in place where the old spine ends the pool | a list `sp`; rows only ever read `sp[a .. a + nargs)`; extension in place keeps every such window (`List.take_append`) |
+| frames | at `f << 3`: `inst` u32, `vd` u32, mask u64, `far` u32, `n` u32, then `n` entries u32 | `fPack frames[f].slots` = (bits 0–62 of the mask, bit 63, the entries, the far list as a list) (`L2/Pack`: `fLookup_pack`, `fPack_inj`); `n` = the entry count; `vd` = `fvdOf`; the far list is a chain of hash-consed cells (value, next, length, skip pointer) that denotes the list |
+| nodes | 16 B at `n << 4`: `a b c` u32, tag, flags, `rng`; mask u64 at `n << 3` | the row of `NEnt`; `NF_LP` = `lp`; the mask word = `Mask.low` in bits 0–62 and `ovf` in bit 63 |
+| atoms | level rows, level lists, instances, names, blobs, bignums | not in U8: the services stay abstract (U9) |
+| hash tables (`T_VT`, `T_FT`: id sets; `T_EV`, `T_TYT`, `T_TYI`, `T_TYO`, `T_CHKM`, `T_POS`/`T_NEG`, `T_PX`, `T_GUARD`: key ↦ value) | open addressing, linear probing, load ≤ 1/2, growth by rehash, no deletion inside a region | one statement for all: "the slots hold exactly the pairs of the association list, each key once, and no empty slot lies between a key's home and its slot"; `tab_get` = `assoc`, `tab_put` of an absent key = cons, growth keeps both. For `T_VT`/`T_FT` the list is the row array, and `intern`/`fr_commit` = `internV`/`internF` (`findIx`) |
+| scratch (`G_SS` stack, `LSPB`/`G_LSPN`, `SIPB`/`G_SIPN`, the `og` block) | a pointer and words above it | stack discipline: every function returns the pointer it was given; the words above it are free. `SIPB[0 .. G_SIPN)` is the list `Tabs.sip` |
+| constant table, rule rows, the pool `CX` | 128 B rows at `CIB`, 32 B rules at `RLB`, u32 pool | the fields of `CEnt`, `RuleEnt` (list-valued fields as pool windows or list ids); read-only in U8 |
+
+**Width.** Every id field is 32 bits and every store has a capacity test at allocation
+(`E_CAP`); `Rep` carries `G_VN ≤ VEND`, the node, frame and pool bounds, and `nargs ≤ 65535`
+(L2a already fails with `.cap` there: `mkApp2`). A packed function that would overflow
+stops; nothing wraps.
+
+**What U8 discharges** (rows of 11.4 and of section 10):
+
+- second caches (`VTY`/`VTYF` of a thunk or closure value against `T_TYT`/`T_TYI` at the node
+  key; `pi_dom`'s domain cache; `VF_CLASS`, `CPD`): each is "the column holds what the table
+  holds", an invariant of `Rep`;
+- `T_TYO`: the origin beside the type memo is the second component of the `tyf` pair;
+- `eval_n`/`tel_apply` opening several binders with one frame: the same L1 values, fewer
+  rows; needs `Rep` up to rows that no id reaches, or an L2a variant with the same rows;
+- the scratch areas; the order of the `VWCC`/`VW` writes (final cells only);
+- "an `ev` entry exists only at a strict head" as a field of `State.COK` (probe before the
+  strictness test, section 10);
+- the facts "not checked" of section 10 that are about rows: hash-consing of values and
+  frames, value id 0, `fr_for`'s shortcut (a frame trimmed by its own mask is itself:
+  `trimGoI` idempotent, `fnodup`), `fr_make_*`/`fr_build` = `internF` of a `trimGoI` list,
+  the `vd` column, `mk_app1`/`reapply`, `tab_get` probing, the reset of every region table.
+
+Not discharged by U8: the services (U9), the ingest facts (U10), and the rows of 11.4/11.5
+that are facts about values or the environment (the residual of `iota_certs`, level counts,
+`neverPi`, the neutral head of a spine).
+
+**Order of work**: (1) `Rep` for value rows, the pool and frames, with `intern`, `mk_app`,
+`fr_commit`, `fr_lookup` against `internV`, `mkApp2`, `internF`, the slot read; (2) the
+table statement once, then each table as an instance; (3) `eval` (the largest function: its
+three copies share the packed text up to the origin write); (4) the rest in the order of the
+L2a units, each a mechanical transcription with the memo columns as fields.
+
+**Proved so far** (`L2/Pack`, 227 lines, used by nothing yet):
+
+- `fLookup_pack`: on `fPack slots`, the lookup "bit `i` of the mask, then the entry at the
+  number of set bits below `i`" (`popBelow`), or the far list from 63 on, is `slots.getD i 0`.
+  `popBelow` is the count by shifting; the machine's `popcount` of the mask under
+  `(1 << i) - 1` against it is still to do (induction on the bits; no `bv_decide`).
+- `fPack_inj`: two slot lists without a trailing empty slot (`NoTrail`) with the same packing
+  are equal; `trimGoI_noTrail`: every list `trimGoI` returns is such a list. So frames
+  hash-consed on the packed words are hash-consed on `FRec` (`fnodup`).
+- `VRep.unique`: the word fields of a row over a pool determine the `VRec`.
 
 ### 2.4 `vd` (done, `L2/Subst`)
 
@@ -1263,6 +1314,7 @@ rates of section 9.2.
 | **`sim_iota`** (twenty-first unit), `sim_frBuild`, `iotaRule_spec`, `iotaFireS_eq` | `L2/Iota` | `iota2` (`iota` before its final `apply_all`: the budget, the count tests, the major prepared, the rule by constructor id, the instance, the comparand levels, `iota_case3`, the certificates, `fr_build`, the non-writing `eval` under the origin hook) simulates L1's `iotaFireS`, for every preparation (`PrepSim`) and certificates (`CertsSim`) that simulate |
 | **`sim_certs`** (twenty-first unit), `sim_convAll`, `sim_pinsConv`, `sim_certWalk`, `sim_certsEnd`, `sim_certsRest`, `evalList_total`, `iotaCertsS_eq` | `L2/Iota` | `certs2` (`iota_certs`: the level lists, the parameters against the pins of a nested rule (one `fr_build` and `eval` per pin) or against the leading arguments, the walk of the constructor's type along the major's arguments, the residual) simulates `iotaCertsS` |
 | **`sim_prep`** (twenty-first unit), `peekCtorS_eq`, `isCtorApp2_spec`, `isNatSucc2_spec`, `kHead_spec`, `sim_rescueK`, `etaHead_spec`, `etaFabG`, `sim_rescueEta`, `rescuePlan_spec`, `sim_majorToCtor`, `sim_litToCtor`, `Sim.grow` | `L2/Prep` | `prepareMajor2` (`prepare_major` with `peek_ctor`, `is_ctor_app`, `is_nat_succ_app`, `major_to_ctor` (K rule, structure η rescue) and `lit_to_ctor`) simulates `prepareMajorS` at a recursor |
+| `fLookup_pack`, `fPack_inj`, `trimGoI_noTrail`, `VRep.unique` (U8, first pieces) | `L2/Pack` | the packed frame (mask, entries, far list) read by counting mask bits is the slot list and determines a canonical one; the frames of `eval` are canonical; the word fields of a value row determine the row (2.3) |
 | `subOf`, `subOf_ok`, `armsOf_ok`, `partsOf_ok` (twenty-first unit) | `L2/CvArm` | `Parts.OK` of the flat machine from the contracts of the services alone |
 | **`sim_appV`** (twentieth unit), `orgNode_abs`, `valArg_ok`, `valArgs_ok` | `L2/AppV` | `appV2` (`infer_val_full_x` at a `V_APP` row: the memo `VTYF`, an origin typed by the node walk at its node under its frame, else the head with its origin and `walkP2` over the argument VALUES) simulates `valStepS` at an application value, for every reduction, value walk, node walk and check that simulate. `ValArms`, `Rest.vals` are gone |
 | `sim_walkVal`, `sim_walkLam`, `sim_walkP` over `WArg` (twentieth unit) | `L2/Walk` | the walk of the ninth unit for an ABSTRACT argument (`WArg`: its type computation, its value, its value where the codomain ignores it; `WArgR`); `nodeArg` (a node under a frame, `ArgR.toW`) and `valArg` (a value) are the two instances |
@@ -2032,7 +2084,9 @@ before. U9 and U10 as before.
 
 After the twenty-first unit (`Rest` is deleted; L2a is complete):
 
-1. **U8, L2b packing.** Start with the design section (2.3 is a stub): the state as machine
+1. **U8, L2b packing.** The design is section 2.3 (written; first lemmas in `L2/Pack`).
+   Next: `Rep` for value rows, the pool and frames with `intern`, `mk_app`, `fr_commit`,
+   `fr_lookup`; the machine `popcount` against `popBelow`; the table statement. The state as machine
    words (value rows of 32 bytes, node rows, frames as mask word, entries and far list with
    `popcount` addressing, spines in the pool, 32-bit id fields, open-addressing tables with
    their slot invariant), the refinement statement L2b ⟶ L2a (same control flow; a
