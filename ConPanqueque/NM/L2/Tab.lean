@@ -249,6 +249,11 @@ theorem RulesR.find {a : Atoms} (hinj : a.Inj) {ns : Array NEnt} {rP cj : Nat} :
       simp only [List.find?_cons, beq_eq_false_iff_ne.mpr hc, beq_eq_false_iff_ne.mpr hc']
       exact ih
 
+/-- Is the hint of a definition `regular`? (`CF_REGULAR`.) -/
+def hintReg : ReducibilityHint → Bool
+  | .regular _ => true
+  | _ => false
+
 /-- **The constant table against the L1 environment** (on the components of the state it
 reads: names, nodes).  The environment is well formed; the kind of every id is the kind of the
 constant of its name; a definition's row holds its level parameters and the node of its value;
@@ -281,6 +286,9 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
   natTy : a.name cfg.natTy = natName
   strTy : a.name cfg.strTy = stringName
   bytesTy : a.name cfg.bytesTy = byteArrayName
+  /-- `CRANK`, `CF_REGULAR`: the rank and the kind of a definition's hint -/
+  hint : ∀ c cv value hint, env.find? (a.name c) = some (.defnInfo cv value hint) →
+    (ct c).rank = hintRank hint ∧ (ct c).reg = hintReg hint
 
 /-- The constant table of a state against the environment. -/
 def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
@@ -289,7 +297,7 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
     CtOK env s' := by
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
-  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_⟩
+  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_⟩
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf
@@ -305,6 +313,7 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   · rw [hle.atoms.name]; exact h.natTy
   · rw [hle.atoms.name]; exact h.strTy
   · rw [hle.atoms.name]; exact h.bytesTy
+  · rw [hle.atoms.name]; exact h.hint
 
 /-- **The table relation**: the memo columns and the origin column are L1's tables, entry for
 entry; the budgets are equal.  `dred`: a key of `red` unfolds (L1 tests `deltaStep` before it

@@ -955,6 +955,364 @@ theorem sim_lazyStep {cmp : LvlCmp} (hcmp : cmp.OK) {cvPi2 : Nat → Nat → K B
   rw [if_neg h2, if_neg h2]
   exact (hrest a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
 
+/-! ## δ -/
+
+/-- **`unfoldable`** with the columns `CRANK`, `CF_REGULAR`: the rank, the regular flag and the
+constant id of an unfoldable head. -/
+def unfHead2 (s : State) (v : Nat) : Option (Option Nat × Bool × Nat) :=
+  match rowD s (headArgs2 s v).1 with
+  | .const c ls =>
+    if (s.ct c).kind = 2 ∧ (s.ct c).nlps = (s.atoms.lvls ls).length then
+      some ((s.ct c).rank, (s.ct c).reg, c)
+    else none
+  | _ => none
+
+theorem unfHead2_spec {s : State} (hI : Inv s) (hct : CtOK env s) {v : Nat} {X : Val}
+    (hv : VR s v X) :
+    unfoldable env X = (unfHead2 s v).map fun p => (p.1, p.2.1, s.atoms.name p.2.2) := by
+  obtain ⟨hha, hh, -⟩ := headArgs2_spec hI hv
+  obtain ⟨r, hr⟩ := get_of_lt hh.2
+  have hk := kind_abs hI.wf hr
+  unfold unfoldable unfHead2
+  rw [hha, rowD_of hr]
+  dsimp only
+  by_cases hk3 : r.kind = 3
+  · obtain ⟨c, ls, rfl⟩ := row_const_of_kind hk3
+    rw [absV_const hI.wf hr]
+    dsimp only
+    have hkc := hct.kind c
+    by_cases hk2 : (s.ct c).kind = 2
+    · obtain ⟨cv, value, hint, hf⟩ := kindOf_eq_two.mp (by rw [← hkc]; exact hk2)
+      rw [hf]
+      dsimp only
+      obtain ⟨-, hn, -, -⟩ := hct.defn c cv value hint hf
+      obtain ⟨hrk, hrg⟩ := hct.hint c cv value hint hf
+      by_cases hl : (s.atoms.lvls ls).length = cv.levelParams.length
+      · rw [if_pos hl, if_pos ⟨hk2, by rw [hn, hl]⟩]
+        simp only [Option.map_some, hrk, hrg]
+        cases hint <;> rfl
+      · rw [if_neg hl, if_neg (fun h => hl (by rw [← hn]; exact h.2.symm))]
+        rfl
+    · rw [if_neg (fun h => hk2 h.1)]
+      cases hf : env.find? (s.atoms.name c) with
+      | none => rfl
+      | some ci =>
+        cases ci with
+        | defnInfo cv value hint =>
+          rw [hf] at hkc
+          exact absurd hkc hk2
+        | _ => rfl
+  · generalize absV s (headArgs2 s v).1 = H at hk
+    cases H <;> cases r <;> first | rfl | exact absurd rfl hk3 | exact absurd hk.symm hk3
+
+/-- **`unfold(v)`** as conversion calls it (`12_red.pk`): the column `red`, else one unit of the
+budget, the δ step and `apply_all`, and the write of `red`. -/
+def unfoldM2 (ops : AtomOps) (S : Steps) (n v : Nat) : K Nat :=
+  S.unf v >>= fun u =>
+    match u with
+    | false => K.fail .internal
+    | true =>
+      memo2 (getRed2 v) (putRed2 v)
+        (tick2 >>= fun _ => S.delta v >>= fun p => applyAll2 ops S n p.1 p.2)
+
+/-- **`unfold` in conversion is L1's `unfoldMS`.** -/
+theorem sim_unfoldM {ops : AtomOps} {S : Steps} {O : OracleS St} (hS : S.OK env tr O) {n : Nat}
+    (hap : ApSim env tr (applyAll2 ops S n) (applyAllS (Policy.trace tr) O env n)) :
+    RedSim env tr (unfoldM2 ops S n) (unfoldMS (Policy.trace tr) O env n) := by
+  intro v X
+  unfold unfoldM2 unfoldMS
+  refine Sim.bindL (hS.unf v X) fun u => ?_
+  refine Sim.fix fun s1 hI1 ⟨hu, s0, hI0, hv0, hle⟩ => ?_
+  have hv1 := hv0.mono hI0.wf hle
+  cases hd : deltaStep env X with
+  | none =>
+    rw [hd] at hu
+    subst hu
+    exact Sim.fail
+  | some p =>
+    obtain ⟨B, Args⟩ := p
+    rw [hd] at hu
+    subst hu
+    dsimp only
+    have hdelta : Sim env tr (fun s => VR s v X)
+        (tick2 >>= fun _ => S.delta v >>= fun p => applyAll2 ops S n p.1 p.2)
+        (tick >>= fun _ => putOrgs (Policy.trace tr) (orgsDelta env X) >>= fun _ =>
+          applyAllS (Policy.trace tr) O env n B Args) VR := by
+      refine Sim.bind sim_tick fun _ _ => ?_
+      refine Sim.bind ((hS.delta v X B Args hd).pre (by
+        rintro s hI ⟨-, s', hI', hv', hle'⟩; exact hv'.mono hI'.wf hle')) fun p _ => ?_
+      exact (hap p.1 p.2 B Args).pre fun s hI h => h.1
+    exact (sim_memo sim_getRed hdelta fun r R => sim_putRed.pre (by
+      rintro s hI ⟨h1, h2⟩; exact ⟨h1, h2, by rw [hd]; rfl⟩)).pre (by
+        rintro s hI rfl; exact hv1)
+
+/-- `whnf_core(unfold(v))`. -/
+theorem sim_unfw {unf2 wc2 : Nat → K Nat} {unfS wcS : Val → NM.M St Val}
+    (hunf : RedSim env tr unf2 unfS) (hwc : RedSim env tr wc2 wcS) :
+    RedSim env tr (fun v => unf2 v >>= wc2) (unfoldS unfS wcS) := by
+  intro v X
+  unfold unfoldS
+  exact Sim.bind (hunf v X) fun r R => (hwc r R).pre fun s _ h => h.1
+
+/-- A string literal, by tag. -/
+def strLitV : Val → Bool
+  | .lit (.strVal _) => true
+  | _ => false
+
+def strLit2 (s : State) (v : Nat) : Bool :=
+  match rowD s v with
+  | .lit k x =>
+    match s.atoms.lit k x with
+    | .strVal _ => true
+    | _ => false
+  | _ => false
+
+theorem strLit2_spec {s : State} (hI : Inv s) {v : Nat} {X : Val} (h : VR s v X) :
+    strLit2 s v = strLitV X := by
+  obtain ⟨r, hr⟩ := get_of_lt h.1.2
+  have hX : X = absRow s.atoms s.nodes s.frames (absV s) r := by rw [← h.2, hI.wf.absV_eq hr]
+  have hkd : kindV X = r.kind := by rw [← h.2]; exact kind_abs hI.wf hr
+  unfold strLit2
+  rw [rowD_of hr]
+  cases r with
+  | lit k x =>
+    have hXl : X = .lit (s.atoms.lit k x) := hX
+    rw [hXl]
+    dsimp only
+    cases s.atoms.lit k x <;> rfl
+  | _ =>
+    all_goals
+      have h2 : kindV X ≠ 2 := by rw [hkd]; simp [VRec.kind]
+      cases X <;> first | rfl | exact absurd rfl h2
+
+theorem strLitV_true {X : Val} (h : strLitV X = true) : ∃ str, X = .lit (.strVal str) := by
+  cases X with
+  | lit l => cases l with
+    | strVal str => exact ⟨str, rfl⟩
+    | _ => exact absurd h Bool.false_ne_true
+  | _ => exact absurd h Bool.false_ne_true
+
+/-- **`oneSidedS` away from a string literal**: a full `whnf_core` at a projection head. -/
+theorem oneSidedS_proj {σ : Type} {wcf : Val → NM.M σ Val} {X : Val} (Y : Val)
+    (hs : strLitV X = false) :
+    oneSidedS env wcf X Y =
+      if kindV X.headArgs.1 = 8 then
+        (wcf X >>= fun s₂ => pure (if s₂ = X then none else some s₂))
+      else pure none := by
+  unfold oneSidedS
+  cases X with
+  | lit l => cases l <;> first | rfl | exact Bool.noConfusion hs
+  | app h args => cases h <;> rfl
+  | _ => rfl
+
+/-- **`one_sided`** (`14_cv.pk`): at a string literal the service `str` (the constructor form,
+`str_lit_of_list`, under the tests of the text); else `whnf_core_full` at a projection head,
+when it moves. -/
+def oneSided2 (str : Nat → Nat → K (Option Nat)) (wcf2 : Nat → K Nat) (s u : Nat) :
+    K (Option Nat) :=
+  K.read (fun st => (strLit2 st s, (rowD st (headArgs2 st s).1).kind)) >>= fun q =>
+    if q.1 = true then str s u
+    else if q.2 = 8 then wcf2 s >>= fun s₂ => pure (if s₂ = s then none else some s₂)
+    else pure none
+
+theorem sim_oneSided {str : Nat → Nat → K (Option Nat)} {wcf2 : Nat → K Nat}
+    {wcfS : Val → NM.M St Val}
+    (hstr : ∀ s u l Y, Sim env tr (fun st => VR st s (.lit (.strVal l)) ∧ VR st u Y) (str s u)
+      (oneSidedS env wcfS (.lit (.strVal l)) Y) OptR)
+    (hwcf : RedSim env tr wcf2 wcfS) (s u : Nat) (X Y : Val) :
+    Sim env tr (fun st => VR st s X ∧ VR st u Y) (oneSided2 str wcf2 s u)
+      (oneSidedS env wcfS X Y) OptR := by
+  unfold oneSided2
+  refine Sim.readL fun s0 hI0 ⟨hs, hu⟩ => ?_
+  dsimp only
+  rw [strLit2_spec hI0 hs]
+  cases hsl : strLitV X with
+  | true =>
+    obtain ⟨l, rfl⟩ := strLitV_true hsl
+    rw [if_pos rfl]
+    exact (hstr s u l Y).pre (by rintro st - rfl; exact ⟨hs, hu⟩)
+  | false =>
+    rw [if_neg (by decide), oneSidedS_proj Y hsl]
+    obtain ⟨hha, hh, -⟩ := headArgs2_spec hI0 hs
+    have hk : kindV X.headArgs.1 = (rowD s0 (headArgs2 s0 s).1).kind := by
+      rw [hha]; exact VR.kind hI0 ⟨hh, rfl⟩
+    rw [hk]
+    by_cases h8 : (rowD s0 (headArgs2 s0 s).1).kind = 8
+    · rw [if_pos h8, if_pos h8]
+      refine Sim.bindF ((hwcf s X).pre (by rintro st - rfl; exact hs))
+        fun s₂ S₂ s1 hI1 hle1 hs2 => ?_
+      have hs1 := hs.mono hI0.wf hle1
+      have heq : S₂ = X ↔ s₂ = s := by
+        rw [← hs2.2, ← hs1.2]; exact absV_eq_iff hI1.wf hI1.inj hs2.1.2 hs1.1.2
+      by_cases he : s₂ = s
+      · rw [if_pos he, if_pos (heq.mpr he)]; exact Sim.pure fun _ _ _ => optR_none
+      · rw [if_neg he, if_neg (mt heq.mp he)]
+        exact Sim.pure (by
+          rintro st - rfl
+          exact ⟨by rw [Option.map_some, hs2.2], fun r hr => by cases hr; exact hs2.1⟩)
+    · rw [if_neg h8, if_neg h8]
+      exact Sim.pure fun _ _ _ => optR_none
+
+/-- **A verdict under a budget** (`app_rule_probe`). -/
+def probeB2 (k : Nat) (c : K Bool) : K Bool :=
+  probe2 k (c >>= fun r => pure (some r)) >>= fun o => pure (o.getD false)
+
+theorem sim_probeB {k : Nat} {pre : State → Prop} {c2 : K Bool} {cS : NM.M St Bool}
+    (hpre : ∀ s b, pre s → pre (setT (fun t => { t with burn := b }) s))
+    (h : Sim env tr pre c2 cS BR) : Sim env tr pre (probeB2 k c2) (probeB k cS) BR := by
+  unfold probeB2 probeB
+  refine Sim.bind (R := fun _ o o' => o' = o)
+    (sim_probe hpre (fun _ _ _ _ h => h) (fun _ => rfl)
+      (Sim.bind h fun r r' => Sim.pure fun s _ hr => by rw [hr.1])) fun o o' =>
+        Sim.pure fun s _ hr => by rw [hr.1]
+
+/-- **The δ phase** (`cv_lazy` of `14_cv.pk`, after the literal steps): neither side unfolds:
+the stuck phase; one side: `one_sided` of the other, else `unfold`; both: the higher rank
+first; at equal ranks the same-head attempt (outright at a regular constant, under the budget
+otherwise), then both. -/
+def deltaPhase2 (stuck2 : Nat → Nat → Option Nat → K Bool) (os2 : Nat → Nat → K (Option Nat))
+    (unfw2 : Nat → K Nat) (app2 : Nat → Nat → K Bool)
+    (loop2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
+  K.read (fun s => (unfHead2 s a, unfHead2 s b)) >>= fun q =>
+    match q.1, q.2 with
+    | none, none => stuck2 a b A
+    | some _, none =>
+      os2 b a >>= fun o =>
+        match o with
+        | some b₂ => loop2 a b₂ A
+        | none => unfw2 a >>= fun a₂ => loop2 a₂ b A
+    | none, some _ =>
+      os2 a b >>= fun o =>
+        match o with
+        | some a₂ => loop2 a₂ b A
+        | none => unfw2 b >>= fun b₂ => loop2 a b₂ A
+    | some (ra, reg, ca), some (rb, _, cb) =>
+      if rankGt ra rb then unfw2 a >>= fun a₂ => loop2 a₂ b A
+      else if rankGt rb ra then unfw2 b >>= fun b₂ => loop2 a b₂ A
+      else
+        (if ca = cb then (if reg = true then app2 a b else probeB2 abbrevBudget (app2 a b))
+          else pure false) >>= fun ok =>
+          match ok with
+          | true => pure true
+          | false => unfw2 a >>= fun a₂ => unfw2 b >>= fun b₂ => loop2 a₂ b₂ A
+
+/-- **The δ phase is L1's `deltaPhaseS`.** -/
+theorem sim_deltaPhase {stuck2 loop2 : Nat → Nat → Option Nat → K Bool}
+    {os2 : Nat → Nat → K (Option Nat)} {unfw2 : Nat → K Nat} {app2 : Nat → Nat → K Bool}
+    {rc : Expr → Frame → NM.M St Unit} {cvS loopS moreS : CvS St}
+    {cuS : Val → Val → NM.M St Bool} {whS wcS wcfS unfS : Val → NM.M St Val}
+    {apS : Val → List Val → NM.M St Val} {infS : Val → NM.M St TVal}
+    (hstuck : TCvSim env tr stuck2 (stuckStepS rc cvS cuS moreS whS wcfS apS infS))
+    (hos : ∀ s u X Y, Sim env tr (fun st => VR st s X ∧ VR st u Y) (os2 s u)
+      (oneSidedS env wcfS X Y) OptR)
+    (hunfw : RedSim env tr unfw2 (unfoldS unfS wcS))
+    (happ : CvSim env tr app2 (appRuleS rc cvS whS infS))
+    (hloop : TCvSim env tr loop2 loopS) :
+    TCvSim env tr (deltaPhase2 stuck2 os2 unfw2 app2 loop2)
+      (deltaPhaseS rc env cvS loopS cuS moreS whS wcS wcfS unfS apS infS
+        (probeB abbrevBudget)) := by
+  intro a b A X Y T
+  unfold deltaPhase2 deltaPhaseS
+  refine Sim.readLT fun s0 hI0 ⟨ha, hb, hA⟩ hct _ => ?_
+  rw [unfHead2_spec hI0 hct ha, unfHead2_spec hI0 hct hb]
+  have left : Sim env tr (fun s => s = s0) (unfw2 a >>= fun a₂ => loop2 a₂ b A)
+      (unfoldS unfS wcS X >>= fun a₂ => loopS a₂ Y T) BR :=
+    Sim.bindF ((hunfw a X).pre (by rintro s - rfl; exact ha)) fun a₂ A₂ s1 hI1 hle1 ha2 =>
+      (hloop a₂ b A A₂ Y T).pre (by
+        rintro s - rfl; exact ⟨ha2, hb.mono hI0.wf hle1, hA.mono hI0.wf hle1⟩)
+  have right : Sim env tr (fun s => s = s0) (unfw2 b >>= fun b₂ => loop2 a b₂ A)
+      (unfoldS unfS wcS Y >>= fun b₂ => loopS X b₂ T) BR :=
+    Sim.bindF ((hunfw b Y).pre (by rintro s - rfl; exact hb)) fun b₂ B₂ s1 hI1 hle1 hb2 =>
+      (hloop a b₂ A X B₂ T).pre (by
+        rintro s - rfl; exact ⟨ha.mono hI0.wf hle1, hb2, hA.mono hI0.wf hle1⟩)
+  cases hua : unfHead2 s0 a with
+  | none =>
+    cases hub : unfHead2 s0 b with
+    | none =>
+      dsimp only [Option.map_none]
+      exact (hstuck a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
+    | some pb =>
+      dsimp only [Option.map_none, Option.map_some]
+      refine Sim.bindF ((hos a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩))
+        fun o o' s1 hI1 hle1 ⟨ho, hv⟩ => ?_
+      subst ho
+      cases o with
+      | some a₂ =>
+        dsimp only [Option.map_some]
+        exact (hloop a₂ b A _ Y T).pre (by
+          rintro s - rfl
+          exact ⟨⟨hv a₂ rfl, rfl⟩, hb.mono hI0.wf hle1, hA.mono hI0.wf hle1⟩)
+      | none =>
+        dsimp only [Option.map_none]
+        exact (Sim.bindF ((hunfw b Y).pre (by rintro s - rfl; exact hb.mono hI0.wf hle1))
+          fun b₂ B₂ s2 hI2 hle2 hb2 => (hloop a b₂ A X B₂ T).pre (by
+            rintro s - rfl
+            exact ⟨ha.mono hI0.wf (hle1.trans hle2), hb2, hA.mono hI0.wf (hle1.trans hle2)⟩))
+  | some pa =>
+    cases hub : unfHead2 s0 b with
+    | none =>
+      dsimp only [Option.map_none, Option.map_some]
+      refine Sim.bindF ((hos b a Y X).pre (by rintro s - rfl; exact ⟨hb, ha⟩))
+        fun o o' s1 hI1 hle1 ⟨ho, hv⟩ => ?_
+      subst ho
+      cases o with
+      | some b₂ =>
+        dsimp only [Option.map_some]
+        exact (hloop a b₂ A X _ T).pre (by
+          rintro s - rfl
+          exact ⟨ha.mono hI0.wf hle1, ⟨hv b₂ rfl, rfl⟩, hA.mono hI0.wf hle1⟩)
+      | none =>
+        dsimp only [Option.map_none]
+        exact (Sim.bindF ((hunfw a X).pre (by rintro s - rfl; exact ha.mono hI0.wf hle1))
+          fun a₂ A₂ s2 hI2 hle2 ha2 => (hloop a₂ b A A₂ Y T).pre (by
+            rintro s - rfl
+            exact ⟨ha2, hb.mono hI0.wf (hle1.trans hle2), hA.mono hI0.wf (hle1.trans hle2)⟩))
+    | some pb =>
+      obtain ⟨ra, reg, ca⟩ := pa
+      obtain ⟨rb, regb, cb⟩ := pb
+      dsimp only [Option.map_some]
+      by_cases h1 : rankGt ra rb = true
+      · rw [if_pos h1, if_pos h1]; exact left
+      rw [if_neg h1, if_neg h1]
+      by_cases h2 : rankGt rb ra = true
+      · rw [if_pos h2, if_pos h2]; exact right
+      rw [if_neg h2, if_neg h2]
+      unfold orElseS
+      have hcc : s0.atoms.name ca = s0.atoms.name cb ↔ ca = cb :=
+        ⟨hI0.inj.name ca cb, fun h => by rw [h]⟩
+      have hmid : Sim env tr (fun s => s = s0)
+          (if ca = cb then (if reg = true then app2 a b else probeB2 abbrevBudget (app2 a b))
+            else pure false)
+          (if s0.atoms.name ca = s0.atoms.name cb then
+            (if reg = true then appRuleS rc cvS whS infS X Y
+              else probeB abbrevBudget (appRuleS rc cvS whS infS X Y))
+            else pure false) BR := by
+        by_cases hc : ca = cb
+        · rw [if_pos hc, if_pos (hcc.mpr hc)]
+          by_cases hr : reg = true
+          · rw [if_pos hr, if_pos hr]
+            exact (happ a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩)
+          · rw [if_neg hr, if_neg hr]
+            exact (sim_probeB (pre := fun s => VR s a X ∧ VR s b Y)
+              (fun s b h => ⟨h.1.setT _, h.2.setT _⟩) (happ a b X Y)).pre (by
+                rintro s - rfl; exact ⟨ha, hb⟩)
+        · rw [if_neg hc, if_neg (mt hcc.mp hc)]
+          exact Sim.pure fun _ _ _ => rfl
+      refine Sim.bindF hmid fun ok ok' s1 hI1 hle1 hok => ?_
+      subst hok
+      cases ok' with
+      | true => exact Sim.pure fun _ _ _ => rfl
+      | false =>
+        dsimp only
+        refine Sim.bindF ((hunfw a X).pre (by rintro s - rfl; exact ha.mono hI0.wf hle1))
+          fun a₂ A₂ s2 hI2 hle2 ha2 => ?_
+        refine Sim.bindF ((hunfw b Y).pre (by
+          rintro s - rfl; exact hb.mono hI0.wf (hle1.trans hle2)))
+          fun b₂ B₂ s3 hI3 hle3 hb2 => ?_
+        exact (hloop a₂ b₂ A A₂ B₂ T).pre (by
+          rintro s - rfl
+          exact ⟨ha2.mono hI2.wf hle3, hb2, hA.mono hI0.wf ((hle1.trans hle2).trans hle3)⟩)
+
 end
 
 end NM.L2
@@ -964,3 +1322,6 @@ end NM.L2
 #print axioms NM.L2.sim_natRule
 #print axioms NM.L2.sim_natProbe
 #print axioms NM.L2.sim_lazyStep
+#print axioms NM.L2.sim_unfoldM
+#print axioms NM.L2.sim_oneSided
+#print axioms NM.L2.sim_deltaPhase

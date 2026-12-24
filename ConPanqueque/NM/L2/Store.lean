@@ -401,6 +401,10 @@ structure CEnt where
   mi : Nat := 0
   rp : Nat := 0
   rules : List RuleEnt := []
+  /-- `CRANK`: the rank of a definition's hint (`none` = an abbreviation, the highest) -/
+  rank : Option Nat := none
+  /-- `CF_REGULAR` -/
+  reg : Bool := false
 
 /-- The constant table: constant (name) id ↦ row. -/
 abbrev CTab := Nat → CEnt
