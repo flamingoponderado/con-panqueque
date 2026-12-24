@@ -23,50 +23,64 @@ open ConLeche.Model.Rules ConLeche.Rules
 universe w
 variable {V : Type w} [SetTheory V]
 
-/-- **One step of inference**, by the shape of the value. -/
+/-- A type without origin. -/
+def noOg {σ : Type} (c : M σ TVal) : M σ (TVal × Pend) := c >>= fun T => pure (T, none)
+
+theorem noOg_spec {σ : Type} {env : Env} {m : EnvModel V env} {I : σ → Prop} {c : M σ TVal}
+    {d : Nat} {e : Expr} (h : Triple I c fun T => TClaim m.M d e T ∧ T.GoodAt env d) :
+    Triple I (noOg c) fun p =>
+      TClaim m.M d e p.1 ∧ p.1.GoodAt env d ∧ PendInv m d e p.1 p.2 :=
+  Triple.bind h fun T hT => Triple.pure ⟨hT.1, hT.2, by cases T <;> trivial⟩
+
+/-- **One step of inference**, by the shape of the value.  The result carries the origin of a
+λ-type (PROOF-ARCH §20.2): the walk of a spine starts from the head's type WITH its origin
+(`infp`) and returns the origin it ends with; every other shape has none. -/
 def inferStepS {σ : Type} (env : Env) (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val)
-    (inf : Val → M σ TVal)
-    (chk : Val → TVal → Val → M σ Bool) (infv : Val → M σ Val) : Val → M σ TVal
+    (infp : Val → M σ (TVal × Pend))
+    (chk : Val → TVal → Val → M σ Bool) (infv : Val → M σ Val) : Val → M σ (TVal × Pend)
   | .dummy => M.fail
-  | .sort u => pure (.val (.sort (.succ u)))
-  | .lit l => M.lift ((litType env l).map .val)
-  | .const c us => M.lift ((constType env c us).map .val)
-  | .var _ ty => pure (.val ty)
-  | .pi ty b inst slots => inferPiS wh inf ty b inst slots
-  | .lam ty b inst slots => inferLamS rc wh inf ty b inst slots
-  | .app h args => inf h >>= fun Th => walkS rc wh inf chk Th args
+  | .sort u => pure (.val (.sort (.succ u)), none)
+  | .lit l => noOg (M.lift ((litType env l).map .val))
+  | .const c us => noOg (M.lift ((constType env c us).map .val))
+  | .var _ ty => pure (.val ty, none)
+  | .pi ty b inst slots => noOg (inferPiS wh (dropOg infp) ty b inst slots)
+  | .lam ty b inst slots => noOg (inferLamS rc wh (dropOg infp) ty b inst slots)
+  | .app h args => infp h >>= fun Th => walkS rc wh (dropOg infp) chk Th args
   | .proj s i subj =>
-    inferProjS env wh inf (projGuardS env wh (guardRowsS env wh infv)) s i subj
-  | .thunk (.letE ty v b) inst slots => inferLetS wh inf chk ty v b inst slots
+    noOg (inferProjS env wh (dropOg infp) (projGuardS env wh (guardRowsS env wh infv)) s i subj)
+  | .thunk (.letE ty v b) inst slots => noOg (inferLetS wh (dropOg infp) chk ty v b inst slots)
   | .thunk e inst slots =>
     match evalHeadArgs e ⟨inst, slots⟩ with
-    | some (h, args) => inf h >>= fun Th => walkS rc wh inf chk Th args
+    | some (h, args) => infp h >>= fun Th => walkS rc wh (dropOg infp) chk Th args
     | none => M.fail
 
 theorem inferStepS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    {I : σ → Prop} {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val} {inf : Val → M σ TVal}
+    {I : σ → Prop} {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
+    {infp : Val → M σ (TVal × Pend)}
     {chk : Val → TVal → Val → M σ Bool} {infv : Val → M σ Val} (hrc : RecFnS env I rc)
-    (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) (hchk : ∀ d, ChkFnS m d I chk)
+    (hwh : ∀ d, RedFnS m d I wh) (hinfp : ∀ d, InfPFnS m d I infp)
+    (hchk : ∀ d, ChkFnS m d I chk)
     (hinfv : ∀ d, IoFnS m d I infv) {d : Nat} {v : Val} (hv : v.GoodAt env d) :
-    Triple I (inferStepS env rc wh inf chk infv v) fun T =>
-      TClaim m.M d v.rb T ∧ T.GoodAt env d := by
+    Triple I (inferStepS env rc wh infp chk infv v) fun T =>
+      TClaim m.M d v.rb T.1 ∧ T.1.GoodAt env d ∧ PendInv m d v.rb T.1 T.2 := by
+  have hinf : ∀ d, InfFnS m d I (dropOg infp) := fun d => (hinfp d).drop
   have spine : ∀ (hd : Val) (args : List Val), v.rb = Expr.mkAppN hd.rb (rbs args) →
       hd.GoodAt env d → Goods env d args →
-      Triple I (inf hd >>= fun Th => walkS rc wh inf chk Th args) fun T =>
-        TClaim m.M d v.rb T ∧ T.GoodAt env d := by
+      Triple I (infp hd >>= fun Th => walkS rc wh (dropOg infp) chk Th args) fun T =>
+        TClaim m.M d v.rb T.1 ∧ T.1.GoodAt env d ∧ PendInv m d v.rb T.1 T.2 := by
     intro hd args hrb hhd hargs
-    refine Triple.bind (hinf d hd hhd) fun Th ⟨h1, h2⟩ => ?_
+    refine Triple.bind (hinfp d hd hhd) fun Th ⟨h1, h2, h3⟩ => ?_
     rw [hrb]
-    exact walkS_sound m hrc (hwh d) hinf (hchk d) args Th hd.rb h1 h2 hargs
+    exact walkS_sound m hrc (hwh d) hinf (hchk d) args Th hd.rb h1 h2 h3 hargs
   unfold inferStepS
   split
   · exact Triple.fail
-  · exact Triple.pure ⟨fun φ => Infer.sort_sound, ⟨⟨trivial, rfl, trivial⟩, trivial⟩⟩
-  · refine Triple.lift fun T h => ?_
+  · exact Triple.pure ⟨fun φ => Infer.sort_sound, ⟨⟨trivial, rfl, trivial⟩, trivial⟩, trivial⟩
+  · refine noOg_spec (Triple.lift fun T h => ?_)
     rw [Option.map_eq_some_iff] at h
     obtain ⟨t, ht, rfl⟩ := h
     exact litType_sound m hin ht
-  · refine Triple.lift fun T h => ?_
+  · refine noOg_spec (Triple.lift fun T h => ?_)
     rw [Option.map_eq_some_iff] at h
     obtain ⟨t, ht, rfl⟩ := h
     exact constType_sound m ht
@@ -77,17 +91,18 @@ theorem inferStepS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀
     rw [Val.WF] at hwf
     rw [Val.Res] at hres
     rw [Val.Below] at hbl
-    refine Triple.pure ⟨fun φ => ?_, ⟨⟨hwf.1, hwf.2, hres⟩, hbl.2.mono (Nat.le_of_lt hbl.1) _⟩⟩
+    refine Triple.pure ⟨fun φ => ?_, ⟨⟨hwf.1, hwf.2, hres⟩, hbl.2.mono (Nat.le_of_lt hbl.1) _⟩,
+      trivial⟩
     rw [Val.rb]
     exact Infer.fvar_sound hbl.1
-  · exact inferPiS_sound m hwh hinf hv
-  · exact inferLamS_sound m hrc hwh hinf hv
+  · exact noOg_spec (inferPiS_sound m hwh hinf hv)
+  · exact noOg_spec (inferLamS_sound m hrc hwh hinf hv)
   · rename_i hd args
     obtain ⟨h1, h2⟩ := app_good_inv hv
     exact spine hd args (by rw [Val.rb]) h1 h2
-  · exact inferProjS_sound m (hwh d) (hinf d)
-      (fun entry us => projGuardS_sound m hwh (guardRowsS_fn m hwh hinfv)) hv
-  · exact inferLetS_sound m (hwh d) (hinf d) (hchk d) hv
+  · exact noOg_spec (inferProjS_sound m (hwh d) (hinf d)
+      (fun entry us => projGuardS_sound m hwh (guardRowsS_fn m hwh hinfv)) hv)
+  · exact noOg_spec (inferLetS_sound m (hwh d) (hinf d) (hchk d) hv)
   · rename_i e inst slots _
     split
     · rename_i hd args hs
@@ -150,10 +165,23 @@ theorem checkLamS_clos {σ : Type} {env : Env} (m : EnvModel V env) {I : σ → 
   · exact Triple.pure fun h => nomatch h
 
 /-- The row of the full type table is the inference claim at every depth. -/
-theorem tyRow_iff {env : Env} {M : Name → List Nat → V} {v : Val} {T : TVal} {d₀ : Nat}
+theorem tyRow_iff {env : Env} {M : Name → List Nat → V} {v : Val} {T : TVal × Pend} {d₀ : Nat}
     (hv : v.GoodAt env d₀) :
-    TyRowS env M v T ↔ ∀ d, v.GoodAt env d → TClaim M d v.rb T ∧ T.GoodAt env d :=
+    TyRowS env M v T ↔ ∀ d, v.GoodAt env d →
+      TClaim M d v.rb T.1 ∧ T.1.GoodAt env d ∧ PendRow env M d v.rb T.1 T.2 :=
   ⟨fun h d hd => h.2 d hd.below, fun h => ⟨hv.toGood, fun d hb => h d ⟨hv.toGood, hb⟩⟩⟩
+
+/-- The origin's row is the walk's invariant. -/
+theorem pendRow_iff {env : Env} {m : EnvModel V env} {d : Nat} {e : Expr} {T : TVal} {og : Pend} :
+    PendInv m d e T og ↔ PendRow env m.M d e T og := by
+  cases T with
+  | val t => cases og <;> exact ⟨fun _ => trivial, fun _ => trivial⟩
+  | lamTy ty b inst slots =>
+    cases og with
+    | none => exact ⟨fun _ => trivial, fun _ => trivial⟩
+    | some p =>
+      exact ⟨fun h => ⟨h.rbs, h.root, h.good, h.cov, h.kok, h.psem⟩,
+        fun ⟨h1, h2, h3, h4, h5, h6⟩ => ⟨h1, h2, h3, h4, h5, h6⟩⟩
 
 theorem ioRow_iff {env : Env} {M : Name → List Nat → V} {v t : Val} {d₀ : Nat}
     (hv : v.GoodAt env d₀) :
@@ -201,27 +229,31 @@ def inferIOS : Nat → Val → M St Val
       (inferIOStepS env (whnfCoreS P O env n true) (whnfS P O env n) (inferIOS n) v)
 
 mutual
-/-- **`infer_val_full`**, with the memo `tyf`. -/
-def inferS : Nat → Val → M St TVal
+/-- **`infer_val_full` with the origin of a λ-type**, with the memo `tyf` (the entry holds the
+type value and the origin; PROOF-ARCH §20.2). -/
+def inferPS : Nat → Val → M St (TVal × Pend)
   | 0, _ => M.fail
   | n + 1, v =>
     memo (getTyf v) (putTyf P v)
       (getOrg >>= fun org =>
         match orgThunk org v with
-        | some t => inferS n t
+        | some t => inferPS n t
         | none =>
-          inferStepS env (fun e fr => putOrgs P (orgsOf e fr)) (whnfS P O env n) (inferS n)
+          inferStepS env (fun e fr => putOrgs P (orgsOf e fr)) (whnfS P O env n) (inferPS n)
             (checkS n) (inferIOS P O env n) v)
 /-- **`check_arg`**: conversion, or the λ-against-`∀` check. -/
 def checkS : Nat → Val → TVal → Val → M St Bool
   | 0, _, _, _ => M.fail
   | _ + 1, _, .val ta, A => O.conv ta A
-  | n + 1, a, .lamTy ty b inst slots, A =>
+  | n + 1, _, .lamTy ty b inst slots, A =>
     whnfS P O env n A >>= fun W =>
       memo (getChk (.lam ty b inst slots) W) (putChk P (.lam ty b inst slots) W)
-        (checkLamS O.conv (whnfS P O env n) (inferS n) (checkS n) (.lam ty b inst slots) ty b
-          inst slots W)
+        (checkLamS O.conv (whnfS P O env n) (dropOg (inferPS n)) (checkS n)
+          (.lam ty b inst slots) ty b inst slots W)
 end
+
+/-- **`infer_val_full`**: the type value of `inferPS`. -/
+def inferS (n : Nat) : Val → M St TVal := dropOg (inferPS P O env n)
 
 end Machine
 
@@ -241,34 +273,39 @@ theorem inferIOS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     exact inferIOStepS_sound m hin (fun d => (machineS_sound m hin hO n d).2.1 true)
       (fun d => (machineS_sound m hin hO n d).2.2) (fun d => inferIOS_sound m hin hO n d) hv
 
-/-- **Inference and checking are sound**, with the type memo. -/
-theorem inferCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+/-- **Inference (with origins) and checking are sound**, with the type memo. -/
+theorem inferPCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     (hO : ∀ d, O.Sound m d (St.Inv env m.M)) : ∀ n : Nat,
-    (∀ d, InfFnS m d (St.Inv env m.M) (inferS P O env n)) ∧
+    (∀ d, InfPFnS m d (St.Inv env m.M) (inferPS P O env n)) ∧
       (∀ d, ChkFnS m d (St.Inv env m.M) (checkS P O env n)) := by
   intro n
   induction n with
   | zero =>
     refine ⟨fun d v _ => ?_, fun d a Ta A _ _ _ _ => ?_⟩
-    · rw [inferS]; exact Triple.fail
+    · rw [inferPS]; exact Triple.fail
     · rw [checkS]; exact Triple.fail
   | succ n ih =>
-    obtain ⟨ihI, ihC⟩ := ih
+    obtain ⟨ihP, ihC⟩ := ih
+    have ihI : ∀ d, InfFnS m d (St.Inv env m.M) (dropOg (inferPS P O env n)) :=
+      fun d => (ihP d).drop
     have hwh : ∀ d, RedFnS m d (St.Inv env m.M) (whnfS P O env n) :=
       fun d => (machineS_sound m hin hO n d).2.2
     refine ⟨fun d v hv => ?_, fun d a Ta A ha hA hT hG => ?_⟩
-    · rw [inferS]
+    · rw [inferPS]
       refine memo_spec (Row := TyRowS env m.M v) (Pd := fun d => v.GoodAt env d)
-        (Q := fun d T => TClaim m.M d v.rb T ∧ T.GoodAt env d) (getTyf_spec v)
-        (fun r hr => putTyf_spec hr) (fun r hr => (tyRow_iff hv).mp hr)
-        (fun r hr => (tyRow_iff hv).mpr hr) (fun d hv => ?_) hv
+        (Q := fun d T => TClaim m.M d v.rb T.1 ∧ T.1.GoodAt env d ∧ PendInv m d v.rb T.1 T.2)
+        (getTyf_spec v)
+        (fun r hr => putTyf_spec hr)
+        (fun r hr d hd => let h := (tyRow_iff hv).mp hr d hd; ⟨h.1, h.2.1, pendRow_iff.mpr h.2.2⟩)
+        (fun r hr => (tyRow_iff hv).mpr fun d hd =>
+          let h := hr d hd; ⟨h.1, h.2.1, pendRow_iff.mp h.2.2⟩) (fun d hv => ?_) hv
       refine Triple.bind getOrg_spec fun org horg => ?_
       split
       · rename_i t ht
         obtain ⟨htG, hrb⟩ := orgThunk_spec (horg d) hv ht
         rw [hrb]
-        exact ihI d t htG
-      · exact inferStepS_sound m hin (fun _ _ _ h => putOrgs_spec (orgsOf_good h)) hwh ihI ihC
+        exact ihP d t htG
+      · exact inferStepS_sound m hin (fun _ _ _ h => putOrgs_spec (orgsOf_good h)) hwh ihP ihC
           (fun d => inferIOS_sound m hin hO n d) hv
     · cases Ta with
       | val ta =>
@@ -288,6 +325,13 @@ theorem inferCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
           (fun d hd => checkLamS_clos m (fun d a b ha hb => (hO d).conv ha hb) hwh ihI ihC
             hd.2 hd.1) ⟨hG', hW⟩) fun r hr h φ =>
               ChkPSem.transport (hT φ) (ChkPSem.red (hred φ) (hr h φ))
+
+/-- **Inference and checking are sound**, with the type memo. -/
+theorem inferCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+    (hO : ∀ d, O.Sound m d (St.Inv env m.M)) (n : Nat) :
+    (∀ d, InfFnS m d (St.Inv env m.M) (inferS P O env n)) ∧
+      (∀ d, ChkFnS m d (St.Inv env m.M) (checkS P O env n)) :=
+  ⟨fun d => ((inferPCheckS_sound m hin hO n).1 d).drop, (inferPCheckS_sound m hin hO n).2⟩
 
 end NM
 

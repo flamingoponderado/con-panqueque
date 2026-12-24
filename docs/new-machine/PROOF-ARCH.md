@@ -88,7 +88,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (180) |
 | `NM/UF.lean` | union-find | dropped (section 16.7) |
 | `NM/S/Monad.lean` | the machine's monad `M σ α` (ok / out of budget / error), `M.probe`, the Hoare triple `Triple I c Q` and its rules | done (163) |
-| `NM/S/Kit.lean` | the contracts of the stateful operations (`RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (116) |
+| `NM/S/Kit.lean` | the contracts of the stateful operations (`RecFnS` (origin hook, 20.1), `InfPFnS`/`dropOg` (type with origin, 20.2), `RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (116) |
 | `NM/S/State.lean` | `St` (the tables), the rows, `St.Inv`, `St.Sub`, `St.Inv.weaken` (flush), `Policy`, `St.Inv.stable`, `St.Inv.mono`, `ChkPSem` (check of a closure, grading a premise), the table operations with their triples, `tick`, `probeS` | done (649) |
 | `NM/S/Lit.lean` | `reduceNatS`, `reduceByteS`, `reduceLitS` (twins of `NM/Lit`) | done (192) |
 | `NM/S/Iota.lean` | `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS` | done (458) |
@@ -2106,3 +2106,70 @@ always empty) the theorem runs out of fuel (`E`), also at `k = 40`, `n = 1000`. 
 expectations in the smoke file. With an empty state at the theorem (no tables from the
 earlier records) `k = 24`, `n = 300` is not enough and `k = 40`, `n = 1000` is (63 origins).
 Not measured: the machine of 19.3 (β's top entry only) on this file.
+
+### 20.2 The origin of a substituted λ-type stored with the type. PROVED (stateful): `tyf` holds `(type, origin)`
+
+19.1 kept the origin `Pend = none | (root slots s0, pending σ)` inside one walk. Now it is
+part of what full inference returns and of the type memo, so it survives between spine walks.
+No new `TVal` constructor (the 15 `match` sites are untouched): the equivalent is a PAIR.
+
+**The rule as proved** (`inferPS`, `inferStepS`, `walkPS`; `NM/S/Infer.lean`, `NM/S/InferRules.lean`):
+
+```
+tyf[v] = (T, og)                                   og = none | (s0, σ)
+row (TyRowS), at every depth d at which v is in scope:
+      TClaim(v, T);  T good at d;
+      if T = lamTy(n, i, slots) and og = (s0, σ):   PendOk(v; n, i, slots; s0, σ)          (PendRow)
+          = rbs(slots) = map (replFs σ) (rbs s0);  LAM(n, i, s0) good at vds(s0);  σ's values good at d;
+            Cov σ (vds s0) d;  KOk σ (vds s0);  PSem(v, LAM(n, i, s0), σ)                   -- 19.1's invariant, subject v
+
+infer_full_p(v) = tyf[v] if present
+                | infer_full_p(THUNK(origin of v))          (NM_ORGTY, 19.3: same readback, so the same row)
+                | infer_step_p(v);                           stored in tyf[v]
+infer_step_p(v):
+   v a spine with head h and arguments as (APP(h, as); a THUNK over an application, by force_app):
+        (Th, og) = infer_full_p(h);   walk(Th, og, as)  ->  (T', og')
+        -- the walk STARTS from the head's stored origin and RETURNS the origin it ends with
+   every other shape: (T, none)
+infer_full(v) = the first component of infer_full_p(v)
+        -- every other consumer: check_arg, ensure_sort, infer_lam's body, `let`, projections, conversion,
+        -- and the walk's own "type of the root body" (so an origin of THAT type is dropped: the composed
+        -- case of A9.S stays absent, 19.1 item 3)
+walk(T, og, []) = (T, og);   walk(.., a :: rest): 19.1 unchanged
+```
+
+**The claim is about the subject, so the key is the subject.** `PSem(v, root, σ)` says that
+the arguments in `σ` were checked against the domains for `v` (the root's leaves are placed
+at the valuation updated by the arguments' values, at every valuation placing `v`'s leaves).
+The entry is `tyf[v]`: `v` is the value (for a thunk: node + trimmed frame, the prototype's
+`tyt` key) whose type the walk computed. **For the prototype:** this is the proved counterpart
+of the `lso` table, with ONE difference: `lso` is keyed by the substituted closure `s`; the
+proved table is the type memo itself, keyed by the subject. Store the origin record next to
+the type id in the `tyt`/`tyf` entry; at a walk, take the origin from the entry the head's
+type was read from (or from the walk in progress), never by `lso[s]`. A lookup by the closure
+alone is not proved: for another subject with the same type closure, `PSem` would need that
+the pending arguments are in the domains at the valuations of THAT subject, and an argument
+that the closure does not mention (trimmed away) is not constrained by it.
+
+**What had to be proved beyond 19.1.**
+
+- `walkPS_sound` returns `PendInv` for the result (the base case returns the invariant it holds).
+- The row is retained across declarations and survives flush like every other: `PendRow.agree`
+  (`St.Inv.stable`; from `PSem.agree`: `PSem` reads the model at the subject, the root and the
+  pending arguments only: `fvarsOk_congr`, `eval_congr_M` under `updS`, `WD_congr_M`) and
+  `PendRow.push` (`St.Inv.mono`).
+- The row holds at every depth of the key because the computation does not depend on the
+  depth (16.2); nothing new.
+- New contract `InfPFnS` (`InfFnS` and the origin's invariant); `dropOg`, `InfPFnS.drop` give
+  the old `inferS` and its theorem `inferCheckS_sound` unchanged for every caller.
+
+**Reach in L1.** A head whose type comes from the memo with an origin is a thunk over an
+application (a `let`-bound or β-bound partial application `g := f a` used as `g c`), or an
+application value typed through its origin's thunk. Value spines are flat, so `APP(h, as)`
+with a non-thunk `h` starts without origin as before. Smoke (§20.2): `(fun x y => x) P` as a
+thunk gets `(lamTy, origin with one pending argument)` in `tyf`; `g Q` with `g` bound to it
+is typed `Prop` from that entry.
+
+**Not done.** The memo-free machine (no memo, nothing to store). The composed origin
+(`substVs` of an origin's arguments by the outer ones, `NM_LSUB >= 2`): needs `PSem` closed
+under composition of substitutions (`updS` of `updS`); A9.2 says it never fires on cslib.

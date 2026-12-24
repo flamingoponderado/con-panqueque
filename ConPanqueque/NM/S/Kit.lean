@@ -34,6 +34,21 @@ def InfFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (inf : V
     Prop :=
   ∀ v, v.GoodAt env d → Triple I (inf v) fun T => TClaim m.M d v.rb T ∧ T.GoodAt env d
 
+/-- The claim of an inference function that returns the type WITH the origin of a λ-type
+(PROOF-ARCH §20.2): the claim of `InfFnS`, and the origin's invariant for THIS subject. -/
+def InfPFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (infp : Val → M σ (TVal × Pend)) : Prop :=
+  ∀ v, v.GoodAt env d → Triple I (infp v) fun p =>
+    TClaim m.M d v.rb p.1 ∧ p.1.GoodAt env d ∧ PendInv m d v.rb p.1 p.2
+
+/-- The type without its origin. -/
+def dropOg (infp : Val → M σ (TVal × Pend)) (v : Val) : M σ TVal :=
+  infp v >>= fun p => pure p.1
+
+theorem InfPFnS.drop {env : Env} {m : EnvModel V env} {d : Nat} {I : σ → Prop}
+    {infp : Val → M σ (TVal × Pend)} (h : InfPFnS m d I infp) : InfFnS m d I (dropOg infp) :=
+  fun v hv => Triple.bind (h v hv) fun _ hp => Triple.pure ⟨hp.1, hp.2.1⟩
+
 /-- The claim of a checking function at a depth. -/
 def ChkFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
     (chk : Val → TVal → Val → M σ Bool) : Prop :=

@@ -505,4 +505,25 @@ def noOrg : Policy := ⟨fun st => { st with org := [] },
 #eval fixtureAtS "ConPanqueque/NM/SmokeData/loop_unfolded_once_reduced.ndjson"
   [("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.add", "H"), ("loop_unfolded_once", "E")] noOrg
 
+/-! ## §20.2: the origin of a λ-type stored with the type in `tyf` -/
+
+/-- `fun x y => x`, closed. -/
+def lamK : Val := .lam prop (.lam prop (.bvar 1)) Inst.id []
+/-- The thunk `(fun x y => x) P`: its type is a λ-type with one pending argument. -/
+def kPt : Val := .thunk (.app (.bvar 0) (.bvar 1)) Inst.id [lamK, vP]
+/-- The thunk `g Q` with `g` bound to the thunk above: its head's type comes from `tyf`. -/
+def kPthenQ : Val := .thunk (.app (.bvar 0) (.bvar 1)) Inst.id [kPt, vQ]
+/-- (the prefix's type is a λ-type with an origin of one pending argument, the entry of `tyf`
+holds it, the type of `g Q` is `Prop` without origin). -/
+def ogRun : Option (Bool × Bool × Bool) :=
+  let O := machineOracleS Policy.keep Env.empty 8
+  match inferPS Policy.keep O Env.empty 50 kPt {} with
+  | .ok (.lamTy _ _ _ _, some (_, [_])) st1 =>
+    match inferPS Policy.keep O Env.empty 50 kPthenQ st1 with
+    | .ok (.val (.sort .zero), none) _ =>
+      some (true, (match assoc kPt st1.tyf with | some (_, some _) => true | _ => false), true)
+    | _ => some (true, false, false)
+  | _ => none
+#guard ogRun == some (true, true, true)
+
 end NM.Smoke

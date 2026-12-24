@@ -148,8 +148,8 @@ theorem inferLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
 
 /-- **The type of a head applied to argument values** (`walkP`), stateful. -/
 def walkPS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ TVal)
-    (chk : Val → TVal → Val → M σ Bool) : TVal → Pend → List Val → M σ TVal
-  | T, _, [] => pure T
+    (chk : Val → TVal → Val → M σ Bool) : TVal → Pend → List Val → M σ (TVal × Pend)
+  | T, og, [] => pure (T, og)
   | .val t, _, a :: as =>
     wh t >>= fun w =>
       match w with
@@ -200,10 +200,11 @@ def walkPS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Va
             | none => M.fail
           | false => M.fail
 
-/-- The walk from a head's type value (`walkM`). -/
+/-- The walk from a head's type value and its origin (PROOF-ARCH §20.2); the result keeps
+the origin the walk ends with. -/
 def walkS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ TVal)
-    (chk : Val → TVal → Val → M σ Bool) (T : TVal) (as : List Val) : M σ TVal :=
-  walkPS rc wh inf chk T none as
+    (chk : Val → TVal → Val → M σ Bool) (T : TVal × Pend) (as : List Val) : M σ (TVal × Pend) :=
+  walkPS rc wh inf chk T.1 T.2 as
 
 theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
@@ -212,9 +213,10 @@ theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     ∀ (as : List Val) (T : TVal) (og : Pend) (f : Expr), TClaim m.M d f T → T.GoodAt env d →
       PendInv m d f T og → Goods env d as →
       Triple I (walkPS rc wh inf chk T og as) fun T' =>
-        TClaim m.M d (Expr.mkAppN f (rbs as)) T' ∧ T'.GoodAt env d
-  | [], T, og, f, hT, hG, _, _ => by
-    cases T <;> (rw [walkPS]; exact Triple.pure ⟨hT, hG⟩)
+        TClaim m.M d (Expr.mkAppN f (rbs as)) T'.1 ∧ T'.1.GoodAt env d ∧
+          PendInv m d (Expr.mkAppN f (rbs as)) T'.1 T'.2
+  | [], T, og, f, hT, hG, hI, _ => by
+    cases T <;> (rw [walkPS]; exact Triple.pure ⟨hT, hG, hI⟩)
   | a :: as, .val t, og, f, hT, hG, _, has => by
     have ha := has a List.mem_cons_self
     have hrest : Goods env d as := fun x hx => has x (List.mem_cons_of_mem _ hx)
@@ -289,11 +291,12 @@ theorem walkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
     {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool}
     (hrc : RecFnS env I rc) (hwh : RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) (hchk : ChkFnS m d I chk)
-    (as : List Val) (T : TVal) (f : Expr) (hT : TClaim m.M d f T) (hG : T.GoodAt env d)
-    (has : Goods env d as) :
+    (as : List Val) (T : TVal × Pend) (f : Expr) (hT : TClaim m.M d f T.1)
+    (hG : T.1.GoodAt env d) (hI : PendInv m d f T.1 T.2) (has : Goods env d as) :
     Triple I (walkS rc wh inf chk T as) fun T' =>
-      TClaim m.M d (Expr.mkAppN f (rbs as)) T' ∧ T'.GoodAt env d :=
-  walkPS_sound m hrc hwh hinf hchk as T none f hT hG (by cases T <;> trivial) has
+      TClaim m.M d (Expr.mkAppN f (rbs as)) T'.1 ∧ T'.1.GoodAt env d ∧
+        PendInv m d (Expr.mkAppN f (rbs as)) T'.1 T'.2 :=
+  walkPS_sound m hrc hwh hinf hchk as T.1 T.2 f hT hG hI has
 
 /-! ## `let` -/
 

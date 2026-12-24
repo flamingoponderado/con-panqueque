@@ -13,7 +13,7 @@ value id; "the id determines the value" is that layer's interning invariant).
 | `w` | value | value | `RedRowS` (`whnf`) |
 | `red` | constant-headed spine | value | `RedRowS` (`unfold`: δ, then `apply_all`) |
 | `tyio` | value | type value | `IoRowS`: the io row (`infer_val`, cheap grade) |
-| `tyf` | value (a thunk or closure is "node + trimmed frame") | `TVal` | `TyRowS`: the full claim |
+| `tyf` | value (a thunk or closure is "node + trimmed frame") | `TVal × Pend` | `TyRowS`: the full claim, and the origin of a λ-type (`PendRow`) |
 | `pos` | unordered pair, SEVERAL entries | `none` / a type value | `PosRowS`: `TcAt` at no type / at that type |
 | `neg` | unordered pair, SEVERAL entries | `none` / a type value | nothing (a negative entry is no fact) |
 | `prf` | value | verdict | `true`: `PtAt`; `false`: nothing |
@@ -125,7 +125,7 @@ structure St where
   /-- `infer_val` memo, cheap (io) grade -/
   tyio : List (Val × Val) := []
   /-- full-grade type memo (`VF_FULL` + `ty` for values, `tyt` for thunks and closures) -/
-  tyf : List (Val × TVal) := []
+  tyf : List (Val × (TVal × Pend)) := []
   /-- positive pair cache: `none` an untyped verdict, `some T` a verdict at the type `T`;
   a pair may have several entries, one per type, and all are read (`NM_PAIR2`) -/
   pos : List ((Val × Val) × Option Val) := []
@@ -221,9 +221,21 @@ def RedRowS (v r : Val) : Prop :=
 def IoRowS (v t : Val) : Prop :=
   v.Good env ∧ ∀ d, v.Below d → InferIOAt M d v.rb t.rb ∧ t.GoodAt env d
 
-/-- A full-grade type entry. -/
-def TyRowS (v : Val) (T : TVal) : Prop :=
-  v.Good env ∧ ∀ d, v.Below d → TClaim M d v.rb T ∧ T.GoodAt env d
+/-- **The origin of a stored λ-type** (PROOF-ARCH §20.2): the walk's invariant `PendOk`, over a
+model function: the stored closure is the ROOT closure `(ty, b, inst, s0)` under the pending
+arguments `σ`, for THIS subject. -/
+def PendRow (d : Nat) (e : Expr) : TVal → Pend → Prop
+  | .lamTy ty b inst slots, some p =>
+    rbs slots = (rbs p.1).map (replFs (rbσ p.2)) ∧
+      (Val.lam ty b inst p.1).GoodAt env (vds p.1) ∧ (∀ q ∈ p.2, q.2.GoodAt env d) ∧
+      Cov p.2 (vds p.1) d ∧ KOk p.2 (vds p.1) ∧
+      ∀ φ, PSem M φ d e (Val.lam ty b inst p.1).rb (rbσ p.2)
+  | _, _ => True
+
+/-- A full-grade type entry: the type value and the origin of a λ-type. -/
+def TyRowS (v : Val) (T : TVal × Pend) : Prop :=
+  v.Good env ∧ ∀ d, v.Below d →
+    TClaim M d v.rb T.1 ∧ T.1.GoodAt env d ∧ PendRow env M d v.rb T.1 T.2
 
 /-- A positive pair entry: a verdict at no type, or at the stored type. -/
 def PosRowS (a b : Val) (A : Option Val) : Prop :=
@@ -421,6 +433,36 @@ theorem TClaim.agree (hM : AgreeOn env M M') {d : Nat} {e : Expr} {T : TVal} (he
   | lamTy ty b inst slots =>
     exact SameAt.agree hM he (show (Val.lam ty b inst slots).GoodAt env d from hT).res.supp h
 
+theorem PSem.agree (hM : AgreeOn env M M') {φ : Name → Nat} {d : Nat} {e L : Expr}
+    {σ : List (Nat × Expr)} (he : Supp env e) (hL : Supp env L) (hσ : ∀ p ∈ σ, Supp env p.2)
+    (h : PSem M φ d e L σ) : PSem M' φ d e L σ := by
+  intro hfr
+  obtain ⟨h1, h2, h3, h4, h5⟩ := h hfr
+  refine ⟨h1, h2, h3, h4, fun σv hσv => ?_⟩
+  obtain ⟨h6, h7⟩ := h5 σv ((fvarsOk_congr hM he).mpr hσv)
+  have hu : updS M φ σv σ = updS M' φ σv σ := by
+    funext lv
+    simp only [updS]
+    cases hl : look σ lv with
+    | none => rfl
+    | some a => exact eval_congr_M hM ρ₀ (hσ _ (look_mem hl)).1
+  exact ⟨hu ▸ (fvarsOk_congr hM hL).mp h6,
+    fun p hp => (WD_congr_M hM ρ₀ (hσ p hp).1).mp (h7 p hp)⟩
+
+theorem PendRow.agree (hM : AgreeOn env M M') {d : Nat} {e : Expr} {T : TVal} {og : Pend}
+    (he : Supp env e) (h : PendRow env M d e T og) : PendRow env M' d e T og := by
+  cases T with
+  | val t => cases og <;> trivial
+  | lamTy ty b inst slots =>
+    cases og with
+    | none => trivial
+    | some p =>
+      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+      refine ⟨h1, h2, h3, h4, h5, fun φ => PSem.agree hM he h2.res.supp (fun q hq => ?_) (h6 φ)⟩
+      rw [rbσ, List.mem_map] at hq
+      obtain ⟨q0, hq0, rfl⟩ := hq
+      exact (h3 q0 hq0).res.supp
+
 /-- **`Core.stable`**: the invariant reads the model only at stored names. -/
 theorem St.Inv.stable {st : St} (hM : AgreeOn env M M') (h : St.Inv env M st) :
     St.Inv env M' st where
@@ -433,7 +475,8 @@ theorem St.Inv.stable {st : St} (hM : AgreeOn env M M') (h : St.Inv env M st) :
   tyio p hp := let ⟨g, r⟩ := h.tyio p hp
     ⟨g, fun d hb => ⟨InferIOAt.agree hM g.supp (r d hb).2.res.supp (r d hb).1, (r d hb).2⟩⟩
   tyf p hp := let ⟨g, r⟩ := h.tyf p hp
-    ⟨g, fun d hb => ⟨TClaim.agree hM g.supp (r d hb).2 (r d hb).1, (r d hb).2⟩⟩
+    ⟨g, fun d hb => ⟨TClaim.agree hM g.supp (r d hb).2.1 (r d hb).1, (r d hb).2.1,
+      PendRow.agree hM g.supp (r d hb).2.2⟩⟩
   pos p hp := let ⟨ga, gb, gA, r⟩ := h.pos p hp
     ⟨ga, gb, gA, fun d ha hb hA => TcAt.agree hM ga.supp gb.supp
       (fun T hT => by
@@ -470,6 +513,18 @@ theorem TVal.GoodAt.push (hf : ∀ n, (env.find? n).isSome = true → (env'.find
   | val t => exact Val.GoodAt.push hf h
   | lamTy ty b inst slots => exact Val.GoodAt.push (v := .lam ty b inst slots) hf h
 
+theorem PendRow.push (hf : ∀ n, (env.find? n).isSome = true → (env'.find? n).isSome = true)
+    {d : Nat} {e : Expr} {T : TVal} {og : Pend} (h : PendRow env M d e T og) :
+    PendRow env' M d e T og := by
+  cases T with
+  | val t => cases og <;> trivial
+  | lamTy ty b inst slots =>
+    cases og with
+    | none => trivial
+    | some p =>
+      obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h
+      exact ⟨h1, h2.push hf, fun q hq => (h3 q hq).push hf, h4, h5, h6⟩
+
 /-- The invariant is monotone in the environment's lookups. -/
 theorem St.Inv.push (hf : ∀ n, (env.find? n).isSome = true → (env'.find? n).isSome = true)
     {st : St} (h : St.Inv env M st) : St.Inv env' M st where
@@ -482,7 +537,7 @@ theorem St.Inv.push (hf : ∀ n, (env.find? n).isSome = true → (env'.find? n).
   tyio p hp := let ⟨g, r⟩ := h.tyio p hp
     ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
   tyf p hp := let ⟨g, r⟩ := h.tyf p hp
-    ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
+    ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.1.push hf, (r d hb).2.2.push hf⟩⟩
   pos p hp := let ⟨ga, gb, gA, r⟩ := h.pos p hp
     ⟨ga.push hf, gb.push hf, fun T hT => (gA T hT).push hf, r⟩
   prf p hp := fun ht => let ⟨g, r⟩ := h.prf p hp ht
@@ -516,8 +571,8 @@ def putRed (v r : Val) : M St Unit := M.modify fun st => P.f { st with red := (v
 def getTyio (v : Val) : M St (Option Val) := fun st => .ok (assoc v st.tyio) st
 def putTyio (v t : Val) : M St Unit :=
   M.modify fun st => P.f { st with tyio := (v, t) :: st.tyio }
-def getTyf (v : Val) : M St (Option TVal) := fun st => .ok (assoc v st.tyf) st
-def putTyf (v : Val) (T : TVal) : M St Unit :=
+def getTyf (v : Val) : M St (Option (TVal × Pend)) := fun st => .ok (assoc v st.tyf) st
+def putTyf (v : Val) (T : TVal × Pend) : M St Unit :=
   M.modify fun st => P.f { st with tyf := (v, T) :: st.tyf }
 def getPos (a b : Val) : M St (List (Option Val)) := fun st => .ok (assoc2All a b st.pos) st
 def putPos (a b : Val) (A : Option Val) : M St Unit :=
@@ -630,7 +685,7 @@ theorem putTyio_spec {v r : Val} (h : IoRowS env M v r) :
     { hI with
       tyio := fun _ hp => mem_cons_elim (Q := fun p => IoRowS env M p.1 p.2) h hI.tyio hp }
     (P.sub _)
-theorem putTyf_spec {v : Val} {T : TVal} (h : TyRowS env M v T) :
+theorem putTyf_spec {v : Val} {T : TVal × Pend} (h : TyRowS env M v T) :
     Triple (St.Inv env M) (putTyf P v T) fun _ => True :=
   Triple.modify fun st hI => St.Inv.weaken (st := { st with tyf := (v, T) :: st.tyf })
     { hI with tyf := fun _ hp => mem_cons_elim (Q := fun p => TyRowS env M p.1 p.2) h hI.tyf hp }
