@@ -154,7 +154,7 @@ theorem absRow_thunk {s : State} {id n f : Nat} (hok : RowOK s id (.thunk n f))
       (∀ x ∈ fr.slots, x < id) ∧
       absRow s.atoms s.nodes s.frames g (.thunk n f) =
         .thunk (absN s.atoms s.nodes n) (s.atoms.inst fr.inst) (fr.slots.map g) := by
-  obtain ⟨⟨e, he⟩, fr, hf, hx⟩ := hok
+  obtain ⟨⟨e, he, -⟩, fr, hf, hx⟩ := hok
   exact ⟨e, fr, he, hf, hx, by simp only [absRow, absEnv_of hf]⟩
 
 theorem absRow_tag {s : State} (hwf : s.WF) {id : Nat} {r : VRec} (hok : RowOK s id r)

@@ -474,7 +474,10 @@ theorem go_step {σ : List (Nat × Nat)} {lmin k : Nat} (hlmin : ∀ p ∈ σ, l
     obtain ⟨⟨r', s3⟩, h3, h⟩ := ebind_ok.mp h
     obtain ⟨hle2, hwf2, hc2, hm2, hfok, hi, hsl⟩ := clo_frame ihS hwf hσ hv.2 hfr hx hmm h1 h2
     obtain ⟨hle3, hwf3, hr0, hrlt, habs⟩ := internV_abs hwf2 (r := .thunk n f2)
-      ⟨⟨e0, hle2.nodes n e0 he0⟩, hfok⟩ (fun hh => nomatch hh) h3
+      ⟨⟨e0, hle2.nodes n e0 he0, by
+        obtain ⟨⟨e', he', hal⟩, -⟩ := hok
+        obtain rfl := Option.some.inj (he0.symm.trans he')
+        exact hal⟩, hfok⟩ (fun hh => nomatch hh) h3
     have hle := hle2.trans hle3
     have hfin : absV s3 r' = substVs (absσ s σ) (absV s v) := by
       rw [habs, hV, hA]

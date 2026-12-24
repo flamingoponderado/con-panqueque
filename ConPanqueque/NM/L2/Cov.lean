@@ -64,7 +64,7 @@ theorem RowCov.mono {s s' : State} {id : Nat} {r : VRec} (hwf : s.WF) (hle : s.L
     exact CovF.mono hwf hle (lt_of_get he) hf h
   | thunk n f =>
     obtain ⟨⟨e, he⟩, fr, hf, -⟩ := hok
-    exact CovF.mono hwf hle (lt_of_get he) hf h
+    exact CovF.mono hwf hle (lt_of_get he.1) hf h
   | _ => trivial
 
 /-- Every row of `s'` is a row of `s` or not a closure. -/

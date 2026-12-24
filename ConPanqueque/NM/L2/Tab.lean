@@ -860,8 +860,8 @@ theorem sim_putWcc {v r : Nat} {x y : Val} :
   intro s t hI hp hT
   unfold putWcc2
   by_cases hg : assoc v s.c.t.wcc = none ∨ assoc v s.c.t.wcc = some r
-  case neg => rw [ite_cond_eq_false _ _ (eq_false hg)]; exact trivial
-  rw [ite_cond_eq_true _ _ (eq_true hg)]
+  case neg => rw [ite_eq_right_of_eq_false _ _ (eq_false hg)]; exact trivial
+  rw [ite_eq_left_of_eq_true _ _ (eq_true hg)]
   intro hag
   have hp : (VR s v x ∧ VR s r y) ∧ (r = v ∨ FixC s r) := ⟨⟨hp.1, hp.2.1⟩, hp.2.2⟩
   obtain ⟨hp, hfx⟩ := hp
@@ -903,8 +903,8 @@ theorem sim_putW {v r : Nat} {x y : Val} :
   intro s t hI hp hT
   unfold putW2
   by_cases hg : assoc v s.c.t.w = none ∨ assoc v s.c.t.w = some r
-  case neg => rw [ite_cond_eq_false _ _ (eq_false hg)]; exact trivial
-  rw [ite_cond_eq_true _ _ (eq_true hg)]
+  case neg => rw [ite_eq_right_of_eq_false _ _ (eq_false hg)]; exact trivial
+  rw [ite_eq_left_of_eq_true _ _ (eq_true hg)]
   intro hag
   have hp : (VR s v x ∧ VR s r y) ∧ (r = v ∨ FixW s r) := ⟨⟨hp.1, hp.2.1⟩, hp.2.2⟩
   obtain ⟨hp, hfx⟩ := hp

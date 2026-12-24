@@ -1052,7 +1052,7 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
       obtain ⟨⟨f, s1⟩, h1, h⟩ := ebind_ok.mp h
       obtain ⟨hle, hwf', hc', hv0, hv, habs, hF, hN, hfr1⟩ := closure (.thunk n f) f s1 h1 h
         (fun hh => nomatch hh) fun fr' hf' hwf1 hle1 =>
-          ⟨⟨e, hle1.nodes n e hn⟩, frok f s1 fr' hf' hwf1⟩
+          ⟨⟨e, hle1.nodes n e hn, by rw [hrow]; rfl⟩, frok f s1 fr' hf' hwf1⟩
       refine ⟨hle, hwf', hc', hv0, hv, ?_, hfr1⟩
       rw [habs]
       simp only [absRow, hN]
@@ -1143,7 +1143,8 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
       · rename_i hs
         rw [hstrict] at hs
         obtain ⟨hle2, hwf2, hv0, hv, habs⟩ := internV_abs hwf1 (r := .thunk n fid)
-          ⟨⟨e, hle1.nodes n e hn⟩, frok fid s1 fr' hf' hwf1⟩ (fun hh => nomatch hh) h
+          ⟨⟨e, hle1.nodes n e hn, by rw [hrow]; rfl⟩, frok fid s1 fr' hf' hwf1⟩
+          (fun hh => nomatch hh) h
         refine ⟨hle1.trans hle2, hwf2, hc1.mono hwf1 hle2 (internV_c h), hv0, hv, ?_,
           (Fr.frFor hle1 h1).trans0 (Fr.internV hle2 h)⟩
         rw [habs]

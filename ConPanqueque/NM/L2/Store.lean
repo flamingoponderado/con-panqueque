@@ -522,6 +522,13 @@ def VRec.isApp : VRec → Bool
 def FrOK (s : State) (id f : Nat) : Prop :=
   ∃ fr, s.frames[f]? = some fr ∧ ∀ x ∈ fr.slots, x < id
 
+/-- An application or a `let` node: the nodes a thunk row suspends (`eval` of `11_eval.pk`
+makes a thunk of nothing else, and `substm` keeps the node). -/
+def NRec.isAL : NRec → Bool
+  | .app .. => true
+  | .letE .. => true
+  | _ => false
+
 /-- A well-formed row at `id`: what it refers to exists, and value ids are below `id`; a spine
 is canonical (it has an argument, and its head is not a spine: `mk_app` extends, never nests). -/
 def RowOK (s : State) (id : Nat) : VRec → Prop
@@ -535,7 +542,7 @@ def RowOK (s : State) (id : Nat) : VRec → Prop
   | .app h args => ((0 < h ∧ h < id) ∧ ∀ x ∈ args, 0 < x ∧ x < id) ∧ args ≠ [] ∧
       ∃ rh, s.vals[h]? = some rh ∧ rh.isApp = false
   | .proj _ _ v => 0 < v ∧ v < id
-  | .thunk n f => (∃ e, s.nodes[n]? = some e) ∧ FrOK s id f
+  | .thunk n f => (∃ e, s.nodes[n]? = some e ∧ e.row.isAL = true) ∧ FrOK s id f
 
 /-- **The store invariant.**  `vnodup`, `fnodup`: the stores are hash-consed. -/
 structure State.WF (s : State) : Prop where
@@ -610,8 +617,8 @@ theorem RowOK.mono {s s' : State} {id : Nat} {r : VRec} (hle : s.Le s') (h : Row
     exact ⟨h1, h2, rh, hle.vals hd rh h3, h4⟩
   | proj _ _ v => exact h
   | thunk n f =>
-    obtain ⟨⟨e, he⟩, hf⟩ := h
-    exact ⟨⟨e, hle.nodes n e he⟩, hf.mono hle (Nat.le_refl _)⟩
+    obtain ⟨⟨e, he, hal⟩, hf⟩ := h
+    exact ⟨⟨e, hle.nodes n e he, hal⟩, hf.mono hle (Nat.le_refl _)⟩
 
 /-- The value ids of a well-formed row are below it. -/
 theorem RowOK.kids {s : State} {id : Nat} {r : VRec} (h : RowOK s id r) :
@@ -663,7 +670,7 @@ theorem absRow_ext {s s' : State} (hwf : s.WF) (hle : s.Le s') {id : Nat} {r : V
     simp only [absRow]
     rw [absN_ext hwf.nodes hle.atoms hle.nodes n e he, henv f hf hg]
   | thunk n f =>
-    obtain ⟨⟨e, he⟩, hf⟩ := hr
+    obtain ⟨⟨e, he, -⟩, hf⟩ := hr
     simp only [absRow]
     rw [absN_ext hwf.nodes hle.atoms hle.nodes n e he, henv f hf hg]
   | app hd args =>

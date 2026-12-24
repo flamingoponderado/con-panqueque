@@ -431,7 +431,7 @@ theorem sim_core {ops : AtomOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
   rw [rowD_of hr]
   cases r with
   | thunk n f =>
-    obtain ⟨⟨e, he⟩, fr0, hfr, -⟩ := hok
+    obtain ⟨⟨e, he, -⟩, fr0, hfr, -⟩ := hok
     have hXt : X = .thunk (absN s0.atoms s0.nodes n) (absF s0 f).inst (absF s0 f).slots := by
       rw [hX]; simp only [absRow, absEnv_of hfr, absF_of hfr]
     have hE := absN_eq (a := s0.atoms) (hI0.wf.nodes.kids n e he) he
