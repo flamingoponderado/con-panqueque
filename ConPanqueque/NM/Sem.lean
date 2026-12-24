@@ -444,6 +444,9 @@ soundness is stated on the result alone. -/
 structure Machine where
   Val : Type
   rb : Val → Expr
+  /-- the side conditions under which an operation's claim holds of a value: well formed and
+  resolving in the environment (for the concrete machine `Val.WF`, not `dummy`, `Val.Res`) -/
+  Ok : Env → Val → Prop
   /-- evaluate node `e` (level parameters `ps` at `us`) in the value environment `vs` -/
   Eval : Env → Expr → List Name → List Level → List Val → Val → Prop
   /-- weak head normal form / forcing (β, ι, projection, literals, and δ where it unfolds) -/
@@ -471,18 +474,23 @@ def Machine.rbClosure (K : Machine) (e : Expr) (ps : List Name) (us : List Level
 
 /-- **The per-operation soundness statements**, at one environment and one model.  These are
 the proof obligations of the semantic layer; each is stated as a row, so each is
-context-independent and survives growth. -/
+context-independent and survives growth.  Each takes the side conditions `Ok` of its inputs
+and returns those of its outputs; the top-level entries take the front door's guards. -/
 structure MachineSound (K : Machine) (env : Env) (M : Name → List Nat → V) : Prop where
-  eval : ∀ {e ps us vs v}, K.Eval env e ps us vs v → RedRow M (K.rbClosure e ps us vs) (K.rb v)
-  whnf : ∀ {v v'}, K.Whnf env v v' → RedRow M (K.rb v) (K.rb v')
-  unfold : ∀ {v v'}, K.Unfold env v v' → RedRowU M (K.rb v) (K.rb v')
-  conv : ∀ {a b}, K.Conv env a b → ConvRow M (K.rb a) (K.rb b)
-  convTy : ∀ {a b}, K.ConvTy env a b → ConvRow M (K.rb a) (K.rb b)
-  infer : ∀ {e ps us vs t}, K.Infer env e ps us vs t →
-    InferRow M (K.rbClosure e ps us vs) (K.rb t)
-  ensureSort : ∀ {t u}, K.EnsureSort env t u → RedRow M (K.rb t) (.sort u)
-  evalTop : ∀ {e v}, K.EvalTop env e v → RedRow M e (K.rb v)
-  inferTop : ∀ {e t}, K.InferTop env e t → InferRow M e (K.rb t)
+  eval : ∀ {e ps us vs v}, (∀ x ∈ vs, K.Ok env x) → K.Eval env e ps us vs v →
+    RedRow M (K.rbClosure e ps us vs) (K.rb v) ∧ K.Ok env v
+  whnf : ∀ {v v'}, K.Ok env v → K.Whnf env v v' → RedRow M (K.rb v) (K.rb v') ∧ K.Ok env v'
+  unfold : ∀ {v v'}, K.Ok env v → K.Unfold env v v' →
+    RedRowU M (K.rb v) (K.rb v') ∧ K.Ok env v'
+  conv : ∀ {a b}, K.Ok env a → K.Ok env b → K.Conv env a b → ConvRow M (K.rb a) (K.rb b)
+  convTy : ∀ {a b}, K.Ok env a → K.Ok env b → K.ConvTy env a b → ConvRow M (K.rb a) (K.rb b)
+  infer : ∀ {e ps us vs t}, (∀ x ∈ vs, K.Ok env x) → K.Infer env e ps us vs t →
+    InferRow M (K.rbClosure e ps us vs) (K.rb t) ∧ K.Ok env t
+  ensureSort : ∀ {t u}, K.Ok env t → K.EnsureSort env t u → RedRow M (K.rb t) (.sort u)
+  evalTop : ∀ {e v}, e.looseBVarsBounded 0 = true → e.hasFvar = false →
+    e.constsResolve env = true → K.EvalTop env e v → RedRow M e (K.rb v) ∧ K.Ok env v
+  inferTop : ∀ {e t}, e.looseBVarsBounded 0 = true → e.hasFvar = false →
+    e.constsResolve env = true → K.InferTop env e t → InferRow M e (K.rb t) ∧ K.Ok env t
 
 /-- **What the new front door runs on a theorem or definition record.** -/
 def Machine.AcceptsRec (K : Machine) (env : Env) (cv : ConstantVal) (value : Expr)
@@ -518,9 +526,10 @@ theorem rows_of_accepts {K : Machine} {M : Name → List Nat → V}
   have hsort : ∀ φ : Name → Nat, WellDenoted M φ σ₀ ρ₀ cv.type ∧
       eval M φ σ₀ ρ₀ cv.type ∈ˢ (univ (u.eval φ) : V) := by
     intro φ
-    obtain ⟨hftT, hsub, hrow⟩ := hs.inferTop hiT φ 0 hfT
+    obtain ⟨hrowT, hokT⟩ := hs.inferTop g.closed g.nofvar g.resolve hiT
+    obtain ⟨hftT, hsub, hrow⟩ := hrowT φ 0 hfT
     obtain ⟨hwd, hgs, hm⟩ := hrow σ₀ (fvarsOk_of_nil hnT)
-    obtain ⟨-, -, hred⟩ := hs.ensureSort hsT φ 0 hftT
+    obtain ⟨-, -, hred⟩ := hs.ensureSort hokT hsT φ 0 hftT
     have heq := (hred σ₀ (fvarsOk_of_nil (leaves_nil_of_sub hsub hnT)) hgs.1 hgs.2.ne_pt).2
     rw [heq, eval_sort] at hm
     exact ⟨hwd, hm⟩
@@ -528,13 +537,15 @@ theorem rows_of_accepts {K : Machine} {M : Name → List Nat → V}
   · obtain ⟨hwdT, hmT⟩ := hsort φ
     have hTy : IsTy (eval M φ σ₀ ρ₀ cv.type) := IsTy_of_mem_univ hmT
     -- the value's inferred type
-    obtain ⟨hfvT, hsubV, hrowV⟩ := hs.inferTop hiV φ 0 hfV
+    obtain ⟨hrowV', hokV⟩ := hs.inferTop gv.closed gv.nofvar gv.resolve hiV
+    obtain ⟨hfvT, hsubV, hrowV⟩ := hrowV' φ 0 hfV
     obtain ⟨hwdV, hgV, hmV⟩ := hrowV σ₀ (fvarsOk_of_nil hnV)
     -- the declared type's value
-    obtain ⟨hfTv, hsubT, hredT⟩ := hs.evalTop heT φ 0 hfT
+    obtain ⟨hredT', hokTv⟩ := hs.evalTop g.closed g.nofvar g.resolve heT
+    obtain ⟨hfTv, hsubT, hredT⟩ := hredT' φ 0 hfT
     obtain ⟨hwTv, heqT⟩ := hredT σ₀ (fvarsOk_of_nil hnT) hwdT hTy.ne_pt
     -- the conversion, between two types
-    have heq := hs.convTy hconv φ 0 hfvT hfTv σ₀
+    have heq := hs.convTy hokV hokTv hconv φ 0 hfvT hfTv σ₀
       (fvarsOk_of_nil (leaves_nil_of_sub hsubV hnV)) (fvarsOk_of_nil (leaves_nil_of_sub hsubT hnT))
       hgV.1 hwTv hgV.2.ne_pt (heqT ▸ hTy.ne_pt)
     exact ⟨⟨hwdT, hTy⟩, hwdV, by rw [heqT, ← heq]; exact hmV⟩

@@ -57,7 +57,9 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Eval.lean` | `eval`, `evalSp`, `mkApp`, `eval_rb`, `eval_sound`, `eval_den` | done (315) |
 | `NM/Step.lean` | `betaStep`, `zetaStep`, `deltaBody`, `projStep` and their rows | done (311) |
 | `NM/Whnf0.lean` | pilot of the fuel induction: memo-free, ι-free cheap whnf-core | done (287) |
-| `NM/Canon.lean` | canonical forms, decidable equality of values, `vd`, `fresh` (PO-1) | to do |
+| `NM/Canon.lean` | `Val.beq`, `DecidableEq Val` | done (118); canonical forms, `vd`, `fresh` (PO-1) to do |
+| `NM/Res.lean` | `Val.Res`, supports, resolution kept by `eval` and the steps, monotone | done (382) |
+| `NM/Ok.lean` | `Val.Good`, `EvalRel`, the `eval`/`evalTop` fields of `MachineSound` | done (70) |
 | `NM/State.lean` | machine state, monad, `Inv`, `stable`, `mono`, supports | to do |
 | `NM/Whnf.lean` | `whnfCore`, `whnf`, `unfold` with memos | to do |
 | `NM/Iota.lean`, `NM/Lit.lean` | ι (three cases, K, rescues), literal acceleration | to do |
@@ -212,7 +214,42 @@ Open design problems, in order of concern:
    (nested inductive; by hand, M3).
 4. **Supports** for cache survival (invariant 6) are not started.
 
-## 8. Status
+## 8. Changes fed back to the prototype
+
+### 8.1 `subst` must not reduce below the root (replaces the APP case of `subst_go`, §3.9)
+
+Variant to prove (A), "raw spine":
+
+- **What is built.** In `subst_go`, for `APP(h; a1..ak)` let `h' = go(h)`, `ai' = go(ai)`.
+  If `h'` is not `V_LAM` and not `V_THUNK`: `mk_app(h', [a1'..ak'])` as today. Otherwise, and
+  only when this `APP` is NOT the root value passed to `subst`: build the spine
+  `raw_app(h'; a1'..ak')`, i.e. a `V_APP` whose head is the `V_LAM`/`V_THUNK` (hash-consed on
+  head and arguments like any `V_APP`; if `h'` is itself a raw spine, extend it). No `apply`,
+  no `whnf_core`, no β. At the root, `apply_all(h', args')` as today.
+- **Readback.** Unchanged: `mkAppN (rb h') [rb a1' .. rb ak']`. With it
+  `rb (subst t xc a) = (rb t)[xc := rb a]` holds syntactically below the root, and at the root
+  up to one `RedRow` (β at the head of a type, which is never the point).
+- **When it is forced.** A raw spine is "reducible by core": `core_step` gets the case
+  `APP with head V_LAM or V_THUNK → some(apply_all(head, args))`, memoised in `wcc` like a
+  thunk. Nothing else changes, provided every consumer that reads `head_of(v)` expecting a
+  constant, variable or projection has passed `v` through `whnf_core` first. Places to check
+  in the prototype: `unfoldable`/`unfold`, `iota`, `reduce_nat`, `lazy_delta`'s same-head
+  comparison, `infer_val(APP)` (fine as is: `infer_val(V_LAM)` is the `V_LAMTY`),
+  `fast_class`. Section 1.7's invariant "the head is never `V_LAM`/`V_THUNK`" becomes "except
+  in raw spines, which only `subst` builds".
+- L1 needs no new constructor: `Val.app` already admits any head and `rb_mkApp` holds for
+  every head.
+
+Cheaper to prove, possibly slower (B), "no `subst`": in `pi_cod(V_LAMTY w, x)` with
+`x ≠ xc`, return `infer(body, open(body, frame(w), x), full = false)` (memoised by `tyt` on the
+frame). Its row is the ordinary inference row at the actual frame; no substitution lemma on
+values is needed at all. Cost: one inference of the body per distinct argument.
+
+Neither is proved yet (unit 3 of stage 2).
+
+### 8.2 Nothing else so far.
+
+## 9. Status
 
 Build: `lake build ConPanqueque.NM`, 0 errors, 0 `sorry`; axioms of every theorem below are
 `propext`, `Classical.choice`, `Quot.sound`.
@@ -241,6 +278,22 @@ Build: `lake build ConPanqueque.NM`, 0 errors, 0 `sorry`; axioms of every theore
 - `whnfCore_applyAll_sound`, `whnfCore_sound : whnfCore n env v = some r → RedRow m.M v.rb
   r.rb ∧ r.OK` (fragment: no memo, no ι, no literals).
 - `Sem.lean` as before, with `Core.Run`.
+
+Stage 2, unit 1 (done):
+
+- `DecidableEq Val` from `Val.beq_iff : a.beq b = true ↔ a = b`.
+- `Val.Res.rb : v.Res env → Res env v.rb`, `Val.Res.supp : v.Res env → Supp env v.rb`
+  (with `leaves_res`, the induction SEMANTICS §5 risk 8 asked for), `Val.Res.mono`,
+  `eval_res`, `betaStep_res`, `zetaStep_res`, `deltaBody_res`, `projStep_res`.
+- `MachineSound` restated: `Machine.Ok`, every field takes `Ok` of its inputs and returns `Ok`
+  of its outputs, the top entries take the guards; `rows_of_accepts`, `accepts_of_machine`,
+  `core_model` unchanged in statement and still proved.
+- `evalRel_sound`, `evalTop_sound`: the `eval` and `evalTop` fields for the concrete `eval`.
+
+Stage 2, not started: unit 2 (ι, literals, `Quot`, lazy δ, full `whnf`), unit 3 (inference),
+unit 4 (conversion), unit 5 (driver, `nm_model`). **Next unit: 2**, beginning with ι on a
+constructor-headed major (`Red.iota_sound`, `IotaSound.lean:923`; its hypotheses have not yet
+been compared with §3.7).
 
 **Stated only:** nothing in Lean. Sections 4 (items 3, 6, 7), 6 and 7 of this note are plans.
 
