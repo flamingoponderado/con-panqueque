@@ -312,15 +312,16 @@ def inferProjS (env : Env) (wh : Val → M σ Val) (inf : Val → M σ TVal)
 
 theorem inferProjS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
     {inf : Val → M σ TVal} {guard : ProjEntry → List Level → M σ Bool}
-    (hwh : RedFnS m d I wh) (hinf : InfFnS m d I inf)
+    (hwh : RedFnS m d I wh)
     (hguard : ∀ entry us, Triple I (guard entry us) fun r => r = true →
       ∀ φ, ProjGuardSem env m.M φ entry us)
-    {s : Name} {i : Nat} {subj : Val} (hv : (Val.proj s i subj).GoodAt env d) :
+    {s : Name} {i : Nat} {subj : Val} (hv : (Val.proj s i subj).GoodAt env d)
+    (hinf : Triple I (inf subj) fun T => TClaim m.M d subj.rb T ∧ T.GoodAt env d) :
     Triple I (inferProjS env wh inf guard s i subj) fun T =>
       TClaim m.M d (Val.proj s i subj).rb T ∧ T.GoodAt env d := by
   have hsubj := proj_good_inv hv
   unfold inferProjS
-  refine Triple.bind (hinf subj hsubj) fun T hT => ?_
+  refine Triple.bind hinf fun T hT => ?_
   split
   · rename_i tp
     obtain ⟨hrow, htpG⟩ := hT

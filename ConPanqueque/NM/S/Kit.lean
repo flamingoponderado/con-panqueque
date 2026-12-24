@@ -41,6 +41,24 @@ def InfPFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
   ∀ v, v.GoodAt env d → Triple I (infp v) fun p =>
     TClaim m.M d v.rb p.1 ∧ p.1.GoodAt env d ∧ PendInv m d v.rb p.1 p.2
 
+/-- The claim of an inference function that is told which node, under which frame, its subject
+is the value of (the node walk of inference types the node; PO-35, L2-ARCH decision 7). -/
+def InfEFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (inf : Expr → Frame → Val → M σ TVal) : Prop :=
+  ∀ e fr v, EvOk env d e fr → eval e fr = some v → v.GoodAt env d →
+    Triple I (inf e fr v) fun T => TClaim m.M d v.rb T ∧ T.GoodAt env d
+
+/-- The value walk: the node is ignored. -/
+theorem InfFnS.toE {env : Env} {m : EnvModel V env} {d : Nat} {I : σ → Prop}
+    {inf : Val → M σ TVal} (h : InfFnS m d I inf) : InfEFnS m d I fun _ _ v => inf v :=
+  fun _ _ v _ _ hv => h v hv
+
+/-- The arguments of a spine walk: each value with the computation of its type. -/
+def ArgsOk {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (as : List (Val × M σ TVal)) : Prop :=
+  ∀ a ∈ as, a.1.GoodAt env d ∧
+    Triple I a.2 fun T => TClaim m.M d a.1.rb T ∧ T.GoodAt env d
+
 /-- The type without its origin. -/
 def dropOg (infp : Val → M σ (TVal × Pend)) (v : Val) : M σ TVal :=
   infp v >>= fun p => pure p.1

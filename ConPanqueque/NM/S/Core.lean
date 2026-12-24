@@ -20,13 +20,15 @@ open ConLeche.Model.Rules ConLeche.Rules
 universe w
 variable {V : Type w} [SetTheory V]
 
-/-- **The engine on one record**, stateful. -/
+/-- **The engine on one record**, stateful: the type and the value are typed as NODES under
+the root frame (`nm_check`: `infer(ty, fr, 1)`, `infer(vl, fr, 1)`), then the value's type is
+checked against the type's value. -/
 def engineRecordS (P : Policy) (env : Env) (k n : Nat) (cv : ConstantVal) (value : Expr)
     (isThm : Bool) : M St Bool :=
   match eval cv.type (Frame.root Inst.id) with
   | none => M.fail
   | some T =>
-    inferS P (machineOracleS P env k) env n T >>= fun TT =>
+    dropN (inferNS P (machineOracleS P env k) env n) cv.type (Frame.root Inst.id) >>= fun TT =>
       match TT with
       | .val tT =>
         whnfS P (machineOracleS P env k) env n tT >>= fun w =>
@@ -36,7 +38,9 @@ def engineRecordS (P : Policy) (env : Env) (k n : Nat) (cv : ConstantVal) (value
             else
               match eval value (Frame.root Inst.id) with
               | none => M.fail
-              | some v => checkValS P (machineOracleS P env k) env n v T
+              | some v =>
+                dropN (inferNS P (machineOracleS P env k) env n) value (Frame.root Inst.id) >>=
+                  fun Tv => checkS P (machineOracleS P env k) env (n + 1) v Tv T
           | _ => pure false
       | .lamTy .. => M.fail
 
@@ -65,7 +69,12 @@ theorem engineRecordS_sound {P : Policy} {env : Env} (m : EnvModel V env)
   rename_i T hT
   have hTG : ∀ d, T.rb = cv.type ∧ T.GoodAt env d := fun d =>
     evalClosed_good (d := d) g.closed g.resolve g.nofvar hT
-  refine Triple.bind ((inferCheckS_sound m hin hO n).1 0 T (hTG 0).2) fun TT hTT => ?_
+  have hroot : ∀ {e : Expr}, e.looseBVarsBounded 0 = true → Verify.Res env e → e.hasFvar = false →
+      EvOk env 0 e (Frame.root Inst.id) := fun hcl hr hF =>
+    ⟨⟨trivial, Covers.of_closed hcl _⟩, hr, hF, trivial, trivial⟩
+  have hN := (inferNPCheckS_sound (P := P) m hin hO n).2.1 0
+  have hTT' := (hN.toE) _ _ T (hroot g.closed g.resolve g.nofvar) hT (hTG 0).2
+  refine Triple.bind hTT' fun TT hTT => ?_
   split
   · rename_i tT
     obtain ⟨hrowT, htTG⟩ := hTT
@@ -91,8 +100,13 @@ theorem engineRecordS_sound {P : Policy} {env : Env} (m : EnvModel V env)
         · exact Triple.fail
         · rename_i v hv'
           obtain ⟨hvrb, hvG⟩ := evalClosed_good (d := 0) gv.closed gv.resolve gv.nofvar hv'
-          have hck := (stepOracleS_sound (P := P) m hin hO (cv := fun _ _ => M.fail)
-            (fun _ _ _ _ _ => Triple.fail) n 0).check hvG (hTG 0).2
+          have hck : Triple (St.Inv env m.M)
+              (dropN (inferNS P (machineOracleS P env k) env n) value (Frame.root Inst.id) >>=
+                fun Tv => checkS P (machineOracleS P env k) env (n + 1) v Tv T)
+              fun r => r = true → ChkAt m.M 0 v.rb T.rb :=
+            Triple.bind (hN.toE _ _ v (hroot gv.closed gv.resolve gv.nofvar) hv' hvG)
+              fun Tv ⟨h1, h2⟩ =>
+                (inferNPCheckS_sound (P := P) m hin hO (n + 1)).2.2 0 v Tv T hvG (hTG 0).2 h1 h2
           refine Triple.mono hck fun r hr h => ⟨fun φ => ?_, fun ht φ => ?_⟩
           · obtain ⟨hwdT, hmT⟩ := hsort φ
             have hTy : IsTy (Sem.eval m.M φ σ₀ ρ₀ cv.type) := IsTy_of_mem_univ hmT

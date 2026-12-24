@@ -500,10 +500,12 @@ def fixtureAtS (path : String) (expect : List (String × String)) (P : Policy :=
 def noOrg : Policy := ⟨fun st => { st with org := [] },
   fun st => { (St.Sub.refl st) with org := fun _ h => nomatch h }⟩
 
+-- oracle level 28: with the node walk of inference (`inferNS`) a value typed through its node
+-- costs one more level than at the value walk, and the theorem needs more than the default 24
 #eval fixtureAtS "ConPanqueque/NM/SmokeData/loop_unfolded_once_reduced.ndjson"
-  [("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.add", "H")]
+  [("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.add", "H")] Policy.keep 28
 #eval fixtureAtS "ConPanqueque/NM/SmokeData/loop_unfolded_once_reduced.ndjson"
-  [("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.add", "H"), ("loop_unfolded_once", "E")] noOrg
+  [("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.add", "H"), ("loop_unfolded_once", "E")] noOrg 28
 
 /-! ## §20.2: the origin of a λ-type stored with the type in `tyf` -/
 
