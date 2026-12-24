@@ -1,5 +1,6 @@
 import ConPanqueque.NM.S.Knot
 import ConPanqueque.NM.S.ConvEta
+import ConPanqueque.NM.S.ClosCongr
 
 /-!
 # NM/S/Conv: conversion of the stateful machine with the pair caches, and the closed knot
@@ -14,7 +15,7 @@ import ConPanqueque.NM.S.ConvEta
 3. `neg`: one entry per pair, `none` (an untyped `false`) or `some T`.  Any entry answers an
    UNTYPED query `false`; a typed entry answers the query at the identical type `false`
    (`negHit`).  A negative entry has no row: the answer `false` carries no claim.
-4. `convMainS`: one-sided proof irrelevance on the unreduced left side (skipped when both
+4. `convMainS`: closure congruence (`sameClosS`, PROOF-ARCH §17.2), then one-sided proof irrelevance on the unreduced left side (skipped when both
    sides are a sort or a `∀`-closure by tag), cheap `whnf_core` of both, `lazy_delta`.
 5. on `true`: write `pos` at the query's type (an untyped entry already there would have
    answered); on `false`: write `neg` at the query's type, except that an untyped `false`
@@ -123,12 +124,16 @@ def convTS : Nat → Val → Val → Option Val → M St Bool
           getNeg a b >>= fun q =>
             if negHit q A then pure false
             else
-              ((if a.isSortPi && b.isSortPi then pure false else O.isProof a) >>= fun pr =>
-                match pr with
+              (sameClosS (inferS P O env n) O.isProof (convUS n) a b >>= fun sc =>
+                match sc with
                 | true => pure true
                 | false =>
-                  whnfCoreS P O env n true a >>= fun a₁ =>
-                    whnfCoreS P O env n true b >>= fun b₁ => lazyS n a₁ b₁ A) >>= fun r =>
+                  (if a.isSortPi && b.isSortPi then pure false else O.isProof a) >>= fun pr =>
+                    match pr with
+                    | true => pure true
+                    | false =>
+                      whnfCoreS P O env n true a >>= fun a₁ =>
+                        whnfCoreS P O env n true b >>= fun b₁ => lazyS n a₁ b₁ A) >>= fun r =>
                 (match r with
                   | true => putPos P a b A
                   | false => if A.isNone && q.isSome then pure () else putNeg P a b A) >>=
@@ -210,26 +215,34 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       -- the main computation, at every depth at which the query is in scope
       have hmain : ∀ d, (a.GoodAt env d ∧ b.GoodAt env d ∧ ∀ T, A = some T → T.GoodAt env d) →
           Triple (St.Inv env m.M)
-            ((if a.isSortPi && b.isSortPi then pure false else O.isProof a) >>= fun pr =>
-              match pr with
+            (sameClosS (inferS P O env n) O.isProof (convUS P O env n) a b >>= fun sc =>
+              match sc with
               | true => pure true
               | false =>
-                whnfCoreS P O env n true a >>= fun a₁ =>
-                  whnfCoreS P O env n true b >>= fun b₁ => lazyS P O env n a₁ b₁ A)
+                (if a.isSortPi && b.isSortPi then pure false else O.isProof a) >>= fun pr =>
+                  match pr with
+                  | true => pure true
+                  | false =>
+                    whnfCoreS P O env n true a >>= fun a₁ =>
+                      whnfCoreS P O env n true b >>= fun b₁ => lazyS P O env n a₁ b₁ A)
             fun r => r = true → TcAt m.M d a.rb b.rb (A.map Val.rb) := by
         intro d ⟨ha, hb, hA⟩
-        have hpr : Triple (St.Inv env m.M)
-            (if a.isSortPi && b.isSortPi then pure false else O.isProof a)
-            fun r => r = true → PtAt m.M d a.rb := by
-          split
-          · exact Triple.pure fun h => nomatch h
-          · exact (hO d).isProof ha
-        refine Triple.bind hpr fun pr hpr => ?_
+        refine Triple.bind (sameClosS_sound m (hinf.1 d) (fun v hv => (hO d).isProof hv) (ihU d)
+          ha hb) fun sc hsc => ?_
         split
-        · exact Triple.pure fun _ => (hpr rfl).tc _ _
-        · refine Triple.bind ((hmach d).2.1 true a ha) fun a₁ ⟨hra, haG⟩ => ?_
-          refine Triple.bind ((hmach d).2.1 true b hb) fun b₁ ⟨hrb, hbG⟩ => ?_
-          exact (ihL d a₁ b₁ A haG hbG hA).mono fun r hr h => TcAt.red hra hrb (hr h)
+        · exact Triple.pure fun _ => (hsc rfl).tc _
+        · have hpr : Triple (St.Inv env m.M)
+              (if a.isSortPi && b.isSortPi then pure false else O.isProof a)
+              fun r => r = true → PtAt m.M d a.rb := by
+            split
+            · exact Triple.pure fun h => nomatch h
+            · exact (hO d).isProof ha
+          refine Triple.bind hpr fun pr hpr => ?_
+          split
+          · exact Triple.pure fun _ => (hpr rfl).tc _ _
+          · refine Triple.bind ((hmach d).2.1 true a ha) fun a₁ ⟨hra, haG⟩ => ?_
+            refine Triple.bind ((hmach d).2.1 true b hb) fun b₁ ⟨hrb, hbG⟩ => ?_
+            exact (ihL d a₁ b₁ A haG hbG hA).mono fun r hr h => TcAt.red hra hrb (hr h)
       refine Triple.bind (Triple.all (hmain d ⟨ha, hb, hA⟩) hmain) fun r hr => ?_
       have hstore : Triple (St.Inv env m.M)
           (match r with

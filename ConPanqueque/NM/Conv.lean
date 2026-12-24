@@ -1,4 +1,5 @@
 import ConPanqueque.NM.ConvEta
+import ConPanqueque.NM.ClosCongr
 
 /-!
 # NM/Conv: conversion of the memo-free machine, and the closed knot
@@ -25,20 +26,24 @@ section Machine
 variable (O : Oracle) (env : Env)
 
 mutual
-/-- **`conv_t`/`conv_main`**, without memo: identity, one-sided proof irrelevance on the
-unreduced left side, cheap `whnf_core` of both sides, `lazy_delta`. -/
+/-- **`conv_t`/`conv_main`**, without memo: identity, closure congruence (`sameClos`), one-sided
+proof irrelevance on the unreduced left side, cheap `whnf_core` of both sides, `lazy_delta`. -/
 def convT : Nat → Val → Val → Option Val → Option Bool
   | 0, _, _, _ => none
   | n + 1, a, b, A =>
     if a = b then some true
     else
-      match O.isProof a with
+      match sameClos (inferM O env n) O.isProof (convUM n) a b with
       | none => none
       | some true => some true
       | some false =>
-        match whnfCoreM O env n true a, whnfCoreM O env n true b with
-        | some a₁, some b₁ => lazyM n a₁ b₁ A
-        | _, _ => none
+        match O.isProof a with
+        | none => none
+        | some true => some true
+        | some false =>
+          match whnfCoreM O env n true a, whnfCoreM O env n true b with
+          | some a₁, some b₁ => lazyM n a₁ b₁ A
+          | _, _ => none
 /-- **`lazy_delta`**, one round per unit of fuel. -/
 def lazyM : Nat → Val → Val → Option Val → Option Bool
   | 0, _, _, _ => none
@@ -84,14 +89,19 @@ theorem conv_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ φ, 
         exact ConvAt.tc (fun φ => DefEq.refl_sound) _
       · split at h
         · exact nomatch h
-        · rename_i hp
-          exact ((hO d).isProof ha hp).tc _ _
+        · rename_i hsc
+          exact (sameClos_sound m (hinf.1 d) (fun v hv hp => (hO d).isProof hv hp) (ihU d) ha hb
+            hsc).tc _
         · split at h
-          · rename_i a₁ b₁ ha₁ hb₁
-            obtain ⟨hra, haG⟩ := (hmach d).2.1 true a a₁ ha ha₁
-            obtain ⟨hrb, hbG⟩ := (hmach d).2.1 true b b₁ hb hb₁
-            exact TcAt.red hra hrb (ihL d a₁ b₁ A haG hbG hA h)
           · exact nomatch h
+          · rename_i hp
+            exact ((hO d).isProof ha hp).tc _ _
+          · split at h
+            · rename_i a₁ b₁ ha₁ hb₁
+              obtain ⟨hra, haG⟩ := (hmach d).2.1 true a a₁ ha ha₁
+              obtain ⟨hrb, hbG⟩ := (hmach d).2.1 true b b₁ hb hb₁
+              exact TcAt.red hra hrb (ihL d a₁ b₁ A haG hbG hA h)
+            · exact nomatch h
     · have := lazyStep_sound m hin (cv := convT O env n) (loop := lazyM O env n)
         (more := moreStep env (convT O env n) (convUM O env n) (whnfM O env n) (applyAllM O env n)
           (inferM O env n) (checkM O env n) (inferIOM O env n)) (cu := convUM O env n) (wh := whnfM O env n)

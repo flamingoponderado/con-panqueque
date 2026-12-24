@@ -27,6 +27,7 @@ import ConPanqueque.NM.ConvKit
 import ConPanqueque.NM.ConvRules
 import ConPanqueque.NM.Unit
 import ConPanqueque.NM.ConvEta
+import ConPanqueque.NM.ClosCongr
 import ConPanqueque.NM.Conv
 import ConPanqueque.NM.Core
 import ConPanqueque.NM.S.Monad
@@ -45,6 +46,7 @@ import ConPanqueque.NM.S.Infer
 import ConPanqueque.NM.S.Knot
 import ConPanqueque.NM.S.ConvRules
 import ConPanqueque.NM.S.ConvEta
+import ConPanqueque.NM.S.ClosCongr
 import ConPanqueque.NM.S.Conv
 import ConPanqueque.NM.S.Core
 

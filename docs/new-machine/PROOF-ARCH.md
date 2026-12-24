@@ -80,7 +80,8 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided` (projection head; string literal vs `String.ofList`), `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (905) |
 | `NM/Unit.lean` | `unitLikeM` (`unit_like`: a `∀` into a unit-like type; an η family whose fields are propositions or unit-like), `propTypeM`, `unitFieldsM`, `unitShapeM`, `unitLikeM_sound : UlFn m (unitLikeM env wh inf f)` (con-leche's `UnitLikeSem` at every depth), `UnitLike.red`, `UnitLike.of_prop`, `DefEqExpand.of_unit` | done (294) |
 | `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `extMore` (S6 recursor η and the partially applied constructor of S7, as extensionality at the type), `unitRule` (S8), `convArgs_list`, `moreStep` | done (270) |
-| `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (167) |
+| `NM/ClosCongr.lean` | closure congruence (section 17.2): `eval_instantiateList_congr`, `fvarLeaves_instantiateList_of_loose`, `ValEqSem`, `DefEqSemU.closCongr`, `Val.closParts`, `pairEq`, `entriesEq`, `sameClos`, `sameClos_sound : EqUAt` | done (340) |
+| `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (180) |
 | `NM/UF.lean` | union-find | dropped (section 16.7) |
 | `NM/S/Monad.lean` | the machine's monad `M σ α` (ok / out of budget / error), `M.probe`, the Hoare triple `Triple I c Q` and its rules | done (163) |
 | `NM/S/Kit.lean` | the contracts of the stateful operations (`RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (116) |
@@ -98,7 +99,8 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/S/Knot.lean` | `case3S`, `isProofS` (`prf`, cheap filter), `majorIsProofS`, `checkValS`, `stepOracleS`, `oracleAtS_sound` | done (243) |
 | `NM/S/ConvRules.lean` | `convPiS`, `extRuleS`, `lamsRuleS`, `convUStepS`, `appRuleS`, `natRuleS`, `unfoldS`, `oneSidedS`, `deltaPhaseS`, `lazyStepS` | done (841) |
 | `NM/S/ConvEta.lean` | `setaRuleS`, `extMoreS`, `unitRuleS`, `moreStepS` | done (247) |
-| `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (283) |
+| `NM/S/ClosCongr.lean` | `pairEqS`, `entriesEqS`, `sameClosS`, `sameClosS_sound` | done (137) |
+| `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (296) |
 | `NM/S/Core.lean` | `engineRecordS`, `checkRecordS`, `checkRecordS_sound`, `nmCoreS` (tables retained across declarations, any flush policy), `nm_modelS` | done (164) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (180) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
@@ -1398,7 +1400,7 @@ walk; it never consults `neg`, `prf` or a conversion verdict's `false`.
 
 ### 16.7 Not proved, with the exact obstacle
 
-1. **Cheap grade at an applied lambda (`IO_BETA`), as the prototype does it: not provable.**
+1. (Variant (i) below is now PROVED: section 17.1.) **Cheap grade at an applied lambda (`IO_BETA`), as the prototype does it: not provable.**
    The full walk needs for `(λ x. b) a …` a type with the full claim `InferAt` (the type
    graded, the value a member). Cheap inference of `b[a]` gives `InferSemIO`: `IORelN`, which
    is "the value is the point, OR a member of a graded type, OR hereditarily so at a `∀`".
@@ -1413,7 +1415,7 @@ walk; it never consults `neg`, `prf` or a conversion verdict's `false`.
    8.1 describes; the prototype deleted `subst`); (ii) a third `TVal` grade carrying
    `GradedAt ∧ InferIOAt`, usable only where the consumer needs `IORel` (typed conversion's
    type argument, the guard rows), not for `check_arg`. Neither is done.
-2. **Closure congruence (`same_closure`): not provable as specified.** The claim needed is
+2. (The weakest provable variant below is now PROVED, with a both-proofs case: section 17.2.) **Closure congruence (`same_closure`): not provable as specified.** The claim needed is
    `ConvAt (clos e xs) (clos e ys)`: equal values when both closures are well denoted. Entry
    verdicts `conv_t(p, q, 0)` are conditional on `p` and `q` being well denoted and neither
    the point, and well-denotedness of a closure does not give that of its frame entries (an
@@ -1449,8 +1451,9 @@ Not replayable, and not because of the tables:
 
 ## 17. Stage 4: the two rules the measurements require
 
-Status: section 17.1 proved in both machines (0 `sorry`; `nm_model`, `nm_modelS` on `propext`,
-`Classical.choice`, `Quot.sound`).
+Status: sections 17.1 and 17.2 proved in both machines (0 `sorry`; `nm_model`, `nm_modelS` on
+`propext`, `Classical.choice`, `Quot.sound`). Smoke cases for both: `NM/Smoke.lean`, "Stage 4
+rules".
 
 ### 17.1 Application walk at a λ-typed head: `subst` on type values (8.1 variant A; replaces 13 item 1, 8.3 item 1, 16.7 item 1)
 
@@ -1533,3 +1536,60 @@ and (b) `Val.app` admits any head.
 when that level differs from `vds(slots)` (then it is a `tyf` miss); the same lemma would
 give "type at `xc`, substitute the fresh variable" there, not done. The cheap grade
 (`inferIOM`) is unchanged ("β first").
+
+### 17.2 Closure congruence (`same_closure`; replaces 16.7 item 2)
+
+**The rule as proved** (`sameClos`/`sameClosS`, `NM/ClosCongr.lean`, `NM/S/ClosCongr.lean`),
+run in `conv_t` right after the identity test (and, in the stateful machine, after the
+`pos`/`neg` reads), BEFORE `is_proof` and before any reduction; its `true` is written to `pos`
+like any other:
+
+```
+same_closure(a, b):                       -- a, b: V_LAM, V_PI or V_THUNK
+   need node(a) == node(b) and inst(a) == inst(b)          else false
+   frames entry by entry, left to right (different lengths: false):
+      pair(p, q):
+         p == q                         -> true                    (identity; includes dummy/dummy)
+         p or q is the dummy            -> false
+         infer_val_full(p); infer_val_full(q)                      -- BOTH must succeed; ERR propagates
+         is_proof(p) and is_proof(q)    -> true                    -- no comparison of the two types
+         else                           -> conv_u(p, q)            -- the UNCONDITIONAL comparison (convUM/convUS)
+      first false -> false; ERR -> ERR
+conv_u(p, q) (unchanged, section 14): t = type value of one side, check_arg(other, t), conv_t(p, q, some t);
+                                       two lambda closures: domains, then conv_u of the bodies
+```
+
+`is_proof(q)` is asked only if `is_proof(p)` answered `true`; if only one of them is a proof
+the pair goes to `conv_u` (which then needs the other side to check against the proof's
+type). The tag is not compared beyond the node: a thunk and a λ-closure over
+the same λ node read back alike (does not occur on canonical values).
+
+**Claim.** `EqUAt a b` (unconditional: equal values wherever both are placed, no premise on
+their grading, the point included), hence `TcAt a b A` at every `A` (`EqUAt.tc`); the `pos`
+entry may be untyped.
+
+**Why the entry premises are these, and what each gives.** In the model the value of a
+closure `clos e i vs` is `⟦e⟧` at the values of the entries the node uses
+(`eval_instantiateList_congr`; an entry at an index that does not occur in the node has no
+premise, although the machine compares it as well: masks over-approximate). So what is needed
+of a pair `(p, q)` at a used index is `⟦p⟧σ = ⟦q⟧σ` at every `σ` placing the leaves of the two
+closures. `σ` places the leaves of `p` because an entry at a used index contributes its leaves
+to the read-back (`fvarLeaves_instantiateList_of_loose`; this is the `LeavesSub` 16.7 asked
+for). Then:
+
+- `infer_val_full(p)` succeeded ⇒ `p` is graded at `σ` (`TClaim.graded`). This is the premise
+  no conversion verdict supplies: the grading of a closure does not give the grading of its
+  entries (an entry used only under a binder whose domain is empty at this valuation), and
+  every verdict of the machine is conditional on the grading of both sides.
+- `conv_u(p, q)` ⇒ `DefEqSemU`: equal where both are graded, the point included. A plain
+  `conv_t(p, q, none)` (`DefEqSem`) would not do: it is void where a side is the point.
+- `is_proof(p)` ⇒ `PtAt`: `p` is the point where it is graded. Two graded proofs are both the
+  point, so they are equal whatever they prove. So "both are proofs" needs no comparison of
+  the propositions; it does need the two inferences (the proof test's claim is conditional on
+  the grading, like every other).
+
+**Not provable / not done.** The specified rule (`conv_t(p, q, 0)` per pair, or `uf_eq`)
+stays unprovable for the reason in 16.7. Not covered: `V_LAMTY` (not a value; the prototype
+excludes it too); spines by origin (`org`); frames compared by far-cell id. The cost question
+for the prototype: two full inferences per DIFFERING pair (memoised by `tyf`), then
+`is_proof` (memoised by `prf`) or `conv_u`.

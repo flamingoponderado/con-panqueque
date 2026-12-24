@@ -278,4 +278,58 @@ def allF : Expr := .forallE (arrow prop prop) (.app (.bvar 0) (.bvar 1))
   (.lam prop (.lam allF (.app (.lam (arrow prop prop) (.app (.bvar 1) (.bvar 0)))
     (.lam prop (arrow (.bvar 0) (.bvar 1)))))) == ("", "")
 
+/-! ### §17.2: closure congruence (`sameClos`), the rule itself and through the front door -/
+
+/-- `fun X => Q (fun y => X)` with `Q` at index `q`: its body holds the closure node
+`fun y => X`. -/
+def cF (q : Nat) : Expr := .lam prop (.app (.bvar q) (.lam prop (.bvar 1)))
+
+-- `∀ Q P, F P → F ((fun Z => Z) P)` by `fun Q P h => h`: after β the two sides are
+-- `Q clo[X := P]` and `Q clo[X := (fun Z => Z) P]`, one node over two frames
+#guard both
+  (.forallE predTy (.forallE prop (.forallE (.app (cF 2) (.bvar 0))
+    (.app (cF 3) (.app (.lam prop (.bvar 0)) (.bvar 1))))))
+  (.lam predTy (.lam prop (.lam (.app (cF 2) (.bvar 0)) (.bvar 0)))) == ("", "")
+-- `∀ Q P R, F P → F R`: the entries are distinct variables
+#guard both
+  (.forallE predTy (.forallE prop (.forallE prop (.forallE (.app (cF 3) (.bvar 1))
+    (.app (cF 4) (.bvar 1))))))
+  (.lam predTy (.lam prop (.lam prop (.lam (.app (cF 3) (.bvar 1)) (.bvar 0))))) == ("F", "F")
+
+/-- Two propositions as variables. -/
+def vP : Val := .var 0 (.sort .zero)
+def vQ : Val := .var 1 (.sort .zero)
+/-- The closure of the node `fun y : Prop => X` with `X` bound to `slot`. -/
+def kClo (slot : Val) : Val := .lam prop (.bvar 1) Inst.id [slot]
+/-- The thunk `(fun Z => Z) X` with `X := P`. -/
+def idP : Val := .thunk (.app (.lam prop (.bvar 0)) (.bvar 0)) Inst.id [vP]
+
+/-- The rule on the memo-free machine. -/
+def scM (a b : Val) : Option Bool :=
+  let O := machineOracle Env.empty 8
+  sameClos (inferM O Env.empty 50) O.isProof (convUM O Env.empty 50) a b
+
+/-- The rule on the stateful machine, from the empty tables. -/
+def scS (a b : Val) : Option Bool :=
+  let O := machineOracleS Policy.keep Env.empty 8
+  match sameClosS (inferS Policy.keep O Env.empty 50) O.isProof
+      (convUS Policy.keep O Env.empty 50) a b {} with
+  | .ok r _ => some r
+  | _ => none
+
+def sc2 (a b : Val) : Option Bool × Option Bool := (scM a b, scS a b)
+
+-- entries `P` and `(fun Z => Z) P`: both inferred, unconditionally equal
+#guard sc2 (kClo vP) (kClo idP) == (some true, some true)
+-- entries `P` and `Q`
+#guard sc2 (kClo vP) (kClo vQ) == (some false, some false)
+-- two proofs of `P`; two proofs of DIFFERENT propositions (both are the point: no comparison)
+#guard sc2 (kClo (.var 2 vP)) (kClo (.var 3 vP)) == (some true, some true)
+#guard sc2 (kClo (.var 2 vP)) (kClo (.var 3 vQ)) == (some true, some true)
+-- a proof against a proposition
+#guard sc2 (kClo (.var 2 vP)) (kClo vQ) == (some false, some false)
+-- not the same node (a `∀`-closure of the same parts); a dummy slot against a value
+#guard sc2 (kClo vP) (.pi prop (.bvar 1) Inst.id [idP]) == (some false, some false)
+#guard sc2 (kClo vP) (kClo .dummy) == (some false, some false)
+
 end NM.Smoke
