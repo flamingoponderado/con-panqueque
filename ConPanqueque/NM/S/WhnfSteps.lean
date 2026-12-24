@@ -18,7 +18,8 @@ variable {V : Type w} [SetTheory V] {σ : Type} {d : Nat}
 
 /-! ## The major's preparation -/
 
-/-- **`prepare_major`** (`prepareMajor`), stateful. -/
+/-- **`prepare_major`** (`prepareMajor`), stateful.  The literal is expanded only under the
+flag (`lit_to_ctor`, `12_red.pk:532`: `G_NATLIT`). -/
 def prepareMajorS (O : OracleS σ) (env : Env) (wc wh : Val → M σ Val) (c : Name) (major : Val) :
     M σ Val := do
   let me ← majorToCtorS O env wc wh c major
@@ -30,7 +31,7 @@ def prepareMajorS (O : OracleS σ) (env : Env) (wc wh : Val → M σ Val) (c : N
     | true => pure me
     | false => do
       let m0 ← wh me
-      majorToCtorS O env wc wh c (litToCtor m0)
+      majorToCtorS O env wc wh c (if natLitStored env then litToCtor m0 else m0)
 
 theorem prepareMajorS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : σ → Prop}
     (hO : O.Sound m d I) {wc wh : Val → M σ Val} (hwc : RedFnS m d I wc)
@@ -47,8 +48,11 @@ theorem prepareMajorS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I
   · exact Triple.pure ⟨h1, h2⟩
   refine Triple.bind (hwh me h2) fun m0 ⟨h3, h4⟩ => ?_
   obtain ⟨h5, h6⟩ := litToCtor_sound m.M h4
-  exact Triple.mono (majorToCtorS_sound m hO h6 hwc hwh) fun r ⟨h7, h8⟩ =>
-    ⟨((h1.trans h3).trans h5).trans h7, h8⟩
+  split
+  · exact Triple.mono (majorToCtorS_sound m hO h6 hwc hwh) fun r ⟨h7, h8⟩ =>
+      ⟨((h1.trans h3).trans h5).trans h7, h8⟩
+  · exact Triple.mono (majorToCtorS_sound m hO h4 hwc hwh) fun r ⟨h7, h8⟩ =>
+      ⟨(h1.trans h3).trans h7, h8⟩
 
 /-! ## One step of `whnf_core` -/
 
@@ -64,7 +68,7 @@ def appStepS (O : OracleS σ) (env : Env) (tk : M σ Unit) (rc : Expr → Frame 
     let r ← ap (.thunk e inst slots) args
     pure (some r)
   | .const c us => do
-    let o ← iotaFireS O env tk rc (prepareMajorS O env wc wh c) c us args
+    let o ← iotaFireS O env tk rc wc (prepareMajorS O env wc wh c) c us args
     match o with
     | none => pure none
     | some (r, rest) => do
@@ -121,7 +125,7 @@ theorem appStepS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : σ
   · exact viaAp _ _ _ hh hargs fun _ => Red.refl_sound
   · exact viaAp _ _ _ hh hargs fun _ => Red.refl_sound
   · rename_i c us
-    refine Triple.bind (iotaFireS_sound m hO htk hrc hargs (prepareMajorS_sound m hO hwc hwh c))
+    refine Triple.bind (iotaFireS_sound m hO htk hrc hargs hwc (prepareMajorS_sound m hO hwc hwh c))
       fun o ho => ?_
     split
     · exact Triple.pure fun _ h => nomatch h

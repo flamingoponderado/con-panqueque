@@ -377,6 +377,12 @@ structure RuleEnt where
   ctor : Nat
   nfields : Nat
   body : Nat
+  /-- `RFIRE`: the firing mode (0 plain, 1 nested, 2 levels) -/
+  fire : Nat := 0
+  /-- `RLVLS`: the stored comparand levels of a rule that is not plain (a level-list id) -/
+  lvls : Nat := 0
+  /-- the pins of a nested rule (`CX[RPINOFF .. RPINOFF + RPINLEN)`): node ids -/
+  pins : List Nat := []
 
 /-- **A row of the constant table**, decoded (`CIB + (c << 7)`, `00_defs.pk`): what the engine
 reads of a constant.  The id of a constant is its NAME id.
@@ -422,6 +428,8 @@ structure CEnt where
   /-- `CNPARAMS`, `CNIDX`: an inductive's parameter and index counts -/
   inp : Nat := 0
   nidx : Nat := 0
+  /-- `CF_ISK`: a recursor with the K rule -/
+  isk : Bool := false
 
 /-- The constant table: constant (name) id ↦ row. -/
 abbrev CTab := Nat → CEnt
@@ -456,6 +464,9 @@ structure LitCfg where
   uint8 : Nat := 0
   uint8OfNat : Nat := 0
   arrayMk : Nat := 0
+  /-- `G_P_NAT_ZERO`, `G_P_NAT_SUCC` -/
+  natZero : Nat := 0
+  natSucc : Nat := 0
 
 /-- **The L2 state**: the stores, the tables of `eval` and of the stateful machine, and the
 constant table `ct`.  The engine only READS `ct` (`State.Le.ct`); it grows between records, in

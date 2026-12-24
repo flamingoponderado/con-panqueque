@@ -26,6 +26,9 @@ open ConLeche
 /-- `inst_mk`: the instance of a list of level-parameter names at a level-list id. -/
 structure InstOps where
   instMk : Atoms → List Name → Nat → Except Err (Nat × Atoms)
+  /-- the level list of the parameters `ps` at an instance (`lv_mk(L_PARAM, …)`, `linst` and
+  `ll_mk` in `iota`, `12_red.pk:683-691`) -/
+  lparams : Atoms → List Name → Nat → Except Err (Nat × Atoms)
 
 /-- The contract: the id of exactly `Inst.mk'` (the identity instance for no parameter), in a
 grown atom store that stays hash-consed. -/
@@ -33,6 +36,11 @@ structure InstOps.OK (io : InstOps) : Prop where
   instMk : ∀ (a a' : Atoms) (ps : List Name) (ls i : Nat), ls < a.nls →
     io.instMk a ps ls = .ok (i, a') →
     a.Ext a' ∧ i < a'.nin ∧ a'.inst i = Inst.mk' ps (a.lvls ls) ∧ (a.Inj → a'.Inj)
+  lparams : ∀ (a a' : Atoms) (ps : List Name) (i l : Nat), i < a.nin →
+    io.lparams a ps i = .ok (l, a') →
+    a.Ext a' ∧ l < a'.nls ∧
+      a'.lvls l = ps.map (fun p => Level.subst (a.inst i).ps (a.inst i).us (.param p)) ∧
+      (a.Inj → a'.Inj)
 
 /-- `fr_root(inst_mk(lps, us))`. -/
 def rootFrame (io : InstOps) (ps : List Name) (ls : Nat) : M Nat := fun s =>

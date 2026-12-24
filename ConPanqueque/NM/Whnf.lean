@@ -137,9 +137,10 @@ def recIsK (env : Env) (c : Name) : Bool :=
   | some (.recInfo _ _ _ isK _) => isK
   | _ => false
 
-/-- The value is `Nat.succ x`. -/
+/-- The value is `Nat.succ x` (`is_nat_succ_app`, `12_red.pk:450-456`: one argument, the
+constant at the empty level list). -/
 def Val.isNatSucc : Val → Bool
-  | .app (.const c _) [_] => c = natSuccName
+  | .app (.const c []) [_] => c = natSuccName
   | _ => false
 
 /-- **`prepare_major`.** -/

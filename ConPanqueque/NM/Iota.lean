@@ -309,11 +309,12 @@ theorem fireLevels_eq (rl : RecRule) (cnP : Nat) (lps : List Name) (us : List Le
   unfold fireLevels recFireComparands
   cases rl.fire <;> rfl
 
-/-- Evaluate a list of nodes under one frame. -/
+/-- Evaluate a list of nodes under one frame, each under the frame trimmed for it (the
+program builds one frame per node: `fr_build`, `12_red.pk:609`). -/
 def evalList : List Expr → Frame → Option (List Val)
   | [], _ => some []
   | p :: ps, fr =>
-    match eval p fr, evalList ps fr with
+    match eval p (trimFor p fr), evalList ps fr with
     | some v, some vs => some (v :: vs)
     | _, _ => none
 
@@ -331,23 +332,23 @@ theorem evalList_good {env : Env} {fr : Frame} (hs : WFs fr.slots) (hr : Ress en
     split at h
     · rename_i v ws hv hws
       obtain rfl := Option.some.inj h
-      obtain ⟨h1, h2⟩ := eval_good ⟨hs, (hp p List.mem_cons_self).1⟩ (hp p List.mem_cons_self).2.1
-        (hp p List.mem_cons_self).2.2 hr hb hv
+      obtain ⟨h1, h2⟩ := evalTrim_good ⟨hs, (hp p List.mem_cons_self).1⟩
+        (hp p List.mem_cons_self).2.1 (hp p List.mem_cons_self).2.2 hr hb hv
       obtain ⟨h3, h4⟩ := evalList_good hs hr hb ps ws (fun q hq => hp q (List.mem_cons_of_mem _ hq)) hws
       exact ⟨by rw [rbs, h1, h3]; rfl, Goods.cons h2 h4⟩
     · exact nomatch h
 
 /-- The comparand parameter values of a firing rule: at a nested rule the stored pins under
 the frame of the recursor's rule-prefix arguments (there must be as many as the constructor
-has parameters), otherwise the recursor's leading arguments.  `args` is the recursor's spine
-up to the major. -/
+has parameters), otherwise the recursor's leading arguments (declined when there are fewer of
+them than parameters: `12_red.pk:616`).  `args` is the recursor's spine up to the major. -/
 def fireParams (rl : RecRule) (cnP : Nat) (inst : Inst) (args : List Val) (rP : Nat) :
     Option (Option (List Val)) :=
   match rl.fire with
   | .nested _ pins =>
     if pins.length ≠ cnP then some none
     else (evalList pins ⟨inst, (args.take rP).reverse⟩).map some
-  | _ => some (some (args.take cnP))
+  | _ => if args.length < cnP then some none else some (some (args.take cnP))
 
 theorem fireParams_sound {env : Env} {rl : RecRule} {cnP : Nat} {lps : List Name}
     {us : List Level} {args : List Val} {rP : Nat} {ps : List Val} (cvjLps : List Name)
@@ -380,6 +381,8 @@ theorem fireParams_sound {env : Env} {rl : RecRule} {cnP : Nat} {lps : List Name
         ConLeche.instantiateList_reverse_eq_instSpine, rbs_length, List.length_take,
         Nat.min_eq_left hrP, rbs_eq_map, rbs_eq_map, List.map_take]
   · rename_i hnn
+    split at h
+    · exact nomatch h
     have hps : ps = args.take cnP := (Option.some.inj (Option.some.inj h)).symm
     subst hps
     refine ⟨?_, hargs.take cnP⟩

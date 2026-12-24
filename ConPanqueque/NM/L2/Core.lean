@@ -284,7 +284,8 @@ structure Sub.OK (Sb : Sub) (env : Env) (tr : Nat → Option Snap) (O : OracleS 
     ∀ c ls args N us Args,
       Sim env tr (fun s => s.atoms.name c = N ∧ (ls < s.atoms.nls ∧ s.atoms.lvls ls = us) ∧
           VRs s args Args) (Sb.iota wc2 wh2 c ls args)
-        (iotaFireS O env tick (rcS (Policy.trace tr)) (prepareMajorS O env wcS whS N) N us Args)
+        (iotaFireS O env tick (rcS (Policy.trace tr)) wcS (prepareMajorS O env wcS whS N) N us
+          Args)
         OptPR
   projLit : ∀ sn i c N C, Sim env tr (fun s => s.atoms.name sn = N ∧ VR s c C) (Sb.projLit sn i c)
     (Pure.pure (NM.projLit env N i C) : NM.M St (Option Val)) OptR
@@ -381,9 +382,9 @@ theorem kindOf_eq_six {o : Option ConstantInfo} :
   · rintro ⟨cv, mI, rP, isK, rules, rfl⟩; rfl
 
 theorem iotaFireS_not_rec {σ : Type} {O : OracleS σ} {tk : NM.M σ Unit}
-    {rc : Expr → Frame → NM.M σ Unit} {prep : Val → NM.M σ Val} {c : Name} {us : List Level}
+    {rc : Expr → Frame → NM.M σ Unit} {wc prep : Val → NM.M σ Val} {c : Name} {us : List Level}
     {all : List Val} (h : kindOf (env.find? c) ≠ 6) :
-    iotaFireS O env tk rc prep c us all = Pure.pure none := by
+    iotaFireS O env tk rc wc prep c us all = Pure.pure none := by
   unfold iotaFireS
   split
   · rename_i hf; exact absurd (kindOf_eq_six.mpr ⟨_, _, _, _, _, hf⟩) h

@@ -144,8 +144,13 @@ theorem certWalkS_sound {O : OracleS σ} {env : Env} {m : EnvModel V env} {I : �
 
 /-! ## The certificates of case 3 -/
 
-/-- **Certificates C1–C4** (`iotaCerts`), stateful. -/
-def iotaCertsS (O : OracleS σ) (rl : RecRule) (cv : ConstantVal) (mI rP : Nat) (us : List Level)
+/-- **Certificates C1–C4** (`iotaCerts`), stateful.  Where the recursor has indices
+(`mI ≠ rP`) the residual is reduced by `wc` as the program does (`whnf_core(ct)`,
+`12_red.pk:641`: the reduction writes its memo); the residual of a constructor's type is an
+application of the family and does not move, and a residual that moves is a failure.  The
+count of the residual's arguments is tested before the comparisons (`:643-644`). -/
+def iotaCertsS (O : OracleS σ) (wc : Val → M σ Val) (rl : RecRule) (cv : ConstantVal)
+    (mI rP : Nat) (us : List Level)
     (cvj : ConstantVal) (cnP : Nat) (usj : List Level) (args margs : List Val) : M σ Bool :=
   if Level.isEquivList usj (fireLevels rl cv.levelParams us cvj.levelParams) = false ∨
       usj.length ≠ cvj.levelParams.length then pure false
@@ -166,14 +171,18 @@ def iotaCertsS (O : OracleS σ) (rl : RecRule) (cv : ConstantVal) (mI rP : Nat) 
           | none => pure false
           | some res =>
             if mI = rP then pure true
-            else
-              match res.spine? with
-              | none => M.fail
-              | some (.const _ _, rargs) => convAllS O (rargs.drop cnP) ((args.take mI).drop rP)
-              | some _ => pure false
+            else do
+              let res' ← wc res
+              if res' ≠ res then M.fail
+              else
+                match res.headArgs with
+                | (.const _ _, rargs) =>
+                  if rargs.length < cnP ∨ rargs.length - cnP ≠ mI - rP then pure false
+                  else convAllS O (rargs.drop cnP) ((args.take mI).drop rP)
+                | _ => pure false
 
 theorem iotaCertsS_sound {O : OracleS σ} {env : Env} {m : EnvModel V env} {I : σ → Prop}
-    (hO : O.Sound m d I)
+    (hO : O.Sound m d I) {wc : Val → M σ Val} (hwc : RedFnS m d I wc)
     {rl : RecRule} {cv : ConstantVal} {mI rP : Nat} {us : List Level} {cvj : ConstantVal}
     {cnP cnF : Nat} {cj cT : Name} {usj : List Level} {args margs : List Val}
     (hctor : env.find? cj = some (.ctorInfo cvj cnP cnF cT))
@@ -181,7 +190,7 @@ theorem iotaCertsS_sound {O : OracleS σ} {env : Env} {m : EnvModel V env} {I : 
     (hm : Goods env d margs)
     (hpins : ∀ lvls pins, rl.fire = .nested lvls pins →
       ∀ pin ∈ pins, Verify.Res env pin ∧ pin.looseBVarsBounded rP = true ∧ pin.hasFvar = false) :
-    Triple I (iotaCertsS O rl cv mI rP us cvj cnP usj args margs) fun r => r = true →
+    Triple I (iotaCertsS O wc rl cv mI rP us cvj cnP usj args margs) fun r => r = true →
       Level.isEquivList usj (fireLevels rl cv.levelParams us cvj.levelParams) = true ∧
       (∀ φ, DefEqListSem m.M φ d ((rbs margs).take cnP)
         (recFireComparands rl cnP cv.levelParams us cvj.levelParams (rbs args) rP).2) ∧
@@ -248,10 +257,15 @@ theorem iotaCertsS_sound {O : OracleS σ} {env : Env} {m : EnvModel V env} {I : 
   split
   · rename_i heq
     exact Triple.pure fun _ => fin fun hne => absurd heq hne
+  refine Triple.bind (hwc res hresG) fun res' _ => ?_
   split
   · exact Triple.fail
+  split
   · rename_i cT' usT rargs hsp
-    obtain ⟨hrb, -, hrG⟩ := Val.spine?_good hresG hsp
+    have hrb : res.rb = Expr.mkAppN (Val.const cT' usT).rb (rbs rargs) := Val.rb_of_headArgs hsp
+    obtain ⟨-, hrG⟩ := Val.headArgs_good hresG hsp
+    split
+    · exact Triple.pure fun h => nomatch h
     refine Triple.mono (convAllS_sound hO _ _ (hrG.drop cnP) ((hargs.take mI).drop rP))
       fun r h hr => fin fun _ φ => ?_
     have := h hr φ
@@ -267,7 +281,7 @@ theorem iotaCertsS_sound {O : OracleS σ} {env : Env} {m : EnvModel V env} {I : 
 /-- **ι** (`iotaFire`), stateful: `none` is "stuck".  `tk` is run once per call at a recursor
 head (the machine passes `tick`: one unit of the probe budget, as the prototype's `iota`). -/
 def iotaFireS (O : OracleS σ) (env : Env) (tk : M σ Unit) (rc : Expr → Frame → M σ Unit)
-    (prep : Val → M σ Val) (c : Name)
+    (wc : Val → M σ Val) (prep : Val → M σ Val) (c : Name)
     (us : List Level) (all : List Val) : M σ (Option (Val × List Val)) :=
   match env.find? c with
   | some (.recInfo cv mI rP isK rules) =>
@@ -287,7 +301,7 @@ def iotaFireS (O : OracleS σ) (env : Env) (tk : M σ Unit) (rc : Expr → Frame
             else do
               let c3 ← O.case3 isK cT (fireLevels rl cv.levelParams us cvj.levelParams)
               let ok ← (if c3 then
-                  iotaCertsS O rl cv mI rP us cvj cnP usj (all.take (mI + 1)) margs
+                  iotaCertsS O wc rl cv mI rP us cvj cnP usj (all.take (mI + 1)) margs
                 else pure true)
               match ok with
               | false => pure none
@@ -317,9 +331,9 @@ private theorem certs_ite {I : σ → Prop} {c3 : Bool} {x : M σ Bool} {P : Pro
 theorem iotaFireS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : σ → Prop}
     (hO : O.Sound m d I) {tk : M σ Unit} (htk : Triple I tk fun _ => True)
     {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc)
-    {prep : Val → M σ Val} {c : Name} {us : List Level} {all : List Val}
-    (hall : Goods env d all) (hprep : RedFnS m d I prep) :
-    Triple I (iotaFireS O env tk rc prep c us all) fun o => ∀ r rest, o = some (r, rest) →
+    {wc : Val → M σ Val} {prep : Val → M σ Val} {c : Name} {us : List Level} {all : List Val}
+    (hall : Goods env d all) (hwc : RedFnS m d I wc) (hprep : RedFnS m d I prep) :
+    Triple I (iotaFireS O env tk rc wc prep c us all) fun o => ∀ r rest, o = some (r, rest) →
       RedAt m.M d (Expr.mkAppN (.const c us) (rbs all)) (Expr.mkAppN r.rb (rbs rest)) ∧
         r.GoodAt env d ∧ Goods env d rest := by
   unfold iotaFireS
@@ -369,7 +383,7 @@ theorem iotaFireS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : �
   have hargsG : Goods env d (all.take (mI + 1)) := hall.take _
   have htklen : (all.take (mI + 1)).length = mI + 1 := by rw [List.length_take]; omega
   refine Triple.bind (hO.case3 isK cT _) fun c3 hc3 => ?_
-  refine Triple.bind (certs_ite (iotaCertsS_sound (mI := mI) (usj := usj) hO hctor hus hargsG
+  refine Triple.bind (certs_ite (iotaCertsS_sound (mI := mI) (usj := usj) hO hwc hctor hus hargsG
     (by rw [htklen]; omega) hmargs hpins)) fun ok hC => ?_
   cases ok with
   | false => exact Triple.pure fun _ _ h => nomatch h

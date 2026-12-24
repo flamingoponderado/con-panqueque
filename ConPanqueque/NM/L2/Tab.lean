@@ -209,14 +209,57 @@ def kindOf : Option ConstantInfo → Nat
   | some (.ctorInfo ..) => 5
   | some (.recInfo ..) => 6
 
+/-- A node list against a term list, entry for entry. -/
+def NRs (a : Atoms) (ns : Array NEnt) : List Nat → List Expr → Prop
+  | [], [] => True
+  | n :: l, e :: l' => (n < ns.size ∧ absN a ns n = e) ∧ NRs a ns l l'
+  | _, _ => False
+
+/-- **The firing mode of a rule's row** (`RFIRE`, `RLVLS`, the pins) against the stored rule:
+mode 0 at a plain rule; mode 1 with the level list and the pin nodes at a nested rule; mode 2
+with the level list at a rule with stored levels. -/
+def FireR (a : Atoms) (ns : Array NEnt) (re : RuleEnt) (rl : RecRule) : Prop :=
+  match rl.fire with
+  | .plain => re.fire = 0
+  | .nested lvls pins => re.fire = 1 ∧ (re.lvls < a.nls ∧ a.lvls re.lvls = lvls) ∧
+      NRs a ns re.pins pins
+  | .levels lvls => re.fire = 2 ∧ re.lvls < a.nls ∧ a.lvls re.lvls = lvls
+
 /-- The rules of a recursor's row against the stored rules: the same constructors in the same
-order, the field counts, and the body node denotes the right-hand side under its lambdas. -/
+order, the field counts, the body node denotes the right-hand side under its lambdas, and the
+firing mode. -/
 def RulesR (a : Atoms) (ns : Array NEnt) (rP : Nat) : List RuleEnt → List RecRule → Prop
   | [], [] => True
   | re :: l, rl :: l' =>
     (a.name re.ctor = rl.ctor ∧ re.nfields = rl.nfields ∧ re.body < ns.size ∧
-      absN a ns re.body = rl.rhs.lamBody (rP + rl.nfields)) ∧ RulesR a ns rP l l'
+      absN a ns re.body = rl.rhs.lamBody (rP + rl.nfields) ∧ FireR a ns re rl) ∧
+      RulesR a ns rP l l'
   | _, _ => False
+
+theorem NRs.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') :
+    ∀ {l : List Nat} {l' : List Expr}, NRs s.atoms s.nodes l l' → NRs s'.atoms s'.nodes l l'
+  | [], [], _ => trivial
+  | [], _ :: _, h => h.elim
+  | _ :: _, [], h => h.elim
+  | n :: l, e :: l', ⟨⟨h1, h2⟩, h⟩ => by
+    obtain ⟨en, hen⟩ := get_of_lt h1
+    exact ⟨⟨lt_of_get (hle.nodes _ en hen), by rw [absN_le hwf hle h1]; exact h2⟩,
+      NRs.mono hwf hle h⟩
+
+theorem FireR.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') {re : RuleEnt} {rl : RecRule}
+    (h : FireR s.atoms s.nodes re rl) : FireR s'.atoms s'.nodes re rl := by
+  unfold FireR at h ⊢
+  split
+  · rename_i hf; rw [hf] at h; exact h
+  · rename_i lvls pins hf
+    rw [hf] at h
+    obtain ⟨h1, ⟨h2, h3⟩, h4⟩ := h
+    exact ⟨h1, ⟨Nat.lt_of_lt_of_le h2 hle.atoms.nls, by rw [hle.atoms.lvls _ h2]; exact h3⟩,
+      h4.mono hwf hle⟩
+  · rename_i lvls hf
+    rw [hf] at h
+    obtain ⟨h1, h2, h3⟩ := h
+    exact ⟨h1, Nat.lt_of_lt_of_le h2 hle.atoms.nls, by rw [hle.atoms.lvls _ h2]; exact h3⟩
 
 theorem RulesR.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') {rP : Nat} :
     ∀ {l : List RuleEnt} {l' : List RecRule}, RulesR s.atoms s.nodes rP l l' →
@@ -224,17 +267,18 @@ theorem RulesR.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') {rP : Nat} :
   | [], [], _ => trivial
   | [], _ :: _, h => h.elim
   | _ :: _, [], h => h.elim
-  | re :: l, rl :: l', ⟨⟨h1, h2, h3, h4⟩, h⟩ => by
+  | re :: l, rl :: l', ⟨⟨h1, h2, h3, h4, h5⟩, h⟩ => by
     obtain ⟨e, he⟩ := get_of_lt h3
     exact ⟨⟨by rw [hle.atoms.name]; exact h1, h2, lt_of_get (hle.nodes _ e he),
-      by rw [absN_le hwf hle h3]; exact h4⟩, RulesR.mono hwf hle h⟩
+      by rw [absN_le hwf hle h3]; exact h4, h5.mono hwf hle⟩, RulesR.mono hwf hle h⟩
 
 /-- A rule found by constructor id is the rule found by the constructor's name. -/
 theorem RulesR.find {a : Atoms} (hinj : a.Inj) {ns : Array NEnt} {rP cj : Nat} :
     ∀ {l : List RuleEnt} {l' : List RecRule}, RulesR a ns rP l l' →
       match l.find? (fun re => re.ctor == cj), l'.find? (fun r' => r'.ctor == a.name cj) with
       | some re, some rl => a.name re.ctor = rl.ctor ∧ re.nfields = rl.nfields ∧
-          re.body < ns.size ∧ absN a ns re.body = rl.rhs.lamBody (rP + rl.nfields)
+          re.body < ns.size ∧ absN a ns re.body = rl.rhs.lamBody (rP + rl.nfields) ∧
+          FireR a ns re rl
       | none, none => True
       | _, _ => False
   | [], [], _ => trivial
@@ -334,6 +378,11 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
     (ct c).inp = caps.nparams ∧ (ct c).nidx = caps.nIdx
   /-- `CTLPS`: the level parameters of a structure's table are the row's `CLPS` -/
   tlps : ∀ c t, env.findTable? (a.name c) = some t → (ct c).lps = t.levelParams
+  /-- `CF_ISK` of a recursor -/
+  isk : ∀ c cv mI rP isK rules, env.find? (a.name c) = some (.recInfo cv mI rP isK rules) →
+    (ct c).isk = isK
+  /-- `G_P_NAT_ZERO`, `G_P_NAT_SUCC` -/
+  natC : a.name cfg.natZero = natZeroName ∧ a.name cfg.natSucc = natSuccName
 
 /-- The constant table of a state against the environment. -/
 def CtOK (env : Env) (s : State) : Prop := CtOK' env s.ct s.cfg s.atoms s.nodes
@@ -343,7 +392,8 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
   refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_, h.strOk, h.bytesOk, ?_, ?_, ?_, ?_, ?_,
-    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, by rw [hle.atoms.name]; exact h.isk,
+    by rw [hle.atoms.name]; exact h.natC⟩
   iterate 7 rotate_right
   · rw [hle.atoms.name]; exact h.induct
   · rw [hle.atoms.name]; exact h.nz

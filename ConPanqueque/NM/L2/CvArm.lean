@@ -214,7 +214,8 @@ structure Rest.OK (P : Rest) (env : Env) (tr : Nat → Option Snap) : Prop where
     RedSim env tr wh2 whS → ∀ c ls args N us Args,
       Sim env tr (fun s => s.atoms.name c = N ∧ (ls < s.atoms.nls ∧ s.atoms.lvls ls = us) ∧
           VRs s args Args) (P.iota o wc2 wh2 c ls args)
-        (iotaFireS O env tick (rcS (Policy.trace tr)) (prepareMajorS O env wcS whS N) N us Args)
+        (iotaFireS O env tick (rcS (Policy.trace tr)) wcS (prepareMajorS O env wcS whS N) N us
+          Args)
         OptPR
 
 /-- The steps of `L2/Core` that are not defined there: the parameter, and `projLit2`. -/
