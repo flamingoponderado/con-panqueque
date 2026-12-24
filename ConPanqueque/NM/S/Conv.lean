@@ -28,7 +28,8 @@ verdict whose `false` is evidence is `case3` ("no certificate needed"), which is
 conversion verdict and never reads `neg`.
 
 The `Nat` literal step of `lazy_delta` runs outright on a closed side and as a budgeted probe
-(`probeS`, `tick`) on an open side (`natProbeS`); the memo-free machine has the closed side only.
+(`probeS`, `tick`) on an open side (`natProbeS`); the memo-free machine has the closed side only.  The same-head attempt at an
+abbreviation runs under a budget too (`probeB`); "out of budget" is `false`, which is no claim.
 
 `machineOracleS`, `machineOracleS_sound`: the knot closed, no operation abstract.
 -/
@@ -66,6 +67,24 @@ def negHit : Option (Option Val) → Option Val → Bool
 def Val.isSortPi : Val → Bool
   | .sort _ | .pi .. => true
   | _ => false
+
+/-- The budget of the same-head attempt at an abbreviation (`args_conv_probe`). -/
+def abbrevBudget : Nat := 32
+
+/-- **A verdict under a budget**: "out of budget" is the answer `false`. -/
+def probeB (k : Nat) (c : M St Bool) : M St Bool :=
+  probeS k (c >>= fun r => pure (some r)) >>= fun o => pure (o.getD false)
+
+theorem probeB_spec {env : Env} {Mo : Name → List Nat → V} {k : Nat} {c : M St Bool}
+    {Q : Prop} (h : Triple (St.Inv env Mo) c fun r => r = true → Q) :
+    Triple (St.Inv env Mo) (probeB k c) fun r => r = true → Q := by
+  unfold probeB
+  refine Triple.bind (probeS_spec (Q := fun o => o = some true → Q) (fun h => nomatch h)
+    (Triple.bind h fun r hr => Triple.pure fun e => hr (Option.some.inj e))) fun o ho => ?_
+  refine Triple.pure fun e => ho ?_
+  cases o with
+  | none => exact nomatch e
+  | some r => exact congrArg some e
 
 /-- The budget of a `Nat` probe on an open side (`reduce_nat_probe`). -/
 def natProbeBudget : Nat := 32
@@ -122,7 +141,7 @@ def lazyS : Nat → Val → Val → Option Val → M St Bool
       (moreStepS env (convTS n) (convUS n) (whnfS P O env n) (applyAllS P O env n)
         (inferS P O env n) (checkS P O env n) (inferIOS P O env n)) (whnfS P O env n)
       (whnfCoreS P O env n true) (whnfCoreS P O env n false) (applyAllS P O env n)
-      (inferS P O env n) (natProbeS P O env n) a b A
+      (inferS P O env n) (natProbeS P O env n) (probeB abbrevBudget) a b A
 /-- **The unconditional comparison**. -/
 def convUS : Nat → Val → Val → M St Bool
   | 0, _, _ => M.fail
@@ -230,13 +249,15 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
         (moreStepS env (convTS P O env n) (convUS P O env n) (whnfS P O env n)
           (applyAllS P O env n) (inferS P O env n) (checkS P O env n) (inferIOS P O env n))
         (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false)
-        (applyAllS P O env n) (inferS P O env n) (natProbeS P O env n) a b A from by
+        (applyAllS P O env n) (inferS P O env n) (natProbeS P O env n) (probeB abbrevBudget)
+        a b A from by
           funext a b A; rw [lazyS]]
       exact lazyStepS_sound m hin ihT (ihL d) (ihU d)
         (moreStepS_fn m ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1
           (hinf.2 d) (inferIOS_sound m hin hO n d))
         (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
         (fun d => (hmach d).1) (hinf.1 d) (fun v hv => natProbeS_sound m hin hO hv)
+        (fun c Q h => probeB_spec h)
     · rw [show convUS P O env (n + 1) = convUStepS (convTS P O env n) (convUS P O env n)
         (inferS P O env n) (checkS P O env n) from by funext a b; rw [convUS]]
       exact convUStepS_sound m ihT ihU (hinf.1 d) (hinf.2 d)

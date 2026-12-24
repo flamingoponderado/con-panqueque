@@ -648,10 +648,12 @@ theorem stuckStepS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv 
 
 /-! ## Lazy δ -/
 
-/-- **L7** (`deltaPhase`). -/
+/-- **L7** (`deltaPhase`).  At one constant on both sides the same-head attempt runs outright
+when the constant has a regular hint and through `pr` (the knot's budgeted probe) at an
+abbreviation; the memo-free machine has the regular case only. -/
 def deltaPhaseS (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ)
     (wh wc wcf : Val → M σ Val) (ap : Val → List Val → M σ Val)
-    (inf : Val → M σ TVal) (a b : Val) (A : Option Val) : M σ Bool :=
+    (inf : Val → M σ TVal) (pr : M σ Bool → M σ Bool) (a b : Val) (A : Option Val) : M σ Bool :=
   match unfoldable env a, unfoldable env b with
   | none, none => stuckStepS cv cu more wh wcf ap inf a b A
   | some _, none => do
@@ -676,7 +678,10 @@ def deltaPhaseS (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) 
       let b₂ ← unfoldS env ap wc b
       loop a b₂ A
     else
-      orElseS (if ca = cb ∧ reg = true then appRuleS cv wh inf a b else pure false)
+      orElseS
+        (if ca = cb then
+          (if reg = true then appRuleS cv wh inf a b else pr (appRuleS cv wh inf a b))
+        else pure false)
         (do
           let a₂ ← unfoldS env ap wc a
           let b₂ ← unfoldS env ap wc b
@@ -687,8 +692,11 @@ theorem deltaPhaseS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
     (hcv : ∀ d, TCvFnS m d I cv) (hloop : TCvFnS m d I loop) (hcu : UFnS m d I cu)
     (hmore : TCvFnS m d I more) (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
-    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : InfFnS m d I inf) :
-    TCvFnS m d I (deltaPhaseS env cv loop cu more wh wc wcf ap inf) := by
+    (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : InfFnS m d I inf)
+    {pr : M σ Bool → M σ Bool}
+    (hpr : ∀ (c : M σ Bool) (Q : Prop), Triple I c (fun r => r = true → Q) →
+      Triple I (pr c) fun r => r = true → Q) :
+    TCvFnS m d I (deltaPhaseS env cv loop cu more wh wc wcf ap inf pr) := by
   intro a b A ha hb hA
   have hunf := unfoldS_sound (env := env) m (hap d) hwc
   have left : Triple I (unfoldS env ap wc a >>= fun a₂ => loop a₂ b A) fun r => r = true →
@@ -723,8 +731,12 @@ theorem deltaPhaseS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     · split
       · exact right
       · refine orElseS_true ?_ ?_
-        · split
-          · exact (appRuleS_sound m (hcv d) (hwh d) hinf ha hb).mono fun r hr h => (hr h).tc _
+        · have happ := (appRuleS_sound m (hcv d) (hwh d) hinf ha hb).mono
+            fun r hr (h : r = true) => (hr h).tc (A.map Val.rb)
+          split
+          · split
+            · exact happ
+            · exact hpr _ _ happ
           · exact Triple.pure fun h => nomatch h
         · refine Triple.bind (hunf a ha) fun a₂ ha₂ => ?_
           refine Triple.bind (hunf b hb) fun b₂ hb₂ => ?_
@@ -749,8 +761,8 @@ theorem natStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInpu
 (`natStepS` on a closed side; the knot adds the budgeted probe on an open side). -/
 def lazyStepS (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ)
     (wh wc wcf : Val → M σ Val) (ap : Val → List Val → M σ Val)
-    (inf : Val → M σ TVal) (nat : Val → M σ (Option Val)) (a b : Val) (A : Option Val) :
-    M σ Bool :=
+    (inf : Val → M σ TVal) (nat : Val → M σ (Option Val)) (pr : M σ Bool → M σ Bool)
+    (a b : Val) (A : Option Val) : M σ Bool :=
   if a = b then pure true
   else
     match a, b with
@@ -774,7 +786,7 @@ def lazyStepS (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (m
           | some b₂ => do
             let b₃ ← wc b₂
             loop a b₃ A
-          | none => deltaPhaseS env cv loop cu more wh wc wcf ap inf a b A
+          | none => deltaPhaseS env cv loop cu more wh wc wcf ap inf pr a b A
 
 theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesInputs m φ)
     {I : σ → Prop} {cv loop more : CvS σ} {cu : Val → Val → M σ Bool}
@@ -784,8 +796,11 @@ theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesIn
     (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap) (hinf : InfFnS m d I inf)
     {nat : Val → M σ (Option Val)}
     (hnat : ∀ v, v.GoodAt env d → Triple I (nat v) fun o => ∀ r, o = some r →
-      RedAt m.M d v.rb r.rb ∧ r.GoodAt env d) :
-    TCvFnS m d I (lazyStepS env cv loop cu more wh wc wcf ap inf nat) := by
+      RedAt m.M d v.rb r.rb ∧ r.GoodAt env d)
+    {pr : M σ Bool → M σ Bool}
+    (hpr : ∀ (c : M σ Bool) (Q : Prop), Triple I c (fun r => r = true → Q) →
+      Triple I (pr c) fun r => r = true → Q) :
+    TCvFnS m d I (lazyStepS env cv loop cu more wh wc wcf ap inf nat pr) := by
   intro a b A ha hb hA
   unfold lazyStepS
   split
@@ -818,7 +833,7 @@ theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesIn
             refine Triple.bind (hwc b₂ hG1) fun b₃ h₃ => ?_
             exact (hloop a b₃ A ha h₃.2 hA).mono fun r hr h =>
               TcAt.red (redAt_refl _ _ _) (hr1.trans h₃.1) (hr h)
-          · exact deltaPhaseS_sound m hcv hloop hcu hmore hwh hwc hwcf hap hinf a b A ha hb hA
+          · exact deltaPhaseS_sound m hcv hloop hcu hmore hwh hwc hwcf hap hinf hpr a b A ha hb hA
 
 end NM
 
