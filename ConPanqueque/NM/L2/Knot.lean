@@ -10,7 +10,9 @@ import ConPanqueque.NM.L2.Lit
 * `Arms`, `Arms.OK`: the arms of the walks that are not yet flat text, each with the statement
   it must satisfy against the L1 text (L2-ARCH 9.1 lists them): the value step of the full
   grade (`valStepS`: the memo at the value, the origin, `inferStepS`), the projection arm of
-  the node step, the value step and the node step of the cheap grade.
+  the node step, the value step and the projection arm of the cheap grade.
+* `litTy2`, `leaf2`, `leaf2_ok`: the literal leaf and the leaves of the flat machine.
+* `inferPiIO2`, `nodeStepIO2`: the node step of the cheap grade (`sim_nodeStepIO`).
 * `inferIO2`/`inferION2` and `inferP2`/`infer2`/`check2`: **the knots**
   (`infer_val_io`/`infer(·, ·, 0)` and `infer_val_full`/`infer(·, ·, 1)`/`check_ty`), by
   recursion on fuel, call for call like L1's `inferIOS`/`inferIONS` and
@@ -132,6 +134,129 @@ theorem leaf2_ok {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lo : LvlOp
   sort := sim_sortTy hops hk hlo
   lit := sim_litTy
 
+/-! ## The node step of the cheap grade -/
+
+/-- **The `N_PI` arm of `infer(n, env, 0)`** (`13_tc.pk:575-586` with `full == 0`): as
+`inferPi2`, the two types being values. -/
+def inferPiIO2 (ops : AtomOps) (lo : LvlOps) (k : Nat) (wh2 : Nat → K Nat)
+    (inf2 : Nat → Nat → K Nat) (dn bn f : Nat) : K Nat :=
+  K.snap >>= fun _ =>
+    inf2 dn f >>= fun td => ensureSort2 wh2 td >>= fun u1 =>
+      K.lift (eval ops false k dn f) >>= fun d =>
+        K.lift (freshF f d) >>= fun x =>
+          K.lift (frMake f bn [x]) >>= fun f2 =>
+            K.snap >>= fun _ =>
+              inf2 bn f2 >>= fun tb => ensureSort2 wh2 tb >>= fun u2 =>
+                K.lift (atomM fun a => lo.imax a u1 u2) >>= fun l => K.lift (internV (.sort l))
+
+/-- **The cheap `N_PI` arm is L1's `inferPiIOS`.** -/
+theorem sim_inferPiIO {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lo : LvlOps}
+    (hlo : lo.OK) {O : OracleS St} {m k : Nat} {wh2 : Nat → K Nat}
+    (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m)) {inf2 : Nat → Nat → K Nat}
+    {infS : Expr → Frame → NM.M St Val} (hinf : IoNSim env tr inf2 infS)
+    {dn bn f : Nat} {ty b : Expr} {inst : Inst} {slots : List Val}
+    (hcv : Covers (.forallE ty b) slots) :
+    Sim env tr (fun s => NR s dn ty ∧ NR s bn b ∧ FR s f ⟨inst, slots⟩)
+      (inferPiIO2 ops lo k wh2 inf2 dn bn f)
+      (inferPiIOS (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m)
+        (fun e fr _ => infS e fr) ty b inst slots) VR := by
+  refine Sim.fix fun s0 hI0 ⟨hnd, hnb, hf⟩ => ?_
+  obtain ⟨dom, body, hcd, hdom, hcb, hbody⟩ := binder_evals (inst := inst) hI0 hnd hnb
+    (fun i hi => by simp [Expr.hasLooseBVar, hi]) (fun i hi => by simp [Expr.hasLooseBVar, hi])
+    hcv
+  have hvd := eval_vd hdom
+  unfold inferPiIO2 inferPiIOS
+  rw [hdom]
+  dsimp only
+  rw [hbody]
+  dsimp only
+  refine Sim.bindF sim_snap fun _ _ s1 hI1 hle1 _ => ?_
+  refine Sim.bindF ((hinf dn f ty ⟨inst, slots⟩ hcd).pre (by
+    rintro s - rfl; exact ⟨hnd.mono hI0.wf hle1, hf.mono hI0.wf hle1⟩))
+    fun td TD s2 hI2 hle2 htd => ?_
+  refine Sim.bindF ((sim_ensureSort hwh td TD).pre (by rintro s - rfl; exact htd))
+    fun u1 U1 s2' hI2' hle2' hu1 => ?_
+  have hle02 := (hle1.trans hle2).trans hle2'
+  refine Sim.bindLF (b := dom) (R := VR) ((sim_evalP hops hk hcd hdom).pre (by
+    rintro s - rfl; exact ⟨hnd.mono hI0.wf hle02, hf.mono hI0.wf hle02⟩))
+    fun d s3 hI3 hle3 hd => ?_
+  have hle03 := hle02.trans hle3
+  refine Sim.bindLF (b := fresh (vds slots) dom) (R := VR)
+    ((sim_fresh (fr := ⟨inst, slots⟩) hvd).pre (by
+      rintro s - rfl; exact ⟨hf.mono hI0.wf hle03, hd⟩)) fun x s4 hI4 hle4 hx => ?_
+  have hle04 := hle03.trans hle4
+  refine Sim.bindLF (b := trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) (R := FR)
+    ((sim_frOpen (fr := ⟨inst, slots⟩)).pre (by
+      rintro s - rfl; exact ⟨hnb.mono hI0.wf hle04, hf.mono hI0.wf hle04, hx⟩))
+    fun f2 s5 hI5 hle5 hf2 => ?_
+  have hle05 := hle04.trans hle5
+  refine Sim.bindF sim_snap fun _ _ s6 hI6 hle6 _ => ?_
+  refine Sim.bindF ((hinf bn f2 b _ (trimFor_covers hcb)).pre (by
+    rintro s - rfl; exact ⟨hnb.mono hI0.wf (hle05.trans hle6), hf2.mono hI5.wf hle6⟩))
+    fun tb TB s7 hI7 hle7 htb => ?_
+  refine Sim.bindF ((sim_ensureSort hwh tb TB).pre (by rintro s - rfl; exact htb))
+    fun u2 U2 s8 hI8 hle8 hu2 => ?_
+  have hu1' : LvR s8 u1 U1 :=
+    hu1.mono (hle3.trans (hle4.trans (hle5.trans (hle6.trans (hle7.trans hle8)))))
+  refine Sim.bindLF (b := Level.imax U1 U2) (R := LvR) (sim_atom fun s l' a' hI hs hm => ?_)
+    fun l s9 hI9 hle9 hl => ?_
+  · subst hs
+    obtain ⟨hx', h1, h2⟩ := hlo.imax _ _ _ _ _ hu1'.1 hu2.1 hm
+    exact ⟨hx', hlo.imaxInj _ _ _ _ _ hI.inj hm, h1, by rw [h2, hu1'.2, hu2.2]⟩
+  exact sim_internSort.pre (by rintro s - rfl; exact hl)
+
+/-- **One step of the cheap node walk** (`infer(n, env, 0)` after the `T_TYI` miss): a `∀`
+types its sub-nodes; the projection arm is a parameter. -/
+def nodeStepIO2 (ops : AtomOps) (lo : LvlOps) (k : Nat) (wh2 : Nat → K Nat)
+    (infn2 : Nat → Nat → K Nat) (proj2 : Nat → Nat → K Nat) (n f : Nat) : K Nat :=
+  K.read (fun s => nodeRow s n) >>= fun r =>
+    match r with
+    | some (.pi dn bn) => inferPiIO2 ops lo k wh2 infn2 dn bn f
+    | some (.proj _ _ _) => proj2 n f
+    | _ => K.fail .internal
+
+/-- **The cheap node step on ids is L1's `nodeStepIOS`**, for every projection arm that
+simulates L1's. -/
+theorem sim_nodeStepIO {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lo : LvlOps}
+    (hlo : lo.OK) {O : OracleS St} {m k : Nat} {wh2 : Nat → K Nat}
+    (hwh : RedSim env tr wh2 (whnfS (Policy.trace tr) O env m))
+    {infn2 : Nat → Nat → K Nat} {infnS : Expr → Frame → NM.M St Val}
+    (hinf : IoNSim env tr infn2 infnS) {infvS : Val → NM.M St Val}
+    {proj2 : Nat → Nat → K Nat}
+    (hproj : ∀ n f sn i x fr, Covers (.proj sn i x) fr.slots →
+      Sim env tr (fun s => NR s n (.proj sn i x) ∧ FR s f fr) (proj2 n f)
+        (nodeStepIOS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
+          (.proj sn i x) fr) VR)
+    (n f : Nat) (e : Expr) (fr : Frame) (hcv : Covers e fr.slots) :
+    Sim env tr (fun s => NR s n e ∧ FR s f fr) (nodeStepIO2 ops lo k wh2 infn2 proj2 n f)
+      (nodeStepIOS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
+        e fr) VR := by
+  unfold nodeStepIO2
+  refine Sim.readL fun s0 hI0 ⟨hn, hf⟩ => ?_
+  obtain ⟨en, hen⟩ := get_of_lt hn.1
+  have hkids := hI0.wf.nodes.kids n en hen
+  have hrow : nodeRow s0 n = some en.row := by simp [nodeRow, hen]
+  have habs := absN_eq (a := s0.atoms) hkids hen
+  rw [hn.2] at habs
+  have hkid : ∀ x ∈ en.row.kids, NR s0 x (absN s0.atoms s0.nodes x) :=
+    fun x hx => ⟨Nat.lt_trans (hkids x hx) hn.1, rfl⟩
+  have hfr : FR s0 f ⟨fr.inst, fr.slots⟩ := hf
+  rw [hrow]
+  cases hr : en.row with
+  | pi dn bn =>
+    rw [hr] at habs hkid
+    obtain rfl : e = .forallE (absN s0.atoms s0.nodes dn) (absN s0.atoms s0.nodes bn) := habs
+    dsimp only
+    exact (sim_inferPiIO hops hk hlo hwh hinf hcv).pre (by
+      rintro s - rfl
+      exact ⟨hkid dn (by simp [NRec.kids]), hkid bn (by simp [NRec.kids]), hfr⟩)
+  | proj sn i x =>
+    rw [hr] at habs
+    obtain rfl : e = .proj (s0.atoms.name sn) i (absN s0.atoms s0.nodes x) := habs
+    dsimp only
+    exact (hproj n f _ i _ fr hcv).pre (by rintro s - rfl; exact ⟨hn, hf⟩)
+  | _ => exact Sim.fail
+
 /-! ## The oracle of inference -/
 
 /-- **What inference calls and does not define**: the conversion test and the two reductions
@@ -212,8 +337,8 @@ structure Arms where
   proj : (Nat → Nat → K (T2 × Pend2)) → (Nat → K Nat) → Nat → Nat → Nat → K (T2 × Pend2)
   /-- `infer_val_io` at a value that is not a `∀`-closure. -/
   ioVal : (Nat → K Nat) → Nat → Nat → K Nat
-  /-- `infer(n, env, 0)` after the memo miss: `N_PI`, `N_PROJ`. -/
-  ioNode : (Nat → Nat → K Nat) → (Nat → K Nat) → Nat → Nat → Nat → K Nat
+  /-- `infer_proj` at the cheap grade: node and frame. -/
+  ioProj : (Nat → Nat → K Nat) → (Nat → K Nat) → Nat → Nat → Nat → K Nat
 
 /-- **The statements of the arms**, against the L1 text, for every callee that simulates. -/
 structure Arms.OK (A : Arms) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) : Prop where
@@ -230,11 +355,11 @@ structure Arms.OK (A : Arms) (env : Env) (tr : Nat → Option Snap) (O : OracleS
           infvS (.proj sn i x) fr) TPR
   ioVal : ∀ (m : Nat) infio2 infioS, IoSim env tr infio2 infioS → ∀ v X, kindV X ≠ 6 →
     Sim env tr (fun s => VR s v X) (A.ioVal infio2 m v) (ioStepS O env tr m infioS X) VR
-  ioNode : ∀ (m : Nat) infn2 infnS infv2 infvS, IoNSim env tr infn2 infnS →
-    IoSim env tr infv2 infvS → ∀ n f e fr, Covers e fr.slots →
-      Sim env tr (fun s => NR s n e ∧ FR s f fr) (A.ioNode infn2 infv2 m n f)
+  ioProj : ∀ (m : Nat) infn2 infnS infv2 infvS, IoNSim env tr infn2 infnS →
+    IoSim env tr infv2 infvS → ∀ n f sn i x fr, Covers (.proj sn i x) fr.slots →
+      Sim env tr (fun s => NR s n (.proj sn i x) ∧ FR s f fr) (A.ioProj infn2 infv2 m n f)
         (nodeStepIOS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
-          e fr) VR
+          (.proj sn i x) fr) VR
 
 /-! ## A value typed through its node -/
 
@@ -312,7 +437,8 @@ def inferIO2 : Nat → Nat → K Nat
 def inferION2 : Nat → Nat → Nat → K Nat
   | 0, _, _ => K.fail .fuel
   | n + 1, e, f =>
-    inferIONode2 ops lf k (inferIO2 n) (A.ioNode (inferION2 n) (inferIO2 n) n) e f
+    inferIONode2 ops lf k (inferIO2 n)
+      (nodeStepIO2 ops lo k (o.wh n) (inferION2 n) (A.ioProj (inferION2 n) (inferIO2 n) n)) e f
 end
 
 mutual
@@ -326,14 +452,14 @@ def inferP2 : Nat → Nat → K (T2 × Pend2)
       | .thunk a f => infer2 n a f
       | .lam a f => infer2 n a f
       | .pi a f => infer2 n a f
-      | _ => A.valP (inferP2 n) (check2 n) (inferIO2 ops lf A k n) n v
+      | _ => A.valP (inferP2 n) (check2 n) (inferIO2 ops lo lf o A k n) n v
 /-- **`infer(n, env, 1)`** (`13_tc.pk:528-617`). -/
 def infer2 : Nat → Nat → Nat → K (T2 × Pend2)
   | 0, _, _ => K.fail .fuel
   | n + 1, e, f =>
     inferNode2 ops lf k (inferP2 n)
       (nodeStep2 ops lo k (o.wh n) (infer2 n) (check2 n)
-        (A.proj (infer2 n) (inferIO2 ops lf A k n) n)) e f
+        (A.proj (infer2 n) (inferIO2 ops lo lf o A k n) n)) e f
 /-- **`check_ty`** (`13_tc.pk:291-341`).  At fuel `1` a λ-type is refused: its callees would
 have no fuel. -/
 def check2 : Nat → T2 → Nat → K Bool
@@ -362,10 +488,10 @@ variable {ops : AtomOps} {lo : LvlOps} {lf : Leaf2} {o : Orc2} {A : Arms} {k : N
   {O : OracleS St}
 
 /-- **The knot of the cheap grade simulates L1's**, at every fuel. -/
-theorem knotIO_sim (hops : ops.OK) (hk : ops.KeepsInj) (hlf : lf.OK env tr)
-    (hA : A.OK env tr O) (n : Nat) :
-    IoSim env tr (inferIO2 ops lf A k n) (inferIOS (Policy.trace tr) O env n) ∧
-      IoNSim env tr (inferION2 ops lf A k n) (inferIONS (Policy.trace tr) O env n) := by
+theorem knotIO_sim (hops : ops.OK) (hk : ops.KeepsInj) (hlo : lo.OK) (hlf : lf.OK env tr)
+    (ho : o.OK env tr O) (hA : A.OK env tr O) (n : Nat) :
+    IoSim env tr (inferIO2 ops lo lf o A k n) (inferIOS (Policy.trace tr) O env n) ∧
+      IoNSim env tr (inferION2 ops lo lf o A k n) (inferIONS (Policy.trace tr) O env n) := by
   induction n with
   | zero =>
     refine ⟨fun v X => ?_, fun n f e fr _ => ?_⟩
@@ -397,7 +523,9 @@ theorem knotIO_sim (hops : ops.OK) (hk : ops.KeepsInj) (hlf : lf.OK env tr)
         exact (hA.ioVal n _ _ ih.1 v X hne).pre (by rintro s - rfl; exact hv)
     · rw [inferION2, inferIONS]
       exact sim_inferIONode hops hk hlf ih.1
-        (fun n f e fr hcv => hA.ioNode _ _ _ _ _ ih.2 ih.1 n f e fr hcv) n' f e fr hcv
+        (fun n f e fr hcv => sim_nodeStepIO hops hk hlo (ho.wh _).red ih.2
+          (fun n f sn i x fr hcv => hA.ioProj _ _ _ _ _ ih.2 ih.1 n f sn i x fr hcv)
+          n f e fr hcv) n' f e fr hcv
 
 /-- **The knot of inference simulates L1's**: at every fuel the value walk, the node walk and
 the check on ids are `inferPS`, `inferNS`, `checkS` under the trace policy, over an oracle with
@@ -415,7 +543,7 @@ theorem knot2_sim (hops : ops.OK) (hk : ops.KeepsInj) (hlo : lo.OK) (hlf : lf.OK
     · rw [check2]; exact Sim.fail
   | succ n ih =>
     obtain ⟨ihP, ihN, ihC⟩ := ih
-    have ihIO := (knotIO_sim (k := k) hops hk hlf hA n).1
+    have ihIO := (knotIO_sim (k := k) hops hk hlo hlf ho hA n).1
     refine ⟨fun v X => ?_, fun n' f e fr hcv => ?_, fun Ta a x Tx X => ?_⟩
     · rw [inferP2]
       refine Sim.readL fun s0 hI0 hv => ?_
