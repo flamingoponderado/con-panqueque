@@ -112,7 +112,7 @@ source is what L2 follows, because it is the program to be proved. Fourth unit (
 `RowOK` of a spine row says it is canonical: at least one argument, and the head's row is not
 a spine (`mk_app` extends, never nests). `subst_fix` needs it.
 
-| constant table | `ct : CTab`, `CEnt = {kind, lps, nlps, ty, val, arity, tbl}` | 128 B at `CIB + (c << 7)`: `CKIND`, `CLPS`, `CNLPS`, `CTY`, `CVAL`, `CARITY`, `CF_TBL` with `CTCTOR`/`CTNP`/`CTNF`/`CTLPS` | read-only (`State.Le.ct`); `CtOK env s` in `TRel`. Recursor and inductive columns (`CMI`, `CRP`, `CRULES`, `CINDUCT`, flags) arrive with ι |
+| constant table | `ct : CTab`, `CEnt = {kind, lps, nlps, ty, val, arity, tbl}` | 128 B at `CIB + (c << 7)`: `CKIND`, `CLPS`, `CNLPS`, `CTY`, `CVAL`, `CARITY`, `CF_TBL` with `CTCTOR`/`CTNP`/`CTNF`/`CTLPS` | read-only (`State.Le.ct`); `CtOK env s` in `TRel`. Also `cnp` (`CCNP`), `mi` (`CMI`), `rp` (`CRP`), `rules : List RuleEnt` (`CRULES`: constructor id, field count, body node `RBODY`) with `CtOK.recr`, `RulesR`, `RulesR.find` (rule lookup by constructor id = by name): in place, not yet read by any function. `CF_ISK`, fire mode and pins, `CINDUCT`, `CF_ETA`, never-zero data arrive with ι |
 | literal cells | `cfg : LitCfg` = `natLit`, `byteLit`, `boolTrue`, `boolFalse` | `G_NATLIT`, `G_BYTELIT`, `G_P_BOOL_TRUE`, `G_P_BOOL_FALSE` | read-only; flags = `natLitStored env`, `byteLitStored env` (`CtOK`) |
 | `VUNF` | `c.t.unf` (association list) | u32 at `v << 5 + 16` of a constant value | row `TRel.unf`; decision 11 |
 

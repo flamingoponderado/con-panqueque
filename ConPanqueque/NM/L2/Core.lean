@@ -196,7 +196,7 @@ theorem projCtor2_spec {env : Env} {s : State} (hI : Inv s) (hct : CtOK env s) {
           · obtain ⟨cv, np', nf', ind, hfd⟩ := kindOf_eq_five.mp (hkk ▸ hk5)
             rw [hfd]
             dsimp only
-            have hctor := hct.ctor tc cv np' nf' ind (by rw [h1]; exact hfd)
+            have hctor := (hct.ctor tc cv np' nf' ind (by rw [h1]; exact hfd)).2
             have hname : s.atoms.name k = t.ctor ↔ k = tc := by
               rw [← h1]
               exact ⟨fun h => hI.inj.name _ _ h, fun h => by rw [h]⟩

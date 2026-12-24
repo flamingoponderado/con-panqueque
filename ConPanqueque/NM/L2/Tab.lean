@@ -140,6 +140,47 @@ def kindOf : Option ConstantInfo → Nat
   | some (.ctorInfo ..) => 5
   | some (.recInfo ..) => 6
 
+/-- The rules of a recursor's row against the stored rules: the same constructors in the same
+order, the field counts, and the body node denotes the right-hand side under its lambdas. -/
+def RulesR (a : Atoms) (ns : Array NEnt) (rP : Nat) : List RuleEnt → List RecRule → Prop
+  | [], [] => True
+  | re :: l, rl :: l' =>
+    (a.name re.ctor = rl.ctor ∧ re.nfields = rl.nfields ∧ re.body < ns.size ∧
+      absN a ns re.body = rl.rhs.lamBody (rP + rl.nfields)) ∧ RulesR a ns rP l l'
+  | _, _ => False
+
+theorem RulesR.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') {rP : Nat} :
+    ∀ {l : List RuleEnt} {l' : List RecRule}, RulesR s.atoms s.nodes rP l l' →
+      RulesR s'.atoms s'.nodes rP l l'
+  | [], [], _ => trivial
+  | [], _ :: _, h => h.elim
+  | _ :: _, [], h => h.elim
+  | re :: l, rl :: l', ⟨⟨h1, h2, h3, h4⟩, h⟩ => by
+    obtain ⟨e, he⟩ := get_of_lt h3
+    exact ⟨⟨by rw [hle.atoms.name]; exact h1, h2, lt_of_get (hle.nodes _ e he),
+      by rw [absN_le hwf hle h3]; exact h4⟩, RulesR.mono hwf hle h⟩
+
+/-- A rule found by constructor id is the rule found by the constructor's name. -/
+theorem RulesR.find {a : Atoms} (hinj : a.Inj) {ns : Array NEnt} {rP cj : Nat} :
+    ∀ {l : List RuleEnt} {l' : List RecRule}, RulesR a ns rP l l' →
+      match l.find? (fun re => re.ctor == cj), l'.find? (fun r' => r'.ctor == a.name cj) with
+      | some re, some rl => a.name re.ctor = rl.ctor ∧ re.nfields = rl.nfields ∧
+          re.body < ns.size ∧ absN a ns re.body = rl.rhs.lamBody (rP + rl.nfields)
+      | none, none => True
+      | _, _ => False
+  | [], [], _ => trivial
+  | [], _ :: _, h => h.elim
+  | _ :: _, [], h => h.elim
+  | re :: l, rl :: l', ⟨hr, h⟩ => by
+    have ih := RulesR.find hinj (cj := cj) h
+    by_cases hc : re.ctor = cj
+    · have hc' : rl.ctor = a.name cj := by rw [← hr.1, hc]
+      simp only [List.find?_cons, hc, hc', beq_self_eq_true]
+      exact ⟨trivial, hr.2⟩
+    · have hc' : rl.ctor ≠ a.name cj := fun h' => hc (hinj.name _ _ (hr.1.trans h'))
+      simp only [List.find?_cons, beq_eq_false_iff_ne.mpr hc, beq_eq_false_iff_ne.mpr hc']
+      exact ih
+
 /-- **The constant table against the L1 environment** (on the components of the state it
 reads: names, nodes).  The environment is well formed; the kind of every id is the kind of the
 constant of its name; a definition's row holds its level parameters and the node of its value;
@@ -156,7 +197,11 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
     (ct c).lps = cv.levelParams ∧ (ct c).nlps = cv.levelParams.length ∧ (ct c).val < ns.size ∧
       absN a ns (ct c).val = value
   ctor : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
-    ∀ n, n ≤ (ct c).arity ↔ (Expr.peelPis n cv.type).isSome = true
+    (ct c).cnp = np ∧ ∀ n, n ≤ (ct c).arity ↔ (Expr.peelPis n cv.type).isSome = true
+  recr : ∀ c cv mI rP isK rules, env.find? (a.name c) = some (.recInfo cv mI rP isK rules) →
+    (ct c).lps = cv.levelParams ∧ (ct c).nlps = cv.levelParams.length ∧ (ct c).mi = mI ∧
+      (ct c).rp = rP ∧ (∀ n, n ≤ (ct c).arity ↔ (Expr.peelPis n cv.type).isSome = true) ∧
+      RulesR a ns rP (ct c).rules rules
   tbl : ∀ c,
     match (ct c).tbl, env.findTable? (a.name c) with
     | some (tc, np, nf, nl), some t =>
@@ -171,7 +216,7 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
     CtOK env s' := by
   unfold CtOK at *
   rw [hle.ct, hle.cfg]
-  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_⟩
+  refine ⟨h.wf, h.natLit, h.byteLit, ?_, ?_, ?_, ?_, ?_⟩
   · rw [hle.atoms.name]; exact h.kind
   · rw [hle.atoms.name]
     intro c cv value hint hf
@@ -179,6 +224,10 @@ theorem CtOK.mono {env : Env} {s s' : State} (h : CtOK env s) (hwf : s.WF) (hle 
     obtain ⟨e, he⟩ := get_of_lt h3
     exact ⟨h1, h2, lt_of_get (hle.nodes _ e he), by rw [absN_le hwf hle h3]; exact h4⟩
   · rw [hle.atoms.name]; exact h.ctor
+  · rw [hle.atoms.name]
+    intro c cv mI rP isK rules hf
+    obtain ⟨h1, h2, h3, h4, h5, h6⟩ := h.recr c cv mI rP isK rules hf
+    exact ⟨h1, h2, h3, h4, h5, h6.mono hwf hle⟩
   · rw [hle.atoms.name]; exact h.tbl
 
 /-- **The table relation**: the memo columns and the origin column are L1's tables, entry for

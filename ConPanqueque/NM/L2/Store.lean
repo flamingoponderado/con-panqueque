@@ -331,6 +331,13 @@ structure Caches where
   org : List (Nat × (Nat × Nat)) := []
   t : Tabs := {}
 
+/-- A recursor rule, decoded (32 B at `RLB + (r << 5)`): the constructor's id, the number of
+fields, the node of the right-hand side under its `rP + nfields` lambdas (`RBODY`). -/
+structure RuleEnt where
+  ctor : Nat
+  nfields : Nat
+  body : Nat
+
 /-- **A row of the constant table**, decoded (`CIB + (c << 7)`, `00_defs.pk`): what the engine
 reads of a constant.  The id of a constant is its NAME id.
 
@@ -341,7 +348,10 @@ reads of a constant.  The id of a constant is its NAME id.
 * `ty`, `val`: the type node and the value node (`CTY`, `CVAL`).
 * `arity`: `CARITY`, the number of leading `∀` of the type node.
 * `tbl`: the projection table of a structure (`CF_TBL`): `CTCTOR`, `CTNP`, `CTNF`, and the
-  length of the list `CTLPS`. -/
+  length of the list `CTLPS`.
+* `cnp`: `CCNP`, a constructor's number of parameters.
+* `mi`, `rp`, `rules`: a recursor's major index `CMI`, rule prefix `CRP`, and its rules
+  (`CRULES`, `CNRULES`). -/
 structure CEnt where
   kind : Nat := 0
   lps : List Name := []
@@ -350,6 +360,10 @@ structure CEnt where
   val : Nat := 0
   arity : Nat := 0
   tbl : Option (Nat × Nat × Nat × Nat) := none
+  cnp : Nat := 0
+  mi : Nat := 0
+  rp : Nat := 0
+  rules : List RuleEnt := []
 
 /-- The constant table: constant (name) id ↦ row. -/
 abbrev CTab := Nat → CEnt
