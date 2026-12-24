@@ -95,23 +95,24 @@ theorem sameOrg_sound {env : Env} (m : EnvModel V env) {org : Org} (horg : OrgOk
   · exact nomatch h
 
 /-- The same, stateful. -/
-def sameOrgS (org : Org) (inf : Val → M σ TVal) (isp : Val → M σ Bool)
-    (cu : Val → Val → M σ Bool) (a b : Val) : M σ Bool :=
+def sameOrgS (gd : M σ Bool → M σ Bool) (org : Org) (inf : Val → M σ TVal)
+    (isp : Val → M σ Bool) (cu : Val → Val → M σ Bool) (a b : Val) : M σ Bool :=
   match orgPair org a b with
-  | some (ta, tb) => sameClosS inf isp cu ta tb
+  | some (ta, tb) => sameClosS gd inf isp cu ta tb
   | none => pure false
 
-theorem sameOrgS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {org : Org}
+theorem sameOrgS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {gd : M σ Bool → M σ Bool} (hgd : GdFnS I gd) {org : Org}
     (horg : OrgOk env d org) {inf : Val → M σ TVal} {isp : Val → M σ Bool}
     {cu : Val → Val → M σ Bool} (hinf : InfFnS m d I inf) (hisp : PrfFnS m d I isp)
     (hcu : UFnS m d I cu) {a b : Val} (ha : a.GoodAt env d) (hb : b.GoodAt env d) :
-    Triple I (sameOrgS org inf isp cu a b) fun r => r = true → EqUAt m.M d a.rb b.rb := by
+    Triple I (sameOrgS gd org inf isp cu a b) fun r => r = true → EqUAt m.M d a.rb b.rb := by
   unfold sameOrgS
   split
   · rename_i ta tb hp
     obtain ⟨hta, htb, e1, e2⟩ := orgPair_spec horg ha hb hp
     rw [e1, e2]
-    exact sameClosS_sound m hinf hisp hcu hta htb
+    exact sameClosS_sound m hgd hinf hisp hcu hta htb
   · exact Triple.pure fun h => nomatch h
 
 end NM

@@ -45,12 +45,22 @@ def entriesEqS (inf : Val → M σ TVal) (isp : Val → M σ Bool) (cu : Val →
   | p :: ps, q :: qs => andThenS (pairEqS inf isp cu p q) (entriesEqS inf isp cu ps qs)
   | _, _ => pure false
 
-/-- **`same_closure`**, stateful (`sameClos`). -/
-def sameClosS (inf : Val → M σ TVal) (isp : Val → M σ Bool) (cu : Val → Val → M σ Bool)
-    (a b : Val) : M σ Bool :=
+/-- **The claim of a guard of a rule** (`gd c` runs the attempt `c` or declines): a `true` it
+returns is a `true` of the attempt.  A guard that only ever makes a rule decline has no other
+obligation (PROOF-ARCH §21.2). -/
+def GdFnS (I : σ → Prop) (gd : M σ Bool → M σ Bool) : Prop :=
+  ∀ (c : M σ Bool) (Q : Prop), Triple I c (fun r => r = true → Q) →
+    Triple I (gd c) fun r => r = true → Q
+
+theorem GdFnS.id {I : σ → Prop} : GdFnS I (fun c => c) := fun _ _ h => h
+
+/-- **`same_closure`**, stateful (`sameClos`).  The entry loop runs under the guard `gd` (the
+machine passes the in-progress guard of the pair, `sipGuard`). -/
+def sameClosS (gd : M σ Bool → M σ Bool) (inf : Val → M σ TVal) (isp : Val → M σ Bool)
+    (cu : Val → Val → M σ Bool) (a b : Val) : M σ Bool :=
   match a.closParts, b.closParts with
   | some (e, i, s), some (e', i', s') =>
-    if e = e' ∧ i = i' then entriesEqS inf isp cu s s' else pure false
+    if e = e' ∧ i = i' then gd (entriesEqS inf isp cu s s') else pure false
   | _, _ => pure false
 
 theorem pairEqS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {inf : Val → M σ TVal}
@@ -111,11 +121,12 @@ theorem entriesEqS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {inf
       exact h2 j p q hp hq
 
 /-- **Closure congruence is sound**, stateful. -/
-theorem sameClosS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {inf : Val → M σ TVal}
+theorem sameClosS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {gd : M σ Bool → M σ Bool} (hgd : GdFnS I gd) {inf : Val → M σ TVal}
     {isp : Val → M σ Bool} {cu : Val → Val → M σ Bool} (hinf : InfFnS m d I inf)
     (hisp : PrfFnS m d I isp) (hcu : UFnS m d I cu) {a b : Val} (ha : a.GoodAt env d)
     (hb : b.GoodAt env d) :
-    Triple I (sameClosS inf isp cu a b) fun r => r = true → EqUAt m.M d a.rb b.rb := by
+    Triple I (sameClosS gd inf isp cu a b) fun r => r = true → EqUAt m.M d a.rb b.rb := by
   unfold sameClosS
   split
   · rename_i e i s e' i' s' hpa hpb
@@ -125,10 +136,10 @@ theorem sameClosS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {inf 
       obtain ⟨ra, wa, sa, ba⟩ := Val.closParts_spec (env := env) (d := d) hpa
       obtain ⟨rb', wb, sb, bb⟩ := Val.closParts_spec (env := env) (d := d) hpb
       rw [ra, rb']
-      exact (entriesEqS_sound m hinf hisp hcu s s' (wa ha.wf).2 (sa ha.res) (ba ha.below)
-        (wb hb.wf).2 (sb hb.res) (bb hb.below)).mono fun r hr h =>
+      exact hgd _ _ ((entriesEqS_sound m hinf hisp hcu s s' (wa ha.wf).2 (sa ha.res)
+        (ba ha.below) (wb hb.wf).2 (sb hb.res) (bb hb.below)).mono fun r hr h =>
           clos_entries_sound m i (wa ha.wf).1 (wb hb.wf).1 (wa ha.wf).2 (wb hb.wf).2
-            (ba ha.below) (bb hb.below) (hr h)
+            (ba ha.below) (bb hb.below) (hr h))
     · exact Triple.pure fun h => nomatch h
   · exact Triple.pure fun h => nomatch h
 

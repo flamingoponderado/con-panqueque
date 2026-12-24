@@ -338,7 +338,7 @@ def scM (a b : Val) : Option Bool :=
 /-- The rule on the stateful machine, from the empty tables. -/
 def scS (a b : Val) : Option Bool :=
   let O := machineOracleS Policy.keep Env.empty 8
-  match sameClosS (inferS Policy.keep O Env.empty 50) O.isProof
+  match sameClosS (fun c => c) (inferS Policy.keep O Env.empty 50) O.isProof
       (convUS Policy.keep O Env.empty 50) a b {} with
   | .ok r _ => some r
   | _ => none
@@ -462,7 +462,7 @@ def orgRun : Option (Bool × Nat × Bool) :=
     | .ok b st2 =>
       match sameCS (inferS Policy.keep O Env.empty 50) O.isProof
           (convUS Policy.keep O Env.empty 50) a b st2,
-        sameClosS (inferS Policy.keep O Env.empty 50) O.isProof
+        sameClosS (fun c => c) (inferS Policy.keep O Env.empty 50) O.isProof
           (convUS Policy.keep O Env.empty 50) a b st2 with
       | .ok r _, .ok r0 _ => some (r, st2.org.length, r0)
       | _, _ => none
@@ -539,5 +539,34 @@ def fPiP : Val := .var 2 (.pi prop (.bvar 1) Inst.id [vP])
 #guard readProof Env.empty readFuel fPiP == none && readProof2 Env.empty fPiP == some true
 -- "not a proof" through a λ: `fun _ : Prop => P`
 #guard readProof2 Env.empty (.lam prop (.bvar 1) Inst.id [vP]) == some false
+
+/-! ## §21.2: the in-progress guard of the origin congruence (`sipGuard`, the prototype's `NM_SIP`)
+
+`a = G₁ x`, `b = G₂ x` with origins `(#1 #2, [p, G₁, x])`, `(#1 #2, [q, G₂, x])`, where
+`p = fun y => G₁ y`, `q = fun y => G₂ y` and `x` IS the fresh variable the λ rule opens `p`
+and `q` at.  `same_origin(a, b)` asks for the entries `(p, q)`, whose λ rule asks for
+`(p x, q x) = (a, b)`, whose origins ask for `(p, q)` again.  With the guard the second
+attempt declines and the other rules answer `false`; without it the fuel runs out. -/
+
+def gA : Val := .var 0 (.pi prop prop Inst.id [])
+def xS : Val := .var 2 (.sort .zero)
+def sipP : Val := .lam prop (.app (.bvar 1) (.bvar 0)) Inst.id [gA]
+def sipQ : Val := .lam prop (.app (.bvar 1) (.bvar 0)) Inst.id [qV]
+def sipN : Expr := .app (.bvar 1) (.bvar 2)
+def sipA : Val := .app gA [xS]
+def sipB : Val := .app qV [xS]
+-- the origins evaluate to the values, and the values are the λs' bodies at the fresh variable
+#guard eval sipN ⟨Inst.id, [sipP, gA, xS]⟩ == some sipA && eval sipN ⟨Inst.id, [sipQ, qV, xS]⟩ == some sipB
+#guard eval (.app (.bvar 1) (.bvar 0)) ⟨Inst.id, [fresh 2 (.sort .zero), gA]⟩ == some sipA
+def sipRun (on : Bool) (n : Nat) : Option Bool :=
+  let O := machineOracleS Policy.keep Env.empty 8
+  match convTS Policy.keep O Env.empty n sipA sipB none
+      { org := [(sipA, (sipN, Inst.id, [sipP, gA, xS])), (sipB, (sipN, Inst.id, [sipQ, qV, xS]))],
+        sipOn := on } with
+  | .ok r _ => some r
+  | _ => none
+-- with the guard: refused by the other rules; without: out of fuel (an error), at any fuel
+#guard sipRun true 40 == some false
+#guard sipRun false 40 == none && sipRun false 200 == none
 
 end NM.Smoke

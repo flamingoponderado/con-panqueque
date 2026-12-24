@@ -139,6 +139,10 @@ structure St where
   org : List (Val × (Expr × Inst × List Val)) := []
   /-- the probe budget: `none` outside a probe -/
   burn : Option Nat := none
+  /-- the pairs whose closure-congruence attempt is running (`sip`; no claim) -/
+  sip : List (Val × Val) := []
+  /-- the in-progress guard is on (the prototype's `NM_SIP`; `false` only for measurement) -/
+  sipOn : Bool := true
 
 /-! ## The check of a closure, its grading a premise
 
@@ -632,6 +636,48 @@ theorem St.Inv.burn {st : St} (h : St.Inv env M st) (b : Option Nat) :
     St.Inv env M { st with burn := b } :=
   h.weaken ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
     fun _ h => h, fun _ h => h, fun _ h => h⟩
+
+/-! ### The in-progress guard of the closure congruence (PROOF-ARCH §21.2)
+
+`sip` is the stack of the pairs whose congruence attempt (the entry loop of `same_closure`) is
+running.  An attempt on a pair that is on the stack answers `false`: "not established by this
+rule".  The stack is restored when the attempt ends, also when it ends "out of budget".  The
+invariant does not mention `sip`, and a `false` of the congruence carries no claim, so the
+guard has no proof obligation beyond keeping the invariant. -/
+
+theorem St.Inv.sip {st : St} (h : St.Inv env M st) (l : List (Val × Val)) :
+    St.Inv env M { st with sip := l } :=
+  h.weaken ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
+    fun _ h => h, fun _ h => h, fun _ h => h⟩
+
+/-- **Run a congruence attempt on the pair `(a, b)` under the in-progress guard.** -/
+def sipGuard (a b : Val) (c : NM.M St Bool) : NM.M St Bool := fun st =>
+  if st.sipOn = false then c st
+  else if (a, b) ∈ st.sip then .ok false st
+  else
+    match c { st with sip := (a, b) :: st.sip } with
+    | .ok r st' => .ok r { st' with sip := st.sip }
+    | .out st' => .out { st' with sip := st.sip }
+    | .err => .err
+
+theorem sipGuard_spec {a b : Val} {c : NM.M St Bool} {Q : Prop}
+    (h : Triple (St.Inv env M) c fun r => r = true → Q) :
+    Triple (St.Inv env M) (sipGuard a b c) fun r => r = true → Q := by
+  intro st hI
+  unfold sipGuard
+  split
+  · exact h st hI
+  · split
+    · exact ⟨fun h => (nomatch h), hI⟩
+    · have h' := h { st with sip := (a, b) :: st.sip } (hI.sip _)
+      split
+      · rename_i r st' he
+        rw [he] at h'
+        exact ⟨h'.1, h'.2.sip _⟩
+      · rename_i st' he
+        rw [he] at h'
+        exact St.Inv.sip h' _
+      · trivial
 
 theorem tick_spec : Triple (St.Inv env M) tick fun _ => True := by
   intro st hI

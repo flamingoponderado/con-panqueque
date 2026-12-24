@@ -116,13 +116,17 @@ theorem natProbeS_sound {P : Policy} {O : OracleS St} {env : Env} (m : EnvModel 
 
 /-- **Closure congruence, then congruence at the recorded origins** (`same_closure`,
 `same_origin`: PROOF-ARCH §17.2, §18.5, §19.3).  The origin table is read from the state; an
-origin whose frame is deeper than its value is not used (`St.orgOf`). -/
+origin whose frame is deeper than its value is not used (`St.orgOf`).  Both entry loops run
+under the in-progress guard of the pair `(a, b)` (`sipGuard`, the prototype's `NM_SIP`;
+PROOF-ARCH §21.2): the congruence at the origins of `(f x, g x)` asks for `(f, g)`, whose
+λ rule at the fresh variable asks for `(f x, g x)` again; on re-entry the rule declines and
+the other rules of `conv_t` decide. -/
 def sameCS (inf : Val → M St TVal) (isp : Val → M St Bool) (cu : Val → Val → M St Bool)
     (a b : Val) : M St Bool :=
-  sameClosS inf isp cu a b >>= fun sc =>
+  sameClosS (sipGuard a b) inf isp cu a b >>= fun sc =>
     match sc with
     | true => pure true
-    | false => getOrg >>= fun org => sameOrgS org inf isp cu a b
+    | false => getOrg >>= fun org => sameOrgS (sipGuard a b) org inf isp cu a b
 
 theorem sameCS_sound {env : Env} (m : EnvModel V env) {d : Nat} {inf : Val → M St TVal}
     {isp : Val → M St Bool} {cu : Val → Val → M St Bool}
@@ -131,11 +135,12 @@ theorem sameCS_sound {env : Env} (m : EnvModel V env) {d : Nat} {inf : Val → M
     (hb : b.GoodAt env d) :
     Triple (St.Inv env m.M) (sameCS inf isp cu a b) fun r => r = true → EqUAt m.M d a.rb b.rb := by
   unfold sameCS
-  refine Triple.bind (sameClosS_sound m hinf hisp hcu ha hb) fun sc hsc => ?_
+  refine Triple.bind (sameClosS_sound m (fun _ _ => sipGuard_spec) hinf hisp hcu ha hb)
+    fun sc hsc => ?_
   split
   · exact Triple.pure fun _ => hsc rfl
   · exact Triple.bind getOrg_spec fun org horg =>
-      sameOrgS_sound m (horg d) hinf hisp hcu ha hb
+      sameOrgS_sound m (fun _ _ => sipGuard_spec) (horg d) hinf hisp hcu ha hb
 
 section Machine
 variable (P : Policy) (O : OracleS St) (env : Env)
