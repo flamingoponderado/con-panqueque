@@ -80,7 +80,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided`, `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (878) |
 | `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (173) |
 | `NM/UF.lean` | pair caches, union-find with scopes | to do |
-| `NM/Core.lean` | record driver, `nmCore : Core V`, final theorem | to do |
+| `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
 ## 3. L1 data
 
@@ -520,7 +520,37 @@ S6 recursor η, S7 structure η, S8 unit-like η, the string-literal case of `on
 (`strOfListVal_sound` is proved, the rule is not wired), `reduce_nat` on open terms and all
 budgeted probes, the flag `TY`, `same_closure`, `pos`/`neg`, the union-find.
 
-**Next: unit 5 (record driver)**: `checkRecord` over `machineOracle`, front-door guards
+Stage 2, unit 5 (done for the memo-free machine; `NM/Core.lean`, 174 lines):
+
+- `checkRecord env k n cv value isThm : Bool` = `headerB` (fresh name, distinct level
+  parameters, type closed, `fvar`-free, level parameters declared, constants resolve,
+  `litShapeOk`, not reserved, not a certified operation) ∧ `valueB` ∧ `engineRecord … = some
+  true`. `engineRecord`: `T = eval type`; `inferM T` must be a type value whose `whnfM` is a
+  sort `u`; a theorem needs `Level.isEquiv u 0`; `v = eval value`; `checkValM v T`.
+- `checkRecord_sound : OffBase env m.M → checkRecord env k n cv value isThm = true →
+  HeaderGuards env cv ∧ ValueGuards env cv value ∧ ValueRows m.M cv value ∧ (isThm = true →
+  PropRows m.M cv)` (`RulesInputs` from `rulesInputsS_of`).
+- `nmCore V : Core V` with `St := Unit`, `Inv := True`, `Run env _ cv value isThm _ := ∃ k n,
+  checkRecord env k n cv value isThm = true`.
+- **`nm_model : CRun (nmCore V) pins Env.empty () ds env' st' → Nonempty (EnvModel V (streamEnv
+  ds)) ∧ ∀ c ∈ (streamEnv ds).consts, c.toConstantVal.type = .const falseName [] → False`**,
+  axioms `propext`, `Classical.choice`, `Quot.sound`.
+- Mismatch 11 resolved without touching `NM/Sem.lean`: `MachineSound`/`AcceptsRec`/
+  `rows_of_accepts` are NOT instantiated (they ask a type value for the record's value); the
+  composition is redone in `checkRecord_sound` from the one row `checkTop_sound : ∀ φ d, ChkSem
+  m.M φ d value T.rb`, straight into `Core.sound`. `MachineSound` is now dead code of the
+  first design and can go when `Sem.lean` is next edited.
+- Smoke test (not committed; `#eval`, the definitions are computable): `engineRecord` accepts
+  `∀ P : Prop, P → P` with `fun P h => h`, rejects `fun P h => P`, accepts a value at a type
+  with a β-redex, an η-expanded value, and `∀ Q, Q (fun x => x) → Q (fun y => (fun z => z) y)`
+  with `fun Q h => h` (typed λ comparison under a variable-headed spine) at `k = 8, n = 200`.
+
+**Next**: (1) S7 structure η and S8 unit-like η through `moreRule` (mismatch 17), S6, the
+string case of `one_sided`; (2) the guard rows (mismatch 10) and the cheap grade (mismatch 9);
+(3) the memo tables (`NM/State`, `WhnfMemo`, `pos`/`neg`, union-find) with a real `Inv`,
+`stable`, `mono`; (4) L2.
+
+(Unit 5's own starting note, kept:) **unit 5 (record driver)**: `checkRecord` over `machineOracle`, front-door guards
 (PROTOTYPE-SPEC B.3), `checkTop_sound` for the value, `nm_ensureSort_sound` for the declared
 type, `AcceptsRec`/`rows_of_accepts` restated with one `CheckTop` row (mismatch 11),
 `nmCore`, `nm_model`. Then S7/S8 through `moreRule`, the guard rows (mismatch 10), the cheap
