@@ -1,18 +1,20 @@
 import ConPanqueque.NM.L2.UnitLike
+import ConPanqueque.NM.L2.Same
 
 /-!
 # NM/L2/CvArm: the rules of conversion assembled over the oracle of a level (U6)
 
-`CvArms` (`L2/Conv`) was three parameters.  Two of them are flat text now:
+`CvArms` (`L2/Conv`) was three parameters.  All three are flat text now:
 
-* `CvRest`, `CvRest.OK`: **what of conversion is still a parameter**: `same_closure`
-  (`sameCS`) and `one_sided` at a string literal. (`seta_rule` is `seta2` of `L2/Seta`,
-  `unit_rule` is `unitRule2` over `unitLike2` of `L2/UnitLike`.)
+* `CvRest`, `CvRest.OK`: **what of conversion is still a parameter**: `one_sided` at a string
+  literal. (`seta_rule` is `seta2` of `L2/Seta`, `unit_rule` is `unitRule2` over `unitLike2`
+  of `L2/UnitLike`, `same_closure` is `same2` of `L2/Same`.)
 * `lzArms`, `lzArms_ok`: the three fields of `LzArms` of one level: the chain after λ-η
   (`more2` over `extMore2`, `seta2` and `unitRule2`), `app_rule` (`appRule2` with `headTy2`
   over the inference knots of
   the level), the string arm.
-* `cvArms`, **`cvArms_ok`**: `CvArms` of one level: `same` (parameter), `lazy` = `lazyArm`,
+* `cvArms`, **`cvArms_ok`**: `CvArms` of one level: `same` = `same2` over the full inference
+  of the level and the oracle's `is_proof`, `lazy` = `lazyArm`,
   `convU` = `convUStep2` over the inference knots of the level; `CvArms.OK` from the services,
   the oracle of the level below, `Sub.OK`, `Arms.OK` and `CvRest.OK`.
 * `Rest`, `Rest.OK`, `partsOf`, **`partsOf_ok`**: `Parts` with `cva` built this way; the
@@ -27,18 +29,12 @@ variable {env : Env} {tr : Nat → Option Snap}
 
 /-- **The rules of conversion that are not yet flat text**, each at the fuel of its callees. -/
 structure CvRest where
-  /-- `same_closure` (`14_cv.pk`): closure congruence and the congruence at the recorded
-  origins, under the in-progress guard. -/
-  same : Nat → (Nat → Nat → K Bool) → Nat → Nat → K Bool
   /-- `one_sided` at a string literal (`str_lit_of_list`). -/
   str : Nat → Nat → K (Option Nat)
 
 /-- Their statements, against the L1 text at the same fuel. -/
 structure CvRest.OK (R : CvRest) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) :
     Prop where
-  same : ∀ n cu2, CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
-    CvSim env tr (R.same n cu2)
-      (sameCS (inferS (Policy.trace tr) O env n) O.isProof (convUS (Policy.trace tr) O env n))
   str : ∀ (wcf : Val → NM.M St Val) s u l Y,
     Sim env tr (fun st => VR st s (.lit (.strVal l)) ∧ VR st u Y) (R.str s u)
       (oneSidedS env wcf (.lit (.strVal l)) Y) OptR
@@ -69,10 +65,12 @@ def lzArms : LzArms where
       cv2 (whnf2 ops (steps ops io li Sb k) n)
   str := R.str
 
-/-- **The rules of conversion of one level**: `same_closure` (parameter), one round of
-`cv_lazy`, `conv_u`. -/
+/-- **The rules of conversion of one level**: `same_closure`, one round of `cv_lazy`,
+`conv_u`. -/
 def cvArms : CvArms where
-  same := R.same
+  same := fun n cu2 =>
+    same2 (dropP2 (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)) o.isProof
+      cu2
   lazy := lazyArm ops (steps ops io li Sb k) li cmp k (lzArms ops io li lo cmp k Sb A o R)
   convU := fun n cv2 cu2 =>
     convUStep2 ops k cv2 cu2
@@ -109,7 +107,10 @@ theorem cvArms_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK
     (hR : R.OK env tr O) : (cvArms ops io li lo cmp k Sb A o R).OK env tr O := by
   have hO2 : (orc2 ops io li Sb k o.conv).OK env tr O := orc2_ok hops hk hio hli hSb k ho.conv
   have hlf := leaf2_ok (env := env) (tr := tr) hops hk hlo
-  refine ⟨hR.same, fun n cv2 lz2 cu2 hcv hlz hcu => ?_, fun n cv2 cu2 hcv hcu a b X Y => ?_⟩
+  refine ⟨fun n cu2 hcu => ?_, fun n cv2 lz2 cu2 hcv hlz hcu => ?_,
+    fun n cv2 cu2 hcv hcu a b X Y => ?_⟩
+  · exact sim_same (knot2_sim (env := env) (tr := tr) (k := k) hops hk hlo hlf hO2 hA n).1.dropP
+      ho.isProof hcu
   · exact lazyArm_ok hops hk (steps_ok hops hk hio hli hSb k) hli hcmp
       (lzArms_ok hops hk hio hli hlo hcmp ho hSb hA hR) k n cv2 lz2 cu2 hcv hlz hcu
   · rw [convUS]

@@ -547,6 +547,33 @@ def LeafRow (s : State) (inst n v : Nat) : Prop :=
 def CvRow (s : State) (c v : Nat) : Prop :=
   (0 < v ∧ v < s.vals.size) ∧ absV s v = .const (s.atoms.name c) []
 
+/-- Trimming is idempotent. -/
+theorem trimGo_idem (m : Mask) : ∀ (env : List Val) (k : Nat),
+    trimGo m k (trimGo m k env) = trimGo m k env
+  | [], _ => rfl
+  | v :: vs, k => by
+    have ih := trimGo_idem m vs (k + 1)
+    by_cases hc : ((trimGo m (k + 1) vs).isEmpty && (if m.keep k then v else Val.dummy).isDummy)
+        = true
+    · simp only [trimGo, hc, ↓reduceIte]
+    · simp only [trimGo, hc, Bool.false_eq_true, ↓reduceIte, ih]
+      have hx : (if m.keep k then (if m.keep k then v else Val.dummy) else Val.dummy) =
+          (if m.keep k then v else Val.dummy) := by split <;> rfl
+      rw [hx]
+      simp only [hc, Bool.false_eq_true, ↓reduceIte]
+
+theorem trimFor_idem (e : Expr) (fr : Frame) : trimFor e (trimFor e fr) = trimFor e fr := by
+  unfold trimFor
+  simp only [trimGo_idem]
+  cases e.hasLevelParam <;> rfl
+
+/-- What an origin says beyond its `ev` row: the value is a spine row (`evalw_c` writes the
+column of a `V_APP` value only), and the recorded frame is a frame trimmed for the node (the
+key of the `ev` entry). -/
+def OrgT (s : State) (f n v : Nat) : Prop :=
+  isAppAt s v = true ∧
+    trimFor (absN s.atoms s.nodes n) (absF s f) = absF s f
+
 /-- **The invariant of the tables of `eval`**: every entry is the L1 function on the
 abstractions (`L2-ARCH.md` §5). -/
 structure State.COK (s : State) : Prop where
@@ -554,6 +581,21 @@ structure State.COK (s : State) : Prop where
   lc : ∀ p ∈ s.c.lc, LeafRow s p.2.1.1 p.2.1.2 p.2.2
   cval : ∀ p ∈ s.c.cval, CvRow s p.1 p.2
   org : ∀ p ∈ s.c.org, EvRow s p.2.1 p.2.2 p.1
+  orgT : ∀ p ∈ s.c.org, OrgT s p.2.1 p.2.2 p.1
+
+theorem isAppAt_le {s s' : State} (hle : s.Le s') {v : Nat} (h : isAppAt s v = true) :
+    isAppAt s' v = true := by
+  unfold isAppAt at h ⊢
+  cases hr : s.vals[v]? with
+  | none => rw [hr] at h; exact nomatch h
+  | some r => rw [hr] at h; rw [hle.vals v r hr]; exact h
+
+theorem OrgT.mono {s s' : State} {f n v : Nat} (hwf : s.WF) (hle : s.Le s')
+    (hev : EvRow s f n v) (h : OrgT s f n v) : OrgT s' f n v := by
+  obtain ⟨⟨fr, hfr⟩, hn, -, -⟩ := hev
+  refine ⟨isAppAt_le hle h.1, ?_⟩
+  rw [absN_le hwf hle hn, absF_le hwf hle hfr]
+  exact h.2
 
 theorem EvRow.mono {s s' : State} {f n v : Nat} (hwf : s.WF) (hle : s.Le s')
     (h : EvRow s f n v) : EvRow s' f n v := by
@@ -576,17 +618,19 @@ theorem CvRow.mono {s s' : State} {c v : Nat} (hwf : s.WF) (hle : s.Le s')
 /-- The entries survive every growth of the stores. -/
 theorem State.COK.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') (hc : s'.c = s.c)
     (h : s.COK) : s'.COK := by
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [hc]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [hc]
   · exact fun p hp => (h.ev p hp).mono hwf hle
   · exact fun p hp => (h.lc p hp).mono hwf hle
   · exact fun p hp => (h.cval p hp).mono hwf hle
   · exact fun p hp => (h.org p hp).mono hwf hle
+  · exact fun p hp => (h.orgT p hp).mono hwf hle (h.org p hp)
 
 theorem lcPut_spec {s : State} {i n v : Nat} (hwf : s.WF) (hc : s.COK) (h : LeafRow s i n v) :
     s.Le (lcPut i n v s) ∧ (lcPut i n v s).WF ∧ (lcPut i n v s).COK := by
   obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with lc := (lcSlot i n, ((i, n), v)) :: s.c.lc }
   refine ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => ?_,
-    fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle⟩
+    fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle,
+    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp)⟩
   rcases List.mem_cons.mp hp with rfl | hp
   · exact h.mono hwf hle
   · exact (hc.lc p hp).mono hwf hle
@@ -595,7 +639,8 @@ theorem cvPut_spec {s : State} {c v : Nat} (hwf : s.WF) (hc : s.COK) (h : CvRow 
     s.Le (cvPut c v s) ∧ (cvPut c v s).WF ∧ (cvPut c v s).COK := by
   obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with cval := (c, v) :: s.c.cval }
   refine ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => (hc.lc p hp).mono hwf hle,
-    fun p hp => ?_, fun p hp => (hc.org p hp).mono hwf hle⟩
+    fun p hp => ?_, fun p hp => (hc.org p hp).mono hwf hle,
+    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp)⟩
   rcases List.mem_cons.mp hp with rfl | hp
   · exact h.mono hwf hle
   · exact (hc.cval p hp).mono hwf hle
@@ -604,7 +649,8 @@ theorem evPut_spec {s : State} {f n v : Nat} (hwf : s.WF) (hc : s.COK) (h : EvRo
     s.Le (evPut f n v s) ∧ (evPut f n v s).WF ∧ (evPut f n v s).COK := by
   obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with ev := ((f, n), v) :: s.c.ev }
   refine ⟨hle, hwf', fun p hp => ?_, fun p hp => (hc.lc p hp).mono hwf hle,
-    fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle⟩
+    fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle,
+    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp)⟩
   rcases List.mem_cons.mp hp with rfl | hp
   · exact h.mono hwf hle
   · exact (hc.ev p hp).mono hwf hle
@@ -618,7 +664,8 @@ theorem absO_le {s s' : State} {f n v : Nat} (hwf : s.WF) (hle : s.Le s')
 
 /-- The origin write keeps the invariants; the entry it may add is the one of the row. -/
 theorem orgW_spec {ops : AtomOps} {wr : Bool} {s : State} {f n v : Nat} (hwf : s.WF)
-    (hc : s.COK) (h : EvRow s f n v) :
+    (hc : s.COK) (h : EvRow s f n v)
+    (ht : trimFor (absN s.atoms s.nodes n) (absF s f) = absF s f) :
     s.Le (orgW wr f n v s) ∧ (orgW wr f n v s).WF ∧ (orgW wr f n v s).COK ∧
       Fr ops wr s (orgW wr f n v s) [absO s (v, (f, n))] := by
   unfold orgW
@@ -627,11 +674,16 @@ theorem orgW_spec {ops : AtomOps} {wr : Bool} {s : State} {f n v : Nat} (hwf : s
     obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with org := (v, (f, n)) :: s.c.org }
     refine ⟨hle, hwf', ⟨fun p hp => (hc.ev p hp).mono hwf hle,
       fun p hp => (hc.lc p hp).mono hwf hle, fun p hp => (hc.cval p hp).mono hwf hle,
-      fun p hp => ?_⟩, hle, rfl, fun _ hi => hi, [(v, (f, n))], rfl, fun hw => ?_,
-      fun p hp s'' hle'' => ?_⟩
+      fun p hp => ?_, fun p hp => ?_⟩, hle, rfl, fun _ hi => hi, [(v, (f, n))], rfl,
+      fun hw => ?_, fun p hp s'' hle'' => ?_⟩
     · rcases List.mem_cons.mp hp with rfl | hp
       · exact h.mono hwf hle
       · exact (hc.org p hp).mono hwf hle
+    · rcases List.mem_cons.mp hp with rfl | hp
+      · refine OrgT.mono hwf hle h ⟨?_, ht⟩
+        simp only [Bool.and_eq_true] at hcond
+        exact hcond.1.2
+      · exact (hc.orgT p hp).mono hwf hle (hc.org p hp)
     · subst hw; simp at hcond
     · rw [List.mem_singleton.mp hp, absO_le hwf (hle.trans hle'') h]
       exact List.mem_singleton.mpr rfl
@@ -1091,6 +1143,7 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
             have := hwe (absF s env) (by rw [hN1]; exact hF.symm)
             rwa [hN1] at this
           obtain ⟨hle2, hwf2, hc2, hfr2⟩ := orgW_spec (ops := ops) (wr := wr) hwf1 hc1 hrw
+            (by rw [hN1, hF]; exact trimFor_idem _ _)
           refine ⟨hle1.trans hle2, hwf2, hc2, hw0.1, hle2.vlt hw0.2, ?_,
             ((Fr.frFor hle1 h1).trans0 hfr2).sub fun y hy => ?_⟩
           · rw [absV_le' hwf1 hle2 hw0.2]; exact hval
@@ -1126,7 +1179,10 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
               exact hrowE⟩
           obtain ⟨hle4, hwf4, hc4⟩ := evPut_spec hwf3 hc3 hrw3
           obtain ⟨hle5, hwf5, hc5, hfr5⟩ := orgW_spec (ops := ops) (wr := wr) hwf4 hc4
-            (hrw3.mono hwf3 hle4)
+            (hrw3.mono hwf3 hle4) (by
+              rw [absN_le hwf ((hle1.trans hle13).trans hle4) hnn,
+                absF_le hwf1 (hle13.trans hle4) hf', hF]
+              exact trimFor_idem _ _)
           have hval := hrowE _ hF.symm
           refine ⟨(((hle1.trans hle2).trans hle3).trans hle4).trans hle5, hwf5, hc5, hv0,
             hle5.vlt (hle4.vlt hv), ?_,
@@ -1178,7 +1234,7 @@ theorem eval_sim {ops : AtomOps} (hops : ops.OK) {wr : Bool} {k n env v : Nat} {
 
 /-- The empty tables. -/
 theorem State.COK.empty {s : State} (h : s.c = {}) : s.COK := by
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [h] <;> exact fun _ hp => nomatch hp
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [h] <;> exact fun _ hp => nomatch hp
 
 end NM.L2
 
