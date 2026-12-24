@@ -52,17 +52,16 @@ theorem TcAt.symm {M : Name → List Nat → V} {d : Nat} {a b : Expr} {A : Opti
   | none => exact ConvAt.symm h
   | some T => exact fun φ => DefEqExpand.symm (h φ)
 
-/-- Does a positive entry answer the query at `A`? -/
-def posHit : Option (Option Val) → Option Val → Bool
-  | some none, _ => true
-  | some (some T), some T' => T = T'
-  | _, _ => false
+/-- Do the positive entries of the pair answer the query at `A`?  An untyped entry answers
+every query, a typed one the identical type (`NM_PAIR2`: every typed verdict is kept). -/
+def posHit (p : List (Option Val)) (A : Option Val) : Bool :=
+  p.any fun X => X.isNone || decide (X = A)
 
-/-- Does a negative entry answer the query at `A`? -/
-def negHit : Option (Option Val) → Option Val → Bool
-  | some _, none => true
-  | some (some T), some T' => T = T'
-  | _, _ => false
+/-- Do the negative entries answer the query at `A`?  Any entry answers the untyped query, a
+typed entry the identical type. -/
+def negHit (q : List (Option Val)) : Option Val → Bool
+  | none => !q.isEmpty
+  | some T => q.any fun X => decide (X = some T)
 
 /-- A sort or a `∀`-closure, by tag: never asked `is_proof`. -/
 def Val.isSortPi : Val → Bool
@@ -142,7 +141,7 @@ def convTS : Nat → Val → Val → Option Val → M St Bool
                         whnfCoreS P O env n true b >>= fun b₁ => lazyS n a₁ b₁ A) >>= fun r =>
                 (match r with
                   | true => putPos P a b A
-                  | false => if A.isNone && q.isSome then pure () else putNeg P a b A) >>=
+                  | false => if A.isNone && !q.isEmpty then pure () else putNeg P a b A) >>=
                   fun _ => pure r
 /-- **`lazy_delta`**, one round per unit of fuel. -/
 def lazyS : Nat → Val → Val → Option Val → M St Bool
@@ -194,7 +193,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       split
       · rename_i hit
         refine Triple.pure fun _ => ?_
-        have key : ∀ X, p = some X → (X = none ∨ X = A) → TcAt m.M d a.rb b.rb (A.map Val.rb) := by
+        have key : ∀ X, X ∈ p → (X = none ∨ X = A) → TcAt m.M d a.rb b.rb (A.map Val.rb) := by
           intro X hX hXA
           have hA' : ∀ T, X = some T → T.Below d := fun T hT => by
             rcases hXA with h | h
@@ -208,13 +207,11 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
           · subst h; exact ConvAt.tc h1 _
           · subst h; exact h1
         unfold posHit at hit
-        split at hit
-        · exact key none rfl (.inl rfl)
-        · rename_i T T'
-          have : T = T' := by simpa using hit
-          subst this
-          exact key (some T) rfl (.inr rfl)
-        · exact nomatch hit
+        obtain ⟨X, hX, hXA⟩ := List.any_eq_true.mp hit
+        refine key X hX ?_
+        rcases Bool.or_eq_true _ _ ▸ hXA with h | h
+        · exact .inl (Option.isNone_iff_eq_none.mp h)
+        · exact .inr (of_decide_eq_true h)
       refine Triple.bind (getNeg_spec a b) fun q _ => ?_
       split
       · exact Triple.pure fun h => nomatch h
@@ -253,7 +250,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       have hstore : Triple (St.Inv env m.M)
           (match r with
             | true => putPos P a b A
-            | false => if A.isNone && q.isSome then pure () else putNeg P a b A)
+            | false => if A.isNone && !q.isEmpty then pure () else putNeg P a b A)
           fun _ => True := by
         split
         · refine putPos_spec ⟨ha.toGood, hb.toGood, fun T hT => (hA T hT).toGood,

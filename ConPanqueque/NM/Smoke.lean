@@ -428,4 +428,23 @@ def soM (org : Org) (a b : Option Val) : Option Bool :=
 -- no origin recorded: the rule does not apply
 #guard soM Org.none orgA orgB == some false
 
+/-! ### §19.2: the pair caches keep one verdict per type (`NM_PAIR2`) -/
+
+/-- A state whose positive cache holds the pair `(P, Q)` at two types, the negative one at one. -/
+def st2 : St := { pos := [((vP, vQ), some vP), ((vP, vQ), some vQ)], neg := [((vQ, vP), some vP)] }
+def hitP (a b : Val) (A : Option Val) : Bool :=
+  match getPos a b st2 with
+  | .ok p _ => posHit p A
+  | _ => false
+def hitN (a b : Val) (A : Option Val) : Bool :=
+  match getNeg a b st2 with
+  | .ok q _ => negHit q A
+  | _ => false
+-- both typed verdicts answer (a single-entry cache would have kept one), in either order
+#guard hitP vP vQ (some vP) && hitP vP vQ (some vQ) && hitP vQ vP (some vQ)
+-- a typed verdict answers neither the untyped query nor another type
+#guard !hitP vP vQ none && !hitP vP vQ (some (.sort .zero))
+-- negative: any entry answers the untyped query, a typed one the identical type only
+#guard hitN vP vQ none && hitN vP vQ (some vP) && !hitN vP vQ (some vQ)
+
 end NM.Smoke

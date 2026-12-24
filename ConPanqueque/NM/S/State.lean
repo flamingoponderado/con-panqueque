@@ -14,8 +14,8 @@ value id; "the id determines the value" is that layer's interning invariant).
 | `red` | constant-headed spine | value | `RedRowS` (`unfold`: δ, then `apply_all`) |
 | `tyio` | value | type value | `IoRowS`: the io row (`infer_val`, cheap grade) |
 | `tyf` | value (a thunk or closure is "node + trimmed frame") | `TVal` | `TyRowS`: the full claim |
-| `pos` | unordered pair | `none` / a type value | `PosRowS`: `TcAt` at no type / at that type |
-| `neg` | unordered pair | `none` / a type value | nothing (a negative entry is no fact) |
+| `pos` | unordered pair, SEVERAL entries | `none` / a type value | `PosRowS`: `TcAt` at no type / at that type |
+| `neg` | unordered pair, SEVERAL entries | `none` / a type value | nothing (a negative entry is no fact) |
 | `prf` | value | verdict | `true`: `PtAt`; `false`: nothing |
 | `burn` | | probe budget | nothing |
 
@@ -93,6 +93,25 @@ theorem assoc2_mem {κ ν : Type} [DecidableEq κ] {a b : κ} {v : ν} :
       · exact .inr List.mem_cons_self
     · exact (assoc2_mem h).imp (List.mem_cons_of_mem _) (List.mem_cons_of_mem _)
 
+/-- EVERY entry of an unordered pair (the pair caches keep one verdict per type: `NM_PAIR2`). -/
+def assoc2All {κ ν : Type} [DecidableEq κ] (a b : κ) : List ((κ × κ) × ν) → List ν
+  | [] => []
+  | ((x, y), v) :: l =>
+    if (x = a ∧ y = b) ∨ (x = b ∧ y = a) then v :: assoc2All a b l else assoc2All a b l
+
+theorem assoc2All_mem {κ ν : Type} [DecidableEq κ] {a b : κ} {v : ν} :
+    ∀ {l : List ((κ × κ) × ν)}, v ∈ assoc2All a b l → ((a, b), v) ∈ l ∨ ((b, a), v) ∈ l
+  | ((x, y), w) :: l, h => by
+    rw [assoc2All] at h
+    split at h
+    · rename_i hk
+      rcases List.mem_cons.mp h with rfl | h
+      · rcases hk with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
+        · exact .inl List.mem_cons_self
+        · exact .inr List.mem_cons_self
+      · exact (assoc2All_mem h).imp (List.mem_cons_of_mem _) (List.mem_cons_of_mem _)
+    · exact (assoc2All_mem h).imp (List.mem_cons_of_mem _) (List.mem_cons_of_mem _)
+
 /-! ## The state -/
 
 /-- **The state of the stateful machine.** -/
@@ -107,7 +126,8 @@ structure St where
   tyio : List (Val × Val) := []
   /-- full-grade type memo (`VF_FULL` + `ty` for values, `tyt` for thunks and closures) -/
   tyf : List (Val × TVal) := []
-  /-- positive pair cache: `none` an untyped verdict, `some T` a verdict at the type `T` -/
+  /-- positive pair cache: `none` an untyped verdict, `some T` a verdict at the type `T`;
+  a pair may have several entries, one per type, and all are read (`NM_PAIR2`) -/
   pos : List ((Val × Val) × Option Val) := []
   /-- negative pair cache (no claim) -/
   neg : List ((Val × Val) × Option Val) := []
@@ -487,10 +507,10 @@ def putTyio (v t : Val) : M St Unit :=
 def getTyf (v : Val) : M St (Option TVal) := fun st => .ok (assoc v st.tyf) st
 def putTyf (v : Val) (T : TVal) : M St Unit :=
   M.modify fun st => P.f { st with tyf := (v, T) :: st.tyf }
-def getPos (a b : Val) : M St (Option (Option Val)) := fun st => .ok (assoc2 a b st.pos) st
+def getPos (a b : Val) : M St (List (Option Val)) := fun st => .ok (assoc2All a b st.pos) st
 def putPos (a b : Val) (A : Option Val) : M St Unit :=
   M.modify fun st => P.f { st with pos := ((a, b), A) :: st.pos }
-def getNeg (a b : Val) : M St (Option (Option Val)) := fun st => .ok (assoc2 a b st.neg) st
+def getNeg (a b : Val) : M St (List (Option Val)) := fun st => .ok (assoc2All a b st.neg) st
 def putNeg (a b : Val) (A : Option Val) : M St Unit :=
   M.modify fun st => P.f { st with neg := ((a, b), A) :: st.neg }
 def getPrf (v : Val) : M St (Option Bool) := fun st => .ok (assoc v st.prf) st
@@ -631,9 +651,9 @@ theorem getTyf_spec (v : Val) :
     Triple (St.Inv env M) (getTyf v) fun o => ∀ r, o = some r → TyRowS env M v r :=
   fun _ hI => ⟨fun _ h => hI.tyf _ (assoc_mem h), hI⟩
 theorem getPos_spec (a b : Val) :
-    Triple (St.Inv env M) (getPos a b) fun o => ∀ A, o = some A →
+    Triple (St.Inv env M) (getPos a b) fun o => ∀ A, A ∈ o →
       PosRowS env M a b A ∨ PosRowS env M b a A :=
-  fun _ hI => ⟨fun _ h => (assoc2_mem h).imp (hI.pos _) (hI.pos _), hI⟩
+  fun _ hI => ⟨fun _ h => (assoc2All_mem h).imp (hI.pos _) (hI.pos _), hI⟩
 theorem getNeg_spec (a b : Val) : Triple (St.Inv env M) (getNeg a b) fun _ => True :=
   fun _ hI => ⟨trivial, hI⟩
 theorem getPrf_spec (v : Val) :
