@@ -78,6 +78,96 @@ def Guard.OK (g : Guard) (env : Env) (tr : Nat → Option Snap) (O : OracleS St)
       (projGuardS env (whnfS (Policy.trace tr) O env m)
         (guardRowsS env (whnfS (Policy.trace tr) O env m) infvS) entry us) BR
 
+/-! ## The memo of the guard (`T_GUARD`) -/
+
+/-- `tab_get(T_GUARD, key)` (`13_tc.pk:460-462` at nm-pancake ab85d44): the key is the head
+value of the subject's type and the field. -/
+def getGuard2 (v i : Nat) : K Bool := K.read fun s => decide ((v, i) ∈ s.c.t.guard)
+
+/-- `tab_put(T_GUARD, key, 1 + may)` (`13_tc.pk:518`). -/
+def putGuard2 (v i : Nat) : K Unit := fun s =>
+  .ok () (setT (fun t => { t with guard := (v, i) :: t.guard }) s) [absOrg s]
+
+/-- **`check_proj_guard` around its body**: a hit answers at once; the guard that ran to its
+end is recorded. -/
+def guardMemo2 (v i : Nat) (c : K Bool) : K Bool :=
+  getGuard2 v i >>= fun hit =>
+    match hit with
+    | true => pure true
+    | false => c >>= fun r =>
+      match r with
+      | true => putGuard2 v i >>= fun _ => pure true
+      | false => pure false
+
+theorem guard_mem {s : State} {t : St} (hI : Inv s) (hT : TRel env s t) {v i : Nat} {X : Val}
+    (hp : VR s v X) : decide ((X, i) ∈ t.guard) = decide ((v, i) ∈ s.c.t.guard) := by
+  rw [hT.ty.cv.guard, ← hp.2]
+  refine decide_eq_decide.mpr ⟨fun h => ?_, fun h => List.mem_map.mpr ⟨_, h, rfl⟩⟩
+  obtain ⟨p, hp', he⟩ := List.mem_map.mp h
+  obtain ⟨p1, p2⟩ := p
+  obtain ⟨h1, h2⟩ := Prod.mk.inj he
+  have := (absV_eq_iff hI.wf hI.inj (hI.ty.cv.guard _ hp').2 hp.1.2).mp h1
+  dsimp only at this h2
+  subst this; subst h2
+  exact hp'
+
+theorem sim_putGuard {v i : Nat} {X : Val} :
+    Sim env tr (fun s => VR s v X) (putGuard2 v i) (putGuard (Policy.trace tr) X i)
+      fun _ _ _ => True := by
+  intro s t hI hp hT hag
+  have hag' := agree_one hag
+  rw [← hT.org] at hag'
+  have hle := (setT_spec hI.wf hI.cok fun t => { t with guard := (v, i) :: t.guard }).1
+  have hty : TyInv (setT (fun t => { t with guard := (v, i) :: t.guard }) s) :=
+    hI.ty.setT' _ rfl rfl rfl ⟨hI.ty.cv.pos, hI.ty.cv.neg, hI.ty.cv.sip, hI.ty.cv.prf,
+      fun p hp' => by
+        rcases List.mem_cons.mp hp' with rfl | hp'
+        · exact hp.1
+        · exact hI.ty.cv.guard p hp'⟩
+  refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
+    { t with guard := (X, i) :: t.guard, clk := t.clk + 1 }, ?_,
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+      ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
+        by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_, ?_⟩, rfl, trivial⟩
+  · show Out.ok () ((Policy.trace tr).f { t with guard := (X, i) :: t.guard }) = _
+    rw [trace_keep (st := { t with guard := (X, i) :: t.guard }) hag']
+  · rw [absPr_setT]; exact hT.ty.cv.pos
+  · rw [absPr_setT]; exact hT.ty.cv.neg
+  · rw [absSp_setT]; exact hT.ty.cv.sip
+  · rw [absPf_setT]; exact hT.ty.cv.prf
+  · rw [absGd_setT]
+    show (X, i) :: t.guard = (absV s v, i) :: s.c.t.guard.map (absGd s)
+    rw [hT.ty.cv.guard, hp.2]
+
+/-- **The memo rule of the guard**, from a fixed state. -/
+theorem sim_guardMemo {s0 : State} {v i : Nat} {X : Val} {c2 : K Bool} {cS : NM.M St Bool}
+    (hv : VR s0 v X) (hc : Sim env tr (fun s => s = s0) c2 cS BR) :
+    Sim env tr (fun s => s = s0) (guardMemo2 v i c2)
+      (guardMemoS (Policy.trace tr) X i cS) BR := by
+  unfold guardMemo2 getGuard2
+  refine Sim.readL fun s1 hI1 hs => ?_
+  subst hs
+  refine Sim.stepS (mS' := match decide ((v, i) ∈ s1.c.t.guard) with
+      | true => pure true
+      | false => cS >>= fun r =>
+        match r with
+        | true => putGuard (Policy.trace tr) X i >>= fun _ => pure true
+        | false => pure false) (fun s t hI hs hT => by
+      subst hs
+      rw [← guard_mem hI hT hv]
+      rfl) ?_
+  cases decide ((v, i) ∈ s1.c.t.guard) with
+  | true => exact Sim.pure fun _ _ _ => rfl
+  | false =>
+    refine Sim.bindF hc fun r r' s2 hI2 hle2 hr => ?_
+    subst hr
+    cases r' with
+    | false => exact Sim.pure fun _ _ _ => rfl
+    | true =>
+      refine Sim.bind (sim_putGuard.pre (by rintro s hI rfl; exact hv.mono hI1.wf hle2))
+        fun _ _ => ?_
+      exact Sim.pure fun _ _ _ => rfl
+
 /-! ## The table tests -/
 
 /-- **The table tests of `infer_proj`** on the head normal form `te` of the subject's type:
@@ -171,7 +261,8 @@ def projType2 {γ : Type} (ops : AtomOps) (io : InstOps) (k : Nat) (g2 : Nat →
       match q with
       | none => K.fail .internal
       | some (body, lps, ls, targs) =>
-        g2 sn ls i >>= fun g =>
+        K.read (fun s => (headArgs2 s te).1) >>= fun hv =>
+        guardMemo2 hv i (g2 sn ls i) >>= fun g =>
           match g with
           | false => K.fail .internal
           | true =>
@@ -191,7 +282,9 @@ theorem sim_projTail {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Ke
     (hfin : ∀ t T, Sim env tr (fun s => VR s t T) (fin2 t) (fin (some T)) R)
     (sn i tp subj : Nat) (S : Name) (Tp Subj : Val) :
     Sim env tr (fun s => s.atoms.name sn = S ∧ VR s tp Tp ∧ VR s subj Subj)
-      (projType2 ops io k g2 wh2 fin2 sn i tp subj) (projTailS env whS gS fin S i Subj Tp) R := by
+      (projType2 ops io k g2 wh2 fin2 sn i tp subj)
+      (projTailS env whS (fun entry us => guardMemoS (Policy.trace tr) (.const S us) i
+        (gS entry us)) fin S i Subj Tp) R := by
   unfold projType2 projTailS
   refine Sim.fix fun s0 hI0 ⟨hS, htp, hsubj⟩ => ?_
   refine Sim.bindF ((hwh tp Tp).pre (by rintro s - rfl; exact htp)) fun te Te s1 hI1 hle1 hte => ?_
@@ -219,7 +312,8 @@ theorem sim_projTail {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Ke
       (fr := trimFor entry.body
         ⟨Inst.mk' entry.levelParams (s1'.atoms.lvls ls), Subj :: (targs.map (absV s1')).reverse⟩)
       (trimFor_covers hcov) hbF
-    refine Sim.eqS (mS' := gS entry (s1'.atoms.lvls ls) >>= fun g =>
+    refine Sim.eqS (mS' := guardMemoS (Policy.trace tr) (.const S (s1'.atoms.lvls ls)) i
+        (gS entry (s1'.atoms.lvls ls)) >>= fun g =>
         match g with
         | true => fin (some Tl)
         | false => M.fail) (by
@@ -228,8 +322,14 @@ theorem sim_projTail {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Ke
       rw [hfp]
       dsimp only
       rw [if_pos ⟨rfl, by rw [List.length_map]; exact hlen, hl⟩, hTl]) ?_
-    refine Sim.bindF ((hg sn ls i entry _).pre (by
-      rintro s - rfl; exact ⟨by rw [hS1]; exact hfp, hls, rfl⟩)) fun g g' s2 hI2 hle2 hgr => ?_
+    refine Sim.readL (pre := fun s => s = s1') fun s1q _ hs => ?_
+    have hs' := hs.symm
+    subst hs'
+    have hhv : VR s1' (headArgs2 s1' te).1 (.const S (s1'.atoms.lvls ls)) := by
+      obtain ⟨hha', hh, -⟩ := headArgs2_spec hI1 hte
+      exact ⟨hh, ((Prod.mk.inj (hha'.symm.trans hha)).1)⟩
+    refine Sim.bindF (sim_guardMemo hhv ((hg sn ls i entry _).pre (by
+      rintro s - rfl; exact ⟨by rw [hS1]; exact hfp, hls, rfl⟩))) fun g g' s2 hI2 hle2 hgr => ?_
     subst hgr
     cases g' with
     | false => exact Sim.fail
@@ -324,7 +424,8 @@ theorem sim_ioProj {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Keep
     (n f : Nat) (S : Name) (i : Nat) (x : Expr) (fr : Frame)
     (hcv : Covers (.proj S i x) fr.slots) :
     Sim env tr (fun s => NR s n (.proj S i x) ∧ FR s f fr) (ioProj2 ops io k g2 wh2 infn2 n f)
-      (nodeStepIOS env rc whS infnS infvS (.proj S i x) fr) VR := by
+      (nodeStepIOS env (guardMemoS (Policy.trace tr)) rc whS infnS infvS (.proj S i x) fr)
+      VR := by
   subst hgS
   unfold ioProj2
   refine Sim.readL fun s0 hI0 ⟨hn, hf⟩ => ?_
@@ -335,7 +436,8 @@ theorem sim_ioProj {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Keep
   obtain ⟨Subj, hSubj⟩ := eval_total (fr := fr) hcv.proj hFv
   refine Sim.eqS (mS' := infnS x fr >>= fun tp =>
       if tp.neverPi = true then
-        projTailS env whS (projGuardS env whS (guardRowsS env whS infvS)) M.lift S i Subj tp
+        projTailS env whS (fun entry us => guardMemoS (Policy.trace tr) (.const S us) i
+          (projGuardS env whS (guardRowsS env whS infvS) entry us)) M.lift S i Subj tp
       else M.fail) (by
     unfold nodeStepIOS
     dsimp only
@@ -374,7 +476,8 @@ theorem sim_projN {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Keeps
     (n f : Nat) (S : Name) (i : Nat) (x : Expr) (fr : Frame)
     (hcv : Covers (.proj S i x) fr.slots) :
     Sim env tr (fun s => NR s n (.proj S i x) ∧ FR s f fr) (projN2 ops io k g2 wh2 infn2 n f)
-      (nodeStepS env rc whS infnS chkS infvS (.proj S i x) fr) TPR := by
+      (nodeStepS env (guardMemoS (Policy.trace tr)) rc whS infnS chkS infvS (.proj S i x) fr)
+      TPR := by
   subst hgS
   unfold projN2
   refine Sim.readL fun s0 hI0 ⟨hn, hf⟩ => ?_
@@ -386,7 +489,8 @@ theorem sim_projN {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Keeps
   refine Sim.eqS (mS' := noOg (dropN infnS x fr >>= fun T =>
       match T with
       | .val tp =>
-        projTailS env whS (projGuardS env whS (guardRowsS env whS infvS)) finVal S i Subj tp
+        projTailS env whS (fun entry us => guardMemoS (Policy.trace tr) (.const S us) i
+          (projGuardS env whS (guardRowsS env whS infvS) entry us)) finVal S i Subj tp
       | _ => M.fail)) (by
     unfold nodeStepS
     rw [hSubj]

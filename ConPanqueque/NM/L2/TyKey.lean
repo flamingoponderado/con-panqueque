@@ -239,6 +239,9 @@ def absPf (s : State) (p : Nat × Bool) : Val × Bool := (absV s p.1, p.2)
 
 def absSp (s : State) (p : Nat × Nat) : Val × Val := (absV s p.1, absV s p.2)
 
+/-- A key of the guard memo as L1 reads it: the head constant's value, the field. -/
+def absGd (s : State) (p : Nat × Nat) : Val × Nat := (absV s p.1, p.2)
+
 /-- An entry of a pair cache holds ids of the state. -/
 def PrOK (s : State) (p : (Nat × Nat) × Option Nat) : Prop :=
   VOK s p.1.1 ∧ VOK s p.1.2 ∧ ∀ T, p.2 = some T → VOK s T
@@ -262,6 +265,7 @@ structure CvInv (s : State) : Prop where
   neg : ∀ p ∈ s.c.t.neg, PrOK s p
   sip : ∀ p ∈ s.c.t.sip, VOK s p.1 ∧ VOK s p.2
   prf : ∀ p ∈ s.c.t.prf, VOK s p.1
+  guard : ∀ p ∈ s.c.t.guard, VOK s p.1
 
 /-- **The tables of conversion are L1's**, entry for entry; L1's in-progress guard is on. -/
 structure CvRel (s : State) (t : St) : Prop where
@@ -270,23 +274,25 @@ structure CvRel (s : State) (t : St) : Prop where
   sip : t.sip = s.c.t.sip.map (absSp s)
   sipOn : t.sipOn = true
   prf : t.prf = s.c.t.prf.map (absPf s)
+  guard : t.guard = s.c.t.guard.map (absGd s)
 
 theorem CvRel.st {s : State} {t t' : St} (h : CvRel s t) (e1 : t'.pos = t.pos)
     (e2 : t'.neg = t.neg) (e3 : t'.sip = t.sip) (e4 : t'.sipOn = t.sipOn)
-    (e5 : t'.prf = t.prf) : CvRel s t' :=
-  ⟨e1 ▸ h.pos, e2 ▸ h.neg, e3 ▸ h.sip, e4 ▸ h.sipOn, e5 ▸ h.prf⟩
+    (e5 : t'.prf = t.prf) (e6 : t'.guard = t.guard := by rfl) : CvRel s t' :=
+  ⟨e1 ▸ h.pos, e2 ▸ h.neg, e3 ▸ h.sip, e4 ▸ h.sipOn, e5 ▸ h.prf, e6 ▸ h.guard⟩
 
 theorem CvInv.grow {s s' : State} (h : CvInv s) (hle : s.Le s') (ht : s'.c.t = s.c.t) :
     CvInv s' := by
-  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [ht]
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [ht]
   · exact fun p hp => (h.pos p hp).mono hle
   · exact fun p hp => (h.neg p hp).mono hle
   · exact fun p hp => ⟨(h.sip p hp).1.mono hle, (h.sip p hp).2.mono hle⟩
   · exact fun p hp => (h.prf p hp).mono hle
+  · exact fun p hp => (h.guard p hp).mono hle
 
 theorem CvRel.grow {s s' : State} {t : St} (hwf : s.WF) (hI : CvInv s) (h : CvRel s t)
     (hle : s.Le s') (ht : s'.c.t = s.c.t) : CvRel s' t := by
-  refine ⟨?_, ?_, ?_, h.sipOn, ?_⟩ <;> rw [ht]
+  refine ⟨?_, ?_, ?_, h.sipOn, ?_, ?_⟩ <;> rw [ht]
   · rw [h.pos]
     exact (List.map_congr_left fun p hp => absPr_le hwf hle (hI.pos p hp)).symm
   · rw [h.neg]
@@ -299,6 +305,10 @@ theorem CvRel.grow {s s' : State} {t : St} (hwf : s.WF) (hI : CvInv s) (h : CvRe
     refine (List.map_congr_left fun p hp => ?_).symm
     unfold absPf
     rw [absV_le' hwf hle (hI.prf p hp).2]
+  · rw [h.guard]
+    refine (List.map_congr_left fun p hp => ?_).symm
+    unfold absGd
+    rw [absV_le' hwf hle (hI.guard p hp).2]
 
 /-- The ids in the type memos (and in the tables of conversion) are ids of the state. -/
 structure TyInv (s : State) : Prop where
@@ -319,8 +329,8 @@ theorem TyRel.st {s : State} {t t' : St} (h : TyRel s t) (e1 : t'.tyio = t.tyio)
     (e2 : t'.tyf = t.tyf) (e3 : t'.chk = t.chk)
     (e4 : t'.pos = t.pos := by rfl) (e5 : t'.neg = t.neg := by rfl)
     (e6 : t'.sip = t.sip := by rfl) (e7 : t'.sipOn = t.sipOn := by rfl)
-    (e8 : t'.prf = t.prf := by rfl) : TyRel s t' :=
-  ⟨e1 ▸ h.tyio, e2 ▸ h.tyf, e3 ▸ h.chk, h.cv.st e4 e5 e6 e7 e8⟩
+    (e8 : t'.prf = t.prf := by rfl) (e9 : t'.guard = t.guard := by rfl) : TyRel s t' :=
+  ⟨e1 ▸ h.tyio, e2 ▸ h.tyf, e3 ▸ h.chk, h.cv.st e4 e5 e6 e7 e8 e9⟩
 
 theorem TyInv.grow {s s' : State} (hwf : s.WF) (h : TyInv s) (hle : s.Le s')
     (ht : s'.c.t = s.c.t) : TyInv s' := by

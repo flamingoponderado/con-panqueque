@@ -350,6 +350,9 @@ structure Tabs where
   sip : List (Nat × Nat) := []
   /-- the `is_proof` memo (`VF_PRF` with the verdict bit) -/
   prf : List (Nat × Bool) := []
+  /-- the memo of the projection guard (`T_GUARD`): (head value, field) of a guard that ran to
+  its end (the Pancake key is `head << 32 | field + 1`, the value `1 + may`: read as nonzero) -/
+  guard : List (Nat × Nat) := []
 
 /-- The tables `eval` reads and writes (`L2/Eval.lean` gives their invariant, `State.COK`).
 Each memoises a pure function of ids; none is part of the store invariant `State.WF`.

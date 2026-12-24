@@ -151,7 +151,7 @@ def nmCore (V : Type w) [SetTheory V] : Core V where
   init := ()
   Inv := fun _ _ _ => True
   stable := fun _ _ => trivial
-  mono := fun _ _ => trivial
+  mono := fun _ _ _ => trivial
   init_inv := fun _ => trivial
   Run := fun env _ cv value isThm _ => ∃ k n, checkRecord env k n cv value isThm = true
   sound := fun m _ _ _ _ _ hoff _ hrun =>

@@ -809,10 +809,11 @@ theorem appSpine_spec {s : State} (hI : Inv s) {inf : Expr → NM.M St TVal}
     | proj a i b =>
       exact leaf (by rw [appSpine, hrd, hrow]) (by rw [habs, hrow]; rfl)
 
-theorem nodeStepS_app {σ : Type} (env : Env) (rc : Expr → Frame → NM.M σ Unit)
+theorem nodeStepS_app {σ : Type} (env : Env) (gm : Val → Nat → NM.M σ Bool → NM.M σ Bool)
+    (rc : Expr → Frame → NM.M σ Unit)
     (wh : Val → NM.M σ Val) (infn : Expr → Frame → NM.M σ (TVal × Pend))
     (chk : Val → TVal → Val → NM.M σ Bool) (infv : Val → NM.M σ Val) (g a : Expr) (fr : Frame) :
-    nodeStepS env rc wh infn chk infv (.app g a) fr =
+    nodeStepS env gm rc wh infn chk infv (.app g a) fr =
       (match nodeArgs (fun x => dropN infn x fr) fr (.app g a) with
         | some (h, as) =>
           infn h fr >>= fun Th => walkS rc wh (fun e fr _ => dropN infn e fr) chk Th as
@@ -861,7 +862,7 @@ theorem sim_inferApp {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Or
     (hcv : Covers (.app g a) fr.slots) :
     Sim env tr (fun s => NR s n (.app g a) ∧ FR s f fr)
       (inferApp2 ops k wh2 infn2 chk2 n f)
-      (nodeStepS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS infvS
+      (nodeStepS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS infvS
         (.app g a) fr) TPR := by
   rw [nodeStepS_app]
   unfold inferApp2
@@ -913,11 +914,11 @@ theorem sim_nodeStep {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lo : L
     {infvS : Val → NM.M St Val} {proj2 : Nat → Nat → K (T2 × Pend2)}
     (hproj : ∀ n f sn i x fr, Covers (.proj sn i x) fr.slots →
       Sim env tr (fun s => NR s n (.proj sn i x) ∧ FR s f fr) (proj2 n f)
-        (nodeStepS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS
+        (nodeStepS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS
           infvS (.proj sn i x) fr) TPR)
     (n f : Nat) (e : Expr) (fr : Frame) (hcv : Covers e fr.slots) :
     Sim env tr (fun s => NR s n e ∧ FR s f fr) (nodeStep2 ops lo k wh2 infn2 chk2 proj2 n f)
-      (nodeStepS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS infvS
+      (nodeStepS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS infvS
         e fr) TPR := by
   unfold nodeStep2
   refine Sim.readL fun s0 hI0 ⟨hn, hf⟩ => ?_

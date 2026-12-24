@@ -832,21 +832,27 @@ theorem absSp_setT (f : Tabs → Tabs) (s : State) : absSp (setT f s) = absSp s 
 theorem absPf_setT (f : Tabs → Tabs) (s : State) : absPf (setT f s) = absPf s := by
   funext p; unfold absPf; rw [absV_setT]
 
+theorem absGd_setT (f : Tabs → Tabs) (s : State) : absGd (setT f s) = absGd s := by
+  funext p; unfold absGd; rw [absV_setT]
+
 /-- The tables of conversion after a change of other columns. -/
 theorem CvInv.setT {s : State} (h : CvInv s) (f : Tabs → Tabs)
     (e1 : (f s.c.t).pos = s.c.t.pos) (e2 : (f s.c.t).neg = s.c.t.neg)
-    (e3 : (f s.c.t).sip = s.c.t.sip) (e4 : (f s.c.t).prf = s.c.t.prf) : CvInv (setT f s) :=
+    (e3 : (f s.c.t).sip = s.c.t.sip) (e4 : (f s.c.t).prf = s.c.t.prf)
+    (e5 : (f s.c.t).guard = s.c.t.guard := by rfl) : CvInv (setT f s) :=
   ⟨fun p hp => h.pos p (e1 ▸ hp), fun p hp => h.neg p (e2 ▸ hp), fun p hp => h.sip p (e3 ▸ hp),
-    fun p hp => h.prf p (e4 ▸ hp)⟩
+    fun p hp => h.prf p (e4 ▸ hp), fun p hp => h.guard p (e5 ▸ hp)⟩
 
 theorem CvRel.setT {s : State} {t : St} (h : CvRel s t) (f : Tabs → Tabs)
     (e1 : (f s.c.t).pos = s.c.t.pos) (e2 : (f s.c.t).neg = s.c.t.neg)
-    (e3 : (f s.c.t).sip = s.c.t.sip) (e4 : (f s.c.t).prf = s.c.t.prf) : CvRel (setT f s) t := by
-  refine ⟨?_, ?_, ?_, h.sipOn, ?_⟩
+    (e3 : (f s.c.t).sip = s.c.t.sip) (e4 : (f s.c.t).prf = s.c.t.prf)
+    (e5 : (f s.c.t).guard = s.c.t.guard := by rfl) : CvRel (setT f s) t := by
+  refine ⟨?_, ?_, ?_, h.sipOn, ?_, ?_⟩
   · rw [absPr_setT]; show t.pos = (f s.c.t).pos.map _; rw [e1]; exact h.pos
   · rw [absPr_setT]; show t.neg = (f s.c.t).neg.map _; rw [e2]; exact h.neg
   · rw [absSp_setT]; show t.sip = (f s.c.t).sip.map _; rw [e3]; exact h.sip
   · rw [absPf_setT]; show t.prf = (f s.c.t).prf.map _; rw [e4]; exact h.prf
+  · rw [absGd_setT]; show t.guard = (f s.c.t).guard.map _; rw [e5]; exact h.guard
 
 /-- The type memos' invariant after a change of other columns; `hcv`: the tables of
 conversion, by default unchanged too. -/
@@ -862,8 +868,9 @@ theorem TyInv.setT {s : State} (h : TyInv s) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
     (e3 : (f s.c.t).chk = s.c.t.chk)
     (e4 : (f s.c.t).pos = s.c.t.pos := by rfl) (e5 : (f s.c.t).neg = s.c.t.neg := by rfl)
-    (e6 : (f s.c.t).sip = s.c.t.sip := by rfl) (e7 : (f s.c.t).prf = s.c.t.prf := by rfl) :
-    TyInv (setT f s) := h.setT' f e1 e2 e3 (h.cv.setT f e4 e5 e6 e7)
+    (e6 : (f s.c.t).sip = s.c.t.sip := by rfl) (e7 : (f s.c.t).prf = s.c.t.prf := by rfl)
+    (e8 : (f s.c.t).guard = s.c.t.guard := by rfl) :
+    TyInv (setT f s) := h.setT' f e1 e2 e3 (h.cv.setT f e4 e5 e6 e7 e8)
 
 theorem TyRel.setT' {s : State} {t : St} (h : TyRel s t) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
@@ -877,8 +884,9 @@ theorem TyRel.setT {s : State} {t : St} (h : TyRel s t) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
     (e3 : (f s.c.t).chk = s.c.t.chk)
     (e4 : (f s.c.t).pos = s.c.t.pos := by rfl) (e5 : (f s.c.t).neg = s.c.t.neg := by rfl)
-    (e6 : (f s.c.t).sip = s.c.t.sip := by rfl) (e7 : (f s.c.t).prf = s.c.t.prf := by rfl) :
-    TyRel (setT f s) t := h.setT' f e1 e2 e3 (h.cv.setT f e4 e5 e6 e7)
+    (e6 : (f s.c.t).sip = s.c.t.sip := by rfl) (e7 : (f s.c.t).prf = s.c.t.prf := by rfl)
+    (e8 : (f s.c.t).guard = s.c.t.guard := by rfl) :
+    TyRel (setT f s) t := h.setT' f e1 e2 e3 (h.cv.setT f e4 e5 e6 e7 e8)
 
 /-- The fixed points after a change of other columns. -/
 theorem Inv.fixC_setT {s : State} (hI : Inv s) (f : Tabs → Tabs)

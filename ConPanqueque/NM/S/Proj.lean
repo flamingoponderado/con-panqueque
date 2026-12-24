@@ -363,6 +363,32 @@ theorem guardRowsS_fn {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : V
 
 /-! ## The type of a projection -/
 
+/-- **The contract of the guard's memo** (`T_GUARD`): around a guard of a stored entry, keyed
+by the structure's constant at the levels and the field, it answers `true` only where the
+guard's claim holds. -/
+def GmFnS {env : Env} (m : EnvModel V env) (I : σ → Prop)
+    (gm : Val → Nat → M σ Bool → M σ Bool) : Prop :=
+  ∀ (s : Name) (i : Nat) (entry : ProjEntry) (us : List Level) (c : M σ Bool),
+    env.findProj? s i = some entry →
+    Triple I c (fun r => r = true → ∀ φ, ProjGuardSem env m.M φ entry us) →
+    Triple I (gm (.const s us) i c) fun r => r = true → ∀ φ, ProjGuardSem env m.M φ entry us
+
+/-- The guard of `infer_proj` under its memo: the key is the head constant of the subject's
+type with its levels, and the field. -/
+def memoGuard (env : Env) (gm : Val → Nat → M σ Bool → M σ Bool) (wh : Val → M σ Val)
+    (infv : Val → M σ Val) (s : Name) (i : Nat) (entry : ProjEntry) (us : List Level) :
+    M σ Bool :=
+  gm (.const s us) i (projGuardS env wh (guardRowsS env wh infv) entry us)
+
+theorem memoGuard_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {gm : Val → Nat → M σ Bool → M σ Bool} (hgm : GmFnS m I gm) {wh : Val → M σ Val}
+    {infv : Val → M σ Val} (hwh : ∀ d, RedFnS m d I wh) (hinfv : ∀ d, IoFnS m d I infv)
+    {s : Name} {i : Nat} (entry : ProjEntry) (us : List Level)
+    (hent : env.findProj? s i = some entry) :
+    Triple I (memoGuard env gm wh infv s i entry us) fun r => r = true →
+      ∀ φ, ProjGuardSem env m.M φ entry us :=
+  hgm s i entry us _ hent (projGuardS_sound m hwh (guardRowsS_fn m hwh hinfv))
+
 /-- **`infer_proj`** (`inferProj`), stateful. -/
 def inferProjS (env : Env) (wh : Val → M σ Val) (inf : Val → M σ TVal)
     (guard : ProjEntry → List Level → M σ Bool) (s : Name) (i : Nat) (subj : Val) :
@@ -391,10 +417,10 @@ def inferProjS (env : Env) (wh : Val → M σ Val) (inf : Val → M σ TVal)
 
 theorem inferProjS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
     {inf : Val → M σ TVal} {guard : ProjEntry → List Level → M σ Bool}
-    (hwh : RedFnS m d I wh)
-    (hguard : ∀ entry us, Triple I (guard entry us) fun r => r = true →
-      ∀ φ, ProjGuardSem env m.M φ entry us)
-    {s : Name} {i : Nat} {subj : Val} (hv : (Val.proj s i subj).GoodAt env d)
+    (hwh : RedFnS m d I wh) {s : Name} {i : Nat}
+    (hguard : ∀ entry us, env.findProj? s i = some entry →
+      Triple I (guard entry us) fun r => r = true → ∀ φ, ProjGuardSem env m.M φ entry us)
+    {subj : Val} (hv : (Val.proj s i subj).GoodAt env d)
     (hinf : Triple I (inf subj) fun T => TClaim m.M d subj.rb T ∧ T.GoodAt env d) :
     Triple I (inferProjS env wh inf guard s i subj) fun T =>
       TClaim m.M d (Val.proj s i subj).rb T ∧ T.GoodAt env d := by
@@ -414,7 +440,7 @@ theorem inferProjS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh 
         split
         · rename_i hc
           obtain ⟨rfl, hlen, hus⟩ := hc
-          refine Triple.bind (hguard entry us) fun g hg => ?_
+          refine Triple.bind (hguard entry us hent) fun g hg => ?_
           split
           · split
             · rename_i t ht

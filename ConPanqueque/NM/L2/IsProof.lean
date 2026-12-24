@@ -53,12 +53,13 @@ theorem sim_putPrf {v : Nat} {r : Bool} {X : Val} :
     hI.ty.setT' _ rfl rfl rfl ⟨hI.ty.cv.pos, hI.ty.cv.neg, hI.ty.cv.sip, fun p hp' => by
         rcases List.mem_cons.mp hp' with rfl | hp'
         · exact hp.1
-        · exact hI.ty.cv.prf p hp'⟩
+        · exact hI.ty.cv.prf p hp', hI.ty.cv.guard⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with prf := (X, r) :: t.prf, clk := t.clk + 1 }, ?_,
     hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
-        by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_⟩, rfl, trivial⟩
+        by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_,
+        by rw [absGd_setT]; exact hT.ty.cv.guard⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with prf := (X, r) :: t.prf }) = _
     rw [trace_keep (st := { t with prf := (X, r) :: t.prf }) hag']
   · rw [absPr_setT]; exact hT.ty.cv.pos

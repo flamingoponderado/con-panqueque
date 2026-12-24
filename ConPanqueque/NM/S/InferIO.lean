@@ -198,8 +198,8 @@ theorem inferProjIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {w
     {inf : Val → M σ Val} {guard : ProjEntry → List Level → M σ Bool}
     (hwh : RedFnS m d I wh) {s : Name} {i : Nat} {subj : Val}
     (hinf : Triple I (inf subj) fun tp => InferIOAt m.M d subj.rb tp.rb ∧ tp.GoodAt env d)
-    (hguard : ∀ entry us, Triple I (guard entry us) fun r => r = true →
-      ∀ φ, ProjGuardSem env m.M φ entry us)
+    (hguard : ∀ entry us, env.findProj? s i = some entry →
+      Triple I (guard entry us) fun r => r = true → ∀ φ, ProjGuardSem env m.M φ entry us)
     (hv : (Val.proj s i subj).GoodAt env d) :
     Triple I (inferProjIOS env wh inf guard s i subj) fun t =>
       InferIOAt m.M d (Val.proj s i subj).rb t.rb ∧ t.GoodAt env d := by
@@ -218,7 +218,7 @@ theorem inferProjIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {w
         split
         · rename_i hc
           obtain ⟨rfl, hlen, hus⟩ := hc
-          refine Triple.bind (hguard entry us) fun g hg => ?_
+          refine Triple.bind (hguard entry us hent) fun g hg => ?_
           split
           · refine Triple.lift fun t h => ?_
             obtain ⟨hbF, -, hbres, hbcl⟩ := projEntry_body_wf m.wf hent
@@ -251,7 +251,7 @@ theorem inferProjIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {w
 
 /-- **One step of cheap inference** (`inferIOStep`), stateful. -/
 def inferIOStepS (rc : Expr → Frame → M σ Unit) (env : Env)
-    (wc wh : Val → M σ Val) (inf : Val → M σ Val) :
+    (gm : Val → Nat → M σ Bool → M σ Bool) (wc wh : Val → M σ Val) (inf : Val → M σ Val) :
     Val → M σ Val
   | .dummy => M.fail
   | .sort u => pure (.sort (.succ u))
@@ -261,7 +261,7 @@ def inferIOStepS (rc : Expr → Frame → M σ Unit) (env : Env)
   | .lam .. => M.fail
   | .pi ty b inst slots => inferPiIOS rc wh (fun _ _ => inf) ty b inst slots
   | .proj s i subj =>
-    inferProjIOS env wh inf (projGuardS env wh (guardRowsS env wh inf)) s i subj
+    inferProjIOS env wh inf (memoGuard env gm wh inf s i) s i subj
   | v =>
     match v.spine? with
     | some (h, args) =>
@@ -276,10 +276,11 @@ def inferIOStepS (rc : Expr → Frame → M σ Unit) (env : Env)
 
 theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     {I : σ → Prop} {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc)
+    {gm : Val → Nat → M σ Bool → M σ Bool} (hgm : GmFnS m I gm)
     {wc wh : Val → M σ Val} {inf : Val → M σ Val}
     (hwc : ∀ d, RedFnS m d I wc) (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, IoFnS m d I inf)
     {v : Val} (hv : v.GoodAt env d) :
-    Triple I (inferIOStepS rc env wc wh inf v) fun t =>
+    Triple I (inferIOStepS rc env gm wc wh inf v) fun t =>
       InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d := by
   have spine : ∀ w : Val, w.GoodAt env d →
       Triple I (match w.spine? with
@@ -335,7 +336,7 @@ theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, Rules
   · exact Triple.fail
   · exact inferPiIOS_sound m hrc hwh (fun d => (hinf d).toE) hv
   · exact inferProjIOS_sound m (hwh d) (hinf d _ (proj_good_inv hv))
-      (fun entry us => projGuardS_sound m hwh (guardRowsS_fn m hwh hinf)) hv
+      (fun entry us hent => memoGuard_sound m hgm hwh hinf entry us hent) hv
   · exact spine _ hv
 
 end NM

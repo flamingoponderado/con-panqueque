@@ -159,7 +159,7 @@ def nmCoreS (V : Type w) [SetTheory V] (P : Policy) : Core V where
   init := {}
   Inv := fun env M st => St.Inv env M st
   stable := fun hM h => h.stable hM
-  mono := fun _ h => h.mono
+  mono := fun hfr hQ h => h.mono hfr hQ
   init_inv := fun M => St.Inv.init _ M
   Run := fun env st cv value isThm st' =>
     ∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ cv value isThm = some st'

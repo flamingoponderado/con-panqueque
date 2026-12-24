@@ -589,7 +589,8 @@ structure Core (V : Type w) [SetTheory V] where
     AgreeOn env M M' → Inv env M st → Inv env M' st
   /-- supports stay resolved when fresh constants (and tables) are pushed -/
   mono : ∀ {env : Env} {L : List ConstantInfo} {Q : List ProjTable} {M : Name → List Nat → V}
-    {st : St}, (∀ c ∈ L, env.find? c.name = none) → Inv env M st → Inv (env.pushDelta L Q) M st
+    {st : St}, (∀ c ∈ L, env.find? c.name = none) →
+      (∀ t ∈ Q, ∃ c ∈ L, c.name = t.structName) → Inv env M st → Inv (env.pushDelta L Q) M st
   init_inv : ∀ M, Inv Env.empty M init
   /-- the front door on one theorem (`true`) or definition (`false`) record: "the run on this
   record from this state succeeded with that state".  A relation, not a function: the concrete
@@ -641,7 +642,11 @@ theorem CStep.inv (hind : IndTier V) {env env₂ : Env} {st st₂ : C.St} {d : D
     refine ⟨⟨m', hcov', ?_⟩, hN', names_nodup_step hd hnd⟩
     have hp := ConLeche.Cached.checkDecl_pushes hd
     subst hp
-    exact C.mono (ConLeche.Cached.checkDecl_fresh hd).2 (C.stable hag hI)
+    exact C.mono (ConLeche.Cached.checkDecl_fresh hd).2
+      (fun t ht =>
+        let ⟨cv, caps, hc, hn⟩ := ConLeche.Cached.declTables_former ht
+        ⟨.indInfo cv caps, hc, hn⟩)
+      (C.stable hag hI)
   | thm hr =>
     rename_i cv value
     have hcov₀ : LfpCover m.normalize [] := hcov.ofLfpBlocks m.normalize_lfpBlocks
@@ -651,7 +656,8 @@ theorem CStep.inv (hind : IndTier V) {env env₂ : Env} {st st₂ : C.St} {d : D
     refine ⟨⟨m', hcov', ?_⟩, (PlainStep.cons (c := thmC cv) g.unreserved).nat hN,
       names_nodup_consC g.fresh hnd⟩
     exact C.mono (L := [thmC cv]) (Q := [])
-      (fun c hc => by rw [List.mem_singleton.mp hc]; exact g.fresh) (C.stable hag hI')
+      (fun c hc => by rw [List.mem_singleton.mp hc]; exact g.fresh) (fun _ ht => nomatch ht)
+      (C.stable hag hI')
   | defn hr =>
     rename_i cv value hint
     have hcov₀ : LfpCover m.normalize [] := hcov.ofLfpBlocks m.normalize_lfpBlocks
@@ -661,7 +667,8 @@ theorem CStep.inv (hind : IndTier V) {env env₂ : Env} {st st₂ : C.St} {d : D
     refine ⟨⟨m', hcov', ?_⟩, (PlainStep.cons (c := defnC cv value hint) g.unreserved).nat hN,
       names_nodup_consC g.fresh hnd⟩
     exact C.mono (L := [defnC cv value hint]) (Q := [])
-      (fun c hc => by rw [List.mem_singleton.mp hc]; exact g.fresh) (C.stable hag hI')
+      (fun c hc => by rw [List.mem_singleton.mp hc]; exact g.fresh) (fun _ ht => nomatch ht)
+      (C.stable hag hI')
 
 theorem CStep.pushes {env env₂ : Env} {st st₂ : C.St} {d : Declaration}
     (h : CStep C pins env st d env₂ st₂) :

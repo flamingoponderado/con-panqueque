@@ -227,12 +227,13 @@ theorem sim_putPos {a b : Nat} {A : Option Nat} {X Y : Val} {T : Option Val} :
     hI.ty.setT' _ rfl rfl rfl ⟨fun p hp' => by
         rcases List.mem_cons.mp hp' with rfl | hp'
         · exact ⟨hp.1.1, hp.2.1.1, hp.2.2.1⟩
-        · exact hI.ty.cv.pos p hp', hI.ty.cv.neg, hI.ty.cv.sip, hI.ty.cv.prf⟩
+        · exact hI.ty.cv.pos p hp', hI.ty.cv.neg, hI.ty.cv.sip, hI.ty.cv.prf, hI.ty.cv.guard⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with pos := ((X, Y), T) :: t.pos, clk := t.clk + 1 }, ?_,
     hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
-        by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_⟩, rfl, trivial⟩
+        by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_,
+        by rw [absGd_setT]; exact hT.ty.cv.guard⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with pos := ((X, Y), T) :: t.pos }) = _
     rw [trace_keep (st := { t with pos := ((X, Y), T) :: t.pos }) hag']
   · rw [absPr_setT]
@@ -254,12 +255,13 @@ theorem sim_putNeg {a b : Nat} {A : Option Nat} {X Y : Val} {T : Option Val} :
     hI.ty.setT' _ rfl rfl rfl ⟨hI.ty.cv.pos, fun p hp' => by
         rcases List.mem_cons.mp hp' with rfl | hp'
         · exact ⟨hp.1.1, hp.2.1.1, hp.2.2.1⟩
-        · exact hI.ty.cv.neg p hp', hI.ty.cv.sip, hI.ty.cv.prf⟩
+        · exact hI.ty.cv.neg p hp', hI.ty.cv.sip, hI.ty.cv.prf, hI.ty.cv.guard⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with neg := ((X, Y), T) :: t.neg, clk := t.clk + 1 }, ?_,
     hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
-        by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_⟩, rfl, trivial⟩
+        by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_,
+        by rw [absGd_setT]; exact hT.ty.cv.guard⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with neg := ((X, Y), T) :: t.neg }) = _
     rw [trace_keep (st := { t with neg := ((X, Y), T) :: t.neg }) hag']
   · rw [absPr_setT]; exact hT.ty.cv.pos

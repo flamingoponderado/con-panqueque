@@ -225,11 +225,11 @@ theorem sim_nodeStepIO {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lo :
     {proj2 : Nat → Nat → K Nat}
     (hproj : ∀ n f sn i x fr, Covers (.proj sn i x) fr.slots →
       Sim env tr (fun s => NR s n (.proj sn i x) ∧ FR s f fr) (proj2 n f)
-        (nodeStepIOS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
+        (nodeStepIOS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
           (.proj sn i x) fr) VR)
     (n f : Nat) (e : Expr) (fr : Frame) (hcv : Covers e fr.slots) :
     Sim env tr (fun s => NR s n e ∧ FR s f fr) (nodeStepIO2 ops lo k wh2 infn2 proj2 n f)
-      (nodeStepIOS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
+      (nodeStepIOS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
         e fr) VR := by
   unfold nodeStepIO2
   refine Sim.readL fun s0 hI0 ⟨hn, hf⟩ => ?_
@@ -299,14 +299,16 @@ def valStepS (O : OracleS St) (env : Env) (tr : Nat → Option Snap) (n : Nat)
       match orgThunk org v with
       | some t => infpS t
       | none =>
-        inferStepS env (rcS (Policy.trace tr)) (rhS (Policy.trace tr))
+        inferStepS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr))
+          (rhS (Policy.trace tr))
           (whnfS (Policy.trace tr) O env n) infpS chkS infioS v)
 
 /-- L1's `inferIOS` at a value that is not a `∀`-closure. -/
 def ioStepS (O : OracleS St) (env : Env) (tr : Nat → Option Snap) (n : Nat)
     (infioS : Val → NM.M St Val) (v : Val) : NM.M St Val :=
   memo (getTyio v) (putTyio (Policy.trace tr) v)
-    (inferIOStepS (rcS (Policy.trace tr)) env (whnfCoreS (Policy.trace tr) O env n true)
+    (inferIOStepS (rcS (Policy.trace tr)) env (guardMemoS (Policy.trace tr))
+      (whnfCoreS (Policy.trace tr) O env n true)
       (whnfS (Policy.trace tr) O env n) infioS v)
 
 theorem inferPS_val {O : OracleS St} {n : Nat} {X : Val}
@@ -351,14 +353,14 @@ structure Arms.OK (A : Arms) (env : Env) (tr : Nat → Option Snap) (O : OracleS
     InfNSim env tr infn2 infnS → IoSim env tr infv2 infvS →
     ∀ n f sn i x fr, Covers (.proj sn i x) fr.slots →
       Sim env tr (fun s => NR s n (.proj sn i x) ∧ FR s f fr) (A.proj infn2 infv2 m n f)
-        (nodeStepS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS
+        (nodeStepS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS chkS
           infvS (.proj sn i x) fr) TPR
   ioVal : ∀ (m : Nat) infio2 infioS, IoSim env tr infio2 infioS → ∀ v X, kindV X ≠ 6 →
     Sim env tr (fun s => VR s v X) (A.ioVal infio2 m v) (ioStepS O env tr m infioS X) VR
   ioProj : ∀ (m : Nat) infn2 infnS infv2 infvS, IoNSim env tr infn2 infnS →
     IoSim env tr infv2 infvS → ∀ n f sn i x fr, Covers (.proj sn i x) fr.slots →
       Sim env tr (fun s => NR s n (.proj sn i x) ∧ FR s f fr) (A.ioProj infn2 infv2 m n f)
-        (nodeStepIOS env (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
+        (nodeStepIOS env (guardMemoS (Policy.trace tr)) (rcS (Policy.trace tr)) (whnfS (Policy.trace tr) O env m) infnS infvS
           (.proj sn i x) fr) VR
 
 /-! ## A value typed through its node -/

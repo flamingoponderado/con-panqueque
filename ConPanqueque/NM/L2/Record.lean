@@ -208,7 +208,7 @@ theorem sim_engineRecord {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {cm
 /-- **A state with empty caches is related to the empty L1 tables**, at any clock. -/
 theorem TRel.fresh {s : State} (hc : s.c = {}) (hct : CtOK env s) (c : Nat) :
     TRel env s { clk := c } := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hct, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, rfl, ?_⟩⟩⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hct, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, rfl, ?_, ?_⟩⟩⟩ <;>
     simp [hc, absOrg]
 
 theorem St.Sub.fresh (c : Nat) (st : St) : St.Sub { clk := c } st := by
@@ -324,7 +324,7 @@ theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
   obtain rfl : b = true := hb
   refine ⟨headerB_sound hg'.1, { t with burn := none, sip := [] }, j, n, t',
     ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
-      fun _ h => h, fun _ h => h, fun _ h => h⟩, rfl, ?_, hclk, hI', hT'.toN⟩
+      fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩, rfl, ?_, hclk, hI', hT'.toN⟩
   unfold checkRecordS
   rw [if_pos hg, engineRecordS_eq, hS]
 
@@ -347,7 +347,7 @@ theorem run2_crun {R : Env → State → State → ConstantVal → Expr → Bool
       fun p h => h2.red p (h1.red p h), fun p h => h2.tyio p (h1.tyio p h),
       fun p h => h2.tyf p (h1.tyf p h), fun p h => h2.pos p (h1.pos p h),
       fun p h => h2.prf p (h1.prf p h), fun p h => h2.chk p (h1.chk p h),
-      fun p h => h2.org p (h1.org p h)⟩
+      fun p h => h2.org p (h1.org p h), fun p h => h2.guard p (h1.guard p h)⟩
   induction h with
   | nil => exact fun _ st _ _ => ⟨st, .nil⟩
   | old hd _ ih =>

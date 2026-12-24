@@ -154,6 +154,9 @@ theorem absSp_setCt (ct : CTab) (cfg : LitCfg) (s : State) : absSp (setCt ct cfg
 theorem absPf_setCt (ct : CTab) (cfg : LitCfg) (s : State) : absPf (setCt ct cfg s) = absPf s := by
   funext p; unfold absPf; rw [absV_setCt]
 
+theorem absGd_setCt (ct : CTab) (cfg : LitCfg) (s : State) : absGd (setCt ct cfg s) = absGd s := by
+  funext p; unfold absGd; rw [absV_setCt]
+
 
 theorem State.WF.setCt {s : State} (h : s.WF) (ct : CTab) (cfg : LitCfg) :
     (L2.setCt ct cfg s).WF :=
@@ -190,7 +193,7 @@ theorem TyInv.setCt {s : State} (h : TyInv s) (ct : CTab) (cfg : LitCfg) :
       have h0 := h.tyf p hp
       ⟨h0.1.setCt ct cfg, h0.2.1.setCt ct cfg, h0.2.2.1.setCt ct cfg, h0.2.2.2.setCt ct cfg⟩,
     fun p hp => ⟨(h.chk p hp).1.setCt ct cfg, (h.chk p hp).2⟩,
-    ⟨h.cv.pos, h.cv.neg, h.cv.sip, h.cv.prf⟩⟩
+    ⟨h.cv.pos, h.cv.neg, h.cv.sip, h.cv.prf, h.cv.guard⟩⟩
 
 /-- **The invariant does not read the constant table.** -/
 theorem Inv.setCt {s : State} (h : Inv s) (ct : CTab) (cfg : LitCfg) : Inv (L2.setCt ct cfg s) :=
@@ -222,7 +225,7 @@ theorem TRelN.rel {env : Env} {s : State} {t : St} (h : TRelN env s t) (hct : Ct
 /-- A state with empty caches is related to the empty L1 tables, at any clock. -/
 theorem TRelN.fresh {env : Env} {s : State} (hc : s.c = {}) (c : Nat) :
     TRelN env s { clk := c } := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, rfl, ?_⟩⟩⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, rfl, ?_, ?_⟩⟩⟩ <;>
     simp [hc, absOrg]
 
 theorem TRelN.grow {env : Env} {s s' : State} {t : St} (hI : Inv s) (h : TRelN env s t)
@@ -245,7 +248,7 @@ theorem TRelN.grow {env : Env} {s s' : State} {t : St} (hI : Inv s) (h : TRelN e
 theorem TRelN.setCt {env : Env} {s : State} {t : St} (h : TRelN env s t) (ct : CTab)
     (cfg : LitCfg) : TRelN env (L2.setCt ct cfg s) t := by
   have hV : absV (L2.setCt ct cfg s) = absV s := funext (absV_setCt ct cfg s)
-  refine ⟨?_, ?_, ?_, ?_, h.burn, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, h.ty.cv.sipOn, ?_⟩⟩⟩
+  refine ⟨?_, ?_, ?_, ?_, h.burn, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, h.ty.cv.sipOn, ?_, ?_⟩⟩⟩
   · rw [absP_setCt]; exact h.wcc
   · rw [absP_setCt]; exact h.w
   · rw [absP_setCt]; exact h.red
@@ -259,6 +262,7 @@ theorem TRelN.setCt {env : Env} {s : State} {t : St} (h : TRelN env s t) (ct : C
   · rw [absPr_setCt]; exact h.ty.cv.neg
   · rw [absSp_setCt]; exact h.ty.cv.sip
   · rw [absPf_setCt]; exact h.ty.cv.prf
+  · rw [absGd_setCt]; exact h.ty.cv.guard
 
 /-! ## Growth of the environment -/
 

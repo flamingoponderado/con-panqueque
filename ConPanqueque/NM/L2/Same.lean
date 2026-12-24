@@ -409,7 +409,7 @@ theorem Inv.setSip {s : State} (hI : Inv s) (l : List (Nat × Nat))
     Inv (setT (fun t => { t with sip := l }) s) ∧ s.Le (setT (fun t => { t with sip := l }) s) := by
   obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with sip := l }
   exact ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, hI.unf,
-    hI.ty.setT' _ rfl rfl rfl ⟨hI.ty.cv.pos, hI.ty.cv.neg, hl, hI.ty.cv.prf⟩,
+    hI.ty.setT' _ rfl rfl rfl ⟨hI.ty.cv.pos, hI.ty.cv.neg, hl, hI.ty.cv.prf, hI.ty.cv.guard⟩,
     hI.cov.setT hI.wf _, hI.fixC_setT _ rfl, hI.fixW_setT _ rfl⟩, hle⟩
 
 theorem TRel.setSip {s : State} {t : St} (hT : TRel env s t) (l : List (Nat × Nat))
@@ -419,7 +419,8 @@ theorem TRel.setSip {s : State} {t : St} (hT : TRel env s t) (l : List (Nat × N
     ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
       by rw [absCk_setT]; exact hT.ty.chk,
       ⟨by rw [absPr_setT]; exact hT.ty.cv.pos, by rw [absPr_setT]; exact hT.ty.cv.neg,
-        by rw [absSp_setT]; exact hL, hT.ty.cv.sipOn, by rw [absPf_setT]; exact hT.ty.cv.prf⟩⟩
+        by rw [absSp_setT]; exact hL, hT.ty.cv.sipOn, by rw [absPf_setT]; exact hT.ty.cv.prf,
+        by rw [absGd_setT]; exact hT.ty.cv.guard⟩⟩
 
 /-- **The guard is L1's `sipGuard`.** -/
 theorem sim_sipGuard {a b : Nat} {X Y : Val} {pre : State → Prop} {c2 : K Bool}

@@ -141,6 +141,9 @@ structure St where
   burn : Option Nat := none
   /-- the pairs whose closure-congruence attempt is running (`sip`; no claim) -/
   sip : List (Val × Val) := []
+  /-- the memo of the projection guard (`T_GUARD`): the structure's constant with its levels,
+  and the field, for which `check_proj_guard` ran to its end -/
+  guard : List (Val × Nat) := []
   /-- the in-progress guard is on (the prototype's `NM_SIP`; `false` only for measurement) -/
   sipOn : Bool := true
   /-- a clock the machine never reads or writes (no row, not in `St.Sub`): a `Policy` may count
@@ -218,6 +221,40 @@ theorem ChkPAt.mono {M : Name → List Nat → V} {d l : Nat} {e A : Expr} (h : 
 
 /-! ## The rows -/
 
+/-- **The environment grew**: a stored constant is still the same constant, and a stored
+structure still has the same projection table. -/
+def EnvLeT (env env' : Env) : Prop :=
+  (∀ n ci, env.find? n = some ci → env'.find? n = some ci) ∧
+    ∀ T, (env.find? T).isSome = true → env'.findTable? T = env.findTable? T
+
+theorem EnvLeT.refl (env : Env) : EnvLeT env env := ⟨fun _ _ h => h, fun _ _ => rfl⟩
+
+theorem EnvLeT.isSome {env env' : Env} (h : EnvLeT env env') {n : Name}
+    (hn : (env.find? n).isSome = true) : (env'.find? n).isSome = true := by
+  obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp hn
+  rw [h.1 n ci hci]; rfl
+
+theorem EnvLeT.trans {a b c : Env} (h1 : EnvLeT a b) (h2 : EnvLeT b c) : EnvLeT a c :=
+  ⟨fun n ci h => h2.1 n ci (h1.1 n ci h), fun T hT => by
+    rw [h2.2 T (h1.isSome hT), h1.2 T hT]⟩
+
+/-- A push of fresh constants, with tables at pushed names only, is a growth. -/
+theorem EnvLeT.push {env : Env} {L : List ConstantInfo} {Q : List ProjTable}
+    (hfr : ∀ c ∈ L, env.find? c.name = none) (hQ : ∀ t ∈ Q, ∃ c ∈ L, c.name = t.structName) :
+    EnvLeT env (env.pushDelta L Q) := by
+  refine ⟨fun _ _ h => ConLeche.Model.find?_pushDelta_of_fresh hfr h, fun T hT => ?_⟩
+  obtain ⟨ci, hci⟩ := Option.isSome_iff_exists.mp hT
+  have hT' : ((env.pushDelta L Q).find? T).isSome = true := by
+    rw [ConLeche.Model.find?_pushDelta_of_fresh hfr hci]; rfl
+  rw [Env.findTable?_of_isSome hT', Env.findTable?_of_isSome hT]
+  show (Q.reverse ++ env.tables).find? _ = _
+  rw [List.find?_append, List.find?_eq_none.mpr fun t ht he => by
+    obtain ⟨c, hc, hn⟩ := hQ t (List.mem_reverse.mp ht)
+    have hst : t.structName = T := by simpa using he
+    have h0 := hfr c hc
+    rw [hn, hst, hci] at h0; exact nomatch h0]
+  rfl
+
 section Rows
 variable (env : Env) (M : Name → List Nat → V)
 
@@ -264,6 +301,15 @@ evaluation of the node in the frame is NOT in the row: the reader re-evaluates.)
 def OrgRowS (o : Expr × Inst × List Val) : Prop :=
   (Val.thunk o.1 o.2.1 o.2.2).GoodAt env (vds o.2.2)
 
+/-- **A row of the guard memo** (`T_GUARD`): the guard of field `i` of the structure at these
+levels holds, at every environment that grew from this one (`EnvLeT`) and at every model that
+agrees with this one on the stored names.  The row is closed under both by its form; what it
+costs is paid once, at the write (`guardRow_of_sem`). -/
+def GuardRowS (v : Val) (i : Nat) : Prop :=
+  ∀ s us, v = .const s us → ∀ (env' : Env) (M' : Name → List Nat → V), EnvLeT env env' →
+    AgreeOn env M M' → ∀ entry, env'.findProj? s i = some entry →
+      ∀ φ, ProjGuardSem env' M' φ entry us
+
 /-- **The state invariant**: every entry of every table satisfies its row. -/
 structure St.Inv (st : St) : Prop where
   wcc : ∀ p ∈ st.wcc, RedRowS env M p.1 p.2
@@ -275,6 +321,7 @@ structure St.Inv (st : St) : Prop where
   prf : ∀ p ∈ st.prf, PrfRowS env M p.1 p.2
   chk : ∀ p ∈ st.chk, ChkRowS env M p.1.1 p.1.2 p.2
   org : ∀ p ∈ st.org, OrgRowS env p.2
+  guard : ∀ p ∈ st.guard, GuardRowS env M p.1 p.2
 
 end Rows
 
@@ -289,10 +336,11 @@ structure St.Sub (st' st : St) : Prop where
   prf : ∀ p ∈ st'.prf, p ∈ st.prf
   chk : ∀ p ∈ st'.chk, p ∈ st.chk
   org : ∀ p ∈ st'.org, p ∈ st.org
+  guard : ∀ p ∈ st'.guard, p ∈ st.guard
 
 theorem St.Sub.refl (st : St) : st.Sub st :=
   ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
-    fun _ h => h, fun _ h => h, fun _ h => h⟩
+    fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
 
 /-- **Flush is sound, whatever is dropped and whenever**: a state with fewer entries (and any
 negative cache, any budget) satisfies the invariant. -/
@@ -302,12 +350,13 @@ theorem St.Inv.weaken {env : Env} {M : Name → List Nat → V} {st st' : St}
     fun p hp => h.red p (hs.red p hp), fun p hp => h.tyio p (hs.tyio p hp),
     fun p hp => h.tyf p (hs.tyf p hp), fun p hp => h.pos p (hs.pos p hp),
     fun p hp => h.prf p (hs.prf p hp), fun p hp => h.chk p (hs.chk p hp),
-    fun p hp => h.org p (hs.org p hp)⟩
+    fun p hp => h.org p (hs.org p hp), fun p hp => h.guard p (hs.guard p hp)⟩
 
 theorem St.Inv.init (env : Env) (M : Name → List Nat → V) : St.Inv env M {} :=
   ⟨fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
     fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
-    fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h)⟩
+    fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
+    fun _ h => (nomatch h)⟩
 
 /-- **A flush / eviction policy**: any function that only drops entries.  The machine applies
 it at every table write. -/
@@ -339,7 +388,7 @@ def Policy.trace (tr : Nat → Option (List (Val × (Expr × Inst × List Val)))
         · split at hp
           · rename_i h; exact h p hp
           · exact hp
-        · exact hp⟩
+        · exact hp, fun _ h => h⟩
 
 /-! ## Rows survive a change of the model off the stored names -/
 
@@ -523,6 +572,8 @@ theorem St.Inv.stable {st : St} (hM : AgreeOn env M M') (h : St.Inv env M st) :
   chk p hp := fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
     ⟨g, gA, fun d hb hbA => ChkPAt.agree hM g.supp gA.supp (r d hb hbA)⟩
   org := h.org
+  guard p hp := fun s us hv env' M'' hle hag =>
+    h.guard p hp s us hv env' M'' hle fun n hn => (hM n hn).trans (hag n hn)
 
 end Agree
 
@@ -557,34 +608,37 @@ theorem PendRow.push (hf : ∀ n, (env.find? n).isSome = true → (env'.find? n)
       exact ⟨h1, h2.push hf, fun q hq => (h3 q hq).push hf, h4, h5, h6⟩
 
 /-- The invariant is monotone in the environment's lookups. -/
-theorem St.Inv.push (hf : ∀ n, (env.find? n).isSome = true → (env'.find? n).isSome = true)
-    {st : St} (h : St.Inv env M st) : St.Inv env' M st where
-  wcc p hp := let ⟨g, r⟩ := h.wcc p hp
-    ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
-  w p hp := let ⟨g, r⟩ := h.w p hp
-    ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
-  red p hp := let ⟨g, r⟩ := h.red p hp
-    ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
-  tyio p hp := let ⟨g, r⟩ := h.tyio p hp
-    ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
-  tyf p hp := let ⟨g, r⟩ := h.tyf p hp
-    ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.1.push hf, (r d hb).2.2.push hf⟩⟩
-  pos p hp := let ⟨ga, gb, gA, r⟩ := h.pos p hp
-    ⟨ga.push hf, gb.push hf, fun T hT => (gA T hT).push hf, r⟩
-  prf p hp := fun ht => let ⟨g, r⟩ := h.prf p hp ht
-    ⟨g.push hf, r⟩
-  chk p hp := fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
-    ⟨g.push hf, gA.push hf, r⟩
-  org p hp := Val.GoodAt.push hf (h.org p hp)
+theorem St.Inv.push (hle : EnvLeT env env') {st : St} (h : St.Inv env M st) :
+    St.Inv env' M st :=
+  have hf : ∀ n, (env.find? n).isSome = true → (env'.find? n).isSome = true :=
+    fun _ hn => hle.isSome hn
+  { wcc := fun p hp => let ⟨g, r⟩ := h.wcc p hp
+      ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
+    w := fun p hp => let ⟨g, r⟩ := h.w p hp
+      ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
+    red := fun p hp => let ⟨g, r⟩ := h.red p hp
+      ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
+    tyio := fun p hp => let ⟨g, r⟩ := h.tyio p hp
+      ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.push hf⟩⟩
+    tyf := fun p hp => let ⟨g, r⟩ := h.tyf p hp
+      ⟨g.push hf, fun d hb => ⟨(r d hb).1, (r d hb).2.1.push hf, (r d hb).2.2.push hf⟩⟩
+    pos := fun p hp => let ⟨ga, gb, gA, r⟩ := h.pos p hp
+      ⟨ga.push hf, gb.push hf, fun T hT => (gA T hT).push hf, r⟩
+    prf := fun p hp => fun ht => let ⟨g, r⟩ := h.prf p hp ht
+      ⟨g.push hf, r⟩
+    chk := fun p hp => fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
+      ⟨g.push hf, gA.push hf, r⟩
+    org := fun p hp => Val.GoodAt.push hf (h.org p hp)
+    guard := fun p hp => fun s us hv env'' M'' hle' hag =>
+      h.guard p hp s us hv env'' M'' (hle.trans hle') fun n hn => hag n (hf n hn) }
 
-/-- **`Core.mono`**: the invariant survives the push of constants and tables. -/
+
+/-- **`Core.mono`**: the invariant survives the push of fresh constants, and of tables at
+their names. -/
 theorem St.Inv.mono {env : Env} {L : List ConstantInfo} {Q : List ProjTable} {st : St}
+    (hfr : ∀ c ∈ L, env.find? c.name = none) (hQ : ∀ t ∈ Q, ∃ c ∈ L, c.name = t.structName)
     (h : St.Inv env M st) : St.Inv (env.pushDelta L Q) M st :=
-  h.push fun n hn => by
-    unfold Env.find? Env.pushDelta at *
-    simp only [List.find?_isSome, List.mem_append, List.mem_reverse, beq_iff_eq] at hn ⊢
-    obtain ⟨c, hc, he⟩ := hn
-    exact ⟨c, .inr hc, he⟩
+  h.push (EnvLeT.push hfr hQ)
 
 end Mono
 
@@ -645,6 +699,22 @@ def probeS {α : Type} (k : Nat) (c : M St (Option α)) : M St (Option α) := fu
     | .out st' => .ok none { st' with burn := none }
     | .err => .err
 
+/-- The guard memo read (`tab_get(T_GUARD, key)`, `13_tc.pk:460-462`). -/
+def getGuard (v : Val) (i : Nat) : M St Bool := fun st => .ok (decide ((v, i) ∈ st.guard)) st
+/-- The guard memo written (`tab_put(T_GUARD, key, …)`, `13_tc.pk:518`). -/
+def putGuard (v : Val) (i : Nat) : M St Unit :=
+  M.modify fun st => P.f { st with guard := (v, i) :: st.guard }
+/-- **The memo of `check_proj_guard`**: a hit answers `true` and skips the guard; a guard that
+ran to its end with `true` is recorded. -/
+def guardMemoS (v : Val) (i : Nat) (c : M St Bool) : M St Bool :=
+  getGuard v i >>= fun hit =>
+    match hit with
+    | true => pure true
+    | false => c >>= fun r =>
+      match r with
+      | true => putGuard P v i >>= fun _ => pure true
+      | false => pure false
+
 def getChk (L A : Val) : M St (Option Bool) := fun st => .ok (assoc (L, A) st.chk) st
 def putChk (L A : Val) (r : Bool) : M St Unit :=
   M.modify fun st => P.f { st with chk := ((L, A), r) :: st.chk }
@@ -665,7 +735,7 @@ budget of the outer one.  The invariant does not mention `burn`. -/
 theorem St.Inv.burn {st : St} (h : St.Inv env M st) (b : Option Nat) :
     St.Inv env M { st with burn := b } :=
   h.weaken ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
-    fun _ h => h, fun _ h => h, fun _ h => h⟩
+    fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
 
 /-! ### The in-progress guard of the closure congruence (PROOF-ARCH §21.2)
 
@@ -678,7 +748,7 @@ guard has no proof obligation beyond keeping the invariant. -/
 theorem St.Inv.sip {st : St} (h : St.Inv env M st) (l : List (Val × Val)) :
     St.Inv env M { st with sip := l } :=
   h.weaken ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
-    fun _ h => h, fun _ h => h, fun _ h => h⟩
+    fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
 
 /-- **Run a congruence attempt on the pair `(a, b)` under the in-progress guard.** -/
 def sipGuard (a b : Val) (c : NM.M St Bool) : NM.M St Bool := fun st =>
@@ -836,6 +906,73 @@ theorem getOrg_spec : Triple (St.Inv env M) getOrg fun org =>
 theorem getPrf_spec (v : Val) :
     Triple (St.Inv env M) (getPrf v) fun o => ∀ r, o = some r → PrfRowS env M v r :=
   fun _ hI => ⟨fun _ h => hI.prf _ (assoc_mem h), hI⟩
+
+theorem getGuard_spec (v : Val) (i : Nat) :
+    Triple (St.Inv env M) (getGuard v i) fun hit => hit = true → GuardRowS env M v i :=
+  fun _ hI => ⟨fun h => hI.guard (v, i) (of_decide_eq_true h), hI⟩
+theorem putGuard_spec {v : Val} {i : Nat} (h : GuardRowS env M v i) :
+    Triple (St.Inv env M) (putGuard P v i) fun _ => True :=
+  Triple.modify fun st hI => St.Inv.weaken (st := { st with guard := (v, i) :: st.guard })
+    { hI with
+      guard := fun _ hp => mem_cons_elim (Q := fun p => GuardRowS env M p.1 p.2) h hI.guard hp }
+    (P.sub _)
+
+/-- **The write of a guard row**: at a stored entry, the guard's claim holds at every grown
+environment and every model that agrees on the stored names (the entry is the same entry, its
+constructor and its structure the same constants, and the claim reads the model at their
+types only). -/
+theorem guardRow_of_sem {env : Env} (m : EnvModel V env) {s : Name} {us : List Level} {i : Nat}
+    {entry : ProjEntry} (hent : env.findProj? s i = some entry)
+    (h : ∀ φ, ProjGuardSem env m.M φ entry us) : GuardRowS env m.M (.const s us) i := by
+  intro s' us' hv env' M' hle hag entry' hent' φ
+  cases hv
+  have hs : (env.find? s).isSome = true := by
+    obtain ⟨tbl, hf', -, -⟩ := Env.findProj?_some hent
+    exact (Env.findTable?_mem hf').2.2
+  have he : entry' = entry := by
+    unfold Env.findProj? at hent hent'
+    rw [hle.2 s hs] at hent'
+    exact Option.some.inj (hent'.symm.trans hent)
+  subst he
+  obtain ⟨-, -, -, -, -, cvC0, T0, hC0, -, -⟩ := m.laws.proj_ok.towerHead hent
+  intro cvC nP nF iT hfC hlen hlT
+  rw [hle.1 _ _ hC0] at hfC
+  cases hfC
+  have hg := h φ cvC0 _ _ _ hC0 hlen fun cvT caps hf => hlT cvT caps (hle.1 _ _ hf)
+  have hCr := constsResolve_storedType m.wf hC0 us
+  simp only [ConstantInfo.toConstantVal] at hCr
+  have hrows : ∀ u, RowsAt m.M φ entry' us cvC0 u → RowsAt M' φ entry' us cvC0 u :=
+    fun u hr hs => towerRowsAtS_back (AgreeOn.symm' hag) hCr (hr hs)
+  rcases hg with ⟨cvT, caps, s0, hf, hres, hz⟩ | hr | ⟨cvT, caps, u, hf, htow, hor⟩
+  · exact .inl ⟨cvT, caps, s0, hle.1 _ _ hf, hres, hz⟩
+  · exact .inr (.inl (hrows 0 hr))
+  · have hTr := constsResolve_storedType m.wf hf us
+    simp only [ConstantInfo.toConstantVal] at hTr
+    refine .inr (.inr ⟨cvT, caps, u, hle.1 _ _ hf, ?_, hor.imp_right (hrows u)⟩)
+    unfold evalS
+    rw [← eval_congr_M hag _ hTr]
+    exact htow
+
+/-- **The memo of the guard is sound**: a hit is a row, read at this environment and model;
+a `true` of the guard is written as a row. -/
+theorem guardMemoS_spec {env : Env} (m : EnvModel V env) {s : Name} {us : List Level} {i : Nat}
+    {entry : ProjEntry} {c : NM.M St Bool} (hent : env.findProj? s i = some entry)
+    (hc : Triple (St.Inv env m.M) c fun r => r = true → ∀ φ, ProjGuardSem env m.M φ entry us) :
+    Triple (St.Inv env m.M) (guardMemoS P (.const s us) i c) fun r => r = true →
+      ∀ φ, ProjGuardSem env m.M φ entry us := by
+  unfold guardMemoS
+  refine Triple.bind (getGuard_spec _ _) fun hit hhit => ?_
+  cases hit with
+  | true =>
+    exact Triple.pure fun _ φ =>
+      hhit rfl s us rfl env m.M (EnvLeT.refl env) (fun _ _ => rfl) entry hent φ
+  | false =>
+    refine Triple.bind hc fun r hr => ?_
+    cases r with
+    | true =>
+      exact Triple.bind (putGuard_spec (guardRow_of_sem m hent (hr rfl)))
+        fun _ _ => Triple.pure fun _ => hr rfl
+    | false => exact Triple.pure fun h => nomatch h
 
 end Ops
 
