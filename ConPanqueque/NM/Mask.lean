@@ -1,0 +1,272 @@
+import ConPanqueque.NM.Value
+
+/-!
+# NM/Mask: free-index masks, and frame trimming
+
+A node's mask is the prototype's 64-bit word (PROTOTYPE-SPEC Part C §1.4): bit `i ≤ 62` says
+that index `i` may occur loose, bit 63 (`ovf`) that some index `≥ 63` may.  It is an
+OVER-approximation of `Expr.hasLooseBVar` (`nmask_sound`); nothing else about it is used by the
+soundness proof.  The definition follows the prototype bit for bit, because the mask decides
+which slots a closure keeps, hence the identity of values in the flat layer.
+
+`trimFor e fr` is `fr_make(fr, nmask e, NF_LP e, push = 0)`: the frame restricted to the slots
+the mask keeps (a dropped slot holds `dummy`; trailing `dummy` slots are removed), with the
+identity instance when the node mentions no level parameter.  `trimFor_rb`: a trimmed frame
+reads the node back as the frame did.
+-/
+
+namespace NM
+open ConLeche
+
+/-- The prototype's mask word: `low` are bits 0..62, `ovf` is bit 63. -/
+structure Mask where
+  low : Nat
+  ovf : Bool
+
+namespace Mask
+
+/-- Does the mask keep the binding of index `i`? -/
+def keep (m : Mask) (i : Nat) : Bool := if i < 63 then m.low.testBit i else m.ovf
+
+def empty : Mask := ⟨0, false⟩
+
+def bvar (i : Nat) : Mask := if i < 63 then ⟨1 <<< i, false⟩ else ⟨0, true⟩
+
+def or (a b : Mask) : Mask := ⟨a.low ||| b.low, a.ovf || b.ovf⟩
+
+/-- `shift_down`: the mask of a binder body, seen from outside the binder.  With the overflow
+bit, index 63 becomes 62 and others may remain above. -/
+def down (m : Mask) : Mask := ⟨(m.low >>> 1) ||| (if m.ovf then 1 <<< 62 else 0), m.ovf⟩
+
+/-- The final cut: a node whose range is at most 63 has an exact mask below its range. -/
+def clip (r : Nat) (m : Mask) : Mask := if r ≤ 63 then ⟨m.low &&& (2 ^ r - 1), false⟩ else m
+
+@[simp] theorem keep_empty (i : Nat) : empty.keep i = false := by
+  simp [keep, empty]
+
+theorem keep_bvar (i : Nat) : (bvar i).keep i = true := by
+  by_cases h : i < 63
+  · simp [keep, bvar, h, Nat.testBit_shiftLeft]
+  · simp [keep, bvar, h]
+
+theorem keep_or (a b : Mask) (i : Nat) : (a.or b).keep i = (a.keep i || b.keep i) := by
+  by_cases h : i < 63 <;> simp [keep, Mask.or, h, Nat.testBit_or]
+
+theorem keep_down {m : Mask} {i : Nat} (h : m.keep (i + 1) = true) : m.down.keep i = true := by
+  by_cases h1 : i + 1 < 63
+  · have h2 : i < 63 := by omega
+    simp only [keep, h1, ↓reduceIte] at h
+    simp only [keep, down, h2, ↓reduceIte, Nat.testBit_or, Nat.testBit_shiftRight, Bool.or_eq_true]
+    left; rw [Nat.add_comm]; exact h
+  · simp only [keep, h1, ↓reduceIte] at h
+    by_cases h2 : i < 63
+    · have : i = 62 := by omega
+      subst this
+      simp [keep, down, h, Nat.testBit_or]
+      exact Or.inr (by decide)
+    · simp [keep, down, h2, h]
+
+theorem keep_clip {m : Mask} {r i : Nat} (hi : i < r) (h : m.keep i = true) :
+    (m.clip r).keep i = true := by
+  by_cases hr : r ≤ 63
+  · have h2 : i < 63 := by omega
+    simp only [keep, h2, ↓reduceIte] at h
+    simp [keep, clip, hr, h2, Nat.testBit_and, Nat.testBit_two_pow_sub_one, h, hi]
+  · simp only [clip, hr, ↓reduceIte]; exact h
+
+end Mask
+
+/-- A node's range: one more than its largest loose index (`0` = closed). -/
+def rng : Expr → Nat
+  | .bvar i => i + 1
+  | .fvar _ _ | .sort _ | .const _ _ | .lit _ => 0
+  | .app f a => max (rng f) (rng a)
+  | .lam ty b | .forallE ty b => max (rng ty) (rng b - 1)
+  | .letE ty v b => max (max (rng ty) (rng v)) (rng b - 1)
+  | .proj _ _ e => rng e
+
+/-- **A node's mask** (`nmask`). -/
+def nmask : Expr → Mask
+  | .bvar i => Mask.bvar i
+  | .fvar _ _ | .sort _ | .const _ _ | .lit _ => Mask.empty
+  | .app f a => ((nmask f).or (nmask a)).clip (rng (.app f a))
+  | .lam ty b => ((nmask ty).or (nmask b).down).clip (rng (.lam ty b))
+  | .forallE ty b => ((nmask ty).or (nmask b).down).clip (rng (.forallE ty b))
+  | .letE ty v b => (((nmask ty).or (nmask v)).or (nmask b).down).clip (rng (.letE ty v b))
+  | .proj s i e => (nmask e).clip (rng (.proj s i e))
+
+/-- A loose index lies below the range. -/
+theorem lt_rng : ∀ (e : Expr) (i : Nat), e.hasLooseBVar i = true → i < rng e := by
+  intro e
+  induction e with
+  | bvar j => intro i h; simp [Expr.hasLooseBVar] at h; simp [rng, h]
+  | fvar _ _ => intro i h; simp [Expr.hasLooseBVar] at h
+  | sort _ => intro i h; simp [Expr.hasLooseBVar] at h
+  | const _ _ => intro i h; simp [Expr.hasLooseBVar] at h
+  | lit _ => intro i h; simp [Expr.hasLooseBVar] at h
+  | app f a ihf iha =>
+    intro i h
+    simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
+    simp only [rng]
+    rcases h with h | h
+    · have := ihf i h; omega
+    · have := iha i h; omega
+  | lam ty b iht ihb =>
+    intro i h
+    simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
+    simp only [rng]
+    rcases h with h | h
+    · have := iht i h; omega
+    · have := ihb _ h; omega
+  | forallE ty b iht ihb =>
+    intro i h
+    simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
+    simp only [rng]
+    rcases h with h | h
+    · have := iht i h; omega
+    · have := ihb _ h; omega
+  | letE ty v b iht ihv ihb =>
+    intro i h
+    simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
+    simp only [rng]
+    rcases h with (h | h) | h
+    · have := iht i h; omega
+    · have := ihv i h; omega
+    · have := ihb _ h; omega
+  | proj _ _ e ih => intro i h; simp only [Expr.hasLooseBVar] at h; exact ih i h
+
+/-- **The mask over-approximates the loose indices.** -/
+theorem nmask_sound : ∀ (e : Expr) (i : Nat), e.hasLooseBVar i = true → (nmask e).keep i = true := by
+  intro e
+  induction e with
+  | bvar j =>
+    intro i h; simp [Expr.hasLooseBVar] at h; subst h; exact Mask.keep_bvar _
+  | fvar _ _ => intro i h; simp [Expr.hasLooseBVar] at h
+  | sort _ => intro i h; simp [Expr.hasLooseBVar] at h
+  | const _ _ => intro i h; simp [Expr.hasLooseBVar] at h
+  | lit _ => intro i h; simp [Expr.hasLooseBVar] at h
+  | app f a ihf iha =>
+    intro i h
+    refine Mask.keep_clip (lt_rng _ i h) ?_
+    simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
+    rw [Mask.keep_or, Bool.or_eq_true]
+    exact h.imp (ihf i) (iha i)
+  | lam ty b iht ihb =>
+    intro i h
+    refine Mask.keep_clip (lt_rng _ i h) ?_
+    simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
+    rw [Mask.keep_or, Bool.or_eq_true]
+    exact h.imp (iht i) fun hb => Mask.keep_down (ihb _ hb)
+  | forallE ty b iht ihb =>
+    intro i h
+    refine Mask.keep_clip (lt_rng _ i h) ?_
+    simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
+    rw [Mask.keep_or, Bool.or_eq_true]
+    exact h.imp (iht i) fun hb => Mask.keep_down (ihb _ hb)
+  | letE ty v b iht ihv ihb =>
+    intro i h
+    refine Mask.keep_clip (lt_rng _ i h) ?_
+    simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
+    rw [Mask.keep_or, Mask.keep_or, Bool.or_eq_true, Bool.or_eq_true]
+    exact h.imp (fun h => h.imp (iht i) (ihv i)) fun hb => Mask.keep_down (ihb _ hb)
+  | proj _ _ e ih =>
+    intro i h
+    refine Mask.keep_clip (lt_rng _ i h) ?_
+    simp only [Expr.hasLooseBVar] at h
+    exact ih i h
+
+/-! ## Trimming -/
+
+/-- The slots from index `k` on, restricted to those the mask keeps; trailing `dummy` slots
+are removed. -/
+def trimGo (m : Mask) : Nat → List Val → List Val
+  | _, [] => []
+  | k, v :: vs =>
+    let r := trimGo m (k + 1) vs
+    let x := if m.keep k then v else Val.dummy
+    if r.isEmpty && x.isDummy then [] else x :: r
+
+/-- **The frame for a node, read out of `fr`** (`fr_make` with `push = 0`). -/
+def trimFor (e : Expr) (fr : Frame) : Frame :=
+  ⟨if e.hasLevelParam then fr.inst else Inst.id, trimGo (nmask e) 0 fr.slots⟩
+
+/-- A kept slot holding a value survives trimming. -/
+theorem trimGo_get {m : Mask} : ∀ {env : List Val} {k i : Nat} {v : Val},
+    env[i]? = some v → v.isDummy = false → m.keep (k + i) = true →
+    (trimGo m k env)[i]? = some v
+  | [], _, _, _, h, _, _ => nomatch h
+  | x :: xs, k, 0, v, h, hd, hk => by
+    obtain rfl : x = v := by simpa using h
+    simp only [trimGo, Nat.add_zero] at hk ⊢
+    simp [hk, hd]
+  | x :: xs, k, i + 1, v, h, hd, hk => by
+    have h' : xs[i]? = some v := by simpa using h
+    have ih := trimGo_get (m := m) (k := k + 1) h' hd (by rw [← hk]; congr 1; omega)
+    have hne : (trimGo m (k + 1) xs).isEmpty = false := by
+      cases hr : trimGo m (k + 1) xs with
+      | nil => rw [hr] at ih; exact nomatch ih
+      | cons _ _ => rfl
+    simp only [trimGo, hne, Bool.false_and, Bool.false_eq_true, ↓reduceIte, List.getElem?_cons_succ]
+    exact ih
+
+/-- A slot of a trimmed environment holds the original value or `dummy`. -/
+theorem trimGo_mem {m : Mask} : ∀ {env : List Val} {k : Nat} {v : Val},
+    v ∈ trimGo m k env → v ∈ env ∨ v = Val.dummy
+  | [], _, _, h => nomatch h
+  | x :: xs, k, v, h => by
+    have key : ∀ (c : Bool) (y : Val) (r : List Val),
+        v ∈ (if c = true then [] else y :: r) → v = y ∨ v ∈ r := by
+      intro c y r h
+      cases c
+      · simpa using h
+      · exact nomatch h
+    simp only [trimGo] at h
+    rcases key _ _ _ h with rfl | h
+    · split
+      · exact Or.inl List.mem_cons_self
+      · exact Or.inr rfl
+    · exact (trimGo_mem h).imp (List.mem_cons_of_mem _) id
+
+theorem trimGo_WFs {m : Mask} {env : List Val} {k : Nat} (h : WFs env) : WFs (trimGo m k env) := by
+  rw [WFs_iff] at *
+  intro v hv
+  rcases trimGo_mem hv with hv | rfl
+  · exact h v hv
+  · simp [Val.WF]
+
+theorem trimFor_covers {e : Expr} {fr : Frame} (h : Covers e fr.slots) :
+    Covers e (trimFor e fr).slots := by
+  intro i hi
+  obtain ⟨v, hv, hd⟩ := h i hi
+  exact ⟨v, trimGo_get hv hd (by rw [Nat.zero_add]; exact nmask_sound e i hi), hd⟩
+
+theorem trimFor_WF {e : Expr} {fr : Frame} (h : fr.WF e) : (trimFor e fr).WF e :=
+  ⟨trimGo_WFs h.slots, trimFor_covers h.covers⟩
+
+/-- Dropping the instance of a node that mentions no level parameter. -/
+theorem instLevels_trim (e : Expr) (i : Inst) :
+    e.instantiateLevelParams (if e.hasLevelParam then i else Inst.id).ps
+        (if e.hasLevelParam then i else Inst.id).us = e.instantiateLevelParams i.ps i.us := by
+  cases h : e.hasLevelParam with
+  | true => rfl
+  | false =>
+    simp only [Bool.false_eq_true, ↓reduceIte]
+    rw [Expr.instantiateLevelParams_eq_self h, Expr.instantiateLevelParams_eq_self h]
+
+/-- **Frame trimming is correct**: the trimmed frame reads the node back as the frame did. -/
+theorem trimFor_rb {e : Expr} {fr : Frame} (h : fr.WF e) : (trimFor e fr).rb e = fr.rb e := by
+  have hc := rbs_closed _ h.slots
+  show clos e _ _ = clos e _ _
+  unfold clos
+  rw [show (trimFor e fr).inst = (if e.hasLevelParam then fr.inst else Inst.id) from rfl,
+    instLevels_trim]
+  refine instantiateList_congr _ 0 _ _ fun i hi => ?_
+  rw [Nat.zero_add, Expr.hasLooseBVar_instantiateLevelParams] at hi
+  obtain ⟨v, hv, hd⟩ := h.covers i hi
+  have hg : (rbs fr.slots)[i]? = some v.rb := by rw [rbs_getElem?, hv]; rfl
+  refine ⟨v.rb, ?_, hg, hc _ (List.mem_of_getElem? hg)⟩
+  rw [rbs_getElem?, show (trimFor e fr).slots = trimGo (nmask e) 0 fr.slots from rfl,
+    trimGo_get hv hd (by rw [Nat.zero_add]; exact nmask_sound e i hi)]
+  rfl
+
+end NM
