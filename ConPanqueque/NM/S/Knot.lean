@@ -117,13 +117,17 @@ def isProofFilterS (n : Nat) (v : Val) : M St Bool :=
               | .sort u => pure u.isAlwaysZero
               | _ => pure false
 
-/-- **`is_proof`**: memo `prf`, the cheap filter, then the full rows. -/
+/-- **`is_proof`**: the stored-data reader (`readProof`, both answers, before the memo), then
+memo `prf`, the cheap filter, the full rows. -/
 def isProofS (n : Nat) (v : Val) : M St Bool :=
-  memo (getPrf v) (putPrf P v)
-    (isProofFilterS P O env n v >>= fun f =>
-      match f with
-      | false => pure false
-      | true => isProofFullS P O env n v)
+  match readProof env readFuel v with
+  | some r => pure r
+  | none =>
+    memo (getPrf v) (putPrf P v)
+      (isProofFilterS P O env n v >>= fun f =>
+        match f with
+        | false => pure false
+        | true => isProofFullS P O env n v)
 
 /-- **`major_is_proof`** (control only). -/
 def majorIsProofS (n : Nat) (c : Name) (v : Val) : M St Bool :=
@@ -150,6 +154,9 @@ theorem isProofS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     (hO : ∀ d, O.Sound m d (St.Inv env m.M)) {n d : Nat} {v : Val} (hv : v.GoodAt env d) :
     Triple (St.Inv env m.M) (isProofS P O env n v) fun r => r = true → PtAt m.M d v.rb := by
   unfold isProofS
+  split
+  · rename_i r hr
+    exact Triple.pure fun h => readProof_sound m hv (h ▸ hr)
   have hwh := fun d => (machineS_sound (P := P) m hin hO n d).2.2
   have hinf := (inferCheckS_sound (P := P) m hin hO n).1
   have hio := fun d => inferIOS_sound (P := P) m hin hO n d

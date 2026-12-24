@@ -362,4 +362,16 @@ def ioS (v : Val) : Option Val :=
 -- a redex whose reduct is a λ has no cheap type (and `is_proof` answers "no": above)
 #guard (ioM constP, ioS constP) == (none, none)
 
+/-! ### §18.2: the stored-data readers of `is_proof` -/
+
+-- a variable whose type is a proposition variable is a proof; a proposition, a sort are not
+#guard readProof Env.empty readFuel (.var 2 vP) == some true
+#guard readProof Env.empty readFuel vP == some false
+#guard readProof Env.empty readFuel (.sort .zero) == some false
+-- through a bound head: the thunk `g P` with `g` bound to a proof variable `h : P`
+#guard readProof Env.empty readFuel
+  (.thunk (.app (.bvar 0) (.bvar 1)) Inst.id [.var 2 vP, vP]) == some true
+-- a β-redex is not read (the head is a λ-closure)
+#guard readProof Env.empty readFuel constP == none
+
 end NM.Smoke

@@ -1,4 +1,5 @@
 import ConPanqueque.NM.Infer
+import ConPanqueque.NM.Reader
 
 /-!
 # NM/Knot: the oracle's fields from the concrete inference
@@ -101,7 +102,7 @@ variable (O : Oracle) (env : Env)
 /-- **`is_proof`, by full rows**: the subject's type value, that type's type value, which
 reduces to a sort that is zero at every level valuation.  A λ-closure is answered `false` (no
 claim). -/
-def isProofM (n : Nat) (v : Val) : Option Bool :=
+def isProofFullM (n : Nat) (v : Val) : Option Bool :=
   match inferM O env n v with
   | none => none
   | some (.lamTy ..) => some false
@@ -114,6 +115,12 @@ def isProofM (n : Nat) (v : Val) : Option Bool :=
       | none => none
       | some (.sort w) => some w.isAlwaysZero
       | some _ => some false
+
+/-- **`is_proof`**: the stored-data reader (`readProof`, both answers), else the full rows. -/
+def isProofM (n : Nat) (v : Val) : Option Bool :=
+  match readProof env readFuel v with
+  | some r => some r
+  | none => isProofFullM O env n v
 
 /-- A recursor whose first rule's family is recorded as never zero has no proof major. -/
 def recNeverZero (c : Name) : Bool :=
@@ -153,6 +160,11 @@ theorem isProofM_sound {O : Oracle} {env : Env} (m : EnvModel V env) (hin : ∀ 
     (hO : ∀ d, O.Sound m d) {n : Nat} {v : Val} (hv : v.GoodAt env d)
     (h : isProofM O env n v = some true) : PtAt m.M d v.rb := by
   unfold isProofM at h
+  split at h
+  · rename_i r hr
+    obtain rfl := Option.some.inj h
+    exact readProof_sound m hv hr
+  unfold isProofFullM at h
   split at h
   · exact nomatch h
   · exact nomatch h
