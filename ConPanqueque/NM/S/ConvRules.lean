@@ -133,7 +133,9 @@ theorem convPiS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
 
 /-! ## The typed rule for a λ: extensionality at the `∀` -/
 
-/-- **λ-congruence and λ-η, typed** (`extRule`). -/
+/-- **λ-congruence and λ-η, typed** (`extRule`).  The variable is `fresh(l, d)` of `lam_rule`
+(`14_cv.pk`), whose level is the maximum of the three depths AND the domain's (`fresh` of
+`10_store.pk`); under the invariants the domain is no deeper (`extRuleS_sound`). -/
 def extRuleS (rc : Expr → Frame → M σ Unit)
     (cv : CvS σ) (wh : Val → M σ Val) (ap : Val → List Val → M σ Val)
     (a b T : Val) : M σ Bool := do
@@ -143,11 +145,11 @@ def extRuleS (rc : Expr → Frame → M σ Unit)
     match eval ty ⟨inst, slots⟩ with
     | some dom => do
       rc ty ⟨inst, slots⟩
-      let a' ← ap a [fresh (extLevel a b T) dom]
-      let b' ← ap b [fresh (extLevel a b T) dom]
-      match eval bd (trimFor bd ⟨inst, fresh (extLevel a b T) dom :: slots⟩) with
+      let a' ← ap a [fresh (max (extLevel a b T) dom.vd) dom]
+      let b' ← ap b [fresh (max (extLevel a b T) dom.vd) dom]
+      match eval bd (trimFor bd ⟨inst, fresh (max (extLevel a b T) dom.vd) dom :: slots⟩) with
       | some cod =>
-        rc bd (trimFor bd ⟨inst, fresh (extLevel a b T) dom :: slots⟩) >>= fun _ =>
+        rc bd (trimFor bd ⟨inst, fresh (max (extLevel a b T) dom.vd) dom :: slots⟩) >>= fun _ =>
           cv a' b' (some cod)
       | none => M.fail
     | none => M.fail
@@ -177,6 +179,8 @@ theorem extRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     · rename_i dom hdom
       obtain ⟨hd1, hdG⟩ := hc.dom hdom
       have hxG := fresh_good hdG
+      rw [show max (extLevel a b T) dom.vd = extLevel a b T from
+        Nat.max_eq_left (Val.Below.vd_le dom hdG.below)]
       refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
       refine Triple.bind (hap _ a _ (hal.mono (Nat.le_succ _)) (Goods.cons hxG Goods.nil))
         fun a' ha' => ?_
