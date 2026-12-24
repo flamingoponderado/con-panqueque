@@ -17,6 +17,8 @@ import ConPanqueque.NM.Whnf
 import ConPanqueque.NM.OracleKit
 import ConPanqueque.NM.Depth
 import ConPanqueque.NM.InferKit
+import ConPanqueque.NM.InferRules
+import ConPanqueque.NM.Proj
 import ConPanqueque.NM.Infer
 import ConPanqueque.NM.Knot
 
