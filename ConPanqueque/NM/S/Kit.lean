@@ -1,0 +1,116 @@
+import ConPanqueque.NM.Conv
+import ConPanqueque.NM.S.Monad
+
+/-!
+# NM/S/Kit: the claims of the stateful machine's functions
+
+The stateful counterparts of `RedFn`, `AppFn`, `InfFn`, `ChkFn`, `ConvFn`, `IoFn`, `RowsFn`,
+`TCvFn`, `UFn`, `UlFn` and of `Oracle`/`Oracle.Sound`: the same claims as postconditions of a
+`Triple` over an arbitrary state `σ` with invariant `I`.  A function that returns a verdict
+claims something of `true` only; every function keeps the invariant whatever it returns.
+-/
+
+namespace NM
+open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model SetTheory
+open ConLeche.Model.Rules ConLeche.Rules
+
+universe w
+variable {V : Type w} [SetTheory V] {σ : Type}
+
+/-- The claim of a reduction function. -/
+def RedFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (f : Val → M σ Val) :
+    Prop :=
+  ∀ x, x.GoodAt env d → Triple I (f x) fun y => RedAt m.M d x.rb y.rb ∧ y.GoodAt env d
+
+/-- The claim of an application function. -/
+def AppFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (ap : Val → List Val → M σ Val) : Prop :=
+  ∀ f args, f.GoodAt env d → Goods env d args →
+    Triple I (ap f args) fun r => RedAt m.M d (Expr.mkAppN f.rb (rbs args)) r.rb ∧ r.GoodAt env d
+
+/-- The claim of an inference function at a depth. -/
+def InfFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (inf : Val → M σ TVal) :
+    Prop :=
+  ∀ v, v.GoodAt env d → Triple I (inf v) fun T => TClaim m.M d v.rb T ∧ T.GoodAt env d
+
+/-- The claim of a checking function at a depth. -/
+def ChkFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (chk : Val → TVal → Val → M σ Bool) : Prop :=
+  ∀ a Ta A, a.GoodAt env d → A.GoodAt env d → TClaim m.M d a.rb Ta → Ta.GoodAt env d →
+    Triple I (chk a Ta A) fun r => r = true → ChkAt m.M d a.rb A.rb
+
+/-- The claim of a conversion function at a depth. -/
+def ConvFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (cv : Val → Val → M σ Bool) : Prop :=
+  ∀ a b, a.GoodAt env d → b.GoodAt env d →
+    Triple I (cv a b) fun r => r = true → ConvAt m.M d a.rb b.rb
+
+/-- The claim of an io-grade inference function at a depth. -/
+def IoFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (f : Val → M σ Val) : Prop :=
+  ∀ v, v.GoodAt env d → Triple I (f v) fun t => InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d
+
+/-- What the rows of a guard must show. -/
+def RowsFnS {env : Env} (m : EnvModel V env) (I : σ → Prop)
+    (rows : ProjEntry → List Level → Level → M σ Bool) : Prop :=
+  ∀ entry us g, Triple I (rows entry us g) fun r => r = true →
+    ∃ rs, projGuardRows env.find? entry us = some rs ∧
+      ∀ φ, GuardRowsSem (env := env) m.M φ g rs
+
+/-- A stateful conversion function: two values and the type they are compared at, if any. -/
+abbrev CvS (σ : Type) := Val → Val → Option Val → M σ Bool
+
+/-- The claim of a conversion function at a depth. -/
+def TCvFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (cv : CvS σ) : Prop :=
+  ∀ a b A, a.GoodAt env d → b.GoodAt env d → (∀ T, A = some T → T.GoodAt env d) →
+    Triple I (cv a b A) fun r => r = true → TcAt m.M d a.rb b.rb (A.map Val.rb)
+
+/-- The claim of the unconditional comparison at a depth. -/
+def UFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (cu : Val → Val → M σ Bool) :
+    Prop :=
+  ∀ a b, a.GoodAt env d → b.GoodAt env d →
+    Triple I (cu a b) fun r => r = true → EqUAt m.M d a.rb b.rb
+
+/-- The claim of a unit-likeness test, at every depth. -/
+def UlFnS {env : Env} (m : EnvModel V env) (I : σ → Prop) (ul : Val → M σ Bool) : Prop :=
+  ∀ d T, T.GoodAt env d → Triple I (ul T) fun r => r = true → ∀ φ, UnitLikeSem m.M φ d T.rb
+
+theorem TCvFnS.conv {env : Env} {m : EnvModel V env} {d : Nat} {I : σ → Prop} {cv : CvS σ}
+    (h : TCvFnS m d I cv) {a b : Val} (ha : a.GoodAt env d) (hb : b.GoodAt env d) :
+    Triple I (cv a b none) fun r => r = true → ConvAt m.M d a.rb b.rb :=
+  h a b none ha hb (fun _ h => nomatch h)
+
+theorem TCvFnS.typed {env : Env} {m : EnvModel V env} {d : Nat} {I : σ → Prop} {cv : CvS σ}
+    (h : TCvFnS m d I cv) {a b T : Val} (ha : a.GoodAt env d) (hb : b.GoodAt env d)
+    (hT : T.GoodAt env d) :
+    Triple I (cv a b (some T)) fun r => r = true → ∀ φ, DefEqExpandSem m.M φ d a.rb b.rb T.rb :=
+  h a b (some T) ha hb (fun _ h => by cases h; exact hT)
+
+/-- **The operations weak-head reduction calls**, stateful (`Oracle`). -/
+structure OracleS (σ : Type) where
+  conv : Val → Val → M σ Bool
+  check : Val → Val → M σ Bool
+  inferIO : Val → M σ Val
+  isProof : Val → M σ Bool
+  case3 : Bool → Name → List Level → M σ Bool
+  majorIsProof : Name → Val → M σ Bool
+
+/-- **What the stateful oracle's answers mean** at one depth (`Oracle.Sound`), and that every
+field keeps the invariant (also `majorIsProof`, which claims nothing). -/
+structure OracleS.Sound (O : OracleS σ) {env : Env} (m : EnvModel V env) (d : Nat)
+    (I : σ → Prop) : Prop where
+  conv : ∀ {a b : Val}, a.GoodAt env d → b.GoodAt env d →
+    Triple I (O.conv a b) fun r => r = true → ConvAt m.M d a.rb b.rb
+  check : ∀ {a A : Val}, a.GoodAt env d → A.GoodAt env d →
+    Triple I (O.check a A) fun r => r = true → ChkAt m.M d a.rb A.rb
+  inferIO : ∀ {v : Val}, v.GoodAt env d →
+    Triple I (O.inferIO v) fun t => InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d
+  isProof : ∀ {v : Val}, v.GoodAt env d →
+    Triple I (O.isProof v) fun r => r = true → PtAt m.M d v.rb
+  case3 : ∀ (isK : Bool) (T : Name) (us : List Level),
+    Triple I (O.case3 isK T us) fun r => r = false →
+      ∀ {cj : Name} {cvj : ConstantVal} {cnP cnF : Nat},
+        env.find? cj = some (.ctorInfo cvj cnP cnF T) → ∀ φ, IotaCaseSem env m.M φ isK cvj us false
+  majorIsProof : ∀ {c : Name} {v : Val}, v.GoodAt env d →
+    Triple I (O.majorIsProof c v) fun _ => True
+
+end NM
