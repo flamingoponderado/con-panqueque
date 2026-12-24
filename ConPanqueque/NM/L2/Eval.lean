@@ -330,6 +330,166 @@ theorem mkApp2_spec {s s' : State} {f v : Nat} {more : List Nat} (hwf : s.WF)
         simp [absRow]
       · exact nomatch h'
 
+/-! ## The tables of `eval` -/
+
+theorem linstM_c {ops : AtomOps} {s s1 : State} {l i l' : Nat}
+    (h : linstM ops l i s = .ok (l', s1)) : s1.c = s.c := by
+  unfold linstM at h
+  split at h
+  · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+  · exact nomatch h
+
+theorem lsinstM_c {ops : AtomOps} {s s1 : State} {l i l' : Nat}
+    (h : lsinstM ops l i s = .ok (l', s1)) : s1.c = s.c := by
+  unfold lsinstM at h
+  split at h
+  · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+  · exact nomatch h
+
+theorem frFor_c {s s1 : State} {env n f : Nat} (h : frFor env n s = .ok (f, s1)) :
+    s1.c = s.c := by
+  unfold frFor at h
+  split at h
+  · exact internF_c h
+  · exact nomatch h
+
+theorem mkApp2_c {s s' : State} {f v : Nat} {more : List Nat}
+    (h : mkApp2 f more s = .ok (v, s')) : s'.c = s.c := by
+  unfold mkApp2 at h
+  split at h
+  · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+  · split at h
+    · split at h
+      · exact internV_c h
+      · exact nomatch h
+    · split at h
+      · exact internV_c h
+      · exact nomatch h
+    · exact nomatch h
+
+/-- The slot of the leaf cache: the top 16 bits of `key * GOLD` (64-bit), `key` =
+`(inst + 1) << 32 | node`. -/
+def lcSlot (inst n : Nat) : Nat :=
+  ((((inst + 1) <<< 32 ||| n) * 0x9E3779B97F4A7C15) % 2 ^ 64) >>> 48
+
+/-- The leaf cache read: the slot's content, if its key is this one. -/
+def lcGet (s : State) (inst n : Nat) : Option Nat :=
+  match assoc (lcSlot inst n) s.c.lc with
+  | some (k, v) => if k = (inst, n) then some v else none
+  | none => none
+
+/-- The leaf cache write (the slot's earlier content is hidden). -/
+def lcPut (inst n v : Nat) (s : State) : State :=
+  { s with c := { s.c with lc := (lcSlot inst n, ((inst, n), v)) :: s.c.lc } }
+
+def cvPut (c v : Nat) (s : State) : State :=
+  { s with c := { s.c with cval := (c, v) :: s.c.cval } }
+
+/-- The write after `force_app`: the `ev` entry, and the origin of the value if it has none. -/
+def evPut (f n v : Nat) (s : State) : State :=
+  { s with c := { s.c with
+      ev := ((f, n), v) :: s.c.ev
+      org := if (assoc v s.c.org).isSome then s.c.org else (v, (f, n)) :: s.c.org } }
+
+/-- The claim of an `ev` entry and of an origin: `v` is the value of node `n` under every frame
+whose trimming for `n` is the frame `f`. -/
+def EvRow (s : State) (f n v : Nat) : Prop :=
+  (∃ fr, s.frames[f]? = some fr) ∧ n < s.nodes.size ∧ (0 < v ∧ v < s.vals.size) ∧
+    ∀ F : Frame, trimFor (absN s.atoms s.nodes n) F = absF s f →
+      NM.eval (absN s.atoms s.nodes n) F = some (absV s v)
+
+/-- The claim of a leaf-cache entry: `v` is the value of the (sort or constant) node `n` at the
+instance `inst`. -/
+def LeafRow (s : State) (inst n v : Nat) : Prop :=
+  inst < s.atoms.nin ∧ n < s.nodes.size ∧ (0 < v ∧ v < s.vals.size) ∧
+    NM.eval (absN s.atoms s.nodes n) ⟨s.atoms.inst inst, []⟩ = some (absV s v)
+
+def CvRow (s : State) (c v : Nat) : Prop :=
+  (0 < v ∧ v < s.vals.size) ∧ absV s v = .const (s.atoms.name c) []
+
+/-- **The invariant of the tables of `eval`**: every entry is the L1 function on the
+abstractions (`L2-ARCH.md` §5). -/
+structure State.COK (s : State) : Prop where
+  ev : ∀ p ∈ s.c.ev, EvRow s p.1.1 p.1.2 p.2
+  lc : ∀ p ∈ s.c.lc, LeafRow s p.2.1.1 p.2.1.2 p.2.2
+  cval : ∀ p ∈ s.c.cval, CvRow s p.1 p.2
+  org : ∀ p ∈ s.c.org, EvRow s p.2.1 p.2.2 p.1
+
+theorem EvRow.mono {s s' : State} {f n v : Nat} (hwf : s.WF) (hle : s.Le s')
+    (h : EvRow s f n v) : EvRow s' f n v := by
+  obtain ⟨⟨fr, hfr⟩, hn, hv, hev⟩ := h
+  refine ⟨⟨fr, hle.frames f fr hfr⟩, hle.nlt hn, ⟨hv.1, hle.vlt hv.2⟩, ?_⟩
+  rw [absN_le hwf hle hn, absF_le hwf hle hfr, absV_le' hwf hle hv.2]
+  exact hev
+
+theorem LeafRow.mono {s s' : State} {i n v : Nat} (hwf : s.WF) (hle : s.Le s')
+    (h : LeafRow s i n v) : LeafRow s' i n v := by
+  obtain ⟨hi, hn, hv, hev⟩ := h
+  refine ⟨Nat.lt_of_lt_of_le hi hle.atoms.nin, hle.nlt hn, ⟨hv.1, hle.vlt hv.2⟩, ?_⟩
+  rw [absN_le hwf hle hn, hle.atoms.inst i hi, absV_le' hwf hle hv.2]
+  exact hev
+
+theorem CvRow.mono {s s' : State} {c v : Nat} (hwf : s.WF) (hle : s.Le s')
+    (h : CvRow s c v) : CvRow s' c v :=
+  ⟨⟨h.1.1, hle.vlt h.1.2⟩, by rw [absV_le' hwf hle h.1.2, hle.atoms.name]; exact h.2⟩
+
+/-- The entries survive every growth of the stores. -/
+theorem State.COK.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') (hc : s'.c = s.c)
+    (h : s.COK) : s'.COK := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [hc]
+  · exact fun p hp => (h.ev p hp).mono hwf hle
+  · exact fun p hp => (h.lc p hp).mono hwf hle
+  · exact fun p hp => (h.cval p hp).mono hwf hle
+  · exact fun p hp => (h.org p hp).mono hwf hle
+
+theorem lcPut_spec {s : State} {i n v : Nat} (hwf : s.WF) (hc : s.COK) (h : LeafRow s i n v) :
+    s.Le (lcPut i n v s) ∧ (lcPut i n v s).WF ∧ (lcPut i n v s).COK := by
+  obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with lc := (lcSlot i n, ((i, n), v)) :: s.c.lc }
+  refine ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => ?_,
+    fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle⟩
+  rcases List.mem_cons.mp hp with rfl | hp
+  · exact h.mono hwf hle
+  · exact (hc.lc p hp).mono hwf hle
+
+theorem cvPut_spec {s : State} {c v : Nat} (hwf : s.WF) (hc : s.COK) (h : CvRow s c v) :
+    s.Le (cvPut c v s) ∧ (cvPut c v s).WF ∧ (cvPut c v s).COK := by
+  obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with cval := (c, v) :: s.c.cval }
+  refine ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => (hc.lc p hp).mono hwf hle,
+    fun p hp => ?_, fun p hp => (hc.org p hp).mono hwf hle⟩
+  rcases List.mem_cons.mp hp with rfl | hp
+  · exact h.mono hwf hle
+  · exact (hc.cval p hp).mono hwf hle
+
+theorem evPut_spec {s : State} {f n v : Nat} (hwf : s.WF) (hc : s.COK) (h : EvRow s f n v) :
+    s.Le (evPut f n v s) ∧ (evPut f n v s).WF ∧ (evPut f n v s).COK := by
+  obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with
+    ev := ((f, n), v) :: s.c.ev
+    org := if (assoc v s.c.org).isSome then s.c.org else (v, (f, n)) :: s.c.org }
+  refine ⟨hle, hwf', fun p hp => ?_, fun p hp => (hc.lc p hp).mono hwf hle,
+    fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => ?_⟩
+  · rcases List.mem_cons.mp hp with rfl | hp
+    · exact h.mono hwf hle
+    · exact (hc.ev p hp).mono hwf hle
+  · have hp' : p ∈ (if (assoc v s.c.org).isSome then s.c.org else (v, (f, n)) :: s.c.org) := hp
+    split at hp'
+    · exact (hc.org p hp').mono hwf hle
+    · rcases List.mem_cons.mp hp' with rfl | hp'
+      · exact h.mono hwf hle
+      · exact (hc.org p hp').mono hwf hle
+
+theorem lcGet_mem {s : State} {i n v : Nat} (h : lcGet s i n = some v) :
+    (lcSlot i n, ((i, n), v)) ∈ s.c.lc := by
+  unfold lcGet at h
+  split at h
+  · rename_i k v' ha
+    split at h
+    · rename_i hk
+      obtain rfl := Option.some.inj h
+      subst hk
+      exact assoc_mem ha
+    · exact nomatch h
+  · exact nomatch h
+
 /-! ## `eval` -/
 
 /-- The instance id a leaf is read at: the frame's, or `0` when the node has no level
@@ -342,7 +502,8 @@ def instOf (s : State) (env : Nat) (lp : Bool) : Nat :=
   else 0
 
 mutual
-/-- **`eval`** on the flat stores. -/
+/-- **`eval`** on the flat stores, with its tables (`eval`, `eval_c`, `force_app` of
+`11_eval.pk`). -/
 def eval (ops : AtomOps) : Nat → Nat → Nat → M Nat
   | 0, _, _ => fun _ => .error .fuel
   | k + 1, n, env => fun s =>
@@ -351,12 +512,27 @@ def eval (ops : AtomOps) : Nat → Nat → Nat → M Nat
     | some e =>
       match e.row with
       | .bvar i => if frLookup s env i = 0 then .error .loose else .ok (frLookup s env i, s)
-      | .sort l => do
-        let (l', s1) ← linstM ops l (instOf s env e.lp) s
-        internV (.sort l') s1
-      | .const c ls => do
-        let (ls', s1) ← lsinstM ops ls (instOf s env e.lp) s
-        internV (.const c ls') s1
+      | .sort l =>
+        match lcGet s (instOf s env e.lp) n with
+        | some v => .ok (v, s)
+        | none => do
+          let (l', s1) ← linstM ops l (instOf s env e.lp) s
+          let (v, s2) ← internV (.sort l') s1
+          pure (v, lcPut (instOf s env e.lp) n v s2)
+      | .const c ls =>
+        if ls = 0 then
+          match assoc c s.c.cval with
+          | some v => .ok (v, s)
+          | none => do
+            let (v, s1) ← internV (.const c 0) s
+            pure (v, cvPut c v s1)
+        else
+          match lcGet s (instOf s env e.lp) n with
+          | some v => .ok (v, s)
+          | none => do
+            let (ls', s1) ← lsinstM ops ls (instOf s env e.lp) s
+            let (v, s2) ← internV (.const c ls') s1
+            pure (v, lcPut (instOf s env e.lp) n v s2)
       | .lit kd x => internV (.lit kd x) s
       | .proj sn i e' => do
         let (v, s1) ← eval ops k e' env s
@@ -372,9 +548,13 @@ def eval (ops : AtomOps) : Nat → Nat → Nat → M Nat
         internV (.thunk n f) s1
       | .app _ _ hn => do
         let (f, s1) ← frFor env n s
-        if strictHead2 s1 hn f then do
-          let (p, s2) ← evalSp ops k n f s1
-          mkApp2 p.1 p.2 s2
+        if strictHead2 s1 hn f then
+          match assoc (f, n) s1.c.ev with
+          | some v => pure (v, s1)
+          | none => do
+            let (p, s2) ← evalSp ops k n f s1
+            let (v, s3) ← mkApp2 p.1 p.2 s2
+            pure (v, evPut f n v s3)
         else internV (.thunk n f) s1
 /-- The head value and the argument values of a strict spine (`force_app`'s loops). -/
 def evalSp (ops : AtomOps) : Nat → Nat → Nat → M (Nat × List Nat)
@@ -405,6 +585,18 @@ theorem evalSp_of_head {e : Expr} (F F' : Frame) (hna : ∀ f a, e ≠ .app f a)
   | proj s i x => simp [NM.evalSp, NM.eval, Option.map_map]; rfl
   | _ => simp [NM.strictHead] at hs
 
+/-- L1's `eval` of an application reads the frame only through its trimming. -/
+theorem eval_app_of_trim {f a : Expr} {F fr' : Frame} (h : trimFor (.app f a) F = fr') :
+    NM.eval (.app f a) F =
+      if NM.strictHead f.getAppFn fr' then
+        match NM.evalSp f fr', NM.eval a fr' with
+        | some (h, args), some v => some (NM.mkApp h (args ++ [v]))
+        | _, _ => none
+      else some (.thunk (.app f a) fr'.inst fr'.slots) := by
+  subst h
+  rw [NM.eval]
+  rfl
+
 /-- The instance a leaf is read at gives the frame's reading of the node. -/
 theorem instOf_levels {s : State} (hwf : s.WF) {n env : Nat} {e : NEnt} {fr0 : FRec}
     (he : s.nodes[n]? = some e) (hfr : s.frames[env]? = some fr0) :
@@ -426,23 +618,23 @@ theorem instOf_levels {s : State} (hwf : s.WF) {n env : Nat} {e : NEnt} {fr0 : F
 
 /-- The claims of the two functions at one fuel. -/
 def EvalSim (ops : AtomOps) (k : Nat) : Prop :=
-  ∀ (n env : Nat) (s s' : State) (v : Nat) (fr0 : FRec), s.WF → s.frames[env]? = some fr0 →
-    eval ops k n env s = .ok (v, s') →
-    s.Le s' ∧ s'.WF ∧ 0 < v ∧ v < s'.vals.size ∧
+  ∀ (n env : Nat) (s s' : State) (v : Nat) (fr0 : FRec), s.WF → s.COK →
+    s.frames[env]? = some fr0 → eval ops k n env s = .ok (v, s') →
+    s.Le s' ∧ s'.WF ∧ s'.COK ∧ 0 < v ∧ v < s'.vals.size ∧
       NM.eval (absN s.atoms s.nodes n) (absF s env) = some (absV s' v)
 
 def EvalSpSim (ops : AtomOps) (k : Nat) : Prop :=
-  ∀ (n fr : Nat) (s s' : State) (p : Nat × List Nat) (fr0 : FRec) (F0 : Frame), s.WF →
+  ∀ (n fr : Nat) (s s' : State) (p : Nat × List Nat) (fr0 : FRec) (F0 : Frame), s.WF → s.COK →
     s.frames[fr]? = some fr0 →
     NM.strictHead (absN s.atoms s.nodes n).getAppFn F0 = true →
     evalSp ops k n fr s = .ok (p, s') →
-    s.Le s' ∧ s'.WF ∧ (0 < p.1 ∧ p.1 < s'.vals.size) ∧
+    s.Le s' ∧ s'.WF ∧ s'.COK ∧ (0 < p.1 ∧ p.1 < s'.vals.size) ∧
       (∀ x ∈ p.2, 0 < x ∧ x < s'.vals.size) ∧
       NM.evalSp (absN s.atoms s.nodes n) (absF s fr) = some (absV s' p.1, p.2.map (absV s'))
 
 theorem evalSp_step {ops : AtomOps} {k : Nat} (ihE : EvalSim ops k) (ihS : EvalSpSim ops k) :
     EvalSpSim ops (k + 1) := by
-  intro n fr s s' p fr0 F0 hwf hfr hhd h
+  intro n fr s s' p fr0 F0 hwf hcok hfr hhd h
   rw [evalSp] at h
   cases hn : s.nodes[n]? with
   | none => simp [hn] at h
@@ -459,11 +651,12 @@ theorem evalSp_step {ops : AtomOps} {k : Nat} (ihE : EvalSim ops k) (ihS : EvalS
       have hfn : f < n := hwf.nodes.kids n e hn f (by rw [hrow]; simp [NRec.kids])
       have hxn : x < n := hwf.nodes.kids n e hn x (by rw [hrow]; simp [NRec.kids])
       have hnn := lt_of_get hn
-      obtain ⟨hle1, hwf1, hp1, hargs1, hsp⟩ := ihS f fr s s1 p1 fr0 F0 hwf hfr
+      obtain ⟨hle1, hwf1, hc1, hp1, hargs1, hsp⟩ := ihS f fr s s1 p1 fr0 F0 hwf hcok hfr
         (by rw [hE] at hhd; simpa [absNRow, Expr.getAppFn] using hhd) h1
-      obtain ⟨hle2, hwf2, hv0, hv, hev⟩ := ihE x fr s1 s2 v fr0 hwf1 (hle1.frames fr fr0 hfr) h2
+      obtain ⟨hle2, hwf2, hc2, hv0, hv, hev⟩ :=
+        ihE x fr s1 s2 v fr0 hwf1 hc1 (hle1.frames fr fr0 hfr) h2
       rw [absN_le hwf hle1 (Nat.lt_trans hxn hnn), absF_le hwf hle1 hfr] at hev
-      refine ⟨hle1.trans hle2, hwf2, ⟨hp1.1, hle2.vlt hp1.2⟩, fun y hy => ?_, ?_⟩
+      refine ⟨hle1.trans hle2, hwf2, hc2, ⟨hp1.1, hle2.vlt hp1.2⟩, fun y hy => ?_, ?_⟩
       · rcases List.mem_append.mp hy with hy | hy
         · exact ⟨(hargs1 y hy).1, hle2.vlt (hargs1 y hy).2⟩
         · rw [List.mem_singleton.mp hy]; exact ⟨hv0, hv⟩
@@ -478,17 +671,17 @@ theorem evalSp_step {ops : AtomOps} {k : Nat} (ihE : EvalSim ops k) (ihS : EvalS
       obtain ⟨⟨h1, s1⟩, hev, h⟩ := ebind_ok.mp h
       dsimp only at h
       obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-      obtain ⟨hle, hwf', hv0, hv, hev⟩ := ihE n fr s s1 h1 fr0 hwf hfr hev
+      obtain ⟨hle, hwf', hc', hv0, hv, hev⟩ := ihE n fr s s1 h1 fr0 hwf hcok hfr hev
       have hnapp : ∀ F A, absN s.atoms s.nodes n ≠ .app F A := by
         rw [hE]; exact absNRow_not_app hna
       rw [getAppFn_of_not_app hnapp] at hhd
-      refine ⟨hle, hwf', ⟨hv0, hv⟩, fun y hy => by simp at hy, ?_⟩
+      refine ⟨hle, hwf', hc', ⟨hv0, hv⟩, fun y hy => by simp at hy, ?_⟩
       rw [evalSp_of_head _ F0 hnapp hhd, hev]
       rfl
 
 theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k)
     (ihS : EvalSpSim ops k) : EvalSim ops (k + 1) := by
-  intro n env s s' v fr0 hwf hfr h
+  intro n env s s' v fr0 hwf hcok hfr h
   rw [eval] at h
   cases hn : s.nodes[n]? with
   | none => simp [hn] at h
@@ -500,16 +693,25 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
     have closure : ∀ (r : VRec) (f : Nat) (s1 : State), frFor env n s = .ok (f, s1) →
         internV r s1 = .ok (v, s') → r ≠ .none →
         (∀ fr', s1.frames[f]? = some fr' → s1.WF → s.Le s1 → RowOK s1 s1.vals.size r) →
-        s.Le s' ∧ s'.WF ∧ 0 < v ∧ v < s'.vals.size ∧
+        s.Le s' ∧ s'.WF ∧ s'.COK ∧ 0 < v ∧ v < s'.vals.size ∧
           absV s' v = absRow s1.atoms s1.nodes s1.frames (absV s1) r ∧
           absF s1 f = trimFor (absN s.atoms s.nodes n) (absF s env) ∧
           absN s1.atoms s1.nodes n = absN s.atoms s.nodes n := by
       intro r f s1 h1 h2 hne hrow
       obtain ⟨hle1, hwf1, ⟨fr', hf'⟩, -, hF⟩ := frFor_spec hwf hn hfr h1
       obtain ⟨hle2, hwf2, hv0, hv, habs⟩ := internV_abs hwf1 (hrow fr' hf' hwf1 hle1) hne h2
-      exact ⟨hle1.trans hle2, hwf2, hv0, hv, habs, hF, absN_le hwf hle1 hnn⟩
+      exact ⟨hle1.trans hle2, hwf2,
+        hcok.mono hwf (hle1.trans hle2) (by rw [internV_c h2, frFor_c h1]), hv0, hv, habs, hF,
+        absN_le hwf hle1 hnn⟩
     have frok : ∀ (f : Nat) (s1 : State) (fr' : FRec), s1.frames[f]? = some fr' → s1.WF →
         FrOK s1 s1.vals.size f := fun f s1 fr' hf' hwf1 => ⟨fr', hf', (hwf1.frames f fr' hf').2⟩
+    -- a hit of the leaf cache
+    have leafHit : ∀ w, lcGet s (instOf s env e.lp) n = some w →
+        (0 < w ∧ w < s.vals.size) ∧
+          NM.eval (absN s.atoms s.nodes n) ⟨s.atoms.inst (instOf s env e.lp), []⟩ =
+            some (absV s w) := fun w hw =>
+      let ⟨_, _, h3, h4⟩ := hcok.lc _ (lcGet_mem hw)
+      ⟨h3, h4⟩
     cases hrow : e.row with
     | bvar i =>
       simp only [hn, hrow] at h
@@ -517,55 +719,122 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
       · exact nomatch h
       · rename_i hv
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-        refine ⟨.refl _, hwf, Nat.pos_of_ne_zero hv, frLookup_lt hwf hfr i, ?_⟩
+        refine ⟨.refl _, hwf, hcok, Nat.pos_of_ne_zero hv, frLookup_lt hwf hfr i, ?_⟩
         rw [hE, hrow]
         simp only [absNRow, NM.eval, lookup_sim hwf hfr, hv, ↓reduceIte]
     | sort l =>
       simp only [hn, hrow] at h
-      obtain ⟨⟨l', s1⟩, h1, h⟩ := ebind_ok.mp h
-      have hl : l < s.atoms.nl := by have := hwf.nodes.atoms n e hn; rw [hrow] at this; exact this
-      obtain ⟨hle1, hwf1, hl', hlvl⟩ := linstM_spec hops hwf hl hin h1
-      obtain ⟨hle2, hwf2, hv0, hv, habs⟩ := internV_abs hwf1 (r := .sort l') hl'
-        (fun hh => nomatch hh) h
-      refine ⟨hle1.trans hle2, hwf2, hv0, hv, ?_⟩
-      rw [hE, hrow] at hlv ⊢
+      rw [hE, hrow] at hlv
       simp only [absNRow, Expr.instantiateLevelParams, Expr.sort.injEq] at hlv
-      simp only [absNRow, NM.eval, habs, absRow, hlvl, hlv]
+      split at h
+      · rename_i w hw
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+        obtain ⟨hw0, hwe⟩ := leafHit w hw
+        refine ⟨.refl _, hwf, hcok, hw0.1, hw0.2, ?_⟩
+        rw [hE, hrow] at hwe ⊢
+        simp only [absNRow, NM.eval] at hwe ⊢
+        rw [← hlv]; exact hwe
+      · obtain ⟨⟨l', s1⟩, h1, h⟩ := ebind_ok.mp h
+        obtain ⟨⟨w, s2⟩, h2, h⟩ := ebind_ok.mp h
+        obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+        have hl : l < s.atoms.nl := by
+          have := hwf.nodes.atoms n e hn; rw [hrow] at this; exact this
+        obtain ⟨hle1, hwf1, hl', hlvl⟩ := linstM_spec hops hwf hl hin h1
+        obtain ⟨hle2, hwf2, hv0, hv, habs⟩ := internV_abs hwf1 (r := .sort l') hl'
+          (fun hh => nomatch hh) h2
+        have hc2 : s2.COK :=
+          hcok.mono hwf (hle1.trans hle2) (by rw [internV_c h2, linstM_c h1])
+        have hval : NM.eval (absN s.atoms s.nodes n) ⟨s.atoms.inst (instOf s env e.lp), []⟩ =
+            some (absV s2 w) := by
+          rw [hE, hrow]
+          simp only [absNRow, NM.eval, habs, absRow, hlvl]
+        obtain ⟨hle3, hwf3, hc3⟩ := lcPut_spec (i := instOf s env e.lp) (n := n) (v := w) hwf2 hc2
+          ⟨Nat.lt_of_lt_of_le hin (hle1.trans hle2).atoms.nin, (hle1.trans hle2).nlt hnn,
+            ⟨hv0, hv⟩, by
+              rw [absN_le hwf (hle1.trans hle2) hnn, (hle1.trans hle2).atoms.inst _ hin]
+              exact hval⟩
+        refine ⟨(hle1.trans hle2).trans hle3, hwf3, hc3, hv0, hle3.vlt hv, ?_⟩
+        rw [absV_le' hwf2 hle3 hv, ← hval, hE, hrow]
+        simp only [absNRow, NM.eval, hlv]
     | const c ls =>
       simp only [hn, hrow] at h
-      obtain ⟨⟨ls', s1⟩, h1, h⟩ := ebind_ok.mp h
       have hl : ls < s.atoms.nls := by
         have := hwf.nodes.atoms n e hn; rw [hrow] at this; exact this
-      obtain ⟨hle1, hwf1, hl', hlvl⟩ := lsinstM_spec hops hwf hl hin h1
-      obtain ⟨hle2, hwf2, hv0, hv, habs⟩ := internV_abs hwf1 (r := .const c ls') hl'
-        (fun hh => nomatch hh) h
-      refine ⟨hle1.trans hle2, hwf2, hv0, hv, ?_⟩
-      rw [hE, hrow] at hlv ⊢
+      rw [hE, hrow] at hlv
       simp only [absNRow, Expr.instantiateLevelParams, Expr.const.injEq, true_and] at hlv
-      simp only [absNRow, NM.eval, habs, absRow, hlvl, hlv, hle1.atoms.name]
+      split at h
+      · rename_i hls
+        subst hls
+        have hE0 : NM.eval (absN s.atoms s.nodes n) (absF s env) =
+            some (.const (s.atoms.name c) []) := by
+          rw [hE, hrow]
+          simp only [absNRow, NM.eval, hwf.atoms.lvls0, List.map_nil]
+        split at h
+        · rename_i w hw
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+          obtain ⟨hw0, hwe⟩ := hcok.cval _ (assoc_mem hw)
+          exact ⟨.refl _, hwf, hcok, hw0.1, hw0.2, by rw [hE0, hwe]⟩
+        · obtain ⟨⟨w, s1⟩, h1, h⟩ := ebind_ok.mp h
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+          obtain ⟨hle1, hwf1, hv0, hv, habs⟩ := internV_abs hwf (r := .const c 0)
+            hwf.atoms.nls (fun hh => nomatch hh) h1
+          have hval : absV s1 w = .const (s.atoms.name c) [] := by
+            rw [habs]; simp only [absRow, hwf.atoms.lvls0]
+          obtain ⟨hle2, hwf2, hc2⟩ := cvPut_spec (c := c) (v := w) hwf1
+            (hcok.mono hwf hle1 (internV_c h1)) ⟨⟨hv0, hv⟩, by rw [hval, hle1.atoms.name]⟩
+          exact ⟨hle1.trans hle2, hwf2, hc2, hv0, hle2.vlt hv, by
+            rw [absV_le' hwf1 hle2 hv, hE0, hval]⟩
+      · split at h
+        · rename_i w hw
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+          obtain ⟨hw0, hwe⟩ := leafHit w hw
+          refine ⟨.refl _, hwf, hcok, hw0.1, hw0.2, ?_⟩
+          rw [hE, hrow] at hwe ⊢
+          simp only [absNRow, NM.eval] at hwe ⊢
+          rw [← hlv]; exact hwe
+        · obtain ⟨⟨ls', s1⟩, h1, h⟩ := ebind_ok.mp h
+          obtain ⟨⟨w, s2⟩, h2, h⟩ := ebind_ok.mp h
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+          obtain ⟨hle1, hwf1, hl', hlvl⟩ := lsinstM_spec hops hwf hl hin h1
+          obtain ⟨hle2, hwf2, hv0, hv, habs⟩ := internV_abs hwf1 (r := .const c ls') hl'
+            (fun hh => nomatch hh) h2
+          have hc2 : s2.COK :=
+            hcok.mono hwf (hle1.trans hle2) (by rw [internV_c h2, lsinstM_c h1])
+          have hval : NM.eval (absN s.atoms s.nodes n) ⟨s.atoms.inst (instOf s env e.lp), []⟩ =
+              some (absV s2 w) := by
+            rw [hE, hrow]
+            simp only [absNRow, NM.eval, habs, absRow, hlvl, hle1.atoms.name]
+          obtain ⟨hle3, hwf3, hc3⟩ := lcPut_spec (i := instOf s env e.lp) (n := n) (v := w) hwf2
+            hc2 ⟨Nat.lt_of_lt_of_le hin (hle1.trans hle2).atoms.nin, (hle1.trans hle2).nlt hnn,
+              ⟨hv0, hv⟩, by
+                rw [absN_le hwf (hle1.trans hle2) hnn, (hle1.trans hle2).atoms.inst _ hin]
+                exact hval⟩
+          refine ⟨(hle1.trans hle2).trans hle3, hwf3, hc3, hv0, hle3.vlt hv, ?_⟩
+          rw [absV_le' hwf2 hle3 hv, ← hval, hE, hrow]
+          simp only [absNRow, NM.eval, hlv]
     | lit kd x =>
       simp only [hn, hrow] at h
       obtain ⟨hle, hwf', hv0, hv, habs⟩ := internV_abs hwf (r := .lit kd x) trivial
         (fun hh => nomatch hh) h
-      refine ⟨hle, hwf', hv0, hv, ?_⟩
+      refine ⟨hle, hwf', hcok.mono hwf hle (internV_c h), hv0, hv, ?_⟩
       rw [hE, hrow]
       simp only [absNRow, NM.eval, habs, absRow]
     | proj sn i e' =>
       simp only [hn, hrow] at h
       obtain ⟨⟨v1, s1⟩, h1, h⟩ := ebind_ok.mp h
-      obtain ⟨hle1, hwf1, hv10, hv1, hev⟩ := ihE e' env s s1 v1 fr0 hwf hfr h1
+      obtain ⟨hle1, hwf1, hc1, hv10, hv1, hev⟩ := ihE e' env s s1 v1 fr0 hwf hcok hfr h1
       obtain ⟨hle2, hwf2, hv0, hv, habs⟩ := internV_abs hwf1 (r := .proj sn i v1) ⟨hv10, hv1⟩
         (fun hh => nomatch hh) h
-      refine ⟨hle1.trans hle2, hwf2, hv0, hv, ?_⟩
+      refine ⟨hle1.trans hle2, hwf2, hc1.mono hwf1 hle2 (internV_c h), hv0, hv, ?_⟩
       rw [hE, hrow]
       simp only [absNRow, NM.eval, hev, habs, absRow, hle1.atoms.name, Option.map_some]
     | lam ty b =>
       simp only [hn, hrow] at h
       obtain ⟨⟨f, s1⟩, h1, h⟩ := ebind_ok.mp h
-      obtain ⟨hle, hwf', hv0, hv, habs, hF, hN⟩ := closure (.lam n f) f s1 h1 h
+      obtain ⟨hle, hwf', hc', hv0, hv, habs, hF, hN⟩ := closure (.lam n f) f s1 h1 h
         (fun hh => nomatch hh) fun fr' hf' hwf1 hle1 =>
           ⟨⟨e, ty, b, hle1.nodes n e hn, hrow⟩, frok f s1 fr' hf' hwf1⟩
-      refine ⟨hle, hwf', hv0, hv, ?_⟩
+      refine ⟨hle, hwf', hc', hv0, hv, ?_⟩
       rw [habs]
       simp only [absRow, hN]
       rw [hE, hrow]
@@ -577,10 +846,10 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
     | pi ty b =>
       simp only [hn, hrow] at h
       obtain ⟨⟨f, s1⟩, h1, h⟩ := ebind_ok.mp h
-      obtain ⟨hle, hwf', hv0, hv, habs, hF, hN⟩ := closure (.pi n f) f s1 h1 h
+      obtain ⟨hle, hwf', hc', hv0, hv, habs, hF, hN⟩ := closure (.pi n f) f s1 h1 h
         (fun hh => nomatch hh) fun fr' hf' hwf1 hle1 =>
           ⟨⟨e, ty, b, hle1.nodes n e hn, hrow⟩, frok f s1 fr' hf' hwf1⟩
-      refine ⟨hle, hwf', hv0, hv, ?_⟩
+      refine ⟨hle, hwf', hc', hv0, hv, ?_⟩
       rw [habs]
       simp only [absRow, hN]
       rw [hE, hrow]
@@ -592,10 +861,10 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
     | letE ty x b =>
       simp only [hn, hrow] at h
       obtain ⟨⟨f, s1⟩, h1, h⟩ := ebind_ok.mp h
-      obtain ⟨hle, hwf', hv0, hv, habs, hF, hN⟩ := closure (.thunk n f) f s1 h1 h
+      obtain ⟨hle, hwf', hc', hv0, hv, habs, hF, hN⟩ := closure (.thunk n f) f s1 h1 h
         (fun hh => nomatch hh) fun fr' hf' hwf1 hle1 =>
           ⟨⟨e, hle1.nodes n e hn⟩, frok f s1 fr' hf' hwf1⟩
-      refine ⟨hle, hwf', hv0, hv, ?_⟩
+      refine ⟨hle, hwf', hc', hv0, hv, ?_⟩
       rw [habs]
       simp only [absRow, hN]
       rw [hE, hrow]
@@ -608,64 +877,92 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
       simp only [hn, hrow] at h
       obtain ⟨⟨fid, s1⟩, h1, h⟩ := ebind_ok.mp h
       obtain ⟨hle1, hwf1, ⟨fr', hf'⟩, -, hF⟩ := frFor_spec hwf hn hfr h1
+      have hc1 : s1.COK := hcok.mono hwf hle1 (frFor_c h1)
       obtain ⟨hhd, hhead⟩ := hwf.nodes.head n e f x hd hn hrow
       have hfn : f < n := hwf.nodes.kids n e hn f (by rw [hrow]; simp [NRec.kids])
       obtain ⟨ehd, hehd⟩ := get_of_lt (Nat.lt_trans hhd hnn)
+      have hN1 := absN_le hwf hle1 hnn
       have hstrict : strictHead2 s1 hd fid =
-          NM.strictHead (absN s.atoms s.nodes f).getAppFn
-            (trimFor (absN s.atoms s.nodes n) (absF s env)) := by
-        rw [strictHead2_eq hwf1 (hle1.nodes hd ehd hehd) hf', hF,
+          NM.strictHead (absN s.atoms s.nodes f).getAppFn (absF s1 fid) := by
+        rw [strictHead2_eq hwf1 (hle1.nodes hd ehd hehd) hf',
           absN_le hwf hle1 (Nat.lt_trans hhd hnn), hhead]
       have hEn : absN s.atoms s.nodes n =
           .app (absN s.atoms s.nodes f) (absN s.atoms s.nodes x) := by rw [hE, hrow]; rfl
       dsimp only at h
       split at h
       · rename_i hs
-        obtain ⟨⟨p, s2⟩, h2, h⟩ := ebind_ok.mp h
         rw [hstrict] at hs
-        obtain ⟨hle2, hwf2, hp, hargs, hsp⟩ := ihS n fid s1 s2 p fr' _ hwf1 hf'
-          (by rw [absN_le hwf hle1 hnn, hEn]; simpa [Expr.getAppFn] using hs) h2
-        obtain ⟨hle3, hwf3, hv0, hv, habs⟩ := mkApp2_spec hwf2 hp hargs h
-        refine ⟨(hle1.trans hle2).trans hle3, hwf3, hv0, hv, ?_⟩
-        rw [absN_le hwf hle1 hnn, hF, hEn, NM.evalSp] at hsp
-        rw [hEn, NM.eval, ← hEn]
-        simp only [hs, ↓reduceIte]
-        split at hsp
-        · rename_i h0 a0 v0 hs0 hv0'
-          obtain ⟨rfl, hA⟩ := Prod.mk.inj (Option.some.inj hsp)
-          rw [← hEn] at hs0 hv0'
-          simp only [hs0, hv0', habs, hA]
-        · exact nomatch hsp
+        split at h
+        · -- a hit of `ev`
+          rename_i w hw
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+          obtain ⟨-, -, hw0, hwe⟩ := hc1.ev _ (assoc_mem hw)
+          refine ⟨hle1, hwf1, hc1, hw0.1, hw0.2, ?_⟩
+          have := hwe (absF s env) (by rw [hN1]; exact hF.symm)
+          rwa [hN1] at this
+        · obtain ⟨⟨p, s2⟩, h2, h⟩ := ebind_ok.mp h
+          obtain ⟨⟨w, s3⟩, h3, h⟩ := ebind_ok.mp h
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+          obtain ⟨hle2, hwf2, hc2, hp, hargs, hsp⟩ := ihS n fid s1 s2 p fr' _ hwf1 hc1 hf'
+            (by rw [hN1, hEn]; simpa [Expr.getAppFn] using hs) h2
+          obtain ⟨hle3, hwf3, hv0, hv, habs⟩ := mkApp2_spec hwf2 hp hargs h3
+          have hc3 : s3.COK := hc2.mono hwf2 hle3 (mkApp2_c h3)
+          rw [hN1, hEn, NM.evalSp] at hsp
+          -- the value, under every frame with this trimming
+          have hrowE : ∀ F : Frame, trimFor (absN s.atoms s.nodes n) F = absF s1 fid →
+              NM.eval (absN s.atoms s.nodes n) F = some (absV s3 w) := by
+            intro F hFF
+            rw [hEn] at hFF ⊢
+            rw [eval_app_of_trim hFF]
+            simp only [hs, ↓reduceIte]
+            split at hsp
+            · rename_i h0 a0 v0 hs0 hv0'
+              obtain ⟨rfl, hA⟩ := Prod.mk.inj (Option.some.inj hsp)
+              simp only [hs0, hv0', habs, hA]
+            · exact nomatch hsp
+          have hle13 := hle2.trans hle3
+          obtain ⟨hle4, hwf4, hc4⟩ := evPut_spec (f := fid) (n := n) (v := w) hwf3 hc3
+            ⟨⟨fr', hle13.frames fid fr' hf'⟩, (hle1.trans hle13).nlt hnn, ⟨hv0, hv⟩, by
+              rw [absN_le hwf (hle1.trans hle13) hnn, absF_le hwf1 hle13 hf']
+              exact hrowE⟩
+          refine ⟨((hle1.trans hle2).trans hle3).trans hle4, hwf4, hc4, hv0, hle4.vlt hv, ?_⟩
+          rw [absV_le' hwf3 hle4 hv]
+          exact hrowE _ hF.symm
       · rename_i hs
         rw [hstrict] at hs
         obtain ⟨hle2, hwf2, hv0, hv, habs⟩ := internV_abs hwf1 (r := .thunk n fid)
           ⟨⟨e, hle1.nodes n e hn⟩, frok fid s1 fr' hf' hwf1⟩ (fun hh => nomatch hh) h
-        refine ⟨hle1.trans hle2, hwf2, hv0, hv, ?_⟩
+        refine ⟨hle1.trans hle2, hwf2, hc1.mono hwf1 hle2 (internV_c h), hv0, hv, ?_⟩
         rw [habs]
-        simp only [absRow, absN_le hwf hle1 hnn]
-        rw [hEn, NM.eval, ← hEn]
+        simp only [absRow, hN1]
+        rw [hEn, eval_app_of_trim (hEn ▸ hF.symm), ← hEn]
         simp only [hs, Bool.false_eq_true, ↓reduceIte]
-        rw [← hF]
         rfl
 
 /-- **`eval` on the flat stores refines L1's `eval`** (and `evalSp` L1's `evalSp`), at every
 fuel. -/
 theorem eval_evalSp_sim {ops : AtomOps} (hops : ops.OK) :
     ∀ k, EvalSim ops k ∧ EvalSpSim ops k
-  | 0 => ⟨fun _ _ _ _ _ _ _ _ h => by simp [eval] at h,
-      fun _ _ _ _ _ _ _ _ _ _ h => by simp [evalSp] at h⟩
+  | 0 => ⟨fun _ _ _ _ _ _ _ _ _ h => by simp [eval] at h,
+      fun _ _ _ _ _ _ _ _ _ _ _ h => by simp [evalSp] at h⟩
   | k + 1 =>
     have ih := eval_evalSp_sim hops k
     ⟨eval_step hops ih.1 ih.2, evalSp_step ih.1 ih.2⟩
 
-/-- **The first simulation theorem.**  If `eval` returns the id `v` in state `s'` from a
-well-formed state `s`, then `s'` is a well-formed growth of `s` (every id of `s` keeps its
-meaning), `v` is a value id of `s'`, and L1's `eval` of the node's term under the frame's
-abstraction returns the value `v` denotes. -/
+/-- **The simulation theorem of `eval`, tables included.**  If `eval` returns the id `v` in
+state `s'` from a state `s` whose stores are well formed and whose tables hold only values of
+L1's `eval` (`State.COK`), then `s'` is such a state and a growth of `s` (every id of `s` keeps
+its meaning), `v` is a value id of `s'`, and L1's `eval` of the node's term under the frame's
+abstraction returns the value `v` denotes: whether the run hit a table or computed. -/
 theorem eval_sim {ops : AtomOps} (hops : ops.OK) {k n env v : Nat} {s s' : State} {fr0 : FRec}
-    (hwf : s.WF) (hfr : s.frames[env]? = some fr0) (h : eval ops k n env s = .ok (v, s')) :
-    s.Le s' ∧ s'.WF ∧ 0 < v ∧ v < s'.vals.size ∧
+    (hwf : s.WF) (hc : s.COK) (hfr : s.frames[env]? = some fr0)
+    (h : eval ops k n env s = .ok (v, s')) :
+    s.Le s' ∧ s'.WF ∧ s'.COK ∧ 0 < v ∧ v < s'.vals.size ∧
       NM.eval (absN s.atoms s.nodes n) (absF s env) = some (absV s' v) :=
-  (eval_evalSp_sim hops k).1 n env s s' v fr0 hwf hfr h
+  (eval_evalSp_sim hops k).1 n env s s' v fr0 hwf hc hfr h
+
+/-- The empty tables. -/
+theorem State.COK.empty {s : State} (h : s.c = {}) : s.COK := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> rw [h] <;> exact fun _ hp => nomatch hp
 
 end NM.L2

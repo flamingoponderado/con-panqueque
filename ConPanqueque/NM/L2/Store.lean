@@ -1,4 +1,5 @@
 import ConPanqueque.NM.Eval
+import ConPanqueque.NM.S.State
 
 /-!
 # NM/L2/Store: the flat stores of layer L2 and their abstraction to L1
@@ -116,13 +117,16 @@ theorem Atoms.Ext.trans {a b c : Atoms} (h1 : a.Ext b) (h2 : b.Ext c) : a.Ext c 
   name := by rw [h2.name, h1.name]
   lit := by rw [h2.lit, h1.lit]
 
-/-- Instance id `0` is the identity instance. -/
+/-- Instance id `0` is the identity instance; level-list id `0` is the empty list. -/
 structure Atoms.OK (a : Atoms) : Prop where
   nin : 0 < a.nin
   inst0 : a.inst 0 = Inst.id
+  nls : 0 < a.nls
+  lvls0 : a.lvls 0 = []
 
 theorem Atoms.OK.ext {a a' : Atoms} (h : a.OK) (hx : a.Ext a') : a'.OK :=
-  ⟨Nat.lt_of_lt_of_le h.nin hx.nin, by rw [hx.inst 0 h.nin, h.inst0]⟩
+  ⟨Nat.lt_of_lt_of_le h.nin hx.nin, by rw [hx.inst 0 h.nin, h.inst0],
+    Nat.lt_of_lt_of_le h.nls hx.nls, by rw [hx.lvls 0 h.nls, h.lvls0]⟩
 
 /-! ## Nodes -/
 
@@ -281,12 +285,30 @@ structure FRec where
   slots : List Nat
   deriving DecidableEq
 
-/-- **The L2 state** (the stores; tables are added by later units). -/
+/-- The tables `eval` reads and writes (`L2/Eval.lean` gives their invariant, `State.COK`).
+Each memoises a pure function of ids; none is part of the store invariant `State.WF`.
+
+* `ev` (`T_EV`): (trimmed frame, application node) ↦ the value of the strict application.  A
+  growing table: an entry is never dropped inside a region.
+* `lc` (`LCB`, direct-mapped): slot ↦ ((instance, node), value) for a sort or constant node; the
+  FIRST entry of a slot is the slot's content (a write to a slot hides the entry before it).
+* `cval` (`CVB`): constant id ↦ the value of the constant without levels.
+* `org` (the `org` column of the value rows): value ↦ (trimmed frame, node) of the first strict
+  application that evaluated to it; written once per value. -/
+structure Caches where
+  ev : List ((Nat × Nat) × Nat) := []
+  lc : List (Nat × ((Nat × Nat) × Nat)) := []
+  cval : List (Nat × Nat) := []
+  org : List (Nat × (Nat × Nat)) := []
+
+/-- **The L2 state**: the stores, and the tables of `eval` (the tables of the later units are
+added with them). -/
 structure State where
   atoms : Atoms
   nodes : Array NEnt
   vals : Array VRec
   frames : Array FRec
+  c : Caches := {}
 
 /-- The slots of a frame id. -/
 def kidsF (fs : Array FRec) (f : Nat) : List Nat :=
@@ -664,6 +686,31 @@ theorem internV_spec {s s' : State} {r : VRec} {v : Nat} (hwf : s.WF)
           · exact absurd g2 (hnew j)
           · rfl
     · exact nomatch h
+
+theorem internV_c {s s' : State} {r : VRec} {v : Nat} (h : internV r s = .ok (v, s')) :
+    s'.c = s.c := by
+  unfold internV at h
+  split at h
+  · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+  · split at h
+    · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+    · exact nomatch h
+
+theorem internF_c {s s' : State} {fr : FRec} {f : Nat} (h : internF fr s = .ok (f, s')) :
+    s'.c = s.c := by
+  unfold internF at h
+  split at h
+  · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+  · split at h
+    · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+    · exact nomatch h
+
+/-- A change of the tables alone is a growth, and keeps the store invariant. -/
+theorem State.WF.setC {s : State} (hwf : s.WF) (c' : Caches) :
+    s.Le { s with c := c' } ∧ ({ s with c := c' } : State).WF := by
+  have hle : s.Le { s with c := c' } := ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h⟩
+  exact ⟨hle, hwf.atoms, hwf.nodes, hwf.v0, fun id r h => (hwf.rows id r h).mono hle, hwf.frames,
+    hwf.vnodup, hwf.fnodup⟩
 
 /-- **`fr_commit` returns the id of the frame**; only the frame store changes. -/
 theorem internF_spec {s s' : State} {fr : FRec} {f : Nat} (hwf : s.WF)

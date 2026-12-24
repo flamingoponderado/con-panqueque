@@ -9,7 +9,7 @@ Nothing imports this file.  Build: `lake build ConPanqueque.NM.L2.Smoke`.
   (so `NodesOK` and `State.WF` have a model with a non-empty node store).
 * `ops0`: a level store that allocates at every call (no hash-consing); `ops0_ok : ops0.OK`
   (so the contract of the level services has a model).
-* `#guard`: runs of `eval` on `st0`, with the rows they create.
+* `#guard`: runs of `eval` on `st0`, with the rows and the table entries they create.
 * `run6_l1`: `eval_sim` applied to one of the runs.
 -/
 
@@ -125,7 +125,7 @@ theorem nodes_ok : NodesOK at0 nodes0 where
     exact rows_nodup n e.row (key n e hn) m e'.row (key m e' hm) hr
 
 theorem st0_wf : st0.WF where
-  atoms := ⟨by decide, rfl⟩
+  atoms := ⟨by decide, rfl, by decide, rfl⟩
   nodes := nodes_ok
   v0 := rfl
   rows := allIx (l := [VRec.none]) (P := fun id r => RowOK st0 id r) (by simp [AllIx, RowOK])
@@ -177,17 +177,35 @@ def run (n : Nat) : Option (Nat × Array VRec × Array FRec) :=
 -- a closed λ: a closure over the root frame (the trimmed frame is the root frame itself)
 #guard run 3 == some (1, #[.none, .lam 3 0], #[⟨0, []⟩])
 -- `c (fun x => x)`: strict, a spine with one argument
-#guard run 4 == some (3, #[.none, .const 0 1, .lam 3 0, .app 1 [2]], #[⟨0, []⟩])
+#guard run 4 == some (3, #[.none, .const 0 0, .lam 3 0, .app 1 [2]], #[⟨0, []⟩])
 -- `(fun x => x) c`: lazy, a thunk
 #guard run 5 == some (1, #[.none, .thunk 5 0], #[⟨0, []⟩])
 -- `c (fun x => x) (Sort 0)`: ONE spine row with two arguments (never nested)
 #guard run 6 ==
-  some (4, #[.none, .const 0 1, .lam 3 0, .sort 1, .app 1 [2, 3]], #[⟨0, []⟩])
--- running twice returns the same id and adds no row (hash-consing; a node without a constant,
--- because `ops0` does not share level lists)
+  some (4, #[.none, .const 0 0, .lam 3 0, .sort 1, .app 1 [2, 3]], #[⟨0, []⟩])
+-- running twice returns the same id and adds no row (hash-consing)
 #guard (match eval ops0 9 5 0 st0 with
   | .ok (v, s) => (match eval ops0 9 5 0 s with
     | .ok (v', s') => v == v' && s'.vals.size == s.vals.size
+    | .error _ => false)
+  | .error _ => false)
+
+/-- The tables after `eval` of node `n`: `ev`, `org`, `cval`, and the keys of `lc`. -/
+def tabs (n : Nat) : Option (List ((Nat × Nat) × Nat) × List (Nat × Nat × Nat) × List (Nat × Nat) ×
+    List ((Nat × Nat) × Nat)) :=
+  match eval ops0 9 n 0 st0 with
+  | .ok (_, s) => some (s.c.ev, s.c.org, s.c.cval, s.c.lc.map (·.2))
+  | .error _ => none
+
+-- `c (fun x => x) (Sort 0)`: one `ev` entry and one origin for the spine (the inner application
+-- is not evaluated as a node of its own: `force_app` walks the spine), the constant in `cval`,
+-- the sort in the leaf cache at instance 0
+#guard tabs 6 == some ([((0, 6), 4)], [(4, 0, 6)], [(0, 1)], [((0, 1), 3)])
+-- a second run is a hit of `ev`: the same id, no new row, the tables unchanged
+#guard (match eval ops0 9 6 0 st0 with
+  | .ok (v, s) => (match eval ops0 9 6 0 s with
+    | .ok (v', s') => v == v' && s'.vals.size == s.vals.size && s'.c.ev == s.c.ev &&
+        s'.c.org == s.c.org
     | .error _ => false)
   | .error _ => false)
 
@@ -196,7 +214,8 @@ returns the value the L2 result denotes. -/
 theorem run6_l1 : ∃ v s', eval ops0 9 6 0 st0 = .ok (v, s') ∧ s'.WF ∧
     NM.eval e6 (Frame.root Inst.id) = some (absV s' v) := by
   obtain ⟨v, s', h⟩ : ∃ v s', eval ops0 9 6 0 st0 = .ok (v, s') := ⟨_, _, rfl⟩
-  obtain ⟨-, hwf, -, -, hev⟩ := eval_sim ops0_ok st0_wf (fr0 := ⟨0, []⟩) rfl h
+  obtain ⟨-, hwf, -, -, -, hev⟩ :=
+    eval_sim ops0_ok st0_wf (State.COK.empty rfl) (fr0 := ⟨0, []⟩) rfl h
   refine ⟨v, s', h, hwf, ?_⟩
   have hF : absF st0 0 = Frame.root Inst.id := absF_of (fr := ⟨0, []⟩) rfl
   rw [show st0.atoms = at0 from rfl, show st0.nodes = nodes0 from rfl, abs6, hF] at hev
