@@ -101,16 +101,21 @@ def isProofFullS (n : Nat) (v : Val) : M St Bool :=
             | .sort u => pure u.isAlwaysZero
             | _ => pure false
 
-/-- The cheap-grade filter of `is_proof`: `false` = certainly answered "no" (no claim). -/
+/-- The cheap-grade filter of `is_proof`: `false` = certainly answered "no" (no claim).  The
+subject is first reduced by the cheap `whnf_core` (repair F1: a β-redex whose reduct is a
+λ-closure is answered "no", not an error). -/
 def isProofFilterS (n : Nat) (v : Val) : M St Bool :=
   if v.isLam then pure false
   else
-    inferIOS P O env n v >>= fun t =>
-      inferIOS P O env n t >>= fun tt =>
-        whnfS P O env n tt >>= fun w =>
-          match w with
-          | .sort u => pure u.isAlwaysZero
-          | _ => pure false
+    whnfCoreS P O env n true v >>= fun r =>
+      if r.isLam then pure false
+      else
+        inferIOS P O env n r >>= fun t =>
+          inferIOS P O env n t >>= fun tt =>
+            whnfS P O env n tt >>= fun w =>
+              match w with
+              | .sort u => pure u.isAlwaysZero
+              | _ => pure false
 
 /-- **`is_proof`**: memo `prf`, the cheap filter, then the full rows. -/
 def isProofS (n : Nat) (v : Val) : M St Bool :=
@@ -156,10 +161,13 @@ theorem isProofS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     unfold isProofFilterS
     split
     · exact Triple.pure trivial
-    · refine Triple.bind (hio d v hv) fun t ⟨_, h2⟩ => ?_
-      refine Triple.bind (hio d t h2) fun tt ⟨_, h4⟩ => ?_
-      refine Triple.bind (hwh d tt h4) fun w _ => ?_
-      split <;> exact Triple.pure trivial
+    · refine Triple.bind ((machineS_sound (P := P) m hin hO n d).2.1 true v hv) fun r ⟨_, hr⟩ => ?_
+      split
+      · exact Triple.pure trivial
+      · refine Triple.bind (hio d r hr) fun t ⟨_, h2⟩ => ?_
+        refine Triple.bind (hio d t h2) fun tt ⟨_, h4⟩ => ?_
+        refine Triple.bind (hwh d tt h4) fun w _ => ?_
+        split <;> exact Triple.pure trivial
   refine Triple.bind hfilter fun f _ => ?_
   split
   · exact Triple.pure fun h => nomatch h

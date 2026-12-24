@@ -46,6 +46,21 @@ theorem InferSemIO.expand {M : Name → List Nat → V} {φ : Name → Nat} {e e
     rw [heq]
     exact ⟨(hX σ (hσ.of_subset hsub) hw').1, fun hne => by rw [hn] at hne; exact nomatch hne⟩
 
+/-- The same along a reduction that keeps io-neutrality (a neutral subject whose reduct is
+neutral: the reduct's member clause is the subject's). -/
+theorem InferSemIO.expandN {M : Name → List Nat → V} {φ : Name → Nat} {e e' t : Expr}
+    (hr : RedSem M φ d e e') (hn : e.ioNeutral = true → e'.ioNeutral = true)
+    (h : InferSemIO M φ d e' t) : InferSemIO M φ d e t := by
+  intro hf
+  obtain ⟨hf', hsub, hY⟩ := hr hf
+  obtain ⟨hft, hsubt, hX⟩ := h hf'
+  refine ⟨hft, LeavesSub.trans hsubt hsub, fun σ hσ hw => ?_⟩
+  by_cases hpt : Sem.eval M φ σ ρ₀ e = pt
+  · rw [hpt]; exact IORelN.pt
+  · obtain ⟨hw', heq⟩ := hY σ hσ hw hpt
+    rw [heq]
+    exact ⟨(hX σ (hσ.of_subset hsub) hw').1, fun hne => (hX σ (hσ.of_subset hsub) hw').2 (hn hne)⟩
+
 /-! ## The type as a `∀`, as a sort -/
 
 /-- `ensure_pi` at the io grade: a `∀`-closure as it stands, else the reduct of a type value
@@ -278,19 +293,57 @@ def Val.ioHead : Val → Bool
   | .const .. | .var .. | .proj .. | .sort .. | .lit .. => true
   | _ => false
 
-/-- A head that makes the spine a redex of the cheap `whnf_core`: a λ-closure, a `let`. -/
-def Val.redHead : Val → Bool
+/-- A head that makes the spine a redex of the cheap `whnf_core` with a readback that is not
+io-neutral: a λ-closure, a `let`. -/
+def Val.redHead0 : Val → Bool
   | .lam .. => true
   | .thunk (.letE ..) _ _ => true
   | _ => false
 
-theorem Val.redHead_rb {h : Val} (hh : h.redHead = true) (xs : List Expr) :
+/-- A head the cheap `whnf_core` moves: a λ-closure or ANY thunk (repair F2: a head bound to an
+application thunk). -/
+def Val.redHead : Val → Bool
+  | .lam .. | .thunk .. => true
+  | _ => false
+
+/-- The value is io-neutral by its tag: not a λ-closure, not a thunk, not a raw spine.  Every
+result of `whnf_core` that is not a λ-closure has this tag. -/
+def Val.neutTag : Val → Bool
+  | .lam .. | .thunk .. => false
+  | .app h _ => h.ioHead
+  | _ => true
+
+theorem Val.redHead0_rb {h : Val} (hh : h.redHead0 = true) (xs : List Expr) :
     (Expr.mkAppN h.rb xs).ioNeutral = false := by
-  unfold Val.redHead at hh
+  unfold Val.redHead0 at hh
   split at hh
   · simp [Expr.ioNeutral, Expr.getAppFn_mkAppN, Val.rb, clos_lam, Expr.getAppFn]
   · simp [Expr.ioNeutral, Expr.getAppFn_mkAppN, Val.rb, clos_letE, Expr.getAppFn]
   · exact nomatch hh
+
+theorem Val.neutTag_rb {r : Val} (hr : r.neutTag = true) : r.rb.ioNeutral = true := by
+  cases r with
+  | lam _ _ _ _ => exact nomatch hr
+  | thunk _ _ _ => exact nomatch hr
+  | app h args =>
+    have hh : h.ioHead = true := hr
+    cases h <;> simp [Val.ioHead] at hh <;>
+      simp [Expr.ioNeutral, Expr.getAppFn_mkAppN, Val.rb, Expr.getAppFn]
+  | pi _ _ _ _ => simp [Expr.ioNeutral, Val.rb, clos_forallE, Expr.getAppFn]
+  | _ => simp [Expr.ioNeutral, Val.rb, Expr.getAppFn]
+
+/-- The reduct of a spine at a `redHead` may be typed in its place: the head is a λ or a `let`
+(the subject is not io-neutral), or the reduct is io-neutral by tag. -/
+theorem ioExpand_ok {M : Name → List Nat → V} {h r : Val} {xs : List Expr} {t : Expr}
+    (hc : (h.redHead0 || r.neutTag) = true)
+    (hrow : RedAt M d (Expr.mkAppN h.rb xs) r.rb) (ht : InferIOAt M d r.rb t) :
+    InferIOAt M d (Expr.mkAppN h.rb xs) t := by
+  intro φ
+  cases h0 : h.redHead0 with
+  | true => exact InferSemIO.expand (hrow φ) (Val.redHead0_rb h0 _) (ht φ)
+  | false =>
+    rw [h0, Bool.false_or] at hc
+    exact InferSemIO.expandN (hrow φ) (fun _ => Val.neutTag_rb hc) (ht φ)
 
 /-- **One step of cheap inference**, by the shape of the value. -/
 def inferIOStep (env : Env) (wc wh : Val → Option Val) (inf : Val → Option Val) :
@@ -313,7 +366,7 @@ def inferIOStep (env : Env) (wc wh : Val → Option Val) (inf : Val → Option V
         | none => none
       else if h.redHead = true then
         match wc v with
-        | some r => inf r
+        | some r => if (h.redHead0 || r.neutTag) = true then inf r else none
         | none => none
       else none
     | none => none
@@ -332,7 +385,7 @@ theorem inferIOStep_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesI
             | none => none
           else if h.redHead = true then
             match wc w with
-            | some r => inf r
+            | some r => if (h.redHead0 || r.neutTag) = true then inf r else none
             | none => none
           else none
         | none => none) = some t → InferIOAt m.M d w.rb t.rb ∧ t.GoodAt env d := by
@@ -352,10 +405,12 @@ theorem inferIOStep_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesI
           split at h
           · rename_i r hr
             obtain ⟨hrow, hrG⟩ := hwc d w r hw hr
-            obtain ⟨h1, h2⟩ := hinf d r t hrG h
-            refine ⟨fun φ => InferSemIO.expand (hrow φ) ?_ (h1 φ), h2⟩
-            rw [hrb]
-            exact Val.redHead_rb hred _
+            split at h
+            · rename_i hc
+              obtain ⟨h1, h2⟩ := hinf d r t hrG h
+              rw [hrb] at hrow ⊢
+              exact ⟨ioExpand_ok hc hrow h1, h2⟩
+            · exact nomatch h
           · exact nomatch h
         · exact nomatch h
     · exact nomatch h

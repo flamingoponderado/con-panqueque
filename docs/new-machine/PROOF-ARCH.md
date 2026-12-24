@@ -72,7 +72,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/SubstV.lean` | substitution of a value for a variable (section 17.1): `replF`, `substF` (`(T.abstract1 l).instantiate1 a`), `substV`/`substs` (pure, raw spines by `mkApp`), `Val.subst_good` (readback is syntactic substitution; side conditions move from depth `l+1` to the argument's), `frame_substF`, `eval_substF`, `WD_substF`, `Infer.app_lam_subst`, `SameSem.app_lam_subst` | done (461) |
 | `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `TVal.subst`, `lamTy_subst`, `walkM` (telescope walk; at a λ-typed head by substitution, 17.1), `inferLet`, `checkLam`, each with its soundness | done (737) |
 | `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
-| `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand` | done (409) |
+| `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand`, `InferSemIO.expandN`, `Val.redHead` (a λ or any thunk: F2), `Val.neutTag`, `ioExpand_ok` | done (458) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
@@ -1618,3 +1618,46 @@ for the prototype: two full inferences per DIFFERING pair (memoised by `tyf`), t
 - `eagerReduce`, `args_conv_probe`'s exact accounting, union-find: as in 16.7.
 - L2 (the flat twin) for `subst`: the per-call memo, the `vd(v) <= l` shortcut and far-cell
   substitution are refinements of `substV`.
+
+## 18. Stage 5: closing the gap to the prototype's rule set (PROTO-REPORT A8.2)
+
+Status per item at the end (18.9). Everything below is in both machines unless marked
+"stateful only"; `nm_model`, `nm_modelS` on `propext`, `Classical.choice`, `Quot.sound`.
+Smoke cases: `NM/Smoke.lean`, "Stage 5 rules".
+
+### 18.1 The two repairs of the cheap grade (A8.2.1 F1, F2). Changes fed back to the prototype
+
+**F2, `inferIOStep`/`inferIOStepS` at a spine value `v` (a thunk or an application) with head
+value `h`:**
+
+```
+h a constant, variable, projection, sort, literal        -> walk (unchanged)
+h a LAM or ANY THUNK (was: a LAM or a THUNK over a let)   -> r = whnf_core(v, cheap)
+       need: h a LAM or a THUNK over a let, OR r "neutral by tag"      else ERR
+       infer_val_io(r)
+neutral by tag (Val.neutTag): r is not a LAM, not a THUNK, and if an APP its head is a
+       constant, variable, projection, sort or literal
+```
+
+The tag test is NOT a run-time cost and never fails on a result of `whnf_core`: `core_step`
+is never stuck at a thunk or at an application whose head is a λ-closure or a thunk, so a
+result of `whnf_core` is a λ-closure (then `infer_val_io` errs anyway) or neutral by tag. L1
+states it as a test because `RedFn` does not carry "the result is weak-head normal"; the
+prototype keeps its rule as it is ("r == v -> ERR" is L1's fuel running out).
+
+Why: the io row moves back along a reduction if the subject is not io-neutral
+(`InferSemIO.expand`, the old case) or if the REDUCT is io-neutral (`InferSemIO.expandN`,
+new: the member clause of the reduct is the member clause of the subject, same value). A
+thunk head over an application reads back as an application whose own head may be a
+constant, so the subject can be io-neutral; then the reduct must be (`Val.neutTag_rb`).
+`ioExpand_ok` packs the two cases.
+
+**F1, `isProofFilterS` (stateful only; the memo-free `isProofM` has no filter):**
+
+```
+is_proof filter(v):  v a LAM -> false
+   r = whnf_core(v, cheap) (ERR propagates);  r a LAM -> false
+   t = infer_val_io(r); tt = infer_val_io(t); whnf(tt) a sort that is always 0 -> full rows on v, else false
+```
+
+The filter has no claim (16.5); only the invariant is kept. The full rows run on `v`.

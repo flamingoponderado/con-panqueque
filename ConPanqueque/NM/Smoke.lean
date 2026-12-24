@@ -332,4 +332,34 @@ def sc2 (a b : Val) : Option Bool × Option Bool := (scM a b, scS a b)
 #guard sc2 (kClo vP) (.pi prop (.bvar 1) Inst.id [idP]) == (some false, some false)
 #guard sc2 (kClo vP) (kClo .dummy) == (some false, some false)
 
+/-! ## Stage 5 rules (PROOF-ARCH §18) -/
+
+/-! ### §18.1: the two repairs of the cheap grade (F1, F2) -/
+
+-- F1 (the `funext` shape): `is_proof` is asked of a β-redex whose reduct is a λ:
+-- `∀ Q P, Q ((fun x y => y) P) → Q (fun y => y)` by `fun Q P h => h`
+#guard both
+  (.forallE predTy (.forallE prop (arrow
+    (.app (.bvar 1) (.app (.lam prop (.lam prop (.bvar 0))) (.bvar 0)))
+    (.app (.bvar 2) (.lam prop (.bvar 0))))))
+  (.lam predTy (.lam prop
+    (.lam (.app (.bvar 1) (.app (.lam prop (.lam prop (.bvar 0))) (.bvar 0))) (.bvar 0))))
+  == ("", "")
+
+/-- The thunk `(fun x y => y) P`. -/
+def constP : Val := .thunk (.app (.lam prop (.lam prop (.bvar 0))) (.bvar 0)) Inst.id [vP]
+/-- F2: the thunk `g P` with `g` bound to the APPLICATION thunk `(fun x y => y) P`. -/
+def thunkHead : Val := .thunk (.app (.bvar 0) (.bvar 1)) Inst.id [constP, vP]
+
+def ioM (v : Val) : Option Val := inferIOM (machineOracle Env.empty 8) Env.empty 50 v
+def ioS (v : Val) : Option Val :=
+  match inferIOS Policy.keep (machineOracleS Policy.keep Env.empty 8) Env.empty 50 v {} with
+  | .ok r _ => some r
+  | _ => none
+
+-- the cheap type of `g P` is that of its reduct `P`
+#guard (ioM thunkHead, ioS thunkHead) == (some (.sort .zero), some (.sort .zero))
+-- a redex whose reduct is a λ has no cheap type (and `is_proof` answers "no": above)
+#guard (ioM constP, ioS constP) == (none, none)
+
 end NM.Smoke

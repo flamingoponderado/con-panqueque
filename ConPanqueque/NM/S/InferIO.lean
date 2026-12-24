@@ -246,7 +246,7 @@ def inferIOStepS (env : Env) (wc wh : Val → M σ Val) (inf : Val → M σ Val)
         walkIOS wh t args
       else if h.redHead = true then do
         let r ← wc v
-        inf r
+        if (h.redHead0 || r.neutTag) = true then inf r else M.fail
       else M.fail
     | none => M.fail
 
@@ -264,7 +264,7 @@ theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, Rules
             walkIOS wh t args
           else if h.redHead = true then do
             let r ← wc w
-            inf r
+            if (h.redHead0 || r.neutTag) = true then inf r else M.fail
           else M.fail
         | none => M.fail) fun t => InferIOAt m.M d w.rb t.rb ∧ t.GoodAt env d := by
     intro w hw
@@ -278,10 +278,11 @@ theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, Rules
       · split
         · rename_i hred
           refine Triple.bind (hwc d w hw) fun r ⟨hrow, hrG⟩ => ?_
-          refine Triple.mono (hinf d r hrG) fun t ⟨h1, h2⟩ =>
-            ⟨fun φ => InferSemIO.expand (hrow φ) ?_ (h1 φ), h2⟩
-          rw [hrb]
-          exact Val.redHead_rb hred _
+          split
+          · rename_i hc
+            rw [hrb] at hrow ⊢
+            exact Triple.mono (hinf d r hrG) fun t ⟨h1, h2⟩ => ⟨ioExpand_ok hc hrow h1, h2⟩
+          · exact Triple.fail
         · exact Triple.fail
     · exact Triple.fail
   unfold inferIOStepS
