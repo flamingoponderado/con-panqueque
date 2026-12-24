@@ -76,7 +76,10 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
 | `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
-| `NM/Conv.lean`, `NM/UF.lean` | conversion, pair caches, union-find with scopes | to do |
+| `NM/ConvKit.lean` | model side of conversion: `TcSem` (untyped `DefEqSem` / typed `DefEqExpandSem`), reduction of a side and of the type, `TcSem.of_pt`, `DefEqSemU.of_typed`, the spine invariant `SpSem` (`base`, `step`, `conv`), `TcAt.mono` | done (230) |
+| `NM/ConvRules.lean` | `convPi`, `extRule` (typed λ/η), `lamsRule`, `convUStep`, `headOk`, `convArgs`, `spineT`, `appRule`, `natRule`, `unfoldM`, `oneSided`, `stuckStep`, `deltaPhase`, `lazyStep`, each with its soundness | done (878) |
+| `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (173) |
+| `NM/UF.lean` | pair caches, union-find with scopes | to do |
 | `NM/Core.lean` | record driver, `nmCore : Core V`, final theorem | to do |
 
 ## 3. L1 data
@@ -465,7 +468,65 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 3):
 12. `Infer.letE_sound` needs only the value typed. The declared type's sort and the check of
     the value against it are run (control flow, as in the prototype) and their rows unused.
 
-**Next: unit 4 (conversion)**, against `oracleAt`: define `convM O env k` over the oracle `O`
+Stage 2, unit 4 (done except the rules listed as missing; `NM/ConvKit`, `ConvRules`, `Conv`,
+1281 lines). Design and reasons in section 14. Relative to `hin` only: **no operation is
+abstract any more.**
+
+- `conv_sound : (∀ d, O.Sound m d) → ∀ n, (∀ d, TCvFn m d (convT O env n)) ∧ (∀ d, TCvFn m d
+  (lazyM O env n)) ∧ (∀ d, UFn m d (convUM O env n))` with `TCvFn m d cv := ∀ a b A, a.GoodAt
+  env d → b.GoodAt env d → (∀ T, A = some T → T.GoodAt env d) → cv a b A = some true → TcAt
+  m.M d a.rb b.rb (A.map rb)`; `TcAt … none` is `ConvAt` (`DefEqSem` at every `φ`), `TcAt …
+  (some T)` is con-leche's `DefEqExpandSem` (wherever `T` is a graded type holding both graded
+  sides, they are equal); `UFn`: `DefEqSemU` (equal wherever both are placed and graded).
+- `machineOracle env k := oracleAt env (fun k O => convM O env k) k` and
+  `machineOracle_sound : ∀ k d, (machineOracle env k).Sound m d`.
+- For the concrete machine at fuel level `k` and own fuel `n`: `nm_whnf_sound : v.GoodAt env d
+  → whnfM (machineOracle env k) env n v = some r → RedAt m.M d v.rb r.rb ∧ r.GoodAt env d`,
+  `nm_infer_sound : … inferM … v = some T → TClaim m.M d v.rb T ∧ T.GoodAt env d`,
+  `nm_check_sound : … checkValM … a A = some true → ChkAt m.M d a.rb A.rb`, `nm_conv_sound : …
+  convM … a b = some true → ConvAt m.M d a.rb b.rb`, `nm_convT_sound` (at a type),
+  `nm_ensureSort_sound : (∀ d, t.GoodAt env d) → whnfM … t = some (.sort u) → ∀ φ d, RedSem m.M
+  φ d t.rb (.sort u)`.
+- Model lemmas (`NM/ConvKit.lean`, from con-leche's definitions; no new axiom of the model):
+  `DefEqExpand.redL`, `DefEqExpand.redTy`, `DefEqExpand.symm`, `TcSem.of_pt`,
+  `DefEqSemU.of_typed`, `DefEqSemU.same`, `SpSem.base`, `SpSem.step`, `SpSem.conv`.
+
+Mismatches between con-leche's lemmas and what the machine knows (unit 4):
+
+13. `DefEqLams.inner_sound` and `DefEq.eta_sound` need full inference of the opened bodies, a
+    comparison of their types, and (η) an io row of the neutral side with the guard
+    `ioNeutral`. NOT used. Replaced by con-leche's own `DefEqExpand.step_sound` (the motive of
+    its partial-constructor η): at a `∀` type, two members are equal if their applications to
+    one variable of the domain are equal as members of the codomain. Needs the TYPE of the two
+    sides as a value. No new model lemma; algorithm change 8.4 items 1–3.
+14. The prototype's flag `ST` ("both sides have one type", the type not named) is NOT enough:
+    no lemma of the model says that a type holding a λ that is not the point is a function
+    space, so `ext_at_pi` cannot be applied to an unnamed type. The flag must be the type
+    value.
+15. `DefEq.proofIrrel_sound` takes an io row and `PropPt` of the io type. The machine has
+    `PtAt` from full rows (`Oracle.isProof`, mismatch 6); `TcSem.of_pt` is the rule, in typed
+    mode too (the other member of the type is then the point as well).
+16. Reduction rows are conditional (`RedSem` excludes the point), the unconditional comparison
+    `convUM` claims equality at the point too. So `convUM` does not reduce: it INFERS both
+    sides (`SameAt` to a λ-closure, or a type value) and goes back to the typed comparison,
+    which may reduce.
+17. `DefEq.structEta_sound`, `DefEq.unitLike_sound`, `RecEtaSound`: not attempted (rules S6–S8
+    answer `false`, `moreRule`). `structEta_sound` and `unitLike_sound` take `Rules.Red`
+    derivations of the type's reduction; use the adapter of mismatch 1 (`InferSemIO.red`,
+    `Val.neverPi`). In typed mode unit-like η needs only `UnitLikeSem` of the common type.
+
+Missing from L1's conversion (each answers `false` or is skipped; sound, incomplete):
+S6 recursor η, S7 structure η, S8 unit-like η, the string-literal case of `one_sided`
+(`strOfListVal_sound` is proved, the rule is not wired), `reduce_nat` on open terms and all
+budgeted probes, the flag `TY`, `same_closure`, `pos`/`neg`, the union-find.
+
+**Next: unit 5 (record driver)**: `checkRecord` over `machineOracle`, front-door guards
+(PROTOTYPE-SPEC B.3), `checkTop_sound` for the value, `nm_ensureSort_sound` for the declared
+type, `AcceptsRec`/`rows_of_accepts` restated with one `CheckTop` row (mismatch 11),
+`nmCore`, `nm_model`. Then S7/S8 through `moreRule`, the guard rows (mismatch 10), the cheap
+grade (mismatch 9).
+
+(Unit 4's own starting note, kept:) **unit 4 (conversion)**, against `oracleAt`: define `convM O env k` over the oracle `O`
 of the level below (`whnfM O env k`, `inferM O env k`, `O.conv` for recursive calls at lower
 fuel or its own fuel recursion), prove `∀ k O, (∀ d, O.Sound m d) → ∀ d, ConvFn m d (convM O
 env k)`, and `oracleAt_sound` closes the knot. It should start with: identity and
@@ -764,3 +825,110 @@ exactly `∀ k O, (∀ d, O.Sound m d) → ∀ d, ConvFn m d (cv k O)`.
    must open at the counter level `nparams + j` (mismatch 10).
 8. The record driver checks the value against the declared type (`checkValM`), it does not
    infer it (mismatch 11).
+
+## 14. Conversion as proved (unit 4)
+
+**Signature.** `convT n a b A : Option Bool` with `A : Option Val` the type both sides are
+known to lie in, or `none`. `convM O env k a b = convT O env k a b none` is the oracle's field.
+Only `some true` has a claim. `none` (error, out of fuel) PROPAGATES through every sub-attempt
+(`andThen`, `orElse`): the same-head attempt of lazy δ, the head comparison, λ-η; only `some
+false` falls through to the next rule. This is the prototype's `ERR` behaviour.
+
+**Claims.** Untyped: `DefEqSem` (placed, graded, neither the point ⇒ equal). Typed at `T`:
+`DefEqExpandSem` (`T` a graded type holding both graded sides ⇒ equal, the point included).
+An untyped verdict is a typed one (`TcSem.of_conv`); the converse is false, so a verdict
+obtained at a type may be reused only at that type (matters for `pos`: the key needs the type
+or a bit, as `ST` did).
+
+**Order of one query** (`convT (n+1)`): identity; `O.isProof a` on the UNREDUCED left side
+(`none` propagates; in typed mode too, there is no `TY` flag); cheap `whnf_core` of both;
+`lazyM`. One round of `lazyM` (`lazyStep`): identity; sort/sort `Level.isEquiv`; `∀`/`∀`
+`convPi`; λ/λ `lamRule`; literal/literal `false`; `natRule` (literal `0` vs `Nat.zero`,
+literal `k+1` vs `Nat.succ x` → `conv (lit k) x`); `reduceNat` of the left then of the right
+side when both sides have depth `0`, then cheap `whnf_core` and loop; `deltaPhase`.
+
+`deltaPhase`: neither unfoldable → `stuckStep`. One unfoldable → `oneSided` of the other
+(projection-headed: full `whnf_core`; if it moved, loop with it), else unfold. Both: greater
+rank unfolds (`rankGt`, an abbreviation is above every height); equal rank: if same constant
+and regular, `appRule` first (`true` answers, `false` falls through, `none` propagates), then
+unfold BOTH and loop. `unfoldM` = δ, `apply_all`, cheap `whnf_core`.
+
+`stuckStep`: `headOk a b` (S1 same constant with `isEquivList` levels, S2 same projection with
+`conv` of the subjects, untyped); full `whnf_core` of both, and if either moved `convT a₂ b₂
+A` (S3); `appRule` (S4); `etaRule` (S5: exactly one side a λ-closure, the other an
+application, constant, variable or projection → `lamRule`); `moreRule` (S6–S8, `false`).
+
+**Π congruence** (`convPi`): `cv dom₁ dom₂ none`; `x = fresh (max (vds slots₁) (vds slots₂))
+dom₂`; `cv cod₁[x] cod₂[x] none`. `DefEq.forallE_sound` at that level, then `ConvAt.mono`.
+
+**Typed λ-congruence and λ-η: one rule** (`extRule`, used by `lamRule` when `A = some T`):
+
+```
+w = whnf(T); need V_PI (else ERR); dom = pi_dom(w)
+x = fresh(max(vd a, vd b, vd T), dom)
+return conv_t(apply_all(a, [x]), apply_all(b, [x]), some(pi_cod(w, x)))
+```
+
+No domain of a λ is compared, nothing is inferred, the neutral side is not inspected. For a
+λ-closure `apply_all` is β (the body under `x`), for a neutral it is the spine extended by
+`x`. Proof: `DefEqExpand.redTy` (the type's reduction), `DefEqExpand.step_sound`,
+`DefEqExpand.redL` twice (the two `apply_all` rows; a row that is void at the point is enough
+because both sides are members of one type).
+
+**Where the type comes from: same-head spines** (`appRule`, `spineT`). `headOk h h'`, then
+`inferM h`; if it is a type VALUE `t` (constant: the stored type under the instance; variable:
+its type; projection: its inferred type), walk LEFT TO RIGHT:
+
+```
+spine(t, a::as, b::bs): w = whnf(t)
+   w is V_PI:  need conv_t(a, b, some(pi_dom(w)));  spine(pi_cod(w, a), as, bs)
+   else:       the remaining pairs untyped (conv_t(a_i, b_i, none))
+```
+
+and all pairs untyped when the head has no type value. Premises of the spine congruence, as
+proved (`SpSem`): NOTHING is assumed of the arguments. Where the two spines are graded and not
+the point (the untyped claim's own premises), every prefix is graded and not the point, the
+prefixes are equal and lie in `t` (from the head's full row); `t`'s reduct is a `∀`, so the
+application clauses (`AppliesTo.mem`, `mem_piSet_of_mem_piV`) put BOTH next arguments in its
+domain — that is the membership the typed claim of the pair needs — and the pair's equality
+gives the next prefixes equal and in the codomain under the first argument. So the "upgraded
+pair" of SEMANTICS §3.4 is not an input: membership in the domain is derived inside the
+conditional claim. `DefEq.app_sound` is used only for the untyped tail.
+
+**Untyped comparison meeting a λ** (`lamRule` with `A = none` → `convUM`): `inferM a`,
+`inferM b` (errors propagate):
+
+- `a` has a type value `t`: `checkM b Tb t`, then `convT a b (some t)`;
+- `a` is a λ-closure, `b` has a type value `t`: `checkM a Ta t`, then `convT a b (some t)`;
+- both are (unconditionally equal to) λ-closures: `conv dom₁ dom₂`, `x = fresh (max vds) dom₂`,
+  `convUM body₁[x] body₂[x]` (`DefEqLams.outer_sound`).
+
+Reached from: ι's C2/C4 parameter and index comparisons, `conv` of two λ-headed things with
+no spine around them. Everything under a constant-, variable- or projection-headed spine is
+typed and never comes here.
+
+**Depths.** As in section 13: every rule that opens a binder computes its level from `vd`,
+proves at that level, and moves the claim up by `ConvAt.mono`/`TcAt.mono`/`EqUAt.mono`.
+
+### Changes fed back to the prototype (8.4)
+
+1. `conv_t(a, b, fl)` becomes `conv_t(a, b, A)`, `A` an optional type VALUE. `ST` alone is not
+   provable (mismatch 14). `conv_ty` and every caller that compares two types pass `none`.
+2. `args_conv(a, b)`: `t = infer_val(head)` (L1: full grade; constants and variables are a
+   table read), then the walk above: one `whnf` of the telescope type and one `pi_cod` per
+   argument. To measure: this replaces `arg_flags`; it could be made lazy (the type is consumed
+   only if the pair reaches L3/S5, i.e. a λ on either side), which L1 does not model.
+3. `conv_lam` and `try_eta` with a type are ONE rule, `extRule` above. `try_eta`'s inference
+   of `o` and both `conv_ty` calls, and `conv_lam`'s domain comparison and body inferences,
+   are gone in typed mode.
+4. Without a type, λ/λ and η go through `convUM` (above): two full inferences and a check.
+   `NM_LAMTY`'s "infer both bodies, compare the types" is replaced by "infer one side, CHECK
+   the other against that type" (a λ body may itself be a λ and have no type value).
+5. Errors propagate out of the same-head attempt, `headOk`, η: `spf` must not be set by an
+   erring attempt, and an `ERR` there is not "no".
+6. Proof irrelevance runs in typed mode too and has no `TY` exemption in L1 (the flat layer
+   may skip it for types with a lemma "a type is never a proof", or L1 gets the flag).
+7. L6 is `reduce_nat` on closed sides only; no probe (`reduce_nat_probe`, `args_conv_probe`,
+   `NM_ABBREV`): the same-head attempt needs `reg`. `one_sided` has the projection case only.
+8. S6 (`try_receta`), S7 (`try_seta`), S8 (`try_unit`) are not in L1 (hook: `moreRule`).
+9. `pos`/`neg`: a typed verdict is valid at that type only; an untyped verdict at every type.
