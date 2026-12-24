@@ -270,7 +270,8 @@ structure CtOK' (env : Env) (ct : CTab) (cfg : LitCfg) (a : Atoms) (ns : Array N
     (ct c).lps = cv.levelParams ∧ (ct c).nlps = cv.levelParams.length ∧ (ct c).val < ns.size ∧
       absN a ns (ct c).val = value
   ctor : ∀ c cv np nf ind, env.find? (a.name c) = some (.ctorInfo cv np nf ind) →
-    (ct c).cnp = np ∧ ∀ n, n ≤ (ct c).arity ↔ (Expr.peelPis n cv.type).isSome = true
+    (ct c).cnp = np ∧ (ct c).cnf = nf ∧
+      ∀ n, n ≤ (ct c).arity ↔ (Expr.peelPis n cv.type).isSome = true
   recr : ∀ c cv mI rP isK rules, env.find? (a.name c) = some (.recInfo cv mI rP isK rules) →
     (ct c).lps = cv.levelParams ∧ (ct c).nlps = cv.levelParams.length ∧ (ct c).mi = mI ∧
       (ct c).rp = rP ∧ (∀ n, n ≤ (ct c).arity ↔ (Expr.peelPis n cv.type).isSome = true) ∧

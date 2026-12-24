@@ -386,7 +386,7 @@ reads of a constant.  The id of a constant is its NAME id.
 * `arity`: `CARITY`, the number of leading `∀` of the type node.
 * `tbl`: the projection table of a structure (`CF_TBL`): `CTCTOR`, `CTNP`, `CTNF`, and the
   length of the list `CTLPS`.
-* `cnp`: `CCNP`, a constructor's number of parameters.
+* `cnp`: `CCNP`, a constructor's number of parameters; `cnf`: `CCNF`, its number of fields.
 * `mi`, `rp`, `rules`: a recursor's major index `CMI`, rule prefix `CRP`, and its rules
   (`CRULES`, `CNRULES`). -/
 structure CEnt where
@@ -398,6 +398,7 @@ structure CEnt where
   arity : Nat := 0
   tbl : Option (Nat × Nat × Nat × Nat) := none
   cnp : Nat := 0
+  cnf : Nat := 0
   mi : Nat := 0
   rp : Nat := 0
   rules : List RuleEnt := []
