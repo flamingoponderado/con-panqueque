@@ -3,7 +3,9 @@ import ConPanqueque.NM.L2.Inj
 import ConPanqueque.NM.L2.Eval
 import ConPanqueque.NM.L2.Subst
 import ConPanqueque.NM.L2.Beta
+import ConPanqueque.NM.L2.TyKey
 import ConPanqueque.NM.L2.Tab
+import ConPanqueque.NM.L2.TyTab
 import ConPanqueque.NM.L2.Whnf
 import ConPanqueque.NM.L2.Zeta
 import ConPanqueque.NM.L2.Env

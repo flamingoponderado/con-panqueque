@@ -294,12 +294,36 @@ structure FRec where
   slots : List Nat
   deriving DecidableEq
 
+/-- **The key of a type memo.**  A value id (a row that is not a thunk or a closure), or a node
+under a trimmed frame: `T_TYT`'s key `frame << 32 | node`, which L1 reads as the thunk of the
+node over the frame, the closure for a `λ`/`∀` node (`NM.nodeKey`).  No value row is created
+for a node key. -/
+inductive TKey where
+  | val (v : Nat)
+  | node (n f : Nat)
+  deriving DecidableEq
+
+/-- **A type as inference returns it** (`NM.TVal`): a value id, or the type of the λ-closure
+of node `n` over frame `f` (a `V_LAMTY` row `(n, f)`).  L2a keeps the two apart by
+construction, as L1 does: no `T2.lamTy` is ever a value id (L2-ARCH 9.6 item 5). -/
+inductive T2 where
+  | val (v : Nat)
+  | lamTy (n f : Nat)
+  deriving DecidableEq
+
+/-- The origin of a λ-type (`NM.Pend`; the walk's `og` block and `T_TYO`): the frame of the
+root λ-type and the pending substitution as (level, value id) pairs, newest first. -/
+abbrev Pend2 := Option (Nat × List (Nat × Nat))
+
 /-- **The tables that are L1 state** (`NM/S/State.lean`, `St`), on ids; `L2/Tab.lean` relates
 them to an L1 state (`TRel`).
 
 * `wcc`, `w`, `red`: the memo columns of the value rows (`VWCC`, `VW`, `VRED`), as association
   lists in write order (newest first), like L1's.
 * `burn`: the probe budget (`G_FUEL`; `none` = `NOFUEL`).
+* `tyio`, `tyf`, `chk`: the type memos (cheap grade; full grade with the origin of a λ-type;
+  the verdicts of `check_lam` keyed by (λ node, its frame, the reduced type)), L1's tables of
+  the same names; keys are `TKey`s (`L2/TyKey.lean`).
 * `unf`: the column `VUNF` of a constant value: the body it unfolds to.  Not an L1 table (it
   memoises the pure `deltaBody`); it lives here because its row needs the environment, which
   the table relation of `L2/Tab.lean` has and the invariant of `eval`'s tables has not.
@@ -313,6 +337,9 @@ structure Tabs where
   red : List (Nat × Nat) := []
   burn : Option Nat := none
   unf : List (Nat × Nat) := []
+  tyio : List (TKey × Nat) := []
+  tyf : List (TKey × (T2 × Pend2)) := []
+  chk : List (((Nat × Nat) × Nat) × Bool) := []
 
 /-- The tables `eval` reads and writes (`L2/Eval.lean` gives their invariant, `State.COK`).
 Each memoises a pure function of ids; none is part of the store invariant `State.WF`.
