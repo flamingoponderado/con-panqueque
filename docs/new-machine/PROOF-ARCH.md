@@ -1680,9 +1680,10 @@ read_proof(v, k):  k == 0 -> unknown
                                  in its frame; ONLY THE HEAD VALUE is used)
    h CONST c us          -> datum(headProofPW(c, us))        -- at ANY arity
    h VAR(_, ty)          -> datum(type_sort(ty))
+   h PROJ s i _          -> datum(headProofPW(proj s i))     -- the field's stored type; only ever "not a proof"
    h SORT, PI, literal   -> not a proof
    h APP or THUNK        -> read_proof(h, k - 1)             -- a bound head
-   else (LAM, PROJ, dummy) -> unknown
+   else (LAM, dummy)     -> unknown
 type_sort(ty):  SORT -> never;  VAR(_, SORT u) -> zeroness(u)
    ty's spine (CONST k us; args) -> headTypePW(k, us, |args|)   -- k's stored type, |args| Pis peeled
                                                                  -- (through outParam-like wrappers), the residual a sort
@@ -1711,7 +1712,7 @@ binder's domain peeled `|as|` times must be a sort).
      `term_class_node` walks the node and looks a bound head up in the frame: the same answer
      where the head is a constant, a variable or a bound spine. NOT covered by L1 (unknown, so
      the slow path): `term_class_node` THROUGH a λ or `let` node (a λ-closure, a thunk over a
-     `let`), `proj_class`, a variable whose type is a `∀`-closure or a thunk
+     `let`), a variable whose type is a `∀`-closure or a thunk
      (`applied_type_class` at PI/THUNK, `var_applied_class` with arguments). con-leche's
      `proofPW` covers the λ/`let` descent and the `∀` type on READBACKS; on values it needs
      "the reader commutes with `instantiateList`" (con-leche has `proofPW_instantiate1`,
@@ -1808,6 +1809,10 @@ What the rule would need: `InferAt (f a) T'`, i.e. at every valuation `T'` grade
    false in a set model (an empty function space does not determine its domain or codomain).
    A syntactic simulation needs a definitional-equality judgement with transitivity and
    subject reduction, which the model proof does not have.
+
+(Items 1 to 3 are arguments on paper against the model's definitions, not Lean statements;
+the only Lean artefact is `InferSemIO.expandN`. Likewise the comparison of `substV` with the
+cheap type below.)
 
 So the rule stays 17.1 (`substV`), which is exact. **What the measurement should try instead
 (no proof change):** in L1 the value `substV(l, a, T)` and the prototype's cheap `T'` are the
