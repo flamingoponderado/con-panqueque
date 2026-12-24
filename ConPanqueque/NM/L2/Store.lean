@@ -548,7 +548,9 @@ structure State.WF (s : State) : Prop where
   vnodup : ∀ (i j : Nat) (r : VRec), s.vals[i]? = some r → s.vals[j]? = some r → i = j
   fnodup : ∀ (i j : Nat) (r : FRec), s.frames[i]? = some r → s.frames[j]? = some r → i = j
 
-/-- **Growth**: atoms grow, the three stores are extended at the end. -/
+/-- **Growth**: atoms grow, the three stores are extended at the end, and what the memo
+columns `wcc` and `w` hold for a key stays (a column of a value is written once, or again with
+the same id: `putWcc2`, `putW2` of `L2/Tab.lean`). -/
 structure State.Le (s s' : State) : Prop where
   atoms : s.atoms.Ext s'.atoms
   nodes : ∀ (n : Nat) (e : NEnt), s.nodes[n]? = some e → s'.nodes[n]? = some e
@@ -556,14 +558,18 @@ structure State.Le (s s' : State) : Prop where
   frames : ∀ (f : Nat) (fr : FRec), s.frames[f]? = some fr → s'.frames[f]? = some fr
   ct : s'.ct = s.ct
   cfg : s'.cfg = s.cfg
+  wcc : ∀ (k r : Nat), assoc k s.c.t.wcc = some r → assoc k s'.c.t.wcc = some r
+  w : ∀ (k r : Nat), assoc k s.c.t.w = some r → assoc k s'.c.t.w = some r
 
 theorem State.Le.refl (s : State) : s.Le s :=
-  ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl, rfl⟩
+  ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl, rfl, fun _ _ h => h,
+    fun _ _ h => h⟩
 
 theorem State.Le.trans {a b c : State} (h1 : a.Le b) (h2 : b.Le c) : a.Le c :=
   ⟨h1.atoms.trans h2.atoms, fun n e h => h2.nodes n e (h1.nodes n e h),
     fun n e h => h2.vals n e (h1.vals n e h), fun n e h => h2.frames n e (h1.frames n e h),
-    h2.ct.trans h1.ct, h2.cfg.trans h1.cfg⟩
+    h2.ct.trans h1.ct, h2.cfg.trans h1.cfg, fun k r h => h2.wcc k r (h1.wcc k r h),
+    fun k r h => h2.w k r (h1.w k r h)⟩
 
 theorem State.Le.vlt {s s' : State} (h : s.Le s') {i : Nat} (hi : i < s.vals.size) :
     i < s'.vals.size := by
@@ -784,7 +790,8 @@ theorem internV_spec {s s' : State} {r : VRec} {v : Nat} (hwf : s.WF)
       have hnew : ∀ i, s.vals[i]? ≠ some r := fun i hg =>
         findIx_none hi (List.mem_of_getElem? (by rw [Array.getElem?_toList]; exact hg))
       have hle : s.Le { s with vals := s.vals.push r } :=
-        ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h, rfl, rfl⟩
+        ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h, rfl, rfl,
+          fun _ _ h => h, fun _ _ h => h⟩
       refine ⟨hle, ?_, by simp, lt_of_get hwf.v0, rfl, rfl, rfl⟩
       refine ⟨hwf.atoms, hwf.nodes, get_push_old hwf.v0, ?_, ?_, ?_, hwf.fnodup⟩
       · intro id r' hg
@@ -823,11 +830,16 @@ theorem internF_c {s s' : State} {fr : FRec} {f : Nat} (h : internF fr s = .ok (
     · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
     · exact nomatch h
 
-/-- A change of the tables alone is a growth, and keeps the store invariant. -/
-theorem State.WF.setC {s : State} (hwf : s.WF) (c' : Caches) :
+/-- A change of the tables alone is a growth, if the columns `wcc` and `w` keep what they hold
+(by default: they are not touched), and keeps the store invariant. -/
+theorem State.WF.setC {s : State} (hwf : s.WF) (c' : Caches)
+    (hwcc : ∀ (k r : Nat), assoc k s.c.t.wcc = some r → assoc k c'.t.wcc = some r := by
+      exact fun _ _ h => h)
+    (hw : ∀ (k r : Nat), assoc k s.c.t.w = some r → assoc k c'.t.w = some r := by
+      exact fun _ _ h => h) :
     s.Le { s with c := c' } ∧ ({ s with c := c' } : State).WF := by
   have hle : s.Le { s with c := c' } :=
-    ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl, rfl⟩
+    ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl, rfl, hwcc, hw⟩
   exact ⟨hle, hwf.atoms, hwf.nodes, hwf.v0, fun id r h => (hwf.rows id r h).mono hle, hwf.frames,
     hwf.vnodup, hwf.fnodup⟩
 
@@ -851,7 +863,8 @@ theorem internF_spec {s s' : State} {fr : FRec} {f : Nat} (hwf : s.WF)
       have hnew : ∀ i, s.frames[i]? ≠ some fr := fun i hg =>
         findIx_none hfi (List.mem_of_getElem? (by rw [Array.getElem?_toList]; exact hg))
       have hle : s.Le { s with frames := s.frames.push fr } :=
-        ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => get_push_old h, rfl, rfl⟩
+        ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => get_push_old h, rfl, rfl,
+          fun _ _ h => h, fun _ _ h => h⟩
       refine ⟨hle, ?_, by simp, rfl, rfl, rfl⟩
       refine ⟨hwf.atoms, hwf.nodes, hwf.v0, fun id r' hg => (hwf.rows id r' hg).mono hle, ?_,
         hwf.vnodup, ?_⟩

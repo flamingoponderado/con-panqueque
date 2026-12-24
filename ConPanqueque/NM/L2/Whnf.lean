@@ -11,7 +11,11 @@ The knot is closed over the steps that are not defined here (`Steps`: one `whnf_
 the projection step, the literal step, the unfoldability test and δ), each with the statement
 that it simulates its L1 counterpart (`Steps.OK`), exactly as L1's knot is closed over its
 oracle.  `knot_sim`: for steps that satisfy their statements, the three functions simulate
-L1's at every fuel: same results, same tables (`TRel`), under `Policy.trace`.
+L1's at every fuel: same results, same tables (`TRel`), under `Policy.trace`.  `knot_simF`:
+moreover a result of `whnf_core` (`whnf`) is a FIXED POINT of the column `wcc` (`w`): not
+reducible by its tag, or held by the column for itself (`FixC`, `FixW`; `Inv.fixC`, `Inv.fixW`
+say every id of the columns is one).  `whnfS_again`: so L1's `whnf` of a result of `whnf` is
+a read.
 
 What is defined and proved here outright: the force of a thunk head, one round of `apply_all`
 (β through `betaStep2` with the origin hook, or one spine through `mkApp2`), the three memos,
@@ -23,18 +27,6 @@ namespace NM.L2
 open ConLeche
 
 /-! ## Rows and the constructors they denote -/
-
-def VRec.kind : VRec → Nat
-  | .none => 0
-  | .sort _ => 1
-  | .lit _ _ => 2
-  | .const _ _ => 3
-  | .var _ _ => 4
-  | .lam _ _ => 5
-  | .pi _ _ => 6
-  | .app _ _ => 7
-  | .proj _ _ _ => 8
-  | .thunk _ _ => 9
 
 /-- The constructor of an L1 value, numbered like the rows. -/
 def kindV : Val → Nat
@@ -48,12 +40,6 @@ def kindV : Val → Nat
   | .app .. => 7
   | .proj .. => 8
   | .thunk .. => 9
-
-/-- The row of an id (`none` outside the store). -/
-def rowD (s : State) (v : Nat) : VRec := (s.vals[v]?).getD .none
-
-theorem rowD_of {s : State} {v : Nat} {r : VRec} (h : s.vals[v]? = some r) : rowD s v = r := by
-  simp [rowD, h]
 
 theorem absV_lam {s : State} (hwf : s.WF) {v n f : Nat} (hr : s.vals[v]? = some (.lam n f)) :
     ∃ ty b, absV s v = .lam ty b (absF s f).inst (absF s f).slots := by
@@ -91,10 +77,6 @@ theorem VR.kind {s : State} {v : Nat} {X : Val} (hI : Inv s) (h : VR s v X) :
 
 theorem row_lam_of_kind {r : VRec} (h : r.kind = 5) : ∃ n f, r = .lam n f := by
   cases r <;> first | exact ⟨_, _, rfl⟩ | exact absurd h (by simp [VRec.kind])
-
-/-- `redTag` and `whnfTag` on the constructor number. -/
-def redK (k : Nat) : Bool := k == 7 || k == 8 || k == 9
-def whnfK (k : Nat) : Bool := !(k == 7 || k == 8 || k == 9 || k == 3)
 
 theorem redTag_kind (X : Val) : X.redTag = redK (kindV X) := by cases X <;> rfl
 theorem whnfTag_kind (X : Val) : X.whnfTag = whnfK (kindV X) := by cases X <;> rfl
@@ -329,6 +311,52 @@ theorem sim_memo {v : Nat} {X : Val} {get2 : K (Option Nat)} {put2 : Nat → K U
       rintro s hI ⟨hr, s', hI', rfl, hle'⟩; exact ⟨hv1.mono hI'.wf hle', hr⟩)) fun _ _ => ?_
     exact Sim.pure (by rintro s hI ⟨-, s', hI', ⟨hr, -⟩, hle'⟩; exact hr.mono hI'.wf hle')
 
+/-- A result of `whnf_core`: a fixed point of the column `wcc`; of `whnf`: of `w`. -/
+def VRc (s : State) (r : Nat) (Y : Val) : Prop := VR s r Y ∧ FixC s r
+def VRw (s : State) (r : Nat) (Y : Val) : Prop := VR s r Y ∧ FixW s r
+
+/-- A reduction function simulates L1's and returns fixed points of its column. -/
+def RedSimC (env : Env) (tr : Nat → Option Snap) (w2 : Nat → K Nat) (wS : Val → NM.M St Val) :
+    Prop :=
+  ∀ v X, Sim env tr (fun s => VR s v X) (w2 v) (wS X) VRc
+
+def RedSimW (env : Env) (tr : Nat → Option Snap) (w2 : Nat → K Nat) (wS : Val → NM.M St Val) :
+    Prop :=
+  ∀ v X, Sim env tr (fun s => VR s v X) (w2 v) (wS X) VRw
+
+theorem RedSimC.red {w2 : Nat → K Nat} {wS : Val → NM.M St Val} (h : RedSimC env tr w2 wS) :
+    RedSim env tr w2 wS := fun v X => (h v X).weaken (fun _ _ h => h) fun _ _ _ _ h => h.1
+
+theorem RedSimW.red {w2 : Nat → K Nat} {wS : Val → NM.M St Val} (h : RedSimW env tr w2 wS) :
+    RedSim env tr w2 wS := fun v X => (h v X).weaken (fun _ _ h => h) fun _ _ _ _ h => h.1
+
+/-- **The memo rule of a column with fixed points** (`wcc`, `w`): a hit returns a fixed point;
+at a miss the computed id is the key or a fixed point, and is one after the write. -/
+theorem sim_memoF {Fx : State → Nat → Prop} {v : Nat} {X : Val} {get2 : K (Option Nat)}
+    {put2 : Nat → K Unit} {c2 : K Nat} {getS : NM.M St (Option Val)}
+    {putS : Val → NM.M St Unit} {cS : NM.M St Val}
+    (hget : Sim env tr (fun s => VR s v X) get2 getS
+      fun s o o' => OptR s o o' ∧ ∀ r, o = some r → Fx s r)
+    (hc : Sim env tr (fun s => VR s v X) c2 cS fun s r Y => VR s r Y ∧ (r = v ∨ Fx s r))
+    (hput : ∀ r R, Sim env tr (fun s => VR s v X ∧ VR s r R ∧ (r = v ∨ Fx s r)) (put2 r)
+      (putS R) fun s _ _ => Fx s r) :
+    Sim env tr (fun s => VR s v X) (memo2 get2 put2 c2) (memo getS putS cS)
+      fun s r Y => VR s r Y ∧ Fx s r := by
+  unfold memo2 memo
+  refine Sim.bind hget fun o o' =>
+    Sim.fix fun s1 hI1 ⟨⟨⟨ho, hval⟩, hfx⟩, s0, hI0, hv0, hle⟩ => ?_
+  subst ho
+  have hv1 := hv0.mono hI0.wf hle
+  cases o with
+  | some r => exact Sim.pure (by rintro s hI rfl; exact ⟨⟨hval r rfl, rfl⟩, hfx r rfl⟩)
+  | none =>
+    refine Sim.bind (hc.pre (by rintro s hI rfl; exact hv1)) fun r R => ?_
+    refine Sim.bind ((hput r R).pre (by
+      rintro s hI ⟨hr, s', hI', rfl, hle'⟩; exact ⟨hv1.mono hI'.wf hle', hr.1, hr.2⟩))
+      fun _ _ => ?_
+    exact Sim.pure (by
+      rintro s hI ⟨hfx', s', hI', ⟨hr, -⟩, hle'⟩; exact ⟨hr.1.mono hI'.wf hle', hfx'⟩)
+
 /-- The force of a thunk head. -/
 theorem sim_force {w2 : Nat → K Nat} {wS : Val → NM.M St Val} (h : RedSim env tr w2 wS) :
     RedSim env tr (forceThunk2 w2) (forceThunkS wS) := by
@@ -403,11 +431,11 @@ variable {ops : AtomOps} {S : Steps} {O : OracleS St}
 
 /-- **The knot of weak-head reduction on the flat stores simulates L1's**, at every fuel: for
 steps that satisfy `Steps.OK`. -/
-theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ n : Nat,
+theorem knot_simF (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ n : Nat,
     ApSim env tr (applyAll2 ops S n) (applyAllS (Policy.trace tr) O env n) ∧
-      (∀ cheap, RedSim env tr (whnfCore2 ops S n cheap)
+      (∀ cheap, RedSimC env tr (whnfCore2 ops S n cheap)
         (whnfCoreS (Policy.trace tr) O env n cheap)) ∧
-      RedSim env tr (whnf2 ops S n) (whnfS (Policy.trace tr) O env n) := by
+      RedSimW env tr (whnf2 ops S n) (whnfS (Policy.trace tr) O env n) := by
   intro n
   induction n with
   | zero =>
@@ -428,7 +456,7 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
       | true => simp only [↓reduceIte]; exact Sim.fail
       | false =>
         simp only [Bool.false_eq_true, ↓reduceIte]
-        exact Sim.pure (by rintro s hI rfl; exact hp0)
+        exact Sim.pure (by rintro s hI rfl; exact ⟨hp0, .inl hr⟩)
     · rw [whnf2, whnfS]
       refine Sim.readL fun s0 hI0 hp0 => ?_
       rw [whnfTag_kind X, VR.kind hI0 hp0]
@@ -436,9 +464,11 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
       | false => simp only [Bool.false_eq_true, ↓reduceIte]; exact Sim.fail
       | true =>
         simp only [↓reduceIte]
-        exact Sim.pure (by rintro s hI rfl; exact hp0)
+        exact Sim.pure (by rintro s hI rfl; exact ⟨hp0, .inl hr⟩)
   | succ n ih =>
     obtain ⟨ihA, ihW, ihH⟩ := ih
+    have ihW' := fun c => (ihW c).red
+    have ihH' := ihH.red
     refine ⟨fun f args F Args => ?_, fun cheap v X => ?_, fun v X => ?_⟩
     · -- apply_all
       refine Sim.fix fun s0 hI0 ⟨hf, hargs, hA⟩ => ?_
@@ -454,7 +484,7 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
         show Sim env tr _ _
           (applyAllS (Policy.trace tr) O env (n + 1) F (absV s0 a :: rest.map (absV s0))) VR
         rw [applyAllS]
-        refine Sim.bind ((sim_force (ihW true) f F).pre (by rintro s hI rfl; exact hf))
+        refine Sim.bind ((sim_force (ihW' true) f F).pre (by rintro s hI rfl; exact hf))
           fun f' F' => ?_
         exact (sim_applyHead hops hk ihA f' a rest F' _ _).pre (by
           rintro s hI ⟨hf', s', hI', rfl, hle⟩
@@ -468,7 +498,8 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
       refine Sim.readL fun s0 hI0 hp0 => ?_
       rw [redTag_kind X, VR.kind hI0 hp0]
       cases hr : redK (rowD s0 v).kind with
-      | false => simp only [↓reduceIte]; exact Sim.pure (by rintro s hI rfl; exact hp0)
+      | false =>
+        simp only [↓reduceIte]; exact Sim.pure (by rintro s hI rfl; exact ⟨hp0, .inl hr⟩)
       | true =>
         simp only [Bool.true_eq_false, ↓reduceIte]
         have hcore : Sim env tr (fun s => VR s v X)
@@ -482,22 +513,24 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
                 fun o =>
                   match o with
                   | some nx => whnfCoreS (Policy.trace tr) O env n true nx
-                  | none => pure X) VR := by
+                  | none => pure X) (fun s r Y => VR s r Y ∧ (r = v ∨ FixC s r)) := by
           refine Sim.eqS (M.bind_assoc _ _ _).symm ?_
-          refine Sim.bind (hS.core _ _ _ _ _ _ ihA (ihW true) ihH v X) fun o o' => ?_
+          refine Sim.bind (hS.core _ _ _ _ _ _ ihA (ihW' true) ihH' v X) fun o o' => ?_
           refine Sim.fix fun s1 hI1 ⟨⟨ho, hval⟩, s0', hI0', hv0', hle⟩ => ?_
           subst ho
           cases o with
-          | none => exact Sim.pure (by rintro s hI rfl; exact hv0'.mono hI0'.wf hle)
+          | none =>
+            exact Sim.pure (by rintro s hI rfl; exact ⟨hv0'.mono hI0'.wf hle, .inl rfl⟩)
           | some nx =>
-            exact (ihW true nx _).pre (by rintro s hI rfl; exact ⟨hval nx rfl, rfl⟩)
-        refine Sim.bind ((sim_memo sim_getWcc hcore fun r R => sim_putWcc).pre (by
+            exact (ihW true nx _).weaken (by rintro s hI rfl; exact ⟨hval nx rfl, rfl⟩)
+              fun s a b _ h => ⟨h.1, .inr h.2⟩
+        refine Sim.bind ((sim_memoF sim_getWcc hcore fun r R => sim_putWcc).pre (by
           rintro s hI rfl; exact hp0)) fun cur Cur => ?_
         cases cheap with
         | true => exact Sim.pure fun s hI h => h.1
         | false =>
           simp only [Bool.false_eq_true, ↓reduceIte]
-          refine Sim.readL fun s1 hI1 ⟨hcur, _⟩ => ?_
+          refine Sim.readL fun s1 hI1 ⟨⟨hcur, hfc⟩, _⟩ => ?_
           obtain ⟨hsome, hnone⟩ := projHead2_spec hI1 hcur
           cases hph : projHead2 s1 cur with
           | none =>
@@ -506,13 +539,13 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
             rw [hha] at hk8 ⊢
             cases hd <;> first
               | exact absurd rfl hk8
-              | exact Sim.pure (by rintro s hI rfl; exact hcur)
+              | exact Sim.pure (by rintro s hI rfl; exact ⟨hcur, hfc⟩)
           | some q =>
             obtain ⟨sn, i, subj, args⟩ := q
             obtain ⟨hha, hsubj, hargs⟩ := hsome sn i subj args hph
             rw [hha]
             dsimp only
-            refine Sim.bind ((ihH subj _).pre (by rintro s hI rfl; exact ⟨hsubj, rfl⟩))
+            refine Sim.bind ((ihH' subj _).pre (by rintro s hI rfl; exact ⟨hsubj, rfl⟩))
               fun c C => ?_
             refine Sim.bindL ((hS.proj sn i c (s1.atoms.name sn) C).pre (by
               rintro s hI ⟨hc, s', hI', rfl, hle⟩
@@ -523,7 +556,9 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
             have hle13 := hle12.trans hle23
             rw [hpr]
             cases o with
-            | none => exact Sim.pure (by rintro s hI rfl; exact hcur.mono hI1'.wf hle13)
+            | none =>
+              exact Sim.pure (by
+                rintro s hI rfl; exact ⟨hcur.mono hI1'.wf hle13, hfc.mono hle13 hcur.1.2⟩)
             | some x =>
               refine Sim.bind ((ihA x args _ _).pre (by
                 rintro s hI rfl
@@ -536,25 +571,27 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
       refine Sim.readL fun s0 hI0 hp0 => ?_
       rw [whnfTag_kind X, VR.kind hI0 hp0]
       cases hw : whnfK (rowD s0 v).kind with
-      | true => simp only [↓reduceIte]; exact Sim.pure (by rintro s hI rfl; exact hp0)
+      | true =>
+        simp only [↓reduceIte]; exact Sim.pure (by rintro s hI rfl; exact ⟨hp0, .inl hw⟩)
       | false =>
         simp only [Bool.false_eq_true, ↓reduceIte]
-        refine (sim_memo sim_getW ?_ fun r R => sim_putW).pre (by rintro s hI rfl; exact hp0)
-        refine Sim.bind (ihW false v X) fun e1 E1 => ?_
+        refine (sim_memoF sim_getW ?_ fun r R => sim_putW).pre (by rintro s hI rfl; exact hp0)
+        refine Sim.bind (ihW' false v X) fun e1 E1 => ?_
         refine Sim.fix fun s1 hI1 ⟨he1, s0', hI0', hv0', hle⟩ => ?_
         have hv1 := hv0'.mono hI0'.wf hle
         by_cases he : e1 = v
         · have hE : E1 = X := by rw [← he1.2, ← hv1.2, he]
           subst he hE
           simp only [ne_eq, not_true_eq_false, ↓reduceIte]
-          refine Sim.bind ((hS.lit _ _ ihH e1 E1).pre (by rintro s hI rfl; exact hv1))
+          refine Sim.bind ((hS.lit _ _ ihH' e1 E1).pre (by rintro s hI rfl; exact hv1))
             fun o o' => ?_
           refine Sim.fix fun s2 hI2 ⟨⟨ho, hval⟩, s1', hI1', hs1, hle12⟩ => ?_
           subst ho hs1
           have hv2 := hv1.mono hI1'.wf hle12
           cases o with
           | some e2 =>
-            exact (ihH e2 _).pre (by rintro s hI rfl; exact ⟨hval e2 rfl, rfl⟩)
+            exact (ihH e2 _).weaken (by rintro s hI rfl; exact ⟨hval e2 rfl, rfl⟩)
+              fun s a b _ h => ⟨h.1, .inr h.2⟩
           | none =>
             refine Sim.bindL ((hS.unf e1 E1).pre (by rintro s hI rfl; exact hv2)) fun u => ?_
             refine Sim.fix fun s3 hI3 ⟨hu, s2', hI2', hs2, hle23⟩ => ?_
@@ -564,7 +601,7 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
             | none =>
               rw [hd] at hu
               subst hu
-              exact Sim.pure (by rintro s hI rfl; exact hv3)
+              exact Sim.pure (by rintro s hI rfl; exact ⟨hv3, .inl rfl⟩)
             | some p =>
               obtain ⟨B, Args⟩ := p
               rw [hd] at hu
@@ -582,15 +619,57 @@ theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀ 
               refine Sim.bind ((sim_memo sim_getRed hdelta fun r R => sim_putRed.pre (by
                 rintro s hI ⟨h1, h2⟩; exact ⟨h1, h2, by rw [hd]; rfl⟩)).pre (by
                   rintro s hI rfl; exact hv3)) fun e2 E2 => ?_
-              exact (ihH e2 E2).pre fun s hI h => h.1
+              exact (ihH e2 E2).weaken (fun s hI h => h.1) fun s a b _ h => ⟨h.1, .inr h.2⟩
         · have hE : E1 ≠ X := by
             rw [← he1.2, ← hv1.2]
             exact fun h => he ((absV_eq_iff hI1.wf hI1.inj he1.1.2 hv1.1.2).mp h)
           simp only [ne_eq, he, hE, not_false_eq_true, ↓reduceIte]
-          exact (ihH e1 E1).pre (by rintro s hI rfl; exact he1)
+          exact (ihH e1 E1).weaken (by rintro s hI rfl; exact he1)
+            fun s a b _ h => ⟨h.1, .inr h.2⟩
+
+/-- **The knot simulates L1's** (the statement without the fixed points). -/
+theorem knot_sim (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) (n : Nat) :
+    ApSim env tr (applyAll2 ops S n) (applyAllS (Policy.trace tr) O env n) ∧
+      (∀ cheap, RedSim env tr (whnfCore2 ops S n cheap)
+        (whnfCoreS (Policy.trace tr) O env n cheap)) ∧
+      RedSim env tr (whnf2 ops S n) (whnfS (Policy.trace tr) O env n) :=
+  have h := knot_simF hops hk hS n
+  ⟨h.1, fun c => (h.2.1 c).red, h.2.2.red⟩
+
+/-! ## `whnf` of a fixed point is a read (L2-ARCH 9.6 item 9) -/
+
+/-- **L1: `whnf` of a value in weak-head form by its tag, or that the table `w` maps to
+itself, returns it and leaves the state alone** (no write, no policy point, no budget). -/
+theorem whnfS_fix {P : Policy} {n : Nat} {W : Val} {t : St}
+    (h : W.whnfTag = true ∨ (0 < n ∧ assoc W t.w = some W)) :
+    whnfS P O env n W t = .ok W t := by
+  by_cases ht : W.whnfTag = true
+  · cases n with
+    | zero => rw [whnfS]; simp only [ht, ↓reduceIte]; rfl
+    | succ m => rw [whnfS]; simp only [ht, ↓reduceIte]; rfl
+  · rcases h with h | ⟨hn, h⟩
+    · exact absurd h ht
+    · obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+      rw [whnfS]
+      simp only [ht, Bool.false_eq_true, ↓reduceIte]
+      unfold memo
+      show M.bind (getW W) _ t = _
+      unfold M.bind getW
+      simp only [h]
+      rfl
+
+/-- **`whnf` of a result of `whnf` is a read**: on the L1 side of a simulation, a second
+`whnfS` of a fixed point of the column `w` returns it in the same state.  (`checkLamS` reduces
+the type `checkS` has already reduced; `check_lam` of `13_tc.pk` does not.) -/
+theorem whnfS_again {s : State} {t : St} (hI : Inv s) (hT : TRel env s t) {w n : Nat} {W : Val}
+    (hw : VR s w W) (hf : FixW s w) (hn : 0 < n) :
+    whnfS (Policy.trace tr) O env n W t = .ok W t := by
+  refine whnfS_fix (hf.elim (fun h => .inl ?_) fun h => .inr ⟨hn, ?_⟩)
+  · rw [whnfTag_kind, VR.kind hI hw]; exact h
+  · rw [hT.w, ← hw.2, assoc_map_abs hI hI.w hw.1, h]; rfl
 
 end Sims
 
 end NM.L2
 
-#print axioms NM.L2.knot_sim
+#print axioms NM.L2.knot_simF

@@ -547,6 +547,18 @@ theorem knot_sim' {ops : AtomOps} {io : InstOps} {lo : LitOps} {Sb : Sub} {O : O
       RedSim env tr (whnf2 ops (steps ops io lo Sb k) n) (whnfS (Policy.trace tr) O env n) :=
   knot_sim hops hk (steps_ok hops hk hio hlo hSb k) n
 
+/-- The same with the fixed points: a result of `whnf_core` (`whnf`) is a fixed point of the
+column `wcc` (`w`). -/
+theorem knot_simF' {ops : AtomOps} {io : InstOps} {lo : LitOps} {Sb : Sub} {O : OracleS St}
+    (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hlo : lo.OK) (hSb : Sb.OK env tr O)
+    (k n : Nat) :
+    ApSim env tr (applyAll2 ops (steps ops io lo Sb k) n)
+        (applyAllS (Policy.trace tr) O env n) ∧
+      (∀ cheap, RedSimC env tr (whnfCore2 ops (steps ops io lo Sb k) n cheap)
+        (whnfCoreS (Policy.trace tr) O env n cheap)) ∧
+      RedSimW env tr (whnf2 ops (steps ops io lo Sb k) n) (whnfS (Policy.trace tr) O env n) :=
+  knot_simF hops hk (steps_ok hops hk hio hlo hSb k) n
+
 end Sims
 
 end NM.L2

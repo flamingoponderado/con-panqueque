@@ -81,8 +81,12 @@ theorem RCov.plain {s s' : State} (hwf : s.WF) (hle : s.Le s') (h : RCov s) (hp 
     RCov s' := fun id r hr =>
   (hp id r hr).elim (fun h0 => (h id r h0).mono hwf hle h0) RowCov.of_plain
 
-theorem RCov.setC {s : State} (hwf : s.WF) (h : RCov s) (c' : Caches) :
-    RCov { s with c := c' } := h.plain hwf (hwf.setC c').1 (Plain.of_vals rfl)
+theorem RCov.setC {s : State} (hwf : s.WF) (h : RCov s) (c' : Caches)
+    (hwcc : ∀ (k r : Nat), assoc k s.c.t.wcc = some r → assoc k c'.t.wcc = some r := by
+      exact fun _ _ h => h)
+    (hw : ∀ (k r : Nat), assoc k s.c.t.w = some r → assoc k c'.t.w = some r := by
+      exact fun _ _ h => h) :
+    RCov { s with c := c' } := h.plain hwf (hwf.setC c' hwcc hw).1 (Plain.of_vals rfl)
 
 theorem internV_rows {s s' : State} {r : VRec} {v : Nat} (h : internV r s = .ok (v, s')) :
     ∀ (id : Nat) (r' : VRec), s'.vals[id]? = some r' → s.vals[id]? = some r' ∨ r' = r := by
@@ -104,7 +108,8 @@ theorem internV_le {s s' : State} {r : VRec} {v : Nat} (h : internV r s = .ok (v
   · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); exact .refl _
   · split at h
     · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-      exact ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h, rfl, rfl⟩
+      exact ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h, rfl, rfl,
+        fun _ _ h => h, fun _ _ h => h⟩
     · exact nomatch h
 
 theorem internV_plain {s s' : State} {r : VRec} {v : Nat} (hr : r.isClos = false)

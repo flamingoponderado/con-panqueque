@@ -115,6 +115,70 @@ def VR (s : State) (v : Nat) (x : Val) : Prop := VOK s v ∧ absV s v = x
 def VRs (s : State) (vs : List Nat) (xs : List Val) : Prop :=
   (∀ v ∈ vs, VOK s v) ∧ vs.map (absV s) = xs
 
+/-! ## Rows, and the fixed points of the columns `wcc` and `w` -/
+
+def VRec.kind : VRec → Nat
+  | .none => 0
+  | .sort _ => 1
+  | .lit _ _ => 2
+  | .const _ _ => 3
+  | .var _ _ => 4
+  | .lam _ _ => 5
+  | .pi _ _ => 6
+  | .app _ _ => 7
+  | .proj _ _ _ => 8
+  | .thunk _ _ => 9
+
+/-- The row of an id (`none` outside the store). -/
+def rowD (s : State) (v : Nat) : VRec := (s.vals[v]?).getD .none
+
+theorem rowD_of {s : State} {v : Nat} {r : VRec} (h : s.vals[v]? = some r) : rowD s v = r := by
+  simp [rowD, h]
+
+/-- `redTag` and `whnfTag` on the constructor number. -/
+def redK (k : Nat) : Bool := k == 7 || k == 8 || k == 9
+def whnfK (k : Nat) : Bool := !(k == 7 || k == 8 || k == 9 || k == 3)
+
+
+/-- **`r` is a fixed point of the column `wcc`**: not reducible by its tag, or the column holds
+`r` for `r`.  Every id the column holds is one (`Inv.fixC`), so `whnf_core` of a result of
+`whnf_core` is a read (L2-ARCH decision 12 (b)). -/
+def FixC (s : State) (r : Nat) : Prop :=
+  redK (rowD s r).kind = false ∨ assoc r s.c.t.wcc = some r
+
+/-- The same for the column `w` and `whnf`. -/
+def FixW (s : State) (r : Nat) : Prop :=
+  whnfK (rowD s r).kind = true ∨ assoc r s.c.t.w = some r
+
+theorem rowD_le {s s' : State} (hle : s.Le s') {v : Nat} (hv : v < s.vals.size) :
+    rowD s' v = rowD s v := by
+  obtain ⟨r, hr⟩ := get_of_lt hv
+  rw [rowD_of hr, rowD_of (hle.vals v r hr)]
+
+theorem FixC.mono {s s' : State} {v : Nat} (hle : s.Le s') (hv : v < s.vals.size)
+    (h : FixC s v) : FixC s' v :=
+  h.elim (fun h => .inl (by rw [rowD_le hle hv]; exact h)) fun h => .inr (hle.wcc _ _ h)
+
+theorem FixW.mono {s s' : State} {v : Nat} (hle : s.Le s') (hv : v < s.vals.size)
+    (h : FixW s v) : FixW s' v :=
+  h.elim (fun h => .inl (by rw [rowD_le hle hv]; exact h)) fun h => .inr (hle.w _ _ h)
+
+/-- A column write that keeps what the column holds: the key is new, or it holds this id. -/
+theorem assoc_cons_keep {v r : Nat} {l : List (Nat × Nat)}
+    (hg : assoc v l = none ∨ assoc v l = some r) {k r' : Nat} (h : assoc k l = some r') :
+    assoc k ((v, r) :: l) = some r' := by
+  rw [assoc]
+  split
+  · rename_i hk
+    subst hk
+    rcases hg with hg | hg
+    · rw [hg] at h; exact nomatch h
+    · rw [hg] at h; exact h
+  · exact h
+
+theorem assoc_cons_self {v r : Nat} {l : List (Nat × Nat)} : assoc v ((v, r) :: l) = some r := by
+  simp [assoc]
+
 /-- **The invariant of the stateful L2 machine.** -/
 structure Inv (s : State) : Prop where
   wf : s.WF
@@ -126,6 +190,8 @@ structure Inv (s : State) : Prop where
   unf : ∀ p ∈ s.c.t.unf, VOK s p.1 ∧ VOK s p.2
   ty : TyInv s
   cov : RCov s
+  fixC : ∀ (k r : Nat), assoc k s.c.t.wcc = some r → FixC s r
+  fixW : ∀ (k r : Nat), assoc k s.c.t.w = some r → FixW s r
 
 /-- **Every value id denotes a well-formed value.** -/
 theorem Inv.vwf {s : State} (h : Inv s) (v : Nat) : (absV s v).WF := h.cov.wf h.wf v
@@ -265,11 +331,13 @@ theorem absOrg_le {s s' : State} (hwf : s.WF) (hc : s.COK) (hle : s.Le s')
 /-- The invariant after a growth of the stores that leaves the memo columns alone. -/
 theorem Inv.grow {s s' : State} (h : Inv s) (hle : s.Le s') (hwf : s'.WF) (hc : s'.COK)
     (hinj : s'.atoms.Inj) (ht : s'.c.t = s.c.t) (hcov : RCov s') : Inv s' := by
-  refine ⟨hwf, hc, hinj, ?_, ?_, ?_, ?_, h.ty.grow hle ht, hcov⟩ <;> rw [ht]
+  refine ⟨hwf, hc, hinj, ?_, ?_, ?_, ?_, h.ty.grow hle ht, hcov, ?_, ?_⟩ <;> rw [ht]
   · exact fun p hp => ⟨(h.wcc p hp).1.mono hle, (h.wcc p hp).2.mono hle⟩
   · exact fun p hp => ⟨(h.w p hp).1.mono hle, (h.w p hp).2.mono hle⟩
   · exact fun p hp => ⟨(h.red p hp).1.mono hle, (h.red p hp).2.mono hle⟩
   · exact fun p hp => ⟨(h.unf p hp).1.mono hle, (h.unf p hp).2.mono hle⟩
+  · exact fun k r hk => (h.fixC k r hk).mono hle (h.wcc _ (assoc_mem hk)).2.2
+  · exact fun k r hk => (h.fixW k r hk).mono hle (h.w _ (assoc_mem hk)).2.2
 
 theorem absP_le {s s' : State} (hwf : s.WF) (hle : s.Le s') {l : List (Nat × Nat)}
     (hl : ∀ p ∈ l, VOK s p.1 ∧ VOK s p.2) : l.map (absP s') = l.map (absP s) :=
@@ -436,6 +504,17 @@ theorem Sim.bindL {pre : State → Prop} {m2 : K α} {f2 : α → K γ} {mS : NM
   exact Sim.bind (fS := fun _ => mS) h1' fun a b' =>
     Sim.fix fun s1 _ hp1 => (h2 a).pre (by rintro s _ rfl; exact ⟨hp1.1.1 ▸ hp1.1.2, hp1.2⟩)
 
+/-- **The L1 side may be replaced by a computation that agrees with it on the related
+states** (an L1 step that is a read there, and that the flat machine does not perform). -/
+theorem Sim.stepS {pre : State → Prop} {m2 : K α} {mS mS' : NM.M St β}
+    {R : State → α → β → Prop}
+    (he : ∀ s t, Inv s → pre s → TRel env s t → mS t = mS' t)
+    (h : Sim env tr pre m2 mS' R) : Sim env tr pre m2 mS R := by
+  intro s t hI hp hT
+  have g := h s t hI hp hT
+  rw [he s t hI hp hT]
+  exact g
+
 /-- A read of the L2 state against a pure L1 value. -/
 theorem Sim.read {pre : State → Prop} {f : State → α} {b : β} {R : State → α → β → Prop}
     (h : ∀ s, Inv s → pre s → R s (f s) b) :
@@ -567,12 +646,13 @@ theorem absOrg_setT (f : Tabs → Tabs) (s : State) : absOrg (setT f s) = absOrg
   rw [absV_setT, hF]
   rfl
 
-theorem RCov.setT {s : State} (h : RCov s) (hwf : s.WF) (f : Tabs → Tabs) : RCov (setT f s) :=
-  h.setC hwf _
-
-theorem setT_spec {s : State} (hwf : s.WF) (hc : s.COK) (f : Tabs → Tabs) :
+theorem setT_spec {s : State} (hwf : s.WF) (hc : s.COK) (f : Tabs → Tabs)
+    (hwcc : ∀ (k r : Nat), assoc k s.c.t.wcc = some r → assoc k (f s.c.t).wcc = some r := by
+      exact fun _ _ h => h)
+    (hw : ∀ (k r : Nat), assoc k s.c.t.w = some r → assoc k (f s.c.t).w = some r := by
+      exact fun _ _ h => h) :
     s.Le (setT f s) ∧ (setT f s).WF ∧ (setT f s).COK := by
-  obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with t := f s.c.t }
+  obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with t := f s.c.t } hwcc hw
   exact ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => (hc.lc p hp).mono hwf hle,
     fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle⟩
 
@@ -580,6 +660,15 @@ theorem absF_setT (f : Tabs → Tabs) (s : State) (x : Nat) : absF (setT f s) x 
   unfold absF
   rw [show absV (setT f s) = absV s from funext (absV_setT f s)]
   rfl
+
+/-- Coverage does not read the memo columns. -/
+theorem RCov.setT {s : State} (h : RCov s) (_hwf : s.WF) (f : Tabs → Tabs) :
+    RCov (L2.setT f s) :=
+  fun id r hr => by
+    have h0 : RowCov s r := h id r hr
+    cases r <;> first
+      | trivial
+      | (show Covers _ (absF (L2.setT f s) _).slots; rw [absF_setT]; exact h0)
 
 theorem absKey_setT (f : Tabs → Tabs) (s : State) (k : TKey) :
     absKey (setT f s) k = absKey s k := by
@@ -635,14 +724,35 @@ theorem TyRel.setT {s : State} {t : St} (h : TyRel s t) (f : Tabs → Tabs)
   · rw [absTf_setT]; show t.tyf = (f s.c.t).tyf.map _; rw [e2]; exact h.tyf
   · rw [absCk_setT]; show t.chk = (f s.c.t).chk.map _; rw [e3]; exact h.chk
 
+/-- The fixed points after a change of other columns. -/
+theorem Inv.fixC_setT {s : State} (hI : Inv s) (f : Tabs → Tabs)
+    (e : (f s.c.t).wcc = s.c.t.wcc) :
+    ∀ (k r : Nat), assoc k (setT f s).c.t.wcc = some r → FixC (setT f s) r := by
+  intro k r hk
+  have hk' : assoc k (f s.c.t).wcc = some r := hk
+  rw [e] at hk'
+  rcases hI.fixC k r hk' with h | h
+  · exact .inl h
+  · exact .inr (by show assoc r (f s.c.t).wcc = some r; rw [e]; exact h)
+
+theorem Inv.fixW_setT {s : State} (hI : Inv s) (f : Tabs → Tabs) (e : (f s.c.t).w = s.c.t.w) :
+    ∀ (k r : Nat), assoc k (setT f s).c.t.w = some r → FixW (setT f s) r := by
+  intro k r hk
+  have hk' : assoc k (f s.c.t).w = some r := hk
+  rw [e] at hk'
+  rcases hI.fixW k r hk' with h | h
+  · exact .inl h
+  · exact .inr (by show assoc r (f s.c.t).w = some r; rw [e]; exact h)
+
 /-- **A write to a type memo**: the invariant, given the type memos' own. -/
 theorem Inv.setTy {s : State} (hI : Inv s) (f : Tabs → Tabs)
     (e1 : (f s.c.t).wcc = s.c.t.wcc) (e2 : (f s.c.t).w = s.c.t.w)
     (e3 : (f s.c.t).red = s.c.t.red) (e4 : (f s.c.t).unf = s.c.t.unf)
     (hty : TyInv (setT f s)) : Inv (setT f s) := by
-  obtain ⟨-, hwf, hc⟩ := setT_spec hI.wf hI.cok f
+  obtain ⟨-, hwf, hc⟩ := setT_spec hI.wf hI.cok f (fun _ _ h => e1 ▸ h) (fun _ _ h => e2 ▸ h)
   exact ⟨hwf, hc, hI.inj, fun p hp => hI.wcc p (e1 ▸ hp), fun p hp => hI.w p (e2 ▸ hp),
-    fun p hp => hI.red p (e3 ▸ hp), fun p hp => hI.unf p (e4 ▸ hp), hty, hI.cov.setT hI.wf _⟩
+    fun p hp => hI.red p (e3 ▸ hp), fun p hp => hI.unf p (e4 ▸ hp), hty, hI.cov.setT hI.wf _,
+    hI.fixC_setT f e1, hI.fixW_setT f e2⟩
 
 /-- **A write to a type memo**: the relation, given the type memos' own; the L1 state `t'`
 has the other tables of `t`. -/
@@ -686,11 +796,18 @@ def getWcc2 (v : Nat) : K (Option Nat) := K.read fun s => assoc v s.c.t.wcc
 def getW2 (v : Nat) : K (Option Nat) := K.read fun s => assoc v s.c.t.w
 def getRed2 (v : Nat) : K (Option Nat) := K.read fun s => assoc v s.c.t.red
 
-/-- A column write: the entry, then L1's policy point. -/
+/-- A column write: the entry, then L1's policy point.  The columns `wcc` and `w` are written
+for a key that has no entry, or again with the id they hold; a write of ANOTHER id is an
+internal error (L2-ARCH decision 17: L1 would hide the earlier entry, and the fixed points of
+the column, which the loops of `12_red.pk` rely on, would be lost). -/
 def putWcc2 (v r : Nat) : K Unit := fun s =>
-  .ok () (setT (fun t => { t with wcc := (v, r) :: t.wcc }) s) [absOrg s]
+  if assoc v s.c.t.wcc = none ∨ assoc v s.c.t.wcc = some r then
+    .ok () (setT (fun t => { t with wcc := (v, r) :: t.wcc }) s) [absOrg s]
+  else .err .internal
 def putW2 (v r : Nat) : K Unit := fun s =>
-  .ok () (setT (fun t => { t with w := (v, r) :: t.w }) s) [absOrg s]
+  if assoc v s.c.t.w = none ∨ assoc v s.c.t.w = some r then
+    .ok () (setT (fun t => { t with w := (v, r) :: t.w }) s) [absOrg s]
+  else .err .internal
 def putRed2 (v r : Nat) : K Unit := fun s =>
   .ok () (setT (fun t => { t with red := (v, r) :: t.red }) s) [absOrg s]
 
@@ -708,16 +825,21 @@ variable {env : Env} {tr : Nat → Option Snap}
 def OptR (s : State) (o : Option Nat) (o' : Option Val) : Prop :=
   o' = o.map (absV s) ∧ ∀ r, o = some r → VOK s r
 
+/-- A read of `wcc`: the same answer, a value id, and a fixed point of the column. -/
 theorem sim_getWcc {v : Nat} {x : Val} :
-    Sim env tr (fun s => VR s v x) (getWcc2 v) (getWcc x) OptR := by
+    Sim env tr (fun s => VR s v x) (getWcc2 v) (getWcc x)
+      fun s o o' => OptR s o o' ∧ ∀ r, o = some r → FixC s r := by
   intro s t hI hp hT _
-  refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_, fun r hr => (hI.wcc _ (assoc_mem hr)).2⟩
+  refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ⟨?_, fun r hr => (hI.wcc _ (assoc_mem hr)).2⟩,
+    fun r hr => hI.fixC v r hr⟩
   rw [hT.wcc, ← hp.2, assoc_map_abs hI hI.wcc hp.1]
 
 theorem sim_getW {v : Nat} {x : Val} :
-    Sim env tr (fun s => VR s v x) (getW2 v) (getW x) OptR := by
+    Sim env tr (fun s => VR s v x) (getW2 v) (getW x)
+      fun s o o' => OptR s o o' ∧ ∀ r, o = some r → FixW s r := by
   intro s t hI hp hT _
-  refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_, fun r hr => (hI.w _ (assoc_mem hr)).2⟩
+  refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ⟨?_, fun r hr => (hI.w _ (assoc_mem hr)).2⟩,
+    fun r hr => hI.fixW v r hr⟩
   rw [hT.w, ← hp.2, assoc_map_abs hI hI.w hp.1]
 
 theorem sim_getRed {v : Nat} {x : Val} :
@@ -730,15 +852,37 @@ theorem trace_keep {tr : Nat → Option Snap} {st : St} (h : tr st.clk = some st
     (Policy.trace tr).f st = { st with clk := st.clk + 1 } := by
   rw [trace_f h fun _ hp => hp]
 
+/-- **The write of `wcc`** of an id that is the key or a fixed point of the column: the column
+keeps what it holds, and its ids stay fixed points. -/
 theorem sim_putWcc {v r : Nat} {x y : Val} :
-    Sim env tr (fun s => VR s v x ∧ VR s r y) (putWcc2 v r) (putWcc (Policy.trace tr) x y)
-      fun _ _ _ => True := by
-  intro s t hI hp hT hag
-  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with wcc := (v, r) :: t.wcc }
+    Sim env tr (fun s => VR s v x ∧ VR s r y ∧ (r = v ∨ FixC s r)) (putWcc2 v r)
+      (putWcc (Policy.trace tr) x y) fun s _ _ => FixC s r := by
+  intro s t hI hp hT
+  unfold putWcc2
+  by_cases hg : assoc v s.c.t.wcc = none ∨ assoc v s.c.t.wcc = some r
+  case neg => rw [ite_cond_eq_false _ _ (eq_false hg)]; exact trivial
+  rw [ite_cond_eq_true _ _ (eq_true hg)]
+  intro hag
+  have hp : (VR s v x ∧ VR s r y) ∧ (r = v ∨ FixC s r) := ⟨⟨hp.1, hp.2.1⟩, hp.2.2⟩
+  obtain ⟨hp, hfx⟩ := hp
+  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok (fun t => { t with wcc := (v, r) :: t.wcc })
+    (fun _ _ h => assoc_cons_keep hg h)
   have hag' := agree_one hag
   rw [← hT.org] at hag'
-  refine ⟨⟨hwf, hc, hI.inj, fun p hp' => ?_, hI.w, hI.red, hI.unf, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _⟩, hle, (),
-    { t with wcc := (x, y) :: t.wcc, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
+  have hfix : ∀ r', FixC s r' → FixC (setT (fun t => { t with wcc := (v, r) :: t.wcc }) s) r' :=
+    fun r' h => h.elim .inl fun h => .inr (assoc_cons_keep hg h)
+  have hfr : FixC (setT (fun t => { t with wcc := (v, r) :: t.wcc }) s) r :=
+    hfx.elim (fun e => .inr (by rw [e]; exact assoc_cons_self)) (hfix r)
+  have hfk : ∀ (k r' : Nat), assoc k ((v, r) :: s.c.t.wcc) = some r' →
+      FixC (setT (fun t => { t with wcc := (v, r) :: t.wcc }) s) r' := by
+    intro k r' hk'
+    rw [assoc] at hk'
+    split at hk'
+    · obtain rfl := Option.some.inj hk'; exact hfr
+    · exact hfix r' (hI.fixC k r' hk')
+  refine ⟨⟨hwf, hc, hI.inj, fun p hp' => ?_, hI.w, hI.red, hI.unf, hI.ty.setT _ rfl rfl rfl,
+    hI.cov.setT hI.wf _, hfk, hI.fixW_setT _ rfl⟩, hle, (),
+    { t with wcc := (x, y) :: t.wcc, clk := t.clk + 1 }, ?_, ?_, rfl, hfr⟩
   · rcases List.mem_cons.mp hp' with rfl | hp'
     · exact ⟨hp.1.1, hp.2.1⟩
     · exact hI.wcc p hp'
@@ -754,14 +898,34 @@ theorem sim_putWcc {v r : Nat} {x y : Val} :
     rw [hT.wcc]; unfold absP; rw [hp.1.2, hp.2.2]
 
 theorem sim_putW {v r : Nat} {x y : Val} :
-    Sim env tr (fun s => VR s v x ∧ VR s r y) (putW2 v r) (putW (Policy.trace tr) x y)
-      fun _ _ _ => True := by
-  intro s t hI hp hT hag
-  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with w := (v, r) :: t.w }
+    Sim env tr (fun s => VR s v x ∧ VR s r y ∧ (r = v ∨ FixW s r)) (putW2 v r)
+      (putW (Policy.trace tr) x y) fun s _ _ => FixW s r := by
+  intro s t hI hp hT
+  unfold putW2
+  by_cases hg : assoc v s.c.t.w = none ∨ assoc v s.c.t.w = some r
+  case neg => rw [ite_cond_eq_false _ _ (eq_false hg)]; exact trivial
+  rw [ite_cond_eq_true _ _ (eq_true hg)]
+  intro hag
+  have hp : (VR s v x ∧ VR s r y) ∧ (r = v ∨ FixW s r) := ⟨⟨hp.1, hp.2.1⟩, hp.2.2⟩
+  obtain ⟨hp, hfx⟩ := hp
+  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok (fun t => { t with w := (v, r) :: t.w })
+    (fun _ _ h => h) (fun _ _ h => assoc_cons_keep hg h)
   have hag' := agree_one hag
   rw [← hT.org] at hag'
-  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, fun p hp' => ?_, hI.red, hI.unf, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _⟩, hle, (),
-    { t with w := (x, y) :: t.w, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
+  have hfix : ∀ r', FixW s r' → FixW (setT (fun t => { t with w := (v, r) :: t.w }) s) r' :=
+    fun r' h => h.elim .inl fun h => .inr (assoc_cons_keep hg h)
+  have hfr : FixW (setT (fun t => { t with w := (v, r) :: t.w }) s) r :=
+    hfx.elim (fun e => .inr (by rw [e]; exact assoc_cons_self)) (hfix r)
+  have hfk : ∀ (k r' : Nat), assoc k ((v, r) :: s.c.t.w) = some r' →
+      FixW (setT (fun t => { t with w := (v, r) :: t.w }) s) r' := by
+    intro k r' hk'
+    rw [assoc] at hk'
+    split at hk'
+    · obtain rfl := Option.some.inj hk'; exact hfr
+    · exact hfix r' (hI.fixW k r' hk')
+  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, fun p hp' => ?_, hI.red, hI.unf, hI.ty.setT _ rfl rfl rfl,
+    hI.cov.setT hI.wf _, hI.fixC_setT _ rfl, hfk⟩, hle, (),
+    { t with w := (x, y) :: t.w, clk := t.clk + 1 }, ?_, ?_, rfl, hfr⟩
   · rcases List.mem_cons.mp hp' with rfl | hp'
     · exact ⟨hp.1.1, hp.2.1⟩
     · exact hI.w p hp'
@@ -784,7 +948,8 @@ theorem sim_putRed {v r : Nat} {x y : Val} :
   obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with red := (v, r) :: t.red }
   have hag' := agree_one hag
   rw [← hT.org] at hag'
-  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, fun p hp' => ?_, hI.unf, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _⟩, hle, (),
+  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, fun p hp' => ?_, hI.unf, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _,
+    hI.fixC_setT _ rfl, hI.fixW_setT _ rfl⟩, hle, (),
     { t with red := (x, y) :: t.red, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
   · rcases List.mem_cons.mp hp' with rfl | hp'
     · exact ⟨hp.1.1, hp.2.1.1⟩
@@ -819,7 +984,8 @@ theorem sim_tick {pre : State → Prop} :
     | succ k =>
       obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with burn := some k }
       have hP := absP_setT (fun t => { t with burn := some k }) s
-      exact fun _ => ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, hI.unf, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _⟩, hle, (),
+      exact fun _ => ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, hI.unf, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _,
+    hI.fixC_setT _ rfl, hI.fixW_setT _ rfl⟩, hle, (),
         { t with burn := some k },
         by unfold tick; rw [hb], ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w,
           by rw [hP]; exact hT.red, by rw [absOrg_setT]; exact hT.org, rfl, fun p hp' => by
@@ -838,7 +1004,8 @@ theorem sim_putUnf {h b : Nat} {c : Name} {us : List Level} :
   intro s t hI hp hT _
   obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with unf := (h, b) :: t.unf }
   have hP := absP_setT (fun t => { t with unf := (h, b) :: t.unf }) s
-  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, fun p hp' => ?_, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _⟩, hle, (), t, rfl,
+  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, fun p hp' => ?_, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _,
+    hI.fixC_setT _ rfl, hI.fixW_setT _ rfl⟩, hle, (), t, rfl,
     ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w, by rw [hP]; exact hT.red,
       by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => by
         rw [absV_setT]; exact hT.dred p hp', fun p hp' => ?_, hT.ct, (hT.ty.setT _ rfl rfl rfl).st rfl rfl rfl⟩, rfl, trivial⟩
