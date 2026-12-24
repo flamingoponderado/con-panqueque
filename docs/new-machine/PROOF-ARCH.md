@@ -67,9 +67,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Lit.lean` | `litToCtor`, `reduceNat` (`Nat.succ`, binary operations), `reduceByte`, `reduceLit`, `projLit` (string and byte array literals), `strOfListVal` | done (389) |
 | `NM/Rescue.lean` | `peekCtor`, `rescueK`, `rescueEta`, `majorToCtor`, `Val.neverPi`, `InferSemIO.red` | done (401) |
 | `NM/Whnf.lean` | `coreStep`, `prepareMajor`, `deltaStep`, `unfoldable`, `applyAllM`/`whnfCoreM`/`whnfM` over fuel, `machine_sound`, `whnf_sound` | done (529), memo-free |
-| `NM/State.lean` | machine state, monad, `Inv`, `stable`, `mono`, supports | to do |
 | `NM/OracleKit.lean` | `InferAt.toIO`, `PtAt.of_full`, `PtAt.of_io`, `case3Static` with `case3Static_sound` | done (86) |
-| `NM/WhnfMemo.lean` | `whnfCore`, `whnf`, `unfold` WITH the memos `wcc`, `w`, `red`, `unf` over `NM/State` | to do |
 | `NM/InferKit.lean` | model side of the typing rules: `GradedSem`, `SameSem`, `ChkSem` lemmas (`Infer.app_chk`, `SameSem.beta`, `SameSem.zeta`, `GradedSem.lam`, `ChkSem.lam`, `ChkSem.red`, `ChkSem.of_infer`), their `…At` forms and monotonicity | done (254) |
 | `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `walkM` (telescope walk), `inferLet`, `checkLam`, each with its soundness | done (625) |
 | `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
@@ -82,7 +80,25 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Unit.lean` | `unitLikeM` (`unit_like`: a `∀` into a unit-like type; an η family whose fields are propositions or unit-like), `propTypeM`, `unitFieldsM`, `unitShapeM`, `unitLikeM_sound : UlFn m (unitLikeM env wh inf f)` (con-leche's `UnitLikeSem` at every depth), `UnitLike.red`, `UnitLike.of_prop`, `DefEqExpand.of_unit` | done (294) |
 | `NM/ConvEta.lean` | `setaRule` (structure η against a fully applied constructor, `DefEq.structEta_sound`), `extMore` (S6 recursor η and the partially applied constructor of S7, as extensionality at the type), `unitRule` (S8), `convArgs_list`, `moreStep` | done (270) |
 | `NM/Conv.lean` | `convT`/`lazyM`/`convUM` over fuel, `conv_sound`, `convM`, `machineOracle`, `machineOracle_sound` (the knot closed), `nm_whnf_sound`, `nm_infer_sound`, `nm_check_sound`, `nm_conv_sound`, `nm_convT_sound`, `nm_ensureSort_sound` | done (167) |
-| `NM/UF.lean` | pair caches, union-find with scopes | to do |
+| `NM/UF.lean` | union-find | dropped (section 16.7) |
+| `NM/S/Monad.lean` | the machine's monad `M σ α` (ok / out of budget / error), `M.probe`, the Hoare triple `Triple I c Q` and its rules | done (163) |
+| `NM/S/Kit.lean` | the contracts of the stateful operations (`RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (116) |
+| `NM/S/State.lean` | `St` (the tables), the rows, `St.Inv`, `St.Sub`, `St.Inv.weaken` (flush), `Policy`, `St.Inv.stable`, `St.Inv.mono`, `ChkPSem` (check of a closure, grading a premise), the table operations with their triples, `tick`, `probeS` | done (649) |
+| `NM/S/Lit.lean` | `reduceNatS`, `reduceByteS`, `reduceLitS` (twins of `NM/Lit`) | done (192) |
+| `NM/S/Iota.lean` | `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS` | done (455) |
+| `NM/S/Rescue.lean` | `peekCtorS`, `rescueKS`, `rescueEtaS`, `majorToCtorS` | done (236) |
+| `NM/S/WhnfSteps.lean` | `prepareMajorS`, `appStepS`, `coreStepS` | done (197) |
+| `NM/S/Whnf.lean` | `memo`, `memo_spec`, `applyAllS`/`whnfCoreS`/`whnfS` with `wcc`, `w`, `red`, `machineS_sound` | done (265) |
+| `NM/S/InferRules.lean` | `ensureSortS`, `inferPiS`, `inferLamS`, `walkS`, `inferLetS`, `checkLamS` | done (414) |
+| `NM/S/Unit.lean` | `propTypeS`, `unitFieldsS`, `unitLikeS` | done (176) |
+| `NM/S/Proj.lean` | `formerSortS`, `projGuardS`, `guardRowsS`, `inferProjS` | done (372) |
+| `NM/S/InferIO.lean` | `piOfS`, `sortOfS`, `walkIOS`, `inferIOStepS` | done (322) |
+| `NM/S/Infer.lean` | `inferStepS`, `checkLamS_clos`, `inferIOS` (`tyio`), `inferS`/`checkS` (`tyf`, `chk`), `inferCheckS_sound` | done (249) |
+| `NM/S/Knot.lean` | `case3S`, `isProofS` (`prf`, cheap filter), `majorIsProofS`, `checkValS`, `stepOracleS`, `oracleAtS_sound` | done (243) |
+| `NM/S/ConvRules.lean` | `convPiS`, `extRuleS`, `lamsRuleS`, `convUStepS`, `appRuleS`, `natRuleS`, `unfoldS`, `oneSidedS`, `deltaPhaseS`, `lazyStepS` | done (841) |
+| `NM/S/ConvEta.lean` | `setaRuleS`, `extMoreS`, `unitRuleS`, `moreStepS` | done (247) |
+| `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (283) |
+| `NM/S/Core.lean` | `engineRecordS`, `checkRecordS`, `checkRecordS_sound`, `nmCoreS` (tables retained across declarations, any flush policy), `nm_modelS` | done (164) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (180) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
@@ -293,6 +309,13 @@ flat layer must either run or prove redundant.
    (`frame_fab`).
 
 ## 9. Status
+
+**Stage 3 (section 16): proved.** The stateful machine `NM/S` with the tables `wcc`, `w`,
+`red`, `tyio`, `tyf`, `chk`, `pos`, `neg`, `prf` and the probe budget as state;
+`checkRecordS_sound`; `nm_modelS` (`core_model` for `nmCoreS`, tables retained across
+declarations, any flush policy). Build `lake build ConPanqueque.NM`; the memo-free machine and
+`nm_model` below are unchanged. Not proved: cheap grade at an applied lambda and closure
+congruence, each with its obstacle in 16.7.
 
 Build: `lake build ConPanqueque.NM`, 0 errors, 0 `sorry`; axioms of every theorem below are
 `propext`, `Classical.choice`, `Quot.sound`.
@@ -1064,7 +1087,7 @@ proves at that level, and moves the claim up by `ConvAt.mono`/`TcAt.mono`/`EqUAt
     fresh(vd(tele), d))`. `is_prop_type(d)`: `s = infer_val_full(d)` is a type value and
     `whnf(s)` is a sort that is zero at every valuation.
 
-## 15. Stage 3 plan: memo tables and union-find as L1 state (plan only; nothing below is proved)
+## 15. Stage 3 plan: memo tables and union-find as L1 state (the plan; what was proved is section 16)
 
 Goal: replace `St := Unit` in `nmCore` (`NM/Core.lean`) by the machine's tables, with a real
 `Inv`, `stable`, `mono`, so that L1 is the function the Pancake program refines INCLUDING its
@@ -1264,3 +1287,159 @@ state in the prototype (`budget`, 256 steps), so the refinement is exact.
 (c) A "stuck" memo entry is never read as a negative verdict by a rule that concludes
     acceptance (already so in the prototype: class P).
 (d) `neg` and `spf` are unconstrained.
+
+## 16. Stage 3 as proved: the stateful machine `NM/S` (caches as L1 state)
+
+Status: proved, 0 `sorry`; `checkRecordS_sound` and `nm_modelS` depend on `propext`,
+`Classical.choice`, `Quot.sound` only. The memo-free machine and `nm_model` are untouched and
+stay the reference. Section 15 was the plan; what was built differs from it where 16.6 says.
+
+### 16.1 Architecture
+
+- `NM/S/Monad.lean`: `M σ α := σ → Out σ α`, three outcomes `ok a st`, `out st` ("out of
+  budget": no result, the state kept, caught only by a probe), `err`. Hoare triple
+  `Triple I c Q`: from a state with `I`, `ok` gives `Q` and `I`, `out` gives `I`, `err` nothing.
+- Every step function of the memo-free machine has a twin generic in the state `σ` and the
+  invariant `I` (`NM/S/Lit`, `Iota`, `Rescue`, `WhnfSteps`, `InferRules`, `Unit`, `Proj`,
+  `InferIO`, `ConvRules`, `ConvEta`): the same code in the monad, the same per-rule lemma as a
+  triple, quantified over all operations with sound triples (`RedFnS`, `AppFnS`, `InfFnS`,
+  `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`, `OracleS.Sound`,
+  `NM/S/Kit.lean`). The model-side lemmas are reused unchanged.
+- Tables enter only at the fuel knots, over the concrete state `St` (`NM/S/State.lean`):
+  `NM/S/Whnf.lean` (`machineS_sound`), `NM/S/Infer.lean` (`inferCheckS_sound`,
+  `inferIOS_sound`), `NM/S/Knot.lean` (`oracleAtS_sound`), `NM/S/Conv.lean` (`convS_sound`,
+  `machineOracleS_sound`), `NM/S/Core.lean` (`checkRecordS_sound`, `nmCoreS`, `nm_modelS`).
+- `memo get put c` with `memo_spec` is the one place a table is read and written.
+
+### 16.2 Rows without depths
+
+Section 15.2 stored a depth per entry. Not needed, and nothing has to be computed: a row is
+"the key is `Good`, and at EVERY depth `d` at which the key is in scope (`Val.Below d`) the
+claim holds at `d` and the result is `GoodAt d`". A reader instantiates at its own depth. A
+writer needs the claim at all depths: the computation does not depend on the depth, so the
+triple at each depth, for one run, gives all of them (`Triple.all`); this is why every knot
+theorem is stated for all depths inside its fuel induction and the oracle is assumed sound
+at all depths.
+
+### 16.3 Final table list
+
+| table | key | value | row (`St.Inv`) | written | read |
+|---|---|---|---|---|---|
+| `wcc` | value with a reducible tag | value | `RedRowS`: `RedAt d key.rb val.rb`, `val.GoodAt d`, at every depth of the key | `whnfCoreS`, after the cheap run completes | `whnfCoreS` (cheap and non-cheap; the non-cheap form continues from the entry by unblocking a projection head) |
+| `w` | value not in weak-head form by tag | value | `RedRowS` | `whnfS` on completion | `whnfS` |
+| `red` | constant-headed spine value | value (δ then `apply_all`) | `RedRowS` | `whnfS`'s unfold on completion; a miss spends one `tick` | the same |
+| `tyio` | value | type value, cheap grade | `IoRowS`: `InferIOAt` | `inferIOS` | `inferIOS` |
+| `tyf` | value (for a thunk or closure the value is node + trimmed frame: the prototype's `tyt`) | `TVal`: a type value, or "the type of this λ-closure" | `TyRowS`: `TClaim` (`InferAt` / `SameAt` to the closure) | `inferS` | `inferS` |
+| `chk` | (λ-closure, type value) | verdict | `ChkRowS`: on `true`, `ChkPAt d closure.rb type.rb` at every depth of both | `checkS` at a `lamTy` | the same, for ANY subject |
+| `pos` | unordered pair | `none` (untyped) or `some T` | `PosRowS`: `TcAt d a.rb b.rb T` at every depth of `a`, `b`, `T` | `convTS` on `true`, at the query's type | `convTS`: an untyped entry answers every query, a typed one the identical type only |
+| `neg` | unordered pair | `none` or `some T` | none | `convTS` on `false` (an untyped `false` does not replace an entry) | `convTS`: any entry answers the untyped query; a typed entry the identical type |
+| `prf` | value | verdict of `is_proof` | `PrfRowS`: on `true`, `PtAt` at every depth | `isProofS` | `isProofS` |
+| `burn` | - | `Option Nat` | none | `probeS`, `tick` | `tick` |
+
+Tables are association lists with decidable equality of keys (abstract finite maps); the
+first entry for a key wins. `pos`/`neg` are symmetric by lookup (`assoc2`), `TcAt.symm`.
+
+### 16.4 Flush, retention
+
+- `St.Sub st' st`: every entry of `st'` is an entry of `st` (`neg` and `burn` arbitrary).
+  `St.Inv.weaken`: the invariant survives. A `Policy` is any function `St → St` with
+  `Sub`; the machine applies it at every write, and every theorem holds for every policy:
+  dropping any entries at any time (eviction, per-declaration flush, table size limits) is
+  sound and needs no further proof.
+- `St.Inv.stable` (`Core.stable`): rows survive a change of the model off the environment's
+  names (`…At.agree` lemmas from `eval_congr_M`, `WD_congr_M`). `St.Inv.mono` (`Core.mono`):
+  rows survive the push of constants and tables (rows mention `env` only through `Good`).
+  So `nmCoreS` keeps the tables ACROSS declarations.
+
+### 16.5 Negative verdicts cannot become acceptance
+
+Every claim of a verdict-returning function is of the form `r = true → …` (`TCvFnS`, `UFnS`,
+`ConvFnS`, `ChkFnS`, `isProof`, the `chk` and `prf` rows). Every rule lemma is proved for ALL
+conversion functions with that contract, so in particular for one that answers `false`
+arbitrarily: a `neg` answer, a budget exhaustion turned into `false`, the cheap filter of
+`is_proof`, the rule "a typed `false` answers the untyped query". The only `false` that is
+evidence is `case3` ("no certificate needed"), computed by `case3S` from the family's sort
+walk; it never consults `neg`, `prf` or a conversion verdict's `false`.
+
+### 16.6 What differs from the prototype / from the plan (fed back)
+
+(a) No depth or level is stored in any table (16.2); the prototype's `chkm` level field is
+    not needed, see (b).
+(b) **`check_lam` memo.** `ChkAt closure A` is NOT a valid row: `ChkAt` concludes that the
+    closure is well denoted, and a closure is graded only under its subject's `FvarsOk`
+    (example: `(λ y : Empty. λ x. junk) c` is graded where `c` is; its type closure
+    `λ x. junk` alone is not). The row is `ChkPAt`: membership with the closure's grading as a
+    premise (`ChkPSem.lam`, `ChkPSem.red`); a subject's `SameAt` supplies the premise
+    (`ChkPSem.transport`). Consequence for the algorithm: the memoised check opens the fresh
+    variable at `max(vd(closure), vd(A))`, NOT at `max(svd, …)` with the subject's depth; the
+    verdict then does not depend on the subject and the memo needs no level. Key is
+    `(closure, A)` before `whnf(A)`; keying by `whnf(A)` is equally sound (`ChkPSem.red`),
+    not done.
+(c) `pos`/`neg` exactly as PROTO-REPORT A.S.2. One entry per pair is modelled by "first
+    entry wins" plus a policy that drops the older one; soundness does not depend on it.
+(d) `is_proof`: memo `prf`, then the cheap-grade filter (`isProofFilterS`: λ ⇒ no; cheap
+    type of the cheap type reduces to `Sort 0` or else no), then the full rows. The filter has
+    no claim; it only has to keep the invariant.
+(e) `TY`: `convTS` does not ask `is_proof` when both sides are a sort or a `∀`-closure by tag
+    (`Val.isSortPi`). Skipping a rule needs no lemma.
+(f) Budgets: `tick` at an `unfold` memo miss only (the prototype also burns in `iota`);
+    `probeS k c` sets the budget, turns "out" into "no result", clears it; a nested probe
+    shares the outer budget. Used by the `Nat` literal step on an OPEN side (`natProbeS`, the
+    closed side runs outright) and by the same-head attempt at an ABBREVIATION (`probeB`;
+    regular hints run outright as before). Budgets are constants 32 (`natProbeBudget`,
+    `abbrevBudget`); any value is sound.
+(g) Errors are not caught: where the memo-free machine turned an error of a sub-computation
+    into "rule does not apply" the stateful one errs (`appRuleS`: an error of the head's
+    inference; `case3S`: an error of the sort walk). Only "out of budget" is caught.
+(h) `red` is keyed by the spine value, not by (constant, levels) + arguments.
+
+### 16.7 Not proved, with the exact obstacle
+
+1. **Cheap grade at an applied lambda (`IO_BETA`), as the prototype does it: not provable.**
+   The full walk needs for `(λ x. b) a …` a type with the full claim `InferAt` (the type
+   graded, the value a member). Cheap inference of `b[a]` gives `InferSemIO`: `IORelN`, which
+   is "the value is the point, OR a member of a graded type, OR hereditarily so at a `∀`".
+   In the first and third cases there is no membership and no grading of the type, and the
+   result is next used as a domain to check the following argument against or returned as
+   the type of the application. `b[a]` being graded is available (from the λ's `SameAt` and
+   the checked argument), the membership is not. L1 keeps the full retyping of `b[a]`
+   (`walkS`, lamTy case), now memoised by `tyf`. Weakest provable variants: (i) `subst` on
+   type values: type the body once at the canonical variable (memo hit) and substitute the
+   argument for the variable in the type value; needs a value-level substitution with
+   `rb (subst T) = (rb T)[x := rb a]` and the model's `Infer` substitution lemma (the route
+   8.1 describes; the prototype deleted `subst`); (ii) a third `TVal` grade carrying
+   `GradedAt ∧ InferIOAt`, usable only where the consumer needs `IORel` (typed conversion's
+   type argument, the guard rows), not for `check_arg`. Neither is done.
+2. **Closure congruence (`same_closure`): not provable as specified.** The claim needed is
+   `ConvAt (clos e xs) (clos e ys)`: equal values when both closures are well denoted. Entry
+   verdicts `conv_t(p, q, 0)` are conditional on `p` and `q` being well denoted and neither
+   the point, and well-denotedness of a closure does not give that of its frame entries (an
+   entry used only under a binder whose domain is empty at this valuation). Weakest provable
+   variant: for each differing pair require `inferS p` and `inferS q` to succeed at the full
+   grade (memoised; gives grading) and `convUS p q` (the unconditional comparison, `EqUAt`);
+   then `eval` of the two closures agree by substitution congruence
+   (`instantiateList_congr` on the model side). Needs: `LeavesSub` of a trimmed frame's
+   entries in the closure's read-back, and the congruence lemma. Not done. Without it
+   `good/perf/loop-unfolded-once` is the one file affected.
+3. Union-find: dropped (measured worthless under typed conversion).
+4. `tick` in `iota`; keying `chk` by `whnf(A)`; `eagerReduce`; `args_conv_probe`'s exact
+   budget accounting: not done, no obstacle known.
+
+### 16.8 Smoke test
+
+`NM/Smoke.lean` replays every fixture on both machines with one exact expectation
+(`fixture2`); the stateful machine carries its tables from record to record. All 25
+fixtures of the memo-free list give the same refusals on the stateful machine, each in 5 to
+75 ms (the whole file builds in 6 s). Stateful only: `level_dag_tower`, `nested_comp_tower`.
+
+Not replayable, and not because of the tables:
+
+- `proj_share`, `tower_*` (`tower_thm` checked): the stream is a DAG whose tree has 2^27
+  nodes. L1 terms and values are trees: the front-door scans (`headerB`, `valueB`), `eval`
+  and structural equality of table keys walk the tree. The replay stops inside the first
+  record with such a term (`def unbox`, `thm towerThm`). In L2 these walks are per node id;
+  an L1 that passes these fixtures needs the scans stated on a hash-consed term, which is
+  not a cache of the machine.
+- `mutual_rec_motive_redex`: the replay does not reach the machine; the unchecked install
+  of its inductive block (`declConstants`, con-leche's code, in the interpreter) does not
+  finish.

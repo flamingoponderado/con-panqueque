@@ -1,8 +1,9 @@
 import ConPanqueque.NM.Core
+import ConPanqueque.NM.S.Core
 import ConLeche.Frontend.ExportC
 
 /-!
-# NM/Smoke: executable checks of the memo-free machine (NOT part of the proved modules)
+# NM/Smoke: executable checks of the memo-free and the stateful machine (NOT part of the proved modules)
 
 Nothing here is proved and nothing imports this file; it guards against a machine that is
 sound and useless.  Build: `lake build ConPanqueque.NM.Smoke` (a failed expectation is a build
@@ -20,6 +21,10 @@ Two kinds of checks, all through the front door `checkRecord env k n cv value is
   `H` the header guards (the certified `Nat` operations are refused there by design: they are
   con-leche's), `V` the value guards, `F` the engine answered "no", `E` the engine erred or
   ran out of fuel.
+
+Every fixture below "Accepted"/"Refused" runs on BOTH machines with one expectation
+(`fixture2`): the memo-free `checkRecord` and the stateful `engineRecordS` of `NM/S/Core.lean`,
+whose tables are carried from record to record (`Policy.keep`).
 
 Fuel: `k` is the oracle's level (the fuel of every conversion an inference asks for), `n` the
 driver's own fuel.  The machine has no memo, so its cost grows fast with `k`; some valid
@@ -121,52 +126,107 @@ def fixture (name : String) (expect : List (String × String)) (k : Nat := 24) (
     unless got == expect do
       throw (IO.userError s!"{name}: refused {got}, expected {expect}")
 
+/-! ## The stateful machine (`NM/S`), tables retained from record to record -/
+
+/-- The stage that refused a record and the state after it (`B`: out of budget). -/
+def stageS (env : Env) (k n : Nat) (st : St) (cv : ConstantVal) (v : Expr) (isThm : Bool) :
+    String × St :=
+  if !headerB env cv then ("H", st)
+  else if !valueB env cv v then ("V", st)
+  else
+    match engineRecordS Policy.keep env k n cv v isThm st with
+    | .ok true st' => ("", st')
+    | .ok false st' => ("F", st')
+    | .out st' => ("B", st')
+    | .err => ("E", st)
+
+/-- The records of the stream that the stateful machine does not accept, with their stage. -/
+def refusedS (k n : Nat) (ds : List Declaration) : List (String × String) :=
+  (ds.foldl (fun (p : Env × St × List (String × String)) d =>
+    let (st, acc) :=
+      match d with
+      | .thmDecl cv v =>
+        let (s, st) := stageS p.1 k n p.2.1 cv v true
+        (st, if s == "" then p.2.2 else (showName cv.name, s) :: p.2.2)
+      | .defnDecl cv v _ =>
+        let (s, st) := stageS p.1 k n p.2.1 cv v false
+        (st, if s == "" then p.2.2 else (showName cv.name, s) :: p.2.2)
+      | _ => (p.2.1, p.2.2)
+    (p.1.pushDelta (declConstants d) (declTables d), st, acc)) (Env.empty, {}, [])).2.2.reverse
+
+/-- Replay one fixture on the stateful machine and compare with the expectation. -/
+def fixtureS (name : String) (expect : List (String × String)) (k : Nat := 24) (n : Nat := 300) :
+    IO Unit := do
+  let b ← IO.FS.readBinFile ("deps/con-leche/tests/e2e/" ++ name ++ ".ndjson")
+  match Frontend.parseBytes b with
+  | .error _ => throw (IO.userError s!"{name}: parse error")
+  | .ok r =>
+    let got := refusedS k n r.decls.toList
+    unless got == expect do
+      throw (IO.userError s!"{name} (stateful): refused {got}, expected {expect}")
+
+/-- Both machines, the same expectation. -/
+def fixture2 (name : String) (expect : List (String × String)) (k : Nat := 24) (n : Nat := 300) :
+    IO Unit := do
+  fixture name expect k n
+  fixtureS name expect k n
+
 /-! ### Accepted -/
 
 -- projection out of a proof of a `Prop` structure (`h.second`; the guard's rows)
-#eval fixture "prop_proj" []
-#eval fixture "prop_proj_raw" []
+#eval fixture2 "prop_proj" []
+#eval fixture2 "prop_proj_raw" []
 -- `And.rec` on a definition, structure-η rescue of a major
-#eval fixture "and_rec_def" []
-#eval fixture "eta_struct_major_and_no_whnf" []
-#eval fixture "eta_prop_struct" []
+#eval fixture2 "and_rec_def" []
+#eval fixture2 "eta_struct_major_and_no_whnf" []
+#eval fixture2 "eta_prop_struct" []
 -- unit-like η (S8)
-#eval fixture "unitlike_fieldless" []
-#eval fixture "ind_flags_unitlike" []
-#eval fixture "corner_punit_unit_eta" []
+#eval fixture2 "unitlike_fieldless" []
+#eval fixture2 "ind_flags_unitlike" []
+#eval fixture2 "corner_punit_unit_eta" []
 -- recursor η (S6)
-#eval fixture "rec_eta" []
-#eval fixture "psigma_rec_eta" []
+#eval fixture2 "rec_eta" []
+#eval fixture2 "psigma_rec_eta" []
 -- structure η (S7), fully and partially applied constructors
-#eval fixture "ctor_sc_struct_eta" []
-#eval fixture "eta_partial_ctor" []
-#eval fixture "ctor_sc_partial_eta" []
+#eval fixture2 "ctor_sc_struct_eta" []
+#eval fixture2 "eta_partial_ctor" []
+#eval fixture2 "ctor_sc_partial_eta" []
 -- `Nat` literal computation (the certified operations themselves are con-leche's: `H`)
-#eval fixture "nat_ops"
+#eval fixture2 "nat_ops"
   [("Nat.add", "H"), ("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.mul", "H"), ("Nat.pow", "H"),
     ("Nat.beq", "H"), ("Nat.ble", "H")]
 -- proof irrelevance
-#eval fixture "irrel_commit" []
+#eval fixture2 "irrel_commit" []
 -- the K rule, ι on indexed families
-#eval fixture "direct_idx_eq" []
-#eval fixture "k_skip_open_eta" []
-#eval fixture "direct_idx_vec" []
+#eval fixture2 "direct_idx_eq" []
+#eval fixture2 "k_skip_open_eta" []
+#eval fixture2 "direct_idx_vec" []
 -- structural recursion through `brecOn`, well-founded recursion through `Acc.rec`
-#eval fixture "direct_fix_nat" []
-#eval fixture "direct_fix_acc" []
+#eval fixture2 "direct_fix_nat" []
+#eval fixture2 "direct_fix_acc" []
 
 /-! ### Refused -/
 
-#eval fixture "rec_eta_eqrec_bad" [("reEqRecMustReject", "F")]
-#eval fixture "rec_eta_struct_bad" [("reProdSwapMustReject", "F")]
-#eval fixture "rec_eta_noeta_bad" [("reNoEtaMustReject", "F")]
-#eval fixture "eta_partial_ctor_bad" [("etaExplicitMustReject", "F")]
-#eval fixture "unitlike_wide_foo_nat_bad" [("foo_nat", "F")]
-#eval fixture "direct_fix_struct_eta" [("Chain.eta", "F"), ("Chain.eta_use", "F")]
-#eval fixture "nat_add_wrong"
+#eval fixture2 "rec_eta_eqrec_bad" [("reEqRecMustReject", "F")]
+#eval fixture2 "rec_eta_struct_bad" [("reProdSwapMustReject", "F")]
+#eval fixture2 "rec_eta_noeta_bad" [("reNoEtaMustReject", "F")]
+#eval fixture2 "eta_partial_ctor_bad" [("etaExplicitMustReject", "F")]
+#eval fixture2 "unitlike_wide_foo_nat_bad" [("foo_nat", "F")]
+#eval fixture2 "direct_fix_struct_eta" [("Chain.eta", "F"), ("Chain.eta_use", "F")]
+#eval fixture2 "nat_add_wrong"
   [("Nat.add", "H"), ("addOk", "F"), ("Nat.pred", "H"), ("Nat.sub", "H"), ("Nat.mul", "H"),
     ("Nat.pow", "H")]
-#eval fixture "nat_beq_wrong" [("Nat.beq", "H"), ("t", "F")]
-#eval fixture "proj_non_structure" [("bad", "E")]
+#eval fixture2 "nat_beq_wrong" [("Nat.beq", "H"), ("t", "F")]
+#eval fixture2 "proj_non_structure" [("bad", "E")]
+
+/-! ### Stateful machine only
+
+Not replayable here, for reasons outside the tables: `proj_share` and `tower_*` are DAGs whose
+tree has 2^27 nodes and L1 terms are trees (the front-door scans and `eval` walk them; in L2
+these are per node id); `mutual_rec_motive_redex` does not get past the unchecked install of
+its inductive block (`declConstants`, con-leche's, in the interpreter). -/
+
+#eval fixtureS "level_dag_tower" []
+#eval fixtureS "nested_comp_tower" []
 
 end NM.Smoke

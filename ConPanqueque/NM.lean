@@ -28,6 +28,24 @@ import ConPanqueque.NM.Unit
 import ConPanqueque.NM.ConvEta
 import ConPanqueque.NM.Conv
 import ConPanqueque.NM.Core
+import ConPanqueque.NM.S.Monad
+import ConPanqueque.NM.S.Kit
+import ConPanqueque.NM.S.State
+import ConPanqueque.NM.S.Lit
+import ConPanqueque.NM.S.Iota
+import ConPanqueque.NM.S.Rescue
+import ConPanqueque.NM.S.WhnfSteps
+import ConPanqueque.NM.S.Whnf
+import ConPanqueque.NM.S.InferRules
+import ConPanqueque.NM.S.Unit
+import ConPanqueque.NM.S.Proj
+import ConPanqueque.NM.S.InferIO
+import ConPanqueque.NM.S.Infer
+import ConPanqueque.NM.S.Knot
+import ConPanqueque.NM.S.ConvRules
+import ConPanqueque.NM.S.ConvEta
+import ConPanqueque.NM.S.Conv
+import ConPanqueque.NM.S.Core
 
 /-!
 # NM: the new environment-machine core (work in progress; see `docs/new-machine/PROOF-ARCH.md`)
