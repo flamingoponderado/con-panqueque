@@ -69,7 +69,8 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Whnf.lean` | `coreStep`, `prepareMajor`, `deltaStep`, `unfoldable`, `applyAllM`/`whnfCoreM`/`whnfM` over fuel, `machine_sound`, `whnf_sound` | done (529), memo-free |
 | `NM/OracleKit.lean` | `InferAt.toIO`, `PtAt.of_full`, `PtAt.of_io`, `case3Static` with `case3Static_sound` | done (86) |
 | `NM/InferKit.lean` | model side of the typing rules: `GradedSem`, `SameSem`, `ChkSem` lemmas (`Infer.app_chk`, `SameSem.beta`, `SameSem.zeta`, `GradedSem.lam`, `ChkSem.lam`, `ChkSem.red`, `ChkSem.of_infer`), their `…At` forms and monotonicity | done (254) |
-| `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `walkM` (telescope walk), `inferLet`, `checkLam`, each with its soundness | done (625) |
+| `NM/SubstV.lean` | substitution of a value for a variable (section 17.1): `replF`, `substF` (`(T.abstract1 l).instantiate1 a`), `substV`/`substs` (pure, raw spines by `mkApp`), `Val.subst_good` (readback is syntactic substitution; side conditions move from depth `l+1` to the argument's), `frame_substF`, `eval_substF`, `WD_substF`, `Infer.app_lam_subst`, `SameSem.app_lam_subst` | done (461) |
+| `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `TVal.subst`, `lamTy_subst`, `walkM` (telescope walk; at a λ-typed head by substitution, 17.1), `inferLet`, `checkLam`, each with its soundness | done (737) |
 | `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `openParamsM`, `guardRowsM`, `rowsOk`, `guardRows` (the guard's rows, `guardRows_fn`), `inferProj` | done (517) |
 | `NM/InferIO.lean` | the cheap grade: `piOf`, `sortOf`, `walkIO` (`tel_apply`), `inferPiIO`, `inferProjIO`, `inferIOStep`, `inferIOM`, `inferIO_sound` (`IoFn`: the io row `InferSemIO`), `InferSemIO.expand` | done (409) |
 | `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
@@ -85,11 +86,11 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/S/Kit.lean` | the contracts of the stateful operations (`RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (116) |
 | `NM/S/State.lean` | `St` (the tables), the rows, `St.Inv`, `St.Sub`, `St.Inv.weaken` (flush), `Policy`, `St.Inv.stable`, `St.Inv.mono`, `ChkPSem` (check of a closure, grading a premise), the table operations with their triples, `tick`, `probeS` | done (649) |
 | `NM/S/Lit.lean` | `reduceNatS`, `reduceByteS`, `reduceLitS` (twins of `NM/Lit`) | done (192) |
-| `NM/S/Iota.lean` | `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS` | done (455) |
+| `NM/S/Iota.lean` | `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS` | done (461) |
 | `NM/S/Rescue.lean` | `peekCtorS`, `rescueKS`, `rescueEtaS`, `majorToCtorS` | done (236) |
 | `NM/S/WhnfSteps.lean` | `prepareMajorS`, `appStepS`, `coreStepS` | done (197) |
 | `NM/S/Whnf.lean` | `memo`, `memo_spec`, `applyAllS`/`whnfCoreS`/`whnfS` with `wcc`, `w`, `red`, `machineS_sound` | done (265) |
-| `NM/S/InferRules.lean` | `ensureSortS`, `inferPiS`, `inferLamS`, `walkS`, `inferLetS`, `checkLamS` | done (414) |
+| `NM/S/InferRules.lean` | `ensureSortS`, `inferPiS`, `inferLamS`, `walkS`, `inferLetS`, `checkLamS` | done (404) |
 | `NM/S/Unit.lean` | `propTypeS`, `unitFieldsS`, `unitLikeS` | done (176) |
 | `NM/S/Proj.lean` | `formerSortS`, `projGuardS`, `guardRowsS`, `inferProjS` | done (372) |
 | `NM/S/InferIO.lean` | `piOfS`, `sortOfS`, `walkIOS`, `inferIOStepS` | done (322) |
@@ -881,6 +882,8 @@ consumed in exactly two places:
    argument is checked against the λ's domain, the body is evaluated with the ARGUMENT bound
    and typed (`inf body`); the result is that type value. This is section 8.1's variant B.
    **There is no `subst` on values anywhere in L1**, so problem 1 of section 7 does not arise.
+   (SUPERSEDED by section 17.1: the body is typed once under the canonical variable and the
+   argument is substituted in its type value; variant A, proved.)
    The row is `SameSem.beta` (β without the point condition, because the argument is known to
    lie in the domain) and the transport of the body's claim along it.
 2. **Checked against a type** (`checkLam`; an argument position, a `let` type, the top-level
@@ -1443,3 +1446,90 @@ Not replayable, and not because of the tables:
 - `mutual_rec_motive_redex`: the replay does not reach the machine; the unchecked install
   of its inductive block (`declConstants`, con-leche's code, in the interpreter) does not
   finish.
+
+## 17. Stage 4: the two rules the measurements require
+
+Status: section 17.1 proved in both machines (0 `sorry`; `nm_model`, `nm_modelS` on `propext`,
+`Classical.choice`, `Quot.sound`).
+
+### 17.1 Application walk at a λ-typed head: `subst` on type values (8.1 variant A; replaces 13 item 1, 8.3 item 1, 16.7 item 1)
+
+**The rule as proved** (`walkM`/`walkS`, the `lamTy` case; `NM/InferRules.lean`,
+`NM/S/InferRules.lean`). The head's type value is `lamTy(node λ ty. b, inst, slots)`, the next
+argument value is `a`:
+
+```
+dom  = eval(ty, frame(inst, slots))
+Ta   = infer_full(a);  need check_arg(a, Ta, dom)            -- as before
+xc   = fresh(vds(slots), dom)                               -- the closure's canonical variable; its level l = vds(slots)
+body = eval(b, trim(b, frame(inst, xc :: slots)))
+Tb   = infer_full(body)                                     -- the SAME call infer_lam made: a `tyf` hit
+T'   = subst(Tb, l, a)                                      -- continue the walk at T'
+subst(val t, l, a)                 = val(substV(l, a, t))
+subst(lamTy(n, i, slots'), l, a)   = lamTy(n, i, [substV(l, a, s) | s in slots'])
+substV(l, a, v):                                            -- PURE: no forcing, no beta, no whnf, at the root too
+   VAR(l', T)        -> a if l' == l, else v                -- by LEVEL; the annotation T is not entered
+   APP(h; a1..ak)    -> mk_app(substV(h), [substV(a1)..substV(ak)])   -- a raw spine if the new head is V_LAM/V_THUNK;
+                                                                        -- one longer spine if it is a spine
+   PROJ(s, i, subj)  -> PROJ(s, i, substV(subj))
+   LAM/PI/THUNK(node, inst, slots) -> same tag, node, inst over [substV(s) | s in slots]   (a dummy slot stays dummy)
+   DUMMY, SORT, literal, CONST -> v
+```
+
+The body is typed once per closure, never per argument. Nothing is reduced by `subst`; a raw
+spine is forced by `core_step` when it is the value being weak-head reduced (`appStep`, the
+`V_LAM`/`V_THUNK` head cases, in L1 since unit 2), and every consumer of a type value reduces
+it at the head first (`walkM` at `val t`: `wh t`; `ensureSort`: `wh`; `checkM`: conversion).
+
+Differences from PROTO-REPORT C §3.9 `subst` (round 6), for the prototype worker:
+
+1. **No `apply_all` at the root.** L1 returns `go(t)` also when `t` is an `APP`. (The
+   prototype's root reduction is sound, by one `RedAt`, and could be added as "then
+   `whnf_core`", but it is not what was proved, and it is not needed: consumers reduce.)
+2. **The occurrence test is "a `VAR` of level `l`"**, not identity with the value id `xc`.
+   On values produced by typing the body under `xc` the two coincide; the proof needs no
+   invariant relating the annotation to `dom`.
+3. `vd(v) <= l -> v` (the shortcut) is a refinement: such a value has no variable of level
+   `l` (`Val.Below`), so `substV` is the identity on it. Not stated in L1; L2 may add it.
+4. A variable of a level above `l` cannot occur (the type value is in scope at `l + 1`); L1
+   leaves it alone where the prototype raises an internal error.
+5. `lamTy` is mapped by substituting in its frame (as the prototype does for `V_LAMTY`).
+
+**Why it is sound.** Readback: `rb(substV(l, a, v)) = ((rb v).abstract1 l).instantiate1 (rb a)`
+SYNTACTICALLY (`Val.subst_good`), for `v` good at depth `l + 1` and `a` good at any depth
+`d >= l`; the result is good at `d`. Ingredients: closure nodes carry no `fvar` (`Val.Below`),
+so substitution commutes with `instantiateList` and goes into the frame
+(`replF_instantiateList`); spines are flat in the readback, so `mk_app` extending a spine is
+the same term (`rb_mkApp`); slots are closed terms (`Val.rb_closed`).
+
+Model side (`Infer.app_lam_subst`, `NM/SubstV.lean`), at one `(φ, d)`, `l <= d`:
+
+```
+SameSem d f (λ ty. b)                -- the head is graded and equals the checked λ (the lamTy claim)
+WScoped l (λ ty. b)                  -- the closure is in scope at its own depth l
+ChkSem d a ty                        -- the argument checks against the domain
+InferSemFull (l+1) (b[fvar l ty]) T  -- the body under the canonical variable has type T, at depth l+1
+⊢ InferSemFull d (f a) ((T.abstract1 l).instantiate1 a)
+```
+
+and `SameSem.app_lam_subst` with `SameSem (l+1) (b[fvar l ty]) L ⊢ SameSem d (f a)
+(L[l := a])` for a body that is itself a λ. Proof: at a valuation `σ` placing the leaves of
+`f a`, let `x = ⟦a⟧σ`, a member of `⟦ty⟧σ` by the check. The valuation `σ[l ↦ x]` places the
+leaves of the opened body (`FvarsOk.open`; the closure's own leaves are below `l`, where `σ`
+is untouched, although `σ` may be defined, and `a` may have variables, at and above `l`), so
+the body's row applies at it. `⟦f a⟧σ = ⟦b[fvar l]⟧σ[l ↦ x]` by β at a member of the domain
+(`app_lamV`, `eval_open`), and `⟦T[l := a]⟧σ = ⟦T⟧σ[l ↦ x]`, with the same for `WellDenoted`,
+by con-leche's `eval_abstract1F`/`WD_abstract1F` (closing a binder at ANY annotations) and
+`eval_inst0`/`WD_inst0`. Frames and leaves: `Frame.inst`, `WScoped.abstract1`,
+`fvarLeaves_abstract1_lt`. No mismatch with con-leche was found: `Infer.app_sound` is not
+used (it needs a `∀` for the head's type); the lemma is the fvar-level substitution lemma,
+which con-leche has in the "close then instantiate" form.
+
+**No restriction was needed.** Value-level substitution is provable in general because (a)
+it never reduces (problem 1 of section 7 was the β in argument position, not substitution),
+and (b) `Val.app` admits any head.
+
+**What it does not cover.** `checkLam` still types the body again under `fresh(lamLevel)`
+when that level differs from `vds(slots)` (then it is a `tyf` miss); the same lemma would
+give "type at `xc`, substitute the fresh variable" there, not done. The cheap grade
+(`inferIOM`) is unchanged ("β first").

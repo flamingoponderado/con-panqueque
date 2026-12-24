@@ -1,5 +1,6 @@
 import ConPanqueque.NM.InferKit
 import ConPanqueque.NM.OracleKit
+import ConPanqueque.NM.SubstV
 import ConLeche.Model.Rules.InferSoundStr
 import ConLeche.Model.Rules.InferSoundByte
 
@@ -17,8 +18,10 @@ but `SameAt`: "the subject is graded and equals this checked λ".  It is consume
 neither of which builds a codomain:
 
 * applied to an argument (a β-redex in a term): the argument is checked against the λ's
-  domain and the BODY is typed with the argument bound (`SameSem.beta`; PROOF-ARCH §8.1
-  variant B, so there is no `subst` on values);
+  domain, the BODY is typed under the λ's canonical variable `fresh (vds slots) dom` (the
+  typing `inferLam` ran; a memo hit in the stateful machine) and the argument is SUBSTITUTED
+  for that variable in the body's type value (`TVal.subst`, `lamTy_subst`; PROOF-ARCH §8.1
+  variant A, §17.1).  The body is not typed again per argument;
 * checked against a `∀` (an argument position, a `let` type): domains convert and the body
   under a fresh variable is checked against the codomain at it (`checkLam`, `ChkSem.lam`).
 
@@ -162,6 +165,69 @@ theorem Clo.body {env : Env} {ty b : Expr} {slots : List Val} (h : Clo env d ty 
   rw [h1]
   show clos b inst (rbs (x :: slots)) = _
   rw [rbs, clos_cons]
+
+/-! ## The type of an applied λ: substitution in the type of the body -/
+
+/-- `subst` on a type value. -/
+def TVal.subst (l : Nat) (a : Val) : TVal → TVal
+  | .val t => .val (substV l a t)
+  | .lamTy ty b inst slots => .lamTy ty b inst (substs l a slots)
+
+/-- The body of a λ-closure under its canonical variable is a value at the closure's depth
+plus one, whatever the depth the closure is used at. -/
+theorem lamTy_body {env : Env} {ty b : Expr} {inst : Inst} {slots : List Val} {dom body : Val}
+    (hG : (Val.lam ty b inst slots).GoodAt env d) (hdom : eval ty ⟨inst, slots⟩ = some dom)
+    (hbody : eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) = some body) :
+    body.GoodAt env (vds slots + 1) := by
+  have hvl : (Val.lam ty b inst slots).GoodAt env (vds slots) := by
+    have := hG.at_vd; rwa [Val.vd] at this
+  have hc := Clo.of_lam hvl
+  obtain ⟨-, hdG⟩ := hc.dom hdom
+  exact ((hc.mono (Nat.le_succ _)).body (fresh_good hdG) hbody).2
+
+/-- **The type of an applied λ by substitution** (PROOF-ARCH §17.1).  The subject `f` equals
+the checked λ-closure; the argument checks against its domain; `Tb` is the type value of the
+closure's body under the canonical variable `fresh (vds slots) dom`, a claim at depth
+`vds slots + 1`.  Then `Tb` with the argument substituted for that variable is the type value
+of `f a`, at the depth of the application. -/
+theorem lamTy_subst {env : Env} (m : EnvModel V env) {f : Expr} {ty b : Expr} {inst : Inst}
+    {slots : List Val} {a dom body : Val} {Tb : TVal}
+    (hT : SameAt m.M d f (Val.lam ty b inst slots).rb)
+    (hG : (Val.lam ty b inst slots).GoodAt env d) (ha : a.GoodAt env d)
+    (hdom : eval ty ⟨inst, slots⟩ = some dom) (hcA : ChkAt m.M d a.rb dom.rb)
+    (hbody : eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) = some body)
+    (hTb : TClaim m.M (vds slots + 1) body.rb Tb) (hTbG : Tb.GoodAt env (vds slots + 1)) :
+    TClaim m.M d (.app f a.rb) (Tb.subst (vds slots) a) ∧
+      (Tb.subst (vds slots) a).GoodAt env d := by
+  have hld : vds slots ≤ d := by
+    have := hG.below.vd_le; rwa [Val.vd] at this
+  have hvl : (Val.lam ty b inst slots).GoodAt env (vds slots) := by
+    have := hG.at_vd; rwa [Val.vd] at this
+  have hc := Clo.of_lam hvl
+  obtain ⟨hd1, hdG⟩ := hc.dom hdom
+  obtain ⟨hb1, -⟩ := (hc.mono (Nat.le_succ _)).body (fresh_good hdG) hbody
+  have hrb : (Val.lam ty b inst slots).rb = .lam dom.rb
+      ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1) := by
+    rw [Val.rb, clos_lam, hd1]
+  have hwl := hvl.below.wscoped _
+  rw [hrb] at hT hwl
+  rw [hb1, fresh_rb] at hTb
+  cases Tb with
+  | val t =>
+    obtain ⟨e1, e2⟩ := Val.subst_good hld ha hTbG
+    refine ⟨?_, e2⟩
+    show InferAt m.M d (.app f a.rb) (substV (vds slots) a t).rb
+    rw [e1]
+    exact fun φ => Infer.app_lam_subst hld (hT φ) hwl (hcA φ) (hTb φ)
+  | lamTy ty' b' inst' slots' =>
+    obtain ⟨e1, e2⟩ := Val.subst_good hld ha (v := .lam ty' b' inst' slots') hTbG
+    have e0 : substV (vds slots) a (.lam ty' b' inst' slots') =
+        .lam ty' b' inst' (substs (vds slots) a slots') := by rw [substV]
+    rw [e0] at e1 e2
+    refine ⟨?_, e2⟩
+    show SameAt m.M d (.app f a.rb) (Val.lam ty' b' inst' (substs (vds slots) a slots')).rb
+    rw [e1]
+    exact fun φ => SameSem.app_lam_subst hld (hT φ) hwl (hcA φ) (hTb φ)
 
 /-! ## The claims of the three functions -/
 
@@ -402,7 +468,8 @@ theorem inferLam_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val
 
 /-- **The type of a head applied to argument VALUES**: at a type value, reduce to a `∀`, check
 the argument against the domain, continue at the codomain under the argument; at the type of a
-λ-closure, check the argument against the λ's domain and type the body under the argument. -/
+λ-closure, check the argument against the λ's domain, type the body under the closure's
+canonical variable and substitute the argument for it in that type value (`lamTy_subst`). -/
 def walkM (wh : Val → Option Val) (inf : Val → Option TVal)
     (chk : Val → TVal → Val → Option Bool) : TVal → List Val → Option TVal
   | T, [] => some T
@@ -424,10 +491,10 @@ def walkM (wh : Val → Option Val) (inf : Val → Option TVal)
     | some dom, some Ta =>
       match chk a Ta dom with
       | some true =>
-        match eval b (trimFor b ⟨inst, a :: slots⟩) with
+        match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
         | some body =>
           match inf body with
-          | some T' => walkM wh inf chk T' as
+          | some Tb => walkM wh inf chk (Tb.subst (vds slots) a) as
           | none => none
         | none => none
       | _ => none
@@ -435,7 +502,7 @@ def walkM (wh : Val → Option Val) (inf : Val → Option TVal)
 
 theorem walkM_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
     {inf : Val → Option TVal} {chk : Val → TVal → Val → Option Bool}
-    (hwh : RedFn m d wh) (hinf : InfFn m d inf) (hchk : ChkFn m d chk) :
+    (hwh : RedFn m d wh) (hinf : ∀ d, InfFn m d inf) (hchk : ChkFn m d chk) :
     ∀ (as : List Val) (T T' : TVal) (f : Expr), TClaim m.M d f T → T.GoodAt env d →
       Goods env d as → walkM wh inf chk T as = some T' →
       TClaim m.M d (Expr.mkAppN f (rbs as)) T' ∧ T'.GoodAt env d
@@ -452,7 +519,7 @@ theorem walkM_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
       split at h
       · rename_i dom Ta hdom hTa
         obtain ⟨hd1, hdG⟩ := hc.dom hdom
-        obtain ⟨hTa1, hTa2⟩ := hinf a Ta ha hTa
+        obtain ⟨hTa1, hTa2⟩ := hinf d a Ta ha hTa
         split at h
         · rename_i hck
           have hcA := hchk a Ta dom ha hdG hTa1 hTa2 hck
@@ -480,27 +547,17 @@ theorem walkM_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
     split at h
     · rename_i dom Ta hdom hTa
       obtain ⟨hd1, hdG⟩ := hc.dom hdom
-      obtain ⟨hTa1, hTa2⟩ := hinf a Ta ha hTa
+      obtain ⟨hTa1, hTa2⟩ := hinf d a Ta ha hTa
       split at h
       · rename_i hck
         have hcA := hchk a Ta dom ha hdG hTa1 hTa2 hck
         split at h
         · rename_i body hbody
-          obtain ⟨hb1, hbG⟩ := hc.body ha hbody
           split at h
-          · rename_i T1 hT1
-            obtain ⟨hT11, hT12⟩ := hinf body T1 hbG hT1
-            have hrb : (Val.lam ty b inst slots).rb = .lam dom.rb
-                ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1) := by
-              rw [Val.rb, clos_lam, hd1]
-            have hT' : SameAt m.M d f (.lam dom.rb
-                ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1)) := by
-              rw [← hrb]; exact hT
-            have hsame : SameAt m.M d (.app f a.rb) body.rb := by
-              rw [hb1]
-              exact fun φ => SameSem.beta (hT' φ) (hcA φ)
-            exact walkM_sound m hwh hinf hchk as T1 T' (.app f a.rb)
-              (TClaim.transport hsame hT11) hT12 hrest h
+          · rename_i Tb hTb
+            obtain ⟨hTb1, hTb2⟩ := hinf _ body Tb (lamTy_body hG hdom hbody) hTb
+            obtain ⟨h1, h2⟩ := lamTy_subst m hT hG ha hdom hcA hbody hTb1 hTb2
+            exact walkM_sound m hwh hinf hchk as _ T' (.app f a.rb) h1 h2 hrest h
           · exact nomatch h
         · exact nomatch h
       · exact nomatch h

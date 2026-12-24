@@ -229,4 +229,53 @@ its inductive block (`declConstants`, con-leche's, in the interpreter). -/
 #eval fixtureS "level_dag_tower" []
 #eval fixtureS "nested_comp_tower" []
 
+/-! ## Stage 4 rules, hand-written records on BOTH machines (PROOF-ARCH §17)
+
+`both ty value` is the pair of stages (memo-free, stateful) of the theorem record. -/
+
+def both (ty value : Expr) : String × String :=
+  (stage Env.empty 8 200 ⟨nm "t", [], ty⟩ value true,
+    (stageS Env.empty 8 200 {} ⟨nm "t", [], ty⟩ value true).1)
+
+/-- `∀ P : Prop, P → P`. -/
+def idPP : Expr := .forallE prop (arrow (.bvar 0) (.bvar 1))
+
+/-! ### §17.1: an applied λ whose type depends on the argument (`subst` on type values) -/
+
+-- nested, the body's type is that of a λ: `fun P h => (fun (A : Prop) (x : A) => x) P h`
+#guard both idPP (.lam prop (.lam (.bvar 0)
+  (.app (.app (.lam prop (.lam (.bvar 0) (.bvar 0))) (.bvar 1)) (.bvar 0)))) == ("", "")
+-- the second argument is not in the substituted domain: `(fun A (x : A) => x) P P`
+#guard both idPP (.lam prop (.lam (.bvar 0)
+  (.app (.app (.lam prop (.lam (.bvar 0) (.bvar 0))) (.bvar 1)) (.bvar 1)))) == ("E", "E")
+/-- `fun (A : Prop) (f : A → A) (x : A) => f x`. -/
+def appFn : Expr :=
+  .lam prop (.lam (arrow (.bvar 0) (.bvar 1)) (.lam (.bvar 1) (.app (.bvar 1) (.bvar 0))))
+-- three arguments, the second a λ checked against the substituted domain `P → P`:
+-- `fun P h => appFn P (fun y => y) h`
+#guard both idPP (.lam prop (.lam (.bvar 0)
+  (.app (.app (.app appFn (.bvar 1)) (.lam (.bvar 1) (.bvar 0))) (.bvar 0)))) == ("", "")
+-- the body's type is a VALUE mentioning the variable: `∀ Q, (∀ A, Q A) → ∀ P, Q P` by
+-- `fun Q g P => (fun A => g A) P`
+#guard both
+  (.forallE (arrow prop prop) (.forallE (.forallE prop (.app (.bvar 1) (.bvar 0)))
+    (.forallE prop (.app (.bvar 2) (.bvar 0)))))
+  (.lam (arrow prop prop) (.lam (.forallE prop (.app (.bvar 1) (.bvar 0)))
+    (.lam prop (.app (.lam prop (.app (.bvar 2) (.bvar 0))) (.bvar 0))))) == ("", "")
+/-- `∀ F : Prop → Prop, F P` under `P`. -/
+def allF : Expr := .forallE (arrow prop prop) (.app (.bvar 0) (.bvar 1))
+-- a RAW SPINE: the variable is the head of the type `F P` and a λ is substituted for it;
+-- the spine `(fun X => X) P` is forced only by the comparison with `P`:
+-- `∀ P, (∀ F, F P) → P` by `fun P g => (fun F => g F) (fun X => X)`
+#guard both (.forallE prop (.forallE allF (.bvar 1)))
+  (.lam prop (.lam allF
+    (.app (.lam (arrow prop prop) (.app (.bvar 1) (.bvar 0))) (.lam prop (.bvar 0))))) == ("", "")
+-- the same at `fun X => X → X`: the type is `P → P`, not `P`
+#guard both (.forallE prop (.forallE allF (.bvar 1)))
+  (.lam prop (.lam allF (.app (.lam (arrow prop prop) (.app (.bvar 1) (.bvar 0)))
+    (.lam prop (arrow (.bvar 0) (.bvar 1)))))) == ("F", "F")
+#guard both (.forallE prop (.forallE allF (arrow (.bvar 1) (.bvar 2))))
+  (.lam prop (.lam allF (.app (.lam (arrow prop prop) (.app (.bvar 1) (.bvar 0)))
+    (.lam prop (arrow (.bvar 0) (.bvar 1)))))) == ("", "")
+
 end NM.Smoke

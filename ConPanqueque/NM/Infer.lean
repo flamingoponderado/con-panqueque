@@ -78,7 +78,7 @@ theorem inferStep_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInp
     · rename_i Th hTh
       obtain ⟨h1, h2⟩ := hinf d hd Th hhd hTh
       rw [hrb]
-      exact walkM_sound m (hwh d) (hinf d) (hchk d) args Th T hd.rb h1 h2 hargs h
+      exact walkM_sound m (hwh d) hinf (hchk d) args Th T hd.rb h1 h2 hargs h
     · exact nomatch h
   unfold inferStep at h
   split at h

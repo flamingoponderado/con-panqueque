@@ -170,14 +170,14 @@ def walkS (wh : Val → M σ Val) (inf : Val → M σ TVal) (chk : Val → TVal 
         chk a Ta dom >>= fun r =>
           match r with
           | true =>
-            match eval b (trimFor b ⟨inst, a :: slots⟩) with
-            | some body => inf body >>= fun T' => walkS wh inf chk T' as
+            match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
+            | some body => inf body >>= fun Tb => walkS wh inf chk (Tb.subst (vds slots) a) as
             | none => M.fail
           | false => M.fail
 
 theorem walkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
     {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool}
-    (hwh : RedFnS m d I wh) (hinf : InfFnS m d I inf) (hchk : ChkFnS m d I chk) :
+    (hwh : RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) (hchk : ChkFnS m d I chk) :
     ∀ (as : List Val) (T : TVal) (f : Expr), TClaim m.M d f T → T.GoodAt env d →
       Goods env d as →
       Triple I (walkS wh inf chk T as) fun T' =>
@@ -196,7 +196,7 @@ theorem walkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val
       · exact Triple.fail
       rename_i dom hdom
       obtain ⟨hd1, hdG⟩ := hc.dom hdom
-      refine Triple.bind (hinf a ha) fun Ta ⟨hTa1, hTa2⟩ => ?_
+      refine Triple.bind (hinf d a ha) fun Ta ⟨hTa1, hTa2⟩ => ?_
       refine Triple.bind (hchk a Ta dom ha hdG hTa1 hTa2) fun r hr => ?_
       split
       · have hcA := hr rfl
@@ -224,25 +224,15 @@ theorem walkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val
     · exact Triple.fail
     rename_i dom hdom
     obtain ⟨hd1, hdG⟩ := hc.dom hdom
-    refine Triple.bind (hinf a ha) fun Ta ⟨hTa1, hTa2⟩ => ?_
+    refine Triple.bind (hinf d a ha) fun Ta ⟨hTa1, hTa2⟩ => ?_
     refine Triple.bind (hchk a Ta dom ha hdG hTa1 hTa2) fun r hr => ?_
     split
     · have hcA := hr rfl
       split
       · rename_i body hbody
-        obtain ⟨hb1, hbG⟩ := hc.body ha hbody
-        refine Triple.bind (hinf body hbG) fun T1 ⟨hT11, hT12⟩ => ?_
-        have hrb : (Val.lam ty b inst slots).rb = .lam dom.rb
-            ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1) := by
-          rw [Val.rb, clos_lam, hd1]
-        have hT' : SameAt m.M d f (.lam dom.rb
-            ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs slots) 1)) := by
-          rw [← hrb]; exact hT
-        have hsame : SameAt m.M d (.app f a.rb) body.rb := by
-          rw [hb1]
-          exact fun φ => SameSem.beta (hT' φ) (hcA φ)
-        exact walkS_sound m hwh hinf hchk as T1 (.app f a.rb)
-          (TClaim.transport hsame hT11) hT12 hrest
+        refine Triple.bind (hinf _ body (lamTy_body hG hdom hbody)) fun Tb ⟨hTb1, hTb2⟩ => ?_
+        obtain ⟨h1, h2⟩ := lamTy_subst m hT hG ha hdom hcA hbody hTb1 hTb2
+        exact walkS_sound m hwh hinf hchk as _ (.app f a.rb) h1 h2 hrest
       · exact Triple.fail
     · exact Triple.fail
 

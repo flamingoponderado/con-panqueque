@@ -56,7 +56,7 @@ theorem inferStepS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀
     intro hd args hrb hhd hargs
     refine Triple.bind (hinf d hd hhd) fun Th ⟨h1, h2⟩ => ?_
     rw [hrb]
-    exact walkS_sound m (hwh d) (hinf d) (hchk d) args Th hd.rb h1 h2 hargs
+    exact walkS_sound m (hwh d) hinf (hchk d) args Th hd.rb h1 h2 hargs
   unfold inferStepS
   split
   · exact Triple.fail
