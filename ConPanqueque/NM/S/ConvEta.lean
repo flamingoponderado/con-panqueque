@@ -143,22 +143,24 @@ theorem setaRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv :
 /-! ## Extensionality as a fallback: recursor η (S6), the partially applied constructor (S7) -/
 
 /-- **S6 and the partial S7, as extensionality** (`extMore`). -/
-def extMoreS (env : Env) (cv : CvS σ) (cu : Val → Val → M σ Bool) (wh : Val → M σ Val)
+def extMoreS (rc : Expr → Frame → M σ Unit)
+    (env : Env) (cv : CvS σ) (cu : Val → Val → M σ Bool) (wh : Val → M σ Val)
     (ap : Val → List Val → M σ Val) (a b : Val) (A : Option Val) : M σ Bool :=
   if extGate env a = true ∨ extGate env b = true then
     match A with
     | some T => do
       let w ← wh T
       match w with
-      | .pi .. => extRuleS cv wh ap a b T
+      | .pi .. => extRuleS rc cv wh ap a b T
       | _ => pure false
     | none => cu a b
   else pure false
 
-theorem extMoreS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : CvS σ}
+theorem extMoreS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv : CvS σ}
     {cu : Val → Val → M σ Bool} {wh : Val → M σ Val} {ap : Val → List Val → M σ Val}
     (hcv : ∀ d, TCvFnS m d I cv) (hcu : UFnS m d I cu) (hwh : ∀ d, RedFnS m d I wh)
-    (hap : ∀ d, AppFnS m d I ap) : TCvFnS m d I (extMoreS env cv cu wh ap) := by
+    (hap : ∀ d, AppFnS m d I ap) : TCvFnS m d I (extMoreS rc env cv cu wh ap) := by
   intro a b A ha hb hA
   unfold extMoreS
   split
@@ -167,7 +169,7 @@ theorem extMoreS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : 
     | some T =>
       refine Triple.bind (hwh d T (hA T rfl)) fun w _ => ?_
       split
-      · exact extRuleS_sound m hcv hwh hap ha hb (hA T rfl)
+      · exact extRuleS_sound m hrc hcv hwh hap ha hb (hA T rfl)
       · exact Triple.pure fun h => nomatch h
   · exact Triple.pure fun h => nomatch h
 
@@ -238,24 +240,26 @@ theorem unitRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {ul :
 
 /-- **The rules after λ-η** (`moreStep`): S6 and the partial S7 (`extMoreS`), S7 in both
 orientations, S8. -/
-def moreStepS (env : Env) (cv : CvS σ) (cu : Val → Val → M σ Bool) (wh : Val → M σ Val)
+def moreStepS (rc : Expr → Frame → M σ Unit)
+    (env : Env) (cv : CvS σ) (cu : Val → Val → M σ Bool) (wh : Val → M σ Val)
     (ap : Val → List Val → M σ Val) (inf : Val → M σ TVal)
     (chk : Val → TVal → Val → M σ Bool) (infv : Val → M σ Val) : CvS σ :=
   fun a b A =>
-    orElseS (extMoreS env cv cu wh ap a b A)
+    orElseS (extMoreS rc env cv cu wh ap a b A)
       (orElseS (setaRuleS env cv wh infv a b)
         (orElseS (setaRuleS env cv wh infv b a)
           (unitRuleS (unitLikeS env wh inf 64) inf chk infv a b A)))
 
-theorem moreStepS_fn {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : CvS σ}
+theorem moreStepS_fn {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv : CvS σ}
     {cu : Val → Val → M σ Bool} {wh : Val → M σ Val} {ap : Val → List Val → M σ Val}
     {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool} {infv : Val → M σ Val}
     (hcv : ∀ d, TCvFnS m d I cv) (hcu : UFnS m d I cu)
     (hwh : ∀ d, RedFnS m d I wh) (hap : ∀ d, AppFnS m d I ap) (hinf : ∀ d, InfFnS m d I inf)
     (hchk : ChkFnS m d I chk) (hinfv : IoFnS m d I infv) :
-    TCvFnS m d I (moreStepS env cv cu wh ap inf chk infv) := by
+    TCvFnS m d I (moreStepS rc env cv cu wh ap inf chk infv) := by
   intro a b A ha hb hA
-  refine orElseS_true (extMoreS_sound m hcv hcu hwh hap a b A ha hb hA) ?_
+  refine orElseS_true (extMoreS_sound m hrc hcv hcu hwh hap a b A ha hb hA) ?_
   refine orElseS_true
     ((setaRuleS_sound m (hcv d) (hwh d) hinfv ha hb).mono fun r hr h => (hr h).tc _) ?_
   refine orElseS_true

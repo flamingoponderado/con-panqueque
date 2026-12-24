@@ -54,15 +54,17 @@ theorem bind_ensureSortS {env : Env} {m : EnvModel V env} {I : σ → Prop} {wh 
 /-! ## Binders -/
 
 /-- A `∀`-closure (`inferPi`), stateful. -/
-def inferPiS (wh : Val → M σ Val) (inf : Val → M σ TVal) (ty b : Expr) (inst : Inst)
-    (slots : List Val) : M σ TVal :=
+def inferPiS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ TVal)
+    (ty b : Expr) (inst : Inst) (slots : List Val) : M σ TVal :=
   match eval ty ⟨inst, slots⟩ with
   | none => M.fail
   | some dom =>
+    rc ty ⟨inst, slots⟩ >>= fun _ =>
     (inf dom >>= ensureSortS wh) >>= fun u =>
       match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
       | none => M.fail
       | some body =>
+        rc b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) >>= fun _ =>
         (inf body >>= ensureSortS wh) >>= fun w => pure (.val (.sort (.imax u w)))
 
 /-- A λ-closure (`inferLam`), stateful. -/
@@ -71,6 +73,7 @@ def inferLamS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf :
   match eval ty ⟨inst, slots⟩ with
   | none => M.fail
   | some dom =>
+    rc ty ⟨inst, slots⟩ >>= fun _ =>
     (inf dom >>= ensureSortS wh) >>= fun _ =>
       match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
       | none => M.fail
@@ -78,11 +81,13 @@ def inferLamS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf :
         rc b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) >>= fun _ =>
           inf body >>= fun _ => pure (.lamTy ty b inst slots)
 
-theorem inferPiS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
-    {inf : Val → M σ TVal} (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf)
+theorem inferPiS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
+    {inf : Val → M σ TVal} (hrc : RecFnS env I rc) (hwh : ∀ d, RedFnS m d I wh)
+    (hinf : ∀ d, InfFnS m d I inf)
     {ty b : Expr} {inst : Inst} {slots : List Val}
     (hv : (Val.pi ty b inst slots).GoodAt env d) :
-    Triple I (inferPiS wh inf ty b inst slots) fun T =>
+    Triple I (inferPiS rc wh inf ty b inst slots) fun T =>
       TClaim m.M d (Val.pi ty b inst slots).rb T ∧ T.GoodAt env d := by
   have hld : vds slots ≤ d := by
     have := hv.below.vd_le; rwa [Val.vd] at this
@@ -94,11 +99,14 @@ theorem inferPiS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : 
   · exact Triple.fail
   rename_i dom hdom
   obtain ⟨hd1, hdG⟩ := hc.dom hdom
+  refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
   refine Triple.bind (bind_ensureSortS (hwh _) (hinf _) hdG) fun u ⟨s, hs1, hs2⟩ => ?_
   split
   · exact Triple.fail
   rename_i body hbody
   obtain ⟨hb1, hbG⟩ := (hc.mono (Nat.le_succ _)).body (fresh_good hdG) hbody
+  refine Triple.bind (hrc _ _ _ ((hc.mono (Nat.le_succ _)).evOk (fresh_good hdG)).trim)
+    fun _ _ => ?_
   refine Triple.bind (bind_ensureSortS (hwh _) (hinf _) hbG) fun w ⟨bs, hbs1, hbs2⟩ => ?_
   refine Triple.pure ⟨?_, ⟨⟨trivial, rfl, trivial⟩, trivial⟩⟩
   have hrb : (Val.pi ty b inst slots).rb = .forallE dom.rb
@@ -127,6 +135,7 @@ theorem inferLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
   · exact Triple.fail
   rename_i dom hdom
   obtain ⟨hd1, hdG⟩ := hc.dom hdom
+  refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
   refine Triple.bind (bind_ensureSortS (hwh _) (hinf _) hdG) fun u ⟨s, hs1, hs2⟩ => ?_
   split
   · exact Triple.fail
@@ -302,27 +311,32 @@ theorem walkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
 
 /-- A thunk over `let _ : ty := v; b` (`inferLet`), stateful: the value is typed, the declared
 type is typed and its type reduced to a sort, the value is checked, the body is typed. -/
-def inferLetS (wh : Val → M σ Val) (inf : Val → M σ TVal) (chk : Val → TVal → Val → M σ Bool)
+def inferLetS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ TVal)
+    (chk : Val → TVal → Val → M σ Bool)
     (ty v b : Expr) (inst : Inst) (slots : List Val) : M σ TVal :=
   match eval v ⟨inst, slots⟩, eval ty ⟨inst, slots⟩ with
   | some x, some A =>
+    rc v ⟨inst, slots⟩ >>= fun _ =>
+    rc ty ⟨inst, slots⟩ >>= fun _ =>
     inf x >>= fun Tx =>
       (inf A >>= ensureSortS wh) >>= fun _ =>
         chk x Tx A >>= fun r =>
           match r with
           | true =>
             match eval b (trimFor b ⟨inst, x :: slots⟩) with
-            | some body => inf body
+            | some body => rc b (trimFor b ⟨inst, x :: slots⟩) >>= fun _ => inf body
             | none => M.fail
           | false => M.fail
   | _, _ => M.fail
 
-theorem inferLetS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
-    {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool} (hwh : RedFnS m d I wh)
+theorem inferLetS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
+    {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool} (hrc : RecFnS env I rc)
+    (hwh : RedFnS m d I wh)
     (hinf : InfFnS m d I inf) (hchk : ChkFnS m d I chk)
     {ty v b : Expr} {inst : Inst} {slots : List Val}
     (hv : (Val.thunk (.letE ty v b) inst slots).GoodAt env d) :
-    Triple I (inferLetS wh inf chk ty v b inst slots) fun T =>
+    Triple I (inferLetS rc wh inf chk ty v b inst slots) fun T =>
       TClaim m.M d (Val.thunk (.letE ty v b) inst slots).rb T ∧ T.GoodAt env d := by
   have hwf := hv.wf
   have hres := hv.res
@@ -342,6 +356,9 @@ theorem inferLetS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh :
     obtain ⟨-, hAG⟩ := eval_good (fr := ⟨inst, slots⟩)
       ⟨hwf.2, hwf.1.mono fun i hi => by simp [Expr.hasLooseBVar, hi]⟩ hr.1.1 hF.1.1
       hres.2 hbl.2 hA
+    have hev := EvOk.of_thunk hv
+    refine Triple.bind (hrc _ _ _ hev.letVal) fun _ _ => ?_
+    refine Triple.bind (hrc _ _ _ hev.letTy) fun _ _ => ?_
     refine Triple.bind (hinf x hxG) fun Tx ⟨hTx1, hTx2⟩ => ?_
     refine Triple.bind (bind_ensureSortS hwh hinf hAG) fun _ _ => ?_
     refine Triple.bind (hchk x Tx A hxG hAG hTx1 hTx2) fun r _ => ?_
@@ -352,6 +369,7 @@ theorem inferLetS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh :
           ⟨by rw [WFs]; exact ⟨hxG.wf, hwf.2⟩, hwf.1.letBody hxG.nd⟩ hr.2 hF.2
           (by rw [Ress]; exact ⟨hxG.res, hres.2⟩) (by rw [Belows]; exact ⟨hxG.below, hbl.2⟩)
           hbody
+        refine Triple.bind (hrc _ _ _ (hev.letBody hxG).trim) fun _ _ => ?_
         refine Triple.mono (hinf body hbG) fun T ⟨hT1, hT2⟩ => ?_
         refine ⟨?_, hT2⟩
         have hb1' : body.rb = ((b.instantiateLevelParams inst.ps inst.us).instantiateList
@@ -374,7 +392,8 @@ theorem inferLetS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh :
 /-! ## Checking a λ against a `∀` -/
 
 /-- **A subject whose type is that of a λ-closure, against a type** (`checkLam`), stateful. -/
-def checkLamS (cv : Val → Val → M σ Bool) (wh : Val → M σ Val) (inf : Val → M σ TVal)
+def checkLamS (rc : Expr → Frame → M σ Unit) (cv : Val → Val → M σ Bool) (wh : Val → M σ Val)
+    (inf : Val → M σ TVal)
     (rec : Val → TVal → Val → M σ Bool) (a : Val) (ty b : Expr) (inst : Inst)
     (slots : List Val) (A : Val) : M σ Bool :=
   wh A >>= fun w =>
@@ -382,26 +401,32 @@ def checkLamS (cv : Val → Val → M σ Bool) (wh : Val → M σ Val) (inf : Va
     | .pi ty' b' inst' slots' =>
       match eval ty ⟨inst, slots⟩, eval ty' ⟨inst', slots'⟩ with
       | some dom, some dom' =>
+        rc ty ⟨inst, slots⟩ >>= fun _ =>
+        rc ty' ⟨inst', slots'⟩ >>= fun _ =>
         cv dom dom' >>= fun r =>
           match r with
           | true =>
             match eval b (trimFor b ⟨inst, fresh (lamLevel a A slots) dom :: slots⟩),
                 eval b' (trimFor b' ⟨inst', fresh (lamLevel a A slots) dom :: slots'⟩) with
-            | some body, some cod => inf body >>= fun Tb => rec body Tb cod
+            | some body, some cod =>
+              rc b (trimFor b ⟨inst, fresh (lamLevel a A slots) dom :: slots⟩) >>= fun _ =>
+              rc b' (trimFor b' ⟨inst', fresh (lamLevel a A slots) dom :: slots'⟩) >>= fun _ =>
+              inf body >>= fun Tb => rec body Tb cod
             | _, _ => M.fail
           | false => pure false
       | _, _ => M.fail
     | _ => pure false
 
 theorem checkLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {rc : Expr → Frame → M σ Unit}
     {cv : Val → Val → M σ Bool} {wh : Val → M σ Val} {inf : Val → M σ TVal}
-    {rec : Val → TVal → Val → M σ Bool}
+    {rec : Val → TVal → Val → M σ Bool} (hrc : RecFnS env I rc)
     (hcv : ∀ d, ConvFnS m d I cv) (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf)
     (hrec : ∀ d, ChkFnS m d I rec) {a A : Val} {ty b : Expr} {inst : Inst} {slots : List Val}
     (ha : a.GoodAt env d) (hA : A.GoodAt env d)
     (hT : SameAt m.M d a.rb (Val.lam ty b inst slots).rb)
     (hG : (Val.lam ty b inst slots).GoodAt env d) :
-    Triple I (checkLamS cv wh inf rec a ty b inst slots A) fun r =>
+    Triple I (checkLamS rc cv wh inf rec a ty b inst slots A) fun r =>
       r = true → ChkAt m.M d a.rb A.rb := by
   have hl : lamLevel a A slots ≤ d := by
     have h1 := ha.below.vd_le
@@ -427,6 +452,8 @@ theorem checkLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     · rename_i dom dom' hdom hdom'
       obtain ⟨hd1, hdG⟩ := hc.dom hdom
       obtain ⟨hd1', hdG'⟩ := hc'.dom hdom'
+      refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
+      refine Triple.bind (hrc _ _ _ hc'.evOkDom) fun _ _ => ?_
       refine Triple.bind (hcv _ dom dom' hdG hdG') fun r hr => ?_
       split
       · have hconv' := hr rfl
@@ -434,6 +461,10 @@ theorem checkLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
         · rename_i body cod hbody hcod
           obtain ⟨hb1, hbG⟩ := (hc.mono (Nat.le_succ _)).body (fresh_good hdG) hbody
           obtain ⟨hcd1, hcdG⟩ := (hc'.mono (Nat.le_succ _)).body (fresh_good hdG) hcod
+          refine Triple.bind (hrc _ _ _ ((hc.mono (Nat.le_succ _)).evOk (fresh_good hdG)).trim)
+            fun _ _ => ?_
+          refine Triple.bind (hrc _ _ _ ((hc'.mono (Nat.le_succ _)).evOk (fresh_good hdG)).trim)
+            fun _ _ => ?_
           refine Triple.bind (hinf _ body hbG) fun Tb ⟨hTb1, hTb2⟩ => ?_
           refine Triple.mono (hrec _ body Tb cod hbG hcdG hTb1 hTb2) fun r' hr' h => ?_
           have hck := hr' h

@@ -171,8 +171,8 @@ def convTS : Nat → Val → Val → Option Val → M St Bool
 def lazyS : Nat → Val → Val → Option Val → M St Bool
   | 0, _, _, _ => M.fail
   | n + 1, a, b, A =>
-    lazyStepS env (convTS n) (lazyS n) (convUS n)
-      (moreStepS env (convTS n) (convUS n) (whnfS P O env n) (applyAllS P O env n)
+    lazyStepS (rcS P) env (convTS n) (lazyS n) (convUS n)
+      (moreStepS (rcS P) env (convTS n) (convUS n) (whnfS P O env n) (applyAllS P O env n)
         (inferS P O env n) (checkS P O env n) (inferIOS P O env n)) (whnfS P O env n)
       (whnfCoreS P O env n true) (whnfCoreS P O env n false) (applyAllS P O env n)
       (headTyS (inferS P O env n) (inferIOS P O env n)) (natProbeS P O env n)
@@ -181,7 +181,7 @@ def lazyS : Nat → Val → Val → Option Val → M St Bool
 def convUS : Nat → Val → Val → M St Bool
   | 0, _, _ => M.fail
   | n + 1, a, b =>
-    convUStepS (convTS n) (convUS n) (inferS P O env n) (checkS P O env n) a b
+    convUStepS (rcS P) (convTS n) (convUS n) (inferS P O env n) (checkS P O env n) a b
 end
 
 /-- **`conv`**: the oracle's field at fuel `k`. -/
@@ -285,24 +285,25 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
           · exact Triple.pure trivial
           · exact putNeg_spec a b A
       exact Triple.bind hstore fun _ _ => Triple.pure hr.1
-    · rw [show lazyS P O env (n + 1) = fun a b A => lazyStepS env (convTS P O env n)
+    · rw [show lazyS P O env (n + 1) = fun a b A => lazyStepS (rcS P) env (convTS P O env n)
         (lazyS P O env n) (convUS P O env n)
-        (moreStepS env (convTS P O env n) (convUS P O env n) (whnfS P O env n)
+        (moreStepS (rcS P) env (convTS P O env n) (convUS P O env n) (whnfS P O env n)
           (applyAllS P O env n) (inferS P O env n) (checkS P O env n) (inferIOS P O env n))
         (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false)
         (applyAllS P O env n) (headTyS (inferS P O env n) (inferIOS P O env n))
         (natProbeS P O env n) (probeB abbrevBudget) a b A from by
           funext a b A; rw [lazyS]]
-      exact lazyStepS_sound m hin ihT (ihL d) (ihU d)
-        (moreStepS_fn m ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1
+      exact lazyStepS_sound m hin rcS_fn ihT (ihL d) (ihU d)
+        (moreStepS_fn m rcS_fn ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1
           (hinf.2 d) (inferIOS_sound m hin hO n d))
         (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
         (fun d => (hmach d).1) (headTyS_fn (hinf.1 d) (inferIOS_sound m hin hO n d))
         (fun v o hv => natProbeS_sound m hin hO hv o)
         (fun c Q h => probeB_spec h)
-    · rw [show convUS P O env (n + 1) = convUStepS (convTS P O env n) (convUS P O env n)
+    · rw [show convUS P O env (n + 1) = convUStepS (rcS P) (convTS P O env n)
+        (convUS P O env n)
         (inferS P O env n) (checkS P O env n) from by funext a b; rw [convUS]]
-      exact convUStepS_sound m ihT ihU (hinf.1 d) (hinf.2 d)
+      exact convUStepS_sound m rcS_fn ihT ihU (hinf.1 d) (hinf.2 d)
 
 /-- The oracle's contract for `convS`. -/
 theorem convS_fn (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) (k : Nat) (O : OracleS St)

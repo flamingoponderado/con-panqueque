@@ -141,6 +141,15 @@ theorem EvOk.letVal {ty v b : Expr} {fr : Frame} (h : EvOk env d (.letE ty v b) 
   simp only [Expr.hasFvar, Bool.or_eq_false_iff] at hF
   exact ⟨⟨h.wf.slots, h.wf.covers.letVal⟩, hr.1.2, hF.1.2, h.ress, h.belows⟩
 
+theorem EvOk.letTy {ty v b : Expr} {fr : Frame} (h : EvOk env d (.letE ty v b) fr) :
+    EvOk env d ty fr := by
+  have hr := h.res
+  simp only [Verify.Res, Expr.constsResolve, Bool.and_eq_true] at hr
+  have hF := h.nf
+  simp only [Expr.hasFvar, Bool.or_eq_false_iff] at hF
+  exact ⟨⟨h.wf.slots, h.wf.covers.mono fun i hi => by simp [Expr.hasLooseBVar, hi]⟩, hr.1.1,
+    hF.1.1, h.ress, h.belows⟩
+
 theorem EvOk.letBody {ty v b : Expr} {fr : Frame} (h : EvOk env d (.letE ty v b) fr) {x : Val}
     (hx : x.GoodAt env d) : EvOk env d b ⟨fr.inst, x :: fr.slots⟩ := by
   have hr := h.res
@@ -214,6 +223,11 @@ theorem Clo.evOk {ty b : Expr} {slots : List Val} (h : Clo env d ty b slots) {in
     {x : Val} (hx : x.GoodAt env d) : EvOk env d b ⟨inst, x :: slots⟩ :=
   ⟨⟨by rw [WFs]; exact ⟨hx.wf, h.wfs⟩, h.cb x hx.nd⟩, h.rb, h.fb,
     by rw [Ress]; exact ⟨hx.res, h.ress⟩, by rw [Belows]; exact ⟨hx.below, h.belows⟩⟩
+
+/-- The domain of a binder closure. -/
+theorem Clo.evOkDom {ty b : Expr} {slots : List Val} (h : Clo env d ty b slots) {inst : Inst} :
+    EvOk env d ty ⟨inst, slots⟩ :=
+  ⟨⟨h.wfs, h.cty⟩, h.rty, h.fty, h.ress, h.belows⟩
 
 /-- The body of a λ-closure under its canonical variable. -/
 theorem lam_body_evOk {ty b : Expr} {inst : Inst} {slots : List Val} {dom : Val}
