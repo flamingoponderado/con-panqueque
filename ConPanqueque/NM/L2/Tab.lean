@@ -1,0 +1,598 @@
+import ConPanqueque.NM.L2.Beta
+import ConPanqueque.NM.S.Whnf
+
+/-!
+# NM/L2/Tab: the tables that are L1 state, and the simulation of the stateful machine
+
+`L2/Eval`, `L2/Subst`, `L2/Beta` refine PURE L1 functions.  From here on the L1 side is the
+stateful machine `NM/S` (monad `NM.M St`, outcome `ok`/`out`/`err`), run under the policy
+`Policy.trace tr` (`L2-ARCH.md` decision 8).
+
+* `K`: the monad of the stateful L2 functions.  An outcome is `ok`, `out` (the probe budget ran
+  out; the state after is kept, as in L1) or `err`; `ok` and `out` carry a GHOST list with one
+  entry per point where the L1 run applies its policy (every table write): the origin table at
+  that point, as L1 entries.  A computation can only append to it (`K.bind` concatenates), so
+  "the policy of the run" is the trace that lists these entries in order.
+* `Inv`: the store invariant, the tables of `eval`, hash-consed atoms, and that the ids in the
+  memo columns are value ids.
+* `TRel env s t`: the L2 tables ARE the L1 tables of `t` (equal lists, read through `absV`).
+* `Sim`: an L2 computation simulates an L1 computation: from related states, an `ok` (`out`)
+  outcome of L2 whose ghost list the trace agrees with is an `ok` (`out`) outcome of L1 with
+  related results and states, and the L1 clock has advanced by the length of the list.
+  `Sim.bind`, `Sim.fix`, `Sim.weaken` are its rules; `sim_hook` is the origin hook (an `eval`
+  of either copy followed by a policy point against `putOrgs`: L1 appends all origins of the
+  evaluation, the trace keeps those the flat layer wrote); `sim_get*`, `sim_put*`, `sim_tick`
+  are the table operations.
+-/
+
+namespace NM.L2
+open ConLeche
+
+/-- The origin table at one policy point, as L1 has it. -/
+abbrev Snap := List OrgE
+
+/-- The outcome of a stateful L2 computation. -/
+inductive Res (α : Type) where
+  | ok (a : α) (s : State) (seg : List Snap)
+  | out (s : State) (seg : List Snap)
+  | err (e : Err)
+
+/-- **The monad of the stateful L2 functions.** -/
+def K (α : Type) : Type := State → Res α
+
+/-- The origin column as L1 reads it (L1 appends, the column is consed). -/
+def absOrg (s : State) : Snap := s.c.org.reverse.map (absO s)
+
+namespace K
+variable {α β : Type}
+
+protected def pure (a : α) : K α := fun s => .ok a s []
+
+protected def bind (x : K α) (f : α → K β) : K β := fun s =>
+  match x s with
+  | .ok a s1 seg1 =>
+    match f a s1 with
+    | .ok b s2 seg2 => .ok b s2 (seg1 ++ seg2)
+    | .out s2 seg2 => .out s2 (seg1 ++ seg2)
+    | .err e => .err e
+  | .out s1 seg1 => .out s1 seg1
+  | .err e => .err e
+
+instance : Monad K where
+  pure := K.pure
+  bind := K.bind
+
+def fail (e : Err) : K α := fun _ => .err e
+
+/-- A computation on the stores and the tables of `eval` alone. -/
+def lift (m : M α) : K α := fun s =>
+  match m s with
+  | .ok (a, s') => .ok a s' []
+  | .error e => .err e
+
+/-- A read of the state. -/
+def read (f : State → α) : K α := fun s => .ok (f s) s []
+
+/-- A policy point of L1 without a write of L2's own. -/
+def snap : K Unit := fun s => .ok () s [absOrg s]
+
+/-- **The origin hook**: a computation that may write origins (an `eval` of either copy),
+then the policy point of L1's `putOrgs`. -/
+def hook (m : M α) : K α := fun s =>
+  match m s with
+  | .ok (a, s') => .ok a s' [absOrg s']
+  | .error e => .err e
+
+/-- Run as a probe: "out of budget" is the answer `none`. -/
+def probe (c : K α) : K (Option α) := fun s =>
+  match c s with
+  | .ok a s' seg => .ok (some a) s' seg
+  | .out s' seg => .ok none s' seg
+  | .err e => .err e
+
+end K
+
+/-- The trace names the policy points of a segment that starts at clock `c`. -/
+def AgreeSeg (tr : Nat → Option Snap) (c : Nat) (seg : List Snap) : Prop :=
+  ∀ i x, seg[i]? = some x → tr (c + i) = some x
+
+theorem AgreeSeg.left {tr : Nat → Option Snap} {c : Nat} {a b : List Snap}
+    (h : AgreeSeg tr c (a ++ b)) : AgreeSeg tr c a := fun i x hx =>
+  h i x (by rw [List.getElem?_append_left (List.getElem?_eq_some_iff.mp hx).1]; exact hx)
+
+theorem AgreeSeg.right {tr : Nat → Option Snap} {c : Nat} {a b : List Snap}
+    (h : AgreeSeg tr c (a ++ b)) : AgreeSeg tr (c + a.length) b := fun i x hx => by
+  have := h (a.length + i) x (by
+    rw [List.getElem?_append_right (Nat.le_add_right _ _), Nat.add_sub_cancel_left]; exact hx)
+  rwa [Nat.add_assoc]
+
+/-! ## The invariant and the table relation -/
+
+/-- A value id of the state. -/
+def VOK (s : State) (v : Nat) : Prop := 0 < v ∧ v < s.vals.size
+
+/-- The id `v` is a value id and denotes `x`. -/
+def VR (s : State) (v : Nat) (x : Val) : Prop := VOK s v ∧ absV s v = x
+
+/-- The same for lists. -/
+def VRs (s : State) (vs : List Nat) (xs : List Val) : Prop :=
+  (∀ v ∈ vs, VOK s v) ∧ vs.map (absV s) = xs
+
+/-- **The invariant of the stateful L2 machine.** -/
+structure Inv (s : State) : Prop where
+  wf : s.WF
+  cok : s.COK
+  inj : s.atoms.Inj
+  wcc : ∀ p ∈ s.c.t.wcc, VOK s p.1 ∧ VOK s p.2
+  w : ∀ p ∈ s.c.t.w, VOK s p.1 ∧ VOK s p.2
+  red : ∀ p ∈ s.c.t.red, VOK s p.1 ∧ VOK s p.2
+
+def absP (s : State) (p : Nat × Nat) : Val × Val := (absV s p.1, absV s p.2)
+
+/-- **The table relation**: the memo columns and the origin column are L1's tables, entry for
+entry; the budgets are equal.  `dred`: a key of `red` unfolds (L1 tests `deltaStep` before it
+reads the memo, the flat machine after). -/
+structure TRel (env : Env) (s : State) (t : St) : Prop where
+  wcc : t.wcc = s.c.t.wcc.map (absP s)
+  w : t.w = s.c.t.w.map (absP s)
+  red : t.red = s.c.t.red.map (absP s)
+  org : t.org = absOrg s
+  burn : t.burn = s.c.t.burn
+  dred : ∀ p ∈ s.c.t.red, (deltaStep env (absV s p.1)).isSome = true
+
+theorem VOK.mono {s s' : State} {v : Nat} (hle : s.Le s') (h : VOK s v) : VOK s' v :=
+  ⟨h.1, hle.vlt h.2⟩
+
+theorem VR.mono {s s' : State} {v : Nat} {x : Val} (hwf : s.WF) (hle : s.Le s') (h : VR s v x) :
+    VR s' v x := ⟨h.1.mono hle, by rw [absV_le' hwf hle h.1.2]; exact h.2⟩
+
+theorem VRs.mono {s s' : State} {vs : List Nat} {xs : List Val} (hwf : s.WF) (hle : s.Le s')
+    (h : VRs s vs xs) : VRs s' vs xs :=
+  ⟨fun v hv => (h.1 v hv).mono hle, by
+    rw [List.map_congr_left fun v hv => absV_le' hwf hle (h.1 v hv).2]; exact h.2⟩
+
+theorem absOrg_le {s s' : State} (hwf : s.WF) (hc : s.COK) (hle : s.Le s')
+    (ho : s'.c.org = s.c.org) : absOrg s' = absOrg s := by
+  unfold absOrg
+  rw [ho]
+  exact List.map_congr_left fun p hp => absO_le hwf hle (hc.org p (List.mem_reverse.mp hp))
+
+/-- The invariant after a growth of the stores that leaves the memo columns alone. -/
+theorem Inv.grow {s s' : State} (h : Inv s) (hle : s.Le s') (hwf : s'.WF) (hc : s'.COK)
+    (hinj : s'.atoms.Inj) (ht : s'.c.t = s.c.t) : Inv s' := by
+  refine ⟨hwf, hc, hinj, ?_, ?_, ?_⟩ <;> rw [ht]
+  · exact fun p hp => ⟨(h.wcc p hp).1.mono hle, (h.wcc p hp).2.mono hle⟩
+  · exact fun p hp => ⟨(h.w p hp).1.mono hle, (h.w p hp).2.mono hle⟩
+  · exact fun p hp => ⟨(h.red p hp).1.mono hle, (h.red p hp).2.mono hle⟩
+
+theorem absP_le {s s' : State} (hwf : s.WF) (hle : s.Le s') {l : List (Nat × Nat)}
+    (hl : ∀ p ∈ l, VOK s p.1 ∧ VOK s p.2) : l.map (absP s') = l.map (absP s) :=
+  List.map_congr_left fun p hp => by
+    unfold absP
+    rw [absV_le' hwf hle (hl p hp).1.2, absV_le' hwf hle (hl p hp).2.2]
+
+/-- The relation after a growth that leaves the memo columns and the origin column alone. -/
+theorem TRel.grow {env : Env} {s s' : State} {t : St} (hI : Inv s) (h : TRel env s t)
+    (hle : s.Le s') (ht : s'.c.t = s.c.t) (ho : s'.c.org = s.c.org) : TRel env s' t := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  · rw [ht, absP_le hI.wf hle hI.wcc]; exact h.wcc
+  · rw [ht, absP_le hI.wf hle hI.w]; exact h.w
+  · rw [ht, absP_le hI.wf hle hI.red]; exact h.red
+  · rw [absOrg_le hI.wf hI.cok hle ho]; exact h.org
+  · rw [ht]; exact h.burn
+  · rw [ht]
+    intro p hp
+    rw [absV_le' hI.wf hle (hI.red p hp).1.2]
+    exact h.dred p hp
+
+/-! ## The simulation relation -/
+
+/-- **`m2` simulates `mS`** under the trace `tr`, from states with `pre`, with results related
+by `R`. -/
+def Sim {α β : Type} (env : Env) (tr : Nat → Option Snap) (pre : State → Prop) (m2 : K α)
+    (mS : NM.M St β) (R : State → α → β → Prop) : Prop :=
+  ∀ s t, Inv s → pre s → TRel env s t →
+    match m2 s with
+    | .ok a s' seg => AgreeSeg tr t.clk seg →
+      Inv s' ∧ s.Le s' ∧ ∃ b t', mS t = .ok b t' ∧ TRel env s' t' ∧
+        t'.clk = t.clk + seg.length ∧ R s' a b
+    | .out s' seg => AgreeSeg tr t.clk seg →
+      Inv s' ∧ s.Le s' ∧ ∃ t', mS t = .out t' ∧ TRel env s' t' ∧ t'.clk = t.clk + seg.length
+    | .err _ => True
+
+section Rules
+variable {α β γ δ : Type} {env : Env} {tr : Nat → Option Snap}
+
+/-- The start state may be fixed (so that what `pre` says of it can rewrite the L1 side). -/
+theorem Sim.fix {pre : State → Prop} {m2 : K α} {mS : NM.M St β} {R : State → α → β → Prop}
+    (h : ∀ s0, Inv s0 → pre s0 → Sim env tr (fun s => s = s0) m2 mS R) : Sim env tr pre m2 mS R :=
+  fun s t hI hp hT => h s hI hp s t hI rfl hT
+
+theorem Sim.weaken {pre pre' : State → Prop} {m2 : K α} {mS : NM.M St β}
+    {R R' : State → α → β → Prop} (h : Sim env tr pre' m2 mS R')
+    (hp : ∀ s, Inv s → pre s → pre' s) (hR : ∀ s a b, Inv s → R' s a b → R s a b) :
+    Sim env tr pre m2 mS R := by
+  intro s t hI hpre hT
+  have h1 := h s t hI (hp s hI hpre) hT
+  cases hm : m2 s with
+  | ok a s' seg =>
+    rw [hm] at h1
+    intro hag
+    obtain ⟨hI', hle, b, t', e, hT', hc, hr⟩ := h1 hag
+    exact ⟨hI', hle, b, t', e, hT', hc, hR _ _ _ hI' hr⟩
+  | out s' seg => rw [hm] at h1; exact h1
+  | err e => trivial
+
+theorem Sim.pre {pre pre' : State → Prop} {m2 : K α} {mS : NM.M St β}
+    {R : State → α → β → Prop} (h : Sim env tr pre' m2 mS R)
+    (hp : ∀ s, Inv s → pre s → pre' s) : Sim env tr pre m2 mS R :=
+  h.weaken hp fun _ _ _ _ hr => hr
+
+theorem Sim.pure {pre : State → Prop} {a : α} {b : β} {R : State → α → β → Prop}
+    (h : ∀ s, Inv s → pre s → R s a b) :
+    Sim env tr pre (Pure.pure a : K α) (Pure.pure b : NM.M St β) R :=
+  fun s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hp⟩
+
+/-- L2 fails: nothing is claimed. -/
+theorem Sim.fail {pre : State → Prop} {e : Err} {mS : NM.M St β} {R : State → α → β → Prop} :
+    Sim env tr pre (K.fail e : K α) mS R := fun _ _ _ _ _ => trivial
+
+theorem K.bind_eq (x : K α) (f : α → K γ) (s : State) : (x >>= f) s = K.bind x f s := rfl
+
+theorem Sim.bind {pre : State → Prop} {m2 : K α} {mS : NM.M St β} {f2 : α → K γ}
+    {fS : β → NM.M St δ} {R : State → α → β → Prop} {Q : State → γ → δ → Prop}
+    (h1 : Sim env tr pre m2 mS R)
+    (h2 : ∀ a b, Sim env tr (fun s1 => R s1 a b ∧ ∃ s0, Inv s0 ∧ pre s0 ∧ s0.Le s1)
+      (f2 a) (fS b) Q) :
+    Sim env tr pre (m2 >>= f2) (mS >>= fS) Q := by
+  intro s t hI hp hT
+  have g1 := h1 s t hI hp hT
+  rw [K.bind_eq]
+  unfold K.bind
+  cases hm : m2 s with
+  | err e => trivial
+  | out s1 seg1 =>
+    rw [hm] at g1
+    intro hag
+    obtain ⟨hI1, hle1, t1, e1, hT1, hc1⟩ := g1 hag
+    refine ⟨hI1, hle1, t1, ?_, hT1, hc1⟩
+    show M.bind mS fS t = _
+    unfold M.bind
+    rw [e1]
+  | ok a s1 seg1 =>
+    rw [hm] at g1
+    dsimp only
+    cases hf : f2 a s1 with
+    | err e => trivial
+    | out s2 seg2 =>
+      intro hag
+      obtain ⟨hI1, hle1, b, t1, e1, hT1, hc1, hr1⟩ := g1 hag.left
+      have g2 := h2 a b s1 t1 hI1 ⟨hr1, s, hI, hp, hle1⟩ hT1
+      rw [hf] at g2
+      obtain ⟨hI2, hle2, t2, e2, hT2, hc2⟩ := g2 (hc1 ▸ hag.right)
+      refine ⟨hI2, hle1.trans hle2, t2, ?_, hT2, by
+        rw [hc2, hc1, List.length_append, Nat.add_assoc]⟩
+      show M.bind mS fS t = _
+      unfold M.bind
+      rw [e1]
+      exact e2
+    | ok c s2 seg2 =>
+      intro hag
+      obtain ⟨hI1, hle1, b, t1, e1, hT1, hc1, hr1⟩ := g1 hag.left
+      have g2 := h2 a b s1 t1 hI1 ⟨hr1, s, hI, hp, hle1⟩ hT1
+      rw [hf] at g2
+      obtain ⟨hI2, hle2, d, t2, e2, hT2, hc2, hr2⟩ := g2 (hc1 ▸ hag.right)
+      refine ⟨hI2, hle1.trans hle2, d, t2, ?_, hT2, by
+        rw [hc2, hc1, List.length_append, Nat.add_assoc], hr2⟩
+      show M.bind mS fS t = _
+      unfold M.bind
+      rw [e1]
+      exact e2
+
+/-- A read of the L2 state against a pure L1 value. -/
+theorem Sim.read {pre : State → Prop} {f : State → α} {b : β} {R : State → α → β → Prop}
+    (h : ∀ s, Inv s → pre s → R s (f s) b) :
+    Sim env tr pre (K.read f) (Pure.pure b : NM.M St β) R :=
+  fun s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hp⟩
+
+/-- **A computation on the stores alone against a pure L1 value**: it must keep the invariants
+and leave the memo columns and the origin column alone. -/
+theorem Sim.lift {pre : State → Prop} {m : M α} {b : β} {R : State → α → β → Prop}
+    (h : ∀ s a s', Inv s → pre s → m s = .ok (a, s') →
+      s.Le s' ∧ s'.WF ∧ s'.COK ∧ s'.atoms.Inj ∧ s'.c.t = s.c.t ∧ s'.c.org = s.c.org ∧ R s' a b) :
+    Sim env tr pre (K.lift m) (Pure.pure b : NM.M St β) R := by
+  intro s t hI hp hT
+  unfold K.lift
+  cases hm : m s with
+  | error e => trivial
+  | ok p =>
+    obtain ⟨a, s'⟩ := p
+    obtain ⟨hle, hwf, hc, hinj, ht, ho, hr⟩ := h s a s' hI hp hm
+    exact fun _ => ⟨hI.grow hle hwf hc hinj ht, hle, b, t, rfl, hT.grow hI hle ht ho, rfl, hr⟩
+
+end Rules
+
+/-! ## The policy of a trace, at a policy point -/
+
+theorem trace_f {tr : Nat → Option Snap} {st : St} {l : Snap} (h : tr st.clk = some l)
+    (hsub : ∀ p ∈ l, p ∈ st.org) :
+    (Policy.trace tr).f st = { st with clk := st.clk + 1, org := l } := by
+  show ({ st with clk := st.clk + 1, org := match tr st.clk with
+      | some l => if ∀ p ∈ l, p ∈ st.org then l else st.org
+      | none => st.org } : St) = _
+  rw [h]
+  have : (if ∀ p ∈ l, p ∈ st.org then l else st.org) = l := by
+    split
+    · rfl
+    · rename_i hn; exact absurd hsub hn
+  simp only [this]
+
+theorem agree_one {tr : Nat → Option Snap} {c : Nat} {x : Snap} (h : AgreeSeg tr c [x]) :
+    tr c = some x := h 0 x rfl
+
+section Hook
+variable {α β : Type} {env : Env} {tr : Nat → Option Snap} {ops : AtomOps}
+
+/-- **The origin hook.**  `m` (an `eval` of either copy, a β step, …) keeps the invariants and
+writes only origins of the list `L`; then the policy point.  L1 appends `L` and applies the
+policy, which keeps the entries the flat layer has. -/
+theorem sim_hook (hk : ops.KeepsInj) {wr : Bool} {pre : State → Prop} {m : M α} {L : List OrgE}
+    {R : State → α → Unit → Prop}
+    (h : ∀ s a s', Inv s → pre s → m s = .ok (a, s') →
+      s'.WF ∧ s'.COK ∧ Fr ops wr s s' L ∧ R s' a ()) :
+    Sim env tr pre (K.hook m) (putOrgs (Policy.trace tr) L) R := by
+  intro s t hI hp hT
+  unfold K.hook
+  cases hm : m s with
+  | error e => trivial
+  | ok p =>
+    obtain ⟨a, s'⟩ := p
+    obtain ⟨hwf, hc, hfr, hr⟩ := h s a s' hI hp hm
+    intro hag
+    have hI' := hI.grow hfr.le hwf hc (hfr.inj hk hI.inj) hfr.t
+    obtain ⟨more, hmore, -, hin⟩ := hfr.org
+    have hsub : ∀ p ∈ absOrg s', p ∈ t.org ++ L := by
+      intro p hp
+      unfold absOrg at hp
+      obtain ⟨q, hq, rfl⟩ := List.mem_map.mp hp
+      rw [hmore] at hq
+      rcases List.mem_append.mp (List.mem_reverse.mp hq) with hq | hq
+      · exact List.mem_append_right _ (hin q hq s' (.refl _))
+      · refine List.mem_append_left _ ?_
+        rw [hT.org, absO_le hI.wf hfr.le (hI.cok.org q hq)]
+        exact List.mem_map.mpr ⟨q, List.mem_reverse.mpr hq, rfl⟩
+    refine ⟨hI', hfr.le, (), { t with clk := t.clk + 1, org := absOrg s' }, ?_, ?_, rfl, hr⟩
+    · show Out.ok () ((Policy.trace tr).f { t with org := t.org ++ L }) = _
+      rw [trace_f (st := { t with org := t.org ++ L }) (agree_one hag) hsub]
+    · refine ⟨?_, ?_, ?_, rfl, ?_, ?_⟩
+      · rw [hfr.t, absP_le hI.wf hfr.le hI.wcc]; exact hT.wcc
+      · rw [hfr.t, absP_le hI.wf hfr.le hI.w]; exact hT.w
+      · rw [hfr.t, absP_le hI.wf hfr.le hI.red]; exact hT.red
+      · rw [hfr.t]; exact hT.burn
+      · rw [hfr.t]
+        intro p hp
+        rw [absV_le' hI.wf hfr.le (hI.red p hp).1.2]
+        exact hT.dred p hp
+
+end Hook
+
+/-! ## Table operations -/
+
+/-- A change of the memo columns. -/
+def setT (f : Tabs → Tabs) (s : State) : State := { s with c := { s.c with t := f s.c.t } }
+
+theorem absV_setT (f : Tabs → Tabs) (s : State) : ∀ v, absV (setT f s) v = absV s v := by
+  intro v
+  induction v using Nat.strongRecOn with
+  | _ v ih =>
+    have hfn : (fun x => if _h : x < v then absV (setT f s) x else Val.dummy) =
+        fun x => if _h : x < v then absV s x else Val.dummy := by
+      funext x
+      split
+      · exact ih x ‹_›
+      · rfl
+    rw [absV, absV]
+    show (match s.vals[v]? with
+      | none => Val.dummy
+      | some r => absRow s.atoms s.nodes s.frames
+          (fun x => if _h : x < v then absV (setT f s) x else Val.dummy) r) = _
+    rw [hfn]
+    rfl
+
+theorem absP_setT (f : Tabs → Tabs) (s : State) : absP (setT f s) = absP s := by
+  funext p; unfold absP; rw [absV_setT, absV_setT]
+
+theorem absOrg_setT (f : Tabs → Tabs) (s : State) : absOrg (setT f s) = absOrg s := by
+  unfold absOrg
+  refine List.map_congr_left fun p _ => ?_
+  have hF : absF (setT f s) p.2.1 = absF s p.2.1 := by
+    unfold absF
+    rw [show absV (setT f s) = absV s from funext (absV_setT f s)]
+    rfl
+  show (absV (setT f s) p.1, absN s.atoms s.nodes p.2.2, (absF (setT f s) p.2.1).inst,
+    (absF (setT f s) p.2.1).slots) = _
+  rw [absV_setT, hF]
+  rfl
+
+theorem setT_spec {s : State} (hwf : s.WF) (hc : s.COK) (f : Tabs → Tabs) :
+    s.Le (setT f s) ∧ (setT f s).WF ∧ (setT f s).COK := by
+  obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with t := f s.c.t }
+  exact ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => (hc.lc p hp).mono hwf hle,
+    fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle⟩
+
+theorem assoc_map_abs {s : State} (hI : Inv s) : ∀ {l : List (Nat × Nat)},
+    (∀ p ∈ l, VOK s p.1 ∧ VOK s p.2) → ∀ {v : Nat}, VOK s v →
+    assoc (absV s v) (l.map (absP s)) = (assoc v l).map (absV s)
+  | [], _, _, _ => rfl
+  | p :: l, hl, v, hv => by
+    obtain ⟨k, r⟩ := p
+    have hk := (hl (k, r) List.mem_cons_self).1
+    rw [List.map_cons]
+    show assoc (absV s v) ((absV s k, absV s r) :: l.map (absP s)) = _
+    rw [assoc, assoc]
+    by_cases hkv : k = v
+    · subst hkv; simp
+    · have hne : absV s k ≠ absV s v := fun he =>
+        hkv ((absV_eq_iff hI.wf hI.inj hk.2 hv.2).mp he)
+      simp only [hkv, hne, ↓reduceIte]
+      exact assoc_map_abs hI (fun q hq => hl q (List.mem_cons_of_mem _ hq)) hv
+
+def getWcc2 (v : Nat) : K (Option Nat) := K.read fun s => assoc v s.c.t.wcc
+def getW2 (v : Nat) : K (Option Nat) := K.read fun s => assoc v s.c.t.w
+def getRed2 (v : Nat) : K (Option Nat) := K.read fun s => assoc v s.c.t.red
+
+/-- A column write: the entry, then L1's policy point. -/
+def putWcc2 (v r : Nat) : K Unit := fun s =>
+  .ok () (setT (fun t => { t with wcc := (v, r) :: t.wcc }) s) [absOrg s]
+def putW2 (v r : Nat) : K Unit := fun s =>
+  .ok () (setT (fun t => { t with w := (v, r) :: t.w }) s) [absOrg s]
+def putRed2 (v r : Nat) : K Unit := fun s =>
+  .ok () (setT (fun t => { t with red := (v, r) :: t.red }) s) [absOrg s]
+
+/-- `burn`: one unit of the probe budget. -/
+def tick2 : K Unit := fun s =>
+  match s.c.t.burn with
+  | none => .ok () s []
+  | some 0 => .out s []
+  | some (k + 1) => .ok () (setT (fun t => { t with burn := some k }) s) []
+
+section Ops
+variable {env : Env} {tr : Nat → Option Snap}
+
+/-- The relation of a memo read: the same answer, and a value id. -/
+def OptR (s : State) (o : Option Nat) (o' : Option Val) : Prop :=
+  o' = o.map (absV s) ∧ ∀ r, o = some r → VOK s r
+
+theorem sim_getWcc {v : Nat} {x : Val} :
+    Sim env tr (fun s => VR s v x) (getWcc2 v) (getWcc x) OptR := by
+  intro s t hI hp hT _
+  refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_, fun r hr => (hI.wcc _ (assoc_mem hr)).2⟩
+  rw [hT.wcc, ← hp.2, assoc_map_abs hI hI.wcc hp.1]
+
+theorem sim_getW {v : Nat} {x : Val} :
+    Sim env tr (fun s => VR s v x) (getW2 v) (getW x) OptR := by
+  intro s t hI hp hT _
+  refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_, fun r hr => (hI.w _ (assoc_mem hr)).2⟩
+  rw [hT.w, ← hp.2, assoc_map_abs hI hI.w hp.1]
+
+theorem sim_getRed {v : Nat} {x : Val} :
+    Sim env tr (fun s => VR s v x) (getRed2 v) (getRed x) OptR := by
+  intro s t hI hp hT _
+  refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_, fun r hr => (hI.red _ (assoc_mem hr)).2⟩
+  rw [hT.red, ← hp.2, assoc_map_abs hI hI.red hp.1]
+
+theorem trace_keep {tr : Nat → Option Snap} {st : St} (h : tr st.clk = some st.org) :
+    (Policy.trace tr).f st = { st with clk := st.clk + 1 } := by
+  rw [trace_f h fun _ hp => hp]
+
+theorem sim_putWcc {v r : Nat} {x y : Val} :
+    Sim env tr (fun s => VR s v x ∧ VR s r y) (putWcc2 v r) (putWcc (Policy.trace tr) x y)
+      fun _ _ _ => True := by
+  intro s t hI hp hT hag
+  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with wcc := (v, r) :: t.wcc }
+  have hag' := agree_one hag
+  rw [← hT.org] at hag'
+  refine ⟨⟨hwf, hc, hI.inj, fun p hp' => ?_, hI.w, hI.red⟩, hle, (),
+    { t with wcc := (x, y) :: t.wcc, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
+  · rcases List.mem_cons.mp hp' with rfl | hp'
+    · exact ⟨hp.1.1, hp.2.1⟩
+    · exact hI.wcc p hp'
+  · show Out.ok () ((Policy.trace tr).f { t with wcc := (x, y) :: t.wcc }) = _
+    rw [trace_keep (st := { t with wcc := (x, y) :: t.wcc }) hag']
+  · have hP := absP_setT (fun t => { t with wcc := (v, r) :: t.wcc }) s
+    refine ⟨?_, by rw [hP]; exact hT.w, by rw [hP]; exact hT.red,
+      by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => by
+        rw [absV_setT]; exact hT.dred p hp'⟩
+    rw [hP]
+    show (x, y) :: t.wcc = absP s (v, r) :: s.c.t.wcc.map (absP s)
+    rw [hT.wcc]; unfold absP; rw [hp.1.2, hp.2.2]
+
+theorem sim_putW {v r : Nat} {x y : Val} :
+    Sim env tr (fun s => VR s v x ∧ VR s r y) (putW2 v r) (putW (Policy.trace tr) x y)
+      fun _ _ _ => True := by
+  intro s t hI hp hT hag
+  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with w := (v, r) :: t.w }
+  have hag' := agree_one hag
+  rw [← hT.org] at hag'
+  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, fun p hp' => ?_, hI.red⟩, hle, (),
+    { t with w := (x, y) :: t.w, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
+  · rcases List.mem_cons.mp hp' with rfl | hp'
+    · exact ⟨hp.1.1, hp.2.1⟩
+    · exact hI.w p hp'
+  · show Out.ok () ((Policy.trace tr).f { t with w := (x, y) :: t.w }) = _
+    rw [trace_keep (st := { t with w := (x, y) :: t.w }) hag']
+  · have hP := absP_setT (fun t => { t with w := (v, r) :: t.w }) s
+    refine ⟨by rw [hP]; exact hT.wcc, ?_, by rw [hP]; exact hT.red,
+      by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => by
+        rw [absV_setT]; exact hT.dred p hp'⟩
+    rw [hP]
+    show (x, y) :: t.w = absP s (v, r) :: s.c.t.w.map (absP s)
+    rw [hT.w]; unfold absP; rw [hp.1.2, hp.2.2]
+
+/-- The write of `red` needs the key to unfold (`TRel.dred`). -/
+theorem sim_putRed {v r : Nat} {x y : Val} :
+    Sim env tr (fun s => VR s v x ∧ VR s r y ∧ (deltaStep env x).isSome = true) (putRed2 v r)
+      (putRed (Policy.trace tr) x y) fun _ _ _ => True := by
+  intro s t hI hp hT hag
+  obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with red := (v, r) :: t.red }
+  have hag' := agree_one hag
+  rw [← hT.org] at hag'
+  refine ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, fun p hp' => ?_⟩, hle, (),
+    { t with red := (x, y) :: t.red, clk := t.clk + 1 }, ?_, ?_, rfl, trivial⟩
+  · rcases List.mem_cons.mp hp' with rfl | hp'
+    · exact ⟨hp.1.1, hp.2.1.1⟩
+    · exact hI.red p hp'
+  · show Out.ok () ((Policy.trace tr).f { t with red := (x, y) :: t.red }) = _
+    rw [trace_keep (st := { t with red := (x, y) :: t.red }) hag']
+  · have hP := absP_setT (fun t => { t with red := (v, r) :: t.red }) s
+    refine ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w, ?_,
+      by rw [absOrg_setT]; exact hT.org, hT.burn, fun p hp' => ?_⟩
+    · rw [hP]
+      show (x, y) :: t.red = absP s (v, r) :: s.c.t.red.map (absP s)
+      rw [hT.red]; unfold absP; rw [hp.1.2, hp.2.1.2]
+    · rw [absV_setT]
+      rcases List.mem_cons.mp hp' with rfl | hp'
+      · rw [hp.1.2]; exact hp.2.2
+      · exact hT.dred p hp'
+
+theorem sim_tick {pre : State → Prop} :
+    Sim env tr pre tick2 (tick : NM.M St Unit) fun _ _ _ => True := by
+  intro s t hI _ hT
+  unfold tick2
+  have hb := hT.burn
+  cases hburn : s.c.t.burn with
+  | none =>
+    rw [hburn] at hb
+    exact fun _ => ⟨hI, .refl _, (), t, by unfold tick; rw [hb], hT, rfl, trivial⟩
+  | some k =>
+    rw [hburn] at hb
+    cases k with
+    | zero => exact fun _ => ⟨hI, .refl _, t, by unfold tick; rw [hb], hT, rfl⟩
+    | succ k =>
+      obtain ⟨hle, hwf, hc⟩ := setT_spec hI.wf hI.cok fun t => { t with burn := some k }
+      have hP := absP_setT (fun t => { t with burn := some k }) s
+      exact fun _ => ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red⟩, hle, (), { t with burn := some k },
+        by unfold tick; rw [hb], ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w,
+          by rw [hP]; exact hT.red, by rw [absOrg_setT]; exact hT.org, rfl, fun p hp' => by
+            rw [absV_setT]; exact hT.dred p hp'⟩, rfl, trivial⟩
+
+/-- A policy point without a write against `putOrgs` of an evaluation the flat machine does
+not perform (or whose origins it does not record). -/
+theorem sim_snap {pre : State → Prop} {L : List OrgE} :
+    Sim env tr pre K.snap (putOrgs (Policy.trace tr) L) fun _ _ _ => True := by
+  intro s t hI _ hT hag
+  have hag' := agree_one hag
+  have hsub : ∀ p ∈ absOrg s, p ∈ t.org ++ L := fun p hp =>
+    List.mem_append_left _ (hT.org ▸ hp)
+  refine ⟨hI, .refl _, (), { t with clk := t.clk + 1, org := absOrg s }, ?_,
+    ⟨hT.wcc, hT.w, hT.red, rfl, hT.burn, hT.dred⟩, rfl, trivial⟩
+  show Out.ok () ((Policy.trace tr).f { t with org := t.org ++ L }) = _
+  rw [trace_f (st := { t with org := t.org ++ L }) hag' hsub]
+
+end Ops
+
+end NM.L2
+
+#print axioms NM.L2.Sim.bind
+#print axioms NM.L2.sim_hook
+#print axioms NM.L2.sim_putRed
