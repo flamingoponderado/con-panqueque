@@ -11,7 +11,10 @@ Sources read for the layouts: `nm-pancake/src/00_defs.pk`, `01_tab.pk`, `10_stor
 (function lists and table writes only). `nm-pancake/docs/LAYOUT-CHANGES.md` did not exist on
 2026-12-24 at the start or at the end of the second unit (no layout change recorded);
 `PROTOTYPE-SPEC.md` Part C was not re-read for this unit: where the two differ, the Pancake
-source is what L2 follows, because it is the program to be proved.
+source is what L2 follows, because it is the program to be proved. Fourth unit (U4e):
+`12_red.pk` read in full at nm-pancake eb8cb9e (its working tree differs from eb8cb9e only in
+`fe/`, `rt/ffi.c`, `src/50_fe_*.pk`, `src/51_fe_canon.pk`, which L2 does not model yet);
+`docs/LAYOUT-CHANGES.md` re-read at the start and at the end of the unit (unchanged, 44 lines).
 
 ## 1. Decisions
 
@@ -109,9 +112,12 @@ source is what L2 follows, because it is the program to be proved.
 `RowOK` of a spine row says it is canonical: at least one argument, and the head's row is not
 a spine (`mk_app` extends, never nests). `subst_fix` needs it.
 
-Not yet in `State` (each arrives with the unit that reads it): the memo columns and tables
-of section 4, scalars (`burn`, `G_CHEAP`, counters), the constant table (`CIB`: kind, flags,
-type and value nodes, rules) which is persistent and read-only for the engine. `vd` is not a
+| constant table | `ct : CTab`, `CEnt = {kind, lps, nlps, ty, val, arity, tbl}` | 128 B at `CIB + (c << 7)`: `CKIND`, `CLPS`, `CNLPS`, `CTY`, `CVAL`, `CARITY`, `CF_TBL` with `CTCTOR`/`CTNP`/`CTNF`/`CTLPS` | read-only (`State.Le.ct`); `CtOK env s` in `TRel`. Recursor and inductive columns (`CMI`, `CRP`, `CRULES`, `CINDUCT`, flags) arrive with ι |
+| literal cells | `cfg : LitCfg` = `natLit`, `byteLit`, `boolTrue`, `boolFalse` | `G_NATLIT`, `G_BYTELIT`, `G_P_BOOL_TRUE`, `G_P_BOOL_FALSE` | read-only; flags = `natLitStored env`, `byteLitStored env` (`CtOK`) |
+| `VUNF` | `c.t.unf` (association list) | u32 at `v << 5 + 16` of a constant value | row `TRel.unf`; decision 11 |
+
+Not yet in `State` (each arrives with the unit that reads it): the tables of section 4 other
+than `wcc`/`w`/`red`/`org`/`burn`, scalars (`G_CHEAP`, counters), the recursor rules. `vd` is not a
 stored column in L2a (2.4). The per-call memo of `substm` is an argument, not state.
 
 ### 2.2 Abstraction
@@ -218,6 +224,49 @@ existing `checkRecordS_sound`.
    snapshots are ghost: no Pancake counterpart, nothing in the state. (A ghost log in the
    STATE was tried first and is circular: the agreement hypothesis would be needed at
    intermediate states that the hypothesis itself quantifies over.)
+
+11. **The constant table is state, read-only for the engine** (fourth unit). `State.ct : CTab`
+   (`Nat → CEnt`, keyed by the constant's NAME id as `CIB + (c << 7)` is) and `State.cfg`
+   (the literal flags and the two `Bool` ids) are fields of the L2 state; `State.Le` says they
+   do not change, so every engine function keeps them for free and the record driver (U7) is
+   the only writer. Their relation to the L1 environment, `CtOK env s`, mentions `env`, so it
+   is a conjunct of `TRel` (which is the only invariant that has `env`), not of `State.WF`:
+   every `Sim` rule then carries it (`Sim.readT`, `Sim.readLT` expose it). `CtOK` contains
+   `EnvWF env`. A row is DECODED (L2a): `lps` is the list of level-parameter NAMES where
+   Pancake has a list id (`CLPS`), `tbl` is the projection table as an option.
+   The column `VUNF` (`Tabs.unf`) is a pure-function cache like `cval`, but its row
+   ("the body `deltaBody env c us`") needs `env`, so it sits in `Tabs` with its row in
+   `TRel.unf`; it is not an L1 table and its write is not a policy point.
+12. **The table-order deviation is resolved without changing `TRel`** (it stays EQUALITY of
+   the association lists, L2 written in L1's recursion order). Reason: the order of the
+   entries matters only to whoever relates the L2 list to something else. Towards L1 the
+   lists are equal by construction. Towards Pancake the relation is necessarily a LOOKUP
+   relation, because the Pancake table is a column (`VWCC(v) = (assoc v wcc).getD 0`), and
+   under a lookup relation the order of writes to different keys is invisible; writes to the
+   same key inside one loop run all store the same value (`cur`/`res`). Inference and
+   conversion read `wcc`/`w` only through `assoc`. So nothing later needs the weaker
+   `TRel`, and weakening it would cost the "same control flow" argument of section 4. What
+   the Pancake proof needs instead, and L2 does not yet prove: (a) all writes of one run of
+   `whnf_core_run`/`whnf` happen at the end, contiguously, in L2 as well (true by inspection:
+   the puts are on the return path of the recursion); (b) `wcc`/`w` values are fixed points
+   (`assoc r wcc = some r` for a reducible value `r` in the range), because the Pancake loop
+   re-writes `wcc[m] = m` after a memo hit `m` (`12_red.pk:31`), a no-op only under (b).
+   (b) is an L2 invariant to add to `Inv` (est. 150 lines; needs "the result of
+   `whnfCore2` is stuck or memoised to itself").
+13. **Numerals: the denotation is read, one service creates.** (`L2/Lit`.) A numeral is a
+   literal row `(kind, x)` with `Atoms.lit kind x = natVal n`. L2a reads `n` from the
+   denotation and computes an operation by the specification `natOpResult`; the only service
+   is `LitOps.mkNat m` (the row of the numeral `m`, in a grown atom store, or a failure) with
+   the contract `LitOps.OK`: `a.Ext a'`, `a'.lit k x = natVal m`, hash-consing kept. It is
+   satisfied by (i) the engine at eb8cb9e (`mk_small`: `(V_NAT, m)` below `2^32`, else
+   `E_DEFER`; operands above `2^32` are refused before the operation, i.e. Pancake fails
+   where L2a would go on, which the direction "Pancake returns ⇒ L2 returns the same" allows),
+   (ii) verified bignum routines on digit strings (each proved against `natOpResult` on the
+   strings' values), (iii) an FFI (the same statement, assumed). For (ii) and (iii) `mkNat`
+   allocates ids, and `Atoms.Ext.lit` (today: the denotation function is unchanged) must first
+   become "ids in use keep their denotation" with a counter, as for levels; `NRec.AtomsOK`,
+   `RowOK` and `Atoms.Inj.lit` get the bound (est. 200 lines in `Store`/`Inj`/`Eval`). Not
+   done because (i) needs no allocation.
 
 ## 4. Tables that are L1 state, and `Policy`
 
@@ -328,7 +377,13 @@ rates of section 9.2.
 | U4b | `L2/Eval` (in place), `L2/Subst` | the two copies of `eval` (`wr`), `Fr` (origin frame of a run, `Atoms.Inj` kept), `fresh2` | 1 (`fresh`) | +209 in `Eval`, +36 in `Beta`, +24 in `Subst` (done) |
 | U4c | `L2/Tab` | monad `K`, `Sim` and its rules, `Inv`, `TRel`, the columns `wcc`/`w`/`red`, the budget, the origin hook | 8 (table operations, `tick`, `putOrgs`) | 635 (done) |
 | U4d | `L2/Whnf` | the knot `applyAll2`/`whnfCore2`/`whnf2` over `Steps`; `knot_sim` | 6 (`applyAllS`, `whnfCoreS`, `whnfS`, `memo`, `forceThunkS`, `applyHeadS`) | 594 (done) |
-| U4e | `L2/Env`, `L2/Whnf*` | the constant table as L2 state (kind, level-parameter count, value node, `VUNF`, constructor and recursor data); the five steps of `Steps`: `core_step` (ζ, `force_appw`, λ/thunk/projection head, ι), `reduce_proj_core`, literals, `unfoldable`, `unfold` | ~35 | 3,000–4,500 |
+| L1 | `NM/EvalTotal` | `eval` of a covered node without `fvar` returns; `deltaStep_isSome_iff` | - | 111 (done) |
+| U4e-1 | `L2/Store`, `L2/Tab` (in place) | constant table and literal cells as state, `CtOK`, `VUNF` | 0 | +150 (done) |
+| U4e-2 | `L2/Env` | `InstOps`, `rootFrame`, `headArgs2`, `unf2`, `delta2` | 3 (`deltaStep`, `deltaBody`, `orgsDelta`) | 304 (done) |
+| U4e-3 | `L2/Core` | `evalHA`, `projCtor2`, `proj2`, `core2`, `Sub` | 6 (`evalHeadArgs`, `projStep`, `projRed`, `coreStepS`, `appStepS`, `zetaStep` wired) | 541 (done) |
+| U4e-4 | `L2/Lit` | `LitOps`, readers, `natRed2`, `byteRed2`, `lit2`; `steps`, `steps_ok`, `knot_sim'` | 6 (`rawNat?`, `rawBytes?`, `natResult`, `reduceNatS`, `reduceByteS`, `reduceLitS`) | 545 (done) |
+| U4e-5 | `L2/Iota` | recursor columns of the constant table; `peek_ctor`, `major_to_ctor` (K, structure η), `prepare_major`, `iota_certs`, `iota`; over an L2 oracle `Orc2` (conv, check, inferIO, isProof, case3, majorIsProof) with contract | ~14 (`peekCtorS`, `rescueKS`, `rescueEtaS`, `majorToCtorS`, `prepareMajorS`, `litToCtor`, `fireLevels`, `fireParams`, `evalList`, `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS`, `etaRescueTable?`) | 1,400–2,000 |
+| U4e-6 | `L2/Lit` (in place) | `projLit` (`str_to_bytes`, `byte_lit_data`: values built by `mk_const`/`mk_app`, to be shown equal to `eval (byteLitData b)`); a byte-array service like `mkNat` | 2 | 300–450 |
 | U5 | `L2/Infer` | `infer`, cheap grade, `check`, spine walk (items 5, 6), `is_proof` readers, origins (items 3, 4) | ~60 | 6,000–9,000 |
 | U6 | `L2/Conv` | `conv_t`, lazy δ, η, unit, closure congruence with guard, pair caches, `Nat` probe | ~50 | 5,000–7,500 |
 | U7 | `L2/Record` | record driver, flush, `checkRecord2_sim`, composition with `nm_modelS` | ~8 | 800–1,200 |
@@ -358,19 +413,37 @@ rates of section 9.2.
 - The knot (`L2/Whnf`) is written call for call like L1's, by recursion on fuel. Pancake's
   `whnf_core_run` and `whnf` are loops that write `wcc`/`w` for the values on the PATH and
   in another order (and write the self entry `wcc[v] = v` for a stuck value, which L2 also
-  does, through `memo2`); L2's recursion writes one entry per recursive call on return. The
-  Pancake proof must show the loops leave the same association lists (same keys, same
-  values; the order differs only among keys written by one loop run, and L1's lists are
-  read by `assoc` only: if the order cannot be matched, `TRel` is weakened from list
-  equality to equal lookups, which every rule of `L2/Tab` already tolerates except
-  `sim_put*`).
+  does, through `memo2`); L2's recursion writes one entry per recursive call on return.
+  RESOLVED by decision 12: `TRel` unchanged; the Pancake-side relation of a column is a
+  lookup relation; obligation (b) there (fixed points) is open.
+- `core2` fails (`Err.internal`) at a value that is not a thunk, an application or a
+  projection, and at a thunk over a node that is neither an application nor a `let`;
+  `core_step` reads such a value as a projection resp. as a `let`. The Pancake proof needs
+  "`core_step` is called on `V_APP`/`V_PROJ`/`V_THUNK` only" (true of its two callers by the
+  tag test before the call) and "a thunk's node is `N_APP` or `N_LET`".
+- `unf2`, `delta2`, `projCtor2` read `LLLEN` of a level list as the length of its denotation
+  and `CNLPS` as a stored number (`CtOK.defn`: it is the length of `lps`).
+- `delta2` passes the NAMES `(ct c).lps` to the instance service; Pancake passes the list id
+  `CLPS(c)`. `InstOps.OK` is the statement `inst_mk` must satisfy for that list.
+- `unfold` re-tests unfoldability and `VRED` itself; in L2 the knot has done both before
+  `delta2` (`unf2`, the `red` memo, `tick2`), in the same order.
+- Literal reductions (`L2/Lit`): the dispatch on the constant (`c == G_P_NAT_SUCC`, the table
+  `G_P_OPS`, …) is a comparison of NAMES in L2a (`name c = natSuccName`,
+  `name c ∈ natBinOpNames`), equal to the id comparison where names are hash-consed and the
+  cells hold the ids of those names; the operation is `natOpResult` on the numbers read from
+  the denotations (decision 13), where Pancake has one u64 routine per operation
+  (`nat_divmod`, the gcd and power loops): each is a Pancake-side lemma "computes
+  `natOpResult` below `2^32`, or defers".
+- `lit2` is L1's `reduceLitS`: the `Nat` cases, then the byte cases. `reduce_nat` is one
+  function that dispatches on the number of arguments first; same calls in the same order
+  EXCEPT the flag `G_BYTELIT`, see section 10 (a mismatch).
 - L1 reads `deltaStep` before the `red` column, Pancake reads `VRED` after `unfoldable`;
   L2 follows Pancake and `TRel.dred` bridges.
 - `K.snap`/`K.hook`: the policy points. No Pancake text.
 - Literals: node tags `N_NAT..N_BYTES` map to value tags by `t - 6`; L2 has one `lit kind x`
   row with the same `kind` on both sides.
 
-## 9. Status (2026-12-24, after the third unit)
+## 9. Status (2026-12-24, after the fourth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
@@ -396,6 +469,14 @@ rates of section 9.2.
 | `kind_abs`, `projHead2_spec`, `sim_memo`, `sim_force`, **`sim_applyHead`** | `L2/Whnf` | a row and its value have the same constructor; the projection test of `whnf_core_full`; the memo rule; the force of a thunk head; one round of `apply_all` (β with the hook, or one spine) |
 | **`zeta2_sim`** | `L2/Zeta` | ζ at a thunk over a `let` (`12_red.pk:41-47`): `evalw` of the value, one frame cell, `evalw` of the body is L1's `zetaStep`, and the origins written are among `orgsCore`. Not yet wired into `Steps.core` (which needs the other cases of `core_step`) |
 | **`knot_sim`** | `L2/Whnf` | for `ops` with `AtomOps.OK`, `KeepsInj` and steps with `Steps.OK`: at every fuel `applyAll2`, `whnfCore2` (both grades), `whnf2` simulate `applyAllS`, `whnfCoreS`, `whnfS` under `Policy.trace tr` |
+| `eval_total`, `deltaBody_isSome`, **`deltaStep_isSome_iff`** | `NM/EvalTotal` (L1) | `eval` returns on a node whose loose indices the frame binds and that has no `fvar`; under `EnvWF`, `deltaStep env v` is `some` exactly when the head of `v` is a stored definition with as many levels as parameters |
+| `CtOK.mono`, `sim_putUnf` | `L2/Tab` | the constant-table relation survives growth; the `VUNF` write keeps `TRel` |
+| `rootFrame_spec`, `headArgs2_spec`, **`sim_unf`**, **`sim_delta`** | `L2/Env` | `unfoldable` by the table is `(deltaStep env X).isSome`; `unfold` after the tick (a `VUNF` hit, or the writing `eval` of the stored value under `fr_root(inst_mk …)`, then the `VUNF` write) returns `deltaBody`'s value and the spine's arguments against `putOrgs (orgsDelta env X)` |
+| **`evalHA_sim`** | `L2/Core` | `force_app` is `evalHeadArgs`, origins among `orgsHA` |
+| **`projCtor2_spec`**, `sim_proj` | `L2/Core` | `reduce_proj_core` at a constructor application is `projStep` (table, constructor id, field bound, argument count, level count, kind, arity); with the literal case as a parameter it is `projRed` |
+| **`sim_core`** | `L2/Core` | `core_step` (ζ through `zeta2_sim` and `sim_hook`; the force of a thunk over an application; λ, thunk, projection and recursor heads; the projection value) is `putOrgs (orgsCore X) >>= coreStepS …` |
+| `mkNatM_spec`, `rawNat2_spec`, `rawBytes2_spec`, `litShape_spec`, `sim_natRes`, `sim_natRed`, `sim_byteRed`, **`sim_lit`** | `L2/Lit` | `reduce_nat` is `reduceLitS`, for every numeral service with `LitOps.OK` |
+| **`steps_ok`**, **`knot_sim'`** | `L2/Lit` | `Steps.OK` for the steps of the flat machine; the knot simulates L1's at every fuel, for `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK` and `Sub.OK` |
 | `st0_wf`, `ops0_ok`, `run6_l1` | `L2/Smoke` (not in the default build) | `State.WF` (with `NodesOK` on seven nodes) and `AtomOps.OK` have models; `eval_sim` applied to a concrete run |
 | `nm_modelS` (re-proved) | `NM/S/Core` | unchanged statement; `nmCoreS.Run` now admits a flush before a record |
 
@@ -404,16 +485,32 @@ row for a two-argument application, `ev`/`org`/`cval`/leaf-cache entries, a seco
 hit that changes nothing); `substm` on a spine and on a closure, and above the value's depth;
 one β step with an argument left over.
 
-`knot_sim` is CONDITIONAL on `Steps.OK`: the five steps (`core`, `proj`, `lit`, `unf`,
-`delta`) are parameters with their simulation statements, not yet defined (U4e). What the
-knot itself does (force, β rounds, the three memos, the projection loop, the budget tick, the
-order of the tests in `whnf`) is proved outright.
+`knot_sim'` is CONDITIONAL on `Sub.OK` only: two steps are still parameters with their
+simulation statements. (1) `Sub.iota` against `iotaFireS O env tick (rcS …)
+(prepareMajorS O env wcS whS N) N us Args` (U4e-5). Its definition needs the L2 twins of the
+oracle's six functions, so even when written it is conditional on an L2 oracle until U5/U6
+exist; "unconditional" for the knot means "over `Orc2.OK`". (2) `Sub.projLit` against
+`projLit env N i C` (U4e-6). Everything else of the weak-head machine is the flat machine's:
+force, β rounds, the three memos, the projection loop, the budget tick, ζ, `force_app`, the
+head cases of `core_step`, projection of a constructor application, the literal reductions,
+unfoldability, δ with `VUNF`.
 
 L1 statement changes: none in `nm_model`, `nm_modelS` (text and axioms). Third unit:
 `putOrgs` applies the policy also for an empty list (decision 9). Changed definitions
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
+
+Assumed as parameters (fourth unit): `InstOps.OK` (`inst_mk` returns the id of exactly
+`Inst.mk' lps us`, grows the atom store, keeps it hash-consed), `LitOps.OK` (decision 13),
+`CtOK env s` of the initial state (what the ingest must establish for the constant table:
+`EnvWF env`; `kind` of every id is the kind of the constant of its name, `0` for no constant;
+a definition's row has its level-parameter names, their count, and a value node denoting the
+stored value; a constructor's `arity` is the number of leading `∀` of its type, as
+`Expr.peelPis` counts them; a row has a projection table exactly when `env.findTable?` of its
+name has one, with the constructor's id, the two counts and the number of level parameters;
+the literal flags are `natLitStored env`, `byteLitStored env`). The obligation the third
+unit announced for `Steps.OK.unf` is discharged in L1 (`NM/EvalTotal`), from `EnvWF`.
 
 Assumed as parameters (third unit): `AtomOps.KeepsInj` (the level services keep the atom
 stores hash-consed; separate from `AtomOps.OK` because `eval` alone does not need it and the
@@ -441,6 +538,11 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `L2/Tab` (one-time: monad, rules, 4 tables, hook) | 635 | 8 | 80 |
 | `L2/Whnf` (the knot) | 594: 190 definitions and statements, 400 proof | 6 | 99 |
 | `L2/Zeta` | 83: 14 definition, 55 proof | 1 (`zetaStep`) | 83 |
+| constant table, literal cells, `VUNF` as state (`Store`, `Tab`) | +150 | 0 | - |
+| `NM/EvalTotal` (L1) | 111 | - | - |
+| `L2/Env` (unfoldability, δ) | 304: 60 definitions, 240 proof | 3 | 101 |
+| `L2/Core` (`force_app`, projection, `core_step`) | 541: 130 definitions and statements, 410 proof | 6 | 90 |
+| `L2/Lit` (numerals, `reduce_nat`, closing the knot) | 545: 150 definitions and statements, 395 proof | 6 | 91 |
 | `L2/Smoke` | 278 | - | - |
 | L1 (flush, clock, trace policy) | 40 | - | - |
 
@@ -455,11 +557,23 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
   that `Sim.bind` carries the invariant, the growth, the table relation and the clock, so a
   case of the knot is one `Sim.bind` per call plus the monotonicity of the relation of the
   values in scope (`VR.mono`). The one-time cost was 635 (`Tab`) + 209 (`Fr`).
+- U4e so far: 1,651 lines for 15 L1 functions and the constant table, 90–100 lines per
+  function. The functions that "build values AND walk the environment" came in at the
+  stateful rate, not at the pure rate on top of it: the environment walk is one `CtOK` field
+  per fact read (`kind`, `defn`, `ctor`, `tbl`), and a case of `core_step` is one `Sim.bind`
+  per call after the L1 side has been put in the shape of its match arm (`simp only
+  [coreStepS, …]` on a value rewritten to its constructor). The recurring cost is the
+  row/value correspondence at each `match` on a row (`kind_abs`, `absV_const`, `absV_lam`,
+  helper functions on rows with an `_of_kind` lemma for the fall-through arm): 10–20 lines
+  per match.
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
-**18–30k lines for L2 ⟶ L1** (was 20–34k; done: 4,356 without the smoke module). The
+**17–27k lines for L2 ⟶ L1** (was 18–30k; done: 6,161 with the smoke module, 5,883
+without). U4e is at 1,651 of an estimated 3,000–4,500 with ι and the literal projections
+left (1,700–2,450), so U4e lands at 3,350–4,100. Earlier text of this paragraph:
+18–30k (done then: 4,356 without the smoke module). The
 stateful rate is now measured (80–100 lines per function for table plumbing and control
 flow), below the 110–150 assumed, and the 300–500 lines of L1 hooks are not needed
 (decision 9). Not yet measured: functions that build values AND walk the environment (ι,
@@ -497,6 +611,15 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the fourth unit: (1) U4e-5, ι, over `Orc2` (section 7): first the recursor columns in
+`CEnt`/`CtOK` (`CMI`, `CRP`, `CF_ISK`, rules with constructor id, field count, body node,
+fire mode, pins; `CINDUCT`, `CCNP`, `CF_ETA`, never-zero data), then `peek_ctor`/
+`is_ctor_app`/`lit_to_ctor`/`prepare_major`, then the two rescues, then the certificates,
+then the fire (the rule body's frame is `frMake`-like: `fr_build`). (2) U4e-6. (3) L1
+`inferNS` (decision 7). (4) The `Inv` conjunct of decision 12 (b). (5) The counter for
+literal ids (decision 13) when a bignum implementation is chosen. Earlier list, kept for the
+items not yet done:
 
 U4e, in this order: (1) `L2/Env`: the constant table as state with its invariant against
 `env` (kind, number of level parameters, value node and its root frame, the `VUNF` column as
@@ -550,4 +673,19 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `T_SUB` entries of an earlier generation are never read | memo starts empty | read (`G_SUBGEN` in the key) |
 | `fr_for`, `fr_open`, `fr_make_n`, `fr_make_c` (with `FRCB`) return the id of the row `⟨inst if NF_LP else 0, trimGoI mask 0 (pend.reverse ++ slots)⟩`, or fail | `frFor`, `frMake` | not checked (L2b); `fr_make_n` read |
 | `apply_all`'s inner loop opens `j` binders exactly when `betaTarget2` says so (nested `N_LAM` bodies up to the number of arguments left; `j = 1` when the body reached has `OVF`) | `betaTarget2`, `betaStep2` | read (`11_eval.pk:97-111`) |
+| `unfoldable`: head `V_CONST`, `CKIND == K_DEFN`, `CNLPS(c) == LLLEN(VB(h))`; `unfold`: the same test, `VRED`, `burn`, then `VUNF(h)`, else `evalw(CVAL(c), fr_root(inst_mk(CLPS(c), VB(h))))` stored in `VUNF(h)`, then `reapply` | `unf2`, `delta2`, the knot's order | read at eb8cb9e (`12_red.pk:119-147`) |
+| `inst_mk(lps, us)` returns `0` for `lps == 0` and otherwise the id of the pair, the same id for the same pair | `InstOps.OK` (`Inst.mk'`), `Atoms.Inj.inst` | read at eb8cb9e (`02_lvl.pk:321-332`); that the instance DENOTES `⟨names of lps, levels of us⟩` is the level store's (U9) |
+| `fr_root(inst)` is the frame with that instance and no slot | `rootFrame` | call read (`10_store.pk:126`), `fr_commit` not |
+| `core_step`: at a thunk `N_APP` → `force_appw`, else ζ with `evalw`, `fr_open`, `evalw`; at `V_APP` by the head's tag: `V_CONST` → `iota` only if `CKIND == K_REC`; `V_LAM`/`V_THUNK` → `reapply(h, cur)`; `V_PROJ` → `whnf_core(h)`, `reapply` if changed; at `V_PROJ`: `whnf_core` of the subject, `reduce_proj_core(VA, VHEAD, c)` | `core2` | read at eb8cb9e (`12_red.pk:38-66`) |
+| a thunk's node is `N_APP` or `N_LET`; `core_step` is called on `V_THUNK`/`V_APP`/`V_PROJ` only | `core2` fails elsewhere | callers read (`12_red.pk:24-28`: the tag test `<+ V_APP` precedes); thunk creation (`11_eval.pkt:79,83`) read in part, the `N_PROJ` case of `eval_c` not |
+| `force_app`: head evaluated first, then the arguments left to right, all under the thunk's frame, by the copy it is in | `evalHA` | read at eb8cb9e (`11_eval.pkt:108-121`) |
+| `reduce_proj_core`: literal tags first; head `V_CONST`; `CF_TBL`; `VA(h) == CTCTOR(s)`; `i < CTNF`; `nargs == CTNP + CTNF`; `LLLEN(VB(h)) == LLLEN(CTLPS(s))`; `CKIND(tc) == K_CTOR`; `CARITY(tc) >= nargs`; result = argument `np + i` | `projRow`, `projCtor2_spec` | read at eb8cb9e (`12_red.pk:343-371`) |
+| `CARITY(c)` of a constructor = number of leading `∀` of its stored type (`Expr.peelPis n ty` is `some` iff `n ≤ CARITY`); `CF_TBL` and the `CT*` fields = `env.findTable?` of the name; `CKIND` = kind of the stored constant, `K_NONE` for an id that is no constant | `CtOK.ctor`, `.tbl`, `.kind` | not checked (front end, `50_fe_3rec.pk`) |
+| `reduce_nat`: at most 2 arguments, head constant with level list `0`; `Nat.succ`: flag, `whnf`, `nat_arg`, `mk_small(x + 1)`; binary: the 14 ids of `G_P_OPS` are the names of `natBinOpNames`; flag; `whnf` and `nat_arg` of the first operand BEFORE the `whnf` of the second; a `Bool` result is `mk_const(G_P_BOOL_*, 0)` | `natRed2`, `natRes2` | read at eb8cb9e (`12_red.pk:164-257`); the cell contents not checked |
+| **MISMATCH**: the byte cases test `G_BYTELIT` AFTER `whnf` of the operand(s) (`12_red.pk:197-202`: `ByteArray.size`; `212-219`: get-as-`Nat`); L1 (`reduceByteS`) and L2 test the flag first and do not reduce when it is off | `byteRed2` | read at eb8cb9e. In an environment with `ByteArray.size` stored and `byteLitStored` false, Pancake writes `w`/`wcc` entries L1 does not. Fix on either side: move the test in Pancake before `whnf` (two lines), or reduce first in L1/L2 |
+| `G_NATLIT` set ⇒ a `Bool` constructor the engine returns from `Nat.beq`/`Nat.ble` is a stored constant | `natRes2` returns "not applicable" when `CKIND` of the id is `K_NONE` (as L1's `natResult`); Pancake returns the constant without the test | not checked; holds if `Nat.beq`/`Nat.ble` cannot be stored before `Bool.true`/`Bool.false` |
+| a `Nat` literal row is `V_NAT` (value below `2^32`) or `V_BIG`; `mk_small` throws above; each u64 routine of `reduce_nat` computes `natOpResult` or throws | `LitOps.OK` for `mk_small`; decision 13 | read at eb8cb9e (`12_red.pk:148-163`, `222-255`); the routines not proved |
+| `nat_arg`: a `V_CONST` operand is `0` iff its id is `G_P_NAT_ZERO` and its level list is `0` | `rawNat2` | read at eb8cb9e (`12_red.pk:149-155`) |
+| the `whnf` loop after `reduce_nat`: a literal result ends the loop, any other result is the next `cur` | `whnf2` calls `whnf2` on the result (a literal returns at once) | read at eb8cb9e (`12_red.pk:93-104`) |
+| `VWCC`/`VW` values are fixed points of the column (decision 12 (b)) | Pancake proof of the two loops | not proved in L2 |
 | field widths: `nargs ≤ 65535`, value ids below `2^27`, frame ids, node ids in 32 bits | `Err.cap` in `mkApp2`, `vCap`, `fCap` | caps modelled for `nargs` and the two stores only |
