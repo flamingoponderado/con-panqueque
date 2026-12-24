@@ -125,6 +125,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/SubstCov.lean` | `substm_rcov` (`substm` keeps coverage and the atom stores); `substFr` (`substm` at a λ-type) with `substFr_spec` | done (297) |
 | `NM/L2/Binder.lean` | `LvlOps`; the sort leaf (`sim_sortTy`); `ensure_sort` on a type; the `N_PI`, `N_LAM`, `N_LET` arms on ids: `sim_inferPi`, `sim_inferLam`, `sim_inferLet` | done (518) |
 | `NM/L2/Check.lean` | `check_lam` on ids after the reduction of the type (`sim_checkLamW` against `checkLamTail`), the id tests, `check_ty` under the verdict memo (`sim_checkT` against `checkS`) | done (440) |
+| `NM/L2/Walk.lean` | the application walk on ids: the step at a type value (`sim_walkVal`) and at a λ-type with its origin (`sim_walkLam`), `sim_walkP` against `walkPS`, the `N_APP` arm (`appSpine_spec`, `sim_inferApp`), the node step (`sim_nodeStep` against `nodeStepS`; the projection arm a parameter); `PT` (an origin belongs to its type) is in `L2/TyKey` | done (983) |
 | `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |

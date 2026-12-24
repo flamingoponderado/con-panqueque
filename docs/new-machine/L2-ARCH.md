@@ -40,6 +40,13 @@ diff b2e5fc9 4754b69` changes `src/03_big.pk` and tests only (size refusals of t
 operations become rejections: failures, about which L2 claims nothing).
 `docs/LAYOUT-CHANGES.md` re-read at 4754b69: 102 lines, one row more than at 582ca39 (the
 level of `check_lam`'s variable).
+Ninth unit (the application walk and the node step on ids): nm-pancake at 4992e90 at the
+start, de038e0 at the end (`git diff 5308d14 de038e0` touches no file under `src/` that L2a
+models: `13_tc.pk`, `11_eval.pk`, `12_red.pk`, `10_store.pk`, `02_lvl.pk`, `14_cv.pk` are
+unchanged, so the line numbers of the eighth unit hold; working tree there: `rt/ffi.c`
+modified). `docs/LAYOUT-CHANGES.md` re-read at de038e0: 152 lines, unchanged since 5308d14.
+`13_tc.pk:114-246,295-307,361-440` were read at 4992e90.
+
 Eighth unit (the rules of inference on ids): started at nm-pancake 4a4c992, which moved to
 5308d14 during the unit (working tree there: `src/73_rk_drive.pk` modified). `13_tc.pk:1-34,
 100-617` and `02_lvl.pk:5-24` were read at 4a4c992; `git diff 4a4c992 5308d14 -- src/13_tc.pk
@@ -611,12 +618,46 @@ rates of section 9.2.
   `max(VVD(wa), VVD(w))` in `13_tc.pk:317-318`: equal when `VVD` of a `V_LAMTY` row is the
   depth of its frame (to be stated with the row, L2b).
 
-## 9. Status (2026-12-24, after the eighth unit)
+- Ninth unit. (a) `walkVal2` is `infer_app_step` at a `∀` (`13_tc.pk:361-371` with
+  `pi_cod_og`, `:114-150`): the argument is evaluated only when the codomain node mentions
+  its variable (`usesVar`: bit 0 of the node's mask); otherwise the codomain is evaluated
+  under `frMake pf pb [0]`, which is the frame L1's `trimFor` gives for any value in the
+  unused slot (`trimFor_unused`), so no variant of `frMake` was needed. (b) `checkArg2`
+  (`check_arg`, `:295-307`) evaluates the argument BEFORE `check_lam` when its type is a
+  λ-type, as the Pancake does; L1 has the value already. (c) `walkLam2` is `pi_cod_walk`
+  with `lam == 1` (`:154-190`) EXCEPT the two omissions of section 6 item 8: L2 (as L1)
+  always evaluates the argument and always puts `(l, x)` in front of σ; the Pancake leaves
+  the entry out when `x == 0` (the caller passes `0` when the λ's body does not mention its
+  variable, `:369-371`) and when `len == 0 && x == xc0`. The substituted TYPES agree in both
+  cases (entry removal; identity substitution), the stored ORIGINS do not (σ is one entry
+  shorter), so this is a difference of table contents and is NOT discharged: section 9.6
+  item 10. (d) `walkLam2` reads the node row of the body's λ-type `n'` (to fail where it is
+  not a λ: never, by `TOK`); the Pancake tests `VTAG(t) == V_LAMTY` only. (e) The Pancake
+  tests "the origin belongs to `w`" at run time (`ld32 og == w`, `:165`) and falls back to
+  `w` itself; L2 carries it as the invariant `PT` (root node = the type's node, same
+  instance) on every `(T2, Pend2)` pair and in `tyf`, and has no fallback. For L2b: an `og`
+  block whose `w` is not the current type must not arise where L2 has `some`; with `PT` the
+  two agree. (f) The level of the root's variable is `fvdOf` of the root FRAME in L2,
+  `VVD(w0)` in the Pancake (`:170`): equal by (g) of the eighth unit. (g) `inferApp2`
+  collects head and argument nodes by `appSpine` (the first loop of `infer_app`, `:377-378`)
+  and has no telescope mode (`tel`, `:379-437`: section 6 item 5, still a refinement).
+  (h) `og_of_subject`/`og_store` (`:194-246`) have no L2a text: an origin is the second
+  component of the pair `tyf` stores (`sim_putTyf`, `sim_memoTyf`); that the Pancake stores
+  it only for an `N_BVAR` head and under its `keep` test, and re-reads it through `ORGTY`,
+  is a statement about `T_TYO` against `tyf`'s origin column for L2b (section 6 item 4).
+
+## 9. Status (2026-12-24, after the ninth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
 | theorem | module | statement |
 |---|---|---|
+| **`sim_nodeStep`** (ninth unit) | `L2/Walk` | `nodeStep2` (dispatch on the node row to `inferLam2`, `inferPi2`, `inferLet2`, `inferApp2`; the projection arm a parameter) simulates L1's `nodeStepS`, for every node walk `infn2` with `InfNSim` (a walk with origins that simulates L1's, results in `TPR`) and every `ChkSim`, `RedSim` |
+| **`sim_inferApp`**, `appSpine_spec` | `L2/Walk` | the `N_APP` arm: `appSpine` on the node store is `nodeArgs` (every argument evaluates, to a non-dummy), the head typed with its origin, then the walk; against `nodeStepS` at an application |
+| **`sim_walkP`** | `L2/Walk` | `walkP2` over the argument nodes simulates `walkPS`, from any `(T, og)` in `TPR`; result in `TPR` |
+| **`sim_walkLam`**, `root_facts` | `L2/Walk` | the step at a λ-type with its origin: check against the domain, the ROOT's body typed under the root's canonical variable, `substm`/`substFr` of `(l, a) :: σ`; the new origin is `(n', f', (l, a) :: σ)` and belongs to the new type |
+| **`sim_walkVal`**, `sim_checkArg`, `sim_ensurePiW`, `sim_frOpen0`, `trimFor_unused` | `L2/Walk` | the step at a type value: `ensure_pi`, the domain, the argument's type, `check_arg`, the codomain (argument evaluated only if used) typed as a value |
+| `PT`, `PT.mono`, `PT.setT` | `L2/TyKey`, `L2/Tab` | new invariant of every `(T2, Pend2)` pair (`TPR`, `TyInv.tyf`, `OptTR`): an origin's root has the node and the instance of its type |
 | **`substm_rcov`** (eighth unit), `go_gos_cov`, `substFr_spec` | `L2/SubstCov` | `substm` keeps coverage and the atom stores; `substFr` (`substm` at a λ-type row: the frame re-interned with substituted slots) denotes `substVss` of the slots and covers what the frame covered |
 | `eval_vd` | `NM/EvalVd` (L1, new module; no definition changed) | the depth of the value of a node is at most the depth of the frame's slots (so `fresh(FVD(f), d)` is L1's `fresh (vds slots) dom`) |
 | **`sim_sortTy`** | `L2/Binder` | the `N_SORT` arm over `LvlOps` satisfies the statement of `Leaf2.OK.sort` |
@@ -711,6 +752,12 @@ they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P e
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
 
+Assumed as parameters (ninth unit): as the eighth, plus `InfNSim` (the node walk with
+origins; `InfSim` of the rules is derived from it by `InfNSim.drop`) and the projection arm of
+`sim_nodeStep` (`hproj`: `infer_proj` with its guard, not started). `nodeStep2` is not yet
+under `inferNode2`'s memo shell and the knot is not tied. No L1 definition or statement was
+changed in the ninth unit.
+
 Assumed as parameters (eighth unit): `LvlOps.OK`; `Leaf2.OK.lit` (the literal type
 constants: not started); and, as hypotheses of each rule that the knot will discharge by its
 induction on fuel: `InfSim` (the node walk simulates L1's, given coverage of the node by the
@@ -774,6 +821,7 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `NM/EvalVd` (L1) | 164 | - | - |
 | `L2/Binder` | 518: 105 definitions and statements, 410 proof (one-time: `Sim.bindF`/`bindLF`, `sim_evalP`, `sim_fresh`, `sim_frOpen`, `sim_atom` 130) | 4 (`ensureSortS`, `inferPiS`, `inferLamS`, `inferLetS`) + the sort leaf | 80 per rule |
 | `L2/Check` | 440: 150 definitions and statements, 290 proof | 5 (`checkLamS`, `checkS`, `idChk`, `idConv`, `lamLevel`) | 88 |
+| `L2/Walk` (ninth unit) | 983: `.val` step 400 (of which one-time `sim_substm`/`sim_substFr`/`sim_ensurePiW`/`ArgR` 110), `.lamTy` step 260, walk 85, `appSpine`/`N_APP` 140, node step 100; plus 55 for `PT` in four modules | 5 (`walkPS` both arms, `walkS`, `nodeArgs`, `nodeStepS`) | 200 per arm |
 
 - A table that memoises a pure function costs about 90 lines once its row is stated in the
   monotone form; the estimate (150) was high. The proof change in the function that uses it
@@ -801,9 +849,22 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
   arm, then one `Sim.bindF` (a call) or `Sim.bindLF` (an L2 store step against a pure L1
   value) per line of the program, moving the facts in scope along `State.Le`. Each of
   `sim_inferLet`, `sim_checkLamW`, `sim_checkT` compiled at the first or second attempt.
+- Ninth unit: the walk came in at 130–190 proof lines per arm, twice the rate of a rule:
+  12–14 program lines per arm, each one `Sim.bindF`/`bindLF` plus the transport of 6–8 facts
+  along `State.Le`. Continuation-passing form (the step takes the rest of the walk, with an
+  invariant `C` monotone along `State.Le`) kept the recursion a 50-line structural induction
+  on the argument list. Splitting L1's `walkPS` into per-argument steps needed no L1 change
+  (`walkPS_cons` is `rfl`).
 - Every build of the L2 modules takes under 10 s; each unit took one session.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
+
+Ninth unit: L2 is at 10,645 lines (10,367 without the smoke module); U5 is at 4,450 of an
+estimated 6,500–9,000, with 19 of its ~55 L1 functions done. The rest of U5 (`infer_proj`
+with the guard 250–350, literal leaf and `Leaf2` instance 150–250, memo shell around
+`nodeStep2` 100, value walks 600–900, cheap grade 500–800, knot 400–600, readers 300–500,
+telescope mode 300–500, the σ omissions of 9.6 item 10 in L1 200–400 unless edited away in
+the Pancake): 2,800–4,400. **18–26k for L2 ⟶ L1** (was 18–27k).
 
 Eighth unit: L2 is at 9,600 lines (9,322 without the smoke module); U5 is at 3,400 of an
 estimated 6,500–9,000, with 14 of its ~55 L1 functions done at 80–90 lines each. The rest of
@@ -871,6 +932,16 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the ninth unit (item 1 without the telescope mode, and item 3 without the memo
+shell, of the list below are done):
+
+1. `infer_proj` with the guard (the `hproj` parameter of `sim_nodeStep`); the literal leaf
+   (`Leaf2.OK.lit`) and a `Leaf2` instance.
+2. `inferNode2` = leaf cases + `nodeStep2` under `sim_memoTyf` (`InfNSim` at fuel `n + 1`
+   from fuel `n`); decide 9.6 item 10 before the tables are compared across the knot.
+3. The value walks, the cheap grade, the fuel knot over `Orc2`, the readers.
+4. The telescope mode (section 6 item 5). U6, U4e-5, U4e-6, U7 as before.
 
 After the eighth unit (items 1–3 of the list below and `check`/`check_lam`/`let` of item 4
 are done):
@@ -1070,6 +1141,24 @@ Differences that remain between L1 and the Pancake text, in the order they block
    node walk writes origins only at the codomain of the full walk (`pi_cod_og(w, x, 1)`,
    `evalw_n`). Under `Policy.trace` each L1 hook is one ghost snapshot in L2; nothing to do.
 
+**Item 10 (found in the ninth unit, nm-pancake 4992e90; OPEN).** `pi_cod_walk`
+(`13_tc.pk:176-180`) leaves the entry `(l, x)` out of σ' in two cases; L1's `walkPS` at a
+λ-type always conses `(vds s0, a)`, and L2's `walkLam2` follows L1.
+(i) `x == 0`: `infer_app_step` passes `0` when the λ's body does not mention its variable
+(`:369-371`), and the argument is not evaluated. (ii) `len == 0 && x == xc0`: the argument IS
+the root's canonical variable and no argument is pending. The substituted type is the same
+in both (for (i): no value typed under the dummy-slot frame mentions level `l`, to be proved
+as "the type of a node under `trimFor b (x :: s0)` with `b` not mentioning bvar 0 is
+`Below l`" plus the entry-removal lemma of section 6 item 8; for (ii): `substVs [(l, fresh l
+d)]` is the identity on values typed at depth `l + 1`). What differs is the stored origin's
+σ (`T_TYO`), which later walks substitute again, and in (i) one `eval` (a `T_EV` row and its
+values). Two ways: (a) Pancake edit: drop both omissions (evaluate the argument at a λ-type
+always). Cost there: one `eval` and one longer σ per such step. (b) L1 change: `walkPS` omits the entry under the same two tests, with
+`PendOk` for the shorter σ (the deep part: `PendInv` relates σ to the arguments consumed, so
+an omitted entry needs the `Below` fact above inside `Val.substs_good`); est. 200–400 lines
+in `NM/SubstVs`, `S/InferRules`. Not attempted. Until then `sim_walkLam` is a theorem about
+a program that differs from the Pancake text in these two branches.
+
 ## 10. Facts the Pancake program must satisfy that L2 assumes and nobody has checked against the source
 
 "Read" = compared with the source text by eye; none is a proof. Rows without a commit id
@@ -1148,3 +1237,9 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `N_LET`: `infer(tn)`, `ensure_sort`, `infer(vn)`, `eval(tn)`, `check_lam` or `cv` (no id test before it: `cv` returns `1` at identical ids, `14_cv.pk:52`), `E_LET` on `0`, `eval(vn)`, `fr_open`, `infer` of the body | `inferLet2` (its `chk2` is to be instantiated by `idChk2` over `checkT2`, as L1's knot passes `idChk`) | read at 5308d14 (`13_tc.pk:593-606`) |
 | `check_lam(svd, w, a)` does not read `svd`; after `whnf`: `T_CHKM` at `(w, wa)`; not a `V_PI` → `0`; `pi_dom` of both, `d != d2` guards `cv`; `fresh(max(VVD(wa), VVD(w)), d)`; `infer` of the body under `fr_open(body, VB(w), x)`; `pi_cod(wa, x)` = `eval` under `fr_open(NB(VA(wa)), VB(wa), x)` for a `V_PI`; `tb != cod` guards the recursive check or `cv` | `checkLamW2`, `checkT2`, `freshL` | read at 5308d14 (`13_tc.pk:308-341,115-121`); the `V_LAMTY` first arm (`conv_pi`, `:312`) is unreachable under the obligation of decision 15 |
 | `VVD` of a `V_LAMTY` row `(n, f)` is `FVD(f)`; the row is hash-consed on `(VA, VB)` | section 8, eighth unit (e), (g) | not checked |
+| `infer_app_step` at a `V_PI`: `ensure_pi` (reduces only a non-`V_PI`), `pi_dom`, `infer` of the argument node, `check_arg` (`ta == d` accepts; `check_lam` after `eval` of the argument for a `V_LAMTY`; else `cv`), `E_APP` on `0`; the argument is evaluated only if bit 0 of `NMASK` of the codomain node is set, else `x = 0`; `pi_cod_og(w, x, 1)` = `infer_val_full` of `eval(NB(VA), fr_open(…, VB, x))` | `walkVal2`, `checkArg2`, `usesVar` | read at 4992e90 (`13_tc.pk:114-150,295-307,361-371`); unchanged at de038e0 |
+| `fr_open(n, f, 0)` for a node whose mask has bit 0 clear builds the row `frMake f n [0]` interns (the trimmed frame has no slot 0) | `sim_frOpen0` | not checked |
+| `pi_cod_walk` at a `V_LAMTY` (full grade): root `(w0, off, len)` from `og` if `ld32 og == w`, else `w` with no σ; `pi_dom(w0)`, `fresh(VVD(w0), d0)`, `fr_open(NB(VA(w0)), VB(w0), xc0)`, `infer(body0, f2, 1)` (a memo hit), ONE `substm` of σ' = `(l, x) :: σ`; `og` set to `(s, t, o2, n2)` only when `t` is a `V_LAMTY` | `walkLam2` (differs: 9.6 item 10, the two omitted entries) | read at 4992e90 (`13_tc.pk:154-190`) |
+| an `og` block passed to `pi_cod_walk` with `ld32 og != 0` has `ld32 og == w` (the origin belongs to the type it travels with) | `PT` | not checked (the Pancake tests it and falls back; L2 has it as an invariant) |
+| `substm` at a `V_LAMTY` row `(n, f)` returns the row `(n, f')` with `f'` the frame of the substituted slots | `substFr`, `sim_substFr` | not checked |
+| `infer_app` without `tel`: head and arguments by the `NA`/`NB` loop, `infer` of the head with `og_of_subject`, then `infer_app_step` per argument, left to right, all under `fr_for(env, n)` of the application node | `inferApp2`, `appSpine` | read at 4992e90 (`13_tc.pk:373-440`); the `tel` branch is not modelled |
