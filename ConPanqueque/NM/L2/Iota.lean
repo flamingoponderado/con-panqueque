@@ -26,11 +26,6 @@ open ConLeche ConLeche.Rules
 section
 variable {env : Env} {tr : Nat → Option Snap} {σ : Type}
 
-/-- `iota` of `12_red.pk` before its final `apply_all`, over the two reductions: the recursor,
-its level list and the spine; the reduct and the arguments left. -/
-abbrev IotaFn : Type :=
-  (Nat → K Nat) → (Nat → K Nat) → Nat → Nat → List Nat → K (Option (Nat × List Nat))
-
 /-! ## `fr_build` -/
 
 /-- **`fr_build(inst, vs, len, n)`**: the frame of the instance `i` (dropped when the node has

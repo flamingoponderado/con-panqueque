@@ -1,4 +1,4 @@
-import ConPanqueque.NM.L2.UnitLike
+import ConPanqueque.NM.L2.Iota
 import ConPanqueque.NM.L2.Same
 import ConPanqueque.NM.L2.LitList
 import ConPanqueque.NM.L2.AppV
@@ -195,35 +195,32 @@ theorem sim_majorIsProof {isp2 : Nat → K Bool} {P : Policy} {O : OracleS St} {
 
 /-! ## `Parts` with the assembled rules -/
 
-/-- `iota` of `12_red.pk` before its final `apply_all`, over the two reductions: the recursor,
-its level list and the spine; the reduct and the arguments left. -/
-abbrev IotaFn : Type :=
-  (Nat → K Nat) → (Nat → K Nat) → Nat → Nat → List Nat → K (Option (Nat × List Nat))
-
 /-- **Everything of the flat machine that is still a parameter** (after `cv_lazy`, `app_rule`,
 `conv_u`, `ext_gate`, the rules of conversion, `is_proof`, `iota_case3`, `infer_proj` on nodes
-its guard, `infer_val_io`, `infer_val_full_x` at a spine (`L2/AppV`) and the projection of a
-literal (`L2/ProjLit`)): ι over the oracle. -/
+its guard, `infer_val_io`, `infer_val_full_x` at a spine (`L2/AppV`), the projection of a
+literal (`L2/ProjLit`), and ι with its certificates (`L2/Iota`)): the preparation of the major
+premise (`prepare_major`) over the oracle and the two reductions. -/
 structure Rest where
-  iota : Orc6 → IotaFn
+  prep : Orc6 → (Nat → K Nat) → (Nat → K Nat) → Nat → Nat → K Nat
 
-/-- **The statement of the parameter**: ι against L1's `iotaFireS` with `prepareMajorS` and the
-origin hook. -/
+/-- **The statement of the parameter**: the preparation against L1's `prepareMajorS`. -/
 structure Rest.OK (P : Rest) (env : Env) (tr : Nat → Option Snap) : Prop where
-  iota : ∀ o O, o.OK env tr O → ∀ wc2 wh2 wcS whS, RedSim env tr wc2 wcS →
-    RedSim env tr wh2 whS → ∀ c ls args N us Args,
-      Sim env tr (fun s => s.atoms.name c = N ∧ (ls < s.atoms.nls ∧ s.atoms.lvls ls = us) ∧
-          VRs s args Args) (P.iota o wc2 wh2 c ls args)
-        (iotaFireS O env tick (rcS (Policy.trace tr)) wcS (prepareMajorS O env wcS whS N) N us
-          Args)
-        OptPR
+  prep : ∀ o O, o.OK env tr O → ∀ wc2 wh2 wcS whS, RedSim env tr wc2 wcS →
+    RedSim env tr wh2 whS → PrepSim env tr O wcS whS (P.prep o wc2 wh2)
 
-/-- The steps of `L2/Core` that are not defined there: the parameter, and `projLit2`. -/
-def Rest.sub (P : Rest) (li : LitOps) (o : Orc6) : Sub := ⟨P.iota o, projLit2 li⟩
+/-- The steps of `L2/Core` that are not defined there: ι (`iota2` over the parameter and
+`certs2`), and `projLit2`. -/
+def Rest.sub (P : Rest) (ops : AtomOps) (io : InstOps) (li : LitOps) (cmp : LvlCmp) (k : Nat)
+    (o : Orc6) : Sub :=
+  ⟨fun wc2 wh2 => iota2 ops io k o (P.prep o wc2 wh2) (certs2 ops io cmp k o wc2), projLit2 li⟩
 
-theorem Rest.OK.sub {P : Rest} {li : LitOps} (hli : li.OK) (hP : P.OK env tr) (o : Orc6)
-    (O : OracleS St) (ho : o.OK env tr O) : (P.sub li o).OK env tr O where
-  iota := hP.iota o O ho
+theorem Rest.OK.sub {P : Rest} {ops : AtomOps} {io : InstOps} {li : LitOps} {cmp : LvlCmp}
+    {k : Nat} (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hcmp : cmp.OK)
+    (hP : P.OK env tr) (o : Orc6) (O : OracleS St) (ho : o.OK env tr O) :
+    (P.sub ops io li cmp k o).OK env tr O where
+  iota := fun wc2 wh2 wcS whS hwc hwh =>
+    sim_iota hops hk hio ho (hP.prep o O ho wc2 wh2 wcS whS hwc hwh)
+      (sim_certs hops hk hio hcmp ho hwc)
   projLit := sim_projLit hli
 
 /-- **The arms of the walks**: `infer_proj` on nodes with its guard (`guard2`) and
@@ -232,24 +229,24 @@ def Rest.arms (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : 
     (P : Rest) (o : Orc6) : Arms where
   valP := fun infp2 infn2 chk2 infio2 m =>
     valP2 ops io lo cmp k
-      (appV2 ops k (whnf2 ops (steps ops io li (P.sub li o) k) m) infp2 infn2 chk2)
-      (whnf2 ops (steps ops io li (P.sub li o) k) m) infp2 infio2
+      (appV2 ops k (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) m) infp2 infn2 chk2)
+      (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) m) infp2 infio2
   ioVal := fun infio2 m =>
-    ioVal2 ops io lo cmp k (whnfCore2 ops (steps ops io li (P.sub li o) k) m true)
-      (whnf2 ops (steps ops io li (P.sub li o) k) m) infio2
+    ioVal2 ops io lo cmp k (whnfCore2 ops (steps ops io li (P.sub ops io li cmp k o) k) m true)
+      (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) m) infio2
   proj := fun infn2 infv2 m =>
     projN2 ops io k
-      (guard2 ops io cmp k (whnf2 ops (steps ops io li (P.sub li o) k) m) infv2)
-      (whnf2 ops (steps ops io li (P.sub li o) k) m) infn2
+      (guard2 ops io cmp k (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) m) infv2)
+      (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) m) infn2
   ioProj := fun infn2 infv2 m =>
     ioProj2 ops io k
-      (guard2 ops io cmp k (whnf2 ops (steps ops io li (P.sub li o) k) m) infv2)
-      (whnf2 ops (steps ops io li (P.sub li o) k) m) infn2
+      (guard2 ops io cmp k (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) m) infv2)
+      (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) m) infn2
 
 theorem Rest.OK.arms {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
     {k : Nat} {P : Rest} (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
     (hlo : lo.OK) (hcmp : cmp.OK) (hP : P.OK env tr) (o : Orc6) (O : OracleS St)
-    (ho : o.OK env tr O) (hSb : (P.sub li o).OK env tr O) :
+    (ho : o.OK env tr O) (hSb : (P.sub ops io li cmp k o).OK env tr O) :
     (P.arms ops io li lo cmp k o).OK env tr O where
   valP := fun m infp2 infpS infn2 infnS chk2 chkS infio2 infioS hp hn hc hv v X _ =>
     have hkn := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k m
@@ -271,18 +268,18 @@ theorem Rest.OK.arms {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} 
 level. -/
 def isProofOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
     (P : Rest) (o : Orc6) (n : Nat) : Nat → K Bool :=
-  isProof2 (fastRd ops io cmp) cmp (whnfCore2 ops (steps ops io li (P.sub li o) k) n true)
-    (whnf2 ops (steps ops io li (P.sub li o) k) n)
-    (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li (P.sub li o) k o.conv) (P.arms ops io li lo cmp k o) k n)
-    (inferIO2 ops lo (leaf2 ops lo) (orc2 ops io li (P.sub li o) k o.conv) (P.arms ops io li lo cmp k o) k n)
+  isProof2 (fastRd ops io cmp) cmp (whnfCore2 ops (steps ops io li (P.sub ops io li cmp k o) k) n true)
+    (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) n)
+    (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li (P.sub ops io li cmp k o) k o.conv) (P.arms ops io li lo cmp k o) k n)
+    (inferIO2 ops lo (leaf2 ops lo) (orc2 ops io li (P.sub ops io li cmp k o) k o.conv) (P.arms ops io li lo cmp k o) k n)
 
 theorem isProofOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
     {k : Nat} {P : Rest} (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
     (hlo : lo.OK) (hcmp : cmp.OK) {o : Orc6}
-    {O : OracleS St} (ho : o.OK env tr O) (hSb : (P.sub li o).OK env tr O)
+    {O : OracleS St} (ho : o.OK env tr O) (hSb : (P.sub ops io li cmp k o).OK env tr O)
     (hA : (P.arms ops io li lo cmp k o).OK env tr O) (n : Nat) :
     PrfSim env tr (isProofOf ops io li lo cmp k P o n) (isProofS (Policy.trace tr) O env n) := by
-  have hO2 : (orc2 ops io li (P.sub li o) k o.conv).OK env tr O :=
+  have hO2 : (orc2 ops io li (P.sub ops io li cmp k o) k o.conv).OK env tr O :=
     orc2_ok hops hk hio hli hSb k ho.conv
   have hlf := leaf2_ok (env := env) (tr := tr) hops hk hlo
   obtain ⟨-, hwc, hwh⟩ := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k n
@@ -293,11 +290,11 @@ theorem isProofOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} 
 /-- `Parts` of the flat machine: the rules of conversion are `cvArms`. -/
 def partsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
     (P : Rest) : Parts where
-  sub := P.sub li
+  sub := P.sub ops io li cmp k
   arms := P.arms ops io li lo cmp k
-  cva := fun o => cvArms ops io li lo cmp k (P.sub li o) (P.arms ops io li lo cmp k o) o
+  cva := fun o => cvArms ops io li lo cmp k (P.sub ops io li cmp k o) (P.arms ops io li lo cmp k o) o
   isProof := isProofOf ops io li lo cmp k P
-  case3 := fun o n => case3_2 ops io cmp k (whnf2 ops (steps ops io li (P.sub li o) k) n)
+  case3 := fun o n => case3_2 ops io cmp k (whnf2 ops (steps ops io li (P.sub ops io li cmp k o) k) n)
   majorIsProof := fun o n => majorIsProof2 (isProofOf ops io li lo cmp k P o n)
 
 /-- **`Parts.OK` from `Rest.OK`** and the services. -/
@@ -305,7 +302,7 @@ theorem partsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {c
     {k : Nat} {P : Rest} (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
     (hlo : lo.OK) (hcmp : cmp.OK) (hP : P.OK env tr) :
     (partsOf ops io li lo cmp k P).OK env tr where
-  sub := hP.sub hli
+  sub := hP.sub hops hk hio hli hcmp
   arms := hP.arms hops hk hio hli hlo hcmp
   cva := fun o O ho hSb hA =>
     cvArms_ok hops hk hio hli hlo hcmp ho hSb hA
