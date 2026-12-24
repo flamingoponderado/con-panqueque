@@ -24,6 +24,7 @@ import ConPanqueque.NM.Knot
 import ConPanqueque.NM.ConvKit
 import ConPanqueque.NM.ConvRules
 import ConPanqueque.NM.Conv
+import ConPanqueque.NM.Core
 
 /-!
 # NM: the new environment-machine core (work in progress; see `docs/new-machine/PROOF-ARCH.md`)
