@@ -72,10 +72,10 @@ theorem sim_frFor {fe n : Nat} {e : Expr} {fr : Frame} :
   obtain ⟨⟨hn, hne⟩, hf, hfe⟩ := hp
   obtain ⟨en, hen⟩ := get_of_lt hn
   obtain ⟨fr0, hfr0⟩ := get_of_lt hf
-  obtain ⟨hle, hwf1, ⟨fr', hf'⟩, -, hF⟩ := frFor_spec hI.wf hen hfr0 h
+  obtain ⟨hle, hwf1, ⟨fr', hf'⟩, hv1, hF⟩ := frFor_spec hI.wf hen hfr0 h
   have hc := frFor_c h
   exact ⟨hle, hwf1, hI.cok.mono hI.wf hle hc, frFor_atoms h ▸ hI.inj, by rw [hc], by rw [hc],
-    lt_of_get hf', by rw [hF, hne, hfe]⟩
+    hI.cov.plain hI.wf hle (Plain.of_vals hv1), lt_of_get hf', by rw [hF, hne, hfe]⟩
 
 /-! ## `tyio` -/
 

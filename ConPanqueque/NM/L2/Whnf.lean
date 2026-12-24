@@ -372,7 +372,8 @@ theorem sim_applyHead {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : N
       obtain ⟨-, rfl, rfl, rfl⟩ := Val.lam.inj hlam
       rw [ha.2, hrest.2] at hbeta hfr
       have hr' : ∀ x ∈ p.2, VOK s x := fun x hx => hrest.1 x (betaStep2_rest hm x hx)
-      refine ⟨hwf', hc', hfr, hv, fun x hx => (hr' x hx).mono hle, ?_⟩
+      refine ⟨hwf', hc', betaStep2_rcov hops hI.wf hI.cok hI.cov hr ha.1 hrest.1 hm, hfr, hv,
+        fun x hx => (hr' x hx).mono hle, ?_⟩
       rw [hbeta, List.map_congr_left fun x hx => absV_le' hI.wf hle (hr' x hx).2]
     · refine Sim.fix fun s1 hI1 ⟨⟨hv, hrs, hbeta⟩, _⟩ => ?_
       show Sim env tr _ (cont2 p.1 p.2)
@@ -394,7 +395,8 @@ theorem sim_applyHead {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : N
       · exact hrest'.1 x hx) hm
     refine ⟨hle, hwf', hI.cok.mono hI.wf hle (mkApp2_c hm),
       (Fr.mkApp2 (ops := ops) (wr := true) (L := []) hle hm).inj hk hI.inj,
-      by rw [mkApp2_c hm], by rw [mkApp2_c hm], ⟨hv0, hv⟩, ?_⟩
+      by rw [mkApp2_c hm], by rw [mkApp2_c hm], hI.cov.plain hI.wf hle (mkApp2_plain hm),
+      ⟨hv0, hv⟩, ?_⟩
     rw [habs, List.map_cons, hf'.2, ha'.2, hrest'.2]
 
 variable {ops : AtomOps} {S : Steps} {O : OracleS St}

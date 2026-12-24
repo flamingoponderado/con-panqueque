@@ -61,6 +61,18 @@ theorem rootFrame_spec {io : InstOps} (hio : io.OK) {s s' : State} {ps : List Na
     rfl
   · exact nomatch h
 
+theorem rootFrame_vals {io : InstOps} {s s' : State} {ps : List Name} {ls f : Nat}
+    (h : rootFrame io ps ls s = .ok (f, s')) : s'.vals = s.vals := by
+  unfold rootFrame at h
+  split at h
+  · unfold internF at h
+    split at h
+    · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+    · split at h
+      · obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h); rfl
+      · exact nomatch h
+  · exact nomatch h
+
 /-! ## Head and arguments of a value id -/
 
 /-- `VHEAD` and the spine slice (`head_of`, `app_args`). -/
@@ -274,16 +286,21 @@ theorem sim_delta {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.Keeps
           (Sim.lift fun s fr s' hI hs hm => ?_) fun fr => ?_
         · subst hs
           obtain ⟨hle, hwf', hc', hinj, hceq, hf, hF⟩ := rootFrame_spec hio hI.wf hI.cok hls hm
-          exact ⟨hle, hwf', hc', hinj hI.inj, by rw [hceq], by rw [hceq], hf, hF⟩
+          exact ⟨hle, hwf', hc', hinj hI.inj, by rw [hceq], by rw [hceq],
+            hI.cov.plain hI.wf hle (Plain.of_vals (rootFrame_vals hm)), hf, hF⟩
         · refine Sim.fix fun s1 hI1 ⟨⟨⟨frec, hfrec⟩, hF⟩, s0', hI0', hs, hle01⟩ => ?_
           subst hs
           refine Sim.eqS (M.bind_pure_unit _) (Sim.bind (R := fun s body _ => VR s body B')
             (sim_hook hk (wr := true) fun s body s' hI hs hm => ?_) fun body _ => ?_)
           · subst hs
             obtain ⟨hle, hwf', hc', hb0, hb, hev, hfr⟩ := eval_sim hops hI.wf hI.cok hfrec hm
+            have hcov' := eval_rcov hops hI.wf hI.cok hI.cov hfrec (by
+              show Covers _ _
+              rw [absN_le hI0'.wf hle01 hval, hvalN]
+              exact Covers.of_closed (defn_value_closed hct.wf hfind) _) hm
             rw [absN_le hI0'.wf hle01 hval, hvalN, hF] at hev hfr
             rw [hB] at hev
-            exact ⟨hwf', hc', hfr, ⟨hb0, hb⟩, (Option.some.inj hev).symm⟩
+            exact ⟨hwf', hc', hcov', hfr, ⟨hb0, hb⟩, (Option.some.inj hev).symm⟩
           · refine Sim.bindL (b := ()) ((sim_putUnf (c := s0'.atoms.name c)
               (us := s0'.atoms.lvls ls)).pre ?_) fun _ => Sim.pure ?_
             · rintro s hI ⟨hbody, s1', hI1', rfl, hle12⟩

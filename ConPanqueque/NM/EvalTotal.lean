@@ -66,6 +66,14 @@ theorem eval_total {e : Expr} {fr : Frame} (hc : Covers e fr.slots) (hF : e.hasF
     ∃ v, eval e fr = some v :=
   Option.isSome_iff_exists.mp (eval_evalSp_total e fr hc hF).1
 
+/-- The stored value of a definition is closed. -/
+theorem defn_value_closed {env : Env} (hwf : EnvWF env) {c : Name} {cv : ConstantVal}
+    {value : Expr} {hint : ReducibilityHint}
+    (hfind : env.find? c = some (.defnInfo cv value hint)) :
+    value.looseBVarsBounded 0 = true := by
+  have hcl := (unfoldDefinition_value_wf hwf hfind []).2
+  rwa [Expr.looseBVarsBounded_instantiateLevelParams] at hcl
+
 /-- **The stored value of a definition evaluates** under the root frame of every instance. -/
 theorem deltaBody_isSome {env : Env} (hwf : EnvWF env) {c : Name} {cv : ConstantVal}
     {value : Expr} {hint : ReducibilityHint} (hfind : env.find? c = some (.defnInfo cv value hint))

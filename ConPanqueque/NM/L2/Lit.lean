@@ -65,6 +65,14 @@ theorem mkNatM_spec {lo : LitOps} (hlo : lo.OK) {s s' : State} {m v : Nat} (hwf 
     exact congrArg Val.lit hlit
   · exact nomatch h
 
+theorem mkNatM_plain {lo : LitOps} {s s' : State} {m v : Nat}
+    (h : mkNatM lo m s = .ok (v, s')) : Plain s s' := by
+  unfold mkNatM at h
+  split at h
+  · rename_i k x a' _
+    exact (Plain.of_vals (s := s) (s' := { s with atoms := a' }) rfl).trans (internV_plain rfl h)
+  · exact nomatch h
+
 def mkNatK (lo : LitOps) (m : Nat) : K (Option Nat) :=
   K.lift (mkNatM lo m) >>= fun v => pure (some v)
 
@@ -307,7 +315,8 @@ theorem sim_mkNat {lo : LitOps} (hlo : lo.OK) (m : Nat) {pre : State → Prop} :
     (Sim.lift fun s v s' hI _ hm => ?_) fun v =>
       Sim.pure fun s hI h => ⟨by rw [← h.1.2]; rfl, fun r hr => by cases hr; exact h.1.1⟩
   obtain ⟨hle, hwf', hc', hinj, hceq, hv, habs⟩ := mkNatM_spec hlo hI.wf hI.cok hm
-  exact ⟨hle, hwf', hc', hinj hI.inj, by rw [hceq], by rw [hceq], hv, habs⟩
+  exact ⟨hle, hwf', hc', hinj hI.inj, by rw [hceq], by rw [hceq],
+    hI.cov.plain hI.wf hle (mkNatM_plain hm), hv, habs⟩
 
 theorem kindOf_eq_zero {o : Option ConstantInfo} : kindOf o = 0 ↔ o = none := by
   cases o with
@@ -344,7 +353,8 @@ theorem sim_natRes {lo : LitOps} (hlo : lo.OK) (e : Option Expr) {pre : State �
             Sim.pure fun s hI h => ⟨by rw [← h.1.2]; rfl, fun r hr => by cases hr; exact h.1.1⟩
         subst hs
         obtain ⟨hle, hwf', hc', ha, hceq, hv, habs⟩ := internConst_spec hI.wf hI.cok hm
-        exact ⟨hle, hwf', hc', ha ▸ hI.inj, by rw [hceq], by rw [hceq], hv, by rw [habs, hk]⟩
+        exact ⟨hle, hwf', hc', ha ▸ hI.inj, by rw [hceq], by rw [hceq],
+          hI.cov.plain hI.wf hle (internV_plain rfl hm), hv, by rw [habs, hk]⟩
     by_cases h1 : k = s0.atoms.name s0.cfg.boolTrue
     · rw [ite_pos' h1]; exact key _ h1
     · rw [ite_neg' h1]

@@ -101,6 +101,40 @@ theorem evalHA_sim {ops : AtomOps} (hops : ops.OK) : ∀ (k : Nat) (wr : Bool) (
         rw [evalHeadArgs_of_head _ _ hnapp, hev]
         rfl
 
+/-- `force_app` keeps coverage. -/
+theorem evalHA_rcov {ops : AtomOps} (hops : ops.OK) : ∀ (k : Nat) (wr : Bool) (n fr : Nat)
+    (s s' : State) (p : Nat × List Nat) (fr0 : FRec), s.WF → s.COK → RCov s →
+    s.frames[fr]? = some fr0 → CovF s n fr → evalHA ops wr k n fr s = .ok (p, s') → RCov s'
+  | 0, _, _, _, _, _, _, _, _, _, _, _, _, h => by simp [evalHA] at h
+  | k + 1, wr, n, fr, s, s', p, fr0, hwf, hcok, hcov, hfr, hcf, h => by
+    rw [evalHA] at h
+    cases hn : s.nodes[n]? with
+    | none => simp [hn] at h
+    | some e =>
+      have hE := absN_eq (a := s.atoms) (hwf.nodes.kids n e hn) hn
+      cases hrow : e.row with
+      | app f x hd =>
+        simp only [hn, hrow] at h
+        obtain ⟨⟨p1, s1⟩, h1, h⟩ := ebind_ok.mp h
+        obtain ⟨⟨v, s2⟩, h2, h⟩ := ebind_ok.mp h
+        have hEn : absN s.atoms s.nodes n =
+            .app (absN s.atoms s.nodes f) (absN s.atoms s.nodes x) := by rw [hE, hrow]; rfl
+        have hcf' : Covers (.app (absN s.atoms s.nodes f) (absN s.atoms s.nodes x))
+            (absF s fr).slots := hEn ▸ hcf
+        have hxn : x < n := hwf.nodes.kids n e hn x (by rw [hrow]; simp [NRec.kids])
+        obtain ⟨hle1, hwf1, hc1, -⟩ := evalHA_sim hops k wr f fr s s1 p1 fr0 hwf hcok hfr h1
+        have hcov1 := evalHA_rcov hops k wr f fr s s1 p1 fr0 hwf hcok hcov hfr hcf'.app.1 h1
+        dsimp only at h
+        obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+        exact eval_rcov hops hwf1 hc1 hcov1 (hle1.frames fr fr0 hfr)
+          (CovF.mono hwf hle1 (Nat.lt_trans hxn (lt_of_get hn)) hfr hcf'.app.2) h2
+      | _ =>
+        simp only [hn, hrow] at h
+        obtain ⟨⟨h1, s1⟩, hev, h⟩ := ebind_ok.mp h
+        dsimp only at h
+        obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+        exact eval_rcov hops hwf hcok hcov hfr hcf hev
+
 /-! ## The projection step at a constructor application -/
 
 /-- `reduce_proj_core` after the literal tests, on the row of the subject's head. -/
@@ -416,7 +450,8 @@ theorem sim_core {ops : AtomOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
         obtain ⟨hle, hwf', hc', hr', ty', x', b', inst, slots, hA, hz, hfr'⟩ :=
           zeta2_sim hops hI.wf hI.cok hr he hrow hm
         rw [hv.2] at hA hfr'
-        exact ⟨hwf', hc', hfr', hr', _, _, _, _, _, hA, hz⟩
+        exact ⟨hwf', hc', zeta2_rcov hops hI.wf hI.cok hI.cov hr he hrow hm, hfr', hr',
+          _, _, _, _, _, hA, hz⟩
       · refine Sim.fix fun s1 hI1 ⟨⟨hz0, ty', x', b', inst, slots, hA, hz⟩, _⟩ => ?_
         subst hA
         simp only [coreStepS, hz]
@@ -436,7 +471,8 @@ theorem sim_core {ops : AtomOps} {Sb : Sub} {O : OracleS St} (hops : ops.OK)
         obtain ⟨hle, hwf', hc', hp1, hp2, hev, hfr'⟩ := evalHA_sim hops k true n f _ _ p fr0
           hI.wf hI.cok hfr hm
         rw [hN] at hev hfr'
-        exact ⟨hwf', hc', hfr', hp1, hp2, hev⟩
+        exact ⟨hwf', hc', evalHA_rcov hops k true n f _ _ p fr0 hI.wf hI.cok hI.cov hfr
+          (hI.cov v _ hr) hm, hfr', hp1, hp2, hev⟩
       · refine Sim.fix fun s1 hI1 ⟨⟨hp1, hp2, hev⟩, _⟩ => ?_
         simp only [coreStepS, hev]
         exact sim_apSome hap (by rintro s hI rfl; exact ⟨⟨hp1, rfl⟩, hp2, rfl⟩)

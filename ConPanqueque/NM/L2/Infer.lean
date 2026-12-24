@@ -11,7 +11,8 @@ import ConPanqueque.NM.L2.Core
   bound variable and a constant are typed as values, a sort and a literal by the leaf service
   `Leaf2`, every other node through `tyf` at the key `(fr_for(env, n), n)` with the step run
   under the trimmed frame.  `sim_inferNode`: it is L1's `inferNodeS` with the memo at
-  `nodeKey`, for every value walk `infp2` and step `step2` that simulate L1's.
+  `nodeKey`, for every value walk `infp2` and step `step2` that simulate L1's, from a frame that
+  covers the node (`Covers`: the `eval`s of both sides then return, `L2/Cov`).
 
 * `inferIONode2`, `sim_inferIONode`: the same for the cheap grade (`infer(n, env, 0)`,
   `inferIONodeS`, memo `tyio`).
@@ -31,6 +32,7 @@ runs with the id of the value. -/
 theorem Sim.evalL {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k n fe : Nat} {e : Expr}
     {fr : Frame} {pre : State → Prop} {f2 : Nat → K γ} {mS : Option Val → NM.M St δ}
     {Q : State → γ → δ → Prop} (hp : ∀ s, Inv s → pre s → NR s n e ∧ FR s fe fr)
+    (hcv : Covers e fr.slots)
     (h : ∀ v X, NM.eval e fr = some X →
       Sim env tr (fun s1 => VR s1 v X ∧ ∃ s0, Inv s0 ∧ pre s0 ∧ s0.Le s1) (f2 v) (mS (some X)) Q) :
     Sim env tr pre (K.lift (eval ops false k n fe) >>= f2) (mS (NM.eval e fr)) Q := by
@@ -40,7 +42,9 @@ theorem Sim.evalL {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k n fe : 
     obtain ⟨fr0, hfr0⟩ := get_of_lt hf
     obtain ⟨hle, hwf, hc, h0, hv, hev, hfr⟩ := eval_sim hops hI.wf hI.cok hfr0 hm
     obtain ⟨more, e1, e2, -⟩ := hfr.org
-    exact ⟨hle, hwf, hc, hfr.inj hk hI.inj, hfr.t, by rw [e1, e2 rfl]; rfl, _, ⟨⟨h0, hv⟩, rfl⟩,
+    exact ⟨hle, hwf, hc, hfr.inj hk hI.inj, hfr.t, by rw [e1, e2 rfl]; rfl,
+      eval_rcov hops hI.wf hI.cok hI.cov hfr0 (by show Covers _ _; rw [hne, hfe]; exact hcv) hm,
+      _, ⟨⟨h0, hv⟩, rfl⟩,
       by rw [← hne, ← hfe]; exact hev⟩
   · refine Sim.fix fun s1 hI1 ⟨⟨X, hX, hev⟩, s0, hI0, hp0, hle⟩ => ?_
     rw [hev]
@@ -163,8 +167,9 @@ theorem sim_inferNode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf : 
     {infpS : Val → NM.M St (TVal × Pend)} {step2 : Nat → Nat → K (T2 × Pend2)}
     {stepS : Expr → Frame → NM.M St (TVal × Pend)}
     (hinfp : ∀ v X, Sim env tr (fun s => VR s v X) (infp2 v) (infpS X) TPR)
-    (hstep : ∀ n f e fr, Sim env tr (fun s => NR s n e ∧ FR s f fr) (step2 n f) (stepS e fr) TPR)
-    (n fe : Nat) (e : Expr) (fr : Frame) :
+    (hstep : ∀ n f e fr, Covers e fr.slots →
+      Sim env tr (fun s => NR s n e ∧ FR s f fr) (step2 n f) (stepS e fr) TPR)
+    (n fe : Nat) (e : Expr) (fr : Frame) (hcv : Covers e fr.slots) :
     Sim env tr (fun s => NR s n e ∧ FR s fe fr) (inferNode2 ops lf k infp2 step2 n fe)
       (inferNodeS env infpS (fun k c => memo (getTyf k) (putTyf (Policy.trace tr) k) c) stepS
         e fr) TPR := by
@@ -192,7 +197,7 @@ theorem sim_inferNode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf : 
     refine (sim_memoTyf (pre := fun s => NR s n e ∧ FR s f (trimFor e fr))
       (fun s _ hp => KR.node hp.1 hp.2)
       (fun s s' hI hle hp => ⟨hp.1.mono hI.wf hle, hp.2.mono hI.wf hle⟩)
-      (hstep n f e (trimFor e fr))).pre ?_
+      (hstep n f e (trimFor e fr) (trimFor_covers hcv))).pre ?_
     rintro s hI ⟨hfr, s', hI', rfl, hle⟩
     exact ⟨hn.mono hI'.wf hle, hfr⟩
   rw [hrow]
@@ -223,7 +228,7 @@ theorem sim_inferNode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf : 
       | none => M.fail) TPR
     refine Sim.evalL (mS := fun o => match o with
       | some v => infpS v
-      | none => M.fail) hops hk hpre fun v X _ => ?_
+      | none => M.fail) hops hk hpre hcv fun v X _ => ?_
     exact (hinfp v X).pre fun s _ hp => hp.1
   | sort l =>
     rw [hr] at habs
@@ -294,8 +299,9 @@ theorem sim_inferIONode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf 
     (hlf : lf.OK env tr) {k : Nat} {infv2 : Nat → K Nat} {infvS : Val → NM.M St Val}
     {step2 : Nat → Nat → K Nat} {stepS : Expr → Frame → NM.M St Val}
     (hinfv : ∀ v X, Sim env tr (fun s => VR s v X) (infv2 v) (infvS X) VR)
-    (hstep : ∀ n f e fr, Sim env tr (fun s => NR s n e ∧ FR s f fr) (step2 n f) (stepS e fr) VR)
-    (n fe : Nat) (e : Expr) (fr : Frame) :
+    (hstep : ∀ n f e fr, Covers e fr.slots →
+      Sim env tr (fun s => NR s n e ∧ FR s f fr) (step2 n f) (stepS e fr) VR)
+    (n fe : Nat) (e : Expr) (fr : Frame) (hcv : Covers e fr.slots) :
     Sim env tr (fun s => NR s n e ∧ FR s fe fr) (inferIONode2 ops lf k infv2 step2 n fe)
       (inferIONodeS env infvS (fun k c => memo (getTyio k) (putTyio (Policy.trace tr) k) c)
         stepS e fr) VR := by
@@ -324,7 +330,7 @@ theorem sim_inferIONode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf 
     refine Sim.evalL (mS := fun o => match o with
       | some v => infvS v
       | none => M.fail) hops hk (pre := fun s1 => FR s1 f (trimFor e fr) ∧
-        ∃ s0', Inv s0' ∧ s0' = s0 ∧ s0'.Le s1) ?_ fun v X _ => ?_
+        ∃ s0', Inv s0' ∧ s0' = s0 ∧ s0'.Le s1) ?_ (trimFor_covers hcv) fun v X _ => ?_
     · rintro s hI ⟨hfr, s', hI', rfl, hle⟩
       exact ⟨hn.mono hI'.wf hle, hfr⟩
     · exact (hinfv v X).pre fun s _ hp => hp.1
@@ -344,7 +350,7 @@ theorem sim_inferIONode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf 
     refine (sim_memoTyio (pre := fun s => NR s n e ∧ FR s f (trimFor e fr))
       (fun s _ hp => KR.node hp.1 hp.2)
       (fun s s' hI hle hp => ⟨hp.1.mono hI.wf hle, hp.2.mono hI.wf hle⟩)
-      (hstep n f e (trimFor e fr))).pre ?_
+      (hstep n f e (trimFor e fr) (trimFor_covers hcv))).pre ?_
     rintro s hI ⟨hfr, s', hI', rfl, hle⟩
     exact ⟨hn.mono hI'.wf hle, hfr⟩
   rw [hrow]
@@ -375,7 +381,7 @@ theorem sim_inferIONode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf 
       | none => M.fail) VR
     refine Sim.evalL (mS := fun o => match o with
       | some v => infvS v
-      | none => M.fail) hops hk hpre fun v X _ => ?_
+      | none => M.fail) hops hk hpre hcv fun v X _ => ?_
     exact (hinfv v X).pre fun s _ hp => hp.1
   | sort l =>
     rw [hr] at habs

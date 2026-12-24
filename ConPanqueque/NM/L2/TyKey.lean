@@ -1,4 +1,4 @@
-import ConPanqueque.NM.L2.Beta
+import ConPanqueque.NM.L2.Cov
 import ConPanqueque.NM.S.Infer
 
 /-!
@@ -47,13 +47,6 @@ def absSig (s : State) (σ : List (Nat × Nat)) : List (Nat × Val) :=
 def absPend (s : State) : Pend2 → Pend
   | none => none
   | some (f, σ) => some ((absF s f).slots, absSig s σ)
-
-/-- A row keyed by its node in the type memos. -/
-def VRec.isClos : VRec → Bool
-  | .lam _ _ => true
-  | .pi _ _ => true
-  | .thunk _ _ => true
-  | _ => false
 
 /-- A key of the state: a value id whose row is not a thunk or a closure, or a node and a
 frame. -/
