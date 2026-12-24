@@ -225,11 +225,12 @@ theorem iotaRule_spec {s : State} (hI : Inv s) (hct : CtOK env s) {c : Nat} {cv 
 
 /-! ## The step, over the preparation of the major and the certificates -/
 
-/-- The preparation of the major simulates L1's `prepareMajorS`. -/
+/-- The preparation of the major simulates L1's `prepareMajorS`, at a recursor. -/
 def PrepSim (env : Env) (tr : Nat → Option Snap) (O : OracleS St) (wcS whS : Val → NM.M St Val)
     (prep2 : Nat → Nat → K Nat) : Prop :=
-  ∀ c v N X, Sim env tr (fun s => s.atoms.name c = N ∧ VR s v X) (prep2 c v)
-    (prepareMajorS O env wcS whS N X) VR
+  ∀ c v N X, kindOf (env.find? N) = 6 →
+    Sim env tr (fun s => s.atoms.name c = N ∧ VR s v X) (prep2 c v)
+      (prepareMajorS O env wcS whS N X) VR
 
 /-- The certificates simulate L1's `iotaCertsS`: for the rule row `re` of the recursor `c`
 against the stored rule `rl`, the constructor `cj` at the level list `lsj`, the instance `i` of
@@ -349,7 +350,7 @@ theorem sim_iota {ops : AtomOps} {io : InstOps} (hops : ops.OK) (hk : ops.KeepsI
     have hAlen : Args.length = args.length := by rw [← hargs.2, List.length_map]
     have hmaj : VR s0 major0 (absV s0 major0) := ⟨hargs.1 _ (List.mem_of_getElem? hm0), rfl⟩
     dsimp only [Option.map]
-    refine Sim.bindF ((hprep c major0 N _).pre (by
+    refine Sim.bindF ((hprep c major0 N _ (hkk ▸ hk6)).pre (by
       rintro s - rfl
       exact ⟨by rw [hle1.atoms.name]; exact hN, hmaj.mono hI0.wf hle1⟩))
       fun major Mj s2 hI2 hle2 hmj => ?_
