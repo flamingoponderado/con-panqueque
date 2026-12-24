@@ -618,9 +618,13 @@ Mismatches between con-leche's lemmas and what the machine knows (unit 3):
     `j` at `fresh j dom`, the COUNTER level, with NO reduction (each value must be a `pi`
     closure as it stands; `openParamsM_sound`: the readback is `openPisAtFvars`'s result);
     `guardRowsM idx np r` steps the fields, a row `(j, dom)` where the codomain NODE has
-    `hasLooseBVar 0` (exact occurrence, not the mask bit: an over-approximating mask would add
-    a row con-leche does not have) and the projected field's domain last (`guardRowsM_sound`:
-    the readbacks are `projGuardRowsGo`'s rows; the unused case by `instantiate1_eq_self`).
+    bit 0 of its mask set (`(nmask b).keep 0`, the program's `NM1`, `13_tc.pk:504` at ab85d44;
+    CHANGED in the nineteenth L2 unit, was the exact `hasLooseBVar 0`: the mask
+    over-approximates only past its 63 bits, and then the machine has a row con-leche does not
+    have, i.e. one more test) and the projected field's domain last (`guardRowsM_sound`:
+    con-leche's `projGuardRowsGo` rows are AMONG the readbacks, and every machine row is good;
+    `GuardRowsSem` is a statement for every row, so a superset serves; the unused case by
+    `instantiate1_eq_self`).
     Each row: `inferM dom` at the FULL grade must be a type value with `neverPi`, `whnf` of it
     a sort `u`, `Level.zeroWhereZero g u` (`rowOk_sound`: `InferAt.toIO`, `InferSemIO.red`,
     `Red.refl`). No new model lemma. Completeness risk: a row whose type value is Pi-like

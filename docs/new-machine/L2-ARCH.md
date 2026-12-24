@@ -168,6 +168,15 @@ Eighteenth unit (the memo of the guard; engine queries outside `nm_check`; the M
 `60_xo.pk:1-48,370-493,606-672` the bridge `xc_*`, `xe_*`; `70_rk_base.pk:14-26`).
 `docs/LAYOUT-CHANGES.md` re-read at the end at ab85d44: 402 lines, nothing new since 3953d8e.
 
+Nineteenth unit (the body of the guard; `infer_val_io`; `infer_val_full_x` away from the
+spines): nm-pancake read at ab85d44 (`13_tc.pk:262-268` `const_type`, `:282-288`
+`infer_val_p`, `:459-520` `check_proj_guard`, `:619-692` `tel_apply`, `infer_atom`,
+`infer_val_io`, `:693-742` `infer_val_full_x`; `12_red.pk:556-595`; `02_lvl.pk`
+`lv_never_zero`, `lv_zero_where_zero` (head only); `11_eval.pk:450-484` `apply_all`,
+`reapply`; `00_defs.pk:66-67` `NM1`, `NMOVF`). `docs/LAYOUT-CHANGES.md` at ab85d44 is the
+file read in the eighteenth unit (402 lines, the repository head has not moved); the rows on
+`VTY`/`VTYF` (M2) and on the 32-bit mask word (`NM1` = bit 0 of the mask) were read again.
+
 ## 1. Decisions
 
 1. **Monad.** L2 computations are `M α := State → Except Err (α × State)`, i.e.
@@ -716,6 +725,8 @@ rates of section 9.2.
 | U6-8b | `L2/IsProof`, `L2/FastClass`, `NM/FastClass` (L1), `L2/Store`/`Tab`/`Lazy` (in place) | DONE (sixteenth unit): `is_proof` (`getPrf2`/`putPrf2` on `Tabs.prf`, `isProofFilter2`, `isProofFull2`, `isProof2`) and its reader `fast_class` (`fast2`, `atc2`, `typeNode2`, `termNode2`, `headTC2`, `varTC2`, `constTC2`, `projTC2`); columns `CRESSORT`, `CTBODIES`; `CtOK'.gen`, `CtOK'.bodies`; service `LvlCmp.never` | 3 (`isProofS`, `isProofFilterS`, `isProofFullS`) + the L1 reader `fastV` (new) | 261 + 1,188 + 990 (L1) + 45 (done; est. 350–550 with `case3`) |
 | U6-8c | `L2/Case3`, `NM/S/Proj`, `NM/S/Knot` (L1), `L2/Store`/`Tab` (in place) | DONE (sixteenth unit): `iota_case3` (`case3_2`, `neverAt`, `formerSort2`); columns `CNPARAMS`, `CNIDX`; `CtOK'.icaps` | 2 (`case3S`, `formerSortOS` (new)) | 374 + 60 (L1) + 8 (done; est. 450–700) |
 | U7-a | `L2/ProjArm`, `L2/CvArm`, `L2/Tab` (in place) | DONE (seventeenth unit): `infer_proj` (`projType2` over `projHead`), `infer` at `N_PROJ` at both grades (`ioProj2`, `projN2`); `Arms.proj`, `Arms.ioProj` discharged over the guard (`Guard`, `Guard.OK`); `Rest` = `sub`, `guard`, `vals`; `CtOK'.tlps` | 0 | 418 + 60 (done) |
+| U7-b | `L2/Guard`, `NM/Proj` (L1), `L2/Lazy`, `L2/ProjArm`, `L2/CvArm` (in place) | DONE (nineteenth unit): the body of `check_proj_guard` (`guard2`: `gsAt`, `openParams2`, `guardRows2`, `rowsOk2`, `guardRowsTop2`, `guardTail2`); `Guard`, `Guard.OK` deleted; service `LvlCmp.zww`; L1 `guardRowsM` on the mask bit | 5 (`projGuardS`, `guardRowsS`, `openParamsM`, `guardRowsM`, `rowsOkS`) | 594 + 5 − 14, L1 +32/−17 (done; est. 800–1,200) |
+| U7-c | `L2/IoVal`, `L2/CvArm` (in place) | DONE (nineteenth unit): `infer_val_io` at a value (`ioVal2`: `inferAtom2`, `constTy2`, `litTyV2`, `walkIO2`, `ioStep2`, `neutTag2`); `infer_val_full_x` at an atom and a projection (`valP2`); `ValArms` = `appV` (the `V_APP` row of the full grade) | 3 (`ioStepS`, `walkIOS`, `valStepS` away from spines) | 772 (done; est. 800–1,200 for `ioVal`) |
 | U7c | `L2/Record` | DONE (fifteenth unit): `Rec2` starts from `recStart` (budget cleared, in-progress stack emptied) | 0 | +30 (done) |
 | L1 | `NM/S/ConvRules`, `L2/ConvU` | the identity guard of `conv_u` (`idChk` at the right type) | - | +5/−3 (done) |
 | U8 | `L2/Pack` | L2b: frames (mask/entries/far), spines (`sp`), `popcount`; rows as words; field widths | 0 | 2,500–4,000 |
@@ -1085,7 +1096,61 @@ rates of section 9.2.
   `xe_*` entry is flat text yet: `Qry2` is stated for any flat computation with a `Sim`
   against an `EngineS` computation.
 
-## 9. Status (2026-12-24, after the eighteenth unit)
+- Nineteenth unit, the body of `check_proj_guard` (`13_tc.pk:463-517` at ab85d44), `guard2`
+  in `L2/Guard`. (a) `guard2` tests `CNLPS(t) = LLLEN(us)` before both branches; the program
+  tests it in the stored-sort branch only (`:467`). In the walk branch the test is implied at
+  the only call site: `infer_proj` has tested `LLLEN(VB(h)) = LLLEN(CTLPS(t))` and
+  `CtOK'.tlps` makes the two counts one. (b) `guardRowsTop2` tests the constructor's
+  `CNLPS = LLLEN(us)` before `inst_mk`; the program has no test (`:487-489`): an environment
+  fact (a constructor has its inductive's level parameters), like `unit_like` (f); section
+  10. (c) A row is typed only where its type is "visibly no `∀`" (L1's `neverPi`), as in the
+  earlier units; the program calls `whnf` without the test and fails at `V_SORT`. (d) A row
+  that fails `lv_zero_where_zero`, and a walk that finds no sort, make the program throw;
+  `guard2` answers `false` and `projType2` fails on it (seventeenth unit). (e) The first loop
+  calls `fresh(lvl, d)` with the loop counter; L1's `openParamsM` has `fresh j dom`: the
+  same, and `sim_openParams` carries `ct.vd ≤ j` to show the row is the fresh variable of
+  that level (`fresh_vd`, `cod_vd`); no test on the tag beyond `V_PI` in either. (f) The
+  rows buffer at `G_SS` is the list `guardRows2` returns. (g) The second loop keeps a row of
+  an earlier field where `NM1(NB(VA(ct)))`, bit 0 of the codomain node's mask: L1 had the
+  exact occurrence test and was CHANGED to the mask bit (`guardRowsM`, `NM/Proj`; sound
+  because con-leche's rows are among the machine's); `guardRows2` reads `usesVar`. (h) New
+  service field `LvlCmp.zww` for `lv_zero_where_zero` (section 10). (i) In the walk branch
+  L1's `formerSortS` is `formerSortOS` followed by a failure at `none` (`formerSortS_eq`);
+  the flat text is `formerSort2` of the sixteenth unit.
+- Nineteenth unit, `infer_val_io` at a value (`13_tc.pk:644-692` at ab85d44), `ioVal2` in
+  `L2/IoVal`. (a) `tel_apply` (`:619-633`) consumes a run of `j` binders with one frame
+  (`eval_n`) where the masks allow; `walkIO2` does `ensure_pi`, `pi_cod` ONE binder at a time
+  (L1's `walkIOS`): the values agree as L1 values, the frames built are different rows
+  (decided in the eighteenth unit; to be discharged with `eval_n` in L2b). (b) At a thunk the
+  program walks `NA` to the head node; `ioStep2` reads the head field of the application row
+  (`NodesOK.head`: the same node). (c) After `whnf_core` at a thunk whose head evaluates to a
+  THUNK, `ioStep2` tests "neutral by tag" on the result (`neutTag2`: not a λ-closure, not a
+  thunk, and if a spine its head is a constant, variable, projection, sort or literal); the
+  program has no test. PROOF-ARCH 18.1: the test never fails on a result of `whnf_core`;
+  that is not proved (L1's `RedFn` does not carry "weak-head normal"), so here L2 can fail
+  where the program goes on. At a λ head or a `let` there is no test in either. (d) At a
+  spine `ioStep2` tests that the head row is a constant, variable, projection, sort or
+  literal before typing it; the program types the head whatever it is (a λ head throws
+  `E_FN`, a thunk head is reduced alone). `mk_app` is reached only after `apply_all` forced
+  and applied such heads, but "the head of a spine row is neutral" is not in `State.WF`
+  (`RowOK` has "not a spine" only); section 10. (e) The memo is `VTY(v)` for every tag; L2's
+  `tyio` is keyed by the value at an atom, spine or projection and by (node, frame) at a
+  thunk or λ-closure (`L2/TyKey`), where it is one entry with `infer`'s cheap memo of that
+  node under that frame: the "second cache" of the fourth unit, now also on this side.
+  (f) `r == v` after `whnf_core` fails in both. (g) The subject's type at a projection has
+  L1's `neverPi` test (seventeenth unit (d)). (h) `infer_atom` picks the literal's type by
+  the tag (`V_BIG`, `V_STR`, bytes); `litTyV2` by the literal the atom store returns for the
+  row, as `litTy2` does on nodes.
+- Nineteenth unit, `infer_val_full_x` away from the spines (`13_tc.pk:693-700,733-736`),
+  `valP2`. (a) The memo is `VTYF(v)`; atoms through `inferAtom2` as the program's
+  `infer_atom`; a projection through the full type of its subject (a λ-type fails in both)
+  and `projType2`. (b) L1 reads the origin table before the step at every value
+  (`valStepS`); `orgThunk` answers only at a spine, so away from spines the read is dropped
+  (`valStepS_plain`). (c) The `V_APP` row (`:701-731`: `VORG`, the `T_EV` test, `infer` of
+  the origin or the walk over the argument VALUES with `og_of_subject`, `og_store`) is the
+  parameter `ValArms.appV`.
+
+## 9. Status (2026-12-24, after the nineteenth unit)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
@@ -1230,6 +1295,28 @@ rules of `S/InferRules`. The memo-free machine (`nm_model`) is untouched. Third 
 they mention: `nmCoreS.Run` is `∃ k n st₀, st₀.Sub st ∧ checkRecordS P env k n st₀ … = some st'`
 (was: from `st` only); `St` has one more field `clk : Nat := 0` without a row; new definition
 `Policy.trace`.
+
+**What is still a parameter after the nineteenth unit.** `nm_modelL2` assumes: the services
+`AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK`, `LvlOps.OK`, `LvlCmp.OK` (now with the
+field `zww`: `lv_zero_where_zero` is `Level.zeroWhereZero`); `Rest.OK` with TWO fields:
+
+- `sub` (`Sub.OK`): iota and `projLit`, unchanged.
+- `vals` (`ValArms.OK`), ONE field `appV`: `infer_val_full_x` at a value whose row is a spine
+  (`kindV X = 7`) against `valStepS` (the memo `tyf` at the value, `getOrg`/`orgThunk`, the
+  walk `walkS` over the argument values), for every `infp2`, `chk2`, `infio2` that simulate.
+
+and the driver/ingest facts and the other record kinds as after the eighteenth unit. Proved
+in this unit and no longer assumed: the body of the guard (`sim_guard`, for ANY reduction and
+cheap value walk that simulate; `Guard`, `Guard.OK` are deleted and `Rest.arms` builds
+`guard2` over `whnf2` and the walk it is given); `infer_val_io` at every value that is not a
+`∀`-closure (`sim_ioVal`, `Arms.OK.ioVal`); `infer_val_full_x` at a sort, constant,
+variable, literal and projection (`sim_valP`, for any spine arm). L1 change of this unit:
+`guardRowsM` keeps a row by bit 0 of the codomain's mask (`(nmask b).keep 0`) instead of
+`b.hasLooseBVar 0`; `guardRowsM_sound` now states "con-leche's rows are among the readbacks
+and every row is good", `guardRows_fn`, `guardRowsS_fn` are adapted; the statements of
+`nm_model`, `nm_modelS` are unchanged (axioms re-checked: `propext`, `Classical.choice`,
+`Quot.sound` for `nm_model`, `nm_modelS`, `nm_modelL2`, `sim_guard`, `sim_ioVal`,
+`sim_valP`).
 
 **What is still a parameter after the eighteenth unit.** The hypothesis list of `nm_modelL2`
 is unchanged in its names: the services `AtomOps.OK`, `KeepsInj`, `InstOps.OK`, `LitOps.OK`,
@@ -1549,6 +1636,19 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
+Nineteenth unit: L2 is at 21,823 lines (+1,361 net: `L2/Guard` 594, `L2/IoVal` 772, the rest
+wiring); L1 +32/−17 (`NM/Proj`, `S/Proj`). The body of the guard cost 594 against 800–1,200
+estimated (the walk branch and the level services were there; the three loops are 330 of
+it). `infer_val_io` cost about 620 of `L2/IoVal` against 800–1,200 (the projection is
+`sim_projTail` with `sim_guard`; the thunk case needs only the head of `evalHeadArgs`,
+`evalHeadArgs_fn`); `valP` away from the spines about 150. Left of `Rest`: `appV` 900–1,300
+(the walk over argument VALUES: `walkVal2`/`walkLam2` of `L2/Walk` take argument NODES under
+a frame, `ArgR`; either they are generalised over the argument, about 450 lines of proofs
+touched, or copied; plus the origin read: `VORG` and `T_EV` against `getOrg`/`orgThunk`,
+for which no `Sim` rule exists yet, and `og_of_subject`/`og_store` against the pair
+`(T2 × Pend2)` that `inferP2` already returns), `Sub` 2,000–3,000: 2,900–4,300 to delete
+`Rest`. The rest of the estimate below is unchanged.
+
 Eighteenth unit: L2 is at 20,462 lines (+188 net); L1 +263 net (`S/State` +137, `S/Core` +65,
 `S/Proj` +26, `Sem` +22, the rest threading). The guard table cost 317 net of L1 and L2
 together (181 and 136) against "300–500 of L1" estimated: the row in closure form (`GuardRowS`
@@ -1729,6 +1829,23 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the nineteenth unit (items 1 and the `ioVal` half of 2 of the list below are done;
+`Rest` has two fields, `vals` is one arm):
+
+1. `ValArms.appV`: `infer_val_full_x` at a `V_APP` row (`13_tc.pk:701-731` at ab85d44).
+   Order: (i) the walk over argument values: an argument is a value `a` with its type
+   computation `dropOg infp a` (L1 `walkS … (args.map fun a => (a, dropOg infp a))`), so
+   state `walkVal2`/`walkLam2` over an abstract argument (its type computation and its
+   value, both available without `eval`) and instantiate at nodes (`ArgR`, as now) and at
+   values; (ii) the origin: a `Sim` rule for `getOrg` (L1 `St.orgOf` against `VORG(v)` and
+   the `T_EV` entry: `TRel.org`, `absOrg`), `orgThunk`'s test `eval e fr = some v` is the
+   program's `tab_get(T_EV, o) == v`; then `infp` at the thunk is `infer(o)`, i.e. `infer2`
+   at node and frame, which `valP`'s parameters do not include yet (the arm takes `infp2`
+   on values: either intern the thunk row, a deviation, or give the arm the node walk);
+   (iii) `og_of_subject` and `og_store` against the origin component of `TPR`.
+2. `Rest.sub`: iota, `projLit`. Then `Rest` is deleted.
+3. Items 4 and 5 of the list below, unchanged.
 
 After the eighteenth unit (item 1(b) of the list below is done; `Rest` still has three
 fields):
@@ -2407,6 +2524,11 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `CNPARAMS`, `CNIDX` of an inductive's row are `caps.nparams`, `caps.nIdx` | `CtOK'.icaps`; `case3_2` | not checked (front end); `iota_case3`, `former_never_zero_at`, `former_sort_walk` read at 3953d8e (`12_red.pk:556-592`) |
 | `CTLPS(t)` of a structure's row is the list `CLPS(t)` (the table's level parameters are the inductive's) | `CtOK'.tlps`; `projHead` reads `lps` | not checked (front end); `infer_proj` read at 3953d8e (`13_tc.pk:521-542`), the macro at `00_defs.pk:173` |
 | `T_GUARD` holds `(head value, field + 1) ↦ 1 + may` only after `check_proj_guard` ran to its end for that key; a hit returns before any other test of the guard | `Tabs.guard`, `guardMemo2`, `sim_guardMemo` (L1 `St.guard`, `GuardRowS`, `guardMemoS`); `CvInv.guard`: the key's value id is a row | read at ab85d44 (`13_tc.pk:459-462`: the probe is the first statement; `:518`: one `tab_put`, the last statement); the key's head value is region-local and `region_reset` clears the table (`Bnd.reset`: empty caches) |
+| `lv_zero_where_zero(a, b)` is `Level.zeroWhereZero` of the two levels | `LvlCmp.zww` (nineteenth unit); `rowsOk2` | NOT read beyond its head (`02_lvl.pk:49-`); a level-store fact (U9) |
+| the constructor of a structure has as many level parameters as the structure (`CNLPS(CTCTOR(t)) = CNLPS(t)`) | `guardRowsTop2` TESTS the constructor's count against the use's levels; `check_proj_guard` does not (`13_tc.pk:487-489` at ab85d44) | not checked (front end); with it the test never fails and the texts agree |
+| `NM1(n)` is bit 0 of `nmask` of the node | `usesVar` (`NodesOK.mask`); L1 `guardRowsM` reads the same bit since the nineteenth unit | LAYOUT-CHANGES (M3, "Node masks in 32 bits"): bit 0 of the word is the mask's bit 0 in both encodings; `00_defs.pk:66` read at ab85d44 |
+| the head of a `V_APP` row is a constant, variable, projection, sort or literal row (never a λ-closure, a thunk or a `∀`) | `ioStep2` TESTS it before the telescope walk; `infer_val_io` does not (`13_tc.pk:680-682`) | not proved: `RowOK` has "the head is not a spine" only. True if every `mk_app` call has a head `apply_all` could not apply (`11_eval.pk:455-456` read at ab85d44; the other callers not read) |
+| a result of `whnf_core` is a λ-closure or "neutral by tag" | `ioStep2` TESTS it after the reduction at a thunk whose head evaluated to a thunk; the program does not | PROOF-ARCH 18.1 (argued, not proved in L1 or L2) |
 | M4 call structure of `eval` (LAYOUT-CHANGES, "Representation changes of M4"): `T_EV` is probed before the strict/thunk test of the head; an entry exists only for a strict application; a miss inserts at its own probe's empty slot when the table has not grown | `eval` (`L2/Eval`, the `.app` arm): `frFor`, then `strictHead2`, then the probe `assoc (f, n) ev`; hit: the value (and `orgW`); miss: `evalSp`, `mkApp2`, `evPut`, `orgW` | COMPARED at ab85d44 (`11_eval.pk:56-96` `eval_app2`, `:97-101` `eval_app1`, `:105-165` `eval`; the writing copies `:273-321`, `:325-370`). Entries, values and their order are L2's: the only writer is the strict arm of `eval_app2` (`:83-95`, the store at `:88`), keyed `(f << 32) \| n` with `f = fr_for(env, n)` (or `env` itself where the node's mask is the frame's), value `force_app(n, f)`; the hit paths and the miss path write the origin where `orgW` does (`:281,303,359`; at a miss the program writes the origin before the entry, L2 after: two writes to different tables). The insertion at the probe's slot is `tab_put` of an absent key: no entry is removed inside a region and `force_app` evaluates proper subterms only, so the key is still absent and an empty `p` is still the end of its probe sequence; otherwise the program falls back to `tab_put`. The ORDER differs from L2's text (probe first, strictness second) and agrees with it under "an `ev` entry exists only at a strict head", which holds of L2's `eval` (`evPut` is called under `strictHead2 = true` only, and `strictHead2` of a node under a frame does not change when the stores grow) but is NOT a field of `State.COK`: to add at U8 (9.5 item 5). No change of L2 text |
 | every record that is not a theorem or definition is checked as con-leche's `checkDecl` checks it, with the engine's answers (`xe_*`) in the place of con-leche's `pureOps` | `Run2.old` (acceptance), `Run2.qry` (the tables) | not modelled (the other record kinds of the Pancake driver, `72_ind*.pk`, `74_pin*.pk`): that the engine's answers decide what `pureOps` decides is U10's |
 | bignum ids (nm-pancake efe05c2): `bg_trim` is called only by `region_reset`; it keeps the ids below `G_BGKEEP` with their rows and re-enters them in `T_BIG`; `nd_new` raises `G_BGKEEP` above the id of every `N_BIG` node; no other holder of a bignum id survives a reset | decision 23: `Bnd.reset` asks nothing across the boundary; `NodesOK`, `CtOK`, `NR` of the new state under its own `Atoms.lit` | read at efe05c2 (`03_big.pk:135-162`, `10_store.pk:440`, `50_fe_1node.pk:220-221`); "no other holder" (the pins tables, the front end's literal table, `CVB`, a constant row) not checked: a holder that is not a node and survives a reset would make `CtOK` or `NodesOK` of the new state false, not the model unsound |
