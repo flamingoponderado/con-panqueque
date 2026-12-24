@@ -12,7 +12,7 @@ import ConPanqueque.NM.S.State
 * `w` — `whnf` of a value that is not in weak-head form by its tag;
 * `red` — `unfold(v)`: δ of a constant-headed spine followed by `apply_all`.
 
-`tick` spends one unit of the probe budget at every `unfold` that misses its memo
+`tick` spends one unit of the probe budget at every ι call at a recursor head and at every `unfold` that misses its memo
 (`NM/S/State.lean`).  An entry is written only when the computation completed (an error or "out of budget" leaves
 none).  `memo_spec` is the one place where a table is read and written: reading instantiates
 the row at the reader's depth, writing needs the claim at every depth at which the key is in
@@ -93,7 +93,7 @@ def whnfCoreS : Nat → Bool → Val → M St Val
     if v.redTag = false then pure v
     else
       memo (getWcc v) (putWcc P v)
-        (coreStepS O env (applyAllS n) (whnfCoreS n true) (whnfS n) v >>= fun o =>
+        (coreStepS O env tick (applyAllS n) (whnfCoreS n true) (whnfS n) v >>= fun o =>
           match o with
           | some nx => whnfCoreS n true nx
           | none => pure v) >>= fun cur =>
@@ -195,7 +195,7 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       · exact Triple.pure ⟨redAt_refl _ _ _, hv⟩
       have hcur : Triple (St.Inv env m.M)
           (memo (getWcc v) (putWcc P v)
-            (coreStepS O env (applyAllS P O env n) (whnfCoreS P O env n true)
+            (coreStepS O env tick (applyAllS P O env n) (whnfCoreS P O env n true)
               (whnfS P O env n) v >>= fun o =>
               match o with
               | some nx => whnfCoreS P O env n true nx
@@ -205,7 +205,8 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
           (Q := fun d r => RedAt m.M d v.rb r.rb ∧ r.GoodAt env d) (getWcc_spec v)
           (fun r hr => putWcc_spec hr) (fun r hr => (redRow_iff hv).mp hr)
           (fun r hr => (redRow_iff hv).mpr hr) (fun d' hv' => ?_) hv
-        refine Triple.bind (coreStepS_sound m hin (hO d') (ihA d') (ihW d' true) (ihH d') hv')
+        refine Triple.bind
+          (coreStepS_sound m hin (hO d') tick_spec (ihA d') (ihW d' true) (ihH d') hv')
           fun o ho => ?_
         split
         · rename_i nx

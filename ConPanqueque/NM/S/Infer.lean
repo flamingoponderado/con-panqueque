@@ -10,7 +10,7 @@ import ConPanqueque.NM.S.InferIO
 * `inferS` / `checkS` — the full grade (`infer_val_full`, `check_arg`), memo `tyf`: keyed by
   the value; for a thunk or a closure the value IS "node + trimmed frame", the prototype's
   `tyt` key; the entry is the type value or "the type of this λ-closure" (`TVal`).
-* `checkS` at a λ-closure type: the verdict memo `chk`, keyed by (closure, type), whoever the
+* `checkS` at a λ-closure type: the verdict memo `chk`, keyed by (closure, `whnf` of the type), whoever the
   subject is; the row is `ChkPAt` (the closure's grading a premise, `NM/S/State.lean`).
 * `inferCheckS_sound`, `inferIOS_sound`: sound at every fuel and depth, for every policy,
   relative to a stateful oracle sound at every depth.
@@ -181,9 +181,10 @@ def checkS : Nat → Val → TVal → Val → M St Bool
   | 0, _, _, _ => M.fail
   | _ + 1, _, .val ta, A => O.conv ta A
   | n + 1, a, .lamTy ty b inst slots, A =>
-    memo (getChk (.lam ty b inst slots) A) (putChk P (.lam ty b inst slots) A)
-      (checkLamS O.conv (whnfS P O env n) (inferS n) (checkS n) (.lam ty b inst slots) ty b inst
-        slots A)
+    whnfS P O env n A >>= fun W =>
+      memo (getChk (.lam ty b inst slots) W) (putChk P (.lam ty b inst slots) W)
+        (checkLamS O.conv (whnfS P O env n) (inferS n) (checkS n) (.lam ty b inst slots) ty b
+          inst slots W)
 end
 
 end Machine
@@ -233,15 +234,17 @@ theorem inferCheckS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       | lamTy ty b inst slots =>
         rw [checkS]
         have hG' : (Val.lam ty b inst slots).GoodAt env d := hG
-        refine Triple.mono (memo_spec (Row := ChkRowS env m.M (.lam ty b inst slots) A)
-          (Pd := fun d => (Val.lam ty b inst slots).GoodAt env d ∧ A.GoodAt env d)
-          (Q := fun d r => r = true → ChkPAt m.M d (Val.lam ty b inst slots).rb A.rb)
-          (getChk_spec _ A) (fun r hr => putChk_spec hr)
+        refine Triple.bind (hwh d A hA) fun W ⟨hred, hW⟩ => ?_
+        refine Triple.mono (memo_spec (Row := ChkRowS env m.M (.lam ty b inst slots) W)
+          (Pd := fun d => (Val.lam ty b inst slots).GoodAt env d ∧ W.GoodAt env d)
+          (Q := fun d r => r = true → ChkPAt m.M d (Val.lam ty b inst slots).rb W.rb)
+          (getChk_spec _ W) (fun r hr => putChk_spec hr)
           (fun r hr d hd ht => (hr ht).2.2 d hd.1.below hd.2.below)
-          (fun r hr ht => ⟨hG'.toGood, hA.toGood, fun d hb hbA =>
-            hr d ⟨⟨hG'.toGood, hb⟩, ⟨hA.toGood, hbA⟩⟩ ht⟩)
+          (fun r hr ht => ⟨hG'.toGood, hW.toGood, fun d hb hbA =>
+            hr d ⟨⟨hG'.toGood, hb⟩, ⟨hW.toGood, hbA⟩⟩ ht⟩)
           (fun d hd => checkLamS_clos m (fun d a b ha hb => (hO d).conv ha hb) hwh ihI ihC
-            hd.2 hd.1) ⟨hG', hA⟩) fun r hr h φ => ChkPSem.transport (hT φ) (hr h φ)
+            hd.2 hd.1) ⟨hG', hW⟩) fun r hr h φ =>
+              ChkPSem.transport (hT φ) (ChkPSem.red (hred φ) (hr h φ))
 
 end NM
 

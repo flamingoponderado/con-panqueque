@@ -87,22 +87,22 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/S/Kit.lean` | the contracts of the stateful operations (`RedFnS`, `AppFnS`, `InfFnS`, `ChkFnS`, `ConvFnS`, `TCvFnS`, `UFnS`, `IoFnS`, `RowsFnS`, `UlFnS`), `OracleS`, `OracleS.Sound` | done (116) |
 | `NM/S/State.lean` | `St` (the tables), the rows, `St.Inv`, `St.Sub`, `St.Inv.weaken` (flush), `Policy`, `St.Inv.stable`, `St.Inv.mono`, `ChkPSem` (check of a closure, grading a premise), the table operations with their triples, `tick`, `probeS` | done (649) |
 | `NM/S/Lit.lean` | `reduceNatS`, `reduceByteS`, `reduceLitS` (twins of `NM/Lit`) | done (192) |
-| `NM/S/Iota.lean` | `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS` | done (461) |
+| `NM/S/Iota.lean` | `convAllS`, `certWalkS`, `iotaCertsS`, `iotaFireS` | done (458) |
 | `NM/S/Rescue.lean` | `peekCtorS`, `rescueKS`, `rescueEtaS`, `majorToCtorS` | done (236) |
-| `NM/S/WhnfSteps.lean` | `prepareMajorS`, `appStepS`, `coreStepS` | done (197) |
-| `NM/S/Whnf.lean` | `memo`, `memo_spec`, `applyAllS`/`whnfCoreS`/`whnfS` with `wcc`, `w`, `red`, `machineS_sound` | done (265) |
+| `NM/S/WhnfSteps.lean` | `prepareMajorS`, `appStepS`, `coreStepS` | done (199) |
+| `NM/S/Whnf.lean` | `memo`, `memo_spec`, `applyAllS`/`whnfCoreS`/`whnfS` with `wcc`, `w`, `red`, `machineS_sound` | done (266) |
 | `NM/S/InferRules.lean` | `ensureSortS`, `inferPiS`, `inferLamS`, `walkS`, `inferLetS`, `checkLamS` | done (404) |
 | `NM/S/Unit.lean` | `propTypeS`, `unitFieldsS`, `unitLikeS` | done (176) |
 | `NM/S/Proj.lean` | `formerSortS`, `projGuardS`, `guardRowsS`, `inferProjS` | done (372) |
 | `NM/S/InferIO.lean` | `piOfS`, `sortOfS`, `walkIOS`, `inferIOStepS` | done (322) |
-| `NM/S/Infer.lean` | `inferStepS`, `checkLamS_clos`, `inferIOS` (`tyio`), `inferS`/`checkS` (`tyf`, `chk`), `inferCheckS_sound` | done (249) |
+| `NM/S/Infer.lean` | `inferStepS`, `checkLamS_clos`, `inferIOS` (`tyio`), `inferS`/`checkS` (`tyf`, `chk`), `inferCheckS_sound` | done (252) |
 | `NM/S/Knot.lean` | `case3S`, `isProofS` (`prf`, cheap filter), `majorIsProofS`, `checkValS`, `stepOracleS`, `oracleAtS_sound` | done (243) |
 | `NM/S/ConvRules.lean` | `convPiS`, `extRuleS`, `lamsRuleS`, `convUStepS`, `appRuleS`, `natRuleS`, `unfoldS`, `oneSidedS`, `deltaPhaseS`, `lazyStepS` | done (841) |
 | `NM/S/ConvEta.lean` | `setaRuleS`, `extMoreS`, `unitRuleS`, `moreStepS` | done (247) |
 | `NM/S/ClosCongr.lean` | `pairEqS`, `entriesEqS`, `sameClosS`, `sameClosS_sound` | done (137) |
 | `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (296) |
 | `NM/S/Core.lean` | `engineRecordS`, `checkRecordS`, `checkRecordS_sound`, `nmCoreS` (tables retained across declarations, any flush policy), `nm_modelS` | done (164) |
-| `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (180) |
+| `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (335) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
 ## 3. L1 data
@@ -1335,7 +1335,7 @@ at all depths.
 | `red` | constant-headed spine value | value (δ then `apply_all`) | `RedRowS` | `whnfS`'s unfold on completion; a miss spends one `tick` | the same |
 | `tyio` | value | type value, cheap grade | `IoRowS`: `InferIOAt` | `inferIOS` | `inferIOS` |
 | `tyf` | value (for a thunk or closure the value is node + trimmed frame: the prototype's `tyt`) | `TVal`: a type value, or "the type of this λ-closure" | `TyRowS`: `TClaim` (`InferAt` / `SameAt` to the closure) | `inferS` | `inferS` |
-| `chk` | (λ-closure, type value) | verdict | `ChkRowS`: on `true`, `ChkPAt d closure.rb type.rb` at every depth of both | `checkS` at a `lamTy` | the same, for ANY subject |
+| `chk` | (λ-closure, `whnf` of the type value; 17.3) | verdict | `ChkRowS`: on `true`, `ChkPAt d closure.rb type.rb` at every depth of both | `checkS` at a `lamTy` | the same, for ANY subject |
 | `pos` | unordered pair | `none` (untyped) or `some T` | `PosRowS`: `TcAt d a.rb b.rb T` at every depth of `a`, `b`, `T` | `convTS` on `true`, at the query's type | `convTS`: an untyped entry answers every query, a typed one the identical type only |
 | `neg` | unordered pair | `none` or `some T` | none | `convTS` on `false` (an untyped `false` does not replace an entry) | `convTS`: any entry answers the untyped query; a typed entry the identical type |
 | `prf` | value | verdict of `is_proof` | `PrfRowS`: on `true`, `PtAt` at every depth | `isProofS` | `isProofS` |
@@ -1427,8 +1427,8 @@ walk; it never consults `neg`, `prf` or a conversion verdict's `false`.
    entries in the closure's read-back, and the congruence lemma. Not done. Without it
    `good/perf/loop-unfolded-once` is the one file affected.
 3. Union-find: dropped (measured worthless under typed conversion).
-4. `tick` in `iota`; keying `chk` by `whnf(A)`; `eagerReduce`; `args_conv_probe`'s exact
-   budget accounting: not done, no obstacle known.
+4. `eagerReduce`; `args_conv_probe`'s exact budget accounting: not done, no obstacle known.
+   (`tick` in `iota` and keying `chk` by `whnf(A)`: done, section 17.3.)
 
 ### 16.8 Smoke test
 
@@ -1593,3 +1593,28 @@ stays unprovable for the reason in 16.7. Not covered: `V_LAMTY` (not a value; th
 excludes it too); spines by origin (`org`); frames compared by far-cell id. The cost question
 for the prototype: two full inferences per DIFFERING pair (memoised by `tyf`), then
 `is_proof` (memoised by `prf`) or `conv_u`.
+
+### 17.3 Small items of 16.6/16.7 (stateful machine only)
+
+- **`tick` in ι.** `iotaFireS` takes the budget step `tk` and runs it once per call whose
+  head is a recursor, before anything else (the prototype's `burn()` at the top of `iota`);
+  `appStepS`/`coreStepS` pass it on and `whnfCoreS` passes `tick`. Its triple is
+  `Triple I tk (fun _ => True)`: it claims nothing, it may answer "out of budget", which the
+  enclosing probe turns into "no result". Replaces 16.6 (f) "`tick` at an `unfold` memo miss
+  only".
+- **`chk` keyed by `whnf(A)`.** `checkS a (lamTy L) A = W ← whnf(A); memo chk[(L, W)]
+  (check_lam(L, W))`. The row is `ChkPAt L W`; the reader gets `ChkPAt L A` by `ChkPSem.red`
+  along `A ⟶ W`, then the subject's claim by `ChkPSem.transport`. Replaces "Key is
+  `(closure, A)` before `whnf(A)`" of 16.6 (b). (`check_lam` reduces `W` again: a `w` hit or
+  a weak-head form by tag.)
+
+### 17.4 What remains
+
+- `checkLam` with `subst` (type the body once at the canonical variable, substitute the fresh
+  variable of `lamLevel`): the lemma of 17.1 applies as it stands with `a` a variable; not
+  done.
+- The cheap grade at an applied λ (`inferIOM`: still "β first") and the third `TVal` grade of
+  16.7 item 1 (ii): not done.
+- `eagerReduce`, `args_conv_probe`'s exact accounting, union-find: as in 16.7.
+- L2 (the flat twin) for `subst`: the per-call memo, the `vd(v) <= l` shortcut and far-cell
+  substitution are refinements of `substV`.

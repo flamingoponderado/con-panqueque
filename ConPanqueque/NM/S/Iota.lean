@@ -264,11 +264,13 @@ theorem iotaCertsS_sound {O : OracleS σ} {env : Env} {m : EnvModel V env} {I : 
 
 /-! ## The ι step -/
 
-/-- **ι** (`iotaFire`), stateful: `none` is "stuck". -/
-def iotaFireS (O : OracleS σ) (env : Env) (prep : Val → M σ Val) (c : Name) (us : List Level)
-    (all : List Val) : M σ (Option (Val × List Val)) :=
+/-- **ι** (`iotaFire`), stateful: `none` is "stuck".  `tk` is run once per call at a recursor
+head (the machine passes `tick`: one unit of the probe budget, as the prototype's `iota`). -/
+def iotaFireS (O : OracleS σ) (env : Env) (tk : M σ Unit) (prep : Val → M σ Val) (c : Name)
+    (us : List Level) (all : List Val) : M σ (Option (Val × List Val)) :=
   match env.find? c with
   | some (.recInfo cv mI rP isK rules) =>
+    tk >>= fun _ =>
     if us.length ≠ cv.levelParams.length ∨ (Expr.peelPis (mI + 1) cv.type).isSome = false then
       pure none
     else
@@ -308,16 +310,17 @@ private theorem certs_ite {I : σ → Prop} {c3 : Bool} {x : M σ Bool} {P : Pro
 
 /-- **ι is sound** (`iotaFire_sound`). -/
 theorem iotaFireS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : σ → Prop}
-    (hO : O.Sound m d I)
+    (hO : O.Sound m d I) {tk : M σ Unit} (htk : Triple I tk fun _ => True)
     {prep : Val → M σ Val} {c : Name} {us : List Level} {all : List Val}
     (hall : Goods env d all) (hprep : RedFnS m d I prep) :
-    Triple I (iotaFireS O env prep c us all) fun o => ∀ r rest, o = some (r, rest) →
+    Triple I (iotaFireS O env tk prep c us all) fun o => ∀ r rest, o = some (r, rest) →
       RedAt m.M d (Expr.mkAppN (.const c us) (rbs all)) (Expr.mkAppN r.rb (rbs rest)) ∧
         r.GoodAt env d ∧ Goods env d rest := by
   unfold iotaFireS
   split
   case h_2 => exact Triple.pure fun _ _ h => nomatch h
   rename_i cv mI rP isK rules hrec
+  refine Triple.bind htk fun _ _ => ?_
   split
   · exact Triple.pure fun _ _ h => nomatch h
   rename_i hg1
