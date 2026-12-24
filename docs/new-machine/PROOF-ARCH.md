@@ -60,6 +60,8 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Canon.lean` | `Val.beq`, `DecidableEq Val` | done (118); canonical forms, `vd`, `fresh` (PO-1) to do |
 | `NM/Res.lean` | `Val.Res`, supports, resolution kept by `eval` and the steps, monotone | done (382) |
 | `NM/Ok.lean` | `Val.Good`, `EvalRel`, the `eval`/`evalTop` fields of `MachineSound` | done (70) |
+| `NM/Oracle.lean` | `Oracle`, `Oracle.Sound` (what whnf asks of inference and conversion), `PtRow`, `Goods` | done (110) |
+| `NM/Iota.lean` | `certWalk`, `convAll`, `fireParams`, `iotaCerts`, `iotaFire` and `iotaFire_sound` (ι on a constructor major, case 3 certificates) | done (650) |
 | `NM/State.lean` | machine state, monad, `Inv`, `stable`, `mono`, supports | to do |
 | `NM/Whnf.lean` | `whnfCore`, `whnf`, `unfold` with memos | to do |
 | `NM/Iota.lean`, `NM/Lit.lean` | ι (three cases, K, rescues), literal acceleration | to do |
@@ -290,7 +292,10 @@ Stage 2, unit 1 (done):
   `core_model` unchanged in statement and still proved.
 - `evalRel_sound`, `evalTop_sound`: the `eval` and `evalTop` fields for the concrete `eval`.
 
-Stage 2, not started: unit 2 (ι, literals, `Quot`, lazy δ, full `whnf`), unit 3 (inference),
+Stage 2, unit 2 (in progress): `iotaFire_sound` (ι on a constructor-headed major, all of
+`Red.iota_sound`'s hypotheses discharged from the machine's checks, `EnvWF` and `Oracle.Sound`).
+
+Stage 2, not started: the rest of unit 2 (ι, literals, `Quot`, lazy δ, full `whnf`), unit 3 (inference),
 unit 4 (conversion), unit 5 (driver, `nm_model`). **Next unit: 2**, beginning with ι on a
 constructor-headed major (`Red.iota_sound`, `IotaSound.lean:923`; its hypotheses have not yet
 been compared with §3.7).

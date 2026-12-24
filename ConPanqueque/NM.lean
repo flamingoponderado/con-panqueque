@@ -8,6 +8,8 @@ import ConPanqueque.NM.Whnf0
 import ConPanqueque.NM.Canon
 import ConPanqueque.NM.Res
 import ConPanqueque.NM.Ok
+import ConPanqueque.NM.Oracle
+import ConPanqueque.NM.Iota
 
 /-!
 # NM: the new environment-machine core (work in progress; see `docs/new-machine/PROOF-ARCH.md`)

@@ -1,0 +1,102 @@
+import ConPanqueque.NM.Whnf0
+import ConPanqueque.NM.Ok
+import ConLeche.Model.Rules.IotaSound
+import ConLeche.Model.Rules.FormerSound
+
+/-!
+# NM/Oracle: what weak-head reduction asks of inference and conversion
+
+ι at a family that may be a proposition, the K rule and the structure-η rescue of a major run
+inference and conversion, which are defined AFTER weak-head reduction and call it.  The
+functions of `NM/Whnf.lean` therefore take an `Oracle`: the operations they call, as plain
+functions (`none` is "error or out of fuel"), and `Oracle.Sound`: what each answer means in the
+model.  The final machine ties the knot by fuel: the oracle at fuel `k` is built from
+inference and conversion at fuel `k`, `whnf` at level `k + 1` runs on it, and the soundness of
+level `k + 1` follows from `Oracle.Sound` at level `k` (`whnf_sound` is stated for EVERY sound
+oracle and every fuel of its own, so the two fuels are independent).
+
+`Oracle.Sound` is the contract of units 3 and 4 (PROOF-ARCH §10).
+-/
+
+namespace NM
+open ConLeche ConLeche.Sem ConLeche.SetModel ConLeche.Model SetTheory
+open ConLeche.Model.Rules
+
+universe w
+variable {V : Type w} [SetTheory V]
+
+/-- All of a list satisfy the side conditions. -/
+def Goods (env : Env) (vs : List Val) : Prop := ∀ x ∈ vs, x.Good env
+
+theorem Goods.wfs {env : Env} {vs : List Val} (h : Goods env vs) : WFs vs :=
+  WFs_iff.mpr fun x hx => (h x hx).wf
+
+theorem Goods.ress {env : Env} {vs : List Val} (h : Goods env vs) : Ress env vs :=
+  Ress_iff.mpr fun x hx => (h x hx).res
+
+theorem Goods.nd {env : Env} {vs : List Val} (h : Goods env vs) : ∀ x ∈ vs, x.isDummy = false :=
+  fun x hx => (h x hx).nd
+
+theorem Goods.oks {env : Env} {vs : List Val} (h : Goods env vs) : OKs vs := ⟨h.wfs, h.nd⟩
+
+theorem Goods.nil {env : Env} : Goods env [] := fun _ hx => nomatch hx
+
+theorem Goods.cons {env : Env} {v : Val} {vs : List Val} (hv : v.Good env) (h : Goods env vs) :
+    Goods env (v :: vs) := fun x hx => by
+  rcases List.mem_cons.mp hx with rfl | hx
+  · exact hv
+  · exact h x hx
+
+theorem Goods.append {env : Env} {vs ws : List Val} (h1 : Goods env vs) (h2 : Goods env ws) :
+    Goods env (vs ++ ws) := fun x hx => (List.mem_append.mp hx).elim (h1 x) (h2 x)
+
+theorem Goods.take {env : Env} {vs : List Val} (h : Goods env vs) (n : Nat) :
+    Goods env (vs.take n) := fun x hx => h x (List.mem_of_mem_take hx)
+
+theorem Goods.drop {env : Env} {vs : List Val} (h : Goods env vs) (n : Nat) :
+    Goods env (vs.drop n) := fun x hx => h x (List.mem_of_mem_drop hx)
+
+theorem Goods.reverse {env : Env} {vs : List Val} (h : Goods env vs) : Goods env vs.reverse :=
+  fun x hx => h x (List.mem_reverse.mp hx)
+
+theorem Val.Good.ok {env : Env} {v : Val} (h : v.Good env) : v.OK := ⟨h.wf, h.nd⟩
+
+/-- **A proof**: the term is the point wherever it is placed and graded. -/
+def PtRow (M : Name → List Nat → V) (e : Expr) : Prop :=
+  ∀ (φ : Name → Nat) (d : Nat), Sem.Frame d e → ∀ σ : Nat → V, FvarsOk M φ σ e →
+    WellDenoted M φ σ ρ₀ e → Sem.eval M φ σ ρ₀ e = pt
+
+/-- The io-grade inference row. -/
+def InferRowIO (M : Name → List Nat → V) (e t : Expr) : Prop := ∀ φ d, InferSemIO M φ d e t
+
+/-- **The operations weak-head reduction calls** but does not define.  `none` is an error
+(including "out of fuel"); it propagates. -/
+structure Oracle where
+  /-- conversion (`conv`; ι's certificates C2 and C4, and `conv_ty` in C3) -/
+  conv : Val → Val → Option Bool
+  /-- the full-grade type of a value (`infer_val_full`; ι's certificate C3) -/
+  inferFull : Val → Option Val
+  /-- the type of a value at the cheap grade (`infer_val`; the two rescues of a major) -/
+  inferIO : Val → Option Val
+  /-- `is_proof` (the K rule) -/
+  isProof : Val → Option Bool
+  /-- `iota_case3 isk induct us`: may the constructor's family be a proposition at these
+  levels, so that the rule needs its certificates -/
+  case3 : Bool → Name → List Level → Option Bool
+  /-- `major_is_proof rec m` (control only: a major so classified is not reduced) -/
+  majorIsProof : Name → Val → Option Bool
+
+/-- **What the oracle's answers mean**, at one environment and one model. -/
+structure Oracle.Sound (O : Oracle) {env : Env} (m : EnvModel V env) : Prop where
+  conv : ∀ {a b : Val}, a.Good env → b.Good env → O.conv a b = some true →
+    ConvRow m.M a.rb b.rb
+  inferFull : ∀ {v t : Val}, v.Good env → O.inferFull v = some t →
+    InferRow m.M v.rb t.rb ∧ t.Good env
+  inferIO : ∀ {v t : Val}, v.Good env → O.inferIO v = some t →
+    InferRowIO m.M v.rb t.rb ∧ t.Good env
+  isProof : ∀ {v : Val}, v.Good env → O.isProof v = some true → PtRow m.M v.rb
+  case3 : ∀ {isK : Bool} {cj T : Name} {us : List Level} {cvj : ConstantVal} {cnP cnF : Nat},
+    env.find? cj = some (.ctorInfo cvj cnP cnF T) → O.case3 isK T us = some false →
+    ∀ φ, IotaCaseSem env m.M φ isK cvj us false
+
+end NM
