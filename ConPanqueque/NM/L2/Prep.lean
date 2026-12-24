@@ -763,16 +763,16 @@ theorem sim_majorToCtor {o : Orc6} {O : OracleS St} (ho : o.OK env tr O) {wc2 wh
         rintro s - rfl; exact ⟨hmaj, hT, hfT, hft, hC⟩)
 
 /-- The literal of a row (`none` at any other row). -/
-def litOf (s : State) (v : Nat) : Option Literal :=
+def rowLit (s : State) (v : Nat) : Option Literal :=
   match rowD s v with
   | .lit k x => some (s.atoms.lit k x)
   | _ => none
 
-theorem litOf_spec {s : State} (hI : Inv s) {v : Nat} {X : Val} (hv : VR s v X) :
-    (∃ l, litOf s v = some l ∧ X = .lit l) ∨ (litOf s v = none ∧ kindV X ≠ 2) := by
+theorem rowLit_spec {s : State} (hI : Inv s) {v : Nat} {X : Val} (hv : VR s v X) :
+    (∃ l, rowLit s v = some l ∧ X = .lit l) ∨ (rowLit s v = none ∧ kindV X ≠ 2) := by
   obtain ⟨r, hr⟩ := get_of_lt hv.1.2
   have hkd : kindV X = r.kind := by rw [← hv.2]; exact kind_abs hI.wf hr
-  unfold litOf
+  unfold rowLit
   rw [rowD_of hr]
   cases r with
   | lit k x => exact .inl ⟨_, rfl, by rw [← hv.2, hI.wf.absV_eq hr]; rfl⟩
@@ -793,7 +793,7 @@ def litSuccM (li : LitOps) (sc n : Nat) : M Nat := fun s =>
 /-- **`lit_to_ctor`** (`:529-544`): under `G_NATLIT`, a numeral as `Nat.zero` or as `Nat.succ`
 of its predecessor. -/
 def litToCtor2 (li : LitOps) (v : Nat) : K Nat :=
-  K.read (fun s => (litOf s v, s.cfg)) >>= fun q =>
+  K.read (fun s => (rowLit s v, s.cfg)) >>= fun q =>
     if q.2.natLit = true then
       match q.1 with
       | some (.natVal 0) => K.lift (internV (.const q.2.natZero 0))
@@ -814,7 +814,7 @@ theorem sim_litToCtor {li : LitOps} (hli : li.OK) (v : Nat) (X : Val) :
     exact Sim.pure (by rintro s - rfl; exact hv)
   | true =>
     simp only [↓reduceIte]
-    rcases litOf_spec hI0 hv with ⟨l, hq, rfl⟩ | ⟨hq, h2⟩
+    rcases rowLit_spec hI0 hv with ⟨l, hq, rfl⟩ | ⟨hq, h2⟩
     case inr =>
       rw [hq, litToCtor_other h2]
       exact Sim.pure (by rintro s - rfl; exact hv)

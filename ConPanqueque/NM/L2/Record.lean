@@ -18,8 +18,9 @@ import ConPanqueque.NM.S.Core
   the flat machine (theorem and definition records), the state of the flat machine carried from
   record to record across the boundaries `Bnd` (`L2/Bound`: region kept, or reset).
 * **`nm_modelL2`**: such a stream has a model, and no constant of it has type `False`.  Its
-  hypotheses are the contracts of the services and `Rest.OK` (what of the flat machine is not
-  yet flat text with a simulation theorem).
+  hypotheses are the contracts of the services alone: every part of the flat machine is flat
+  text with a simulation theorem (the last, ι with its certificates and the preparation of
+  the major premise: `L2/Iota`, `L2/Prep`).
 
 The driver modelled here is the retaining one: `nm_check` starts with `nm_boundary`
 (`10_store.pk:470-477` at nm-pancake b9eb9e2), which resets the region only when it is large.
@@ -219,7 +220,7 @@ end
 /-! ## One record, a stream, and the end-to-end theorem -/
 
 section Top
-variable (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (P : Rest)
+variable (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp)
 
 /-- **The cells `nm_check` resets after `nm_boundary`** (`14_cv.pk:542-543` at nm-pancake
 4b647de: `st G_FUEL, NOFUEL; st G_SIPN, 0;`): no probe budget, an empty in-progress stack.  (The
@@ -241,19 +242,19 @@ def Rec2 (env : Env) (s s' : State) (cv : ConstantVal) (value : Expr) (isThm : B
       CtOK env s ∧ NR s tn cv.type ∧ NR s vn value ∧
         engineRecord2 ops cmp k
           (infer2 ops lo (leaf2 ops lo)
-            (orcOf ops io li (partsOf ops io li lo cmp k P) k
-              (orcAt2 ops io li lo (partsOf ops io li lo cmp k P) k j))
-            ((partsOf ops io li lo cmp k P).arms
-              (orcAt2 ops io li lo (partsOf ops io li lo cmp k P) k j)) k n)
+            (orcOf ops io li (partsOf ops io li lo cmp k) k
+              (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j))
+            ((partsOf ops io li lo cmp k).arms
+              (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j)) k n)
           (whnf2 ops
             (steps ops io li
-              ((partsOf ops io li lo cmp k P).sub
-                (orcAt2 ops io li lo (partsOf ops io li lo cmp k P) k j)) k) n)
+              ((partsOf ops io li lo cmp k).sub
+                (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j)) k) n)
           (check2 ops lo (leaf2 ops lo)
-            (orcOf ops io li (partsOf ops io li lo cmp k P) k
-              (orcAt2 ops io li lo (partsOf ops io li lo cmp k P) k j))
-            ((partsOf ops io li lo cmp k P).arms
-              (orcAt2 ops io li lo (partsOf ops io li lo cmp k P) k j)) k (n + 1))
+            (orcOf ops io li (partsOf ops io li lo cmp k) k
+              (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j))
+            ((partsOf ops io li lo cmp k).arms
+              (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j)) k (n + 1))
           tn vn isThm (recStart s) = .ok true s' seg
 
 end Top
@@ -293,7 +294,7 @@ inductive Run2 (R : Env → State → State → ConstantVal → Expr → Bool �
 
 section Thm
 variable {V : Type w} [SetTheory V]
-variable {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp} {P : Rest}
+variable {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
 
 /-- **Engine queries of the flat machine outside `nm_check`**: from `recStart s` (`xc_begin`
 clears the budget and the in-progress stack as `nm_check` does, `60_xo.pk:378-388` at
@@ -332,9 +333,9 @@ names the record's snapshots from the clock of `t` on; the L1 record starts from
 budget cleared and the in-progress stack emptied (a part of `t`: `St.Sub` reads neither); the
 state it leaves is related to the L1 tables the record leaves. -/
 theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK)
-    (hcmp : cmp.OK) (hP : ∀ env tr, P.OK env tr) {env : Env} {s s' : State} {cv : ConstantVal}
+    (hcmp : cmp.OK) {env : Env} {s s' : State} {cv : ConstantVal}
     {value : Expr} {isThm : Bool} {seg : List Snap}
-    (h : Rec2 ops io li lo cmp P env s s' cv value isThm seg) {t : St} (hI : Inv s)
+    (h : Rec2 ops io li lo cmp env s s' cv value isThm seg) {t : St} (hI : Inv s)
     (hT : TRelN env s t) (tr : Nat → Option Snap) (hag : AgreeSeg tr t.clk seg) :
     HeaderGuards env cv ∧
       ∃ t₁ j n st', t₁.Sub t ∧ t₁.clk = t.clk ∧
@@ -345,7 +346,7 @@ theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
   obtain ⟨hIs, -⟩ := hIb.setSip [] (fun _ hp => nomatch hp)
   have hTs : TRel env (recStart s) { t with burn := none, sip := [] } :=
     ((hT.rel hct).setBurn none).setSip [] [] rfl
-  have hPP := partsOf_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hcmp (hP env tr)
+  have hPP := partsOf_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hcmp
   have ho := tower_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hPP j
   have hSb := hPP.sub _ _ ho
   have hg' := hg
@@ -438,19 +439,20 @@ A stream accepted by the hybrid of con-leche's checker and the flat machine's re
 has a model, and no constant of it has type `False`.  The driver: theorem and definition
 records are checked by `nm_check` on ids; between two such runs the region is kept or reset
 (`Bnd`); the state `s₀` before the first record has empty caches.  Hypotheses: the contracts of
-the services (level instantiation, instances, numerals, level constructors, level comparison)
-and `Rest.OK`: the simulation statements of the parts of the flat machine that are not yet flat
-text. -/
+the services (level instantiation, instances, numerals, level constructors, level comparison),
+and what `Run2` states of the stream: the ingest and driver facts of each record (`Rec2`:
+`CtOK`, the nodes of the type and the value, the guards) and the steps of the other record
+kinds.  No part of the flat machine is a parameter. -/
 theorem nm_modelL2 (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK)
-    (hcmp : cmp.OK) (hP : ∀ env tr, P.OK env tr) {pins : List NatOpPinSet}
+    (hcmp : cmp.OK) {pins : List NatOpPinSet}
     {ds : List Declaration} {env' : Env} {L : List (List Snap)} {s₀ : State} (h0 : Inv s₀)
     (hc0 : s₀.c = {})
-    (h : Run2 (Rec2 ops io li lo cmp P) (Qry2 V) pins Env.empty s₀ ds env' L) :
+    (h : Run2 (Rec2 ops io li lo cmp) (Qry2 V) pins Env.empty s₀ ds env' L) :
     Nonempty (EnvModel V (streamEnv ds)) ∧
       ∀ c ∈ (streamEnv ds).consts, c.toConstantVal.type = .const falseName [] → False := by
   obtain ⟨st', hrun⟩ := run2_crun (V := V)
     (fun env s s' cv value isThm seg hr t hI hT tr hag =>
-      rec2_run hops hk hio hli hlo hcmp hP hr hI hT tr hag)
+      rec2_run hops hk hio hli hlo hcmp hr hI hT tr hag)
     (fun env s s' seg hq t hI hT tr hag => qry2_run hq hI hT tr hag)
     h (fun i => L.flatten[i]?) {} (fun i x hx => by rw [Nat.zero_add]; exact hx)
     ⟨h0, Env.empty, EnvLe.refl _, TRelN.fresh hc0 0⟩

@@ -15,7 +15,7 @@ under its frame; else the head typed with its origin and the walk over the argum
 * `orgNode_abs`: L1's `orgNode` at the origin table of a related state is the read `orgOf2` of
   the origin column (`L2/Same`); the evaluation test of `orgThunk` holds by `COK.org`.
 * `appV2`, **`sim_appV`**: the arm against L1's `valStepS` at an application value.  With it
-  `ValArms` and `Rest.vals` are gone (`L2/CvArm`).
+  `ValArms` and the parameter of this arm are gone (`L2/CvArm`).
 
 Coverage of the origin's node by its frame is not an invariant of the origin column: it comes
 from the value (`Inv.vwf`) by L1's `eval_covers` (`NM/EvalTotal`).

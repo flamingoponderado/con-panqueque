@@ -15,7 +15,7 @@ The reader `is_proof` starts with (`13_tc.pk:771-921` at nm-pancake da2bd8d: `ZC
   `projTC2`, `mleafTC2`, `termNode2`, `atc2`, `fast2`: the readers.  They read the stores and
   the constant table and call the level services (`linst`, `lsinst`, `inst_mk`; `ZCLASS` is
   `LvlCmp.zero`, `lv_never_zero` is `LvlCmp.never`); nothing else is written.
-* **`fastRd_sim`**: `RdSim env tr (fastRd ops io cmp) (fastV env)`, the hypothesis `Rest.rd`
+* **`fastRd_sim`**: `RdSim env tr (fastRd ops io cmp) (fastV env)`, the former hypothesis `Rest.rd`
   of the tower.
 
 Not modelled: the caches `VF_CLASS` (a value's nonzero answer in its flags) and `CPD` (a

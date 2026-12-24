@@ -18,7 +18,7 @@ with `byte_lit_data` (`:346-359`) and `str_to_bytes` (`:386-401`).
   `G_P_BYTEARRAY`); `G_STRLIT` with `str_table_ok()` is the stored boolean `LitCfg.strOk`
   (`CtOK'.strOk`), as in `infer` of a literal; the same for byte arrays.
 
-With it `Sub.projLit` is no parameter (`L2/CvArm`: `Rest.sub`).
+With it `Sub.projLit` is no parameter (`L2/CvArm`: `subOf`).
 -/
 
 namespace NM.L2
