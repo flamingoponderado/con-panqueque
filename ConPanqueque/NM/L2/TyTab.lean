@@ -105,7 +105,7 @@ theorem sim_putTyio {k : TKey} {r : Nat} {x y : Val} :
         · exact ⟨hp.1.1.setT _, hp.2.1⟩
         · exact ⟨(hI.ty.tyio p hp').1.setT _, (hI.ty.tyio p hp').2⟩,
       fun p hp' => ⟨(hI.ty.tyf p hp').1.setT _, (hI.ty.tyf p hp').2.1.setT _,
-        (hI.ty.tyf p hp').2.2.setT _⟩,
+        (hI.ty.tyf p hp').2.2.1.setT _, (hI.ty.tyf p hp').2.2.2.setT _⟩,
       fun p hp' => ⟨(hI.ty.chk p hp').1.setT _, (hI.ty.chk p hp').2⟩⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with tyio := (x, y) :: t.tyio, clk := t.clk + 1 }, ?_,
@@ -127,7 +127,7 @@ def putTyf2 (k : TKey) (T : T2 × Pend2) : K Unit := fun s =>
 
 /-- The relation of a read of the full type memo. -/
 def OptTR (s : State) (o : Option (T2 × Pend2)) (o' : Option (TVal × Pend)) : Prop :=
-  o' = o.map (absTP s) ∧ ∀ r, o = some r → TOK s r.1 ∧ POK s r.2
+  o' = o.map (absTP s) ∧ ∀ r, o = some r → TOK s r.1 ∧ POK s r.2 ∧ PT s r.1 r.2
 
 theorem sim_getTyf {k : TKey} {x : Val} :
     Sim env tr (fun s => KR s k x) (getTyf2 k) (getTyf x) OptTR := by
@@ -138,7 +138,7 @@ theorem sim_getTyf {k : TKey} {x : Val} :
     absKey_inj hI.wf hI.inj (hI.ty.tyf p hp').1 hp.1 he
 
 theorem sim_putTyf {k : TKey} {T : T2 × Pend2} {x : Val} {X : TVal × Pend} :
-    Sim env tr (fun s => KR s k x ∧ TR s T.1 X.1 ∧ PR s T.2 X.2) (putTyf2 k T)
+    Sim env tr (fun s => KR s k x ∧ TR s T.1 X.1 ∧ PR s T.2 X.2 ∧ PT s T.1 T.2) (putTyf2 k T)
       (putTyf (Policy.trace tr) x X) fun _ _ _ => True := by
   intro s t hI hp hT hag
   have hag' := agree_one hag
@@ -148,9 +148,9 @@ theorem sim_putTyf {k : TKey} {T : T2 × Pend2} {x : Val} {X : TVal × Pend} :
     ⟨fun p hp' => ⟨(hI.ty.tyio p hp').1.setT _, (hI.ty.tyio p hp').2⟩,
       fun p hp' => by
         rcases List.mem_cons.mp hp' with rfl | hp'
-        · exact ⟨hp.1.1.setT _, hp.2.1.1.setT _, hp.2.2.1.setT _⟩
+        · exact ⟨hp.1.1.setT _, hp.2.1.1.setT _, hp.2.2.1.1.setT _, hp.2.2.2.setT _⟩
         · exact ⟨(hI.ty.tyf p hp').1.setT _, (hI.ty.tyf p hp').2.1.setT _,
-            (hI.ty.tyf p hp').2.2.setT _⟩,
+            (hI.ty.tyf p hp').2.2.1.setT _, (hI.ty.tyf p hp').2.2.2.setT _⟩,
       fun p hp' => ⟨(hI.ty.chk p hp').1.setT _, (hI.ty.chk p hp').2⟩⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with tyf := (x, X) :: t.tyf, clk := t.clk + 1 }, ?_,
@@ -160,7 +160,7 @@ theorem sim_putTyf {k : TKey} {T : T2 × Pend2} {x : Val} {X : TVal × Pend} :
   · rw [absIo_setT]; exact hT.ty.tyio
   · rw [absTf_setT]
     show (x, X) :: t.tyf = absTf s (k, T) :: s.c.t.tyf.map (absTf s)
-    rw [hT.ty.tyf]; unfold absTf absTP; rw [hp.1.2, hp.2.1.2, hp.2.2.2]
+    rw [hT.ty.tyf]; unfold absTf absTP; rw [hp.1.2, hp.2.1.2, hp.2.2.1.2]
   · rw [absCk_setT]; exact hT.ty.chk
 
 /-! ## `chk` -/
@@ -200,7 +200,7 @@ theorem sim_putChk {n f w : Nat} {r : Bool} {L A : Val} :
   have hty : TyInv (setT (fun t => { t with chk := (((n, f), w), r) :: t.chk }) s) :=
     ⟨fun p hp' => ⟨(hI.ty.tyio p hp').1.setT _, (hI.ty.tyio p hp').2⟩,
       fun p hp' => ⟨(hI.ty.tyf p hp').1.setT _, (hI.ty.tyf p hp').2.1.setT _,
-        (hI.ty.tyf p hp').2.2.setT _⟩,
+        (hI.ty.tyf p hp').2.2.1.setT _, (hI.ty.tyf p hp').2.2.2.setT _⟩,
       fun p hp' => by
         rcases List.mem_cons.mp hp' with rfl | hp'
         · exact ⟨hp.1.1.setT _, hp.2.1⟩

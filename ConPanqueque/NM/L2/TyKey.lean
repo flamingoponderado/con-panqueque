@@ -64,6 +64,13 @@ def POK (s : State) : Pend2 → Prop
   | none => True
   | some (n, f, σ) => TOK s (.lamTy n f) ∧ ∀ p ∈ σ, VOK s p.2
 
+/-- **The origin belongs to the type** (the walk's `og` block holds the λ-type it belongs to,
+`13_tc.pk:155-164`): the root of an origin of a λ-type `(n, f)` is the same node under a frame
+with the same instance (`substFr` changes the slots only). -/
+def PT (s : State) : T2 → Pend2 → Prop
+  | .lamTy n f, some (n0, f0, _) => n0 = n ∧ (absF s f0).inst = (absF s f).inst
+  | _, _ => True
+
 theorem KOK.mono {s s' : State} (hle : s.Le s') {k : TKey} (h : KOK s k) : KOK s' k := by
   cases k with
   | val v =>
@@ -93,6 +100,19 @@ theorem absF_le' {s s' : State} (hwf : s.WF) (hle : s.Le s') {f : Nat} (h : f < 
     absF s' f = absF s f := by
   obtain ⟨fr, hf⟩ := get_of_lt h
   exact absF_le hwf hle hf
+
+theorem PT.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') {T : T2} {p : Pend2} (hT : TOK s T)
+    (hp : POK s p) (h : PT s T p) : PT s' T p := by
+  cases T with
+  | val v => cases p <;> trivial
+  | lamTy n f =>
+    cases p with
+    | none => trivial
+    | some q =>
+      obtain ⟨n0, f0, σ⟩ := q
+      refine ⟨h.1, ?_⟩
+      rw [absF_le' hwf hle hT.2.1, absF_le' hwf hle hp.1.2.1]
+      exact h.2
 
 theorem absKey_le {s s' : State} (hwf : s.WF) (hle : s.Le s') {k : TKey} (h : KOK s k) :
     absKey s' k = absKey s k := by
@@ -214,7 +234,7 @@ def absCk (s : State) (p : ((Nat × Nat) × Nat) × Bool) : (Val × Val) × Bool
 /-- The ids in the type memos are ids of the state. -/
 structure TyInv (s : State) : Prop where
   tyio : ∀ p ∈ s.c.t.tyio, KOK s p.1 ∧ VOK s p.2
-  tyf : ∀ p ∈ s.c.t.tyf, KOK s p.1 ∧ TOK s p.2.1 ∧ POK s p.2.2
+  tyf : ∀ p ∈ s.c.t.tyf, KOK s p.1 ∧ TOK s p.2.1 ∧ POK s p.2.2 ∧ PT s p.2.1 p.2.2
   chk : ∀ p ∈ s.c.t.chk, KOK s (.node p.1.1.1 p.1.1.2) ∧ VOK s p.1.2
 
 /-- **The type memos are L1's**, entry for entry. -/
@@ -233,7 +253,8 @@ theorem TyInv.grow {s s' : State} (hwf : s.WF) (h : TyInv s) (hle : s.Le s')
   refine ⟨?_, ?_, ?_⟩ <;> rw [ht]
   · exact fun p hp => ⟨(h.tyio p hp).1.mono hle, (h.tyio p hp).2.mono hle⟩
   · exact fun p hp => ⟨(h.tyf p hp).1.mono hle, (h.tyf p hp).2.1.mono hwf hle,
-      (h.tyf p hp).2.2.mono hwf hle⟩
+      (h.tyf p hp).2.2.1.mono hwf hle,
+      (h.tyf p hp).2.2.2.mono hwf hle (h.tyf p hp).2.1 (h.tyf p hp).2.2.1⟩
   · exact fun p hp => ⟨(h.chk p hp).1.mono hle, (h.chk p hp).2.mono hle⟩
 
 theorem TyRel.grow {s s' : State} {t : St} (hwf : s.WF) (hI : TyInv s) (h : TyRel s t)
@@ -247,7 +268,7 @@ theorem TyRel.grow {s s' : State} {t : St} (hwf : s.WF) (hI : TyInv s) (h : TyRe
     refine (List.map_congr_left fun p hp => ?_).symm
     unfold absTf absTP
     rw [absKey_le hwf hle (hI.tyf p hp).1, absT_le hwf hle (hI.tyf p hp).2.1,
-      absPend_le hwf hle (hI.tyf p hp).2.2]
+      absPend_le hwf hle (hI.tyf p hp).2.2.1]
   · rw [h.chk]
     refine (List.map_congr_left fun p hp => ?_).symm
     unfold absCk absCkK

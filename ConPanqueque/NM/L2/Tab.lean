@@ -716,13 +716,26 @@ theorem POK.setT {s : State} {p : Pend2} (h : POK s p) (f : Tabs → Tabs) : POK
   | none => trivial
   | some q => exact ⟨TOK.setT h.1 f, h.2⟩
 
+theorem PT.setT {s : State} {T : T2} {p : Pend2} (h : PT s T p) (f : Tabs → Tabs) :
+    PT (setT f s) T p := by
+  cases T with
+  | val v => cases p <;> trivial
+  | lamTy n x =>
+    cases p with
+    | none => trivial
+    | some q =>
+      obtain ⟨n0, f0, σ⟩ := q
+      refine ⟨h.1, ?_⟩
+      rw [absF_setT, absF_setT]
+      exact h.2
+
 /-- The type memos' invariant after a change of other columns. -/
 theorem TyInv.setT {s : State} (h : TyInv s) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
     (e3 : (f s.c.t).chk = s.c.t.chk) : TyInv (setT f s) :=
   ⟨fun p hp => h.tyio p (e1 ▸ hp), fun p hp =>
     have h0 := h.tyf p (e2 ▸ hp)
-    ⟨h0.1.setT f, h0.2.1.setT f, h0.2.2.setT f⟩, fun p hp => h.chk p (e3 ▸ hp)⟩
+    ⟨h0.1.setT f, h0.2.1.setT f, h0.2.2.1.setT f, h0.2.2.2.setT f⟩, fun p hp => h.chk p (e3 ▸ hp)⟩
 
 theorem TyRel.setT {s : State} {t : St} (h : TyRel s t) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)

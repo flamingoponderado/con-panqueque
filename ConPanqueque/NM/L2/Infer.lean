@@ -50,11 +50,13 @@ theorem Sim.evalL {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k n fe : 
     rw [hev]
     exact (h v X hev).pre (by rintro s hI rfl; exact ⟨hX, s0, hI0, hp0, hle⟩)
 
-/-- A type with its origin, related. -/
-def TPR (s : State) (p : T2 × Pend2) (X : TVal × Pend) : Prop := TR s p.1 X.1 ∧ PR s p.2 X.2
+/-- A type with its origin, related; the origin belongs to the type (`PT`). -/
+def TPR (s : State) (p : T2 × Pend2) (X : TVal × Pend) : Prop :=
+  TR s p.1 X.1 ∧ PR s p.2 X.2 ∧ PT s p.1 p.2
 
 theorem TPR.mono {s s' : State} {p : T2 × Pend2} {X : TVal × Pend} (hwf : s.WF) (hle : s.Le s')
-    (h : TPR s p X) : TPR s' p X := ⟨h.1.mono hwf hle, h.2.mono hwf hle⟩
+    (h : TPR s p X) : TPR s' p X :=
+  ⟨h.1.mono hwf hle, h.2.1.mono hwf hle, h.2.2.mono hwf hle h.1.1 h.2.1.1⟩
 
 /-- **The memo rule of the full type table.** -/
 theorem sim_memoTyf {pre : State → Prop} {k : TKey} {x : Val} {c2 : K (T2 × Pend2)}
@@ -70,12 +72,12 @@ theorem sim_memoTyf {pre : State → Prop} {k : TKey} {x : Val} {c2 : K (T2 × P
   have hk1 := hp s1 hI1 hp1
   cases o with
   | some r =>
-    exact Sim.pure (by rintro s hI rfl; exact ⟨⟨(hval r rfl).1, rfl⟩, ⟨(hval r rfl).2, rfl⟩⟩)
+    exact Sim.pure (by rintro s hI rfl; exact ⟨⟨(hval r rfl).1, rfl⟩, ⟨(hval r rfl).2.1, rfl⟩, (hval r rfl).2.2⟩)
   | none =>
     refine Sim.bind (hc.pre (by rintro s hI rfl; exact hp1)) fun r R => ?_
     refine Sim.bind (sim_putTyf.pre (by
       rintro s hI ⟨hr, s', hI', rfl, hle'⟩
-      exact ⟨hk1.mono hI'.wf hle', hr.1, hr.2⟩)) fun _ _ => ?_
+      exact ⟨hk1.mono hI'.wf hle', hr.1, hr.2.1, hr.2.2⟩)) fun _ _ => ?_
     exact Sim.pure (by rintro s hI ⟨-, s', hI', ⟨hr, -⟩, hle'⟩; exact hr.mono hI'.wf hle')
 
 /-- **The memo rule of the cheap type table.** -/
@@ -238,7 +240,7 @@ theorem sim_inferNode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf : 
       (.succ ((s0.atoms.lvl l).subst fr.inst.ps fr.inst.us))), none)) TPR
     refine Sim.bindL (b := Val.sort (.succ ((s0.atoms.lvl l).subst fr.inst.ps fr.inst.us)))
       (R := VR) ((hlf.sort n fe _ fr).pre hpre) fun v => ?_
-    exact Sim.pure fun s _ hp => ⟨⟨hp.1.1, congrArg TVal.val hp.1.2⟩, trivial, rfl⟩
+    exact Sim.pure fun s _ hp => ⟨⟨hp.1.1, congrArg TVal.val hp.1.2⟩, ⟨trivial, rfl⟩, trivial⟩
   | lit kd x =>
     rw [hr] at habs
     obtain rfl : e = .lit (s0.atoms.lit kd x) := habs
@@ -246,7 +248,7 @@ theorem sim_inferNode {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {lf : 
     show Sim env tr _ _ (noOg (M.lift ((litType env (s0.atoms.lit kd x)).map TVal.val))) TPR
     rw [noOg_lift_val]
     refine Sim.bind ((hlf.lit n _).pre fun s hI hp => (hpre s hI hp).1) fun v X => ?_
-    exact Sim.pure fun s _ hp => ⟨⟨hp.1.1, congrArg TVal.val hp.1.2⟩, trivial, rfl⟩
+    exact Sim.pure fun s _ hp => ⟨⟨hp.1.1, congrArg TVal.val hp.1.2⟩, ⟨trivial, rfl⟩, trivial⟩
   | app a b h =>
     rw [hr] at habs
     dsimp only
