@@ -90,16 +90,17 @@ theorem probeB_spec {env : Env} {Mo : Name → List Nat → V} {k : Nat} {c : M 
 /-- The budget of a `Nat` probe on an open side (`reduce_nat_probe`). -/
 def natProbeBudget : Nat := 32
 
-/-- **The `Nat` literal step of one side**: outright on a closed side; on an open one under
+/-- **The literal step of one side** (`reduce_nat` of `14_cv.pk:473,476`, which is the `Nat`
+cases and then the byte-array cases: `reduceLitS`): outright on a closed side; on an open one under
 the probe budget, and only when the OTHER side is a `Nat` literal by tag (the prototype's gate
 `PGATE`, `ISLIT` of `14_cv.pk:452,473,476`: a string or byte-array literal does not open the
 gate; out of budget: no reduct). -/
 def natProbeS (P : Policy) (O : OracleS St) (env : Env) (n : Nat) (v other : Val) :
     M St (Option Val) :=
-  if v.vd = 0 then reduceNatS env (whnfS P O env n) v
+  if v.vd = 0 then reduceLitS env (whnfS P O env n) v
   else
     match other with
-    | .lit (.natVal _) => probeS natProbeBudget (reduceNatS env (whnfS P O env n) v)
+    | .lit (.natVal _) => probeS natProbeBudget (reduceLitS env (whnfS P O env n) v)
     | _ => pure none
 
 theorem natProbeS_sound {P : Policy} {O : OracleS St} {env : Env} (m : EnvModel V env)
@@ -109,10 +110,10 @@ theorem natProbeS_sound {P : Policy} {O : OracleS St} {env : Env} (m : EnvModel 
       RedAt m.M d v.rb r.rb ∧ r.GoodAt env d := by
   unfold natProbeS
   split
-  · exact reduceNatS_sound m hin hv (machineS_sound m hin hO n d).2.2
+  · exact reduceLitS_sound m hin hv (machineS_sound m hin hO n d).2.2
   · split
     · exact probeS_spec (fun _ h => nomatch h)
-        (reduceNatS_sound m hin hv (machineS_sound m hin hO n d).2.2)
+        (reduceLitS_sound m hin hv (machineS_sound m hin hO n d).2.2)
     · exact Triple.pure fun _ h => nomatch h
 
 /-- **Closure congruence, then congruence at the recorded origins** (`same_closure`,
