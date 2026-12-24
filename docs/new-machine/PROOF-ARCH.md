@@ -107,6 +107,9 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/S/ClosCongr.lean` | `pairEqS`, `entriesEqS`, `sameClosS` (entry loop under a guard, `GdFnS`; 21.2), `sameClosS_sound` | done (137) |
 | `NM/S/Conv.lean` | `convTS` (`pos`, `neg`, `TY`), `lazyS`, `convUS`, `natProbeS`, `probeB`, `convS_sound`, `machineOracleS_sound` | done (325) |
 | `NM/S/Core.lean` | `engineRecordS`, `checkRecordS`, `checkRecordS_sound`, `nmCoreS` (tables retained across declarations, any flush policy), `nm_modelS` | done (164) |
+| `NM/L2/Store.lean` | layer L2 (`L2-ARCH.md`): atoms, node/value/frame rows, `absN`/`absV`/`absF`, `NodesOK` (ingest invariant), `State.WF`, `State.Le`, `absN_ext`, `absV_le`, `absF_le`, `internV_spec`, `internF_spec` | done (706) |
+| `NM/L2/Inj.lean` | `absN_inj`, `absV_inj`, `absV_eq_iff`: id equality is structural equality | done (300) |
+| `NM/L2/Eval.lean` | `eval` on the flat stores (`frFor`, `strictHead2`, `mkApp2`, `evalSp`), `eval_sim`: refines `NM.eval` | done (671) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
 
