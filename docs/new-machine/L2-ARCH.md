@@ -394,6 +394,7 @@ rates of section 9.2.
 | **`sim_hook`** | `L2/Tab` | an `M` computation with `Fr ops wr s s' L`, followed by a snapshot, simulates `putOrgs (Policy.trace tr) L` |
 | `sim_getWcc/W/Red`, `sim_putWcc/W/Red`, `sim_tick`, `sim_snap` | `L2/Tab` | the columns and the budget against L1's table operations under the trace policy |
 | `kind_abs`, `projHead2_spec`, `sim_memo`, `sim_force`, **`sim_applyHead`** | `L2/Whnf` | a row and its value have the same constructor; the projection test of `whnf_core_full`; the memo rule; the force of a thunk head; one round of `apply_all` (β with the hook, or one spine) |
+| **`zeta2_sim`** | `L2/Zeta` | ζ at a thunk over a `let` (`12_red.pk:41-47`): `evalw` of the value, one frame cell, `evalw` of the body is L1's `zetaStep`, and the origins written are among `orgsCore`. Not yet wired into `Steps.core` (which needs the other cases of `core_step`) |
 | **`knot_sim`** | `L2/Whnf` | for `ops` with `AtomOps.OK`, `KeepsInj` and steps with `Steps.OK`: at every fuel `applyAll2`, `whnfCore2` (both grades), `whnf2` simulate `applyAllS`, `whnfCoreS`, `whnfS` under `Policy.trace tr` |
 | `st0_wf`, `ops0_ok`, `run6_l1` | `L2/Smoke` (not in the default build) | `State.WF` (with `NodesOK` on seven nodes) and `AtomOps.OK` have models; `eval_sim` applied to a concrete run |
 | `nm_modelS` (re-proved) | `NM/S/Core` | unchanged statement; `nmCoreS.Run` now admits a flush before a record |
@@ -439,6 +440,7 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 | `fresh2` | 24 | 1 | 24 |
 | `L2/Tab` (one-time: monad, rules, 4 tables, hook) | 635 | 8 | 80 |
 | `L2/Whnf` (the knot) | 594: 190 definitions and statements, 400 proof | 6 | 99 |
+| `L2/Zeta` | 83: 14 definition, 55 proof | 1 (`zetaStep`) | 83 |
 | `L2/Smoke` | 278 | - | - |
 | L1 (flush, clock, trace policy) | 40 | - | - |
 
@@ -457,7 +459,7 @@ Assumed as parameters: `AtomOps.OK` (level instantiation), `Atoms.Inj` (injectiv
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
-**18–30k lines for L2 ⟶ L1** (was 20–34k; done: 4,273 without the smoke module). The
+**18–30k lines for L2 ⟶ L1** (was 20–34k; done: 4,356 without the smoke module). The
 stateful rate is now measured (80–100 lines per function for table plumbing and control
 flow), below the 110–150 assumed, and the 300–500 lines of L1 hooks are not needed
 (decision 9). Not yet measured: functions that build values AND walk the environment (ι,
@@ -501,8 +503,7 @@ U4e, in this order: (1) `L2/Env`: the constant table as state with its invariant
 a pure-function cache like `cval`), and the eval-totality lemma for stored values; (2)
 `Steps.unf`, `Steps.delta` (`unfoldable`, `unfold`: `evalw` of the stored value under the
 instance frame, `orgsDelta`) with `Steps.OK.unf/delta`; (3) the thunk part of `Steps.core`:
-ζ (`evalw` of the value, one frame cons, `evalw` of the body: the pieces are `frMake` and
-`eval_sim`) and `force_appw` (`evalHeadArgs`, which is NOT `evalSp`: the head is evaluated,
+ζ (done: `zeta2_sim`, to be wired through `sim_hook`) and `force_appw` (`evalHeadArgs`, which is NOT `evalSp`: the head is evaluated,
 not looked up; a new 150-line recursion with `orgsHA`); (4) projection head and
 `reduce_proj_core`; (5) ι with the stored recursor data; (6) literals. Then L1 `inferNS`.
 The Pancake packing facts β adds to section 10: `fr_open` and `fr_make_n` build the row

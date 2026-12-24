@@ -114,6 +114,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/Beta.lean` | `frMake`, `betaTarget2`, `betaStep2`; `betaStep2_sim`: refines `betaStep`, with the origin frame `Fr` | done (220) |
 | `NM/L2/Tab.lean` | monad `K` (snapshots of the origin column at L1's policy points), `Sim` and its rules, `Inv`, `TRel`; the columns `wcc`, `w`, `red`, the budget, `sim_hook` | done (635) |
 | `NM/L2/Whnf.lean` | `applyAll2`, `whnfCore2`, `whnf2` over `Steps`; `knot_sim`: refine `applyAllS`, `whnfCoreS`, `whnfS` under `Policy.trace`, conditional on `Steps.OK` (ζ, force, projection, ι, literals, δ not yet defined) | knot done (594) |
+| `NM/L2/Zeta.lean` | `zeta2`; `zeta2_sim`: refines `zetaStep` with the origins of `orgsCore` | done (83) |
 | `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
