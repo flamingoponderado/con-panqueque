@@ -154,7 +154,7 @@ theorem checkLamS_clos {σ : Type} {env : Env} (m : EnvModel V env) {I : σ → 
       obtain ⟨hd1', hdG'⟩ := hc'.dom hdom'
       refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
       refine Triple.bind (hrc _ _ _ hc'.evOkDom) fun _ _ => ?_
-      refine Triple.bind (hcv _ dom dom' hdG hdG') fun r hr => ?_
+      refine Triple.bind (idConv_fn (hcv _) dom dom' hdG hdG') fun r hr => ?_
       split
       · have hconv' := hr rfl
         split
@@ -167,7 +167,7 @@ theorem checkLamS_clos {σ : Type} {env : Env} (m : EnvModel V env) {I : σ → 
             fun _ _ => ?_
           refine Triple.bind (hinf _ _ _ body
             ((hc.mono (Nat.le_succ _)).evOk (fresh_good hdG)).trim hbody hbG) fun Tb ⟨hTb1, hTb2⟩ => ?_
-          refine Triple.mono (hrec _ body Tb cod hbG hcdG hTb1 hTb2) fun r' hr' h => ?_
+          refine Triple.mono (idChk_fn (hrec _) body Tb cod hbG hcdG hTb1 hTb2) fun r' hr' h => ?_
           have hck := hr' h
           rw [hb1, hcd1, fresh_rb] at hck
           have hrb : (Val.lam ty b inst slots).rb = .lam dom.rb
@@ -512,15 +512,175 @@ theorem inferNodeS_sound {σ : Type} {env : Env} (m : EnvModel V env) (hin : ∀
   · exact Triple.fail
   · exact viaKey
 
+/-! ## The node walk at the cheap grade (`infer(n, env, 0)`; L2-ARCH 9.6 item 4)
+
+The cheap grade is strict: a `λ` node fails; an application and a `let` node are typed through
+their VALUE under the trimmed frame (the value's own memo; the flat engine's `tyt` entry with
+the grade bit clear is a second cache of it); a `∀` and a projection node recurse on their
+sub-nodes at the cheap grade, memoised in `tyio` at the node's key. -/
+
+/-- The claim of a cheap node walk at a depth. -/
+def IoNFnS {σ : Type} {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (infn : Expr → Frame → M σ Val) : Prop :=
+  ∀ e fr, EvOk env d e fr → Triple I (infn e fr) fun t =>
+    InferIOAt m.M d (fr.rb e) t.rb ∧ t.GoodAt env d
+
+/-- The cheap node walk types the value of the node. -/
+theorem IoNFnS.toE {σ : Type} {env : Env} {m : EnvModel V env} {d : Nat} {I : σ → Prop}
+    {infn : Expr → Frame → M σ Val} (h : IoNFnS m d I infn) :
+    IoEFnS m d I fun e fr _ => infn e fr := by
+  intro e fr v he hv _
+  rw [(eval_rb he.wf hv).1]
+  exact h e fr he
+
+/-- **One step of the cheap node walk** under the frame trimmed for the node: a `∀` types its
+sub-nodes, a projection the subject's node. -/
+def nodeStepIOS {σ : Type} (env : Env) (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val)
+    (infn : Expr → Frame → M σ Val) (infv : Val → M σ Val) (e : Expr) (fr : Frame) : M σ Val :=
+  match e with
+  | .forallE ty b => inferPiIOS rc wh (fun e fr _ => infn e fr) ty b fr.inst fr.slots
+  | .proj s i x =>
+    match eval x fr with
+    | some subj =>
+      inferProjIOS env wh (fun _ => infn x fr) (projGuardS env wh (guardRowsS env wh infv)) s i
+        subj
+    | none => M.fail
+  | _ => M.fail
+
+theorem nodeStepIOS_sound {σ : Type} {env : Env} (m : EnvModel V env)
+    {I : σ → Prop} {rc : Expr → Frame → M σ Unit} {wh : Val → M σ Val}
+    {infn : Expr → Frame → M σ Val} {infv : Val → M σ Val} (hrc : RecFnS env I rc)
+    (hwh : ∀ d, RedFnS m d I wh) (hinfn : ∀ d, IoNFnS m d I infn)
+    (hinfv : ∀ d, IoFnS m d I infv) {d : Nat} {e : Expr} {fr : Frame}
+    (hv : (nodeVal e fr).GoodAt env d) :
+    Triple I (nodeStepIOS env rc wh infn infv e fr) fun t =>
+      InferIOAt m.M d (nodeVal e fr).rb t.rb ∧ t.GoodAt env d := by
+  have he : EvOk env d e fr := nodeVal_good.mp hv
+  unfold nodeStepIOS
+  split
+  · exact inferPiIOS_sound m hrc hwh (fun d => (hinfn d).toE) hv
+  · rename_i s i x
+    split
+    · rename_i subj hx
+      have hex := he.proj
+      obtain ⟨hs1, hsG⟩ := eval_good hex.wf hex.res hex.nf hex.ress hex.belows hx
+      have hp : eval (.proj s i x) fr = some (.proj s i subj) := by rw [eval, hx]; rfl
+      obtain ⟨hp1, hpG⟩ := eval_good he.wf he.res he.nf he.ress he.belows hp
+      have hrb : (nodeVal (.proj s i x) fr).rb = (Val.proj s i subj).rb := by
+        rw [nodeVal_rb, hp1]
+      rw [hrb]
+      exact inferProjIOS_sound m (hwh d) (by rw [hs1]; exact hinfn d x fr hex)
+        (fun entry us => projGuardS_sound m hwh (guardRowsS_fn m hwh hinfv)) hpG
+    · exact Triple.fail
+  · exact Triple.fail
+
+/-- **The cheap node walk** (`infer(n, env, 0)`): a bound variable, a constant, an application
+and a `let` are typed through their values (`infer_val_io`); a sort and a literal directly; a
+`λ` fails; a `∀` and a projection through the memo at the node's key. -/
+def inferIONodeS {σ : Type} (env : Env) (infv : Val → M σ Val)
+    (mem : Val → M σ Val → M σ Val) (step : Expr → Frame → M σ Val) (e : Expr) (fr : Frame) :
+    M σ Val :=
+  match e with
+  | .bvar i =>
+    match eval (.bvar i) fr with
+    | some v => infv v
+    | none => M.fail
+  | .const c us =>
+    match eval (.const c us) fr with
+    | some v => infv v
+    | none => M.fail
+  | .sort u => pure (.sort (.succ (u.subst fr.inst.ps fr.inst.us)))
+  | .lit l => M.lift (litType env l)
+  | .fvar _ _ => M.fail
+  | .lam _ _ => M.fail
+  | .app f a =>
+    match eval (.app f a) (trimFor (.app f a) fr) with
+    | some v => infv v
+    | none => M.fail
+  | .letE t v b =>
+    match eval (.letE t v b) (trimFor (.letE t v b) fr) with
+    | some v => infv v
+    | none => M.fail
+  | e => mem (nodeKey e fr) (step e (trimFor e fr))
+
+theorem inferIONodeS_sound {σ : Type} {env : Env} (m : EnvModel V env)
+    (hin : ∀ φ, RulesInputs m φ) {I : σ → Prop} {infv : Val → M σ Val}
+    {mem : Val → M σ Val → M σ Val} {step : Expr → Frame → M σ Val} {d : Nat}
+    (hinfv : IoFnS m d I infv)
+    (hmem : ∀ (e : Expr) (fr : Frame), EvOk env d e fr →
+      Triple I (mem (nodeKey e fr) (step e (trimFor e fr))) fun t =>
+        InferIOAt m.M d (nodeKey e fr).rb t.rb ∧ t.GoodAt env d) :
+    IoNFnS m d I (inferIONodeS env infv mem step) := by
+  intro e fr he
+  have viaVal : ∀ v, eval e fr = some v → Triple I (infv v) fun t =>
+      InferIOAt m.M d (fr.rb e) t.rb ∧ t.GoodAt env d := by
+    intro v hv
+    obtain ⟨h1, hG⟩ := eval_good he.wf he.res he.nf he.ress he.belows hv
+    rw [← h1]
+    exact hinfv v hG
+  have viaTrim : ∀ v, eval e (trimFor e fr) = some v → Triple I (infv v) fun t =>
+      InferIOAt m.M d (fr.rb e) t.rb ∧ t.GoodAt env d := by
+    intro v hv
+    have ht := he.trim
+    obtain ⟨h1, hG⟩ := eval_good ht.wf ht.res ht.nf ht.ress ht.belows hv
+    rw [← trimFor_rb he.wf, ← h1]
+    exact hinfv v hG
+  have viaKey : Triple I (mem (nodeKey e fr) (step e (trimFor e fr))) fun t =>
+      InferIOAt m.M d (fr.rb e) t.rb ∧ t.GoodAt env d := by
+    have := hmem e fr he
+    rwa [(nodeKey_good he).2] at this
+  unfold inferIONodeS
+  split
+  · split
+    · rename_i v hv; exact viaVal v hv
+    · exact Triple.fail
+  · split
+    · rename_i v hv; exact viaVal v hv
+    · exact Triple.fail
+  · rename_i u
+    have hs : eval (.sort u) fr = some (.sort (u.subst fr.inst.ps fr.inst.us)) := by rw [eval]
+    obtain ⟨h1, -⟩ := eval_good he.wf he.res he.nf he.ress he.belows hs
+    refine Triple.pure ⟨?_, ⟨⟨trivial, rfl, trivial⟩, trivial⟩⟩
+    rw [← h1]
+    exact InferAt.toIO fun φ => Infer.sort_sound
+  · rename_i l
+    have hs : eval (.lit l) fr = some (.lit l) := by rw [eval]
+    obtain ⟨h1, -⟩ := eval_good he.wf he.res he.nf he.ress he.belows hs
+    refine Triple.lift fun t h => ?_
+    obtain ⟨h2, h3⟩ := litType_sound m hin h
+    rw [← h1]
+    exact ⟨InferAt.toIO h2, h3⟩
+  · exact Triple.fail
+  · exact Triple.fail
+  · split
+    · rename_i v hv; exact viaTrim v hv
+    · exact Triple.fail
+  · split
+    · rename_i v hv; exact viaTrim v hv
+    · exact Triple.fail
+  · exact viaKey
+
 section Machine
 variable (P : Policy) (O : OracleS St) (env : Env)
 
-/-- **`infer_val`**, the cheap grade, with the memo `tyio`. -/
+mutual
+/-- **`infer_val_io`**, the cheap grade on values, with the memo `tyio`; a `∀`-closure is typed
+by the node walk (`tg == V_PI`: `infer(VA(v), VB(v), 0)`), whose key is the closure. -/
 def inferIOS : Nat → Val → M St Val
   | 0, _ => M.fail
   | n + 1, v =>
-    memo (getTyio v) (putTyio P v)
-      (inferIOStepS (rcS P) env (whnfCoreS P O env n true) (whnfS P O env n) (inferIOS n) v)
+    match v with
+    | .pi ty b inst slots => inferIONS n (.forallE ty b) ⟨inst, slots⟩
+    | v =>
+      memo (getTyio v) (putTyio P v)
+        (inferIOStepS (rcS P) env (whnfCoreS P O env n true) (whnfS P O env n) (inferIOS n) v)
+/-- **`infer(n, env, 0)`: the cheap node walk**, with the memo `tyio` at the node's key. -/
+def inferIONS : Nat → Expr → Frame → M St Val
+  | 0, _, _ => M.fail
+  | n + 1, e, fr =>
+    inferIONodeS env (inferIOS n) (fun k c => memo (getTyio k) (putTyio P k) c)
+      (nodeStepIOS env (rcS P) (whnfS P O env n) (inferIONS n) (inferIOS n)) e fr
+end
 
 mutual
 /-- **`infer_val_full` with the origin of a λ-type**, with the memo `tyf` (the entry holds the
@@ -566,19 +726,64 @@ end Machine
 
 variable {P : Policy} {O : OracleS St} {env : Env}
 
+/-- The memo rule of the cheap type table at a key. -/
+theorem ioMemo_spec (m : EnvModel V env) {k : Val} {c : M St Val} {d : Nat}
+    (hk : k.GoodAt env d)
+    (hc : ∀ d, k.GoodAt env d → Triple (St.Inv env m.M) c fun t =>
+      InferIOAt m.M d k.rb t.rb ∧ t.GoodAt env d) :
+    Triple (St.Inv env m.M) (memo (getTyio k) (putTyio P k) c) fun t =>
+      InferIOAt m.M d k.rb t.rb ∧ t.GoodAt env d :=
+  memo_spec (Row := IoRowS env m.M k) (Pd := fun d => k.GoodAt env d)
+    (Q := fun d t => InferIOAt m.M d k.rb t.rb ∧ t.GoodAt env d) (getTyio_spec k)
+    (fun r hr => putTyio_spec hr) (fun r hr => (ioRow_iff hk).mp hr)
+    (fun r hr => (ioRow_iff hk).mpr hr) hc hk
+
+/-- **Cheap inference on values and the cheap node walk are sound**, with their memo. -/
+theorem inferIONS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+    (hO : ∀ d, O.Sound m d (St.Inv env m.M)) : ∀ n : Nat,
+    (∀ d, IoFnS m d (St.Inv env m.M) (inferIOS P O env n)) ∧
+      (∀ d, IoNFnS m d (St.Inv env m.M) (inferIONS P O env n)) := by
+  intro n
+  induction n with
+  | zero =>
+    refine ⟨fun d v _ => ?_, fun d e fr _ => ?_⟩
+    · rw [inferIOS]; exact Triple.fail
+    · rw [inferIONS]; exact Triple.fail
+  | succ n ih =>
+    obtain ⟨ihV, ihN⟩ := ih
+    have hwh : ∀ d, RedFnS m d (St.Inv env m.M) (whnfS P O env n) :=
+      fun d => (machineS_sound m hin hO n d).2.2
+    refine ⟨fun d v hv => ?_, fun d => ?_⟩
+    · have rest : Triple (St.Inv env m.M) (memo (getTyio v) (putTyio P v)
+          (inferIOStepS (rcS P) env (whnfCoreS P O env n true) (whnfS P O env n)
+            (inferIOS P O env n) v)) fun t => InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d := by
+        refine ioMemo_spec m hv fun d hv => ?_
+        exact inferIOStepS_sound m hin rcS_fn (fun d => (machineS_sound m hin hO n d).2.1 true)
+          hwh ihV hv
+      cases v with
+      | pi ty b inst slots =>
+        rw [inferIOS]
+        rw [show (Val.pi ty b inst slots).rb = _ from nodeVal_rb (.forallE ty b) ⟨inst, slots⟩]
+        exact ihN d _ ⟨inst, slots⟩
+          ((nodeVal_good (e := .forallE ty b) (fr := ⟨inst, slots⟩)).mp hv)
+      | _ =>
+        rw [inferIOS] <;>
+          first | exact rest | (intros; contradiction)
+    · have hdef : inferIONS P O env (n + 1) = fun e fr =>
+          inferIONodeS env (inferIOS P O env n) (fun k c => memo (getTyio k) (putTyio P k) c)
+            (nodeStepIOS env (rcS P) (whnfS P O env n) (inferIONS P O env n)
+              (inferIOS P O env n)) e fr := by
+        funext e fr; rw [inferIONS]
+      rw [hdef]
+      refine inferIONodeS_sound m hin (ihV d) fun e fr he => ?_
+      refine ioMemo_spec m (nodeKey_good he).1 fun d hk => ?_
+      exact nodeStepIOS_sound m rcS_fn hwh ihN ihV hk
+
 /-- **Cheap inference is sound**, with its memo. -/
 theorem inferIOS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
-    (hO : ∀ d, O.Sound m d (St.Inv env m.M)) :
-    ∀ n d : Nat, IoFnS m d (St.Inv env m.M) (inferIOS P O env n)
-  | 0, _ => fun _ _ => by rw [inferIOS]; exact Triple.fail
-  | n + 1, d => fun v hv => by
-    rw [inferIOS]
-    refine memo_spec (Row := IoRowS env m.M v) (Pd := fun d => v.GoodAt env d)
-      (Q := fun d t => InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d) (getTyio_spec v)
-      (fun r hr => putTyio_spec hr) (fun r hr => (ioRow_iff hv).mp hr)
-      (fun r hr => (ioRow_iff hv).mpr hr) (fun d hv => ?_) hv
-    exact inferIOStepS_sound m hin rcS_fn (fun d => (machineS_sound m hin hO n d).2.1 true)
-      (fun d => (machineS_sound m hin hO n d).2.2) (fun d => inferIOS_sound m hin hO n d) hv
+    (hO : ∀ d, O.Sound m d (St.Inv env m.M)) (n d : Nat) :
+    IoFnS m d (St.Inv env m.M) (inferIOS P O env n) :=
+  (inferIONS_sound m hin hO n).1 d
 
 /-- The memo rule of the full type table at a key. -/
 theorem tyMemo_spec (m : EnvModel V env) {k : Val} {c : M St (TVal × Pend)} {d : Nat}
@@ -699,3 +904,4 @@ end NM
 #print axioms NM.inferCheckS_sound
 #print axioms NM.inferNPCheckS_sound
 #print axioms NM.inferIOS_sound
+#print axioms NM.inferIONS_sound

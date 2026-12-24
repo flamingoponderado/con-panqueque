@@ -79,6 +79,41 @@ def ConvFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
   ∀ a b, a.GoodAt env d → b.GoodAt env d →
     Triple I (cv a b) fun r => r = true → ConvAt m.M d a.rb b.rb
 
+/-- **The identity shortcut of a conversion** (`if d != d2 { cv(d, d2, 0) }` in `check_lam`,
+`nm-pancake/src/13_tc.pk`): identical values are convertible, the conversion is not called. -/
+def idConv (cv : Val → Val → M σ Bool) (a b : Val) : M σ Bool :=
+  if a = b then pure true else cv a b
+
+theorem idConv_fn {env : Env} {m : EnvModel V env} {d : Nat} {I : σ → Prop}
+    {cv : Val → Val → M σ Bool} (h : ConvFnS m d I cv) : ConvFnS m d I (idConv cv) := by
+  intro a b ha hb
+  unfold idConv
+  split
+  · rename_i hab
+    subst hab
+    exact Triple.pure fun _ φ => DefEq.refl_sound
+  · exact h a b ha hb
+
+/-- **The identity shortcut of a check** (`check_arg`: `ta == d`; `check_lam`: `tb != cod`):
+a type value identical to the expected type is accepted, the check is not called. -/
+def idChk (chk : Val → TVal → Val → M σ Bool) (a : Val) (Ta : TVal) (A : Val) : M σ Bool :=
+  match Ta with
+  | .val ta => if ta = A then pure true else chk a (.val ta) A
+  | .lamTy ty b inst slots => chk a (.lamTy ty b inst slots) A
+
+theorem idChk_fn {env : Env} {m : EnvModel V env} {d : Nat} {I : σ → Prop}
+    {chk : Val → TVal → Val → M σ Bool} (h : ChkFnS m d I chk) : ChkFnS m d I (idChk chk) := by
+  intro a Ta A ha hA hT hG
+  cases Ta with
+  | val ta =>
+    show Triple I (if ta = A then pure true else chk a (.val ta) A) _
+    split
+    · rename_i hab
+      subst hab
+      exact Triple.pure fun _ φ => ChkSem.of_infer (hT φ) DefEq.refl_sound
+    · exact h a _ A ha hA hT hG
+  | lamTy ty b inst slots => exact h a _ A ha hA hT hG
+
 /-- The claim of an io-grade inference function at a depth. -/
 def IoFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop) (f : Val → M σ Val) : Prop :=
   ∀ v, v.GoodAt env d → Triple I (f v) fun t => InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d

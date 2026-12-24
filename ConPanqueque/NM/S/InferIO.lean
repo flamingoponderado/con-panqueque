@@ -100,28 +100,41 @@ theorem walkIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
       · exact Triple.fail
     · exact Triple.fail
 
+/-- The claim of a cheap inference function that is told which node, under which frame, its
+subject is the value of (the node walk `infer(n, env, 0)` types the node; L2-ARCH 9.6 item 4). -/
+def IoEFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (inf : Expr → Frame → Val → M σ Val) : Prop :=
+  ∀ e fr v, EvOk env d e fr → eval e fr = some v → v.GoodAt env d →
+    Triple I (inf e fr v) fun t => InferIOAt m.M d v.rb t.rb ∧ t.GoodAt env d
+
+/-- The value walk: the node is ignored. -/
+theorem IoFnS.toE {env : Env} {m : EnvModel V env} {d : Nat} {I : σ → Prop}
+    {inf : Val → M σ Val} (h : IoFnS m d I inf) : IoEFnS m d I fun _ _ v => inf v :=
+  fun _ _ v _ _ hv => h v hv
+
 /-! ## A `∀`-closure -/
 
 /-- `inferPiIO`, stateful. -/
-def inferPiIOS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Val → M σ Val)
-    (ty b : Expr) (inst : Inst) (slots : List Val) : M σ Val :=
+def inferPiIOS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val)
+    (inf : Expr → Frame → Val → M σ Val) (ty b : Expr) (inst : Inst) (slots : List Val) : M σ Val :=
   match eval ty ⟨inst, slots⟩ with
   | none => M.fail
   | some dom => do
     rc ty ⟨inst, slots⟩
-    let td ← inf dom
+    let td ← inf ty ⟨inst, slots⟩ dom
     let u ← sortOfS wh td
     match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
     | none => M.fail
     | some body => do
       rc b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩)
-      let tb ← inf body
+      let tb ← inf b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) body
       let w ← sortOfS wh tb
       pure (.sort (.imax u w))
 
 theorem inferPiIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {wh : Val → M σ Val}
-    {inf : Val → M σ Val} (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, IoFnS m d I inf)
+    {inf : Expr → Frame → Val → M σ Val} (hwh : ∀ d, RedFnS m d I wh)
+    (hinf : ∀ d, IoEFnS m d I inf)
     {ty b : Expr} {inst : Inst} {slots : List Val}
     (hv : (Val.pi ty b inst slots).GoodAt env d) :
     Triple I (inferPiIOS rc wh inf ty b inst slots) fun t =>
@@ -137,7 +150,7 @@ theorem inferPiIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
   rename_i dom hdom
   obtain ⟨-, hdG⟩ := hc.dom hdom
   refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
-  refine Triple.bind (hinf _ dom hdG) fun td ⟨h1, h2⟩ => ?_
+  refine Triple.bind (hinf _ _ _ dom hc.evOkDom hdom hdG) fun td ⟨h1, h2⟩ => ?_
   refine Triple.bind (sortOfS_sound (hwh _) h2 h1) fun u hs => ?_
   split
   · exact Triple.fail
@@ -145,7 +158,8 @@ theorem inferPiIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
   obtain ⟨hrb, -, hcrb, hbG⟩ := pi_open hvl hdom hbody
   refine Triple.bind (hrc _ _ _ ((hc.mono (Nat.le_succ _)).evOk (fresh_good hdG)).trim)
     fun _ _ => ?_
-  refine Triple.bind (hinf _ body hbG) fun tb ⟨h3, h4⟩ => ?_
+  refine Triple.bind (hinf _ _ _ body
+    ((hc.mono (Nat.le_succ _)).evOk (fresh_good hdG)).trim hbody hbG) fun tb ⟨h3, h4⟩ => ?_
   refine Triple.bind (sortOfS_sound (hwh _) h4 h3) fun w hbs => ?_
   refine Triple.pure ⟨?_, ⟨⟨trivial, rfl, trivial⟩, trivial⟩⟩
   rw [hcrb] at hbs
@@ -182,15 +196,16 @@ def inferProjIOS (env : Env) (wh : Val → M σ Val) (inf : Val → M σ Val)
 
 theorem inferProjIOS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
     {inf : Val → M σ Val} {guard : ProjEntry → List Level → M σ Bool}
-    (hwh : RedFnS m d I wh) (hinf : IoFnS m d I inf)
+    (hwh : RedFnS m d I wh) {s : Name} {i : Nat} {subj : Val}
+    (hinf : Triple I (inf subj) fun tp => InferIOAt m.M d subj.rb tp.rb ∧ tp.GoodAt env d)
     (hguard : ∀ entry us, Triple I (guard entry us) fun r => r = true →
       ∀ φ, ProjGuardSem env m.M φ entry us)
-    {s : Name} {i : Nat} {subj : Val} (hv : (Val.proj s i subj).GoodAt env d) :
+    (hv : (Val.proj s i subj).GoodAt env d) :
     Triple I (inferProjIOS env wh inf guard s i subj) fun t =>
       InferIOAt m.M d (Val.proj s i subj).rb t.rb ∧ t.GoodAt env d := by
   have hsubj := proj_good_inv hv
   unfold inferProjIOS
-  refine Triple.bind (hinf subj hsubj) fun tp ⟨hrow, htpG⟩ => ?_
+  refine Triple.bind hinf fun tp ⟨hrow, htpG⟩ => ?_
   split
   · rename_i hnp
     refine Triple.bind (hwh tp htpG) fun te ⟨hred, hteG⟩ => ?_
@@ -244,7 +259,7 @@ def inferIOStepS (rc : Expr → Frame → M σ Unit) (env : Env)
   | .const c us => M.lift (constType env c us)
   | .var _ ty => pure ty
   | .lam .. => M.fail
-  | .pi ty b inst slots => inferPiIOS rc wh inf ty b inst slots
+  | .pi ty b inst slots => inferPiIOS rc wh (fun _ _ => inf) ty b inst slots
   | .proj s i subj =>
     inferProjIOS env wh inf (projGuardS env wh (guardRowsS env wh inf)) s i subj
   | v =>
@@ -318,8 +333,8 @@ theorem inferIOStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, Rules
     rw [Val.rb]
     exact Infer.fvar_sound hbl.1
   · exact Triple.fail
-  · exact inferPiIOS_sound m hrc hwh hinf hv
-  · exact inferProjIOS_sound m (hwh d) (hinf d)
+  · exact inferPiIOS_sound m hrc hwh (fun d => (hinf d).toE) hv
+  · exact inferProjIOS_sound m (hwh d) (hinf d _ (proj_good_inv hv))
       (fun entry us => projGuardS_sound m hwh (guardRowsS_fn m hwh hinf)) hv
   · exact spine _ hv
 

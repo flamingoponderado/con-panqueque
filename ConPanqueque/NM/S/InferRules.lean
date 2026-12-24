@@ -177,7 +177,7 @@ def walkPS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val)
         | some dom =>
           rc ty ⟨inst, slots⟩ >>= fun _ =>
           a.2 >>= fun Ta =>
-            chk a.1 Ta dom >>= fun r =>
+            idChk chk a.1 Ta dom >>= fun r =>
               match r with
               | true =>
                 match eval b (trimFor b ⟨inst, a.1 :: slots⟩) with
@@ -193,7 +193,7 @@ def walkPS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val)
     | some dom =>
       rc ty ⟨inst, slots⟩ >>= fun _ =>
       a.2 >>= fun Ta =>
-        chk a.1 Ta dom >>= fun r =>
+        idChk chk a.1 Ta dom >>= fun r =>
           match r with
           | true =>
             match eval ty ⟨inst, (og.getD (slots, [])).1⟩ with
@@ -256,7 +256,7 @@ theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
       obtain ⟨hd1, hdG⟩ := hc.dom hdom
       refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
       refine Triple.bind hia fun Ta ⟨hTa1, hTa2⟩ => ?_
-      refine Triple.bind (hchk a Ta dom ha hdG hTa1 hTa2) fun r hr => ?_
+      refine Triple.bind (idChk_fn hchk a Ta dom ha hdG hTa1 hTa2) fun r hr => ?_
       split
       · have hcA := hr rfl
         split
@@ -291,7 +291,7 @@ theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     obtain ⟨hd1, hdG⟩ := hc.dom hdom
     refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
     refine Triple.bind hia fun Ta ⟨hTa1, hTa2⟩ => ?_
-    refine Triple.bind (hchk a Ta dom ha hdG hTa1 hTa2) fun r hr => ?_
+    refine Triple.bind (idChk_fn hchk a Ta dom ha hdG hTa1 hTa2) fun r hr => ?_
     split
     · have hcA := hr rfl
       split
@@ -426,7 +426,7 @@ def checkLamS (rc : Expr → Frame → M σ Unit) (cv : Val → Val → M σ Boo
       | some dom, some dom' =>
         rc ty ⟨inst, slots⟩ >>= fun _ =>
         rc ty' ⟨inst', slots'⟩ >>= fun _ =>
-        cv dom dom' >>= fun r =>
+        idConv cv dom dom' >>= fun r =>
           match r with
           | true =>
             match eval b (trimFor b ⟨inst, fresh (lamLevel a A slots) dom :: slots⟩),
@@ -435,7 +435,7 @@ def checkLamS (rc : Expr → Frame → M σ Unit) (cv : Val → Val → M σ Boo
               rc b (trimFor b ⟨inst, fresh (lamLevel a A slots) dom :: slots⟩) >>= fun _ =>
               rc b' (trimFor b' ⟨inst', fresh (lamLevel a A slots) dom :: slots'⟩) >>= fun _ =>
               inf b (trimFor b ⟨inst, fresh (lamLevel a A slots) dom :: slots⟩) body >>= fun Tb =>
-                rec body Tb cod
+                idChk rec body Tb cod
             | _, _ => M.fail
           | false => pure false
       | _, _ => M.fail
@@ -478,7 +478,7 @@ theorem checkLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
       obtain ⟨hd1', hdG'⟩ := hc'.dom hdom'
       refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
       refine Triple.bind (hrc _ _ _ hc'.evOkDom) fun _ _ => ?_
-      refine Triple.bind (hcv _ dom dom' hdG hdG') fun r hr => ?_
+      refine Triple.bind (idConv_fn (hcv _) dom dom' hdG hdG') fun r hr => ?_
       split
       · have hconv' := hr rfl
         split
@@ -491,7 +491,7 @@ theorem checkLamS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
             fun _ _ => ?_
           refine Triple.bind (hinf _ _ _ body
             ((hc.mono (Nat.le_succ _)).evOk (fresh_good hdG)).trim hbody hbG) fun Tb ⟨hTb1, hTb2⟩ => ?_
-          refine Triple.mono (hrec _ body Tb cod hbG hcdG hTb1 hTb2) fun r' hr' h => ?_
+          refine Triple.mono (idChk_fn (hrec _) body Tb cod hbG hcdG hTb1 hTb2) fun r' hr' h => ?_
           have hck := hr' h
           rw [hb1, hcd1, fresh_rb] at hck
           have hrb : (Val.lam ty b inst slots).rb = .lam dom.rb
