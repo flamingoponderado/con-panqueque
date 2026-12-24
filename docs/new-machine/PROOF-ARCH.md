@@ -62,7 +62,7 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/Ok.lean` | `Val.Good`, `EvalRel`, the `eval`/`evalTop` fields of `MachineSound` | done (70) |
 | `NM/Below.lean` | `Val.Below d` (a value in scope at a depth, and its closure nodes carry no `fvar`), monotone, kept by `eval`, trimming, `mkApp` and the steps | done (310) |
 | `NM/Depth.lean` | `Val.Below.vd_le`, `Val.Below.at_vd`, `fresh_below`, `Val.Below.wscoped`, the rows monotone in the depth (`RedAt.mono`, `ConvAt.mono`, `InferAt.mono`, `InferIOAt.mono`, `PtAt.mono`) | done (175) |
-| `NM/Oracle.lean` | `Oracle`, `Oracle.Sound m d` (what whnf asks of inference and conversion, at one depth), `Val.GoodAt`, `Goods`, the rows at a depth `RedAt`, `ConvAt`, `InferAt`, `InferIOAt`, `PtAt` | done (149) |
+| `NM/Oracle.lean` | `Oracle` (`conv`, `check`, `inferIO`, `isProof`, `case3`, `majorIsProof`), `Oracle.Sound m d` (what whnf asks of inference and conversion, at one depth), `Val.GoodAt`, `Goods`, the rows at a depth `RedAt`, `ConvAt`, `InferAt`, `InferIOAt`, `PtAt`, `ChkAt` | done (161) |
 | `NM/Iota.lean` | `certWalk`, `convAll`, `fireParams`, `iotaCerts`, `iotaFire` and `iotaFire_sound` (ι on a constructor major, case 3 certificates) | done (658) |
 | `NM/Lit.lean` | `litToCtor`, `reduceNat` (`Nat.succ`, binary operations), `reduceByte`, `reduceLit`, `projLit` (string and byte array literals), `strOfListVal` | done (389) |
 | `NM/Rescue.lean` | `peekCtor`, `rescueK`, `rescueEta`, `majorToCtor`, `Val.neverPi`, `InferSemIO.red` | done (401) |
@@ -70,7 +70,11 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/State.lean` | machine state, monad, `Inv`, `stable`, `mono`, supports | to do |
 | `NM/OracleKit.lean` | `InferAt.toIO`, `PtAt.of_full`, `PtAt.of_io`, `case3Static` with `case3Static_sound` | done (86) |
 | `NM/WhnfMemo.lean` | `whnfCore`, `whnf`, `unfold` WITH the memos `wcc`, `w`, `red`, `unf` over `NM/State` | to do |
-| `NM/Infer.lean` | `infer`, `infer_val`, telescopes, projection typing, `V_LAMTY` | to do |
+| `NM/InferKit.lean` | model side of the typing rules: `GradedSem`, `SameSem`, `ChkSem` lemmas (`Infer.app_chk`, `SameSem.beta`, `SameSem.zeta`, `GradedSem.lam`, `ChkSem.lam`, `ChkSem.red`, `ChkSem.of_infer`), their `…At` forms and monotonicity | done (254) |
+| `NM/InferRules.lean` | `TVal` (`val`, `lamTy`), `TClaim`, `Clo`, `litType`, `constType`, `ensureSort`, `inferPi`, `inferLam`, `walkM` (telescope walk), `inferLet`, `checkLam`, each with its soundness | done (625) |
+| `NM/Proj.lean` | `formerSortM` (walk to a sort), `projGuardM`, `inferProj` | done (270); the guard's rows (a `Prop` structure) to do |
+| `NM/Infer.lean` | `inferStep`, `inferM`/`checkM` over fuel, `infer_check_sound`, `inferM_sound` | done (150) |
+| `NM/Knot.lean` | `case3M`, `isProofM`, `majorIsProofM`, `checkValM`, `inferValM`, `stepOracle`, `stepOracle_sound`, `oracleAt`, `oracleAt_sound`, `inferTop_sound`, `ensureSortTop_sound`, `checkTop_sound` | done (290) |
 | `NM/Class.lean` | sort classes, proof flags, signature bits | to do |
 | `NM/Conv.lean`, `NM/UF.lean` | conversion, pair caches, union-find with scopes | to do |
 | `NM/Core.lean` | record driver, `nmCore : Core V`, final theorem | to do |
@@ -392,8 +396,84 @@ Not in L1 yet (unit 2 leftovers, none blocks units 3–5):
 - `Oracle.case3` and `Oracle.majorIsProof` are not implemented (unit 3: the former-sort walk
   needs `fresh`; section 10).
 
-Stage 2, not started: unit 3 (inference), unit 4 (conversion), unit 5 (driver, `nm_model`).
-**Next unit: 3**; it starts from section 10.
+Stage 2, unit 3 (done except the rows of the projection guard; `NM/Depth`, `InferKit`,
+`InferRules`, `Proj`, `Infer`, `Knot`, 1764 lines). Design and reasons in section 13.
+Everything is relative to an oracle sound at EVERY depth (`hO : ∀ d, O.Sound m d`) and to `hin`:
+
+- `Val.Below.vd_le`, `Val.Below.at_vd` (`vd v` is the least depth of `v`), `fresh_good :
+  dom.GoodAt env l → (fresh l dom).GoodAt env (l+1)`, `Val.Below.wscoped : v.Below d →
+  WScoped d v.rb`, the monotonicity of all rows (section 12).
+- Model lemmas (`NM/InferKit.lean`; from con-leche's `eval`/`WellDenoted` lemmas, no new axiom
+  of the model): `Infer.app_chk`, `SameSem.beta`, `SameSem.zeta`, `GradedSem.lam`,
+  `ChkSem.lam`, `ChkSem.red`, `ChkSem.of_infer`, `SameSem.infer`, `SameSem.chk`,
+  `CertsF.cert_chk` (`NM/Iota.lean`).
+- `inferPi_sound`, `inferLam_sound` (binder rules: the body's row is taken at `vds slots + 1`
+  from the functions' claims at that depth, the rule concludes at `vds slots`, the row is
+  moved to the caller's depth by `InferAt.mono`/`SameAt.mono`), `walkM_sound : TClaim m.M d f
+  T → Goods env d as → walkM wh inf chk T as = some T' → TClaim m.M d (mkAppN f (rbs as)) T' ∧
+  T'.GoodAt env d`, `inferLet_sound`, `checkLam_sound`, `litType_sound`, `constType_sound`,
+  `ensureSort_sound`, `formerSortM_sound : t.GoodAt env d → formerSortM wh n t = some s → ∀ φ,
+  FormerSortSem m.M φ d n t.rb s`, `projGuardM_sound : … → ∀ φ, ProjGuardSem env m.M φ entry
+  us`, `inferProj_sound`.
+- `infer_check_sound : (∀ d, O.Sound m d) → ∀ n, (∀ d, InfFn m d (inferM O env n)) ∧ (∀ d,
+  ChkFn m d (checkM O env n))`, i.e. `inferM_sound : v.GoodAt env d → inferM O env n v = some
+  T → TClaim m.M d v.rb T ∧ T.GoodAt env d` with `TClaim M d e (.val t) = InferAt M d e t.rb`
+  and `TClaim M d e (.lamTy ty b inst slots) = SameAt M d e (Val.lam ty b inst slots).rb`, and
+  for `checkM`: `ChkAt m.M d a.rb A.rb`.
+- `case3M_sound` (static part, then `IotaCase.walk_sound` on the walk), `isProofM_sound`
+  (`PtAt.of_full`), `stepOracle_sound : (∀ d, O.Sound m d) → (∀ d, ConvFn m d cv) → ∀ n d,
+  (stepOracle O env cv n).Sound m d`, `oracleAt_sound : (∀ k O, (∀ d, O.Sound m d) → ∀ d,
+  ConvFn m d (cv k O)) → ∀ k d, (oracleAt env cv k).Sound m d`. **Only `conv` is abstract.**
+- Top-level entries, in the form the record driver needs: `inferTop_sound : … eval e root =
+  some v → inferM O env n v = some (.val t) → (∀ φ d, InferSemFull m.M φ d e t.rb) ∧ ∀ d,
+  t.GoodAt env d`, `ensureSortTop_sound : … → ∀ φ d, RedSem m.M φ d t.rb (.sort u)`,
+  `checkTop_sound : … → checkValM O env n v T = some true → ∀ φ d, ChkSem m.M φ d e T.rb`.
+
+Mismatches between con-leche's lemmas and what the machine knows (unit 3):
+
+7. `Infer.lam_sound` concludes at the type `.forallE ty (bt.abstract1 d)`. The machine has no
+   value for it (it would have to abstract a value). Not forced: the lemma is not used. A
+   λ-closure's claim is `SameAt` (graded, equal to the closure), obtained from `GradedSem.lam`
+   (the first half of `lam_sound`'s proof); its two uses are `SameSem.beta` and `ChkSem.lam`.
+   New model lemmas, no algorithm change beyond section 13.
+8. `Infer.app_sound` takes `InferSemFull a ta` and `DefEqSem ta ty`. For an argument that is a
+   λ-closure there is no `ta`. It reads of the two exactly `ChkSem a ty`: `Infer.app_chk`.
+   Same at `CertsF.cert_sound` (ι's C3): `CertsF.cert_chk`; the oracle's field `inferFull` is
+   replaced by `check`.
+9. The io grade. `Infer.app_soundIO`, `Infer.proj_soundIO`, `sortSem_ofG` (so
+   `forallE_soundG`) take a `Rules.Red` derivation of the head type's reduction, used only
+   through `Red.rigid` ("a ∀ reduces to itself"). The machine has a row. NOT done: L1 has one
+   grade, the full one, and `Oracle.inferIO` is full inference (`InferAt.toIO`). A cheap grade
+   needs those three lemmas restated with "the type is syntactically the ∀, or is no ∀"
+   (`Val.neverPi`, as `InferSemIO.red` does), about 120 lines copied from con-leche, and the
+   machine test "tag is `pi`, else reduce". Until then every use of the prototype's
+   `full = false` is a full inference in L1: sound, slower, and it REJECTS where the
+   prototype's cheap grade would not look (an ill-typed argument under an `infer_only` call).
+10. `GuardRowsSem` (the projection guard's rows) contains `Rules.Red env d t (.sort u)`.
+    Usable with `t := .sort u` and `Red.refl` after `InferSemIO.red` (needs `Val.neverPi` of
+    the inferred type). The rows must be SYNTACTICALLY those of con-leche's `projGuardRows`
+    (`openPisAtFvars` from level `0`, `projGuardRowsGo` testing `hasLooseBVarB 0` of the
+    readback's body), so this walk opens binders at the counter level, not at `vd`. Not done:
+    `projGuardM` takes the rows as a parameter with the contract `RowsFn`, `inferStep`
+    instantiates it by `noRows`, so a projection out of a structure that may be a proposition
+    is an error in L1 today.
+11. `MachineSound.infer`/`inferTop` (`NM/Sem.lean`) ask a value for the type of every term.
+    A λ has none. The driver must CHECK the value against the declared type
+    (`checkTop_sound`); `AcceptsRec`'s `InferTop value vT ∧ ConvTy vT T` becomes one
+    `CheckTop value T` with the row `∀ φ d, ChkSem M φ d value T.rb`, from which
+    `rows_of_accepts` gets what it now derives from the two rows. Unit 5.
+12. `Infer.letE_sound` needs only the value typed. The declared type's sort and the check of
+    the value against it are run (control flow, as in the prototype) and their rows unused.
+
+**Next: unit 4 (conversion)**, against `oracleAt`: define `convM O env k` over the oracle `O`
+of the level below (`whnfM O env k`, `inferM O env k`, `O.conv` for recursive calls at lower
+fuel or its own fuel recursion), prove `∀ k O, (∀ d, O.Sound m d) → ∀ d, ConvFn m d (convM O
+env k)`, and `oracleAt_sound` closes the knot. It should start with: identity and
+sorts/levels, Π congruence (`DefEq.forallE_sound`, binder opened at `fresh (max vd)`, row
+moved by `ConvAt.mono`), spine congruence, lazy δ (`deltaStep_sound`), then typed λ
+congruence/η, where `ChkAt` of both sides at one Π (from `checkM`) is the natural premise of
+`ext_at_pi`. Before unit 4 or inside it: the rows of the projection guard (mismatch 10).
+Unit 5 (driver, `nm_model`) after.
 
 **Stated only:** nothing in Lean. Sections 4 (items 3, 6, 7), 6 and 7 of this note are plans.
 
@@ -420,6 +500,11 @@ Stage 2, not started: unit 3 (inference), unit 4 (conversion), unit 5 (driver, `
   (problem 2).
 
 ## 10. The oracle: the contract between weak-head reduction and units 3–4
+
+**Unit 3 changed the contract**: the field `inferFull` (and its row) is replaced by `check :
+Val → Val → Option Bool` with `a.GoodAt env d → A.GoodAt env d → O.check a A = some true →
+ChkAt m.M d a.rb A.rb` (section 13), and the knot below is implemented (`NM/Knot.lean`:
+`stepOracle`, `oracleAt`, `oracleAt_sound`); the text below is the contract as unit 2 left it.
 
 `NM/Oracle.lean`. Weak-head reduction is a function of an `Oracle` and proved for every
 oracle satisfying `Oracle.Sound m`:
@@ -574,10 +659,15 @@ LeavesBounded e`, the last two do not mention `d`, and `WScoped` is monotone
 Consequences:
 
 - A cache entry keyed by values only (`wcc`, `w`, `red`, `unf`, `ty`, `tyt`, `pos`, class
-  flags) is sound at every depth at which its key values are in scope: store the row at
-  `l = max vd(keys)` (it was produced at some `d1 ≥ l`; rows also go DOWN to `l`, since
-  `Frame l e → Frame d1 e` and the result's `Frame` is recovered from `Below`), consult at any
-  `d2 ≥ l`. The prototype's context-independent caches can be kept as designed.
+  flags) is sound at every depth above the one it was produced at: a row produced at `d1`,
+  whose key values are `Below d1`, holds at every `d2 ≥ d1`. The prototype's
+  context-independent caches can be kept as designed.
+- A consultation at `d2 < d1` (the same value met again under FEWER binders; possible, since
+  values are shared) is covered when the entry is stored at `l = max vd(keys)`: the operations
+  are functions of the values and are proved at every depth at which their inputs are in scope
+  (`whnf_sound`, `inferM_sound` hold at `l`), so the entry's row holds at `l`, hence at every
+  depth at which the keys can occur. The invariant of a table is therefore "the row holds at
+  `max vd(keys)`", and no depth is stored.
 - Downward: a row at `d` restricted to `l ≤ d` needs the RESULT to be `WScoped l` too. That is
   `GoodAt l` of the result value, which every operation proves when run on inputs `GoodAt l`
   (`whnf_sound` at `l`), so in practice the row is simply re-derived at `l = vd` of the key.
@@ -591,3 +681,86 @@ Consequences:
   `EnvWF` (stored types, values, rule right-hand sides, nested pins, projection bodies are
   `fvar`-free), from the literal data, and from the front door's `hasFvar` guard; `eval`, β, ζ,
   δ, ι keep it (subterms). The flat layer needs no run-time check.
+
+## 13. Inference as proved (unit 3): type values, checking, no `subst`
+
+**Inference is on values.** `eval` is lazy, so a node under a frame is a value (a thunk for an
+application or a `let`, a closure for a binder) and `infer(n, env)` of the prototype is
+`inferM` of that value; the `tyt` memo keyed by `(frame, node)` is a memo on thunk and closure
+values. One function, by the shape of the value (`inferStep`):
+
+| value | rule | con-leche lemma |
+|---|---|---|
+| `sort u` | `sort (succ u)` | `Infer.sort_sound` |
+| literal | `Nat`/`String`/`ByteArray`, gated on the stored-ness tests | `natLit_sound`, `strLit_sound`, `byteLit_sound` |
+| `const c us` | stored type under the instance; level count checked | `Infer.const_sound` |
+| `var l ty` | `ty` | `Infer.fvar_sound` |
+| `pi` closure | domain typed, its type reduces to a sort; body under `fresh (vds slots) dom` typed, its type reduces to a sort; `sort (imax u w)` | `Infer.forallE_sound` at depth `vds slots`, then `InferAt.mono` |
+| `lam` closure | domain as above; body under the fresh variable typed, type DISCARDED; result `lamTy` of the closure | `GradedSem.lam` at `vds slots`, then `SameAt.mono` |
+| `app h args`, thunk over an application | type of the head, then `walkM` along the argument VALUES | `Infer.app_chk`, `SameSem.beta` |
+| thunk over `let` | value typed (and checked against the declared type, which is a sort's member); body typed with the VALUE bound | `SameSem.zeta` |
+| `proj s i subj` | subject's type reduces to `s us params`; guard; the stored field type under `params, subj` | `Infer.proj_soundFull` |
+
+**Type values.** `TVal = val t | lamTy ty b inst slots`. `lamTy` is the prototype's `V_LAMTY`
+but it is NOT a value: it never enters a frame, a spine or a variable's type, and it has no
+readback. Its claim about a subject `e` is `SameAt`: `e` is graded and has the value of the
+(checked) closure, the point included. This is what problem 2 of section 7 proposed. It is
+consumed in exactly two places:
+
+1. **Applied** (`walkM`, the `lamTy` case; a β-redex in a term, e.g. `(fun x => b) a`): the
+   argument is checked against the λ's domain, the body is evaluated with the ARGUMENT bound
+   and typed (`inf body`); the result is that type value. This is section 8.1's variant B.
+   **There is no `subst` on values anywhere in L1**, so problem 1 of section 7 does not arise.
+   The row is `SameSem.beta` (β without the point condition, because the argument is known to
+   lie in the domain) and the transport of the body's claim along it.
+2. **Checked against a type** (`checkLam`; an argument position, a `let` type, the top-level
+   value): the type reduces to a Π, the domains convert, and the λ's body under a fresh
+   variable at level `lamLevel = max (vd a) (vd A) (vds slots)` is typed again and checked
+   (recursively) against the Π's codomain under the same variable. Row: `ChkSem.lam`. No Π is
+   built for the λ, no codomain value exists, `abstract1` appears nowhere.
+
+Costs relative to the prototype, to be measured there: a λ body is typed once when the λ is
+typed and once more when it is checked against a Π or applied (the prototype's `vm[w].w`
+shares the first with the second when the variable is the canonical one: an L2 memo on
+`(body frame)` recovers that, since `lamLevel` equals `vds slots` whenever the Π does not
+reach deeper than the λ).
+
+**Checking** (`ChkAt M d e A`: wherever `A` is a graded type, `e` is graded and lies in it) is
+the premise the application rule and C3 need of an argument, in place of "infer, then
+convert". `checkM a Ta A` takes the inferred type value: `val ta` → `O.conv ta A`
+(`ChkSem.of_infer`); `lamTy` → `checkLam`.
+
+**Depths.** No function takes a depth. A binder is opened at `fresh (vd …)`. The claim of
+every function is proved for all depths at once ("at every `d` at which the arguments are
+`GoodAt`"), the body's claim is used at `l + 1`, the rule concludes at `l`, and
+`InferAt.mono`/`SameAt.mono`/`ChkAt.mono` move the conclusion to the caller's depth. The
+induction is on fuel, with `∀ d` inside (`infer_check_sound`), and the oracle is sound at
+every depth (`oracleAt_sound`).
+
+**The knot** (`NM/Knot.lean`). `stepOracle O env cv n`: `conv := cv`, `check := checkValM`
+(infer, then `checkM`), `inferIO := inferValM` (the full type where it is a value; an error at
+a λ-closure, which is never a major of a rescue on a well-typed term), `isProof := isProofM`
+(full rows of the subject and of its type, sort `isAlwaysZero`; `false` at a λ-closure),
+`case3 := case3M` (`case3Static`, then `formerSortM` at a family whose stored type hides its
+sort), `majorIsProof := majorIsProofM`. `oracleAt env cv : Nat → Oracle` with `cv k O` the
+conversion at level `k` over the oracle `O` of the level below; `oracleAt_sound` needs of it
+exactly `∀ k O, (∀ d, O.Sound m d) → ∀ d, ConvFn m d (cv k O)`.
+
+### Changes fed back to the prototype (8.3)
+
+1. `V_LAMTY` is not a value and `pi_cod(V_LAMTY, x)` for `x` not the canonical variable is
+   "type the body with `x` bound" (8.1 B); `subst` is deleted.
+2. `conv_ty(V_LAMTY w, T)`: `T` must reduce to a `V_PI`; compare domains; compare
+   `infer(body of w under x)` with `pi_cod(T, x)` at ONE fresh variable `x` whose level is at
+   least `vd` of both sides and of the subject.
+3. ι's C3 is `check_arg(field, domain)` (so a λ field, e.g. `Acc.intro`'s, is certified by
+   the λ-against-Π check), not "infer then conv".
+4. One grade (mismatch 9). `infer_val` (cheap) is to be reintroduced with its own lemmas.
+5. `is_proof` is backed by FULL rows of the subject and of its type (as section 9 mismatch 6
+   asked) and answers `false` at a λ-closure.
+6. The closure nodes of every value are `fvar`-free (`Val.Below`); the front door's `hasFvar`
+   guard and `EnvWF` give it, no run-time check.
+7. `former_sort_walk` opens at `fresh (vd w)` as specified; the projection guard's row walk
+   must open at the counter level `nparams + j` (mismatch 10).
+8. The record driver checks the value against the declared type (`checkValM`), it does not
+   infer it (mismatch 11).
