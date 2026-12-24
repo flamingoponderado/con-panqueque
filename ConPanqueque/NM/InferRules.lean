@@ -1,6 +1,7 @@
 import ConPanqueque.NM.InferKit
 import ConPanqueque.NM.OracleKit
 import ConPanqueque.NM.SubstV
+import ConPanqueque.NM.SubstVs
 import ConLeche.Model.Rules.InferSoundStr
 import ConLeche.Model.Rules.InferSoundByte
 
@@ -464,16 +465,186 @@ theorem inferLam_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val
   rw [hrb]
   exact GradedSem.same (GradedSem.lam (hs1 φ) (hs2 φ) (hgr φ))
 
+/-! ## A λ-type with pending arguments (PROOF-ARCH §19.1, `NM_LSUB`) -/
+
+/-- **The origin of a λ-type in the walk**: the slots of the ROOT closure (the same node and
+instance, typed at canonical variables) and the arguments supplied so far, by level, the last
+one first.  `none`: the λ-type is its own root. -/
+abbrev Pend := Option (List Val × List (Nat × Val))
+
+theorem KOk.rb {σ : List (Nat × Val)} {D : Nat} (h : KOk σ D) : KOk (rbσ σ) D := by
+  intro lv hlv hn lv' hle
+  rw [rbσ, look_map] at hn ⊢
+  have h1 : look σ lv = none := by simpa using hn
+  rw [h lv hlv h1 lv' hle]; rfl
+
+/-- **The invariant of the walk at a λ-type with a root**: the current closure
+`(ty, b, inst, slots)` is the root `(ty, b, inst, s0)` under the pending arguments `σ`. -/
+structure PendOk {env : Env} (m : EnvModel V env) (d : Nat) (f : Expr) (ty b : Expr)
+    (inst : Inst) (slots s0 : List Val) (σ : List (Nat × Val)) : Prop where
+  rbs : rbs slots = (rbs s0).map (replFs (rbσ σ))
+  root : (Val.lam ty b inst s0).GoodAt env (vds s0)
+  good : ∀ p ∈ σ, p.2.GoodAt env d
+  cov : Cov σ (vds s0) d
+  kok : KOk σ (vds s0)
+  psem : ∀ φ, PSem m.M φ d f (Val.lam ty b inst s0).rb (rbσ σ)
+
+/-- The invariant of the walk's origin field. -/
+def PendInv {env : Env} (m : EnvModel V env) (d : Nat) (f : Expr) : TVal → Pend → Prop
+  | .lamTy ty b inst slots, some p => PendOk m d f ty b inst slots p.1 p.2
+  | _, _ => True
+
+/-- A λ-type is its own root, with no pending argument. -/
+theorem PendOk.base {env : Env} (m : EnvModel V env) {f : Expr} {ty b : Expr} {inst : Inst}
+    {slots : List Val} (hT : SameAt m.M d f (Val.lam ty b inst slots).rb)
+    (hG : (Val.lam ty b inst slots).GoodAt env d) : PendOk m d f ty b inst slots slots [] := by
+  have hld : vds slots ≤ d := by
+    have := hG.below.vd_le; rwa [Val.vd] at this
+  refine ⟨?_, ?_, ?_, fun lv hlv => Or.inl (Nat.lt_of_lt_of_le hlv hld), KOk.nil _,
+    fun φ => PSem.of_same (hT φ)⟩
+  · rw [show rbσ [] = [] from rfl, show replFs [] = id from funext replFs_nil, List.map_id]
+  · have := hG.at_vd; rwa [Val.vd] at this
+  · intro p hp; cases hp
+
+theorem pend_get {env : Env} (m : EnvModel V env) {f : Expr} {ty b : Expr} {inst : Inst}
+    {slots s0 : List Val} {σ : List (Nat × Val)} {og : Pend}
+    (hT : SameAt m.M d f (Val.lam ty b inst slots).rb)
+    (hG : (Val.lam ty b inst slots).GoodAt env d) (hI : PendInv m d f (.lamTy ty b inst slots) og)
+    (hog : og.getD (slots, []) = (s0, σ)) : PendOk m d f ty b inst slots s0 σ := by
+  cases og with
+  | none =>
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj hog
+    exact PendOk.base m hT hG
+  | some p =>
+    have e : p = (s0, σ) := hog
+    subst e
+    exact hI
+
+/-- What the two forms of the rule share, on readbacks. -/
+theorem pend_setup {env : Env} (m : EnvModel V env) {f : Expr} {ty b : Expr} {inst : Inst}
+    {slots s0 : List Val} {σ : List (Nat × Val)} {a dom dom0 body : Val}
+    (hT : SameAt m.M d f (Val.lam ty b inst slots).rb)
+    (hG : (Val.lam ty b inst slots).GoodAt env d) (hP : PendOk m d f ty b inst slots s0 σ)
+    (hdom : eval ty ⟨inst, slots⟩ = some dom) (hcA : ChkAt m.M d a.rb dom.rb)
+    (hdom0 : eval ty ⟨inst, s0⟩ = some dom0)
+    (hbody : eval b (trimFor b ⟨inst, fresh (vds s0) dom0 :: s0⟩) = some body) :
+    ∃ B : Expr, body.rb = B.instantiate1 (.fvar (vds s0) dom0.rb) ∧
+      Expr.WScoped (vds s0) (.lam dom0.rb B) ∧
+      (∀ φ, SameSem m.M φ d f (replFs (rbσ σ) (.lam dom0.rb B))) ∧
+      (∀ φ, PSem m.M φ d f (.lam dom0.rb B) (rbσ σ)) ∧
+      (∀ φ, ChkSem m.M φ d a.rb (replFs (rbσ σ) dom0.rb)) := by
+  have hc := Clo.of_lam hP.root
+  obtain ⟨hd0, hd0G⟩ := hc.dom hdom0
+  obtain ⟨hb1, -⟩ := (hc.mono (Nat.le_succ _)).body (fresh_good hd0G) hbody
+  have hrb0 : (Val.lam ty b inst s0).rb = .lam dom0.rb
+      ((b.instantiateLevelParams inst.ps inst.us).instantiateList (rbs s0) 1) := by
+    rw [Val.rb, clos_lam, hd0]
+  have hcσ : ∀ p ∈ rbσ σ, p.2.looseBVarsBounded 0 = true :=
+    rbσ_closed fun p hp => (hP.good p hp).wf
+  have hbl := hP.root.below
+  rw [Val.Below] at hbl
+  have hrbS : (Val.lam ty b inst slots).rb = replFs (rbσ σ) (Val.lam ty b inst s0).rb := by
+    rw [Val.rb, Val.rb, hP.rbs]
+    exact (replFs_clos hcσ inst hbl.1 (rbs_closed s0 hc.wfs)).symm
+  have hdomrb : dom.rb = replFs (rbσ σ) dom0.rb := by
+    rw [((Clo.of_lam hG).dom hdom).1, hd0, hP.rbs]
+    exact (replFs_clos hcσ inst hc.fty (rbs_closed s0 hc.wfs)).symm
+  have hwl := hP.root.below.wscoped _
+  have hps := hP.psem
+  rw [hrbS, hrb0] at hT
+  rw [hrb0] at hwl hps
+  rw [hdomrb] at hcA
+  refine ⟨_, ?_, hwl, hT, hps, hcA⟩
+  rw [hb1, fresh_rb]
+
+/-- **The type of a λ-type with pending arguments, applied** (PROOF-ARCH §19.1): the ROOT's
+body is typed under the root's canonical variable (a claim at depth `vds s0 + 1`), and the
+pending arguments and the new one are substituted at once.  Here the body's type is a value. -/
+theorem lamTy_substs_val {env : Env} (m : EnvModel V env) {f : Expr} {ty b : Expr} {inst : Inst}
+    {slots s0 : List Val} {σ : List (Nat × Val)} {a dom dom0 body t : Val}
+    (hT : SameAt m.M d f (Val.lam ty b inst slots).rb)
+    (hG : (Val.lam ty b inst slots).GoodAt env d) (hP : PendOk m d f ty b inst slots s0 σ)
+    (ha : a.GoodAt env d)
+    (hdom : eval ty ⟨inst, slots⟩ = some dom) (hcA : ChkAt m.M d a.rb dom.rb)
+    (hdom0 : eval ty ⟨inst, s0⟩ = some dom0)
+    (hbody : eval b (trimFor b ⟨inst, fresh (vds s0) dom0 :: s0⟩) = some body)
+    (hTb : InferAt m.M (vds s0 + 1) body.rb t.rb) (hTbG : t.GoodAt env (vds s0 + 1)) :
+    InferAt m.M d (.app f a.rb) (substVs ((vds s0, a) :: σ) t).rb ∧
+      (substVs ((vds s0, a) :: σ) t).GoodAt env d := by
+  obtain ⟨B, hb1, hwl, hS, hps, hc⟩ := pend_setup m hT hG hP hdom hcA hdom0 hbody
+  have hgood : ∀ p ∈ (vds s0, a) :: σ, p.2.GoodAt env d := by
+    intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact ha
+    · exact hP.good p hp
+  obtain ⟨e1, e2⟩ := Val.substs_good hgood (hP.cov.cons (Nat.le_refl _) a) hTbG
+  refine ⟨?_, e2⟩
+  have hws := e2.below.wscoped _
+  rw [e1, rbσ_cons] at hws ⊢
+  rw [hb1] at hTb
+  exact fun φ => Infer.app_lam_substs (hS φ) (hps φ) hwl (hc φ) (hTb φ)
+    ((hP.kok.cons (Nat.le_refl _) a).rb) hws
+
+/-- The same where the root body's type is that of a λ-closure: it is the new root. -/
+theorem lamTy_substs_lam {env : Env} (m : EnvModel V env) {f : Expr} {ty b : Expr} {inst : Inst}
+    {slots s0 : List Val} {σ : List (Nat × Val)} {a dom dom0 body : Val}
+    {ty' b' : Expr} {inst' : Inst} {slots' : List Val}
+    (hT : SameAt m.M d f (Val.lam ty b inst slots).rb)
+    (hG : (Val.lam ty b inst slots).GoodAt env d) (hP : PendOk m d f ty b inst slots s0 σ)
+    (ha : a.GoodAt env d)
+    (hdom : eval ty ⟨inst, slots⟩ = some dom) (hcA : ChkAt m.M d a.rb dom.rb)
+    (hdom0 : eval ty ⟨inst, s0⟩ = some dom0)
+    (hbody : eval b (trimFor b ⟨inst, fresh (vds s0) dom0 :: s0⟩) = some body)
+    (hTb : SameAt m.M (vds s0 + 1) body.rb (Val.lam ty' b' inst' slots').rb)
+    (hTbG : (Val.lam ty' b' inst' slots').GoodAt env (vds s0 + 1)) :
+    SameAt m.M d (.app f a.rb)
+        (Val.lam ty' b' inst' (substVss ((vds s0, a) :: σ) slots')).rb ∧
+      (Val.lam ty' b' inst' (substVss ((vds s0, a) :: σ) slots')).GoodAt env d ∧
+      PendOk m d (.app f a.rb) ty' b' inst' (substVss ((vds s0, a) :: σ) slots') slots'
+        ((vds s0, a) :: σ) := by
+  obtain ⟨B, hb1, hwl, hS, hps, hc⟩ := pend_setup m hT hG hP hdom hcA hdom0 hbody
+  have hgood : ∀ p ∈ (vds s0, a) :: σ, p.2.GoodAt env d := by
+    intro p hp
+    rcases List.mem_cons.mp hp with rfl | hp
+    · exact ha
+    · exact hP.good p hp
+  have hcov := hP.cov.cons (Nat.le_refl _) a
+  obtain ⟨e1, e2⟩ := Val.substs_good hgood hcov hTbG
+  have e0 : substVs ((vds s0, a) :: σ) (.lam ty' b' inst' slots') =
+      .lam ty' b' inst' (substVss ((vds s0, a) :: σ) slots') := by rw [substVs]
+  rw [e0] at e1 e2
+  have hws := e2.below.wscoped _
+  rw [e1, rbσ_cons] at hws
+  rw [hb1] at hTb
+  have hboth := fun φ => SameSem.app_lam_substs (hS φ) (hps φ) hwl (hc φ) (hTb φ)
+    ((hP.kok.cons (Nat.le_refl _) a).rb) hws
+  have hle : vds slots' ≤ vds s0 + 1 := by
+    have := hTbG.below.vd_le; rwa [Val.vd] at this
+  have hw' := hTbG.wf
+  have hr' := hTbG.res
+  have hb' := hTbG.below
+  rw [Val.WF] at hw'
+  rw [Val.Res] at hr'
+  rw [Val.Below] at hb'
+  refine ⟨?_, e2, (substssOk hgood hcov slots' hw'.2 hr'.2 hb'.2).rb, ?_, hgood,
+    hP.cov.cons hle a, hP.kok.cons hle a, ?_⟩
+  · rw [e1, rbσ_cons]; exact fun φ => (hboth φ).1
+  · have := hTbG.at_vd; rwa [Val.vd] at this
+  · rw [rbσ_cons]; exact fun φ => (hboth φ).2
+
 /-! ## The telescope walk -/
 
 /-- **The type of a head applied to argument VALUES**: at a type value, reduce to a `∀`, check
 the argument against the domain, continue at the codomain under the argument; at the type of a
-λ-closure, check the argument against the λ's domain, type the body under the closure's
-canonical variable and substitute the argument for it in that type value (`lamTy_subst`). -/
-def walkM (wh : Val → Option Val) (inf : Val → Option TVal)
-    (chk : Val → TVal → Val → Option Bool) : TVal → List Val → Option TVal
-  | T, [] => some T
-  | .val t, a :: as =>
+λ-closure, check the argument against the λ's domain, type the body of the closure's ROOT
+under the root's canonical variable and substitute the pending arguments and this one for the
+canonical variables in that type value, at once (`lamTy_substs_val`, `lamTy_substs_lam`).  A
+λ-type that is not a substitution instance made by this walk is its own root, and the rule is
+then that of §17.1 (`lamTy_subst`). -/
+def walkP (wh : Val → Option Val) (inf : Val → Option TVal)
+    (chk : Val → TVal → Val → Option Bool) : TVal → Pend → List Val → Option TVal
+  | T, _, [] => some T
+  | .val t, _, a :: as =>
     match wh t with
     | some (.pi ty b inst slots) =>
       match eval ty ⟨inst, slots⟩, inf a with
@@ -481,37 +652,55 @@ def walkM (wh : Val → Option Val) (inf : Val → Option TVal)
         match chk a Ta dom with
         | some true =>
           match eval b (trimFor b ⟨inst, a :: slots⟩) with
-          | some t' => walkM wh inf chk (.val t') as
+          | some t' => walkP wh inf chk (.val t') none as
           | none => none
         | _ => none
       | _, _ => none
     | _ => none
-  | .lamTy ty b inst slots, a :: as =>
+  | .lamTy ty b inst slots, og, a :: as =>
     match eval ty ⟨inst, slots⟩, inf a with
     | some dom, some Ta =>
       match chk a Ta dom with
       | some true =>
-        match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
-        | some body =>
-          match inf body with
-          | some Tb => walkM wh inf chk (Tb.subst (vds slots) a) as
+        match eval ty ⟨inst, (og.getD (slots, [])).1⟩ with
+        | some dom0 =>
+          match eval b (trimFor b ⟨inst, fresh (vds (og.getD (slots, [])).1) dom0 ::
+              (og.getD (slots, [])).1⟩) with
+          | some body =>
+            match inf body with
+            | some (.val t) =>
+              walkP wh inf chk
+                (.val (substVs ((vds (og.getD (slots, [])).1, a) :: (og.getD (slots, [])).2) t))
+                none as
+            | some (.lamTy ty' b' inst' slots') =>
+              walkP wh inf chk
+                (.lamTy ty' b' inst'
+                  (substVss ((vds (og.getD (slots, [])).1, a) :: (og.getD (slots, [])).2) slots'))
+                (some (slots', (vds (og.getD (slots, [])).1, a) :: (og.getD (slots, [])).2)) as
+            | none => none
           | none => none
         | none => none
       | _ => none
     | _, _ => none
 
-theorem walkM_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
+/-- The walk from a head's type value. -/
+def walkM (wh : Val → Option Val) (inf : Val → Option TVal)
+    (chk : Val → TVal → Val → Option Bool) (T : TVal) (as : List Val) : Option TVal :=
+  walkP wh inf chk T none as
+
+theorem walkP_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
     {inf : Val → Option TVal} {chk : Val → TVal → Val → Option Bool}
     (hwh : RedFn m d wh) (hinf : ∀ d, InfFn m d inf) (hchk : ChkFn m d chk) :
-    ∀ (as : List Val) (T T' : TVal) (f : Expr), TClaim m.M d f T → T.GoodAt env d →
-      Goods env d as → walkM wh inf chk T as = some T' →
+    ∀ (as : List Val) (T : TVal) (og : Pend) (T' : TVal) (f : Expr), TClaim m.M d f T →
+      T.GoodAt env d → PendInv m d f T og →
+      Goods env d as → walkP wh inf chk T og as = some T' →
       TClaim m.M d (Expr.mkAppN f (rbs as)) T' ∧ T'.GoodAt env d
-  | [], T, T', f, hT, hG, _, h => by
-    cases T <;> (rw [walkM] at h; obtain rfl := Option.some.inj h; exact ⟨hT, hG⟩)
-  | a :: as, .val t, T', f, hT, hG, has, h => by
+  | [], T, og, T', f, hT, hG, _, _, h => by
+    cases T <;> (rw [walkP] at h; obtain rfl := Option.some.inj h; exact ⟨hT, hG⟩)
+  | a :: as, .val t, og, T', f, hT, hG, _, has, h => by
     have ha := has a List.mem_cons_self
     have hrest : Goods env d as := fun x hx => has x (List.mem_cons_of_mem _ hx)
-    rw [walkM] at h
+    rw [walkP] at h
     split at h
     · rename_i ty b inst slots hw
       obtain ⟨hred, hpG⟩ := hwh t _ hG hw
@@ -534,16 +723,20 @@ theorem walkM_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
               show InferAt m.M d (.app f a.rb) t'.rb
               rw [hb1]
               exact fun φ => Infer.app_chk (hT φ) (hred φ) (hcA φ)
-            exact walkM_sound m hwh hinf hchk as (.val t') T' (.app f a.rb) hrow hbG hrest h
+            exact walkP_sound m hwh hinf hchk as (.val t') none T' (.app f a.rb) hrow hbG
+              trivial hrest h
           · exact nomatch h
         · exact nomatch h
       · exact nomatch h
     · exact nomatch h
-  | a :: as, .lamTy ty b inst slots, T', f, hT, hG, has, h => by
+  | a :: as, .lamTy ty b inst slots, og, T', f, hT, hG, hI, has, h => by
     have ha := has a List.mem_cons_self
     have hrest : Goods env d as := fun x hx => has x (List.mem_cons_of_mem _ hx)
     have hc := Clo.of_lam hG
-    rw [walkM] at h
+    rw [walkP] at h
+    generalize hog : og.getD (slots, []) = p at h
+    obtain ⟨s0, σ⟩ := p
+    have hP : PendOk m d f ty b inst slots s0 σ := pend_get m hT hG hI hog
     split at h
     · rename_i dom Ta hdom hTa
       obtain ⟨hd1, hdG⟩ := hc.dom hdom
@@ -552,16 +745,34 @@ theorem walkM_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
       · rename_i hck
         have hcA := hchk a Ta dom ha hdG hTa1 hTa2 hck
         split at h
-        · rename_i body hbody
+        · rename_i dom0 hdom0
           split at h
-          · rename_i Tb hTb
-            obtain ⟨hTb1, hTb2⟩ := hinf _ body Tb (lamTy_body hG hdom hbody) hTb
-            obtain ⟨h1, h2⟩ := lamTy_subst m hT hG ha hdom hcA hbody hTb1 hTb2
-            exact walkM_sound m hwh hinf hchk as _ T' (.app f a.rb) h1 h2 hrest h
+          · rename_i body hbody
+            have hbG := lamTy_body hP.root hdom0 hbody
+            split at h
+            · rename_i t hTb
+              obtain ⟨hTb1, hTb2⟩ := hinf _ body _ hbG hTb
+              obtain ⟨h1, h2⟩ :=
+                lamTy_substs_val m hT hG hP ha hdom hcA hdom0 hbody hTb1 hTb2
+              exact walkP_sound m hwh hinf hchk as (.val _) none T' (.app f a.rb) h1 h2 trivial hrest h
+            · rename_i ty' b' inst' slots' hTb
+              obtain ⟨hTb1, hTb2⟩ := hinf _ body _ hbG hTb
+              obtain ⟨h1, h2, h3⟩ :=
+                lamTy_substs_lam m hT hG hP ha hdom hcA hdom0 hbody hTb1 hTb2
+              exact walkP_sound m hwh hinf hchk as (.lamTy _ _ _ _) (some (_, _)) T' (.app f a.rb) h1 h2 h3 hrest h
+            · exact nomatch h
           · exact nomatch h
         · exact nomatch h
       · exact nomatch h
     · exact nomatch h
+
+theorem walkM_sound {env : Env} (m : EnvModel V env) {wh : Val → Option Val}
+    {inf : Val → Option TVal} {chk : Val → TVal → Val → Option Bool}
+    (hwh : RedFn m d wh) (hinf : ∀ d, InfFn m d inf) (hchk : ChkFn m d chk)
+    (as : List Val) (T T' : TVal) (f : Expr) (hT : TClaim m.M d f T) (hG : T.GoodAt env d)
+    (has : Goods env d as) (h : walkM wh inf chk T as = some T') :
+    TClaim m.M d (Expr.mkAppN f (rbs as)) T' ∧ T'.GoodAt env d :=
+  walkP_sound m hwh hinf hchk as T none T' f hT hG (by cases T <;> trivial) has h
 
 /-! ## `let` -/
 

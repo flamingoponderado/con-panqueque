@@ -279,6 +279,30 @@ def allF : Expr := .forallE (arrow prop prop) (.app (.bvar 0) (.bvar 1))
   (.lam prop (.lam allF (.app (.lam (arrow prop prop) (.app (.bvar 1) (.bvar 0)))
     (.lam prop (arrow (.bvar 0) (.bvar 1)))))) == ("", "")
 
+/-! ### §19.1: a λ-type with pending arguments (one simultaneous substitution, `NM_LSUB`) -/
+
+/-- `∀ P Q : Prop, P → Q → P`. -/
+def kPQ : Expr := .forallE prop (.forallE prop (arrow (.bvar 1) (arrow (.bvar 1) (.bvar 3))))
+/-- `fun (A B : Prop) (x : A) (y : B) => bvar i`. -/
+def sel (i : Nat) : Expr := .lam prop (.lam prop (.lam (.bvar 1) (.lam (.bvar 1) (.bvar i))))
+-- four arguments, each living at the level of a canonical variable of the root chain
+-- (the outer `P Q h k` are the levels 0..3, the canonical variables too), and SWAPPED, so a
+-- sequential substitution would capture: `fun P Q h k => (fun A B x y => y) Q P k h : P`
+#guard both kPQ (.lam prop (.lam prop (.lam (.bvar 1) (.lam (.bvar 1)
+  (.app (.app (.app (.app (sel 0) (.bvar 2)) (.bvar 3)) (.bvar 0)) (.bvar 1)))))) == ("", "")
+-- the same returning `x : A = Q`: not `P`
+#guard both kPQ (.lam prop (.lam prop (.lam (.bvar 1) (.lam (.bvar 1)
+  (.app (.app (.app (.app (sel 1) (.bvar 2)) (.bvar 3)) (.bvar 0)) (.bvar 1)))))) == ("F", "F")
+-- the third argument is checked against the domain under the pending arguments (`A := Q`):
+-- `h : P` is refused
+#guard both kPQ (.lam prop (.lam prop (.lam (.bvar 1) (.lam (.bvar 1)
+  (.app (.app (.app (.app (sel 0) (.bvar 2)) (.bvar 3)) (.bvar 1)) (.bvar 1)))))) == ("E", "E")
+-- nested multi-argument redexes: `fun P h => (fun A (x : A) => (fun B (y : B) => y) A x) P h`
+#guard both idPP (.lam prop (.lam (.bvar 0)
+  (.app (.app (.lam prop (.lam (.bvar 0)
+    (.app (.app (.lam prop (.lam (.bvar 0) (.bvar 0))) (.bvar 1)) (.bvar 0)))) (.bvar 1))
+    (.bvar 0)))) == ("", "")
+
 /-! ### §17.2: closure congruence (`sameClos`), the rule itself and through the front door -/
 
 /-- `fun X => Q (fun y => X)` with `Q` at index `q`: its body holds the closure node
