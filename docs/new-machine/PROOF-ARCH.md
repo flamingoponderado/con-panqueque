@@ -601,16 +601,10 @@ Stage 2, unit 6 (completeness of the memo-free machine; `NM/Proj` rows, `NM/Unit
 - Replay of con-leche's e2e fixtures through `checkRecord` (theorem and definition records;
   the other kinds are installed unchecked): see `NM/Smoke.lean`.
 
-**Next**: (1) the guard rows (mismatch 10): until then `inferM` ERRS on every projection out
-of a structure that may be a proposition (`h.1` of a conjunction), which is the largest
-completeness hole of L1; the machine has to walk the constructor's type as VALUES (domains
-under `fresh j dom` at the counter level `j`), infer each field domain, and the proof has to
-show that those readbacks are syntactically the rows of con-leche's `projGuardRows`
-(`openPisAtFvars`; a lemma of the kind of `instantiateList_reverse_eq_instSpine`); (2) S8
-unit-like η and S6 through `moreStep` (`NM/ConvEta.lean`), partial-constructor S7; the cheap
-grade (mismatch 9);
-(3) the memo tables (`NM/State`, `WhnfMemo`, `pos`/`neg`, union-find) with a real `Inv`,
-`stable`, `mono`; (4) L2.
+**Next** (after unit 6: guard rows, S6/S8/partial S7, the io grade, closed-side `Nat`
+acceleration and `NM/Smoke.lean` are done): (1) the memo tables and union-find as L1 state,
+planned in section 15, which also unblocks the budgeted probes; (2) `is_proof` at the cheap
+grade (mismatch 6); (3) L2.
 
 (Unit 5's own starting note, kept:) **unit 5 (record driver)**: `checkRecord` over `machineOracle`, front-door guards
 (PROTOTYPE-SPEC B.3), `checkTop_sound` for the value, `nm_ensureSort_sound` for the declared
@@ -1069,3 +1063,204 @@ proves at that level, and moves the claim up by `ConvAt.mono`/`TcAt.mono`/`EqUAt
     `d = pi_dom(tele)`, need `is_prop_type(d)` or `unit_like(d, fuel-1)`, `tele = pi_cod(tele,
     fresh(vd(tele), d))`. `is_prop_type(d)`: `s = infer_val_full(d)` is a type value and
     `whnf(s)` is a sort that is zero at every valuation.
+
+## 15. Stage 3 plan: memo tables and union-find as L1 state (plan only; nothing below is proved)
+
+Goal: replace `St := Unit` in `nmCore` (`NM/Core.lean`) by the machine's tables, with a real
+`Inv`, `stable`, `mono`, so that L1 is the function the Pancake program refines INCLUDING its
+caches, and so that the exponential cost of the memo-free machine (section 9: `proj_share`
+does not finish; fuel 24 to 40 on fixtures the prototype checks in microseconds) disappears.
+
+### 15.1 Shape
+
+Values stay the inductive `Val`; a table is a finite map keyed by values (L2 turns keys into
+ids; "the id determines the value" is L2's interning invariant and is not stated here).
+
+```lean
+structure St where
+  wcc : List (Val × Val)                 -- cheap whnf_core memo
+  w   : List (Val × Val)                 -- whnf memo
+  red : List (Val × Val)                 -- unfold memo (δ reduct of a constant-headed spine)
+  ty  : List (Val × Val)                 -- infer_val, io grade
+  tyf : List (Val × TVal)                -- inferM, full grade (the prototype's VF_FULL + tyt)
+  pos : List (Val × Val × Option Val)    -- typed positive verdicts, KEYED WITH THEIR TYPE
+  neg : List (Val × Val × Option Val)    -- negative verdicts (no claim)
+  cls : List (Val × Bool)                -- VF_CLASS: true = proof
+  uf  : List (Val × Val × Nat)           -- parent links, each with its scope stamp
+  burn : Nat                             -- probe counters (15.6)
+```
+
+Every operation becomes `Nat → St → … → Option (α × St)` (fuel, state in, state out); `none`
+= error or out of fuel and the caller keeps the state it had (a failed run writes nothing the
+caller sees, as `conv_t` step 5 "ERR propagates, nothing recorded").
+
+Invariant: `St.Inv env M st : Prop` is the conjunction of the per-table statements of 15.2.
+Each is "for every entry, at `l := max vd` of the entry's key values, the keys are `GoodAt
+env l` and the entry's row holds at `l` with `GoodAt env l` results". No depth is stored
+(section 12).
+
+### 15.2 Invariant per table
+
+| table | entry | invariant of the entry (`l` = max `vd` of the key values) |
+|---|---|---|
+| `wcc` | `(v, r)` | `v.GoodAt env l`, `r.GoodAt env l`, `RedAt M l v.rb r.rb` |
+| `w` | `(v, r)` | the same |
+| `red` | `(v, r)` | the same (the unconditional `RedAtU` is available from `Red.delta_soundU` but nothing needs it) |
+| `ty` | `(v, t)` | `v.GoodAt env l`, `t.GoodAt env l`, `InferIOAt M l v.rb t.rb` |
+| `tyf` | `(v, T)` | `v.GoodAt env l`, `T.GoodAt env l`, `TClaim M l v.rb T` |
+| `pos` | `(a, b, A)` | all three `GoodAt env l`, `TcAt M l a.rb b.rb (A.map rb)` |
+| `neg` | any | `True` |
+| `cls` | `(v, true)` | `v.GoodAt env l`, `PtAt M l v.rb`; `(v, false)`: `True` |
+| `uf` | `(a, p, s)` | 15.4 |
+| `burn` | | `True` |
+
+Reading an entry at depth `d`: the caller has `v.GoodAt env d`, so `l ≤ d` (`Val.Below.vd_le`, `NM/Depth.lean`) and the row moves up by
+`RedAt.mono`, `InferIOAt.mono`, `TClaim.mono`, `TcAt.mono`, `PtAt.mono`, `GoodAt.mono`.
+Writing an entry at depth `d ≥ l`: the operation's soundness theorem is applied at `l`, not at
+`d`. For that the theorems must be available at `l` for inputs that are `GoodAt env d` and
+have `vd ≤ l`: needs `GoodAt env d → vd v ≤ l → GoodAt env l` (downward on the VALUE, true:
+`Below` is the only depth-dependent part of `GoodAt` and is exactly "every variable level
+`< d`", which `vd` measures). `Val.Below.at_vd` (`NM/Depth.lean`) is the `Below` half; the wrapper `Val.GoodAt.lower`
+is to be added and is syntactic. For `pos`, `A` may have `vd A > max (vd a) (vd b)`: `l`
+includes `vd A`, so the entry is read only where `A` is in scope, which is where it is asked.
+
+**Typed verdicts are keyed with their type.** `TcAt M d a b (some A)` is the claim "wherever
+both are members of `A`, equal" (ConvKit); it does not imply `TcAt … none` nor `TcAt … (some
+A')`. So the key of `pos` is `(a, b, A)` up to symmetry in `(a, b)`. The prototype's `pos`
+key is the pair with a mode bit (ST): to be changed to carry the type value id, or the bit
+has to be given the reading "at the common inferred type", which L1 does not have. Fed back
+as item 15.7(a). Lookup rule: an untyped entry `(a, b, none)` answers every query (`ConvAt.tc`,
+ConvKit: the untyped claim gives every typed one);
+a typed entry answers only the query with the identical type value.
+
+### 15.3 `stable` and `mono` (retention across declarations)
+
+- `stable : AgreeOn env M M' → Inv env M st → Inv env M' st`. Each row is a `∀ φ, …Sem M φ d
+  …` whose terms resolve in `env` (`GoodAt` contains `Val.Res env`, so `Supp env` of the
+  readbacks). `NM/Sem.lean` has `RedRow.agree`, `ConvRow.agree`, `EqRow.agree`,
+  `InferRow.agree` for the all-depth rows; the `…At` forms are the same proofs at one depth
+  (restate, about 10 lines each). New: `InferIOAt.agree`, `TClaim.agree`, `TcAt.agree`,
+  `PtAt.agree`: `TcSem`, `ChkSem`, `PropPt` are built from `eval`, `WellDenoted`, `FvarsOk`
+  only, all of which have `…_congr_M` under `AgreeOn` given resolution (`eval_congr_M`,
+  `WD_congr_M`, `fvarsOk_congr`). Estimate 150 lines.
+- `mono : (fresh constants) → Inv env M st → Inv (env.pushDelta L Q) M st`. The rows do not
+  mention `env`; only `GoodAt env l` does, through `Val.Res env` and through `Clo`'s reference
+  to stored data. `Val.Res.mono` (`NM/Res.lean:144`) and `Ress.mono` exist. To add:
+  `Val.GoodAt.push`, `TVal.GoodAt.push` (wrappers).
+- What does NOT survive a declaration and must be cleared or excluded: nothing by soundness.
+  `find?` on a stored name is stable under `pushDelta` of fresh names, so `red` entries stay
+  the δ reducts. Entries that say "stuck" (`wcc`/`w` entry equal to its key) stay TRUE as
+  equations but stop being the machine's answer if a later declaration made the head
+  reducible; that cannot happen (a name that resolved keeps its record; a name that did not
+  resolve is not in a `Res` value). So retention is sound with no flush, and `flush` (`st :=
+  init`) is sound trivially (`init_inv`). The flush policy is therefore unconstrained.
+
+### 15.4 Union-find, restricted as SEMANTICS §3.4 requires
+
+`ConvAt`/`TcAt` are not transitive (leaves, grading, the point). The class relation is over
+UNCONDITIONAL equations and is consulted only where every member is placed:
+
+- Edge invariant, entry `(a, p, s)` with stamp `s`: `a.GoodAt env s`, `p.GoodAt env s`,
+  `EqUAt M s a.rb p.rb` (`DefEqSemU`: equal values at every valuation that frames and places
+  both, with no grading premise), and both are GRADED there: `GradedAt M s a.rb`, `GradedAt M
+  s p.rb` (InferKit). The stamp is a depth, not a context-trie node: variables are `(level,
+  type)` pairs and a row quantifies over every `σ` placing its own leaves, so "a context
+  containing every leaf of every member" is "depth ≥ `s`" together with `Below s`.
+- Class soundness (`uf_sound`, `NM/Sem.lean:424`, restated at a depth): if `find a = find b`
+  along edges with stamps `≤ d`, then `EqUAt M d a.rb b.rb`. Proof: induction on the path;
+  transitivity of `DefEqSemU` needs every middle term framed, placed and graded at the
+  valuation, which is the edge invariant moved up by `EqUAt.mono`/`GradedAt.mono`; "placed"
+  (`FvarsOk` of a middle term at a `σ` that places only `a` and `b`) is the first of
+  SEMANTICS' three failures and is why a class with an OPEN member needs more than the stamp:
+  the middle term's leaves must be leaves of the query. Two options, to be chosen by
+  measurement:
+  - (U0, the prototype today, PO-23) union only when `vd a = 0 ∧ vd b = 0`: no leaves at
+    all, `s = 0`, the lemma is `uf_sound` as it stands. The prototype measured 2.2 % of
+    positive verdicts closed and upgradable.
+  - (U1, scoped) allow open members; `find` follows only edges whose stamp is `≤` the query's
+    depth AND whose members' leaves are among the variables below the stamp IN THE SAME
+    CONTEXT. Levels do not identify a context (two branches reuse level `3` with different
+    types), but a variable VALUE is `(level, type value)`, so "same context" is "the variable
+    values agree", i.e. `LeavesSub` of readbacks. The checkable form: every edge stores the
+    pair's `vd` and the machine consults it only while the binder stack that produced it is
+    still open (a stamp = a counter incremented at every `fresh`, popped classes are dropped).
+    The invariant then is "every live edge's members are `GoodAt` the current stack", and
+    `FvarsOk` of the middle terms follows from the stack's own placement, which the callers
+    have (they are under those binders). This needs the conversion claims restated with the
+    binder stack as an explicit parameter, which L1 does not have today (rows are context
+    free). Cost estimate 600 to 900 lines; do it only if the measurement (63 % of upgradable
+    verdicts are open) holds on the new machine.
+- Which successes may be unioned (the caller's obligation `UP`): the verdict must upgrade to
+  `EqUAt` and both sides must be graded. From ConvKit/Sem: two graded types
+  (`eq_of_conv_types`); two graded members of one type that is not a proposition, or any two
+  members of one type (`eq_of_conv_sameTy`); argument pairs of a spine that is nowhere the
+  point (`args_sameTy`). In L1 terms: a `convT … (some A)` success where both sides were
+  CHECKED against `A` (`ChkAt`), and `convU` successes between type values that came out of
+  `inferM` (`TVal.val` of a `TClaim`, which is `WellDenotedTy`). A success between arguments
+  of a proof-headed spine, or one reached through a reduct of a possible proof, is not
+  unioned; it goes to `pos` only.
+- Consultation sites: `conv_t` step 2 and `conv_main` step 3 may answer `true` from a class
+  only for a query whose own claim is implied by `EqUAt`: every `TcAt`/`ConvAt` query is
+  (the unconditional equation is stronger). `same_closure` comparing frame entries by `uf_eq`
+  is sound for the same reason provided the closure rule itself is (it is `rb`-congruence:
+  equal values slot by slot give equal `eval` of one node, `eval_congr_ρ`; grading of the
+  two closures is the callers').
+
+### 15.5 Order of work and the theorem
+
+1. `NM/State.lean`: `St`, lookups, `St.Inv`, `init_inv`, `Inv.stable`, `Inv.mono`, the
+   `…At.agree` lemmas, `Val.GoodAt.lower`. No machine change. (400 lines.)
+2. State-passing reduction: `whnfCoreM`, `whnfM`, `unfold` thread `St`, read and write `wcc`,
+   `w`, `red`. Statement, replacing `RedFn`:
+   `RedFnS m d f := ∀ st v r st', St.Inv env m.M st → v.GoodAt env d → f st v = some (r, st')
+   → RedAt m.M d v.rb r.rb ∧ r.GoodAt env d ∧ St.Inv env m.M st'`.
+   The oracle `O` becomes state-passing too (`O.conv : St → Val → Val → Option (Bool × St)`)
+   and `Oracle.Sound` gains the `Inv` in and out. The existing step lemmas (`whnfCoreStep`
+   and so on) take their recursive calls as functions with a `RedFn` hypothesis; they are
+   reused by instantiating the function at the current state and carrying `Inv` through a
+   `bind` lemma: `RedFnS` composed with a pure step gives `RedFnS`. Risk: the steps call
+   their arguments several times in sequence, so each step's proof must be re-run in the
+   state monad; expect to restate, not reuse, about half of `Whnf*.lean` (1.5k lines).
+3. Inference with `ty`, `tyf`, `cls`.
+4. Conversion with `pos`, `neg`.
+5. `uf` in form U0, then measure for U1.
+6. `burn` and the probes (15.6).
+7. `nmCore` with `St := NM.St`, `Inv env M st := St.Inv env M st`, `Run env st cv value isThm
+   st' := ∃ k n, checkRecordS env k n st cv value isThm = some (true, st')`, and
+
+```lean
+theorem checkRecordS_sound (m : EnvModel V env) (hoff : OffBase env m.M)
+    (hinv : St.Inv env m.M st) (h : checkRecordS env k n st cv value isThm = some (true, st')) :
+    HeaderGuards env cv ∧ ValueGuards env cv value ∧ ValueRows m.M cv value ∧
+      (isThm = true → PropRows m.M cv) ∧ St.Inv env m.M st'
+```
+
+   `nm_model` is then `core_model (nmCore V) h` unchanged, with `st' : NM.St`.
+
+The oracle knot (`machineOracle env k`, section 10) is by recursion on the level `k` with
+the state threaded through; `Inv` does not depend on `k`, so entries written at one level are
+read at another: that is the point of the tables and needs no lemma beyond `Inv` itself.
+
+### 15.6 Budgets as state (unblocks the second half of `NM_NATOPEN`, `args_conv_probe`, `spf`)
+
+A probe is a run whose FAILURE is turned into a verdict ("budget out: not applicable"). With
+a single failure signal the machine's answer would depend non-monotonically on the
+termination fuel (section 9, `NM_NATOPEN`). Plan: results are `Option (Res α × St)` with `Res
+α := ok a | out`; `none` stays "error or termination fuel exhausted" and is never caught;
+`out` is produced only by the decrement of `st.burn` reaching zero inside a probe and is
+caught only by the probe's caller, which restores `burn` and continues with the rule's
+fallback. Soundness is unaffected (an `out` carries no claim, the state it returns satisfies
+`Inv` because every write before it was sound). L1/L2 correspondence: `burn` is real machine
+state in the prototype (`budget`, 256 steps), so the refinement is exact.
+
+### 15.7 Changes this plan feeds back to the prototype
+
+(a) `pos` is keyed `(min(a,b), max(a,b), type value or 0)`; an entry with type 0 answers every
+    query, an entry with a type answers that type only. Replaces the ST bit of `pos`.
+(b) `union` only for successes of `conv_t` whose two sides were both checked against the
+    query's type, or are both type values produced by inference (15.4); never under a
+    proof-headed spine. This is PO-23's "UP only when `H(a,b)` is established", stated on the
+    data L1 has.
+(c) A "stuck" memo entry is never read as a negative verdict by a rule that concludes
+    acceptance (already so in the prototype: class P).
+(d) `neg` and `spf` are unconstrained.
