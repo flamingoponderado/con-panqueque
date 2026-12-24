@@ -64,6 +64,19 @@ theorem redRow_iff {env : Env} {M : Name → List Nat → V} {v r : Val} {d₀ :
     RedRowS env M v r ↔ ∀ d, v.GoodAt env d → RedAt M d v.rb r.rb ∧ r.GoodAt env d :=
   ⟨fun h d hd => h.2 d hd.below, fun h => ⟨hv.toGood, fun d hb => h d ⟨hv.toGood, hb⟩⟩⟩
 
+/-- **The origin hook of the machine** (`rc`; PROOF-ARCH §20.1, §21.1): the origins of the
+evaluation of a node under a frame are appended to the origin table. -/
+def rcS (P : Policy) : Expr → Frame → M St Unit := fun e fr => putOrgs P (orgsOf e fr)
+
+/-- The hook at `evalHeadArgs` (`force_app`). -/
+def rhS (P : Policy) : Expr → Frame → M St Unit := fun e fr => putOrgs P (orgsHA e fr)
+
+theorem rcS_fn {P : Policy} {env : Env} {M : Name → List Nat → V} :
+    RecFnS env (St.Inv env M) (rcS P) := fun _ _ _ h => putOrgs_spec (orgsOf_good h)
+
+theorem rhS_fn {P : Policy} {env : Env} {M : Name → List Nat → V} :
+    RecFnS env (St.Inv env M) (rhS P) := fun _ _ _ h => putOrgs_spec (orgsHA_good _ _ h)
+
 /-- A thunk head is forced. -/
 def forceThunkS {σ : Type} (force : Val → M σ Val) (f : Val) : M σ Val :=
   match f with
@@ -99,7 +112,7 @@ def whnfCoreS : Nat → Bool → Val → M St Val
     else
       memo (getWcc v) (putWcc P v)
         (putOrgs P (orgsCore v) >>= fun _ =>
-          coreStepS O env tick (applyAllS n) (whnfCoreS n true) (whnfS n) v >>= fun o =>
+          coreStepS O env tick (rcS P) (applyAllS n) (whnfCoreS n true) (whnfS n) v >>= fun o =>
           match o with
           | some nx => whnfCoreS n true nx
           | none => pure v) >>= fun cur =>
@@ -204,7 +217,7 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       have hcur : Triple (St.Inv env m.M)
           (memo (getWcc v) (putWcc P v)
             (putOrgs P (orgsCore v) >>= fun _ =>
-              coreStepS O env tick (applyAllS P O env n) (whnfCoreS P O env n true)
+              coreStepS O env tick (rcS P) (applyAllS P O env n) (whnfCoreS P O env n true)
               (whnfS P O env n) v >>= fun o =>
               match o with
               | some nx => whnfCoreS P O env n true nx
@@ -216,7 +229,7 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
           (fun r hr => (redRow_iff hv).mpr hr) (fun d' hv' => ?_) hv
         refine Triple.bind (putOrgs_spec (orgsCore_good hv')) fun _ _ => ?_
         refine Triple.bind
-          (coreStepS_sound m hin (hO d') tick_spec (ihA d') (ihW d' true) (ihH d') hv')
+          (coreStepS_sound m hin (hO d') tick_spec rcS_fn (ihA d') (ihW d' true) (ihH d') hv')
           fun o ho => ?_
         split
         · rename_i nx

@@ -53,7 +53,8 @@ theorem prepareMajorS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I
 /-! ## One step of `whnf_core` -/
 
 /-- The step of an application value, by its head (`appStep`), stateful. -/
-def appStepS (O : OracleS σ) (env : Env) (tk : M σ Unit) (ap : Val → List Val → M σ Val)
+def appStepS (O : OracleS σ) (env : Env) (tk : M σ Unit) (rc : Expr → Frame → M σ Unit)
+    (ap : Val → List Val → M σ Val)
     (wc wh : Val → M σ Val) (h : Val) (args : List Val) : M σ (Option Val) :=
   match h with
   | .lam ty b inst slots => do
@@ -63,7 +64,7 @@ def appStepS (O : OracleS σ) (env : Env) (tk : M σ Unit) (ap : Val → List Va
     let r ← ap (.thunk e inst slots) args
     pure (some r)
   | .const c us => do
-    let o ← iotaFireS O env tk (prepareMajorS O env wc wh c) c us args
+    let o ← iotaFireS O env tk rc (prepareMajorS O env wc wh c) c us args
     match o with
     | none => pure none
     | some (r, rest) => do
@@ -78,7 +79,8 @@ def appStepS (O : OracleS σ) (env : Env) (tk : M σ Unit) (ap : Val → List Va
   | _ => pure none
 
 /-- **`core_step`** (`coreStep`), stateful: `none` is "stuck". -/
-def coreStepS (O : OracleS σ) (env : Env) (tk : M σ Unit) (ap : Val → List Val → M σ Val)
+def coreStepS (O : OracleS σ) (env : Env) (tk : M σ Unit) (rc : Expr → Frame → M σ Unit)
+    (ap : Val → List Val → M σ Val)
     (wc wh : Val → M σ Val) (v : Val) : M σ (Option Val) :=
   match v with
   | .thunk (.letE _ x b) inst slots =>
@@ -94,15 +96,16 @@ def coreStepS (O : OracleS σ) (env : Env) (tk : M σ Unit) (ap : Val → List V
   | .proj s i subj => do
     let c ← wc subj
     pure (projRed env s i c)
-  | .app h args => appStepS O env tk ap wc wh h args
+  | .app h args => appStepS O env tk rc ap wc wh h args
   | _ => pure none
 
 theorem appStepS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : σ → Prop}
     (hO : O.Sound m d I) {tk : M σ Unit} (htk : Triple I tk fun _ => True)
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc)
     {ap : Val → List Val → M σ Val} {wc wh : Val → M σ Val}
     (hap : AppFnS m d I ap) (hwc : RedFnS m d I wc) (hwh : RedFnS m d I wh) {h : Val}
     {args : List Val} (hh : h.GoodAt env d) (hargs : Goods env d args) :
-    Triple I (appStepS O env tk ap wc wh h args) fun o => ∀ nx, o = some nx →
+    Triple I (appStepS O env tk rc ap wc wh h args) fun o => ∀ nx, o = some nx →
       RedAt m.M d (Expr.mkAppN h.rb (rbs args)) nx.rb ∧ nx.GoodAt env d := by
   have viaAp : ∀ (f : Val) (as : List Val) (e : Expr), f.GoodAt env d → Goods env d as →
       RedAt m.M d e (Expr.mkAppN f.rb (rbs as)) →
@@ -118,7 +121,7 @@ theorem appStepS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : σ
   · exact viaAp _ _ _ hh hargs fun _ => Red.refl_sound
   · exact viaAp _ _ _ hh hargs fun _ => Red.refl_sound
   · rename_i c us
-    refine Triple.bind (iotaFireS_sound m hO htk hargs (prepareMajorS_sound m hO hwc hwh c))
+    refine Triple.bind (iotaFireS_sound m hO htk hrc hargs (prepareMajorS_sound m hO hwc hwh c))
       fun o ho => ?_
     split
     · exact Triple.pure fun _ h => nomatch h
@@ -135,9 +138,10 @@ theorem appStepS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : σ
 theorem coreStepS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env)
     (hin : ∀ φ, RulesInputs m φ) {I : σ → Prop} (hO : O.Sound m d I)
     {tk : M σ Unit} (htk : Triple I tk fun _ => True)
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc)
     {ap : Val → List Val → M σ Val} {wc wh : Val → M σ Val} (hap : AppFnS m d I ap)
     (hwc : RedFnS m d I wc) (hwh : RedFnS m d I wh) {v : Val} (hv : v.GoodAt env d) :
-    Triple I (coreStepS O env tk ap wc wh v) fun o => ∀ nx, o = some nx →
+    Triple I (coreStepS O env tk rc ap wc wh v) fun o => ∀ nx, o = some nx →
       RedAt m.M d v.rb nx.rb ∧ nx.GoodAt env d := by
   unfold coreStepS
   split
@@ -190,7 +194,7 @@ theorem coreStepS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env)
   · rename_i h args
     obtain ⟨hh, hargs⟩ := app_good_inv hv
     rw [Val.rb]
-    exact appStepS_sound m hO htk hap hwc hwh hh hargs
+    exact appStepS_sound m hO htk hrc hap hwc hwh hh hargs
   · exact Triple.pure fun _ h => nomatch h
 
 end NM

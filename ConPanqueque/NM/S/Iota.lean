@@ -266,7 +266,8 @@ theorem iotaCertsS_sound {O : OracleS σ} {env : Env} {m : EnvModel V env} {I : 
 
 /-- **ι** (`iotaFire`), stateful: `none` is "stuck".  `tk` is run once per call at a recursor
 head (the machine passes `tick`: one unit of the probe budget, as the prototype's `iota`). -/
-def iotaFireS (O : OracleS σ) (env : Env) (tk : M σ Unit) (prep : Val → M σ Val) (c : Name)
+def iotaFireS (O : OracleS σ) (env : Env) (tk : M σ Unit) (rc : Expr → Frame → M σ Unit)
+    (prep : Val → M σ Val) (c : Name)
     (us : List Level) (all : List Val) : M σ (Option (Val × List Val)) :=
   match env.find? c with
   | some (.recInfo cv mI rP isK rules) =>
@@ -295,7 +296,11 @@ def iotaFireS (O : OracleS σ) (env : Env) (tk : M σ Unit) (prep : Val → M σ
                     (trimFor (rl.rhs.lamBody (rP + rl.nfields)) ⟨Inst.mk' cv.levelParams us,
                       (all.take rP ++ margs.drop cnP).reverse⟩) with
                 | none => M.fail
-                | some r => pure (some (r, all.drop (mI + 1)))
+                | some r =>
+                  rc (rl.rhs.lamBody (rP + rl.nfields))
+                    (trimFor (rl.rhs.lamBody (rP + rl.nfields)) ⟨Inst.mk' cv.levelParams us,
+                      (all.take rP ++ margs.drop cnP).reverse⟩) >>= fun _ =>
+                  pure (some (r, all.drop (mI + 1)))
           | _, _ => pure none
         | _ => pure none
   | _ => pure none
@@ -311,9 +316,10 @@ private theorem certs_ite {I : σ → Prop} {c3 : Bool} {x : M σ Bool} {P : Pro
 /-- **ι is sound** (`iotaFire_sound`). -/
 theorem iotaFireS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : σ → Prop}
     (hO : O.Sound m d I) {tk : M σ Unit} (htk : Triple I tk fun _ => True)
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc)
     {prep : Val → M σ Val} {c : Name} {us : List Level} {all : List Val}
     (hall : Goods env d all) (hprep : RedFnS m d I prep) :
-    Triple I (iotaFireS O env tk prep c us all) fun o => ∀ r rest, o = some (r, rest) →
+    Triple I (iotaFireS O env tk rc prep c us all) fun o => ∀ r rest, o = some (r, rest) →
       RedAt m.M d (Expr.mkAppN (.const c us) (rbs all)) (Expr.mkAppN r.rb (rbs rest)) ∧
         r.GoodAt env d ∧ Goods env d rest := by
   unfold iotaFireS
@@ -373,19 +379,22 @@ theorem iotaFireS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : �
   split
   · exact Triple.fail
   rename_i r' hr'
-  suffices key : RedAt m.M d (Expr.mkAppN (.const c us) (rbs all))
+  suffices key : (RedAt m.M d (Expr.mkAppN (.const c us) (rbs all))
       (Expr.mkAppN r'.rb (rbs (all.drop (mI + 1)))) ∧ r'.GoodAt env d ∧
-        Goods env d (all.drop (mI + 1)) by
-    refine Triple.pure fun r rest heq => ?_
+        Goods env d (all.drop (mI + 1))) ∧
+      EvOk env d (rl.rhs.lamBody (rP + rl.nfields))
+        (trimFor (rl.rhs.lamBody (rP + rl.nfields)) ⟨Inst.mk' cv.levelParams us,
+          (all.take rP ++ margs.drop cnP).reverse⟩) by
+    refine Triple.bind (hrc _ _ _ key.2) fun _ _ => Triple.pure fun r rest heq => ?_
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj heq)
-    exact key
+    exact key.1
   -- the reduct
   have hvs : Goods env d (all.take rP ++ margs.drop cnP).reverse :=
     ((hall.take rP).append (hmargs.drop cnP)).reverse
   have hvlen : (all.take rP ++ margs.drop cnP).reverse.length = rP + rl.nfields := by
     simp; omega
   have hbody : rl.rhs.lamBody (rP + rl.nfields) = b := ConLeche.Expr.lamBody_of_stripLams hs
-  rw [hbody] at hr'
+  rw [hbody] at hr' ⊢
   have hfr : (Frame.mk (Inst.mk' cv.levelParams us) (all.take rP ++ margs.drop cnP).reverse).WF b := by
     refine ⟨hvs.wfs, ?_⟩
     have := Covers.stripLams (env := []) (xs := (all.take rP ++ margs.drop cnP).reverse)
@@ -393,7 +402,8 @@ theorem iotaFireS_sound {O : OracleS σ} {env : Env} (m : EnvModel V env) {I : �
     rwa [List.append_nil] at this
   obtain ⟨hrrb, hrG⟩ := evalTrim_good hfr (res_stripLams _ _ hs hrhsres)
     (hasFvar_stripLams _ _ hs hrhsF) hvs.ress hvs.belows hr'
-  refine ⟨?_, hrG, hall.drop _⟩
+  refine ⟨⟨?_, hrG, hall.drop _⟩, (EvOk.mk hfr (res_stripLams _ _ hs hrhsres)
+    (hasFvar_stripLams _ _ hs hrhsF) hvs.ress hvs.belows).trim⟩
   -- the redex: the recursor applied to exactly its telescope
   have hsplit : rbs all = rbs (all.take (mI + 1)) ++ rbs (all.drop (mI + 1)) := by
     rw [← rbs_append, List.take_append_drop]

@@ -23,19 +23,6 @@ open ConLeche.Model.Rules ConLeche.Rules
 universe w
 variable {V : Type w} [SetTheory V]
 
-/-- **The origin hook of the machine** (`rc`; PROOF-ARCH §20.1, §21.1): the origins of the
-evaluation of a node under a frame are appended to the origin table. -/
-def rcS (P : Policy) : Expr → Frame → M St Unit := fun e fr => putOrgs P (orgsOf e fr)
-
-/-- The hook at `evalHeadArgs` (`force_app`). -/
-def rhS (P : Policy) : Expr → Frame → M St Unit := fun e fr => putOrgs P (orgsHA e fr)
-
-theorem rcS_fn {P : Policy} {env : Env} {M : Name → List Nat → V} :
-    RecFnS env (St.Inv env M) (rcS P) := fun _ _ _ h => putOrgs_spec (orgsOf_good h)
-
-theorem rhS_fn {P : Policy} {env : Env} {M : Name → List Nat → V} :
-    RecFnS env (St.Inv env M) (rhS P) := fun _ _ _ h => putOrgs_spec (orgsHA_good _ _ h)
-
 /-- A type without origin. -/
 def noOg {σ : Type} (c : M σ TVal) : M σ (TVal × Pend) := c >>= fun T => pure (T, none)
 

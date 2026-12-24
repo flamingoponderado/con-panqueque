@@ -166,6 +166,7 @@ def walkPS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Va
         match eval ty ⟨inst, slots⟩ with
         | none => M.fail
         | some dom =>
+          rc ty ⟨inst, slots⟩ >>= fun _ =>
           inf a >>= fun Ta =>
             chk a Ta dom >>= fun r =>
               match r with
@@ -181,6 +182,7 @@ def walkPS (rc : Expr → Frame → M σ Unit) (wh : Val → M σ Val) (inf : Va
     match eval ty ⟨inst, slots⟩ with
     | none => M.fail
     | some dom =>
+      rc ty ⟨inst, slots⟩ >>= fun _ =>
       inf a >>= fun Ta =>
         chk a Ta dom >>= fun r =>
           match r with
@@ -238,6 +240,7 @@ theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
       · exact Triple.fail
       rename_i dom hdom
       obtain ⟨hd1, hdG⟩ := hc.dom hdom
+      refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
       refine Triple.bind (hinf d a ha) fun Ta ⟨hTa1, hTa2⟩ => ?_
       refine Triple.bind (hchk a Ta dom ha hdG hTa1 hTa2) fun r hr => ?_
       split
@@ -271,6 +274,7 @@ theorem walkPS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
     · exact Triple.fail
     rename_i dom hdom
     obtain ⟨hd1, hdG⟩ := hc.dom hdom
+    refine Triple.bind (hrc _ _ _ hc.evOkDom) fun _ _ => ?_
     refine Triple.bind (hinf d a ha) fun Ta ⟨hTa1, hTa2⟩ => ?_
     refine Triple.bind (hchk a Ta dom ha hdG hTa1 hTa2) fun r hr => ?_
     split
