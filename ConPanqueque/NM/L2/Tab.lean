@@ -331,7 +331,7 @@ theorem absOrg_le {s s' : State} (hwf : s.WF) (hc : s.COK) (hle : s.Le s')
 /-- The invariant after a growth of the stores that leaves the memo columns alone. -/
 theorem Inv.grow {s s' : State} (h : Inv s) (hle : s.Le s') (hwf : s'.WF) (hc : s'.COK)
     (hinj : s'.atoms.Inj) (ht : s'.c.t = s.c.t) (hcov : RCov s') : Inv s' := by
-  refine ⟨hwf, hc, hinj, ?_, ?_, ?_, ?_, h.ty.grow hle ht, hcov, ?_, ?_⟩ <;> rw [ht]
+  refine ⟨hwf, hc, hinj, ?_, ?_, ?_, ?_, h.ty.grow h.wf hle ht, hcov, ?_, ?_⟩ <;> rw [ht]
   · exact fun p hp => ⟨(h.wcc p hp).1.mono hle, (h.wcc p hp).2.mono hle⟩
   · exact fun p hp => ⟨(h.w p hp).1.mono hle, (h.w p hp).2.mono hle⟩
   · exact fun p hp => ⟨(h.red p hp).1.mono hle, (h.red p hp).2.mono hle⟩
@@ -686,7 +686,7 @@ theorem absPend_setT (f : Tabs → Tabs) (s : State) (p : Pend2) :
   cases p with
   | none => rfl
   | some q =>
-    show some ((absF (setT f s) q.1).slots, q.2.map fun p => (p.1, absV (setT f s) p.2)) = _
+    show some ((absF (setT f s) q.2.1).slots, q.2.2.map fun p => (p.1, absV (setT f s) p.2)) = _
     rw [absF_setT, show absV (setT f s) = absV s from funext (absV_setT f s)]
     rfl
 
@@ -703,18 +703,26 @@ theorem KOK.setT {s : State} {k : TKey} (h : KOK s k) (f : Tabs → Tabs) : KOK 
   cases k <;> exact h
 
 theorem TOK.setT {s : State} {T : T2} (h : TOK s T) (f : Tabs → Tabs) : TOK (setT f s) T := by
-  cases T <;> exact h
+  cases T with
+  | val v => exact h
+  | lamTy n x =>
+    refine ⟨h.1, h.2.1, ?_⟩
+    show Covers _ (absF (L2.setT f s) x).slots
+    rw [absF_setT]
+    exact h.2.2
 
 theorem POK.setT {s : State} {p : Pend2} (h : POK s p) (f : Tabs → Tabs) : POK (setT f s) p := by
   cases p with
   | none => trivial
-  | some q => exact h
+  | some q => exact ⟨TOK.setT h.1 f, h.2⟩
 
 /-- The type memos' invariant after a change of other columns. -/
 theorem TyInv.setT {s : State} (h : TyInv s) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)
     (e3 : (f s.c.t).chk = s.c.t.chk) : TyInv (setT f s) :=
-  ⟨fun p hp => h.tyio p (e1 ▸ hp), fun p hp => h.tyf p (e2 ▸ hp), fun p hp => h.chk p (e3 ▸ hp)⟩
+  ⟨fun p hp => h.tyio p (e1 ▸ hp), fun p hp =>
+    have h0 := h.tyf p (e2 ▸ hp)
+    ⟨h0.1.setT f, h0.2.1.setT f, h0.2.2.setT f⟩, fun p hp => h.chk p (e3 ▸ hp)⟩
 
 theorem TyRel.setT {s : State} {t : St} (h : TyRel s t) (f : Tabs → Tabs)
     (e1 : (f s.c.t).tyio = s.c.t.tyio) (e2 : (f s.c.t).tyf = s.c.t.tyf)

@@ -46,7 +46,7 @@ def absSig (s : State) (σ : List (Nat × Nat)) : List (Nat × Val) :=
 /-- An origin as L1 reads it. -/
 def absPend (s : State) : Pend2 → Pend
   | none => none
-  | some (f, σ) => some ((absF s f).slots, absSig s σ)
+  | some (_, f, σ) => some ((absF s f).slots, absSig s σ)
 
 /-- A key of the state: a value id whose row is not a thunk or a closure, or a node and a
 frame. -/
@@ -54,13 +54,15 @@ def KOK (s : State) : TKey → Prop
   | .val v => VOK s v ∧ ∀ r, s.vals[v]? = some r → r.isClos = false
   | .node n f => n < s.nodes.size ∧ f < s.frames.size
 
+/-- A type of the state: a value id, or a λ-type whose frame covers its node (so that domain
+and body evaluate under it, and under its variable). -/
 def TOK (s : State) : T2 → Prop
   | .val v => VOK s v
-  | .lamTy n f => n < s.nodes.size ∧ f < s.frames.size
+  | .lamTy n f => n < s.nodes.size ∧ f < s.frames.size ∧ CovF s n f
 
 def POK (s : State) : Pend2 → Prop
   | none => True
-  | some (f, σ) => f < s.frames.size ∧ ∀ p ∈ σ, VOK s p.2
+  | some (n, f, σ) => TOK s (.lamTy n f) ∧ ∀ p ∈ σ, VOK s p.2
 
 theorem KOK.mono {s s' : State} (hle : s.Le s') {k : TKey} (h : KOK s k) : KOK s' k := by
   cases k with
@@ -73,15 +75,19 @@ theorem KOK.mono {s s' : State} (hle : s.Le s') {k : TKey} (h : KOK s k) : KOK s
     exact hr r0 h0
   | node n f => exact ⟨hle.nlt h.1, hle.flt h.2⟩
 
-theorem TOK.mono {s s' : State} (hle : s.Le s') {T : T2} (h : TOK s T) : TOK s' T := by
+theorem TOK.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') {T : T2} (h : TOK s T) :
+    TOK s' T := by
   cases T with
   | val v => exact VOK.mono hle h
-  | lamTy n f => exact ⟨hle.nlt h.1, hle.flt h.2⟩
+  | lamTy n f =>
+    obtain ⟨fr, hf⟩ := get_of_lt h.2.1
+    exact ⟨hle.nlt h.1, hle.flt h.2.1, CovF.mono hwf hle h.1 hf h.2.2⟩
 
-theorem POK.mono {s s' : State} (hle : s.Le s') {p : Pend2} (h : POK s p) : POK s' p := by
+theorem POK.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') {p : Pend2} (h : POK s p) :
+    POK s' p := by
   cases p with
   | none => trivial
-  | some q => exact ⟨hle.flt h.1, fun x hx => (h.2 x hx).mono hle⟩
+  | some q => exact ⟨TOK.mono hwf hle h.1, fun x hx => (h.2 x hx).mono hle⟩
 
 theorem absF_le' {s s' : State} (hwf : s.WF) (hle : s.Le s') {f : Nat} (h : f < s.frames.size) :
     absF s' f = absF s f := by
@@ -102,7 +108,7 @@ theorem absT_le {s s' : State} (hwf : s.WF) (hle : s.Le s') {T : T2} (h : TOK s 
   | val v => show TVal.val _ = TVal.val _; rw [absV_le' hwf hle h.2]
   | lamTy n f =>
     show lamTyOf _ _ = lamTyOf _ _
-    rw [absN_le hwf hle h.1, absF_le' hwf hle h.2]
+    rw [absN_le hwf hle h.1, absF_le' hwf hle h.2.1]
 
 theorem absSig_le {s s' : State} (hwf : s.WF) (hle : s.Le s') {σ : List (Nat × Nat)}
     (h : ∀ p ∈ σ, VOK s p.2) : absSig s' σ = absSig s σ :=
@@ -113,9 +119,9 @@ theorem absPend_le {s s' : State} (hwf : s.WF) (hle : s.Le s') {p : Pend2} (h : 
   cases p with
   | none => rfl
   | some q =>
-    obtain ⟨f, σ⟩ := q
+    obtain ⟨n, f, σ⟩ := q
     show some (_, _) = some (_, _)
-    rw [absF_le' hwf hle h.1, absSig_le hwf hle h.2]
+    rw [absF_le' hwf hle h.1.2.1, absSig_le hwf hle h.2]
 
 /-! ## Injectivity -/
 
@@ -222,12 +228,12 @@ theorem TyRel.st {s : State} {t t' : St} (h : TyRel s t) (e1 : t'.tyio = t.tyio)
     (e2 : t'.tyf = t.tyf) (e3 : t'.chk = t.chk) : TyRel s t' :=
   ⟨e1 ▸ h.tyio, e2 ▸ h.tyf, e3 ▸ h.chk⟩
 
-theorem TyInv.grow {s s' : State} (h : TyInv s) (hle : s.Le s') (ht : s'.c.t = s.c.t) :
-    TyInv s' := by
+theorem TyInv.grow {s s' : State} (hwf : s.WF) (h : TyInv s) (hle : s.Le s')
+    (ht : s'.c.t = s.c.t) : TyInv s' := by
   refine ⟨?_, ?_, ?_⟩ <;> rw [ht]
   · exact fun p hp => ⟨(h.tyio p hp).1.mono hle, (h.tyio p hp).2.mono hle⟩
-  · exact fun p hp => ⟨(h.tyf p hp).1.mono hle, (h.tyf p hp).2.1.mono hle,
-      (h.tyf p hp).2.2.mono hle⟩
+  · exact fun p hp => ⟨(h.tyf p hp).1.mono hle, (h.tyf p hp).2.1.mono hwf hle,
+      (h.tyf p hp).2.2.mono hwf hle⟩
   · exact fun p hp => ⟨(h.chk p hp).1.mono hle, (h.chk p hp).2.mono hle⟩
 
 theorem TyRel.grow {s s' : State} {t : St} (hwf : s.WF) (hI : TyInv s) (h : TyRel s t)

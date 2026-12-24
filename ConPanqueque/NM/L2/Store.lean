@@ -311,9 +311,11 @@ inductive T2 where
   | lamTy (n f : Nat)
   deriving DecidableEq
 
-/-- The origin of a λ-type (`NM.Pend`; the walk's `og` block and `T_TYO`): the frame of the
-root λ-type and the pending substitution as (level, value id) pairs, newest first. -/
-abbrev Pend2 := Option (Nat × List (Nat × Nat))
+/-- The origin of a λ-type (`NM.Pend`; the walk's `og` block and `T_TYO`): the ROOT λ-type as
+its node and frame (the `V_LAMTY` id `w0` of the block) and the pending substitution as (level,
+value id) pairs, newest first.  L1's origin holds the root's slots only; the node is the node
+of the type the origin belongs to, which the walk tests (`L2/Walk.lean`). -/
+abbrev Pend2 := Option (Nat × Nat × List (Nat × Nat))
 
 /-- **The tables that are L1 state** (`NM/S/State.lean`, `St`), on ids; `L2/Tab.lean` relates
 them to an L1 state (`TRel`).

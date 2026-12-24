@@ -403,7 +403,10 @@ theorem sim_inferLam {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {O : Or
   have hle07 := (hle05.trans hle6).trans hle7
   refine Sim.pure ?_
   rintro s - rfl
-  refine ⟨⟨(hn.mono hI0.wf hle07).1, (hf.mono hI0.wf hle07).1⟩, ?_⟩
+  refine ⟨⟨(hn.mono hI0.wf hle07).1, (hf.mono hI0.wf hle07).1, ?_⟩, ?_⟩
+  · show Covers _ _
+    rw [(hn.mono hI0.wf hle07).2, (hf.mono hI0.wf hle07).2]
+    exact hcv
   show lamTyOf _ _ = _
   rw [(hn.mono hI0.wf hle07).2, (hf.mono hI0.wf hle07).2]
   rfl

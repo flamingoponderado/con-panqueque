@@ -34,10 +34,10 @@ theorem KR.mono {s s' : State} {k : TKey} {x : Val} (hwf : s.WF) (hle : s.Le s')
     (h : KR s k x) : KR s' k x := ⟨h.1.mono hle, by rw [absKey_le hwf hle h.1]; exact h.2⟩
 
 theorem TR.mono {s s' : State} {T : T2} {X : TVal} (hwf : s.WF) (hle : s.Le s')
-    (h : TR s T X) : TR s' T X := ⟨h.1.mono hle, by rw [absT_le hwf hle h.1]; exact h.2⟩
+    (h : TR s T X) : TR s' T X := ⟨h.1.mono hwf hle, by rw [absT_le hwf hle h.1]; exact h.2⟩
 
 theorem PR.mono {s s' : State} {p : Pend2} {X : Pend} (hwf : s.WF) (hle : s.Le s')
-    (h : PR s p X) : PR s' p X := ⟨h.1.mono hle, by rw [absPend_le hwf hle h.1]; exact h.2⟩
+    (h : PR s p X) : PR s' p X := ⟨h.1.mono hwf hle, by rw [absPend_le hwf hle h.1]; exact h.2⟩
 
 theorem FR.mono {s s' : State} {f : Nat} {fr : Frame} (hwf : s.WF) (hle : s.Le s')
     (h : FR s f fr) : FR s' f fr := ⟨hle.flt h.1, by rw [absF_le' hwf hle h.1]; exact h.2⟩
