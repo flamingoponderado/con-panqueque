@@ -533,7 +533,31 @@ theorem substm_sim {σ : List (Nat × Nat)} {k v r : Nat} {s s' : State} (hwf : 
       exact ⟨h1, h2, h3, h4, h6⟩
     · exact nomatch h
 
+/-! ## `fresh` -/
+
+/-- **`fresh(vd, ty)`** (`10_store.pk`): the variable of level `max(vd, vd(ty))` with type
+`ty`, interned.  L1's `fresh l dom` takes the level from its caller; the two agree where the
+caller's level is at least the depth of the domain (`fresh2_eq`), which holds at every call of
+L1 because the domain is in scope at the level (`Val.Below.vd_le`). -/
+def fresh2 (l ty : Nat) : M Nat := fun s => internV (.var (max l (vdOf s ty)) ty) s
+
+theorem fresh2_spec {l ty v : Nat} {s s' : State} (hwf : s.WF) (hty : 0 < ty ∧ ty < s.vals.size)
+    (h : fresh2 l ty s = .ok (v, s')) :
+    s.Le s' ∧ s'.WF ∧ s'.c = s.c ∧ s'.atoms = s.atoms ∧ (0 < v ∧ v < s'.vals.size) ∧
+      absV s' v = fresh (max l (absV s ty).vd) (absV s ty) := by
+  unfold fresh2 at h
+  obtain ⟨hle, hwf', hv0, hv, habs⟩ := internV_abs hwf (r := .var (max l (vdOf s ty)) ty) hty
+    (fun hh => nomatch hh) h
+  exact ⟨hle, hwf', internV_c h, internV_atoms h, ⟨hv0, hv⟩, by rw [habs]; rfl⟩
+
+/-- Where the level is at least the domain's depth, `fresh2` is L1's `fresh` at that level. -/
+theorem fresh2_eq {l ty v : Nat} {s s' : State} (hwf : s.WF) (hty : 0 < ty ∧ ty < s.vals.size)
+    (hl : (absV s ty).vd ≤ l) (h : fresh2 l ty s = .ok (v, s')) :
+    absV s' v = fresh l (absV s ty) := by
+  rw [(fresh2_spec hwf hty h).2.2.2.2.2, Nat.max_eq_left hl]
+
 end NM.L2
 
 #print axioms NM.L2.subst_fix
+#print axioms NM.L2.fresh2_spec
 #print axioms NM.L2.substm_sim
