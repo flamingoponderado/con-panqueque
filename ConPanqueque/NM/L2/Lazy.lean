@@ -33,6 +33,8 @@ variable {env : Env} {tr : Nat → Option Snap} {α β γ δ : Type}
 structure LvlCmp where
   eq : Atoms → Nat → Nat → Bool
   eqs : Atoms → Nat → Nat → Bool
+  /-- `lv_eq(u, 0)`: the test of the record driver that a theorem's sort is `Prop` -/
+  zero : Atoms → Nat → Bool
 
 /-- Their contract: `Level.isEquiv` of the two levels, `Level.isEquivList` of the two lists. -/
 structure LvlCmp.OK (c : LvlCmp) : Prop where
@@ -40,6 +42,7 @@ structure LvlCmp.OK (c : LvlCmp) : Prop where
     c.eq a l1 l2 = Level.isEquiv (a.lvl l1) (a.lvl l2)
   eqs : ∀ (a : Atoms) (l1 l2 : Nat), l1 < a.nls → l2 < a.nls →
     c.eqs a l1 l2 = Level.isEquivList (a.lvls l1) (a.lvls l2)
+  zero : ∀ (a : Atoms) (l : Nat), l < a.nl → c.zero a l = Level.isEquiv (a.lvl l) .zero
 
 /-! ## Store steps -/
 
