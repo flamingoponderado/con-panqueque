@@ -134,6 +134,9 @@ What L1 must get exactly right, because L2 can only refine it if it does:
 | `NM/L2/Iota.lean` | ι on ids (L2-ARCH twenty-first unit): `frBuild`, `iotaRule`, `iota2` with `sim_iota` against `iotaFireS`; `convAll2`, `pinsConv2`, `certWalk2`, `certsEnd2`, `certs2` with `sim_certs` against `iotaCertsS` | done (1,047) |
 | `NM/L2/Prep.lean` | the major's preparation on ids: `peekCtor2`, `isCtorApp2`, `isNatSucc2`, `rescueK2`, `rescueEta2`, `rescuePlan`, `majorToCtor2`, `litToCtor2`, `prepareMajor2` with `sim_prep` against `prepareMajorS`. With it `Rest` is deleted (`L2/CvArm`: `subOf`) and `nm_modelL2` assumes the services only | done (914) |
 | `NM/L2/Pack.lean` | L2b, first pieces (L2-ARCH 2.3): `fPack`, `fLookup_pack`, `fPack_inj`, `trimGoI_noTrail` (frames as mask, entries, far list); `VRep`, `VRep.unique` (value rows as word fields over the spine pool) | started (227) |
+| `NM/L2/PTab.lean` | L2b: open-addressing tables once (`OA.Inv`, `get_some_iff`, `get_none_iff`, `put_inv`, `rehash_inv`); `TabRep` against the association lists of `Tabs` | done (628) |
+| `NM/L2/Refine.lean` | L2b: `Ref`/`RefK` over a representation relation, `Prog.ref` (programs over primitives), `PMach`, `run2_of_runP`, `nm_modelL2b` | done (522); `PMach.OK` is the open part |
+| `NM/L2/RepV.lean` | L2b: packed value store; `intern`, `mk_app` refine `internV`, `mkApp2` | done (426) |
 | `NM/L2/Smoke.lean` | not in the default build: `State.WF` and `AtomOps.OK` have models, `#guard` runs of `eval`, `substm`, β, `eval_sim` on a run | done (270) |
 | `NM/Smoke.lean` | NOT proved, not imported: `#guard`s on hand-written records and replays of con-leche's e2e fixtures through `checkRecord` (`lake build ConPanqueque.NM.Smoke`) | done (543) |
 | `NM/Core.lean` | `headerB`, `valueB`, `engineRecord`, `checkRecord`, `checkRecord_sound`, `nmCore : Core V` (no retained state), `nm_model` | done (174), memo-free |
