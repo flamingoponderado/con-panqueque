@@ -162,7 +162,7 @@ theorem State.WF.setCt {s : State} (h : s.WF) (ct : CTab) (cfg : LitCfg) :
     (L2.setCt ct cfg s).WF :=
   ⟨h.atoms, h.nodes, h.v0, fun id r hr => by
     have h0 : RowOK s id r := h.rows id r hr
-    cases r <;> exact h0, h.frames, h.vnodup, h.fnodup⟩
+    cases r <;> exact h0, h.frames, h.vnodup, h.fnodup, h.fcanon⟩
 
 theorem State.COK.setCt {s : State} (h : s.COK) (ct : CTab) (cfg : LitCfg) :
     (L2.setCt ct cfg s).COK := by

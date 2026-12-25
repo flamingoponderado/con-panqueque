@@ -272,7 +272,8 @@ def GosSim (σ : List (Nat × Nat)) (lmin k : Nat) : Prop :=
     (∀ x ∈ xs, x < s.vals.size) → MemoOK s σ mm →
     substGos σ lmin k xs mm s = .ok ((rs, mm'), s') →
     s.Le s' ∧ s'.WF ∧ s'.c = s.c ∧ (∀ y ∈ rs, y < s'.vals.size) ∧
-      ((∀ x ∈ xs, 0 < x) → ∀ y ∈ rs, 0 < y) ∧ MemoOK s' σ mm' ∧
+      (((∀ x ∈ xs, 0 < x) → ∀ y ∈ rs, 0 < y) ∧ (rs = [] → xs = []) ∧
+        (NoTrail xs → NoTrail rs)) ∧ MemoOK s' σ mm' ∧
       rs.map (absV s') = (xs.map (absV s)).map (substVs (absσ s σ))
 
 theorem gos_step {σ : List (Nat × Nat)} {lmin k : Nat} (ihG : GoSim σ lmin k)
@@ -282,7 +283,8 @@ theorem gos_step {σ : List (Nat × Nat)} {lmin k : Nat} (ihG : GoSim σ lmin k)
   | nil =>
     rw [substGos] at h
     obtain ⟨⟨rfl, rfl⟩, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-    exact ⟨.refl _, hwf, rfl, fun _ hy => (nomatch hy), fun _ _ hy => (nomatch hy), hmm, rfl⟩
+    exact ⟨.refl _, hwf, rfl, fun _ hy => (nomatch hy),
+      ⟨fun _ _ hy => (nomatch hy), fun _ => rfl, fun h => h⟩, hmm, rfl⟩
   | cons x xs =>
     rw [substGos] at h
     have hxs' : ∀ y ∈ xs, y < s.vals.size := fun y hy => hxs y (List.mem_cons_of_mem _ hy)
@@ -292,7 +294,10 @@ theorem gos_step {σ : List (Nat × Nat)} {lmin k : Nat} (ihG : GoSim σ lmin k)
       obtain ⟨⟨⟨ys, m1⟩, s1⟩, h1, h⟩ := ebind_ok.mp h
       obtain ⟨hle, hwf', hc, hlt, hpos, hm', habs⟩ := ihS xs ys mm m1 s s1 hwf hσ hxs' hmm h1
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-      refine ⟨hle, hwf', hc, fun y hy => ?_, fun hp => absurd (hp 0 List.mem_cons_self) (by omega),
+      refine ⟨hle, hwf', hc, fun y hy => ?_,
+        ⟨fun hp => absurd (hp 0 List.mem_cons_self) (by omega), fun h => (nomatch h),
+          fun hnt => (hpos.2.2 hnt.tail).cons fun hys => by
+            rw [hpos.2.1 hys] at hnt; exact absurd rfl hnt⟩,
         hm', ?_⟩
       · rcases List.mem_cons.mp hy with rfl | hy
         · exact lt_of_get hwf'.v0
@@ -306,13 +311,15 @@ theorem gos_step {σ : List (Nat × Nat)} {lmin k : Nat} (ihG : GoSim σ lmin k)
       obtain ⟨hle2, hwf2, hc2, hlt, hpos, hm2, ha2⟩ := ihS xs ys m1 m2 s1 s2 hwf1 (hσ.mono hle1)
         (fun z hz => hle1.vlt (hxs' z hz)) hm1 h2
       obtain ⟨⟨rfl, rfl⟩, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-      refine ⟨hle1.trans hle2, hwf2, by rw [hc2, hc1], fun z hz => ?_, fun hp z hz => ?_, hm2, ?_⟩
+      refine ⟨hle1.trans hle2, hwf2, by rw [hc2, hc1], fun z hz => ?_,
+        ⟨fun hp z hz => ?_, fun h => (nomatch h),
+          fun hnt => (hpos.2.2 hnt.tail).cons fun _ => Nat.pos_iff_ne_zero.mp hy.1⟩, hm2, ?_⟩
       · rcases List.mem_cons.mp hz with rfl | hz
         · exact hle2.vlt hy.2
         · exact hlt z hz
       · rcases List.mem_cons.mp hz with rfl | hz
         · exact hy.1
-        · exact hpos (fun w hw => hp w (List.mem_cons_of_mem _ hw)) z hz
+        · exact hpos.1 (fun w hw => hp w (List.mem_cons_of_mem _ hw)) z hz
       · simp only [List.map_cons, ha2, absV_le' hwf1 hle2 hy.2, ha1, absσ_le hwf hle1 hσ]
         rw [List.map_congr_left fun z hz => absV_le' hwf hle1 (hxs' z hz)]
 
@@ -327,11 +334,11 @@ theorem clo_frame {σ : List (Nat × Nat)} {lmin k : Nat} (ihS : GosSim σ lmin 
       (absEnv s2.atoms s2.frames (absV s2) f2).1 = s.atoms.inst fr.inst ∧
       (absEnv s2.atoms s2.frames (absV s2) f2).2 =
         substVss (absσ s σ) (fr.slots.map (absV s)) := by
-  obtain ⟨hle1, hwf1, hc1, hlt, -, hm1, habs⟩ := ihS fr.slots xs mm m1 s s1 hwf hσ
+  obtain ⟨hle1, hwf1, hc1, hlt, hpos, hm1, habs⟩ := ihS fr.slots xs mm m1 s s1 hwf hσ
     (fun x hm => Nat.lt_trans (hx x hm) hv) hmm h1
   have hin := (hwf.frames f fr hfr).1
   obtain ⟨hle2, hwf2, hf2, hat, -, hvals⟩ := internF_spec hwf1 (fr := ⟨fr.inst, xs⟩)
-    (Nat.lt_of_lt_of_le hin hle1.atoms.nin) hlt h2
+    (Nat.lt_of_lt_of_le hin hle1.atoms.nin) hlt (hpos.2.2 (hwf.fcanon f fr hfr)) h2
   refine ⟨hle1.trans hle2, hwf2, by rw [internF_c h2, hc1], hm1.mono hwf1 hle2 (hσ.mono hle1),
     ⟨_, hf2, fun x hm => by rw [hvals]; exact hlt x hm⟩, ?_, ?_⟩
   · rw [absEnv_of hf2, hat]; exact hle1.atoms.inst _ hin
@@ -398,7 +405,7 @@ theorem go_step {σ : List (Nat × Nat)} {lmin k : Nat} (hlmin : ∀ p ∈ σ, l
     obtain ⟨hle2, hwf2, hc2, hxlt, hpos, hm2, ha2⟩ := ihS args xs m1 m2 s1 s2 hwf1
       (hσ.mono hle1) (fun x hx => hle1.vlt (Nat.lt_trans (hargs x hx).2 hv.2)) hm1 h2
     obtain ⟨hle3, hwf3, hr0, hrlt, habs⟩ := mkApp2_spec hwf2 ⟨hf.1, hle2.vlt hf.2⟩
-      (fun x hx => ⟨hpos (fun y hy => (hargs y hy).1) x hx, hxlt x hx⟩) h3
+      (fun x hx => ⟨hpos.1 (fun y hy => (hargs y hy).1) x hx, hxlt x hx⟩) h3
     have hle := (hle1.trans hle2).trans hle3
     have hfin : absV s3 r' = substVs (absσ s σ) (absV s v) := by
       rw [habs, hV]
@@ -494,7 +501,8 @@ theorem go_gos_sim {σ : List (Nat × Nat)} {lmin : Nat} (hlmin : ∀ p ∈ σ, 
         | nil =>
           rw [substGos] at h
           obtain ⟨⟨rfl, rfl⟩, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
-          exact ⟨.refl _, hwf, rfl, fun _ hy => (nomatch hy), fun _ _ hy => (nomatch hy), hmm, rfl⟩
+          exact ⟨.refl _, hwf, rfl, fun _ hy => (nomatch hy),
+            ⟨fun _ _ hy => (nomatch hy), fun _ => rfl, fun h => h⟩, hmm, rfl⟩
         | cons x xs => simp [substGos] at h⟩
   | k + 1 =>
     have ih := go_gos_sim hlmin k

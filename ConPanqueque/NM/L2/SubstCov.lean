@@ -99,10 +99,11 @@ theorem clo_cov {σ : List (Nat × Nat)} {lmin k : Nat} (ihS : GosSim σ lmin k)
     (h2 : internF ⟨fr.inst, xs⟩ s1 = .ok (f2, s2)) :
     s2.WF ∧ RCov s2 ∧ s2.atoms = s.atoms ∧ ∀ s3, s2.Le s3 → CovF s3 n f2 := by
   have hxs : ∀ x ∈ fr.slots, x < s.vals.size := fun x hm => Nat.lt_trans (hx x hm) hv
-  obtain ⟨hle1, hwf1, -, hlt, -, -, -⟩ := ihS fr.slots xs mm m1 s s1 hwf hσ hxs hmm h1
+  obtain ⟨hle1, hwf1, -, hlt, hpos, -, -⟩ := ihS fr.slots xs mm m1 s s1 hwf hσ hxs hmm h1
   obtain ⟨hcov1, hat1⟩ := cS fr.slots xs mm m1 s s1 hwf hσ hxs hmm hcov h1
   obtain ⟨hle2, hwf2, hf2, -, -, hvals⟩ := internF_spec hwf1 (fr := ⟨fr.inst, xs⟩)
-    (Nat.lt_of_lt_of_le (hwf.frames f fr hfr).1 hle1.atoms.nin) hlt h2
+    (Nat.lt_of_lt_of_le (hwf.frames f fr hfr).1 hle1.atoms.nin) hlt
+    (hpos.2.2 (hwf.fcanon f fr hfr)) h2
   obtain ⟨-, -, -, -, -, -, hsl⟩ := clo_frame ihS hwf hσ hv hfr hx hmm h1 h2
   refine ⟨hwf2, hcov1.plain hwf1 hle2 (Plain.of_vals hvals), (internF_atoms h2).trans hat1,
     fun s3 hle3 => ?_⟩
@@ -159,7 +160,7 @@ theorem go_cov_step {σ : List (Nat × Nat)} {lmin k : Nat} (ihG : GoSim σ lmin
     obtain ⟨hcov1, hat1⟩ := cG hd mm m1 s s1 f hwf hσ hhd hmm hcov h1
     obtain ⟨hcov2, hat2⟩ := cS args xs m1 m2 s1 s2 hwf1 (hσ.mono hle1) hxs hm1 hcov1 h2
     obtain ⟨hle3, -⟩ := mkApp2_spec hwf2 ⟨hf.1, hle2.vlt hf.2⟩
-      (fun x hx => ⟨hpos (fun y hy => (hargs y hy).1) x hx, hxlt x hx⟩) h3
+      (fun x hx => ⟨hpos.1 (fun y hy => (hargs y hy).1) x hx, hxlt x hx⟩) h3
     obtain ⟨-, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
     exact ⟨hcov2.plain hwf2 hle3 (mkApp2_plain h3), (mkApp2_atoms h3).trans (hat2.trans hat1)⟩
   | proj sn i x =>
@@ -273,12 +274,13 @@ theorem substFr_spec {σ : List (Nat × Nat)} {k f f2 : Nat} {s s2 : State} (hwf
   case h_2 => exact nomatch h
   rename_i xs m1 s1 h1
   have hxs : ∀ x ∈ fr.slots, x < s.vals.size := (hwf.frames f fr hfr).2
-  obtain ⟨hle1, hwf1, hc1, hlt, -, -, habs⟩ := (go_gos_sim hlmin k).2 fr.slots xs [] m1 s s1 hwf
+  obtain ⟨hle1, hwf1, hc1, hlt, hpos, -, habs⟩ := (go_gos_sim hlmin k).2 fr.slots xs [] m1 s s1 hwf
     hσ hxs (fun _ hp => nomatch hp) h1
   obtain ⟨hcov1, hat1⟩ := (go_gos_cov hlmin k).2 fr.slots xs [] m1 s s1 hwf hσ hxs
     (fun _ hp => nomatch hp) hcov h1
   obtain ⟨hle2, hwf2, hf2, hat, -, hvals⟩ := internF_spec hwf1 (fr := ⟨fr.inst, xs⟩)
-    (Nat.lt_of_lt_of_le (hwf.frames f fr hfr).1 hle1.atoms.nin) hlt h
+    (Nat.lt_of_lt_of_le (hwf.frames f fr hfr).1 hle1.atoms.nin) hlt
+    (hpos.2.2 (hwf.fcanon f fr hfr)) h
   have hF : absF s2 f2 = ⟨(absF s f).inst, substVss (absσ s σ) (absF s f).slots⟩ := by
     rw [absF_of hf2, absF_of hfr, substVss_eq_map, ← habs, hat]
     show Frame.mk _ _ = Frame.mk _ _

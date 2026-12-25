@@ -577,6 +577,32 @@ theorem absV_eq {s : State} {id : Nat} {r : VRec} (hk : ∀ x ∈ r.kids s.frame
 
 /-! ## The store invariant -/
 
+/-- A canonical slot list: no trailing empty slot.  The program holds a frame as a mask word,
+the entries present and a far list (`L2/Pack`), which cannot tell a slot list from the same list
+with empty slots after it; hash-consing on the packed form is hash-consing on `FRec` only for
+canonical lists (`fPack_inj`). -/
+def NoTrail (xs : List Nat) : Prop := xs.getLast? ≠ some 0
+
+theorem NoTrail.nil : NoTrail [] := by simp [NoTrail]
+
+theorem NoTrail.tail {x : Nat} {xs : List Nat} (h : NoTrail (x :: xs)) : NoTrail xs := by
+  cases xs with
+  | nil => simp [NoTrail]
+  | cons y ys => simpa [NoTrail, List.getLast?_cons_cons] using h
+
+theorem NoTrail.cons {x : Nat} {xs : List Nat} (h : NoTrail xs) (hx : xs = [] → x ≠ 0) :
+    NoTrail (x :: xs) := by
+  cases xs with
+  | nil => simpa [NoTrail] using hx rfl
+  | cons y ys => simpa [NoTrail, List.getLast?_cons_cons] using h
+
+/-- A slot list without an empty slot is canonical. -/
+theorem NoTrail.of_pos : ∀ {xs : List Nat}, (∀ x ∈ xs, 0 < x) → NoTrail xs
+  | [], _ => NoTrail.nil
+  | x :: xs, h =>
+    (NoTrail.of_pos fun y hy => h y (List.mem_cons_of_mem _ hy)).cons fun _ =>
+      Nat.pos_iff_ne_zero.mp (h x List.mem_cons_self)
+
 def VRec.isApp : VRec → Bool
   | .app _ _ => true
   | _ => false
@@ -617,6 +643,8 @@ structure State.WF (s : State) : Prop where
     fr.inst < s.atoms.nin ∧ ∀ x ∈ fr.slots, x < s.vals.size
   vnodup : ∀ (i j : Nat) (r : VRec), s.vals[i]? = some r → s.vals[j]? = some r → i = j
   fnodup : ∀ (i j : Nat) (r : FRec), s.frames[i]? = some r → s.frames[j]? = some r → i = j
+  /-- every stored slot list is canonical (what `fr_commit`'s packed key needs: L2b) -/
+  fcanon : ∀ (f : Nat) (fr : FRec), s.frames[f]? = some fr → NoTrail fr.slots
 
 /-- **Growth**: atoms grow, the three stores are extended at the end, and what the memo
 columns `wcc` and `w` hold for a key stays (a column of a value is written once, or again with
@@ -863,7 +891,7 @@ theorem internV_spec {s s' : State} {r : VRec} {v : Nat} (hwf : s.WF)
         ⟨.refl _, fun _ _ h => h, fun _ _ h => get_push_old h, fun _ _ h => h, rfl, rfl,
           fun _ _ h => h, fun _ _ h => h⟩
       refine ⟨hle, ?_, by simp, lt_of_get hwf.v0, rfl, rfl, rfl⟩
-      refine ⟨hwf.atoms, hwf.nodes, get_push_old hwf.v0, ?_, ?_, ?_, hwf.fnodup⟩
+      refine ⟨hwf.atoms, hwf.nodes, get_push_old hwf.v0, ?_, ?_, ?_, hwf.fnodup, hwf.fcanon⟩
       · intro id r' hg
         rcases get_push_cases hg with hg | ⟨rfl, rfl⟩
         · exact (hwf.rows id r' hg).mono hle
@@ -911,12 +939,13 @@ theorem State.WF.setC {s : State} (hwf : s.WF) (c' : Caches)
   have hle : s.Le { s with c := c' } :=
     ⟨.refl _, fun _ _ h => h, fun _ _ h => h, fun _ _ h => h, rfl, rfl, hwcc, hw⟩
   exact ⟨hle, hwf.atoms, hwf.nodes, hwf.v0, fun id r h => (hwf.rows id r h).mono hle, hwf.frames,
-    hwf.vnodup, hwf.fnodup⟩
+    hwf.vnodup, hwf.fnodup, hwf.fcanon⟩
 
-/-- **`fr_commit` returns the id of the frame**; only the frame store changes. -/
+/-- **`fr_commit` returns the id of the frame**; only the frame store changes.  The slot list
+is canonical (`hnt`): the obligation of every caller. -/
 theorem internF_spec {s s' : State} {fr : FRec} {f : Nat} (hwf : s.WF)
     (hi : fr.inst < s.atoms.nin) (hs : ∀ x ∈ fr.slots, x < s.vals.size)
-    (h : internF fr s = .ok (f, s')) :
+    (hnt : NoTrail fr.slots) (h : internF fr s = .ok (f, s')) :
     s.Le s' ∧ s'.WF ∧ s'.frames[f]? = some fr ∧ s'.atoms = s.atoms ∧ s'.nodes = s.nodes ∧
       s'.vals = s.vals := by
   unfold internF at h
@@ -937,7 +966,12 @@ theorem internF_spec {s s' : State} {fr : FRec} {f : Nat} (hwf : s.WF)
           fun _ _ h => h, fun _ _ h => h⟩
       refine ⟨hle, ?_, by simp, rfl, rfl, rfl⟩
       refine ⟨hwf.atoms, hwf.nodes, hwf.v0, fun id r' hg => (hwf.rows id r' hg).mono hle, ?_,
-        hwf.vnodup, ?_⟩
+        hwf.vnodup, ?_, ?_⟩
+      rotate_left 2
+      · intro g fr' hf
+        rcases get_push_cases hf with hf | ⟨rfl, rfl⟩
+        · exact hwf.fcanon g fr' hf
+        · exact hnt
       · intro g fr' hf
         rcases get_push_cases hf with hf | ⟨rfl, rfl⟩
         · exact hwf.frames g fr' hf

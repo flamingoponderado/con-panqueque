@@ -11,8 +11,8 @@ determines what L2a holds (`L2-ARCH.md` 2.3):
 
 * `maskLow`, `popBelow`, `fPack`, **`fLookup_pack`**: the lookup by counting the mask bits below
   the index reads the slot list; `NoTrail`, `ext_getD`, **`fPack_inj`**: two canonical slot lists
-  with the same packing are the same list; `trimGoI_noTrail`: the frames `eval` builds are
-  canonical.
+  with the same packing are the same list (`NoTrail` is in `L2/Store`, a field of `State.WF`;
+  `trimGoI_noTrail` in `L2/Eval`).
 * `VW`, `VRep`, **`VRep.unique`**: the word fields of a value row over a pool determine the row.
 
 Nothing here is used by L2a.
@@ -119,14 +119,6 @@ theorem fLookup_pack (slots : List Nat) (i : Nat) : fLookup (fPack slots) i = sl
     congr 2
     omega
 
-/-- A canonical slot list: no trailing empty slot. -/
-def NoTrail (xs : List Nat) : Prop := xs.getLast? ≠ some 0
-
-theorem NoTrail.tail {x : Nat} {xs : List Nat} (h : NoTrail (x :: xs)) : NoTrail xs := by
-  cases xs with
-  | nil => simp [NoTrail]
-  | cons y ys => simpa [NoTrail, List.getLast?_cons_cons] using h
-
 /-- Two canonical slot lists that agree at every index are the same list. -/
 theorem ext_getD : ∀ (xs ys : List Nat), NoTrail xs → NoTrail ys →
     (∀ i, xs.getD i 0 = ys.getD i 0) → xs = ys
@@ -161,20 +153,6 @@ form are hash-consed on the slot list (`State.WF.fnodup`). -/
 theorem fPack_inj {xs ys : List Nat} (hx : NoTrail xs) (hy : NoTrail ys)
     (h : fPack xs = fPack ys) : xs = ys :=
   ext_getD xs ys hx hy fun i => by rw [← fLookup_pack xs i, ← fLookup_pack ys i, h]
-
-/-- **The frames `eval` builds are canonical** (`fr_make`, `fr_for`, `fr_build`: `trimGoI`). -/
-theorem trimGoI_noTrail (m : Mask) : ∀ (xs : List Nat) (k : Nat), NoTrail (trimGoI m k xs)
-  | [], k => by simp [trimGoI, NoTrail]
-  | v :: vs, k => by
-    have ih := trimGoI_noTrail m vs (k + 1)
-    rw [trimGoI]
-    dsimp only
-    cases hr : trimGoI m (k + 1) vs with
-    | nil =>
-      by_cases hx : (if m.keep k = true then v else 0) = 0 <;> simp [NoTrail, hx]
-    | cons y ys =>
-      rw [hr] at ih
-      simpa [NoTrail, List.getLast?_cons_cons] using ih
 
 /-! ## The machine count: `x & (x - 1)` and the mask word -/
 
@@ -386,5 +364,4 @@ end NM.L2
 
 #print axioms NM.L2.fLookup_pack
 #print axioms NM.L2.fPack_inj
-#print axioms NM.L2.trimGoI_noTrail
 #print axioms NM.L2.VRep.unique

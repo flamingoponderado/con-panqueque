@@ -137,6 +137,8 @@ theorem st0_wf : st0.WF where
   fnodup := fun i j r hi hj => by
     have h1 := lt_of_get hi; have h2 := lt_of_get hj
     simp [st0] at h1 h2; omega
+  fcanon := allIx (l := [(⟨0, []⟩ : FRec)]) (P := fun _ (fr : FRec) => NoTrail fr.slots)
+    (by simp [AllIx, NoTrail])
 
 /-! ## A level store -/
 

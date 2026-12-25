@@ -435,7 +435,8 @@ theorem sim_instFrame {io : InstOps} (hio : io.OK) {ps : List Name} {ls : Nat} {
     obtain ⟨hx, hin, hinst, hinj⟩ := hio.instMk _ _ _ _ _ hls hi
     obtain ⟨hle1, hwf1⟩ := hI.wf.setAtoms hx
     obtain ⟨hle2, hwf2, hf, ha, -, hv⟩ :=
-      internF_spec (fr := ⟨i, xs⟩) hwf1 hin (fun x hx' => (hxs.1 x hx').2) hm
+      internF_spec (fr := ⟨i, xs⟩) hwf1 hin (fun x hx' => (hxs.1 x hx').2)
+        (NoTrail.of_pos fun x hx' => (hxs.1 x hx').1) hm
     have hc : s'.c = s.c := internF_c (s := { s with atoms := a' }) hm
     have hle := hle1.trans hle2
     refine ⟨hle, hwf2, hI.cok.mono hI.wf hle hc, by rw [ha]; exact hinj hI.inj, by rw [hc],

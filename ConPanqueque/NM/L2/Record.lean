@@ -52,7 +52,7 @@ theorem sim_rootF0 :
       (Pure.pure (Frame.root Inst.id) : NM.M St Frame) FR := by
   refine Sim.lift fun s f s' hI _ hm => ?_
   obtain ⟨hle, hwf, hf, ha, -, hv⟩ :=
-    internF_spec (fr := ⟨0, []⟩) hI.wf hI.wf.atoms.nin (fun _ hx => nomatch hx) hm
+    internF_spec (fr := ⟨0, []⟩) hI.wf hI.wf.atoms.nin (fun _ hx => nomatch hx) NoTrail.nil hm
   have hc : s'.c = s.c := internF_c hm
   refine ⟨hle, hwf, hI.cok.mono hI.wf hle hc, by rw [ha]; exact hI.inj, by rw [hc], by rw [hc],
     hI.cov.plain hI.wf hle (Plain.of_vals hv), lt_of_get hf, ?_⟩

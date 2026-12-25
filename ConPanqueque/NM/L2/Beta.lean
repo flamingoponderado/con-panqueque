@@ -58,7 +58,7 @@ theorem frMake_spec {s s1 : State} {env n f : Nat} {pend : List Nat} {e : NEnt} 
   obtain ⟨hle, hwf1, hf, hat, -, hv⟩ := internF_spec hwf hin (fun x hx => by
     rcases trimGoI_mem hx with rfl | hx
     · exact h0
-    · exact hall x hx) h
+    · exact hall x hx) (trimGoI_noTrail _ _ _) h
   refine ⟨hle, hwf1, ⟨_, hf⟩, hv, ?_⟩
   have hmap : (trimGoI e.mask 0 (pend.reverse ++ fr0.slots)).map (absV s1) =
       trimGo e.mask 0 ((pend.reverse ++ fr0.slots).map (absV s)) := by

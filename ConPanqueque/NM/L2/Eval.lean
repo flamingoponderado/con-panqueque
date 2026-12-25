@@ -59,7 +59,7 @@ theorem State.WF.setAtoms {s : State} (hwf : s.WF) {a' : Atoms} (hx : s.atoms.Ex
       fun _ _ h => h⟩
   exact ⟨hle, hwf.atoms.ext hx, hwf.nodes.ext hx, hwf.v0, fun id r h => (hwf.rows id r h).mono hle,
     fun f fr h => ⟨Nat.lt_of_lt_of_le (hwf.frames f fr h).1 hx.nin, (hwf.frames f fr h).2⟩,
-    hwf.vnodup, hwf.fnodup⟩
+    hwf.vnodup, hwf.fnodup, hwf.fcanon⟩
 
 theorem linstM_spec {ops : AtomOps} (hops : ops.OK) {s s1 : State} {l i l' : Nat} (hwf : s.WF)
     (hl : l < s.atoms.nl) (hi : i < s.atoms.nin) (h : linstM ops l i s = .ok (l', s1)) :
@@ -156,6 +156,20 @@ theorem trimGoI_map {g : Nat → Val} {m : Mask} (hg0 : g 0 = .dummy) :
         cases R <;> simp [hk, hv, this]
     · cases R <;> simp [hk, hg0, Val.isDummy]
 
+/-- **The frames `eval` builds are canonical** (`fr_make`, `fr_for`, `fr_build`: `trimGoI`). -/
+theorem trimGoI_noTrail (m : Mask) : ∀ (xs : List Nat) (k : Nat), NoTrail (trimGoI m k xs)
+  | [], k => by simp [trimGoI, NoTrail]
+  | v :: vs, k => by
+    have ih := trimGoI_noTrail m vs (k + 1)
+    rw [trimGoI]
+    dsimp only
+    cases hr : trimGoI m (k + 1) vs with
+    | nil =>
+      by_cases hx : (if m.keep k = true then v else 0) = 0 <;> simp [NoTrail, hx]
+    | cons y ys =>
+      rw [hr] at ih
+      simpa [NoTrail, List.getLast?_cons_cons] using ih
+
 /-- `fr_for`: the frame of node `n` read out of `env` (the frame trimmed by the node's mask
 word, with instance `0` when the node has no level parameter), interned. -/
 def frFor (env n : Nat) : M Nat := fun s =>
@@ -178,7 +192,7 @@ theorem frFor_spec {s s1 : State} {env n f : Nat} {e : NEnt} {fr0 : FRec} (hwf :
   obtain ⟨hle, hwf1, hf, hat, -, hv⟩ := internF_spec hwf hin (fun x hx => by
     rcases trimGoI_mem hx with rfl | hx
     · exact h0
-    · exact (hwf.frames env fr0 hfr).2 x hx) h
+    · exact (hwf.frames env fr0 hfr).2 x hx) (trimGoI_noTrail _ _ _) h
   refine ⟨hle, hwf1, ⟨_, hf⟩, hv, ?_⟩
   have hmap : (trimGoI e.mask 0 fr0.slots).map (absV s1) =
       trimGo e.mask 0 (fr0.slots.map (absV s)) := by

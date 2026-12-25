@@ -53,7 +53,7 @@ theorem sim_frBuild {n i : Nat} {vs : List Nat} {e : Expr} {I : Inst} {Vs : List
   obtain ⟨hle, hwf1, hf, hat, -, hv⟩ := internF_spec hI.wf hin (fun x hx => by
     rcases trimGoI_mem hx with rfl | hx
     · exact h0
-    · exact hall x hx) h
+    · exact hall x hx) (trimGoI_noTrail _ _ _) h
   have hc : s1.c = s.c := internF_c h
   refine ⟨hle, hwf1, hI.cok.mono hI.wf hle hc, hat ▸ hI.inj, by rw [hc], by rw [hc],
     hI.cov.plain hI.wf hle (Plain.of_vals hv), lt_of_get hf, ?_⟩

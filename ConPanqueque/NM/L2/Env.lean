@@ -59,7 +59,7 @@ theorem rootFrame_spec {io : InstOps} (hio : io.OK) {s s' : State} {ps : List Na
     obtain ⟨hx, hin, hinst, hinj⟩ := hio.instMk _ _ _ _ _ hls hi
     obtain ⟨hle1, hwf1⟩ := hwf.setAtoms hx
     obtain ⟨hle2, hwf2, hf, ha, -, -⟩ :=
-      internF_spec (fr := ⟨i, []⟩) hwf1 hin (fun _ hx => nomatch hx) h
+      internF_spec (fr := ⟨i, []⟩) hwf1 hin (fun _ hx => nomatch hx) NoTrail.nil h
     have hc2 : s'.c = s.c := internF_c (s := { s with atoms := a' }) h
     refine ⟨hle1.trans hle2, hwf2, hc.mono hwf (hle1.trans hle2) hc2, fun hj => ha ▸ hinj hj, hc2,
       ⟨_, hf⟩, ?_⟩
