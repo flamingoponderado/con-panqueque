@@ -48,3 +48,4 @@ import ConPanqueque.NM.L2.Record
 
 Design and status: `docs/new-machine/L2-ARCH.md`.
 -/
+import ConPanqueque.NM.L2.PTab
