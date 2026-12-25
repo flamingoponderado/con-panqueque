@@ -42,12 +42,12 @@ import ConPanqueque.NM.L2.ProjLit
 import ConPanqueque.NM.L2.CvArm
 import ConPanqueque.NM.L2.Bound
 import ConPanqueque.NM.L2.Record
+import ConPanqueque.NM.L2.PTab
+import ConPanqueque.NM.L2.Refine
+import ConPanqueque.NM.L2.RepV
 
 /-!
 # NM/L2: the flat twin of the new machine (layer L2)
 
 Design and status: `docs/new-machine/L2-ARCH.md`.
 -/
-import ConPanqueque.NM.L2.PTab
-import ConPanqueque.NM.L2.Refine
-import ConPanqueque.NM.L2.RepV
