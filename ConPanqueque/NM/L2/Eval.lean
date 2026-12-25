@@ -588,6 +588,49 @@ def OrgT (s : State) (f n v : Nat) : Prop :=
   isAppAt s v = true ∧
     trimFor (absN s.atoms s.nodes n) (absF s f) = absF s f
 
+/-- The strictness test survives every growth of the stores. -/
+theorem strictHead2_le {s s' : State} (hle : s.Le s') {hn fr : Nat}
+    (h : strictHead2 s hn fr = true) : strictHead2 s' hn fr = true := by
+  unfold strictHead2 at h ⊢
+  cases he : s.nodes[hn]? with
+  | none => rw [he] at h; exact nomatch h
+  | some e =>
+    rw [he] at h
+    rw [hle.nodes hn e he]
+    dsimp only at h ⊢
+    cases hr : e.row with
+    | bvar i =>
+      rw [hr] at h
+      dsimp only at h ⊢
+      have hl : frLookup s' fr i = frLookup s fr i := by
+        unfold frLookup kidsF
+        cases hf : s.frames[fr]? with
+        | some r => rw [hle.frames fr r hf]
+        | none =>
+          exfalso
+          have h0 : frLookup s fr i = 0 := by unfold frLookup kidsF; rw [hf]; rfl
+          rw [if_pos h0] at h; exact nomatch h
+      rw [hl]
+      split at h
+      · exact nomatch h
+      · rename_i h0
+        rw [if_neg h0]
+        cases hv : s.vals[frLookup s fr i]? with
+        | none => rw [hv] at h; exact nomatch h
+        | some r => rw [hv] at h; rw [hle.vals _ r hv]; exact h
+    | _ => first | rfl | (rw [hr] at h; exact h)
+
+/-- **An `ev` entry exists only at a strict head** (the program probes `T_EV` before the
+strictness test, `eval_app2`, `11_eval.pk:57-81` at nm-pancake 552abcc; L2a tests first): the
+node of the entry is an application whose head is strict under the entry's frame. -/
+def EvStrict (s : State) (f n : Nat) : Prop :=
+  ∃ e a x hd, s.nodes[n]? = some e ∧ e.row = .app a x hd ∧ strictHead2 s hd f = true
+
+theorem EvStrict.mono {s s' : State} {f n : Nat} (hle : s.Le s') (h : EvStrict s f n) :
+    EvStrict s' f n := by
+  obtain ⟨e, a, x, hd, hn, hr, hs⟩ := h
+  exact ⟨e, a, x, hd, hle.nodes n e hn, hr, strictHead2_le hle hs⟩
+
 /-- **The invariant of the tables of `eval`**: every entry is the L1 function on the
 abstractions (`L2-ARCH.md` §5). -/
 structure State.COK (s : State) : Prop where
@@ -596,6 +639,7 @@ structure State.COK (s : State) : Prop where
   cval : ∀ p ∈ s.c.cval, CvRow s p.1 p.2
   org : ∀ p ∈ s.c.org, EvRow s p.2.1 p.2.2 p.1
   orgT : ∀ p ∈ s.c.org, OrgT s p.2.1 p.2.2 p.1
+  evS : ∀ p ∈ s.c.ev, EvStrict s p.1.1 p.1.2
 
 theorem isAppAt_le {s s' : State} (hle : s.Le s') {v : Nat} (h : isAppAt s v = true) :
     isAppAt s' v = true := by
@@ -632,19 +676,20 @@ theorem CvRow.mono {s s' : State} {c v : Nat} (hwf : s.WF) (hle : s.Le s')
 /-- The entries survive every growth of the stores. -/
 theorem State.COK.mono {s s' : State} (hwf : s.WF) (hle : s.Le s') (hc : s'.c = s.c)
     (h : s.COK) : s'.COK := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [hc]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [hc]
   · exact fun p hp => (h.ev p hp).mono hwf hle
   · exact fun p hp => (h.lc p hp).mono hwf hle
   · exact fun p hp => (h.cval p hp).mono hwf hle
   · exact fun p hp => (h.org p hp).mono hwf hle
   · exact fun p hp => (h.orgT p hp).mono hwf hle (h.org p hp)
+  · exact fun p hp => (h.evS p hp).mono hle
 
 theorem lcPut_spec {s : State} {i n v : Nat} (hwf : s.WF) (hc : s.COK) (h : LeafRow s i n v) :
     s.Le (lcPut i n v s) ∧ (lcPut i n v s).WF ∧ (lcPut i n v s).COK := by
   obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with lc := (lcSlot i n, ((i, n), v)) :: s.c.lc }
   refine ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => ?_,
     fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle,
-    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp)⟩
+    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp), fun p hp => (hc.evS p hp).mono hle⟩
   rcases List.mem_cons.mp hp with rfl | hp
   · exact h.mono hwf hle
   · exact (hc.lc p hp).mono hwf hle
@@ -654,20 +699,24 @@ theorem cvPut_spec {s : State} {c v : Nat} (hwf : s.WF) (hc : s.COK) (h : CvRow 
   obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with cval := (c, v) :: s.c.cval }
   refine ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => (hc.lc p hp).mono hwf hle,
     fun p hp => ?_, fun p hp => (hc.org p hp).mono hwf hle,
-    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp)⟩
+    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp), fun p hp => (hc.evS p hp).mono hle⟩
   rcases List.mem_cons.mp hp with rfl | hp
   · exact h.mono hwf hle
   · exact (hc.cval p hp).mono hwf hle
 
-theorem evPut_spec {s : State} {f n v : Nat} (hwf : s.WF) (hc : s.COK) (h : EvRow s f n v) :
+theorem evPut_spec {s : State} {f n v : Nat} (hwf : s.WF) (hc : s.COK) (h : EvRow s f n v)
+    (hS : EvStrict s f n) :
     s.Le (evPut f n v s) ∧ (evPut f n v s).WF ∧ (evPut f n v s).COK := by
   obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with ev := ((f, n), v) :: s.c.ev }
   refine ⟨hle, hwf', fun p hp => ?_, fun p hp => (hc.lc p hp).mono hwf hle,
     fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle,
-    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp)⟩
-  rcases List.mem_cons.mp hp with rfl | hp
-  · exact h.mono hwf hle
-  · exact (hc.ev p hp).mono hwf hle
+    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp), fun p hp => ?_⟩
+  · rcases List.mem_cons.mp hp with rfl | hp
+    · exact h.mono hwf hle
+    · exact (hc.ev p hp).mono hwf hle
+  · rcases List.mem_cons.mp hp with rfl | hp
+    · exact hS.mono hle
+    · exact (hc.evS p hp).mono hle
 
 /-- An origin entry denotes the same in every later state. -/
 theorem absO_le {s s' : State} {f n v : Nat} (hwf : s.WF) (hle : s.Le s')
@@ -688,7 +737,8 @@ theorem orgW_spec {ops : AtomOps} {wr : Bool} {s : State} {f n v : Nat} (hwf : s
     obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with org := (v, (f, n)) :: s.c.org }
     refine ⟨hle, hwf', ⟨fun p hp => (hc.ev p hp).mono hwf hle,
       fun p hp => (hc.lc p hp).mono hwf hle, fun p hp => (hc.cval p hp).mono hwf hle,
-      fun p hp => ?_, fun p hp => ?_⟩, hle, rfl, fun _ hi => hi, [(v, (f, n))], rfl,
+      fun p hp => ?_, fun p hp => ?_, fun p hp => (hc.evS p hp).mono hle⟩, hle, rfl,
+      fun _ hi => hi, [(v, (f, n))], rfl,
       fun hw => ?_, fun p hp s'' hle'' => ?_⟩
     · rcases List.mem_cons.mp hp with rfl | hp
       · exact h.mono hwf hle
@@ -1146,6 +1196,7 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
       dsimp only at h
       split at h
       · rename_i hs
+        have hsS := hs
         rw [hstrict] at hs
         split at h
         · -- a hit of `ev`
@@ -1192,6 +1243,7 @@ theorem eval_step {ops : AtomOps} (hops : ops.OK) {k : Nat} (ihE : EvalSim ops k
               rw [absN_le hwf (hle1.trans hle13) hnn, absF_le hwf1 hle13 hf']
               exact hrowE⟩
           obtain ⟨hle4, hwf4, hc4⟩ := evPut_spec hwf3 hc3 hrw3
+            ⟨e, f, x, hd, (hle1.trans hle13).nodes n e hn, hrow, strictHead2_le hle13 hsS⟩
           obtain ⟨hle5, hwf5, hc5, hfr5⟩ := orgW_spec (ops := ops) (wr := wr) hwf4 hc4
             (hrw3.mono hwf3 hle4) (by
               rw [absN_le hwf ((hle1.trans hle13).trans hle4) hnn,
@@ -1248,7 +1300,7 @@ theorem eval_sim {ops : AtomOps} (hops : ops.OK) {wr : Bool} {k n env v : Nat} {
 
 /-- The empty tables. -/
 theorem State.COK.empty {s : State} (h : s.c = {}) : s.COK := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩ <;> rw [h] <;> exact fun _ hp => nomatch hp
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;> rw [h] <;> exact fun _ hp => nomatch hp
 
 end NM.L2
 

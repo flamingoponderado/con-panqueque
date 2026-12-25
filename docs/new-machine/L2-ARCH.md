@@ -324,7 +324,7 @@ stored column in L2a (2.4). The per-call memo of `substm` is an argument, not st
   L1's `==` on values, the identity shortcuts of `conv`, and every table keyed by a value need.
   Frames are injective inside the proof (`frames`), from `fnodup` and the slots' injectivity.
 
-### 2.3 L2b: packing (U8; design; `L2/Pack`, `L2/PTab`, `L2/Refine`, `L2/RepV`)
+### 2.3 L2b: packing (U8; `L2/Pack`, `L2/PTab`, `L2/Refine`, `L2/RepV`, `L2/RepF`, `L2/FTrim`, `L2/RepC`, `L2/RepN`, `L2/RepS`)
 
 L2b has the control flow of L2a (the same functions in the same order, the same tables at the
 same points) on a state of machine words. It is a data refinement: a representation relation
@@ -334,7 +334,9 @@ every L2a function `f` its packed text `f'` with
     Rep m s → f' m = .ok (r, m') → ∃ s', f s = .ok (r, s') ∧ Rep m' s'
 
 (the direction of decision 5: a packed run that succeeds is an L2a run; ids and booleans are
-the same numbers on both sides, so results need no relation). `nm_modelL2` is then restated
+the same numbers on both sides, so results need no relation, with ONE exception found in the
+twenty-third unit: a type result `T2.lamTy n f` is a `V_LAMTY` row id in the program and no
+row in L2a; see "Unproved part of the interface" (a) below). `nm_modelL2` is then restated
 with `Rep` in the place of the L2a state in `Rec2`/`Bnd`, by composing with `rec2_run`.
 
 **The state as words**, and what `Rep` says of each store:
@@ -365,7 +367,7 @@ stops; nothing wraps.
   rows; needs `Rep` up to rows that no id reaches, or an L2a variant with the same rows;
 - the scratch areas; the order of the `VWCC`/`VW` writes (final cells only);
 - "an `ev` entry exists only at a strict head" as a field of `State.COK` (probe before the
-  strictness test, section 10);
+  strictness test, section 10): DONE, `State.COK.evS`, `ev_probe_first`;
 - the facts "not checked" of section 10 that are about rows: hash-consing of values and
   frames, value id 0, `fr_for`'s shortcut (a frame trimmed by its own mask is itself:
   `trimGoI` idempotent, `fnodup`), `fr_make_*`/`fr_build` = `internF` of a `trimGoI` list,
@@ -410,32 +412,108 @@ Env.empty p₀ ds env'`. Conclusion: that of `nm_modelL2` (the model exists and 
 over the primitives, plus the primitives not yet proved, below), and the three small fields
 `start`, `bnd`, `qry`.
 
-**Primitives proved** (each against the L2a function it packs):
+**The packed state and `Rep`** (`L2/RepS`, twenty-third unit). The data side of L2b is
+written over a packed state of ARRAYS OF WORD FIELDS and table slots, not over bytes (the
+bytes are the memory relation of the Pancake proof):
 
-| primitive | module | statement | lines |
-|---|---|---|---|
-| frame slot read, with the machine count | `L2/Pack` (390) | `fLookupW_pack`: on the mask WORD of `fPack slots`, "bit `i`, then the entry at the number of iterations of `x := x & (x - 1)` on the word below bit `i`" (`fr_lookup`'s loop), or the far list from 63 on, is `slots.getD i 0`; `popLoop_eq`, `popBelow_lowClr` (induction on the bits, no `bv_decide`) | +163 |
-| open-addressing tables, one statement | `L2/PTab` (628) | `OA.Inv` (every payload is reachable from its home slot without an empty slot between; keys unique; one slot free); `get_some_iff`, `get_none_iff` (the probe returns the payload with the key, or none where none has it), `put_inv`, `rehash_inv` (growth keeps the payloads). Key ↦ value tables: `TabRep` against the association list of `Tabs`: `tabGet_assoc` (`tab_get` = `assoc`), `tabPut_cons`, `TabRep.regrow`, `TabRep.empty` (the region reset) | 628 |
-| value rows, pool, `T_VT` | `L2/RepV` (426) | `RepV home p s` (row for row `VRep`; the table holds the ids `1 .. n-1` keyed by the row they name; load < 1/2). **`internG_ok`** (probe, else new row + table write + growth, is `internV`), **`internP_ref`** (`intern` refines `internV`), **`mkAppP_ref`** (`mk_app`, with the extension in place where the old spine ends the pool, refines `mkApp2`), `RepV.key` (the row read), `VRep.append` | 426 |
+- `PS` = `PV` (value rows `VW`, the spine pool, the slots of `T_VT`; `L2/RepV`), `PF` (frame
+  rows `FW` = instance, mask word, far id, entries; the slots of `T_FT`; the far cells with
+  `T_FAR`; `L2/RepF`), the node rows `NW` and the constant table `PCt` (`L2/RepN`), and the
+  caches `PC` (`L2/RepS`).
+- **`Rep H D p s`** = `RepV ∧ RepF ∧ RepN ∧ RepCt ∧ RepCa`. Parameters: `H : Homes` (the hash
+  functions; `H.OK`: a home slot is a slot) and `D : Dec` (three decodings of stores U8 does
+  not model: the names of a level-list id, `LLLEN`, the rank word `CRANK`).
+- `RepCa H c nv nf k` (the caches `c` hold the `Caches` `k` for stores of `nv` value rows and
+  `nf` frame rows): `RepM` for `ev` and for `tyf` at node keys (the frames' memo cells with
+  `T_EV`, `T_TYT`; `L2/RepC`); `TabMap` for `tyio` at node keys (`T_TYI`), `chk` (`T_CHKM`),
+  `guard` (`T_GUARD`); `ColRep` for `wcc`, `w`, `red`, `unf`, `org`, `prf` and for `tyio`,
+  `tyf` at value keys (`VTY`, `VTYF`), for `lc` (`LCB`) and `cval` (`CVB`); equality for `sip`
+  and `burn`; the pair caches as their hit functions (unproved part, (b)).
+- **The memo cell** (LAYOUT-CHANGES "memo cell", nm-pancake d90c2e3): `FMemo` = (`mn`, `mev`,
+  `mty`) per frame row; `CellTab memo pick L g`: the map `g` (frame, node) ↦ value is the
+  cell where the cell's node is the key's, else the table's list `L`, and a frame whose cell
+  has no node has no entry in `L` ("cell and table never both hold a key" is not needed as a
+  field: the cell wins and the program never writes the table at the cell's node).
 
-Earlier (`L2/Pack`): `fLookup_pack`, `fPack_inj` + `trimGoI_noTrail` (frames hash-consed on
-the packed words are hash-consed on `FRec`), `VRep.unique`.
+**The form of every primitive statement** (usable both ways): the plain lemma
 
-**Not yet proved** (what `PMach.OK.recP` stands for):
+    Rep p s → op' p = .ok (r, p') → ∃ s', op s = .ok (r, s') ∧ Rep p' s'
 
-1. Frames: `fr_commit` against `internF`. `Rep` needs "every stored slot list has no trailing
-   empty slot" (`NoTrail`), which L2a's `State.WF` does not have: a new field `fcanon` and a
-   hypothesis of `internF_spec`, with one obligation per caller (`frFor` and the callers that
-   build a list by `trimGoI`: free by `trimGoI_noTrail`; the substitution sites: "a nonzero
-   slot stays nonzero"). Far cells hash-consed through `T_FAR`: an instance of `OA`.
-2. Node rows and the constant table: read-only records; one lemma per field read.
-3. The caches as `TabRep` instances inside one packed state (the lemmas exist; the state record
-   with all tables and the frame memo cells of d90c2e3 is not written).
-4. Reification: for each L2a function an `IsProg` witness (mechanical, by the rules; the
-   fixpoints by fuel induction). `eval` first.
-5. The items of the list "What U8 discharges" above: none is done except the table probe,
-   hash-consing of values (`RepV.ids`, `nodup`), value id 0 (`RepV.v0`), `mk_app`'s width test
-   and the count against `popBelow`.
+(for a pure read: `op' p = op s`), its fault-freedom `op' p = .error e → e = .cap ∨ ∃ e', op s
+= .error e'` (the packed operation fails only at a capacity or where L2a fails), and
+`RefT R op' op` = both (`L2/Refine`); the `Ref` form of `Prog.ref` is the corollary
+`RefT.ref`. Capacities are parameters (`maxn` slots of a table, `cap` rows).
+
+**The primitive interface** (final list; Pancake lines at nm-pancake 552abcc, `10_store.pk`
+unless another file is named; at head f1a9fa5 `10_store.pk` differs only by six lines of
+huge-page hints in `nm_init`):
+
+| primitive (Lean) | Pancake | statement | fault-freedom | state |
+|---|---|---|---|---|
+| `internP`, `internS` | `intern`, `intern_new` `:343-386` | `internP_ref`, `internS_ok`: for word fields that hold the row `r ≠ .none`, it is `internV r`, and `Rep` holds again (new columns zero: `PC.fit`) | `internS_err`: `.cap` only | proved |
+| `mkAppP`, `mkAppS` | `mk_app` `:388-463` | `mkAppP_ref`, `mkAppS_ok`: it is `mkApp2 f more` (extension in place where the old spine ends the pool) | `mkAppP_refT`, `mkAppS_err`: `.cap` or `mkApp2` fails | proved |
+| the row read | `VTAG`, `VA`, `VB`, `VHEAD`, `VNARGS`, the pool | `RepV.key`: the words at an id decode to `rowD` | total | proved |
+| `frLookupP`, `farLookupP` | `fr_lookup` `:79-91`, `far_lookup` `:64-77` | `frLookupP_eq`: `= frLookup s f i`; `farLookupP_eq` (the skip pointers) | total | proved |
+| `farConsP` | `far_cons` `:41-63` | `farConsP_ok`: the new id denotes `v :: farL next`, old ids keep their lists, `PFar.OK` again | `farConsP_err`: `.cap` | proved |
+| `frCommitP`, `frCommitS` | `fr_commit` `:96-138` | `frCommitP_ok`, `frCommitS_ok`: for a candidate row with `FRep cells w fr` and `NoTrail fr.slots` it is `internF fr` (new memo cell zero) | `frCommitP_err`: `.cap` | proved |
+| `frForP`, `frForS` | `fr_for` `:227-241` with `fr_make_slow` `:159-209` | `frForP_ok`, `frForS_ok`, `frForS_node`: with the node's mask word and `NF_LP` it is `frFor env n`, the shortcut included (`trim_own`); `fTrimW`, `FRep.trim`, `fPack_trim`: the trimmed candidate row | `frForP_err`: `.cap` or `frFor` fails | proved; the bit loops of `fr_make_slow` against `selE`/`keepL` are left to the program text |
+| `frRootP` | `fr_root` `:156-158` | `frRootP_ok`: `internF ⟨inst, []⟩` | `.cap` | proved |
+| a hit of the frame cache | `fr_make_c` `:212-225` (`FRCB`) | `frc_hit`: an entry with `FrcOK` is the frame `internF` returns for its key, state unchanged; `FrcOK.mono` | total | proved (the write of an entry: (d)) |
+| `evGetP` | `ev_get` `:140-146`; the probe of `eval_app2`, `11_eval.pk:57-81` | `evGetP_eq`, `Rep.evGet`: `= assoc (f, n) s.c.ev` | total | proved |
+| `evPutP` | the insertion of `eval_app2`, `11_eval.pk:96-104` | `evPutP_ok`, `RepCa.evPut`, `Rep.evPut`: it is `evPut f n v`, and keeps `tyf` | `evPutP_err`: `.cap` (given the frame id is a row) | proved |
+| `tytGetP`, `tytPutP` | `tyt_get` `:148-155`; the full-grade store of `infer` (`13_tc.pk`) | `tytGetP_eq`, `Rep.tyfGet`, `tytPutP_ok`, `RepCa.tytPut`: `assoc (.node n f) tyf` and `putTyf2` at a node key; `RepCa.putTyfV`: at a value key (`VTYF`) | `.cap` | proved up to the decoding of the type word, (a), (c) |
+| `tabGetP`, `tabPutP` | `tab_get` `01_tab.pk:36-49`, `tab_put` `:97-115`, `tab_grow` `:51-72` | `tabGetP_eq` (`= assoc`), `tabPutP_ok` (the cons, growth included); `TabMap.get`, `TabMap.put`; instances `RepCa.putTyioN` (`T_TYI`), `putChk` (`T_CHKM`), `putGuard` (`T_GUARD`) | `tabPutP_err`: `.cap` | proved |
+| the columns | `VWCC`, `VW`, `VRED`, `VUNF`, `VTY`, `VORG`, `VF_PRF` | reads: the fields of `RepCa` (`colGet = assoc`); writes `RepCa.putWcc`, `putW`, `putRed`, `putUnf`, `putTyioV`, `putOrg`, `putPrf` (the cons, for a row id) | total | proved |
+| direct-mapped arrays | `LCB`, `CVB` | `RepCa.putLc`, `putCval` (`lcPut`, `cvPut`; reads: `ColRep`) | total | proved (the generation tag of `CVB` is the memory relation's) |
+| stack and budget | `SIPB`/`G_SIPN`, `G_FUEL` | `RepCa.setSip`, `setBurn` | total | proved |
+| node reads | `NA`, `NB`, `NC`, `NTAG`, `NLP`, `NM1`, `NMOVF`, `nd_mask` (`00_defs.pk:31-67`) | `RepN.read` (the words decode to the row), `RepN.lp`, `RepN.m1`, `RepN.movf`, `NRep.keep` (the mask word against `Mask.keep`) | total | proved (the 32-bit word `NMW` with the wide masks: memory relation) |
+| constant-table reads | the `C*` and `R*` macros, `CX` (`00_defs.pk:140-193`) | one field of `CRep` per macro; `RepCt.rules` (the rule window), `RepCt.body` (a field-type body) | total | proved as a relation; `CPD` has no L2a field |
+| reset | `region_reset` `:482-509`, `tab_reset` `01_tab.pk:137-154` | `RepCa.empty`, `Rep.reset`, `TabOK.empty`: the emptied caches represent `{}` (the state of `Bnd.reset`) | `.cap` (the generation counter) | proved; the stores after the reset (`RepV`/`RepF` of the one-row stores) are hypotheses |
+| the frame rule | all | `Rep.cache` (a cache write keeps the four stores' relations), `Rep.liftV`, `Rep.liftF` (a store primitive keeps everything else; `RepCa.fit`), `RepV.congr`, `RepF.congr`, `RepN.congr`, `RepCt.congr` | | proved |
+| the order of the `T_EV` probe | `eval_app2` (probe, then strictness) | `ev_probe_first` from the new field `State.COK.evS` (`EvStrict`: an `ev` entry exists only at a strict head) | | proved |
+
+**Unproved part of the interface** (what remains of the data side):
+
+(a) **`V_LAMTY`.** The program interns the type of a λ-closure as a value row (tag 10, `T_VT`);
+    L2a has no such row (decisions 14, 15: `T2.lamTy n f`), and `RepV` relates the rows index
+    for index with `T_VT` holding L2a ids only. So `RepV` as proved is the relation for a
+    program state WITHOUT `V_LAMTY` rows. Resolution to implement: the program's value-id
+    space is the disjoint union of the L2a ids and a second hash-consed store of pairs
+    (node, frame); `T_VT`'s payload becomes `Nat ⊕ Nat`, `internG_ok` is restated over it
+    (about 60 lines changed, 80 new), a primitive `internLamTy`, and the decoding of a type
+    word to `T2` (which `TyW` in `PC` assumes) with it. Every id comparison of types in the
+    program is then the comparison of `T2` (the fact section 8 (e) of the twentieth unit asks).
+(b) The pair caches: `pair_hit`, `pair_store` (`14_cv.pk:3-47`) over `T_POS`/`T_NEG`, the cells
+    `PDB` and `T_PX`. `PC.posHit`/`negHit` are the hit functions; to prove: `pair_hit` computes
+    them and `pair_store` is the cons up to `posHit2`/`negHit2` (the store drops entries a
+    later hit does not need). 300–400 lines.
+(c) `T_TYO` (`13_tc.pk:191-240`): the origin record beside a type entry is the `Pend2`
+    component of `TyW`.
+(d) The frame builders with pushed slots: `fr_open` `:243-248`, `fr_make_n` `:251-300`,
+    `fr_build` `:302-332`, `fr_intern` `:335-341`, and the write of a frame-cache entry: the
+    candidate row of `v :: slots` (the mask shifted, `far_cons` of the slot that leaves the
+    word) against `frMake`/`frBuild`. `fPack_trim` and `farConsP_ok` are the two halves.
+(e) The `vd` columns (`VVD`, `FVD`, the far cell's `vd`): "column = `vdOf`/`fvdOf`" (2.4).
+(f) Second caches with no L2a cell: `VTY`/`VTYF` of a thunk or closure against the node key,
+    `pi_dom`'s cache, `VF_CLASS`, `CPD`, `T_SUB` (each "the cell holds what the function
+    returns"); the scratch areas (`G_SS`, `LSPB`).
+(g) `eval_n`/`tel_apply` and `unit_like`'s nested trimming: a lemma about L1 values (`eval`
+    of a `∀` node in the root frame followed by `np` codomains is `eval` of the peeled body
+    in the frame of the arguments), 300–500 lines, not started.
+(h) The `RefK` corollaries of the cache writes (each is `Rep.cache` with the rule of the
+    policy hook), and capacities in words where the model counts rows.
+(i) Reification (ON HOLD: the lifting experiment decides whether packed texts are lifted
+    from the Pancake bodies or written as `Prog`).
+
+**L2a definitions changed in the twenty-third unit** (the statements of `nm_model`, `nm_modelS`,
+`nm_modelL2` are textually unchanged; `Inv` in the hypotheses of `nm_modelL2` is stronger by
+the two fields, both true of the start state: `st0_wf`, `State.COK.empty`):
+`State.WF.fcanon` (`NoTrail` of every stored slot list; `NoTrail` moved from `L2/Pack` to
+`L2/Store`, `trimGoI_noTrail` to `L2/Eval`); `internF_spec` takes `NoTrail fr.slots`
+(callers: `Eval`, `Beta`, `Iota`, `Env`, `Record`, `UnitLike`, `Subst`, `SubstCov`, `Bound`);
+the positivity conjunct of `GosSim` (`L2/Subst`) carries `NoTrail`; `State.COK.evS`
+(`EvStrict`) with one more hypothesis of `evPut_spec`, discharged in `eval_sim`
+(`strictHead2_le`).
 
 The probe of `intern` compares decoded rows in the model and words in the program; they agree
 where the word fields a row does not use are zero (`intern_new` writes them so): a fact of the
@@ -1365,13 +1443,20 @@ rates of section 9.2.
   (o) `PrepSim` is stated at a recursor (`kindOf = 6`): `rescuePlan` reads `CRULES` of the
   row, which `CtOK'` describes for recursors only; `iota` calls `prepare_major` there only.
 
-## 9. Status (2026-12-25, after the twenty-second unit: U8 first part)
+## 9. Status (2026-12-25, after the twenty-third unit: U8 data side)
 
 ### 9.1 Proved (0 `sorry`; axioms `propext`, `Classical.choice`, `Quot.sound`)
 
 | theorem | module | statement |
 |---|---|---|
 | **`nm_modelL2b`** (twenty-second unit), `run2_of_runP`, `Prog.ref`, `IsProg.refines`, the rules of `Ref`/`RefK` | `L2/Refine` | a packed machine whose record function refines `engineRecord2` (`PMach.OK`) and that accepts gives the model and no `False` constant; every program over primitives that refine, refines (2.3) |
+| **`Rep`**, `Rep.cache`, `Rep.liftV`, `Rep.liftF`, `internS_ok`, `mkAppS_ok`, `frCommitS_ok`, `frForS_ok`, `frForS_node`, `Rep.reset`, the writes `RepCa.put*`/`evPut`/`tytPut`, `ev_probe_first` (twenty-third unit) | `L2/RepS` | the packed state with every cache; each primitive re-establishes the global relation (2.3) |
+| `RepN.read`, `RepN.lp`, `RepN.m1`, `RepN.movf`, `NRowRep.unique`, `CRep`, `RepCt.rules`, `RepCt.body` | `L2/RepN` | node rows and the constant table as word fields |
+| `evGetP_eq`, `evPutP_ok`, `tytGetP_eq`, `tytPutP_ok`, `RepM.push`, `ColRep.set`, `frc_hit` | `L2/RepC` | the frames' memo cells with `T_EV`/`T_TYT`; columns; a hit of the frame cache |
+| **`frCommitP_ok`**, `frLookupP_eq`, `farLookupP_eq`, `farConsP_ok`, `FRep.inj` | `L2/RepF` | `fr_commit` on rows of words with `T_FT` and hash-consed far cells is `internF`; the slot read |
+| **`frForP_ok`**, `fPack_trim`, `FRep.trim`, `trim_own`, `frRootP_ok` | `L2/FTrim` | `fr_for` (trimming on the packed row, the shortcut) is `frFor` |
+| `tabGetP_eq`, `tabPutP_ok`, `tabPutP_err`, `TabOK.empty`; `RefT`, `internP_refT`, `mkAppP_refT` | `L2/PTab`, `L2/Refine`, `L2/RepV` | a table with its growth; refinement with fault-freedom |
+| `State.WF.fcanon`, `State.COK.evS`, `strictHead2_le` | `L2/Store`, `L2/Eval` | stored slot lists have no trailing empty slot; an `ev` entry exists only at a strict head |
 | **`internP_ref`**, **`mkAppP_ref`**, `internG_ok`, `RepV.key`, `VRep.append` | `L2/RepV` | `intern` and `mk_app` on rows of words, the spine pool and the open-addressing `T_VT` refine `internV` and `mkApp2` |
 | `OA.get_some_iff`, `get_none_iff`, `put_inv`, `rehash_inv`, `tabGet_assoc`, `tabPut_cons`, `TabRep.regrow`, `TabRep.empty` | `L2/PTab` | linear probing with growth by rehash, once; a key ↦ value table is the association list of `Tabs` |
 | `fLookupW_pack`, `popLoop_eq` | `L2/Pack` | `fr_lookup` on the mask word with the `x & (x - 1)` count reads the slot list |
@@ -1918,6 +2003,17 @@ service field `InstOps.lparams` with its contract.
 
 ### 9.3 Revised estimate for L2 (L2a + L2b, without ingest and level store)
 
+Twenty-third unit (U8, data side): +3,106 lines (`L2/RepF` 754, `L2/FTrim` 426, `L2/RepC` 483,
+`L2/RepN` 286, `L2/RepS` 827, `L2/PTab` +84, `L2/Refine` +30, `L2/RepV` +56, about 190 in L2a
+for `fcanon` and `evS`: `Store`, `Eval`, `Subst`, `SubstCov` and seven callers); the L2b
+modules are 4,889 lines. Against the estimate of the twenty-second unit: frames about 1,370
+with the L2a part (est. 900–1,300), node and constant
+rows 286 (300–500), the state record with the caches and memo cells 1,310 (600–900: every
+write has its own lemma). **What remains of the data side: 1,500–2,300 lines** (2.3, unproved
+part: (a) `V_LAMTY` 150, (b) pair caches 300–400, (c) `T_TYO` 100–150, (d) pushed frames
+300–500, (e) `vd` columns 200–300, (f) second caches 200–300, (g) nested trimming 300–500).
+The reification (6,000–10,000 in the estimate below) is on hold and is not repriced here.
+
 Twenty-second unit (U8, first part): +1,739 lines in four modules (`L2/Pack` +163, `L2/PTab`
 628, `L2/Refine` 522, `L2/RepV` 426) and +30 net in `L2/Conv`/`L2/Iota` for deviation (c).
 Measured: a primitive with a hash-consing table costs about 400 lines (`RepV`), the table
@@ -2159,6 +2255,12 @@ before. U9 and U10 as before.
    is not reset by a flush: `st₀.Sub st` leaves `clk` free, and the driver keeps it).
 
 ### 9.5 Next piece
+
+After the twenty-third unit: the data side of U8 is written except the list "Unproved part of
+the interface" of 2.3. Next, in this order: (a) `V_LAMTY` (it changes `RepV.internG_ok`, so
+before anything is built on `Rep`); (d) the pushed frame builders (`eval`'s β path needs
+them); (b) the pair caches; then (c), (e), (f). (g) is independent (L1). Reification waits
+for the lifting experiment. The paragraphs below are the plans before this unit.
 
 After the twenty-second unit: **frames**. Add `fcanon` (`NoTrail` of every stored slot
 list) to `State.WF` with its hypothesis in `internF_spec` and discharge it at the callers
@@ -2802,7 +2904,7 @@ risk 6); the scratch and origin-memo areas it lists (`T_TYO`, `LSRB`, `LSPB`, `L
 | `substm`: `lmin` is the least level of the pairs; the first pair of a level wins; values with tag below `V_LAM` other than `VAR` are returned; a far cell with `vd ≤ lmin` is kept | `substGo`, `look`, `subst_fix` | read (`13_tc.pk:35-110`) |
 | `substm`'s closure case re-interns the frame with the SAME mask word | `internF ⟨fr.inst, xs⟩` with the same zero pattern | read; relies on "a substituted value is never id `0`" (proved: `GoSim`) |
 | `T_SUB` entries of an earlier generation are never read | memo starts empty | read (`G_SUBGEN` in the key) |
-| `fr_for`, `fr_open`, `fr_make_n`, `fr_make_c` (with `FRCB`) return the id of the row `⟨inst if NF_LP else 0, trimGoI mask 0 (pend.reverse ++ slots)⟩`, or fail | `frFor`, `frMake` | not checked (L2b); `fr_make_n` read |
+| `fr_for`, `fr_open`, `fr_make_n`, `fr_make_c` (with `FRCB`) return the id of the row `⟨inst if NF_LP else 0, trimGoI mask 0 (pend.reverse ++ slots)⟩`, or fail | `frFor`, `frMake` | `fr_for`: PROVED on the packed rows (`frForP_ok`, twenty-third unit; shortcut `trim_own`); a hit of `FRCB`: `frc_hit`; `fr_open`, `fr_make_n` and the cache write: not proved (2.3 (d)); `fr_make_n` read |
 | `apply_all`'s inner loop opens `j` binders exactly when `betaTarget2` says so (nested `N_LAM` bodies up to the number of arguments left; `j = 1` when the body reached has `OVF`) | `betaTarget2`, `betaStep2` | read (`11_eval.pk:97-111`) |
 | `unfoldable`: head `V_CONST`, `CKIND == K_DEFN`, `CNLPS(c) == LLLEN(VB(h))`; `unfold`: the same test, `VRED`, `burn`, then `VUNF(h)`, else `evalw(CVAL(c), fr_root(inst_mk(CLPS(c), VB(h))))` stored in `VUNF(h)`, then `reapply` | `unf2`, `delta2`, the knot's order | read at eb8cb9e (`12_red.pk:119-147`) |
 | `inst_mk(lps, us)` returns `0` for `lps == 0` and otherwise the id of the pair, the same id for the same pair | `InstOps.OK` (`Inst.mk'`), `Atoms.Inj.inst` | read at eb8cb9e (`02_lvl.pk:321-332`); that the instance DENOTES `⟨names of lps, levels of us⟩` is the level store's (U9) |
@@ -3035,10 +3137,10 @@ not discharged by a proved lemma). Each names what would close it.
 | the residual of `iota_certs`: L2 fails where `whnf_core` moves it and answers `false` at a non-constant head | twenty-first unit (e) | 11.5 items 4, 5 |
 | the level count of the major's head, tested by L2 only | twenty-first unit (f) | the fact of section 10 (value invariant or environment fact) |
 | `conv_ty` and `infer_val_p` in the K rule against the oracle's `conv` and `inferIO` | twenty-first unit (g) | as `seta_rule`: the oracle's fields are the program's functions at the grades the L1 text names (U8 statement of `Orc6`) |
-| `pi_dom`'s domain cache | twenty-first unit (d) | L2b (second caches) |
-| `T_TYO`: the origin lives beside the type memo, read back under `ld32 og == t`, written under `keep` | twentieth unit (c) | an L2b statement of `T_TYO` against the pair of `tyf` |
-| `tel_apply` / the `tel` branch of `infer_app` open several binders with one frame (`eval_n`); L2 one at a time | nineteenth unit `ioVal2` (a); section 10 `infer_app` row | L2b with `eval_n` (same L1 values, other rows) |
-| second caches: `VTY`/`VTYF` of a thunk or closure value, `T_TYI` of an application or `let` node | nineteenth unit (e); section 10 | L2b: "the column holds what the table holds at the node key" |
+| `pi_dom`'s domain cache | twenty-first unit (d) | L2b (second caches): open, 2.3 (f) |
+| `T_TYO`: the origin lives beside the type memo, read back under `ld32 og == t`, written under `keep` | twentieth unit (c) | an L2b statement of `T_TYO` against the pair of `tyf`: open, 2.3 (c) (`PC` holds the decoded pair) |
+| `tel_apply` / the `tel` branch of `infer_app` open several binders with one frame (`eval_n`); L2 one at a time | nineteenth unit `ioVal2` (a); section 10 `infer_app` row | L2b with `eval_n` (same L1 values, other rows): open, 2.3 (g) |
+| second caches: `VTY`/`VTYF` of a thunk or closure value, `T_TYI` of an application or `let` node | nineteenth unit (e); section 10 | L2b: "the column holds what the table holds at the node key": open, 2.3 (f); the columns and `T_TYI` themselves are in `RepCa` |
 | `neutTag2` after `whnf_core`; neutral head of a spine | nineteenth unit (c), (d) | 11.5 |
 | `neverPi` before typing a row / a projection subject at the cheap grade | seventeenth (d), nineteenth guard (c) | outcomes agree (the program fails later); needs "`whnf` of a `∀` row is itself" on the Pancake side |
 | level-count tests L2 makes and the program does not (`guard2` in the walk branch; `guardRowsTop2` on the constructor) | nineteenth guard (a), (b) | environment facts: `CTLPS` = `CLPS`; a constructor has its inductive's level parameters |
@@ -3047,7 +3149,7 @@ not discharged by a proved lemma). Each names what would close it.
 | `same_closure`: answer at `np == 0` before the in-progress guard; the loop over differing entries only; the `T_EV` test of an origin | fifteenth unit (a)–(c) | (a) unreachable-pair argument, not proved; (b) the mask row of section 10; (c) "an origin does not outlive its `T_EV` entry in a region" |
 | order of the `VWCC`/`VW` writes | section 10 (`whnf_core_run` row) | decision 17 (`E_MEMO`) makes any order with the same final cells acceptable; the final-cell statement is not written |
 | engine queries placed BETWEEN records | eighteenth unit (b) | correct for queries before the record's installs; staged tables open |
-| scratch areas without an L2 cell (`G_SS`, `LSPB`/`G_LSPN`, the `og` block) | throughout | L2b: stack discipline (every user restores) |
+| scratch areas without an L2 cell (`G_SS`, `LSPB`/`G_LSPN`, the `og` block) | throughout | L2b: stack discipline (every user restores): open, 2.3 (f); `SIPB` is `RepCa.sip` |
 | names compared instead of ids (`G_P_*` cells, the δ phase) | `LitCfg` | `Atoms.Inj.name` and the cell contents (11.3 item 3) |
 
 Facts of section 10 that nobody has read against the source ("not checked", "not read"):

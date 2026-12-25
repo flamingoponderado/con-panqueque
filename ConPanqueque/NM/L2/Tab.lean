@@ -798,7 +798,7 @@ theorem setT_spec {s : State} (hwf : s.WF) (hc : s.COK) (f : Tabs → Tabs)
   obtain ⟨hle, hwf'⟩ := hwf.setC { s.c with t := f s.c.t } hwcc hw
   exact ⟨hle, hwf', fun p hp => (hc.ev p hp).mono hwf hle, fun p hp => (hc.lc p hp).mono hwf hle,
     fun p hp => (hc.cval p hp).mono hwf hle, fun p hp => (hc.org p hp).mono hwf hle,
-    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp)⟩
+    fun p hp => (hc.orgT p hp).mono hwf hle (hc.org p hp), fun p hp => (hc.evS p hp).mono hle⟩
 
 theorem absF_setT (f : Tabs → Tabs) (s : State) (x : Nat) : absF (setT f s) x = absF s x := by
   unfold absF

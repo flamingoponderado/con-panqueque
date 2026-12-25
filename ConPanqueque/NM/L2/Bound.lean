@@ -168,7 +168,8 @@ theorem State.COK.setCt {s : State} (h : s.COK) (ct : CTab) (cfg : LitCfg) :
     (L2.setCt ct cfg s).COK := by
   have hV : absV (L2.setCt ct cfg s) = absV s := funext (absV_setCt ct cfg s)
   have hF : absF (L2.setCt ct cfg s) = absF s := funext (absF_setCt ct cfg s)
-  refine ⟨fun p hp => ?_, fun p hp => ?_, fun p hp => ?_, fun p hp => ?_, fun p hp => ?_⟩
+  refine ⟨fun p hp => ?_, fun p hp => ?_, fun p hp => ?_, fun p hp => ?_, fun p hp => ?_,
+    fun p hp => h.evS p hp⟩
   rotate_right
   · have h0 := h.orgT p hp
     unfold OrgT at h0 ⊢

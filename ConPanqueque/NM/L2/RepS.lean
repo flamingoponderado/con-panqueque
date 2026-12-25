@@ -783,7 +783,38 @@ theorem Rep.reset {H : Homes} {D : Dec} (hH : H.OK) {p : PS} {s : State}
     (hp : p.c = PC.empty s.vals.size s.frames.size nl ncv te tt ti tc tg) : Rep H D p s :=
   ⟨hv, hf, hn, hct, by rw [hp, hc]; exact RepCa.empty hH _ _ nl ncv he ht hi hk hg⟩
 
+/-! ### The order of the probe of `T_EV` -/
+
+/-- **A hit of `T_EV` is at a strict head** (`State.COK.evS`). -/
+theorem ev_hit_strict {s : State} (hc : s.COK) {f n v : Nat} {e : NEnt} {a x hd : Nat}
+    (hn : s.nodes[n]? = some e) (hr : e.row = .app a x hd) (h : assoc (f, n) s.c.ev = some v) :
+    strictHead2 s hd f = true := by
+  obtain ⟨e', a', x', hd', hn', hr', hs⟩ := hc.evS _ (assoc_mem h)
+  obtain rfl : e = e' := Option.some.inj (hn.symm.trans hn')
+  rw [hr] at hr'
+  obtain ⟨-, -, rfl⟩ := NRec.app.inj hr'
+  exact hs
+
+/-- **The program's order is L2a's**: the probe before the strictness test (`eval_app2`,
+`11_eval.pk:57-81`) answers what the test before the probe does (`eval`, `L2/Eval`). -/
+theorem ev_probe_first {α : Type} {s : State} (hc : s.COK) {f n : Nat} {e : NEnt}
+    {a x hd : Nat} (hn : s.nodes[n]? = some e) (hr : e.row = .app a x hd) (A : Nat → α)
+    (B C : α) :
+    (match assoc (f, n) s.c.ev with
+      | some v => A v
+      | none => if strictHead2 s hd f then B else C) =
+    (if strictHead2 s hd f then
+      (match assoc (f, n) s.c.ev with
+        | some v => A v
+        | none => B)
+      else C) := by
+  cases h : assoc (f, n) s.c.ev with
+  | some v => rw [ev_hit_strict hc hn hr h]; rfl
+  | none => rfl
+
 end NM.L2
+
+#print axioms NM.L2.ev_probe_first
 
 #print axioms NM.L2.RepCa.evPut
 #print axioms NM.L2.RepCa.tytPut
