@@ -154,14 +154,19 @@ theorem assoc_node_node {ν : Type} (n f n' f' : Nat) (r : ν) (l : List (TKey �
 
 /-! ## The packed caches -/
 
+/-- **A key of `T_TYO`** (`13_tc.pk:191-194`): the key (frame, node) of the type memo, or a
+value (`(v << 32) | NONE32`). -/
+abbrev OKey := (Nat × Nat) ⊕ Nat
+
 /-- The home slots of the tables. -/
 structure Homes where
-  v : Nat → VRec → Nat
+  v : Nat → VK → Nat
   f : Nat → FW → Nat
   far : Nat → Nat × Nat → Nat
   ev : Nat → Nat × Nat → Nat
   tyt : Nat → Nat × Nat → Nat
   tyi : Nat → Nat × Nat → Nat
+  tyo : Nat → OKey → Nat
   chk : Nat → (Nat × Nat) × Nat → Nat
   guard : Nat → Nat × Nat → Nat
 
@@ -172,30 +177,247 @@ structure Homes.OK (H : Homes) : Prop where
   ev : ∀ n k, 0 < n → H.ev n k < n
   tyt : ∀ n k, 0 < n → H.tyt n k < n
   tyi : ∀ n k, 0 < n → H.tyi n k < n
+  tyo : ∀ n k, 0 < n → H.tyo n k < n
   chk : ∀ n k, 0 < n → H.chk n k < n
   guard : ∀ n k, 0 < n → H.guard n k < n
 
-/-- What an entry of the full type memo decodes to.  (In the program: one u32, a value id or a
-`V_LAMTY` row, with the origin record of `T_TYO`; the decoding is not modelled here, see
-L2-ARCH 2.3.) -/
-abbrev TyW := T2 × Pend2
+/-! ### The full type memo: type words and origin records -/
+
+/-- **The origin an entry of `T_TYO` denotes** (`13_tc.pk:195-211`): no entry is no origin; an
+entry is the index of a record of `LSRB` (the root λ-type as its `V_LAMTY` id, an offset and a
+length in `LSQB`), which denotes the root's node and frame with the pairs of the window. -/
+def OgOK (lts : Array (Nat × Nat)) (lsr : Array (Nat × Nat × Nat)) (lsq : List (Nat × Nat)) :
+    Option Nat → Pend2 → Prop
+  | none, pd => pd = none
+  | some ri, pd => ∃ w0 off len n f, lsr[ri]? = some (w0, off, len) ∧ lts[w0]? = some (n, f) ∧
+      pd = some (n, f, (lsq.drop off).take len) ∧ off + len ≤ lsq.length
+
+/-- **What `og_of_subject` copies out** (`13_tc.pk:233-244`): the record's root and window. -/
+def decO (lts : Array (Nat × Nat)) (lsr : Array (Nat × Nat × Nat)) (lsq : List (Nat × Nat)) :
+    Option Nat → Pend2
+  | none => none
+  | some ri =>
+    match lsr[ri]? with
+    | none => none
+    | some (w0, off, len) =>
+      match lts[w0]? with
+      | none => none
+      | some (n, f) => some (n, f, (lsq.drop off).take len)
+
+/-- **The origin read is the `Pend2` of the entry.** -/
+theorem OgOK.dec {lts : Array (Nat × Nat)} {lsr : Array (Nat × Nat × Nat)}
+    {lsq : List (Nat × Nat)} {o : Option Nat} {pd : Pend2} (h : OgOK lts lsr lsq o pd) :
+    decO lts lsr lsq o = pd := by
+  cases o with
+  | none => exact h.symm
+  | some ri =>
+    obtain ⟨w0, off, len, n, f, h1, h2, rfl, -⟩ := h
+    simp only [decO, h1, h2]
+
+theorem OgOK.isNone {lts : Array (Nat × Nat)} {lsr : Array (Nat × Nat × Nat)}
+    {lsq : List (Nat × Nat)} {o : Option Nat} {pd : Pend2} (h : OgOK lts lsr lsq o pd) :
+    o = none ↔ pd = none := by
+  cases o with
+  | none => exact ⟨fun _ => h, fun _ => rfl⟩
+  | some ri =>
+    obtain ⟨w0, off, len, n, f, -, -, rfl, -⟩ := h
+    exact ⟨fun e => (nomatch e), fun e => (nomatch e)⟩
+
+theorem OgOK.mono {lts lts' : Array (Nat × Nat)} {lsr lsr' : Array (Nat × Nat × Nat)}
+    {lsq : List (Nat × Nat)} (ext : List (Nat × Nat))
+    (hl : ∀ (i : Nat) x, lts[i]? = some x → lts'[i]? = some x)
+    (hr : ∀ (i : Nat) x, lsr[i]? = some x → lsr'[i]? = some x) {o : Option Nat} {pd : Pend2}
+    (h : OgOK lts lsr lsq o pd) : OgOK lts' lsr' (lsq ++ ext) o pd := by
+  cases o with
+  | none => exact h
+  | some ri =>
+    obtain ⟨w0, off, len, n, f, h1, h2, rfl, h4⟩ := h
+    refine ⟨w0, off, len, n, f, hr _ _ h1, hl _ _ h2, ?_, by rw [List.length_append]; omega⟩
+    have hw : ((lsq.drop off).take len).length = len := by
+      rw [List.length_take, List.length_drop]; omega
+    rw [show ((lsq ++ ext).drop off).take len = (lsq.drop off).take len from by
+      rw [List.drop_append_of_le_length (by omega),
+        List.take_append_of_le_length (by rw [List.length_drop]; omega)]]
+
+/-- **What the type word and the origin entry of a key denote**: no word is no entry (and then
+no origin entry exists); a word is an entry whose type the word denotes (`decT`) and whose
+origin the `T_TYO` entry denotes. -/
+def TyD (lts : Array (Nat × Nat)) (lsr : Array (Nat × Nat × Nat)) (lsq : List (Nat × Nat)) :
+    Option TW → Option Nat → Option (T2 × Pend2) → Prop
+  | none, o, r => o = none ∧ r = none
+  | some w, o, r => ∃ T pd, decT lts w = some T ∧ OgOK lts lsr lsq o pd ∧ r = some (T, pd)
+
+theorem TyD.mono {lts lts' : Array (Nat × Nat)} {lsr lsr' : Array (Nat × Nat × Nat)}
+    {lsq : List (Nat × Nat)} (ext : List (Nat × Nat))
+    (hl : ∀ (i : Nat) x, lts[i]? = some x → lts'[i]? = some x)
+    (hr : ∀ (i : Nat) x, lsr[i]? = some x → lsr'[i]? = some x) {w : Option TW} {o : Option Nat}
+    {r : Option (T2 × Pend2)} (h : TyD lts lsr lsq w o r) : TyD lts' lsr' (lsq ++ ext) w o r := by
+  cases w with
+  | none => exact h
+  | some w =>
+    obtain ⟨T, pd, h1, h2, h3⟩ := h
+    exact ⟨T, pd, decT_mono hl h1, h2.mono ext hl hr, h3⟩
+
+/-- **A miss of the type memo is a miss of the word** (the program's test `== 0`), and then no
+origin entry exists. -/
+theorem TyD.none_iff {lts : Array (Nat × Nat)} {lsr : Array (Nat × Nat × Nat)}
+    {lsq : List (Nat × Nat)} {w : Option TW} {o : Option Nat} {r : Option (T2 × Pend2)}
+    (h : TyD lts lsr lsq w o r) : r = none ↔ w = none := by
+  cases w with
+  | none => exact ⟨fun _ => rfl, fun _ => h.2⟩
+  | some w =>
+    obtain ⟨T, pd, -, -, rfl⟩ := h
+    exact ⟨fun e => (nomatch e), fun e => (nomatch e)⟩
+
+theorem TyD.miss {lts : Array (Nat × Nat)} {lsr : Array (Nat × Nat × Nat)}
+    {lsq : List (Nat × Nat)} {w : Option TW} {o : Option Nat}
+    (h : TyD lts lsr lsq w o none) : w = none ∧ o = none := by
+  cases w with
+  | none => exact ⟨rfl, h.1⟩
+  | some w =>
+    obtain ⟨T, pd, -, -, e⟩ := h
+    exact nomatch e
+
+/-- **A hit of the type memo**: the entry's type is what the word denotes, and its origin is
+what `og_of_subject` reads from `T_TYO`. -/
+theorem TyD.hit {lts : Array (Nat × Nat)} {lsr : Array (Nat × Nat × Nat)}
+    {lsq : List (Nat × Nat)} {w : TW} {o : Option Nat} {r : Option (T2 × Pend2)}
+    (h : TyD lts lsr lsq (some w) o r) :
+    ∃ T, decT lts w = some T ∧ r = some (T, decO lts lsr lsq o) := by
+  obtain ⟨T, pd, h1, h2, h3⟩ := h
+  exact ⟨T, h1, by rw [h2.dec]; exact h3⟩
+
+/-- The capacities of the origin store: the slots of `T_TYO`, the records of `LSRB`, the pairs
+of `LSQB` (`13_tc.pk:199-200`). -/
+structure OCaps where
+  slots : Nat
+  recs : Nat
+  pairs : Nat
+
+/-- **`og_store(key, og, lsp0)`** (`13_tc.pk:195-211`), without the release of the scratch: an
+entry that exists is kept; else the pairs `sig` are copied to the end of `LSQB`, a record (root
+`w0`, offset, length) is made and entered under the key. -/
+def ogStoreP (home : Nat → OKey → Nat) (K : OCaps) (key : OKey) (w0 : Nat) (sig : List (Nat × Nat))
+    (tyo : List (Option (OKey × Nat))) (lsr : Array (Nat × Nat × Nat)) (lsq : List (Nat × Nat)) :
+    Except Err (List (Option (OKey × Nat)) × Array (Nat × Nat × Nat) × List (Nat × Nat)) :=
+  match tabGetP home tyo key with
+  | some _ => .ok (tyo, lsr, lsq)
+  | none =>
+    if lsq.length + sig.length < K.pairs ∧ lsr.size < K.recs then
+      match tabPutP home K.slots tyo key lsr.size with
+      | .ok tyo' => .ok (tyo', lsr.push (w0, lsq.length, sig.length), lsq ++ sig)
+      | .error e => .error e
+    else .error .cap
+
+theorem ogStoreP_err {home : Nat → OKey → Nat} {K : OCaps} {key : OKey} {w0 : Nat}
+    {sig : List (Nat × Nat)} {tyo : List (Option (OKey × Nat))} {lsr : Array (Nat × Nat × Nat)}
+    {lsq : List (Nat × Nat)} {e : Err} (h : ogStoreP home K key w0 sig tyo lsr lsq = .error e) :
+    e = .cap := by
+  unfold ogStoreP at h
+  split at h
+  · exact nomatch h
+  · split at h
+    · split at h
+      · exact nomatch h
+      · rename_i e' hp
+        obtain rfl := Except.error.inj h
+        exact tabPutP_err hp
+    · exact (Except.error.inj h).symm
+
+/-- The origin a caller hands to the store: none, or the root's `V_LAMTY` id with the pairs. -/
+def OgArg (lts : Array (Nat × Nat)) : Option (Nat × List (Nat × Nat)) → Pend2 → Prop
+  | none, pd => pd = none
+  | some (w0, sig), pd => ∃ n f, lts[w0]? = some (n, f) ∧ pd = some (n, f, sig)
+
+/-- The origin part of a store of the type memo: nothing, or `og_store`. -/
+def ogPutP (home : Nat → OKey → Nat) (K : OCaps) (key : OKey)
+    (og : Option (Nat × List (Nat × Nat))) (tyo : List (Option (OKey × Nat)))
+    (lsr : Array (Nat × Nat × Nat)) (lsq : List (Nat × Nat)) :
+    Except Err (List (Option (OKey × Nat)) × Array (Nat × Nat × Nat) × List (Nat × Nat)) :=
+  match og with
+  | none => .ok (tyo, lsr, lsq)
+  | some (w0, sig) => ogStoreP home K key w0 sig tyo lsr lsq
+
+theorem ogPutP_err {home : Nat → OKey → Nat} {K : OCaps} {key : OKey}
+    {og : Option (Nat × List (Nat × Nat))} {tyo : List (Option (OKey × Nat))}
+    {lsr : Array (Nat × Nat × Nat)} {lsq : List (Nat × Nat)} {e : Err}
+    (h : ogPutP home K key og tyo lsr lsq = .error e) : e = .cap := by
+  unfold ogPutP at h
+  split at h
+  · exact nomatch h
+  · exact ogStoreP_err h
+
+/-- **The origin part of a store, at a key without an entry**: the table gets at most the key;
+the records and the pairs only grow; the key's entry denotes the origin handed over, and every
+entry that existed denotes what it denoted. -/
+theorem ogPutP_ok {home : Nat → OKey → Nat} (hh : ∀ n k, 0 < n → home n k < n) {K : OCaps}
+    {key : OKey} {og : Option (Nat × List (Nat × Nat))} {tyo tyo' : List (Option (OKey × Nat))}
+    {lsr lsr' : Array (Nat × Nat × Nat)} {lsq lsq' : List (Nat × Nat)}
+    {lts : Array (Nat × Nat)} {pd : Pend2}
+    (hT : TabMap home tyo (tabGetP home tyo)) (hmiss : tabGetP home tyo key = none)
+    (hog : OgArg lts og pd)
+    (h : ogPutP home K key og tyo lsr lsq = .ok (tyo', lsr', lsq')) :
+    TabMap home tyo' (tabGetP home tyo') ∧
+      (∀ k', k' ≠ key → tabGetP home tyo' k' = tabGetP home tyo k') ∧
+      OgOK lts lsr' lsq' (tabGetP home tyo' key) pd ∧
+      (∀ (i : Nat) x, lsr[i]? = some x → lsr'[i]? = some x) ∧ ∃ ext, lsq' = lsq ++ ext := by
+  unfold ogPutP at h
+  cases og with
+  | none =>
+    obtain ⟨rfl, rfl, rfl⟩ : tyo = tyo' ∧ lsr = lsr' ∧ lsq = lsq' := by
+      have := Except.ok.inj h
+      exact ⟨(Prod.mk.inj this).1, (Prod.mk.inj (Prod.mk.inj this).2).1,
+        (Prod.mk.inj (Prod.mk.inj this).2).2⟩
+    refine ⟨hT, fun _ _ => rfl, ?_, fun _ _ h' => h', [], (List.append_nil _).symm⟩
+    rw [hmiss]; exact hog
+  | some a =>
+    obtain ⟨w0, sig⟩ := a
+    obtain ⟨n, f, hw0, rfl⟩ := hog
+    dsimp only at h
+    unfold ogStoreP at h
+    rw [hmiss] at h
+    dsimp only at h
+    split at h
+    case isFalse => exact nomatch h
+    split at h
+    case h_2 => exact nomatch h
+    rename_i t' hput
+    obtain ⟨rfl, rfl, rfl⟩ : t' = tyo' ∧ lsr.push (w0, lsq.length, sig.length) = lsr' ∧
+        lsq ++ sig = lsq' := by
+      have := Except.ok.inj h
+      exact ⟨(Prod.mk.inj this).1, (Prod.mk.inj (Prod.mk.inj this).2).1,
+        (Prod.mk.inj (Prod.mk.inj this).2).2⟩
+    have hT' := hT.put hh hput
+      (g' := fun k' => if key = k' then some lsr.size else tabGetP home tyo k') (fun _ => rfl)
+    have hget : ∀ k', tabGetP home t' k' = if key = k' then some lsr.size else tabGetP home tyo k' :=
+      fun k' => hT'.get k'
+    refine ⟨hT'.congr fun k' => (hget k').symm, fun k' hk => ?_, ?_,
+      fun _ _ h' => get_push_old h', sig, rfl⟩
+    · rw [hget, if_neg (fun e => hk e.symm)]
+    · rw [hget, if_pos rfl]
+      refine ⟨w0, lsq.length, sig.length, n, f, by simp, hw0, ?_, by simp⟩
+      rw [List.drop_append_of_le_length (Nat.le_refl _), List.drop_length, List.nil_append,
+        List.take_length]
 
 /-- **The packed caches.**
 
-* `memo`, `ev`, `tyt`: the memo cells of the frame rows with `T_EV` and `T_TYT` (`RepM`).
+* `memo`, `ev`, `tyt`: the memo cells of the frame rows with `T_EV` and `T_TYT` (`RepM`); a type
+  is a type word (`TW`: a value id or a `V_LAMTY` row).
+* `tyo`, `lsr`, `lsq`: `T_TYO` with the origin records `LSRB` and their pairs `LSQB`.
 * `tyi` (`T_TYI`), `chk` (`T_CHKM`), `guard` (`T_GUARD`): tables.
 * `wcc`, `w`, `red`, `unf` (`VWCC`, `VW`, `VRED`, `VUNF`), `vty` (`VTY`: the cheap type of a
-  value), `vtyf` (`VTYF`: its full type), `org` (`VORG`), `prf` (`VF_PRF` with the verdict):
-  columns of the value rows.
+  value), `vtyf` (`VTYF`: its full type, a type word), `org` (`VORG`), `prf` (`VF_PRF` with the
+  verdict): columns of the value rows.
 * `lc` (`LCB`), `cval` (`CVB`): direct-mapped arrays.
-* `posHit`, `negHit`: the pair caches, as what `pair_hit` answers (`14_cv.pk:3-18`).  Their
-  representation (`T_POS`/`T_NEG`, the cells `PDB`, `T_PX`) is not modelled: `pair_store`
-  (`:19-47`) is to be proved to cons on these functions.
+* `posHit`, `negHit`: the pair caches, as what `pair_hit` answers (`14_cv.pk:3-18`).
 * `sip` (`SIPB[0 .. G_SIPN)`), `burn` (`G_FUEL`): the in-progress stack and the probe budget. -/
 structure PC where
-  memo : Array (FMemo TyW) := #[]
+  memo : Array (FMemo TW) := #[]
   ev : List (Option ((Nat × Nat) × Nat)) := []
-  tyt : List (Option ((Nat × Nat) × TyW)) := []
+  tyt : List (Option ((Nat × Nat) × TW)) := []
+  tyo : List (Option (OKey × Nat)) := []
+  lsr : Array (Nat × Nat × Nat) := #[]
+  lsq : List (Nat × Nat) := []
   tyi : List (Option ((Nat × Nat) × Nat)) := []
   chk : List (Option (((Nat × Nat) × Nat) × Bool)) := []
   guard : List (Option ((Nat × Nat) × Unit)) := []
@@ -204,7 +426,7 @@ structure PC where
   red : Array (Option Nat) := #[]
   unf : Array (Option Nat) := #[]
   vty : Array (Option Nat) := #[]
-  vtyf : Array (Option TyW) := #[]
+  vtyf : Array (Option TW) := #[]
   org : Array (Option (Nat × Nat)) := #[]
   prf : Array (Option Bool) := #[]
   lc : Array (Option ((Nat × Nat) × Nat)) := #[]
@@ -214,12 +436,20 @@ structure PC where
   sip : List (Nat × Nat) := []
   burn : Option Nat := none
 
-/-- **The packed caches hold the caches `k` of L2a**, for a value store of `nv` rows and a
-frame store of `nf` rows. -/
-structure RepCa (H : Homes) (c : PC) (nv nf : Nat) (k : Caches) : Prop where
+/-- **The packed caches hold the caches `k` of L2a**, over the λ-types `lts` of the value
+store, for a value store of `nv` rows and a frame store of `nf` rows.  The full type memo
+(`tyfN`, `tyfV`): the word of a key (the frame's cell or `T_TYT`; the column `VTYF`) and the
+key's entry of `T_TYO` denote the entry of `Tabs.tyf` (`TyD`). -/
+structure RepCa (H : Homes) (c : PC) (lts : Array (Nat × Nat)) (nv nf : Nat) (k : Caches) :
+    Prop where
   msz : c.memo.size = nf
   m : RepM H.ev H.tyt c.memo c.ev c.tyt (fun f n => assoc (f, n) k.ev)
-    (fun f n => assoc (TKey.node n f) k.t.tyf)
+    (tytGetP H.tyt c.memo c.tyt)
+  tyo : TabMap H.tyo c.tyo (tabGetP H.tyo c.tyo)
+  tyfN : ∀ f n, TyD lts c.lsr c.lsq (tytGetP H.tyt c.memo c.tyt f n)
+    (tabGetP H.tyo c.tyo (.inl (f, n))) (assoc (TKey.node n f) k.t.tyf)
+  tyfV : ∀ v, TyD lts c.lsr c.lsq (colGet c.vtyf v) (tabGetP H.tyo c.tyo (.inr v))
+    (assoc (TKey.val v) k.t.tyf)
   tyi : TabMap H.tyi c.tyi (fun x : Nat × Nat => assoc (TKey.node x.1 x.2) k.t.tyio)
   chk : TabMap H.chk c.chk (fun x => assoc x k.t.chk)
   guard : TabMap H.guard c.guard (fun x => if x ∈ k.t.guard then some () else none)
@@ -236,7 +466,6 @@ structure RepCa (H : Homes) (c : PC) (nv nf : Nat) (k : Caches) : Prop where
   red : ColRep c.red k.t.red
   unf : ColRep c.unf k.t.unf
   vty : ∀ v, colGet c.vty v = assoc (TKey.val v) k.t.tyio
-  vtyf : ∀ v, colGet c.vtyf v = assoc (TKey.val v) k.t.tyf
   org : ColRep c.org k.org
   prf : ColRep c.prf k.t.prf
   lc : ColRep c.lc k.lc
@@ -246,74 +475,119 @@ structure RepCa (H : Homes) (c : PC) (nv nf : Nat) (k : Caches) : Prop where
   sip : c.sip = k.t.sip
   burn : c.burn = k.t.burn
 
+/-- The type map of the cells and `T_TYT` is their read. -/
+theorem RepM.self {τ : Type} {homeE homeT : Nat → Nat × Nat → Nat} {memo : Array (FMemo τ)}
+    {ev : List (Option ((Nat × Nat) × Nat))} {tyt : List (Option ((Nat × Nat) × τ))}
+    {ge : Nat → Nat → Option Nat} {gt : Nat → Nat → Option τ}
+    (h : RepM homeE homeT memo ev tyt ge gt) :
+    RepM homeE homeT memo ev tyt ge (tytGetP homeT memo tyt) :=
+  h.congr (fun _ _ => rfl) fun f n => (tytGetP_eq h f n).symm
+
+/-! ### The reads of the full type memo -/
+
+section Reads
+variable {H : Homes} {c : PC} {lts : Array (Nat × Nat)} {nv nf : Nat} {k : Caches}
+
+/-- **A miss of the full type memo at a node key is a zero word** (`tyt_get`), and then
+`T_TYO` has no entry of the key. -/
+theorem RepCa.tyfN_miss (h : RepCa H c lts nv nf k) (f n : Nat) :
+    assoc (TKey.node n f) k.t.tyf = none ↔ tytGetP H.tyt c.memo c.tyt f n = none :=
+  (h.tyfN f n).none_iff
+
+/-- **A hit of the full type memo at a node key**: the type is what the word denotes and the
+origin is what `og_of_subject` reads (`13_tc.pk:233-244`). -/
+theorem RepCa.tyfN_hit (h : RepCa H c lts nv nf k) {f n : Nat} {w : TW}
+    (hw : tytGetP H.tyt c.memo c.tyt f n = some w) :
+    ∃ T, decT lts w = some T ∧ assoc (TKey.node n f) k.t.tyf =
+      some (T, decO lts c.lsr c.lsq (tabGetP H.tyo c.tyo (.inl (f, n)))) := by
+  have := h.tyfN f n
+  rw [hw] at this
+  exact this.hit
+
+/-- The same at a value key: the column `VTYF` and the key `(v << 32) | NONE32` of `T_TYO`. -/
+theorem RepCa.tyfV_miss (h : RepCa H c lts nv nf k) (v : Nat) :
+    assoc (TKey.val v) k.t.tyf = none ↔ colGet c.vtyf v = none :=
+  (h.tyfV v).none_iff
+
+theorem RepCa.tyfV_hit (h : RepCa H c lts nv nf k) {v : Nat} {w : TW}
+    (hw : colGet c.vtyf v = some w) :
+    ∃ T, decT lts w = some T ∧ assoc (TKey.val v) k.t.tyf =
+      some (T, decO lts c.lsr c.lsq (tabGetP H.tyo c.tyo (.inr v))) := by
+  have := h.tyfV v
+  rw [hw] at this
+  exact this.hit
+
+end Reads
+
 /-! ### The cache writes -/
 
 section Puts
-variable {H : Homes} {c : PC} {nv nf : Nat} {k : Caches}
+variable {H : Homes} {c : PC} {lts : Array (Nat × Nat)} {nv nf : Nat} {k : Caches}
 
 /-- `putWcc2`. -/
-theorem RepCa.putWcc (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
-    RepCa H { c with wcc := c.wcc.setIfInBounds v (some r) } nv nf
+theorem RepCa.putWcc (h : RepCa H c lts nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
+    RepCa H { c with wcc := c.wcc.setIfInBounds v (some r) } lts nv nf
       { k with t := { k.t with wcc := (v, r) :: k.t.wcc } } :=
   { h with
     szWcc := by rw [Array.size_setIfInBounds]; exact h.szWcc
     wcc := h.wcc.set (by rw [h.szWcc]; exact hv) r }
 
 /-- `putW2`. -/
-theorem RepCa.putW (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
-    RepCa H { c with w := c.w.setIfInBounds v (some r) } nv nf
+theorem RepCa.putW (h : RepCa H c lts nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
+    RepCa H { c with w := c.w.setIfInBounds v (some r) } lts nv nf
       { k with t := { k.t with w := (v, r) :: k.t.w } } :=
   { h with
     szW := by rw [Array.size_setIfInBounds]; exact h.szW
     w := h.w.set (by rw [h.szW]; exact hv) r }
 
 /-- `putRed2`. -/
-theorem RepCa.putRed (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
-    RepCa H { c with red := c.red.setIfInBounds v (some r) } nv nf
+theorem RepCa.putRed (h : RepCa H c lts nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
+    RepCa H { c with red := c.red.setIfInBounds v (some r) } lts nv nf
       { k with t := { k.t with red := (v, r) :: k.t.red } } :=
   { h with
     szRed := by rw [Array.size_setIfInBounds]; exact h.szRed
     red := h.red.set (by rw [h.szRed]; exact hv) r }
 
 /-- `putUnf2`. -/
-theorem RepCa.putUnf (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
-    RepCa H { c with unf := c.unf.setIfInBounds v (some r) } nv nf
+theorem RepCa.putUnf (h : RepCa H c lts nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
+    RepCa H { c with unf := c.unf.setIfInBounds v (some r) } lts nv nf
       { k with t := { k.t with unf := (v, r) :: k.t.unf } } :=
   { h with
     szUnf := by rw [Array.size_setIfInBounds]; exact h.szUnf
     unf := h.unf.set (by rw [h.szUnf]; exact hv) r }
 
 /-- `putPrf2`. -/
-theorem RepCa.putPrf (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (r : Bool) :
-    RepCa H { c with prf := c.prf.setIfInBounds v (some r) } nv nf
+theorem RepCa.putPrf (h : RepCa H c lts nv nf k) {v : Nat} (hv : v < nv) (r : Bool) :
+    RepCa H { c with prf := c.prf.setIfInBounds v (some r) } lts nv nf
       { k with t := { k.t with prf := (v, r) :: k.t.prf } } :=
   { h with
     szPrf := by rw [Array.size_setIfInBounds]; exact h.szPrf
     prf := h.prf.set (by rw [h.szPrf]; exact hv) r }
 
 /-- The origin write of `evalw_c`. -/
-theorem RepCa.putOrg (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (o : Nat × Nat) :
-    RepCa H { c with org := c.org.setIfInBounds v (some o) } nv nf
+theorem RepCa.putOrg (h : RepCa H c lts nv nf k) {v : Nat} (hv : v < nv) (o : Nat × Nat) :
+    RepCa H { c with org := c.org.setIfInBounds v (some o) } lts nv nf
       { k with org := (v, o) :: k.org } :=
   { h with
     szOrg := by rw [Array.size_setIfInBounds]; exact h.szOrg
     org := h.org.set (by rw [h.szOrg]; exact hv) o }
 
 /-- `lcPut` (the slot is below the size of the array). -/
-theorem RepCa.putLc (h : RepCa H c nv nf k) {i : Nat} (hi : i < c.lc.size)
+theorem RepCa.putLc (h : RepCa H c lts nv nf k) {i : Nat} (hi : i < c.lc.size)
     (e : (Nat × Nat) × Nat) :
-    RepCa H { c with lc := c.lc.setIfInBounds i (some e) } nv nf { k with lc := (i, e) :: k.lc } :=
+    RepCa H { c with lc := c.lc.setIfInBounds i (some e) } lts nv nf
+      { k with lc := (i, e) :: k.lc } :=
   { h with lc := h.lc.set hi e }
 
 /-- `cvPut`. -/
-theorem RepCa.putCval (h : RepCa H c nv nf k) {i : Nat} (hi : i < c.cval.size) (v : Nat) :
-    RepCa H { c with cval := c.cval.setIfInBounds i (some v) } nv nf
+theorem RepCa.putCval (h : RepCa H c lts nv nf k) {i : Nat} (hi : i < c.cval.size) (v : Nat) :
+    RepCa H { c with cval := c.cval.setIfInBounds i (some v) } lts nv nf
       { k with cval := (i, v) :: k.cval } :=
   { h with cval := h.cval.set hi v }
 
 /-- `putTyio2` at a value: the column `VTY`. -/
-theorem RepCa.putTyioV (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
-    RepCa H { c with vty := c.vty.setIfInBounds v (some r) } nv nf
+theorem RepCa.putTyioV (h : RepCa H c lts nv nf k) {v : Nat} (hv : v < nv) (r : Nat) :
+    RepCa H { c with vty := c.vty.setIfInBounds v (some r) } lts nv nf
       { k with t := { k.t with tyio := (TKey.val v, r) :: k.t.tyio } } :=
   { h with
     szVty := by rw [Array.size_setIfInBounds]; exact h.szVty
@@ -323,10 +597,10 @@ theorem RepCa.putTyioV (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (r : Nat)
     tyi := h.tyi.congr fun x => (assoc_val_node v x.1 x.2 r k.t.tyio).symm }
 
 /-- `putTyio2` at a node under a frame: `T_TYI`. -/
-theorem RepCa.putTyioN (hH : H.OK) (h : RepCa H c nv nf k) {maxn n f r : Nat}
+theorem RepCa.putTyioN (hH : H.OK) (h : RepCa H c lts nv nf k) {maxn n f r : Nat}
     {tyi' : List (Option ((Nat × Nat) × Nat))}
     (hp : tabPutP H.tyi maxn c.tyi (n, f) r = .ok tyi') :
-    RepCa H { c with tyi := tyi' } nv nf
+    RepCa H { c with tyi := tyi' } lts nv nf
       { k with t := { k.t with tyio := (TKey.node n f, r) :: k.t.tyio } } :=
   { h with
     vty := fun v' => by
@@ -339,60 +613,179 @@ theorem RepCa.putTyioN (hH : H.OK) (h : RepCa H c nv nf k) {maxn n f r : Nat}
       · subst hx; rw [if_pos rfl, if_pos rfl]
       · rw [if_neg hx, if_neg (fun e => hx (by obtain ⟨rfl, rfl⟩ := Prod.mk.inj e; rfl))] }
 
-/-- `putTyf2` at a value: the column `VTYF`. -/
-theorem RepCa.putTyfV (h : RepCa H c nv nf k) {v : Nat} (hv : v < nv) (T : TyW) :
-    RepCa H { c with vtyf := c.vtyf.setIfInBounds v (some T) } nv nf
-      { k with t := { k.t with tyf := (TKey.val v, T) :: k.t.tyf } } :=
-  { h with
-    szVtyf := by rw [Array.size_setIfInBounds]; exact h.szVtyf
-    vtyf := fun v' => by
-      show colGet (c.vtyf.setIfInBounds v (some T)) v' = assoc (TKey.val v') (_ :: k.t.tyf)
-      rw [colGet_set c.vtyf (by rw [h.szVtyf]; exact hv), assoc_val_val, h.vtyf v']
-    m := h.m.congr (fun _ _ => rfl) fun f n => (assoc_val_node v n f T k.t.tyf).symm }
+/-- **The store of a full type at a node key** (`infer`, `13_tc.pk:653-660`, after
+`infer_app`'s `og_store`, `:459`): the origin, if one is kept, into `T_TYO`, then the type word
+into the frame's cell or `T_TYT`. -/
+def tyfPutNP (H : Homes) (maxn : Nat) (K : OCaps) (f n : Nat) (tw : TW)
+    (og : Option (Nat × List (Nat × Nat))) (c : PC) : Except Err PC :=
+  match ogPutP H.tyo K (.inl (f, n)) og c.tyo c.lsr c.lsq with
+  | .error e => .error e
+  | .ok (tyo', lsr', lsq') =>
+    match tytPutP H.tyt maxn f n tw c.memo c.tyt with
+    | .error e => .error e
+    | .ok (memo', tyt') =>
+      .ok { c with memo := memo', tyt := tyt', tyo := tyo', lsr := lsr', lsq := lsq' }
 
-/-- `putTyf2` at a node under a frame: the frame's cell or `T_TYT`. -/
-theorem RepCa.tytPut (hH : H.OK) (h : RepCa H c nv nf k) {maxn f n : Nat} {T : TyW}
-    {memo' : Array (FMemo TyW)} {tyt' : List (Option ((Nat × Nat) × TyW))}
-    (hp : tytPutP H.tyt maxn f n T c.memo c.tyt = .ok (memo', tyt')) :
-    RepCa H { c with memo := memo', tyt := tyt' } nv nf
-      { k with t := { k.t with tyf := (TKey.node n f, T) :: k.t.tyf } } :=
-  have hm := tytPutP_ok hH.tyt h.m hp
-  { h with
-    msz := by rw [← h.msz]; exact hm.2
-    m := hm.1.congr (fun _ _ => rfl) fun f' n' => by
-      show updG _ f n T f' n' = assoc (TKey.node n' f') (_ :: k.t.tyf)
-      rw [assoc_node_node]; rfl
-    vtyf := fun v' => by
-      show colGet c.vtyf v' = assoc (TKey.val v') (_ :: k.t.tyf)
-      rw [assoc_node_val, h.vtyf v'] }
+/-- **The store at a node key is `putTyf2`**: after a miss (the program stores only then), for
+a type word that denotes `T` and an origin that denotes `pd`, the caches hold the entry
+`(T, pd)` consed. -/
+theorem RepCa.tyfPutN (hH : H.OK) (h : RepCa H c lts nv nf k) {maxn : Nat} {K : OCaps}
+    {f n : Nat} {tw : TW} {og : Option (Nat × List (Nat × Nat))} {T : T2} {pd : Pend2}
+    (hmiss : assoc (TKey.node n f) k.t.tyf = none) (hT : decT lts tw = some T)
+    (hog : OgArg lts og pd) {c' : PC} (hp : tyfPutNP H maxn K f n tw og c = .ok c') :
+    RepCa H c' lts nv nf
+      { k with t := { k.t with tyf := (TKey.node n f, (T, pd)) :: k.t.tyf } } := by
+  unfold tyfPutNP at hp
+  split at hp
+  · exact nomatch hp
+  rename_i tyo' lsr' lsq' ho
+  split at hp
+  · exact nomatch hp
+  rename_i memo' tyt' ht
+  obtain rfl := Except.ok.inj hp
+  have hm0 := h.tyfN f n
+  rw [hmiss] at hm0
+  obtain ⟨-, hom⟩ := hm0.miss
+  obtain ⟨hT', hoth, hnew, hrec, ext, rfl⟩ := ogPutP_ok hH.tyo h.tyo hom hog ho
+  have hm := tytPutP_ok hH.tyt h.m ht
+  have hget : ∀ f' n', tytGetP H.tyt memo' tyt' f' n' =
+      updG (tytGetP H.tyt c.memo c.tyt) f n tw f' n' := fun f' n' => tytGetP_eq hm.1 f' n'
+  exact
+    { h with
+      msz := by rw [← h.msz]; exact hm.2
+      m := hm.1.self
+      tyo := hT'
+      tyfN := fun f' n' => by
+        show TyD lts lsr' (c.lsq ++ ext) (tytGetP H.tyt memo' tyt' f' n')
+          (tabGetP H.tyo tyo' (.inl (f', n'))) (assoc (TKey.node n' f') (_ :: k.t.tyf))
+        rw [hget, assoc_node_node]
+        unfold updG
+        by_cases hk : (f, n) = (f', n')
+        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj hk
+          rw [if_pos rfl, if_pos rfl]
+          exact ⟨T, pd, hT, hnew, rfl⟩
+        · rw [if_neg hk, if_neg hk, hoth _ (fun e => hk (Sum.inl.inj e).symm)]
+          exact (h.tyfN f' n').mono ext (fun _ _ h' => h') hrec
+      tyfV := fun v => by
+        show TyD lts lsr' (c.lsq ++ ext) (colGet c.vtyf v) (tabGetP H.tyo tyo' (.inr v))
+          (assoc (TKey.val v) (_ :: k.t.tyf))
+        rw [assoc_node_val, hoth (.inr v) (fun e => nomatch e)]
+        exact (h.tyfV v).mono ext (fun _ _ h' => h') hrec }
+
+theorem tyfPutNP_err {H : Homes} {maxn : Nat} {K : OCaps} {f n : Nat} {tw : TW}
+    {og : Option (Nat × List (Nat × Nat))} {c : PC} {e : Err} (hf : f < c.memo.size)
+    (hp : tyfPutNP H maxn K f n tw og c = .error e) : e = .cap := by
+  unfold tyfPutNP at hp
+  split at hp
+  · rename_i e' ho
+    obtain rfl := Except.error.inj hp
+    exact ogPutP_err ho
+  · split at hp
+    · rename_i e' ht
+      obtain rfl := Except.error.inj hp
+      unfold tytPutP at ht
+      rw [if_pos hf] at ht
+      split at ht
+      · exact nomatch ht
+      · split at ht
+        · exact nomatch ht
+        · split at ht
+          · exact nomatch ht
+          · rename_i e'' hput
+            obtain rfl := Except.error.inj ht
+            exact tabPutP_err hput
+    · exact nomatch hp
+
+/-- **The store of a full type at a value key** (`infer_val_full_x`, `13_tc.pk:790`: the
+origin under the key `(v << 32) | NONE32`, then the column `VTYF`). -/
+def tyfPutVP (H : Homes) (K : OCaps) (v : Nat) (tw : TW) (og : Option (Nat × List (Nat × Nat)))
+    (c : PC) : Except Err PC :=
+  match ogPutP H.tyo K (.inr v) og c.tyo c.lsr c.lsq with
+  | .error e => .error e
+  | .ok (tyo', lsr', lsq') =>
+    .ok { c with vtyf := c.vtyf.setIfInBounds v (some tw), tyo := tyo', lsr := lsr', lsq := lsq' }
+
+/-- **The store at a value key is `putTyf2`.** -/
+theorem RepCa.tyfPutV (hH : H.OK) (h : RepCa H c lts nv nf k) {K : OCaps} {v : Nat} (hv : v < nv)
+    {tw : TW} {og : Option (Nat × List (Nat × Nat))} {T : T2} {pd : Pend2}
+    (hmiss : assoc (TKey.val v) k.t.tyf = none) (hT : decT lts tw = some T)
+    (hog : OgArg lts og pd) {c' : PC} (hp : tyfPutVP H K v tw og c = .ok c') :
+    RepCa H c' lts nv nf
+      { k with t := { k.t with tyf := (TKey.val v, (T, pd)) :: k.t.tyf } } := by
+  unfold tyfPutVP at hp
+  split at hp
+  · exact nomatch hp
+  rename_i tyo' lsr' lsq' ho
+  obtain rfl := Except.ok.inj hp
+  have hm0 := h.tyfV v
+  rw [hmiss] at hm0
+  obtain ⟨-, hom⟩ := hm0.miss
+  obtain ⟨hT', hoth, hnew, hrec, ext, rfl⟩ := ogPutP_ok hH.tyo h.tyo hom hog ho
+  exact
+    { h with
+      tyo := hT'
+      szVtyf := by
+        show (c.vtyf.setIfInBounds v (some tw)).size = nv
+        rw [Array.size_setIfInBounds]; exact h.szVtyf
+      tyfN := fun f' n' => by
+        show TyD lts lsr' (c.lsq ++ ext) (tytGetP H.tyt c.memo c.tyt f' n')
+          (tabGetP H.tyo tyo' (.inl (f', n'))) (assoc (TKey.node n' f') (_ :: k.t.tyf))
+        rw [assoc_val_node, hoth (.inl (f', n')) (fun e => nomatch e)]
+        exact (h.tyfN f' n').mono ext (fun _ _ h' => h') hrec
+      tyfV := fun v' => by
+        show TyD lts lsr' (c.lsq ++ ext) (colGet (c.vtyf.setIfInBounds v (some tw)) v')
+          (tabGetP H.tyo tyo' (.inr v')) (assoc (TKey.val v') (_ :: k.t.tyf))
+        rw [colGet_set c.vtyf (by rw [h.szVtyf]; exact hv), assoc_val_val]
+        by_cases hk : v = v'
+        · subst hk
+          rw [if_pos rfl, if_pos rfl]
+          exact ⟨T, pd, hT, hnew, rfl⟩
+        · rw [if_neg hk, if_neg hk, hoth _ (fun e => hk (Sum.inr.inj e).symm)]
+          exact (h.tyfV v').mono ext (fun _ _ h' => h') hrec }
+
+theorem tyfPutVP_err {H : Homes} {K : OCaps} {v : Nat} {tw : TW}
+    {og : Option (Nat × List (Nat × Nat))} {c : PC} {e : Err}
+    (hp : tyfPutVP H K v tw og c = .error e) : e = .cap := by
+  unfold tyfPutVP at hp
+  split at hp
+  · rename_i e' ho
+    obtain rfl := Except.error.inj hp
+    exact ogPutP_err ho
+  · exact nomatch hp
 
 /-- `evPut`: the frame's cell or `T_EV`. -/
-theorem RepCa.evPut (hH : H.OK) (h : RepCa H c nv nf k) {maxn f n v : Nat}
-    {memo' : Array (FMemo TyW)} {ev' : List (Option ((Nat × Nat) × Nat))}
+theorem RepCa.evPut (hH : H.OK) (h : RepCa H c lts nv nf k) {maxn f n v : Nat}
+    {memo' : Array (FMemo TW)} {ev' : List (Option ((Nat × Nat) × Nat))}
     (hp : evPutP H.ev maxn f n v c.memo c.ev = .ok (memo', ev')) :
-    RepCa H { c with memo := memo', ev := ev' } nv nf { k with ev := ((f, n), v) :: k.ev } :=
+    RepCa H { c with memo := memo', ev := ev' } lts nv nf { k with ev := ((f, n), v) :: k.ev } :=
   have hm := evPutP_ok hH.ev h.m hp
+  have hget : ∀ f' n', tytGetP H.tyt memo' c.tyt f' n' = tytGetP H.tyt c.memo c.tyt f' n' :=
+    fun f' n' => tytGetP_eq hm.1 f' n'
   { h with
     msz := by rw [← h.msz]; exact hm.2
-    m := hm.1.congr (fun f' n' => by
+    m := hm.1.self.congr (fun f' n' => by
       show updG _ f n v f' n' = assoc (f', n') (_ :: k.ev)
-      rw [assoc]; rfl) fun _ _ => rfl }
+      rw [assoc]; rfl) fun _ _ => rfl
+    tyfN := fun f' n' => by
+      show TyD lts c.lsr c.lsq (tytGetP H.tyt memo' c.tyt f' n') _ _
+      rw [hget]; exact h.tyfN f' n' }
 
 /-- `putChk2`. -/
-theorem RepCa.putChk (hH : H.OK) (h : RepCa H c nv nf k) {maxn : Nat} {x : (Nat × Nat) × Nat}
+theorem RepCa.putChk (hH : H.OK) (h : RepCa H c lts nv nf k) {maxn : Nat} {x : (Nat × Nat) × Nat}
     {r : Bool} {chk' : List (Option (((Nat × Nat) × Nat) × Bool))}
     (hp : tabPutP H.chk maxn c.chk x r = .ok chk') :
-    RepCa H { c with chk := chk' } nv nf { k with t := { k.t with chk := (x, r) :: k.t.chk } } :=
+    RepCa H { c with chk := chk' } lts nv nf
+      { k with t := { k.t with chk := (x, r) :: k.t.chk } } :=
   { h with
     chk := h.chk.put hH.chk hp fun x' => by
       show assoc x' (_ :: k.t.chk) = _
       rw [assoc] }
 
 /-- `putGuard2`. -/
-theorem RepCa.putGuard (hH : H.OK) (h : RepCa H c nv nf k) {maxn : Nat} {x : Nat × Nat}
+theorem RepCa.putGuard (hH : H.OK) (h : RepCa H c lts nv nf k) {maxn : Nat} {x : Nat × Nat}
     {guard' : List (Option ((Nat × Nat) × Unit))}
     (hp : tabPutP H.guard maxn c.guard x () = .ok guard') :
-    RepCa H { c with guard := guard' } nv nf
+    RepCa H { c with guard := guard' } lts nv nf
       { k with t := { k.t with guard := x :: k.t.guard } } :=
   { h with
     guard := h.guard.put hH.guard hp fun x' => by
@@ -409,13 +802,24 @@ theorem RepCa.putGuard (hH : H.OK) (h : RepCa H c nv nf k) {maxn : Nat} {x : Nat
           | inr e => exact hm e }
 
 /-- The in-progress stack and the probe budget. -/
-theorem RepCa.setSip (h : RepCa H c nv nf k) (l : List (Nat × Nat)) :
-    RepCa H { c with sip := l } nv nf { k with t := { k.t with sip := l } } :=
+theorem RepCa.setSip (h : RepCa H c lts nv nf k) (l : List (Nat × Nat)) :
+    RepCa H { c with sip := l } lts nv nf { k with t := { k.t with sip := l } } :=
   { h with sip := rfl }
 
-theorem RepCa.setBurn (h : RepCa H c nv nf k) (b : Option Nat) :
-    RepCa H { c with burn := b } nv nf { k with t := { k.t with burn := b } } :=
+theorem RepCa.setBurn (h : RepCa H c lts nv nf k) (b : Option Nat) :
+    RepCa H { c with burn := b } lts nv nf { k with t := { k.t with burn := b } } :=
   { h with burn := rfl }
+
+/-- **A new λ-type keeps the caches**: every type word denotes what it denoted. -/
+theorem RepCa.liftT (h : RepCa H c lts nv nf k) {lts' : Array (Nat × Nat)}
+    (hl : ∀ (i : Nat) x, lts[i]? = some x → lts'[i]? = some x) : RepCa H c lts' nv nf k :=
+  { h with
+    tyfN := fun f n => by
+      have := (h.tyfN f n).mono [] hl (fun _ _ h' => h')
+      rwa [List.append_nil] at this
+    tyfV := fun v => by
+      have := (h.tyfV v).mono [] hl (fun _ _ h' => h')
+      rwa [List.append_nil] at this }
 
 end Puts
 
@@ -425,7 +829,7 @@ end Puts
 `10_store.pk:343-359`, and `fr_commit`, `:128`), for stores of `nv` and `nf` rows. -/
 def PC.fit (nv nf : Nat) (c : PC) : PC :=
   { c with
-    memo := c.memo ++ Array.replicate (nf - c.memo.size) ({} : FMemo TyW)
+    memo := c.memo ++ Array.replicate (nf - c.memo.size) ({} : FMemo TW)
     wcc := colPad nv c.wcc
     w := colPad nv c.w
     red := colPad nv c.red
@@ -435,13 +839,23 @@ def PC.fit (nv nf : Nat) (c : PC) : PC :=
     org := colPad nv c.org
     prf := colPad nv c.prf }
 
-theorem RepCa.fit {H : Homes} {c : PC} {nv nf : Nat} {k : Caches} (h : RepCa H c nv nf k)
-    {nv' nf' : Nat} (hv : nv ≤ nv') (hf : nf ≤ nf') : RepCa H (c.fit nv' nf') nv' nf' k :=
+theorem RepCa.fit {H : Homes} {c : PC} {lts : Array (Nat × Nat)} {nv nf : Nat} {k : Caches}
+    (h : RepCa H c lts nv nf k) {nv' nf' : Nat} (hv : nv ≤ nv') (hf : nf ≤ nf') :
+    RepCa H (c.fit nv' nf') lts nv' nf' k :=
+  have hm : RepM H.ev H.tyt (c.memo ++ Array.replicate (nf' - c.memo.size) ({} : FMemo TW))
+      c.ev c.tyt (fun f n => assoc (f, n) k.ev) (tytGetP H.tyt c.memo c.tyt) :=
+    h.m.of_cellOf fun f => cellOf_pad _ _ f
   { h with
     msz := by
-      show (c.memo ++ Array.replicate (nf' - c.memo.size) ({} : FMemo TyW)).size = nf'
+      show (c.memo ++ Array.replicate (nf' - c.memo.size) ({} : FMemo TW)).size = nf'
       rw [Array.size_append, Array.size_replicate, h.msz]; omega
-    m := h.m.of_cellOf fun f => cellOf_pad _ _ f
+    m := hm.self
+    tyfN := fun f n => by
+      show TyD lts c.lsr c.lsq (tytGetP H.tyt (c.memo ++ _) c.tyt f n) _ _
+      rw [tytGetP_eq hm]; exact h.tyfN f n
+    tyfV := fun v => by
+      show TyD lts c.lsr c.lsq (colGet (colPad nv' c.vtyf) v) _ _
+      rw [colGet_pad]; exact h.tyfV v
     szWcc := colPad_size (by rw [h.szWcc]; exact hv)
     szW := colPad_size (by rw [h.szW]; exact hv)
     szRed := colPad_size (by rw [h.szRed]; exact hv)
@@ -457,19 +871,17 @@ theorem RepCa.fit {H : Homes} {c : PC} {nv nf : Nat} {k : Caches} (h : RepCa H c
     vty := fun v => by
       show colGet (colPad nv' c.vty) v = _
       rw [colGet_pad]; exact h.vty v
-    vtyf := fun v => by
-      show colGet (colPad nv' c.vtyf) v = _
-      rw [colGet_pad]; exact h.vtyf v
     org := h.org.pad _
     prf := h.prf.pad _ }
 
 /-- **The caches after `region_reset`** (`10_store.pk:482-509`): every table emptied
 (`tab_reset`), the columns and cells of the rows that stay zero, the direct-mapped arrays
-cleared; the pair caches answer no hit. -/
-def PC.empty (nv nf nl ncv : Nat) (te tt ti tc tg : Nat) : PC :=
-  { memo := Array.replicate nf ({} : FMemo TyW)
+cleared, the origin records dropped; the pair caches answer no hit. -/
+def PC.empty (nv nf nl ncv : Nat) (te tt ti tc tg to : Nat) : PC :=
+  { memo := Array.replicate nf ({} : FMemo TW)
     ev := List.replicate te none
     tyt := List.replicate tt none
+    tyo := List.replicate to none
     tyi := List.replicate ti none
     chk := List.replicate tc none
     guard := List.replicate tg none
@@ -484,38 +896,54 @@ def PC.empty (nv nf nl ncv : Nat) (te tt ti tc tg : Nat) : PC :=
     lc := Array.replicate nl none
     cval := Array.replicate ncv none }
 
-theorem RepCa.empty {H : Homes} (hH : H.OK) (nv nf nl ncv : Nat) {te tt ti tc tg : Nat}
-    (he : 2 ≤ te) (ht : 2 ≤ tt) (hi : 2 ≤ ti) (hc : 2 ≤ tc) (hg : 2 ≤ tg) :
-    RepCa H (PC.empty nv nf nl ncv te tt ti tc tg) nv nf {} where
-  msz := Array.size_replicate
-  m := (RepM.empty hH.ev hH.tyt he ht).of_cellOf fun f => by
-    show cellOf (Array.replicate nf ({} : FMemo TyW)) f = cellOf #[] f
-    rw [cellOf_replicate]; rfl
-  tyi := TabMap.empty hH.tyi hi
-  chk := TabMap.empty hH.chk hc
-  guard := TabMap.empty hH.guard hg
-  szWcc := Array.size_replicate
-  szW := Array.size_replicate
-  szRed := Array.size_replicate
-  szUnf := Array.size_replicate
-  szVty := Array.size_replicate
-  szVtyf := Array.size_replicate
-  szOrg := Array.size_replicate
-  szPrf := Array.size_replicate
-  wcc := ColRep.empty nv
-  w := ColRep.empty nv
-  red := ColRep.empty nv
-  unf := ColRep.empty nv
-  vty := ColRep.empty (ν := Nat) nv
-  vtyf := ColRep.empty (ν := TyW) nv
-  org := ColRep.empty nv
-  prf := ColRep.empty nv
-  lc := ColRep.empty nl
-  cval := ColRep.empty ncv
-  pos := fun _ _ _ => rfl
-  neg := fun _ _ A => by cases A <;> rfl
-  sip := rfl
-  burn := rfl
+theorem RepCa.empty {H : Homes} (hH : H.OK) (lts : Array (Nat × Nat)) (nv nf nl ncv : Nat)
+    {te tt ti tc tg to : Nat} (he : 2 ≤ te) (ht : 2 ≤ tt) (hi : 2 ≤ ti) (hc : 2 ≤ tc)
+    (hg : 2 ≤ tg) (ho : 2 ≤ to) :
+    RepCa H (PC.empty nv nf nl ncv te tt ti tc tg to) lts nv nf {} :=
+  have hm : RepM H.ev H.tyt (Array.replicate nf ({} : FMemo TW)) (List.replicate te none)
+      (List.replicate tt none) (fun _ _ => none) (fun _ _ => none) :=
+    (RepM.empty hH.ev hH.tyt he ht).of_cellOf fun f => by
+      show cellOf (Array.replicate nf ({} : FMemo TW)) f = cellOf #[] f
+      rw [cellOf_replicate]; rfl
+  have hto : TabMap H.tyo (List.replicate to (none : Option (OKey × Nat))) (fun _ => none) :=
+    TabMap.empty hH.tyo ho
+  { msz := Array.size_replicate
+    m := hm.self
+    tyo := hto.congr fun k => (hto.get k).symm
+    tyfN := fun f n => by
+      show TyD lts #[] [] (tytGetP H.tyt (Array.replicate nf ({} : FMemo TW))
+        (List.replicate tt none) f n) (tabGetP H.tyo (List.replicate to none) (.inl (f, n))) none
+      rw [tytGetP_eq hm, hto.get]
+      exact ⟨rfl, rfl⟩
+    tyfV := fun v => by
+      show TyD lts #[] [] (colGet (Array.replicate nv none) v)
+        (tabGetP H.tyo (List.replicate to none) (.inr v)) none
+      rw [hto.get, ColRep.empty (ν := TW) nv v]
+      exact ⟨rfl, rfl⟩
+    tyi := TabMap.empty hH.tyi hi
+    chk := TabMap.empty hH.chk hc
+    guard := TabMap.empty hH.guard hg
+    szWcc := Array.size_replicate
+    szW := Array.size_replicate
+    szRed := Array.size_replicate
+    szUnf := Array.size_replicate
+    szVty := Array.size_replicate
+    szVtyf := Array.size_replicate
+    szOrg := Array.size_replicate
+    szPrf := Array.size_replicate
+    wcc := ColRep.empty nv
+    w := ColRep.empty nv
+    red := ColRep.empty nv
+    unf := ColRep.empty nv
+    vty := ColRep.empty (ν := Nat) nv
+    org := ColRep.empty nv
+    prf := ColRep.empty nv
+    lc := ColRep.empty nl
+    cval := ColRep.empty ncv
+    pos := fun _ _ _ => rfl
+    neg := fun _ _ A => by cases A <;> rfl
+    sip := rfl
+    burn := rfl }
 
 /-! ## The packed state and `Rep` -/
 
@@ -540,19 +968,19 @@ structure Rep (H : Homes) (D : Dec) (p : PS) (s : State) : Prop where
   f : RepF H.f H.far p.f s
   n : RepN p.ns s
   ct : RepCt D.names D.llen D.rankOf p.ct s
-  ca : RepCa H p.c s.vals.size s.frames.size s.c
+  ca : RepCa H p.c p.v.lts s.vals.size s.frames.size s.c
 
 /-- The relation of the value store reads the value rows only. -/
-theorem RepV.congr {home : Nat → VRec → Nat} {p : PV} {s s' : State} (h : RepV home p s)
+theorem RepV.congr {home : Nat → VK → Nat} {p : PV} {s s' : State} (h : RepV home p s)
     (hv : s'.vals = s.vals) : RepV home p s' :=
   ⟨by rw [hv]; exact h.size, by rw [hv]; exact h.row, by rw [hv]; exact h.v0,
-    by rw [hv]; exact h.nodup, h.tab, by rw [hv]; exact h.ids, h.room⟩
+    by rw [hv]; exact h.nodup, h.tab, by rw [hv]; exact h.ids, h.lids, h.room⟩
 
 /-- **The frame rule for a cache write**: a step that changes the caches only, on both sides,
 keeps `Rep` where the new caches are related. -/
 theorem Rep.cache {H : Homes} {D : Dec} {p : PS} {s : State} (hR : Rep H D p s) {c' : PC}
     {s' : State} (hv : s'.vals = s.vals) (hf : s'.frames = s.frames) (hn : s'.nodes = s.nodes)
-    (hct : s'.ct = s.ct) (hC : RepCa H c' s.vals.size s.frames.size s'.c) :
+    (hct : s'.ct = s.ct) (hC : RepCa H c' p.v.lts s.vals.size s.frames.size s'.c) :
     Rep H D { p with c := c' } s' :=
   ⟨hR.v.congr hv, hR.f.congr hf, hR.n.congr hn, hR.ct.congr hct, by rw [hv, hf]; exact hC⟩
 
@@ -565,7 +993,7 @@ theorem Rep.putRed {H : Homes} {D : Dec} {p : PS} {s : State} (hR : Rep H D p s)
 
 /-- The frame rule at `evPut`. -/
 theorem Rep.evPut {H : Homes} {D : Dec} (hH : H.OK) {p : PS} {s : State} (hR : Rep H D p s)
-    {maxn f n v : Nat} {memo' : Array (FMemo TyW)} {ev' : List (Option ((Nat × Nat) × Nat))}
+    {maxn f n v : Nat} {memo' : Array (FMemo TW)} {ev' : List (Option ((Nat × Nat) × Nat))}
     (hp : evPutP H.ev maxn f n v p.c.memo p.c.ev = .ok (memo', ev')) :
     Rep H D { p with c := { p.c with memo := memo', ev := ev' } } (NM.L2.evPut f n v s) :=
   hR.cache rfl rfl rfl rfl (hR.ca.evPut hH hp)
@@ -574,8 +1002,52 @@ theorem Rep.evPut {H : Homes} {D : Dec} (hH : H.OK) {p : PS} {s : State} (hR : R
 theorem Rep.evGet {H : Homes} {D : Dec} {p : PS} {s : State} (hR : Rep H D p s) (f n : Nat) :
     evGetP H.ev p.c.memo p.c.ev f n = assoc (f, n) s.c.ev := evGetP_eq hR.ca.m f n
 
+/-- **The read of the full type memo at a node key** (`tyt_get`, then `og_of_subject`): a zero
+word is a miss; a word is a hit with the type it denotes and the origin of `T_TYO`. -/
 theorem Rep.tyfGet {H : Homes} {D : Dec} {p : PS} {s : State} (hR : Rep H D p s) (n f : Nat) :
-    tytGetP H.tyt p.c.memo p.c.tyt f n = assoc (TKey.node n f) s.c.t.tyf := tytGetP_eq hR.ca.m f n
+    match tytGetP H.tyt p.c.memo p.c.tyt f n with
+    | none => assoc (TKey.node n f) s.c.t.tyf = none
+    | some w => ∃ T, decT p.v.lts w = some T ∧ assoc (TKey.node n f) s.c.t.tyf =
+        some (T, decO p.v.lts p.c.lsr p.c.lsq (tabGetP H.tyo p.c.tyo (.inl (f, n)))) := by
+  cases hw : tytGetP H.tyt p.c.memo p.c.tyt f n with
+  | none => exact (hR.ca.tyfN_miss f n).mpr hw
+  | some w => exact hR.ca.tyfN_hit hw
+
+/-- The same at a value key (`VTYF`). -/
+theorem Rep.tyfGetV {H : Homes} {D : Dec} {p : PS} {s : State} (hR : Rep H D p s) (v : Nat) :
+    match colGet p.c.vtyf v with
+    | none => assoc (TKey.val v) s.c.t.tyf = none
+    | some w => ∃ T, decT p.v.lts w = some T ∧ assoc (TKey.val v) s.c.t.tyf =
+        some (T, decO p.v.lts p.c.lsr p.c.lsq (tabGetP H.tyo p.c.tyo (.inr v))) := by
+  cases hw : colGet p.c.vtyf v with
+  | none => exact (hR.ca.tyfV_miss v).mpr hw
+  | some w => exact hR.ca.tyfV_hit hw
+
+/-- **The stores of the full type memo on the packed state** are `putTyf2`. -/
+theorem Rep.tyfPutN {H : Homes} {D : Dec} (hH : H.OK) {p : PS} {s : State} (hR : Rep H D p s)
+    {maxn : Nat} {K : OCaps} {f n : Nat} {tw : TW} {og : Option (Nat × List (Nat × Nat))}
+    {T : T2} {pd : Pend2} (hmiss : assoc (TKey.node n f) s.c.t.tyf = none)
+    (hT : decT p.v.lts tw = some T) (hog : OgArg p.v.lts og pd) {c' : PC}
+    (hp : tyfPutNP H maxn K f n tw og p.c = .ok c') :
+    Rep H D { p with c := c' }
+      (setT (fun t => { t with tyf := (TKey.node n f, (T, pd)) :: t.tyf }) s) :=
+  hR.cache rfl rfl rfl rfl (hR.ca.tyfPutN hH hmiss hT hog hp)
+
+theorem Rep.tyfPutV {H : Homes} {D : Dec} (hH : H.OK) {p : PS} {s : State} (hR : Rep H D p s)
+    {K : OCaps} {v : Nat} (hv : v < s.vals.size) {tw : TW}
+    {og : Option (Nat × List (Nat × Nat))} {T : T2} {pd : Pend2}
+    (hmiss : assoc (TKey.val v) s.c.t.tyf = none) (hT : decT p.v.lts tw = some T)
+    (hog : OgArg p.v.lts og pd) {c' : PC} (hp : tyfPutVP H K v tw og p.c = .ok c') :
+    Rep H D { p with c := c' }
+      (setT (fun t => { t with tyf := (TKey.val v, (T, pd)) :: t.tyf }) s) :=
+  hR.cache rfl rfl rfl rfl (hR.ca.tyfPutV hH hv hmiss hT hog hp)
+
+/-- **The comparison of two type ids is the comparison of the types** (`T2`). -/
+theorem Rep.tyEq {H : Homes} {D : Dec} {p : PS} {s : State} (hR : Rep H D p s) {a b : TW}
+    {A B : T2} (ha : decT p.v.lts a = some A) (hb : decT p.v.lts b = some B) :
+    a = b ↔ A = B :=
+  ⟨fun e => by subst e; exact Option.some.inj (ha.symm.trans hb),
+    fun e => by subst e; exact hR.v.decT_inj ha hb⟩
 
 /-- A primitive of the value store on the packed state. -/
 def liftV {α : Type} (op : MP PV α) : MP PS α := fun p =>
@@ -596,6 +1068,7 @@ theorem Rep.liftV {H : Homes} {D : Dec} {α : Type} {p : PS} {s : State} (hR : R
     (href : ∀ a v', op p.v = .ok (a, v') → ∃ s', g s = .ok (a, s') ∧ RepV H.v v' s')
     (hfr : ∀ a s', g s = .ok (a, s') → s'.frames = s.frames ∧ s'.nodes = s.nodes ∧
       s'.ct = s.ct ∧ s'.c = s.c ∧ s.vals.size ≤ s'.vals.size)
+    (hlts : ∀ a v', op p.v = .ok (a, v') → v'.lts = p.v.lts)
     {a : α} {p' : PS} (h : NM.L2.liftV op p = .ok (a, p')) :
     ∃ s', g s = .ok (a, s') ∧ Rep H D p' s' := by
   unfold NM.L2.liftV at h
@@ -607,8 +1080,8 @@ theorem Rep.liftV {H : Homes} {D : Dec} {α : Type} {p : PS} {s : State} (hR : R
     refine ⟨s', hg, ⟨hV, hR.f.congr hf, hR.n.congr hn, hR.ct.congr hct, ?_⟩⟩
     have hC := hR.ca.fit (nv' := v'.rows.size) (nf' := p.f.rows.size)
       (by rw [hV.size]; exact hle) (by rw [hR.f.size]; exact Nat.le_refl _)
-    show RepCa H (p.c.fit v'.rows.size p.f.rows.size) s'.vals.size s'.frames.size s'.c
-    rw [hc, ← hV.size, hf, ← hR.f.size]
+    show RepCa H (p.c.fit v'.rows.size p.f.rows.size) v'.lts s'.vals.size s'.frames.size s'.c
+    rw [hc, ← hV.size, hf, ← hR.f.size, hlts _ _ hop]
     exact hC
   · exact nomatch h
 
@@ -629,7 +1102,7 @@ theorem Rep.liftF {H : Homes} {D : Dec} {α : Type} {p : PS} {s : State} (hR : R
     refine ⟨s', hg, ⟨hR.v.congr hv, hF, hR.n.congr hn, hR.ct.congr hct, ?_⟩⟩
     have hC := hR.ca.fit (nv' := p.v.rows.size) (nf' := f'.rows.size)
       (by rw [hR.v.size]; exact Nat.le_refl _) (by rw [hF.size]; exact hle)
-    show RepCa H (p.c.fit p.v.rows.size f'.rows.size) s'.vals.size s'.frames.size s'.c
+    show RepCa H (p.c.fit p.v.rows.size f'.rows.size) p.v.lts s'.vals.size s'.frames.size s'.c
     rw [hc, ← hF.size, hv, ← hR.v.size]
     exact hC
   · exact nomatch h
@@ -702,33 +1175,63 @@ theorem frFor_frame {env n f : Nat} {s s' : State} (h : frFor env n s = .ok (f, 
 /-! ### The store primitives on the packed state -/
 
 /-- **`intern`** on the packed state. -/
-def internS (H : Homes) (maxn : Nat) (w : VW) : MP PS Nat := liftV (internP H.v maxn w)
+def internS (H : Homes) (K : VCaps) (w : VW) : MP PS Nat := liftV (internP H.v K w)
 
-theorem internS_ok {H : Homes} {D : Dec} (hH : H.OK) {maxn : Nat} {w : VW} {r : VRec}
-    (hr : r ≠ .none) (hw : ∀ sp, VRep sp w r) {p p' : PS} {s : State} (hR : Rep H D p s)
-    {v : Nat} (h : internS H maxn w p = .ok (v, p')) :
+theorem internS_ok {H : Homes} {D : Dec} (hH : H.OK) {K : VCaps} (hK : K.rows ≤ vCap) {w : VW}
+    {r : VRec} (hr : r ≠ .none) (hw : ∀ sp, VRep sp w r) {p p' : PS} {s : State}
+    (hR : Rep H D p s) {v : Nat} (h : internS H K w p = .ok (v, p')) :
     ∃ s', internV r s = .ok (v, s') ∧ Rep H D p' s' :=
-  hR.liftV (fun a v' ha => internP_ref hH.v hr hw p.v s hR.v a v' ha)
-    (fun _ _ hg => internV_frame hg) h
+  hR.liftV (fun a v' ha => internP_ref hH.v hK hr hw p.v s hR.v a v' ha)
+    (fun _ _ hg => internV_frame hg) (fun _ _ ha => internP_lts ha) h
 
-theorem internS_err {H : Homes} {maxn : Nat} {w : VW} {p : PS} {e : Err}
-    (h : internS H maxn w p = .error e) : e = .cap := internG_err (liftV_err h)
+theorem internS_err {H : Homes} {D : Dec} {K : VCaps} {w : VW} {p : PS} {s : State}
+    (hR : Rep H D p s) {e : Err} (h : internS H K w p = .error e) : e = .cap :=
+  internG_err hR.v (liftV_err h)
 
 /-- **`mk_app`** on the packed state. -/
-def mkAppS (H : Homes) (maxn : Nat) (f : Nat) (more : List Nat) : MP PS Nat :=
-  liftV (mkAppP H.v maxn f more)
+def mkAppS (H : Homes) (K : VCaps) (f : Nat) (more : List Nat) : MP PS Nat :=
+  liftV (mkAppP H.v K f more)
 
-theorem mkAppS_ok {H : Homes} {D : Dec} (hH : H.OK) {maxn : Nat} {f : Nat} {more : List Nat}
-    {p p' : PS} {s : State} (hR : Rep H D p s) {v : Nat}
-    (h : mkAppS H maxn f more p = .ok (v, p')) :
+theorem mkAppS_ok {H : Homes} {D : Dec} (hH : H.OK) {K : VCaps} (hK : K.rows ≤ vCap) {f : Nat}
+    {more : List Nat} {p p' : PS} {s : State} (hR : Rep H D p s) {v : Nat}
+    (h : mkAppS H K f more p = .ok (v, p')) :
     ∃ s', mkApp2 f more s = .ok (v, s') ∧ Rep H D p' s' :=
-  hR.liftV (fun a v' ha => mkAppP_ref hH.v f more p.v s hR.v a v' ha)
-    (fun _ _ hg => mkApp2_frame hg) h
+  hR.liftV (fun a v' ha => mkAppP_ref hH.v hK f more p.v s hR.v a v' ha)
+    (fun _ _ hg => mkApp2_frame hg) (fun _ _ ha => mkAppP_lts ha) h
 
-theorem mkAppS_err {H : Homes} {D : Dec} (hH : H.OK) {maxn : Nat} {f : Nat} {more : List Nat}
-    {p : PS} {s : State} (hR : Rep H D p s) {e : Err} (h : mkAppS H maxn f more p = .error e) :
-    e = .cap ∨ ∃ e', mkApp2 f more s = .error e' :=
-  (mkAppP_refT hH.v f more p.v s hR.v).2 e (liftV_err h)
+theorem mkAppS_err {H : Homes} {D : Dec} (hH : H.OK) {K : VCaps} (hK : K.rows ≤ vCap) {f : Nat}
+    {more : List Nat} {p : PS} {s : State} (hR : Rep H D p s) {e : Err}
+    (h : mkAppS H K f more p = .error e) : e = .cap ∨ ∃ e', mkApp2 f more s = .error e' :=
+  (mkAppP_refT hH.v hK f more p.v s hR.v).2 e (liftV_err h)
+
+/-- **`intern(V_LAMTY, n, f, 0)`** on the packed state. -/
+def internLTS (H : Homes) (K : VCaps) (n f : Nat) : MP PS Nat := fun p =>
+  match internLT H.v K n f p.v with
+  | .ok (j, v') => .ok (j, { p with v := v' })
+  | .error e => .error e
+
+/-- **The interning of a λ-type on the packed state**: the flat state is the same and is still
+represented; the word returned denotes `T2.lamTy n f`; every type word keeps its type. -/
+theorem internLTS_ok {H : Homes} {D : Dec} (hH : H.OK) {K : VCaps} {n f : Nat} {p p' : PS}
+    {s : State} (hR : Rep H D p s) {j : Nat} (h : internLTS H K n f p = .ok (j, p')) :
+    Rep H D p' s ∧ decT p'.v.lts (.inr j) = some (.lamTy n f) ∧
+      ∀ w T, decT p.v.lts w = some T → decT p'.v.lts w = some T := by
+  unfold internLTS at h
+  split at h
+  · rename_i j' v' hop
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
+    obtain ⟨hV, hd, hrows, -, hl⟩ := internLT_ok hH.v hR.v hop
+    exact ⟨⟨hV, hR.f, hR.n, hR.ct, hR.ca.liftT hl⟩, hd, fun _ _ hw => decT_mono hl hw⟩
+  · exact nomatch h
+
+theorem internLTS_err {H : Homes} {D : Dec} {K : VCaps} {n f : Nat} {p : PS} {s : State}
+    (hR : Rep H D p s) {e : Err} (h : internLTS H K n f p = .error e) : e = .cap := by
+  unfold internLTS at h
+  split at h
+  · exact nomatch h
+  · rename_i e' he
+    obtain rfl := Except.error.inj h
+    exact internLT_err hR.v he
 
 /-- **`fr_commit`** on the packed state. -/
 def frCommitS (H : Homes) (maxn cap : Nat) (w : FW) : MP PS Nat :=
@@ -778,10 +1281,11 @@ theorem frForS_node {H : Homes} {D : Dec} (hH : H.OK) {maxn cap : Nat} (hcap : c
 no cache, and whose caches are the emptied ones, represents it. -/
 theorem Rep.reset {H : Homes} {D : Dec} (hH : H.OK) {p : PS} {s : State}
     (hv : RepV H.v p.v s) (hf : RepF H.f H.far p.f s) (hn : RepN p.ns s)
-    (hct : RepCt D.names D.llen D.rankOf p.ct s) (hc : s.c = {}) {nl ncv te tt ti tc tg : Nat}
-    (he : 2 ≤ te) (ht : 2 ≤ tt) (hi : 2 ≤ ti) (hk : 2 ≤ tc) (hg : 2 ≤ tg)
-    (hp : p.c = PC.empty s.vals.size s.frames.size nl ncv te tt ti tc tg) : Rep H D p s :=
-  ⟨hv, hf, hn, hct, by rw [hp, hc]; exact RepCa.empty hH _ _ nl ncv he ht hi hk hg⟩
+    (hct : RepCt D.names D.llen D.rankOf p.ct s) (hc : s.c = {})
+    {nl ncv te tt ti tc tg to : Nat}
+    (he : 2 ≤ te) (ht : 2 ≤ tt) (hi : 2 ≤ ti) (hk : 2 ≤ tc) (hg : 2 ≤ tg) (ho : 2 ≤ to)
+    (hp : p.c = PC.empty s.vals.size s.frames.size nl ncv te tt ti tc tg to) : Rep H D p s :=
+  ⟨hv, hf, hn, hct, by rw [hp, hc]; exact RepCa.empty hH _ _ _ nl ncv he ht hi hk hg ho⟩
 
 /-! ### The order of the probe of `T_EV` -/
 
@@ -817,7 +1321,10 @@ end NM.L2
 #print axioms NM.L2.ev_probe_first
 
 #print axioms NM.L2.RepCa.evPut
-#print axioms NM.L2.RepCa.tytPut
+#print axioms NM.L2.RepCa.tyfPutN
+#print axioms NM.L2.RepCa.tyfPutV
+#print axioms NM.L2.internLTS_ok
+#print axioms NM.L2.Rep.tyEq
 #print axioms NM.L2.RepCa.putTyioN
 #print axioms NM.L2.RepCa.fit
 #print axioms NM.L2.internS_ok

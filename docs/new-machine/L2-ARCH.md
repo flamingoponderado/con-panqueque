@@ -336,7 +336,7 @@ every L2a function `f` its packed text `f'` with
 (the direction of decision 5: a packed run that succeeds is an L2a run; ids and booleans are
 the same numbers on both sides, so results need no relation, with ONE exception found in the
 twenty-third unit: a type result `T2.lamTy n f` is a `V_LAMTY` row id in the program and no
-row in L2a; see "Unproved part of the interface" (a) below). `nm_modelL2` is then restated
+row in L2a; see "What remains of the interface" (a) below). `nm_modelL2` is then restated
 with `Rep` in the place of the L2a state in `Rec2`/`Bnd`, by composing with `rec2_run`.
 
 **The state as words**, and what `Rep` says of each store:
@@ -461,7 +461,7 @@ huge-page hints in `nm_init`):
 | a hit of the frame cache | `fr_make_c` `:212-225` (`FRCB`) | `frc_hit`: an entry with `FrcOK` is the frame `internF` returns for its key, state unchanged; `FrcOK.mono` | total | proved (the write of an entry: (d)) |
 | `evGetP` | `ev_get` `:140-146`; the probe of `eval_app2`, `11_eval.pk:57-81` | `evGetP_eq`, `Rep.evGet`: `= assoc (f, n) s.c.ev` | total | proved |
 | `evPutP` | the insertion of `eval_app2`, `11_eval.pk:96-104` | `evPutP_ok`, `RepCa.evPut`, `Rep.evPut`: it is `evPut f n v`, and keeps `tyf` | `evPutP_err`: `.cap` (given the frame id is a row) | proved |
-| `tytGetP`, `tytPutP` | `tyt_get` `:148-155`; the full-grade store of `infer` (`13_tc.pk`) | `tytGetP_eq`, `Rep.tyfGet`, `tytPutP_ok`, `RepCa.tytPut`: `assoc (.node n f) tyf` and `putTyf2` at a node key; `RepCa.putTyfV`: at a value key (`VTYF`) | `.cap` | proved up to the decoding of the type word, (a), (c) |
+| `tytGetP`, `tytPutP` | `tyt_get` `:148-155`; the full-grade store of `infer` (`13_tc.pk`) | `tytGetP_eq`, `Rep.tyfGet`, `tytPutP_ok`, `RepCa.tyfPutN`: `assoc (.node n f) tyf` and `putTyf2` at a node key; `Rep.tyfGetV`, `RepCa.tyfPutV`: at a value key (`VTYF`) | `.cap` | proved, with the type word and the origin decoded, (a), (c) |
 | `tabGetP`, `tabPutP` | `tab_get` `01_tab.pk:36-49`, `tab_put` `:97-115`, `tab_grow` `:51-72` | `tabGetP_eq` (`= assoc`), `tabPutP_ok` (the cons, growth included); `TabMap.get`, `TabMap.put`; instances `RepCa.putTyioN` (`T_TYI`), `putChk` (`T_CHKM`), `putGuard` (`T_GUARD`) | `tabPutP_err`: `.cap` | proved |
 | the columns | `VWCC`, `VW`, `VRED`, `VUNF`, `VTY`, `VORG`, `VF_PRF` | reads: the fields of `RepCa` (`colGet = assoc`); writes `RepCa.putWcc`, `putW`, `putRed`, `putUnf`, `putTyioV`, `putOrg`, `putPrf` (the cons, for a row id) | total | proved |
 | direct-mapped arrays | `LCB`, `CVB` | `RepCa.putLc`, `putCval` (`lcPut`, `cvPut`; reads: `ColRep`) | total | proved (the generation tag of `CVB` is the memory relation's) |
@@ -472,23 +472,23 @@ huge-page hints in `nm_init`):
 | the frame rule | all | `Rep.cache` (a cache write keeps the four stores' relations), `Rep.liftV`, `Rep.liftF` (a store primitive keeps everything else; `RepCa.fit`), `RepV.congr`, `RepF.congr`, `RepN.congr`, `RepCt.congr` | | proved |
 | the order of the `T_EV` probe | `eval_app2` (probe, then strictness) | `ev_probe_first` from the new field `State.COK.evS` (`EvStrict`: an `ev` entry exists only at a strict head) | | proved |
 
-**Unproved part of the interface** (what remains of the data side):
+**What remains of the interface** ((a) and (c) are done, the rest is open):
 
-(a) **`V_LAMTY`.** The program interns the type of a λ-closure as a value row (tag 10, `T_VT`);
-    L2a has no such row (decisions 14, 15: `T2.lamTy n f`), and `RepV` relates the rows index
-    for index with `T_VT` holding L2a ids only. So `RepV` as proved is the relation for a
-    program state WITHOUT `V_LAMTY` rows. Resolution to implement: the program's value-id
-    space is the disjoint union of the L2a ids and a second hash-consed store of pairs
-    (node, frame); `T_VT`'s payload becomes `Nat ⊕ Nat`, `internG_ok` is restated over it
-    (about 60 lines changed, 80 new), a primitive `internLamTy`, and the decoding of a type
-    word to `T2` (which `TyW` in `PC` assumes) with it. Every id comparison of types in the
-    program is then the comparison of `T2` (the fact section 8 (e) of the twentieth unit asks).
+(a) **`V_LAMTY`: DONE (twenty-fourth unit).** The program's value ids are the disjoint union of
+    the L2a ids and a second hash-consed store of pairs (node, frame), `PV.lts`; `T_VT` holds
+    `Nat ⊕ Nat` (`TW`, `VK`, `keyT`). `internLT_ok` / `internLTS_ok` (`intern(V_LAMTY, n, f, 0)`:
+    the word returned denotes `T2.lamTy n f`, the flat state is the same one, still
+    represented), `internLT_err` (`.cap` only), `decT` (a type word to its `T2`), `Rep.tyEq`
+    (equal type words are equal types, and conversely).
 (b) The pair caches: `pair_hit`, `pair_store` (`14_cv.pk:3-47`) over `T_POS`/`T_NEG`, the cells
     `PDB` and `T_PX`. `PC.posHit`/`negHit` are the hit functions; to prove: `pair_hit` computes
     them and `pair_store` is the cons up to `posHit2`/`negHit2` (the store drops entries a
     later hit does not need). 300–400 lines.
-(c) `T_TYO` (`13_tc.pk:191-240`): the origin record beside a type entry is the `Pend2`
-    component of `TyW`.
+(c) **`T_TYO`: DONE (twenty-fourth unit).** The origin record beside a type entry denotes the
+    `Pend2` component (`OgOK`, `decO`); `TyD` states what a type word and its origin entry
+    denote together. Reads `Rep.tyfGet` (node key), `Rep.tyfGetV` (value key); stores
+    `Rep.tyfPutN`, `Rep.tyfPutV` (`og_store`, then the word, after a miss: the cons of
+    `putTyf2`), failing with `.cap` only (`tyfPutNP_err`, `tyfPutVP_err`).
 (d) The frame builders with pushed slots: `fr_open` `:243-248`, `fr_make_n` `:251-300`,
     `fr_build` `:302-332`, `fr_intern` `:335-341`, and the write of a frame-cache entry: the
     candidate row of `v :: slots` (the mask shifted, `far_cons` of the slot that leaves the
@@ -3138,7 +3138,7 @@ not discharged by a proved lemma). Each names what would close it.
 | the level count of the major's head, tested by L2 only | twenty-first unit (f) | the fact of section 10 (value invariant or environment fact) |
 | `conv_ty` and `infer_val_p` in the K rule against the oracle's `conv` and `inferIO` | twenty-first unit (g) | as `seta_rule`: the oracle's fields are the program's functions at the grades the L1 text names (U8 statement of `Orc6`) |
 | `pi_dom`'s domain cache | twenty-first unit (d) | L2b (second caches): open, 2.3 (f) |
-| `T_TYO`: the origin lives beside the type memo, read back under `ld32 og == t`, written under `keep` | twentieth unit (c) | an L2b statement of `T_TYO` against the pair of `tyf`: open, 2.3 (c) (`PC` holds the decoded pair) |
+| `T_TYO`: the origin lives beside the type memo, read back under `ld32 og == t`, written under `keep` | twentieth unit (c) | proved on the packed state: 2.3 (c), `TyD`, `Rep.tyfGet`, `Rep.tyfPutN` |
 | `tel_apply` / the `tel` branch of `infer_app` open several binders with one frame (`eval_n`); L2 one at a time | nineteenth unit `ioVal2` (a); section 10 `infer_app` row | L2b with `eval_n` (same L1 values, other rows): open, 2.3 (g) |
 | second caches: `VTY`/`VTYF` of a thunk or closure value, `T_TYI` of an application or `let` node | nineteenth unit (e); section 10 | L2b: "the column holds what the table holds at the node key": open, 2.3 (f); the columns and `T_TYI` themselves are in `RepCa` |
 | `neutTag2` after `whnf_core`; neutral head of a spine | nineteenth unit (c), (d) | 11.5 |
