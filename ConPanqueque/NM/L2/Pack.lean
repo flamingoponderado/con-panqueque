@@ -176,6 +176,169 @@ theorem trimGoI_noTrail (m : Mask) : ∀ (xs : List Nat) (k : Nat), NoTrail (tri
       rw [hr] at ih
       simpa [NoTrail, List.getLast?_cons_cons] using ih
 
+/-! ## The machine count: `x & (x - 1)` and the mask word -/
+
+theorem and_split (a b : Nat) : a &&& b = 2 * (a / 2 &&& b / 2) + a % 2 * (b % 2) := by
+  have h2 : (a &&& b) % 2 = a % 2 * (b % 2) := by
+    have := Nat.testBit_and a b 0
+    simp only [Nat.testBit_zero] at this
+    rcases Nat.mod_two_eq_zero_or_one a with ha | ha <;>
+      rcases Nat.mod_two_eq_zero_or_one b with hb | hb <;>
+      rcases Nat.mod_two_eq_zero_or_one (a &&& b) with hc | hc <;> simp_all
+  have := Nat.div_add_mod (a &&& b) 2
+  rw [Nat.and_div_two, h2] at this
+  omega
+
+/-- One turn of the loop of `fr_lookup` (`10_store.pk:85`): the lowest set bit is cleared. -/
+def lowClr (x : Nat) : Nat := x &&& (x - 1)
+
+theorem lowClr_odd {x : Nat} (h : x % 2 = 1) : lowClr x = x - 1 := by
+  unfold lowClr
+  rw [and_split]
+  have h1 : (x - 1) / 2 = x / 2 := by omega
+  have h2 : (x - 1) % 2 = 0 := by omega
+  rw [h1, h2, Nat.and_self]
+  omega
+
+theorem lowClr_even {x : Nat} (h : x % 2 = 0) (h0 : 0 < x) : lowClr x = 2 * lowClr (x / 2) := by
+  unfold lowClr
+  rw [and_split]
+  have h1 : (x - 1) / 2 = x / 2 - 1 := by omega
+  rw [h1, h]
+  omega
+
+/-- Clearing the lowest set bit removes one from the count. -/
+theorem popBelow_lowClr : ∀ (w x : Nat), 0 < x → x < 2 ^ w →
+    popBelow x w = 1 + popBelow (lowClr x) w
+  | 0, x, h0, hx => by simp at hx; omega
+  | w + 1, x, h0, hx => by
+    rw [popBelow, popBelow]
+    rcases Nat.mod_two_eq_zero_or_one x with he | ho
+    · have hx2 : x / 2 < 2 ^ w := by rw [Nat.pow_succ] at hx; omega
+      rw [lowClr_even he h0, popBelow_lowClr w (x / 2) (by omega) hx2]
+      have h1 : 2 * lowClr (x / 2) % 2 = 0 := by omega
+      have h2 : 2 * lowClr (x / 2) / 2 = lowClr (x / 2) := by omega
+      rw [h1, h2, he]
+      omega
+    · rw [lowClr_odd ho]
+      have h1 : (x - 1) % 2 = 0 := by omega
+      have h2 : (x - 1) / 2 = x / 2 := by omega
+      rw [h1, h2, ho]
+      omega
+
+/-- **The loop of `fr_lookup`**: `while x { x = x & (x - 1); p = p + 4 }` counts its turns. -/
+def popLoop : Nat → Nat → Nat
+  | 0, _ => 0
+  | f + 1, x => if x = 0 then 0 else 1 + popLoop f (lowClr x)
+
+theorem popBelow_le : ∀ (w x : Nat), popBelow x w ≤ w
+  | 0, _ => Nat.le_refl 0
+  | w + 1, x => by
+    rw [popBelow]
+    have := popBelow_le w (x / 2)
+    have := Nat.mod_lt x (show 0 < 2 by omega)
+    omega
+
+theorem lowClr_le (x : Nat) : lowClr x ≤ x := Nat.and_le_left
+
+theorem popLoop_eq : ∀ (f x w : Nat), x < 2 ^ w → popBelow x w ≤ f → popLoop f x = popBelow x w
+  | 0, x, w, _, hf => by rw [popLoop]; omega
+  | f + 1, x, w, hx, hf => by
+    rw [popLoop]
+    by_cases h0 : x = 0
+    · subst h0; simp [popBelow_zero]
+    · rw [if_neg h0, popBelow_lowClr w x (Nat.pos_of_ne_zero h0) hx]
+      have := popBelow_lowClr w x (Nat.pos_of_ne_zero h0) hx
+      rw [popLoop_eq f (lowClr x) w (Nat.lt_of_le_of_lt (lowClr_le x) hx) (by omega)]
+
+/-- The count below `i` reads the bits below `i` only. -/
+theorem popBelow_mod : ∀ (i w m : Nat), i ≤ w → popBelow (m % 2 ^ i) w = popBelow m i
+  | 0, w, m, _ => by simp [Nat.mod_one, popBelow_zero, popBelow]
+  | i + 1, 0, m, h => by omega
+  | i + 1, w + 1, m, h => by
+    rw [popBelow, popBelow]
+    have h1 : m % 2 ^ (i + 1) % 2 = m % 2 := by
+      rw [Nat.pow_succ, Nat.mul_comm]; exact Nat.mod_mul_right_mod m 2 (2 ^ i)
+    have h2 : m % 2 ^ (i + 1) / 2 = m / 2 % 2 ^ i := by
+      rw [Nat.pow_succ, Nat.mul_comm]; exact Nat.mod_mul_right_div_self m 2 (2 ^ i)
+    rw [h1, h2, popBelow_mod i w (m / 2) (by omega)]
+
+theorem maskLow_lt : ∀ xs : List Nat, maskLow xs < 2 ^ xs.length
+  | [] => by simp [maskLow]
+  | x :: xs => by
+    have := maskLow_lt xs
+    rw [maskLow, List.length_cons, Nat.pow_succ]
+    split <;> omega
+
+/-- **The mask word of a packed frame** (`FMASK`, a u64): the low mask in bits `0..62`, the
+overflow bit at 63. -/
+def FPk.word (p : FPk) : Nat := p.low + (if p.ovf then 2 ^ 63 else 0)
+
+/-- **`fr_lookup` as the program computes it** (`10_store.pk:78-90` at nm-pancake 2e2d75e): the
+bit `(m >>> i) & 1`, then the entry at the number of turns of the loop on
+`m & ((1 << i) - 1)`; the far list from 63 on. -/
+def fLookupW (mask : Nat) (entries far : List Nat) (i : Nat) : Nat :=
+  if i < 63 then
+    (if (mask >>> i) &&& 1 = 0 then 0
+      else entries.getD (popLoop 64 (mask &&& ((1 <<< i) - 1))) 0)
+  else far.getD (i - 63) 0
+
+theorem word_mod {p : FPk} {i : Nat} (hi : i ≤ 63) : p.word % 2 ^ i = p.low % 2 ^ i := by
+  unfold FPk.word
+  split
+  · have : (2 : Nat) ^ 63 = 2 ^ i * 2 ^ (63 - i) := by rw [← Nat.pow_add]; congr 1; omega
+    rw [this, Nat.add_mul_mod_self_left]
+  · rfl
+
+/-- **The program's lookup is the packed lookup** (hence, by `fLookup_pack`, the slot). -/
+theorem fLookupW_eq (p : FPk) (i : Nat) :
+    fLookupW p.word p.entries p.far i = fLookup p i := by
+  unfold fLookupW fLookup
+  by_cases hi : i < 63
+  · simp only [hi, ↓reduceIte]
+    have hbit : ((p.word >>> i) &&& 1 = 0) = (p.low.testBit i = false) := by
+      rw [Nat.and_one_is_mod, Nat.shiftRight_eq_div_pow]
+      have h1 : p.word / 2 ^ i % 2 = p.low / 2 ^ i % 2 := by
+        have e1 := word_mod (p := p) (i := i + 1) (by omega)
+        have a1 : p.word % 2 ^ (i + 1) / 2 ^ i = p.word / 2 ^ i % 2 := by
+          rw [Nat.pow_succ]; exact Nat.mod_mul_right_div_self _ _ _
+        have a2 : p.low % 2 ^ (i + 1) / 2 ^ i = p.low / 2 ^ i % 2 := by
+          rw [Nat.pow_succ]; exact Nat.mod_mul_right_div_self _ _ _
+        rw [← a1, ← a2, e1]
+      rw [h1, Nat.testBit_eq_decide_div_mod_eq]
+      have := Nat.mod_two_eq_zero_or_one (p.low / 2 ^ i)
+      apply propext
+      constructor
+      · intro h; simp [h]
+      · intro h; simp at h; omega
+    have hcnt : popLoop 64 (p.word &&& ((1 <<< i) - 1)) = popBelow p.low i := by
+      rw [Nat.one_shiftLeft, Nat.and_two_pow_sub_one_eq_mod, word_mod (by omega)]
+      have hlt : p.low % 2 ^ i < 2 ^ 64 :=
+        Nat.lt_of_lt_of_le (Nat.mod_lt _ (Nat.two_pow_pos i))
+          (Nat.pow_le_pow_right (by omega) (by omega))
+      rw [popLoop_eq 64 _ 64 hlt (popBelow_le 64 _), popBelow_mod i 64 p.low (by omega)]
+    rw [hcnt]
+    by_cases hb : p.low.testBit i = false
+    · rw [if_pos (hbit ▸ hb)]; simp [hb]
+    · rw [if_neg (fun h => hb (hbit ▸ h))]
+      simp only [Bool.not_eq_false] at hb
+      simp [hb]
+  · simp only [hi, ↓reduceIte]
+
+/-- **The program's lookup reads the slot list** of the frame it packs. -/
+theorem fLookupW_pack (slots : List Nat) (i : Nat) :
+    fLookupW (fPack slots).word (fPack slots).entries (fPack slots).far i = slots.getD i 0 := by
+  rw [fLookupW_eq, fLookup_pack]
+
+/-- The mask word is a u64 and determines the low mask and the overflow bit. -/
+theorem fPack_word_lt (slots : List Nat) : (fPack slots).word < 2 ^ 64 := by
+  have h := maskLow_lt (slots.take 63)
+  have hl : (slots.take 63).length ≤ 63 := by simp; omega
+  have := Nat.pow_le_pow_right (show 0 < 2 by omega) hl
+  unfold FPk.word fPack
+  dsimp only
+  split <;> omega
+
 /-! ## Value rows: word fields over the spine pool -/
 
 /-- The key fields of a value row (`00_defs.pk:70-99`): `a` (offset 0), `b` (4), `head` (8),
