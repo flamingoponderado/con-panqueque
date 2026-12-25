@@ -525,7 +525,10 @@ theorem knotCv_sim {isp2 : Nat → K Bool} {C : CvArms} {wc2 : Nat → Nat → K
 level below. -/
 structure Orc6 where
   conv : Nat → Nat → K Bool
-  check : Nat → Nat → K Bool
+  /-- the full-grade check of a value against the DOMAIN of a `∀` row, given as the domain's
+  node and the row's frame, in the program's order (`iota_certs`, `12_red.pk:633-635`): the
+  value's type is inferred, then the domain is evaluated, then the two are compared -/
+  check : Nat → Nat → Nat → K Bool
   inferIO : Nat → K Nat
   isProof : Nat → K Bool
   /-- `iota_case3`: the K flag, the id of the inductive type's name, the level list -/
@@ -535,7 +538,8 @@ structure Orc6 where
 
 structure Orc6.OK (o : Orc6) (env : Env) (tr : Nat → Option Snap) (O : OracleS St) : Prop where
   conv : CvSim env tr o.conv O.conv
-  check : CvSim env tr o.check O.check
+  check : ∀ a pd pf X ty fr dom, Covers ty fr.slots → NM.eval ty fr = some dom →
+    Sim env tr (fun s => VR s a X ∧ NR s pd ty ∧ FR s pf fr) (o.check a pd pf) (O.check X dom) BR
   inferIO : IoSim env tr o.inferIO O.inferIO
   isProof : PrfSim env tr o.isProof O.isProof
   case3 : ∀ isK c ls N us,
@@ -547,7 +551,7 @@ structure Orc6.OK (o : Orc6) (env : Env) (tr : Nat → Option Snap) (O : OracleS
 /-- The oracle of level `0`: every call fails. -/
 def Orc6.none : Orc6 where
   conv := fun _ _ => K.fail .fuel
-  check := fun _ _ => K.fail .fuel
+  check := fun _ _ _ => K.fail .fuel
   inferIO := fun _ => K.fail .fuel
   isProof := fun _ => K.fail .fuel
   case3 := fun _ _ _ => K.fail .fuel
@@ -555,7 +559,7 @@ def Orc6.none : Orc6 where
 
 theorem Orc6.none_ok (O : OracleS St) : Orc6.none.OK env tr O where
   conv := fun _ _ _ _ => Sim.fail
-  check := fun _ _ _ _ => Sim.fail
+  check := fun _ _ _ _ _ _ _ _ _ => Sim.fail
   inferIO := fun _ _ => Sim.fail
   isProof := fun _ _ => Sim.fail
   case3 := fun _ _ _ _ _ => Sim.fail
@@ -601,11 +605,14 @@ def orcOf (o : Orc6) : Orc2 := orc2 ops io li (P.sub o) k o.conv
 def convOf (o : Orc6) : Nat → Nat → Nat → Option Nat → K Bool :=
   convT2 o.isProof (P.cva o) fun n => whnfCore2 ops (steps ops io li (P.sub o) k) n true
 
-/-- The full-grade check of a value against a type: infer, then compare (`checkValS`). -/
-def checkVal2 (o : Orc6) (n a A : Nat) : K Bool :=
+/-- The full-grade check of a value against the domain of a `∀` row (node `pd` under frame
+`pf`): infer, then evaluate the domain, then compare (`checkValS` at the domain's value; the
+order is the program's, `12_red.pk:633-635`: `infer_val_full`, `pi_dom`, `check_ty_o`). -/
+def checkVal2 (o : Orc6) (n a pd pf : Nat) : K Bool :=
   (inferP2 ops lo (leaf2 ops lo) (orcOf ops io li P k o) (P.arms o) k n a >>= fun p =>
       pure p.1) >>= fun Ta =>
-    check2 ops lo (leaf2 ops lo) (orcOf ops io li P k o) (P.arms o) k (n + 1) Ta A
+    K.lift (eval ops false k pd pf) >>= fun A =>
+      check2 ops lo (leaf2 ops lo) (orcOf ops io li P k o) (P.arms o) k (n + 1) Ta A
 
 /-- **The oracle one level up** (`stepOracleS`): every field is a knot of the flat machine over
 the oracle `o`, at fuel `n`. -/
@@ -637,21 +644,24 @@ theorem step2_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
   have hA := hP.arms o O ho hSb
   have hO2 : (orcOf ops io li P k o).OK env tr O := orc2_ok hops hk hio hli hSb k ho.conv
   have hlf := leaf2_ok (env := env) (tr := tr) hops hk hlo
-  refine ⟨fun a b X Y => ?_, fun a A X Y => ?_, ?_, hP.isProof o O ho hSb hA n,
-    hP.case3 o O ho hSb n, hP.majorIsProof o O ho hSb hA n⟩
+  refine ⟨fun a b X Y => ?_, fun a pd pf X ty fr dom hcv hdom => ?_, ?_,
+    hP.isProof o O ho hSb hA n, hP.case3 o O ho hSb n, hP.majorIsProof o O ho hSb hA n⟩
   · exact ((knotCv_sim ho.isProof (hP.cva o O ho hSb hA)
       (fun m => ((knot_simF' hops hk hio hli hSb k m).2.1 true).red) n).1 a b none X Y none).pre
         fun s _ h => ⟨h.1, h.2, OTR.none⟩
-  · show Sim env tr _ (checkVal2 ops io li lo P k o n a A)
-      (checkValS (Policy.trace tr) O env n X Y) _
+  · show Sim env tr _ (checkVal2 ops io li lo P k o n a pd pf)
+      (checkValS (Policy.trace tr) O env n X dom) _
     unfold checkVal2 checkValS inferS dropOg
-    have hm : Mono fun s => VR s a X ∧ VR s A Y := fun s s' hI hle h =>
-      ⟨h.1.mono hI.wf hle, h.2.mono hI.wf hle⟩
+    have hm : Mono fun s => VR s a X ∧ NR s pd ty ∧ FR s pf fr := fun s s' hI hle h =>
+      ⟨h.1.mono hI.wf hle, h.2.1.mono hI.wf hle, h.2.2.mono hI.wf hle⟩
     refine Sim.bindM (R := fun s Ta Tx => TR s Ta Tx) hm ?_ fun Ta Tx => ?_
     · refine Sim.bind (((knot2_sim hops hk hlo hlf hO2 hA n).1 a X).pre fun s _ h => h.1)
         fun p p' => Sim.pure fun s _ hp => hp.1.1
-    · exact ((knot2_sim hops hk hlo hlf hO2 hA (n + 1)).2.2 Ta A X Tx Y).pre
-        fun s _ h => ⟨h.1, h.2.2⟩
+    · refine Sim.fix fun s0 hI0 ⟨hT, _, hnd, hf⟩ => ?_
+      refine Sim.bindLF (b := dom) (R := VR) ((sim_evalP hops hk hcv hdom).pre (by
+        rintro s - rfl; exact ⟨hnd, hf⟩)) fun A s1 hI1 hle1 hA1 => ?_
+      exact ((knot2_sim hops hk hlo hlf hO2 hA (n + 1)).2.2 Ta A X Tx dom).pre (by
+        rintro s - rfl; exact ⟨hT.mono hI0.wf hle1, hA1⟩)
   · exact (knotIO_sim hops hk hlo hlf hO2 hA n).1
 
 /-- **The tower: the flat oracle of every level simulates L1's machine oracle of that level.**

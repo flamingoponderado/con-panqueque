@@ -662,9 +662,10 @@ theorem sim_pinsConv {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Na
               hms.mono hI0.wf hle03⟩)
 
 /-- **The walk of the constructor's type along the major's arguments** (`:628-638`): each
-argument checked against the domain, then the codomain at it.  (The program infers the
-argument's type and then reads the domain; here the domain is read first, as L1 does.) -/
-def certWalk2 (ops : AtomOps) (k : Nat) (chk : Nat → Nat → K Bool) : Nat → List Nat →
+argument checked against the domain, then the codomain at it.  `chk a pd pf` is the oracle's
+check in the program's order: the argument's type is inferred, then the domain (node `pd`
+under frame `pf`) is evaluated, then the two are compared (`Orc6.check`). -/
+def certWalk2 (ops : AtomOps) (k : Nat) (chk : Nat → Nat → Nat → K Bool) : Nat → List Nat →
     K (Option Nat)
   | ct, [] => pure (some ct)
   | ct, a :: as =>
@@ -672,18 +673,20 @@ def certWalk2 (ops : AtomOps) (k : Nat) (chk : Nat → Nat → K Bool) : Nat →
       match q with
       | none => pure none
       | some (pd, pb, pf) =>
-        K.lift (eval ops false k pd pf) >>= fun dom =>
-          chk a dom >>= fun r =>
-            match r with
-            | false => pure none
-            | true => piCod2 ops k pb pf a >>= fun ct' => certWalk2 ops k chk ct' as
+        chk a pd pf >>= fun r =>
+          match r with
+          | false => pure none
+          | true => piCod2 ops k pb pf a >>= fun ct' => certWalk2 ops k chk ct' as
 
 theorem certWalkS_notPi {O : OracleS σ} {CT X : Val} {As : List Val} (h : kindV CT ≠ 6) :
     certWalkS O CT (X :: As) = pure none := by
   cases CT <;> first | rfl | exact absurd rfl h
 
 theorem sim_certWalk {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
-    {chk : Nat → Nat → K Bool} {O : OracleS St} (hchk : CvSim env tr chk O.check) :
+    {chk : Nat → Nat → Nat → K Bool} {O : OracleS St}
+    (hchk : ∀ a pd pf X ty fr dom, Covers ty fr.slots → NM.eval ty fr = some dom →
+      Sim env tr (fun s => VR s a X ∧ NR s pd ty ∧ FR s pf fr) (chk a pd pf) (O.check X dom)
+        BR) :
     ∀ (as : List Nat) (ct : Nat) (CT : Val) (As : List Val),
       Sim env tr (fun s => VR s ct CT ∧ VRs s as As) (certWalk2 ops k chk ct as)
         (certWalkS O CT As) OptR
@@ -713,12 +716,9 @@ theorem sim_certWalk {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Na
     have hdom' : NM.eval ty ⟨fr.inst, fr.slots⟩ = some dom := hdom
     rw [hdom']
     dsimp only
-    refine Sim.bindLF (R := VR) ((sim_evalP hops hk hcd hdom).pre (by
-      rintro s - rfl; exact ⟨hnd, hf⟩)) fun d s1 hI1 hle1 hd => ?_
-    refine Sim.bindF ((hchk a d X dom).pre (by
-      rintro s - rfl; exact ⟨hx.mono hI0.wf hle1, hd⟩)) fun r r' s2 hI2 hle2 hr => ?_
+    refine Sim.bindF ((hchk a pd pf X ty ⟨fr.inst, fr.slots⟩ dom hcd hdom').pre (by
+      rintro s - rfl; exact ⟨hx, hnd, hf⟩)) fun r r' s2 hI2 hle02 hr => ?_
     subst hr
-    have hle02 := hle1.trans hle2
     cases r' with
     | false => exact Sim.pure fun _ _ _ => ⟨rfl, fun r hr => nomatch hr⟩
     | true =>
