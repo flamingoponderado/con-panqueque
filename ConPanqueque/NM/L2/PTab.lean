@@ -26,6 +26,10 @@ while the load is at most one half.  This file is the model of that array, once:
 * `Inv.congr`: for the id tables (`ITab`: `T_VT`, `T_FT`), where the key of a payload (an id)
   is the row it names: the invariant survives a growth of the row store.
 
+* `tabGetP`, `tabPutP`, `TabOK`, **`tabGetP_eq`, `tabPutP_ok`, `tabPutP_err`**: `tab_get` and
+  `tab_put` with the growth test, on a table at a load below one half: the read is `assoc`, the
+  write is the cons and fails at the capacity only; `TabOK.empty`: the reset.
+
 The hash function is a parameter (`home`); nothing depends on which one it is.
 -/
 
@@ -617,6 +621,85 @@ theorem TabRep.rehash {κ ν : Type} [DecidableEq κ] {home home' : κ → Nat}
     TabRep home' (OA.rehash Prod.fst home' n' slots) l :=
   h.regrow (OA.rehash_inv h.1 hh hroom).1 (OA.rehash_inv h.1 hh hroom).2.2.2
 
+
+/-! ## A key ↦ value table with its growth: `tab_get`, `tab_put` as the program has them -/
+
+section Tab
+variable {κ ν : Type} [DecidableEq κ]
+
+/-- **`tab_get`** (`01_tab.pk:36-49` at nm-pancake 552abcc): the value under the key, `none`
+where the program returns 0.  `home n` is the home slot in an area of `n` slots. -/
+def tabGetP (home : Nat → κ → Nat) (slots : List (Option (κ × ν))) (k : κ) : Option ν :=
+  (OA.get Prod.fst (home slots.length) slots k).map Prod.snd
+
+/-- **`tab_put`** (`01_tab.pk:97-115`, with `tab_grow` `:51-72`): the write at the slot where
+the probe stops; then, where the load has reached one half, the rehash into an area of twice
+the size, a capacity failure beyond `maxn` slots.  (An overwrite leaves the load as it was, so
+the test is the program's, which makes it after an insertion only.) -/
+def tabPutP (home : Nat → κ → Nat) (maxn : Nat) (slots : List (Option (κ × ν))) (k : κ) (v : ν) :
+    Except Err (List (Option (κ × ν))) :=
+  if 2 * OA.load (OA.put Prod.fst (home slots.length) slots (k, v)) < slots.length then
+    .ok (OA.put Prod.fst (home slots.length) slots (k, v))
+  else if 2 * slots.length ≤ maxn then
+    .ok (OA.rehash Prod.fst (home (2 * slots.length)) (2 * slots.length)
+      (OA.put Prod.fst (home slots.length) slots (k, v)))
+  else .error .cap
+
+/-- **The table holds the list `l`, with room for a write**: the array of `TabRep` at the home
+function of its own size, at a load below one half. -/
+structure TabOK (home : Nat → κ → Nat) (slots : List (Option (κ × ν))) (l : List (κ × ν)) :
+    Prop where
+  rep : TabRep (home slots.length) slots l
+  room : 2 * OA.load slots < slots.length
+  two : 2 ≤ slots.length
+
+/-- **`tab_get` is `assoc`.** -/
+theorem tabGetP_eq {home : Nat → κ → Nat} {slots : List (Option (κ × ν))} {l : List (κ × ν)}
+    (h : TabOK home slots l) (k : κ) : tabGetP home slots k = assoc k l := h.rep.2 k
+
+/-- **`tab_put` is the cons**, growth included. -/
+theorem tabPutP_ok {home : Nat → κ → Nat} (hh : ∀ n k, 0 < n → home n k < n) {maxn : Nat}
+    {slots slots' : List (Option (κ × ν))} {l : List (κ × ν)} (h : TabOK home slots l) {k : κ}
+    {v : ν} (hp : tabPutP home maxn slots k v = .ok slots') : TabOK home slots' ((k, v) :: l) := by
+  have hroom : OA.load slots + 1 < slots.length := by have := h.room; have := h.two; omega
+  have h1 := tabPut_cons h.rep k v hroom
+  have hl1 : (OA.put Prod.fst (home slots.length) slots (k, v)).length = slots.length :=
+    OA.put_length
+  have hld := (OA.put_inv h.rep.1 (k, v) hroom).2.1
+  unfold tabPutP at hp
+  split at hp
+  · rename_i hlt
+    obtain rfl := Except.ok.inj hp
+    exact ⟨by rw [hl1]; exact h1, by rw [hl1]; exact hlt, by rw [hl1]; exact h.two⟩
+  · split at hp
+    case isFalse => exact nomatch hp
+    obtain rfl := Except.ok.inj hp
+    have hr := OA.rehash_inv (home' := home (2 * slots.length)) (n' := 2 * slots.length) h1.1
+      (fun k' => hh _ k' (by have := h.two; omega)) (by omega)
+    have h2 := h1.rehash (home' := home (2 * slots.length)) (n' := 2 * slots.length)
+      (fun k' => hh _ k' (by have := h.two; omega)) (by omega)
+    refine ⟨by rw [hr.2.1]; exact h2, ?_, ?_⟩
+    · rw [hr.2.1]; have := hr.2.2.1; omega
+    · rw [hr.2.1]; have := h.two; omega
+
+/-- **`tab_put` fails at the capacity only.** -/
+theorem tabPutP_err {home : Nat → κ → Nat} {maxn : Nat} {slots : List (Option (κ × ν))} {k : κ}
+    {v : ν} {e : Err} (hp : tabPutP home maxn slots k v = .error e) : e = .cap := by
+  unfold tabPutP at hp
+  split at hp
+  · exact nomatch hp
+  · split at hp
+    · exact nomatch hp
+    · exact (Except.error.inj hp).symm
+
+/-- The empty table (`tab_new`, `tab_reset`: every key cleared). -/
+theorem TabOK.empty {home : Nat → κ → Nat} (hh : ∀ n k, 0 < n → home n k < n) {n : Nat}
+    (hn : 2 ≤ n) : TabOK home (List.replicate n (none : Option (κ × ν))) [] :=
+  ⟨by rw [List.length_replicate]; exact TabRep.empty (by omega) fun k => hh n k (by omega),
+    by rw [OA.load_replicate, List.length_replicate]; omega, by rw [List.length_replicate]; exact hn⟩
+
+end Tab
+
 end NM.L2
 
 #print axioms NM.L2.OA.get_some_iff
@@ -626,3 +709,4 @@ end NM.L2
 #print axioms NM.L2.TabRep.regrow
 #print axioms NM.L2.OA.rehash_inv
 #print axioms NM.L2.TabRep.rehash
+#print axioms NM.L2.tabPutP_ok

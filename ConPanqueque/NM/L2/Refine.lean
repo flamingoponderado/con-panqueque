@@ -13,6 +13,8 @@ that refinement that does not depend on what the packed state is:
   returns (`ok`, or `out` for a spent probe budget) is an L2a run that returns the SAME result,
   to related states.  Failures of the packed side claim nothing (decision 5: the packed
   machine may stop where L2a goes on, at a capacity).
+* `RefT`: the same with fault-freedom (a packed failure is a capacity, or L2a fails too);
+  `RefT.ref`, `RefT.complete`.
 * The congruence rules: `Ref.pure`, `Ref.bind`, `Ref.read`, `Ref.branch`; `RefK.pure`,
   `RefK.bind`, `RefK.fail`, `RefK.read`, `RefK.lift`, `RefK.hook`, `RefK.snap`, `RefK.probe`,
   `RefK.branch`.
@@ -100,6 +102,34 @@ def RefK (R : σ → State → Prop) (c' : KP σ α) (c : K α) : Prop :=
   ∀ p s, R p s →
     (∀ a p', c' p = .ok a p' → ∃ s' seg, c s = .ok a s' seg ∧ R p' s') ∧
     (∀ p', c' p = .out p' → ∃ s' seg, c s = .out s' seg ∧ R p' s')
+
+/-- **Total refinement** (the form with fault-freedom): from related states the packed
+computation returns what the L2a one returns, to related states; where it fails, either the
+failure is a capacity (`Err.cap`: the packed machine may stop where L2a goes on, decision 5,
+and it stops with this error and no other) or L2a fails too. -/
+def RefT (R : σ → State → Prop) (f' : MP σ α) (f : M α) : Prop :=
+  ∀ p s, R p s →
+    (∀ r p', f' p = .ok (r, p') → ∃ s', f s = .ok (r, s') ∧ R p' s') ∧
+    (∀ e, f' p = .error e → e = .cap ∨ ∃ e', f s = .error e')
+
+theorem RefT.ref {f' : MP σ α} {f : M α} (h : RefT R f' f) : Ref R f' f :=
+  fun p s hR => (h p s hR).1
+
+/-- Where L2a returns, the packed computation returns the same or stops at a capacity. -/
+theorem RefT.complete {f' : MP σ α} {f : M α} (h : RefT R f' f) {p : σ} {s s' : State} {r : α}
+    (hR : R p s) (hf : f s = .ok (r, s')) :
+    (∃ p', f' p = .ok (r, p') ∧ R p' s') ∨ f' p = .error .cap := by
+  cases hp : f' p with
+  | ok x =>
+    obtain ⟨r', p'⟩ := x
+    obtain ⟨s'', hs, hR'⟩ := (h p s hR).1 r' p' hp
+    rw [hf] at hs
+    obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj hs)
+    exact .inl ⟨p', rfl, hR'⟩
+  | error e =>
+    rcases (h p s hR).2 e hp with rfl | ⟨e', he'⟩
+    · exact .inr rfl
+    · rw [hf] at he'; exact nomatch he'
 
 theorem Ref.pure (a : α) : Ref R (fun p => .ok (a, p) : MP σ α) (fun s => .ok (a, s)) := by
   intro p s hR r p' h

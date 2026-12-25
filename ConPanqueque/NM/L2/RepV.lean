@@ -303,6 +303,25 @@ theorem internG_ok {home : Nat → VRec → Nat} (hh : ∀ n k, 0 < n → home n
       rw [hlen2]
       omega
 
+/-- **`internG` fails at a capacity only** (the value store or the table). -/
+theorem internG_err {home : Nat → VRec → Nat} {maxn : Nat} {r : VRec} {mk : PV → VW × List Nat}
+    {p : PV} {e : Err} (h : internG home maxn r mk p = .error e) : e = .cap := by
+  unfold internG at h
+  split at h
+  · exact nomatch h
+  · split at h
+    · split at h
+      · exact nomatch h
+      · rename_i e' hg
+        obtain rfl := Except.error.inj h
+        unfold growV at hg
+        split at hg
+        · exact nomatch hg
+        · split at hg
+          · exact nomatch hg
+          · exact (Except.error.inj hg).symm
+    · exact (Except.error.inj h).symm
+
 /-! ## `intern` and `mk_app` -/
 
 /-- **`intern(tag, a, b, k)`** for a row that is no spine: the word fields are the arguments
@@ -419,8 +438,45 @@ theorem mkAppP_ref {home : Nat → VRec → Nat} (hh : ∀ n k, 0 < n → home n
         | app hd args => exact absurd hv.1 ht
         | _ => (dsimp only; rw [if_pos hle]; exact hres)
 
+/-- **`intern`, with fault-freedom.** -/
+theorem internP_refT {home : Nat → VRec → Nat} (hh : ∀ n k, 0 < n → home n k < n) {maxn : Nat}
+    {w : VW} {r : VRec} (hr : r ≠ .none) (hw : ∀ sp, VRep sp w r) :
+    RefT (RepV home) (internP home maxn w) (internV r) :=
+  fun p s hR => ⟨internP_ref hh hr hw p s hR, fun _ h => .inl (internG_err h)⟩
+
+/-- **`mk_app`, with fault-freedom**: it fails at a capacity (the value store, the table, the
+argument count) or where `mkApp2` fails (no row at `f`). -/
+theorem mkAppP_refT {home : Nat → VRec → Nat} (hh : ∀ n k, 0 < n → home n k < n) {maxn : Nat}
+    (f : Nat) (more : List Nat) : RefT (RepV home) (mkAppP home maxn f more) (mkApp2 f more) := by
+  intro p s hR
+  refine ⟨mkAppP_ref hh f more p s hR, fun e h => ?_⟩
+  unfold mkAppP at h
+  cases more with
+  | nil => exact nomatch h
+  | cons m ms =>
+    dsimp only at h
+    cases hf : p.rows[f]? with
+    | none =>
+      refine .inr ⟨.internal, ?_⟩
+      have hn : s.vals[f]? = none := by
+        rw [Array.getElem?_eq_none_iff] at hf ⊢
+        rw [← hR.size]; exact hf
+      unfold mkApp2
+      simp only [hn]
+    | some wf =>
+      rw [hf] at h
+      dsimp only at h
+      split at h
+      · split at h
+        · exact .inl (internG_err h)
+        · exact .inl (Except.error.inj h).symm
+      · split at h
+        · exact .inl (internG_err h)
+        · exact .inl (Except.error.inj h).symm
+
 end NM.L2
 
 #print axioms NM.L2.internG_ok
 #print axioms NM.L2.internP_ref
 #print axioms NM.L2.mkAppP_ref
+#print axioms NM.L2.mkAppP_refT
