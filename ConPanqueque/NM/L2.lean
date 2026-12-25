@@ -45,6 +45,7 @@ import ConPanqueque.NM.L2.Record
 import ConPanqueque.NM.L2.PTab
 import ConPanqueque.NM.L2.Refine
 import ConPanqueque.NM.L2.RepV
+import ConPanqueque.NM.L2.RepF
 
 /-!
 # NM/L2: the flat twin of the new machine (layer L2)
