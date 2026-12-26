@@ -1,0 +1,244 @@
+// Inductive blocks: the record reader.  UNVERIFIED.
+// {"inductive":{"ctors":[..],"recs":[..],"types":[..]}} is PARSED into the block arrays below (nothing
+// is installed here); src/72_ind*.pk validates (con-leche's parser, ExportC.lean `validateIndF`),
+// checks (con-leche `checkDeclKind`, arm `.indDecl`) and installs.
+//
+// Memory of the inductive slice: [XOB + 8 GiB, XOB + 16 GiB) = IB .. ; cells GLOB + 0x700 .. 0x7F8;
+// table descriptors GLOB + 0x1680 .. 0x17C0.
+#define IB   (GLOB + 208 * GIB)
+// ---- the block as read (reused by every block)
+#define I_NT    (IB + 0x00)    // type records (con-leche k)
+#define I_NC    (IB + 0x08)    // constructor records
+#define I_NR    (IB + 0x10)    // recursor records
+#define I_NRL   (IB + 0x18)    // rule records
+#define I_PLN   (IB + 0x20)    // list pool fill (u32 elements)
+#define I_NPD   (IB + 0x28)    // nPd: the block's declared number of parameters
+// member (type record) i: 64 B at ITY + (i << 6)
+//   name(0) declared type(4) cvT type(8: the reduced former, = declared unless def-headed) nIdx(12)
+//   lps off(16) nlp(20) listed ctors off(24) n(28) all off(32) n(36)
+//   flags(40): bits 0..4 = isImpredicative isK hasProjections hasEta hasLargeElim, bits 8..12 = the key is present
+//   isUnsafe(44) numParams(48) numNested(52) group off(56: indices of its constructors in ICT) n(60)
+#define ITY  (IB + 0x00100000)
+#define I_MAXT 0x4000
+// recursor r: 64 B at IRC + (r << 6)
+//   name(0) type(4) numParams(8) numMotives(12) numMinors(16) numIndices(20) lps off(24) nlp(28)
+//   rules: first(32) n(36) all off(40) n(44) k(48) tgt(52) shadow id(56) lps list id(60)
+#define IRC  (IB + 0x00200000)
+#define I_MAXR 0x4000
+// constructor j as read: 64 B at ICR + (j << 6); in con-leche's order (by the types' ctors lists) at ICT
+//   name(0) type(4) numFields(8) numParams(12) lps off(16) nlp(20) cidx + 1(24: 0 = absent)
+//   induct name + 1 (28: 0 = absent) T(32: the listing type's name) member(36: listing) isUnsafe(40)
+//   lps list id(44) group member + 1(48: blockGroups; 0 = none)
+#define ICR  (IB + 0x00400000)
+#define ICT  (IB + 0x00800000)
+#define I_MAXC 0x10000
+// rule: 16 B at IRL + (x << 4): ctor name(0) nfields(4) rhs node(8)
+#define IRL  (IB + 0x01000000)
+#define I_MAXRL 0x100000
+// u32 pool: level-parameter names, all lists, ctors lists, groups
+#define IPL  (IB + 0x10000000)
+#define I_MAXPL 0x8000000
+#macro IT(i, o) ld32 (ITY + (i << 6) + o)
+#macro IR(r, o) ld32 (IRC + (r << 6) + o)
+#macro IC(j, o) ld32 (ICT + (j << 6) + o)
+#macro IPLA(off) (IPL + (off << 2))
+
+// an array of export indices into the pool; returns its offset, the count in FE_SCR
+fun ind_rd_arr(q) {
+  var off = ld64 I_PLN;
+  var n = fe_rd_arr(q, IPLA(off));
+  if (off + n) >=+ I_MAXPL { throw Err E_CAP; }
+  st I_PLN, off + n;
+  st FE_SCR, n;
+  return off;
+}
+fun ind_rd_num(q) {
+  var v = fe_rd_u64(q);
+  if v >=+ 0x40000000 { return fe_bad(q); }
+  return v;
+}
+// {"cidx":K,"induct":T,"isUnsafe":B,"levelParams":[..],"name":N,"numFields":F,"numParams":P,"type":E}
+// (cidx and induct are optional)
+fun fe_r_ctor(q) {
+  var j = ld64 I_NC;
+  if j >=+ I_MAXC { throw Err E_CAP; }
+  var r = ICR + (j << 6);
+  st r, 0; st r + 8, 0; st r + 16, 0; st r + 24, 0; st r + 32, 0; st r + 40, 0; st r + 48, 0; st r + 56, 0;
+  @LIT(q, "{", return fe_bad(q);)
+  if ((LDU(q)) & 0xFFFFFFFFFFFFFF) == @W("\"cidx\":") {
+    q = q + 7;
+    var x = ind_rd_num(q); q = ld64 FE_Q;
+    st32 r + 24, x + 1;
+    @LIT(q, ",", return fe_bad(q);)
+  }
+  if (LDU(q)) == @W("\"induct\"") {
+    @LIT(q, "\"induct\":", return fe_bad(q);)
+    var x = ind_rd_num(q); q = ld64 FE_Q;
+    x = fe_name_of(x);
+    st32 r + 28, x + 1;
+    @LIT(q, ",", return fe_bad(q);)
+  }
+  @LIT(q, "\"isUnsafe\":", return fe_bad(q);)
+  { var x = fe_rd_bool(q); q = ld64 FE_Q; st32 r + 40, x; };
+  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
+  { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
+    fe_map_names(IPLA(off), n);
+    st32 r + 16, off; st32 r + 20, n;
+    var l = ll_mk(IPLA(off), n, 1); st32 r + 44, l; };
+  @LIT(q, ",\"name\":", return fe_bad(q);)
+  { var x = fe_rd_u64(q); q = ld64 FE_Q; x = fe_name_of(x); st32 r, x; };
+  @LIT(q, ",\"numFields\":", return fe_bad(q);)
+  { var x = ind_rd_num(q); q = ld64 FE_Q; st32 r + 8, x; };
+  @LIT(q, ",\"numParams\":", return fe_bad(q);)
+  { var x = ind_rd_num(q); q = ld64 FE_Q; st32 r + 12, x; };
+  @LIT(q, ",\"type\":", return fe_bad(q);)
+  { var x = fe_rd_u64(q); q = ld64 FE_Q; x = fe_expr_of(x); st32 r + 4, x; };
+  @LIT(q, "}", return fe_bad(q);)
+  st I_NC, j + 1;
+  return q;
+}
+// {"all":[..],"isUnsafe":B,"k":B,"levelParams":[..],"name":N,"numIndices":I,"numMinors":M,
+//  "numMotives":O,"numParams":P,"rules":[{"ctor":C,"nfields":F,"rhs":E},..],"type":E}
+fun fe_r_rec(q) {
+  var i = ld64 I_NR;
+  if i >=+ I_MAXR { throw Err E_CAP; }
+  var r = IRC + (i << 6);
+  st r, 0; st r + 8, 0; st r + 16, 0; st r + 24, 0; st r + 32, 0; st r + 40, 0; st r + 48, 0; st r + 56, 0;
+  @LIT(q, "{\"all\":", return fe_bad(q);)
+  { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
+    fe_map_names(IPLA(off), n);
+    st32 r + 40, off; st32 r + 44, n; };
+  @LIT(q, ",\"isUnsafe\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"k\":", return fe_bad(q);)
+  { var x = fe_rd_bool(q); q = ld64 FE_Q; st32 r + 48, x; };
+  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
+  { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
+    fe_map_names(IPLA(off), n);
+    st32 r + 24, off; st32 r + 28, n;
+    var l = ll_mk(IPLA(off), n, 1); st32 r + 60, l; };
+  @LIT(q, ",\"name\":", return fe_bad(q);)
+  { var x = fe_rd_u64(q); q = ld64 FE_Q; x = fe_name_of(x); st32 r, x; };
+  @LIT(q, ",\"numIndices\":", return fe_bad(q);)
+  { var x = ind_rd_num(q); q = ld64 FE_Q; st32 r + 20, x; };
+  @LIT(q, ",\"numMinors\":", return fe_bad(q);)
+  { var x = ind_rd_num(q); q = ld64 FE_Q; st32 r + 16, x; };
+  @LIT(q, ",\"numMotives\":", return fe_bad(q);)
+  { var x = ind_rd_num(q); q = ld64 FE_Q; st32 r + 12, x; };
+  @LIT(q, ",\"numParams\":", return fe_bad(q);)
+  { var x = ind_rd_num(q); q = ld64 FE_Q; st32 r + 8, x; };
+  @LIT(q, ",\"rules\":[", return fe_bad(q);)
+  var r0 = ld64 I_NRL; var nr = 0;
+  if (ld8 q) != 93 {
+    while 1 {
+      if (r0 + nr) >=+ I_MAXRL { throw Err E_CAP; }
+      var t = IRL + ((r0 + nr) << 4);
+      @LIT(q, "{\"ctor\":", return fe_bad(q);)
+      var x = fe_rd_u64(q); q = ld64 FE_Q;
+      x = fe_name_of(x); st32 t, x;
+      @LIT(q, ",\"nfields\":", return fe_bad(q);)
+      x = ind_rd_num(q); q = ld64 FE_Q;
+      st32 t + 4, x;
+      @LIT(q, ",\"rhs\":", return fe_bad(q);)
+      x = fe_rd_u64(q); q = ld64 FE_Q;
+      x = fe_expr_of(x); st32 t + 8, x; st32 t + 12, 0;
+      @LIT(q, "}", return fe_bad(q);)
+      nr = nr + 1;
+      if (ld8 q) == 44 { q = q + 1; } else { break; }
+    }
+  }
+  st I_NRL, r0 + nr;
+  st32 r + 32, r0; st32 r + 36, nr;
+  @LIT(q, "],\"type\":", return fe_bad(q);)
+  { var x = fe_rd_u64(q); q = ld64 FE_Q; x = fe_expr_of(x); st32 r + 4, x; };
+  @LIT(q, "}", return fe_bad(q);)
+  st I_NR, i + 1;
+  return q;
+}
+// one optional boolean flag of a type record: key text given by its first bytes
+fun ind_flag(q, r, bit) {
+  // q at the comma before the key; the key's end is the next colon
+  q = q + 2;
+  while (ld8 q) != 58 { q = q + 1; if q >=+ (ld64 FE_END) { return fe_bad(q); } }
+  var x = fe_rd_bool(q + 1);
+  var f = ld32 (r + 40);
+  st32 r + 40, f | (x << bit) | (1 << (bit + 8));
+  return ld64 FE_Q;
+}
+// {"all":[..],"ctors":[..],"hasEta":B,"hasLargeElim":B,"hasProjections":B,"isImpredicative":B,"isK":B,
+//  "isRec":B,"isReflexive":B,"isUnsafe":B,"levelParams":[..],"name":N,"numIndices":I,"numNested":X,
+//  "numParams":P,"type":E}     (the five flags and isReflexive are optional, each on its own)
+fun fe_r_type(q) {
+  var i = ld64 I_NT;
+  if i >=+ I_MAXT { throw Err E_CAP; }
+  var r = ITY + (i << 6);
+  st r, 0; st r + 8, 0; st r + 16, 0; st r + 24, 0; st r + 32, 0; st r + 40, 0; st r + 48, 0; st r + 56, 0;
+  @LIT(q, "{\"all\":", return fe_bad(q);)
+  { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
+    fe_map_names(IPLA(off), n);
+    st32 r + 32, off; st32 r + 36, n; };
+  @LIT(q, ",\"ctors\":", return fe_bad(q);)
+  { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
+    fe_map_names(IPLA(off), n);
+    st32 r + 24, off; st32 r + 28, n; };
+  if ((LDU(q + 2)) & 0xFFFFFFFFFFFFFF) == @W("hasEta\"") { q = ind_flag(q, r, 3); }
+  if (LDU(q + 2)) == @W("hasLarge") {
+    @CHK(q, ",\"hasLargeElim\":", return fe_bad(q);)
+    q = ind_flag(q, r, 4);
+  }
+  if (LDU(q + 2)) == @W("hasProje") {
+    @CHK(q, ",\"hasProjections\":", return fe_bad(q);)
+    q = ind_flag(q, r, 2);
+  }
+  if (LDU(q + 2)) == @W("isImpred") {
+    @CHK(q, ",\"isImpredicative\":", return fe_bad(q);)
+    q = ind_flag(q, r, 0);
+  }
+  if ((LDU(q + 2)) & 0xFFFFFFFF) == @W("isK\"") { q = ind_flag(q, r, 1); }
+  @LIT(q, ",\"isRec\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  if (LDU(q + 1)) == @W("\"isRefle") {
+    @LIT(q, ",\"isReflexive\":", return fe_bad(q);)
+    fe_rd_bool(q); q = ld64 FE_Q;
+  }
+  @LIT(q, ",\"isUnsafe\":", return fe_bad(q);)
+  { var x = fe_rd_bool(q); q = ld64 FE_Q; st32 r + 44, x; };
+  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
+  { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
+    fe_map_names(IPLA(off), n);
+    st32 r + 16, off; st32 r + 20, n; };
+  @LIT(q, ",\"name\":", return fe_bad(q);)
+  { var x = fe_rd_u64(q); q = ld64 FE_Q; x = fe_name_of(x); st32 r, x; };
+  @LIT(q, ",\"numIndices\":", return fe_bad(q);)
+  ind_rd_num(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numNested\":", return fe_bad(q);)
+  { var x = ind_rd_num(q); q = ld64 FE_Q; st32 r + 52, x; };
+  @LIT(q, ",\"numParams\":", return fe_bad(q);)
+  { var x = ind_rd_num(q); q = ld64 FE_Q; st32 r + 48, x; };
+  @LIT(q, ",\"type\":", return fe_bad(q);)
+  { var x = fe_rd_u64(q); q = ld64 FE_Q; x = fe_expr_of(x); st32 r + 4, x; st32 r + 8, x; };
+  @LIT(q, "}", return fe_bad(q);)
+  st I_NT, i + 1;
+  return q;
+}
+// {"inductive":{"ctors":[..],"recs":[..],"types":[..]}}
+fun fe_r_ind(p) {
+  var q = p;
+  st I_NT, 0; st I_NC, 0; st I_NR, 0; st I_NRL, 0; st I_PLN, 1;
+  @LIT(q, "{\"inductive\":{\"ctors\":[", return fe_bad(p);)
+  if (ld8 q) != 93 {
+    while 1 { q = fe_r_ctor(q); if (ld8 q) == 44 { q = q + 1; } else { break; } }
+  }
+  @LIT(q, "],\"recs\":[", return fe_bad(p);)
+  if (ld8 q) != 93 {
+    while 1 { q = fe_r_rec(q); if (ld8 q) == 44 { q = q + 1; } else { break; } }
+  }
+  @LIT(q, "],\"types\":[", return fe_bad(p);)
+  if (ld8 q) != 93 {
+    while 1 { q = fe_r_type(q); if (ld8 q) == 44 { q = q + 1; } else { break; } }
+  }
+  @LIT(q, "]}}\n", return fe_bad(p);)
+  st FE_NIND, (ld64 FE_NIND) + 1;
+  ind_decl();
+  return q;
+}

@@ -64,9 +64,11 @@ use only `propext`, `Classical.choice` and `Quot.sound`.
 | new core (this branch) | `NM.nm_model`, `NM.nm_modelS` ([ConPanqueque/NM](ConPanqueque/NM)) | the Lean model of the machine only; **not yet** the Pancake program or its machine code |
 | new core, flat-memory layer (this branch) | `NM.L2.nm_modelL2` ([ConPanqueque/NM/L2](ConPanqueque/NM/L2)) | a machine over hash-consed flat stores and tables that simulates the Lean model rule for rule. No part of that machine is a hypothesis any more; the theorem still assumes contracts for six services (levels, instantiation, literals) and facts the input reader must establish, listed in [docs/new-machine/L2-ARCH.md](docs/new-machine/L2-ARCH.md) §11. It is a statement about a Lean definition, **not yet** about the Pancake program or its machine code |
 
-For the new core the flat-memory layer, the Pancake program's proof, the input reader's proof
-and the connection to the compiler theorem are still to be done; until then the claim above
-does not hold for a binary built from the new core.
+The new core's program is in [pancake/nm](pancake/nm): a complete checker, as fast as leap or
+faster in wall time in our measurements, **not verified**. The proof about its text is under way
+and not on this branch yet. The input reader, inductive blocks, quotients, the order of the
+records, the worker pool and the connection to the compiler theorem are still unproved; until
+they are proved the claim above does not hold for a binary built from the new core.
 
 **What it is not.** It is soundness, not completeness: acceptance implies a model, and a valid
 file may still be declined or rejected. It is not a proof that the verdict equals con-leche's
@@ -119,6 +121,7 @@ nothing here derives from it.
 - `ConPanqueque/`: the Lean side (specifications, translator, proofs).
 - `pancake/`: Pancake programs and the C FFI harness; `make -C pancake test`
   builds the compiler, compiles `count.pnk` and runs it.
+- `pancake/nm/`: the new core's checker (this branch; not verified yet).
 
 ## Platform
 

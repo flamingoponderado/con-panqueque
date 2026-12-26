@@ -1,0 +1,724 @@
+// Reduction: whnf-core (beta, zeta, iota, projections), whnf (Nat literals, delta).  Port of nm/red.rs.
+#define BIGP (MISCB + 0x300000)      // BIGP + 32: remainder cell of nat_divmod (the rest of the block is unused)
+#define UTFB (MISCB + 0x400000)      // scratch for string conversion: 4 MiB, up to SIPB (10_store.pk)
+
+// a step budget (G_FUEL); nothing sets one now, so this is a test of one cell
+inline fun burn() {
+  var f = ld64 G_FUEL;
+  if f != NOFUEL {
+    if f == 0 { throw Probe 1; }
+    st G_FUEL, f - 1;
+  }
+  return 0;
+}
+inline fun whnf_core(v0) {
+  if (VTAG(v0)) <+ V_APP { return v0; }
+  var m = VWCC(v0);
+  if m { return m; }
+  return whnf_core_run(v0);
+}
+inline fun whnf_core_run(v0) {
+  var cur = v0;
+  var b = ld64 G_SS;
+  while 1 {
+    if (VTAG(cur)) <+ V_APP { break; }
+    var m = VWCC(cur);
+    if m { cur = m; break; }
+    var nx = core_step(cur);
+    if nx == 0 { break; }
+    var p = ld64 G_SS;
+    if p >+ SSEND { throw Err E_CAP; }
+    st32 p, cur; st G_SS, p + 4;
+    cur = nx;
+  }
+  // the memo cells are written only when empty; a cell that holds a DIFFERENT id is an internal
+  // error (E_MEMO, not a verdict): the proved model's tables are first-entry-wins
+  if (VTAG(cur)) >=+ V_APP { var c = (cur << 5) + 24; var o = ld32 c; if o == 0 { st32 c, cur; } else { if o != cur { throw Err E_MEMO; } } }
+  var e = ld64 G_SS;
+  { var p = b; while p <+ e { var c = ((ld32 p) << 5) + 24; var o = ld32 c; if o == 0 { st32 c, cur; } else { if o != cur { throw Err E_MEMO; } } p = p + 4; } };
+  st G_SS, b;
+  return cur;
+}
+// one whnf-core step at the head; 0 = none
+inline fun core_step(cur) {
+  var t = VTAG(cur);
+  if t == V_THUNK {
+    var n = VA(cur); var fr = VB(cur);
+    if (NTAG(n)) == N_APP { return force_appw(n, fr); }
+    // a thunk is made over an application or a let only (eval_c); anything else is an explicit error
+    if (NTAG(n)) != N_LET { throw Err E_INTERNAL; }
+    var vv = evalw(NB(n), fr);
+    var body = NC(n);
+    var f2 = fr_open(body, fr, vv);
+    return evalw(body, f2);
+  }
+  if t == V_APP {
+    var h = VHEAD(cur);
+    var ht = VTAG(h);
+    if ht == V_CONST {
+      if (CKIND(VA(h))) == K_REC { return iota(cur); }
+      return 0;
+    }
+    if ht == V_LAM { return reapply(h, cur); }
+    if ht == V_THUNK { return reapply(h, cur); }
+    if ht == V_PROJ {
+      var hp = whnf_core(h);
+      if hp != h { return reapply(hp, cur); }
+    }
+    return 0;
+  }
+  // V_PROJ (the callers pass thunks, applications and projections only: explicit error otherwise)
+  if t != V_PROJ { throw Err E_INTERNAL; }
+  var c = whnf_core(VB(cur));
+  return reduce_proj_core(VA(cur), VHEAD(cur), c);
+}
+// whnf-core that reduces a projection's subject with full whnf
+inline fun whnf_core_full(v0) {
+  var cur = whnf_core(v0);
+  while 1 {
+    var h = cur;
+    if (VTAG(cur)) == V_APP { h = VHEAD(cur); }
+    if (VTAG(h)) != V_PROJ { return cur; }
+    var c = whnf(VB(h));
+    var x = reduce_proj_core(VA(h), VHEAD(h), c);
+    if x == 0 { return cur; }
+    var r = reapply(x, cur);
+    cur = whnf_core(r);
+  }
+  return cur;
+}
+#macro ISWHNF(t) ((t <+ V_APP) & (t != V_CONST))
+fun whnf(v0) {
+  { var t = VTAG(v0); if t <+ V_APP { if t != V_CONST { return v0; } } };
+  var m = VW(v0);
+  if m { return m; }
+  var cur = v0;
+  var b = ld64 G_SS;
+  var res = 0;
+  while 1 {
+    { var t = VTAG(cur); if t <+ V_APP { if t != V_CONST { res = cur; break; } } };
+    var m2 = VW(cur);
+    if m2 { res = m2; break; }
+    var e1 = whnf_core_full(cur);
+    if e1 == cur {
+      e1 = reduce_nat(cur);
+      if e1 {
+        var t2 = VTAG(e1);
+        var lit = 0;
+        if t2 == V_NAT { lit = 1; }
+        if t2 == V_BIG { lit = 1; }
+        if lit { var p = ld64 G_SS; if p >+ SSEND { throw Err E_CAP; } st32 p, cur; st G_SS, p + 4; res = e1; break; }
+      } else {
+        e1 = unfold(cur);
+        if e1 == 0 { res = cur; break; }
+      }
+    }
+    var p = ld64 G_SS;
+    if p >+ SSEND { throw Err E_CAP; }
+    st32 p, cur; st G_SS, p + 4;
+    cur = e1;
+  }
+  { var t = VTAG(res); var w = 1; if t <+ V_APP { if t != V_CONST { w = 0; } } if w { var c = (res << 5) + 28; var o = ld32 c; if o == 0 { st32 c, res; } else { if o != res { throw Err E_MEMO; } } } };
+  var e = ld64 G_SS;
+  { var p = b; while p <+ e { var c = ((ld32 p) << 5) + 28; var o = ld32 c; if o == 0 { st32 c, res; } else { if o != res { throw Err E_MEMO; } } p = p + 4; } };
+  st G_SS, b;
+  return res;
+}
+// the constant at the head when it is an unfoldable definition (0 = none); rank/regular are in its cinfo
+inline fun unfoldable(v) {
+  var h = v;
+  if (VTAG(v)) == V_APP { h = VHEAD(v); }
+  if (VTAG(h)) != V_CONST { return 0; }
+  var c = VA(h);
+  if (CKIND(c)) != K_DEFN { return 0; }
+  if (CNLPS(c)) != (LLLEN(VB(h))) { return 0; }
+  return c;
+}
+// one delta step at the head (0 = none)
+fun unfold(v) {
+  var h = v;
+  if (VTAG(v)) == V_APP { h = VHEAD(v); }
+  if (VTAG(h)) != V_CONST { return 0; }
+  var c = VA(h);
+  if (CKIND(c)) != K_DEFN { return 0; }
+  if (CNLPS(c)) != (LLLEN(VB(h))) { return 0; }
+  var r = VRED(v);
+  if r { return r; }
+  burn();
+  var body = VUNF(h);
+  if body == 0 {
+    var inst = inst_mk(CLPS(c), VB(h));
+    var fr = fr_root(inst);
+    body = evalw(CVAL(c), fr);
+    st32 (h << 5) + 16, body;
+  }
+  r = reapply(body, v);
+  st32 (v << 4) + 12, r;
+  return r;
+}
+
+// ------------------------------------------------------------ Nat
+// Numerals.  A numeral below 2^32 is V_NAT with its value; a larger one is V_BIG with the id of its
+// stored bignum (03_big.pk; equal ids = equal numbers).  As a NUMBER (one word, 03_big.pk) that is
+// the value itself, or 2^32 | id.  All arithmetic above 2^32 is bg_* (Pancake, no FFI); nothing
+// throws E_DEFER any more.
+#define NONUM 0xFFFFFFFFFFFFFFFF
+// the number of a numeral value (a literal or the constant Nat.zero); NONUM if w is no numeral
+fun nat_num(w) {
+  var t = VTAG(w);
+  if t == V_NAT { return VA(w); }
+  if t == V_BIG { return BG_BIG | (VA(w)); }
+  if t == V_CONST { if (VA(w)) == (ld64 G_P_NAT_ZERO) { if (VB(w)) == 0 { return 0; } } }
+  return NONUM;
+}
+// the literal value of a number
+fun mk_num(x) {
+  if x <+ BG_BIG { return intern(V_NAT, x, 0, 0); }
+  return intern(V_BIG, x & BG_M32, 0, 0);
+}
+// (kept for other callers) operand block at p: tag, value.  Returns 0 if w is no numeral.
+fun nat_arg(w, p) {
+  var x = nat_num(w);
+  if x == NONUM { return 0; }
+  st p, x >>> 32; st p + 8, x & BG_M32;
+  return 1;
+}
+// the literal n, any n below 2^64
+fun mk_small(n) {
+  if n <+ 0x100000000 { return intern(V_NAT, n, 0, 0); }
+  var x = bg_from_u64(n);
+  return mk_num(x);
+}
+// x, y < 2^32, y != 0: the quotient; the remainder at BIGP + 32
+fun nat_divmod(x, y) {
+  var q = 0; var r = 0; var i = 32;
+  while i {
+    i = i - 1;
+    r = (r << 1) | ((x >>> i) & 1); q = q << 1;
+    if r >=+ y { r = r - y; q = q | 1; }
+  }
+  st BIGP + 32, r;
+  return q;
+}
+// Bool.true and Bool.false are stored constants (the result of beq / ble)
+fun nat_bool_ok() {
+  var t = ld64 G_P_BOOL_TRUE;
+  if t == 0 { return 0; }
+  if (CKIND(t)) == K_NONE { return 0; }
+  t = ld64 G_P_BOOL_FALSE;
+  if t == 0 { return 0; }
+  if (CKIND(t)) == K_NONE { return 0; }
+  return 1;
+}
+// operation op (index in G_P_OPS) on two numbers through the bignum module: the result value.
+// Counted in BG_NOPS / BG_INS (instructions, when the counter is available).
+fun nat_big_op(op, x, y) {
+  @instr(0, 0, BG_T0, 8);
+  var t0 = ld64 BG_T0;
+  var r = bg_binop(op, x, y);
+  @instr(0, 0, BG_T0, 8);
+  st BG_INS, (ld64 BG_INS) + ((ld64 BG_T0) - t0);
+  st BG_NOPS, (ld64 BG_NOPS) + 1;
+  if (op == 4) | (op == 5) {
+    if r { return mk_const(ld64 G_P_BOOL_TRUE, 0); }
+    return mk_const(ld64 G_P_BOOL_FALSE, 0);
+  }
+  return mk_num(r);
+}
+// reduceNat: Nat.succ on a literal, the binary operations, the two ByteArray readers (0 = none).
+// The literal-support flags (and, for beq / ble, that Bool.true / Bool.false are stored) are
+// tested BEFORE any operand is reduced.
+inline fun reduce_nat(e) {
+  if (VTAG(e)) != V_APP { return 0; }
+  var na = VNARGS(e);
+  if na >+ 2 { return 0; }
+  var h = VHEAD(e);
+  if (VTAG(h)) != V_CONST { return 0; }
+  if VB(h) { return 0; }
+  var c = VA(h);
+  if na == 1 {
+    if c == (ld64 G_P_NAT_SUCC) {
+      if (ld64 G_NATLIT) == 0 { return 0; }
+      var w = whnf(VB(e));
+      var x = nat_num(w);
+      if x == NONUM { return 0; }
+      if x <+ BG_M32 { return intern(V_NAT, x + 1, 0, 0); }
+      return nat_big_op(0, x, 1);
+    }
+    if c == (ld64 G_P_BA_SIZE) {
+      if (ld64 G_BYTELIT) == 0 { return 0; }
+      var w = whnf(VB(e));
+      if (VTAG(w)) == V_BYTES {
+        var bp = blob_ptr(VA(w));
+        return mk_small(ld32 bp);
+      }
+    }
+    return 0;
+  }
+  if na != 2 { return 0; }
+  var op = 0;
+  { var p = G_P_OPS;
+    while 1 { if (ld64 p) == c { break; } op = op + 1; p = p + 8; if op == 14 { break; } } };
+  var a = ld32 ((VA(e)) << 2);
+  if op == 14 {
+    if c != (ld64 G_P_BA_GET) { return 0; }
+    if (ld64 G_BYTELIT) == 0 { return 0; }
+    var wa = whnf(a);
+    if (VTAG(wa)) != V_BYTES { return 0; }
+    var wb = whnf(VB(e));
+    var k = nat_num(wb);
+    if k == NONUM { return 0; }
+    var bp = blob_ptr(VA(wa));
+    // (an index out of range, of any size, reads 0)
+    var x = 0;
+    if k <+ (ld32 bp) { x = ld32 (bp + 8 + (k << 2)); }
+    return mk_small(x);
+  }
+  if c == 0 { return 0; }
+  if (ld64 G_NATLIT) == 0 { return 0; }
+  if (op == 4) | (op == 5) { var bo = nat_bool_ok(); if bo == 0 { return 0; } }
+  var wa = whnf(a);
+  var x = nat_num(wa);
+  if x == NONUM { return 0; }
+  var wb = whnf(VB(e));
+  var y = nat_num(wb);
+  if y == NONUM { return 0; }
+  if (x | y) <+ BG_BIG {
+    // both below 2^32: inline (pow and shiftLeft go on to the bignum module when the result is large)
+    if op == 0 { return mk_small(x + y); }
+    if op == 1 { if y >=+ x { return mk_small(0); } return mk_small(x - y); }
+    if op == 2 { return mk_small(x * y); }
+    if op == 4 { if x == y { return mk_const(ld64 G_P_BOOL_TRUE, 0); } return mk_const(ld64 G_P_BOOL_FALSE, 0); }
+    if op == 5 { if x <=+ y { return mk_const(ld64 G_P_BOOL_TRUE, 0); } return mk_const(ld64 G_P_BOOL_FALSE, 0); }
+    if op == 3 {
+      if y == 0 { return mk_small(1); }
+      if x <=+ 1 { return mk_small(x); }
+      var r = 1; var k = y;
+      while k { r = r * x; if r >=+ BG_BIG { break; } k = k - 1; }
+      if k == 0 { return mk_small(r); }
+    }
+    if op == 6 { if y == 0 { return mk_small(0); } var q = nat_divmod(x, y); return mk_small(q); }
+    if op == 7 { if y == 0 { return mk_small(x); } nat_divmod(x, y); return mk_small(ld64 (BIGP + 32)); }
+    if op == 8 {
+      while y { nat_divmod(x, y); x = y; y = ld64 (BIGP + 32); }
+      return mk_small(x);
+    }
+    if op == 12 {
+      if x == 0 { return mk_small(0); }
+      if y <+ 32 { return mk_small(x << y); }
+    }
+    if op == 9 { return mk_small(x & y); }
+    if op == 10 { return mk_small(x | y); }
+    if op == 11 { return mk_small(x ^ y); }
+    if op == 13 { if y >=+ 64 { return mk_small(0); } return mk_small(x >>> y); }
+  }
+  return nat_big_op(op, x, y);
+}
+
+// ------------------------------------------------------------ literals as constructor terms
+// `[ofNat x0, ofNat x1, ...] : List elem` from the u32 of a blob (its place is read again for each element)
+fun lit_list(elem_ty, of_nat, blob) {
+  var b = ld64 G_SS;
+  if b >+ SSEND { throw Err E_CAP; }
+  st G_SS, b + 16;
+  st32 b, 0;
+  var l0 = ll_mk(b, 1, 0);
+  var et = mk_const(elem_ty, 0);
+  var nil = mk_const(ld64 G_P_LIST_NIL, l0);
+  var acc = mk_app1(nil, et);
+  var cons = mk_const(ld64 G_P_LIST_CONS, l0);
+  var cons1 = mk_app1(cons, et);
+  var ofnat = mk_const(of_nat, 0);
+  var bn = blob_ptr(blob);
+  var n = ld32 bn;
+  while n {
+    n = n - 1;
+    var bp = blob_ptr(blob);
+    var lit = mk_small(ld32 (bp + 8 + (n << 2)));
+    var x = mk_app1(ofnat, lit);
+    st32 b, x; st32 b + 4, acc;
+    acc = mk_app(cons1, b, 2);
+  }
+  st G_SS, b;
+  return acc;
+}
+// `Array.mk.{0} UInt8 [UInt8.ofNat b, ...]`
+fun byte_lit_data(blob) {
+  var l = lit_list(ld64 G_P_UINT8, ld64 G_P_UINT8_OFNAT, blob);
+  var b = ld64 G_SS;
+  if b >+ SSEND { throw Err E_CAP; }
+  st G_SS, b + 8;
+  st32 b, 0;
+  var l0 = ll_mk(b, 1, 0);
+  var u8t = mk_const(ld64 G_P_UINT8, 0);
+  var mk = mk_const(ld64 G_P_ARRAY_MK, l0);
+  st32 b, u8t; st32 b + 4, l;
+  var r = mk_app(mk, b, 2);
+  st G_SS, b;
+  return r;
+}
+// `String.ofList [Char.ofNat c, ...]`
+fun str_lit_of_list(blob) {
+  var l = lit_list(ld64 G_P_CHAR, ld64 G_P_CHAR_OFNAT, blob);
+  var of = mk_const(ld64 G_P_STRING_OFLIST, 0);
+  return mk_app1(of, l);
+}
+fun str_table_ok() {
+  var s = ld64 G_P_STRING;
+  if ((CFLAGS(s)) & CF_TBL) == 0 { return 0; }
+  if (CTCTOR(s)) != (ld64 G_P_STRING_OFBA) { return 0; }
+  if CTNP(s) { return 0; }
+  if (CTNF(s)) != 2 { return 0; }
+  if LLLEN(CTLPS(s)) { return 0; }
+  return 1;
+}
+fun byte_table_ok() {
+  var s = ld64 G_P_BYTEARRAY;
+  if ((CFLAGS(s)) & CF_TBL) == 0 { return 0; }
+  if (CTCTOR(s)) != (ld64 G_P_BYTEARRAY_MK) { return 0; }
+  if CTNP(s) { return 0; }
+  if (CTNF(s)) != 1 { return 0; }
+  if LLLEN(CTLPS(s)) { return 0; }
+  return 1;
+}
+fun str_to_bytes(blob) {
+  var bp = blob_ptr(blob);
+  var n = ld32 bp; var i = 0; var o = UTFB;
+  // at most 16 bytes for a character
+  if n >+ 0x40000 { throw Err E_CAP; }
+  while i <+ n {
+    var c = ld32 (bp + 8 + (i << 2));
+    if c <+ 0x80 { st32 o, c; o = o + 4; } else {
+      if c <+ 0x800 { st32 o, 0xC0 | (c >>> 6); st32 o + 4, 0x80 | (c & 0x3F); o = o + 8; } else {
+        if c <+ 0x10000 { st32 o, 0xE0 | (c >>> 12); st32 o + 4, 0x80 | ((c >>> 6) & 0x3F); st32 o + 8, 0x80 | (c & 0x3F); o = o + 12; }
+        else { st32 o, 0xF0 | (c >>> 18); st32 o + 4, 0x80 | ((c >>> 12) & 0x3F); st32 o + 8, 0x80 | ((c >>> 6) & 0x3F); st32 o + 12, 0x80 | (c & 0x3F); o = o + 16; }
+      }
+    }
+    i = i + 1;
+  }
+  var r = blob_mk(1, UTFB, (o - UTFB) >>> 2);
+  return intern(V_BYTES, r, 0, 0);
+}
+// reduceProjCore on a reduced subject c: field i of structure s (0 = none)
+fun reduce_proj_core(s, i, c) {
+  var t = VTAG(c);
+  if t == V_STR {
+    if s == (ld64 G_P_STRING) { if i == 0 { if ld64 G_STRLIT {
+      var ok = str_table_ok();
+      if ok { return str_to_bytes(VA(c)); }
+    } } }
+    return 0;
+  }
+  if t == V_BYTES {
+    if s == (ld64 G_P_BYTEARRAY) { if i == 0 { if ld64 G_BYTELIT {
+      var ok = byte_table_ok();
+      if ok { return byte_lit_data(VA(c)); }
+    } } }
+    return 0;
+  }
+  var h = c; var na = 0;
+  if t == V_APP { h = VHEAD(c); na = VNARGS(c); } else { if t != V_CONST { return 0; } }
+  if (VTAG(h)) != V_CONST { return 0; }
+  if ((CFLAGS(s)) & CF_TBL) == 0 { return 0; }
+  var tc = CTCTOR(s);
+  if (VA(h)) != tc { return 0; }
+  var np = CTNP(s);
+  if i >=+ (CTNF(s)) { return 0; }
+  if na != (np + (CTNF(s))) { return 0; }
+  if (LLLEN(VB(h))) != (LLLEN(CTLPS(s))) { return 0; }
+  if (CKIND(tc)) != K_CTOR { return 0; }
+  if (CARITY(tc)) <+ na { return 0; }
+  return ld32 (((VA(c)) + np + i) << 2);
+}
+
+// ------------------------------------------------------------ iota
+// force a thunk whose syntactic head is a constructor
+fun peek_ctor(v) {
+  if (VTAG(v)) != V_THUNK { return v; }
+  var n = VA(v);
+  while (NTAG(n)) == N_APP { n = NA(n); }
+  if (NTAG(n)) != N_CONST { return v; }
+  if (CKIND(NA(n))) != K_CTOR { return v; }
+  return whnf_core(v);
+}
+fun is_ctor_app(v) {
+  var h = v;
+  if (VTAG(v)) == V_APP { h = VHEAD(v); }
+  if (VTAG(h)) != V_CONST { return 0; }
+  return (CKIND(VA(h))) == K_CTOR;
+}
+fun is_nat_succ_app(v) {
+  if ((ld32 ((v << 5) + 20)) & 0xFFFF00FF) != (V_APP | 0x10000) { return 0; }
+  var h = VHEAD(v);
+  if (VTAG(h)) != V_CONST { return 0; }
+  if VB(h) { return 0; }
+  return (VA(h)) == (ld64 G_P_NAT_SUCC);
+}
+fun rules_never_zero(rec) {
+  if (CNRULES(rec)) == 0 { return 0; }
+  var c = RCTOR(CRULES(rec));
+  if (CKIND(c)) != K_CTOR { return 0; }
+  var t = CINDUCT(c);
+  if (CKIND(t)) != K_IND { return 0; }
+  return ((CFLAGS(t)) >>> 2) & 1;
+}
+fun major_is_proof(rec, m) {
+  var nz = rules_never_zero(rec);
+  if nz { return 0; }
+  var fc = fast_class(m);
+  if fc == 2 { return 0; }
+  if fc == 1 { return 1; }
+  return is_proof(m);
+}
+// the stuck-major rescues (K, structure eta)
+fun major_to_ctor(rec, major) {
+  major = peek_ctor(major);
+  { var ic = is_ctor_app(major); if ic { return major; } };
+  if (CNRULES(rec)) != 1 { return major; }
+  var rl = CRULES(rec);
+  var ctor = RCTOR(rl);
+  if (CKIND(ctor)) != K_CTOR { return major; }
+  var t = CINDUCT(ctor);
+  if (CKIND(t)) != K_IND { return major; }
+  if (CFLAGS(rec)) & CF_ISK {
+    var tm = infer_val_p(major);
+    if (VTAG(tm)) == V_LAMTY { return major; }
+    var tmaj = whnf(tm);
+    var h = head_of(tmaj);
+    if (VTAG(h)) != V_CONST { return major; }
+    if (VA(h)) != t { return major; }
+    if (CNLPS(ctor)) != (LLLEN(VB(h))) { return major; }
+    var cnp = CCNP(ctor);
+    var na = nargs_of(tmaj);
+    if cnp >+ na { return major; }
+    var c = mk_const(ctor, VB(h));
+    var fab = c;
+    if cnp { fab = apply_all(c, (VA(tmaj)) << 2, cnp); }
+    var tf = infer_val_p(fab);
+    var ok = conv_ty(tmaj, tf);
+    if ok == 0 { return major; }
+    ok = is_proof(major);
+    if ok == 0 { return major; }
+    return fab;
+  }
+  // structure eta rescue
+  if ((CFLAGS(t)) & CF_ETA) == 0 { return major; }
+  if ((CFLAGS(t)) & CF_TBL) == 0 { return major; }
+  if (CTCTOR(t)) != ctor { return major; }
+  if (CLPS(ctor)) != (CLPS(t)) { return major; }
+  var tm = infer_val_p(major);
+  if (VTAG(tm)) == V_LAMTY { return major; }
+  var tmaj = whnf(tm);
+  var h = head_of(tmaj);
+  if (VTAG(h)) != V_CONST { return major; }
+  if (VA(h)) != t { return major; }
+  var np = CTNP(t); var nf = CTNF(t);
+  { var na = nargs_of(tmaj); if na != np { return major; } };
+  if (LLLEN(VB(h))) != (CNLPS(t)) { return major; }
+  var c = mk_const(ctor, VB(h));
+  var fab = c;
+  if np { fab = apply_all(c, (VA(tmaj)) << 2, np); }
+  var j = 0;
+  while j <+ nf {
+    var pj = intern(V_PROJ, t, major, j);
+    fab = mk_app1(fab, pj);
+    j = j + 1;
+  }
+  return fab;
+}
+fun lit_to_ctor(v) {
+  var t = VTAG(v);
+  if t != V_NAT { if t != V_BIG { return v; } }
+  if (ld64 G_NATLIT) == 0 { return v; }
+  var n = 0;
+  if t == V_NAT {
+    var a = VA(v);
+    if a == 0 { return mk_const(ld64 G_P_NAT_ZERO, 0); }
+    n = intern(V_NAT, a - 1, 0, 0);
+  } else {
+    var p = bg_pred(BG_BIG | (VA(v)));
+    n = mk_num(p);
+  }
+  var s = mk_const(ld64 G_P_NAT_SUCC, 0);
+  return mk_app1(s, n);
+}
+fun prepare_major(rec, major) {
+  if (CFLAGS(rec)) & CF_ISK { return major_to_ctor(rec, major); }
+  var me = major_to_ctor(rec, major);
+  { var ic = is_ctor_app(me);
+    if ic { var ns = is_nat_succ_app(me); if ns == 0 { return me; } } };
+  { var mp = major_is_proof(rec, me); if mp { return me; } };
+  var m0 = whnf(me);
+  var m1 = lit_to_ctor(m0);
+  return major_to_ctor(rec, m1);
+}
+// the sort a family's stored type reaches at the levels us, by head normalisation (level + 1; 0 = none)
+fun former_sort_walk(t, us) {
+  var inst = inst_mk(CLPS(t), us);
+  var fr = fr_root(inst);
+  var cur = eval(CTY(t), fr);
+  var n = (CNPARAMS(t)) + (CNIDX(t));
+  while n {
+    var w = whnf(cur);
+    var wt = VTAG(w);
+    if wt != V_PI { if wt != V_LAMTY { return 0; } }
+    var d = pi_dom(w);
+    var x = fresh(VVD(w), d);
+    cur = pi_cod(w, x);
+    n = n - 1;
+  }
+  var w = whnf(cur);
+  if (VTAG(w)) == V_SORT { return (VA(w)) + 1; }
+  return 0;
+}
+fun former_never_zero_at(t, us) {
+  var rs = CRESSORT(t);
+  if rs != NONE32 {
+    var inst = inst_mk(CLPS(t), us);
+    var l = linst(rs, inst);
+    return lv_never_zero(l);
+  }
+  var s = former_sort_walk(t, us);
+  if s { return lv_never_zero(s - 1); }
+  return 0;
+}
+fun iota_case3(isk, induct, us) {
+  if isk { return 0; }
+  if (CKIND(induct)) != K_IND { return 1; }
+  if (CNLPS(induct)) != (LLLEN(us)) { return 1; }
+  if (CFLAGS(induct)) & CF_NEVERZ { return 0; }
+  var r = former_never_zero_at(induct, us);
+  return r == 0;
+}
+// the certificates of an iota step outside the never-zero families; 1 = they hold
+fun iota_certs(v, rl, major, inst, cmp_lvls) {
+  var h = VHEAD(v); var rec = VA(h);
+  var mh = head_of(major);
+  var cj = VA(mh);
+  var cnp = CCNP(cj);
+  var mi = CMI(rec); var rp = CRP(rec);
+  var args = (VA(v)) << 2;
+  var margs = (VA(major)) << 2;
+  var nm = nargs_of(major);
+  { var ok = lvs_eq(VB(mh), cmp_lvls); if ok == 0 { return 0; } };
+  // the major's head has its constructor's level count (L2-ARCH 8, twenty-first unit (f))
+  //#C cert_lvcnt
+  if (LLLEN(VB(mh))) != (CNLPS(cj)) { //#C cert_lvcnt_fail
+    return 0; }
+  if (RFIRE(rl)) == 1 {
+    if (RPINLEN(rl)) != cnp { return 0; }
+    var k = 0;
+    while k <+ cnp {
+      var pn = CX((RPINOFF(rl)) + k);
+      var fr = fr_build(inst, args, rp, pn);
+      var pv = eval(pn, fr);
+      var ok = conv(ld32 (margs + (k << 2)), pv);
+      if ok == 0 { return 0; }
+      k = k + 1;
+    }
+  } else {
+    if cnp >+ (mi + 1) { return 0; }
+    var k = 0;
+    while k <+ cnp {
+      var ok = conv(ld32 (margs + (k << 2)), ld32 (args + (k << 2)));
+      if ok == 0 { return 0; }
+      k = k + 1;
+    }
+  }
+  // every constructor argument at the full grade against its domain
+  var cinst = inst_mk(CLPS(cj), VB(mh));
+  var cfr = fr_root(cinst);
+  var ct = eval(CTY(cj), cfr);
+  { var k = 0;
+    while k <+ nm {
+      var a = ld32 (margs + (k << 2));
+      var tg = VTAG(ct);
+      if tg != V_PI { if tg != V_LAMTY { return 0; } }
+      var ta = infer_val_full(a);
+      var d = pi_dom(ct);
+      var ok = check_ty_o(VVD(a), ta, d);
+      if ok == 0 { return 0; }
+      ct = pi_cod(ct, a);
+      k = k + 1;
+    } };
+  if mi != rp {
+    // the residual must be weak-head normal already (an internal error otherwise, not a verdict)
+    // and a constant's spine (L2-ARCH 8, twenty-first unit (e))
+    //#C cert_res
+    { var r = whnf_core(ct); if r != ct { throw Err E_INTERNAL; } };
+    { var rh = head_of(ct);
+      if (VTAG(rh)) != V_CONST { //#C cert_res_nonconst
+        return 0; } };
+    var nr = nargs_of(ct);
+    if nr <+ cnp { return 0; }
+    if (nr - cnp) != (mi - rp) { return 0; }
+    var rargs = (VA(ct)) << 2;
+    var k = 0;
+    while k <+ (mi - rp) {
+      var ok = conv(ld32 (rargs + ((cnp + k) << 2)), ld32 (args + ((rp + k) << 2)));
+      if ok == 0 { return 0; }
+      k = k + 1;
+    }
+  }
+  return 1;
+}
+// one iota step on a spine whose head is a recursor (0 = none)
+fun iota(v) {
+  var h = VHEAD(v);
+  var rec = VA(h);
+  burn();
+  var mi = CMI(rec);
+  var na = VNARGS(v);
+  if na <+ (mi + 1) { return 0; }
+  if (LLLEN(VB(h))) != (CNLPS(rec)) { return 0; }
+  if (CARITY(rec)) <+ (mi + 1) { return 0; }
+  var major = prepare_major(rec, ld32 (((VA(v)) + mi) << 2));
+  var mh = head_of(major);
+  if (VTAG(mh)) != V_CONST { return 0; }
+  var cj = VA(mh);
+  if (CKIND(cj)) != K_CTOR { return 0; }
+  var rl = CRULES(rec);
+  { var e = rl + (CNRULES(rec)); var found = 0;
+    while rl <+ e { if (RCTOR(rl)) == cj { found = 1; break; } rl = rl + 1; }
+    if found == 0 { return 0; } };
+  var body = RBODY(rl);
+  // every stored rule has a body (ind_inst_rec, fe_quot_rule): an internal error, not a verdict
+  if body == 0 { throw Err E_INTERNAL; }
+  var cnp = CCNP(cj);
+  var nf = RNFIELDS(rl);
+  { var nm = nargs_of(major); if nm != (cnp + nf) { return 0; } };
+  var inst = inst_mk(CLPS(rec), VB(h));
+  var b = ld64 G_SS;
+  var cmp = 0;
+  if (RFIRE(rl)) == 0 {
+    var cl = CLPS(cj); var n = LLLEN(cl); var k = 0;
+    if (b + ((n + 2) << 2)) >+ SSEND { throw Err E_CAP; }
+    st G_SS, b + ((n + 2) << 2);
+    while k <+ n {
+      var pl = lv_mk(L_PARAM, LLAT(cl, k), 0);
+      var x = linst(pl, inst);
+      st32 b + (k << 2), x;
+      k = k + 1;
+    }
+    cmp = ll_mk(b, n, 0);
+    st G_SS, b;
+  } else { cmp = lsinst(RLVLS(rl), inst); }
+  { var c3 = iota_case3((CFLAGS(rec)) & CF_ISK, CINDUCT(cj), cmp);
+    if c3 {
+      var ok = iota_certs(v, rl, major, inst, cmp);
+      if ok == 0 { return 0; }
+    } };
+  // the reduct: the rule body under (leading rP arguments ++ fields)
+  var rp = CRP(rec);
+  var args = (VA(v)) << 2;
+  if (b + ((rp + nf + 2) << 2)) >+ SSEND { throw Err E_CAP; }
+  st G_SS, b + ((rp + nf + 2) << 2);
+  { var k = 0; while k <+ rp { st32 b + (k << 2), ld32 (args + (k << 2)); k = k + 1; } };
+  { var k = 0; var margs = ((VA(major)) + cnp) << 2; var d = b + (rp << 2);
+    while k <+ nf { st32 d + (k << 2), ld32 (margs + (k << 2)); k = k + 1; } };
+  var fr = fr_build(inst, b, rp + nf, body);
+  st G_SS, b;
+  var r = eval(body, fr);
+  if na >+ (mi + 1) { r = apply_all(r, args + ((mi + 1) << 2), na - mi - 1); }
+  return r;
+}

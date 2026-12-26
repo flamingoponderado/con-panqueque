@@ -1,0 +1,713 @@
+// Expression layer of the record checkers ("xo") and its bridge to the engine ("xe").  UNVERIFIED.
+//
+// The record checkers (inductive blocks, axioms, quotient, pins) follow con-leche's pure checker,
+// which works on OPEN terms: `fvar i ty` leaves (a free variable with index i and type annotation
+// ty), `openPisAtFvars`, `instantiate1`, `abstract1`, `closeTelescope`, and the judgements
+// `inferType env d e`, `whnf env d e`, `isDefEq env d a b`, `ensureSort env d e` at open terms.
+// Here an open term is a hash-consed NODE with leaves of tag N_FVAR (a = index, b = type node).
+// The ENGINE never sees N_FVAR: for every judgement the terms are abstracted over ALL their free
+// variables into ordinary de Bruijn nodes and evaluated in a frame of engine variables
+// (`fresh(i, type)`: level i, the con-leche index), and a value that has to be inspected is read
+// back into an open node (`xrb`).  So "the record checkers call the engine" means exactly the
+// entry points used by `xe_*` below:
+//     infer(node, frame, 1)   eval(node, frame)   whnf(value)   cv(value, value, 0)
+//     ensure_sort(value)      check_lam           pi_dom / pi_cod (reading back the type of a lambda)
+//     fr_root(0)  fr_build    fresh               linst / lsinst (levels of a closure's frame)
+//
+// Conventions (as con-leche's): an fvar's type annotation mentions only fvars of smaller index;
+// operations on bound variables and on fvars do NOT descend into type annotations; an fvar node
+// has no loose bound variable (range 0).  FVB(n) = 1 + the largest fvar index of n outside
+// annotations (con-leche's `fvarB`), 0 for a node without fvar leaves.
+//
+// Memory: XOB = GLOB + 200 GiB (the runtime maps 32 GiB more than in M1).
+//   [XOB, XOB + 4 GiB)       scratch arena of the record checkers (xalloc; reset per record)
+//   XCN, XCV                 the current judgement's context: per level the fvar node / the variable
+//   [XOB + 8 GiB, + 16 GiB)  inductive-block checker;  [XOB + 16 GiB, + 24 GiB)  pins and axioms
+#define XOB    (GLOB + 200 * GIB)
+#define XS0    (XOB)
+#define XS_END (XOB + 4 * GIB)
+#define XCN    (XOB + 4 * GIB)
+#define XCV    (XOB + 4 * GIB + 0x1000000)
+#define XSCD   (XOB + 4 * GIB + 0x2000000)   // u32 per substitution context: its output depth
+#define X_MAXD 0x10000
+#define G_XSP  (GLOB + 0x600)    // arena top
+#define G_XAD  (GLOB + 0x650)    // levels of the context the abstraction in progress is relative to
+#define G_XD   (GLOB + 0x608)    // number of levels of the current context
+#define G_XP1  (GLOB + 0x610)    // parameters of the running node rewrite
+#define G_XP2  (GLOB + 0x618)
+#define G_XP3  (GLOB + 0x620)
+#define G_XP4  (GLOB + 0x628)
+#define G_XSCN (GLOB + 0x630)    // substitution contexts of the running read-back
+#define G_XECALLS (GLOB + 0x638) // engine judgements made by the record checkers (statistics)
+#define T_XO   (GLOB + 0x1540)   // memo of the running node rewrite (cleared per top-level call)
+#define T_XAB  (GLOB + 0x1580)   // memo of the abstraction of the current judgement
+#define T_XRB  (GLOB + 0x15C0)   // read-back memo: value | depth << 32 -> node
+#define T_XSC  (GLOB + 0x1600)   // (frame | k << 32 | depth << 48) -> substitution context
+#define T_XSB  (GLOB + 0x1640)   // (context << 32 | node) -> node
+#define E_DECLINE 17             // con-leche `notImplemented`: outside the supported fragment (exit 2)
+
+fun xo_init() {
+  tab_new(T_XO, 8, 24, 4); tab_new(T_XAB, 8, 24, 4); tab_new(T_XRB, 8, 24, 4);
+  tab_new(T_XSC, 8, 22, 4); tab_new(T_XSB, 8, 24, 4);
+  st G_XSP, XS0; st G_XD, 0;
+  return 0;
+}
+// ---- arena
+fun xalloc(n) {
+  var p = ld64 G_XSP;
+  var q = (p + n + 7) & 0xFFFFFFFFFFFFFFF8;
+  if q >+ XS_END { throw Err E_CAP; }
+  st G_XSP, q;
+  return p;
+}
+fun xreset() { st G_XSP, XS0; return 0; }
+
+// ---- constructors
+fun xo_fvar(i, ty) { if i >=+ X_MAXD { throw Err E_CAP; } return nd_mk(N_FVAR, i, ty, 0); }
+fun xo_bvar(i) { return nd_mk(N_BVAR, i, 0, 0); }
+fun xo_sort(l) { return nd_mk(N_SORT, l, 0, 0); }
+fun xo_const(c, ls) { return nd_mk(N_CONST, c, ls, 0); }
+fun xo_app(f, a) { return nd_mk(N_APP, f, a, 0); }
+fun xo_pi(ty, b) { return nd_mk(N_PI, ty, b, 0); }
+fun xo_lam(ty, b) { return nd_mk(N_LAM, ty, b, 0); }
+// f applied to the n nodes at p (u32 each), in order  [mkAppN]
+fun xo_apps(f, p, n) {
+  var i = 0;
+  while i <+ n { f = nd_mk(N_APP, f, ld32 (p + (i << 2)), 0); i = i + 1; }
+  return f;
+}
+// [getAppFn]
+fun xo_fn(e) {
+  if (NTAG(e)) == N_APP { return NC(e); }
+  return e;
+}
+// number of arguments of the spine
+fun xo_nargs(e) {
+  var n = 0;
+  while (NTAG(e)) == N_APP { n = n + 1; e = NA(e); }
+  return n;
+}
+// [getAppArgs]: the arguments at out (u32 each, in order); returns their number
+fun xo_args(e, out) {
+  var n = xo_nargs(e);
+  var i = n;
+  while i { i = i - 1; st32 out + (i << 2), NB(e); e = NA(e); }
+  return n;
+}
+// FVB: 1 + the largest fvar index outside annotations (0: none)   [fvarB / fvarRange]
+fun xo_fvb(e) {
+  if ((NFLAGS(e)) & NF_FV) == 0 { return 0; }
+  return tab_get(T_XFB, e);
+}
+// [bvarB]: 1 + the largest loose bound variable
+fun xo_bvb(e) { return fe_loose(e); }
+// [fvarTypeD]
+fun xo_fvty(e) {
+  if (NTAG(e)) == N_FVAR { return NB(e); }
+  return e;
+}
+
+// ---- node rewrites.  Each top-level function clears the memo T_XO; keys: node | k << 32 | op << 60.
+// [liftLooseBVars amount cutoff]; amount in G_XP3
+fun xo_lift_go(e, c) {
+  var rng = NRNG(e);
+  if rng != 65535 { if rng <=+ c { return e; } }
+  var tag = NTAG(e);
+  if tag == N_BVAR {
+    if (NA(e)) >=+ c { return nd_mk(N_BVAR, (NA(e)) + (ld64 G_XP3), 0, 0); }
+    return e;
+  }
+  if tag <+ N_APP { return e; }
+  if tag >=+ N_NAT { if tag != N_PROJ { return e; } }
+  var key = e | (c << 32) | ((ld64 G_XP3) << 46) | 0x1000000000000000;
+  var m = tab_get(T_XO, key);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ {
+    var x = xo_lift_go(NB(e), c);
+    r = nd_mk(N_PROJ, NA(e), x, NC(e));
+  } else {
+    var x = xo_lift_go(NA(e), c);
+    if tag == N_APP {
+      var y = xo_lift_go(NB(e), c);
+      r = nd_mk(N_APP, x, y, 0);
+    } else {
+      if tag == N_LET {
+        var y = xo_lift_go(NB(e), c);
+        var z = xo_lift_go(NC(e), c + 1);
+        r = nd_mk(N_LET, x, y, z);
+      } else {
+        var y = xo_lift_go(NB(e), c + 1);
+        r = nd_mk(tag, x, y, 0);
+      }
+    }
+  }
+  tab_put(T_XO, key, r);
+  return r;
+}
+fun xo_lift(e, amount, cutoff) {
+  if amount == 0 { return e; }
+  if amount >=+ 0x4000 { throw Err E_CAP; }
+  if cutoff >=+ 0x4000 { throw Err E_CAP; }
+  tab_clear(T_XO, 8, 4);
+  st G_XP3, amount;
+  return xo_lift_go(e, cutoff);
+}
+// [instantiate1Lift e v d] (= instantiate1 where v has no loose bound variable): bvar d becomes v
+// lifted by d, the loose variables above d are lowered by one.  v in G_XP1.
+fun xo_inst_go(e, d) {
+  var rng = NRNG(e);
+  if rng != 65535 { if rng <=+ d { return e; } }
+  var tag = NTAG(e);
+  if tag == N_BVAR {
+    var i = NA(e);
+    if i == d {
+      var v = ld64 G_XP1;
+      if (NRNG(v)) == 0 { return v; }
+      st G_XP3, d;
+      return xo_lift_go(v, 0);
+    }
+    if i >+ d { return nd_mk(N_BVAR, i - 1, 0, 0); }
+    return e;
+  }
+  if tag <+ N_APP { return e; }
+  if tag >=+ N_NAT { if tag != N_PROJ { return e; } }
+  var key = e | (d << 32) | 0x2000000000000000;
+  var m = tab_get(T_XO, key);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ {
+    var x = xo_inst_go(NB(e), d);
+    r = nd_mk(N_PROJ, NA(e), x, NC(e));
+  } else {
+    var x = xo_inst_go(NA(e), d);
+    if tag == N_APP {
+      var y = xo_inst_go(NB(e), d);
+      r = nd_mk(N_APP, x, y, 0);
+    } else {
+      if tag == N_LET {
+        var y = xo_inst_go(NB(e), d);
+        var z = xo_inst_go(NC(e), d + 1);
+        r = nd_mk(N_LET, x, y, z);
+      } else {
+        var y = xo_inst_go(NB(e), d + 1);
+        r = nd_mk(tag, x, y, 0);
+      }
+    }
+  }
+  tab_put(T_XO, key, r);
+  return r;
+}
+fun xo_inst(e, v, d) {
+  if d >=+ 0x4000 { throw Err E_CAP; }
+  tab_clear(T_XO, 8, 4);
+  st G_XP1, v;
+  return xo_inst_go(e, d);
+}
+fun xo_inst1(e, v) { return xo_inst(e, v, 0); }
+// [abstractRange e d k c]: the leaves fvar (d + i), i < k, become bvar (c + (d + k - 1 - idx)); the
+// cursor c grows under binders; annotations are not descended into.  d in G_XP1, k in G_XP2.
+fun xo_absr_go(e, c) {
+  if ((NFLAGS(e)) & NF_FV) == 0 { return e; }
+  var tag = NTAG(e);
+  if tag == N_FVAR {
+    var i = NA(e); var d = ld64 G_XP1; var k = ld64 G_XP2;
+    if i >=+ d { if i <+ (d + k) { return nd_mk(N_BVAR, c + (((d + k) - 1) - i), 0, 0); } }
+    return e;
+  }
+  var key = e | (c << 32) | 0x3000000000000000;
+  var m = tab_get(T_XO, key);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ {
+    var x = xo_absr_go(NB(e), c);
+    r = nd_mk(N_PROJ, NA(e), x, NC(e));
+  } else {
+    var x = xo_absr_go(NA(e), c);
+    if tag == N_APP {
+      var y = xo_absr_go(NB(e), c);
+      r = nd_mk(N_APP, x, y, 0);
+    } else {
+      if tag == N_LET {
+        var y = xo_absr_go(NB(e), c);
+        var z = xo_absr_go(NC(e), c + 1);
+        r = nd_mk(N_LET, x, y, z);
+      } else {
+        var y = xo_absr_go(NB(e), c + 1);
+        r = nd_mk(tag, x, y, 0);
+      }
+    }
+  }
+  tab_put(T_XO, key, r);
+  return r;
+}
+fun xo_absr(e, d, k, c) {
+  if k == 0 { return e; }
+  if c >=+ 0x4000 { throw Err E_CAP; }
+  tab_clear(T_XO, 8, 4);
+  st G_XP1, d; st G_XP2, k;
+  return xo_absr_go(e, c);
+}
+// [abstract1 e d k]: fvar d becomes bvar k (+ binders crossed)
+fun xo_abs1(e, d, k) { return xo_absr(e, d, 1, k); }
+// [closeTelescope doms i body] (tag N_PI) / [closeLams] (tag N_LAM): the n domains at p (u32 each),
+// binder j abstracts fvar (i + j).  One abstractRange pass per domain and one over the body
+// (con-leche `abstractRange_succ`: equal to the nested abstract1 chain).
+fun xo_close(tag, p, n, i, body) {
+  var r = xo_absr(body, i, n, 0);
+  var j = n;
+  while j {
+    j = j - 1;
+    var d = xo_absr(ld32 (p + (j << 2)), i, j, 0);
+    r = nd_mk(tag, d, r, 0);
+  }
+  return r;
+}
+// [openPisAtFvars n ty i]: the n fvars at out (u32 each); returns the opened body, or 0 (none)
+fun xo_open_pis(n, ty, i, out) {
+  var j = 0;
+  while j <+ n {
+    if (NTAG(ty)) != N_PI { return 0; }
+    var fv = xo_fvar(i + j, NA(ty));
+    st32 out + (j << 2), fv;
+    ty = xo_inst(NB(ty), fv, 0);
+    j = j + 1;
+  }
+  return ty;
+}
+// [stripPis n ty] (tag N_PI) / [stripLams] (tag N_LAM): the body under n leading binders, or 0;
+// the domains (as they stand, under the earlier binders) at out if out != 0
+fun xo_strip(tag, n, ty, out) {
+  var j = 0;
+  while j <+ n {
+    if (NTAG(ty)) != tag { return 0; }
+    if out { st32 out + (j << 2), NA(ty); }
+    ty = NB(ty);
+    j = j + 1;
+  }
+  return ty;
+}
+// [instantiateLevelParams e lps us]: lps a name list, us a level list (ids of 02_lvl.pk)
+fun xo_instlv_go(e, inst) {
+  if (NLP(e)) == 0 { return e; }
+  var tag = NTAG(e);
+  if tag == N_SORT { var l = linst(NA(e), inst); return nd_mk(N_SORT, l, 0, 0); }
+  if tag == N_CONST { var ls = lsinst(NB(e), inst); return nd_mk(N_CONST, NA(e), ls, 0); }
+  var key = e | 0x4000000000000000;
+  var m = tab_get(T_XO, key);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ {
+    var x = xo_instlv_go(NB(e), inst);
+    r = nd_mk(N_PROJ, NA(e), x, NC(e));
+  } else {
+    if tag == N_FVAR {
+      var x = xo_instlv_go(NB(e), inst);
+      r = nd_mk(N_FVAR, NA(e), x, 0);
+    } else {
+      var x = xo_instlv_go(NA(e), inst);
+      var y = xo_instlv_go(NB(e), inst);
+      if tag == N_LET {
+        var z = xo_instlv_go(NC(e), inst);
+        r = nd_mk(N_LET, x, y, z);
+      } else { r = nd_mk(tag, x, y, 0); }
+    }
+  }
+  tab_put(T_XO, key, r);
+  return r;
+}
+fun xo_instlv(e, lps, us) {
+  var inst = inst_mk(lps, us);
+  if inst == 0 { return e; }
+  tab_clear(T_XO, 8, 4);
+  return xo_instlv_go(e, inst);
+}
+// occurrence tests.  mode 0 [mentionsAnyConst names]: a constant among the n name ids at p occurs
+// (fvar annotations included).  mode 1 [nestOcc names lo hi]: a constant of the names, or an fvar
+// with lo <= index < hi, occurs; annotations are NOT descended into.
+// p in G_XP1, n in G_XP2, lo | hi << 32 in G_XP3, mode in G_XP4.
+fun xo_occ_go(e) {
+  var tag = NTAG(e);
+  if tag == N_CONST {
+    var c = NA(e); var p = ld64 G_XP1; var q = p + ((ld64 G_XP2) << 2);
+    while p <+ q { if (ld32 p) == c { return 1; } p = p + 4; }
+    return 0;
+  }
+  if tag <+ N_APP { return 0; }
+  if tag >=+ N_NAT { if tag <+ N_PROJ { return 0; } }
+  if tag == N_FVAR {
+    if ld64 G_XP4 {
+      var i = NA(e); var w = ld64 G_XP3;
+      if i >=+ (w & 0xFFFFFFFF) { if i <+ (w >>> 32) { return 1; } }
+      return 0;
+    }
+    return xo_occ_go(NB(e));
+  }
+  var key = e | 0x5000000000000000;
+  var m = tab_get(T_XO, key);
+  if m { return m - 1; }
+  var r = 0;
+  if tag == N_PROJ { r = xo_occ_go(NB(e)); }
+  else {
+    r = xo_occ_go(NA(e));
+    if r == 0 { r = xo_occ_go(NB(e)); }
+    if r == 0 { if tag == N_LET { r = xo_occ_go(NC(e)); } }
+  }
+  tab_put(T_XO, key, r + 1);
+  return r;
+}
+fun xo_mentions(e, p, n) {
+  tab_clear(T_XO, 8, 4);
+  st G_XP1, p; st G_XP2, n; st G_XP4, 0;
+  return xo_occ_go(e);
+}
+fun xo_nest_occ(e, p, n, lo, hi) {
+  tab_clear(T_XO, 8, 4);
+  st G_XP1, p; st G_XP2, n; st G_XP3, lo | (hi << 32); st G_XP4, 1;
+  return xo_occ_go(e);
+}
+// [Level.leq a b]: a <= b at every assignment
+fun lv_leq(a, b) {
+  if a == b { return 1; }
+  var m = lv_mk(L_MAX, a, b);
+  return lv_eq(m, b);
+}
+
+// ---------------------------------------------------------------- the bridge to the engine
+// context of one judgement: xc_begin, xc_add (each term), xc_vars; then xc_eval / xc_abs_go
+fun xc_begin() {
+  var d = ld64 G_XD; var p = XCN; var e = XCN + (d << 2);
+  while p <+ e { st32 p, 0; p = p + 4; }
+  st G_XD, 0;
+  tab_clear(T_XAB, 8, 4);
+  tab_clear(T_XRB, 8, 4); tab_clear(T_XSC, 8, 4); tab_clear(T_XSB, 8, 4);
+  st G_XSCN, 1;
+  st G_SS, SSB; st G_CHEAP, 0; st G_FUEL, NOFUEL; st G_LSPN, 0; st G_SIPN, 0;
+  st G_XECALLS, (ld64 G_XECALLS) + 1;
+  return 0;
+}
+// the fvar leaves of e (annotations included) enter the context
+fun xc_add(e) {
+  if ((NFLAGS(e)) & NF_FV) == 0 { return 0; }
+  var key = e | 0x7000000000000000;
+  var m = tab_get(T_XAB, key);
+  if m { return 0; }
+  tab_put(T_XAB, key, 1);
+  var tag = NTAG(e);
+  if tag == N_FVAR {
+    var i = NA(e);
+    var old = ld32 (XCN + (i << 2));
+    if old {
+      // one type per index within a judgement (con-leche's well-scoped terms)
+      if old != e { throw Err E_INTERNAL; }
+      return 0;
+    }
+    st32 XCN + (i << 2), e;
+    if (i + 1) >+ (ld64 G_XD) { st G_XD, i + 1; }
+    return xc_add(NB(e));
+  }
+  if tag == N_PROJ { return xc_add(NB(e)); }
+  xc_add(NA(e));
+  if tag == N_LET { xc_add(NC(e)); }
+  return xc_add(NB(e));
+}
+// e with fvar i replaced by bvar (d - 1 - i + binders crossed), d = G_XAD: the context's levels,
+// or for the annotation of the context's variable j the j levels before it
+fun xc_abs_go(e, k) {
+  if ((NFLAGS(e)) & NF_FV) == 0 { return e; }
+  var tag = NTAG(e);
+  var d = ld64 G_XAD;
+  if tag == N_FVAR {
+    if (NA(e)) >=+ d { throw Err E_INTERNAL; }
+    return nd_mk(N_BVAR, ((d - 1) - (NA(e))) + k, 0, 0);
+  }
+  if k >=+ 0x1000 { throw Err E_CAP; }
+  if d >=+ 0x10000 { throw Err E_CAP; }
+  var key = e | (k << 32) | (d << 44);
+  var m = tab_get(T_XAB, key);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ {
+    var x = xc_abs_go(NB(e), k);
+    r = nd_mk(N_PROJ, NA(e), x, NC(e));
+  } else {
+    var x = xc_abs_go(NA(e), k);
+    if tag == N_APP {
+      var y = xc_abs_go(NB(e), k);
+      r = nd_mk(N_APP, x, y, 0);
+    } else {
+      if tag == N_LET {
+        var y = xc_abs_go(NB(e), k);
+        var z = xc_abs_go(NC(e), k + 1);
+        r = nd_mk(N_LET, x, y, z);
+      } else {
+        var y = xc_abs_go(NB(e), k + 1);
+        r = nd_mk(tag, x, y, 0);
+      }
+    }
+  }
+  tab_put(T_XAB, key, r);
+  return r;
+}
+// the frame for the abstracted node a: the context's variables, outermost first
+fun xc_frame(a) {
+  var d = ld64 G_XD;
+  if d == 0 { return fr_root(0); }
+  return fr_build(0, XCV, d, a);
+}
+fun xc_eval(e) {
+  var a = xc_abs_go(e, 0);
+  var f = xc_frame(a);
+  return eval(a, f);
+}
+// the variables of the context, in increasing order of their index: level = index, type = the
+// annotation's value in the frame of the variables before it (an annotation that mentions its own
+// or a later index is not a well-scoped term: xc_abs_go stops).  An index no term mentions holds a
+// placeholder nothing reads.
+fun xc_vars() {
+  var d = ld64 G_XD; var i = 0;
+  var hole = 0;
+  while i <+ d {
+    var fv = ld32 (XCN + (i << 2));
+    if fv {
+      st G_XAD, i;
+      var a = xc_abs_go(NB(fv), 0);
+      var f = 0;
+      if i == 0 { f = fr_root(0); } else { f = fr_build(0, XCV, i, a); }
+      var tyv = eval(a, f);
+      if (VVD(tyv)) >+ i { throw Err E_INTERNAL; }
+      var x = fresh(i, tyv);
+      st32 XCV + (i << 2), x;
+    } else {
+      if hole == 0 { hole = intern(V_SORT, L_ZERO, 0, 0); }
+      st32 XCV + (i << 2), hole;
+    }
+    i = i + 1;
+  }
+  st G_XAD, d;
+  return 0;
+}
+// ---- read-back: a value as an open node, at depth dp = the context's levels + the binders of the
+// output above it.  Closures (lambda, Pi, thunk) are read by SUBSTITUTING their frame into their
+// node (nothing is evaluated), so the result is the term a substitution-based reducer would hold.
+// the substitution context (frame f, k local binders, output depth dk)
+fun xrb_ctx(f, k, dk) {
+  if k >=+ 0x10000 { throw Err E_CAP; }
+  if dk >=+ 0x8000 { throw Err E_CAP; }
+  var key = f | (k << 32) | (dk << 48);
+  var c = tab_get(T_XSC, key);
+  if c { return c; }
+  c = ld64 G_XSCN;
+  if c >=+ 0x400000 { throw Err E_CAP; }
+  st G_XSCN, c + 1;
+  st32 XSCD + (c << 2), dk;
+  tab_put(T_XSC, key, c);
+  return c;
+}
+fun xrb_sub(n, f, k, cid) {
+  var inst = FINST(f);
+  { var rng = NRNG(n);
+    if rng != 65535 { if rng <=+ k {
+      if inst == 0 { return n; }
+      if (NLP(n)) == 0 { return n; }
+    } } };
+  var tag = NTAG(n);
+  var dk = ld32 (XSCD + (cid << 2));
+  if tag == N_BVAR {
+    var j = NA(n);
+    if j <+ k { return n; }
+    var v = fr_lookup(f, j - k);
+    if v == 0 { throw Err E_LOOSE; }
+    return xrb(v, dk);
+  }
+  if tag == N_SORT { var l = linst(NA(n), inst); return nd_mk(N_SORT, l, 0, 0); }
+  if tag == N_CONST { var ls = lsinst(NB(n), inst); return nd_mk(N_CONST, NA(n), ls, 0); }
+  if tag >=+ N_NAT { if tag <+ N_PROJ { return n; } }
+  var key = (cid << 32) | n;
+  var m = tab_get(T_XSB, key);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ {
+    var x = xrb_sub(NB(n), f, k, cid);
+    r = nd_mk(N_PROJ, NA(n), x, NC(n));
+  } else {
+    var x = xrb_sub(NA(n), f, k, cid);
+    if tag == N_APP {
+      var y = xrb_sub(NB(n), f, k, cid);
+      r = nd_mk(N_APP, x, y, 0);
+    } else {
+      var c1 = xrb_ctx(f, k + 1, dk + 1);
+      if tag == N_LET {
+        var y = xrb_sub(NB(n), f, k, cid);
+        var z = xrb_sub(NC(n), f, k + 1, c1);
+        r = nd_mk(N_LET, x, y, z);
+      } else {
+        var y = xrb_sub(NB(n), f, k + 1, c1);
+        r = nd_mk(tag, x, y, 0);
+      }
+    }
+  }
+  tab_put(T_XSB, key, r);
+  return r;
+}
+fun xrb(v, dp) {
+  var tag = VTAG(v);
+  if tag <=+ V_CONST {
+    if tag == V_SORT { return nd_mk(N_SORT, VA(v), 0, 0); }
+    if tag == V_CONST { return nd_mk(N_CONST, VA(v), VB(v), 0); }
+    // V_NAT .. V_BYTES -> N_NAT .. N_BYTES
+    return nd_mk(tag + 6, VA(v), 0, 0);
+  }
+  if tag == V_VAR {
+    var l = VA(v);
+    if l <+ (ld64 G_XD) {
+      if (ld32 (XCV + (l << 2))) != v { throw Err E_INTERNAL; }
+      return ld32 (XCN + (l << 2));
+    }
+    if l >=+ dp { throw Err E_INTERNAL; }
+    return nd_mk(N_BVAR, (dp - 1) - l, 0, 0);
+  }
+  if (VVD(v)) >+ dp { throw Err E_INTERNAL; }
+  var key = v | (dp << 32);
+  var m = tab_get(T_XRB, key);
+  if m { return m; }
+  var r = 0;
+  if tag == V_APP {
+    r = xrb(VHEAD(v), dp);
+    var n = VNARGS(v); var i = 0;
+    while i <+ n {
+      var a = xrb(ld32 (((VA(v)) << 2) + (i << 2)), dp);
+      r = nd_mk(N_APP, r, a, 0);
+      i = i + 1;
+    }
+  } else {
+    if tag == V_PROJ {
+      var x = xrb(VB(v), dp);
+      r = nd_mk(N_PROJ, VA(v), x, VHEAD(v));
+    } else {
+      if tag == V_LAMTY {
+        // the type of a lambda: its domain, and the type of its body at a variable of level dp
+        var d = pi_dom(v);
+        var x = fresh(dp, d);
+        if (VA(x)) != dp { throw Err E_INTERNAL; }
+        var cod = pi_cod(v, x);
+        var dn = xrb(d, dp);
+        var cn = xrb(cod, dp + 1);
+        r = nd_mk(N_PI, dn, cn, 0);
+      } else {
+        // V_LAM, V_PI, V_THUNK: node VA, frame VB
+        var c = xrb_ctx(VB(v), 0, dp);
+        r = xrb_sub(VA(v), VB(v), 0, c);
+      }
+    }
+  }
+  tab_put(T_XRB, key, r);
+  return r;
+}
+
+// ---- judgements at open nodes
+fun xe_ctx1(a) { xc_begin(); xc_add(a); return xc_vars(); }
+fun xe_ctx2(a, b) { xc_begin(); xc_add(a); xc_add(b); return xc_vars(); }
+// [ops.whnf env d e]
+fun xe_whnf(e) {
+  xe_ctx1(e);
+  var v = xc_eval(e);
+  var w = whnf(v);
+  return xrb(w, ld64 G_XD);
+}
+// [ops.inferType env d e], the full (checking) grade
+fun xe_infer(e) {
+  xe_ctx1(e);
+  var a = xc_abs_go(e, 0);
+  var f = xc_frame(a);
+  var t = infer(a, f, 1);
+  return xrb(t, ld64 G_XD);
+}
+// the same followed by whnf (what a caller that needs a Pi or a sort reads)
+fun xe_infer_whnf(e) {
+  xe_ctx1(e);
+  var a = xc_abs_go(e, 0);
+  var f = xc_frame(a);
+  var t = infer(a, f, 1);
+  var w = whnf(t);
+  return xrb(w, ld64 G_XD);
+}
+// [inferType then ensureSort]: e is a type; returns the level id of its sort
+fun xe_sort_of(e) {
+  xe_ctx1(e);
+  var a = xc_abs_go(e, 0);
+  var f = xc_frame(a);
+  var t = infer(a, f, 1);
+  return ensure_sort(t);
+}
+// [ops.ensureSort env d t]: t reduces to a sort; returns the level id
+fun xe_ensure_sort(t) {
+  xe_ctx1(t);
+  var v = xc_eval(t);
+  return ensure_sort(v);
+}
+// [ops.isDefEq env d a b]
+fun xe_defeq(a, b) {
+  if a == b { return 1; }
+  xe_ctx2(a, b);
+  var va = xc_eval(a);
+  var vb = xc_eval(b);
+  return cv(va, vb, 0);
+}
+// [inferType e, then isDefEq with ty]: e has type ty (the value check of nm_check)
+fun xe_has_type(e, ty) {
+  xe_ctx2(e, ty);
+  var a = xc_abs_go(e, 0);
+  var f = xc_frame(a);
+  var vt = infer(a, f, 1);
+  var dt = xc_eval(ty);
+  if (VTAG(vt)) == V_LAMTY { return check_lam(0, vt, dt); }
+  return cv(vt, dt, 0);
+}
+
+// ---- self-test (NM_XOTEST=1): on a checked value record (type ty, value vl, both closed), the
+// read-back of every judgement must be definitionally the input, and the open-term route must
+// agree with the closed one.  A failure is E_INTERNAL.
+fun xo_selftest(ty, vl) {
+  var p = xalloc(4096);
+  // 1. whnf and infer, closed
+  var w = xe_whnf(ty);
+  var ok = xe_defeq(w, ty);
+  if ok == 0 { throw Err E_INTERNAL; }
+  var t = xe_infer(vl);
+  ok = xe_defeq(t, ty);
+  if ok == 0 { throw Err E_INTERNAL; }
+  ok = xe_has_type(vl, ty);
+  if ok == 0 { throw Err E_INTERNAL; }
+  // 2. the type opened at fvars (up to 1000 binders, whnf between), closed again: the same node
+  //    when no reduction was needed, the same type in any case
+  var n = 0; var cur = ty;
+  while n <+ 1000 {
+    if (NTAG(cur)) != N_PI { cur = xe_whnf(cur); }
+    if (NTAG(cur)) != N_PI { break; }
+    var fv = xo_fvar(n, NA(cur));
+    st32 p + (n << 2), NA(cur);
+    cur = xo_inst1(NB(cur), fv);
+    n = n + 1;
+  }
+  var back = xo_close(N_PI, p, n, 0, cur);
+  ok = xe_defeq(back, ty);
+  if ok == 0 { throw Err E_INTERNAL; }
+  // 3. the open body is a type, and its sort read back is a sort
+  if n {
+    var s = xe_infer_whnf(cur);
+    if (NTAG(s)) != N_SORT { throw Err E_INTERNAL; }
+    var l = xe_sort_of(cur);
+    if l != (NA(s)) { var q = lv_eq(l, NA(s)); if q == 0 { throw Err E_INTERNAL; } }
+    // the value applied to the variables has the opened type
+    var i = 0; var app = vl;
+    while i <+ n { var fv = xo_fvar(i, ld32 (p + (i << 2))); app = nd_mk(N_APP, app, fv, 0); i = i + 1; }
+    if (ld64 G_XTEST) >+ 1 {
+      var at = xe_infer(app);
+      ok = xe_defeq(at, cur);
+      if ok == 0 { throw Err E_INTERNAL; }
+    }
+  }
+  xreset();
+  return 0;
+}

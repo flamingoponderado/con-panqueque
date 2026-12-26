@@ -1,0 +1,112 @@
+// Pins slice, part 3: auxiliary streams and the pin tables.  UNVERIFIED.
+//
+// fe_aux(addr, len, mode, xoff, noff, loff): read the lean4export stream at [addr, addr + len) with the
+// ingest's own line readers.  The stream's expression indices start at xoff and its non-zero name /
+// level indices at noff + 1 / loff + 1 (tools/gen_pins.py), so its bindings in the index maps (FE_XI,
+// FE_NMX, FE_LVX, FE_LL1) do not meet those of the input and stay valid afterwards; names and nodes
+// are interned by content, so a name / term of the stream and the same name / term of the input
+// are the same id.  While it is read FE_AUX = mode and every record line goes to pa_record
+// (fe/3rec.pkt), which installs NOTHING in the environment.  The counters of the interrupted
+// stream are restored.  The stream must be canonical lean4export (no second reading); a line the
+// readers refuse is an internal error.
+fun fe_aux(addr, len, mode, xoff, noff, loff) {
+  var s_end = ld64 FE_END; var s_nie = ld64 FE_NIE; var s_nnm = ld64 FE_NNM; var s_nlv = ld64 FE_NLV;
+  var s_hits = ld64 FE_HITS; var s_aux = ld64 FE_AUX; var s_cur = ld64 FE_CUR;
+  st FE_END, addr + len; st FE_NIE, xoff; st FE_NNM, noff + 1; st FE_NLV, loff + 1; st FE_AUX, mode;
+  var e = 0; var r = 0; var bad = 0;
+  try r = fe_run(addr) catch Err => e { bad = e; }
+  st FE_END, s_end; st FE_NIE, s_nie; st FE_NNM, s_nnm; st FE_NLV, s_nlv;
+  st FE_HITS, s_hits; st FE_AUX, s_aux; st FE_CUR, s_cur;
+  if bad { if bad == E_CAP { throw Err E_CAP; } throw Err E_INTERNAL; }
+  return 0;
+}
+
+// ---- the pin tables.  con-leche's `pins : List NatOpPinSet` (NatOpPinSet.lean), newest first:
+// set s at PTB + (s << 16); slot k (0 Nat.div 1 mod 2 gcd 3 land 4 lor 5 xor 6 shiftLeft
+// 7 shiftRight 8 String 9 String.ofList 10 Char.ofNat) at + (k << 12):
+//   + 0 pin (node) u32, + 4 number of proofs u32, + 8 number of type pins u32,
+//   + 16 the proofs (nodes) u32 each, + 512 the type pins: name u32, type (node) u32
+#macro PT_SLOT(s, k) (PTB + (s << 16) + (k << 12))
+#define PT_MAXP 120
+#define PT_MAXT 440
+// a record of the pin stream, from fe_decl: an opaque record named tc / pin / proof / tpin (the NatOp
+// pin sets, ~/cp437/scripts/gen_pin_records.py) or val (a value pin, tools/gen_basis.py); the level
+// parameters' name ids at FE_SCR2
+fun pa_value(c, ty, vl, nlp) {
+  if c == (ld64 P_R_VAL) {
+    var n = ld64 G_PN_NVAL;
+    if n >=+ 16 { throw Err E_INTERNAL; }
+    st32 PVALB + (n << 2), vl; st G_PN_NVAL, n + 1;
+    return 0;
+  }
+  if c == (ld64 P_R_TC) {
+    var s = ld64 G_PN_NSET;
+    if s >=+ 64 { throw Err E_INTERNAL; }
+    st G_PN_NSET, s + 1; st G_PN_SLOT, 0xFFFFFFFF;
+    return 0;
+  }
+  var s = (ld64 G_PN_NSET) - 1;
+  if (ld64 G_PN_NSET) == 0 { throw Err E_INTERNAL; }
+  if c == (ld64 P_R_PIN) {
+    var k = ((ld64 G_PN_SLOT) + 1) & 0xFFFFFFFF;
+    if k >=+ 11 { throw Err E_INTERNAL; }
+    st G_PN_SLOT, k;
+    st32 PT_SLOT(s, k), ty;
+    return 0;
+  }
+  var k = ld64 G_PN_SLOT;
+  if k >=+ 11 { throw Err E_INTERNAL; }
+  var t = PT_SLOT(s, k);
+  if c == (ld64 P_R_PROOF) {
+    var n = ld32 (t + 4);
+    if n >=+ PT_MAXP { throw Err E_INTERNAL; }
+    st32 t + 16 + (n << 2), ty; st32 t + 4, n + 1;
+    return 0;
+  }
+  if c == (ld64 P_R_TPIN) {
+    var n = ld32 (t + 8);
+    if n >=+ PT_MAXT { throw Err E_INTERNAL; }
+    if nlp != 1 { throw Err E_INTERNAL; }
+    st32 t + 512 + (n << 3), ld32 FE_SCR2; st32 t + 512 + (n << 3) + 4, ty; st32 t + 8, n + 1;
+    return 0;
+  }
+  throw Err E_INTERNAL;
+  return 0;
+}
+// an axiom record of the pin stream: the next ConstantVal pin (PCV_*)
+fun pa_axiom(c, ty, nlp) {
+  var n = ld64 G_PN_NCV;
+  if n >=+ PCV_N { throw Err E_INTERNAL; }
+  var lps = ll_mk(FE_SCR2, nlp, 1);
+  var r = PCVB + (n << 4);
+  st32 r, c; st32 r + 4, lps; st32 r + 8, ty; st32 r + 12, nlp;
+  st G_PN_NCV, n + 1;
+  return 0;
+}
+// an inductive record of the pin stream: the index of the next pinned basis block (Eq, Nat, Empty, False)
+fun pa_block() {
+  var n = ld64 G_PN_NBLK;
+  if n >=+ 4 { throw Err E_INTERNAL; }
+  st G_PN_NBLK, n + 1;
+  return n;
+}
+fun pin_load() {
+  tab_new(T_PN, 8, 22, 4);
+  fe_aux(AUXB, ld64 (G_AUXLEN(0)), 1, FE_AUX_X, FE_AUX_N, FE_AUX_L);
+  if (ld64 G_PN_NCV) != PCV_N { throw Err E_INTERNAL; }
+  if (ld64 G_PN_NVAL) != 2 { throw Err E_INTERNAL; }
+  if (ld64 G_PN_NBLK) != 4 { throw Err E_INTERNAL; }
+  if (ld64 G_PN_NSET) == 0 { throw Err E_INTERNAL; }
+  return 0;
+}
+// start-up of the slice (main, after xo_init): the pin stream is read; a fault in it is an
+// abnormal stop
+fun pin_init() {
+  var e = 0; var r = 0;
+  try r = pin_load() catch Err => e {
+    st FE_VD, 0; st FE_VD + 8, 0; st FE_VD + 16, 0; st FE_VD + 24, 0;
+    if e != E_CAP { e = E_INTERNAL; }
+    st FE_VD + 32, e; @verdict(0, 0, FE_VD, 40);
+  }
+  return 0;
+}

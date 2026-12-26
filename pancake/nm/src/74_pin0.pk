@@ -1,0 +1,360 @@
+// Pins slice, part 0: memory, small term builders, the pinned shapes of CoreDefs.lean, the reserved
+// names, checkConstantVal's name tests.  UNVERIFIED.  Reference: con-leche ConLeche/Kernel
+// (CheckerBase.lean, CoreDefs.lean, Basis/Names.lean).  Each function is headed by the con-leche
+// definition it follows: `// [name]  (File.lean)`.
+//
+// The name cells (G_P_*, FE_PK_*, FE_QUOT*, P_*) are set at start (fe/3rec.pkt fe_winit /
+// fe_wintern); FE_WATCH(c) != 0 exactly for the names con-leche treats specially, so every name
+// test below starts with that one bit.
+#define PN_CUR   (PINB + 0x8000)     // u32: the name of the value / axiom record being checked
+#define PN_TMP   (PINB + 0x8100)     // u32 scratch of the builders (a few elements)
+#define PN_LPS   (PINB + 0x8200)     // u32 scratch: level lists
+#define PCVB     (PINB + 0x20000)    // ConstantVal pins, 16 B each: name u32, lps (name list) u32, type u32, nlps u32
+#define PVALB    (PINB + 0x21000)    // value pins (u32 nodes): reduceNatDeclPin, reduceBoolDeclPin
+#define PTB      (PINB + 0x100000)   // the NatOpPinSets (74_pin3_aux.pk)
+#define G_PN_NCV  (GLOB + 0x830)
+#define G_PN_NVAL (GLOB + 0x838)
+#define G_PN_NSET (GLOB + 0x840)
+#define G_PN_NBLK (GLOB + 0x848)
+#define G_PN_SLOT (GLOB + 0x850)     // slot being filled while the pin stream is read
+#define G_PN_C    (GLOB + 0x858)     // substConst: the constant
+#define G_PN_V    (GLOB + 0x860)     // substConst: its replacement
+#define G_PN_GATE (GLOB + 0x868)     // statistics: gate judgements made
+#define T_PN      (GLOB + 0x1B40)    // memo of the running walk of this slice (cleared per use)
+// positions of the ConstantVal pins in the stream (tools/gen_basis.py `CV`)
+#define PCV_QUOT 0
+#define PCV_QUOT_L 5
+#define PCV_SOUND_L 6
+#define PCV_IFF 7
+#define PCV_IFF_INTRO 8
+#define PCV_IFF_REC 9
+#define PCV_PROPEXT 10
+#define PCV_NONEMPTY 11
+#define PCV_NONEMPTY_INTRO 12
+#define PCV_NONEMPTY_REC 13
+#define PCV_CHOICE 14
+#define PCV_TRUE 15
+#define PCV_TRUE_INTRO 16
+#define PCV_TRUSTC 17
+#define PCV_BOOL 18
+#define PCV_REDNAT 19
+#define PCV_REDBOOL 20
+#define PCV_OFREDNAT 21
+#define PCV_OFREDBOOL 22
+#define PCV_NAT 23
+#define PCV_N 24
+#macro PCV_NAME(k) ld32 (PCVB + (k << 4))
+#macro PCV_LPS(k) ld32 (PCVB + (k << 4) + 4)
+#macro PCV_TY(k) ld32 (PCVB + (k << 4) + 8)
+#macro PCV_NLPS(k) ld32 (PCVB + (k << 4) + 12)
+
+// ---- builders
+fun pn_c0(c) { return nd_mk(N_CONST, c, 0, 0); }
+// `.const c [l]`
+fun pn_c1(c, l) { st32 PN_TMP, l; var ls = ll_mk(PN_TMP, 1, 0); return nd_mk(N_CONST, c, ls, 0); }
+fun pn_sort(l) { return nd_mk(N_SORT, l, 0, 0); }
+fun pn_sort1() { var l = lv_mk(L_SUCC, 0, 0); return nd_mk(N_SORT, l, 0, 0); }
+fun pn_app(f, a) { return nd_mk(N_APP, f, a, 0); }
+fun pn_app2(f, a, b) { var x = nd_mk(N_APP, f, a, 0); return nd_mk(N_APP, x, b, 0); }
+fun pn_app3(f, a, b, c) { var x = pn_app2(f, a, b); return nd_mk(N_APP, x, c, 0); }
+fun pn_pi(a, b) { return nd_mk(N_PI, a, b, 0); }
+fun pn_bv(i) { return nd_mk(N_BVAR, i, 0, 0); }
+fun pn_nat(k) { return nd_mk(N_NAT, k, 0, 0); }
+fun pn_cc(cell) { return nd_mk(N_CONST, ld64 cell, 0, 0); }
+// `.proj s i e`
+fun pn_proj(s, i, e) { return nd_mk(N_PROJ, s, e, i); }
+
+// ---- the pinned shapes.  pn_expect(code, p): the type a constant must have, written with the level
+// parameter p (a name id) where the shape has one; PN_SH_NLP(code): its number of level parameters.
+#define SH_SORT1 1        // Sort 1                      natIndOk stringTyOk byteArrayTyOk uint8TyOk charTyOk
+#define SH_NAT 2          // Nat                         natZeroOk
+#define SH_NAT_NAT 3      // Nat -> Nat                  natSuccOk, natOpTyPinned (Nat.pred)
+#define SH_STR_OFBA 4     // (b : ByteArray) -> ByteArray.IsValidUTF8 b -> String     stringOfByteArrayTyOk
+#define SH_LISTLIKE 5     // Sort (p+1) -> Sort (p+1)    listTyOk arrayTyOk
+#define SH_LIST_NIL 6     // listNilTyOk
+#define SH_LIST_CONS 7    // listConsTyOk
+#define SH_BA_MK 8        // Array.{0} UInt8 -> ByteArray         byteArrayMkTyOk
+#define SH_ARRAY_MK 9     // arrayMkTyOk
+#define SH_NAT_U8 10      // Nat -> UInt8                uint8OfNatTyOk, byteOpTy UInt8.ofNat
+#define SH_VALID 11       // ByteArray -> Prop           isValidUTF8TyOk
+#define SH_NAT_CHAR 12    // Nat -> Char                 charOfNatOk
+#define SH_OFLIST 13      // List.{0} Char -> String     stringOfListOk
+#define SH_BOOL 14        // Bool                        the type of Bool.true / Bool.false
+#define SH_NAT2_NAT 15    // Nat -> Nat -> Nat           natOpTyPinned
+#define SH_NAT2_BOOL 16   // Nat -> Nat -> Bool          natOpTyPinned (beq, ble)
+#define SH_BA_NAT 17      // ByteArray -> Nat            byteOpTy ByteArray.size
+#define SH_BA_NAT_NAT 18  // ByteArray -> Nat -> Nat     byteOpTy ByteArray.getAsNat!
+fun pn_sh_nlp(code) {
+  if code == SH_LISTLIKE { return 1; }
+  if code == SH_LIST_NIL { return 1; }
+  if code == SH_LIST_CONS { return 1; }
+  if code == SH_ARRAY_MK { return 1; }
+  return 0;
+}
+fun pn_expect(code, p) {
+  var nat = pn_cc(G_P_NAT);
+  if code == SH_SORT1 { return pn_sort1(); }
+  if code == SH_NAT { return nat; }
+  if code == SH_NAT_NAT { return pn_pi(nat, nat); }
+  if code == SH_STR_OFBA {
+    var ba = pn_cc(G_P_BYTEARRAY); var v = pn_cc(P_BA_VALID); var b0 = pn_bv(0);
+    var h = pn_app(v, b0); var s = pn_cc(G_P_STRING);
+    var r = pn_pi(h, s);
+    return pn_pi(ba, r);
+  }
+  if code == SH_BA_MK {
+    var a = pn_c1(ld64 G_P_ARRAY, 0); var u8 = pn_cc(G_P_UINT8);
+    var d = pn_app(a, u8); var ba = pn_cc(G_P_BYTEARRAY);
+    return pn_pi(d, ba);
+  }
+  if code == SH_NAT_U8 { var u8 = pn_cc(G_P_UINT8); return pn_pi(nat, u8); }
+  if code == SH_VALID { var ba = pn_cc(G_P_BYTEARRAY); var pr = pn_sort(0); return pn_pi(ba, pr); }
+  if code == SH_NAT_CHAR { var ch = pn_cc(G_P_CHAR); return pn_pi(nat, ch); }
+  if code == SH_OFLIST {
+    var l = pn_c1(ld64 G_P_LIST, 0); var ch = pn_cc(G_P_CHAR);
+    var d = pn_app(l, ch); var s = pn_cc(G_P_STRING);
+    return pn_pi(d, s);
+  }
+  if code == SH_BOOL { return pn_cc(FE_PK_BOOL); }
+  if code == SH_NAT2_NAT { var r = pn_pi(nat, nat); return pn_pi(nat, r); }
+  if code == SH_NAT2_BOOL { var b = pn_cc(FE_PK_BOOL); var r = pn_pi(nat, b); return pn_pi(nat, r); }
+  if code == SH_BA_NAT { var ba = pn_cc(G_P_BYTEARRAY); return pn_pi(ba, nat); }
+  if code == SH_BA_NAT_NAT { var ba = pn_cc(G_P_BYTEARRAY); var r = pn_pi(nat, nat); return pn_pi(ba, r); }
+  // the shapes with one level parameter p
+  var lp = lv_mk(L_PARAM, p, 0);
+  var ls = lv_mk(L_SUCC, lp, 0);
+  var srt = pn_sort(ls);
+  if code == SH_LISTLIKE { return pn_pi(srt, srt); }
+  var lst = pn_c1(ld64 G_P_LIST, lp);
+  if code == SH_LIST_NIL { var b0 = pn_bv(0); var r = pn_app(lst, b0); return pn_pi(srt, r); }
+  if code == SH_LIST_CONS {
+    var b0 = pn_bv(0); var b1 = pn_bv(1); var b2 = pn_bv(2);
+    var l1 = pn_app(lst, b1); var l2 = pn_app(lst, b2);
+    var r = pn_pi(l1, l2);
+    r = pn_pi(b0, r);
+    return pn_pi(srt, r);
+  }
+  if code == SH_ARRAY_MK {
+    var b0 = pn_bv(0); var b1 = pn_bv(1);
+    var l0 = pn_app(lst, b0);
+    var arr = pn_c1(ld64 G_P_ARRAY, lp);
+    var a1 = pn_app(arr, b1);
+    var r = pn_pi(l0, a1);
+    return pn_pi(srt, r);
+  }
+  throw Err E_INTERNAL;
+  return 0;
+}
+// a ConstantVal (nlp level parameters, the first one p0, type ty) has the shape
+fun pn_shape(code, nlp, p0, ty) {
+  var need = pn_sh_nlp(code);
+  if nlp != need { return 0; }
+  var x = pn_expect(code, p0);
+  return x == ty;
+}
+// the stored constant c has the shape (kind = 0: any kind; else that kind)
+fun pn_stored(code, c, kind) {
+  var k = CKIND(c);
+  if k == 0 { return 0; }
+  if kind { if k != kind { return 0; } }
+  var p0 = 0;
+  if CNLPS(c) { p0 = LLAT(CLPS(c), 0); }
+  return pn_shape(code, CNLPS(c), p0, CTY(c));
+}
+fun pn_has(cell) { return (CKIND(ld64 cell)) != 0; }
+
+// [natLitSupported]  (CoreDefs.lean)
+fun pn_nat_sup() {
+  var r = pn_stored(SH_SORT1, ld64 G_P_NAT, K_IND);
+  if r { r = pn_stored(SH_NAT, ld64 G_P_NAT_ZERO, K_CTOR); }
+  if r { r = pn_stored(SH_NAT_NAT, ld64 G_P_NAT_SUCC, K_CTOR); }
+  return r;
+}
+// [byteArraySupported]  (CoreDefs.lean)
+fun pn_ba_sup() {
+  var r = pn_nat_sup();
+  if r { r = pn_stored(SH_SORT1, ld64 G_P_BYTEARRAY, 0); }
+  if r { r = pn_stored(SH_BA_MK, ld64 G_P_BYTEARRAY_MK, 0); }
+  if r { r = pn_stored(SH_LISTLIKE, ld64 G_P_ARRAY, 0); }
+  if r { r = pn_stored(SH_ARRAY_MK, ld64 G_P_ARRAY_MK, 0); }
+  if r { r = pn_stored(SH_SORT1, ld64 G_P_UINT8, 0); }
+  if r { r = pn_stored(SH_LISTLIKE, ld64 G_P_LIST, 0); }
+  if r { r = pn_stored(SH_LIST_NIL, ld64 G_P_LIST_NIL, 0); }
+  if r { r = pn_stored(SH_LIST_CONS, ld64 G_P_LIST_CONS, 0); }
+  return r;
+}
+// [byteLitSupported]  (CoreDefs.lean)
+fun pn_bytelit_sup() {
+  var r = pn_ba_sup();
+  if r { r = pn_stored(SH_NAT_U8, ld64 G_P_UINT8_OFNAT, 0); }
+  return r;
+}
+// [strTableOk]  (CoreDefs.lean): String's projection table is that of the structure
+// String.ofByteArray with no parameters, two fields, no level parameters
+fun pn_str_table() {
+  if (CKIND(ld64 G_P_STRING)) == 0 { return 0; }
+  return str_table_ok();
+}
+
+// [litShapeOk (.axiomInfo cv)]  (CoreDefs.lean): a declaration at a literal's name has the pinned shape
+fun pn_lit_shape(c, nlp, p0, ty) {
+  var code = pn_lit_code(c);
+  if code == 0 { return 1; }
+  return pn_shape(code, nlp, p0, ty);
+}
+// the shape a literal's name pins, or 0
+fun pn_lit_code(c) {
+  var code = 0;
+  if c == (ld64 G_P_NAT) { code = SH_SORT1; }
+  if c == (ld64 G_P_NAT_ZERO) { code = SH_NAT; }
+  if c == (ld64 G_P_NAT_SUCC) { code = SH_NAT_NAT; }
+  if c == (ld64 G_P_STRING) { code = SH_SORT1; }
+  if c == (ld64 G_P_STRING_OFBA) { code = SH_STR_OFBA; }
+  if c == (ld64 G_P_LIST) { code = SH_LISTLIKE; }
+  if c == (ld64 G_P_LIST_NIL) { code = SH_LIST_NIL; }
+  if c == (ld64 G_P_LIST_CONS) { code = SH_LIST_CONS; }
+  if c == (ld64 G_P_BYTEARRAY) { code = SH_SORT1; }
+  if c == (ld64 G_P_BYTEARRAY_MK) { code = SH_BA_MK; }
+  if c == (ld64 G_P_ARRAY) { code = SH_LISTLIKE; }
+  if c == (ld64 G_P_ARRAY_MK) { code = SH_ARRAY_MK; }
+  if c == (ld64 G_P_UINT8) { code = SH_SORT1; }
+  if c == (ld64 G_P_UINT8_OFNAT) { code = SH_NAT_U8; }
+  return code;
+}
+
+// the Nat operations by index: 0 add 1 sub 2 mul 3 pow 4 beq 5 ble 6 div 7 mod 8 gcd 9 land 10 lor
+// 11 xor 12 shiftLeft 13 shiftRight (the order of the engine's cells G_P_OPS) 14 pred; 15: none
+fun pn_op_index(c) {
+  if c == (ld64 P_NAT_PRED) { return 14; }
+  var p = G_P_OPS; var k = 0;
+  while k <+ 14 { if (ld64 p) == c { return k; } p = p + 8; k = k + 1; }
+  return 15;
+}
+fun pn_op_name(i) {
+  if i == 14 { return ld64 P_NAT_PRED; }
+  return ld64 (G_P_OPS + (i << 3));
+}
+// [natOpNames] 1, [natDivModNames] 2, [byteOpNames] 3, [ofListGateNames] 4, else 0  (CoreDefs.lean);
+// [natOpName] = the class is not 0
+fun pn_class(c) {
+  if (FE_WATCH(c)) == 0 { return 0; }
+  var i = pn_op_index(c);
+  if i <+ 6 { return 1; }
+  if i == 14 { return 1; }
+  if i <+ 14 { return 2; }
+  if c == (ld64 G_P_BA_SIZE) { return 3; }
+  if c == (ld64 G_P_BA_GET) { return 3; }
+  if c == (ld64 G_P_UINT8_OFNAT) { return 3; }
+  if c == (ld64 G_P_STRING_OFLIST) { return 4; }
+  if c == (ld64 G_P_CHAR_OFNAT) { return 4; }
+  return 0;
+}
+// [reduceOpNames.contains]  (TrustAxioms.lean)
+fun pn_is_reduce(c) {
+  if c == (ld64 P_REDNAT) { return 1; }
+  return c == (ld64 P_REDBOOL);
+}
+// [reservedBasisNames.contains]  (Basis/Names.lean)
+fun pn_reserved(c) {
+  if (FE_WATCH(c)) == 0 { return 0; }
+  if c == (ld64 FE_PK_EQ) { return 1; }
+  if c == (ld64 P_EQ_REFL) { return 1; }
+  if c == (ld64 P_EQ_REC) { return 1; }
+  if c == (ld64 G_P_NAT) { return 1; }
+  if c == (ld64 G_P_NAT_ZERO) { return 1; }
+  if c == (ld64 G_P_NAT_SUCC) { return 1; }
+  if c == (ld64 P_NAT_REC) { return 1; }
+  if c == (ld64 FE_PK_EMPTY) { return 1; }
+  if c == (ld64 P_EMPTY_REC) { return 1; }
+  if c == (ld64 FE_PK_FALSE) { return 1; }
+  if c == (ld64 P_FALSE_REC) { return 1; }
+  if c == (ld64 FE_QUOT) { return 1; }
+  if c == (ld64 FE_QUOT_MK) { return 1; }
+  if c == (ld64 FE_QUOT_LIFT) { return 1; }
+  if c == (ld64 FE_QUOT_IND) { return 1; }
+  if c == (ld64 P_QUOT_SOUND) { return 1; }
+  return 0;
+}
+
+// the three reserved-name tests and litShapeOk of [checkConstantVal]  (CheckerBase.lean), in its
+// order.  allow: bit 0 allowOp, bit 1 allowReduce, bit 2 allowSorry.
+fun rk_name_rules(c, ty, lpp, nlp, allow) {
+  if (FE_WATCH(c)) == 0 { return 0; }
+  if (allow & 1) == 0 { var k = pn_class(c); if k { throw Err E_FRONT; } }
+  if (allow & 2) == 0 { var k = pn_is_reduce(c); if k { throw Err E_FRONT; } }
+  if (allow & 4) == 0 { if c == (ld64 G_P_SORRY) { throw Err E_FRONT; } }
+  var p0 = 0;
+  if nlp { p0 = ld32 lpp; }
+  var ok = pn_lit_shape(c, nlp, p0, ty);
+  if ok == 0 { throw Err E_DECLINE; }
+  return 0;
+}
+
+// [Expr.hasStrLitGo] (mode 0) / [mentionsAnyConst [sorryAxName]] (mode 1)  (CheckerBase.lean,
+// ExprOps.lean): fvar annotations are descended into; memo T_PN
+fun pn_scan_go(e, mode) {
+  var tag = NTAG(e);
+  if tag == N_STR { return mode == 0; }
+  if tag == N_CONST { if mode { return (NA(e)) == (ld64 G_P_SORRY); } return 0; }
+  if tag <+ N_APP { return 0; }
+  if tag >=+ N_NAT { if tag <+ N_PROJ { return 0; } }
+  var m = tab_get(T_PN, e);
+  if m { return m - 1; }
+  var r = 0;
+  if tag == N_FVAR { r = pn_scan_go(NB(e), mode); }
+  else {
+    if tag == N_PROJ {
+      if mode { if (NA(e)) == (ld64 G_P_SORRY) { r = 1; } }
+      if r == 0 { r = pn_scan_go(NB(e), mode); }
+    } else {
+      r = pn_scan_go(NA(e), mode);
+      if r == 0 { r = pn_scan_go(NB(e), mode); }
+      if r == 0 { if tag == N_LET { r = pn_scan_go(NC(e), mode); } }
+    }
+  }
+  tab_put(T_PN, e, r + 1);
+  return r;
+}
+// [unresolvedConstsErrorL (strLitStored env) where e]  (CheckerBase.lean) as an error code: a term
+// with an unresolved constant is a DECLINE if it holds a string literal before the String support
+// declarations are stored, or mentions sorryAx; else a reject
+fun pn_unres_code(e) {
+  var so = fe_lits(2);
+  if so == 0 {
+    tab_clear(T_PN, 8, 4);
+    var h = pn_scan_go(e, 0);
+    if h { return E_DECLINE; }
+  }
+  tab_clear(T_PN, 8, 4);
+  var s = pn_scan_go(e, 1);
+  if s { return E_DECLINE; }
+  return E_FRONT;
+}
+fun rk_unresolved(e) { var k = pn_unres_code(e); throw Err k; return 0; }
+
+// [Name.nodup] of the n name ids at p
+fun pn_nodup(p, n) {
+  var i = 0;
+  while i <+ n {
+    var x = ld32 (p + (i << 2)); var j = i + 1;
+    while j <+ n { if (ld32 (p + (j << 2))) == x { return 0; } j = j + 1; }
+    i = i + 1;
+  }
+  return 1;
+}
+// the level list [param p0, param p1, ..] of the n name ids at p
+fun pn_params(p, n) {
+  var i = 0;
+  if n >+ 0x1000 { throw Err E_CAP; }
+  while i <+ n { var l = lv_mk(L_PARAM, ld32 (p + (i << 2)), 0); st32 PN_LPS + (i << 2), l; i = i + 1; }
+  return ll_mk(PN_LPS, n, 0);
+}
+// the syntactic guard that con-leche puts before every judgement on pin data:
+// looseBVarsBounded 0, no fvar, [allLevelParamsDefined []] (if nolp), constsResolve
+fun pn_closed(e, nolp) {
+  var r = fe_loose(e);
+  if r { return 0; }
+  if (NFLAGS(e)) & NF_FV { return 0; }
+  if nolp { if FE_PS(e) { return 0; } }
+  return fe_deps_ok(e);
+}

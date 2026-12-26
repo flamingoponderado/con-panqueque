@@ -1,0 +1,1010 @@
+// Inference and checking.  Port of nm/tc.rs at X of round 10 (NM_PROVED=1: LSUB 5, ORGW 31, PCLASS 2).
+
+inline fun ensure_sort(t) {
+  var w = t;
+  if (VTAG(t)) != V_SORT { w = whnf(t); }
+  if (VTAG(w)) != V_SORT { throw Err E_SORT; }
+  return VA(w);
+}
+fun ensure_pi_slow(t) {
+  var w = whnf(t);
+  var tg = VTAG(w);
+  if tg == V_PI { return w; }
+  if tg == V_LAMTY { return w; }
+  throw Err E_FN;
+  return 0;
+}
+inline fun ensure_pi(t) {
+  var tg = VTAG(t);
+  if tg == V_PI { return t; }
+  if tg == V_LAMTY { return t; }
+  return ensure_pi_slow(t);
+}
+fun pi_dom_slow(w) {
+  var d = eval(NA(VA(w)), VB(w));
+  st32 (w << 5) + 24, d;
+  return d;
+}
+fun pi_dom(w) {
+  var m = VWCC(w);
+  if m { return m; }
+  return pi_dom_slow(w);
+}
+
+// ---- substVs: the pairs (level, value) at ps (8 B each: level u32, value u32), n of them
+// the k values at b, each replaced by its substituted value (0 = an empty slot)
+fun substm_list(b, k, ps, n, lmin) {
+  var j = 0;
+  while j <+ k {
+    var x = ld32 (b + (j << 2));
+    if x { x = substm_go(x, ps, n, lmin); st32 b + (j << 2), x; }
+    j = j + 1;
+  }
+  return 0;
+}
+fun substm_go(v, ps, n, lmin) {
+  if (VVD(v)) <=+ lmin { return v; }
+  var t = VTAG(v);
+  if t == V_VAR {
+    var l = VA(v); var p = ps; var e = ps + (n << 3);
+    while p <+ e { if (ld32 p) == l { return ld32 (p + 4); } p = p + 8; }
+    return v;
+  }
+  if t <+ V_LAM { return v; }
+  var key = ((ld64 G_SUBGEN) << 32) | v;
+  var m = tab_get(T_SUB, key);
+  if m { return m; }
+  var r = v;
+  if t == V_APP {
+    var f = substm_go(VHEAD(v), ps, n, lmin);
+    var na = VNARGS(v);
+    var b = ld64 G_SS;
+    if (b + (na << 2)) >+ SSEND { throw Err E_CAP; }
+    { var k = 0; var src = (VA(v)) << 2;
+      while k <+ na { st32 b + (k << 2), ld32 (src + (k << 2)); k = k + 1; } };
+    st G_SS, b + (((na << 2) + 7) & 0xFFFFFFF8);
+    substm_list(b, na, ps, n, lmin);
+    r = mk_app(f, b, na);
+    st G_SS, b;
+  } else {
+    if t == V_PROJ {
+      var s = substm_go(VB(v), ps, n, lmin);
+      r = intern(V_PROJ, VA(v), s, VHEAD(v));
+    } else {
+      // the values of the slots: those of the row, then those of the far list down to the first
+      // cell whose list is not deeper than lmin
+      var f = VB(v);
+      var nn = FN(f);
+      var b = ld64 G_SS;
+      if (b + (nn << 2)) >+ SSEND { throw Err E_CAP; }
+      var k = 0;
+      { var src = (f << 3) + FH;
+        while k <+ nn { st32 b + (k << 2), ld32 (src + (k << 2)); k = k + 1; } };
+      var cur = FFAR(f);
+      while 1 {
+        if cur == 0 { break; }
+        if (FCVD(cur)) <=+ lmin { break; }
+        if (b + (k << 2)) >+ SSEND { throw Err E_CAP; }
+        st32 b + (k << 2), FCV(cur); k = k + 1; cur = FCNEXT(cur);
+      }
+      st G_SS, b + (((k << 2) + 7) & 0xFFFFFFF8);
+      substm_list(b, k, ps, n, lmin);
+      // the far list: the cell where the first walk stopped, then the new cells over it
+      cur = FFAR(f);
+      { var j = nn; while j <+ k { cur = FCNEXT(cur); j = j + 1; } };
+      while nn <+ k { k = k - 1; cur = far_cons(ld32 (b + (k << 2)), cur); }
+      var f2 = fr_intern(FINST(f), FMASK(f), cur, b, nn);
+      r = intern(t, VA(v), f2, 0);
+      st G_SS, b;
+    }
+  }
+  tab_put(T_SUB, key, r);
+  return r;
+}
+fun substm(v, ps, n) {
+  var lmin = NONE32; var p = ps; var e = ps + (n << 3);
+  while p <+ e { if (ld32 p) <+ lmin { lmin = ld32 p; } p = p + 8; }
+  if (VVD(v)) <=+ lmin { return v; }
+  // the generation is the upper half of the memo's key: no generation of a region is used twice
+  var g = (ld64 G_SUBGEN) + 1;
+  if g >=+ 0xFFFFFFFF { throw Err E_CAP; }
+  st G_SUBGEN, g;
+  return substm_go(v, ps, n, lmin);
+}
+
+// the codomain of the Pi-like value w at x (x = 0: at the canonical variable / unused).
+// cod = 1: the call is the codomain of the full walk of inference (an origin write site).
+fun pi_cod(w, x) { return pi_cod_og(w, x, 0); }
+fun pi_cod_og(w, x, cod) {
+  var body = NB(VA(w));
+  if (VTAG(w)) == V_PI {
+    var f2 = fr_open(body, VB(w), x);
+    if cod { return evalw(body, f2); }
+    return eval(body, f2);
+  }
+  // the type of a lambda
+  var d = pi_dom(w);
+  var xc = fresh(VVD(w), d);
+  var ch = ld64 G_CHEAP;
+  var canon = 0;
+  if x == xc { canon = 1; }
+  if x == 0 { canon = 1; }
+  if canon {
+    var t = VW(w);
+    if t { if ch { return t; } }
+    var f2 = fr_open(body, VB(w), xc);
+    if ch { t = infer(body, f2, 0); } else { t = infer(body, f2, 1); }
+    st32 (w << 5) + 28, t;
+    return t;
+  }
+  if ch {
+    var f2 = fr_open(body, VB(w), x);
+    return infer(body, f2, 0);
+  }
+  // a caller outside the two spine walks: the proved step with origin none
+  var og = ld64 G_SS;
+  if og >+ SSEND { throw Err E_CAP; }
+  st G_SS, og + 16;
+  st32 og, 0;
+  var lsp0 = ld64 G_LSPN;
+  var r = pi_cod_walk(w, x, og);
+  st G_LSPN, lsp0;
+  st G_SS, og;
+  return r;
+}
+// The walk's step (PROOF-ARCH 19.1 walkP).  og = the walk's pending origin, 16 B: s u32 (the lambda
+// type it belongs to; 0 = none), w0 u32 (root lambda type), off u32, len u32 (sigma = the pairs
+// LSPB[off .. off + len), newest first).  On return og is the origin of the result.
+// w a lambda type, full grade: the ROOT's body typed at the root's canonical variable (a memo hit),
+// then ONE simultaneous substitution of (root level, x) :: sigma.
+fun pi_cod_walk(w, x, og) {
+  var lam = 0;
+  if (VTAG(w)) == V_LAMTY { if (ld64 G_CHEAP) == 0 { lam = 1; } }
+  if lam == 0 {
+    st32 og, 0;
+    if ld64 G_CHEAP { return pi_cod_og(w, x, 0); }
+    return pi_cod_og(w, x, 1);
+  }
+  var w0 = w; var off = 0; var len = 0;
+  if (ld32 og) == w { w0 = ld32 (og + 4); off = ld32 (og + 8); len = ld32 (og + 12); }
+  st32 og, 0;
+  var body0 = NB(VA(w0));
+  var d0 = pi_dom(w0);
+  var l = VVD(w0);
+  var xc0 = fresh(l, d0);
+  var f2 = fr_open(body0, VB(w0), xc0);
+  var t = infer(body0, f2, 1);
+  // sigma' = (l0, x) :: sigma, always (L2-ARCH 9.6 item 10: no entry is left out, neither for a body
+  // that does not mention its variable nor for x = the root's canonical variable with no sigma pending;
+  // every caller passes the evaluated argument)
+  var o2 = ld64 G_LSPN;
+  var q = LSPB + (o2 << 3);
+  if (o2 + len) >=+ 0x1FFFFF0 { throw Err E_CAP; }
+  if x == 0 { throw Err E_INTERNAL; }
+  st q, l | (x << 32); q = q + 8;
+  { var p = LSPB + (off << 3); var e = p + (len << 3);
+    while p <+ e { st q, ld64 p; q = q + 8; p = p + 8; } };
+  var n2 = ((q - LSPB) >>> 3) - o2;
+  st G_LSPN, o2 + n2;
+  var s = t;
+  if n2 { s = substm(t, LSPB + (o2 << 3), n2); }
+  if (VTAG(t)) == V_LAMTY { st32 og, s; st32 og + 4, t; st32 og + 8, o2; st32 og + 12, n2; }
+  else { st G_LSPN, o2; }
+  return s;
+}
+// PROOF-ARCH 20.2: the type memo's entry of a subject holds (type, origin); T_TYO is the origin part.
+// key = the tyt key (frame << 32 | node) of a node subject, or (value << 32 | NONE32) of an
+// application value typed by the value walk.  sigma is copied to the region list LSQB; the walk's
+// scratch is released.
+fun og_store(key, og, lsp0) {
+  // (an inference of the same subject inside this one has stored its type: that entry stays)
+  var r = 0;
+  if (key & NONE32) == NONE32 { r = VTYF(key >>> 32); } else { r = tyt_get(key); }
+  if r == 0 {
+    var o = ld64 G_LSQN; var len = ld32 (og + 12);
+    var ri = ld64 G_LSRN;
+    if (o + len) >=+ 0x3FFFFF0 { throw Err E_CAP; }
+    if ri >=+ 0x3FFFFF0 { throw Err E_CAP; }
+    { var p = LSPB + ((ld32 (og + 8)) << 3); var e = p + (len << 3); var q = LSQB + (o << 3);
+      while p <+ e { st q, ld64 p; q = q + 8; p = p + 8; } };
+    st G_LSQN, o + len;
+    st32 LSRB + (ri << 4), ld32 (og + 4); st32 LSRB + (ri << 4) + 4, o; st32 LSRB + (ri << 4) + 8, len;
+    st G_LSRN, ri + 1;
+    tab_put(T_TYO, key, ri);
+  }
+  st G_LSPN, lsp0;
+  return 0;
+}
+// og := the origin stored with the type t of the subject value v (none unless v is a thunk over an
+// application, whose type is the node's, or an application, whose type has the value's own key)
+fun og_of_subject(v, t, og) {
+  var tg = VTAG(v);
+  var key = 0;
+  if tg == V_THUNK {
+    var n = VA(v);
+    if (NTAG(n)) != N_APP { return 0; }
+    var f = fr_for(VB(v), n);
+    key = (f << 32) | n;
+  } else {
+    if tg != V_APP { return 0; }
+    key = (v << 32) | NONE32;
+  }
+  var r = tab_get(T_TYO, key);
+  if r == 0 { return 0; }
+  // the entry belongs to the type stored for this subject
+  var tk = 0;
+  if (key & NONE32) == NONE32 { tk = VTYF(v); } else { tk = tyt_get(key); }
+  if tk != t { return 0; }
+  var q = LSRB + (r << 4);
+  var len = ld32 (q + 8);
+  var o = ld64 G_LSPN;
+  if (o + len) >=+ 0x1FFFFF0 { throw Err E_CAP; }
+  { var p = LSQB + ((ld32 (q + 4)) << 3); var e = p + (len << 3); var d = LSPB + (o << 3);
+    while p <+ e { st d, ld64 p; d = d + 8; p = p + 8; } };
+  st G_LSPN, o + len;
+  st32 og, t; st32 og + 4, ld32 q; st32 og + 8, o; st32 og + 12, len;
+  return 0;
+}
+
+fun nat_type() {
+  if (ld64 G_NATLIT) == 0 { throw Err E_LIT; }
+  return mk_const(ld64 G_P_NAT, 0);
+}
+fun str_type() {
+  if (ld64 G_STRLIT) == 0 { throw Err E_LIT; }
+  var ok = str_table_ok();
+  if ok == 0 { throw Err E_LIT; }
+  return mk_const(ld64 G_P_STRING, 0);
+}
+fun bytes_type() {
+  if (ld64 G_BYTELIT) == 0 { throw Err E_LIT; }
+  var ok = byte_table_ok();
+  if ok == 0 { throw Err E_LIT; }
+  return mk_const(ld64 G_P_BYTEARRAY, 0);
+}
+fun const_type(c, ls) {
+  if (CKIND(c)) == K_NONE { throw Err E_UNKNOWN_CONST; }
+  if (LLLEN(ls)) != (CNLPS(c)) { throw Err E_LEVELS; }
+  var inst = inst_mk(CLPS(c), ls);
+  var fr = fr_root(inst);
+  return eval(CTY(c), fr);
+}
+
+inline fun infer_val(v) {
+  if ld64 G_CHEAP { return infer_val_io(v); }
+  return infer_val_full_x(v);
+}
+inline fun infer_val_full(v) {
+  var saved = ld64 G_CHEAP;
+  st G_CHEAP, 0;
+  var r = infer_val_full_x(v);
+  st G_CHEAP, saved;
+  return r;
+}
+// the cheap grade from anywhere
+fun infer_val_p(v) {
+  if ld64 G_CHEAP { return infer_val_io(v); }
+  st G_CHEAP, 1;
+  var r = infer_val_io(v);
+  st G_CHEAP, 0;
+  return r;
+}
+// checkLam / conversion of an argument type against a domain
+fun check_ty(svd, ta, d) {
+  if (VTAG(ta)) == V_LAMTY { return check_lam(svd, ta, d); }
+  return cv(ta, d, 0);
+}
+// the same as iota's oracle entry: at the full grade whatever the caller's grade (9.7 item 6)
+fun check_ty_o(svd, ta, d) {
+  var ch = ld64 G_CHEAP;
+  if ch == 0 { return check_ty(svd, ta, d); }
+  st G_CHEAP, 0;
+  var r = check_ty(svd, ta, d);
+  st G_CHEAP, ch;
+  return r;
+}
+inline fun check_arg_slow(a, f, ta, d) {
+  var r = 0;
+  if (VTAG(ta)) == V_LAMTY {
+    var sv = eval(a, f);
+    r = check_lam(VVD(sv), ta, d);
+  } else { r = cv(ta, d, 0); }
+  if r == 0 { throw Err E_APP; }
+  return 0;
+}
+inline fun check_arg(a, f, ta, d) {
+  if ta == d { return 0; }
+  return check_arg_slow(a, f, ta, d);
+}
+fun check_lam(svd, w, a) {
+  var wa = a;
+  var ta = VTAG(a);
+  if ta != V_PI {
+    if ta == V_LAMTY { return conv_pi(w, a); }
+    wa = whnf(a);
+  }
+  // the verdict memo (the model's `chk`, keyed by the closure's lambda-type and the reduced type)
+  // encloses everything below: a type that is no Pi and a failed domain comparison are recorded
+  var lvl = VVD(wa);
+  if (VVD(w)) >+ lvl { lvl = VVD(w); }
+  var key = (w << 32) | wa;
+  var m = tab_get(T_CHKM, key);
+  if m { return m & 1; }
+  if (VTAG(wa)) != V_PI { tab_put(T_CHKM, key, (lvl + 1) << 1); return 0; }
+  var d = pi_dom(w);
+  var d2 = pi_dom(wa);
+  if d != d2 { var ok = cv(d, d2, 0); if ok == 0 { tab_put(T_CHKM, key, (lvl + 1) << 1); return 0; } }
+  var x = fresh(lvl, d);
+  var body = NB(VA(w));
+  var f2 = fr_open(body, VB(w), x);
+  // (the body at the full grade always: 9.7 item 6; the flag is clear here, see `conv`)
+  var tb = infer(body, f2, 1);
+  var cod = pi_cod(wa, x);
+  var r = 1;
+  if tb != cod {
+    // (the first argument, a depth, is not read)
+    if (VTAG(tb)) == V_LAMTY { r = check_lam(0, tb, cod); } else { r = cv(tb, cod, 0); }
+  }
+  tab_put(T_CHKM, key, ((lvl + 1) << 1) | r);
+  return r;
+}
+fun conv_pi(a, b) {
+  var da = pi_dom(a);
+  var db = pi_dom(b);
+  var ok = cv(da, db, 0);
+  if ok == 0 { return 0; }
+  var l = VVD(a);
+  if (VVD(b)) >+ l { l = VVD(b); }
+  var x = fresh(l, db);
+  var ca = pi_cod(a, x);
+  var cb = pi_cod(b, x);
+  return cv(ca, cb, 0);
+}
+fun conv_lamty(a, b) {
+  var ta = VTAG(a);
+  if ta == V_LAMTY {
+    if (VTAG(b)) == V_LAMTY { return conv_pi(a, b); }
+    return check_lam(0, a, b);
+  }
+  return check_lam(0, b, a);
+}
+
+fun infer_app_step(ft, a, f, full, og) {
+  var w = ensure_pi(ft);
+  if full {
+    var ta = infer(a, f, 1);
+    var d = pi_dom(w);
+    check_arg(a, f, ta, d);
+  }
+  // the argument is evaluated when the codomain mentions its variable, and ALWAYS at a lambda type of
+  // the full walk (the model's walkLam2 / L1 walkPS: the pair (level, argument) always enters sigma)
+  var va = 0;
+  var need = NM1(NB(VA(w)));
+  if (VTAG(w)) == V_LAMTY { if (ld64 G_CHEAP) == 0 { need = 1; } }
+  if need { va = eval(a, f); }
+  return pi_cod_walk(w, va, og);
+}
+// block at b (4-aligned only: 32-bit accesses): [0] pk, [8] pn, [16] pf, [24..88) pbuf (16 u32), [88..104) the walk's origin, then the argument nodes
+inline fun infer_app(n, f, full) {
+  var b = ld64 G_SS;
+  var cnt = 0;
+  var h = n;
+  while (NTAG(h)) == N_APP {
+    if (b + 104 + (cnt << 2)) >+ SSEND { throw Err E_CAP; }
+    st32 b + 104 + (cnt << 2), NB(h); cnt = cnt + 1; h = NA(h);
+  }
+  st G_SS, (b + 104 + (cnt << 2) + 7) & 0xFFFFFFFFFFFFFFF8;
+  //#C iapp_calls
+  //#C iapp_args += cnt
+  //#C iapp_full += full
+  var t = infer(h, f, full);
+  var og = b + 88;
+  st32 og, 0;
+  var lsp0 = ld64 G_LSPN;
+  var walk = 0;
+  if full { if (ld64 G_CHEAP) == 0 { walk = 1; } }
+  if walk { if (VTAG(t)) == V_LAMTY { if (NTAG(h)) == N_BVAR {
+    // the walk starts from the origin stored with the head's type (key: the SUBJECT)
+    var hv = fr_lookup(f, NA(h));
+    og_of_subject(hv, t, og);
+  } } }
+  var tel = 0;
+  var i = cnt;
+  while i {
+    i = i - 1;
+    var a = ld32 (b + 104 + (i << 2));
+    if tel {
+      var pn = ld32 (b + 8);
+      var stop = 0;
+      if (NTAG(pn)) != N_PI { stop = 1; } else {
+        if NMOVF(NB(pn)) { stop = 1; }
+        if (ld32 b) >=+ 16 { stop = 1; }
+      }
+      if stop {
+        if full { t = evalw_n(pn, ld32 (b + 16), b + 24, ld32 b); } else { t = eval_n(pn, ld32 (b + 16), b + 24, ld32 b); }
+        tel = 0;
+      }
+    }
+    if tel == 0 {
+      var w = ensure_pi(t);
+      if (VTAG(w)) == V_PI {
+        var wn = VA(w);
+        if (NMOVF(wn)) == 0 { if (NMOVF(NB(wn))) == 0 {
+          tel = 1; st32 b, 0; st32 b + 8, wn; st32 b + 16, VB(w);
+        } }
+      }
+      if tel == 0 { //#C iapp_step
+        t = infer_app_step(w, a, f, full, og); continue; }
+    }
+    var pn = ld32 (b + 8);
+    if full {
+      var ta = infer(a, f, 1);
+      var d = eval_n(NA(pn), ld32 (b + 16), b + 24, ld32 b);
+      check_arg(a, f, ta, d);
+    }
+    var va = 0;
+    var nb = NB(pn);
+    if NM1(nb) { va = eval(a, f); }
+    var pk = ld32 b;
+    st32 b + 24 + (pk << 2), va;
+    st32 b, pk + 1;
+    st32 b + 8, nb;
+  }
+  if tel {
+    if full { t = evalw_n(ld32 (b + 8), ld32 (b + 16), b + 24, ld32 b); } else { t = eval_n(ld32 (b + 8), ld32 (b + 16), b + 24, ld32 b); }
+  }
+  // the walk returns the origin it ends with: stored next to the type of (n, f)
+  var keep = 0;
+  if walk { if ld32 og { if (ld32 og) == t { keep = 1; } } }
+  if keep { og_store((f << 32) | n, og, lsp0); } else { st G_LSPN, lsp0; }
+  st G_SS, b;
+  return t;
+}
+fun check_proj_guard(hval, t, us, idx) {
+  var key = (hval << 32) | (idx + 1);
+  var g0 = tab_get(T_GUARD, key);
+  if g0 { return 0; }
+  if (CKIND(t)) != K_IND { throw Err E_PROP; }
+  if (LLLEN(us)) != (CNLPS(t)) { throw Err E_PROP; }
+  var rs = CRESSORT(t);
+  var gs = 0; var may = 0;
+  if rs != NONE32 {
+    var inst = inst_mk(CLPS(t), us);
+    gs = linst(rs, inst);
+    var nz = lv_never_zero(gs);
+    if nz == 0 { may = 1; }
+  } else {
+    var s = former_sort_walk(t, us);
+    if s == 0 { throw Err E_PROJ; }
+    gs = s - 1;
+    var nz = lv_never_zero(gs);
+    if nz == 0 { may = 1; }
+  }
+  if may {
+    var ctor = CTCTOR(t); var np = CTNP(t);
+    if (CKIND(ctor)) == K_NONE { throw Err E_PROP; }
+    if (LLLEN(us)) != (CNLPS(ctor)) { throw Err E_PROP; }
+    var inst = inst_mk(CLPS(ctor), us);
+    var fr = fr_root(inst);
+    var ct = eval(CTY(ctor), fr);
+    var lvl = 0;
+    while lvl <+ np {
+      if (VTAG(ct)) != V_PI { throw Err E_PROP; }
+      var d = pi_dom(ct);
+      var x = fresh(lvl, d);
+      lvl = lvl + 1;
+      ct = pi_cod(ct, x);
+    }
+    var rows = ld64 G_SS;
+    if (rows + (idx << 2)) >+ SSEND { throw Err E_CAP; }
+    st G_SS, rows + (((idx + 2) << 2) & 0xFFFFFFF8) + 8;
+    var nr = 0;
+    var k = idx;
+    while 1 {
+      if (VTAG(ct)) != V_PI { throw Err E_PROP; }
+      var d = pi_dom(ct);
+      if k == 0 { st32 rows + (nr << 2), d; nr = nr + 1; break; }
+      if NM1(NB(VA(ct))) { st32 rows + (nr << 2), d; nr = nr + 1; }
+      var x = fresh(lvl, d);
+      lvl = lvl + 1;
+      ct = pi_cod(ct, x);
+      k = k - 1;
+    }
+    k = 0;
+    while k <+ nr {
+      var td = infer_val_p(ld32 (rows + (k << 2)));
+      var w = whnf(td);
+      if (VTAG(w)) != V_SORT { throw Err E_SORT; }
+      var ok = lv_zero_where_zero(gs, VA(w));
+      if ok == 0 { throw Err E_PROP; }
+      k = k + 1;
+    }
+    st G_SS, rows;
+  }
+  tab_put(T_GUARD, key, 1 + may);
+  return 0;
+}
+fun infer_proj(sn, i, tp, subj) {
+  var te = whnf(tp);
+  var h = head_of(te);
+  if (VTAG(h)) != V_CONST { throw Err E_PROJ; }
+  var t = VA(h);
+  var na = nargs_of(te);
+  if ((CFLAGS(t)) & CF_TBL) == 0 { throw Err E_PROJ; }
+  if i >=+ (CTNBODIES(t)) { throw Err E_PROJ; }
+  var body = CX((CTBODIES(t)) + i);
+  if t != sn { throw Err E_PROJ; }
+  if na != (CTNP(t)) { throw Err E_PROJ; }
+  if (LLLEN(VB(h))) != (LLLEN(CTLPS(t))) { throw Err E_PROJ; }
+  check_proj_guard(h, t, VB(h), i);
+  var b = ld64 G_SS;
+  if (b + (na << 2)) >+ SSEND { throw Err E_CAP; }
+  st G_SS, b + (((na + 2) << 2) & 0xFFFFFFF8) + 8;
+  { var k = 0; var src = (VA(te)) << 2;
+    while k <+ na { st32 b + (k << 2), ld32 (src + (k << 2)); k = k + 1; } };
+  st32 b + (na << 2), subj;
+  var inst = inst_mk(CTLPS(t), VB(h));
+  var fr = fr_build(inst, b, na + 1, body);
+  st G_SS, b;
+  return eval(body, fr);
+}
+
+// the type of node n under env; full also checks every subterm
+fun infer(n, env, full) {
+  var q = n << 4;
+  var t = ld8 (q + 12);
+  //#CC st (GLOB + 0x103800) + (((full << 4) | t) << 3), (ld64 ((GLOB + 0x103800) + (((full << 4) | t) << 3))) + 1;
+  if t <=+ N_CONST {
+    if t == N_BVAR {
+      var v = fr_lookup(env, ld32 q);
+      if v == 0 { throw Err E_LOOSE; }
+      return infer_val(v);
+    }
+    if t == N_SORT {
+      var l = linst(ld32 q, FINST(env));
+      var s = lv_mk(L_SUCC, l, 0);
+      return intern(V_SORT, s, 0, 0);
+    }
+    var v = eval(n, env);
+    return infer_val(v);
+  }
+  if t >=+ N_NAT { if t != N_PROJ {
+    if t <=+ N_BIG { return nat_type(); }
+    if t == N_STR { return str_type(); }
+    return bytes_type();
+  } }
+  var f = fr_for(env, n);
+  var key = (f << 32) | n;
+  // one table per grade (the model's `tyf` at the node's key; the cheap grade has its own)
+  var ty = 0;
+  if full {
+    // T_TYT: the frame's own cell (00_defs.pk), else the table
+    var mn = ld32 ((f << 3) + 24);
+    var r = 0;
+    if mn == n { r = ld32 ((f << 3) + 32); //#C infer_tyt_own
+    } else { if mn { r = memo_row(key); if r { r = ld32 (r + 12); } } }
+    if r { //#C infer_tyt_hit
+      return r; } }
+  else {
+    // the cheap grade is strict: a redex is typed through its value, whose own column is the memo
+    if t == N_LAM { throw Err E_FN; }
+    if (t == N_APP) | (t == N_LET) { var v = eval(n, f); return infer_val_io(v); }
+    ty = tab_get(T_TYI, key); if ty { //#C infer_tyi_hit
+      return ty; }
+  }
+  //#CC st (GLOB + 0x103900) + (((full << 4) | t) << 3), (ld64 ((GLOB + 0x103900) + (((full << 4) | t) << 3))) + 1;
+  if t == N_APP { ty = infer_app(n, f, full); }
+  else {
+    if t == N_LAM {
+      var dn = ld32 q; var bn = ld32 (q + 4);
+      var dt = infer(dn, f, 1);
+      ensure_sort(dt);
+      var d = eval(dn, f);
+      var x = fresh(FVD(f), d);
+      var f2 = fr_open(bn, f, x);
+      infer(bn, f2, 1);
+      ty = intern(V_LAMTY, n, f, 0);
+    } else {
+      if t == N_PI {
+        var dn = ld32 q; var bn = ld32 (q + 4);
+        var dt = infer(dn, f, full);
+        var u1 = ensure_sort(dt);
+        var d = eval(dn, f);
+        var x = fresh(FVD(f), d);
+        var f2 = fr_open(bn, f, x);
+        var bt = infer(bn, f2, full);
+        var u2 = ensure_sort(bt);
+        var l = lv_mk(L_IMAX, u1, u2);
+        ty = intern(V_SORT, l, 0, 0);
+      } else {
+        if t == N_LET {
+          var tn = ld32 q; var vn = ld32 (q + 4);
+          var tt = infer(tn, f, 1);
+          ensure_sort(tt);
+          var vt = infer(vn, f, 1);
+          var dty = eval(tn, f);
+          var ok = 0;
+          if (VTAG(vt)) == V_LAMTY { ok = check_lam(0, vt, dty); } else { ok = cv(vt, dty, 0); }
+          if ok == 0 { throw Err E_LET; }
+          var vv = eval(vn, f);
+          var cn = NC(n);
+          var f2 = fr_open(cn, f, vv);
+          ty = infer(cn, f2, 1);
+        } else {
+          // N_PROJ
+          var sn = ld32 (q + 4);
+          var tp = infer(sn, f, full);
+          var subj = eval(sn, f);
+          ty = infer_proj(NA(n), NC(n), tp, subj);
+        }
+      }
+    }
+  }
+  if full {
+    // an inference of the same subject inside this one has stored its type: that entry stays
+    var u = tyt_get(key);
+    if u { return u; }
+    var fq = f << 3;
+    var mn = ld32 (fq + 24);
+    if mn == 0 { st32 fq + 24, n; mn = n; }
+    if mn == n { st32 fq + 32, ty; //#C infer_tyt_put_own
+    } else { memo_put(key, 12, ty); }
+  } else { tab_put(T_TYI, key, ty); }
+  return ty;
+}
+// the type of the spine type t applied to the n values at args
+fun tel_apply(t, args, n) {
+  var i = 0;
+  while i <+ n {
+    var w = ensure_pi(t);
+    var j = 0;
+    if (VTAG(w)) == V_PI {
+      var pn = VA(w);
+      if (NMOVF(pn)) == 0 {
+        while 1 {
+          if (NTAG(pn)) != N_PI { break; }
+          if (i + j) >=+ n { break; }
+          if NMOVF(NB(pn)) { break; }
+          pn = NB(pn); j = j + 1;
+        }
+        if j { t = eval_n(pn, VB(w), args + (i << 2), j); i = i + j; }
+      }
+    }
+    if j == 0 { t = pi_cod(w, ld32 (args + (i << 2))); i = i + 1; }
+  }
+  return t;
+}
+// the type of a sort, constant, variable or literal value: computed, no memo read
+fun infer_atom(v, tg) {
+  if tg == V_SORT { var s = lv_mk(L_SUCC, VA(v), 0); return intern(V_SORT, s, 0, 0); }
+  if tg == V_CONST { return const_type(VA(v), VB(v)); }
+  if tg == V_VAR { return VB(v); }
+  if tg <=+ V_BIG { return nat_type(); }
+  if tg == V_STR { return str_type(); }
+  return bytes_type();
+}
+fun infer_val_io(v) {
+  var m = VTY(v);
+  //#C ivio_calls
+  if m { //#C ivio_hit
+    return m; }
+  var tg = VTAG(v);
+  var t = 0;
+  if tg <=+ V_VAR { t = infer_atom(v, tg); } else {
+    if tg == V_LAM { throw Err E_FN; }
+    if tg == V_THUNK {
+      var n0 = VA(v);
+      var ht = 0;
+      if (NTAG(n0)) == N_APP {
+        // the head of the spine is a field of the node
+        var hv = eval(NC(n0), VB(v));
+        ht = VTAG(hv);
+        if ht != V_LAM { if ht != V_THUNK { throw Err E_FN; } }
+      } else { if (NTAG(n0)) != N_LET { throw Err E_FN; } }
+      var r = whnf_core(v);
+      if r == v { throw Err E_INTERNAL; }
+      // at a head that evaluated to a thunk the result must be neutral by tag (the model's
+      // `neutTag2`: no lambda closure, no thunk, a spine only over an atom or projection head);
+      // an internal error, not a verdict
+      if ht == V_THUNK { //#C ivio_neut
+        var rt = VTAG(r);
+        if (rt == V_LAM) | (rt == V_THUNK) { throw Err E_INTERNAL; }
+        if rt == V_APP { var hk = VTAG(VHEAD(r)); if hk >+ V_VAR { if hk != V_PROJ { throw Err E_INTERNAL; } } }
+      }
+      t = infer_val_io(r);
+    } else { if tg == V_PI {
+      // the memo is the node's (T_TYI); the column stays 0
+      return infer(VA(v), VB(v), 0);
+    }
+    else { if tg == V_LAMTY {
+      var d = pi_dom(v);
+      var dt = infer_val(d);
+      var u1 = ensure_sort(dt);
+      var xv = fresh(VVD(v), d);
+      var c = pi_cod(v, xv);
+      var ct = infer_val(c);
+      var u2 = ensure_sort(ct);
+      var l = lv_mk(L_IMAX, u1, u2);
+      t = intern(V_SORT, l, 0, 0);
+    } else { if tg == V_APP {
+      // the head of a spine is a constant, variable, projection, sort or literal (the model's
+      // test before it types the head); an internal error, not a verdict
+      //#C ivio_spine
+      { var hk = VTAG(VHEAD(v)); if hk >+ V_VAR { if hk != V_PROJ { throw Err E_INTERNAL; } } };
+      var th = infer_val(VHEAD(v));
+      t = tel_apply(th, (VA(v)) << 2, VNARGS(v));
+    } else {
+      // V_PROJ
+      var tp = infer_val(VB(v));
+      t = infer_proj(VA(v), VHEAD(v), tp, VB(v));
+    } } } }
+  }
+  st32 (v << 4) + 8, t;
+  return t;
+}
+// (called with the cheap flag clear)
+fun infer_val_full_x(v) {
+  // the full grade's own column (the model's `tyf`); the cheap column is neither read nor written
+  //#C ivf_calls
+  { var m = VTYF(v); if m { //#C ivf_hit
+      return m; } };
+  var tg = VTAG(v);
+  var t = 0;
+  if tg <+ V_LAM { t = infer_atom(v, tg); }
+  else { if (tg == V_THUNK) | ((tg == V_PI) | (tg == V_LAM)) { t = infer(VA(v), VB(v), 1); }
+  else { if tg == V_APP {
+    var o = VORG(v);
+    var viaorg = 0;
+    if o { var e = ev_get(o); if e == v { viaorg = 1; } }
+    // the origin's frame may not be deeper than the value (the model's `orgOf`; as in same_closure)
+    if viaorg { //#C ivf_org
+      if (FVD(o >>> 32)) >+ (VVD(v)) { viaorg = 0; //#C ivf_org_deep
+        //#CC if NMOVF(o & 0xFFFFFFFF) {
+        //#C ivf_org_deep_ovf
+        //#CC }
+      } }
+    if viaorg {
+      t = infer(o & 0xFFFFFFFF, o >>> 32, 1);
+      // the origin of the type goes with it to the value's own key
+      if (VTAG(t)) == V_LAMTY {
+        var n = o & 0xFFFFFFFF;
+        var f = fr_for(o >>> 32, n);
+        var ri = tab_get(T_TYO, (f << 32) | n);
+        if ri { if (VTYF(v)) == 0 { tab_put(T_TYO, (v << 32) | NONE32, ri); } }
+      }
+    } else {
+      t = infer_val_full_x(VHEAD(v));
+      var og = ld64 G_SS;
+      if og >+ SSEND { throw Err E_CAP; }
+      st G_SS, og + 16;
+      st32 og, 0;
+      var lsp0 = ld64 G_LSPN;
+      if (VTAG(t)) == V_LAMTY { og_of_subject(VHEAD(v), t, og); }
+      var k = 0; var na = VNARGS(v);
+      while k <+ na {
+        var a = ld32 (((VA(v)) + k) << 2);
+        var w = ensure_pi(t);
+        var ta = infer_val_full_x(a);
+        var d = pi_dom(w);
+        if ta != d { var ok = check_ty(VVD(a), ta, d); if ok == 0 { throw Err E_APP; } }
+        t = pi_cod_walk(w, a, og);
+        k = k + 1;
+      }
+      var keep = 0;
+      if ld32 og { if (ld32 og) == t { keep = 1; } }
+      if keep { og_store((v << 32) | NONE32, og, lsp0); } else { st G_LSPN, lsp0; }
+      st G_SS, og;
+    }
+  } else { if tg == V_PROJ {
+    var tp = infer_val_full_x(VB(v));
+    t = infer_proj(VA(v), VHEAD(v), tp, VB(v));
+  } else {
+    // V_LAMTY
+    infer(VA(v), VB(v), 1);
+    t = infer_val_io(v);
+  } } } }
+  // (as in `infer`: an entry stored meanwhile stays)
+  { var m = VTYF(v); if m { return m; } };
+  st32 TYFB + (v << 2), t;
+  return t;
+}
+
+// ------------------------------------------------------------ proof readers (1 proof, 2 not, 0 unknown)
+#macro ZCLASS(l) (2 - (((ld8 (LVB + (l << 4) + 9)) >>> 1) & 1))
+fun head_type_class(i, ls, n) {
+  if (CKIND(i)) == K_NONE { return 0; }
+  var ar = CARITY(i);
+  if (LLLEN(ls)) != (CNLPS(i)) { return 0; }
+  if n >+ ar { return 0; }
+  var u = 0;
+  if n == ar {
+    u = CRESSORT(i);
+    if u == NONE32 { return 0; }
+  } else {
+    var t = CTY(i);
+    while n { t = NB(t); n = n - 1; }
+    if (NTAG(t)) != N_SORT { return 0; }
+    u = NA(t);
+  }
+  var inst = inst_mk(CLPS(i), ls);
+  var l = linst(u, inst);
+  return ZCLASS(l);
+}
+fun var_applied_class(ty, n) {
+  var tg = VTAG(ty);
+  if tg == V_SORT { if n == 0 { return ZCLASS(VA(ty)); } }
+  if tg != V_PI { return 0; }
+  var t = VA(ty);
+  while n {
+    if (NTAG(t)) != N_PI { return 0; }
+    t = NB(t); n = n - 1;
+  }
+  if (NTAG(t)) != N_SORT { return 0; }
+  var l = linst(NA(t), FINST(VB(ty)));
+  return ZCLASS(l);
+}
+fun applied_type_class(v, n) {
+  var tg = VTAG(v);
+  if tg == V_CONST { return head_type_class(VA(v), VB(v), n); }
+  if tg == V_APP {
+    var h = VHEAD(v);
+    var ht = VTAG(h);
+    if ht == V_CONST { return head_type_class(VA(h), VB(h), n + (VNARGS(v))); }
+    if ht == V_VAR { return var_applied_class(VB(h), n + (VNARGS(v))); }
+    return 0;
+  }
+  if tg == V_VAR { return var_applied_class(VB(v), n); }
+  if n { return 0; }
+  if tg == V_SORT { return 2; }
+  if tg == V_PI { return type_class_node(VA(v), VA(v), FINST(VB(v)), VB(v)); }
+  if tg == V_THUNK { if (NTAG(VA(v))) == N_APP { return type_class_node(VA(v), VA(v), FINST(VB(v)), VB(v)); } }
+  return 0;
+}
+fun type_class_node(root, t, inst, fr) {
+  var d = 0;
+  while (NTAG(t)) == N_PI { t = NB(t); d = d + 1; }
+  if (NTAG(t)) == N_SORT { return 2; }
+  var n = 0;
+  var h = t;
+  while (NTAG(h)) == N_APP { h = NA(h); n = n + 1; }
+  var ht = NTAG(h);
+  if ht == N_CONST {
+    var ls = lsinst(NB(h), inst);
+    return head_type_class(NA(h), ls, n);
+  }
+  if ht == N_BVAR {
+    var i = NA(h);
+    if i <+ d {
+      var r = root; var k = d - 1 - i;
+      while k { r = NB(r); k = k - 1; }
+      var dm = NA(r);
+      while n {
+        if (NTAG(dm)) != N_PI { return 0; }
+        dm = NB(dm); n = n - 1;
+      }
+      if (NTAG(dm)) != N_SORT { return 0; }
+      var l = linst(NA(dm), inst);
+      return ZCLASS(l);
+    }
+    if fr {
+      var v = fr_lookup(fr, i - d);
+      if v == 0 { return 0; }
+      return applied_type_class(v, n);
+    }
+  }
+  return 0;
+}
+fun proj_class(s, i) {
+  if ((CFLAGS(s)) & CF_TBL) == 0 { return 0; }
+  if i >=+ (CTNF(s)) { return 0; }
+  if i >=+ (CTNBODIES(s)) { return 0; }
+  var t = CX((CTBODIES(s)) + i);
+  if t == 0 { return 0; }
+  while (NTAG(t)) == N_PI { t = NB(t); }
+  if (NTAG(t)) == N_SORT { return 2; }
+  var n = 0;
+  while (NTAG(t)) == N_APP { t = NA(t); n = n + 1; }
+  if (NTAG(t)) == N_CONST {
+    var c = NA(t);
+    if (CKIND(c)) != K_NONE { if n == (CARITY(c)) {
+      var rs = CRESSORT(c);
+      if rs != NONE32 { var nz = lv_never_zero(rs); if nz { return 2; } }
+    } }
+  }
+  return 0;
+}
+fun const_class(c, us) {
+  if (CKIND(c)) == K_NONE { return 0; }
+  var nl = CNLPS(c);
+  if (LLLEN(us)) != nl { return 0; }
+  if nl == 0 { var s = CPD(c); if s { return s - 1; } }
+  var inst = inst_mk(CLPS(c), us);
+  var r = type_class_node(CTY(c), CTY(c), inst, 0);
+  if nl == 0 { var cr = c_row(c); st8 cr + 2, r + 1; }
+  return r;
+}
+fun term_class_node(n, fr) {
+  var d = 0;
+  while 1 {
+    var t = NTAG(n);
+    if t == N_APP { n = NA(n); }
+    else { if t == N_LAM { n = NB(n); d = d + 1; }
+    else { if t == N_LET { n = NC(n); d = d + 1; }
+    else {
+      if t == N_CONST {
+        var ls = lsinst(NB(n), FINST(fr));
+        return const_class(NA(n), ls);
+      }
+      if t == N_BVAR {
+        if (NA(n)) <+ d { return 0; }
+        var v = fr_lookup(fr, (NA(n)) - d);
+        if v == 0 { return 0; }
+        return fast_class(v);
+      }
+      if t == N_PROJ { return proj_class(NA(n), NC(n)); }
+      return 2;
+    } } }
+  }
+  return 0;
+}
+inline fun fast_class(v) {
+  var fl = VFLAGS(v);
+  if fl & VF_CLASS { return fl & VF_CLASS; }
+  var tg = VTAG(v);
+  var r = 0;
+  if tg <=+ V_BYTES { r = 2; }
+  else { if tg == V_CONST { r = const_class(VA(v), VB(v)); }
+  else { if tg == V_APP { r = fast_class(VHEAD(v)); }
+  else { if tg == V_VAR { r = applied_type_class(VB(v), 0); }
+  else { if tg == V_PROJ { r = proj_class(VA(v), VHEAD(v)); }
+  else { if (tg == V_PI) | (tg == V_LAMTY) { r = 2; }
+  else { r = term_class_node(VA(v), VB(v)); } } } } } }
+  if r { st8 (v << 5) + 21, (VFLAGS(v)) | r; }
+  return r;
+}
+fun is_prop_sort(tt) {
+  var w = whnf(tt);
+  if (VTAG(w)) != V_SORT { return 0; }
+  return lv_eq(VA(w), 0);
+}
+fun is_prop_type_full(t) {
+  var tt = infer_val_full(t);
+  if (VTAG(tt)) == V_LAMTY { return 0; }
+  return is_prop_sort(tt);
+}
+fun is_proof_full(v) {
+  var fl = VFLAGS(v);
+  if fl & VF_PRF { return (fl >>> 5) & 1; }
+  var r = 1;
+  if (VTAG(v)) == V_LAM { r = 0; }
+  else {
+    var v1 = whnf_core(v);
+    if (VTAG(v1)) == V_LAM { r = 0; }
+    else {
+      var saved = ld64 G_CHEAP;
+      st G_CHEAP, 1;
+      var t = infer_val_io(v1);
+      if (VTAG(t)) == V_LAMTY { r = 0; }
+      else { var tt = infer_val_io(t); r = is_prop_sort(tt); }
+      st G_CHEAP, saved;
+    }
+  }
+  if r {
+    var t = infer_val_full(v);
+    if (VTAG(t)) == V_LAMTY { r = 0; }
+    else {
+      var tt = infer_val_full(t);
+      if (VTAG(tt)) == V_LAMTY { r = 0; } else { r = is_prop_sort(tt); }
+    }
+  }
+  // (a verdict stored meanwhile by a nested call is replaced, as in the model)
+  st8 (v << 5) + 21, ((VFLAGS(v)) & 0xDF) | VF_PRF | (r << 5);
+  return r;
+}
+// readProof2 (PROOF-ARCH 20.3) computed by the node / value readers, then the memo, the filter, the full rows
+inline fun is_proof(v) {
+  var c = fast_class(v);
+  if c == 1 { return 1; }
+  if c == 2 { return 0; }
+  return is_proof_full(v);
+}

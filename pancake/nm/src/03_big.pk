@@ -1,0 +1,656 @@
+// Natural numbers of any size (bignums).  UNVERIFIED.  No GMP, no FFI: everything here is Pancake.
+//
+// ---------------------------------------------------------------------------------------------
+// A NUMBER is one word:   x <+ 2^32            the small number x
+//                         2^32 | b             the stored bignum with id b (1 <= b < BG_MAXID)
+// A stored bignum is canonical (its top limb is not zero) and at least 2^32 (two limbs or more);
+// a number below 2^32 is never stored.  The store is hash-consed, so EQUAL NUMBERS ARE EQUAL WORDS.
+// The engine keeps a bignum as N_BIG node / V_BIG value with field a = b.
+//
+// Store (permanent, append-only; nothing is ever freed or changed):
+//   row   16 B at BGI + (b << 4):  limb offset u64 (0), limb count u32 (8), hash u32 (12)
+//   limbs u32, little endian (least significant first), at BGL + (offset << 2)
+//   T_BIG ITab (01_tab.pk): slots (hash32 << 32) | b, by content
+//   G_BGN next id (ids start at 1), G_BGLP pool fill in limbs
+// Regions:
+//   BGI  = FEB + 28 GiB            256 MiB   rows       (BG_MAXID = 2^24 ids)
+//   BGS  = BGI + 256 MiB           8 scratch slots BGS0 .. BGS7 of BG_SLOT = 128 MiB + 4 KiB
+//                                  (a slot holds BG_MAXL + 1024 limbs); ends below FEB + 30 GiB
+//   BGL  = GLOB + 232 GiB          16 GiB    limb pool  (BG_MAXPOOL = 2^32 limbs); the runtime maps
+//                                  up to GLOB + 248 GiB for it (rt/ffi.c MEM_END_DEFAULT)
+// (BGI and BGS are in the front end's block above FE_RWS, [FEB + 28 GiB, FEB + 32 GiB).)
+// Every result of an operation the engine performs stays in the pool, also the intermediate
+// results of a computation inside a checked term: the arena file gf3-matrix-product computes
+// 50,000 numbers of 16,000 limbs on average in one record and holds 3.3 GB there.  Beyond the
+// pool or the ids: E_CAP.
+// Scratch slots (an operation's working numbers live here; only RESULTS are interned):
+//   BGS0, BGS1  bg_divmod_raw: normalised dividend / divisor;  bg_print: working copy / digits
+//   BGS2        results (and the quotient);  BGS3 remainder
+//   BGS4, BGS5  pow: the running power (alternating);  gcd: the pair;  BGS6 pow: odd part of the
+//               base, gcd: the next remainder
+// Capacity: a number has at most BG_MAXL = 2^25 limbs (2^30 bits).  A result above that is not a
+// verdict: Err E_CAP.  pow and shiftLeft decide from the operand sizes BEFORE computing
+// (pow: bits(a) * b > 2^30 with a >= 2, b >= 1; shiftLeft: bits(a) + b > 2^30 with a != 0), so
+// 0 ^ b, 1 ^ b and 0 << b are computed whatever b is.
+//
+// Algorithms and cost (n, m = limb counts): add, sub, compare, bitwise, shifts O(n); mul schoolbook
+// O(n m); div / mod Knuth D on 32-bit limbs O((n - m) m) (the 64 / 32 quotient digit comes from a
+// reciprocal of the divisor's top limb, Moeller-Granlund; the reciprocal itself by 32 shift-subtract
+// steps, once per division), a divisor that is a power of two by shifting; gcd Euclid O(n m);
+// pow left-to-right square and multiply on the odd part of the base, O(M(result));
+// decimal parse and print O(n^2).  No Karatsuba, no subquadratic division or radix conversion.
+// ---------------------------------------------------------------------------------------------
+#define BGI (FEB + 28 * GIB)
+#define BG_SLOT 0x8001000
+#define BGS (BGI + 0x10000000)
+#define BGS0 (BGS)
+#define BGS1 (BGS + 1 * BG_SLOT)
+#define BGS2 (BGS + 2 * BG_SLOT)
+#define BGS3 (BGS + 3 * BG_SLOT)
+#define BGS4 (BGS + 4 * BG_SLOT)
+#define BGS5 (BGS + 5 * BG_SLOT)
+#define BGS6 (BGS + 6 * BG_SLOT)
+#define BGS7 (BGS + 7 * BG_SLOT)
+#define BGL (GLOB + 232 * GIB)
+#define BG_MAXID 0x1000000
+#define BG_MAXPOOL 0x100000000
+#define BG_MAXL 0x2000000
+#define BG_MAXBITS 0x40000000
+#define BG_MAXBYTES 134217728    // con-leche maxNatSizeDefault (bytes) = BG_MAXBITS / 8
+#define E_NATSIZE 20             // the size refusal of a Nat computation (con-leche natOpRefusal / natResultRefused): a reject
+#define BG_BIG 0x100000000
+#define BG_M32 0xFFFFFFFF
+#define T_BIG   (GLOB + 0x14C0)   // ITab: bignums by content
+#define G_BGN   (GLOB + 0x510)    // next bignum id
+#define G_BGLP  (GLOB + 0x518)    // limb pool fill (limbs)
+#define BG_AP   (GLOB + 0x520)    // operand 0: address of its limbs, limb count (bg_ld)
+#define BG_AN   (GLOB + 0x528)
+#define BG_BP   (GLOB + 0x530)    // operand 1
+#define BG_BN   (GLOB + 0x538)
+#define BG_AT   (GLOB + 0x540)    // the limb of a small operand 0 / 1
+#define BG_BT   (GLOB + 0x548)
+#define BG_RN   (GLOB + 0x550)    // bg_divmod_raw: limb count of the remainder
+// statistics (STAT 101 in 99_main.pk): G_BGN, G_BGLP and these
+#define BG_NOPS (GLOB + 0x558)    // engine: literal operations that went through bg_binop / bg_succ
+#define BG_INS  (GLOB + 0x560)    // engine: instructions spent in them
+#define BG_ADDB (GLOB + 0x568)    // Knuth D: add-back steps taken (test coverage)
+#define BG_T0   (GLOB + 0x570)    // instruction counter reading
+
+fun bg_init() {
+  st G_BGN, 1; st G_BGLP, 0;
+  tab_new(T_BIG, 10, 24, 3);
+  return 0;
+}
+
+// bit length of x < 2^32 (0 for 0)
+fun bg_len32(x) {
+  var n = 0;
+  if x >=+ 0x10000 { n = 16; x = x >>> 16; }
+  if x >=+ 0x100 { n = n + 8; x = x >>> 8; }
+  if x >=+ 0x10 { n = n + 4; x = x >>> 4; }
+  if x >=+ 4 { n = n + 2; x = x >>> 2; }
+  if x >=+ 2 { return n + 2; }
+  return n + x;
+}
+
+// ------------------------------------------------------------ store
+// the id of the canonical n-limb number at p (n >= 2, top limb not zero)
+fun bg_intern(p, n) {
+  if n >+ BG_MAXL { throw Err E_CAP; }
+  var h = n * GOLD;
+  { var q = p; var e = p + (n << 2);
+    while q <+ e { h = (((h << 23) | (h >>> 41)) ^ (ld32 q)) * MIX2; q = q + 4; } };
+  h = (h ^ (h >>> 29)) * MIX3;
+  var h32 = h >>> 32;
+  if (ld64 (T_BIG + 24)) >=+ (ld64 (T_BIG + 32)) { itab_grow(T_BIG); }
+  var s = (ld64 T_BIG) + (((h32 << 32) >>> (ld64 (T_BIG + 8))) << 3);
+  while 1 {
+    var x = ld64 s;
+    if x == 0 { break; }
+    if (x >>> 32) == h32 {
+      var id = x & BG_M32;
+      var r = BGI + (id << 4);
+      if (ld32 (r + 8)) == n {
+        var a = BGL + ((ld64 r) << 2); var k = 0; var same = 1;
+        while k <+ (n << 2) { if (ld32 (a + k)) != (ld32 (p + k)) { same = 0; break; } k = k + 4; }
+        if same { return id; }
+      }
+    }
+    s = s + 8;
+    if s == (ld64 (T_BIG + 16)) { s = ld64 T_BIG; }
+  }
+  var id = ld64 G_BGN;
+  var off = ld64 G_BGLP;
+  if id >=+ BG_MAXID { throw Err E_CAP; }
+  if (off + n) >+ BG_MAXPOOL { throw Err E_CAP; }
+  { var a = BGL + (off << 2); var k = 0;
+    while k <+ (n << 2) { st32 a + k, ld32 (p + k); k = k + 4; } };
+  var r = BGI + (id << 4);
+  st r, off; st32 r + 8, n; st32 r + 12, h32;
+  st G_BGN, id + 1; st G_BGLP, off + n;
+  st s, (h32 << 32) | id;
+  st T_BIG + 24, (ld64 (T_BIG + 24)) + 1;
+  return id;
+}
+// Between records (region_reset: no value is alive) the bignums no NODE refers to are dropped when
+// they hold at least 4 MiB of limbs: ids from G_BGKEEP on (nd_new raises G_BGKEEP past the id of
+// every N_BIG node's number; values are the only other holders of ids).  The table is cleared and
+// the kept ids are entered again from their rows; dropped ids and their limb space are reused.
+#define G_BGKEEP (GLOB + 0x588)
+fun bg_trim() {
+  var keep = ld64 G_BGKEEP;
+  if keep == 0 { keep = 1; }
+  var n = ld64 G_BGN;
+  if n <=+ keep { return 0; }
+  var off = ld64 (BGI + (keep << 4));
+  var lp = ld64 G_BGLP;
+  if (lp - off) <+ 0x100000 { return 0; }
+  st G_BGN, keep; st G_BGLP, off;
+  @release(0, 0, BGL + (off << 2), (lp - off) << 2);
+  tab_clear(T_BIG, 12, 3);
+  var id = 1;
+  while id <+ keep {
+    var h32 = ld32 (BGI + (id << 4) + 12);
+    if (ld64 (T_BIG + 24)) >=+ (ld64 (T_BIG + 32)) { itab_grow(T_BIG); }
+    var s = (ld64 T_BIG) + (((h32 << 32) >>> (ld64 (T_BIG + 8))) << 3);
+    while ld64 s { s = s + 8; if s == (ld64 (T_BIG + 16)) { s = ld64 T_BIG; } }
+    st s, (h32 << 32) | id;
+    st T_BIG + 24, (ld64 (T_BIG + 24)) + 1;
+    id = id + 1;
+  }
+  return 0;
+}
+// the number whose n limbs are at p (leading zero limbs allowed)
+fun bg_mk(p, n) {
+  while n { if ld32 (p + ((n - 1) << 2)) { break; } n = n - 1; }
+  if n == 0 { return 0; }
+  if n == 1 { return ld32 p; }
+  var id = bg_intern(p, n);
+  return BG_BIG | id;
+}
+// operand k (0 / 1) := the number x: address of the limbs at BG_AP + 16 k, limb count at BG_AN + 16 k
+// (zero has no limbs)
+fun bg_ld(x, k) {
+  var c = BG_AP + (k << 4);
+  if x >=+ BG_BIG {
+    var r = BGI + ((x & BG_M32) << 4);
+    st c, BGL + ((ld64 r) << 2); st c + 8, ld32 (r + 8);
+    return 0;
+  }
+  var t = BG_AT + (k << 3);
+  st32 t, x; st c, t;
+  if x { st c + 8, 1; } else { st c + 8, 0; }
+  return 0;
+}
+fun bg_from_u64(v) {
+  if v <+ BG_BIG { return v; }
+  // (limbs are always read and written as 32-bit cells)
+  st32 BGS2, v; st32 BGS2 + 4, v >>> 32;
+  return bg_mk(BGS2, 2);
+}
+// number of limbs of a number / its bit length
+fun bg_nlimbs(x) {
+  if x >=+ BG_BIG { return ld32 (BGI + ((x & BG_M32) << 4) + 8); }
+  if x { return 1; }
+  return 0;
+}
+fun bg_bits_raw(p, n) {
+  if n == 0 { return 0; }
+  var l = bg_len32(ld32 (p + ((n - 1) << 2)));
+  return ((n - 1) << 5) + l;
+}
+fun bg_bits(x) {
+  bg_ld(x, 0);
+  return bg_bits_raw(ld64 BG_AP, ld64 BG_AN);
+}
+
+// ------------------------------------------------------------ limb arrays
+fun bg_copy(src, dst, n) {
+  var k = 0; var e = n << 2;
+  while k <+ e { st32 dst + k, ld32 (src + k); k = k + 4; }
+  return 0;
+}
+// canonical a, b: 0 a < b, 1 a = b, 2 a > b
+fun bg_cmp_raw(pa, na, pb, nb) {
+  if na != nb { if na <+ nb { return 0; } return 2; }
+  var k = na << 2;
+  while k {
+    k = k - 4;
+    var x = ld32 (pa + k); var y = ld32 (pb + k);
+    if x != y { if x <+ y { return 0; } return 2; }
+  }
+  return 1;
+}
+// r = a + b, na >= nb; returns the limb count
+fun bg_add_raw(pa, na, pb, nb, pr) {
+  var c = 0; var k = 0; var eb = nb << 2; var ea = na << 2;
+  while k <+ eb { c = c + (ld32 (pa + k)) + (ld32 (pb + k)); st32 pr + k, c; c = c >>> 32; k = k + 4; }
+  while k <+ ea { c = c + (ld32 (pa + k)); st32 pr + k, c; c = c >>> 32; k = k + 4; }
+  if c { st32 pr + k, c; return na + 1; }
+  return na;
+}
+// r = a - b, a >= b (so na >= nb); returns the canonical limb count
+fun bg_sub_raw(pa, na, pb, nb, pr) {
+  var bw = 0; var k = 0; var eb = nb << 2; var ea = na << 2;
+  while k <+ eb { var d = (ld32 (pa + k)) - (ld32 (pb + k)) - bw; st32 pr + k, d; bw = d >>> 63; k = k + 4; }
+  while k <+ ea { var d = (ld32 (pa + k)) - bw; st32 pr + k, d; bw = d >>> 63; k = k + 4; }
+  var n = na;
+  while n { if ld32 (pr + ((n - 1) << 2)) { break; } n = n - 1; }
+  return n;
+}
+// r = a * b (na, nb >= 1; r apart from a and b; a and b may be the same array); returns the limb
+// count (canonical if a and b are)
+fun bg_mul_raw(pa, na, pb, nb, pr) {
+  var e = na << 2;
+  { var k = 0; while k <+ e { st32 pr + k, 0; k = k + 4; } };
+  var i = 0;
+  while i <+ nb {
+    var y = ld32 (pb + (i << 2));
+    var d = pr + (i << 2);
+    var c = 0;
+    if y {
+      var k = 0;
+      // c <= 2^32 - 1, the product <= (2^32 - 1)^2, the limb <= 2^32 - 1: the sum fits 64 bits
+      while k <+ e { c = c + ((ld32 (pa + k)) * y) + (ld32 (d + k)); st32 d + k, c; c = c >>> 32; k = k + 4; }
+    }
+    st32 d + e, c;
+    i = i + 1;
+  }
+  var n = na + nb;
+  if (ld32 (pr + ((n - 1) << 2))) == 0 { n = n - 1; }
+  return n;
+}
+// r = a << s (na >= 1; r apart from a, or r = a when s < 32); returns the limb count
+fun bg_shl_raw(pa, na, s, pr) {
+  var w = s >>> 5; var b = s & 31;
+  var d = pr + (w << 2);
+  var e = na << 2;
+  if b == 0 {
+    // (downwards: r = a + w limbs may not overlap, but keep the order safe for r = a)
+    var k = e;
+    while k { k = k - 4; st32 d + k, ld32 (pa + k); }
+    k = 0;
+    while k <+ (w << 2) { st32 pr + k, 0; k = k + 4; }
+    return na + w;
+  }
+  var c = 0; var k = 0;
+  while k <+ e { var x = ld32 (pa + k); st32 d + k, (x << b) | c; c = x >>> (32 - b); k = k + 4; }
+  st32 d + e, c;
+  k = 0;
+  while k <+ (w << 2) { st32 pr + k, 0; k = k + 4; }
+  if c { return na + w + 1; }
+  return na + w;
+}
+// r = a >> s (r apart from a, or r = a); returns the canonical limb count
+fun bg_shr_raw(pa, na, s, pr) {
+  var w = s >>> 5; var b = s & 31;
+  if w >=+ na { return 0; }
+  var n = na - w; var src = pa + (w << 2);
+  var e = (n - 1) << 2;
+  var k = 0;
+  if b == 0 {
+    while k <=+ e { st32 pr + k, ld32 (src + k); k = k + 4; }
+  } else {
+    var x = ld32 src;
+    while k <+ e { var y = ld32 (src + k + 4); st32 pr + k, (x >>> b) | (y << (32 - b)); x = y; k = k + 4; }
+    st32 pr + k, x >>> b;
+  }
+  while n { if ld32 (pr + ((n - 1) << 2)) { break; } n = n - 1; }
+  return n;
+}
+
+// ------------------------------------------------------------ division
+// the reciprocal of a normalised d (2^31 <= d < 2^32): floor((2^64 - 1) / d) - 2^32.
+// (The top 32 dividend bits give quotient 1, remainder 2^32 - 1 - d; 32 shift-subtract steps follow.)
+fun bg_recip(d) {
+  var q = 0; var r = BG_M32 - d; var i = 32;
+  while i {
+    i = i - 1;
+    r = (r << 1) | 1; q = q << 1;
+    if r >=+ d { r = r - d; q = q | 1; }
+  }
+  return q;
+}
+// (u1 * 2^32 + u0) / d for u1 < d, d normalised, v = bg_recip(d): (quotient << 32) | remainder
+// (Moeller, Granlund: Improved division by invariant integers, algorithm 4, with words of 32 bits)
+fun bg_div21(u1, u0, d, v) {
+  var q = (v * u1) + ((u1 << 32) | u0);
+  var q1 = ((q >>> 32) + 1) & BG_M32;
+  var r = (u0 - (q1 * d)) & BG_M32;
+  if r >+ (q & BG_M32) { q1 = (q1 - 1) & BG_M32; r = (r + d) & BG_M32; }
+  if r >=+ d { q1 = q1 + 1; r = r - d; }
+  return (q1 << 32) | r;
+}
+// q = a / d for one limb d != 0: na quotient limbs at pq (not stripped; pq may be pa); returns the
+// remainder.  The dividend is normalised on the fly.
+fun bg_div1_raw(pa, na, d, pq) {
+  var l = bg_len32(d);
+  var s = 32 - l;
+  var dn = d << s;
+  var v = bg_recip(dn);
+  var k = na << 2;
+  if k == 0 { return 0; }
+  var hi = ld32 (pa + k - 4);
+  var r = hi >>> (32 - s);
+  while k {
+    k = k - 4;
+    var lo = 0;
+    if k { lo = ld32 (pa + k - 4); }
+    var u0 = ((hi << s) | (lo >>> (32 - s))) & BG_M32;
+    var t = bg_div21(r, u0, dn, v);
+    st32 pq + k, t >>> 32;
+    r = t & BG_M32;
+    hi = lo;
+  }
+  return r >>> s;
+}
+// Knuth's algorithm D.  u: na + 1 limbs (the dividend shifted so that the divisor is normalised),
+// v: nb >= 2 limbs, top bit set, na >= nb.  Writes na - nb + 1 quotient limbs at pq (not stripped)
+// and leaves the (shifted) remainder in u[0 .. nb).
+fun bg_knuth(pu, na, pv, nb, pq) {
+  var e = nb << 2;
+  var vt = ld32 (pv + e - 4); var vs = ld32 (pv + e - 8);
+  var v = bg_recip(vt);
+  var j = na - nb + 1;
+  while j {
+    j = j - 1;
+    var uj = pu + (j << 2);
+    var u2 = ld32 (uj + e); var u1 = ld32 (uj + e - 4); var u0 = ld32 (uj + e - 8);
+    var qh = BG_M32; var rh = u1 + vt;
+    if u2 <+ vt {
+      // (bg_div21 inline)
+      var q = (v * u2) + ((u2 << 32) | u1);
+      qh = ((q >>> 32) + 1) & BG_M32;
+      rh = (u1 - (qh * vt)) & BG_M32;
+      if rh >+ (q & BG_M32) { qh = (qh - 1) & BG_M32; rh = (rh + vt) & BG_M32; }
+      if rh >=+ vt { qh = qh + 1; rh = rh - vt; }
+    }
+    while rh <+ BG_BIG {
+      if (qh * vs) <=+ ((rh << 32) | u0) { break; }
+      qh = qh - 1; rh = rh + vt;
+    }
+    // u[j .. j + nb] -= qh * v
+    var c = 0; var bw = 0; var k = 0;
+    while k <+ e {
+      c = c + (qh * (ld32 (pv + k)));
+      var d = (ld32 (uj + k)) - (c & BG_M32) - bw;
+      st32 uj + k, d; bw = d >>> 63; c = c >>> 32; k = k + 4;
+    }
+    var t = u2 - c - bw;
+    st32 uj + e, t;
+    if t >>> 63 {
+      // qh was one too large: add the divisor back
+      qh = qh - 1;
+      st BG_ADDB, (ld64 BG_ADDB) + 1;
+      c = 0; k = 0;
+      while k <+ e { c = c + (ld32 (uj + k)) + (ld32 (pv + k)); st32 uj + k, c; c = c >>> 32; k = k + 4; }
+      st32 uj + e, (ld32 (uj + e)) + c;
+    }
+    st32 pq + (j << 2), qh;
+  }
+  return 0;
+}
+// b = 2^k: k + 1; else 0 (b canonical, nb >= 1)
+fun bg_pow2(pb, nb) {
+  var e = (nb - 1) << 2;
+  var t = ld32 (pb + e);
+  if t & (t - 1) { return 0; }
+  var k = 0;
+  while k <+ e { if ld32 (pb + k) { return 0; } k = k + 4; }
+  var l = bg_len32(t);
+  return ((nb - 1) << 5) + l;
+}
+// a / b and a % b for canonical a, b with b != 0: the quotient at pq (returns its canonical limb
+// count), the remainder at pr (canonical limb count at BG_RN).  pq, pr: apart from a, b, BGS0, BGS1
+// and from each other.
+fun bg_divmod_raw(pa, na, pb, nb, pq, pr) {
+  { var c = bg_cmp_raw(pa, na, pb, nb);
+    if c == 0 { bg_copy(pa, pr, na); st BG_RN, na; return 0; } };
+  { var p2 = bg_pow2(pb, nb);
+    if p2 {
+      var k = p2 - 1;
+      var w = k >>> 5; var b = k & 31;
+      // the remainder: the low k bits
+      bg_copy(pa, pr, w);
+      var n = w;
+      if b { st32 pr + (w << 2), (ld32 (pa + (w << 2))) & ((1 << b) - 1); n = w + 1; }
+      while n { if ld32 (pr + ((n - 1) << 2)) { break; } n = n - 1; }
+      st BG_RN, n;
+      return bg_shr_raw(pa, na, k, pq);
+    } };
+  var nq = 0;
+  if nb == 1 {
+    var r = bg_div1_raw(pa, na, ld32 pb, pq);
+    st32 pr, r;
+    if r { st BG_RN, 1; } else { st BG_RN, 0; }
+    nq = na;
+  } else {
+    var l = bg_len32(ld32 (pb + ((nb - 1) << 2)));
+    var s = 32 - l;
+    var nu = bg_shl_raw(pa, na, s, BGS0);
+    if nu == na { st32 BGS0 + (na << 2), 0; }
+    bg_shl_raw(pb, nb, s, BGS1);
+    bg_knuth(BGS0, na, BGS1, nb, pq);
+    var nr = bg_shr_raw(BGS0, nb, s, pr);
+    st BG_RN, nr;
+    nq = na - nb + 1;
+  }
+  while nq { if ld32 (pq + ((nq - 1) << 2)) { break; } nq = nq - 1; }
+  return nq;
+}
+
+// ------------------------------------------------------------ operations on numbers
+// 0 x < y, 1 x = y, 2 x > y
+fun bg_cmp(x, y) {
+  if x == y { return 1; }
+  if (x | y) <+ BG_BIG { if x <+ y { return 0; } return 2; }
+  if x <+ BG_BIG { return 0; }
+  if y <+ BG_BIG { return 2; }
+  bg_ld(x, 0); bg_ld(y, 1);
+  return bg_cmp_raw(ld64 BG_AP, ld64 BG_AN, ld64 BG_BP, ld64 BG_BN);
+}
+fun bg_add(x, y) {
+  if (x | y) <+ BG_BIG { return bg_from_u64(x + y); }
+  bg_ld(x, 0); bg_ld(y, 1);
+  var n = 0;
+  if (ld64 BG_AN) >=+ (ld64 BG_BN) { n = bg_add_raw(ld64 BG_AP, ld64 BG_AN, ld64 BG_BP, ld64 BG_BN, BGS2); }
+  else { n = bg_add_raw(ld64 BG_BP, ld64 BG_BN, ld64 BG_AP, ld64 BG_AN, BGS2); }
+  // [natResultRefused]: a sum / product above maxNatSize is refused (a REJECT)
+  if n >+ BG_MAXL { throw Err E_NATSIZE; }
+  return bg_mk(BGS2, n);
+}
+// truncated: 0 if x <= y
+fun bg_sub(x, y) {
+  var c = bg_cmp(x, y);
+  if c != 2 { return 0; }
+  if x <+ BG_BIG { return x - y; }
+  bg_ld(x, 0); bg_ld(y, 1);
+  var n = bg_sub_raw(ld64 BG_AP, ld64 BG_AN, ld64 BG_BP, ld64 BG_BN, BGS2);
+  return bg_mk(BGS2, n);
+}
+fun bg_mul(x, y) {
+  if (x | y) <+ BG_BIG { return bg_from_u64(x * y); }
+  if x == 0 { return 0; }
+  if y == 0 { return 0; }
+  bg_ld(x, 0); bg_ld(y, 1);
+  var na = ld64 BG_AN; var nb = ld64 BG_BN;
+  // the product has na + nb - 1 limbs or more
+  if (na + nb) >+ (BG_MAXL + 1) { throw Err E_NATSIZE; }
+  var n = bg_mul_raw(ld64 BG_AP, na, ld64 BG_BP, nb, BGS2);
+  if n >+ BG_MAXL { throw Err E_NATSIZE; }
+  return bg_mk(BGS2, n);
+}
+// rem = 0: x / y (x / 0 = 0); rem = 1: x % y (x % 0 = x)
+fun bg_divmod(x, y, rem) {
+  if y == 0 { if rem { return x; } return 0; }
+  bg_ld(x, 0); bg_ld(y, 1);
+  var nq = bg_divmod_raw(ld64 BG_AP, ld64 BG_AN, ld64 BG_BP, ld64 BG_BN, BGS2, BGS3);
+  if rem { return bg_mk(BGS3, ld64 BG_RN); }
+  return bg_mk(BGS2, nq);
+}
+fun bg_div(x, y) { return bg_divmod(x, y, 0); }
+fun bg_mod(x, y) { return bg_divmod(x, y, 1); }
+// Euclid; gcd(x, 0) = x
+fun bg_gcd(x, y) {
+  if x == 0 { return y; }
+  if y == 0 { return x; }
+  if x == y { return x; }
+  bg_ld(x, 0); bg_ld(y, 1);
+  var pa = BGS4; var na = ld64 BG_AN; var pb = BGS5; var nb = ld64 BG_BN; var pt = BGS6;
+  bg_copy(ld64 BG_AP, pa, na); bg_copy(ld64 BG_BP, pb, nb);
+  while nb {
+    bg_divmod_raw(pa, na, pb, nb, BGS2, pt);
+    var o = pa;
+    pa = pb; na = nb; pb = pt; nb = ld64 BG_RN; pt = o;
+  }
+  return bg_mk(pa, na);
+}
+// x ^ y.  [natOpRefusal .pow] (con-leche Cached/StateC.lean, the official kernel's reduce_pow at
+// maxNatSize = 2^27 bytes): refused (a REJECT, E_NATSIZE) before computing if y does not fit in 32
+// bits, or if x > 1, y != 0 and natSizeBytes x > maxNatSize / y.
+fun bg_pow(x, y) {
+  if y >=+ BG_BIG { throw Err E_NATSIZE; }
+  if y == 0 { return 1; }
+  if x <+ 2 { return x; }
+  bg_ld(x, 0);
+  var pa = ld64 BG_AP; var na = ld64 BG_AN;
+  var bits = bg_bits_raw(pa, na);
+  // natSizeBytes x = 8 * ((bits - 1) / 64 + 1);  s > M / y  iff  s * y > M
+  { var sz = ((((bits - 1) >>> 6) + 1) << 3);
+    if (sz * y) >+ BG_MAXBYTES { throw Err E_NATSIZE; } };
+  if y == 1 { return x; }
+  // x = m * 2^t with m odd: x ^ y = (m ^ y) << (t * y)
+  var w = 0;
+  while (ld32 (pa + (w << 2))) == 0 { w = w + 1; }
+  var t = w << 5;
+  { var lo = ld32 (pa + (w << 2)); while (lo & 1) == 0 { lo = lo >>> 1; t = t + 1; } };
+  var nm = bg_shr_raw(pa, na, t, BGS6);
+  var pr = BGS4; var po = BGS5; var nr = nm;
+  bg_copy(BGS6, pr, nm);
+  var one = 0;
+  if nm == 1 { if (ld32 BGS6) == 1 { one = 1; } }
+  if one == 0 {
+    var i = bg_len32(y);
+    i = i - 1;
+    while i {
+      i = i - 1;
+      nr = bg_mul_raw(pr, nr, pr, nr, po);
+      { var o = pr; pr = po; po = o; };
+      if (y >>> i) & 1 {
+        nr = bg_mul_raw(pr, nr, BGS6, nm, po);
+        var o = pr; pr = po; po = o;
+      }
+    }
+  }
+  var n = bg_shl_raw(pr, nr, t * y, BGS2);
+  return bg_mk(BGS2, n);
+}
+// floor(log2 x); 0 for 0
+fun bg_log2(x) {
+  if x == 0 { return 0; }
+  var b = bg_bits(x);
+  return b - 1;
+}
+// op 0 and, 1 or, 2 xor
+fun bg_bitop(op, x, y) {
+  bg_ld(x, 0); bg_ld(y, 1);
+  var pa = ld64 BG_AP; var na = ld64 BG_AN; var pb = ld64 BG_BP; var nb = ld64 BG_BN;
+  if na <+ nb { var o = pa; pa = pb; pb = o; o = na; na = nb; nb = o; }
+  // na >= nb
+  var k = 0; var eb = nb << 2; var ea = na << 2;
+  if op == 0 {
+    while k <+ eb { st32 BGS2 + k, (ld32 (pa + k)) & (ld32 (pb + k)); k = k + 4; }
+    return bg_mk(BGS2, nb);
+  }
+  if op == 1 { while k <+ eb { st32 BGS2 + k, (ld32 (pa + k)) | (ld32 (pb + k)); k = k + 4; } }
+  else { while k <+ eb { st32 BGS2 + k, (ld32 (pa + k)) ^ (ld32 (pb + k)); k = k + 4; } }
+  while k <+ ea { st32 BGS2 + k, ld32 (pa + k); k = k + 4; }
+  return bg_mk(BGS2, na);
+}
+fun bg_land(x, y) { return bg_bitop(0, x, y); }
+fun bg_lor(x, y) { return bg_bitop(1, x, y); }
+fun bg_xor(x, y) { return bg_bitop(2, x, y); }
+// x << y.  [natOpRefusal .shiftLeft]: refused (E_NATSIZE) before computing if x != 0 and y does not
+// fit in 32 bits or natSizeBytes x + y / 8 + 1 > maxNatSize.
+fun bg_shl(x, y) {
+  if x == 0 { return 0; }
+  if y >=+ BG_BIG { throw Err E_NATSIZE; }
+  bg_ld(x, 0);
+  var pa = ld64 BG_AP; var na = ld64 BG_AN;
+  var bits = bg_bits_raw(pa, na);
+  { var sz = ((((bits - 1) >>> 6) + 1) << 3);
+    if (sz + (y >>> 3) + 1) >+ BG_MAXBYTES { throw Err E_NATSIZE; } };
+  var n = bg_shl_raw(pa, na, y, BGS2);
+  return bg_mk(BGS2, n);
+}
+fun bg_shr(x, y) {
+  // (a number has at most 2^30 bits)
+  if y >+ BG_MAXBITS { return 0; }
+  bg_ld(x, 0);
+  var n = bg_shr_raw(ld64 BG_AP, ld64 BG_AN, y, BGS2);
+  return bg_mk(BGS2, n);
+}
+fun bg_succ(x) { return bg_add(x, 1); }
+fun bg_pred(x) { return bg_sub(x, 1); }
+// The 14 binary operations in the order of G_P_OPS: add sub mul pow beq ble div mod gcd land lor
+// xor shiftLeft shiftRight.  beq and ble return 0 / 1, the others a number.
+fun bg_binop(op, x, y) {
+  if op <+ 4 {
+    if op == 0 { return bg_add(x, y); }
+    if op == 1 { return bg_sub(x, y); }
+    if op == 2 { return bg_mul(x, y); }
+    return bg_pow(x, y);
+  }
+  if op <+ 8 {
+    if op == 4 { return x == y; }
+    if op == 5 { var c = bg_cmp(x, y); return c <+ 2; }
+    if op == 6 { return bg_divmod(x, y, 0); }
+    return bg_divmod(x, y, 1);
+  }
+  if op == 8 { return bg_gcd(x, y); }
+  if op == 12 { return bg_shl(x, y); }
+  if op == 13 { return bg_shr(x, y); }
+  return bg_bitop(op - 9, x, y);
+}
+
+// ------------------------------------------------------------ decimal
+// the number spelled by the len decimal digits at p (leading zeros allowed; the caller has checked
+// that they are digits)
+fun bg_parse(p, len) {
+  var n = 0; var e = p + len;
+  while p <+ e {
+    // the next 9 digits or fewer: r = r * 10^k + chunk
+    var c = 0; var m = 1; var k = 0;
+    while (k <+ 9) & (p <+ e) { c = (c * 10) + ((ld8 p) - 48); m = m * 10; p = p + 1; k = k + 1; }
+    var j = 0; var en = n << 2;
+    while j <+ en { c = c + ((ld32 (BGS2 + j)) * m); st32 BGS2 + j, c; c = c >>> 32; j = j + 4; }
+    if c { st32 BGS2 + en, c; n = n + 1; if n >+ BG_MAXL { throw Err E_CAP; } }
+  }
+  return bg_mk(BGS2, n);
+}
+// the decimal digits of x at buf (no leading zeros; "0" for 0); returns their count.
+// E_CAP above 2^22 limbs (this is for tests and messages).
+fun bg_print(x, buf) {
+  bg_ld(x, 0);
+  var n = ld64 BG_AN;
+  if n == 0 { st8 buf, 48; return 1; }
+  if n >+ 0x400000 { throw Err E_CAP; }
+  bg_copy(ld64 BG_AP, BGS0, n);
+  // 9 digits per division by 10^9, written downwards from the end of BGS1 (= BGS2)
+  var e = BGS2; var q = e;
+  while n {
+    var r = bg_div1_raw(BGS0, n, 1000000000, BGS0);
+    while n { if ld32 (BGS0 + ((n - 1) << 2)) { break; } n = n - 1; }
+    var k = 9;
+    while k {
+      k = k - 1;
+      var t = (r * 0xCCCCCCCD) >>> 35;
+      q = q - 1; st8 q, 48 + (r - (t * 10));
+      r = t;
+    }
+  }
+  while (ld8 q) == 48 { q = q + 1; }
+  var len = e - q; var i = 0;
+  while i <+ len { st8 buf + i, ld8 (q + i); i = i + 1; }
+  return len;
+}

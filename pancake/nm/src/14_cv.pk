@@ -1,0 +1,570 @@
+// Conversion.  Port of nm/cp.rs (`cv` with an optional type value) and the rules of tc.rs it uses.
+
+inline fun pair_hit(d, neg, key, ty) {
+  var p = tab_get(d, key);
+  if p == 0 { return 0; }
+  var t1 = ty + 1;
+  if (p >>> 31) == 0 {
+    if neg { return (ty == 0) | (p == t1); }
+    return (p == 1) | (p == t1);
+  }
+  var q = p & 0x7FFFFFFF;
+  var c = ld32 (PDB + (q << 2));
+  if neg { if ty == 0 { return 1; } }
+  else { if c == 1 { return 1; } if ty == 0 { return 0; } }
+  if c == t1 { return 1; }
+  var x = tab_get(T_PX, (q << 32) | t1);
+  return x != 0;
+}
+inline fun pair_store(d, neg, key, ty) {
+  var t1 = ty + 1;
+  var p = tab_get(d, key);
+  if p == 0 { tab_put(d, key, t1); return 0; }
+  var q = 0; var c = p;
+  if p >>> 31 { q = p & 0x7FFFFFFF; c = ld32 (PDB + (q << 2)); }
+  if c == t1 { return 0; }
+  if neg {
+    if ty == 0 { return 0; }
+    if c == 1 {
+      if q == 0 { tab_put(d, key, t1); } else { st32 PDB + (q << 2), t1; }
+      return 0;
+    }
+  } else {
+    if c == 1 { return 0; }
+    if ty == 0 {
+      if q == 0 { tab_put(d, key, 1); } else { st32 PDB + (q << 2), 1; }
+      return 0;
+    }
+  }
+  if q == 0 {
+    q = ld64 G_PDN;
+    if q >=+ 0x10000000 { throw Err E_CAP; }
+    st G_PDN, q + 1;
+    st32 PDB + (q << 2), c;
+    tab_put(d, key, q | 0x80000000);
+  }
+  tab_put(T_PX, (q << 32) | t1, 1);
+  return 0;
+}
+// The oracle entries of iota (12_red.pk) and of the front door.  Conversion and everything it calls
+// run at the FULL grade whatever the caller's grade (L2-ARCH 9.7 item 6): the cheap flag is cleared
+// for the call and put back at return (an Err ends the record).
+fun conv(a, b) {
+  var ch = ld64 G_CHEAP;
+  if ch == 0 { return cv(a, b, 0); }
+  st G_CHEAP, 0;
+  var r = cv(a, b, 0);
+  st G_CHEAP, ch;
+  return r;
+}
+fun conv_ty(a, b) { return conv(a, b); }
+inline fun cv(a, b, ty) {
+  if a == b { return 1; }
+  var key = (a << 32) | b;
+  if b <+ a { key = (b << 32) | a; }
+  { var h = pair_hit(T_POS, 0, key, ty); if h { return 1; } };
+  { var h = pair_hit(T_NEG, 1, key, ty); if h { return 0; } };
+  var r = cv_main(a, b, ty);
+  if (VTAG(a)) == V_LAMTY { return r; }
+  if (VTAG(b)) == V_LAMTY { return r; }
+  if r { pair_store(T_POS, 0, key, ty); } else { pair_store(T_NEG, 1, key, ty); }
+  return r;
+}
+inline fun cv_main(a, b, ty) {
+  var ta = VTAG(a); var tb = VTAG(b);
+  if (ta == V_LAMTY) | (tb == V_LAMTY) { return conv_lamty(a, b); }
+  { var s = same_closure(a, b); if s { return 1; } };
+  var skp = 0;
+  if (ta == V_SORT) | (ta == V_PI) { if (tb == V_SORT) | (tb == V_PI) { skp = 1; } }
+  if skp == 0 { var p = is_proof(a); if p { return 1; } }
+  var a1 = whnf_core(a);
+  var b1 = whnf_core(b);
+  if a1 == b1 { return 1; }
+  return cv_lazy(a1, b1, ty);
+}
+// closure congruence in the proved form (sameNode / sameOrg)
+inline fun same_closure(a, b) {
+  var tg = VTAG(a);
+  if tg != (VTAG(b)) { return 0; }
+  var fa = 0; var fb = 0;
+  if tg == V_APP {
+    var oa = VORG(a); var ob = VORG(b);
+    if oa == 0 { return 0; }
+    if ob == 0 { return 0; }
+    if (oa & 0xFFFFFFFF) != (ob & 0xFFFFFFFF) { return 0; }
+    fa = oa >>> 32; fb = ob >>> 32;
+    { var e = ev_get(oa); if e != a { return 0; } };
+    { var e = ev_get(ob); if e != b { return 0; } };
+    //#C sc_org
+    if (FVD(fa)) >+ (VVD(a)) { //#C sc_org_deep
+      return 0; }
+    if (FVD(fb)) >+ (VVD(b)) { //#C sc_org_deep
+      return 0; }
+  } else {
+    if tg == V_LAMTY { return 0; }
+    if (tg != V_THUNK) & (tg != V_LAM) & (tg != V_PI) { return 0; }
+    if (VA(a)) != (VA(b)) { return 0; }
+    fa = VB(a); fb = VB(b);
+  }
+  var pa = fa << 3; var pb = fb << 3;
+  if (ld32 pa) != (ld32 pb) { return 0; }
+  if (ld64 (pa + 8)) != (ld64 (pb + 8)) { return 0; }
+  if (ld64 (pa + 16)) != (ld64 (pb + 16)) { return 0; }
+  var n = ld32 (pa + 20);
+  var pend = ld64 G_SS;
+  var np = 0;
+  { var k = 0; var e = n << 2;
+    while k <+ e {
+      var p = ld32 (pa + FH + k); var q = ld32 (pb + FH + k);
+      if p != q { st32 pend + (np << 3), p; st32 pend + (np << 3) + 4, q; np = np + 1; }
+      k = k + 4;
+    } };
+  if np == 0 { return 1; }
+  // in-progress guard (no claim): an attempt on a pair whose entry loop is running does not apply
+  var sn = ld64 G_SIPN;
+  var sk = (a << 32) | b;
+  { var p = SIPB; var e = SIPB + (sn << 3);
+    while p <+ e { if (ld64 p) == sk { return 0; } p = p + 8; } };
+  if sn >=+ 0x100000 { throw Err E_CAP; }
+  st SIPB + (sn << 3), sk; st G_SIPN, sn + 1;
+  if (pend + (np << 3)) >+ SSEND { throw Err E_CAP; }
+  st G_SS, pend + (np << 3);
+  var k = 0;
+  var r = 1;
+  while k <+ np {
+    var p = ld32 (pend + (k << 3)); var q = ld32 (pend + (k << 3) + 4);
+    infer_val_full(p);
+    infer_val_full(q);
+    var both = is_proof(p);
+    if both { both = is_proof(q); }
+    if both == 0 {
+      var ok = conv_u(p, q);
+      if ok == 0 { r = 0; break; }
+    }
+    k = k + 1;
+  }
+  st G_SS, pend; st G_SIPN, sn;
+  return r;
+}
+fun cv_pi(a, b) {
+  var da = pi_dom(a);
+  var db = pi_dom(b);
+  var ok = cv(da, db, 0);
+  if ok == 0 { return 0; }
+  var l = VVD(a);
+  if (VVD(b)) >+ l { l = VVD(b); }
+  var x = fresh(l, db);
+  var ca = pi_cod(a, x);
+  var cb = pi_cod(b, x);
+  return cv(ca, cb, 0);
+}
+fun lam_rule(a, b, ty) {
+  if ty == 0 { return conv_u(a, b); }
+  var w = ty;
+  if (VTAG(ty)) != V_PI { w = whnf(ty); }
+  if (VTAG(w)) != V_PI { throw Err E_FN; }
+  var d = pi_dom(w);
+  var l = VVD(a);
+  if (VVD(b)) >+ l { l = VVD(b); }
+  if (VVD(ty)) >+ l { l = VVD(ty); }
+  var x = fresh(l, d);
+  var a2 = apply(a, x);
+  var b2 = apply(b, x);
+  var c = pi_cod(w, x);
+  return cv(a2, b2, c);
+}
+// the unconditional comparison: both sides typed first
+fun conv_u(a, b) {
+  if a == b { return 1; }
+  var ta = 0; var tb = 0;
+  // (both types at the full grade always: 9.7 item 6)
+  ta = infer_val_full(a); tb = infer_val_full(b);
+  if (VTAG(ta)) != V_LAMTY {
+    if ta != tb { var ok = check_ty(VVD(b), tb, ta); if ok == 0 { return 0; } }
+    return cv(a, b, ta);
+  }
+  if (VTAG(tb)) != V_LAMTY {
+    var ok = check_lam(VVD(a), ta, tb);
+    if ok == 0 { return 0; }
+    return cv(a, b, tb);
+  }
+  var na = VA(ta); var nb = VA(tb);
+  var da = eval(NA(na), VB(ta));
+  var db = eval(NA(nb), VB(tb));
+  { var ok = cv(da, db, 0); if ok == 0 { return 0; } };
+  var l = VVD(ta);
+  if (VVD(tb)) >+ l { l = VVD(tb); }
+  var x = fresh(l, db);
+  var fa = fr_open(NB(na), VB(ta), x);
+  var fb = fr_open(NB(nb), VB(tb), x);
+  var ba = eval(NB(na), fa);
+  var bb = eval(NB(nb), fb);
+  return conv_u(ba, bb);
+}
+fun head_ok(ha, hb) {
+  if ha == hb { return 1; }
+  var ta = VTAG(ha); var tb = VTAG(hb);
+  if ta != tb { return 0; }
+  if ta == V_CONST {
+    if (VA(ha)) != (VA(hb)) { return 0; }
+    return lvs_eq(VB(ha), VB(hb));
+  }
+  if ta == V_PROJ {
+    if (VHEAD(ha)) != (VHEAD(hb)) { return 0; }
+    if (VA(ha)) != (VA(hb)) { return 0; }
+    return cv(VB(ha), VB(hb), 0);
+  }
+  return 0;
+}
+// block at blk: [0] pk, [8] pn, [16] pf, [24..88) pbuf
+fun app_rule(a, b) {
+  if (VTAG(a)) != V_APP { return 0; }
+  if (VTAG(b)) != V_APP { return 0; }
+  var n = VNARGS(a);
+  if n != (VNARGS(b)) { return 0; }
+  { var ok = head_ok(VHEAD(a), VHEAD(b)); if ok == 0 { return 0; } };
+  // the head's type: the cheap grade at a projection head (PROOF-ARCH 20.4), else the full grade
+  var t = 0;
+  if (VTAG(VHEAD(a))) == V_PROJ { t = infer_val_p(VHEAD(a)); } else { t = infer_val_full(VHEAD(a)); }
+  var typed = 1;
+  if (VTAG(t)) == V_LAMTY { typed = 0; }
+  var blk = ld64 G_SS;
+  if blk >+ SSEND { throw Err E_CAP; }
+  st G_SS, blk + 88;
+  var tel = 0;
+  var k = 0;
+  var res = 1;
+  while k <+ n {
+    var p = ld32 (((VA(a)) + k) << 2); var q = ld32 (((VA(b)) + k) << 2);
+    if tel {
+      var pn = ld32 (blk + 8);
+      var stop = 0;
+      if (NTAG(pn)) != N_PI { stop = 1; } else {
+        if NMOVF(NB(pn)) { stop = 1; }
+        if (ld32 blk) >=+ 16 { stop = 1; }
+      }
+      if stop { t = eval_n(pn, ld32 (blk + 16), blk + 24, ld32 blk); tel = 0; }
+    }
+    if typed { if tel == 0 {
+      var w = t;
+      if (VTAG(t)) != V_PI { w = whnf(t); }
+      if (VTAG(w)) == V_PI {
+        var wn = VA(w);
+        var okt = 0;
+        if (NMOVF(wn)) == 0 { if (NMOVF(NB(wn))) == 0 { okt = 1; } }
+        if okt { tel = 1; st32 blk, 0; st32 blk + 8, wn; st32 blk + 16, VB(w); }
+        else {
+          if p != q {
+            var d = pi_dom(w);
+            var ok = cv(p, q, d);
+            if ok == 0 { res = 0; break; }
+          }
+          if (k + 1) <+ n { t = pi_cod(w, p); }
+          k = k + 1;
+          continue;
+        }
+      } else { typed = 0; }
+    } }
+    if tel {
+      var pn = ld32 (blk + 8);
+      if p != q {
+        var d = eval_n(NA(pn), ld32 (blk + 16), blk + 24, ld32 blk);
+        var ok = cv(p, q, d);
+        if ok == 0 { res = 0; break; }
+      }
+      var nb = NB(pn);
+      var pk = ld32 blk;
+      if NM1(nb) { st32 blk + 24 + (pk << 2), p; } else { st32 blk + 24 + (pk << 2), 0; }
+      st32 blk, pk + 1;
+      st32 blk + 8, nb;
+      k = k + 1;
+      continue;
+    }
+    if p != q { var ok = cv(p, q, 0); if ok == 0 { res = 0; break; } }
+    k = k + 1;
+  }
+  st G_SS, blk;
+  return res;
+}
+fun ext_gate(v) {
+  var h = head_of(v);
+  if (VTAG(h)) != V_CONST { return 0; }
+  var c = VA(h);
+  var k = CKIND(c);
+  var n = nargs_of(v);
+  if k == K_REC { return n <=+ (CMI(c)); }
+  if k == K_CTOR { return n <+ ((CCNP(c)) + (CCNF(c))); }
+  return 0;
+}
+fun seta_with(a, b, wtb) {
+  var h = head_of(a);
+  var th = head_of(wtb);
+  if (VTAG(th)) != V_CONST { return 0; }
+  var t = VA(th);
+  if (CKIND(t)) != K_IND { return 0; }
+  var fl = CFLAGS(t);
+  if (fl & CF_TBL) == 0 { return 0; }
+  if (fl & CF_ETA) == 0 { return 0; }
+  var np = CTNP(t); var nf = CTNF(t);
+  if (CTCTOR(t)) != (VA(h)) { return 0; }
+  { var x = nargs_of(wtb); if x != np { return 0; } };
+  if (LLLEN(VB(th))) != (CNLPS(t)) { return 0; }
+  if (CLPS(VA(h))) != (CLPS(t)) { return 0; }
+  { var ok = lvs_eq(VB(h), VB(th)); if ok == 0 { return 0; } };
+  // the argument count against the CONSTRUCTOR's own counts (the model's test, `setaHead`; the
+  // caller has made it too) and against the table's: the rule is declined when either differs
+  { var x = nargs_of(a);
+    //#C seta_with_counts
+    if x != ((CCNP(VA(h))) + (CCNF(VA(h)))) { //#C seta_ctor_counts_differ
+      return 0; }
+    if x != (np + nf) { //#C seta_table_counts_differ
+      return 0; } };
+  var k = 0;
+  while k <+ np {
+    var ok = cv(ld32 (((VA(a)) + k) << 2), ld32 (((VA(wtb)) + k) << 2), 0);
+    if ok == 0 { return 0; }
+    k = k + 1;
+  }
+  var j = 0;
+  while j <+ nf {
+    var pj = intern(V_PROJ, t, b, j);
+    var ok = cv(ld32 (((VA(a)) + np + j) << 2), pj, 0);
+    if ok == 0 { return 0; }
+    j = j + 1;
+  }
+  return 1;
+}
+fun seta_rule(a, b) {
+  var h = head_of(a);
+  if (VTAG(h)) != V_CONST { return 0; }
+  var c = VA(h);
+  if (CKIND(c)) != K_CTOR { return 0; }
+  { var x = nargs_of(a); if x != ((CCNP(c)) + (CCNF(c))) { return 0; } };
+  if (VTAG(b)) == V_LAM { return 0; }
+  var tb = infer_val_p(b);
+  var tt = VTAG(tb);
+  if tt == V_PI { return 0; }
+  if tt == V_LAMTY { return 0; }
+  if tt == V_THUNK { var nt = NTAG(VA(tb)); if (nt != N_APP) & (nt != N_LET) { return 0; } }
+  var wtb = whnf(tb);
+  return seta_with(a, b, wtb);
+}
+fun unit_like(t, fuel) {
+  if fuel == 0 { return 0; }
+  var w = whnf(t);
+  var tg = VTAG(w);
+  if (tg == V_PI) | (tg == V_LAMTY) {
+    var d = pi_dom(w);
+    var x = fresh(VVD(w), d);
+    var c = pi_cod(w, x);
+    return unit_like(c, fuel - 1);
+  }
+  var th = head_of(w);
+  if (VTAG(th)) != V_CONST { return 0; }
+  var s = VA(th);
+  if (CKIND(s)) != K_IND { return 0; }
+  var fl = CFLAGS(s);
+  if (fl & CF_ETA) == 0 { return 0; }
+  if (fl & CF_TBL) == 0 { return 0; }
+  if (LLLEN(VB(th))) != (CNLPS(s)) { return 0; }
+  var tc = CTCTOR(s); var np = CTNP(s); var nf = CTNF(s);
+  { var x = nargs_of(w); if x != np { return 0; } };
+  if (CKIND(tc)) != K_CTOR { return 0; }
+  // the level count against the constructor's too (the model's `unitHead`)
+  //#C unit_like_heads
+  if (LLLEN(VB(th))) != (CNLPS(tc)) { //#C unit_ctor_nlps_differ
+    return 0; }
+  // the constructor's type under its parameters, at the arguments: one frame, as in `infer_proj`
+  var body = CTY(tc);
+  var k = 0;
+  while k <+ np {
+    if (NTAG(body)) != N_PI { return 0; }
+    body = NB(body);
+    k = k + 1;
+  }
+  var b = ld64 G_SS;
+  if (b + (np << 2)) >+ SSEND { throw Err E_CAP; }
+  st G_SS, b + (((np + 2) << 2) & 0xFFFFFFF8) + 8;
+  { var j = 0; var src = (VA(w)) << 2;
+    while j <+ np { st32 b + (j << 2), ld32 (src + (j << 2)); j = j + 1; } };
+  var inst = inst_mk(CLPS(tc), VB(th));
+  var fr = fr_build(inst, b, np, body);
+  st G_SS, b;
+  var tele = eval(body, fr);
+  k = 0;
+  while k <+ nf {
+    if (VTAG(tele)) != V_PI { return 0; }
+    var d = pi_dom(tele);
+    var pt = is_prop_type_full(d);
+    if pt == 0 { pt = unit_like(d, fuel - 1); }
+    if pt == 0 { return 0; }
+    var x = fresh(VVD(tele), d);
+    tele = pi_cod(tele, x);
+    k = k + 1;
+  }
+  return 1;
+}
+fun unit_rule(a, b, ty) {
+  if ty { return unit_like(ty, 64); }
+  var tg = VTAG(a);
+  var neut = 1;
+  if (tg == V_LAM) | (tg == V_THUNK) | (tg == V_LAMTY) { neut = 0; }
+  // (an application is neutral at a constant, variable, projection, sort or literal head: 9.7 item 7 c)
+  if tg == V_APP { var ht = VTAG(VHEAD(a)); if (ht == V_LAM) | (ht == V_THUNK) | (ht == V_PI) | (ht == V_LAMTY) { neut = 0; } }
+  if neut {
+    var saved = ld64 G_CHEAP;
+    st G_CHEAP, 1;
+    var t = infer_val_io(a);
+    st G_CHEAP, saved;
+    if (VTAG(t)) == V_LAMTY { return 0; }
+    var u = unit_like(t, 64);
+    if u == 0 { return 0; }
+  }
+  var ta = infer_val_full(a);
+  if (VTAG(ta)) == V_LAMTY { return 0; }
+  { var u = unit_like(ta, 64); if u == 0 { return 0; } };
+  var tb = infer_val_full(b);
+  return check_ty(VVD(b), tb, ta);
+}
+fun nat_zero_like(v) {
+  var t = VTAG(v);
+  if t == V_NAT { return (VA(v)) == 0; }
+  if t == V_CONST { if (VA(v)) == (ld64 G_P_NAT_ZERO) { return (VB(v)) == 0; } }
+  return 0;
+}
+// the predecessor of a literal or `Nat.succ x` (0 = none)
+fun nat_pred_of(v) {
+  var t = VTAG(v);
+  if t == V_NAT { if VA(v) { return intern(V_NAT, (VA(v)) - 1, 0, 0); } return 0; }
+  if t == V_BIG {
+    var p = bg_pred(BG_BIG | (VA(v)));
+    return mk_num(p);
+  }
+  var s = is_nat_succ_app(v);
+  if s { return VB(v); }
+  return 0;
+}
+// a reduction of s alone that may meet the unfoldable side u (0 = none)
+fun one_sided(s, u) {
+  if (VTAG(s)) == V_STR {
+    var ok = 0;
+    if ((ld32 ((u << 5) + 20)) & 0xFFFF00FF) == (V_APP | 0x10000) { if ld64 G_STRLIT {
+      ok = str_table_ok();
+      if (CKIND(ld64 G_P_STRING_OFLIST)) != K_DEFN { ok = 0; }
+      if (CKIND(ld64 G_P_CHAR_OFNAT)) != K_DEFN { ok = 0; }
+      if (CKIND(ld64 G_P_CHAR)) == K_NONE { ok = 0; }
+    } }
+    if ok {
+      var h = VHEAD(u);
+      if (VTAG(h)) == V_CONST { if (VA(h)) == (ld64 G_P_STRING_OFLIST) { if (VB(h)) == 0 {
+        return str_lit_of_list(VA(s));
+      } } }
+    }
+    return 0;
+  }
+  var h = head_of(s);
+  if (VTAG(h)) == V_PROJ {
+    var s2 = whnf_core_full(s);
+    if s2 != s { return s2; }
+  }
+  return 0;
+}
+#macro ISLIT(t) ((t == V_NAT) | (t == V_BIG))
+fun cv_lazy(a, b, ty) {
+  while 1 {
+    if a == b { return 1; }
+    var ta = VTAG(a); var tb = VTAG(b);
+    if ta == tb {
+      if ta == V_SORT { return lv_eq(VA(a), VA(b)); }
+      if ta == V_PI { return cv_pi(a, b); }
+      if ta == V_LAM { return lam_rule(a, b, ty); }
+    }
+    // two literals (of any kinds; identical ones left above): different (9.7 item 7 a)
+    if (ta >=+ V_NAT) & (ta <=+ V_BYTES) { if (tb >=+ V_NAT) & (tb <=+ V_BYTES) { return 0; } }
+    var la = ISLIT(ta); var lb = ISLIT(tb);
+    // (the Nat rule without a test of G_NATLIT: 9.7 item 7 b)
+    if la | lb {
+      var za = nat_zero_like(a);
+      if za { var zb = nat_zero_like(b); if zb { return 1; } }
+      var pa = nat_pred_of(a);
+      if pa { var pb = nat_pred_of(b); if pb { return cv(pa, pb, 0); } }
+    }
+    // Nat acceleration: a closed side alone (an open side is not tried)
+    var ra = 0;
+    if (VVD(a)) == 0 { ra = reduce_nat(a); }
+    if ra { a = whnf_core(ra); continue; }
+    var rb = 0;
+    if (VVD(b)) == 0 { rb = reduce_nat(b); }
+    if rb { b = whnf_core(rb); continue; }
+    var ua = unfoldable(a);
+    var ub = unfoldable(b);
+    if (ua | ub) == 0 { break; }
+    if ub == 0 {
+      var b2 = one_sided(b, a);
+      if b2 { b = b2; } else { var x = unfold(a); a = whnf_core(x); }
+      continue;
+    }
+    if ua == 0 {
+      var a2 = one_sided(a, b);
+      if a2 { a = a2; } else { var x = unfold(b); b = whnf_core(x); }
+      continue;
+    }
+    var rka = CRANK(ua); var rkb = CRANK(ub);
+    if rka >+ rkb { var x = unfold(a); a = whnf_core(x); continue; }
+    if rka <+ rkb { var x = unfold(b); b = whnf_core(x); continue; }
+    if ua == ub { if (ta == V_APP) & (tb == V_APP) { if (VNARGS(a)) == (VNARGS(b)) {
+      var ok = 0;
+      // at an abbreviation the arguments are not tried: an attempt there can cost more than the unfolding
+      if (CFLAGS(ua)) & CF_REGULAR { ok = app_rule(a, b); }
+      if ok { return 1; }
+    } } }
+    var x = unfold(a); a = whnf_core(x);
+    var y = unfold(b); b = whnf_core(y);
+  }
+  // the stuck phase
+  var ta = VTAG(a); var tb = VTAG(b);
+  if ta == tb { if (ta == V_CONST) | (ta == V_PROJ) {
+    var ok = head_ok(a, b);
+    if ok { return 1; }
+  } }
+  var a2 = whnf_core_full(a);
+  var b2 = whnf_core_full(b);
+  if (a2 != a) | (b2 != b) { return cv(a2, b2, ty); }
+  { var ok = app_rule(a, b); if ok { return 1; } };
+  var eta = 0;
+  if ta == V_LAM { if (tb == V_APP) | (tb == V_CONST) | (tb == V_VAR) | (tb == V_PROJ) { eta = 1; } }
+  if tb == V_LAM { if (ta == V_APP) | (ta == V_CONST) | (ta == V_VAR) | (ta == V_PROJ) { eta = 1; } }
+  if eta { var ok = lam_rule(a, b, ty); if ok { return 1; } }
+  var g = ext_gate(a);
+  if g == 0 { g = ext_gate(b); }
+  if g {
+    var r = 0;
+    if ty {
+      var w = ty;
+      if (VTAG(ty)) != V_PI { w = whnf(ty); }
+      if (VTAG(w)) == V_PI { r = lam_rule(a, b, ty); }
+    } else { r = conv_u(a, b); }
+    if r { return 1; }
+  }
+  { var ok = seta_rule(a, b); if ok { return 1; } };
+  { var ok = seta_rule(b, a); if ok { return 1; } };
+  return unit_rule(a, b, ty);
+}
+
+// ------------------------------------------------------------ record entry
+// The checks of a theorem / definition record: the type is a type, a theorem's statement is a
+// proposition, the value has the declared type.  Throws Err.
+fun nm_check(c, ty, vl, kind) {
+  nm_boundary();
+  st G_SS, SSB; st G_CHEAP, 0; st G_FUEL, NOFUEL; st G_LSPN, 0; st G_SIPN, 0;
+  var fr = fr_root(0);
+  var t = infer(ty, fr, 1);
+  var u = ensure_sort(t);
+  if kind == K_THM { var z = lv_eq(u, 0); if z == 0 { throw Err E_NOT_PROP; } }
+  var dt = eval(ty, fr);
+  var vt = infer(vl, fr, 1);
+  var ok = 0;
+  if (VTAG(vt)) == V_LAMTY { ok = check_lam(0, vt, dt); } else { ok = cv(vt, dt, 0); }
+  if ok == 0 { throw Err E_MISMATCH; }
+  return 0;
+}

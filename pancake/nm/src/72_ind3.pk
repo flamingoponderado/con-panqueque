@@ -1,0 +1,551 @@
+// Inductive blocks: positivity, nested occurrences included (Positivity.lean; BlockInstall.lean
+// `checkBlockPositivity`).  UNVERIFIED.
+//
+// con-leche's NestState {keys, active, ctorNfs} lives in three arrays; a `prog` (List NestHole, the
+// newest first) is a contiguous run of hole records, the OLDEST first: (address, length).
+//   key      16 B at NKEYS / NACT: cname(0) lvls(4) dsnode(8)   (dsnode: the list ds as one node, ix_list_node)
+//   ctorNf   32 B at NNF: ctor(0) lvls(4) ds address(8, u64) nds(16) ty(20) dsnode(24)
+//   hole     32 B: cname(0) lvls(4) ds address(8, u64) nds(16) nIdx(20) image(24)
+// Field kinds (NestFieldKind): 0 ordinary, 1 | t << 8 recursive t, 2 | t << 8 reflexive t,
+// 3 inProgress, 4 | refl << 8 nested refl.
+#define NKEYS (IB + 0x40000000)
+#define NACT  (IB + 0x42000000)
+#define NNF   (IB + 0x44000000)
+#define PSB   (IB + 0x48000000)
+#define PS_END (IB + 0x4C000000)
+#define N_MAXK 0x100000
+#define I_NKEYS (IB + 0x100)
+#define I_NACT  (IB + 0x108)
+#define I_NNFS  (IB + 0x110)
+#define I_PTOP  (IB + 0x118)    // top of the hole records
+#define I_NONFLAT (IB + 0x120)  // a root constructor has a field that is not ordinary / recursive / reflexive
+#define I_ROOTOUT (IB + 0x128)  // per constructor of allCtors: the closed normal form (u32 array)
+#define I_PHS   (IB + 0x130)    // nestPhs: placeholders fvar i (Sort 0), i < I_NPHS (address)
+#define I_NPHS  (IB + 0x138)
+#define I_QUOT  (FE_QUOT)
+
+// a list of nodes as one node (equal lists = equal nodes)
+fun ix_list_node(p, n) {
+  var r = ld64 I_SORT0N; var i = 0;
+  while i <+ n { r = nd_mk(N_APP, r, ld32 (p + (i << 2)), 0); i = i + 1; }
+  return r;
+}
+// [nestHoleImg ctx prog i] for the rewriter (mode HIMG: A1 = prog, A2 = its length)
+fun nest_hole_img(i, e) {
+  var np = ld64 I_NPD; var k = ld64 I_NT;
+  if i <+ np { return e; }
+  if i <+ (np + k) { return ld32 ((ld64 I_ROOTIMG) + ((i - np) << 2)); }
+  var j = i - (np + k);
+  if j <+ (ld64 I_A2) { return ld32 ((ld64 I_A1) + (j << 5) + 24); }
+  return e;
+}
+// [e.replaceFVars (nestHoleImg ctx prog)]
+fun nest_img(e, pp, pn) {
+  if ((NFLAGS(e)) & NF_FV) == 0 { return e; }
+  tab_clear(T_IX, 8, 4);
+  st I_M, IXM_HIMG; st I_A1, pp; st I_A2, pn;
+  return ix_go(e, 0);
+}
+// [e.nestOcc ctx.names ctx.nP hi]
+fun nest_occ(e, hi) {
+  return xo_nest_occ(e, ld64 I_MEMN, ld64 I_NT, ld64 I_NPD, hi);
+}
+// the placeholders fvar 0 .. fvar (n - 1) of type Sort 0  [nestPhs n]
+fun nest_phs(n) {
+  if n <=+ (ld64 I_NPHS) { return ld64 I_PHS; }
+  var a = xalloc((n + 1) << 2); var i = 0;
+  while i <+ n { var f = nd_mk(N_FVAR, i, ld64 I_SORT0N, 0); st32 a + (i << 2), f; i = i + 1; }
+  st I_PHS, a; st I_NPHS, n;
+  return a;
+}
+// [nestContainer ctx C]: the stored inductive C; returns 0 (none) or 1 with I_R0 = nPc (the first
+// constructor's numParams, or the family's own without constructors), I_R1 = its number of
+// constructors.  (con-leche keeps the listed constructors that are stored constructors whose
+// result is headed by C: every constructor row was written by this checker for its family.)
+fun nest_container(c) {
+  if (CKIND(c)) != K_IND { return 0; }
+  var n = CNCTORS(c); var off = CCTORS(c); var k = 0; var cnt = 0; var npc = CNPARAMS(c);
+  while k <+ n {
+    var x = CX(off + k);
+    if (CKIND(x)) == K_CTOR { if (CINDUCT(x)) == c {
+      if cnt == 0 { npc = CCNP(x); }
+      cnt = cnt + 1;
+    } }
+    k = k + 1;
+  }
+  st I_R0, npc; st I_R1, cnt;
+  return 1;
+}
+// [nestInstType ctx ops env hi key]: the container's type at the key's levels and parameters;
+// returns it, I_R0 = the number of its (index) binders.   judgements: ind_family_tele (xe_whnf)
+fun nest_inst_type(hi, c, us, ds, nds) {
+  if (CKIND(c)) != K_IND { throw Err E_INTERNAL; }
+  if (LLLEN(us)) != (CNLPS(c)) { throw Err E_IND; }
+  var tyc = ind_family_tele(c);
+  { var b = xo_strip(N_PI, nds, tyc, 0); if b == 0 { throw Err E_IND; } };
+  var t = xo_instlv(tyc, CLPS(c), us);
+  var ty = ix_inst_pis(nds, t, ds, 0);
+  if ty == 0 { throw Err E_IND; }
+  var n = 0; var x = ty; var occ = 0;
+  while (NTAG(x)) == N_PI {
+    if occ == 0 { occ = nest_occ(NA(x), hi); }
+    n = n + 1; x = NB(x);
+  }
+  if (NTAG(x)) != N_SORT { throw Err E_IND; }
+  if occ { throw Err E_IND; }
+  { var eq = lv_eq(NA(x), ld64 I_SORT); if eq == 0 { throw Err E_IND; } };
+  st I_R0, n;
+  return ty;
+}
+// [familyKeyCheck ops env find? d c us ds]   judgements: xe_infer, xe_defeq (checkSpineAt)
+fun ind_family_key_check(c, us, ds, nds) {
+  if (CKIND(c)) != K_IND { throw Err E_IND; }
+  if (LLLEN(us)) != (CNLPS(c)) { throw Err E_IND; }
+  var ty = ind_family_tele(c);
+  var t = xo_instlv(ty, CLPS(c), us);
+  var i = 0;
+  while i <+ nds {
+    if (NTAG(t)) != N_PI { throw Err E_IND; }
+    var a = ld32 (ds + (i << 2));
+    var ta = xe_infer(a);
+    var ok = xe_defeq(ta, NA(t));
+    if ok == 0 { throw Err E_IND; }
+    t = xo_inst1(NB(t), a);
+    i = i + 1;
+  }
+  return 0;
+}
+// the key (c, us, dsn) is in the array at base with n entries
+fun nest_key_in(base, n, c, us, dsn) {
+  var p = base; var e = base + (n << 4);
+  while p <+ e {
+    if (ld32 p) == c { if (ld32 (p + 4)) == us { if (ld32 (p + 8)) == dsn { return 1; } } }
+    p = p + 16;
+  }
+  return 0;
+}
+// every node of ds has no fvar at or above hiAt 0   [ds.all (·.fvarB ≤ ctx.hiAt 0)]
+fun nest_ds_closed(ds, nds) {
+  var lim = (ld64 I_NPD) + (ld64 I_NT); var i = 0;
+  while i <+ nds {
+    var b = xo_fvb(ld32 (ds + (i << 2)));
+    if b >+ lim { return 0; }
+    i = i + 1;
+  }
+  return 1;
+}
+
+// [nestCtors ctx ops env rec prog hi us ds names holes ctors st]: the constructors given by the nct
+// descriptors at cd (16 B each: name, type, nF, level-parameter name list) are walked at the
+// instantiation (us, ds).  root = 1: fuel is whnfWalkFuel crest per constructor; else ffuel.
+// names: the nn names at gn (gn = 0: the block's members); holes: nn fvars.
+// Returns the outs: 16 B per constructor: kinds address (u64), closed normal form (u32), nF (u32).
+// judgements: xe_sort_of (the constructor's type at the instantiation), nest_pos (xe_whnf)
+fun nest_ctors(root, ffuel, pp, pn, hi, us, ds, nds, gn, nn, holes, cd, nct) {
+  var outs = xalloc((nct + 1) << 4);
+  // the fvar map of nestKeyMap ds holes
+  var map = xalloc((nds + nn + 1) << 2);
+  { var i = 0;
+    while i <+ nds { st32 map + (i << 2), ld32 (ds + (i << 2)); i = i + 1; }
+    i = 0;
+    while i <+ nn { st32 map + ((nds + i) << 2), ld32 (holes + (i << 2)); i = i + 1; } };
+  var phs = nest_phs(nds);
+  var dsi = 0; var dsn = 0;
+  var x = 0;
+  while x <+ nct {
+    var d = cd + (x << 4);
+    var nf = ld32 (d + 8); var lps = ld32 (d + 12);
+    { var ok = ix_nodup(LLB + ((LLOFF(lps)) << 2), LLLEN(lps)); if ok == 0 { throw Err E_IND; } };
+    var cty = ld32 (d + 4);
+    if root == 0 { cty = xo_instlv(cty, lps, us); }
+    // [nestCrest names us ds holes cty]
+    var crest = ix_inst_pis(nds, cty, phs, 0);
+    if crest == 0 { throw Err E_IND; }
+    crest = ix_rapp(crest, us, nds, gn, nn);
+    crest = ix_refv(crest, map, nds + nn, 0);
+    xe_sort_of(crest);
+    var fuel = ffuel;
+    if root { fuel = ix_depth(crest); fuel = fuel + 1024; }
+    // [nestFields]
+    var fv = xalloc((nf + 1) << 2);
+    var cur = ix_open_max(nf, crest, hi, fv);
+    var opened = ld64 I_R0;
+    var ks = xalloc((nf + 1) << 2); var nd = xalloc((nf + 1) << 2);
+    var j = 0;
+    while j <+ opened {
+      var r = nest_pos(fuel, pp, pn, hi + j, 0, NB(ld32 (fv + (j << 2))));
+      st32 ks + (j << 2), ld64 I_R0; st32 nd + (j << 2), r;
+      j = j + 1;
+    }
+    if opened != nf { throw Err E_IND; }
+    var closed = xo_close(N_PI, nd, nf, hi, cur);
+    // a later field or the result depends on a recursive or nested field  [structUsedLater]
+    { var t = closed; j = 0;
+      while j <+ nf {
+        t = NB(t);
+        if ld32 (ks + (j << 2)) { if NM1(t) { throw Err E_IND; } }
+        j = j + 1;
+      } };
+    // [nestResHead cur] and no index argument mentions the block
+    { var h = xo_fn(cur);
+      if (NTAG(h)) != N_FVAR { throw Err E_IND; }
+      var y = cur;
+      while (NTAG(y)) == N_APP {
+        var o = nest_occ(NB(y), hi);
+        if o { throw Err E_IND; }
+        y = NA(y);
+      } };
+    // st.ctorNfs.push (nestCtorNf ctx prog hi us ds cv nds cur)
+    { var n = ld64 I_NNFS;
+      if n >=+ N_MAXK { throw Err E_CAP; }
+      if dsi == 0 {
+        dsi = xalloc((nds + 1) << 2);
+        var i = 0;
+        while i <+ nds { var im = nest_img(ld32 (ds + (i << 2)), pp, pn); st32 dsi + (i << 2), im; i = i + 1; }
+        dsn = ix_list_node(dsi, nds);
+      }
+      var e = NNF + (n << 5);
+      var im = nest_img(closed, pp, pn);
+      st32 e, ld32 d; st32 e + 4, us; st e + 8, dsi; st32 e + 16, nds; st32 e + 20, im; st32 e + 24, dsn; st32 e + 28, 0;
+      st I_NNFS, n + 1; };
+    var o = outs + (x << 4);
+    st o, ks; st32 o + 8, closed; st32 o + 12, nf;
+    x = x + 1;
+  }
+  return outs;
+}
+// [nestFrameSorts] / [checkAbsCtorSorts]: the fields of the walked normal forms are types of a
+// universe at most the block's (isprop = 0), or just types (isprop = 1)
+// judgements: ind_field_sorts (xe_sort_of)
+fun nest_out_sorts(outs, nct, hi, isprop) {
+  var x = 0;
+  while x <+ nct {
+    var o = outs + (x << 4);
+    var nf = ld32 (o + 12);
+    var fv = xalloc((nf + 1) << 2);
+    var b = ix_open_pis(nf, ld32 (o + 8), hi, fv);
+    if b == 0 { throw Err E_INTERNAL; }
+    ind_field_sorts(isprop, 0, ld64 I_SORT, fv, nf, 0, 0);
+    x = x + 1;
+  }
+  return 0;
+}
+// the constructor descriptors (16 B each) of the stored family c appended at out; returns their number
+fun nest_ctor_descs(c, out) {
+  var n = CNCTORS(c); var off = CCTORS(c); var k = 0; var cnt = 0;
+  while k <+ n {
+    var x = CX(off + k);
+    if (CKIND(x)) == K_CTOR { if (CINDUCT(x)) == c {
+      var d = out + (cnt << 4);
+      st32 d, x; st32 d + 4, CTY(x); st32 d + 8, CCNF(x); st32 d + 12, CLPS(x);
+      cnt = cnt + 1;
+    } }
+    k = k + 1;
+  }
+  return cnt;
+}
+// [nestFrame ctx ops env rec prog hi us ds nPc grp st]: the group (g names at gn, their instantiated
+// types at gt) is walked at the stack (pp, pn), whose top must be the top of the hole records
+// judgements: ind_family_key_check (xe_infer, xe_defeq), nest_ctors, nest_out_sorts
+fun nest_frame(ffuel, pp, pn, hi, us, ds, nds, npc, gn, gt, g) {
+  // [familyKeyChecks]
+  { var i = 0; while i <+ g { ind_family_key_check(ld32 (gn + (i << 2)), us, ds, nds); i = i + 1; } };
+  // prog' : the group's holes above prog
+  var top = pp + ((pn + g) << 5);
+  if top >=+ PS_END { throw Err E_CAP; }
+  var holes = xalloc((g + 1) << 2);
+  { var dsi = xalloc((nds + 1) << 2); var i = 0;
+    while i <+ nds { var im = nest_img(ld32 (ds + (i << 2)), pp, pn); st32 dsi + (i << 2), im; i = i + 1; }
+    i = 0;
+    while i <+ g {
+      var c = ld32 (gn + (i << 2)); var ty = ld32 (gt + (i << 2));
+      var e = pp + ((pn + i) << 5);
+      var hd = nd_mk(N_CONST, c, us, 0);
+      var im = xo_apps(hd, dsi, nds);
+      var ni = ix_pi_count(ty);
+      st32 e, c; st32 e + 4, us; st e + 8, ds; st32 e + 16, nds; st32 e + 20, ni; st32 e + 24, im; st32 e + 28, 0;
+      var h = xo_fvar(hi + i, ty);
+      st32 holes + (i << 2), h;
+      i = i + 1;
+    } };
+  var ptop0 = ld64 I_PTOP;
+  st I_PTOP, top;
+  // [nestGroupCtors ctx nPc names]
+  var total = 0;
+  { var i = 0;
+    while i <+ g {
+      var ok = nest_container(ld32 (gn + (i << 2)));
+      if ok == 0 { throw Err E_IND; }
+      if (ld64 I_R1) != 0 { if (ld64 I_R0) != npc { throw Err E_IND; } }
+      total = total + (ld64 I_R1);
+      i = i + 1;
+    } };
+  var cd = xalloc((total + 1) << 4);
+  { var i = 0; var o = 0;
+    while i <+ g { var n = nest_ctor_descs(ld32 (gn + (i << 2)), cd + (o << 4)); o = o + n; i = i + 1; } };
+  var outs = nest_ctors(0, ffuel, pp, pn + g, hi + g, us, ds, nds, gn, g, holes, cd, total);
+  if ld64 I_BOUND { nest_out_sorts(outs, total, hi + g, 0); }
+  st I_PTOP, ptop0;
+  return 0;
+}
+// [nestContNew] (after [nestContKey] found the key neither active nor accepted)
+fun nest_cont_new(ffuel, pp, pn, kb, c, us, ds, nds, npc, cty, dsn, closed) {
+  // [nestWalkStack ctx prog ds]
+  var wp = pp; var wn = pn;
+  if closed { wp = ld64 I_PTOP; wn = 0; }
+  var hi = (ld64 I_NPD) + (ld64 I_NT) + wn;
+  // [nestGrowGroup .. (nestFrameMates ctx n) [(n, cty)]]
+  var all = ind_all_of(c); var nall = ld64 I_R0;
+  var gn = xalloc((nall + 2) << 2); var gt = xalloc((nall + 2) << 2);
+  var g = 1;
+  st32 gn, c; st32 gt, cty;
+  { var i = 0;
+    while i <+ nall {
+      var m = ld32 (all + (i << 2));
+      // eraseDups, without c
+      var dup = 0; var j = 0;
+      while j <+ g { if (ld32 (gn + (j << 2))) == m { dup = 1; } j = j + 1; }
+      if dup == 0 {
+        var t = nest_inst_type(hi, m, us, ds, nds);
+        st32 gn + (g << 2), m; st32 gt + (g << 2), t; g = g + 1;
+      }
+      i = i + 1;
+    } };
+  // the group's keys are active while it is walked
+  var act0 = ld64 I_NACT;
+  if (act0 + g) >=+ N_MAXK { throw Err E_CAP; }
+  { var i = 0;
+    while i <+ g {
+      var e = NACT + ((act0 + i) << 4);
+      st32 e, ld32 (gn + (i << 2)); st32 e + 4, us; st32 e + 8, dsn; st32 e + 12, 0;
+      i = i + 1;
+    } };
+  st I_NACT, act0 + g;
+  nest_frame(ffuel, wp, wn, hi, us, ds, nds, npc, gn, gt, g);
+  st I_NACT, act0;
+  // [nestAcceptGroup]
+  if closed {
+    var i = 0;
+    while i <+ g {
+      var m = ld32 (gn + (i << 2));
+      var n = ld64 I_NKEYS;
+      var has = nest_key_in(NKEYS, n, m, us, dsn);
+      if has == 0 {
+        if n >=+ N_MAXK { throw Err E_CAP; }
+        var e = NKEYS + (n << 4);
+        st32 e, m; st32 e + 4, us; st32 e + 8, dsn; st32 e + 12, 0;
+        st I_NKEYS, n + 1;
+      }
+      i = i + 1;
+    }
+  }
+  return 4 | ((kb != 0) << 8);
+}
+// [nestContKey ctx ops env rec prog kb n us ds nPc cty st]; returns the field kind
+fun nest_cont_key(ffuel, pp, pn, kb, c, us, ds, nds, npc, cty) {
+  var dsn = ix_list_node(ds, nds);
+  var act = nest_key_in(NACT, ld64 I_NACT, c, us, dsn);
+  if act { throw Err E_IND; }
+  var closed = nest_ds_closed(ds, nds);
+  if closed {
+    var has = nest_key_in(NKEYS, ld64 I_NKEYS, c, us, dsn);
+    if has { return 4 | ((kb != 0) << 8); }
+  }
+  return nest_cont_new(ffuel, pp, pn, kb, c, us, ds, nds, npc, cty, dsn, closed);
+}
+// [nestCont ctx ops env rec prog kb n us args st]: w = const c us applied to nargs arguments
+fun nest_cont(ffuel, pp, pn, kb, c, us, w, nargs) {
+  var ok = nest_container(c);
+  if ok == 0 { throw Err E_IND; }
+  var npc = ld64 I_R0;
+  var hi = (ld64 I_NPD) + (ld64 I_NT) + pn;
+  if nargs <+ npc { throw Err E_IND; }
+  var args = xalloc((nargs + 1) << 2);
+  xo_args(w, args);
+  { var i = npc;
+    while i <+ nargs { var o = nest_occ(ld32 (args + (i << 2)), hi); if o { throw Err E_IND; } i = i + 1; } };
+  if c == (ld64 I_QUOT) { throw Err E_IND; }
+  { var i = 0;
+    while i <+ npc {
+      var a = ld32 (args + (i << 2));
+      var b = xo_bvb(a);
+      if b { throw Err E_IND; }
+      b = xo_fvb(a);
+      if b >+ hi { throw Err E_IND; }
+      i = i + 1;
+    } };
+  var cty = nest_inst_type(hi, c, us, args, npc);
+  if nargs != (npc + (ld64 I_R0)) { throw Err E_IND; }
+  return nest_cont_key(ffuel, pp, pn, kb, c, us, args, npc, npc, cty);
+}
+// [nestPos ops env ctx fuel prog dep kb e st]: returns the normal form, the field kind in I_R0
+// judgements: xe_whnf
+fun nest_pos(fuel, pp, pn, dep, kb, e) {
+  if fuel == 0 { throw Err E_DECLINE; }
+  var np = ld64 I_NPD; var k = ld64 I_NT;
+  var hi = np + k + pn;
+  // (a term without fvar leaf and constant of the block cannot become one by whnf ... but whnf may
+  // unfold to one that mentions them: con-leche whnfs first, so do we)
+  var w = xe_whnf(e);
+  var o = nest_occ(w, hi);
+  if o == 0 {
+    var oe = nest_occ(e, hi);
+    st I_R0, 0;
+    if oe { return w; }
+    return e;
+  }
+  if (NTAG(w)) == N_PI {
+    var a = NA(w);
+    o = nest_occ(a, hi);
+    if o { throw Err E_IND; }
+    var fv = xo_fvar(dep, a);
+    var b = xo_inst1(NB(w), fv);
+    var nb = nest_pos(fuel - 1, pp, pn, dep + 1, kb + 1, b);
+    var kd = ld64 I_R0;
+    var ab = xo_abs1(nb, dep, 0);
+    var r = nd_mk(N_PI, a, ab, 0);
+    st I_R0, kd;
+    return r;
+  }
+  var h = xo_fn(w); var nargs = xo_nargs(w);
+  if (NTAG(h)) == N_FVAR {
+    var i = NA(h);
+    // [nestHoleAt ctx prog i]
+    if i <+ np { throw Err E_IND; }
+    var j = i - np; var nidx = 0;
+    if j <+ k { nidx = IT(j, 12); }
+    else {
+      if (j - k) >=+ pn { throw Err E_IND; }
+      nidx = ld32 (pp + ((j - k) << 5) + 20);
+    }
+    { var y = w;
+      while (NTAG(y)) == N_APP {
+        var oa = nest_occ(NB(y), hi);
+        if oa { throw Err E_IND; }
+        y = NA(y);
+      } };
+    if nargs != nidx { throw Err E_IND; }
+    var kd = 3;
+    if j <+ k {
+      kd = 2 | (j << 8);
+      if kb == 0 { kd = 1 | (j << 8); }
+    }
+    st I_R0, kd;
+    return w;
+  }
+  if (NTAG(h)) == N_CONST {
+    var m = ind_member(NA(h));
+    if m { throw Err E_IND; }
+    var kd = nest_cont(fuel - 1, pp, pn, kb, NA(h), NB(h), w, nargs);
+    st I_R0, kd;
+    return w;
+  }
+  throw Err E_IND;
+  return 0;
+}
+
+// [blockNestCtx p find?]: ctx.params (the parameter fvars of member 0's type former), the holes
+// [nestHoles ctx], the root images
+fun ind_nest_ctx() {
+  var nt = ld64 I_NT; var np = ld64 I_NPD;
+  var pv = ind_member_params(0);
+  if pv == 0 { throw Err E_INTERNAL; }
+  st I_PARAMS, pv;
+  var holes = xalloc((nt + 1) << 2); var img = xalloc((nt + 1) << 2);
+  var i = 0;
+  while i <+ nt {
+    var t = ix_inst_pis(np, IT(i, 8), pv, 0);
+    if t == 0 { throw Err E_INTERNAL; }
+    var h = xo_fvar(np + i, t);
+    st32 holes + (i << 2), h;
+    var hd = nd_mk(N_CONST, IT(i, 0), ld64 I_LPSLV, 0);
+    var im = xo_apps(hd, pv, np);
+    st32 img + (i << 2), im;
+    i = i + 1;
+  }
+  st I_HOLES, holes; st I_ROOTIMG, img;
+  st I_BOUND, 0;
+  // p.boundedProp = isProp && !large && !(flagsAt 0).isImpredicative
+  if ld64 I_ISPROP { if (ld64 I_LARGE) == 0 {
+    var f = ind_flags_at(0);
+    if (f & 1) == 0 { st I_BOUND, 1; }
+  } }
+  return 0;
+}
+// the descriptors of the block's own constructors, in allCtors order
+fun ind_own_descs() {
+  var n = ld64 I_NALLC; var g = IPLA(ld64 I_ALLC);
+  var cd = xalloc((n + 1) << 4); var k = 0;
+  while k <+ n {
+    var j = ld32 (g + (k << 2)); var d = cd + (k << 4);
+    st32 d, IC(j, 0); st32 d + 4, IC(j, 4); st32 d + 8, IC(j, 8); st32 d + 12, IC(j, 44);
+    k = k + 1;
+  }
+  return cd;
+}
+// [checkBlockPositivity ops env1 find? p]: nestUniform, nestRoot, checkAbsCtorSortsAll.
+// The root outs are kept (I_ROOTOUT is not needed later; the kinds give I_NONFLAT).
+// judgements: nest_ctors, nest_out_sorts
+fun ind_block_positivity() {
+  var nt = ld64 I_NT; var np = ld64 I_NPD; var n = ld64 I_NALLC;
+  var cd = ind_own_descs();
+  var us = ld64 I_LPSLV;
+  // [nestUniform ctx p.memberCtors]
+  { var phs = nest_phs(np); var k = 0;
+    while k <+ n {
+      var ty = ld32 (cd + (k << 4) + 4);
+      // no member in the first nP domains
+      var t = ty; var q = 0;
+      while q <+ np {
+        if (NTAG(t)) != N_PI { break; }
+        var o = xo_mentions(NA(t), ld64 I_MEMN, nt);
+        if o { throw Err E_IND; }
+        t = NB(t); q = q + 1;
+      }
+      // [nestRootCanon ctx cv]: no member left after its applications to the parameters are replaced
+      var cr = ix_inst_pis(np, ty, phs, 0);
+      if cr == 0 { throw Err E_IND; }
+      cr = ix_rapp(cr, us, np, 0, nt);
+      var o = xo_mentions(cr, ld64 I_MEMN, nt);
+      if o { throw Err E_IND; }
+      k = k + 1;
+    } };
+  // [nestRoot]
+  st I_NKEYS, 0; st I_NACT, 0; st I_NNFS, 0; st I_PTOP, PSB; st I_NONFLAT, 0;
+  var outs = nest_ctors(1, 0, PSB, 0, np + nt, us, ld64 I_PARAMS, np, 0, nt, ld64 I_HOLES, cd, n);
+  { var k = 0;
+    while k <+ n {
+      var o = outs + (k << 4);
+      var ks = ld64 o; var nf = ld32 (o + 12); var j = 0;
+      while j <+ nf { if ((ld32 (ks + (j << 2))) & 255) >+ 2 { st I_NONFLAT, 1; } j = j + 1; }
+      k = k + 1;
+    } };
+  // [checkAbsCtorSortsAll]
+  nest_out_sorts(outs, n, np + nt, ld64 I_ISPROP);
+  return 0;
+}
+// [nestSeeds ops env ctx (classSeeds ctx holes Ms) st]: one seed (I, us, ds, nPc)
+// judgements: nest_inst_type, nest_cont_key
+fun ind_nest_seed(c, us, ds, nds, npc) {
+  var np = ld64 I_NPD; var nt = ld64 I_NT;
+  // [nestSeedOf]: the key's parameters with the members applied to the parameters as holes
+  var kd = xalloc((nds + 1) << 2);
+  var map = xalloc((np + nt + 1) << 2);
+  { var i = 0;
+    while i <+ np { st32 map + (i << 2), ld32 ((ld64 I_PARAMS) + (i << 2)); i = i + 1; }
+    i = 0;
+    while i <+ nt { st32 map + ((np + i) << 2), ld32 ((ld64 I_HOLES) + (i << 2)); i = i + 1; } };
+  var f = 1024;
+  { var i = 0;
+    while i <+ nds {
+      var x = ix_rapp(ld32 (ds + (i << 2)), ld64 I_LPSLV, np, 0, nt);
+      x = ix_refv(x, map, np + nt, 0);
+      st32 kd + (i << 2), x;
+      var dp = ix_depth(x);
+      if (dp + 1024) >+ f { f = dp + 1024; }
+      i = i + 1;
+    } };
+  var cty = nest_inst_type(np + nt, c, us, kd, nds);
+  nest_cont_key(f, PSB, 0, 0, c, us, kd, nds, npc, cty);
+  return 0;
+}

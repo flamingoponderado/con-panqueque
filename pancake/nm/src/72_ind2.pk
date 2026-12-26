@@ -1,0 +1,305 @@
+// Inductive blocks: the record's entry, checkDeclKind's arm, and the first part of checkBlock:
+// type formers, constructors, field universes (BlockInstall.lean, SumInstall.lean,
+// StructInstall.lean, BlockTail.lean `reduceMembers`).  UNVERIFIED.
+
+// the record read into the block arrays: validated; phase 1 notes its names and expressions, phase 3
+// checks and installs it
+fun ind_decl() {
+  var e = 0; var r = 0;
+  xreset();
+  ind_validate();
+  var nt = ld64 I_NT; var nc = ld64 I_NC; var nr = ld64 I_NR;
+  // [Declaration.names] of an indDecl: types, constructors (in the types' order), recursors
+  var names = xalloc((nt + nc + nr + 1) << 2);
+  { var i = 0; var o = 0;
+    while i <+ nt { st32 names + (o << 2), IT(i, 0); o = o + 1; i = i + 1; }
+    i = 0;
+    while i <+ nc { st32 names + (o << 2), IC(i, 0); o = o + 1; i = i + 1; }
+    i = 0;
+    while i <+ nr { st32 names + (o << 2), IR(i, 0); o = o + 1; i = i + 1; } };
+  st I_NAMES, names; st I_NNAMES, nt + nc + nr;
+  if (ld64 FE_PHASE) == 1 {
+    var i = 0;
+    while i <+ (nt + nc + nr) { rk_note_name(ld32 (names + (i << 2))); i = i + 1; }
+    i = 0;
+    while i <+ nt { rk_note_expr(IT(i, 4)); i = i + 1; }
+    i = 0;
+    while i <+ nc { rk_note_expr(IC(i, 4)); i = i + 1; }
+    i = 0;
+    while i <+ nr { rk_note_expr(IR(i, 4)); i = i + 1; }
+    i = 0;
+    while i <+ (ld64 I_NRL) { rk_note_expr(ld32 (IRL + (i << 4) + 8)); i = i + 1; }
+    xreset();
+    return 0;
+  }
+  st FE_NCHK, (ld64 FE_NCHK) + 1;
+  var inst = xalloc((nt + nc + nr + 1) << 2);
+  st I_INSTP, inst; st I_NINST, 0;
+  var c0 = 0;
+  if nt { c0 = IT(0, 0); }
+  if (ld64 FE_TRACE) != 0 { st FE_VB, c0; st FE_VB + 8, K_IND; @femsg(GLOB, 1, FE_VB, 32); }
+  try r = ind_check(names, nt + nc + nr) catch Err => e {
+    ind_undo();
+    xreset();
+    return fe_fail(e, c0, K_IND);
+  }
+  xreset();
+  return 0;
+}
+// [checkDecl] around [checkDeclKind .. (.indDecl block nP)]
+fun ind_check(names, n) {
+  rk_decl_begin(names, n, K_IND);
+  var nt = ld64 I_NT; var nc = ld64 I_NC; var npd = ld64 I_NPD;
+  // [indParamsOk nP block]
+  { var i = 0;
+    while i <+ nt {
+      var k = ix_pi_sort_len(IT(i, 4));
+      if k { if npd >+ (k - 1) { throw Err E_IND; } }
+      i = i + 1;
+    }
+    i = 0;
+    while i <+ nc { if (IC(i, 12)) != npd { throw Err E_IND; } i = i + 1; } };
+  ind_read_block();
+  ind_check_block();
+  ind_block_reads();
+  rk_decl_end(names, n, K_IND);
+  return 0;
+}
+
+// ---------------------------------------------------------------- field universes
+// [checkStructFieldSortsI ops env isProp large s nP fvs idxArgs n]: every field's type is a type;
+// outside Prop its universe is at most s; in Prop with a large eliminator a non-propositional
+// field must be one of the index arguments.
+// judgements: xe_sort_of (the field's domain, open at the fvars before it)
+fun ind_field_sorts(isprop, large, s, fvs, n, idx, nidx) {
+  var j = n;
+  while j {
+    j = j - 1;
+    var fv = A4(fvs, j);
+    var u = xe_sort_of(NB(fv));
+    if isprop == 0 {
+      var le = lv_leq(u, s);
+      if le == 0 { throw Err E_IND; }
+    } else {
+      if large {
+        var z = lv_eq(u, 0);
+        if z == 0 {
+          var k = 0; var found = 0;
+          while k <+ nidx { if (A4(idx, k)) == fv { found = 1; } k = k + 1; }
+          if found == 0 { throw Err E_IND; }
+        }
+      }
+    }
+  }
+  return 0;
+}
+// the parameter fvars of member i: its (reduced) type former opened at 0; 0 if it has fewer Pis
+fun ind_member_params(i) {
+  var mp = ld64 I_MPAR;
+  var x = ld64 (mp + (i << 3));
+  if x { return x - 1; }
+  var np = ld64 I_NPD;
+  var out = xalloc((np + 1) << 2);
+  var b = ix_open_pis(np, IT(i, 8), 0, out);
+  if b == 0 { out = 0; }
+  st mp + (i << 3), out + 1;
+  return out;
+}
+
+// ---------------------------------------------------------------- [reduceMembers]  (BlockTail.lean)
+// [whnfTelescope ops env 0 n ty] then [closeTelescope bs 0 (.sort s)] = [reducedFormer]: the type
+// with its n binders exposed by whnf.  judgements: xe_whnf
+fun ind_reduced_former(ty, n) {
+  // (a count no type can have: the walk below fails at the first reduct that is no Pi; it is made
+  // without the array, which would not fit)
+  var keep = 1;
+  if n >=+ 0x1000000 { keep = 0; }
+  var doms = 0;
+  if keep { doms = xalloc((n + 1) << 2); }
+  var i = 0; var e = ty;
+  while i <+ n {
+    var w = xe_whnf(e);
+    if (NTAG(w)) != N_PI { throw Err E_IND; }
+    if keep { st32 doms + (i << 2), NA(w); }
+    var fv = xo_fvar(i, NA(w));
+    e = xo_inst1(NB(w), fv);
+    i = i + 1;
+  }
+  var w = xe_whnf(e);
+  if (NTAG(w)) != N_SORT { throw Err E_IND; }
+  if keep == 0 { throw Err E_CAP; }
+  return xo_close(N_PI, doms, n, 0, w);
+}
+// [familyTelescope ops env cv caps] of the stored family c
+fun ind_family_tele(c) {
+  var ty = CTY(c);
+  var r = ix_pi_result(ty);
+  if (NTAG(r)) == N_SORT { return ty; }
+  return ind_reduced_former(ty, (CNPARAMS(c)) + (CNIDX(c)));
+}
+// [reduceMember]: a member whose declared type is not syntactically a telescope ending in a sort
+// judgements: rk_const_val (xe_sort_of), xe_whnf, xe_defeq
+fun ind_reduce_member(i) {
+  var ty = IT(i, 4);
+  var r = ix_pi_result(ty);
+  if (NTAG(r)) == N_SORT { return 0; }
+  var c = IT(i, 0);
+  // [declinedAtDefinition]
+  { var d = 0;
+    if c == (ld64 G_P_STRING_OFBA) { d = 1; }
+    if c == (ld64 G_P_LIST_NIL) { d = 1; }
+    if c == (ld64 G_P_LIST_CONS) { d = 1; }
+    if c == (ld64 FE_PK_BOOL) { d = 1; }
+    if c == (ld64 G_P_BYTEARRAY_MK) { d = 1; }
+    if c == (ld64 G_P_ARRAY_MK) { d = 1; }
+    if c == (ld64 G_P_UINT8_OFNAT) { d = 1; }
+    if d { throw Err E_DECLINE; } };
+  rk_const_val(c, ty, ld64 I_LPP, ld64 I_NLP, 0);
+  var red = ind_reduced_former(ty, (ld64 I_NPD) + (IT(i, 12)));
+  var ok = xe_defeq(ty, red);
+  if ok == 0 { throw Err E_IND; }
+  st32 ITY + (i << 6) + 8, red;
+  return 0;
+}
+
+// ---------------------------------------------------------------- [checkBlockInds]  (BlockInstall.lean)
+// [checkBlockTele] of every member in the environment before the block, [checkBlockAgree], then
+// the type rows are written (consBlockInds).  Sets p1 = p.withSort s0.
+// judgements: rk_const_val (xe_sort_of), xe_defeq (parameter domains of the members against member 0's)
+fun ind_block_inds() {
+  var nt = ld64 I_NT; var np = ld64 I_NPD;
+  var sorts = xalloc(nt << 2);
+  var i = 0;
+  while i <+ nt {
+    rk_const_val(IT(i, 0), IT(i, 8), ld64 I_LPP, ld64 I_NLP, 0);
+    // [checkSumTele]
+    var b = xo_strip(N_PI, np + (IT(i, 12)), IT(i, 8), 0);
+    if b == 0 { throw Err E_IND; }
+    if (NTAG(b)) != N_SORT { throw Err E_IND; }
+    st32 sorts + (i << 2), NA(b);
+    i = i + 1;
+  }
+  var s0 = ld32 sorts;
+  // [checkBlockAgree]: the other members' parameter domains against member 0's (at member 0's fvars)
+  var p0 = ind_member_params(0);
+  if p0 == 0 { throw Err E_INTERNAL; }
+  i = 1;
+  while i <+ nt {
+    var ty = IT(i, 8);
+    if ty != (IT(0, 8)) {
+      var doms = xalloc((np + 1) << 2);
+      var b = ix_inst_pis(np, ty, p0, doms);
+      if np { if b == 0 { throw Err E_IND; } }
+      var j = np;
+      while j {
+        j = j - 1;
+        var ok = xe_defeq(A4(doms, j), NB(A4(p0, j)));
+        if ok == 0 { throw Err E_IND; }
+      }
+    }
+    var eq = lv_eq(ld32 (sorts + (i << 2)), s0);
+    if eq == 0 { throw Err E_IND; }
+    i = i + 1;
+  }
+  // p1 := p.withSort s0
+  st I_SORT, s0;
+  { var z = lv_eq(s0, 0); st I_ISPROP, z; };
+  // [consBlockInds]
+  i = 0;
+  while i <+ nt { ind_inst_type(i); i = i + 1; }
+  return 0;
+}
+
+// ---------------------------------------------------------------- [checkSumCtor]  (SumInstall.lean)
+// constructor j of member i, in the environment with the block's types (env0 = env = env1).
+// judgements: rk_const_val (xe_sort_of), xe_defeq (parameter domains against the type former's),
+//             ind_field_sorts (xe_sort_of)
+fun ind_sum_ctor(i, j, isprop, large) {
+  var np = ld64 I_NPD; var nidx = IT(i, 12);
+  var ty = IC(j, 4); var nf = IC(j, 8);
+  rk_const_val(IC(j, 0), ty, IPLA(IC(j, 16)), IC(j, 20), 0);
+  var cbody = xo_strip(N_PI, np + nf, ty, 0);
+  if cbody == 0 { throw Err E_DECLINE; }
+  // [structCtorResidOk T lps nP nF nIdx cbody]
+  { var h = xo_fn(cbody); var na = xo_nargs(cbody);
+    if (NTAG(h)) != N_CONST { throw Err E_IND; }
+    if (NA(h)) != (IT(i, 0)) { throw Err E_IND; }
+    if (NB(h)) != (ld64 I_LPSLV) { throw Err E_IND; }
+    if na != (np + nidx) { throw Err E_IND; }
+    var x = cbody; var k = na;
+    while k {
+      k = k - 1;
+      if k <+ np {
+        var a = NB(x);
+        if (NTAG(a)) != N_BVAR { throw Err E_IND; }
+        if (NA(a)) != (((nf + np) - 1) - k) { throw Err E_IND; }
+      }
+      x = NA(x);
+    } };
+  // the constructor's parameter telescope at the type former's parameter fvars (con-leche opens
+  // both telescopes at fvars of the same indices; its conversion ignores an fvar's annotation)
+  var pv = ind_member_params(i);
+  if pv == 0 { throw Err E_DECLINE; }
+  var doms = xalloc((np + 1) << 2);
+  var body = ix_inst_pis(np, ty, pv, doms);
+  // [checkStructDomsAt]
+  { var q = np;
+    while q {
+      q = q - 1;
+      var ok = xe_defeq(A4(doms, q), NB(A4(pv, q)));
+      if ok == 0 { throw Err E_DECLINE; }
+    } };
+  var fv = xalloc((nf + 1) << 2);
+  var cur = ix_open_pis(nf, body, np, fv);
+  if cur == 0 { throw Err E_DECLINE; }
+  // the opened residual: T at the parameter fvars and nIdx index arguments (implied by
+  // structCtorResidOk); its index arguments
+  var args = xalloc((np + nidx + 1) << 2);
+  { var na = xo_args(cur, args);
+    if na != (np + nidx) { throw Err E_DECLINE; } };
+  // (the field domains and the index arguments resolve in env0: here env0 = env, the constructor's
+  // type was resolved by checkConstantVal above, so neither check can fail: not repeated)
+  ind_field_sorts(isprop, large, ld64 I_SORT, fv, nf, args + (np << 2), nidx);
+  return 0;
+}
+// [checkBlockCtors ops env1 env1 p p.members] with p.isProp given
+fun ind_block_ctors(isprop) {
+  var nt = ld64 I_NT; var i = 0; var large = ld64 I_LARGE;
+  while i <+ nt {
+    var g = IPLA(IT(i, 56)); var n = IT(i, 60); var k = 0;
+    while k <+ n { ind_sum_ctor(i, ld32 (g + (k << 2)), isprop, large); k = k + 1; }
+    i = i + 1;
+  }
+  return 0;
+}
+// [checkBlockIdxSorts ops env1 p p.members]
+// judgements: ind_field_sorts (xe_sort_of of every index domain)
+fun ind_block_idx_sorts() {
+  var nt = ld64 I_NT; var np = ld64 I_NPD; var i = 0;
+  while i <+ nt {
+    var nidx = IT(i, 12);
+    if nidx {
+      var fv = xalloc((np + nidx + 1) << 2);
+      var b = ix_open_pis(np + nidx, IT(i, 8), 0, fv);
+      if b == 0 { throw Err E_INTERNAL; }
+      ind_field_sorts(1, 0, ld64 I_SORT, fv + (np << 2), nidx, 0, 0);
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+// [blockIsRec p]: a constructor's Pi domain mentions a member
+fun ind_block_is_rec() {
+  var nc = ld64 I_NALLC; var g = IPLA(ld64 I_ALLC); var k = 0;
+  var mn = ld64 I_MEMN; var nt = ld64 I_NT;
+  while k <+ nc {
+    var t = IC(ld32 (g + (k << 2)), 4);
+    while (NTAG(t)) == N_PI {
+      var o = xo_mentions(NA(t), mn, nt);
+      if o { return 1; }
+      t = NB(t);
+    }
+    k = k + 1;
+  }
+  return 0;
+}

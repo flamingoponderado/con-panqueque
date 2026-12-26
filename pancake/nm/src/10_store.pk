@@ -1,0 +1,664 @@
+// Region stores: far cells, frames, values, spines.  Port of nm/mod.rs (frames in the ascending
+// layout of PROTO-REPORT A8.3.1: entry 0 = the innermost binding present).
+#define G_VN    (GLOB + 0x408)   // next value id
+#define G_SPP   (GLOB + 0x410)   // next spine-pool id
+#define G_FWP   (GLOB + 0x418)   // next frame id
+#define G_FCN   (GLOB + 0x420)   // next far cell
+#define G_FUEL  (GLOB + 0x428)   // step budget; always NOFUEL = no budget
+#define G_CHEAP (GLOB + 0x430)   // inside a cheap-grade inference
+// (GLOB + 0x438 was G_CCHIT: a verdict of same_closure is stored at the query's type since M3)
+// (GLOB + 0x440 was G_CUFULL: conv_u is at the full grade always since M3)
+#define G_PDN   (GLOB + 0x448)
+#define G_LSRN  (GLOB + 0x450)
+#define G_LSPN  (GLOB + 0x458)
+#define G_NDECL (GLOB + 0x460)
+#define G_FLUSHES (GLOB + 0x468)
+#define G_NBIG  (GLOB + 0x470)   // bignum FFI calls made by the engine
+#define G_PKVN  (GLOB + 0x478)   // peak value count
+#define G_PKFW  (GLOB + 0x480)   // peak frame words (8 B units)
+#define G_SUBGEN (GLOB + 0x488)
+#define NOFUEL 0xFFFFFFFFFFFFFFFF
+// far cells: 32 B at FCB + (c << 5): value(0) next(4) jump(8) len(12) vd(16)
+#macro FCV(c) ld32 (FCB + (c << 5))
+#macro FCNEXT(c) ld32 (FCB + (c << 5) + 4)
+#macro FCJUMP(c) ld32 (FCB + (c << 5) + 8)
+#macro FCLEN(c) ld32 (FCB + (c << 5) + 12)
+#macro FCVD(c) ld32 (FCB + (c << 5) + 16)
+// leaf cache: 2^LCBITS entries of 16 B at LCB: key u64, value u32
+// frame cache: 2^FRCBITS entries of 32 B at FRCB: src(0) pv(4) m(8) tagw(16) r(20)
+#define FRCB (LCB + 0x200000)
+#define FRCBITS 12
+#define PDB (MISCB + GIB)                 // pair numbers: u32 each
+#define LSRB (MISCB + 2 * GIB)            // origin records of the type memo (tyo): 16 B (root w0, off, len); region
+#define LSPB (MISCB + 3 * GIB)            // scratch stack of the spine walks: pairs 8 B (level u32, value u32)
+#define LSQB (MISCB + 3 * GIB + 0x20000000)  // pairs of the stored origins (region list)
+#define SIPB (MISCB + 0x800000)           // in-progress stack of the closure congruence: u64 (a << 32 | b)
+#define G_LSQN (GLOB + 0x4A0)
+#define G_SIPN (GLOB + 0x4A8)
+#define G_EPOCH (GLOB + 0x4B0)   // region generation << 32
+
+
+fun far_cons(v, next) {
+  var key = ((v + 1) << 32) | next;
+  var r = tab_get(T_FAR, key);
+  if r { return r; }
+  var id = ld64 G_FCN;
+  if id >=+ 0x2000000 { throw Err E_CAP; }
+  var nlen = 0; var jump = next; var vd = 0;
+  if next {
+    nlen = FCLEN(next); vd = FCVD(next);
+    var nj = FCJUMP(next);
+    if nj {
+      var jl = FCLEN(nj); var jj = FCJUMP(nj); var jjl = 0;
+      if jj { jjl = FCLEN(jj); }
+      if (nlen - jl) == (jl - jjl) { jump = jj; }
+    }
+  }
+  if v { var x = VVD(v); if x >+ vd { vd = x; } }
+  var p = FCB + (id << 5);
+  st32 p, v; st32 p + 4, next; st32 p + 8, jump; st32 p + 12, nlen + 1; st32 p + 16, vd;
+  st G_FCN, id + 1;
+  tab_put(T_FAR, key, id);
+  return id;
+}
+fun far_lookup(c, k) {
+  if c == 0 { return 0; }
+  var len = FCLEN(c);
+  if k >=+ len { return 0; }
+  var t = len - k;
+  while 1 {
+    if (FCLEN(c)) == t { return FCV(c); }
+    var j = FCJUMP(c);
+    var go = 0;
+    if j { if (FCLEN(j)) >=+ t { go = 1; } }
+    if go { c = j; } else { c = FCNEXT(c); }
+  }
+  return 0;
+}
+// value at de Bruijn index i (0 = absent)
+inline fun fr_lookup(f, i) {
+  //#C fr_lookup
+  if i <+ 63 {
+    var m = FMASK(f);
+    if ((m >>> i) & 1) == 0 { return 0; }
+    var x = m & ((1 << i) - 1);
+    var p = (f << 3) + FH;
+    while x { x = x & (x - 1); p = p + 4; //#C fr_lookup_iter
+    }
+    return ld32 p;
+  }
+  return far_lookup(FFAR(f), i - 63);
+}
+#macro ROTL23(h) ((h << 23) | (h >>> 41))
+#macro FRH1(h, v) ((h ^ v) * MIX2)
+
+// RTab (T_VT, T_FT): u32 slots, 0 = empty, else the id relative to the store's first id with a few
+// bits of the hash above it (a probe reads the row only where they agree).  The index is the hash's
+// top bits.  A slot does not hold the hash, so growth enters the rows again in id order: every row
+// of the store is in the table.
+#macro VHASH(tag, a, b, k) (((((a << 32) | b) * GOLD) ^ ((((a << 32) | b) * GOLD) >>> 32) ^ tag ^ (k << 8)) * MIX2)
+// the other area, twice the size, becomes the table; the old one is cleared
+fun rtab_double(d) {
+  var bits = (ld64 (d + 56)) + 1;
+  if bits >+ ((ld64 (d + 48)) >>> 8) { throw Err E_CAP; }
+  var ob = ld64 d; var oe = ld64 (d + 16);
+  var nb = ld64 (d + 40);
+  st d, nb; st d + 40, ob; st d + 8, 64 - bits; st d + 16, nb + (1 << (bits + 2)); st d + 32, 1 << (bits - 1); st d + 56, bits;
+  var p = ob;
+  while p <+ oe { st p, 0; st p + 8, 0; st p + 16, 0; st p + 24, 0; st p + 32, 0; st p + 40, 0; st p + 48, 0; st p + 56, 0; p = p + 64; }
+  if (oe - ob) >=+ 0x100000 { @release(0, 0, ob, oe - ob); }
+  return 0;
+}
+fun rtab_enter(d, h, x) {
+  var s = (ld64 d) + ((h >>> (ld64 (d + 8))) << 2);
+  while ld32 s { s = s + 4; if s == (ld64 (d + 16)) { s = ld64 d; } }
+  st32 s, x;
+  return 0;
+}
+fun vt_grow_ret(r) {
+  rtab_double(T_VT);
+  var id = V0 + 1; var end = ld64 G_VN;
+  while id <+ end {
+    var q = id << 5;
+    var tag = ld8 (q + 20); var h = 0;
+    if tag == V_APP {
+      var nn = VNARGS(id);
+      h = ((VHEAD(id)) ^ (nn << 40) ^ 0xB5) * GOLD;
+      var p = (VA(id)) << 2; var e = p + (nn << 2);
+      while p <+ e { h = FRH1(h, ld32 p); p = p + 4; }
+      h = (h ^ (h >>> 29)) * MIX3;
+    } else {
+      var a = ld32 q; var b = ld32 (q + 4); var k = 0;
+      if tag == V_PROJ { k = VHEAD(id); }
+      h = VHASH(tag, a, b, k);
+    }
+    rtab_enter(T_VT, h, (h & 0xF8000000) | (id - V0));
+    id = id + 1;
+  }
+  return r;
+}
+fun ft_grow_ret(r) {
+  rtab_double(T_FT);
+  var o = F0 + 1; var end = ld64 G_FWP;
+  while o <+ end {
+    var q = o << 3;
+    var h = ((ld64 (q + 8)) ^ ((ld32 q) << 32) ^ (ld32 (q + 16))) * GOLD;
+    var p = q + FH; var e = p + ((ld32 (q + 20)) << 2);
+    while p <+ e { h = FRH1(h, ld32 p); p = p + 4; }
+    h = (h ^ (h >>> 29)) * MIX3;
+    rtab_enter(T_FT, h, (h & 0xF0000000) | (o - F0));
+    o = (p + 7) >>> 3;
+  }
+  return r;
+}
+
+// intern the candidate frame whose k entries sit at the end of the frame store
+inline fun fr_commit(k, inst, fm, far, h) {
+  var gb = GLOB;
+  h = (h ^ (h >>> 29)) * MIX3;
+  var want = h & 0xF0000000;
+  var o = ld64 (gb + (G_FWP - GLOB));
+  var dst = (o << 3) + FH;
+  var s = (ld64 (gb + (T_FT - GLOB))) + ((h >>> (ld64 ((gb + (T_FT - GLOB)) + 8))) << 2);
+  //#C frc_calls
+  //#C frc_k += k
+  //#CC if k <+ 8 { st (GLOB + 0x103000) + (k << 3), (ld64 ((GLOB + 0x103000) + (k << 3))) + 1; }
+  while 1 {
+    var x = ld32 s;
+    //#C frc_probe
+    if x == 0 { break; }
+    x = x ^ want;
+    if x <+ 0x10000000 {
+      var q = (x + F0) << 3;
+      if (ld32 q) == inst { if (ld32 (q + 20)) == k { if (ld32 (q + 16)) == far { if (ld64 (q + 8)) == fm {
+        var j = 0; var same = 1; var kk = k << 2;
+        while j <+ kk { if (ld32 (q + FH + j)) != (ld32 (dst + j)) { same = 0; break; } j = j + 4; }
+        if same { //#C frc_found
+          return q >>> 3; }
+      } } } }
+    }
+    s = s + 4;
+    if s == (ld64 ((gb + (T_FT - GLOB)) + 16)) { s = ld64 (gb + (T_FT - GLOB)); }
+  }
+  var vd = 0;
+  if far { vd = FCVD(far); }
+  { var j = dst; var e = dst + (k << 2);
+    while j <+ e { var x = VVD(ld32 j); if x >+ vd { vd = x; } j = j + 4; } };
+  var hd = o << 3;
+  st32 hd, inst; st32 hd + 4, vd; st hd + 8, fm; st32 hd + 16, far; st32 hd + 20, k;
+  st hd + 24, 0; st32 hd + 32, 0;
+  var nx = o + ((FH + (k << 2) + 7) >>> 3);
+  if nx >=+ (FEND - 64) { throw Err E_CAP; }
+  st (gb + (G_FWP - GLOB)), nx;
+  st32 s, want | (o - F0);
+  var c = (ld64 ((gb + (T_FT - GLOB)) + 24)) + 1;
+  st (gb + (T_FT - GLOB)) + 24, c;
+  // growth after the insertion (load factor 1/2), as a tail call: fr_commit has no frame
+  if c >=+ (ld64 ((gb + (T_FT - GLOB)) + 32)) { return ft_grow_ret(o); }
+  return o;
+}
+// The memo of (frame, node) pairs: rows of 16 B in the order of their creation, at the first area of
+// T_TYT: key u64 = (f << 32) | n, the T_EV entry's value u32, the T_TYT entry's type u32 (0 = no such
+// entry; a row has at least one).  T_EV is the index over them: u32 slots, 0 = empty, else
+// tag 5 bits | row number.  Row 0 is not used; T_EV's count is the number of the last row.
+#macro MHASH(k) (k * GOLD)
+inline fun memo_row(k) {
+  var gb = GLOB; var d = gb + (T_EV - GLOB);
+  var h = MHASH(k); var want = (h >>> 8) & 0xF8000000;
+  var s = (ld64 d) + ((h >>> (ld64 (d + 8))) << 2);
+  while 1 {
+    var x = ld32 s;
+    if x == 0 { return 0; }
+    x = x ^ want;
+    if x <+ 0x08000000 {
+      var r = (ld64 (gb + (T_TYT - GLOB))) + (x << 4);
+      if (ld64 r) == k { return r; }
+    }
+    s = s + 4;
+    if s == (ld64 (d + 16)) { s = ld64 d; }
+  }
+  return 0;
+}
+fun memo_grow_ret(v) {
+  rtab_double(T_EV);
+  var b = ld64 T_TYT; var i = 1; var n = ld64 (T_EV + 24);
+  while i <=+ n {
+    var h = MHASH((ld64 (b + (i << 4))));
+    rtab_enter(T_EV, h, ((h >>> 8) & 0xF8000000) | i);
+    i = i + 1;
+  }
+  return v;
+}
+// writes v into the field at off (8 or 12) of k's row, made if absent; returns v
+fun memo_put(k, off, v) {
+  var d = T_EV;
+  var h = MHASH(k); var want = (h >>> 8) & 0xF8000000;
+  var s = (ld64 d) + ((h >>> (ld64 (d + 8))) << 2);
+  while 1 {
+    var x = ld32 s;
+    if x == 0 { break; }
+    x = x ^ want;
+    if x <+ 0x08000000 {
+      var r = (ld64 T_TYT) + (x << 4);
+      if (ld64 r) == k { st32 r + off, v; return v; }
+    }
+    s = s + 4;
+    if s == (ld64 (d + 16)) { s = ld64 d; }
+  }
+  var i = (ld64 (d + 24)) + 1;
+  if i >=+ 0x08000000 { throw Err E_CAP; }
+  var r = (ld64 T_TYT) + (i << 4);
+  st r, k; st r + 8, 0; st32 r + off, v;
+  st32 s, want | i;
+  st d + 24, i;
+  if i >=+ (ld64 (d + 32)) { return memo_grow_ret(v); }
+  return v;
+}
+// T_EV at key = (f << 32) | n (0 = no entry): the frame's own cell (00_defs.pk), else the table
+fun ev_get(key) {
+  var fq = (key >>> 32) << 3;
+  var mn = ld32 (fq + 24);
+  if mn == (key & 0xFFFFFFFF) { return ld32 (fq + 28); }
+  if mn == 0 { return 0; }
+  var r = memo_row(key);
+  if r { return ld32 (r + 8); }
+  return 0;
+}
+// T_TYT at key = (f << 32) | n: the type (0 = no entry)
+fun tyt_get(key) {
+  var fq = (key >>> 32) << 3;
+  var mn = ld32 (fq + 24);
+  if mn == (key & 0xFFFFFFFF) { return ld32 (fq + 32); }
+  if mn == 0 { return 0; }
+  var r = memo_row(key);
+  if r { return ld32 (r + 12); }
+  return 0;
+}
+fun fr_root(inst) {
+  return fr_commit(0, inst, 0, 0, (inst << 32) * GOLD);
+}
+inline fun fr_make_slow(src, m, lp, push, pv) {
+  //#C frs_calls
+  var su = src << 3;
+  var sm = ld64 (su + 8);
+  var inst = 0;
+  if lp { inst = ld32 su; }
+  var off = 0;
+  if push { off = 1; }
+  var far = 0; var ovf = 0;
+  if m & OVF {
+    far = ld32 (su + 16);
+    if off {
+      var v62 = 0;
+      if (sm >>> 62) & 1 { v62 = ld32 (su + FH + (((ld32 (su + 20)) - 1) << 2)); }
+      if v62 | far { far = far_cons(v62, far); }
+    }
+    if far { ovf = OVF; }
+  }
+  var want = m & LOW63;
+  var extra = off & want;
+  if extra { if push != 1 { throw Err E_INTERNAL; } }
+  var sm63 = sm & LOW63;
+  var take = (want >>> off) & sm63;
+  var fm = ovf | (take << off) | extra;
+  var h = (fm ^ (inst << 32) ^ far) * GOLD;
+  var dst = ((ld64 G_FWP) << 3) + FH;
+  var d0 = dst;
+  if extra { st32 dst, pv; h = FRH1(h, pv); dst = dst + 4; }
+  var sp = su + FH;
+  if take == sm63 {
+    //#C frs_all
+    var e = sp + ((ld32 (su + 20)) << 2);
+    while sp <+ e { var v = ld32 sp; st32 dst, v; h = FRH1(h, v); dst = dst + 4; sp = sp + 4; }
+  } else {
+    //#C frs_trim
+    while take {
+      var b = take & (0 - take);
+      take = take ^ b;
+      while 1 {
+        //#C frs_trim_skip
+        var sb = sm63 & (0 - sm63);
+        sm63 = sm63 ^ sb;
+        if sb == b { break; }
+        sp = sp + 4;
+      }
+      var v = ld32 sp; sp = sp + 4;
+      st32 dst, v; h = FRH1(h, v); dst = dst + 4;
+    }
+  }
+  return fr_commit((dst - d0) >>> 2, inst, fm, far, h);
+}
+// frame for a node with mask m / level-parameter flag lp under src extended as push says:
+// 0 as is, 1 one more innermost binding pv, 2 one more innermost binding the node does not use
+inline fun fr_make_c(src, m, lp, push, pv) {
+  //#CC st (GLOB + 0x103100) + (push << 3), (ld64 ((GLOB + 0x103100) + (push << 3))) + 1;
+  var tagw = push | (lp << 2);
+  var h = ((((src << 32) | pv) ^ (tagw << 29)) * GOLD) ^ (m * MIX2);
+  var e = FRCB + ((h >>> (64 - FRCBITS)) << 5);
+  if (ld64 e) == ((pv << 32) | src) { if (ld64 (e + 8)) == m { if (ld32 (e + 16)) == tagw {
+    var r = ld32 (e + 20);
+    if r { //#C frmc_hit
+      return r; }
+  } } }
+  var r = fr_make_slow(src, m, lp, push, pv);
+  st e, (pv << 32) | src; st e + 8, m; st32 e + 16, tagw; st32 e + 20, r;
+  return r;
+}
+// the frame of node n under env (no new binding)
+inline fun fr_for(env, n) {
+  //#C fr_for
+  var m = NMW(n);
+  if m >+ NMWTOP { m = NMWM(m); //#C fr_for_wide
+  }
+  var su = env << 3;
+  var lp = NLP(n);
+  if m == (ld64 (su + 8)) {
+    if lp { //#C fr_for_same
+      return env; }
+    if (ld32 su) == 0 { //#C fr_for_same
+      return env; }
+  }
+  return fr_make_c(env, m, lp, 0, 0);
+}
+// frame for `body` under env plus the binding v
+inline fun fr_open(body, env, v) {
+  var m = NMW(body);
+  if m >+ NMWTOP { m = NMWM(m); }
+  if m & 1 { return fr_make_c(env, m, NLP(body), 1, v); }
+  return fr_make_c(env, m, NLP(body), 2, 0);
+}
+// frame for node n (mask without the overflow bit) under src extended with the k bindings at
+// pend (u32 each, outermost first; 0 = a binding known to be unused)
+fun fr_make_n(src, n, pend, k) {
+  var m = NMW(n);
+  if m >+ NMWTOP { m = NMWM(m); }
+  //#CC if k <+ 8 { st (GLOB + 0x103200) + (k << 3), (ld64 ((GLOB + 0x103200) + (k << 3))) + 1; }
+  if k == 0 { return fr_for(src, n); }
+  if k == 1 {
+    if m & 1 {
+      var v1 = ld32 pend;
+      if v1 == 0 { throw Err E_INTERNAL; }
+      return fr_make_c(src, m, NLP(n), 1, v1);
+    }
+    return fr_make_c(src, m, NLP(n), 2, 0);
+  }
+  if m & OVF { throw Err E_INTERNAL; }
+  var su = src << 3;
+  var sm63 = (ld64 (su + 8)) & LOW63;
+  var inst = 0;
+  if NLP(n) { inst = ld32 su; }
+  var take = 0; var low = m;
+  if k <+ 63 { take = (m >>> k) & sm63; low = m & ((1 << k) - 1); }
+  var fm = low;
+  if k <+ 63 { fm = (take << k) | low; }
+  var h = (fm ^ (inst << 32)) * GOLD;
+  var dst = ((ld64 G_FWP) << 3) + FH;
+  var d0 = dst;
+  { var q = pend + ((k - 1) << 2);
+    while low {
+      if low & 1 {
+        var v = ld32 q;
+        if v == 0 { throw Err E_INTERNAL; }
+        st32 dst, v; h = FRH1(h, v); dst = dst + 4;
+      }
+      low = low >>> 1; q = q - 4;
+    } };
+  var sp = su + FH;
+  if take == sm63 {
+    var e = sp + ((ld32 (su + 20)) << 2);
+    while sp <+ e { var v = ld32 sp; st32 dst, v; h = FRH1(h, v); dst = dst + 4; sp = sp + 4; }
+  } else {
+    while take {
+      var b = take & (0 - take);
+      take = take ^ b;
+      while 1 {
+        var sb = sm63 & (0 - sm63);
+        sm63 = sm63 ^ sb;
+        if sb == b { break; }
+        sp = sp + 4;
+      }
+      var v = ld32 sp; sp = sp + 4;
+      st32 dst, v; h = FRH1(h, v); dst = dst + 4;
+    }
+  }
+  return fr_commit((dst - d0) >>> 2, inst, fm, 0, h);
+}
+// a frame from the len explicit bindings at vs (u32, outermost first) for node n
+fun fr_build(inst, vs, len, n) {
+  var m = NMW(n);
+  if m >+ NMWTOP { m = NMWM(m); }
+  if (NLP(n)) == 0 { inst = 0; }
+  var far = 0;
+  var big = 0;
+  if m & OVF { if len >+ 63 { big = 1; } }
+  if big {
+    var k = 0;
+    while k <+ (len - 63) { far = far_cons(ld32 (vs + (k << 2)), far); k = k + 1; }
+  }
+  m = m & LOW63;
+  var fm = 0;
+  var dst = ((ld64 G_FWP) << 3) + FH;
+  var d0 = dst;
+  var i = 0;
+  var h0 = 0;
+  // the hash needs the final mask: entries first, hash after
+  while i <+ 63 {
+    if (m >>> i) & 1 { if i <+ len {
+      st32 dst, ld32 (vs + ((len - 1 - i) << 2)); dst = dst + 4;
+      fm = fm | (1 << i);
+    } }
+    i = i + 1;
+    if (m >>> i) == 0 { break; }
+  }
+  if far { fm = fm | OVF; }
+  var h = (fm ^ (inst << 32) ^ far) * GOLD;
+  { var q = d0; while q <+ dst { h = FRH1(h, ld32 q); q = q + 4; } };
+  return fr_commit((dst - d0) >>> 2, inst, fm, far, h);
+}
+
+// the frame (inst, fm, far) with the k entries at buf
+fun fr_intern(inst, fm, far, buf, k) {
+  var h = (fm ^ (inst << 32) ^ far) * GOLD;
+  var dst = ((ld64 G_FWP) << 3) + FH;
+  var j = 0; var e = k << 2;
+  while j <+ e { var v = ld32 (buf + j); st32 dst + j, v; h = FRH1(h, v); j = j + 4; }
+  return fr_commit(k, inst, fm, far, h);
+}
+// ---------------------------------------------------------------- values
+inline fun intern_new(tag, a, b, k, s, want) {
+  var gb = GLOB;
+  var id = ld64 (gb + (G_VN - GLOB));
+  if id >=+ (VEND - 1) { throw Err E_CAP; }
+  var vd = 0; var head = 0;
+  if tag == V_VAR { vd = a + 1; }
+  else { if tag >=+ V_LAM { if tag == V_PROJ { vd = VVD(b); head = k; } else { vd = FVD(b); } } }
+  // the whole row and its aux are written (nothing is assumed about the memory of a new value)
+  var p = id << 5;
+  st p, a | (b << 32); st p + 8, head | (vd << 32); st p + 16, tag << 32; st p + 24, 0;
+  st id << 4, 0; st (id << 4) + 8, 0; st32 (gb + (TYFB - GLOB)) + (id << 2), 0;
+  st (gb + (G_VN - GLOB)), id + 1;
+  st32 s, want | (id - V0);
+  var c = (ld64 ((gb + (T_VT - GLOB)) + 24)) + 1;
+  st (gb + (T_VT - GLOB)) + 24, c;
+  // growth after the insertion (load factor 1/2), as a tail call: neither `intern` nor this has a frame
+  if c >=+ (ld64 ((gb + (T_VT - GLOB)) + 32)) { return vt_grow_ret(id); }
+  return id;
+}
+inline fun intern(tag, a, b, k) {
+  //#CC st (GLOB + 0x103300) + (tag << 3), (ld64 ((GLOB + 0x103300) + (tag << 3))) + 1;
+  var gb = GLOB;
+  var h = ((a << 32) | b) * GOLD;
+  h = (h ^ (h >>> 32) ^ tag ^ (k << 8)) * MIX2;
+  var want = h & 0xF8000000;
+  var s = (ld64 (gb + (T_VT - GLOB))) + ((h >>> (ld64 ((gb + (T_VT - GLOB)) + 8))) << 2);
+  var ab = (b << 32) | a;
+  while 1 {
+    var x = ld32 s;
+    //#C intern_probe
+    if x == 0 { break; }
+    x = x ^ want;
+    if x <+ 0x08000000 {
+      var q = (x + V0) << 5;
+      if (ld64 q) == ab { if (ld8 (q + 20)) == tag {
+        if tag != V_PROJ { return q >>> 5; }
+        if (ld32 (q + 8)) == k { return q >>> 5; }
+      } }
+    }
+    s = s + 4;
+    if s == (ld64 ((gb + (T_VT - GLOB)) + 16)) { s = ld64 (gb + (T_VT - GLOB)); }
+  }
+  //#CC st (GLOB + 0x103400) + (tag << 3), (ld64 ((GLOB + 0x103400) + (tag << 3))) + 1;
+  return intern_new(tag, a, b, k, s, want);
+}
+// the neutral application of f (not a lambda, not a thunk; a spine is extended) to the n values at more
+fun mk_app(f, more, n) {
+  var gb = GLOB;
+  if n == 0 { return f; }
+  var head = f; var off = 0; var n0 = 0;
+  if (VTAG(f)) == V_APP { head = VHEAD(f); off = (VA(f)) << 2; n0 = VNARGS(f); }
+  var nn = n0 + n;
+  //#C mkapp_calls
+  //#C mkapp_n += n
+  //#C mkapp_n0 += n0
+  //#CC if n0 == 0 { st (GLOB + 0x103500), (ld64 (GLOB + 0x103500)) + 1; }
+  //#CC if n == 1 { st (GLOB + 0x103508), (ld64 (GLOB + 0x103508)) + 1; }
+  //#CC if nn <+ 16 { st (GLOB + 0x103600) + (nn << 3), (ld64 ((GLOB + 0x103600) + (nn << 3))) + 1; }
+  if nn >+ 65535 { throw Err E_CAP; }
+  var h = (head ^ (nn << 40) ^ 0xB5) * GOLD;
+  { var q = off; var e = off + (n0 << 2);
+    while q <+ e { h = FRH1(h, ld32 q); q = q + 4; } };
+  { var q = more; var e = more + (n << 2);
+    while q <+ e { h = FRH1(h, ld32 q); q = q + 4; } };
+  h = (h ^ (h >>> 29)) * MIX3;
+  var want = h & 0xF8000000;
+  var s = (ld64 (gb + (T_VT - GLOB))) + ((h >>> (ld64 ((gb + (T_VT - GLOB)) + 8))) << 2);
+  while 1 {
+    var x = ld32 s;
+    //#C mkapp_probe
+    if x == 0 { break; }
+    x = x ^ want;
+    if x <+ 0x08000000 {
+      var q = (x + V0) << 5;
+      if ((ld32 (q + 20)) & 0xFFFF00FF) == (V_APP | (nn << 16)) { if (ld32 (q + 8)) == head {
+        var qa = (ld32 q) << 2;
+        var same = 1;
+        if qa != off {
+          var j = 0; var e = n0 << 2;
+          while j <+ e { if (ld32 (qa + j)) != (ld32 (off + j)) { same = 0; break; } j = j + 4; }
+        }
+        if same {
+          var j = 0; var e = n << 2; var qb = qa + (n0 << 2);
+          while j <+ e { if (ld32 (qb + j)) != (ld32 (more + j)) { same = 0; break; } j = j + 4; }
+          if same { return q >>> 5; }
+        }
+      } }
+    }
+    s = s + 4;
+    if s == (ld64 ((gb + (T_VT - GLOB)) + 16)) { s = ld64 (gb + (T_VT - GLOB)); }
+  }
+  // new spine
+  //#C mkapp_new
+  var id = ld64 (gb + (G_VN - GLOB));
+  if id >=+ (VEND - 1) { throw Err E_CAP; }
+  var spp = (ld64 (gb + (G_SPP - GLOB))) << 2;
+  var noff = spp;
+  var share = 0;
+  if n0 { if (off + (n0 << 2)) == spp { share = 1; } }
+  if share { noff = off; //#C mkapp_share
+  }
+  else {
+    var j = 0; var e = n0 << 2;
+    while j <+ e { st32 spp + j, ld32 (off + j); j = j + 4; }
+    spp = spp + e;
+  }
+  var vd = VVD(f);
+  { var j = 0; var e = n << 2;
+    while j <+ e { var a = ld32 (more + j); st32 spp + j, a; var x = VVD(a); if x >+ vd { vd = x; } j = j + 4; }
+    spp = spp + e; };
+  if spp >=+ (2 * GIB - 4096) { throw Err E_CAP; }
+  st (gb + (G_SPP - GLOB)), spp >>> 2;
+  var p = id << 5;
+  st p, (noff >>> 2) | ((ld32 (more + ((n - 1) << 2))) << 32); st p + 8, head | (vd << 32);
+  st p + 16, (V_APP | (nn << 16)) << 32; st p + 24, 0;
+  st id << 4, 0; st (id << 4) + 8, 0; st32 (gb + (TYFB - GLOB)) + (id << 2), 0;
+  st (gb + (G_VN - GLOB)), id + 1;
+  st32 s, want | (id - V0);
+  var c = (ld64 ((gb + (T_VT - GLOB)) + 24)) + 1;
+  st (gb + (T_VT - GLOB)) + 24, c;
+  if c >=+ (ld64 ((gb + (T_VT - GLOB)) + 32)) { return vt_grow_ret(id); }
+  return id;
+}
+fun mk_app1(f, a) {
+  var b = ld64 G_SS;
+  st32 b, a;
+  st G_SS, b + 8;
+  var r = mk_app(f, b, 1);
+  st G_SS, b;
+  return r;
+}
+fun fresh(vd, ty) {
+  var x = VVD(ty);
+  if x >+ vd { vd = x; }
+  return intern(V_VAR, vd, ty, 0);
+}
+#macro HEADOF(v) (v)
+fun head_of(v) { if (VTAG(v)) == V_APP { return VHEAD(v); } return v; }
+fun nargs_of(v) { if (VTAG(v)) == V_APP { return VNARGS(v); } return 0; }
+
+// ---------------------------------------------------------------- region
+fun region_reset() {
+  var vn = ld64 G_VN;
+  @stat(GLOB, 200, GLOB, 8);   // measurement hook of the runtime (NM_ACCT); no effect on the program
+  if vn >+ (ld64 G_PKVN) { st G_PKVN, vn; }
+  if (ld64 G_FWP) >+ (ld64 G_PKFW) { st G_PKFW, ld64 G_FWP; }
+  // value rows beyond what a region ordinarily holds (the flush limit of nm_boundary) are given
+  // back; the first 2^21 rows stay: the next region writes them again at once
+  if (vn - V0) >=+ 0x208000 {
+    var k = V0 + 0x200000; var n = vn - k;
+    @release(0, 0, k << 5, n << 5); @release(0, 0, k << 4, n << 4); @release(0, 0, TYFB + (k << 2), n << 2);
+  }
+  st G_VN, V0 + 1; st G_SPP, SP0 + 1; st G_FWP, F0 + 1; st G_FCN, 1;
+  st G_PDN, 1; st G_LSRN, 1; st G_LSPN, 0; st G_LSQN, 0; st G_SIPN, 0; st G_SUBGEN, 0;
+  // the direct-mapped caches: every key cleared (a frame-cache key holds a frame id, never 0).
+  // The per-constant cache CVB is not cleared: its entries carry the region generation G_EPOCH
+  // (generation << 32; the first region has generation 1, so untouched memory is never valid).
+  { var g = (ld64 G_EPOCH) + 0x100000000; if g >=+ 0x7FFFFFFF00000000 { throw Err E_CAP; } st G_EPOCH, g; };
+  { var p = LCB; var e = LCB + (16 << LCBITS); while p <+ e { st p, 0; st p + 16, 0; st p + 32, 0; st p + 48, 0; p = p + 64; } };
+  { var p = FRCB; var e = FRCB + (32 << FRCBITS); while p <+ e { st p, 0; st p + 32, 0; st p + 64, 0; st p + 96, 0; p = p + 128; } };
+  bg_trim();
+  tab_reset(T_VT, 2); tab_reset(T_FT, 2);
+  tab_reset(T_EV, 2); tab_reset(T_TYI, 4); tab_reset(T_POS, 4); tab_reset(T_NEG, 4);
+  tab_reset(T_GUARD, 4); tab_reset(T_CHKM, 4); tab_reset(T_PX, 4); tab_reset(T_TYO, 4);
+  tab_reset(T_FAR, 4); tab_reset(T_SUB, 4);
+  if (ld64 (T_LINST + 56)) >+ 20 { tab_clear(T_LINST, 16, 4); }
+  if (ld64 (T_LSINST + 56)) >+ 20 { tab_clear(T_LSINST, 16, 4); }
+  return 0;
+}
+fun nm_init() {
+  tab_new(T_VT, 16, 28, 2); tab_new(T_FT, 16, 28, 2);
+  tab_new(T_EV, 16, 28, 2); tab_new(T_TYT, 16, 28, 4); tab_new(T_TYI, 12, 28, 4);
+  tab_new(T_POS, 12, 27, 4); tab_new(T_NEG, 12, 27, 4);
+  tab_new(T_GUARD, 8, 24, 4); tab_new(T_CHKM, 8, 26, 4); tab_new(T_PX, 8, 26, 4); tab_new(T_TYO, 8, 26, 4);
+  tab_new(T_FAR, 10, 25, 4); tab_new(T_SUB, 10, 26, 4);
+  // hints to the runtime (no meaning for the program): the region stores and the four large
+  // region tables are filled densely and read at random
+  @huge(0, 0, SP0 << 2, GIB); @huge(0, 0, V0 << 4, 2 * GIB); @huge(0, 0, V0 << 5, 4 * GIB);
+  @huge(0, 0, F0 << 3, 16 * GIB); @huge(0, 0, TYFB + (V0 << 2), GIB >>> 1);
+  @huge(0, 0, ld64 T_VT, 2 * GIB); @huge(0, 0, ld64 T_FT, 2 * GIB);
+  @huge(0, 0, ld64 T_EV, 2 * GIB); @huge(0, 0, ld64 T_TYT, 2 * GIB);
+  st G_FUEL, NOFUEL; st G_CHEAP, 0;
+  st G_VN, V0 + 1;
+  region_reset();
+  return 0;
+}
+// record boundary: the region is kept until it holds RG_VALS values or RG_FRW frame words
+#define RG_VALS 125000
+#define RG_FRW 625000
+fun nm_boundary() {
+  st G_NDECL, (ld64 G_NDECL) + 1;
+  var big = 0;
+  if ((ld64 G_VN) - V0) >+ RG_VALS { big = 1; }
+  if ((ld64 G_FWP) - F0) >+ RG_FRW { big = 1; }
+  if big { st G_FLUSHES, (ld64 G_FLUSHES) + 1; region_reset(); }
+  return 0;
+}

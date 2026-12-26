@@ -1,0 +1,772 @@
+// Pins slice, part 4: the gates of definitions at reserved names.  UNVERIFIED.
+// Reference: CheckDecl.lean (checkDeclKind .defnDecl / .opaqueDecl), Checker.lean (certifyEqs,
+// checkByteOp, checkDivModPin*, checkStrCert*, checkOfList*, checkReducePin), CoreDefs.lean
+// (natOpGuard, natOpStoredOk, natOpEquations, byteOp*, *TowerOk), TrustAxioms.lean.
+//
+// ENVIRONMENTS.  Every judgement here is con-leche's `ops.isDefEq env` / `ops.inferType env` at the
+// PRE-insertion environment `env`: the gates run before the new constant c is stored, and the
+// terms judged do not mention c (`Expr.substConst0 c value'` / `substConstAll c value'` put the
+// definition's value in its place; a term that still mentions c fails constsResolve and the pin
+// set is skipped, as in con-leche).  con-leche's tests on `env2` (= env + c) are syntactic and
+// are made here with c's own level parameters and type at hand.
+//
+// ENGINE ENTRIES: xe_defeq (isDefEq at open terms) and xe_infer (inferType) of src/60_xo.pk.
+// An engine error inside a judgement propagates as in con-leche (a `throw` of the CheckM monad).
+//
+// WHAT IS TRUSTED.  The STATEMENTS judged are built here, from con-leche's definitions
+// (natOpEquations, byteOpEquations, divModCertStmts, strCertStmts, ofListCertStmts,
+// charOfNatCertStmts): they are the trusted part.  The pin stream gives (a) pinned VALUES, which
+// are only compared with the input's by isDefEq, (b) type pins, compared with stored types by
+// isDefEq, (c) certificate PROOFS, which are type-checked by the engine (xe_infer) against the
+// statements built here.  A wrong pin or proof can make a gate fail (decline), never pass.
+
+// the statements of one gate: 64 B each at PG_ST: n u32, concl u32, types u32 x 14 (the telescope
+// of free variables the proof is applied to: fvar i has type types[i])
+#define PG_ST   (PINB + 0x40000)
+#define PG_PR   (PINB + 0x48000)     // u32: the pin set's proofs with the constant replaced
+#define G_PG_NS (GLOB + 0x870)       // number of statements
+
+// [Expr.substConstAll c v]  (CoreDefs.lean); c in G_PN_C, v in G_PN_V; memo T_PN
+fun pg_subst_go(e) {
+  var tag = NTAG(e);
+  if tag == N_CONST {
+    if (NA(e)) == (ld64 G_PN_C) { if (NB(e)) == 0 { return ld64 G_PN_V; } }
+    return e;
+  }
+  if tag <+ N_APP { return e; }
+  if tag >=+ N_NAT { if tag <+ N_PROJ { return e; } }
+  if tag == N_FVAR { return e; }
+  var m = tab_get(T_PN, e);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ { var x = pg_subst_go(NB(e)); r = nd_mk(N_PROJ, NA(e), x, NC(e)); }
+  else {
+    var x = pg_subst_go(NA(e));
+    var y = pg_subst_go(NB(e));
+    if tag == N_LET { var z = pg_subst_go(NC(e)); r = nd_mk(N_LET, x, y, z); }
+    else { r = nd_mk(tag, x, y, 0); }
+  }
+  tab_put(T_PN, e, r);
+  return r;
+}
+// `.const n []` with the gate's constant replaced by its value  [Expr.substConst0 on a constant]
+fun pg_k(n) {
+  if n == (ld64 G_PN_C) { return ld64 G_PN_V; }
+  return nd_mk(N_CONST, n, 0, 0);
+}
+fun pg_op1(n, a) { var h = pg_k(n); return nd_mk(N_APP, h, a, 0); }
+fun pg_op2(n, a, b) { var h = pg_k(n); return pn_app2(h, a, b); }
+// Eq.{1} T a b
+fun pg_eq(t, a, b) {
+  var l1 = lv_mk(L_SUCC, 0, 0);
+  var e = pn_c1(ld64 FE_PK_EQ, l1);
+  return pn_app3(e, t, a, b);
+}
+fun pg_eqB(a, b) { var t = pn_cc(FE_PK_BOOL); return pg_eq(t, a, b); }
+fun pg_eqN(a, b) { var t = pn_cc(G_P_NAT); return pg_eq(t, a, b); }
+fun pg_succ(a) { var s = pn_cc(G_P_NAT_SUCC); return nd_mk(N_APP, s, a, 0); }
+fun pg_ble(a, b) { return pg_op2(ld64 (G_P_OPS + 40), a, b); }
+// List.{0} UInt8 and its terms  [byteListNil, byteListCons, byteArrayOfList]  (CoreDefs.lean)
+fun pg_list0(elem) { var l = pn_c1(ld64 G_P_LIST, 0); return nd_mk(N_APP, l, elem, 0); }
+fun pg_bnil() { var n = pn_c1(ld64 G_P_LIST_NIL, 0); var u8 = pn_cc(G_P_UINT8); return nd_mk(N_APP, n, u8, 0); }
+fun pg_bcons(x, l) { var c = pn_c1(ld64 G_P_LIST_CONS, 0); var u8 = pn_cc(G_P_UINT8); return pn_app3(c, u8, x, l); }
+fun pg_ba(l) {
+  var mk = pn_c1(ld64 G_P_ARRAY_MK, 0); var u8 = pn_cc(G_P_UINT8);
+  var a = pn_app2(mk, u8, l);
+  var b = pn_cc(G_P_BYTEARRAY_MK);
+  return nd_mk(N_APP, b, a, 0);
+}
+// [byteNat x]
+fun pg_bytenat(x) {
+  var a = pn_proj(ld64 G_P_UINT8, 0, x);
+  a = pn_proj(ld64 P_BITVEC, 0, a);
+  return pn_proj(ld64 P_FIN, 0, a);
+}
+// [charCode c]
+fun pg_charcode(c) {
+  var a = pn_proj(ld64 G_P_CHAR, 0, c);
+  a = pn_proj(ld64 P_UINT32, 0, a);
+  a = pn_proj(ld64 P_BITVEC, 0, a);
+  return pn_proj(ld64 P_FIN, 0, a);
+}
+
+// [certifyEqs (ops.isDefEq env) d eqs]  (Checker.lean): the n pairs (u32, u32) at p
+fun pg_certify(p, n) {
+  var i = 0;
+  while i <+ n {
+    st G_PN_GATE, (ld64 G_PN_GATE) + 1;
+    var ok = xe_defeq(ld32 (p + (i << 3)), ld32 (p + (i << 3) + 4));
+    if ok == 0 { return 0; }
+    i = i + 1;
+  }
+  return 1;
+}
+
+// ---------------------------------------------------------------- structural Nat operations
+// [natOpDeps c]  (CoreDefs.lean) as a set of operation indices (bit k = operation k)
+fun pg_deps(i) {
+  if i == 14 { return 0x4000; }
+  if i == 0 { return 0x1; }
+  if i == 1 { return 0x4002; }
+  if i == 2 { return 0x5; }
+  if i == 3 { return 0xD; }
+  if i == 4 { return 0x10; }
+  if i == 5 { return 0x20; }
+  if i == 6 { return 0x4062; }
+  if i == 7 { return 0x40A2; }
+  if i == 8 { return 0x1A0; }
+  if i == 9 { return 0x2E5; }
+  if i == 10 { return 0x4E7; }
+  if i == 11 { return 0x8E5; }
+  if i == 12 { return 0x1026; }
+  if i == 13 { return 0x2062; }
+  return 0;
+}
+// [natOpGuard env2 c]  (CoreDefs.lean); i = c's operation index (c itself counts as stored)
+fun pg_natop_guard(i) {
+  var r = pn_nat_sup();
+  if r == 0 { return 0; }
+  var deps = pg_deps(i); var k = 0;
+  while k <+ 15 {
+    if ((deps >>> k) & 1) != 0 { if k != i {
+      var n = pn_op_name(k);
+      if (CKIND(n)) == 0 { return 0; }
+    } }
+    k = k + 1;
+  }
+  if (i >=+ 4) & (i <=+ 13) {
+    r = pn_stored(SH_BOOL, ld64 G_P_BOOL_TRUE, 0);
+    if r == 0 { return 0; }
+    r = pn_stored(SH_BOOL, ld64 G_P_BOOL_FALSE, 0);
+    if r == 0 { return 0; }
+  }
+  return 1;
+}
+// [natOpStoredOk env2 c]  (CoreDefs.lean) for the new definition (nlp level parameters, type ty)
+fun pg_natop_stored(i, nlp, ty) {
+  if nlp { return 0; }
+  var code = SH_NAT2_NAT;
+  if i == 14 { code = SH_NAT_NAT; }
+  if (i == 4) | (i == 5) {
+    var b = pn_stored(SH_SORT1, ld64 FE_PK_BOOL, 0);
+    if b == 0 { return 0; }
+    code = SH_NAT2_BOOL;
+  }
+  return pn_shape(code, 0, 0, ty);
+}
+// [natOpEquations 0 c] with c replaced by v: pairs at p; returns their number
+fun pg_natop_eqs(i, v, p) {
+  var nat = pn_cc(G_P_NAT);
+  var x = xo_fvar(0, nat); var y = xo_fvar(1, nat);
+  var z = pn_cc(G_P_NAT_ZERO);
+  var sx = pg_succ(x); var sy = pg_succ(y);
+  var bt = pn_cc(G_P_BOOL_TRUE); var bf = pn_cc(G_P_BOOL_FALSE);
+  if i == 14 {
+    var a = pn_app(v, z); st32 p, a; st32 p + 4, z;
+    a = pn_app(v, sx); st32 p + 8, a; st32 p + 12, x;
+    return 2;
+  }
+  if i <+ 4 {
+    var a = pn_app2(v, x, z);
+    var b = pn_app2(v, x, sy);
+    var xy = pn_app2(v, x, y);
+    var r0 = x; var r1 = 0;
+    if i == 0 { r1 = pg_succ(xy); }
+    if i == 1 { r1 = pg_op1(ld64 P_NAT_PRED, xy); }
+    if i == 2 { r0 = z; r1 = pg_op2(ld64 G_P_OPS, xy, x); }
+    if i == 3 { r0 = pg_succ(z); r1 = pg_op2(ld64 (G_P_OPS + 16), xy, x); }
+    st32 p, a; st32 p + 4, r0; st32 p + 8, b; st32 p + 12, r1;
+    return 2;
+  }
+  var xy = pn_app2(v, x, y);
+  var ss = pn_app2(v, sx, sy);
+  var sz = pn_app2(v, sx, z);
+  if i == 4 {
+    var a = pn_app2(v, z, z); st32 p, a; st32 p + 4, bt;
+    a = pn_app2(v, z, sy); st32 p + 8, a; st32 p + 12, bf;
+    st32 p + 16, sz; st32 p + 20, bf;
+    st32 p + 24, ss; st32 p + 28, xy;
+    return 4;
+  }
+  if i == 5 {
+    var a = pn_app2(v, z, y); st32 p, a; st32 p + 4, bt;
+    st32 p + 8, sz; st32 p + 12, bf;
+    st32 p + 16, ss; st32 p + 20, xy;
+    return 3;
+  }
+  return 0;
+}
+// the natOpNames part of [checkDeclKind .defnDecl]
+fun pg_natop(i, v, nlp, ty) {
+  var g = pg_natop_guard(i);
+  if g { g = pg_natop_stored(i, nlp, ty); }
+  if g == 0 { throw Err E_DECLINE; }
+  var p = PG_PR;
+  var n = pg_natop_eqs(i, v, p);
+  var ok = pg_certify(p, n);
+  if ok == 0 { throw Err E_DECLINE; }
+  return 0;
+}
+
+// ---------------------------------------------------------------- byte operations
+// [structTypeValued env T]  (CoreDefs.lean)
+fun pg_type_valued(t) {
+  if (CKIND(t)) != K_IND { return 0; }
+  var rs = CRESSORT(t);
+  if rs == NONE32 { return 0; }
+  if ((LFLAGS(rs)) & LF_ZERO) != 0 { return 0; }
+  return 1;
+}
+// [byteFieldOk env T nP body]  (CoreDefs.lean): field 0 of T's projection table.  mode 0: the
+// body is `.const x []`; mode 1: `.app (.const x []) _`  [appOfConst x]
+fun pg_field_ok(t, np, mode, x) {
+  if (CKIND(t)) == 0 { return 0; }
+  if ((CFLAGS(t)) & CF_TBL) == 0 { return 0; }
+  if (CTNF(t)) == 0 { return 0; }
+  if (CTNP(t)) != np { return 0; }
+  if LLLEN(CTLPS(t)) { return 0; }
+  if (CTNBODIES(t)) == 0 { return 0; }
+  var b = CX(CTBODIES(t));
+  if mode {
+    if (NTAG(b)) != N_APP { return 0; }
+    b = NA(b);
+  }
+  if (NTAG(b)) != N_CONST { return 0; }
+  if (NA(b)) != x { return 0; }
+  if NB(b) { return 0; }
+  return pg_type_valued(t);
+}
+// [byteTowerOk env]
+fun pg_byte_tower() {
+  var r = pg_field_ok(ld64 G_P_UINT8, 0, 1, ld64 P_BITVEC);
+  if r { r = pg_field_ok(ld64 P_BITVEC, 1, 1, ld64 P_FIN); }
+  if r { r = pg_field_ok(ld64 P_FIN, 1, 0, ld64 G_P_NAT); }
+  return r;
+}
+// [charTowerOk env]
+fun pg_char_tower() {
+  var r = pg_field_ok(ld64 G_P_CHAR, 0, 0, ld64 P_UINT32);
+  if r { r = pg_field_ok(ld64 P_UINT32, 0, 1, ld64 P_BITVEC); }
+  if r { r = pg_field_ok(ld64 P_BITVEC, 1, 1, ld64 P_FIN); }
+  if r { r = pg_field_ok(ld64 P_FIN, 1, 0, ld64 G_P_NAT); }
+  return r;
+}
+// [checkByteOp ops env env2 c]  (Checker.lean); which: 0 ByteArray.size, 1 getAsNat!, 2 UInt8.ofNat
+fun pg_byteop(which, v, nlp, ty) {
+  // byteOpGuard env2 c
+  var g = 0;
+  if which == 2 {
+    g = pn_nat_sup();
+    if g { g = pn_stored(SH_SORT1, ld64 G_P_UINT8, 0); }
+    if g { g = pn_has(P_BITVEC); }
+    if g { g = pn_has(P_FIN); }
+    if g { g = pn_has(G_P_OPS + 56); }
+  } else {
+    g = pn_ba_sup();
+    if which == 1 { if g { g = pn_has(P_BITVEC); } if g { g = pn_has(P_FIN); } }
+  }
+  // byteOpStoredOk env2 c
+  if g {
+    var code = SH_BA_NAT;
+    if which == 1 { code = SH_BA_NAT_NAT; }
+    if which == 2 { code = SH_NAT_U8; }
+    g = pn_shape(code, nlp, 0, ty);
+  }
+  // byteOpTowerOk env c
+  if g { if which != 0 { g = pg_byte_tower(); } }
+  if g == 0 { throw Err E_DECLINE; }
+  // byteOpEquations 0 c
+  var nat = pn_cc(G_P_NAT); var u8 = pn_cc(G_P_UINT8);
+  var l8 = pg_list0(u8);
+  var x = xo_fvar(0, u8); var l = xo_fvar(1, l8); var i = xo_fvar(2, nat);
+  var z = pn_cc(G_P_NAT_ZERO);
+  var nil = pg_bnil(); var banil = pg_ba(nil);
+  var cons = pg_bcons(x, l); var bacons = pg_ba(cons);
+  var bal = pg_ba(l);
+  var p = PG_PR; var n = 0;
+  if which == 0 {
+    var a = pn_app(v, banil); st32 p, a; st32 p + 4, z;
+    a = pn_app(v, bacons); var b = pn_app(v, bal); b = pg_succ(b);
+    st32 p + 8, a; st32 p + 12, b;
+    n = 2;
+  }
+  if which == 1 {
+    var a = pn_app2(v, banil, i); st32 p, a; st32 p + 4, z;
+    var si = pg_succ(i);
+    a = pn_app2(v, bacons, si); var b = pn_app2(v, bal, i);
+    st32 p + 8, a; st32 p + 12, b;
+    a = pn_app2(v, bacons, z); b = pg_bytenat(x);
+    st32 p + 16, a; st32 p + 20, b;
+    n = 3;
+  }
+  if which == 2 {
+    var a = pn_app(v, i); a = pg_bytenat(a);
+    var k = pn_nat(256);
+    var b = pg_op2(ld64 (G_P_OPS + 56), i, k);
+    st32 p, a; st32 p + 4, b;
+    n = 1;
+  }
+  var ok = pg_certify(p, n);
+  if ok == 0 { throw Err E_DECLINE; }
+  return 0;
+}
+
+// ---------------------------------------------------------------- certificates against the pin sets
+// statement j: PG_ST + 64 j
+fun pg_st_new() {
+  var j = ld64 G_PG_NS;
+  if j >=+ 16 { throw Err E_INTERNAL; }
+  st G_PG_NS, j + 1;
+  var s = PG_ST + (j << 6);
+  st32 s, 0; st32 s + 4, 0;
+  return s;
+}
+fun pg_st_ty(s, t) {
+  var n = ld32 s;
+  if n >=+ 14 { throw Err E_INTERNAL; }
+  st32 s + 8 + (n << 2), t; st32 s, n + 1;
+  return 0;
+}
+// [teleCertGuard / strCertGuard / divModCertGuard]  (Checker.lean): the proof (already with the
+// constant replaced) is closed, without level parameters and resolves; the statement resolves
+fun pg_cert_guard(s, proof) {
+  var r = pn_closed(proof, 1);
+  if r == 0 { return 0; }
+  var n = ld32 s; var i = 0;
+  while i <+ n {
+    r = xo_resolve(ld32 (s + 8 + (i << 2)), 0, 0);
+    if r == 0 { return 0; }
+    i = i + 1;
+  }
+  return xo_resolve(ld32 (s + 4), 0, 0);
+}
+// [checkTeleCerts / checkStrCerts / checkDivModCerts]  (Checker.lean): the np proofs at PG_PR against
+// the statements: the same number, and each proof applied to the statement's free variables
+// [teleApplied / strCertApplied / divModCertApplied] has (inferType, isDefEq) the conclusion
+fun pg_certs(np) {
+  var ns = ld64 G_PG_NS;
+  if ns != np { return 0; }
+  var j = 0;
+  while j <+ ns {
+    var s = PG_ST + (j << 6); var proof = ld32 (PG_PR + (j << 2));
+    var n = ld32 s; var i = 0; var e = proof;
+    while i <+ n {
+      var fv = xo_fvar(i, ld32 (s + 8 + (i << 2)));
+      e = nd_mk(N_APP, e, fv, 0);
+      i = i + 1;
+    }
+    st G_PN_GATE, (ld64 G_PN_GATE) + 1;
+    var tp = xe_infer(e);
+    var ok = xe_defeq(tp, ld32 (s + 4));
+    if ok == 0 { return 0; }
+    j = j + 1;
+  }
+  return 1;
+}
+// [typePinStored env n]  (Checker.lean)
+fun pg_tpin_stored(n) {
+  if CKIND(n) { return CTY(n); }
+  return pn_sort(0);
+}
+// [utf8EncodeStored env]  (Checker.lean)
+fun pg_utf8_stored() {
+  var c = ld64 P_UTF8ENC;
+  if (CKIND(c)) == K_DEFN { return CVAL(c); }
+  return pn_sort(0);
+}
+// one pin set of [checkDivModPinLoop] (mode 0), [checkStrCertLoop] (mode 1), [checkOfListLoop]
+// (mode 2 String.ofList, mode 3 Char.ofNat): the guard (divModPinGuard && divModCertsGuard /
+// strPinGuard / ofListPinGuard), then checkDivModPinAt / checkStrCertsAt / checkOfListCertsAt.
+// v = the definition's value (modes 0, 2, 3).  Returns 1 if the set's checks pass.
+fun pg_set(t, mode, v) {
+  var np = ld32 (t + 4); var nt = ld32 (t + 8); var pin = ld32 t;
+  var ns = ld64 G_PG_NS;
+  // the proofs, with the constant replaced [substConstAll c v] (not for String: nothing to replace)
+  { var j = 0;
+    while j <+ np {
+      var pr = ld32 (t + 16 + (j << 2));
+      if mode != 1 { pr = pg_subst_go(pr); }
+      st32 PG_PR + (j << 2), pr;
+      j = j + 1;
+    } };
+  // guards
+  { var j = 0; var m = ns;
+    if np <+ m { m = np; }
+    while j <+ m {
+      var g = pg_cert_guard(PG_ST + (j << 6), ld32 (PG_PR + (j << 2)));
+      if g == 0 { return 0; }
+      j = j + 1;
+    } };
+  { var j = 0;
+    while j <+ nt {
+      var n = ld32 (t + 512 + (j << 3)); var ty = ld32 (t + 512 + (j << 3) + 4);
+      if (CKIND(n)) == 0 { return 0; }
+      var g = pn_closed(ty, 0);
+      if g == 0 { return 0; }
+      j = j + 1;
+    } };
+  if mode != 3 { var g = pn_closed(pin, 1); if g == 0 { return 0; } }
+  // [checkTypePins]
+  { var j = 0;
+    while j <+ nt {
+      var n = ld32 (t + 512 + (j << 3)); var ty = ld32 (t + 512 + (j << 3) + 4);
+      var st0 = pg_tpin_stored(n);
+      st G_PN_GATE, (ld64 G_PN_GATE) + 1;
+      var ok = xe_defeq(st0, ty);
+      if ok == 0 { return 0; }
+      j = j + 1;
+    } };
+  // the pinned value
+  if mode == 0 { var ok = xe_defeq(v, pin); if ok == 0 { return 0; } }
+  if (mode == 1) | (mode == 2) {
+    var u = pg_utf8_stored();
+    var ok = xe_defeq(u, pin);
+    if ok == 0 { return 0; }
+  }
+  return pg_certs(np);
+}
+// the loop over the pin sets, newest first; slot = the operation's slot.  Returns 1 if a set passes.
+fun pg_loop(slot, mode, v) {
+  var s = 0; var n = ld64 G_PN_NSET;
+  while s <+ n {
+    var ok = pg_set(PT_SLOT(s, slot), mode, v);
+    if ok { return 1; }
+    s = s + 1;
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------- Nat.div / mod / gcd / bit operations
+// [divModCertStmts c]  (Checker.lean) with c replaced by its value (pg_k); i = the operation index
+fun pg_divmod_stmts(i) {
+  var c = pn_op_name(i);
+  var nat = pn_cc(G_P_NAT);
+  var x = xo_fvar(0, nat); var y = xo_fvar(1, nat);
+  var z = pn_cc(G_P_NAT_ZERO);
+  var one = pg_succ(z); var two = pg_succ(one);
+  var bt = pn_cc(G_P_BOOL_TRUE); var bf = pn_cc(G_P_BOOL_FALSE);
+  var add = ld64 G_P_OPS; var sub = ld64 (G_P_OPS + 8); var mul = ld64 (G_P_OPS + 16);
+  var div = ld64 (G_P_OPS + 48); var mod = ld64 (G_P_OPS + 56);
+  var xy = pg_op2(c, x, y);
+  st G_PG_NS, 0;
+  if (i == 6) | (i == 7) {
+    var sxy = pg_op2(sub, x, y);
+    var rec = pg_op2(c, sxy, y);
+    var base = x;
+    if i == 6 { rec = pg_succ(rec); base = z; }
+    var byx = pg_ble(y, x); var b1y = pg_ble(one, y);
+    var h = 0; var s = 0; var e = 0;
+    s = pg_st_new(); pg_st_ty(s, nat); pg_st_ty(s, nat);
+    h = pg_eqB(byx, bt); pg_st_ty(s, h);
+    h = pg_eqB(b1y, bt); pg_st_ty(s, h);
+    e = pg_eqN(xy, rec); st32 s + 4, e;
+    s = pg_st_new(); pg_st_ty(s, nat); pg_st_ty(s, nat);
+    h = pg_eqB(byx, bf); pg_st_ty(s, h);
+    e = pg_eqN(xy, base); st32 s + 4, e;
+    s = pg_st_new(); pg_st_ty(s, nat); pg_st_ty(s, nat);
+    h = pg_eqB(b1y, bf); pg_st_ty(s, h);
+    st32 s + 4, e;
+    return 0;
+  }
+  // two statements: under `Nat.ble 1 w = true` the step, under `= false` the base
+  var w = x;
+  if (i == 12) | (i == 13) { w = y; }
+  var step = 0; var base = y;
+  if i == 8 {
+    var m = pg_op2(mod, y, x);
+    step = pg_op2(c, m, x);
+  }
+  if i == 12 {
+    var a = pg_op2(mul, two, x); var b = pg_op2(sub, y, one);
+    step = pg_op2(c, a, b); base = x;
+  }
+  if i == 13 {
+    var b = pg_op2(sub, y, one);
+    var a = pg_op2(c, x, b);
+    step = pg_op2(div, a, two); base = x;
+  }
+  if (i >=+ 9) & (i <=+ 11) {
+    var dx = pg_op2(div, x, two); var dy = pg_op2(div, y, two);
+    var mx = pg_op2(mod, x, two); var my = pg_op2(mod, y, two);
+    var r = pg_op2(c, dx, dy);
+    r = pg_op2(mul, two, r);
+    var t = 0;
+    if i == 9 { t = pg_op2(mul, mx, my); base = z; }
+    if i == 10 {
+      var s1 = pg_op2(add, mx, my); var p1 = pg_op2(mul, mx, my);
+      t = pg_op2(sub, s1, p1);
+    }
+    if i == 11 {
+      var s1 = pg_op2(add, mx, my);
+      t = pg_op2(mod, s1, two);
+    }
+    step = pg_op2(add, r, t);
+  }
+  var b1w = pg_ble(one, w);
+  var s = pg_st_new(); pg_st_ty(s, nat); pg_st_ty(s, nat);
+  var h = pg_eqB(b1w, bt); pg_st_ty(s, h);
+  var e = pg_eqN(xy, step); st32 s + 4, e;
+  s = pg_st_new(); pg_st_ty(s, nat); pg_st_ty(s, nat);
+  h = pg_eqB(b1w, bf); pg_st_ty(s, h);
+  e = pg_eqN(xy, base); st32 s + 4, e;
+  return 0;
+}
+// [checkDivModPin ops pins env env2 c]  (Checker.lean)
+fun pg_divmod(i, v, nlp, ty) {
+  // divModEnvGuard env2 c (its Bool.true / Bool.false tests are part of natOpGuard for these names)
+  var g = pg_natop_guard(i);
+  if g { g = pg_natop_stored(i, nlp, ty); }
+  if g { g = pn_has(FE_PK_EQ); }
+  if g == 0 { throw Err E_DECLINE; }
+  pg_divmod_stmts(i);
+  var ok = pg_loop(i - 6, 0, v);
+  if ok == 0 { throw Err E_DECLINE; }
+  return 0;
+}
+
+// ---------------------------------------------------------------- String, String.ofList, Char.ofNat
+// `Nat.ble a b = true`
+fun pg_le(a, b) { var l = pg_ble(a, b); var bt = pn_cc(G_P_BOOL_TRUE); return pg_eqB(l, bt); }
+// UInt8.ofNat ((n / d) % m + k)   (d = 1: n % m + k)   [lead / mid / tail of strCertStmts]
+fun pg_u8(n, d, m, k) {
+  var a = n;
+  if d != 1 { var dd = pn_nat(d); a = pg_op2(ld64 (G_P_OPS + 48), n, dd); }
+  var mm = pn_nat(m); var kk = pn_nat(k);
+  a = pg_op2(ld64 (G_P_OPS + 56), a, mm);
+  a = pg_op2(ld64 G_P_OPS, a, kk);
+  var u = pn_cc(G_P_UINT8_OFNAT);
+  return nd_mk(N_APP, u, a, 0);
+}
+// the UTF-8 bytes of the code point n in case k (1..5), consed onto the byte list t
+fun pg_utf8_bytes(k, n, t) {
+  if k == 1 { var u = pn_cc(G_P_UINT8_OFNAT); var b = nd_mk(N_APP, u, n, 0); return pg_bcons(b, t); }
+  var tail = pg_u8(n, 1, 64, 128);
+  var r = pg_bcons(tail, t);
+  if k == 2 { var b = pg_u8(n, 64, 32, 192); return pg_bcons(b, r); }
+  var m64 = pg_u8(n, 64, 64, 128);
+  r = pg_bcons(m64, r);
+  if k <+ 5 { var b = pg_u8(n, 4096, 16, 224); return pg_bcons(b, r); }
+  var m4096 = pg_u8(n, 4096, 64, 128);
+  r = pg_bcons(m4096, r);
+  var b = pg_u8(n, 262144, 8, 240);
+  return pg_bcons(b, r);
+}
+// the hypotheses of case k about the code point n, appended to statement s
+fun pg_utf8_hyps(s, k, n) {
+  var lo = 0; var hi = 127;
+  if k == 2 { lo = 128; hi = 2047; }
+  if k == 3 { lo = 2048; hi = 55295; }
+  if k == 4 { lo = 57344; hi = 65535; }
+  if k == 5 { lo = 65536; hi = 1114111; }
+  if lo { var a = pn_nat(lo); var h = pg_le(a, n); pg_st_ty(s, h); }
+  var b = pn_nat(hi);
+  var h2 = pg_le(n, b);
+  pg_st_ty(s, h2);
+  return 0;
+}
+fun pg_valid(bs) { var v = pn_cc(P_BA_VALID); var ba = pg_ba(bs); return nd_mk(N_APP, v, ba, 0); }
+// [strCertStmts]  (Checker.lean)
+fun pg_str_stmts() {
+  var nat = pn_cc(G_P_NAT); var u8 = pn_cc(G_P_UINT8);
+  var l8 = pg_list0(u8);
+  var n = xo_fvar(0, nat); var l = xo_fvar(1, l8);
+  st G_PG_NS, 0;
+  var s = pg_st_new();
+  var nil = pg_bnil();
+  var e = pg_valid(nil);
+  st32 s + 4, e;
+  var vl = pg_valid(l);
+  var k = 1;
+  while k <=+ 5 {
+    s = pg_st_new(); pg_st_ty(s, nat); pg_st_ty(s, l8);
+    pg_utf8_hyps(s, k, n);
+    var bs = pg_utf8_bytes(k, n, l);
+    var vb = pg_valid(bs);
+    e = pn_pi(vl, vb);
+    st32 s + 4, e;
+    k = k + 1;
+  }
+  return 0;
+}
+// [strCertEnvGuard env]  (Checker.lean)
+fun pg_str_env() {
+  var r = pn_bytelit_sup();
+  if r { r = pn_has(G_P_OPS); }
+  if r { r = pn_has(G_P_OPS + 48); }
+  if r { r = pn_has(G_P_OPS + 56); }
+  if r { r = pn_has(G_P_OPS + 40); }
+  if r { r = pn_has(FE_PK_EQ); }
+  if r { r = pn_has(FE_PK_BOOL); }
+  if r { r = pn_has(G_P_BOOL_TRUE); }
+  if r == 0 { return 0; }
+  var c = ld64 P_UTF8ENC;
+  if (CKIND(c)) != K_DEFN { return 0; }
+  if CNLPS(c) { return 0; }
+  return pn_stored(SH_VALID, ld64 P_BA_VALID, 0);
+}
+// [checkStrCertPin ops pins env]  (Checker.lean): strGateBefore of a declaration that stores String
+fun pg_string() {
+  var g = pg_str_env();
+  if g == 0 { throw Err E_DECLINE; }
+  st G_PN_C, 0xFFFFFFFF; st G_PN_V, 0;
+  pg_str_stmts();
+  var ok = pg_loop(8, 1, 0);
+  if ok == 0 { throw Err E_DECLINE; }
+  return 0;
+}
+// [ofListCertStmts ofl]  (Checker.lean)
+fun pg_oflist_stmts(ofl) {
+  var str = pn_cc(G_P_STRING); var ch = pn_cc(G_P_CHAR); var u8 = pn_cc(G_P_UINT8);
+  var lch = pg_list0(ch); var l8 = pg_list0(u8);
+  var c = xo_fvar(0, ch);
+  var n = pg_charcode(c);
+  var l = xo_fvar(1, lch);
+  var t = xo_fvar(2, l8);
+  var ofba = pn_cc(G_P_STRING_OFBA);
+  st G_PG_NS, 0;
+  // the empty list
+  var nil = pg_bnil();
+  var vnil = pg_valid(nil);
+  var s = pg_st_new(); pg_st_ty(s, vnil);
+  { var h0 = xo_fvar(0, vnil);
+    var cn = pn_c1(ld64 G_P_LIST_NIL, 0);
+    var a = nd_mk(N_APP, cn, ch, 0);
+    a = nd_mk(N_APP, ofl, a, 0);
+    var ba = pg_ba(nil);
+    var b = pn_app2(ofba, ba, h0);
+    var e = pg_eq(str, a, b);
+    st32 s + 4, e; };
+  var vt = pg_valid(t);
+  var h3 = xo_fvar(3, vt);
+  var heq = 0;
+  { var a = nd_mk(N_APP, ofl, l, 0);
+    var ba = pg_ba(t);
+    var b = pn_app2(ofba, ba, h3);
+    heq = pg_eq(str, a, b); };
+  var ccons = pn_c1(ld64 G_P_LIST_CONS, 0);
+  var cl = pn_app3(ccons, ch, c, l);
+  var lhs = nd_mk(N_APP, ofl, cl, 0);
+  var k = 1;
+  while k <=+ 5 {
+    s = pg_st_new();
+    pg_st_ty(s, ch); pg_st_ty(s, lch); pg_st_ty(s, l8); pg_st_ty(s, vt); pg_st_ty(s, heq);
+    pg_utf8_hyps(s, k, n);
+    var bt = pg_utf8_bytes(k, n, t);
+    var vbt = pg_valid(bt);
+    var hi = ld32 s;
+    pg_st_ty(s, vbt);
+    var h = xo_fvar(hi, vbt);
+    var ba = pg_ba(bt);
+    var b = pn_app2(ofba, ba, h);
+    var e = pg_eq(str, lhs, b);
+    st32 s + 4, e;
+    k = k + 1;
+  }
+  return 0;
+}
+// [charOfNatCertStmts ofn]  (Checker.lean)
+fun pg_charofnat_stmts(ofn) {
+  var nat = pn_cc(G_P_NAT);
+  var n = xo_fvar(0, nat);
+  var a = nd_mk(N_APP, ofn, n, 0);
+  a = pg_charcode(a);
+  var concl = pg_eqN(a, n);
+  st G_PG_NS, 0;
+  var s = pg_st_new(); pg_st_ty(s, nat);
+  var k = pn_nat(55295);
+  var h = pg_le(n, k); pg_st_ty(s, h);
+  st32 s + 4, concl;
+  s = pg_st_new(); pg_st_ty(s, nat);
+  k = pn_nat(57344);
+  h = pg_le(k, n); pg_st_ty(s, h);
+  k = pn_nat(1114111);
+  h = pg_le(n, k); pg_st_ty(s, h);
+  st32 s + 4, concl;
+  return 0;
+}
+// [checkOfListGate ops pins env env2 c]  (Checker.lean); isstr: c = String.ofList, else Char.ofNat
+fun pg_oflist(isstr, v, nlp, ty) {
+  // ofListEnvOk env env2 c
+  var g = pn_stored(SH_SORT1, ld64 G_P_CHAR, 0);
+  if g { g = pg_char_tower(); }
+  if isstr {
+    if g { g = pn_shape(SH_OFLIST, nlp, 0, ty); }
+    if g { g = pn_str_table(); }
+    if g { g = pg_str_env(); }
+  } else {
+    if g { g = pn_shape(SH_NAT_CHAR, nlp, 0, ty); }
+    // charOfNatEnvGuard env
+    if g { g = pn_nat_sup(); }
+    if g { g = pn_has(G_P_OPS + 40); }
+    if g { g = pn_has(FE_PK_EQ); }
+    if g { g = pn_has(FE_PK_BOOL); }
+    if g { g = pn_has(G_P_BOOL_TRUE); }
+  }
+  if g == 0 { throw Err E_DECLINE; }
+  if isstr {
+    // [ofListBytesEq value']: the bytes of `v l` are `List.utf8Encode l`
+    var ch = pn_cc(G_P_CHAR);
+    var lch = pg_list0(ch);
+    var l = xo_fvar(0, lch);
+    var a = nd_mk(N_APP, v, l, 0);
+    a = pn_proj(ld64 G_P_STRING, 0, a);
+    var u = pn_cc(P_UTF8ENC);
+    var b = nd_mk(N_APP, u, l, 0);
+    st G_PN_GATE, (ld64 G_PN_GATE) + 1;
+    var ok = xe_defeq(a, b);
+    if ok == 0 { throw Err E_DECLINE; }
+    pg_oflist_stmts(v);
+    ok = pg_loop(9, 2, v);
+    if ok == 0 { throw Err E_DECLINE; }
+    return 0;
+  }
+  pg_charofnat_stmts(v);
+  var ok = pg_loop(10, 3, v);
+  if ok == 0 { throw Err E_DECLINE; }
+  return 0;
+}
+
+// ---------------------------------------------------------------- the gates of a definition
+// [checkDeclKind .defnDecl], after checkConstantVal and checkDefnVal, in its order: natOpNames,
+// byteOpNames (checkByteOp), natDivModNames (checkDivModPin), checkOfListGate.
+fun pg_defn_gates(c, ty, v, nlp) {
+  var k = pn_class(c);
+  if k == 0 { return 0; }
+  st G_PN_C, c; st G_PN_V, v;
+  tab_clear(T_PN, 8, 4);
+  if k == 1 { var i = pn_op_index(c); pg_natop(i, v, nlp, ty); }
+  if k == 3 {
+    var which = 2;
+    if c == (ld64 G_P_BA_SIZE) { which = 0; }
+    if c == (ld64 G_P_BA_GET) { which = 1; }
+    pg_byteop(which, v, nlp, ty);
+  }
+  if k == 2 { var i = pn_op_index(c); pg_divmod(i, v, nlp, ty); }
+  if k == 4 { pg_oflist(c == (ld64 G_P_STRING_OFLIST), v, nlp, ty); }
+  return 0;
+}
+
+// [checkReducePin ops env env2 c value]  (Checker.lean) for an opaque at Lean.reduceNat / reduceBool
+fun pg_reduce(c, ty, v, lpp, nlp) {
+  var isnat = 0;
+  if c == (ld64 P_REDNAT) { isnat = 1; }
+  // reduceStoredOk env2 c (the new constant is an axiomInfo with the pinned ConstantVal), reduceElemOk env c
+  var g = 0;
+  if isnat { g = px_matches(c, lpp, nlp, ty, PCV_REDNAT); } else { g = px_matches(c, lpp, nlp, ty, PCV_REDBOOL); }
+  if g { g = px_elem_ok(isnat); }
+  if g == 0 { throw Err E_DECLINE; }
+  // reducePinGuard env c
+  var pin = ld32 (PVALB + 4);
+  if isnat { pin = ld32 PVALB; }
+  g = pn_closed(pin, 1);
+  if g == 0 { throw Err E_DECLINE; }
+  var ok = xe_defeq(v, pin);
+  if ok == 0 { throw Err E_DECLINE; }
+  var et = pn_cc(FE_PK_BOOL);
+  if isnat { et = pn_cc(G_P_NAT); }
+  var x = xo_fvar(0, et);
+  var a = nd_mk(N_APP, v, x, 0);
+  ok = xe_defeq(a, x);
+  if ok == 0 { throw Err E_INTERNAL; }
+  return 0;
+}

@@ -1,0 +1,181 @@
+// Open-addressing tables.  A descriptor names two areas of 2^maxbits slots; growth rehashes into
+// the other area.  Invariant: outside the live slots of the current area every slot KEY is zero
+// (Tab64: the key word; the value word of an empty slot is never read.  ITab: the slot word).
+// All zeroing is done here, in Pancake: growth clears each old slot as it moves it, a clear loops
+// over the current area.  @release is a hint without meaning for the program (the runtime may give
+// the pages of a range that reads zero back to the system); correctness does not depend on it.
+#define G_SS (GLOB + 0x400)      // scratch stack top (address in SSB ..)
+
+fun die(code) { throw Err code; return 0; }
+// the address of the constant row of name id c, for WRITING: a row is handed out on first use
+// (reads go through the C* macros, which see the all-zero row 0 for a name without a row)
+fun c_row(c) {
+  var i = ld32 (CIXB + (c << 2));
+  if i == 0 {
+    i = ld64 G_CIN;
+    if i == 0 { i = 1; }
+    if i >=+ 0x02000000 { throw Err E_CAP; }
+    st32 CIXB + (c << 2), i; st G_CIN, i + 1;
+  }
+  return CIB + (i << 7);
+}
+
+// slotshift: 4 (Tab64) or 3 (ITab)
+fun tab_new(d, initbits, maxbits, slotshift) {
+  var p = ld64 G_TABP;
+  if p == 0 { p = TABB; }
+  var sz = 1 << (maxbits + slotshift);
+  st d, p; st d + 40, p + sz; st G_TABP, p + sz + sz;
+  if (p + sz + sz) >+ MEM_END { throw Err E_CAP; }
+  st d + 8, 64 - initbits; st d + 16, p + (1 << (initbits + slotshift));
+  st d + 24, 0; st d + 32, 1 << (initbits - 1);
+  st d + 48, initbits | (maxbits << 8); st d + 56, initbits;
+  return 0;
+}
+
+inline fun tab_get(d, k) {
+  var p = (ld64 d) + (((k * GOLD) >>> (ld64 (d + 8))) << 4);
+  //#CC st (GLOB + 0x104000) + (d & 0xFFF), (ld64 ((GLOB + 0x104000) + (d & 0xFFF))) + 1;
+  while 1 {
+    //#CC st (GLOB + 0x104008) + (d & 0xFFF), (ld64 ((GLOB + 0x104008) + (d & 0xFFF))) + 1;
+    var kk = ld64 p;
+    //#CC if kk == k { st (GLOB + 0x104020) + (d & 0xFFF), (ld64 ((GLOB + 0x104020) + (d & 0xFFF))) + 1; }
+    if kk == k { return ld32 (p + 8); }
+    if kk == 0 { return 0; }
+    p = p + 16;
+    if p == (ld64 (d + 16)) { p = ld64 d; }
+  }
+  return 0;
+}
+
+fun tab_grow(d) {
+  var bits = (ld64 (d + 56)) + 1;
+  if bits >+ ((ld64 (d + 48)) >>> 8) { throw Err E_CAP; }
+  var ob = ld64 d; var oe = ld64 (d + 16);
+  var nb = ld64 (d + 40);
+  var ne = nb + (1 << (bits + 4));
+  var sh = 64 - bits;
+  st d, nb; st d + 40, ob; st d + 8, sh; st d + 16, ne; st d + 32, 1 << (bits - 1); st d + 56, bits;
+  var q = ob;
+  while q <+ oe {
+    var k = ld64 q;
+    if k {
+      var p = nb + (((k * GOLD) >>> sh) << 4);
+      while ld64 p { p = p + 16; if p == ne { p = nb; } }
+      st p, k; st p + 8, ld64 (q + 8);
+      st q, 0;
+    }
+    q = q + 16;
+  }
+  if (oe - ob) >=+ 0x100000 { @release(0, 0, ob, oe - ob); }
+  return 0;
+}
+
+fun tab_grow_ret(d, r) { tab_grow(d); return r; }
+// tab_put that returns v (for a tail call of a caller that returns the value it stores)
+fun tab_put_ret(d, k, v) {
+  var p = (ld64 d) + (((k * GOLD) >>> (ld64 (d + 8))) << 4);
+  //#CC st (GLOB + 0x104010) + (d & 0xFFF), (ld64 ((GLOB + 0x104010) + (d & 0xFFF))) + 1;
+  while 1 {
+    //#CC st (GLOB + 0x104018) + (d & 0xFFF), (ld64 ((GLOB + 0x104018) + (d & 0xFFF))) + 1;
+    var kk = ld64 p;
+    if kk == k { st32 p + 8, v; return v; }
+    if kk == 0 {
+      st p, k; st32 p + 8, v;
+      var c = (ld64 (d + 24)) + 1;
+      st d + 24, c;
+      if c >=+ (ld64 (d + 32)) { return tab_grow_ret(d, v); }
+      return v;
+    }
+    p = p + 16;
+    if p == (ld64 (d + 16)) { p = ld64 d; }
+  }
+  return v;
+}
+// (growth is in a separate function reached by a tail call after the insertion, so that tab_put
+// itself is a leaf: 11 instructions fewer per call, see M0-REPORT.md)
+inline fun tab_put(d, k, v) {
+  var p = (ld64 d) + (((k * GOLD) >>> (ld64 (d + 8))) << 4);
+  //#CC st (GLOB + 0x104010) + (d & 0xFFF), (ld64 ((GLOB + 0x104010) + (d & 0xFFF))) + 1;
+  while 1 {
+    //#CC st (GLOB + 0x104018) + (d & 0xFFF), (ld64 ((GLOB + 0x104018) + (d & 0xFFF))) + 1;
+    var kk = ld64 p;
+    if kk == k { st32 p + 8, v; return 0; }
+    if kk == 0 {
+      st p, k; st32 p + 8, v;
+      var c = (ld64 (d + 24)) + 1;
+      st d + 24, c;
+      if c >=+ (ld64 (d + 32)) { return tab_grow(d); }
+      return 0;
+    }
+    p = p + 16;
+    if p == (ld64 (d + 16)) { p = ld64 d; }
+  }
+  return 0;
+}
+
+// clear; a table that grew past 2^keep slots goes back to its initial size
+fun tab_clear(d, keep, slotshift) {
+  if (ld64 (d + 24)) == 0 { return 0; }
+  var b = ld64 d;
+  // (64 bytes per iteration: an area is 2^bits slots, bits >= 6; Tab64 keys only)
+  { var p = b; var e = ld64 (d + 16);
+    if slotshift == 4 { while p <+ e { st p, 0; st p + 16, 0; st p + 32, 0; st p + 48, 0; p = p + 64; } }
+    else { while p <+ e { st p, 0; st p + 8, 0; st p + 16, 0; st p + 24, 0; st p + 32, 0; st p + 40, 0; st p + 48, 0; st p + 56, 0; p = p + 64; } }
+    if (e - b) >=+ 0x100000 { @release(0, 0, b, e - b); } };
+  st d + 24, 0;
+  if (ld64 (d + 56)) >+ keep {
+    var ib = (ld64 (d + 48)) & 255;
+    st d + 8, 64 - ib; st d + 16, b + (1 << (ib + slotshift)); st d + 32, 1 << (ib - 1); st d + 56, ib;
+  }
+  return 0;
+}
+
+// clear at a region reset, then the size the same number of entries needs without growing (the
+// smallest area whose growth limit exceeds the count just cleared, at least the initial size): a
+// table follows the region's need downward as well as upward
+fun tab_reset(d, slotshift) {
+  var n = ld64 (d + 24);
+  if n == 0 { return 0; }
+  var b = ld64 d; var e = ld64 (d + 16);
+  { var p = b;
+    if slotshift == 4 { while p <+ e { st p, 0; st p + 16, 0; st p + 32, 0; st p + 48, 0; p = p + 64; } }
+    else { while p <+ e { st p, 0; st p + 8, 0; st p + 16, 0; st p + 24, 0; st p + 32, 0; st p + 40, 0; st p + 48, 0; st p + 56, 0; p = p + 64; } } };
+  st d + 24, 0;
+  var nb = (ld64 (d + 48)) & 255;
+  while (1 << (nb - 1)) <=+ n { nb = nb + 1; }
+  if nb <+ (ld64 (d + 56)) {
+    var ne = b + (1 << (nb + slotshift));
+    st d + 8, 64 - nb; st d + 16, ne; st d + 32, 1 << (nb - 1); st d + 56, nb;
+    // only the part the table no longer uses is given back: the rest is filled again at once
+    if (e - ne) >=+ 0x100000 { @release(0, 0, ne, e - ne); }
+  }
+  return 0;
+}
+
+// ITab: make room for one more entry (slots are (hash32 << 32) | id; index = slot >> shift)
+fun itab_grow(d) {
+  var bits = (ld64 (d + 56)) + 1;
+  if bits >+ ((ld64 (d + 48)) >>> 8) { throw Err E_CAP; }
+  var ob = ld64 d; var oe = ld64 (d + 16);
+  var nb = ld64 (d + 40);
+  var ne = nb + (1 << (bits + 3));
+  var sh = 64 - bits;
+  st d, nb; st d + 40, ob; st d + 8, sh; st d + 16, ne; st d + 32, 1 << (bits - 1); st d + 56, bits;
+  var q = ob;
+  while q <+ oe {
+    var x = ld64 q;
+    if x {
+      var p = nb + ((x >>> sh) << 3);
+      while ld64 p { p = p + 8; if p == ne { p = nb; } }
+      st p, x;
+      st q, 0;
+    }
+    q = q + 8;
+  }
+  if (oe - ob) >=+ 0x100000 { @release(0, 0, ob, oe - ob); }
+  return 0;
+}
+// growth as a tail call of an interning function that has just inserted: grows d, returns r (the
+// caller then has no returning call and so no frame; M0-REPORT section 4)
+fun itab_grow_ret(d, r) { itab_grow(d); return r; }

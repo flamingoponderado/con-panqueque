@@ -1,0 +1,322 @@
+// nm-pancake M0: layout and constants.  UNVERIFIED measurement prototype.
+// Source dialect: see tools/pp.py (#define, #macro, `fun f(a, b)`, `var x = e`, ld64, hex).
+//
+// ---------------------------------------------------------------------------------------------
+// Memory.  The C runtime maps [1 GiB, MEM_END) at fixed addresses before `main` (anonymous, zero,
+// no reserve) and maps the input file at INB.  Five stores are addressed WITHOUT a base: an id is
+// the address shifted right, so a field read is `shl; mov disp(reg)`.
+//
+//   store            id range          address = id << s        element
+//   spine pool  SP   [2^28, 2^29)      id << 2  in [1, 2) GiB   u32 value id
+//   value aux        [2^27, 2^28)      id << 4  in [2, 4) GiB   16 B  (same id as the value)
+//   values           [2^27, 2^28)      id << 5  in [4, 8) GiB   32 B
+//   node mask words  [2^31, 2^32)      id << 2  in [8, 16) GiB  u32    (same id as the node; see NMW)
+//   frames           [2^31, 2^32)      id << 3  in [16, 32) GiB header 24 B + u32 entries, 8-aligned
+//   nodes            [2^31, 2^32)      id << 4  in [32, 64) GiB 16 B
+//
+// Id 0 is "none" in every store.  Everything else is addressed base + offset with a constant base
+// at or above GLOB (64 GiB).
+// ---------------------------------------------------------------------------------------------
+exception Err : 1;      // a check failed (value = code, see E_*); caught by the record driver
+exception Probe : 1;    // a step budget ran out (no budget is set, so it is not thrown)
+
+#define GIB 0x40000000
+#define SP0 0x10000000
+#define V0  0x08000000
+#define VEND 0x10000000
+#define F0  0x80000000
+#define FEND 0x90000000   // frame ids are F0 + 28 bits (the slots of T_FT)
+#define N0  0x80000000
+
+// ---- nodes: 16 B at n << 4: a(0) b(4) c(8) tag(12, u8) flags(13, u8) rng(14, u16)
+// The loose-variable mask of a node (64 bits: bit i < 63 = index i may occur, bit 63 = OVF) is
+// stored as ONE 32-bit word at n << 2 (NMW):
+//   mask < 2^31:  the word is the mask;
+//   otherwise:    bit 31 set, bit 30 = the mask's OVF bit, bits 1..29 = k, bit 0 = the mask's bit 0,
+//                 and the mask is the u64 at WMB + (k << 3) (k >= 1; a node whose wide mask equals a
+//                 child's has the child's word).
+// So bit 0 and OVF are read from the word alone (NM1, NMOVF); the whole mask needs the test (nd_mask,
+// or in place:  var m = NMW(n); if m >+ NMWTOP { m = NMWM(m); } ).
+#define N_BVAR 1
+#define N_SORT 2
+#define N_CONST 3
+#define N_APP 4
+#define N_LAM 5
+#define N_PI 6
+#define N_LET 7
+#define N_NAT 8
+#define N_BIG 9
+#define N_STR 10
+#define N_BYTES 11
+#define N_PROJ 12
+#define NF_LP 1
+#define NF_OK 2
+#define OVF 0x8000000000000000
+#define LOW63 0x7FFFFFFFFFFFFFFF
+#macro NA(n) ld32 (n << 4)
+#macro NB(n) ld32 ((n << 4) + 4)
+#macro NC(n) ld32 ((n << 4) + 8)
+#macro NTAG(n) ld8 ((n << 4) + 12)
+#macro NFLAGS(n) ld8 ((n << 4) + 13)
+#macro NRNG(n) ((ld32 ((n << 4) + 12)) >>> 16)
+#define NMWIDE 0x80000000
+#define NMWTOP 0x7FFFFFFF   // a word above this is wide (the test against a 31-bit constant is one instruction shorter)
+#macro NMW(n) ld32 (n << 2)
+#macro NMWM(w) ld64 (WMB + (((w >>> 1) & 0x1FFFFFFF) << 3))
+#macro NM1(n) ((ld32 (n << 2)) & 1)
+#macro NMOVF(n) (((ld32 (n << 2)) >>> 30) == 3)
+#macro NLP(n) ((ld8 ((n << 4) + 13)) & 1)
+
+// ---- values: 32 B at v << 5
+//   a(0) b(4) head(8) vd(12) unf(16) tag(20, u8) flags(21, u8) nargs(22, u16) wcc(24) w(28)
+// aux 16 B at v << 4: org u64 (0), ty u32 (8), red u32 (12)
+#define V_SORT 1
+#define V_NAT 2
+#define V_BIG 3
+#define V_STR 4
+#define V_BYTES 5
+#define V_CONST 6
+#define V_VAR 7
+#define V_LAM 8
+#define V_PI 9
+#define V_LAMTY 10
+#define V_APP 11
+#define V_PROJ 12
+#define V_THUNK 13
+#define VF_CLASS 3
+#define VF_FULL 4
+#define VF_PRF 16
+#define VF_PRFT 32
+#macro VA(v) ld32 (v << 5)
+#macro VB(v) ld32 ((v << 5) + 4)
+#macro VHEAD(v) ld32 ((v << 5) + 8)
+#macro VVD(v) ld32 ((v << 5) + 12)
+#macro VUNF(v) ld32 ((v << 5) + 16)
+#macro VTAG(v) ld8 ((v << 5) + 20)
+#macro VFLAGS(v) ld8 ((v << 5) + 21)
+#macro VNARGS(v) ((ld32 ((v << 5) + 20)) >>> 16)
+#macro VWCC(v) ld32 ((v << 5) + 24)
+#macro VW(v) ld32 ((v << 5) + 28)
+#macro VORG(v) ld64 (v << 4)
+#macro VTY(v) ld32 ((v << 4) + 8)
+#macro VRED(v) ld32 ((v << 4) + 12)
+
+// ---- frames: at f << 3: inst u32 (0), vd u32 (4), mask u64 (8), far u32 (16), n u32 (20),
+//   mn u32 (24), mev u32 (28), mty u32 (32), entries u32 (36 ..)
+// entries by INCREASING de Bruijn index (entry 0 = the innermost binding present)
+// mn / mev / mty: the frame's own memo cell.  The entries of T_EV and T_TYT whose key is
+// (f << 32) | mn are kept HERE (mev = the T_EV entry's value, mty = the T_TYT entry's type; 0 = no
+// entry) and not in the tables; the entries of every other node under f are in the tables.
+// mn = 0: neither T_EV nor T_TYT has an entry of frame f.  mn becomes the node of the first entry
+// either of the two gets for f and then stays (inside a region nothing is removed).
+// Readers: ev_get, tyt_get (10_store.pk), eval / eval_app2 (11_eval.pkt), infer (13_tc.pk).
+#define FH 36
+#macro FINST(f) ld32 (f << 3)
+#macro FVD(f) ld32 ((f << 3) + 4)
+#macro FMASK(f) ld64 ((f << 3) + 8)
+#macro FFAR(f) ld32 ((f << 3) + 16)
+#macro FN(f) ld32 ((f << 3) + 20)
+
+// ---- levels: 16 B at LVB + (l << 4): a(0) b(4) tag(8, u8) flags(9, u8).  Level 0 = zero.
+#define L_ZERO 0
+#define L_SUCC 1
+#define L_MAX 2
+#define L_IMAX 3
+#define L_PARAM 4
+#define LF_PARAM 1
+#define LF_ZERO 2
+#macro LA(l) ld32 (LVB + (l << 4))
+#macro LB(l) ld32 (LVB + (l << 4) + 4)
+#macro LTAG(l) ld8 (LVB + (l << 4) + 8)
+#macro LFLAGS(l) ld8 (LVB + (l << 4) + 9)
+// level lists and name lists: 16 B at LLIB + (i << 4): off(0) len(4) has_param(8, u8) is_names(9, u8);
+// elements u32 at LLB + ((off + k) << 2).  List 0 = empty.
+#macro LLOFF(i) ld32 (LLIB + (i << 4))
+#macro LLLEN(i) ld32 (LLIB + (i << 4) + 4)
+#macro LLHP(i) ld8 (LLIB + (i << 4) + 8)
+#macro LLNM(i) ld8 (LLIB + (i << 4) + 9)
+#macro LLAT(i, k) ld32 (LLB + (((ld32 (LLIB + (i << 4))) + k) << 2))
+// instances: 8 B at INSB + (i << 3): lps(0) us(4).  Instance 0 = identity.
+
+// ---- constants: c = the constant's NAME id (0 = anonymous = none).  Its row: 128 B at
+// CIB + (i << 7), i = the u32 at CIXB + (c << 2) (rows are handed out in the order of first
+// installation, c_row; i = 0 for a name that never had a row: row 0 is all zero, kind K_NONE).
+#define K_NONE 0
+#define K_AX 1
+#define K_DEFN 2
+#define K_THM 3
+#define K_IND 4
+#define K_CTOR 5
+#define K_REC 6
+#define CF_REGULAR 1
+#define CF_ETA 2
+#define CF_NEVERZ 4
+#define CF_ISK 8
+#define CF_TBL 16
+#define NONE32 0xFFFFFFFF
+#macro CKIND(c) ld8 (CIB + ((ld32 (CIXB + (c << 2))) << 7))
+#macro CFLAGS(c) ld8 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 1)
+#macro CPD(c) ld8 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 2)
+#macro CTY(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 4)
+#macro CVAL(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 8)
+#macro CLPS(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 12)
+#macro CNLPS(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 16)
+#macro CARITY(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 20)
+#macro CRESSORT(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 24)
+#macro CNPARAMS(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 28)
+#macro CNIDX(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 32)
+#macro CCNP(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 36)
+#macro CCNF(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 40)
+#macro CINDUCT(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 44)
+#macro CMI(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 48)
+#macro CRP(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 52)
+#macro CRANK(c) ld64 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 56)
+#macro CCTORS(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 64)
+#macro CNCTORS(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 68)
+#macro CRULES(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 72)
+#macro CNRULES(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 76)
+#macro CTCTOR(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 80)
+#macro CTNP(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 84)
+#macro CTNF(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 88)
+#macro CTLPS(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 92)
+#macro CTNBODIES(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 96)
+#macro CTBODIES(c) ld32 (CIB + ((ld32 (CIXB + (c << 2))) << 7) + 100)
+// u32 pool at CXB + (i << 2): constructor lists, projection-table bodies, rule pins
+#macro CX(i) ld32 (CXB + (i << 2))
+// recursor rules: 32 B at RLB + (r << 5): ctor(0) nfields(4) body(8) fire(12) lvls(16) pin_off(20) pin_len(24)
+//   body = the rhs under rP + nfields lambdas (never 0: ind_inst_rec rejects); fire 0 plain, 1 nested, 2 levels
+#macro RCTOR(r) ld32 (RLB + (r << 5))
+#macro RNFIELDS(r) ld32 (RLB + (r << 5) + 4)
+#macro RBODY(r) ld32 (RLB + (r << 5) + 8)
+#macro RFIRE(r) ld32 (RLB + (r << 5) + 12)
+#macro RLVLS(r) ld32 (RLB + (r << 5) + 16)
+#macro RPINOFF(r) ld32 (RLB + (r << 5) + 20)
+#macro RPINLEN(r) ld32 (RLB + (r << 5) + 24)
+
+// ---- based regions (virtual sizes; only touched pages cost memory)
+#define GLOB    (64 * GIB)
+#define INB     (GLOB + 1 * GIB)
+#define LVB     (INB + 16 * GIB)
+#define LLIB    (LVB + 4 * GIB)
+#define LLB     (LLIB + 1 * GIB)
+#define INSB    (LLB + 1 * GIB)
+#define CIB     (INSB + 1 * GIB)
+#define CXB     (CIB + 8 * GIB)
+#define RLB     (CXB + 1 * GIB)
+#define CVB     (RLB + 1 * GIB)
+#define NHCB    (CVB + 1 * GIB)
+#define FEB     (NHCB + 2 * GIB)
+#define FCB     (FEB + 32 * GIB)
+#define SSB     (FCB + 1 * GIB)
+#define LCBITS  13                  // the leaf cache has 2^LCBITS entries of 16 B at LCB
+#define LCB     (SSB + 4 * GIB)
+#define SSEND   (LCB - 4096)        // every push of the scratch stack tests its new top against SSEND (E_CAP); the
+                                   // 4 KiB above are for the leaf blocks of constant size (mk_app1, lit_list, ..)
+#define MISCB   (LCB + 1 * GIB)
+#define TABB    (MISCB + 4 * GIB)
+#define MEM_END (TABB + 112 * GIB)   // then 8 GiB for the canonical line copies (51_fe_canon.pk); then 16 GiB at GLOB + 200 GiB for the bignum limb pool (03_big.pk); the runtime maps to GLOB + 216 GiB
+// canonical copies of non-canonical input lines (51_fe_canon.pk)
+#define CANB (TABB + 112 * GIB)   // canonical copies (kept: name components point into them)
+#define CANW (CANB + 4 * GIB)     // work stack of one line
+// the FULL-grade type of a value (the model's `tyf`): its own column, u32 at TYFB + (v << 2).  The
+// aux column VTY holds the CHEAP-grade type only (the model's `tyio`).  Neither grade reads the other's.
+#define TYFB (GLOB + 228 * GIB - (V0 << 2))
+#macro VTYF(v) ld32 (TYFB + (v << 2))
+#define G_CANO (GLOB + 0x4B8)
+#define G_CANW (GLOB + 0x4C0)
+#define FE_CANON (GLOB + 0x4C8)   // 1 while a canonical copy is being read
+
+// FEB .. FEB + 32 GiB belongs to the front end (name table, export index maps, blobs, parameter sets).
+// TABB .. MEM_END is carved by tab_new at start-up.
+
+// ---- global cells (8 B each) at GLOB + 8 k.  Cells 0..63: runtime and front end; 64..: engine.
+#macro G(k) (GLOB + (k << 3))
+#define G_INLEN   (GLOB + 0)     // set by the runtime: length of the input in bytes
+#define G_NDN     (GLOB + 8)     // next node id (first node is N0 + 1)
+#define G_LVN     (GLOB + 16)    // number of levels (next level id)
+#define G_LLN     (GLOB + 24)    // number of lists
+#define G_LLP     (GLOB + 32)    // list pool fill (elements)
+#define G_INSN    (GLOB + 40)    // number of instances
+#define G_NAMEN   (GLOB + 48)    // number of names (= bound on constant ids)
+#define G_NATLIT  (GLOB + 56)    // Nat literals are supported (Nat, Nat.zero, Nat.succ declared)
+#define G_BYTELIT (GLOB + 64)    // ByteArray literal support constants declared
+#define G_STRLIT  (GLOB + 72)    // String literal support constants declared
+#define G_CXN     (GLOB + 80)    // CX pool fill
+#define G_RLN     (GLOB + 88)    // rule pool fill
+#define G_TABP    (GLOB + 96)    // table area bump pointer
+#define G_CIN     (GLOB + 112)   // constant rows handed out (next i; the first is 1)
+#define CIXB (CIB + 4 * GIB)       // u32 per name id: the constant's row
+#define G_WMN     (GLOB + 104)   // wide masks (next k; the first is 1)
+#define WMB (FEB + 30 * GIB)   // wide masks, u64 at WMB + (k << 3), k < 2^28
+// pinned constants (name ids; 0 = the export has no such name)
+#define G_P_NAT        (GLOB + 0x200)
+#define G_P_NAT_ZERO   (GLOB + 0x208)
+#define G_P_NAT_SUCC   (GLOB + 0x210)
+#define G_P_OPS        (GLOB + 0x218)  // 14 cells: add sub mul pow beq ble div mod gcd land lor xor shl shr
+#define G_P_BOOL_TRUE  (GLOB + 0x288)
+#define G_P_BOOL_FALSE (GLOB + 0x290)
+#define G_P_STRING     (GLOB + 0x298)
+#define G_P_STRING_OFBA (GLOB + 0x2A0)
+#define G_P_STRING_OFLIST (GLOB + 0x2A8)
+#define G_P_BYTEARRAY  (GLOB + 0x2B0)
+#define G_P_BYTEARRAY_MK (GLOB + 0x2B8)
+#define G_P_ARRAY      (GLOB + 0x2C0)
+#define G_P_ARRAY_MK   (GLOB + 0x2C8)
+#define G_P_UINT8      (GLOB + 0x2D0)
+#define G_P_UINT8_OFNAT (GLOB + 0x2D8)
+#define G_P_LIST       (GLOB + 0x2E0)
+#define G_P_LIST_NIL   (GLOB + 0x2E8)
+#define G_P_LIST_CONS  (GLOB + 0x2F0)
+#define G_P_CHAR       (GLOB + 0x2F8)
+#define G_P_CHAR_OFNAT (GLOB + 0x300)
+#define G_P_BA_SIZE    (GLOB + 0x308)
+#define G_P_BA_GET     (GLOB + 0x310)
+#define G_P_EAGER      (GLOB + 0x318)
+#define G_P_SORRY      (GLOB + 0x320)
+
+// ---- table descriptors (64 B): base(0) shift(8) end(16) n(24) lim(32) other(40) initbits(48) bits(56)
+// Tab64: 16 B slots {key u64 (never 0), val u32}; index = (key * GOLD) >> shift.
+// ITab:   8 B slots (hash32 << 32) | id; index = hash32 >> (shift - 32).
+#define GOLD 0x9E3779B97F4A7C15
+#define MIX2 0xC2B2AE3D27D4EB4F
+#define MIX3 0x165667B19E3779F9
+#define T_LV     (GLOB + 0x1000)   // (tag << 56 | a << 28 | b) -> level
+#define T_LL     (GLOB + 0x1040)   // ITab: lists by content
+#define T_INST   (GLOB + 0x1080)   // (lps << 32 | us) -> instance
+#define T_LINST  (GLOB + 0x10C0)   // (inst << 32 | l + 1) -> l' + 1
+#define T_LSINST (GLOB + 0x1100)   // (inst << 32 | ls + 1) -> ls' + 1
+#define T_LVEQ   (GLOB + 0x1140)   // (a << 32 | b), a < b -> 1 (no) / 2 (yes)
+#define T_VT     (GLOB + 0x1180)   // RTab: values   (slot: tag 5 bits | id - V0, 27 bits)
+#define T_FT     (GLOB + 0x11C0)   // RTab: frames   (slot: tag 4 bits | id - F0, 28 bits)
+#define T_EV     (GLOB + 0x1200)   // index of the memo rows (10_store.pk, memo_row): (frame << 32 | node) -> value
+#define T_TYT    (GLOB + 0x1240)   // (frame << 32 | node) -> (type << 1) | 1: FULL-grade entries only
+#define T_TYI    (GLOB + 0x1C00)   // (frame << 32 | node) -> type: the cheap grade's node entries
+#define T_POS    (GLOB + 0x1280)
+#define T_NEG    (GLOB + 0x12C0)
+#define T_GUARD  (GLOB + 0x1300)
+#define T_CHKM   (GLOB + 0x1340)
+#define T_PX     (GLOB + 0x1380)
+#define T_TYO    (GLOB + 0x13C0)   // type memo, origin part: tyt key or (value << 32 | NONE32) -> origin record
+#define T_FAR    (GLOB + 0x1400)
+#define T_SUB    (GLOB + 0x1440)   // per-call memo of substVs (cleared per call)
+#define T_FE0    (GLOB + 0x1800)   // 0x1800 .. 0x1FFF: descriptors for the front end's own tables
+
+// ---- error codes (value of Err)
+#define E_INTERNAL 1
+#define E_SORT 2          // type expected
+#define E_FN 3            // function expected
+#define E_APP 4           // application type mismatch
+#define E_LET 5
+#define E_UNKNOWN_CONST 6
+#define E_LEVELS 7
+#define E_PROJ 8
+#define E_PROP 9
+#define E_LIT 10
+#define E_CAP 11          // a capacity of this prototype was exceeded (not a verdict)
+#define E_MISMATCH 12     // the value does not have the declared type
+#define E_NOT_PROP 13     // a theorem's statement is not a proposition
+#define E_FRONT 14        // a front-door check failed
+#define E_PARSE 15
+#define E_MEMO 21          // a VWCC / VW memo cell held a different id at a write (internal error, exit 3)
+#define E_DEFER 16        // (no longer thrown: arithmetic above 2^32 is 03_big.pk)
+#define E_LOOSE 16        // loose bound variable met by the engine

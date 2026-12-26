@@ -1,0 +1,869 @@
+// Inductive blocks: the recursor family read into classes (ClassRead.lean), the classes' majors
+// (RecCheck.lean `targetMajor*`), and the generated recursor types and rules (GenRec.lean).
+// UNVERIFIED.
+//
+//   slot   32 B at I_SLOTS: kind(0: 0 motive, 1 minor)
+//            motive: I(4) us(8) class(12) ds address(16, u64) nds(24)
+//            minor:  class(4) ctor name(8) -(12) ihs address(16, u64: 8 B each: field, class) nihs(24)
+//   class  128 B at I_MS (con-leche TargetMajor + the class's ClassCtors):
+//            ind(0) lvls(4) ds address(8, u64) nds(16) nPc(20) nIdx(24) member + 1(28)
+//            ctor descriptors address(32, u64: 16 B each, see nest_ctors) nctors(40) nnfs(44)
+//            nfs address(48, u64: u32 indices into NNF) formerTyC(56) motive slot(60)
+//            ClassCtor array address(64, u64) former type at ds(72) first minor slot .. (unused)
+//   ClassCtor 32 B: kinds address(0, u64: 8 B per field: class + 1 (0 = ordinary), tele)
+//            tyD(8) tyN(12) nF(16) name(20) minor slot(24)
+#define I_SLOTS  (IB + 0x140)
+#define I_NSLOTS (IB + 0x148)
+#define I_NCLS   (IB + 0x150)
+#define I_MS     (IB + 0x158)
+#define I_RECCLS (IB + 0x160)   // per recursor: its class (u32 array)
+#define I_THOLES (IB + 0x168)   // targetHoles formerTys nP: fvar (nP + t) (former type t)
+#define I_PRE    (IB + 0x170)   // g.pre: the rP binder types (open) and, at I_CPRE, closed
+#define I_CPRE   (IB + 0x178)
+#define I_RP     (IB + 0x180)   // rP = nP + number of slots
+#define I_GTYS   (IB + 0x188)   // per recursor: the generated type
+#define I_RHSS   (IB + 0x190)   // per recursor: address of its generated rules (u32 array, u64 cells)
+#define I_NMINOR (IB + 0x198)
+#define I_PVARS  (IB + 0x1A8)   // pvars: the parameters, then the slot variables (rP nodes)
+#macro MS(c, o) ld32 ((ld64 I_MS) + (c << 7) + o)
+#macro MS64(c, o) ld64 ((ld64 I_MS) + (c << 7) + o)
+#macro SL(s, o) ld32 ((ld64 I_SLOTS) + (s << 5) + o)
+#macro SL64(s, o) ld64 ((ld64 I_SLOTS) + (s << 5) + o)
+
+// a judgement without a result: the term is well typed  [let _ ← ops.inferType env d e]
+fun ixe_check(e) {
+  xe_infer(e);
+  return 0;
+}
+// [classOfMotiveVar nP motPos p]: class + 1 of the slot fvar p (a motive slot read so far), 0 = none
+fun ind_class_of_var(p, nread) {
+  var np = ld64 I_NPD;
+  if p <+ np { return 0; }
+  var s = p - np;
+  if s >=+ nread { return 0; }
+  if SL(s, 0) { return 0; }
+  return (SL(s, 12)) + 1;
+}
+// [classRead p.nP (classNPcOf p fe1) p.recs]; returns 0 if the family is not of the generated shape.
+// The first recursor's parameters are opened at ctx.params (so the keys are canonical:
+// classKeyCanon is the identity).
+fun ind_class_read() {
+  var np = ld64 I_NPD; var nr = ld64 I_NR;
+  var rp = IRP(0);
+  var ns = 0;
+  if rp >+ np { ns = rp - np; }
+  var body = ix_inst_pis(np, IR(0, 4), ld64 I_PARAMS, 0);
+  if body == 0 { return 0; }
+  // (fewer binders than slots: not of the generated shape; tested before anything is allocated)
+  { var have = ix_pi_count(body); if have <+ ns { return 0; } };
+  var sv = xalloc((ns + 1) << 2);
+  ix_open_max(ns, body, np, sv);
+  if (ld64 I_R0) != ns { return 0; }
+  var slots = xalloc((ns + 1) << 5);
+  st I_SLOTS, slots; st I_NSLOTS, ns;
+  var ncls = 0; var nminor = 0;
+  var s = 0;
+  while s <+ ns {
+    var d = np + s;
+    var dom = NB(ld32 (sv + (s << 2)));
+    var e = slots + (s << 5);
+    var n = ix_pi_count(dom);
+    var res = xo_strip(N_PI, n, dom, 0);
+    if (NTAG(res)) == N_SORT {
+      // a motive: its last binder is the major premise
+      if n == 0 { return 0; }
+      var mdom = xo_strip(N_PI, n - 1, dom, 0);
+      mdom = NA(mdom);
+      var h = xo_fn(mdom);
+      if (NTAG(h)) != N_CONST { return 0; }
+      var ind = NA(h);
+      // [classNPcOf p fe I]
+      var npc = 0;
+      { var m = ind_member(ind);
+        if m { npc = np; } else { if (CKIND(ind)) == K_IND { npc = CNPARAMS(ind); } } };
+      var na = xo_nargs(mdom);
+      if npc >+ na { npc = na; }
+      var ds = xalloc((na + 1) << 2);
+      xo_args(mdom, ds);
+      st32 e, 0; st32 e + 4, ind; st32 e + 8, NB(h); st32 e + 12, ncls; st e + 16, ds; st32 e + 24, npc; st32 e + 28, 0;
+      ncls = ncls + 1;
+    } else {
+      // [classReadMinor nP motPos d dom]
+      var fv = xalloc((n + 1) << 2);
+      var concl = ix_open_pis(n, dom, d, fv);
+      if concl == 0 { return 0; }
+      var h = xo_fn(concl);
+      if (NTAG(h)) != N_FVAR { return 0; }
+      var c = ind_class_of_var(NA(h), s);
+      if c == 0 { return 0; }
+      if (NTAG(concl)) != N_APP { return 0; }
+      var last = xo_fn(NB(concl));
+      if (NTAG(last)) != N_CONST { return 0; }
+      var ihs = xalloc((n + 1) << 3); var nih = 0;
+      var q = 0;
+      while q <+ n {
+        var t = ix_pi_result(NB(ld32 (fv + (q << 2))));
+        var th = xo_fn(t);
+        if (NTAG(th)) == N_FVAR {
+          var tc = ind_class_of_var(NA(th), s);
+          if tc { if (NTAG(t)) == N_APP {
+            var ah = xo_fn(NB(t));
+            if (NTAG(ah)) == N_FVAR { if (NA(ah)) >=+ d {
+              st32 ihs + (nih << 3), (NA(ah)) - d; st32 ihs + (nih << 3) + 4, tc - 1;
+              nih = nih + 1;
+            } }
+          } }
+        }
+        q = q + 1;
+      }
+      st32 e, 1; st32 e + 4, c - 1; st32 e + 8, NA(last); st32 e + 12, 0; st e + 16, ihs; st32 e + 24, nih; st32 e + 28, 0;
+      nminor = nminor + 1;
+    }
+    s = s + 1;
+  }
+  st I_NCLS, ncls; st I_NMINOR, nminor;
+  // recCls: the class of every recursor (the motive its conclusion applies)
+  var rc = xalloc((nr + 1) << 2);
+  st I_RECCLS, rc;
+  var r = 0;
+  while r <+ nr {
+    var mi = IMI(r);
+    var concl = xo_strip(N_PI, mi + 1, IR(r, 4), 0);
+    if concl == 0 { return 0; }
+    var h = xo_fn(concl);
+    if (NTAG(h)) != N_BVAR { return 0; }
+    if (NA(h)) >+ mi { return 0; }
+    var c = ind_class_of_var(mi - (NA(h)), ns);
+    if c == 0 { return 0; }
+    st32 rc + (r << 2), c - 1;
+    r = r + 1;
+  }
+  return 1;
+}
+// [targetOutsideInst ops fe I us ds]: the number of index binders in I_R0, the sort's level returned
+fun ind_outside_inst(c, us, ds, nds) {
+  if (CKIND(c)) != K_IND { throw Err E_IND; }
+  var tyi = ind_family_tele(c);
+  var t = xo_instlv(tyi, CLPS(c), us);
+  var ty = ix_inst_pis(nds, t, ds, 0);
+  if ty == 0 { throw Err E_IND; }
+  var n = ix_pi_count(ty);
+  var s = xo_strip(N_PI, n, ty, 0);
+  if (NTAG(s)) != N_SORT { throw Err E_IND; }
+  st I_R0, n; st I_R1, ty;
+  return NA(s);
+}
+// [checkBlockClasses ops fe1 p params]: classRead, the keys, [classMajors] ([targetMajorOf],
+// [targetMajorPins]), one class per member.
+// judgements: xe_infer (the parameters of an outside class), ind_family_key_check, ind_family_tele
+fun ind_block_classes() {
+  var np = ld64 I_NPD; var nt = ld64 I_NT;
+  var ok = ind_class_read();
+  if ok == 0 { throw Err E_IND; }
+  var ncls = ld64 I_NCLS; var ns = ld64 I_NSLOTS;
+  var ms = xalloc((ncls + 1) << 7);
+  st I_MS, ms;
+  // [classKeyOf]: the keys' parameters mention the recursor's parameters only
+  { var s = 0;
+    while s <+ ns {
+      if (SL(s, 0)) == 0 {
+        var ds = SL64(s, 16); var n = SL(s, 24); var i = 0;
+        while i <+ n {
+          var a = ld32 (ds + (i << 2));
+          var b = xo_bvb(a);
+          if b { throw Err E_IND; }
+          b = xo_fvb(a);
+          if b >+ np { throw Err E_IND; }
+          i = i + 1;
+        }
+      }
+      s = s + 1;
+    } };
+  // [classMajors]
+  var seen = xalloc((nt + 1) << 2);
+  { var i = 0; while i <+ nt { st32 seen + (i << 2), 0; i = i + 1; } };
+  var s = 0;
+  while s <+ ns {
+    if (SL(s, 0)) == 0 {
+      var c = SL(s, 12);
+      var m = ms + (c << 7);
+      var ind = SL(s, 4); var us = SL(s, 8); var ds = SL64(s, 16); var nds = SL(s, 24);
+      { var z = 0; while z <+ 128 { st m + z, 0; z = z + 8; } };
+      st32 m, ind; st32 m + 4, us; st32 m + 60, s;
+      // [targetMajorOf ops fe p params params (mkAppN (const ind us) ds)]
+      var t = ind_member(ind);
+      if t {
+        if us != (ld64 I_LPSLV) { throw Err E_IND; }
+        if nds != np { throw Err E_IND; }
+        var pv = ld64 I_PARAMS; var i = 0;
+        while i <+ np { if (ld32 (ds + (i << 2))) != (ld32 (pv + (i << 2))) { throw Err E_IND; } i = i + 1; }
+        var g = IPLA(IT(t - 1, 56)); var n = IT(t - 1, 60);
+        var cd = xalloc((n + 1) << 4); var k = 0;
+        while k <+ n {
+          var j = ld32 (g + (k << 2)); var d = cd + (k << 4);
+          st32 d, IC(j, 0); st32 d + 4, IC(j, 4); st32 d + 8, IC(j, 8); st32 d + 12, IC(j, 44);
+          k = k + 1;
+        }
+        st m + 8, pv; st32 m + 16, np; st32 m + 20, np; st32 m + 24, IT(t - 1, 12); st32 m + 28, t;
+        st m + 32, cd; st32 m + 40, n;
+        st32 seen + ((t - 1) << 2), (ld32 (seen + ((t - 1) << 2))) + 1;
+      } else {
+        if ind == (ld64 I_QUOT) { throw Err E_IND; }
+        var okc = nest_container(ind);
+        if okc == 0 { throw Err E_IND; }
+        var npc = ld64 I_R0; var nct = ld64 I_R1;
+        // ds = args.take nPc
+        if nds <+ npc { throw Err E_IND; }
+        nds = npc;
+        { var i = 0;
+          while i <+ nds {
+            var a = ld32 (ds + (i << 2));
+            var b = xo_bvb(a);
+            if b { throw Err E_IND; }
+            b = xo_fvb(a);
+            if b >+ np { throw Err E_IND; }
+            i = i + 1;
+          } };
+        { var i = 0; var any = 0;
+          while i <+ nds {
+            var o = xo_nest_occ(ld32 (ds + (i << 2)), ld64 I_MEMN, nt, 0, 0);
+            if o { any = 1; }
+            i = i + 1;
+          }
+          if any == 0 { throw Err E_IND; } };
+        var si = ind_outside_inst(ind, us, ds, nds);
+        var nidx = ld64 I_R0;
+        { var eq = lv_eq(si, ld64 I_SORT); if eq == 0 { throw Err E_IND; } };
+        var cd = xalloc((nct + 1) << 4);
+        nest_ctor_descs(ind, cd);
+        st m + 8, ds; st32 m + 16, nds; st32 m + 20, npc; st32 m + 24, nidx; st32 m + 28, 0;
+        st m + 32, cd; st32 m + 40, nct;
+        // [targetMajorPins ops fe p.nP M]
+        { var i = 0; while i <+ nds { ixe_check(ld32 (ds + (i << 2))); i = i + 1; } };
+        ind_family_key_check(ind, us, ds, nds);
+      }
+    }
+    s = s + 1;
+  }
+  // exactly one class per member
+  { var i = 0; while i <+ nt { if (ld32 (seen + (i << 2))) != 1 { throw Err E_IND; } i = i + 1; } };
+  return 0;
+}
+// [nestSeeds .. (classSeeds ctx holes Ms)]
+fun ind_class_seeds() {
+  var ncls = ld64 I_NCLS; var c = 0;
+  while c <+ ncls {
+    if (MS(c, 28)) == 0 { ind_nest_seed(MS(c, 0), MS(c, 4), MS64(c, 8), MS(c, 16), MS(c, 20)); }
+    c = c + 1;
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------- RecCheck.lean
+// [targetRecPins p block]: level parameters and names of the recursors, the constructor grouping
+fun ind_rec_pins() {
+  var nt = ld64 I_NT; var nr = ld64 I_NR; var nc = ld64 I_NC;
+  // [blockRecLpsOk]
+  { var want = ld64 I_LPS;
+    if ld64 I_LARGE {
+      var n = ld64 I_NLP; var a = xalloc((n + 2) << 2); var i = 0;
+      st32 a, ld64 I_ELIM;
+      while i <+ n { st32 a + ((i + 1) << 2), ld32 ((ld64 I_LPP) + (i << 2)); i = i + 1; }
+      want = ll_mk(a, n + 1, 1);
+    }
+    var r = 0;
+    while r <+ nr { if (IR(r, 60)) != want { throw Err E_IND; } r = r + 1; } };
+  // ([blockRecNamesUnreserved]: no reserved name ends in `rec` or `rec_<n>`, so a reserved recursor
+  // name fails the next two tests with the same verdict)
+  // [blockRecNameSetOk {p with recs := own}]: the own recursors are named T.rec, one per member
+  var naux = 0;
+  { var seen = xalloc((nt + 1) << 2); var i = 0; var nown = 0;
+    while i <+ nt { st32 seen + (i << 2), 0; i = i + 1; }
+    var r = 0;
+    while r <+ nr {
+      if (IR(r, 52)) <+ nt {
+        var c = IR(r, 0);
+        var isrec = ix_name_is(c, 3, 0x636572);
+        if isrec == 0 { throw Err E_IND; }
+        var m = ix_name_prefix(c);
+        m = ind_member(m);
+        if m == 0 { throw Err E_IND; }
+        st32 seen + ((m - 1) << 2), 1;
+        nown = nown + 1;
+      } else { naux = naux + 1; }
+      r = r + 1;
+    }
+    if nown != nt { throw Err E_IND; }
+    i = 0;
+    while i <+ nt { if (ld32 (seen + (i << 2))) == 0 { throw Err E_IND; } i = i + 1; } };
+  // the auxiliary recursors are named T0.rec_1 .. T0.rec_n
+  { var n0 = IT(0, 0); var seen = xalloc((naux + 2) << 2); var i = 0;
+    while i <=+ naux { st32 seen + (i << 2), 0; i = i + 1; }
+    var r = 0;
+    while r <+ nr {
+      if (IR(r, 52)) >=+ nt {
+        var c = IR(r, 0);
+        var pf = ix_name_prefix(c);
+        if pf != n0 { throw Err E_IND; }
+        var j = 1; var hit = 0;
+        while j <=+ naux {
+          var is = ix_name_rec_n(c, j);
+          if is { hit = j; break; }
+          j = j + 1;
+        }
+        if hit == 0 { throw Err E_IND; }
+        st32 seen + (hit << 2), 1;
+      }
+      r = r + 1;
+    }
+    i = 1;
+    while i <=+ naux { if (ld32 (seen + (i << 2))) == 0 { throw Err E_IND; } i = i + 1; } };
+  // the recursors' names are distinct
+  { var r = 0;
+    while r <+ nr {
+      var c = IR(r, 0);
+      var x = ind_tget(c, 7);
+      if x { throw Err E_IND; }
+      ind_tput(c, 7, r + 1);
+      r = r + 1;
+    } };
+  // the constructors by group are the constructor records in their order
+  if (ld64 I_NALLC) != nc { throw Err E_IND; }
+  { var g = IPLA(ld64 I_ALLC); var k = 0;
+    while k <+ nc { if (ld32 (g + (k << 2))) != k { throw Err E_IND; } k = k + 1; } };
+  return 0;
+}
+// [targetParamsDefEq ops env d absM pfvs ds eds] (the lists are canonical in the parameters)
+// judgements: xe_infer (ixe_check), xe_defeq at the abstracted terms
+fun ind_params_defeq(ds, nds, eds, neds) {
+  var np = ld64 I_NPD;
+  var i = 0;
+  while i <+ nds {
+    if i >=+ neds { return 0; }
+    var a = ld32 (ds + (i << 2)); var b = ld32 (eds + (i << 2));
+    { var x = xo_bvb(a); if x { return 0; }
+      x = xo_bvb(b); if x { return 0; }
+      x = xo_fvb(a); if x >+ np { return 0; }
+      x = xo_fvb(b); if x >+ np { return 0; } };
+    if a != b {
+      var a1 = ix_tabs(a, ld64 I_THOLES, ld64 I_LPSLV);
+      var b1 = ix_tabs(b, ld64 I_THOLES, ld64 I_LPSLV);
+      if a1 != b1 {
+        ixe_check(a1);
+        ixe_check(b1);
+        var eq = xe_defeq(a1, b1);
+        if eq == 0 { return 0; }
+      }
+    }
+    i = i + 1;
+  }
+  if nds != neds { return 0; }
+  return 1;
+}
+// [targetClassMatch ops env p formerTys pfvs us ds lvls eds]
+fun ind_class_match(us, ds, nds, lvls, eds, neds) {
+  var eq = lvs_eq(us, lvls);
+  if eq == 0 { return 0; }
+  return ind_params_defeq(ds, nds, eds, neds);
+}
+// [classesNfs]: for every class the entries of the positivity table that are its constructors at
+// its instantiation  [targetMajorNfs], judged from the last entry to the first as con-leche does
+fun ind_classes_nfs() {
+  var ncls = ld64 I_NCLS; var ntbl = ld64 I_NNFS;
+  // [targetHoles formerTys nP]
+  { var nt = ld64 I_NT; var np = ld64 I_NPD;
+    var h = xalloc((nt + 1) << 2); var i = 0;
+    while i <+ nt { var f = xo_fvar(np + i, IT(i, 8)); st32 h + (i << 2), f; i = i + 1; }
+    st I_THOLES, h; };
+  var c = 0;
+  while c <+ ncls {
+    var m = (ld64 I_MS) + (c << 7);
+    var ind = ld32 m;
+    var tmp = xalloc((ntbl + 1) << 2); var n = 0;
+    var x = ntbl;
+    while x {
+      x = x - 1;
+      var e = NNF + (x << 5);
+      var ct = ld32 e;
+      if (CKIND(ct)) == K_CTOR { if (CINDUCT(ct)) == ind {
+        var ok = ind_class_match(ld32 (m + 4), ld64 (m + 8), ld32 (m + 16), ld32 (e + 4), ld64 (e + 8), ld32 (e + 16));
+        if ok { st32 tmp + (n << 2), x; n = n + 1; }
+      } }
+    }
+    // (collected from the last: reversed into table order)
+    var nfs = xalloc((n + 1) << 2); var i = 0;
+    while i <+ n { st32 nfs + (i << 2), ld32 (tmp + (((n - 1) - i) << 2)); i = i + 1; }
+    st m + 48, nfs; st32 m + 44, n;
+    c = c + 1;
+  }
+  return 0;
+}
+// the node arrays at a and b (n each) are equal after eraseFVarTys
+fun ind_erased_eq(a, b, n) {
+  var i = 0;
+  while i <+ n {
+    var x = ld32 (a + (i << 2)); var y = ld32 (b + (i << 2));
+    if x != y {
+      x = ix_erase(x); y = ix_erase(y);
+      if x != y { return 0; }
+    }
+    i = i + 1;
+  }
+  return 1;
+}
+// [targetK53 ops env p formerTys Mc tele majDom f]: the field type f lands at class mc as the
+// telescope tele (ntele domains at tele) and the leaf majDom do
+fun ind_k53(mc, tele, ntele, majdom, f) {
+  var tw = xalloc((ntele + 1) << 2);
+  var leafw = xo_strip(N_PI, ntele, f, tw);
+  if leafw == 0 { return 0; }
+  var eq = ind_erased_eq(tw, tele, ntele);
+  if eq == 0 { return 0; }
+  var hw = xo_fn(leafw); var hm = xo_fn(majdom);
+  if (NTAG(hw)) != N_CONST { return 0; }
+  if (NTAG(hm)) != N_CONST { return 0; }
+  if (NA(hw)) != (NA(hm)) { return 0; }
+  var na = xo_nargs(leafw);
+  var nam = xo_nargs(majdom);
+  if na != nam { return 0; }
+  var npc = MS(mc, 20);
+  var aw = xalloc((na + 1) << 2); var am = xalloc((na + 1) << 2);
+  xo_args(leafw, aw); xo_args(majdom, am);
+  var lead = npc;
+  if lead >+ na { lead = na; }
+  eq = ind_erased_eq(aw + (lead << 2), am + (lead << 2), na - lead);
+  if eq == 0 { return 0; }
+  // the head at its parameters mentions a member
+  { var o = ind_member(NA(hw));
+    var i = 0;
+    while i <+ lead {
+      if o == 0 { o = xo_nest_occ(ld32 (aw + (i << 2)), ld64 I_MEMN, ld64 I_NT, 0, 0); }
+      i = i + 1;
+    }
+    if o == 0 { return 0; } };
+  return ind_class_match(MS(mc, 4), MS64(mc, 8), MS(mc, 16), NB(hw), aw, lead);
+}
+// [classCtorOf ops env p formerTys rd Ms c ctor] for constructor x of class c: its ClassCtor record
+// judgements: ind_k53 (ind_class_match)
+fun ind_class_ctor(c, x, out) {
+  var np = ld64 I_NPD; var nt = ld64 I_NT;
+  var m = (ld64 I_MS) + (c << 7);
+  var d = (ld64 (m + 32)) + (x << 4);
+  var name = ld32 d; var nf = ld32 (d + 8);
+  // E = M.nfs.filter (·.ctor == name)
+  var nnf = ld32 (m + 44); var nfs = ld64 (m + 48);
+  var es = xalloc((nnf + 1) << 2); var ne = 0;
+  { var i = 0;
+    while i <+ nnf {
+      var z = ld32 (nfs + (i << 2));
+      if (ld32 (NNF + (z << 5))) == name { st32 es + (ne << 2), z; ne = ne + 1; }
+      i = i + 1;
+    } };
+  if ne == 0 { throw Err E_INTERNAL; }
+  var e0ty = ld32 (NNF + ((ld32 es) << 5) + 20);
+  // [classMinorSlot rd c name]: exactly one minor slot
+  var slot = ind_tget(name, 16 + c);
+  if slot == 0 { throw Err E_IND; }
+  if slot == NONE32 { throw Err E_IND; }
+  slot = slot - 1;
+  var fv = xalloc((nf + 1) << 2);
+  { var b = ix_open_pis(nf, e0ty, np + nt, fv); if b == 0 { throw Err E_INTERNAL; } };
+  // [classFieldsOf p name ihs 0 fvs]
+  var kinds = xalloc((nf + 1) << 3);
+  { var i = 0; while i <+ nf { st kinds + (i << 3), 0; i = i + 1; } };
+  { var ihs = SL64(slot, 16); var nih = SL(slot, 24); var i = 0;
+    // per field: the number of its inductive hypotheses (in the tele half) and the class of the last
+    while i <+ nih {
+      var f = ld32 (ihs + (i << 3));
+      if f <+ nf {
+        st32 kinds + (f << 3), (ld32 (ihs + (i << 3) + 4)) + 1;
+        st32 kinds + (f << 3) + 4, (ld32 (kinds + (f << 3) + 4)) + 1;
+      }
+      i = i + 1;
+    }
+    i = 0;
+    while i <+ nf {
+      var w = NB(ld32 (fv + (i << 2)));
+      var occ = xo_nest_occ(w, ld64 I_MEMN, nt, 0, 0);
+      var cnt = ld32 (kinds + (i << 3) + 4);
+      if occ {
+        if cnt != 1 { throw Err E_IND; }
+        var tl = ix_pi_count(w);
+        st32 kinds + (i << 3) + 4, tl;
+      } else {
+        if cnt { throw Err E_IND; }
+      }
+      i = i + 1;
+    } };
+  // [classFieldsAgree]: every recursive field lands at its class at every node of the positivity check
+  { var edoms = xalloc((ne + 1) << 3); var i = 0;
+    while i <+ ne { st edoms + (i << 3), 0; i = i + 1; }
+    i = 0;
+    while i <+ nf {
+      var t = ld32 (kinds + (i << 3));
+      if t {
+        var tele = ld32 (kinds + (i << 3) + 4);
+        var tb = xalloc((tele + 1) << 2);
+        var leaf = xo_strip(N_PI, tele, NB(ld32 (fv + (i << 2))), tb);
+        if leaf == 0 { throw Err E_INTERNAL; }
+        // [classLeafAt]
+        { var h = xo_fn(leaf);
+          if (NTAG(h)) != N_CONST { throw Err E_IND; }
+          if (NA(h)) != (MS(t - 1, 0)) { throw Err E_IND; } };
+        // [classNodesAgree]
+        var q = 0;
+        while q <+ ne {
+          var f = 0;
+          if q == 0 { f = NB(ld32 (fv + (i << 2))); }
+          else {
+            var dm = ld64 (edoms + (q << 3));
+            if dm == 0 {
+              // [targetPiDomsWith fvs e.ty] (none: an empty list, every index is too short)
+              dm = xalloc((nf + 1) << 2);
+              var b = ix_inst_pis(nf, ld32 (NNF + ((ld32 (es + (q << 2))) << 5) + 20), fv, dm);
+              if b == 0 { throw Err E_IND; }
+              st edoms + (q << 3), dm;
+            }
+            f = ld32 (dm + (i << 2));
+          }
+          var ok = ind_k53(t - 1, tb, tele, leaf, f);
+          if ok == 0 { throw Err E_IND; }
+          q = q + 1;
+        }
+      }
+      i = i + 1;
+    } };
+  // tyD = instPisWith M.ds (targetCtorAt M ctor)
+  var cty = ld32 (d + 4);
+  if (ld32 (m + 28)) == 0 { cty = xo_instlv(cty, ld32 (d + 12), ld32 (m + 4)); }
+  var tyd = ix_inst_pis(ld32 (m + 16), cty, ld64 (m + 8), 0);
+  if tyd == 0 { throw Err E_INTERNAL; }
+  st out, kinds; st32 out + 8, tyd; st32 out + 12, e0ty; st32 out + 16, nf; st32 out + 20, name; st32 out + 24, slot; st32 out + 28, 0;
+  return 0;
+}
+// [classesCtors]; the minor slots are first indexed by (class, constructor)
+fun ind_classes_ctors() {
+  var ncls = ld64 I_NCLS; var ns = ld64 I_NSLOTS;
+  if ncls >=+ 0x100000 { throw Err E_CAP; }
+  { var s = 0;
+    while s <+ ns {
+      if SL(s, 0) {
+        var name = SL(s, 8); var tag = 16 + (SL(s, 4));
+        var old = ind_tget(name, tag);
+        if old { ind_tput(name, tag, NONE32); } else { ind_tput(name, tag, s + 1); }
+      }
+      s = s + 1;
+    } };
+  var total = 0;
+  var c = 0;
+  while c <+ ncls {
+    var m = (ld64 I_MS) + (c << 7);
+    var n = ld32 (m + 40);
+    var cc = xalloc((n + 1) << 5);
+    st m + 64, cc;
+    var x = 0;
+    while x <+ n { ind_class_ctor(c, x, cc + (x << 5)); x = x + 1; }
+    total = total + n;
+    c = c + 1;
+  }
+  if (ld64 I_NMINOR) != total { throw Err E_IND; }
+  return 0;
+}
+
+// ---------------------------------------------------------------- GenRec.lean: ClassGen
+// [g.slotVar s]
+fun ind_slot_var(s) { return nd_mk(N_FVAR, (ld64 I_NPD) + s, ld64 I_SORT0N, 0); }
+// [g.major c d]: the index fvars at ifs (nIdx of them); returns the major premise's type
+fun ind_gen_major(c, d, ifs) {
+  var m = (ld64 I_MS) + (c << 7);
+  var nidx = ld32 (m + 24);
+  var b = ix_open_pis(nidx, ld32 (m + 72), d, ifs);
+  if b == 0 { throw Err E_INTERNAL; }
+  var hd = nd_mk(N_CONST, ld32 m, ld32 (m + 4), 0);
+  return ix_apps2(hd, ld64 (m + 8), ld32 (m + 16), ifs, nidx);
+}
+// [g.motiveTy c d]
+fun ind_gen_motive_ty(c, d) {
+  var nidx = MS(c, 24);
+  var ifs = xalloc((nidx + 1) << 2);
+  var maj = ind_gen_major(c, d, ifs);
+  var el = nd_mk(N_SORT, ld64 I_ELIMLV, 0, 0);
+  var body = nd_mk(N_PI, maj, el, 0);
+  var tys = ix_fv_types(ifs, nidx);
+  return xo_close(N_PI, tys, nidx, d, body);
+}
+// [g.ihParts t tele w d]: the telescope fvars at xs; the leaf's arguments after the class's
+// parameters at I_R1 (address) / I_R0 (number)
+fun ind_gen_ih_parts(t, tele, w, d, xs) {
+  var leaf = ix_open_pis(tele, w, d, xs);
+  if leaf == 0 { throw Err E_INTERNAL; }
+  var na = xo_nargs(leaf);
+  var a = xalloc((na + 1) << 2);
+  xo_args(leaf, a);
+  var npc = MS(t, 20);
+  if npc >+ na { npc = na; }
+  st I_R0, na - npc; st I_R1, a + (npc << 2);
+  return 0;
+}
+// [g.minorTy c x d] for the ClassCtor record cc of class c
+fun ind_gen_minor_ty(c, cc, d) {
+  var m = (ld64 I_MS) + (c << 7);
+  var nf = ld32 (cc + 16); var kinds = ld64 cc;
+  var fv = xalloc((nf + 1) << 2);
+  var res = ix_open_pis(nf, ld32 (cc + 8), d, fv);
+  if res == 0 { throw Err E_INTERNAL; }
+  var ws = xalloc((nf + 1) << 2);
+  { var b = ix_inst_pis(nf, ld32 (cc + 12), fv, ws); if b == 0 { throw Err E_INTERNAL; } };
+  // the binder types: the fields, then one inductive hypothesis per recursive field
+  var doms = xalloc(((nf << 1) + 1) << 2);
+  var i = 0;
+  while i <+ nf { st32 doms + (i << 2), NB(ld32 (fv + (i << 2))); i = i + 1; }
+  var l = 0;
+  i = 0;
+  while i <+ nf {
+    var t = ld32 (kinds + (i << 3));
+    if t {
+      var tele = ld32 (kinds + (i << 3) + 4);
+      var e = d + nf + l;
+      var xs = xalloc((tele + 1) << 2);
+      ind_gen_ih_parts(t - 1, tele, ld32 (ws + (i << 2)), e, xs);
+      var nix = ld64 I_R0; var idx = ld64 I_R1;
+      var arg = xo_apps(ld32 (fv + (i << 2)), xs, tele);
+      var mv = ind_slot_var(MS(t - 1, 60));
+      var body = xo_apps(mv, idx, nix);
+      body = nd_mk(N_APP, body, arg, 0);
+      var tys = ix_fv_types(xs, tele);
+      var ih = xo_close(N_PI, tys, tele, e, body);
+      st32 doms + ((nf + l) << 2), ih;
+      l = l + 1;
+    }
+    i = i + 1;
+  }
+  // concl = motive c (res's indices) (ctor ds fields)
+  var na = xo_nargs(res);
+  var ra = xalloc((na + 1) << 2);
+  xo_args(res, ra);
+  var npc = ld32 (m + 20);
+  if npc >+ na { npc = na; }
+  var hd = nd_mk(N_CONST, ld32 (cc + 20), ld32 (m + 4), 0);
+  var cap = ix_apps2(hd, ld64 (m + 8), ld32 (m + 16), fv, nf);
+  var mv = ind_slot_var(ld32 (m + 60));
+  var concl = xo_apps(mv, ra + (npc << 2), na - npc);
+  concl = nd_mk(N_APP, concl, cap, 0);
+  return xo_close(N_PI, doms, nf + l, d, concl);
+}
+// [classFormerTy] of every class, instantiated at its parameters (the telescope of its indices),
+// and [g.prefixBinders]: I_PRE (open binder types), I_CPRE (closed), I_RP
+// judgements: ind_family_tele (xe_whnf) for a def-headed outside family
+fun ind_gen_prefix() {
+  var np = ld64 I_NPD; var ns = ld64 I_NSLOTS; var ncls = ld64 I_NCLS;
+  { var c = 0;
+    while c <+ ncls {
+      var m = (ld64 I_MS) + (c << 7);
+      var fty = 0;
+      var t = ld32 (m + 28);
+      if t { fty = IT(t - 1, 8); }
+      else {
+        var ind = ld32 m;
+        if (CKIND(ind)) != K_IND { throw Err E_INTERNAL; }
+        fty = ind_family_tele(ind);
+        fty = xo_instlv(fty, CLPS(ind), ld32 (m + 4));
+      }
+      st32 m + 56, fty;
+      var at = ix_inst_pis(ld32 (m + 16), fty, ld64 (m + 8), 0);
+      if at == 0 { throw Err E_INTERNAL; }
+      st32 m + 72, at;
+      c = c + 1;
+    } };
+  // the (class, constructor) -> ClassCtor index for the minors
+  var rp = np + ns;
+  var pre = xalloc((rp + 1) << 2); var cpre = xalloc((rp + 1) << 2);
+  var pv = ld64 I_PARAMS;
+  var i = 0;
+  while i <+ np { st32 pre + (i << 2), NB(ld32 (pv + (i << 2))); i = i + 1; }
+  var s = 0;
+  while s <+ ns {
+    var d = np + s; var b = 0;
+    if (SL(s, 0)) == 0 { b = ind_gen_motive_ty(SL(s, 12), d); }
+    else {
+      // x = (g.ctors c).find? (·.cv.name == C)
+      var c = SL(s, 4); var name = SL(s, 8);
+      var m = (ld64 I_MS) + (c << 7);
+      var n = ld32 (m + 40); var cc = ld64 (m + 64); var x = 0; var hit = 0;
+      // (the class's ClassCtor whose minor slot is s; with one slot per (class, constructor) it is
+      // the first of that name)
+      var sl = ind_tget(name, 16 + c);
+      if sl != (s + 1) { throw Err E_INTERNAL; }
+      while x <+ n { if (ld32 (cc + (x << 5) + 20)) == name { hit = cc + (x << 5); break; } x = x + 1; }
+      if hit == 0 { throw Err E_INTERNAL; }
+      b = ind_gen_minor_ty(c, hit, d);
+    }
+    st32 pre + (d << 2), b;
+    s = s + 1;
+  }
+  i = 0;
+  while i <+ rp { var z = xo_absr(ld32 (pre + (i << 2)), 0, i, 0); st32 cpre + (i << 2), z; i = i + 1; }
+  st I_PRE, pre; st I_CPRE, cpre; st I_RP, rp;
+  return 0;
+}
+// [classGenRecTy g c]
+fun ind_gen_rec_ty(c) {
+  var rp = ld64 I_RP;
+  var nidx = MS(c, 24);
+  var ifs = xalloc((nidx + 2) << 2);
+  var maj = ind_gen_major(c, rp, ifs);
+  var t = xo_fvar(rp + nidx, maj);
+  st32 ifs + (nidx << 2), t;
+  var doms = ix_fv_types(ifs, nidx + 1);
+  var mv = ind_slot_var(MS(c, 60));
+  var body = xo_apps(mv, ifs, nidx);
+  body = nd_mk(N_APP, body, t, 0);
+  return ix_close(N_PI, ld64 I_CPRE, rp, doms, nidx + 1, body);
+}
+// [classGenRule g recOf rlvls c x]: the rule of the ClassCtor cc of class c; recof: per class the
+// recursor's name + 1 (0: the stream omits it), rlvls: the recursor's level parameters as levels.
+// Returns 0 if a recursive field's class has no recursor.
+fun ind_gen_rule(c, cc, recof, rlvls) {
+  var rp = ld64 I_RP; var np = ld64 I_NPD;
+  var nf = ld32 (cc + 16); var kinds = ld64 cc;
+  var fv = xalloc((nf + 1) << 2);
+  { var res = ix_open_pis(nf, ld32 (cc + 8), rp, fv); if res == 0 { throw Err E_INTERNAL; } };
+  var ws = 0;
+  var args = xalloc(((nf << 1) + 1) << 2);
+  var i = 0;
+  while i <+ nf { st32 args + (i << 2), ld32 (fv + (i << 2)); i = i + 1; }
+  var l = 0;
+  i = 0;
+  while i <+ nf {
+    var t = ld32 (kinds + (i << 3));
+    if t {
+      if ws == 0 {
+        ws = xalloc((nf + 1) << 2);
+        var b = ix_inst_pis(nf, ld32 (cc + 12), fv, ws);
+        if b == 0 { throw Err E_INTERNAL; }
+      }
+      var tele = ld32 (kinds + (i << 3) + 4);
+      var xs = xalloc((tele + 1) << 2);
+      ind_gen_ih_parts(t - 1, tele, ld32 (ws + (i << 2)), rp + nf, xs);
+      var nix = ld64 I_R0; var idx = ld64 I_R1;
+      var r = ld32 (recof + ((t - 1) << 2));
+      if r == 0 { return 0; }
+      // rec pvars idx (f xs)
+      var body = nd_mk(N_CONST, r - 1, rlvls, 0);
+      body = xo_apps(body, ld64 I_PVARS, rp);
+      body = xo_apps(body, idx, nix);
+      var arg = xo_apps(ld32 (fv + (i << 2)), xs, tele);
+      body = nd_mk(N_APP, body, arg, 0);
+      var tys = ix_fv_types(xs, tele);
+      var ih = xo_close(N_LAM, tys, tele, rp + nf, body);
+      st32 args + ((nf + l) << 2), ih;
+      l = l + 1;
+    }
+    i = i + 1;
+  }
+  var sv = ind_slot_var(ld32 (cc + 24));
+  var body = xo_apps(sv, args, nf + l);
+  var doms = ix_fv_types(fv, nf);
+  return ix_close(N_LAM, ld64 I_CPRE, rp, doms, nf, body);
+}
+
+// [genRecCheck ops fe p nestedBit params tbl rd Ms block] in env2 (types and constructors stored).
+// Leaves I_GTYS (generated types), I_RHSS (generated rules), the shadow recursors stored.
+// judgements: rk_const_val (xe_sort_of) on every stream recursor, the classes (above), xe_sort_of
+// and xe_defeq on every generated recursor type, ixe_check (infer) on every generated rule with
+// the shadow recursors
+fun ind_gen_rec_check() {
+  var nt = ld64 I_NT; var nr = ld64 I_NR; var np = ld64 I_NPD;
+  ind_rec_pins();
+  // [classStreamRecs]
+  { var r = 0;
+    while r <+ nr { rk_const_val(IR(r, 0), IR(r, 4), IPLA(IR(r, 24)), IR(r, 28), 0); r = r + 1; } };
+  var ncls = ld64 I_NCLS;
+  // [blockLargeElimAllowed p (nestedBit || Ms.any (·.member.isNone))]
+  if ld64 I_LARGE {
+    var nested = ld64 I_NESTED;
+    { var c = 0; while c <+ ncls { if (MS(c, 28)) == 0 { nested = 1; } c = c + 1; } };
+    var ok = lv_never_zero(ld64 I_SORT);
+    if ok == 0 {
+      if nt == 1 { if nested == 0 { if (ld64 I_NALLC) <=+ 1 { ok = 1; } } }
+    }
+    if ok == 0 { throw Err E_IND; }
+  }
+  ind_classes_nfs();
+  ind_classes_ctors();
+  ind_gen_prefix();
+  var rp = ld64 I_RP;
+  // pvars
+  { var pv = xalloc((rp + 1) << 2); var i = 0;
+    while i <+ np { st32 pv + (i << 2), ld32 ((ld64 I_PARAMS) + (i << 2)); i = i + 1; }
+    while i <+ rp { var v = ind_slot_var(i - np); st32 pv + (i << 2), v; i = i + 1; }
+    st I_PVARS, pv; };
+  // [classRecTysOk]
+  var gtys = xalloc((nr + 1) << 2);
+  st I_GTYS, gtys;
+  var rcls = ld64 I_RECCLS;
+  { var r = 0;
+    while r <+ nr {
+      var c = ld32 (rcls + (r << 2));
+      // [classRecTyOk]
+      { var mem = MS(c, 28); var want = nt;
+        if mem { want = mem - 1; }
+        if (IR(r, 52)) != want { throw Err E_IND; } };
+      if (IRP(r)) != rp { throw Err E_IND; }
+      if (IMI(r)) != (rp + (MS(c, 24))) { throw Err E_IND; }
+      var gty = ind_gen_rec_ty(c);
+      st32 gtys + (r << 2), gty;
+      // [classRecTyCheck]: [classConstOk] (the name's tests were made on the stream's record)
+      { var x = fe_loose(gty);
+        if x { throw Err E_INTERNAL; }
+        if (NFLAGS(gty)) & NF_FV { throw Err E_INTERNAL; }
+        x = fe_within(gty, IPLA(IR(r, 24)), IR(r, 28));
+        if x == 0 { throw Err E_IND; }
+        x = fe_deps_ok(gty);
+        if x == 0 { rk_unresolved(gty); }
+        xe_sort_of(gty);
+        x = xe_defeq(IR(r, 4), gty);
+        if x == 0 { throw Err E_IND; } };
+      r = r + 1;
+    } };
+  // feR = classFeR p Ms cvGs recCls fe: the generated recursors without rules, as shadow constants
+  { var r = 0; while r <+ nr { ind_inst_shadow(r, ld32 (gtys + (r << 2))); r = r + 1; } };
+  // [classRecOf rd.recCls cvGs]: the first recursor of every class
+  var recof = xalloc((ncls + 1) << 2);
+  { var c = 0; while c <+ ncls { st32 recof + (c << 2), 0; c = c + 1; }
+    var r = nr;
+    while r { r = r - 1; st32 recof + ((ld32 (rcls + (r << 2))) << 2), (IR(r, 0)) + 1; } };
+  // [classRecsRulesOk]
+  var rhss = xalloc((nr + 1) << 3);
+  st I_RHSS, rhss;
+  { var r = 0;
+    while r <+ nr {
+      var c = ld32 (rcls + (r << 2));
+      var m = (ld64 I_MS) + (c << 7);
+      var n = ld32 (m + 40); var cc = ld64 (m + 64);
+      var out = xalloc((n + 1) << 2);
+      st rhss + (r << 3), out;
+      var rlvls = ix_lvparams(IPLA(IR(r, 24)), IR(r, 28));
+      var x = 0;
+      while x <+ n {
+        var gen = ind_gen_rule(c, cc + (x << 5), recof, rlvls);
+        if gen == 0 { throw Err E_IND; }
+        // [classRuleCheck feT feR cvR n gen]
+        { var y = fe_loose(gen);
+          if y { throw Err E_INTERNAL; }
+          if (NFLAGS(gen)) & NF_FV { throw Err E_INTERNAL; }
+          y = fe_within(gen, IPLA(IR(r, 24)), IR(r, 28));
+          if y == 0 { throw Err E_INTERNAL; }
+          var gs = ix_shadow(gen);
+          y = fe_deps_ok(gs);
+          if y == 0 { rk_unresolved(gen); }
+          ixe_check(gs);
+          y = xo_strip(N_LAM, rp + (ld32 (cc + (x << 5) + 16)), gen, 0);
+          if y == 0 { throw Err E_INTERNAL; } };
+        st32 out + (x << 2), gen;
+        x = x + 1;
+      }
+      r = r + 1;
+    } };
+  return 0;
+}

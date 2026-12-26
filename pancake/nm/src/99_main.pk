@@ -1,0 +1,51 @@
+// nm-pancake M0: main.  Reads the export mapped at INB, checks / installs its records, prints
+// statistics (STAT 100: the cells FE_ST.., labelled by the exit hook in rt/ffi_fe.c) and the verdict.
+fun fe_lineno() {
+  var n = (ld64 FE_NIE) + ((ld64 FE_NNM) - 1) + ((ld64 FE_NLV) - 1) + (ld64 FE_NREC) + (ld64 FE_META);
+  if (ld64 FE_INREC) == 0 { n = n + 1; }
+  return n;
+}
+fun fe_stats() {
+  @instr(0, 0, FE_I_ALL, 8);
+  st FE_NLINES, (ld64 FE_NIE) + ((ld64 FE_NNM) - 1) + ((ld64 FE_NLV) - 1) + (ld64 FE_NREC) + (ld64 FE_META);
+  st FE_NNODES, (ld64 FE_NIE) - (ld64 FE_HITS);
+  @stat(GLOB, 100, FE_ST, FE_STN * 8);
+  // bignum store: next id, pool limbs, .., operations through bg_binop, their instructions (03_big.pk)
+  @stat(GLOB, 101, G_BGN, 88);
+  //#CC @stat(GLOB, 300, GLOB + 0x100000, 4096);
+  //#CC @stat(GLOB, 301, GLOB + 0x103000, 0x1000);
+  //#CC @stat(GLOB, 302, GLOB + 0x104000, 0x1000);
+  return 0;
+}
+fun main() {
+  var e = 0; var r = 0;
+  lvl_init();
+  bg_init();
+  fe_init();
+  nm_init();
+  xo_init();
+  pin_init();   // (pins slice) the pin stream, src/74_pin3_aux.pk
+  try r = rk_main() catch Err => e {
+    var ln = fe_lineno();
+    var rec = ld64 FE_NREC;
+    // phase 3: the failing record's own number and line
+    { var rr = ld64 RK_RUN;
+      if rr { ln = ld32 (RKR + ((rr - 1) << 5) + 24); rec = 0; if rr >+ (ld64 RK_NB) { rec = rr - (ld64 RK_NB); } } };
+    fe_stats();
+    st FE_VD, rec; st FE_VD + 8, 0; st FE_VD + 16, 0; st FE_VD + 24, ln;
+    st FE_VD + 32, e; @verdict(0, 0, FE_VD, 40);
+  }
+  fe_stats();
+  if (ld64 FE_META) == 0 {
+    // an empty input
+    st FE_VD, 0; st FE_VD + 8, 0; st FE_VD + 16, 0; st FE_VD + 24, 1;
+    st FE_VD + 32, E_PARSE; @verdict(0, 0, FE_VD, 40);
+  }
+  if (ld64 FE_NFAIL) != 0 {
+    st FE_VD, ld64 (FE_FAIL1 + 8); st FE_VD + 8, 0; st FE_VD + 16, 0; st FE_VD + 24, 0;
+    st FE_VD + 32, ld64 FE_FAIL1; @verdict(0, 0, FE_VD, 40);
+  }
+  st FE_VD, ld64 FE_NREC; st FE_VD + 8, ld64 FE_NCHK; st FE_VD + 16, ld64 FE_NTRUST; st FE_VD + 24, 0;
+  st FE_VD + 32, 0; @verdict(0, 0, FE_VD, 40);
+  return 0;
+}

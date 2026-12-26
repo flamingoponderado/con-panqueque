@@ -5,8 +5,8 @@ fastest verified checkers, written in Pancake, with a soundness theorem at the
 machine-code level proved directly against con-leche's set-theoretic model.
 
 Status: design fixed by an unverified Rust prototype (branch `proto-nm` of the
-con-ron repository). Nothing here is verified yet and nothing is wired into the
-checker.
+con-ron repository). The Pancake program is in `pancake/nm`; it is complete but not
+verified, and the released checker does not use it.
 
 - `PROTOTYPE-SPEC.md`: the prototype's report; Part C is the engine
   specification (layouts, tables, pseudo-code, proof obligations), Part B the

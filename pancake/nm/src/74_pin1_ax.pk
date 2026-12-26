@@ -1,0 +1,173 @@
+// Pins slice, part 1: the `.axiomDecl` and `.quotDecl` arms of checkDeclKind.  UNVERIFIED.
+// Reference: CheckDecl.lean, StdAxioms.lean, TrustAxioms.lean, Basis.lean (quot*), Checker.lean
+// (checkQuotRecord).  Engine entry: only rk_const_val's `xe_sort_of` (the axiom's type is a type);
+// everything else here is syntactic comparison with the pins of pins/pins.ndjson (PCV_*).
+
+// [ConstantVal.matchesPin cv pin]  (StdAxioms.lean): the same name, the same level-parameter NAMES,
+// the same type.  The record's nlp level-parameter name ids are at lpp.
+fun px_matches(c, lpp, nlp, ty, k) {
+  if c != (PCV_NAME(k)) { return 0; }
+  if nlp != (PCV_NLPS(k)) { return 0; }
+  var l = PCV_LPS(k); var i = 0;
+  while i <+ nlp { if (ld32 (lpp + (i << 2))) != (LLAT(l, i)) { return 0; } i = i + 1; }
+  return ty == (PCV_TY(k));
+}
+// the stored constant at `cell` has kind `kind` and matches pin k (name lists are interned)
+fun px_stored(cell, kind, k) {
+  var c = ld64 cell;
+  if (CKIND(c)) != kind { return 0; }
+  if c != (PCV_NAME(k)) { return 0; }
+  if (CLPS(c)) != (PCV_LPS(k)) { return 0; }
+  return (CTY(c)) == (PCV_TY(k));
+}
+// [stdAxiomOk env cv]  (StdAxioms.lean)
+fun px_std_ok(c, lpp, nlp, ty) {
+  if c == (ld64 P_PROPEXT) {
+    if (CKIND(ld64 FE_PK_EQ)) == 0 { return 0; }
+    var r = px_stored(P_IFF, K_IND, PCV_IFF);
+    if r == 0 { return 0; }
+    r = px_stored(P_IFF_INTRO, K_CTOR, PCV_IFF_INTRO);
+    if r == 0 { return 0; }
+    { var x = ld64 P_IFF_INTRO; if (CCNP(x)) != 2 { return 0; } if (CCNF(x)) != 2 { return 0; } };
+    r = px_stored(P_IFF_REC, K_REC, PCV_IFF_REC);
+    if r == 0 { return 0; }
+    { var x = ld64 P_IFF_REC; if (CMI(x)) != 4 { return 0; } if (CRP(x)) != 4 { return 0; } };
+    return px_matches(c, lpp, nlp, ty, PCV_PROPEXT);
+  }
+  if c == (ld64 P_CHOICE) {
+    var r = px_stored(P_NONEMPTY, K_IND, PCV_NONEMPTY);
+    if r == 0 { return 0; }
+    r = px_stored(P_NONEMPTY_INTRO, K_CTOR, PCV_NONEMPTY_INTRO);
+    if r == 0 { return 0; }
+    { var x = ld64 P_NONEMPTY_INTRO; if (CCNP(x)) != 1 { return 0; } if (CCNF(x)) != 1 { return 0; } };
+    r = px_stored(P_NONEMPTY_REC, K_REC, PCV_NONEMPTY_REC);
+    if r == 0 { return 0; }
+    { var x = ld64 P_NONEMPTY_REC; if (CMI(x)) != 3 { return 0; } if (CRP(x)) != 3 { return 0; } };
+    return px_matches(c, lpp, nlp, ty, PCV_CHOICE);
+  }
+  return 0;
+}
+// [trustCompilerOk env cv]  (TrustAxioms.lean)
+fun px_trustc_ok(c, lpp, nlp, ty) {
+  var r = px_stored(P_TRUE, K_IND, PCV_TRUE);
+  if r == 0 { return 0; }
+  r = px_stored(P_TRUE_INTRO, K_CTOR, PCV_TRUE_INTRO);
+  if r == 0 { return 0; }
+  { var x = ld64 P_TRUE_INTRO; if (CCNP(x)) != 0 { return 0; } if (CCNF(x)) != 0 { return 0; } };
+  return px_matches(c, lpp, nlp, ty, PCV_TRUSTC);
+}
+// [reduceElemOk env c]  (TrustAxioms.lean); isnat: c = Lean.reduceNat
+fun px_elem_ok(isnat) {
+  if isnat { return px_stored(G_P_NAT, K_IND, PCV_NAT); }
+  return px_stored(FE_PK_BOOL, K_IND, PCV_BOOL);
+}
+// [ofReduceAxOk env cv]  (TrustAxioms.lean)
+fun px_ofreduce_ok(c, lpp, nlp, ty) {
+  var isnat = 0;
+  if c == (ld64 P_OFREDNAT) { isnat = 1; }
+  if (CKIND(ld64 FE_PK_EQ)) == 0 { return 0; }
+  var r = px_elem_ok(isnat);
+  if r == 0 { return 0; }
+  // [reduceStoredOk env (ofReduceOp cv.name)]
+  if isnat { r = px_stored(P_REDNAT, K_AX, PCV_REDNAT); } else { r = px_stored(P_REDBOOL, K_AX, PCV_REDBOOL); }
+  if r == 0 { return 0; }
+  if isnat { return px_matches(c, lpp, nlp, ty, PCV_OFREDNAT); }
+  return px_matches(c, lpp, nlp, ty, PCV_OFREDBOOL);
+}
+
+// ---- the quotient.  k: 0 type, 1 ctor, 2 lift, 3 ind, 4 sound (QuotKind.slot)
+// [quotPinHitAt pin cv]  (Basis.lean): distinct level parameters, as many as the pin's, and the
+// type is the pin's at those parameters.  pk = the pin's position.
+fun pq_hit_at(pk, c, lpp, nlp, ty) {
+  var nd = pn_nodup(lpp, nlp);
+  if nd == 0 { return 0; }
+  if nlp != (PCV_NLPS(pk)) { return 0; }
+  if c != (PCV_NAME(pk)) { return 0; }
+  var us = pn_params(lpp, nlp);
+  var t = xo_instlv(PCV_TY(pk), PCV_LPS(pk), us);
+  return t == ty;
+}
+// [quotLifted k cv]  (Basis.lean)
+fun pq_lifted(k, c, lpp, nlp, ty) {
+  if k == 0 { return pq_hit_at(PCV_QUOT_L, c, lpp, nlp, ty); }
+  if k == 4 { return pq_hit_at(PCV_SOUND_L, c, lpp, nlp, ty); }
+  return 0;
+}
+// [quotStoredLifted find?]  (Basis.lean)
+fun pq_stored_lifted() {
+  var q = ld64 FE_QUOT;
+  if (CKIND(q)) == 0 { return 0; }
+  var n = CNLPS(q); var i = 0;
+  if n >+ 64 { return 0; }
+  while i <+ n { st32 PN_TMP + 64 + (i << 2), LLAT(CLPS(q), i); i = i + 1; }
+  var us = pn_params(PN_TMP + 64, n);
+  var t = xo_instlv(PCV_TY(PCV_QUOT_L), PCV_LPS(PCV_QUOT_L), us);
+  return t == (CTY(q));
+}
+// [checkQuotRecord env k cv]  (Checker.lean), with the install of [quotAt k cv]
+fun pq_record(k, c, ty, lpp, nlp) {
+  // quotPinHit
+  var lifted = pq_lifted(k, c, lpp, nlp, ty);
+  var hit = lifted;
+  if hit == 0 { hit = pq_hit_at(PCV_QUOT + k, c, lpp, nlp, ty); }
+  if hit == 0 {
+    if k == 4 { throw Err E_DECLINE; }
+    throw Err E_AX;
+  }
+  // quotPredsOk
+  { var he = pn_has(FE_PK_EQ); var hq = pn_has(FE_QUOT); var hm = pn_has(FE_QUOT_MK); var ok = 0;
+    if k == 0 { ok = he; }
+    if k == 1 { ok = hq; }
+    if k == 2 { ok = he & hq & hm; }
+    if k == 3 { ok = hq & hm; }
+    if k == 4 { ok = he & hq & hm; }
+    if ok == 0 { throw Err E_AX; } };
+  // quotFormOk
+  if k == 4 { var sl = pq_stored_lifted(); if sl != lifted { throw Err E_AX; } }
+  // installBasisDecl (fe_inst rejects a stored name)
+  if k == 0 { fe_inst(c, K_IND, 0, ty, 0, lpp, nlp); return 0; }
+  if k == 1 {
+    fe_inst(c, K_CTOR, 0, ty, 0, lpp, nlp);
+    var r = c_row(c);
+    st32 r + 36, 2; st32 r + 40, 1; st32 r + 44, ld64 FE_QUOT;
+    return 0;
+  }
+  if k == 2 { fe_inst(c, K_REC, 0, ty, 0, lpp, nlp); fe_quot_rule(c, 5, 2, ld32 lpp); return 0; }
+  if k == 3 { fe_inst(c, K_REC, 0, ty, 0, lpp, nlp); fe_quot_rule(c, 4, 1, ld32 lpp); return 0; }
+  fe_inst(c, K_AX, 0, ty, 0, lpp, nlp);
+  return 0;
+}
+
+// the name tests of [checkConstantVal .. (allowSorry := true)] at an axiom.  A name whose literal has a
+// pinned shape is declined at once: no axiom of such a name is installed.
+fun rk_ax_names(c) {
+  if (FE_WATCH(c)) == 0 { return 0; }
+  var k = pn_class(c); if k { throw Err E_FRONT; }
+  k = pn_is_reduce(c); if k { throw Err E_FRONT; }
+  k = pn_lit_code(c); if k { throw Err E_DECLINE; }
+  return 0;
+}
+// [checkDeclKind .axiomDecl / .quotDecl]  (CheckDecl.lean) inside checkDecl's wrapping.
+// qk: 0..3 a quot record of that kind; 4 an axiom record.  The string gates and [basisNamesOk] have
+// nothing to say here: a quotient record has none, and the axioms installed are the five pinned ones.
+fun pk_axiom(c, ty, lpp, nlp, qk) {
+  if qk <+ 4 { pq_record(qk, c, ty, lpp, nlp); return 0; }
+  if c == (ld64 P_QUOT_SOUND) { pq_record(4, c, ty, lpp, nlp); return 0; }
+  if CKIND(c) { throw Err E_FRONT; }
+  rk_ax_names(c);
+  pk_hdr_syn(ty, lpp, nlp);
+  xe_sort_of(ty);
+  var ok = px_std_ok(c, lpp, nlp, ty);
+  if ok == 0 {
+    if c == (ld64 P_TRUSTC) { ok = px_trustc_ok(c, lpp, nlp, ty); }
+    if (c == (ld64 P_OFREDNAT)) | (c == (ld64 P_OFREDBOOL)) { ok = px_ofreduce_ok(c, lpp, nlp, ty); }
+  }
+  if ok == 0 {
+    // a pinned name with another shape; sorryAx is tolerated and installs nothing; any other axiom
+    // is outside the supported fragment (nonStdAxiomMsg)
+    if c != (ld64 G_P_SORRY) { throw Err E_DECLINE; }
+    return 0;
+  }
+  fe_inst(c, K_AX, 0, ty, 0, lpp, nlp);
+  return 0;
+}

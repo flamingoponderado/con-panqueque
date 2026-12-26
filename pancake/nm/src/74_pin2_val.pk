@@ -1,0 +1,251 @@
+// Pins slice, part 2: the `.defnDecl`, `.thmDecl`, `.opaqueDecl` arms of checkDeclKind and
+// checkDecl's wrapping of every declaration (strGateBefore, strGateAfter, basisNamesOk).  UNVERIFIED.
+// Reference: CheckDecl.lean, CheckerBase.lean (checkConstantVal), Checker.lean (checkDefnVal,
+// checkThmVal, checkOpaqueVal), Basis.lean (basisNamesOk, pinListOk).
+//
+// Engine entries: nm_check (src/14_cv.pk: the type is a type, a theorem's statement is a
+// proposition, the value has the type) for a record without a syntactic fault; xe_sort_of for a
+// record whose VALUE has a syntactic fault (the type's judgement comes first in con-leche).
+
+#define PN_NAMES (PINB + 3 * GIB)    // u32: the names of the block being checked
+
+// checkConstantVal's tests before the type's judgement, in its order  (CheckerBase.lean)
+fun pk_const_syn(c, ty, lpp, nlp, allow) {
+  if CKIND(c) { throw Err E_FRONT; }
+  rk_name_rules(c, ty, lpp, nlp, allow);
+  pk_hdr_syn(ty, lpp, nlp);
+  return 0;
+}
+// ... after the tests of the name
+fun pk_hdr_syn(ty, lpp, nlp) {
+  var r = pn_nodup(lpp, nlp);
+  if r == 0 { throw Err E_FRONT; }
+  r = fe_loose(ty);
+  if r { throw Err E_FRONT; }
+  if (NFLAGS(ty)) & NF_FV { throw Err E_FRONT; }
+  r = fe_within(ty, lpp, nlp);
+  if r == 0 { throw Err E_FRONT; }
+  r = fe_deps_ok(ty);
+  if r == 0 { rk_unresolved(ty); }
+  return 0;
+}
+// the syntactic tests on a value of checkDefnVal / checkThmVal / checkOpaqueVal, in their order:
+// 0, or the error code
+fun pk_term_syn(vl, lpp, nlp) {
+  var r = fe_loose(vl);
+  if r { return E_FRONT; }
+  if (NFLAGS(vl)) & NF_FV { return E_FRONT; }
+  r = fe_within(vl, lpp, nlp);
+  if r == 0 { return E_FRONT; }
+  r = fe_deps_ok(vl);
+  if r == 0 { return pn_unres_code(vl); }
+  return 0;
+}
+
+// [checkDeclKind .defnDecl / .thmDecl / .opaqueDecl]  (CheckDecl.lean) inside checkDecl's wrapping.
+// kind: K_DEFN, K_THM, K_OPAQUE.  The gates of a definition at a reserved name run BEFORE the
+// constant is stored: con-leche judges them in the pre-insertion environment `env` with the
+// constant replaced by its value, and its tests on `env2` look only at the new constant's own
+// name, level parameters and type, which are passed along.
+fun pk_value(c, ty, vl, kind, lpp, nlp, rank, flags) {
+  // the pool: another process checks this record (50_fe_0defs.pk); its constant is installed
+  if (ld64 RK_OTHER) != 0 { if (FE_WATCH(c)) == 0 {
+    var ck = kind; var cv = 0;
+    if kind == K_OPAQUE { ck = K_AX; }
+    if kind == K_DEFN { cv = vl; }
+    fe_inst(c, ck, flags, ty, cv, lpp, nlp);
+    var co = c_row(c); st co + 56, rank;
+    // (the resolve flags of its nodes are not set here: the next sweep starts behind them, and
+    // fe_deps_ok walks what it meets unflagged)
+    { var up = ty; if vl >+ up { up = vl; } if up >=+ (ld64 FE_OKSW) { st FE_OKSW, up + 1; } };
+    return 0;
+  } }
+  st32 PN_CUR, c;
+  rk_decl_begin(PN_CUR, 1, kind);
+  var allow = 0;
+  if kind == K_DEFN { allow = 1; }
+  if kind == K_OPAQUE { allow = 2; }
+  // (the resolve flags of the record's nodes in one pass: fe/3rec.pkt fe_ok_sweep)
+  if vl >+ ty { fe_ok_sweep(vl); } else { fe_ok_sweep(ty); }
+  pk_const_syn(c, ty, lpp, nlp, allow);
+  var ek = kind;
+  if kind == K_OPAQUE { ek = K_AX; }
+  var pend = pk_term_syn(vl, lpp, nlp);
+  if pend {
+    // the type's judgement precedes the value's tests
+    var u = xe_sort_of(ty);
+    if kind == K_THM { var z = lv_eq(u, 0); if z == 0 { throw Err E_NOT_PROP; } }
+    throw Err pend;
+  }
+  { @instr(0, 0, FE_T1, 8);
+    var t1 = ld64 FE_T1;
+    nm_check(c, ty, vl, ek);
+    @instr(0, 0, FE_T1, 8);
+    st FE_NMD, (ld64 FE_T1) - t1; };
+  if (ld64 G_XTEST) != 0 { xo_selftest(ty, vl); }
+  if (FE_WATCH(c)) != 0 {
+    if kind == K_DEFN { pg_defn_gates(c, ty, vl, nlp); }
+    if kind == K_OPAQUE { var ro = pn_is_reduce(c); if ro { pg_reduce(c, ty, vl, lpp, nlp); } }
+    st FE_NSPEC, (ld64 FE_NSPEC) + 1;
+  }
+  if (ld64 FE_TRACE) != 0 { st FE_VB, c; st FE_VB + 8, ek; st FE_VB + 16, ld64 FE_NMD; @femsg(GLOB, 3, FE_VB, 32); }
+  var val = 0;
+  if kind == K_DEFN { val = vl; }
+  fe_inst(c, ek, flags, ty, val, lpp, nlp);
+  { var cr = c_row(c); st cr + 56, rank; };
+  rk_decl_end(PN_CUR, 1, kind);
+  return 0;
+}
+
+// ---- checkDecl's wrapping.  p = the n name ids the record declares (u32 each, in con-leche's
+// `Declaration.names` order), kind = K_AX, K_DEFN, K_THM, K_OPAQUE, K_QUOT, K_IND.
+// [declStoresString d]  (CoreDefs.lean)
+fun pk_stores_string(p, n, kind) {
+  if kind == K_QUOT { return 0; }
+  var s = ld64 G_P_STRING; var e = p + (n << 2);
+  while p <+ e { if (ld32 p) == s { return 1; } p = p + 4; }
+  return 0;
+}
+// [strGateBefore]  (CheckDecl.lean)
+fun rk_decl_begin(p, n, kind) {
+  if n == 1 { if (FE_WATCH(ld32 p)) == 0 { return 0; } }
+  var ss = pk_stores_string(p, n, kind);
+  if ss { pg_string(); }
+  return 0;
+}
+// the names of the raw block at base (fe/3rec.pkt pb_block) at PN_NAMES; returns PN_NAMES
+fun pk_block_names(base) {
+  var n = ld64 base; var i = 0;
+  while i <+ n { st32 PN_NAMES + (i << 2), ld32 (PBROW(base, i) + 4); i = i + 1; }
+  return PN_NAMES;
+}
+// [pinCopyOk ci pin]  (Basis.lean): rows of raw blocks; rb / pb = the blocks (for the rules)
+fun pk_pin_copy(row, pin, rb, pb) {
+  var nlp = ld32 (row + 12);
+  if (ld32 row) != (ld32 pin) { return 0; }
+  if (ld32 (row + 4)) != (ld32 (pin + 4)) { return 0; }
+  if nlp != (ld32 (pin + 12)) { return 0; }
+  if nlp >+ 64 { return 0; }
+  { var i = 0; while i <+ nlp { st32 PN_TMP + 64 + (i << 2), LLAT(ld32 (row + 8), i); i = i + 1; } };
+  var nd = pn_nodup(PN_TMP + 64, nlp);
+  if nd == 0 { return 0; }
+  var us = pn_params(PN_TMP + 64, nlp);
+  var t = xo_instlv(ld32 (pin + 16), ld32 (pin + 8), us);
+  if t != (ld32 (row + 16)) { return 0; }
+  var k = ld32 row;
+  if k == K_IND { return 1; }
+  if (ld32 (row + 20)) != (ld32 (pin + 20)) { return 0; }
+  if (ld32 (row + 24)) != (ld32 (pin + 24)) { return 0; }
+  if k == K_CTOR { return (ld32 (row + 32)) == (ld32 (pin + 32)); }
+  if (ld32 (row + 28)) != (ld32 (pin + 28)) { return 0; }
+  var nr = ld32 (row + 36);
+  if nr != (ld32 (pin + 36)) { return 0; }
+  var a = rb + PB_RULES + (((ld32 (row + 40)) << 3) + ((ld32 (row + 40)) << 2));
+  var b = pb + PB_RULES + (((ld32 (pin + 40)) << 3) + ((ld32 (pin + 40)) << 2));
+  var j = 0;
+  while j <+ nr {
+    if (ld32 a) != (ld32 b) { return 0; }
+    if (ld32 (a + 4)) != (ld32 (b + 4)) { return 0; }
+    var rhs = xo_instlv(ld32 (b + 8), ld32 (pin + 8), us);
+    if rhs != (ld32 (a + 8)) { return 0; }
+    a = a + 12; b = b + 12; j = j + 1;
+  }
+  return 1;
+}
+// [constNamed? block n]: the row, or 0
+fun pk_named(base, c) {
+  var n = ld64 base; var i = 0;
+  while i <+ n { if (ld32 (PBROW(base, i) + 4)) == c { return PBROW(base, i); } i = i + 1; }
+  return 0;
+}
+// [blockLinksOk block pins]  (Basis.lean)
+fun pk_links(rb, pb) {
+  var n = ld64 rb; var i = 0;
+  var former = 0;
+  if n { former = ld32 (PBROW(rb, 0) + 8); }
+  while i <+ n {
+    var row = PBROW(rb, i); var pin = PBROW(pb, i);
+    var k = ld32 row;
+    if k == K_CTOR { if (ld32 (row + 8)) != former { return 0; } }
+    if k == K_REC { if (ld32 pin) == K_REC {
+      // every rule of the PIN: its constructor's level parameters in the block are the pin
+      // constructor's, read through the recursor's renaming  [pinLinkOk]
+      var nlp = ld32 (row + 12); var j = 0;
+      if nlp >+ 64 { return 0; }
+      while j <+ nlp { st32 PN_TMP + 64 + (j << 2), LLAT(ld32 (row + 8), j); j = j + 1; }
+      var us = pn_params(PN_TMP + 64, nlp);
+      var inst = inst_mk(ld32 (pin + 8), us);
+      var b = pb + PB_RULES + (((ld32 (pin + 40)) << 3) + ((ld32 (pin + 40)) << 2));
+      var nr = ld32 (pin + 36);
+      j = 0;
+      while j <+ nr {
+        var cc = pk_named(rb, ld32 b); var cp = pk_named(pb, ld32 b);
+        if cc == 0 { return 0; }
+        if cp == 0 { return 0; }
+        var m = ld32 (cc + 12);
+        if m != (ld32 (cp + 12)) { return 0; }
+        var q = 0;
+        while q <+ m {
+          var lc = lv_mk(L_PARAM, LLAT(ld32 (cc + 8), q), 0);
+          var lp = lv_mk(L_PARAM, LLAT(ld32 (cp + 8), q), 0);
+          if inst { lp = linst(lp, inst); }
+          if lc != lp { return 0; }
+          q = q + 1;
+        }
+        b = b + 12; j = j + 1;
+      }
+    } }
+    i = i + 1;
+  }
+  return 1;
+}
+// [basisNamesOk d]  (Basis.lean); a failure is basisNamesError: a reject
+fun pk_basis_names(p, n, kind) {
+  if kind == K_QUOT { return 0; }
+  if kind != K_IND {
+    var c = ld32 p;
+    var r = pn_reserved(c);
+    if r { if kind == K_AX { if c == (ld64 P_QUOT_SOUND) { return 0; } } throw Err E_AX; }
+    return 0;
+  }
+  // [basisNameHit block]: the block declares exactly a pinned block's names, in its order
+  var k = 0; var nb = ld64 G_PN_NBLK;
+  while k <+ nb {
+    var pb = PB_PIN(k);
+    if (ld64 pb) == n {
+      var i = 0; var same = 1;
+      while i <+ n { if (ld32 (PBROW(pb, i) + 4)) != (ld32 (p + (i << 2))) { same = 0; break; } i = i + 1; }
+      if same {
+        // [pinListOk block pins]: the raw block of the record being read (its line is at FE_CUR)
+        pb_block(ld64 FE_CUR, PB_CUR);
+        if (ld64 PB_CUR) != n { throw Err E_AX; }
+        i = 0;
+        while i <+ n {
+          var ok = pk_pin_copy(PBROW(PB_CUR, i), PBROW(pb, i), PB_CUR, pb);
+          if ok == 0 { throw Err E_AX; }
+          i = i + 1;
+        }
+        var lk = pk_links(PB_CUR, pb);
+        if lk == 0 { throw Err E_AX; }
+        return 0;
+      }
+    }
+    k = k + 1;
+  }
+  { var i = 0;
+    while i <+ n { var r = pn_reserved(ld32 (p + (i << 2))); if r { throw Err E_AX; } i = i + 1; } };
+  return 0;
+}
+// [strGateAfter], then [basisNamesOk]  (CheckDecl.lean checkDecl)
+fun rk_decl_end(p, n, kind) {
+  if n == 1 { if (FE_WATCH(ld32 p)) == 0 { return 0; } }
+  var ss = pk_stores_string(p, n, kind);
+  if ss {
+    // [strGateOk env2] = strTableOk && strLitStored
+    var ok = pn_str_table();
+    if ok { ok = fe_lits(2); }
+    if ok == 0 { throw Err E_DECLINE; }
+  }
+  pk_basis_names(p, n, kind);
+  return 0;
+}

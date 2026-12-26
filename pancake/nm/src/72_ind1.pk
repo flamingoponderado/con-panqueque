@@ -1,0 +1,483 @@
+// Inductive blocks: the parser's validation (ExportC.lean), the block shape (BlockShape.lean) and the
+// rows written for the engine (Install.lean).  UNVERIFIED.
+
+// ---------------------------------------------------------------- [validateIndF]  (ExportC.lean)
+// The record as read (fe/4ind.pkt) is validated exactly as con-leche's parser does; the constructor
+// records are put into con-leche's order (by the types' ctors lists) at ICT.
+fun ind_validate() {
+  var nt = ld64 I_NT; var nc = ld64 I_NC; var nr = ld64 I_NR;
+  ind_init();
+  tab_clear(T_IMEM, 8, 4);
+  // unsafe inductive declaration: declined
+  { var i = 0; while i <+ nt { if IT(i, 44) { throw Err E_DECLINE; } i = i + 1; } };
+  // [blockFlagsErr]: a record with some but not all of the five flags; records that disagree
+  { var i = 0; var some = 0; var none = 0;
+    while i <+ nt {
+      var pr = ((IT(i, 40)) >>> 8) & 31;
+      if pr == 31 { some = some + 1; } else { if pr { throw Err E_FRONT; } none = none + 1; }
+      i = i + 1;
+    }
+    if some { if none { throw Err E_FRONT; } }
+    st I_HASFL, 0;
+    if nt { if some == nt { st I_HASFL, 1; } } };
+  // numParams of the type records
+  var npd = 0;
+  if nt { npd = IT(0, 48); }
+  { var i = 0; while i <+ nt { if (IT(i, 48)) != npd { throw Err E_DECLINE; } i = i + 1; } };
+  st I_NPD, npd;
+  // [allMismatchF]: every `all` list is the list of the block's type names
+  { var i = 0;
+    while i <+ nt {
+      if (IT(i, 36)) != nt { throw Err E_FRONT; }
+      var a = IPLA(IT(i, 32)); var j = 0;
+      while j <+ nt { if (ld32 (a + (j << 2))) != (IT(j, 0)) { throw Err E_FRONT; } j = j + 1; }
+      i = i + 1;
+    } };
+  { var i = 0;
+    while i <+ nr {
+      if (IR(i, 44)) != nt { throw Err E_FRONT; }
+      var a = IPLA(IR(i, 40)); var j = 0;
+      while j <+ nt { if (ld32 (a + (j << 2))) != (IT(j, 0)) { throw Err E_FRONT; } j = j + 1; }
+      i = i + 1;
+    } };
+  // the listed constructor names: no duplicate, as many as constructor records
+  { var i = 0; var flat = 0;
+    while i <+ nt {
+      var a = IPLA(IT(i, 24)); var n = IT(i, 28); var j = 0;
+      while j <+ n {
+        var c = ld32 (a + (j << 2));
+        var seen = ind_tget(c, 2);
+        if seen { throw Err E_FRONT; }
+        ind_tput(c, 2, 1);
+        j = j + 1;
+      }
+      flat = flat + n; i = i + 1;
+    }
+    if flat != nc { throw Err E_FRONT; } };
+  // ctorIx: name -> record (the last record of a name wins)
+  { var j = 0; while j <+ nc { ind_tput(ld32 (ICR + (j << 6)), 3, j + 1); j = j + 1; } };
+  { var i = 0; var o = 0;
+    while i <+ nt {
+      var a = IPLA(IT(i, 24)); var n = IT(i, 28); var j = 0; var tn = IT(i, 0);
+      while j <+ n {
+        var c = ld32 (a + (j << 2));
+        var k = ind_tget(c, 3);
+        if k == 0 { throw Err E_FRONT; }
+        var s = ICR + ((k - 1) << 6);
+        { var ci = ld32 (s + 24); if ci { if (ci - 1) != j { throw Err E_FRONT; } } };
+        { var iw = ld32 (s + 28); if iw { if (iw - 1) != tn { throw Err E_FRONT; } } };
+        { var tl = ix_pi_count(ld32 (s + 4)); if (npd + (ld32 (s + 8))) != tl { throw Err E_FRONT; } };
+        var d = ICT + (o << 6);
+        st d, ld64 s; st d + 8, ld64 (s + 8); st d + 16, ld64 (s + 16); st d + 24, ld64 (s + 24);
+        st d + 32, ld64 (s + 32); st d + 40, ld64 (s + 40); st d + 48, ld64 (s + 48); st d + 56, ld64 (s + 56);
+        st32 d + 32, tn; st32 d + 36, i;
+        o = o + 1; j = j + 1;
+      }
+      i = i + 1;
+    } };
+  // the recursor records' counts (not read when a type record declares nested occurrences)
+  var nested = 0;
+  { var i = 0; while i <+ nt { if IT(i, 52) { nested = 1; } i = i + 1; } };
+  if nested == 0 {
+    var r = 0;
+    while r <+ nr {
+      if (IR(r, 8)) != npd { throw Err E_FRONT; }
+      if (IR(r, 12)) != nt { throw Err E_FRONT; }
+      if (IR(r, 16)) != nc { throw Err E_FRONT; }
+      var rn = IR(r, 0);
+      var isrec = ix_name_is(rn, 3, 0x636572);
+      if isrec {
+        var t = ix_name_prefix(rn); var i = 0;
+        while i <+ nt {
+          if (IT(i, 0)) == t {
+            var n = ix_pi_sort_len(IT(i, 4));
+            if n { if (npd + (IR(r, 20))) != (n - 1) { throw Err E_FRONT; } }
+          }
+          i = i + 1;
+        }
+      }
+      r = r + 1;
+    }
+  }
+  return 0;
+}
+
+// ---------------------------------------------------------------- [readBlockShape]  (BlockShape.lean)
+// rP and mI of recursor r (ExportC.lean `indBlockOfF`)
+#macro IRP(r) ((IR(r, 8)) + (IR(r, 12)) + (IR(r, 16)))
+#macro IMI(r) ((IR(r, 8)) + (IR(r, 12)) + (IR(r, 16)) + (IR(r, 20)))
+// [recTargetOf names mI ty]: the member the major premise is headed by; k if none
+fun ind_rec_target(mi, ty) {
+  var k = ld64 I_NT;
+  var b = xo_strip(N_PI, mi, ty, 0);
+  if b == 0 { return k; }
+  if (NTAG(b)) != N_PI { return k; }
+  var h = xo_fn(NA(b));
+  if (NTAG(h)) != N_CONST { return k; }
+  var t = ind_member(NA(h));
+  if t == 0 { return k; }
+  return t - 1;
+}
+// [ctorMember? names lps nP c]: member + 1, 0 = none
+fun ind_ctor_member(j) {
+  var b = xo_strip(N_PI, (ld64 I_NPD) + (IC(j, 8)), IC(j, 4), 0);
+  if b == 0 { return 0; }
+  var h = xo_fn(b);
+  if (NTAG(h)) != N_CONST { return 0; }
+  if (NB(h)) != (ld64 I_LPSLV) { return 0; }
+  return ind_member(NA(h));
+}
+// [readBlock nPd block]: nIdx of every member, the groups, the recursors' targets, elim / large,
+// the residual sort (as read: p0)
+fun ind_read_block() {
+  var nt = ld64 I_NT; var nc = ld64 I_NC; var nr = ld64 I_NR; var npd = ld64 I_NPD;
+  if nt == 0 { throw Err E_IND; }
+  if nr == 0 { throw Err E_IND; }
+  // the member names (first index of a name)
+  { var a = xalloc(nt << 2); var i = 0;
+    st I_MEMN, a;
+    while i <+ nt {
+      var c = IT(i, 0);
+      st32 a + (i << 2), c;
+      var m = ind_member(c);
+      if m == 0 { ind_tput(c, 1, i + 1); }
+      i = i + 1;
+    } };
+  { var lp = IPLA(IT(0, 16)); var n = IT(0, 20);
+    st I_LPP, lp; st I_NLP, n;
+    var l = ll_mk(lp, n, 1); st I_LPS, l;
+    l = ix_lvparams(lp, n); st I_LPSLV, l; };
+  // the recursors' targets; the first recursor of every member
+  var first = xalloc((nt + 1) << 2);
+  { var i = 0; while i <=+ nt { st32 first + (i << 2), 0; i = i + 1; } };
+  { var r = 0;
+    while r <+ nr {
+      var t = ind_rec_target(IMI(r), IR(r, 4));
+      st32 IRC + (r << 6) + 52, t;
+      if (ld32 (first + (t << 2))) == 0 { st32 first + (t << 2), r + 1; }
+      r = r + 1;
+    } };
+  // [blockMemberCounts] / [blockCounts]
+  { var m = 0;
+    while m <+ nt {
+      var n = ix_pi_sort_len(IT(m, 4));
+      var nidx = 0;
+      if n {
+        if npd >+ (n - 1) { throw Err E_IND; }
+        nidx = (n - 1) - npd;
+      } else {
+        var f = ld32 (first + (m << 2));
+        if f == 0 { throw Err E_IND; }
+        var rp = IRP(f - 1); var mi = IMI(f - 1);
+        if rp <+ (nc + nt) { throw Err E_IND; }
+        if mi <+ rp { throw Err E_IND; }
+        var ok = 0;
+        if (rp - (nc + nt)) == npd { ok = 1; }
+        else { if nt <+ nr { if (npd + nr + nc) <=+ rp { ok = 1; } } }
+        if ok == 0 { throw Err E_IND; }
+        nidx = mi - rp;
+      }
+      st32 ITY + (m << 6) + 12, nidx;
+      m = m + 1;
+    } };
+  // level parameters of the types and of the constructors; numParams of the constructors
+  { var i = 0; var l0 = ld64 I_LPS;
+    while i <+ nt {
+      var l = ll_mk(IPLA(IT(i, 16)), IT(i, 20), 1);
+      if l != l0 { throw Err E_IND; }
+      i = i + 1;
+    }
+    i = 0;
+    while i <+ nc { if (IC(i, 12)) != npd { throw Err E_IND; } i = i + 1; }
+    i = 0;
+    while i <+ nc { if (IC(i, 44)) != l0 { throw Err E_IND; } i = i + 1; } };
+  // the residual sort as read
+  { var b = xo_strip(N_PI, npd + (IT(0, 12)), IT(0, 4), 0);
+    var s = 0;
+    if b { if (NTAG(b)) == N_SORT { s = NA(b); } }
+    st I_SORT, s;
+    var z = lv_eq(s, 0); st I_ISPROP, z; };
+  // [blockGroups]
+  { var off = ld64 I_PLN;
+    if (off + nc + 1) >=+ I_MAXPL { throw Err E_CAP; }
+    st I_ALLC, off;
+    if nt == 1 {
+      var j = 0;
+      while j <+ nc { st32 IPLA(off + j), j; st32 ICT + (j << 6) + 48, 1; j = j + 1; }
+      st32 ITY + 56, off; st32 ITY + 60, nc;
+      st I_NALLC, nc; st I_PLN, off + nc;
+    } else {
+      // counting sort by member
+      var cnt = xalloc((nt + 1) << 2);
+      var i = 0;
+      while i <=+ nt { st32 cnt + (i << 2), 0; i = i + 1; }
+      var j = 0;
+      while j <+ nc {
+        var m = ind_ctor_member(j);
+        st32 ICT + (j << 6) + 48, m;
+        if m { st32 cnt + ((m - 1) << 2), (ld32 (cnt + ((m - 1) << 2))) + 1; }
+        j = j + 1;
+      }
+      var o = off; i = 0;
+      while i <+ nt {
+        var n = ld32 (cnt + (i << 2));
+        st32 ITY + (i << 6) + 56, o; st32 ITY + (i << 6) + 60, n;
+        st32 cnt + (i << 2), o;
+        o = o + n; i = i + 1;
+      }
+      j = 0;
+      while j <+ nc {
+        var m = IC(j, 48);
+        if m { var x = ld32 (cnt + ((m - 1) << 2)); st32 IPLA(x), j; st32 cnt + ((m - 1) << 2), x + 1; }
+        j = j + 1;
+      }
+      st I_NALLC, o - off; st I_PLN, o;
+    } };
+  // large? : the first recursor's level parameters are elim :: lps with elim not among lps
+  { var n = IR(0, 28); var p = IPLA(IR(0, 24));
+    var nl = ld64 I_NLP; var lp = ld64 I_LPP;
+    var large = 0; var elim = 0;
+    if n == (nl + 1) {
+      elim = ld32 p; large = 1;
+      var i = 0;
+      while i <+ nl {
+        if (ld32 (p + ((i + 1) << 2))) != (ld32 (lp + (i << 2))) { large = 0; }
+        if (ld32 (lp + (i << 2))) == elim { large = 0; }
+        i = i + 1;
+      }
+    }
+    if large == 0 { elim = 0; }
+    st I_LARGE, large; st I_ELIM, elim;
+    var el = 0;
+    if large { el = lv_mk(L_PARAM, elim, 0); }
+    st I_ELIMLV, el; };
+  return 0;
+}
+// [BlockShape.flagsAt i]: bits isImpredicative 1, isK 2, hasProjections 4, hasEta 8, hasLargeElim 16
+// (the record's flags, or derivedFlags)
+fun ind_flags_at(i) {
+  if ld64 I_HASFL { return (IT(i, 40)) & 31; }
+  var f = 0;
+  var nct = IT(i, 60);
+  var sl = 0;
+  if nct == 1 { if (IT(i, 12)) == 0 { sl = 1; } }
+  if ld64 I_ISPROP {
+    f = 1;
+    if (ld64 I_NT) == 1 { if nct == 1 { if (IC(ld32 (IPLA(IT(i, 56))), 8)) == 0 { f = f | 2; } } }
+  }
+  if sl { f = f | 12; }
+  if ld64 I_LARGE { f = f | 16; }
+  return f;
+}
+
+// ---------------------------------------------------------------- the rows  (Install.lean)
+// One function per constant kind; the formats are those of the earlier installer (fe/3rec.pkt of
+// M1): the engine reads these rows.  docs/NOTES-ind.md lists where every field comes from.
+fun ind_note_inst(c) {
+  var n = ld64 I_NINST;
+  st32 (ld64 I_INSTP) + (n << 2), c; st I_NINST, n + 1;
+  return 0;
+}
+// [blockFormers] / [consBlockInds]: indInfo declared (blockCapsAt p i isRec)
+fun ind_inst_type(i) {
+  var c = IT(i, 0);
+  var nct = IT(i, 60); var nidx = IT(i, 12);
+  var fa = ind_flags_at(i);
+  var fl = 0;
+  // caps.eta: one constructor, no index, not recursive, hasEta
+  if nct == 1 { if nidx == 0 { if (ld64 I_ISREC) == 0 { if fa & 8 { fl = CF_ETA; } } } }
+  // (bit 32: flagsAt.hasProjections, a marker the earlier installer wrote; nothing reads it)
+  if fa & 4 { fl = fl | 32; }
+  var x = fe_inst(c, K_IND, fl, IT(i, 4), 0, ld64 I_LPP, ld64 I_NLP);
+  ind_note_inst(c);
+  // caps.neverZero = (formerZ declared).isNever
+  if (NTAG(x)) == N_SORT {
+    var nz = lv_never_zero(NA(x));
+    if nz { fl = fl | CF_NEVERZ; }
+  }
+  var off = ld64 G_CXN;
+  if (off + nct) >=+ 0x10000000 { throw Err E_CAP; }
+  { var k = 0; var g = IPLA(IT(i, 56));
+    while k <+ nct { st32 CXB + ((off + k) << 2), IC(ld32 (g + (k << 2)), 0); k = k + 1; } };
+  st G_CXN, off + nct;
+  var r = c_row(c);
+  st8 r + 1, fl;
+  st32 r + 28, ld64 I_NPD; st32 r + 32, nidx; st32 r + 64, off; st32 r + 68, nct;
+  return 0;
+}
+// [blockCtors] / [consBlockCtors]: ctorInfo c nP nF T for the constructors of every group
+fun ind_inst_ctors() {
+  var nt = ld64 I_NT; var i = 0;
+  while i <+ nt {
+    var g = IPLA(IT(i, 56)); var n = IT(i, 60); var k = 0;
+    while k <+ n {
+      var j = ld32 (g + (k << 2));
+      var c = IC(j, 0);
+      fe_inst(c, K_CTOR, 0, IC(j, 4), 0, IPLA(IC(j, 16)), IC(j, 20));
+      ind_note_inst(c);
+      var r = c_row(c);
+      st32 r + 36, ld64 I_NPD; st32 r + 40, IC(j, 8); st32 r + 44, IT(i, 0);
+      k = k + 1;
+    }
+    i = i + 1;
+  }
+  return 0;
+}
+// the term rewriter of the installer, two uses:
+//  mode 0 (projection body of field i of structure T): under d binders, bvar (d + j), j < i, becomes
+//         Proj(T, i - 1 - j, bvar d); bvar (d + i + k) becomes bvar (d + k + 1)
+//         [fdom.instantiateLift (structProjArgP T (i - 1) :: .. :: structProjPs nP reversed)]
+//  mode 1 (drop i variables): bvar (d + j), j < i, becomes Sort 0; bvar (d + j), j >= i, loses i  [dropVars i]
+fun fe_rw(e, d) {
+  var w1 = ld64 ((e << 4) + 8);
+  var tag = (w1 >>> 32) & 255;
+  { var rng = w1 >>> 48;
+    if rng != 65535 { if rng <=+ d { return e; } } };
+  if tag == N_BVAR {
+    var k = NA(e);
+    if k <+ d { return e; }
+    var j = k - d; var i = ld64 FE_RW_I;
+    if (ld64 FE_RW_MODE) != 0 {
+      if j <+ i { return nd_mk(N_SORT, 0, 0, 0); }
+      return nd_mk(N_BVAR, k - i, 0, 0);
+    }
+    if j <+ i {
+      var x = nd_mk(N_BVAR, d, 0, 0);
+      return nd_mk(N_PROJ, ld64 FE_RW_T, x, i - 1 - j);
+    }
+    return nd_mk(N_BVAR, (k - i) + 1, 0, 0);
+  }
+  if tag <+ N_APP { return e; }
+  if tag >=+ N_NAT { if tag <=+ N_BYTES { return e; } }
+  if tag == N_FVAR { return e; }
+  var key = (d << 32) | e;
+  var m = tab_get(T_FE_RW, key);
+  if m { return m; }
+  var a = NA(e); var b = NB(e); var c = NC(e); var r = 0;
+  if tag == N_PROJ { b = fe_rw(b, d); r = nd_mk(N_PROJ, a, b, c); }
+  else {
+    a = fe_rw(a, d);
+    if tag == N_APP { b = fe_rw(b, d); r = nd_mk(N_APP, a, b, 0); }
+    else {
+      if tag == N_LET { b = fe_rw(b, d); c = fe_rw(c, d + 1); r = nd_mk(N_LET, a, b, c); }
+      else { b = fe_rw(b, d + 1); r = nd_mk(tag, a, b, 0); }
+    }
+  }
+  tab_put(T_FE_RW, key, r);
+  return r;
+}
+// [structProjBodies T nP nF cty] for member i (one constructor, no index): the nF bodies written to
+// the CX pool at the returned offset (not yet attached to the type); 0 = none
+fun ind_proj_bodies(i) {
+  var t = IT(i, 0);
+  var j = ld32 (IPLA(IT(i, 56)));
+  var np = ld64 I_NPD; var nf = IC(j, 8);
+  var h = xo_strip(N_PI, np, IC(j, 4), 0);
+  if h == 0 { return 0; }
+  var off = ld64 G_CXN;
+  if (off + nf + 1) >=+ 0x10000000 { throw Err E_CAP; }
+  st FE_RW_MODE, 0; st FE_RW_T, t;
+  var n0 = ld64 G_NDN;
+  var k = 0;
+  while k <+ nf {
+    if (NTAG(h)) != N_PI { return 0; }
+    st FE_RW_I, k;
+    var b = fe_rw(NA(h), 0);
+    tab_clear(T_FE_RW, 6, 4);
+    st32 CXB + ((off + k) << 2), b;
+    h = NB(h); k = k + 1;
+  }
+  st FE_NDER, (ld64 FE_NDER) + ((ld64 G_NDN) - n0);
+  st G_CXN, off + nf + 1;
+  return off;
+}
+// the table of member i attached to its row  [Env.pushDelta .. Q]
+fun ind_inst_table(i, off) {
+  var t = IT(i, 0);
+  var j = ld32 (IPLA(IT(i, 56)));
+  var nf = IC(j, 8);
+  var r = c_row(t);
+  st32 r + 80, IC(j, 0); st32 r + 84, ld64 I_NPD; st32 r + 88, nf; st32 r + 92, CLPS(t); st32 r + 96, nf; st32 r + 100, off;
+  st8 r + 1, (ld8 (r + 1)) | CF_TBL;
+  return 0;
+}
+// [recFire p rc]: the rules of recursor row rc fire plainly when its target is a member; otherwise
+// nested: the levels of the major premise's head and its leading arguments with the index variables
+// dropped (Expr.dropVars nI)
+fun ind_fire(rc, tgt) {
+  if tgt <+ (ld64 I_NT) { return 0; }
+  var mi = CMI(rc); var nidx = mi - (CRP(rc));
+  var h = xo_strip(N_PI, mi, CTY(rc), 0);
+  if h == 0 { return 0; }
+  if (NTAG(h)) != N_PI { return 0; }
+  var dom = NA(h);
+  var hd = xo_fn(dom); var nargs = xo_nargs(dom);
+  if (NTAG(hd)) != N_CONST { return 0; }
+  var lead = 0;
+  if nargs >+ nidx { lead = nargs - nidx; }
+  var off = ld64 G_CXN;
+  if (off + lead) >=+ 0x10000000 { throw Err E_CAP; }
+  st FE_RW_MODE, 1; st FE_RW_I, nidx;
+  var n0 = ld64 G_NDN;
+  // the spine from the outside: argument nargs - 1 first
+  { var x = dom; var j = nargs;
+    while j {
+      j = j - 1;
+      if j <+ lead {
+        var a = NB(x);
+        if nidx { a = fe_rw(a, 0); }
+        st32 CXB + ((off + j) << 2), a;
+      }
+      x = NA(x);
+    } };
+  if nidx { tab_clear(T_FE_RW, 6, 4); }
+  st FE_NDER, (ld64 FE_NDER) + ((ld64 G_NDN) - n0);
+  st G_CXN, off + lead;
+  { var r = RLB + ((CRULES(rc)) << 5); var e = r + ((CNRULES(rc)) << 5); var lv = NB(hd);
+    while r <+ e { st32 r + 12, 1; st32 r + 16, lv; st32 r + 20, off; st32 r + 24, lead; r = r + 32; } };
+  return 1;
+}
+// [blockRecs p p.recs]: recInfo cvR mI rP isK rules (fire := recFire p rc)
+fun ind_inst_rec(x) {
+  var c = IR(x, 0);
+  var rp = IRP(x); var mi = IMI(x);
+  var nr = IR(x, 36); var r0 = ld64 G_RLN;
+  if (r0 + nr) >=+ 0x02000000 { throw Err E_CAP; }
+  fe_inst(c, K_REC, (IR(x, 48)) << 3, IR(x, 4), 0, IPLA(IR(x, 24)), IR(x, 28));
+  ind_note_inst(c);
+  { var k = 0;
+    while k <+ nr {
+      var t = IRL + (((IR(x, 32)) + k) << 4);
+      var nf = ld32 (t + 4);
+      // the body: the rhs under rP + nfields lambdas (ruleBinds was checked)
+      var b = xo_strip(N_LAM, rp + nf, ld32 (t + 8), 0);
+      // a rule without a body is malformed recursor data (also refused by [ruleBinds] in
+      // ind_stream_recs): no rule is stored with body 0
+      if b == 0 { throw Err E_IND; }
+      var r = RLB + ((r0 + k) << 5);
+      st32 r, ld32 t; st32 r + 4, nf; st32 r + 8, b; st32 r + 12, 0; st r + 16, 0; st r + 24, 0;
+      k = k + 1;
+    } };
+  st G_RLN, r0 + nr;
+  { var r = c_row(c);
+    st32 r + 48, mi; st32 r + 52, rp; st32 r + 72, r0; st32 r + 76, nr; };
+  ind_fire(c, IR(x, 52));
+  return 0;
+}
+// a shadow recursor: the bare form (no rule, not K) of recursor x with the type ty, at a fresh id
+fun ind_inst_shadow(x, ty) {
+  var s = ind_fresh_const();
+  fe_inst(s, K_REC, 0, ty, 0, IPLA(IR(x, 24)), IR(x, 28));
+  var r = c_row(s);
+  st32 r + 48, IMI(x); st32 r + 52, IRP(x); st32 r + 72, 0; st32 r + 76, 0;
+  st32 IRC + (x << 6) + 56, s;
+  ind_tput(IR(x, 0), 6, s);
+  return s;
+}
+// a failed block leaves no constant stored
+fun ind_undo() {
+  var n = ld64 I_NINST; var p = ld64 I_INSTP; var i = 0;
+  while i <+ n { var r = c_row(ld32 (p + (i << 2))); st8 r, 0; i = i + 1; }
+  st I_NINST, 0;
+  return 0;
+}

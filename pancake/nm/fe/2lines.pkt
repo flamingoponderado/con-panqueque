@@ -1,0 +1,653 @@
+// The line loop.  fe_line(p) reads the line at p and ends in a tail call that reads the next one,
+// so the loop over lines is a chain of jumps (no frame, no returning call on the hot path):
+//   fe_line -> fe_app -> fe_line -> ...          (application lines: three quarters of an export)
+// Lines are recognised by fixed shape (canonical lean4export: sorted keys, no spaces).  Anything
+// else is a parse error.  The input is followed by zero bytes (mapped memory), which stop every scan.
+
+fun fe_bad(p) { st FE_CUR, p; throw Err E_PARSE; return 0; }
+
+// an expression line met an existing node
+fun fe_hit(q, id, i) {
+  st32 FE_XI + (i << 2), id; st FE_NIE, i + 1;
+  st FE_HITS, (ld64 FE_HITS) + 1;
+  return fe_line(q);
+}
+// rare ends of the constructors below
+// rare ends of the mask computation: a child's mask is wide.  (Reached by TAIL calls fe_app_w /
+// fe_bind_w, which finish the node, so that fe_app and fe_bind make no returning call.)
+fun fe_app_wide(n, f, a) {
+  var wf = NMW(f); var wa = NMW(a); var mf = wf; var ma = wa;
+  if wf >+ NMWTOP { mf = NMWM(wf); }
+  if wa >+ NMWTOP { ma = NMWM(wa); }
+  var m = mf | ma;
+  if m == mf { if wf >+ NMWTOP { st32 (n << 2), wf; return 0; } }
+  if m == ma { if wa >+ NMWTOP { st32 (n << 2), wa; return 0; } }
+  return nd_setmask(n, m, 0, 0, 0);
+}
+fun fe_bind_wide(n, t, b, rb) {
+  var m = nd_mask(b);
+  if m >=+ OVF {
+    m = (m >>> 1) | OVF;
+    if rb <+ 64 { m = m & ((1 << rb) - 1); }
+  } else { m = m >>> 1; }
+  var mt = nd_mask(t);
+  return nd_setmask(n, m | mt, t, b, 0);
+}
+fun fe_fin_pun(q, n, pa, pb) {
+  var r = fe_pun_slow(pa, pb);
+  st32 FE_NPS0 + (n << 2), r;
+  return fe_line(q);
+}
+fun fe_app_w(q, n, f, a) {
+  fe_app_wide(n, f, a);
+  var r = fe_pun(FE_PS(f), FE_PS(a));
+  st32 FE_NPS0 + (n << 2), r;
+  return fe_line(q);
+}
+fun fe_bind_w(q, n, t, b) {
+  fe_bind_wide(n, t, b, NRNG(n));
+  var r = fe_pun(FE_PS(t), FE_PS(b));
+  st32 FE_NPS0 + (n << 2), r;
+  return fe_line(q);
+}
+// the node table is at its limit: room is made (or E_CAP) and the line's constructor starts again
+fun fe_app_room(q, f, a, i) { st FE_CUR, q; nd_room(); return fe_app(q, f, a, i); }
+fun fe_bind_room(q, tag, t, b, i) { st FE_CUR, q; nd_room(); return fe_bind(q, tag, t, b, i); }
+
+// application f a (node ids), export index i
+fun fe_app(q, f, a, i) {
+  var k0 = f | (a << 32);
+  var s = k0 * GOLD;
+  s = (s ^ (s >>> 29) ^ (N_APP << 32)) * MIX2;
+  var tg = (s >>> 27) & 31;
+  var h2 = s >>> 32;
+  // the eight slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
+  { var m = f; if a >+ m { m = a; } m = m - N0; s = NHCB + ((m + (m >>> 3)) << 2); };
+  var e = s + 32;
+  while 1 {
+    var x = ld32 s;
+    if x == 0 { break; }
+    if (x >>> 27) == tg {
+      var id = (x & 0x07FFFFFF) | N0;
+      if (ld64 (id << 4)) == k0 { if (ld8 ((id << 4) + 12)) == N_APP { return fe_hit(q, id, i); } }
+    }
+    s = s + 4;
+    if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
+  }
+  var n = ld64 G_NDN;
+  if n >=+ (ld64 FE_NHLIM) { return fe_app_room(q, f, a, i); }
+  st32 s, (n & 0x07FFFFFF) | (tg << 27); st G_NDN, n + 1;
+  st32 FE_XI + (i << 2), n; st FE_NIE, i + 1;
+  st (n << 4), k0;
+  { var wf = ld64 ((f << 4) + 8); var wa = ld64 ((a << 4) + 8);
+    var w1 = ((wf | wa) & (NF_LP << 40)) | (wf & wa & (NF_OK << 40)) | (N_APP << 32);
+    if (wf >>> 48) >+ (wa >>> 48) { w1 = w1 | ((wf >>> 48) << 48); } else { w1 = w1 | ((wa >>> 48) << 48); }
+    if ((wf >>> 32) & 255) == N_APP { w1 = w1 | (wf & 0xFFFFFFFF); } else { w1 = w1 | f; }
+    st (n << 4) + 8, w1; };
+  { var mw = (NMW(f)) | (NMW(a));
+    if mw >+ NMWTOP { return fe_app_w(q, n, f, a); }
+    st32 (n << 2), mw; };
+  var pf = FE_PS(f); var pa = FE_PS(a);
+  if pf != pa { if pa { if pf { return fe_fin_pun(q, n, pf, pa); } pf = pa; } }
+  st32 FE_NPS0 + (n << 2), pf;
+  return fe_line(q);
+}
+
+// binder (tag N_LAM or N_PI) with type t and body b
+fun fe_bind(q, tag, t, b, i) {
+  var k0 = t | (b << 32);
+  var s = k0 * GOLD;
+  s = (s ^ (s >>> 29) ^ (tag << 32)) * MIX2;
+  var tg = (s >>> 27) & 31;
+  var h2 = s >>> 32;
+  // the eight slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
+  { var m = t; if b >+ m { m = b; } m = m - N0; s = NHCB + ((m + (m >>> 3)) << 2); };
+  var e = s + 32;
+  while 1 {
+    var x = ld32 s;
+    if x == 0 { break; }
+    if (x >>> 27) == tg {
+      var id = (x & 0x07FFFFFF) | N0;
+      if (ld64 (id << 4)) == k0 { if ((ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF) == (tag << 32) { return fe_hit(q, id, i); } }
+    }
+    s = s + 4;
+    if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
+  }
+  var n = ld64 G_NDN;
+  if n >=+ (ld64 FE_NHLIM) { return fe_bind_room(q, tag, t, b, i); }
+  st32 s, (n & 0x07FFFFFF) | (tg << 27); st G_NDN, n + 1;
+  st32 FE_XI + (i << 2), n; st FE_NIE, i + 1;
+  st (n << 4), k0;
+  { var wt = ld64 ((t << 4) + 8); var wb = ld64 ((b << 4) + 8);
+    var w1 = ((wt | wb) & (NF_LP << 40)) | (wt & wb & (NF_OK << 40)) | (tag << 32);
+    var rb = wb >>> 48;
+    if rb { if rb != 65535 { rb = rb - 1; } }
+    if (wt >>> 48) >+ rb { rb = wt >>> 48; }
+    st (n << 4) + 8, w1 | (rb << 48);
+    var mb = NMW(b); var mt = NMW(t);
+    if (mb | mt) >+ NMWTOP { return fe_bind_w(q, n, t, b); }
+    st32 (n << 2), (mb >>> 1) | mt; };
+  var pt = FE_PS(t); var pb = FE_PS(b);
+  if pt != pb { if pb { if pt { return fe_fin_pun(q, n, pt, pb); } pt = pb; } }
+  st32 FE_NPS0 + (n << 2), pt;
+  return fe_line(q);
+}
+
+// every other expression: through the general constructor
+fun fe_misc(q, i, tag, a, b, c) {
+  var n0 = ld64 G_NDN;
+  var n = nd_mk(tag, a, b, c);
+  if n <+ n0 {
+    st FE_HITS, (ld64 FE_HITS) + 1;
+    // an existing constant or literal node may have become usable since it was made
+    if ((NFLAGS(n)) & NF_OK) == 0 {
+      var ok = 0;
+      if tag == N_CONST { if CKIND(a) { ok = 1; } }
+      if tag >=+ N_NAT { if tag <=+ N_BYTES {
+        var k = 0;
+        if tag == N_BYTES { k = 1; }
+        if tag == N_STR { k = 2; }
+        ok = fe_lits(k);
+      } }
+      if ok { st8 (n << 4) + 13, (NFLAGS(n)) | NF_OK; }
+    }
+  }
+  st32 FE_XI + (i << 2), n; st FE_NIE, i + 1;
+  return fe_line(q);
+}
+
+// ---- names.  Interned on (prefix id, component); id 0 is the anonymous name.
+fun fe_watch(id, pw, a, len) {
+  if len >+ 16 { return 0; }
+  var w0 = ld64 a; var w1 = 0;
+  if len <+ 8 { w0 = w0 & ((1 << (len << 3)) - 1); }
+  else { if len >+ 8 { w1 = ld64 (a + 8); if len <+ 16 { w1 = w1 & ((1 << ((len - 8) << 3)) - 1); } } }
+  var k = 1; var n = ld64 FE_WTN; var e = FE_WT + FE_WSZ;
+  while k <=+ n {
+    if (ld64 e) == pw { if (ld64 (e + 8)) == len { if (ld64 (e + 16)) == w0 { if (ld64 (e + 24)) == w1 {
+      st FE_NMR + (id << 4) + 8, (ld64 (FE_NMR + (id << 4) + 8)) | (k << 48);
+      var cell = ld64 (e + 32);
+      if cell { st cell, id; }
+      return k;
+    } } } }
+    k = k + 1; e = e + FE_WSZ;
+  }
+  return 0;
+}
+// len = 0xFFFFFFFF: numeric component, a = the number
+fun fe_name_intern(pre, a, len) {
+  var w0 = pre | (len << 32);
+  var h = w0 * GOLD;
+  if len == 0xFFFFFFFF { h = (((h << 23) | (h >>> 41)) ^ a) * MIX2; }
+  else {
+    var x = a; var e = a + len;
+    while (x + 8) <=+ e { h = (((h << 23) | (h >>> 41)) ^ (LDU(x))) * MIX2; x = x + 8; }
+    if x <+ e { h = (((h << 23) | (h >>> 41)) ^ ((LDU(x)) & ((1 << ((e - x) << 3)) - 1))) * MIX2; }
+  }
+  h = (h ^ (h >>> 29)) * MIX3;
+  var h32 = h >>> 32;
+  // (the name table grows at load 3/4, not 1/2: it is probed once per name line)
+  if (ld64 (T_FE_NAME + 24)) >=+ (ld64 (T_FE_NAME + 32)) { itab_grow(T_FE_NAME); st T_FE_NAME + 32, 3 << ((ld64 (T_FE_NAME + 56)) - 2); }
+  var s = (ld64 T_FE_NAME) + (((h32 << 32) >>> (ld64 (T_FE_NAME + 8))) << 3);
+  while 1 {
+    var x = ld64 s;
+    if x == 0 { break; }
+    if (x >>> 32) == h32 {
+      var id = x & 0xFFFFFFFF;
+      if (FE_NMW0(id)) == w0 {
+        var b = (FE_NMW1(id)) & 0xFFFFFFFFFFFF;
+        if len == 0xFFFFFFFF { if b == a { return id; } }
+        else {
+          var k = 0; var same = 1;
+          while k <+ len { if (ld8 (a + k)) != (ld8 (b + k)) { same = 0; break; } k = k + 1; }
+          if same { return id; }
+        }
+      }
+    }
+    s = s + 8;
+    if s == (ld64 (T_FE_NAME + 16)) { s = ld64 T_FE_NAME; }
+  }
+  var id = ld64 G_NAMEN;
+  if id >=+ 0x08000000 { throw Err E_CAP; }
+  // the bytes of a new component are copied into the name pool (unless they are there already), so
+  // that no name points into the input: the input mapping is not read after phase 1
+  if len != 0xFFFFFFFF { if (a - FE_NMP) >=+ GIB {
+    var o = ld64 FE_NMPF;
+    if (o + len + 16) >=+ FE_NPS { throw Err E_CAP; }
+    { var k = 0; while k <+ len { st o + k, LDU(a + k); k = k + 8; } };
+    st FE_NMPF, (o + len + 7) & 0xFFFFFFFFFFFFFFF8;
+    a = o;
+  } }
+  st FE_NMR + (id << 4), w0; st FE_NMR + (id << 4) + 8, a;
+  st G_NAMEN, id + 1;
+  st s, (h32 << 32) | id;
+  st T_FE_NAME + 24, (ld64 (T_FE_NAME + 24)) + 1;
+  if len != 0xFFFFFFFF {
+    if pre { var pw = FE_WATCH(pre); if pw { fe_watch(id, pw, a, len); } }
+    else { fe_watch(id, 0, a, len); }
+  }
+  return id;
+}
+fun fe_name_add(q, pre, a, len, i) {
+  var id = fe_name_intern(pre, a, len);
+  st32 FE_NMX + (i << 2), id; st FE_NNM, i + 1;
+  return fe_line(q);
+}
+// a decimal number of at most 14 digits at q; the end in FE_Q
+fun fe_rd_u64(q) {
+  var v = (ld8 q) - 48; var q0 = q;
+  if v >+ 9 { return fe_bad(q); }
+  q = q + 1;
+  while 1 { var d = (ld8 q) - 48; if d >+ 9 { break; } v = (v << 3) + (v << 1) + d; q = q + 1; }
+  if (q - q0) >+ 14 { return fe_bad(q); }
+  if (ld8 q0) == 48 { if (q - q0) != 1 { return fe_bad(q); } }
+  st FE_Q, q;
+  return v;
+}
+
+// JSON string body at q (after the opening quote) -> code points (u32) at out; returns the count,
+// FE_Q = the position after the closing quote.  Raw bytes must be valid UTF-8 without control
+// characters; escapes: \" \\ \/ \b \f \n \r \t \uXXXX (a surrogate must come as a high-low pair).
+fun fe_hex4(q) {
+  var v = 0; var k = 0;
+  while k <+ 4 {
+    var c = ld8 (q + k); var d = c - 48;
+    if d >+ 9 {
+      d = (c | 32) - 97;
+      if d >+ 5 { return fe_bad(q); }
+      d = d + 10;
+    }
+    v = (v << 4) | d; k = k + 1;
+  }
+  return v;
+}
+fun fe_jstr(q, out) {
+  var o = out;
+  while 1 {
+    var c = ld8 q;
+    if c == 34 { break; }
+    if c <+ 32 { return fe_bad(q); }
+    if c == 92 {
+      var e = ld8 (q + 1); q = q + 2;
+      c = 0xFFFFFFFF;
+      if e == 34 { c = 34; } if e == 92 { c = 92; } if e == 47 { c = 47; }
+      if e == 98 { c = 8; } if e == 102 { c = 12; } if e == 110 { c = 10; } if e == 114 { c = 13; } if e == 116 { c = 9; }
+      if e == 117 {
+        c = fe_hex4(q); q = q + 4;
+        if c >=+ 0xD800 { if c <+ 0xE000 {
+          if c >=+ 0xDC00 { return fe_bad(q); }
+          if (ld8 q) != 92 { return fe_bad(q); }
+          if (ld8 (q + 1)) != 117 { return fe_bad(q); }
+          var lo = fe_hex4(q + 2); q = q + 6;
+          if lo <+ 0xDC00 { return fe_bad(q); }
+          if lo >=+ 0xE000 { return fe_bad(q); }
+          c = 0x10000 + ((c - 0xD800) << 10) + (lo - 0xDC00);
+        } }
+      }
+      if c == 0xFFFFFFFF { return fe_bad(q); }
+    } else {
+      if c <+ 128 { q = q + 1; }
+      else {
+        var n = 0; var min = 0;
+        if c >=+ 0xF0 { n = 3; c = c & 7; min = 0x10000; }
+        else { if c >=+ 0xE0 { n = 2; c = c & 15; min = 0x800; }
+               else { if c >=+ 0xC0 { n = 1; c = c & 31; min = 0x80; } else { return fe_bad(q); } } }
+        q = q + 1;
+        while n {
+          var d = (ld8 q) ^ 128;
+          if d >+ 63 { return fe_bad(q); }
+          c = (c << 6) | d; q = q + 1; n = n - 1;
+        }
+        if c <+ min { return fe_bad(q); }
+        if c >+ 0x10FFFF { return fe_bad(q); }
+        if c >=+ 0xD800 { if c <+ 0xE000 { return fe_bad(q); } }
+      }
+    }
+    st32 o, c; o = o + 4;
+  }
+  st FE_Q, q + 1;
+  return (o - out) >>> 2;
+}
+// the rare name lines: a component with escapes or non-ASCII bytes, or a long number
+fun fe_name_slow(p) {
+  var q = p + 6;
+  var i = fe_rd_u64(q); q = ld64 FE_Q;
+  if i != (ld64 FE_NNM) { return fe_bad(p); }
+  if (LDU(q)) == @W(",\"str\":{") {
+    q = q + 8;
+    @LIT(q, "\"pre\":", return fe_bad(p);)
+    var pre = fe_rd_u64(q); q = ld64 FE_Q;
+    if pre >=+ i { return fe_bad(p); }
+    @LIT(q, ",\"str\":\"", return fe_bad(p);)
+    var n = fe_jstr(q, FE_SCR); q = ld64 FE_Q;
+    @LIT(q, "}}\n", return fe_bad(p);)
+    // re-encode as UTF-8 into the name pool
+    var a = ld64 FE_NMPF; var o = a; var k = 0;
+    if (a + (n << 2) + 16) >=+ FE_NPS { throw Err E_CAP; }
+    while k <+ n {
+      var c = ld32 (FE_SCR + (k << 2));
+      if c <+ 0x80 { st8 o, c; o = o + 1; }
+      else { if c <+ 0x800 { st8 o, 0xC0 | (c >>> 6); st8 o + 1, 0x80 | (c & 63); o = o + 2; }
+        else { if c <+ 0x10000 { st8 o, 0xE0 | (c >>> 12); st8 o + 1, 0x80 | ((c >>> 6) & 63); st8 o + 2, 0x80 | (c & 63); o = o + 3; }
+          else { st8 o, 0xF0 | (c >>> 18); st8 o + 1, 0x80 | ((c >>> 12) & 63); st8 o + 2, 0x80 | ((c >>> 6) & 63); st8 o + 3, 0x80 | (c & 63); o = o + 4; } } }
+      k = k + 1;
+    }
+    st FE_NMPF, (o + 15) & 0xFFFFFFFFFFFFFFF8;
+    return fe_name_add(q, ld32 (FE_NMX + (pre << 2)), a, o - a, i);
+  }
+  @LIT(q, ",\"num\":{\"i\":", return fe_bad(p);)
+  var v = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"pre\":", return fe_bad(p);)
+  var pre = fe_rd_u64(q); q = ld64 FE_Q;
+  if pre >=+ i { return fe_bad(p); }
+  @LIT(q, "}}\n", return fe_bad(p);)
+  return fe_name_add(q, ld32 (FE_NMX + (pre << 2)), v, 0xFFFFFFFF, i);
+}
+fun fe_name(p) {
+  var q = p + 6;
+  @NUM(i, q, return fe_name_slow(p);)
+  if i != (ld64 FE_NNM) { return fe_bad(p); }
+  if (LDU(q)) == @W(",\"str\":{") {
+    q = q + 8;
+    @LIT(q, "\"pre\":", return fe_bad(p);)
+    @NUM(pre, q, return fe_bad(p);)
+    @LIT(q, ",\"str\":\"", return fe_bad(p);)
+    if pre >=+ i { return fe_bad(p); }
+    var a = q;
+    while ld8 (FE_CLS + (ld8 q)) { q = q + 1; }
+    @CHK(q, "\"}}\n", return fe_name_slow(p);)
+    return fe_name_add(q + 4, ld32 (FE_NMX + (pre << 2)), a, q - a, i);
+  }
+  return fe_name_slow(p);
+}
+
+// ---- levels
+fun fe_level(p) {
+  var q = p + 6;
+  @NUM(i, q, return fe_bad(p);)
+  if i != (ld64 FE_NLV) { return fe_bad(p); }
+  if i >=+ 0x08000000 { throw Err E_CAP; }
+  var w = LDU(q); var l = 0;
+  if w == @W(",\"param\"") {
+    @LIT(q, ",\"param\":", return fe_bad(p);)
+    @NUM(n, q, return fe_bad(p);)
+    if n >=+ (ld64 FE_NNM) { return fe_bad(p); }
+    l = lv_mk(L_PARAM, ld32 (FE_NMX + (n << 2)), 0);
+  } else {
+    if w == @W(",\"succ\":") {
+      q = q + 8;
+      @NUM(a, q, return fe_bad(p);)
+      if a >=+ i { return fe_bad(p); }
+      l = lv_mk(L_SUCC, ld32 (FE_LVX + (a << 2)), 0);
+    } else {
+      var tag = L_MAX;
+      if w == @W(",\"imax\":") { tag = L_IMAX; q = q + 8; }
+      else {
+        @LIT(q, ",\"max\":", return fe_bad(p);)
+      }
+      @LIT(q, "[", return fe_bad(p);)
+      @NUM(a, q, return fe_bad(p);)
+      @LIT(q, ",", return fe_bad(p);)
+      @NUM(b, q, return fe_bad(p);)
+      @LIT(q, "]", return fe_bad(p);)
+      if a >=+ i { return fe_bad(p); }
+      if b >=+ i { return fe_bad(p); }
+      l = lv_mk(tag, ld32 (FE_LVX + (a << 2)), ld32 (FE_LVX + (b << 2)));
+    }
+  }
+  @LIT(q, "}\n", return fe_bad(p);)
+  fe_lv_pset(l);
+  st32 FE_LVX + (i << 2), l; st FE_NLV, i + 1;
+  return fe_line(q);
+}
+
+// ---- the less frequent expression lines
+// {"const":{"name":N,"us":[..]},"ie":I}
+fun fe_const(p) {
+  var q = p;
+  @LIT(q, "{\"const\":{\"name\":", return fe_bad(p);)
+  @NUM(n, q, return fe_bad(p);)
+  @LIT(q, ",\"us\":[", return fe_bad(p);)
+  if n >=+ (ld64 FE_NNM) { return fe_bad(p); }
+  var k = 0; var u0 = 0;
+  if (ld8 q) != 93 {
+    var nlv = ld64 FE_NLV;
+    while 1 {
+      @NUM(u, q, return fe_bad(p);)
+      if u >=+ nlv { return fe_bad(p); }
+      u0 = u;
+      st32 FE_ARG + (k << 2), ld32 (FE_LVX + (u << 2));
+      k = k + 1;
+      if k >=+ 0x100000 { throw Err E_CAP; }
+      if (ld8 q) == 44 { q = q + 1; } else { break; }
+    }
+  }
+  @LIT(q, "]},\"ie\":", return fe_bad(p);)
+  @NUM(i, q, return fe_bad(p);)
+  @LIT(q, "}\n", return fe_bad(p);)
+  if i != (ld64 FE_NIE) { return fe_bad(p); }
+  var ls = 0;
+  if k == 1 {
+    ls = ld32 (FE_LL1 + (u0 << 2));
+    if ls { ls = ls - 1; } else { ls = ll_mk(FE_ARG, 1, 0); st32 FE_LL1 + (u0 << 2), ls + 1; }
+  } else { if k { ls = ll_mk(FE_ARG, k, 0); } }
+  return fe_misc(q, i, N_CONST, ld32 (FE_NMX + (n << 2)), ls, 0);
+}
+// {"bvar":K,"ie":I}
+fun fe_bvar(p) {
+  var q = p + 8;
+  @NUM(k, q, return fe_bad(p);)
+  @LIT(q, ",\"ie\":", return fe_bad(p);)
+  @NUM(i, q, return fe_bad(p);)
+  @LIT(q, "}\n", return fe_bad(p);)
+  if i != (ld64 FE_NIE) { return fe_bad(p); }
+  return fe_misc(q, i, N_BVAR, k, 0, 0);
+}
+// {"ie":I,"letE":{"body":B,"name":N,"nondep":false,"type":T,"value":V}}
+fun fe_let(p, q, i) {
+  @LIT(q, ",\"letE\":{\"body\":", return fe_bad(p);)
+  @NUM(b, q, return fe_bad(p);)
+  @LIT(q, ",\"name\":", return fe_bad(p);)
+  @SKIPNUM(q, return fe_bad(p);)
+  @LIT(q, ",\"nondep\":", return fe_bad(p);)
+  if (ld8 q) == 102 {
+    @LIT(q, "false", return fe_bad(p);)
+  } else {
+    @LIT(q, "true", return fe_bad(p);)
+  }
+  @LIT(q, ",\"type\":", return fe_bad(p);)
+  @NUM(t, q, return fe_bad(p);)
+  @LIT(q, ",\"value\":", return fe_bad(p);)
+  @NUM(v, q, return fe_bad(p);)
+  @LIT(q, "}}\n", return fe_bad(p);)
+  if b >=+ i { return fe_bad(p); }
+  if t >=+ i { return fe_bad(p); }
+  if v >=+ i { return fe_bad(p); }
+  return fe_misc(q, i, N_LET, ld32 (FE_XI + (t << 2)), ld32 (FE_XI + (v << 2)), ld32 (FE_XI + (b << 2)));
+}
+// {"ie":I,"proj":{"idx":K,"struct":X,"typeName":N}}
+fun fe_proj(p, q, i) {
+  @LIT(q, ",\"proj\":{\"idx\":", return fe_bad(p);)
+  @NUM(k, q, return fe_bad(p);)
+  @LIT(q, ",\"struct\":", return fe_bad(p);)
+  @NUM(x, q, return fe_bad(p);)
+  @LIT(q, ",\"typeName\":", return fe_bad(p);)
+  @NUM(n, q, return fe_bad(p);)
+  @LIT(q, "}}\n", return fe_bad(p);)
+  if x >=+ i { return fe_bad(p); }
+  if n >=+ (ld64 FE_NNM) { return fe_bad(p); }
+  return fe_misc(q, i, N_PROJ, ld32 (FE_NMX + (n << 2)), ld32 (FE_XI + (x << 2)), k);
+}
+// {"ie":I,"natVal":"digits"}
+fun fe_nat(p, q, i) {
+  @LIT(q, ",\"natVal\":\"", return fe_bad(p);)
+  var a = q;
+  while ((ld8 q) - 48) <+ 10 { q = q + 1; }
+  var len = q - a;
+  if len == 0 { return fe_bad(p); }
+  @LIT(q, "\"}\n", return fe_bad(p);)
+  if len <+ 10 {
+    var v = 0;
+    while a <+ (q - 3) { v = (v << 3) + (v << 1) + ((ld8 a) - 48); a = a + 1; }
+    return fe_misc(q, i, N_NAT, v, 0, 0);
+  }
+  // 10 digits or more (leading zeros allowed): below 2^32 -> N_NAT; else N_BIG with the id of the
+  // stored bignum (03_big.pk: equal ids = equal numbers)
+  var x = bg_parse(a, len);
+  if x <+ BG_BIG { return fe_misc(q, i, N_NAT, x, 0, 0); }
+  return fe_misc(q, i, N_BIG, x & BG_M32, 0, 0);
+}
+// {"ie":I,"strVal":"..."}
+fun fe_str(p, q, i) {
+  @LIT(q, ",\"strVal\":\"", return fe_bad(p);)
+  var n = fe_jstr(q, FE_SCR); q = ld64 FE_Q;
+  @LIT(q, "}\n", return fe_bad(p);)
+  var b = blob_mk(0, FE_SCR, n);
+  return fe_misc(q, i, N_STR, b, 0, 0);
+}
+// {"byteArrayVal":"hex","ie":I}   (the hex digits are a JSON string: escapes are decoded first)
+// lower-case digits only (con-leche Scanner.lean scanQuotedHex / hexPairs?)
+fun fe_bytes(p) {
+  var q = p;
+  @LIT(q, "{\"byteArrayVal\":\"", return fe_bad(p);)
+  var n = fe_jstr(q, FE_SCR2); q = ld64 FE_Q;
+  if (n & 1) != 0 { return fe_bad(p); }
+  { var k = 0;
+    while k <+ n {
+      var c = ld32 (FE_SCR2 + (k << 2)); var d = c - 48;
+      if d >+ 9 { d = c - 97; if d >+ 5 { return fe_bad(p); } d = d + 10; }
+      c = ld32 (FE_SCR2 + (k << 2) + 4); var e = c - 48;
+      if e >+ 9 { e = c - 97; if e >+ 5 { return fe_bad(p); } e = e + 10; }
+      st32 FE_SCR + (k << 1), (d << 4) | e;
+      k = k + 2;
+    } };
+  @LIT(q, ",\"ie\":", return fe_bad(p);)
+  @NUM(i, q, return fe_bad(p);)
+  @LIT(q, "}\n", return fe_bad(p);)
+  if i != (ld64 FE_NIE) { return fe_bad(p); }
+  var b = blob_mk(1, FE_SCR, n >>> 1);
+  return fe_misc(q, i, N_BYTES, b, 0, 0);
+}
+
+// {"ie":I, ...
+fun fe_ie(p) {
+  var q = p + 6;
+  @NUM(i, q, return fe_bad(p);)
+  if i != (ld64 FE_NIE) { return fe_bad(p); }
+  var w = LDU(q);
+  if w == @W(",\"lam\":{") {
+    // ,"lam":{"binderInfo":"default","body":B,"name":N,"type":T}}
+    q = q + 8;
+    @LIT(q, "\"binderInfo\":\"", return fe_bad(p);)
+    w = LDU(q);
+    if w == @W("default\"") { q = q + 8; } else {
+      if w == @W("implicit") {
+        @LIT(q, "implicit\"", return fe_bad(p);)
+      } else {
+        if w == @W("instImpl") {
+          @LIT(q, "instImplicit\"", return fe_bad(p);)
+        } else {
+          @LIT(q, "strictImplicit\"", return fe_bad(p);)
+        }
+      }
+    }
+    @LIT(q, ",\"body\":", return fe_bad(p);)
+    @NUM(b, q, return fe_bad(p);)
+    @LIT(q, ",\"name\":", return fe_bad(p);)
+    @SKIPNUM(q, return fe_bad(p);)
+    @LIT(q, ",\"type\":", return fe_bad(p);)
+    @NUM(t, q, return fe_bad(p);)
+    @LIT(q, "}}\n", return fe_bad(p);)
+    if b >=+ i { return fe_bad(p); }
+    if t >=+ i { return fe_bad(p); }
+    return fe_bind(q, N_LAM, ld32 (FE_XI + (t << 2)), ld32 (FE_XI + (b << 2)), i);
+  }
+  if w == @W(",\"sort\":") {
+    q = q + 8;
+    @NUM(l, q, return fe_bad(p);)
+    @LIT(q, "}\n", return fe_bad(p);)
+    if l >=+ (ld64 FE_NLV) { return fe_bad(p); }
+    return fe_misc(q, i, N_SORT, ld32 (FE_LVX + (l << 2)), 0, 0);
+  }
+  if w == @W(",\"letE\":") { return fe_let(p, q, i); }
+  if w == @W(",\"proj\":") { return fe_proj(p, q, i); }
+  if w == @W(",\"natVal") { return fe_nat(p, q, i); }
+  if w == @W(",\"strVal") { return fe_str(p, q, i); }
+  return fe_bad(p);
+}
+// {"forallE":{"binderInfo":"default","body":B,"name":N,"type":T},"ie":I}
+fun fe_pi(p) {
+  var q = p;
+  @LIT(q, "{\"forallE\":{\"binderInfo\":\"", return fe_bad(p);)
+  var w = LDU(q);
+    if w == @W("default\"") { q = q + 8; } else {
+      if w == @W("implicit") {
+        @LIT(q, "implicit\"", return fe_bad(p);)
+      } else {
+        if w == @W("instImpl") {
+          @LIT(q, "instImplicit\"", return fe_bad(p);)
+        } else {
+          @LIT(q, "strictImplicit\"", return fe_bad(p);)
+        }
+      }
+    }
+  @LIT(q, ",\"body\":", return fe_bad(p);)
+  @NUM(b, q, return fe_bad(p);)
+  @LIT(q, ",\"name\":", return fe_bad(p);)
+  @SKIPNUM(q, return fe_bad(p);)
+  @LIT(q, ",\"type\":", return fe_bad(p);)
+  @NUM(t, q, return fe_bad(p);)
+  @LIT(q, "},\"ie\":", return fe_bad(p);)
+  @NUM(i, q, return fe_bad(p);)
+  @LIT(q, "}\n", return fe_bad(p);)
+  if i != (ld64 FE_NIE) { return fe_bad(p); }
+  if b >=+ i { return fe_bad(p); }
+  if t >=+ i { return fe_bad(p); }
+  return fe_bind(q, N_PI, ld32 (FE_XI + (t << 2)), ld32 (FE_XI + (b << 2)), i);
+}
+
+// everything that is not an application, {"ie":..}, forallE or name line
+fun fe_other(p) {
+  var w = LDU(p);
+  if w == @W("{\"const\"") { return fe_const(p); }
+  if w == @W("{\"bvar\":") { return fe_bvar(p); }
+  if (w & 0xFFFFFFFFFFFF) == @W("{\"il\":") { return fe_level(p); }
+  if p == (ld64 FE_END) { return 0; }
+  if w == @W("{\"byteAr") { return fe_bytes(p); }
+  var q = fe_record(p);
+  if (ld64 RK_STOP) != 0 { return 0; }   // the pool: a worker started on what is read so far
+  return fe_line(q);
+}
+
+fun fe_line(p) {
+  // (the first 24 bytes through one window of aligned words, as in LDU)
+  var s = (p & 7) << 3; var t = 63 ^ s; var al = p & 0xFFFFFFFFFFFFFFF8;
+  var x = ld64 (al + 8);
+  var w = ((ld64 al) >>> s) | ((x << 1) << t);
+  if w == @W("{\"app\":{") {
+    // {"app":{"arg":A,"fn":F},"ie":I}
+    var y = ld64 (al + 16);
+    w = (x >>> s) | ((y << 1) << t);
+    if (w & 0xFFFFFFFFFFFF) != @W("\"arg\":") { return fe_bad(p); }
+    x = ld64 (al + 24);
+    var q = p + 14;
+    @NUMW(a, q, (w >>> 48) | (((y >>> s) | ((x << 1) << t)) << 16), return fe_bad(p);)
+    @LIT(q, ",\"fn\":", return fe_bad(p);)
+    @NUM(f, q, return fe_bad(p);)
+    @LIT(q, "},\"ie\":", return fe_bad(p);)
+    @NUM(i, q, return fe_bad(p);)
+    @LIT(q, "}\n", return fe_bad(p);)
+    if i != (ld64 FE_NIE) { return fe_bad(p); }
+    if a >=+ i { return fe_bad(p); }
+    if f >=+ i { return fe_bad(p); }
+    return fe_app(q, ld32 (FE_XI + (f << 2)), ld32 (FE_XI + (a << 2)), i);
+  }
+  if (w & 0xFFFFFFFFFFFF) == @W("{\"ie\":") { return fe_ie(p); }
+  if w == @W("{\"forall") { return fe_pi(p); }
+  if (w & 0xFFFFFFFFFFFF) == @W("{\"in\":") { return fe_name(p); }
+  return fe_other(p);
+}
+
+fun fe_run(p) {
+  return fe_line(p);  // the line loop
+}

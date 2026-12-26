@@ -1,0 +1,478 @@
+// Inductive blocks (con-leche `checkDeclKind`, arm `.indDecl`): shared cells and the expression
+// helpers the checker needs beyond src/60_xo.pk.  UNVERIFIED.  See docs/NOTES-ind.md.
+//
+// The block as read is described in fe/4ind.pkt (IB .. : ITY, ICT, IRC, IRL, IPL).  All judgements
+// go through xe_* of 60_xo.pk.  Arrays of nodes are u32 arrays in the xo arena (xalloc), released
+// by xreset() when the block is done.
+#define T_IX    (GLOB + 0x1680)   // memo of ix_go (cleared per top-level rewrite)
+#define T_IMEM  (GLOB + 0x16C0)   // per block: name id | tag << 40 -> small number (see ind_tput)
+#define T_IX2   (GLOB + 0x1700)   // memo of the pair comparisons and of Expr.depth
+#define I_M     (GLOB + 0x700)    // mode of the running rewrite
+#define I_A1    (GLOB + 0x708)
+#define I_A2    (GLOB + 0x710)
+#define I_A3    (GLOB + 0x718)
+#define I_A4    (GLOB + 0x720)
+#define I_A5    (GLOB + 0x728)
+#define I_R0    (GLOB + 0x730)    // extra results of the function that just returned
+#define I_R1    (GLOB + 0x738)
+#define I_R2    (GLOB + 0x740)
+#define I_R3    (GLOB + 0x748)
+#define I_INIT  (GLOB + 0x750)
+#define I_SORT0N (GLOB + 0x758)   // the node Sort 0
+// ---- the block's shape (con-leche BlockShape) beyond the records
+#define I_LPS    (IB + 0x30)    // the block's level parameters: name-list id
+#define I_LPSLV  (IB + 0x38)    // lps.map .param: level-list id
+#define I_LPP    (IB + 0x40)    // their address (u32 name ids) and number
+#define I_NLP    (IB + 0x48)
+#define I_ELIM   (IB + 0x50)    // p.elim (name id; 0 = anonymous)
+#define I_LARGE  (IB + 0x58)    // p.large
+#define I_SORT   (IB + 0x60)    // p.resSort (level id)
+#define I_ISPROP (IB + 0x68)    // p.isProp
+#define I_HASFL  (IB + 0x70)    // p.flags.isSome
+#define I_ISREC  (IB + 0x78)    // blockIsRec p0
+#define I_ALLC   (IB + 0x80)    // p.allCtors: pool offset of the constructor indices by group, and number
+#define I_NALLC  (IB + 0x88)
+#define I_MEMN   (IB + 0x90)    // address of the member names (u32 each)
+#define I_PARAMS (IB + 0x98)    // ctx.params: the nP parameter fvars (address)
+#define I_HOLES  (IB + 0xA0)    // nestHoles: the k hole fvars (address)
+#define I_ROOTIMG (IB + 0xA8)   // images of the root holes: T_t applied to the parameters (address)
+#define I_BOUND  (IB + 0xB0)    // ctx.bound = p.boundedProp
+#define I_NINST  (IB + 0xB8)    // constants of this block installed so far (for the undo of a failed block)
+#define I_STAGE  (IB + 0xC0)
+#define I_NAMES  (IB + 0xC8)    // Declaration.names (address), number in I_NNAMES
+#define I_NNAMES (IB + 0xD0)
+#define I_ELIMLV (IB + 0xD8)    // structElimLevel p.elim p.large
+#define I_NESTED (IB + 0xE0)    // blockNestedBit
+#define I_INSTP  (IB + 0xE8)    // the constants installed so far (address; number in I_NINST)
+#define I_MPAR   (IB + 0xF0)    // per member: its opened parameter fvars (address + 1 of a u32 array; 0 = not yet)
+#macro A4(p, i) ld32 (p + (i << 2))
+
+fun ind_init() {
+  if ld64 I_INIT { return 0; }
+  tab_new(T_IX, 8, 24, 4); tab_new(T_IMEM, 8, 22, 4); tab_new(T_IX2, 8, 24, 4);
+  var s = nd_mk(N_SORT, 0, 0, 0);
+  st I_SORT0N, s;
+  st I_INIT, 1;
+  return 0;
+}
+// per-block small maps on name ids.  tags: 1 member index + 1, 2 listed constructor seen,
+// 3 constructor record index + 1, 4 / 5 nodup scratch, 6 recursor -> shadow id, 7 recursor index + 1
+fun ind_tget(c, tag) { return tab_get(T_IMEM, c | (tag << 40)); }
+fun ind_tput(c, tag, v) { return tab_put(T_IMEM, c | (tag << 40), v); }
+// [names.findIdx? (· == n)] over the member names: index + 1, 0 = none
+fun ind_member(c) { return tab_get(T_IMEM, c | 0x10000000000); }
+
+// ---- telescopes read syntactically
+// number of leading Pis  [piBinders.1.length / indPiTeleLen]
+fun ix_pi_count(ty) {
+  var n = 0;
+  while (NTAG(ty)) == N_PI { n = n + 1; ty = NB(ty); }
+  return n;
+}
+// [piResult]
+fun ix_pi_result(ty) {
+  while (NTAG(ty)) == N_PI { ty = NB(ty); }
+  return ty;
+}
+// [piSortTeleLen?]: the number of Pis + 1 if the result is a sort, else 0
+fun ix_pi_sort_len(ty) {
+  var n = 0;
+  while (NTAG(ty)) == N_PI { n = n + 1; ty = NB(ty); }
+  if (NTAG(ty)) == N_SORT { return n + 1; }
+  return 0;
+}
+// argument k (0 = first) of the application spine e with n arguments
+fun ix_arg(e, n, k) {
+  var j = n - 1;
+  while j >+ k { e = NA(e); j = j - 1; }
+  return NB(e);
+}
+// [lps.map .param]: the level list of the n names at p
+fun ix_lvparams(p, n) {
+  if n == 0 { return 0; }
+  var a = xalloc(n << 2); var i = 0;
+  while i <+ n { var l = lv_mk(L_PARAM, ld32 (p + (i << 2)), 0); st32 a + (i << 2), l; i = i + 1; }
+  return ll_mk(a, n, 0);
+}
+// [Name.nodup] of the n names at p
+fun ix_nodup(p, n) {
+  var i = 0;
+  while i <+ n {
+    var x = ld32 (p + (i << 2)); var j = i + 1;
+    while j <+ n { if (ld32 (p + (j << 2))) == x { return 0; } j = j + 1; }
+    i = i + 1;
+  }
+  return 1;
+}
+
+// ---- the node rewriter.  Modes (I_M), parameters in I_A1 ..:
+//  1 INST   [instantiateLift e vs d]: bvar (d + k), k < n, becomes vs[k] (A1 = address, A2 = n) lifted
+//           by d; the loose variables above lose n
+//  2 REFV   [replaceFVars]: fvar i with A3 <= i < A3 + A2 becomes A1[i - A3] if that is not 0
+//  3 ERASE  [eraseFVarTys]: fvar i ty becomes fvar i (Sort 0)
+//  4 HIMG   [replaceFVars (nestHoleImg ctx prog)]: A1 = the prog stack (72_ind3.pk), A2 = its length
+//  5 TABS   [targetAbs names lvls holes]: const of member t at the levels A2 becomes A1[t]
+//  6 RAPP   [replaceApps (nestCanonSub names us n) 0 n]: A1 = us, A2 = n, names = the A5 names at A4
+//           (A4 = 0: the block's members)
+//  7 SHADOW a constant that is a recursor of the block becomes its shadow constant
+#define IXM_INST 1
+#define IXM_REFV 2
+#define IXM_ERASE 3
+#define IXM_HIMG 4
+#define IXM_TABS 5
+#define IXM_RAPP 6
+#define IXM_SHADOW 7
+// index + 1 of the name c among the names of mode RAPP
+fun ix_rapp_name(c) {
+  var p = ld64 I_A4;
+  if p == 0 { return ind_member(c); }
+  var n = ld64 I_A5; var i = 0;
+  while i <+ n { if (ld32 (p + (i << 2))) == c { return i + 1; } i = i + 1; }
+  return 0;
+}
+// [phApp? 0 e n] then nestCanonSub: e is the constant const c us (us = A1, c the name m) applied to
+// exactly the placeholders fvar 0 .. fvar (n - 1): returns fvar (n + m) (Sort 0), else 0
+fun ix_rapp_hit(e) {
+  var n = ld64 I_A2;
+  var h = e;
+  if (NTAG(e)) == N_APP { h = NC(e); }
+  if (NTAG(h)) != N_CONST { return 0; }
+  if (NB(h)) != (ld64 I_A1) { return 0; }
+  var m = ix_rapp_name(NA(h));
+  if m == 0 { return 0; }
+  var x = e; var j = n;
+  while j {
+    if (NTAG(x)) != N_APP { return 0; }
+    j = j - 1;
+    var a = NB(x);
+    if (NTAG(a)) != N_FVAR { return 0; }
+    if (NA(a)) != j { return 0; }
+    x = NA(x);
+  }
+  if x != h { return 0; }
+  return nd_mk(N_FVAR, n + (m - 1), ld64 I_SORT0N, 0);
+}
+fun ix_go(e, c) {
+  var mode = ld64 I_M;
+  var tag = NTAG(e);
+  if mode == IXM_INST {
+    var rng = NRNG(e);
+    if rng != 65535 { if rng <=+ c { return e; } }
+    if tag == N_BVAR {
+      var j = NA(e);
+      if j <+ c { return e; }
+      var k = j - c; var n = ld64 I_A2;
+      if k <+ n {
+        var v = ld32 ((ld64 I_A1) + (k << 2));
+        if c == 0 { return v; }
+        if (NRNG(v)) == 0 { return v; }
+        if c >=+ 0x4000 { throw Err E_CAP; }
+        st G_XP3, c;
+        return xo_lift_go(v, 0);
+      }
+      return nd_mk(N_BVAR, j - n, 0, 0);
+    }
+  } else {
+    if mode <=+ IXM_HIMG {
+      if ((NFLAGS(e)) & NF_FV) == 0 { return e; }
+      if tag == N_FVAR {
+        var i = NA(e);
+        if mode == IXM_REFV {
+          var lo = ld64 I_A3;
+          if i >=+ lo { if (i - lo) <+ (ld64 I_A2) {
+            var v = ld32 ((ld64 I_A1) + ((i - lo) << 2));
+            if v { return v; }
+          } }
+          return e;
+        }
+        if mode == IXM_ERASE { return nd_mk(N_FVAR, i, ld64 I_SORT0N, 0); }
+        return nest_hole_img(i, e);
+      }
+    } else {
+      if tag == N_CONST {
+        if mode == IXM_TABS {
+          if (NB(e)) != (ld64 I_A2) { return e; }
+          var t = ind_member(NA(e));
+          if t == 0 { return e; }
+          var h = ld32 ((ld64 I_A1) + ((t - 1) << 2));
+          if h { return h; }
+          return e;
+        }
+        if mode == IXM_RAPP {
+          if (ld64 I_A2) == 0 { var h = ix_rapp_hit(e); if h { return h; } }
+          return e;
+        }
+        var s = ind_tget(NA(e), 6);
+        if s { return nd_mk(N_CONST, s, NB(e), 0); }
+        return e;
+      }
+      if tag == N_FVAR { return e; }
+    }
+  }
+  if tag <+ N_APP { return e; }
+  if tag >=+ N_NAT { if tag != N_PROJ { return e; } }
+  var key = e | (c << 32);
+  var m = tab_get(T_IX, key);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ {
+    var x = ix_go(NB(e), c);
+    r = nd_mk(N_PROJ, NA(e), x, NC(e));
+  } else {
+    if tag == N_APP {
+      if mode == IXM_RAPP { r = ix_rapp_hit(e); }
+      if r == 0 {
+        var x = ix_go(NA(e), c);
+        var y = ix_go(NB(e), c);
+        r = nd_mk(N_APP, x, y, 0);
+      }
+    } else {
+      var c1 = c;
+      if mode == IXM_INST { c1 = c + 1; }
+      var x = ix_go(NA(e), c);
+      if tag == N_LET {
+        var y = ix_go(NB(e), c);
+        var z = ix_go(NC(e), c1);
+        r = nd_mk(N_LET, x, y, z);
+      } else {
+        var y = ix_go(NB(e), c1);
+        r = nd_mk(tag, x, y, 0);
+      }
+    }
+  }
+  tab_put(T_IX, key, r);
+  return r;
+}
+// [instantiateLift e vs]: vs[k] (k < n, at p) replaces bvar k
+fun ix_instl(e, p, n) {
+  if n == 0 { return e; }
+  if (NRNG(e)) == 0 { return e; }
+  tab_clear(T_IX, 8, 4);
+  st I_M, IXM_INST; st I_A1, p; st I_A2, n;
+  return ix_go(e, 0);
+}
+// e under n binders instantiated with the n arguments at p in TELESCOPE order (bvar 0 = the last)
+fun ix_inst_tele(e, p, n) {
+  if n == 0 { return e; }
+  if (NRNG(e)) == 0 { return e; }
+  var r = xalloc(n << 2); var i = 0;
+  while i <+ n { st32 r + (((n - 1) - i) << 2), ld32 (p + (i << 2)); i = i + 1; }
+  return ix_instl(e, r, n);
+}
+// [dropVars n e]
+fun ix_drop_vars(e, n) {
+  if n == 0 { return e; }
+  if (NRNG(e)) == 0 { return e; }
+  var r = xalloc(n << 2); var i = 0;
+  while i <+ n { st32 r + (i << 2), ld64 I_SORT0N; i = i + 1; }
+  return ix_instl(e, r, n);
+}
+// [replaceFVars]: fvar (lo + i), i < n, becomes p[i] (0: stays)
+fun ix_refv(e, p, n, lo) {
+  if ((NFLAGS(e)) & NF_FV) == 0 { return e; }
+  tab_clear(T_IX, 8, 4);
+  st I_M, IXM_REFV; st I_A1, p; st I_A2, n; st I_A3, lo;
+  return ix_go(e, 0);
+}
+// [eraseFVarTys]
+fun ix_erase(e) {
+  if ((NFLAGS(e)) & NF_FV) == 0 { return e; }
+  tab_clear(T_IX, 8, 4);
+  st I_M, IXM_ERASE;
+  return ix_go(e, 0);
+}
+// [targetAbs p.memberNames lvls holes]
+fun ix_tabs(e, holes, lvls) {
+  tab_clear(T_IX, 8, 4);
+  st I_M, IXM_TABS; st I_A1, holes; st I_A2, lvls;
+  return ix_go(e, 0);
+}
+// [replaceApps (nestCanonSub names us n) 0 n]; names = the nn names at np (np = 0: the members)
+fun ix_rapp(e, us, n, np, nn) {
+  tab_clear(T_IX, 8, 4);
+  st I_M, IXM_RAPP; st I_A1, us; st I_A2, n; st I_A4, np; st I_A5, nn;
+  return ix_go(e, 0);
+}
+// the block's recursors replaced by their shadow constants
+fun ix_shadow(e) {
+  tab_clear(T_IX, 8, 4);
+  st I_M, IXM_SHADOW;
+  return ix_go(e, 0);
+}
+
+// [openPisAtFvars] as far as the type has Pis, at most n: the fvars at out; returns the body after
+// the binders opened, their number in I_R0.  The domains are instantiated in one pass each (equal to
+// con-leche's chain of instantiate1 with closed fvars).
+fun ix_open_max(n, ty, i, out) {
+  var done = 0;
+  while 1 {
+    if n == 0 { break; }
+    var rv = xalloc(n << 2);
+    var j = 0; var t = ty;
+    while j <+ n {
+      if (NTAG(t)) != N_PI { break; }
+      var d = ix_instl(NA(t), rv + ((n - j) << 2), j);
+      var fv = xo_fvar(i + j, d);
+      st32 out + (j << 2), fv; st32 rv + (((n - 1) - j) << 2), fv;
+      t = NB(t); j = j + 1;
+    }
+    if j == 0 { break; }
+    ty = ix_instl(t, rv + ((n - j) << 2), j);
+    done = done + j;
+    // (a body that became a Pi only by the instantiation: go on from it)
+    n = n - j; i = i + j; out = out + (j << 2);
+  }
+  st I_R0, done;
+  return ty;
+}
+// [openPisAtFvars n ty i]: the n fvars at out; returns the opened body or 0
+fun ix_open_pis(n, ty, i, out) {
+  var r = ix_open_max(n, ty, i, out);
+  if (ld64 I_R0) != n { return 0; }
+  return r;
+}
+// the same, but the binders are instantiated with the n GIVEN terms at args (telescope order); the
+// instantiated domains go to out (if out != 0)  [targetPiDomsWith; instPisWith when out = 0].
+// Returns the instantiated body, or 0 if there are fewer than n Pis.
+fun ix_inst_pis(n, ty, args, out) {
+  while 1 {
+    if n == 0 { return ty; }
+    var rv = xalloc(n << 2);
+    var j = 0; var t = ty;
+    while j <+ n {
+      if (NTAG(t)) != N_PI { break; }
+      if out { var d = ix_instl(NA(t), rv + ((n - j) << 2), j); st32 out + (j << 2), d; }
+      st32 rv + (((n - 1) - j) << 2), ld32 (args + (j << 2));
+      t = NB(t); j = j + 1;
+    }
+    if j == 0 { return 0; }
+    ty = ix_instl(t, rv + ((n - j) << 2), j);
+    if j == n { return ty; }
+    n = n - j; args = args + (j << 2);
+    if out { out = out + (j << 2); }
+  }
+  return 0;
+}
+// [closeTelescope (pre ++ doms) 0 body] (tag N_PI) / [closeLams]: the first np domains are given
+// CLOSED already at cpre (domain j abstracted over the fvars below j), the nd further ones at doms.
+fun ix_close(tag, cpre, np, doms, nd, body) {
+  var r = xo_absr(body, 0, np + nd, 0);
+  var j = nd;
+  while j {
+    j = j - 1;
+    var d = xo_absr(ld32 (doms + (j << 2)), 0, np + j, 0);
+    r = nd_mk(tag, d, r, 0);
+  }
+  j = np;
+  while j { j = j - 1; r = nd_mk(tag, ld32 (cpre + (j << 2)), r, 0); }
+  return r;
+}
+// the types (annotations) of the n fvars at p, as a new array
+fun ix_fv_types(p, n) {
+  var a = xalloc(n << 2); var i = 0;
+  while i <+ n { st32 a + (i << 2), NB(ld32 (p + (i << 2))); i = i + 1; }
+  return a;
+}
+// [mkAppN (mkAppN f a) b]
+fun ix_apps2(f, a, na, b, nb) {
+  f = xo_apps(f, a, na);
+  return xo_apps(f, b, nb);
+}
+
+// [Expr.depth] (memo T_IX2, keys node | 1 << 60)
+fun ix_depth_go(e) {
+  var tag = NTAG(e);
+  if tag <+ N_APP { return 1; }
+  if tag >=+ N_NAT { if tag != N_PROJ { return 1; } }
+  if tag == N_FVAR { return 1; }
+  var key = e | 0x1000000000000000;
+  var m = tab_get(T_IX2, key);
+  if m { return m; }
+  var r = 0;
+  if tag == N_PROJ { r = ix_depth_go(NB(e)); }
+  else {
+    r = ix_depth_go(NA(e));
+    var y = ix_depth_go(NB(e));
+    if y >+ r { r = y; }
+    if tag == N_LET { y = ix_depth_go(NC(e)); if y >+ r { r = y; } }
+  }
+  r = r + 1;
+  tab_put(T_IX2, key, r);
+  return r;
+}
+fun ix_depth(e) {
+  tab_clear(T_IX2, 8, 4);
+  return ix_depth_go(e);
+}
+// [Expr.lvlEq a b] (memo T_IX2 on the pair, valid within one top-level call)
+fun ix_lvleq_go(a, b) {
+  if a == b { return 1; }
+  var tag = NTAG(a);
+  if tag != (NTAG(b)) { return 0; }
+  if tag == N_SORT { return lv_eq(NA(a), NA(b)); }
+  if tag == N_CONST {
+    if (NA(a)) != (NA(b)) { return 0; }
+    return lvs_eq(NB(a), NB(b));
+  }
+  if tag <+ N_APP { return 0; }
+  if tag >=+ N_NAT { if tag != N_PROJ { return 0; } }
+  if tag == N_FVAR { return 0; }
+  if (b - N0) >=+ 0x10000000 { throw Err E_CAP; }
+  var key = a | ((b - N0) << 32);
+  var m = tab_get(T_IX2, key);
+  if m { return m - 1; }
+  var r = 0;
+  if tag == N_PROJ {
+    if (NA(a)) == (NA(b)) { if (NC(a)) == (NC(b)) { r = ix_lvleq_go(NB(a), NB(b)); } }
+  } else {
+    r = ix_lvleq_go(NA(a), NA(b));
+    if r { r = ix_lvleq_go(NB(a), NB(b)); }
+    if r { if tag == N_LET { r = ix_lvleq_go(NC(a), NC(b)); } }
+  }
+  tab_put(T_IX2, key, r + 1);
+  return r;
+}
+fun ix_lvleq(a, b) {
+  if a == b { return 1; }
+  tab_clear(T_IX2, 8, 4);
+  return ix_lvleq_go(a, b);
+}
+// the last component of the name c is the string of the len bytes w (len <= 8)
+fun ix_name_is(c, len, w) {
+  var w0 = FE_NMW0(c);
+  if (w0 >>> 32) != len { return 0; }
+  var a = (FE_NMW1(c)) & 0xFFFFFFFFFFFF;
+  var i = 0;
+  while i <+ len { if (ld8 (a + i)) != ((w >>> (i << 3)) & 255) { return 0; } i = i + 1; }
+  return 1;
+}
+fun ix_name_prefix(c) { return (FE_NMW0(c)) & 0xFFFFFFFF; }
+// the last component of c is "rec_<decimal x>"
+fun ix_name_rec_n(c, x) {
+  var w0 = FE_NMW0(c);
+  var len = w0 >>> 32;
+  if len == 0xFFFFFFFF { return 0; }
+  if len <+ 5 { return 0; }
+  var a = (FE_NMW1(c)) & 0xFFFFFFFFFFFF;
+  if (ld32 a) != 0x5F636572 { return 0; }
+  // the digits of x, from the end
+  var i = len;
+  while 1 {
+    if i <=+ 4 { return 0; }
+    i = i - 1;
+    var q = 0; var y = x;
+    while y >=+ 10 { y = y - 10; q = q + 1; }
+    if (ld8 (a + i)) != (48 + y) { return 0; }
+    x = q;
+    if x == 0 { break; }
+  }
+  return i == 4;
+}
+// a fresh constant id no input can name (a SHADOW constant: see 70_rk_base.pk)
+fun ind_fresh_const() {
+  var id = ld64 G_NAMEN;
+  if id >=+ 0x08000000 { throw Err E_CAP; }
+  st FE_NMR + (id << 4), 0; st FE_NMR + (id << 4) + 8, 0;
+  st G_NAMEN, id + 1;
+  return id;
+}

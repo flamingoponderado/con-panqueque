@@ -1,0 +1,852 @@
+// Records.  Theorems, safe definitions and non-unsafe opaques at a name that is not special are
+// CHECKED: front-door checks, then the engine's nm_check, then installed.  Every other record is
+// TRUSTED: parsed and installed as the engine needs it, with no check of its own.
+
+// ---- the pins slice's memory and name cells (src/74_pin*.pk).  PINB = XOB + 16 GiB (60_xo.pk).
+//   PINB + 8 k           name cells (name ids, set once at start by fe_wintern)
+//   PN_WID               u32 per watch entry: its name id
+//   PT_*                 pin tables (74_pin3_aux.pk)
+//   AUXB + k GiB         auxiliary stream k, mapped by the runtime (rt/ffi.c); its length in G_AUXLEN(k)
+#define PINB    (GLOB + 216 * GIB)
+#define PN_WID  (PINB + 0x10000)
+#define AUXB    (GLOB + 220 * GIB)
+#define FE_AUX  (GLOB + 0x820)     // mode of the auxiliary stream being read (0: the input)
+#define FE_WTN0 (GLOB + 0x828)     // number of watch entries (FE_WTN is 0 once they are interned)
+#macro G_AUXLEN(k) (GLOB + 0x800 + (k << 3))
+#define FE_AUX_X 900000000        // first expression index of the pin stream (tools/gen_pins.py)
+#define FE_AUX_N 240000000        // its name indices start after this
+#define FE_AUX_L 110000000        // its level indices start after this
+#define PK_PHASE (GLOB + 0x648)   // = FE_PHASE (70_rk_base.pk, defined after this file)
+#define PK_DECLINE 17             // = E_DECLINE (60_xo.pk)
+#define PB_RULES 0x4000000
+#define PB_TMPC  0x8000000
+#define PB_LIST  0xC000000
+#define PB_CUR   (PINB + 2 * GIB)
+#macro PB_PIN(k) (PINB + GIB + (k << 28))
+#macro PBROW(base, i) (base + 64 + (i << 6))
+#define P_NAT_PRED   (PINB + 0x000)
+#define P_NAT_REC    (PINB + 0x008)
+#define P_EQ_REFL    (PINB + 0x010)
+#define P_EQ_REC     (PINB + 0x018)
+#define P_EMPTY_REC  (PINB + 0x020)
+#define P_FALSE_REC  (PINB + 0x028)
+#define P_QUOT_SOUND (PINB + 0x030)
+#define P_UTF8ENC    (PINB + 0x038)
+#define P_BA_VALID   (PINB + 0x040)
+#define P_BITVEC     (PINB + 0x048)
+#define P_FIN        (PINB + 0x050)
+#define P_UINT32     (PINB + 0x058)
+#define P_PROPEXT    (PINB + 0x060)
+#define P_CLASSICAL  (PINB + 0x068)
+#define P_CHOICE     (PINB + 0x070)
+#define P_IFF        (PINB + 0x078)
+#define P_IFF_INTRO  (PINB + 0x080)
+#define P_IFF_REC    (PINB + 0x088)
+#define P_NONEMPTY   (PINB + 0x090)
+#define P_NONEMPTY_INTRO (PINB + 0x098)
+#define P_NONEMPTY_REC (PINB + 0x0A0)
+#define P_TRUE       (PINB + 0x0A8)
+#define P_TRUE_INTRO (PINB + 0x0B0)
+#define P_LEAN       (PINB + 0x0B8)
+#define P_TRUSTC     (PINB + 0x0C0)
+#define P_REDNAT     (PINB + 0x0C8)
+#define P_REDBOOL    (PINB + 0x0D0)
+#define P_OFREDNAT   (PINB + 0x0D8)
+#define P_OFREDBOOL  (PINB + 0x0E0)
+#define P_R_TC       (PINB + 0x0E8)
+#define P_R_PIN      (PINB + 0x0F0)
+#define P_R_PROOF    (PINB + 0x0F8)
+#define P_R_TPIN     (PINB + 0x100)
+#define P_R_VAL      (PINB + 0x108)
+#define K_OPAQUE 7        // record kinds beyond the constant kinds (rk_decl_begin / rk_decl_end)
+#define K_QUOT 8
+
+// ---- slow-path readers (cursor returned in FE_Q)
+fun fe_rd_arr(q, out) {
+  if (ld8 q) != 91 { return fe_bad(q); }
+  q = q + 1;
+  if (ld8 q) == 93 { st FE_Q, q + 1; return 0; }
+  var k = 0;
+  while 1 {
+    var v = fe_rd_u64(q); q = ld64 FE_Q;
+    if v >=+ 0x40000000 { return fe_bad(q); }
+    st32 out + (k << 2), v; k = k + 1;
+    if k >=+ 0x1000000 { throw Err E_CAP; }
+    var c = ld8 q;
+    if c == 44 { q = q + 1; } else { if c == 93 { break; } return fe_bad(q); }
+  }
+  st FE_Q, q + 1;
+  return k;
+}
+fun fe_rd_bool(q) {
+  if (ld8 q) == 116 {
+    @LIT(q, "true", return fe_bad(q);)
+    st FE_Q, q; return 1;
+  }
+  @LIT(q, "false", return fe_bad(q);)
+  st FE_Q, q; return 0;
+}
+// export name indices at p -> name ids, in place
+fun fe_map_names(p, n) {
+  var nn = ld64 FE_NNM; var e = p + (n << 2);
+  while p <+ e {
+    var x = ld32 p;
+    if x >=+ nn { return fe_bad(ld64 FE_CUR); }
+    st32 p, ld32 (FE_NMX + (x << 2));
+    p = p + 4;
+  }
+  return 0;
+}
+fun fe_name_of(ni) {
+  if ni >=+ (ld64 FE_NNM) { return fe_bad(ld64 FE_CUR); }
+  var c = ld32 (FE_NMX + (ni << 2));
+  if c == 0 { return fe_bad(ld64 FE_CUR); }
+  return c;
+}
+// the node of an export expression index.  While a record is read in phase 1 the (index, node)
+// pairs are kept with the record (rk_xnote); in phase 3 they are read back from there (rk_xreplay):
+// the index map FE_XI is not needed after phase 1.
+fun fe_expr_of(i) {
+  var m = ld64 RK_XMODE;
+  if m == 3 { return rk_xreplay(i); }
+  if i >=+ (ld64 FE_NIE) { return fe_bad(ld64 FE_CUR); }
+  var n = ld32 (FE_XI + (i << 2));
+  if m == 1 { rk_xnote(i, n); }
+  return n;
+}
+
+// ---- fold positions of the released checker (the hybrid, docs/HYBRID.md).  Its fold runs over the
+// five prelude slots (Eq, Nat, Empty, False, Bool: the first record of the stream that declares the
+// name, moved there) and then the other records in stream order.  FE_RSLOT = the slot the current
+// record takes (>= 5: none), FE_PTAKEN = the slots taken, FE_NPICK = records moved so far.
+#define FE_PTAKEN (GLOB + 0x4D0)
+#define FE_NPICK  (GLOB + 0x4D8)
+#define FE_RSLOT  (GLOB + 0x4E0)
+#define FE_PK_EQ    (GLOB + 0x4E8)
+#define FE_PK_EMPTY (GLOB + 0x4F0)
+#define FE_PK_FALSE (GLOB + 0x4F8)
+#define FE_PK_BOOL  (GLOB + 0x500)
+fun fe_pk(c) {
+  var t = ld64 FE_PTAKEN; var s = ld64 FE_RSLOT;
+  if c == (ld64 FE_PK_EQ) { if (t & 1) == 0 { s = 0; } }
+  if c == (ld64 G_P_NAT) { if (t & 2) == 0 { if s >+ 1 { s = 1; } } }
+  if c == (ld64 FE_PK_EMPTY) { if (t & 4) == 0 { if s >+ 2 { s = 2; } } }
+  if c == (ld64 FE_PK_FALSE) { if (t & 8) == 0 { if s >+ 3 { s = 3; } } }
+  if c == (ld64 FE_PK_BOOL) { if (t & 16) == 0 { if s >+ 4 { s = 4; } } }
+  st FE_RSLOT, s;
+  return 0;
+}
+// ---- the common part of an installed constant: fresh name, type, level-parameter names (name ids
+// at lpp), syntactic Pi arity, residual sort.  Returns the end of the type's Pi telescope.
+fun fe_inst(c, kind, flags, ty, val, lpp, nlp) {
+  var r = c_row(c);
+  if (ld8 r) != 0 { throw Err E_FRONT; }
+  fe_pk(c);
+  var lps = ll_mk(lpp, nlp, 1);
+  var ar = 0; var x = ty;
+  while (NTAG(x)) == N_PI { ar = ar + 1; x = NB(x); }
+  var rs = NONE32;
+  if (NTAG(x)) == N_SORT { rs = NA(x); }
+  st8 r + 1, flags; st8 r + 2, 0;
+  st32 r + 4, ty; st32 r + 8, val; st32 r + 12, lps; st32 r + 16, nlp; st32 r + 20, ar; st32 r + 24, rs;
+  st8 r, kind;
+  return x;
+}
+
+// ---- front door
+fun fe_xrng(n) {
+  var rng = NRNG(n);
+  if rng != 65535 { return rng; }
+  var m = tab_get(T_FE_RW, n);
+  if m { return m - 1; }
+  var tag = NTAG(n); var r = 0;
+  if tag == N_BVAR { r = (NA(n)) + 1; }
+  if tag == N_PROJ { r = fe_xrng(NB(n)); }
+  if tag >=+ N_APP { if tag <=+ N_LET {
+    r = fe_xrng(NA(n));
+    var y = fe_xrng(NB(n));
+    if tag == N_LET {
+      var z = fe_xrng(NC(n));
+      if z { z = z - 1; }
+      if z >+ r { r = z; }
+    } else { if tag != N_APP { if y { y = y - 1; } } }
+    if y >+ r { r = y; }
+  } }
+  if r >+ 0xFFFFFFF0 { r = 0xFFFFFFF0; }
+  tab_put(T_FE_RW, n, r + 1);
+  return r;
+}
+// the node has a loose bound variable (the stored range saturates at 65535: then walk)
+fun fe_loose(n) {
+  var rng = NRNG(n);
+  if rng != 65535 { return rng; }
+  var r = fe_xrng(n);
+  tab_clear(T_FE_RW, 6, 4);
+  return r;
+}
+// every level parameter of the node is among the nlp name ids at lpp
+fun fe_within(n, lpp, nlp) {
+  var ps = FE_PS(n);
+  if ps == 0 { return 1; }
+  var a = FE_PSP + ((ld32 (FE_PSI + (ps << 3))) << 2);
+  var e = a + ((ld32 (FE_PSI + (ps << 3) + 4)) << 2);
+  var le = lpp + (nlp << 2);
+  while a <+ e {
+    var x = ld32 a; var p = lpp; var found = 0;
+    while p <+ le { if (ld32 p) == x { found = 1; break; } p = p + 4; }
+    if found == 0 { return 0; }
+    a = a + 4;
+  }
+  return 1;
+}
+// every constant below n is declared and every literal has its support constants (cached in NF_OK:
+// the environment only grows)
+fun fe_deps_ok(n) {
+  var w1 = ld64 ((n << 4) + 8);
+  if (w1 & (NF_OK << 40)) != 0 { return 1; }
+  st FE_OKWALK, (ld64 FE_OKWALK) + 1;
+  var tag = (w1 >>> 32) & 255; var r = 0;
+  if tag == N_APP {
+    // (the common case: a child already known to resolve costs no call)
+    var x = NA(n); r = 1;
+    if ((ld64 ((x << 4) + 8)) & (NF_OK << 40)) == 0 { r = fe_deps_ok(x); }
+    if r { x = NB(n); if ((ld64 ((x << 4) + 8)) & (NF_OK << 40)) == 0 { r = fe_deps_ok(x); } }
+    if r { st8 (n << 4) + 13, (NFLAGS(n)) | NF_OK; }
+    return r;
+  }
+  if tag <+ N_CONST { r = 1; }
+  if tag == N_CONST { if CKIND(NA(n)) { r = 1; } }
+  if tag == N_PROJ { if CKIND(NA(n)) { r = fe_deps_ok(NB(n)); } }
+  if tag >=+ N_APP { if tag <=+ N_LET {
+    r = fe_deps_ok(NA(n));
+    if r { r = fe_deps_ok(NB(n)); }
+    if r { if tag == N_LET { r = fe_deps_ok(NC(n)); } }
+  } }
+  if tag >=+ N_NAT { if tag <=+ N_BYTES {
+    var k = 0;
+    if tag == N_BYTES { k = 1; }
+    if tag == N_STR { k = 2; }
+    r = fe_lits(k);
+  } }
+  if r { st8 (n << 4) + 13, (NFLAGS(n)) | NF_OK; }
+  return r;
+}
+// The same flag for the nodes up to `upto`, by one pass in id order from where the last pass ended
+// (children have smaller ids, and the nodes of a record lie just below its roots in the stream), so
+// that fe_deps_ok of a record's roots finds its answer.  A pure cache: NF_OK is set only where
+// fe_deps_ok would set it now, and the environment only grows.  A node that does not resolve yet
+// is left to fe_deps_ok.  No pass over more than 2^22 nodes at once (a record moved far forward).
+#define FE_OKSW (GLOB + 0x590)
+fun fe_ok_sweep(upto) {
+  var n = ld64 FE_OKSW;
+  if n <+ (N0 + 1) { n = N0 + 1; }
+  if upto <+ n { return 0; }
+  if (upto - n) >+ 0x400000 { return 0; }
+  st FE_OKSW, upto + 1;
+  var ok = NF_OK << 40;
+  while n <=+ upto {
+    var w1 = ld64 ((n << 4) + 8);
+    if (w1 & ok) == 0 {
+      var tag = (w1 >>> 32) & 255;
+      if (tag == N_APP) | (tag == N_LAM) | (tag == N_PI) {
+        var w0 = ld64 (n << 4);
+        var x = ld64 (((w0 & 0xFFFFFFFF) << 4) + 8);
+        var y = ld64 (((w0 >>> 32) << 4) + 8);
+        if (x & y & ok) != 0 { st (n << 4) + 8, w1 | ok; }
+      } else { fe_deps_ok(n); }
+    }
+    n = n + 1;
+  }
+  return 0;
+}
+fun fe_fail(e, c, kind) {
+  @instr(0, 0, FE_T1, 8);
+  if kind == K_OPAQUE { kind = K_AX; }
+  st FE_VB, c; st FE_VB + 8, kind; st FE_VB + 16, e; st FE_VB + 24, ld64 FE_NREC;
+  if (ld64 FE_KEEP) == 0 { throw Err e; }
+  if e == E_CAP { throw Err e; }
+  if e == E_INTERNAL { throw Err e; }
+  @femsg(GLOB, 2, FE_VB, 32);
+  if (ld64 FE_NFAIL) == 0 { st FE_FAIL1, e; st FE_FAIL1 + 8, ld64 FE_NREC; }
+  st FE_NFAIL, (ld64 FE_NFAIL) + 1;
+  return 0;
+}
+// a thm / def / opaque record: kind K_THM / K_DEFN / K_OPAQUE; level parameters (export name indices)
+// at FE_SCR2.  uns: the parser declines the record (ExportC.lean `declOfF`: an unsafe opaque, a
+// definition whose safety is not "safe"), after the name, the type and the level parameters were
+// looked up and before the value is.  The checks and the install are pk_value (src/74_pin2_val.pk).
+fun fe_decl(kind, uns, ni, tyi, vli, nlp, rank, flags) {
+  var c = fe_name_of(ni);
+  var ty = fe_expr_of(tyi);
+  fe_map_names(FE_SCR2, nlp);
+  if (ld64 FE_AUX) != 0 { var v = fe_expr_of(vli); return pa_value(c, ty, v, nlp); }
+  if uns { throw Err PK_DECLINE; }
+  var vl = fe_expr_of(vli);
+  if (ld64 PK_PHASE) == 1 { rk_note_name(c); rk_note_expr(ty); rk_note_expr(vl); return 0; }
+  st FE_ISNAT, 1;
+  st FE_NCHK, (ld64 FE_NCHK) + 1;
+  if (ld64 FE_TRACE) != 0 { st FE_VB, c; st FE_VB + 8, kind; if kind == K_OPAQUE { st FE_VB + 8, K_AX; } @femsg(GLOB, 1, FE_VB, 32); }
+  var e = 0; var r = 0;
+  try r = pk_value(c, ty, vl, kind, FE_SCR2, nlp, rank, flags) catch Err => e { return fe_fail(e, c, kind); }
+  return 0;
+}
+
+// {"thm":{"all":[..],"levelParams":[..],"name":N,"type":T,"value":V}}
+fun fe_r_thm(p) {
+  var q = p;
+  @LIT(q, "{\"thm\":{\"all\":", return fe_bad(p);)
+  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
+  @LIT(q, ",\"levelParams\":", return fe_bad(p);)
+  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
+  @LIT(q, ",\"name\":", return fe_bad(p);)
+  var ni = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"type\":", return fe_bad(p);)
+  var ty = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"value\":", return fe_bad(p);)
+  var vl = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, "}}\n", return fe_bad(p);)
+  fe_decl(K_THM, 0, ni, ty, vl, nlp, 0, 0);
+  return q;
+}
+// {"def":{"all":[..],"hints":"abbrev"|"opaque"|{"regular":H},"levelParams":[..],"name":N,
+//         "safety":"safe"|"unsafe"|"partial","type":T,"value":V}}
+fun fe_r_def(p) {
+  var q = p;
+  @LIT(q, "{\"def\":{\"all\":", return fe_bad(p);)
+  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
+  @LIT(q, ",\"hints\":", return fe_bad(p);)
+  var rank = 0; var flags = 0;
+  if (ld8 q) == 123 {
+    @LIT(q, "{\"regular\":", return fe_bad(p);)
+    rank = fe_rd_u64(q); q = ld64 FE_Q;
+    rank = rank + 1; flags = CF_REGULAR;
+    @LIT(q, "}", return fe_bad(p);)
+  } else {
+    if (ld8 (q + 1)) == 97 {
+      @LIT(q, "\"abbrev\"", return fe_bad(p);)
+      rank = 0xFFFFFFFFFFFFFFFF;
+    } else {
+      @LIT(q, "\"opaque\"", return fe_bad(p);)
+    }
+  }
+  @LIT(q, ",\"levelParams\":", return fe_bad(p);)
+  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
+  @LIT(q, ",\"name\":", return fe_bad(p);)
+  var ni = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"safety\":\"", return fe_bad(p);)
+  var uns = 1;
+  if (ld8 q) == 115 {
+    @LIT(q, "safe\"", return fe_bad(p);)
+    uns = 0;
+  } else {
+    if (ld8 q) == 117 {
+      @LIT(q, "unsafe\"", return fe_bad(p);)
+    } else {
+      @LIT(q, "partial\"", return fe_bad(p);)
+    }
+  }
+  @LIT(q, ",\"type\":", return fe_bad(p);)
+  var ty = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"value\":", return fe_bad(p);)
+  var vl = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, "}}\n", return fe_bad(p);)
+  fe_decl(K_DEFN, uns, ni, ty, vl, nlp, rank, flags);
+  return q;
+}
+// {"opaque":{"all":[..],"isUnsafe":B,"levelParams":[..],"name":N,"type":T,"value":V}}
+fun fe_r_opaque(p) {
+  var q = p;
+  @LIT(q, "{\"opaque\":{\"all\":", return fe_bad(p);)
+  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
+  @LIT(q, ",\"isUnsafe\":", return fe_bad(p);)
+  var uns = fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"levelParams\":", return fe_bad(p);)
+  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
+  @LIT(q, ",\"name\":", return fe_bad(p);)
+  var ni = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"type\":", return fe_bad(p);)
+  var ty = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"value\":", return fe_bad(p);)
+  var vl = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, "}}\n", return fe_bad(p);)
+  fe_decl(K_OPAQUE, uns, ni, ty, vl, nlp, 0, 0);
+  return q;
+}
+// {"axiom":{"isUnsafe":B,"levelParams":[..],"name":N,"type":T}}
+// {"quot":{"kind":"type"|"ctor"|"lift"|"ind","levelParams":[..],"name":N,"type":T}}
+// The checks and the installs are pk_axiom (src/74_pin1_ax.pk): con-leche's `.axiomDecl` arm and
+// `checkQuotRecord`.  A quot record is installed as con-leche's `quotAt` gives it:
+//   Quot       K_IND, no parameters / indices / constructors, no flags
+//   Quot.mk    K_CTOR, 2 parameters, 1 field, of Quot
+//   Quot.lift  K_REC, CMI = CRP = 5, one rule (Quot.mk, 1 field, body  bvar 2 (bvar 0), fire 2,
+//              levels [param u], u the record's first level parameter)
+//   Quot.ind   K_REC, CMI = CRP = 4, one rule (Quot.mk, 1 field, body  bvar 1 (bvar 0), fire 2, [param u])
+//   Quot.sound (an axiom record) K_AX
+// one rule of a quotient recursor c; f = the index of the function variable in the body; u = the
+// name id of the record's first level parameter
+fun fe_quot_rule(c, mi, f, u) {
+  var x = nd_mk(N_BVAR, f, 0, 0);
+  var y = nd_mk(N_BVAR, 0, 0, 0);
+  var b = nd_mk(N_APP, x, y, 0);
+  var l = lv_mk(L_PARAM, u, 0);
+  st32 FE_ARG, l;
+  var ls = ll_mk(FE_ARG, 1, 0);
+  var r0 = ld64 G_RLN;
+  if (r0 + 1) >=+ 0x02000000 { throw Err E_CAP; }
+  var r = RLB + (r0 << 5);
+  st r + 16, 0; st r + 24, 0;
+  st32 r, ld64 FE_QUOT_MK; st32 r + 4, 1; st32 r + 8, b; st32 r + 12, 2; st32 r + 16, ls;
+  st G_RLN, r0 + 1;
+  r = c_row(c);
+  st32 r + 48, mi; st32 r + 52, mi; st32 r + 72, r0; st32 r + 76, 1;
+  return 0;
+}
+fun fe_r_axiom(p, quot) {
+  var q = p; var qk = 4; var uns = 0;
+  if quot {
+    @LIT(q, "{\"quot\":{\"kind\":\"", return fe_bad(p);)
+    var w = (LDU(q)) & 0xFFFFFFFF;
+    if w == @W("type") { q = q + 4; qk = 0; } else {
+      if w == @W("ctor") { q = q + 4; qk = 1; } else {
+        if w == @W("lift") { q = q + 4; qk = 2; } else {
+          @LIT(q, "ind", return fe_bad(p);)
+          qk = 3;
+        }
+      }
+    }
+    @LIT(q, "\"", return fe_bad(p);)
+  } else {
+    @LIT(q, "{\"axiom\":{\"isUnsafe\":", return fe_bad(p);)
+    uns = fe_rd_bool(q); q = ld64 FE_Q;
+  }
+  @LIT(q, ",\"levelParams\":", return fe_bad(p);)
+  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
+  @LIT(q, ",\"name\":", return fe_bad(p);)
+  var ni = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"type\":", return fe_bad(p);)
+  var ty = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, "}}\n", return fe_bad(p);)
+  var c = fe_name_of(ni);
+  ty = fe_expr_of(ty);
+  fe_map_names(FE_SCR2, nlp);
+  if (ld64 FE_AUX) != 0 { pa_axiom(c, ty, nlp); return q; }
+  // ExportC.lean `declOfF`: an unsafe axiom is declined (after its name, type and level parameters)
+  if uns { throw Err PK_DECLINE; }
+  if (ld64 PK_PHASE) == 1 { rk_note_name(c); rk_note_expr(ty); return q; }
+  st FE_NCHK, (ld64 FE_NCHK) + 1;
+  var e = 0; var r = 0;
+  try r = pk_axiom(c, ty, FE_SCR2, nlp, qk) catch Err => e { fe_fail(e, c, K_AX); }
+  return q;
+}
+
+// ---- inductive blocks: fe/4ind.pkt (reader) and src/72_ind*.pk (checker)
+
+// ---- (pins slice) the RAW block of an inductive record: what con-leche's parser makes of it
+// (ExportC.lean `indBlockOfF`: types ++ constructors in the order their types list them ++ recursors),
+// read without installing anything.  Used for the pinned basis blocks (the auxiliary stream
+// pins/basis.ndjson) and for the block of the record being checked (basisNamesOk, and the names
+// given to rk_decl_begin / rk_decl_end by the hook in fe_r_ind).
+//   base + 0   n constants; + 8 types; + 16 constructors; + 24 recursors; + 32 rule triples;
+//          + 40  1 if every listed constructor has its record and every record is listed
+//   rows  64 B at base + 64 + 64 i:  kind u32 (K_IND / K_CTOR / K_REC), name u32, lps (name list) u32,
+//         nlps u32, type u32, a u32 (ctor numParams / rec majorIdx), b u32 (ctor numFields / rec
+//         rulePrefix), isK u32, T u32 (ctor: the type that lists it), nrules u32, first rule u32
+//   rules 12 B at base + PB_RULES + 12 j: ctor u32, nfields u32, rhs u32
+fun pb_ctor(q, row) {
+  @LIT(q, "{\"cidx\":", return fe_bad(q);)
+  fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"induct\":", return fe_bad(q);)
+  fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"isUnsafe\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
+  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
+  @LIT(q, ",\"name\":", return fe_bad(q);)
+  var ni = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numFields\":", return fe_bad(q);)
+  var nf = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numParams\":", return fe_bad(q);)
+  var np = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"type\":", return fe_bad(q);)
+  var ty = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, "}", return fe_bad(q);)
+  if (nf | np) >=+ 0x40000000 { return fe_bad(q); }
+  var c = fe_name_of(ni);
+  ty = fe_expr_of(ty);
+  fe_map_names(FE_SCR2, nlp);
+  var lps = ll_mk(FE_SCR2, nlp, 1);
+  st32 row, K_CTOR; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
+  st32 row + 20, np; st32 row + 24, nf; st32 row + 28, 0; st32 row + 32, 0; st32 row + 36, 0; st32 row + 40, 0;
+  return q;
+}
+fun pb_rec(q, row, base) {
+  @LIT(q, "{\"all\":", return fe_bad(q);)
+  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
+  @LIT(q, ",\"isUnsafe\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"k\":", return fe_bad(q);)
+  var isk = fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
+  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
+  @LIT(q, ",\"name\":", return fe_bad(q);)
+  var ni = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numIndices\":", return fe_bad(q);)
+  var nidx = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numMinors\":", return fe_bad(q);)
+  var rp = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numMotives\":", return fe_bad(q);)
+  { var x = fe_rd_u64(q); q = ld64 FE_Q; rp = rp + x; };
+  @LIT(q, ",\"numParams\":", return fe_bad(q);)
+  { var x = fe_rd_u64(q); q = ld64 FE_Q; rp = rp + x; };
+  if (rp | nidx) >=+ 0x40000000 { return fe_bad(q); }
+  @LIT(q, ",\"rules\":[", return fe_bad(q);)
+  var r0 = ld64 (base + 32); var nr = 0;
+  if (ld8 q) != 93 {
+    while 1 {
+      var t = base + PB_RULES + (((r0 + nr) << 3) + ((r0 + nr) << 2));
+      @LIT(q, "{\"ctor\":", return fe_bad(q);)
+      var x = fe_rd_u64(q); q = ld64 FE_Q;
+      x = fe_name_of(x);
+      st32 t, x;
+      @LIT(q, ",\"nfields\":", return fe_bad(q);)
+      x = fe_rd_u64(q); q = ld64 FE_Q;
+      if x >=+ 0x40000000 { return fe_bad(q); }
+      st32 t + 4, x;
+      @LIT(q, ",\"rhs\":", return fe_bad(q);)
+      x = fe_rd_u64(q); q = ld64 FE_Q;
+      x = fe_expr_of(x);
+      st32 t + 8, x;
+      @LIT(q, "}", return fe_bad(q);)
+      nr = nr + 1;
+      if (r0 + nr) >=+ 0x400000 { throw Err E_CAP; }
+      if (ld8 q) == 44 { q = q + 1; } else { break; }
+    }
+  }
+  st base + 32, r0 + nr;
+  @LIT(q, "],\"type\":", return fe_bad(q);)
+  var ty = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, "}", return fe_bad(q);)
+  var c = fe_name_of(ni);
+  ty = fe_expr_of(ty);
+  fe_map_names(FE_SCR2, nlp);
+  var lps = ll_mk(FE_SCR2, nlp, 1);
+  st32 row, K_REC; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
+  st32 row + 20, rp + nidx; st32 row + 24, rp; st32 row + 28, isk; st32 row + 32, 0; st32 row + 36, nr; st32 row + 40, r0;
+  return q;
+}
+// a type record: its row, and its listed constructors (name ids) appended at base + PB_LIST
+// (per type: count u32, then the names); returns the cursor
+fun pb_type(q, row, base, lp) {
+  @LIT(q, "{\"all\":", return fe_bad(q);)
+  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
+  @LIT(q, ",\"ctors\":", return fe_bad(q);)
+  var nc = fe_rd_arr(q, FE_SCR3); q = ld64 FE_Q;
+  if (LDU(q + 1)) == @W("\"hasEta\"") {
+  @LIT(q, ",\"hasEta\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"hasLargeElim\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"hasProjections\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"isImpredicative\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"isK\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  }
+  @LIT(q, ",\"isRec\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  if (LDU(q + 1)) == @W("\"isRefle") {
+    @LIT(q, ",\"isReflexive\":", return fe_bad(q);)
+    fe_rd_bool(q); q = ld64 FE_Q;
+  }
+  @LIT(q, ",\"isUnsafe\":", return fe_bad(q);)
+  fe_rd_bool(q); q = ld64 FE_Q;
+  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
+  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
+  @LIT(q, ",\"name\":", return fe_bad(q);)
+  var ni = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numIndices\":", return fe_bad(q);)
+  fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numNested\":", return fe_bad(q);)
+  fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"numParams\":", return fe_bad(q);)
+  fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, ",\"type\":", return fe_bad(q);)
+  var ty = fe_rd_u64(q); q = ld64 FE_Q;
+  @LIT(q, "}", return fe_bad(q);)
+  var c = fe_name_of(ni);
+  ty = fe_expr_of(ty);
+  fe_map_names(FE_SCR2, nlp);
+  fe_map_names(FE_SCR3, nc);
+  var lps = ll_mk(FE_SCR2, nlp, 1);
+  st32 row, K_IND; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
+  st32 row + 20, 0; st32 row + 24, 0; st32 row + 28, 0; st32 row + 32, 0; st32 row + 36, 0; st32 row + 40, 0;
+  var l = ld64 lp;
+  if (l + (nc << 2) + 8) >=+ (base + PB_LIST + 0x4000000) { throw Err E_CAP; }
+  st32 l, nc;
+  { var k = 0; while k <+ nc { st32 l + 4 + (k << 2), ld32 (FE_SCR3 + (k << 2)); k = k + 1; } };
+  st lp, l + 4 + (nc << 2);
+  return q;
+}
+// {"inductive":{"ctors":[..],"recs":[..],"types":[..]}} at p -> the raw block at base; returns the cursor
+fun pb_block(p, base) {
+  var q = p;
+  st base, 0; st base + 8, 0; st base + 16, 0; st base + 24, 0; st base + 32, 0; st base + 40, 1;
+  @LIT(q, "{\"inductive\":{\"ctors\":[", return fe_bad(p);)
+  var nc = 0;
+  if (ld8 q) != 93 {
+    while 1 {
+      q = pb_ctor(q, base + PB_TMPC + (nc << 6)); nc = nc + 1;
+      if nc >=+ 0x100000 { throw Err E_CAP; }
+      if (ld8 q) == 44 { q = q + 1; } else { break; }
+    }
+  }
+  @LIT(q, "],\"recs\":[", return fe_bad(p);)
+  var nr = 0;
+  if (ld8 q) != 93 {
+    while 1 {
+      q = pb_rec(q, base + PB_TMPC + 0x2000000 + (nr << 6), base); nr = nr + 1;
+      if nr >=+ 0x80000 { throw Err E_CAP; }
+      if (ld8 q) == 44 { q = q + 1; } else { break; }
+    }
+  }
+  @LIT(q, "],\"types\":[", return fe_bad(p);)
+  var nt = 0;
+  st FE_VB, base + PB_LIST;
+  if (ld8 q) != 93 {
+    while 1 {
+      q = pb_type(q, PBROW(base, nt), base, FE_VB); nt = nt + 1;
+      if nt >=+ 0x10000 { throw Err E_CAP; }
+      if (ld8 q) == 44 { q = q + 1; } else { break; }
+    }
+  }
+  @LIT(q, "]}}\n", return fe_bad(p);)
+  // the constructors in the order the types list them (the records usually come in that order)
+  var n = nt; var ok = 1;
+  { var l = base + PB_LIST; var t = 0; var next = 0;
+    while t <+ nt {
+      var k = ld32 l; var j = 0;
+      while j <+ k {
+        var cn = ld32 (l + 4 + (j << 2)); var f = 0xFFFFFFFF;
+        if next <+ nc { if (ld32 (base + PB_TMPC + (next << 6) + 4)) == cn { f = next; } }
+        if f == 0xFFFFFFFF {
+          var i = 0;
+          while i <+ nc { if (ld32 (base + PB_TMPC + (i << 6) + 4)) == cn { f = i; break; } i = i + 1; }
+        }
+        if f == 0xFFFFFFFF { ok = 0; } else {
+          var src = base + PB_TMPC + (f << 6); var dst = PBROW(base, n);
+          if (ld32 (src + 32)) != 0 { ok = 0; }
+          st dst, ld64 src; st dst + 8, ld64 (src + 8); st dst + 16, ld64 (src + 16); st dst + 24, ld64 (src + 24);
+          st dst + 32, ld64 (src + 32); st dst + 40, ld64 (src + 40);
+          st32 dst + 32, ld32 (PBROW(base, t) + 4);
+          st32 src + 32, 1;
+          n = n + 1; next = f + 1;
+        }
+        j = j + 1;
+      }
+      l = l + 4 + (k << 2); t = t + 1;
+    } };
+  if (n - nt) != nc { ok = 0; }
+  st base + 16, n - nt;
+  { var i = 0;
+    while i <+ nr {
+      var src = base + PB_TMPC + 0x2000000 + (i << 6); var dst = PBROW(base, n);
+      st dst, ld64 src; st dst + 8, ld64 (src + 8); st dst + 16, ld64 (src + 16); st dst + 24, ld64 (src + 24);
+      st dst + 32, ld64 (src + 32); st dst + 40, ld64 (src + 40);
+      n = n + 1; i = i + 1;
+    } };
+  st base, n; st base + 8, nt; st base + 24, nr; st base + 40, ok;
+  return q;
+}
+
+// a record line of the auxiliary stream (FE_AUX = 1: pins/pins.ndjson): its meta line is skipped,
+// opaque / axiom records go through the ordinary readers, which hand them to pa_value / pa_axiom
+// (src/74_pin3_aux.pk), an inductive record is a pinned basis block
+fun pa_record(p) {
+  var w = LDU(p);
+  if w == @W("{\"meta\":") {
+    var e = ld64 FE_END; var q = p;
+    while (ld8 q) != 10 { q = q + 1; if q >=+ e { return fe_bad(p); } }
+    return q + 1;
+  }
+  if w == @W("{\"opaque") { return fe_r_opaque(p); }
+  if w == @W("{\"axiom\"") { return fe_r_axiom(p, 0); }
+  if w == @W("{\"induct") {
+    var k = pa_block();
+    return pb_block(p, PB_PIN(k));
+  }
+  return fe_bad(p);
+}
+// a record line (or the header); returns the start of the next line.  Phase 1 (the whole input is
+// read first): the record is validated and saved (rk_add); it is checked in phase 3 (rk_run).
+fun fe_rkind(w) {
+  if w == @W("{\"thm\":{") { return RK_THM; }
+  if w == @W("{\"def\":{") { return RK_DEF; }
+  if w == @W("{\"induct") { return RK_INDB; }
+  if w == @W("{\"opaque") { return RK_OPQ; }
+  if w == @W("{\"axiom\"") { return RK_AXM; }
+  if w == @W("{\"quot\":") { return RK_QUOT; }
+  return 0;
+}
+fun fe_rread(p, kind) {
+  if kind == RK_THM { return fe_r_thm(p); }
+  if kind == RK_DEF { return fe_r_def(p); }
+  if kind == RK_INDB { return fe_r_ind(p); }
+  if kind == RK_OPQ { return fe_r_opaque(p); }
+  if kind == RK_AXM { return fe_r_axiom(p, 0); }
+  return fe_r_axiom(p, 1);
+}
+fun fe_record(p) {
+  st FE_CUR, p;
+  if (ld64 FE_AUX) != 0 { return pa_record(p); }   // (pins slice) a record of an auxiliary stream
+  var w = LDU(p);
+  if w == @W("{\"meta\":") {
+    if p != INB { return fe_bad(p); }
+    var e = ld64 FE_END; var q = p;
+    while (ld8 q) != 10 { q = q + 1; if q >=+ e { return fe_bad(p); } }
+    st FE_META, 1;
+    return q + 1;
+  }
+  if (ld64 FE_META) == 0 { return fe_bad(p); }
+  var kind = fe_rkind(w);
+  if kind == 0 { return fe_bad(p); }
+  // while the inductive reader does not validate in phase 1 (RK_P1READ = 0), an inductive record is
+  // always read from its canonical copy (51_fe_canon.pk), as before
+  if RK_P1IND == 0 { if kind == RK_INDB { if (ld64 FE_CANON) == 0 { if (ld64 RK_AUX) == 0 { return fe_bad(p); } } } }
+  return rk_add(p, kind);
+}
+
+// ---- start-up
+fun fe_wadd(pw, len, w0, w1, cell, special) {
+  var k = (ld64 FE_WTN) + 1; var e = FE_WT + (k << 5) + (k << 4);
+  st e, pw; st e + 8, len; st e + 16, w0; st e + 24, w1; st e + 32, cell; st e + 40, special;
+  st FE_WTN, k;
+  return k;
+}
+// The watched names: every name con-leche's checker treats specially.  Each has a cell that holds its
+// name id.  fe_wintern (called once at start) INTERNS them all, so a cell is set whether or not the
+// input mentions the name, and the engine's and the checkers' tests `c == (ld64 CELL)` never meet an
+// empty cell.  FE_WATCH(c) != 0 exactly for these names (the last argument is not used any more).
+fun fe_winit() {
+  var p = fe_wadd(0, @N("Nat"), G_P_NAT, 0);
+  fe_wadd(p, @N("zero"), G_P_NAT_ZERO, 0);
+  fe_wadd(p, @N("succ"), G_P_NAT_SUCC, 0);
+  fe_wadd(p, @N("add"), G_P_OPS, 1);
+  fe_wadd(p, @N("sub"), G_P_OPS + 8, 1);
+  fe_wadd(p, @N("mul"), G_P_OPS + 16, 1);
+  fe_wadd(p, @N("pow"), G_P_OPS + 24, 1);
+  fe_wadd(p, @N("beq"), G_P_OPS + 32, 1);
+  fe_wadd(p, @N("ble"), G_P_OPS + 40, 1);
+  fe_wadd(p, @N("div"), G_P_OPS + 48, 1);
+  fe_wadd(p, @N("mod"), G_P_OPS + 56, 1);
+  fe_wadd(p, @N("gcd"), G_P_OPS + 64, 1);
+  fe_wadd(p, @N("land"), G_P_OPS + 72, 1);
+  fe_wadd(p, @N("lor"), G_P_OPS + 80, 1);
+  fe_wadd(p, @N("xor"), G_P_OPS + 88, 1);
+  fe_wadd(p, @N("shiftLeft"), G_P_OPS + 96, 1);
+  fe_wadd(p, @N("shiftRight"), G_P_OPS + 104, 1);
+  fe_wadd(p, @N("pred"), P_NAT_PRED, 1);
+  fe_wadd(p, @N("rec"), P_NAT_REC, 0);
+  p = fe_wadd(0, @N("Bool"), FE_PK_BOOL, 0);
+  fe_wadd(p, @N("true"), G_P_BOOL_TRUE, 0);
+  fe_wadd(p, @N("false"), G_P_BOOL_FALSE, 0);
+  p = fe_wadd(0, @N("Eq"), FE_PK_EQ, 0);
+  fe_wadd(p, @N("refl"), P_EQ_REFL, 0);
+  fe_wadd(p, @N("rec"), P_EQ_REC, 0);
+  p = fe_wadd(0, @N("Empty"), FE_PK_EMPTY, 0);
+  fe_wadd(p, @N("rec"), P_EMPTY_REC, 0);
+  p = fe_wadd(0, @N("False"), FE_PK_FALSE, 0);
+  fe_wadd(p, @N("rec"), P_FALSE_REC, 0);
+  p = fe_wadd(0, @N("String"), G_P_STRING, 0);
+  fe_wadd(p, @N("ofByteArray"), G_P_STRING_OFBA, 0);
+  fe_wadd(p, @N("ofList"), G_P_STRING_OFLIST, 1);
+  p = fe_wadd(0, @N("ByteArray"), G_P_BYTEARRAY, 0);
+  fe_wadd(p, @N("mk"), G_P_BYTEARRAY_MK, 0);
+  fe_wadd(p, @N("size"), G_P_BA_SIZE, 1);
+  fe_wadd(p, @N("getAsNat!"), G_P_BA_GET, 1);
+  fe_wadd(p, @N("IsValidUTF8"), P_BA_VALID, 0);
+  p = fe_wadd(0, @N("Array"), G_P_ARRAY, 0);
+  fe_wadd(p, @N("mk"), G_P_ARRAY_MK, 0);
+  p = fe_wadd(0, @N("UInt8"), G_P_UINT8, 0);
+  fe_wadd(p, @N("ofNat"), G_P_UINT8_OFNAT, 1);
+  p = fe_wadd(0, @N("List"), G_P_LIST, 0);
+  fe_wadd(p, @N("nil"), G_P_LIST_NIL, 0);
+  fe_wadd(p, @N("cons"), G_P_LIST_CONS, 0);
+  fe_wadd(p, @N("utf8Encode"), P_UTF8ENC, 1);
+  p = fe_wadd(0, @N("Char"), G_P_CHAR, 0);
+  fe_wadd(p, @N("ofNat"), G_P_CHAR_OFNAT, 1);
+  fe_wadd(0, @N("BitVec"), P_BITVEC, 0);
+  fe_wadd(0, @N("Fin"), P_FIN, 0);
+  fe_wadd(0, @N("UInt32"), P_UINT32, 0);
+  fe_wadd(0, @N("eagerReduce"), G_P_EAGER, 1);
+  fe_wadd(0, @N("sorryAx"), G_P_SORRY, 0);
+  p = fe_wadd(0, @N("Quot"), FE_QUOT, 0);
+  fe_wadd(p, @N("mk"), FE_QUOT_MK, 0);
+  fe_wadd(p, @N("lift"), FE_QUOT_LIFT, 0);
+  fe_wadd(p, @N("ind"), FE_QUOT_IND, 0);
+  fe_wadd(p, @N("sound"), P_QUOT_SOUND, 0);
+  fe_wadd(0, @N("propext"), P_PROPEXT, 0);
+  p = fe_wadd(0, @N("Classical"), P_CLASSICAL, 0);
+  fe_wadd(p, @N("choice"), P_CHOICE, 0);
+  p = fe_wadd(0, @N("Iff"), P_IFF, 0);
+  fe_wadd(p, @N("intro"), P_IFF_INTRO, 0);
+  fe_wadd(p, @N("rec"), P_IFF_REC, 0);
+  p = fe_wadd(0, @N("Nonempty"), P_NONEMPTY, 0);
+  fe_wadd(p, @N("intro"), P_NONEMPTY_INTRO, 0);
+  fe_wadd(p, @N("rec"), P_NONEMPTY_REC, 0);
+  p = fe_wadd(0, @N("True"), P_TRUE, 0);
+  fe_wadd(p, @N("intro"), P_TRUE_INTRO, 0);
+  p = fe_wadd(0, @N("Lean"), P_LEAN, 0);
+  fe_wadd(p, @N("trustCompiler"), P_TRUSTC, 0);
+  fe_wadd(p, @N("reduceNat"), P_REDNAT, 0);
+  fe_wadd(p, @N("reduceBool"), P_REDBOOL, 0);
+  fe_wadd(p, @N("ofReduceNat"), P_OFREDNAT, 0);
+  fe_wadd(p, @N("ofReduceBool"), P_OFREDBOOL, 0);
+  // the record names of the auxiliary streams (pins/*.ndjson)
+  fe_wadd(0, @N("tc"), P_R_TC, 0);
+  fe_wadd(0, @N("pin"), P_R_PIN, 0);
+  fe_wadd(0, @N("proof"), P_R_PROOF, 0);
+  fe_wadd(0, @N("tpin"), P_R_TPIN, 0);
+  fe_wadd(0, @N("val"), P_R_VAL, 0);
+  return 0;
+}
+// every watched name interned (parents come before their children in the list); then the watch
+// scan of fe_name_intern is switched off: a name interned later is none of them
+fun fe_wintern() {
+  var n = ld64 FE_WTN; var k = 1;
+  while k <=+ n {
+    var e = FE_WT + (k << 5) + (k << 4);
+    var pw = ld64 e; var pre = 0;
+    if pw { pre = ld32 (PN_WID + (pw << 2)); }
+    var id = fe_name_intern(pre, e + 16, ld64 (e + 8));
+    st32 PN_WID + (k << 2), id;
+    k = k + 1;
+  }
+  st FE_WTN0, n; st FE_WTN, 0;
+  return 0;
+}
+fun fe_init() {
+  st G_NDN, N0 + 1; st G_NAMEN, 1;
+  st FE_NNM, 1; st FE_NLV, 1; st FE_NPSET, 1; st FE_NBLOB, 1;
+  st FE_BLPF, FE_BLP; st FE_NMPF, FE_NMP; st FE_REL, INB;
+  if (ld64 G_CXN) == 0 { st G_CXN, 1; }
+  if (ld64 G_RLN) == 0 { st G_RLN, 1; }
+  st FE_END, INB + (ld64 G_INLEN);
+  { var hn = (((ld64 G_INLEN) >>> 4) * 0x55555556) >>> 32;   // input bytes / 48
+    if hn <+ 0x100000 { hn = 0x100000; }
+    if hn >+ 0x10000000 { hn = 0x10000000; }
+    st FE_NHN, hn;
+    var lim = N0 + (hn - (hn >>> 3));
+    if lim >+ FE_NDCAP { lim = FE_NDCAP; }
+    if hn == 0x10000000 { lim = FE_NDCAP; }
+    st FE_NHLIM, lim; };
+  tab_new(T_FE_NAME, 16, 28, 3); tab_new(T_FE_PS, 10, 17, 3); tab_new(T_FE_BLOB, 10, 27, 3);
+  tab_new(T_FE_RW, 6, 26, 4); tab_new(T_XFB, 8, 24, 4);
+  // plain name bytes: 0x20 .. 0x7f except the quote and the backslash
+  { var c = 32; while c <+ 128 { st8 FE_CLS + c, 1; c = c + 1; } st8 FE_CLS + 34, 0; st8 FE_CLS + 92, 0; };
+  fe_winit();
+  fe_wintern();
+  @feopt(GLOB, 0, FE_KEEP, 16);
+  @feopt(GLOB, 1, G_XTEST, 8);
+  return 0;
+}

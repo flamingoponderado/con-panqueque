@@ -1,0 +1,106 @@
+// Record checkers: shared conventions and the functions the slices call on each other.  UNVERIFIED.
+//
+// Reference semantics: con-leche's pure checker (ConLeche/Kernel/CheckDecl.lean `checkDecl`), one
+// record kind per slice:
+//   src/72_ind*.pk   inductive blocks (`.indDecl`): Inductives/*.lean, Install.lean
+//   src/74_pin*.pk   thm / def / opaque value records with their gates, axioms, quot, basis names,
+//                    string gates, pins (`checkDeclKind`'s other arms, Checker.lean, Basis*.lean,
+//                    StdAxioms.lean, TrustAxioms.lean, DeclCheck.lean)
+//   fe/3rec.pkt      record readers and the driver
+//
+// ERRORS.  con-leche's `.invalid` = reject: `throw Err E_*` with any reject code (E_FRONT for a
+// front-door check, the engine's own codes, E_IND / E_AX for the slices).  `.notImplemented` =
+// DECLINE (exit 2): `throw Err E_DECLINE`.  `.internal` = `throw Err E_INTERNAL` (abnormal, exit 3).
+// A frontend "declined" (ExportC.lean: unsafe declarations, ...) is E_DECLINE too.
+//
+// PHASES.  FE_PHASE = 1 while the input is being read: a record reader then PARSES and VALIDATES
+// its line (everything con-leche's parser `ExportC.lean` does for the record, including its
+// declines) and returns without checking or installing anything.  FE_PHASE = 3: the fold; the
+// reader parses again, checks (con-leche `checkDecl`) and installs.  The fold order is the
+// driver's business (prelude slots, hoisting).
+//
+// ENVIRONMENT.  The constant table (CIB rows) is the environment.  A constant is installed by
+// writing its row (kind byte last, `fe_inst`); CKIND(c) != 0 means stored.  The engine's caches
+// assume the environment only GROWS and that a stored constant never changes what reduction sees:
+// a staged install (a recursor first without, then with its rules) must not let the engine see
+// the earlier stage of the SAME constant.  region_reset() is too dear to call per record.
+#define FE_PHASE (GLOB + 0x648)
+#define E_IND 18          // an inductive block was rejected
+#define E_AX 19           // an axiom / quot / pinned declaration was rejected
+
+// [Expr.constsResolve env] where env = the stored constants minus the n name ids at ban (u32 each):
+// every constant and projection structure is stored and not banned, every literal's constants are
+// stored (fe_lits: natLitStored / byteLitStored / strLitStored); fvar annotations are descended into.
+// ban in G_XP1, n in G_XP2.  No caching across calls (the ban list varies).
+fun xo_resolve_go(e) {
+  var tag = NTAG(e);
+  if tag <+ N_CONST { return 1; }
+  if tag == N_CONST {
+    var c = NA(e);
+    if (CKIND(c)) == 0 { return 0; }
+    var p = ld64 G_XP1; var q = p + ((ld64 G_XP2) << 2);
+    while p <+ q { if (ld32 p) == c { return 0; } p = p + 4; }
+    return 1;
+  }
+  if tag >=+ N_NAT { if tag <=+ N_BYTES {
+    var k = 0;
+    if tag == N_BYTES { k = 1; }
+    if tag == N_STR { k = 2; }
+    return fe_lits(k);
+  } }
+  var key = e | 0x6000000000000000;
+  var m = tab_get(T_XO, key);
+  if m { return m - 1; }
+  var r = 0;
+  if tag == N_FVAR { r = xo_resolve_go(NB(e)); }
+  else {
+    if tag == N_PROJ {
+      var c = NA(e);
+      r = 1;
+      if (CKIND(c)) == 0 { r = 0; }
+      { var p = ld64 G_XP1; var q = p + ((ld64 G_XP2) << 2);
+        while p <+ q { if (ld32 p) == c { r = 0; } p = p + 4; } };
+      if r { r = xo_resolve_go(NB(e)); }
+    } else {
+      r = xo_resolve_go(NA(e));
+      if r { r = xo_resolve_go(NB(e)); }
+      if r { if tag == N_LET { r = xo_resolve_go(NC(e)); } }
+    }
+  }
+  tab_put(T_XO, key, r + 1);
+  return r;
+}
+fun xo_resolve(e, ban, n) {
+  if n == 0 { if (NTAG(e)) != N_FVAR { if ((NFLAGS(e)) & NF_FV) == 0 { return fe_deps_ok(e); } } }
+  tab_clear(T_XO, 8, 4);
+  st G_XP1, ban; st G_XP2, n;
+  return xo_resolve_go(e);
+}
+
+// [checkConstantVal ops env cv (allowOp) (allowReduce) (allowSorry)]  (CheckerBase.lean), in its
+// order.  c = the name id, ty = the type node, the nlp level-parameter name ids at lpp.
+// allow: bit 0 allowOp, bit 1 allowReduce, bit 2 allowSorry.
+// BASELINE (the pins slice replaces the three name tests, litShapeOk and the decline of an
+// unresolved sorryAx / string literal): duplicate name, distinct level parameters, no loose bound
+// variable, no fvar, declared level parameters, resolving constants, the type is a type.
+fun rk_const_val(c, ty, lpp, nlp, allow) {
+  if CKIND(c) { throw Err E_FRONT; }
+  rk_name_rules(c, ty, lpp, nlp, allow);
+  { var i = 0;
+    while i <+ nlp {
+      var x = ld32 (lpp + (i << 2)); var j = i + 1;
+      while j <+ nlp { if (ld32 (lpp + (j << 2))) == x { throw Err E_FRONT; } j = j + 1; }
+      i = i + 1;
+    } };
+  var r = fe_loose(ty);
+  if r { throw Err E_FRONT; }
+  if (NFLAGS(ty)) & NF_FV { throw Err E_FRONT; }
+  r = fe_within(ty, lpp, nlp);
+  if r == 0 { throw Err E_FRONT; }
+  r = fe_deps_ok(ty);
+  if r == 0 { rk_unresolved(ty); }
+  xe_sort_of(ty);
+  return 0;
+}
+
+// PHASE-1 NOTES: rk_note_name(c), rk_note_expr(n) in src/73_rk_drive.pk.

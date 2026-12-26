@@ -1,0 +1,156 @@
+// Non-canonical lines.  The fast readers of 50_fe_2lines / 50_fe_3rec accept lean4export's own
+// spelling only (sorted keys, no white space).  A line they refuse is re-spelled here (any JSON
+// value: object keys sorted bytewise, white space outside strings dropped, strings and number
+// tokens copied as they are) into a buffer that is kept, and read again from there (fe_drive).
+// A line refused twice is a parse error.  UNVERIFIED.
+fun can_ws(p) {
+  while 1 { var c = ld8 p; if (c != 32) & (c != 9) & (c != 13) { return p; } p = p + 1; }
+  return p;
+}
+fun can_out(c) { var o = ld64 G_CANO; st8 o, c; st G_CANO, o + 1; return 0; }
+// p at a quote: the string copied through its closing quote
+fun can_str(p) {
+  var o = ld64 G_CANO;
+  st8 o, 34; o = o + 1; p = p + 1;
+  while 1 {
+    var c = ld8 p;
+    if c <+ 32 { throw Err E_PARSE; }
+    st8 o, c; o = o + 1; p = p + 1;
+    if c == 34 { break; }
+    if c == 92 { var d = ld8 p; if d <+ 32 { throw Err E_PARSE; } st8 o, d; o = o + 1; p = p + 1; }
+  }
+  st G_CANO, o;
+  return p;
+}
+// keys at a and b (each at its opening quote): a < b bytewise
+fun can_keylt(a, b) {
+  a = a + 1; b = b + 1;
+  while 1 {
+    var x = ld8 a; var y = ld8 b;
+    if x == 34 { return y != 34; }
+    if y == 34 { return 0; }
+    if x != y { return x <+ y; }
+    a = a + 1; b = b + 1;
+  }
+  return 0;
+}
+fun can_obj(p, depth) {
+  can_out(123);
+  var w0 = ld64 G_CANW;
+  var base = ld64 G_CANO;
+  var cnt = 0; var sorted = 1;
+  p = can_ws(p + 1);
+  if (ld8 p) == 125 { can_out(125); return p + 1; }
+  while 1 {
+    p = can_ws(p);
+    if (ld8 p) != 34 { throw Err E_PARSE; }
+    var ms = ld64 G_CANO;
+    p = can_str(p); p = can_ws(p);
+    if (ld8 p) != 58 { throw Err E_PARSE; }
+    can_out(58);
+    p = can_val(p + 1, depth + 1);
+    var w = ld64 G_CANW;
+    st w, ms; st w + 8, ld64 G_CANO; st G_CANW, w + 16;
+    if cnt { var lt = can_keylt(ld64 (w - 16), ms); if lt == 0 { sorted = 0; } }
+    cnt = cnt + 1;
+    p = can_ws(p);
+    var d = ld8 p;
+    if d == 125 { break; }
+    if d != 44 { throw Err E_PARSE; }
+    can_out(44); p = p + 1;
+  }
+  p = p + 1;
+  if sorted == 0 {
+    // selection by key into the work stack, then back over the same span
+    var t = ld64 G_CANW; var tp = t; var i = 0;
+    while i <+ cnt {
+      var best = 0; var j = 0;
+      while j <+ cnt {
+        var e = w0 + (j << 4);
+        if ld64 e {
+          if best == 0 { best = e; } else { var lt = can_keylt(ld64 e, ld64 best); if lt { best = e; } }
+        }
+        j = j + 1;
+      }
+      var s = ld64 best; var en = ld64 (best + 8);
+      if i { st8 tp, 44; tp = tp + 1; }
+      while s <+ en { st8 tp, ld8 s; tp = tp + 1; s = s + 1; }
+      st best, 0;
+      i = i + 1;
+    }
+    var q = base; var s = t;
+    while s <+ tp { st8 q, ld8 s; q = q + 1; s = s + 1; }
+  }
+  can_out(125);
+  st G_CANW, w0;
+  return p;
+}
+fun can_val(p, depth) {
+  if depth >+ 200 { throw Err E_PARSE; }
+  if (ld64 G_CANO) >=+ (CANB + 3 * GIB) { throw Err E_CAP; }
+  p = can_ws(p);
+  var c = ld8 p;
+  if c == 34 { return can_str(p); }
+  if c == 123 { return can_obj(p, depth); }
+  if c == 91 {
+    can_out(91); p = can_ws(p + 1);
+    if (ld8 p) == 93 { can_out(93); return p + 1; }
+    while 1 {
+      p = can_val(p, depth + 1); p = can_ws(p);
+      var d = ld8 p;
+      if d == 93 { can_out(93); return p + 1; }
+      if d != 44 { throw Err E_PARSE; }
+      can_out(44); p = p + 1;
+    }
+  }
+  // a number, true, false, null: the token copied
+  var n = 0;
+  while 1 {
+    c = ld8 p;
+    var ok = 0;
+    if (c >=+ 48) & (c <=+ 57) { ok = 1; }
+    if (c >=+ 97) & (c <=+ 122) { ok = 1; }
+    if (c == 45) | (c == 43) | (c == 46) | (c == 69) { ok = 1; }
+    if ok == 0 { break; }
+    can_out(c); p = p + 1; n = n + 1;
+  }
+  if n == 0 { throw Err E_PARSE; }
+  return p;
+}
+// the canonical copy of the line at p (its address); FE_Q := the address after the line
+fun fe_canon(p) {
+  var o = ld64 G_CANO;
+  if o == 0 { o = CANB; }
+  st G_CANO, o; st G_CANW, CANW;
+  var q = can_val(p, 0);
+  q = can_ws(q);
+  if q != (ld64 FE_END) { if (ld8 q) != 10 { throw Err E_PARSE; } q = q + 1; }
+  can_out(10);
+  st FE_Q, q;
+  // (the copy is followed by untouched, zero memory: the readers look at most 8 bytes ahead)
+  st G_CANO, (ld64 G_CANO) + 16;
+  return o;
+}
+// The line loop with the second reading.  fe_run returns at the end of the input.
+fun fe_drive() {
+  var p = INB;
+  while 1 {
+    var e = 0; var r = 0; var bad = 0;
+    try r = fe_run(p) catch Err => e { bad = e; }
+    if bad == 0 { return 0; }
+    if bad != E_PARSE { throw Err bad; }
+    if ld64 FE_CANON { throw Err bad; }
+    var cur = ld64 FE_CUR;
+    // (a reader may have left the cursor inside the line)
+    while cur >+ INB { if (ld8 (cur - 1)) == 10 { break; } cur = cur - 1; }
+    st FE_INREC, 0;
+    var o = fe_canon(cur);
+    var nx = ld64 FE_Q;
+    var end = ld64 FE_END;
+    st FE_END, (ld64 G_CANO) - 16; st FE_CANON, 1;
+    fe_run(o);
+    st FE_CANON, 0; st FE_END, end;
+    p = nx;
+  }
+  return 0;
+}
