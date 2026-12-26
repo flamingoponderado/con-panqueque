@@ -1,9 +1,7 @@
 /* Front-end FFI of the nm-pancake M0 prototype (trusted, unverified).
      @bigparse(str, len, p, 16)   decimal digits -> p[0] tag (0 small, 1 bignum), p[1] value / bignum id
      @big(0, op, p, 48)           Nat arithmetic, see below
-     @feopt(0, 0, a, 16)          a[0] = NM_KEEP_GOING set, a[1] = NM_FE_NAMES set (environment)
      @ferel(0, 0, a, n)           give the input pages in [a, a + n) back (see below)
-     @femsg(0, what, a, 32)       what 1: "NMFE begin <kind> <name>"; 2: "NMFE fail ..."; a = name id, kind, code, record
    Bignums are GMP integers behind canonical ids (equal numbers, equal ids; a value below 2^32 is
    never a bignum); ids are never freed.  A TRUSTED shortcut of M0: the arithmetic is GMP's. */
 #define _GNU_SOURCE
@@ -45,12 +43,6 @@ void fe_pos_write(void) {
   for (unsigned long i = 0; i < pos_n; i++) fprintf(o, "%lu\n", (unsigned long)pos_v[i]);
   fclose(o);
 }
-void ffifeopt(unsigned char *c, long clen, unsigned char *a, long alen) {
-  uint64_t v[2]; (void)c; (void)alen;
-  if (clen == 1) { v[0] = getenv("NM_XOTEST") ? strtoul(getenv("NM_XOTEST"), 0, 10) : 0; memcpy(a, v, 8); return; }   /* self-test of src/60_xo.pk */
-  v[0] = getenv("NM_KEEP_GOING") != NULL; v[1] = getenv("NM_FE_NAMES") != NULL;
-  memcpy(a, v, 16);
-}
 /* @ferel(0, 0, a, n): the whole pages of [a, a + n) of the input mapping are dropped from memory
    (a private file mapping that is never written: a later read faults them in again) */
 void ffiferel(unsigned char *c, long clen, unsigned char *a, long alen) {
@@ -66,15 +58,6 @@ static void put_name(FILE *f, uint64_t id, int depth) {
   if (pre) { put_name(f, pre, depth + 1); fputc('.', f); }
   if (len == 0xFFFFFFFFUL) fprintf(f, "%lu", x); else fwrite((void *)x, 1, len, f);
 }
-void ffifemsg(unsigned char *c, long what, unsigned char *a, long alen) {
-  static const char *kn[8] = {"?", "opaque", "def", "theorem", "inductive", "ctor", "rec", "?"};
-  uint64_t v[4]; (void)c; (void)alen; memcpy(v, a, 32);
-  if (what == 3) { fprintf(stderr, "NMFE end %lu ", v[2]); put_name(stderr, v[0], 0); fputc('\n', stderr); return; }
-  fprintf(stderr, what == 1 ? "NMFE begin %s " : "NMFE fail %s ", kn[v[1] & 7]);
-  put_name(stderr, v[0], 0);
-  if (what == 1) fputc('\n', stderr); else fprintf(stderr, " code %lu record %lu\n", v[2], v[3]);
-}
-
 /* ---- NM_FE_DUMP=file: at exit, one line per installed constant with structural hashes of its terms,
    for tests/refdump.py (an independent derivation of the same data from the export). */
 #define N0 0x80000000UL

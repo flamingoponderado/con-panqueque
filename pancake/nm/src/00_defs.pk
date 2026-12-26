@@ -214,17 +214,17 @@ exception Probe : 1;    // a step budget ran out (no budget is set, so it is not
                                    // 4 KiB above are for the leaf blocks of constant size (mk_app1, lit_list, ..)
 #define MISCB   (LCB + 1 * GIB)
 #define TABB    (MISCB + 4 * GIB)
-#define MEM_END (TABB + 112 * GIB)   // then 8 GiB for the canonical line copies (51_fe_canon.pk); then 16 GiB at GLOB + 200 GiB for the bignum limb pool (03_big.pk); the runtime maps to GLOB + 216 GiB
-// canonical copies of non-canonical input lines (51_fe_canon.pk)
-#define CANB (TABB + 112 * GIB)   // canonical copies (kept: name components point into them)
-#define CANW (CANB + 4 * GIB)     // work stack of one line
+#define MEM_END (TABB + 112 * GIB)   // then 8 GiB for the re-spelling (51_fe_canon.pk); then 16 GiB at GLOB + 200 GiB for the bignum limb pool (03_big.pk); the runtime maps to GLOB + 216 GiB
+// the re-spelling of an input that is not in lean4export's own spelling (51_fe_canon.pk): the work stack of one
+// line, 4 GiB, and the sorted copy of one object behind it
+#define CANW (TABB + 112 * GIB)
 // the FULL-grade type of a value (the model's `tyf`): its own column, u32 at TYFB + (v << 2).  The
 // aux column VTY holds the CHEAP-grade type only (the model's `tyio`).  Neither grade reads the other's.
 #define TYFB (GLOB + 228 * GIB - (V0 << 2))
 #macro VTYF(v) ld32 (TYFB + (v << 2))
 #define G_CANO (GLOB + 0x4B8)
 #define G_CANW (GLOB + 0x4C0)
-#define FE_CANON (GLOB + 0x4C8)   // 1 while a canonical copy is being read
+#define G_RESPELL (GLOB + 0x4C8)  // set by the runtime: 1 = re-spell the input before it is read
 
 // FEB .. FEB + 32 GiB belongs to the front end (name table, export index maps, blobs, parameter sets).
 // TABB .. MEM_END is carved by tab_new at start-up.

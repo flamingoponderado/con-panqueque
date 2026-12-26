@@ -22,6 +22,7 @@
 #define FE_NMP   (FEB + 9 * GIB)
 #define FE_NPS   (FEB + 10 * GIB)
 #define FE_NPS0  (FE_NPS - 4 * N0)
+#define FE_OKB0  (FEB + 11 * GIB - N0)   // u8 per node: 1 = known to resolve (fe/3rec.pkt fe_deps_ok)
 #define FE_PSI   (FEB + 14 * GIB)
 #define FE_PSP   (FEB + 14 * GIB + 0x100000)
 #define FE_LVPS  (FEB + 15 * GIB)
@@ -65,7 +66,6 @@
 #define T_FE_BLOB (GLOB + 0x1880)   // ITab: blobs by content
 #define T_XFB     (GLOB + 0x1500)   // Tab64: node with an fvar leaf -> 1 + its largest fvar index (60_xo.pk)
 #define N_FVAR 13
-#define G_XTEST (GLOB + 0x640)    // NM_XOTEST: self-test of the expression layer on every checked record
 #define NF_FV 4
 #define T_FE_RW   (GLOB + 0x18C0)   // Tab64: memo of the term rewriter (cleared per use)
 // statistics block (printed by @stat 100 and, labelled, by the exit hook in rt/ffi_fe.c)
@@ -76,7 +76,6 @@
 #define FE_NREC    (GLOB + 0x1918)   // records read
 #define FE_NCHK    (GLOB + 0x1920)   // records checked natively (front door + nm_check)
 #define FE_NTRUST  (GLOB + 0x1928)   // records installed without a check
-#define FE_NFAIL   (GLOB + 0x1930)   // failed records (keep-going mode)
 #define FE_HITS    (GLOB + 0x1938)   // expression lines that met an existing node
 #define FE_NDER    (GLOB + 0x1940)   // nodes made outside the ingest (projection bodies, pins)
 #define FE_NPSET   (GLOB + 0x1948)   // parameter sets (set 0 = empty)
@@ -98,10 +97,6 @@
 #define FE_PSPF    (GLOB + 0x1A08)   // FE_PSP fill (elements)
 #define FE_BLPF    (GLOB + 0x1A10)   // next free address in FE_BLP
 #define FE_NMPF    (GLOB + 0x1A18)   // next free address in FE_NMP
-#define FE_KEEP    (GLOB + 0x1A20)   // keep going after a failed record
-#define FE_TRACE   (GLOB + 0x1A28)   // print every natively checked record's name
-#define FE_T0      (GLOB + 0x1A30)   // instruction counter readings
-#define FE_T1      (GLOB + 0x1A38)
 #define FE_RW_MODE (GLOB + 0x1A40)   // rewriter: 0 projection body, 1 drop variables
 #define FE_RW_I    (GLOB + 0x1A48)
 #define FE_RW_T    (GLOB + 0x1A50)
@@ -140,13 +135,10 @@
 #macro FE_WATCH(c) ((ld64 (FE_NMR + (c << 4) + 8)) >>> 48)
 // watch entries: 48 B at FE_WT + 48 k (k >= 1): parent watch, len, w0, w1, cell (0 = none), special
 #define FE_WSZ 48
-#define FE_NMD     (GLOB + 0x1A98)   // instructions spent in nm_check by the current record
-#define FE_ISNAT   (GLOB + 0x1AA0)   // the current record is checked natively
 #define FE_INREC   (GLOB + 0x1AA8)   // inside a record line
 #define FE_META    (GLOB + 0x1AB0)   // the header line was read
 #define FE_BNR     (GLOB + 0x1AB8)   // recursors / types of the inductive block being read
 #define FE_BNT     (GLOB + 0x1AC0)
-#define FE_FAIL1   (GLOB + 0x1AC8)   // first failed record (keep-going mode): code, record, line
 #define FE_BREC    (FE_SCR4)
 #define FE_BTYP    (FE_SCR4 + 0x10000000)
 #define FE_REL     (GLOB + 0x1AE0)   // input below this address was given back to the system
@@ -159,7 +151,7 @@
 // ---- the record driver (src/73_rk_drive.pk): two phases.  Memory GLOB + 224 .. 232 GiB.
 //   RKR   32 B per record: +0 address of the saved line, +8 offset / +12 number of its names in RKN,
 //         +16 offset / +20 number of its expression nodes in RKE, +24 line number, +28 flags
-//         (bits 0-7 kind RK_*, 256 built-in prelude record, 512 certified Nat operation, 1024 moved)
+//         (bits 0-7 kind RK_*, 256 built-in prelude record, 512 certified Nat operation, 1024 moved, 2048 checked)
 //   RKN / RKE  u32 pools: the constants a record declares / the nodes it holds (phase-1 notes)
 //   RKD   u32 per name id: 1 + the first record (later: fold position) that declares it
 //   RKO, RKO2  u32 fold order;  RKT u32 per position: 1 + hoist target;  RKS u32 work stack
@@ -175,6 +167,7 @@
 #define RKX  (GLOB + 227 * GIB + 0x20000000)   // 8 B pairs (export expression index, node) of the records, in record order
 #define RKXO (GLOB + 227 * GIB + 0x38000000)   // u32 per record: its first pair (the next record's = its end)
 #define PREB (GLOB + 227 * GIB + 0x30000000)
+#define BASB (PREB + 0x4000000)   // the basis pins' text (src/53_basis.pk)
 #define RKL  (GLOB + 229 * GIB)
 #define RKL_END (GLOB + 232 * GIB)
 #define RK_N    (GLOB + 0x660)   // records (built-in ones first)

@@ -37,13 +37,9 @@
 #define I_HOLES  (IB + 0xA0)    // nestHoles: the k hole fvars (address)
 #define I_ROOTIMG (IB + 0xA8)   // images of the root holes: T_t applied to the parameters (address)
 #define I_BOUND  (IB + 0xB0)    // ctx.bound = p.boundedProp
-#define I_NINST  (IB + 0xB8)    // constants of this block installed so far (for the undo of a failed block)
 #define I_STAGE  (IB + 0xC0)
-#define I_NAMES  (IB + 0xC8)    // Declaration.names (address), number in I_NNAMES
-#define I_NNAMES (IB + 0xD0)
 #define I_ELIMLV (IB + 0xD8)    // structElimLevel p.elim p.large
 #define I_NESTED (IB + 0xE0)    // blockNestedBit
-#define I_INSTP  (IB + 0xE8)    // the constants installed so far (address; number in I_NINST)
 #define I_MPAR   (IB + 0xF0)    // per member: its opened parameter fvars (address + 1 of a u32 array; 0 = not yet)
 #macro A4(p, i) ld32 (p + (i << 2))
 

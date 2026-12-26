@@ -24,22 +24,24 @@ number of processes (default 1).
 
 ## Speed
 
-Wall time in seconds, median of three alternating runs on the same four cores (Ryzen 9 7950X3D),
+Wall time in seconds, median of five alternating runs on the same four cores (Ryzen 9 7950X3D),
 this program with 4 processes and [leap](https://github.com/zksecurity/leap) (`aa3a287`, its
-profile-guided build) with 4 threads. 2026-12-26. Other programs were running on the machine
-(load 5 to 8), which seems to cost leap more than this program. Earlier versions of this program
-were compared with leap on a quieter machine: the ratios ours/leap were 0.7 (init), 0.9 (cslib)
-and 0.72 to 0.95 (Mathlib, different days).
+profile-guided build) with 4 threads. 2026-12-26. All inputs are accepted.
 
 | input | this program | leap |
 |---|---|---|
-| init | 1.38 | 1.82 |
-| std | 2.46 | 2.97 |
-| cslib | 10.9 | 12.5 |
-| Mathlib | 26.3 | 34.6 |
+| init | 1.39 | 1.86 |
+| std | 2.19 | 2.92 |
+| cslib | 9.74 | 13.4 |
+| Mathlib | 26.6 | 35.0 |
 
-Total processor time on Mathlib is about 7% higher than leap's (98.8 s and 91.7 s, user and system
-together). All four inputs are accepted.
+Two reservations. Other programs were running (load 6 to 9, once 17), which costs leap more than
+this program: earlier the same day, at a similar load, leap needed about 10 s for cslib and the
+version of this program before the last change needed slightly more than that. So on cslib the two
+are better called even; a run on a quiet machine is still to be done. And the total processor time
+is not lower than leap's: on cslib and Mathlib it is about the same (Mathlib 98 s and 93 s, user and
+system together). The program timed is the one before a last small change, which adds a few tests to
+the ordering of the records.
 
 ## Files
 
@@ -50,11 +52,12 @@ together). All four inputs are accepted.
 | `src/10_store.pk`, `11_eval.pkt`, `12_red.pk`, `13_tc.pk`, `14_cv.pk` | the core: environments and values, evaluation, reduction, inference, conversion |
 | `fe/*.pkt` | the input reader (`make gen` writes `src/50_fe_*.pk` from it), with `src/51_fe_canon.pk` |
 | `src/52_prelude.pk` | the built-in prelude as program text (made by `tools/pregen.py`) |
+| `src/53_basis.pk` | the pinned constants and blocks as program text (made by `tools/gen_pins.py`) |
 | `src/60_xo.pk`, `70_rk_base.pk` | judgements on open terms for the record checkers |
 | `src/72_ind*.pk` | inductive blocks, see `docs/NOTES-ind.md` |
 | `src/73_rk_drive.pk` | the order of the records, the worker pool |
 | `src/74_pin*.pk` | axioms, quotients, pinned definitions, see `docs/NOTES-pin.md` |
 | `rt/` | the C runtime: memory, input, processes |
-| `pins/` | the pinned constants and certificates the program reads at start |
+| `pins/` | the certificates for the operations on numbers, read at start, and the sources of both pin streams |
 
 `tools/pp.py` expands constants and macros into plain Pancake (`build/nm.pnk`).

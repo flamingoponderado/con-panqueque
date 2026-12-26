@@ -5,7 +5,6 @@
 // the record read into the block arrays: validated; phase 1 notes its names and expressions, phase 3
 // checks and installs it
 fun ind_decl() {
-  var e = 0; var r = 0;
   ind_validate();
   var nt = ld64 I_NT; var nc = ld64 I_NC; var nr = ld64 I_NR;
   // phase 1: the names and the nodes of the block are noted with the record
@@ -29,19 +28,9 @@ fun ind_decl() {
     while i <+ nc { st32 names + (o << 2), IC(i, 0); o = o + 1; i = i + 1; }
     i = 0;
     while i <+ nr { st32 names + (o << 2), IR(i, 0); o = o + 1; i = i + 1; } };
-  st I_NAMES, names; st I_NNAMES, nt + nc + nr;
   ind_init();
   st FE_NCHK, (ld64 FE_NCHK) + 1;
-  var inst = xalloc((nt + nc + nr + 1) << 2);
-  st I_INSTP, inst; st I_NINST, 0;
-  var c0 = 0;
-  if nt { c0 = IT(0, 0); }
-  if (ld64 FE_TRACE) != 0 { st FE_VB, c0; st FE_VB + 8, K_IND; @femsg(GLOB, 1, FE_VB, 32); }
-  try r = ind_check(names, nt + nc + nr) catch Err => e {
-    ind_undo();
-    xreset();
-    return fe_fail(e, c0, K_IND);
-  }
+  ind_check(names, nt + nc + nr);
   xreset();
   return 0;
 }

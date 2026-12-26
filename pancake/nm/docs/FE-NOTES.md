@@ -18,15 +18,15 @@ Unverified measurement prototype. Numbers are instructions (user mode, `pstat`),
 
 Build: `tests/build.sh stub` -> `build/fe/{nm,nmc}`; `tests/build.sh full` -> `build/fe-full/{nm,nmc}`.
 
-Environment switches: `NM_KEEP_GOING=1` (continue after a failed record; verdict is still reject,
-with the first failure), `NM_FE_NAMES=1` (print `NMFE begin <kind> <name>` per natively checked
-record, `NMFE fail ...` per failure), `NM_FE_DUMP=file` (dump every installed constant).
+Environment switch: `NM_FE_DUMP=file` (dump every installed constant). No error is ever resumed:
+only `main` has a handler, and what it reports is not an acceptance.
 
 ## Design of the ingest
 
 - One pass over the mapped input; a zero byte after the input ends the loop, so there are no end
   checks. Only canonical lean4export lines are read (sorted keys, no spaces); anything else is
-  `E_PARSE`.
+  `E_PARSE`. After an `E_PARSE` the runtime starts the program once more with `NM_RESPELL=1`; the
+  whole input is then re-spelled in place before it is read (`src/51_fe_canon.pk`).
 - The line functions form a tail-call chain (`fe_line -> fe_app -> fe_line`); the hot path has no
   returning call.
 - Numbers: 8 bytes loaded at once, digit count by a branch tree, value by three multiplications.
@@ -181,9 +181,8 @@ previous line (holds for 50% / 30% of app lines; estimated gain 5%).
 
 ## Differences from the Rust prototype
 
-- Only canonical lines are accepted. 65 of the 483 arena files have lines with another key order or
-  with spaces (`tests/canon.py`); `tests/one.sh` rewrites such lines before running us and marks the
-  result "(canonicalised)". This rewriting is test harness, not checker.
+- 65 of the 483 arena files have lines with another key order or with spaces. They are read in a
+  second run, re-spelled (see above).
 - Level-parameter sets: more than 65533 distinct sets is `E_CAP` (Rust degrades to a slow path).
 - Front-door check 9 (value) runs before `nm_check`, not after the type checks.
 - A second record at an installed name is `E_FRONT` for trusted kinds too.
@@ -193,8 +192,8 @@ previous line (holds for 50% / 30% of app lines; estimated gain 5%).
 - `@big`: result tag 3 = refused (bad operand, or a pow / shiftLeft result above 2^27 bits). This is
   an addition to the FFI contract.
 - Fixed capacities (`E_CAP`): 2^27 nodes, 2^25 rules, the regions in `fe/0defs.pkt`.
-- In keep-going mode a failed record is not installed, so records using it fail the front door
-  (code 14), as in Rust.
+- That a node's constants are all declared is remembered in a table of bytes (`FE_OKB0`), not in
+  the node: the worker processes share the pages of the nodes until one writes to them.
 
 ## Not tested
 

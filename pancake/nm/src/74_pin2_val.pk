@@ -77,18 +77,12 @@ fun pk_value(c, ty, vl, kind, lpp, nlp, rank, flags) {
     if kind == K_THM { var z = lv_eq(u, 0); if z == 0 { throw Err E_NOT_PROP; } }
     throw Err pend;
   }
-  { @instr(0, 0, FE_T1, 8);
-    var t1 = ld64 FE_T1;
-    nm_check(c, ty, vl, ek);
-    @instr(0, 0, FE_T1, 8);
-    st FE_NMD, (ld64 FE_T1) - t1; };
-  if (ld64 G_XTEST) != 0 { xo_selftest(ty, vl); }
+  nm_check(c, ty, vl, ek);
   if (FE_WATCH(c)) != 0 {
     if kind == K_DEFN { pg_defn_gates(c, ty, vl, nlp); }
     if kind == K_OPAQUE { var ro = pn_is_reduce(c); if ro { pg_reduce(c, ty, vl, lpp, nlp); } }
     st FE_NSPEC, (ld64 FE_NSPEC) + 1;
   }
-  if (ld64 FE_TRACE) != 0 { st FE_VB, c; st FE_VB + 8, ek; st FE_VB + 16, ld64 FE_NMD; @femsg(GLOB, 3, FE_VB, 32); }
   var val = 0;
   if kind == K_DEFN { val = vl; }
   fe_inst(c, ek, flags, ty, val, lpp, nlp);

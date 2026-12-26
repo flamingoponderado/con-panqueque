@@ -286,6 +286,16 @@ void fficlaim(unsigned char *c, long clen, unsigned char *a, long alen) {
   { static int walk = -1; if (walk < 0) { walk = getenv("NM_WALK") != NULL; pool_stat("walk"); } if (walk) ans = 0; }   /* measurement only: claim nothing (never accepts) */
   memcpy(a, &ans, 8); memcpy(a + 8, &k, 8);
 }
+/* An input the readers refuse (code 15) may be JSON in another spelling than lean4export's: the program is
+   run once more, from the start, with G_RESPELL set (src/51_fe_canon.pk re-spells the whole input first). */
+#define G_RESPELL (GLOB + 0x4C8)
+static char **main_argv;
+static void respell(const uint64_t *v) {
+  if (v[4] != 15 || getenv("NM_RESPELL")) return;
+  setenv("NM_RESPELL", "1", 1);
+  execv("/proc/self/exe", main_argv);
+  unsetenv("NM_RESPELL");
+}
 static int say(const uint64_t *v) {
   long code = (long)v[4]; int r = 1;
   if (code == 0) { printf("nm-pancake: accepted %lu declarations (%lu checked, %lu trusted)\n", v[0], v[1], v[2]); r = 0; }
@@ -300,8 +310,8 @@ void ffiverdict(unsigned char *c, long clen, unsigned char *a, long alen) {
   uint64_t v[5] = {0, 0, 0, 0, 1}; (void)c; (void)clen;
   if (alen == 40) memcpy(v, a, 40);
   if (getenv("NM_WALK")) { pool_stat("end"); finish(); exit(3); }
-  if (!pool_sh) { finish(); exit(say(v)); }
-  if (!pool_me && !pool_spawned) { pool_kill(); finish(); exit(say(v)); }   /* the input was not read to its end */
+  if (!pool_sh) { respell(v); finish(); exit(say(v)); }
+  if (!pool_me && !pool_spawned) { pool_kill(); respell(v); finish(); exit(say(v)); }   /* the input was not read to its end */
   if (v[4] != 0) {   /* note the failure; the position is the one last claimed */
     struct pool_fail *f = &pool_sh->f[pool_me]; unsigned long pos = pool_k ? pool_k - 1 : 0, old = pool_sh->failed;
     f->pos = pos; f->code = v[4]; f->rec = v[0]; f->line = v[3]; __atomic_store_n(&f->set, 1, __ATOMIC_SEQ_CST);
@@ -362,6 +372,7 @@ static void map_aux(int k, const char *env, const char *name) {
 }
 
 int main(int argc, char **argv) {
+  main_argv = argv;
   unsigned long end = MEM_END_DEFAULT;
   char *m = mmap((void *)MEM_LO, end - MEM_LO, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
@@ -393,6 +404,7 @@ int main(int argc, char **argv) {
   if ((unsigned long)st.st_size + 4096 > IN_MAX) { fprintf(stderr, "input too large\n"); return 3; }
   if (st.st_size > 0 && mmap((void *)INB, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0) != (void *)INB) { perror("mmap input"); return 3; }
   *(uint64_t *)GLOB = (uint64_t)st.st_size;
+  *(uint64_t *)G_RESPELL = getenv("NM_RESPELL") != NULL;
   map_aux(0, "NM_PINS", "pins.ndjson");
   if (getenv("NM_ISTAT")) perf_init();   /* the instruction split (two reads of the counter per record) only on request */
   pool_stat("start");

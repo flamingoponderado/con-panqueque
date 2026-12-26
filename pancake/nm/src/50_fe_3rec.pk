@@ -202,19 +202,23 @@ fun fe_within(n, lpp, nlp) {
   }
   return 1;
 }
-// every constant below n is declared and every literal has its support constants (cached in NF_OK:
-// the environment only grows)
+// every constant below n is declared and every literal has its support constants.  Cached: NF_OK in the
+// node's flags (set when the node is made, if its children had it), or the node's byte at FE_OKB0 (set
+// here).  The environment only grows.  The bytes are apart from the nodes because the workers of the
+// pool share the nodes' pages until one writes to them: with the flag in the node each worker copied
+// most of the node store.
 fun fe_deps_ok(n) {
   var w1 = ld64 ((n << 4) + 8);
   if (w1 & (NF_OK << 40)) != 0 { return 1; }
+  if ld8 (FE_OKB0 + n) { return 1; }
   st FE_OKWALK, (ld64 FE_OKWALK) + 1;
   var tag = (w1 >>> 32) & 255; var r = 0;
   if tag == N_APP {
     // (the common case: a child already known to resolve costs no call)
     var x = NA(n); r = 1;
-    if ((ld64 ((x << 4) + 8)) & (NF_OK << 40)) == 0 { r = fe_deps_ok(x); }
-    if r { x = NB(n); if ((ld64 ((x << 4) + 8)) & (NF_OK << 40)) == 0 { r = fe_deps_ok(x); } }
-    if r { st8 (n << 4) + 13, (NFLAGS(n)) | NF_OK; }
+    if (ld8 (FE_OKB0 + x)) == 0 { r = fe_deps_ok(x); }
+    if r { x = NB(n); if (ld8 (FE_OKB0 + x)) == 0 { r = fe_deps_ok(x); } }
+    if r { st8 FE_OKB0 + n, 1; }
     return r;
   }
   if tag <+ N_CONST { r = 1; }
@@ -231,14 +235,14 @@ fun fe_deps_ok(n) {
     if tag == N_STR { k = 2; }
     r = fe_lits(k);
   } }
-  if r { st8 (n << 4) + 13, (NFLAGS(n)) | NF_OK; }
+  if r { st8 FE_OKB0 + n, 1; }
   return r;
 }
-// The same flag for the nodes up to `upto`, by one pass in id order from where the last pass ended
+// The same byte for the nodes up to `upto`, by one pass in id order from where the last pass ended
 // (children have smaller ids, and the nodes of a record lie just below its roots in the stream), so
-// that fe_deps_ok of a record's roots finds its answer.  A pure cache: NF_OK is set only where
-// fe_deps_ok would set it now, and the environment only grows.  A node that does not resolve yet
-// is left to fe_deps_ok.  No pass over more than 2^22 nodes at once (a record moved far forward).
+// that fe_deps_ok of a record's roots finds its answer.  A pure cache: a byte is set only where
+// fe_deps_ok would set it now.  A node that does not resolve yet is left to fe_deps_ok.  No pass over
+// more than 2^22 nodes at once (a record moved far forward).
 #define FE_OKSW (GLOB + 0x590)
 fun fe_ok_sweep(upto) {
   var n = ld64 FE_OKSW;
@@ -246,32 +250,16 @@ fun fe_ok_sweep(upto) {
   if upto <+ n { return 0; }
   if (upto - n) >+ 0x400000 { return 0; }
   st FE_OKSW, upto + 1;
-  var ok = NF_OK << 40;
   while n <=+ upto {
-    var w1 = ld64 ((n << 4) + 8);
-    if (w1 & ok) == 0 {
-      var tag = (w1 >>> 32) & 255;
+    if (ld8 (FE_OKB0 + n)) == 0 {
+      var w0 = ld64 (n << 4);
+      var tag = ld8 ((n << 4) + 12);
       if (tag == N_APP) | (tag == N_LAM) | (tag == N_PI) {
-        var w0 = ld64 (n << 4);
-        var x = ld64 (((w0 & 0xFFFFFFFF) << 4) + 8);
-        var y = ld64 (((w0 >>> 32) << 4) + 8);
-        if (x & y & ok) != 0 { st (n << 4) + 8, w1 | ok; }
-      } else { fe_deps_ok(n); }
+        if ld8 (FE_OKB0 + (w0 & 0xFFFFFFFF)) { if ld8 (FE_OKB0 + (w0 >>> 32)) { st8 FE_OKB0 + n, 1; } }
+      } else { var r = fe_deps_ok(n); if r { st8 FE_OKB0 + n, 1; } }
     }
     n = n + 1;
   }
-  return 0;
-}
-fun fe_fail(e, c, kind) {
-  @instr(0, 0, FE_T1, 8);
-  if kind == K_OPAQUE { kind = K_AX; }
-  st FE_VB, c; st FE_VB + 8, kind; st FE_VB + 16, e; st FE_VB + 24, ld64 FE_NREC;
-  if (ld64 FE_KEEP) == 0 { throw Err e; }
-  if e == E_CAP { throw Err e; }
-  if e == E_INTERNAL { throw Err e; }
-  @femsg(GLOB, 2, FE_VB, 32);
-  if (ld64 FE_NFAIL) == 0 { st FE_FAIL1, e; st FE_FAIL1 + 8, ld64 FE_NREC; }
-  st FE_NFAIL, (ld64 FE_NFAIL) + 1;
   return 0;
 }
 // a thm / def / opaque record: kind K_THM / K_DEFN / K_OPAQUE; level parameters (export name indices)
@@ -286,11 +274,8 @@ fun fe_decl(kind, uns, ni, tyi, vli, nlp, rank, flags) {
   if uns { throw Err PK_DECLINE; }
   var vl = fe_expr_of(vli);
   if (ld64 PK_PHASE) == 1 { rk_note_name(c); rk_note_expr(ty); rk_note_expr(vl); return 0; }
-  st FE_ISNAT, 1;
   st FE_NCHK, (ld64 FE_NCHK) + 1;
-  if (ld64 FE_TRACE) != 0 { st FE_VB, c; st FE_VB + 8, kind; if kind == K_OPAQUE { st FE_VB + 8, K_AX; } @femsg(GLOB, 1, FE_VB, 32); }
-  var e = 0; var r = 0;
-  try r = pk_value(c, ty, vl, kind, FE_SCR2, nlp, rank, flags) catch Err => e { return fe_fail(e, c, kind); }
+  pk_value(c, ty, vl, kind, FE_SCR2, nlp, rank, flags);
   return 0;
 }
 
@@ -569,8 +554,7 @@ fun fe_r_axiom(p, quot) {
   if uns { throw Err PK_DECLINE; }
   if (ld64 PK_PHASE) == 1 { rk_note_name(c); rk_note_expr(ty); return q; }
   st FE_NCHK, (ld64 FE_NCHK) + 1;
-  var e = 0; var r = 0;
-  try r = pk_axiom(c, ty, FE_SCR2, nlp, qk) catch Err => e { fe_fail(e, c, K_AX); }
+  pk_axiom(c, ty, FE_SCR2, nlp, qk);
   return q;
 }
 
@@ -1042,9 +1026,6 @@ fun fe_record(p) {
   if (ld64 FE_META) == 0 { return fe_bad(p); }
   var kind = fe_rkind(w);
   if kind == 0 { return fe_bad(p); }
-  // while the inductive reader does not validate in phase 1 (RK_P1READ = 0), an inductive record is
-  // always read from its canonical copy (51_fe_canon.pk), as before
-  if RK_P1IND == 0 { if kind == RK_INDB { if (ld64 FE_CANON) == 0 { if (ld64 RK_AUX) == 0 { return fe_bad(p); } } } }
   return rk_add(p, kind);
 }
 
@@ -1178,7 +1159,5 @@ fun fe_init() {
   { var c = 32; while c <+ 128 { st8 FE_CLS + c, 1; c = c + 1; } st8 FE_CLS + 34, 0; st8 FE_CLS + 92, 0; };
   fe_winit();
   fe_wintern();
-  @feopt(GLOB, 0, FE_KEEP, 16);
-  @feopt(GLOB, 1, G_XTEST, 8);
   return 0;
 }

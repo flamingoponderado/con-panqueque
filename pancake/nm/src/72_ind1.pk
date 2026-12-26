@@ -267,11 +267,6 @@ fun ind_flags_at(i) {
 // ---------------------------------------------------------------- the rows  (Install.lean)
 // One function per constant kind; the formats are those of the earlier installer (fe/3rec.pkt of
 // M1): the engine reads these rows.  docs/NOTES-ind.md lists where every field comes from.
-fun ind_note_inst(c) {
-  var n = ld64 I_NINST;
-  st32 (ld64 I_INSTP) + (n << 2), c; st I_NINST, n + 1;
-  return 0;
-}
 // [blockFormers] / [consBlockInds]: indInfo declared (blockCapsAt p i isRec)
 fun ind_inst_type(i) {
   var c = IT(i, 0);
@@ -283,7 +278,6 @@ fun ind_inst_type(i) {
   // (bit 32: flagsAt.hasProjections, a marker the earlier installer wrote; nothing reads it)
   if fa & 4 { fl = fl | 32; }
   var x = fe_inst(c, K_IND, fl, IT(i, 4), 0, ld64 I_LPP, ld64 I_NLP);
-  ind_note_inst(c);
   // caps.neverZero = (formerZ declared).isNever
   if (NTAG(x)) == N_SORT {
     var nz = lv_never_zero(NA(x));
@@ -308,7 +302,6 @@ fun ind_inst_ctors() {
       var j = ld32 (g + (k << 2));
       var c = IC(j, 0);
       fe_inst(c, K_CTOR, 0, IC(j, 4), 0, IPLA(IC(j, 16)), IC(j, 20));
-      ind_note_inst(c);
       var r = c_row(c);
       st32 r + 36, ld64 I_NPD; st32 r + 40, IC(j, 8); st32 r + 44, IT(i, 0);
       k = k + 1;
@@ -438,7 +431,6 @@ fun ind_inst_rec(x) {
   var nr = IR(x, 36); var r0 = ld64 G_RLN;
   if (r0 + nr) >=+ 0x02000000 { throw Err E_CAP; }
   fe_inst(c, K_REC, (IR(x, 48)) << 3, IR(x, 4), 0, IPLA(IR(x, 24)), IR(x, 28));
-  ind_note_inst(c);
   { var k = 0;
     while k <+ nr {
       var t = IRL + (((IR(x, 32)) + k) << 4);
@@ -467,11 +459,4 @@ fun ind_inst_shadow(x, ty) {
   st32 IRC + (x << 6) + 56, s;
   ind_tput(IR(x, 0), 6, s);
   return s;
-}
-// a failed block leaves no constant stored
-fun ind_undo() {
-  var n = ld64 I_NINST; var p = ld64 I_INSTP; var i = 0;
-  while i <+ n { var r = c_row(ld32 (p + (i << 2))); st8 r, 0; i = i + 1; }
-  st I_NINST, 0;
-  return 0;
 }

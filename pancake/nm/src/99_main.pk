@@ -17,15 +17,24 @@ fun fe_stats() {
   //#CC @stat(GLOB, 302, GLOB + 0x104000, 0x1000);
   return 0;
 }
-fun main() {
-  var e = 0; var r = 0;
+// everything.  An error (Err) anywhere in it ends the run: main reports it and nothing is resumed.
+fun run() {
   lvl_init();
   bg_init();
   fe_init();
   nm_init();
   xo_init();
-  pin_init();   // (pins slice) the pin stream, src/74_pin3_aux.pk
-  try r = rk_main() catch Err => e {
+  pin_load();   // the pins, src/74_pin3_aux.pk
+  rk_main();
+  if (ld64 FE_META) == 0 { throw Err E_PARSE; }   // an empty input
+  return 0;
+}
+fun main() {
+  var e = 0; var r = 0;
+  try r = run() catch Err => e {
+    // an error is never the code of an accepted input; a fault in the pins' streams is not the input's
+    if e == 0 { e = E_INTERNAL; }
+    if (ld64 FE_AUX) != 0 { if e != E_CAP { e = E_INTERNAL; } }
     var ln = fe_lineno();
     var rec = ld64 FE_NREC;
     // phase 3: the failing record's own number and line
@@ -34,17 +43,9 @@ fun main() {
     fe_stats();
     st FE_VD, rec; st FE_VD + 8, 0; st FE_VD + 16, 0; st FE_VD + 24, ln;
     st FE_VD + 32, e; @verdict(0, 0, FE_VD, 40);
+    return 0;
   }
   fe_stats();
-  if (ld64 FE_META) == 0 {
-    // an empty input
-    st FE_VD, 0; st FE_VD + 8, 0; st FE_VD + 16, 0; st FE_VD + 24, 1;
-    st FE_VD + 32, E_PARSE; @verdict(0, 0, FE_VD, 40);
-  }
-  if (ld64 FE_NFAIL) != 0 {
-    st FE_VD, ld64 (FE_FAIL1 + 8); st FE_VD + 8, 0; st FE_VD + 16, 0; st FE_VD + 24, 0;
-    st FE_VD + 32, ld64 FE_FAIL1; @verdict(0, 0, FE_VD, 40);
-  }
   st FE_VD, ld64 FE_NREC; st FE_VD + 8, ld64 FE_NCHK; st FE_VD + 16, ld64 FE_NTRUST; st FE_VD + 24, 0;
   st FE_VD + 32, 0; @verdict(0, 0, FE_VD, 40);
   return 0;

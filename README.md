@@ -66,9 +66,12 @@ use only `propext`, `Classical.choice` and `Quot.sound`.
 
 The new core's program is in [pancake/nm](pancake/nm): a complete checker, as fast as leap or
 faster in wall time in our measurements, **not verified**. The proof about its text is under way
-and not on this branch yet. The input reader, inductive blocks, quotients, the order of the
-records, the worker pool and the connection to the compiler theorem are still unproved; until
-they are proved the claim above does not hold for a binary built from the new core.
+and not on this branch yet. In it, the first reading of the input and the checks of ordinary
+theorems, definitions, opaque constants and axioms are proved, under hypotheses about the state at
+start. Inductive blocks, quotients (with `Quot.sound`), definitions at the names of built-in
+operations, the order of the records, the start-up, the worker pool and the connection to the
+compiler theorem are still unproved; until they are proved the claim above does not hold for a
+binary built from the new core.
 
 **What it is not.** It is soundness, not completeness: acceptance implies a model, and a valid
 file may still be declined or rejected. It is not a proof that the verdict equals con-leche's
