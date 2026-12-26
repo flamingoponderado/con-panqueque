@@ -46,6 +46,8 @@ fun fe_pun_slow(a, b) {
   var key = (a << 32) | (b << 16);
   { var x = ld64 ce; if (x >>> 16) == (key >>> 16) { return x & 65535; } };
   st FE_PUNS, (ld64 FE_PUNS) + 1;
+  // (the union fits into the area at FE_ARG)
+  if ((ld32 (FE_PSI + (a << 3) + 4)) + (ld32 (FE_PSI + (b << 3) + 4))) >+ 0xFF00000 { throw Err E_CAP; }
   var pa = FE_PSP + ((ld32 (FE_PSI + (a << 3))) << 2); var ea = pa + ((ld32 (FE_PSI + (a << 3) + 4)) << 2);
   var pb = FE_PSP + ((ld32 (FE_PSI + (b << 3))) << 2); var eb = pb + ((ld32 (FE_PSI + (b << 3) + 4)) << 2);
   var o = FE_ARG;

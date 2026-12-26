@@ -92,6 +92,7 @@ fun pa_block() {
 }
 fun pin_load() {
   tab_new(T_PN, 8, 22, 4);
+  ind_tabs();
   fe_aux(AUXB, ld64 (G_AUXLEN(0)), 1, FE_AUX_X, FE_AUX_N, FE_AUX_L);
   if (ld64 G_PN_NCV) != PCV_N { throw Err E_INTERNAL; }
   if (ld64 G_PN_NVAL) != 2 { throw Err E_INTERNAL; }

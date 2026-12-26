@@ -6,9 +6,21 @@
 // checks and installs it
 fun ind_decl() {
   var e = 0; var r = 0;
-  xreset();
   ind_validate();
   var nt = ld64 I_NT; var nc = ld64 I_NC; var nr = ld64 I_NR;
+  // phase 1: the names and the nodes of the block are noted with the record
+  if (ld64 FE_PHASE) == 1 {
+    var i = 0;
+    while i <+ nt { rk_note_name(IT(i, 0)); rk_note_expr(IT(i, 4)); i = i + 1; }
+    i = 0;
+    while i <+ nc { rk_note_name(IC(i, 0)); rk_note_expr(IC(i, 4)); i = i + 1; }
+    i = 0;
+    while i <+ nr { rk_note_name(IR(i, 0)); rk_note_expr(IR(i, 4)); i = i + 1; }
+    i = 0;
+    while i <+ (ld64 I_NRL) { rk_note_expr(ld32 (IRL + (i << 4) + 8)); i = i + 1; }
+    return 0;
+  }
+  xreset();
   // [Declaration.names] of an indDecl: types, constructors (in the types' order), recursors
   var names = xalloc((nt + nc + nr + 1) << 2);
   { var i = 0; var o = 0;
@@ -18,20 +30,7 @@ fun ind_decl() {
     i = 0;
     while i <+ nr { st32 names + (o << 2), IR(i, 0); o = o + 1; i = i + 1; } };
   st I_NAMES, names; st I_NNAMES, nt + nc + nr;
-  if (ld64 FE_PHASE) == 1 {
-    var i = 0;
-    while i <+ (nt + nc + nr) { rk_note_name(ld32 (names + (i << 2))); i = i + 1; }
-    i = 0;
-    while i <+ nt { rk_note_expr(IT(i, 4)); i = i + 1; }
-    i = 0;
-    while i <+ nc { rk_note_expr(IC(i, 4)); i = i + 1; }
-    i = 0;
-    while i <+ nr { rk_note_expr(IR(i, 4)); i = i + 1; }
-    i = 0;
-    while i <+ (ld64 I_NRL) { rk_note_expr(ld32 (IRL + (i << 4) + 8)); i = i + 1; }
-    xreset();
-    return 0;
-  }
+  ind_init();
   st FE_NCHK, (ld64 FE_NCHK) + 1;
   var inst = xalloc((nt + nc + nr + 1) << 2);
   st I_INSTP, inst; st I_NINST, 0;

@@ -28,7 +28,7 @@
 // constructor j as read: 64 B at ICR + (j << 6); in con-leche's order (by the types' ctors lists) at ICT
 //   name(0) type(4) numFields(8) numParams(12) lps off(16) nlp(20) cidx + 1(24: 0 = absent)
 //   induct name + 1 (28: 0 = absent) T(32: the listing type's name) member(36: listing) isUnsafe(40)
-//   lps list id(44) group member + 1(48: blockGroups; 0 = none)
+//   lps list id(44: set in phase 3) group member + 1(48: blockGroups; 0 = none)
 #define ICR  (IB + 0x00400000)
 #define ICT  (IB + 0x00800000)
 #define I_MAXC 0x10000
@@ -48,7 +48,7 @@ fun ind_rd_arr(q) {
   var off = ld64 I_PLN;
   var n = fe_rd_arr(q, IPLA(off));
   if (off + n) >=+ I_MAXPL { throw Err E_CAP; }
-  st I_PLN, off + n;
+  st I_PLN, (off + n + 1) & 0xFFFFFFFFFFFFFFFE;   // a list begins at an 8-aligned address
   st FE_SCR, n;
   return off;
 }
@@ -83,8 +83,7 @@ fun fe_r_ctor(q) {
   @LIT(q, ",\"levelParams\":", return fe_bad(q);)
   { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
     fe_map_names(IPLA(off), n);
-    st32 r + 16, off; st32 r + 20, n;
-    var l = ll_mk(IPLA(off), n, 1); st32 r + 44, l; };
+    st32 r + 16, off; st32 r + 20, n; };
   @LIT(q, ",\"name\":", return fe_bad(q);)
   { var x = fe_rd_u64(q); q = ld64 FE_Q; x = fe_name_of(x); st32 r, x; };
   @LIT(q, ",\"numFields\":", return fe_bad(q);)
@@ -115,8 +114,7 @@ fun fe_r_rec(q) {
   @LIT(q, ",\"levelParams\":", return fe_bad(q);)
   { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
     fe_map_names(IPLA(off), n);
-    st32 r + 24, off; st32 r + 28, n;
-    var l = ll_mk(IPLA(off), n, 1); st32 r + 60, l; };
+    st32 r + 24, off; st32 r + 28, n; };
   @LIT(q, ",\"name\":", return fe_bad(q);)
   { var x = fe_rd_u64(q); q = ld64 FE_Q; x = fe_name_of(x); st32 r, x; };
   @LIT(q, ",\"numIndices\":", return fe_bad(q);)
@@ -155,12 +153,9 @@ fun fe_r_rec(q) {
   st I_NR, i + 1;
   return q;
 }
-// one optional boolean flag of a type record: key text given by its first bytes
+// one optional boolean flag of a type record: its value is at q
 fun ind_flag(q, r, bit) {
-  // q at the comma before the key; the key's end is the next colon
-  q = q + 2;
-  while (ld8 q) != 58 { q = q + 1; if q >=+ (ld64 FE_END) { return fe_bad(q); } }
-  var x = fe_rd_bool(q + 1);
+  var x = fe_rd_bool(q);
   var f = ld32 (r + 40);
   st32 r + 40, f | (x << bit) | (1 << (bit + 8));
   return ld64 FE_Q;
@@ -181,20 +176,26 @@ fun fe_r_type(q) {
   { var off = ind_rd_arr(q); q = ld64 FE_Q; var n = ld64 FE_SCR;
     fe_map_names(IPLA(off), n);
     st32 r + 24, off; st32 r + 28, n; };
-  if ((LDU(q + 2)) & 0xFFFFFFFFFFFFFF) == @W("hasEta\"") { q = ind_flag(q, r, 3); }
+  if ((LDU(q + 2)) & 0xFFFFFFFFFFFFFF) == @W("hasEta\"") {
+    @LIT(q, ",\"hasEta\":", return fe_bad(q);)
+    q = ind_flag(q, r, 3);
+  }
   if (LDU(q + 2)) == @W("hasLarge") {
-    @CHK(q, ",\"hasLargeElim\":", return fe_bad(q);)
+    @LIT(q, ",\"hasLargeElim\":", return fe_bad(q);)
     q = ind_flag(q, r, 4);
   }
   if (LDU(q + 2)) == @W("hasProje") {
-    @CHK(q, ",\"hasProjections\":", return fe_bad(q);)
+    @LIT(q, ",\"hasProjections\":", return fe_bad(q);)
     q = ind_flag(q, r, 2);
   }
   if (LDU(q + 2)) == @W("isImpred") {
-    @CHK(q, ",\"isImpredicative\":", return fe_bad(q);)
+    @LIT(q, ",\"isImpredicative\":", return fe_bad(q);)
     q = ind_flag(q, r, 0);
   }
-  if ((LDU(q + 2)) & 0xFFFFFFFF) == @W("isK\"") { q = ind_flag(q, r, 1); }
+  if ((LDU(q + 2)) & 0xFFFFFFFF) == @W("isK\"") {
+    @LIT(q, ",\"isK\":", return fe_bad(q);)
+    q = ind_flag(q, r, 1);
+  }
   @LIT(q, ",\"isRec\":", return fe_bad(q);)
   fe_rd_bool(q); q = ld64 FE_Q;
   if (LDU(q + 1)) == @W("\"isRefle") {
@@ -224,7 +225,7 @@ fun fe_r_type(q) {
 // {"inductive":{"ctors":[..],"recs":[..],"types":[..]}}
 fun fe_r_ind(p) {
   var q = p;
-  st I_NT, 0; st I_NC, 0; st I_NR, 0; st I_NRL, 0; st I_PLN, 1;
+  st I_NT, 0; st I_NC, 0; st I_NR, 0; st I_NRL, 0; st I_PLN, 2;
   @LIT(q, "{\"inductive\":{\"ctors\":[", return fe_bad(p);)
   if (ld8 q) != 93 {
     while 1 { q = fe_r_ctor(q); if (ld8 q) == 44 { q = q + 1; } else { break; } }
@@ -238,7 +239,6 @@ fun fe_r_ind(p) {
     while 1 { q = fe_r_type(q); if (ld8 q) == 44 { q = q + 1; } else { break; } }
   }
   @LIT(q, "]}}\n", return fe_bad(p);)
-  st FE_NIND, (ld64 FE_NIND) + 1;
   ind_decl();
   return q;
 }

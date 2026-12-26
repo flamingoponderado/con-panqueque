@@ -4,10 +4,10 @@
 // ---------------------------------------------------------------- [validateIndF]  (ExportC.lean)
 // The record as read (fe/4ind.pkt) is validated exactly as con-leche's parser does; the constructor
 // records are put into con-leche's order (by the types' ctors lists) at ICT.
+// IMK: a mark per name id, never cleared: k = IMK[c] counts only if record k exists and has the name c.
+#define IMK (IB + 0x80000000)
 fun ind_validate() {
   var nt = ld64 I_NT; var nc = ld64 I_NC; var nr = ld64 I_NR;
-  ind_init();
-  tab_clear(T_IMEM, 8, 4);
   // unsafe inductive declaration: declined
   { var i = 0; while i <+ nt { if IT(i, 44) { throw Err E_DECLINE; } i = i + 1; } };
   // [blockFlagsErr]: a record with some but not all of the five flags; records that disagree
@@ -40,30 +40,24 @@ fun ind_validate() {
       while j <+ nt { if (ld32 (a + (j << 2))) != (IT(j, 0)) { throw Err E_FRONT; } j = j + 1; }
       i = i + 1;
     } };
-  // the listed constructor names: no duplicate, as many as constructor records
+  // the listed constructors: as many as constructor records
   { var i = 0; var flat = 0;
-    while i <+ nt {
-      var a = IPLA(IT(i, 24)); var n = IT(i, 28); var j = 0;
-      while j <+ n {
-        var c = ld32 (a + (j << 2));
-        var seen = ind_tget(c, 2);
-        if seen { throw Err E_FRONT; }
-        ind_tput(c, 2, 1);
-        j = j + 1;
-      }
-      flat = flat + n; i = i + 1;
-    }
+    while i <+ nt { flat = flat + IT(i, 28); i = i + 1; }
     if flat != nc { throw Err E_FRONT; } };
   // ctorIx: name -> record (the last record of a name wins)
-  { var j = 0; while j <+ nc { ind_tput(ld32 (ICR + (j << 6)), 3, j + 1); j = j + 1; } };
+  { var j = 0; while j <+ nc { st32 IMK + ((ld32 (ICR + (j << 6))) << 2), j; j = j + 1; } };
   { var i = 0; var o = 0;
     while i <+ nt {
       var a = IPLA(IT(i, 24)); var n = IT(i, 28); var j = 0; var tn = IT(i, 0);
       while j <+ n {
         var c = ld32 (a + (j << 2));
-        var k = ind_tget(c, 3);
-        if k == 0 { throw Err E_FRONT; }
-        var s = ICR + ((k - 1) << 6);
+        var k = ld32 (IMK + (c << 2));
+        if k >=+ nc { throw Err E_FRONT; }
+        var s = ICR + (k << 6);
+        if (ld32 s) != c { throw Err E_FRONT; }
+        // a record is taken once: a name listed twice is refused
+        if ld32 (s + 36) { throw Err E_FRONT; }
+        st32 s + 36, 1;
         { var ci = ld32 (s + 24); if ci { if (ci - 1) != j { throw Err E_FRONT; } } };
         { var iw = ld32 (s + 28); if iw { if (iw - 1) != tn { throw Err E_FRONT; } } };
         { var tl = ix_pi_count(ld32 (s + 4)); if (npd + (ld32 (s + 8))) != tl { throw Err E_FRONT; } };

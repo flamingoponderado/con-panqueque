@@ -27,18 +27,19 @@ number of processes (default 1).
 Wall time in seconds, median of three alternating runs on the same four cores (Ryzen 9 7950X3D),
 this program with 4 processes and [leap](https://github.com/zksecurity/leap) (`aa3a287`, its
 profile-guided build) with 4 threads. 2026-12-26. Other programs were running on the machine
-(load 6 to 9), which seems to cost leap more than this program. Earlier versions of this program
+(load 5 to 8), which seems to cost leap more than this program. Earlier versions of this program
 were compared with leap on a quieter machine: the ratios ours/leap were 0.7 (init), 0.9 (cslib)
 and 0.72 to 0.95 (Mathlib, different days).
 
 | input | this program | leap |
 |---|---|---|
-| init | 1.49 | 1.90 |
-| std | 2.33 | 2.95 |
-| cslib | 10.3 | 14.9 |
-| Mathlib | 28.3 | 37.6 |
+| init | 1.38 | 1.82 |
+| std | 2.46 | 2.97 |
+| cslib | 10.9 | 12.5 |
+| Mathlib | 26.3 | 34.6 |
 
-Total processor time on Mathlib is about the same for both. All four inputs are accepted.
+Total processor time on Mathlib is about 7% higher than leap's (98.8 s and 91.7 s, user and system
+together). All four inputs are accepted.
 
 ## Files
 

@@ -230,6 +230,7 @@ fun fe_name_intern(pre, a, len) {
   return id;
 }
 fun fe_name_add(q, pre, a, len, i) {
+  if i >=+ 0x10000000 { throw Err E_CAP; }
   var id = fe_name_intern(pre, a, len);
   st32 FE_NMX + (i << 2), id; st FE_NNM, i + 1;
   return fe_line(q);
@@ -290,7 +291,8 @@ fun fe_jstr(q, out) {
       if c <+ 128 { q = q + 1; }
       else {
         var n = 0; var min = 0;
-        if c >=+ 0xF0 { n = 3; c = c & 7; min = 0x10000; }
+        // (15, not 7: a byte from 0xF8 is no start; its value comes out above 0x10FFFF)
+        if c >=+ 0xF0 { n = 3; c = c & 15; min = 0x10000; }
         else { if c >=+ 0xE0 { n = 2; c = c & 15; min = 0x800; }
                else { if c >=+ 0xC0 { n = 1; c = c & 31; min = 0x80; } else { return fe_bad(q); } } }
         q = q + 1;
@@ -304,6 +306,8 @@ fun fe_jstr(q, out) {
         if c >=+ 0xD800 { if c <+ 0xE000 { return fe_bad(q); } }
       }
     }
+    // one scratch area holds 2^28 characters
+    if (o - out) >=+ 0x3FFFFFF0 { throw Err E_CAP; }
     st32 o, c; o = o + 4;
   }
   st FE_Q, q + 1;
@@ -409,6 +413,7 @@ fun fe_name(p) {
     var a = q;
     while ld8 (FE_CLS + (ld8 q)) { q = q + 1; }
     if ((LDU(q)) & 4294967295) != 175996194 { return fe_name_slow(p); }
+    if (q - a) >=+ 0x40000000 { throw Err E_CAP; }
     return fe_name_add(q + 4, ld32 (FE_NMX + (pre << 2)), a, q - a, i);
   }
   return fe_name_slow(p);

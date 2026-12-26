@@ -76,37 +76,83 @@ fun px_ofreduce_ok(c, lpp, nlp, ty) {
 }
 
 // ---- the quotient.  k: 0 type, 1 ctor, 2 lift, 3 ind, 4 sound (QuotKind.slot)
-// [quotPinHitAt pin cv]  (Basis.lean): distinct level parameters, as many as the pin's, and the
-// type is the pin's at those parameters.  pk = the pin's position.
+#macro LLPTR(i) (LLB + ((ld32 (LLIB + (i << 4))) << 2))   // the elements of a level or name list
+// Level l, term e of a record against m, p of a pin whose parameters (the n name ids at q) are read as
+// the record's (the n name ids at lpp, position for position).  Nothing is built.  1 only if l, e IS
+// the instance of m, p; the terms of the pins have no other tags than the ones below.
+fun pq_lv(l, m, lpp, q, n) {
+  if m == 0 { return l == 0; }
+  if l == 0 { return 0; }
+  var t = LTAG(m);
+  if (LTAG(l)) != t { return 0; }
+  if t == L_PARAM {
+    var i = 0;
+    while i <+ n {
+      if (ld32 (q + (i << 2))) == (LA(m)) { return (LA(l)) == (ld32 (lpp + (i << 2))); }
+      i = i + 1;
+    }
+    return (LA(l)) == (LA(m));
+  }
+  var r = pq_lv(LA(l), LA(m), lpp, q, n);
+  if r == 0 { return 0; }
+  if t == L_SUCC { return 1; }
+  return pq_lv(LB(l), LB(m), lpp, q, n);
+}
+fun pq_tm(e, p, lpp, q, n) {
+  var t = NTAG(p);
+  if (NTAG(e)) != t { return 0; }
+  if t == N_BVAR { return (NA(e)) == (NA(p)); }
+  if t == N_SORT { return pq_lv(NA(e), NA(p), lpp, q, n); }
+  if t == N_CONST {
+    if (NA(e)) != (NA(p)) { return 0; }
+    var a = NB(e); var b = NB(p);
+    if b == 0 { return a == 0; }
+    if a == 0 { return 0; }
+    var k = LLLEN(b); var i = 0;
+    if (LLLEN(a)) != k { return 0; }
+    while i <+ k {
+      var r = pq_lv(LLAT(a, i), LLAT(b, i), lpp, q, n);
+      if r == 0 { return 0; }
+      i = i + 1;
+    }
+    return 1;
+  }
+  if t <+ N_APP { return 0; }
+  if t >+ N_PI { return 0; }
+  var r = pq_tm(NA(e), NA(p), lpp, q, n);
+  if r == 0 { return 0; }
+  return pq_tm(NB(e), NB(p), lpp, q, n);
+}
+// [quotPinHitAt pin cv]  (Basis.lean): as many level parameters as the pin's, and the type is the
+// pin's at those parameters (that they are distinct: pq_record).  pk = the pin's position.
 fun pq_hit_at(pk, c, lpp, nlp, ty) {
-  var nd = pn_nodup(lpp, nlp);
-  if nd == 0 { return 0; }
   if nlp != (PCV_NLPS(pk)) { return 0; }
   if c != (PCV_NAME(pk)) { return 0; }
-  var us = pn_params(lpp, nlp);
-  var t = xo_instlv(PCV_TY(pk), PCV_LPS(pk), us);
-  return t == ty;
+  return pq_tm(ty, PCV_TY(pk), lpp, LLPTR(PCV_LPS(pk)), nlp);
 }
-// [quotLifted k cv]  (Basis.lean)
+// [quotLifted k cv]  (Basis.lean).  0 is only trusted together with a hit of the pin that is not lifted:
+// no type is an instance of both.
 fun pq_lifted(k, c, lpp, nlp, ty) {
   if k == 0 { return pq_hit_at(PCV_QUOT_L, c, lpp, nlp, ty); }
   if k == 4 { return pq_hit_at(PCV_SOUND_L, c, lpp, nlp, ty); }
   return 0;
 }
-// [quotStoredLifted find?]  (Basis.lean)
+// [quotStoredLifted find?]  (Basis.lean).  The stored `Quot` is one of the two pins (pq_record).
 fun pq_stored_lifted() {
   var q = ld64 FE_QUOT;
-  if (CKIND(q)) == 0 { return 0; }
-  var n = CNLPS(q); var i = 0;
-  if n >+ 64 { return 0; }
-  while i <+ n { st32 PN_TMP + 64 + (i << 2), LLAT(CLPS(q), i); i = i + 1; }
-  var us = pn_params(PN_TMP + 64, n);
-  var t = xo_instlv(PCV_TY(PCV_QUOT_L), PCV_LPS(PCV_QUOT_L), us);
-  return t == (CTY(q));
+  if (CKIND(q)) == 0 { throw Err E_AX; }
+  if (CNLPS(q)) != 1 { throw Err E_AX; }
+  var l = LLPTR(CLPS(q));
+  var r = pq_tm(CTY(q), PCV_TY(PCV_QUOT_L), l, LLPTR(PCV_LPS(PCV_QUOT_L)), 1);
+  if r { return 1; }
+  r = pq_tm(CTY(q), PCV_TY(PCV_QUOT), l, LLPTR(PCV_LPS(PCV_QUOT)), 1);
+  if r == 0 { throw Err E_AX; }
+  return 0;
 }
 // [checkQuotRecord env k cv]  (Checker.lean), with the install of [quotAt k cv]
 fun pq_record(k, c, ty, lpp, nlp) {
   // quotPinHit
+  { var nd = pn_nodup(lpp, nlp); if nd == 0 { if k == 4 { throw Err E_DECLINE; } throw Err E_AX; } };
   var lifted = pq_lifted(k, c, lpp, nlp, ty);
   var hit = lifted;
   if hit == 0 { hit = pq_hit_at(PCV_QUOT + k, c, lpp, nlp, ty); }

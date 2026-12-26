@@ -121,7 +121,7 @@ fun rk_add(p, kind) {
     { var d = a + len; st8 d, 0; d = d + 1; while d & 7 { st8 d, 0; d = d + 1; } st d, 0; st d + 8, 0; st RK_LF, d + 16; };
   } }
   var r = ld64 RK_N;
-  if r >=+ 0x02000000 { throw Err E_CAP; }
+  if r >=+ 0x01FFFFFF { throw Err E_CAP; }   // RKXO has 2^25 words, and word r + 1 is written
   var row = RKR + (r << 5);
   var n0 = ld64 RK_NN; var n1 = ld64 RK_NNT; var e0 = ld64 RK_NE; var e1 = ld64 RK_NET;
   var fl = kind;

@@ -47,9 +47,16 @@
 #define I_MPAR   (IB + 0xF0)    // per member: its opened parameter fvars (address + 1 of a u32 array; 0 = not yet)
 #macro A4(p, i) ld32 (p + (i << 2))
 
+// the tables (start-up, pin_load)
+fun ind_tabs() { tab_new(T_IX, 8, 24, 4); tab_new(T_IMEM, 8, 22, 4); tab_new(T_IX2, 8, 24, 4); return 0; }
+// phase 3: the node Sort 0, and the list ids of the level parameters
 fun ind_init() {
+  tab_clear(T_IMEM, 8, 4);
+  { var j = 0; var n = ld64 I_NC;
+    while j <+ n { var l = ll_mk(IPLA(IC(j, 16)), IC(j, 20), 1); st32 ICT + (j << 6) + 44, l; j = j + 1; } };
+  { var r = 0; var n = ld64 I_NR;
+    while r <+ n { var l = ll_mk(IPLA(IR(r, 24)), IR(r, 28), 1); st32 IRC + (r << 6) + 60, l; r = r + 1; } };
   if ld64 I_INIT { return 0; }
-  tab_new(T_IX, 8, 24, 4); tab_new(T_IMEM, 8, 22, 4); tab_new(T_IX2, 8, 24, 4);
   var s = nd_mk(N_SORT, 0, 0, 0);
   st I_SORT0N, s;
   st I_INIT, 1;
