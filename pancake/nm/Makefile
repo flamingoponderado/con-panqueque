@@ -1,5 +1,7 @@
 # The new machine's checker.  make X64MAIN=/path/to/x64main   -> build/nm
-# x64main: the Pancake compiler Flapjack (branch codegen-verified, commit d6f1930546), `lake build x64main`
+# x64main: the Pancake compiler Flapjack (branch codegen-437, commit 27ac59ad00), `lake build x64main`
+# layout.txt: which branches the compiler puts behind their function, from a branch profile.  Not trusted: the
+# compiler's theorem holds for every such file.  To renew it after a change: scripts/layout-hints.py there.
 X64MAIN ?= x64main
 CC ?= gcc
 CFLAGS ?= -O2
@@ -10,8 +12,8 @@ RT = rt/ffi.c rt/ffi_fe.c
 
 $(B)/nm: $(B)/nm.S $(RT) rt/reuse.h
 	$(CC) $(CFLAGS) -static -no-pie -o $@ $(B)/nm.S $(RT)
-$(B)/nm.S: $(B)/nm.pnk
-	$(X64MAIN) < $< > $@.tmp 2> $(B)/nm.err || (grep -v '^warning' $(B)/nm.err | head -20; false)
+$(B)/nm.S: $(B)/nm.pnk layout.txt
+	$(X64MAIN) --layout layout.txt < $< > $@.tmp 2> $(B)/nm.err || (grep -v '^warning' $(B)/nm.err | head -20; false)
 	mv $@.tmp $@
 $(B)/nm.pnk: $(SRC) tools/pp.py
 	@mkdir -p $(B)

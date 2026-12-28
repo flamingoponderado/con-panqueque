@@ -191,7 +191,7 @@ theorem Loaded.start {out : X64.NativeSource.Output} {mc : MachineConfig 64 X64S
   io := io
 
 /-- **The compiler's theorem, for this program.** -/
-theorem Loaded.beh {col : List (Option (Spt Nat))} {source : String} {out : X64.NativeSource.Output} (hcomp : X64.NativeSource.compile col source = .ok out)
+theorem Loaded.beh {col : List (Option (Spt Nat))} {lay : Spt (Spt Nat)} {source : String} {out : X64.NativeSource.Output} (hcomp : X64.NativeSource.compile col lay source = .ok out)
     {parsed : List (Decl (BitVec 64))} (hparse : Parser.parseTopDecs (fun value => BitVec.ofInt 64 value) source = .ok parsed) {inl : MlS → Bool} (hdecl : parsed.map declToHOL = declsNm inl)
     {mc : MachineConfig 64 X64State X64Projection} {ms : X64State} {l pl : List UInt8} {mem : W → HolWordLab 64} {shd : W → Prop} (h : Loaded out mc ms l pl mem shd) {φ : HolFfiState σ}
     {G : HolIoEvent → Prop} (hG : BehAll G (semanticsDecls (startSt mem shd φ) (nm [109, 97, 105, 110]) (declsNm inl))) {b : HolBehaviour} (hb : machineSemHOL mc φ ms b) : BehAll G b := by
@@ -224,7 +224,7 @@ universe w
 variable (V : Type w) [SetTheory V]
 
 section
-variable {col : List (Option (Spt Nat))} {source : String} {out : X64.NativeSource.Output} (hcomp : X64.NativeSource.compile col source = .ok out)
+variable {col : List (Option (Spt Nat))} {lay : Spt (Spt Nat)} {source : String} {out : X64.NativeSource.Output} (hcomp : X64.NativeSource.compile col lay source = .ok out)
   {parsed : List (Decl (BitVec 64))} (hparse : Parser.parseTopDecs (fun value => BitVec.ofInt 64 value) source = .ok parsed) {inl : MlS → Bool} (hdecl : parsed.map declToHOL = declsNm inl) {l pl : List UInt8} {mem : W → HolWordLab 64} {shd : W → Prop}
 include hcomp hparse hdecl
 

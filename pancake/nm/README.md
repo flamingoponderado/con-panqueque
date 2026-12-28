@@ -16,8 +16,11 @@ the one to use.
     NM_PINS=pins/pins.ndjson NM_JOBS=4 build/nm FILE.ndjson
 
 `x64main` is the Pancake compiler of
-[Flapjack](https://github.com/flamingoponderado/flapjack), branch `codegen-437` or, with the same
-output, `codegen-verified` at `d6f1930546` (`lake build x64main`). The rest is a C compiler and Python 3.
+[Flapjack](https://github.com/flamingoponderado/flapjack), branch `codegen-437` at
+`27ac59ad00` or later (`lake build x64main`). The rest is a C compiler and Python 3. `layout.txt` tells the
+compiler which branches of the program rarely run, so that it puts them behind their function; it was
+derived from a profile by Flapjack's `scripts/layout-hints.py`. It is not trusted: the compiler's theorem
+holds for every such file, and a file that does not fit the program costs speed only.
 
 It prints `accepted N declarations`, exit 0; `rejected`, exit 1; `declined` (outside the
 supported fragment), exit 2; `abnormal stop`, exit 3, which is not a verdict. `NM_JOBS` is the
@@ -26,32 +29,34 @@ being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has
 
 ## Speed
 
-Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), 2026-12-28,
-on a Ryzen 9 7950X3D that was shared with other work (load 6 to 9). Alternating runs, medians. Both accept
-all four inputs.
+Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), night of
+2026-12-28, on a Ryzen 9 7950X3D that was busy with other work (load 10 to 20). Alternating runs, medians,
+best run in brackets. Both accept all four inputs.
 
-Four processes here, four threads for leap, wall time in seconds (best run in brackets):
-
-| input | this program | leap | rounds |
-|---|---|---|---|
-| init | 1.15 (1.11) | 1.27 (1.25) | 11 |
-| std | 1.95 (1.92) | 2.09 (2.06) | 9 |
-| cslib | 8.93 (8.71) | 10.83 (9.38) | 7 |
-| Mathlib | 22.1 (21.7) | 28.8 (26.7) | 5 |
-
-One process, one thread for leap, processor time in seconds (user and system together):
+Four processes here, four threads for leap, wall time in seconds:
 
 | input | this program | leap | rounds |
 |---|---|---|---|
-| init | 3.3 | 4.0 | 7 |
-| std | 5.7 | 6.4 | 7 |
-| cslib | 24.6 | 24.4 | 5 |
-| Mathlib | 70.3 and 70.7 | 67.4 and 76.7 | 3 and 4 |
+| init | 1.59 (1.49) | 1.76 (1.51) | 11 |
+| std | 2.47 (1.94) | 2.56 (2.12) | 9 |
+| cslib | 11.20 (9.81) | 12.95 (11.35) | 7 |
+| Mathlib | 29.4 (26.3) | 39.8 (30.6) | 7 |
 
-So it is faster with four processes, and with one process on the two small inputs. With one process on the
-two large inputs the two are about even: this program needs about 5 % more user time there and less system
-time, and leap's system time varies a lot from run to run. With four processes this program uses more
-processor time in total than leap on cslib and Mathlib (cslib 33 against 28 s, Mathlib 83 against 73 s).
+One process, one thread for leap, processor time in seconds (user and system together, which here is also
+the wall time):
+
+| input | this program | leap | rounds |
+|---|---|---|---|
+| init | 3.52 (3.33) | 4.36 (4.17) | 9 |
+| std | 7.10 (5.68) | 7.12 (6.77) | 9 |
+| cslib | 32.0 (26.9) | 34.5 (27.6) | 9 |
+| Mathlib | 88.4 (79.0) | 92.3 (87.7) | 7 |
+
+So it was ahead in all eight comparisons, but not by much with one process on the large inputs, and single
+runs vary by 20 % and more on this machine. In user time alone leap is ahead there (cslib 27.8 against 30.7 s,
+Mathlib 76.0 against 85.2 s); it spends more time in the system, which depends on how much free memory in
+large blocks the machine has. With four processes this program uses more processor time in total than
+leap on cslib and Mathlib. It also uses more memory: about 5.0 GB on Mathlib with one process.
 
 Earlier versions of this section were wrong or are out of date: one compared against a leap binary that
 contained event counters of ours, which slow it down, and the next one, correctly, said that this program
@@ -71,6 +76,7 @@ was slower on all four inputs.
 | `src/72_ind*.pk` | inductive blocks, see `docs/NOTES-ind.md` |
 | `src/73_rk_drive.pk` | the order of the records, the worker pool |
 | `src/74_pin*.pk` | axioms, quotients, pinned definitions, see `docs/NOTES-pin.md` |
+| `layout.txt` | the layout hints for the compiler |
 | `rt/` | the C runtime: memory, input, processes |
 | `pins/` | the certificates for the operations on numbers, read at start, and the sources of both pin streams |
 

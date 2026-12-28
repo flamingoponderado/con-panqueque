@@ -84,7 +84,8 @@ What these theorems assume, beyond the set theory:
 
 - **The text is the one that was proved.** The theorem takes as hypotheses that the compiler's
   parser reads the program text as the declarations the proof is about, and that the compiler
-  returned the code. Both are checked by running Lean code, not by a proof.
+  returned the code (for some table of register colourings and some table of layout hints: the theorem
+  holds for all of them). Both are checked by running Lean code, not by a proof.
 - **Loading.** The code, the memory and the registers are as the compiler's theorem asks when `main`
   starts; the program's memory holds the input, the certificates for operations on numbers (which are
   checked, not trusted) and otherwise zeros. This is the work of the C runtime in
