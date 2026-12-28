@@ -127,7 +127,7 @@ fun rk_add(p, kind) {
   st RK_NN, n1; st RK_NE, e1; st RK_N, r + 1;
   st FE_NREC, (ld64 FE_NREC) + 1;
   // the input read so far is not needed in memory (name components in it are read back on demand)
-  { var rl = ld64 FE_REL; if (p - rl) >+ 0x4000000 { @ferel(0, 0, rl, p - rl); st FE_REL, p;
+  { var rl = ld64 FE_REL; if (p - rl) >+ 0x1000000 { @ferel(0, 0, rl, p - rl); st FE_REL, p;
     st RK_CLAIM, p - INB; st RK_CLAIM + 8, r + 1; @early(0, 0, RK_CLAIM, 16);
     if (ld64 RK_CLAIM) == 1 { st RK_STOP, 1; } } };
   return q;
@@ -145,6 +145,7 @@ fun aux_read(p, len, nn) {
   st FE_END, p + len; st FE_REL, p; st FE_META, 1; st FE_PHASE, 1;
   st FE_NIE, 0; st FE_NNM, nn; st FE_NLV, 1;
   fe_run(p);
+  if (ld64 RK_STOP) != 0 { throw Err E_INTERNAL; }   // the program's own texts are read to their ends
   return 0;
 }
 fun aux_end() {
@@ -429,14 +430,37 @@ fun rk_run(r) {
   } } }
   return 0;
 }
+// 1 if the order is: a record of the input in each built-in slot, then the other records as in the input
+fun rk_srt(m) {
+  var nb = ld64 RK_NB; var n = ld64 RK_N;
+  if m <+ nb { return 0; }
+  { var b = 0; while b <+ nb { var r = ld32 (RKO + (b << 2)); if r <+ nb { return 0; } if r >=+ n { return 0; } b = b + 1; } };
+  var i = nb; var j = nb;
+  while j <+ n {
+    var pk = 0;
+    { var b = 0; while b <+ nb { if (ld32 (RKO + (b << 2))) == j { pk = 1; break; } b = b + 1; } };
+    if pk == 0 {
+      if i >=+ m { return 0; }
+      if (ld32 (RKO + (i << 2))) != j { return 0; }
+      i = i + 1;
+    }
+    j = j + 1;
+  }
+  if i != m { return 0; }
+  return 1;
+}
 fun rk_run_all() {
   st FE_PHASE, 3;
   st RK_LREL, RKL;
   var m = ld64 RK_M; var i = 0; var all = 1;
-  var good = 0;
-  if (ld64 RK_NSYN) == 0 { if (ld64 RK_NHOIST) == 0 { good = 1; } }
-  if (ld64 RK_STOP) != 0 { if good == 0 { return 0; } }
-  st RK_POOL, m; st RK_POOL + 8, good; @spawn(0, 0, RK_POOL, 16);
+  { var b = 0; var nb = ld64 RK_NB;
+    while b <+ nb {
+      st RK_CLAIM, b; st RK_CLAIM + 8, ld32 (RKO + (b << 2)); @agree(0, 0, RK_CLAIM, 16);
+      b = b + 1;
+    } };
+  var fl = rk_srt(m);
+  if (ld64 RK_STOP) != 0 { fl = fl + 2; }
+  st RK_POOL, m; st RK_POOL + 8, fl; @spawn(0, 0, RK_POOL, 16);
   if (ld64 RK_POOL) != m { throw Err E_INTERNAL; }
   { var j = ld64 RK_NB; var n = ld64 RK_N; while j <+ n { var f = RKR + (j << 5) + 28; st32 f, (ld32 f) & 2047; j = j + 1; } };   // nothing is checked yet
   while i <+ m {

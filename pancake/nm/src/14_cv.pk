@@ -48,13 +48,16 @@ inline fun pair_store(d, neg, key, ty) {
 }
 // The oracle entries of iota (12_red.pk) and of the front door.  Conversion and everything it calls
 // run at the FULL grade whatever the caller's grade (L2-ARCH 9.7 item 6): the cheap flag is cleared
-// for the call and put back at return (an Err ends the record).
+// for the call and put back at return (an Err ends the record).  So is the budget of an attempt
+// (G_FUEL, see `cv_lazy`): a comparison made by inference or by iota is always carried to its end.
 fun conv(a, b) {
   var ch = ld64 G_CHEAP;
-  if ch == 0 { return cv(a, b, 0); }
+  var fu = ld64 G_FUEL;
   st G_CHEAP, 0;
+  st G_FUEL, NOFUEL;
   var r = cv(a, b, 0);
   st G_CHEAP, ch;
+  st G_FUEL, fu;
   return r;
 }
 fun conv_ty(a, b) { return conv(a, b); }
@@ -67,13 +70,15 @@ inline fun cv(a, b, ty) {
   var r = cv_main(a, b, ty);
   if (VTAG(a)) == V_LAMTY { return r; }
   if (VTAG(b)) == V_LAMTY { return r; }
-  if r { pair_store(T_POS, 0, key, ty); } else { pair_store(T_NEG, 1, key, ty); }
+  // (a "no" of an attempt that has used up its budget is not kept)
+  if r { pair_store(T_POS, 0, key, ty); } else { if ld64 G_FUEL { pair_store(T_NEG, 1, key, ty); } }
   return r;
 }
 inline fun cv_main(a, b, ty) {
   var ta = VTAG(a); var tb = VTAG(b);
   if (ta == V_LAMTY) | (tb == V_LAMTY) { return conv_lamty(a, b); }
-  { var s = same_closure(a, b); if s { return 1; } };
+  // (not inside an attempt: its "no" may be unknown and is not kept, and the entries would be tried again and again)
+  if (ld64 G_FUEL) == NOFUEL { var s = same_closure(a, b); if s { return 1; } }
   var skp = 0;
   if (ta == V_SORT) | (ta == V_PI) { if (tb == V_SORT) | (tb == V_PI) { skp = 1; } }
   if skp == 0 { var p = is_proof(a); if p { return 1; } }
@@ -469,10 +474,15 @@ fun one_sided(s, u) {
   }
   return 0;
 }
+// Two sides with the same definition at the head: the arguments are compared before the unfolding.  At an
+// abbreviation this is an ATTEMPT with a budget (G_FUEL, in rounds of `cv_lazy`; NOFUEL: none): most often the
+// arguments are equal and the unfolding is saved, but a comparison that fails can cost far more than the
+// unfolding.  With the budget used up every comparison inside the attempt answers "no", and no such answer is kept.
 #macro ISLIT(t) ((t == V_NAT) | (t == V_BIG))
 fun cv_lazy(a, b, ty) {
   while 1 {
     if a == b { return 1; }
+    { var fu = ld64 G_FUEL; if fu != NOFUEL { if fu == 0 { return 0; } st G_FUEL, fu - 1; } };
     var ta = VTAG(a); var tb = VTAG(b);
     if ta == tb {
       if ta == V_SORT { return lv_eq(VA(a), VA(b)); }
@@ -514,8 +524,10 @@ fun cv_lazy(a, b, ty) {
     if rka <+ rkb { var x = unfold(b); b = whnf_core(x); continue; }
     if ua == ub { if (ta == V_APP) & (tb == V_APP) { if (VNARGS(a)) == (VNARGS(b)) {
       var ok = 0;
-      // at an abbreviation the arguments are not tried: an attempt there can cost more than the unfolding
-      if (CFLAGS(ua)) & CF_REGULAR { ok = app_rule(a, b); }
+      var fu = ld64 G_FUEL;
+      if (((CFLAGS(ua)) & CF_REGULAR) == 0) & (fu == NOFUEL) {
+        st G_FUEL, 512; ok = app_rule(a, b); st G_FUEL, NOFUEL;
+      } else { ok = app_rule(a, b); }
       if ok { return 1; }
     } } }
     var x = unfold(a); a = whnf_core(x);
@@ -564,7 +576,7 @@ fun nm_check(err, ty, vl, kind) {
   var dt = eval(ty, fr);
   var vt = infer(vl, fr, 1);
   var ok = 0;
-  if (VTAG(vt)) == V_LAMTY { ok = check_lam(0, vt, dt); } else { ok = cv(vt, dt, 0); }
+  if (VTAG(vt)) == V_LAMTY { ok = check_lam(0, vt, dt); } else { ok = conv(vt, dt); }
   if ok == 0 { throw Err err; }
   return 0;
 }
@@ -598,10 +610,10 @@ fun nm_ctx(n, a, b, mode, out) {
   if mode == 1 {
     var va = eval(a, fa);
     var vb = eval(b, fb);
-    return cv(va, vb, 0);
+    return conv(va, vb);
   }
   ensure_sort(tb);
   var vb = eval(b, fb);
   if (VTAG(ta)) == V_LAMTY { return check_lam(0, ta, vb); }
-  return cv(ta, vb, 0);
+  return conv(ta, vb);
 }

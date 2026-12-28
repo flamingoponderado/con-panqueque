@@ -37,8 +37,20 @@ fun ind_decl() {
   xreset();
   return 0;
 }
+// a block that another process checks: what it stores is a function of the record only.  Of the flags of
+// a member (ind_flags_at) ind_prep reads two that do not depend on the block's sort, so I_ISPROP is 0.
+fun ind_store() {
+  ind_read_block();
+  st I_ISPROP, 0;
+  { var ir = ind_block_is_rec(); st I_ISREC, ir; };
+  ind_prep();
+  ind_install();
+  return 0;
+}
 // [checkDecl] around [checkDeclKind .. (.indDecl block nP)]
 fun ind_check(names, n) {
+  // the pool: another process checks this block (50_fe_0defs.pk); its constants are stored
+  if (ld64 RK_OTHER) != 0 { ind_store(); return 0; }
   rk_decl_begin(names, n);
   var nt = ld64 I_NT; var nc = ld64 I_NC; var npd = ld64 I_NPD;
   // [indParamsOk nP block]

@@ -62,9 +62,9 @@ fun fe_app(q, f, a, i) {
   s = (s ^ (s >>> 29) ^ (N_APP << 32)) * MIX2;
   var tg = (s >>> 27) & 31;
   var h2 = s >>> 32;
-  // the eight slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
-  { var m = f; if a >+ m { m = a; } m = m - N0; s = NHCB + ((m + (m >>> 3)) << 2); };
-  var e = s + 32;
+  // the sixteen slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
+  { var m = f; if a >+ m { m = a; } m = m - N0; s = NHCB + ((m << 1) << 2); };
+  var e = s + 64;
   while 1 {
     var x = ld32 s;
     if x == 0 { break; }
@@ -101,9 +101,9 @@ fun fe_bind(q, tag, t, b, i) {
   s = (s ^ (s >>> 29) ^ (tag << 32)) * MIX2;
   var tg = (s >>> 27) & 31;
   var h2 = s >>> 32;
-  // the eight slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
-  { var m = t; if b >+ m { m = b; } m = m - N0; s = NHCB + ((m + (m >>> 3)) << 2); };
-  var e = s + 32;
+  // the sixteen slots at the newer child first (fe/0defs.pkt), then from the hash's home slot
+  { var m = t; if b >+ m { m = b; } m = m - N0; s = NHCB + ((m << 1) << 2); };
+  var e = s + 64;
   while 1 {
     var x = ld32 s;
     if x == 0 { break; }

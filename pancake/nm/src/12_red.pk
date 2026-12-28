@@ -2,15 +2,6 @@
 #define BIGP (MISCB + 0x300000)      // BIGP + 32: remainder cell of nat_divmod (the rest of the block is unused)
 #define UTFB (MISCB + 0x400000)      // scratch for string conversion: 4 MiB, up to SIPB (10_store.pk)
 
-// a step budget (G_FUEL); nothing sets one now, so this is a test of one cell
-inline fun burn() {
-  var f = ld64 G_FUEL;
-  if f != NOFUEL {
-    if f == 0 { throw Err E_CAP; }
-    st G_FUEL, f - 1;
-  }
-  return 0;
-}
 inline fun whnf_core(v0) {
   if (VTAG(v0)) <+ V_APP { return v0; }
   var m = VWCC(v0);
@@ -144,7 +135,6 @@ fun unfold(v) {
   if (CNLPS(c)) != (LLLEN(VB(h))) { return 0; }
   var r = VRED(v);
   if r { return r; }
-  burn();
   var body = VUNF(h);
   if body == 0 {
     var inst = inst_mk(CLPS(c), VB(h));
@@ -666,7 +656,6 @@ fun iota_certs(v, rl, major, inst, cmp_lvls) {
 fun iota(v) {
   var h = VHEAD(v);
   var rec = VA(h);
-  burn();
   var mi = CMI(rec);
   var na = VNARGS(v);
   if na <+ (mi + 1) { return 0; }

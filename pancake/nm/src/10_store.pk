@@ -4,7 +4,7 @@
 #define G_SPP   (GLOB + 0x410)   // next spine-pool id
 #define G_FWP   (GLOB + 0x418)   // next frame id
 #define G_FCN   (GLOB + 0x420)   // next far cell
-#define G_FUEL  (GLOB + 0x428)   // step budget; always NOFUEL = no budget
+#define G_FUEL  (GLOB + 0x428)   // step budget of the attempt in progress (14_cv.pk); NOFUEL = none
 #define G_CHEAP (GLOB + 0x430)   // inside a cheap-grade inference
 // (GLOB + 0x438 was G_CCHIT: a verdict of same_closure is stored at the query's type since M3)
 // (GLOB + 0x440 was G_CUFULL: conv_u is at the full grade always since M3)

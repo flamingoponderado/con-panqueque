@@ -286,7 +286,7 @@ fun nd_room() {
   if n >=+ FE_NDCAP { throw Err E_CAP; }
   var hn = ld64 FE_NHN;
   var cnt = n - N0;
-  { var p = NHCB; var e = NHCB + ((hn + cnt + 8) << 2); while p <+ e { st p, 0; p = p + 8; }
+  { var p = NHCB; var e = NHCB + ((hn + cnt + 16) << 2); while p <+ e { st p, 0; p = p + 8; }
     @release(0, 0, NHCB, e - NHCB); };
   hn = hn + (hn >>> 1);
   if hn >+ 0x10000000 { hn = 0x10000000; }
@@ -304,7 +304,7 @@ fun nd_room() {
     s = (s ^ (s >>> 29) ^ k1) * MIX2;
     var tg = ((s >>> 27) & 31) << 27;
     s = NHCB + ((((s >>> 32) * hn) >>> 32) << 2);
-    // (the place of nd_mk: the eight slots at the newest child, then the hash's home slot)
+    // (the place of nd_mk: the sixteen slots at the newest child, then the hash's home slot)
     { var tag = k1 >>> 32; var m = 0;
       if tag >=+ N_APP { if tag <=+ N_LET {
         m = k0 & 0xFFFFFFFF; if (k0 >>> 32) >+ m { m = k0 >>> 32; }
@@ -312,7 +312,7 @@ fun nd_room() {
       } else { if tag == N_PROJ { m = k0 >>> 32; } } }
       if m {
         m = m - N0;
-        var p = NHCB + ((m + (m >>> 3)) << 2); var e = p + 32;
+        var p = NHCB + ((m << 1) << 2); var e = p + 64;
         while p <+ e { if (ld32 p) == 0 { s = p; break; } p = p + 4; }
       } };
     while ld32 s { s = s + 4; }
@@ -330,14 +330,14 @@ fun nd_mk(tag, a, b, c) {
   s = (s ^ (s >>> 29) ^ k1) * MIX2;
   var tg = (s >>> 27) & 31;
   var h2 = s >>> 32;
-  // the eight slots at the newest child first (fe/0defs.pkt), then from the hash's home slot
+  // the sixteen slots at the newest child first (fe/0defs.pkt), then from the hash's home slot
   var e = 0;
   { var m = 0;
     if tag >=+ N_APP { if tag <=+ N_LET {
       m = a; if b >+ m { m = b; }
       if tag == N_LET { if c >+ m { m = c; } }
     } else { if tag == N_PROJ { m = b; } } }
-    if m { m = m - N0; s = NHCB + ((m + (m >>> 3)) << 2); e = s + 32; }
+    if m { m = m - N0; s = NHCB + ((m << 1) << 2); e = s + 64; }
     else { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); } };
   while 1 {
     var x = ld32 s;

@@ -90,10 +90,12 @@ What these theorems assume, beyond the set theory:
   [pancake/nm/rt](pancake/nm/rt), of the assembler and of the linker.
 - **The calls to the runtime.** They change nothing but the array they are given, and do with it what
   the theorem says: a release of pages leaves each page as it was or zero, for example.
-- **The pool.** Every process behaves as a run from the same start that differs only in the
-  answers to `claim`; the runtime reports "accepted" only if every process accepted and every position
-  was given to one of them. Workers that start while the input is still being read are not covered;
-  they are off unless `NM_EARLY` is set.
+- **The pool.** The runtime reports "accepted" only if every process whose work counts accepted, at least
+  one of them read the whole input, and every position was given to one of them. The processes that read
+  the whole input are runs from the same start that differ only in the answers to `claim`. A process
+  that was told to stop reading early counts only if it reports the same built-in records as the others
+  (`agree`) and that its order is the input's (`spawn`), and the others report the same about theirs;
+  the runtime ends it otherwise. That each process reports its order truthfully is proved, not assumed.
 - **The machine.** The model of x86-64 in Flapjack, the operating system and the hardware.
 - **The reference.** The theorems use con-leche's parser and model with some changes of ours to its
   checking rules (for example, class parameters of nested inductive types are compared as terms, and

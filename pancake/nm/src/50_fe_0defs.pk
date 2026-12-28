@@ -47,14 +47,15 @@
 // with a rehash from the node rows (nd_room), when the nodes exceed 7/8 of it; at most 2^28.  A
 // probe runs upward and never wraps: a run ends below slot FE_NHN + number of nodes, and the region
 // (2 GiB = 2^29 slots) exceeds 2^28 + the node capacity 2^27.
-// A node with node children (application, binder, let, projection) is looked for FIRST in the eight
-// slots from  x + (x >> 3),  x = (its newest child's id) - N0  (below 9/8 of the node count, so
-// below FE_NHN + 8); only when all eight hold other nodes does the probe go on from the hash's home
-// slot as above.  Nothing is ever removed, so eight slots found full stay full and a later probe of
+// A node with node children (application, binder, let, projection) is looked for FIRST in the sixteen
+// slots from  2 x,  x = (its newest child's id) - N0  (below twice the node count, so below
+// FE_NHN + node count); only when all of them hold other nodes does the probe go on from the hash's
+// home slot as above.  Nothing is ever removed, so slots found full stay full and a later probe of
 // the same key takes the same way.  An export lists a node right after its children (three of four
 // nodes follow their newest child directly), so most probes fall on the slots written last instead
-// of a slot anywhere in the table (M5-REPORT).  Leaves (variables, sorts, constants, literals, free
-// variables) have the hash's home slot only.
+// of a slot anywhere in the table (a cache and address-translation miss each).  Two slots per node
+// leave half of them free; with 9/8 and eight slots many probes went on to the home slot.  Leaves
+// (variables, sorts, constants, literals, free variables) have the hash's home slot only.
 #define FE_NHN (GLOB + 0x508)     // home slots
 #define FE_NHLIM (GLOB + 0x580)   // the node id at which nd_room must be called before a node is made
 #define FE_NDCAP (N0 + 0x08000000)
@@ -112,17 +113,19 @@
 // position of another process a value record at an unwatched name is only INSTALLED (its owner checks
 // it, front door included), and every other record is checked as usual.  Answers: 1 own, 0 of another
 // process, 2 stop (every later position is claimed by another process, or some process failed).
+// What the proof takes from the runtime about an accepting pool is said of these answers only: of each
+// position below m some accepting process was told that it is its own, and no accepting process was told so
+// after a stop.  A process whose m is not the announced one is ended by the runtime.
 //
 // EARLY WORKERS.  While the input is being read the program asks now and then (`@early`) whether this
 // process is to stop reading.  One that is told so (it was just forked) works on the records read so far:
 // it fixes their fold order and walks them like the others.  Its order is the beginning of the order of
-// the whole input if every built-in slot is taken by a record it has read and no record is moved by the
-// Nat-operation hoist in the whole input: it checks the first itself (else it claims nothing), and the
-// first process says at `@spawn` whether both hold for the whole input (else the runtime drops the early
-// workers and hands out every position again).
-#define RK_POOL  (GLOB + 0x1F40)  // two words given to @spawn: m; 1 if the early workers' orders are good
+// the whole input if both have the same records in the built-in slots and are, behind these, in the order
+// of the input: the first is compared outside (`@agree`), the second each process tests itself (rk_srt)
+// and says at `@spawn`.
+#define RK_POOL  (GLOB + 0x1F40)  // two words given to @spawn: m; 1 if the order is sorted (rk_srt), + 2 in an early worker
 #define RK_STOP  (GLOB + 0x1F68)  // 1: this process is an early worker
-#define RK_CLAIM (GLOB + 0x1F50)  // two words: the answer, the position it is for
+#define RK_CLAIM (GLOB + 0x1F50)  // two words: asked: the position, m; given: the answer, the position it is for
 #define RK_OTHER (GLOB + 0x1F60)  // 1: the current record belongs to another process
 #define FE_VD      (GLOB + 0x1F00)   // 5 words for @verdict: record (or accepted), checked, trusted, line, code
 #define FE_SORT0   (GLOB + 0x1A90)   // the node Sort 0 (made on demand)

@@ -153,9 +153,12 @@ static void finish(void) {
    of the released checker's pool (con-panqueque, docs/SOUNDNESS.md, A5).
    early: called while the input is read, a[0] = bytes, a[1] = records read so far.  a[0] = 1: this process stops reading
           and works on them (it was just forked); 0: read on.
-   spawn: a[0] = m, the number of positions of this process's fold order, a[1] = 1 if an early worker's order
-          is the beginning of it.  The words are left as they are.  In the first process: if a[1] = 0 the
-          early workers are killed and every position is handed out again.
+   agree: a[0] = b, a[1] = the record at position b of this process's fold order, for each built-in slot b, before spawn.
+          The words are left as they are.  An early worker whose records differ from the first process's is ended.
+   spawn: a[0] = m, the number of positions of this process's fold order, a[1] = 1 (+ 2 in an early worker) if the
+          order is, behind the built-in slots, that of the input.  The words are left as they are.  An early worker
+          with a[1] = 2 is ended.  In the first process: if a[1] = 0, or an early worker's records in the built-in
+          slots are others, the early workers are killed and every position is handed out again.
    claim: called once per position, in increasing order; the k-th call of a process is for position k,
           and it passes a[0] = k, a[1] = m (anything else ends the process).  The answer: a[1] = k; a[0] = 1: this process checks position k; 0: another process does; 2: stop: every
           position from k on that this process knows is another's, or some process failed.
@@ -175,7 +178,8 @@ static void finish(void) {
 #include <sys/resource.h>
 #define POOL_MAX 1024
 struct pool_fail { volatile unsigned long set, pos, code, rec, line; };
-struct pool_shared { volatile unsigned long next, failed; struct pool_fail f[POOL_MAX]; };
+#define SLOTS 16
+struct pool_shared { volatile unsigned long next, failed; struct pool_fail f[POOL_MAX]; volatile unsigned long slot[POOL_MAX][SLOTS]; };   /* slot: 1 + the record */
 static struct pool_shared *pool_sh;
 static pid_t pool_kid[POOL_MAX];               /* 0: ended */
 static int pool_me, pool_ids = 1, pool_live, pool_bad, pool_noearly, pool_spawned, pool_early;
@@ -198,7 +202,7 @@ static int pool_on(void) {
     if ((e = getenv("NM_BLOCK")) && strtol(e, NULL, 10) > 0) pool_block = strtoul(e, NULL, 10);
     if ((e = getenv("NM_DIV"))) pool_div = strtoul(e, NULL, 10);
     if ((e = getenv("NM_MIN"))) pool_min = strtoul(e, NULL, 10);
-    pool_noearly = !getenv("NM_EARLY");   /* early workers are outside the soundness theorem */
+    pool_noearly = getenv("NM_NOEARLY") != NULL;
     if (pool_jobs > 1) {
       pool_sh = mmap(NULL, sizeof *pool_sh, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
       if (pool_sh == MAP_FAILED) { perror("mmap pool"); exit(3); }
@@ -239,7 +243,7 @@ static int pool_fork(void) {
 }
 void ffiearly(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
-  if (alen != 16) exit(3);
+  if (alen != 16) return;
   uint64_t v[2]; memcpy(v, a, 16);
   unsigned long total = v[0] ? (unsigned long)((double)v[1] * (double)*(uint64_t *)GLOB / (double)v[0]) : 0;   /* about so many records in all */
   v[0] = 0; memcpy(a, v, 16);
@@ -251,6 +255,22 @@ void ffiearly(unsigned char *c, long clen, unsigned char *a, long alen) {
     if (pool_fork()) { v[0] = 1; memcpy(a, v, 16); pool_early = 1; return; }
   }
 }
+/* do the records of worker j in the built-in slots differ from the first process's, as far as both are known? */
+static int pool_differ(int j) {
+  for (int b = 0; b < SLOTS; b++) {
+    unsigned long x = __atomic_load_n(&pool_sh->slot[0][b], __ATOMIC_SEQ_CST), y = __atomic_load_n(&pool_sh->slot[j][b], __ATOMIC_SEQ_CST);
+    if (x && y && x != y) return 1;
+  }
+  return 0;
+}
+void ffiagree(unsigned char *c, long clen, unsigned char *a, long alen) {
+  (void)c; (void)clen;
+  uint64_t v[2]; if (alen != 16) exit(3);
+  memcpy(v, a, 16);
+  if (v[0] >= SLOTS) exit(3);
+  if (!pool_on()) return;
+  __atomic_store_n(&pool_sh->slot[pool_me][v[0]], v[1] + 1, __ATOMIC_SEQ_CST);
+}
 static int pool_top_up(void) {   /* 1 in a new worker */
   pool_reap(0);
   while (pool_live < pool_jobs - 1 && pool_sh->failed == ~0UL && pool_sh->next + 2 * pool_block < pool_n) if (pool_fork()) return 1;
@@ -261,10 +281,12 @@ void ffispawn(unsigned char *c, long clen, unsigned char *a, long alen) {
   if (alen != 16 || pool_spawned) exit(3);
   pool_spawned = 1;
   uint64_t v[2]; memcpy(v, a, 16); pool_n = v[0];
+  if (!pool_early && v[1] > 1) exit(3);   /* only a process that was told to may stop reading */
   if (!pool_on()) return;
-  if (pool_early) return;
+  if (pool_early) { if (v[1] != 3 || pool_differ(pool_me)) _exit(9); return; }
   pool_stat("spawn");
-  if (!v[1] && pool_ids > 1) {
+  int bad = !v[1]; for (int j = 1; j < pool_ids; j++) bad |= pool_differ(j);
+  if (bad && pool_ids > 1) {
     pool_kill(); pool_bad = 0; pool_sh->next = 0; pool_sh->failed = ~0UL; memset((void *)pool_sh->f, 0, sizeof pool_sh->f);
   }
   pool_top_up();
@@ -401,6 +423,9 @@ int main(int argc, char **argv) {
       unsigned long lo = ((unsigned long)(dlo * 512.0 + 0.999)) << 21, hi = ((unsigned long)(dhi * 512.0)) << 21;
       if (hi > lo && hi <= end) madvise((void *)lo, hi - lo, MADV_HUGEPAGE);
       t = *e == ',' ? e + 1 : 0; } }
+  /* the hash table of the persistent nodes (NHCB, 2 GiB at 99 GiB): filled densely from its start and read at
+     random, like the stores of @huge */
+  { const char *t = getenv("NM_THP"); if (!(t && t[0] == '0' && !t[1])) madvise((void *)(99UL << 30), 2UL << 30, MADV_HUGEPAGE); }
   int fd = argc > 1 ? open(argv[1], O_RDONLY) : 0;
   struct stat st;
   if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) { fprintf(stderr, "usage: %s export.ndjson\n", argv[0]); return 3; }

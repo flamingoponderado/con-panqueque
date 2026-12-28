@@ -22,7 +22,7 @@
 #define I_MAXT 0x4000
 // recursor r: 64 B at IRC + (r << 6)
 //   name(0) type(4) numParams(8) numMotives(12) numMinors(16) numIndices(20) lps off(24) nlp(28)
-//   rules: first(32) n(36) all off(40) n(44) k(48) tgt(52) shadow id(56) lps list id(60)
+//   rules: first(32) n(36) all off(40) n(44) k(48) tgt(52) -(56) lps list id(60)
 #define IRC  (IB + 0x00200000)
 #define I_MAXR 0x4000
 // constructor j as read: 64 B at ICR + (j << 6); in con-leche's order (by the types' ctors lists) at ICT

@@ -292,7 +292,7 @@ fun infer_val_p(v) {
 // checkLam / conversion of an argument type against a domain
 fun check_ty(svd, ta, d) {
   if (VTAG(ta)) == V_LAMTY { return check_lam(svd, ta, d); }
-  return cv(ta, d, 0);
+  return conv(ta, d);
 }
 // the same as iota's oracle entry: at the full grade whatever the caller's grade (9.7 item 6)
 fun check_ty_o(svd, ta, d) {
@@ -308,7 +308,7 @@ inline fun check_arg_slow(a, f, ta, d) {
   if (VTAG(ta)) == V_LAMTY {
     var sv = eval(a, f);
     r = check_lam(VVD(sv), ta, d);
-  } else { r = cv(ta, d, 0); }
+  } else { r = conv(ta, d); }
   if r == 0 { throw Err E_APP; }
   return 0;
 }
@@ -333,7 +333,7 @@ fun check_lam(svd, w, a) {
   if (VTAG(wa)) != V_PI { tab_put(T_CHKM, key, (lvl + 1) << 1); return 0; }
   var d = pi_dom(w);
   var d2 = pi_dom(wa);
-  if d != d2 { var ok = cv(d, d2, 0); if ok == 0 { tab_put(T_CHKM, key, (lvl + 1) << 1); return 0; } }
+  if d != d2 { var ok = conv(d, d2); if ok == 0 { tab_put(T_CHKM, key, (lvl + 1) << 1); return 0; } }
   var x = fresh(lvl, d);
   var body = NB(VA(w));
   var f2 = fr_open(body, VB(w), x);
@@ -343,7 +343,7 @@ fun check_lam(svd, w, a) {
   var r = 1;
   if tb != cod {
     // (the first argument, a depth, is not read)
-    if (VTAG(tb)) == V_LAMTY { r = check_lam(0, tb, cod); } else { r = cv(tb, cod, 0); }
+    if (VTAG(tb)) == V_LAMTY { r = check_lam(0, tb, cod); } else { r = conv(tb, cod); }
   }
   tab_put(T_CHKM, key, ((lvl + 1) << 1) | r);
   return r;
@@ -351,14 +351,14 @@ fun check_lam(svd, w, a) {
 fun conv_pi(a, b) {
   var da = pi_dom(a);
   var db = pi_dom(b);
-  var ok = cv(da, db, 0);
+  var ok = conv(da, db);
   if ok == 0 { return 0; }
   var l = VVD(a);
   if (VVD(b)) >+ l { l = VVD(b); }
   var x = fresh(l, db);
   var ca = pi_cod(a, x);
   var cb = pi_cod(b, x);
-  return cv(ca, cb, 0);
+  return conv(ca, cb);
 }
 fun conv_lamty(a, b) {
   var ta = VTAG(a);
@@ -624,7 +624,7 @@ fun infer(n, env, full) {
           var vt = infer(vn, f, 1);
           var dty = eval(tn, f);
           var ok = 0;
-          if (VTAG(vt)) == V_LAMTY { ok = check_lam(0, vt, dty); } else { ok = cv(vt, dty, 0); }
+          if (VTAG(vt)) == V_LAMTY { ok = check_lam(0, vt, dty); } else { ok = conv(vt, dty); }
           if ok == 0 { throw Err E_LET; }
           var vv = eval(vn, f);
           var cn = NC(n);
@@ -756,7 +756,7 @@ fun infer_val_full_x(v) {
     var o = VORG(v);
     var viaorg = 0;
     if o { var e = ev_get(o); if e == v { viaorg = 1; } }
-    // the origin's frame may not be deeper than the value (the model's `orgOf`; as in same_closure)
+    // the origin's frame may not be deeper than the value (the model's `orgOf`; as in same_closure (14_cv.pk))
     if viaorg { //#C ivf_org
       if (FVD(o >>> 32)) >+ (VVD(v)) { viaorg = 0; //#C ivf_org_deep
         //#CC if NMOVF(o & 0xFFFFFFFF) {
