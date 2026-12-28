@@ -26,33 +26,21 @@ being read; the theorems do not cover that.
 
 ## Speed
 
-Wall time in seconds, 2026-12-28, medians of alternating runs on the same four cores (Ryzen 9
-7950X3D), against [leap](https://github.com/zksecurity/leap) (`aa3a287`, its profile-guided build).
-Both accept all four inputs.
-
-Four processes, and leap with four threads; five runs each:
-
-| input | this program | leap |
-|---|---|---|
-| init | 1.57 | 2.39 |
-| std | 2.62 | 2.95 |
-| cslib | 12.6 | 14.1 |
-| Mathlib | 33.8 | 36.9 |
-
-One process, and leap with one thread; three runs each:
+**Slower than [leap](https://github.com/zksecurity/leap) at present.** Wall time in seconds,
+2026-12-28, medians of five alternating runs on the same four cores (Ryzen 9 7950X3D), four
+processes here and four threads for leap (`aa3a287`, built with its own `build.sh`). The machine was
+shared (load 8 to 10). Both accept all four inputs.
 
 | input | this program | leap |
 |---|---|---|
-| init | 3.67 | 3.94 |
-| std | 7.02 | 6.67 |
-| cslib | 29.4 | 24.7 |
-| Mathlib | 94.9 | 84.7 |
+| init | 1.83 | 1.39 |
+| std | 2.91 | 2.14 |
+| cslib | 12.9 | 9.8 |
+| Mathlib | 35.0 | 32.8 |
 
-So with four processes this program is ahead on all four inputs; with one it is ahead on init only,
-and behind by 5 % on std, 19 % on cslib and 12 % on Mathlib. The machine was shared (load 7 to 12),
-and other programs' load costs this one more than leap: an earlier set of one-process runs of
-Mathlib, under changing load, had medians of 114 s and 78 s, and with four processes at a load of 45
-to 60 on 32 hardware threads this program was 15 to 20 % slower than leap on cslib and Mathlib.
+An earlier version of this section, of the same day, said that this program was ahead on all four
+inputs. That was wrong: the leap binary in that comparison had been built from a copy with event
+counters of ours in it, which slow it down considerably when it runs with several threads.
 
 ## Files
 
