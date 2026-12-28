@@ -6,21 +6,14 @@
 //   PINB + 8 k           name cells (name ids, set once at start by fe_wintern)
 //   PN_WID               u32 per watch entry: its name id
 //   PT_*                 pin tables (74_pin3_aux.pk)
-//   AUXB + k GiB         auxiliary stream k, mapped by the runtime (rt/ffi.c); its length in G_AUXLEN(k)
 #define PINB    (GLOB + 216 * GIB)
 #define PN_WID  (PINB + 0x10000)
-#define AUXB    (GLOB + 220 * GIB)
-#define FE_AUX  (GLOB + 0x820)     // mode of the auxiliary stream being read (0: the input)
+#define FE_AUX  (GLOB + 0x820)     // 1 while a stream of the program's own is read (for main's message only)
 #define FE_WTN0 (GLOB + 0x828)     // number of watch entries (FE_WTN is 0 once they are interned)
-#macro G_AUXLEN(k) (GLOB + 0x800 + (k << 3))
-#define FE_AUX_X 900000000        // first expression index of the pin stream (tools/gen_pins.py)
-#define FE_AUX_N 240000000        // its name indices start after this
-#define FE_AUX_L 110000000        // its level indices start after this
+#define G_AUXLEN (GLOB + 0x800)     // length of the operations' pins at AUXT (rt/ffi.c)
 #define PK_PHASE (GLOB + 0x648)   // = FE_PHASE (70_rk_base.pk, defined after this file)
 #define PK_DECLINE 17             // = E_DECLINE (60_xo.pk)
 #define PB_RULES 0x4000000
-#define PB_TMPC  0x8000000
-#define PB_LIST  0xC000000
 #define PB_CUR   (PINB + 2 * GIB)
 #macro PB_PIN(k) (PINB + GIB + (k << 28))
 #macro PBROW(base, i) (base + 64 + (i << 6))
@@ -57,7 +50,6 @@
 #define P_R_PIN      (PINB + 0x0F0)
 #define P_R_PROOF    (PINB + 0x0F8)
 #define P_R_TPIN     (PINB + 0x100)
-#define P_R_VAL      (PINB + 0x108)
 #define K_OPAQUE 7        // record kinds beyond the constant kinds (rk_decl_begin / rk_decl_end)
 #define K_QUOT 8
 
@@ -267,7 +259,6 @@ fun fe_decl(kind, uns, ni, tyi, vli, nlp, rank, flags) {
   var c = fe_name_of(ni);
   var ty = fe_expr_of(tyi);
   fe_map_names(FE_SCR2, nlp);
-  if (ld64 FE_AUX) != 0 { var v = fe_expr_of(vli); return pa_value(c, ty, v, nlp); }
   if uns { throw Err PK_DECLINE; }
   var vl = fe_expr_of(vli);
   if (ld64 PK_PHASE) == 1 { rk_note_name(c); rk_note_expr(ty); rk_note_expr(vl); return 0; }
@@ -367,9 +358,9 @@ fun fe_r_opaque(p) {
 //              levels [param u], u the record's first level parameter)
 //   Quot.ind   K_REC, CMI = CRP = 4, one rule (Quot.mk, 1 field, body  bvar 1 (bvar 0), fire 2, [param u])
 //   Quot.sound (an axiom record) K_AX
-// one rule of a quotient recursor c; f = the index of the function variable in the body; u = the
-// name id of the record's first level parameter
-fun fe_quot_rule(c, mi, f, u) {
+// the rule of a quotient recursor; f = the index of the function variable in the body; u = the name id
+// of the record's first level parameter.  The rule's number; the constant itself is stored afterwards.
+fun fe_quot_rule(f, u) {
   var x = nd_mk(N_BVAR, f, 0, 0);
   var y = nd_mk(N_BVAR, 0, 0, 0);
   var b = nd_mk(N_APP, x, y, 0);
@@ -382,9 +373,7 @@ fun fe_quot_rule(c, mi, f, u) {
   st r + 16, 0; st r + 24, 0;
   st32 r, ld64 FE_QUOT_MK; st32 r + 4, 1; st32 r + 8, b; st32 r + 12, 2; st32 r + 16, ls;
   st G_RLN, r0 + 1;
-  r = c_row(c);
-  st32 r + 48, mi; st32 r + 52, mi; st32 r + 72, r0; st32 r + 76, 1;
-  return 0;
+  return r0;
 }
 fun fe_r_axiom(p, quot) {
   var q = p; var qk = 4; var uns = 0;
@@ -414,7 +403,6 @@ fun fe_r_axiom(p, quot) {
   var c = fe_name_of(ni);
   ty = fe_expr_of(ty);
   fe_map_names(FE_SCR2, nlp);
-  if (ld64 FE_AUX) != 0 { pa_axiom(c, ty, nlp); return q; }
   // ExportC.lean `declOfF`: an unsafe axiom is declined (after its name, type and level parameters)
   if uns { throw Err PK_DECLINE; }
   if (ld64 PK_PHASE) == 1 { rk_note_name(c); rk_note_expr(ty); return q; }
@@ -425,242 +413,6 @@ fun fe_r_axiom(p, quot) {
 
 // ---- inductive blocks: fe/4ind.pkt (reader) and src/72_ind*.pk (checker)
 
-// ---- (pins slice) the RAW block of an inductive record: what con-leche's parser makes of it
-// (ExportC.lean `indBlockOfF`: types ++ constructors in the order their types list them ++ recursors),
-// read without installing anything.  Used for the pinned basis blocks (the auxiliary stream
-// pins/basis.ndjson) and for the block of the record being checked (basisNamesOk, and the names
-// given to rk_decl_begin / rk_decl_end by the hook in fe_r_ind).
-//   base + 0   n constants; + 8 types; + 16 constructors; + 24 recursors; + 32 rule triples;
-//          + 40  1 if every listed constructor has its record and every record is listed
-//   rows  64 B at base + 64 + 64 i:  kind u32 (K_IND / K_CTOR / K_REC), name u32, lps (name list) u32,
-//         nlps u32, type u32, a u32 (ctor numParams / rec majorIdx), b u32 (ctor numFields / rec
-//         rulePrefix), isK u32, T u32 (ctor: the type that lists it), nrules u32, first rule u32
-//   rules 12 B at base + PB_RULES + 12 j: ctor u32, nfields u32, rhs u32
-fun pb_ctor(q, row) {
-  @LIT(q, "{\"cidx\":", return fe_bad(q);)
-  fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"induct\":", return fe_bad(q);)
-  fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"isUnsafe\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
-  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
-  @LIT(q, ",\"name\":", return fe_bad(q);)
-  var ni = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"numFields\":", return fe_bad(q);)
-  var nf = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"numParams\":", return fe_bad(q);)
-  var np = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"type\":", return fe_bad(q);)
-  var ty = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, "}", return fe_bad(q);)
-  if (nf | np) >=+ 0x40000000 { return fe_bad(q); }
-  var c = fe_name_of(ni);
-  ty = fe_expr_of(ty);
-  fe_map_names(FE_SCR2, nlp);
-  var lps = ll_mk(FE_SCR2, nlp, 1);
-  st32 row, K_CTOR; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
-  st32 row + 20, np; st32 row + 24, nf; st32 row + 28, 0; st32 row + 32, 0; st32 row + 36, 0; st32 row + 40, 0;
-  return q;
-}
-fun pb_rec(q, row, base) {
-  @LIT(q, "{\"all\":", return fe_bad(q);)
-  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
-  @LIT(q, ",\"isUnsafe\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  @LIT(q, ",\"k\":", return fe_bad(q);)
-  var isk = fe_rd_bool(q); q = ld64 FE_Q;
-  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
-  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
-  @LIT(q, ",\"name\":", return fe_bad(q);)
-  var ni = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"numIndices\":", return fe_bad(q);)
-  var nidx = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"numMinors\":", return fe_bad(q);)
-  var rp = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"numMotives\":", return fe_bad(q);)
-  { var x = fe_rd_u64(q); q = ld64 FE_Q; rp = rp + x; };
-  @LIT(q, ",\"numParams\":", return fe_bad(q);)
-  { var x = fe_rd_u64(q); q = ld64 FE_Q; rp = rp + x; };
-  if (rp | nidx) >=+ 0x40000000 { return fe_bad(q); }
-  @LIT(q, ",\"rules\":[", return fe_bad(q);)
-  var r0 = ld64 (base + 32); var nr = 0;
-  if (ld8 q) != 93 {
-    while 1 {
-      var t = base + PB_RULES + (((r0 + nr) << 3) + ((r0 + nr) << 2));
-      @LIT(q, "{\"ctor\":", return fe_bad(q);)
-      var x = fe_rd_u64(q); q = ld64 FE_Q;
-      x = fe_name_of(x);
-      st32 t, x;
-      @LIT(q, ",\"nfields\":", return fe_bad(q);)
-      x = fe_rd_u64(q); q = ld64 FE_Q;
-      if x >=+ 0x40000000 { return fe_bad(q); }
-      st32 t + 4, x;
-      @LIT(q, ",\"rhs\":", return fe_bad(q);)
-      x = fe_rd_u64(q); q = ld64 FE_Q;
-      x = fe_expr_of(x);
-      st32 t + 8, x;
-      @LIT(q, "}", return fe_bad(q);)
-      nr = nr + 1;
-      if (r0 + nr) >=+ 0x400000 { throw Err E_CAP; }
-      if (ld8 q) == 44 { q = q + 1; } else { break; }
-    }
-  }
-  st base + 32, r0 + nr;
-  @LIT(q, "],\"type\":", return fe_bad(q);)
-  var ty = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, "}", return fe_bad(q);)
-  var c = fe_name_of(ni);
-  ty = fe_expr_of(ty);
-  fe_map_names(FE_SCR2, nlp);
-  var lps = ll_mk(FE_SCR2, nlp, 1);
-  st32 row, K_REC; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
-  st32 row + 20, rp + nidx; st32 row + 24, rp; st32 row + 28, isk; st32 row + 32, 0; st32 row + 36, nr; st32 row + 40, r0;
-  return q;
-}
-// a type record: its row, and its listed constructors (name ids) appended at base + PB_LIST
-// (per type: count u32, then the names); returns the cursor
-fun pb_type(q, row, base, lp) {
-  @LIT(q, "{\"all\":", return fe_bad(q);)
-  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
-  @LIT(q, ",\"ctors\":", return fe_bad(q);)
-  var nc = fe_rd_arr(q, FE_SCR3); q = ld64 FE_Q;
-  if (LDU(q + 1)) == @W("\"hasEta\"") {
-  @LIT(q, ",\"hasEta\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  @LIT(q, ",\"hasLargeElim\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  @LIT(q, ",\"hasProjections\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  @LIT(q, ",\"isImpredicative\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  @LIT(q, ",\"isK\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  }
-  @LIT(q, ",\"isRec\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  if (LDU(q + 1)) == @W("\"isRefle") {
-    @LIT(q, ",\"isReflexive\":", return fe_bad(q);)
-    fe_rd_bool(q); q = ld64 FE_Q;
-  }
-  @LIT(q, ",\"isUnsafe\":", return fe_bad(q);)
-  fe_rd_bool(q); q = ld64 FE_Q;
-  @LIT(q, ",\"levelParams\":", return fe_bad(q);)
-  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
-  @LIT(q, ",\"name\":", return fe_bad(q);)
-  var ni = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"numIndices\":", return fe_bad(q);)
-  fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"numNested\":", return fe_bad(q);)
-  fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"numParams\":", return fe_bad(q);)
-  fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, ",\"type\":", return fe_bad(q);)
-  var ty = fe_rd_u64(q); q = ld64 FE_Q;
-  @LIT(q, "}", return fe_bad(q);)
-  var c = fe_name_of(ni);
-  ty = fe_expr_of(ty);
-  fe_map_names(FE_SCR2, nlp);
-  fe_map_names(FE_SCR3, nc);
-  var lps = ll_mk(FE_SCR2, nlp, 1);
-  st32 row, K_IND; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
-  st32 row + 20, 0; st32 row + 24, 0; st32 row + 28, 0; st32 row + 32, 0; st32 row + 36, 0; st32 row + 40, 0;
-  var l = ld64 lp;
-  if (l + (nc << 2) + 8) >=+ (base + PB_LIST + 0x4000000) { throw Err E_CAP; }
-  st32 l, nc;
-  { var k = 0; while k <+ nc { st32 l + 4 + (k << 2), ld32 (FE_SCR3 + (k << 2)); k = k + 1; } };
-  st lp, l + 4 + (nc << 2);
-  return q;
-}
-// {"inductive":{"ctors":[..],"recs":[..],"types":[..]}} at p -> the raw block at base; returns the cursor
-fun pb_block(p, base) {
-  var q = p;
-  st base, 0; st base + 8, 0; st base + 16, 0; st base + 24, 0; st base + 32, 0; st base + 40, 1;
-  @LIT(q, "{\"inductive\":{\"ctors\":[", return fe_bad(p);)
-  var nc = 0;
-  if (ld8 q) != 93 {
-    while 1 {
-      q = pb_ctor(q, base + PB_TMPC + (nc << 6)); nc = nc + 1;
-      if nc >=+ 0x100000 { throw Err E_CAP; }
-      if (ld8 q) == 44 { q = q + 1; } else { break; }
-    }
-  }
-  @LIT(q, "],\"recs\":[", return fe_bad(p);)
-  var nr = 0;
-  if (ld8 q) != 93 {
-    while 1 {
-      q = pb_rec(q, base + PB_TMPC + 0x2000000 + (nr << 6), base); nr = nr + 1;
-      if nr >=+ 0x80000 { throw Err E_CAP; }
-      if (ld8 q) == 44 { q = q + 1; } else { break; }
-    }
-  }
-  @LIT(q, "],\"types\":[", return fe_bad(p);)
-  var nt = 0;
-  st FE_VB, base + PB_LIST;
-  if (ld8 q) != 93 {
-    while 1 {
-      q = pb_type(q, PBROW(base, nt), base, FE_VB); nt = nt + 1;
-      if nt >=+ 0x10000 { throw Err E_CAP; }
-      if (ld8 q) == 44 { q = q + 1; } else { break; }
-    }
-  }
-  @LIT(q, "]}}\n", return fe_bad(p);)
-  // the constructors in the order the types list them (the records usually come in that order)
-  var n = nt; var ok = 1;
-  { var l = base + PB_LIST; var t = 0; var next = 0;
-    while t <+ nt {
-      var k = ld32 l; var j = 0;
-      while j <+ k {
-        var cn = ld32 (l + 4 + (j << 2)); var f = 0xFFFFFFFF;
-        if next <+ nc { if (ld32 (base + PB_TMPC + (next << 6) + 4)) == cn { f = next; } }
-        if f == 0xFFFFFFFF {
-          var i = 0;
-          while i <+ nc { if (ld32 (base + PB_TMPC + (i << 6) + 4)) == cn { f = i; break; } i = i + 1; }
-        }
-        if f == 0xFFFFFFFF { ok = 0; } else {
-          var src = base + PB_TMPC + (f << 6); var dst = PBROW(base, n);
-          if (ld32 (src + 32)) != 0 { ok = 0; }
-          st dst, ld64 src; st dst + 8, ld64 (src + 8); st dst + 16, ld64 (src + 16); st dst + 24, ld64 (src + 24);
-          st dst + 32, ld64 (src + 32); st dst + 40, ld64 (src + 40);
-          st32 dst + 32, ld32 (PBROW(base, t) + 4);
-          st32 src + 32, 1;
-          n = n + 1; next = f + 1;
-        }
-        j = j + 1;
-      }
-      l = l + 4 + (k << 2); t = t + 1;
-    } };
-  if (n - nt) != nc { ok = 0; }
-  st base + 16, n - nt;
-  { var i = 0;
-    while i <+ nr {
-      var src = base + PB_TMPC + 0x2000000 + (i << 6); var dst = PBROW(base, n);
-      st dst, ld64 src; st dst + 8, ld64 (src + 8); st dst + 16, ld64 (src + 16); st dst + 24, ld64 (src + 24);
-      st dst + 32, ld64 (src + 32); st dst + 40, ld64 (src + 40);
-      n = n + 1; i = i + 1;
-    } };
-  st base, n; st base + 8, nt; st base + 24, nr; st base + 40, ok;
-  return q;
-}
-
-// a record line of the auxiliary stream (FE_AUX = 1: pins/pins.ndjson): its meta line is skipped,
-// opaque / axiom records go through the ordinary readers, which hand them to pa_value / pa_axiom
-// (src/74_pin3_aux.pk), an inductive record is a pinned basis block
-fun pa_record(p) {
-  var w = LDU(p);
-  if w == @W("{\"meta\":") {
-    var e = ld64 FE_END; var q = p;
-    while (ld8 q) != 10 { q = q + 1; if q >=+ e { return fe_bad(p); } }
-    return q + 1;
-  }
-  if w == @W("{\"opaque") { return fe_r_opaque(p); }
-  if w == @W("{\"axiom\"") { return fe_r_axiom(p, 0); }
-  if w == @W("{\"induct") {
-    var k = pa_block();
-    return pb_block(p, PB_PIN(k));
-  }
-  return fe_bad(p);
-}
 // a record line (or the header); returns the start of the next line.  Phase 1 (the whole input is
 // read first): the record is validated and saved (rk_add); it is checked in phase 3 (rk_run).
 fun fe_rkind(w) {
@@ -682,7 +434,6 @@ fun fe_rread(p, kind) {
 }
 fun fe_record(p) {
   st FE_CUR, p;
-  if (ld64 FE_AUX) != 0 { return pa_record(p); }   // (pins slice) a record of an auxiliary stream
   var w = LDU(p);
   if w == @W("{\"meta\":") {
     if p != INB { return fe_bad(p); }
@@ -788,7 +539,6 @@ fun fe_winit() {
   fe_wadd(0, @N("pin"), P_R_PIN, 0);
   fe_wadd(0, @N("proof"), P_R_PROOF, 0);
   fe_wadd(0, @N("tpin"), P_R_TPIN, 0);
-  fe_wadd(0, @N("val"), P_R_VAL, 0);
   return 0;
 }
 // every watched name interned (parents come before their children in the list); then the watch
@@ -812,6 +562,8 @@ fun fe_init() {
   st FE_BLPF, FE_BLP; st FE_NMPF, FE_NMP; st FE_REL, INB;
   if (ld64 G_CXN) == 0 { st G_CXN, 1; }
   if (ld64 G_RLN) == 0 { st G_RLN, 1; }
+  if (ld64 G_INLEN) >=+ INLIM { throw Err E_CAP; }
+  if (ld64 G_AUXLEN) >=+ AUXLIM { throw Err E_CAP; }
   st FE_END, INB + (ld64 G_INLEN);
   { var hn = (((ld64 G_INLEN) >>> 4) * 0x55555556) >>> 32;   // input bytes / 48
     if hn <+ 0x100000 { hn = 0x100000; }

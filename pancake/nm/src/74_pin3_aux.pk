@@ -1,23 +1,9 @@
-// Pins slice, part 3: auxiliary streams and the pin tables.  UNVERIFIED.
+// Pins slice, part 3: the pin tables.  UNVERIFIED.
 //
-// fe_aux(addr, len, mode, xoff, noff, loff): read the lean4export stream at [addr, addr + len) with the
-// ingest's own line readers.  The stream's expression indices start at xoff and its non-zero name /
-// level indices at noff + 1 / loff + 1 (tools/gen_pins.py), so its bindings in the index maps (FE_XI,
-// FE_NMX, FE_LVX, FE_LL1) do not meet those of the input and stay valid afterwards; names and nodes
-// are interned by content, so a name / term of the stream and the same name / term of the input
-// are the same id.  While it is read FE_AUX = mode (1: the operations' pins, 2: the basis) and every record line goes to pa_record
-// (fe/3rec.pkt), which installs NOTHING in the environment.  The counters of the interrupted
-// stream are restored.  The stream must be canonical lean4export (no second reading); a line the
-// readers refuse is an internal error.
-fun fe_aux(addr, len, mode, xoff, noff, loff) {
-  var s_end = ld64 FE_END; var s_nie = ld64 FE_NIE; var s_nnm = ld64 FE_NNM; var s_nlv = ld64 FE_NLV;
-  var s_hits = ld64 FE_HITS; var s_aux = ld64 FE_AUX; var s_cur = ld64 FE_CUR;
-  st FE_END, addr + len; st FE_NIE, xoff; st FE_NNM, noff + 1; st FE_NLV, loff + 1; st FE_AUX, mode;
-  fe_run(addr);
-  st FE_END, s_end; st FE_NIE, s_nie; st FE_NNM, s_nnm; st FE_NLV, s_nlv;
-  st FE_HITS, s_hits; st FE_AUX, s_aux; st FE_CUR, s_cur;
-  return 0;
-}
+// They are filled at start from two streams that are read like an input (aux_read, src/73_rk_drive.pk):
+// the Nat operations' pins (a file the program is given, mapped at AUXT) and the basis pins (program
+// text, src/53_basis.pk).  Names and nodes are interned by content, so a name / term of a stream and
+// the same name / term of the input are the same id.
 
 // ---- the pin tables.  con-leche's `pins : List NatOpPinSet` (NatOpPinSet.lean), newest first:
 // set s at PTB + (s << 16); slot k (0 Nat.div 1 mod 2 gcd 3 land 4 lor 5 xor 6 shiftLeft
@@ -27,17 +13,10 @@ fun fe_aux(addr, len, mode, xoff, noff, loff) {
 #macro PT_SLOT(s, k) (PTB + (s << 16) + (k << 12))
 #define PT_MAXP 120
 #define PT_MAXT 440
-// a record of the pin stream, from fe_decl: an opaque record named tc / pin / proof / tpin (the NatOp
-// pin sets, ~/cp437/scripts/gen_pin_records.py) or val (a value pin, tools/gen_basis.py); the level
-// parameters' name ids at FE_SCR2
-fun pa_value(c, ty, vl, nlp) {
-  if (ld64 FE_AUX) == 2 {
-    if c != (ld64 P_R_VAL) { throw Err E_INTERNAL; }
-    var n = ld64 G_PN_NVAL;
-    if n >=+ 16 { throw Err E_INTERNAL; }
-    st32 PVALB + (n << 2), vl; st G_PN_NVAL, n + 1;
-    return 0;
-  }
+// a record of the pin stream: an opaque record named tc / pin / proof / tpin, its type and its value
+// (scripts/gen_pin_records.py of the released checker, tools/gen_pins.py).  Only a proof can use the tables, and it
+// is checked: what they hold need not be trusted.
+fun pa_value(c, ty, vl) {
   if c == (ld64 P_R_TC) {
     var s = ld64 G_PN_NSET;
     if s >=+ 64 { throw Err E_INTERNAL; }
@@ -65,41 +44,55 @@ fun pa_value(c, ty, vl, nlp) {
   if c == (ld64 P_R_TPIN) {
     var n = ld32 (t + 8);
     if n >=+ PT_MAXT { throw Err E_INTERNAL; }
-    if nlp != 1 { throw Err E_INTERNAL; }
-    st32 t + 512 + (n << 3), ld32 FE_SCR2; st32 t + 512 + (n << 3) + 4, ty; st32 t + 8, n + 1;
+    // (the constant's name is that of the value)
+    if (NTAG(vl)) != N_CONST { throw Err E_INTERNAL; }
+    st32 t + 512 + (n << 3), NA(vl); st32 t + 512 + (n << 3) + 4, ty; st32 t + 8, n + 1;
     return 0;
   }
   throw Err E_INTERNAL;
   return 0;
 }
-// an axiom record of the pin stream: the next ConstantVal pin (PCV_*)
-fun pa_axiom(c, ty, nlp) {
-  if (ld64 FE_AUX) != 2 { throw Err E_INTERNAL; }
-  var n = ld64 G_PN_NCV;
-  if n >=+ PCV_N { throw Err E_INTERNAL; }
-  var lps = ll_mk(FE_SCR2, nlp, 1);
-  var r = PCVB + (n << 4);
-  st32 r, c; st32 r + 4, lps; st32 r + 8, ty; st32 r + 12, nlp;
-  st G_PN_NCV, n + 1;
+// the saved records of the pin stream, in their order
+fun pins_fill() {
+  var n = ld64 RK_N; var r = 0;
+  while r <+ n {
+    var row = RKR + (r << 5);
+    if ((ld32 (row + 28)) & 255) != RK_OPQ { throw Err E_INTERNAL; }
+    // (its type and its value: the two expressions that its line was read with)
+    var k = ld32 (RKXO + (r << 2));
+    if (ld32 (RKXO + ((r + 1) << 2))) != (k + 2) { throw Err E_INTERNAL; }
+    var x = RKX + (k << 3);
+    pa_value(ld32 (RKN + ((ld32 (row + 8)) << 2)), (ld64 x) & 0xFFFFFFFF, (ld64 (x + 8)) & 0xFFFFFFFF);
+    r = r + 1;
+  }
   return 0;
 }
-// an inductive record of the pin stream: the index of the next pinned basis block (Eq, Nat, Empty, False)
-fun pa_block() {
-  if (ld64 FE_AUX) != 2 { throw Err E_INTERNAL; }
-  var n = ld64 G_PN_NBLK;
-  if n >=+ 4 { throw Err E_INTERNAL; }
-  st G_PN_NBLK, n + 1;
-  return n;
+// the k-th ConstantVal pin (PCV_*): its name, type and level parameters by their indices in the basis stream
+fun pcv_put(k, ni, xi, nlp, a, b) {
+  st32 FE_SCR2, ld32 (FE_NMX + (a << 2)); st32 FE_SCR2 + 4, ld32 (FE_NMX + (b << 2));
+  var lps = ll_mk(FE_SCR2, nlp, 1);
+  var r = PCVB + (k << 4);
+  st32 r, ld32 (FE_NMX + (ni << 2)); st32 r + 4, lps; st32 r + 8, ld32 (FE_XI + (xi << 2)); st32 r + 12, nlp;
+  return 0;
 }
+// the k-th value pin
+fun pval_put(k, xi) { st32 PVALB + (k << 2), ld32 (FE_XI + (xi << 2)); return 0; }
+fun pin_tabs() { tab_new(T_PN, 8, 22, 4); ind_tabs(); return 0; }
 fun pin_load() {
-  tab_new(T_PN, 8, 22, 4);
-  ind_tabs();
-  fe_aux(AUXB, ld64 (G_AUXLEN(0)), 1, FE_AUX_X, FE_AUX_N, FE_AUX_L);
-  var len = bas_load();
-  fe_aux(BASB, len, 2, BAS_XOFF, BAS_NOFF, BAS_LOFF);
-  if (ld64 G_PN_NCV) != PCV_N { throw Err E_INTERNAL; }
-  if (ld64 G_PN_NVAL) != 2 { throw Err E_INTERNAL; }
-  if (ld64 G_PN_NBLK) != 4 { throw Err E_INTERNAL; }
+  aux_read(AUXT, ld64 G_AUXLEN, 1);
+  pins_fill();
+  aux_end();
   if (ld64 G_PN_NSET) == 0 { throw Err E_INTERNAL; }
+  var len = bas_load();
+  aux_read(BASB, len, 1);
+  bas_fill();
+  // the pinned blocks (Eq, Nat, Empty, False) are the stream's records
+  if (ld64 RK_N) != 4 { throw Err E_INTERNAL; }
+  st FE_END, 0 - 1;
+  // (their lines are read again with the stream's own table: no notes for the main loop)
+  st RK_XMODE, 0; st FE_PHASE, 1; st RK_NNT, 0;
+  { var k = 0; while k <+ 4 { fe_r_ind(ld64 (RKR + (k << 5))); pb_pack(PB_PIN(k)); k = k + 1; } };
+  st G_PN_NBLK, 4;
+  aux_end();
   return 0;
 }

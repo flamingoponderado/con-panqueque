@@ -6,7 +6,7 @@ on trust: it is checked by a port of con-leche's arm `.indDecl` of `checkDeclKin
 with the parser side (`ExportC.lean` `validateIndF`, `indBlockOfF`).  The order of the checks is
 con-leche's; where two checks were swapped or merged, both give the same verdict class (see (b)).
 
-Files: `fe/4ind.pkt` (reader, block arrays), `src/72_ind0.pk` (cells, node rewriter, telescopes),
+Files: `fe/4ind.pkt` (reader, block arrays), `src/72_ind0.pk` (cells, leaves of the rewriter, telescopes), `72_ind0q.pk` (closed judgements, head reduction),
 `72_ind1.pk` (validation, block shape, rows), `72_ind2.pk` (entry, formers, constructors),
 `72_ind3.pk` (positivity), `72_ind4.pk` (classes, generated recursors), `72_ind5.pk` (driver, flags,
 stream comparison, iota readings).
@@ -33,7 +33,7 @@ stream comparison, iota readings).
 | `checkBlockPositivity`, `nestUniform`, `nestUniformOk`, `nestRootCanon`, `nestRoot`, `checkAbsCtorSortsAll` | `ind_block_positivity`, `nest_out_sorts` (72_ind3) |
 | `nestCtors`, `nestCrest`, `nestCanonCrest`, `nestKeyMap`, `nestFields`, `structUsedLater`, `nestResHead`, `nestCtorNf` | `nest_ctors` |
 | `nestPos`, `nestHoleAt`, `nestCont`, `nestContainer`, `nestCtorEntry`, `nestInstType`, `nestContKey`, `nestContNew`, `nestWalkStack`, `nestFrameMates`, `nestGrowGroup`, `nestAcceptGroup`, `nestFrame`, `nestGroupCtors`, `nestFrameSorts`, `familyKeyCheck(s)`, `checkSpineAt` | `nest_pos`, `nest_cont`, `nest_container`, `nest_inst_type`, `nest_cont_key`, `nest_cont_new`, `nest_frame`, `ind_family_key_check`, `ind_all_of` |
-| `nestHoleImg`, `replaceFVars`, `replaceApps`, `nestCanonSub`, `phApp?`, `nestPhs`, `eraseFVarTys`, `targetAbs`, `instantiateLift`, `dropVars` | `ix_go` modes (72_ind0), `nest_hole_img`, `nest_img`, `nest_phs` |
+| `nestHoleImg`, `replaceFVars`, `replaceApps`, `nestCanonSub`, `phApp?`, `nestPhs`, `eraseFVarTys`, `targetAbs`, `instantiateLift`, `dropVars` | one walk `rw_go(op, e, c)` (60_xo) for all of them but `dropVars` (`ix_drop_vars`); what an operation does with a node by itself is in `rw_lf` (`rw_lf_bv`, `rw_lf_lv` in 60_xo, `rw_lf_fv`, `rw_lf_ct` in 72_ind0, `rw_lf_q` in 72_ind0q, `nest_hole_img` in 72_ind3); `nest_phs` |
 | `nestSeeds`, `classSeeds`, `nestSeedOf` | `ind_class_seeds`, `ind_nest_seed` |
 | `blockTables`, `projMembers`, `structProjBodies` | `ind_proj_bodies`, `ind_inst_table` (written at the end) |
 | `checkBlockTail` | `ind_check_block` |

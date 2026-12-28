@@ -1,0 +1,229 @@
+// Closed judgements for the inductive blocks.
+//
+// The block checker works on open terms (`fvar i ty` leaves) that mention the block's own
+// constants, which are not stored before the whole block is accepted.  Every judgement is asked of
+// the engine as a CLOSED term of the environment before the block: the block's constants and the
+// free variables become the binders of a lambda telescope
+//     fun (C_0 : T_0) .. (C_q : T_q) (x_0 : A_0) .. (x_d : A_d) => e
+// and `nm_ctx` (14_cv.pk) walks it.
+#define I_QN   (IB + 0x210)   // number of block constants made variables so far
+#define I_QB   (IB + 0x218)   // their entries, 8 B each: type node (it mentions earlier ones only), level list
+#define I_QLP  (IB + 0x220)   // the level parameters of the terms: address and number of the name ids
+#define I_QNL  (IB + 0x228)
+#define I_QS   (IB + 0x230)   // the sorts of the binders of the last question (u32 each)
+#define QT_CONST 8            // tag of ind_tget: constant -> entry + 1
+fun q_init(cap) {
+  var a = xalloc((cap + 1) << 3);
+  st I_QB, a; st I_QN, 0;
+  return 0;
+}
+// room for n more constants: the entries move to a new array at the end of the arena, so the
+// entries to come are written behind everything that is there now
+fun q_more(n) {
+  var k = ld64 I_QN; var a = ld64 I_QB;
+  var p = xalloc((k + n + 1) << 3);
+  var m = k << 1; var i = 0;
+  while i <+ m { st32 p + (i << 2), ld32 (a + (i << 2)); i = i + 1; }
+  st I_QB, p;
+  return 0;
+}
+// one more constant; its name is new among them
+fun q_push(c, ty, ls) {
+  var o = ind_tget(c, QT_CONST);
+  if o { throw Err E_IND; }
+  var n = ld64 I_QN; var e = (ld64 I_QB) + (n << 3);
+  st32 e, ty; st32 e + 4, ls;
+  ind_tput(c, QT_CONST, n + 1);
+  st I_QN, n + 1;
+  return 0;
+}
+// e below d binders of the telescope and k of its own (c = k | d << 12): entry j and free variable i
+// become the bound variables of their binders
+fun rw_lf_q(e, c) {
+  var tag = NTAG(e); var k = c & 0xFFF; var d = c >>> 12;
+  if tag == N_CONST {
+    var j = ind_tget(NA(e), QT_CONST);
+    if j == 0 { return e; }
+    if j >+ d { throw Err E_IND; }
+    if (NB(e)) != (ld32 ((ld64 I_QB) + ((j - 1) << 3) + 4)) { throw Err E_IND; }
+    return nd_mk(N_BVAR, (d - j) + k, 0, 0);
+  }
+  if tag == N_FVAR {
+    var i = (ld64 I_QN) + (NA(e));
+    if i >=+ d { throw Err E_INTERNAL; }
+    return nd_mk(N_BVAR, ((d - 1) - i) + k, 0, 0);
+  }
+  if tag == N_PROJ { var j = ind_tget(NA(e), QT_CONST); if j { throw Err E_IND; } }
+  return 0;
+}
+// the free variables of e (annotations included) enter the context
+fun q_add(e) {
+  if ((NFLAGS(e)) & NF_FV) == 0 { return 0; }
+  var key = e | 0xC000000000000000;
+  var m = tab_get(T_XO, key);
+  if m { return 0; }
+  tab_put(T_XO, key, 1);
+  var tag = NTAG(e);
+  if tag == N_FVAR {
+    var i = NA(e);
+    if i >=+ X_MAXD { throw Err E_CAP; }
+    var d = ld64 G_XD;
+    if i <+ d {
+      var old = ld32 (XCN + (i << 2));
+      if old {
+        // one type per index within a judgement (con-leche's well-scoped terms)
+        if old != e { throw Err E_INTERNAL; }
+        return 0;
+      }
+    } else {
+      // (the entries from the length on hold anything)
+      while d <+ i { st32 XCN + (d << 2), 0; d = d + 1; }
+      st G_XD, i + 1;
+    }
+    st32 XCN + (i << 2), e;
+    return q_add(NB(e));
+  }
+  if tag != N_PROJ { q_add(NA(e)); }
+  if tag == N_LET { q_add(NC(e)); }
+  return q_add(NB(e));
+}
+fun q_begin() {
+  st G_XD, 0;
+  tab_clear(T_XO, 8, 4);
+  return 0;
+}
+// e, a term without loose bound variables, below the first d binders of the telescope
+fun q_abs(e, d) {
+  if d >=+ 0x10000 { throw Err E_CAP; }
+  if NRNG(e) { throw Err E_INTERNAL; }
+  return rw_go(RW_QABS, e, d << 12);
+}
+// the closed form of e in the current context
+fun q_close(e) {
+  var nq = ld64 I_QN; var j = ld64 G_XD;
+  var r = q_abs(e, nq + j);
+  while j {
+    j = j - 1;
+    var fv = ld32 (XCN + (j << 2));
+    var t = ld64 I_SORT0N;
+    if fv { t = q_abs(NB(fv), nq + j); }
+    r = nd_mk(N_LAM, t, r, 0);
+  }
+  j = nq;
+  while j {
+    j = j - 1;
+    var t = q_abs(ld32 ((ld64 I_QB) + (j << 3)), j);
+    r = nd_mk(N_LAM, t, r, 0);
+  }
+  var x = pk_term_syn(r, ld64 I_QLP, ld64 I_QNL);
+  if x { throw Err x; }
+  return r;
+}
+// the judgement on the closed forms a and b of one context, extra binders more than it has; returns
+// the answer, the sorts of the binders at I_QS
+fun q_ask(a, b, mode, extra) {
+  var d = (ld64 I_QN) + (ld64 G_XD) + extra;
+  var out = xalloc((d + 1) << 2);
+  st I_QS, out;
+  return nm_ctx(d, a, b, mode, out);
+}
+// [inferType e]
+fun q_infer(e) {
+  q_begin(); q_add(e);
+  var a = q_close(e);
+  return q_ask(a, a, 0, 0);
+}
+// [inferType e] and [ensureSort]
+fun q_type(e) {
+  q_begin(); q_add(e);
+  var b = nd_mk(N_LAM, e, ld64 I_SORT0N, 0);
+  var a = q_close(b);
+  return q_ask(a, a, 0, 1);
+}
+// mode 1: [isDefEq a b] (both sides typed); mode 2: a has type b
+fun q_two(a, b, mode) {
+  q_begin(); q_add(a); q_add(b);
+  var x = q_close(a);
+  var y = q_close(b);
+  return q_ask(x, y, mode, 0);
+}
+fun q_eq(a, b) {
+  if a == b { return 1; }
+  return q_two(a, b, 1);
+}
+fun q_has(a, ty) { return q_two(a, ty, 2); }
+// the sorts of the types of the n free variables at p: returns the array of the context's sorts,
+// free variable i at index i
+fun q_sorts(p, n) {
+  q_begin();
+  var i = 0;
+  while i <+ n { q_add(ld32 (p + (i << 2))); i = i + 1; }
+  var a = q_close(ld64 I_SORT0N);
+  q_ask(a, a, 0, 0);
+  return (ld64 I_QS) + ((ld64 I_QN) << 2);
+}
+// a constant of the block: its name is free, its type closed, within its level parameters, a type
+fun q_const(c, ty, lpp, nlp) {
+  if CKIND(c) { throw Err E_FRONT; }
+  rk_name_rules(c, ty, lpp, nlp, 0);
+  { var i = 0;
+    while i <+ nlp {
+      var x = ld32 (lpp + (i << 2)); var j = i + 1;
+      while j <+ nlp { if (ld32 (lpp + (j << 2))) == x { throw Err E_FRONT; } j = j + 1; }
+      i = i + 1;
+    } };
+  var r = fe_loose(ty);
+  if r { throw Err E_FRONT; }
+  if (NFLAGS(ty)) & NF_FV { throw Err E_FRONT; }
+  st I_QLP, lpp; st I_QNL, nlp;
+  q_type(ty);
+  return 0;
+}
+// is c one of the constants whose applications to literals are computed (reduceNat): Nat.succ, the
+// binary operations and the two readers of a byte array
+fun nw_natop(c) {
+  if c == (ld64 G_P_NAT_SUCC) { return 1; }
+  if c == (ld64 G_P_BA_SIZE) { return 1; }
+  if c == (ld64 G_P_BA_GET) { return 1; }
+  var op = 0;
+  while op <+ 14 {
+    if (ld64 (G_P_OPS + (op << 3))) == c { return 1; }
+    op = op + 1;
+  }
+  return 0;
+}
+// head reduction of an open term: beta, delta of a definition, zeta.  Where [whnf] would do more
+// (recursors, projections, arithmetic on literals), or a constant has a wrong number of levels, the
+// program declines; so the answer is that of [whnf]
+fun nw_whnf(e) {
+  var n = 0;
+  while 1 {
+    var h = xo_fn(e); var t = NTAG(h);
+    if t == N_LET { 
+      var na = xo_nargs(e); var a = xalloc((na + 1) << 2); xo_args(e, a);
+      var b = xo_inst1(NC(h), NB(h)); e = xo_apps(b, a, na);
+    } else {
+    if (t == N_LAM) & ((NTAG(e)) == N_APP) {
+      var na = xo_nargs(e); var a = xalloc((na + 1) << 2); xo_args(e, a);
+      var b = xo_inst1(NB(h), ld32 a); e = xo_apps(b, a + 4, na - 1);
+    } else {
+    if t == N_CONST {
+      var c = NA(h);
+      { var o = nw_natop(c); if o { throw Err E_DECLINE; } };
+      if (CKIND(c)) == K_DEFN {
+        if (LLLEN(NB(h))) != (CNLPS(c)) { throw Err E_DECLINE; }
+        var na = xo_nargs(e); var a = xalloc((na + 1) << 2); xo_args(e, a);
+        var b = xo_instlv(CVAL(c), CLPS(c), NB(h)); e = xo_apps(b, a, na);
+      } else {
+        if (CKIND(c)) == K_REC { throw Err E_DECLINE; }
+        return e;
+      }
+    } else {
+      if t == N_PROJ { throw Err E_DECLINE; }
+      return e;
+    } } }
+    n = n + 1;
+    if n >=+ 0x40000000 { throw Err E_CAP; }
+  }
+  return e;
+}

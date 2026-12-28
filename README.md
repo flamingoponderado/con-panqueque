@@ -61,17 +61,44 @@ use only `propext`, `Classical.choice` and `Quot.sound`.
 | checker | theorem | level |
 |---|---|---|
 | released checker (`main`) | [`main_model`](ConPanqueque/Start/Model.lean) | the compiled machine code, through Flapjack's compiler theorem, under the assumptions in [docs/SOUNDNESS.md](docs/SOUNDNESS.md) |
-| new core (this branch) | `NM.nm_model`, `NM.nm_modelS` ([ConPanqueque/NM](ConPanqueque/NM)) | the Lean model of the machine only; **not yet** the Pancake program or its machine code |
-| new core, flat-memory layer (this branch) | `NM.L2.nm_modelL2` ([ConPanqueque/NM/L2](ConPanqueque/NM/L2)) | a machine over hash-consed flat stores and tables that simulates the Lean model rule for rule. No part of that machine is a hypothesis any more; the theorem still assumes contracts for six services (levels, instantiation, literals) and facts the input reader must establish, listed in [docs/new-machine/L2-ARCH.md](docs/new-machine/L2-ARCH.md) §11. It is a statement about a Lean definition, **not yet** about the Pancake program or its machine code |
+| new core, the program ([pancake/nm](pancake/nm)) | `mach_main`, `mach_pool` (proofs not published yet) | the compiled machine code, for one process and for a pool, through Flapjack's compiler theorem, under the assumptions listed below |
+| new core (this branch) | `NM.nm_model`, `NM.nm_modelS` ([ConPanqueque/NM](ConPanqueque/NM)) | the Lean model of the machine only |
+| new core, flat-memory layer (this branch) | `NM.L2.nm_modelL2` ([ConPanqueque/NM/L2](ConPanqueque/NM/L2)) | a machine over hash-consed flat stores and tables that simulates the Lean model rule for rule. No part of that machine is a hypothesis any more; the theorem still assumes contracts for six services (levels, instantiation, literals) and facts the input reader must establish, listed in [docs/new-machine/L2-ARCH.md](docs/new-machine/L2-ARCH.md) §11. It is a statement about a Lean definition. The unpublished proofs close these assumptions |
 
-The new core's program is in [pancake/nm](pancake/nm): a complete checker, as fast as leap or
-faster in wall time in our measurements, **not verified**. The proof about its text is under way
-and not on this branch yet. In it, the first reading of the input and the checks of ordinary
-theorems, definitions, opaque constants and axioms are proved, under hypotheses about the state at
-start. Inductive blocks, quotients (with `Quot.sound`), definitions at the names of built-in
-operations, the order of the records, the start-up, the worker pool and the connection to the
-compiler theorem are still unproved; until they are proved the claim above does not hold for a
-binary built from the new core.
+**The new core's program** is in [pancake/nm](pancake/nm). Its proofs are complete but **not
+published yet**: they are not on this branch, and nobody has reviewed them. They build
+under Lean v4.37.0 without `sorry` and use only `propext`, `Classical.choice` and `Quot.sound`. The
+two end theorems speak about the behaviours of Flapjack's x86-64 model running the compiled program:
+
+- `mach_main`, for one process: no behaviour is a failure, and if a verdict "accepted" is among its
+  events, the input is sound;
+- `mach_pool`, for a pool of processes that share the records: if for every position of the records
+  some process that shows "accepted" was told that the position is its own, the input is sound.
+
+"The input is sound" means: con-leche's parser reads the file, and there is a stream of declarations
+that contains all of the file's, whose environment has a model in `V` and no constant of type
+`False`.
+
+What these theorems assume, beyond the set theory:
+
+- **The text is the one that was proved.** The theorem takes as hypotheses that the compiler's
+  parser reads the program text as the declarations the proof is about, and that the compiler
+  returned the code. Both are checked by running Lean code, not by a proof.
+- **Loading.** The code, the memory and the registers are as the compiler's theorem asks when `main`
+  starts; the program's memory holds the input, the certificates for operations on numbers (which are
+  checked, not trusted) and otherwise zeros. This is the work of the C runtime in
+  [pancake/nm/rt](pancake/nm/rt), of the assembler and of the linker.
+- **The calls to the runtime.** They change nothing but the array they are given, and do with it what
+  the theorem says: a release of pages leaves each page as it was or zero, for example.
+- **The pool.** Every process behaves as a run from the same start that differs only in the
+  answers to `claim`; the runtime reports "accepted" only if every process accepted and every position
+  was given to one of them. Workers that start while the input is still being read are not covered;
+  they are off unless `NM_EARLY` is set.
+- **The machine.** The model of x86-64 in Flapjack, the operating system and the hardware.
+- **The reference.** The theorems use con-leche's parser and model with some changes of ours to its
+  checking rules (for example, class parameters of nested inductive types are compared as terms, and
+  the generated recursor rules are not inferred again). These changes are part of the proof: the model
+  theorem is proved for the changed rules.
 
 **What it is not.** It is soundness, not completeness: acceptance implies a model, and a valid
 file may still be declined or rejected. It is not a proof that the verdict equals con-leche's
@@ -124,7 +151,7 @@ nothing here derives from it.
 - `ConPanqueque/`: the Lean side (specifications, translator, proofs).
 - `pancake/`: Pancake programs and the C FFI harness; `make -C pancake test`
   builds the compiler, compiles `count.pnk` and runs it.
-- `pancake/nm/`: the new core's checker (this branch; not verified yet).
+- `pancake/nm/`: the new core's checker (this branch; its proofs are not published yet).
 
 ## Platform
 

@@ -265,32 +265,137 @@ fun ind_flags_at(i) {
 }
 
 // ---------------------------------------------------------------- the rows  (Install.lean)
+// Two steps.  `ind_prep` computes everything that needs a walk or a new node, while no row of the block is
+// written: the flags and the projection bodies of every member, the rules' bodies and the firing data of
+// every recursor.  `ind_install` (72_ind5) then only writes rows.  docs/NOTES-ind.md lists where every
+// field comes from.
+#define PRC (IB + 0x70000000)     // 64 bytes per recursor, below
+#define PTY (IB + 0x74000000)     // 16 bytes per member: its projection bodies (0: no table), its flag byte
+#macro PRA(x) (PRC + (x << 6))    // the rules' bodies 0, nested? 8, pins 16, their number 24, levels 32
+#macro PTA(i) (PTY + (i << 4))
+
+// caps.neverZero = (formerZ declared).isNever
+fun ind_never_zero(ty) {
+  var x = ty;
+  while (NTAG(x)) == N_PI { x = NB(x); }
+  if (NTAG(x)) != N_SORT { return 0; }
+  var nz = lv_never_zero(NA(x));
+  return nz;
+}
+// the flag byte of member i, whose flags are fa  [blockCapsAt p i isRec]
+// caps.eta: one constructor, no index, not recursive, hasEta
+fun ind_type_flags(i, fa) {
+  var fl = 0;
+  if (IT(i, 60)) == 1 { if (IT(i, 12)) == 0 { if (ld64 I_ISREC) == 0 { if fa & 8 { fl = CF_ETA; } } } }
+  var nz = ind_never_zero(IT(i, 4));
+  if nz { fl = fl | CF_NEVERZ; }
+  return fl;
+}
+// [structProjBodies T nP nF cty] for member i (one constructor, no index): an array of the nF bodies.
+// The values of the binders before field k are the last k + np words of vs:
+// [T.(nf - 1) x, .., T.0 x, bvar 1, .., bvar np]
+fun ind_proj_bodies(i) {
+  var t = IT(i, 0);
+  var j = ld32 (IPLA(IT(i, 56)));
+  var np = ld64 I_NPD; var nf = IC(j, 8);
+  var h = xo_strip(N_PI, np, IC(j, 4), 0);
+  if h == 0 { throw Err E_INTERNAL; }
+  var vs = xalloc(((nf + np) + 1) << 2);
+  var x = nd_mk(N_BVAR, 0, 0, 0);
+  { var k = 0;
+    while k <+ nf { var y = nd_mk(N_PROJ, t, x, k); st32 vs + (((nf - 1) - k) << 2), y; k = k + 1; }
+    k = 0;
+    while k <+ np { var y = nd_mk(N_BVAR, k + 1, 0, 0); st32 vs + ((nf + k) << 2), y; k = k + 1; } };
+  var bs = xalloc((nf + 1) << 2);
+  var k = 0;
+  while k <+ nf {
+    if (NTAG(h)) != N_PI { throw Err E_INTERNAL; }
+    var b = xo_instl(NA(h), vs + ((nf - k) << 2), k + np);
+    st32 bs + (k << 2), b;
+    h = NB(h); k = k + 1;
+  }
+  return bs;
+}
+// [recFire p rc] of recursor x: a recursor whose target is a member fires plainly; otherwise nested: the
+// levels of the major premise's head and its leading arguments with the index variables dropped
+// (Expr.dropVars nI)
+fun ind_prep_fire(x) {
+  st PRA(x) + 8, 0; st PRA(x) + 24, 0; st PRA(x) + 32, 0;
+  if (IR(x, 52)) <+ (ld64 I_NT) { return 0; }
+  var mi = IMI(x); var nidx = mi - (IRP(x));
+  var h = xo_strip(N_PI, mi, IR(x, 4), 0);
+  if h == 0 { return 0; }
+  if (NTAG(h)) != N_PI { return 0; }
+  var dom = NA(h);
+  var hd = xo_fn(dom);
+  if (NTAG(hd)) != N_CONST { return 0; }
+  var na = xo_nargs(dom);
+  var as = xalloc((na + 1) << 2);
+  xo_args(dom, as);
+  var lead = 0;
+  if na >+ nidx { lead = na - nidx; }
+  var ps = xalloc((lead + 1) << 2); var j = 0;
+  while j <+ lead {
+    var a = ix_drop_vars(ld32 (as + (j << 2)), nidx);
+    st32 ps + (j << 2), a;
+    j = j + 1;
+  }
+  st PRA(x) + 8, 1; st PRA(x) + 16, ps; st PRA(x) + 24, lead; st PRA(x) + 32, NB(hd);
+  return 0;
+}
+// the bodies of the rules of recursor x: the right-hand sides under rP + nfields lambdas
+fun ind_prep_rules(x) {
+  var rp = IRP(x); var n = IR(x, 36);
+  var bs = xalloc((n + 1) << 2); var k = 0;
+  while k <+ n {
+    var t = IRL + (((IR(x, 32)) + k) << 4);
+    var b = xo_strip(N_LAM, rp + (ld32 (t + 4)), ld32 (t + 8), 0);
+    // a rule without a body is malformed recursor data (also refused by [ruleBinds] in
+    // ind_stream_recs): no rule is stored with body 0
+    if b == 0 { throw Err E_IND; }
+    st32 bs + (k << 2), b;
+    k = k + 1;
+  }
+  st PRA(x), bs;
+  return 0;
+}
+fun ind_prep() {
+  var nt = ld64 I_NT; var nr = ld64 I_NR;
+  { var i = 0;
+    while i <+ nt {
+      var fa = ind_flags_at(i);
+      var fl = ind_type_flags(i, fa);
+      st PTA(i) + 8, fl; st PTA(i), 0;
+      if fa & 4 { if (IT(i, 60)) == 1 { if (IT(i, 12)) == 0 { var bs = ind_proj_bodies(i); st PTA(i), bs; } } }
+      i = i + 1;
+    } };
+  { var r = 0; while r <+ nr { ind_prep_fire(r); ind_prep_rules(r); r = r + 1; } };
+  return 0;
+}
+
 // One function per constant kind; the formats are those of the earlier installer (fe/3rec.pkt of
-// M1): the engine reads these rows.  docs/NOTES-ind.md lists where every field comes from.
+// M1): the engine reads these rows.
+// n words at p join the pool of the rows' lists; returns their offset
+fun ind_cx_put(p, n) {
+  var off = ld64 G_CXN;
+  if (off + n) >=+ 0x10000000 { throw Err E_CAP; }
+  var k = 0;
+  while k <+ n { st32 CXB + ((off + k) << 2), ld32 (p + (k << 2)); k = k + 1; }
+  st G_CXN, off + n;
+  return off;
+}
 // [blockFormers] / [consBlockInds]: indInfo declared (blockCapsAt p i isRec)
 fun ind_inst_type(i) {
   var c = IT(i, 0);
-  var nct = IT(i, 60); var nidx = IT(i, 12);
-  var fa = ind_flags_at(i);
-  var fl = 0;
-  // caps.eta: one constructor, no index, not recursive, hasEta
-  if nct == 1 { if nidx == 0 { if (ld64 I_ISREC) == 0 { if fa & 8 { fl = CF_ETA; } } } }
-  // (bit 32: flagsAt.hasProjections, a marker the earlier installer wrote; nothing reads it)
-  if fa & 4 { fl = fl | 32; }
-  var x = fe_inst(c, K_IND, fl, IT(i, 4), 0, ld64 I_LPP, ld64 I_NLP);
-  // caps.neverZero = (formerZ declared).isNever
-  if (NTAG(x)) == N_SORT {
-    var nz = lv_never_zero(NA(x));
-    if nz { fl = fl | CF_NEVERZ; }
-  }
+  var nct = IT(i, 60);
+  fe_inst(c, K_IND, ld64 (PTA(i) + 8), IT(i, 4), 0, ld64 I_LPP, ld64 I_NLP);
   var off = ld64 G_CXN;
   if (off + nct) >=+ 0x10000000 { throw Err E_CAP; }
   { var k = 0; var g = IPLA(IT(i, 56));
     while k <+ nct { st32 CXB + ((off + k) << 2), IC(ld32 (g + (k << 2)), 0); k = k + 1; } };
   st G_CXN, off + nct;
   var r = c_row(c);
-  st8 r + 1, fl;
-  st32 r + 28, ld64 I_NPD; st32 r + 32, nidx; st32 r + 64, off; st32 r + 68, nct;
+  st32 r + 28, ld64 I_NPD; st32 r + 32, IT(i, 12); st32 r + 64, off; st32 r + 68, nct;
   return 0;
 }
 // [blockCtors] / [consBlockCtors]: ctorInfo c nP nF T for the constructors of every group
@@ -310,153 +415,35 @@ fun ind_inst_ctors() {
   }
   return 0;
 }
-// the term rewriter of the installer, two uses:
-//  mode 0 (projection body of field i of structure T): under d binders, bvar (d + j), j < i, becomes
-//         Proj(T, i - 1 - j, bvar d); bvar (d + i + k) becomes bvar (d + k + 1)
-//         [fdom.instantiateLift (structProjArgP T (i - 1) :: .. :: structProjPs nP reversed)]
-//  mode 1 (drop i variables): bvar (d + j), j < i, becomes Sort 0; bvar (d + j), j >= i, loses i  [dropVars i]
-fun fe_rw(e, d) {
-  var w1 = ld64 ((e << 4) + 8);
-  var tag = (w1 >>> 32) & 255;
-  { var rng = w1 >>> 48;
-    if rng != 65535 { if rng <=+ d { return e; } } };
-  if tag == N_BVAR {
-    var k = NA(e);
-    if k <+ d { return e; }
-    var j = k - d; var i = ld64 FE_RW_I;
-    if (ld64 FE_RW_MODE) != 0 {
-      if j <+ i { return nd_mk(N_SORT, 0, 0, 0); }
-      return nd_mk(N_BVAR, k - i, 0, 0);
-    }
-    if j <+ i {
-      var x = nd_mk(N_BVAR, d, 0, 0);
-      return nd_mk(N_PROJ, ld64 FE_RW_T, x, i - 1 - j);
-    }
-    return nd_mk(N_BVAR, (k - i) + 1, 0, 0);
-  }
-  if tag <+ N_APP { return e; }
-  if tag >=+ N_NAT { if tag <=+ N_BYTES { return e; } }
-  if tag == N_FVAR { return e; }
-  var key = (d << 32) | e;
-  var m = tab_get(T_FE_RW, key);
-  if m { return m; }
-  var a = NA(e); var b = NB(e); var c = NC(e); var r = 0;
-  if tag == N_PROJ { b = fe_rw(b, d); r = nd_mk(N_PROJ, a, b, c); }
-  else {
-    a = fe_rw(a, d);
-    if tag == N_APP { b = fe_rw(b, d); r = nd_mk(N_APP, a, b, 0); }
-    else {
-      if tag == N_LET { b = fe_rw(b, d); c = fe_rw(c, d + 1); r = nd_mk(N_LET, a, b, c); }
-      else { b = fe_rw(b, d + 1); r = nd_mk(tag, a, b, 0); }
-    }
-  }
-  tab_put(T_FE_RW, key, r);
-  return r;
-}
-// [structProjBodies T nP nF cty] for member i (one constructor, no index): the nF bodies written to
-// the CX pool at the returned offset (not yet attached to the type); 0 = none
-fun ind_proj_bodies(i) {
-  var t = IT(i, 0);
-  var j = ld32 (IPLA(IT(i, 56)));
-  var np = ld64 I_NPD; var nf = IC(j, 8);
-  var h = xo_strip(N_PI, np, IC(j, 4), 0);
-  if h == 0 { return 0; }
-  var off = ld64 G_CXN;
-  if (off + nf + 1) >=+ 0x10000000 { throw Err E_CAP; }
-  st FE_RW_MODE, 0; st FE_RW_T, t;
-  var n0 = ld64 G_NDN;
-  var k = 0;
-  while k <+ nf {
-    if (NTAG(h)) != N_PI { return 0; }
-    st FE_RW_I, k;
-    var b = fe_rw(NA(h), 0);
-    tab_clear(T_FE_RW, 6, 4);
-    st32 CXB + ((off + k) << 2), b;
-    h = NB(h); k = k + 1;
-  }
-  st FE_NDER, (ld64 FE_NDER) + ((ld64 G_NDN) - n0);
-  st G_CXN, off + nf + 1;
-  return off;
-}
-// the table of member i attached to its row  [Env.pushDelta .. Q]
-fun ind_inst_table(i, off) {
-  var t = IT(i, 0);
+// the table of member i, with the bodies bs, attached to its row  [Env.pushDelta .. Q]
+fun ind_inst_table(i, bs) {
   var j = ld32 (IPLA(IT(i, 56)));
   var nf = IC(j, 8);
-  var r = c_row(t);
-  st32 r + 80, IC(j, 0); st32 r + 84, ld64 I_NPD; st32 r + 88, nf; st32 r + 92, CLPS(t); st32 r + 96, nf; st32 r + 100, off;
+  var off = ind_cx_put(bs, nf);
+  var r = c_row(IT(i, 0));
+  st32 r + 80, IC(j, 0); st32 r + 84, ld64 I_NPD; st32 r + 88, nf; st32 r + 92, ld32 (r + 12); st32 r + 96, nf; st32 r + 100, off;
   st8 r + 1, (ld8 (r + 1)) | CF_TBL;
   return 0;
-}
-// [recFire p rc]: the rules of recursor row rc fire plainly when its target is a member; otherwise
-// nested: the levels of the major premise's head and its leading arguments with the index variables
-// dropped (Expr.dropVars nI)
-fun ind_fire(rc, tgt) {
-  if tgt <+ (ld64 I_NT) { return 0; }
-  var mi = CMI(rc); var nidx = mi - (CRP(rc));
-  var h = xo_strip(N_PI, mi, CTY(rc), 0);
-  if h == 0 { return 0; }
-  if (NTAG(h)) != N_PI { return 0; }
-  var dom = NA(h);
-  var hd = xo_fn(dom); var nargs = xo_nargs(dom);
-  if (NTAG(hd)) != N_CONST { return 0; }
-  var lead = 0;
-  if nargs >+ nidx { lead = nargs - nidx; }
-  var off = ld64 G_CXN;
-  if (off + lead) >=+ 0x10000000 { throw Err E_CAP; }
-  st FE_RW_MODE, 1; st FE_RW_I, nidx;
-  var n0 = ld64 G_NDN;
-  // the spine from the outside: argument nargs - 1 first
-  { var x = dom; var j = nargs;
-    while j {
-      j = j - 1;
-      if j <+ lead {
-        var a = NB(x);
-        if nidx { a = fe_rw(a, 0); }
-        st32 CXB + ((off + j) << 2), a;
-      }
-      x = NA(x);
-    } };
-  if nidx { tab_clear(T_FE_RW, 6, 4); }
-  st FE_NDER, (ld64 FE_NDER) + ((ld64 G_NDN) - n0);
-  st G_CXN, off + lead;
-  { var r = RLB + ((CRULES(rc)) << 5); var e = r + ((CNRULES(rc)) << 5); var lv = NB(hd);
-    while r <+ e { st32 r + 12, 1; st32 r + 16, lv; st32 r + 20, off; st32 r + 24, lead; r = r + 32; } };
-  return 1;
 }
 // [blockRecs p p.recs]: recInfo cvR mI rP isK rules (fire := recFire p rc)
 fun ind_inst_rec(x) {
   var c = IR(x, 0);
-  var rp = IRP(x); var mi = IMI(x);
   var nr = IR(x, 36); var r0 = ld64 G_RLN;
   if (r0 + nr) >=+ 0x02000000 { throw Err E_CAP; }
   fe_inst(c, K_REC, (IR(x, 48)) << 3, IR(x, 4), 0, IPLA(IR(x, 24)), IR(x, 28));
+  var bs = ld64 (PRA(x)); var ne = ld64 (PRA(x) + 8); var lead = ld64 (PRA(x) + 24); var lv = ld64 (PRA(x) + 32);
+  var off = 0;
+  if ne { off = ind_cx_put(ld64 (PRA(x) + 16), lead); }
   { var k = 0;
     while k <+ nr {
       var t = IRL + (((IR(x, 32)) + k) << 4);
-      var nf = ld32 (t + 4);
-      // the body: the rhs under rP + nfields lambdas (ruleBinds was checked)
-      var b = xo_strip(N_LAM, rp + nf, ld32 (t + 8), 0);
-      // a rule without a body is malformed recursor data (also refused by [ruleBinds] in
-      // ind_stream_recs): no rule is stored with body 0
-      if b == 0 { throw Err E_IND; }
       var r = RLB + ((r0 + k) << 5);
-      st32 r, ld32 t; st32 r + 4, nf; st32 r + 8, b; st32 r + 12, 0; st r + 16, 0; st r + 24, 0;
+      st32 r, ld32 t; st32 r + 4, ld32 (t + 4); st32 r + 8, ld32 (bs + (k << 2)); st32 r + 12, ne;
+      st32 r + 16, lv; st32 r + 20, off; st32 r + 24, lead; st32 r + 28, 0;
       k = k + 1;
     } };
   st G_RLN, r0 + nr;
   { var r = c_row(c);
-    st32 r + 48, mi; st32 r + 52, rp; st32 r + 72, r0; st32 r + 76, nr; };
-  ind_fire(c, IR(x, 52));
+    st32 r + 48, IMI(x); st32 r + 52, IRP(x); st32 r + 72, r0; st32 r + 76, nr; };
   return 0;
-}
-// a shadow recursor: the bare form (no rule, not K) of recursor x with the type ty, at a fresh id
-fun ind_inst_shadow(x, ty) {
-  var s = ind_fresh_const();
-  fe_inst(s, K_REC, 0, ty, 0, IPLA(IR(x, 24)), IR(x, 28));
-  var r = c_row(s);
-  st32 r + 48, IMI(x); st32 r + 52, IRP(x); st32 r + 72, 0; st32 r + 76, 0;
-  st32 IRC + (x << 6) + 56, s;
-  ind_tput(IR(x, 0), 6, s);
-  return s;
 }

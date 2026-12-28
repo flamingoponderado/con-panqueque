@@ -554,7 +554,7 @@ fun cv_lazy(a, b, ty) {
 // ------------------------------------------------------------ record entry
 // The checks of a theorem / definition record: the type is a type, a theorem's statement is a
 // proposition, the value has the declared type.  Throws Err.
-fun nm_check(c, ty, vl, kind) {
+fun nm_check(err, ty, vl, kind) {
   nm_boundary();
   st G_SS, SSB; st G_CHEAP, 0; st G_FUEL, NOFUEL; st G_LSPN, 0; st G_SIPN, 0;
   var fr = fr_root(0);
@@ -565,6 +565,43 @@ fun nm_check(c, ty, vl, kind) {
   var vt = infer(vl, fr, 1);
   var ok = 0;
   if (VTAG(vt)) == V_LAMTY { ok = check_lam(0, vt, dt); } else { ok = cv(vt, dt, 0); }
-  if ok == 0 { throw Err E_MISMATCH; }
+  if ok == 0 { throw Err err; }
   return 0;
+}
+
+// A closed judgement: a and b are lambda telescopes of at least n binders with the same domains.
+// Every domain is typed and its sort written to out; then, below the n binders, mode 0: a is typed
+// (b is a again); 1: a and b are typed and compared; 2: b is a type and a has it.
+fun nm_ctx(n, a, b, mode, out) {
+  nm_boundary();
+  st G_SS, SSB; st G_CHEAP, 0; st G_FUEL, NOFUEL; st G_LSPN, 0; st G_SIPN, 0;
+  var fa = fr_root(0); var fb = fa;
+  var i = 0;
+  while i <+ n {
+    if (NTAG(a)) != N_LAM { throw Err E_INTERNAL; }
+    if (NTAG(b)) != N_LAM { throw Err E_INTERNAL; }
+    var dn = NA(a);
+    if (NA(b)) != dn { throw Err E_INTERNAL; }
+    var dt = infer(dn, fa, 1);
+    var u = ensure_sort(dt);
+    st32 out + (i << 2), u;
+    var d = eval(dn, fa);
+    var x = fresh(i, d);
+    a = NB(a); b = NB(b);
+    fa = fr_open(a, fa, x);
+    fb = fr_open(b, fb, x);
+    i = i + 1;
+  }
+  var ta = infer(a, fa, 1);
+  if mode == 0 { return 1; }
+  var tb = infer(b, fb, 1);
+  if mode == 1 {
+    var va = eval(a, fa);
+    var vb = eval(b, fb);
+    return cv(va, vb, 0);
+  }
+  ensure_sort(tb);
+  var vb = eval(b, fb);
+  if (VTAG(ta)) == V_LAMTY { return check_lam(0, ta, vb); }
+  return cv(ta, vb, 0);
 }

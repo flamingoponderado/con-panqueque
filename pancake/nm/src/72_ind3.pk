@@ -30,21 +30,21 @@ fun ix_list_node(p, n) {
   while i <+ n { r = nd_mk(N_APP, r, ld32 (p + (i << 2)), 0); i = i + 1; }
   return r;
 }
-// [nestHoleImg ctx prog i] for the rewriter (mode HIMG: A1 = prog, A2 = its length)
+// [nestHoleImg ctx prog i] for the rewriter (HIMG: XP1 = prog, XP2 = its length)
 fun nest_hole_img(i, e) {
   var np = ld64 I_NPD; var k = ld64 I_NT;
   if i <+ np { return e; }
   if i <+ (np + k) { return ld32 ((ld64 I_ROOTIMG) + ((i - np) << 2)); }
   var j = i - (np + k);
-  if j <+ (ld64 I_A2) { return ld32 ((ld64 I_A1) + (j << 5) + 24); }
+  if j <+ (ld64 G_XP2) { return ld32 ((ld64 G_XP1) + (j << 5) + 24); }
   return e;
 }
 // [e.replaceFVars (nestHoleImg ctx prog)]
 fun nest_img(e, pp, pn) {
   if ((NFLAGS(e)) & NF_FV) == 0 { return e; }
-  tab_clear(T_IX, 8, 4);
-  st I_M, IXM_HIMG; st I_A1, pp; st I_A2, pn;
-  return ix_go(e, 0);
+  tab_clear(T_XO, 8, 4);
+  st G_XP1, pp; st G_XP2, pn;
+  return rw_go(RW_HIMG, e, 0);
 }
 // [e.nestOcc ctx.names ctx.nP hi]
 fun nest_occ(e, hi) {
@@ -68,6 +68,8 @@ fun nest_container(c) {
   while k <+ n {
     var x = CX(off + k);
     if (CKIND(x)) == K_CTOR { if (CINDUCT(x)) == c {
+      // (the stored type has as many binders as its row counts: true of every stored constructor)
+      if (CARITY(x)) != ((CCNP(x)) + (CCNF(x))) { throw Err E_INTERNAL; }
       if cnt == 0 { npc = CCNP(x); }
       cnt = cnt + 1;
     } }
@@ -77,7 +79,7 @@ fun nest_container(c) {
   return 1;
 }
 // [nestInstType ctx ops env hi key]: the container's type at the key's levels and parameters;
-// returns it, I_R0 = the number of its (index) binders.   judgements: ind_family_tele (xe_whnf)
+// returns it, I_R0 = the number of its (index) binders.   judgements: ind_family_tele (nw_whnf)
 fun nest_inst_type(hi, c, us, ds, nds) {
   if (CKIND(c)) != K_IND { throw Err E_INTERNAL; }
   if (LLLEN(us)) != (CNLPS(c)) { throw Err E_IND; }
@@ -97,23 +99,13 @@ fun nest_inst_type(hi, c, us, ds, nds) {
   st I_R0, n;
   return ty;
 }
-// [familyKeyCheck ops env find? d c us ds]   judgements: xe_infer, xe_defeq (checkSpineAt)
+// [familyKeyCheck ops env find? d c us ds]   judgements: q_infer, q_eq (checkSpineAt)
 fun ind_family_key_check(c, us, ds, nds) {
   if (CKIND(c)) != K_IND { throw Err E_IND; }
   if (LLLEN(us)) != (CNLPS(c)) { throw Err E_IND; }
   var ty = ind_family_tele(c);
   var t = xo_instlv(ty, CLPS(c), us);
-  var i = 0;
-  while i <+ nds {
-    if (NTAG(t)) != N_PI { throw Err E_IND; }
-    var a = ld32 (ds + (i << 2));
-    var ta = xe_infer(a);
-    var ok = xe_defeq(ta, NA(t));
-    if ok == 0 { throw Err E_IND; }
-    t = xo_inst1(NB(t), a);
-    i = i + 1;
-  }
-  return 0;
+  return ind_spine(t, ds, nds);
 }
 // the key (c, us, dsn) is in the array at base with n entries
 fun nest_key_in(base, n, c, us, dsn) {
@@ -128,8 +120,8 @@ fun nest_key_in(base, n, c, us, dsn) {
 fun nest_ds_closed(ds, nds) {
   var lim = (ld64 I_NPD) + (ld64 I_NT); var i = 0;
   while i <+ nds {
-    var b = xo_fvb(ld32 (ds + (i << 2)));
-    if b >+ lim { return 0; }
+    var b = xo_fvge(ld32 (ds + (i << 2)), lim);
+    if b { return 0; }
     i = i + 1;
   }
   return 1;
@@ -140,7 +132,7 @@ fun nest_ds_closed(ds, nds) {
 // instantiation (us, ds).  root = 1: fuel is whnfWalkFuel crest per constructor; else ffuel.
 // names: the nn names at gn (gn = 0: the block's members); holes: nn fvars.
 // Returns the outs: 16 B per constructor: kinds address (u64), closed normal form (u32), nF (u32).
-// judgements: xe_sort_of (the constructor's type at the instantiation), nest_pos (xe_whnf)
+// judgements: q_type (the constructor's type at the instantiation), nest_pos (nw_whnf)
 fun nest_ctors(root, ffuel, pp, pn, hi, us, ds, nds, gn, nn, holes, cd, nct) {
   var outs = xalloc((nct + 1) << 4);
   // the fvar map of nestKeyMap ds holes
@@ -163,7 +155,7 @@ fun nest_ctors(root, ffuel, pp, pn, hi, us, ds, nds, gn, nn, holes, cd, nct) {
     if crest == 0 { throw Err E_IND; }
     crest = ix_rapp(crest, us, nds, gn, nn);
     crest = ix_refv(crest, map, nds + nn, 0);
-    xe_sort_of(crest);
+    q_type(crest);
     var fuel = ffuel;
     if root { fuel = ix_depth(crest); fuel = fuel + 1024; }
     // [nestFields]
@@ -216,12 +208,14 @@ fun nest_ctors(root, ffuel, pp, pn, hi, us, ds, nds, gn, nn, holes, cd, nct) {
 }
 // [nestFrameSorts] / [checkAbsCtorSorts]: the fields of the walked normal forms are types of a
 // universe at most the block's (isprop = 0), or just types (isprop = 1)
-// judgements: ind_field_sorts (xe_sort_of)
+// judgements: ind_field_sorts (q_sorts)
 fun nest_out_sorts(outs, nct, hi, isprop) {
   var x = 0;
   while x <+ nct {
     var o = outs + (x << 4);
     var nf = ld32 (o + 12);
+    var w = fe_within(ld32 (o + 8), ld64 I_LPP, ld64 I_NLP);
+    if w == 0 { throw Err E_INTERNAL; }
     var fv = xalloc((nf + 1) << 2);
     var b = ix_open_pis(nf, ld32 (o + 8), hi, fv);
     if b == 0 { throw Err E_INTERNAL; }
@@ -244,10 +238,22 @@ fun nest_ctor_descs(c, out) {
   }
   return cnt;
 }
+// the n constructor descriptors at cd take as many levels as us has
+fun nest_descs_lv(cd, n, us) {
+  var i = 0;
+  while i <+ n {
+    var q = ld32 (cd + (i << 4) + 12);
+    if (LLLEN(q)) != (LLLEN(us)) { throw Err E_IND; }
+    i = i + 1;
+  }
+  return 0;
+}
 // [nestFrame ctx ops env rec prog hi us ds nPc grp st]: the group (g names at gn, their instantiated
 // types at gt) is walked at the stack (pp, pn), whose top must be the top of the hole records
-// judgements: ind_family_key_check (xe_infer, xe_defeq), nest_ctors, nest_out_sorts
+// judgements: ind_family_key_check (q_infer, q_eq), nest_ctors, nest_out_sorts
 fun nest_frame(ffuel, pp, pn, hi, us, ds, nds, npc, gn, gt, g) {
+  // the levels of a constant are not a list of names
+  if LLNM(us) { throw Err E_INTERNAL; }
   // [familyKeyChecks]
   { var i = 0; while i <+ g { ind_family_key_check(ld32 (gn + (i << 2)), us, ds, nds); i = i + 1; } };
   // prog' : the group's holes above prog
@@ -283,6 +289,7 @@ fun nest_frame(ffuel, pp, pn, hi, us, ds, nds, npc, gn, gt, g) {
   var cd = xalloc((total + 1) << 4);
   { var i = 0; var o = 0;
     while i <+ g { var n = nest_ctor_descs(ld32 (gn + (i << 2)), cd + (o << 4)); o = o + n; i = i + 1; } };
+  nest_descs_lv(cd, total, us);
   var outs = nest_ctors(0, ffuel, pp, pn + g, hi + g, us, ds, nds, gn, g, holes, cd, total);
   if ld64 I_BOUND { nest_out_sorts(outs, total, hi + g, 0); }
   st I_PTOP, ptop0;
@@ -370,8 +377,8 @@ fun nest_cont(ffuel, pp, pn, kb, c, us, w, nargs) {
       var a = ld32 (args + (i << 2));
       var b = xo_bvb(a);
       if b { throw Err E_IND; }
-      b = xo_fvb(a);
-      if b >+ hi { throw Err E_IND; }
+      b = xo_fvge(a, hi);
+      if b { throw Err E_IND; }
       i = i + 1;
     } };
   var cty = nest_inst_type(hi, c, us, args, npc);
@@ -379,21 +386,18 @@ fun nest_cont(ffuel, pp, pn, kb, c, us, w, nargs) {
   return nest_cont_key(ffuel, pp, pn, kb, c, us, args, npc, npc, cty);
 }
 // [nestPos ops env ctx fuel prog dep kb e st]: returns the normal form, the field kind in I_R0
-// judgements: xe_whnf
+// judgements: nw_whnf
 fun nest_pos(fuel, pp, pn, dep, kb, e) {
   if fuel == 0 { throw Err E_DECLINE; }
   var np = ld64 I_NPD; var k = ld64 I_NT;
   var hi = np + k + pn;
   // (a term without fvar leaf and constant of the block cannot become one by whnf ... but whnf may
   // unfold to one that mentions them: con-leche whnfs first, so do we)
-  var w = xe_whnf(e);
+  var oe = nest_occ(e, hi);
+  if oe == 0 { st I_R0, 0; return e; }
+  var w = nw_whnf(e);
   var o = nest_occ(w, hi);
-  if o == 0 {
-    var oe = nest_occ(e, hi);
-    st I_R0, 0;
-    if oe { return w; }
-    return e;
-  }
+  if o == 0 { st I_R0, 0; return w; }
   if (NTAG(w)) == N_PI {
     var a = NA(w);
     o = nest_occ(a, hi);
@@ -478,7 +482,7 @@ fun ind_own_descs() {
   var cd = xalloc((n + 1) << 4); var k = 0;
   while k <+ n {
     var j = ld32 (g + (k << 2)); var d = cd + (k << 4);
-    st32 d, IC(j, 0); st32 d + 4, IC(j, 4); st32 d + 8, IC(j, 8); st32 d + 12, IC(j, 44);
+    st32 d, IC(j, 0); st32 d + 4, IC(j, 4); st32 d + 8, IC(j, 8); st32 d + 12, ld64 I_LPS;
     k = k + 1;
   }
   return cd;
@@ -494,11 +498,11 @@ fun ind_block_positivity() {
   { var phs = nest_phs(np); var k = 0;
     while k <+ n {
       var ty = ld32 (cd + (k << 4) + 4);
-      // no member in the first nP domains
+      // no member in the first nP domains   [piDomsOcc]
       var t = ty; var q = 0;
       while q <+ np {
         if (NTAG(t)) != N_PI { break; }
-        var o = xo_mentions(NA(t), ld64 I_MEMN, nt);
+        var o = nest_occ(NA(t), np + nt);
         if o { throw Err E_IND; }
         t = NB(t); q = q + 1;
       }
@@ -506,7 +510,7 @@ fun ind_block_positivity() {
       var cr = ix_inst_pis(np, ty, phs, 0);
       if cr == 0 { throw Err E_IND; }
       cr = ix_rapp(cr, us, np, 0, nt);
-      var o = xo_mentions(cr, ld64 I_MEMN, nt);
+      var o = xo_nest_occ(cr, ld64 I_MEMN, nt, 0, 0);
       if o { throw Err E_IND; }
       k = k + 1;
     } };

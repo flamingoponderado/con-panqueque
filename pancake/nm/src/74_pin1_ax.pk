@@ -171,15 +171,25 @@ fun pq_record(k, c, ty, lpp, nlp) {
   // quotFormOk
   if k == 4 { var sl = pq_stored_lifted(); if sl != lifted { throw Err E_AX; } }
   // installBasisDecl (fe_inst rejects a stored name)
-  if k == 0 { fe_inst(c, K_IND, 0, ty, 0, lpp, nlp); return 0; }
+  if k == 0 {
+    fe_inst(c, K_IND, 0, ty, 0, lpp, nlp);
+    var r = c_row(c);
+    st32 r + 28, 0; st32 r + 32, 0; st32 r + 64, 0; st32 r + 68, 0;
+    return 0;
+  }
   if k == 1 {
     fe_inst(c, K_CTOR, 0, ty, 0, lpp, nlp);
     var r = c_row(c);
     st32 r + 36, 2; st32 r + 40, 1; st32 r + 44, ld64 FE_QUOT;
     return 0;
   }
-  if k == 2 { fe_inst(c, K_REC, 0, ty, 0, lpp, nlp); fe_quot_rule(c, 5, 2, ld32 lpp); return 0; }
-  if k == 3 { fe_inst(c, K_REC, 0, ty, 0, lpp, nlp); fe_quot_rule(c, 4, 1, ld32 lpp); return 0; }
+  if k <+ 4 {
+    var r0 = fe_quot_rule(4 - k, ld32 lpp);
+    fe_inst(c, K_REC, 0, ty, 0, lpp, nlp);
+    var r = c_row(c); var mi = 7 - k;
+    st32 r + 48, mi; st32 r + 52, mi; st32 r + 72, r0; st32 r + 76, 1;
+    return 0;
+  }
   fe_inst(c, K_AX, 0, ty, 0, lpp, nlp);
   return 0;
 }

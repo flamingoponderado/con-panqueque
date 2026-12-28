@@ -9,10 +9,27 @@
 
 #define PN_NAMES (PINB + 3 * GIB)    // u32: the names of the block being checked
 
-// checkConstantVal's tests before the type's judgement, in its order  (CheckerBase.lean)
-fun pk_const_syn(c, ty, lpp, nlp, allow) {
+// what the name of a theorem, a definition or an opaque constant asks for: 0, nothing; 1 .. 4, the gate of
+// a definition (pn_class); 5, the gate of a compiler-trust opaque.  The names of con-leche's checker
+// that none of these may have are errors: the reserved ones (basisNamesOk), the gated ones at another
+// kind, sorryAx, and the literals' support names, which only an inductive block declares here.
+fun pk_names(c, kind) {
+  if (FE_WATCH(c)) == 0 { return 0; }
+  var r = pn_reserved(c);
+  if r { throw Err E_AX; }
+  var k = pn_class(c);
+  if k { if kind != K_DEFN { throw Err E_FRONT; } return k; }
+  k = pn_is_reduce(c);
+  if k { if kind != K_OPAQUE { throw Err E_FRONT; } return 5; }
+  if c == (ld64 G_P_SORRY) { throw Err E_FRONT; }
+  k = pn_lit_code(c);
+  if k { throw Err E_DECLINE; }
+  if c == (ld64 G_P_CHAR) { throw Err E_DECLINE; }
+  return 0;
+}
+// checkConstantVal's tests before the type's judgement, but for those of the name  (CheckerBase.lean)
+fun pk_const_syn(c, ty, lpp, nlp) {
   if CKIND(c) { throw Err E_FRONT; }
-  rk_name_rules(c, ty, lpp, nlp, allow);
   pk_hdr_syn(ty, lpp, nlp);
   return 0;
 }
@@ -60,14 +77,10 @@ fun pk_value(c, ty, vl, kind, lpp, nlp, rank, flags) {
     { var up = ty; if vl >+ up { up = vl; } if up >=+ (ld64 FE_OKSW) { st FE_OKSW, up + 1; } };
     return 0;
   } }
-  st32 PN_CUR, c;
-  rk_decl_begin(PN_CUR, 1, kind);
-  var allow = 0;
-  if kind == K_DEFN { allow = 1; }
-  if kind == K_OPAQUE { allow = 2; }
+  var gate = pk_names(c, kind);
   // (the resolve flags of the record's nodes in one pass: fe/3rec.pkt fe_ok_sweep)
   if vl >+ ty { fe_ok_sweep(vl); } else { fe_ok_sweep(ty); }
-  pk_const_syn(c, ty, lpp, nlp, allow);
+  pk_const_syn(c, ty, lpp, nlp);
   var ek = kind;
   if kind == K_OPAQUE { ek = K_AX; }
   var pend = pk_term_syn(vl, lpp, nlp);
@@ -77,41 +90,76 @@ fun pk_value(c, ty, vl, kind, lpp, nlp, rank, flags) {
     if kind == K_THM { var z = lv_eq(u, 0); if z == 0 { throw Err E_NOT_PROP; } }
     throw Err pend;
   }
-  nm_check(c, ty, vl, ek);
-  if (FE_WATCH(c)) != 0 {
-    if kind == K_DEFN { pg_defn_gates(c, ty, vl, nlp); }
-    if kind == K_OPAQUE { var ro = pn_is_reduce(c); if ro { pg_reduce(c, ty, vl, lpp, nlp); } }
-    st FE_NSPEC, (ld64 FE_NSPEC) + 1;
+  nm_check(E_MISMATCH, ty, vl, ek);
+  if gate {
+    st G_PG_IN, 1;
+    if gate == 5 { pg_reduce(c, ty, vl, lpp, nlp); } else { pg_defn_gates(gate, c, ty, vl, nlp); }
+    st G_PG_IN, 0;
   }
   var val = 0;
   if kind == K_DEFN { val = vl; }
   fe_inst(c, ek, flags, ty, val, lpp, nlp);
   { var cr = c_row(c); st cr + 56, rank; };
-  rk_decl_end(PN_CUR, 1, kind);
+  // (a gated name may be one that the literals need)
+  if gate { fe_lits_upd(); }
   return 0;
 }
 
-// ---- checkDecl's wrapping.  p = the n name ids the record declares (u32 each, in con-leche's
-// `Declaration.names` order), kind = K_AX, K_DEFN, K_THM, K_OPAQUE, K_QUOT, K_IND.
+// ---- checkDecl's wrapping of an inductive block.  p = the n name ids the record declares (u32 each,
+// in con-leche's `Declaration.names` order).
 // [declStoresString d]  (CoreDefs.lean)
-fun pk_stores_string(p, n, kind) {
-  if kind == K_QUOT { return 0; }
+fun pk_stores_string(p, n) {
   var s = ld64 G_P_STRING; var e = p + (n << 2);
   while p <+ e { if (ld32 p) == s { return 1; } p = p + 4; }
   return 0;
 }
 // [strGateBefore]  (CheckDecl.lean)
-fun rk_decl_begin(p, n, kind) {
-  if n == 1 { if (FE_WATCH(ld32 p)) == 0 { return 0; } }
-  var ss = pk_stores_string(p, n, kind);
+fun rk_decl_begin(p, n) {
+  var ss = pk_stores_string(p, n);
   if ss { pg_string(); }
   return 0;
 }
-// the names of the raw block at base (fe/3rec.pkt pb_block) at PN_NAMES; returns PN_NAMES
-fun pk_block_names(base) {
-  var n = ld64 base; var i = 0;
-  while i <+ n { st32 PN_NAMES + (i << 2), ld32 (PBROW(base, i) + 4); i = i + 1; }
-  return PN_NAMES;
+// ---- the RAW block of an inductive record, as the pinned basis blocks are compared: what con-leche's
+// parser makes of it (ExportC.lean `indBlockOfF`: types ++ constructors in the order their types list
+// them ++ recursors), copied from the arrays of the block that was read last (fe/4ind.pkt).
+//   base + 0   n constants
+//   rows  64 B at base + 64 + 64 i:  kind u32 (K_IND / K_CTOR / K_REC), name u32, lps (name list) u32,
+//         nlps u32, type u32, a u32 (ctor numParams / rec majorIdx), b u32 (ctor numFields / rec
+//         rulePrefix), isK u32, T u32 (ctor: the type that lists it), nrules u32, first rule u32
+//   rules 12 B at base + PB_RULES + 12 j: ctor u32, nfields u32, rhs u32
+fun pb_row(row, kind, c, lpo, nlp, ty) {
+  var l = ll_mk(IPLA(lpo), nlp, 1);
+  st32 row, kind; st32 row + 4, c; st32 row + 8, l; st32 row + 12, nlp; st32 row + 16, ty;
+  return 0;
+}
+fun pb_pack(base) {
+  var nt = ld64 I_NT; var nc = ld64 I_NC; var nr = ld64 I_NR; var row = base + 64;
+  st base, nt + nc + nr;
+  { var i = 0;
+    while i <+ nt {
+      pb_row(row, K_IND, IT(i, 0), IT(i, 16), IT(i, 20), IT(i, 4));
+      row = row + 64; i = i + 1;
+    } };
+  { var j = 0;
+    while j <+ nc {
+      pb_row(row, K_CTOR, IC(j, 0), IC(j, 16), IC(j, 20), IC(j, 4));
+      st32 row + 20, IC(j, 12); st32 row + 24, IC(j, 8); st32 row + 32, IC(j, 32);
+      row = row + 64; j = j + 1;
+    } };
+  { var r = 0;
+    while r <+ nr {
+      pb_row(row, K_REC, IR(r, 0), IR(r, 24), IR(r, 28), IR(r, 4));
+      st32 row + 20, IMI(r); st32 row + 24, IRP(r); st32 row + 28, IR(r, 48);
+      st32 row + 36, IR(r, 36); st32 row + 40, IR(r, 32);
+      row = row + 64; r = r + 1;
+    } };
+  { var x = 0; var n = ld64 I_NRL; var d = base + PB_RULES;
+    while x <+ n {
+      var s = IRL + (x << 4);
+      st32 d, ld32 s; st32 d + 4, ld32 (s + 4); st32 d + 8, ld32 (s + 8);
+      d = d + 12; x = x + 1;
+    } };
+  return 0;
 }
 // [pinCopyOk ci pin]  (Basis.lean): rows of raw blocks; rb / pb = the blocks (for the rules)
 fun pk_pin_copy(row, pin, rb, pb) {
@@ -194,14 +242,7 @@ fun pk_links(rb, pb) {
   return 1;
 }
 // [basisNamesOk d]  (Basis.lean); a failure is basisNamesError: a reject
-fun pk_basis_names(p, n, kind) {
-  if kind == K_QUOT { return 0; }
-  if kind != K_IND {
-    var c = ld32 p;
-    var r = pn_reserved(c);
-    if r { if kind == K_AX { if c == (ld64 P_QUOT_SOUND) { return 0; } } throw Err E_AX; }
-    return 0;
-  }
+fun pk_basis_names(p, n) {
   // [basisNameHit block]: the block declares exactly a pinned block's names, in its order
   var k = 0; var nb = ld64 G_PN_NBLK;
   while k <+ nb {
@@ -210,8 +251,8 @@ fun pk_basis_names(p, n, kind) {
       var i = 0; var same = 1;
       while i <+ n { if (ld32 (PBROW(pb, i) + 4)) != (ld32 (p + (i << 2))) { same = 0; break; } i = i + 1; }
       if same {
-        // [pinListOk block pins]: the raw block of the record being read (its line is at FE_CUR)
-        pb_block(ld64 FE_CUR, PB_CUR);
+        // [pinListOk block pins]: the raw block of the record being read
+        pb_pack(PB_CUR);
         if (ld64 PB_CUR) != n { throw Err E_AX; }
         i = 0;
         while i <+ n {
@@ -231,15 +272,13 @@ fun pk_basis_names(p, n, kind) {
   return 0;
 }
 // [strGateAfter], then [basisNamesOk]  (CheckDecl.lean checkDecl)
-fun rk_decl_end(p, n, kind) {
-  if n == 1 { if (FE_WATCH(ld32 p)) == 0 { return 0; } }
-  var ss = pk_stores_string(p, n, kind);
+fun rk_decl_end(p, n) {
+  var ss = pk_stores_string(p, n);
   if ss {
     // [strGateOk env2] = strTableOk && strLitStored
     var ok = pn_str_table();
     if ok { ok = fe_lits(2); }
     if ok == 0 { throw Err E_DECLINE; }
   }
-  pk_basis_names(p, n, kind);
   return 0;
 }

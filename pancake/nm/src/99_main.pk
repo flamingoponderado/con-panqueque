@@ -17,15 +17,23 @@ fun fe_stats() {
   //#CC @stat(GLOB, 302, GLOB + 0x104000, 0x1000);
   return 0;
 }
-// everything.  An error (Err) anywhere in it ends the run: main reports it and nothing is resumed.
-fun run() {
+// Everything before the records are checked.  It does not lead to `@claim`: every process of the pool
+// is in the same state after it (docs/SOUNDNESS.md, the pool).
+fun prep() {
   lvl_init();
   bg_init();
   fe_init();
   nm_init();
   xo_init();
+  pin_tabs();
   pin_load();   // the pins, src/74_pin3_aux.pk
   rk_main();
+  return 0;
+}
+// everything.  An error (Err) anywhere in it ends the run: main reports it and nothing is resumed.
+fun run() {
+  prep();
+  rk_run_all();
   if (ld64 FE_META) == 0 { throw Err E_PARSE; }   // an empty input
   return 0;
 }
@@ -35,10 +43,13 @@ fun main() {
     // an error is never the code of an accepted input; a fault in the pins' streams is not the input's
     if e == 0 { e = E_INTERNAL; }
     if (ld64 FE_AUX) != 0 { if e != E_CAP { e = E_INTERNAL; } }
+    // a certificate that does not fit the input's definition is not the input's fault
+    if (ld64 G_PG_IN) != 0 { if e != E_CAP { if e != E_INTERNAL { e = E_DECLINE; } } }
     var ln = fe_lineno();
     var rec = ld64 FE_NREC;
     // phase 3: the failing record's own number and line
-    { var rr = ld64 RK_RUN;
+    // (nothing is known of the memory after an error, so the number is tested before it is used)
+    { var rr = ld64 RK_RUN; if rr >=+ 0x02000000 { rr = 0; }
       if rr { ln = ld32 (RKR + ((rr - 1) << 5) + 24); rec = 0; if rr >+ (ld64 RK_NB) { rec = rr - (ld64 RK_NB); } } };
     fe_stats();
     st FE_VD, rec; st FE_VD + 8, 0; st FE_VD + 16, 0; st FE_VD + 24, ln;

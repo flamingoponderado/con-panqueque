@@ -4,9 +4,11 @@ Goal: an environment-machine core for con-panqueque that is as fast as the
 fastest verified checkers, written in Pancake, with a soundness theorem at the
 machine-code level proved directly against con-leche's set-theoretic model.
 
-Status: design fixed by an unverified Rust prototype (branch `proto-nm` of the
-con-ron repository). The Pancake program is in `pancake/nm`; it is complete but not
-verified, and the released checker does not use it.
+Status: the Pancake program is in `pancake/nm`. Its soundness theorem reaches the x86-64 machine
+code; the proofs are not published yet. What the theorem says and assumes is in the front page's
+section on consistency. The released checker does not use the new core. The design was fixed by an
+unverified Rust prototype (branch `proto-nm` of the con-ron repository); the documents here are
+from that time and describe the design, not the present state of the proofs.
 
 - `PROTOTYPE-SPEC.md`: the prototype's report; Part C is the engine
   specification (layouts, tables, pseudo-code, proof obligations), Part B the

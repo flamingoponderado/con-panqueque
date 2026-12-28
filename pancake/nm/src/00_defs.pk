@@ -18,7 +18,6 @@
 // at or above GLOB (64 GiB).
 // ---------------------------------------------------------------------------------------------
 exception Err : 1;      // a check failed (value = code, see E_*); caught by the record driver
-exception Probe : 1;    // a step budget ran out (no budget is set, so it is not thrown)
 
 #define GIB 0x40000000
 #define SP0 0x10000000

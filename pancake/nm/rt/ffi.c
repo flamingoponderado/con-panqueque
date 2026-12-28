@@ -27,7 +27,9 @@
 #define GIB 0x40000000UL
 #define GLOB (64 * GIB)
 #define INB (GLOB + 1 * GIB)
-#define IN_MAX (16 * GIB)
+#define IN_MAX 0x3FBFFF000UL   /* INLIM in src/50_fe_0defs.pk: the last 64 MiB of the region hold the program's own streams */
+#define AUXT (INB + 0x3FC000000UL)
+#define AUXLIM 0x2FFF000UL
 #define MEM_LO (1 * GIB)
 #define MEM_END_DEFAULT (GLOB + 248 * GIB)   /* GLOB + 200: 32 GiB record checkers (src/60_xo.pk); GLOB + 232: 16 GiB limb pool (src/03_big.pk) */
 
@@ -154,8 +156,8 @@ static void finish(void) {
    spawn: a[0] = m, the number of positions of this process's fold order, a[1] = 1 if an early worker's order
           is the beginning of it.  The words are left as they are.  In the first process: if a[1] = 0 the
           early workers are killed and every position is handed out again.
-   claim: called once per position, in increasing order; the k-th call of a process is for position k.
-          a[1] = k; a[0] = 1: this process checks position k; 0: another process does; 2: stop: every
+   claim: called once per position, in increasing order; the k-th call of a process is for position k,
+          and it passes a[0] = k, a[1] = m (anything else ends the process).  The answer: a[1] = k; a[0] = 1: this process checks position k; 0: another process does; 2: stop: every
           position from k on that this process knows is another's, or some process failed.
    Workers are forked by the first process, in any of the three calls, while fewer than NM_JOBS run and
    enough positions are left.  Positions are handed out in increasing order, NM_BLOCK neighbours at a time
@@ -196,7 +198,7 @@ static int pool_on(void) {
     if ((e = getenv("NM_BLOCK")) && strtol(e, NULL, 10) > 0) pool_block = strtoul(e, NULL, 10);
     if ((e = getenv("NM_DIV"))) pool_div = strtoul(e, NULL, 10);
     if ((e = getenv("NM_MIN"))) pool_min = strtoul(e, NULL, 10);
-    if (getenv("NM_NOEARLY")) pool_noearly = 1;
+    pool_noearly = !getenv("NM_EARLY");   /* early workers are outside the soundness theorem */
     if (pool_jobs > 1) {
       pool_sh = mmap(NULL, sizeof *pool_sh, PROT_READ | PROT_WRITE, MAP_SHARED | MAP_ANONYMOUS, -1, 0);
       if (pool_sh == MAP_FAILED) { perror("mmap pool"); exit(3); }
@@ -258,8 +260,8 @@ void ffispawn(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
   if (alen != 16 || pool_spawned) exit(3);
   pool_spawned = 1;
-  if (!pool_on()) return;
   uint64_t v[2]; memcpy(v, a, 16); pool_n = v[0];
+  if (!pool_on()) return;
   if (pool_early) return;
   pool_stat("spawn");
   if (!v[1] && pool_ids > 1) {
@@ -270,7 +272,9 @@ void ffispawn(unsigned char *c, long clen, unsigned char *a, long alen) {
 void fficlaim(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
   if (alen != 16) exit(3);
+  uint64_t v[2]; memcpy(v, a, 16);
   unsigned long k = pool_k++, ans = 1;
+  if (v[0] != k || v[1] != pool_n) exit(3);
   if (pool_on()) {
     if (k >= pool_hi) {
       if (!pool_me) pool_top_up();
@@ -339,13 +343,12 @@ void cml_err(int arg) { cml_exit(arg); }
 void cml_clear(void) { __builtin___clear_cache(&cake_codebuffer_begin, &cake_codebuffer_end); }
 #endif
 
-/* Auxiliary streams (pins slice; src/74_pin3_aux.pk `fe_aux`): lean4export files the checker reads at
-   start-up with its own ingest.  Slot k is mapped read-only at AUXB + k GiB and its length is written
-   to the cell GLOB + 0x800 + 8 k.  The path: the environment variable, else pins/<name> under the
+/* The Nat operations' pins (src/74_pin3_aux.pk pin_load): a lean4export stream the checker reads at
+   start-up with its own ingest.  It is mapped (privately) at AUXT and its length is written to the
+   cell GLOB + 0x800.  The path: the environment variable, else pins/<name> under the
    working directory, else under the directory two levels above the executable (W/build/full/nmc ->
    W/pins), else NM_PINS_DIR if compiled in.  A file that cannot be read is an error exit (3). */
-#define AUXB (GLOB + 220 * GIB)
-static void map_aux(int k, const char *env, const char *name) {
+static void map_aux(const char *env, const char *name) {
   char path[4096]; const char *p = getenv(env); int fd = -1;
   if (p) fd = open(p, O_RDONLY);
   else {
@@ -363,20 +366,23 @@ static void map_aux(int k, const char *env, const char *name) {
 #endif
   }
   struct stat st;
-  if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size == 0 || (unsigned long)st.st_size + 4096 > GIB) {
+  if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode) || st.st_size == 0 || (unsigned long)st.st_size + 4096 > AUXLIM) {
     fprintf(stderr, "nm-pancake: cannot read the pin file %s (set %s to its path)\n", p, env); exit(3);
   }
-  if (mmap((void *)(AUXB + (unsigned long)k * GIB), (size_t)st.st_size, PROT_READ, MAP_PRIVATE | MAP_FIXED, fd, 0) != (void *)(AUXB + (unsigned long)k * GIB)) { perror("mmap pins"); exit(3); }
-  ((uint64_t *)(GLOB + 0x800))[k] = (uint64_t)st.st_size;
+  if (mmap((void *)AUXT, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0) != (void *)AUXT) { perror("mmap pins"); exit(3); }
+  *(uint64_t *)(GLOB + 0x800) = (uint64_t)st.st_size;
   close(fd);
 }
 
 int main(int argc, char **argv) {
   main_argv = argv;
   unsigned long end = MEM_END_DEFAULT;
-  char *m = mmap((void *)MEM_LO, end - MEM_LO, PROT_READ | PROT_WRITE,
+  /* What the compiler's theorem asks for: the program's memory is the heap that is handed to it, and the
+     stack follows it.  The first page is for the words that cake_main writes at the start of the heap. */
+  unsigned long stack = (getenv("PNK_STACK_MIB") ? strtoul(getenv("PNK_STACK_MIB"), 0, 10) : 4096) << 20, lo0 = MEM_LO - 4096;
+  char *m = mmap((void *)lo0, end - lo0 + stack, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
-  if (m != (char *)MEM_LO) {
+  if (m != (char *)lo0) {
     /* the fixed range is occasionally taken by a randomised mapping of the process itself (observed
        about once in 50 starts): start again once with address randomisation off */
     if (errno == EEXIST && !getenv("NM_NORAND")) {
@@ -395,9 +401,6 @@ int main(int argc, char **argv) {
       unsigned long lo = ((unsigned long)(dlo * 512.0 + 0.999)) << 21, hi = ((unsigned long)(dhi * 512.0)) << 21;
       if (hi > lo && hi <= end) madvise((void *)lo, hi - lo, MADV_HUGEPAGE);
       t = *e == ',' ? e + 1 : 0; } }
-  unsigned long stack = (getenv("PNK_STACK_MIB") ? strtoul(getenv("PNK_STACK_MIB"), 0, 10) : 4096) << 20, heap = 64UL << 20;
-  char *h = mmap(NULL, heap + stack, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE, -1, 0);
-  if (h == MAP_FAILED) { perror("mmap stack"); return 3; }
   int fd = argc > 1 ? open(argv[1], O_RDONLY) : 0;
   struct stat st;
   if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) { fprintf(stderr, "usage: %s export.ndjson\n", argv[0]); return 3; }
@@ -405,10 +408,10 @@ int main(int argc, char **argv) {
   if (st.st_size > 0 && mmap((void *)INB, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0) != (void *)INB) { perror("mmap input"); return 3; }
   *(uint64_t *)GLOB = (uint64_t)st.st_size;
   *(uint64_t *)G_RESPELL = getenv("NM_RESPELL") != NULL;
-  map_aux(0, "NM_PINS", "pins.ndjson");
+  map_aux("NM_PINS", "pins.ndjson");
   if (getenv("NM_ISTAT")) perf_init();   /* the instruction split (two reads of the counter per record) only on request */
   pool_stat("start");
-  cml_heap = h; cml_stack = h + heap; cml_stackend = h + heap + stack;
+  cml_heap = m; cml_stack = (void *)end; cml_stackend = (void *)(end + stack);
   cml_main();
   return 4;
 }

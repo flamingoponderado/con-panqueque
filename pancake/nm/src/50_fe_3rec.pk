@@ -7,21 +7,14 @@
 //   PINB + 8 k           name cells (name ids, set once at start by fe_wintern)
 //   PN_WID               u32 per watch entry: its name id
 //   PT_*                 pin tables (74_pin3_aux.pk)
-//   AUXB + k GiB         auxiliary stream k, mapped by the runtime (rt/ffi.c); its length in G_AUXLEN(k)
 #define PINB    (GLOB + 216 * GIB)
 #define PN_WID  (PINB + 0x10000)
-#define AUXB    (GLOB + 220 * GIB)
-#define FE_AUX  (GLOB + 0x820)     // mode of the auxiliary stream being read (0: the input)
+#define FE_AUX  (GLOB + 0x820)     // 1 while a stream of the program's own is read (for main's message only)
 #define FE_WTN0 (GLOB + 0x828)     // number of watch entries (FE_WTN is 0 once they are interned)
-#macro G_AUXLEN(k) (GLOB + 0x800 + (k << 3))
-#define FE_AUX_X 900000000        // first expression index of the pin stream (tools/gen_pins.py)
-#define FE_AUX_N 240000000        // its name indices start after this
-#define FE_AUX_L 110000000        // its level indices start after this
+#define G_AUXLEN (GLOB + 0x800)     // length of the operations' pins at AUXT (rt/ffi.c)
 #define PK_PHASE (GLOB + 0x648)   // = FE_PHASE (70_rk_base.pk, defined after this file)
 #define PK_DECLINE 17             // = E_DECLINE (60_xo.pk)
 #define PB_RULES 0x4000000
-#define PB_TMPC  0x8000000
-#define PB_LIST  0xC000000
 #define PB_CUR   (PINB + 2 * GIB)
 #macro PB_PIN(k) (PINB + GIB + (k << 28))
 #macro PBROW(base, i) (base + 64 + (i << 6))
@@ -58,7 +51,6 @@
 #define P_R_PIN      (PINB + 0x0F0)
 #define P_R_PROOF    (PINB + 0x0F8)
 #define P_R_TPIN     (PINB + 0x100)
-#define P_R_VAL      (PINB + 0x108)
 #define K_OPAQUE 7        // record kinds beyond the constant kinds (rk_decl_begin / rk_decl_end)
 #define K_QUOT 8
 
@@ -270,7 +262,6 @@ fun fe_decl(kind, uns, ni, tyi, vli, nlp, rank, flags) {
   var c = fe_name_of(ni);
   var ty = fe_expr_of(tyi);
   fe_map_names(FE_SCR2, nlp);
-  if (ld64 FE_AUX) != 0 { var v = fe_expr_of(vli); return pa_value(c, ty, v, nlp); }
   if uns { throw Err PK_DECLINE; }
   var vl = fe_expr_of(vli);
   if (ld64 PK_PHASE) == 1 { rk_note_name(c); rk_note_expr(ty); rk_note_expr(vl); return 0; }
@@ -471,9 +462,9 @@ fun fe_r_opaque(p) {
 //              levels [param u], u the record's first level parameter)
 //   Quot.ind   K_REC, CMI = CRP = 4, one rule (Quot.mk, 1 field, body  bvar 1 (bvar 0), fire 2, [param u])
 //   Quot.sound (an axiom record) K_AX
-// one rule of a quotient recursor c; f = the index of the function variable in the body; u = the
-// name id of the record's first level parameter
-fun fe_quot_rule(c, mi, f, u) {
+// the rule of a quotient recursor; f = the index of the function variable in the body; u = the name id
+// of the record's first level parameter.  The rule's number; the constant itself is stored afterwards.
+fun fe_quot_rule(f, u) {
   var x = nd_mk(N_BVAR, f, 0, 0);
   var y = nd_mk(N_BVAR, 0, 0, 0);
   var b = nd_mk(N_APP, x, y, 0);
@@ -486,9 +477,7 @@ fun fe_quot_rule(c, mi, f, u) {
   st r + 16, 0; st r + 24, 0;
   st32 r, ld64 FE_QUOT_MK; st32 r + 4, 1; st32 r + 8, b; st32 r + 12, 2; st32 r + 16, ls;
   st G_RLN, r0 + 1;
-  r = c_row(c);
-  st32 r + 48, mi; st32 r + 52, mi; st32 r + 72, r0; st32 r + 76, 1;
-  return 0;
+  return r0;
 }
 fun fe_r_axiom(p, quot) {
   var q = p; var qk = 4; var uns = 0;
@@ -549,7 +538,6 @@ fun fe_r_axiom(p, quot) {
   var c = fe_name_of(ni);
   ty = fe_expr_of(ty);
   fe_map_names(FE_SCR2, nlp);
-  if (ld64 FE_AUX) != 0 { pa_axiom(c, ty, nlp); return q; }
   // ExportC.lean `declOfF`: an unsafe axiom is declined (after its name, type and level parameters)
   if uns { throw Err PK_DECLINE; }
   if (ld64 PK_PHASE) == 1 { rk_note_name(c); rk_note_expr(ty); return q; }
@@ -560,439 +548,6 @@ fun fe_r_axiom(p, quot) {
 
 // ---- inductive blocks: fe/4ind.pkt (reader) and src/72_ind*.pk (checker)
 
-// ---- (pins slice) the RAW block of an inductive record: what con-leche's parser makes of it
-// (ExportC.lean `indBlockOfF`: types ++ constructors in the order their types list them ++ recursors),
-// read without installing anything.  Used for the pinned basis blocks (the auxiliary stream
-// pins/basis.ndjson) and for the block of the record being checked (basisNamesOk, and the names
-// given to rk_decl_begin / rk_decl_end by the hook in fe_r_ind).
-//   base + 0   n constants; + 8 types; + 16 constructors; + 24 recursors; + 32 rule triples;
-//          + 40  1 if every listed constructor has its record and every record is listed
-//   rows  64 B at base + 64 + 64 i:  kind u32 (K_IND / K_CTOR / K_REC), name u32, lps (name list) u32,
-//         nlps u32, type u32, a u32 (ctor numParams / rec majorIdx), b u32 (ctor numFields / rec
-//         rulePrefix), isK u32, T u32 (ctor: the type that lists it), nrules u32, first rule u32
-//   rules 12 B at base + PB_RULES + 12 j: ctor u32, nfields u32, rhs u32
-fun pb_ctor(q, row) {
-  if ((LDU(q))) != 4189042976068149883 { return fe_bad(q); }
-  q = q + 8;
-  fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_83 = q; var s_83 = (a_83 & 7) << 3; var t_83 = 63 ^ s_83; a_83 = a_83 & 0xFFFFFFFFFFFFFFF8;
-    var x_83 = ld64 a_83; var y_83 = ld64 (a_83 + 8);
-    if ((x_83 >>> s_83) | ((y_83 << 1) << t_83)) != 8386676005303558700 { return fe_bad(q); }
-    x_83 = ld64 (a_83 + 16);
-    if (((y_83 >>> s_83) | ((x_83 << 1) << t_83)) & 65535) != 14882 { return fe_bad(q); }
-  };
-  q = q + 10;
-  fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_84 = q; var s_84 = (a_84 & 7) << 3; var t_84 = 63 ^ s_84; a_84 = a_84 & 0xFFFFFFFFFFFFFFF8;
-    var x_84 = ld64 a_84; var y_84 = ld64 (a_84 + 8);
-    if ((x_84 >>> s_84) | ((y_84 << 1) << t_84)) != 7022077557288280620 { return fe_bad(q); }
-    x_84 = ld64 (a_84 + 16);
-    if (((y_84 >>> s_84) | ((x_84 << 1) << t_84)) & 4294967295) != 975332710 { return fe_bad(q); }
-  };
-  q = q + 12;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  { var a_85 = q; var s_85 = (a_85 & 7) << 3; var t_85 = 63 ^ s_85; a_85 = a_85 & 0xFFFFFFFFFFFFFFF8;
-    var x_85 = ld64 a_85; var y_85 = ld64 (a_85 + 8);
-    if ((x_85 >>> s_85) | ((y_85 << 1) << t_85)) != 5795118379701117484 { return fe_bad(q); }
-    x_85 = ld64 (a_85 + 16);
-    if (((y_85 >>> s_85) | ((x_85 << 1) << t_85)) & 72057594037927935) != 16363427800904289 { return fe_bad(q); }
-  };
-  q = q + 15;
-  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
-  if ((LDU(q))) != 4189022123868430892 { return fe_bad(q); }
-  q = q + 8;
-  var ni = fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_86 = q; var s_86 = (a_86 & 7) << 3; var t_86 = 63 ^ s_86; a_86 = a_86 & 0xFFFFFFFFFFFFFFF8;
-    var x_86 = ld64 a_86; var y_86 = ld64 (a_86 + 8);
-    if ((x_86 >>> s_86) | ((y_86 << 1) << t_86)) != 7307449306320871980 { return fe_bad(q); }
-    x_86 = ld64 (a_86 + 16);
-    if (((y_86 >>> s_86) | ((x_86 << 1) << t_86)) & 1099511627775) != 249686090860 { return fe_bad(q); }
-  };
-  q = q + 13;
-  var nf = fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_87 = q; var s_87 = (a_87 & 7) << 3; var t_87 = 63 ^ s_87; a_87 = a_87 & 0xFFFFFFFFFFFFFFF8;
-    var x_87 = ld64 a_87; var y_87 = ld64 (a_87 + 8);
-    if ((x_87 >>> s_87) | ((y_87 << 1) << t_87)) != 8241957224116527660 { return fe_bad(q); }
-    x_87 = ld64 (a_87 + 16);
-    if (((y_87 >>> s_87) | ((x_87 << 1) << t_87)) & 1099511627775) != 249686093153 { return fe_bad(q); }
-  };
-  q = q + 13;
-  var np = fe_rd_u64(q); q = ld64 FE_Q;
-  if ((LDU(q))) != 4189022137156379180 { return fe_bad(q); }
-  q = q + 8;
-  var ty = fe_rd_u64(q); q = ld64 FE_Q;
-  if (ld8 q) != 125 { return fe_bad(q); }
-  q = q + 1;
-  if (nf | np) >=+ 0x40000000 { return fe_bad(q); }
-  var c = fe_name_of(ni);
-  ty = fe_expr_of(ty);
-  fe_map_names(FE_SCR2, nlp);
-  var lps = ll_mk(FE_SCR2, nlp, 1);
-  st32 row, K_CTOR; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
-  st32 row + 20, np; st32 row + 24, nf; st32 row + 28, 0; st32 row + 32, 0; st32 row + 36, 0; st32 row + 40, 0;
-  return q;
-}
-fun pb_rec(q, row, base) {
-  if ((LDU(q)) & 72057594037927935) != 16363397719335547 { return fe_bad(q); }
-  q = q + 7;
-  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
-  { var a_88 = q; var s_88 = (a_88 & 7) << 3; var t_88 = 63 ^ s_88; a_88 = a_88 & 0xFFFFFFFFFFFFFFF8;
-    var x_88 = ld64 a_88; var y_88 = ld64 (a_88 + 8);
-    if ((x_88 >>> s_88) | ((y_88 << 1) << t_88)) != 7022077557288280620 { return fe_bad(q); }
-    x_88 = ld64 (a_88 + 16);
-    if (((y_88 >>> s_88) | ((x_88 << 1) << t_88)) & 4294967295) != 975332710 { return fe_bad(q); }
-  };
-  q = q + 12;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  if ((LDU(q)) & 1099511627775) != 249685549612 { return fe_bad(q); }
-  q = q + 5;
-  var isk = fe_rd_bool(q); q = ld64 FE_Q;
-  { var a_89 = q; var s_89 = (a_89 & 7) << 3; var t_89 = 63 ^ s_89; a_89 = a_89 & 0xFFFFFFFFFFFFFFF8;
-    var x_89 = ld64 a_89; var y_89 = ld64 (a_89 + 8);
-    if ((x_89 >>> s_89) | ((y_89 << 1) << t_89)) != 5795118379701117484 { return fe_bad(q); }
-    x_89 = ld64 (a_89 + 16);
-    if (((y_89 >>> s_89) | ((x_89 << 1) << t_89)) & 72057594037927935) != 16363427800904289 { return fe_bad(q); }
-  };
-  q = q + 15;
-  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
-  if ((LDU(q))) != 4189022123868430892 { return fe_bad(q); }
-  q = q + 8;
-  var ni = fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_90 = q; var s_90 = (a_90 & 7) << 3; var t_90 = 63 ^ s_90; a_90 = a_90 & 0xFFFFFFFFFFFFFFF8;
-    var x_90 = ld64 a_90; var y_90 = ld64 (a_90 + 8);
-    if ((x_90 >>> s_90) | ((y_90 << 1) << t_90)) != 7236802385701380652 { return fe_bad(q); }
-    x_90 = ld64 (a_90 + 16);
-    if (((y_90 >>> s_90) | ((x_90 << 1) << t_90)) & 281474976710655) != 63919639323497 { return fe_bad(q); }
-  };
-  q = q + 14;
-  var nidx = fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_91 = q; var s_91 = (a_91 & 7) << 3; var t_91 = 63 ^ s_91; a_91 = a_91 & 0xFFFFFFFFFFFFFFF8;
-    var x_91 = ld64 a_91; var y_91 = ld64 (a_91 + 8);
-    if ((x_91 >>> s_91) | ((y_91 << 1) << t_91)) != 7955975349243617836 { return fe_bad(q); }
-    x_91 = ld64 (a_91 + 16);
-    if (((y_91 >>> s_91) | ((x_91 << 1) << t_91)) & 1099511627775) != 249686094447 { return fe_bad(q); }
-  };
-  q = q + 13;
-  var rp = fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_92 = q; var s_92 = (a_92 & 7) << 3; var t_92 = 63 ^ s_92; a_92 = a_92 & 0xFFFFFFFFFFFFFFF8;
-    var x_92 = ld64 a_92; var y_92 = ld64 (a_92 + 8);
-    if ((x_92 >>> s_92) | ((y_92 << 1) << t_92)) != 8390009763331449388 { return fe_bad(q); }
-    x_92 = ld64 (a_92 + 16);
-    if (((y_92 >>> s_92) | ((x_92 << 1) << t_92)) & 281474976710655) != 63919639328361 { return fe_bad(q); }
-  };
-  q = q + 14;
-  { var x = fe_rd_u64(q); q = ld64 FE_Q; rp = rp + x; };
-  { var a_93 = q; var s_93 = (a_93 & 7) << 3; var t_93 = 63 ^ s_93; a_93 = a_93 & 0xFFFFFFFFFFFFFFF8;
-    var x_93 = ld64 a_93; var y_93 = ld64 (a_93 + 8);
-    if ((x_93 >>> s_93) | ((y_93 << 1) << t_93)) != 8241957224116527660 { return fe_bad(q); }
-    x_93 = ld64 (a_93 + 16);
-    if (((y_93 >>> s_93) | ((x_93 << 1) << t_93)) & 1099511627775) != 249686093153 { return fe_bad(q); }
-  };
-  q = q + 13;
-  { var x = fe_rd_u64(q); q = ld64 FE_Q; rp = rp + x; };
-  if (rp | nidx) >=+ 0x40000000 { return fe_bad(q); }
-  { var a_94 = q; var s_94 = (a_94 & 7) << 3; var t_94 = 63 ^ s_94; a_94 = a_94 & 0xFFFFFFFFFFFFFFF8;
-    var x_94 = ld64 a_94; var y_94 = ld64 (a_94 + 8);
-    if ((x_94 >>> s_94) | ((y_94 << 1) << t_94)) != 2482439336112562732 { return fe_bad(q); }
-    x_94 = ld64 (a_94 + 16);
-    if (((y_94 >>> s_94) | ((x_94 << 1) << t_94)) & 65535) != 23354 { return fe_bad(q); }
-  };
-  q = q + 10;
-  var r0 = ld64 (base + 32); var nr = 0;
-  if (ld8 q) != 93 {
-    while 1 {
-      var t = base + PB_RULES + (((r0 + nr) << 3) + ((r0 + nr) << 2));
-      if ((LDU(q))) != 4189036426427572859 { return fe_bad(q); }
-      q = q + 8;
-      var x = fe_rd_u64(q); q = ld64 FE_Q;
-      x = fe_name_of(x);
-      st32 t, x;
-      { var a_95 = q; var s_95 = (a_95 & 7) << 3; var t_95 = 63 ^ s_95; a_95 = a_95 & 0xFFFFFFFFFFFFFFF8;
-        var x_95 = ld64 a_95; var y_95 = ld64 (a_95 + 8);
-        if ((x_95 >>> s_95) | ((y_95 << 1) << t_95)) != 7236270204642009644 { return fe_bad(q); }
-        x_95 = ld64 (a_95 + 16);
-        if (((y_95 >>> s_95) | ((x_95 << 1) << t_95)) & 16777215) != 3809907 { return fe_bad(q); }
-      };
-      q = q + 11;
-      x = fe_rd_u64(q); q = ld64 FE_Q;
-      if x >=+ 0x40000000 { return fe_bad(q); }
-      st32 t + 4, x;
-      if ((LDU(q)) & 72057594037927935) != 16363427718111788 { return fe_bad(q); }
-      q = q + 7;
-      x = fe_rd_u64(q); q = ld64 FE_Q;
-      x = fe_expr_of(x);
-      st32 t + 8, x;
-      if (ld8 q) != 125 { return fe_bad(q); }
-      q = q + 1;
-      nr = nr + 1;
-      if (r0 + nr) >=+ 0x400000 { throw Err E_CAP; }
-      if (ld8 q) == 44 { q = q + 1; } else { break; }
-    }
-  }
-  st base + 32, r0 + nr;
-  { var a_96 = q; var s_96 = (a_96 & 7) << 3; var t_96 = 63 ^ s_96; a_96 = a_96 & 0xFFFFFFFFFFFFFFF8;
-    var x_96 = ld64 a_96; var y_96 = ld64 (a_96 + 8);
-    if ((x_96 >>> s_96) | ((y_96 << 1) << t_96)) != 2478510836879076445 { return fe_bad(q); }
-    x_96 = ld64 (a_96 + 16);
-    if (((y_96 >>> s_96) | ((x_96 << 1) << t_96)) & 255) != 58 { return fe_bad(q); }
-  };
-  q = q + 9;
-  var ty = fe_rd_u64(q); q = ld64 FE_Q;
-  if (ld8 q) != 125 { return fe_bad(q); }
-  q = q + 1;
-  var c = fe_name_of(ni);
-  ty = fe_expr_of(ty);
-  fe_map_names(FE_SCR2, nlp);
-  var lps = ll_mk(FE_SCR2, nlp, 1);
-  st32 row, K_REC; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
-  st32 row + 20, rp + nidx; st32 row + 24, rp; st32 row + 28, isk; st32 row + 32, 0; st32 row + 36, nr; st32 row + 40, r0;
-  return q;
-}
-// a type record: its row, and its listed constructors (name ids) appended at base + PB_LIST
-// (per type: count u32, then the names); returns the cursor
-fun pb_type(q, row, base, lp) {
-  if ((LDU(q)) & 72057594037927935) != 16363397719335547 { return fe_bad(q); }
-  q = q + 7;
-  fe_rd_arr(q, FE_SCR); q = ld64 FE_Q;
-  { var a_97 = q; var s_97 = (a_97 & 7) << 3; var t_97 = 63 ^ s_97; a_97 = a_97 & 0xFFFFFFFFFFFFFFF8;
-    var x_97 = ld64 a_97; var y_97 = ld64 (a_97 + 8);
-    if ((x_97 >>> s_97) | ((y_97 << 1) << t_97)) != 2482453642630865452 { return fe_bad(q); }
-    x_97 = ld64 (a_97 + 16);
-    if (((y_97 >>> s_97) | ((x_97 << 1) << t_97)) & 255) != 58 { return fe_bad(q); }
-  };
-  q = q + 9;
-  var nc = fe_rd_arr(q, FE_SCR3); q = ld64 FE_Q;
-  if (LDU(q + 1)) == 2477389111667812386 {
-  { var a_98 = q; var s_98 = (a_98 & 7) << 3; var t_98 = 63 ^ s_98; a_98 = a_98 & 0xFFFFFFFFFFFFFFF8;
-    var x_98 = ld64 a_98; var y_98 = ld64 (a_98 + 8);
-    if ((x_98 >>> s_98) | ((y_98 << 1) << t_98)) != 7022314080835215916 { return fe_bad(q); }
-    x_98 = ld64 (a_98 + 16);
-    if (((y_98 >>> s_98) | ((x_98 << 1) << t_98)) & 65535) != 14882 { return fe_bad(q); }
-  };
-  q = q + 10;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  { var a_99 = q; var s_99 = (a_99 & 7) << 3; var t_99 = 63 ^ s_99; a_99 = a_99 & 0xFFFFFFFFFFFFFFF8;
-    var x_99 = ld64 a_99; var y_99 = ld64 (a_99 + 8);
-    if ((x_99 >>> s_99) | ((y_99 << 1) << t_99)) != 8241952851503882796 { return fe_bad(q); }
-    x_99 = ld64 (a_99 + 16);
-    if ((y_99 >>> s_99) | ((x_99 << 1) << t_99)) != 4189030902963463527 { return fe_bad(q); }
-  };
-  q = q + 16;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  { var a_100 = q; var s_100 = (a_100 & 7) << 3; var t_100 = 63 ^ s_100; a_100 = a_100 & 0xFFFFFFFFFFFFFFF8;
-    var x_100 = ld64 a_100; var y_100 = ld64 (a_100 + 8);
-    if ((x_100 >>> s_100) | ((y_100 << 1) << t_100)) != 8030569542040691244 { return fe_bad(q); }
-    x_100 = ld64 (a_100 + 16);
-    if ((y_100 >>> s_100) | ((x_100 << 1) << t_100)) != 8317708060514805098 { return fe_bad(q); }
-    y_100 = ld64 (a_100 + 24);
-    if (((x_100 >>> s_100) | ((y_100 << 1) << t_100)) & 65535) != 14882 { return fe_bad(q); }
-  };
-  q = q + 18;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  { var a_101 = q; var s_101 = (a_101 & 7) << 3; var t_101 = 63 ^ s_101; a_101 = a_101 & 0xFFFFFFFFFFFFFFF8;
-    var x_101 = ld64 a_101; var y_101 = ld64 (a_101 + 8);
-    if ((x_101 >>> s_101) | ((y_101 << 1) << t_101)) != 8246211079951688236 { return fe_bad(q); }
-    x_101 = ld64 (a_101 + 16);
-    if ((y_101 >>> s_101) | ((x_101 << 1) << t_101)) != 8532478930658616421 { return fe_bad(q); }
-    y_101 = ld64 (a_101 + 24);
-    if (((x_101 >>> s_101) | ((y_101 << 1) << t_101)) & 16777215) != 3809893 { return fe_bad(q); }
-  };
-  q = q + 19;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  if ((LDU(q)) & 72057594037927935) != 16363256103379500 { return fe_bad(q); }
-  q = q + 7;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  }
-  { var a_102 = q; var s_102 = (a_102 & 7) << 3; var t_102 = 63 ^ s_102; a_102 = a_102 & 0xFFFFFFFFFFFFFFF8;
-    var x_102 = ld64 a_102; var y_102 = ld64 (a_102 + 8);
-    if ((x_102 >>> s_102) | ((y_102 << 1) << t_102)) != 2477935624781898284 { return fe_bad(q); }
-    x_102 = ld64 (a_102 + 16);
-    if (((y_102 >>> s_102) | ((x_102 << 1) << t_102)) & 255) != 58 { return fe_bad(q); }
-  };
-  q = q + 9;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  if (LDU(q + 1)) == 7308328880676497698 {
-    { var a_103 = q; var s_103 = (a_103 & 7) << 3; var t_103 = 63 ^ s_103; a_103 = a_103 & 0xFFFFFFFFFFFFFFF8;
-      var x_103 = ld64 a_103; var y_103 = ld64 (a_103 + 8);
-      if ((x_103 >>> s_103) | ((y_103 << 1) << t_103)) != 7811042008518697516 { return fe_bad(q); }
-      x_103 = ld64 (a_103 + 16);
-      if (((y_103 >>> s_103) | ((x_103 << 1) << t_103)) & 72057594037927935) != 16363367822882917 { return fe_bad(q); }
-    };
-    q = q + 15;
-    fe_rd_bool(q); q = ld64 FE_Q;
-  }
-  { var a_104 = q; var s_104 = (a_104 & 7) << 3; var t_104 = 63 ^ s_104; a_104 = a_104 & 0xFFFFFFFFFFFFFFF8;
-    var x_104 = ld64 a_104; var y_104 = ld64 (a_104 + 8);
-    if ((x_104 >>> s_104) | ((y_104 << 1) << t_104)) != 7022077557288280620 { return fe_bad(q); }
-    x_104 = ld64 (a_104 + 16);
-    if (((y_104 >>> s_104) | ((x_104 << 1) << t_104)) & 4294967295) != 975332710 { return fe_bad(q); }
-  };
-  q = q + 12;
-  fe_rd_bool(q); q = ld64 FE_Q;
-  { var a_105 = q; var s_105 = (a_105 & 7) << 3; var t_105 = 63 ^ s_105; a_105 = a_105 & 0xFFFFFFFFFFFFFFF8;
-    var x_105 = ld64 a_105; var y_105 = ld64 (a_105 + 8);
-    if ((x_105 >>> s_105) | ((y_105 << 1) << t_105)) != 5795118379701117484 { return fe_bad(q); }
-    x_105 = ld64 (a_105 + 16);
-    if (((y_105 >>> s_105) | ((x_105 << 1) << t_105)) & 72057594037927935) != 16363427800904289 { return fe_bad(q); }
-  };
-  q = q + 15;
-  var nlp = fe_rd_arr(q, FE_SCR2); q = ld64 FE_Q;
-  if ((LDU(q))) != 4189022123868430892 { return fe_bad(q); }
-  q = q + 8;
-  var ni = fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_106 = q; var s_106 = (a_106 & 7) << 3; var t_106 = 63 ^ s_106; a_106 = a_106 & 0xFFFFFFFFFFFFFFF8;
-    var x_106 = ld64 a_106; var y_106 = ld64 (a_106 + 8);
-    if ((x_106 >>> s_106) | ((y_106 << 1) << t_106)) != 7236802385701380652 { return fe_bad(q); }
-    x_106 = ld64 (a_106 + 16);
-    if (((y_106 >>> s_106) | ((x_106 << 1) << t_106)) & 281474976710655) != 63919639323497 { return fe_bad(q); }
-  };
-  q = q + 14;
-  fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_107 = q; var s_107 = (a_107 & 7) << 3; var t_107 = 63 ^ s_107; a_107 = a_107 & 0xFFFFFFFFFFFFFFF8;
-    var x_107 = ld64 a_107; var y_107 = ld64 (a_107 + 8);
-    if ((x_107 >>> s_107) | ((y_107 << 1) << t_107)) != 8315138519038042668 { return fe_bad(q); }
-    x_107 = ld64 (a_107 + 16);
-    if (((y_107 >>> s_107) | ((x_107 << 1) << t_107)) & 1099511627775) != 249685108084 { return fe_bad(q); }
-  };
-  q = q + 13;
-  fe_rd_u64(q); q = ld64 FE_Q;
-  { var a_108 = q; var s_108 = (a_108 & 7) << 3; var t_108 = 63 ^ s_108; a_108 = a_108 & 0xFFFFFFFFFFFFFFF8;
-    var x_108 = ld64 a_108; var y_108 = ld64 (a_108 + 8);
-    if ((x_108 >>> s_108) | ((y_108 << 1) << t_108)) != 8241957224116527660 { return fe_bad(q); }
-    x_108 = ld64 (a_108 + 16);
-    if (((y_108 >>> s_108) | ((x_108 << 1) << t_108)) & 1099511627775) != 249686093153 { return fe_bad(q); }
-  };
-  q = q + 13;
-  fe_rd_u64(q); q = ld64 FE_Q;
-  if ((LDU(q))) != 4189022137156379180 { return fe_bad(q); }
-  q = q + 8;
-  var ty = fe_rd_u64(q); q = ld64 FE_Q;
-  if (ld8 q) != 125 { return fe_bad(q); }
-  q = q + 1;
-  var c = fe_name_of(ni);
-  ty = fe_expr_of(ty);
-  fe_map_names(FE_SCR2, nlp);
-  fe_map_names(FE_SCR3, nc);
-  var lps = ll_mk(FE_SCR2, nlp, 1);
-  st32 row, K_IND; st32 row + 4, c; st32 row + 8, lps; st32 row + 12, nlp; st32 row + 16, ty;
-  st32 row + 20, 0; st32 row + 24, 0; st32 row + 28, 0; st32 row + 32, 0; st32 row + 36, 0; st32 row + 40, 0;
-  var l = ld64 lp;
-  if (l + (nc << 2) + 8) >=+ (base + PB_LIST + 0x4000000) { throw Err E_CAP; }
-  st32 l, nc;
-  { var k = 0; while k <+ nc { st32 l + 4 + (k << 2), ld32 (FE_SCR3 + (k << 2)); k = k + 1; } };
-  st lp, l + 4 + (nc << 2);
-  return q;
-}
-// {"inductive":{"ctors":[..],"recs":[..],"types":[..]}} at p -> the raw block at base; returns the cursor
-fun pb_block(p, base) {
-  var q = p;
-  st base, 0; st base + 8, 0; st base + 16, 0; st base + 24, 0; st base + 32, 0; st base + 40, 1;
-  { var a_109 = q; var s_109 = (a_109 & 7) << 3; var t_109 = 63 ^ s_109; a_109 = a_109 & 0xFFFFFFFFFFFFFFF8;
-    var x_109 = ld64 a_109; var y_109 = ld64 (a_109 + 8);
-    if ((x_109 >>> s_109) | ((y_109 << 1) << t_109)) != 8386676005303558779 { return fe_bad(p); }
-    x_109 = ld64 (a_109 + 16);
-    if ((y_109 >>> s_109) | ((x_109 << 1) << t_109)) != 7143407448578422377 { return fe_bad(p); }
-    y_109 = ld64 (a_109 + 24);
-    if (((x_109 >>> s_109) | ((y_109 << 1) << t_109)) & 72057594037927935) != 25678142520848244 { return fe_bad(p); }
-  };
-  q = q + 23;
-  var nc = 0;
-  if (ld8 q) != 93 {
-    while 1 {
-      q = pb_ctor(q, base + PB_TMPC + (nc << 6)); nc = nc + 1;
-      if nc >=+ 0x100000 { throw Err E_CAP; }
-      if (ld8 q) == 44 { q = q + 1; } else { break; }
-    }
-  }
-  { var a_110 = q; var s_110 = (a_110 & 7) << 3; var t_110 = 63 ^ s_110; a_110 = a_110 & 0xFFFFFFFFFFFFFFF8;
-    var x_110 = ld64 a_110; var y_110 = ld64 (a_110 + 8);
-    if ((x_110 >>> s_110) | ((y_110 << 1) << t_110)) != 2482437106968964189 { return fe_bad(p); }
-    x_110 = ld64 (a_110 + 16);
-    if (((y_110 >>> s_110) | ((x_110 << 1) << t_110)) & 65535) != 23354 { return fe_bad(p); }
-  };
-  q = q + 10;
-  var nr = 0;
-  if (ld8 q) != 93 {
-    while 1 {
-      q = pb_rec(q, base + PB_TMPC + 0x2000000 + (nr << 6), base); nr = nr + 1;
-      if nr >=+ 0x80000 { throw Err E_CAP; }
-      if (ld8 q) == 44 { q = q + 1; } else { break; }
-    }
-  }
-  { var a_111 = q; var s_111 = (a_111 & 7) << 3; var t_111 = 63 ^ s_111; a_111 = a_111 & 0xFFFFFFFFFFFFFFF8;
-    var x_111 = ld64 a_111; var y_111 = ld64 (a_111 + 8);
-    if ((x_111 >>> s_111) | ((y_111 << 1) << t_111)) != 8315175953951239261 { return fe_bad(p); }
-    x_111 = ld64 (a_111 + 16);
-    if (((y_111 >>> s_111) | ((x_111 << 1) << t_111)) & 16777215) != 5978658 { return fe_bad(p); }
-  };
-  q = q + 11;
-  var nt = 0;
-  st FE_VB, base + PB_LIST;
-  if (ld8 q) != 93 {
-    while 1 {
-      q = pb_type(q, PBROW(base, nt), base, FE_VB); nt = nt + 1;
-      if nt >=+ 0x10000 { throw Err E_CAP; }
-      if (ld8 q) == 44 { q = q + 1; } else { break; }
-    }
-  }
-  if ((LDU(q)) & 4294967295) != 175996253 { return fe_bad(p); }
-  q = q + 4;
-  // the constructors in the order the types list them (the records usually come in that order)
-  var n = nt; var ok = 1;
-  { var l = base + PB_LIST; var t = 0; var next = 0;
-    while t <+ nt {
-      var k = ld32 l; var j = 0;
-      while j <+ k {
-        var cn = ld32 (l + 4 + (j << 2)); var f = 0xFFFFFFFF;
-        if next <+ nc { if (ld32 (base + PB_TMPC + (next << 6) + 4)) == cn { f = next; } }
-        if f == 0xFFFFFFFF {
-          var i = 0;
-          while i <+ nc { if (ld32 (base + PB_TMPC + (i << 6) + 4)) == cn { f = i; break; } i = i + 1; }
-        }
-        if f == 0xFFFFFFFF { ok = 0; } else {
-          var src = base + PB_TMPC + (f << 6); var dst = PBROW(base, n);
-          if (ld32 (src + 32)) != 0 { ok = 0; }
-          st dst, ld64 src; st dst + 8, ld64 (src + 8); st dst + 16, ld64 (src + 16); st dst + 24, ld64 (src + 24);
-          st dst + 32, ld64 (src + 32); st dst + 40, ld64 (src + 40);
-          st32 dst + 32, ld32 (PBROW(base, t) + 4);
-          st32 src + 32, 1;
-          n = n + 1; next = f + 1;
-        }
-        j = j + 1;
-      }
-      l = l + 4 + (k << 2); t = t + 1;
-    } };
-  if (n - nt) != nc { ok = 0; }
-  st base + 16, n - nt;
-  { var i = 0;
-    while i <+ nr {
-      var src = base + PB_TMPC + 0x2000000 + (i << 6); var dst = PBROW(base, n);
-      st dst, ld64 src; st dst + 8, ld64 (src + 8); st dst + 16, ld64 (src + 16); st dst + 24, ld64 (src + 24);
-      st dst + 32, ld64 (src + 32); st dst + 40, ld64 (src + 40);
-      n = n + 1; i = i + 1;
-    } };
-  st base, n; st base + 8, nt; st base + 24, nr; st base + 40, ok;
-  return q;
-}
-
-// a record line of the auxiliary stream (FE_AUX = 1: pins/pins.ndjson): its meta line is skipped,
-// opaque / axiom records go through the ordinary readers, which hand them to pa_value / pa_axiom
-// (src/74_pin3_aux.pk), an inductive record is a pinned basis block
-fun pa_record(p) {
-  var w = LDU(p);
-  if w == 4189017755953734267 {
-    var e = ld64 FE_END; var q = p;
-    while (ld8 q) != 10 { q = q + 1; if q >=+ e { return fe_bad(p); } }
-    return q + 1;
-  }
-  if w == 7310874233417966203 { return fe_r_opaque(p); }
-  if w == 2480761468532892283 { return fe_r_axiom(p, 0); }
-  if w == 8386676005303558779 {
-    var k = pa_block();
-    return pb_block(p, PB_PIN(k));
-  }
-  return fe_bad(p);
-}
 // a record line (or the header); returns the start of the next line.  Phase 1 (the whole input is
 // read first): the record is validated and saved (rk_add); it is checked in phase 3 (rk_run).
 fun fe_rkind(w) {
@@ -1014,7 +569,6 @@ fun fe_rread(p, kind) {
 }
 fun fe_record(p) {
   st FE_CUR, p;
-  if (ld64 FE_AUX) != 0 { return pa_record(p); }   // (pins slice) a record of an auxiliary stream
   var w = LDU(p);
   if w == 4189017755953734267 {
     if p != INB { return fe_bad(p); }
@@ -1120,7 +674,6 @@ fun fe_winit() {
   fe_wadd(0, 3, 7235952, 0, P_R_PIN, 0);
   fe_wadd(0, 5, 439956238960, 0, P_R_PROOF, 0);
   fe_wadd(0, 4, 1852403828, 0, P_R_TPIN, 0);
-  fe_wadd(0, 3, 7102838, 0, P_R_VAL, 0);
   return 0;
 }
 // every watched name interned (parents come before their children in the list); then the watch
@@ -1144,6 +697,8 @@ fun fe_init() {
   st FE_BLPF, FE_BLP; st FE_NMPF, FE_NMP; st FE_REL, INB;
   if (ld64 G_CXN) == 0 { st G_CXN, 1; }
   if (ld64 G_RLN) == 0 { st G_RLN, 1; }
+  if (ld64 G_INLEN) >=+ INLIM { throw Err E_CAP; }
+  if (ld64 G_AUXLEN) >=+ AUXLIM { throw Err E_CAP; }
   st FE_END, INB + (ld64 G_INLEN);
   { var hn = (((ld64 G_INLEN) >>> 4) * 0x55555556) >>> 32;   // input bytes / 48
     if hn <+ 0x100000 { hn = 0x100000; }

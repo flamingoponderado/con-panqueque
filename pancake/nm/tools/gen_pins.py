@@ -1,87 +1,71 @@
 #!/usr/bin/env python3
 """Generate the auxiliary streams the checker reads at start-up:
 
-    pins/natop.src.ndjson   a verbatim copy of the released checker's ~/cp437/pins/pins.ndjson
-                            (con-leche's pins/*.json re-encoded by ~/cp437/scripts/gen_pin_records.py)
-                            -> pins/pins.ndjson, a file the program is given (fe_aux, mode 1).  What it says is
+    pins/natop.src.ndjson   a verbatim copy of the released checker's pins/pins.ndjson
+                            (con-leche's pins/*.json re-encoded by its scripts/gen_pin_records.py)
+                            -> pins/pins.ndjson, a file the program is given.  What it says is
                             checked: the certificates of the Nat operations
     pins/basis.src.ndjson   con-leche's basis pins (tools/gen_basis.py)
-                            -> src/53_basis.pk, program text (fe_aux, mode 2).  These are trusted:
+                            -> src/53_basis.pk, program text.  These are trusted:
                             the shapes of the constants that are installed without a proof
 
-Each is a lean4export stream whose expression indices start at XOFF and whose non-zero name /
-level indices start at NOFF + 1 / LOFF + 1 (index 0 stays the anonymous name / level zero), in the
-definitions and in every reference.  The ingest binds indices by position, so the auxiliary stream
-lives in its own index range and its bindings stay valid during the main stream.  (XOFF must have
-at most 9 digits: the ingest's number reader.)   python3 tools/gen_pins.py
+Each is a lean4export stream whose indices start as an input's (names and levels at 1, expressions
+at 0) and that has no header: the checker reads it like an input of its own, before the input
+(aux_read, src/73_rk_drive.pk).   python3 tools/gen_pins.py
 """
 import json, os
 HERE = os.path.dirname(os.path.abspath(__file__))
 P = os.path.join(HERE, '..', 'pins')
-XOFF = 900000000          # FE_AUX_X in fe/3rec.pkt
-NOFF = 240000000          # FE_AUX_N (names)
-LOFF = 110000000          # FE_AUX_L (levels: the level reader caps indices at 2^27)
 out = []
 def J(o): return json.dumps(o, sort_keys=True, separators=(',', ':'), ensure_ascii=False)
-def add(path, xo, no, lo):
-    nx = nn = nl = 0
-    X = lambda i: i + xo
-    N = lambda i: i + no if i else 0
-    L = lambda i: i + lo if i else 0
-    def cv(d):
-        d['levelParams'] = [N(x) for x in d['levelParams']]; d['name'] = N(d['name']); d['type'] = X(d['type'])
-        if 'all' in d: d['all'] = [N(x) for x in d['all']]
-        if 'value' in d: d['value'] = X(d['value'])
-    for line in open(path, encoding='utf-8'):
-        d = json.loads(line)
-        if 'meta' in d: continue
-        if 'in' in d:
-            nn = max(nn, d['in']); d['in'] = N(d['in'])
-            k = 'str' if 'str' in d else 'num'; d[k]['pre'] = N(d[k]['pre'])
-        elif 'il' in d:
-            nl = max(nl, d['il']); d['il'] = L(d['il'])
-            if 'param' in d: d['param'] = N(d['param'])
-            elif 'succ' in d: d['succ'] = L(d['succ'])
-            else:
-                k = 'max' if 'max' in d else 'imax'; d[k] = [L(x) for x in d[k]]
-        elif 'ie' in d:
-            nx = max(nx, d['ie'] + 1); d['ie'] = X(d['ie'])
-            if 'app' in d: d['app'] = {"arg": X(d['app']['arg']), "fn": X(d['app']['fn'])}
-            elif 'sort' in d: d['sort'] = L(d['sort'])
-            elif 'const' in d: d['const'] = {"name": N(d['const']['name']), "us": [L(x) for x in d['const']['us']]}
-            elif 'lam' in d or 'forallE' in d:
-                k = 'lam' if 'lam' in d else 'forallE'; b = d[k]
-                b['body'] = X(b['body']); b['type'] = X(b['type']); b['name'] = N(b['name'])
-            elif 'letE' in d:
-                b = d['letE']; b['body'] = X(b['body']); b['type'] = X(b['type']); b['value'] = X(b['value']); b['name'] = N(b['name'])
-            elif 'proj' in d:
-                b = d['proj']; b['struct'] = X(b['struct']); b['typeName'] = N(b['typeName'])
-            else: assert 'bvar' in d or 'natVal' in d or 'strVal' in d or 'byteArrayVal' in d, line
-        elif 'inductive' in d:
-            b = d['inductive']
-            for c in b['ctors']: cv(c); c['induct'] = N(c['induct'])
-            for r in b['recs']:
-                cv(r)
-                for x in r['rules']: x['ctor'] = N(x['ctor']); x['rhs'] = X(x['rhs'])
-            for t in b['types']: cv(t); t['ctors'] = [N(x) for x in t['ctors']]
-        else:
-            (k, b), = d.items(); assert k in ('opaque', 'axiom'), line
-            cv(b)
-        out.append(J(d))
-    return nx, nn, nl
-out.append(J({"meta": {"exporter": {"name": "nm-pancake-pins", "version": "1"}, "format": {"version": "3.1.0"}}}))
-add(os.path.join(P, 'natop.src.ndjson'), XOFF, NOFF, LOFF)
+def lines(path):
+    for l in open(path, encoding='utf-8'):
+        d = json.loads(l)
+        if 'meta' not in d: yield d
+def shift(d, f):
+    """d with every expression index i replaced by f(i)"""
+    if 'ie' in d:
+        d['ie'] = f(d['ie'])
+        for k, fs in (('app', ('arg', 'fn')), ('lam', ('body', 'type')), ('forallE', ('body', 'type')), ('letE', ('body', 'type', 'value')), ('proj', ('struct',))):
+            if k in d:
+                for x in fs: d[k][x] = f(d[k][x])
+    elif 'opaque' in d:
+        for x in ('type', 'value'): d['opaque'][x] = f(d['opaque'][x])
+    else: assert 'in' in d or 'il' in d, d
+    return d
+# the operations' pins: a `tpin` record says the name of its constant as its level parameter; here it gets
+# the constant itself as its value
+names = {0: ''}; new = {}; nx = 0; cs = {}
+for d in lines(os.path.join(P, 'natop.src.ndjson')):
+    if 'in' in d and 'str' in d: names[d['in']] = names.get(d['str']['pre'], '?') + '.' + d['str']['str']
+    if 'ie' in d: new[d['ie']] = nx; nx += 1
+    d = shift(d, lambda i: new[i])
+    if 'opaque' in d and names[d['opaque']['name']] == '.tpin':
+        c, = d['opaque']['levelParams']
+        if c not in cs:
+            cs[c] = nx; out.append(J({"const": {"name": c, "us": []}, "ie": nx})); nx += 1
+        d['opaque']['levelParams'] = []; d['opaque']['value'] = cs[c]
+    out.append(J(d))
 open(os.path.join(P, 'pins.ndjson'), 'w', encoding='utf-8').write('\n'.join(out) + '\n')
 print('pins/pins.ndjson', len(out), 'lines')
 # the basis as program text: bas_load() stores its bytes at BASB
-out = []
-BX, BN, BL = 980000000, 250000000, 120000000    # between the operations' pins and the prelude (tools/pregen.py)
-add(os.path.join(P, 'basis.src.ndjson'), BX, BN, BL)
+# (its axiom and opaque records only say which of its terms are the pins: they become bas_fill)
+out = []; fill = []; ncv = nval = nblk = 0
+for d in lines(os.path.join(P, 'basis.src.ndjson')):
+    if 'axiom' in d:
+        a = d['axiom']; l = a['levelParams']; assert len(l) <= 2
+        l2 = l + [0] * (2 - len(l))
+        fill.append(f"  pcv_put({ncv}, {a['name']}, {a['type']}, {len(l)}, {l2[0]}, {l2[1]});"); ncv += 1
+    elif 'opaque' in d:
+        fill.append(f"  pval_put({nval}, {d['opaque']['value']});"); nval += 1
+    else:
+        nblk += 'inductive' in d; out.append(J(d))
+assert (ncv, nval, nblk) == (24, 2, 4)
 data = ('\n'.join(out) + '\n').encode('utf-8')
 pad = data + b'\0' * ((-len(data)) % 8)
 o = ['// GENERATED by tools/gen_pins.py from pins/basis.src.ndjson -- do not edit.',
      "// con-leche's basis pins as a lean4export stream; see tools/gen_basis.py and src/74_pin3_aux.pk.",
-     f'#define BAS_XOFF {BX}', f'#define BAS_NOFF {BN}', f'#define BAS_LOFF {BL}', f'#define BAS_LEN {len(data)}']
+     f'#define BAS_LEN {len(data)}']
 CHUNK = 512; parts = range(0, len(pad), CHUNK)
 for c, k0 in enumerate(parts):
     o.append(f'fun bas_load_{c}() {{')
@@ -90,5 +74,6 @@ for c, k0 in enumerate(parts):
 o.append('fun bas_load() {')
 for c in range(len(parts)): o.append(f'  bas_load_{c}();')
 o.append('  return BAS_LEN;'); o.append('}')
+o.append('// the ConstantVal pins (PCV_*) and the value pins'); o.append('fun bas_fill() {'); o += fill; o.append('  return 0;'); o.append('}')
 open(os.path.join(HERE, '..', 'src', '53_basis.pk'), 'w').write('\n'.join(o) + '\n')
 print('src/53_basis.pk', len(data), 'bytes')

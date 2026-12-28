@@ -10,20 +10,25 @@
 // set is skipped, as in con-leche).  con-leche's tests on `env2` (= env + c) are syntactic and
 // are made here with c's own level parameters and type at hand.
 //
-// ENGINE ENTRIES: xe_defeq (isDefEq at open terms) and xe_infer (inferType) of src/60_xo.pk.
-// An engine error inside a judgement propagates as in con-leche (a `throw` of the CheckM monad).
+// ENGINE ENTRY: nm_check alone, at closed terms.  con-leche judges a gate at open terms (free
+// variables with their types); here the same statement is closed over its variables first (xo_close):
+//   a certificate (types tys of the variables, conclusion concl, proof)   proof : ∀ tys, concl
+//   an equation a = b : T under the variables tys                         (fun tys P h => h) :
+//                                                                ∀ tys (P : T -> Prop), P a -> P b
+// so a gate is a list of theorems, each checked as a theorem record is.
 //
-// WHAT IS TRUSTED.  The STATEMENTS judged are built here, from con-leche's definitions
-// (natOpEquations, byteOpEquations, divModCertStmts, strCertStmts, ofListCertStmts,
-// charOfNatCertStmts): they are the trusted part.  The pin stream gives (a) pinned VALUES, which
-// are only compared with the input's by isDefEq, (b) type pins, compared with stored types by
-// isDefEq, (c) certificate PROOFS, which are type-checked by the engine (xe_infer) against the
+// WHAT IS TRUSTED.  The STATEMENTS are built here, from con-leche's definitions (natOpEquations,
+// byteOpEquations, divModCertStmts, strCertStmts, ofListCertStmts, charOfNatCertStmts): they are
+// the trusted part.  The pin stream gives (a) pinned VALUES and type pins, which only say which pin
+// set fits the input (compared as nodes), (b) certificate PROOFS, which are checked against the
 // statements built here.  A wrong pin or proof can make a gate fail (decline), never pass.
 
 // the statements of one gate: 64 B each at PG_ST: n u32, concl u32, types u32 x 14 (the telescope
 // of free variables the proof is applied to: fvar i has type types[i])
 #define PG_ST   (PINB + 0x40000)
 #define PG_PR   (PINB + 0x48000)     // u32: the pin set's proofs with the constant replaced
+#define PG_DM   (PINB + 0x4A000)     // u32: the types of an equation's variables, then P's
+#define PG_VT   (PINB + 0x4A100)     // u32: the types of the variables 0, 1, 2 of the equations
 #define G_PG_NS (GLOB + 0x870)       // number of statements
 
 // [Expr.substConstAll c v]  (CoreDefs.lean); c in G_PN_C, v in G_PN_V; memo T_PN
@@ -90,16 +95,36 @@ fun pg_charcode(c) {
   return pn_proj(ld64 P_FIN, 0, a);
 }
 
-// [certifyEqs (ops.isDefEq env) d eqs]  (Checker.lean): the n pairs (u32, u32) at p
-fun pg_certify(p, n) {
-  var i = 0;
-  while i <+ n {
-    st G_PN_GATE, (ld64 G_PN_GATE) + 1;
-    var ok = xe_defeq(ld32 (p + (i << 3)), ld32 (p + (i << 3) + 4));
-    if ok == 0 { return 0; }
-    i = i + 1;
-  }
+// the closed term proof is a proof of the closed statement stmt.  Returns 0 if one of them is not a
+// closed term of the environment without level parameters; a proof of something else declines.
+fun pg_check(stmt, proof) {
+  if proof >+ stmt { fe_ok_sweep(proof); } else { fe_ok_sweep(stmt); }
+  var r = pk_term_syn(stmt, 0, 0);
+  if r { return 0; }
+  r = pk_term_syn(proof, 0, 0);
+  if r { return 0; }
+  st G_PN_GATE, (ld64 G_PN_GATE) + 1;
+  nm_check(E_DECLINE, stmt, proof, K_THM);
   return 1;
+}
+// a = b : t, under the n variables i .. i + n - 1, which are those of a and b; types at PG_VT
+fun pg_eqv(i, n, t, a, b) {
+  var j = 0;
+  while j <+ n { st32 PG_DM + (j << 2), ld32 (PG_VT + ((i + j) << 2)); j = j + 1; }
+  var z = xo_sort(0);
+  var pt = xo_pi(t, z);
+  st32 PG_DM + (n << 2), pt;
+  var p = xo_fvar(i + n, pt);
+  var pa = xo_app(p, a);
+  var pb = xo_app(p, b);
+  var c = xo_pi(pa, pb);
+  var stmt = xo_close(N_PI, PG_DM, n + 1, i, c);
+  var h = xo_bvar(0);
+  var l = xo_lam(pa, h);
+  var proof = xo_close(N_LAM, PG_DM, n + 1, i, l);
+  var ok = pg_check(stmt, proof);
+  if ok == 0 { throw Err E_DECLINE; }
+  return 0;
 }
 
 // ---------------------------------------------------------------- structural Nat operations
@@ -154,17 +179,16 @@ fun pg_natop_stored(i, nlp, ty) {
   }
   return pn_shape(code, 0, 0, ty);
 }
-// [natOpEquations 0 c] with c replaced by v: pairs at p; returns their number
-fun pg_natop_eqs(i, v, p) {
+// [natOpEquations 0 c] with c replaced by v
+fun pg_natop_eqs(i, v) {
   var nat = pn_cc(G_P_NAT);
+  st32 PG_VT, nat; st32 PG_VT + 4, nat;
   var x = xo_fvar(0, nat); var y = xo_fvar(1, nat);
   var z = pn_cc(G_P_NAT_ZERO);
   var sx = pg_succ(x); var sy = pg_succ(y);
-  var bt = pn_cc(G_P_BOOL_TRUE); var bf = pn_cc(G_P_BOOL_FALSE);
   if i == 14 {
-    var a = pn_app(v, z); st32 p, a; st32 p + 4, z;
-    a = pn_app(v, sx); st32 p + 8, a; st32 p + 12, x;
-    return 2;
+    var a = pn_app(v, z); pg_eqv(0, 0, nat, a, z);
+    a = pn_app(v, sx); return pg_eqv(0, 1, nat, a, x);
   }
   if i <+ 4 {
     var a = pn_app2(v, x, z);
@@ -175,37 +199,29 @@ fun pg_natop_eqs(i, v, p) {
     if i == 1 { r1 = pg_op1(ld64 P_NAT_PRED, xy); }
     if i == 2 { r0 = z; r1 = pg_op2(ld64 G_P_OPS, xy, x); }
     if i == 3 { r0 = pg_succ(z); r1 = pg_op2(ld64 (G_P_OPS + 16), xy, x); }
-    st32 p, a; st32 p + 4, r0; st32 p + 8, b; st32 p + 12, r1;
-    return 2;
+    pg_eqv(0, 1, nat, a, r0);
+    return pg_eqv(0, 2, nat, b, r1);
   }
+  var bt = pn_cc(G_P_BOOL_TRUE); var bf = pn_cc(G_P_BOOL_FALSE);
+  var bool = pn_cc(FE_PK_BOOL);
   var xy = pn_app2(v, x, y);
   var ss = pn_app2(v, sx, sy);
   var sz = pn_app2(v, sx, z);
   if i == 4 {
-    var a = pn_app2(v, z, z); st32 p, a; st32 p + 4, bt;
-    a = pn_app2(v, z, sy); st32 p + 8, a; st32 p + 12, bf;
-    st32 p + 16, sz; st32 p + 20, bf;
-    st32 p + 24, ss; st32 p + 28, xy;
-    return 4;
+    var a = pn_app2(v, z, z); pg_eqv(0, 0, bool, a, bt);
+    a = pn_app2(v, z, sy); pg_eqv(1, 1, bool, a, bf);
+  } else {
+    var a = pn_app2(v, z, y); pg_eqv(1, 1, bool, a, bt);
   }
-  if i == 5 {
-    var a = pn_app2(v, z, y); st32 p, a; st32 p + 4, bt;
-    st32 p + 8, sz; st32 p + 12, bf;
-    st32 p + 16, ss; st32 p + 20, xy;
-    return 3;
-  }
-  return 0;
+  pg_eqv(0, 1, bool, sz, bf);
+  return pg_eqv(0, 2, bool, ss, xy);
 }
 // the natOpNames part of [checkDeclKind .defnDecl]
 fun pg_natop(i, v, nlp, ty) {
   var g = pg_natop_guard(i);
   if g { g = pg_natop_stored(i, nlp, ty); }
   if g == 0 { throw Err E_DECLINE; }
-  var p = PG_PR;
-  var n = pg_natop_eqs(i, v, p);
-  var ok = pg_certify(p, n);
-  if ok == 0 { throw Err E_DECLINE; }
-  return 0;
+  return pg_natop_eqs(i, v);
 }
 
 // ---------------------------------------------------------------- byte operations
@@ -278,37 +294,29 @@ fun pg_byteop(which, v, nlp, ty) {
   // byteOpEquations 0 c
   var nat = pn_cc(G_P_NAT); var u8 = pn_cc(G_P_UINT8);
   var l8 = pg_list0(u8);
+  st32 PG_VT, u8; st32 PG_VT + 4, l8; st32 PG_VT + 8, nat;
   var x = xo_fvar(0, u8); var l = xo_fvar(1, l8); var i = xo_fvar(2, nat);
   var z = pn_cc(G_P_NAT_ZERO);
-  var nil = pg_bnil(); var banil = pg_ba(nil);
-  var cons = pg_bcons(x, l); var bacons = pg_ba(cons);
-  var bal = pg_ba(l);
-  var p = PG_PR; var n = 0;
-  if which == 0 {
-    var a = pn_app(v, banil); st32 p, a; st32 p + 4, z;
-    a = pn_app(v, bacons); var b = pn_app(v, bal); b = pg_succ(b);
-    st32 p + 8, a; st32 p + 12, b;
-    n = 2;
-  }
-  if which == 1 {
-    var a = pn_app2(v, banil, i); st32 p, a; st32 p + 4, z;
-    var si = pg_succ(i);
-    a = pn_app2(v, bacons, si); var b = pn_app2(v, bal, i);
-    st32 p + 8, a; st32 p + 12, b;
-    a = pn_app2(v, bacons, z); b = pg_bytenat(x);
-    st32 p + 16, a; st32 p + 20, b;
-    n = 3;
-  }
   if which == 2 {
     var a = pn_app(v, i); a = pg_bytenat(a);
     var k = pn_nat(256);
     var b = pg_op2(ld64 (G_P_OPS + 56), i, k);
-    st32 p, a; st32 p + 4, b;
-    n = 1;
+    return pg_eqv(2, 1, nat, a, b);
   }
-  var ok = pg_certify(p, n);
-  if ok == 0 { throw Err E_DECLINE; }
-  return 0;
+  var nil = pg_bnil(); var banil = pg_ba(nil);
+  var cons = pg_bcons(x, l); var bacons = pg_ba(cons);
+  var bal = pg_ba(l);
+  if which == 0 {
+    var a = pn_app(v, banil); pg_eqv(0, 0, nat, a, z);
+    a = pn_app(v, bacons); var b = pn_app(v, bal); b = pg_succ(b);
+    return pg_eqv(0, 2, nat, a, b);
+  }
+  var a = pn_app2(v, banil, i); pg_eqv(2, 1, nat, a, z);
+  var si = pg_succ(i);
+  a = pn_app2(v, bacons, si); var b = pn_app2(v, bal, i);
+  pg_eqv(0, 3, nat, a, b);
+  a = pn_app2(v, bacons, z); b = pg_bytenat(x);
+  return pg_eqv(0, 2, nat, a, b);
 }
 
 // ---------------------------------------------------------------- certificates against the pin sets
@@ -327,60 +335,29 @@ fun pg_st_ty(s, t) {
   st32 s + 8 + (n << 2), t; st32 s, n + 1;
   return 0;
 }
-// [teleCertGuard / strCertGuard / divModCertGuard]  (Checker.lean): the proof (already with the
-// constant replaced) is closed, without level parameters and resolves; the statement resolves
-fun pg_cert_guard(s, proof) {
-  var r = pn_closed(proof, 1);
-  if r == 0 { return 0; }
-  var n = ld32 s; var i = 0;
-  while i <+ n {
-    r = xo_resolve(ld32 (s + 8 + (i << 2)), 0, 0);
-    if r == 0 { return 0; }
-    i = i + 1;
-  }
-  return xo_resolve(ld32 (s + 4), 0, 0);
-}
 // [checkTeleCerts / checkStrCerts / checkDivModCerts]  (Checker.lean): the np proofs at PG_PR against
-// the statements: the same number, and each proof applied to the statement's free variables
-// [teleApplied / strCertApplied / divModCertApplied] has (inferType, isDefEq) the conclusion
+// the statements: the same number, and each proves its statement
 fun pg_certs(np) {
   var ns = ld64 G_PG_NS;
   if ns != np { return 0; }
   var j = 0;
   while j <+ ns {
-    var s = PG_ST + (j << 6); var proof = ld32 (PG_PR + (j << 2));
-    var n = ld32 s; var i = 0; var e = proof;
-    while i <+ n {
-      var fv = xo_fvar(i, ld32 (s + 8 + (i << 2)));
-      e = nd_mk(N_APP, e, fv, 0);
-      i = i + 1;
-    }
-    st G_PN_GATE, (ld64 G_PN_GATE) + 1;
-    var tp = xe_infer(e);
-    var ok = xe_defeq(tp, ld32 (s + 4));
+    var s = PG_ST + (j << 6);
+    var stmt = xo_close(N_PI, s + 8, ld32 s, 0, ld32 (s + 4));
+    var ok = pg_check(stmt, ld32 (PG_PR + (j << 2)));
     if ok == 0 { return 0; }
     j = j + 1;
   }
   return 1;
-}
-// [typePinStored env n]  (Checker.lean)
-fun pg_tpin_stored(n) {
-  if CKIND(n) { return CTY(n); }
-  return pn_sort(0);
-}
-// [utf8EncodeStored env]  (Checker.lean)
-fun pg_utf8_stored() {
-  var c = ld64 P_UTF8ENC;
-  if (CKIND(c)) == K_DEFN { return CVAL(c); }
-  return pn_sort(0);
 }
 // one pin set of [checkDivModPinLoop] (mode 0), [checkStrCertLoop] (mode 1), [checkOfListLoop]
 // (mode 2 String.ofList, mode 3 Char.ofNat): the guard (divModPinGuard && divModCertsGuard /
 // strPinGuard / ofListPinGuard), then checkDivModPinAt / checkStrCertsAt / checkOfListCertsAt.
 // v = the definition's value (modes 0, 2, 3).  Returns 1 if the set's checks pass.
 fun pg_set(t, mode, v) {
+  // a set that failed at an unresolved constant leaves the marks of pn_unres_code's scan in T_PN
+  tab_clear(T_PN, 8, 4);
   var np = ld32 (t + 4); var nt = ld32 (t + 8); var pin = ld32 t;
-  var ns = ld64 G_PG_NS;
   // the proofs, with the constant replaced [substConstAll c v] (not for String: nothing to replace)
   { var j = 0;
     while j <+ np {
@@ -389,39 +366,17 @@ fun pg_set(t, mode, v) {
       st32 PG_PR + (j << 2), pr;
       j = j + 1;
     } };
-  // guards
-  { var j = 0; var m = ns;
-    if np <+ m { m = np; }
-    while j <+ m {
-      var g = pg_cert_guard(PG_ST + (j << 6), ld32 (PG_PR + (j << 2)));
-      if g == 0 { return 0; }
-      j = j + 1;
-    } };
+  // does the set fit the input?  [checkTypePins], the types compared as nodes; con-leche also
+  // compares the operation's value: here a proof about another value just fails
   { var j = 0;
     while j <+ nt {
       var n = ld32 (t + 512 + (j << 3)); var ty = ld32 (t + 512 + (j << 3) + 4);
       if (CKIND(n)) == 0 { return 0; }
-      var g = pn_closed(ty, 0);
-      if g == 0 { return 0; }
+      if (CTY(n)) != ty { return 0; }
       j = j + 1;
     } };
-  if mode != 3 { var g = pn_closed(pin, 1); if g == 0 { return 0; } }
-  // [checkTypePins]
-  { var j = 0;
-    while j <+ nt {
-      var n = ld32 (t + 512 + (j << 3)); var ty = ld32 (t + 512 + (j << 3) + 4);
-      var st0 = pg_tpin_stored(n);
-      st G_PN_GATE, (ld64 G_PN_GATE) + 1;
-      var ok = xe_defeq(st0, ty);
-      if ok == 0 { return 0; }
-      j = j + 1;
-    } };
-  // the pinned value
-  if mode == 0 { var ok = xe_defeq(v, pin); if ok == 0 { return 0; } }
   if (mode == 1) | (mode == 2) {
-    var u = pg_utf8_stored();
-    var ok = xe_defeq(u, pin);
-    if ok == 0 { return 0; }
+    if (CVAL(ld64 P_UTF8ENC)) != pin { return 0; }
   }
   return pg_certs(np);
 }
@@ -704,19 +659,8 @@ fun pg_oflist(isstr, v, nlp, ty) {
   }
   if g == 0 { throw Err E_DECLINE; }
   if isstr {
-    // [ofListBytesEq value']: the bytes of `v l` are `List.utf8Encode l`
-    var ch = pn_cc(G_P_CHAR);
-    var lch = pg_list0(ch);
-    var l = xo_fvar(0, lch);
-    var a = nd_mk(N_APP, v, l, 0);
-    a = pn_proj(ld64 G_P_STRING, 0, a);
-    var u = pn_cc(P_UTF8ENC);
-    var b = nd_mk(N_APP, u, l, 0);
-    st G_PN_GATE, (ld64 G_PN_GATE) + 1;
-    var ok = xe_defeq(a, b);
-    if ok == 0 { throw Err E_DECLINE; }
     pg_oflist_stmts(v);
-    ok = pg_loop(9, 2, v);
+    var ok = pg_loop(9, 2, v);
     if ok == 0 { throw Err E_DECLINE; }
     return 0;
   }
@@ -729,11 +673,8 @@ fun pg_oflist(isstr, v, nlp, ty) {
 // ---------------------------------------------------------------- the gates of a definition
 // [checkDeclKind .defnDecl], after checkConstantVal and checkDefnVal, in its order: natOpNames,
 // byteOpNames (checkByteOp), natDivModNames (checkDivModPin), checkOfListGate.
-fun pg_defn_gates(c, ty, v, nlp) {
-  var k = pn_class(c);
-  if k == 0 { return 0; }
+fun pg_defn_gates(k, c, ty, v, nlp) {
   st G_PN_C, c; st G_PN_V, v;
-  tab_clear(T_PN, 8, 4);
   if k == 1 { var i = pn_op_index(c); pg_natop(i, v, nlp, ty); }
   if k == 3 {
     var which = 2;
@@ -755,18 +696,11 @@ fun pg_reduce(c, ty, v, lpp, nlp) {
   if isnat { g = px_matches(c, lpp, nlp, ty, PCV_REDNAT); } else { g = px_matches(c, lpp, nlp, ty, PCV_REDBOOL); }
   if g { g = px_elem_ok(isnat); }
   if g == 0 { throw Err E_DECLINE; }
-  // reducePinGuard env c
-  var pin = ld32 (PVALB + 4);
-  if isnat { pin = ld32 PVALB; }
-  g = pn_closed(pin, 1);
-  if g == 0 { throw Err E_DECLINE; }
-  var ok = xe_defeq(v, pin);
-  if ok == 0 { throw Err E_DECLINE; }
+  // the certificate: v x = x  [reduceCertVar]
   var et = pn_cc(FE_PK_BOOL);
   if isnat { et = pn_cc(G_P_NAT); }
   var x = xo_fvar(0, et);
   var a = nd_mk(N_APP, v, x, 0);
-  ok = xe_defeq(a, x);
-  if ok == 0 { throw Err E_INTERNAL; }
-  return 0;
+  st32 PG_VT, et;
+  return pg_eqv(0, 1, et, a, x);
 }

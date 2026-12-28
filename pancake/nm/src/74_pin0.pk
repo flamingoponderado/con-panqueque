@@ -12,14 +12,13 @@
 #define PCVB     (PINB + 0x20000)    // ConstantVal pins, 16 B each: name u32, lps (name list) u32, type u32, nlps u32
 #define PVALB    (PINB + 0x21000)    // value pins (u32 nodes): reduceNatDeclPin, reduceBoolDeclPin
 #define PTB      (PINB + 0x100000)   // the NatOpPinSets (74_pin3_aux.pk)
-#define G_PN_NCV  (GLOB + 0x830)
-#define G_PN_NVAL (GLOB + 0x838)
 #define G_PN_NSET (GLOB + 0x840)
 #define G_PN_NBLK (GLOB + 0x848)
 #define G_PN_SLOT (GLOB + 0x850)     // slot being filled while the pin stream is read
 #define G_PN_C    (GLOB + 0x858)     // substConst: the constant
 #define G_PN_V    (GLOB + 0x860)     // substConst: its replacement
 #define G_PN_GATE (GLOB + 0x868)     // statistics: gate judgements made
+#define G_PG_IN   (GLOB + 0x878)     // 1 while a gate runs: an error of its judgements declines (99_main.pk)
 #define T_PN      (GLOB + 0x1B40)    // memo of the running walk of this slice (cleared per use)
 // positions of the ConstantVal pins in the stream (tools/gen_basis.py `CV`)
 #define PCV_QUOT 0
@@ -49,7 +48,6 @@
 #macro PCV_NLPS(k) ld32 (PCVB + (k << 4) + 12)
 
 // ---- builders
-fun pn_c0(c) { return nd_mk(N_CONST, c, 0, 0); }
 // `.const c [l]`
 fun pn_c1(c, l) { st32 PN_TMP, l; var ls = ll_mk(PN_TMP, 1, 0); return nd_mk(N_CONST, c, ls, 0); }
 fun pn_sort(l) { return nd_mk(N_SORT, l, 0, 0); }
@@ -348,13 +346,4 @@ fun pn_params(p, n) {
   if n >+ 0x1000 { throw Err E_CAP; }
   while i <+ n { var l = lv_mk(L_PARAM, ld32 (p + (i << 2)), 0); st32 PN_LPS + (i << 2), l; i = i + 1; }
   return ll_mk(PN_LPS, n, 0);
-}
-// the syntactic guard that con-leche puts before every judgement on pin data:
-// looseBVarsBounded 0, no fvar, [allLevelParamsDefined []] (if nolp), constsResolve
-fun pn_closed(e, nolp) {
-  var r = fe_loose(e);
-  if r { return 0; }
-  if (NFLAGS(e)) & NF_FV { return 0; }
-  if nolp { if FE_PS(e) { return 0; } }
-  return fe_deps_ok(e);
 }
