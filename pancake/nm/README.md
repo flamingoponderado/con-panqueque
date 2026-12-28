@@ -4,9 +4,9 @@ A complete checker for lean4export files (format 3.1.0 and 3.2.0) in Pancake: in
 environment-machine core, inductive blocks, axioms, quotients, pinned definitions, and a pool of
 worker processes.
 
-**Verified, but the proofs are not published yet.** The theorems reach the compiled x86-64 machine
+**Verified, but nobody has reviewed the proofs.** The theorems reach the compiled x86-64 machine
 code, for one process and for a pool of processes; the front page's section on consistency says what
-they state and what they assume. Nobody has reviewed them. The released checker on `main` is still
+they state and what they assume. The released checker on `main` is still
 the one to use.
 
 ## Build and run

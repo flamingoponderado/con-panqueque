@@ -9,3 +9,11 @@
 	path = deps/con-ron
 	url = https://github.com/flamingoponderado/con-ron.git
 	branch = env-subst-4.37
+[submodule "newcore/deps/con-leche"]
+	path = newcore/deps/con-leche
+	url = https://github.com/flamingoponderado/con-leche.git
+	branch = con-panqueque
+[submodule "newcore/deps/flapjack"]
+	path = newcore/deps/flapjack
+	url = https://github.com/flamingoponderado/flapjack.git
+	branch = codegen-437

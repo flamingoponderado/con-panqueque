@@ -1,0 +1,19 @@
+# The proofs of the new core (pancake/nm).  A package of its own: it needs a modified con-leche and a
+# newer Flapjack, while the released checker's proofs, in the package above this directory, are about the
+# originals.  Neither uses the other's modules.
+name = "con-panqueque-newcore"
+version = "0.1.0"
+defaultTargets = ["ConPanqueque"]
+allowNonModules = true
+
+[[require]]
+name = "con-leche"
+path = "deps/con-leche"
+
+[[require]]
+name = "Flapjack"
+path = "deps/flapjack"
+
+# Lift/Trial/Nm.lean and NmLift.lean are generated first: scripts/lift.sh
+[[lean_lib]]
+name = "ConPanqueque"

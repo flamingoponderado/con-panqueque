@@ -61,13 +61,14 @@ use only `propext`, `Classical.choice` and `Quot.sound`.
 | checker | theorem | level |
 |---|---|---|
 | released checker (`main`) | [`main_model`](ConPanqueque/Start/Model.lean) | the compiled machine code, through Flapjack's compiler theorem, under the assumptions in [docs/SOUNDNESS.md](docs/SOUNDNESS.md) |
-| new core, the program ([pancake/nm](pancake/nm)) | `mach_main`, `mach_pool` (proofs not published yet) | the compiled machine code, for one process and for a pool, through Flapjack's compiler theorem, under the assumptions listed below |
-| new core (this branch) | `NM.nm_model`, `NM.nm_modelS` ([ConPanqueque/NM](ConPanqueque/NM)) | the Lean model of the machine only |
-| new core, flat-memory layer (this branch) | `NM.L2.nm_modelL2` ([ConPanqueque/NM/L2](ConPanqueque/NM/L2)) | a machine over hash-consed flat stores and tables that simulates the Lean model rule for rule. No part of that machine is a hypothesis any more; the theorem still assumes contracts for six services (levels, instantiation, literals) and facts the input reader must establish, listed in [docs/new-machine/L2-ARCH.md](docs/new-machine/L2-ARCH.md) §11. It is a statement about a Lean definition. The unpublished proofs close these assumptions |
+| new core, the program ([pancake/nm](pancake/nm)) | [`mach_main`, `mach_pool`](newcore/ConPanqueque/Lift/Trial/MachThm.lean) | the compiled machine code, for one process and for a pool, through Flapjack's compiler theorem, under the assumptions listed below |
+| new core (this branch) | `NM.nm_model`, `NM.nm_modelS` ([newcore/ConPanqueque/NM](newcore/ConPanqueque/NM)) | the Lean model of the machine only |
+| new core, flat-memory layer (this branch) | `NM.L2.nm_modelL2` ([newcore/ConPanqueque/NM/L2](newcore/ConPanqueque/NM/L2)) | a machine over hash-consed flat stores and tables that simulates the Lean model rule for rule. No part of that machine is a hypothesis any more; the theorem still assumes contracts for six services (levels, instantiation, literals) and facts the input reader must establish, listed in [docs/new-machine/L2-ARCH.md](docs/new-machine/L2-ARCH.md) §11. It is a statement about a Lean definition. The proofs in [newcore/ConPanqueque/Lift](newcore/ConPanqueque/Lift) close these assumptions |
 
-**The new core's program** is in [pancake/nm](pancake/nm). Its proofs are complete but **not
-published yet**: they are not on this branch, and nobody has reviewed them. They build
-under Lean v4.37.0 without `sorry` and use only `propext`, `Classical.choice` and `Quot.sound`. The
+**The new core's program** is in [pancake/nm](pancake/nm). Its proofs are on this branch, in
+[newcore/ConPanqueque/Lift](newcore/ConPanqueque/Lift) and [newcore/ConPanqueque/NM](newcore/ConPanqueque/NM). They are complete, but
+nobody has reviewed them. They build under Lean v4.37.0 without `sorry` and use only `propext`,
+`Classical.choice` and `Quot.sound`. The
 two end theorems speak about the behaviours of Flapjack's x86-64 model running the compiled program:
 
 - `mach_main`, for one process: no behaviour is a failure, and if a verdict "accepted" is among its
@@ -100,7 +101,10 @@ What these theorems assume, beyond the set theory:
 - **The reference.** The theorems use con-leche's parser and model with some changes of ours to its
   checking rules (for example, class parameters of nested inductive types are compared as terms, and
   the generated recursor rules are not inferred again). These changes are part of the proof: the model
-  theorem is proved for the changed rules.
+  theorem is proved for the changed rules. The modified version is the branch
+  [`con-panqueque`](https://github.com/flamingoponderado/con-leche/tree/con-panqueque) of our fork of
+  con-leche, which the new core's proofs use (`newcore/deps/con-leche`). The released checker's proofs
+  are about the original.
 
 **What it is not.** It is soundness, not completeness: acceptance implies a model, and a valid
 file may still be declined or rejected. It is not a proof that the verdict equals con-leche's
@@ -153,7 +157,9 @@ nothing here derives from it.
 - `ConPanqueque/`: the Lean side (specifications, translator, proofs).
 - `pancake/`: Pancake programs and the C FFI harness; `make -C pancake test`
   builds the compiler, compiles `count.pnk` and runs it.
-- `pancake/nm/`: the new core's checker (this branch; its proofs are not published yet).
+- `pancake/nm/`: the new core's checker (this branch).
+- `newcore/`: the new core's proofs (this branch), a Lake package of its own, with our modified
+  con-leche and Flapjack's branch `codegen-437` as its submodules.
 
 ## Platform
 
@@ -168,6 +174,17 @@ release instead (checked against its SHA-256). Other targets are not set up.
 git submodule update --init
 lake build            # the Lean side
 make -C pancake test  # the Pancake toolchain check
+```
+
+The new core's proofs are a package of their own. Two of its files are generated from the program
+text, and a check compares them with it:
+
+```sh
+cd newcore
+ulimit -s unlimited
+scripts/lift.sh        # writes Lift/Trial/Nm.lean and NmLift.lean
+lake build             # ends with the axioms of the two end theorems
+NM_PNK=build/nm.pnk lake lean ConPanqueque/Lift/ImportCheck.lean   # "the same: 721 functions"
 ```
 
 ## Running the checker

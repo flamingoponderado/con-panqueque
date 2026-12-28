@@ -1,6 +1,6 @@
 # L2: the flat twin of the new machine (design, and what is proved)
 
-Layer L2 sits between the proved abstract machine L1 (`ConPanqueque/NM`, `NM.nm_modelS`,
+Layer L2 sits between the proved abstract machine L1 (`newcore/ConPanqueque/NM`, `NM.nm_modelS`,
 `PROOF-ARCH.md`) and the Pancake program (unverified today: `nm-pancake/src/*.pk`). L2 names
 every object by an id and keeps them in arrays; its theorems say that a successful L2 run is an
 L1 run on the abstractions. Sections 1–8 are the design; section 9 is what is proved, what it

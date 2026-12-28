@@ -2,7 +2,7 @@
 
 Scope: the verified version of the environment machine of `PROTOTYPE-SPEC.md` Part C, for
 theorem and plain-definition records, against con-leche's set model. Lean sources:
-`ConPanqueque/NM/` (build: `lake build ConPanqueque.NM`; not imported by `ConPanqueque.lean`).
+`newcore/ConPanqueque/NM/` (build, in `newcore`: `lake build ConPanqueque.NM`; not imported by `ConPanqueque.lean`).
 Status of what is proved is in section 9; the oracle contract of units 3 and 4 in section 10.
 
 ## 1. Layers
