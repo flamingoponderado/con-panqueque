@@ -23,6 +23,8 @@
 #include <sys/ioctl.h>
 #include <sys/syscall.h>
 #include <linux/perf_event.h>
+#include <signal.h>
+#include <sys/time.h>
 
 #define GIB 0x40000000UL
 #define GLOB (64 * GIB)
@@ -79,11 +81,68 @@ void ffirelease(unsigned char *c, long clen, unsigned char *a, long alen) {
    random (the region stores and the four large region tables, nm_init): the runtime asks for
    transparent huge pages there, which removes most of the address-translation misses where the
    system grants them.  NM_THP=0: nothing.  No meaning for the program. */
+/* One process and an input of 64 MiB or more: the runtime itself asks for transparent huge pages on every store
+   of the program (all are filled densely from their start), but only while the system has free 2 MiB blocks
+   (/proc/buddyinfo, read every THP_TICK ms by a timer whose handler runs on a stack of its own).  Without a free
+   block the kernel would compact memory at each request, which costs more than the pages save.  Which pages back
+   the memory changes nothing the program can read.  NM_THP=0: nothing of this. */
+#define THP_TICK 20
+#define THP_HI 64
+#define THP_LO 32
+static int thp_fd = -1, thp_state = -1, thp_managed; static unsigned long thp_ticks, thp_flips;
+/* free 2 MiB blocks (order 9 and above) of the zones named Normal; of all zones where there is none.  The
+   lower zones do not count otherwise: the kernel keeps their last blocks in reserve, so they stay free while
+   a request already compacts. */
+static long thp_free(void) {
+  char b[8192]; ssize_t n = pread(thp_fd, b, sizeof b - 1, 0); if (n <= 0) return 0;
+  long all = 0, norm = 0; int has = 0; b[n] = 0;
+  for (char *l = b; *l; ) {           /* "Node 0, zone   Normal  c0 c1 .. c10": c_i blocks of 2^i pages */
+    char *e = l; while (*e && *e != '\n') e++;
+    char *p = l; while (p + 4 < e && memcmp(p, "zone", 4)) p++;
+    if (p + 4 < e) {
+      p += 4; while (p < e && *p == ' ') p++;
+      int isn = e - p > 6 && !memcmp(p, "Normal", 6);
+      while (p < e && *p != ' ') p++;
+      long sum = 0;
+      for (int f = 0; p < e; f++) {
+        while (p < e && *p == ' ') p++;
+        if (p >= e || *p < '0' || *p > '9') break;
+        long v = 0; while (p < e && *p >= '0' && *p <= '9') v = v * 10 + (*p++ - '0');
+        if (f >= 9) sum += v << (f - 9);
+      }
+      all += sum; if (isn) { norm += sum; has = 1; }
+    }
+    l = *e ? e + 1 : e;
+  }
+  return has ? norm : all;
+}
+static void thp_set(int on) {
+  if (on == thp_state) return;
+  thp_state = on; thp_flips++; int a = on ? MADV_HUGEPAGE : MADV_NOHUGEPAGE;
+  madvise((void *)(1 * GIB), 63 * GIB, a);                        /* values, masks, frames, nodes */
+  madvise((void *)(81 * GIB), GLOB + 200 * GIB - 81 * GIB, a);    /* levels, constants, front end, tables */
+}
+static void thp_tick(int s) {
+  (void)s; int e = errno; long f = thp_free(); thp_ticks++;
+  if (f >= THP_HI) thp_set(1); else if (f < THP_LO) thp_set(0);
+  errno = e;
+}
+static void thp_start(unsigned long input) {
+  const char *t = getenv("NM_THP"), *j = getenv("NM_JOBS");
+  if (t && strcmp(t, "free")) return;
+  if ((j && strcmp(j, "1")) || input < (64UL << 20)) return;
+  if ((thp_fd = open("/proc/buddyinfo", O_RDONLY | O_CLOEXEC)) < 0) return;
+  thp_managed = 1; thp_set(thp_free() >= THP_HI);
+  static char sstk[65536]; stack_t ss; memset(&ss, 0, sizeof ss); ss.ss_sp = sstk; ss.ss_size = sizeof sstk;
+  if (sigaltstack(&ss, 0)) return;          /* the handler never touches a stack of the program */
+  struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = thp_tick; sa.sa_flags = SA_RESTART | SA_ONSTACK; sigaction(SIGALRM, &sa, 0);
+  struct itimerval it = { { 0, THP_TICK * 1000 }, { 0, THP_TICK * 1000 } }; setitimer(ITIMER_REAL, &it, 0);
+}
 static int thp_on = -1;
 void ffihuge(unsigned char *c, long clen, unsigned char *a, long alen) {
   (void)c; (void)clen;
   if (thp_on < 0) { const char *e = getenv("NM_THP"); thp_on = !(e && e[0] == '0' && !e[1]); }
-  if (!thp_on) return;
+  if (!thp_on || thp_managed) return;
   uintptr_t lo = ((uintptr_t)a + 0x1FFFFFUL) & ~0x1FFFFFUL, hi = ((uintptr_t)a + (unsigned long)alen) & ~0x1FFFFFUL;
   if (lo < hi) madvise((void *)lo, hi - lo, MADV_HUGEPAGE);
 }
@@ -429,11 +488,12 @@ int main(int argc, char **argv) {
       t = *e == ',' ? e + 1 : 0; } }
   /* the hash table of the persistent nodes (NHCB, 2 GiB at 99 GiB): filled densely from its start and read at
      random, like the stores of @huge */
-  { const char *t = getenv("NM_THP"); if (!(t && t[0] == '0' && !t[1])) madvise((void *)(99UL << 30), 2UL << 30, MADV_HUGEPAGE); }
+  { const char *t = getenv("NM_THP"); if (!(t && t[0] == '0' && !t[1]) && !thp_managed) madvise((void *)(99UL << 30), 2UL << 30, MADV_HUGEPAGE); }
   int fd = argc > 1 ? open(argv[1], O_RDONLY) : 0;
   struct stat st;
   if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) { fprintf(stderr, "usage: %s export.ndjson\n", argv[0]); return 3; }
   if ((unsigned long)st.st_size + 4096 > IN_MAX) { fprintf(stderr, "input too large\n"); return 3; }
+  thp_start((unsigned long)st.st_size);
   if (st.st_size > 0 && mmap((void *)INB, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0) != (void *)INB) { perror("mmap input"); return 3; }
   *(uint64_t *)GLOB = (uint64_t)st.st_size;
   *(uint64_t *)G_RESPELL = getenv("NM_RESPELL") != NULL;

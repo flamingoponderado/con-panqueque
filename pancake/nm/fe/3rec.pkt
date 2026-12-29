@@ -232,6 +232,8 @@ fun fe_deps_ok(n) {
 // that fe_deps_ok of a record's roots finds its answer.  A pure cache: a byte is set only where
 // fe_deps_ok would set it now.  A node that does not resolve yet is left to fe_deps_ok.  No pass over
 // more than 2^22 nodes at once (a record moved far forward).
+// The pass also reads the rows of the children: the check of the record that follows needs them, and here
+// the misses overlap.  Their combination is returned only so that the reads are kept; no caller uses it.
 #define FE_OKSW (GLOB + 0x590)
 fun fe_ok_sweep(upto) {
   var n = ld64 FE_OKSW;
@@ -239,17 +241,19 @@ fun fe_ok_sweep(upto) {
   if upto <+ n { return 0; }
   if (upto - n) >+ 0x400000 { return 0; }
   st FE_OKSW, upto + 1;
+  var zz = 0;
   while n <=+ upto {
     if (ld8 (FE_OKB0 + n)) == 0 {
       var w0 = ld64 (n << 4);
       var tag = ld8 ((n << 4) + 12);
       if (tag == N_APP) | (tag == N_LAM) | (tag == N_PI) {
+        zz = zz ^ (ld64 ((w0 & 0xFFFFFFFF) << 4)); zz = zz ^ (ld64 ((w0 >>> 32) << 4));
         if ld8 (FE_OKB0 + (w0 & 0xFFFFFFFF)) { if ld8 (FE_OKB0 + (w0 >>> 32)) { st8 FE_OKB0 + n, 1; } }
       } else { var r = fe_deps_ok(n); if r { st8 FE_OKB0 + n, 1; } }
     }
     n = n + 1;
   }
-  return 0;
+  return zz;
 }
 // a thm / def / opaque record: kind K_THM / K_DEFN / K_OPAQUE; level parameters (export name indices)
 // at FE_SCR2.  uns: the parser declines the record (ExportC.lean `declOfF`: an unsafe opaque, a

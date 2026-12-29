@@ -29,7 +29,7 @@ being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has
 
 ## Speed
 
-Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), morning of
+Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), midday of
 2026-12-29, on a Ryzen 9 7950X3D that was busy with other work (load about 10). Alternating runs, medians,
 best run in brackets. Both accept all four inputs.
 
@@ -37,32 +37,33 @@ Four processes here, four threads for leap, wall time in seconds:
 
 | input | this program | leap | rounds |
 |---|---|---|---|
-| init | 1.33 (1.17) | 1.47 (1.39) | 9 |
-| std | 2.33 (2.17) | 4.99 (3.23) | 9 |
-| cslib | 10.7 (10.5) | 19.0 (14.1) | 7 |
-| Mathlib | 27.7 (26.0) | 45.4 (35.3) | 5 |
-
-leap's times on std and cslib were much better in a series a few hours earlier (2.22 and 11.45 s, against
-2.09 and 10.20 s for the version of this program before the present one); in the series above it spent
-several seconds in the system.
+| init | 1.23 (1.18) | 1.37 (1.31) | 9 |
+| std | 2.11 (1.96) | 2.39 (2.13) | 9 |
+| cslib | 9.00 (8.27) | 10.34 (9.79) | 7 |
+| Mathlib | 22.8 (22.2) | 30.3 (28.7) | 5 |
 
 One process, one thread for leap, processor time in seconds (user and system together, which here is also
 the wall time), and user time alone:
 
 | input | this program | leap | this program, user | leap, user | rounds |
 |---|---|---|---|---|---|
-| init | 3.76 (3.63) | 4.34 (4.05) | 3.61 (3.47) | 4.25 (3.97) | 9 |
-| std | 6.39 (6.06) | 6.85 (6.65) | 6.11 (5.81) | 6.69 (6.49) | 9 |
-| cslib, first series | 31.4 (28.9) | 30.3 (26.7) | 30.2 (27.6) | 28.1 (23.3) | 11 |
-| cslib, second series | 29.5 (28.4) | 32.0 (27.8) | 28.0 (27.1) | 26.5 (23.8) | 10 |
-| Mathlib | 77.9 (71.0) | 89.5 (81.3) | 73.9 (68.2) | 70.1 (65.2) | 6 |
+| init | 3.61 (3.41) | 4.39 (4.02) | 3.54 (3.34) | 4.29 (3.96) | 9 |
+| std | 6.10 (5.81) | 6.71 (6.50) | 6.01 (5.71) | 6.55 (6.39) | 9 |
+| cslib | 30.0 (25.2) | 33.7 (30.2) | 28.7 (24.2) | 30.9 (25.0) | 11 |
+| Mathlib | 75.1 (72.4) | 85.7 (76.0) | 71.9 (69.1) | 70.3 (63.9) | 8 |
 
-In wall time with four processes it was ahead on every input. With one process it was ahead on init, std and
-Mathlib, and cslib was a tie: each program won one series, and leap had the best single run in both. In user
-time alone leap is ahead on cslib (6 to 7 %) and Mathlib (5 %); it spends more time in the system.
+In these series it was ahead on every input, except in user time alone on Mathlib, where leap was ahead by 2 %
+(8 % comparing the best runs).
+
+The result on cslib with one process depends on the state of the machine. leap asks the system for huge
+pages; when the system has free blocks of 2 MB these cost it almost nothing, and in a series of 12 rounds
+in that state, an hour before the one above, leap was ahead: 24.8 against 26.7 s. When there are few free
+blocks, leap spends several seconds in the system. This program (with one process) asks for huge pages only
+while there are free blocks.
 
 Both programs slow down when others load the memory, so single runs vary by 50 % and more on this machine.
-With four processes this program uses more processor time in total than leap on Mathlib (101 against 97 s).
+With four processes this program uses more processor time in total than leap on cslib (33 against 27 s) and
+Mathlib (85 against 76 s).
 
 The program throws away its evaluated values and frames between two declarations once there are more than
 31,250 values or 156,250 words of frames. These limits were chosen by measuring. Compared with limits four

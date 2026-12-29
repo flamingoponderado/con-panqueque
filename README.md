@@ -92,6 +92,8 @@ What these theorems assume, beyond the set theory:
   [pancake/nm/rt](pancake/nm/rt), of the assembler and of the linker.
 - **The calls to the runtime.** They change nothing but the array they are given, and do with it what
   the theorem says: a release of pages leaves each page as it was or zero, for example.
+  With one process and a large input the runtime also has a timer, whose handler decides whether the memory
+  is backed by large pages; that it leaves the program's memory and registers alone is part of this assumption.
 - **The pool.** The runtime reports "accepted" only if every process whose work counts accepted, at least
   one of them read the whole input, and every position was given to one of them. The processes that read
   the whole input are runs from the same start that differ only in the answers to `claim`. A process
