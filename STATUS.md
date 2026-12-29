@@ -18,8 +18,8 @@ replacement only adds ways to stop). Start it from the initial state (`InitMem`,
 - con-leche's frontend parses that input: `parseChunks [b] = .ok r`;
 - con-leche's built-in prelude parses: `builtinPreludeE = .ok pre`;
 - con-leche's pure checker accepts the input prepared with it:
-  `∃ E, PureRun [] (preparePrelude pre r.decls).toList Env.empty E`
-  (`[]`: the `Nat`-operation pin list the program's fold uses).
+  `∃ E, PureRun pins (preparePrelude pre r.decls).toList Env.empty E`, where `pins` is `[]` or the
+  `Nat`-operation pins that the pin file read by the program decodes to.
 
 How the program gets there (`ConPanqueque/Prelude/`): after the stream's parse it stores the
 prelude's bytes (`builtinPreludeText`'s UTF-8, `Prelude/Text.lean` + `Prelude/Bytes.lean`)
@@ -53,8 +53,10 @@ every record position is claimed by some process): see [docs/SOUNDNESS.md](docs/
 ## Gaps (not proved; future work)
 
 - **con-leche's real verdict.** con-leche's executable exits 0 from its cached
-  checker (`Cached.checkDecls`) at `natOpPinSets`. The theorem reaches the pure checker at
-  the pin list `[]` only.
+  checker (`Cached.checkDecls`) at `natOpPinSets`. The theorem reaches the pure checker, at `[]` or
+  at the pins that the pin file decodes to; that these are `natOpPinSets` is not proved.
+- **The compiler.** The theorem is about the Pancake program. No theorem here joins it to Flapjack's
+  proof of the compiler (see [docs/SOUNDNESS.md](docs/SOUNDNESS.md), A4).
 - **Completeness.** The direction "con-leche accepts ⇒ port accepts" is not proved.
 - **Coverage.** Known inputs that con-leche accepts and the port rejects: JSON escapes in object
   keys or in fixed words such as `"default"`, the number `-0`, header values other than strings and
