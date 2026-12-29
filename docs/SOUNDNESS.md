@@ -8,17 +8,36 @@ take the Pancake program `mainBody3` and start it from the initial state
 `ConLeche.Frontend.parseChunks [b] = .ok r`, `ConLeche.Frontend.builtinPreludeE = .ok pre`, and
 
 ```
-∃ E, ConLeche.PureRun [] (preparePrelude pre r.decls).toList Env.empty E
+∃ E, ConLeche.PureRun pins (preparePrelude pre r.decls).toList Env.empty E
 ```
 
-The C harness exits 0 (`accept`) only when the program returns. Every reject path
-prints `reject` and exits 1; the one decline path (an axiom con-leche declines) prints `declined` and
-exits 2. So an `accept` from the port means con-leche's **pure**
+for a list `pins` of con-leche's certificates for `Nat` operations: either `[]`, or what the pin file that
+the program read (FFI `readpins`) decodes to. The pin file need not be trusted: con-leche's model theorem
+below holds for every `pins`.
+
+This is a statement about the Pancake program in Flapjack's semantics of Pancake, not about the compiled
+binary: see A4.
+
+The C harness exits 0 (`accept`) only when the program returns (with several processes: when every one
+does). The program's rejecting exit prints `reject` and exits 1; its declining exit (an axiom con-leche
+declines) prints `declined` and exits 2. The harness itself stops with 3 or 4 when a system call fails or
+a buffer has the wrong size. So an `accept` from the port means con-leche's **pure**
 checker accepts the input prepared with con-leche's own built-in prelude.
+
+### What follows about `False`
+
+con-leche proves that whatever its pure checker accepts has a model in set theory in which no stored
+constant has type `False` (`ConLeche.Model.checkDeclsPure_inv`, `no_proof_of_False_pure`), for every
+universe `V` with its `SetTheory V` interface (ZFC and a strictly increasing ω-sequence of inaccessible
+cardinals). This repository states that consequence as one theorem only for an earlier version of the
+program: [`main_model`](../ConPanqueque/Start/Model.lean) is about `mainBody2`, which does not have the
+built-in prelude and is no longer the program that is compiled. For `mainBody3` the step from the theorem
+above to con-leche's is not stated as a theorem here.
 
 ## Assumptions
 
-Anyone relying on the theorem must trust each of these.
+Anyone relying on the theorem must trust each of these. A2 and A3 are hypotheses of the theorem; A4 is
+what lies between the theorem and the binary; A5 is a hypothesis of the parallel program's theorem.
 
 ### A1. (removed) The prelude
 

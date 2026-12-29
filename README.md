@@ -14,7 +14,7 @@ translates con-leche to CakeML.
 
 **Status: soundness relative to con-leche's pure checker, under stated hypotheses.**
 The theorem [`main_pipeline_prelude`](ConPanqueque/Start/Main4.lean) proves that if the
-compiled checker accepts an input, con-leche's frontend parses it, con-leche's own
+checker's Pancake program accepts an input, con-leche's frontend parses it, con-leche's own
 built-in prelude parses (`builtinPreludeE = .ok pre`), and con-leche's pure checker accepts
 the input prepared with that prelude (`preparePrelude pre r.decls`). The program parses the
 prelude's bytes itself (`ConPanqueque/Prelude/`), moves the input's own copy of each
