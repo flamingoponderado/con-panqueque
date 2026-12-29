@@ -173,7 +173,7 @@ fun eval$(n, env) {
 // NODES in application order, each replaced by its value), then a zero word.  Only the cursor and fr
 // live across the evaluations: the head's value waits at [b + 4], and the block is found again
 // through the scratch stack top (the block's end is where G_SS stands when nothing is above it).
-inline fun force_app$(n, fr) {
+fun force_app$(n, fr) {
   if (NTAG(n)) != N_APP { return eval$(n, fr); }
   var b = ld64 G_SS;
   var cnt = 1;
