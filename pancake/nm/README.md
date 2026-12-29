@@ -29,7 +29,7 @@ being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has
 
 ## Speed
 
-Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), night of
+Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), morning of
 2026-12-29, on a Ryzen 9 7950X3D that was busy with other work (load about 10). Alternating runs, medians,
 best run in brackets. Both accept all four inputs.
 
@@ -37,33 +37,38 @@ Four processes here, four threads for leap, wall time in seconds:
 
 | input | this program | leap | rounds |
 |---|---|---|---|
-| init | 1.28 (1.15) | 1.40 (1.32) | 9 |
-| std | 2.09 (1.85) | 2.22 (2.10) | 9 |
-| cslib | 10.20 (9.62) | 11.45 (9.76) | 7 |
-| Mathlib | 27.2 (25.4) | 41.3 (38.6) | 5 |
+| init | 1.33 (1.17) | 1.47 (1.39) | 9 |
+| std | 2.33 (2.17) | 4.99 (3.23) | 9 |
+| cslib | 10.7 (10.5) | 19.0 (14.1) | 7 |
+| Mathlib | 27.7 (26.0) | 45.4 (35.3) | 5 |
+
+leap's times on std and cslib were much better in a series a few hours earlier (2.22 and 11.45 s, against
+2.09 and 10.20 s for the version of this program before the present one); in the series above it spent
+several seconds in the system.
 
 One process, one thread for leap, processor time in seconds (user and system together, which here is also
 the wall time), and user time alone:
 
 | input | this program | leap | this program, user | leap, user | rounds |
 |---|---|---|---|---|---|
-| init | 4.52 (3.69) | 5.90 (5.16) | 4.36 (3.37) | 4.80 (4.30) | 11 |
-| std | 8.29 (5.77) | 10.50 (7.08) | 7.86 (5.44) | 8.21 (6.85) | 11 |
-| cslib | 30.95 (26.31) | 36.12 (27.93) | 29.55 (25.12) | 28.26 (23.64) | 13 |
-| Mathlib | 100.3 (86.8) | 101.9 (82.5) | 91.0 (77.2) | 81.1 (66.8) | 7 |
+| init | 3.76 (3.63) | 4.34 (4.05) | 3.61 (3.47) | 4.25 (3.97) | 9 |
+| std | 6.39 (6.06) | 6.85 (6.65) | 6.11 (5.81) | 6.69 (6.49) | 9 |
+| cslib, first series | 31.4 (28.9) | 30.3 (26.7) | 30.2 (27.6) | 28.1 (23.3) | 11 |
+| cslib, second series | 29.5 (28.4) | 32.0 (27.8) | 28.0 (27.1) | 26.5 (23.8) | 10 |
+| Mathlib | 77.9 (71.0) | 89.5 (81.3) | 73.9 (68.2) | 70.1 (65.2) | 6 |
 
 In wall time with four processes it was ahead on every input. With one process it was ahead on init, std and
-cslib, and Mathlib was a tie. In user time alone leap is ahead on cslib (4 %) and Mathlib (11 %); on Mathlib
-it spends more time in the system (16 to 30 s against about 9 s here).
+Mathlib, and cslib was a tie: each program won one series, and leap had the best single run in both. In user
+time alone leap is ahead on cslib (6 to 7 %) and Mathlib (5 %); it spends more time in the system.
 
-What we know about the user time: this program waits more for memory. On cslib it loads about 60 % more cache
-lines from main memory than leap and needs several times as many page-table walks (0.12 to 0.20 against 0.02
-to 0.05 billion). About 0.9 of leap's 1.5 GB were in huge pages there, and 0.4 of the 2.2 GB here. How much of
-the difference each of these explains was not measured. Both programs slow down when others load the memory,
-this one more, so single runs vary by 50 % and more on this machine.
+Both programs slow down when others load the memory, so single runs vary by 50 % and more on this machine.
+With four processes this program uses more processor time in total than leap on Mathlib (101 against 97 s).
 
-With four processes this program uses more processor time in total than leap (cslib 37.6 against 30.8 s,
-Mathlib 99.8 against 97.6 s). It also uses more memory: about 5.0 GB on Mathlib with one process.
+The program throws away its evaluated values and frames between two declarations once there are more than
+31,250 values or 156,250 words of frames. These limits were chosen by measuring. Compared with limits four
+times as large it runs about 9 % more instructions on cslib, because values are computed again, and loads
+fewer cache lines from main memory (20 to 40 %). That was faster on init, std and Mathlib. On cslib it was
+faster while other programs loaded the memory and up to 8 % slower while they did not.
 
 Which functions are marked `inline` was chosen by measuring: 17 of the 35 that used to be marked are
 ordinary functions now, because the smaller hot code is worth more than the saved calls (about 2 % of the

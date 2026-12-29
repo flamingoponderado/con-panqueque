@@ -652,8 +652,8 @@ fun nm_init() {
   return 0;
 }
 // record boundary: the region is kept until it holds RG_VALS values or RG_FRW frame words
-#define RG_VALS 125000
-#define RG_FRW 625000
+#define RG_VALS 31250
+#define RG_FRW 156250
 fun nm_boundary() {
   st G_NDECL, (ld64 G_NDECL) + 1;
   var big = 0;
