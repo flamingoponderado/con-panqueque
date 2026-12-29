@@ -1,5 +1,10 @@
 # Soundness: the statement and everything it assumes
 
+This repository has two checkers with separate proofs. The **released checker** (`ConPanqueque/`, `pancake/`)
+is the subject of the next sections. The **new core** (`newcore/`, `pancake/nm`), on the branch `new-machine`,
+has its own section at the end: [The new core](#the-new-core). The assumptions A2 to A5 are those of the
+released checker.
+
 ## The statement
 
 [`ConPanqueque.Start.main_pipeline_prelude`](../ConPanqueque/Start/Main4.lean):
@@ -124,13 +129,81 @@ whose prefix con-leche accepts, the claimer's index is that prefix's environment
 what con-leche's step pushes, and the front door makes it well formed), so its check is con-leche's step
 there. The sequential theorem `main_pipeline_prelude` is unchanged and still about `mainBody3`.
 
-## What the theorem does not say
+## The new core
+
+[`mach_main` and `mach_pool`](../newcore/ConPanqueque/Lift/Trial/MachThm.lean) are about the x86-64 machine
+code that Flapjack's compiler returns for the program in [`pancake/nm`](../pancake/nm), the `lean4export`
+reader included. They do not go through con-leche's pure checker. An input `l` is **sound** (`Sound V l`,
+[`PoolRun.lean`](../newcore/ConPanqueque/Lift/Trial/PoolRun.lean)) if con-leche's parser reads it and there
+is a list of declarations `Ds`, containing all of the file's, with
+
+```
+Nonempty (EnvModel V (streamEnv Ds)) ∧
+  ∀ c ∈ (streamEnv Ds).consts, c.toConstantVal.type = .const falseName [] → False
+```
+
+`Ds` may contain more than the file, because the built-in declarations are added. `V` is any universe with
+con-leche's `SetTheory V` interface; if there is none, the statement is empty.
+
+- `mach_main`, one process: no behaviour of the loaded machine is a failure, and an event "accepted" occurs
+  in one only if the input is sound.
+- `mach_pool`, several processes: if some process that read the whole input shows "accepted", and for every
+  position of the records some process that shows "accepted" was told that the position is its own, the input
+  is sound.
+
+The proofs use the axioms `propext`, `Classical.choice` and `Quot.sound`, without `sorry`, `native_decide` or
+`bv_decide`. Nobody has reviewed them. The theorems have no hypotheses like A2 and A3. These are the
+assumptions:
+
+### N1. The text and the compiler's output
+
+The theorem's hypotheses are that the compiler returned this output for a source text (`compile col lay
+source = .ok out`), that the compiler's parser reads the text as some declarations, and that these are the
+declarations the proof is about, for some choice of the functions marked `inline`. The register colourings
+`col` and the layout hints `lay` are arbitrary. That the hypotheses hold for the text in this repository is
+checked by running programs (the compiler itself, and
+[`ImportCheck.lean`](../newcore/ConPanqueque/Lift/ImportCheck.lean) for the text), not by a proof. So Lean's
+compiler and runtime are trusted at this point, besides Lean's kernel for the proofs.
+
+### N2. Loading (`Loaded`)
+
+When `main` starts, the code, the memory and the registers are as the compiler's theorem asks. The program's
+memory holds the input, the file of number certificates (`pins`; its content is checked, not trusted) and
+otherwise zeros. This is the work of the C runtime ([`pancake/nm/rt`](../pancake/nm/rt)), of the assembler
+and of the linker. The input is mapped or copied before the program starts and must not change afterwards.
+
+### N3. The calls to the runtime (`FfiOk`, `AnsOk`, `TwoOk`)
+
+A call changes nothing but the array it is given, and that only as stated: releasing pages leaves each page
+as it was or zero, and a hint about large pages changes nothing. With one process every position is answered
+as its own. The timer that the runtime uses for large
+inputs in one process is part of this assumption.
+
+### N4. The pool (`PoolOk`, `PoolAcc`)
+
+The runtime prints "accepted" only if every process whose work counts accepted, one of them had read the
+whole input, and every position was given to one of them. The processes that read the whole input differ only
+in the answers to `claim`. A process that stopped reading early counts only if it reports the same built-in
+records as the others and both report that their order is the input's; the runtime ends it otherwise.
+
+### N5. The machine
+
+Flapjack's model of x86-64, the operating system and the hardware.
+
+### The reference
+
+The new core's proofs use con-leche's parser and model with changes to its checking rules, in the branch
+[`con-panqueque`](https://github.com/flamingoponderado/con-leche/tree/con-panqueque) of a fork. The model
+theorem is proved for the changed rules, so this is not a further assumption about soundness. It does mean
+that an accepted input need not be accepted by con-leche itself.
+
+## What the theorems do not say
 
 - It is not about con-leche's executable. That binary's exit 0 comes from
   `Cached.checkDecls`. con-leche proves cached ⇒ pure; pure ⇒ cached is unproved
   and may be false.
-- It is not completeness: con-leche accepting an input does not imply the port
-  accepts it.
+- It is not completeness: con-leche accepting an input does not imply that the port or the
+  new core accepts it.
 - It says nothing about rejections: a reject may come from an unsupported feature or an
   exhausted resource.
 
