@@ -47,7 +47,7 @@ structure FfiOk (f : HolFfiState σ) : Prop where
 
 /-- **What holds after the preparation**: con-leche's parser goes on from the state `st` with what is left (`l'`); nothing is left unless the process was told to stop. -/
 def Prd {C : Ctx} {X : MlS → W → St σ → Prop} (l : List UInt8) (s : St σ) : Prop :=
-  ∃ (R3 : Tb3 σ C X) (f : Nat → Name) (T : Nat → RowD) (n : Nat) (Dx : List Declaration) (st : StateD) (l' : List UInt8) (k : Nat), k ≠ 0 ∧ parseLines st l' k = parseLines StateD.init (bodyL l) 1 ∧ (s.mem 68719484776 = 0 → l' = []) ∧ R3.cmp = cmpC ∧ Rdy R3 f T 5 n Dx st s
+  ∃ (R3 : Tb3 σ C X) (f : Nat → Name) (T : Nat → RowD) (n : Nat) (Dx : List Declaration) (st : StateD) (l' : List UInt8) (k : Nat), k ≠ 0 ∧ HdOk l ∧ parseLines st l' k = parseLines StateD.init (bodyL l) 1 ∧ (s.mem 68719484776 = 0 → l' = []) ∧ R3.cmp = cmpC ∧ Rdy R3 f T 5 n Dx st s
 
 theorem Fd_pin_load {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) : (Fd C Nm.prog (nm [112, 105, 110, 95, 108, 111, 97, 100]) [] : PM σ W) = Nm.l_pin_load C := by unfold Fd; rw [Nm.F_pin_load hctx]; rfl
 theorem Fd_rk_main {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) : (Fd C Nm.prog (nm [114, 107, 95, 109, 97, 105, 110]) [] : PM σ W) = Nm.l_rk_main C := by unfold Fd; rw [Nm.F_rk_main hctx]; rfl
@@ -62,17 +62,17 @@ theorem pin_kp : ∀ a n, (a, n) ∈ pinCells → KpW a ∧ ¬ PldW a := by
 /-- The table of the watched names is one. -/
 theorem smW_ok : SmOk smW := by
   refine ⟨by decide, rfl, rfl, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 e => ?_⟩
-  · show (if i = 0 then 1 else 0) < 80
+  · show (if i = 0 then 1 else 0) < 86
     split <;> omega
-  · have i2 : i < 80 := i2
+  · have i2 : i < 86 := i2
     obtain ⟨r, r1, r2, -, -, -, -, -, r9⟩ := wl_at (i := i - 1) (by omega)
     obtain ⟨-, r8, -⟩ := r9 (by omega)
     have k : Kw i = (r.pw, .str r.by) := by rw [← Kw_at r1, show i - 1 + 1 = i by omega]
     show (Kw i).1 < i ∧ ∀ l, (Kw i).2 = .str l → _
     rw [k]
     exact ⟨by show r.pw < i; omega, fun l q => ⟨_, (Cmpt.str.inj q).symm.trans r8⟩⟩
-  · have i2 : i < 80 := i2
-    have j2 : j < 80 := j2
+  · have i2 : i < 86 := i2
+    have j2 : j < 86 := j2
     refine Classical.byContradiction fun c => ?_
     have := Kw_ne (i := i - 1) (j := j - 1) (by omega) (by omega) (by omega)
     rw [show i - 1 + 1 = i by omega, show j - 1 + 1 = j by omega] at this
@@ -110,7 +110,7 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
   have g2 : Good f (Smre S1 1) basT := Good.endS (by rw [← e2]; exact n2)
   have n1 : NmD S1.K S1.nn f := g2.now
   have g1 : Good f (Smre smW 1) pl := Good.endS (by rw [← e1]; exact n1)
-  have n0 : NmD Kw 80 f := g1.now
+  have n0 : NmD Kw 86 f := g1.now
   dsimp only [Nm.l_prep, Nm.s_prep]
   refine wp_retS (boot_wp hA hS (hE 11) hm.blank hTB hf.rel hf.kp.stat hf.huge fun s1 B => ?_)
   have hbs := B.bs hctx hA hE hm.blank (hf.kp.free _ (by decide)) hf.rel hf.kp f2 n0 f3 cmpC
@@ -139,7 +139,7 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
     have e := off_nat (p := 69793218560) (k := k) (by omega)
     have a8 := align8_toNat (69793218560 + nw k)
     unfold Bt byt; rw [kt _ (by omega) (by omega)]
-  have n79 : 80 ≤ S'.nn := by
+  have n79 : 86 ≤ S'.nn := by
     have a1 := (endS_le (Smre smW 1) pl).1
     have a2 := (endS_le (Smre S1 1) basT).1
     rw [← e1] at a1; rw [← e2] at a2
@@ -158,8 +158,8 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
   · exact (kw _ (by unfold KpW; decide) (by unfold PldW; decide)).trans ((o2 _ (by decide)).trans hm.len)
   · exact (bt2 _ (by omega)).trans (hm.txt i hi)
   · exact (bt2 _ (Nat.le_refl _)).trans hm.end0
-  · intro s3 st l' n R3 f T m Dx a1 a2 a0 a3 a4
-    exact ⟨R3, f, T, m, Dx, st, l', n, a1, a2, a0, a3, a4⟩
+  · intro s3 st l' n R3 f T m Dx ah a1 a2 a0 a3 a4
+    exact ⟨R3, f, T, m, Dx, st, l', n, a1, ah, a2, a0, a3, a4⟩
   · intro v s3 h
     exact wp_pure (wp_pure h)
 end

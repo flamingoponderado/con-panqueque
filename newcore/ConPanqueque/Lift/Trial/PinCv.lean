@@ -15,6 +15,9 @@ open NM.L2 (State Atoms CTab LitCfg LvlCmp NEnt absN NodesOK CtOK CtOK' kindOf N
 
 variable {σ : Type}
 
+/-- `Lean.Syntax`. -/
+def syntaxNm : Name := .str (.str .anonymous "Lean") "Syntax"
+
 /-- The cells of names that the axioms' records read. -/
 def pinCells : List (W × Name) := [(68719477248, natName), (68719477536, sorryAxName), (68719477992, eqName), (68719478016, boolName), (300647710768, quotSoundName),
   (300647710816, propextName), (300647710832, choiceName), (300647710840, iffName), (300647710848, iffIntroName), (300647710856, iffRecName),
@@ -30,7 +33,9 @@ def pinCells : List (W × Name) := [(68719477248, natName), (68719477536, sorryA
   (68719478000, emptyName), (68719478008, falseName), (300647710720, natPredName), (300647710728, (natName.str "rec")), (300647710736, eqReflName),
   (300647710744, (eqName.str "rec")), (300647710752, (emptyName.str "rec")), (300647710760, (falseName.str "rec")), (300647710776, listUtf8EncodeName), (300647710784, byteArrayIsValidUTF8Name),
   (300647710792, bitVecName), (300647710800, finName), (300647710808, uint32Name), (68719483624, quotName), (68719483632, quotMkName),
-  (68719483640, quotLiftName), (68719483648, quotIndName)]
+  (68719483640, quotLiftName), (68719483648, quotIndName),
+  (300647710992, optParamName), (300647711000, autoParamName), (300647711008, outParamName), (300647711016, semiOutParamName),
+  (300647711024, syntaxNm), (300647711032, syntaxNm.str "missing")]
 
 /-- The pinned constants, by the addresses of their rows (`PCVB`). -/
 def cvPins : List (W × ConstantVal) := [(300647841904, iffA.toConstantVal), (300647841920, iffIntroA.toConstantVal), (300647841936, iffRecA.toConstantVal), (300647841952, propextA),

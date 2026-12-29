@@ -485,7 +485,7 @@ fun rk_run_all() {
 fun rk_main() {
   rk_pre();
   if (ld64 G_RESPELL) != 0 { fe_respell(); }
-  fe_run(INB);
+  fe_file(INB);
   // the input's names stayed below the prelude's
   if (ld64 FE_NNM) >=+ 240000000 { throw Err E_CAP; }
   // the input is not read again (records are saved, name components and blobs are copied)

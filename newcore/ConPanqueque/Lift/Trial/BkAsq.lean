@@ -43,6 +43,8 @@ theorem Kx.qEq (x : Kx V G g0 s) (Y : Gy G) (h : QB x q T p lpp nlp Lp) {a b : W
   · refine (x.dec.qTwo Y (md := 1) (h.no (x.le_dec (k := x.top)) (Nat.le_refl _)) ha hb).imp (fun r s2 ⟨z, cx, d, us, z1, z2, z3, z4, z5⟩ => wp_pure ?_) fun _ _ _ q => wp_throw q
     exact ⟨z, (x.le_dec (Z := QsW)).trans z1 (Nat.le_refl _), z4, fun m hm => ⟨(z5 m hm).1, fun r0 => .inr ⟨cx, d, us, (z5 m hm).2 (.inl r0)⟩⟩⟩
 
+set_option maxRecDepth 8000 in
+set_option maxRecDepth 8000 in
 /-- **`q_has`.** -/
 theorem Kx.qHas (x : Kx V G g0 s) (Y : Gy G) (h : QB x q T p lpp nlp Lp) {a b : W} {A B : Expr} (ha : x.D a A) (hb : x.D b B) :
     wp (Nm.l_q_has C a b) (fun r s' => ∃ z : Kx V G g0 s', x.Le x.top QsW z ∧ (r = 0 ∨ r = 1) ∧ ∀ m, z.P m → x.P m ∧ (r ≠ 0 → ∃ cx d us, Asked G.env m.M q T cx d 2 us A B)) X s := by

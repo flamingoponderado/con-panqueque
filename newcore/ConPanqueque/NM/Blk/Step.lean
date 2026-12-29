@@ -27,6 +27,7 @@ structure BlkHdr (env : Env) (block : List ConstantInfo) (nP : Nat) (p₀ : Bloc
   tables : ∀ t ∈ declTables (.indDecl block nP), ∃ c ∈ declConstants (.indDecl block nP), c.name = t.structName
   push : env₂ = env.pushDelta (declConstants (.indDecl block nP)) (declTables (.indDecl block nP))
   nat : NatFacts env → NatFacts env₂
+  rd : BlkReads (.indDecl block nP) env₂
 
 /-- **What the queries of a block establish at a model**: con-leche's block check accepts over the true
 answers, and the certificates of the string literal hold if `String` is in the block. -/
@@ -60,6 +61,7 @@ theorem _root_.NM.SemStep.ofBlock (h : BlkHdr env block nP p₀ env₂) :
   nodup := h.nodup
   tables := h.tables
   push := h.push
+  rd := h.rd
 
 #print axioms NM.SemStep.ofBlock
 end NM.Blk

@@ -20,20 +20,20 @@ theorem widA_nat {i : Nat} (h : i < 2 ^ 20) : (widA i).toNat = 300647776256 + 4 
   rw [BitVec.toNat_add, shl_nat, nw64 (by omega), show (300647776256 : W).toNat = 300647776256 from rfl]; omega
 
 /-- What the interning of the watched names writes. -/
-def WnW (q : W) : Prop := NmOwn q ∨ CellW q ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576)
+def WnW (q : W) : Prop := NmOwn q ∨ CellW q ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776600)
 
 /-- **The first `j` watched names have the ids `1 .. j`.** -/
 structure WnI (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (j : Nat) (s : St σ) : Prop where
   tab : ∃ A e, NmT C s.mem (j + 1) Kw A e
   wt : WtT s.mem
-  cnt : s.mem 68719483488 = nw 79
+  cnt : s.mem 68719483488 = nw 85
   ids : ∀ i, 1 ≤ i → i ≤ j → ld32 C s.mem (widA i) = some (nw i)
   cell : ∀ i r, i < j → WL[i]? = some r → s.mem r.cell = nw (i + 1)
   wat : ∀ i, 1 ≤ i → i ≤ j → s.mem (nmr i + 8) >>> (48 : Nat) = nw i
   same : ∀ q, ¬ WnW q → s.mem q = m0 q
   ffi : SameF φ s.ffi
 
-theorem own_cell {q : W} (h : NmOwn q) : ¬ CellW q ∧ ¬ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) ∧ ¬ (136367308800 ≤ q.toNat ∧ q.toNat < 136367312640) ∧ q.toNat ≠ 68719483488 := by
+theorem own_cell {q : W} (h : NmOwn q) : ¬ CellW q ∧ ¬ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776600) ∧ ¬ (136367308800 ≤ q.toNat ∧ q.toNat < 136367312928) ∧ q.toNat ≠ 68719483488 := by
   unfold NmOwn at h
   unfold CellW
   rcases h with h | h | h | h
@@ -56,7 +56,7 @@ theorem NmT.mark (hA : DomAll C) {m : W → W} {nn e : Nat} {K : Nat → Nat × 
 
 /-- The bytes of a row's component stand in the row. -/
 theorem wt_src (hA : DomAll C) {m : W → W} (h : WtT m) {j : Nat} {r : WE} (hr : WL[j]? = some r) : SrcB C m (wtA (j + 1) + 16) r.by := by
-  have hj : j < 79 := (List.getElem?_eq_some_iff.mp hr).1
+  have hj : j < 85 := (List.getElem?_eq_some_iff.mp hr).1
   have b2 := wtA_off (k := j + 1) (c := 16) (o := 16) (by omega) rfl (by omega)
   have b3 := wtA_off (k := j + 1) (c := 24) (o := 24) (by omega) rfl (by omega)
   obtain ⟨r', r1, -, r3, -⟩ := wl_at hj
@@ -78,7 +78,7 @@ theorem wt_src (hA : DomAll C) {m : W → W} (h : WtT m) {j : Nat} {r : WE} (hr 
 
 theorem Kw_at {j : Nat} {r : WE} (hr : WL[j]? = some r) : Kw (j + 1) = (r.pw, .str r.by) := by unfold Kw; rw [Nat.add_sub_cancel, hr]
 
-theorem Kw_ne {i j : Nat} (hi : i < 79) (hj : j < 79) (hne : i ≠ j) : Kw (i + 1) ≠ Kw (j + 1) := by
+theorem Kw_ne {i j : Nat} (hi : i < 85) (hj : j < 85) (hne : i ≠ j) : Kw (i + 1) ≠ Kw (j + 1) := by
   obtain ⟨r, h⟩ : ∃ q, WL[i]? = some q := ⟨_, List.getElem?_eq_getElem (by rw [wl_len]; omega)⟩
   obtain ⟨r', h'⟩ : ∃ q, WL[j]? = some q := ⟨_, List.getElem?_eq_getElem (by rw [wl_len]; omega)⟩
   rw [Kw_at h, Kw_at h']
@@ -100,7 +100,7 @@ theorem mark_low (x y : W) : (x ||| y <<< (48 : Nat)) &&& 281474976710655 = x &&
 theorem WnI.next (hA : DomAll C) {m0 : W → W} {φ : HolFfiState σ} {j : Nat} {s s1 s2 : St σ} (h : WnI C m0 φ j s) {r : WE} (hr : WL[j]? = some r) {a e : Nat} {A : Nat → Nat} (hF : NmF s s1 (j + 1)) (hT : NmT C s1.mem (j + 1 + 1) Kw A e)
     (ha : s1.mem (nmr (j + 1) + 8) = nw a) (h48 : a < 2 ^ 48) (hm : s2.mem = upd1 (upd1 s1.mem (nmr (j + 1) + 8) (s1.mem (nmr (j + 1) + 8) ||| nw (j + 1) <<< (48 : Nat))) r.cell (nw (j + 1))) (hf : s2.ffi = s1.ffi) :
     ∃ m3, st32 C s2.mem (widA (j + 1)) (nw (j + 1)) = some m3 ∧ ∀ c, WnI C m0 φ (j + 1) (⟨m3, c, s2.ffi⟩ : St σ) := by
-  have hj : j < 79 := (List.getElem?_eq_some_iff.mp hr).1
+  have hj : j < 85 := (List.getElem?_eq_some_iff.mp hr).1
   obtain ⟨hcell, hc8⟩ := wl_cell r (List.mem_of_getElem? hr)
   have w := widA_nat (i := j + 1) (by omega)
   have wa := align8_toNat (widA (j + 1))
@@ -109,9 +109,9 @@ theorem WnI.next (hA : DomAll C) {m0 : W → W} {φ : HolFfiState σ} {j : Nat} 
   have hcu := hcell
   unfold CellW at hcu
   -- the memory outside of the three words
-  have out : ∀ q : W, q.toNat ≠ 115964116992 + 16 * (j + 1) + 8 → q.toNat ≠ r.cell.toNat → ¬ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) → m3 q = s1.mem q := fun q q1 q2 q3 => by
+  have out : ∀ q : W, q.toNat ≠ 115964116992 + 16 * (j + 1) + 8 → q.toNat ≠ r.cell.toNat → ¬ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776600) → m3 q = s1.mem q := fun q q1 q2 q3 => by
     rw [g4 q (ne_of_toNat (by omega)), hm, upd1_ne _ _ (ne_of_toNat q2), upd1_ne _ _ (ne_of_toNat (by omega))]
-  have old : ∀ q : W, ¬ NmOwn q → q.toNat ≠ r.cell.toNat → ¬ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) → m3 q = s.mem q := fun q q1 q2 q3 =>
+  have old : ∀ q : W, ¬ NmOwn q → q.toNat ≠ r.cell.toNat → ¬ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776600) → m3 q = s.mem q := fun q q1 q2 q3 =>
     (out q (fun c => q1 (.inr (.inr (.inr (by omega))))) q2 q3).trans (hF.same q q1)
   have mk : m3 (nmr (j + 1) + 8) = nw a ||| nw (j + 1) <<< (48 : Nat) := by
     rw [g4 _ (ne_of_toNat (by omega)), hm, upd1_ne _ _ (ne_of_toNat (by omega)), upd1_self, ha]
@@ -159,29 +159,29 @@ theorem WnI.next (hA : DomAll C) {m0 : W → W} {φ : HolFfiState σ} {j : Nat} 
 
 /-- What `fe_wintern` leaves. -/
 structure WnE (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop where
-  tab : ∃ A e, NmT C s.mem 80 Kw A e
+  tab : ∃ A e, NmT C s.mem 86 Kw A e
   w0 : s.mem 68719483488 = 0
   cell : ∀ i r, WL[i]? = some r → s.mem r.cell = nw (i + 1)
-  wat : ∀ i, 1 ≤ i → i < 80 → s.mem (nmr i + 8) >>> (48 : Nat) = nw i
+  wat : ∀ i, 1 ≤ i → i < 86 → s.mem (nmr i + 8) >>> (48 : Nat) = nw i
   same : ∀ q, ¬ WnW q → q.toNat ≠ 68719478824 → q.toNat ≠ 68719483488 → s.mem q = m0 q
   ffi : SameF φ s.ffi
 
 set_option maxHeartbeats 4000000 in
-/-- **The watched names get the ids `1 .. 79`.** -/
-theorem fe_wintern_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} (hf : DropOk s.ffi relName) (hT : WtT s.mem) (hc : s.mem 68719483488 = nw 79) {A0 : Nat → Nat} {e0 : Nat} (h0 : NmT C s.mem 1 Kw A0 e0)
+/-- **The watched names get the ids `1 .. 85`.** -/
+theorem fe_wintern_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} (hf : DropOk s.ffi relName) (hT : WtT s.mem) (hc : s.mem 68719483488 = nw 85) {A0 : Nat → Nat} {e0 : Nat} (h0 : NmT C s.mem 1 Kw A0 e0)
     {Q : W → St σ → Prop} (hK : ∀ s', WnE C s.mem s.ffi s' → Q 0 s') : wp (Nm.l_fe_wintern C) Q X s := by
   dsimp only [Nm.l_fe_wintern, Nm.s_fe_wintern]
   have hI : WnI C s.mem s.ffi 0 s := ⟨⟨A0, e0, h0⟩, hT, hc, fun i i1 i2 => absurd i2 (by omega), fun i r i1 => absurd i1 (Nat.not_lt_zero i), fun i i1 i2 => absurd i2 (by omega), fun _ _ => rfl, .refl _⟩
-  refine wp_ev (a := nw 79) (by show ld64 C s.mem 68719483488 = _; rw [ld64, ite_eq_left (hA _ (by decide) (by decide) (by decide)), hc]) ?_
+  refine wp_ev (a := nw 85) (by show ld64 C s.mem 68719483488 = _; rw [ld64, ite_eq_left (hA _ (by decide) (by decide) (by decide)), hc]) ?_
   refine wp_retS (wp_seqS ?_)
-  refine wp_while (fun vs s' => ∃ j, j ≤ 79 ∧ vs = [nw (j + 1), nw 79] ∧ WnI C s.mem s.ffi j s') ?_ ⟨0, by decide, rfl, hI⟩
+  refine wp_while (fun vs s' => ∃ j, j ≤ 85 ∧ vs = [nw (j + 1), nw 85] ∧ WnI C s.mem s.ffi j s') ?_ ⟨0, by decide, rfl, hI⟩
   rintro _ s1 ⟨j, hj, rfl, h⟩
-  refine ⟨if j < 79 then 1 else 0, by show some (if nw (j + 1) ≤ nw 79 then (1 : W) else 0) = _; simp only [Txt.nw_le (a := j + 1) (b := 79) (by omega) (by omega)]; rfl, fun y => ?_, fun y => ?_⟩
-  · have hj : j = 79 := Decidable.byContradiction fun z => by rw [ite_eq_left (by omega)] at y; exact absurd y (by decide)
+  refine ⟨if j < 85 then 1 else 0, by show some (if nw (j + 1) ≤ nw 85 then (1 : W) else 0) = _; simp only [Txt.nw_le (a := j + 1) (b := 85) (by omega) (by omega)]; rfl, fun y => ?_, fun y => ?_⟩
+  · have hj : j = 85 := Decidable.byContradiction fun z => by rw [ite_eq_left (by omega)] at y; exact absurd y (by decide)
     subst hj
     refine wp_st64 (hA 68719478824 (by decide) (by decide) (by decide)) (wp_st64 (hA 68719483488 (by decide) (by decide) (by decide)) (wp_pure (hK _ ?_)))
-    show WnE C s.mem s.ffi (⟨upd1 (upd1 s1.mem 68719478824 (nw 79)) 68719483488 0, _, s1.ffi⟩ : St σ)
-    have o : ∀ q : W, q.toNat ≠ 68719478824 → q.toNat ≠ 68719483488 → upd1 (upd1 s1.mem 68719478824 (nw 79)) 68719483488 0 q = s1.mem q := fun q q1 q2 => by
+    show WnE C s.mem s.ffi (⟨upd1 (upd1 s1.mem 68719478824 (nw 85)) 68719483488 0, _, s1.ffi⟩ : St σ)
+    have o : ∀ q : W, q.toNat ≠ 68719478824 → q.toNat ≠ 68719483488 → upd1 (upd1 s1.mem 68719478824 (nw 85)) 68719483488 0 q = s1.mem q := fun q q1 q2 => by
       rw [upd1_ne _ _ (ne_of_toNat q2), upd1_ne _ _ (ne_of_toNat q1)]
     have ow : ∀ {q : W}, NmOwn q → q.toNat ≠ 68719478824 := fun {q} x => by
       unfold NmOwn at x
@@ -191,14 +191,14 @@ theorem fe_wintern_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {
       · have := ownN x; omega
       · omega
     obtain ⟨A, e, t⟩ := h.tab
-    refine ⟨⟨A, e, t.frame hA fun q hq => o q (ow hq) (own_cell hq).2.2.2⟩, by show upd1 (upd1 s1.mem 68719478824 (nw 79)) 68719483488 0 68719483488 = 0; exact upd1_self _ _ _, fun i r hr => ?_, fun i i1 i2 => ?_, fun q q1 q2 q3 => (o q q2 q3).trans (h.same q q1), h.ffi⟩
+    refine ⟨⟨A, e, t.frame hA fun q hq => o q (ow hq) (own_cell hq).2.2.2⟩, by show upd1 (upd1 s1.mem 68719478824 (nw 85)) 68719483488 0 68719483488 = 0; exact upd1_self _ _ _, fun i r hr => ?_, fun i i1 i2 => ?_, fun q q1 q2 q3 => (o q q2 q3).trans (h.same q q1), h.ffi⟩
     · obtain ⟨qc, -⟩ := wl_cell r (List.mem_of_getElem? hr)
       unfold CellW at qc
       exact (o _ (by omega) (by omega)).trans (h.cell i r (List.getElem?_eq_some_iff.mp hr).1 hr)
     · have ni := nmr_nat (i := i) (by omega)
-      show upd1 (upd1 s1.mem 68719478824 (nw 79)) 68719483488 0 (nmr i + 8) >>> (48 : Nat) = _
+      show upd1 (upd1 s1.mem 68719478824 (nw 85)) 68719483488 0 (nmr i + 8) >>> (48 : Nat) = _
       rw [o _ (by omega) (by omega)]; exact h.wat i i1 (by omega)
-  have hj : j < 79 := Decidable.not_not.mp fun z => y (ite_eq_right z)
+  have hj : j < 85 := Decidable.not_not.mp fun z => y (ite_eq_right z)
   obtain ⟨r, hr⟩ : ∃ q, WL[j]? = some q := ⟨_, List.getElem?_eq_getElem (by rw [wl_len]; omega)⟩
   obtain ⟨r', r1, r2, r3, r4, -⟩ := wl_at hj
   obtain rfl : r' = r := Option.some.inj (r1.symm.trans hr)
@@ -208,15 +208,15 @@ theorem fe_wintern_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {
   have b1 := wtA_off (k := j + 1) (c := 8) (o := 8) (by omega) rfl (by omega)
   have b2 := wtA_off (k := j + 1) (c := 16) (o := 16) (by omega) rfl (by omega)
   obtain ⟨A, e, t⟩ := h.tab
-  refine wp_ev (a := nw r'.pw) (by show ld64 C s1.mem (wtA (j + 1)) = _; rw [ld64, ite_eq_left (hA _ (by omega) (by omega) (by omega)), a1]) (wp_popS (wp_seqI (fun vs s' => vs = [nw r'.pw, nw r'.pw, wtA (j + 1), nw (j + 1), nw 79] ∧ s' = s1.dec) ?_ ?_))
+  refine wp_ev (a := nw r'.pw) (by show ld64 C s1.mem (wtA (j + 1)) = _; rw [ld64, ite_eq_left (hA _ (by omega) (by omega) (by omega)), a1]) (wp_popS (wp_seqI (fun vs s' => vs = [nw r'.pw, nw r'.pw, wtA (j + 1), nw (j + 1), nw 85] ∧ s' = s1.dec) ?_ ?_))
   · refine wp_ite (fun g => wp_pure ⟨by rw [g]; rfl, rfl⟩) fun g => ?_
     have p0 : 1 ≤ r'.pw := Nat.pos_of_ne_zero fun z => g (by rw [z]; rfl)
     refine wp_ev (a := nw r'.pw) (h.ids r'.pw p0 (by omega)) (wp_pure ⟨rfl, rfl⟩)
   rintro _ _ ⟨rfl, rfl⟩
   refine wp_ev (a := nw r'.by.length) (by show ld64 C s1.mem (wtA (j + 1) + 8) = _; rw [ld64, ite_eq_left (hA _ (by omega) (by omega) (by omega)), a2, hl]) (wp_call ?_)
   have ks := Kw_at hr
-  refine wp.imp (Q := fun w => wp (PM.upd (fun x => st32 C x (widA (j + 1)) w) (PM.pure (SR.norm [nw r'.pw, nw r'.pw, wtA (j + 1), nw (j + 1) + 1, nw 79])))
-      (popQ (fun vs => vs.tail.tail.tail) (loopQ (fun vs s' => ∃ j, j ≤ 79 ∧ vs = [nw (j + 1), nw 79] ∧ WnI C s.mem s.ffi j s') (seqQ (fun x => PM.upd (fun x_1 => st64 C x_1 68719478824 (x.getD 1 0)) (PM.upd (fun x => st64 C x 68719483488 0) (PM.pure (SR.retv 0)))) (retQ Q) X))) X) (X := X) ?_ (fun _ _ x => x) fun _ _ _ x => wp_throw x
+  refine wp.imp (Q := fun w => wp (PM.upd (fun x => st32 C x (widA (j + 1)) w) (PM.pure (SR.norm [nw r'.pw, nw r'.pw, wtA (j + 1), nw (j + 1) + 1, nw 85])))
+      (popQ (fun vs => vs.tail.tail.tail) (loopQ (fun vs s' => ∃ j, j ≤ 85 ∧ vs = [nw (j + 1), nw 85] ∧ WnI C s.mem s.ffi j s') (seqQ (fun x => PM.upd (fun x_1 => st64 C x_1 68719478824 (x.getD 1 0)) (PM.upd (fun x => st64 C x 68719483488 0) (PM.pure (SR.retv 0)))) (retQ Q) X))) X) (X := X) ?_ (fun _ _ x => x) fun _ _ _ x => wp_throw x
   refine fe_name_intern_wp hA hX (s := s1.dec.dec) (nn := j + 1) (K := Kw) (A := A) (e := e) t (hf.same h.ffi) (q := r'.pw) (by omega) (a := wtA (j + 1) + 16) (c := .str r'.by) ⟨wt_src hA h.wt hr, by omega⟩ ⟨by omega, .inr (.inr ⟨by omega, by omega⟩)⟩
     (fun s' i i1 i2 e1 => absurd (e1.trans ks.symm) ?_) fun s' a' e' hn n27 hF ha ha8 hT' => ?_
   · obtain ⟨k, rfl⟩ : ∃ k, i = k + 1 := ⟨i - 1, by omega⟩
@@ -232,15 +232,15 @@ theorem fe_wintern_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {
   have he2 := hT'.e2
   have fr : ∀ q : W, ¬ NmOwn q → s'.mem q = s1.mem q := hF.same
   have wt' : WtT s'.mem := h.wt.frame fun q q1 q2 => fr q fun x => (own_cell x).2.2.1 ⟨q1, q2⟩
-  have ct' : s'.mem 68719483488 = nw 79 := (fr _ fun x => (own_cell x).2.2.2 rfl).trans h.cnt
-  have key : ∀ v, v = nw r'.pw → wp (Nm.l_fe_watch C (nw (j + 1)) v (nw a') (nw r'.by.length)) (fun _ s2 => wp (PM.upd (fun x_1 => st32 C x_1 (widA (j + 1)) (nw (j + 1))) (PM.pure (SR.norm [nw r'.pw, nw r'.pw, wtA (j + 1), nw (j + 1) + 1, nw 79])))
-      (popQ (fun vs => vs.tail.tail.tail) (loopQ (fun vs s' => ∃ j, j ≤ 79 ∧ vs = [nw (j + 1), nw 79] ∧ WnI C s.mem s.ffi j s') (seqQ (fun x => PM.upd (fun x_1 => st64 C x_1 68719478824 (x.getD 1 0)) (PM.upd (fun x => st64 C x 68719483488 0) (PM.pure (SR.retv 0)))) (retQ Q) X))) X s2) X s' := by
+  have ct' : s'.mem 68719483488 = nw 85 := (fr _ fun x => (own_cell x).2.2.2 rfl).trans h.cnt
+  have key : ∀ v, v = nw r'.pw → wp (Nm.l_fe_watch C (nw (j + 1)) v (nw a') (nw r'.by.length)) (fun _ s2 => wp (PM.upd (fun x_1 => st32 C x_1 (widA (j + 1)) (nw (j + 1))) (PM.pure (SR.norm [nw r'.pw, nw r'.pw, wtA (j + 1), nw (j + 1) + 1, nw 85])))
+      (popQ (fun vs => vs.tail.tail.tail) (loopQ (fun vs s' => ∃ j, j ≤ 85 ∧ vs = [nw (j + 1), nw 85] ∧ WnI C s.mem s.ffi j s') (seqQ (fun x => PM.upd (fun x_1 => st64 C x_1 68719478824 (x.getD 1 0)) (PM.upd (fun x => st64 C x 68719483488 0) (PM.pure (SR.retv 0)))) (retQ Q) X))) X s2) X s' := by
     intro v hv
     subst hv
     refine fe_watch_row_wp hA wt' ct' hr (id := j + 1) (a := a') (by omega) (ha8 _ rfl) (by omega) (by omega) ⟨RdOk.ofA hA (by rw [nw64 (by omega)]; omega) (by rw [nw64 (by omega)]; omega), t4⟩ fun w s2 f2 m2 => ?_
     obtain ⟨m3, u1, u2⟩ := WnI.next hA (s2 := s2) h hr (s1 := s') ⟨hF.ffi, hF.same, hF.rows⟩ hT' ha (by omega) m2 f2
     refine wp_upd u1 (wp_pure ⟨j + 1, by omega, ?_, u2 _⟩)
-    show [nw (j + 1) + 1, nw 79] = _
+    show [nw (j + 1) + 1, nw 85] = _
     rw [show nw (j + 1) + 1 = nw (j + 1 + 1) from (BitVec.ofNat_add (j + 1) 1).symm]
   refine ⟨fun z => ?_, fun z => ?_⟩
   · exact key 0 (by rw [z]; rfl)

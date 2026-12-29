@@ -2,7 +2,7 @@
 # newer Flapjack, while the released checker's proofs, in the package above this directory, are about the
 # originals.  Neither uses the other's modules.
 name = "con-panqueque-newcore"
-version = "0.1.0"
+version = "0.2.1"
 defaultTargets = ["ConPanqueque"]
 allowNonModules = true
 

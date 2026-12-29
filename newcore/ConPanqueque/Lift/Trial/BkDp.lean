@@ -291,6 +291,8 @@ theorem depthGo_wp : ∀ (n : Nat) {s : St σ} (x : Kx V G g0 s) {N : W} {t : Ex
         exact wp_ev r.tg (wp_ite (fun q => absurd (BitVec.lt_def.1 q) (by rw [e, show (4 : W).toNat = 4 from rfl]; omega)) fun _ => wp_retS (wp_seqS (wp_ite (fun _ => wp_ite (fun _ => wp_pure (leaf rfl)) fun q => absurd (fun q => by rw [q] at e; rw [show (12 : W).toNat = 12 from rfl] at e; omega) q)
           fun q => absurd (BitVec.le_def.2 (by rw [e, show (8 : W).toNat = 8 from rfl]; omega)) q)))
 
+set_option maxRecDepth 8000 in
+set_option maxRecDepth 8000 in
 /-- **`ix_depth`** is `Expr.depth`. -/
 theorem Kx.depth (x : Kx V G g0 s) {N : W} {t : Expr} (hd : x.D N t) : wp (Nm.l_ix_depth C N) (fun w s' => w = nw t.depth ∧ t.depth < 2 ^ 32 ∧ ∃ y : Kx V G g0 s', (∀ k, x.Le k NoW y) ∧ y.top = x.top) X s := by
   dsimp only [Nm.l_ix_depth, Nm.s_ix_depth]

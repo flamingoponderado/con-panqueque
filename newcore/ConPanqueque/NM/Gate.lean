@@ -114,6 +114,7 @@ theorem SemStep.gate {cv : ConstantVal} {value : Expr} {hint : ReducibilityHint}
   nodup := List.pairwise_singleton _ _
   tables _ ht := nomatch ht
   push := rfl
+  rd _ _ h := nomatch h
 
 /-- **An opaque constant at a compiler-trust name is justified by its rows and its pin's.** -/
 theorem SemStep.reduce {cv : ConstantVal} {value : Expr}
@@ -128,6 +129,7 @@ theorem SemStep.reduce {cv : ConstantVal} {value : Expr}
   nodup := List.pairwise_singleton _ _
   tables _ ht := nomatch ht
   push := rfl
+  rd _ _ h := nomatch h
 
 end NM
 #print axioms NM.SemStep.gate

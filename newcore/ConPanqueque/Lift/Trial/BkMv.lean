@@ -326,9 +326,9 @@ theorem Kx.indCheck (x : Kx V (R.gx env) g0 s) {pl : Nat} {B : BlE} {iw : W} (h 
   have key4 : wp (Nm.l_ind_check_block C) (fun _ s5 => ∃ env' g' L P, Iv3 R env' g' s5 ∧ QP2 V env g0 g' L P ∧ ((stringName ∈ B.block.map (·.name) → strGateOk env' = true) → SemStep V env (.indDecl B.block B.np) env' P) ∧
       SameF s.ffi s5.ffi ∧ (∀ q, Kp3 q → s5.mem q = s.mem q) ∧ NmE C s5.mem R.f R.nnm (B.block.map (·.name))) X s4.dec := by
     refine x4.dec.checkBlk (rd.ph.no d4) (d4.nma rd.mn (Nat.le_refl _)) (d4.im rd.im fun _ q => q.elim) (rd.xt.le rd.ph.tab d4 fun _ q => q.elim) (R.gy env) hfv rd.nr0 ?_
-    intro s5 y cv tv s0 sl0 sl cls Ms st0 st fl n Er Rl l5 hcv S hP him hnt
+    intro s5 y cv tv s0 sl0 sl cls Ms st0 st fl n Er Rl l5 hcv S hrr hP him hnt
     obtain ⟨m, hoff, hcov, hN, hm⟩ := hh _ _ _ y.qp
-    obtain ⟨T, hT, wf, ofi, fin⟩ := blkOut S hcv rd.rd hb hof m hoff hcov hN (hP m hm).2
+    obtain ⟨T, hT, wf, ofi, fin⟩ := blkOut S hcv hrr rd.rd hb hof m hoff hcov hN (hP m hm).2
     refine ⟨T, hT, wf, ofi, fun s6 hd => ?_⟩
     have l25 : x2.Le 0 (fun q => ScZ q ∨ CkZ q) y := (l24.trans (x4.le_dec (k := 0)) (Nat.le_refl _)).trans (l5.mono (Nat.le_refl _) fun _ => .inr) (Nat.le_refl _)
     have lx : x.Le 0 (fun q => ScZ q ∨ CkZ q) y := ((l1 0).trans (l2 0) (Nat.le_refl _)).no.trans l25 (Nat.le_refl _)

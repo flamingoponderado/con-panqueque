@@ -102,7 +102,13 @@ def WL : List WE := [
   ⟨1, 2, 25460, 0, 300647710952, 0, ['t', 'c']⟩,
   ⟨1, 3, 7235952, 0, 300647710960, 0, ['p', 'i', 'n']⟩,
   ⟨1, 5, 439956238960, 0, 300647710968, 0, ['p', 'r', 'o', 'o', 'f']⟩,
-  ⟨1, 4, 1852403828, 0, 300647710976, 0, ['t', 'p', 'i', 'n']⟩]
+  ⟨1, 4, 1852403828, 0, 300647710976, 0, ['t', 'p', 'i', 'n']⟩,
+  ⟨1, 8, 7881706585162281071, 0, 300647710992, 0, ['o', 'p', 't', 'P', 'a', 'r', 'a', 'm']⟩,
+  ⟨1, 9, 7021781767119205729, 109, 300647711000, 0, ['a', 'u', 't', 'o', 'P', 'a', 'r', 'a', 'm']⟩,
+  ⟨1, 8, 7881706585162282351, 0, 300647711008, 0, ['o', 'u', 't', 'P', 'a', 'r', 'a', 'm']⟩,
+  ⟨1, 12, 5797387604264314227, 1835102817, 300647711016, 0, ['s', 'e', 'm', 'i', 'O', 'u', 't', 'P', 'a', 'r', 'a', 'm']⟩,
+  ⟨70, 6, 132359960557907, 0, 300647711024, 0, ['S', 'y', 'n', 't', 'a', 'x']⟩,
+  ⟨84, 7, 29113321788762477, 0, 300647711032, 0, ['m', 'i', 's', 's', 'i', 'n', 'g']⟩]
 
 /-- The bytes of the component. -/
 def WE.by (r : WE) : List UInt8 := (List.range r.len).map fun k => UInt8.ofNat (if k < 8 then r.w0.toNat / 256 ^ k % 256 else r.w1.toNat / 256 ^ (k - 8) % 256)
@@ -121,22 +127,22 @@ def wOk (i : Nat) : Bool := match WL[i]? with
       (decide (i = 0) || (decide (0 < r.pw) && decide (r.cs.flatMap String.utf8EncodeChar = r.by) && eqN (WNm.getD (i + 1) .anonymous) (.str (WNm.getD r.pw .anonymous) (String.ofList r.cs))))
   | none => false
 
-theorem wl_len : WL.length = 79 := rfl
+theorem wl_len : WL.length = 85 := rfl
 
-theorem wOk_all : ((List.range 79).all wOk) = true := by decide +kernel
+theorem wOk_all : ((List.range 85).all wOk) = true := by decide +kernel
 
 /-- No two rows with the same key, no two with the same cell. -/
-theorem wl_dis : (List.range 79).all (fun i => (List.range 79).all fun j => match WL[i]?, WL[j]? with
+theorem wl_dis : (List.range 85).all (fun i => (List.range 85).all fun j => match WL[i]?, WL[j]? with
     | some r, some r' => decide (i = j) || (decide (r.cell ≠ r'.cell) && decide (¬ (r.pw = r'.pw ∧ r.len = r'.len ∧ r.w0 = r'.w0 ∧ r.w1 = r'.w1)))
     | _, _ => false) = true := by decide +kernel
 
 /-- The cells. -/
-def CellW (q : W) : Prop := (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) ∨ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478024) ∨ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647710992)
+def CellW (q : W) : Prop := (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) ∨ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478024) ∨ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647711040)
 
 theorem wl_cell : ∀ r ∈ WL, CellW r.cell ∧ r.cell.toNat % 8 = 0 := by unfold CellW; decide +kernel
 
 /-- **What the rows are.** -/
-theorem wl_at {i : Nat} (hi : i < 79) : ∃ r, WL[i]? = some r ∧ r.pw ≤ i ∧ r.len ≤ 16 ∧ 0 < r.len ∧ (r.len < 8 → r.w0.toNat < 256 ^ r.len) ∧ (r.len ≤ 8 → r.w1 = 0) ∧ (r.len < 16 → 8 < r.len → r.w1.toNat < 256 ^ (r.len - 8)) ∧
+theorem wl_at {i : Nat} (hi : i < 85) : ∃ r, WL[i]? = some r ∧ r.pw ≤ i ∧ r.len ≤ 16 ∧ 0 < r.len ∧ (r.len < 8 → r.w0.toNat < 256 ^ r.len) ∧ (r.len ≤ 8 → r.w1 = 0) ∧ (r.len < 16 → 8 < r.len → r.w1.toNat < 256 ^ (r.len - 8)) ∧
     (0 < i → 0 < r.pw ∧ r.by = sby (String.ofList r.cs) ∧ WNm.getD (i + 1) .anonymous = .str (WNm.getD r.pw .anonymous) (String.ofList r.cs)) := by
   have h := List.all_eq_true.1 wOk_all i (List.mem_range.2 hi)
   unfold wOk at h
@@ -150,7 +156,7 @@ theorem wl_at {i : Nat} (hi : i < 79) : ∃ r, WL[i]? = some r ∧ r.pw ≤ i �
     obtain ⟨⟨h0, h7⟩, h8⟩ := h7.resolve_left (by omega)
     exact ⟨h0, by unfold sby; rw [String.toList_ofList]; exact h7.symm, eqN_ok h8⟩
 
-theorem wl_ne {i j : Nat} (hi : i < 79) (hj : j < 79) (hne : i ≠ j) {r r' : WE} (h : WL[i]? = some r) (h' : WL[j]? = some r') : r.cell ≠ r'.cell ∧ ¬ (r.pw = r'.pw ∧ r.len = r'.len ∧ r.w0 = r'.w0 ∧ r.w1 = r'.w1) := by
+theorem wl_ne {i j : Nat} (hi : i < 85) (hj : j < 85) (hne : i ≠ j) {r r' : WE} (h : WL[i]? = some r) (h' : WL[j]? = some r') : r.cell ≠ r'.cell ∧ ¬ (r.pw = r'.pw ∧ r.len = r'.len ∧ r.w0 = r'.w0 ∧ r.w1 = r'.w1) := by
   have q := List.all_eq_true.1 (List.all_eq_true.1 wl_dis i (List.mem_range.2 hi)) j (List.mem_range.2 hj)
   rw [h, h'] at q
   simp only [Bool.or_eq_true, Bool.and_eq_true, decide_eq_true_eq] at q
@@ -160,7 +166,7 @@ theorem wl_ne {i j : Nat} (hi : i < 79) (hj : j < 79) (hne : i ≠ j) {r r' : WE
 def spL : List Name := reservedBasisNames ++ (natOpNames ++ natDivModNames ++ byteOpNames ++ ofListGateNames) ++ [natName, natZeroName, natSuccName, stringName, stringOfByteArrayName, listName, listNilName, listConsName, byteArrayName, byteArrayMkName, arrayName, arrayMkName,
   uint8Name, uint8OfNatName, charName] ++ watchedNames
 
-theorem spL_in : spL.all (fun n => (List.range 80).any fun i => decide (1 < i) && eqN (WNm.getD i .anonymous) n) = true := by decide +kernel
+theorem spL_in : spL.all (fun n => (List.range 86).any fun i => decide (1 < i) && eqN (WNm.getD i .anonymous) n) = true := by decide +kernel
 
 theorem spL_all {n : Name} (h : NM.L2.special n = true ∨ n ∈ watchedNames) : n ∈ spL := by
   unfold spL
@@ -171,7 +177,7 @@ theorem spL_all {n : Name} (h : NM.L2.special n = true ∨ n ∈ watchedNames) :
   · exact List.mem_append_right _ h
 
 /-- **Every special name has a row.** -/
-theorem wl_known {n : Name} (h : NM.L2.special n = true ∨ n ∈ watchedNames) : ∃ i, 1 < i ∧ i < 80 ∧ WNm.getD i .anonymous = n := by
+theorem wl_known {n : Name} (h : NM.L2.special n = true ∨ n ∈ watchedNames) : ∃ i, 1 < i ∧ i < 86 ∧ WNm.getD i .anonymous = n := by
   have q := List.all_eq_true.1 spL_in n (spL_all h)
   obtain ⟨i, i1, i2⟩ := List.any_eq_true.1 q
   obtain ⟨i3, i4⟩ := Bool.and_eq_true_iff.1 i2
@@ -187,7 +193,7 @@ theorem num_plain (v : Nat) : ¬ (NM.L2.special (.num .anonymous v) = true ∨ (
   exact nomatch e
 
 /-- **What the ids mean**: a function that is right for the rows' keys gives the rows' names. -/
-theorem wl_name {K : Nat → Nat × Cmpt} {nn : Nat} {f : Nat → Name} (h : NmD K nn f) (hn : 80 ≤ nn) (hK : ∀ i, 0 < i → i < 80 → K i = Kw i) : ∀ i, 0 < i → i < 80 → f i = WNm.getD i .anonymous := by
+theorem wl_name {K : Nat → Nat × Cmpt} {nn : Nat} {f : Nat → Name} (h : NmD K nn f) (hn : 86 ≤ nn) (hK : ∀ i, 0 < i → i < 86 → K i = Kw i) : ∀ i, 0 < i → i < 86 → f i = WNm.getD i .anonymous := by
   intro i
   induction i using Nat.strongRecOn with
   | ind i ih =>
@@ -205,8 +211,8 @@ theorem wl_name {K : Nat → Nat × Cmpt} {nn : Nat} {f : Nat → Name} (h : NmD
       rw [y2, r9, ih r.pw (by omega) r0 (by omega), sby_inj (y1.symm.trans r8)]
 
 /-- The pinned cells are among them. -/
-theorem pin_wl : ∀ a n, (a, n) ∈ pinCells → ∃ i r, i < 79 ∧ WL[i]? = some r ∧ r.cell = a ∧ WNm.getD (i + 1) .anonymous = n := by
-  have h : pinCells.all (fun x => (List.range 79).any fun i => match WL[i]? with | some r => decide (r.cell = x.1) && eqN (WNm.getD (i + 1) .anonymous) x.2 | none => false) = true := by decide +kernel
+theorem pin_wl : ∀ a n, (a, n) ∈ pinCells → ∃ i r, i < 85 ∧ WL[i]? = some r ∧ r.cell = a ∧ WNm.getD (i + 1) .anonymous = n := by
+  have h : pinCells.all (fun x => (List.range 85).any fun i => match WL[i]? with | some r => decide (r.cell = x.1) && eqN (WNm.getD (i + 1) .anonymous) x.2 | none => false) = true := by decide +kernel
   intro a n hx
   obtain ⟨i, i1, i2⟩ := List.any_eq_true.1 (List.all_eq_true.1 h _ hx)
   cases e : WL[i]? with

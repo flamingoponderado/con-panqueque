@@ -44,7 +44,7 @@ theorem initOwn_lat {q : W} (h : InitOwn q) : LatW q := by
 theorem FeW.num {q : W} (h : FeW q) : q.toNat = 68719476744 ∨ q.toNat = 68719476784 ∨ q.toNat = 68719476816 ∨ q.toNat = 68719476824 ∨ q.toNat = 68719476832 ∨ (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) ∨ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478032) ∨
     q.toNat = 68719478144 ∨ q.toNat = 68719478824 ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719483136) ∨ q.toNat = 68719483144 ∨ q.toNat = 68719483152 ∨ q.toNat = 68719483208 ∨ q.toNat = 68719483232 ∨
     q.toNat = 68719483408 ∨ q.toNat = 68719483416 ∨ q.toNat = 68719483480 ∨ q.toNat = 68719483488 ∨ q.toNat = 68719483616 ∨ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) ∨ (115964116992 ≤ q.toNat ∧ q.toNat < 119185342464) ∨
-    (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480) ∨ (136367308800 ≤ q.toNat ∧ q.toNat < 136367312640) ∨ (172603998208 ≤ q.toNat ∧ q.toNat < 176898965504) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647710992) ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) ∨ q.toNat = 114890375168 := by
+    (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480) ∨ (136367308800 ≤ q.toNat ∧ q.toNat < 136367312928) ∨ (172603998208 ≤ q.toNat ∧ q.toNat < 176898965504) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647711040) ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776600) ∨ q.toNat = 114890375168 := by
   rcases h with h | h | ⟨x, hx, rfl⟩ | h
   · have := h.num; omega
   · unfold WtW at h; omega
@@ -57,10 +57,10 @@ def LbW (q : W) : Prop := (68719476752 ≤ q.toNat ∧ q.toNat < 68719476784) �
 
 /-- **The front end's start, after all six.** -/
 structure FeJ (C : Ctx) (m0 m : W → W) : Prop where
-  tab : ∃ A e, NmT C m 80 Kw A e
+  tab : ∃ A e, NmT C m 86 Kw A e
   w0 : m 68719483488 = 0
   cell : ∀ i r, WL[i]? = some r → m r.cell = nw (i + 1)
-  wat : ∀ i, 1 ≤ i → i < 80 → m (nmr i + 8) >>> (48 : Nat) = nw i
+  wat : ∀ i, 1 ≤ i → i < 86 → m (nmr i + 8) >>> (48 : Nat) = nw i
   nd : m 68719476744 = 2147483649
   nnm : m 68719483144 = 1
   nlv : m 68719483152 = 1

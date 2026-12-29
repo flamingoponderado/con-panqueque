@@ -22,6 +22,7 @@ structure PinHdr (env : Env) (block : List ConstantInfo) (nP : Nat) (p₀ : Bloc
   ok : pinListOk block kind.decls = true
   fresh : ∀ c ∈ declConstants (.indDecl block nP), env.find? c.name = none
   push : env₂ = env.pushDelta (declConstants (.indDecl block nP)) (declTables (.indDecl block nP))
+  rd : BlkReads (.indDecl block nP) env₂
 
 section
 variable (h : PinHdr env block nP p₀ kind env₂)
@@ -101,6 +102,7 @@ theorem _root_.NM.SemStep.pinned : SemStep V env (.indDecl block nP) env₂ fun 
   nodup := h.nodup
   tables t ht := by rw [h.tabs] at ht; exact nomatch ht
   push := h.push
+  rd := h.rd
 end
 
 #print axioms NM.SemStep.pinned

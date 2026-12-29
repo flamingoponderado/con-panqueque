@@ -52,6 +52,7 @@ structure CkS (env : Env) (B : BlE) (ns : List Nat) (cv tv : List Expr) (s0 : Le
   clb : ∀ r, r < B.rcs.length → cls.getD r 0 < Ms.length
   flg : blockFlagsCheck (ckP B ns cv s0) (blockIsRec (ckP B ns cv s0)) Ms (fun n => (env.findTable? n).isSome) = .ok ()
   tbs : ∀ i, i < B.tys.length → ((ckP B ns cv s0).flagsAt i).hasProjections = false ∨ ∀ c, (B.mbr ns i (cvZ cv i)).structCtor? = some c → (structProjBodies (B.tv i).name B.np c.2 c.1.type).isSome = true
+  pin : targetRecPins (m := CheckM) (ckP B ns cv s0) B.block = .ok ()
 
 universe w
 section

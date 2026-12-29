@@ -107,30 +107,30 @@ theorem RdI.declOk (h : RdI R S l st p s slot B P nn ty I fs NE NL) {d : DeclRec
     obtain ⟨rfl, c, ws, q⟩ := hd
     obtain ⟨t, et⟩ := he cv.type (List.mem_cons_self ..)
     obtain ⟨v, ev⟩ := h.cvOk q et
-    exact ⟨_, by unfold declOfF; dsimp only; rw [ev]; rfl⟩
+    exact ⟨_, by unfold declOfF; (try dsimp only); rw [ev]; rfl⟩
   | quot cv y =>
     obtain ⟨hy, c, ws, q⟩ := hd
     obtain ⟨t, et⟩ := he cv.type (List.mem_cons_self ..)
     obtain ⟨v, ev⟩ := h.cvOk q et
-    rcases hy with rfl | rfl | rfl | rfl <;> exact ⟨_, by unfold declOfF; dsimp only; rw [ev]; rfl⟩
+    rcases hy with rfl | rfl | rfl | rfl <;> exact ⟨_, by unfold declOfF; (try dsimp only); rw [ev]; rfl⟩
   | thm cv w =>
     obtain ⟨c, ws, q⟩ := hd
     obtain ⟨t, et⟩ := he cv.type (List.mem_cons_self ..)
     obtain ⟨u, eu⟩ := he w (List.mem_cons_of_mem _ (List.mem_cons_self ..))
     obtain ⟨v, ev⟩ := h.cvOk q et
-    exact ⟨_, by unfold declOfF; dsimp only; rw [ev]; simp only [eu]; rfl⟩
+    exact ⟨_, by unfold declOfF; (try dsimp only); rw [ev]; simp only [eu]; rfl⟩
   | defn cv w hh y =>
     obtain ⟨rfl, c, ws, q⟩ := hd
     obtain ⟨t, et⟩ := he cv.type (List.mem_cons_self ..)
     obtain ⟨u, eu⟩ := he w (List.mem_cons_of_mem _ (List.mem_cons_self ..))
     obtain ⟨v, ev⟩ := h.cvOk q et
-    exact ⟨_, by unfold declOfF; dsimp only; rw [ev]; simp only [eu]; rfl⟩
+    exact ⟨_, by unfold declOfF; (try dsimp only); rw [ev]; simp only [eu]; rfl⟩
   | opaq cv w u =>
     obtain ⟨rfl, c, ws, q⟩ := hd
     obtain ⟨t, et⟩ := he cv.type (List.mem_cons_self ..)
     obtain ⟨u, eu⟩ := he w (List.mem_cons_of_mem _ (List.mem_cons_self ..))
     obtain ⟨v, ev⟩ := h.cvOk q et
-    exact ⟨_, by unfold declOfF; dsimp only; rw [ev]; simp only [eu]; rfl⟩
+    exact ⟨_, by unfold declOfF; (try dsimp only); rw [ev]; simp only [eu]; rfl⟩
   | ind _ _ _ => exact hd.elim
 
 /-- A record on con-leche's side. -/

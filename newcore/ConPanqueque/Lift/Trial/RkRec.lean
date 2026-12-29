@@ -30,7 +30,7 @@ theorem rkind_wp (w : W) (hK : ∀ kd, RkK w kd → Q kd s) : wp (Nm.l_fe_rkind 
     wp_ite (fun c => wp_pure (f _ _ (by decide) (by decide +kernel) c)) fun _ => wp_ite (fun c => wp_pure (f _ _ (by decide) (by decide +kernel) c)) fun _ => wp_ite (fun c => wp_pure (f _ _ (by decide) (by decide +kernel) c)) fun _ => wp_pure (hK _ fun c => absurd rfl c)
 
 /-- **`fe_record`.** -/
-theorem RdI.record (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hne : l ≠ []) (hp : p = 69793218560 → W8 (Bt s.mem p) 0 ≠ 4189017755953734267) (hn : n ≠ 0) (hN : Nxt R Q l st n)
+theorem RdI.record (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hne : l ≠ []) (hn : n ≠ 0) (hN : Nxt R Q l st n)
     (hS : ∀ S' l' st' p' s' n', n' ≠ 0 → parseLines st' l' n' = parseLines st l n → s'.mem 68719484776 ≠ 0 → RdE R S' l' st' p' s' → Q 0 s') (hI : IndOk R) : RecW C X Q p s := by
   have hA := R.hA
   have hP := R.hP
@@ -44,12 +44,6 @@ theorem RdI.record (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hne : l ≠
     obtain ⟨x, ex, x1⟩ := h.xn
     rw [ex, nw64 (by omega)] at hj
     rw [m1, upd1_ne _ _ (ne_of_toNat (by have := pxA_nat (k := j) (by omega); rw [this, show (68719483496 : W).toNat = 68719483496 from rfl]; omega))])
-  have hp : p = 69793218560 → W8 (Bt s1.mem p) 0 ≠ 4189017755953734267 := fun e => by
-    have b : ∀ k, k < 8 → Bt s1.mem p (0 + k) = Bt s.mem p (0 + k) := fun k hk => by
-      have e := off_nat (p := p) (k := 0 + k) (by omega)
-      have a8 := align8_toNat (p + nw (0 + k))
-      unfold Bt byt; rw [m1, upd1_ne _ _ (ne_of_toNat (by rw [show (68719483496 : W).toNat = 68719483496 from rfl]; omega))]
-    rw [W8_congr b]; exact hp e
   clear m1 f1 h
   have a0 := align8_toNat p
   have a1 : (align8 p + 8).toNat = (align8 p).toNat + 8 := off_nat (p := align8 p) (k := 8) (by omega)
@@ -62,9 +56,7 @@ theorem RdI.record (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hne : l ≠
     rw [show (p + nw 0 : W) = p from BitVec.add_zero _, show (align8 p + nw 0 : W) = align8 p from BitVec.add_zero _] at w
     exact w
   generalize (s1.mem (align8 p) >>> ((p &&& 7) <<< (3 : Nat)).toNat ||| s1.mem (align8 p + 8) <<< (1 : Nat) <<< (63 ^^^ (p &&& 7) <<< (3 : Nat)).toNat) = w at w8 ⊢
-  refine wp_retS (wp_seqS (wp_ite (fun cw => wp_ite (fun _ => bad_call hA hP _) fun c => absurd (w8.symm.trans (congrArg BitVec.toNat cw)) (hp (Decidable.not_not.1 c))) fun _ => wp_pure ?_))
-  refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ite (fun _ => bad_call hA hP _) fun _ => ?_)
-  refine wp_call ((rkind_wp w fun kd hk => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+  refine wp_retS (wp_call ((rkind_wp w fun kd hk => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x))
   refine wp_ite (fun _ => wp_popS (bad_call hA hP _)) fun hk0 => ?_
   obtain ⟨hk1, hk2⟩ := hk hk0
   show wp (PM.popS _ ((Fd C Nm.prog (nm [114, 107, 95, 97, 100, 100]) [p, kd]).call _ _)) _ _ _
@@ -81,7 +73,7 @@ theorem RdI.record (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hne : l ≠
 /-- **The first reading of an input.**  `out` is con-leche's result; if the process was not told to stop, nothing is left. -/
 theorem rd_all {out : Option StateD} (hI : IndOk R) (hend : ∀ S l st p s n, n ≠ 0 → parseLines st l n = out → (s.mem 68719484776 = 0 → l = []) → RdE R S l st p s → Q 0 s) {S : Sm} {l : List UInt8} {st : StateD} {p : W} {s : St σ} {n : Nat} (hn : n ≠ 0) (hp : p ≠ 69793218560)
     (ho : parseLines st l n = out) (h : RdE R S l st p s) : wp (goLine C p) Q X s :=
-  rd_loop (fun S st p s n hn e h => hend S [] st p s n hn e (fun _ => rfl) h) (fun _ _ _ _ _ _ hn hne hp ho hN ⟨_, _, _, _, _, _, _, _, _, h⟩ => h.record hne (fun c => absurd c hp) hn hN (fun S' l' st' p' s' n' q1 q2 q3 q4 => hend S' l' st' p' s' n' q1 (q2.trans ho) (fun c => absurd c q3) q4) hI) l.length S l st p s n (Nat.le_refl _) hn hp ho h
+  rd_loop (fun S st p s n hn e h => hend S [] st p s n hn e (fun _ => rfl) h) (fun _ _ _ _ _ _ hn hne hp ho hN ⟨_, _, _, _, _, _, _, _, _, h⟩ => h.record hne hn hN (fun S' l' st' p' s' n' q1 q2 q3 q4 => hend S' l' st' p' s' n' q1 (q2.trans ho) (fun c => absurd c q3) q4) hI) l.length S l st p s n (Nat.le_refl _) hn hp ho h
 end
 end ConPanqueque.Lift.Front
 

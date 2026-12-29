@@ -59,6 +59,7 @@ structure SynAt (env : Env) (d : Declaration) (env₁ : Env) : Prop where
   nodup : ((declConstants d).map (·.name)).Nodup
   tables : ∀ t ∈ declTables d, ∃ c ∈ declConstants d, c.name = t.structName
   push : env₁ = env.pushDelta (declConstants d) (declTables d)
+  rd : BlkReads d env₁
 
 /-- **The guards of a declaration with a value**, at a name without a special meaning: what a process that only stores the constant must know of it. -/
 def Grd (env : Env) (d : Declaration) : Prop :=
@@ -184,11 +185,11 @@ theorem DeclFacts.new (hd : DeclFacts env d env₁) : ∀ n ci, env₁.find? n =
     rw [ConLeche.Env.find?_name hf, hn] at this; exact nomatch this
 
 theorem DeclFacts.syn (hd : DeclFacts env d env₁) (m : EnvModel V env) (hcov : LfpCover m []) : SynAt env d env₁ :=
-  ⟨fun hN => (declStepS indTier m hcov hN hd.run hd.fresh (DeclFacts.new hd) hd.push).2, hd.fresh, hd.nodup, hd.tables, hd.push⟩
+  ⟨fun hN => (declStepS indTier m hcov hN hd.run hd.fresh (DeclFacts.new hd) hd.push).2, hd.fresh, hd.nodup, hd.tables, hd.push, hd.rd⟩
 
-theorem SynAt.one {c : ConstantInfo} (e1 : declConstants d = [c]) (e2 : declTables d = []) (hf : env.find? c.name = none) (hr : reservedBasisNames.contains c.name = false) :
+theorem SynAt.one {c : ConstantInfo} (e1 : declConstants d = [c]) (e2 : declTables d = []) (hf : env.find? c.name = none) (hr : reservedBasisNames.contains c.name = false) (hb : ∀ block nP, d ≠ .indDecl block nP) :
     SynAt env d (env.consC c) := by
-  refine ⟨fun hN => (PlainStep.cons (c := c) hr).nat hN, fun x hx => ?_, by rw [e1]; exact List.pairwise_singleton _ _, fun t ht => ?_, by rw [e1, e2]; rfl⟩
+  refine ⟨fun hN => (PlainStep.cons (c := c) hr).nat hN, fun x hx => ?_, by rw [e1]; exact List.pairwise_singleton _ _, fun t ht => ?_, by rw [e1, e2]; rfl, fun b n e => absurd e (hb b n)⟩
   · rw [e1] at hx; rw [List.mem_singleton.mp hx]; exact hf
   · rw [e2] at ht; exact nomatch ht
 
@@ -200,9 +201,9 @@ theorem CStep.syn (h : CStep C pins env st d env₁ st₁) (m : EnvModel V env) 
   cases h with
   | old hd => exact DeclFacts.syn (.ofCheck hd) m hcov
   | facts hd => exact DeclFacts.syn hd m hcov
-  | thm hr => obtain ⟨g, -⟩ := C.sound m.normalize hoff hI hr; exact .one (c := thmC _) rfl rfl g.fresh g.unreserved
-  | defn hr => obtain ⟨g, -⟩ := C.sound m.normalize hoff hI hr; exact .one (c := defnC _ _ _) rfl rfl g.fresh g.unreserved
-  | opq hr _ => obtain ⟨g, -⟩ := C.sound m.normalize hoff hI hr; exact .one (c := .axiomInfo _) rfl rfl g.fresh g.unreserved
+  | thm hr => obtain ⟨g, -⟩ := C.sound m.normalize hoff hI hr; exact .one (c := thmC _) rfl rfl g.fresh g.unreserved fun _ _ h => nomatch h
+  | defn hr => obtain ⟨g, -⟩ := C.sound m.normalize hoff hI hr; exact .one (c := defnC _ _ _) rfl rfl g.fresh g.unreserved fun _ _ h => nomatch h
+  | opq hr _ => obtain ⟨g, -⟩ := C.sound m.normalize hoff hI hr; exact .one (c := .axiomInfo _) rfl rfl g.fresh g.unreserved fun _ _ h => nomatch h
   | axm hr g hok =>
     rename_i cv
     have e1 : declConstants (.axiomDecl cv) = [.axiomInfo cv] := by
@@ -212,15 +213,15 @@ theorem CStep.syn (h : CStep C pins env st d env₁ st₁) (m : EnvModel V env) 
         else if cv.name = ConLeche.sorryAxName then [] else [ConstantInfo.axiomInfo cv]) = _
       rcases h with h | h | h | h | h <;>
         rw [ite_eq_right (by rw [h]; decide), ite_eq_right (by rw [h]; decide)]
-    exact .one (c := .axiomInfo _) e1 rfl g.fresh g.unreserved
+    exact .one (c := .axiomInfo _) e1 rfl g.fresh g.unreserved fun _ _ h => nomatch h
   | skip hr hn =>
     rename_i cv
     have e1 : declConstants (.axiomDecl cv) = [] := by
       show (if cv.name = ConLeche.quotSoundName then _ else if cv.name = ConLeche.sorryAxName then [] else _) = _
       rw [ite_eq_right (by rw [hn]; decide), ite_eq_left hn]
-    refine ⟨fun hN => hN, fun c hc => ?_, by rw [e1]; exact List.nodup_nil, fun _ ht => (nomatch ht), push⟩
+    refine ⟨fun hN => hN, fun c hc => ?_, by rw [e1]; exact List.nodup_nil, fun _ ht => (nomatch ht), push, fun _ _ h => nomatch h⟩
     rw [e1] at hc; exact nomatch hc
-  | sem _ hs => exact ⟨hs.nat, hs.fresh, hs.nodup, hs.tables, hs.push⟩
+  | sem _ hs => exact ⟨hs.nat, hs.fresh, hs.nodup, hs.tables, hs.push, hs.rd⟩
 
 /-- A model at which the tables hold extends over the step. -/
 theorem CStep.ext (h : CStep C pins env st d env₁ st₁) (m : EnvModel V env) (hcov : LfpCover m []) (hN : NatFacts env) (hI : C.Inv env m.M st) :

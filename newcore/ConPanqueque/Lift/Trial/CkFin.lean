@@ -74,8 +74,33 @@ variable {V : Type w} [ConLeche.SetTheory V]
 variable {env : Env} {B : BlE} {ns : List Nat} {cv tv : List Expr} {s0 : Level} {cls : List Nat} {Ms : List TargetMajor} {n : Nat} {Er : Nat → Expr}
   {sl0 sl : List ClassSlot} {st0 st : NestState} {fl : Bool} {Rl : Nat → Nat → Expr}
 
+/-- **The block is read**: its constructors, by name, are those of the stream's block, and its recursors read. -/
+theorem blkReads (S : CkS env B ns cv tv s0 cls Ms n Er) (rd : readBlock B.np B.block = .ok (B.shp ns)) (hrr : ∀ ci ∈ blockConstants (ckP B ns cv s0), RecReads (rdF env (ckP B ns cv s0)) ci)
+    (dc : declConstants (.indDecl B.block B.np) = blockConstants (ckP B ns cv s0)) (hct : (B.shc ns cv).members.map (·.ctors) = (B.shp ns).members.map (·.ctors)) (T : List ProjTable) :
+    NM.BlkReads (.indDecl B.block B.np) (env.pushDelta (blockConstants (ckP B ns cv s0)) T) := by
+  rintro block nP e
+  injection e with e1 e2
+  subst e1 e2
+  have ha : (B.shp ns).allCtors = (ckP B ns cv s0).allCtors := by
+    show ((B.shp ns).members.map (·.ctors)).flatten = ((B.shc ns cv).members.map (·.ctors)).flatten
+    rw [hct]
+  refine ⟨⟨B.shp ns, rd, ?_, ?_⟩, fun ci hci => ?_⟩
+  · have h1 := S.ndB
+    have h2 : ((blockCtors (ckP B ns cv s0)).map (·.name)).Nodup := by
+      refine List.Sublist.nodup (List.Sublist.map _ ?_) h1
+      exact (List.sublist_append_right _ _).trans (List.sublist_append_left _ _)
+    have h3 : (blockCtors (ckP B ns cv s0)).map (·.name) = (ckP B ns cv s0).allCtors.map (·.1.name) := by
+      unfold blockCtors BlockShape.ctorGroups BlockShape.allCtors
+      rw [List.flatMap_map, List.map_flatMap, List.map_flatten, List.map_map, List.flatMap_def]
+      congr 1
+      exact List.map_congr_left fun ms _ => by rw [List.map_map]; rfl
+    rw [ha, ← h3]; exact h2
+  · rw [ha]; exact ConLeche.Cached.targetRecPins_grouping S.pin
+  · rw [dc] at hci
+    exact hrr ci hci
+
 /-- **An accepted block.** -/
-theorem blkOut (S : CkS env B ns cv tv s0 cls Ms n Er) (hcv : cv.length = B.tys.length) (rd : readBlock B.np B.block = .ok (B.shp ns)) (hb : BkNm B.block) (hof : OfI env)
+theorem blkOut (S : CkS env B ns cv tv s0 cls Ms n Er) (hcv : cv.length = B.tys.length) (hrr : ∀ ci ∈ blockConstants (ckP B ns cv s0), RecReads (rdF env (ckP B ns cv s0)) ci) (rd : readBlock B.np B.block = .ok (B.shp ns)) (hb : BkNm B.block) (hof : OfI env)
     (m : EnvModel V env) (hoff : OffBase env m.M) (hcov : LfpCover m []) (hN : NatFacts env) (D : CkD V env m.M B ns cv tv s0 sl0 sl cls Ms st0 st fl n Er Rl) :
     ∃ T, blockTables (ckP B ns cv s0) (ckP B ns cv s0).projMembers = some T ∧ EnvWF (env.pushDelta (blockConstants (ckP B ns cv s0)) T) ∧ OfI (env.pushDelta (blockConstants (ckP B ns cv s0)) T) ∧
       ∀ P : EnvModel V env → Prop, (∀ m, P m → CkD V env m.M B ns cv tv s0 sl0 sl cls Ms st0 st fl n Er Rl ∧ (stringName ∈ B.block.map (·.name) → StrCertRows m.M env)) →
@@ -88,6 +113,8 @@ theorem blkOut (S : CkS env B ns cv tv s0 cls Ms n Er) (hcv : cv.length = B.tys.
   have dc : declConstants (.indDecl B.block B.np) = blockConstants (ckP B ns cv s0) := by simp only [declConstants, rd]; exact ec.symm
   have dt : ∀ {T}, blockTables (ckP B ns cv s0) (ckP B ns cv s0).projMembers = some T → declTables (.indDecl B.block B.np) = T := fun {T} h => by
     simp only [declTables, rd]; rw [← et, h]; rfl
+  have hct : (B.shc ns cv).members.map (·.ctors) = (B.shp ns).members.map (·.ctors) := (reduceMembers_inv hd (D.red s0)).2.2.2.2
+  have rds := blkReads S rd hrr dc hct
   have fr : ∀ c ∈ declConstants (.indDecl B.block B.np), env.find? c.name = none := by rw [dc]; exact S.frB
   have nd : ((declConstants (.indDecl B.block B.np)).map (·.name)).Nodup := by rw [dc]; exact S.ndB
   have tn : ∀ t ∈ declTables (.indDecl B.block B.np), t.structName ∈ (declConstants (.indDecl B.block B.np)).map (·.name) := fun t h => (ConLeche.Cached.declTables_sublist (.indDecl B.block B.np)).subset (List.mem_map_of_mem h)
@@ -96,7 +123,7 @@ theorem blkOut (S : CkS env B ns cv tv s0 cls Ms n Er) (hcv : cv.length = B.tys.
   rcases hb with ⟨kind, hit, ok⟩ | hres
   · -- a pinned block
     have hT : blockTables (ckP B ns cv s0) (ckP B ns cv s0).projMembers = some [] := et.trans (blockInstall_pinned hit ok rd).2
-    have H : PinHdr env B.block B.np (B.shp ns) kind (env.pushDelta (blockConstants (ckP B ns cv s0)) []) := ⟨rd, hit, ok, fr, by rw [dc, dt hT]⟩
+    have H : PinHdr env B.block B.np (B.shp ns) kind (env.pushDelta (blockConstants (ckP B ns cv s0)) []) := ⟨rd, hit, ok, fr, by rw [dc, dt hT], rds _⟩
     refine ⟨[], hT, pin_wf m.wf H.ne ok H.inst, ofi hT, fun P _ _ => ?_⟩
     have := SemStep.pinned (V := V) H
     exact { this with step := fun m h1 h2 h3 _ => this.step m h1 h2 h3 trivial }
@@ -107,7 +134,7 @@ theorem blkOut (S : CkS env B ns cv tv s0 cls Ms n Er) (hcv : cv.length = B.tys.
     obtain ⟨T, hT, run, lanes⟩ := ckRun S m hoff hcov hN hr D hcv
     refine ⟨T, hT, ConLeche.Semantics.blockRun_envWF m.wf run, ofi hT, fun P hP hs => ?_⟩
     have H : BlkHdr env B.block B.np (B.shp ns) (env.pushDelta (blockConstants (ckP B ns cv s0)) T) :=
-      ⟨rd, hres, fr, nd, fun t ht => by obtain ⟨c, h1, h2⟩ := List.mem_map.1 (tn t ht); exact ⟨c, h1, h2⟩, by rw [dc, dt hT], fun hN => natFacts_block hN rd hres run⟩
+      ⟨rd, hres, fr, nd, fun t ht => by obtain ⟨c, h1, h2⟩ := List.mem_map.1 (tn t ht); exact ⟨c, h1, h2⟩, by rw [dc, dt hT], fun hN => natFacts_block hN rd hres run, rds _⟩
     have := SemStep.ofBlock (V := V) H
     refine { this with step := fun m h1 h2 h3 h4 => this.step m h1 h2 h3 ?_ }
     obtain ⟨D', str⟩ := hP m h4

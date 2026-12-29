@@ -1,3 +1,4 @@
+import ConPanqueque.Lift.Trial.BkAa
 import ConPanqueque.Lift.Trial.BkMn
 import ConPanqueque.Lift.Trial.BkCc
 import ConPanqueque.Lift.Trial.PbPack
@@ -84,20 +85,10 @@ def Kx.Tmp (x : Kx V G g0 s) (ps : List Name) (n : Nat) : Prop := ∀ j (h : j <
 
 theorem Kx.Nj.w32 {x : Kx V G g0 s} {v : W} {n : Name} (h : x.Nj v n) : v.toNat < 2 ^ 32 := by obtain ⟨k, rfl, hk, -⟩ := h; rw [nw_toNat (by omega)]; omega
 
-theorem Kx.Nj.uniq {x : Kx V G g0 s} {v : W} {n n' : Name} (h : x.Nj v n) (h' : x.Nj v n') : n = n' := by
-  obtain ⟨j, h1, h2, h3⟩ := h
-  obtain ⟨j', h1', h2', h3'⟩ := h'
-  obtain rfl : j = j' := nw_inj (by omega) (by omega) (h1.symm.trans h1')
-  exact h3.symm.trans h3'
-
 theorem Kx.Nj.same {x : Kx V G g0 s} {v v' : W} {n : Name} (h : x.Nj v n) (h' : x.Nj v' n) : v = v' := by
   obtain ⟨j, h1, h2, h3⟩ := h
   obtain ⟨j', h1', h2', h3'⟩ := h'
   rw [h1, h1', x.Q.inv.inj.name _ _ (h3.trans h3'.symm)]
-
-theorem Kx.Le.nj {k : Nat} {Z : W → Prop} {x : Kx V G g0 s} {y : Kx V G g0 s'} (h : x.Le k Z y) {w : W} {n : Name} (hd : x.Nj w n) : y.Nj w n := by
-  obtain ⟨j, h1, h2, h3⟩ := hd
-  exact ⟨j, h1, h2, by rw [h.q.name]; exact h3⟩
 
 /-- The words of the packed blocks. -/
 def PbZ (q : W) : Prop := 301721452544 ≤ q.toNat ∧ q.toNat < 303063629824
@@ -129,8 +120,6 @@ theorem Kx.Le.pb {k : Nat} {x : Kx V G g0 s} {y : Kx V G g0 s'} (h : x.Le k NoW 
 
 theorem Kx.Le.pb32 {k : Nat} {x : Kx V G g0 s} {y : Kx V G g0 s'} (h : x.Le k NoW y) {q : W} (h4 : q.toNat % 4 = 0) (h1 : 301721452544 ≤ q.toNat) (h2 : q.toNat < 303063629824) : ld32 C s'.mem q = ld32 C s.mem q :=
   Memo.ld32_congr h4 (h.pb (by have := align8_toNat q; unfold PbZ; omega))
-
-theorem shl_dist (a b : W) : (a + b) <<< (2 : Nat) = a <<< (2 : Nat) + b <<< (2 : Nat) := BitVec.shiftLeft_add_distrib
 
 /-- **The names are copied.** -/
 theorem Kx.tmpLoop (x : Kx V G g0 s) {ps : List Name} {a w : W} {k : Nat} {r : List W} (hr : r.getD k 0 = a) (h4 : (a + 8).toNat % 4 = 0) (h1 : 301721452544 ≤ (a + 8).toNat) (h2 : (a + 8).toNat < 303063629824) (hw' : ld32 C s.mem (a + 8) = some w) (hw : x.Nms w ps) (hl : ps.length ≤ 64) :

@@ -52,6 +52,12 @@
 #define P_R_PROOF    (PINB + 0x0F8)
 #define P_R_TPIN     (PINB + 0x100)
 #define P_ANON       (PINB + 0x108)
+#define P_OPTP       (PINB + 0x110)
+#define P_AUTOP      (PINB + 0x118)
+#define P_OUTP       (PINB + 0x120)
+#define P_SOUTP      (PINB + 0x128)
+#define P_SYNTAX     (PINB + 0x130)
+#define P_MISSING    (PINB + 0x138)
 #define K_OPAQUE 7        // record kinds beyond the constant kinds (rk_decl_begin / rk_decl_end)
 #define K_QUOT 8
 
@@ -553,7 +559,7 @@ fun fe_r_axiom(p, quot) {
 
 // ---- inductive blocks: fe/4ind.pkt (reader) and src/72_ind*.pk (checker)
 
-// a record line (or the header); returns the start of the next line.  Phase 1 (the whole input is
+// a record line; returns the start of the next line.  Phase 1 (the whole input is
 // read first): the record is validated and saved (rk_add); it is checked in phase 3 (rk_run).
 fun fe_rkind(w) {
   if w == 8879447468613575291 { return RK_THM; }
@@ -574,18 +580,64 @@ fun fe_rread(p, kind) {
 }
 fun fe_record(p) {
   st FE_CUR, p;
-  var w = LDU(p);
-  if w == 4189017755953734267 {
-    if p != INB { return fe_bad(p); }
-    var e = ld64 FE_END; var q = p;
-    while (ld8 q) != 10 { q = q + 1; if q >=+ e { return fe_bad(p); } }
-    st FE_META, 1;
-    return q + 1;
-  }
-  if (ld64 FE_META) == 0 { return fe_bad(p); }
-  var kind = fe_rkind(w);
+  var kind = fe_rkind(LDU(p));
   if kind == 0 { return fe_bad(p); }
   return rk_add(p, kind);
+}
+
+// ---- the header, the first line of a file: {"meta":{..}}.  Its value is read as JSON and not used:
+// an object whose values are strings and objects (lean4export writes no others).
+fun fe_ws(p) {
+  while 1 {
+    var c = ld8 p;
+    if c != 32 { if c != 9 { if c != 13 { break; } } }
+    p = p + 1;
+  }
+  return p;
+}
+fun fe_hstr(p) {
+  if (ld8 p) != 34 { return fe_bad(p); }
+  fe_jstr(p + 1, FE_SCR);
+  return ld64 FE_Q;
+}
+// a member at p, and the blanks after it
+fun fe_hmem(p) {
+  var q = fe_hstr(p); q = fe_ws(q);
+  if (ld8 q) != 58 { return fe_bad(q); }
+  q = fe_ws(q + 1);
+  if (ld8 q) == 123 { q = fe_hobj(q); } else { q = fe_hstr(q); }
+  return fe_ws(q);
+}
+// the object at p: returns the place after it
+fun fe_hobj(p) {
+  var q = fe_ws(p + 1);
+  if (ld8 q) == 125 { return q + 1; }
+  while 1 {
+    q = fe_hmem(q);
+    var c = ld8 q;
+    if c == 125 { break; }
+    if c != 44 { return fe_bad(q); }
+    q = fe_ws(q + 1);
+  }
+  return q + 1;
+}
+fun fe_header(p) {
+  if (LDU(p)) != 4189017755953734267 { return fe_bad(p); }
+  var q = fe_ws(p + 8);
+  if (ld8 q) != 123 { return fe_bad(q); }
+  q = fe_hobj(q); q = fe_ws(q);
+  if (ld8 q) != 125 { return fe_bad(q); }
+  q = fe_ws(q + 1);
+  st FE_META, 1;
+  if q == (ld64 FE_END) { return q; }
+  if (ld8 q) != 10 { return fe_bad(q); }
+  return q + 1;
+}
+// a file: the header, then the lines; an empty one has no lines
+fun fe_file(p) {
+  if p == (ld64 FE_END) { return 0; }
+  var q = fe_header(p);
+  return fe_run(q);
 }
 
 // ---- start-up
@@ -671,7 +723,7 @@ fun fe_winit() {
   fe_wadd(p, 3, 6514034, 0, P_NONEMPTY_REC, 0);
   p = fe_wadd(1, 4, 1702195796, 0, P_TRUE, 0);
   fe_wadd(p, 5, 478661602921, 0, P_TRUE_INTRO, 0);
-  p = fe_wadd(1, 4, 1851876684, 0, P_LEAN, 0);
+  p = fe_wadd(1, 4, 1851876684, 0, P_LEAN, 0); var lean = p;
   fe_wadd(p, 13, 7885595639981372020, 491327875440, P_TRUSTC, 0);
   fe_wadd(p, 9, 7011653147708122482, 116, P_REDNAT, 0);
   fe_wadd(p, 10, 8017081764518585714, 27759, P_REDBOOL, 0);
@@ -682,6 +734,13 @@ fun fe_winit() {
   fe_wadd(1, 3, 7235952, 0, P_R_PIN, 0);
   fe_wadd(1, 5, 439956238960, 0, P_R_PROOF, 0);
   fe_wadd(1, 4, 1852403828, 0, P_R_TPIN, 0);
+  // Lean's type annotations (72_ind6.pk)
+  fe_wadd(1, 8, 7881706585162281071, 0, P_OPTP, 0);
+  fe_wadd(1, 9, 7021781767119205729, 109, P_AUTOP, 0);
+  fe_wadd(1, 8, 7881706585162282351, 0, P_OUTP, 0);
+  fe_wadd(1, 12, 5797387604264314227, 1835102817, P_SOUTP, 0);
+  p = fe_wadd(lean, 6, 132359960557907, 0, P_SYNTAX, 0);
+  fe_wadd(p, 7, 29113321788762477, 0, P_MISSING, 0);
   return 0;
 }
 // every watched name interned (parents come before their children in the list); then the watch

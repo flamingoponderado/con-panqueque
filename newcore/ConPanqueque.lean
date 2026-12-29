@@ -1,1 +1,1 @@
-import ConPanqueque.Lift.Trial.MachThm
+import ConPanqueque.Lift.Trial.MachModel

@@ -1,7 +1,7 @@
 // Inductive blocks: the block's driver (BlockTail.lean `checkBlock`, `checkBlockPass`,
 // `checkBlockTail`), the declared flags (BlockRec.lean `blockFlagsCheck`), the stream's recursors
 // against the generated ones (StreamRecs.lean), the final rows.  (con-leche's reading of the iota
-// equations off the recursors' types, `blockReadsOk`, is not made: no theorem here uses it.)  UNVERIFIED.
+// equations off the recursors' types, `blockReadsOk`, is 72_ind6.pk.)
 
 // ---- the `all` list of a stored family with more than one member (IndCaps.all), kept for
 // nestFrameMates: T_IALL name -> offset of [n, names ..] in the pool IALP (never released)
@@ -336,6 +336,7 @@ fun ind_check_block() {
   // the earlier fields: their scoping follows from the constructor's (checked) type, the structure
   // is stored and has no table: nothing to check here.
   ind_prep();
+  ind_block_reads();
   ind_install();
   return 0;
 }

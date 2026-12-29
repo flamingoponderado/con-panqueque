@@ -131,14 +131,33 @@ there. The sequential theorem `main_pipeline_prelude` is unchanged and still abo
 
 ## The new core
 
-[`mach_main` and `mach_pool`](../newcore/ConPanqueque/Lift/Trial/MachThm.lean) are about the x86-64 machine
-code that Flapjack's compiler returns for the program in [`pancake/nm`](../pancake/nm), the `lean4export`
-reader included. They do not go through con-leche's pure checker. An input `l` is **sound** (`Sound V l`,
-[`PoolRun.lean`](../newcore/ConPanqueque/Lift/Trial/PoolRun.lean)) if con-leche's parser reads it and there
-is a list of declarations `Ds`, containing all of the file's, with
+The theorems about the new core are about the x86-64 machine code that Flapjack's compiler returns for the
+program in [`pancake/nm`](../pancake/nm), the `lean4export` reader included. They do not go through
+con-leche's pure checker.
+
+Their conclusions are those of con-leche's main theorems about a file, `main_json_model` and `main_no_False`
+(`ConLeche/MainTheorem.lean`). [`MachModel.lean`](../newcore/ConPanqueque/Lift/Trial/MachModel.lean) has them
+for one process (`mach_json_model`, `mach_no_False`) and for a pool (`mach_pool_json_model`,
+`mach_pool_no_False`). If the machine with the file `b` in its memory shows the verdict "accepted", then
 
 ```
-Nonempty (EnvModel V (streamEnv Ds)) ∧
+∃ r, parseChunks [b] = .ok r ∧ ∃ model, IsModel V model (· ∈ constantsOf r.decls.toList)
+```
+
+and `jsonWithTheoremFalse [b] → False`. `parseChunks`, `IsModel`, `constantsOf` and `jsonWithTheoremFalse` are
+con-leche's definitions; the files that state them are the same in our fork as in the original. A model in the
+sense of `IsModel` gives one set per constant and list of universe levels such that every constant is a member
+of what its type denotes, every definition is what its value denotes, and every recursor computes by its rules.
+
+They ask for `b.size < USize.size`, because con-leche's reader counts in `USize`. On a 64-bit platform every
+file that the program can take satisfies it (`fits64`).
+
+They follow from [`mach_main` and `mach_pool`](../newcore/ConPanqueque/Lift/Trial/MachThm.lean). An input `l`
+is **sound** (`Sound V l`, [`PoolRun.lean`](../newcore/ConPanqueque/Lift/Trial/PoolRun.lean)) if con-leche's
+parser reads it and there is a list of declarations `Ds`, containing all of the file's, with
+
+```
+(∃ model, IsModel V model (· ∈ constantsOf Ds)) ∧ Nonempty (EnvModel V (streamEnv Ds)) ∧
   ∀ c ∈ (streamEnv Ds).consts, c.toConstantVal.type = .const falseName [] → False
 ```
 

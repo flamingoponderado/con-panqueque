@@ -21,10 +21,10 @@ def FeW (q : W) : Prop := WnW q ∨ WtW q ∨ (∃ x ∈ feCs, q = x.1) ∨ (687
 
 /-- **The front end at its start.** -/
 structure FeI (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop where
-  tab : ∃ A e, NmT C s.mem 80 Kw A e
+  tab : ∃ A e, NmT C s.mem 86 Kw A e
   w0 : s.mem 68719483488 = 0
   cell : ∀ i r, WL[i]? = some r → s.mem r.cell = nw (i + 1)
-  wat : ∀ i, 1 ≤ i → i < 80 → s.mem (nmr i + 8) >>> (48 : Nat) = nw i
+  wat : ∀ i, 1 ≤ i → i < 86 → s.mem (nmr i + 8) >>> (48 : Nat) = nw i
   nd : s.mem 68719476744 = 2147483649
   nnm : s.mem 68719483144 = 1
   nlv : s.mem 68719483152 = 1
@@ -97,7 +97,7 @@ theorem hn_wp {h : W} {vs : List W} {s : St σ} (hA : DomAll C) {k : List W → 
     unfold Nd.limF; rw [ite_eq_right g]; rfl
 
 theorem WnW.num {q : W} (h : WnW q) : q.toNat = 68719476784 ∨ q.toNat = 68719483416 ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719482944) ∨ (172603998208 ≤ q.toNat ∧ q.toNat < 176898965504) ∨ (115964116992 ≤ q.toNat ∧ q.toNat < 119185342464) ∨
-    (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) ∨ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478024) ∨ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647710992) ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) := by
+    (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) ∨ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478024) ∨ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647711040) ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776600) := by
   unfold WnW NmOwn CellW at h
   rcases h with (h | h | h | h) | h | h
   · omega

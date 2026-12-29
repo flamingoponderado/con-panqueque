@@ -34,6 +34,7 @@ noncomputable def ckT1 (C : Ctx) (x : List W) : PM σ SR :=
   ((Nm.l_ind_stream_k C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
   ((Fd C Nm.prog (nm [105, 110, 100, 95, 115, 116, 114, 101, 97, 109, 95, 114, 101, 99, 115]) []).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
   ((Fd C Nm.prog (nm [105, 110, 100, 95, 112, 114, 101, 112]) []).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
+  ((Fd C Nm.prog (nm [105, 110, 100, 95, 98, 108, 111, 99, 107, 95, 114, 101, 97, 100, 115]) []).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
   ((Nm.l_ind_install C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
   PM.pure (SR.retv 0)
 

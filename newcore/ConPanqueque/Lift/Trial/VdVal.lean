@@ -286,7 +286,7 @@ theorem VdOk.block (hv : VdOk C s Ex D pi so rn npd s0 s1 kss x) (h : IbI C F s 
       obtain ⟨w', -, b⟩ := (ru j hj).rh
       unfold ruleOfF; rw [(M.gn a).1, (M.ge b).1]; rfl
   unfold declOfF
-  dsimp only
+  try dsimp only
   rw [hv.valid h M]
   show (do let r ← indBlockOfF nm lv ex D.tys (ordR nm D hv.bnd) D.rcs npd; pure (Sum.inl r)) = _
   unfold indBlockOfF

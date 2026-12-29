@@ -137,7 +137,7 @@ set_option maxRecDepth 20000 in
 theorem Kx.ckSnd (x : Kx V G g0 s) (h : x.CkA pl B ns F cv tv p b s0) (hp : CkAp G.env B) (Y : Gy G) (hfv : ∀ r ∈ B.rcs, r.ty.hasFvar = false) (hr0 : 0 < B.rcs.length) {Q : W → St σ → Prop}
     (hQ : ∀ s1 (y : Kx V G g0 s1) sl0 sl cls Ms st0 st fl n Er Rl, x.Le x.top CkZ y → CkS G.env B ns cv tv s0 cls Ms n Er →
       (∀ m, y.P m → x.P m ∧ (CkAd G.env m.M B ns cv s0 → CkD V G.env m.M B ns cv tv s0 sl0 sl cls Ms st0 st fl n Er Rl)) → y.Phb pl B ns → y.PrS B ns cv (ckP B ns cv s0) (blockIsRec (ckP B ns cv s0)) →
-      AlsR C s1.mem y.Q.fs.atoms.name G.env → (∃ F, y.Im F) → y.Nt → wp ((((Nm.l_ind_install C).call (fun _ => PM.pure (SR.norm [nw B.tys.length])) PM.throw).seqS fun _ => PM.pure (SR.retv 0))) (retQ Q) X s1) :
+      AlsR C s1.mem y.Q.fs.atoms.name G.env → (∃ F, y.Im F) → y.Nt → wp (((Fd C Nm.prog (nm [105, 110, 100, 95, 98, 108, 111, 99, 107, 95, 114, 101, 97, 100, 115]) []).call (fun _ => PM.pure (SR.norm [nw B.tys.length])) PM.throw).seqS fun x => ((Nm.l_ind_install C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun _ => PM.pure (SR.retv 0)) (retQ Q) X s1) :
     wp (ckT1 C [nw B.tys.length]) (retQ Q) X s := by
   have hT := h.pv.ph.ph.tab
   have hnt := hT.ntl; have hnc := hT.ncl; have hnr := hT.nrl; have hnp := h.pv.nc.np
@@ -285,7 +285,7 @@ theorem Kx.ckSnd (x : Kx V G g0 s) (h : x.CkA pl B ns F cv tv p b s0) (hp : CkAp
     rw [← e]; exact d7.nms w2
   refine wp_call ((Kx.genRecChk (g7.no d7) Y (d7.nt u7.nt) n60 (fun n => ff6 n 6 (by decide) (by decide) (by decide)) (fun n => ff6 n 7 (by decide) (by decide) (by decide))
     (fun n c => (ff6 n _ (by omega) (by omega) (by omega)).trans (by unfold memF; rw [ite_eq_right (by omega)])) hp.ndN htd (by omega) hr0 lnE).imp
-    (fun _ s8 ⟨x8, F8, p8, cap8, Er, Rl, ty, el, PB, PV, Yc, Ni, l8, g8, gt8, go8, cl8, pl8, nwR, ndR, _, cvR, rcR, m8⟩ => wp_pure ?_) fun _ _ _ q => wp_throw q)
+    (fun _ s8 ⟨x8, F8, p8, cap8, Er, Rl, ty, el, PB, PV, Yc, Ni, l8, g8, gt8, go8, cl8, pl8, nwR, ndR, ⟨_, pin8⟩, cvR, rcR, m8⟩ => wp_pure ?_) fun _ _ _ q => wp_throw q)
   have xl8 : x7.Le x7.top GzZ x8 := d7.no.trans l8 (Nat.le_refl _)
   have c78 : ∀ q : W, 292057776128 ≤ q.toNat ∧ q.toNat < 292057776480 → s8.mem q = s7.mem q := fun q hq => xl8.ps q (by unfold Pst; omega) fun z => z.sep.2.2.2.2.2 hq
   have hcls : ∀ r, r < B.rcs.length → cls.getD r 0 < Ms.length := fun r hr => by
@@ -374,7 +374,7 @@ theorem Kx.ckSnd (x : Kx V G g0 s) (h : x.CkA pl B ns F cv tv p b s0) (hp : CkAp
       · unfold PrA at hq; right; omega
   · exact
       { nt0 := hnt0, eT := h.pv.ph.ph.eT, eC := h.pv.ph.ph.eC, ndN := hp.ndN, ndC := hp.ndC, bt := hp.bt, bf := hp.bf, frT := hp.frT, frC := hp.frC, op := h.pv.nc.op, ins := h.pv.nc.ins
-        nwC := nwC, nwR := nwR, ndR := ndR, cvR := cvR, rcR := rcR, kk := kk, clb := hcls, flg := flg, tbs := fun i hi => (prs.mb i hi).tbs }
+        nwC := nwC, nwR := nwR, ndR := ndR, cvR := cvR, rcR := rcR, kk := kk, clb := hcls, flg := flg, tbs := fun i hi => (prs.mb i hi).tbs, pin := pin8 }
   · obtain ⟨a10, a8, a7, a5, a4, a3, a2, a1⟩ := pm m hm
     refine ⟨d0.p m (m1 m a1).1, fun D => ?_⟩
     exact

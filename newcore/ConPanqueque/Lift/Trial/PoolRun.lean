@@ -2,6 +2,7 @@ import ConPanqueque.Lift.Trial.PoolFfi
 import ConPanqueque.Lift.Trial.VMain
 import ConPanqueque.Lift.Trial.BkMw
 import ConPanqueque.NM.Gate
+import ConPanqueque.NM.Records
 
 /-!
 # Trial: a pool of processes
@@ -22,9 +23,9 @@ open NM NM.L2
 universe w
 variable {V : Type w} [SetTheory V] {σ : Type}
 
-/-- **What an accepted input satisfies**: con-leche's parser reads it, and there is a stream with all its declarations whose environment has a model and no constant of type `False`. -/
+/-- **What an accepted input satisfies**: con-leche's parser reads it (its first line is a header, the rest are records), and there is a stream with all its declarations whose records have a model (`IsModel`, con-leche's own statement); the environment of the stream has a model too (`EnvModel`), and no constant of type `False`. -/
 def Sound (V : Type w) [SetTheory V] (l : List UInt8) : Prop :=
-  ∃ (st : StateD) (n : Nat) (Ds : List Declaration), n ≠ 0 ∧ parseLines StateD.init (bodyL l) n = some st ∧ (∀ D ∈ st.decls, D ∈ Ds) ∧
+  ∃ (st : StateD) (Ds : List Declaration), parseLines StateD.init l 0 = some st ∧ (∀ D ∈ st.decls, D ∈ Ds) ∧ (∃ model, IsModel V model (· ∈ constantsOf Ds)) ∧
     Nonempty (EnvModel V (streamEnv Ds)) ∧ ∀ c ∈ (streamEnv Ds).consts, c.toConstantVal.type = .const falseName [] → False
 
 /-- The record checkers' answers are as the model of the pool asks. -/
@@ -71,7 +72,7 @@ theorem run_one (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
   have qP : QuietM (Nm.l_prep C : PM σ W) := F_quiet prog_noVd (by decide) (Nm.F_prep hctx)
   dsimp only [Nm.l_run, Nm.s_run]
   rw [Fd_prep hctx, Fd_rk_run_all hctx]
-  refine wp_retS (wp_seqS (wp_call ((wp_eqn (prep_wp (s := s.dec) hctx hA hS (fun _ _ => hE _ _) (fun _ => hE _ _) hm hf)).imp (fun a t ⟨⟨R', _, _, _, _, _, _, _, _, _, _, _, z⟩, e⟩ => ?_) fun _ _ _ x => wp_throw x)))
+  refine wp_retS (wp_seqS (wp_call ((wp_eqn (prep_wp (s := s.dec) hctx hA hS (fun _ _ => hE _ _) (fun _ => hE _ _) hm hf)).imp (fun a t ⟨⟨R', _, _, _, _, _, _, _, _, _, _, _, _, z⟩, e⟩ => ?_) fun _ _ _ x => wp_throw x)))
   have et := hsame a t e
   have eo : t.ffi.oracle = s.ffi.oracle := by have := qP s.dec; rw [e] at this; exact this.1
   have r1 : Rdy R f T 5 n Dx st t.dec := hR.ffi (s' := t.dec) et z.iv.dropOk z.iv.kpF
@@ -166,7 +167,7 @@ theorem pool_sound {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (h
   -- one that has read the whole input
   obtain ⟨p1, hp1, f1⟩ := hN.one
   obtain ⟨k1, a1, t0, e0⟩ := prep p1 hp1
-  obtain ⟨R, f, T, n, Dx, st, l1, c1, c0, hpa, hl1, hc, hR⟩ := prd _ _ _ _ e0
+  obtain ⟨R, f, T, n, Dx, st, l1, c1, c0, hhd, hpa, hl1, hc, hR⟩ := prd _ _ _ _ e0
   obtain ⟨M1, F1⟩ := hP.full p1 f1
   -- what it has announced; that is known of it even if its positions are bad: it has passed the call
   have ann0 : Ann C (fun b r => r = K b) (SpwP M0 F0) t0.mem 5 n := by
@@ -201,7 +202,7 @@ theorem pool_sound {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (h
     · -- it has read a part: its order is the beginning of the common one
       obtain ⟨F2, F3⟩ := hP.part p fp
       obtain ⟨k2, a2, t2, e2⟩ := prep p hp
-      obtain ⟨R2, f2, T2, n2, Dx2, st2, l2, c2, -, hpb, -, hc2, hR2⟩ := prd _ _ _ _ e2
+      obtain ⟨R2, f2, T2, n2, Dx2, st2, l2, c2, -, -, hpb, -, hc2, hR2⟩ := prd _ _ _ _ e2
       have dp := decls_pre (hpb.trans hpa)
       have hn2 := hR2.num; have hn := hR.num
       have pre : Ann C (fun b r => r = K b) (SpwP (M p) (F p)) t2.mem 5 n2 → (M p).toNat ≤ M0.toNat ∧ ∀ i, i < (M p).toNat → ordOf C T2 t2.mem i = ord i := fun ⟨hK2, v, hv, hM2, hF2⟩ => by
@@ -262,7 +263,7 @@ theorem pool_sound {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (h
     have := pfx_get (ord := ord) hi
     have h := all i _ this.1; rwa [this.2] at h
   -- every declaration has a position
-  refine ⟨st, 1, _, by decide, hpa, ?_, all_good all⟩
+  refine ⟨st, _, (parse_hd hhd _).trans hpa, ?_, good_isModel all, all_good all⟩
   by_cases hF : F0 = 1
   · -- the order is the input's: it has them all
     have s0 := srt0 hF

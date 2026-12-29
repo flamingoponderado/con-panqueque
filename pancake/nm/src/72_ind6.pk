@@ -1,0 +1,253 @@
+// The recursors' iota equations read off their own types (con-leche Kernel/Inductives/IotaRead.lean,
+// `blockReadsOk`): the i-th minor premise of the motive that a recursor's type applies states the
+// fields, the indices, the levels and the parameters that the type of the i-th rule's constructor has.
+// It is asked before the block is installed: a constructor is one of the block's or a stored one.
+
+// constructor c: its type (0: c is none); its level parameters (a list) in I_R0, its parameters' number in I_R1,
+// 1 in I_R2 if it is the block's
+fun ind_ctor_of(c) {
+  var j = ind_tget(c, 9);
+  j = j - 1;
+  if j <+ (ld64 I_NC) { if (IC(j, 0)) == c {
+    if IC(j, 48) { st I_R0, ld64 I_LPS; st I_R1, ld64 I_NPD; st I_R2, 1; return IC(j, 4); }
+  } }
+  if (CKIND(c)) != K_CTOR { return 0; }
+  st I_R0, CLPS(c); st I_R1, CCNP(c); st I_R2, 0;
+  return CTY(c);
+}
+// [iotaPartsAt]: the nf field domains at out and the conclusion after them (0: not of this shape); the
+// constructor's type ty at the levels us, its np parameters instantiated by the nodes at ps
+fun ind_ctor_parts(ty, np, ps, nf, out) {
+  var b = xo_strip(N_PI, np, ty, 0);
+  if b == 0 { return 0; }
+  var rev = xalloc((np + 1) << 2); var j = 0;
+  while j <+ np { st32 rev + (j << 2), ld32 (ps + (((np - 1) - j) << 2)); j = j + 1; }
+  b = xo_instl(b, rev, np);
+  return xo_strip(N_PI, nf, b, out);
+}
+// the n nodes at ps are the first variables of a prefix of rp binders
+fun ind_own_params(ps, n, rp) {
+  if n >+ rp { return 0; }
+  var j = 0;
+  while j <+ n {
+    var a = ld32 (ps + (j << 2));
+    if (NTAG(a)) != N_BVAR { return 0; }
+    if (NA(a)) != ((rp - 1) - j) { return 0; }
+    j = j + 1;
+  }
+  return 1;
+}
+// the indices: the first n arguments of the minor premise's conclusion a, behind its m induction
+// hypotheses and lifted, are those of the constructor's conclusion b behind np parameters
+fun ind_same_idx(a, b, n, np, m, lift, nf) {
+  var na = xo_nargs(a); var nb = xo_nargs(b);
+  if nb != (np + n) { return 0; }
+  if na <+ n { return 0; }
+  var j = 0;
+  while j <+ n {
+    var x = ix_arg(a, na, j); x = ix_drop_vars(x, m); x = xo_lift(x, lift, nf);
+    var y = ix_arg(b, nb, np + j);
+    if x != y { return 0; }
+    j = j + 1;
+  }
+  return 1;
+}
+// [listRel Expr.lvlEq]
+fun ind_lvleq_all(p, q, n) {
+  var j = 0;
+  while j <+ n {
+    var e = ix_lvleq(ld32 (p + (j << 2)), ld32 (q + (j << 2)));
+    if e == 0 { return 0; }
+    j = j + 1;
+  }
+  return 1;
+}
+// ---- Lean's type annotations
+// [annIdent find? n _], the common part: the body under the binder of the definition n's value `fun (_ : Sort p) => _`; 0 if it is
+// not of this form
+fun ind_ann_body(n) {
+  if (CKIND(n)) != K_DEFN { return 0; }
+  if (CNLPS(n)) != 1 { return 0; }
+  var v = CVAL(n);
+  if (NTAG(v)) != N_LAM { return 0; }
+  var s = NA(v);
+  if (NTAG(s)) != N_SORT { return 0; }
+  var l = lv_mk(L_PARAM, LLAT(CLPS(n), 0), 0);
+  if (NA(s)) != l { return 0; }
+  return NB(v);
+}
+// [annWitness find? d], for Lean.Syntax only
+fun ind_ann_witness(d) {
+  if (NTAG(d)) != N_CONST { return 0; }
+  if (NB(d)) != 0 { return 0; }
+  if (NA(d)) != (ld64 P_SYNTAX) { return 0; }
+  var m = ld64 P_MISSING;
+  if (CKIND(m)) == 0 { return 0; }
+  if (CTY(m)) != d { return 0; }
+  return (CNLPS(m)) == 0;
+}
+fun ind_ann1(n) {
+  var b = ind_ann_body(n);
+  if b == 0 { return 0; }
+  if (NTAG(b)) != N_BVAR { return 0; }
+  return (NA(b)) == 0;
+}
+fun ind_ann2(n) {
+  var b = ind_ann_body(n);
+  if b == 0 { return 0; }
+  if (NTAG(b)) != N_LAM { return 0; }
+  var x = NB(b);
+  if (NTAG(x)) != N_BVAR { return 0; }
+  if (NA(x)) != 1 { return 0; }
+  var d = NA(b);
+  if (NTAG(d)) == N_BVAR { return (NA(d)) == 0; }
+  return ind_ann_witness(d);
+}
+// [annEq find? s c]
+fun ind_ann_eq(s, c) {
+  while 1 {
+    var e = ix_lvleq(s, c);
+    if e { return 1; }
+    if (NTAG(c)) != N_APP { return 0; }
+    var f = NA(c);
+    if (NTAG(f)) == N_APP {
+      var h = NA(f);
+      if (NTAG(h)) != N_CONST { return 0; }
+      if (LLLEN(NB(h))) != 1 { return 0; }
+      var n = NA(h);
+      if n != (ld64 P_OPTP) { if n != (ld64 P_AUTOP) { return 0; } }
+      e = ind_ann2(n);
+      if e == 0 { return 0; }
+      c = NB(f);
+    } else {
+      if (NTAG(f)) != N_CONST { return 0; }
+      if (LLLEN(NB(f))) != 1 { return 0; }
+      var n = NA(f);
+      if n != (ld64 P_OUTP) { if n != (ld64 P_SOUTP) { return 0; } }
+      e = ind_ann1(n);
+      if e == 0 { return 0; }
+      c = NB(c);
+    }
+  }
+  return 0;
+}
+// [listRel (annEq find?)]
+fun ind_ann_all(p, q, n) {
+  var j = 0;
+  while j <+ n {
+    var e = ind_ann_eq(ld32 (p + (j << 2)), ld32 (q + (j << 2)));
+    if e == 0 { return 0; }
+    j = j + 1;
+  }
+  return 1;
+}
+// [paramsAnnEq]: the first np binder domains of the types a and b
+fun ind_ann_params(a, b, np) {
+  var p = xalloc((np + 1) << 2); var x = xo_strip(N_PI, np, a, p);
+  if x == 0 { return 0; }
+  var q = xalloc((np + 1) << 2); x = xo_strip(N_PI, np, b, q);
+  if x == 0 { return 0; }
+  return ind_ann_all(p, q, np);
+}
+// ---- the rules
+// the n domains at p, each under those before it, lifted
+fun ind_lift_doms(p, n, lift) {
+  var j = 0;
+  while j <+ n { var a = p + (j << 2); var x = xo_lift(ld32 a, lift, j); st32 a, x; j = j + 1; }
+  return 0;
+}
+// [ruleReadsB] of the rule at rl of recursor r, whose minor premise has the type d with lift prefix
+// binders from it on; the major premise's type has the levels us and the np parameters at ps
+fun ind_rule_reads(r, rl, d, lift, us, ps, np) {
+  var nf = ld32 (rl + 4); var rp = IRP(r); var nidx = (IMI(r)) - rp;
+  // [iotaPartsOf]
+  var fa = xalloc((nf + 1) << 2);
+  var a = xo_strip(N_PI, nf, d, fa);
+  if a == 0 { return 0; }
+  ind_lift_doms(fa, nf, lift);
+  // [iotaPartsAt]
+  var ty = ind_ctor_of(ld32 rl);
+  if ty == 0 { return 0; }
+  var lps = ld64 I_R0; var cnp = ld64 I_R1; var own = ld64 I_R2;
+  if cnp != np { return 0; }
+  if (LLLEN(us)) != (LLLEN(lps)) { return 0; }
+  var plain = (IR(r, 52)) <+ (ld64 I_NT);
+  if plain {
+    if own == 0 { return 0; }
+    if us != (ld64 I_LPSLV) { return 0; }
+    var o = ind_own_params(ps, np, rp);
+    if o == 0 { return 0; }
+  }
+  ty = xo_instlv(ty, lps, us);
+  var fb = xalloc((nf + 1) << 2);
+  var b = ind_ctor_parts(ty, np, ps, nf, fb);
+  if b == 0 { return 0; }
+  // [iotaPartsRel]
+  var m = ix_pi_count(a); a = ix_pi_result(a);
+  var ok = ind_same_idx(a, b, nidx, np, m, lift, nf);
+  if ok == 0 { return 0; }
+  ok = ind_lvleq_all(fa, fb, nf);
+  if ok { return 1; }
+  if plain == 0 { return 0; }
+  ok = ind_ann_params(IR(r, 4), ty, np);
+  if ok == 0 { return 0; }
+  return ind_ann_all(fa, fb, nf);
+}
+// binder q's type d is a minor premise of the motive at position mot  [minorsOf]
+fun ind_is_minor(d, q, mot) {
+  if q <=+ mot { return 0; }
+  var n = ix_pi_count(d); var h = ix_pi_result(d); h = xo_fn(h);
+  if (NTAG(h)) != N_BVAR { return 0; }
+  return (NA(h)) == (n + ((q - 1) - mot));
+}
+// [recReadsOk] of recursor r
+fun ind_rec_reads(r) {
+  var nrl = IR(r, 36);
+  if nrl == 0 { return 0; }
+  var rp = IRP(r); var nidx = (IMI(r)) - rp;
+  // [iotaFrame]
+  var pre = xalloc((rp + 1) << 2);
+  var b = xo_strip(N_PI, rp, IR(r, 4), pre);
+  if b == 0 { throw Err E_IND; }
+  var doms = xalloc((nidx + 2) << 2);
+  b = xo_strip(N_PI, nidx + 1, b, doms);
+  if b == 0 { throw Err E_IND; }
+  b = xo_fn(b);
+  if (NTAG(b)) != N_BVAR { throw Err E_IND; }
+  if (rp + nidx) <+ (NA(b)) { throw Err E_IND; }
+  var mot = (rp + nidx) - (NA(b));
+  // the levels and the parameters of the major premise's type
+  var maj = ld32 (doms + (nidx << 2));
+  var h = xo_fn(maj);
+  if (NTAG(h)) != N_CONST { throw Err E_IND; }
+  var np = xo_nargs(maj);
+  var ps = xalloc((np + 1) << 2);
+  xo_args(maj, ps);
+  if np <+ nidx { throw Err E_IND; }
+  np = np - nidx;
+  { var j = 0;
+    while j <+ np { var a = ps + (j << 2); var x = ix_drop_vars(ld32 a, nidx); st32 a, x; j = j + 1; } };
+  // the minor premises
+  var q = 0; var i = 0;
+  while q <+ rp {
+    var d = ld32 (pre + (q << 2));
+    var y = ind_is_minor(d, q, mot);
+    if y { if i <+ nrl {
+      var ok = ind_rule_reads(r, IRL + (((IR(r, 32)) + i) << 4), d, rp - q, NB(h), ps, np);
+      if ok == 0 { throw Err E_IND; }
+      i = i + 1;
+    } }
+    q = q + 1;
+  }
+  if i <+ nrl { throw Err E_IND; }
+  return 0;
+}
+// [blockReadsOk]
+fun ind_block_reads() {
+  // the block's constructors by name
+  { var g = IPLA(ld64 I_ALLC); var n = ld64 I_NALLC; var k = 0;
+    while k <+ n { var j = ld32 (g + (k << 2)); ind_tput(IC(j, 0), 9, j + 1); k = k + 1; } };
+  { var nr = ld64 I_NR; var r = 0;
+    while r <+ nr { ind_rec_reads(r); r = r + 1; } };
+  return 0;
+}

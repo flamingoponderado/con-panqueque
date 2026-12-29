@@ -96,7 +96,7 @@ theorem Kx.genRecChk {x : Kx V G g0 s} (h : x.GnB pl B ns F cv p cap es tv s0 b 
     (hnd : B.names.Nodup) {tds : List (Nat × Expr)} (htd : tv = fvL tds) (hnl : tv.length < 65536) (hr0 : 0 < B.rcs.length) (hes : es.length < 2 ^ 27) :
     wp (Nm.l_ind_gen_rec_check C) (fun _ s' => ∃ (y : Kx V G g0 s') (F' : Name → Nat → W) (p' : W) (cap' : Nat) (Er : Nat → Expr) (Rl : Nat → Nat → Expr) (ty : Nat → Expr) (el : Level) (PB PV : List Expr) (Y : Nat → ClassCtor) (Ni : Nat → Nat × List (Nat × Nat)), x.Le x.top GzZ y ∧
       y.GnB pl B ns F' cv p' cap' (es ++ rcE B Er B.rcs.length) tv s0 b sl0 sl cls Ms nb H st l t ∧ y.GnT Ms sl ty el PB cls PV B.names tv st.ctorNfs.toList Y Ni ∧ y.GnO B Ms cls Er Rl ∧ CLp C s'.mem (B.rcs.length - 1) ∧ PB.length = tv.length + sl.length ∧
-      (∀ r, r < B.rcs.length → ∀ e ∈ es, e.nm ≠ (B.rcD r).nm) ∧ ((List.range B.rcs.length).map fun r => (B.rcD r).nm).Nodup ∧ allcN B.gm B.cts.length B.tys.length = List.range B.cts.length ∧ (∀ r, r < B.rcs.length → CvS G.env (B.rcD r).nm (B.rcD r).lps (B.rcD r).ty) ∧
+      (∀ r, r < B.rcs.length → ∀ e ∈ es, e.nm ≠ (B.rcD r).nm) ∧ ((List.range B.rcs.length).map fun r => (B.rcD r).nm).Nodup ∧ (allcN B.gm B.cts.length B.tys.length = List.range B.cts.length ∧ targetRecPins (m := CheckM) ((B.shc ns cv).withSort s0) B.block = .ok ()) ∧ (∀ r, r < B.rcs.length → CvS G.env (B.rcD r).nm (B.rcD r).lps (B.rcD r).ty) ∧
       (∀ r, r < B.rcs.length → RcC (B.rcD r).lps (Er r) ∧ (B.rcD r).rp = PB.length ∧ ∀ a ∈ B.lps, a ∈ (B.rcD r).lps) ∧ ∀ m, y.P m → x.P m ∧ (∀ r, r < B.rcs.length → CvQ G.env m.M (qC es) (qT es) (B.rcD r).lps (B.rcD r).ty) ∧ ∀ env', Stg (qC es) (qT es) G.env env' B.lps → EnvX G.env env' → (∀ r, r < B.rcs.length → env'.find? (B.rcD r).nm = none) → (∀ M ∈ Ms, M.pfvs = tv) →
         (∀ (i c : Nat) K ihs, sl[i]? = some (.minor c K ihs) → LnEnv env' K (Ms.getD c default).ctors) →
         genRecCheck (semOps V G.env m.M s0) (mkFEnv env') ((B.shc ns cv).withSort s0) nb tv st.ctorNfs.toList ⟨sl0, cls⟩ Ms B.block = .ok (outL B tv st.ctorNfs.toList Ms cls Er Rl) ∧ ∀ r, r < B.rcs.length → TyLane (semOps V G.env m.M s0) env' tv.length PB.length (Er r)) X s := by
@@ -240,7 +240,7 @@ theorem Kx.genRecChk {x : Kx V G g0 s} (h : x.GnB pl B ns F cv p cap es tv s0 b 
     split at h1
     · rw [ite_eq_left (by assumption)]; exact beq_iff_eq.1 h1
     · rw [ite_eq_right (by assumption)]; exact beq_iff_eq.1 h1
-  refine ⟨z, F4, p2, _, Er, Rl, ty, el, PB, PV, Y, Ni, xz, hu.lz uz fun q z => z.gz, tu.mv uz fun q z => .inr z, ⟨fun r hr => ?_, fun r hr => ⟨(z3 r hr).1, (z3 r hr).2.1, fun j' hj' => (hRl r j' hr hj').imp fun w' h => ⟨h.1, h.2.1⟩⟩⟩, cz, hPl, u6, a5, a6, e3, fun r hr => ⟨(j2 r hr).2.cl, (j2 r hr).2.rp, fun a ha => ?_⟩, fun m hm => ?_⟩
+  refine ⟨z, F4, p2, _, Er, Rl, ty, el, PB, PV, Y, Ni, xz, hu.lz uz fun q z => z.gz, tu.mv uz fun q z => .inr z, ⟨fun r hr => ?_, fun r hr => ⟨(z3 r hr).1, (z3 r hr).2.1, fun j' hj' => (hRl r j' hr hj').imp fun w' h => ⟨h.1, h.2.1⟩⟩⟩, cz, hPl, u6, a5, ⟨a6, pin⟩, e3, fun r hr => ⟨(j2 r hr).2.cl, (j2 r hr).2.rp, fun a ha => ?_⟩, fun m hm => ?_⟩
   · obtain ⟨⟨w', b1, b2⟩, -⟩ := j2 r hr
     have hr' : r < 16384 := by omega
     have hrn := rxN_nat (r := r) (by omega)

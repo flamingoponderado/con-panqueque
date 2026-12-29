@@ -43,13 +43,22 @@ An accepted input cannot contain a proof of `False`, assuming a set theory of th
 Lean is known to need. This section states that claim and how far down it currently reaches.
 It is kept current with the proofs.
 
-**The statement.** If the checker accepts a stream of declarations `ds`, then
+**The statement.** For the new core it has the form of con-leche's main theorems (`main_json_model` and
+`main_no_False`). If the checker accepts the file `b`, then
 
-- the resulting environment has a model in the set universe `V`
-  (`Nonempty (EnvModel V (streamEnv ds))`), and
-- no constant of it (theorem, definition or axiom) has type `False`.
+- con-leche's reader reads it, and its records have a model in every set theory `V`:
 
-The second part follows from the first: the model interprets `False` as the empty set.
+  ```
+  ∃ r, parseChunks [b] = .ok r ∧ ∃ model, IsModel V model (· ∈ constantsOf r.decls.toList)
+  ```
+
+  `IsModel` is con-leche's definition: one set per constant and list of universe levels, under which every
+  constant is a member of what its type denotes, every definition is what its value denotes, and every
+  recursor computes by its rules;
+- it is not a file that declares a theorem of type `False` (`jsonWithTheoremFalse [b] → False`).
+
+These conclusions are con-leche's, word for word. The hypothesis is not: con-leche's theorems speak of its
+own program giving exit code 0, and these speak of the compiled machine code showing the verdict "accepted".
 
 **Which axioms.** The input does not choose its axioms. An axiom record is installed only if
 it is one of:
@@ -73,7 +82,7 @@ use only `propext`, `Classical.choice` and `Quot.sound`.
 | checker | theorem | level |
 |---|---|---|
 | con-leche port | [`main_pipeline_prelude`, `main_pipeline_pool`](docs/SOUNDNESS.md) | the Pancake program, in Flapjack's semantics of Pancake: con-leche's pure checker accepts what it accepts. con-leche's own theorem then gives the model. That the compiled binary behaves like the program is an assumption here ([docs/SOUNDNESS.md](docs/SOUNDNESS.md), A4). The model is stated as a theorem in this repository only for an earlier version of the program ([`main_model`](ConPanqueque/Start/Model.lean)) |
-| new core, the program ([pancake/nm](pancake/nm)) | [`mach_main`, `mach_pool`](newcore/ConPanqueque/Lift/Trial/MachThm.lean) | the compiled machine code, for one process and for a pool, through Flapjack's compiler theorem, under the assumptions listed below |
+| new core, the program ([pancake/nm](pancake/nm)) | [`mach_json_model`, `mach_no_False`, `mach_pool_json_model`, `mach_pool_no_False`](newcore/ConPanqueque/Lift/Trial/MachModel.lean) | the compiled machine code, for one process and for a pool, through Flapjack's compiler theorem, under the assumptions listed below |
 | new core, the model | `NM.nm_model`, `NM.nm_modelS` ([newcore/ConPanqueque/NM](newcore/ConPanqueque/NM)) | the Lean model of the machine only |
 | new core, flat-memory layer | `NM.L2.nm_modelL2` ([newcore/ConPanqueque/NM/L2](newcore/ConPanqueque/NM/L2)) | a machine over hash-consed flat stores and tables that simulates the Lean model rule for rule. No part of that machine is a hypothesis any more; the theorem still assumes contracts for six services (levels, instantiation, literals) and facts the input reader must establish, listed in [docs/new-machine/L2-ARCH.md](docs/new-machine/L2-ARCH.md) §11. It is a statement about a Lean definition. The proofs in [newcore/ConPanqueque/Lift](newcore/ConPanqueque/Lift) close these assumptions |
 
@@ -81,7 +90,10 @@ use only `propext`, `Classical.choice` and `Quot.sound`.
 [newcore/ConPanqueque/Lift](newcore/ConPanqueque/Lift) and [newcore/ConPanqueque/NM](newcore/ConPanqueque/NM). They are complete, but
 nobody has reviewed them. They build under Lean v4.37.0 without `sorry` and use only `propext`,
 `Classical.choice` and `Quot.sound`. The
-two end theorems speak about the behaviours of Flapjack's x86-64 model running the compiled program:
+theorems speak about the behaviours of Flapjack's x86-64 model running the compiled program. `mach_json_model`
+and `mach_no_False` are the statement above for one process, `mach_pool_json_model` and `mach_pool_no_False`
+for a pool of processes. They follow from two theorems that say a little more
+([`MachThm.lean`](newcore/ConPanqueque/Lift/Trial/MachThm.lean)):
 
 - `mach_main`, for one process: no behaviour is a failure, and if a verdict "accepted" is among its
   events, the input is sound;
@@ -89,11 +101,14 @@ two end theorems speak about the behaviours of Flapjack's x86-64 model running t
   some process that shows "accepted" was told that the position is its own, the input is sound.
 
 "The input is sound" means: con-leche's parser reads the file, and there is a stream of declarations
-that contains all of the file's, whose environment has a model in `V` and no constant of type
-`False`.
+that contains all of the file's (the built-in ones are added), whose records have a model in the sense of
+`IsModel`, and whose environment has a model (`EnvModel`) and no constant of type `False`.
 
 What these theorems assume, beyond the set theory:
 
+- **The size of the file.** It is smaller than the address space of the platform on which con-leche's reader
+  is meant (`b.size < USize.size`). On a 64-bit platform every file that fits the program's input buffer
+  (about 17 GB) is; this is proved (`fits64`).
 - **The text is the one that was proved.** The theorem takes as hypotheses that the compiler's
   parser reads the program text as the declarations the proof is about, and that the compiler
   returned the code (for some table of register colourings and some table of layout hints: the theorem

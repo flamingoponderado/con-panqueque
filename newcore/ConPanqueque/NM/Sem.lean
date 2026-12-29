@@ -2,6 +2,7 @@ import ConLeche.Model.Fold
 import ConLeche.Model.IndTier
 import ConLeche.Model.Rules.Motive
 import ConLeche.Model.Rules.UnitSound
+import ConLeche.Verify.IsModelRecords
 
 /-!
 # NM/Sem: the new core's semantic layer against con-leche's set model
@@ -253,6 +254,20 @@ theorem axiomStepSem (m : EnvModel V env) (hcov : LfpCover m []) {cv : ConstantV
   · exact axiomConsSem m hcov g rows (trustCompiler_leafMem m h) hnr
   · exact axiomConsSem m hcov g rows (ofReduce_leafMem m h hor) hnr
 
+/-- **A block is read, and its recursors read** (con-leche's `RecReads`: each rule's equation can be read off the recursor's type) at the environment after it.  Nothing at any other record. -/
+def BlkReads (d : Declaration) (env₂ : Env) : Prop :=
+  ∀ block nP, d = .indDecl block nP → BlockRead nP block ∧ ∀ ci ∈ declConstants d, RecReads env₂.find? ci
+
+/-- con-leche's own check has the rule. -/
+theorem BlkReads.ofCheck {pins : List NatOpPinSet} {env env₂ : Env} {d : Declaration}
+    (h : checkDecl .verified (pureOps .verified) pins env d = .ok env₂) : BlkReads d env₂ := by
+  rintro block nP rfl
+  have hb := ConLeche.Cached.checkDecl_blockRead h
+  refine ⟨hb, fun ci hci cv mI rP isK rules hcr => ?_⟩
+  obtain ⟨p, hp, -⟩ := hb
+  simp only [declConstants, hp] at hci
+  exact blockReadsOk_reads (ConLeche.Cached.checkDecl_blockReadsOk h hp) ci (ConLeche.Cached.blockConstants_rec hci hcr) cv mI rP isK rules hcr
+
 /-- **What con-leche's step needs to know of a record**: the declaration's run facts, and what it
 pushes.  `checkDecl` gives them (`DeclFacts.ofCheck`); a record kind checked by stored-data tests
 alone gives them directly (`DeclFacts.quot`). -/
@@ -262,6 +277,7 @@ structure DeclFacts (env : Env) (d : Declaration) (env₂ : Env) : Prop where
   nodup : ((declConstants d).map (·.name)).Nodup
   tables : ∀ t ∈ declTables d, ∃ c ∈ declConstants d, c.name = t.structName
   push : env₂ = env.pushDelta (declConstants d) (declTables d)
+  rd : BlkReads d env₂
 
 /-- The records con-leche's checker accepts. -/
 theorem DeclFacts.ofCheck {pins : List NatOpPinSet} {env₂ : Env} {d : Declaration}
@@ -273,6 +289,7 @@ theorem DeclFacts.ofCheck {pins : List NatOpPinSet} {env₂ : Env} {d : Declarat
     let ⟨cv, caps, hc, hn⟩ := ConLeche.Cached.declTables_former ht
     ⟨.indInfo cv caps, hc, hn⟩
   push := ConLeche.Cached.checkDecl_pushes h
+  rd := .ofCheck h
 
 /-- **A quotient record**: stored-data tests only. -/
 theorem DeclFacts.quot {k : ConLeche.QuotKind} {cv : ConstantVal} {env₂ : Env}
@@ -283,6 +300,7 @@ theorem DeclFacts.quot {k : ConLeche.QuotKind} {cv : ConstantVal} {env₂ : Env}
   nodup := List.pairwise_singleton _ _
   tables := fun _ ht => nomatch ht
   push := h.2.2.2.2
+  rd := fun _ _ h => nomatch h
 
 /-- **`Quot.sound`'s record**: the quotient package's own axiom, compared with its pin. -/
 theorem DeclFacts.quotSound {cv : ConstantVal} {env₂ : Env} (hn : cv.name = ConLeche.quotSoundName)
@@ -290,7 +308,7 @@ theorem DeclFacts.quotSound {cv : ConstantVal} {env₂ : Env} (hn : cv.name = Co
     DeclFacts env (.axiomDecl cv) env₂ := by
   have hd : declConstants (.axiomDecl cv) = [ConLeche.quotAt .sound cv] := ite_eq_left hn
   refine ⟨⟨by simp [ConLeche.basisNamesOk, hn], .inl ⟨hn, h⟩, fun hs => ?_⟩, ?_, ?_,
-    fun _ ht => (nomatch ht), ?_⟩
+    fun _ ht => (nomatch ht), ?_, fun _ _ h => nomatch h⟩
   · have hs : (cv.name == ConLeche.stringName) = true := hs
     rw [hn] at hs; exact absurd hs (by decide)
   · rw [hd]; intro c hc
@@ -788,6 +806,7 @@ structure SemStep (V : Type w) [SetTheory V] (env : Env) (d : Declaration) (env�
   nodup : ((declConstants d).map (·.name)).Nodup
   tables : ∀ t ∈ declTables d, ∃ c ∈ declConstants d, c.name = t.structName
   push : env₂ = env.pushDelta (declConstants d) (declTables d)
+  rd : BlkReads d env₂
 
 variable (C : Core V)
 

@@ -27,9 +27,9 @@ theorem wtA_off {k o : Nat} {c : W} (h : k < 2 ^ 20) (hc : c.toNat = o) (ho : o 
 /-- **The rows are in the table.** -/
 def WtT (m : W → W) : Prop := ∀ i r, WL[i]? = some r → m (wtA (i + 1)) = nw r.pw ∧ m (wtA (i + 1) + 8) = nw r.len ∧ m (wtA (i + 1) + 16) = r.w0 ∧ m (wtA (i + 1) + 24) = r.w1 ∧ m (wtA (i + 1) + 32) = r.cell
 
-theorem WtT.frame {m m' : W → W} (h : WtT m) (o : ∀ q : W, 136367308800 ≤ q.toNat → q.toNat < 136367312640 → m' q = m q) : WtT m' := by
+theorem WtT.frame {m m' : W → W} (h : WtT m) (o : ∀ q : W, 136367308800 ≤ q.toNat → q.toNat < 136367312928 → m' q = m q) : WtT m' := by
   intro i r hr
-  have hi : i < 79 := (List.getElem?_eq_some_iff.mp hr).1
+  have hi : i < 85 := (List.getElem?_eq_some_iff.mp hr).1
   obtain ⟨a1, a2, a3, a4, a5⟩ := h i r hr
   have b0 := wtA_nat (k := i + 1) (by omega)
   have b1 := wtA_off (k := i + 1) (c := 8) (o := 8) (by omega) rfl (by omega)
@@ -75,11 +75,11 @@ theorem part_win {m : W → W} {a : Nat} {l : List UInt8} (h : SrcB C m (nw a) l
 
 set_option maxHeartbeats 1600000 in
 /-- **The scan finds the row of the name.** -/
-theorem fe_watch_row_wp (hA : DomAll C) {s : St σ} (hT : WtT s.mem) (h0 : s.mem 68719483488 = nw 79) {j : Nat} {r : WE} (hr : WL[j]? = some r) {id a : Nat} (hid : id ≤ 2 ^ 27) (ha : a % 8 = 0) (h1 : 2 ^ 31 ≤ a) (h2 : a + 64 ≤ 335007449088)
+theorem fe_watch_row_wp (hA : DomAll C) {s : St σ} (hT : WtT s.mem) (h0 : s.mem 68719483488 = nw 85) {j : Nat} {r : WE} (hr : WL[j]? = some r) {id a : Nat} (hid : id ≤ 2 ^ 27) (ha : a % 8 = 0) (h1 : 2 ^ 31 ≤ a) (h2 : a + 64 ≤ 335007449088)
     (hs : SrcB C s.mem (nw a) r.by) {Q : W → St σ → Prop}
     (hK : ∀ w s', s'.ffi = s.ffi → s'.mem = upd1 (upd1 s.mem (nmr id + 8) (s.mem (nmr id + 8) ||| nw (j + 1) <<< (48 : Nat))) r.cell (nw id) → Q w s') :
     wp (Nm.l_fe_watch C (nw id) (nw r.pw) (nw a) (nw r.by.length)) Q X s := by
-  have hj : j < 79 := (List.getElem?_eq_some_iff.mp hr).1
+  have hj : j < 85 := (List.getElem?_eq_some_iff.mp hr).1
   have hrm := List.mem_of_getElem? hr
   have hw := List.all_eq_true.1 wl_win r hrm
   simp only [Bool.and_eq_true, decide_eq_true_eq] at hw
@@ -128,13 +128,13 @@ theorem fe_watch_row_wp (hA : DomAll C) {s : St σ} (hT : WtT s.mem) (h0 : s.mem
   · rintro _ ⟨m1, c1, f1⟩ ⟨rfl, m2, f2⟩
     dsimp only at m2 f2
     subst m2 f2
-    refine wp_ev (a := nw 79) (by show ld64 C s.mem 68719483488 = _; rw [ld64, ite_eq_left (hA _ (by decide) (by decide) (by decide)), h0]) (wp_popS (wp_seqS ?_))
-    refine wp_while (fun vs s' => ∃ i, i ≤ j ∧ vs = [wtA (i + 1), nw 79, nw (i + 1), ww1 l, ww0 l, nw id, nw r'.pw, nw a, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ⟨0, Nat.zero_le _, rfl, rfl, rfl⟩
+    refine wp_ev (a := nw 85) (by show ld64 C s.mem 68719483488 = _; rw [ld64, ite_eq_left (hA _ (by decide) (by decide) (by decide)), h0]) (wp_popS (wp_seqS ?_))
+    refine wp_while (fun vs s' => ∃ i, i ≤ j ∧ vs = [wtA (i + 1), nw 85, nw (i + 1), ww1 l, ww0 l, nw id, nw r'.pw, nw a, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ⟨0, Nat.zero_le _, rfl, rfl, rfl⟩
     rintro _ ⟨m1, k1, f1⟩ ⟨i, hi, rfl, m2, f2⟩
     dsimp only at m2 f2
     subst m2 f2
     refine ⟨1, ?_, fun z => absurd z (by decide), fun _ => ?_⟩
-    · show some (if nw (i + 1) ≤ nw 79 then (1 : W) else 0) = _
+    · show some (if nw (i + 1) ≤ nw 85 then (1 : W) else 0) = _
       rw [ite_eq_left ((Txt.nw_le (by omega) (by omega)).2 (by omega))]
     obtain ⟨q, q1⟩ : ∃ q, WL[i]? = some q := ⟨_, List.getElem?_eq_getElem (by rw [wl_len]; omega)⟩
     obtain ⟨a1, a2, a3, a4, a5⟩ := hT i q q1
@@ -143,15 +143,15 @@ theorem fe_watch_row_wp (hA : DomAll C) {s : St σ} (hT : WtT s.mem) (h0 : s.mem
     have b2 := wtA_off (k := i + 1) (c := 16) (o := 16) (by omega) rfl (by omega)
     have b3 := wtA_off (k := i + 1) (c := 24) (o := 24) (by omega) rfl (by omega)
     have b4 := wtA_off (k := i + 1) (c := 32) (o := 32) (by omega) rfl (by omega)
-    have next : i ≠ j → wp ((PM.pure (SR.norm [wtA (i + 1), nw 79, nw (i + 1), ww1 l, ww0 l, nw id, nw r'.pw, nw a, nw l.length]) : PM σ SR)) (seqQ (fun x => PM.pure (SR.norm ((x.set 2 (x.getD 2 0 + 1)).set 0 (x.getD 0 0 + 48))))
-        (loopQ (fun vs s' => ∃ i, i ≤ j ∧ vs = [wtA (i + 1), nw 79, nw (i + 1), ww1 l, ww0 l, nw id, nw r'.pw, nw a, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi)
+    have next : i ≠ j → wp ((PM.pure (SR.norm [wtA (i + 1), nw 85, nw (i + 1), ww1 l, ww0 l, nw id, nw r'.pw, nw a, nw l.length]) : PM σ SR)) (seqQ (fun x => PM.pure (SR.norm ((x.set 2 (x.getD 2 0 + 1)).set 0 (x.getD 0 0 + 48))))
+        (loopQ (fun vs s' => ∃ i, i ≤ j ∧ vs = [wtA (i + 1), nw 85, nw (i + 1), ww1 l, ww0 l, nw id, nw r'.pw, nw a, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi)
           (seqQ (fun x => PM.pure (SR.retv 0)) (popQ (fun vs => vs.tail.tail.tail) (retQ Q)) X)) X) X (St.dec ⟨s.mem, k1, s.ffi⟩) := fun hne => by
       refine wp_pure (wp_pure ⟨i + 1, by omega, ?_, rfl, rfl⟩)
-      show [wtA (i + 1) + 48, nw 79, nw (i + 1) + 1, _, _, _, _, _, _] = _
+      show [wtA (i + 1) + 48, nw 85, nw (i + 1) + 1, _, _, _, _, _, _] = _
       rw [show nw (i + 1) + 1 = nw (i + 1 + 1) from (BitVec.ofNat_add (i + 1) 1).symm, show wtA (i + 1) + 48 = wtA (i + 1 + 1) from BitVec.eq_of_toNat_eq (by rw [wtA_nat (by omega), BitVec.toNat_add, b0, k48]; omega)]
     refine wp_ev (a := nw q.pw) (by show ld64 C s.mem (wtA (i + 1)) = _; rw [ld64, ite_eq_left (hA _ (by omega) (by omega) (by omega)), a1]) (wp_seqS ?_)
     have pwb : ∀ {k : Nat} {q : WE}, WL[k]? = some q → q.pw < 2 ^ 64 ∧ q.len < 2 ^ 64 := fun {k q} h => by
-      have hk : k < 79 := (List.getElem?_eq_some_iff.mp h).1
+      have hk : k < 85 := (List.getElem?_eq_some_iff.mp h).1
       obtain ⟨x, x1, x2, x3, -⟩ := wl_at hk
       obtain rfl : x = q := Option.some.inj (x1.symm.trans h)
       exact ⟨by omega, by omega⟩

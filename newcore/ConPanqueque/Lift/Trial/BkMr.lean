@@ -39,13 +39,6 @@ theorem Kx.Nms.uniq {x : Kx V G g0 s} {w : W} {ps ps' : List Name} (h : x.Nms w 
   obtain rfl : v = v' := Option.some.inj (b1.symm.trans b1')
   exact b2.uniq b2'
 
-/-- A parameter. -/
-theorem Kx.lvpj (x : Kx V G g0 s) {a : W} {n : Name} (h : x.Nj a n) : wp (Nm.l_lv_mk C 4 a 0) (x.Ret NoW fun w _ y => y.Lv w (.param n)) X s := by
-  obtain ⟨k, rfl, hk, rfl⟩ := h
-  refine ((Blt.lvparam (Q0 := x.Q) (p := k) hk (x.via (Z := NoW) (L := []) (fun _ h => nomatch h)))).imp (fun w s2 q => ?_) fun _ _ _ h => h
-  obtain ⟨y, h1, -, -, -, h5⟩ := x.backQ q (fun _ h => h.elim) fun _ _ _ h => h.1.2
-  exact ⟨y, h1 _, h5.2⟩
-
 /-- **An instance**: the id `i` stands for `K`. -/
 def Kx.InK (x : Kx V G g0 s) (i : Nat) (K : NM.Inst) : Prop := InsI i K x.g s x.Q
 
@@ -100,14 +93,6 @@ theorem Kx.named (x : Kx V G g0 s) {b : Nat} (B : PbB b) {cs : List ConstantInfo
       · exact hn k hk (by omega)
   · rintro vs s1 ⟨rfl, m1, f1, -⟩
     exact show wp (PM.pure (SR.retv 0)) _ X _ from wp_pure (X := X) ⟨fun e => absurd rfl e, m1, f1⟩
-
-/-- One name of a list, by the row that has the list. -/
-theorem Kx.lpAt (x : Kx V G g0 s) {ps : List Name} {q : W} (hq : x.Nms q ps) {i : Nat} (hi : i < ps.length) : ∃ o v : W, ld32 C s.mem (91268055040 + q <<< (4 : Nat)) = some o ∧ ld32 C s.mem (92341796864 + (o + nw i) <<< (2 : Nat)) = some v ∧ x.Nj v ps[i] := by
-  obtain ⟨o, o1, -, -, o4⟩ := x.nmsRow hq
-  obtain ⟨v, v1, v2⟩ := o4 i hi
-  refine ⟨o, v, o1, ?_, v2⟩
-  rw [show 92341796864 + (o + nw i) <<< (2 : Nat) = ad4 (92341796864 + o <<< (2 : Nat)) i by unfold ad4; rw [shl_dist, BitVec.add_assoc]]
-  exact v1
 
 /-- What one rule's comparison finds after `n` parameters. -/
 def LinkN (K : NM.Inst) (c p : List Name) (n : Nat) : Prop := ∀ j (h : j < c.length) (h' : j < p.length), j < n → Level.param c[j] = Level.subst K.ps K.us (.param p[j])

@@ -25,7 +25,7 @@ theorem main_sound {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (h
   refine main_of hctx hA ?_
   by_cases hn : ∃ a t, (Nm.l_prep C : PM σ W) s.dec.dec = .ret a t
   · obtain ⟨a, t0, e0⟩ := hn
-    obtain ⟨R, f, T, n, Dx, st, l1, k0, k00, hpa, hl1, hc, hR⟩ : Prd (C := C) (X := X) l t0 := by
+    obtain ⟨R, f, T, n, Dx, st, l1, k0, k00, hhd, hpa, hl1, hc, hR⟩ : Prd (C := C) (X := X) l t0 := by
       unfold wp at hp; rw [e0] at hp; exact hp.1.1
     refine (run_one (V := V) (X := X) (s := s.dec) hctx hA hS (fun _ _ => rfl) hm hf hR hc (fun a' t' e => ?_) h1 hag hsp fun _ _ _ _ c => absurd c (by decide)).imp (fun _ _ ⟨⟨_, v, hv, hF⟩, i, _, _, b3, b4, b5⟩ => ?_) fun _ _ _ x => x
     · rw [e0] at e; cases e; rfl
@@ -33,7 +33,7 @@ theorem main_sound {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (h
       · have z : t0.mem 68719484776 = 0 := Classical.byContradiction fun c => by
           rcases (ann_flag (hv.imp id (·.1)) rfl).2.1 c with h | h <;> rcases hF with q | q <;> rw [h] at q <;> exact absurd q (by decide)
         obtain rfl := hl1 z
-        exact ⟨st, 1, _, by decide, by rw [← hpa]; unfold parseLines; rfl, b5 e, all_good b4⟩
+        exact ⟨st, _, (parse_hd hhd _).trans (by rw [← hpa]; unfold parseLines; rfl), b5 e, NM.L2.good_isModel b4, all_good b4⟩
       · exact absurd (show (1 : BitVec 8) = 2 from c) (by decide)
   · dsimp only [Nm.l_run, Nm.s_run]
     rw [Fd_prep hctx]

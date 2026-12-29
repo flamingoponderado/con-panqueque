@@ -33,8 +33,8 @@ theorem env0_find (n : Name) : Env.empty.find? n = none := rfl
 
 theorem env0_tab (n : Name) : Env.empty.findTable? n = none := rfl
 
-theorem fsI_ct (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) : CtOK Env.empty (fsI name) := by
-  have nx : ∀ i n, 1 ≤ i → i < 80 → WNm.getD i .anonymous = n → (atomsI name).name i = n := fun i n h0 h1 h2 => (hn i h0 h1).trans h2
+theorem fsI_ct (hn : ∀ i, 1 ≤ i → i < 86 → name i = WNm.getD i .anonymous) : CtOK Env.empty (fsI name) := by
+  have nx : ∀ i n, 1 ≤ i → i < 86 → WNm.getD i .anonymous = n → (atomsI name).name i = n := fun i n h0 h1 h2 => (hn i h0 h1).trans h2
   constructor
   case wf => exact ConLeche.Semantics.EnvWF.empty
   case lits => exact ⟨rfl, nx 47 _ (by decide) (by decide) rfl, nx 48 _ (by decide) (by decide) rfl, nx 44 _ (by decide) (by decide) rfl, nx 45 _ (by decide) (by decide) rfl, nx 33 _ (by decide) (by decide) rfl, nx 41 _ (by decide) (by decide) rfl, nx 42 _ (by decide) (by decide) rfl, nx 40 _ (by decide) (by decide) rfl⟩
