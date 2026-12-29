@@ -121,7 +121,7 @@ theorem fe_r_ax1_wp {C : Ctx} {X : MlS → W → St σ → Prop} {p : W} {n z k 
   have h1 := h0.ff hsN
   have e9 := hq19
   opn
-  refine wp_call ((nmOf_wp (s := s15.dec) hA hP vn h1.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+  refine wp_call ((nmOf_wp (s := s15.dec) hA hP h.dec vn h1.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   opn
   refine wp_call ((Nt.exp hA hP hX h1 (h1.nil (s' := s15.dec.dec) rfl (fun _ _ => rfl) rfl) vt fun ty s2 t1 t2 N2 o2 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   refine wp_pure ?_

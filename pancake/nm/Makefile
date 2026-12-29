@@ -1,18 +1,25 @@
 # The new machine's checker.  make X64MAIN=/path/to/x64main   -> build/nm
-# x64main: the Pancake compiler Flapjack (branch codegen-437, commit 27ac59ad00), `lake build x64main`
+# x64main: the Pancake compiler Flapjack (branch codegen-437) at FLAPJACK_REV.  Without X64MAIN it is cloned and
+# built here with lake (about 9 GB; build/flapjack can be deleted afterwards).
 # layout.txt: which branches the compiler puts behind their function, from a branch profile.  Not trusted: the
 # compiler's theorem holds for every such file.  To renew it after a change: scripts/layout-hints.py there.
-X64MAIN ?= x64main
+FLAPJACK_URL = https://github.com/flamingoponderado/flapjack.git
+FLAPJACK_REV = 27ac59ad00ef6987da94a31f458e81cf73cbb135
+B = build
+X64MAIN ?= $(B)/x64main
 CC ?= gcc
 CFLAGS ?= -O2
-B = build
+# static where the C library allows it; never position-independent (the program's addresses are fixed)
+ifeq ($(origin LDFLAGS),undefined)
+LDFLAGS := $(shell echo 'int main(void){return 0;}' | $(CC) -static -no-pie -x c - -o /dev/null 2>/dev/null && echo -static) -no-pie
+endif
 SRC = $(sort $(filter-out src/50_fe_%.pk src/11_eval.pk,$(wildcard src/*.pk)) src/11_eval.pk $(GEN))
 GEN = src/50_fe_0defs.pk src/50_fe_1node.pk src/50_fe_2lines.pk src/50_fe_3rec.pk src/50_fe_4ind.pk
 RT = rt/ffi.c rt/ffi_fe.c
 
 $(B)/nm: $(B)/nm.S $(RT) rt/reuse.h
-	$(CC) $(CFLAGS) -static -no-pie -o $@ $(B)/nm.S $(RT)
-$(B)/nm.S: $(B)/nm.pnk layout.txt
+	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $(B)/nm.S $(RT)
+$(B)/nm.S: $(B)/nm.pnk layout.txt | $(X64MAIN)
 	$(X64MAIN) --layout layout.txt < $< > $@.tmp 2> $(B)/nm.err || (grep -v '^warning' $(B)/nm.err | head -20; false)
 	mv $@.tmp $@
 $(B)/nm.pnk: $(SRC) tools/pp.py
@@ -20,6 +27,11 @@ $(B)/nm.pnk: $(SRC) tools/pp.py
 	python3 tools/pp.py $@ $(SRC)
 src/11_eval.pk: src/11_eval.pkt tools/dup.py
 	python3 tools/dup.py src/11_eval.pkt src/11_eval.pk
+$(B)/x64main:
+	@mkdir -p $(B)
+	test -d $(B)/flapjack || (git clone $(FLAPJACK_URL) $(B)/flapjack.tmp && mv $(B)/flapjack.tmp $(B)/flapjack)
+	cd $(B)/flapjack && git checkout --detach $(FLAPJACK_REV) && (lake exe cache get || true) && lake build x64main
+	cp $(B)/flapjack/.lake/build/bin/x64main $@
 # the front end's readers, from their templates
 gen:
 	python3 fe/gen.py

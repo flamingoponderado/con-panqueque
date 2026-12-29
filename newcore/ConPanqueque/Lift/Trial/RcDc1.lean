@@ -140,7 +140,7 @@ theorem fe_decl1_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hX
     (hK : ∀ (s' : St σ) c ws, uns = 0 → DcN C s cv c ws → Nt C k [cv.type, v] s s' → Q 0 s') : wp (Nm.l_fe_decl C kd uns (nw cv.name) (nw cv.type) (nw v) (nw cv.levelParams.length) rk fl) Q X s := by
   dsimp only [Nm.l_fe_decl, Nm.s_fe_decl]
   opn
-  refine wp_call ((nmOf_wp (s := s.dec) hA hP hn h0.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+  refine wp_call ((nmOf_wp (s := s.dec) hA hP hD hn h0.nn fun c c1 c2 c3 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   opn
   refine wp_call ((Nt.exp (Q := _) hA hP hX h0 (h0.nil (s' := s.dec.dec) rfl (fun _ _ => rfl) rfl) ht fun ty s2 t1 t2 N2 o2 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
   opn

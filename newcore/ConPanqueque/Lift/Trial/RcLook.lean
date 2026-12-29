@@ -30,7 +30,7 @@ theorem TabL.of {m m' : W → W} {T : W} : ∀ {us : List Nat} {vs : List W}, Ta
   | _, _, .nil, _ => .nil
   | _, _, .cons h h', o => .cons ((o _ (List.mem_cons_self ..)).trans h) (h'.of fun u hu => o u (List.mem_cons_of_mem _ hu))
 
-theorem nmOf_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {a : Nat} (ha : a < 100000000000000) (hn : (s.mem 68719483144).toNat ≤ 268435456)
+theorem nmOf_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) (hD : ∀ s, X (nm [69, 114, 114]) 17 s) {a : Nat} (ha : a < 100000000000000) (hn : (s.mem 68719483144).toNat ≤ 268435456)
     (hK : ∀ w, a < (s.mem 68719483144).toNat → ld32 C s.mem (114890375168 + nw a <<< (2 : Nat)) = some w → w ≠ 0 → Q w s) : wp (Nm.l_fe_name_of C (nw a)) Q X s := by
   dsimp only [Nm.l_fe_name_of, Nm.s_fe_name_of]
   refine wp_ev (glb hA s.mem 68719483144 (by decide) (by decide) (by decide)) (wp_ite (fun _ => ?_) fun c1 => ?_)
@@ -38,9 +38,7 @@ theorem nmOf_wp (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {a : Na
     opn; exact bad_call hA hP _
   have la : a < (s.mem 68719483144).toNat := by rw [BitVec.le_def, nw64 (k := a) (by omega)] at c1; exact Nat.not_le.mp c1
   obtain ⟨w, hw⟩ := tab_ex hA s.mem 114890375168 (by decide) (show a < 1000000000 by omega)
-  refine wp_ev hw (wp_ite (fun _ => ?_) fun c2 => wp_pure (hK w la hw c2))
-  refine wp_ev (glb hA s.mem 68719483496 (by decide) (by decide) (by decide)) ?_
-  opn; exact bad_call hA hP _
+  exact wp_ev hw (wp_ite (fun _ => wp_throw (hD _)) fun c2 => wp_pure (hK w la hw c2))
 
 /-- **The level parameters**: the indices at `o` become ids. -/
 theorem nmMapAt_wp {o : W} (o8 : o.toNat % 8 = 0) (o1 : 132070244352 ≤ o.toNat) (o2 : o.toNat + 67108864 ≤ 335007449088) (hA : DomAll C) (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {ps : List Nat} (hl : ps.length < 16777216) (hp : ∀ u ∈ ps, u < 1073741824) (ha : ArgsAt C s.mem o (ps.map nw)) (hn : (s.mem 68719483144).toNat ≤ 268435456)

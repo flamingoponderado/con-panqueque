@@ -6,12 +6,13 @@ worker processes.
 
 **Verified, but nobody has reviewed the proofs.** The theorems reach the compiled x86-64 machine
 code, for one process and for a pool of processes; the front page's section on consistency says what
-they state and what they assume. The released checker on `main` is still
-the one to use.
+they state and what they assume. This branch has not been merged: the checker on
+`main` is the older one (0.1.2).
 
 ## Build and run
 
-    make X64MAIN=/path/to/x64main          # build/nm
+    make                                   # build/nm; clones and builds the compiler (about 9 GB)
+    make X64MAIN=/path/to/x64main          # the same with a compiler built before
     ulimit -s unlimited
     NM_PINS=pins/pins.ndjson NM_JOBS=4 build/nm FILE.ndjson
 
@@ -26,6 +27,10 @@ It prints `accepted N declarations`, exit 0; `rejected`, exit 1; `declined` (out
 supported fragment), exit 2; `abnormal stop`, exit 3, which is not a verdict. `NM_JOBS` is the
 number of processes (default 1). With more than one, worker processes start while the input is still
 being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has been read.
+`arena-run.sh FILE.ndjson` runs it as the Lean Kernel Arena does, with eight processes.
+
+A constant whose name is the anonymous name is declined, although it is valid (the arena's test
+`other/anonymous-name-def`): the program uses that name's number for "no name".
 
 ## Speed
 

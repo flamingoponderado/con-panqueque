@@ -92,7 +92,7 @@ fun fe_map_names(p, n) {
 fun fe_name_of(ni) {
   if ni >=+ (ld64 FE_NNM) { return fe_bad(ld64 FE_CUR); }
   var c = ld32 (FE_NMX + (ni << 2));
-  if c == 0 { return fe_bad(ld64 FE_CUR); }
+  if c == 0 { throw Err PK_DECLINE; }   // the anonymous name: not supported as the name of a constant
   return c;
 }
 // the node of an export expression index.  While a record is read in phase 1 the (index, node)
