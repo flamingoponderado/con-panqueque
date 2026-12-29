@@ -156,7 +156,7 @@ fun fe_misc(q, i, tag, a, b, c) {
   return fe_line(q);
 }
 
-// ---- names.  Interned on (prefix id, component); id 0 is the anonymous name.
+// ---- names.  Interned on (prefix id, component); id 1 is the anonymous name, id 0 is none.
 fun fe_watch(id, pw, a, len) {
   if len >+ 16 { return 0; }
   var w0 = ld64 a; var w1 = 0;

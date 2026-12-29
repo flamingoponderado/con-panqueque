@@ -60,10 +60,13 @@ def CmpD (p : Name) : Cmpt → Name → Prop
   | .str l, n => ∃ y, l = sby y ∧ n = .str p y
   | .num v, n => n = .num p v
 
-/-- `f` is what the ids below `nn` denote. -/
+/-- `f` is what the ids below `nn` denote: 1 is the anonymous name, whose component is no string's; 0 is no name (`f` gives it one that no other id has). -/
 structure NmD (K : Nat → Nat × Cmpt) (nn : Nat) (f : Nat → Name) : Prop where
-  z : f 0 = .anonymous
-  st : ∀ i, 1 ≤ i → i < nn → (K i).1 < i ∧ CmpD (f (K i).1) (K i).2 (f i)
+  z : f 1 = .anonymous
+  k1 : 1 < nn → (K 1).2 = .str [255]
+  z0 : ∃ v, f 0 = .num .anonymous v
+  ne0 : ∀ i, 1 ≤ i → i < nn → f i ≠ f 0
+  st : ∀ i, 2 ≤ i → i < nn → (K i).1 < i ∧ CmpD (f (K i).1) (K i).2 (f i)
 
 theorem CmpD.inj {p p' : Name} {c c' : Cmpt} {n : Name} (h : CmpD p c n) (h' : CmpD p' c' n) : p = p' ∧ c = c' := by
   cases c <;> cases c'
@@ -78,6 +81,30 @@ theorem CmpD.ne {p : Name} {c : Cmpt} {n : Name} (h : CmpD p c n) : n ≠ .anony
   | str l => obtain ⟨y, -, rfl⟩ := h; exact nofun
   | num v => rw [show n = _ from h]; exact nofun
 
+/-- The component of the anonymous name's row is no string's. -/
+theorem sby_ne (y : String) : ([255] : List UInt8) ≠ sby y := by
+  unfold sby
+  cases e : y.toList with
+  | nil => exact nofun
+  | cons c l =>
+    intro h
+    rw [List.flatMap_cons] at h
+    have h0 := congrArg (·[0]?) h
+    unfold String.utf8EncodeChar at h0
+    have hc : c.val.toNat < 1114112 := by have := c.valid; unfold UInt32.isValidChar Nat.isValidChar at this; omega
+    have k : ∀ n : Nat, n < 255 → (some (255 : UInt8)) = some n.toUInt8 → False := fun n hn q => by
+      have q := congrArg UInt8.toNat (Option.some.inj q)
+      have q : 255 = n % 256 := q
+      omega
+    simp only at h0
+    split at h0
+    · refine k c.val.toNat ?_ h0; omega
+    · split at h0
+      · refine k _ ?_ h0; omega
+      · split at h0
+        · refine k _ ?_ h0; omega
+        · refine k _ ?_ h0; omega
+
 /-- Different ids are different names. -/
 theorem NmD.inj {K : Nat → Nat × Cmpt} {nn : Nat} {f : Nat → Name} (h : NmD K nn f) (hd : ∀ i j, 1 ≤ i → i < nn → 1 ≤ j → j < nn → K i = K j → i = j) : ∀ i j, i < nn → j < nn → f i = f j → i = j := by
   intro i
@@ -86,20 +113,23 @@ theorem NmD.inj {K : Nat → Nat × Cmpt} {nn : Nat} {f : Nat → Name} (h : NmD
     intro j hi hj e
     by_cases i0 : i = 0
     · subst i0
-      by_cases j0 : j = 0
-      · exact j0.symm
-      · exact absurd (e.symm.trans h.z) (h.st j (by omega) hj).2.ne
-    · by_cases j0 : j = 0
-      · subst j0; exact absurd (e.trans h.z) (h.st i (by omega) hi).2.ne
-      · obtain ⟨a1, a2⟩ := h.st i (by omega) hi
-        obtain ⟨b1, b2⟩ := h.st j (by omega) hj
-        rw [← e] at b2
-        obtain ⟨c1, c2⟩ := a2.inj b2
-        exact hd i j (by omega) hi (by omega) hj (Prod.ext (ih _ a1 _ (by omega) (by omega) c1) c2)
+      exact Decidable.byContradiction fun c => h.ne0 j (by omega) hj e.symm
+    by_cases j0 : j = 0
+    · subst j0; exact absurd e (h.ne0 i (by omega) hi)
+    by_cases i1 : i = 1
+    · subst i1
+      exact Decidable.byContradiction fun c => (h.st j (by omega) hj).2.ne (e.symm.trans h.z)
+    by_cases j1 : j = 1
+    · subst j1; exact absurd (e.trans h.z) (h.st i (by omega) hi).2.ne
+    obtain ⟨a1, a2⟩ := h.st i (by omega) hi
+    obtain ⟨b1, b2⟩ := h.st j (by omega) hj
+    rw [← e] at b2
+    obtain ⟨c1, c2⟩ := a2.inj b2
+    exact hd i j (by omega) hi (by omega) hj (Prod.ext (ih _ a1 _ (by omega) (by omega) c1) c2)
 
 /-- Fewer names. -/
 theorem NmD.less {K K' : Nat → Nat × Cmpt} {nn nn' : Nat} {f : Nat → Name} (h : NmD K' nn' f) (hn : nn ≤ nn') (hK : ∀ i, i < nn → K' i = K i) : NmD K nn f :=
-  ⟨h.z, fun i i0 i1 => by have := h.st i i0 (by omega); rwa [hK i i1] at this⟩
+  ⟨h.z, fun c => by have := h.k1 (by omega); rwa [hK 1 c] at this, h.z0, fun i i0 i1 => h.ne0 i i0 (by omega), fun i i0 i1 => by have := h.st i i0 (by omega); rwa [hK i i1] at this⟩
 
 end ConPanqueque.Lift.Txt
 

@@ -33,17 +33,17 @@ theorem env0_find (n : Name) : Env.empty.find? n = none := rfl
 
 theorem env0_tab (n : Name) : Env.empty.findTable? n = none := rfl
 
-theorem fsI_ct (hn : ∀ i, 1 ≤ i → i < 79 → name i = WNm.getD i .anonymous) : CtOK Env.empty (fsI name) := by
-  have nx : ∀ i n, 1 ≤ i → i < 79 → WNm.getD i .anonymous = n → (atomsI name).name i = n := fun i n h0 h1 h2 => (hn i h0 h1).trans h2
+theorem fsI_ct (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) : CtOK Env.empty (fsI name) := by
+  have nx : ∀ i n, 1 ≤ i → i < 80 → WNm.getD i .anonymous = n → (atomsI name).name i = n := fun i n h0 h1 h2 => (hn i h0 h1).trans h2
   constructor
   case wf => exact ConLeche.Semantics.EnvWF.empty
-  case lits => exact ⟨rfl, nx 46 _ (by decide) (by decide) rfl, nx 47 _ (by decide) (by decide) rfl, nx 43 _ (by decide) (by decide) rfl, nx 44 _ (by decide) (by decide) rfl, nx 32 _ (by decide) (by decide) rfl, nx 40 _ (by decide) (by decide) rfl, nx 41 _ (by decide) (by decide) rfl, nx 39 _ (by decide) (by decide) rfl⟩
-  case natC => exact ⟨nx 2 _ (by decide) (by decide) rfl, nx 3 _ (by decide) (by decide) rfl⟩
-  case natTy => exact nx 1 _ (by decide) (by decide) rfl
-  case strTy => exact nx 30 _ (by decide) (by decide) rfl
-  case bytesTy => exact nx 33 _ (by decide) (by decide) rfl
-  case boolT => exact nx 21 _ (by decide) (by decide) rfl
-  case boolF => exact nx 22 _ (by decide) (by decide) rfl
+  case lits => exact ⟨rfl, nx 47 _ (by decide) (by decide) rfl, nx 48 _ (by decide) (by decide) rfl, nx 44 _ (by decide) (by decide) rfl, nx 45 _ (by decide) (by decide) rfl, nx 33 _ (by decide) (by decide) rfl, nx 41 _ (by decide) (by decide) rfl, nx 42 _ (by decide) (by decide) rfl, nx 40 _ (by decide) (by decide) rfl⟩
+  case natC => exact ⟨nx 3 _ (by decide) (by decide) rfl, nx 4 _ (by decide) (by decide) rfl⟩
+  case natTy => exact nx 2 _ (by decide) (by decide) rfl
+  case strTy => exact nx 31 _ (by decide) (by decide) rfl
+  case bytesTy => exact nx 34 _ (by decide) (by decide) rfl
+  case boolT => exact nx 22 _ (by decide) (by decide) rfl
+  case boolF => exact nx 23 _ (by decide) (by decide) rfl
   case tbl => exact fun _ => trivial
   all_goals first | rfl | exact fun _ => rfl | (intros; rename_i h; exact nomatch h)
 

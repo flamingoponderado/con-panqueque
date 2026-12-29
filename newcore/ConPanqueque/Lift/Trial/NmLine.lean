@@ -26,7 +26,7 @@ structure NmS (C : Ctx) (m : W → W) (nn : Nat) (K : Nat → Nat × Cmpt) (A : 
   n0 : 1 ≤ N
   n1 : N ≤ 2 ^ 28
   cnt : m 68719483144 = nw N
-  z : ix 0 = 0
+  z : ix 0 = 1
   rd : ∀ i, i < N → ld32 C m (nmxA i) = some (nw (ix i)) ∧ ix i < nn
   /-- the rest of the table (the built-in names have the last places) -/
   up : ∀ i, N ≤ i → i < 268435456 → ∀ w, ld32 C m (nmxA i) = some w → w.toNat < 134217728

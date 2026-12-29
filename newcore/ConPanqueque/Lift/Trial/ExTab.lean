@@ -176,8 +176,8 @@ theorem Ex3.keep {C : Ctx} (hD : DomAll C) {env : Env} {f : Nat → Name} {nnm :
     by obtain ⟨K, A, e, h1, h2⟩ := h.nt; exact ⟨K, A, e, h1.frame fun q q1 q2 => o q (by unfold ExW; omega), h2⟩, h.inj⟩
 
 /-- A constant is stored that is no family, or a family whose list says nothing. -/
-theorem Ex3.cons {C : Ctx} {env : Env} {f : Nat → Name} {nnm : Nat} {m : W → W} (h : Ex3 C env f nnm m) {ci : ConstantInfo} (hfr : env.find? ci.name = none) (hci : ∀ cv caps, ci = .indInfo cv caps → caps.all = [] ∧ cv.name ≠ .anonymous) : Ex3 C (env.consC ci) f nnm m :=
-  ⟨h.ix, h.ix2, h.im, h.al.cons hfr fun cv caps e => ⟨by rw [(hci cv caps e).1]; rfl, by obtain ⟨_, _, _, -, d⟩ := h.nt; rw [d.z]; exact Ne.symm (hci cv caps e).2⟩, h.nt, h.inj⟩
+theorem Ex3.cons {C : Ctx} {env : Env} {f : Nat → Name} {nnm : Nat} {m : W → W} (h : Ex3 C env f nnm m) {ci : ConstantInfo} (hfr : env.find? ci.name = none) (hci : ∀ cv caps, ci = .indInfo cv caps → caps.all = [] ∧ ∀ v, cv.name ≠ .num .anonymous v) : Ex3 C (env.consC ci) f nnm m :=
+  ⟨h.ix, h.ix2, h.im, h.al.cons hfr fun cv caps e => ⟨by rw [(hci cv caps e).1]; rfl, by obtain ⟨_, _, _, -, d⟩ := h.nt; obtain ⟨v, hv⟩ := d.z0; rw [hv]; exact Ne.symm ((hci cv caps e).2 v)⟩, h.nt, h.inj⟩
 
 /-- **The tables at the start.** -/
 structure Tx0 (C : Ctx) (m : W → W) : Prop where

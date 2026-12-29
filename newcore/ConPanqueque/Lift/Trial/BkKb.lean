@@ -81,7 +81,10 @@ theorem Kx.nameIs (x : Kx V G g0 s) (hN : x.Nt) {w : W} {n : Name} (h : x.NmX w 
   obtain ⟨j, rfl, h1, h2, rfl⟩ := h
   obtain ⟨K, A, e, t, d⟩ := hN
   refine Txt.nameIsR_wp G.hA t h1 h2 fun y r hy hr => ⟨fun r0 => ?_, hy.1, hy.2⟩
-  have := (d.st j h1 h2).2
+  have j1 : j ≠ 1 := fun c => by
+    subst c
+    exact absurd (Txt.Cmpt.str.inj ((d.k1 h2).symm.trans (hr r0))) (by decide)
+  have := (d.st j (by omega) h2).2
   rw [hr r0] at this
   obtain ⟨y, e1, e2⟩ := this
   obtain rfl : "rec" = y := Txt.sby_inj ((show Txt.sby "rec" = Txt.recB by decide).trans e1)
@@ -92,7 +95,12 @@ theorem Kx.nameRec (x : Kx V G g0 s) (hN : x.Nt) {w : W} {n : Name} (h : x.NmX w
   obtain ⟨j, rfl, h1, h2, rfl⟩ := h
   obtain ⟨K, A, e, t, d⟩ := hN
   refine Txt.nameRecN_wp G.hA t h1 h2 hk fun y r hy hr => ⟨fun r0 => ?_, hy.1, hy.2⟩
-  have := (d.st j h1 h2).2
+  have j1 : j ≠ 1 := fun c => by
+    subst c
+    have k := (d.k1 h2).symm.trans (hr r0)
+    rw [← recN_bytes, ← sby_utf] at k
+    exact Txt.sby_ne _ (Txt.Cmpt.str.inj k)
+  have := (d.st j (by omega) h2).2
   rw [hr r0, ← recN_bytes, ← sby_utf] at this
   obtain ⟨y, e1, e2⟩ := this
   obtain rfl := Txt.sby_inj e1
@@ -104,7 +112,8 @@ theorem Kx.namePre (x : Kx V G g0 s) (hN : x.Nt) {w : W} {n : Name} (h : x.NmX w
   obtain ⟨K, A, e, t, d⟩ := hN
   have hn := t.n1
   refine Txt.nameP_wp G.hA t h1 h2 ⟨fun T y e => ?_, rfl, rfl⟩
-  obtain ⟨p1, p2⟩ := d.st j h1 h2
+  have j1 : j ≠ 1 := fun c => by subst c; exact nomatch d.z.symm.trans e
+  obtain ⟨p1, p2⟩ := d.st j (by omega) h2
   refine ⟨(K j).1, rfl, by omega, ?_⟩
   generalize (K j).2 = c at p2
   cases c with

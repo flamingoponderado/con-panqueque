@@ -34,7 +34,7 @@ structure Bs {C : Ctx} {X : MlS → W → St σ → Prop} (R : RdC σ C X) (S : 
   nl : P.nm = R.nl
   tab : ∃ A e, NmT C s.mem S.nn S.K A e
   ix : ∀ i, i < 268435456 → ld32 C s.mem (nmxA i) = some (nw (S.ix i)) ∧ S.ix i < S.nn
-  z : S.ix 0 = 0
+  z : S.ix 0 = 1
   nd : NmD S.K S.nn R.f
   inj : ∀ i j, R.f i = R.f j → i = j
   kn : Known S R.f

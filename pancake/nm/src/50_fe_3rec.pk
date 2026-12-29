@@ -51,6 +51,7 @@
 #define P_R_PIN      (PINB + 0x0F0)
 #define P_R_PROOF    (PINB + 0x0F8)
 #define P_R_TPIN     (PINB + 0x100)
+#define P_ANON       (PINB + 0x108)
 #define K_OPAQUE 7        // record kinds beyond the constant kinds (rk_decl_begin / rk_decl_end)
 #define K_QUOT 8
 
@@ -95,7 +96,7 @@ fun fe_map_names(p, n) {
 fun fe_name_of(ni) {
   if ni >=+ (ld64 FE_NNM) { return fe_bad(ld64 FE_CUR); }
   var c = ld32 (FE_NMX + (ni << 2));
-  if c == 0 { throw Err PK_DECLINE; }   // the anonymous name: not supported as the name of a constant
+  if c == 0 { throw Err PK_DECLINE; }   // never: every name's number is at least 1
   return c;
 }
 // the node of an export expression index.  While a record is read in phase 1 the (index, node)
@@ -598,8 +599,11 @@ fun fe_wadd(pw, len, w0, w1, cell, special) {
 // name id.  fe_wintern (called once at start) INTERNS them all, so a cell is set whether or not the
 // input mentions the name, and the engine's and the checkers' tests `c == (ld64 CELL)` never meet an
 // empty cell.  FE_WATCH(c) != 0 exactly for these names (the last argument is not used any more).
+// The first row takes number 1 for the ANONYMOUS name.  Its component is one byte that no string in
+// UTF-8 has, so no other name gets this number.  A name without a prefix has prefix 1; 0 is no name.
 fun fe_winit() {
-  var p = fe_wadd(0, 3, 7627086, 0, G_P_NAT, 0);
+  fe_wadd(0, 1, 255, 0, P_ANON, 0);
+  var p = fe_wadd(1, 3, 7627086, 0, G_P_NAT, 0);
   fe_wadd(p, 4, 1869768058, 0, G_P_NAT_ZERO, 0);
   fe_wadd(p, 4, 1667462515, 0, G_P_NAT_SUCC, 0);
   fe_wadd(p, 3, 6579297, 0, G_P_OPS, 1);
@@ -618,66 +622,66 @@ fun fe_winit() {
   fe_wadd(p, 10, 7451577718349064307, 29800, G_P_OPS + 104, 1);
   fe_wadd(p, 4, 1684370032, 0, P_NAT_PRED, 1);
   fe_wadd(p, 3, 6514034, 0, P_NAT_REC, 0);
-  p = fe_wadd(0, 4, 1819242306, 0, FE_PK_BOOL, 0);
+  p = fe_wadd(1, 4, 1819242306, 0, FE_PK_BOOL, 0);
   fe_wadd(p, 4, 1702195828, 0, G_P_BOOL_TRUE, 0);
   fe_wadd(p, 5, 435728179558, 0, G_P_BOOL_FALSE, 0);
-  p = fe_wadd(0, 2, 28997, 0, FE_PK_EQ, 0);
+  p = fe_wadd(1, 2, 28997, 0, FE_PK_EQ, 0);
   fe_wadd(p, 4, 1818649970, 0, P_EQ_REFL, 0);
   fe_wadd(p, 3, 6514034, 0, P_EQ_REC, 0);
-  p = fe_wadd(0, 5, 521644567877, 0, FE_PK_EMPTY, 0);
+  p = fe_wadd(1, 5, 521644567877, 0, FE_PK_EMPTY, 0);
   fe_wadd(p, 3, 6514034, 0, P_EMPTY_REC, 0);
-  p = fe_wadd(0, 5, 435728179526, 0, FE_PK_FALSE, 0);
+  p = fe_wadd(1, 5, 435728179526, 0, FE_PK_FALSE, 0);
   fe_wadd(p, 3, 6514034, 0, P_FALSE_REC, 0);
-  p = fe_wadd(0, 6, 113723913172051, 0, G_P_STRING, 0);
+  p = fe_wadd(1, 6, 113723913172051, 0, G_P_STRING, 0);
   fe_wadd(p, 11, 8232973144734983791, 7954802, G_P_STRING_OFBA, 0);
   fe_wadd(p, 6, 128039036675695, 0, G_P_STRING_OFLIST, 1);
-  p = fe_wadd(0, 9, 7021800394224597314, 121, G_P_BYTEARRAY, 0);
+  p = fe_wadd(1, 9, 7021800394224597314, 121, G_P_BYTEARRAY, 0);
   fe_wadd(p, 2, 27501, 0, G_P_BYTEARRAY_MK, 0);
   fe_wadd(p, 4, 1702521203, 0, G_P_BA_SIZE, 1);
   fe_wadd(p, 9, 8386070238066926951, 33, G_P_BA_GET, 1);
   fe_wadd(p, 11, 6153158905105380169, 3688020, P_BA_VALID, 0);
-  p = fe_wadd(0, 5, 521325933121, 0, G_P_ARRAY, 0);
+  p = fe_wadd(1, 5, 521325933121, 0, G_P_ARRAY, 0);
   fe_wadd(p, 2, 27501, 0, G_P_ARRAY_MK, 0);
-  p = fe_wadd(0, 5, 242471553365, 0, G_P_UINT8, 0);
+  p = fe_wadd(1, 5, 242471553365, 0, G_P_UINT8, 0);
   fe_wadd(p, 5, 499848734319, 0, G_P_UINT8_OFNAT, 1);
-  p = fe_wadd(0, 4, 1953720652, 0, G_P_LIST, 0);
+  p = fe_wadd(1, 4, 1953720652, 0, G_P_LIST, 0);
   fe_wadd(p, 3, 7104878, 0, G_P_LIST_NIL, 0);
   fe_wadd(p, 4, 1936617315, 0, G_P_LIST_CONS, 0);
   fe_wadd(p, 10, 8026380204482393205, 25956, P_UTF8ENC, 1);
-  p = fe_wadd(0, 4, 1918986307, 0, G_P_CHAR, 0);
+  p = fe_wadd(1, 4, 1918986307, 0, G_P_CHAR, 0);
   fe_wadd(p, 5, 499848734319, 0, G_P_CHAR_OFNAT, 1);
-  fe_wadd(0, 6, 109286893316418, 0, P_BITVEC, 0);
-  fe_wadd(0, 3, 7235910, 0, P_FIN, 0);
-  fe_wadd(0, 6, 55196578105685, 0, P_UINT32, 0);
-  fe_wadd(0, 11, 7234279027721593189, 6644597, G_P_EAGER, 1);
-  fe_wadd(0, 7, 33848987072229235, 0, G_P_SORRY, 0);
-  p = fe_wadd(0, 4, 1953461585, 0, FE_QUOT, 0);
+  fe_wadd(1, 6, 109286893316418, 0, P_BITVEC, 0);
+  fe_wadd(1, 3, 7235910, 0, P_FIN, 0);
+  fe_wadd(1, 6, 55196578105685, 0, P_UINT32, 0);
+  fe_wadd(1, 11, 7234279027721593189, 6644597, G_P_EAGER, 1);
+  fe_wadd(1, 7, 33848987072229235, 0, G_P_SORRY, 0);
+  p = fe_wadd(1, 4, 1953461585, 0, FE_QUOT, 0);
   fe_wadd(p, 2, 27501, 0, FE_QUOT_MK, 0);
   fe_wadd(p, 4, 1952868716, 0, FE_QUOT_LIFT, 0);
   fe_wadd(p, 3, 6581865, 0, FE_QUOT_IND, 0);
   fe_wadd(p, 5, 431349919603, 0, P_QUOT_SOUND, 0);
-  fe_wadd(0, 7, 32783474371818096, 0, P_PROPEXT, 0);
-  p = fe_wadd(0, 9, 7017568588951284803, 108, P_CLASSICAL, 0);
+  fe_wadd(1, 7, 32783474371818096, 0, P_PROPEXT, 0);
+  p = fe_wadd(1, 9, 7017568588951284803, 108, P_CLASSICAL, 0);
   fe_wadd(p, 6, 111477645076579, 0, P_CHOICE, 0);
-  p = fe_wadd(0, 3, 6710857, 0, P_IFF, 0);
+  p = fe_wadd(1, 3, 6710857, 0, P_IFF, 0);
   fe_wadd(p, 5, 478661602921, 0, P_IFF_INTRO, 0);
   fe_wadd(p, 3, 6514034, 0, P_IFF_REC, 0);
-  p = fe_wadd(0, 8, 8751743591043198798, 0, P_NONEMPTY, 0);
+  p = fe_wadd(1, 8, 8751743591043198798, 0, P_NONEMPTY, 0);
   fe_wadd(p, 5, 478661602921, 0, P_NONEMPTY_INTRO, 0);
   fe_wadd(p, 3, 6514034, 0, P_NONEMPTY_REC, 0);
-  p = fe_wadd(0, 4, 1702195796, 0, P_TRUE, 0);
+  p = fe_wadd(1, 4, 1702195796, 0, P_TRUE, 0);
   fe_wadd(p, 5, 478661602921, 0, P_TRUE_INTRO, 0);
-  p = fe_wadd(0, 4, 1851876684, 0, P_LEAN, 0);
+  p = fe_wadd(1, 4, 1851876684, 0, P_LEAN, 0);
   fe_wadd(p, 13, 7885595639981372020, 491327875440, P_TRUSTC, 0);
   fe_wadd(p, 9, 7011653147708122482, 116, P_REDNAT, 0);
   fe_wadd(p, 10, 8017081764518585714, 27759, P_REDBOOL, 0);
   fe_wadd(p, 11, 7305812094582154863, 7627086, P_OFREDNAT, 0);
   fe_wadd(p, 12, 7305812094582154863, 1819242306, P_OFREDBOOL, 0);
   // the record names of the auxiliary streams (pins/*.ndjson)
-  fe_wadd(0, 2, 25460, 0, P_R_TC, 0);
-  fe_wadd(0, 3, 7235952, 0, P_R_PIN, 0);
-  fe_wadd(0, 5, 439956238960, 0, P_R_PROOF, 0);
-  fe_wadd(0, 4, 1852403828, 0, P_R_TPIN, 0);
+  fe_wadd(1, 2, 25460, 0, P_R_TC, 0);
+  fe_wadd(1, 3, 7235952, 0, P_R_PIN, 0);
+  fe_wadd(1, 5, 439956238960, 0, P_R_PROOF, 0);
+  fe_wadd(1, 4, 1852403828, 0, P_R_TPIN, 0);
   return 0;
 }
 // every watched name interned (parents come before their children in the list); then the watch
@@ -699,6 +703,7 @@ fun fe_init() {
   st G_NDN, N0 + 1; st G_NAMEN, 1;
   st FE_NNM, 1; st FE_NLV, 1; st FE_NPSET, 1; st FE_NBLOB, 1;
   st FE_BLPF, FE_BLP; st FE_NMPF, FE_NMP; st FE_REL, INB;
+  st FE_NMX, 1;   // name index 0 is the anonymous name (and index 1 is still nothing)
   if (ld64 G_CXN) == 0 { st G_CXN, 1; }
   if (ld64 G_RLN) == 0 { st G_RLN, 1; }
   if (ld64 G_INLEN) >=+ INLIM { throw Err E_CAP; }

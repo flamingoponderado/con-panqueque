@@ -24,7 +24,7 @@ structure WtP (m0 : W → W) (φ : HolFfiState σ) (n : Nat) (s : St σ) : Prop 
 
 theorem wadd_call (hA : DomAll C) {α : Type} {m0 : W → W} {φ : HolFfiState σ} {s : St σ} {n : Nat} (h : WtP m0 φ n s) {r : WE} (hr : WL[n]? = some r) {a b c d e f : W} (ha : a = nw r.pw) (hb : b = nw r.len) (hc : c = r.w0) (hd : d = r.w1) (he : e = r.cell)
     {k : W → PM σ α} {Q : α → St σ → Prop} (hK : ∀ s', WtP m0 φ (n + 1) s' → wp (k (nw (n + 1))) Q X s') : wp ((Nm.l_fe_wadd C a b c d e f).call k PM.throw) Q X s := by
-  have hn : n < 78 := (List.getElem?_eq_some_iff.mp hr).1
+  have hn : n < 79 := (List.getElem?_eq_some_iff.mp hr).1
   subst ha hb hc hd he
   refine wp_call ?_
   dsimp only [Nm.l_fe_wadd, Nm.s_fe_wadd]
@@ -75,16 +75,16 @@ theorem wadd_call (hA : DomAll C) {α : Type} {m0 : W → W} {φ : HolFfiState �
   · unfold WtW at hq
     exact (old q (by omega) (by omega)).trans (h3 q (by unfold WtW; omega))
 
-theorem WtP.wt {m0 : W → W} {φ : HolFfiState σ} {s : St σ} (h : WtP m0 φ 78 s) : WtT s.mem := fun i r hr => h.rows i (List.getElem?_eq_some_iff.mp hr).1 r hr
+theorem WtP.wt {m0 : W → W} {φ : HolFfiState σ} {s : St σ} (h : WtP m0 φ 79 s) : WtT s.mem := fun i r hr => h.rows i (List.getElem?_eq_some_iff.mp hr).1 r hr
 
 set_option maxHeartbeats 4000000 in
 set_option maxRecDepth 8000 in
 /-- **All rows are written.** -/
-theorem fe_winit_wp (hA : DomAll C) {s : St σ} (h0 : s.mem 68719483488 = 0) {Q : W → St σ → Prop} (hK : ∀ s', WtP s.mem s.ffi 78 s' → Q 0 s') : wp (Nm.l_fe_winit C) Q X s := by
+theorem fe_winit_wp (hA : DomAll C) {s : St σ} (h0 : s.mem 68719483488 = 0) {Q : W → St σ → Prop} (hK : ∀ s', WtP s.mem s.ffi 79 s' → Q 0 s') : wp (Nm.l_fe_winit C) Q X s := by
   have h : WtP s.mem s.ffi 0 s := ⟨h0, fun i hi => absurd hi (Nat.not_lt_zero i), fun _ _ => rfl, rfl⟩
   dsimp only [Nm.l_fe_winit, Nm.s_fe_winit]
-  refine wp_retS (wadd_call hA (n := 0) h rfl rfl rfl rfl rfl rfl fun s h => wp_popS ?_)
-  refine wp_seqS (wadd_call hA (n := 1) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_)
+  refine wp_retS (wp_seqS (wadd_call hA (n := 0) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_))
+  refine wadd_call hA (n := 1) h rfl rfl rfl rfl rfl rfl fun s h => wp_popS ?_
   refine wp_seqS (wadd_call hA (n := 2) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_)
   refine wp_seqS (wadd_call hA (n := 3) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_)
   refine wp_seqS (wadd_call hA (n := 4) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_)
@@ -161,6 +161,7 @@ theorem fe_winit_wp (hA : DomAll C) {s : St σ} (h0 : s.mem 68719483488 = 0) {Q 
   refine wp_seqS (wadd_call hA (n := 75) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_)
   refine wp_seqS (wadd_call hA (n := 76) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_)
   refine wp_seqS (wadd_call hA (n := 77) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_)
+  refine wp_seqS (wadd_call hA (n := 78) h rfl rfl rfl rfl rfl rfl fun s h => wp_pure ?_)
   exact wp_pure (hK s h)
 
 end ConPanqueque.Lift.Front

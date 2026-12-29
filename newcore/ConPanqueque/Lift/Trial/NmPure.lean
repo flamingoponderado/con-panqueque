@@ -51,7 +51,14 @@ theorem IdR.none : IdR ({} : IdTable α) 0 g := ⟨rfl, rfl, fun i hi => absurd 
 theorem name_apply {st : StateD} {nn' N q : Nat} {K' : Nat → Nat × Cmpt} {f : Nat → Name} {ix ix' : Nat → Nat} {c : Cmpt} {r : NameRec} (hD : NmD K' nn' f) (h : IdR st.names N fun i => f (ix i)) (hr : NmR N ix q c r)
     (old : ∀ i, i < N → ix' i = ix i) (new : 1 ≤ ix' N ∧ K' (ix' N) = (q, c)) (lt : ix' N < nn') {lineNo : Nat} (hl : lineNo ≠ 0) :
     ∃ st', applyOk st (.name N r) lineNo = some st' ∧ IdR st'.names (N + 1) (fun i => f (ix' i)) ∧ st'.levels = st.levels ∧ st'.exprs = st.exprs ∧ st'.decls = st.decls := by
-  obtain ⟨d1, d2⟩ := hD.st _ new.1 lt
+  obtain ⟨d1, d2⟩ := hD.st (ix' N) (by
+    refine Nat.lt_of_le_of_ne new.1 fun c1 => ?_
+    have k := hD.k1 (by omega)
+    rw [c1, new.2] at k
+    have k : c = .str [255] := k
+    cases r with
+    | num a v => obtain ⟨-, -, rfl⟩ := hr; exact nomatch k
+    | str a y => obtain ⟨-, -, rfl⟩ := hr; exact sby_ne y (Cmpt.str.inj k).symm) lt
   rw [new.2] at d2
   have e0 : (lineNo == 0) = false := beq_eq_false_iff_ne.2 hl
   have hgo : ∀ v : Name, nameOf st.lk r = .ok v → v = f (ix' N) → ∃ st', applyOk st (.name N r) lineNo = some st' ∧ IdR st'.names (N + 1) (fun i => f (ix' i)) ∧ st'.levels = st.levels ∧ st'.exprs = st.exprs ∧ st'.decls = st.decls := by

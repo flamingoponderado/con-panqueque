@@ -13,7 +13,7 @@ open ConLeche
 variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop}
 
 /-- The cells that `fe_init` writes first. -/
-def feCs : List (W × W) := [(68719476744, 2147483648 + 1), (68719476784, 1), (68719483144, 1), (68719483152, 1), (68719483208, 1), (68719483232, 1), (68719483408, 127775277056), (68719483416, 118111600640), (68719483616, 69793218560)]
+def feCs : List (W × W) := [(68719476744, 2147483648 + 1), (68719476784, 1), (68719483144, 1), (68719483152, 1), (68719483208, 1), (68719483232, 1), (68719483408, 127775277056), (68719483416, 118111600640), (68719483616, 69793218560), (114890375168, 1)]
 
 /-- What `fe_init` writes. -/
 def FeW (q : W) : Prop := WnW q ∨ WtW q ∨ (∃ x ∈ feCs, q = x.1) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719483136) ∨ (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480) ∨
@@ -21,10 +21,10 @@ def FeW (q : W) : Prop := WnW q ∨ WtW q ∨ (∃ x ∈ feCs, q = x.1) ∨ (687
 
 /-- **The front end at its start.** -/
 structure FeI (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop where
-  tab : ∃ A e, NmT C s.mem 79 Kw A e
+  tab : ∃ A e, NmT C s.mem 80 Kw A e
   w0 : s.mem 68719483488 = 0
   cell : ∀ i r, WL[i]? = some r → s.mem r.cell = nw (i + 1)
-  wat : ∀ i, 1 ≤ i → i < 79 → s.mem (nmr i + 8) >>> (48 : Nat) = nw i
+  wat : ∀ i, 1 ≤ i → i < 80 → s.mem (nmr i + 8) >>> (48 : Nat) = nw i
   nd : s.mem 68719476744 = 2147483649
   nnm : s.mem 68719483144 = 1
   nlv : s.mem 68719483152 = 1
@@ -32,6 +32,7 @@ structure FeI (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop 
   nbl : s.mem 68719483232 = 1
   psi : s.mem 68719483408 = 127775277056
   inb : s.mem 68719483616 = 69793218560
+  nmx : s.mem 114890375168 = 1
   c1 : m0 68719476816 = 0 → s.mem 68719476816 = 1
   c2 : m0 68719476824 = 0 → s.mem 68719476824 = 1
   l1 : (m0 68719476736).toNat < 17112756224
@@ -96,7 +97,7 @@ theorem hn_wp {h : W} {vs : List W} {s : St σ} (hA : DomAll C) {k : List W → 
     unfold Nd.limF; rw [ite_eq_right g]; rfl
 
 theorem WnW.num {q : W} (h : WnW q) : q.toNat = 68719476784 ∨ q.toNat = 68719483416 ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719482944) ∨ (172603998208 ≤ q.toNat ∧ q.toNat < 176898965504) ∨ (115964116992 ≤ q.toNat ∧ q.toNat < 119185342464) ∨
-    (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) ∨ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478024) ∨ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647710984) ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) := by
+    (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) ∨ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478024) ∨ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647710992) ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) := by
   unfold WnW NmOwn CellW at h
   rcases h with (h | h | h | h) | h | h
   · omega
@@ -116,12 +117,13 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
   have D : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true := (DomAll.reg hA).glob
   dsimp only [Nm.l_fe_init, Nm.s_fe_init]
   iterate 9 refine wp_st64 (D _ (by decide) (by decide) (by decide)) ?_
+  refine wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_
   show wp _ _ _ (⟨mset s.mem feCs, s.clock, s.ffi⟩ : St σ)
   have hm1 : ∀ q : W, (∀ x ∈ feCs, q ≠ x.1) → mset s.mem feCs q = s.mem q := fun q h => mset_out h
   have g1 : ∀ x ∈ feCs, mset s.mem feCs x.1 = x.2 := by
     intro x hx
     simp only [feCs, List.mem_cons, List.not_mem_nil, or_false] at hx
-    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact mset_get (by decide)
+    rcases hx with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl <;> exact mset_get (by decide)
   generalize mset s.mem feCs = m1 at hm1 g1 ⊢
   -- the two counters that may have been set before
   have cnt : ∀ (a : W) (m : W → W), a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → ∀ (c : Nat) (k : List W → PM σ SR) (Q : SR → St σ → Prop),
@@ -163,10 +165,11 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
   clear hm5
   have o1 : ∀ q : W, q ≠ 68719483480 → q ≠ 68719478024 → q ≠ 68719478144 → q ≠ 68719476816 → q ≠ 68719476824 → m5 q = m1 q := fun q q1 q2 q3 q4 q5 => (o5 q q1 q2 q3).trans ((hm3 q q5).trans (hm2 q q4))
   have o0 : ∀ q : W, q ≠ 68719483480 → q ≠ 68719478024 → q ≠ 68719478144 → q ≠ 68719476816 → q ≠ 68719476824 → (∀ x ∈ feCs, q ≠ x.1) → m5 q = s.mem q := fun q q1 q2 q3 q4 q5 q6 => (o1 q q1 q2 q3 q4 q5).trans (hm1 q q6)
-  have big : ∀ q : W, 68719483904 ≤ q.toNat → m5 q = s.mem q := fun q hq => by
+  have big : ∀ q : W, 68719483904 ≤ q.toNat → q.toNat ≠ 114890375168 → m5 q = s.mem q := fun q hq hq' => by
     have ne : ∀ {c : W}, c.toNat < 68719483904 → q ≠ c := fun hc => ne_of_toNat (by omega)
-    refine o0 q (ne (by decide)) (ne (by decide)) (ne (by decide)) (ne (by decide)) (ne (by decide)) fun x hx => ne ?_
-    revert x; decide
+    refine o0 q (ne (by decide)) (ne (by decide)) (ne (by decide)) (ne (by decide)) (ne (by decide)) fun x hx c => ?_
+    have : x.1.toNat < 68719483904 ∨ x.1.toNat = 114890375168 := by clear c; revert x; decide
+    rw [← c] at this; omega
   have w816 : m5 68719476816 = m2 68719476816 := (o5 _ (by decide) (by decide) (by decide)).trans (hm3 _ (by decide))
   have w824 : m5 68719476824 = m3 68719476824 := o5 _ (by decide) (by decide) (by decide)
   have z816 : s.mem 68719476816 = 0 → m5 68719476816 = 1 := fun z => w816.trans (g2 ((hm1 _ (by decide)).trans z))
@@ -174,7 +177,7 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
   have cs : ∀ x ∈ feCs, m5 x.1 = x.2 := fun x hx => (o1 x.1 (by revert x; decide) (by revert x; decide) (by revert x; decide) (by revert x; decide) (by revert x; decide)).trans (g1 x hx)
   have hv5 : Virgin m5 172603998208 := ⟨by
       have e : tabP m5 = tabP s.mem := by unfold tabP; rw [o0 TABP (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)]
-      exact e.trans hv.ptr, fun a a1 a2 a3 => (big a (by rw [show (172603998208 : W).toNat = 172603998208 from rfl] at a2; omega)).trans (hv.zero a a1 a2 a3)⟩
+      exact e.trans hv.ptr, fun a a1 a2 a3 => (big a (by rw [show (172603998208 : W).toNat = 172603998208 from rfl] at a2; omega) (by rw [show (172603998208 : W).toNat = 172603998208 from rfl] at a2; omega)).trans (hv.zero a a1 a2 a3)⟩
   have fw : m5 68719483488 = 0 := (o0 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans h0
   clear g1 g2 g3 hm2 hm3 o1 o5 in3 ax3 rd cnt e2
   -- the tables
@@ -191,7 +194,7 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
     fun a a1 a2 a3 => h6.out a (ne_of_toNat a1) fun t ht q => by obtain ⟨-, g, -⟩ := feTabs_desc t ht; omega
   have c8 : (136366260224 : W).toNat = 136366260224 := rfl
   refine cls_wp0 hA (fun q q0 q1 q2 => ?_) fun s7 f7 h7 o7 => ?_
-  · rw [o6 q (by omega) (by omega) (by omega), big q (by omega)]; exact hz q q0 q1 q2
+  · rw [o6 q (by omega) (by omega) (by omega), big q (by omega) (by omega)]; exact hz q q0 q1 q2
   have fw7 : s7.mem 68719483488 = 0 := ((o7 _ (by decide)).trans (o6 _ (by decide) (by decide) (by decide))).trans fw
   refine T64.seq_call (fe_winit_wp hA (s := s7.dec) fw7 fun s8 h8 => ?_)
   have f8 : SameF s.ffi s8.ffi := by rw [h8.ffi, show s7.dec.ffi = s6.ffi from f7]; exact h6.same
@@ -210,7 +213,7 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
   have r9 : ∀ q : W, q.toNat < 68719483904 → ¬ (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) → ¬ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478024) → ¬ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) →
       ¬ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) → ¬ (68719482880 ≤ q.toNat ∧ q.toNat < 68719483136) → q.toNat ≠ 68719476784 → q.toNat ≠ 68719483416 → q.toNat ≠ 68719478824 → q.toNat ≠ 68719483488 → q.toNat ≠ 68719476832 → s9.mem q = m5 q :=
     fun q q0 q1 q2 q3 q4 q5 q6 q7 q8 q9 q10 => (m9 q (fun c => by have := c.num; omega) q8 (by unfold WtW; omega) (by omega)).trans (o6 q q10 q4 q5)
-  refine wp_pure (hK _ ⟨h9.tab, h9.w0, h9.cell, h9.wat, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun z => ?_, fun z => ?_, l1, l2, ?_, ⟨hn, n1, n2, ?_, ?_⟩, fun t ht => ?_, ?_, fun b hb => ?_, fun q hq => ?_, f8.trans h9.ffi⟩)
+  refine wp_pure (hK _ ⟨h9.tab, h9.w0, h9.cell, h9.wat, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun z => ?_, fun z => ?_, l1, l2, ?_, ⟨hn, n1, n2, ?_, ?_⟩, fun t ht => ?_, ?_, fun b hb => ?_, fun q hq => ?_, f8.trans h9.ffi⟩)
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719476744, 2147483648 + 1) (by decide))
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719483144, 1) (by decide))
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719483152, 1) (by decide))
@@ -218,6 +221,7 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719483232, 1) (by decide))
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719483408, 127775277056) (by decide))
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (cs (68719483616, 69793218560) (by decide))
+  · exact ((m9 _ (fun c => absurd c.num (by decide)) (by decide) (by unfold WtW; decide) (by decide)).trans (o6 _ (by decide) (by decide) (by decide))).trans (cs (114890375168, 1) (by decide))
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (z816 z)
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans (z824 z)
   · exact (r9 _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)).trans v3

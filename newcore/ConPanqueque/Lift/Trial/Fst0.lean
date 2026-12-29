@@ -15,7 +15,7 @@ open NM.L2 (State Atoms CTab LitCfg LvlCmp NEnt CtOK absN Bnd recStart Carry)
 def atomsI (name : Nat → Name) : Atoms := { atoms0 name (fun _ x => .natVal x) with litR := fun k x => k = 2 ∧ x < 2 ^ 32 }
 
 /-- The cells of the special constants, as `fe_wintern` leaves them. -/
-def cfgI : LitCfg := { natTy := 1, natZero := 2, natSucc := 3, boolTrue := 21, boolFalse := 22, strTy := 30, strOfList := 32, bytesTy := 33, arrayMk := 39, uint8 := 40, uint8OfNat := 41, listNil := 43, listCons := 44, charC := 46, charOfNat := 47 }
+def cfgI : LitCfg := { natTy := 2, natZero := 3, natSucc := 4, boolTrue := 22, boolFalse := 23, strTy := 31, strOfList := 33, bytesTy := 34, arrayMk := 40, uint8 := 41, uint8OfNat := 42, listNil := 44, listCons := 45, charC := 47, charOfNat := 48 }
 
 /-- **The first state.** -/
 def fsI (name : Nat → Name) : State := { atoms := atomsI name, nodes := #[], vals := #[.none], frames := #[], cfg := cfgI }

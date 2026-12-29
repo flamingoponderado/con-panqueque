@@ -240,8 +240,10 @@ theorem mnK_of (N : NmK C s.mem nn K AN e f nm) :
   · unfold ge; rw [e]; exact ⟨t, rfl, rfl, rfl⟩
   · obtain ⟨c, rfl, c2, e⟩ := N.nm u w h
     have hT : f c = .str T "rec" := by rw [← hT, nw64 (by omega)]
-    have c1 : 1 ≤ c := Nat.one_le_iff_ne_zero.mpr fun c0 => by rw [c0, N.d.z] at hT; exact nomatch hT
-    obtain ⟨p1, p2⟩ := N.d.st c c1 c2
+    have c0 : c ≠ 0 := fun c0 => by obtain ⟨v, hv⟩ := N.d.z0; rw [c0, hv] at hT; exact nomatch hT
+    have c1' : c ≠ 1 := fun c0 => by rw [c0, N.d.z] at hT; exact nomatch hT
+    have c1 : 1 ≤ c := by omega
+    obtain ⟨p1, p2⟩ := N.d.st c (by omega) c2
     obtain ⟨e1, e2⟩ := p2.inj (c' := .str recB) (p' := T) ⟨"rec", by decide, hT⟩
     have p1' : (K c).1 < 2 ^ 27 := by omega
     refine ⟨nw (K c).1, recOf_some n1 h c1 c2 (Prod.ext rfl e2), ?_, ?_⟩ <;> rw [nw64 (by omega)]

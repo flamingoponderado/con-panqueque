@@ -29,9 +29,6 @@ number of processes (default 1). With more than one, worker processes start whil
 being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has been read.
 `arena-run.sh FILE.ndjson` runs it as the Lean Kernel Arena does, with eight processes.
 
-A constant whose name is the anonymous name is declined, although it is valid (the arena's test
-`other/anonymous-name-def`): the program uses that name's number for "no name".
-
 ## Speed
 
 Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), midday of

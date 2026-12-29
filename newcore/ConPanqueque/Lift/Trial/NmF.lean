@@ -13,10 +13,11 @@ open ConLeche ConLeche.Frontend
 
 /-- A table that has meaning. -/
 structure SmOk (S : Sm) : Prop where
-  pos : 1 ≤ S.nn
-  z : S.ix 0 = 0
+  pos : 2 ≤ S.nn
+  z : S.ix 0 = 1
+  k1 : (S.K 1).2 = .str [255]
   lt : ∀ i, S.ix i < S.nn
-  pr : ∀ i, 1 ≤ i → i < S.nn → (S.K i).1 < i ∧ ∀ l, (S.K i).2 = .str l → ∃ y, l = sby y
+  pr : ∀ i, 2 ≤ i → i < S.nn → (S.K i).1 < i ∧ ∀ l, (S.K i).2 = .str l → ∃ y, l = sby y
   df : ∀ i j, 1 ≤ i → i < S.nn → 1 ≤ j → j < S.nn → S.K i = S.K j → i = j
 
 theorem SmOk.add {S : Sm} (h : SmOk S) {k : Nat × Cmpt} (h1 : k.1 < S.nn) (h2 : ∀ l, k.2 = .str l → ∃ y, l = sby y) (hN : S.N ≠ 0) : SmOk (S.add k) := by
@@ -24,8 +25,8 @@ theorem SmOk.add {S : Sm} (h : SmOk S) {k : Nat × Cmpt} (h1 : k.1 < S.nn) (h2 :
   · have e : S.idOf k < S.nn := by unfold Sm.idOf; rw [dif_pos c]; exact c.choose_spec.2.1
     unfold Sm.add
     simp only [ite_eq_left c]
-    refine ⟨h.pos, ?_, fun i => ?_, h.pr, h.df⟩
-    · show (if 0 = S.N then _ else S.ix 0) = 0
+    refine ⟨h.pos, ?_, h.k1, fun i => ?_, h.pr, h.df⟩
+    · show (if 0 = S.N then _ else S.ix 0) = 1
       rw [ite_eq_right (Ne.symm hN)]; exact h.z
     · show (if i = S.N then S.idOf k else S.ix i) < S.nn
       split
@@ -34,9 +35,11 @@ theorem SmOk.add {S : Sm} (h : SmOk S) {k : Nat × Cmpt} (h1 : k.1 < S.nn) (h2 :
   · have e : S.idOf k = S.nn := by unfold Sm.idOf; rw [dif_neg c]
     unfold Sm.add
     simp only [ite_eq_right c]
-    refine ⟨Nat.le_succ_of_le h.pos, ?_, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 q => ?_⟩
-    · show (if 0 = S.N then _ else S.ix 0) = 0
+    refine ⟨Nat.le_succ_of_le h.pos, ?_, ?_, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 q => ?_⟩
+    · show (if 0 = S.N then _ else S.ix 0) = 1
       rw [ite_eq_right (Ne.symm hN)]; exact h.z
+    · show (if 1 = S.nn then k else S.K 1).2 = _
+      rw [ite_eq_right (by have := h.pos; omega)]; exact h.k1
     · show (if i = S.N then S.idOf k else S.ix i) < S.nn + 1
       split
       · rw [e]; exact Nat.lt_succ_self _
@@ -76,27 +79,60 @@ theorem SmOk.run : ∀ (rs : List LineRec) {S : Sm}, SmOk S → S.N ≠ 0 → Sm
   | [], _, h, _ => h
   | r :: rs, S, h, hN => SmOk.run rs (h.step hN r) (by have := S.step_N r; omega)
 
-/-- The names of a table, from the first on. -/
-theorem SmOk.nms {S : Sm} (h : SmOk S) : ∀ n, n ≤ S.nn → 1 ≤ n → ∃ f : Nat → Name, NmD S.K n f
+/-- The names of a table, from the first on, whatever name the id 0 has. -/
+theorem SmOk.nms {S : Sm} (h : SmOk S) (J : Name) : ∀ n, n ≤ S.nn → 2 ≤ n → ∃ f : Nat → Name, f 0 = J ∧ f 1 = .anonymous ∧ ∀ i, 2 ≤ i → i < n → (S.K i).1 < i ∧ CmpD (f (S.K i).1) (S.K i).2 (f i)
   | 0, _, h1 => absurd h1 (by decide)
-  | 1, _, _ => ⟨fun _ => .anonymous, rfl, fun i i1 i2 => absurd i2 (by omega)⟩
-  | n + 2, hn, _ => by
-    obtain ⟨f, f0, f1⟩ := SmOk.nms h (n + 1) (by omega) (by omega)
-    obtain ⟨p1, p2⟩ := h.pr (n + 1) (by omega) (by omega)
-    have hv : ∃ x, CmpD (f (S.K (n + 1)).1) (S.K (n + 1)).2 x := by
-      cases e : (S.K (n + 1)).2 with
+  | 1, _, h1 => absurd h1 (by decide)
+  | 2, _, _ => ⟨fun i => if i = 0 then J else .anonymous, rfl, rfl, fun i i1 i2 => absurd i2 (by omega)⟩
+  | n + 3, hn, _ => by
+    obtain ⟨f, f0, f00, f1⟩ := SmOk.nms h J (n + 2) (by omega) (by omega)
+    obtain ⟨p1, p2⟩ := h.pr (n + 2) (by omega) (by omega)
+    have hv : ∃ x, CmpD (f (S.K (n + 2)).1) (S.K (n + 2)).2 x := by
+      cases e : (S.K (n + 2)).2 with
       | num v => exact ⟨_, rfl⟩
       | str l => obtain ⟨y, rfl⟩ := p2 l e; exact ⟨_, y, rfl, rfl⟩
     obtain ⟨x, hx⟩ := hv
-    refine ⟨fun i => if i = n + 1 then x else f i, ?_, fun i i1 i2 => ?_⟩
-    · show (if 0 = n + 1 then x else f 0) = _
+    refine ⟨fun i => if i = n + 2 then x else f i, ?_, ?_, fun i i1 i2 => ?_⟩
+    · show (if 0 = n + 2 then x else f 0) = _
       rw [ite_eq_right (by omega)]; exact f0
-    · show _ ∧ CmpD (if (S.K i).1 = n + 1 then x else f (S.K i).1) (S.K i).2 (if i = n + 1 then x else f i)
-      by_cases c : i = n + 1
+    · show (if 1 = n + 2 then x else f 1) = _
+      rw [ite_eq_right (by omega)]; exact f00
+    · show _ ∧ CmpD (if (S.K i).1 = n + 2 then x else f (S.K i).1) (S.K i).2 (if i = n + 2 then x else f i)
+      by_cases c : i = n + 2
       · subst c
         rw [ite_eq_right (by omega), ite_eq_left rfl]; exact ⟨p1, hx⟩
       · obtain ⟨a1, a2⟩ := f1 i i1 (by omega)
         rw [ite_eq_right (by omega), ite_eq_right c]; exact ⟨a1, a2⟩
+
+/-- A number above all the numbers among the components. -/
+theorem num_bd (K : Nat → Nat × Cmpt) : ∀ n, ∃ M, ∀ i, i < n → ∀ v, (K i).2 = .num v → v < M
+  | 0 => ⟨0, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
+  | n + 1 => by
+    obtain ⟨M, hM⟩ := num_bd K n
+    cases e : (K n).2 with
+    | str l =>
+      refine ⟨M, fun i hi v hv => ?_⟩
+      by_cases c : i = n
+      · subst c; rw [e] at hv; exact nomatch hv
+      · exact hM i (by omega) v hv
+    | num u =>
+      refine ⟨M + u + 1, fun i hi v hv => ?_⟩
+      by_cases c : i = n
+      · subst c; rw [e] at hv; have := Cmpt.num.inj hv; omega
+      · have := hM i (by omega) v hv; omega
+
+/-- **The ids below `nn` mean something**, and nothing twice. -/
+theorem SmOk.nmd {S : Sm} (h : SmOk S) : ∃ f : Nat → Name, NmD S.K S.nn f := by
+  obtain ⟨M, hM⟩ := num_bd S.K S.nn
+  obtain ⟨f, f0, f1, f2⟩ := h.nms (.num .anonymous M) S.nn (Nat.le_refl _) h.pos
+  refine ⟨f, f1, fun _ => h.k1, ⟨M, f0⟩, fun i i1 i2 e => ?_, f2⟩
+  rw [f0] at e
+  by_cases c : i = 1
+  · subst c; rw [f1] at e; exact nomatch e
+  · obtain ⟨-, a2⟩ := f2 i (by omega) i2
+    cases q : (S.K i).2 with
+    | str l => rw [q] at a2; obtain ⟨y, -, a3⟩ := a2; rw [a3] at e; exact nomatch e
+    | num v => rw [q] at a2; have a2 : f i = _ := a2; rw [a2] at e; have := hM i i2 v q; have := (Name.num.inj e).2; omega
 
 /-- The number of a name that is only a number. -/
 def numOf : Name → Nat
@@ -105,7 +141,8 @@ def numOf : Name → Nat
 
 /-- **What the ids mean**: right in the table, no value twice, and names are left over. -/
 theorem SmOk.ex {S : Sm} (h : SmOk S) : ∃ f : Nat → Name, NmD S.K S.nn f ∧ (∀ i j, f i = f j → i = j) ∧ ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, f i ≠ p := by
-  obtain ⟨f, hf⟩ := h.nms S.nn (Nat.le_refl _) h.pos
+  obtain ⟨f, hf⟩ := h.nmd
+  have pos := h.pos
   have hi := hf.inj h.df
   have bd : ∀ n, ∃ M, ∀ i, i < n → numOf (f i) ≤ M := fun n => by
     induction n with
@@ -121,9 +158,13 @@ theorem SmOk.ex {S : Sm} (h : SmOk S) : ∃ f : Nat → Name, NmD S.K S.nn f ∧
     have := hM i hi; rw [e] at this
     have : v + 1 ≤ M := this
     omega
-  refine ⟨fun i => if i < S.nn then f i else .num .anonymous (M + 2 * i), ⟨?_, fun i i1 i2 => ?_⟩, fun i j e => ?_, fun L => ?_⟩
-  · show (if 0 < S.nn then f 0 else _) = _
-    rw [ite_eq_left (Nat.lt_of_lt_of_le Nat.zero_lt_one h.pos)]; exact hf.z
+  refine ⟨fun i => if i < S.nn then f i else .num .anonymous (M + 2 * i), ⟨?_, hf.k1, ?_, fun i i1 i2 => ?_, fun i i1 i2 => ?_⟩, fun i j e => ?_, fun L => ?_⟩
+  · show (if 1 < S.nn then f 1 else _) = _
+    rw [ite_eq_left (by omega)]; exact hf.z
+  · obtain ⟨v, hv⟩ := hf.z0
+    exact ⟨v, (ite_eq_left (by omega)).trans hv⟩
+  · show (if i < S.nn then f i else _) ≠ if 0 < S.nn then f 0 else _
+    rw [ite_eq_left i2, ite_eq_left (by omega)]; exact hf.ne0 i i1 i2
   · obtain ⟨a1, a2⟩ := hf.st i i1 i2
     show _ ∧ CmpD (if (S.K i).1 < S.nn then _ else _) (S.K i).2 (if i < S.nn then _ else _)
     rw [ite_eq_left (Nat.lt_trans a1 i2), ite_eq_left i2]; exact ⟨a1, a2⟩

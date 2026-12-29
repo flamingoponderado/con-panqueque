@@ -44,11 +44,11 @@ theorem initOwn_lat {q : W} (h : InitOwn q) : LatW q := by
 theorem FeW.num {q : W} (h : FeW q) : q.toNat = 68719476744 ∨ q.toNat = 68719476784 ∨ q.toNat = 68719476816 ∨ q.toNat = 68719476824 ∨ q.toNat = 68719476832 ∨ (68719477248 ≤ q.toNat ∧ q.toNat < 68719477544) ∨ (68719477992 ≤ q.toNat ∧ q.toNat < 68719478032) ∨
     q.toNat = 68719478144 ∨ q.toNat = 68719478824 ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719483136) ∨ q.toNat = 68719483144 ∨ q.toNat = 68719483152 ∨ q.toNat = 68719483208 ∨ q.toNat = 68719483232 ∨
     q.toNat = 68719483408 ∨ q.toNat = 68719483416 ∨ q.toNat = 68719483480 ∨ q.toNat = 68719483488 ∨ q.toNat = 68719483616 ∨ (68719483624 ≤ q.toNat ∧ q.toNat < 68719483656) ∨ (115964116992 ≤ q.toNat ∧ q.toNat < 119185342464) ∨
-    (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480) ∨ (136367308800 ≤ q.toNat ∧ q.toNat < 136367312640) ∨ (172603998208 ≤ q.toNat ∧ q.toNat < 176898965504) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647710984) ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) := by
+    (136366260224 ≤ q.toNat ∧ q.toNat < 136366260480) ∨ (136367308800 ≤ q.toNat ∧ q.toNat < 136367312640) ∨ (172603998208 ≤ q.toNat ∧ q.toNat < 176898965504) ∨ (300647710720 ≤ q.toNat ∧ q.toNat < 300647710992) ∨ (300647776256 ≤ q.toNat ∧ q.toNat < 300647776576) ∨ q.toNat = 114890375168 := by
   rcases h with h | h | ⟨x, hx, rfl⟩ | h
   · have := h.num; omega
   · unfold WtW at h; omega
-  · have go : ∀ x ∈ feCs, x.1.toNat = 68719476744 ∨ x.1.toNat = 68719476784 ∨ x.1.toNat = 68719483144 ∨ x.1.toNat = 68719483152 ∨ x.1.toNat = 68719483208 ∨ x.1.toNat = 68719483232 ∨ x.1.toNat = 68719483408 ∨ x.1.toNat = 68719483416 ∨ x.1.toNat = 68719483616 := by decide
+  · have go : ∀ x ∈ feCs, x.1.toNat = 68719476744 ∨ x.1.toNat = 68719476784 ∨ x.1.toNat = 68719483144 ∨ x.1.toNat = 68719483152 ∨ x.1.toNat = 68719483208 ∨ x.1.toNat = 68719483232 ∨ x.1.toNat = 68719483408 ∨ x.1.toNat = 68719483416 ∨ x.1.toNat = 68719483616 ∨ x.1.toNat = 114890375168 := by decide
     have := go x hx; omega
   · omega
 
@@ -57,10 +57,10 @@ def LbW (q : W) : Prop := (68719476752 ≤ q.toNat ∧ q.toNat < 68719476784) �
 
 /-- **The front end's start, after all six.** -/
 structure FeJ (C : Ctx) (m0 m : W → W) : Prop where
-  tab : ∃ A e, NmT C m 79 Kw A e
+  tab : ∃ A e, NmT C m 80 Kw A e
   w0 : m 68719483488 = 0
   cell : ∀ i r, WL[i]? = some r → m r.cell = nw (i + 1)
-  wat : ∀ i, 1 ≤ i → i < 79 → m (nmr i + 8) >>> (48 : Nat) = nw i
+  wat : ∀ i, 1 ≤ i → i < 80 → m (nmr i + 8) >>> (48 : Nat) = nw i
   nd : m 68719476744 = 2147483649
   nnm : m 68719483144 = 1
   nlv : m 68719483152 = 1
@@ -68,6 +68,7 @@ structure FeJ (C : Ctx) (m0 m : W → W) : Prop where
   nbl : m 68719483232 = 1
   psi : m 68719483408 = 127775277056
   inb : m 68719483616 = 69793218560
+  nmx : m 114890375168 = 1
   c1 : m 68719476816 = 1
   c2 : m 68719476824 = 1
   l1 : (m0 68719476736).toNat < 17112756224
@@ -81,7 +82,7 @@ theorem FeI.later (hA : DomAll C) {m0 m' : W → W} {φ : HolFfiState σ} {s : S
   obtain ⟨A, e, t⟩ := h.tab
   obtain ⟨hn, n1, n2, n3, n4⟩ := h.hn
   refine ⟨⟨A, e, t.frame hA fun q hq => o q fun c => ?_⟩, (o _ (by unfold LatW; decide)).trans h.w0, fun i r hr => (o _ fun c => ?_).trans (h.cell i r hr), fun i i1 i2 => ?_, (o _ (by unfold LatW; decide)).trans h.nd, (o _ (by unfold LatW; decide)).trans h.nnm,
-    (o _ (by unfold LatW; decide)).trans h.nlv, (o _ (by unfold LatW; decide)).trans h.nps, (o _ (by unfold LatW; decide)).trans h.nbl, (o _ (by unfold LatW; decide)).trans h.psi, (o _ (by unfold LatW; decide)).trans h.inb, (o _ (by unfold LatW; decide)).trans (h.c1 z1),
+    (o _ (by unfold LatW; decide)).trans h.nlv, (o _ (by unfold LatW; decide)).trans h.nps, (o _ (by unfold LatW; decide)).trans h.nbl, (o _ (by unfold LatW; decide)).trans h.psi, (o _ (by unfold LatW; decide)).trans h.inb, (o _ (by unfold LatW; decide)).trans h.nmx, (o _ (by unfold LatW; decide)).trans (h.c1 z1),
     (o _ (by unfold LatW; decide)).trans (h.c2 z2), h.l1, h.l2, (o _ (by unfold LatW; decide)).trans h.fin, ⟨hn, n1, n2, (o _ (by unfold LatW; decide)).trans n3, (o _ (by unfold LatW; decide)).trans n4⟩, fun t ht => ?_, fun b hb => ?_⟩
   · have := WnW.num (.inl hq); unfold LatW at c
     unfold NmOwn at hq

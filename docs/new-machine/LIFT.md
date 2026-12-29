@@ -527,8 +527,8 @@ normal form has the value of its level under every assignment and that every sto
 (`leqRep_start`). `NfEng.lean`: the engine's tables can be extended by this store (`RestSvc.withLeq`), and `whnf_tower2` is `whnf_tower` without the
 assumption `LvsEqAt`.
 
-This proof found an error in the program: the atom of a parameter was the id of its name, the atom of the constant was 0, and the anonymous name has
-id 0. So a parameter without a name counted as the constant 0, and `Type : Type` was accepted. The atom is now the id plus one. Three scratch lists had
+This proof found an error in the program: the atom of a parameter was the id of its name, the atom of the constant was 0, and the anonymous name had
+id 0 (it now has id 1, and 0 is no name). So a parameter without a name counted as the constant 0, and `Type : Type` was accepted. The atom is now the id plus one. Three scratch lists had
 no bound; the program now declines when one is full.
 
 **The classes of terms.** `fast_class` decides without inference whether a term is a proof. `FastRd.lean` (the node loops, `head_type_class`,

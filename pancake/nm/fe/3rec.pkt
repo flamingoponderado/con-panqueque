@@ -50,6 +50,7 @@
 #define P_R_PIN      (PINB + 0x0F0)
 #define P_R_PROOF    (PINB + 0x0F8)
 #define P_R_TPIN     (PINB + 0x100)
+#define P_ANON       (PINB + 0x108)
 #define K_OPAQUE 7        // record kinds beyond the constant kinds (rk_decl_begin / rk_decl_end)
 #define K_QUOT 8
 
@@ -92,7 +93,7 @@ fun fe_map_names(p, n) {
 fun fe_name_of(ni) {
   if ni >=+ (ld64 FE_NNM) { return fe_bad(ld64 FE_CUR); }
   var c = ld32 (FE_NMX + (ni << 2));
-  if c == 0 { throw Err PK_DECLINE; }   // the anonymous name: not supported as the name of a constant
+  if c == 0 { throw Err PK_DECLINE; }   // never: every name's number is at least 1
   return c;
 }
 // the node of an export expression index.  While a record is read in phase 1 the (index, node)
@@ -463,8 +464,11 @@ fun fe_wadd(pw, len, w0, w1, cell, special) {
 // name id.  fe_wintern (called once at start) INTERNS them all, so a cell is set whether or not the
 // input mentions the name, and the engine's and the checkers' tests `c == (ld64 CELL)` never meet an
 // empty cell.  FE_WATCH(c) != 0 exactly for these names (the last argument is not used any more).
+// The first row takes number 1 for the ANONYMOUS name.  Its component is one byte that no string in
+// UTF-8 has, so no other name gets this number.  A name without a prefix has prefix 1; 0 is no name.
 fun fe_winit() {
-  var p = fe_wadd(0, @N("Nat"), G_P_NAT, 0);
+  fe_wadd(0, 1, 255, 0, P_ANON, 0);
+  var p = fe_wadd(1, @N("Nat"), G_P_NAT, 0);
   fe_wadd(p, @N("zero"), G_P_NAT_ZERO, 0);
   fe_wadd(p, @N("succ"), G_P_NAT_SUCC, 0);
   fe_wadd(p, @N("add"), G_P_OPS, 1);
@@ -483,66 +487,66 @@ fun fe_winit() {
   fe_wadd(p, @N("shiftRight"), G_P_OPS + 104, 1);
   fe_wadd(p, @N("pred"), P_NAT_PRED, 1);
   fe_wadd(p, @N("rec"), P_NAT_REC, 0);
-  p = fe_wadd(0, @N("Bool"), FE_PK_BOOL, 0);
+  p = fe_wadd(1, @N("Bool"), FE_PK_BOOL, 0);
   fe_wadd(p, @N("true"), G_P_BOOL_TRUE, 0);
   fe_wadd(p, @N("false"), G_P_BOOL_FALSE, 0);
-  p = fe_wadd(0, @N("Eq"), FE_PK_EQ, 0);
+  p = fe_wadd(1, @N("Eq"), FE_PK_EQ, 0);
   fe_wadd(p, @N("refl"), P_EQ_REFL, 0);
   fe_wadd(p, @N("rec"), P_EQ_REC, 0);
-  p = fe_wadd(0, @N("Empty"), FE_PK_EMPTY, 0);
+  p = fe_wadd(1, @N("Empty"), FE_PK_EMPTY, 0);
   fe_wadd(p, @N("rec"), P_EMPTY_REC, 0);
-  p = fe_wadd(0, @N("False"), FE_PK_FALSE, 0);
+  p = fe_wadd(1, @N("False"), FE_PK_FALSE, 0);
   fe_wadd(p, @N("rec"), P_FALSE_REC, 0);
-  p = fe_wadd(0, @N("String"), G_P_STRING, 0);
+  p = fe_wadd(1, @N("String"), G_P_STRING, 0);
   fe_wadd(p, @N("ofByteArray"), G_P_STRING_OFBA, 0);
   fe_wadd(p, @N("ofList"), G_P_STRING_OFLIST, 1);
-  p = fe_wadd(0, @N("ByteArray"), G_P_BYTEARRAY, 0);
+  p = fe_wadd(1, @N("ByteArray"), G_P_BYTEARRAY, 0);
   fe_wadd(p, @N("mk"), G_P_BYTEARRAY_MK, 0);
   fe_wadd(p, @N("size"), G_P_BA_SIZE, 1);
   fe_wadd(p, @N("getAsNat!"), G_P_BA_GET, 1);
   fe_wadd(p, @N("IsValidUTF8"), P_BA_VALID, 0);
-  p = fe_wadd(0, @N("Array"), G_P_ARRAY, 0);
+  p = fe_wadd(1, @N("Array"), G_P_ARRAY, 0);
   fe_wadd(p, @N("mk"), G_P_ARRAY_MK, 0);
-  p = fe_wadd(0, @N("UInt8"), G_P_UINT8, 0);
+  p = fe_wadd(1, @N("UInt8"), G_P_UINT8, 0);
   fe_wadd(p, @N("ofNat"), G_P_UINT8_OFNAT, 1);
-  p = fe_wadd(0, @N("List"), G_P_LIST, 0);
+  p = fe_wadd(1, @N("List"), G_P_LIST, 0);
   fe_wadd(p, @N("nil"), G_P_LIST_NIL, 0);
   fe_wadd(p, @N("cons"), G_P_LIST_CONS, 0);
   fe_wadd(p, @N("utf8Encode"), P_UTF8ENC, 1);
-  p = fe_wadd(0, @N("Char"), G_P_CHAR, 0);
+  p = fe_wadd(1, @N("Char"), G_P_CHAR, 0);
   fe_wadd(p, @N("ofNat"), G_P_CHAR_OFNAT, 1);
-  fe_wadd(0, @N("BitVec"), P_BITVEC, 0);
-  fe_wadd(0, @N("Fin"), P_FIN, 0);
-  fe_wadd(0, @N("UInt32"), P_UINT32, 0);
-  fe_wadd(0, @N("eagerReduce"), G_P_EAGER, 1);
-  fe_wadd(0, @N("sorryAx"), G_P_SORRY, 0);
-  p = fe_wadd(0, @N("Quot"), FE_QUOT, 0);
+  fe_wadd(1, @N("BitVec"), P_BITVEC, 0);
+  fe_wadd(1, @N("Fin"), P_FIN, 0);
+  fe_wadd(1, @N("UInt32"), P_UINT32, 0);
+  fe_wadd(1, @N("eagerReduce"), G_P_EAGER, 1);
+  fe_wadd(1, @N("sorryAx"), G_P_SORRY, 0);
+  p = fe_wadd(1, @N("Quot"), FE_QUOT, 0);
   fe_wadd(p, @N("mk"), FE_QUOT_MK, 0);
   fe_wadd(p, @N("lift"), FE_QUOT_LIFT, 0);
   fe_wadd(p, @N("ind"), FE_QUOT_IND, 0);
   fe_wadd(p, @N("sound"), P_QUOT_SOUND, 0);
-  fe_wadd(0, @N("propext"), P_PROPEXT, 0);
-  p = fe_wadd(0, @N("Classical"), P_CLASSICAL, 0);
+  fe_wadd(1, @N("propext"), P_PROPEXT, 0);
+  p = fe_wadd(1, @N("Classical"), P_CLASSICAL, 0);
   fe_wadd(p, @N("choice"), P_CHOICE, 0);
-  p = fe_wadd(0, @N("Iff"), P_IFF, 0);
+  p = fe_wadd(1, @N("Iff"), P_IFF, 0);
   fe_wadd(p, @N("intro"), P_IFF_INTRO, 0);
   fe_wadd(p, @N("rec"), P_IFF_REC, 0);
-  p = fe_wadd(0, @N("Nonempty"), P_NONEMPTY, 0);
+  p = fe_wadd(1, @N("Nonempty"), P_NONEMPTY, 0);
   fe_wadd(p, @N("intro"), P_NONEMPTY_INTRO, 0);
   fe_wadd(p, @N("rec"), P_NONEMPTY_REC, 0);
-  p = fe_wadd(0, @N("True"), P_TRUE, 0);
+  p = fe_wadd(1, @N("True"), P_TRUE, 0);
   fe_wadd(p, @N("intro"), P_TRUE_INTRO, 0);
-  p = fe_wadd(0, @N("Lean"), P_LEAN, 0);
+  p = fe_wadd(1, @N("Lean"), P_LEAN, 0);
   fe_wadd(p, @N("trustCompiler"), P_TRUSTC, 0);
   fe_wadd(p, @N("reduceNat"), P_REDNAT, 0);
   fe_wadd(p, @N("reduceBool"), P_REDBOOL, 0);
   fe_wadd(p, @N("ofReduceNat"), P_OFREDNAT, 0);
   fe_wadd(p, @N("ofReduceBool"), P_OFREDBOOL, 0);
   // the record names of the auxiliary streams (pins/*.ndjson)
-  fe_wadd(0, @N("tc"), P_R_TC, 0);
-  fe_wadd(0, @N("pin"), P_R_PIN, 0);
-  fe_wadd(0, @N("proof"), P_R_PROOF, 0);
-  fe_wadd(0, @N("tpin"), P_R_TPIN, 0);
+  fe_wadd(1, @N("tc"), P_R_TC, 0);
+  fe_wadd(1, @N("pin"), P_R_PIN, 0);
+  fe_wadd(1, @N("proof"), P_R_PROOF, 0);
+  fe_wadd(1, @N("tpin"), P_R_TPIN, 0);
   return 0;
 }
 // every watched name interned (parents come before their children in the list); then the watch
@@ -564,6 +568,7 @@ fun fe_init() {
   st G_NDN, N0 + 1; st G_NAMEN, 1;
   st FE_NNM, 1; st FE_NLV, 1; st FE_NPSET, 1; st FE_NBLOB, 1;
   st FE_BLPF, FE_BLP; st FE_NMPF, FE_NMP; st FE_REL, INB;
+  st FE_NMX, 1;   // name index 0 is the anonymous name (and index 1 is still nothing)
   if (ld64 G_CXN) == 0 { st G_CXN, 1; }
   if (ld64 G_RLN) == 0 { st G_RLN, 1; }
   if (ld64 G_INLEN) >=+ INLIM { throw Err E_CAP; }

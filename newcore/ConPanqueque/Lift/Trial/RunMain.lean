@@ -61,15 +61,18 @@ theorem pin_kp : ∀ a n, (a, n) ∈ pinCells → KpW a ∧ ¬ PldW a := by
 
 /-- The table of the watched names is one. -/
 theorem smW_ok : SmOk smW := by
-  refine ⟨by decide, rfl, fun _ => (by decide : 0 < 79), fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 e => ?_⟩
-  · have i2 : i < 79 := i2
-    obtain ⟨r, r1, r2, -, -, -, -, -, r8, -⟩ := wl_at (i := i - 1) (by omega)
+  refine ⟨by decide, rfl, rfl, fun i => ?_, fun i i1 i2 => ?_, fun i j i1 i2 j1 j2 e => ?_⟩
+  · show (if i = 0 then 1 else 0) < 80
+    split <;> omega
+  · have i2 : i < 80 := i2
+    obtain ⟨r, r1, r2, -, -, -, -, -, r9⟩ := wl_at (i := i - 1) (by omega)
+    obtain ⟨-, r8, -⟩ := r9 (by omega)
     have k : Kw i = (r.pw, .str r.by) := by rw [← Kw_at r1, show i - 1 + 1 = i by omega]
     show (Kw i).1 < i ∧ ∀ l, (Kw i).2 = .str l → _
     rw [k]
     exact ⟨by show r.pw < i; omega, fun l q => ⟨_, (Cmpt.str.inj q).symm.trans r8⟩⟩
-  · have i2 : i < 79 := i2
-    have j2 : j < 79 := j2
+  · have i2 : i < 80 := i2
+    have j2 : j < 80 := j2
     refine Classical.byContradiction fun c => ?_
     have := Kw_ne (i := i - 1) (j := j - 1) (by omega) (by omega) (by omega)
     rw [show i - 1 + 1 = i by omega, show j - 1 + 1 = j by omega] at this
@@ -94,7 +97,7 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
   obtain ⟨S3, e3⟩ : ∃ S3, S3 = endS (Smre S2 260000001) preT := ⟨_, rfl⟩
   obtain ⟨S4, e4⟩ : ∃ S4, S4 = endS (Smre S3 1) (bodyL l) := ⟨_, rfl⟩
   have k0 : SmOk smW := smW_ok
-  have re : ∀ {S : Sm} (N : Nat), SmOk S → SmOk (Smre S N) := fun N h => ⟨h.pos, h.z, h.lt, h.pr, h.df⟩
+  have re : ∀ {S : Sm} (N : Nat), SmOk S → SmOk (Smre S N) := fun N h => ⟨h.pos, h.z, h.k1, h.lt, h.pr, h.df⟩
   have k1 : SmOk S1 := e1 ▸ (re 1 k0).endS (by decide) pl
   have k2 : SmOk S2 := e2 ▸ (re 1 k1).endS (by decide : (1 : Nat) ≠ 0) basT
   have k3 : SmOk S3 := e3 ▸ (re 260000001 k2).endS (by decide : (260000001 : Nat) ≠ 0) preT
@@ -107,7 +110,7 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
   have g2 : Good f (Smre S1 1) basT := Good.endS (by rw [← e2]; exact n2)
   have n1 : NmD S1.K S1.nn f := g2.now
   have g1 : Good f (Smre smW 1) pl := Good.endS (by rw [← e1]; exact n1)
-  have n0 : NmD Kw 79 f := g1.now
+  have n0 : NmD Kw 80 f := g1.now
   dsimp only [Nm.l_prep, Nm.s_prep]
   refine wp_retS (boot_wp hA hS (hE 11) hm.blank hTB hf.rel hf.kp.stat hf.huge fun s1 B => ?_)
   have hbs := B.bs hctx hA hE hm.blank (hf.kp.free _ (by decide)) hf.rel hf.kp f2 n0 f3 cmpC
@@ -136,7 +139,7 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
     have e := off_nat (p := 69793218560) (k := k) (by omega)
     have a8 := align8_toNat (69793218560 + nw k)
     unfold Bt byt; rw [kt _ (by omega) (by omega)]
-  have n79 : 79 ≤ S'.nn := by
+  have n79 : 80 ≤ S'.nn := by
     have a1 := (endS_le (Smre smW 1) pl).1
     have a2 := (endS_le (Smre S1 1) basT).1
     rw [← e1] at a1; rw [← e2] at a2

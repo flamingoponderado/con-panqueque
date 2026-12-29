@@ -56,7 +56,7 @@ theorem Boot.z (h : Boot C m0 φ s) (h0 : Blank m0) {q : W} (a : q.toNat % 8 = 0
 
 /-- … for the areas that nothing of the start touches. -/
 theorem Boot.zz (h : Boot C m0 φ s) (h0 : Blank m0) {q : W} (a : q.toNat % 8 = 0)
-    (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224) ∨ (136367312640 ≤ q.toNat ∧ q.toNat < 138512695296) ∨ (300647711232 ≤ q.toNat ∧ q.toNat < 300647776256) ∨
+    (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ (114890375176 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224) ∨ (136367312640 ≤ q.toNat ∧ q.toNat < 138512695296) ∨ (300647711232 ≤ q.toNat ∧ q.toNat < 300647776256) ∨
       (300647777280 ≤ q.toNat ∧ q.toNat < 312995741696) ∨ (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904)) : s.mem q = 0 := by
   refine h.z h0 a (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => ?_) (fun c => ?_) fun c => ?_
   · unfold LbW at c; omega
@@ -77,26 +77,26 @@ theorem Boot.zc (h : Boot C m0 φ s) (h0 : Blank m0) (q : W) (hq : q ∈ zcL := 
   all_goals exact go _ (by decide) (by decide) (by decide) (by unfold LbW; decide) (fun c => absurd c.num (by decide)) (by unfold LatW; decide) (by decide) (by decide)
 
 theorem Boot.z32 (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) {q : W} (a : q.toNat % 4 = 0)
-    (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224) ∨ (136367312640 ≤ q.toNat ∧ q.toNat < 138512695296) ∨ (300647711232 ≤ q.toNat ∧ q.toNat < 300647776256) ∨
+    (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ (114890375176 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224) ∨ (136367312640 ≤ q.toNat ∧ q.toNat < 138512695296) ∨ (300647711232 ≤ q.toNat ∧ q.toNat < 300647776256) ∨
       (300647777280 ≤ q.toNat ∧ q.toNat < 312995741696) ∨ (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904)) : ld32 C s.mem q = some 0 := by
   have a8 := align8_toNat q
   exact ld32_zero a (hA _ (by omega) (by omega) (by omega)) (h.zz h0 (by omega) (by omega))
 
 theorem Boot.z8 (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) {q : W}
-    (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224)) : ld8 C s.mem q = some 0 := by
+    (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ (114890375176 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224)) : ld8 C s.mem q = some 0 := by
   have a8 := align8_toNat q
   rw [ld8_eq, ite_eq_left (hA _ (by omega) (by omega) (by omega)), h.zz h0 (by omega) (by omega)]
   exact congrArg some (by simp)
 
 /-- The cell of a row of the watch table. -/
-theorem Boot.cl (h : Boot C m0 φ s) (hA : DomAll C) (hn : ∀ i, i < 79 → name i = WNm.getD i .anonymous) (i : Nat) {p : W} {n : Name} (e : (WL[i]?).map WE.cell = some p) (e2 : WNm.getD (i + 1) .anonymous = n) (hi : i < 78) :
+theorem Boot.cl (h : Boot C m0 φ s) (hA : DomAll C) (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) (i : Nat) {p : W} {n : Name} (e : (WL[i]?).map WE.cell = some p) (e2 : WNm.getD (i + 1) .anonymous = n) (hi : i < 79) :
     Cell C s.mem p (i + 1) ∧ name (i + 1) = n := by
   obtain ⟨r, r1, r2⟩ := Option.map_eq_some_iff.mp e
   obtain ⟨-, c8⟩ := wl_cell r (List.mem_of_getElem? r1)
   have hc := (wl_cell r (List.mem_of_getElem? r1)).1
   unfold CellW at hc
   rw [r2] at c8 hc
-  refine ⟨⟨?_, by omega⟩, (hn _ (by omega)).trans e2⟩
+  refine ⟨⟨?_, by omega⟩, (hn (i + 1) (by omega) (by omega)).trans e2⟩
   rw [ld64_at hA _ c8 (by omega) (by omega), ← r2, h.fe.cell i r r1]
 
 theorem Boot.repsI (h : Boot C m0 φ s) (hi : ∀ i j, name i = name j → i = j) : Reps C s.mem (atomsI name) :=
@@ -119,42 +119,42 @@ theorem Boot.leqI (h : Boot C m0 φ s) : LeqRep C s.mem (atomsI name) := by
   refine ⟨⟨?_, ?_, ?_, fun _ => 0, h.lvt nLVNF (by decide), fun k q => absurd rfl q⟩, ⟨fun _ => 0, h.lvt nLVEQ (by decide), fun k q => absurd rfl q⟩⟩
   all_goals (rw [show s.mem 68719477904 = 149786984456 from e]; decide)
 
-theorem Boot.litc (h : Boot C m0 φ s) (hA : DomAll C) (hn : ∀ i, i < 79 → name i = WNm.getD i .anonymous) : ∀ p N, (p, N) ∈ litCells → ∃ c, s.mem p = nw c ∧ 0 < c ∧ c < 2 ^ 27 ∧ name c = N := by
-  have go : ∀ (i : Nat) {p : W} {n : Name}, (WL[i]?).map WE.cell = some p → WNm.getD (i + 1) .anonymous = n → i < 78 → ∃ c, s.mem p = nw c ∧ 0 < c ∧ c < 2 ^ 27 ∧ name c = n := fun i p n e1 e2 hi => by
+theorem Boot.litc (h : Boot C m0 φ s) (hA : DomAll C) (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) : ∀ p N, (p, N) ∈ litCells → ∃ c, s.mem p = nw c ∧ 0 < c ∧ c < 2 ^ 27 ∧ name c = N := by
+  have go : ∀ (i : Nat) {p : W} {n : Name}, (WL[i]?).map WE.cell = some p → WNm.getD (i + 1) .anonymous = n → i < 79 → ∃ c, s.mem p = nw c ∧ 0 < c ∧ c < 2 ^ 27 ∧ name c = n := fun i p n e1 e2 hi => by
     obtain ⟨r, r1, r2⟩ := Option.map_eq_some_iff.mp e1
     exact ⟨i + 1, by rw [← r2]; exact h.fe.cell i r r1, by omega, by omega, (h.cl hA hn i e1 e2 hi).2⟩
   intro p N hx
   simp only [litCells, List.mem_cons, Prod.mk.injEq, List.not_mem_nil, or_false] at hx
   rcases hx with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
-  · exact go 0 rfl rfl (by decide)
   · exact go 1 rfl rfl (by decide)
   · exact go 2 rfl rfl (by decide)
-  · exact go 32 rfl rfl (by decide)
+  · exact go 3 rfl rfl (by decide)
   · exact go 33 rfl rfl (by decide)
-  · exact go 37 rfl rfl (by decide)
+  · exact go 34 rfl rfl (by decide)
   · exact go 38 rfl rfl (by decide)
   · exact go 39 rfl rfl (by decide)
   · exact go 40 rfl rfl (by decide)
   · exact go 41 rfl rfl (by decide)
   · exact go 42 rfl rfl (by decide)
   · exact go 43 rfl rfl (by decide)
-  · exact go 29 rfl rfl (by decide)
+  · exact go 44 rfl rfl (by decide)
   · exact go 30 rfl rfl (by decide)
+  · exact go 31 rfl rfl (by decide)
 
 set_option maxRecDepth 8000 in
-theorem Boot.cfgT (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hr : RetOk φ instrName) (hn : ∀ i, i < 79 → name i = WNm.getD i .anonymous) : CfgTab C s.mem s.ffi (atomsI name) cfgI (fsI name).ct := by
+theorem Boot.cfgT (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hr : RetOk φ instrName) (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) : CfgTab C s.mem s.ffi (atomsI name) cfgI (fsI name).ct := by
   have cl := fun i {p n} e1 e2 hi => h.cl (name := name) hA hn i (p := p) (n := n) e1 e2 hi
   have fl : ∀ q : W, q.toNat % 8 = 0 → 2 ^ 31 ≤ q.toNat → q.toNat < 335007449088 → s.mem q = 0 → Flag C s.mem q false := fun q g1 g2 g3 g4 => ⟨0, (ld64_at hA _ g1 g2 g3).trans (congrArg some g4), fun _ => rfl, fun _ => rfl⟩
-  have c1 : ∀ i {p : W} {n : Name}, (WL[i]?).map WE.cell = some p → WNm.getD (i + 1) .anonymous = n → i < 78 → Cell C s.mem p (i + 1) := fun i p n e1 e2 hi => (h.cl hA hn i e1 e2 hi).1
-  refine ⟨hr.same h.ffi, fl _ (by decide) (by decide) (by decide) (h.zc h0 _), fl _ (by decide) (by decide) (by decide) (h.zc h0 _), h.cl hA hn 1 rfl rfl (by decide), h.cl hA hn 2 rfl rfl (by decide), ⟨c1 20 rfl rfl (by decide), (h.cl hA hn 20 rfl rfl (by decide)).2, by decide⟩, ⟨c1 21 rfl rfl (by decide), (h.cl hA hn 21 rfl rfl (by decide)).2, by decide⟩,
-    fun i N hN => ?_, ⟨35, h.cl hA hn 34 rfl rfl (by decide)⟩, ⟨36, h.cl hA hn 35 rfl rfl (by decide)⟩, h.cl hA hn 29 rfl rfl (by decide), h.cl hA hn 32 rfl rfl (by decide), ⟨false, 31, fl _ (by decide) (by decide) (by decide) (h.zc h0 _), c1 30 rfl rfl (by decide), rfl⟩, ⟨34, c1 33 rfl rfl (by decide), rfl⟩,
-    c1 38 rfl rfl (by decide), c1 39 rfl rfl (by decide), c1 40 rfl rfl (by decide), c1 42 rfl rfl (by decide), c1 43 rfl rfl (by decide), c1 45 rfl rfl (by decide), c1 46 rfl rfl (by decide), c1 31 rfl rfl (by decide), c1 0 rfl rfl (by decide), (h.cl hA hn 31 rfl rfl (by decide)).2, rfl⟩
-  have e : opNs = (WNm.drop 4).take 14 := rfl
+  have c1 : ∀ i {p : W} {n : Name}, (WL[i]?).map WE.cell = some p → WNm.getD (i + 1) .anonymous = n → i < 79 → Cell C s.mem p (i + 1) := fun i p n e1 e2 hi => (h.cl hA hn i e1 e2 hi).1
+  refine ⟨hr.same h.ffi, fl _ (by decide) (by decide) (by decide) (h.zc h0 _), fl _ (by decide) (by decide) (by decide) (h.zc h0 _), h.cl hA hn 2 rfl rfl (by decide), h.cl hA hn 3 rfl rfl (by decide), ⟨c1 21 rfl rfl (by decide), (h.cl hA hn 21 rfl rfl (by decide)).2, by decide⟩, ⟨c1 22 rfl rfl (by decide), (h.cl hA hn 22 rfl rfl (by decide)).2, by decide⟩,
+    fun i N hN => ?_, ⟨36, h.cl hA hn 35 rfl rfl (by decide)⟩, ⟨37, h.cl hA hn 36 rfl rfl (by decide)⟩, h.cl hA hn 30 rfl rfl (by decide), h.cl hA hn 33 rfl rfl (by decide), ⟨false, 32, fl _ (by decide) (by decide) (by decide) (h.zc h0 _), c1 31 rfl rfl (by decide), rfl⟩, ⟨35, c1 34 rfl rfl (by decide), rfl⟩,
+    c1 39 rfl rfl (by decide), c1 40 rfl rfl (by decide), c1 41 rfl rfl (by decide), c1 43 rfl rfl (by decide), c1 44 rfl rfl (by decide), c1 46 rfl rfl (by decide), c1 47 rfl rfl (by decide), c1 32 rfl rfl (by decide), c1 1 rfl rfl (by decide), (h.cl hA hn 32 rfl rfl (by decide)).2, rfl⟩
+  have e : opNs = (WNm.drop 5).take 14 := rfl
   have i14 : i < 14 := (List.getElem?_eq_some_iff.mp hN).1
-  have w : ∀ i, i < 14 → (WL[i + 3]?).map WE.cell = some (68719477272 + nw i <<< (3 : Nat)) := by decide
+  have w : ∀ i, i < 14 → (WL[i + 4]?).map WE.cell = some (68719477272 + nw i <<< (3 : Nat)) := by decide
   rw [e, List.getElem?_take, ite_eq_left i14, List.getElem?_drop, Nat.add_comm] at hN
-  obtain ⟨q1, q2⟩ := h.cl hA hn (i + 3) (n := N) (w i i14) (by rw [List.getD_eq_getElem?_getD, hN]; rfl) (by omega)
-  exact ⟨i + 3 + 1, q1, q2, by omega⟩
+  obtain ⟨q1, q2⟩ := h.cl hA hn (i + 4) (n := N) (w i i14) (by rw [List.getD_eq_getElem?_getD, hN]; rfl) (by omega)
+  exact ⟨i + 4 + 1, q1, q2, by omega⟩
 
 theorem Boot.ctI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (P : SPar) (hP : P.nm = nl0) : CtTab C P (fun _ => 0) (fun _ => 0) 0 s.mem I0 (atomsI name) (fsI name).ct := fun c hc => by
   have a1 : (98784247808 + nw c <<< (2 : Nat) : W).toNat = 98784247808 + 4 * c := by
@@ -184,7 +184,7 @@ theorem Boot.ctI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (P : SPar)
     bod := fun q => absurd rfl q
     recu := fun q => absurd q (by decide) }
 
-theorem Boot.stat (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hr : RetOk φ instrName) (hn : ∀ i, i < 79 → name i = WNm.getD i .anonymous) (P : SPar) (hP : P.nm = nl0) (hF : P.fe = s.mem) (slot : Nat → Nat → Nat) (cmp : LvlCmp) :
+theorem Boot.stat (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hr : RetOk φ instrName) (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) (P : SPar) (hP : P.nm = nl0) (hF : P.fe = s.mem) (slot : Nat → Nat → Nat) (cmp : LvlCmp) :
     Stat C P (fun _ => 0) (fun _ => 0) 0 slot cmp s.mem s.ffi I0 (fsI name) where
   leq := h.leqI
   ct := h.ctI hA h0 P hP
@@ -199,7 +199,7 @@ section
 variable {X : MlS → W → St σ → Prop}
 
 theorem Boot.pre (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h0 : Blank m0) (hr : RetOk φ instrName) (hd : DropOk φ relName) (hi : ∀ i j, name i = name j → i = j)
-    (hn : ∀ i, i < 79 → name i = WNm.getD i .anonymous) (cmp : LvlCmp) :
+    (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) (cmp : LvlCmp) :
     EPre (lvlSvc hctx hA.domL hX (fun _ _ => 0) ⟨nl0, 0, s.mem⟩) (recSvc hctx hA hX (fun _ _ => 0) ⟨nl0, 0, s.mem⟩ (fun _ => 0) (fun _ => 0) 0 cmp [] lsp0) 0 gh0 143881404416 s I0 (fsI name) := by
   obtain ⟨m1, p1, p2, p3⟩ := h.post
   have n0 : ∀ (n : Nat) (e : NM.L2.NEnt), (fsI name).nodes[n]? = some e → False := fun n e h => by
@@ -222,7 +222,7 @@ theorem Boot.pre (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Dom
     ⟨fun w s => hE w s, dm, fun i n _ q => absurd q (Nat.not_lt_zero n)⟩ ⟨by decide, by decide, by decide⟩ h.gss (hd.same h.ffi) h.fuel (tb_start hA p1 fsI_fresh (h.stat hA h0 hr hn ⟨nl0, 0, s.mem⟩ rfl rfl _ cmp) hC lsp0 rfl)
 
 /-- No node is there: the invariant of the nodes. -/
-theorem Boot.frI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hn : ∀ i, i < 79 → name i = WNm.getD i .anonymous) : FrS C s.mem (atomsI name) (2 ^ 31 + 1) Env.empty := by
+theorem Boot.frI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) : FrS C s.mem (atomsI name) (2 ^ 31 + 1) Env.empty := by
   have z := h.z8 hA h0 (q := (2147483648 : W) <<< (4 : Nat) + 12) (.inl (by decide))
   have nD : ∀ {N : W} {t : Expr}, Den C s.mem (atomsI name) (2 ^ 31 + 1) N t → False := noDen z
   have nc : ∀ c, c < 2 ^ 27 → (98784247808 + nw c <<< (2 : Nat) : W).toNat = 98784247808 + 4 * c := fun c hc => by
@@ -263,8 +263,8 @@ theorem Boot.ndI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) : ∃ cnt 
 
 /-- **The first invariant.** -/
 theorem Boot.finv (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h0 : Blank m0) (hr : RetOk φ instrName) (hd : DropOk φ relName) (hk : KpF φ) (hi : ∀ i j, name i = name j → i = j)
-    (hn : ∀ i, i < 79 → name i = WNm.getD i .anonymous) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp) :
-    FInv hctx hA hX (fun _ _ => 0) cmp (2 ^ 31 + 1) 79 Env.empty ⟨nl0, 0, s.mem⟩ (fun _ => 0) (fun _ => 0) 0 gh0 143881404416 s I0 (fsI name) (fsI name) [] lsp0 := by
+    (hn : ∀ i, 1 ≤ i → i < 80 → name i = WNm.getD i .anonymous) (hj : ∃ v, name 0 = .num .anonymous v) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp) :
+    FInv hctx hA hX (fun _ _ => 0) cmp (2 ^ 31 + 1) 80 Env.empty ⟨nl0, 0, s.mem⟩ (fun _ => 0) (fun _ => 0) 0 gh0 143881404416 s I0 (fsI name) (fsI name) [] lsp0 := by
   have z := h.z8 hA h0 (q := (2147483648 : W) <<< (4 : Nat) + 12) (.inl (by decide))
   have n0 : ∀ (n : Nat) (e : NM.L2.NEnt), (fsI name).nodes[n]? = some e → False := fun n e h => by
     have h : (#[] : Array NM.L2.NEnt)[n]? = some e := h
@@ -272,7 +272,7 @@ theorem Boot.finv (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Do
   exact {
     pre := h.pre hctx hA hX hE h0 hr hd hi hn cmp
     fr := h.frI hA h0 hn
-    ct := fsI_ct fun i _ hi => hn i hi
+    ct := fsI_ct hn
     inj := atomsI_inj hi
     lt := fun n e x q => (n0 n e q).elim
     nam := ⟨fun a b _ _ q => hi a b q, by decide, fun c hc => by
@@ -282,9 +282,10 @@ theorem Boot.finv (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Do
       by_cases c0 : c = 0
       · subst c0
         show NM.L2.special (name 0) = false ∧ name 0 ∉ watchedNames
-        rw [hn 0 (by decide)]
-        have := anon_plain
-        exact ⟨by cases e : NM.L2.special .anonymous with | false => exact e | true => exact absurd (.inl e) this, fun q => this (.inr q)⟩
+        obtain ⟨v, hv⟩ := hj
+        rw [hv]
+        have := num_plain v
+        exact ⟨by cases e : NM.L2.special (.num .anonymous v) with | false => exact e | true => exact absurd (.inl e) this, fun q => this (.inr q)⟩
       · have w := h.fe.wat c (by omega) hc
         unfold nmr at w
         rw [w] at q
@@ -355,28 +356,42 @@ def RdC.zero (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (
   hOk := fun _ _ _ _ _ => trivial
 
 /-- The names' table before the first text: the watched names. -/
-def smW : Sm := { K := Kw, nn := 79, ix := fun _ => 0, N := 1 }
+def smW : Sm := { K := Kw, nn := 80, ix := fun i => if i = 0 then 1 else 0, N := 1 }
 
 /-- **The reader's invariant before the first text.** -/
 theorem Boot.bs (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h0 : Blank m0) (hr : RetOk φ instrName) (hd : DropOk φ relName) (hk : KpF φ) (hi : ∀ i j, name i = name j → i = j)
-    (hN : NmD Kw 79 name) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp) :
+    (hN : NmD Kw 80 name) (hroom : ∀ L : List Name, ∃ p, p ∉ L ∧ ∀ i, name i ≠ p) (cmp : LvlCmp) :
     Bs (RdC.zero hctx hA hE cmp name s.mem) smW s (fun _ _ => 0) (2 ^ 31 + 1) ⟨nl0, 0, s.mem⟩ 0 gh0 I0 (fsI name) 0 1 {} (IdTable.singleton .zero) := by
   have hn := wl_name hN (Nat.le_refl _) fun _ _ _ => rfl
   have nx : ∀ i, i < 268435456 → (nmxA i).toNat = 114890375168 + 4 * i := fun i hi => nmxA_nat (by omega)
   have lx : ∀ i, i < 134217728 → (ll1A i).toNat = 113816633344 + 4 * i := fun i hi => by
     unfold ll1A; rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Vals.nw_toNat (by omega), show (113816633344 : W).toNat = 113816633344 from rfl]; omega
   exact {
-    inv := h.finv hctx hA (hE 11) hE h0 hr hd hk hi hn hroom cmp
+    inv := h.finv hctx hA (hE 11) hE h0 hr hd hk hi hn hN.z0 hroom cmp
     name := rfl
     nl := rfl
     tab := h.fe.tab
-    ix := fun i hi => by have := nx i hi; exact ⟨h.z32 hA h0 (by omega) (by omega), (by decide : 0 < 79)⟩
+    ix := fun i hi => by
+      have e := nx i hi
+      have d0 : C.dom 114890375168 = true := hA _ (by decide) (by decide) (by decide)
+      show ld32 C s.mem (nmxA i) = some (nw (if i = 0 then 1 else 0)) ∧ (if i = 0 then 1 else 0) < 80
+      by_cases i0 : i = 0
+      · subst i0
+        rw [ite_eq_left rfl]
+        refine ⟨?_, by decide⟩
+        rw [show nmxA 0 = 114890375168 from rfl, ld32_lo C _ _ (by decide), ite_eq_left d0, h.fe.nmx]; rfl
+      · rw [ite_eq_right i0]
+        refine ⟨?_, by decide⟩
+        by_cases i1 : i = 1
+        · subst i1
+          rw [show nmxA 1 = 114890375172 from rfl, ld32_hi C _ _ (by decide), show align8 114890375172 = 114890375168 from by decide, ite_eq_left d0, h.fe.nmx]; rfl
+        · exact h.z32 hA h0 (by omega) (by omega)
     z := rfl
     nd := hN
     inj := hi
     kn := fun n q => by
-      obtain ⟨i, -, i2, i3⟩ := wl_known q
-      exact ⟨i, i2, (hn i i2).trans i3⟩
+      obtain ⟨i, i1, i2, i3⟩ := wl_known q
+      exact ⟨i, i2, (hn i (by omega) i2).trans i3⟩
     w0 := h.fe.w0
     ex := ⟨h.zc h0 _, by decide, fun _ => default, ⟨rfl, rfl, fun i q => absurd q (Nat.not_lt_zero i)⟩, fun i q => absurd q (Nat.not_lt_zero i)⟩
     lv := ⟨h.fe.nlv, Nat.le_refl _, by decide, rfl, fun _ => .zero, fun _ => 0, IdR.one _ rfl, fun i q => by
@@ -399,7 +414,7 @@ theorem Boot.pa (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (Dn : W →
   exact ⟨⟨0, e 0 (by decide) (by decide), .inl rfl⟩, ⟨0, by decide, e 4 (by decide) (by decide), fun j q => absurd q (Nat.not_lt_zero j)⟩, ⟨0, by decide, e 8 (by decide) (by decide), fun j q => absurd q (Nat.not_lt_zero j)⟩⟩
 
 /-- The names that the pins need are at their cells. -/
-theorem Boot.pcell (h : Boot C m0 φ s) (hA : DomAll C) (hN : NmD Kw 79 name) : ∀ a n, (a, n) ∈ pinCells → ∃ i, i < 79 ∧ ld64 C s.mem a = some (nw i) ∧ name i = n := fun a n q => by
+theorem Boot.pcell (h : Boot C m0 φ s) (hA : DomAll C) (hN : NmD Kw 80 name) : ∀ a n, (a, n) ∈ pinCells → ∃ i, i < 80 ∧ ld64 C s.mem a = some (nw i) ∧ name i = n := fun a n q => by
   obtain ⟨i, r, i1, i2, i3, i4⟩ := pin_wl a n q
   have hn := wl_name hN (Nat.le_refl _) fun _ _ _ => rfl
   obtain ⟨c1, c2⟩ := h.cl hA hn i (by rw [i2]; exact congrArg some i3) i4 i1

@@ -102,7 +102,7 @@ theorem quot3 (h : Iv3 R env g s) (hw : Rw3 R s.mem r D a k l d st) {cv : CVRec}
     have q5 : env.find? (quotAt (qkd q) ⟨R.f c, xs.map R.f, R.ab tn⟩).name = none := by simpa using q4
     refine (ix.cons q5 fun cv caps e => ?_).keep R.hA fun q hq => k' q ?_ ?_
     · revert e; unfold quotAt; generalize quotLifted _ _ = v; generalize qkd q = u
-      cases v <;> cases u <;> intro e <;> first | (cases e; done) | (cases e; exact ⟨rfl, show quotName ≠ .anonymous by decide⟩)
+      cases v <;> cases u <;> intro e <;> first | (cases e; done) | (cases e; exact ⟨rfl, fun v q => nomatch (show Name.str .anonymous "Quot" = .num .anonymous v from q)⟩)
     · unfold ExW at hq
       rintro (⟨x, y⟩ | x | x | x | x)
       · unfold NW at x; omega

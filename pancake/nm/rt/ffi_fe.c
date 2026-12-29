@@ -53,9 +53,10 @@ void ffiferel(unsigned char *c, long clen, unsigned char *a, long alen) {
 /* the dotted name of a name id, from the front end's name records (16 B: prefix | len << 32, address) */
 static void put_name(FILE *f, uint64_t id, int depth) {
   if (id == 0 || depth > 4096) return;
+  if (id == 1) { fputs("[anonymous]", f); return; }
   uint64_t *r = (uint64_t *)(FE_NMR + (id << 4));
   uint64_t pre = r[0] & 0xFFFFFFFFUL, len = r[0] >> 32, x = r[1] & 0xFFFFFFFFFFFFUL;
-  if (pre) { put_name(f, pre, depth + 1); fputc('.', f); }
+  if (pre > 1) { put_name(f, pre, depth + 1); fputc('.', f); }
   if (len == 0xFFFFFFFFUL) fprintf(f, "%lu", x); else fwrite((void *)x, 1, len, f);
 }
 /* ---- NM_FE_DUMP=file: at exit, one line per installed constant with structural hashes of its terms,
@@ -82,8 +83,8 @@ static void fe_dump(const char *path) {
   FILE *f = fopen(path, "w"); if (!f) return;
   uint64_t nn = *(uint64_t *)G_NAMEN, nl = *(uint64_t *)(GLOB + 16), ne = *(uint64_t *)G_NDN - N0;
   nh = calloc(nn + 1, 8); lh = calloc(nl + 1, 8); eh = calloc(ne + 1, 8);
-  nh[0] = 1;
-  for (uint64_t i = 1; i < nn; i++) {
+  nh[0] = nh[1] = 1;
+  for (uint64_t i = 2; i < nn; i++) {
     uint64_t *r = (uint64_t *)(FE_NMR + (i << 4)), pre = r[0] & 0xFFFFFFFFUL, len = r[0] >> 32, x = r[1] & 0xFFFFFFFFFFFFUL;
     if (len == 0xFFFFFFFFUL) nh[i] = mix(mix(nh[pre], 0x4E), x);
     else { uint64_t h = mix(nh[pre], 0x53); for (uint64_t k = 0; k < len; k++) h = mix(h, ((uint8_t *)x)[k]); nh[i] = h; }
