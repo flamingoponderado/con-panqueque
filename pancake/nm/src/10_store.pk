@@ -153,7 +153,7 @@ fun ft_grow_ret(r) {
 }
 
 // intern the candidate frame whose k entries sit at the end of the frame store
-inline fun fr_commit(k, inst, fm, far, h) {
+fun fr_commit(k, inst, fm, far, h) {
   var gb = GLOB;
   h = (h ^ (h >>> 29)) * MIX3;
   var want = h & 0xF0000000;
@@ -277,7 +277,7 @@ fun tyt_get(key) {
 fun fr_root(inst) {
   return fr_commit(0, inst, 0, 0, (inst << 32) * GOLD);
 }
-inline fun fr_make_slow(src, m, lp, push, pv) {
+fun fr_make_slow(src, m, lp, push, pv) {
   //#C frs_calls
   var su = src << 3;
   var sm = ld64 (su + 8);
@@ -484,7 +484,7 @@ inline fun intern_new(tag, a, b, k, s, want) {
   if c >=+ (ld64 ((gb + (T_VT - GLOB)) + 32)) { return vt_grow_ret(id); }
   return id;
 }
-inline fun intern(tag, a, b, k) {
+fun intern(tag, a, b, k) {
   //#CC st (GLOB + 0x103300) + (tag << 3), (ld64 ((GLOB + 0x103300) + (tag << 3))) + 1;
   var gb = GLOB;
   var h = ((a << 32) | b) * GOLD;

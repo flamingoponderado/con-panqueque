@@ -2,13 +2,13 @@
 #define BIGP (MISCB + 0x300000)      // BIGP + 32: remainder cell of nat_divmod (the rest of the block is unused)
 #define UTFB (MISCB + 0x400000)      // scratch for string conversion: 4 MiB, up to SIPB (10_store.pk)
 
-inline fun whnf_core(v0) {
+fun whnf_core(v0) {
   if (VTAG(v0)) <+ V_APP { return v0; }
   var m = VWCC(v0);
   if m { return m; }
   return whnf_core_run(v0);
 }
-inline fun whnf_core_run(v0) {
+fun whnf_core_run(v0) {
   var cur = v0;
   var b = ld64 G_SS;
   while 1 {
@@ -31,7 +31,7 @@ inline fun whnf_core_run(v0) {
   return cur;
 }
 // one whnf-core step at the head; 0 = none
-inline fun core_step(cur) {
+fun core_step(cur) {
   var t = VTAG(cur);
   if t == V_THUNK {
     var n = VA(cur); var fr = VB(cur);
@@ -116,7 +116,7 @@ fun whnf(v0) {
   return res;
 }
 // the constant at the head when it is an unfoldable definition (0 = none); rank/regular are in its cinfo
-inline fun unfoldable(v) {
+fun unfoldable(v) {
   var h = v;
   if (VTAG(v)) == V_APP { h = VHEAD(v); }
   if (VTAG(h)) != V_CONST { return 0; }
@@ -218,7 +218,7 @@ fun nat_big_op(op, x, y) {
 // reduceNat: Nat.succ on a literal, the binary operations, the two ByteArray readers (0 = none).
 // The literal-support flags (and, for beq / ble, that Bool.true / Bool.false are stored) are
 // tested BEFORE any operand is reduced.
-inline fun reduce_nat(e) {
+fun reduce_nat(e) {
   if (VTAG(e)) != V_APP { return 0; }
   var na = VNARGS(e);
   if na >+ 2 { return 0; }

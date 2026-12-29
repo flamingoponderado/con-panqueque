@@ -61,7 +61,7 @@ fun conv(a, b) {
   return r;
 }
 fun conv_ty(a, b) { return conv(a, b); }
-inline fun cv(a, b, ty) {
+fun cv(a, b, ty) {
   if a == b { return 1; }
   var key = (a << 32) | b;
   if b <+ a { key = (b << 32) | a; }
@@ -74,7 +74,7 @@ inline fun cv(a, b, ty) {
   if r { pair_store(T_POS, 0, key, ty); } else { if ld64 G_FUEL { pair_store(T_NEG, 1, key, ty); } }
   return r;
 }
-inline fun cv_main(a, b, ty) {
+fun cv_main(a, b, ty) {
   var ta = VTAG(a); var tb = VTAG(b);
   if (ta == V_LAMTY) | (tb == V_LAMTY) { return conv_lamty(a, b); }
   // (not inside an attempt: its "no" may be unknown and is not kept, and the entries would be tried again and again)
@@ -88,7 +88,7 @@ inline fun cv_main(a, b, ty) {
   return cv_lazy(a1, b1, ty);
 }
 // closure congruence in the proved form (sameNode / sameOrg)
-inline fun same_closure(a, b) {
+fun same_closure(a, b) {
   var tg = VTAG(a);
   if tg != (VTAG(b)) { return 0; }
   var fa = 0; var fb = 0;

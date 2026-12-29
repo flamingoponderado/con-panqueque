@@ -274,7 +274,7 @@ inline fun infer_val(v) {
   if ld64 G_CHEAP { return infer_val_io(v); }
   return infer_val_full_x(v);
 }
-inline fun infer_val_full(v) {
+fun infer_val_full(v) {
   var saved = ld64 G_CHEAP;
   st G_CHEAP, 0;
   var r = infer_val_full_x(v);
@@ -303,7 +303,7 @@ fun check_ty_o(svd, ta, d) {
   st G_CHEAP, ch;
   return r;
 }
-inline fun check_arg_slow(a, f, ta, d) {
+fun check_arg_slow(a, f, ta, d) {
   var r = 0;
   if (VTAG(ta)) == V_LAMTY {
     var sv = eval(a, f);
@@ -385,7 +385,7 @@ fun infer_app_step(ft, a, f, full, og) {
   return pi_cod_walk(w, va, og);
 }
 // block at b (4-aligned only: 32-bit accesses): [0] pk, [8] pn, [16] pf, [24..88) pbuf (16 u32), [88..104) the walk's origin, then the argument nodes
-inline fun infer_app(n, f, full) {
+fun infer_app(n, f, full) {
   var b = ld64 G_SS;
   var cnt = 0;
   var h = n;
@@ -947,7 +947,7 @@ fun term_class_node(n, fr) {
   }
   return 0;
 }
-inline fun fast_class(v) {
+fun fast_class(v) {
   var fl = VFLAGS(v);
   if fl & VF_CLASS { return fl & VF_CLASS; }
   var tg = VTAG(v);

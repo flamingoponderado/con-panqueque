@@ -30,37 +30,39 @@ being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has
 ## Speed
 
 Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), night of
-2026-12-28, on a Ryzen 9 7950X3D that was busy with other work (load 10 to 20). Alternating runs, medians,
+2026-12-29, on a Ryzen 9 7950X3D that was busy with other work (load about 10). Alternating runs, medians,
 best run in brackets. Both accept all four inputs.
 
 Four processes here, four threads for leap, wall time in seconds:
 
 | input | this program | leap | rounds |
 |---|---|---|---|
-| init | 1.59 (1.49) | 1.76 (1.51) | 11 |
-| std | 2.47 (1.94) | 2.56 (2.12) | 9 |
-| cslib | 11.20 (9.81) | 12.95 (11.35) | 7 |
-| Mathlib | 29.4 (26.3) | 39.8 (30.6) | 7 |
+| init | 1.28 (1.15) | 1.40 (1.32) | 9 |
+| std | 2.09 (1.85) | 2.22 (2.10) | 9 |
+| cslib | 10.20 (9.62) | 11.45 (9.76) | 7 |
+| Mathlib | 27.2 (25.4) | 41.3 (38.6) | 5 |
 
 One process, one thread for leap, processor time in seconds (user and system together, which here is also
-the wall time):
+the wall time), and user time alone:
 
-| input | this program | leap | rounds |
-|---|---|---|---|
-| init | 3.52 (3.33) | 4.36 (4.17) | 9 |
-| std | 7.10 (5.68) | 7.12 (6.77) | 9 |
-| cslib | 32.0 (26.9) | 34.5 (27.6) | 9 |
-| Mathlib | 88.4 (79.0) | 92.3 (87.7) | 7 |
+| input | this program | leap | this program, user | leap, user | rounds |
+|---|---|---|---|---|---|
+| init | 4.52 (3.69) | 5.90 (5.16) | 4.36 (3.37) | 4.80 (4.30) | 11 |
+| std | 8.29 (5.77) | 10.50 (7.08) | 7.86 (5.44) | 8.21 (6.85) | 11 |
+| cslib | 30.95 (26.31) | 36.12 (27.93) | 29.55 (25.12) | 28.26 (23.64) | 13 |
+| Mathlib | 100.3 (86.8) | 101.9 (82.5) | 91.0 (77.2) | 81.1 (66.8) | 7 |
 
-So it was ahead in all eight comparisons, but not by much with one process on the large inputs, and single
-runs vary by 20 % and more on this machine. In user time alone leap is ahead there (cslib 27.8 against 30.7 s,
-Mathlib 76.0 against 85.2 s); it spends more time in the system, which depends on how much free memory in
-large blocks the machine has. With four processes this program uses more processor time in total than
-leap on cslib and Mathlib. It also uses more memory: about 5.0 GB on Mathlib with one process.
+With four processes it was ahead on every input. With one process it was ahead on init, std and cslib, and
+Mathlib was a tie. In user time alone leap is ahead on cslib (4 %) and Mathlib (11 %). The difference is the
+time spent waiting for memory, page-table walks above all: leap asks the system for huge pages, which costs it
+system time (16 to 30 s on Mathlib against about 9 s here). Both slow down when other programs load the
+memory, this one more, so single runs vary by 50 % and more on this machine. With four processes this program
+uses more processor time in total than leap (cslib 37.6 against 30.8 s, Mathlib 99.8 against 97.6 s). It also uses more memory: about 5.0 GB on Mathlib
+with one process.
 
-Earlier versions of this section were wrong or are out of date: one compared against a leap binary that
-contained event counters of ours, which slow it down, and the next one, correctly, said that this program
-was slower on all four inputs.
+Which functions are marked `inline` was chosen by measuring: 17 of the 35 that used to be marked are
+ordinary functions now, because the smaller hot code is worth more than the saved calls (about 2 % of the
+cycles on cslib and Mathlib). The theorem holds for every choice.
 
 ## Files
 
