@@ -1,5 +1,8 @@
 # Status: what is proved, and what is not
 
+This file is about the con-leche port. For the new core see [README.md](README.md) and
+[docs/SOUNDNESS.md](docs/SOUNDNESS.md).
+
 The goal is narrowed to **soundness relative to con-leche's pure checker**.
 Commit 967b787 delivers that result, under the hypotheses listed below.
 The port does **not** prove that it gives the same verdict as con-leche on every

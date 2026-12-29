@@ -6,8 +6,7 @@ worker processes.
 
 **Verified, but nobody has reviewed the proofs.** The theorems reach the compiled x86-64 machine
 code, for one process and for a pool of processes; the front page's section on consistency says what
-they state and what they assume. This branch has not been merged: the checker on
-`main` is the older one (0.1.2).
+they state and what they assume.
 
 ## Build and run
 

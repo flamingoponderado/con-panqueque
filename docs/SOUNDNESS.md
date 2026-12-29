@@ -1,9 +1,9 @@
 # Soundness: the statement and everything it assumes
 
-This repository has two checkers with separate proofs. The **released checker** (`ConPanqueque/`, `pancake/`)
-is the subject of the next sections. The **new core** (`newcore/`, `pancake/nm`), on the branch `new-machine`,
+This repository has two checkers with separate proofs. The **con-leche port** (`ConPanqueque/`, `pancake/`)
+is the subject of the next sections. The **new core** (`newcore/`, `pancake/nm`)
 has its own section at the end: [The new core](#the-new-core). The assumptions A2 to A5 are those of the
-released checker.
+con-leche port.
 
 ## The statement
 
