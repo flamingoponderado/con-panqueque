@@ -171,10 +171,23 @@ con-leche's `SetTheory V` interface; if there is none, the statement is empty.
   is sound.
 
 The proofs use the axioms `propext`, `Classical.choice` and `Quot.sound`, without `sorry`, `native_decide` or
-`bv_decide`. Nobody has reviewed them. The theorems have no hypotheses like A2 and A3. These are the
-assumptions:
+`bv_decide`. Nobody has reviewed them. The theorems have no hypotheses like A2 and A3.
 
-### N1. The text and the compiler's output
+The four theorems of `MachModel.lean` have the hypotheses of `mach_main` or `mach_pool`, and `b.size < USize.size`.
+This is the whole list; every hypothesis is in the section named beside it.
+
+| hypothesis | where |
+|---|---|
+| a type `V` with `SetTheory V` | con-leche's interface to set theory; consistency of ZFC with a strictly increasing ω-sequence of inaccessible cardinals is what it stands for |
+| `b.size < USize.size` | above; `fits64` |
+| `hcomp`, `hparse`, `hdecl` | N1 |
+| `Loaded out mc ms (fileB b) pl mem shd` | N2 and N5 |
+| `FfiOk φ`, `φ.ioEvents = []` | N3 |
+| one process: `AnsOk`, `TwoOk` for `agree` and `spawn` | N3 |
+| pool: `PoolOk`, `PoolAcc` | N4 |
+| `machineSemHOL mc φ ms`, `Accepts mc φ ms` | N5; the verdict event, see "From the verdict to the exit code" |
+
+### N1. The text and the compiler's output (`hcomp`, `hparse`, `hdecl`)
 
 The theorem's hypotheses are that the compiler returned this output for a source text (`compile col lay
 source = .ok out`), that the compiler's parser reads the text as some declarations, and that these are the
@@ -182,32 +195,97 @@ declarations the proof is about, for some choice of the functions marked `inline
 `col` and the layout hints `lay` are arbitrary. That the hypotheses hold for the text in this repository is
 checked by running programs (the compiler itself, and
 [`ImportCheck.lean`](../newcore/ConPanqueque/Lift/ImportCheck.lean) for the text), not by a proof. So Lean's
-compiler and runtime are trusted at this point, besides Lean's kernel for the proofs.
+compiler and runtime are trusted at this point, besides Lean's kernel for the proofs. The compiler's output is
+an assembly file: that the assembler and the linker put exactly the proved bytes into the executable belongs
+to N2.
 
 ### N2. Loading (`Loaded`)
 
-When `main` starts, the code, the memory and the registers are as the compiler's theorem asks. The program's
-memory holds the input, the file of number certificates (`pins`; its content is checked, not trusted) and
-otherwise zeros. This is the work of the C runtime ([`pancake/nm/rt`](../pancake/nm/rt)), of the assembler
-and of the linker. The input is mapped or copied before the program starts and must not change afterwards.
+When `main` starts:
+
+- The code, the bitmaps and the registers are as the compiler's theorem asks (`panInstalled`). The heap is
+  the addresses from 1 GiB less one page to 312 GiB (335007449088), and at least 2040 bytes of stack follow it.
+- The memory is as `InMem` ([`RunMain.lean`](../newcore/ConPanqueque/Lift/Trial/RunMain.lean)) says:
+  - the input's bytes are at 65 GiB, followed by a zero byte, and its length is in the cell at 64 GiB. The
+    length is at most 17112759296 bytes;
+  - the bytes of the file of number certificates (`pins`) are at 86905978880, followed by a zero byte, and its
+    length, at most 48 MiB, is in its cell. Nothing is assumed about its content: the program checks it;
+  - every other word from 1 GiB to 312 GiB is zero. Four places are exempt, because nothing depends on them:
+    the rest of the 16 GiB area of the two texts, the two cells of the lengths, the switch of the re-spelling
+    (below), and the work area of the re-spelling.
+- With a pool, all processes start from this same memory.
+
+This is the work of the C runtime ([`pancake/nm/rt`](../pancake/nm/rt)), of the assembler and of the linker.
+The runtime maps the input file privately and does not copy it. So the theorem is about the file only if
+nobody changes the file while the checker runs.
 
 ### N3. The calls to the runtime (`FfiOk`, `AnsOk`, `TwoOk`)
 
-A call changes nothing but the array it is given, and that only as stated: releasing pages leaves each page
-as it was or zero, and a hint about large pages changes nothing. With one process every position is answered
-as its own. The timer that the runtime uses for large
-inputs in one process is part of this assumption.
+The program calls the runtime through Pancake's foreign function interface. In the model a call gets an array
+and returns an array. The assumptions are:
+
+- **Only the array changes.** No call writes to any other memory of the program. The model has no way to say
+  otherwise. With one process and a large input the runtime also has a timer, whose handler decides whether
+  the memory is backed by large pages; that it leaves the program's memory and registers alone is part of this.
+- **The answer depends only on the call's name and its bytes.** The calls leave the state of the outside as it
+  was. The switches for measurements (`NM_ISTAT`, `NM_WALK` and the like) are outside the theorem.
+- `release` leaves each byte as it was or makes it zero (`DropOk`).
+- `huge` and `stat` leave the array as it was (`KeepOk`).
+- `ferel`, `early`, `instr` and `femsg` return as many bytes as they got, with any content (`RetOk`).
+- `claim` gets a position and the number of positions. If the number is the right one, the first byte is the
+  answer (1: the position is this process's own) and the next seven are zero; if not, the process ends
+  (`AnsOk`). With one process the answer is always 1.
+- `agree` and `spawn` get two words. Either they return as many bytes as they got, with any content, or the
+  process ends (`TwoOk`). With one process nothing is asked about which words pass, except that `spawn` ends
+  a process whose second word is neither 0 nor 1.
+- No event has been recorded before `main` starts (`ioEvents = []`).
 
 ### N4. The pool (`PoolOk`, `PoolAcc`)
 
-The runtime prints "accepted" only if every process whose work counts accepted, one of them had read the
-whole input, and every position was given to one of them. The processes that read the whole input differ only
-in the answers to `claim`. A process that stopped reading early counts only if it reports the same built-in
-records as the others and both report that their order is the input's; the runtime ends it otherwise.
+What the runtime must guarantee when it runs several processes and prints "accepted":
+
+- Every process has its calls answered as in N3.
+- The theorem treats each process as its own run from the start. The runtime makes processes by `fork` in the
+  middle of a run, so a new process counts as one that got the same answers as its parent up to that call.
+- `agree` lets a process pass only with the same record as all others in each slot of the built-in
+  declarations (`K`).
+- `spawn` lets a process `p` pass only with the number of positions `M p` and the flag `F p`. The flag is 1 if
+  the process's order of the records is the input's, plus 2 if it was told to stop reading early.
+- All processes that read the whole input announce the same number and flag (`M0`, `F0`), and their calls are
+  answered alike in everything but `claim`.
+- A process that stopped early counts only if its flag is 3 and `F0` is 1: its order and that of the others
+  are the input's.
+- Some process that read the whole input accepted.
+- For every position below `M0` some accepting process was told that it is its own, and had not been told to
+  stop (answer 2) before it.
+
+That each process reports its records, its number and its order truthfully is proved, not assumed.
 
 ### N5. The machine
 
-Flapjack's model of x86-64, the operating system and the hardware.
+Flapjack's model of x86-64 (`isX64MachineConfig`, `machineSemHOL`), the operating system and the hardware. The
+model runs one process at a time. That the processes of a pool do not disturb one another is an assumption
+about the operating system and the runtime: after the fork they share no memory that the program uses.
+
+### From the verdict to the exit code
+
+The theorems speak of the call `verdict` with the code 0 among the events of the machine. They do not speak of
+the runtime's C code that turns this call into output. That it prints "accepted" and exits with 0 only after
+this call, and in a pool only under the conditions of N4, is assumed.
+
+### Files in another spelling
+
+The program's reader accepts files as `lean4export` writes them: members in a fixed order, no white space. When
+it refuses a file for its form, the runtime starts the program again on the same file, with a switch in its
+memory. The program then first rewrites each line with sorted members and without white space
+([`51_fe_canon.pk`](../pancake/nm/src/51_fe_canon.pk)), and goes on as for any input.
+
+**The theorems cover this run.** `InMem` leaves the switch open, and the conclusion is about the file `b` itself,
+not about the rewritten text. The proof shows that each rewritten line is a JSON text of the same value but for
+the order of the members (`respell_wp` in [`CanLn.lean`](../newcore/ConPanqueque/Lift/Trial/CanLn.lean)), and
+that con-leche's reader does not see that order (`lineRecord_jp` in
+[`JsPerm.lean`](../newcore/ConPanqueque/Lift/Trial/JsPerm.lean), `Rsp.parse` in `CanLn.lean`).
+The runtime's decision to start again is not trusted: whatever the switch is, acceptance implies the statement.
 
 ### The reference
 

@@ -20,6 +20,7 @@ fun fe_stats() {
 // Everything before the records are checked.  It does not lead to `@claim`: every process of the pool
 // is in the same state after it (docs/SOUNDNESS.md, the pool).
 fun prep() {
+  if (ld64 G_RESPELL) != 0 { fe_respell(); }   // src/51_fe_canon.pk; the rest is as for any input
   lvl_init();
   bg_init();
   fe_init();

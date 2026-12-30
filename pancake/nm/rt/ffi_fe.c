@@ -44,7 +44,8 @@ void fe_pos_write(void) {
   fclose(o);
 }
 /* @ferel(0, 0, a, n): the whole pages of [a, a + n) of the input mapping are dropped from memory
-   (a private file mapping that is never written: a later read faults them in again) */
+   (a private file mapping; the program does not read them again, and after a re-spelling it could not: they would
+   hold the file's text) */
 void ffiferel(unsigned char *c, long clen, unsigned char *a, long alen) {
   uintptr_t lo = ((uintptr_t)a + 4095) & ~4095UL, hi = ((uintptr_t)a + (unsigned long)alen) & ~4095UL;
   (void)c; (void)clen;

@@ -19,8 +19,8 @@ open ConLeche
 
 variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop}
 
-/-- **The memory when the program starts**: zeros, but for the texts, their lengths and the switch of the re-spelling. -/
-def Blank (m : W → W) : Prop := ∀ q : W, q.toNat % 8 = 0 → 2 ^ 30 ≤ q.toNat → q.toNat < 335007449088 → ¬ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) → q.toNat ≠ 68719476736 → q.toNat ≠ 68719478784 → q.toNat ≠ 68719477960 → m q = 0
+/-- **The memory before the first table is made**: zeros, but for the texts, their lengths, the switch of the re-spelling and its work area. -/
+def Blank (m : W → W) : Prop := ∀ q : W, q.toNat % 8 = 0 → 2 ^ 30 ≤ q.toNat → q.toNat < 335007449088 → ¬ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) → q.toNat ≠ 68719476736 → q.toNat ≠ 68719478784 → q.toNat ≠ 68719477960 → ¬ (273804165120 ≤ q.toNat ∧ q.toNat < 281320357912) → m q = 0
 
 /-- What the last three of the functions write. -/
 def LatW (q : W) : Prop := q.toNat = 68719476832 ∨ (68719477760 ≤ q.toNat ∧ q.toNat < 68719477944) ∨ q.toNat = 68719478032 ∨ q.toNat = 68719478040 ∨ q.toNat = 68719478152 ∨ q.toNat = 68719478272 ∨ q.toNat = 68719478280 ∨

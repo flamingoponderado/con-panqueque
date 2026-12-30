@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Trial.Vdck
+import ConPanqueque.Lift.Trial.CanLn
 
 /-!
 # Trial: everything before the records are checked
@@ -26,7 +27,7 @@ def cmpC : LvlCmp where
 
 theorem cmpC_ok : cmpC.OK := ⟨fun _ _ _ _ _ => rfl, fun _ _ _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ => rfl, fun _ _ _ _ _ => rfl⟩
 
-/-- **What the start finds**: a blank memory, the lengths and the bytes of the two texts, no re-spelling. -/
+/-- **What the start finds**: a blank memory, the lengths and the bytes of the two texts.  The switch of the re-spelling may be on or off. -/
 structure InMem (m : W → W) (l pl : List UInt8) : Prop where
   blank : Blank m
   len : m 68719476736 = nw l.length
@@ -37,7 +38,6 @@ structure InMem (m : W → W) (l pl : List UInt8) : Prop where
   plim : pl.length ≤ 50331648
   ptxt : Ats (Bt m auxT) 0 pl
   pend : Bt m auxT pl.length = 0
-  resp : m 68719477960 = 0
 
 /-- What is asked of the outside. -/
 structure FfiOk (f : HolFfiState σ) : Prop where
@@ -81,16 +81,22 @@ theorem smW_ok : SmOk smW := by
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop}
 
+/-- `prep` after the re-spelling. -/
+noncomputable def prepT (C : Ctx) (x : List W) : PM σ SR :=
+  ((Nm.l_lvl_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_bg_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_fe_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
+    ((Nm.l_nm_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_xo_init C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Nm.l_pin_tabs C).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
+      ((Fd C Nm.prog (nm [112, 105, 110, 95, 108, 111, 97, 100]) []).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x => ((Fd C Nm.prog (nm [114, 107, 95, 109, 97, 105, 110]) []).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun _ => PM.pure (SR.retv 0)
+
 set_option maxRecDepth 8000 in
 set_option maxHeartbeats 1000000 in
-/-- **`prep`.** -/
-theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.DomS C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hPr : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {l pl : List UInt8} (hm : InMem s.mem l pl) (hf : FfiOk s.ffi)
-    : wp (Nm.l_prep C) (fun _ s' => Prd (C := C) (X := X) l s') X s := by
+/-- **`prep`**, after the re-spelling. -/
+theorem prep_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.DomS C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hPr : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {l pl : List UInt8} (hm : InMem s.mem l pl) (hf : FfiOk s.ffi)
+    : wp (prepT C []) (retQ fun _ s' => Prd (C := C) (X := X) l s') X s := by
   have hTB : tabP s.mem = 153545080832 := by
     unfold tabP
     rw [if_pos]
     · rfl
-    · exact hm.blank _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
+    · exact hm.blank _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)
   -- the names
   obtain ⟨S1, e1⟩ : ∃ S1, S1 = endS (Smre smW 1) pl := ⟨_, rfl⟩
   obtain ⟨S2, e2⟩ : ∃ S2, S2 = endS (Smre S1 1) basT := ⟨_, rfl⟩
@@ -111,8 +117,8 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
   have n1 : NmD S1.K S1.nn f := g2.now
   have g1 : Good f (Smre smW 1) pl := Good.endS (by rw [← e1]; exact n1)
   have n0 : NmD Kw 86 f := g1.now
-  dsimp only [Nm.l_prep, Nm.s_prep]
-  refine wp_retS (boot_wp hA hS (hE 11) hm.blank hTB hf.rel hf.kp.stat hf.huge fun s1 B => ?_)
+  unfold prepT
+  refine (boot_wp hA hS (hE 11) hm.blank hTB hf.rel hf.kp.stat hf.huge fun s1 B => ?_)
   have hbs := B.bs hctx hA hE hm.blank (hf.kp.free _ (by decide)) hf.rel hf.kp f2 n0 f3 cmpC
   have o1 : ∀ q : W, 69793218560 ≤ q.toNat → q.toNat < 86973087744 → s1.mem q = s.mem q := fun q q1 q2 => B.same q (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW at c; omega
   have o2 : ∀ q : W, q.toNat = 68719476736 ∨ q.toNat = 68719478784 ∨ q.toNat = 68719477960 → s1.mem q = s.mem q := fun q hq => B.same q (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW at c; omega
@@ -145,7 +151,7 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
     rw [← e1] at a1; rw [← e2] at a2
     exact Nat.le_trans a1 a2
   have h' : PlE (RdC.zero hctx hA hE cmpC f s1.mem) smW pl s1.dec (2 ^ 31 + 1) (fsI f) s2.dec S' slot B' { P with fe := s2.dec.mem } nn ty I fs := { h with bs := h.bs.frame (s' := s2.dec) (.refl _) (fun _ _ => rfl) fun _ _ => rfl }
-  refine wp_pure (wp_seqS (wp_call ((rk_main_wp (R := RdC.zero hctx hA hE cmpC f s1.mem) (Q := fun _ s3 => Prd (C := C) (X := X) l s3) (l := l) h' hE hPr cmpC_ok (fun _ _ _ => rfl) OfI.empty (fun a n hx => ?_) ?_ ?_ ?_ ?_ l0 (fun i hi => ?_) ?_ g3 (by rw [← e3]; exact g4) ⟨rfl, f, f2, rfl⟩ ?_).imp ?_ fun _ _ _ x => wp_throw x)))
+  refine wp_pure (wp_seqS (wp_call ((rk_main_wp (R := RdC.zero hctx hA hE cmpC f s1.mem) (Q := fun _ s3 => Prd (C := C) (X := X) l s3) (l := l) h' hE hPr cmpC_ok (fun _ _ _ => rfl) OfI.empty (fun a n hx => ?_) ?_ ?_ ?_ l0 (fun i hi => ?_) ?_ g3 (by rw [← e3]; exact g4) ⟨rfl, f, f2, rfl⟩ ?_).imp ?_ fun _ _ _ x => wp_throw x)))
   · obtain ⟨i, i1, i2, i3⟩ := B.pcell hA n0 a n hx
     obtain ⟨p1, p2⟩ := pin_kp a n hx
     exact ⟨i, Nat.lt_of_lt_of_le i1 n79, (ld64_congr' (kw a p1 p2)).trans i2, i3⟩
@@ -154,7 +160,6 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
     exact kw q (by unfold KpW; omega) (by unfold PldW; omega)
   · refine Tx0.keep hA (m := s1.mem) ⟨⟨_, B.tabs nTIX (by decide)⟩, ⟨_, B.tabs nIX2 (by decide)⟩, ⟨_, B.tabs nIMEM (by decide)⟩, B.tabs nIALL (by decide), B.zc hm.blank _⟩ fun q hq => ?_
     exact kw q (by unfold TxQ at hq; unfold KpW; omega) (by unfold TxQ at hq; unfold PldW; omega)
-  · exact (kw _ (by unfold KpW; decide) (by unfold PldW; decide)).trans ((o2 _ (by decide)).trans hm.resp)
   · exact (kw _ (by unfold KpW; decide) (by unfold PldW; decide)).trans ((o2 _ (by decide)).trans hm.len)
   · exact (bt2 _ (by omega)).trans (hm.txt i hi)
   · exact (bt2 _ (Nat.le_refl _)).trans hm.end0
@@ -162,6 +167,36 @@ theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.Dom
     exact ⟨R3, f, T, m, Dx, st, l', n, a1, ah, a2, a0, a3, a4⟩
   · intro v s3 h
     exact wp_pure (wp_pure h)
+
+/-- **The state after the re-spelling is a start**, with the new text. -/
+theorem RspP.start {s s' : St σ} {l l' pl : List UInt8} (h : RspP s s' l l') (hm : InMem s.mem l pl) : InMem s'.mem l' pl := by
+  have pa : auxT = 69793218560 + nw 17112760320 := rfl
+  have l0 := hm.lim; have l1 := h.le; have l2 := hm.plim
+  have b : ∀ k, k ≤ pl.length → Bt s'.mem auxT k = Bt s.mem auxT k := fun k hk => by rw [pa, Bt_sh, Bt_sh]; exact h.rest _ (by omega) (by omega)
+  refine ⟨fun q h1 h2 h3 h4 h5 h6 h7 h8 => ?_, h.len, by omega, h.txt, h.end0, (h.same _ (by unfold CanW; decide) (by decide) (by decide) (by decide)).trans hm.plen, l2, fun i hi => (b _ (by omega)).trans (hm.ptxt i hi), (b _ (Nat.le_refl _)).trans hm.pend⟩
+  by_cases c1 : q.toNat = 68719483136
+  · rw [show q = 68719483136 from BitVec.eq_of_toNat_eq c1]; exact h.nie
+  by_cases c2 : q.toNat = 68719483392
+  · rw [show q = 68719483392 from BitVec.eq_of_toNat_eq c2]; exact h.feq
+  exact (h.same q (by unfold CanW; omega) h4 h5 c1).trans (hm.blank q h1 h2 h3 h4 h5 h6 h7 h8)
+
+/-- What was read of the text in another spelling was read of the text. -/
+theorem Rsp.prd {s : St σ} {l l' : List UInt8} (h : Rsp l l') (hp : Prd (C := C) (X := X) l' s) : Prd (C := C) (X := X) l s := by
+  obtain ⟨R3, f, T, n, Dx, st, l1, k, a1, a2, a3, a4⟩ := hp
+  exact ⟨R3, f, T, n, Dx, st, l1, k, a1, h.hd a2, a3.trans (h.body.parse _ _).symm, a4⟩
+
+/-- **`prep`**, whether the switch of the re-spelling is on or off. -/
+theorem prep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hS : Start.DomS C) (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hPr : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {l pl : List UInt8} (hm : InMem s.mem l pl) (hf : FfiOk s.ffi)
+    : wp (Nm.l_prep C) (fun _ s' => Prd (C := C) (X := X) l s') X s := by
+  dsimp only [Nm.l_prep, Nm.s_prep]
+  refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_retS (wp_seqS (wp_ite (fun _ => ?_) fun _ => wp_pure ?_)))
+  · rw [Fd_fe_respell hctx]
+    refine wp_call ((respell_wp (s := s.dec) hctx hA hE hm.len hm.lim hm.txt hm.end0).imp (fun _ s1 ⟨l', P⟩ => wp_pure ?_) fun _ _ _ x => wp_throw x)
+    have hf1 : FfiOk s1.ffi := by rw [P.ffi]; exact hf
+    refine (prep_core (s := s1) hctx hA hS hE hPr (P.start (s := s.dec) hm) hf1).imp (fun r s2 h => ?_) fun _ _ _ x => x
+    match r, h with
+    | .retv _, h => exact P.rsp.prd h
+  · exact prep_core hctx hA hS hE hPr hm hf
 end
 end ConPanqueque.Lift.Front
 

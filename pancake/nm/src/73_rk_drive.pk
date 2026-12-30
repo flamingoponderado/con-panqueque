@@ -484,7 +484,6 @@ fun rk_run_all() {
 // everything before the records are checked: the input is read and the fold order is fixed
 fun rk_main() {
   rk_pre();
-  if (ld64 G_RESPELL) != 0 { fe_respell(); }
   fe_file(INB);
   // the input's names stayed below the prelude's
   if (ld64 FE_NNM) >=+ 240000000 { throw Err E_CAP; }

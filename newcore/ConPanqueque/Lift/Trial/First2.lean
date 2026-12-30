@@ -51,14 +51,14 @@ variable {C : Ctx} {m0 : W → W} {φ : HolFfiState σ} {s : St σ} {name : Nat 
 
 /-- What is still zero. -/
 theorem Boot.z (h : Boot C m0 φ s) (h0 : Blank m0) {q : W} (a : q.toNat % 8 = 0) (h1 : 2 ^ 30 ≤ q.toNat) (h2 : q.toNat < 335007449088) (h3 : ¬ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744))
-    (h4 : q.toNat ≠ 68719476736) (h5 : q.toNat ≠ 68719478784) (h6 : q.toNat ≠ 68719477960) (o1 : ¬ LbW q) (o2 : ¬ FeW q) (o3 : ¬ LatW q) : s.mem q = 0 :=
-  (h.same q o1 o2 o3).trans (h0 q a h1 h2 h3 h4 h5 h6)
+    (h4 : q.toNat ≠ 68719476736) (h5 : q.toNat ≠ 68719478784) (h6 : q.toNat ≠ 68719477960) (h7 : ¬ (273804165120 ≤ q.toNat ∧ q.toNat < 281320357912)) (o1 : ¬ LbW q) (o2 : ¬ FeW q) (o3 : ¬ LatW q) : s.mem q = 0 :=
+  (h.same q o1 o2 o3).trans (h0 q a h1 h2 h3 h4 h5 h6 h7)
 
 /-- … for the areas that nothing of the start touches. -/
 theorem Boot.zz (h : Boot C m0 φ s) (h0 : Blank m0) {q : W} (a : q.toNat % 8 = 0)
     (r : (2 ^ 33 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (86973087760 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ (114890375176 ≤ q.toNat ∧ q.toNat < 115964116992) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 136366260224) ∨ (136367312928 ≤ q.toNat ∧ q.toNat < 138512695296) ∨ (300647711232 ≤ q.toNat ∧ q.toNat < 300647776256) ∨
       (300647777280 ≤ q.toNat ∧ q.toNat < 312995741696) ∨ (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904)) : s.mem q = 0 := by
-  refine h.z h0 a (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => ?_) (fun c => ?_) fun c => ?_
+  refine h.z h0 a (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => ?_) (fun c => ?_) fun c => ?_
   · unfold LbW at c; omega
   · have := c.num; omega
   · unfold LatW at c; omega
@@ -71,7 +71,7 @@ set_option maxHeartbeats 2000000 in
 /-- … and single cells. -/
 theorem Boot.zc (h : Boot C m0 φ s) (h0 : Blank m0) (q : W) (hq : q ∈ zcL := by decide) : s.mem q = 0 := by
   have go : ∀ q : W, 68719476792 ≤ q.toNat → q.toNat < 68719484777 → q.toNat % 8 = 0 → ¬ LbW q → ¬ FeW q → ¬ LatW q → q.toNat ≠ 68719478784 → q.toNat ≠ 68719477960 → s.mem q = 0 := fun q q1 q2 q3 q4 q5 q6 hx2 hx3 =>
-    h.z h0 q3 (by omega) (by omega) (by omega) (by omega) hx2 hx3 q4 q5 q6
+    h.z h0 q3 (by omega) (by omega) (by omega) (by omega) hx2 hx3 (by omega) q4 q5 q6
   simp only [zcL, List.mem_cons, List.not_mem_nil, or_false] at hq
   rcases hq with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   all_goals exact go _ (by decide) (by decide) (by decide) (by unfold LbW; decide) (fun c => absurd c.num (by decide)) (by unfold LatW; decide) (by decide) (by decide)

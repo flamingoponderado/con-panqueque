@@ -127,6 +127,8 @@ What these theorems assume, beyond the set theory:
   that was told to stop reading early counts only if it reports the same built-in records as the others
   (`agree`) and that its order is the input's (`spawn`), and the others report the same about theirs;
   the runtime ends it otherwise. That each process reports its order truthfully is proved, not assumed.
+- **The verdict.** The runtime prints "accepted" and exits with 0 only after the program's call that reports
+  it (and, with a pool, under the conditions above).
 - **The machine.** The model of x86-64 in Flapjack, the operating system and the hardware.
 - **The reference.** The theorems use con-leche's parser and model with some changes of ours to its
   checking rules (for example, class parameters of nested inductive types are compared as terms, and
@@ -135,6 +137,11 @@ What these theorems assume, beyond the set theory:
   [`con-panqueque`](https://github.com/flamingoponderado/con-leche/tree/con-panqueque) of our fork of
   con-leche, which the new core's proofs use (`newcore/deps/con-leche`). The proofs of the con-leche port
   are about the original.
+
+[docs/SOUNDNESS.md](docs/SOUNDNESS.md#the-new-core) lists the same assumptions hypothesis by hypothesis.
+
+A file that is not spelled as `lean4export` spells it (white space, another order of the members) is rewritten by
+the program before it is read. The theorems cover this too, and speak of the original file.
 
 **What it is not.** It is soundness, not completeness: acceptance implies a model, and a valid
 file may still be declined or rejected. It is not a proof that the verdict equals con-leche's
@@ -222,7 +229,7 @@ cd newcore
 ulimit -s unlimited
 scripts/lift.sh        # writes Lift/Trial/Nm.lean and NmLift.lean
 lake build             # ends with the axioms of the two end theorems
-NM_PNK=build/nm.pnk lake lean ConPanqueque/Lift/ImportCheck.lean   # "the same: 721 functions"
+NM_PNK=build/nm.pnk lake lean ConPanqueque/Lift/ImportCheck.lean   # "the same: 751 functions"
 ```
 
 ## The con-leche port: building and running

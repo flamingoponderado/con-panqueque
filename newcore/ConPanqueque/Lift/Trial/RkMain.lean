@@ -25,10 +25,10 @@ theorem Fd_rk_pre (hctx : CtxOK C Nm.prog Nm.exns) : (Fd C Nm.prog (nm [114, 107
 theorem PinA.kp {q : W} (h : PinA q) : KpW q ∧ q.toNat ≠ 68719478448 := by unfold PinA at h; unfold KpW; omega
 
 set_option maxRecDepth 8000 in
-/-- **`rk_main`**, for an input whose lines need no other spelling.  A process that was told to stop has read a part of it (`l'` is left). -/
+/-- **`rk_main`**.  A process that was told to stop has read a part of it (`l'` is left). -/
 theorem rk_main_wp {Q : W → St σ → Prop} (h : PlE R S pl s0 B0 fs0 s S' slot B P nn ty I fs)
     (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hPr : ∀ s, X (nm [69, 114, 114]) 11 s) (hcmp : R.cmp.OK) (hz : ∀ (a b : Atoms) (l : Nat), R.cmp.zero (mix a b) l = R.cmp.zero a l) (hof : OfI R.env)
-    (hcell : ∀ a n, (a, n) ∈ pinCells → ∃ i, i < S'.nn ∧ ld64 C s.mem a = some (nw i) ∧ R.f i = n) (hT : ∃ f, T64.Map64 C s.mem 68719482176 224145702912 24 f) (hX0 : Tx0 C s.mem) (hrs : s.mem 68719477960 = 0)
+    (hcell : ∀ a n, (a, n) ∈ pinCells → ∃ i, i < S'.nn ∧ ld64 C s.mem a = some (nw i) ∧ R.f i = n) (hT : ∃ f, T64.Map64 C s.mem 68719482176 224145702912 24 f) (hX0 : Tx0 C s.mem)
     {l : List UInt8} (hl : s.mem 68719476736 = nw l.length) (hi : l.length + 1024 ≤ 17112760320) (ht : Ats (Bt s.mem 69793218560) 0 l) (hz0 : Bt s.mem 69793218560 l.length = 0)
     (hg1 : Good R.f (Smre S' 260000001) preT) (hg2 : Good R.f (Smre (endS (Smre S' 260000001) preT) 1) (bodyL l)) (hst0 : R.env = Env.empty ∧ ∃ f : Nat → Name, (∀ i j, f i = f j → i = j) ∧ R.g = fsI f)
     (hQ : ∀ s' st l' n (R3 : Tb3 σ C X) f T m Dx, HdOk l → n ≠ 0 → parseLines st l' n = parseLines StateD.init (bodyL l) 1 → (s'.mem 68719484776 = 0 → l' = []) → R3.cmp = R.cmp → Rdy R3 f T 5 m Dx st s' → Q 0 s') :
@@ -42,8 +42,6 @@ theorem rk_main_wp {Q : W → St σ → Prop} (h : PlE R S pl s0 B0 fs0 s S' slo
   refine wp_pure ?_
   have k1 : ∀ q, KpW q → q.toNat ≠ 68719478448 → s1.mem q = s.mem q := E.kw
   have t1 : ∀ q : W, 69793218560 ≤ q.toNat → q.toNat < 86956310528 → s1.mem q = s.mem q := E.kt
-  have hr1 : s1.mem 68719477960 = 0 := (k1 _ (by unfold KpW; decide) (by decide)).trans hrs
-  refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_seqS (wp_ite (fun c => absurd hr1 c) fun _ => wp_pure ?_))
   have b1 : ∀ k, k ≤ l.length → Bt s1.mem 69793218560 k = Bt s.mem 69793218560 k := fun k hk => by
     have e := off_nat (p := 69793218560) (k := k) (by rw [show (69793218560 : W).toNat = 69793218560 from rfl]; omega)
     rw [show (69793218560 : W).toNat = 69793218560 from rfl] at e

@@ -1,141 +1,182 @@
 // Inputs in another spelling.  The readers of 50_fe_2lines / 50_fe_3rec accept lean4export's own
 // spelling only (sorted keys, no white space); a line they refuse ends the run with E_PARSE.  The
 // runtime then runs the program once more with G_RESPELL = 1, and the whole input is re-spelled
-// before it is read: any JSON value, object keys sorted bytewise, white space outside strings dropped,
-// strings and number tokens copied as they are.  The new text is written over the old one: it is
-// never longer than what was read (but for a line feed that is missing at the very end).
-// UNVERIFIED.
-fun can_ws(p) {
-  while 1 { var c = ld8 p; if (c != 32) & (c != 9) & (c != 13) { return p; } p = p + 1; }
-  return p;
-}
-fun can_out(c) { var o = ld64 G_CANO; st8 o, c; st G_CANO, o + 1; return 0; }
-// p at a quote: the string copied through its closing quote
-fun can_str(p) {
+// before anything else is done: every line is read as a JSON value (RFC 8259, numbers without fraction
+// and exponent, as in con-leche's grammar) and written again with the keys of its objects sorted
+// bytewise and without white space; strings and numbers are copied as they are.
+// What is proved (newcore/ConPanqueque/Lift/Trial/Can*.lean): the new text is, line by line, a text of the same
+// value but for the order of the members, so con-leche's reader reads the same records from both; and the
+// memory is afterwards as if the runtime had given the new text.
+// A line is written in the area CAN_T, which only grows within a line, and then copied over the old text: it
+// is never longer than what was read.  The text of a value is the span G_CANS .. G_CANO; the spans of the
+// members or elements of the values being read are on a stack, at G_CANP.
+fun can_out(c) {
   var o = ld64 G_CANO;
-  st8 o, 34; o = o + 1; p = p + 1;
-  while 1 {
-    var c = ld8 p;
-    if c <+ 32 { throw Err E_PARSE; }
-    st8 o, c; o = o + 1; p = p + 1;
-    if c == 34 { break; }
-    if c == 92 { var d = ld8 p; if d <+ 32 { throw Err E_PARSE; } st8 o, d; o = o + 1; p = p + 1; }
-  }
+  if o >=+ CAN_TE { throw Err E_CAP; }
+  st8 o, c; st G_CANO, o + 1;
+  return 0;
+}
+// the bytes from a to b
+fun can_cp(a, b) {
+  var o = ld64 G_CANO;
+  if (b - a) >+ (CAN_TE - o) { throw Err E_CAP; }
+  while a <+ b { st8 o, ld8 a; o = o + 1; a = a + 1; }
   st G_CANO, o;
+  return 0;
+}
+// the place after the string at p
+fun can_str(p) {
+  if (ld8 p) != 34 { return fe_bad(p); }
+  fe_jstr(p + 1, CAN_S);
+  return ld64 FE_Q;
+}
+// the place after the number, true, false or null at p
+fun can_tok(p) {
+  var c = ld8 p;
+  if c == 110 { if (ld8 (p + 1)) == 117 { if (ld8 (p + 2)) == 108 { if (ld8 (p + 3)) == 108 { return p + 4; } } } return fe_bad(p); }
+  if c == 116 { if (ld8 (p + 1)) == 114 { if (ld8 (p + 2)) == 117 { if (ld8 (p + 3)) == 101 { return p + 4; } } } return fe_bad(p); }
+  if c == 102 { if (ld8 (p + 1)) == 97 { if (ld8 (p + 2)) == 108 { if (ld8 (p + 3)) == 115 { if (ld8 (p + 4)) == 101 { return p + 5; } } } } return fe_bad(p); }
+  if c == 45 { p = p + 1; c = ld8 p; }
+  if c == 48 { return p + 1; }
+  if c <+ 49 { return fe_bad(p); }
+  if c >+ 57 { return fe_bad(p); }
+  while 1 {
+    p = p + 1; c = ld8 p;
+    if c <+ 48 { break; }
+    if c >+ 57 { break; }
+  }
   return p;
 }
-// keys at a and b (each at its opening quote): a < b bytewise
-fun can_keylt(a, b) {
-  a = a + 1; b = b + 1;
+// the last value on the stack of spans
+fun can_push() {
+  var t = ld64 G_CANP;
+  if t >=+ CAN_PE { throw Err E_CAP; }
+  st t, ld64 G_CANS; st t + 8, ld64 G_CANO; st G_CANP, t + 16;
+  return 0;
+}
+// the members at a and b (their texts end before e): the key of a comes first
+fun can_keylt(a, b, e) {
   while 1 {
-    var x = ld8 a; var y = ld8 b;
-    if x == 34 { return y != 34; }
-    if y == 34 { return 0; }
-    if x != y { return x <+ y; }
     a = a + 1; b = b + 1;
+    if a >=+ e { break; }
+    if b >=+ e { break; }
+    var x = ld8 a; var y = ld8 b;
+    if y == 34 { break; }
+    if x == 34 { return 1; }
+    if x != y { if x <+ y { return 1; } break; }
   }
   return 0;
 }
-fun can_obj(p, depth) {
-  can_out(123);
-  var w0 = ld64 G_CANW;
-  var base = ld64 G_CANO;
-  var cnt = 0; var sorted = 1;
-  p = can_ws(p + 1);
-  if (ld8 p) == 125 { can_out(125); return p + 1; }
-  while 1 {
-    p = can_ws(p);
-    if (ld8 p) != 34 { throw Err E_PARSE; }
-    var ms = ld64 G_CANO;
-    p = can_str(p); p = can_ws(p);
-    if (ld8 p) != 58 { throw Err E_PARSE; }
-    can_out(58);
-    p = can_val(p + 1, depth + 1);
-    var w = ld64 G_CANW;
-    if w >=+ (CANW + 4 * GIB) { throw Err E_CAP; }
-    st w, ms; st w + 8, ld64 G_CANO; st G_CANW, w + 16;
-    if cnt { var lt = can_keylt(ld64 (w - 16), ms); if lt == 0 { sorted = 0; } }
-    cnt = cnt + 1;
-    p = can_ws(p);
-    var d = ld8 p;
-    if d == 125 { break; }
-    if d != 44 { throw Err E_PARSE; }
-    can_out(44); p = p + 1;
+// the last span goes down to its place among those from b on
+fun can_sift(b) {
+  var t = (ld64 G_CANP) - 16; var e = ld64 G_CANO;
+  while b <+ t {
+    var x = ld64 t; var y = ld64 (t - 16);
+    var lt = can_keylt(x, y, e);
+    if lt == 0 { break; }
+    var x1 = ld64 (t + 8); var y1 = ld64 (t - 8);
+    st t, y; st t + 8, y1; st t - 16, x; st t - 8, x1;
+    t = t - 16;
   }
-  p = p + 1;
-  if sorted == 0 {
-    // selection by key into the work stack, then back over the same span
-    var t = ld64 G_CANW; var tp = t; var i = 0;
-    if ((ld64 G_CANO) - base) >=+ (3 * GIB) { throw Err E_CAP; }
-    while i <+ cnt {
-      var best = 0; var j = 0;
-      while j <+ cnt {
-        var e = w0 + (j << 4);
-        if ld64 e {
-          if best == 0 { best = e; } else { var lt = can_keylt(ld64 e, ld64 best); if lt { best = e; } }
-        }
-        j = j + 1;
-      }
-      var s = ld64 best; var en = ld64 (best + 8);
-      if i { st8 tp, 44; tp = tp + 1; }
-      while s <+ en { st8 tp, ld8 s; tp = tp + 1; s = s + 1; }
-      st best, 0;
-      i = i + 1;
-    }
-    var q = base; var s = t;
-    while s <+ tp { st8 q, ld8 s; q = q + 1; s = s + 1; }
-  }
-  can_out(125);
-  st G_CANW, w0;
-  return p;
+  return 0;
 }
-fun can_val(p, depth) {
-  if depth >+ 200 { throw Err E_PARSE; }
-  p = can_ws(p);
-  var c = ld8 p;
-  if c == 34 { return can_str(p); }
-  if c == 123 { return can_obj(p, depth); }
-  if c == 91 {
-    can_out(91); p = can_ws(p + 1);
-    if (ld8 p) == 93 { can_out(93); return p + 1; }
+// the spans from b on, between x and y and with commas: one span
+fun can_join(b, x, y) {
+  var o = ld64 G_CANO; var t = ld64 G_CANP; var i = b;
+  can_out(x);
+  while i <+ t {
+    if i != b { can_out(44); }
+    can_cp(ld64 i, ld64 (i + 8));
+    i = i + 16;
+  }
+  can_out(y);
+  st G_CANS, o; st G_CANP, b;
+  return 0;
+}
+// a member at p: its text in one piece; returns the place after it
+fun can_mem(p, depth) {
+  var k = can_str(p);
+  var q = fe_ws(k);
+  if (ld8 q) != 58 { return fe_bad(q); }
+  q = fe_ws(q + 1);
+  q = can_val(q, depth);
+  var a = ld64 G_CANS; var b = ld64 G_CANO;
+  can_cp(p, k); can_out(58); can_cp(a, b);
+  st G_CANS, b;
+  return q;
+}
+fun can_arr(p, depth) {
+  var b = ld64 G_CANP;
+  var q = fe_ws(p + 1);
+  if (ld8 q) != 93 {
     while 1 {
-      p = can_val(p, depth + 1); p = can_ws(p);
-      var d = ld8 p;
-      if d == 93 { can_out(93); return p + 1; }
-      if d != 44 { throw Err E_PARSE; }
-      can_out(44); p = p + 1;
+      q = can_val(q, depth);
+      can_push();
+      q = fe_ws(q);
+      var c = ld8 q;
+      if c == 93 { break; }
+      if c != 44 { return fe_bad(q); }
+      q = fe_ws(q + 1);
     }
   }
-  // a number, true, false, null: the token copied
-  var n = 0;
-  while 1 {
-    c = ld8 p;
-    var ok = 0;
-    if (c >=+ 48) & (c <=+ 57) { ok = 1; }
-    if (c >=+ 97) & (c <=+ 122) { ok = 1; }
-    if (c == 45) | (c == 43) | (c == 46) | (c == 69) { ok = 1; }
-    if ok == 0 { break; }
-    can_out(c); p = p + 1; n = n + 1;
+  can_join(b, 91, 93);
+  return q + 1;
+}
+fun can_obj(p, depth) {
+  var b = ld64 G_CANP;
+  var q = fe_ws(p + 1);
+  if (ld8 q) != 125 {
+    while 1 {
+      q = can_mem(q, depth);
+      can_push(); can_sift(b);
+      q = fe_ws(q);
+      var c = ld8 q;
+      if c == 125 { break; }
+      if c != 44 { return fe_bad(q); }
+      q = fe_ws(q + 1);
+    }
   }
-  if n == 0 { throw Err E_PARSE; }
-  return p;
+  can_join(b, 123, 125);
+  return q + 1;
+}
+// the value at p: its text is the span G_CANS .. G_CANO; returns the place after it
+fun can_val(p, depth) {
+  if depth >+ 200 { return fe_bad(p); }
+  var c = ld8 p; var q = 0;
+  if c == 123 { q = can_obj(p, depth + 1); return q; }
+  if c == 91 { q = can_arr(p, depth + 1); return q; }
+  if c == 34 { q = can_str(p); } else { q = can_tok(p); }
+  st G_CANS, ld64 G_CANO;
+  can_cp(p, q);
+  return q;
+}
+// the line at p, written at o: the place after its value and the blanks behind it
+fun can_line(p, o) {
+  st G_CANO, CAN_T; st G_CANP, CAN_P;
+  var q = fe_ws(p);
+  q = can_val(q, 0);
+  q = fe_ws(q);
+  var a = ld64 G_CANS; var b = ld64 G_CANO;
+  if (b - a) >+ (q - o) { throw Err E_INTERNAL; }
+  while a <+ b { st8 o, ld8 a; o = o + 1; a = a + 1; }
+  st G_CANO, o;
+  return q;
 }
 // the whole input
 fun fe_respell() {
-  var p = INB; var e = ld64 FE_END;
-  st G_CANO, INB;
+  var p = INB; var e = INB + (ld64 G_INLEN); var o = INB;
+  if (ld64 G_INLEN) >=+ INLIM { throw Err E_CAP; }
+  st FE_NIE, 2;   // (for the message: fe_lineno before fe_init)
   while p <+ e {
-    st G_CANW, CANW;
-    p = can_val(p, 0);
-    p = can_ws(p);
-    if p <+ e { if (ld8 p) != 10 { throw Err E_PARSE; } p = p + 1; }
-    can_out(10);
+    p = can_line(p, o);
+    o = ld64 G_CANO;
+    if p <+ e {
+      if (ld8 p) != 10 { return fe_bad(p); }
+      st8 o, 10; o = o + 1; p = p + 1;
+    }
     st FE_NIE, (ld64 FE_NIE) + 1;   // (lines so far, for the message)
   }
-  st FE_NIE, 0;
-  // (what is left of the old text is cleared: there is nothing behind the end of an input)
-  var o = ld64 G_CANO;
-  st FE_END, o;
-  while o <+ e { st8 o, 0; o = o + 1; }
+  st8 o, 0;   // the end of the new text
+  st G_INLEN, o - INB; st FE_NIE, 0; st FE_Q, 0;
   return 0;
 }
