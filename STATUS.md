@@ -40,7 +40,7 @@ Axioms: `propext`, `Classical.choice`, `Quot.sound`. The proof uses no
 
 **The parallel program.** [`ConPanqueque.Start.main_pipeline_pool`](ConPanqueque/Start/PoolTop.lean) gives the
 same conclusion (at the pin list the pin file decodes to) for the pool program `mainBodyPool`
-(`scripts/EmitPool.lean`, `pancake/build/checker_pool`, `PNK_JOBS` processes), from every process returning
+(`scripts/EmitPool.lean`, `pancake/build/port_pool`, `PNK_JOBS` processes), from every process returning
 and one more hypothesis about the C harness, `ParallelAll` (the processes read one input and one pin file, and
 every record position is claimed by some process): see [docs/SOUNDNESS.md](docs/SOUNDNESS.md), A5, and
 `ConPanqueque/T/Ind/GENERAL.md` (round 13).

@@ -26,7 +26,8 @@ It prints `accepted N declarations`, exit 0; `rejected`, exit 1; `declined` (out
 supported fragment), exit 2; `abnormal stop`, exit 3, which is not a verdict. `NM_JOBS` is the
 number of processes (default 1). With more than one, worker processes start while the input is still
 being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has been read.
-`arena-run.sh FILE.ndjson` runs it as the Lean Kernel Arena does, with eight processes.
+`make -C pancake checker_pool` and `scripts/arena-run.sh FILE.ndjson`, from the repository's root, build it in
+`pancake/build` and run it as the Lean Kernel Arena does, with eight processes.
 
 ## Speed
 

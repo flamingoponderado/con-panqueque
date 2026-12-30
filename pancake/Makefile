@@ -1,7 +1,10 @@
 # Pancake programs, compiled by Flapjack's verified x86-64 compiler (`x64main`, `turbo` branch).
+#   make checker_pool   # the new core (nm/): build/nm.  The Lean Kernel Arena's entry names this target.
+#   make port_pool      # the con-leche port, with a pool of processes: build/port_pool
 #   make            # build/count, the milestone-0 program
 #   make test       # run it
 #   make COMPILER=cake ...   # use the original CakeML compiler (`cake --pancake`) instead
+# Everything below but `checker_pool` is about the con-leche port; the new core has its own nm/Makefile.
 #
 # x64main's end-to-end correctness (x64CLIOutput_correct, panToTargetCompileSemanticsX64,
 # panToTargetCompileSemanticsX64Executable) builds at FLAPJACK_REV with axioms propext,
@@ -42,27 +45,32 @@ checker: $(B)/checker
 $(B)/checker: $(B)/checker.S ffi_checker.c
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< ffi_checker.c
 
-# The pool program: ../scripts/EmitPool.lean prints it to checker_pool.pnk (PNK_JOBS workers).
+# The new core.  Its compiler is another revision of Flapjack (nm/Makefile), cloned to build/flapjack; to reuse
+# an existing build of it: make checker_pool X64MAIN=/path/to/x64main
+checker_pool: | $(B)
+	$(MAKE) -C nm B=../$(B) ../$(B)/nm
+
+# The port's pool program: ../scripts/EmitPool.lean prints it to checker_pool.pnk (PNK_JOBS workers).
 checker_pool.pnk:
 	cd .. && lake env lean scripts/EmitPool.lean
 
-checker_pool: $(B)/checker_pool
+port_pool: $(B)/port_pool
 
-$(B)/checker_pool: $(B)/checker_pool.S ffi_checker.c
+$(B)/port_pool: $(B)/checker_pool.S ffi_checker.c
 	$(CC) $(CFLAGS) $(LDFLAGS) -o $@ $< ffi_checker.c
 
 $(B):
 	mkdir -p $(B)
 
 # Flapjack at the pinned revision, built separately from ../deps/flapjack (the proofs' dependency).
-$(B)/flapjack: | $(B)
+$(B)/flapjack-port: | $(B)
 	git clone $(FLAPJACK_URL) $@.tmp
 	cd $@.tmp && git checkout --detach $(FLAPJACK_REV)
 	mv $@.tmp $@
 
-$(B)/x64main: | $(B)/flapjack
-	cd $(B)/flapjack && (lake exe cache get || true) && lake build x64main
-	cp $(B)/flapjack/.lake/build/bin/x64main $@
+$(B)/x64main: | $(B)/flapjack-port
+	cd $(B)/flapjack-port && (lake exe cache get || true) && lake build x64main
+	cp $(B)/flapjack-port/.lake/build/bin/x64main $@
 
 $(B)/cake-x64-64.tar.gz: | $(B)
 	curl -fsSL -o $@.tmp $(CAKE_URL)
@@ -91,4 +99,4 @@ test: $(B)/count
 	printf hello | $(B)/count > $(B)/count.out
 	echo 15 | cmp - $(B)/count.out && echo "count: ok"
 
-.PHONY: all test checker checker_pool
+.PHONY: all test checker checker_pool port_pool

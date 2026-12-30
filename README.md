@@ -214,8 +214,8 @@ release instead (checked against its SHA-256). Other targets are not set up.
 ## The new core: building and running
 
 ```sh
-make -C pancake/nm                          # builds the compiler (about 9 GB) and the checker
-pancake/nm/arena-run.sh FILE.ndjson         # checks a file with eight processes (NM_JOBS=N for another number)
+make -C pancake checker_pool         # builds the compiler (about 9 GB) and the checker, pancake/build/nm
+scripts/arena-run.sh FILE.ndjson     # checks a file with eight processes (PNK_JOBS=N for another number)
 ```
 
 This does not need the proofs or the submodules. It exits with 0 (accepted), 1 (rejected), 2 (declined) or 3 (abnormal stop,
@@ -264,7 +264,7 @@ mapping (a smaller one turns an access past it into a crash, never an acceptance
 
 ### Parallel checking
 
-`pancake/build/checker_pool` (`make -C pancake checker_pool`, from `scripts/EmitPool.lean`'s
+`pancake/build/port_pool` (`make -C pancake port_pool`, from `scripts/EmitPool.lean`'s
 `checker_pool.pnk`) is the pool program: the same front end, then `PNK_JOBS` processes (default 1; the
 harness forks after the input and the pin file are read) that walk the records in stream order, each
 checking the positions it claims from one shared counter and installing the others' definitions, theorems
@@ -275,15 +275,16 @@ under one more assumption about the C harness, `ParallelAll` (one input, every r
 process; see [docs/SOUNDNESS.md](docs/SOUNDNESS.md), A5).
 
 ```sh
-PNK_JOBS=8 pancake/build/checker_pool < deps/con-leche/tests/e2e/wide_ok.ndjson
+PNK_JOBS=8 pancake/build/port_pool < deps/con-leche/tests/e2e/wide_ok.ndjson
 ```
 
 ## Lean Kernel Arena
 
-The entry points for the [Lean Kernel Arena](https://arena.lean-lang.org) are `pancake/nm/arena-run.sh FILE.ndjson`
-for the new core (from version 0.2.0 on) and `scripts/arena-run.sh FILE.ndjson` for the con-leche port (up to 0.1.2):
-`checker_pool` with `PNK_JOBS` processes (default 4), run from the repository root. Exit codes are the
-arena's: 0 accept, 1 reject, 2 declined.
+The entry for the [Lean Kernel Arena](https://arena.lean-lang.org) builds with `make -C pancake checker_pool` and runs
+`PNK_JOBS=8 scripts/arena-run.sh FILE.ndjson`. These names stay the same from version to version. Up to 0.1.2 they
+stood for the con-leche port, and since 0.2.2 for the new core. The port's are now `make -C pancake port_pool` and
+`scripts/arena-run-port.sh FILE.ndjson` (`PNK_JOBS` processes, default 4). Exit codes are the arena's: 0 accept,
+1 reject, 2 declined.
 
 ## Benchmarks of the con-leche port
 
@@ -307,7 +308,7 @@ generated test shapes, not real libraries.
 
 ### Parallel
 
-Wall time by number of workers: `PNK_JOBS` for `checker_pool`, `--verified --jobs=N` for con-ron and
+Wall time by number of workers: `PNK_JOBS` for the port's pool program, `--verified --jobs=N` for con-ron and
 con-leche. Speedups are over the same checker at one worker. One run each on the same machine, at load 7–17
 from other users, so these are rough. The Std and Mathlib inputs were exported with the toolchain's
 `leanexport`.
