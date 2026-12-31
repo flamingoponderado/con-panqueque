@@ -15,7 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # `lake build` builds every Lean file: the con-leche port, then the new core (newcore/).
+  # `lake build` builds every Lean file.
   build:
     # The runner is our own machine and this repository is public: pull requests from forks do not run on it.
     if: >-

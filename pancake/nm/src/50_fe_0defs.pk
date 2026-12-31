@@ -106,7 +106,7 @@
 #define FE_WTN     (GLOB + 0x1A60)   // watch entries
 #define FE_CUR     (GLOB + 0x1A68)   // start of the line being read by the slow path
 #define FE_VB      (GLOB + 0x1A70)   // 4 words for messages
-// THE POOL (the assumption is the released checker's, docs/SOUNDNESS.md A5): once the input is read and
+// THE POOL (what is assumed of it: docs/SOUNDNESS.md, N4): once the input is read and
 // the fold order is fixed, the program announces the number m of positions (`@spawn`: the runtime may
 // fork; every process returns from the call) and then every process walks all positions in order,
 // asking at each whether it is its own (`@claim`).  Its own records are checked and installed.  At a

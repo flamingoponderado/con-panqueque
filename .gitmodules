@@ -1,8 +1,8 @@
-[submodule "newcore/deps/con-leche"]
-	path = newcore/deps/con-leche
+[submodule "deps/con-leche"]
+	path = deps/con-leche
 	url = https://github.com/flamingoponderado/con-leche.git
 	branch = con-panqueque
-[submodule "newcore/deps/flapjack"]
-	path = newcore/deps/flapjack
+[submodule "deps/flapjack"]
+	path = deps/flapjack
 	url = https://github.com/flamingoponderado/flapjack.git
 	branch = codegen-437

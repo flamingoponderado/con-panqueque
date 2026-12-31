@@ -7,7 +7,7 @@ what the compiler's parser gives for the text, exception by exception and functi
 order; every shape must be one word and no function exported.  Fails if anything differs.  Prints the number of functions, and
 how many are marked `inline` (`inl` in the theorem).
 
-`lake build` runs it on `build/nm.pnk`, the text that `scripts/lift.sh` generated the program from.  For another text:
+`lake build` runs it on `build/nm.pnk`, the text that `scripts/generate.sh` generated the program from.  For another text:
     NM_PNK=FILE.pnk lake lean ConPanqueque/Lift/ImportCheck.lean -/
 
 open Lean Meta Flapjack Flapjack.Pancake.PanLang ConPanqueque.Lift ConPanqueque.Lift.Import

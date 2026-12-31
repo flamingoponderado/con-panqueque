@@ -117,6 +117,6 @@
    "inputRev": "v4.37.0",
    "inherited": true,
    "configFile": "lakefile.toml"}],
- "name": "«con-panqueque-newcore»",
+ "name": "«con-panqueque»",
  "lakeDir": ".lake",
  "fixedToolchain": false}

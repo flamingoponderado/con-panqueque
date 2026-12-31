@@ -1,12 +1,13 @@
-# The new core: design documents
+# Design documents
 
 Goal: an environment-machine core for con-panqueque that is as fast as the
 fastest verified checkers, written in Pancake, with a soundness theorem at the
 machine-code level proved directly against con-leche's set-theoretic model.
 
 Status: the Pancake program is in `pancake/nm`. Its soundness theorem reaches the x86-64 machine
-code; the proofs are in `newcore/ConPanqueque/Lift` and `newcore/ConPanqueque/NM`. What the theorem says and assumes is in the front page's
-section on consistency. The con-leche port does not use the new core. The design was fixed by an
+code; the proofs are in `ConPanqueque/Lift` and `ConPanqueque/NM`. What the theorem says and assumes is in the front page's
+section on consistency. These documents call it the new core or the new
+machine, because there was an older checker beside it, a port of con-leche (up to version 0.2.3). The design was fixed by an
 unverified Rust prototype (branch `proto-nm` of the con-ron repository); the documents here are
 from that time and describe the design, not the present state of the proofs.
 
@@ -18,7 +19,7 @@ from that time and describe the design, not the present state of the proofs.
   against this repository with `lake env lean` when renamed to `.lean`).
 - `MODEL-ROUTE.md`: how con-leche's model proof can be reused.
 - `LITERATURE.md`: survey of techniques.
-- `LIFT.md` (its paths are relative to `newcore/`): how the program text becomes Lean functions, written while that was being built.
+- `LIFT.md`: how the program text becomes Lean functions, written while that was being built.
 
 Comments in the proofs cite places in the program as `file:line at nm-pancake COMMIT`. That was the
 program's development repository, which is not public; the line numbers are of that time, and the file
