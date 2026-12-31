@@ -1,4 +1,4 @@
-import ConPanqueque.Lift.Trial.ValsGrow
+import ConPanqueque.Lift.Checker.ValsGrow
 
 /-!
 # Loops over a list of 32-bit words

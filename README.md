@@ -65,7 +65,7 @@ use only `propext`, `Classical.choice` and `Quot.sound`.
 
 | what | theorem | level |
 |---|---|---|
-| the program ([pancake/nm](pancake/nm)) | [`mach_json_model`, `mach_no_False`, `mach_pool_json_model`, `mach_pool_no_False`](ConPanqueque/Lift/Trial/MachModel.lean) | the compiled machine code, for one process and for a pool, through Flapjack's compiler theorem, under the assumptions listed below |
+| the program ([pancake/nm](pancake/nm)) | [`mach_json_model`, `mach_no_False`, `mach_pool_json_model`, `mach_pool_no_False`](ConPanqueque/Lift/Checker/MachModel.lean) | the compiled machine code, for one process and for a pool, through Flapjack's compiler theorem, under the assumptions listed below |
 | the model | `NM.nm_model`, `NM.nm_modelS` ([ConPanqueque/NM](ConPanqueque/NM)) | the Lean model of the machine only |
 | the flat-memory layer | `NM.L2.nm_modelL2` ([ConPanqueque/NM/L2](ConPanqueque/NM/L2)) | a machine over hash-consed flat stores and tables that simulates the Lean model rule for rule. No part of that machine is a hypothesis any more; the theorem still assumes contracts for six services (levels, instantiation, literals) and facts the input reader must establish, listed in [docs/new-machine/L2-ARCH.md](docs/new-machine/L2-ARCH.md) §11. It is a statement about a Lean definition. The proofs in [ConPanqueque/Lift](ConPanqueque/Lift) close these assumptions |
 
@@ -76,7 +76,7 @@ nobody has reviewed them. They build under Lean v4.37.0 without `sorry` and use 
 theorems speak about the behaviours of Flapjack's x86-64 model running the compiled program. `mach_json_model`
 and `mach_no_False` are the statement above for one process, `mach_pool_json_model` and `mach_pool_no_False`
 for a pool of processes. They follow from two theorems that say a little more
-([`MachThm.lean`](ConPanqueque/Lift/Trial/MachThm.lean)):
+([`MachThm.lean`](ConPanqueque/Lift/Checker/MachThm.lean)):
 
 - `mach_main`, for one process: no behaviour is a failure, and if a verdict "accepted" is among its
   events, the input is sound;
@@ -177,7 +177,9 @@ nothing here derives from it.
 ## Layout
 
 - `pancake/nm/`: the checker's program, its C runtime and its Makefile ([README](pancake/nm/README.md)).
-- `ConPanqueque/`: the proofs. `Lift/` is about the program, `NM/` about the model of the machine.
+- `ConPanqueque/`: the proofs. `Lift/Checker/` is about the program, up to the main theorems
+  ([`MachModel.lean`](ConPanqueque/Lift/Checker/MachModel.lean)); the rest of `Lift/` is what turns the program's text into
+  Lean functions; `NM/` is the model of the machine.
 - `deps/`: submodules, our modified con-leche and Flapjack's branch `codegen-437`.
 - `docs/SOUNDNESS.md`: what the theorems say and assume. `docs/new-machine/`: design documents from the development.
 - `scripts/arena-run.sh`: runs the checker as the Lean Kernel Arena does.
@@ -214,7 +216,7 @@ This takes long, about 50 minutes on 16 cores. Two of the files are generated fr
 
 | target | what |
 |---|---|
-| `lake build ConPanqueque` | the end theorems ([`MachModel.lean`](ConPanqueque/Lift/Trial/MachModel.lean)) and what they need |
+| `lake build ConPanqueque` | the end theorems ([`MachModel.lean`](ConPanqueque/Lift/Checker/MachModel.lean)) and what they need |
 | `lake build ConPanquequeAll` | every module of `ConPanqueque/`, with the tests and `ImportCheck.lean` |
 | `lake build PinSources` | the source of the shorter certificates of `Nat.div` and `Nat.mod` |
 

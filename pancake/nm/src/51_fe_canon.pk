@@ -4,7 +4,7 @@
 // before anything else is done: every line is read as a JSON value (RFC 8259, numbers without fraction
 // and exponent, as in con-leche's grammar) and written again with the keys of its objects sorted
 // bytewise and without white space; strings and numbers are copied as they are.
-// What is proved (ConPanqueque/Lift/Trial/Can*.lean): the new text is, line by line, a text of the same
+// What is proved (ConPanqueque/Lift/Checker/Can*.lean): the new text is, line by line, a text of the same
 // value but for the order of the members, so con-leche's reader reads the same records from both; and the
 // memory is afterwards as if the runtime had given the new text.
 // A line is written in the area CAN_T, which only grows within a line, and then copied over the old text: it

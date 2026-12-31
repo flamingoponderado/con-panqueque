@@ -1,5 +1,5 @@
 import ConPanqueque.Lift.Import
-import ConPanqueque.Lift.Trial.Nm
+import ConPanqueque.Lift.Checker.Nm
 
 /-! Checks, for the program text (`build/nm.pnk`, or `$NM_PNK`), the hypothesis `parsed.map declToHOL = declsNm inl` of the theorems about the
 machine code, by evaluation: `Nm.prog` and `Nm.exns` are evaluated as they stand in the compiled module, and compared with

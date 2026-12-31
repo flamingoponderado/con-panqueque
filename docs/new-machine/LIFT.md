@@ -1,7 +1,7 @@
 # LIFT: lifting Pancake function bodies to Lean (units U1 to U3; §11 is the newest)
 
 Status: trial unit. Branch `lift`, files under `ConPanqueque/Lift/`. Nothing here is imported
-by the root module; build with an explicit target (`ConPanqueque.Lift.Trial.TabLift`).
+by the root module; build with an explicit target (`ConPanqueque.Lift.Checker.TabLift`).
 No `sorry`, `native_decide`, `bv_decide`; axioms of the lifting theorems are
 `[propext, Classical.choice, Quot.sound]`.
 
@@ -86,7 +86,7 @@ Two things found on the way:
 
 ## 5. Trial
 
-Sample `Trial/Tab.lean` (generated): 14 functions, 227 statements, among them the five kinds
+Sample `Checker/Tab.lean` (generated): 14 functions, 227 statements, among them the five kinds
 asked for: `bg_nlimbs`, `bg_len32` (loads, shifts, compares), `tab_get` (hash probe loop with
 two returns), `tab_put`, `tab_new` (stores of both widths), `tab_put_ret`/`tab_grow_ret`
 (calls, tail calls, early returns), `c_row`, `tab_grow` (memory-cell global, `throw Err`,
@@ -221,7 +221,7 @@ clock does not grow. Because the last clause is part of `wp`:
 function `f`, with related final states. The direction is that of L2b (a run of the program is a
 run of the model); exceptions prove nothing.
 
-**Measured** (`Trial/CallsWp.lean`): `ensure_sort`, `ensure_pi`, `ensure_pi_slow`, `pi_dom`,
+**Measured** (`Checker/CallsWp.lean`): `ensure_sort`, `ensure_pi`, `ensure_pi_slow`, `pi_dom`,
 `pi_dom_slow`, `check_arg_slow`, `const_type` of `13_tc.pk`, against model functions on an abstract
 state; the reads, the relation and the callees' specifications are hypotheses (`Eng`). 42
 statements, 104 non-blank lines with the model functions included: **about 2.5 lines per
@@ -233,8 +233,8 @@ not measured). Functions that move words themselves (`fr_make_n`, `mk_app`, the 
 nearer to §10, though without its clock arithmetic. With `Ref.rec` proved and not yet used on the
 real recursive group: there the model side needs its fuel (`f` with enough fuel, `Ref.model`).
 
-**A whole table with writes, growth and a runtime call** (`Trial/MemoWp.lean`, `Trial/Double.lean`,
-`Trial/MemoPut.lean`): the seven functions of the memo table of nm-pancake after M6 (4-byte slots
+**A whole table with writes, growth and a runtime call** (`Checker/MemoWp.lean`, `Checker/Double.lean`,
+`Checker/MemoPut.lean`): the seven functions of the memo table of nm-pancake after M6 (4-byte slots
 `tag | row number`), 109 statements, lifted from the text. What a caller sees is one predicate,
 `Memo C A m f`: memory `m` holds, inside the words `A`, a table with the values `f : field -> key -> value`,
 0 where there is none.
@@ -277,7 +277,7 @@ extrapolates from two samples (42 and 109 statements), and the front end is in n
 So the generic parts have to carry more: the other tables on `rtab_enter`/`rtab_double`, one
 insertion lemma for rows of any shape.
 
-**From memory to the flat machine without the packed table** (`Trial/MemoFlat.lean`; `new-machine` is
+**From memory to the flat machine without the packed table** (`Checker/MemoFlat.lean`; `new-machine` is
 merged into this branch for it). `MemoFlat C A I nf m ev ty`: the frames' own cells together with the
 memo table hold the flat machine's value memo `ev` (the association list `s.c.ev` of `NM.L2`) and a type
 memo `ty`. `ev_get_flat`, `tyt_get_flat`: the lookups return what the lists hold. `put_own`,
@@ -296,9 +296,9 @@ group proved against `NM.L2` (its calls as `Ref` hypotheses).
 **All 660 functions of `nm.pnk` are lifted** (18,164 statements; nm-pancake f933c2a). One file, 9 min 19 s,
 no errors, no `sorry`; `Nm.lifts_main` depends on `propext`, `Classical.choice`, `Quot.sound` only. It says
 that the Pancake semantics of `main` is `l_main`, under `CtxOK` (still to be shown for the compiled
-program). The generated files (`Trial/Nm.lean` 2.0 MB, `Trial/NmLift.lean` 1.2 MB) are not committed:
+program). The generated files (`Checker/Nm.lean` 2.0 MB, `Checker/NmLift.lean` 1.2 MB) are not committed:
 
-    lake env lean --run ConPanqueque/Lift/Import.lean nm.pnk ConPanqueque/Lift/Trial/Nm.lean ConPanqueque.Lift.Nm
+    lake env lean --run ConPanqueque/Lift/Import.lean nm.pnk ConPanqueque/Lift/Checker/Nm.lean ConPanqueque.Lift.Nm
 
 and `NmLift.lean` needs `set_option maxHeartbeats 0` after its `maxRecDepth` line.
 
@@ -313,9 +313,9 @@ What had failed was the kernel, not the size of the terms:
 The same trap exists in hand proofs: a constant address or a hash compared by evaluation. State the
 equation on the constants alone (`tyA_text`), and prove projections of a state by rewriting (`ixOwn_push`).
 
-`Trial/Whole.lean`: the functions proved in the trials ARE functions of the whole program (each by `rfl`).
+`Checker/Whole.lean`: the functions proved in the trials ARE functions of the whole program (each by `rfl`).
 
-**The value rows** (`Trial/ValsWp.lean`, `ValsNew.lean`, `ValsGrow.lean`): `ValRep C m S`, the memory holds the
+**The value rows** (`Checker/ValsWp.lean`, `ValsNew.lean`, `ValsGrow.lean`): `ValRep C m S`, the memory holds the
 value store `S` (rows, spine pool, index, counters).
 
 * `intern_spec`: `intern` returns the id of the row with these words and changes nothing, or there is no
@@ -323,7 +323,7 @@ value store `S` (rows, spine pool, index, counters).
 * `ValRep.push`: the insertion for a row of ANY shape, once the row's own words are written (for `mk_app`).
 * `vt_grow_wp`: the index rebuilt with twice the slots, every hash recomputed from the row's words.
 
-**Against the flat machine** (`Trial/ValsFlat.lean`): `intern_flat`, `intern` does what `NM.L2.internV` does.
+**Against the flat machine** (`Checker/ValsFlat.lean`): `intern_flat`, `intern` does what `NM.L2.internV` does.
 `VFlat I S vals`: the rows of `S` are the rows `vals` under an increasing translation `I` of ids, together
 with the λ-type rows (tag 10), which the flat machine does not have. The flat machine has room whenever
 the program did not throw.
@@ -335,7 +335,7 @@ Lines, not counting blank ones: `ValsWp` 195, `ValsNew` 337, `ValsGrow` 527 for 
 `vt_grow_ret` (`rtab_enter` and `rtab_double` were done before). The rate per statement is as for the
 memo table: a store that is written is not cheap.
 
-**Spines** (`Trial/SpineWp.lean`, `SpineNew.lean`, `SpineFlat.lean`): `mk_app_spec` and `mk_app_flat`, `mk_app` does
+**Spines** (`Checker/SpineWp.lean`, `SpineNew.lean`, `SpineFlat.lean`): `mk_app_spec` and `mk_app_flat`, `mk_app` does
 what `NM.L2.mkApp2` does. Stated on the function of the whole program (`Nm.l_mk_app`). It covers the
 shared end of the pool, the copy, the growth of the index and the depth of the new row
 (`mstep`, the running maximum).
@@ -348,23 +348,23 @@ shared end of the pool, the copy, the growth of the index and the depth of the n
 Lines, not counting blank ones: `SpineWp` 525 (about 120 of them the copied text), `SpineNew` 454,
 `SpineFlat` 97, `ValsFlat` 319, `Loops` 259.
 
-**Frames** (`Trial/FrameStore.lean`, `FrameCommit.lean`): `fr_commit_spec`, `ft_grow_wp`. Rows have variable size and lie one
+**Frames** (`Checker/FrameStore.lean`, `FrameCommit.lean`): `fr_commit_spec`, `ft_grow_wp`. Rows have variable size and lie one
 after the other (`Chain`). Frame tags have 4 bits, so the tag lemmas are there a second time. The seven
 header writes are a lemma of their own (`header`): in the main proof each `omega` saw forty hypotheses
 and the proof ran out of steps.
 
-**Both stores** (`Trial/Stores.lean`): `Stores` is the invariant of the value store and the frame store
+**Both stores** (`Checker/Stores.lean`): `Stores` is the invariant of the value store and the frame store
 together: the two representations, the relations to the flat machine (`VFlat`, `FrFlat` over `NM.L2.FRep`),
 and that the areas do not meet (`AreaV`, `AreaF`). `intern_stores`, `mk_app_stores`, `fr_commit_stores`:
 each operation is `internV`, `mkApp2`, `internF` and gives `Stores` back; ids in use keep their words
 (`IdExt`).
 
-**The start state** (`Trial/StoreInit.lean`): `tab_new_wp`; `Stores.init`: two empty tables of any size
+**The start state** (`Checker/StoreInit.lean`): `tab_new_wp`; `Stores.init`: two empty tables of any size
 and the three counters are the empty stores; `stores_exist`: a memory that satisfies `Stores`, so the store
 theorems are not about nothing. The empty stores have no frames (the smoke test of the flat machine has
 one; the theorems about it start from any well-formed state).
 
-**Emptying a table** (`Trial/Reset.lean`): `tab_reset_wp` for tables with 4-byte slots. `Two` now has the
+**Emptying a table** (`Checker/Reset.lean`): `tab_reset_wp` for tables with 4-byte slots. `Two` now has the
 exact descriptor word at +48 (first size 16 bits).
 
 **Calls to the runtime** (`Lift/Calls.lean`): three assumptions, for each name the one its use needs.
@@ -375,17 +375,17 @@ error code as the length of a buffer at address 0, which is not mapped, so by th
 failed (`@stat` 100 at the end of each run) and the compiler theorem would have said nothing. Since
 33722d8 the ids come with a mapped buffer and the verdict code is the fifth word of the block.
 
-**Tables with 16-byte slots** (`Trial/Tab64.lean`, `Tab64Grow`, `Tab64Put`, `Tab64Reset`): `Map64 C m d p cap f`, the
+**Tables with 16-byte slots** (`Checker/Tab64.lean`, `Tab64Grow`, `Tab64Put`, `Tab64Reset`): `Map64 C m d p cap f`, the
 table with descriptor `d` is the finite map `f` (0 = no entry). `tab_get`, `tab_put`, `tab_put_ret`, `tab_grow`,
 `tab_clear`, `tab_reset` are proved against it. Emptying gives memory back that is not zero, so there is a
 fourth assumption on runtime calls, `DropOk`: every byte comes back as it was or as 0.
 
-**Between two regions** (`Trial/RegionTabs.lean`, `RegionReset.lean`): `region_reset_wp`: all tables of a region are
+**Between two regions** (`Checker/RegionTabs.lean`, `RegionReset.lean`): `region_reset_wp`: all tables of a region are
 empty, the counters have their first values, the keys of the two caches are zero, nothing else changed; `Post.stores`:
 the stores are then the empty stores of the flat machine. The addresses are the ones the start gives (the order of
 the `tab_new` calls). `bg_trim` is a parameter (`BgSpec`) in these files.
 
-**Tables with 8-byte slots and the big numbers** (`Trial/Tab8.lean`, `BigTrim.lean`): `Set8`: the table is a set of
+**Tables with 8-byte slots and the big numbers** (`Checker/Tab8.lean`, `BigTrim.lean`): `Set8`: the table is a set of
 words (hash in the upper half, id in the lower); `itab_grow`, `tab_clear`. `BigRep`: the store of the big numbers
 (rows, limb pool, table). `bg_trim_wp`: the numbers below the bound are kept with their limbs, also when the memory
 given back starts in the middle of a word. `region_reset_big`: `region_reset` with `BgSpec` proved.
@@ -393,48 +393,48 @@ given back starts in the middle of a word. `region_reset_big`: `region_reset` wi
 A trap: introducing any hypothesis makes Lean evaluate the head of the goal, and `if 0x7FFFFFFF00000000 <= x + 0x100000000`
 is then decided successor by successor ("maximum recursion depth", which no option raises). Give the sum a name first.
 
-**The start** (`Trial/TabNew.lean`, `NmInit.lean`, `LvlInit.lean`): `Virgin m p`: the table space from `p` on is
+**The start** (`Checker/TabNew.lean`, `NmInit.lean`, `LvlInit.lean`): `Virgin m p`: the table space from `p` on is
 untouched. `Made.new`: `tab_new` makes one more empty table of any of the three kinds and touches only the
 descriptor. `lvl_init_wp`, `bg_init_wp`, `nm_init_wp`: after them the level store, the big numbers and the first
 region are empty (`Started`: `region_reset`'s `Post`, the type table, fuel). `@huge` needs `KeepOk`.
 
-**One invariant** (`Trial/Mach.lean`, `MachInit.lean`): `Mach`: the stores together with the memo of values and types; each
+**One invariant** (`Checker/Mach.lean`, `MachInit.lean`): `Mach`: the stores together with the memo of values and types; each
 constructor keeps it and writes only inside its own area. `Far.lean`, `FrCopy.lean`, `FrMake.lean`, `FrFor.lean`: reading far
 cells and frames, `fr_make_slow`/`fr_make_c` without a new binding, the frame cache; `fr_for` is the model's `frFor`.
 
-**The evaluator** (`Trial/EvalInv.lean` … `EvalTop.lean`): `eval_all`: the text of `eval` (with `eval_c`, `eval_app1`,
+**The evaluator** (`Checker/EvalInv.lean` … `EvalTop.lean`): `eval_all`: the text of `eval` (with `eval_c`, `eval_app1`,
 `eval_app2`, `force_app`) is the evaluator of the flat machine on every run that ends. The recursion is closed by induction on the
 clock. It takes the level functions as a contract, `LvlSvc`.
 
-**The level store** (`Trial/LvlModel.lean`, `LvlRep.lean`, `LvlInst.lean`, `LvlList.lean`, `LvlSvc.lean`, `LvlStart.lean`, `LvlIns.lean`):
+**The level store** (`Checker/LvlModel.lean`, `LvlRep.lean`, `LvlInst.lean`, `LvlList.lean`, `LvlSvc.lean`, `LvlStart.lean`, `LvlIns.lean`):
 `Reps`: rows of levels, lists and instances, their tables, the memo tables of `linst` and `lsinst`. `lv_mk` stores a level whose
 children are stored, `ll_mk` a list, `inst_mk` an instance, `linst` and `lsinst` the substituted level and list. `lvlSvc` is the contract, proved;
 `lvl_init_reps`: the store `lvl_init` leaves in zeroed memory satisfies `Reps`. A name list has a ghost value that no list of levels
 has, so an id tells the value for both kinds.
 
-`eval_lvl` (`Trial/EvalLvl.lean`) puts the two together: no contract of a function of the program is left. What it still assumes: the
+`eval_lvl` (`Checker/EvalLvl.lean`) puts the two together: no contract of a function of the program is left. What it still assumes: the
 program context (`CtxOK`), the memory map (`DomL`), `DropOk` for `@release`, and the invariant `Pre` at the call.
 
 Both copies of the evaluator are covered (`wr` in `eval_lvl`): `eval`, and `evalw`, which the engine calls and which notes for the value of
 a strict application the frame and node it came from. The column of these origins is part of the machine's invariant (`OrgOK` in
-`Trial/Mach.lean`: 0 for no origin, else frame and node in one word), and `Trial/EvalOrg.lean` has the write (`wp_org`, the model's `orgW`).
+`Checker/Mach.lean`: 0 for no origin, else frame and node in one word), and `Checker/EvalOrg.lean` has the write (`wp_org`, the model's `orgW`).
 Each proof is stated once and split over the two copies.
 
-`Trial/FarCons.lean` has `far_cons`, which makes the list cells for the slots of a frame beyond the 63rd (`far_cons_wp`, over the invariant
+`Checker/FarCons.lean` has `far_cons`, which makes the list cells for the slots of a frame beyond the 63rd (`far_cons_wp`, over the invariant
 `FarTab` of the table `T_FAR` and the cell counter). The frame constructors that add bindings are over it: `fr_make_slow` with a new
-innermost slot (`Trial/FrPush.lean`), the cached `fr_make_c` and `fr_open` (`Trial/FrOpen.lean`), and `fr_make_n`
-(`Trial/FrMakeN.lean`). `fr_open_wp` and `fr_make_n_wp` say that the result is the model's `frMake`, over far cells that may have grown
+innermost slot (`Checker/FrPush.lean`), the cached `fr_make_c` and `fr_open` (`Checker/FrOpen.lean`), and `fr_make_n`
+(`Checker/FrMakeN.lean`). `fr_open_wp` and `fr_make_n_wp` say that the result is the model's `frMake`, over far cells that may have grown
 (`FrGot`). `fr_make_n` expects the words of the new bindings to lie outside the frame rows.
 
 Evaluation under pending bindings (`eval_n`, `evalw_n`) builds no frame for a variable, a leaf or a projection, so the flat machine has a
 function of its own for it: `evalN` in `NM/L2/EvalN.lean`, with `evalN_sim`: its result is the model's evaluation under the extended frame.
-`Trial/EvalPend.lean` proves that both program functions are `evalN` (`evalN_lvl`, no contract of a program function assumed). There the
+`Checker/EvalPend.lean` proves that both program functions are `evalN` (`evalN_lvl`, no contract of a program function assumed). There the
 far cells may grow, so the result `ResG` says which cells hold afterwards, and `EvM.frGot` is the step of the invariant `EvM` for a new
 frame.
 
 ### The engine: application and `whnf_core`
 
-`Trial/Eng.lean` states what holds when a function of the engine is called (`EPre`) and what it has done when it returns (`EStep`, `ERes`).
+`Checker/Eng.lean` states what holds when a function of the engine is called (`EPre`) and what it has done when it returns (`EStep`, `ERes`).
 The memo words of the value rows are ghost columns of the machine's invariant (`Gh`, `ColOK` in `Mach.lean`); `Cols` says that the columns of
 weak-head reduction hold the model's tables `wcc`, `w`, `red`, `unf` and the probe budget. The words `VWCC` and `VW` are other memos in rows
 that are not reducible (`pi_dom` stores a domain there), so `Cols` speaks about reducible rows only. The tables of inference and conversion

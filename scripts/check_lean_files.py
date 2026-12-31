@@ -11,7 +11,7 @@ there, so they are made first (`lake build generated`).  Prints what is missing;
 import json, os, subprocess, sys, tempfile, tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-GENERATED = ["ConPanqueque/Lift/Trial/Nm.lean", "ConPanqueque/Lift/Trial/NmLift.lean"]
+GENERATED = ["ConPanqueque/Lift/Checker/Nm.lean", "ConPanqueque/Lift/Checker/NmLift.lean"]
 
 
 def run(*cmd):

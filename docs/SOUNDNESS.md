@@ -5,7 +5,7 @@ program in [`pancake/nm`](../pancake/nm), the `lean4export` reader included. The
 con-leche's pure checker.
 
 Their conclusions are those of con-leche's main theorems about a file, `main_json_model` and `main_no_False`
-(`ConLeche/MainTheorem.lean`). [`MachModel.lean`](../ConPanqueque/Lift/Trial/MachModel.lean) has them
+(`ConLeche/MainTheorem.lean`). [`MachModel.lean`](../ConPanqueque/Lift/Checker/MachModel.lean) has them
 for one process (`mach_json_model`, `mach_no_False`) and for a pool (`mach_pool_json_model`,
 `mach_pool_no_False`). If the machine with the file `b` in its memory shows the verdict "accepted", then
 
@@ -21,8 +21,8 @@ of what its type denotes, every definition is what its value denotes, and every 
 They ask for `b.size < USize.size`, because con-leche's reader counts in `USize`. On a 64-bit platform every
 file that the program can take satisfies it (`fits64`).
 
-They follow from [`mach_main` and `mach_pool`](../ConPanqueque/Lift/Trial/MachThm.lean). An input `l`
-is **sound** (`Sound V l`, [`PoolRun.lean`](../ConPanqueque/Lift/Trial/PoolRun.lean)) if con-leche's
+They follow from [`mach_main` and `mach_pool`](../ConPanqueque/Lift/Checker/MachThm.lean). An input `l`
+is **sound** (`Sound V l`, [`PoolRun.lean`](../ConPanqueque/Lift/Checker/PoolRun.lean)) if con-leche's
 parser reads it and there is a list of declarations `Ds`, containing all of the file's, with
 
 ```
@@ -74,7 +74,7 @@ When `main` starts:
 
 - The code, the bitmaps and the registers are as the compiler's theorem asks (`panInstalled`). The heap is
   the addresses from 1 GiB less one page to 312 GiB (335007449088), and at least 2040 bytes of stack follow it.
-- The memory is as `InMem` ([`RunMain.lean`](../ConPanqueque/Lift/Trial/RunMain.lean)) says:
+- The memory is as `InMem` ([`RunMain.lean`](../ConPanqueque/Lift/Checker/RunMain.lean)) says:
   - the input's bytes are at 65 GiB, followed by a zero byte, and its length is in the cell at 64 GiB. The
     length is at most 17112759296 bytes;
   - the bytes of the file of number certificates (`pins`) are at 86905978880, followed by a zero byte, and its
@@ -152,9 +152,9 @@ memory. The program then first rewrites each line with sorted members and withou
 
 **The theorems cover this run.** `InMem` leaves the switch open, and the conclusion is about the file `b` itself,
 not about the rewritten text. The proof shows that each rewritten line is a JSON text of the same value but for
-the order of the members (`respell_wp` in [`CanLn.lean`](../ConPanqueque/Lift/Trial/CanLn.lean)), and
+the order of the members (`respell_wp` in [`CanLn.lean`](../ConPanqueque/Lift/Checker/CanLn.lean)), and
 that con-leche's reader does not see that order (`lineRecord_jp` in
-[`JsPerm.lean`](../ConPanqueque/Lift/Trial/JsPerm.lean), `Rsp.parse` in `CanLn.lean`).
+[`JsPerm.lean`](../ConPanqueque/Lift/Checker/JsPerm.lean), `Rsp.parse` in `CanLn.lean`).
 The runtime's decision to start again is not trusted: whatever the switch is, acceptance implies the statement.
 
 ## What the runtime decides before and after a run
