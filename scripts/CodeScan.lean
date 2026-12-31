@@ -56,7 +56,9 @@ elab "#codes " t:term : command => liftTermElabM do
   forallTelescope e fun _ b => collectCodes b seen out
   let a ← out.get
   logInfo m!"{a.size} leaves, {(← seen.get).size} structures"
-  IO.FS.writeFile "/tmp/claude-1004/-home-yoichi-bkp-con-pastel/4cbdfdc2-04da-472a-a83e-82678a176a82/scratchpad/codes.txt"
+  -- for scripts/check_code_names.py and gen_code_table.py
+  IO.FS.createDirAll "build"
+  IO.FS.writeFile "build/codes.txt"
     (String.intercalate "\n@@\n" a.toList)
 
 open ConPanqueque.T ConPanqueque.T.Decl ConPanqueque.Front in
