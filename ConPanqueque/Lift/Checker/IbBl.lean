@@ -51,6 +51,14 @@ theorem wp_lst {α : Type} {dec : ConLeche.Json → Option α} {Inv : List α �
 theorem IbI.same (K : IbK C X F p n z s Ex J Pw) (h : IbI C F s Ex J D s') {s2 : St σ} (hm : s2.mem = s'.mem) (hf : s2.ffi = s'.ffi) : IbI C F s Ex J D s2 :=
   h.keep ⟨hf.trans h.ff.ffi, fun q hq => by rw [hm]; exact h.ff.same q hq⟩ (K.move _ _ _ h.j hf fun q _ => by rw [hm]) (fun q _ _ => by rw [hm]) (by rw [hm]; exact h.pc) (Nat.le_refl _) h.pll h.pcl h.pe (fun q _ => by rw [hm]) (Nat.le_refl _) h.rll
 
+/-- What was written into the scratch area only. -/
+theorem IbI.scr (K : IbK C X F p n z s Ex J Pw) (h : IbI C F s Ex J D s') {s2 : St σ} (ff : FF F s s2) (o : ∀ q, ¬ RcS q → s2.mem q = s'.mem q) : IbI C F s Ex J D s2 := by
+  have lo : ∀ q : W, 292057776128 ≤ q.toNat → s2.mem q = s'.mem q := fun q hq => o q fun c => by
+    rcases c with rfl | c
+    · exact absurd hq (by decide)
+    · omega
+  exact h.keep ff (K.move _ _ _ h.j (ff.ffi.trans h.ff.ffi.symm) fun q hq => o q fun c => hq (.inl c)) (fun q q1 _ => lo q q1) ((lo _ (by decide)).trans h.pc) (Nat.le_refl _) h.pll h.pcl h.pe (fun q hq => lo q (by unfold IbR at hq; omega)) (Nat.le_refl _) h.rll
+
 /-- **The empty arrays.** -/
 theorem IbI.zero (K : IbK C X F p n z s Ex J Pw) (j : J [] s) {s2 : St σ} (hf : s2.ffi = s.ffi) (hm : s2.mem = upd1 (upd1 (upd1 (upd1 (upd1 s.mem 292057776128 0) 292057776136 0) 292057776144 0) 292057776152 0) 292057776160 2) : IbI C F s Ex J {} s2 := by
   have o : ∀ q : W, ¬ IdW q → s2.mem q = s.mem q := fun q hq => by
@@ -96,14 +104,54 @@ theorem r_ind_wp (K : IbK C X F p n z s Ex J Pw) (j : J [] s)
   have T1 : At (Bt s.mem p) _ (8) := T0.lit (lit8 hB (hr.win (m := s.mem) (d := 0) hq0 0 8 rfl rfl (by omega)) (Decidable.not_not.mp c1)) [123, 34, 105, 110, 100, 117, 99, 116] (by decide) (by omega)
   lds hq0
   refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c2 => ?_
-  have T2 : At (Bt s.mem p) _ (16) := T1.lit (lit8 hB (hr.win (m := s.mem) (d := 0) hq0 8 16 rfl rfl (by omega)) (Decidable.not_not.mp c2)) [105, 118, 101, 34, 58, 123, 34, 99] (by decide) (by omega)
-  lds hq0
-  refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c3 => ?_
-  have T3 : At (Bt s.mem p) _ (23) := T2.lit (litk hB (hr.win (m := s.mem) (d := 0) hq0 16 24 rfl rfl (by omega)) 7 (by decide) (by decide) (Decidable.not_not.mp c3)) [116, 111, 114, 115, 34, 58, 91] (by decide) (by omega)
+  have T2 : At (Bt s.mem p) _ (14) := T1.lit (litk hB (hr.win (m := s.mem) (d := 0) hq0 8 16 rfl rfl (by omega)) 6 (by decide) (by decide) (Decidable.not_not.mp c2)) [105, 118, 101, 34, 58, 123] (by decide) (by omega)
   refine wp_pure ?_
   show wp _ _ _ _
-  nrm
-  have hq4 := adq hq0 23 23 rfl
+  try nrm
+  have hqa := adq hq0 14 14 rfl
+  refine wp_ev (hr.b (adq hqa 1 1 rfl) (by omega)) ?_
+  rw [hqa]
+  refine wp_seqI (fun vs x => ∃ oa d, vs = [p + nw d, p] ∧ (∀ U, oa = some U → ∃ us, Ints U us) ∧ At (Bt s.mem p) ([123, 34, 105, 110, 100, 117, 99, 116, 105, 118, 101, 34, 58, 123] ++ allT oa) d ∧ d ≤ z ∧ IbI C F s Ex J {} x)
+    (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨none, 14, rfl, (fun _ h => nomatch h), T2, T2.le_z K.rc.z0, I0⟩) ?_
+  · have hqb : p + nw 14 = p + nw 14 := rfl
+    try nrm
+    lds hqb
+    opn
+    refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c3 => ?_
+    have T3 : At (Bt s.mem p) _ (20) := T2.lit (litk hB (hr.win (m := s.mem) (d := 14) hqb 0 8 rfl rfl (by omega)) 6 (by decide) (by decide) (Decidable.not_not.mp c3)) [34, 97, 108, 108, 34, 58] (by decide) (by omega)
+    opn
+    refine wp_call ((arr_a (s' := s0.dec) (o := 132070244352) K.rc ⟨I0.ff.ffi, I0.ff.same⟩ T3 (adq hqb 6 6 rfl) (by decide) (by decide) (by decide) (fun q q1 q2 => K.hS q (.inr ⟨q1, by
+      have k1 : (132070244352 : W).toNat = 132070244352 := rfl
+      omega⟩)) fun s2 U us e a1 a2 a3 a4 a5 a6 a7 a8 a9 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+    have I2 : IbI C F s Ex J {} s2 := I0.scr K a7 fun q hq => a8 q (fun c => hq (.inl c)) fun c => hq (.inr (by
+      have k1 : (132070244352 : W).toNat = 132070244352 := rfl
+      omega))
+    have hr := K.rc.rd a7
+    refine wp_pure ?_
+    show wp _ _ _ _
+    try nrm
+    refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) ?_
+    rw [a6]
+    try nrm
+    refine wp_ev (hr.b rfl (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c4 => wp_pure ?_)
+    have T4 : At (Bt s.mem p) _ (e + 1) := a4.bytes (lit1 (c := 44) 44 rfl (Decidable.not_not.mp c4)) (by decide) rfl rfl
+    refine ⟨some U, e + 1, by rw [adq (rfl : p + nw e = p + nw e) 1 1 rfl], (fun _ h => ⟨us, Option.some.inj h ▸ a1⟩), ?_, T4.le_z K.rc.z0, I2⟩
+    simpa only [allT, arrT, List.append_assoc, List.cons_append, List.nil_append] using T4
+  rintro _ s1 ⟨oa, da, rfl, hoa, Ta, bza, I0⟩
+  have hr := K.rc.rd I0.ff
+  have hqc : p + nw da = p + nw da := rfl
+  try nrm
+  lds hqc
+  opn
+  refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c5 => ?_
+  have T5a : At (Bt s.mem p) _ (da + 8) := Ta.lit (lit8 hB (hr.win (m := s.mem) (d := da) hqc 0 8 rfl rfl (by omega)) (Decidable.not_not.mp c5)) [34, 99, 116, 111, 114, 115, 34, 58] (by decide) (by omega)
+  lds hqc
+  refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c5b => ?_
+  have T3 : At (Bt s.mem p) _ (da + 9) := T5a.lit (litk hB (hr.win (m := s.mem) (d := da) hqc 8 16 rfl rfl (by omega)) 1 (by decide) (by decide) (Decidable.not_not.mp c5b)) [91] (by decide) (by omega)
+  refine wp_pure ?_
+  show wp _ _ _ _
+  try nrm
+  have hq4 := adq hqc 9 9 rfl
   refine wp_ev (hr.b hq4 (by omega)) ?_
   rw [hq4]
   refine wp_seqI (LstJ decodeIndCtor (fun cs x => ∃ pc, IbI C F s Ex J ⟨cs, [], [], cs.map fun c => c.cv.type, 0, 0, pc, pc⟩ x) C p z s _ csv) (wp_lst K.rc (fun _ _ ⟨_, h⟩ => h.ff) (fun _ _ ⟨a, h⟩ => ⟨a, h.same K rfl rfl⟩) (fun cs x l d Q hI A hQ => ?_) T3 ⟨2, I0⟩) ?_
@@ -112,18 +160,56 @@ theorem r_ind_wp (K : IbK C X F p n z s Ex J Pw) (j : J [] s)
   rintro _ x1 ⟨CT, cts, d5, rfl, D1, T5, bz5, ⟨pc1, I1⟩⟩
   have hr := K.rc.rd I1.ff
   have hq5 : p + nw d5 = p + nw d5 := rfl
-  nrm
-  lds hq5
+  try nrm
+  refine wp_ev (hr.b hq5 (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c6 => ?_)
+  refine wp_ev (hr.b (adq hq5 1 1 rfl) (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c6b => ?_)
+  refine wp_ev (hr.b (adq hq5 2 2 rfl) (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c6c => ?_)
+  have T6 : At (Bt s.mem p) _ (d5 + 1 + 1 + 1) := ((T5.bytes (lit1 (c := 93) 93 rfl (Decidable.not_not.mp c6)) (by decide) rfl rfl).bytes (lit1 (c := 44) 44 rfl (Decidable.not_not.mp c6b)) (by decide) rfl rfl).bytes (lit1 (c := 34) 34 rfl (Decidable.not_not.mp c6c)) (by decide) rfl rfl
+  try nrm
+  have hqd : p + nw d5 + 3 = p + nw (d5 + 1 + 1 + 1) := adq hq5 3 3 rfl
+  obtain ⟨d6, hd6⟩ : ∃ d6, d6 = d5 + 1 + 1 + 1 := ⟨_, rfl⟩
+  rw [← hd6] at T6 hqd
+  have T6z := T6.le_z K.rc.z0
+  refine wp_ev (hr.b hqd (by omega)) ?_
+  rw [hqd]
+  refine wp_seqI (fun vs x => ∃ ob d, vs = [p + nw d, p] ∧ At (Bt s.mem p) ([123, 34, 105, 110, 100, 117, 99, 116, 105, 118, 101, 34, 58, 123] ++ allT oa ++ [34, 99, 116, 111, 114, 115, 34, 58] ++ [91] ++ csv CT ++ [93] ++ [44] ++ [34] ++ unsT ob) d ∧ d ≤ z ∧ IbI C F s Ex J ⟨cts, [], [], cts.map fun c => c.cv.type, 0, 0, pc1, pc1⟩ x)
+    (wp_ite (fun _ => ?_) fun _ => wp_pure ⟨none, d6, rfl, by rw [unsT, List.append_nil]; exact T6, T6z, I1⟩) ?_
+  · have hqb : p + nw d6 = p + nw d6 := rfl
+    lds hqb
+    opn
+    refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c7 => ?_
+    have T7 : At (Bt s.mem p) _ (d6 + 8) := T6.lit (lit8 hB (hr.win (m := s.mem) (d := d6) hqb 0 8 rfl rfl (by omega)) (Decidable.not_not.mp c7)) [105, 115, 85, 110, 115, 97, 102, 101] (by decide) (by omega)
+    lds hqb
+    refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c8 => ?_
+    have T8 : At (Bt s.mem p) _ (d6 + 10) := T7.lit (litk hB (hr.win (m := s.mem) (d := d6) hqb 8 16 rfl rfl (by omega)) 2 (by decide) (by decide) (Decidable.not_not.mp c8)) [34, 58] (by decide) (by omega)
+    refine wp_pure ?_
+    show wp _ _ _ _
+    try nrm
+    opn
+    refine wp_call ((bool_a (s' := x1.dec) K.rc ⟨I1.ff.ffi, I1.ff.same⟩ T8 (adq hqb 10 10 rfl) fun s2 b e a4 a5 a6 a7 a8 => ?_).imp (fun _ _ h => h) fun _ _ _ x => wp_throw x)
+    have I2 := I1.scr K a7 fun q hq => a8 q fun c => hq (.inl c)
+    have hr := K.rc.rd a7
+    refine wp_pure ?_
+    show wp _ _ _ _
+    try nrm
+    refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) ?_
+    rw [a6]
+    try nrm
+    refine wp_ev (hr.b rfl (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c4 => ?_)
+    refine wp_ev (hr.b (adq (rfl : p + nw e = p + nw e) 1 1 rfl) (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c5 => wp_pure ?_)
+    have T4 : At (Bt s.mem p) _ (e + 1 + 1) := (a4.bytes (lit1 (c := 44) 44 rfl (Decidable.not_not.mp c4)) (by decide) rfl rfl).bytes (lit1 (c := 34) 34 rfl (Decidable.not_not.mp c5)) (by decide) rfl rfl
+    refine ⟨some b, e + 1 + 1, by rw [adq (rfl : p + nw e = p + nw e) 2 2 rfl], ?_, T4.le_z K.rc.z0, I2⟩
+    simpa only [unsT, List.append_assoc, List.cons_append, List.nil_append] using T4
+  rintro _ x1b ⟨ob, db, rfl, Tb, bzb, I1⟩
+  have hr := K.rc.rd I1.ff
+  have hqe : p + nw db = p + nw db := rfl
+  try nrm
+  lds hqe
   opn
-  refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c6 => ?_
-  have T6 : At (Bt s.mem p) _ (d5 + 8) := T5.lit (lit8 hB (hr.win (m := s.mem) (d := d5) hq5 0 8 rfl rfl (by omega)) (Decidable.not_not.mp c6)) [93, 44, 34, 114, 101, 99, 115, 34] (by decide) (by omega)
-  lds hq5
-  refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c7 => ?_
-  have T7 : At (Bt s.mem p) _ (d5 + 10) := T6.lit (litk hB (hr.win (m := s.mem) (d := d5) hq5 8 16 rfl rfl (by omega)) 2 (by decide) (by decide) (Decidable.not_not.mp c7)) [58, 91] (by decide) (by omega)
-  refine wp_pure ?_
-  show wp _ _ _ _
-  nrm
-  have hq8 := adq hq5 10 10 rfl
+  refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c9 => ?_
+  have T7 : At (Bt s.mem p) _ (db + 7) := Tb.lit (litk hB (hr.win (m := s.mem) (d := db) hqe 0 8 rfl rfl (by omega)) 7 (by decide) (by decide) (Decidable.not_not.mp c9)) [114, 101, 99, 115, 34, 58, 91] (by decide) (by omega)
+  try nrm
+  have hq8 := adq hqe 7 7 rfl
   refine wp_ev (hr.b hq8 (by omega)) ?_
   rw [hq8]
   refine wp_seqI (LstJ decodeIndRec (fun cs x => ∃ pc nrl, IbI C F s Ex J ⟨cts, cs, [], (cts.map fun c => c.cv.type) ++ (cs.flatMap fun c => c.rules.map (·.rhs) ++ [c.cv.type]), nrl, nrl, pc, pc⟩ x) C p z s _ csv) (wp_lst K.rc (fun _ _ ⟨_, h⟩ => (h.elim fun _ h => h.ff)) (fun _ _ ⟨a, h⟩ => ⟨a, h.elim fun b h => ⟨b, h.same K rfl rfl⟩⟩) (fun cs x l d Q hI A hQ => ?_) T7 ⟨pc1, 0, by simpa only [List.flatMap_nil, List.append_nil] using I1⟩) ?_
@@ -132,7 +218,7 @@ theorem r_ind_wp (K : IbK C X F p n z s Ex J Pw) (j : J [] s)
   rintro _ x2 ⟨RT, rcs, d9, rfl, D2, T9, bz9, ⟨pc2, nrl2, I2⟩⟩
   have hr := K.rc.rd I2.ff
   have hq9 : p + nw d9 = p + nw d9 := rfl
-  nrm
+  try nrm
   lds hq9
   opn
   refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c10 => ?_
@@ -142,7 +228,7 @@ theorem r_ind_wp (K : IbK C X F p n z s Ex J Pw) (j : J [] s)
   have T11 : At (Bt s.mem p) _ (d9 + 11) := T10.lit (litk hB (hr.win (m := s.mem) (d := d9) hq9 8 16 rfl rfl (by omega)) 3 (by decide) (by decide) (Decidable.not_not.mp c11)) [34, 58, 91] (by decide) (by omega)
   refine wp_pure ?_
   show wp _ _ _ _
-  nrm
+  try nrm
   have hq12 := adq hq9 11 11 rfl
   refine wp_ev (hr.b hq12 (by omega)) ?_
   rw [hq12]
@@ -152,20 +238,20 @@ theorem r_ind_wp (K : IbK C X F p n z s Ex J Pw) (j : J [] s)
   rintro _ x3 ⟨TT, tys, d13, rfl, D3, T13, bz13, ⟨pc3, I3⟩⟩
   have hr := K.rc.rd I3.ff
   have hq13 : p + nw d13 = p + nw d13 := rfl
-  nrm
+  try nrm
   lds hq13
   opn
   refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c14 => ?_
   have hw : Ats (Bt s.mem p) d13 ([93, 125, 125] ++ [10]) := (show bs 4 (175996253 : W).toNat = [93, 125, 125] ++ [10] by decide) ▸ litk hB (hr.win (m := s.mem) (d := d13) hq13 0 8 rfl rfl (by omega)) 4 (by decide) (by decide) (Decidable.not_not.mp c14)
   obtain ⟨a3, a4⟩ := hw.split
   have TZ : At (Bt s.mem p) _ (d13 + 3) := T13.bytes a3 (by decide) (by omega) rfl
-  obtain ⟨L, ln, lt⟩ : ∃ L, LnAt s.mem p L (.decl (.ind tys cts rcs)) ∧ L.length = d13 + 3 := ⟨_, TZ.line a4 rfl (by simpa only [arrT, List.append_assoc, List.cons_append, List.nil_append] using rec_ind D1 D2 D3), TZ.len⟩
+  obtain ⟨L, ln, lt⟩ : ∃ L, LnAt s.mem p L (.decl (.ind tys cts rcs)) ∧ L.length = d13 + 3 := ⟨_, TZ.line a4 rfl (by simpa only [arrT, List.append_assoc, List.cons_append, List.nil_append] using rec_ind (ob := ob) hoa D1 D2 D3), TZ.len⟩
   have HQ := hQ _ cts rcs tys nrl2 pc3 x3 ln I3
   opn
   refine wp_call (HQ.imp (fun _ s9 h9 => ?_) fun _ _ _ x => wp_throw x)
   refine wp_pure ?_
   show wp _ _ _ _
-  nrm
+  try nrm
   refine wp_pure ?_
   rw [show p + nw d13 + 4 = p + nw (d13 + 3 + 1) from adq hq13 4 4 rfl, ← lt]
   exact h9

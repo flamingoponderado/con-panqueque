@@ -123,7 +123,9 @@ What these theorems assume, beyond the set theory:
 [docs/SOUNDNESS.md](docs/SOUNDNESS.md) lists the same assumptions hypothesis by hypothesis.
 
 A file that is not spelled as `lean4export` spells it (white space, another order of the members) is rewritten by
-the program before it is read. The theorems cover this too, and speak of the original file.
+the program before it is read. The theorems cover this too, and speak of the original file. Names, levels and
+expressions may be numbered in any order and with gaps, within the
+[limits of the reader's tables](docs/SOUNDNESS.md#files-in-another-spelling).
 
 **What it is not.** It is soundness, not completeness: acceptance implies a model, and a valid
 file may still be declined or rejected. It is not a proof that the verdict equals con-leche's

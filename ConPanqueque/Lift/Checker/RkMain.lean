@@ -49,7 +49,7 @@ theorem rk_main_wp {Q : W → St σ → Prop} (h : PlE R S pl s0 B0 fs0 s S' slo
     unfold Bt byt; rw [t1 _ (by omega) (by omega)]
   rw [Fd_fe_file R.hctx]
   refine wp_seqS (wp_call (wp.imp (PreE.run (Q := fun _ s4 => wp (rkTl C []) (retQ Q) X s4) (R := R.nlw P.nm) (S' := S3) (s := s1.dec) (l := l) (P := { P1 with fe := s1.mem })
-    ⟨E.bs.frame (s' := s1.dec) (.refl _) (fun _ _ => rfl) fun _ _ => rfl, E.tab, E.l1, E.z, E.nb, E.fin, E.rel, E.mta, E.nie, E.nnm, E.nlv, E.stp, E.kw, E.kt⟩ (hE 14)
+    ⟨E.bs.frame (s' := s1.dec) (.refl _) (fun _ _ => rfl) fun _ _ => rfl, E.tab, E.l1, E.z, E.nb, E.fin, E.rel, E.mta, E.nie, E.nnm, E.nlv, E.stp, E.kw, E.kt⟩ hE
     ((k1 _ (by unfold KpW; decide) (by decide)).trans hl) (by omega) (fun i hi => ?_) ((b1 _ (Nat.le_refl _)).trans hz0) (by rw [E.tab]; exact hg2) ?_) (fun _ _ x => wp_pure x) fun _ _ _ x => wp_throw x))
   · have := ht i hi
     rw [← this]; exact b1 _ (by omega)
@@ -59,7 +59,7 @@ theorem rk_main_wp {Q : W → St σ → Prop} (h : PlE R S pl s0 B0 fs0 s S' slo
   have k2 : ∀ q, KpW q → q.toNat ≠ 68719478448 → s2.mem q = s.mem q := fun q q1 q2 => (o2 q fun c => by unfold HdW at c; unfold KpW at q1; omega).trans (k1 q q1 q2)
   have kp : ∀ q, PinA q → s2.mem q = s.mem q := fun q hq => k2 q hq.kp.1 hq.kp.2
   have hle : S'.nn ≤ S3.nn := by rw [E.tab]; exact (endS_le (Smre S' 260000001) preT).1
-  have one : stN (fun i => R.f (S3.ix i)) 1 = StateD.init := stN_one (by rw [E.bs.z]; exact E.bs.nd.z)
+  have one : stN S3.ix R.f 1 = StateD.init := stN_one (by rw [E.bs.z]; decide) (by rw [E.bs.z]; exact E.bs.nd.z)
   have same : ∀ x : W, x.toNat % 4 = 0 → 300647841792 ≤ x.toNat → x.toNat < 300647849984 → ld32 C s2.mem x = ld32 C s.mem x := fun x x4 x1 x2 => by
     have := align8_toNat x
     exact ld32_congr x4 (kp _ (by unfold PinA; omega))

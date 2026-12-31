@@ -44,12 +44,9 @@ theorem ld32_ex {C : Ctx} (hA : DomAll C) (m : W → W) {a : W} (h4 : a.toNat % 
   rw [ld32_eq C m h4, if_pos (hA _ (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega) (by rw [align8_toNat]; omega))]
   exact ⟨_, rfl⟩
 
-theorem xi_ad {f : Nat} (h : f < 1000000000) : (108447924224 + nw f <<< (2 : Nat)).toNat = 108447924224 + 4 * f := by
-  rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, nw_toNat (by omega), Nat.shiftLeft_eq, show (108447924224 : W).toNat = 108447924224 from rfl]; omega
-
 theorem fe_line_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {Q : W → St σ → Prop} {s : St σ}
-    (happ : ∀ A F I a f i, IntText A a → IntText F f → IntText I i → a < i → f < i → i < 1000000000 → LnAt s.mem p (appL A F I) (.expr i (.app f a)) → s.mem 68719483136 = nw i →
-      ∀ y z, ld32 C s.mem (108447924224 + nw f <<< (2 : Nat)) = some y → ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some z → wp (Nm.l_fe_app C (p + nw (appL A F I ++ [10]).length) y z (nw i)) Q X s.dec)
+    (happ : ∀ A F I a f i, IntText A a → IntText F f → IntText I i → i < 1000000000 → LnAt s.mem p (appL A F I) (.expr i (.app f a)) → Fre C s.mem i →
+      ∀ y z, (y ≠ 0 ∧ f < 1000000000) → (z ≠ 0 ∧ a < 1000000000) → ld32 C s.mem (108447924224 + nw f <<< (2 : Nat)) = some y → ld32 C s.mem (108447924224 + nw a <<< (2 : Nat)) = some z → wp (Nm.l_fe_app C (p + nw (appL A F I ++ [10]).length) y z (nw i)) Q X s.dec)
     (hie : At (Bt s.mem p) [123, 34, 105, 101, 34, 58] 6 → wp (Fd C Nm.prog (nm [102, 101, 95, 105, 101]) [p]) Q X s.dec) (hpi : wp (Fd C Nm.prog (nm [102, 101, 95, 112, 105]) [p]) Q X s.dec)
     (hname : At (Bt s.mem p) [123, 34, 105, 110, 34, 58] 6 → wp (Fd C Nm.prog (nm [102, 101, 95, 110, 97, 109, 101]) [p]) Q X s.dec) (hother : wp (Fd C Nm.prog (nm [102, 101, 95, 111, 116, 104, 101, 114]) [p]) Q X s.dec) :
     wp (Nm.l_fe_line C p) Q X s := by
@@ -102,21 +99,21 @@ theorem fe_line_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X
     have t4 := lit1 (c := 125) 125 rfl (Decidable.not_not.mp c4)
     refine wp_ev (hr.b (nw_add p d3 1) (by omega)) (wp_ite (fun _ => bad_call hA hP _) fun c5 => ?_)
     have t5 := lit1 (c := 10) 10 rfl (Decidable.not_not.mp c5)
-    refine wp_ev (glb hA s.mem 68719483136 (by decide) (by decide) (by decide)) ?_
-    refine wp_ite (fun _ => bad_call hA hP _) fun c6 => wp_ite (fun _ => bad_call hA hP _) fun c7 => wp_ite (fun _ => bad_call hA hP _) fun c8 => ?_
-    have c6 := (Decidable.not_not.mp c6).symm
-    have c7 : a < i := by rw [BitVec.le_def, nw_toNat (by omega), nw_toNat (by omega)] at c7; omega
-    have c8 : f < i := by rw [BitVec.le_def, nw_toNat (by omega), nw_toNat (by omega)] at c8; omega
+    have ei := xi_ad iv
     have ef := xi_ad fv
     have ea := xi_ad av
-    obtain ⟨y, hy⟩ := ld32_ex hA s.mem (a := 108447924224 + nw f <<< (2 : Nat)) (by omega) (by omega) (by omega)
+    obtain ⟨x, hx⟩ := ld32_ex hA s.mem (a := 108447924224 + nw i <<< (2 : Nat)) (by omega) (by omega) (by omega)
+    refine wp_ev hx (wp_ite (fun _ => bad_call hA hP _) fun c6 => ?_)
+    have c6 : Fre C s.mem i := hx.trans (congrArg some (Decidable.not_not.mp c6))
     obtain ⟨z, hz⟩ := ld32_ex hA s.mem (a := 108447924224 + nw a <<< (2 : Nat)) (by omega) (by omega) (by omega)
-    refine wp_ev hy (wp_ev hz ?_)
+    refine wp_ev hz (wp_ite (fun _ => bad_call hA hP _) fun c7 => ?_)
+    obtain ⟨y, hy⟩ := ld32_ex hA s.mem (a := 108447924224 + nw f <<< (2 : Nat)) (by omega) (by omega) (by omega)
+    refine wp_ev hy (wp_ite (fun _ => bad_call hA hP _) fun c8 => ?_)
     rw [Nd.Fd_app hctx]
     have L1 : Ats (Bt s.mem p) 0 [123, 34, 97, 112, 112, 34, 58, 123, 34, 97, 114, 103, 34, 58] := t0.app' t1 rfl
     have T : Ats (Bt s.mem p) 0 (appL A F I ++ [10]) := by
       refine ((((((L1.app' tA rfl).app' t2 ?_).app' tF ?_).app' t3 ?_).app' tI ?_).app' t4 ?_).app' t5 ?_ <;> simp only [List.length_append, bs_len, List.length_cons, List.length_nil, la, lf, li] <;> omega
-    have h := happ A F I a f i IA IF II c7 c8 iv ⟨T, rec_app IA IF II, no10 IA IF II, no0 IA IF II⟩ c6 y z hy hz
+    have h := happ A F I a f i IA IF II iv ⟨T, rec_app IA IF II, no10 IA IF II, no0 IA IF II⟩ c6 y z ⟨c8, fv⟩ ⟨c7, av⟩ hy hz
     have len : (appL A F I ++ [10]).length = d3 + 2 := by
       simp only [List.length_append, List.length_cons, List.length_nil, la, lf, li]; omega
     rw [len] at h

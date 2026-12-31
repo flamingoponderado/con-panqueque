@@ -44,8 +44,13 @@ structure Bs {C : Ctx} {X : MlS → W → St σ → Prop} (R : RdC σ C X) (S : 
   cls : ClsT C s.mem
 
 /-- The words between two texts that nothing of `Bs` but the maps sees. -/
-def StW (q : W) : Prop := RkW q ∨ (68719483136 ≤ q.toNat ∧ q.toNat < 68719483208) ∨ (68719483456 ≤ q.toNat ∧ q.toNat < 68719483512 ∧ q.toNat ≠ 68719483488) ∨ q.toNat = 68719483392 ∨
-  (113816633344 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 134217728000)
+def StW (q : W) : Prop := RkW q ∨ (108447924224 ≤ q.toNat ∧ q.toNat < 112742891520) ∨ (68719483136 ≤ q.toNat ∧ q.toNat < 68719483208) ∨ (68719483456 ≤ q.toNat ∧ q.toNat < 68719483512 ∧ q.toNat ≠ 68719483488) ∨ q.toNat = 68719483392 ∨
+  (113816633344 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 134217728000) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 281320357912)
+
+/-- No expression has a number, and no level but the first is known by a list. -/
+structure L1z (C : Ctx) (m : W → W) : Prop where
+  x : ∀ i, i < 2 ^ 30 → ld32 C m (xiA i) = some 0
+  l : ∀ i, 1 ≤ i → i < 134217728 → ld32 C m (ll1A i) = some 0
 
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S : Sm} {l l' : List UInt8} {st st' : StateD} {p p' : W} {s s' : St σ}
@@ -85,8 +90,8 @@ theorem FInv.between {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ 
 
 /-- **The beginning of the next text.**  `N` of its names are taken, no expression, and the level zero. -/
 theorem Bs.start (h : Bs R S s slot B P nn ty I fs NE NL et lt) (hφ : SameF s.ffi s'.ffi) (o : ∀ q, ¬ StW q → s'.mem q = s.mem q) {N : Nat} (hN0 : 1 ≤ N) (hN1 : N ≤ 268435456)
-    (c1 : s'.mem 68719483136 = 0) (c2 : s'.mem 68719483144 = nw N) (c3 : s'.mem 68719483152 = 1) (l0 : ld32 C s'.mem (ll1A 0) = ld32 C s.mem (ll1A 0)) (l1 : ∀ i, 1 ≤ i → i < 134217728 → ld32 C s'.mem (ll1A i) = some 0)
-    (hT : TxtA s'.mem p' l') (hnm : IdR st'.names N fun i => R.f (S.ix i)) (hex : st'.exprs = {}) (hlv : st'.levels = IdTable.singleton .zero)
+    (c1 : s'.mem 68719483136 = 0) (c2 : s'.mem 68719483144 = nw N) (c3 : s'.mem 68719483152 = 1) (l0 : ld32 C s'.mem (ll1A 0) = ld32 C s.mem (ll1A 0)) (l1 : L1z C s'.mem)
+    (hT : TxtA s'.mem p' l') (hnm : IdN st'.names N S.ix R.f) (hex : st'.exprs = {}) (hlv : st'.levels = IdTable.singleton .zero)
     {Ok : List UInt8 → Prop} {nb x0 y0 : Nat} {Pv : (W → W) → Atoms → Nat → Prop} (hPv) {tlo : Nat} (tl0) {Gd : Sm → List UInt8 → Prop} (hGd) (hOk) (hZ : SvZ C Ok nb x0 y0 Pv s'.mem fs.atoms B st') (hrl : tlo ≤ (s'.mem 68719483616).toNat)
     (hg : Good R.f (Smre S N) l') (hg' : Gd (Smre S N) l') :
     RdI (R.next Ok nb x0 y0 Pv hPv s'.mem tlo tl0 S.nn Gd hGd hOk) (Smre S N) l' st' p' s' slot B { P with fe := s'.mem } nn ty I fs 0 1 := by
@@ -109,20 +114,11 @@ theorem Bs.start (h : Bs R S s slot B P nn ty I fs NE NL et lt) (hφ : SameF s.f
   · obtain ⟨a1, a2⟩ := h.ix i i2
     obtain rfl := Option.some.inj (((xi i i2).trans a1).symm.trans hw)
     rw [nw64 (by omega)]; omega
-  · rw [hex]
-    exact ⟨c1, by decide, fun _ => .bvar 0, ⟨rfl, Std.HashMap.isEmpty_empty, fun i hi => absurd hi (Nat.not_lt_zero _)⟩, fun i hi => absurd hi (Nat.not_lt_zero _)⟩
+  · rw [hex]; exact .none c1 l1.x
   · rw [hlv]
-    obtain ⟨g, d, g1, g2, g3, -⟩ := h.lv.ex
-    have g0 : g 0 = .zero := Option.some.inj ((g1.get? h.lv.pos).symm.trans h.lv.zero)
-    refine ⟨c3, by decide, by decide, rfl, fun _ => .zero, fun _ => d 0, ⟨rfl, Std.HashMap.isEmpty_empty, fun i hi => ?_⟩, fun i hi => ?_, fun i hi => ?_, l1⟩
-    · obtain rfl := Nat.lt_one_iff.mp hi; rfl
-    · obtain rfl := Nat.lt_one_iff.mp hi
-      obtain ⟨a1, a2, a3⟩ := g2 0 h.lv.pos
-      have e := lvxA_nat (i := 0) (by omega); have a := align8_toNat (lvxA 0)
-      exact ⟨(ld32_congr (by omega) (o _ fun x => by unfold StW RkW at x; omega)).trans a1, a2, a3.trans g0⟩
-    · obtain rfl := Nat.lt_one_iff.mp hi
-      obtain ⟨x, x0, x1, x2⟩ := g3 0 h.lv.pos
-      exact ⟨x, x0, l0.trans x1, fun c => by have := x2 c; rwa [g0] at this⟩
+    obtain ⟨⟨d, a1, a2, a3⟩, x, x0, x1, x2⟩ := h.lv.at0
+    have e := lvxA_nat (i := 0) (by omega); have a := align8_toNat (lvxA 0)
+    exact .start c3 ⟨d, (ld32_congr (by omega) (o _ fun x => by unfold StW RkW at x; omega)).trans a1, a2, a3⟩ ⟨x, x0, l0.trans x1, x2⟩ l1.l
 end
 end ConPanqueque.Lift.Front
 

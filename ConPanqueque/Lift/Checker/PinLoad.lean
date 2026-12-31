@@ -55,11 +55,11 @@ theorem Fd_fe_r_ind (hctx : CtxOK C Nm.prog Nm.exns) (a : W) : (Fd C Nm.prog (nm
 
 /-- The words that change between the two texts and after them. -/
 theorem AeW.num {q : W} (h : AeW q) : (113816633344 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ q.toNat = 68719483480 ∨ q.toNat = 68719483616 ∨ q.toNat = 68719483568 ∨ q.toNat = 68719483136 ∨ q.toNat = 68719483144 ∨ q.toNat = 68719483152 ∨
-  q.toNat = 68719483192 ∨ q.toNat = 68719483160 ∨ q.toNat = 68719478816 := h
+  q.toNat = 68719483192 ∨ q.toNat = 68719483160 ∨ q.toNat = 68719478816 ∨ q.toNat = 68719483184 ∨ (108447924224 ≤ q.toNat ∧ q.toNat < 112742891520) := h
 
 set_option maxRecDepth 8000 in
 /-- **The four blocks.** -/
-theorem blk_loop {st : StateD} (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : BkL R S s slot B P nn ty I fs NE NL st.exprs lt 0 s P fs) (hp : parseLines StateD.init basT 1 = some st) (cnt : s.mem 68719483144 = nw S.N) (hN : S.N ≤ 268435456) (hi : IdR st.names S.N fun i => R.f (S.ix i))
+theorem blk_loop {st : StateD} (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : BkL R S s slot B P nn ty I fs NE NL st.exprs lt 0 s P fs) (hp : parseLines StateD.init basT 1 = some st) (cnt : s.mem 68719483144 = nw S.N) (hN : S.N ≤ 268435456) (hi : IdN st.names S.N S.ix R.f)
     (hm : s.mem 68719479168 = 0) (ph : s.mem 68719478344 = 1) (sv : Saved C (LineOf basT) 0 s.mem fs.atoms B st) {x : List W} {Q : SR → St σ → Prop} (hK : ∀ s' P' fs', BkL R S s slot B P nn ty I fs NE NL st.exprs lt 4 s' P' fs' → Q (SR.norm x) s') :
     wp (PM.popS List.tail (PM.while (fun x1 _ => some (if x1.getD 0 0 < 4 then 1 else 0)) (fun x => PM.ev (fun s => ld64 C s.mem (309237645312 + x.getD 0 0 <<< (5 : Nat))) fun v =>
       ((Fd C Nm.prog (nm [102, 101, 95, 114, 95, 105, 110, 100]) [v]).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun x =>
@@ -121,9 +121,7 @@ theorem pin_load_wp {Q : W → St σ → Prop} (h : Bs R S s slot B P nn ty I fs
   refine wp_call (bas_load_wp hA fun s4 a4 => ?_)
   have o4 : ∀ q : W, ¬ (86964699136 ≤ q.toNat ∧ q.toNat < 86964715024) → s4.mem q = s3.mem q := fun q hq => a4.out q (by rw [kb, bl]; omega)
   have h4 : Bs R S1 s4 slot1 B1 { P1 with fe := s4.mem } nn1 ty1 I1 fs1 0 1 {} (IdTable.singleton .zero) := b3.frame (s' := s4) (by rw [a4.ffi]; exact .refl _) (fun q hq => o4 q fun x => hq (by unfold StW RkW; omega)) fun q hq => o4 q (by omega)
-  have hl4 : L1z C s4.mem := fun i i1 i2 => by
-    have := ll1A_nat (i := i) (by omega); have := align8_toNat (ll1A i)
-    exact (ld32_congr (by omega) (o4 _ (by omega))).trans (l3 i i1 i2)
+  have hl4 : L1z C s4.mem := l3.frame fun q hq => o4 q (by omega)
   -- from the first text to here
   have w41 : ∀ q : W, ¬ (86964699136 ≤ q.toNat ∧ q.toNat < 86964715024) → ¬ AeW q → ¬ PaW q → s4.mem q = s1.mem q := fun q q1 q2 q3 => (o4 q q1).trans ((a3.out q q2).trans (o2 q q3))
   have w42 : ∀ q : W, ¬ (86964699136 ≤ q.toNat ∧ q.toNat < 86964715024) → ¬ AeW q → s4.mem q = s2.mem q := fun q q1 q2 => (o4 q q1).trans (a3.out q q2)
@@ -140,7 +138,7 @@ theorem pin_load_wp {Q : W → St σ → Prop} (h : Bs R S s slot B P nn ty I fs
   refine wp_pure ?_
   have hp : parseLines StateD.init basT 1 = some st2 := by
     have := E2.rd
-    rwa [stN_one (by rw [b3.z]; exact b3.nd.z)] at this
+    rwa [stN_one (by rw [b3.z]; decide) (by rw [b3.z]; exact b3.nd.z)] at this
   obtain ⟨T, hT, hb, hr, hv⟩ := bas_req hp
   refine wp_seqS (wp_call ((bas_fill_wp (Q := fun _ s6 => ∃ P6 fs6, BasI R S2 s5.dec slot2 B2 { P2 with fe := s5.mem } nn2 ty2 I2 fs2 NE2 NL2 st2.exprs st2.levels basR.reverse basVs s6 P6 fs6)
     (E2.bs.frame (s' := s5.dec) (.refl _) (fun _ _ => rfl) fun _ _ => rfl) hr hv fun s6 P6 fs6 q => ⟨P6, fs6, q⟩).imp ?_ fun _ _ _ x => wp_throw x))

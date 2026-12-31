@@ -89,31 +89,11 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S : Sm} 
 /-- The words of the loop. -/
 def RdA (q : W) : Prop := RdO q ∨ (108447924224 ≤ q.toNat ∧ q.toNat < 114890375168) ∨ q.toNat = 68719483136 ∨ q.toNat = 68719483152
 
-/-- A step inside a line; the levels' table on its own. -/
-theorem RdI.move' (h : RdI R S l st p s slot B P nn ty I fs NE NL) (o : ∀ q, RdO q → s'.mem q = s.mem q) (ox : ∀ q : W, (108447924224 ≤ q.toNat ∧ q.toNat < 112742891520) ∨ q = 68719483136 → s'.mem q = s.mem q)
-    (hv : LvRd C s'.mem fs'.atoms NL st.levels) (hi : FInv R.hctx R.hA R.hX slot' R.cmp B' S.nn R.env P' R.Lp R.Rl nn' ty' R.b s' I' fs' R.g R.lz R.c)
-    (hn : fs.atoms.Ext fs'.atoms) (hd : ∀ w e, Den C s.mem fs.atoms B w e → Den C s'.mem fs'.atoms B' w e) (hl' : P'.nm = P.nm := by rfl) : RdI R S l st p s' slot' B' P' nn' ty' I' fs' NE NL := by
-  have hT : TxtA s'.mem p l := h.txt.congr fun q hq => o q (by
-    unfold RdO
-    rcases hq with hq | rfl | rfl
-    · omega
-    · rw [show (68719483480 : W).toNat = 68719483480 from rfl]; omega
-    · rw [show (68719483616 : W).toNat = 68719483616 from rfl]; omega)
-  refine ⟨hi, hn.name.trans h.name, h.nms.congr R.hA rfl fun q hq => o q ?_, h.ex.congr hd ox, hv, clsT_congr h.cls fun q q1 q2 => o q (by unfold RdO; omega), hT,
-    R.hZ hn (.refl _) hd rfl (fun q hq => o q (by unfold ZW SvW at hq; unfold RdO; omega)) h.z, fun q hq => (o q (by unfold KpW at hq; unfold RdO; omega)).trans (h.kw q hq), hl'.trans h.nl, hi_congr h.hi fun q q1 q2 => o q (by unfold RdO; omega), h.le, by rw [o _ (by unfold RdO; decide)]; exact h.rl, fun q q1 q2 => (o q (by have := h.rl; have := h.txt.rel.2; have := h.txt.hi; unfold RdO; omega)).trans (h.kt q q1 q2), h.gd⟩
-  unfold RdO
-  rcases hq with ⟨x, x1, x2⟩ | rfl
-  · rcases x with x | x | x | x | x
-    · rcases x with x | x | x | x
-      · omega
-      · omega
-      · have := ownN x; omega
-      · omega
-    · omega
-    · omega
-    · exact absurd (BitVec.eq_of_toNat_eq x) x1
-    · exact absurd x x2
-  · rw [show (68719483488 : W).toNat = 68719483488 from rfl]; omega
+/-- An untaken number of an expression, in another memory. -/
+theorem fre_congr {m m' : W → W} {i : Nat} (hi : i < 1000000000) (o : ∀ q : W, 108447924224 ≤ q.toNat → q.toNat < 112742891520 → m' q = m q) (h : Fre C m i) : Fre C m' i := by
+  have e := xi_ad hi
+  have a := align8_toNat (108447924224 + nw i <<< (2 : Nat))
+  exact (ld32_congr (by omega) (o _ (by omega) (by omega))).trans h
 
 /-- **A step inside a line**, that the reader does not see. -/
 theorem RdI.move (h : RdI R S l st p s slot B P nn ty I fs NE NL) (o : ∀ q, RdA q → s'.mem q = s.mem q) (hi : FInv R.hctx R.hA R.hX slot' R.cmp B' S.nn R.env P' R.Lp R.Rl nn' ty' R.b s' I' fs' R.g R.lz R.c)
@@ -148,7 +128,7 @@ theorem RdI.ln (h : RdI R S l st p s slot B P nn ty I fs NE NL) (o : ∀ q, RdA 
   unfold Bt byt; rw [o _ (.inl (.inl (by omega)))]
 
 /-- A literal's node. -/
-theorem RdI.lit (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {r : ExprRec} {i : Nat} (hl : LnAt s.mem p ln (.expr i r)) (hi : s.mem 68719483136 = nw i) (i9 : i < 1000000000)
+theorem RdI.lit (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {ln : List UInt8} {r : ExprRec} {i : Nat} (hl : LnAt s.mem p ln (.expr i r)) (hi : Fre C s.mem i) (i9 : i < 1000000000)
     {j x : Nat} {v : Literal} (j2 : 2 ≤ j) (j5 : j ≤ 5) (hx : x < 2 ^ 32) (hr : fs.atoms.litR j x) (hv : fs.atoms.lit j x = v) (he : exprOf st.lk r = .ok (.lit v)) :
     wp (Nm.l_fe_misc C (p + nw (ln.length + 1)) (nw i) (nw (j + 6)) (nw x) 0 0) Q X s0 := by
   subst hv
@@ -176,14 +156,14 @@ theorem numRd {q : W} (h : InOwn q ∨ SOwn q) : ¬ RdA q ∧ ¬ (2 ^ 35 ≤ q.t
 
 /-- **`fe_nat`.** -/
 theorem RdI.nat (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {d i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd : d ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d)
-    (hi : s.mem 68719483136 = nw i) : wp (Nm.l_fe_nat C p (p + nw d) (nw i)) Q X s0 := by
+    (hi : Fre C s.mem i) : wp (Nm.l_fe_nat C p (p + nw d) (nw i)) Q X s0 := by
   obtain ⟨r1, r2, r3, r4⟩ := h.txt.rd R.hA
   refine fe_nat_wp R.hctx R.hA R.hP r1 r2 r3 (by rw [hm]; exact h.txt.z) Ii vi hd (by rw [hm]; exact T0) (by rw [hm]; exact hi) (fun s' m' f' ln v hl hv => ?_) fun s' m' f' ln d1 k hl k10 hdk hdg => ?_
   · rw [hm] at hl
     exact h.small hN hn (m'.trans hm) (f'.trans hf) hl hi vi hv
   · have h0 := h.at (m'.trans hm) (f'.trans hf)
     rw [← m'] at hl hdg
-    have hi' : s'.mem 68719483136 = nw i := by rw [m', hm]; exact hi
+    have hi' : Fre C s'.mem i := by rw [m', hm]; exact hi
     obtain ⟨N, off, L, keep, b1, b2⟩ := h0.inv.num
     refine (Big.bg_parse_wp R.hA.reg R.hA.domB R.hA.domS R.hX b1 h0.inv.drop r1 r4 (Nat.le_trans hdk (Nat.le_trans (Nat.le_add_right _ _) r3)) hdg).imp ?_ fun _ _ _ x => x
     intro w s2 hw
@@ -191,7 +171,7 @@ theorem RdI.nat (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l
     have o : ∀ q, RdA q → s2.mem q = s'.mem q := fun q hq => w5 q (fun c => (numRd (.inl c)).1 hq) fun c => (numRd (.inr c)).1 hq
     have h2 := h0.move o w6 w4 (den_out w4 fun q hq => w5 q (fun c => (numRd (.inl c)).2 hq) fun c => (numRd (.inr c)).2 hq)
     have hl2 := h0.ln o hl
-    have hi2 : s2.mem 68719483136 = nw i := (o _ (.inr (.inr (.inl rfl)))).trans hi'
+    have hi2 : Fre C s2.mem i := fre_congr vi (fun q q1 q2 => o q (.inr (.inl (by omega)))) hi'
     rcases w1 with ⟨rfl, rfl, x32⟩ | ⟨rfl, rfl, x24⟩
     · refine ⟨fun _ => h2.lit (s0 := s2.dec) hN hn rfl rfl hl2 hi2 vi (j := 2) (by decide) (by decide) x32 w2 w3 (by exo), fun c => absurd ?_ c⟩
       have k : (4294967296 : W).toNat = 2 ^ 32 := rfl
@@ -204,7 +184,7 @@ theorem RdI.nat (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l
 
 /-- **The end of a string's or an array's line.** -/
 theorem RdI.blobs (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hf : s'.ffi = s.ffi)
-    (hs : ∀ q : W, q ≠ 68719483392 → ¬ (132070244352 ≤ q.toNat ∧ q.toNat < 134217728000) → s'.mem q = s.mem q) {ln : List UInt8} {r : ExprRec} {i : Nat} (hl : LnAt s.mem p ln (.expr i r)) (hi : s.mem 68719483136 = nw i) (i9 : i < 1000000000)
+    (hs : ∀ q : W, q ≠ 68719483392 → ¬ (132070244352 ≤ q.toNat ∧ q.toNat < 134217728000) → s'.mem q = s.mem q) {ln : List UInt8} {r : ExprRec} {i : Nat} (hl : LnAt s.mem p ln (.expr i r)) (hi : Fre C s.mem i) (i9 : i < 1000000000)
     {f : Bool} {k : Nat} {v : Literal} {ls : List Nat} (hk : k = 4 ∨ k = 5)
     (hst : ∀ {a : Atoms} {m : W → W} {N keep nb e : Nat} {off : Nat → Nat} {L : Nat → List Nat} {P : Nat → Nat} {F : Nat → Bool} {Bl : Nat → List Nat}, LitA a N L nb F Bl → Big.BigC C m N off L keep → BlobC C m nb P F Bl e → ∀ {s s' : St σ} {w : W}, s.mem = m → BlPost C nb P F Bl e f ls s w s' →
       ∃ x a' nb' P' F' B' e', putLit a k (blobU a) v = .ok ((k, x), a') ∧ w = nw x ∧ x < 2 ^ 32 ∧ a'.litR k x ∧ LitA a' N L nb' F' B' ∧ BlobC C s'.mem nb' P' F' B' e' ∧ (a' = a ∨ ∃ v, a' = pushLit a k x v))
@@ -217,11 +197,11 @@ theorem RdI.blobs (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q
   rintro w s2 ⟨x, a', ty', rfl, x32, w2, w3, w4, w5, w6⟩
   have o : ∀ q, RdA q → s2.mem q = s'.mem q := fun q hq => w5 q fun c => (blRd c).1 hq
   have h2 := h1.move o w6 w4 (den_out w4 fun q hq => w5 q fun c => (blRd c).2 hq)
-  exact h2.lit (s0 := s2.dec) hN hn rfl rfl (h1.ln o (h.ln o1 hl)) ((o _ (.inr (.inr (.inl rfl)))).trans ((o1 _ (.inr (.inr (.inl rfl)))).trans hi)) i9 (by omega) (by omega) x32 w2 w3 he
+  exact h2.lit (s0 := s2.dec) hN hn rfl rfl (h1.ln o (h.ln o1 hl)) (fre_congr i9 (fun q q1 q2 => (o q (.inr (.inl (by omega)))).trans (o1 q (.inr (.inl (by omega))))) hi) i9 (by omega) (by omega) x32 w2 w3 he
 
 /-- **`fe_str`.** -/
 theorem RdI.str (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {d i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd : d ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d)
-    (hi : s.mem 68719483136 = nw i) : wp (Nm.l_fe_str C p (p + nw d) (nw i)) Q X s0 := by
+    (hi : Fre C s.mem i) : wp (Nm.l_fe_str C p (p + nw d) (nw i)) Q X s0 := by
   obtain ⟨r1, r2, r3, r4⟩ := h.txt.rd R.hA
   have h0 := h.at hm hf
   refine fe_str_wp R.hctx R.hA R.hP r1 r2 r3 h.txt.lo r4 R.hX h0.txt.z Ii vi hd (by rw [hm]; exact T0) fun s' ln y hl hs => ?_

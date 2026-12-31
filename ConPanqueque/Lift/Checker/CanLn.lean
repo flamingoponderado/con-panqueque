@@ -25,10 +25,10 @@ structure Ln2 (L L' : List UInt8) : Prop where
   ne : L ≠ []
   ne' : L' ≠ []
 
-/-- **`l'` is `l` in another spelling**, line by line. -/
+/-- **`l'` is `l` in another spelling**, line by line; its last line is always finished. -/
 inductive Rsp : List UInt8 → List UInt8 → Prop
   | nil : Rsp [] []
-  | last {L L' : List UInt8} : Ln2 L L' → Rsp L L'
+  | last {L L' : List UInt8} : Ln2 L L' → Rsp L (L' ++ [10])
   | cons {L L' l l' : List UInt8} : Ln2 L L' → Rsp l l' → Rsp (L ++ 10 :: l) (L' ++ 10 :: l')
 
 theorem vt_ne {S : List UInt8} {v : Json} (h : ValueText S v) : S ≠ [] := by
@@ -54,14 +54,14 @@ theorem Okb.dw {L x : List UInt8} (h : Okb L) : (L ++ 10 :: x).dropWhile (· != 
 theorem Rsp.first {l l' : List UInt8} (h : Rsp l l') : (l = [] ∧ l' = []) ∨ (l ≠ [] ∧ l' ≠ [] ∧ lineRecord (l.takeWhile (· != 10)) = lineRecord (l'.takeWhile (· != 10))) := by
   cases h with
   | nil => exact .inl ⟨rfl, rfl⟩
-  | last h => exact .inr ⟨h.ne, h.ne', by rw [h.ok.tw.1, h.ok'.tw.1]; exact h.rc⟩
+  | last h => exact .inr ⟨h.ne, by simp, by rw [h.ok.tw.1, take_cut h.ok'.nl]; exact h.rc⟩
   | cons h _ => exact .inr ⟨by simp, by simp, by rw [take_cut h.ok.nl, take_cut h.ok'.nl]; exact h.rc⟩
 
 theorem Rsp.body {l l' : List UInt8} (h : Rsp l l') : Rsp (bodyL l) (bodyL l') := by
   unfold bodyL
   cases h with
   | nil => exact .nil
-  | last h => rw [h.ok.tw.2, h.ok'.tw.2]; exact .nil
+  | last h => rw [h.ok.tw.2, h.ok'.dw]; exact .nil
   | cons h h2 => rw [h.ok.dw, h.ok'.dw]; exact h2
 
 theorem Rsp.hd {l l' : List UInt8} (h : Rsp l l') (hh : HdOk l') : HdOk l := by
@@ -81,8 +81,8 @@ theorem Rsp.parse {l l' : List UInt8} (h : Rsp l l') : ∀ (st : StateD) (n : Na
     intro st n
     have f := (Rsp.last h).first.resolve_left fun c => h.ne c.1
     cases e : lineRecord (L.takeWhile (· != 10)) with
-    | none => rw [none_ st n h.ne e, none_ st n h.ne' (f.2.2.symm.trans e)]
-    | some r => rw [parseLines_line e h.ne, parseLines_line (f.2.2.symm.trans e) h.ne', h.ok.tw.2, h.ok'.tw.2]
+    | none => rw [none_ st n h.ne e, none_ st n f.2.1 (f.2.2.symm.trans e)]
+    | some r => rw [parseLines_line e h.ne, parseLines_line (f.2.2.symm.trans e) f.2.1, h.ok.tw.2, h.ok'.dw]; exact congrArg _ (funext fun st' => (show parseLines st' [] (n + 1) = some st' by rw [parseLines]; rfl).symm)
   | @cons L L' l l' h h2 ih =>
     intro st n
     have f := (Rsp.cons h h2).first.resolve_left fun c => by simp at c
@@ -209,15 +209,16 @@ theorem Fd_fe_respell (hctx : CtxOK C Nm.prog Nm.exns) : Fd (σ := σ) C Nm.prog
 /-- **The memory holds the text in another spelling.** -/
 structure RspP (s s' : St σ) (l l' : List UInt8) : Prop where
   rsp : Rsp l l'
-  le : l'.length ≤ l.length
+  le : l'.length ≤ l.length + 1
   len : s'.mem 68719476736 = nw l'.length
   txt : Ats (Bt s'.mem 69793218560) 0 l'
   end0 : Bt s'.mem 69793218560 l'.length = 0
-  rest : ∀ k, l.length < k → k < 17179869184 → Bt s'.mem 69793218560 k = Bt s.mem 69793218560 k
+  rest : ∀ k, l.length + 1 < k → k < 17179869184 → Bt s'.mem 69793218560 k = Bt s.mem 69793218560 k
   nie : s'.mem 68719483136 = 0
   feq : s'.mem 68719483392 = 0
   same : ∀ q : W, ¬ CanW q → ¬ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) → q.toNat ≠ 68719476736 → q.toNat ≠ 68719483136 → s'.mem q = s.mem q
   ffi : s'.ffi = s.ffi
+  lim : l'.length + 1024 ≤ 17112760320
 
 theorem Bt_sh (m : W → W) (p : W) (d k : Nat) : Bt m (p + nw d) k = Bt m p (d + k) := by unfold Bt; rw [Txt.nw_add]
 
@@ -229,18 +230,21 @@ theorem respell_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v 
   dsimp only [Nm.l_fe_respell, Nm.s_fe_respell]
   refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) ?_)
   rw [hl]
-  refine wp_ite (fun _ => wp_throw (hE _ _)) fun _ => wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_
+  refine wp_ite (fun _ => wp_throw (hE _ _)) fun lc => wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_
+  have lc : l.length < 17112756224 := by
+    have lc : ¬ (17112756224 : W) ≤ nw l.length := lc
+    rw [BitVec.le_def, nw64 (by omega), show (17112756224 : W).toNat = 17112756224 from rfl] at lc; omega
   have eL := iN (k := l.length) (by omega)
-  let J : Nat → List UInt8 → St σ → Prop := fun pp r s' => pp ≤ l.length ∧ r.length ≤ pp ∧ (pp < l.length → ∀ x y, Rsp x y → Rsp (l.take pp ++ x) (r ++ y)) ∧ (pp = l.length → Rsp l r) ∧ Ats (Bt s'.mem 69793218560) 0 r ∧
-    (∀ k, pp ≤ k → k < 17179869184 → Bt s'.mem 69793218560 k = Bt s.mem 69793218560 k) ∧ s'.ffi = s.ffi ∧ ∀ q : W, ¬ CanW q → ¬ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) → q.toNat ≠ 68719483136 → s'.mem q = s.mem q
+  let J : Nat → List UInt8 → St σ → Prop := fun pp r s' => pp ≤ l.length ∧ (r.length ≤ pp + 1 ∧ (pp < l.length → r.length ≤ pp)) ∧ (pp < l.length → ∀ x y, Rsp x y → Rsp (l.take pp ++ x) (r ++ y)) ∧ (pp = l.length → Rsp l r) ∧ Ats (Bt s'.mem 69793218560) 0 r ∧
+    (∀ k, pp ≤ k → (pp < l.length ∨ l.length < k) → k < 17179869184 → Bt s'.mem 69793218560 k = Bt s.mem 69793218560 k) ∧ s'.ffi = s.ffi ∧ ∀ q : W, ¬ CanW q → ¬ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) → q.toNat ≠ 68719483136 → s'.mem q = s.mem q
   have nie : ∀ (m : W → W) (w q : W), q.toNat ≠ 68719483136 → upd1 m 68719483136 w q = m q := fun m w q hq => upd1_ne _ _ fun c => hq (by rw [c]; rfl)
   have nieB : ∀ (m : W → W) (w : W) k, k < 17179869184 → Bt (upd1 m 68719483136 w) 69793218560 k = Bt m 69793218560 k := fun m w k hk => by
     have e := iN (k := k) (by omega); have a8 := align8_toNat (69793218560 + nw k)
     unfold Bt byt; rw [nie _ _ _ (by omega)]
   refine wp_retS (wp_seqI (fun vs s' => ∃ r, vs = [69793218560 + nw r.length, 69793218560 + nw l.length, 69793218560 + nw l.length] ∧ J l.length r s') (wp_while (fun vs s' => ∃ pp r, vs = [69793218560 + nw r.length, 69793218560 + nw l.length, 69793218560 + nw pp] ∧ J pp r s') ?_
-    ⟨0, [], rfl, Nat.zero_le _, Nat.zero_le _, fun _ x y h => by simpa using h, fun h => by rw [List.eq_nil_of_length_eq_zero h.symm]; exact .nil, .nil _ _, fun k _ h2 => nieB _ _ k h2, rfl, fun q _ _ h => nie _ _ q h⟩) ?_)
+    ⟨0, [], rfl, Nat.zero_le _, ⟨Nat.zero_le _, fun _ => Nat.zero_le _⟩, fun _ x y h => by simpa using h, fun h => by rw [List.eq_nil_of_length_eq_zero h.symm]; exact .nil, .nil _ _, fun k _ _ h2 => nieB _ _ k h2, rfl, fun q _ _ h => nie _ _ q h⟩) ?_)
   · rintro _ s1 ⟨pp, r, rfl, j1, j2, j3, j4, j5, j6, j7, j8⟩
-    have ep := iN (k := pp) (by omega); have er := iN (k := r.length) (by omega)
+    have ep := iN (k := pp) (by omega); have er := iN (k := r.length) (by have := j2.1; omega)
     refine ⟨_, rfl, fun c => ?_, fun c => ?_⟩
     · have c : ¬ (69793218560 + nw pp : W) < 69793218560 + nw l.length := iz c
       rw [BitVec.lt_def, ep, eL] at c
@@ -249,11 +253,12 @@ theorem respell_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v 
     have c : (69793218560 + nw pp : W) < 69793218560 + nw l.length := inz c
     rw [BitVec.lt_def, ep, eL] at c
     have c : pp < l.length := by omega
+    have j2 := j2.2 c
     refine wp_seqS ?_
     show wp (PM.call (Fd C Nm.prog (nm [99, 97, 110, 95, 108, 105, 110, 101]) [69793218560 + nw pp, 69793218560 + nw r.length]) _ _) _ _ _
     rw [Fd_can_line hctx]
     have H : Tx C (69793218560 + nw pp) (l.length - pp + 64) (l.length - pp) (fun k => Bt s.mem 69793218560 (pp + k)) s1.dec.dec.mem :=
-      ⟨RdOk.ofA hA (by omega) (by omega), by omega, by omega, Nat.le_refl _, by show Bt s.mem _ _ = 0; rw [show pp + (l.length - pp) = l.length by omega]; exact hz0, fun k hk => (Bt_sh _ _ _ _).trans (j6 _ (by omega) (by omega))⟩
+      ⟨RdOk.ofA hA (by omega) (by omega), by omega, by omega, Nat.le_refl _, by show Bt s.mem _ _ = 0; rw [show pp + (l.length - pp) = l.length by omega]; exact hz0, fun k hk => (Bt_sh _ _ _ _).trans (j6 _ (by omega) (.inl c) (by omega))⟩
     refine wp_call ((line_wp hctx hA hE H (D := 69793218560 + nw r.length) (by omega) (by omega)).imp (fun _ s2 ⟨L, L', e, P⟩ => wp_pure ?_) fun _ _ _ x => wp_throw x)
     obtain rfl := P.w
     have le := P.le
@@ -281,11 +286,11 @@ theorem respell_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v 
       have := P.txt i hi
       rw [Bt_sh] at this
       rw [Nat.zero_add] at this ⊢; exact this
-    have b2 : ∀ k, pp + e ≤ k → k < 17179869184 → Bt s2.mem 69793218560 k = Bt s.mem 69793218560 k := fun k k1 k2 => (P.rest _ k (Nat.le_refl _) (by omega) (by rw [er]; omega)).trans (j6 k (by omega) k2)
+    have b2 : ∀ k, pp + e ≤ k → k < 17179869184 → Bt s2.mem 69793218560 k = Bt s.mem 69793218560 k := fun k k1 k2 => (P.rest _ k (Nat.le_refl _) (by omega) (by rw [er]; omega)).trans (j6 k (by omega) (.inl c) k2)
     have s2' : ∀ q : W, ¬ CanW q → ¬ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) → q.toNat ≠ 68719483136 → s2.mem q = s.mem q := fun q h1 h2 h3 => (P.same q h1 h2).trans (j8 q h1 h2 h3)
     refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) ?_
     rw [P.end_, e2, e3]
-    refine wp_seqI (fun vs s' => ∃ pp r, vs = [69793218560 + nw r.length, 69793218560 + nw l.length, 69793218560 + nw pp] ∧ J pp r s') (wp_ite (fun k => ?_) fun k => wp_pure ⟨pp + e, r ++ L', rfl, ?_⟩) ?_
+    refine wp_seqI (fun vs s' => ∃ pp', vs = [69793218560 + nw (r ++ L').length, 69793218560 + nw l.length, 69793218560 + nw pp'] ∧ (pp' = pp + e + 1 ∧ pp' ≤ l.length ∧ l.take pp' = l.take pp ++ L ++ [10] ∨ pp' = pp + e ∧ pp' = l.length) ∧ s'.mem = s2.mem ∧ s'.ffi = s2.ffi) (wp_ite (fun k => ?_) fun k => wp_pure ⟨pp + e, rfl, .inr ⟨rfl, ?_⟩, rfl, rfl⟩) ?_
     · have k : (69793218560 + nw (pp + e) : W) < 69793218560 + nw l.length := k
       rw [BitVec.lt_def, epe, eL] at k
       have k : pp + e < l.length := by omega
@@ -297,28 +302,38 @@ theorem respell_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v 
         have := ht (pp + e) k
         rw [Nat.zero_add] at this
         exact UInt8.toNat_inj.1 (this.symm.trans k3)
-      obtain ⟨m', g1, g2, g3, g4⟩ := put hA s2.mem (a := 69793218560 + nw (r ++ L').length) (by omega) (by omega) (10 : W)
-      have cut2 : l.take (pp + e + 1) = l.take pp ++ L ++ [10] := by rw [← List.take_append_getElem k, cut, e10]
-      have acc : ∀ x y, Rsp x y → Rsp (l.take (pp + e + 1) ++ x) ((r ++ L' ++ [10]) ++ y) := fun x y h => by
-        have := j3 c _ _ (.cons P.ln h)
-        rw [cut2]; simpa [List.append_assoc] using this
-      refine wp_upd g1 (wp_pure ⟨pp + e + 1, r ++ L' ++ [10], ?_, k, by simp only [List.length_append, List.length_singleton]; omega, fun _ => acc, fun h => ?_, ?_, fun k k1 k2 => (g3 _ k (by decide) (by omega) (by omega)).trans (b2 k (by omega) k2), f2,
-        fun q h1 h2 h3 => (g4 q (by omega)).trans (s2' q h1 h2 h3)⟩)
-      · show [69793218560 + nw (r ++ L').length + 1, _, 69793218560 + nw (pp + e) + 1] = _
-        rw [show (69793218560 + nw (r ++ L').length + 1 : W) = 69793218560 + nw (r ++ L' ++ [10]).length from by rw [List.length_append (bs := [10])]; exact Txt.nw_add _ _ 1, show (69793218560 + nw (pp + e) + 1 : W) = 69793218560 + nw (pp + e + 1) from Txt.nw_add _ _ 1]
-      · have := acc _ _ .nil
-        rwa [h, List.take_length, List.append_nil, List.append_nil] at this
-      · refine (t2.keep fun k hk => g3 _ k (by decide) (by omega) (by omega)).app (.one ?_)
-        rw [Nat.zero_add]; exact g2
+      refine wp_pure ⟨pp + e + 1, ?_, .inl ⟨rfl, k, by rw [← List.take_append_getElem k, cut, e10]⟩, rfl, rfl⟩
+      show [_, _, 69793218560 + nw (pp + e) + 1] = _
+      rw [show (69793218560 + nw (pp + e) + 1 : W) = 69793218560 + nw (pp + e + 1) from Txt.nw_add _ _ 1]
     · have k : ¬ (69793218560 + nw (pp + e) : W) < 69793218560 + nw l.length := k
       rw [BitVec.lt_def, epe, eL] at k
-      have k : pp + e = l.length := by omega
-      refine ⟨by omega, by omega, fun h => absurd h (by omega), fun _ => ?_, t2, b2, f2, s2'⟩
-      have := j3 c _ _ (.last P.ln)
-      rwa [← cut, k, List.take_length] at this
-    rintro _ s3 ⟨pp', r', rfl, h1, h2, h3, h4, h5, h6, h7, h8⟩
-    refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure ⟨pp', r', rfl, h1, h2, h3, h4, h5.keep fun k hk => nieB _ _ k (by omega), fun k k1 k2 => (nieB _ _ k k2).trans (h6 k k1 k2), h7, fun q q1 q2 q3 => (nie _ _ q q3).trans (h8 q q1 q2 q3)⟩))
-  · rintro _ s1 ⟨r, rfl, -, j2, -, j4, j5, j6, j7, j8⟩
+      omega
+    rintro _ s3 ⟨pp', rfl, hpp, m3, f3⟩
+    have hp2 : pp' ≤ l.length ∧ pp + e ≤ pp' ∧ (pp' < l.length → pp' = pp + e + 1) := by omega
+    obtain ⟨m', g1, g2, g3, g4⟩ := put hA s3.mem (a := 69793218560 + nw (r ++ L').length) (by omega) (by omega) (10 : W)
+    rw [m3] at g3 g4
+    have g5 : ∀ q : W, ¬ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) → m' q = s2.mem q := fun q hq => g4 q (by omega)
+    refine wp_upd g1 (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure ⟨pp', r ++ L' ++ [10], ?_, hp2.1, ?_, fun h => ?_, fun h => ?_, ?_, fun k k1 kk k2 => ?_, f3.trans f2, fun q q1 q2 q3 => ?_⟩)))
+    · show [69793218560 + nw (r ++ L').length + 1, _, _] = _
+      rw [show (69793218560 + nw (r ++ L').length + 1 : W) = 69793218560 + nw (r ++ L' ++ [10]).length from by rw [List.length_append (bs := [10])]; exact Txt.nw_add _ _ 1]
+    · simp only [List.length_append, List.length_singleton]; omega
+    · intro x y hxy
+      have ct := (hpp.resolve_right (by omega)).2.2
+      have := j3 c _ _ (.cons P.ln hxy)
+      rw [ct]; simpa [List.append_assoc] using this
+    · rcases hpp with ⟨-, -, ct⟩ | ⟨q1, q2⟩
+      · have := j3 c _ _ (.cons P.ln .nil)
+        rw [h, List.take_length] at ct
+        rw [ct]; simpa [List.append_assoc] using this
+      · have := j3 c _ _ (.last P.ln)
+        rw [← cut, ← q1, h, List.take_length] at this
+        simpa [List.append_assoc] using this
+    · refine (t2.keep fun k hk => ?_).app (.one ?_)
+      · exact (nieB _ _ k (by omega)).trans (g3 _ k (by decide) (by omega) (by omega))
+      · rw [Nat.zero_add]; exact (nieB _ _ _ (by omega)).trans g2
+    · exact (nieB _ _ k k2).trans ((g3 _ k (by decide) (by omega) (by omega)).trans (b2 k (by omega) k2))
+    · exact (nie _ _ q q3).trans ((g5 q q2).trans (s2' q q1 q2 q3))
+  · rintro _ s1 ⟨r, rfl, -, ⟨j2, -⟩, -, j4, j5, j6, j7, j8⟩
     have er := iN (k := r.length) (by omega)
     obtain ⟨m', g1, g2, g3, g4⟩ := put hA s1.mem (a := 69793218560 + nw r.length) (by omega) (by omega) (0 : W)
     refine wp_upd g1 (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure ?_))))
@@ -332,7 +347,7 @@ theorem respell_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hE : ∀ v 
     have b2 : ∀ k, k < 17179869184 → Bt m2 69793218560 k = Bt m' 69793218560 k := fun k hk => by
       have e := iN (k := k) (by omega); have a8 := align8_toNat (69793218560 + nw k)
       unfold Bt byt; rw [n2 _ (by omega) (by omega) (by omega)]
-    refine ⟨r, j4 rfl, j2, ?_, j5.keep fun k hk => (b2 k (by omega)).trans (g3 _ k (by decide) (by omega) (by omega)), (b2 _ (by omega)).trans g2, fun k k1 k2 => (b2 k k2).trans ((g3 _ k (by decide) (by omega) (by omega)).trans (j6 k (by omega) k2)), ?_, ?_, fun q q1 q2 q3 q4 => ?_, j7⟩
+    refine ⟨r, j4 rfl, j2, ?_, j5.keep fun k hk => (b2 k (by omega)).trans (g3 _ k (by decide) (by omega) (by omega)), (b2 _ (by omega)).trans g2, fun k k1 k2 => (b2 k k2).trans ((g3 _ k (by decide) (by omega) (by omega)).trans (j6 k (by omega) (.inr (by omega)) k2)), ?_, ?_, fun q q1 q2 q3 q4 => ?_, j7, by omega⟩
     · show m2 _ = _
       rw [em, upd1_ne _ _ (by decide), upd1_ne _ _ (by decide), upd1_self]
     · show m2 _ = _

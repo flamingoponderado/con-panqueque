@@ -96,7 +96,7 @@ theorem BkL.frame (h : BkL R S s0 slot B P0 nn ty I fs0 NE NL et lt k s P fs) (h
   rcases hq with hq | hq | hq <;> omega
 
 /-- **Block `k` is read.** -/
-theorem BkL.rd {st : StateD} (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : BkL R S s0 slot B P0 nn ty I fs0 NE NL st.exprs lt k s P fs) (hk : k < kinds.length) (hp : parseLines StateD.init basT 1 = some st) (cnt : s0.mem 68719483144 = nw S.N) (hN : S.N ≤ 268435456) (hi : IdR st.names S.N fun i => R.f (S.ix i))
+theorem BkL.rd {st : StateD} (hE : ∀ v s, X (nm [69, 114, 114]) v s) (h : BkL R S s0 slot B P0 nn ty I fs0 NE NL st.exprs lt k s P fs) (hk : k < kinds.length) (hp : parseLines StateD.init basT 1 = some st) (cnt : s0.mem 68719483144 = nw S.N) (hN : S.N ≤ 268435456) (hi : IdN st.names S.N S.ix R.f)
     (hm : s0.mem 68719479168 = 0) (ph : s0.mem 68719478344 = 1) (sv : Saved C (LineOf basT) 0 s0.mem fs0.atoms B st) {Q : W → St σ → Prop}
     (hK : ∀ r s' ts cs rs N, BkL R S s0 slot B P0 nn ty I fs0 NE NL st.exprs lt k s' { P with fe := s'.mem } fs → SrcBlk C R.f S.nn s'.mem fs.atoms B ts cs rs N → (ts ++ cs ++ rs).map noCaps = kinds[k].decls.map noCaps → Q r s') :
     wp (Nm.l_fe_r_ind C (s0.mem (rkrA k))) Q X s := by

@@ -56,8 +56,7 @@ theorem rkop_wp (hA : DomAll C) (c : W) (hK : ∀ w s', s'.mem = s.mem → s'.ff
 /-- `fe_lineno` reads cells. -/
 theorem lineno_wp (hA : DomAll C) (hK : ∀ w, Q w s) : wp (Nm.l_fe_lineno C) Q X s := by
   dsimp only [Nm.l_fe_lineno, Nm.s_fe_lineno]
-  refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide))
-    (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_retS (wp_seqS (wp_ite (fun _ => wp_pure (wp_pure (hK _))) fun _ => wp_pure (wp_pure (hK _)))))))))) 
+  refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_ev rfl (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_retS (wp_seqS (wp_ite (fun _ => wp_pure (wp_pure (hK _))) fun _ => wp_pure (wp_pure (hK _))))))))))))
 
 /-- The words written after the row. -/
 def ClF (L : Nat) (p t : W) : Prop := t.toNat = 68719483160 ∨ t.toNat = 68719483616 ∨ t.toNat = 68719484752 ∨ t.toNat = 68719484760 ∨ t.toNat = 68719484776 ∨ (L ≤ t.toNat ∧ t.toNat < p.toNat)

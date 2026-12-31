@@ -53,21 +53,29 @@ theorem fe_hit_wp (hA : DomAll C) {s : St σ} (h : NdM C s.mem A env cnt ps n P 
   have hj := nid_nat (n := j) (by omega)
   have xn := xiA_nat hi; have xa := align8_toNat (xiA i)
   obtain ⟨m3, v1, v2, v3, v4⟩ := st32_frame (C := C) (m := s.mem) (a := xiA i) (nid j) (by omega) (hA _ (by omega) (by omega) (by omega))
-  refine wp_upd (m := m3) (by exact v1) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_ev (a := s.mem 68719483192) ?_ (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_retS ?_))))
-  · show ld64 C (upd1 m3 _ _) _ = _
-    rw [glb hA _ _ (by decide) (by decide) (by decide), upd1_ne _ _ (by decide), v4 _ (ne_of_toNat (by rw [show (68719483192 : W).toNat = 68719483192 from rfl]; omega))]
+  refine wp_upd (m := m3) (by exact v1) (wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_retS (xnext_in hA hi fun m5 hm => ?_)))
+  show wp _ _ _ _
+  refine wp_ev (glb hA _ _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_)
+  have e92 : (68719483192 : W).toNat = 68719483192 := rfl
+  have e36 : (68719483136 : W).toNat = 68719483136 := rfl
+  have e84 : (68719483184 : W).toNat = 68719483184 := rfl
   refine line_call (Q := Q) (hK _ ?_) fun _ _ q => q
-  have pr : PrF s.mem (upd1 (upd1 m3 68719483136 (nw i + 1)) 68719483192 (s.mem 68719483192 + 1)) := fun q hq => by
+  obtain ⟨m6, hm6⟩ : ∃ m6, m6 = upd1 m5 68719483192 (m5 68719483192 + 1) := ⟨_, rfl⟩
+  show LnPost C A env cnt ps n P k a b c t i s (St.dec ⟨upd1 m5 68719483192 (m5 68719483192 + 1), s.clock, s.ffi⟩)
+  rw [← hm6]
+  have o6 : ∀ q : W, q ≠ 68719483136 → q ≠ 68719483184 → q ≠ 68719483192 → m6 q = m3 q := fun q q1 q2 q3 => by rw [hm6]; exact (upd1_ne _ _ q3).trans (hm.out q q1 q2)
+  have pr : PrF s.mem m6 := fun q hq => by
     unfold Prs at hq
-    rw [upd1_ne _ _ (ne_of_toNat (by rw [show (68719483192 : W).toNat = 68719483192 from rfl]; omega)), upd1_ne _ _ (ne_of_toNat (by rw [show (68719483136 : W).toNat = 68719483136 from rfl]; omega)), v4 _ (ne_of_toNat (by omega))]
-  refine ⟨nid j, _, 0, pr, ⟨.refl _, .inl ⟨j, sl, hn, rfl, j0, j1, h.prs hA pr, hd.prs pr, fun _ _ _ _ => rfl⟩⟩, ⟨fun j' hj' => ?_, ?_, fun q q1 q2 q3 q4 q5 => ?_⟩⟩
+    rw [o6 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)), v4 _ (ne_of_toNat (by omega))]
+  refine ⟨nid j, _, 0, pr, ⟨.refl _, .inl ⟨j, sl, hn, rfl, j0, j1, h.prs hA pr, hd.prs pr, fun _ _ _ _ => rfl⟩⟩, ⟨fun j' hj' => ?_, fun N hN hN2 => ?_, fun q q1 q2 q3 q4 q5 q6 => ?_⟩⟩
   · have a5 := xiA_nat hj'; have a6 := align8_toNat (xiA j')
-    refine (ld32_congr (m := m3) (by omega) (Eq.trans (upd1_ne _ _ (ne_of_toNat (by rw [show (68719483192 : W).toNat = 68719483192 from rfl]; omega))) (upd1_ne _ _ (ne_of_toNat (by rw [show (68719483136 : W).toNat = 68719483136 from rfl]; omega))))).trans ?_
+    refine (ld32_congr (m := m3) (by omega) (o6 _ (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)))).trans ?_
     by_cases c : j' = i
     · subst c; rw [ite_eq_left rfl, v2, lo32_of (by omega)]
     · rw [ite_eq_right c, v3 _ (by omega) (ne_of_toNat (by omega))]
-  · exact (upd1_ne (upd1 m3 68719483136 (nw i + 1)) (s.mem 68719483192 + 1) (show (68719483136 : W) ≠ 68719483192 by decide)).trans ((upd1_self m3 _ _).trans (Lvl.nw_succ (n := i) (by omega)))
-  · exact (upd1_ne _ _ q4).trans ((upd1_ne _ _ q3).trans (v4 _ (ne_of_toNat (by omega))))
+  · show m6 _ = _
+    rw [hm6, upd1_ne _ _ (by decide)]; exact hm.cnt N hN ((v4 _ (ne_of_toNat (by omega))).trans hN2)
+  · exact (o6 q q3 q4 q5).trans (v4 _ (ne_of_toNat (by omega)))
 
 /-- **The second word of an application.** -/
 theorem app_word {x y : W} {kf ka rf ra : Nat} {p o p' o' : Bool} {cf ca c' : W} (hx : WdOf x kf rf (flw p o false) cf) (hy : WdOf y ka ra (flw p' o' false) ca) {R : Nat} :
@@ -301,21 +309,24 @@ theorem fe_app_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s
   have enB : nw (2 ^ 31 + cnt) = nid cnt := BitVec.eq_of_toNat_eq (by rw [hNB, nid_nat c27])
   have hb := h.t.tab.bound hpos (k := ky) (by omega) i1
   have hj : path ky hn ix < 2 ^ 29 := by omega
-  obtain ⟨m3, m4, mA, w1, w2, w3, frA, hmid⟩ := mid_writes hA h.t c27 (ix := ix) hi hj f a
+  obtain ⟨m3, m4, w1, w2, hrest⟩ := mid_writes hA h.t c27 (ix := ix) hi hj f a
   obtain ⟨kf, l1, M1, Fr1, j1, cf, pf⟩ := h.e.part hA hF
   obtain ⟨ka, l2, M2, Fr2, j2, ca, pe⟩ := h.e.part hA hE
   obtain ⟨b1, o1, rfl⟩ := fl_closed pf.val.fl cF
   obtain ⟨b2, o2, rfl⟩ := fl_closed pe.val.fl cE
+  have aN := (node_ad (N := nw (2 ^ 31 + cnt)) (by omega)).1
+  refine wp_upd (m := m3) (by show st32 C s2.mem _ _ = _; rw [m2, enB]; exact (congrArg _ (enc_eq c27 ky)).trans w1) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_)
+  rw [Lvl.nw_succ (n := 2 ^ 31 + cnt) (by omega)]
+  refine wp_upd (m := m4) (by exact w2) (xnext_pop hA hi fun m5 hx5 => ?_)
+  nrm
+  obtain ⟨mA, w3, frA, hmid⟩ := hrest m5 hx5
   have rw1 : ∀ {N : W} {t : Expr}, Den C s.mem A (2 ^ 31 + cnt) N t → ld64 C mA (N <<< (4 : Nat) + 8) = some (s.mem (w1A N)) := fun {N t} hd => by
     obtain ⟨_, _, _, _, r, -⟩ := hd.view
     have r1 := r.lo; have r2 := r.hi; have r3 := r.bd
     have aw := w1A_toNat (N := N) (by omega)
     rw [(row_rd (C := C) mA r2 (dom_w1 hA r1 r2).1).2.2.2.2, frA _ (by unfold InT; omega) (by omega) (by unfold Prs; omega) (by omega)]
-  have aN := (node_ad (N := nw (2 ^ 31 + cnt)) (by omega)).1
-  refine wp_upd (m := m3) (by show st32 C s2.mem _ _ = _; rw [m2, enB]; exact (congrArg _ (enc_eq c27 ky)).trans w1) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_)
-  rw [Lvl.nw_succ (n := 2 ^ 31 + cnt) (by omega), Lvl.nw_succ (n := i) (by omega)]
-  refine wp_upd (m := m4) (by exact w2) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by omega) (by omega) (by omega)) ?_))
-  refine wp_ev (a := s.mem (w1A f)) (by show ld64 C (upd1 (upd1 m4 _ _) _ _) _ = _; rw [← w3]; exact rw1 hF) (wp_ev (a := s.mem (w1A a)) (by show ld64 C (upd1 (upd1 m4 _ _) _ _) _ = _; rw [← w3]; exact rw1 hE) (wp_popS ?_))
+  refine wp_st64 (hA _ (by omega) (by omega) (by omega)) ?_
+  refine wp_ev (a := s.mem (w1A f)) (by show ld64 C (upd1 m5 _ _) _ = _; rw [← w3]; exact rw1 hF) (wp_ev (a := s.mem (w1A a)) (by show ld64 C (upd1 m5 _ _) _ = _; rw [← w3]; exact rw1 hE) ?_)
   -- the second word
   have hRR : max (NM.rng E) (NM.rng F) = max (NM.rng F) (NM.rng E) := Nat.max_comm _ _
   have hch : Ch C s.mem 4 f 0 (if kf = 4 then cf else f) := ⟨fun x => absurd rfl x, fun _ => ⟨_, pf.tg, fun x => by
@@ -413,7 +424,7 @@ theorem LnPost.room {k : Nat} {a b c : W} {t : Expr} {i : Nat} {s sR s' : St σ}
     have hid := nid_nat (n := i) (by omega)
     have a0 := (node_ad (N := nid i) (by omega)).1; have a1 := w1A_toNat (N := nid i) (by omega)
     unfold keyOf; rw [fr _ (by unfold InT; omega) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)), fr _ (by unfold InT; omega) (ne_of_toNat (by omega)) (ne_of_toNat (by omega))]
-  refine ⟨w, m1, κ, p1, ⟨hφ.trans h2.ffi, ?_⟩, ⟨fun j hj => ?_, h3.nie, fun q q1 q2 q3 q4 q5 => ?_⟩⟩
+  refine ⟨w, m1, κ, p1, ⟨hφ.trans h2.ffi, ?_⟩, ⟨fun j hj => ?_, fun N hN hN2 => h3.nie N hN ((e _ (by unfold InT; decide) (by decide) (by decide) (by decide)).trans hN2), fun q q1 q2 q3 q4 q5 q6 => ?_⟩⟩
   · rcases h2.res with ⟨i, sl', hn', r1, r2, r3, r4, r5, r6⟩ | ⟨ps', n', P', sl', hn', c', r1, r2, r3, r4, r5, r6, r7, r8, r9, r10, r11⟩
     · exact .inl ⟨i, sl', hn', r1, r2, r3, r4, r5, fun q x1 x2 x3 => (r6 q x1 x2 x3).trans (fr q x1 x2 x3)⟩
     · refine .inr ⟨ps', n', P', sl', hn', c', r1, r2, r3, r4, r5, r6, r7.frT fr ha, fun i i0 hi => ?_, fun q x1 x2 x3 x4 x5 => (r9 q x1 x2 x3 x4 x5).trans (fr q x3 x4 x5), ?_, r11⟩
@@ -426,9 +437,9 @@ theorem LnPost.room {k : Nat} {a b c : W} {t : Expr} {i : Nat} {s sR s' : St σ}
     split
     · rfl
     · exact ld32_congr (by omega) (e _ (by unfold InT; omega) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)))
-  · rw [h3.rest q q1 q2 q3 q4 q5]
+  · rw [h3.rest q q1 q2 q3 q4 q5 q6]
     unfold Prs at q1
-    exact e q (by unfold InT; omega) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) q5
+    exact e q (by unfold InT; omega) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) q6
 
 /-- **`fe_app`.** -/
 theorem fe_app_wp (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} (hf : DropOk s.ffi relName) (h : NdM C s.mem A env cnt ps n P sl hn) {f a : W} {F E : Expr}

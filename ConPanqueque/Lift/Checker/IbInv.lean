@@ -112,6 +112,7 @@ theorem wp_zro {α : Type} (hA : DomAll C) {a : W} (a8 : a.toNat % 8 = 0) (h1 : 
 structure NidR (C : Ctx) (m0 : W → W) (u : Nat) (w : W) : Prop where
   lt : u < (m0 68719483144).toNat
   rd : ld32 C m0 (114890375168 + nw u <<< (2 : Nat)) = some w
+  nz : w ≠ 0
 
 /-- A list of names in the pool, at the place `o`. -/
 structure LsR (C : Ctx) (m0 m : W → W) (pl o : Nat) (us : List Nat) : Prop where
@@ -592,9 +593,9 @@ theorem IbK.nmr (K : IbK C X F p n z s Ex J Pw) (h : FF F s s') : s'.mem 6871948
 theorem nameR_wp (K : IbK C X F p n z s Ex J Pw) (h : FF F s s') {a : Nat} (ha : a < 100000000000000) {Q : W → St σ → Prop} (hK : ∀ w, NidR C s.mem a w → w ≠ 0 → w.toNat < 134217728 → Q w s') : wp (Nm.l_fe_name_of C (nw a)) Q X s' := by
   obtain ⟨n1, n2⟩ := K.nmr h
   have nn := K.nn
-  refine nmOf_wp K.rc.A K.rc.P K.rc.dec ha (by rw [n1]; exact nn) fun w w1 w2 w3 => ?_
+  refine nmOf_wp K.rc.A K.rc.P ha (by rw [n1]; exact nn) fun w w1 w2 w3 => ?_
   rw [n1] at w1
-  have r : NidR C s.mem a w := ⟨w1, (n2 a (by omega)).symm.trans w2⟩
+  have r : NidR C s.mem a w := ⟨w1, (n2 a (by omega)).symm.trans w2, w3⟩
   exact hK w r w3 (K.nmb _ _ r)
 end
 end ConPanqueque.Lift.Txt

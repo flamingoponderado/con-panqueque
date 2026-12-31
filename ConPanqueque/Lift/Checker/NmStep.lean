@@ -22,21 +22,20 @@ variable {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69
 
 /-- **After a name line**: the driver's invariant with the new name, the reader's names, and con-leche's state. -/
 theorem name_after {S : Sm} {f : Nat → Name} {ln l : List UInt8} {st : StateD} {r : NameRec} (h : FInv hctx hA hX slot cmp B S.nn env P Lp Rl nn ty b s I fs g lz c) (hf : fs.atoms.name = f)
-    (hN : NmRd C s.mem S f (ln ++ 10 :: l) st) (hr : lineRecord ln = some (.name S.N r)) (h10 : (10 : UInt8) ∉ ln) {q nn' e' : Nat} {k : Cmpt} {K' : Nat → Nat × Cmpt} {A' ix' : Nat → Nat} (hq : NmR S.N S.ix q k r)
-    (hn : NmNew C s S.nn S.K S.N S.ix q k s' nn' K' A' e' ix') {lineNo : Nat} (hl : lineNo ≠ 0) :
-    ∃ st', applyOk st (.name S.N r) lineNo = some st' ∧ st'.levels = st.levels ∧ st'.exprs = st.exprs ∧ st'.decls = st.decls ∧ NmRd C s'.mem (S.step (.name S.N r)) f l st' ∧
-      FInv hctx hA hX slot cmp B (S.step (.name S.N r)).nn env { P with fe := s'.mem } Lp Rl nn ty b s' I fs g lz c := by
+    (hN : NmRd C s.mem S f (ln ++ 10 :: l) st) {n : Nat} (hr : lineRecord ln = some (.name n r)) (h10 : (10 : UInt8) ∉ ln) {q nn' e' j : Nat} {k : Cmpt} {K' : Nat → Nat × Cmpt} {A' : Nat → Nat} (hq : NmR S.N S.ix q k r)
+    (hn : NmNew C s S.nn S.K S.N S.ix n q k s' nn' K' A' e' j) {lineNo : Nat} (hl : lineNo ≠ 0) :
+    ∃ st', applyOk st (.name n r) lineNo = some st' ∧ (∀ i x, st.names.get? i = some x → st'.names.get? i = some x) ∧ st'.levels = st.levels ∧ st'.exprs = st.exprs ∧ st'.decls = st.decls ∧ NmRd C s'.mem (S.step (.name n r)) f l st' ∧
+      FInv hctx hA hX slot cmp B (S.step (.name n r)).nn env { P with fe := s'.mem } Lp Rl nn ty b s' I fs g lz c := by
   obtain ⟨A, e, hM⟩ := hN.mem
   obtain ⟨d1, d2, d3, d4⟩ := hn.sm hM.tab.dis hq
   have hg := hN.good.step hr h10
   have hD := hg.now
   rw [← d1, ← d2] at hD
-  have lt := (hn.st.rd S.N (Nat.lt_succ_self _)).2
-  obtain ⟨st', a1, a2, a3, a4, a5⟩ := name_apply hD hN.st hq hn.old hn.new lt hl
+  obtain ⟨st', a1, a2, a6, a3, a4, a5⟩ := name_apply hD hN.st hq hn.q0 hn.free hn.new hn.lt hl
   have t1 := hn.st.tab.n1
-  refine ⟨st', a1, a3, a4, a5, ⟨⟨A', e', by rw [← d1, ← d2, ← d3, ← d4]; exact hn.st⟩, hg, hN.inj, fun n h => ?_, by rw [← d3, ← d4]; exact a2, (hn.fr.same _ ?_).trans hN.w0⟩,
+  refine ⟨st', a1, a6, a3, a4, a5, ⟨⟨A', e', by rw [← d1, ← d2, ← d3, ← d4]; exact hn.st⟩, hg, hN.inj, fun x h => ?_, by rw [← d3, ← d4]; exact a2, (hn.fr.same _ ?_).trans hN.w0⟩,
     h.names hn.fr.ffi (fun q hq => hn.fr.same q fun x => hq (.of x)) ⟨fun i j _ _ x => hN.inj i j (by rw [← hf]; exact x), by rw [← d1]; exact t1, fun i hi => ?_⟩⟩
-  · obtain ⟨i, i1, i2⟩ := hN.kn n h
+  · obtain ⟨i, i1, i2⟩ := hN.kn x h
     exact ⟨i, Nat.lt_of_lt_of_le i1 (by rw [← d1]; exact hn.le), i2⟩
   · intro x
     have x := NmV.of x

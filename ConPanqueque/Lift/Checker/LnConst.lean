@@ -52,15 +52,15 @@ theorem ints_snoc {A : List UInt8} {a : Nat} (hA : IntText A a) : ∀ {U : List 
 /-- The ids of the levels `us`, as the table holds them. -/
 inductive LvV (C : Ctx) (m : W → W) : List Nat → List W → Prop
   | nil : LvV C m [] []
-  | cons {u : Nat} {v : W} {us : List Nat} {vs : List W} : ld32 C m (112742891520 + nw u <<< (2 : Nat)) = some v → LvV C m us vs → LvV C m (u :: us) (v :: vs)
+  | cons {u : Nat} {v : W} {us : List Nat} {vs : List W} : ld32 C m (112742891520 + nw u <<< (2 : Nat)) = some v → (v = 0 → u = 0) → LvV C m us vs → LvV C m (u :: us) (v :: vs)
 
 theorem LvV.len {C : Ctx} {m : W → W} : ∀ {us : List Nat} {vs : List W}, LvV C m us vs → vs.length = us.length
   | _, _, .nil => rfl
-  | _, _, .cons _ h => congrArg (· + 1) h.len
+  | _, _, .cons _ _ h => congrArg (· + 1) h.len
 
-theorem LvV.snoc {C : Ctx} {m : W → W} {u : Nat} {v : W} (h : ld32 C m (112742891520 + nw u <<< (2 : Nat)) = some v) : ∀ {us : List Nat} {vs : List W}, LvV C m us vs → LvV C m (us ++ [u]) (vs ++ [v])
-  | _, _, .nil => .cons h .nil
-  | _, _, .cons h1 h2 => .cons h1 (LvV.snoc h h2)
+theorem LvV.snoc {C : Ctx} {m : W → W} {u : Nat} {v : W} (h : ld32 C m (112742891520 + nw u <<< (2 : Nat)) = some v) (h0 : v = 0 → u = 0) : ∀ {us : List Nat} {vs : List W}, LvV C m us vs → LvV C m (us ++ [u]) (vs ++ [v])
+  | _, _, .nil => .cons h h0 .nil
+  | _, _, .cons h1 h2 h3 => .cons h1 h2 (LvV.snoc h h0 h3)
 
 theorem ld32_lt {C : Ctx} {m : W → W} {a v : W} (h4 : a.toNat % 4 = 0) (h : ld32 C m a = some v) : v.toNat < 2 ^ 32 := by
   have l : ∀ x : W, (lo32 x).toNat < 2 ^ 32 := fun x => by unfold lo32; rw [BitVec.toNat_ofNat]; omega
@@ -72,14 +72,16 @@ theorem ld32_lt {C : Ctx} {m : W → W} {a v : W} (h4 : a.toNat % 4 = 0) (h : ld
     · exact l' _
   · cases h
 
-/-- **What has been read of a constant's line**: `us` its levels, `vs` their ids in the argument area. -/
-structure CstL (C : Ctx) (p : W) (s s' : St σ) (l : List UInt8) (i m : Nat) (us : List Nat) (vs : List W) : Prop where
+/-- **What has been read of a constant's line**: `y` the id of its name, `us` its levels, `vs` their ids in the argument area. -/
+structure CstL (C : Ctx) (p : W) (s s' : St σ) (l : List UInt8) (i m : Nat) (y : W) (us : List Nat) (vs : List W) : Prop where
   ffi : s'.ffi = s.ffi
   out : ∀ q, ¬ ArgR q → s'.mem q = s.mem q
   ln : LnAt s.mem p l (.expr i (.const m us))
-  hie : s.mem 68719483136 = nw i
+  hie : Fre C s.mem i
   vi : i < 1000000000
   hm : m < (s.mem 68719483144).toNat
+  hy : ld32 C s.mem (114890375168 + nw m <<< (2 : Nat)) = some y
+  y0 : y ≠ 0
   vm : m < 1000000000
   hus : ∀ u ∈ us, u < (s.mem 68719483152).toNat ∧ u < 1000000000
   len : us.length < 1048576
@@ -99,14 +101,14 @@ structure CstI (C : Ctx) (p : W) (s s' : St σ) (U : List (List UInt8)) (us : Li
   at_ : At (Bt s.mem p) t d
 
 /-- The call that makes the node, `w` the list of its levels. -/
-def CstF (C : Ctx) (Q : W → St σ → Prop) (X : MlS → W → St σ → Prop) (p : W) (l : List UInt8) (i m : Nat) (w : W) (s' : St σ) : Prop :=
-  ∃ y, ld32 C s'.mem (114890375168 + nw m <<< (2 : Nat)) = some y ∧ wp (Nm.l_fe_misc C (p + nw (l.length + 1)) (nw i) 3 y w 0) Q X s'.dec
+def CstF (C : Ctx) (Q : W → St σ → Prop) (X : MlS → W → St σ → Prop) (p : W) (l : List UInt8) (i : Nat) (y w : W) (s' : St σ) : Prop :=
+  wp (Nm.l_fe_misc C (p + nw (l.length + 1)) (nw i) 3 y w 0) Q X s'.dec
 
 theorem fe_const_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z + 64 ≤ n) (hp : p.toNat + n ≤ 86973087744) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0)
-    (hK0 : ∀ s' l i m, CstL C p s s' l i m [] [] → CstF C Q X p l i m 0 s')
-    (hK1 : ∀ s' l i m u v x, CstL C p s s' l i m [u] [v] → ld32 C s'.mem (113816633344 + nw u <<< (2 : Nat)) = some x → (x ≠ 0 → CstF C Q X p l i m (x - 1) s') ∧
-      (x = 0 → wp (Nm.l_ll_mk C 136368357376 1 0) (fun w s2 => ∃ m', st32 C s2.mem (113816633344 + nw u <<< (2 : Nat)) (w + 1) = some m' ∧ CstF C Q X p l i m w { s2 with mem := m' }) X s'.dec))
-    (hK2 : ∀ s' l i m us vs, CstL C p s s' l i m us vs → 2 ≤ us.length → wp (Nm.l_ll_mk C 136368357376 (nw us.length) 0) (fun w s2 => CstF C Q X p l i m w s2) X s'.dec) :
+    (hK0 : ∀ s' l i m y, CstL C p s s' l i m y [] [] → CstF C Q X p l i y 0 s')
+    (hK1 : ∀ s' l i m y u v x, CstL C p s s' l i m y [u] [v] → ld32 C s'.mem (113816633344 + nw u <<< (2 : Nat)) = some x → (x ≠ 0 → CstF C Q X p l i y (x - 1) s') ∧
+      (x = 0 → wp (Nm.l_ll_mk C 136368357376 1 0) (fun w s2 => ∃ m', st32 C s2.mem (113816633344 + nw u <<< (2 : Nat)) (w + 1) = some m' ∧ CstF C Q X p l i y w { s2 with mem := m' }) X s'.dec))
+    (hK2 : ∀ s' l i m y us vs, CstL C p s s' l i m y us vs → 2 ≤ us.length → wp (Nm.l_ll_mk C 136368357376 (nw us.length) 0) (fun w s2 => CstF C Q X p l i y w s2) X s'.dec) :
     wp (Nm.l_fe_const C p) Q X s := by
   have T0 := At.nil (Bt s.mem p)
   have hB := Bt_lt s.mem p
@@ -145,15 +147,17 @@ theorem fe_const_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {
   have hq7 := adq hq5 7 7 rfl
   refine wp_ev (glb hA s.mem 68719483144 (by decide) (by decide) (by decide)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c8 => ?_)
   have lm : m < (s.mem 68719483144).toNat := by rw [BitVec.le_def, nw_toNat (n := m) (by omega)] at c8; omega
+  obtain ⟨ym, hym⟩ := tab_ex hA s.mem 114890375168 (by decide) vm
+  refine wp_ev hym (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun cy => ?_)
   refine wp_ev (hr.b hq7 (by omega)) ?_
   opn
   have TT : At (Bt s.mem p) ([123, 34, 99, 111, 110, 115, 116, 34, 58, 123, 34, 110, 97, 109, 101, 34, 58] ++ Ym ++ [44, 34, 117, 115, 34, 58, 91]) (d5 + 7) := by simpa only [List.append_assoc, List.cons_append, List.nil_append] using T6
   have bz := TT.le_z hz
   have I0 : CstI C p s s [] [] [] 0 ([123, 34, 99, 111, 110, 115, 116, 34, 58, 123, 34, 110, 97, 109, 101, 34, 58] ++ Ym ++ [44, 34, 117, 115, 34, 58, 91]) (d5 + 7) := ⟨rfl, fun _ _ => rfl, (fun _ h => nomatch h), by decide, ⟨by decide, by decide, (fun _ _ h => nomatch h)⟩, .nil, .nil, (fun _ h => nomatch h), TT⟩
-  refine wp.imp (Q := fun r s' => ∃ U us vs u0 d, r = .norm [u0, nw us.length, nw m, p + nw d, p] ∧ CstI C p s s' U us vs u0 (([123, 34, 99, 111, 110, 115, 116, 34, 58, 123, 34, 110, 97, 109, 101, 34, 58] ++ Ym ++ [44, 34, 117, 115, 34, 58, 91]) ++ csv U) d) ?_ ?_ fun _ _ _ x => x
+  refine wp.imp (Q := fun r s' => ∃ U us vs u0 d, r = .norm [u0, nw us.length, ym, p + nw d, p] ∧ CstI C p s s' U us vs u0 (([123, 34, 99, 111, 110, 115, 116, 34, 58, 123, 34, 110, 97, 109, 101, 34, 58] ++ Ym ++ [44, 34, 117, 115, 34, 58, 91]) ++ csv U) d) ?_ ?_ fun _ _ _ x => x
   · refine wp_ite (fun _ => ?_) fun _ => ?_
     · refine wp_ev (glb hA s.mem 68719483152 (by decide) (by decide) (by decide)) (wp_popS ?_)
-      refine wp_while (fun vs s' => ∃ U us vs' u0 d, vs = [s.mem 68719483152, u0, nw us.length, nw m, p + nw d, p] ∧ CstI C p s s' U us vs' u0 (([123, 34, 99, 111, 110, 115, 116, 34, 58, 123, 34, 110, 97, 109, 101, 34, 58] ++ Ym ++ [44, 34, 117, 115, 34, 58, 91]) ++ preU U) d) ?_ ⟨[], [], [], 0, _, by rw [hq7]; rfl, by simpa only [preU, List.append_nil] using I0⟩
+      refine wp_while (fun vs s' => ∃ U us vs' u0 d, vs = [s.mem 68719483152, u0, nw us.length, ym, p + nw d, p] ∧ CstI C p s s' U us vs' u0 (([123, 34, 99, 111, 110, 115, 116, 34, 58, 123, 34, 110, 97, 109, 101, 34, 58] ++ Ym ++ [44, 34, 117, 115, 34, 58, 91]) ++ preU U) d) ?_ ⟨[], [], [], 0, _, by rw [hq7]; rfl, by simpa only [preU, List.append_nil] using I0⟩
       rintro _ s1 ⟨U, us, vs', u0, d, rfl, J⟩
       refine ⟨1, rfl, fun h => absurd h (by decide), fun _ => ?_⟩
       obtain ⟨m1, k1, f1⟩ := s1
@@ -187,12 +191,21 @@ theorem fe_const_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {
         rw [← hu]; exact (ld32_congr (by omega) (o1 _ fun c => by have := c.1; have := align8_toNat (112742891520 + nw u <<< (2 : Nat)); omega)).symm
       have ll := J.lv.len
       have l20 := J.len
-      refine wp_ev hu ?_
       obtain ⟨m', hst, hargs, hout⟩ := Nd.snoc_st hA J.args (ld32_lt (by omega) hu) (by decide) (by rw [show (136368357376 : W).toNat = 136368357376 from rfl]; omega)
       have as := J.args.toNat (Nat.le_refl _)
       rw [show (136368357376 : W).toNat = 136368357376 from rfl] at as
       have out' : ∀ q, ¬ ArgR q → m' q = s.mem q := fun q hq => (hout q fun c => hq (by have := align8_toNat (slot4 136368357376 vs'.length); unfold ArgR; rw [c]; omega)).trans (o1 q hq)
-      refine wp_upd (by rw [slot4_shl, ← ll]; exact hst) ?_
+      refine wp_ev (a := yu) (by exact hu) ?_
+      refine wp_seqI (fun vs s' => vs = [nw u, s.mem 68719483152, nw u, nw us.length, ym, p + nw d109, p] ∧ s' = ⟨m', k1 - 1, f1⟩ ∧ (yu = 0 → u = 0))
+        (wp_popS (wp_seqI (fun vs s' => vs = [yu, nw u, s.mem 68719483152, nw u, nw us.length, ym, p + nw d109, p] ∧ s' = ⟨m1, k1 - 1, f1⟩ ∧ (yu = 0 → u = 0)) ?_ ?_)) ?_
+      · refine wp_ite (fun h0 => wp_ite (fun _ => by opn; exact bad_call hA hP _) fun h1 => wp_pure ⟨rfl, rfl, fun _ => ?_⟩) fun h0 => wp_pure ⟨rfl, rfl, fun h => absurd h h0⟩
+        have := Decidable.not_not.mp h1
+        rw [← nw_toNat (n := u) (by omega), this]; rfl
+      · rintro _ _ ⟨rfl, rfl, hu0⟩
+        nrm
+        exact wp_upd (m := m') (by rw [slot4_shl, ← ll]; exact hst) (wp_pure ⟨rfl, rfl, hu0⟩)
+      rintro _ _ ⟨rfl, rfl, hu0⟩
+      nrm
       rw [show nw us.length + 1 = nw (us.length + 1) from by unfold nw; rw [BitVec.ofNat_add]; rfl]
       refine wp_ite (fun _ => wp_throw (hX _)) fun ck => ?_
       have ck : us.length + 1 < 1048576 := by rw [BitVec.le_def, nw_toNat (n := us.length + 1) (by omega)] at ck; exact Nat.not_le.mp ck
@@ -202,7 +215,7 @@ theorem fe_const_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {
       have mk : ∀ t d, At (Bt s.mem p) t d → CstI C p s ⟨m', k1 - 1, f1⟩ (U ++ [Yu]) (us ++ [u]) (vs' ++ [yu]) (nw u) t d := fun t d h => ⟨J.ffi, out', fun x hx => by
           rcases List.mem_append.mp hx with hx | hx
           · exact J.hus x hx
-          · rw [List.mem_singleton.mp hx]; exact ⟨lu, vu⟩, by rw [List.length_append]; exact ck, hargs, J.lv.snoc hu', ints_snoc Iu J.ints, fun x hx => by
+          · rw [List.mem_singleton.mp hx]; exact ⟨lu, vu⟩, by rw [List.length_append]; exact ck, hargs, J.lv.snoc hu' hu0, ints_snoc Iu J.ints, fun x hx => by
           cases us with
           | nil => rw [(List.cons.inj hx).1]
           | cons a l => exact absurd (congrArg List.length hx) (by simp), h⟩
@@ -253,18 +266,21 @@ theorem fe_const_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {
   refine wp_ev (hr.b (adq hq203 1 1 rfl) (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c205 => ?_)
   have t205 := lit1 (c := 10) 10 rfl (Decidable.not_not.mp c205)
   have hq206 := adq hq203 2 2 rfl
-  refine wp_ev (glb hA m1 68719483136 (by decide) (by decide) (by decide)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c207 => ?_)
-  have hie := (Decidable.not_not.mp c207).symm
+  obtain ⟨u0', hu0⟩ := tab_ex hA m1 108447924224 (by decide) vi
+  refine wp_ev hu0 (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c207 => ?_)
   opn
-  have hie' : s.mem 68719483136 = nw i := (o1 _ fun c => absurd c.1 (by decide)).symm.trans hie
+  have hie' : Fre C s.mem i := by
+    have e := xi_ad vi
+    have a := align8_toNat (108447924224 + nw i <<< (2 : Nat))
+    exact (ld32_congr (by omega) (o1 _ fun c => by have := c.1; omega)).symm.trans (hu0.trans (congrArg some (Decidable.not_not.mp c207)))
   have TL := T204.congr (fun k hk => (eB k hk).symm) (n := n) (by omega)
   have l20 := J.len
   obtain ⟨L, eL, ln⟩ : ∃ L : List UInt8, L.length + 1 = d203 + 1 + 1 ∧ LnAt s.mem p L (.expr i (.const m us)) :=
     ⟨_, congrArg (· + 1) TL.len, TL.line (e := d203 + 1) (.one ((eB _ (by omega)).symm.trans (t205 0 (by decide)))) rfl (rec_const Im J.ints Ii)⟩
-  have cl := CstL.mk (s' := ⟨m1, k1, f1⟩) J.ffi o1 ln hie' vi lm vm J.hus J.len J.args J.lv
-  have FIN : ∀ (w : W) (s' : St σ) (Q' : SR → St σ → Prop), (∀ w s, Q w s → Q' (.retv w) s) → CstF C Q X p L i m w s' → wp (PM.ev (fun s => ld32 C s.mem (114890375168 + nw m <<< (2 : Nat))) fun y =>
-      (Fd C Nm.prog (nm [102, 101, 95, 109, 105, 115, 99]) [p + nw d203 + 2, nw i, 3, y, w, 0]).call (fun w => PM.pure (SR.retv w)) PM.throw) Q' X s' := fun w s' Q' hQ ⟨y, hy, h⟩ => by
-    refine wp_ev hy ?_
+  have cl := CstL.mk (s' := ⟨m1, k1, f1⟩) J.ffi o1 ln hie' vi lm hym cy vm J.hus J.len J.args J.lv
+  have FIN : ∀ (w : W) (s' : St σ) (Q' : SR → St σ → Prop), (∀ w s, Q w s → Q' (.retv w) s) → CstF C Q X p L i ym w s' →
+      wp ((Fd C Nm.prog (nm [102, 101, 95, 109, 105, 115, 99]) [p + nw d203 + 2, nw i, 3, ym, w, 0]).call (fun w => PM.pure (SR.retv w)) PM.throw) Q' X s' := fun w s' Q' hQ h => by
+    unfold CstF at h
     rw [Fd_misc hctx]
     rw [eL, ← show p + nw d203 + 2 = p + nw (d203 + 1 + 1) from nw_add p d203 2] at h
     exact wp_call (h.imp (fun _ _ h => wp_pure (hQ _ _ h)) fun _ _ _ x => wp_throw x)
@@ -276,7 +292,7 @@ theorem fe_const_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {
     rw [J.one u rfl]
     have vu := (J.hus u (List.mem_singleton.mpr rfl)).2
     obtain ⟨x, hx⟩ := tab_ex hA m1 113816633344 (by decide) vu
-    obtain ⟨k1', k2'⟩ := hK1 _ L i m u v x cl hx
+    obtain ⟨k1', k2'⟩ := hK1 _ L i m ym u v x cl hx
     refine wp_ev hx (wp_ite (fun c2 => ?_) fun c2 => ?_)
     · refine wp_seqS (wp_call ((k2' c2).imp (fun w s2 ⟨m', h1, h2⟩ => ?_) fun _ _ _ x => wp_throw x))
       refine wp_pure ?_
@@ -296,11 +312,11 @@ theorem fe_const_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {
       refine wp_pure ?_
       show wp _ _ _ _
       nrm
-      exact FIN _ _ _ (fun _ _ h => h) (hK0 _ L i m cl)
+      exact FIN _ _ _ (fun _ _ h => h) (hK0 _ L i m ym cl)
     · have a1 : us.length ≠ 1 := fun h => c1 (l1.2 h)
       have a2 : us.length ≠ 0 := fun h => c2 (l0.2 h)
       have g2 : 2 ≤ us.length := by omega
-      refine wp_call ((hK2 _ L i m us vs cl g2).imp (fun w s2 h => ?_) fun _ _ _ x => wp_throw x)
+      refine wp_call ((hK2 _ L i m ym us vs cl g2).imp (fun w s2 h => ?_) fun _ _ _ x => wp_throw x)
       refine wp_pure ?_
       show wp _ _ _ _
       nrm

@@ -84,7 +84,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S : Sm} 
   {slot : Nat → Nat → Nat} {B : Nat} {P : SPar} {nn : Nat} {ty : Gh} {I : IdMap} {fs : State} {NE NL n : Nat} {Q : W → St σ → Prop}
 
 theorem RdI.cvOk (h : RdI R S l st p s slot B P nn ty I fs NE NL) {cv : CVRec} {c : W} {ws : List W} (hd : DcN C s cv c ws) {t : Expr} (ht : st.expr cv.type = .ok t) : ∃ v, cvOfF st.name st.level st.expr cv = .ok v := by
-  obtain ⟨x, -, -, -, e1⟩ := h.nmAt hd.hn hd.nm
+  obtain ⟨x, -, -, -, e1⟩ := h.nmAt hd.hn hd.nm hd.ne
   have hps : ∀ (us : List Nat) (ws : List W), (∀ u ∈ us, u < (s.mem 68719483144).toNat) → TabL C s.mem 114890375168 us ws → ∃ vs, us.mapM st.name = .ok vs := by
     intro us
     induction us with
@@ -93,7 +93,7 @@ theorem RdI.cvOk (h : RdI R S l st p s slot B P nn ty I fs NE NL) {cv : CVRec} {
       intro ws h1 h2
       cases h2 with
       | cons a b =>
-        obtain ⟨_, -, -, -, e⟩ := h.nmAt (h1 u (List.mem_cons_self ..)) a
+        obtain ⟨_, -, -, -, e⟩ := h.nmAt (h1 u (List.mem_cons_self ..)) a.1 a.2
         obtain ⟨vs, e'⟩ := ih _ (fun x hx => h1 x (List.mem_cons_of_mem _ hx)) b
         exact ⟨_, by rw [List.mapM_cons, e, e']; rfl⟩
   obtain ⟨vs, e2⟩ := hps _ _ hd.hps hd.ps

@@ -34,14 +34,9 @@ theorem mapM_each {α β ε : Type} {f : α → Except ε β} : ∀ {l : List α
         · exact ⟨y, e1⟩
         · exact mapM_each e2 x hx
 
-/-- An index that is found is in the table. -/
-theorem idR_lt {α : Type} {t : IdTable α} {N : Nat} {g : Nat → α} (h : Txt.IdR t N g) {i : Nat} {x : α} (hx : t.get? i = some x) : i < N ∧ g i = x := by
-  by_cases c : i < N
-  · exact ⟨c, Option.some.inj ((h.get? c).symm.trans hx)⟩
-  · exfalso
-    have hs := h.size
-    unfold IdTable.get? at hx
-    rw [dif_neg (by omega), Std.HashMap.getElem?_of_isEmpty h.sp] at hx; cases hx
+/-- A name that is found is in the table. -/
+theorem idR_lt {α : Type} {t : IdTable α} {N : Nat} {ix : Nat → Nat} {g : Nat → α} (h : IdN t N ix g) {i : Nat} {x : α} (hx : t.get? i = some x) : i < N ∧ g (ix i) = x :=
+  ⟨(h.lt hx).1, (h.lt hx).2.2⟩
 
 theorem name_get {st : StateD} {u : Nat} {n : Name} (h : st.name u = .ok n) : st.names.get? u = some n := by
   unfold StateD.name at h
@@ -118,12 +113,10 @@ theorem RdI.rw3 (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hup : ∀ u w,
     ∃ t : RowD, t.D = D ∧ 314606354432 ≤ t.a ∧ t.a % 8 = 0 ∧ t.a + t.l.length + 9 ≤ 317827579904 ∧ s.mem (rkrA r) = nw t.a ∧
       Rw3 (R.tb hE hPr hcmp hz S.nn nn I.N fs.nodes fs.atoms) s.mem r t.D t.a t.k t.l t.d t.st := by
   obtain ⟨a, k, l0, d, st0, -, ⟨fl, f1, -⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := hr
-  obtain ⟨g, hg, hgx⟩ := h.ex.ex
   have ex : ∀ (j : Nat) (hj : j < (dcEs d).length), ∃ w e, s.mem (pxA (k + j)) = pairW (dcEs d)[j] w ∧ st0.exprs.get? (dcEs d)[j] = some e ∧ Den C s.mem fs.atoms B w e ∧ (dcEs d)[j] < NE ∧ e.hasFvar = false := fun j hj => by
     obtain ⟨w, e, a1, a2, a3⟩ := h12 j hj
-    obtain ⟨b1, b2⟩ := idR_lt hg (h7.exprs _ _ a2)
-    obtain ⟨-, -, -, c3⟩ := hgx _ b1
-    exact ⟨w, e, a1, a2, a3, b1, b2 ▸ c3⟩
+    obtain ⟨b1, -, -, -, -, c3⟩ := h.ex.of (h7.exprs _ _ a2)
+    exact ⟨w, e, a1, a2, a3, b1, c3⟩
   refine ⟨⟨D, a, k, l0, d, st0⟩, rfl, h2, h3, by show a + l0.length + 9 ≤ _; omega, h1, ⟨fl, f1⟩, h1, by show _ ≤ a; omega, by show a + l0.length + 80 ≤ _; omega, h5, h6, h8, fun cv hc u hu => ?_, h9, h10, by show k + (dcEs d).length ≤ 33554416; omega, fun i hi => ?_, fun j hj => ?_, ?_, ?_, ?_, ?_⟩
   · obtain ⟨c, hc'⟩ := declOf_cv h8 hc
     obtain ⟨n, hn⟩ := cvOf_names hc' u hu

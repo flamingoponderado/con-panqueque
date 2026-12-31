@@ -27,6 +27,10 @@ record, `NMFE fail ...` per failure), `NM_FE_DUMP=file` (dump every installed co
 - One pass over the mapped input; a zero byte after the input ends the loop, so there are no end
   checks. Only canonical lean4export lines are read (sorted keys, no spaces); anything else is
   `E_PARSE`.
+- Indices may come in any order and with gaps. `FE_XI`, `FE_NMX` and `FE_LVX` map an index to the store's
+  number; 0 means that the index is not defined. The next index in order is the fast case; `fe_newix` handles
+  the others for names and levels, and fills the gap below a new highest index with zeros
+  (`FE_XI` is zero from the start). An index that is taken already is refused.
 - The line functions form a tail-call chain (`fe_line -> fe_app -> fe_line`); the hot path has no
   returning call.
 - Numbers: 8 bytes loaded at once, digit count by a branch tree, value by three multiplications.

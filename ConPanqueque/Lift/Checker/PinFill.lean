@@ -195,7 +195,6 @@ theorem pins_fill_wp (hA : DomAll C) (hI : ∀ s, X (nm [69, 114, 114]) 1 s) {Ok
   have hc := hs.cap
   rw [Nat.zero_add] at hn hc
   obtain ⟨lf, x, -, -, -, l1, -, x1, rows⟩ := hs.ex
-  obtain ⟨g, hg, hgx⟩ := hx.ex
   have lim := hx.lim
   dsimp only [Nm.l_pins_fill, Nm.s_pins_fill]
   refine wp_ev (a := nw st.decls.size) ((glb hA _ _ (by decide) (by decide) (by decide)).trans (congrArg some hn)) (wp_retS (wp_seqS ?_))
@@ -222,9 +221,8 @@ theorem pins_fill_wp (hA : DomAll C) (hI : ∀ s, X (nm [69, 114, 114]) 1 s) {Ok
       rw [show nw k + 2 = nw (k + 2) from Stores.nw_add k 2, nw64 (by omega), nw64 (by omega)] at this; omega
     obtain ⟨w0, e0, y1, y2, y3⟩ := r5 0 (by omega)
     obtain ⟨w1, e1, z1, z2, z3⟩ := r5 1 (by omega)
-    obtain ⟨b0, b0'⟩ := idR_lt hg (le.exprs _ _ y2)
-    have cl0 : e0.hasFvar = false := by obtain ⟨-, -, -, c3⟩ := hgx _ b0; exact b0' ▸ c3
-    obtain ⟨b1, -⟩ := idR_lt hg (le.exprs _ _ z2)
+    obtain ⟨b0, -, -, -, -, cl0⟩ := hx.of (le.exprs _ _ y2)
+    obtain ⟨b1, -⟩ := hx.of (le.exprs _ _ z2)
     have t0 : w0.toNat < 2 ^ 32 := by obtain ⟨_, _, _, _, r⟩ := y3.row; exact r.hi
     have t1 : w1.toNat < 2 ^ 32 := by obtain ⟨_, _, _, _, r⟩ := z3.row; exact r.hi
     have p0 := pxA_nat (k := k) (by omega)

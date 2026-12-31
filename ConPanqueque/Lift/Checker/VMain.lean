@@ -198,8 +198,8 @@ theorem stats_wp (hA : DomAll C) (s : St σ) : wp (Nm.l_fe_stats C) (fun _ _ => 
   have u : ∀ (m : W → W) (a w : W), 68719476736 ≤ a.toNat → a.toNat < 335007449088 → a.toNat % 8 = 0 → st64 C m a w = some (upd1 m a w) := fun m a w h1 h2 h3 => st64_dom (hA _ h3 (by omega) h2)
   dsimp only [Nm.l_fe_stats, Nm.s_fe_stats]
   refine wp_retS (wp_seqS (wp_ffi_any (MapB.zero _ _) (mapb hA (by decide) (by decide) (by decide)) fun m1 f1 => wp_pure (show wp _ _ _ _ from ?_)))
-  refine wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide))
-    (wp_upd (u _ _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_upd (u _ _ _ (by decide) (by decide) (by decide)) ?_))))))))
+  refine wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev rfl
+    (wp_upd (u _ _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_ev (g _ _ (by decide) (by decide) (by decide)) (wp_upd (u _ _ _ (by decide) (by decide) (by decide)) ?_))))))))))
   refine wp_seqS (wp_ffi_any (mapb hA (by decide) (by decide) (by decide)) (mapb hA (by decide) (by decide) (by decide)) fun m2 f2 => wp_pure (show wp _ _ _ _ from ?_))
   exact wp_seqS (wp_ffi_any (mapb hA (by decide) (by decide) (by decide)) (mapb hA (by decide) (by decide) (by decide)) fun m3 f3 => wp_pure (show wp _ _ _ _ from wp_pure trivial))
 

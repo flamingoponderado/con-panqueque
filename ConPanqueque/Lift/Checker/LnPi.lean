@@ -14,7 +14,7 @@ open ConLeche.Json
 variable {σ : Type}
 
 theorem fe_pi_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0)
-    (hK : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ l i x bi t b y z, LnAt s.mem p l (.expr i (.forallE x bi t b)) → s.mem 68719483136 = nw i → b < i → t < i → i < 1000000000 →
+    (hK : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ l i x bi t b y z, LnAt s.mem p l (.expr i (.forallE x bi t b)) → Fre C s.mem i → (z ≠ 0 ∧ b < 1000000000) → (y ≠ 0 ∧ t < 1000000000) → i < 1000000000 →
       ld32 C s.mem (108447924224 + nw t <<< (2 : Nat)) = some y → ld32 C s.mem (108447924224 + nw b <<< (2 : Nat)) = some z → wp (Nm.l_fe_bind C (p + nw (l.length + 1)) 6 y z (nw i)) Q X s') :
     wp (Nm.l_fe_pi C p) Q X s := by
   have hB := Bt_lt s.mem p
@@ -166,18 +166,17 @@ theorem fe_pi_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X :
   refine wp_ev (hr.b (adq hq31 1 1 rfl) (by omega)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c33 => ?_)
   have t33 := lit1 (c := 10) 10 rfl (Decidable.not_not.mp c33)
   have hq34 := adq hq31 2 2 rfl
-  refine wp_ev (glb hA s.mem 68719483136 (by decide) (by decide) (by decide)) (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c35 => ?_)
-  have hie := (Decidable.not_not.mp c35).symm
-  refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c36 => ?_
-  have lb : b < i := le_nw (by omega) (by omega) c36
-  refine wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c37 => ?_
-  have lt : t < i := le_nw (by omega) (by omega) c37
-  obtain ⟨yt, ht⟩ := tab_ex hA s.mem 108447924224 (by decide) vt
-  refine wp_ev ht ?_
+  obtain ⟨u0, hu0⟩ := tab_ex hA s.mem 108447924224 (by decide) vi
+  refine wp_ev hu0 (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c35 => ?_)
+  have hie : Fre C s.mem i := hu0.trans (congrArg some (Decidable.not_not.mp c35))
   obtain ⟨yb, hb⟩ := tab_ex hA s.mem 108447924224 (by decide) vb
-  refine wp_ev hb ?_
+  refine wp_ev hb (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c36 => ?_)
+  have lb : yb ≠ 0 := c36
+  obtain ⟨yt, ht⟩ := tab_ex hA s.mem 108447924224 (by decide) vt
+  refine wp_ev ht (wp_ite (fun _ => by opn; exact bad_call hA hP _) fun c37 => ?_)
+  have lt : yt ≠ 0 := c37
   have ln : LnAt s.mem p _ _ := T32.line t33 (by omega) (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using rec_pi bi Ib Ix It Ii)
-  have h := hK (St.dec ⟨s.mem, clk25, s.ffi⟩) rfl rfl _ i x bi t b _ _ ln hie lb lt vi ht hb
+  have h := hK (St.dec ⟨s.mem, clk25, s.ffi⟩) rfl rfl _ i x bi t b _ _ ln hie ⟨lb, vb⟩ ⟨lt, vt⟩ vi ht hb
   rw [T32.len] at h
   rw [Nd.Fd_bind hctx, hq34]
   exact wp_call (h.imp (fun _ _ h => wp_pure h) fun _ _ _ x => wp_throw x)

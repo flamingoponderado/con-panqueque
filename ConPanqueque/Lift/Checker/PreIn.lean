@@ -64,12 +64,10 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {R : RdC σ C X} {S S' : S
 theorem AxE.br0 (h : AxE R Pv S N preT p s s' S' st' slot B P nn ty I fs NE NL) {lf x r : Nat} {D : Declaration} (hx : x ≤ 33554416) (hlf : lf ≤ 317827579904) (hr : SvRow C (LineOf preT) s'.mem fs.atoms B st' lf x r D) :
     ∃ t, Br0 C s'.mem R.f S'.nn s'.mem fs.atoms B r t ∧ t.a + t.l.length + 9 ≤ lf ∧ t.k + (dcEs t.d).length ≤ x := by
   obtain ⟨a, k, l0, d, st0, h0, ⟨fl, f1, -⟩, h1, h2, h3, h4, h5, h6, h7, h8, h9, h10, h11, h12⟩ := hr
-  obtain ⟨g, hg, hgx⟩ := h.bs.ex.ex
   have ex : ∀ (j : Nat) (hj : j < (dcEs d).length), ∃ w e, s'.mem (pxA (k + j)) = pairW (dcEs d)[j] w ∧ st0.exprs.get? (dcEs d)[j] = some e ∧ Den C s'.mem fs.atoms B w e ∧ (dcEs d)[j] < NE ∧ e.hasFvar = false := fun j hj => by
     obtain ⟨w, e, a1, a2, a3⟩ := h12 j hj
-    obtain ⟨b1, b2⟩ := idR_lt hg (h7.exprs _ _ a2)
-    obtain ⟨-, -, -, c3⟩ := hgx _ b1
-    exact ⟨w, e, a1, a2, a3, b1, b2 ▸ c3⟩
+    obtain ⟨b1, -, -, -, -, c3⟩ := h.bs.ex.of (h7.exprs _ _ a2)
+    exact ⟨w, e, a1, a2, a3, b1, c3⟩
   refine ⟨⟨D, a, k, l0, d, st0⟩, ⟨⟨fl, f1⟩, h1, h2, h3, by show a + l0.length + 9 ≤ _; omega, h5, h6, h8, fun cv hc u hu => ?_, h9, h10, by show k + (dcEs d).length ≤ _; omega, fun i hi => ?_, fun j hj => ?_, fun x y z e => pre_mn h0 (e ▸ h5.rc), fun u n hu hn => ?_⟩, h4, h11⟩
   · obtain ⟨c, hc'⟩ := declOf_cv h8 hc
     obtain ⟨n, hn⟩ := cvOf_names hc' u hu
@@ -134,9 +132,7 @@ theorem rk_pre_wp {Q : W → St σ → Prop} (h : Bs R S s slot B P nn ty I fs N
   have pl : preT.length = 10780 := by decide +kernel
   have a2 : ∀ q : W, ¬ (86956310528 ≤ q.toNat ∧ q.toNat < 86956321316) → s1.mem q = s.mem q := fun q hq => a.out q (by rw [pb, pl]; omega)
   have h1 : Bs R S s1 slot B { P with fe := s1.mem } nn ty I fs NE NL et lt := h.frame (s' := s1) (by rw [a.ffi]; exact .refl _) (fun q hq => a2 q fun x => hq (by unfold StW RkW; omega)) fun q hq => a2 q (by omega)
-  have hl1' : ∀ i, 1 ≤ i → i < 134217728 → ld32 C s1.mem (ll1A i) = some 0 := fun i i1 i2 => by
-    have := ll1A_nat (i := i) (by omega); have := align8_toNat (ll1A i)
-    exact (ld32_congr (by omega) (a2 _ (by omega))).trans (hl1 i i1 i2)
+  have hl1' : L1z C s1.mem := hl1.frame fun q hq => a2 q (by omega)
   refine wp_popS (wp_seqS ?_)
   rw [Fd_aux_read R.hctx, show (10780 : W) = nw preT.length from by rw [pl]; rfl, show (260000000 + 1 : W) = nw 260000001 from rfl]
   refine wp_call ((aux_read_wp (Q := fun _ s2 => ∃ S' st' slot B P nn ty I fs NE NL, AxE R (fun m A B => ∀ w e, K w e → Den C m A B w e) S 260000001 preT 86956310528 s1.dec s2 S' st' slot B P nn ty I fs NE NL)

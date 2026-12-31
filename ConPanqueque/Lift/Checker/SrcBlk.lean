@@ -34,7 +34,7 @@ theorem SrcN.gn (N : SrcN C s.mem Ex nm ex f nnm m A B) {u : Nat} {w : W} (h : N
 /-- A list of names. -/
 theorem SrcN.ids (N : SrcN C s.mem Ex nm ex f nnm m A B) {ml : W → W} {pl o : Nat} {us : List Nat} (h : LsR C s.mem ml pl o us) : ∃ is : List Nat, ArgsAt C ml (Txt.plA o) (is.map nw) ∧ (∀ x ∈ is, x < nnm) ∧ is.map f = us.map (Txt.gn nm) := by
   obtain ⟨ws, t, a⟩ := h.ex
-  obtain ⟨xs, rfl, x2, x3⟩ := Front.tabl_ids (nmf := nm) (f := f) (nnm := nnm) t fun u hu w hw => N.nm u w ⟨h.lt u hu, hw⟩
+  obtain ⟨xs, rfl, x2, x3⟩ := Front.tabl_ids (nmf := nm) (f := f) (nnm := nnm) t fun u hu w hw w0 => N.nm u w ⟨h.lt u hu, hw, w0⟩
   refine ⟨xs, a, x2, ?_⟩
   have := mapM_ok (f := nm) (g := Txt.gn nm) (l := us) fun u hu => by
     obtain ⟨j, hj, rfl⟩ := List.getElem_of_mem hu

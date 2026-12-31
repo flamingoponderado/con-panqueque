@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Checker.LnFind
+import ConPanqueque.Lift.Checker.Nx
 
 /-!
 # the words of a node built in line, step by step
@@ -21,11 +22,16 @@ theorem xiA_nat {i : Nat} (h : i < 2 ^ 30) : (xiA i).toNat = 108447924224 + 4 * 
   have e : (108447924224 : W).toNat = 108447924224 := rfl
   unfold xiA; rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, nw_toNat (by omega), Nat.shiftLeft_eq, e]; omega
 
-/-- **The reader has the node `w` for its line `i`.**  (The count of the lines that met an existing node, and the start of the line, are free.) -/
+/-- **The counter after the number `i`**, and the word that corrects the number of the line in messages. -/
+structure Xn (m m' : W → W) (i : Nat) : Prop where
+  cnt : ∀ N, N < 2 ^ 32 → m 68719483136 = nw N → m' 68719483136 = nw (nxN N i)
+  out : ∀ q, q ≠ 68719483136 → q ≠ 68719483184 → m' q = m q
+
+/-- **The reader has the node `w` for its line `i`.**  (The count of the lines that met an existing node, the start of the line and the correction of its number are free.) -/
 structure LnX (C : Ctx) (m m' : W → W) (i : Nat) (w : W) : Prop where
   xi : ∀ j, j < 2 ^ 30 → ld32 C m' (xiA j) = if j = i then some w else ld32 C m (xiA j)
-  nie : m' 68719483136 = nw (i + 1)
-  rest : ∀ q, Prs q → ¬ (108447924224 ≤ q.toNat ∧ q.toNat < 112742891520) → q ≠ 68719483136 → q ≠ 68719483192 → q ≠ 68719483496 → m' q = m q
+  nie : ∀ N, N < 2 ^ 32 → m 68719483136 = nw N → m' 68719483136 = nw (nxN N i)
+  rest : ∀ q, Prs q → ¬ (108447924224 ≤ q.toNat ∧ q.toNat < 112742891520) → q ≠ 68719483136 → q ≠ 68719483184 → q ≠ 68719483192 → q ≠ 68719483496 → m' q = m q
 
 /-- **After the line `i` whose expression is `t`.** -/
 def LnPost (C : Ctx) (A : Atoms) (env : Env) (cnt : Nat) (ps : Nat → List W) (n P : Nat) (k : Nat) (a b c : W) (t : Expr) (i : Nat) (s s' : St σ) : Prop :=
@@ -100,7 +106,7 @@ theorem Mid.done (hA : DomAll C) (h : NdM C s.mem A env cnt ps n P sl hn) (hr : 
     refine hh.keep n2 wm2 ?_ (by rw [wm6]; exact Nat.le_refl _) fun k' hk' => wmk k' (by unfold WmN at wm2; omega)
     rw [e4 _ (ne_of_toNat (by omega)), hP.fr _ fun c => by have := c.num; omega]
   have hrow' : Row C m6 (2 ^ 31 + cnt + 1) (nw (2 ^ 31 + cnt)) k a b c' := by rw [hN]; exact hrow
-  refine ⟨N, m0, 0, pr0, ?_, ⟨fun j hj => ?_, ?_, fun q q1 q2 q3 q4 q5 => (prs6 q q1).trans (hx.rest q q1 q2 q3 q4 q5)⟩⟩
+  refine ⟨N, m0, 0, pr0, ?_, ⟨fun j hj => ?_, ?_, fun q q1 q2 q3 q4 q5 q6 => (prs6 q q1).trans (hx.rest q q1 q2 q3 q4 q5 q6)⟩⟩
   · rw [← hN]
     refine MkPost.late (s := ⟨m0, 0, s.ffi⟩) (s6 := ⟨m6, κ, s3.ffi⟩) (ps2 := ps') (n2 := n') (P2 := P') hA h0 hr hk hk9 ha hb hc (view_map (hN ▸ hv) fun _ _ hd => hd.prs pr0) i1 i2 (fun i i0 hi => by rw [show keyOf m0 i = _ from k0 i hi]; exact i3 i i0 hi)
       (hφ.trans (by rw [← hM.ffi]; exact hP.ffi)) (fun q hq => ?_) (fun j hj => ?_) hP.nn hP.pp hP.ext (hP.sets.keep hA fun q hq => ?_) (hP.pun.mono (Nat.le_refl _) (fun _ _ => rfl) fun k hk => ?_) hrow' ?_ nd6 ?_ ?_ ?_ ?_
@@ -156,7 +162,7 @@ theorem Mid.done (hA : DomAll C) (h : NdM C s.mem A env cnt ps n P sl hn) (hr : 
     show ld32 C m6 _ = _
     rw [ld32_congr (by omega) (prs6 _ (by unfold Prs; omega))]
     exact hx.xi j hj
-  · exact (prs6 _ (by unfold Prs; decide)).trans hx.nie
+  · intro N hN' hN2; exact (prs6 _ (by unfold Prs; decide)).trans (hx.nie N hN' hN2)
 end
 end ConPanqueque.Lift.Nd
 #print axioms ConPanqueque.Lift.Nd.Mid.done

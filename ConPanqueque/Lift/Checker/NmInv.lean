@@ -17,7 +17,7 @@ open NM.L2 (State Atoms CTab LitCfg LvlCmp NEnt CtOK absN Bnd recStart)
 variable {σ : Type}
 
 /-- The words of the names, the scratch arrays and the arguments. -/
-def NmV (q : W) : Prop := q.toNat = 68719476784 ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719482944) ∨ q.toNat = 68719483144 ∨ q.toNat = 68719483392 ∨ q.toNat = 68719483416 ∨
+def NmV (q : W) : Prop := q.toNat = 68719476784 ∨ q.toNat = 68719483184 ∨ (68719482880 ≤ q.toNat ∧ q.toNat < 68719482944) ∨ q.toNat = 68719483144 ∨ q.toNat = 68719483392 ∨ q.toNat = 68719483416 ∨
   (114890375168 ≤ q.toNat ∧ q.toNat < 119185342464) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 134217728000) ∨ (136368357376 ≤ q.toNat ∧ q.toNat < 136372551680) ∨ (172603998208 ≤ q.toNat ∧ q.toNat < 176898965504)
 
 theorem NmV.g {q : W} (h : NmV q) : AreaG q := by unfold NmV at h; unfold AreaG; omega
@@ -27,14 +27,14 @@ def RkW (q : W) : Prop := q.toNat = 68719478344 ∨ (68719478368 ≤ q.toNat ∧
   q.toNat = 68719483560 ∨ q.toNat = 68719483568 ∨ q.toNat = 68719483616 ∨ (68719484736 ≤ q.toNat ∧ q.toNat < 68719484784) ∨ q.toNat = 68719477984 ∨ (68719483240 ≤ q.toNat ∧ q.toNat < 68719483264) ∨ q.toNat = 68719483440 ∨ q.toNat = 68719483552 ∨ (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (292057776128 ≤ q.toNat ∧ q.toNat < 295279001600) ∨
   (108447924224 ≤ q.toNat ∧ q.toNat < 112742891520) ∨ q.toNat = 68719478304 ∨ (68719482176 ≤ q.toNat ∧ q.toNat < 68719482240) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 224682573824)
 
-/-- Both. -/
-def NmU (q : W) : Prop := NmV q ∨ RkW q
+/-- Both, and the work area of the re-spelling. -/
+def NmU (q : W) : Prop := NmV q ∨ RkW q ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 281320357912)
 
 theorem NmU.g {q : W} (h : NmU q) : AreaG q := by unfold NmU NmV RkW at h; unfold AreaG; omega
 
 theorem NmV.of {q : W} (h : Txt.NmW q) : NmV q := by
   unfold NmV
-  rcases h with h | h | h | h | h
+  rcases h with (h | h | h | h | h) | h
   · rcases h with h | h | h | h
     · omega
     · omega

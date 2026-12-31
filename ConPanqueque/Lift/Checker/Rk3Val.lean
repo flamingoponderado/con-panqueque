@@ -107,10 +107,10 @@ theorem Iv3.scr (h : Iv3 R env g s) (hφ : SameF s.ffi s'.ffi) (o : ∀ q, ¬ Sc
 
 /-- The names of a list. -/
 theorem tabl_ids {T : W} {m : W → W} {nmf : Nat → M Name} {f : Nat → Name} {nnm : Nat} : ∀ {us : List Nat} {ws : List W}, TabL C m T us ws →
-    (∀ u ∈ us, ∀ w, ld32 C m (T + nw u <<< (2 : Nat)) = some w → ∃ c, c < nnm ∧ w = nw c ∧ nmf u = .ok (f c)) → ∃ xs : List Nat, ws = xs.map nw ∧ (∀ x ∈ xs, x < nnm) ∧ us.mapM nmf = .ok (xs.map f)
+    (∀ u ∈ us, ∀ w, ld32 C m (T + nw u <<< (2 : Nat)) = some w → w ≠ 0 → ∃ c, c < nnm ∧ w = nw c ∧ nmf u = .ok (f c)) → ∃ xs : List Nat, ws = xs.map nw ∧ (∀ x ∈ xs, x < nnm) ∧ us.mapM nmf = .ok (xs.map f)
   | _, _, .nil, _ => ⟨[], rfl, fun _ h => absurd h List.not_mem_nil, rfl⟩
   | _, _, .cons h1 h2, hN => by
-    obtain ⟨c, c1, rfl, c3⟩ := hN _ (List.mem_cons_self ..) _ h1
+    obtain ⟨c, c1, rfl, c3⟩ := hN _ (List.mem_cons_self ..) _ h1.1 h1.2
     obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids h2 fun u hu => hN u (List.mem_cons_of_mem _ hu)
     exact ⟨c :: xs, rfl, fun x hx => (List.mem_cons.mp hx).elim (fun e => e ▸ c1) (x2 x), by rw [List.mapM_cons, c3, x3]; rfl⟩
 
@@ -144,7 +144,7 @@ theorem val3_wp {Q : W → St σ → Prop} (h : Iv3 R env g s) (h0 : P3 s.mem b 
     (hQ2 : ∀ s' cvp value, s.mem 68719484768 ≠ 0 → uns = 0 → cvOfF nmf lvf exf cv = .ok cvp → exf v = .ok value → Iv3 R (env.consC (mk cvp value)) g s' → SameF s.ffi s'.ffi → (∀ q, Kp3 q → s'.mem q = s.mem q) → Q 0 s') : wp (Nm.l_fe_decl C kd uns (nw cv.name) (nw cv.type) (nw v) (nw cv.levelParams.length) rk fl) Q X s := by
   refine fe_decl3_wp R.hctx R.hA R.hE h0 ha hlt hlen hn fun s1 cw ws tyw vlw hu dn ht hv ha1 hf1 o1 => ?_
   obtain ⟨c, c1, rfl, c3⟩ := hN _ (List.mem_cons_self ..) _ dn.nm
-  obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids dn.ps fun u hu => hN u (List.mem_cons_of_mem _ hu)
+  obtain ⟨xs, rfl, x2, x3⟩ := tabl_ids dn.ps fun u hu w e _ => hN u (List.mem_cons_of_mem _ hu) w e
   obtain ⟨tn, t1, rfl, t3⟩ := hP _ (List.mem_cons_self ..) _ ht
   obtain ⟨vn, v1, rfl, v3⟩ := hP _ (List.mem_cons_of_mem _ (List.mem_cons_self ..)) _ hv
   have h1 : Iv3 R env g s1 := h.scr (by rw [hf1]; exact .refl _) fun q hq => o1 q fun x => hq (.inr (.inl x))

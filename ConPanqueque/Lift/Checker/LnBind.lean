@@ -306,21 +306,24 @@ theorem fe_bind_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ 
   have enB : nw (2 ^ 31 + cnt) = nid cnt := BitVec.eq_of_toNat_eq (by rw [hNB, nid_nat c27])
   have hb := h.t.tab.bound hpos (k := ky) (by omega) i1
   have hj : path ky hn ix < 2 ^ 29 := by omega
-  obtain ⟨m3, m4, mA, w1, w2, w3, frA, hmid⟩ := mid_writes hA h.t c27 (ix := ix) hi hj f a
+  obtain ⟨m3, m4, w1, w2, hrest⟩ := mid_writes hA h.t c27 (ix := ix) hi hj f a
   obtain ⟨kf, l1, M1, Fr1, j1, cf, pf⟩ := h.e.part hA hF
   obtain ⟨ka, l2, M2, Fr2, j2, ca, pe⟩ := h.e.part hA hE
   obtain ⟨b1, o1, rfl⟩ := fl_closed pf.val.fl cF
   obtain ⟨b2, o2, rfl⟩ := fl_closed pe.val.fl cE
+  have aN := (node_ad (N := nw (2 ^ 31 + cnt)) (by omega)).1
+  refine wp_upd (m := m3) (by show st32 C s2.mem _ _ = _; rw [m2, enB]; exact (congrArg _ (enc_eq c27 ky)).trans w1) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_)
+  rw [Lvl.nw_succ (n := 2 ^ 31 + cnt) (by omega)]
+  refine wp_upd (m := m4) (by exact w2) (xnext_pop hA hi fun m5 hx5 => ?_)
+  nrm
+  obtain ⟨mA, w3, frA, hmid⟩ := hrest m5 hx5
   have rw1 : ∀ {N : W} {t : Expr}, Den C s.mem A (2 ^ 31 + cnt) N t → ld64 C mA (N <<< (4 : Nat) + 8) = some (s.mem (w1A N)) := fun {N t} hd => by
     obtain ⟨_, _, _, _, r, -⟩ := hd.view
     have r1 := r.lo; have r2 := r.hi; have r3 := r.bd
     have aw := w1A_toNat (N := N) (by omega)
     rw [(row_rd (C := C) mA r2 (dom_w1 hA r1 r2).1).2.2.2.2, frA _ (by unfold InT; omega) (by omega) (by unfold Prs; omega) (by omega)]
-  have aN := (node_ad (N := nw (2 ^ 31 + cnt)) (by omega)).1
-  refine wp_upd (m := m3) (by show st32 C s2.mem _ _ = _; rw [m2, enB]; exact (congrArg _ (enc_eq c27 ky)).trans w1) (wp_st64 (hA _ (by decide) (by decide) (by decide)) ?_)
-  rw [Lvl.nw_succ (n := 2 ^ 31 + cnt) (by omega), Lvl.nw_succ (n := i) (by omega)]
-  refine wp_upd (m := m4) (by exact w2) (wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_st64 (hA _ (by omega) (by omega) (by omega)) ?_))
-  refine wp_ev (a := s.mem (w1A f)) (by show ld64 C (upd1 (upd1 m4 _ _) _ _) _ = _; rw [← w3]; exact rw1 hF) (wp_ev (a := s.mem (w1A a)) (by show ld64 C (upd1 (upd1 m4 _ _) _ _) _ = _; rw [← w3]; exact rw1 hE) (wp_popS ?_))
+  refine wp_st64 (hA _ (by omega) (by omega) (by omega)) ?_
+  refine wp_ev (a := s.mem (w1A f)) (by show ld64 C (upd1 m5 _ _) _ = _; rw [← w3]; exact rw1 hF) (wp_ev (a := s.mem (w1A a)) (by show ld64 C (upd1 m5 _ _) _ = _; rw [← w3]; exact rw1 hE) ?_)
   -- the second word
   have rb := NM.rng_le E; have rf' := NM.rng_le F; have rd := dr_le rb
   have hRR : max (dr (NM.rng E)) (NM.rng F) = max (NM.rng F) (dr (NM.rng E)) := Nat.max_comm _ _

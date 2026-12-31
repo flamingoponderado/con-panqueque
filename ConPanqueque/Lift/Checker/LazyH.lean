@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Checker.LazyA
+import ConPanqueque.Lift.Checker.CvLit
 
 /-!
 # the callees of `cv_lazy`, called; and its small helpers
@@ -154,7 +155,7 @@ theorem cv_hasctor_wp (hT : CtIn hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc
   exact wp_ev (a := nw c) (by exact w1) (wp_ev (a := w) (by exact k1) (wp_ev (a := nw (fs.ct c).kind) (by exact q'.kind.1) (wp_ite (fun _ => wp_pure ⟨m1, m2, m3⟩) fun _ => wp_pure ⟨m1, m2, m3⟩)))
 
 set_option maxHeartbeats 2000000 in
-theorem cv_ctorarg_wp (hT : CtIn hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v hu' hv' : Nat} {as bs : List Nat} (hu : VOK fs u) (hv : VOK fs v)
+theorem cv_ctorarg_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : CtIn hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v hu' hv' : Nat} {as bs : List Nat} (hu : VOK fs u) (hv : VOK fs v)
     (hru : fs.vals[u]? = some (.app hu' as)) (hrv : fs.vals[v]? = some (.app hv' bs)) (hl : as.length = bs.length) :
     wp (Nm.l_cv_ctorarg C (I.V u) (I.V v)) (fun _ s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ s.clock) X s := by
   obtain ⟨l1, ⟨w1, a1, a2⟩, p, p1, p2, p3⟩ := h.vspine hu.1 hru
@@ -194,10 +195,20 @@ theorem cv_ctorarg_wp (hT : CtIn hctx hD hX slot S Lp Rl T nn) (h : EPre (lvlSvc
       obtain ⟨w1, -⟩ := h.vrow hx.1 hrx rfl
       obtain ⟨w, k1, q'⟩ := hT _ _ _ _ _ h.tab c gx.1
       exact wp_ev (a := nw c) (by exact w1) (wp_ev (a := w) (by exact k1) (wp_ev (a := nw (fs.ct c).kind) (by exact q'.kind.1) (wp_ite (fun _ => wp_pure ⟨m1, m2, m3⟩) fun _ => wp_pure ⟨rfl, m1, m2, m3⟩)))
-    · refine wp_call ((cv_hasctor_wp (s := s1.dec) hT h.dec hx 3).imp ?_ fun _ _ _ x => wp_throw x)
+    · refine wp_call ((cv_litof_wp (s := s1.dec) hV h.dec hx).imp ?_ fun _ _ _ x => wp_throw x)
+      rintro w _ rfl
+      refine wp_popS (wp_seqI (fun vs s' => vs = [w, I.V y, I.V x, slot4 (p <<< (2 : Nat)) as.length, slot4 (q <<< (2 : Nat)) j, slot4 (p <<< (2 : Nat)) j, I.V u, I.V v] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ s.clock)
+        (wp_ite (fun _ => wp_pure ⟨rfl, m1, m2, Nat.le_trans (Nat.sub_le _ _) m3⟩) fun _ => ?_) ?_)
+      · refine wp_call ((cv_litof_wp (s := s1.dec.dec) hV h.dec.dec hy).imp ?_ fun _ _ _ x => wp_throw x)
+        rintro w' _ rfl
+        have c3 : s1.dec.dec.clock ≤ s.clock := Nat.le_trans (Nat.le_trans (Nat.sub_le _ _) (Nat.sub_le _ _)) m3
+        exact wp_ite (fun _ => wp_pure ⟨rfl, m1, m2, c3⟩) fun _ => wp_ite (fun _ => wp_pure ⟨m1, m2, c3⟩) fun _ => wp_pure ⟨rfl, m1, m2, c3⟩
+      rintro _ s0 ⟨rfl, z1, z2, z3⟩
+      have h0 := h.at (s' := s0.dec) (z1.trans m1.symm) (z2.trans m2.symm)
+      refine wp_call ((cv_hasctor_wp (s := s0.dec) hT h0 hx 3).imp ?_ fun _ _ _ x => wp_throw x)
       rintro w s2 ⟨e1, e2, e3⟩
-      have e3 : s2.clock ≤ s.clock := Nat.le_trans e3 (Nat.le_trans (Nat.sub_le _ _) m3)
-      have e1 := e1.trans m1; have e2 := e2.trans m2
+      have e3 : s2.clock ≤ s.clock := Nat.le_trans e3 (Nat.le_trans (Nat.sub_le _ _) z3)
+      have e1 := e1.trans z1; have e2 := e2.trans z2
       refine wp_ite (fun _ => wp_pure ⟨rfl, e1, e2, e3⟩) fun _ => wp_popS ?_
       have h2 := h.at (s' := s2.dec) (e1.trans m1.symm) (e2.trans m2.symm)
       refine wp_call ((cv_hasctor_wp (s := s2.dec) hT h2 hy 3).imp ?_ fun _ _ _ x => wp_throw x)

@@ -3,55 +3,56 @@ import ConPanqueque.Lift.Checker.NmName
 /-!
 # the names of the stream are con-leche's
 
-`IdR t N g`: the table `t` has the values `g i` for `i < N`, and nothing else.
+`IdN t N ix f`: the table `t` has the value `f (ix i)` at every number `i < N` that has an id (`ix i ≠ 0`), and nothing else.  The numbers of a stream need not be given in order: a number that was passed over has the id 0.
 -/
 
 namespace ConPanqueque.Lift.Txt
 open Flapjack ConPanqueque.Lift
 open ConLeche ConLeche.Frontend
 
-/-- The table holds `g 0, …, g (N - 1)`. -/
-structure IdR {α : Type} (t : IdTable α) (N : Nat) (g : Nat → α) : Prop where
-  size : t.dense.size = N
-  sp : t.sparse.isEmpty = true
-  get : ∀ i, (h : i < t.dense.size) → t.dense[i] = g i
+/-- The table holds `f (ix i)` for the numbers `i < N` with an id. -/
+def IdN {α : Type} (t : IdTable α) (N : Nat) (ix : Nat → Nat) (f : Nat → α) : Prop := ∀ i, t.get? i = if i < N ∧ ix i ≠ 0 then some (f (ix i)) else none
 
-variable {α : Type} {t : IdTable α} {N : Nat} {g g' : Nat → α}
+variable {α : Type} {t : IdTable α} {N n j : Nat} {ix : Nat → Nat} {f : Nat → α}
 
-theorem IdR.get? (h : IdR t N g) {i : Nat} (hi : i < N) : t.get? i = some (g i) := by
-  have hs := h.size
-  have h' : i < t.dense.size := by omega
-  unfold IdTable.get?; rw [dif_pos h', h.get i h']
+theorem IdN.get? (h : IdN t N ix f) {i : Nat} (hi : i < N) (h0 : ix i ≠ 0) : t.get? i = some (f (ix i)) := (h i).trans (ite_eq_left ⟨hi, h0⟩)
 
-theorem IdR.fresh (h : IdR t N g) : t.bound N = false := by
-  unfold IdTable.bound; rw [h.size, h.sp]; simp
+theorem IdN.lt (h : IdN t N ix f) {i : Nat} {x : α} (hx : t.get? i = some x) : i < N ∧ ix i ≠ 0 ∧ f (ix i) = x := by
+  rw [h i] at hx
+  split at hx
+  · next c => exact ⟨c.1, c.2, Option.some.inj hx⟩
+  · cases hx
 
-theorem IdR.ins (h : IdR t N g) (x : α) (he : ∀ i, i < N → g' i = g i) (hx : g' N = x) : IdR (t.insert N x) (N + 1) g' := by
-  have hs := h.size
-  unfold IdTable.insert
-  rw [ite_eq_left (by rw [hs]; exact beq_self_eq_true N)]
-  refine ⟨by rw [Array.size_push, hs], h.sp, fun i hi => ?_⟩
-  rw [Array.size_push] at hi
-  show (t.dense.push x)[i] = _
-  rw [Array.getElem_push]
-  split
-  · next c => rw [h.get i c, he i (by omega)]
-  · next c => rw [show i = N by omega, hx]
+/-- A number that is not taken. -/
+theorem fresh_of {i : Nat} (h : t.get? i = none) : t.bound i = false := by rw [IdTable.bound_eq, h]; rfl
 
-theorem IdR.congr (h : IdR t N g) (he : ∀ i, i < N → g' i = g i) : IdR t N g' := ⟨h.size, h.sp, fun i hi => by rw [h.get i hi, he i (by have := h.size; omega)]⟩
+theorem IdN.free (h : IdN t N ix f) (hn : n < N → ix n = 0) : t.get? n = none := (h n).trans (ite_eq_right fun c => c.2 (hn c.1))
 
-theorem IdR.one (x : α) (hx : g 0 = x) : IdR (IdTable.singleton x) 1 g := by
-  refine ⟨rfl, rfl, fun i hi => ?_⟩
-  have h0 : i = 0 := Nat.lt_one_iff.mp hi
-  subst h0; exact hx.symm
+theorem IdN.ins (h : IdN t N ix f) (hj : j ≠ 0) {x : α} (hx : f j = x) : IdN (t.insert n x) (nxN N n) (nxI N ix n j) f := fun i => by
+  rw [IdTable.get?_insert]
+  unfold nxI nxN
+  by_cases c : i = n
+  · subst c
+    rw [ite_eq_left rfl, ite_eq_left ⟨by split <;> omega, by rw [ite_eq_left rfl]; exact hj⟩, ite_eq_left rfl, hx]
+  · rw [ite_eq_right c, h i]
+    by_cases g : N ≤ i ∧ i < n
+    · rw [ite_eq_right (by omega), ite_eq_right fun x => x.2 (by rw [ite_eq_right c, ite_eq_left g])]
+    · simp only [ite_eq_right c, ite_eq_right g]
+      by_cases d : i < N
+      · have : i < if n < N then N else n + 1 := by split <;> omega
+        simp only [d, this]
+      · have : ¬ i < if n < N then N else n + 1 := by split <;> omega
+        simp only [d, this]
 
-theorem IdR.none : IdR ({} : IdTable α) 0 g := ⟨rfl, rfl, fun i hi => absurd hi (Nat.not_lt_zero i)⟩
+/-- A table with a new entry has the old ones. -/
+theorem ins_le {x : α} (h : t.get? n = none) : ∀ i y, t.get? i = some y → (t.insert n x).get? i = some y := fun i y hy => by
+  rw [IdTable.get?_insert, ite_eq_right fun c => by rw [c, h] at hy; cases hy]; exact hy
 
 /-- **A name line on con-leche's side**, for every meaning of the ids. -/
-theorem name_apply {st : StateD} {nn' N q : Nat} {K' : Nat → Nat × Cmpt} {f : Nat → Name} {ix ix' : Nat → Nat} {c : Cmpt} {r : NameRec} (hD : NmD K' nn' f) (h : IdR st.names N fun i => f (ix i)) (hr : NmR N ix q c r)
-    (old : ∀ i, i < N → ix' i = ix i) (new : 1 ≤ ix' N ∧ K' (ix' N) = (q, c)) (lt : ix' N < nn') {lineNo : Nat} (hl : lineNo ≠ 0) :
-    ∃ st', applyOk st (.name N r) lineNo = some st' ∧ IdR st'.names (N + 1) (fun i => f (ix' i)) ∧ st'.levels = st.levels ∧ st'.exprs = st.exprs ∧ st'.decls = st.decls := by
-  obtain ⟨d1, d2⟩ := hD.st (ix' N) (by
+theorem name_apply {st : StateD} {nn' q : Nat} {K' : Nat → Nat × Cmpt} {f : Nat → Name} {c : Cmpt} {r : NameRec} (hD : NmD K' nn' f) (h : IdN st.names N ix f) (hr : NmR N ix q c r) (q0 : q ≠ 0)
+    (free : n < N → ix n = 0) (new : 1 ≤ j ∧ K' j = (q, c)) (lt : j < nn') {lineNo : Nat} (hl : lineNo ≠ 0) :
+    ∃ st', applyOk st (.name n r) lineNo = some st' ∧ IdN st'.names (nxN N n) (nxI N ix n j) f ∧ (∀ i x, st.names.get? i = some x → st'.names.get? i = some x) ∧ st'.levels = st.levels ∧ st'.exprs = st.exprs ∧ st'.decls = st.decls := by
+  obtain ⟨d1, d2⟩ := hD.st j (by
     refine Nat.lt_of_le_of_ne new.1 fun c1 => ?_
     have k := hD.k1 (by omega)
     rw [c1, new.2] at k
@@ -61,21 +62,22 @@ theorem name_apply {st : StateD} {nn' N q : Nat} {K' : Nat → Nat × Cmpt} {f :
     | str a y => obtain ⟨-, -, rfl⟩ := hr; exact sby_ne y (Cmpt.str.inj k).symm) lt
   rw [new.2] at d2
   have e0 : (lineNo == 0) = false := beq_eq_false_iff_ne.2 hl
-  have hgo : ∀ v : Name, nameOf st.lk r = .ok v → v = f (ix' N) → ∃ st', applyOk st (.name N r) lineNo = some st' ∧ IdR st'.names (N + 1) (fun i => f (ix' i)) ∧ st'.levels = st.levels ∧ st'.exprs = st.exprs ∧ st'.decls = st.decls := by
+  have hno := h.free free
+  have hgo : ∀ v : Name, nameOf st.lk r = .ok v → v = f j → ∃ st', applyOk st (.name n r) lineNo = some st' ∧ IdN st'.names (nxN N n) (nxI N ix n j) f ∧ (∀ i x, st.names.get? i = some x → st'.names.get? i = some x) ∧ st'.levels = st.levels ∧ st'.exprs = st.exprs ∧ st'.decls = st.decls := by
     intro v h1 h2
-    refine ⟨{ st with names := st.names.insert N v }, ?_, h.ins v (fun i hi => by rw [old i hi]) h2.symm, rfl, rfl, rfl⟩
-    simp only [applyOk, applyLine, LineRec.placed, e0, Bool.not_false, ite_true, applyRecord, parseNameEntryD, h1, StateD.freshName, h.fresh]
+    refine ⟨{ st with names := st.names.insert n v }, ?_, h.ins (Nat.ne_of_gt new.1) h2.symm, ins_le hno, rfl, rfl, rfl⟩
+    simp only [applyOk, applyLine, LineRec.placed, e0, Bool.not_false, ite_true, applyRecord, parseNameEntryD, h1, StateD.freshName, fresh_of hno]
     rfl
   cases r with
   | num a v =>
     obtain ⟨ha, rfl, rfl⟩ := hr
-    refine hgo (.num (f (ix a)) v) ?_ (show f (ix' N) = _ from d2).symm
-    simp only [nameOf, nameOfF, StateD.lk, StateD.name, h.get? ha]; rfl
+    refine hgo (.num (f (ix a)) v) ?_ (show f j = _ from d2).symm
+    simp only [nameOf, nameOfF, StateD.lk, StateD.name, h.get? ha q0]; rfl
   | str a y =>
     obtain ⟨ha, rfl, rfl⟩ := hr
     obtain ⟨y', e1, e2⟩ := d2
     refine hgo (.str (f (ix a)) y) ?_ (by rw [e2, sby_inj e1])
-    simp only [nameOf, nameOfF, StateD.lk, StateD.name, h.get? ha]; rfl
+    simp only [nameOf, nameOfF, StateD.lk, StateD.name, h.get? ha q0]; rfl
 
 end ConPanqueque.Lift.Txt
 
