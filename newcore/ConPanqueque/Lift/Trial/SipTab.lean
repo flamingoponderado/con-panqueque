@@ -28,14 +28,13 @@ theorem SipOwn.num {q : W} (h : SipOwn q) : (149258502144 ≤ q.toNat ∧ q.toNa
   · rw [h]; exact .inr rfl
 
 theorem SipOwn.sep {q : W} (h : SipOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) ∧ ¬ AtA q ∧
-    ¬ FcOwn q ∧ q ≠ GFUEL ∧ ¬ LspOwn q := by
+    ¬ FcOwn q ∧ ¬ FuelA q ∧ ¬ LspOwn q := by
   have n := h.num
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 := GSS_nat; have e6 := GEP_nat
-  refine ⟨?_, fun c => ?_, ?_, fun c => by subst c; omega, fun c => by have := c.num; omega⟩
+  refine ⟨?_, fun c => ?_, ?_, fun c => by omega, fun c => by have := c.num; omega⟩
   · rintro (c | c | c | c | c | c | c | rfl | rfl)
     · have := c.cases; omega
     · unfold AreaC at c; omega
@@ -52,7 +51,7 @@ theorem SipOwn.sep {q : W} (h : SipOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q 
     · omega
     · unfold T64.Own at c; omega
 
-theorem SipOwn.out {q : W} (h : SipOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL := ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, h.sep.2.2.2.1⟩
+theorem SipOwn.out {q : W} (h : SipOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, h.sep.2.2.2.1⟩
 
 /-- The stack with the pairs `l`, the newest first. -/
 def setSip (l : List (Nat × Nat)) (t : Tabs) : Tabs := { t with sip := l }
@@ -110,7 +109,7 @@ theorem EPre.sip (hV : EnvN (lvlSvc hctx hD hX slot S)) (hF : SipFree T) (h : EP
   have hJ : ((T.withSip l').withLsp c).J ty s'.mem s'.ffi I (setT (setSip l') fs) :=
     ⟨⟨hF h.tab.1.1 hφ hle hm, hr⟩, h.tab.2.frame fun q hq => hm q fun e => e.sep.2.2.2.2 hq⟩
   have st2 := (st1.pre.tyw (s' := s') (ty' := ty) (T' := (T.withSip l').withLsp c) hV (setSip l') (SameF.refl _) (fun _ _ _ q => q) (fun _ _ _ => rfl) ⟨rfl, rfl⟩ rfl rfl rfl
-    (hc.tyw rfl rfl rfl rfl rfl rfl (fun v hv => hc.zero 3 v hv) (fun _ _ _ => rfl) rfl) hJ).2
+    (hc.tyw rfl rfl rfl rfl rfl (fun v hv => hc.zero 3 v hv) (fun _ _ _ => rfl)) hJ).2
   exact st1.trans' st2
 end
 end ConPanqueque.Lift.Stores

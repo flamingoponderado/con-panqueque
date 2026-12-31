@@ -14,7 +14,7 @@ open ConLeche NM.L2
 variable {σ : Type}
 
 /-- The words that belong to the node `B` or are written with it. -/
-def Ph2 (B : Nat) (q : W) : Prop := q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ (16 * B ≤ q.toNat ∧ q.toNat < 16 * B + 16) ∨ q.toNat = 4 * B / 8 * 8 ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
+def Ph2 (B : Nat) (q : W) : Prop := q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ (16 * B ≤ q.toNat ∧ q.toNat < 16 * B + 16) ∨ q.toNat = 4 * B / 8 * 8 ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528) ∨
   q.toNat = (110595407872 + 4 * B) / 8 * 8 ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (181196029952 ≤ q.toNat ∧ q.toNat < 181732900864)
 
 theorem view_map {A : Atoms} {D D' : W → Expr → Prop} {N a b c : W} {k : Nat} {t : Expr} (h : View A D N a b c k t) (f : ∀ N t, D N t → D' N t) : View A D' N a b c k t := by
@@ -68,7 +68,7 @@ theorem row_same {C : Ctx} {m m' : W → W} {N : W} (h2 : N.toNat < 2 ^ 32) (e0 
 /-- **One more node.** -/
 theorem NdE.push {C : Ctx} (hA : DomAll C) {m m' : W → W} {A : Atoms} {env : Env} {B : Nat} {ps : Nat → List W} {n P : Nat} (h : NdE C m A env B ps n P) (hB : B < 3221225472) {k : Nat} {a b c : W} {t : Expr}
     (hr : Row C m' (B + 1) (nw B) k a b c) (hv : View A (Den C m A B) (nw B) a b c k t) (e : ∀ q, ¬ Ph2 B q → m' q = m q) (hcnt : m' 68719476744 = nw (B + 1))
-    (hmw : ∀ N' M', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N' ≠ nw B → MW C m N' M' → MW C m' N' M') (hpa : ∀ N' : W, N'.toNat < B → ld32 C m' (psA N') = ld32 C m (psA N'))
+    (hmw : ∀ N' M' F', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N' ≠ nw B → MW C m N' M' F' → MW C m' N' M' F') (hpa : ∀ N' : W, N'.toNat < B → ld32 C m' (psA N') = ld32 C m (psA N'))
     (hwm : WmN m') (hxf : ∃ f, T64.Map64 C m' xfD xfP 24 f) (new : NInf C m' A env ps n (nw B) t) : NdE C m' A env (B + 1) ps n P ∧ Den C m' A (B + 1) (nw B) t := by
   have hlo := h.lo
   have hNB : (nw B).toNat = B := nw_toNat (by omega)
@@ -99,7 +99,7 @@ theorem NdE.push {C : Ctx} (hA : DomAll C) {m m' : W → W} {A : Atoms} {env : E
   · obtain ⟨_, _, _, _, r, -⟩ := hd'.view
     have r1 := r.lo; have r2 := r.hi; have r3 := r.bd
     by_cases c : N.toNat < B
-    · refine (h.all N t' (den_old down hd' c)).keep r2 (Nat.le_refl _) (fun _ _ => rfl) (rows N r1 c).2 (fun M hM => hmw N M r1 r2 (fun q => by rw [q, hNB] at c; omega) hM) (hpa N c)
+    · refine (h.all N t' (den_old down hd' c)).keep r2 (Nat.le_refl _) (fun _ _ => rfl) (rows N r1 c).2 (fun M F hM => hmw N M F r1 r2 (fun q => by rw [q, hNB] at c; omega) hM) (hpa N c)
     · obtain rfl : N = nw B := BitVec.eq_of_toNat_eq (by rw [hNB]; omega)
       rw [hd'.uniq hd]; exact new
   · exact h.pv.sets.keep hA fun q hq => e q (ne1 q (.inl (.inl (.inl hq))))

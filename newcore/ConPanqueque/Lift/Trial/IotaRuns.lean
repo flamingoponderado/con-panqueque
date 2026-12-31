@@ -84,8 +84,8 @@ theorem runs_rule_none {e : CEnt} {major : Nat} (h : NM.L2.iotaRule fs e major =
 
 theorem runs_atom {f : Atoms → Except NM.L2.Err (Nat × Atoms)} {i : Nat} {a' : Atoms} (h : f fs.atoms = .ok (i, a')) :
     Runs (fun _ => K.lift (NM.L2.atomM f)) fs i { fs with atoms := a' } := by
-  refine ⟨0, [], fun _ _ _ => ?_⟩
-  show K.lift _ _ = _
+  refine (Runs.mk0 (0) [] (fun _ _ _ _ => ?_))
+  show K.lift _ _ _ = _
   unfold K.lift NM.L2.atomM
   rw [h]
 
@@ -111,8 +111,8 @@ theorem runs_end_none {e : CEnt} {cnp i : Nat} {margs : List Nat} {re : RuleEnt}
 theorem runs_end_some {e : CEnt} {cnp i f r : Nat} {margs : List Nat} {re : RuleEnt} (h1 : NM.L2.frBuild re.body i (as.take e.rp ++ margs.drop cnp) fs = .ok (f, fs1))
     (h2 : Evals ops false re.body f fs1 r fs2) : Runs (fun j => iEnd ops j.1 e cnp re i as margs true) fs (some (r, as.drop (e.mi + 1))) fs2 := by
   unfold iEnd
-  refine Runs.bind (a := f) (fs1 := fs1) (g := fun j fr => K.hook (NM.L2.eval ops false j.1 re.body fr) >>= fun r => pure (some (r, as.drop (e.mi + 1)))) ⟨0, [], fun _ _ _ => ?_⟩ ?_
-  · show K.lift _ _ = _
+  refine Runs.bind (a := f) (fs1 := fs1) (g := fun j fr => K.hook (NM.L2.eval ops false j.1 re.body fr) >>= fun r => pure (some (r, as.drop (e.mi + 1)))) (Runs.mk0 (0) [] (fun _ _ _ _ => ?_)) ?_
+  · show K.lift _ _ _ = _
     unfold K.lift; rw [h1]
   · exact (runs_hook (k := fun k => NM.L2.eval ops false k re.body f) h2.choose_spec).bind (g := fun _ r => pure (some (r, as.drop (e.mi + 1)))) (Runs.pure _ _)
 

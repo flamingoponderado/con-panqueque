@@ -168,15 +168,18 @@ theorem lf_bv_wp {op : W} {Φ : Nat → Expr → Expr → Prop} (hop : (op = 1 �
 
 theorem Fd_rwLf (hctx : CtxOK C Nm.prog Nm.exns) (a b c : W) : rwLf (σ := σ) C a b c = Nm.l_rw_lf C a b c := by unfold rwLf Fd; rw [Nm.F_rw_lf hctx]; rfl
 
+set_option maxRecDepth 8000 in
 theorem leaf_lift : LeafOk V Z R F Q0 P 1 opLift 1 := fun h hm hc => by
   haveI : Kept NoW R := hR.no
   rw [Fd_rwLf G.hctx]
   dsimp only [Nm.l_rw_lf, Nm.s_rw_lf]
   exact wp_ite (fun _ => wp_retS (wp_call ((lf_bv_wp (.inl ⟨rfl, rfl⟩) h.dec hm hc).imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x))) fun x => absurd (by decide) x
 
+set_option maxRecDepth 8000 in
 /-- **Lifting.** -/
 theorem go_lift (hz : ∀ q, TbW tXO q → Z q) (hF : F 1 = some opLift) : GoOk V Z R F Q0 P 1 opLift := fun h hm hc => rw_go_wp hz hF (by decide) (.inl ⟨rfl, by decide⟩) leaf_lift _ rfl h hm hc
 
+set_option maxRecDepth 8000 in
 /-- **Instantiation.** -/
 theorem go_inst (hz : ∀ q, TbW tXO q → Z q) {p : W} {vs : List Expr} (hF : F 1 = some opLift) (hF2 : F 2 = some (opInst vs)) (hI : ∀ g s Q, R g s Q → InsR p vs g s Q) : GoOk V Z R F Q0 P 2 (opInst vs) := fun h hm hc =>
   rw_go_wp hz hF2 (by decide) (.inl ⟨rfl, by decide⟩) (fun h hm hc => by

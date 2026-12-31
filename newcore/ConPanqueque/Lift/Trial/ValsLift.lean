@@ -13,24 +13,8 @@ set_option maxRecDepth 100000
 
 theorem wf : prog.all (fun e => WfP exns e.2.2) = true := by decide +kernel
 
-theorem «ar_rtab_enter» (a0 a1 a2 : W) : arity prog (nm [114, 116, 97, 98, 95, 101, 110, 116, 101, 114]) [a0, a1, a2] = some ([(nm [100]), (nm [104]), (nm [120])], «b_rtab_enter») :=
-  arity_of_lookup (lookup_of_idx prog _ 0 ((nm [114, 116, 97, 98, 95, 101, 110, 116, 101, 114]), [(nm [100]), (nm [104]), (nm [120])], «b_rtab_enter») (by decide +kernel) rfl)
-    (by decide +kernel) rfl
-noncomputable def «s_rtab_enter» (C : Ctx) (a0 a1 a2 : W) :
-    { m : PM σ W // ∀ Φ : MlS → List W → Option (PM σ W),
-      PM.retS (den C Φ [(nm [100]), (nm [104]), (nm [120])] «b_rtab_enter» [a0, a1, a2]) = m } :=
-  ⟨_, fun Φ => by lift_norm [«b_rtab_enter»]; rfl⟩
-noncomputable def «l_rtab_enter» (C : Ctx) (a0 a1 a2 : W) : PM σ W := («s_rtab_enter» C a0 a1 a2).1
-theorem «F_rtab_enter» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) :
-    F (σ := σ) C prog (nm [114, 116, 97, 98, 95, 101, 110, 116, 101, 114]) [a0, a1, a2] = some («l_rtab_enter» C a0 a1 a2) := by
-  rw [F_unfold h, «ar_rtab_enter»]; exact congrArg some ((«s_rtab_enter» C a0 a1 a2).2 _ )
-theorem «lifts_rtab_enter» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) (s : St σ) :
-    RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [104]), (nm [120])] [a0, a1, a2]) s) «b_rtab_enter»)
-      («l_rtab_enter» C a0 a1 a2 s) :=
-  F_lifts h _ _ _ _ _ («ar_rtab_enter» a0 a1 a2) («F_rtab_enter» h a0 a1 a2) s
-
 theorem «ar_rtab_double» (a0 : W) : arity prog (nm [114, 116, 97, 98, 95, 100, 111, 117, 98, 108, 101]) [a0] = some ([(nm [100])], «b_rtab_double») :=
-  arity_of_lookup (lookup_of_idx prog _ 1 ((nm [114, 116, 97, 98, 95, 100, 111, 117, 98, 108, 101]), [(nm [100])], «b_rtab_double») (by decide +kernel) rfl)
+  arity_of_lookup (lookup_of_idx prog _ 0 ((nm [114, 116, 97, 98, 95, 100, 111, 117, 98, 108, 101]), [(nm [100])], «b_rtab_double») (by decide +kernel) rfl)
     (by decide +kernel) rfl
 noncomputable def «s_rtab_double» (C : Ctx) (a0 : W) :
     { m : PM σ W // ∀ Φ : MlS → List W → Option (PM σ W),
@@ -39,11 +23,27 @@ noncomputable def «s_rtab_double» (C : Ctx) (a0 : W) :
 noncomputable def «l_rtab_double» (C : Ctx) (a0 : W) : PM σ W := («s_rtab_double» C a0).1
 theorem «F_rtab_double» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) :
     F (σ := σ) C prog (nm [114, 116, 97, 98, 95, 100, 111, 117, 98, 108, 101]) [a0] = some («l_rtab_double» C a0) := by
-  rw [F_unfold h, «ar_rtab_double»]; exact congrArg some ((«s_rtab_double» C a0).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_rtab_double»]; exact congrArg some ((«s_rtab_double» C a0).2 _ )
 theorem «lifts_rtab_double» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100])] [a0]) s) «b_rtab_double»)
       («l_rtab_double» C a0 s) :=
   F_lifts h _ _ _ _ _ («ar_rtab_double» a0) («F_rtab_double» h a0) s
+
+theorem «ar_rtab_enter» (a0 a1 a2 : W) : arity prog (nm [114, 116, 97, 98, 95, 101, 110, 116, 101, 114]) [a0, a1, a2] = some ([(nm [100]), (nm [104]), (nm [120])], «b_rtab_enter») :=
+  arity_of_lookup (lookup_of_idx prog _ 1 ((nm [114, 116, 97, 98, 95, 101, 110, 116, 101, 114]), [(nm [100]), (nm [104]), (nm [120])], «b_rtab_enter») (by decide +kernel) rfl)
+    (by decide +kernel) rfl
+noncomputable def «s_rtab_enter» (C : Ctx) (a0 a1 a2 : W) :
+    { m : PM σ W // ∀ Φ : MlS → List W → Option (PM σ W),
+      PM.retS (den C Φ [(nm [100]), (nm [104]), (nm [120])] «b_rtab_enter» [a0, a1, a2]) = m } :=
+  ⟨_, fun Φ => by lift_norm [«b_rtab_enter»]; rfl⟩
+noncomputable def «l_rtab_enter» (C : Ctx) (a0 a1 a2 : W) : PM σ W := («s_rtab_enter» C a0 a1 a2).1
+theorem «F_rtab_enter» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) :
+    F (σ := σ) C prog (nm [114, 116, 97, 98, 95, 101, 110, 116, 101, 114]) [a0, a1, a2] = some («l_rtab_enter» C a0 a1 a2) := by
+  rw [ConPanqueque.Lift.F_unfold h, «ar_rtab_enter»]; exact congrArg some ((«s_rtab_enter» C a0 a1 a2).2 _ )
+theorem «lifts_rtab_enter» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) (s : St σ) :
+    RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [104]), (nm [120])] [a0, a1, a2]) s) «b_rtab_enter»)
+      («l_rtab_enter» C a0 a1 a2 s) :=
+  F_lifts h _ _ _ _ _ («ar_rtab_enter» a0 a1 a2) («F_rtab_enter» h a0 a1 a2) s
 
 theorem «ar_vt_grow_ret» (a0 : W) : arity prog (nm [118, 116, 95, 103, 114, 111, 119, 95, 114, 101, 116]) [a0] = some ([(nm [114])], «b_vt_grow_ret») :=
   arity_of_lookup (lookup_of_idx prog _ 2 ((nm [118, 116, 95, 103, 114, 111, 119, 95, 114, 101, 116]), [(nm [114])], «b_vt_grow_ret») (by decide +kernel) rfl)
@@ -57,7 +57,7 @@ noncomputable def «s_vt_grow_ret» (C : Ctx) (a0 : W) :
 noncomputable def «l_vt_grow_ret» (C : Ctx) (a0 : W) : PM σ W := («s_vt_grow_ret» C a0).1
 theorem «F_vt_grow_ret» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) :
     F (σ := σ) C prog (nm [118, 116, 95, 103, 114, 111, 119, 95, 114, 101, 116]) [a0] = some («l_vt_grow_ret» C a0) := by
-  rw [F_unfold h, «ar_vt_grow_ret»]; exact congrArg some ((«s_vt_grow_ret» C a0).2 _ («F_rtab_double» h) («F_rtab_enter» h))
+  rw [ConPanqueque.Lift.F_unfold h, «ar_vt_grow_ret»]; exact congrArg some ((«s_vt_grow_ret» C a0).2 _ («F_rtab_double» h) («F_rtab_enter» h))
 theorem «lifts_vt_grow_ret» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [114])] [a0]) s) «b_vt_grow_ret»)
       («l_vt_grow_ret» C a0 s) :=
@@ -74,7 +74,7 @@ noncomputable def «s_intern_new» (C : Ctx) (a0 a1 a2 a3 a4 a5 : W) :
 noncomputable def «l_intern_new» (C : Ctx) (a0 a1 a2 a3 a4 a5 : W) : PM σ W := («s_intern_new» C a0 a1 a2 a3 a4 a5).1
 theorem «F_intern_new» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 a3 a4 a5 : W) :
     F (σ := σ) C prog (nm [105, 110, 116, 101, 114, 110, 95, 110, 101, 119]) [a0, a1, a2, a3, a4, a5] = some («l_intern_new» C a0 a1 a2 a3 a4 a5) := by
-  rw [F_unfold h, «ar_intern_new»]; exact congrArg some ((«s_intern_new» C a0 a1 a2 a3 a4 a5).2 _ («F_vt_grow_ret» h))
+  rw [ConPanqueque.Lift.F_unfold h, «ar_intern_new»]; exact congrArg some ((«s_intern_new» C a0 a1 a2 a3 a4 a5).2 _ («F_vt_grow_ret» h))
 theorem «lifts_intern_new» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 a3 a4 a5 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [116, 97, 103]), (nm [97]), (nm [98]), (nm [107]), (nm [115]), (nm [119, 97, 110, 116])] [a0, a1, a2, a3, a4, a5]) s) «b_intern_new»)
       («l_intern_new» C a0 a1 a2 a3 a4 a5 s) :=
@@ -91,7 +91,7 @@ noncomputable def «s_intern» (C : Ctx) (a0 a1 a2 a3 : W) :
 noncomputable def «l_intern» (C : Ctx) (a0 a1 a2 a3 : W) : PM σ W := («s_intern» C a0 a1 a2 a3).1
 theorem «F_intern» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 a3 : W) :
     F (σ := σ) C prog (nm [105, 110, 116, 101, 114, 110]) [a0, a1, a2, a3] = some («l_intern» C a0 a1 a2 a3) := by
-  rw [F_unfold h, «ar_intern»]; exact congrArg some ((«s_intern» C a0 a1 a2 a3).2 _ («F_intern_new» h))
+  rw [ConPanqueque.Lift.F_unfold h, «ar_intern»]; exact congrArg some ((«s_intern» C a0 a1 a2 a3).2 _ («F_intern_new» h))
 theorem «lifts_intern» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 a3 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [116, 97, 103]), (nm [97]), (nm [98]), (nm [107])] [a0, a1, a2, a3]) s) «b_intern»)
       («l_intern» C a0 a1 a2 a3 s) :=

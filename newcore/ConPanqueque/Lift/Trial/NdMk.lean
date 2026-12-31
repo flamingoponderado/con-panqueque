@@ -180,11 +180,11 @@ theorem NdE.frT {C : Ctx} (hA : DomAll C) {m m' : W → W} {A : Atoms} {env : En
     have r1 := r.lo; have r2 := r.hi; have r3 := r.bd
     have a1 := w1A_toNat (N := N) (by omega)
     have aP := psA_nat (N := N) (by omega)
-    refine (h.all N t (hd.frT hf.symm)).keep r2 (Nat.le_refl _) (fun _ _ => rfl) (e _ (by omega) (by omega) (by omega)) (fun M hM => ?_) (col _ (by omega) (by omega) (by omega))
+    refine (h.all N t (hd.frT hf.symm)).keep r2 (Nat.le_refl _) (fun _ _ => rfl) (e _ (by omega) (by omega) (by omega)) (fun M F hM => ?_) (col _ (by omega) (by omega) (by omega))
     have a5 := mk_ad r1 r2; have a6 := align8_toNat (N <<< (2 : Nat))
     refine hM.keep r2 h.wm (e _ (by omega) (by omega) (by omega)) (by rw [wm]; exact Nat.le_refl _) fun k' hk' => ?_
     have w := h.wm; unfold WmN at w
-    have := wA_nat (k := k') (by omega); exact e _ (by omega) (by omega) (by omega)
+    have := wA_nat (k := k') (by omega); have := fA_nat (k := k') (by omega); have := align8_toNat (fA k'); exact ⟨e _ (by omega) (by omega) (by omega), e _ (by omega) (by omega) (by omega)⟩
   · exact h.pv.sets.keep hA fun q hq => ph1 q (.inl (.inl (.inl hq)))
   · exact h.pv.pun.mono (Nat.le_refl _) (fun _ _ => rfl) fun k hk => ph1 _ (.inl (.inl (ceA_puown hk).1))
   · intro l hl v hv; have := LVM_nat hl; rw [col _ (by omega) (by omega) (by omega)] at hv; exact h.pv.lv l hl v hv

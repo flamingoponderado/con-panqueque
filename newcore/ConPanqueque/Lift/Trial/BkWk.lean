@@ -236,6 +236,7 @@ theorem rw_go_wpC {Cc : Nat → Prop} (hCc : ∀ n, Cc n → Cc (n + β)) (hz : 
     refine wp_seqS (fin g7 (hd _ f1) (fun p hp => ?_) fun _ s7 g8 => wp_pure (wp_pure ⟨_, hd _ f1, g8⟩))
     simp [hp]
 
+set_option maxRecDepth 4000 in
 /-- The walk at any cursor. -/
 theorem rw_go_wp (hz : ∀ q, TbW tXO q → Z q) (hF : F op.toNat = some Φ) (ho : op.toNat < 16) (hβ : (β = 1 ∧ op ≤ 3) ∨ (β = 0 ∧ ¬ op ≤ 3)) (hl : LeafOk V Z R F Q0 P op Φ β)
     (z : Nat) {N c : W} {t : Expr} {L : List (W × Expr)} {s' : St σ} (hN : N.toNat = z) (h : Wlt V Z R F Q0 P L s') (hm : (N, t) ∈ L) (hc : c.toNat < 2 ^ 28) :

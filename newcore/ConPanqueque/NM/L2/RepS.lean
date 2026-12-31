@@ -410,7 +410,7 @@ theorem ogPutP_ok {home : Nat → OKey → Nat} (hh : ∀ n k, 0 < n → home n 
   verdict): columns of the value rows.
 * `lc` (`LCB`), `cval` (`CVB`): direct-mapped arrays.
 * `posHit`, `negHit`: the pair caches, as what `pair_hit` answers (`14_cv.pk:3-18`).
-* `sip` (`SIPB[0 .. G_SIPN)`), `burn` (`G_FUEL`): the in-progress stack and the probe budget. -/
+* `sip` (`SIPB[0 .. G_SIPN)`): the in-progress stack. -/
 structure PC where
   memo : Array (FMemo TW) := #[]
   ev : List (Option ((Nat × Nat) × Nat)) := []
@@ -434,7 +434,6 @@ structure PC where
   posHit : Nat → Nat → Option Nat → Bool := fun _ _ _ => false
   negHit : Nat → Nat → Option Nat → Bool := fun _ _ _ => false
   sip : List (Nat × Nat) := []
-  burn : Option Nat := none
 
 /-- **The packed caches hold the caches `k` of L2a**, over the λ-types `lts` of the value
 store, for a value store of `nv` rows and a frame store of `nf` rows.  The full type memo
@@ -473,7 +472,6 @@ structure RepCa (H : Homes) (c : PC) (lts : Array (Nat × Nat)) (nv nf : Nat) (k
   pos : ∀ a b A, c.posHit a b A = posHit2 (assoc2All a b k.t.pos) A
   neg : ∀ a b A, c.negHit a b A = negHit2 (assoc2All a b k.t.neg) A
   sip : c.sip = k.t.sip
-  burn : c.burn = k.t.burn
 
 /-- The type map of the cells and `T_TYT` is their read. -/
 theorem RepM.self {τ : Type} {homeE homeT : Nat → Nat × Nat → Nat} {memo : Array (FMemo τ)}
@@ -801,14 +799,10 @@ theorem RepCa.putGuard (hH : H.OK) (h : RepCa H c lts nv nf k) {maxn : Nat} {x :
           | inl e => exact hx e.symm
           | inr e => exact hm e }
 
-/-- The in-progress stack and the probe budget. -/
+/-- The in-progress stack. -/
 theorem RepCa.setSip (h : RepCa H c lts nv nf k) (l : List (Nat × Nat)) :
     RepCa H { c with sip := l } lts nv nf { k with t := { k.t with sip := l } } :=
   { h with sip := rfl }
-
-theorem RepCa.setBurn (h : RepCa H c lts nv nf k) (b : Option Nat) :
-    RepCa H { c with burn := b } lts nv nf { k with t := { k.t with burn := b } } :=
-  { h with burn := rfl }
 
 /-- **A new λ-type keeps the caches**: every type word denotes what it denoted. -/
 theorem RepCa.liftT (h : RepCa H c lts nv nf k) {lts' : Array (Nat × Nat)}
@@ -942,8 +936,7 @@ theorem RepCa.empty {H : Homes} (hH : H.OK) (lts : Array (Nat × Nat)) (nv nf nl
     cval := ColRep.empty ncv
     pos := fun _ _ _ => rfl
     neg := fun _ _ A => by cases A <;> rfl
-    sip := rfl
-    burn := rfl }
+    sip := rfl }
 
 /-! ## The packed state and `Rep` -/
 

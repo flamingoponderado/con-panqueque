@@ -131,9 +131,8 @@ theorem ps_intern_wp {C : Ctx} (hA : DomAll C) {X : MlS → W → St σ → Prop
       ∀ (j : Nat) x, slots[j]? = some (some x) → ∃ (h : W) (i : Nat), h.toNat < 2 ^ 32 ∧ 0 < i ∧ i < n ∧ x = pair h (nw i)) ?_ ?_
   · refine wp_ite (fun _ => ?_) fun q => wp_pure ⟨rfl, .refl _, fun _ _ => rfl, b, nb, bits, slots, hR, ?_, hen⟩
     · refine wp_call ((T8.itab_grow_wp (s := St.dec ⟨s.mem, c1, s.ffi⟩) hX hL hR hld hf).imp ?_ fun _ _ _ x => wp_throw x)
-      rintro _ s2 ⟨y1, ⟨sl, y2, y3, y4⟩, y5⟩
-      have hb1 : bits + 1 - 1 = bits := by omega
-      refine wp_pure ⟨rfl, y1, y5, nb, b, bits + 1, sl, y2, by rw [hb1, y3]; omega, fun j x hj => ?_⟩
+      rintro _ s2 ⟨y1, ⟨B, sl, yB, y2, y3, y4⟩, y5⟩
+      refine wp_pure ⟨rfl, y1, y5, nb, b, B, sl, y2, by rw [y3]; omega, fun j x hj => ?_⟩
       obtain ⟨j', hj'⟩ := (y4 x).mp ⟨j, hj⟩
       exact hen j' x hj'
     · have q : ¬ (BitVec.ofNat 64 (2 ^ (bits - 1))).toNat ≤ (BitVec.ofNat 64 (OA.load slots)).toNat := q

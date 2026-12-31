@@ -6,7 +6,7 @@ import ConPanqueque.NM.S.Unit
 
 The stateful ports of `setaRule`, `extMore`, `unitRule`, `moreStep` of `NM/ConvEta.lean`.
 `extGate`, `etaProjVals` and the lemmas (`rbs_take`, `rbs_drop`, …) are pure and reused; the
-unit-likeness test of `moreStepS` is `unitLikeS env wh inf 64` of `NM/S/Unit.lean`.
+unit-likeness test of `moreStepS` is `unitLikeS um env wh inf 64` of `NM/S/Unit.lean`.
 -/
 
 namespace NM
@@ -240,7 +240,7 @@ theorem unitRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {ul :
 
 /-- **The rules after λ-η** (`moreStep`): S6 and the partial S7 (`extMoreS`), S7 in both
 orientations, S8. -/
-def moreStepS (rc : Expr → Frame → M σ Unit)
+def moreStepS (um : Val → M σ Bool → M σ Bool) (rc : Expr → Frame → M σ Unit)
     (env : Env) (cv : CvS σ) (cu : Val → Val → M σ Bool) (wh : Val → M σ Val)
     (ap : Val → List Val → M σ Val) (inf : Val → M σ TVal)
     (chk : Val → TVal → Val → M σ Bool) (infv : Val → M σ Val) : CvS σ :=
@@ -248,16 +248,17 @@ def moreStepS (rc : Expr → Frame → M σ Unit)
     orElseS (extMoreS rc env cv cu wh ap a b A)
       (orElseS (setaRuleS env cv wh infv a b)
         (orElseS (setaRuleS env cv wh infv b a)
-          (unitRuleS (unitLikeS env wh inf 64) inf chk infv a b A)))
+          (unitRuleS (unitLikeS um env wh inf 64) inf chk infv a b A)))
 
 theorem moreStepS_fn {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {um : Val → M σ Bool → M σ Bool} (hum : UmFnS m I um)
     {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv : CvS σ}
     {cu : Val → Val → M σ Bool} {wh : Val → M σ Val} {ap : Val → List Val → M σ Val}
     {inf : Val → M σ TVal} {chk : Val → TVal → Val → M σ Bool} {infv : Val → M σ Val}
     (hcv : ∀ d, TCvFnS m d I cv) (hcu : UFnS m d I cu)
     (hwh : ∀ d, RedFnS m d I wh) (hap : ∀ d, AppFnS m d I ap) (hinf : ∀ d, InfFnS m d I inf)
     (hchk : ChkFnS m d I chk) (hinfv : IoFnS m d I infv) :
-    TCvFnS m d I (moreStepS rc env cv cu wh ap inf chk infv) := by
+    TCvFnS m d I (moreStepS um rc env cv cu wh ap inf chk infv) := by
   intro a b A ha hb hA
   refine orElseS_true (extMoreS_sound m hrc hcv hcu hwh hap a b A ha hb hA) ?_
   refine orElseS_true
@@ -265,7 +266,7 @@ theorem moreStepS_fn {env : Env} (m : EnvModel V env) {I : σ → Prop}
   refine orElseS_true
     ((setaRuleS_sound m (hcv d) (hwh d) hinfv hb ha).mono fun r hr h =>
       ConvAt.tc (fun φ => DefEq.symm_sound (hr h φ)) _) ?_
-  exact unitRuleS_sound m (unitLikeS_sound m hwh hinf 64) (hinf d) hchk hinfv a b A ha hb hA
+  exact unitRuleS_sound m (unitLikeS_sound m hum hwh hinf 64) (hinf d) hchk hinfv a b A ha hb hA
 
 end NM
 

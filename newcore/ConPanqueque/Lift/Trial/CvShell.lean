@@ -12,7 +12,7 @@ open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact ConPanque
 open ConPanqueque.Lift.Memo (pair)
 open ConPanqueque.Lift.Vals ConPanqueque.Lift.Frames ConPanqueque.Lift.Start ConPanqueque.Lift.Model ConPanqueque.Lift.Lvl
 open NM (assoc2All)
-open NM.L2 (FCell AtomOps State K VOK VRec Tabs setT rowD skip2 cvMain2 cvShell getPos2 getNeg2 putPos2 putNeg2 posHit2 negHit2 whnfCore2 outside2)
+open NM.L2 (FCell AtomOps State K VOK VRec Tabs setT rowD skip2 cvMain2 cvShell getPos2 getNeg2 putPos2 putNeg2 posHit2 negHit2 whnfCore2 pick2 try2)
 
 variable {σ : Type}
 
@@ -21,16 +21,16 @@ variable {σ : Type}
 section
 variable {Sm : Nat × Nat → Nat → Nat → K Bool} {Pf : Nat × Nat → Nat → K Bool} {Wc : Nat × Nat → Nat → K Nat} {Lz : Nat × Nat → Nat → Nat → Option Nat → K Bool} {u v : Nat} {A : Option Nat} {fs fs1 fs2 fs3 fs' : State}
 
-theorem runs_cvm_same (h : Runs (fun k => outside2 (Sm k u v)) fs true fs') : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs true fs' := by
+theorem runs_cvm_same (h : Runs (fun k => try2 (Sm k u v)) fs true fs') : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs true fs' := by
   unfold cvMain2
   exact Runs.bind (a := true) (fs1 := fs') h (Runs.pure _ _)
 
-theorem runs_cvm_prf (h : Runs (fun k => outside2 (Sm k u v)) fs false fs1) (hs : skip2 fs1 u v = false) (hp : Runs (fun k => Pf k u) fs1 true fs') : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs true fs' := by
+theorem runs_cvm_prf (h : Runs (fun k => try2 (Sm k u v)) fs false fs1) (hs : skip2 fs1 u v = false) (hp : Runs (fun k => Pf k u) fs1 true fs') : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs true fs' := by
   unfold cvMain2
   refine Runs.bind (a := false) (fs1 := fs1) h (Runs.bind (a := true) (fs1 := fs') (runs_rd ?_) (Runs.pure _ _))
   rw [hs]; exact hp
 
-theorem runs_cvm_lz {r : Bool} {a1 b1 : Nat} {fs4 : State} (h : Runs (fun k => outside2 (Sm k u v)) fs false fs1) (hp : (skip2 fs1 u v = true ∧ fs2 = fs1) ∨ (skip2 fs1 u v = false ∧ Runs (fun k => Pf k u) fs1 false fs2))
+theorem runs_cvm_lz {r : Bool} {a1 b1 : Nat} {fs4 : State} (h : Runs (fun k => try2 (Sm k u v)) fs false fs1) (hp : (skip2 fs1 u v = true ∧ fs2 = fs1) ∨ (skip2 fs1 u v = false ∧ Runs (fun k => Pf k u) fs1 false fs2))
     (h1 : Runs (fun k => Wc k u) fs2 a1 fs3) (h2 : Runs (fun k => Wc k v) fs3 b1 fs4) (h3 : Runs (fun k => Lz k a1 b1 A) fs4 r fs') : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs r fs' := by
   unfold cvMain2
   refine Runs.bind (a := false) (fs1 := fs1) h (Runs.bind (a := false) (fs1 := fs2) (runs_rd ?_) ?_)
@@ -51,32 +51,28 @@ theorem runs_cv_neg (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = 
   unfold cvShell; simp only [if_neg hne]
   unfold getPos2; refine runs_rd ?_; rw [h]; unfold getNeg2; refine runs_rd ?_; rw [h']; exact Runs.pure _ _
 
-/-- The verdict is stored: a "no" only where the budget is not used up. -/
-theorem runs_cv_main (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = false) (h' : negHit2 (assoc2All u v fs.c.t.neg) A = false) {r : Bool} (hm : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs r fs1)
-    (hb : r = true ∨ fs1.c.t.burn ≠ some 0) :
+/-- The verdict is stored. -/
+theorem runs_cv_main (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = false) (h' : negHit2 (assoc2All u v fs.c.t.neg) A = false) {r : Bool} (hm : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs r fs1) :
     Runs (fun k => cvShell (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs r (setT (setPr (!r) (((u, v), A) :: prL (!r) fs1.c.t)) fs1) := by
   unfold cvShell; simp only [if_neg hne]
   unfold getPos2; refine runs_rd ?_; rw [h]; unfold getNeg2; refine runs_rd ?_; rw [h']
   refine Runs.bind (a := r) (fs1 := fs1) hm (Runs.bind (a := ()) (fs1 := setT (setPr (!r) (((u, v), A) :: prL (!r) fs1.c.t)) fs1) ?_ (Runs.pure _ _))
   cases r with
-  | true => exact ⟨0, _, fun _ _ _ => rfl⟩
+  | true => exact (Runs.mk0 (0) _ (fun _ _ _ _ => rfl))
   | false =>
     have : (A.isNone && !(assoc2All u v fs.c.t.neg).isEmpty) = false := by
       cases A with
       | none => exact h'
       | some _ => rfl
-    have hb : fs1.c.t.burn ≠ some 0 := hb.resolve_left Bool.false_ne_true
-    dsimp only
-    refine Runs.bind (a := false) (fs1 := fs1) (decide_eq_false hb ▸ runs_spent fs1) ?_
-    rw [this]; exact ⟨0, _, fun _ _ _ => rfl⟩
+    rw [this]
+    exact runs_picked (f := fun _ z => if (decide (z ≠ 0) || false) = true then pure () else putNeg2 u v A) 0 (Runs.mk0 (0) _ (fun _ _ _ _ => rfl))
 
 /-- A "no" of an attempt that has used up its budget. -/
-theorem runs_cv_spent (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = false) (h' : negHit2 (assoc2All u v fs.c.t.neg) A = false) (hm : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs false fs1)
-    (hb : fs1.c.t.burn = some 0) : Runs (fun k => cvShell (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs false fs1 := by
+theorem runs_cv_spent (hne : u ≠ v) (h : posHit2 (assoc2All u v fs.c.t.pos) A = false) (h' : negHit2 (assoc2All u v fs.c.t.neg) A = false) (hm : Runs (fun k => cvMain2 (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs false fs1) : Runs (fun k => cvShell (Sm k) (Pf k) (Wc k) (Lz k) u v A) fs false fs1 := by
   unfold cvShell; simp only [if_neg hne]
   unfold getPos2; refine runs_rd ?_; rw [h]; unfold getNeg2; refine runs_rd ?_; rw [h']
   refine Runs.bind (a := false) (fs1 := fs1) hm (Runs.bind (a := ()) (fs1 := fs1) ?_ (Runs.pure _ _))
-  exact Runs.bind (a := true) (fs1 := fs1) (decide_eq_true hb ▸ runs_spent fs1) (Runs.pure _ _)
+  exact runs_picked (f := fun _ z => if (decide (z ≠ 0) || (A.isNone && !(assoc2All u v fs.c.t.neg).isEmpty)) = true then pure () else putNeg2 u v A) 1 (Runs.pure _ _)
 end
 
 /-! ### The machine's side -/
@@ -134,8 +130,8 @@ theorem tyA_ext {I I' : IdMap} {fs : State} (h : IdExt I I' fs) {A : Option Nat}
 
 set_option maxHeartbeats 2000000 in
 /-- **`cv_main`** is the model's `cvMain2`. -/
-theorem cv_main_wp (hSm : BinNe hctx hD hX slot S T (nm [115, 97, 109, 101, 95, 99, 108, 111, 115, 117, 114, 101]) Sm nn N) (hPf : PrfB hctx hD hX slot S T Pf nn N) (hWc : WhAt (lvlSvc hctx hD hX slot S) T Sx nn N)
-    (hLz : TriAt hctx hD hX slot S T (nm [99, 118, 95, 108, 97, 122, 121]) Lz nn N) (hL1 : ∀ fs v A, Runs (fun k => Lz k v v A) fs true fs) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs)
+theorem cv_main_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hSm : BinNe hctx hD hX slot S T (nm [115, 97, 109, 101, 95, 99, 108, 111, 115, 117, 114, 101]) Sm nn N) (hPf : PrfB hctx hD hX slot S T Pf nn N) (hWc : WhAt (lvlSvc hctx hD hX slot S) T Sx nn N)
+    (hLz : TriNe hctx hD hX slot S T (nm [99, 118, 95, 108, 97, 122, 121]) Lz nn N) (hL1 : ∀ fs v A, Runs (fun k => Lz k v v A) fs true fs) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs)
     {u v : Nat} {A : Option Nat} (hu : VOK fs u) (hv : VOK fs v) (hA : ∀ t, A = some t → VOK fs t) (hne : u ≠ v) :
     wp (Fd C Nm.prog (nm [99, 118, 95, 109, 97, 105, 110]) [I.V u, I.V v, tyA I A]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs
       (fun r fs' _ => Runs (fun k => cvMain2 (Sm k) (Pf k) (whnfCore2 (lvlOps slot) (Sx k.1) k.2 true) (Lz k) u v A) fs r fs' ∧ x = bw r) s') X s := by
@@ -150,14 +146,14 @@ theorem cv_main_wp (hSm : BinNe hctx hD hX slot S T (nm [115, 97, 109, 101, 95, 
   show wp (Nm.l_cv_main C _ _ _) _ _ _
   dsimp only [Nm.l_cv_main, Nm.s_cv_main]
   refine wp_ev (a := tagW ru) (by exact t1) (wp_ev (a := tagW rv) (by exact t2) (wp_ite (fun _ => ?_) fun q => absurd (by rw [ite_eq_right n1, ite_eq_right n2]; decide) q))
-  refine wp_ev (a := burnW fs.c.t.burn) (by exact h.cols.burn) (wp_retS (wp_seqI (fun vs s1 => ∃ fs1 I1 ty1, vs = [tagW rv, tagW ru, I.V u, I.V v, tyA I A] ∧ s1.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s1 I1 fs1 ∧
-    Runs (fun k => outside2 (Sm k u v)) fs false fs1) (wp_ite (fun q => ?_) fun q => wp_pure ⟨fs, I, ty, rfl, hN, .refl h, runs_outside_some fun e => q ((burnW_none h.cols.burnLt).mpr e)⟩) ?_))
-  · have hb0 := (burnW_none h.cols.burnLt).mp q
+  refine wp_ev (a := s.mem 68719479328) (by exact EPre.fuelRd hV (by decide) (by decide) s.mem) (wp_retS (wp_seqI (fun vs s1 => ∃ fs1 I1 ty1, vs = [tagW rv, tagW ru, I.V u, I.V v, tyA I A] ∧ s1.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty1 s1 I1 fs1 ∧
+    Runs (fun k => try2 (Sm k u v)) fs false fs1) (wp_ite (fun q => ?_) fun q => wp_pure ⟨fs, I, ty, rfl, hN, .refl h, runs_try_no _ fs⟩) ?_))
+  · clear q
     refine wp_callC (N := N) hN (fun hl => hSm ty b s.dec I fs u v hl h.dec hu hv hne) ?_
     rintro x s1 c1 ⟨r, fs1, I1, ty1, ⟨a1, rfl⟩, st1⟩
     cases r with
-    | true => exact wp_ite (fun q => absurd (show (1 : W) = 0 from q) (by decide)) fun _ => wp_pure ⟨true, fs1, I1, ty1, ⟨runs_cvm_same (runs_outside_none hb0 a1), rfl⟩, st1⟩
-    | false => exact wp_ite (fun _ => wp_pure ⟨fs1, I1, ty1, rfl, c1, st1, runs_outside_none hb0 a1⟩) fun q => absurd rfl q
+    | true => exact wp_ite (fun q => absurd (show (1 : W) = 0 from q) (by decide)) fun _ => wp_pure ⟨true, fs1, I1, ty1, ⟨runs_cvm_same (runs_try a1), rfl⟩, st1⟩
+    | false => exact wp_ite (fun _ => wp_pure ⟨fs1, I1, ty1, rfl, c1, st1, runs_try a1⟩) fun q => absurd rfl q
   rintro _ s1 ⟨fs1, I1, ty1, rfl, c1, st1, a1⟩
   have hu1 : VOK fs1 u := vokUp st1.le hu
   have hv1 : VOK fs1 v := vokUp st1.le hv
@@ -204,7 +200,7 @@ theorem cv_main_wp (hSm : BinNe hctx hD hX slot S T (nm [115, 97, 109, 101, 95, 
       exact ⟨true, fs4, I4, ty4, ⟨runs_cvm_lz a1 hp w1 w3 (hL1 _ _ _), rfl⟩, st4⟩
     · show wp (Fd C Nm.prog _ [I4.V a1', I4.V b1', tyA I A]) _ _ _
       rw [← tyA_ext st4.ext hA]
-      exact hLz ty4 b s4.dec I4 fs4 a1' b1' A hl st4.pre.dec w5 w4 fun t e => vokUp st4.le (hA t e)
+      exact hLz ty4 b s4.dec I4 fs4 a1' b1' A hl st4.pre.dec w5 w4 (fun t e => vokUp st4.le (hA t e)) fun e => q (by rw [e])
     · rintro _ s5 c5 ⟨r, fs5, I5, ty5, ⟨w6, rfl⟩, st5⟩
       exact wp_pure ⟨r, fs5, I5, ty5, ⟨runs_cvm_lz a1 hp w1 w3 w6, rfl⟩, st4.trans st5⟩
   cases hs : skip2 fs1 u v with
@@ -269,24 +265,24 @@ theorem cv_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : PrIn C T) (hCm : TriN
   have ek : pkW I3 u v = pkW I u v := by unfold pkW; rw [st3.ext.V u hu.2, st3.ext.V v hv.2]
   refine wp_ev (a := t1) (by exact g1) (wp_ite (fun q => absurd q g2) fun _ => wp_ev (a := t2) (by exact g3) (wp_ite (fun q => absurd q g4) fun _ => ?_))
   -- the verdict is stored
-  have put : ∀ neg, neg = !r → (r = true ∨ fs3.c.t.burn ≠ some 0) → wp ((Nm.l_pair_store C (prT neg).d (if neg then 1 else 0) (pkW I u v) (tyA I A)).call (fun _ => PM.pure (SR.norm (bw r :: [pkW I u v, I.V u, I.V v, tyA I A]))) PM.throw)
+  have put : ∀ neg, neg = !r → wp ((Nm.l_pair_store C (prT neg).d (if neg then 1 else 0) (pkW I u v) (tyA I A)).call (fun _ => PM.pure (SR.norm (bw r :: [pkW I u v, I.V u, I.V v, tyA I A]))) PM.throw)
       (normQ fun vs s' => vs = bw r :: [pkW I u v, I.V u, I.V v, tyA I A] ∧
         ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r' fs' _ => Runs (fun k => cvShell (Sm k) (Pf k) (whnfCore2 (lvlOps slot) (Sx k.1) k.2 true) (Lz k) u v A) fs r' fs' ∧ bw r = bw r') s') X s3 := by
-    rintro _ rfl hb
+    rintro _ rfl
     have B := pr_put_wp (s := s3.dec) (neg := !r) (A := A) hV hT st3.pre.dec hu3 hv3 hA3
     rw [ek, tyA_ext st3.ext hA] at B
     refine wp_call (B.imp ?_ fun _ _ _ x => wp_throw x)
     intro _ s4 st4
     have st5 := st3.trans (st4 : EStep _ T nn ty3 b s3.mem s3.ffi I3 fs3 ty3 s4 I3 _)
-    have run := runs_cv_main hne hp hq a1 hb
+    have run := runs_cv_main hne hp hq a1
     exact wp_pure ⟨rfl, r, _, I3, ty3, ⟨run, rfl⟩, st5⟩
   refine wp_popS (wp_seqM _ (?_ : wp _ (normQ fun vs s' => vs = bw r :: [pkW I u v, I.V u, I.V v, tyA I A] ∧
         ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r' fs' _ => Runs (fun k => cvShell (Sm k) (Pf k) (whnfCore2 (lvlOps slot) (Sx k.1) k.2 true) (Lz k) u v A) fs r' fs' ∧ bw r = bw r') s') X _) ?_)
   · cases r with
     | false =>
-      refine wp_ite (fun _ => wp_ev (a := burnW fs3.c.t.burn) (by exact st3.pre.cols.burn) (wp_ite (fun q => wp_pure ⟨rfl, false, fs3, I3, ty3, ⟨runs_cv_spent hne hp hq a1 ((burnW_zero st3.pre.cols.burnLt).mp q), rfl⟩, st3⟩) fun q =>
-        put true rfl (.inr fun e => q ((burnW_zero st3.pre.cols.burnLt).mpr e)))) fun q => absurd rfl q
-    | true => exact wp_ite (fun q => absurd (show (1 : W) = 0 from q) (by decide)) fun _ => put false rfl (.inl rfl)
+      refine wp_ite (fun _ => wp_ev (a := s3.mem 68719479328) (by exact EPre.fuelRd hV (by decide) (by decide) s3.mem) (wp_ite (fun _ => wp_pure ⟨rfl, false, fs3, I3, ty3, ⟨runs_cv_spent hne hp hq a1, rfl⟩, st3⟩) fun _ =>
+        put true rfl)) fun q => absurd rfl q
+    | true => exact wp_ite (fun q => absurd (show (1 : W) = 0 from q) (by decide)) fun _ => put false rfl
   · rintro _ s4 ⟨rfl, q⟩
     exact wp_pure q
 end

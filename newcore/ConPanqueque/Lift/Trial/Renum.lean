@@ -136,7 +136,9 @@ theorem Mach.renum (h : Mach C m I S F cells nn fs ty) (hs : fs.nodes.size = nn)
 
 theorem NodeRep.renum {nodes : Array NEnt} (h : NodeRep C m I nn nodes) (hN : ∀ n, n < nn → N n = I.N n) : NodeRep C m (reN I N) nn nodes := by
   have hl : ∀ {n e}, nodes[n]? = some e → n < nn := fun q => h.sz ▸ (Array.getElem?_eq_some_iff.mp q).1
-  refine ⟨h.sz, h.cap, fun n hn => by show _ ≤ (N n).toNat; rw [hN n hn]; exact h.lo n hn, fun n e hn => ?_, fun n e hn => ?_⟩
+  refine ⟨h.sz, h.cap, fun n hn => by show _ ≤ (N n).toNat; rw [hN n hn]; exact h.lo n hn, fun n e hn => ?_, fun n e hn => ?_, fun n e hn ho => ?_, fun n hn => by
+    show ∃ w, ld32 C m (N n <<< (4 : Nat) + 12) = _ ∧ _
+    rw [hN n hn]; exact h.rng n hn⟩
   · show NodeRow C m _ nn (N n) e
     rw [hN n (hl hn)]
     obtain ⟨r, a, b⟩ := h.row n e hn
@@ -150,6 +152,8 @@ theorem NodeRep.renum {nodes : Array NEnt} (h : NodeRep C m I nn nodes) (hN : �
     all_goals exact r
   · show ∃ w, ld32 C m (N n <<< (2 : Nat)) = _ ∧ _
     rw [hN n (hl hn)]; exact h.ovf n e hn
+  · show ∃ w, ld32 C m (N n <<< (2 : Nat)) = _ ∧ _
+    rw [hN n (hl hn)]; exact h.far n e hn ho
 
 theorem LcOK.renum (h : LcOK C m I nn fs) (hN : ∀ n, n < nn → N n = I.N n) : LcOK C m (reN I N) nn fs := fun j hj =>
   ⟨(h j hj).1, fun i n v ha => by
@@ -237,10 +241,10 @@ theorem prRep_renum (h : PrRep C m I fs) : PrRep C m (reN I N) fs := by
 
 /-- **All the tables.** -/
 theorem tb_renum {hD : DomL C} {S : SPar} {Lp : Nat → Nat} {Rl : Nat → W} {slot slot' : Nat → Nat → Nat} {cmp : LvlCmp} {φ : HolFfiState σ}
-    (h : (tb (σ := σ) C hD S Lp Rl fs.nodes.size slot cmp ch []).J g m φ I fs) (hN : ∀ n, n < fs.nodes.size → N n = I.N n) :
+    (h : (tb (σ := σ) C hD S Lp Rl fs.nodes.size slot cmp ch []).J g m φ I fs) (hw : fs.WF) (hN : ∀ n, n < fs.nodes.size → N n = I.N n) :
     (tb (σ := σ) C hD S Lp Rl fs.nodes.size slot' cmp ch []).J g m φ (reN I N) fs := by
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, hpf⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, hleq⟩, hct⟩, hcfg⟩, hmore⟩, hcls⟩ := h
-  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty.renum hN, hpf⟩, prRep_renum hpr⟩, hfy.renum hN⟩, ⟨hch.kok, hch.map⟩⟩, hsub⟩, hleq⟩, hct.renum hN⟩, hcfg⟩, hmore⟩,
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, hma⟩, hpf⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, hleq⟩, hct⟩, hcfg⟩, hmore⟩, hcls⟩ := h
+  exact ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty.renum hN, .of (hma.now.keepN (fun _ _ => rfl) (fun _ _ => rfl) hN (.refl _) hw fun _ _ => rfl) hw⟩, hpf⟩, prRep_renum hpr⟩, hfy.renum hN⟩, ⟨hch.kok, hch.map⟩⟩, hsub⟩, hleq⟩, hct.renum hN⟩, hcfg⟩, hmore⟩,
     ⟨hcls.vz, fun v h0 hv => (hcls.v v h0 hv).imp id fun ⟨r, a, b⟩ => ⟨r, a, b.slot⟩,
       fun c hc hk => have ⟨w, y, a1, a2, a3, a4, a5⟩ := hcls.c c hc hk; ⟨w, y, a1, a2, a3, a4, a5.imp id fun ⟨r, a, b⟩ => ⟨r, a, b.slot⟩⟩, hcls.ci, hcls.ar⟩⟩
 end
@@ -265,7 +269,7 @@ theorem EPre.renum {T : RestSvc σ L.A} {T' : RestSvc σ L'.A} (h : EPre L T fs.
     lvl := hL
     ss := hP.evm.ss
     hint := hP.evm.hint }, hE, hP.top, hP.wf, hP.cok⟩, ⟨hFt.cnt, hFt.tab⟩⟩, ?_, hJ⟩
-  exact ⟨hC.zero, hC.wcc, hC.w, hC.red, hC.unf, hC.rwcc, hC.rw, hC.rred, hC.runf, hC.fixC, hC.fixW, hC.dom, hC.rdom, hC.ldom, hC.rlam, hC.burn, hC.burnLt⟩
+  exact ⟨hC.zero, hC.wcc, hC.w, hC.red, hC.unf, hC.rwcc, hC.rw, hC.rred, hC.runf, hC.fixC, hC.fixW, hC.dom, hC.rdom, hC.ldom, hC.rlam⟩
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.EPre.renum

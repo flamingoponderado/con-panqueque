@@ -86,24 +86,28 @@ theorem fe_name_intern_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 
       ∀ x, (∃ i, 1 ≤ i ∧ i < nn ∧ x = bw (nhash (K i).1 (K i).2).toNat i) ↔ ∃ j : Nat, slots[j]? = some (some x)) ?_ ?_
   · refine wp_ite (fun _ => wp_seqS ?_) fun q => wp_pure ⟨rfl, .refl _, fun _ _ => rfl, b, nb, bits, slots, L, hR, hlm, ?_, hL3, hcnt, hP⟩
     · refine wp_call ((T8.itab_grow_lim (s := St.dec ⟨s.mem, c1, s.ffi⟩) hX hL hR (fun k hk => (vo k hk _).symm) (by omega) hf).imp ?_ fun _ _ _ x => wp_throw x)
-      rintro _ ⟨m2, c2, f2⟩ ⟨y1, ⟨sl, y2, y3, y4⟩, y5⟩
-      have y2 : T8.Rep C m2 aN pN 28 ib nb b (bits + 1) sl := y2
+      rintro _ ⟨m2, c2, f2⟩ ⟨y1, ⟨B, sl, yB, y2, y3, y4⟩, y5⟩
+      have y2 : T8.Rep C m2 aN pN 28 ib nb b B sl := y2
+      have B1 := y2.le
+      have B2 : bits + 1 ≤ B := by
+        have h := (Nat.pow_le_pow_iff_right (a := 2) (by decide)).mp yB; omega
       refine wp_pure ?_
       show wp _ _ _ _
-      refine wp_ev (a := BitVec.ofNat 64 (bits + 1)) ((hL.rd m2 (k := 56) (by decide) (by decide)).trans (congrArg some y2.desc.d7)) ?_
-      have e2 : (BitVec.ofNat 64 (bits + 1) - 2).toNat = bits - 1 := by
+      refine wp_ev (a := BitVec.ofNat 64 B) ((hL.rd m2 (k := 56) (by decide) (by decide)).trans (congrArg some y2.desc.d7)) ?_
+      have e2 : (BitVec.ofNat 64 B - 2).toNat = B - 2 := by
         rw [BitVec.toNat_sub, BitVec.toNat_ofNat, show (2 : W).toNat = 2 from rfl]; omega
-      have p1 : 2 ^ (bits - 1) = 2 * 2 ^ (bits - 2) := by rw [show bits - 1 = (bits - 2) + 1 by omega, Nat.pow_succ, Nat.mul_comm]
+      have p1 : 2 ^ (B - 1) = 2 * 2 ^ (B - 2) := by rw [show B - 1 = (B - 2) + 1 by omega, Nat.pow_succ, Nat.mul_comm]
+      have p3 : 2 ^ bits = 4 * 2 ^ (bits - 2) := by rw [show bits = (bits - 2) + 2 by omega, Nat.pow_add, Nat.add_sub_cancel, Nat.mul_comm]
       have p0 : 0 < 2 ^ (bits - 2) := Nat.two_pow_pos _
       refine wp_g (by rw [e2]; omega) ?_
       rw [e2]
       refine wp_st64 (hA _ (by decide) (by decide) (by decide)) (wp_pure ⟨rfl, y1, fun k hk => (upd1_ne _ _ fun z => hk (by rw [z]; exact .inl (by decide))).trans (y5 k hk),
-        nb, b, bits + 1, sl, 3 * 2 ^ (bits - 1), ?_, ?_, by omega, by rw [show bits + 1 - 2 = bits - 1 by omega]; omega, by omega, fun x => (hP x).trans (y4 x).symm⟩)
+        nb, b, B, sl, 3 * 2 ^ (B - 2), ?_, ?_, by omega, Nat.le_refl _, by omega, fun x => (hP x).trans (y4 x).symm⟩)
       · refine y2.frame hL fun k _ => ?_
         by_cases ck : k = aN + 32
         · rw [ck, upd1_self]; exact y2.desc.d4.symm
         · rw [upd1_ne _ _ ck]; exact upd1_ne _ _ ck
-      · refine (upd1_self m2 (aN + 32) ((3 : W) <<< (bits - 1))).trans ?_
+      · refine (upd1_self m2 (aN + 32) ((3 : W) <<< (B - 2))).trans ?_
         apply BitVec.eq_of_toNat_eq
         rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_ofNat]; rfl
     · have q : ¬ (BitVec.ofNat 64 L).toNat ≤ (BitVec.ofNat 64 (OA.load slots)).toNat := q

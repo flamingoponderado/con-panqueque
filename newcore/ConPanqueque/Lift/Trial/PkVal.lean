@@ -49,8 +49,8 @@ theorem rec_carry {slot : Nat → Nat → Nat} {cmp : LvlCmp} (hcmp : cmp.OK) {e
 theorem rec_of_runs {slot : Nat → Nat → Nat} {cmp : LvlCmp} {env : Env} {fs0 fs' : State} {cv : ConstantVal} {value : Expr} {isThm : Bool} {tn vn : Nat}
     (hg : (NM.headerB env cv && NM.valueB env cv value) = true) (hct : CtOK env fs0) (ht : NR fs0 tn cv.type) (hv : NR fs0 vn value)
     (hr : Runs (towRec slot cmp tn vn isThm) (recStart fs0) true fs') : ∃ seg, Rec2 (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 fs' cv value isThm seg := by
-  obtain ⟨N, seg, h⟩ := hr
-  exact ⟨seg, hg, tn, vn, N, N, N, hct, ht, hv, h (N, N) (Nat.le_refl _) (Nat.le_refl _)⟩
+  obtain ⟨N, seg, mh, mhl, h⟩ := hr
+  exact ⟨seg, hg, tn, vn, N, N, N, mh ++ [], hct, ht, hv, h (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
 
 theorem FrS.scr (hD : DomAll C) {A : Atoms} {B : Nat} {env : Env} {m m' : W → W} (hB : B ≤ 3221225472) (hF : FrS C m A B env) (hm : ∀ q, ¬ Scr q → m' q = m q) : FrS C m' A B env := by
   have sn : ∀ {q}, Scr q → _ := fun x => Scr.num x

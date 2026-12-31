@@ -264,7 +264,7 @@ theorem ivOrg_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C Tf) (hN : s
           { hR with kok := fun q hq => (List.mem_cons.mp hq).elim (fun e => e ▸ hent1) fun hq => hR.kok q hq, org := hO }
         have hm : ∀ q, ¬ FyOwn q → s3.mem q = s2.mem q := fun q hq => p3 q fun c => hq (.inl c)
         have st3 := st2.trans' (st2.pre.own (s' := s3) hV p1 (O := FyOwn) (fun q hq => ⟨hq.sep.1, hq.sep.2.1, hq.sep.2.2.1, hq.out.2.2⟩) hm
-          (hT.put st2.pre.tab p1 ⟨.refl _, ⟨fs.c.t.tyf, rfl⟩, fun _ _ _ => rfl, fun q _ hq => hm q hq⟩ hR'))
+          (hT.put st2.pre.tab p1 ⟨.refl _, ⟨fs.c.t.tyf, rfl⟩, fun _ _ _ => rfl, fun q _ hq => hm q hq, rfl⟩ hR'))
         exact wp_pure ⟨_, I1, ty1, rfl, hc3, .inl ⟨hav, .inl rfl⟩, hent1, eT, st3⟩
 end
 end ConPanqueque.Lift.Stores

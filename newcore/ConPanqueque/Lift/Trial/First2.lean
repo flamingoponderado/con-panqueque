@@ -148,7 +148,7 @@ theorem Boot.cfgT (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hr : Ret
   have c1 : ∀ i {p : W} {n : Name}, (WL[i]?).map WE.cell = some p → WNm.getD (i + 1) .anonymous = n → i < 85 → Cell C s.mem p (i + 1) := fun i p n e1 e2 hi => (h.cl hA hn i e1 e2 hi).1
   refine ⟨hr.same h.ffi, fl _ (by decide) (by decide) (by decide) (h.zc h0 _), fl _ (by decide) (by decide) (by decide) (h.zc h0 _), h.cl hA hn 2 rfl rfl (by decide), h.cl hA hn 3 rfl rfl (by decide), ⟨c1 21 rfl rfl (by decide), (h.cl hA hn 21 rfl rfl (by decide)).2, by decide⟩, ⟨c1 22 rfl rfl (by decide), (h.cl hA hn 22 rfl rfl (by decide)).2, by decide⟩,
     fun i N hN => ?_, ⟨36, h.cl hA hn 35 rfl rfl (by decide)⟩, ⟨37, h.cl hA hn 36 rfl rfl (by decide)⟩, h.cl hA hn 30 rfl rfl (by decide), h.cl hA hn 33 rfl rfl (by decide), ⟨false, 32, fl _ (by decide) (by decide) (by decide) (h.zc h0 _), c1 31 rfl rfl (by decide), rfl⟩, ⟨35, c1 34 rfl rfl (by decide), rfl⟩,
-    c1 39 rfl rfl (by decide), c1 40 rfl rfl (by decide), c1 41 rfl rfl (by decide), c1 43 rfl rfl (by decide), c1 44 rfl rfl (by decide), c1 46 rfl rfl (by decide), c1 47 rfl rfl (by decide), c1 32 rfl rfl (by decide), c1 1 rfl rfl (by decide), (h.cl hA hn 32 rfl rfl (by decide)).2, rfl⟩
+    c1 39 rfl rfl (by decide), c1 40 rfl rfl (by decide), c1 41 rfl rfl (by decide), c1 43 rfl rfl (by decide), c1 44 rfl rfl (by decide), c1 46 rfl rfl (by decide), c1 47 rfl rfl (by decide), c1 32 rfl rfl (by decide), c1 1 rfl rfl (by decide), (h.cl hA hn 32 rfl rfl (by decide)).2, (h.cl hA hn 1 rfl rfl (by decide)).2, rfl⟩
   have e : opNs = (WNm.drop 5).take 14 := rfl
   have i14 : i < 14 := (List.getElem?_eq_some_iff.mp hN).1
   have w : ∀ i, i < 14 → (WL[i + 4]?).map WE.cell = some (68719477272 + nw i <<< (3 : Nat)) := by decide
@@ -218,8 +218,12 @@ theorem Boot.pre (h : Boot C m0 φ s) (hctx : CtxOK C Nm.prog Nm.exns) (hA : Dom
     · exact hA _ (by decide) (by decide) (by decide)
     · exact hA _ (by decide) (by decide) (by decide)
   exact epre_start (L := lvlSvc hctx hA.domL hX (fun _ _ => 0) ⟨nl0, 0, s.mem⟩) p1 hA.reg ⟨fun a a1 a2 a3 => hA a a1 (by omega) (by omega), hA _ (by decide) (by decide) (by decide), hA _ (by decide) (by decide) (by decide), fun a a1 a2 a3 => hA a a1 (by omega) (by omega), fun a a1 a2 a3 => hA a a1 (by omega) (by omega)⟩ ⟨fun a a1 a2 a3 => hA a a1 (by omega) (by omega), hA _ (by decide) (by decide) (by decide)⟩ h.tyb rfl (fun _ _ => rfl) fsI_fresh atomsI_ok (fsI_inv hi).wf.nodes
-    ⟨rfl, by decide, fun n q => absurd q (Nat.not_lt_zero n), fun n e q => (n0 n e q).elim, fun n e q => (n0 n e q).elim⟩ (fun n q => absurd q (Nat.not_lt_zero n)) (fun n _ q => absurd q (Nat.not_lt_zero n)) hL p2 p3
-    ⟨fun w s => hE w s, dm, fun i n _ q => absurd q (Nat.not_lt_zero n)⟩ ⟨by decide, by decide, by decide⟩ h.gss (hd.same h.ffi) h.fuel (tb_start hA p1 fsI_fresh (h.stat hA h0 hr hn ⟨nl0, 0, s.mem⟩ rfl rfl _ cmp) hC lsp0 rfl)
+    ⟨rfl, by decide, fun n q => absurd q (Nat.not_lt_zero n), fun n e q => (n0 n e q).elim, fun n e q => (n0 n e q).elim, fun n e q => (n0 n e q).elim, fun n q => absurd q (Nat.not_lt_zero n)⟩ (fun n q => absurd q (Nat.not_lt_zero n)) (fun n _ q => absurd q (Nat.not_lt_zero n)) hL p2 p3
+    ⟨fun w s => hE w s, dm, fun i n _ q => absurd q (Nat.not_lt_zero n)⟩ ⟨by decide, by decide, by decide⟩ h.gss (hd.same h.ffi) (tb_start hA p1 fsI_fresh (h.stat hA h0 hr hn ⟨nl0, 0, s.mem⟩ rfl rfl _ cmp) hC lsp0 rfl
+      (.of (.zero (fun q q8 hq => by have := AreaMa.num hq; exact hA q q8 (by omega) (by omega)) (fun q q8 hq q1 => by
+        have hq := AreaMa.num hq
+        have q1 : q.toNat ≠ 68719479296 := fun x => q1 (BitVec.eq_of_toNat_eq x)
+        exact h.z h0 q8 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (fun c => by unfold LbW at c; omega) (fun c => by have := c.num; omega) fun c => by unfold LatW at c; omega) p1.mp) (fsI_inv hi).wf))
 
 /-- No node is there: the invariant of the nodes. -/
 theorem Boot.frI (h : Boot C m0 φ s) (hA : DomAll C) (h0 : Blank m0) (hn : ∀ i, 1 ≤ i → i < 86 → name i = WNm.getD i .anonymous) : FrS C s.mem (atomsI name) (2 ^ 31 + 1) Env.empty := by

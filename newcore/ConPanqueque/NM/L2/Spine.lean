@@ -13,8 +13,7 @@ The same-head rule of conversion (`app_rule`, `14_cv.pk`) against L1's `appRuleS
   without types.
 * `headTy2`, **`sim_headTy`**: the head's type (`headTyS`): the cheap grade at a projection
   row, else the full grade; the answer is a value id, or "a λ-type".
-* `appRule2`, **`sim_appRule`**: two application rows with the same number of arguments,
-  `head_ok`, the head's type, then the spine.
+* `first2`, `sim_first`: the pair of arguments that is compared first.
 
 The telescope mode of the Pancake text (`tel`), its guard `p != q` in front of `cv`, and the
 codomain taken only when an argument follows are refinements (L2-ARCH 9.7 (a), (c)); L2 follows
@@ -302,100 +301,48 @@ theorem sim_headTy {infp2 : Nat → K (T2 × Pend2)} {infpS : Val → NM.M St (T
 
 /-! ## `app_rule` -/
 
-/-- **`app_rule`** (`14_cv.pk`): two application rows with the same number of arguments,
-`head_ok` of the heads, the head's type, then the arguments against it (`spineT`), or without a
-type when the head's type is a λ-type. -/
-def appRule2 (ops : AtomOps) (k : Nat) (hd2 : Nat → Nat → K Bool) (hty2 : Nat → K (Option Nat))
-    (cv2 : Nat → Nat → Option Nat → K Bool) (wh2 : Nat → K Nat) (a b : Nat) : K Bool :=
-  K.read (fun s => ((rowD s a).kind, (rowD s b).kind, headArgs2 s a, headArgs2 s b)) >>= fun q =>
-    if q.1 = 7 ∧ q.2.1 = 7 then
-      if q.2.2.1.2.length = q.2.2.2.2.length then
-        hd2 q.2.2.1.1 q.2.2.2.1 >>= fun ok =>
-          match ok with
-          | true =>
-            hty2 q.2.2.1.1 >>= fun T =>
-              match T with
-              | some t => spineT2 ops k cv2 wh2 t q.2.2.1.2 q.2.2.2.2
-              | none => convArgs2 cv2 q.2.2.1.2 q.2.2.2.2
-          | false => pure false
-      else pure false
-    else pure false
-
-theorem appRuleS_other {σ : Type} (rc : Expr → Frame → NM.M σ Unit) (cv : CvS σ)
+theorem appRuleS_other {σ : Type} (pk : NM.M σ Nat) (pj : Name → Nat → Val → Val → NM.M σ Bool) (rc : Expr → Frame → NM.M σ Unit) (cv : CvS σ)
     (wh : Val → NM.M σ Val) (inf : Val → NM.M σ TVal) {X Y : Val}
-    (h : ¬(kindV X = 7 ∧ kindV Y = 7)) : appRuleS rc cv wh inf X Y = pure false := by
+    (h : ¬(kindV X = 7 ∧ kindV Y = 7)) : appRuleS pk pj rc cv wh inf X Y = pure false := by
   cases X <;> cases Y <;> first | rfl | exact absurd ⟨rfl, rfl⟩ h
 
 theorem val_app_of_kind {X : Val} (h : kindV X = 7) : X = .app X.headArgs.1 X.headArgs.2 := by
   cases X <;> first | rfl | exact absurd h (by simp [kindV])
 
-/-- **`app_rule` is L1's `appRuleS`**, for every `head_ok`, head type, conversion and reduction
-that simulate. -/
-theorem sim_appRule {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat}
-    {cv2 : Nat → Nat → Option Nat → K Bool} {cvS : CvS St} (hcv : TCvSim env tr cv2 cvS)
-    {wh2 : Nat → K Nat} {whS : Val → NM.M St Val} (hwh : RedSim env tr wh2 whS)
-    {hd2 : Nat → Nat → K Bool} (hhd : CvSim env tr hd2 (headOkS cvS))
-    {hty2 : Nat → K (Option Nat)} {infS : Val → NM.M St TVal}
-    (hty : ∀ h H, Sim env tr (fun s => VR s h H) (hty2 h) (infS H) HR) :
-    CvSim env tr (appRule2 ops k hd2 hty2 cv2 wh2)
-      (appRuleS (rcS (Policy.trace tr)) cvS whS infS) := by
-  intro a b X Y
-  unfold appRule2
-  refine Sim.readL fun s0 hI0 ⟨ha, hb⟩ => ?_
-  dsimp only
-  have hka := VR.kind hI0 ha
-  have hkb := VR.kind hI0 hb
-  by_cases h7 : (rowD s0 a).kind = 7 ∧ (rowD s0 b).kind = 7
-  case neg =>
-    rw [if_neg h7, appRuleS_other _ _ _ _ (by rw [hka, hkb]; exact h7)]
-    exact Sim.pure fun _ _ _ => rfl
-  rw [if_pos h7]
-  obtain ⟨eX, hhX, hasX⟩ := headArgs2_spec hI0 ha
-  obtain ⟨eY, hhY, hasY⟩ := headArgs2_spec hI0 hb
-  have hX := val_app_of_kind (hka.trans h7.1)
-  have hY := val_app_of_kind (hkb.trans h7.2)
-  rw [eX] at hX
-  rw [eY] at hY
-  generalize headArgs2 s0 a = pa at hhX hasX hX
-  generalize headArgs2 s0 b = pb at hhY hasY hY
-  obtain ⟨h, as⟩ := pa
-  obtain ⟨h', bs⟩ := pb
-  dsimp only at hhX hasX hX hhY hasY hY ⊢
-  subst hX
-  subst hY
-  unfold appRuleS
-  dsimp only
-  simp only [List.length_map]
-  by_cases hl : as.length = bs.length
-  case neg =>
-    rw [if_neg hl, if_neg hl]
-    exact Sim.pure fun _ _ _ => rfl
-  rw [if_pos hl, if_pos hl]
-  unfold andThenS
-  refine Sim.bindF ((hhd h h' _ _).pre (by rintro s - rfl; exact ⟨⟨hhX, rfl⟩, ⟨hhY, rfl⟩⟩))
-    fun ok ok' s1 hI1 hle1 hok => ?_
-  subst hok
-  cases ok' with
-  | false => exact Sim.pure fun _ _ _ => rfl
-  | true =>
+/-- **The pair that is told is compared first** (`app_rule`: a recursor's major). -/
+def first2 (cv2 : Nat → Nat → Option Nat → K Bool) (as bs : List Nat) : K Bool :=
+  pick2 >>= fun c =>
+    match c with
+    | 0 => pure true
+    | j + 1 =>
+      match as[j]?, bs[j]? with
+      | some p, some q => cv2 p q none
+      | _, _ => pure true
+
+theorem sim_first {cv2 : Nat → Nat → Option Nat → K Bool} {cvS : CvS St} (hcv : TCvSim env tr cv2 cvS)
+    (as bs : List Nat) (As Bs : List Val) :
+    Sim env tr (fun s => VRs s as As ∧ VRs s bs Bs) (first2 cv2 as bs)
+      (firstArgS (pickS (Policy.trace tr)) cvS As Bs) BR := by
+  unfold first2 firstArgS
+  refine Sim.pick fun c => ?_
+  cases c with
+  | zero => exact Sim.pure fun _ _ _ => rfl
+  | succ j =>
+    refine Sim.fix fun s0 hI0 ⟨ha, hb⟩ => ?_
+    obtain ⟨ha, rfl⟩ := ha
+    obtain ⟨hb, rfl⟩ := hb
     dsimp only
-    have has : VRs s0 as (as.map (absV s0)) := ⟨hasX, rfl⟩
-    have hbs : VRs s0 bs (bs.map (absV s0)) := ⟨hasY, rfl⟩
-    refine Sim.bindF ((hty h _).pre (by
-      rintro s - rfl; exact VR.mono hI0.wf hle1 ⟨hhX, rfl⟩))
-      fun T TX s2 hI2 hle2 hT => ?_
-    have hle02 := hle1.trans hle2
-    cases T with
-    | some t =>
-      obtain ⟨Tv, htv, rfl⟩ := hT
-      dsimp only
-      exact (sim_spineT hops hk hcv hwh as bs t Tv _ _).pre (by
-        rintro s - rfl; exact ⟨htv, has.mono hI0.wf hle02, hbs.mono hI0.wf hle02⟩)
-    | none =>
-      obtain ⟨ty, bd, inst, slots, rfl⟩ := hT
-      dsimp only
-      exact (sim_convArgs hcv as bs _ _).pre (by
-        rintro s - rfl; exact ⟨has.mono hI0.wf hle02, hbs.mono hI0.wf hle02⟩)
+    rw [List.getElem?_map, List.getElem?_map]
+    cases hp : as[j]? with
+    | none => exact Sim.pure fun _ _ _ => rfl
+    | some p =>
+      cases hq : bs[j]? with
+      | none => exact Sim.pure fun _ _ _ => rfl
+      | some q =>
+        dsimp only [Option.map_some]
+        exact (hcv p q none _ _ none).pre (by
+          rintro s - rfl
+          exact ⟨⟨ha p (List.mem_of_getElem? hp), rfl⟩, ⟨hb q (List.mem_of_getElem? hq), rfl⟩, OTR.none⟩)
 
 end
 
@@ -404,4 +351,3 @@ end NM.L2
 #print axioms NM.L2.sim_convArgs
 #print axioms NM.L2.sim_spineT
 #print axioms NM.L2.sim_headTy
-#print axioms NM.L2.sim_appRule

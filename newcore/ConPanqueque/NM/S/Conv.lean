@@ -20,8 +20,8 @@ import ConPanqueque.NM.Origin
    sides are a sort or a `∀`-closure by tag), cheap `whnf_core` of both, `lazy_delta`.
 5. on `true`: write `pos` at the query's type (an untyped entry already there would have
    answered); on `false`: write `neg` at the query's type, except that an untyped `false`
-   does not replace an entry, and nothing is written when the budget of an attempt is used up
-   (`spentS`: that `false` was not computed).  An error or "out of budget" writes nothing.
+   does not replace an entry, and it is a choice whether it is written at all (an answer given
+   because a budget was used up is not).  An error writes nothing.
 
 **Why a negative entry cannot become an acceptance.**  Every claim of every function of the
 machine that returns a verdict is a claim about `true` (`TCvFnS`, `UFnS`, `ConvFnS`,
@@ -30,9 +30,12 @@ machine that returns a verdict is a claim about `true` (`TCvFnS`, `UFnS`, `ConvF
 verdict whose `false` is evidence is `case3` ("no certificate needed"), which is not a
 conversion verdict and never reads `neg`.
 
-The `Nat` literal step of `lazy_delta` runs on a closed side only (`natClosedS`).  The arguments of two applications of one head are compared before the
-unfolding; at an abbreviation this is an attempt under a budget of rounds (`attemptS`).  A comparison made
-by inference or by ι (the oracle's `conv`: `convS`) runs without a budget.
+**Choices** (`pickS`).  The program runs some comparisons under budgets and has rules of thumb for
+which side to unfold, how far, and which rule to try first.  None of this is modelled: since the
+answer `false` carries no claim, the machine below ASKS for a number wherever the program decides
+by such means, and is sound for every answer.
+
+The `Nat` literal step of `lazy_delta` runs on a closed side only (`natClosedS`).
 
 `machineOracleS`, `machineOracleS_sound`: the knot closed, no operation abstract.
 -/
@@ -129,7 +132,7 @@ def convTS : Nat → Val → Val → Option Val → M St Bool
           getNeg a b >>= fun q =>
             if negHit q A then pure false
             else
-              (outsideS (sameCS (inferS P O env n) O.isProof (convUS n) a b) >>= fun sc =>
+              (tryS (pickS P) (sameCS (inferS P O env n) O.isProof (convUS n) a b) >>= fun sc =>
                 match sc with
                 | true => pure true
                 | false =>
@@ -141,20 +144,38 @@ def convTS : Nat → Val → Val → Option Val → M St Bool
                         whnfCoreS P O env n true b >>= fun b₁ => lazyS n a₁ b₁ A) >>= fun r =>
                 (match r with
                   | true => putPos P a b A
-                  | false => spentS >>= fun z =>
-                    if z || (A.isNone && !q.isEmpty) then pure () else putNeg P a b A) >>=
+                  | false => pickS P >>= fun z =>
+                    if decide (z ≠ 0) || (A.isNone && !q.isEmpty) then pure () else putNeg P a b A) >>=
                   fun _ => pure r
 /-- **`lazy_delta`**, one round per unit of fuel. -/
 def lazyS : Nat → Val → Val → Option Val → M St Bool
   | 0, _, _, _ => M.fail
   | n + 1, a, b, A =>
-    lazyStepS (rcS P) env (convTS n) (lazyS n) (convUS n)
-      (moreStepS (rcS P) env (convTS n) (convUS n) (whnfS P O env n) (applyAllS P O env n)
-        (inferS P O env n) (checkS P O env n) (inferIOS P O env n)) (whnfS P O env n)
-      (whnfCoreS P O env n true) (whnfCoreS P O env n false) (unfoldMS P O env n)
-      (applyAllS P O env n)
-      (headTyS (inferS P O env n) (inferIOS P O env n)) (natClosedS P O env n)
-      attemptS roundS a b A
+    lazyStepS (pickS P) (rcS P) env (convTS n) (lazyS n) (convUS n) (finS n)
+      (stuckStepS (projS n) (convTS n) (finS n) (whnfCoreS P O env n false)) (appS n)
+      (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false) (unfoldMS P O env n)
+      (applyAllS P O env n) (natClosedS P O env n) a b A
+/-- **The last rules** of `cv_lazy`. -/
+def finS : Nat → Val → Val → Option Val → M St Bool
+  | 0, _, _, _ => M.fail
+  | n + 1, a, b, A =>
+    endStepS (pickS P) (projS n) (rcS P) (convTS n) (convUS n)
+      (moreStepS (unitMemoS P) (rcS P) env (convTS n) (convUS n) (whnfS P O env n)
+        (applyAllS P O env n) (inferS P O env n) (checkS P O env n) (inferIOS P O env n))
+      (whnfS P O env n) (applyAllS P O env n)
+      (headTyS (inferS P O env n) (inferIOS P O env n)) a b A
+/-- **`app_rule`**. -/
+def appS : Nat → Val → Val → M St Bool
+  | 0, _, _ => M.fail
+  | n + 1, a, b =>
+    appRuleS (pickS P) (projS n) (rcS P) (convTS n) (whnfS P O env n)
+      (headTyS (inferS P O env n) (inferIOS P O env n)) a b
+/-- **`cv_proj`**. -/
+def projS : Nat → Name → Nat → Val → Val → M St Bool
+  | 0, _, _, _, _ => M.fail
+  | n + 1, s, i, a, b =>
+    projRuleS (pickS P) env (whnfCoreS P O env n true) (unfoldMS P O env n) (appS n) (convTS n)
+      s i a b
 /-- **The unconditional comparison**. -/
 def convUS : Nat → Val → Val → M St Bool
   | 0, _, _ => M.fail
@@ -162,8 +183,8 @@ def convUS : Nat → Val → Val → M St Bool
     convUStepS (rcS P) (convTS n) (convUS n) (inferS P O env n) (checkS P O env n) a b
 end
 
-/-- **`conv`**: the oracle's field at fuel `k`; it runs without a budget. -/
-def convS (k : Nat) (a b : Val) : M St Bool := withBurn none (convTS P O env k a b none)
+/-- **`conv`**: the oracle's field at fuel `k`. -/
+def convS (k : Nat) (a b : Val) : M St Bool := convTS P O env k a b none
 
 end Machine
 
@@ -174,19 +195,28 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
     (hO : ∀ d, O.Sound m d (St.Inv env m.M)) : ∀ n : Nat,
     (∀ d, TCvFnS m d (St.Inv env m.M) (convTS P O env n)) ∧
       (∀ d, TCvFnS m d (St.Inv env m.M) (lazyS P O env n)) ∧
-      (∀ d, UFnS m d (St.Inv env m.M) (convUS P O env n)) := by
+      (∀ d, UFnS m d (St.Inv env m.M) (convUS P O env n)) ∧
+      (∀ d, TCvFnS m d (St.Inv env m.M) (finS P O env n)) ∧
+      (∀ d a b, a.GoodAt env d → b.GoodAt env d →
+        Triple (St.Inv env m.M) (appS P O env n a b) fun r => r = true → ConvAt m.M d a.rb b.rb) ∧
+      (∀ d, PjFnS m d (St.Inv env m.M) (projS P O env n)) := by
   intro n
   induction n with
   | zero =>
-    refine ⟨fun d a b A _ _ _ => ?_, fun d a b A _ _ _ => ?_, fun d a b _ _ => ?_⟩
+    refine ⟨fun d a b A _ _ _ => ?_, fun d a b A _ _ _ => ?_, fun d a b _ _ => ?_,
+      fun d a b A _ _ _ => ?_, fun d a b _ _ => ?_, fun d s i a b _ _ => ?_⟩
     · rw [convTS]; exact Triple.fail
     · rw [lazyS]; exact Triple.fail
     · rw [convUS]; exact Triple.fail
+    · rw [finS]; exact Triple.fail
+    · rw [appS]; exact Triple.fail
+    · rw [projS]; exact Triple.fail
   | succ n ih =>
-    obtain ⟨ihT, ihL, ihU⟩ := ih
+    obtain ⟨ihT, ihL, ihU, ihF, ihA, ihP⟩ := ih
     have hmach := fun d => machineS_sound (P := P) m hin hO n d
     have hinf := inferCheckS_sound (P := P) m hin hO n
-    refine ⟨fun d a b A ha hb hA => ?_, fun d => ?_, fun d => ?_⟩
+    refine ⟨fun d a b A ha hb hA => ?_, fun d => ?_, fun d => ?_, fun d => ?_,
+      fun d a b ha hb => ?_, fun d => ?_⟩
     · rw [convTS]
       split
       · rename_i he
@@ -221,7 +251,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       -- the main computation, at every depth at which the query is in scope
       have hmain : ∀ d, (a.GoodAt env d ∧ b.GoodAt env d ∧ ∀ T, A = some T → T.GoodAt env d) →
           Triple (St.Inv env m.M)
-            (outsideS (sameCS (inferS P O env n) O.isProof (convUS P O env n) a b) >>= fun sc =>
+            (tryS (pickS P) (sameCS (inferS P O env n) O.isProof (convUS P O env n) a b) >>= fun sc =>
               match sc with
               | true => pure true
               | false =>
@@ -233,7 +263,7 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
                       whnfCoreS P O env n true b >>= fun b₁ => lazyS P O env n a₁ b₁ A)
             fun r => r = true → TcAt m.M d a.rb b.rb (A.map Val.rb) := by
         intro d ⟨ha, hb, hA⟩
-        refine Triple.bind (outsideS_spec (sameCS_sound m (hinf.1 d) (fun v hv => (hO d).isProof hv) (ihU d)
+        refine Triple.bind (tryS_spec pickS_spec (sameCS_sound m (hinf.1 d) (fun v hv => (hO d).isProof hv) (ihU d)
           ha hb)) fun sc hsc => ?_
         split
         · exact Triple.pure fun _ => (hsc rfl).tc _
@@ -253,44 +283,59 @@ theorem convS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       have hstore : Triple (St.Inv env m.M)
           (match r with
             | true => putPos P a b A
-            | false => spentS >>= fun z =>
-              if z || (A.isNone && !q.isEmpty) then pure () else putNeg P a b A)
+            | false => pickS P >>= fun z =>
+              if decide (z ≠ 0) || (A.isNone && !q.isEmpty) then pure () else putNeg P a b A)
           fun _ => True := by
         split
         · refine putPos_spec ⟨ha.toGood, hb.toGood, fun T hT => (hA T hT).toGood,
             fun d' ha' hb' hA' => hr.2 d' ⟨⟨ha.toGood, ha'⟩, ⟨hb.toGood, hb'⟩,
               fun T hT => ⟨(hA T hT).toGood, hA' T hT⟩⟩ rfl⟩
-        · refine Triple.bind spentS_spec fun z _ => ?_
+        · refine Triple.bind pickS_spec fun z _ => ?_
           split
           · exact Triple.pure trivial
           · exact putNeg_spec a b A
       exact Triple.bind hstore fun _ _ => Triple.pure hr.1
-    · rw [show lazyS P O env (n + 1) = fun a b A => lazyStepS (rcS P) env (convTS P O env n)
-        (lazyS P O env n) (convUS P O env n)
-        (moreStepS (rcS P) env (convTS P O env n) (convUS P O env n) (whnfS P O env n)
-          (applyAllS P O env n) (inferS P O env n) (checkS P O env n) (inferIOS P O env n))
-        (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false)
-        (unfoldMS P O env n)
-        (applyAllS P O env n) (headTyS (inferS P O env n) (inferIOS P O env n))
-        (natClosedS P O env n) attemptS roundS a b A from by
+    · rw [show lazyS P O env (n + 1) = fun a b A => lazyStepS (pickS P) (rcS P) env
+        (convTS P O env n) (lazyS P O env n) (convUS P O env n) (finS P O env n)
+        (stuckStepS (projS P O env n) (convTS P O env n) (finS P O env n) (whnfCoreS P O env n false))
+        (appS P O env n) (whnfS P O env n) (whnfCoreS P O env n true) (whnfCoreS P O env n false)
+        (unfoldMS P O env n) (applyAllS P O env n) (natClosedS P O env n) a b A from by
           funext a b A; rw [lazyS]]
-      exact lazyStepS_sound m hin rcS_fn ihT (ihL d) (ihU d)
-        (moreStepS_fn m rcS_fn ihT (ihU d) (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1
-          (hinf.2 d) (inferIOS_sound m hin hO n d))
+      exact lazyStepS_sound m hin pickS_spec rcS_fn ihT (ihL d) (ihU d) (ihF d)
+        (stuckStepS_sound m (ihP d) (ihT d) (ihF d) ((hmach d).2.1 false)) (ihA d)
         (fun d => (hmach d).2.2) ((hmach d).2.1 true) ((hmach d).2.1 false)
-        (unfoldMS_sound m hin hO n d) (fun d => (hmach d).1) (headTyS_fn (hinf.1 d) (inferIOS_sound m hin hO n d))
+        (unfoldMS_sound m hin hO n d) (fun d => (hmach d).1)
         (fun v o hv => natClosedS_sound m hin hO hv o)
-        (fun c Q h => attemptS_spec h) roundS_spec
     · rw [show convUS P O env (n + 1) = convUStepS (rcS P) (convTS P O env n)
         (convUS P O env n)
         (inferS P O env n) (checkS P O env n) from by funext a b; rw [convUS]]
       exact convUStepS_sound m rcS_fn ihT ihU (hinf.1 d) (hinf.2 d)
+    · rw [show finS P O env (n + 1) = endStepS (pickS P) (projS P O env n) (rcS P) (convTS P O env n)
+        (convUS P O env n)
+        (moreStepS (unitMemoS P) (rcS P) env (convTS P O env n) (convUS P O env n) (whnfS P O env n)
+          (applyAllS P O env n) (inferS P O env n) (checkS P O env n) (inferIOS P O env n))
+        (whnfS P O env n) (applyAllS P O env n)
+        (headTyS (inferS P O env n) (inferIOS P O env n)) from by funext a b A; rw [finS]]
+      exact endStepS_sound m pickS_spec (ihP d) rcS_fn ihT (ihU d)
+        (moreStepS_fn m (fun _ _ hc => unitMemoS_spec m hc) rcS_fn ihT (ihU d)
+          (fun d => (hmach d).2.2) (fun d => (hmach d).1) hinf.1
+          (hinf.2 d) (inferIOS_sound m hin hO n d))
+        (fun d => (hmach d).2.2) (fun d => (hmach d).1)
+        (headTyS_fn (hinf.1 d) (inferIOS_sound m hin hO n d))
+    · rw [appS]
+      exact appRuleS_sound m pickS_spec (ihP d) rcS_fn (ihT d) ((hmach d).2.2)
+        (headTyS_fn (hinf.1 d) (inferIOS_sound m hin hO n d)) ha hb
+    · rw [show projS P O env (n + 1) = projRuleS (pickS P) env (whnfCoreS P O env n true)
+        (unfoldMS P O env n) (appS P O env n) (convTS P O env n) from by
+          funext s i a b; rw [projS]]
+      exact projRuleS_sound m hin pickS_spec ((hmach d).2.1 true) (unfoldMS_sound m hin hO n d)
+        (ihA d) (ihT d)
 
 /-- The oracle's contract for `convS`. -/
 theorem convS_fn (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ) (k : Nat) (O : OracleS St)
     (hO : ∀ d, O.Sound m d (St.Inv env m.M)) (d : Nat) :
     ConvFnS m d (St.Inv env m.M) (convS P O env k) :=
-  fun _ _ ha hb => withBurn_spec (((convS_sound m hin hO k).1 d).conv ha hb)
+  fun _ _ ha hb => ((convS_sound m hin hO k).1 d).conv ha hb
 
 /-- **The stateful machine's oracle at fuel level `k`**: every field concrete. -/
 def machineOracleS (P : Policy) (env : Env) : Nat → OracleS St :=

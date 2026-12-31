@@ -315,18 +315,19 @@ theorem whnf_knot7 {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114])
     (hPm : ∀ i c v, Pm i c v = prepareMajor2 li (O i) (whnfCore2 (lvlOps slot) (Sx i.1) i.2 true) (whnf2 (lvlOps slot) (Sx i.1) i.2) c v)
     (hCe : ∀ j re c cj i lsj cm as ms, Ce j re c cj i lsj cm as ms =
       certs2 (lvlOps slot) (lvlInst slot) cmp j.1 (O j) (whnfCore2 (lvlOps slot) (Sx j.1) j.2 true) re c cj i lsj cm as ms)
-    (hB : ProbeOk (lvlSvc hctx hD hX slot S) T nn) (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hSu' : SuccRd (lvlSvc hctx hD hX slot S) T nn)
+    (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hSu' : SuccRd (lvlSvc hctx hD hX slot S) T nn)
     (hLe : LvsEqAt (lvlSvc hctx hD hX slot S) T cmp nn)
     (hLc : LitCtorAt (lvlSvc hctx hD hX slot S) T li nn) (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T Sb nn)
     (hI : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N →
       InferAt (lvlSvc hctx hD hX slot S) T O nn N ∧ ConvAt (lvlSvc hctx hD hX slot S) T O nn N ∧ PrfAt (lvlSvc hctx hD hX slot S) T O nn N ∧
       MajPrfAt (lvlSvc hctx hD hX slot S) T O nn N ∧ CnvAt (lvlSvc hctx hD hX slot S) T O nn N ∧ ChkAt (lvlSvc hctx hD hX slot S) T O nn N)
-    (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
+    (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N)
+    (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WfAt (lvlSvc hctx hD hX slot S) T Sx nn N → WgAt (lvlSvc hctx hD hX slot S) T Sx nn N → MwAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WnAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
-  whnf_knot6 hcmp hX1 hV hSx hSp hSu hSd hSb hO hPm hB hT hSu' hLc hLit (fun N hN h1 h2 =>
+  whnf_knot6 hcmp hX1 hV hSx hSp hSu hSd hSb hO hPm hT hSu' hLc hLit (fun N hN h1 h2 =>
     have ⟨i1, i2, i3, i4, i5, i6⟩ := hI N hN h1 h2
     ⟨i1, i2, i3, i4, certsAt_of hctx (lvlOps_ok slot) (lvlInst_ok slot) hX1 hV (fun _ _ _ N => eval_lvl hctx hD hX slot S N) hT.rd hT.recu hT.ctor hT.ctorTy
-      (instAt_lvl hctx hD hX hX1 slot S _) hLe hCe h1 i5 i6⟩) hLi
+      (instAt_lvl hctx hD hX hX1 slot S _) hLe hCe h1 i5 i6⟩) hLi hMw
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.certsAt_of

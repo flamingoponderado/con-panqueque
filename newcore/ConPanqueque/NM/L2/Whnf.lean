@@ -1,4 +1,5 @@
 import ConPanqueque.NM.L2.Tab
+import ConPanqueque.NM.L2.Mach
 
 /-!
 # NM/L2/Whnf: the knot of weak-head reduction on the flat stores
@@ -159,6 +160,16 @@ def memo2 {α : Type} (get : K (Option α)) (put : α → K Unit) (c : K α) : K
     | some r => pure r
     | none => c >>= fun r => put r >>= fun _ => pure r
 
+/-- **`memo2` with a short cut** (`memoM`). -/
+def memoM2 {α : Type} (get : K (Option α)) (put : α → K Unit) (mc : K (Option α)) (c : K α) : K α :=
+  get >>= fun o =>
+    match o with
+    | some r => pure r
+    | none => mc >>= fun o =>
+      match o with
+      | some r => memo2 get put (pure r)
+      | none => c >>= fun r => put r >>= fun _ => pure r
+
 /-- **`memo2` with a second look**: an entry that `c` has stored for the same key stays. -/
 def memoF2 {α : Type} (get : K (Option α)) (put : α → K Unit) (c : K α) : K α :=
   memo2 get put (c >>= fun r => get >>= fun o => pure (o.getD r))
@@ -195,6 +206,7 @@ structure Steps where
 section Defs
 variable (ops : AtomOps) (S : Steps)
 
+noncomputable section
 mutual
 /-- `apply_all`. -/
 def applyAll2 : Nat → Nat → List Nat → K Nat
@@ -233,7 +245,7 @@ def whnf2 : Nat → Nat → K Nat
     K.read (fun s => (rowD s v).kind) >>= fun k =>
       if whnfK k then pure v
       else
-        memo2 (getW2 v) (putW2 v)
+        memoM2 (getW2 v) (putW2 v) (mach2 (whnf2 n) v)
           (whnfCore2 n false v >>= fun e1 =>
             if e1 ≠ v then whnf2 n e1
             else
@@ -248,6 +260,8 @@ def whnf2 : Nat → Nat → K Nat
                       memo2 (getRed2 v) (putRed2 v)
                         (S.delta v >>= fun p => applyAll2 n p.1 p.2) >>=
                           fun e2 => whnf2 n e2)
+end
+
 end
 
 end Defs
@@ -283,17 +297,6 @@ structure Steps.OK (S : Steps) (env : Env) (tr : Nat → Option Snap) (O : Oracl
   delta : ∀ v X B Args, deltaStep env X = some (B, Args) →
     Sim env tr (fun s => VR s v X) (S.delta v) (putOrgs (Policy.trace tr) (orgsDelta env X))
       fun s p _ => VR s p.1 B ∧ VRs s p.2 Args
-
-theorem M.bind_assoc {σ α β γ : Type} (m : NM.M σ α) (f : α → NM.M σ β) (g : β → NM.M σ γ) :
-    (m >>= f) >>= g = m >>= fun a => f a >>= g := by
-  funext st
-  show M.bind (M.bind m f) g st = M.bind m (fun a => M.bind (f a) g) st
-  unfold M.bind
-  cases m st <;> rfl
-
-theorem Sim.eqS {α β : Type} {pre : State → Prop} {m2 : K α} {mS mS' : NM.M St β}
-    {R : State → α → β → Prop} (he : mS = mS') (h : Sim env tr pre m2 mS' R) :
-    Sim env tr pre m2 mS R := he ▸ h
 
 /-- The memo rule. -/
 theorem sim_memo {v : Nat} {X : Val} {get2 : K (Option Nat)} {put2 : Nat → K Unit} {c2 : K Nat}
@@ -360,6 +363,60 @@ theorem sim_memoF {Fx : State → Nat → Prop} {v : Nat} {X : Val} {get2 : K (O
       fun _ _ => ?_
     exact Sim.pure (by
       rintro s hI ⟨hfx', s', hI', ⟨hr, -⟩, hle'⟩; exact ⟨hr.1.mono hI'.wf hle', hfx'⟩)
+
+/-- The memo rule with a short cut. -/
+theorem sim_memoM {Fx : State → Nat → Prop} {v : Nat} {X : Val} {get2 : K (Option Nat)}
+    {put2 : Nat → K Unit} {mc2 : K (Option Nat)} {c2 : K Nat} {getS : NM.M St (Option Val)}
+    {putS : Val → NM.M St Unit} {mcS : NM.M St (Option Val)} {cS : NM.M St Val}
+    (hget : Sim env tr (fun s => VR s v X) get2 getS
+      fun s o o' => OptR s o o' ∧ ∀ r, o = some r → Fx s r)
+    (hm : Sim env tr (fun s => VR s v X) mc2 mcS
+      fun s o o' => OptR s o o' ∧ ∀ r, o = some r → Fx s r)
+    (hc : Sim env tr (fun s => VR s v X) c2 cS fun s r Y => VR s r Y ∧ (r = v ∨ Fx s r))
+    (hFx : ∀ s s' r, s.Le s' → VOK s r → Fx s r → Fx s' r)
+    (hput : ∀ r R, Sim env tr (fun s => VR s v X ∧ VR s r R ∧ (r = v ∨ Fx s r)) (put2 r)
+      (putS R) fun s _ _ => Fx s r) :
+    Sim env tr (fun s => VR s v X) (memoM2 get2 put2 mc2 c2) (memoM getS putS mcS cS)
+      fun s r Y => VR s r Y ∧ Fx s r := by
+  unfold memoM2 memoM
+  refine Sim.bind hget fun o o' =>
+    Sim.fix fun s1 hI1 ⟨⟨⟨ho, hval⟩, hfx⟩, s0, hI0, hv0, hle⟩ => ?_
+  subst ho
+  have hv1 := hv0.mono hI0.wf hle
+  cases o with
+  | some r => exact Sim.pure (by rintro s hI rfl; exact ⟨⟨hval r rfl, rfl⟩, hfx r rfl⟩)
+  | none =>
+    refine Sim.bind (hm.pre (by rintro s hI rfl; exact hv1)) fun o o' =>
+      Sim.fix fun s2 hI2 ⟨⟨⟨ho, hval⟩, hfx⟩, s0', hI0', hv0', hle'⟩ => ?_
+    subst ho
+    rw [hv0'] at hI0' hle'
+    have hv2 := hv1.mono hI0'.wf hle'
+    cases o with
+    | some r =>
+      show Sim env tr _ (memo2 get2 put2 (Pure.pure r)) (memo getS putS (Pure.pure (absV s2 r))) _
+      unfold memo2 memo
+      refine Sim.bind (hget.pre (by rintro s hI rfl; exact hv2)) fun o o' =>
+        Sim.fix fun s3 hI3 ⟨⟨⟨ho, hval3⟩, hfx3⟩, s0'', hI0', hv0', hle'⟩ => ?_
+      subst ho
+      rw [hv0'] at hI0' hle'
+      cases o with
+      | some r => exact Sim.pure (by rintro s hI rfl; exact ⟨⟨hval3 r rfl, rfl⟩, hfx3 r rfl⟩)
+      | none =>
+        have hr : VR s3 r (absV s2 r) := VR.mono hI0'.wf hle' ⟨hval r rfl, rfl⟩
+        have hf : Fx s3 r := hFx _ _ _ hle' (hval r rfl) (hfx r rfl)
+        refine Sim.bind (R := fun s r' R => s = s3 ∧ r' = r ∧ R = absV s2 r) (Sim.pure fun s _ h => ⟨h, rfl, rfl⟩)
+          fun r' R => Sim.fix fun s4 hI4 ⟨⟨h4, hr', hR⟩, _⟩ => ?_
+        subst h4 hr' hR
+        refine Sim.bind ((hput r' (absV s2 r')).pre (by rintro s hI rfl; exact ⟨hv2.mono hI0'.wf hle', hr, .inr hf⟩))
+          fun _ _ => ?_
+        exact Sim.pure (by rintro s hI ⟨hfx', s', hI', rfl, hle''⟩; exact ⟨hr.mono hI'.wf hle'', hfx'⟩)
+    | none =>
+      refine Sim.bind (hc.pre (by rintro s hI rfl; exact hv2)) fun r R => ?_
+      refine Sim.bind ((hput r R).pre (by
+        rintro s hI ⟨hr, s', hI', hs, hl⟩; subst hs; exact ⟨hv2.mono hI'.wf hl, hr.1, hr.2⟩))
+        fun _ _ => ?_
+      exact Sim.pure (by
+        rintro s hI ⟨hfx', s', hI', ⟨hr, -⟩, hle'⟩; exact ⟨hr.1.mono hI'.wf hle', hfx'⟩)
 
 /-- The force of a thunk head. -/
 theorem sim_force {w2 : Nat → K Nat} {wS : Val → NM.M St Val} (h : RedSim env tr w2 wS) :
@@ -579,7 +636,8 @@ theorem knot_simF (hops : ops.OK) (hk : ops.KeepsInj) (hS : S.OK env tr O) : ∀
         simp only [↓reduceIte]; exact Sim.pure (by rintro s hI rfl; exact ⟨hp0, .inl hw⟩)
       | false =>
         simp only [Bool.false_eq_true, ↓reduceIte]
-        refine (sim_memoF sim_getW ?_ fun r R => sim_putW).pre (by rintro s hI rfl; exact hp0)
+        refine (sim_memoM sim_getW (sim_mach fun v X => (ihH v X).weaken (fun _ _ h => h) fun _ _ _ _ _ => trivial) ?_
+          (fun _ _ _ hle hv h => h.mono hle hv.2) fun r R => sim_putW).pre (by rintro s hI rfl; exact hp0)
         refine Sim.bind (ihW' false v X) fun e1 E1 => ?_
         refine Sim.fix fun s1 hI1 ⟨he1, s0', hI0', hv0', hle⟩ => ?_
         have hv1 := hv0'.mono hI0'.wf hle
@@ -653,7 +711,7 @@ theorem whnfS_fix {P : Policy} {n : Nat} {W : Val} {t : St}
     · obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
       rw [whnfS]
       simp only [ht, Bool.false_eq_true, ↓reduceIte]
-      unfold memo
+      unfold memoM
       show M.bind (getW W) _ t = _
       unfold M.bind getW
       simp only [h]

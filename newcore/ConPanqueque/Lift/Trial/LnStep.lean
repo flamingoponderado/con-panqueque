@@ -45,7 +45,7 @@ section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {A : Atoms} {env : Env} {cnt : Nat} {ps ps' : Nat → List W} {n P n' P' : Nat} {sl : Nat → W} {hn : Nat}
 
 /-- **What an inline constructor reads of a part.** -/
-structure Part (C : Ctx) (m : W → W) (A : Atoms) (env : Env) (ps : Nat → List W) (n : Nat) (N : W) (t : Expr) (kt : Nat) (fl M : W) (i : Nat) (c : W) : Prop where
+structure Part (C : Ctx) (m : W → W) (A : Atoms) (env : Env) (ps : Nat → List W) (n : Nat) (N : W) (t : Expr) (kt : Nat) (fl M Fr : W) (i : Nat) (c : W) : Prop where
   lo : 2 ^ 31 ≤ N.toNat
   k13 : kt ≤ 13
   wd : ld64 C m (N <<< (4 : Nat) + 8) = some (m (w1A N))
@@ -53,18 +53,18 @@ structure Part (C : Ctx) (m : W → W) (A : Atoms) (env : Env) (ps : Nat → Lis
   c32 : c.toNat < 2 ^ 32
   tg : ld8 C m (N <<< (4 : Nat) + 12) = some (nw kt)
   hd : ld32 C m (N <<< (4 : Nat) + 8) = some c
-  msk : MW C m N M
+  msk : MW C m N M Fr
   il : i < n
   id : ld32 C m (110595407872 + N <<< (2 : Nat)) = some (nw i)
-  val : NVal A env (ps i) t fl (NM.rng t) M
+  val : NVal A env (ps i) t fl (NM.rng t) M Fr
 
-theorem NdE.part (hA : DomAll C) {m : W → W} {B : Nat} (h : NdE C m A env B ps n P) {N : W} {t : Expr} (hd : Den C m A B N t) : ∃ kt fl M i c, Part C m A env ps n N t kt fl M i c := by
-  obtain ⟨⟨fl, f1, f2⟩, ⟨w, w1, w2⟩, ⟨M, m1, m2⟩, ⟨i, i1, i2, i3⟩⟩ := h.all N t hd
+theorem NdE.part (hA : DomAll C) {m : W → W} {B : Nat} (h : NdE C m A env B ps n P) {N : W} {t : Expr} (hd : Den C m A B N t) : ∃ kt fl M Fr i c, Part C m A env ps n N t kt fl M Fr i c := by
+  obtain ⟨⟨fl, f1, f2⟩, ⟨w, w1, w2⟩, ⟨M, Fr, m1, m2⟩, ⟨i, i1, i2, i3⟩⟩ := h.all N t hd
   obtain ⟨k, _, _, c, r, hk, -⟩ := hd.view
   obtain ⟨g1, g2⟩ := wd_of hA r f1 w1 w2
   have := (node_ad (N := N) r.hi).2 8 (by decide)
   rw [show (8 : W).toNat = 8 from rfl] at this
-  exact ⟨k, fl, M, i, c, r.lo, hk, g1, g2, ld32_lt (by omega) r.c, r.tg, r.c, m1, i1, i2, ⟨f2, rfl, m2, i3⟩⟩
+  exact ⟨k, fl, M, Fr, i, c, r.lo, hk, g1, g2, ld32_lt (by omega) r.c, r.tg, r.c, m1, i1, i2, ⟨f2, rfl, m2, i3⟩⟩
 
 /-- The slot is not that of a counter. -/
 theorem mid_writes (hA : DomAll C) {m : W → W} (h : NdS C m sl cnt hn) (c27 : cnt < 2 ^ 27) {i ix : Nat} (hi : i < 2 ^ 30) {ky : W × W} (hj : path ky hn ix < 2 ^ 29) (a b : W) :
@@ -114,11 +114,11 @@ theorem mid_writes (hA : DomAll C) {m : W → W} (h : NdS C m sl cnt hn) (c27 : 
       exact g q (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) q3 (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (by unfold InT; omega)
 
 /-- The word of a mask: narrow, or with a number. -/
-theorem MW.two (hA : DomAll C) {m : W → W} {N M : W} (h : MW C m N M) (hw : WmN m) : ∃ w, ld32 C m (N <<< (2 : Nat)) = some w ∧
+theorem MW.two (hA : DomAll C) {m : W → W} {N M F : W} (h : MW C m N M F) (hw : WmN m) : ∃ w, ld32 C m (N <<< (2 : Nat)) = some w ∧
     ((M.toNat < 2 ^ 31 ∧ w = M) ∨ (2 ^ 31 ≤ w.toNat ∧ w.toNat < 2 ^ 32 ∧ 2147483647 < w ∧ ld64 C m (140660178944 + (w >>> (1 : Nat) &&& 536870911) <<< (3 : Nat)) = some M ∧
       2 ^ 31 ≤ M.toNat ∧ ∃ k, k < (m 68719476840).toNat ∧ w = wide k M ∧ m (wA k) = M)) := by
-  obtain ⟨w, h1, h2⟩ := h
-  refine ⟨w, h1, h2.imp id fun ⟨a, k, k1, k2, k3⟩ => ?_⟩
+  obtain ⟨-, -, w, h1, h2⟩ := h
+  refine ⟨w, h1, h2.imp id fun ⟨a, k, k1, k2, k3, _⟩ => ?_⟩
   unfold WmN at hw
   obtain ⟨r1, r2, r3, -, -⟩ := wide_rd (k := k) (by omega) M
   have a1 := wA_nat (k := k) (by omega)
@@ -129,10 +129,18 @@ theorem MW.two (hA : DomAll C) {m : W → W} {N M : W} (h : MW C m N M) (hw : Wm
   show ld64 C m (wA k) = _
   rw [ld64_dom (hA _ (by omega) (by omega) (by omega)), k3]
 
+/-- The smaller of two bounds goes with both masks. -/
+theorem fcut_min {M1 M2 F1 F2 F : W} (h1 : M1.toNat < 2 ^ 63 → F1 = 4294967295) (h2 : M2.toNat < 2 ^ 63 → F2 = 4294967295) (e : F.toNat = min F1.toNat F2.toNat) : Fcut (M1 ||| M2) F (min F1.toNat F2.toNat) := by
+  refine ⟨fun _ => e, fun q => ?_⟩
+  have o1 := Nat.left_le_or (n := M1.toNat) (m := M2.toNat); have o2 := Nat.right_le_or (n := M1.toNat) (m := M2.toNat)
+  rw [BitVec.toNat_or] at q
+  rw [h1 (by omega), h2 (by omega)] at e
+  exact BitVec.eq_of_toNat_eq (by rw [e]; rfl)
+
 set_option maxHeartbeats 1600000 in
 /-- **`fe_app_wide`.** -/
-theorem app_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N f a Mf Ma : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hw : WmN s.mem) (hf : MW C s.mem f Mf) (ha : MW C s.mem a Ma) :
-    wp (Nm.l_fe_app_wide C N f a) (fun _ s' => MRes C N (Mf ||| Ma) s s') X s := by
+theorem app_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N f a Mf Ma Ff Fa : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hw : WmN s.mem) (hf : MW C s.mem f Mf Ff) (ha : MW C s.mem a Ma Fa) :
+    wp (Nm.l_fe_app_wide C N f a) (fun _ s' => ∃ Fr, Fcut (Mf ||| Ma) Fr (min Ff.toNat Fa.toNat) ∧ MRes C N (Mf ||| Ma) Fr s s') X s := by
   obtain ⟨wf, f1, f2⟩ := hf.two hA hw
   obtain ⟨wa, a1, a2⟩ := ha.two hA hw
   dsimp only [Nm.l_fe_app_wide, Nm.s_fe_app_wide]
@@ -158,36 +166,28 @@ theorem app_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s 
   rintro vs s2 ⟨rfl, m2, g2⟩
   clear m1 g1
   nrm
-  refine wp_popS ?_
-  -- the mask of a part is that of both
-  have reuse : ∀ (s3 : St σ) (w M : W) (R : List W), Still s s3 → Mf ||| Ma = M → 2147483647 < w →
-      ((M.toNat < 2 ^ 31 ∧ w = M) ∨ (2 ^ 31 ≤ w.toNat ∧ w.toNat < 2 ^ 32 ∧ 2147483647 < w ∧ ld64 C s.mem (140660178944 + (w >>> (1 : Nat) &&& 536870911) <<< (3 : Nat)) = some M ∧
-        2 ^ 31 ≤ M.toNat ∧ ∃ k, k < (s.mem 68719476840).toNat ∧ w = wide k M ∧ s.mem (wA k) = M)) →
-      ∀ Q : SR → St σ → Prop, (∀ s', MRes C N (Mf ||| Ma) s s' → Q (.retv 0) s') → wp (PM.upd (fun x_1 => st32 C x_1 (N <<< (2 : Nat)) w) (PM.pure (SR.retv 0))) Q X s3 := by
-    intro s3 w M R ⟨m3, g3⟩ e gw hh Q hQ
-    rcases hh with ⟨q1, rfl⟩ | ⟨-, q1, -, -, q2, k, k1, k2, k3⟩
-    · rw [BitVec.lt_def, show (2147483647 : W).toNat = 2 ^ 31 - 1 from rfl] at gw; omega
-    · obtain ⟨m', e1, e2⟩ := mst (C := C) (w := w) (M := M) hA h1 h2 q1 hw (.inr ⟨q2, k, k1, k2, k3⟩)
-      refine wp_upd (m := m') (by show st32 C s3.mem _ _ = _; rw [m3]; exact e1) (wp_pure (hQ _ ?_))
-      rw [e, show (⟨m', s3.clock, s3.ffi⟩ : St σ) = ⟨m', s3.clock, s.ffi⟩ by rw [g3]]
-      exact e2 _
-  refine wp_seqI (fun vs s3 => vs = [Mf ||| Ma, Ma, Mf, wa, wf, N, f, a] ∧ Still s s3) ?_ ?_
-  · refine wp_ite (fun g => wp_ite (fun g2 => ?_) fun g2 => wp_pure ⟨rfl, m2, by assumption⟩) fun g => wp_pure ⟨rfl, m2, by assumption⟩
-    exact reuse s2 wf Mf [] ⟨m2, by assumption⟩ g g2 f2 _ fun s' q => q
-  rintro vs s3 ⟨rfl, m3, g3⟩
+  refine wp_popS (wp_call ((nd_far_wp (s := s2.dec) (M := Mf) (F := Ff) (by show WmN s2.mem; rw [m2]; exact hw) (by show MW C s2.mem _ _ _; rw [m2]; exact hf)).imp ?_ fun _ _ _ x => wp_throw x))
+  rintro _ s3 ⟨q3, m3, g3⟩
+  have q3 := q3.symm; subst q3
+  have m3 : s3.mem = s.mem := m3.trans m2
+  have g3 : s3.ffi = s.ffi := g3.trans g2
+  refine wp_popS (wp_call ((nd_far_wp (s := s3.dec) (M := Ma) (F := Fa) (by show WmN s3.mem; rw [m3]; exact hw) (by show MW C s3.mem _ _ _; rw [m3]; exact ha)).imp ?_ fun _ _ _ x => wp_throw x))
+  rintro _ s4 ⟨q4, m4, g4⟩
+  have q4 := q4.symm; subst q4
+  have m4 : s4.mem = s.mem := m4.trans m3
+  have g4 : s4.ffi = s.ffi := g4.trans g3
+  refine wp_popS (wp_seqI (fun vs s5 => ∃ x Fr, vs = [x, Fr, Mf ||| Ma, Ma, Mf, wa, wf, N, f, a] ∧ Fr.toNat = min Ff.toNat Fa.toNat ∧ Still s s5) ?_ ?_)
+  · refine wp_ite (fun g => wp_pure ⟨_, _, rfl, ?_, m4, g4⟩) fun g => wp_pure ⟨_, _, rfl, ?_, m4, g4⟩ <;> (rw [BitVec.lt_def] at g; omega)
+  rintro vs s5 ⟨x, Fr, rfl, eF, m5, g5⟩
   nrm
-  refine wp_seqI (fun vs s3 => vs = [Mf ||| Ma, Ma, Mf, wa, wf, N, f, a] ∧ Still s s3) ?_ ?_
-  · refine wp_ite (fun g => wp_ite (fun g2 => ?_) fun g2 => wp_pure ⟨rfl, m3, g3⟩) fun g => wp_pure ⟨rfl, m3, g3⟩
-    exact reuse s3 wa Ma [] ⟨m3, g3⟩ g g2 a2 _ fun s' q => q
-  rintro vs s4 ⟨rfl, m4, g4⟩
-  nrm
-  refine wp_call ((nd_setmask_wp (s := s4.dec) hA hX h1 h2 (by show WmN s4.mem; rw [m4]; exact hw) (.inl rfl) (.inl rfl) (.inl rfl)).imp ?_ fun _ _ _ x => wp_throw x)
-  intro _ s5 r
+  have cF := fcut_min hf.1 ha.1 eF
+  refine wp_call ((nd_setmask_wp (s := s5.dec) hA hX ⟨cF.2, by have := hf.2.1; omega⟩ h1 h2 (by show WmN s5.mem; rw [m5]; exact hw) (.inr ⟨Mf, Ff, by show MW C s5.mem _ _ _; rw [m5]; exact hf⟩) (.inr ⟨Ma, Fa, by show MW C s5.mem _ _ _; rw [m5]; exact ha⟩) (.inl rfl)).imp ?_ fun _ _ _ x => wp_throw x)
+  intro _ s6 r
   refine wp_pure ?_
-  show MRes C N _ s s5
-  have m4' : s4.dec.mem = s.mem := m4
-  have g4' : s4.dec.ffi = s.ffi := g4
-  exact ⟨r.ffi.trans g4', r.mw, fun N' M' n1 n2 n3 hh => r.old N' M' n1 n2 n3 (by rw [m4']; exact hh), by have := r.fr; rw [m4'] at this; exact this, r.n⟩
+  show ∃ Fr, _ ∧ MRes C N _ Fr s s6
+  have m4' : s5.dec.mem = s.mem := m5
+  have g4' : s5.dec.ffi = s.ffi := g5
+  exact ⟨Fr, cF, r.ffi.trans g4', r.mw, fun N' M' F' n1 n2 n3 hh => r.old N' M' F' n1 n2 n3 (by rw [m4']; exact hh), by have := r.fr; rw [m4'] at this; exact this, r.n⟩
 end
 end ConPanqueque.Lift.Nd
 #print axioms ConPanqueque.Lift.Nd.mid_writes

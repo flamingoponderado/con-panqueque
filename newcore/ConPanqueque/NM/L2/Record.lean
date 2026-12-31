@@ -239,7 +239,7 @@ theorem sim_engineTy {j n : Nat} {inf2 : Nat → Nat → K (T2 × Pend2)}
 /-- **A state with empty caches is related to the empty L1 tables**, at any clock. -/
 theorem TRel.fresh {s : State} (hc : s.c = {}) (hct : CtOK env s) (c : Nat) :
     TRel env s { clk := c } := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, hct, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, rfl, ?_, ?_⟩⟩⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, hct, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, rfl, ?_, ?_⟩⟩⟩ <;>
     simp [hc, absOrg]
 
 theorem St.Sub.fresh (c : Nat) (st : St) : St.Sub { clk := c } st := by
@@ -253,10 +253,10 @@ section Top
 variable (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp)
 
 /-- **The cells `nm_check` resets after `nm_boundary`** (`14_cv.pk:542-543` at nm-pancake
-4b647de: `st G_FUEL, NOFUEL; st G_SIPN, 0;`): no probe budget, an empty in-progress stack.  (The
-other three, `G_SS`, `G_CHEAP`, `G_LSPN`, have no cell in L2a.) -/
+4b647de: `st G_SIPN, 0;`): an empty in-progress stack.  (The budgets and `G_SS`, `G_CHEAP`, `G_LSPN` have
+no cell in L2a.) -/
 def recStart (s : State) : State :=
-  setT (fun t => { t with sip := [] }) (setT (fun t => { t with burn := none }) s)
+  setT (fun t => { t with sip := [] }) s
 
 /-- **One theorem (`isThm`) or definition record accepted by the flat machine**, from the state
 `s` to the state `s'`, with the snapshot segment `seg` of its run: the model-free guards of the
@@ -268,7 +268,7 @@ boundary before the record left (`Bnd`). -/
 def Rec2 (env : Env) (s s' : State) (cv : ConstantVal) (value : Expr) (isThm : Bool)
     (seg : List Snap) : Prop :=
   (headerB env cv && valueB env cv value) = true ∧
-    ∃ (tn vn k j n : Nat),
+    ∃ (tn vn k j n : Nat) (hh : List Hint),
       CtOK env s ∧ NR s tn cv.type ∧ NR s vn value ∧
         engineRecord2 ops cmp k
           (infer2 ops lo (leaf2 ops lo)
@@ -285,13 +285,13 @@ def Rec2 (env : Env) (s s' : State) (cv : ConstantVal) (value : Expr) (isThm : B
               (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j))
             ((partsOf ops io li lo cmp k).arms
               (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j)) k (n + 1))
-          tn vn isThm (recStart s) = .ok true s' seg
+          tn vn isThm (recStart s) hh = .ok true s' seg
 
 /-- **An axiom's type accepted by the flat machine**: a closed term of the environment, whose sort
 is inferred from the start of a judgement. -/
 def Ty2 (env : Env) (s s' : State) (ty : Expr) (seg : List Snap) : Prop :=
   tyB env ty = true ∧
-    ∃ (tn k j n l : Nat), CtOK env s ∧ NR s tn ty ∧
+    ∃ (tn k j n l : Nat) (hh : List Hint), CtOK env s ∧ NR s tn ty ∧
       engineTy2
         (infer2 ops lo (leaf2 ops lo)
           (orcOf ops io li (partsOf ops io li lo cmp k) k
@@ -302,7 +302,7 @@ def Ty2 (env : Env) (s s' : State) (ty : Expr) (seg : List Snap) : Prop :=
           (steps ops io li
             ((partsOf ops io li lo cmp k).sub
               (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j)) k) n)
-        tn (recStart s) = .ok l s' seg
+        tn (recStart s) hh = .ok l s' seg
 
 end Top
 
@@ -403,19 +403,18 @@ theorem qry {α β : Type} {c2 : K α} {cS : (Nat → Option Snap) → NM.M St �
     {Qs : (Nat → Option Snap) → (m : EnvModel V env) → β → Prop} {R : State → α → β → Prop} {a : α}
     {seg : List Snap} (hct : CtOK env s)
     (hsim : ∀ tr, Sim env tr (fun x => x = recStart s) c2 (cS tr) R)
-    (heng : ∀ tr, EngineS V env (cS tr) (Qs tr)) (hrun : c2 (recStart s) = .ok a s' seg)
+    (heng : ∀ tr, EngineS V env (cS tr) (Qs tr)) {hh : List Hint} (hrun : c2 (recStart s) hh = .ok a s' seg)
     (hP : ∀ tr m b, OffBase env m.M → R s' a b → Qs tr m b → P m) :
     QP2 V env s s' [seg] P := fun tr t hag hC => by
   rw [show [seg].flatten = seg by simp] at hag ⊢
   obtain ⟨hI, env₀, he, hT⟩ := hC
-  obtain ⟨hIb, -⟩ := hI.setBurn none
-  obtain ⟨hIs, -⟩ := hIb.setSip [] (fun _ hp => nomatch hp)
-  have hTs : TRel env (recStart s) { t with burn := none, sip := [] } :=
-    (((hT.envLe he).rel hct).setBurn none).setSip [] [] rfl
-  have h1 := hsim tr (recStart s) { t with burn := none, sip := [] } hIs rfl hTs
+  obtain ⟨hIs, -⟩ := hI.setSip [] (fun _ hp => nomatch hp)
+  have hTs : TRel env (recStart s) { t with sip := [] } :=
+    ((hT.envLe he).rel hct).setSip [] [] rfl
+  have h1 := hsim tr hh (recStart s) { t with sip := [] } hIs rfl hTs
   rw [hrun] at h1
   obtain ⟨hI', -, b, t', hS, hT', hclk, hR⟩ := h1 hag
-  have hsub : St.Sub { t with burn := none, sip := [] } t :=
+  have hsub : St.Sub { t with sip := [] } t :=
     ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
       fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
   exact ⟨t', fun m hoff hinv => have ⟨q, i⟩ := EngineS.qryP hsub (heng tr) hS m hoff hinv
@@ -430,7 +429,7 @@ def Oth2 (V : Type w) [SetTheory V] (env : Env) (s : State) (d : Declaration) (e
 /-- **An accepted record of the flat machine is an accepted record of L1's stateful machine**:
 from a state related to the L1 tables `t` (`Inv`, `TRelN`), under the policy of any trace that
 names the record's snapshots from the clock of `t` on; the L1 record starts from `t` with the
-budget cleared and the in-progress stack emptied (a part of `t`: `St.Sub` reads neither); the
+in-progress stack emptied (a part of `t`: `St.Sub` does not read it); the
 state it leaves is related to the L1 tables the record leaves. -/
 theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK)
     (hcmp : cmp.OK) {env : Env} {s s' : State} {cv : ConstantVal}
@@ -441,11 +440,10 @@ theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
       ∃ t₁ j n st', t₁.Sub t ∧ t₁.clk = t.clk ∧
         checkRecordS (Policy.trace tr) env j n t₁ cv value isThm = some st' ∧
         st'.clk = t.clk + seg.length ∧ Inv s' ∧ TRelN env s' st' := by
-  obtain ⟨hg, tn, vn, k, j, n, hct, hnt, hnv, hrun⟩ := h
-  obtain ⟨hIb, -⟩ := hI.setBurn none
-  obtain ⟨hIs, -⟩ := hIb.setSip [] (fun _ hp => nomatch hp)
-  have hTs : TRel env (recStart s) { t with burn := none, sip := [] } :=
-    ((hT.rel hct).setBurn none).setSip [] [] rfl
+  obtain ⟨hg, tn, vn, k, j, n, hh, hct, hnt, hnv, hrun⟩ := h
+  obtain ⟨hIs, -⟩ := hI.setSip [] (fun _ hp => nomatch hp)
+  have hTs : TRel env (recStart s) { t with sip := [] } :=
+    (hT.rel hct).setSip [] [] rfl
   have hPP := partsOf_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hcmp
   have ho := tower_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hPP j
   have hSb := hPP.sub _ _ ho
@@ -456,11 +454,11 @@ theorem rec2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
     (knot_simF' hops hk hio hli hSb k n).2.2.red
     (knot2_tower (k := k) hops hk hio hli hlo hPP j (n + 1)).2
     (headerB_sound hg'.1).closed (valueB_sound hg'.2).closed tn vn isThm
-    (recStart s) { t with burn := none, sip := [] } hIs ⟨hnt, hnv⟩ hTs
+    hh (recStart s) { t with sip := [] } hIs ⟨hnt, hnv⟩ hTs
   rw [hrun] at hsim
   obtain ⟨hI', -, b, t', hS, hT', hclk, hb⟩ := hsim hag
   obtain rfl : b = true := hb
-  refine ⟨headerB_sound hg'.1, { t with burn := none, sip := [] }, j, n, t',
+  refine ⟨headerB_sound hg'.1, { t with sip := [] }, j, n, t',
     ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
       fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩, rfl, ?_, hclk, hI', hT'.toN⟩
   unfold checkRecordS
@@ -475,21 +473,20 @@ theorem ty2_run (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) 
     ∃ t₁ j n st', t₁.Sub t ∧ t₁.clk = t.clk ∧
         checkTypeS (Policy.trace tr) env j n t₁ ty = some st' ∧
         st'.clk = t.clk + seg.length ∧ Inv s' ∧ TRelN env s' st' := by
-  obtain ⟨hg, tn, k, j, n, l, hct, hnt, hrun⟩ := h
-  obtain ⟨hIb, -⟩ := hI.setBurn none
-  obtain ⟨hIs, -⟩ := hIb.setSip [] (fun _ hp => nomatch hp)
-  have hTs : TRel env (recStart s) { t with burn := none, sip := [] } :=
-    ((hT.rel hct).setBurn none).setSip [] [] rfl
+  obtain ⟨hg, tn, k, j, n, l, hh, hct, hnt, hrun⟩ := h
+  obtain ⟨hIs, -⟩ := hI.setSip [] (fun _ hp => nomatch hp)
+  have hTs : TRel env (recStart s) { t with sip := [] } :=
+    (hT.rel hct).setSip [] [] rfl
   have hPP := partsOf_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hcmp
   have ho := tower_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hPP j
   have hSb := hPP.sub _ _ ho
   have hsim := sim_engineTy (env := env) (tr := tr) (j := j) (n := n)
     (knot2_tower (k := k) hops hk hio hli hlo hPP j n).1
     (knot_simF' hops hk hio hli hSb k n).2.2.red (tyB_sound hg).1 tn
-    (recStart s) { t with burn := none, sip := [] } hIs hnt hTs
+    hh (recStart s) { t with sip := [] } hIs hnt hTs
   rw [hrun] at hsim
   obtain ⟨hI', -, b, t', hS, hT', hclk, -⟩ := hsim hag
-  refine ⟨{ t with burn := none, sip := [] }, j, n, t',
+  refine ⟨{ t with sip := [] }, j, n, t',
     ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
       fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩, rfl, ?_, hclk, hI', hT'.toN⟩
   unfold checkTypeS

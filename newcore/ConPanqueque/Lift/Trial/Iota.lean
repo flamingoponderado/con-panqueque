@@ -323,7 +323,7 @@ set_option maxHeartbeats 4000000 in
 theorem iota_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hio : io.OK) (hV : EnvN L)
     (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
     (hSb : ∀ i : Nat × Nat, (Sb i.1).iota (whnfCore2 ops (Sx i.1) i.2 true) (whnf2 ops (Sx i.1) i.2) = NM.L2.iota2 ops io i.1 (O i) (Pm i) (Ce i))
-    (hB : ProbeOk L T nn) (hCt : CtRd L T nn) (hRc : RecRd L T nn IP) (hCr : CtorRd L T nn) (hIn : InstAt L io IP) (hPar : ParAt L) (hLl : LlAt L)
+    (hCt : CtRd L T nn) (hRc : RecRd L T nn IP) (hCr : CtorRd L T nn) (hIn : InstAt L io IP) (hPar : ParAt L) (hLl : LlAt L)
     (hlp : io.lparams = lparOps ops) {N : Nat} (hW : WhAt L T Sx nn N) (h2 : PrepAt L T Pm nn N) (h3 : Case3At L T O nn N) (h4 : CertsAt L T Ce nn N) :
     IotaAt L T Sx Sb nn N := by
   intro ty b s I fs v hd c ls as hN h hv hvr hhr hk6

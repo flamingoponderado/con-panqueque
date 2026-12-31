@@ -179,14 +179,6 @@ theorem etaFabT_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L
   unfold fabEtaM
   rw [e4]; exact k1
 
-/-- Two runs of the same thing agree. -/
-theorem Runs.uniq {α : Type} {k : Nat × Nat → K α} {a a' : α} {fs' fs'' : NM.L2.State} (h : Runs k fs a fs') (h' : Runs k fs a' fs'') : a' = a ∧ fs'' = fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  obtain ⟨N', seg', h'⟩ := h'
-  have e := (h (N + N', N + N') (Nat.le_add_right _ _) (Nat.le_add_right _ _)).symm.trans (h' (N + N', N + N') (Nat.le_add_left _ _) (Nat.le_add_left _ _))
-  injection e with e1 e2 _
-  exact ⟨e1.symm, e2.symm⟩
-
 set_option maxHeartbeats 2000000 in
 /-- **The η rescue after the tests on the table** is `rescueEta2`. -/
 theorem etaGo_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
@@ -219,7 +211,7 @@ theorem etaGo_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
   have htb2 : (fs2.ct t).tbl = some (tc, np, nf, nl) := by rw [ect]; exact htb
   -- a `∀` is its own normal form, and its head is no constant
   have hpi : rt.kind = 6 → tmaj = tm ∧ fs2 = fs1 := fun e => by
-    refine Runs.uniq (runs_wn_val (ops := ops) (St := Sx) ?_) b1
+    refine Runs.det b1 (runs0_wn_val (ops := ops) (St := Sx) ?_)
     rw [NM.L2.rowD_of hrt, e]; rfl
   have b1' : Runs (fun i => Wh i tm) fs1 tmaj fs2 := b1.eq fun i => by rw [hWh]
   have run : ∀ {r fs'}, rt.kind ≠ 6 → Runs (fun _ => etaRest major ctor t tmaj) fs2 r fs' → Runs (fun i => rescueEta2 (O i) (Wh i) major ctor t) fs r fs' := fun hne q =>

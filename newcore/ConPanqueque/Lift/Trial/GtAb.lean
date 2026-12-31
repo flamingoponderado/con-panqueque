@@ -338,6 +338,7 @@ theorem Fd_xo_absr (hctx : CtxOK C Nm.prog Nm.exns) (a b c e : W) : Fd (σ := σ
 
 theorem Fd_goAbs (a b : W) : Fd (σ := σ) C Nm.prog (nm [120, 111, 95, 97, 98, 115, 114, 95, 103, 111]) [a, b] = goAbs C a b := rfl
 
+set_option maxRecDepth 4000 in
 /-- **`xo_absr`** is `Expr.abstractRange`. -/
 theorem xo_absr_wp (hz : ∀ q, XaW q → Z q) (hdk : d + k ≤ 2 ^ 30) {N c : W} {t : Expr} (h : Blt V Z (And2 R XoT) Q0 P L s') (hm : (N, t) ∈ L) :
     wp (Nm.l_xo_absr C N (nw d) (nw k) c) (fun w s2 => Blt V Z (And2 R XoT) Q0 P ((w, t.abstractRange d k c.toNat) :: L) s2) X s' := by

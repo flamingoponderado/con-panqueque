@@ -48,7 +48,6 @@ theorem FyOwn.sep {q : W} (h : FyOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q �
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 := GSS_nat; have e6 := GEP_nat
   refine ⟨?_, fun c => ?_, ?_, ?_, fun c => by unfold AreaCt at c; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega,
     fun c => by have := c.num; omega, fun c => by have := c.num; omega⟩
@@ -67,9 +66,9 @@ theorem FyOwn.sep {q : W} (h : FyOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q �
     · unfold AreaFC at c; omega
     · omega
     · unfold T64.Own at c; omega
-  · rintro (c | c | rfl) <;> omega
+  · rintro (c | c | c) <;> omega
 
-theorem FyOwn.out {q : W} (h : FyOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL :=
+theorem FyOwn.out {q : W} (h : FyOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q :=
   ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, fun e => h.sep.2.2.2.1 (.inr (.inr e))⟩
 
 theorem layTYO {C : Ctx} (hD : DomL C) : T64.Lay C nTYO.d nTYO.p 26 := lay16 hD.reg (by decide)
@@ -289,7 +288,7 @@ structure FyRep (C : Ctx) (g : Gh) (m : W → W) (I : IdMap) (fs : State) (e : L
   node : ∀ n f, n < fs.nodes.size → f < fs.frames.size → g.ty f n = optT I (NM.assoc (.node n f) fs.c.t.tyf)
   org : OrgRep C m I (e ++ fs.c.t.tyf)
   /-- no node has the word that marks a value's key -/
-  nhi : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 32 - 1
+  nhi : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27
 
 section
 variable {C : Ctx} {g g' : Gh} {m m' : W → W} {I I' : IdMap} {fs fs' : State} {e : List (TKey × (T2 × Pend2))}

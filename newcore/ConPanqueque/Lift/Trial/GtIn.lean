@@ -140,6 +140,7 @@ theorem CfgTab.anew {m m' : W → W} {φ φ' : HolFfiState σ} {a a' : Atoms} {c
   · exact ec (by unfold AreaCf; decide) h.strO
   · exact ec (by unfold AreaCf; decide) h.nat
   · rw [hn]; exact h.strN
+  · rw [hn]; exact h.natN
   · have hl := ok.lits
     rw [ok.kind, ok.kind, ok.kind, hl.2.1, hl.2.2.1, show a.name (cfgF cfg env).strOfList = _ from h.strN]
     exact ho.on

@@ -32,6 +32,7 @@ structure FyStep (g g' : Gh) (m m' : W → W) (fs fs' : State) : Prop where
   tab : ∃ l, fs' = setT (setTf l) fs
   col : ∀ c v, c ≠ 5 → g'.col c v = g.col c v
   out : ∀ q, ¬ AreaS q → ¬ FyOwn q → m' q = m q
+  pool : g'.pool = g.pool
 
 /-- **The services `T e` hold the tables** with the pending entries `e`. -/
 structure FyIn (C : Ctx) (T : List Ent → RestSvc σ AtA) : Prop where
@@ -130,7 +131,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- The columns of weak-head reduction do not see these writes. -/
 theorem Cols.fyw {g g' : Gh} {m m' : W → W} {I : IdMap} {fs : State} (h : Cols C g m I fs) (l : List Ent)
-    (hz : ∀ v, fs.vals.size ≤ v → g'.col 5 v = 0) (hg : ∀ c v, c ≠ 5 → g'.col c v = g.col c v) (hm : m' GFUEL = m GFUEL) (gl : g'.lcol = g.lcol) : Cols C g' m' I (setT (setTf l) fs) where
+    (hz : ∀ v, fs.vals.size ≤ v → g'.col 5 v = 0) (hg : ∀ c v, c ≠ 5 → g'.col c v = g.col c v) (gl : g'.lcol = g.lcol) : Cols C g' m' I (setT (setTf l) fs) where
   zero c v hv := by
     by_cases q : c = 5
     · subst q; exact hz v hv
@@ -149,8 +150,6 @@ theorem Cols.fyw {g g' : Gh} {m m' : W → W} {I : IdMap} {fs : State} (h : Cols
   rdom := h.rdom
   ldom n f' := by rw [gl]; exact h.ldom n f'
   rlam := h.rlam
-  burn := by show ld64 C m' GFUEL = _; rw [ld64, hm, ← ld64]; exact h.burn
-  burnLt := h.burnLt
 
 /-- **The engine writes the tables of full inference.**  (`Sv`, `F`, `cells`: the stores as they are before.) -/
 theorem EPre.fyw (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C T) {e e' : List Ent} {ty ty' : Gh} {b : W} {s s' : St σ} {I : IdMap} {fs : State} (l : List Ent)
@@ -166,16 +165,14 @@ theorem EPre.fyw (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C T) {e e' : 
   have e3 : nFAR.d.toNat = 68719481856 := rfl
   have e4 : nFAR.p.toNat = 220924477440 := rfl
   have e5 : GFC.toNat = 68719477792 := rfl
-  have e6 : GFUEL.toNat = 68719477800 := rfl
   have o : ∀ a, (AreaC a ∨ AreaN a ∨ AreaFC a ∨ AreaL a ∨ AreaK a ∨ AreaT a ∨ a = GSS ∨ a = GEP) → s'.mem a = s.mem a := fun a ha => by
     refine hm a (fun q => ?_) fun q => q.sep.1 (.inr ha)
     have q := q.cases
     unfold AreaC AreaN AreaFC AreaL AreaK AreaT SSBn at ha
     rcases ha with p | p | p | p | p | p | p | p <;> first | omega | (rw [p] at q; omega)
   have hL : ∀ a, AtA a → s'.mem a = s.mem a := fun a ha => hm a (fun q => (lvlSvc hctx hD hX slot S).sep a ha (.inl q)) fun q => q.sep.2.1 ha
-  have hfu : s'.mem GFUEL = s.mem GFUEL := hm _ (fun q => by have := q.cases; omega) fun q => q.out.2.2 rfl
   refine ⟨hφ, IdExt.refl _ _, rfl, hg, hle, gh, ⟨⟨cells, ⟨⟨⟨Sv, F, hM.setT _⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hp.evm.hint.same hφ⟩,
-    hp.evc, hp.top, hwf, hcok⟩, ?_⟩, hCo.fyw l hR.vz gc hfu gl, hT.put hJ hφ ⟨hle, ⟨l, rfl⟩, gc, hm⟩ hR⟩, fun a a1 a2 a3 => ?_⟩
+    hp.evc, hp.top, hwf, hcok⟩, ?_⟩, hCo.fyw l hR.vz gc gl, hT.put hJ hφ ⟨hle, ⟨l, rfl⟩, gc, hm, gh.2⟩ hR⟩, fun a a1 a2 a3 => ?_⟩
   · exact hp.evm.far.frame (fun _ _ => rfl) (Nat.le_refl _) fun a ha => o a (by simp [ha])
   · exact hp.evm.frc.frame (IdExt.refl _ _) hg fun a ha => o a (by simp [ha])
   · exact hp.evm.nod.frame (fun n hn => hMa.idr.N_lt n hn) rfl fun a ha => o a (by simp [ha])

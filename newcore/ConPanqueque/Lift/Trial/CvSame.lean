@@ -129,14 +129,14 @@ theorem runs_pairEq {tp tq : T2} {r : Bool} (hne : p ≠ q) (hp : p ≠ 0) (hq :
   exact h1.bind (h2.bind h3)
 
 theorem runs_guard_in {c : Nat × Nat → K Bool} (h : (u, v) ∈ fs.c.t.sip) : Runs (fun k => sipGuard2 u v (c k)) fs false fs :=
-  ⟨0, [], fun _ _ _ => ite_eq_left h⟩
+  (Runs.mk0 (0) [] (fun _ _ _ _ => ite_eq_left h))
 
-theorem runs_guard {c : Nat × Nat → K Bool} {l : List (Nat × Nat)} {r : Bool} (hl : fs.c.t.sip = l) (h : (u, v) ∉ l) (hc : Runs c (setT (setSip ((u, v) :: l)) fs) r fs1) :
+theorem runs_scguard {c : Nat × Nat → K Bool} {l : List (Nat × Nat)} {r : Bool} (hl : fs.c.t.sip = l) (h : (u, v) ∉ l) (hc : Runs c (setT (setSip ((u, v) :: l)) fs) r fs1) :
     Runs (fun k => sipGuard2 u v (c k)) fs r (setT (setSip l) fs1) := by
   subst hl
-  obtain ⟨N, seg, hc⟩ := hc
-  refine ⟨N, seg, fun i h1 h2 => ?_⟩
-  have := hc i h1 h2
+  obtain ⟨N, seg, mh, mhl, hc⟩ := hc
+  refine ⟨N, seg, mh, mhl, fun i h1 h2 t => ?_⟩
+  have := hc i h1 h2 t
   unfold setSip at this
   unfold sipGuard2; dsimp only
   rw [ite_eq_right h, this]; rfl
@@ -493,7 +493,7 @@ theorem scPush_wp (H : SmCtx hctx hD hX slot S Tb nn InP Pf Cu N) (hN : s.clock 
     subst hfP
     unfold scEnd
     refine wp_upd (m := upd1 s1.mem GSS b) (by show st64 C s1.mem GSS b = _; rw [st64_upd1, ite_eq_left hm.pre.ss.2]) (wp_upd (m := _) (by exact hs3) (wp_pure ?_))
-    exact hQ _ x _ I1 ty1 ((stP.trans st1).trans' st2) (runs_guard hsip hnew hr)
+    exact hQ _ x _ I1 ty1 ((stP.trans st1).trans' st2) (runs_scguard hsip hnew hr)
 
 set_option maxHeartbeats 1000000 in
 /-- **The guard**: a pair in progress is not tried again. -/

@@ -393,13 +393,27 @@ theorem sweep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : LitK A) 
   obtain ⟨w0, g1, g2, g3⟩ := r.word0 hD
   refine wp_ev g1 (wp_ev r.tg ?_)
   rw [g2, g3]
-  have walk : ∀ {x : W} {Q : SR → St σ → Prop}, (∀ s3 : St σ, s3.ffi = s'.ffi → OkStep s'.mem s3.mem → DepS C s3.mem A B env → Q (.norm [zz, n, up]) s3) →
-      wp (PM.popS (fun vs => vs.tail.tail) (PM.call (Fd C Nm.prog (nm [102, 101, 95, 100, 101, 112, 115, 95, 111, 107]) [n])
-        (fun w => if w = 0 then PM.pure (SR.norm [x, w0, zz, n, up]) else PM.upd (fun x_1 => st8 C x_1 (118111600640 + n) 1) (PM.pure (SR.norm [x, w0, zz, n, up]))) PM.throw)) Q X s2.dec :=
-    fun {x Q} hQ => wp_popS (wp_call ((deps_ok_wp (X := X) hctx hD hK _ rfl (s := s2.dec.dec) hS2 hdn).imp
-      (fun w s3 ⟨a1, a2, a3, a4⟩ => wp_ite (fun _ => wp_pure (hQ _ (a1.trans f2) (st2.trans a2) a3)) fun q => by
-        obtain ⟨m', m1, m2, m3⟩ := a3.mark hD (hdn.step hD a2) (a4 q)
-        exact wp_upd m1 (wp_pure (hQ _ (a1.trans f2) ((st2.trans a2).trans m2) m3))) fun _ _ _ x => wp_throw x))
+  have walkC : ∀ {x c : W} {Q : SR → St σ → Prop} {s4 : St σ}, s4.mem = s2.mem → s4.ffi = s2.ffi → (c ≠ 0 → t.constsResolve env = true) →
+      (∀ (vs : List W) (s3 : St σ), vs.tail.tail.tail = [zz, n, up] → s3.ffi = s'.ffi → OkStep s'.mem s3.mem → DepS C s3.mem A B env → Q (.norm vs) s3) →
+      wp (PM.seqS (if c = 0 then PM.call (Fd C Nm.prog (nm [102, 101, 95, 100, 101, 112, 115, 95, 111, 107]) [n]) (fun w => PM.pure (SR.norm [w, x, w0, zz, n, up])) PM.throw
+          else PM.pure (SR.norm [c, x, w0, zz, n, up]))
+        fun x => if x.getD 0 0 = 0 then PM.pure (SR.norm x) else PM.upd (fun m => st8 C m (118111600640 + x.getD 4 0) 1) (PM.pure (SR.norm x))) Q X s4 :=
+    fun {x c Q s4} e1 e2 hc hQ => by
+      refine wp_seqI (fun vs s3 => ∃ c' : W, vs = [c', x, w0, zz, n, up] ∧ s3.ffi = s'.ffi ∧ OkStep s'.mem s3.mem ∧ DepS C s3.mem A B env ∧ (c' ≠ 0 → t.constsResolve env = true)) ?_ ?_
+      · refine wp_ite (fun _ => ?_) fun _ => wp_pure ⟨c, rfl, e2.trans f2, by rw [e1]; exact st2, by rw [e1]; exact hS2, hc⟩
+        exact wp_call ((deps_ok_wp (X := X) hctx hD hK _ rfl (s := s4.dec) (show DepS C s4.mem A B env by rw [e1]; exact hS2) (show Den C s4.mem A B n t by rw [e1]; exact hdn)).imp
+          (fun w s3 ⟨a1, a2, a3, a4⟩ => wp_pure ⟨w, rfl, a1.trans (e2.trans f2), (show OkStep s'.mem s4.mem by rw [e1]; exact st2).trans a2, a3, a4⟩) fun _ _ _ x => wp_throw x)
+      · rintro vs s3 ⟨c', rfl, a1, a2, a3, a4⟩
+        nrm
+        refine wp_ite (fun _ => wp_pure (hQ _ _ rfl a1 a2 a3)) fun q => ?_
+        obtain ⟨m', m1, m2, m3⟩ := a3.mark hD (hd0.step hD a2) (a4 q)
+        exact wp_upd m1 (wp_pure (hQ _ _ rfl a1 (a2.trans m2) m3))
+  have walk : ∀ {x : W} {QW : SR → St σ → Prop}, wp (PM.popS (fun vs => vs.tail.tail.tail) (PM.seqS (PM.pure (SR.norm [0, x, w0, zz, n, up])) fun x =>
+      PM.seqS (if x.getD 0 0 = 0 then PM.call (Fd C Nm.prog (nm [102, 101, 95, 100, 101, 112, 115, 95, 111, 107]) [x.getD 4 0]) (fun w => PM.pure (SR.norm (x.set 0 w))) PM.throw
+          else PM.pure (SR.norm x))
+        fun x => if x.getD 0 0 = 0 then PM.pure (SR.norm x) else PM.upd (fun m => st8 C m (118111600640 + x.getD 4 0) 1) (PM.pure (SR.norm x))))
+      (midQ (fun vs s3 => s3.ffi = s'.ffi ∧ OkStep s'.mem s3.mem ∧ DepS C s3.mem A B env ∧ ∃ z, vs = [z, n, up]) QW) X s2.dec :=
+    fun {x QW} => wp_popS (wp_seqS (wp_pure (walkC (c := 0) rfl rfl (fun h => absurd rfl h) fun vs s3 e a1 a2 a3 => ⟨a1, a2, a3, zz, e⟩)))
   have two : ∀ {T1 T2 : Expr}, Den C s2.mem A B a T1 → Den C s2.mem A B b T2 → (T1.constsResolve env = true → T2.constsResolve env = true → t.constsResolve env = true) →
       ∀ {z : W} {Q : SR → St σ → Prop}, (∀ s3 : St σ, s3.ffi = s'.ffi → OkStep s'.mem s3.mem → DepS C s3.mem A B env → Q (.norm [z, n, up]) s3) →
       wp (PM.ev (fun x => ld8 C x.mem (118111600640 + a)) fun v_2 => if v_2 = 0 then PM.pure (SR.norm [z, n, up]) else
@@ -427,8 +441,17 @@ theorem sweep_wp (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomAll C) (hK : LitK A) 
   | @lit _ j x e e' h1 h2 h3 h4 =>
     subst e
     have : j = 2 ∨ j = 3 ∨ j = 4 ∨ j = 5 := by omega
-    rcases this with rfl | rfl | rfl | rfl <;> nrm <;> exact walk fun s3 a1 a2 a3 => ⟨a1, a2, a3, _, rfl⟩
-  | _ => nrm; exact walk fun s3 a1 a2 a3 => ⟨a1, a2, a3, _, rfl⟩
+    rcases this with rfl | rfl | rfl | rfl <;> nrm <;> exact walk
+  | letE o1 o2 o3 h1 h2 h3 =>
+    obtain ⟨u1, k1, q1⟩ := hS2.byte hD h1
+    obtain ⟨u2, k2, q2⟩ := hS2.byte hD h2
+    obtain ⟨u3, k3, q3⟩ := hS2.byte hD h3
+    nrm
+    refine wp_popS (wp_seqS (wp_ev k1 (wp_ite (fun _ => wp_pure ?_) fun z1 => wp_ev k2 (wp_ite (fun _ => wp_pure ?_) fun z2 => wp_ev r.c (wp_ev k3 (wp_pure ?_))))))
+    · exact walkC (c := 0) rfl rfl (fun h => absurd rfl h) fun vs s3 e a1 a2 a3 => ⟨a1, a2, a3, zz, e⟩
+    · exact walkC (c := 0) rfl rfl (fun h => absurd rfl h) fun vs s3 e a1 a2 a3 => ⟨a1, a2, a3, zz, e⟩
+    · exact walkC (c := u3) rfl rfl (fun z3 => by rw [Expr.constsResolve, q1 z1, q2 z2, q3 z3]; rfl) fun vs s3 e a1 a2 a3 => ⟨a1, a2, a3, zz, e⟩
+  | _ => nrm; exact walk
 
 end
 end ConPanqueque.Lift.Front

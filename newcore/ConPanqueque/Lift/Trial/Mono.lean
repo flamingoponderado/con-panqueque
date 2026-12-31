@@ -37,16 +37,16 @@ instance (α : Type) : Up (Except Err α) where
 
 /-- The order on computations, as a structure: `intro` must not look inside. -/
 structure KUp {α : Type} (x y : K α) : Prop where
-  at_ : ∀ s, x s ≼ y s
+  at_ : ∀ s h, x s h ≼ y s h
 
 instance (α : Type) : Up (K α) where
   le := KUp
-  refl _ := ⟨fun _ => Up.refl _⟩
-  trans h1 h2 := ⟨fun s => Up.trans (h1.at_ s) (h2.at_ s)⟩
+  refl _ := ⟨fun _ _ => Up.refl _⟩
+  trans h1 h2 := ⟨fun s l => Up.trans (h1.at_ s l) (h2.at_ s l)⟩
 
 theorem out {α : Type} (y : Res α) : (Res.err .fuel : Res α) ≼ y := .inl rfl
 theorem oute {α : Type} (y : Except Err α) : (Except.error .fuel : Except Err α) ≼ y := .inl rfl
-theorem fail_le {α : Type} (y : K α) : (K.fail .fuel : K α) ≼ y := ⟨fun _ => .inl rfl⟩
+theorem fail_le {α : Type} (y : K α) : (K.fail .fuel : K α) ≼ y := ⟨fun _ _ => .inl rfl⟩
 
 theorem ebind_le {α β : Type} {a a' : Except Err α} {f f' : α → Except Err β} (h : a ≼ a') (hf : ∀ x, f x ≼ f' x) : (a >>= f) ≼ (a' >>= f') := by
   rcases h with rfl | rfl
@@ -55,64 +55,53 @@ theorem ebind_le {α β : Type} {a a' : Except Err α} {f f' : α → Except Err
     | error e => exact Up.refl _
     | ok a => exact hf a
 
-theorem kbind_le {α β : Type} {a a' : K α} {f f' : α → K β} (h : a ≼ a') (hf : ∀ x, f x ≼ f' x) : (a >>= f) ≼ (a' >>= f') := ⟨fun s => by
-  show K.bind a f s ≼ K.bind a' f' s
+theorem kbind_le {α β : Type} {a a' : K α} {f f' : α → K β} (h : a ≼ a') (hf : ∀ x, f x ≼ f' x) : (a >>= f) ≼ (a' >>= f') := ⟨fun s l => by
+  show K.bind a f s l ≼ K.bind a' f' s l
   unfold K.bind
-  rcases h.at_ s with q | q
+  rcases h.at_ s l with q | q
   · rw [q]; exact .inl rfl
   rw [q]
-  cases a' s with
+  cases a' s l with
   | err e => exact Up.refl _
   | out s1 g => exact Up.refl _
   | ok a s1 g =>
     dsimp only
-    rcases (hf a).at_ s1 with q | q
+    rcases (hf a).at_ s1 (l.drop (NM.L2.mcount g)) with q | q
     · rw [q]; exact .inl rfl
     · rw [q]; exact Up.refl _⟩
 
-theorem lift_le {α : Type} {m m' : M α} (h : ∀ s, m s ≼ m' s) : K.lift m ≼ K.lift m' := ⟨fun s => by
+theorem lift_le {α : Type} {m m' : M α} (h : ∀ s, m s ≼ m' s) : K.lift m ≼ K.lift m' := ⟨fun s l => by
   unfold K.lift
   rcases h s with q | q
   · rw [q]; exact .inl rfl
   · rw [q]; exact Up.refl _⟩
 
-theorem hook_le {α : Type} {m m' : M α} (h : ∀ s, m s ≼ m' s) : K.hook m ≼ K.hook m' := ⟨fun s => by
+theorem hook_le {α : Type} {m m' : M α} (h : ∀ s, m s ≼ m' s) : K.hook m ≼ K.hook m' := ⟨fun s l => by
   unfold K.hook
   rcases h s with q | q
   · rw [q]; exact .inl rfl
   · rw [q]; exact Up.refl _⟩
 
-theorem probe_le {α : Type} {m m' : K α} (h : m ≼ m') : K.probe m ≼ K.probe m' := ⟨fun s => by
+theorem probe_le {α : Type} {m m' : K α} (h : m ≼ m') : K.probe m ≼ K.probe m' := ⟨fun s l => by
   unfold K.probe
-  rcases h.at_ s with q | q
+  rcases h.at_ s l with q | q
   · rw [q]; exact .inl rfl
   · rw [q]; exact Up.refl _⟩
 
-theorem sip_le (a b : Nat) {m m' : K Bool} (h : m ≼ m') : sipGuard2 a b m ≼ sipGuard2 a b m' := ⟨fun s => by
+theorem sip_le (a b : Nat) {m m' : K Bool} (h : m ≼ m') : sipGuard2 a b m ≼ sipGuard2 a b m' := ⟨fun s l => by
   unfold sipGuard2
   split
   · exact Up.refl _
-  · rcases h.at_ (setT (fun t => { t with sip := (a, b) :: s.c.t.sip }) s) with q | q
+  · rcases h.at_ (setT (fun t => { t with sip := (a, b) :: s.c.t.sip }) s) l with q | q
     · rw [q]; exact .inl rfl
     · rw [q]; exact Up.refl _⟩
 
-theorem withBurn_le {α : Type} (b : Option Nat) {m m' : K α} (h : m ≼ m') : withBurn2 b m ≼ withBurn2 b m' := ⟨fun s => by
-  unfold withBurn2
-  rcases h.at_ (setT (fun t => { t with burn := b }) s) with q | q
-  · rw [q]; exact .inl rfl
-  · rw [q]; exact Up.refl _⟩
-
-theorem attempt_le {m m' : K Bool} (h : m ≼ m') : attempt2 m ≼ attempt2 m' := ⟨fun s => by
-  unfold attempt2
-  cases s.c.t.burn with
-  | none => exact (withBurn_le _ h).at_ s
-  | some _ => exact h.at_ s⟩
-
-theorem outside_le {m m' : K Bool} (h : m ≼ m') : NM.L2.outside2 m ≼ NM.L2.outside2 m' := ⟨fun s => by
-  unfold NM.L2.outside2
-  cases s.c.t.burn with
-  | none => exact h.at_ s
-  | some _ => exact (Up.refl (pure false : K Bool)).at_ s⟩
+theorem try_le {m m' : K Bool} (h : m ≼ m') : NM.L2.try2 m ≼ NM.L2.try2 m' := by
+  unfold NM.L2.try2
+  exact kbind_le (Up.refl _) fun n => by
+    by_cases q : n = 0
+    · rw [ite_eq_left q, ite_eq_left q]; exact h
+    · rw [ite_eq_right q, ite_eq_right q]; exact Up.refl _
 
 theorem cond_le {α : Type} (b : Bool) {x x' y y' : K α} (hx : x ≼ x') (hy : y ≼ y') : (bif b then x else y) ≼ (bif b then x' else y') := by
   cases b
@@ -126,9 +115,7 @@ macro_rules | `(tactic| up1) => `(tactic| with_reducible apply lift_le)
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply hook_le)
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply probe_le)
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply sip_le)
-macro_rules | `(tactic| up1) => `(tactic| with_reducible apply withBurn_le)
-macro_rules | `(tactic| up1) => `(tactic| with_reducible apply attempt_le)
-macro_rules | `(tactic| up1) => `(tactic| with_reducible apply outside_le)
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply try_le)
 macro_rules | `(tactic| up1) => `(tactic| with_reducible exact out _)
 macro_rules | `(tactic| up1) => `(tactic| with_reducible exact oute _)
 macro_rules | `(tactic| up1) => `(tactic| with_reducible exact fail_le _)
@@ -151,6 +138,28 @@ macro_rules | `(tactic| up1) => `(tactic| with_reducible apply memo_le)
 theorem memoF_le {α : Type} (g : K (Option α)) (p : α → K Unit) {m m' : K α} (h : m ≼ m') : memoF2 g p m ≼ memoF2 g p m' := by
   unfold memoF2; up
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply memoF_le)
+
+theorem memoM_le {α : Type} (g : K (Option α)) (p : α → K Unit) {c c' : K (Option α)} {m m' : K α} (hc : c ≼ c') (h : m ≼ m') :
+    memoM2 g p c m ≼ memoM2 g p c' m' := by
+  unfold memoM2; up
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply memoM_le)
+
+theorem hrun_le {g g' : Nat → K Nat} (h : ∀ v, g v ≼ g' v) (v : Nat) (c : HCmd) : c.run g v ≼ c.run g' v := by
+  cases c <;> unfold HCmd.run <;> up [h]
+
+theorem machRun_le {g g' : Nat → K Nat} (h : ∀ v, g v ≼ g' v) (v : Nat) : ∀ cs, machRun2 g v cs ≼ machRun2 g' v cs
+  | [] => Up.refl _
+  | c :: cs => by
+    rw [machRun2, machRun2]
+    exact kbind_le (hrun_le h v c) fun _ => machRun_le h v cs
+
+theorem mach_le {g g' : Nat → K Nat} (h : ∀ v, g v ≼ g' v) (v : Nat) : mach2 g v ≼ mach2 g' v := by
+  have := machRun_le h v
+  unfold mach2
+  refine kbind_le (Up.refl _) fun x => ?_
+  split
+  · exact Up.refl _
+  · exact kbind_le (machRun_le h v _) fun _ => Up.refl _
 
 /-! ### `eval` -/
 
@@ -236,5 +245,5 @@ theorem knot_up (ops : AtomOps) {S S' : Steps} (hS : StepsUp S S') : ∀ n n', n
       | nil => simp only [applyAll2]; exact Up.refl _
       | cons a as => rw [applyAll2, applyAll2]; up [h1, h2]
     · rw [whnfCore2, whnfCore2]; up [h1, h2, h3, c1, c2]
-    · rw [whnf2, whnf2]; up [h1, h2, h3, c3, c4, c5]
+    · rw [whnf2, whnf2]; up [h1, h2, h3, c3, c4, c5, mach_le h3]
 end ConPanqueque.Lift.Mono

@@ -53,7 +53,7 @@ theorem prRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (hd : C.dom PDN = 
     · rw [ld64, if_pos hd]; exact congrArg some hP.ctr.pdn
     · rw [hF.c]; cases neg <;> simp [hitW, hitWL, prL, wordsOf]
 
-theorem fyRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (h1 : C.dom LSRN = true) (h2 : C.dom LSQN = true) (hN : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 32 - 1) : FyRep C gh0 m I fs [] where
+theorem fyRep_start (hP : Region.Post C m0 m) (hF : Fresh fs) (h1 : C.dom LSRN = true) (h2 : C.dom LSQN = true) (hN : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27) : FyRep C gh0 m I fs [] where
   vz _ _ := rfl
   nz _ _ _ := rfl
   kok := by rw [hF.c]; intro p hp; exact nomatch hp
@@ -92,19 +92,19 @@ structure Stat (C : Ctx) (S : SPar) (Lp : Nat → Nat) (Rl : Nat → W) (nn : Na
   ci : ∀ c c' w, c < 2 ^ 27 → c' < 2 ^ 27 → (fs.ct c).kind ≠ 0 → (fs.ct c').kind ≠ 0 → ld32 C m (98784247808 + nw c <<< (2 : Nat)) = some w →
     ld32 C m (98784247808 + nw c' <<< (2 : Nat)) = some w → c = c'
   ar : ArOK fs
-  nhi : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 32 - 1
+  nhi : ∀ n, n < fs.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27
 
 section
 variable {C : Ctx} {m0 m : W → W} {I : IdMap} {fs : State} {hD : DomL C} {S : SPar} {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {slot : Nat → Nat → Nat} {cmp : LvlCmp} {φ : HolFfiState σ}
 
 /-- **The tables of the engine at the start of a region.** -/
-theorem tb_start (hA : DomAll C) (hP : Region.Post C m0 m) (hF : Fresh fs) (hS : Stat C S Lp Rl nn slot cmp m φ I fs) (hc : ld64 C m GCHP = some 0) (c : Lsp) (hn : c.n = 0) :
+theorem tb_start (hA : DomAll C) (hP : Region.Post C m0 m) (hF : Fresh fs) (hS : Stat C S Lp Rl nn slot cmp m φ I fs) (hc : ld64 C m GCHP = some 0) (c : Lsp) (hn : c.n = 0) (hMa : MSnap C gh0.pool.ms m I fs) :
     (((tb (σ := σ) C hD S Lp Rl nn slot cmp 0 []).withSip []).withLsp c).J gh0 m φ I fs := by
   have d1 : C.dom PDN = true := hA _ (by decide) (by decide) (by decide)
   have d2 : C.dom LSRN = true := hA _ (by decide) (by decide) (by decide)
   have d3 : C.dom LSQN = true := hA _ (by decide) (by decide) (by decide)
   have hcls : ClsRep C (lvlOps slot) (lvlInst slot) cmp gh0 m fs := ⟨fun _ _ => rfl, fun _ _ _ => .inl (show (0 : W) &&& 3 = 0 by decide), hS.cls, hS.ci, hS.ar⟩
-  refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨tyRep_start hP hF hc, pfRep_start hF⟩, prRep_start hP hF d1⟩, fyRep_start hP hF d2 d3 hS.nhi⟩, chRep_start hP hF⟩, subRep_start hP⟩, hS.leq⟩, hS.ct⟩, hS.cfg⟩, hS.more⟩, hcls⟩,
+  refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨tyRep_start hP hF hc, hMa⟩, pfRep_start hF⟩, prRep_start hP hF d1⟩, fyRep_start hP hF d2 d3 hS.nhi⟩, chRep_start hP hF⟩, subRep_start hP⟩, hS.leq⟩, hS.ct⟩, hS.cfg⟩, hS.more⟩, hcls⟩,
     sipRep_start hF hP.ctr.sipn⟩, ⟨by rw [hn]; exact hP.ctr.lspn, by omega, fun q h1 h2 => by omega⟩⟩
 end
 end ConPanqueque.Lift.Stores

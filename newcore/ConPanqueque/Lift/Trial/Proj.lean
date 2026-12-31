@@ -172,14 +172,20 @@ theorem proj_wp (hCt : CtRd L T nn) (hLit : ProjLitAt L T Sb nn) : ProjAt L T Sb
     exact fun z => by omega
   have q2 : ¬ (nw nf).toNat ≤ (nw j).toNat := q2
   have e5 : (nw np + nw nf).toNat = np + nf := by rw [BitVec.toNat_add]; omega
-  refine wp_ev (a := w) (by exact w1) (wp_ev (a := nw nf) (by exact b7) (wp_ite (fun q => wp_pure (opt_none h (no ?_))) fun q3 => ?_))
+  refine wp_ite (fun q => wp_pure (opt_none h (no ?_))) fun q3 => ?_
   · exact fun z => q (BitVec.eq_of_toNat_eq (by show (nw as.length).toNat = _; omega))
   have q3 : as.length = np + nf := by
     have := congrArg BitVec.toNat (Decidable.byContradiction q3 : nw as.length = nw np + nw nf)
     omega
-  refine wp_ev (a := nw ls) (by exact r2) (wp_ev (a := nw (fs.atoms.lvls ls).length) (by exact l1) (wp_ev (a := w) (by exact w1) (wp_ev (a := lw) (by exact b8)
-    (wp_ev (a := nw nl) (by exact b9) (wp_ite (fun q => wp_pure (opt_none h (no ?_))) fun q4 => ?_)))))
-  · exact fun z => q (by rw [z.2.2.2.1])
+  refine wp_ev (a := nw ls) (by exact r2) (wp_ev (a := w) (by exact w1) (wp_ev (a := lw) (by exact b8) (wp_popS ?_)))
+  refine wp_seqI (Q := popQ _ _) (fun vs s1 => vs = lw :: nw ls :: nw nf :: nw np :: nw tc :: [nw as.length, I.V hd, tagW rr, nw sn, nw j, I.V c] ∧ s1 = s' ∧ (fs.atoms.lvls ls).length = nl) ?_ ?_
+  · refine wp_ite (fun _ => ?_) fun q => ?_
+    · refine wp_ev (a := nw (fs.atoms.lvls ls).length) (by exact l1) (wp_ev (a := nw nl) (by exact b9) (wp_ite (fun q => wp_pure (opt_none h (no ?_))) fun q4 => wp_pure ⟨rfl, rfl, nw_inj l2 b4 (Decidable.byContradiction q4)⟩))
+      exact fun z => q (by rw [z.2.2.2.1])
+    · have q : nw ls = lw := Decidable.byContradiction q
+      rw [← q] at b9
+      exact wp_pure ⟨by rw [← q], rfl, nw_inj l2 b4 (Option.some.inj (l1.symm.trans b9))⟩
+  rintro _ s1 ⟨rfl, rfl, q4⟩
   refine wp_ev (a := u) (by exact u1) (wp_ev (a := nw (fs.ct tc).kind) (by exact u2) (wp_ite (fun q => wp_pure (opt_none h (no ?_))) fun q5 => ?_))
   · exact fun z => q (by rw [z.2.2.2.2.1]; rfl)
   have e6 := nw_toNat u5
@@ -196,10 +202,10 @@ theorem proj_wp (hCt : CtRd L T nn) (hLit : ProjLitAt L T Sb nn) : ProjAt L T Sb
     simp only [slot4, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, BitVec.toNat_add, BitVec.toNat_ofNat, e1, e3]
     omega
   refine wp_ev (a := p) (by exact p1) (wp_ev (a := I.V x) ?_ (wp_pure ⟨some x, fs, I, ty, ⟨fin ?_, ?_, rfl⟩, EStep.refl h⟩))
-  · show ld32 C s'.mem ((p + nw np + nw j) <<< (2 : Nat)) = _
+  · show ld32 C s1.mem ((p + nw np + nw j) <<< (2 : Nat)) = _
     rw [ea]; exact p3 _ _ hx
   · simp only [NM.L2.projRow, htb]
-    rw [ite_eq_left ⟨nw_inj (by omega) (by omega) (Decidable.byContradiction q1), by omega, q3, nw_inj l2 b4 (Decidable.byContradiction q4),
+    rw [ite_eq_left ⟨nw_inj (by omega) (by omega) (Decidable.byContradiction q1), by omega, q3, q4,
       nw_inj (by omega) (by decide) (Decidable.byContradiction q5), by omega⟩, hx]
   · exact fun r e => Option.some.inj e ▸ has x (List.mem_of_getElem? hx)
 

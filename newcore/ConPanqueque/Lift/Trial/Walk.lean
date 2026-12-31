@@ -229,15 +229,16 @@ theorem whnf_knot5 {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114])
       NM.L2.iota2 (lvlOps slot) (lvlInst slot) i.1 (O i) (Pm i) (Ce i))
     (hO : ∀ isk c ls fs r fs', Runs (fun i => NM.L2.case3_2 (lvlOps slot) (lvlInst slot) cmp i.1 (whnf2 (lvlOps slot) (Sx i.1) i.2) isk c ls) fs r fs' →
       Runs (fun i => (O i).case3 isk c ls) fs r fs')
-    (hB : ProbeOk (lvlSvc hctx hD hX slot S) T nn) (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T Sb nn)
+    (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T Sb nn)
     (hI : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N →
       PrepAt (lvlSvc hctx hD hX slot S) T Pm nn N ∧ CertsAt (lvlSvc hctx hD hX slot S) T Ce nn N)
-    (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
+    (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N)
+    (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WfAt (lvlSvc hctx hD hX slot S) T Sx nn N → WgAt (lvlSvc hctx hD hX slot S) T Sx nn N → MwAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WnAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
-  whnf_knot4 hX1 hV hSx hSp hSu hSd hSb hB hT hLit (fun N hN h1 h2 => ⟨(hI N hN h1 h2).1,
+  whnf_knot4 hX1 hV hSx hSp hSu hSd hSb hT hLit (fun N hN h1 h2 => ⟨(hI N hN h1 h2).1,
     case3At_lvl hcmp hX1 hV hT (Wh := fun i => whnf2 (lvlOps slot) (Sx i.1) i.2) hO
       (walk_wp hctx (lvlOps_ok slot) (lvlInst_ok slot) hV (fun _ _ _ N => eval_lvl hctx hD hX slot S N) hT.ind (instAt_lvl hctx hD hX hX1 slot S _) h2 fun _ _ => rfl),
-    (hI N hN h1 h2).2⟩) hLi
+    (hI N hN h1 h2).2⟩) hLi hMw
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.walk_wp

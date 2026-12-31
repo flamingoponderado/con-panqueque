@@ -60,16 +60,17 @@ structure CfgTab (C : Ctx) (m : W → W) (φ : HolFfiState σ) (a : Atoms) (cfg 
   strO : Cell C m 68719477416 cfg.strOfList
   nat : Cell C m 68719477248 cfg.natTy
   strN : a.name cfg.strOfList = stringOfListName
+  natN : a.name cfg.natTy = natName
   ofl : cfg.ofList = (cfg.strOk && (decide ((ct cfg.strOfList).kind = 2) && (decide ((ct cfg.charOfNat).kind = 2) && !decide ((ct cfg.charC).kind = 0))))
 
 /-- Where the configuration is, **and the memory of the front end**: every word above the start of the global cells that is no word of the engine's, but for the rows of the constants.
 In order: the counters and the cells of the names, the driver's cells, the descriptors of its tables; the input; the node index and the tables of the names and the expressions; the
-tables of the names and of the parameter sets, the tables of the rewriter; the areas of the other checkers, of the pins and of the records; the masks, the nodes, the wide masks; which row a constant has. -/
+tables of the names and of the parameter sets, the tables of the rewriter; the areas of the other checkers, of the pins and of the records; the masks, the nodes, the wide masks; which row a constant has.  The head machine's area and cells are left out (`MInv.lean`). -/
 def AreaG (q : W) : Prop := (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) ∨ (68719476736 ≤ q.toNat ∧ q.toNat < 68719476752) ∨ (68719477944 ≤ q.toNat ∧ q.toNat < 68719478032) ∨
-  q.toNat = 68719478144 ∨ (68719478160 ≤ q.toNat ∧ q.toNat < 68719480832) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ (68719483072 ≤ q.toNat ∧ q.toNat < 68719483232) ∨
+  q.toNat = 68719478144 ∨ (68719478160 ≤ q.toNat ∧ q.toNat < 68719479296) ∨ (68719479448 ≤ q.toNat ∧ q.toNat < 68719480832) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ (68719483072 ≤ q.toNat ∧ q.toNat < 68719483232) ∨
   (68719483240 ≤ q.toNat ∧ q.toNat < 68719483408) ∨ (68719483416 ≤ q.toNat ∧ q.toNat < 68719483904) ∨ (68719483968 ≤ q.toNat ∧ q.toNat < 68719484928) ∨
   (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 126701535232) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 138512695296) ∨
-  (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
+  (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
   (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904) ∨
   (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
   (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720)
@@ -109,6 +110,7 @@ theorem CfgTab.keep {C : Ctx} {m m' : W → W} {φ φ' : HolFfiState σ} {a a' :
   · exact ec (by unfold AreaG; decide) h.strO
   · exact ec (by unfold AreaG; decide) h.nat
   · rw [hn]; exact h.strN
+  · rw [hn]; exact h.natN
   · exact h.ofl
 
 /-- The configuration, and the memory `F` of the front end. -/
@@ -118,18 +120,17 @@ structure CfgRep (C : Ctx) (F : W → W) (m : W → W) (φ : HolFfiState σ) (a 
 theorem CfgRep.keep {C : Ctx} {F : W → W} {m m' : W → W} {φ φ' : HolFfiState σ} {a a' : Atoms} {cfg : LitCfg} {ct : NM.L2.CTab} (h : CfgRep C F m φ a cfg ct) (hφ : SameF φ φ') (ha : a.Ext a')
     (e : ∀ q, AreaG q → m' q = m q) : CfgRep C F m' φ' a' cfg ct := ⟨h.toCfgTab.keep hφ ha e, fun q hq => (e q hq).trans (h.fe q hq)⟩
 
-theorem AreaG.sep {q : W} (h : AreaG q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL := by
+theorem AreaG.sep {q : W} (h : AreaG q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := by
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 : GSS.toNat = 68719477760 := rfl
   have e6 : SSBn = 143881404416 := rfl
   have e7 : VN.toNat = 68719477768 := rfl
   have e8 : SPP.toNat = 68719477776 := rfl
   have e9 : FWP.toNat = 68719477784 := rfl
   unfold AreaG at h
-  refine ⟨?_, ?_, fun q => by subst q; omega⟩
+  refine ⟨?_, ?_, fun q => by omega⟩
   · rintro ((c | c | c) | c | c | c | c | rfl | c)
     · rcases c with c | rfl | rfl | c | c | c <;> omega
     · rcases c with c | rfl | c | c <;> omega

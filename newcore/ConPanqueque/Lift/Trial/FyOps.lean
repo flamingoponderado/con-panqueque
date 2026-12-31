@@ -80,7 +80,7 @@ theorem tyt_get_ty {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} (h : EPre (lvlS
 
 /-- The keys are different words. -/
 theorem EPre.fk_inj (hT : FyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T e) nn ty b s I fs) (k k' : TKey) (hk : FkOK fs k) (hk' : FkOK fs k') (q : fkW I k = fkW I k') : k = k' :=
-  fkW_inj h.idr (fun _ hv => h.vlt hv) (fun _ _ a b c => h.V_inj a b c) (hT.get h.tab).nhi hk hk' q
+  fkW_inj h.idr (fun _ hv => h.vlt hv) (fun _ _ a b c => h.V_inj a b c) (fun n hn => Nat.lt_trans ((hT.get h.tab).nhi n hn) (by decide)) hk hk' q
 
 theorem EPre.fk_ne {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {k : TKey} (hk : FkOK fs k) : fkW I k ≠ 0 := fun q => by
   have q := congrArg BitVec.toNat q
@@ -255,9 +255,8 @@ theorem og_store_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : FyIn C T) (hF :
       · exact (p38 q (by omega) (by omega)).trans ((m73 q (by omega) (ne_of_toNat (by omega))).trans ((k3 q (ne_of_toNat (by omega))).trans (m2 q (by omega))))
   rintro vs s2 ⟨e1, hφ, hm, e, he, hR'⟩
   refine wp_st64 (lspn_dom hD) (wp_pure ⟨e, he, ?_⟩)
-  have eF : GFUEL.toNat = 68719477800 := rfl
   rw [e1]
-  have hj := hT.put h.tab.1 hφ ⟨.refl _, ⟨fs.c.t.tyf, rfl⟩, fun _ _ _ => rfl, fun q _ hq => hm q hq⟩ hR'
+  have hj := hT.put h.tab.1 hφ ⟨.refl _, ⟨fs.c.t.tyf, rfl⟩, fun _ _ _ => rfl, fun q _ hq => hm q hq, rfl⟩ hR'
   refine h.own (s' := { s2 with mem := upd1 s2.mem LSPN (nw c.n) }) hV hφ (O := fun q => FyOwn q ∨ LspOwn q) (fun q hq => ?_) (fun q hq => ?_) ⟨hF e hj (SameF.refl _) fun q hq => ?_, ?_⟩
   · rcases hq with hq | hq
     · exact ⟨hq.sep.1, hq.sep.2.1, hq.sep.2.2.1, hq.out.2.2⟩

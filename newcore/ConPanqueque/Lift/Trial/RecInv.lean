@@ -102,6 +102,24 @@ theorem PStep.node {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {
     simp only [BitVec.toNat_and, BitVec.toNat_ofNat, show (1 : W).toNat = 1 from rfl, Nat.and_one_is_mod]
     omega
 
+/-- The range is not changed by the step. -/
+theorem PStep.rngW {C : Ctx} (hD : DomAll C) {m m' : W → W} (h : PStep m m') {N w : W} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32)
+    (hw : ld32 C m (N <<< (4 : Nat) + 12) = some w) : ∃ w', ld32 C m' (N <<< (4 : Nat) + 12) = some w' ∧ w' >>> (16 : Nat) = w >>> (16 : Nat) := by
+  have hd := (dom_w1 hD h1 h2).1
+  have e := w1A_toNat h2
+  have hw' : (m' (w1A N)).toNat / 2 ^ 42 = (m (w1A N)).toNat / 2 ^ 42 := by
+    rcases h (w1A N) (fun x => by have := x.num; omega) (fun x => by have := x.num; omega) (fun x => by
+      have := x.num
+      omega) with e | ⟨-, -, -, e⟩ <;> rw [e]
+    exact (okB_parts _).2.1
+  obtain ⟨-, -, -, a, -⟩ := row_rd (C := C) m h2 hd
+  obtain ⟨-, -, -, b, -⟩ := row_rd (C := C) m' h2 hd
+  obtain rfl := Option.some.inj (a.symm.trans hw)
+  refine ⟨_, b, BitVec.eq_of_toNat_eq ?_⟩
+  have := (m (w1A N)).isLt; have := (m' (w1A N)).isLt
+  simp only [BitVec.toNat_ushiftRight, BitVec.toNat_ofNat, Nat.shiftRight_eq_div_pow]
+  omega
+
 theorem NodeRep.pstep {C : Ctx} (hD : DomAll C) {m m' : W → W} (hs : PStep m m') {I : IdMap} {nn : Nat} {nodes : Array NEnt} (h : NodeRep C m I nn nodes)
     (hi : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32) : NodeRep C m' I nn nodes := by
   have lt : ∀ {n e}, nodes[n]? = some e → n < nn := fun {n e} q => by rw [← h.sz]; exact (Array.getElem?_eq_some_iff.mp q).1
@@ -109,7 +127,16 @@ theorem NodeRep.pstep {C : Ctx} (hD : DomAll C) {m m' : W → W} (hs : PStep m m
     have h1 := h.lo n q; have h2 := hi n q
     have e : (I.N n <<< (2 : Nat) : W).toNat = 4 * (I.N n).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
     exact ld32_congr (by omega) (hs.same fun x => by have := x.num; rw [align8_toNat] at this; omega)
-  refine ⟨h.sz, h.cap, h.lo, fun n e he => ?_, fun n e he => by rw [mk (lt he)]; exact h.ovf n e he⟩
+  refine ⟨h.sz, h.cap, h.lo, fun n e he => ?_, fun n e he => by rw [mk (lt he)]; exact h.ovf n e he, fun n e he ho => by
+    rw [mk (lt he)]
+    obtain ⟨w, x1, x2, x3⟩ := h.far n e he ho
+    obtain ⟨g1, g2⟩ := wmf_ad w
+    refine ⟨w, x1, ?_, x3⟩
+    generalize (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W) = p at *
+    rw [← x2]; exact ld32_congr g1 (hs.same fun x => by have := x.num; rw [align8_toNat] at this; omega), fun n hn => by
+    obtain ⟨w, x1, x2⟩ := h.rng n hn
+    obtain ⟨w', y1, y2⟩ := hs.rngW hD (h.lo n hn) (hi n hn) x1
+    exact ⟨w', y1, fun A => y2.trans (x2 A)⟩⟩
   obtain ⟨e1, e2, e3, e4, e5⟩ := hs.node hD (h.lo n (lt he)) (hi n (lt he))
   obtain ⟨r, ⟨fl, f1, f2⟩, M, ⟨w, w1, w2⟩, M2⟩ := h.row n e he
   obtain ⟨fl', f3, f4⟩ := e5 fl f1
@@ -165,6 +192,7 @@ theorem cfg_step {C : Ctx} {A : Atoms} {env : ConLeche.Env} {m m' : W → W} {φ
   · exact ec (by decide) h.strO
   · exact ec (by decide) h.nat
   · rw [hn]; exact h.strN
+  · rw [hn]; exact h.natN
   · exact h.ofl
 
 

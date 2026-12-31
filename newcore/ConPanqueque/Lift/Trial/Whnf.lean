@@ -1,9 +1,10 @@
-import ConPanqueque.Lift.Trial.ColW
+import ConPanqueque.Lift.Trial.MRun
 
 /-!
 # Trial: `whnf`
 
-The walk of `whnf`: `whnf_core_full`, then the literal readers, then one unfolding, until none of them moves; the ids passed are on the scratch
+`whnf` asks the head machine first (`m_whnf`, a contract: `MwAt`), and leaves the other values to `whnf_g`.
+The walk of `whnf_g`: `whnf_core_full`, then the literal readers, then one unfolding, until none of them moves; the ids passed are on the scratch
 stack and get the result into their column `VW`.  `reduce_nat` and `unfold` are contracts (`LitAt`, `UnfAt`).
 -/
 
@@ -25,54 +26,40 @@ theorem Fd_unfold {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 : W) :
 
 /-! ### The model's side -/
 
-/-- The entry `r` for the ids of `P`, in the table `w`. -/
-def putsW (P : List Nat) (r : Nat) (t : NM.L2.Tabs) : NM.L2.Tabs := { t with w := P.map (fun v => (v, r)) ++ t.w }
-
 /-- The cell of `v` can take `r`. -/
 def FreeW (fs : NM.L2.State) (v r : Nat) : Prop := NM.assoc v fs.c.t.w = none ∨ NM.assoc v fs.c.t.w = some r
-
-theorem bind_assoc' {α β γ : Type} (x : K α) (f : α → K β) (g : β → K γ) (s : NM.L2.State) :
-    NM.L2.K.bind (NM.L2.K.bind x f) g s = NM.L2.K.bind x (fun a => NM.L2.K.bind (f a) g) s := by
-  unfold NM.L2.K.bind
-  cases x s with
-  | ok a s1 g1 =>
-    dsimp only
-    cases f a s1 with
-    | ok a2 s2 g2 =>
-      dsimp only
-      cases g a2 s2 <;> simp only [List.append_assoc]
-    | _ => rfl
-  | _ => rfl
 
 section
 variable {ops : AtomOps} {St : Nat → NM.L2.Steps} {fs fs1 fs2 fs3 : NM.L2.State} {v r e1 e2 : Nat}
 
-/-- `whnf` of the model. -/
-def wnR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K Nat := whnf2 ops (St i.1) i.2 v
 /-- `reduce_nat` of the model. -/
-def litR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K (Option Nat) := (St i.1).lit (whnf2 ops (St i.1) i.2) v
+noncomputable def litR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K (Option Nat) := (St i.1).lit (whnf2 ops (St i.1) i.2) v
 /-- `unfold` of the model. -/
-def unfR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K (Option Nat) :=
+noncomputable def unfR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K (Option Nat) :=
   (St i.1).unf v >>= fun u => match u with
     | false => pure none
     | true => NM.L2.memo2 (NM.L2.getRed2 v) (NM.L2.putRed2 v)
         ((St i.1).delta v >>= fun p => applyAll2 ops (St i.1) i.2 p.1 p.2) >>= fun e => pure (some e)
 
-def wnBody (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K Nat :=
+noncomputable def wnBody (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K Nat :=
   fwR ops St v i >>= fun e1 => if e1 ≠ v then wnR ops St e1 i else litR ops St v i >>= fun o => match o with
     | some e2 => wnR ops St e2 i
     | none => unfR ops St v i >>= fun u => match u with
       | none => pure v
       | some e2 => wnR ops St e2 i
 
-theorem runs_wn_val (h : NM.L2.whnfK (rowD fs v).kind = true) : Runs (wnR ops St v) fs v fs := by
-  refine Runs.succ ⟨0, [], fun i _ _ => ?_⟩
-  show whnf2 ops (St i.1) (i.2 + 1) v fs = _
+theorem runs0_wn_val (h : NM.L2.whnfK (rowD fs v).kind = true) : Runs0 (wnR ops St v) fs v fs := by
+  refine ⟨1, fun (k, n) _ hn => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ j, n = j + 1 := ⟨n - 1, by have : 1 ≤ n := hn; omega⟩
+  show whnf2 ops (St k) (n + 1) v fs = _
   rw [whnf2, read_bind]
   simp only [h, ite_true]; rfl
 
+theorem runs_wn_val (h : NM.L2.whnfK (rowD fs v).kind = true) : Runs (wnR ops St v) fs v fs := (runs0_wn_val h).runs
+
 theorem whnf2_succ (h : NM.L2.whnfK (rowD fs v).kind = false) (i : Nat × Nat) :
-    whnf2 ops (St i.1) (i.2 + 1) v fs = NM.L2.memo2 (NM.L2.getW2 v) (NM.L2.putW2 v) (wnBody ops St v i) fs := by
+    whnf2 ops (St i.1) (i.2 + 1) v fs =
+      NM.L2.memoM2 (NM.L2.getW2 v) (NM.L2.putW2 v) (NM.L2.mach2 (whnf2 ops (St i.1) i.2) v) (wnBody ops St v i) fs := by
   rw [whnf2, read_bind]
   simp only [h, Bool.false_eq_true, ite_false]
   have e : (unfR ops St v i >>= fun u => match u with
@@ -100,25 +87,37 @@ theorem whnf2_succ (h : NM.L2.whnfK (rowD fs v).kind = false) (i : Nat × Nat) :
   rfl
 
 theorem runs_wn_memo (h : NM.L2.whnfK (rowD fs v).kind = false) (ha : NM.assoc v fs.c.t.w = some r) : Runs (wnR ops St v) fs r fs := by
-  refine Runs.succ ⟨0, [], fun i _ _ => ?_⟩
-  show whnf2 ops (St i.1) (i.2 + 1) v fs = _
+  refine Runs.succ (Runs.mk0 (0) [] (fun i _ _ _ => ?_))
+  show whnf2 ops (St i.1) (i.2 + 1) v fs _ = _
   rw [whnf2_succ h]
-  unfold NM.L2.memo2 NM.L2.getW2
+  unfold NM.L2.memoM2 NM.L2.getW2
   rw [read_bind, ha]; rfl
+
+/-- The general engine does it: the head machine is not run. -/
+theorem runs_mach_none {wh : Nat × Nat → Nat → K Nat} : Runs (fun i => NM.L2.mach2 (wh i) v) fs none fs := by
+  refine ⟨0, [.mach none], [none], rfl, fun i _ _ t => ?_⟩
+  rfl
 
 /-- A new entry after what the walk gives. -/
 theorem runs_wn_new (h : NM.L2.whnfK (rowD fs v).kind = false) (ha : NM.assoc v fs.c.t.w = none) (h1 : Runs (wnBody ops St v) fs r fs2)
     (hf : FreeW fs2 v r) : Runs (wnR ops St v) fs r (setT (putsW [v] r) fs2) := by
   have p : Runs (fun _ => NM.L2.putW2 v r >>= fun _ => (Pure.pure r : K Nat)) fs2 r (setT (putsW [v] r) fs2) := by
-    refine Runs.bind (a := ()) (g := fun _ _ => (Pure.pure r : K Nat)) ⟨0, [NM.L2.absOrg fs2], fun _ _ _ => ?_⟩ (Runs.pure _ _)
-    show NM.L2.putW2 v r fs2 = _
+    refine Runs.bind (a := ()) (g := fun _ _ => (Pure.pure r : K Nat)) (Runs.mk0 (0) [NM.L2.absOrg fs2] (fun _ _ _ _ => ?_)) (Runs.pure _ _)
+    show NM.L2.putW2 v r fs2 _ = _
     unfold NM.L2.putW2
     exact ite_eq_left hf
-  refine Runs.succ ((h1.bind (g := fun _ r => NM.L2.putW2 v r >>= fun _ => (Pure.pure r : K Nat)) p).eq fun i => ?_)
+  refine Runs.succ ((runs_mach_none (v := v) (wh := fun i => whnf2 ops (St i.1) i.2)).bind (g := fun i o => match o with
+    | some r => NM.L2.memo2 (NM.L2.getW2 v) (NM.L2.putW2 v) (Pure.pure r)
+    | none => wnBody ops St v i >>= fun r => NM.L2.putW2 v r >>= fun _ => (Pure.pure r : K Nat))
+    (h1.bind (g := fun _ r => NM.L2.putW2 v r >>= fun _ => (Pure.pure r : K Nat)) p) |>.eq fun i => ?_)
   show whnf2 ops (St i.1) (i.2 + 1) v fs = _
   rw [whnf2_succ h]
-  unfold NM.L2.memo2 NM.L2.getW2
+  unfold NM.L2.memoM2 NM.L2.getW2
   rw [read_bind, ha]
+  show NM.L2.K.bind _ _ fs = NM.L2.K.bind _ _ fs
+  congr 1
+  funext o
+  cases o <;> rfl
 
 theorem body_step (h1 : Runs (fwR ops St v) fs e1 fs1) (hne : e1 ≠ v) (h2 : Runs (wnR ops St e1) fs1 r fs2) : Runs (wnBody ops St v) fs r fs2 :=
   h1.bind (g := fun i e1 => if e1 ≠ v then wnR ops St e1 i else _) (h2.eq fun i => by rw [ite_eq_left hne])
@@ -224,20 +223,21 @@ def WEnd (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (Sx : Nat → NM.L2.Steps)
     ((NM.L2.FixW fs1 r ∧ WalkW ops Sx v fs P r fs1) ∨ (WedV fs1 r ∧ (FreeW fs1 r r → WalkW ops Sx v fs P r (setT (putsW [r] r) fs1))))
 
 set_option maxHeartbeats 4000000 in
-/-- **`whnf`** is the model's, given what the parts do. -/
-theorem whnf_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
+/-- **`whnf_g`** is the model's `whnf`, given what the parts do. -/
+theorem whnf_g_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
     (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
-    (hSp : ∀ k, (Sx k).proj = NM.L2.proj2 (Sb k)) (hPj : ProjAt L T Sb nn) {N : Nat} (hW : WhAt L T Sx nn N) (hWn : WnAt L T Sx nn N)
+    (hSp : ∀ k, (Sx k).proj = NM.L2.proj2 (Sb k)) (hPj : ProjAt L T Sb nn) {N : Nat} (hW : WhAt L T Sx nn N) (hWf : WfAt L T Sx nn N) (hK : KindRd L T nn)
     (hLi : LitAt L T Sx nn N) (hUn : UnfAt L T Sx nn N) (hN : s.clock ≤ N) (h : EPre L T nn ty b s I fs) {v : Nat} (hv : VOK fs v) :
-    wp (Nm.l_whnf C (I.V v)) (fun x s' => ERes L T nn ty b s.mem s.ffi I fs
-      (fun r fs' I' => Runs (fun i => whnf2 ops (Sx i.1) i.2 v) fs r fs' ∧ VOK fs' r ∧ x = I'.V r) s') X s := by
-  dsimp only [Nm.l_whnf, Nm.s_whnf]
+    wp (Nm.l_whnf_g C (I.V v)) (fun x s' => ERes L T nn ty b s.mem s.ffi I fs
+      (fun r fs' I' => (Runs (wnR ops Sx v) fs r fs' ∧ NM.L2.FixW fs' r) ∧ VOK fs' r ∧ x = I'.V r) s') X s := by
+  have hWn := hWf.wn
+  dsimp only [Nm.l_whnf_g, Nm.s_whnf_g]
   have hX : ∀ w s, X (nm [69, 114, 114]) w s := h.evc.hX
   obtain ⟨t, ht, kt⟩ := h.tagw hv
   refine wp_ev (a := t) (by exact ht) (wp_retS (wp_seqI (fun ws s' => ws = [I.V v] ∧ s' = s ∧ WedV fs v) ?_ ?_))
   · have val : t < 11 → t ≠ 6 → ERes L T nn ty b s.mem s.ffi I fs
-      (fun r fs' I' => Runs (fun i => whnf2 ops (Sx i.1) i.2 v) fs r fs' ∧ VOK fs' r ∧ I.V v = I'.V r) s := fun q1 q2 =>
-      ⟨v, fs, I, ty, ⟨runs_wn_val (kt.mp ⟨q1, q2⟩), hv, rfl⟩, EStep.refl h⟩
+      (fun r fs' I' => (Runs (wnR ops Sx v) fs r fs' ∧ NM.L2.FixW fs' r) ∧ VOK fs' r ∧ I.V v = I'.V r) s := fun q1 q2 =>
+      ⟨v, fs, I, ty, ⟨⟨runs_wn_val (kt.mp ⟨q1, q2⟩), .inl (kt.mp ⟨q1, q2⟩)⟩, hv, rfl⟩, EStep.refl h⟩
     have wed : ¬ (t < 11 ∧ t ≠ 6) → WedV fs v := fun q => ⟨hv, (Bool.not_eq_true _).mp fun e => q (kt.mpr e)⟩
     exact wp_ite (fun q1 => wp_ite (fun q2 => wp_pure (val q1 q2)) fun q2 => wp_pure ⟨rfl, rfl, wed fun q => q2 q.2⟩) fun q1 => wp_pure ⟨rfl, rfl, wed fun q => q1 q.1⟩
   rintro ws s' ⟨rfl, rfl, hred0⟩
@@ -248,7 +248,7 @@ theorem whnf_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
     | none => rw [ha] at ho1; exact absurd ho1 q
     | some r =>
       rw [ha] at ho1
-      exact ⟨r, fs, I, ty, ⟨runs_wn_memo hred0.2 ha, (h.cols.rw _ (assoc_in ha)).2, ho1⟩, EStep.refl h⟩
+      exact ⟨r, fs, I, ty, ⟨⟨runs_wn_memo hred0.2 ha, h.cols.fixW v r ha⟩, (h.cols.rw _ (assoc_in ha)).2, ho1⟩, EStep.refl h⟩
   clear ho1 ho2 ho kt ht hred0 q t
   refine wp_ev (a := b) (by exact h.ss.1) (wp_popS (wp_seqI (fun vs s1 => WEnd L T Sx nn ty b N s'.mem s'.ffi I fs v vs s1)
     (wp_while (fun vs s1 => ∃ ty1 b1 I1 fs1 P cur rs mv vv, vs = [rs, b, I1.V cur, mv, vv] ∧ WStW L T nn ty b N s'.mem s'.ffi I fs ty1 b1 s1 I1 fs1 P ∧ VOK fs1 cur ∧
@@ -354,13 +354,27 @@ theorem whnf_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
     refine wp_ev (a := b1) (by exact hW4.mid.pre.ss.1) (wp_ite (fun _ => wp_throw (hX _ _)) fun q => ?_)
     rw [BitVec.lt_def, show (148176367616 : W).toNat = 148176367616 from rfl] at q
     obtain ⟨m1, u1, u2, u3, u4, u5⟩ := hW4.mid.push hV hW4.src hW4.top (by unfold SSE; omega) h.top hred4.1
-    refine wp_upd (by exact u1) (wp_st64 (by exact u2) (wp_pure ?_))
-    refine ⟨ty4, b1 + 4, I4, fs4, P ++ [cur], nx, _, _, _, rfl, ⟨u3, hW4.clk, u4, u5, fun x hx => ?_⟩, hnx, fun r fs' hr hP => ?_⟩
-    · rcases List.mem_append.mp hx with hx | hx
+    refine wp_upd (by exact u1) (wp_st64 (by exact u2) (wp_popS ?_))
+    have hW5 : WStW L T nn ty b N s'.mem s'.ffi I fs ty4 (b1 + 4) _ I4 fs4 (P ++ [cur]) := ⟨u3, hW4.clk, u4, u5, fun x hx => by
+      rcases List.mem_append.mp hx with hx | hx
       · exact hW4.red x hx
-      · rw [List.mem_singleton.mp hx]; exact hred4
-    · have hf := hP cur (List.mem_append_right _ (List.mem_singleton_self _))
+      · rw [List.mem_singleton.mp hx]; exact hred4⟩
+    have hrun5 : ∀ r fs', Runs (wnR ops Sx nx) fs4 r fs' → WalkW ops Sx v fs (P ++ [cur]) r fs' := fun r fs' hr hP => by
+      have hf := hP cur (List.mem_append_right _ (List.mem_singleton_self _))
       exact WalkW.snoc hf (hrun r _ (runs_wn_new hred.2 hno (go _ _ hr) hf)) hP
+    refine wp_call ((m_fits_wp hK hW5.mid.pre.dec hnx).imp ?_ fun _ _ _ x => wp_throw x)
+    rintro w s6 ⟨rfl, -⟩
+    have hW5 := hW5.dec
+    refine wp_ite (fun _ => wp_pure ⟨ty4, b1 + 4, I4, fs4, P ++ [cur], nx, _, _, _, rfl, hW5, hnx, hrun5⟩) fun _ => ?_
+    -- the machine takes the next value: its result is the result of the walk
+    rw [Fd_whnf hctx]
+    refine wp_popS (wp_seqI (fun vs s7 => ∃ ty7 I7 fs7 r, vs = [w, b1, I4.V nx, o, I7.V r, b, I4.V nx, mv, vv] ∧ WStW L T nn ty b N s'.mem s'.ffi I fs ty7 (b1 + 4) s7 I7 fs7 (P ++ [cur]) ∧
+      VOK fs7 r ∧ NM.L2.FixW fs7 r ∧ WalkW ops Sx v fs (P ++ [cur]) r fs7) ?_ ?_)
+    · refine wp_callC (N := N) hW5.clk (fun hl => hWf ty4 (b1 + 4) _ I4 fs4 nx hl hW5.mid.pre.dec hnx) ?_
+      rintro w s7 hc7 ⟨r, fs7, I7, ty7, ⟨⟨p1, pf⟩, p2, rfl⟩, p3⟩
+      exact wp_pure ⟨ty7, I7, fs7, r, rfl, hW5.step p3 hc7, p2, pf, hrun5 r fs7 p1⟩
+    rintro vs s7 ⟨ty7, I7, fs7, r, rfl, hW7, p2, pf, p1⟩
+    exact wp_pure ⟨ty7, b1 + 4, I7, fs7, P ++ [cur], r, _, _, _, rfl, hW7, p2, .inl ⟨pf, p1⟩⟩
   · have := h.top.hi; unfold SSE at this; show b.toNat + 4 * 0 < _; omega
   -- the cell of the result
   rintro vs s1 ⟨ty1, b1, I1, fs1, P, cur, c, mv, vv, rfl, hW1, hc, hd⟩
@@ -461,29 +475,134 @@ theorem whnf_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
     (fun p hp => hW3.mid.pre.cols.rw p (by
       show p ∈ P.reverse.map (fun v => (v, cur)) ++ fs1.c.t.w
       rw [List.map_reverse, List.mem_append, List.mem_reverse, ← List.mem_append]; exact hp))
-    (fun _ _ _ q => q) (fun _ _ => rfl) rfl ⟨rfl, rfl⟩ rfl fun c v => by rw [ite_eq_right fun q => nomatch q.2]
-  exact wp_st64 (by exact hW3.mid.pre.ss.2) (wp_pure ⟨cur, setT (putsW P cur) fs1, I1, ty2, ⟨hg hf, hc, rfl⟩, (hW3.mid.step hex).pop hV h.top⟩)
+    (fun _ _ _ q => q) (fun _ _ => rfl) ⟨rfl, rfl⟩ rfl fun c v => by rw [ite_eq_right fun q => nomatch q.2]
+  exact wp_st64 (by exact hW3.mid.pre.ss.2) (wp_pure ⟨cur, setT (putsW P cur) fs1, I1, ty2, ⟨⟨hg hf, hfix.imp id fun q => by
+    show NM.assoc cur (P.map (fun v => (v, cur)) ++ fs1.c.t.w) = _
+    rw [assoc_puts]; split
+    · rfl
+    · exact q⟩, hc, rfl⟩, (hW3.mid.step hex).pop hV h.top⟩)
+
+theorem Fd_whnf_g {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 : W) : Fd (σ := σ) C Nm.prog (nm [119, 104, 110, 102, 95, 103]) [a0] = Nm.l_whnf_g C a0 := by
+  unfold Fd; rw [Nm.F_whnf_g h]; rfl
+theorem Fd_m_whnf {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 : W) : Fd (σ := σ) C Nm.prog (nm [109, 95, 119, 104, 110, 102]) [a0] = Nm.l_m_whnf C a0 := by
+  unfold Fd; rw [Nm.F_m_whnf h]; rfl
+
+theorem Fact.done {v r : Nat} (hr : VOK fs r) (hf : NM.L2.FixW fs r) (h : Fact fs (NM.L2.absV fs v) (NM.L2.absV fs r)) : NM.L2.Done v r (NM.L2.absV fs r) fs :=
+  ⟨⟨hr, rfl⟩, hf, fun env hc hi => (h env (.of hi.wf hc)).mono fun _ _ => rowsA_rows2⟩
+
+/-- What the machine's rules lead to is met on the way. -/
+theorem Fact.met {v x : Nat} (hx : VOK fs x) (h : Fact fs (NM.L2.absV fs v) (NM.L2.absV fs x)) : NM.L2.Met v x (NM.L2.absV fs x) fs :=
+  ⟨⟨hx, rfl⟩, fun env hc hi _ hG hv => hG.red ((h env (.of hi.wf hc)).mono fun _ _ => rowsA_rows2) hv⟩
+
+set_option maxHeartbeats 2000000 in
+/-- **`whnf`** is the model's, given what the machine does and what `whnf_g` does. -/
+theorem whnf_wp (hctx : CtxOK C Nm.prog Nm.exns) (hV : EnvN L) {N : Nat} (hG : WgAt L T Sx nn N) (hM : MwAt L T Sx nn N) (hK : KindRd L T nn) (hN : s.clock ≤ N) (h : EPre L T nn ty b s I fs)
+    {v : Nat} (hv : VOK fs v) :
+    wp (Nm.l_whnf C (I.V v)) (fun x s' => ERes L T nn ty b s.mem s.ffi I fs
+      (fun r fs' I' => (Runs (wnR ops Sx v) fs r fs' ∧ NM.L2.FixW fs' r) ∧ VOK fs' r ∧ x = I'.V r) s') X s := by
+  dsimp only [Nm.l_whnf, Nm.s_whnf]
+  obtain ⟨t, ht, kt⟩ := h.tagw hv
+  refine wp_ev (a := t) (by exact ht) (wp_retS (wp_seqI (fun ws s' => ws = [I.V v] ∧ s' = s ∧ WedV fs v) ?_ ?_))
+  · have val : t < 11 → t ≠ 6 → ERes L T nn ty b s.mem s.ffi I fs
+      (fun r fs' I' => (Runs (wnR ops Sx v) fs r fs' ∧ NM.L2.FixW fs' r) ∧ VOK fs' r ∧ I.V v = I'.V r) s := fun q1 q2 =>
+      ⟨v, fs, I, ty, ⟨⟨runs_wn_val (kt.mp ⟨q1, q2⟩), .inl (kt.mp ⟨q1, q2⟩)⟩, hv, rfl⟩, EStep.refl h⟩
+    have wed : ¬ (t < 11 ∧ t ≠ 6) → WedV fs v := fun q => ⟨hv, (Bool.not_eq_true _).mp fun e => q (kt.mpr e)⟩
+    exact wp_ite (fun q1 => wp_ite (fun q2 => wp_pure (val q1 q2)) fun q2 => wp_pure ⟨rfl, rfl, wed fun q => q2 q.2⟩) fun q1 => wp_pure ⟨rfl, rfl, wed fun q => q1 q.1⟩
+  rintro ws s' ⟨rfl, rfl, hred0⟩
+  obtain ⟨o, ho, ho1, ho2, -⟩ := h.cellW hV hred0
+  refine wp_ev (a := o) (by exact ho) (wp_ite (fun q => ?_) fun q => wp_pure ?_)
+  rotate_left
+  · cases ha : NM.assoc v fs.c.t.w with
+    | none => rw [ha] at ho1; exact absurd ho1 q
+    | some r =>
+      rw [ha] at ho1
+      exact ⟨r, fs, I, ty, ⟨⟨runs_wn_memo hred0.2 ha, h.cols.fixW v r ha⟩, (h.cols.rw _ (assoc_in ha)).2, ho1⟩, EStep.refl h⟩
+  have hno := ho2 q
+  clear ho1 ho2 ho kt ht q t
+  refine wp_popS (wp_call ((m_fits_wp hK h.dec hv).imp ?_ fun _ _ _ x => wp_throw x))
+  rintro w s1 ⟨rfl, hfit⟩
+  refine wp_popS (wp_seqI (fun vs s2 => vs = [w, o, I.V v] ∧ s2 = s'.dec) (wp_ite (fun _ => wp_pure ⟨rfl, rfl⟩) fun hw => ?_) ?_)
+  rotate_left
+  · rintro vs s2 ⟨rfl, rfl⟩
+    rw [Fd_whnf_g hctx]
+    refine wp_callC (N := N) (Nat.le_trans (Nat.sub_le _ _) hN) (fun hl => hG ty b _ I fs v hl h.dec.dec hv) ?_
+    exact fun w s3 _ q => wp_pure q
+  rw [Fd_m_whnf hctx]
+  refine wp_callC (N := N) (Nat.le_trans (Nat.sub_le _ _) hN) (fun hl => hM ty b _ I fs v hl h.dec.dec hred0 (hfit hw)) ?_
+  rintro x s2 - ⟨r, fs1, I1, ty1, ⟨hmr, hr, hF, rfl⟩, q3⟩
+  have hred1 := hred0.mono q3.le q3.grow
+  have eV : I1.V v = I.V v := q3.ext.V v hv.2
+  obtain ⟨t, ht, kt⟩ := q3.pre.tagw hr
+  -- the result's own cell
+  refine wp_ev (a := t) (by exact ht) (wp_popS (wp_seqI (Q := popQ _ _) (fun vs s3 => ∃ ty2 fs2 r2 o', vs = [I1.V r2, w, o', I1.V v] ∧ EStep L T nn ty b s'.mem s'.ffi I fs ty2 s3 I1 fs2 ∧ MR ops Sx v fs fs2 ∧
+    VOK fs2 r2 ∧ NM.L2.FixW fs2 r2 ∧ Fact fs2 (NM.L2.absV fs2 v) (NM.L2.absV fs2 r2)) ?_ ?_))
+  · refine wp_ite (fun q => wp_pure ⟨ty1, fs1, r, _, by rw [eV], q3, hmr, hr, .inl (kt.mp ?_), hF⟩) fun q => ?_
+    · refine ⟨Decidable.byContradiction fun c => ?_, fun c => ?_⟩
+      · rw [ite_eq_left (BitVec.not_lt.mp c)] at q
+        split at q <;> exact absurd q (by decide)
+      · rw [ite_eq_left c] at q
+        split at q <;> exact absurd q (by decide)
+    have hredr : WedV fs1 r := ⟨hr, (Bool.not_eq_true _).mp fun e => by
+      obtain ⟨c1, c2⟩ := kt.mpr e
+      exact q (by rw [ite_eq_right (BitVec.not_le.mpr c1), ite_eq_right c2]; rfl)⟩
+    obtain ⟨o2, u1, u2, u3, u4⟩ := q3.pre.cellW hV hredr
+    refine wp_ev (a := o2) (by exact u1) (wp_ite (fun q => ?_) fun q => wp_pure ?_)
+    · obtain ⟨m', e1, e2⟩ := (u4 r hr (.inr rfl)).2 q
+      have hl := Later.of_le e2.le
+      refine wp_upd (by exact e1) (wp_pure ⟨_, _, r, _, by rw [eV], q3.trans e2, hmr.trans (.mark (hF.met hr) (.inl (u3 q))), hr, .inr ?_, ?_⟩)
+      · show NM.assoc r ((r, r) :: fs1.c.t.w) = _
+        rw [NM.assoc]; simp
+      · rw [hl.absV q3.pre.wf hr.2, hl.absV q3.pre.wf hred1.1.2]; exact hF.later hl q3.pre.wf
+    · cases ha : NM.assoc r fs1.c.t.w with
+      | none => rw [ha] at u2; exact absurd u2 q
+      | some m =>
+        rw [ha] at u2
+        have hm := (q3.pre.cols.rw _ (assoc_in ha)).2
+        exact ⟨ty1, fs1, m, o2, by rw [eV, show I1.V m = o2 from u2.symm], q3, hmr, hm, q3.pre.cols.fixW r m ha, hF.trans fun env _ => .hyp ⟨r, m, hr, hm, ha, rfl, rfl⟩⟩
+  rintro vs s3 ⟨ty2, fs2, r2, o', rfl, q4, hmr2, hr2, hfix, hF2⟩
+  have hred2 := hred0.mono q4.le q4.grow
+  obtain ⟨o3, u1, u2, u3, u4⟩ := q4.pre.cellW hV hred2
+  obtain ⟨go1, go2⟩ := runs_wn_mach hred0.2 hno hmr2 (hF2.done hr2 hfix)
+  refine wp_ev (a := o3) (by exact u1) (wp_ite (fun q => ?_) fun q => wp_pure ?_)
+  · have q : o3 = 0 := q
+    obtain ⟨m', e1, e2⟩ := (u4 r2 hr2 (.inl hfix)).2 q
+    refine wp_upd (by exact e1) (wp_pure ⟨r2, _, I1, _, ⟨⟨go2 (u3 q), hfix.imp id fun c => ?_⟩, hr2, rfl⟩, q4.trans e2⟩)
+    show NM.assoc r2 ((v, r2) :: fs2.c.t.w) = _
+    rw [NM.assoc]; split
+    · rfl
+    · exact c
+  · have q : o3 ≠ 0 := q
+    cases ha : NM.assoc v fs2.c.t.w with
+    | none => rw [ha] at u2; exact absurd u2 q
+    | some m =>
+      rw [ha] at u2
+      exact ⟨m, fs2, I1, ty2, ⟨⟨go1 m ha, q4.pre.cols.fixW v m ha⟩, (q4.pre.cols.rw _ (assoc_in ha)).2, u2⟩, q4⟩
 
 /-- **The recursion closed**: `whnf_core`, `core_step` and `whnf` on all runs, given the contracts of the parts. -/
 theorem whnf_knot {M : Nat} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
     (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
     (hSx : ∀ k, (Sx k).core = NM.L2.core2 ops (Sb k) k) (hSp : ∀ k, (Sx k).proj = NM.L2.proj2 (Sb k)) (hCt : CtRd L T nn) (hLit : ProjLitAt L T Sb nn)
     (hI : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → IotaAt L T Sx Sb nn N) (hLi : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → LitAt L T Sx nn N)
-    (hUn : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → UnfAt L T Sx nn N) : ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WnAt L T Sx nn N := by
+    (hUn : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → UnfAt L T Sx nn N)
+    (hMw : ∀ N, N < M → WhAt L T Sx nn N → WfAt L T Sx nn N → WgAt L T Sx nn N → MwAt L T Sx nn N) : ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WnAt L T Sx nn N := by
   have hPj := proj_wp hCt hLit
-  intro N
-  induction N with
-  | zero => exact fun _ => ⟨fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _)⟩
-  | succ N ih =>
-    intro hM
-    have hN : N < M := hM
-    obtain ⟨h1, h2⟩ := ih (Nat.le_of_lt hN)
-    have hC : CoreAt L T Sx nn (N + 1) := fun ty b s I fs v hl h hv =>
-      core_step_wp hctx hops hV hE hSx hCt.kind hPj h1 (hI N hN h1 h2) (Nat.le_of_lt_succ hl) h hv
-    exact ⟨whnf_core_wp hctx hV hC, fun ty b s I fs v hl h hv =>
-      whnf_wp hctx hops hV hE hSp hPj h1 h2 (hLi N hN h1 h2) (hUn N hN h1 h2) (Nat.le_of_lt_succ hl) h hv⟩
+  have key : ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WfAt L T Sx nn N ∧ WgAt L T Sx nn N := by
+    intro N
+    induction N with
+    | zero => exact fun _ => ⟨fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _)⟩
+    | succ N ih =>
+      intro hM
+      have hN : N < M := hM
+      obtain ⟨h1, h2, h3⟩ := ih (Nat.le_of_lt hN)
+      have h2n := h2.wn
+      have hC : CoreAt L T Sx nn (N + 1) := fun ty b s I fs v hl h hv =>
+        core_step_wp hctx hops hV hE hSx hCt.kind hPj h1 (hI N hN h1 h2n) (Nat.le_of_lt_succ hl) h hv
+      exact ⟨whnf_core_wp hctx hV hC, fun ty b s I fs v hl h hv => whnf_wp hctx hV h3 (hMw N hN h1 h2 h3) hCt.kind (Nat.le_of_lt_succ hl) h hv, fun ty b s I fs v hl h hv =>
+        whnf_g_wp hctx hops hV hE hSp hPj h1 h2 hCt.kind (hLi N hN h1 h2n) (hUn N hN h1 h2n) (Nat.le_of_lt_succ hl) h hv⟩
+  exact fun N hN => ⟨(key N hN).1, (key N hN).2.1.wn⟩
 
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.whnf_wp
+#print axioms ConPanqueque.Lift.Stores.whnf_g_wp
 #print axioms ConPanqueque.Lift.Stores.whnf_knot

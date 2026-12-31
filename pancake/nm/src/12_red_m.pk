@@ -1,0 +1,1287 @@
+// The head machine: weak-head normal form of a CLOSED value without interning what it passes through.
+// PROTOTYPE, unverified.  Area MB (8 GiB; index = (address - MB) >> 3).  A REFERENCE (u32) is
+//   V0 .. VEND                a value
+//   0x40000000 | index        a cell: + 0 kind, + 4 x, + 8 y, + 12 its value once read back (0 = not yet)
+//                               kind 0: node x under environment y, not evaluated; 4: the same for a closed node (one cell per node)
+//                               kind 4 also: the one cell of a closure (m_stab); 5: denotes the same as the reference at + 12
+//                               kind 3: node x under y, evaluated: + 12 is the result, a reference in weak-head normal form
+//                               kind 7: the same, and it is the one cell of its closure (a cell of kind 4 that was evaluated)
+//   THE RESULT IS USED ONLY WHERE THE CELL IS EVALUATED (a head, a major, the subject of a projection).  As an argument or an entry
+//   of an environment the cell keeps denoting its closure, also when it is read back: a reduct of a proof is not known to mean
+//   the same (con-leche's RedSem has a premise), so it may not take the place of the term inside another one.
+//                               kind 1: the lambda node x under y;  2: constant x at the levels y, + 16 count, + 20 the arguments in order
+//   0x80000000 | n            the literal n < 2^31
+// An ENVIRONMENT is 0, a frame (>= F0) or 0x40000000 | index of a chunk: instance, count, parent, then (+ 12) the entries, outermost first.
+// A MEMO row: result (0 = running), the trail's next row, constant, levels, count, the arguments (stable references) in order.
+// (its own room: a slot counts by its epoch, so nobody else may ever write here, above all not the input's text)
+#define MB (MEM_END + GIB)
+#define G_MO (GLOB + 0xA68)   // not 0: the running evaluation is of an open value
+#define G_MX (GLOB + 0xA18)
+#define MCAP 0x1F000000
+#define MNB (MB + 4 * GIB)       // per node: epoch << 32 | its cell
+#define MMT (MB + 6 * GIB)       // memo: 2^MMBITS slots, epoch << 32 | row
+#define G_MSH (GLOB + 0xA70)     // 64 - the bits of a slot's number in MMT and MVC: 12 bits at first, 18 from MGROW on
+#define MGROW 0x58000            // (m_grow)
+#define MSTART 0x38000           // the first cell: 256 KiB before the second 2 MiB of the area (the runtime may ask for huge pages there)
+#define MSC (MB + 7 * GIB + 0x10000)  // 2^12 counters of (recursor, major): key << 8 | how often seen
+#define MOT (MB + 7 * GIB)        // per constant id < 4096: 1 + the index of its Nat operation, 0 = none
+#macro NATOP(c) ((c <+ 4096) & ((ld8 (MOT + (c & 4095))) != 0))
+#define MLIM 0x4000000            // the area is started again at an outermost call above this index
+#macro MADR(r) (MB + ((r & 0x3FFFFFFF) << 3))
+#define MVC (MB + 6 * GIB + 0x10000000)   // 2^18 slots: epoch | value id, its weak head normal form as a reference
+// The arguments of an application node as a list, made at the node's second visit; it depends on the node alone and
+// is never changed.  MTI + (n << 2): 0 = not visited, 1 = visited once, else the list's word index in MTP:
+//   head node (or the application at which the list ends), count, then a word for each argument, the last argument first:
+//   i < 2^30                 the bound variable i
+//   0x40000000 | node        a closed node without level parameters
+//   0x80000000 | node        any other node (the word is the node's id)
+//   0xC0000000 | c           the constant c without levels
+#define MTI (MB + 6 * GIB + 0x20000000)   // u32 per node, 2^27 of them
+#define MTP (MB + 7 * GIB + 0x20000000)   // 2^27 words
+// The rule of a recursor at a constructor, after its tests that depend on these two alone (m_rule): 2^10 rows of 32 bytes:
+// recursor << 32 | constructor, then u32 each: body, parameters + motives + minors (rp), fields, parameters of the constructor,
+// level parameters of the recursor (their number)
+#define MRC (MB + 7 * GIB + 0x20000)
+#define G_MTN (GLOB + 0xA78)              // the next free word
+#macro KEVAL(k) ((k & 3) == 3)
+#macro ISCELL(r) ((r >>> 30) == 1)
+#macro ISLITR(r) (r >>> 31)
+
+fun m_new(bytes) {
+  var i = ld64 G_MP;
+  var j = i + ((bytes + 7) >>> 3);
+  if j >+ MCAP { throw Err E_CAP; }
+  st G_MP, j;
+  return i | 0x40000000;
+}
+// the entry i of the environment e, 0 = none
+fun m_peek(i, e) {
+  while 1 {
+    if e >=+ F0 { var v = fr_lookup(e, i); return v; }
+    if e == 0 { return 0; }
+    var p = MADR(e);
+    var c = ld32 (p + 4);
+    if i <+ c { return ld32 (p + 12 + (((c - 1) - i) << 2)); }
+    i = i - c; e = ld32 (p + 8);
+  }
+  return 0;
+}
+fun m_look(i, e) {
+  //#C m_look
+  var r = m_peek(i, e);
+  if r == 0 { throw Err E_LOOSE; }
+  return r;
+}
+inline fun m_inst(e) {
+  if e == 0 { return 0; }
+  if e >=+ F0 { return FINST(e); }
+  return ld32 MADR(e);
+}
+// the reference of the argument node a under e
+fun m_ref(a, e) {
+  var q = a << 4;
+  var t = ld8 (q + 12);
+  if t == N_BVAR { var r = m_look(ld32 q, e); return r; }
+  if t == N_NAT { var x = ld32 q; if x <+ 0x80000000 { return x | 0x80000000; } }
+  if t == N_CONST { if (ld32 (q + 4)) == 0 {
+    var f = fr_root(0);
+    var v = eval(a, f); return v;
+  } }
+  var i = ld64 G_MP;
+  if i >=+ MCAP { throw Err E_CAP; }
+  var p = MB + (i << 3);
+  if (NMW(a)) == 0 { if (ld8 (q + 13)) & NF_LP { } else {
+    var u = MNB + ((a & 0x0FFFFFFF) << 3);
+    var x = (ld64 u) ^ (ld64 G_MEP);
+    if (x >>> 32) == 0 { return x; }
+    st G_MP, i + 2;
+    st p, (a << 32) | 4; st p + 8, 0;
+    st u, (ld64 G_MEP) | (i | 0x40000000);
+    return i | 0x40000000;
+  } }
+  st G_MP, i + 2;
+  //#C m_cell
+  st p, (a << 32); st p + 8, e;
+  return i | 0x40000000;
+}
+// the value of a node over more than 63 variables: its frame is made of the entries below its range, one after the other (a
+// mask says nothing about the entries from 63 on, so the frame must not have others: not those below the bound nd_far either)
+fun m_close_w(n, e) {
+  //#C m_wide
+  var k = NRNG(n);
+  if k == 65535 { throw Err E_CAP; }
+  var inst = m_inst(e);
+  var f = fr_root(inst);
+  var far = nd_far(n);
+  var m = NMW(n); m = NMWM(m);
+  while k {
+    k = k - 1;
+    var r = 0;
+    // only entries that the node may use are read
+    if k <+ 63 { if (m >>> k) & 1 { r = m_peek(k, e); } }
+    else { if k >=+ far { r = m_peek(k, e); } }
+    if r { var v = m_rb(r); f = fr_make_c(f, 0xFFFFFFFFFFFFFFFF, 1, 1, v); }
+    else { f = fr_make_c(f, 0xFFFFFFFFFFFFFFFE, 1, 2, 0); }
+  }
+  var v = eval(n, f);
+  return v;
+}
+// the value of node n under e
+fun m_close(n, e) {
+  if (NTAG(n)) == N_BVAR { var r = m_look(NA(n), e); var v = m_rb(r); return v; }
+  var m = NMW(n);
+  if m >+ NMWTOP { m = NMWM(m); if m & OVF { var v = m_close_w(n, e); return v; } }
+  if e >=+ F0 { var v = eval(n, e); return v; }
+  var inst = m_inst(e);
+  if m == 0 { var f = fr_root(inst); var v = eval(n, f); return v; }
+  // the chunks that the node reaches into, and what is below them
+  var src = 0; var k = 0;
+  { var c = e;
+    while 1 {
+      if c >=+ F0 { src = c; break; }
+      if c == 0 { break; }
+      var p = MADR(c); k = k + (ld32 (p + 4)); c = ld32 (p + 8);
+      if k >=+ 63 { k = 63; break; }
+      if (m >>> k) == 0 { break; }
+    } };
+  if src == 0 { src = fr_root(inst); }
+  var b = ld64 G_SS;
+  if (b + (k << 2)) >+ SSEND { throw Err E_CAP; }
+  st G_SS, b + (k << 2);
+  var i = 0;
+  while i <+ k {
+    var v = 0;
+    if (m >>> i) & 1 { var r = m_look(i, e); v = m_rb(r); }
+    st32 b + (((k - 1) - i) << 2), v;
+    i = i + 1;
+  }
+  var f = fr_make_n(src, n, b, k);
+  st G_SS, b;
+  var v = eval(n, f);
+  return v;
+}
+// read back: the value of a reference
+fun m_rb(r) {
+  if ISLITR(r) { return intern(V_NAT, r & 0x7FFFFFFF, 0, 0); }
+  if r <+ VEND { return r; }
+  var p = MADR(r);
+  var v = ld32 (p + 12);
+  var k = ld32 p; var x = ld32 (p + 4); var y = ld32 (p + 8);
+  if k == 5 { v = m_rb(v); return v; }
+  if KEVAL(k) { //#C m_rb_again
+    // the result is the machine's own result for the closure's value: kept by the value's id (m_wref)
+    v = m_close(x, y);
+    return v; }
+  if v { return v; }
+  if k != 2 { v = m_close(x, y); }
+  else {
+    var n = ld32 (p + 16);
+    v = intern(V_CONST, x, y, 0);
+    if n {
+      var b = ld64 G_SS;
+      if (b + (n << 2)) >+ SSEND { throw Err E_CAP; }
+      st G_SS, b + (n << 2);
+      var i = 0;
+      while i <+ n { var w = m_rb(ld32 (p + 20 + (i << 2))); st32 b + (i << 2), w; i = i + 1; }
+      st G_SS, b;
+      v = mk_app(v, b, n);
+    }
+  }
+  if (ld32 p) == k { st32 p + 12, v; }
+  return v;
+}
+// a reference in weak-head normal form: a literal, a value, or a cell of kind 1 or 2
+fun m_force(r) {
+  if ISLITR(r) { return r; }
+  if r <+ VEND {
+    var w = r;
+    var t = VTAG(r);
+    if (t >=+ V_APP) | (t == V_CONST) {
+      w = VW(r);
+      if w == 0 {
+        var mf = m_fits(r);
+        if mf { w = m_wref(r); return w; }
+        w = whnf(r);
+      }
+    }
+    if (VTAG(w)) == V_NAT { if (VA(w)) <+ 0x80000000 { return (VA(w)) | 0x80000000; } }
+    return w;
+  }
+  var p = MADR(r);
+  var k = ld32 p;
+  if KEVAL(k) { return ld32 (p + 12); }
+  if (k == 1) | (k == 2) { return r; }
+  if k == 5 { var x = m_force(ld32 (p + 12)); return x; }
+  //#C m_eval
+  var x = m_run(0, ld32 (p + 4), ld32 (p + 8));
+  st32 p, 3 | (ld32 p); st32 p + 12, x;
+  return x;
+}
+// the number of a reference (NONUM if it is no numeral)
+fun m_num(r) {
+  var k = 0; var f = r;
+  while 1 {
+    f = m_force(f);
+    if ISLITR(f) { var x = (f & 0x7FFFFFFF) + k; if k { if ISCELL(r) { if x <+ 0x80000000 { var p = MADR(r); var kk = ld32 p;
+      if KEVAL(kk) { st32 p + 12, x | 0x80000000; } } } } return x; }
+    if f <+ VEND {
+      var x = nat_num(f);
+      if x == NONUM { return x; }
+      if k == 0 { return x; }
+      if (x | k) <+ 0x80000000 { return x + k; }
+      var v = nat_op(0, x, k);
+      x = nat_num(v);
+      return x;
+    }
+    var p = MADR(f);
+    if (ld32 p) != 2 { return NONUM; }
+    var c = ld32 (p + 4);
+    if c != (ld64 G_P_NAT_SUCC) { return NONUM; }
+    if (ld32 (p + 8)) != 0 { return NONUM; }
+    if (ld32 (p + 16)) != 1 { return NONUM; }
+    k = k + 1; f = ld32 (p + 20);
+    if k == 0x40000000 { throw Err E_CAP; }
+  }
+  return NONUM;
+}
+fun m_litref(v) {
+  if (VTAG(v)) == V_NAT { if (VA(v)) <+ 0x80000000 { return (VA(v)) | 0x80000000; } }
+  return v;
+}
+// the state (head value h, the arguments on the stack above b) as a value; the arguments are taken off
+fun m_state(h, b) {
+  var sp = ld64 G_SS;
+  var n = (sp - b) >>> 2;
+  if n == 0 { return h; }
+  if (sp + (n << 2)) >+ SSEND { throw Err E_CAP; }
+  st G_SS, sp + (n << 2);
+  var i = 0;
+  while i <+ n { var w = m_rb(ld32 ((sp - 4) - (i << 2))); st32 sp + (i << 2), w; i = i + 1; }
+  st G_SS, b;
+  // (h is no lambda and no thunk here; if it were one, the general engine, which gets the result, would go on from there)
+  var r = mk_app(h, sp, n);
+  return r;
+}
+// The arguments of the application spine n under e, pushed on the scratch stack (the last one first); the result is the node
+// that is left: the head, or an application whose argument needs the general way (m_ref).  A leaf function.
+fun m_args1(n, e) {
+  var sp = ld64 G_SS;
+  var i = ld64 G_MP;
+  var ep = ld64 G_MEP;
+  while 1 {
+    var q = n << 4;
+    if (ld8 (q + 12)) != N_APP { break; }
+    if sp >=+ SSEND { break; }
+    if i >=+ MCAP { break; }
+    var a = ld32 (q + 4);
+    var aq = a << 4;
+    var t = ld8 (aq + 12);
+    var x = ld32 aq;
+    var r = 0;
+    if t == N_BVAR {
+      var c = e;
+      while (c >>> 30) == 1 {
+        var p = MADR(c);
+        var k = ld32 (p + 4);
+        if x <+ k { r = ld32 (p + 12 + (((k - 1) - x) << 2)); break; }
+        x = x - k; c = ld32 (p + 8);
+      }
+      if r == 0 { break; }
+    } else {
+      if t == N_NAT { break; }
+      if t == N_CONST { if (ld32 (aq + 4)) == 0 {
+        var v = (ld64 (CVB + (x << 3))) ^ (ld64 G_EPOCH);
+        if (v >>> 32) != 0 { break; }
+        r = v;
+      } }
+      if r == 0 {
+        //#C m_cell
+        var cl = 0;
+        if (NMW(a)) == 0 { if ((ld8 (aq + 13)) & NF_LP) == 0 { cl = 1; } }
+        if cl {
+          var u = MNB + ((a & 0x0FFFFFFF) << 3);
+          var y = (ld64 u) ^ ep;
+          if (y >>> 32) == 0 { r = y; }
+          else {
+            r = i | 0x40000000; st u, ep | r;
+            var p = MB + (i << 3); st p, (a << 32) | 4; st p + 8, 0; i = i + 2;
+          }
+        } else {
+          r = i | 0x40000000;
+          var p = MB + (i << 3); st p, a << 32; st p + 8, e; i = i + 2;
+        }
+      }
+    }
+    //#C m_app
+    st32 sp, r; sp = sp + 4;
+    n = ld32 q;
+  }
+  st G_SS, sp;
+  st G_MP, i;
+  return n;
+}
+// If the rule rl (of a recursor with rp arguments before the indices) gives a branch applied to the constructor's fields, and then to
+// nothing but recursive calls: 1 + the position of the branch, and << 16 the number of the calls; 0 = the rule does more
+fun m_branch(rl, rp) {
+  var b = RBODY(rl); var nf = RNFIELDS(rl);
+  if (rp + nf) >+ 0xFFFF { return 0; }   // (the position has 16 bits)
+  var h = b; var na = 0;
+  while (NTAG(h)) == N_APP { h = NA(h); na = na + 1; }
+  if na <+ nf { return 0; }
+  var nr = na - nf;
+  if nr >+ 60 { return 0; }
+  var i = 0;
+  while i != nr { b = NA(b); i = i + 1; }
+  i = 0;
+  while i != nf {
+    var a = NB(b);
+    if (NTAG(a)) != N_BVAR { return 0; }
+    if (NA(a)) != i { return 0; }
+    b = NA(b); i = i + 1;
+  }
+  if (NTAG(b)) != N_BVAR { return 0; }
+  var v = NA(b);
+  if v <+ nf { return 0; }
+  if v >=+ (rp + nf) { return 0; }
+  return ((rp + nf) - v) | (nr << 16);
+}
+// 1 if every rule of the recursor c only selects its branch in the application n of c to k arguments: a branch that gets recursive
+// calls is a lambda node for all it gets, and does not use them
+fun m_cases(c, n, k) {
+  var rl = CRULES(c); var ee = rl + (CNRULES(c));
+  if rl == ee { return 0; }
+  if (CRP(c)) >+ (CMI(c)) { return 0; }
+  while rl != ee {
+    var x = m_branch(rl, CRP(c));
+    if x == 0 { return 0; }
+    var nr = x >>> 16;
+    if nr {
+      var b = n; var j = k - (x & 0xFFFF);
+      while j { b = NA(b); j = j - 1; }
+      b = NB(b); j = (RNFIELDS(rl)) + nr;
+      while j { if (NTAG(b)) != N_LAM { return 0; } b = NB(b); j = j - 1; }
+      var m = NMW(b);
+      if m >+ NMWTOP { m = NMWM(m); if m & OVF { return 0; } }
+      if (m & ((1 << nr) - 1)) != 0 { return 0; }
+    }
+    rl = rl + 1;
+  }
+  return 1;
+}
+fun m_list(n) {
+  var i = ld64 G_MTN;
+  if i == 0 { i = 2; }
+  if (i + 0x1000) >+ 0x08000000 { return 0; }
+  var p = MTP + (i << 2);
+  var d = p + 8; var de = d + 0x3000;
+  var h = n;
+  var e1 = 0; var h0 = 0; var d0 = 0;   // the largest closed application inside n that is applied here, and how far the list was then
+  while 1 {
+    var q = h << 4;
+    if (ld8 (q + 12)) != N_APP { break; }
+    if d == de { break; }
+    if h0 == 0 { if h != n { if (NMW(h)) == 0 { if ((ld8 (q + 13)) & NF_LP) == 0 { h0 = h; d0 = d; } } } }
+    var a = ld32 (q + 4);
+    var aq = a << 4;
+    var t = ld8 (aq + 12);
+    var w = a;
+    if t == N_NAT { break; }
+    if t == N_BVAR { w = ld32 aq; if w >=+ 0x40000000 { break; } } else {
+      if (NMW(a)) == 0 { if ((ld8 (aq + 13)) & NF_LP) == 0 { w = 0x40000000 | (a & 0x0FFFFFFF); } }
+      if t == N_CONST { if (ld32 (aq + 4)) == 0 { w = 0xC0000000 | (ld32 aq); } }
+    }
+    st32 d, w; d = d + 4;
+    h = ld32 q;
+  }
+  // an abbreviation applied to closed arguments, then to others: the first part is evaluated by itself, once (m_pre)
+  if h0 { if (NTAG(h)) == N_CONST { var c = NA(h); if (CKIND(c)) == K_DEFN { if ((CFLAGS(c)) & CF_REGULAR) == 0 { if NATOP(c) { } else {
+    var u = MTI + ((h0 & 0x07FFFFFF) << 2);
+    var j = ld32 u;
+    if j <+ 2 {
+      // (its list goes behind this one)
+      st G_MTN, i + ((d0 - p) >>> 2);
+      j = m_list(h0); if j == 0 { return 0; }
+      e1 = ld64 G_MTN;
+    }
+    j = MTP + (j << 2);
+    st32 j + 4, (ld32 (j + 4)) | 0x40000000;
+    d = d0; h = h0;
+  } } } } }
+  var k = (d - (p + 8)) >>> 2;
+  st32 p, h; st32 p + 4, k;
+  // bit 31: a recursor applied to its major at least, that only selects a branch here (m_case)
+  if (NTAG(h)) == N_CONST { var c = NA(h); if (CKIND(c)) == K_REC { if k >+ (CMI(c)) { if (CNLPS(c)) == (LLLEN(NB(h))) {
+    var cs = m_cases(c, n, k); if cs { st32 p + 4, k | 0x80000000; } } } } }
+  if e1 == 0 { e1 = i + ((d - p) >>> 2); }
+  st G_MTN, e1;
+  st32 MTI + ((n & 0x07FFFFFF) << 2), i;
+  return i;
+}
+// push the arguments of the application n under e; returns the head, or the application at which it stopped
+fun m_args(n, e) {
+  var u = MTI + ((n & 0x07FFFFFF) << 2);
+  var li = ld32 u;
+  if li <+ 2 {
+    if li == 0 { st32 u, 1; return m_args1(n, e); }
+    li = m_list(n);
+    if li == 0 { return m_args1(n, e); }
+  }
+  var p = MTP + (li << 2);
+  var h = ld32 p; var k = (ld32 (p + 4)) & 0x3FFFFFFF;
+  p = p + 8;
+  var p0 = p; var pe = p + (k << 2);
+  var sp = ld64 G_SS;
+  var i = ld64 G_MP;
+  if (sp + (k << 2)) >=+ SSEND { return m_args1(n, e); }
+  if (i + (k << 1)) >=+ MCAP { return m_args1(n, e); }
+  while p != pe {
+    var w = ld32 p;
+    var r = 0;
+    if w <+ 0x40000000 {
+      var c = e;
+      while (c >>> 30) == 1 {
+        var o = MADR(c);
+        var m = ld32 (o + 4);
+        if w <+ m { r = ld32 (o + 12 + (((m - 1) - w) << 2)); break; }
+        w = w - m; c = ld32 (o + 8);
+      }
+      if r == 0 { break; }
+    } else {
+      if w <+ 0xC0000000 {
+        r = i | 0x40000000;
+        if w >=+ 0x80000000 { var o = MB + (i << 3); st o, w << 32; st o + 8, e; i = i + 2; }
+        else {
+          var x = MNB + ((w & 0x0FFFFFFF) << 3);
+          var ep = ld64 G_MEP;
+          var y = (ld64 x) ^ ep;
+          if (y >>> 32) == 0 { r = y; }
+          else { st x, ep | r; var o = MB + (i << 3); st o, ((w ^ 0xC0000000) << 32) | 4; st o + 8, 0; i = i + 2; }
+        }
+      } else {
+        r = (ld64 (CVB + ((w & 0x3FFFFFFF) << 3))) ^ (ld64 G_EPOCH);
+        if (r >>> 32) != 0 { break; }
+      }
+    }
+    st32 sp, r; sp = sp + 4;
+    p = p + 4;
+  }
+  st G_SS, sp;
+  st G_MP, i;
+  if p == pe { return h; }
+  while p != p0 { n = NA(n); p = p - 4; }
+  return n;
+}
+
+// one beta step (several binders at once): the lambda node n under e takes arguments from the stack, of which there is one
+// at least above base; the result is the new environment, the body is left in G_MX
+fun m_beta(n, e, base) {
+  var sp = ld64 G_SS;
+  var i = ld64 G_MP;
+  var p = MB + (i << 3);
+  var d = p + 12;
+  if (i + 2048) >+ MCAP { throw Err E_CAP; }
+  var e0 = d + 8000;
+  while sp != base {
+    var q = n << 4;
+    if (ld8 (q + 12)) != N_LAM { break; }
+    if d == e0 { break; }
+    sp = sp - 4;
+    st32 d, ld32 sp; d = d + 4;
+    n = ld32 (q + 4);
+  }
+  //#C m_beta
+  var inst = m_inst(e);
+  var k = (d - (p + 12)) >>> 2;
+  st32 p, inst; st32 p + 4, k; st32 p + 8, e;
+  st G_SS, sp;
+  st G_MX, n;
+  st G_MP, i + ((19 + (k << 2)) >>> 3);
+  return i | 0x40000000;
+}
+// the values at a (n of them, in order) pushed, the last one first
+fun m_push(a, n) {
+  var sp = ld64 G_SS;
+  if (sp + (n << 2)) >+ SSEND { throw Err E_CAP; }
+  while n { n = n - 1; st32 sp, ld32 (a + (n << 2)); sp = sp + 4; }
+  st G_SS, sp;
+  return 0;
+}
+// a projection: the reference of the field, or 0 with the stuck projection (a value) in G_MX
+fun m_proj(n, e) {
+  var q = n << 4;
+  var a = m_ref(ld32 (q + 4), e);
+  return m_projr(ld32 q, ld32 (q + 8), a);
+}
+// field i of the structure a (a reference) of s, as above
+fun m_projr(s, i, a) {
+  var f = m_force(a);
+  if ISCELL(f) {
+    var p = MADR(f);
+    if (ld32 p) == 2 {
+      var c = ld32 (p + 4);
+      if (CFLAGS(s)) & CF_TBL { if c == (CTCTOR(s)) { if (CKIND(c)) == K_CTOR {
+        var np = CTNP(s); var nf = CTNF(s); var na = np + nf;
+        if (ld32 (p + 16)) == na { if i <+ nf { if (CARITY(c)) >=+ na { if (LLLEN(ld32 (p + 8))) == (LLLEN(CTLPS(s))) {
+          return ld32 (p + 20 + ((np + i) << 2)); } } } }
+      } } }
+    }
+  }
+  var v = m_rb(f);
+  var t = VTAG(v);
+  if (t == V_STR) | (t == V_BYTES) { var y = intern(V_PROJ, s, v, i); y = whnf_g(y); return y; }
+  var x = reduce_proj_core(s, i, v);
+  if x { return x; }
+  x = intern(V_PROJ, s, v, i);
+  st G_MX, x;
+  return 0;
+}
+// the value of the stuck projection h (a value) applied to the references above base
+fun m_projst(h, base) {
+  var v = VB(h);
+  var no = m_neutv(v);
+  if no { return m_state(h, base); }
+  return m_general(h, base);
+}
+// is the value v a variable or an evaluated application of a variable or of a recursor?
+fun m_neutv(x) {
+  if (VTAG(x)) == V_VAR { return 1; }
+  if (VW(x)) != x { return 0; }
+  var h = head_of(x);
+  if (VTAG(h)) == V_VAR { return 1; }
+  if (VTAG(h)) == V_CONST { if (CKIND(VA(h))) == K_REC { return 1; } }
+  return 0;
+}
+// a Nat operation on the two arguments on the stack: its result (a reference) or 0
+// 1 + the operation if r is an application, not evaluated and not the one cell of its closure, of one of +, *, &, |, ^, >>
+// to two arguments; else 0.  Only for a cell from index lim on: one that was made for this very argument, not the value of a
+// variable, which others may need too
+fun m_inner(r, lim) {
+  if ISCELL(r) { if (r & 0x3FFFFFFF) >=+ lim {
+    var p = MADR(r);
+    if (ld32 p) == 0 {
+      var q = (ld32 (p + 4)) << 4;
+      if (ld8 (q + 12)) == N_APP {
+        q = (ld32 q) << 4;
+        if (ld8 (q + 12)) == N_APP {
+          q = (ld32 q) << 4;
+          if (ld8 (q + 12)) == N_CONST { if (ld32 (q + 4)) == 0 {
+            var c = ld32 q;
+            if c <+ 4096 {
+              var op = ld8 (MOT + c);
+              if op { if BG_LINOP(op - 1) { return op; } }
+            }
+          } }
+        }
+      }
+    }
+  } }
+  return 0;
+}
+// argument k (0: the last) of the application in the cell r, as a number
+fun m_inarg(r, k) {
+  var p = MADR(r);
+  var n = ld32 (p + 4); var e = ld32 (p + 8);
+  if k { n = NA(n); }
+  var a = m_ref(NB(n), e);
+  var x = m_num(a);
+  return x;
+}
+// the cell r (kind 0) stands for a second one from now on
+fun m_again(r) {
+  var p = MADR(r);
+  var c = m_new(16);
+  var q = MADR(c);
+  st q, (ld32 (p + 4)) << 32; st q + 8, ld32 (p + 8);
+  st32 p, 5; st32 p + 12, c;
+  return 0;
+}
+// the value of the application in the cell r, whose arguments are the small numbers x and y
+fun m_opnd(r, op, x, y) {
+  var p = MADR(r);
+  var v = nat_op(op, x, y);
+  x = nat_num(v);
+  v = m_litref(v);
+  st32 p, 3; st32 p + 12, v;
+  return x;
+}
+// the same for larger ones, as operand j: a large value is not entered in the pool; the cell then stands for a second one,
+// which is evaluated the usual way if the value is needed again.
+fun m_opndw(r, op, x, y, j) {
+  x = bg_opnd(op, x, y, j);
+  if x >=+ BG_RAW { m_again(r); }
+  return x;
+}
+fun m_nat(c, sp) {
+  var op = (ld8 (MOT + c)) - 1;
+  if (ld64 G_NATLIT) == 0 { return 0; }
+  if (op == 4) | (op == 5) { var bo = nat_bool_ok(); if bo == 0 { return 0; } }
+  //#C m_natop
+  var ra = ld32 (sp - 4); var rb = ld32 (sp - 8);
+  var fa = 0; var fb = 0; var xa = 0; var xb = 0; var ya = 0; var yb = 0; var x = 0; var y = 0;
+  if BG_LINOP(op) { var lim = (ld64 G_MP) - 4; fa = m_inner(ra, lim); fb = m_inner(rb, lim); }
+  if fa { xa = m_inarg(ra, 1); if xa == NONUM { fa = 0; } else { xb = m_inarg(ra, 0); if xb == NONUM { fa = 0; } } }
+  if fa == 0 { x = m_num(ra); if x == NONUM { return 0; } }
+  if fb { ya = m_inarg(rb, 1); if ya == NONUM { fb = 0; } else { yb = m_inarg(rb, 0); if yb == NONUM { fb = 0; } } }
+  if fb == 0 { y = m_num(rb); if y == NONUM { return 0; } }
+  if (fa == 3) & (fb == 3) & (op == 0) { if (xa | xb) >=+ BG_BIG { if (ya | yb) >=+ BG_BIG {
+    // a sum of two products
+    var s = bg_mul2(xa, xb, ya, yb);
+    s = mk_num(s);
+    m_again(ra); if rb != ra { m_again(rb); }
+    s = m_litref(s);
+    return s;
+  } } }
+  if fa { if (xa | xb) <+ BG_BIG { x = m_opnd(ra, fa - 1, xa, xb); fa = 0; } }
+  if fb { if (ya | yb) <+ BG_BIG { y = m_opnd(rb, fb - 1, ya, yb); fb = 0; } }
+  // (from here on the pool is not used: the scratch slots keep what bg_opnd puts there)
+  if fa { x = m_opndw(ra, fa - 1, xa, xb, 0); }
+  if fb { y = m_opndw(rb, fb - 1, ya, yb, 1); }
+  if (x | y) <+ 0x40000000 {
+    if op == 0 { return (x + y) | 0x80000000; }
+    if op == 1 { if y >=+ x { return 0x80000000; } return (x - y) | 0x80000000; }
+    if op == 2 { var v = x * y; if v <+ 0x80000000 { return v | 0x80000000; } }
+    if (op == 6) | (op == 7) { if y { var v = nat_divmod(x, y); if op == 7 { v = ld64 (BIGP + 32); } return v | 0x80000000; } }
+  }
+  var v = nat_op(op, x, y);
+  v = m_litref(v);
+  return v;
+}
+// the memo rows: key (c, e, the na references written at the area's end + 20 by the caller, their hash h).  The row's result,
+// or 0; then the row is new, with tr in its second word, and its reference is in G_MX
+// for the addition n of the two references below sp: the value x + k if the second one is the number k + 1, else 0
+fun m_addsucc(n, sp) {
+  if (ld8 (MOT + n)) != 1 { return 0; }
+  if (ld64 G_NATLIT) == 0 { return 0; }
+  var y = m_force(ld32 (sp - 8));
+  if (y >>> 31) == 0 { return 0; }
+  if y == 0x80000000 { return 0; }
+  var a = m_rb(ld32 (sp - 4));
+  if y == 0x80000001 { return a; }
+  var b = m_rb(y - 1);
+  var h = mk_const(n, 0);
+  if sp >+ SSEND { throw Err E_CAP; }
+  st G_SS, sp + 8;
+  st32 sp, a; st32 sp + 4, b;
+  h = mk_app(h, sp, 2);
+  st G_SS, sp;
+  return h;
+}
+// the two tables get their full size.  What they hold of this epoch is put where it belongs now, from the last slot
+// down: a slot's new number is at least 64 times the old one, so nothing is overwritten before it is moved.
+// Returns the slot of the row with the hash h
+fun m_grow(h) {
+  st G_MSH, 46;
+  @huge(0, 0, MMT, 0x200000); @huge(0, 0, MVC, 0x400000);
+  var ep = ld64 G_MEP;
+  var j = 4096;
+  while j {
+    j = j - 1;
+    var sl = MMT + (j << 3);
+    var x = ld64 sl;
+    if ((x ^ ep) >>> 32) == 0 {
+      var o = MADR(x);
+      var g = (ld64 (o + 8)); g = ((g << 32) | (g >>> 32)) * GOLD;
+      var q = o + 20; var qe = q + ((ld32 (o + 16)) << 2);
+      while q != qe { g = (g ^ (ld32 q)) * MIX2; q = q + 4; }
+      st sl, 0;
+      st MMT + ((((g ^ (g >>> 29)) * MIX3) >>> 46) << 3), x;
+    }
+    sl = MVC + (j << 4);
+    x = ld64 sl;
+    if ((x ^ ep) >>> 32) == 0 {
+      var k = ld64 (sl + 8);
+      st sl, 0;
+      sl = MVC + ((((x & 0xFFFFFFFF) * GOLD) >>> 46) << 4);
+      st sl, x; st sl + 8, k;
+    }
+  }
+  return MMT + ((((h ^ (h >>> 29)) * MIX3) >>> 46) << 3);
+}
+fun m_row(c, e, na, h, tr) {
+  var i = ld64 G_MP;
+  var me = MB + (i << 3);
+  var ep = ld64 G_MEP;
+  var sl = MMT + ((((h ^ (h >>> 29)) * MIX3) >>> (ld64 G_MSH)) << 3);
+  var x = (ld64 sl) ^ ep;
+  if (x >>> 32) == 0 {
+    var o = MADR(x);
+    if (ld64 (o + 8)) == (c | (e << 32)) { if (ld32 (o + 16)) == na { if ld32 o {
+      var j = 20; var end = 20 + (na << 2);
+      while j != end { if (ld32 (o + j)) != (ld32 (me + j)) { break; } j = j + 4; }
+      if j == end { return ld32 o; }
+    } } }
+    // the second place: the row that the last one displaced
+    var y = (ld64 (sl ^ 8)) ^ ep;
+    if (y >>> 32) == 0 {
+      o = MADR(y);
+      if (ld64 (o + 8)) == (c | (e << 32)) { if (ld32 (o + 16)) == na { if ld32 o {
+        var j = 20; var end = 20 + (na << 2);
+        while j != end { if (ld32 (o + j)) != (ld32 (me + j)) { break; } j = j + 4; }
+        if j == end { st sl ^ 8, ep | x; st sl, ep | y; return ld32 o; }
+      } } }
+    }
+  }
+  if i >+ MGROW { if (ld64 G_MSH) != 46 { sl = m_grow(h); } }
+  st32 me, 0; st32 me + 4, tr; st32 me + 8, c; st32 me + 12, e; st32 me + 16, na;
+  st G_MP, i + ((27 + (na << 2)) >>> 3);
+  x = ld64 sl; if ((x ^ ep) >>> 32) == 0 { st sl ^ 8, x; }
+  st sl, ep | (i | 0x40000000);
+  st G_MX, i | 0x40000000;
+  return 0;
+}
+// 1 if the elements of the type node d are no proofs: d is Nat
+fun m_npf(d) {
+  if (NTAG(d)) == N_CONST { if (NA(d)) == (ld64 G_P_NAT) { if (NB(d)) == 0 { if ld64 G_NATLIT { return 1; } } } }
+  return 0;
+}
+// a stable reference that denotes the same as r: equal closures get the same cell.  0 = none (a closure over more than 63 variables)
+fun m_stab(r) {
+  if (r >>> 30) != 1 { return r; }
+  var p = MADR(r);
+  var k = ld32 p;
+  if k == 5 { return ld32 (p + 12); }
+  
+  if k { if k != 3 { return r; } }
+  var a = ld32 (p + 4); var e = ld32 (p + 8);
+  var m = NMW(a);
+  if m >+ NMWTOP { m = NMWM(m); if m & OVF { //#C m_stab_wide
+    return 0; } }
+  var inst = 0;
+  if NLP(a) { inst = m_inst(e); }
+  // first the free variables' references are made stable, in place; then they are written as a key
+  var i = 0; var mm = m;
+  var b = ld64 G_SS;
+  var sp = b;
+  while mm {
+    if mm & 1 {
+      var x = m_look(i, e);
+      if ISCELL(x) { var c = MADR(x); if (ld32 c) == 5 { x = ld32 (c + 12); } }
+      x = m_stab(x);
+      if x == 0 { st G_SS, b; return 0; }
+      if sp >=+ SSEND { throw Err E_CAP; }
+      st32 sp, x; sp = sp + 4; st G_SS, sp;
+    }
+    mm = mm >>> 1; i = i + 1;
+  }
+  // (the rows of the closures and those of the constants, m_memo, are in one table: bit 31 of the key keeps them apart)
+  a = a | 0x80000000;
+  var h = ((a << 32) | inst) * GOLD;
+  var d = MB + ((ld64 G_MP) << 3) + 20;
+  if (ld64 G_MP) + 64 >+ MCAP { throw Err E_CAP; }
+  var q = b;
+  while q != sp { var x = ld32 q; st32 d, x; h = (h ^ x) * MIX2; q = q + 4; d = d + 4; }
+  st G_SS, b;
+  var c = m_row(a, inst, (sp - b) >>> 2, h, 0);
+  //#C m_stab
+  if c { //#C m_stab_hit
+    if (ld32 p) == 3 { var pc = MADR(c); if (ld32 pc) == 4 { st32 pc, 7; st32 pc + 12, ld32 (p + 12); } }
+    st32 p, 5; st32 p + 12, c; return c; }
+  st32 MADR(ld64 G_MX), r;
+  k = ld32 p;
+  if k == 3 { st32 p, 7; } else { if k == 0 { st32 p, 4; } }
+  return r;
+}
+// the memo at an unfolding: the state (constant c at levels e, the na arguments on the stack).  Returns its result, or 0;
+// then G_MX holds the new row's reference (0 = the state is not kept)
+fun m_memo(c, e, na, tr) {
+  var ty = CTY(c);
+  var fo = 0;
+  if (ld64 G_MO) == 0 { if (CKIND(c)) == K_DEFN { fo = 1; } }
+  var sp = ld64 G_SS;
+  var b = sp - (na << 2);
+  st G_MX, 0;
+  if na >+ 16 { return 0; }
+  var q = sp;
+  while q != b {
+    q = q - 4;
+    var a = ld32 q;
+    // (m_stab may have left the row of a closure in G_MX)
+    if ISCELL(a) {
+      // in the run of a closed value, arguments of type Nat are evaluated first: then equal numbers are equal keys
+      if fo { if ty { if (NTAG(ty)) == N_PI { var d = NA(ty); if (NTAG(d)) == N_CONST { if (NA(d)) == (ld64 G_P_NAT) { m_force(a); } } } } }
+      // an evaluated argument is the key by its result, where that means the same (no proof)
+      if ISCELL(a) { var p = MADR(a); if (ld32 p) == 5 { a = ld32 (p + 12); } }
+      if ISCELL(a) { var p = MADR(a); if KEVAL(ld32 p) { if ty { if (NTAG(ty)) == N_PI {
+        var d = NA(ty); var np = m_npf(d); if np { a = ld32 (p + 12); } } } } }
+      a = m_stab(a); if a == 0 { st G_MX, 0; return 0; } st32 q, a;
+    }
+    if ty { if (NTAG(ty)) == N_PI { ty = NB(ty); } else { ty = 0; } }
+  }
+  if (ld64 G_MP) + 64 >+ MCAP { throw Err E_CAP; }
+  var d = MB + ((ld64 G_MP) << 3) + 20;
+  var h = ((c << 32) | e) * GOLD;
+  while sp != b { sp = sp - 4; var a = ld32 sp; st32 d, a; d = d + 4; h = (h ^ a) * MIX2; }
+  var r = m_row(c, e, na, h, tr);
+  //#C m_memo
+  if r { //#C m_memo_hit
+    st G_MX, 0; }
+  return r;
+}
+// the row of (n, cj) for the major's position mi; 0 = no such rule, or one of the tests fails
+fun m_rule(n, cj, mi, sl, key) {
+  if (CFLAGS(n)) & CF_ISK { return 0; }
+  if (CARITY(n)) <=+ mi { return 0; }
+  if (CRP(n)) >+ mi { return 0; }
+  if cj == 0 { return 0; }
+  if (CKIND(cj)) != K_CTOR { return 0; }
+  var ind = CINDUCT(cj);
+  if (CKIND(ind)) != K_IND { return 0; }
+  if ((CFLAGS(ind)) & CF_NEVERZ) == 0 { return 0; }
+  var rl = CRULES(n);
+  { var ee = rl + (CNRULES(n)); while 1 { if rl == ee { return 0; } if (RCTOR(rl)) == cj { break; } rl = rl + 1; } };
+  var rp = CRP(n); var nf = RNFIELDS(rl);
+  if (rp + nf) >+ 0x10000 { throw Err E_CAP; }
+  // (iota_case3: the levels at which the rule fires are as many as the inductive type has)
+  var fl = 0; if (RFIRE(rl)) == 0 { fl = CLPS(cj); } else { fl = RLVLS(rl); }
+  if (LLLEN(fl)) != (CNLPS(ind)) { return 0; }
+  st sl, key;
+  var b = RBODY(rl); st32 sl + 8, b;
+  st32 sl + 12, rp; st32 sl + 16, nf;
+  var x = CCNP(cj); st32 sl + 20, x;
+  x = CNLPS(n); st32 sl + 24, x;
+  x = m_branch(rl, rp); st32 sl + 28, x;
+  return 1;
+}
+// an iota step of the recursor n at the levels e on the arguments on the stack (more than its major's index mi): the new
+// environment, the rule's body in G_MX; 0 = not here
+// (f: the major, evaluated)
+fun m_iota(n, e, mi, f) {
+  // the constructor cj, its nm arguments: a literal's predecessor or the references at fp
+  var cj = 0; var nm = 0; var fp = 0; var one = 0;
+  if ISLITR(f) {
+    if f == 0x80000000 { cj = ld64 G_P_NAT_ZERO; } else { cj = ld64 G_P_NAT_SUCC; nm = 1; one = f - 1; }
+  } else { if ISCELL(f) {
+    var p = MADR(f);
+    if (ld32 p) != 2 { return 0; }
+    cj = ld32 (p + 4); nm = ld32 (p + 16); fp = p + 20;
+  } else {
+    f = lit_to_ctor(f);
+    var h = head_of(f);
+    if (VTAG(h)) != V_CONST { return 0; }
+    cj = VA(h); nm = nargs_of(f); fp = (VA(f)) << 2;
+  } }
+  var key = (n << 32) | cj;
+  var sl = MRC + (((key * GOLD) >>> 54) << 5);
+  if (ld64 sl) != key { var ok = m_rule(n, cj, mi, sl, key); if ok == 0 { return 0; } }
+  var nf = ld32 (sl + 16); var cnp = ld32 (sl + 20);
+  if nm != (cnp + nf) { return 0; }
+  var inst = 0;
+  if e {
+    if (LLLEN(e)) != (ld32 (sl + 24)) { return 0; }
+    inst = inst_mk(CLPS(n), e);
+  } else { if ld32 (sl + 24) { return 0; } }
+  //#C m_iota
+  var rp = ld32 (sl + 12);
+  var i = ld64 G_MP;
+  if (i + 0x10000) >+ MCAP { throw Err E_CAP; }
+  var p = MB + (i << 3);
+  var na = rp + nf;
+  st32 p, inst; st32 p + 4, na; st32 p + 8, 0;
+  st G_MP, i + ((19 + (na << 2)) >>> 3);
+  p = p + 12;
+  var sp = ld64 G_SS;
+  st G_SS, sp - ((mi + 1) << 2);
+  st G_MX, ld32 (sl + 8);
+  { var q = sp - (rp << 2); while sp != q { sp = sp - 4; st32 p, ld32 sp; p = p + 4; } };
+  if one { if nf { st32 p, one; } return i | 0x40000000; }
+  fp = fp + (cnp << 2);
+  var fe = fp + (nf << 2);
+  while fp != fe { st32 p, ld32 fp; p = p + 4; fp = fp + 4; }
+  return i | 0x40000000;
+}
+// the constant c at the levels e with the arguments above base, as an object
+fun m_obj(c, e, base) {
+  var sp = ld64 G_SS;
+  var na = (sp - base) >>> 2;
+  var o = m_new(20 + (na << 2));
+  var p = MADR(o);
+  st32 p, 2; st32 p + 4, c; st32 p + 8, e; st32 p + 12, 0; st32 p + 16, na;
+  p = p + 20;
+  while sp != base { sp = sp - 4; st32 p, ld32 sp; p = p + 4; }
+  st G_SS, base;
+  return o;
+}
+// the general engine on the state (value h, the arguments above base)
+fun m_general(h, base) {
+  //#C m_bail
+  //#CC { var hh = head_of(h); if (VTAG(hh)) == V_CONST { @tick(VA(hh), 3, 0, 0); } else { @tick(0, 3, 0, 0); } }
+  var x = m_state(h, base);
+  x = whnf_g(x);
+  x = m_litref(x);
+  return x;
+}
+// the machine.  hk 0: node n under e; 1: reference n; 2: constant n at the levels e.  The arguments are on the scratch stack
+// above its height at the call, the first one on top (hk >> 4 of them are there already); they are used up.  The result is a
+// reference in weak-head normal form.
+// is the recursor n (no K, not one rule: no rescue of the major) stuck at the evaluated major?
+fun m_neutral(n, x) {
+  if (CFLAGS(n)) & CF_ISK { return 0; }
+  if (CNRULES(n)) == 1 { return 0; }
+  if ISLITR(x) { return 0; }
+  if ISCELL(x) {
+    var p = MADR(x); var k = ld32 p;
+    if k != 2 { return 0; }
+    if (CKIND(ld32 (p + 4))) == K_REC { return 1; }
+    return 0;
+  }
+  return m_neutv(x);
+}
+// is the value x (a reference) an application of a recursor?
+fun m_stuck(x) {
+  while ISCELL(x) {
+    var p = MADR(x); var k = ld32 p;
+    if k == 2 { if (CKIND(ld32 (p + 4))) == K_REC { return 1; } return 0; }
+    if (KEVAL(k) | (k == 5)) == 0 { return 0; }
+    x = ld32 (p + 12);
+  }
+  if x >=+ VEND { return 0; }
+  var h = head_of(x);
+  if (VTAG(h)) != V_CONST { return 0; }
+  if (CKIND(VA(h))) == K_REC { return 1; }
+  return 0;
+}
+// The recursor application n under e, whose argument list is at p.  Its major is evaluated first; if the rule gives one of the
+// branches applied to the constructor's fields, only these (and the arguments behind the major) are pushed, and the branch's
+// node is returned, with its environment in G_MX: nothing is made for the motive, the other branches and the recursive calls.
+// Otherwise as m_args, with the major's result in its place, and 0xFFFFFFFF in G_MX.
+fun m_case(n, e, p) {
+  var k = (ld32 (p + 4)) & 0x3FFFFFFF;
+  var c = NA(ld32 p);
+  var mi = CMI(c);
+  var a = n; var j = (k - 1) - mi;
+  while j { a = NA(a); j = j - 1; }
+  a = NB(a);
+  var f = 0;
+  // (an open application is met only here: it needs no cell)
+  var af = 0;
+  if ((NTAG(a)) == N_APP) & ((NMW(a)) != 0) { f = m_run(0, a, e); } else { af = m_ref(a, e); f = m_force(af); }
+  var cj = 0; var nm = 0; var fp = 0; var one = 0;
+  if ISLITR(f) {
+    if f == 0x80000000 { cj = ld64 G_P_NAT_ZERO; } else { cj = ld64 G_P_NAT_SUCC; nm = 1; one = f - 1; }
+  } else { if ISCELL(f) {
+    var o = MADR(f);
+    if (ld32 o) == 2 { cj = ld32 (o + 4); nm = ld32 (o + 16); fp = o + 20; }
+  } else {
+    var h = head_of(f);
+    if (VTAG(h)) == V_CONST { cj = VA(h); nm = nargs_of(f); if nm { fp = (VA(f)) << 2; } }
+  } }
+  if cj {
+    var key = (c << 32) | cj;
+    var sl = MRC + (((key * GOLD) >>> 54) << 5);
+    var ok = 1;
+    if (ld64 sl) != key { ok = m_rule(c, cj, mi, sl, key); }
+    if ok { var br = ld32 (sl + 28); if br {
+      var nf = ld32 (sl + 16); var cnp = ld32 (sl + 20);
+      // (a numeral has no field in memory: only a branch with a recursive call is entered with one)
+      if (nm == (cnp + nf)) & ((one == 0) | (br >+ 0xFFFF)) {
+        //#C m_case
+        a = n; j = (k - 1) - mi;
+        while j {
+          var r = m_ref(NB(a), e);
+          var sp = ld64 G_SS;
+          if sp >=+ SSEND { throw Err E_CAP; }
+          st32 sp, r; st G_SS, sp + 4;
+          a = NA(a); j = j - 1;
+        }
+        var nr = br >>> 16;
+        j = (mi + 1) - (br & 0xFFFF);
+        while j { a = NA(a); j = j - 1; }
+        a = NB(a);
+        fp = fp + (cnp << 2);
+        if nr == 0 { if nf { m_push(fp, nf); } st G_MX, e; return a; }
+        // the branch's body under the fields; the entries of the recursive calls, which it does not use, are 0
+        j = nf + nr;
+        var i = ld64 G_MP;
+        if (i + 0x10000) >+ MCAP { throw Err E_CAP; }
+        var d = MB + (i << 3);
+        var inst = m_inst(e);
+        st32 d, inst; st32 d + 4, j; st32 d + 8, e;
+        st G_MP, i + ((19 + (j << 2)) >>> 3);
+        while j { a = NB(a); j = j - 1; }
+        d = d + 12;
+        if one { if nf { st32 d, one; d = d + 4; } } else { j = fp + (nf << 2); while fp != j { st32 d, ld32 fp; d = d + 4; fp = fp + 4; } }
+        while nr { st32 d, 0; d = d + 4; nr = nr - 1; }
+        st G_MX, i | 0x40000000;
+        return a;
+      }
+    } }
+  }
+  var s0 = (ld64 G_SS) + (((k - 1) - mi) << 2);
+  var h = m_args(n, e);
+  if (ld64 G_SS) >+ s0 {
+    // the major's place gets a cell that knows its result (not the result: the major may be a proof)
+    if af == 0 { af = m_new(16); var o = MADR(af); st32 o, 3; st32 o + 4, a; st32 o + 8, e; st32 o + 12, f; }
+    st32 s0, af;
+  }
+  st G_MX, 0xFFFFFFFF;
+  return h;
+}
+// the cell of the application node n if it is a part that is evaluated by itself (m_list), else 0
+fun m_pre(n) {
+  var li = ld32 (MTI + ((n & 0x07FFFFFF) << 2));
+  if li <+ 2 { return 0; }
+  if ((ld32 (MTP + (li << 2) + 4)) & 0x40000000) == 0 { return 0; }
+  var r = m_ref(n, 0);
+  return r;
+}
+fun m_run(hk, n, e) {
+  var base = ld64 G_SS;
+  // (3: a constant, as 2, without the memo of the recursor at the start)
+  if hk >>> 4 { base = base - ((hk >>> 4) << 2); hk = hk & 15; }
+  var tr = 0;
+  var r = 0;
+  while 1 {
+    if hk == 0 {
+      var q = n << 4;
+      var t = ld8 (q + 12);
+      if t == N_APP {
+        var li = ld32 (MTI + ((n & 0x07FFFFFF) << 2));
+        var lp = MTP + (li << 2);
+        if (li >+ 1) & (((ld32 (lp + 4)) >>> 31) == 1) { n = m_case(n, e, lp); var x = ld64 G_MX; if x != 0xFFFFFFFF { e = x; continue; } }
+        else { n = m_args(n, e); }
+        q = n << 4; t = ld8 (q + 12);
+        if t == N_APP { if (ld64 G_SS) != base { var c = m_pre(n); if c { n = c; hk = 1; continue; } } }
+      }
+      if t == N_LAM {
+        if (ld64 G_SS) == base {
+          r = m_new(16); var p = MADR(r); st32 p, 1; st32 p + 4, n; st32 p + 8, e; st32 p + 12, 0;
+          break;
+        }
+        e = m_beta(n, e, base);
+        n = ld64 G_MX;
+        continue;
+      }
+      if t == N_BVAR {
+        n = m_look(ld32 q, e);
+        // the closure of a lambda that is applied is entered at once (and is its own weak head normal form: kind 1)
+        if ISCELL(n) { if (ld64 G_SS) != base {
+          var p = MADR(n); var k = ld32 p;
+          if KEVAL(k) { var x = ld32 (p + 12); if ISCELL(x) { p = MADR(x); k = ld32 p; } }
+          if (k == 0) | (k == 1) | (k == 4) { var a = ld32 (p + 4); if (NTAG(a)) == N_LAM { n = a; e = ld32 (p + 8); st32 p, 1; continue; } }
+        } }
+        hk = 1; continue;
+      }
+      if t == N_CONST {
+        var ls = ld32 (q + 4);
+        if ls { var inst = m_inst(e); ls = lsinst(ls, inst); }
+        n = ld32 q; e = ls; hk = 2;
+        continue;
+      }
+      if t == N_APP {
+        var a = m_ref(ld32 (q + 4), e);
+        var sp = ld64 G_SS;
+        if sp >=+ SSEND { throw Err E_CAP; }
+        st32 sp, a; st G_SS, sp + 4;
+        n = ld32 q;
+        continue;
+      }
+      if t == N_LET {
+        var a = m_ref(ld32 (q + 4), e);
+        var sp = ld64 G_SS;
+        var c = m_new(16);
+        var p = MADR(c);
+        var inst = m_inst(e);
+        st32 p, inst; st32 p + 4, 1; st32 p + 8, e; st32 p + 12, a;
+        n = ld32 (q + 8); e = c;
+        continue;
+      }
+      if t == N_PROJ {
+        n = m_proj(n, e);
+        if n == 0 { r = m_projst(ld64 G_MX, base); break; }
+        hk = 1;
+        continue;
+      }
+      n = m_ref(n, e);
+      if ISCELL(n) { n = m_rb(n); }
+      hk = 1;
+      continue;
+    }
+    if hk == 1 {
+      if n <+ VEND { if (VTAG(n)) == V_CONST { n = n << 5; e = ld32 (n + 4); n = ld32 n; hk = 2; continue; } }
+      r = m_force(n);
+      if (ld64 G_SS) == base { break; }
+      if ISLITR(r) { throw Err E_INTERNAL; }
+      if r <+ VEND {
+        if (VTAG(r)) == V_LAM { n = VA(r); e = VB(r); hk = 0; continue; }
+        var h = head_of(r);
+        if (VTAG(h)) != V_CONST { r = m_general(r, base); break; }
+        var k = nargs_of(r);
+        if k { m_push((VA(r)) << 2, k); }
+        n = VA(h); e = VB(h); hk = 2;
+        continue;
+      }
+      var p = MADR(r);
+      n = ld32 (p + 4); e = ld32 (p + 8); hk = 0;
+      if (ld32 p) == 2 { m_push(p + 20, ld32 (p + 16)); hk = 2; }
+      continue;
+    }
+    // a constant
+    var sp = ld64 G_SS;
+    var na = (sp - base) >>> 2;
+    var k = CKIND(n);
+    if k == K_DEFN {
+      if NATOP(n) { if e == 0 {
+        if na <+ 2 { r = m_obj(n, e, base); break; }
+        if na == 2 {
+          var x = m_nat(n, sp);
+          if x { st G_SS, base; n = x; hk = 1; continue; }
+          // x + (k + 1) with x not a number: succ (x + k), without the unfolding
+          x = m_addsucc(n, sp);
+          if x { st32 base, x; st G_SS, base + 4; r = m_obj(ld64 G_P_NAT_SUCC, 0, base); break; }
+        }
+      } }
+      if (n == (ld64 G_P_BA_SIZE)) | (n == (ld64 G_P_BA_GET)) { var h = intern(V_CONST, n, e, 0); r = m_general(h, base); break; }
+      if (CNLPS(n)) == (LLLEN(e)) {
+        //#C m_delta
+        //#CC @tick(n, 0, 0, 0);
+        if (CFLAGS(n)) & CF_REGULAR {
+          var x = m_memo(n, e, na, tr);
+          if x { st G_SS, base; r = x; break; }
+          x = ld64 G_MX;
+          if x { tr = x; }
+        }
+        var x = CLPS(n);
+        n = CVAL(n); hk = 0;
+        if e { x = inst_mk(x, e); e = m_new(16); var p = MADR(e); st32 p, x; st32 p + 4, 0; st32 p + 8, 0; }
+        continue;
+      }
+    }
+    if k == K_REC { var mi = CMI(n); if na >+ mi {
+      // a recursor met several times at the same major: its value without the arguments behind the major is kept
+      var ap = (sp - 4) - (mi << 2);
+      var f = ld32 ap;
+      if ISLITR(f) { } else { f = m_force(f); }
+      if hk == 2 {
+        var go = 0; var cp = 0;
+        if (f >>> 31) == 0 { if (CNLPS(n)) == (LLLEN(e)) {
+          //#C m_rec_nolit
+          var ky = 0;
+          if mi { ky = ld32 (ap + 4); if ISCELL(ky) { ky = ld32 (MADR(ky) + 4); } }
+          ky = ((((n << 32) | f) * GOLD) ^ (ky * MIX2)) >>> 8;
+          cp = MSC + ((ky >>> 44) << 3);
+          var cv = ld64 cp;
+          if (cv >>> 8) == ky { if (cv & 255) >=+ 6 { if (cv & 255) <+ 10 { go = 1; } } else { st cp, cv + 1; } } else { st cp, (ky << 8) | 1; }
+        } }
+        //#C m_rec
+        if go {
+          //#C m_rec_go
+          var x = m_memo(n, e, mi + 1, 0);
+          var row = ld64 G_MX;
+          if x { st8 cp, 6; } else { st cp, (ld64 cp) + 1; if row {
+            x = m_run(3 | ((mi + 1) << 4), n, e);
+            st32 MADR(row), x;
+          } }
+          // (a value that is itself stuck at a recursor: going on from it would come back here for ever)
+          if x { var sk = m_stuck(x); if sk {
+            st8 cp, 10; x = 0;
+            // (the run above took the arguments: they are still in the row)
+            if (ld64 G_SS) != sp { st G_SS, sp - ((mi + 1) << 2); m_push(MADR(row) + 20, mi + 1); }
+          } }
+          if x { //#C m_rec_kept
+            st G_SS, sp - ((mi + 1) << 2); n = x; hk = 1; continue; }
+          // (the memo may have put another reference in the major's place)
+          f = m_force(ld32 ap);
+        }
+      }
+      var x = m_iota(n, e, mi, f);
+      if x == 0 {
+        // stuck for certain: the application itself is the value
+        var no = m_neutral(n, f);
+        if no { r = m_obj(n, e, base); break; }
+        var h = intern(V_CONST, n, e, 0); r = m_general(h, base); break;
+      }
+      n = ld64 G_MX; e = x; hk = 0;
+      continue;
+    } }
+    if k == K_CTOR { if na == 1 { if n == (ld64 G_P_NAT_SUCC) { if ((ld64 G_NATLIT) != 0) & (e == 0) {
+      var a = ld32 (sp - 4);
+      if ISCELL(a) { var p = MADR(a); var ka = ld32 p; if KEVAL(ka) | (ka == 5) { a = ld32 (p + 12); } }
+      if ISLITR(a) { if a != 0xFFFFFFFF { st G_SS, base; r = a + 1; break; } }
+      if a <+ VEND { var ta = VTAG(a); if (ta == V_NAT) | (ta == V_BIG) {
+        a = nat_num(a); a = nat_op(0, a, 1); st G_SS, base; r = a; break; } }
+    } } } }
+    r = m_obj(n, e, base);
+    break;
+  }
+  while tr { var p = MADR(tr); st32 p, r; tr = ld32 (p + 4); }
+  return r;
+}
+// weak-head normal form of the closed value v by the machine; the caller has looked at its memo cell
+// the projection h (a value) applied to the references above b
+fun m_whp(h, b) {
+  var x = m_projr(VA(h), VHEAD(h), VB(h));
+  if x == 0 { x = m_projst(ld64 G_MX, b); return x; }
+  var n = ((ld64 G_SS) - b) >>> 2;
+  x = m_run(1 | (n << 4), x, 0);
+  return x;
+}
+// the area is started again: nothing that was made before counts any more
+fun m_start() {
+  var ep = ld64 G_MEP;
+  if ep == 0 { st G_MSH, 52; }
+  if ep >=+ 0x7FFFFFFF00000000 { throw Err E_CAP; }
+  st G_MP, MSTART; st G_MEP, ep + 0x100000000;
+  var o = 0;
+  while o <+ 14 { var c = ld64 (G_P_OPS + (o << 3)); if c <+ 4096 { st8 MOT + c, o + 1; } o = o + 1; }
+  st8 MOT, 0;
+  return 0;
+}
+// the weak head normal form of v as a reference
+fun m_wref(v) {
+  //#C m_calls
+  //#CC { var hh = head_of(v); if (VTAG(hh)) == V_CONST { @tick(VA(hh), 2, 0, 0); } else { @tick(0, 2, 0, 0); } }
+  var b = ld64 G_SS;
+  var md = ld64 G_MD;
+  if md == 0 { if ((ld64 G_MP) >+ MLIM) | ((ld64 G_MEP) == 0) { m_start(); } }
+  // the machine's own result, not read back, is kept for a while by the value's id
+  var sl = MVC + (((v * GOLD) >>> (ld64 G_MSH)) << 4);
+  if (ld64 sl) == ((ld64 G_MEP) | v) { return ld64 (sl + 8); }
+  st G_MD, 1;
+  var mo = ld64 G_MO; st G_MO, VVD(v);
+  var t = VTAG(v); var k = 0;
+  if t == V_THUNK { k = m_run(0, VA(v), VB(v)); }
+  else { if t == V_CONST { k = m_run(2, VA(v), VB(v)); }
+  else { if t == V_PROJ { k = m_whp(v, b); }
+  else {
+    var h = VHEAD(v); var n = VNARGS(v); var a = (VA(v)) << 2;
+    if (b + (n << 2)) >+ SSEND { throw Err E_CAP; }
+    var sp = b; var j = n;
+    while j { j = j - 1; st32 sp, ld32 (a + (j << 2)); sp = sp + 4; }
+    st G_SS, sp;
+    if (VTAG(h)) == V_CONST { k = m_run(2 | (n << 4), VA(h), VB(h)); } else { if (VTAG(h)) == V_PROJ { k = m_whp(h, b); } else { k = m_run(n << 4, VA(h), VB(h)); } }
+  } } }
+  st G_MO, mo;
+  st G_MD, md;
+  st sl, (ld64 G_MEP) | v; st sl + 8, k;
+  // a value that is its own weak head normal form is marked (not a definition with too few arguments)
+  if k <+ VEND { var u = VTAG(k); if (u >=+ V_APP) | (u == V_CONST) { if (VW(k)) == 0 {
+    var h = head_of(k); var de = 0;
+    if (VTAG(h)) == V_CONST { if (CKIND(VA(h))) == K_DEFN { de = 1; } }
+    if de == 0 { st32 (k << 5) + 28, k; }
+  } } }
+  return k;
+}
+fun m_whnf(v) {
+  var k = m_wref(v);
+  var de = 0;
+  if ISCELL(k) { var p = MADR(k); if (ld32 p) == 2 { if (CKIND(ld32 (p + 4))) == K_DEFN { de = 1; } } }
+  var md = ld64 G_MD;
+  st G_MD, 1;
+  var r = m_rb(k);
+  st G_MD, md;
+  // a Nat operation with too few arguments: its value is a function
+  if de { var w = whnf_g(r); return w; }
+  if (ld64 G_NATLIT) { var s = is_nat_succ_app(r); if s { r = whnf_g(r); } }
+  return r;
+}
+fun m_fits(v) {
+  var t = VTAG(v);
+  if (t == V_THUNK) | (t == V_PROJ) { return 1; }
+  var h = v;
+  if t == V_APP { h = VHEAD(v); var x = VTAG(h); if x == V_THUNK { return 1; } if (x == V_LAM) | (x == V_PROJ) { return 1; } }
+  if (VTAG(h)) != V_CONST { return 0; }
+  var k = CKIND(VA(h));
+  if k == K_DEFN { return 1; }
+  if k == K_REC { return 1; }
+  return 0;
+}

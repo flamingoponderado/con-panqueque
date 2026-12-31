@@ -20,18 +20,21 @@ fun fe_app_wide(n, f, a) {
   if wf >+ NMWTOP { mf = NMWM(wf); }
   if wa >+ NMWTOP { ma = NMWM(wa); }
   var m = mf | ma;
-  if m == mf { if wf >+ NMWTOP { st32 (n << 2), wf; return 0; } }
-  if m == ma { if wa >+ NMWTOP { st32 (n << 2), wa; return 0; } }
-  return nd_setmask(n, m, 0, 0, 0);
+  var fr = nd_far(f); var ga = nd_far(a);
+  if ga <+ fr { fr = ga; }
+  return nd_setmask(n, m, fr, f, a, 0);
 }
 fun fe_bind_wide(n, t, b, rb) {
-  var m = nd_mask(b);
+  var m = nd_mask(b); var fr = NOFAR;
   if m >=+ OVF {
-    m = (m >>> 1) | OVF;
-    if rb <+ 64 { m = m & ((1 << rb) - 1); }
+    fr = nd_far(b);
+    m = MSHIFT(m, fr);
+    fr = FSHIFT(fr);
+    if rb <+ 64 { m = m & ((1 << rb) - 1); fr = NOFAR; }
   } else { m = m >>> 1; }
-  var mt = nd_mask(t);
-  return nd_setmask(n, m | mt, t, b, 0);
+  var mt = nd_mask(t); var ft = nd_far(t);
+  if ft <+ fr { fr = ft; }
+  return nd_setmask(n, m | mt, fr, t, b, 0);
 }
 fun fe_fin_pun(q, n, pa, pb) {
   var r = fe_pun_slow(pa, pb);
@@ -449,6 +452,59 @@ fun fe_bvar(p) {
   return fe_misc(q, i, N_BVAR, k, 0, 0);
 }
 // {"ie":I,"letE":{"body":B,"name":N,"nondep":false,"type":T,"value":V}}
+// a let node (nd_mk and nd_new for this tag, in one piece)
+fun fe_letn(q, i, t, v, b) {
+  var k0 = t | (v << 32);
+  var k1 = b | (N_LET << 32);
+  var s = k0 * GOLD;
+  s = (s ^ (s >>> 29) ^ k1) * MIX2;
+  var tg = (s >>> 27) & 31;
+  var h2 = s >>> 32;
+  { var m = t; if v >+ m { m = v; } if b >+ m { m = b; } m = m - N0; s = NHCB + ((m << 1) << 2); };
+  var e = s + 64;
+  while 1 {
+    var x = ld32 s;
+    if x == 0 { break; }
+    if (x >>> 27) == tg {
+      var id = (x & 0x07FFFFFF) | N0;
+      if (ld64 (id << 4)) == k0 { if ((ld64 ((id << 4) + 8)) & 0xFFFFFFFFFF) == k1 { return fe_hit(q, id, i); } }
+    }
+    s = s + 4;
+    if s == e { s = NHCB + (((h2 * (ld64 FE_NHN)) >>> 32) << 2); e = 0; }
+  }
+  var n = ld64 G_NDN;
+  if n >=+ (ld64 FE_NHLIM) { return fe_misc(q, i, N_LET, t, v, b); }
+  st32 s, (n & 0x07FFFFFF) | (tg << 27); st G_NDN, n + 1;
+  st32 FE_XI + (i << 2), n; st FE_NIE, i + 1;
+  st (n << 4), k0;
+  { var wt = ld64 ((t << 4) + 8); var wv = ld64 ((v << 4) + 8); var wb = ld64 ((b << 4) + 8);
+    var w1 = ((wt | wv | wb) & (NF_LP << 40)) | (wt & wv & wb & (NF_OK << 40)) | k1;
+    var r = wb >>> 48;
+    if r { if r != 65535 { r = r - 1; } }
+    if (wt >>> 48) >+ r { r = wt >>> 48; }
+    if (wv >>> 48) >+ r { r = wv >>> 48; }
+    st (n << 4) + 8, w1 | (r << 48);
+    var mt = NMW(t); var mv = NMW(v); var m = NMW(b);
+    if (mt | mv | m) >+ NMWTOP {
+      var fr = NOFAR; var w = m;
+      if m >+ NMWTOP {
+        m = NMWM(m);
+        if m >=+ OVF {
+          fr = NMWF(w);
+          m = MSHIFT(m, fr);
+          fr = FSHIFT(fr);
+          if r <+ 64 { m = m & ((1 << r) - 1); fr = NOFAR; }
+        } else { m = m >>> 1; }
+      } else { m = m >>> 1; }
+      if mt >+ NMWTOP { if (mt >>> 30) == 3 { var x = NMWF(mt); if x <+ fr { fr = x; } } mt = NMWM(mt); }
+      if mv >+ NMWTOP { if (mv >>> 30) == 3 { var x = NMWF(mv); if x <+ fr { fr = x; } } mv = NMWM(mv); }
+      nd_setmask(n, m | mt | mv, fr, b, t, v);
+    } else { st32 (n << 2), (m >>> 1) | mt | mv; } };
+  var p = fe_pun(FE_PS(t), FE_PS(v));
+  p = fe_pun(p, FE_PS(b));
+  st32 FE_NPS0 + (n << 2), p;
+  return fe_line(q);
+}
 fun fe_let(p, q, i) {
   @LIT(q, ",\"letE\":{\"body\":", return fe_bad(p);)
   @NUM(b, q, return fe_bad(p);)
@@ -468,7 +524,7 @@ fun fe_let(p, q, i) {
   if b >=+ i { return fe_bad(p); }
   if t >=+ i { return fe_bad(p); }
   if v >=+ i { return fe_bad(p); }
-  return fe_misc(q, i, N_LET, ld32 (FE_XI + (t << 2)), ld32 (FE_XI + (v << 2)), ld32 (FE_XI + (b << 2)));
+  return fe_letn(q, i, ld32 (FE_XI + (t << 2)), ld32 (FE_XI + (v << 2)), ld32 (FE_XI + (b << 2)));
 }
 // {"ie":I,"proj":{"idx":K,"struct":X,"typeName":N}}
 fun fe_proj(p, q, i) {

@@ -34,14 +34,13 @@ theorem lvA_num {q : W} (h : LvA q) : (68719476752 ≤ q.toNat ∧ q.toNat < 687
 
 /-- The words of the comparison are no words of the engine, of the level store or of the table of constants. -/
 theorem leqOwn_sep {q : W} (h : LeqOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) ∧ ¬ AtA q ∧
-    ¬ FcOwn q ∧ q ≠ GFUEL ∧ ¬ AreaCt q := by
+    ¬ FcOwn q ∧ ¬ FuelA q ∧ ¬ AreaCt q := by
   have n := h.num
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 := GSS_nat; have e6 := GEP_nat
-  refine ⟨?_, fun c => ?_, ?_, fun c => by subst c; omega, fun c => by unfold AreaCt at c; omega⟩
+  refine ⟨?_, fun c => ?_, ?_, fun c => by omega, fun c => by unfold AreaCt at c; omega⟩
   · rintro (c | c | c | c | c | c | c | rfl | rfl)
     · have := c.cases; omega
     · unfold AreaC at c; omega
@@ -58,7 +57,7 @@ theorem leqOwn_sep {q : W} (h : LeqOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q 
     · omega
     · unfold T64.Own at c; omega
 
-theorem leqOwn_out {q : W} (h : LeqOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL := by
+theorem leqOwn_out {q : W} (h : LeqOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := by
   obtain ⟨h1, h2, h3, h4, -⟩ := leqOwn_sep h
   refine ⟨?_, h3, h4⟩
   rintro (c | c | c | c | c | c | c)
@@ -109,7 +108,6 @@ theorem EPre.leq (hV : EnvN (lvlSvc hctx hD hX slot S)) (hL : LeqIn C T) {ty : G
   obtain ⟨Sv, F, hM⟩ := hm.mach
   have o : ∀ q, (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) → s'.mem q = s.mem q :=
     fun q hq => hs.out q fun c => (leqOwn_sep c).1 hq
-  have hfu : s'.mem GFUEL = s.mem GFUEL := hs.out _ fun c => (leqOwn_sep c).2.2.2.1 rfl
   have hev : EvM (lvlSvc hctx hD hX slot S) cells nn ty b s'.mem s'.ffi I fs :=
     ⟨⟨Sv, F, hM.own_same fun a ha => o a (ha.elim .inl fun q => by simp [q])⟩,
       hm.far.frame (fun _ _ => rfl) (Nat.le_refl _) fun a ha => o a (by simp [ha]),
@@ -120,7 +118,7 @@ theorem EPre.leq (hV : EnvN (lvlSvc hctx hD hX slot S)) (hL : LeqIn C T) {ty : G
       (lvlSvc hctx hD hX slot S).frame _ _ _ (fun a ha => hs.out a fun c => (leqOwn_sep c).2.1 ha) hm.lvl, (o _ (by simp)).trans hm.ss, hm.hint.same hs.ffi⟩
   refine ⟨hs.ffi, IdExt.refl _ _, rfl, Grow.refl _, .refl _, ⟨rfl, rfl⟩, ⟨⟨cells, ⟨hev, hp.evc, hp.top, hp.wf, hp.cok⟩, ?_⟩, ?_, ?_⟩, ?_⟩
   · exact hT.frame hV.reg hm.far (fun _ _ => rfl) fun q hq => hs.out q fun c => (leqOwn_sep c).2.2.1 (.inr hq)
-  · exact hCo.keep (IdExt.refl _ _) (.refl _) (Nat.le_refl _) rfl hfu
+  · exact hCo.keep (IdExt.refl _ _) (.refl _) (Nat.le_refl _) rfl
   · exact hL.put hJ hs.ffi hs.rep hs.out
   · exact Keep.of_out (by have := hp.top.hi; have hs2 : SSE = 148176367616 := rfl; omega) fun a ha => o a (by simp [ha])
 
@@ -137,7 +135,7 @@ variable {li : LitOps} {lo : LvlOps} {cmp : LvlCmp}
 
 /-- **The recursion at the proved machine**, with the comparison of levels proved. -/
 theorem whnf_tower2 {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV : EnvN (lvlSvc hctx hD hX slot S))
-    (hB : ProbeOk (lvlSvc hctx hD hX slot S) T nn) (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hL : LeqIn C T) (hSu : SuccRd (lvlSvc hctx hD hX slot S) T nn)
+    (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hL : LeqIn C T) (hSu : SuccRd (lvlSvc hctx hD hX slot S) T nn)
     (hLc : LitCtorAt (lvlSvc hctx hD hX slot S) T li nn) (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T (towSb (lvlOps slot) (lvlInst slot) li lo cmp) nn)
     (hI : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
       WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
@@ -146,10 +144,11 @@ theorem whnf_tower2 {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]
       CnvAt (lvlSvc hctx hD hX slot S) T (towO (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧ ChkAt (lvlSvc hctx hD hX slot S) T (towO (lvlOps slot) (lvlInst slot) li lo cmp) nn N)
     (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
       WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
-      LitAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N) :
+      LitAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N)
+    (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → MwAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧
       WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N :=
-  whnf_tower hcmp hX1 hV hB hT hSu (lvsEqAt_of hX1 hV hL hcmp) hLc hLit hI hLi
+  whnf_tower hcmp hX1 hV hT hSu (lvsEqAt_of hX1 hV hL hcmp) hLc hLit hI hLi hMw
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.lvsEqAt_of

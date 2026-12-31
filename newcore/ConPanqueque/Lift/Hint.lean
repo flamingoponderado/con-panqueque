@@ -1,5 +1,6 @@
 import ConPanqueque.Lift.Wp
 import ConPanqueque.Lift.MemFrame
+import ConPanqueque.Lift.Ast
 
 /-!
 # Lift kit: calls to the runtime that are hints, and clearing an area
@@ -7,6 +8,8 @@ import ConPanqueque.Lift.MemFrame
 `@release(0, 0, a, n)` tells the runtime that the `n` bytes at `a` may be dropped.  What a proof
 assumes of it (`HintOk`): the state of the outside world is the same after it, and bytes that were
 all zero are all zero.  So on a cleared area it changes nothing but the event log (`SameF`).
+`@huge` tells it which memory is used densely; it returns its array as it was (`KeepOk`).  The two go
+together: whoever may give pages back may also ask for large ones.
 -/
 
 namespace ConPanqueque.Lift
@@ -21,18 +24,27 @@ theorem SameF.refl (f : HolFfiState σ) : SameF f f := ⟨rfl, rfl⟩
 theorem SameF.trans {f g h : HolFfiState σ} (a : SameF f g) (b : SameF g h) : SameF f h :=
   ⟨b.1.trans a.1, b.2.trans a.2⟩
 
+/-- The array comes back as it was. -/
+def KeepOk (f : HolFfiState σ) (name : MlS) : Prop :=
+  ∀ st c bs, f.oracle (.extCall name) st c bs = .ret st bs
+
+theorem KeepOk.same {f f' : HolFfiState σ} {name : MlS} (h : KeepOk f name) (s : SameF f f') :
+    KeepOk f' name := by unfold KeepOk; rw [s.1]; exact h
+
+def hugeName : MlS := nm [104, 117, 103, 101]
+
 def HintOk (f : HolFfiState σ) (name : MlS) : Prop :=
-  ∀ st c bs, ∃ nb, f.oracle (.extCall name) st c bs = .ret st nb ∧ nb.length = bs.length ∧
-    ((∀ b ∈ bs, b = 0) → ∀ b ∈ nb, b = 0)
+  (∀ st c bs, ∃ nb, f.oracle (.extCall name) st c bs = .ret st nb ∧ nb.length = bs.length ∧
+    ((∀ b ∈ bs, b = 0) → ∀ b ∈ nb, b = 0)) ∧ KeepOk f hugeName
 
 theorem HintOk.same {f f' : HolFfiState σ} {name : MlS} (h : HintOk f name) (s : SameF f f') :
-    HintOk f' name := by unfold HintOk; rw [s.1]; exact h
+    HintOk f' name := by unfold HintOk; rw [s.1]; exact ⟨h.1, h.2.same s⟩
 
 theorem call_hint {f : HolFfiState σ} {name : MlS} (h : HintOk f name) (c bs : List (BitVec 8))
     (hz : ∀ b ∈ bs, b = 0) :
     ∃ f' nb, callFFIHOL f (.extCall name) c bs = .ret f' nb ∧ SameF f f' ∧
       nb.length = bs.length ∧ ∀ b ∈ nb, b = 0 := by
-  obtain ⟨nb, h1, h2, h3⟩ := h f.ffiState c bs
+  obtain ⟨nb, h1, h2, h3⟩ := h.1 f.ffiState c bs
   unfold callFFIHOL
   split
   · exact ⟨_, _, rfl, SameF.refl _, rfl, hz⟩

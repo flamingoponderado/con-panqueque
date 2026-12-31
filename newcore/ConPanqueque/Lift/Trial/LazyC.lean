@@ -139,11 +139,11 @@ theorem etaK_eq {nv nf : Nat} {ru rv : VRec} (gu : Rng nv nf nn ru) (gv : Rng nv
 set_option maxHeartbeats 2000000 in
 theorem lzEta_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} {ru rv : VRec} (hu : VOK fs u) (hv : VOK fs v)
     (hru : fs.vals[u]? = some ru) (hrv : fs.vals[v]? = some rv) (hA : ∀ t, A = some t → VOK fs t) (hw : wt = tyA I A)
-    (o : Ret hctx hD hX slot S T nn ty b s I fs (skE (M.Lam (lvlOps slot)) (M.Mr (lvlOps slot)) u v A (etaK ru.kind rv.kind)) Q) {x0 x1 : W} : wp (lzEta C [x0, x1, tagW rv, tagW ru, I.V u, I.V v, wt]) Q X s := by
+    (o : Ret hctx hD hX slot S T nn ty b s I fs (skE (M.Lam (lvlOps slot)) (M.Mr (lvlOps slot)) u v A (etaK ru.kind rv.kind)) Q) {x0 x1 : W} : wp (lzEta C [tagW rv, tagW ru, x0, x1, I.V u, I.V v, wt]) Q X s := by
   obtain ⟨-, gu⟩ := h.vtag hu.1 hru; obtain ⟨-, gv⟩ := h.vtag hv.1 hrv
   rw [etaK_eq gu gv] at o
   unfold lzEta
-  refine wp_popS (wp_seqM (fun vs s' => vs = [bw (decide (tagW ru = 8) && (decide (tagW rv = 11) || decide (tagW rv = 6) || decide (tagW rv = 7) || decide (tagW rv = 12))), x0, x1, tagW rv, tagW ru, I.V u, I.V v, wt] ∧ s = s') ?_ ?_)
+  refine wp_popS (wp_seqM (fun vs s' => vs = [bw (decide (tagW ru = 8) && (decide (tagW rv = 11) || decide (tagW rv = 6) || decide (tagW rv = 7) || decide (tagW rv = 12))), tagW rv, tagW ru, x0, x1, I.V u, I.V v, wt] ∧ s = s') ?_ ?_)
   · refine wp_ite (fun q => wp_ite (fun q2 => wp_pure ⟨?_, rfl⟩) fun q2 => wp_pure ⟨?_, rfl⟩) fun q => wp_pure ⟨?_, rfl⟩
     · have q : tagW ru = 8 := q
       obtain ⟨a1, a2, a3, a4⟩ := or4_zero'.mp q2
@@ -164,7 +164,7 @@ theorem lzEta_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock 
       rw [decide_eq_false q, Bool.false_and]; rfl
   rintro _ _ ⟨rfl, rfl⟩
   generalize (decide (tagW ru = 8) && (decide (tagW rv = 11) || decide (tagW rv = 6) || decide (tagW rv = 7) || decide (tagW rv = 12))) = e1 at o ⊢
-  refine wp_seqM (fun vs s' => vs = [bw (e1 || (decide (tagW rv = 8) && (decide (tagW ru = 11) || decide (tagW ru = 6) || decide (tagW ru = 7) || decide (tagW ru = 12)))), x0, x1, tagW rv, tagW ru, I.V u, I.V v, wt] ∧ s = s') ?_ ?_
+  refine wp_seqM (fun vs s' => vs = [bw (e1 || (decide (tagW rv = 8) && (decide (tagW ru = 11) || decide (tagW ru = 6) || decide (tagW ru = 7) || decide (tagW ru = 12)))), tagW rv, tagW ru, x0, x1, I.V u, I.V v, wt] ∧ s = s') ?_ ?_
   · refine wp_ite (fun q => wp_ite (fun q2 => wp_pure ⟨?_, rfl⟩) fun q2 => wp_pure ⟨?_, rfl⟩) fun q => wp_pure ⟨?_, rfl⟩
     · obtain ⟨a1, a2, a3, a4⟩ := or4_zero'.mp q2
       have a1 : tagW ru ≠ 11 := a1; have a2 : tagW ru ≠ 6 := a2; have a3 : tagW ru ≠ 7 := a3; have a4 : tagW ru ≠ 12 := a4
@@ -197,12 +197,29 @@ theorem lzEta_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock 
       rw [← st1.ext.V u hu.2, ← st1.ext.V v hv.2]
       exact lzMore_wp H c1 st1.pre (vokUp st1.le hu) (vokUp st1.le hv) (hA_le st1.le hA) (tyA_ext' st1 hA hw) (o1.step st1 fun r fs2 hr => runs_skE_f r1 hr)
 
+/-- The last rules. -/
+theorem lzEnd_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} {ru rv : VRec} (hu : VOK fs u) (hv : VOK fs v)
+    (hru : fs.vals[u]? = some ru) (hrv : fs.vals[v]? = some rv) (hA : ∀ t, A = some t → VOK fs t) (hw : wt = tyA I A)
+    (o : Ret hctx hD hX slot S T nn ty b s I fs (fun k => M.Fi k u v A) Q) {x0 x1 : W} : wp (lzEnd C [tagW rv, tagW ru, x0, x1, I.V u, I.V v, wt]) Q X s := by
+  have o : Ret hctx hD hX slot S T nn ty b s I fs (fun k => M.Fa (lvlOps slot) k u v A) Q := o.step (.refl h) fun r fs2 hr => H.fi _ _ _ _ _ _ hr
+  unfold lzEnd
+  refine wp_seqS (H.app.call hN h hu hv rfl rfl fun s3 r fs3 I3 ty3 c3 st3 r3 => ?_)
+  cases r with
+  | true => exact wp_ite (fun q => absurd q (show (1 : W) ≠ 0 by decide)) fun _ => wp_pure (o s3 true fs3 I3 ty3 st3 (runs_end_t r3))
+  | false =>
+  refine wp_ite (fun _ => wp_pure ?_) fun q => absurd rfl q
+  have k1 := st3.le.vals _ _ hru; have k2 := st3.le.vals _ _ hrv
+  rw [← st3.ext.V u hu.2, ← st3.ext.V v hv.2]
+  refine lzEta_wp H c3 st3.pre (vokUp st3.le hu) (vokUp st3.le hv) k1 k2 (hA_le st3.le hA) (tyA_ext' st3 hA hw) (o.step st3 fun r fs4 hr => runs_end_f r3 ?_)
+  rw [NM.L2.rowD_of k1, NM.L2.rowD_of k2]; exact hr
+
 /-! ### The stuck phase -/
 
 set_option maxHeartbeats 2000000 in
-theorem lzFull_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} {ru rv : VRec} (hu : VOK fs u) (hv : VOK fs v)
-    (hru : fs.vals[u]? = some ru) (hrv : fs.vals[v]? = some rv) (hA : ∀ t, A = some t → VOK fs t) (hw : wt = tyA I A)
-    (o : Ret hctx hD hX slot S T nn ty b s I fs (skR M.Ap M.Wf (M.Lam (lvlOps slot)) (M.Mr (lvlOps slot)) M.Cv u v A) Q) : wp (lzFull C [tagW rv, tagW ru, I.V u, I.V v, wt]) Q X s := by
+theorem lzFull_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v)
+    (hA : ∀ t, A = some t → VOK fs t) (hw : wt = tyA I A) (o : Ret hctx hD hX slot S T nn ty b s I fs (skR M.Wf M.Fi M.Cv u v A) Q) {t1 t2 x0 x1 : W} :
+    wp (lzFull C [t1, t2, x0, x1, I.V u, I.V v, wt]) (midQ (fun vs s' => ∃ fs' I' ty', vs = [t1, t2, x0, x1, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧
+      ∀ r fs2, Runs (fun k => M.Fi k u v A) fs' r fs2 → Runs (skR M.Wf M.Fi M.Cv u v A) fs r fs2) Q) X s := by
   unfold lzFull
   refine H.wf.call hN h hu rfl fun s1 a2 fs1 I1 ty1 c1 st1 v1 r1 => wp_popS ?_
   refine H.wf.call c1 st1.pre (vokUp st1.le hv) (st1.ext.V v hv.2).symm fun s2 b2 fs2 I2 ty2 c2 st2' v2 r2 => ?_
@@ -217,36 +234,24 @@ theorem lzFull_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock
   · obtain ⟨q1, q2⟩ := or2_zero.mp q
     obtain rfl := ea.mp (Decidable.not_not.mp q1)
     obtain rfl := eb.mp (Decidable.not_not.mp q2)
-    have o2 : Ret hctx hD hX slot S T nn ty2 b s2 I2 fs2 (skA M.Ap (M.Lam (lvlOps slot)) (M.Mr (lvlOps slot)) a2 b2 A) (popQ List.tail (popQ List.tail Q)) := o.step st2 fun r fs3 hr => runs_sk_st r1 r2 hr
-    refine wp_popS (wp_seqS (H.app.call c2 st2.pre hu2 hv2 (st2.ext.V a2 hu.2).symm (st2.ext.V b2 hv.2).symm fun s3 r fs3 I3 ty3 c3 st3 r3 => ?_))
-    cases r with
-    | true => exact wp_ite (fun q => absurd q (show (1 : W) ≠ 0 by decide)) fun _ => wp_pure (o2 s3 true fs3 I3 ty3 st3 (runs_skA_t r3))
-    | false =>
-    refine wp_ite (fun _ => wp_pure ?_) fun q => absurd rfl q
-    have st13 := st2.trans st3
-    have k1 := st13.le.vals _ _ hru; have k2 := st13.le.vals _ _ hrv
-    show wp (lzEta C [_, _, tagW rv, tagW ru, I.V a2, I.V b2, wt]) _ _ _
-    rw [← st13.ext.V a2 hu.2, ← st13.ext.V b2 hv.2]
-    refine lzEta_wp H c3 st3.pre (vokUp st13.le hu) (vokUp st13.le hv) k1 k2 (hA_le st13.le hA) (tyA_ext' st13 hA hw) (o2.step st3 fun r fs4 hr => runs_skA_f r3 ?_)
-    rw [NM.L2.rowD_of k1, NM.L2.rowD_of k2]; exact hr
+    exact wp_pure ⟨fs2, I2, ty2, by rw [st2.ext.V a2 hu.2, st2.ext.V b2 hv.2]; rfl, c2, st2, fun r fs3 hr => runs_sk_st r1 r2 hr⟩
   · refine wp_popS (H.cv.call c2 st2.pre v1' v2 (hA_le st2.le hA) (st2'.ext.V a2 v1.2).symm rfl (tyA_ext' st2 hA hw) fun s3 r fs3 I3 ty3 c3 st3 r3 => wp_pure (o s3 r fs3 I3 ty3 (st2.trans st3) (runs_sk_mv r1 r2 ?_ r3)))
     exact fun e => q (or2_zero.mpr ⟨fun c => c (ea.mpr e.1), fun c => c (eb.mpr e.2)⟩)
 
 set_option maxHeartbeats 2000000 in
-theorem lzStuck_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (hne : u ≠ v) (hA : ∀ t, A = some t → VOK fs t) (hw : wt = tyA I A)
-    (o : Ret hctx hD hX slot S T nn ty b s I fs (fun k => M.Sk (lvlOps slot) cmp k u v A) Q) : wp (lzStuck C [I.V u, I.V v, wt]) Q X s := by
-  obtain ⟨ru, hru⟩ := NM.L2.get_of_lt hu.2
-  obtain ⟨rv, hrv⟩ := NM.L2.get_of_lt hv.2
+theorem lzStuck_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} {ru rv : VRec} (hu : VOK fs u) (hv : VOK fs v) (hne : u ≠ v)
+    (hru : fs.vals[u]? = some ru) (hrv : fs.vals[v]? = some rv) (hA : ∀ t, A = some t → VOK fs t) (hw : wt = tyA I A)
+    (o : Ret hctx hD hX slot S T nn ty b s I fs (fun k => M.Sk cmp k u v A) Q) {x0 x1 : W} : wp (lzStuck C (tagW ru) (tagW rv) [x0, x1, I.V u, I.V v, wt]) (midQ (fun vs s' => ∃ fs' I' ty', vs = [tagW rv, tagW ru, x0, x1, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
+      EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ ∀ r fs2, Runs (fun k => M.Fi k u v A) fs' r fs2 → Runs (fun k => M.Sk cmp k u v A) fs r fs2) Q) X s := by
   obtain ⟨t1, gu⟩ := h.vtag hu.1 hru
   obtain ⟨t2, gv⟩ := h.vtag hv.1 hrv
-  have no : ¬ (tagW ru = tagW rv ∧ (tagW ru = 6 ∨ tagW ru = 12)) → Runs (fun k => headOk2 cmp (M.Cv k) u v) fs false fs := fun e => by
+  have no : ¬ (tagW ru = tagW rv ∧ (tagW ru = 6 ∨ tagW ru = 12)) → Runs (fun k => headOk2 cmp (M.Pj k) u v) fs false fs := fun e => by
     refine runs_hd_yes hne ?_
     unfold headQ; rw [NM.L2.rowD_of hru, NM.L2.rowD_of hrv]
     cases ru <;> cases rv <;> first | rfl | exact absurd ⟨rfl, .inl rfl⟩ e | exact absurd ⟨rfl, .inr rfl⟩ e
-  have o1 : Ret hctx hD hX slot S T nn ty b s I fs (fun k => M.Sk (lvlOps slot) cmp k u v A) (popQ (fun vs => vs.tail.tail) Q) := o
   unfold lzStuck
-  refine wp_ev (a := tagW ru) (by exact t1) (wp_ev (a := tagW rv) (by exact t2) (wp_popS (wp_seqI (fun vs s' => ∃ fs' I' ty', vs = [tagW rv, tagW ru, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
-    EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => headOk2 cmp (M.Cv k) u v) fs false fs') (wp_ite (fun q => wp_ite (fun q2 => ?_) fun q2 => ?_) fun q => ?_) ?_)))
+  refine wp_seqI (fun vs s' => ∃ fs' I' ty', vs = [tagW rv, tagW ru, x0, x1, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
+    EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => headOk2 cmp (M.Pj k) u v) fs false fs') (wp_ite (fun q => wp_ite (fun q2 => ?_) fun q2 => ?_) fun q => ?_) ?_
   · have q2 := or2_zero.mp q2
     exact wp_pure ⟨fs, I, ty, rfl, hN, .refl h, no fun e => e.2.elim q2.1 q2.2⟩
   · refine wp_callC (N := N) hN (fun hl => H.hd ty b s.dec I fs u v hl h.dec hu hv) ?_
@@ -256,41 +261,97 @@ theorem lzStuck_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.cloc
       rw [e1, e2]
     · have : r = true := by cases r with | true => rfl | false => exact absurd (hx.mpr rfl) q3
       subst this
-      exact o1 s1 true fs1 I1 ty1 st1 (runs_sk_yes r1)
+      exact o s1 true fs1 I1 ty1 st1 (runs_sk_yes r1)
   · exact wp_pure ⟨fs, I, ty, rfl, hN, .refl h, no fun e => q e.1⟩
   rintro _ s1 ⟨fs1, I1, ty1, rfl, c1, st1, r1⟩
-  exact lzFull_wp H c1 st1.pre (vokUp st1.le hu) (vokUp st1.le hv) (st1.le.vals _ _ hru) (st1.le.vals _ _ hrv) (hA_le st1.le hA) (tyA_ext' st1 hA hw) (o1.step st1 fun r fs2 hr => runs_sk_no r1 hr)
+  refine (lzFull_wp H c1 st1.pre (vokUp st1.le hu) (vokUp st1.le hv) (hA_le st1.le hA) (tyA_ext' st1 hA hw) (o.step st1 fun r fs2 hr => runs_sk_no r1 hr)).imp ?_ fun _ _ _ x => x
+  rintro (vs | vs | vs | w) s2 q <;> first | exact q | skip
+  obtain ⟨fs2, I2, ty2, rfl, c2, st2, g2⟩ := q
+  exact ⟨fs2, I2, ty2, rfl, c2, st1.trans st2, fun r fs3 hr => runs_sk_no r1 (g2 r fs3 hr)⟩
+
+set_option maxHeartbeats 2000000 in
+/-- Behind the rounds: stuck, or two rigid sides. -/
+theorem lzTail_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (hA : ∀ t, A = some t → VOK fs t) (hw : wt = tyA I A) {x0 x1 : W}
+    (o0 : x0 = 0 → u ≠ v ∧ Ret hctx hD hX slot S T nn ty b s I fs (fun k => M.Sk cmp k u v A) Q) (o1 : x0 ≠ 0 → Ret hctx hD hX slot S T nn ty b s I fs (fun k => M.Fi k u v A) Q) :
+    wp (lzTail C [x0, x1, I.V u, I.V v, wt]) Q X s := by
+  obtain ⟨ru, hru⟩ := NM.L2.get_of_lt hu.2
+  obtain ⟨rv, hrv⟩ := NM.L2.get_of_lt hv.2
+  obtain ⟨t1, gu⟩ := h.vtag hu.1 hru
+  obtain ⟨t2, gv⟩ := h.vtag hv.1 hrv
+  unfold lzTail
+  refine wp_ev (a := tagW ru) (by exact t1) (wp_ev (a := tagW rv) (by exact t2) (wp_popS (wp_seqI (fun vs s' => ∃ fs' I' ty', vs = [tagW rv, tagW ru, x0, x1, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
+    EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Ret hctx hD hX slot S T nn ty' b s' I' fs' (fun k => M.Fi k u v A) (popQ (fun vs => vs.tail.tail) Q)) (wp_ite (fun q => ?_) fun q => ?_) ?_)))
+  · obtain ⟨hne, o⟩ := o0 q
+    have o : Ret hctx hD hX slot S T nn ty b s I fs (fun k => M.Sk cmp k u v A) (popQ (fun vs => vs.tail.tail) Q) := o
+    refine (lzStuck_wp H hN h hu hv hne hru hrv hA hw o).imp ?_ fun _ _ _ x => x
+    rintro (vs | vs | vs | w) s2 q <;> first | exact q | skip
+    obtain ⟨fs2, I2, ty2, rfl, c2, st2, g2⟩ := q
+    exact ⟨fs2, I2, ty2, rfl, c2, st2, o.step st2 g2⟩
+  · exact wp_pure ⟨fs, I, ty, rfl, hN, .refl h, o1 q⟩
+  rintro _ s1 ⟨fs1, I1, ty1, rfl, c1, st1, o2⟩
+  exact lzEnd_wp H c1 st1.pre (vokUp st1.le hu) (vokUp st1.le hv) (st1.le.vals _ _ hru) (st1.le.vals _ _ hrv) (hA_le st1.le hA) (tyA_ext' st1 hA hw) o2
 
 /-! ### `cv_lazy` -/
 
+theorem two_words {l : List W} {a b c : W} (h0 : l.getD 0 1 = 0) (h : l.drop 2 = [a, b, c]) : ∃ t, l = [0, t, a, b, c] := by
+  match l, h0, h with
+  | x :: t :: l, h0, h =>
+    obtain rfl : x = 0 := h0
+    exact ⟨t, by rw [show l = [a, b, c] from h]⟩
+
 set_option maxHeartbeats 2000000 in
-/-- **`cv_lazy`** is the model's `Lz`. -/
-theorem cv_lazy_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (hA : ∀ t, A = some t → VOK fs t) :
+/-- **`cv_lazy`** is the model's `Lz`, for two sides that differ. -/
+theorem cv_lazy_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) (hA : ∀ t, A = some t → VOK fs t)
+    (hne : u ≠ v) :
     wp (Fd C Nm.prog (nm [99, 118, 95, 108, 97, 122, 121]) [I.V u, I.V v, tyA I A]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r fs' _ => Runs (fun k => M.Lz k u v A) fs r fs' ∧ x = bw r) s') X s := by
   unfold Fd; rw [Nm.F_cv_lazy hctx]
   show wp (Nm.l_cv_lazy C _ _ _) _ _ _
   rw [lazy_text]
   generalize hw : tyA I A = wt
-  refine wp_retS (wp_seqI (fun vs s' => ∃ u' v' fs' I' ty', vs = [I'.V u', I'.V v', wt] ∧ s'.clock ≤ N ∧ VOK fs' u' ∧ VOK fs' v' ∧ u' ≠ v' ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧
-      ∀ r fs2, Runs (fun k => M.Sk (lvlOps slot) cmp k u' v' A) fs' r fs2 → Runs (fun k => M.Lz k u v A) fs r fs2)
-    (wp_while (fun vs s' => ∃ u' v' fs' I' ty', vs = [I'.V u', I'.V v', wt] ∧ s'.clock ≤ N ∧ VOK fs' u' ∧ VOK fs' v' ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧
-      ∀ r fs2, Runs (fun k => M.Lz k u' v' A) fs' r fs2 → Runs (fun k => M.Lz k u v A) fs r fs2) ?_ ⟨u, v, fs, I, ty, rfl, hN, hu, hv, .refl h, fun _ _ q => q⟩) ?_)
-  · rintro _ s1 ⟨u1, v1, fs1, I1, ty1, rfl, c1, hu1, hv1, st1, g1⟩
+  refine wp_retS (wp_call ((cv_rigid_wp (s := s.dec) H.env H.ct h.dec hu).imp ?_ fun _ _ _ x => wp_throw x))
+  rintro w _ rfl
+  have c0 : s.dec.clock ≤ N := Nat.le_trans (Nat.sub_le _ _) hN
+  have st0 := (EStep.refl h).at (s' := s.dec) rfl rfl
+  refine wp_popS (wp_seqM (fun vs s' => ∃ w, vs = [w, 0, I.V u, I.V v, wt] ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty s' I fs) (wp_ite (fun _ => wp_pure ⟨w, rfl, c0, st0⟩) fun _ => ?_) ?_)
+  · refine wp_call ((cv_rigid_wp (s := s.dec.dec) H.env H.ct h.dec.dec hv).imp ?_ fun _ _ _ x => wp_throw x)
+    rintro w _ rfl
+    exact wp_pure ⟨w, rfl, Nat.le_trans (Nat.sub_le _ _) c0, (EStep.refl h).at rfl rfl⟩
+  rintro _ s0 ⟨w, rfl, c0, st0⟩
+  have out : ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r fs' _ => Runs (fun k => M.Lz k u v A) fs r fs' ∧ (0 : W) = bw r) s0 := ⟨false, fs, I, ty, ⟨H.lz _ _ _ _ _ _ (runs_lz_out hne), rfl⟩, st0⟩
+  refine wp_seqI (fun vs s' => vs = [w, 0, I.V u, I.V v, wt] ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty s' I fs) (wp_ite (fun _ => wp_pure ⟨rfl, c0, st0⟩) fun _ => ?_) ?_
+  · exact wp_ev (by exact EPre.fuelRd H.env (a := 68719479328) (by decide) (by decide) s0.mem) (lzUnit_wp H.env st0.pre out fun s1 c1 st1 => ⟨rfl, c1 ▸ c0, st0.trans st1⟩)
+  rintro _ s0 ⟨rfl, c0, st0⟩
+  by_cases hw0 : w = 0
+  case neg =>
+    -- two rigid sides
+    refine wp_seqI (fun vs s' => vs = [w, 0, I.V u, I.V v, wt] ∧ s' = s0) (wp_while (fun vs s' => vs = [w, 0, I.V u, I.V v, wt] ∧ s' = s0) ?_ ⟨rfl, rfl⟩) ?_
+    · rintro _ _ ⟨rfl, rfl⟩
+      exact ⟨if w = 0 then 1 else 0, rfl, fun _ => ⟨rfl, rfl⟩, fun q => absurd (ite_eq_right hw0) q⟩
+    rintro _ _ ⟨rfl, rfl⟩
+    exact lzTail_wp H c0 st0.pre hu hv hA hw.symm (fun q => absurd q hw0) fun _ s2 r fs2 I2 ty2 st2 hr => ⟨r, fs2, I2, ty2, ⟨H.lz _ _ _ _ _ _ (runs_lz_fin hne hr), rfl⟩, st0.trans st2⟩
+  subst hw0
+  refine wp_seqI (fun vs s' => ∃ t u' v' fs' I' ty', vs = [0, t, I'.V u', I'.V v', wt] ∧ s'.clock ≤ N ∧ VOK fs' u' ∧ VOK fs' v' ∧ u' ≠ v' ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧
+      ∀ r fs2, Runs (fun k => M.Sk cmp k u' v' A) fs' r fs2 → Runs (fun k => M.Lz k u v A) fs r fs2)
+    (wp_while (fun vs s' => ∃ t u' v' fs' I' ty', vs = [0, t, I'.V u', I'.V v', wt] ∧ s'.clock ≤ N ∧ VOK fs' u' ∧ VOK fs' v' ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧
+      ∀ r fs2, Runs (fun k => M.Lz k u' v' A) fs' r fs2 → Runs (fun k => M.Lz k u v A) fs r fs2) ?_ ⟨0, u, v, fs, I, ty, rfl, c0, hu, hv, st0, fun _ _ q => q⟩) ?_
+  · rintro _ s1 ⟨t, u1, v1, fs1, I1, ty1, rfl, c1, hu1, hv1, st1, g1⟩
     refine ⟨1, rfl, fun q => absurd q (by decide), fun _ => ?_⟩
-    refine lzBody_wp (s := s1.dec) H (Nat.le_trans (Nat.sub_le _ _) c1) st1.pre.dec hu1 hv1 (hA_le st1.le hA) (tyA_ext' st1 hA hw.symm) ⟨?_, ?_, ?_⟩
+    refine lzBody_wp (s := s1.dec) H (Nat.le_trans (Nat.sub_le _ _) c1) st1.pre.dec hu1 hv1 (hA_le st1.le hA) (tyA_ext' st1 hA hw.symm) ⟨?_, ?_, ?_⟩ t
     · intro s2 r fs2 I2 ty2 c2 st2 hr
       have st2 : EStep (lvlSvc hctx hD hX slot S) T nn ty1 b s1.mem s1.ffi I1 fs1 ty2 s2 I2 fs2 := st2
       exact ⟨r, fs2, I2, ty2, ⟨g1 r fs2 (H.lz _ _ _ _ _ _ hr), rfl⟩, st1.trans st2⟩
-    · intro s2 u2 v2 fs2 I2 ty2 c2 st2 hu2 hv2 hr l hl
+    · intro s2 u2 v2 fs2 I2 ty2 c2 st2 hu2 hv2 hr l hz hl
       have st2 : EStep (lvlSvc hctx hD hX slot S) T nn ty1 b s1.mem s1.ffi I1 fs1 ty2 s2 I2 fs2 := st2
-      have hI : ∃ u' v' fs' I' ty', l = [I'.V u', I'.V v', wt] ∧ s2.clock ≤ N ∧ VOK fs' u' ∧ VOK fs' v' ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s2 I' fs' ∧
-        ∀ r fs2, Runs (fun k => M.Lz k u' v' A) fs' r fs2 → Runs (fun k => M.Lz k u v A) fs r fs2 := ⟨u2, v2, fs2, I2, ty2, hl, c2, hu2, hv2, st1.trans st2, fun r fs3 q => g1 r fs3 (H.lz _ _ _ _ _ _ (hr r fs3 q))⟩
+      obtain ⟨t', hl⟩ := two_words hz hl
+      have hI : ∃ t u' v' fs' I' ty', l = [0, t, I'.V u', I'.V v', wt] ∧ s2.clock ≤ N ∧ VOK fs' u' ∧ VOK fs' v' ∧ EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s2 I' fs' ∧
+        ∀ r fs2, Runs (fun k => M.Lz k u' v' A) fs' r fs2 → Runs (fun k => M.Lz k u v A) fs r fs2 := ⟨t', u2, v2, fs2, I2, ty2, hl, c2, hu2, hv2, st1.trans st2, fun r fs3 q => g1 r fs3 (H.lz _ _ _ _ _ _ (hr r fs3 q))⟩
       exact ⟨hI, hI⟩
-    · intro s2 u2 v2 fs2 I2 ty2 c2 st2 hu2 hv2 hne hr l hl
+    · intro s2 u2 v2 fs2 I2 ty2 c2 st2 hu2 hv2 hne hr l hz hl
       have st2 : EStep (lvlSvc hctx hD hX slot S) T nn ty1 b s1.mem s1.ffi I1 fs1 ty2 s2 I2 fs2 := st2
-      exact ⟨u2, v2, fs2, I2, ty2, hl, c2, hu2, hv2, hne, st1.trans st2, fun r fs3 q => g1 r fs3 (H.lz _ _ _ _ _ _ (hr r fs3 q))⟩
-  rintro _ s1 ⟨u1, v1, fs1, I1, ty1, rfl, c1, hu1, hv1, hne, st1, g1⟩
-  exact lzStuck_wp H c1 st1.pre hu1 hv1 hne (hA_le st1.le hA) (tyA_ext' st1 hA hw.symm) fun s2 r fs2 I2 ty2 st2 hr => ⟨r, fs2, I2, ty2, ⟨g1 r fs2 hr, rfl⟩, st1.trans st2⟩
+      obtain ⟨t', hl⟩ := two_words hz hl
+      exact ⟨t', u2, v2, fs2, I2, ty2, hl, c2, hu2, hv2, hne, st1.trans st2, fun r fs3 q => g1 r fs3 (H.lz _ _ _ _ _ _ (hr r fs3 q))⟩
+  rintro _ s1 ⟨t, u1, v1, fs1, I1, ty1, rfl, c1, hu1, hv1, hne, st1, g1⟩
+  exact lzTail_wp H c1 st1.pre hu1 hv1 (hA_le st1.le hA) (tyA_ext' st1 hA hw.symm) (fun _ => ⟨hne, fun s2 r fs2 I2 ty2 st2 hr => ⟨r, fs2, I2, ty2, ⟨g1 r fs2 hr, rfl⟩, st1.trans st2⟩⟩) fun q => absurd rfl q
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.lzEta_wp

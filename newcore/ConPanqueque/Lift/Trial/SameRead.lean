@@ -154,7 +154,7 @@ theorem orgPair_noapp (hc : fs.COK) (h : NM.L2.isAppAt fs a = false) : orgPair2 
 
 theorem runs_same {o : Option (List Nat × List Nat)} {r : Bool} (hc : fs.COK) (hc' : fs'.COK) (hle : fs.Le fs') (hva : VOK fs a) (h : SameAt fs a b o)
     (hr : Runs (fun k => loop2 (In k) (Pf k) (Cu k) a b o) fs r fs') : Runs (fun k => same2 (In k) (Pf k) (Cu k) a b) fs r fs' := by
-  have no : ∀ {f f' : State}, Runs (fun k => loop2 (In k) (Pf k) (Cu k) a b none) f r f' → r = false ∧ f' = f := fun q => (Runs.pure false _).det q |>.elim fun e1 e2 => ⟨e1.symm, e2.symm⟩
+  have no : ∀ {f f' : State}, Runs (fun k => loop2 (In k) (Pf k) (Cu k) a b none) f r f' → r = false ∧ f' = f := fun q => Runs.det q (Runs0.pure false _)
   unfold same2
   rcases h with ⟨h1, h2⟩ | ⟨h1, h2⟩
   · have first : Runs (fun k => K.read (fun s => closPair s a b) >>= loop2 (In k) (Pf k) (Cu k) a b) fs r fs' := runs_rd (by rw [h1]; exact hr)

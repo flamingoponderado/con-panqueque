@@ -191,7 +191,7 @@ structure BigRep (C : Ctx) (m : W → W) (N : Nat) (off len hs : Nat → Nat) (k
   kp : m 68719478152 = BitVec.ofNat 64 keep
   kn : keep ≤ N
   off1 : off 1 = 0
-  step : ∀ i, 1 ≤ i → i < N → off (i + 1) = off i + len i
+  step : ∀ i, 1 ≤ i → i < N → off (i + 1) = off i + (len i + 1) / 2 * 2
   pool : off N ≤ 2 ^ 32
   hlt : ∀ i, 1 ≤ i → i < N → hs i < 2 ^ 32 ∧ len i < 2 ^ 32
   r0 : ∀ i, 1 ≤ i → i < N → m (rowB i) = BitVec.ofNat 64 (off i)
@@ -258,7 +258,7 @@ theorem bw_inj {h h' i i' : Nat} (h1 : h < 2 ^ 32) (h2 : i < 2 ^ 32) (h3 : h' < 
   rw [bw_toNat h1 h2, bw_toNat h3 h4] at this; omega
 
 /-- The offsets grow. -/
-theorem off_mono {N : Nat} {off len : Nat → Nat} (h : ∀ i, 1 ≤ i → i < N → off (i + 1) = off i + len i) :
+theorem off_mono {N : Nat} {off len : Nat → Nat} (h : ∀ i, 1 ≤ i → i < N → off (i + 1) = off i + (len i + 1) / 2 * 2) :
     ∀ j i, 1 ≤ i → i + j ≤ N → off i ≤ off (i + j)
   | 0, _, _, _ => Nat.le_refl _
   | j + 1, i, h1, h2 => by
@@ -458,11 +458,11 @@ theorem bg_trim_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hX : ∀ s, X (
       · have g := T8.itab_grow_wp hX (s := St.dec (St.dec ⟨m, c, f⟩)) hL hR1 hl1 (hf.same hff)
         rw [show aB = 68719482048 from rfl] at g
         refine wp_call (g.imp ?_ fun _ _ _ x => wp_throw x)
-        rintro _ ⟨m4, c4, f4⟩ ⟨hf4, ⟨sl4, hR4, hl4, hA4⟩, o4⟩
-        have hR4 : T8.Rep C m4 aB pB 24 ib nb1 b1 (bs1 + 1) sl4 := hR4
-        refine wp_pure ⟨rfl, hff.trans hf4, ⟨nb1, b1, bs1 + 1, sl4, hR4, ?_, hl4.trans hn1,
+        rintro _ ⟨m4, c4, f4⟩ ⟨hf4, ⟨B4, sl4, hB4, hR4, hl4, hA4⟩, o4⟩
+        have hR4 : T8.Rep C m4 aB pB 24 ib nb1 b1 B4 sl4 := hR4
+        refine wp_pure ⟨rfl, hff.trans hf4, ⟨nb1, b1, B4, sl4, hR4, ?_, hl4.trans hn1,
           fun x => (hA4 x).trans (hA1 x)⟩, fun a ha => (o4 a ha).trans (ho a ha)⟩
-        rw [hl4, Nat.add_sub_cancel]; omega
+        rw [hl4]; omega
       · exact Nat.lt_of_not_le fun q => hge (elt.mpr q)
     rintro _ ⟨m5, c5, f5⟩ ⟨rfl, hf5, ⟨b5, nb5, bs5, sl5, hR5, hl5, hn5, hA5⟩, o5⟩
     have hR5 : T8.Rep C m5 aB pB 24 ib b5 nb5 bs5 sl5 := hR5
@@ -651,7 +651,8 @@ theorem bigOwn_apart {a : W} (h : BigOwn a) : ¬ Region.RegOwn a := by
   have e5 : Region.pVT.toNat = 181732900864 := rfl
   have e6 : Region.pFT.toNat = 183880384512 := rfl
   have e7 : Region.pEV.toNat = 186027868160 := rfl
-  rintro (q | q | q | q | q | q | q | q)
+  have e8 : Region.MP.toNat = 68719479296 := rfl
+  rintro ((q | q | q | q | q | q | q | q) | q)
   · unfold Region.isCtr at q; omega
   · have := congrArg BitVec.toNat q; omega
   · unfold Region.isRow at q; omega
@@ -660,6 +661,7 @@ theorem bigOwn_apart {a : W} (h : BigOwn a) : ¬ Region.RegOwn a := by
   · unfold T64.Own4 at q; omega
   · unfold T64.Own4 at q; omega
   · have := Region.allTabs_own q; omega
+  · have := congrArg BitVec.toNat q; omega
 
 /-- **What `region_reset` needs of `bg_trim` holds.** -/
 theorem bigSpec {C : Ctx} (hC : Region.Dom C) (hB : DomB C) (off len hs : Nat → Nat) (keep B : Nat)

@@ -300,9 +300,8 @@ theorem ll_mk_wpN {C : Ctx} {X : MlS → W → St σ → Prop} (hD : DomL C) (hX
       ∀ x, (∃ j, 0 < j ∧ j < a.nls ∧ x = lslot (r j) j) ↔ ∃ j : Nat, slots[j]? = some (some x)) ?_ ?_
   · refine wp_ite (fun _ => ?_) fun q => wp_pure ⟨rfl, .refl _, fun _ _ => rfl, b, nb, bits, slots, hR, ?_, hcnt, hA⟩
     · refine wp_call ((T8.itab_grow_wp (s := St.dec ⟨s.mem, c1, s.ffi⟩) hX hL hR hld hf).imp ?_ fun _ _ _ x => wp_throw x)
-      rintro _ s2 ⟨y1, ⟨sl, y2, y3, y4⟩, y5⟩
-      have hb1 : bits + 1 - 1 = bits := by omega
-      exact wp_pure ⟨rfl, y1, y5, nb, b, bits + 1, sl, y2, by rw [hb1, y3]; omega, hcnt.trans y3.symm, fun x => (hA x).trans (y4 x).symm⟩
+      rintro _ s2 ⟨y1, ⟨B, sl, yB, y2, y3, y4⟩, y5⟩
+      exact wp_pure ⟨rfl, y1, y5, nb, b, B, sl, y2, by rw [y3]; omega, hcnt.trans y3.symm, fun x => (hA x).trans (y4 x).symm⟩
     · have q : ¬ (BitVec.ofNat 64 (2 ^ (bits - 1))).toNat ≤ (BitVec.ofNat 64 (OA.load slots)).toNat := q
       rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at q; omega
   clear hR hld hcnt hA pw1 pw2 pw3 pwb q26 q3 qi

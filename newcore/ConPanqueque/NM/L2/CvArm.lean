@@ -38,7 +38,7 @@ variable (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCm
 
 /-- **The three rules inside one round of `cv_lazy`**, over the machine of one level: the
 reductions `whnf2`/`applyAll2` over `steps`, the inference knots over the oracle `o`. -/
-def lzArms : LzArms where
+noncomputable def lzArms : LzArms where
   more := fun n cv2 cu2 =>
     more2
       (extMore2 ops k cv2 cu2 (whnf2 ops (steps ops io li Sb k) n)
@@ -51,8 +51,8 @@ def lzArms : LzArms where
         (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)
         (check2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)
         (inferIO2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n))
-  app := fun n cv2 =>
-    appRuleP2 ops k (headOk2 cmp cv2)
+  app := fun n cv2 pj2 =>
+    appRuleP2 ops k (headOk2 cmp pj2)
       (headTy2 (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)
         (inferIO2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n))
       cv2 (whnf2 ops (steps ops io li Sb k) n)
@@ -60,11 +60,14 @@ def lzArms : LzArms where
 
 /-- **The rules of conversion of one level**: `same_closure`, one round of `cv_lazy`,
 `conv_u`. -/
-def cvArms : CvArms where
+noncomputable def cvArms : CvArms where
   same := fun n cu2 =>
     same2 (dropP2 (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)) o.isProof
       cu2
   lazy := lazyArm ops (steps ops io li Sb k) li cmp k (lzArms ops io li lo cmp k Sb A o)
+  fin := finArm ops (steps ops io li Sb k) k (lzArms ops io li lo cmp k Sb A o)
+  app := (lzArms ops io li lo cmp k Sb A o).app
+  proj := projArm ops (steps ops io li Sb k)
   convU := fun n cv2 cu2 =>
     convUStep2 ops k cv2 cu2
       (inferP2 ops lo (leaf2 ops lo) (orc2 ops io li Sb k o.conv) A k n)
@@ -88,7 +91,7 @@ theorem lzArms_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK
     (lzArms ops io li lo cmp k Sb A o).OK env tr O := by
   have hO2 : (orc2 ops io li Sb k o.conv).OK env tr O := orc2_ok hops hk hio hli hSb k ho.conv
   have hlf := leaf2_ok (env := env) (tr := tr) hops hk hlo
-  refine ⟨fun n cv2 cu2 hcv hcu => ?_, fun n cv2 hcv => ?_,
+  refine ⟨fun n cv2 cu2 hcv hcu => ?_, fun n cv2 pj2 hcv hpj => ?_,
     fun wcf s u l Y => sim_str hli wcf s u l Y⟩
   · obtain ⟨hap, -, hwh⟩ := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k n
     intro a b T X Y TX
@@ -98,7 +101,7 @@ theorem lzArms_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK
       (sim_unitRule (sim_unitLike hops hk hio hcmp hwh.red hkn.1 64) hkn.1 hkn.2.2 hkio)
       a b T X Y TX
   · obtain ⟨-, -, hwh⟩ := knot_simF' (env := env) (tr := tr) (O := O) hops hk hio hli hSb k n
-    exact sim_appRuleP hops hk hcv (cvRefl_convTS n) hwh.red (fun X st h => whnfS_fix (.inl h)) (sim_headOk hcmp hcv)
+    exact sim_appRuleP hops hk hcv (cvRefl_convTS n) hwh.red (fun X st h => whnfS_fix (.inl h)) (sim_headOk hcmp hpj)
       (sim_headTy (knot2_sim hops hk hlo hlf hO2 hA n).1 (knotIO_sim hops hk hlo hlf hO2 hA n).1)
 
 /-- **`CvArms.OK` of one level**: one round of `cv_lazy` and `conv_u` are flat text over the
@@ -108,12 +111,14 @@ theorem cvArms_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK
     (cvArms ops io li lo cmp k Sb A o).OK env tr O := by
   have hO2 : (orc2 ops io li Sb k o.conv).OK env tr O := orc2_ok hops hk hio hli hSb k ho.conv
   have hlf := leaf2_ok (env := env) (tr := tr) hops hk hlo
-  refine ⟨fun n cu2 hcu => ?_, fun n cv2 lz2 cu2 hcv hlz hcu => ?_,
-    fun n cv2 cu2 hcv hcu a b X Y => ?_⟩
+  have hS := steps_ok (env := env) (tr := tr) hops hk hio hli hSb k
+  have hL := lzArms_ok (env := env) (tr := tr) (cmp := cmp) (k := k) hops hk hio hli hlo hcmp ho hSb hA
+  refine ⟨fun n cu2 hcu => ?_, lazyArm_ok hops hk hS hli hcmp hL k, finArm_ok hops hk hS hL k,
+    fun n cv2 pj2 hcv hpj a b X Y => ?_, projArm_ok hops hk hS, fun n cv2 cu2 hcv hcu a b X Y => ?_⟩
   · exact sim_same (knot2_sim (env := env) (tr := tr) (k := k) hops hk hlo hlf hO2 hA n).1.dropP
       ho.isProof hcu
-  · exact lazyArm_ok hops hk (steps_ok hops hk hio hli hSb k) hli hcmp
-      (lzArms_ok hops hk hio hli hlo hcmp ho hSb hA) k n cv2 lz2 cu2 hcv hlz hcu
+  · rw [appS]
+    exact hL.app n cv2 pj2 hcv hpj a b X Y
   · rw [convUS]
     have hkn := knot2_sim (env := env) (tr := tr) (k := k) hops hk hlo hlf hO2 hA n
     exact sim_convUStep hops hk hcv hcu hkn.1 hkn.2.2 a b X Y
@@ -221,7 +226,7 @@ theorem subOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {cmp : LvlCmp} {k 
 
 /-- **The arms of the walks**: `infer_proj` on nodes with its guard (`guard2`) and
 `infer_val_io` (`ioVal2`) are flat text. -/
-def armsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
+noncomputable def armsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
     (o : Orc6) : Arms where
   valP := fun infp2 infn2 chk2 infio2 m =>
     valP2 ops io lo cmp k
@@ -262,7 +267,7 @@ theorem armsOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} {cm
 
 /-- **`is_proof` of one level**: `isProof2` over the reductions and the inference knots of the
 level. -/
-def isProofOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
+noncomputable def isProofOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (k : Nat)
     (o : Orc6) (n : Nat) : Nat → K Bool :=
   isProof2 (fastRd ops io cmp) cmp (whnfCore2 ops (steps ops io li (subOf ops io li cmp k o) k) n true)
     (whnf2 ops (steps ops io li (subOf ops io li cmp k o) k) n)
@@ -284,7 +289,7 @@ theorem isProofOf_ok {ops : AtomOps} {io : InstOps} {li : LitOps} {lo : LvlOps} 
     (knotIO_sim (env := env) (tr := tr) (k := k) hops hk hlo hlf hO2 hA n).1
 
 /-- `Parts` of the flat machine: the rules of conversion are `cvArms`. -/
-def partsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp)
+noncomputable def partsOf (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp)
     (k : Nat) : Parts where
   sub := subOf ops io li cmp k
   arms := armsOf ops io li lo cmp k

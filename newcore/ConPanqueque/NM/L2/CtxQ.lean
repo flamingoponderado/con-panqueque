@@ -19,7 +19,7 @@ domains and the answer. -/
 def Ctx2R (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (env : Env)
     (s s' : State) (n : Nat) (A B : Expr) (mode : Nat) (r : List Nat × Bool) (seg : List Snap) : Prop :=
   tyB env A = true ∧ tyB env B = true ∧
-    ∃ (an bn k j f : Nat), CtOK env s ∧ NR s an A ∧ NR s bn B ∧
+    ∃ (an bn k j f : Nat) (hh : List Hint), CtOK env s ∧ NR s an A ∧ NR s bn B ∧
       ctx2 ops k
         (infer2 ops lo (leaf2 ops lo)
           (orcOf ops io li (partsOf ops io li lo cmp k) k
@@ -36,16 +36,16 @@ def Ctx2R (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlC
             (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j))
           ((partsOf ops io li lo cmp k).arms
             (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j)) k (f + 1))
-        n an bn mode (recStart s) = .ok r s' seg
+        n an bn mode (recStart s) hh = .ok r s' seg
 
 theorem Ctx2R.sim (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK)
     (hcmp : cmp.OK) {env : Env} {s s' : State} {n mode : Nat} {A B : Expr} {r : List Nat × Bool}
     {seg : List Snap} (h : Ctx2R ops io li lo cmp env s s' n A B mode r seg) :
-    CtOK env s ∧ ∃ (c2 : K (List Nat × Bool)) (j f : Nat), c2 (recStart s) = .ok r s' seg ∧
+    CtOK env s ∧ ∃ (c2 : K (List Nat × Bool)) (j f : Nat) (hh : List Hint), c2 (recStart s) hh = .ok r s' seg ∧
       ∀ tr : Nat → Option Snap, Sim env tr (fun x => x = recStart s) c2
         (engineCtxS (Policy.trace tr) env j f n A B mode) fun s r R => LvsR s r.1 R.1 ∧ R.2 = r.2 := by
-  obtain ⟨gA, gB, an, bn, k, j, f, hct, ha, hb, hrun⟩ := h
-  refine ⟨hct, _, j, f, hrun, fun tr => ?_⟩
+  obtain ⟨gA, gB, an, bn, k, j, f, hh, hct, ha, hb, hrun⟩ := h
+  refine ⟨hct, _, j, f, hh, hrun, fun tr => ?_⟩
   have hPP := partsOf_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hcmp
   have ho := tower_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hPP j
   have hSb := hPP.sub _ _ ho
@@ -60,7 +60,7 @@ theorem QP2.ctxR (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
     (hcmp : cmp.OK) {env : Env} {s s' : State} {n mode : Nat} {A B : Expr} {r : List Nat × Bool}
     {seg : List Snap} (h : Ctx2R ops io li lo cmp env s s' n A B mode r seg) :
     QP2 V env s s' [seg] fun m => (r.2 = true ∨ mode = 0) → CtxRows m.M n A B mode (r.1.map s'.atoms.lvl) := by
-  obtain ⟨hct, c2, j, f, hrun, hsim⟩ := h.sim hops hk hio hli hlo hcmp
+  obtain ⟨hct, c2, j, f, hh, hrun, hsim⟩ := h.sim hops hk hio hli hlo hcmp
   refine QP2.qry (Qs := fun _ m (r : List Level × Bool) => (r.2 = true ∨ mode = 0) → CtxRows m.M n A B mode r.1)
     (cS := fun tr => engineCtxS (Policy.trace tr) env j f n A B mode)
     (R := fun s r R => LvsR s r.1 R.1 ∧ R.2 = r.2) hct hsim
@@ -72,12 +72,11 @@ theorem Ctx2R.carry (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.
     (hcmp : cmp.OK) {env : Env} {s s' : State} {n mode : Nat} {A B : Expr} {r : List Nat × Bool}
     {seg : List Snap} (h : Ctx2R ops io li lo cmp env s s' n A B mode r seg) (hc : ∃ t, Carry env s t) :
     ∃ t, Carry env s' t := by
-  obtain ⟨hct, c2, j, n, hrun, hsim⟩ := h.sim hops hk hio hli hlo hcmp
+  obtain ⟨hct, c2, j, n, hh, hrun, hsim⟩ := h.sim hops hk hio hli hlo hcmp
   obtain ⟨t, hI, env₀, he, hT⟩ := hc
-  obtain ⟨hIb, -⟩ := hI.setBurn none
-  obtain ⟨hIs, -⟩ := hIb.setSip [] (fun _ hp => nomatch hp)
-  have hTs : TRel env (recStart s) { t with burn := none, sip := [] } := (((hT.envLe he).rel hct).setBurn none).setSip [] [] rfl
-  have h1 := hsim (fun j => seg[j - t.clk]?) (recStart s) { t with burn := none, sip := [] } hIs rfl hTs
+  obtain ⟨hIs, -⟩ := hI.setSip [] (fun _ hp => nomatch hp)
+  have hTs : TRel env (recStart s) { t with sip := [] } := ((hT.envLe he).rel hct).setSip [] [] rfl
+  have h1 := hsim (fun j => seg[j - t.clk]?) hh (recStart s) { t with sip := [] } hIs rfl hTs
   rw [hrun] at h1
   obtain ⟨hI', -, b, t', hS, hT', -⟩ := h1 fun i x hx => by show seg[t.clk + i - t.clk]? = _; rw [Nat.add_sub_cancel_left]; exact hx
   exact ⟨t', hI', env, EnvLe.refl _, hT'.toN⟩

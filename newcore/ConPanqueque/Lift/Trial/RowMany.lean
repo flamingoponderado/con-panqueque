@@ -40,11 +40,18 @@ theorem FInv.many (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
     obtain ⟨cells, hp0, -⟩ := h.pre.far
     obtain ⟨Sv, F, hM⟩ := hp0.evm.mach
     have cap := hp0.evm.nod.cap
-    refine EPre.front (envN_of hA) h.pre hφ (fun q q1 q2 q3 => ?_) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl fun q hq' => ?_) hmore.ext hR hct ⟨hcfg, fun q _ => by rw [hSf]⟩ hmo hcn
+    refine EPre.front (envN_of hA) h.pre hφ (fun q q1 q2 q3 => ?_) (hp0.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl fun q hq' => ?_) hmore.ext hR hct ⟨hcfg, fun q _ => by rw [hSf]⟩ hmo hcn fun q => ?_
     · unfold AreaG at q1; unfold AreaCt at q2
       exact hm q (by unfold InsV; omega) fun x => q3 (.inr (.inl x.ls))
     · unfold AreaN at hq'
       exact o q (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
+    · have q : natLitStored env = true := (CtOK'.natLit h.ct).symm.trans q
+      refine ok.natLit.trans ?_
+      have k : ∀ n, (env.find? n).isSome = true → (env'.find? n).isSome = true := fun n hn => by
+        obtain ⟨ci, e⟩ := Option.isSome_iff_exists.1 hn
+        rw [hle n ci e]; rfl
+      simp only [natLitStored, Bool.and_eq_true] at q ⊢
+      exact ⟨⟨k _ q.1.1, k _ q.1.2⟩, k _ q.2⟩
   obtain ⟨cells, hp1, -⟩ := hp.far
   have wf1 := hw.setCt ct' cfg'
   have ct1 : CtOK env' (feSt ct' cfg' a' fs) := CtOK.mono (s := NM.L2.setCt ct' cfg' fs) ok wf1 (wf1.setAtoms hmore.ext).1

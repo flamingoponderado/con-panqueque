@@ -396,10 +396,10 @@ theorem sameOrg_eq {s : State} {t : St} (hI : Inv s) (hT : TRel env s t) {a b : 
 /-- **Run a congruence attempt on the pair `(a, b)` under the in-progress guard**
 (`14_cv.pk:122-128,143`: the scan of `SIPB`, the push, the restore of `G_SIPN`; the handlers of
 `Probe` restore it too). -/
-def sipGuard2 (a b : Nat) (c : K Bool) : K Bool := fun s =>
+def sipGuard2 (a b : Nat) (c : K Bool) : K Bool := fun s h =>
   if (a, b) ∈ s.c.t.sip then .ok false s []
   else
-    match c (setT (fun t => { t with sip := (a, b) :: s.c.t.sip }) s) with
+    match c (setT (fun t => { t with sip := (a, b) :: s.c.t.sip }) s) h with
     | .ok r s' seg => .ok r (setT (fun t => { t with sip := s.c.t.sip }) s') seg
     | .out s' seg => .out (setT (fun t => { t with sip := s.c.t.sip }) s') seg
     | .err e => .err e
@@ -415,7 +415,7 @@ theorem Inv.setSip {s : State} (hI : Inv s) (l : List (Nat × Nat))
 theorem TRel.setSip {s : State} {t : St} (hT : TRel env s t) (l : List (Nat × Nat))
     (L : List (Val × Val)) (hL : L = l.map (absSp s)) :
     TRel env (setT (fun t => { t with sip := l }) s) { t with sip := L } := by
-  exact hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+  exact hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl
     ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
       by rw [absCk_setT]; exact hT.ty.chk,
       ⟨by rw [absPr_setT]; exact hT.ty.cv.pos, by rw [absPr_setT]; exact hT.ty.cv.neg,
@@ -428,7 +428,7 @@ theorem sim_sipGuard {a b : Nat} {X Y : Val} {pre : State → Prop} {c2 : K Bool
     (h : Sim env tr pre c2 cS BR) :
     Sim env tr (fun s => VR s a X ∧ VR s b Y ∧ pre s) (sipGuard2 a b c2) (sipGuard X Y cS)
       BR := by
-  intro s t hI ⟨ha, hb, hp⟩ hT
+  intro hh s t hI ⟨ha, hb, hp⟩ hT
   have hon := hT.ty.cv.sipOn
   have hsip := hT.ty.cv.sip
   have hok := hI.ty.cv.sip
@@ -460,7 +460,7 @@ theorem sim_sipGuard {a b : Nat} {X Y : Val} {pre : State → Prop} {c2 : K Bool
   have hT1 : TRel env (setT (fun t => { t with sip := (a, b) :: s.c.t.sip }) s)
       { t with sip := (X, Y) :: t.sip } :=
     hT.setSip _ _ (by rw [hsip]; unfold absSp; simp only [List.map_cons]; rw [ha.2, hb.2])
-  have g := h _ _ hI1 (hpre s _ hp) hT1
+  have g := h hh _ _ hI1 (hpre s _ hp) hT1
   have back : ∀ {s' : State} {t' : St}, Inv s' →
       (setT (fun t => { t with sip := (a, b) :: s.c.t.sip }) s).Le s' → TRel env s' t' →
       Inv (setT (fun t => { t with sip := s.c.t.sip }) s') ∧
@@ -475,7 +475,7 @@ theorem sim_sipGuard {a b : Nat} {X Y : Val} {pre : State → Prop} {c2 : K Bool
     exact List.map_congr_left fun p hp => by
       unfold absSp
       rw [absV_le' hI.wf hle0 (hok p hp).1.2, absV_le' hI.wf hle0 (hok p hp).2.2]
-  cases hm2 : c2 (setT (fun t => { t with sip := (a, b) :: s.c.t.sip }) s) with
+  cases hm2 : c2 (setT (fun t => { t with sip := (a, b) :: s.c.t.sip }) s) hh with
   | err e => trivial
   | ok r s' seg =>
     rw [hm2] at g

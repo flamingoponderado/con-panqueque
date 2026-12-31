@@ -69,10 +69,10 @@ theorem Bst.check (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G)
   refine (nm_check_wp (hctx := G.hctx) (hX := G.hE 11) G.hA Y.hcmp Y.hz (G.hE 1) Y.hPr h.pre h.lt h.inj h.stat.stat ht hv).imp (fun _ s7 a => ?_) fun _ _ _ x => x
   obtain ⟨a1, fs0, fs', I', ty', b', c', a2, ⟨a3, a4, a5, a6⟩, a7, a8, a9, a10, a11, a12, a13, a14⟩ := a
   obtain ⟨o1, o2⟩ := h.after (fs' := fs0) a3 a4 a5 a6
-  obtain ⟨N, seg, a7⟩ := a7
+  obtain ⟨N, seg, mh, mhl, a7⟩ := a7
   obtain ⟨nm0, hg⟩ := NM.L2.header_num h1
   have r : Rec2G (lvlOps Q.slot) (lvlInst Q.slot) litOps lvlLo G.cmp G.env fs0 fs' ⟨nm0, [], stmt⟩ proof true seg :=
-    ⟨hg, ⟨h2.loose, h2.nofvar, h2.lps, h2.resolve⟩, tn, vn, N, N, N, o1, by rw [← e1]; exact o2 tn ht, by rw [← e2]; exact o2 vn hv, a7 (N, N) (Nat.le_refl _) (Nat.le_refl _)⟩
+    ⟨hg, ⟨h2.loose, h2.nofvar, h2.lps, h2.resolve⟩, tn, vn, N, N, N, mh ++ [], o1, by rw [← e1]; exact o2 tn ht, by rw [← e2]; exact o2 vn hv, a7 (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
   have bg := h.near.bnd a2
   have cr := r.carry (lvlOps_ok _) (lvlOps_keepsInj _) (lvlInst_ok _) litOps_ok lvlLo_ok Y.hcmp (by
     obtain ⟨t, hc⟩ := h.car
@@ -119,13 +119,7 @@ theorem pg_check_wp (Y : Gy G) [hK : Kept GcW R] (hz : ∀ q, GcW q → Z q) (h 
   have weak : ∀ {s2 : St σ}, Blt V Z R Q0 P L s2 → ((0 : W) ≠ 0 → ClB G.env stmt) ∧ Blt V Z R Q0 (fun m => P m ∧ ((0 : W) ≠ 0 → NM.Thm m.M stmt)) L s2 := fun ⟨g1, sg, Q, hq, h1, hr, h2⟩ =>
     ⟨fun x => absurd rfl x, g1, sg, Q, hq.mono fun _ _ p => ⟨p, fun x => absurd rfl x⟩, h1, hr, h2⟩
   dsimp only [Nm.l_pg_check, Nm.s_pg_check]
-  refine wp_retS (wp_seqI (fun vs s2 => vs = [a, b] ∧ Blt V Z R Q0 P L s2) ?_ ?_)
-  · have sw : ∀ (Qf : SR → St σ → Prop) {w : W} {t : Expr}, (w, t) ∈ L → wp (PM.call (Fd C Nm.prog (nm [102, 101, 95, 111, 107, 95, 115, 119, 101, 101, 112]) [w]) (fun _ => PM.pure (SR.norm [a, b])) PM.throw) (midQ (fun vs s2 => vs = [a, b] ∧ Blt V Z R Q0 P L s2) Qf) X s' := fun Qf w t hw => by
-      obtain ⟨g1, sg, Q, hq, h1, hr, h2⟩ := h.dec
-      exact wp_call ((Q.sweep (h2 _ hw)).imp (fun _ s2 q => wp_pure ⟨rfl, step hq h1 hr h2 q⟩) fun _ _ _ x => wp_throw x)
-    exact wp_ite (fun _ => sw _ hb) fun _ => sw _ ha
-  rintro _ s2 ⟨rfl, h⟩
-  nrm
+  refine wp_retS ?_
   obtain ⟨g1, sg, Q, hq, h1, hr, h2⟩ := h.dec
   refine wp_call ((Q.syn (h2 _ ha)).imp (fun r1 s3 ⟨Q', q, c1⟩ => ?_) fun _ _ _ x => wp_throw x)
   have h3 := step hq h1 hr h2 ⟨Q', q⟩

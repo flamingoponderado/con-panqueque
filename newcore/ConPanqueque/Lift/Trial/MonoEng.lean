@@ -255,10 +255,15 @@ theorem guard2_up (ops : AtomOps) (io : InstOps) (cmp : LvlCmp) {k k' : Nat} (hk
   unfold guard2; up [hwh2, hinfv2]
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply guard2_up)
 
-theorem guardMemo2_up (v : Nat) (i : Nat) {c c' : K Bool} (hc : c ≼ c') :
-    guardMemo2 v i c  ≼ guardMemo2 v i c'  := by
-  unfold guardMemo2; up
+theorem once2_up (v : Nat) (i : Nat) {c c' : K Bool} (hc : c ≼ c') : once2 v i c ≼ once2 v i c' := by
+  unfold once2; up
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply once2_up)
+
+theorem guardMemo2_up (v : Nat) (i : Nat) {c c' : K Bool} (hc : c ≼ c') : guardMemo2 v i c ≼ guardMemo2 v i c' := once2_up v (i + 1) hc
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply guardMemo2_up)
+
+theorem unitMemo2_up (v : Nat) {c c' : K Bool} (hc : c ≼ c') : unitMemo2 v c ≼ unitMemo2 v c' := once2_up v 0 hc
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply unitMemo2_up)
 
 theorem projType2_up {γ : Type} (ops : AtomOps) (io : InstOps) {k k' : Nat} (hk : k ≤ k') {g2 g2' : Nat → Nat → Nat → K Bool} (hg2 : ∀ x0 x1 x2, g2 x0 x1 x2 ≼ g2' x0 x1 x2) {wh2 wh2' : Nat → K Nat} (hwh2 : ∀ x0, wh2 x0 ≼ wh2' x0) {fin2 fin2' : Nat → K γ} (hfin2 : ∀ x0, fin2 x0 ≼ fin2' x0) (sn : Nat) (i : Nat) (tp : Nat) (subj : Nat) :
     projType2 ops io k g2 wh2 fin2 sn i tp subj  ≼ projType2 ops io k' g2' wh2' fin2' sn i tp subj  := by
@@ -444,15 +449,14 @@ theorem headTy2_up {infp2 infp2' : Nat → K (T2 × Pend2)} (hinfp2 : ∀ x0, in
   unfold headTy2; up [hinfp2, hinfio2]
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply headTy2_up)
 
-theorem headOk2_up (cmp : LvlCmp) {cv2 cv2' : Nat → Nat → Option Nat → K Bool} (hcv2 : ∀ x0 x1 x2, cv2 x0 x1 x2 ≼ cv2' x0 x1 x2) (a : Nat) (b : Nat) :
-    headOk2 cmp cv2 a b  ≼ headOk2 cmp cv2' a b  := by
-  unfold headOk2; up [hcv2]
+theorem headOk2_up (cmp : LvlCmp) {pj2 pj2' : Nat → Nat → Nat → Nat → K Bool} (hpj2 : ∀ sn i a b, pj2 sn i a b ≼ pj2' sn i a b) (a : Nat) (b : Nat) :
+    headOk2 cmp pj2 a b ≼ headOk2 cmp pj2' a b := by
+  unfold headOk2; up [hpj2]
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply headOk2_up)
 
-theorem appRule2_up (ops : AtomOps) {k k' : Nat} (hk : k ≤ k') {hd2 hd2' : Nat → Nat → K Bool} (hhd2 : ∀ x0 x1, hd2 x0 x1 ≼ hd2' x0 x1) {hty2 hty2' : Nat → K (Option Nat)} (hhty2 : ∀ x0, hty2 x0 ≼ hty2' x0) {cv2 cv2' : Nat → Nat → Option Nat → K Bool} (hcv2 : ∀ x0 x1 x2, cv2 x0 x1 x2 ≼ cv2' x0 x1 x2) {wh2 wh2' : Nat → K Nat} (hwh2 : ∀ x0, wh2 x0 ≼ wh2' x0) (a : Nat) (b : Nat) :
-    appRule2 ops k hd2 hty2 cv2 wh2 a b  ≼ appRule2 ops k' hd2' hty2' cv2' wh2' a b  := by
-  unfold appRule2; up [hhd2, hhty2, hcv2, hwh2]
-macro_rules | `(tactic| up1) => `(tactic| with_reducible apply appRule2_up)
+theorem first2_up {cv2 cv2' : Nat → Nat → Option Nat → K Bool} (hcv2 : ∀ x0 x1 x2, cv2 x0 x1 x2 ≼ cv2' x0 x1 x2) (as bs : List Nat) : first2 cv2 as bs ≼ first2 cv2' as bs := by
+  unfold first2; up [hcv2]
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply first2_up)
 
 theorem spArg2_up {cv2 cv2' : Nat → Nat → Option Nat → K Bool} (hcv2 : ∀ x0 x1 x2, cv2 x0 x1 x2 ≼ cv2' x0 x1 x2) {dom dom' : K Nat} (hd : dom ≼ dom') (a b : Nat) :
     spArg2 cv2 dom a b ≼ spArg2 cv2' dom' a b := by
@@ -513,9 +517,10 @@ theorem lazyRest2_up {natRule2 natRule2' : Nat → Nat → K (Option Bool)} (hna
   unfold lazyRest2; up [hnatRule2, hnat2, hwc2, hloop2, hdl2]
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply lazyRest2_up)
 
-theorem lazyStep2_up (cmp : LvlCmp) {cvPi2 cvPi2' : Nat → Nat → K Bool} (hcvPi2 : ∀ x0 x1, cvPi2 x0 x1 ≼ cvPi2' x0 x1) {lam2 lam2' : Nat → Nat → Option Nat → K Bool} (hlam2 : ∀ x0 x1 x2, lam2 x0 x1 x2 ≼ lam2' x0 x1 x2) {rest2 rest2' : Nat → Nat → Option Nat → K Bool} (hrest2 : ∀ x0 x1 x2, rest2 x0 x1 x2 ≼ rest2' x0 x1 x2) (a : Nat) (b : Nat) (A : Option Nat) :
-    lazyStep2 cmp cvPi2 lam2 rest2 a b A  ≼ lazyStep2 cmp cvPi2' lam2' rest2' a b A  := by
-  unfold lazyStep2; up [hcvPi2, hlam2, hrest2]
+theorem lazyStep2_up (cmp : LvlCmp) {cvPi2 cvPi2' : Nat → Nat → K Bool} (hcvPi2 : ∀ x0 x1, cvPi2 x0 x1 ≼ cvPi2' x0 x1) {lam2 lam2' fin2 fin2' rest2 rest2' : Nat → Nat → Option Nat → K Bool}
+    (hlam2 : ∀ x0 x1 x2, lam2 x0 x1 x2 ≼ lam2' x0 x1 x2) (hfin2 : ∀ x0 x1 x2, fin2 x0 x1 x2 ≼ fin2' x0 x1 x2) (hrest2 : ∀ x0 x1 x2, rest2 x0 x1 x2 ≼ rest2' x0 x1 x2) (a b : Nat) (A : Option Nat) :
+    lazyStep2 cmp cvPi2 lam2 fin2 rest2 a b A ≼ lazyStep2 cmp cvPi2' lam2' fin2' rest2' a b A := by
+  unfold lazyStep2; up [hcvPi2, hlam2, hfin2, hrest2]
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply lazyStep2_up)
 
 theorem oneSided2_up {str str' : Nat → Nat → K (Option Nat)} (hstr : ∀ x0 x1, str x0 x1 ≼ str' x0 x1) {wcf2 wcf2' : Nat → K Nat} (hwcf2 : ∀ x0, wcf2 x0 ≼ wcf2' x0) (s : Nat) (u : Nat) :
@@ -524,15 +529,50 @@ theorem oneSided2_up {str str' : Nat → Nat → K (Option Nat)} (hstr : ∀ x0 
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply oneSided2_up)
 
 
-theorem deltaPhase2_up {stuck2 stuck2' : Nat → Nat → Option Nat → K Bool} (hstuck2 : ∀ x0 x1 x2, stuck2 x0 x1 x2 ≼ stuck2' x0 x1 x2) {os2 os2' : Nat → Nat → K (Option Nat)} (hos2 : ∀ x0 x1, os2 x0 x1 ≼ os2' x0 x1) {unfw2 unfw2' : Nat → K Nat} (hunfw2 : ∀ x0, unfw2 x0 ≼ unfw2' x0) {app2 app2' : Nat → Nat → K Bool} (happ2 : ∀ x0 x1, app2 x0 x1 ≼ app2' x0 x1) {loop2 loop2' : Nat → Nat → Option Nat → K Bool} (hloop2 : ∀ x0 x1 x2, loop2 x0 x1 x2 ≼ loop2' x0 x1 x2) (a : Nat) (b : Nat) (A : Option Nat) :
-    deltaPhase2 stuck2 os2 unfw2 app2 loop2 a b A  ≼ deltaPhase2 stuck2' os2' unfw2' app2' loop2' a b A  := by
-  unfold deltaPhase2; up [hstuck2, hos2, hunfw2, happ2, hloop2]
+theorem unfoldN2_up {uw2 uw2' : Nat → K Nat} (h : ∀ v, uw2 v ≼ uw2' v) : ∀ n v, unfoldN2 uw2 n v ≼ unfoldN2 uw2' n v
+  | 0, _ => Up.refl _
+  | n + 1, v => kbind_le (h v) (unfoldN2_up h n)
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply unfoldN2_up)
+
+theorem meet2_up {uw2 uw2' : Nat → K Nat} (h : ∀ v, uw2 v ≼ uw2' v) (a b : Nat) : meet2 uw2 a b ≼ meet2 uw2' a b := by
+  unfold meet2; up [h]
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply meet2_up)
+
+theorem go2_up {uw2 uw2' wh2 wh2' : Nat → K Nat} (h : ∀ v, uw2 v ≼ uw2' v) (hw : ∀ v, wh2 v ≼ wh2' v) (v : Nat) : go2 uw2 wh2 v ≼ go2 uw2' wh2' v := by
+  unfold go2; up [h, hw]
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply go2_up)
+
+theorem deltaPhase2_up {stuck2 stuck2' : Nat → Nat → Option Nat → K Bool} (hstuck2 : ∀ x0 x1 x2, stuck2 x0 x1 x2 ≼ stuck2' x0 x1 x2) {os2 os2' : Nat → Nat → K (Option Nat)} (hos2 : ∀ x0 x1, os2 x0 x1 ≼ os2' x0 x1)
+    {unfw2 unfw2' wh2 wh2' : Nat → K Nat} (hunfw2 : ∀ x0, unfw2 x0 ≼ unfw2' x0) (hwh2 : ∀ x0, wh2 x0 ≼ wh2' x0) {app2 app2' : Nat → Nat → K Bool} (happ2 : ∀ x0 x1, app2 x0 x1 ≼ app2' x0 x1)
+    {loop2 loop2' : Nat → Nat → Option Nat → K Bool} (hloop2 : ∀ x0 x1 x2, loop2 x0 x1 x2 ≼ loop2' x0 x1 x2) (a b : Nat) (A : Option Nat) :
+    deltaPhase2 stuck2 os2 unfw2 wh2 app2 loop2 a b A ≼ deltaPhase2 stuck2' os2' unfw2' wh2' app2' loop2' a b A := by
+  unfold deltaPhase2; up [hstuck2, hos2, hunfw2, hwh2, happ2, hloop2]
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply deltaPhase2_up)
 
-theorem stuck2_up {hd2 hd2' : Nat → Nat → K Bool} (hhd2 : ∀ x0 x1, hd2 x0 x1 ≼ hd2' x0 x1) {wcf2 wcf2' : Nat → K Nat} (hwcf2 : ∀ x0, wcf2 x0 ≼ wcf2' x0) {app2 app2' : Nat → Nat → K Bool} (happ2 : ∀ x0 x1, app2 x0 x1 ≼ app2' x0 x1) {lam2 lam2' : Nat → Nat → Option Nat → K Bool} (hlam2 : ∀ x0 x1 x2, lam2 x0 x1 x2 ≼ lam2' x0 x1 x2) {more2 more2' : Nat → Nat → Option Nat → K Bool} (hmore2 : ∀ x0 x1 x2, more2 x0 x1 x2 ≼ more2' x0 x1 x2) {cv2 cv2' : Nat → Nat → Option Nat → K Bool} (hcv2 : ∀ x0 x1 x2, cv2 x0 x1 x2 ≼ cv2' x0 x1 x2) (a : Nat) (b : Nat) (A : Option Nat) :
-    stuck2 hd2 wcf2 app2 lam2 more2 cv2 a b A  ≼ stuck2 hd2' wcf2' app2' lam2' more2' cv2' a b A  := by
-  unfold stuck2; up [hhd2, hwcf2, happ2, hlam2, hmore2, hcv2]
+theorem end2_up {app2 app2' : Nat → Nat → K Bool} (happ2 : ∀ x0 x1, app2 x0 x1 ≼ app2' x0 x1) {lam2 lam2' more2 more2' : Nat → Nat → Option Nat → K Bool} (hlam2 : ∀ x0 x1 x2, lam2 x0 x1 x2 ≼ lam2' x0 x1 x2)
+    (hmore2 : ∀ x0 x1 x2, more2 x0 x1 x2 ≼ more2' x0 x1 x2) (a b : Nat) (A : Option Nat) : end2 app2 lam2 more2 a b A ≼ end2 app2' lam2' more2' a b A := by
+  unfold end2; up [happ2, hlam2, hmore2]
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply end2_up)
+
+theorem stuck2_up {hd2 hd2' : Nat → Nat → K Bool} (hhd2 : ∀ x0 x1, hd2 x0 x1 ≼ hd2' x0 x1) {wcf2 wcf2' : Nat → K Nat} (hwcf2 : ∀ x0, wcf2 x0 ≼ wcf2' x0) {fin2 fin2' cv2 cv2' : Nat → Nat → Option Nat → K Bool}
+    (hfin2 : ∀ x0 x1 x2, fin2 x0 x1 x2 ≼ fin2' x0 x1 x2) (hcv2 : ∀ x0 x1 x2, cv2 x0 x1 x2 ≼ cv2' x0 x1 x2) (a b : Nat) (A : Option Nat) : stuck2 hd2 wcf2 fin2 cv2 a b A ≼ stuck2 hd2' wcf2' fin2' cv2' a b A := by
+  unfold stuck2; up [hhd2, hwcf2, hfin2, hcv2]
 macro_rules | `(tactic| up1) => `(tactic| with_reducible apply stuck2_up)
+
+theorem projLoop2_up {wc2 wc2' unf2 unf2' : Nat → K Nat} (hwc : ∀ v, wc2 v ≼ wc2' v) (hunf : ∀ v, unf2 v ≼ unf2' v) {app2 app2' : Nat → Nat → K Bool} (happ : ∀ a b, app2 a b ≼ app2' a b)
+    {pr2 pr2' : Nat → Nat → Nat → K (Option Nat)} (hpr : ∀ s i v, pr2 s i v ≼ pr2' s i v) {cv2 cv2' : Nat → Nat → Option Nat → K Bool} (hcv : ∀ a b A, cv2 a b A ≼ cv2' a b A) (sn i a₀ b₀ : Nat) :
+    ∀ n a b, projLoop2 wc2 unf2 app2 pr2 cv2 sn i a₀ b₀ n a b ≼ projLoop2 wc2' unf2' app2' pr2' cv2' sn i a₀ b₀ n a b := by
+  intro n
+  induction n with
+  | zero => intro a b; unfold projLoop2; up [hwc, hunf, happ, hpr, hcv]
+  | succ n ih => intro a b; unfold projLoop2; up [hwc, hunf, happ, hpr, hcv, ih]
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply projLoop2_up)
+
+theorem projRule2_up {wc2 wc2' unf2 unf2' : Nat → K Nat} (hwc : ∀ v, wc2 v ≼ wc2' v) (hunf : ∀ v, unf2 v ≼ unf2' v) {app2 app2' : Nat → Nat → K Bool} (happ : ∀ a b, app2 a b ≼ app2' a b)
+    {pr2 pr2' : Nat → Nat → Nat → K (Option Nat)} (hpr : ∀ s i v, pr2 s i v ≼ pr2' s i v) {cv2 cv2' : Nat → Nat → Option Nat → K Bool} (hcv : ∀ a b A, cv2 a b A ≼ cv2' a b A) (sn i a b : Nat) :
+    projRule2 wc2 unf2 app2 pr2 cv2 sn i a b ≼ projRule2 wc2' unf2' app2' pr2' cv2' sn i a b :=
+  kbind_le (Up.refl _) fun n => projLoop2_up hwc hunf happ hpr hcv sn i a b n a b
+macro_rules | `(tactic| up1) => `(tactic| with_reducible apply projRule2_up)
 
 theorem lamsRule2_up (ops : AtomOps) {k k' : Nat} (hk : k ≤ k') {cv2 cv2' : Nat → Nat → Option Nat → K Bool} (hcv2 : ∀ x0 x1 x2, cv2 x0 x1 x2 ≼ cv2' x0 x1 x2) {cu2 cu2' : Nat → Nat → K Bool} (hcu2 : ∀ x0 x1, cu2 x0 x1 ≼ cu2' x0 x1) (d1 : Nat) (b1 : Nat) (f1 : Nat) (d2 : Nat) (b2 : Nat) (f2 : Nat) :
     lamsRule2 ops k cv2 cu2 d1 b1 f1 d2 b2 f2  ≼ lamsRule2 ops k' cv2' cu2' d1 b1 f1 d2 b2 f2  := by

@@ -68,16 +68,7 @@ theorem runs_guard_some {rs : Nat} (hk : (fs.ct t).kind = 4) (hl : (fs.ct t).nlp
 theorem kbind_assoc {α β γ : Type} (a : K α) (f : α → K β) (g : β → K γ) : (a >>= f) >>= g = a >>= fun x => f x >>= g := by
   funext s
   show NM.L2.K.bind (NM.L2.K.bind a f) g s = NM.L2.K.bind a (fun x => NM.L2.K.bind (f x) g) s
-  unfold NM.L2.K.bind
-  cases a s with
-  | ok x s1 g1 =>
-    dsimp only
-    cases f x s1 with
-    | ok y s2 g2 =>
-      dsimp only
-      cases g y s2 <;> simp [List.append_assoc]
-    | _ => simp
-  | _ => rfl
+  exact bind_assoc' a f g s
 
 theorem runs_guard_none (hk : (fs.ct t).kind = 4) (hl : (fs.ct t).nlps = (fs.atoms.lvls ls).length) (hr : (fs.ct t).res = none)
     (h1 : Runs (fun k => walk2 ops io k.1 (Wh k) (fs.ct t) ls) fs (some gs) fs1) (h2 : Runs (fun k => guardTail2 ops io cmp k.1 (Wh k) (Iv k) t ls i gs) fs1 r fs') :
@@ -92,7 +83,7 @@ theorem runs_guard_none (hk : (fs.ct t).kind = 4) (hl : (fs.ct t).nlps = (fs.ato
   simp only [kbind_assoc]
   rfl
 
-theorem runs_memo_hit {v : Nat} {c : Nat × Nat → K Bool} (h : (v, i) ∈ fs.c.t.guard) : Runs (fun k => guardMemo2 v i (c k)) fs true fs := by
+theorem runs_once_hit {v : Nat} {c : Nat × Nat → K Bool} (h : (v, i) ∈ fs.c.t.guard) : Runs (fun k => NM.L2.once2 v i (c k)) fs true fs := by
   refine Runs.eq ((Runs.read (fun s => decide ((v, i) ∈ s.c.t.guard)) fs).bind (g := fun k hit => match hit with
     | true => pure true
     | false => c k >>= fun r => match r with
@@ -100,7 +91,8 @@ theorem runs_memo_hit {v : Nat} {c : Nat × Nat → K Bool} (h : (v, i) ∈ fs.c
       | false => pure false) ?_) fun _ => rfl
   rw [decide_eq_true h]; exact Runs.pure _ _
 
-theorem runs_memo_miss {v : Nat} {c : Nat × Nat → K Bool} (h : (v, i) ∉ fs.c.t.guard) (h1 : Runs c fs true fs1) : Runs (fun k => guardMemo2 v i (c k)) fs true (setT (addGu v i) fs1) := by
+theorem runs_once_miss {v : Nat} {c : Nat × Nat → K Bool} {r : Bool} (h : (v, i) ∉ fs.c.t.guard) (h1 : Runs c fs r fs1) :
+    Runs (fun k => NM.L2.once2 v i (c k)) fs r (if r = true then setT (addGu v i) fs1 else fs1) := by
   refine Runs.eq ((Runs.read (fun s => decide ((v, i) ∈ s.c.t.guard)) fs).bind (g := fun k hit => match hit with
     | true => pure true
     | false => c k >>= fun r => match r with
@@ -110,7 +102,9 @@ theorem runs_memo_miss {v : Nat} {c : Nat × Nat → K Bool} (h : (v, i) ∉ fs.
   refine h1.bind (g := fun _ r => match r with
       | true => NM.L2.putGuard2 v i >>= fun _ => pure true
       | false => pure false) ?_
-  exact Runs.bind (a := ()) (g := fun _ _ => pure true) ⟨0, [NM.L2.absOrg fs1], fun _ _ _ => rfl⟩ (Runs.pure _ _)
+  cases r with
+  | true => exact Runs.bind (a := ()) (g := fun _ _ => pure true) (Runs.mk0 (0) [NM.L2.absOrg fs1] (fun _ _ _ _ => rfl)) (Runs.pure _ _)
+  | false => exact Runs.pure _ _
 end
 
 /-- The words the text puts between its part of the scratch stack and the callees'. -/
@@ -269,13 +263,13 @@ theorem guard_wp {Tf : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch : W} (
   unfold Fd; rw [Nm.F_check_proj_guard hctx]
   show wp (Nm.l_check_proj_guard C (I.V hv) (nw t) (nw ls) (nw i)) _ _ _
   dsimp only [Nm.l_check_proj_guard, Nm.s_check_proj_guard]
-  have ekey : I.V hv <<< (32 : Nat) ||| nw i + 1 = guKey I hv i := by unfold guKey pair; rw [show nw i + 1 = nw (i + 1) from (BitVec.ofNat_add _ _).symm]
+  have ekey : I.V hv <<< (32 : Nat) ||| nw i + 1 = guKey I hv (i + 1) := by unfold guKey pair; rw [show nw i + 1 = nw (i + 1) from (BitVec.ofNat_add _ _).symm]
   rw [ekey]
   refine wp_retS (wp_callC (N := N) hN (fun _ => gua_get_wp hTy h.dec hhv hi) ?_)
   rintro g s0 hc0 ⟨g1, g2, g3⟩
   have h0 := h.at (s' := s0) g2 g3
   have st0 := (EStep.refl h).at (s' := s0) g2 g3
-  refine wp_ite (fun hg => ?_) fun hg => wp_pure ⟨fs, I, ty, runs_memo_hit (Decidable.byContradiction fun c => hg (g1.mpr c)), st0⟩
+  refine wp_ite (fun hg => ?_) fun hg => wp_pure ⟨fs, I, ty, runs_once_hit (Decidable.byContradiction fun c => hg (g1.mpr c)), st0⟩
   have hmiss := g1.mp hg
   obtain ⟨w, w1, q⟩ := hT ty _ _ _ _ h0.tab t ht
   obtain ⟨l1, l2⟩ := hT.rd.len ty b s0 I fs ls h0 hls
@@ -290,7 +284,7 @@ theorem guard_wp {Tf : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch : W} (
     | some rs => exact ⟨_, (rs2 rs e).1⟩
   refine wp_ev (a := w) (by exact w1) (wp_ev (a := rsw) (by exact hrs) (wp_popS ?_))
   -- the sort of the structure
-  refine wp_seqI (fun vs s' => ∃ gs m1 fs1 I1 ty1, vs = [m1, nw gs, rsw, g, guKey I hv i, I.V hv, nw t, nw ls, nw i] ∧ s'.clock ≤ N ∧ gs < fs1.atoms.nl ∧
+  refine wp_seqI (fun vs s' => ∃ gs m1 fs1 I1 ty1, vs = [m1, nw gs, rsw, g, guKey I hv (i + 1), I.V hv, nw t, nw ls, nw i] ∧ s'.clock ≤ N ∧ gs < fs1.atoms.nl ∧
       EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty b s.mem s.ffi I fs ty1 s' I1 fs1 ∧ ((m1 = 0 ∧ cmp.never fs1.atoms gs = true) ∨ (m1 = 1 ∧ cmp.never fs1.atoms gs = false)) ∧
       ∀ r fs', Runs (fun k => guardTail2 (lvlOps slot) (lvlInst slot) cmp k.1 (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (Iv k) t ls i gs) fs1 r fs' →
         Runs (fun k => guard2 (lvlOps slot) (lvlInst slot) cmp k.1 (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (Iv k) t ls i) fs r fs') ?_ ?_
@@ -305,7 +299,7 @@ theorem guard_wp {Tf : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch : W} (
       refine wp_callC (N := N) hc0 (fun _ => inst_eng hio hV hIn h0.dec hls ⟨h0.rep.2.1 _ _ q.lps.2, hls⟩) ?_
       rintro _ s1 hc1 ⟨inst, fs1, I1, ty1, ⟨rfl, rfl, z1, z2, a1, z3, rfl⟩, z5⟩
       have z5 : EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty b s0.mem s0.ffi I1 fs ty1 s1 I1 { fs with atoms := a1 } := z5
-      refine wp_popS (wp_seqI (fun vs s' => ∃ gs a2 ty2, vs = [nw inst, 0, nw gs, nw rs, g, guKey I1 hv i, I1.V hv, nw t, nw ls, nw i] ∧ s'.clock ≤ N ∧ gs < a2.nl ∧
+      refine wp_popS (wp_seqI (fun vs s' => ∃ gs a2 ty2, vs = [nw inst, 0, nw gs, nw rs, g, guKey I1 hv (i + 1), I1.V hv, nw t, nw ls, nw i] ∧ s'.clock ≤ N ∧ gs < a2.nl ∧
         (lvlOps slot).linst a1 rs inst = .ok (gs, a2) ∧ EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty1 b s1.mem s1.ffi I1 { fs with atoms := a1 } ty2 s' I1 { fs with atoms := a2 }) ?_ ?_)
       · refine wp_callC (N := N) hc1 (fun _ => linst_eng hops hV z5.pre.dec (Nat.lt_of_lt_of_le r3 z5.le.atoms.nl) z2) ?_
         rintro _ s2 hc2 ⟨gs, a2, ty2, k1, rfl, k2, k3, k4, k5⟩
@@ -351,7 +345,7 @@ theorem guard_wp {Tf : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch : W} (
         wp_pure ⟨gs, 0, _, I1, ty1, rfl, hc3, k4, st3, .inl ⟨rfl, hnv.trans ((Bool.not_eq_false _).mp fun e => hz (f3.mpr e))⟩, fun r fs' q' => runs_guard_none hk hl hr z1 q'⟩
   rintro _ s1 ⟨gs, m1, fs1, I1, ty1, rfl, hc1, hgs, st1, hm1, run⟩
   -- the rows, where the sort may be zero
-  refine wp_seqI (fun vs s' => ∃ fs2 I2 ty2, vs = [m1, nw gs, rsw, g, guKey I hv i, I.V hv, nw t, nw ls, nw i] ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty b s.mem s.ffi I fs ty2 s' I2 fs2 ∧
+  refine wp_seqI (fun vs s' => ∃ fs2 I2 ty2, vs = [m1, nw gs, rsw, g, guKey I hv (i + 1), I.V hv, nw t, nw ls, nw i] ∧ s'.clock ≤ N ∧ EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty b s.mem s.ffi I fs ty2 s' I2 fs2 ∧
       Runs (fun k => guard2 (lvlOps slot) (lvlInst slot) cmp k.1 (fun v => whnf2 (lvlOps slot) (Sx k.1) k.2 v) (Iv k) t ls i) fs true fs2) ?_ ?_
   · refine wp_ite (fun hz => ?_) fun hz => ?_
     · rcases hm1 with ⟨rfl, hn⟩ | ⟨rfl, -⟩
@@ -359,17 +353,17 @@ theorem guard_wp {Tf : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch : W} (
       · exact absurd (show (1 : W) = 0 from hz) (by decide)
     · rcases hm1 with ⟨rfl, -⟩ | ⟨rfl, hn⟩
       · exact absurd rfl hz
-      · show wp (mayB C [1, nw gs, rsw, g, guKey I hv i, I.V hv, nw t, nw ls, nw i]) _ _ _
-        have q' := may_wp (x0 := 1) (x2 := rsw) (x3 := g) (x4 := guKey I hv i) (x5 := I.V hv) hcmp hX1 hV hL hT hWn hIv hc1 st1.pre ht (Nat.lt_of_lt_of_le hls st1.le.atoms.nls) hi hgs
+      · show wp (mayB C [1, nw gs, rsw, g, guKey I hv (i + 1), I.V hv, nw t, nw ls, nw i]) _ _ _
+        have q' := may_wp (x0 := 1) (x2 := rsw) (x3 := g) (x4 := guKey I hv (i + 1)) (x5 := I.V hv) hcmp hX1 hV hL hT hWn hIv hc1 st1.pre ht (Nat.lt_of_lt_of_le hls st1.le.atoms.nls) hi hgs
           (tc := tc) (np := np) (nf := nf) (nl := nl) (by rw [st1.le.ct]; exact htb)
         refine wp.imp q' (fun o s' q' => ?_) fun _ _ _ x => x
         obtain ⟨rfl, hc2, fs2, I2, ty2, q1, q2⟩ := q'
         exact ⟨fs2, I2, ty2, rfl, hc2, st1.trans q2, run _ _ (runs_tail_rows hn q1)⟩
   rintro _ s2 ⟨fs2, I2, ty2, rfl, hc2, st2, r2⟩
   have hv2 : VOK fs2 hv := ⟨hhv.1, st2.le.vlt hhv.2⟩
-  have ek : guKey I hv i = guKey I2 hv i := by unfold guKey; rw [st2.ext.V hv hhv.2]
-  refine wp_seqI (fun _ s' => EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty2 b s2.mem s2.ffi I2 fs2 ty2 s' I2 (setT (addGu hv i) fs2)) ?_ fun _ s3 e => wp_pure ⟨_, I2, ty2, runs_memo_miss hmiss r2, st2.trans e⟩
-  show wp ((Nm.l_tab_put C 68719481600 (guKey I hv i) (1 + m1)).call _ _) _ _ _
+  have ek : guKey I hv (i + 1) = guKey I2 hv (i + 1) := by unfold guKey; rw [st2.ext.V hv hhv.2]
+  refine wp_seqI (fun _ s' => EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty2 b s2.mem s2.ffi I2 fs2 ty2 s' I2 (setT (addGu hv (i + 1)) fs2)) ?_ fun _ s3 e => wp_pure ⟨_, I2, ty2, runs_once_miss hmiss r2, st2.trans e⟩
+  show wp ((Nm.l_tab_put C 68719481600 (guKey I hv (i + 1)) (1 + m1)).call _ _) _ _ _
   rw [ek]
   refine wp_callC (N := N) hc2 (fun _ => gua_put_wp hV hTy st2.pre.dec hv2 hi (w := 1 + m1) ?_) fun _ s3 _ e => wp_pure e
   rcases hm1 with ⟨rfl, -⟩ | ⟨rfl, -⟩ <;> decide

@@ -55,7 +55,7 @@ theorem FInv.atoms (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I f
   have nod : NodeRep C s'.mem I nn fs.nodes := by
     have q := hp1.evm.nod
     rw [e1] at q
-    refine ⟨q.sz, q.cap, by rw [← e4]; exact q.lo, fun n e he => ?_, by rw [← e4]; exact q.ovf⟩
+    refine ⟨q.sz, q.cap, by rw [← e4]; exact q.lo, fun n e he => ?_, by rw [← e4]; exact q.ovf, by rw [← e4]; exact q.far, by rw [← e4]; exact q.rng⟩
     obtain ⟨r1, r2, r3⟩ := q.row n e he
     rw [e4] at r1 r2 r3
     refine ⟨?_, r2, r3⟩

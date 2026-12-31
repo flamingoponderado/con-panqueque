@@ -38,10 +38,10 @@ theorem Bst.ctx (V : Type w) [ConLeche.SetTheory V] (Q : Bst G g s) (Y : Gy G) {
   have h := Q.inv
   refine (nm_ctx_wp (hctx := G.hctx) (hX := G.hE 11) G.hA Y.hcmp Y.hz (G.hE 1) Y.hPr (fun q q1 q2 => G.hA q q1 (by unfold Arn at q2; omega) (by unfold Arn at q2; omega)) h.pre h.lt h.inj h.stat.stat h.fr.dep.lits h.tbl0 h.tok
     hv1 hv2 hn (md := md) o1 o2 o3).imp (fun x s7 a => ?_) fun _ _ _ x => x
-  obtain ⟨a1, fs0, fs', I', ty', b', c', ls, q, fe', a2, ⟨a3, a4, a5, a6⟩, ⟨N, seg, a7⟩, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17⟩ := a
+  obtain ⟨a1, fs0, fs', I', ty', b', c', ls, q, fe', a2, ⟨a3, a4, a5, a6⟩, ⟨N, seg, mh, mhl, a7⟩, a8, a9, a10, a11, a12, a13, a14, a15, a16, a17⟩ := a
   obtain ⟨o1', o2'⟩ := h.after (fs' := fs0) a3 a4 a5 a6
   have r : NM.L2.Ctx2R (lvlOps Q.slot) (lvlInst Q.slot) litOps lvlLo G.cmp G.env fs0 fs' n A B md.toNat (ls, q) seg :=
-    ⟨h1.b, h2.b, an, bn, N, N, N, o1', by rw [← e1]; exact o2' an hv1, by rw [← e2]; exact o2' bn hv2, a7 (N, N) (Nat.le_refl _) (Nat.le_refl _)⟩
+    ⟨h1.b, h2.b, an, bn, N, N, N, mh ++ [], o1', by rw [← e1]; exact o2' an hv1, by rw [← e2]; exact o2' bn hv2, a7 (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
   have bg := h.near.bnd a2
   have cr := r.carry (lvlOps_ok _) (lvlOps_keepsInj _) (lvlInst_ok _) litOps_ok lvlLo_ok Y.hcmp (by
     obtain ⟨t, hc⟩ := h.car

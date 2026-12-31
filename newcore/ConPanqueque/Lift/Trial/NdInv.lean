@@ -320,7 +320,7 @@ theorem FInv.node {cnt : Nat} {ps : Nat → List W} {n P : Nat} {k : Nat} {a b1 
     obtain ⟨r, r1, r2, r3, r4, r5, r6⟩ := rec_of_view h.wf.nodes hsz (fun n e he => (nod.row n e he).row) dn h.sur hrow hv hch hf
     subst hsz
     -- the store with the node
-    obtain ⟨e, he⟩ : ∃ e : NEnt, e = ⟨r, NM.nmask t, t.hasLevelParam⟩ := ⟨_, rfl⟩
+    obtain ⟨e, he⟩ : ∃ e : NEnt, e = ⟨r, NM.nmask t, NM.nfar t, t.hasLevelParam⟩ := ⟨_, rfl⟩
     obtain ⟨N, hN⟩ : ∃ N : Nat → W, N = fun n => if n = fs.nodes.size then nid cnt else I.N n := ⟨_, rfl⟩
     have Nn : N fs.nodes.size = nid cnt := by rw [hN]; exact ite_eq_left rfl
     have No : ∀ n, n < fs.nodes.size → N n = I.N n := fun n q => by rw [hN]; exact ite_eq_right (Nat.ne_of_lt q)
@@ -347,7 +347,7 @@ theorem FInv.node {cnt : Nat} {ps : Nat → List W} {n P : Nat} {k : Nat} {a b1 
       by_cases q4 : k = 4
       · rw [ite_eq_left q4, ite_eq_left q4]
       · rw [ite_eq_right q4, ite_eq_right q4, hch.1 q4]
-    obtain ⟨ok, ao, an⟩ := nodesOK_push (e := e) h.wf.nodes (by rw [he]; exact r2) (by rw [he]; exact r3) (by rw [he]; exact congrArg _ r4.symm) (by rw [he]; exact congrArg _ r4.symm) (fun f x hd q => r5 f x hd (by rw [he] at q; exact q)) hnew
+    obtain ⟨ok, ao, an⟩ := nodesOK_push (e := e) h.wf.nodes (by rw [he]; exact r2) (by rw [he]; exact r3) (by rw [he]; exact congrArg NM.nmask r4.symm) (by rw [he]; exact congrArg NM.nfar r4.symm) (by rw [he]; exact congrArg Expr.hasLevelParam r4.symm) (fun f x hd q => r5 f x hd (by rw [he] at q; exact q)) hnew
     rw [show absNRow fs.atoms (absN fs.atoms fs.nodes) e.row = t by rw [he]; exact r4] at an
     have ps1 : (fs.nodes.push e).size = fs.nodes.size + 1 := Array.size_push ..
     have old : ∀ (n : Nat) (e' : NEnt), fs.nodes[n]? = some e' → (fs.nodes.push e)[n]? = some e' := fun _ _ => push_old

@@ -55,6 +55,7 @@ theorem nodesOK_cut (h : NM.L2.NodesOK a nodes) (hl : LitLt nodes N) : NM.L2.Nod
       exact ⟨hq, fun k3 => hl n e x q (by rw [hr, k3])⟩
     | _ => rw [hr] at hq; exact hq
   mask n e q := by rw [absN_cut]; exact h.mask n e q
+  far n e q := by rw [absN_cut]; exact h.far n e q
   lp n e q := by rw [absN_cut]; exact h.lp n e q
   head n e f x hd q r := by rw [absN_cut, absN_cut]; exact h.head n e f x hd q r
   nodup := h.nodup

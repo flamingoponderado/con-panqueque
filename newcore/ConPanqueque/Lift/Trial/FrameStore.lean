@@ -411,8 +411,8 @@ theorem ft_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
     (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {S : FrSt} {r : W}
     (h : FrRep C s.mem S) (hfull : S.ids.length ≤ 2 ^ (S.bits - 1)) (hf : HintOk s.ffi relName) :
     wp (Nm.l_ft_grow_ret C r) (fun w s' => w = r ∧ SameF s.ffi s'.ffi ∧
-      (∃ slots, FrRep C s'.mem { S with b := S.nb, nb := S.b, bits := S.bits + 1, slots := slots } ∧
-        SlackF { S with b := S.nb, nb := S.b, bits := S.bits + 1, slots := slots }) ∧
+      (∃ B slots, 2 ^ S.bits ≤ 2 ^ (B - 1) ∧ FrRep C s'.mem { S with b := S.nb, nb := S.b, bits := B, slots := slots } ∧
+        SlackF { S with b := S.nb, nb := S.b, bits := B, slots := slots }) ∧
       ∀ a, ¬ IxOwnF S a → s'.mem a = s.mem a) X s := by
   have eFT : FT.toNat = 68719481280 := rfl
   have eF24 : (FT + 24).toNat = 68719481304 := rfl
@@ -426,15 +426,16 @@ theorem ft_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
   refine wp_retS (wp_seqS (wp_call ?_))
   show wp (Memo.l_rtab_double C FT) _ _ _
   refine (rtab_double_wp (s := s.dec) hX h.two hf).imp ?_ fun _ _ _ hx => wp_throw hx
-  rintro w ⟨m1, c1, f1⟩ ⟨hf1, two1, zero1, hcnt, hfr⟩
+  rintro w ⟨m1, c1, f1⟩ ⟨hf1, ⟨B, hB1, two1⟩, zero1, hcnt, hfr⟩
   have hf1 : SameF s.ffi f1 := hf1
-  have two1 : Two C m1 FT S.nb S.b (S.bits + 1) S.cap := two1
+  have two1 : Two C m1 FT S.nb S.b B S.cap := two1
   have zero1 : ZeroFrom m1 S.nb 0 S.cap := zero1
   have hcnt : m1 (FT + 24) = s.mem (FT + 24) := hcnt
   have hfr : ∀ a : W, (a.toNat < FT.toNat ∨ FT.toNat + 64 ≤ a.toNat) →
     (a.toNat < S.b.toNat ∨ S.b.toNat + 4 * 2 ^ S.cap ≤ a.toNat) → m1 a = s.mem a := hfr
-  have hpc : 2 ^ (S.bits + 1) ≤ 2 ^ S.cap := Nat.pow_le_pow_right (by decide) two1.le
-  have hp1 : 2 ^ (S.bits + 1) = 2 * 2 ^ S.bits := Nat.pow_succ'
+  have hpc : 2 ^ B ≤ 2 ^ S.cap := Nat.pow_le_pow_right (by decide) two1.le
+  have hp1 : 2 * 2 ^ S.bits ≤ 2 ^ B := by rw [← Nat.pow_succ']; exact Nat.pow_le_pow_right (by decide) hB1
+  have hpB : 2 ^ S.bits ≤ 2 ^ (B - 1) := Nat.pow_le_pow_right (by decide) (by omega)
   have hp0 : 2 ^ S.bits = 2 * 2 ^ (S.bits - 1) := by rw [← Nat.pow_succ']; congr 1; omega
   have hle1 := two1.le
   have hcap28 := two1.cap_le
@@ -452,18 +453,18 @@ theorem ft_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
     (by show ld64 C m1 FWP = _; rw [ld64, ite_eq_left h.dom.fw, hFW]) (wp_popS ?_))
   refine wp_seqM (fun vs s' => ∃ slots,
     vs = [BitVec.ofNat 64 S.n, BitVec.ofNat 64 S.n, r] ∧ SameF s.ffi s'.ffi ∧
-    IdxAt C s'.mem FT S.nb (S.bits + 1) (encF S.key) slots ∧
-    OA.Inv S.key (homeF (S.bits + 1)) slots ∧ OA.load slots = S.ids.length ∧
+    IdxAt C s'.mem FT S.nb B (encF S.key) slots ∧
+    OA.Inv S.key (homeF B) slots ∧ OA.load slots = S.ids.length ∧
     (∀ x : W, (∃ j : Nat, slots[j]? = some (some x)) ↔ x.toNat ∈ S.ids) ∧
-    ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ (S.bits + 1) ≤ a.toNat) →
+    ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ B ≤ a.toNat) →
       s'.mem a = m1 a) ?_ ?_
   · refine wp_while (fun vs s' => ∃ o pre rest slots, S.ids = pre ++ rest ∧
       Chain S.key 2147483649 pre o ∧ Chain S.key o rest S.n ∧
       vs = [BitVec.ofNat 64 S.n, BitVec.ofNat 64 o, r] ∧ SameF s.ffi s'.ffi ∧
-      IdxAt C s'.mem FT S.nb (S.bits + 1) (encF S.key) slots ∧
-      OA.Inv S.key (homeF (S.bits + 1)) slots ∧ OA.load slots = pre.length ∧
+      IdxAt C s'.mem FT S.nb B (encF S.key) slots ∧
+      OA.Inv S.key (homeF B) slots ∧ OA.load slots = pre.length ∧
       (∀ x : W, (∃ j : Nat, slots[j]? = some (some x)) ↔ x.toNat ∈ pre) ∧
-      ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ (S.bits + 1) ≤ a.toNat) →
+      ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ B ≤ a.toNat) →
         s'.mem a = m1 a) ?_
       ⟨2147483649, [], S.ids, _, rfl, rfl, h.chain, rfl, hf1, two1.empty zero1 _,
         OA.Inv.empty (Nat.two_pow_pos _) (fun k => homeF_lt (by omega) k),
@@ -476,8 +477,8 @@ theorem ft_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
     have hin : (BitVec.ofNat 64 S.n).toNat = S.n := by rw [BitVec.toNat_ofNat]; omega
     have hii : (BitVec.ofNat 64 o).toNat = o := by rw [BitVec.toNat_ofNat]; omega
     have hf2 : SameF s.ffi f2 := hf2
-    have idx : IdxAt C m2 FT S.nb (S.bits + 1) (encF S.key) slots := idx
-    have hkeep : ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ (S.bits + 1) ≤ a.toNat) →
+    have idx : IdxAt C m2 FT S.nb B (encF S.key) slots := idx
+    have hkeep : ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ B ≤ a.toNat) →
       m2 a = m1 a := hkeep
     refine ⟨_, rfl, fun h0 => ?_, fun h1 => ?_⟩
     · have : ¬ BitVec.ofNat 64 o < BitVec.ofNat 64 S.n := b2w.mp h0
@@ -543,10 +544,10 @@ theorem ft_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
         have := Nat.two_pow_pos (S.bits - 1)
         omega
       obtain ⟨inv4, -, hm4⟩ := OA.put_inv inv x hroom
-      obtain ⟨j', hp'⟩ : ∃ j', OA.probe S.key slots (homeF (S.bits + 1) (S.key x)) (S.key x)
+      obtain ⟨j', hp'⟩ : ∃ j', OA.probe S.key slots (homeF B (S.key x)) (S.key x)
           slots.length 0 = some (j', none) :=
         (OA.probe_miss inv hnew).elim fun _ h => ⟨_, h.2.1⟩
-      have hput : OA.put S.key (homeF (S.bits + 1)) slots x = slots.set j' (some x) := by
+      have hput : OA.put S.key (homeF B) slots x = slots.set j' (some x) := by
         rw [OA.put, hp']
       refine wp_pure (wp_pure ⟨o + fsize K, pre ++ [o], rest', _, by rw [hids]; simp,
         chain_append.mpr ⟨o, hc1, rfl,
@@ -570,13 +571,13 @@ theorem ft_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
           · obtain ⟨j', hj'⟩ := (hmem y).mpr hy
             exact .inr ⟨hnew j' y hj', j', hj'⟩
           · exact .inl (BitVec.eq_of_toNat_eq (by omega))
-      · have q := slot4_toNat (b := S.nb) (j := j) (n := 2 ^ (S.bits + 1)) (by omega) (by omega)
+      · have q := slot4_toNat (b := S.nb) (j := j) (n := 2 ^ B) (by omega) (by omega)
         have q2 := align8_toNat (slot4 S.nb j)
         exact (hw4 a (ne_of_toNat (by omega))).trans (hkeep a ha)
   · rintro _ ⟨m2, c2, f2⟩ ⟨slots, rfl, hf2, idx, inv, hload, hmem, hkeep⟩
-    have hkeep : ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ (S.bits + 1) ≤ a.toNat) →
+    have hkeep : ∀ a : W, (a.toNat < S.nb.toNat ∨ S.nb.toNat + 4 * 2 ^ B ≤ a.toNat) →
       m2 a = m1 a := hkeep
-    refine wp_pure ⟨rfl, hf2, ⟨slots, {
+    refine wp_pure ⟨rfl, hf2, ⟨B, slots, hpB, {
       dom := h.dom
       lb := h.lnb
       lnb := h.lb
@@ -591,8 +592,7 @@ theorem ft_grow_wp {C : Ctx} {X : MlS → W → St σ → Prop}
       room := hload
       mem := hmem
       rows := rows1 m2 fun a ha => (hkeep a (by omega)).trans (low1 a ha) }, ?_⟩, fun a ha => ?_⟩
-    · show S.ids.length < 2 ^ (S.bits + 1 - 1)
-      rw [Nat.add_sub_cancel]
+    · show S.ids.length < 2 ^ (B - 1)
       have := Nat.two_pow_pos (S.bits - 1); omega
     · simp only [IxOwnF, FTn] at ha
       exact (hkeep a (by omega)).trans (hfr a (by omega) (by omega))

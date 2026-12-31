@@ -16,7 +16,7 @@ variable {V : Type w} [SetTheory V] {ops : AtomOps} {io : InstOps} {li : LitOps}
 /-- **A record accepted by the flat machine, at any fresh name.** -/
 def Rec2G (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (env : Env) (s s' : State) (cv : ConstantVal) (value : Expr) (isThm : Bool) (seg : List Snap) : Prop :=
   HeaderG env cv ∧ ValueGuards env cv value ∧
-    ∃ (tn vn k j n : Nat),
+    ∃ (tn vn k j n : Nat) (hh : List Hint),
       CtOK env s ∧ NR s tn cv.type ∧ NR s vn value ∧
         engineRecord2 ops cmp k
           (infer2 ops lo (leaf2 ops lo)
@@ -33,14 +33,14 @@ def Rec2G (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlC
               (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j))
             ((partsOf ops io li lo cmp k).arms
               (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j)) k (n + 1))
-          tn vn isThm (recStart s) = .ok true s' seg
+          tn vn isThm (recStart s) hh = .ok true s' seg
 
 /-- The run of such a record simulates a computation of L1's engine. -/
 theorem Rec2G.sim (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK) (hcmp : cmp.OK) {env : Env} {s s' : State} {cv : ConstantVal} {value : Expr} {isThm : Bool} {seg : List Snap}
-    (h : Rec2G ops io li lo cmp env s s' cv value isThm seg) : CtOK env s ∧ ∃ (c2 : K Bool) (j n : Nat), c2 (recStart s) = .ok true s' seg ∧
+    (h : Rec2G ops io li lo cmp env s s' cv value isThm seg) : CtOK env s ∧ ∃ (c2 : K Bool) (j n : Nat) (hh : List Hint), c2 (recStart s) hh = .ok true s' seg ∧
       ∀ tr : Nat → Option Snap, Sim env tr (fun x => x = recStart s) c2 (engineRecordS (Policy.trace tr) env j n cv value isThm) BR := by
-  obtain ⟨g, gv, tn, vn, k, j, n, hct, hnt, hnv, hrun⟩ := h
-  refine ⟨hct, _, j, n, hrun, fun tr => ?_⟩
+  obtain ⟨g, gv, tn, vn, k, j, n, hh, hct, hnt, hnv, hrun⟩ := h
+  refine ⟨hct, _, j, n, hh, hrun, fun tr => ?_⟩
   have hPP := partsOf_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hcmp
   have ho := tower_ok (env := env) (tr := tr) (k := k) hops hk hio hli hlo hPP j
   have hSb := hPP.sub _ _ ho
@@ -52,19 +52,18 @@ theorem Rec2G.sim (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK
 
 theorem QP2.recG (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK) (hcmp : cmp.OK) {env : Env} {s s' : State} {cv : ConstantVal} {value : Expr} {isThm : Bool} {seg : List Snap}
     (h : Rec2G ops io li lo cmp env s s' cv value isThm seg) : QP2 V env s s' [seg] fun m => ValueRows m.M cv value ∧ (isThm = true → PropRows m.M cv) := by
-  obtain ⟨hct, c2, j, n, hrun, hsim⟩ := h.sim hops hk hio hli hlo hcmp
+  obtain ⟨hct, c2, j, n, hh, hrun, hsim⟩ := h.sim hops hk hio hli hlo hcmp
   exact QP2.qry (Qs := fun _ m r => r = true → ValueRows m.M cv value ∧ (isThm = true → PropRows m.M cv)) (cS := fun tr => engineRecordS (Policy.trace tr) env j n cv value isThm) (R := BR) hct
     hsim (fun _ m hoff => engineRecordS_sound m hoff h.1 h.2.1) hrun fun _ _ _ _ e q => q e
 
 /-- Related tables go on being there. -/
 theorem Rec2G.carry (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK) (hcmp : cmp.OK) {env : Env} {s s' : State} {cv : ConstantVal} {value : Expr} {isThm : Bool} {seg : List Snap}
     (h : Rec2G ops io li lo cmp env s s' cv value isThm seg) (hc : ∃ t, Carry env s t) : ∃ t, Carry env s' t := by
-  obtain ⟨hct, c2, j, n, hrun, hsim⟩ := h.sim hops hk hio hli hlo hcmp
+  obtain ⟨hct, c2, j, n, hh, hrun, hsim⟩ := h.sim hops hk hio hli hlo hcmp
   obtain ⟨t, hI, env₀, he, hT⟩ := hc
-  obtain ⟨hIb, -⟩ := hI.setBurn none
-  obtain ⟨hIs, -⟩ := hIb.setSip [] (fun _ hp => nomatch hp)
-  have hTs : TRel env (recStart s) { t with burn := none, sip := [] } := (((hT.envLe he).rel hct).setBurn none).setSip [] [] rfl
-  have h1 := hsim (fun j => seg[j - t.clk]?) (recStart s) { t with burn := none, sip := [] } hIs rfl hTs
+  obtain ⟨hIs, -⟩ := hI.setSip [] (fun _ hp => nomatch hp)
+  have hTs : TRel env (recStart s) { t with sip := [] } := ((hT.envLe he).rel hct).setSip [] [] rfl
+  have h1 := hsim (fun j => seg[j - t.clk]?) hh (recStart s) { t with sip := [] } hIs rfl hTs
   rw [hrun] at h1
   obtain ⟨hI', -, b, t', hS, hT', -⟩ := h1 fun i x hx => by show seg[t.clk + i - t.clk]? = _; rw [Nat.add_sub_cancel_left]; exact hx
   exact ⟨t', hI', env, EnvLe.refl _, hT'.toN⟩

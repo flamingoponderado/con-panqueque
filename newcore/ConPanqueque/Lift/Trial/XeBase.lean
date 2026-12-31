@@ -82,7 +82,7 @@ set_option maxRecDepth 8000 in
 /-- **The start of a judgement.** -/
 theorem xc_begin_wp (hD : DomAll C) {s : St σ} (h : XoOK C s.mem) (hf : DropOk s.ffi relName) :
     wp (Nm.l_xc_begin C) (fun _ s' => SameF s.ffi s'.ffi ∧ (∀ q, ¬ XoR q → ¬ Few q → q ≠ GCHP → s'.mem q = s.mem q) ∧ s'.mem 68719478280 = 0 ∧ XoOK C s'.mem ∧
-      s'.mem GSS = 143881404416 ∧ s'.mem GFUEL = 18446744073709551615 ∧ s'.mem SIPN = 0 ∧ s'.mem LSPN = 0 ∧ s'.mem GCHP = 0 ∧ s'.mem 68719477856 = s.mem 68719477856 ∧ s'.mem 68719477864 = s.mem 68719477864) X s := by
+      s'.mem GSS = 143881404416 ∧ s'.mem SIPN = 0 ∧ s'.mem LSPN = 0 ∧ s'.mem GCHP = 0 ∧ s'.mem 68719477856 = s.mem 68719477856 ∧ s'.mem 68719477864 = s.mem 68719477864) X s := by
   have gl : ∀ q : W, q.toNat % 8 = 0 → 68719476736 ≤ q.toNat → q.toNat < 335007449088 → C.dom q = true := fun q a b c => hD q a (by omega) c
   obtain ⟨d, hd, hd'⟩ : ∃ d, s.mem 68719478280 = nw d ∧ d ≤ 65536 := ⟨_, by unfold nw; rw [BitVec.ofNat_toNat, BitVec.setWidth_eq], h.xd⟩
   have xp : (287762808832 : W).toNat = 287762808832 := rfl
@@ -134,13 +134,13 @@ theorem xc_begin_wp (hD : DomAll C) {s : St σ} (h : XoOK C s.mem) (hf : DropOk 
     (wp_upd (D (by decide) (by decide) (by decide)) (wp_upd (D (by decide) (by decide) (by decide)) (wp_ev (ld64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (D (by decide) (by decide) (by decide)) (wp_pure ?_))))))))
   dsimp only [retQ]
   generalize hv : (upd1 _ _ _ (68719478328 : W) + 1 : W) = v
-  refine ⟨d1, fun q q1 q2 q3 => ?_, ?_, ?_, rfl, rfl, rfl, rfl, rfl, n1 _ (by unfold XoR; decide), n1 _ (by unfold XoR; decide)⟩
+  refine ⟨d1, fun q q1 q2 q3 => ?_, ?_, ?_, rfl, rfl, rfl, rfl, n1 _ (by unfold XoR; decide), n1 _ (by unfold XoR; decide)⟩
   · rw [upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne]
     · exact n1 q q1
     · intro x; subst x; exact q1 (by unfold XoR; decide)
     · intro x; subst x; exact q2 (.inl rfl)
     · exact q3
-    · intro x; subst x; exact q2 (.inr (.inl rfl))
+    · intro x; subst x; exact q2 (by unfold Few; decide)
     · intro x; subst x; exact q2 (.inr (.inr (.inl rfl)))
     · intro x; subst x; exact q2 (.inr (.inr (.inr (.inr (.inr rfl)))))
     · intro x; subst x; exact q1 (by unfold XoR; decide)

@@ -81,12 +81,12 @@ theorem sim_frFor {fe n : Nat} {e : Expr} {fr : Frame} :
 
 def getTyio2 (k : TKey) : K (Option Nat) := K.read fun s => assoc k s.c.t.tyio
 
-def putTyio2 (k : TKey) (r : Nat) : K Unit := fun s =>
+def putTyio2 (k : TKey) (r : Nat) : K Unit := fun s _ =>
   .ok () (setT (fun t => { t with tyio := (k, r) :: t.tyio }) s) [absOrg s]
 
 theorem sim_getTyio {k : TKey} {x : Val} :
     Sim env tr (fun s => KR s k x) (getTyio2 k) (getTyio x) OptR := by
-  intro s t hI hp hT _
+  intro hh s t hI hp hT _
   refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_, fun r hr => (hI.ty.tyio _ (assoc_mem hr)).2⟩
   rw [hT.ty.tyio, ← hp.2]
   exact assoc_map_key (absKey s) (absV s) k _ fun p hp' he =>
@@ -95,7 +95,7 @@ theorem sim_getTyio {k : TKey} {x : Val} :
 theorem sim_putTyio {k : TKey} {r : Nat} {x y : Val} :
     Sim env tr (fun s => KR s k x ∧ VR s r y) (putTyio2 k r)
       (putTyio (Policy.trace tr) x y) fun _ _ _ => True := by
-  intro s t hI hp hT hag
+  intro hh s t hI hp hT hag
   have hag' := agree_one hag
   rw [← hT.org] at hag'
   have hle := (setT_spec hI.wf hI.cok fun t => { t with tyio := (k, r) :: t.tyio }).1
@@ -110,7 +110,7 @@ theorem sim_putTyio {k : TKey} {r : Nat} {x y : Val} :
       hI.ty.cv.setT _ rfl rfl rfl rfl⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with tyio := (x, y) :: t.tyio, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨?_, ?_, ?_, (hT.ty.cv.setT _ rfl rfl rfl rfl).st rfl rfl rfl rfl rfl⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with tyio := (x, y) :: t.tyio }) = _
     rw [trace_keep (st := { t with tyio := (x, y) :: t.tyio }) hag']
@@ -124,7 +124,7 @@ theorem sim_putTyio {k : TKey} {r : Nat} {x y : Val} :
 
 def getTyf2 (k : TKey) : K (Option (T2 × Pend2)) := K.read fun s => assoc k s.c.t.tyf
 
-def putTyf2 (k : TKey) (T : T2 × Pend2) : K Unit := fun s =>
+def putTyf2 (k : TKey) (T : T2 × Pend2) : K Unit := fun s _ =>
   .ok () (setT (fun t => { t with tyf := (k, T) :: t.tyf }) s) [absOrg s]
 
 /-- The relation of a read of the full type memo. -/
@@ -133,7 +133,7 @@ def OptTR (s : State) (o : Option (T2 × Pend2)) (o' : Option (TVal × Pend)) : 
 
 theorem sim_getTyf {k : TKey} {x : Val} :
     Sim env tr (fun s => KR s k x) (getTyf2 k) (getTyf x) OptTR := by
-  intro s t hI hp hT _
+  intro hh s t hI hp hT _
   refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_, fun r hr => (hI.ty.tyf _ (assoc_mem hr)).2⟩
   rw [hT.ty.tyf, ← hp.2]
   exact assoc_map_key (absKey s) (absTP s) k _ fun p hp' he =>
@@ -142,7 +142,7 @@ theorem sim_getTyf {k : TKey} {x : Val} :
 theorem sim_putTyf {k : TKey} {T : T2 × Pend2} {x : Val} {X : TVal × Pend} :
     Sim env tr (fun s => KR s k x ∧ TR s T.1 X.1 ∧ PR s T.2 X.2 ∧ PT s T.1 T.2) (putTyf2 k T)
       (putTyf (Policy.trace tr) x X) fun _ _ _ => True := by
-  intro s t hI hp hT hag
+  intro hh s t hI hp hT hag
   have hag' := agree_one hag
   rw [← hT.org] at hag'
   have hle := (setT_spec hI.wf hI.cok fun t => { t with tyf := (k, T) :: t.tyf }).1
@@ -157,7 +157,7 @@ theorem sim_putTyf {k : TKey} {T : T2 × Pend2} {x : Val} {X : TVal × Pend} :
       hI.ty.cv.setT _ rfl rfl rfl rfl⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with tyf := (x, X) :: t.tyf, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨?_, ?_, ?_, (hT.ty.cv.setT _ rfl rfl rfl rfl).st rfl rfl rfl rfl rfl⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with tyf := (x, X) :: t.tyf }) = _
     rw [trace_keep (st := { t with tyf := (x, X) :: t.tyf }) hag']
@@ -171,13 +171,13 @@ theorem sim_putTyf {k : TKey} {T : T2 × Pend2} {x : Val} {X : TVal × Pend} :
 
 def getChk2 (n f w : Nat) : K (Option Bool) := K.read fun s => assoc ((n, f), w) s.c.t.chk
 
-def putChk2 (n f w : Nat) (r : Bool) : K Unit := fun s =>
+def putChk2 (n f w : Nat) (r : Bool) : K Unit := fun s _ =>
   .ok () (setT (fun t => { t with chk := (((n, f), w), r) :: t.chk }) s) [absOrg s]
 
 theorem sim_getChk {n f w : Nat} {L A : Val} :
     Sim env tr (fun s => KR s (.node n f) L ∧ VR s w A) (getChk2 n f w) (getChk L A)
       fun _ o o' => o' = o := by
-  intro s t hI hp hT _
+  intro hh s t hI hp hT _
   refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_⟩
   show assoc (L, A) t.chk = assoc ((n, f), w) s.c.t.chk
   rw [hT.ty.chk, ← hp.1.2, ← hp.2.2]
@@ -197,7 +197,7 @@ theorem sim_getChk {n f w : Nat} {L A : Val} :
 theorem sim_putChk {n f w : Nat} {r : Bool} {L A : Val} :
     Sim env tr (fun s => KR s (.node n f) L ∧ VR s w A) (putChk2 n f w r)
       (putChk (Policy.trace tr) L A r) fun _ _ _ => True := by
-  intro s t hI hp hT hag
+  intro hh s t hI hp hT hag
   have hag' := agree_one hag
   rw [← hT.org] at hag'
   have hle := (setT_spec hI.wf hI.cok fun t => { t with chk := (((n, f), w), r) :: t.chk }).1
@@ -212,7 +212,7 @@ theorem sim_putChk {n f w : Nat} {r : Bool} {L A : Val} :
       hI.ty.cv.setT _ rfl rfl rfl rfl⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with chk := ((L, A), r) :: t.chk, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨?_, ?_, ?_, (hT.ty.cv.setT _ rfl rfl rfl rfl).st rfl rfl rfl rfl rfl⟩, rfl, trivial⟩
   · show Out.ok () ((Policy.trace tr).f { t with chk := ((L, A), r) :: t.chk }) = _
     rw [trace_keep (st := { t with chk := ((L, A), r) :: t.chk }) hag']

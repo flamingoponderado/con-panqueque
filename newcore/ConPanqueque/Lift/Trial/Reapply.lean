@@ -60,11 +60,11 @@ theorem EStep.unpin {sp : Nat} {p : W → W} {m : W → W} {φ : HolFfiState σ}
     (h : EStep L T nn (ty.pin sp p) b m φ I fs ty' s' I' fs') : EStep L T nn ty b m φ I fs (ty'.pin ty.sp ty.pool) s' I' fs' := by
   obtain ⟨h1, h2, h3, h4, h5, ⟨g1, g2⟩, ⟨⟨cells, q1, q2⟩, q3, q4⟩, h7⟩ := h
   have g1 : ty'.sp = sp := g1
-  have g2 : ty'.pool = p := g2
-  refine ⟨h1, h2, h3, h4, h5, ⟨rfl, rfl⟩, ⟨⟨cells, ⟨q1.evm.reghost fun S F hM => { hM with col := ⟨hM.col.rd, hM.col.zero, hM.col.lrd⟩, pool := ?_ }, q1.evc, q1.top, q1.wf, q1.cok⟩, q2⟩, q3.repool, T.pool q4⟩, h7⟩
+  have g2 : ty'.pool = ⟨p, ty.pool.ms⟩ := g2
+  refine ⟨h1, h2, h3, h4, h5, ⟨rfl, by show Pinned.mk ty.pool.w ty'.pool.ms = ty.pool; rw [g2]⟩, ⟨⟨cells, ⟨q1.evm.reghost fun S F hM => { hM with col := ⟨hM.col.rd, hM.col.zero, hM.col.lrd⟩, pool := ?_ }, q1.evc, q1.top, q1.wf, q1.cok⟩, q2⟩, q3.repool, T.pool q4⟩, h7⟩
   refine ⟨Nat.le_trans hs (g1 ▸ hM.pool.le), fun a a1 a2 a3 => ?_⟩
   have a3 : a.toNat < 4 * ty.sp := a3
-  rw [hM.pool.rd a a1 a2 (by omega), g2, hp a a1 a2 a3]; rfl
+  rw [hM.pool.rd a a1 a2 (by omega), g2]; exact congrArg some (hp a a1 a2 a3)
 
 theorem ERes.unpin {sp : Nat} {p : W → W} {m : W → W} {φ : HolFfiState σ} {P : Nat → NM.L2.State → IdMap → Prop} {s' : St σ}
     (hs : ty.sp ≤ sp) (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * ty.sp → p a = ty.pool a)

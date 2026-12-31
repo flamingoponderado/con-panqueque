@@ -1,9 +1,10 @@
 import ConPanqueque.Lift.Trial.LitCtor
+import ConPanqueque.Lift.Trial.BigDivmod
 
 /-!
 # Trial: quotient and remainder of small numbers
 
-**`nat_divmod_wp`**: the quotient bit by bit; the remainder goes to a cell of the scratch area.
+**`nat_divmod_wp`**: the quotient bit by bit from the highest bit of the dividend, or at once when the divisor is larger or a power of two; the remainder goes to a cell of the scratch area.
 -/
 
 namespace ConPanqueque.Lift.Lit
@@ -44,14 +45,49 @@ theorem nat_divmod_wp (hC : Region.Dom C) {x y : Nat} (hx : x < 2 ^ 32) (hy : 0 
     wp (Nm.l_nat_divmod C (nw x) (nw y)) (fun z s' => z = nw (x / y) ∧ s'.ffi = s.ffi ∧ s'.mem 149253259296 = nw (x % y) ∧ C.dom 149253259296 = true ∧ ∀ q, q ≠ 149253259296 → s'.mem q = s.mem q) X s := by
   have hd : C.dom 149253259296 = true := hC.misc _ (by decide) (by decide) (by decide)
   dsimp only [Nm.l_nat_divmod, Nm.s_nat_divmod]
-  refine wp_retS (wp_seqI (fun vs s' => ∃ i, vs = [i, nw (x % y), nw (x / y), nw x, nw y] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_)
+  have lty : nw x < nw y ↔ x < y := by rw [BitVec.lt_def, nw_toNat hx, nw_toNat hy2]
+  refine wp_retS (wp_call ((Big.bg_len32_wp (s := s.dec) hx).imp ?_ fun _ _ _ q => wp_throw q))
+  rintro w s0 ⟨rfl, l, rfl, hl, hb⟩
+  refine wp_popS (wp_seqI (fun vs s' => ∃ k, k ≤ 32 ∧ vs = [nw k, nw (x / 2 ^ k % y), nw (x / 2 ^ k / y), nw x, nw y] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_)
+  · refine wp_ite (fun c => wp_pure ⟨0, by decide, ?_, rfl, rfl⟩) fun _ => wp_pure ⟨l, hl, ?_, rfl, rfl⟩
+    · have c := lty.mp c
+      rw [Nat.pow_zero, Nat.div_one, Nat.mod_eq_of_lt c, Nat.div_eq_of_lt c]; rfl
+    · rw [Nat.div_eq_of_lt hb.1, Nat.zero_mod, Nat.zero_div]; rfl
+  rintro _ s1 ⟨k, hk, rfl, e1, e2⟩
+  refine wp_seqI (fun vs s' => ∃ k, k ≤ 32 ∧ vs = [nw k, nw (x / 2 ^ k % y), nw (x / 2 ^ k / y), nw x, nw y] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_
+  · refine wp_ite (fun c => wp_ite (fun _ => wp_pure ⟨k, hk, rfl, e1, e2⟩) fun _ => ?_) fun _ => wp_pure ⟨k, hk, rfl, e1, e2⟩
+    refine wp_call ((Big.bg_len32_wp (s := s1.dec) hy2).imp ?_ fun _ _ _ q => wp_throw q)
+    rintro w s2 ⟨rfl, j, rfl, hj, hb'⟩
+    have c : nw y &&& (nw y - 1) = 0 := c
+    have y1 : nw y - 1 = nw (y - 1) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_sub, nw_toNat hy2, nw_toNat (by omega), show (1 : W).toNat = 1 from rfl]; omega
+    have c2 : y &&& (y - 1) = 0 := by
+      have := congrArg BitVec.toNat c
+      rwa [y1, BitVec.toNat_and, nw_toNat hy2, nw_toNat (by omega)] at this
+    obtain ⟨j1, ey⟩ := Big.pow_of_and hy c2 hb'
+    have ej : (nw j - 1).toNat = j - 1 := by
+      rw [BitVec.toNat_sub, nw_toNat (by omega), show (1 : W).toNat = 1 from rfl]; omega
+    show wp (if (nw j - 1).toNat < 64 then PM.pure (SR.norm [0, nw x &&& (nw y - 1), nw x >>> (nw j - 1).toNat, nw x, nw y]) else PM.fault) _ _ _
+    rw [ej]
+    refine wp_ite (fun _ => wp_pure ⟨0, by decide, ?_, e1, e2⟩) fun c => absurd (show j - 1 < 64 by omega) c
+    have a1 : nw x &&& (nw y - 1) = nw (x % y) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [y1, BitVec.toNat_and, nw_toNat hx, nw_toNat (by omega), nw_toNat (Nat.lt_of_le_of_lt (Nat.mod_le _ _) hx), ey, Nat.and_two_pow_sub_one_eq_mod]
+    have a2 : nw x >>> (j - 1) = nw (x / y) := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_ushiftRight, nw_toNat hx, nw_toNat (Nat.lt_of_le_of_lt (Nat.div_le_self _ _) hx), Nat.shiftRight_eq_div_pow, ← ey]
+    rw [a1, a2, Nat.pow_zero, Nat.div_one]; rfl
+  rintro _ s1 ⟨k, hk, rfl, e1, e2⟩
+  refine wp_seqI (fun vs s' => ∃ i, vs = [i, nw (x % y), nw (x / y), nw x, nw y] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_
   case refine_2 =>
     rintro _ s' ⟨i, rfl, e1, e2⟩
     refine wp_upd (m := upd1 s'.mem 149253259296 (nw (x % y))) (by show st64 C _ 149253259296 _ = _; rw [st64_upd1, ite_eq_left hd]; rfl) (wp_pure ⟨rfl, e2, by dsimp only; exact upd1_self _ _ _, hd, fun q hq => ?_⟩)
     show upd1 _ _ _ q = _
     rw [upd1_ne _ _ hq, e1]
   refine wp_while (fun vs s' => ∃ k, k ≤ 32 ∧ vs = [nw k, nw (x / 2 ^ k % y), nw (x / 2 ^ k / y), nw x, nw y] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_
-    ⟨32, Nat.le_refl _, by rw [Nat.div_eq_of_lt hx, Nat.zero_mod, Nat.zero_div]; rfl, rfl, rfl⟩
+    ⟨k, hk, rfl, e1, e2⟩
+  clear hk e1 e2 k s1 hb hl l
   rintro _ s' ⟨k, hk, rfl, e1, e2⟩
   refine ⟨nw k, rfl, fun q => ?_, fun q => ?_⟩
   · obtain rfl : k = 0 := nw_inj (by omega) (by decide) q

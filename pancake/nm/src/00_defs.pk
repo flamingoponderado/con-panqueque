@@ -33,7 +33,8 @@ exception Err : 1;      // a check failed (value = code, see E_*); caught by the
 //   mask < 2^31:  the word is the mask;
 //   otherwise:    bit 31 set, bit 30 = the mask's OVF bit, bits 1..29 = k, bit 0 = the mask's bit 0,
 //                 and the mask is the u64 at WMB + (k << 3) (k >= 1; a node whose wide mask equals a
-//                 child's has the child's word).
+//                 child's has the child's word).  Where the mask has OVF, the u32 at WMF + (k << 2) is a lower
+//                 bound, 63 or more, of the indices from 63 on that may occur.
 // So bit 0 and OVF are read from the word alone (NM1, NMOVF); the whole mask needs the test (nd_mask,
 // or in place:  var m = NMW(n); if m >+ NMWTOP { m = NMWM(m); } ).
 #define N_BVAR 1
@@ -213,7 +214,7 @@ exception Err : 1;      // a check failed (value = code, see E_*); caught by the
                                    // 4 KiB above are for the leaf blocks of constant size (mk_app1, lit_list, ..)
 #define MISCB   (LCB + 1 * GIB)
 #define TABB    (MISCB + 4 * GIB)
-#define MEM_END (TABB + 112 * GIB)   // then 8 GiB for the re-spelling (51_fe_canon.pk); then 16 GiB at GLOB + 200 GiB for the bignum limb pool (03_big.pk); the runtime maps to GLOB + 216 GiB
+#define MEM_END (TABB + 103 * GIB)   // the end of the hash tables' room (they take 70 GiB); then 1 GiB for WMF, 8 GiB for the head machine (12_red_m.pk); then 8 GiB for the re-spelling (51_fe_canon.pk); then 16 GiB at GLOB + 200 GiB for the bignum limb pool (03_big.pk); the runtime maps to GLOB + 216 GiB
 // the re-spelling of an input that is not in lean4export's own spelling (51_fe_canon.pk): the text of the line
 // being written (4 GiB), the spans of its values (1 GiB), its member names decoded (1 GiB), and three cells
 #define CAN_T  (TABB + 112 * GIB)   // the re-spelled line
@@ -235,6 +236,17 @@ exception Err : 1;      // a check failed (value = code, see E_*); caught by the
 
 // ---- global cells (8 B each) at GLOB + 8 k.  Cells 0..63: runtime and front end; 64..: engine.
 #macro G(k) (GLOB + (k << 3))
+#define G_MP (GLOB + 0xA00)
+#define G_MEP (GLOB + 0xA08)
+#define G_MD (GLOB + 0xA10)
+// the budgets of 14_cv.pk: four words that only decide what is tried
+#define G_FUEL (GLOB + 0xA20)  // the rounds left of the attempt in progress; NOFUEL = none
+#define G_ATT (GLOB + 0xA28)   // the budget of the next attempt at a regular definition
+#define G_ATS (GLOB + 0xA38)   // the budget of a small attempt (at most 512)
+#define G_ATC (GLOB + 0xA30)   // how many of them were used up in this record
+#define ATTMAX 65536
+#define ATTMIN 1024
+#define ATTN 256
 #define G_INLEN   (GLOB + 0)     // set by the runtime: length of the input in bytes
 #define G_NDN     (GLOB + 8)     // next node id (first node is N0 + 1)
 #define G_LVN     (GLOB + 16)    // number of levels (next level id)
@@ -252,6 +264,9 @@ exception Err : 1;      // a check failed (value = code, see E_*); caught by the
 #define CIXB (CIB + 4 * GIB)       // u32 per name id: the constant's row
 #define G_WMN     (GLOB + 104)   // wide masks (next k; the first is 1)
 #define WMB (FEB + 30 * GIB)   // wide masks, u64 at WMB + (k << 3), k < 2^28
+#define WMF MEM_END             // and for each the lower bound of its indices from 63 on, u32 at WMF + (k << 2)
+#macro NMWF(w) ld32 (WMF + (((w >>> 1) & 0x1FFFFFFF) << 2))
+#define NOFAR 0xFFFFFFFF
 // pinned constants (name ids; 0 = the export has no such name)
 #define G_P_NAT        (GLOB + 0x200)
 #define G_P_NAT_ZERO   (GLOB + 0x208)

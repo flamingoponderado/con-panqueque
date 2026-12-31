@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Trial.ClsGrow
+import ConPanqueque.Lift.Trial.MStore
 
 /-!
 # Trial: the stored classes after the front end has added nodes and constants
@@ -10,16 +11,6 @@ it stays so because its type names only stored constants (`HdOK`).
 namespace ConPanqueque.Lift.Stores
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact ConPanqueque.Lift
 open NM.L2
-
-/-- `t` is a later state of the same region: more of everything. -/
-structure Later (s t : State) : Prop where
-  atoms : s.atoms.Ext t.atoms
-  vals : ∀ (i : Nat) (r : VRec), s.vals[i]? = some r → t.vals[i]? = some r
-  frames : ∀ (f : Nat) (fr : FRec), s.frames[f]? = some fr → t.frames[f]? = some fr
-  wcc : ∀ (k r : Nat), NM.assoc k s.c.t.wcc = some r → NM.assoc k t.c.t.wcc = some r
-  w : ∀ (k r : Nat), NM.assoc k s.c.t.w = some r → NM.assoc k t.c.t.w = some r
-  nodes : ∀ (n : Nat) (e : NEnt), s.nodes[n]? = some e → t.nodes[n]? = some e
-  ct : ∀ c, (s.ct c).kind ≠ 0 ∨ (s.ct c).tbl ≠ none → t.ct c = s.ct c
 
 /-- `t` with the nodes and the constants of `s`. -/
 def back (s t : State) : State := { t with nodes := s.nodes, ct := s.ct, cfg := s.cfg }
@@ -35,6 +26,7 @@ theorem Later.up {s t u : State} (h : Later s t) (hu : UpS t u) : Later s u wher
   w k r q := hu.le.w k r (h.w k r q)
   nodes n e q := hu.le.nodes n e (h.nodes n e q)
   ct c q := by rw [hu.le.ct]; exact h.ct c q
+  nat q := by rw [hu.le.cfg]; exact h.nat q
 
 section
 variable {ops : AtomOps} {io : InstOps} {cmp : LvlCmp} {s t : State}

@@ -31,7 +31,7 @@ theorem push_old {α : Type} {ns : Array α} {e e' : α} {n : Nat} (h : ns[n]? =
 
 /-- **One more node.** -/
 theorem nodesOK_push {a : Atoms} {ns : Array NEnt} (h : NodesOK a ns) {e : NEnt} (hk : ∀ m ∈ e.row.kids, m < ns.size) (ha : e.row.AtomsOK a)
-    (hm : e.mask = NM.nmask (absNRow a (absN a ns) e.row)) (hl : e.lp = (absNRow a (absN a ns) e.row).hasLevelParam)
+    (hm : e.mask = NM.nmask (absNRow a (absN a ns) e.row)) (hfr : e.far = NM.nfar (absNRow a (absN a ns) e.row)) (hl : e.lp = (absNRow a (absN a ns) e.row).hasLevelParam)
     (hh : ∀ f x hd, e.row = .app f x hd → hd < ns.size ∧ absN a ns hd = (absN a ns f).getAppFn) (hn : ∀ (n : Nat) (e' : NEnt), ns[n]? = some e' → e'.row ≠ e.row) :
     NodesOK a (ns.push e) ∧ (∀ n, n < ns.size → absN a (ns.push e) n = absN a ns n) ∧ absN a (ns.push e) ns.size = absNRow a (absN a ns) e.row := by
   have old : ∀ n, n < ns.size → absN a (ns.push e) n = absN a ns n := fun n hn =>
@@ -40,7 +40,7 @@ theorem nodesOK_push {a : Atoms} {ns : Array NEnt} (h : NodesOK a ns) {e : NEnt}
     rw [NM.L2.absN_eq (e := e) hk (by rw [Array.getElem?_push, ite_eq_left rfl])]
     exact NM.L2.absNRow_congr fun m q => old m (hk m q)
   have lt : ∀ {n e}, ns[n]? = some e → n < ns.size := fun q => (Array.getElem?_eq_some_iff.mp q).1
-  refine ⟨⟨fun n e' q => ?_, fun n e' q => ?_, fun n e' q => ?_, fun n e' q => ?_, fun n e' f x hd q r => ?_, fun n m e1 e2 q1 q2 r => ?_⟩, old, new⟩
+  refine ⟨⟨fun n e' q => ?_, fun n e' q => ?_, fun n e' q => ?_, fun n e' q => ?_, fun n e' q => ?_, fun n e' f x hd q r => ?_, fun n m e1 e2 q1 q2 r => ?_⟩, old, new⟩
   · rcases push_get q with q | ⟨rfl, rfl⟩
     · exact h.kids n e' q
     · exact hk
@@ -50,6 +50,9 @@ theorem nodesOK_push {a : Atoms} {ns : Array NEnt} (h : NodesOK a ns) {e : NEnt}
   · rcases push_get q with q | ⟨rfl, rfl⟩
     · rw [old n (lt q)]; exact h.mask n e' q
     · rw [new]; exact hm
+  · rcases push_get q with q | ⟨rfl, rfl⟩
+    · rw [old n (lt q)]; exact h.far n e' q
+    · rw [new]; exact hfr
   · rcases push_get q with q | ⟨rfl, rfl⟩
     · rw [old n (lt q)]; exact h.lp n e' q
     · rw [new]; exact hl
@@ -80,13 +83,12 @@ theorem withNs_wf {fs : State} {ns : Array NEnt} (h : ∀ (n : Nat) (e : NEnt), 
 def NW (q : W) : Prop := q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ q.toNat = 68719476792 ∨ q.toNat = 68719476800 ∨ q.toNat = 68719476808 ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨
   q.toNat = 68719478152 ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (68719482944 ≤ q.toNat ∧ q.toNat < 68719483456) ∨ (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨
   (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 119722213384) ∨ (123480309760 ≤ q.toNat ∧ q.toNat < 125896228864) ∨
-  (136365211648 ≤ q.toNat ∧ q.toNat < 137438953472) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (176898965504 ≤ q.toNat ∧ q.toNat < 176901062656) ∨
+  (136365211648 ≤ q.toNat ∧ q.toNat < 137438953472) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (176898965504 ≤ q.toNat ∧ q.toNat < 176901062656) ∨
   (181196029952 ≤ q.toNat ∧ q.toNat < 181732900864)
 
 theorem nw_eng {q : W} (h : EngA q) : ¬ NW q := fun c => by
   have e1 : GSS.toNat = 68719477760 := rfl
   have e2 : GEP.toNat = 68719477936 := rfl
-  have e3 : GFUEL.toNat = 68719477800 := rfl
   have e4 : GFC.toNat = 68719477792 := rfl
   have e5 : nFAR.d.toNat = 68719481856 := rfl
   have e6 : nFAR.p.toNat = 220924477440 := rfl
@@ -106,7 +108,7 @@ theorem nw_eng {q : W} (h : EngA q) : ¬ NW q := fun c => by
   · have := h.num; omega
   · have := h.num; omega
   · rw [h] at c; omega
-  · rw [h] at c; omega
+  · have := AreaMa.num h; omega
 
 /-! ### The bound of the bignums -/
 
@@ -187,7 +189,7 @@ theorem EPre.grow (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp}
     (h : EPre (lvlSvc hctx hA.domL hX slot S) (recSvc hctx hA hX slot S Lp Rl fs.nodes.size cmp l c) fs.nodes.size ty b s I fs)
     (hφ : SameF s.ffi s'.ffi) (hm : ∀ q, ¬ NW q → s'.mem q = s.mem q) (hL : LitI s.mem A env) (hL' : LitI s'.mem A env)
     {K : Nat} (hLR : LitRep C K s'.mem fs.atoms) (hns : ∀ (n : Nat) (e : NEnt), fs.nodes[n]? = some e → ns[n]? = some e) (hwf : NodesOK fs.atoms ns) (hhd : ∀ c, c < 2 ^ 27 → (fs.ct c).kind ≠ 0 → HdOK fs c)
-    (hN : ∀ n, n < fs.nodes.size → N n = I.N n) (hNr : NodeRep C s'.mem (reN I N) ns.size ns) (hN1 : ∀ n, n < ns.size → (N n).toNat < 2 ^ 32 - 1)
+    (hN : ∀ n, n < fs.nodes.size → N n = I.N n) (hNr : NodeRep C s'.mem (reN I N) ns.size ns) (hN1 : ∀ n, n < ns.size → (N n).toNat < 2 ^ 31 + 2 ^ 27)
     (hN2 : ∀ n n', n < ns.size → n' < ns.size → N n = N n' → n = n') :
     EPre (lvlSvc hctx hA.domL hX (slotOf N) { S with fe := s'.mem, keep := K }) (recSvc hctx hA hX (slotOf N) { S with fe := s'.mem, keep := K } Lp Rl ns.size cmp l c) ns.size (ty.cut fs.nodes.size) b s'
       (reN I N) (withNs fs ns) := by
@@ -197,14 +199,14 @@ theorem EPre.grow (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp}
     exact absurd (Array.getElem?_eq_some_iff.mp q1).1 (Nat.lt_irrefl _)
   obtain ⟨cells, hp, -⟩ := h.far
   obtain ⟨⟨hJ, hsip⟩, hlsp⟩ := h.tab
-  have hJ1 := tb_renum (slot' := slotOf N) hJ hN
+  have hJ1 := tb_renum (slot' := slotOf N) hJ hp.wf hN
   have hev := hp.evc
   have h1 : EPre (lvlSvc hctx hA.domL hX (slotOf N) S) (tb C hA.domL S Lp Rl fs.nodes.size (slotOf N) cmp 0 []) fs.nodes.size ty b s (reN I N) fs :=
     h.renum hN hp.evm.lvl ⟨hev.hX, hev.dom, fun _ _ _ _ => rfl⟩ hJ1
   have eng : ∀ q, EngA q → s'.mem q = s.mem q := fun q hq => hm q (nw_eng hq)
   have ct : ∀ q, AreaCt q → s'.mem q = s.mem q := fun q hq => hm q fun x => by unfold NW at x; unfold AreaCt at hq; omega
   have fr : ∀ q, LvA q → s'.mem q = s.mem q := fun q hq => hm q fun x => by unfold NW at x; have := hq.num; omega
-  have more : More fs (withNs fs ns) := ⟨rfl, rfl, rfl, .refl _, hns, fun _ _ => rfl⟩
+  have more : More fs (withNs fs ns) := ⟨rfl, rfl, rfl, .refl _, hns, fun _ _ => rfl, id⟩
   have hwf' : (withNs fs ns).WF := withNs_wf hns hp.wf hwf
   have hG : Gro fs (withNs fs ns) := ⟨rfl, rfl, rfl, hns, fun _ _ => rfl⟩
   have hk : Clsd fs := .of hp.wf.nodes
@@ -212,7 +214,7 @@ theorem EPre.grow (hA : DomAll C) {l : List (Nat × Nat)} {c : Lsp}
   have hR : RepsN C { S with fe := s'.mem, keep := K } s'.mem fs.atoms :=
     ⟨hS.1.frame hA.domL fun q hq => fr q hq, fun p ps q => (hS.2.1 p ps q).frame hS.1.n26 (.refl _) fun x hx => fr x (.inr (.inl hx.ls)), hLR⟩
   have hJ2 := hJ1
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, -⟩, hleq⟩, hct⟩, hcfg⟩, hmo⟩, hcls⟩ := hJ2
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨-, -⟩, -⟩, -⟩, -⟩, -⟩, -⟩, hleq⟩, hct⟩, hcfg⟩, hmo⟩, hcls⟩ := hJ2
   have e32 : ∀ c, c < 2 ^ 27 → ld32 C s'.mem (98784247808 + nw c <<< (2 : Nat)) = ld32 C s.mem (98784247808 + nw c <<< (2 : Nat)) := fun c hc => by
     have q := cxA hc
     exact ld32_congr (by omega) (ct _ (by have := align8_toNat (98784247808 + nw c <<< (2 : Nat) : W); unfold AreaCt; omega))

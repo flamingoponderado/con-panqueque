@@ -16,28 +16,39 @@ open NM.L2 (FRec FCell AtomOps Atoms VRec NEnt K VOK rowD)
 
 variable {σ : Type}
 
-/-- The flat machine's function, by its two fuels (that of its steps, its own), ends with `a` in the state `fs'`. -/
+/-- The flat machine's function, by its two fuels (that of its steps, its own), ends with `a` in the state `fs'`, given the runs `h` of the head
+machine; it uses these only. -/
 def Runs {α : Type} (k : Nat × Nat → K α) (fs : NM.L2.State) (a : α) (fs' : NM.L2.State) : Prop :=
-  ∃ N seg, ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → k i fs = .ok a fs' seg
+  ∃ N seg h, h.length = NM.L2.mcount seg ∧ ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → ∀ t, k i fs (h ++ t) = .ok a fs' seg
 
-theorem Runs.pure {α : Type} (a : α) (fs : NM.L2.State) : Runs (fun _ => (Pure.pure a : K α)) fs a fs := ⟨0, [], fun _ _ _ => rfl⟩
+/-- A run that needs no run of the head machine. -/
+theorem Runs.of {α : Type} {k : Nat × Nat → K α} {fs fs' : NM.L2.State} {a : α} {seg : List NM.L2.Snap} (N : Nat) (hs : NM.L2.mcount seg = 0)
+    (h : ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → ∀ t, k i fs t = .ok a fs' seg) : Runs k fs a fs' :=
+  ⟨N, seg, [], hs.symm, h⟩
+
+theorem Runs.mk0 {α : Type} {k : Nat × Nat → K α} {fs fs' : NM.L2.State} {a : α} (N : Nat) (seg : List NM.L2.Snap)
+    (h : ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → ∀ t, k i fs t = .ok a fs' seg) (hs : NM.L2.mcount seg = 0 := by rfl) : Runs k fs a fs' :=
+  .of N hs h
+
+theorem Runs.pure {α : Type} (a : α) (fs : NM.L2.State) : Runs (fun _ => (Pure.pure a : K α)) fs a fs := .of 0 rfl fun _ _ _ _ => rfl
 
 theorem Runs.bind {α β : Type} {k : Nat × Nat → K α} {g : Nat × Nat → α → K β} {fs fs1 fs2 : NM.L2.State} {a : α} {c : β} (h : Runs k fs a fs1)
     (h' : Runs (fun i => g i a) fs1 c fs2) : Runs (fun i => k i >>= g i) fs c fs2 := by
-  obtain ⟨N, seg, h⟩ := h
-  obtain ⟨N', seg', h'⟩ := h'
-  refine ⟨max N N', seg ++ seg', fun i hi hi' => ?_⟩
-  show K.bind (k i) (g i) fs = _
+  obtain ⟨N, seg, l, hl, h⟩ := h
+  obtain ⟨N', seg', l', hl', h'⟩ := h'
+  refine ⟨max N N', seg ++ seg', l ++ l', by rw [List.length_append, hl, hl', NM.L2.mcount_append], fun i hi hi' t => ?_⟩
+  show K.bind (k i) (g i) fs _ = _
   unfold NM.L2.K.bind
-  rw [h i (by omega) (by omega)]
-  have q : g i a fs1 = _ := h' i (by omega) (by omega)
+  rw [List.append_assoc, h i (by omega) (by omega)]
   dsimp only
+  rw [← hl, List.drop_left]
+  have q : g i a fs1 (l' ++ t) = _ := h' i (by omega) (by omega) t
   rw [q]
 
 /-- One unit of a function's own fuel. -/
 theorem Runs.succ {α : Type} {k : Nat × Nat → K α} {fs fs' : NM.L2.State} {a : α} (h : Runs (fun i => k (i.1, i.2 + 1)) fs a fs') : Runs k fs a fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  exact ⟨N + 1, seg, fun (i, n) hi hn => by
+  obtain ⟨N, seg, l, hl, h⟩ := h
+  exact ⟨N + 1, seg, l, hl, fun (i, n) hi hn => by
     have hi : N + 1 ≤ i := hi
     have hn : N + 1 ≤ n := hn
     obtain ⟨n, rfl⟩ : ∃ j, n = j + 1 := ⟨n - 1, by omega⟩
@@ -45,20 +56,70 @@ theorem Runs.succ {α : Type} {k : Nat × Nat → K α} {fs fs' : NM.L2.State} {
 
 theorem Runs.eq {α : Type} {k k' : Nat × Nat → K α} {fs fs' : NM.L2.State} {a : α} (h : Runs k fs a fs') (e : ∀ i, k' i fs = k i fs) :
     Runs k' fs a fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  exact ⟨N, seg, fun i hi hn => (e i).trans (h i hi hn)⟩
+  obtain ⟨N, seg, l, hl, h⟩ := h
+  exact ⟨N, seg, l, hl, fun i hi hn t => (congrFun (e i) _).trans (h i hi hn t)⟩
 
-theorem Runs.read {α : Type} (g : NM.L2.State → α) (fs : NM.L2.State) : Runs (fun _ => NM.L2.K.read g) fs (g fs) fs := ⟨0, [], fun _ _ _ => rfl⟩
+/-- Equal from some fuel on is enough. -/
+theorem Runs.evEq {α : Type} {k k' : Nat × Nat → K α} {fs fs' : NM.L2.State} {a : α} (h : Runs k fs a fs') (N0 : Nat)
+    (e : ∀ i : Nat × Nat, N0 ≤ i.1 → N0 ≤ i.2 → k' i fs = k i fs) : Runs k' fs a fs' := by
+  obtain ⟨N, seg, l, hl, h⟩ := h
+  exact ⟨max N N0, seg, l, hl, fun i h1 h2 t => (congrFun (e i (by omega) (by omega)) _).trans (h i (by omega) (by omega) t)⟩
+
+/-- **A run without an event**, the same whatever the head machine does. -/
+def Runs0 {α : Type} (k : Nat × Nat → K α) (fs : NM.L2.State) (a : α) (fs' : NM.L2.State) : Prop :=
+  ∃ N, ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → k i fs = fun _ => .ok a fs' []
+
+theorem Runs0.runs {α : Type} {k : Nat × Nat → K α} {fs fs' : NM.L2.State} {a : α} (h : Runs0 k fs a fs') : Runs k fs a fs' :=
+  h.elim fun N h => Runs.mk0 N [] fun i h1 h2 t => congrFun (h i h1 h2) t
+
+theorem Runs0.pure {α : Type} (a : α) (fs : NM.L2.State) : Runs0 (fun _ => (Pure.pure a : K α)) fs a fs := ⟨0, fun _ _ _ => rfl⟩
+
+/-- Any run agrees with it. -/
+theorem Runs.det {α : Type} {k : Nat × Nat → K α} {fs fs1 fs2 : NM.L2.State} {a a' : α} (h : Runs k fs a fs1) (h' : Runs0 k fs a' fs2) : a = a' ∧ fs1 = fs2 := by
+  obtain ⟨N, seg, l, hl, h⟩ := h
+  obtain ⟨N', h'⟩ := h'
+  have q := (h (max N N', max N N') (Nat.le_max_left _ _) (Nat.le_max_left _ _) []).symm.trans (congrFun (h' _ (Nat.le_max_right _ _) (Nat.le_max_right _ _)) _)
+  injection q with q1 q2
+  exact ⟨q1, q2⟩
+
+/-- What follows it. -/
+theorem Runs.rest {α β : Type} {k : Nat × Nat → K α} {g : Nat × Nat → α → K β} {fs fs1 fs2 : NM.L2.State} {a : α} {c : β} (h : Runs0 k fs a fs1)
+    (h' : Runs (fun i => k i >>= g i) fs c fs2) : Runs (fun i => g i a) fs1 c fs2 := by
+  obtain ⟨N, h⟩ := h
+  obtain ⟨N', seg, l, hl, h'⟩ := h'
+  refine ⟨max N N', seg, l, hl, fun i h1 h2 t => ?_⟩
+  have q : K.bind (k i) (g i) fs (l ++ t) = _ := h' i (by omega) (by omega) t
+  unfold NM.L2.K.bind at q
+  rw [h i (by omega) (by omega)] at q
+  show g i a fs1 (l ++ t) = _
+  dsimp only at q
+  have e : (l ++ t).drop (NM.L2.mcount []) = l ++ t := rfl
+  rw [e] at q
+  cases hg : g i a fs1 (l ++ t) with
+  | ok a' s' sg => rw [hg] at q; exact q
+  | _ => rw [hg] at q; exact nomatch q
+
+theorem Runs.read {α : Type} (g : NM.L2.State → α) (fs : NM.L2.State) : Runs (fun _ => NM.L2.K.read g) fs (g fs) fs := .of 0 rfl fun _ _ _ _ => rfl
+
+/-! ### Told numbers -/
+
+/-- **A choice of the program**: the run is told `n`. -/
+theorem runs_pick (n : Nat) (fs : NM.L2.State) : Runs (fun _ => NM.L2.pick2) fs n fs :=
+  ⟨0, [.mach (some ([], .lit (.natVal n)))], [some ([], 0, .lit (.natVal n))], rfl, fun _ _ _ _ => rfl⟩
+
+theorem runs_picked {α : Type} {f : Nat × Nat → Nat → K α} {fs fs' : NM.L2.State} {a : α} (n : Nat) (h : Runs (fun k => f k n) fs a fs') : Runs (fun k => NM.L2.pick2 >>= f k) fs a fs' :=
+  (runs_pick n fs).bind (g := f) h
+
+/-- What may answer "no" is run, or it is not. -/
+theorem runs_try {c : Nat × Nat → K Bool} {fs fs' : NM.L2.State} {r : Bool} (h : Runs c fs r fs') : Runs (fun k => NM.L2.try2 (c k)) fs r fs' :=
+  runs_picked (f := fun k n => if n = 0 then c k else Pure.pure false) 0 h
+theorem runs_try_no (c : Nat × Nat → K Bool) (fs : NM.L2.State) : Runs (fun k => NM.L2.try2 (c k)) fs false fs :=
+  runs_picked (f := fun k n => if n = 0 then c k else Pure.pure false) 1 (Runs.pure _ _)
 
 /-! ### The invariant -/
 
-/-- The probe budget: `G_FUEL`. -/
-def GFUEL : W := 68719477800
-
-/-- The word of a budget. -/
-def burnW : Option Nat → W
-  | none => 18446744073709551615
-  | some k => BitVec.ofNat 64 k
+/-- **The budget cells**: `G_FUEL`, `G_ATT`, `G_ATC`, `G_ATS`.  They only steer choices whose result is checked, so nothing is known of what they hold. -/
+@[reducible] def FuelA (a : W) : Prop := 68719479328 ≤ a.toNat ∧ a.toNat < 68719479360
 
 /-- **The columns of weak-head reduction** hold the model's tables.  `VWCC` and `VW` are other memos in the rows that are not reducible. -/
 structure Cols (C : Ctx) (g : Gh) (m : W → W) (I : IdMap) (fs : NM.L2.State) : Prop where
@@ -79,11 +140,9 @@ structure Cols (C : Ctx) (g : Gh) (m : W → W) (I : IdMap) (fs : NM.L2.State) :
   /-- so it is at a λ-type row -/
   ldom : ∀ n f, g.lcol n f = optW I.V (NM.assoc (NM.L2.T2.lamTy n f) fs.c.t.dom)
   rlam : ∀ p ∈ fs.c.t.dom, ∀ n f, p.1 = .lamTy n f → I.T n f ≠ 0
-  burn : ld64 C m GFUEL = some (burnW fs.c.t.burn)
-  burnLt : ∀ k, fs.c.t.burn = some k → k < 2 ^ 63
 
 /-- The tables that weak-head reduction does not write. -/
-def restT (t : NM.L2.Tabs) : NM.L2.Tabs := { t with wcc := [], w := [], red := [], unf := [], dom := [], burn := none }
+def restT (t : NM.L2.Tabs) : NM.L2.Tabs := { t with wcc := [], w := [], red := [], unf := [], dom := [] }
 
 /-- The ghost columns that weak-head reduction does not write. -/
 structure GhRest (fs : NM.L2.State) (g g' : Gh) : Prop where
@@ -91,14 +150,15 @@ structure GhRest (fs : NM.L2.State) (g g' : Gh) : Prop where
   col : ∀ c v, c ≠ 0 → c ≠ 1 → c ≠ 2 → c ≠ 4 → g'.col c v = g.col c v
   wcc : ∀ v r, fs.vals[v]? = some r → NM.L2.redK r.kind = false → r.kind ≠ 6 → g'.col 1 v = g.col 1 v
   w : ∀ v r, fs.vals[v]? = some r → NM.L2.whnfK r.kind = true → g'.col 2 v = g.col 2 v
+  pool : g'.pool = g.pool
 
-theorem GhRest.refl (fs : NM.L2.State) (g : Gh) : GhRest fs g g := ⟨rfl, fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ => rfl, fun _ _ _ _ => rfl⟩
+theorem GhRest.refl (fs : NM.L2.State) (g : Gh) : GhRest fs g g := ⟨rfl, fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ => rfl, fun _ _ _ _ => rfl, rfl⟩
 
 /-- **The rest of the engine's tables** (inference, conversion), as a predicate that evaluation and weak-head reduction keep. -/
 structure RestSvc (σ : Type) (A : W → Prop) where
   J : Gh → (W → W) → HolFfiState σ → IdMap → NM.L2.State → Prop
   keep : ∀ {g g' m m' φ φ' I I' fs fs'}, J g m φ I fs → SameF φ φ' → IdExt I I' fs → fs.Le fs' → fs'.nodes = fs.nodes →
-    restT fs'.c.t = restT fs.c.t → GhRest fs g g' → (∀ a, ¬ AreaE A a → ¬ FcOwn a → a ≠ GFUEL → m' a = m a) → J g' m' φ' I' fs'
+    restT fs'.c.t = restT fs.c.t → GhRest fs g g' → (∀ a, ¬ AreaE A a → ¬ FcOwn a → ¬ FuelA a → m' a = m a) → J g' m' φ' I' fs'
   /-- the pool is not its business -/
   pool : ∀ {g m φ I fs sp p}, J g m φ I fs → J (g.pin sp p) m φ I fs
 
@@ -128,12 +188,12 @@ theorem dom_new {fs : NM.L2.State} {l : List (NM.L2.T2 × Nat)} (hl : ∀ p ∈ 
 
 /-- A step that writes none of the tables keeps the columns. -/
 theorem Cols.keep {C : Ctx} {g : Gh} {m m' : W → W} {I I' : IdMap} {fs fs' : NM.L2.State} (h : Cols C g m I fs) (hx : IdExt I I' fs) (hle : fs.Le fs')
-    (hv : fs.vals.size ≤ fs'.vals.size) (ht : fs'.c.t = fs.c.t) (hm : m' GFUEL = m GFUEL) : Cols C g m' I' fs' := by
+    (hv : fs.vals.size ≤ fs'.vals.size) (ht : fs'.c.t = fs.c.t) : Cols C g m' I' fs' := by
   have old : ∀ v r, fs'.vals[v]? = some r → v < fs.vals.size → fs.vals[v]? = some r := fun v r h1 h2 => by
     have q := Array.getElem?_eq_getElem h2
     rw [q, ← h1]; exact (hle.vals v _ q).symm
   have up : ∀ v, VOK fs v → VOK fs' v := fun v q => ⟨q.1, Nat.lt_of_lt_of_le q.2 hv⟩
-  refine ⟨fun c v q => h.zero c v (Nat.le_trans hv q), fun v r v0 h1 h2 => ?_, fun v r v0 h1 h2 => ?_, fun v h1 => ?_, fun v h1 => ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun v n f h1 => ?_, ?_, fun n f => ?_, ?_, ?_, ?_⟩
+  refine ⟨fun c v q => h.zero c v (Nat.le_trans hv q), fun v r v0 h1 h2 => ?_, fun v r v0 h1 h2 => ?_, fun v h1 => ?_, fun v h1 => ?_, ?_, ?_, ?_, ?_, ?_, ?_, fun v n f h1 => ?_, ?_, fun n f => ?_, ?_⟩
     <;> rw [ht]
   · by_cases q : v < fs.vals.size
     · rw [optW_ext hx h.rwcc]; exact h.wcc v r v0 (old v r h1 q) h2
@@ -159,8 +219,6 @@ theorem Cols.keep {C : Ctx} {g : Gh} {m m' : W → W} {I I' : IdMap} {fs fs' : N
   · exact fun p hp => ⟨up _ (h.rdom p hp).1, fun v e => up _ ((h.rdom p hp).2 v e)⟩
   · rw [dom_ext hx h.rdom]; exact h.ldom n f
   · exact fun p hp n f e => by rw [hx.T n f (h.rlam p hp n f e)]; exact h.rlam p hp n f e
-  · rw [← h.burn, ld64, ld64, hm]
-  · exact h.burnLt
 
 section
 variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (nn : Nat) (ty : Gh) (b : W)
@@ -216,40 +274,19 @@ theorem EPre.dec (h : EPre L T nn ty b s I fs) : EPre L T nn ty b s.dec I fs := 
   obtain ⟨⟨cells, h1, h2⟩, h3, h4⟩ := h
   exact ⟨⟨cells, ⟨h1.evm, h1.evc, h1.top, h1.wf, h1.cok⟩, h2⟩, h3, h4⟩
 
-/-- The budget is not a word of the evaluator. -/
-theorem fuel_out {A : W → Prop} (hA : ¬ A GFUEL) : ¬ AreaE A GFUEL ∧ ¬ FcOwn GFUEL := by
-  have e : GFUEL.toNat = 68719477800 := rfl
-  have e1 := GSS_nat
-  refine ⟨fun q => ?_, fun q => ?_⟩
-  · rcases q with q | q | q | q | q | q | q
-    · have := q.cases; omega
-    · unfold AreaC at q; omega
-    · unfold AreaL at q; omega
-    · unfold AreaK at q; omega
-    · unfold AreaT SSBn at q; omega
-    · rw [← q] at e1; omega
-    · exact hA q
-  · have e0 : GFC.toNat = 68719477792 := rfl
-    have e3 : nFAR.d.toNat = 68719481856 := rfl
-    have e4 : nFAR.p.toNat = 220924477440 := rfl
-    rcases q with q | q | q
-    · unfold AreaFC at q; omega
-    · rw [← q] at e0; omega
-    · unfold T64.Own at q; omega
-
 /-- **A step of the evaluator** is a step of the engine. -/
-theorem ResG.eng {m : W → W} {φ : HolFfiState σ} {P : Nat → NM.L2.State → IdMap → Prop} {s' : St σ} (hA : ¬ L.A GFUEL) (hc : Cols C ty m I fs) (hj : T.J ty m φ I fs) (hC : EvC L I nn)
+theorem ResG.eng {m : W → W} {φ : HolFfiState σ} {P : Nat → NM.L2.State → IdMap → Prop} {s' : St σ} (hc : Cols C ty m I fs) (hj : T.J ty m φ I fs) (hC : EvC L I nn)
     (hb : TopOK b) (h : ResG L nn ty b m φ I fs P s')
     (hm : ∀ v fs' I', P v fs' I' → fs.Le fs' ∧ fs'.WF ∧ fs'.COK ∧ fs'.c.t = fs.c.t) : ERes L T nn ty b m φ I fs P s' := by
   obtain ⟨h1, v, fs', I', cells', h2, h3, h4, h5, h6, h7, h8, h9⟩ := h
   obtain ⟨m1, m2, m3, m4⟩ := hm v fs' I' h2
-  exact ⟨v, fs', I', ty, h2, h1, h3, h4, h5, m1, ⟨rfl, rfl⟩, ⟨⟨cells', ⟨h6, hC.ext h3, hb, m2, m3⟩, h7⟩, hc.keep h3 m1 h5.vals m4 (h8 _ (fuel_out hA).1 (fuel_out hA).2),
+  exact ⟨v, fs', I', ty, h2, h1, h3, h4, h5, m1, ⟨rfl, rfl⟩, ⟨⟨cells', ⟨h6, hC.ext h3, hb, m2, m3⟩, h7⟩, hc.keep h3 m1 h5.vals m4,
     T.keep hj h1 h3 m1 h4 (by rw [m4]) (.refl _ _) fun a a1 a2 _ => h8 a a1 a2⟩, h9⟩
 
 theorem Res.eng {m : W → W} {φ : HolFfiState σ} {cells : Array FCell} {P : Nat → NM.L2.State → IdMap → Prop} {s' : St σ} (hV : EnvN L)
     (hc : Cols C ty m I fs) (hj : T.J ty m φ I fs) (hC : EvC L I nn) (hb : TopOK b) (hR : FarRep C m I fs.vals.size cells) (hT : FarTab C m I cells)
     (h : Res L cells nn ty b m φ I fs P s') (hm : ∀ v fs' I', P v fs' I' → fs.Le fs' ∧ fs'.WF ∧ fs'.COK ∧ fs'.c.t = fs.c.t) :
-    ERes L T nn ty b m φ I fs P s' := (Res.far hV.reg hV.sep hR hT h).eng hV.fuel hc hj hC hb hm
+    ERes L T nn ty b m φ I fs P s' := (Res.far hV.reg hV.sep hR hT h).eng hc hj hC hb hm
 
 /-! ### Arguments that survive a call -/
 

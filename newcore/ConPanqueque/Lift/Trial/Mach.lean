@@ -1,5 +1,6 @@
 import ConPanqueque.Lift.Trial.Dep
 import ConPanqueque.Lift.Trial.MemoFlat
+import ConPanqueque.Lift.Trial.MTy
 
 /-!
 # Trial: the stores and the value memo together
@@ -50,12 +51,13 @@ def AreaS (a : W) : Prop := WV a ∨ WF a ∨ AreaM a
 
 /-- **The ghost columns of a machine**: words that the operations of the stores and the evaluator keep as they are.  `ty`: the type cell of a
 frame and node.  `col`: the memo words of a value row (`rowW`).  What they mean is the business of the functions that write them.
-`sp` and `pool`: the spine pool up to a mark, which no operation changes; a caller chooses the mark (`Mach.pin`). -/
+`sp` and `pool`: the spine pool up to a mark, which no operation changes; a caller chooses the mark (`Mach.pin`).
+`pool.ms`: objects of the head machine, which stay as they are (`MInv.lean`). -/
 structure Gh where
   ty : Nat → Nat → W
   col : Nat → Nat → W
   sp : Nat
-  pool : W → W
+  pool : Pinned
   /-- the word `VWCC` of the λ-type rows (`pi_dom`) -/
   lcol : Nat → Nat → W
 
@@ -569,7 +571,7 @@ theorem Mach.pool_old {m m' : W → W} (h : Mach C m I S F cells nn fs ty) {a : 
   exact hm a (fun c => by unfold IxOwn at c; omega) (ne_of_toNat (by omega)) (ne_of_toNat (by omega)) (by omega) (by omega)
 
 /-- **A caller pins the pool as it is**: what holds afterwards for the pinned ghost holds for the old one, and the pool has kept its words. -/
-def Gh.pin (g : Gh) (sp : Nat) (p : W → W) : Gh := { g with sp := sp, pool := p }
+def Gh.pin (g : Gh) (sp : Nat) (p : W → W) : Gh := { g with sp := sp, pool := ⟨p, g.pool.ms⟩ }
 
 theorem Mach.pin {m : W → W} (h : Mach C m I S F cells nn fs ty) (p : W → W)
     (hp : ∀ a : W, a.toNat % 4 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 4 * S.sp → ld32 C m a = some (p a)) :

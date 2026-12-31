@@ -41,8 +41,8 @@ theorem evalHA_of {ops : AtomOps} {wr : Bool} {fs fs1 : NM.L2.State} {f n hd hv 
 /-- A step of the stores followed by L1's policy point. -/
 theorem runs_hook {α : Type} {k : Nat → NM.L2.M α} {fs fs1 : NM.L2.State} {a : α} {K0 : Nat} (h : ∀ k', K0 ≤ k' → k k' fs = .ok (a, fs1)) :
     Runs (fun i => NM.L2.K.hook (k i.1)) fs a fs1 := by
-  refine ⟨K0, [NM.L2.absOrg fs1], fun i hi _ => ?_⟩
-  show NM.L2.K.hook _ fs = _
+  refine (Runs.mk0 (K0) [NM.L2.absOrg fs1] (fun i hi _ _ => ?_))
+  show NM.L2.K.hook _ fs _ = _
   unfold NM.L2.K.hook
   rw [h i.1 hi]
 
@@ -60,7 +60,7 @@ theorem EPre.block (hV : EnvN L) (hCo : Cols C ty s.mem I fs) (hJ : T.J ty s.mem
   have e4 : nFAR.p.toNat = 220924477440 := rfl
   have e5 := GSS_nat
   refine ⟨h1, h2, h3, h4, h5, ⟨rfl, rfl⟩, ⟨⟨cells, h7, hT.frame hV.reg hp.evm.far h2.V fun q hq => h8.out q fun c => ?_⟩,
-    hCo.keep h2 h5 h4.vals h6 (h8.out _ (fuel_out hV.fuel).1), T.keep hJ h1 h2 h5 h3 (by rw [h6]) (.refl _ _) fun a a1 _ _ => h8.out a a1⟩, h8.keep, h9⟩
+    hCo.keep h2 h5 h4.vals h6, T.keep hJ h1 h2 h5 h3 (by rw [h6]) (.refl _ _) fun a a1 _ _ => h8.out a a1⟩, h8.keep, h9⟩
   have hn : q.toNat = 68719477792 ∨ (68719481856 ≤ q.toNat ∧ q.toNat < 68719481920) ∨ 220924477440 ≤ q.toNat := by
     rcases hq with hq | hq
     · rw [hq]; exact .inl e0

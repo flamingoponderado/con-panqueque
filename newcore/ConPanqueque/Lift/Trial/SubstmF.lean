@@ -268,7 +268,7 @@ theorem sub_frame_wp (hV : EnvN L) {b1 b : W} {s : St σ} (h : EPre L T nn ty b1
     unfold FrGot at q ⊢
     rw [e1, e2] at q; exact q
   have hr := hq.evm.internGot hV.sep hq.top (fun r q => ⟨_, q⟩) hg
-  refine hk x (nw far) s3 k3 (ResG.eng hV.fuel hCo hJ hq.evc hq.top hr ?_)
+  refine hk x (nw far) s3 k3 (ResG.eng hCo hJ hq.evc hq.top hr ?_)
   rintro f2 fs' I' ⟨q, -⟩
   obtain ⟨l1, l2, -⟩ := NM.L2.internF_spec hwf (fr := ⟨fr.inst, ys⟩) (hwf.frames f fr hf).1 hyv hyn q
   have n3 := NM.L2.internF_c q

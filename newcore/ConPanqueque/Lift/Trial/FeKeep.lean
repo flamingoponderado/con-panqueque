@@ -82,16 +82,16 @@ theorem ClsRep.front {g : Gh} {m m' : W → W} (h : ClsRep C (lvlOps slot) (lvlI
 theorem EPre.front (hV : EnvN (lvlSvc hctx hD hX slot S)) {l : List (Nat × Nat)} {c : Lsp}
     (h : EPre (lvlSvc hctx hD hX slot S) (((tb C hD S Lp Rl nn slot cmp ch e).withSip l).withLsp c) nn ty b s I fs) (hφ : SameF s.ffi s'.ffi)
     (hm : ∀ q, ¬ AreaG q → ¬ AreaCt q → ¬ LvA q → s'.mem q = s.mem q) (hN : NodeRep C s'.mem I nn fs.nodes) (hx : fs.atoms.Ext a') (hR : RepsN C S' s'.mem a')
-    (hct : CtTab C S' Lp' Rl' nn s'.mem I a' ct') (hcfg : CfgRep C S'.fe s'.mem s'.ffi a' cfg' ct') (hmo : CtMore Lp' ct') (hcn : CtNew C s.mem s'.mem fs ct') :
+    (hct : CtTab C S' Lp' Rl' nn s'.mem I a' ct') (hcfg : CfgRep C S'.fe s'.mem s'.ffi a' cfg' ct') (hmo : CtMore Lp' ct') (hcn : CtNew C s.mem s'.mem fs ct')
+    (hnl : fs.cfg.natLit = true → cfg'.natLit = true := by exact id) :
     EPre (lvlSvc hctx hD hX slot S') (((tb C hD S' Lp' Rl' nn slot cmp ch e).withSip l).withLsp c) nn ty b s' I (feSt ct' cfg' a' fs) := by
   obtain ⟨⟨cells, hp, hT⟩, hCo, hJ⟩ := h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, hpf⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, leq⟩, -⟩, -⟩, -⟩, hcls⟩, hsip⟩, hlsp⟩ := hJ
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, hma⟩, hpf⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, leq⟩, -⟩, -⟩, -⟩, hcls⟩, hsip⟩, hlsp⟩ := hJ
   have hv := hp.evm
   obtain ⟨Sv, F, hM⟩ := hv.mach
   have hG : Region.Dom C := hD.reg
   have n1 := GSS_nat
   have n2 := GEP_nat
-  have n3 : GFUEL.toNat = 68719477800 := rfl
   have n4 : GFC.toNat = 68719477792 := rfl
   have n5 : nFAR.d.toNat = 68719481856 := rfl
   have n6 : nFAR.p.toNat = 220924477440 := rfl
@@ -106,7 +106,6 @@ theorem EPre.front (hV : EnvN (lvlSvc hctx hD hX slot S)) {l : List (Nat × Nat)
   have hle : fs.Le { fs with atoms := a' } := (hp.wf.setAtoms hx).1
   have hwf := (hp.wf.setAtoms hx).2
   have hcok : ({ fs with atoms := a' } : State).COK := hp.cok.mono hp.wf hle rfl
-  have hfu : s'.mem GFUEL = s.mem GFUEL := o _ fun x => by have := nu _ x; unfold AreaG at this; omega
   have aS : ∀ q, AreaS q ∨ AreaFC q → s'.mem q = s.mem q := fun q hq => o q fun x => by
     have := nu _ x; unfold AreaG at this
     rcases hq with c | c
@@ -124,14 +123,16 @@ theorem EPre.front (hV : EnvN (lvlSvc hctx hD hX slot S)) {l : List (Nat × Nat)
         · unfold AreaK at ha; omega
         · rw [ha] at this; omega,
       hR, (o _ fun x => by have := nu _ x; unfold AreaG at this; omega).trans hv.ss, hv.hint.same hφ⟩
-  refine ⟨⟨cells, ⟨hev, ⟨hp.evc.hX, hp.evc.dom, hp.evc.slot⟩, hp.top, hwf.setCt ct' cfg', hcok.setCt ct' cfg'⟩, ?_⟩, (hCo.keep (IdExt.refl _ _) hle (Nat.le_refl _) rfl hfu).setCt,
-    ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, hct⟩, hcfg⟩, hmo⟩, hcls.front hx hcn⟩, ?_⟩, ?_⟩⟩
+  refine ⟨⟨cells, ⟨hev, ⟨hp.evc.hX, hp.evc.dom, hp.evc.slot⟩, hp.top, hwf.setCt ct' cfg', hcok.setCt ct' cfg'⟩, ?_⟩, (hCo.keep (IdExt.refl _ _) hle (Nat.le_refl _) rfl).setCt,
+    ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨?_, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, ?_⟩, hct⟩, hcfg⟩, hmo⟩, hcls.front hx hcn⟩, ?_⟩, ?_⟩⟩
   · refine hT.frame hV.reg hv.far (fun _ _ => rfl) fun q hq => o q fun x => ?_
     have := nu _ x; unfold AreaG at this
     rcases hq with rfl | hq
     · omega
     · unfold T64.Own at hq; omega
   · exact (TyRep.keep hD hty (IdExt.refl _ _) hle rfl rfl rfl (fun _ => rfl) fun q hq => o q fun x => by have := nu _ x; unfold AreaG at this; have := TyOwn.num hq; omega).setCt
+  · exact hma.keep (IdExt.refl _ _) ⟨hx, fun _ _ x => x, fun _ _ x => x, fun _ _ x => x, fun _ _ x => x, fun _ _ x => x, fun c x => hcn.up.old c (x.elim id fun x y => x (hcn.up.tbl c y)), hnl⟩ fun q hq => o q fun x => by
+      have := nu _ x; unfold AreaG at this; have := hq.num; omega
   · exact (hpf.keep hle rfl fun _ => rfl).setCt
   · exact (hpr.keep hD (IdExt.refl _ _) hle (fun neg => by cases neg <;> rfl) fun q hq => o q fun x => by have := nu _ x; unfold AreaG at this; have := PrOwn.num hq; omega).setCt
   · exact (hfy.keep hD (IdExt.refl _ _) hle rfl rfl (fun _ => rfl) rfl fun q hq => o q fun x => by have := nu _ x; unfold AreaG at this; have := FyOwn.num hq; omega).setCt

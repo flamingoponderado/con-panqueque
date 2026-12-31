@@ -53,7 +53,7 @@ theorem fsI_inv (hi : ∀ i j, name i = name j → i = j) : NM.L2.Inv (fsI name)
     have n0 : ∀ (n : Nat) (e : NM.L2.NEnt), (fsI name).nodes[n]? = some e → False := fun n e h => by
       have h : (#[] : Array NM.L2.NEnt)[n]? = some e := h
       simp at h
-    exact fsI_fresh.wf atomsI_ok ⟨fun _ _ h => (n0 _ _ h).elim, fun _ _ h => (n0 _ _ h).elim, fun _ _ h => (n0 _ _ h).elim, fun _ _ h => (n0 _ _ h).elim, fun _ _ _ _ _ h => (n0 _ _ h).elim, fun _ _ _ _ h => (n0 _ _ h).elim⟩
+    exact fsI_fresh.wf atomsI_ok ⟨fun _ _ h => (n0 _ _ h).elim, fun _ _ h => (n0 _ _ h).elim, fun _ _ h => (n0 _ _ h).elim, fun _ _ h => (n0 _ _ h).elim, fun _ _ h => (n0 _ _ h).elim, fun _ _ _ _ _ h => (n0 _ _ h).elim, fun _ _ _ _ h => (n0 _ _ h).elim⟩
   case cok => exact fsI_fresh.cok
   case inj => exact atomsI_inj hi
   case ty =>

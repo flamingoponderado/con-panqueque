@@ -242,7 +242,7 @@ theorem evalN_engw (hops : ops.OK) (hctx : CtxOK C Nm.prog Nm.exns) (hV : EnvN L
   have hpa : PendAt C s.mem I fs.vals.size p P := ⟨hP, by have := hA.loc; omega, hA.at_, by have := hA.loc; omega⟩
   refine (evalN_wp hctx hops hV (fun wr cells N => hE wr cells ty N) _ cells s I fs n src fr P p (Nat.lt_succ_self _) hp hT hn hf hpa).imp ?_ fun _ _ _ x => x
   intro x s' hr
-  refine (ResG.eng hV.fuel hCo hJ hp.evc hp.top hr ?_).imp ?_
+  refine (ResG.eng hCo hJ hp.evc hp.top hr ?_).imp ?_
   · rintro v fs' I' ⟨⟨K0, q1⟩, -⟩
     obtain ⟨c1, c2, c3, -, -, -, c7⟩ := NM.L2.evalN_sim hops hp.wf hp.cok hf hP (q1 K0 (Nat.le_refl _))
     exact ⟨c1, c2, c3, c7.t⟩
@@ -506,10 +506,7 @@ theorem walkLam2_cont {γ : Type} (ops : AtomOps) (k : Nat) (inf2 : Nat → Nat 
   · rfl
 
 theorem read_bind_at {α β : Type} (g : State → α) (G : α → K β) (s : State) : (K.read g >>= G) s = G (g s) s := by
-  show NM.L2.K.bind (K.read g) G s = _
-  unfold NM.L2.K.bind K.read
-  dsimp only
-  cases G (g s) s <;> rfl
+  exact NM.L2.K.read_bind g G s
 
 /-- `ensure_pi` with its check. -/
 theorem runs_ensPi {wh : Nat × Nat → Nat → K Nat} {t w n f : Nat} (h : Runs (fun i => ensPi (wh i) t) fs w fs1) (hw : fs1.vals[w]? = some (.pi n f)) : Runs (fun i => ensurePi2 (wh i) t) fs w fs1 := by

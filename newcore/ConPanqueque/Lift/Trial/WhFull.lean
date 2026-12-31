@@ -27,15 +27,12 @@ section
 variable {ops : AtomOps} {Sb : Nat → Sub} {St : Nat → NM.L2.Steps} {fs fs1 fs2 fs3 : NM.L2.State} {v r : Nat}
 
 theorem Runs.up {α : Type} {k : Nat × Nat → K α} {a : α} (h : Runs k fs a fs1) : Runs (fun i => k (i.1, i.2 + 1)) fs a fs1 := by
-  obtain ⟨N, seg, h⟩ := h
-  exact ⟨N, seg, fun i h1 h2 => h (i.1, i.2 + 1) h1 (Nat.le_succ_of_le h2)⟩
+  obtain ⟨N, seg, mh, mhl, h⟩ := h
+  exact ⟨N, seg, mh, mhl, fun i h1 h2 t => h (i.1, i.2 + 1) h1 (Nat.le_succ_of_le h2) t⟩
 
 /-- A read at the start. -/
 theorem read_bind {α β : Type} (g : NM.L2.State → α) (f : α → K β) (s : NM.L2.State) : (K.read g >>= f) s = f (g s) s := by
-  rw [bind_at]
-  unfold NM.L2.K.bind NM.L2.K.read
-  dsimp only
-  cases f (g s) s <;> rfl
+  exact NM.L2.K.read_bind g f s
 
 theorem bind_cong {α β : Type} {x y : K α} (f : α → K β) {s : NM.L2.State} (h : x s = y s) : NM.L2.K.bind x f s = NM.L2.K.bind y f s := by
   unfold NM.L2.K.bind; rw [h]
@@ -44,20 +41,23 @@ theorem bind_cong {α β : Type} {x y : K α} (f : α → K β) {s : NM.L2.State
 theorem bind_pure_mid {α β : Type} (m : K α) (t : α → K β) (s : NM.L2.State) :
     NM.L2.K.bind (NM.L2.K.bind m fun a => (Pure.pure a : K α)) t s = NM.L2.K.bind m t s := by
   unfold NM.L2.K.bind
-  cases m s with
+  funext l
+  cases m s l with
   | ok a s1 g1 =>
-    show (match t a s1 with | .ok b s2 seg2 => NM.L2.Res.ok b s2 ((g1 ++ []) ++ seg2) | .out s2 seg2 => .out s2 ((g1 ++ []) ++ seg2) | .err e => .err e) = _
+    show (match t a s1 (l.drop (NM.L2.mcount (g1 ++ []))) with
+      | .ok b s2 seg2 => NM.L2.Res.ok b s2 ((g1 ++ []) ++ seg2) | .out s2 seg2 => .out s2 ((g1 ++ []) ++ seg2) | .err e => .err e) = _
     rw [List.append_nil]; rfl
   | _ => rfl
 
 theorem pure_bind' {α β : Type} (a : α) (f : α → K β) (s : NM.L2.State) : NM.L2.K.bind (Pure.pure a : K α) f s = f a s := by
-  show (match f a s with | .ok b s2 seg2 => NM.L2.Res.ok b s2 ([] ++ seg2) | .out s2 seg2 => .out s2 ([] ++ seg2) | .err e => .err e) = _
-  cases f a s <;> rfl
+  funext l
+  show (match f a s l with | .ok b s2 seg2 => NM.L2.Res.ok b s2 ([] ++ seg2) | .out s2 seg2 => .out s2 ([] ++ seg2) | .err e => .err e) = _
+  cases f a s l <;> rfl
 
-abbrev fwR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K Nat := whnfCore2 ops (St i.1) i.2 false v
+noncomputable abbrev fwR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K Nat := whnfCore2 ops (St i.1) i.2 false v
 
 /-- What `whnf_core_full` does after `whnf_core`. -/
-def fullTail (ops : AtomOps) (St : Nat → NM.L2.Steps) (cur : Nat) (i : Nat × Nat) : K Nat :=
+noncomputable def fullTail (ops : AtomOps) (St : Nat → NM.L2.Steps) (cur : Nat) (i : Nat × Nat) : K Nat :=
   K.read (fun s => NM.L2.projHead2 s cur) >>= fun ph =>
     match ph with
     | some (sn, j, subj, args) =>
@@ -94,7 +94,7 @@ theorem runs_full (h1 : Runs (whR ops St v) fs r fs1) {r' : Nat} (h2 : Runs (ful
     exact (bind_pure_mid _ _ _).symm
 
 theorem tail_none (h : NM.L2.projHead2 fs v = none) : Runs (fullTail ops St v) fs v fs := by
-  refine ⟨0, [], fun i _ _ => ?_⟩
+  refine (Runs.mk0 (0) [] (fun i _ _ _ => ?_))
   unfold fullTail
   rw [read_bind, h]; rfl
 

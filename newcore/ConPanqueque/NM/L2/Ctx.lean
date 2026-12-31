@@ -243,7 +243,7 @@ the domains. -/
 def Ctx2 (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp) (env : Env)
     (s s' : State) (n : Nat) (A B : Expr) (mode : Nat) (ls : List Nat) (seg : List Snap) : Prop :=
   tyB env A = true ∧ tyB env B = true ∧
-    ∃ (an bn k j f : Nat), CtOK env s ∧ NR s an A ∧ NR s bn B ∧
+    ∃ (an bn k j f : Nat) (hh : List Hint), CtOK env s ∧ NR s an A ∧ NR s bn B ∧
       ctx2 ops k
         (infer2 ops lo (leaf2 ops lo)
           (orcOf ops io li (partsOf ops io li lo cmp k) k
@@ -260,14 +260,14 @@ def Ctx2 (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCm
             (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j))
           ((partsOf ops io li lo cmp k).arms
             (orcAt2 ops io li lo (partsOf ops io li lo cmp k) k j)) k (f + 1))
-        n an bn mode (recStart s) = .ok (ls, true) s' seg
+        n an bn mode (recStart s) hh = .ok (ls, true) s' seg
 
 /-- **An accepted judgement establishes its rows**, at the levels its ids denote. -/
 theorem QP2.ctx (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK) (hlo : lo.OK)
     (hcmp : cmp.OK) {env : Env} {s s' : State} {n mode : Nat} {A B : Expr} {ls : List Nat}
     {seg : List Snap} (h : Ctx2 ops io li lo cmp env s s' n A B mode ls seg) :
     QP2 V env s s' [seg] fun m => CtxRows m.M n A B mode (ls.map s'.atoms.lvl) := by
-  obtain ⟨gA, gB, an, bn, k, j, f, hct, ha, hb, hrun⟩ := h
+  obtain ⟨gA, gB, an, bn, k, j, f, hh, hct, ha, hb, hrun⟩ := h
   refine QP2.qry (Qs := fun _ m (r : List Level × Bool) => (r.2 = true ∨ mode = 0) → CtxRows m.M n A B mode r.1)
     (cS := fun tr => engineCtxS (Policy.trace tr) env j f n A B mode)
     (R := fun s r R => LvsR s r.1 R.1 ∧ R.2 = r.2) hct (fun tr => ?_)

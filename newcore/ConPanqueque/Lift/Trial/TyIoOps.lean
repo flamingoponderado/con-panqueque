@@ -150,7 +150,7 @@ theorem TyRep.putN (hD : DomL C) (h : TyRep C ch g m I fs) (hwf : fs.WF) (hI : I
   · rw [← h.chp, ld64, ld64, hm _ hsc]
 
 /-- **A guard that has run is stored.** -/
-theorem TyRep.putG (hD : DomL C) (h : TyRep C ch g m I fs) {v i : Nat} (hv : VOK fs v) (hi : i + 1 < 2 ^ 32) {w : W} (hw : lo32 w ≠ 0)
+theorem TyRep.putG (hD : DomL C) (h : TyRep C ch g m I fs) {v i : Nat} (hv : VOK fs v) (hi : i < 2 ^ 32) {w : W} (hw : lo32 w ≠ 0)
     {F : W → W} (f2 : ∀ k, F k ≠ 0 → ∃ p ∈ fs.c.t.guard, k = guKey I p.1 p.2) (f3 : ∀ p ∈ fs.c.t.guard, F (guKey I p.1 p.2) ≠ 0)
     (hF : T64.Map64 C m' nGUARD.d nGUARD.p 24 (T64.fset F (guKey I v i) (lo32 w))) (hm : ∀ q, ¬ T64.Own nGUARD.d nGUARD.p 24 q → m' q = m q) :
     TyRep C ch g m' I (setT (addGu v i) fs) := by
@@ -218,8 +218,8 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- The columns of weak-head reduction do not see these writes. -/
 theorem Cols.tyw {g g' : Gh} {m m' : W → W} (h : Cols C g m I fs) {f : Tabs → Tabs} (h1 : (f fs.c.t).wcc = fs.c.t.wcc) (h2 : (f fs.c.t).w = fs.c.t.w)
-    (h3 : (f fs.c.t).red = fs.c.t.red) (h4 : (f fs.c.t).unf = fs.c.t.unf) (h5 : (f fs.c.t).dom = fs.c.t.dom) (h6 : (f fs.c.t).burn = fs.c.t.burn)
-    (hz : ∀ v, fs.vals.size ≤ v → g'.col 3 v = 0) (hg : ∀ c v, c ≠ 3 → g'.col c v = g.col c v) (hm : m' GFUEL = m GFUEL) (gl : g'.lcol = g.lcol := by rfl) : Cols C g' m' I (setT f fs) where
+    (h3 : (f fs.c.t).red = fs.c.t.red) (h4 : (f fs.c.t).unf = fs.c.t.unf) (h5 : (f fs.c.t).dom = fs.c.t.dom)
+    (hz : ∀ v, fs.vals.size ≤ v → g'.col 3 v = 0) (hg : ∀ c v, c ≠ 3 → g'.col c v = g.col c v) (gl : g'.lcol = g.lcol := by rfl) : Cols C g' m' I (setT f fs) where
   zero c v hv := by
     by_cases q : c = 3
     · subst q; exact hz v hv
@@ -238,8 +238,6 @@ theorem Cols.tyw {g g' : Gh} {m m' : W → W} (h : Cols C g m I fs) {f : Tabs �
   rdom := by show ∀ p ∈ (f fs.c.t).dom, _; rw [h5]; exact h.rdom
   ldom n f' := by rw [gl]; show _ = optW I.V (NM.assoc _ (f fs.c.t).dom); rw [h5]; exact h.ldom n f'
   rlam := by show ∀ p ∈ (f fs.c.t).dom, _; rw [h5]; exact h.rlam
-  burn := by show ld64 C m' GFUEL = some (burnW (f fs.c.t).burn); rw [h6, ← h.burn, ld64, ld64, hm]
-  burnLt := by show ∀ k, (f fs.c.t).burn = some k → _; rw [h6]; exact h.burnLt
 
 /-- **`VTY(v) = t`.** -/
 theorem EPre.putVty (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {v t : Nat} {r : VRec} {k : TKey}
@@ -252,13 +250,11 @@ theorem EPre.putVty (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C T) (h : 
   obtain ⟨-, a2, a3, a4⟩ := hMa.st.aux hv.1 hv.2
   have hn := colA_nat (i := I.V v) (by omega) 3
   have r3 := align8_toNat (colA 3 (I.V v))
-  have eF : GFUEL.toNat = 68719477800 := rfl
   have hne : ∀ a, ¬ MemoA a → m' a = s.mem a := fun a ha => u3 a fun q => ha (by rw [q]; unfold MemoA; omega)
-  have hfu : m' GFUEL = s.mem GFUEL := u3 _ (ne_of_toNat (by omega))
   have oth : ∀ c u, c ≠ 3 → (ty.put 3 v (I.V t)).col c u = ty.col c u := fun c u q => ite_eq_right fun e => q e.1
   have hrep := (hT.get h.tab).putV (m' := m') hD h.wf hv hr hk ht fun q hq => hne q hq.sep.2.2.2.1
   refine ⟨m', u1, (h.tyw (ty' := ty.put 3 v (I.V t)) (s' := { s with mem := m' }) hV (addTy k t) (SameF.refl _) (fun S F cells q => ?_) (fun a a1 _ => hne a a1) ⟨rfl, rfl⟩ rfl rfl rfl
-    (h.cols.tyw (g' := ty.put 3 v (I.V t)) (f := addTy k t) rfl rfl rfl rfl rfl rfl hrep.vz oth hfu) (hT.put (g' := ty.put 3 v (I.V t)) h.tab (SameF.refl _) ⟨?_, rfl, rfl, oth, fun a a1 _ => hne a a1, rfl, rfl⟩ hrep)).2⟩
+    (h.cols.tyw (g' := ty.put 3 v (I.V t)) (f := addTy k t) rfl rfl rfl rfl rfl hrep.vz oth) (hT.put (g' := ty.put 3 v (I.V t)) h.tab (SameF.refl _) ⟨?_, rfl, rfl, oth, fun a a1 _ => hne a a1, rfl, rfl, rfl⟩ hrep)).2⟩
   · obtain ⟨m2, f1, f2, -⟩ := q.putCol (c := 3) (by decide) hv.1 hv.2 (h.vlt ht)
     obtain rfl := Option.some.inj (f1.symm.trans u1)
     exact f2
@@ -270,13 +266,13 @@ theorem Mach.other {m m' : W → W} {cells : Array FCell} {S : ValSt} {F : FrSt}
 /-- A step that writes only words of these tables outside the rows. -/
 theorem EPre.tyo {ch' : W} (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {s' : St σ} (hφ : SameF s.ffi s'.ffi)
     (hm : ∀ a, ¬ TyOwn a → s'.mem a = s.mem a) (f : Tabs → Tabs) (h1 : (f fs.c.t).wcc = fs.c.t.wcc) (h2 : (f fs.c.t).w = fs.c.t.w)
-    (h3 : (f fs.c.t).red = fs.c.t.red) (h4 : (f fs.c.t).unf = fs.c.t.unf) (h5 : (f fs.c.t).dom = fs.c.t.dom) (h6 : (f fs.c.t).burn = fs.c.t.burn)
+    (h3 : (f fs.c.t).red = fs.c.t.red) (h4 : (f fs.c.t).unf = fs.c.t.unf) (h5 : (f fs.c.t).dom = fs.c.t.dom)
     (hR : TyRep C ch' ty s'.mem I (setT f fs))
     (h7 : ({ f fs.c.t with tyio := [], guard := [] } : Tabs) = { fs.c.t with tyio := [], guard := [] } := by rfl) : EStep (lvlSvc hctx hD hX slot S) (T ch') nn ty b s.mem s.ffi I fs ty s' I (setT f fs) :=
   (h.tyw hV f hφ (fun _ _ _ q => q.other fun a ha => hm a fun c => c.sep.1 (by rcases ha with ha | ha <;> simp [ha])) (fun a _ a2 => hm a a2) ⟨rfl, rfl⟩ h1 h2 h5
-    (h.cols.tyw h1 h2 h3 h4 h5 h6 hR.vz (fun _ _ _ => rfl) (hm _ fun c => c.out.2.2 rfl))
+    (h.cols.tyw h1 h2 h3 h4 h5 hR.vz (fun _ _ _ => rfl))
     (hT.put h.tab hφ ⟨(NM.L2.setT_spec h.wf h.cok f (fun _ _ q => by rw [h1]; exact q) (fun _ _ q => by rw [h2]; exact q) fun p hp => .inl (h5 ▸ hp)).1, rfl, rfl,
-      fun _ _ _ => rfl, fun a _ a2 => hm a a2, rfl, h7⟩ hR)).2
+      fun _ _ _ => rfl, fun a _ a2 => hm a a2, rfl, rfl, h7⟩ hR)).2
 
 theorem tyKey_ne (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {n f : Nat} (hn : n < fs.nodes.size) (hf : f < fs.frames.size) : tyKey I n f ≠ 0 := fun e => by
   have q := h.idr
@@ -314,16 +310,16 @@ theorem tyi_put_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C T) (h : E
   have hd : DropOk s.ffi relName := by obtain ⟨cells, hp, -⟩ := h.far; exact hp.evm.hint
   refine (T64.tab_put_wp (d := nTYI.d) hX (layTYI hD) f1 (tyKey_ne h hnl hf) hd).imp ?_ fun _ _ _ x => x
   rintro _ s' ⟨e1, e2, e3⟩
-  exact h.tyo hV hT e1 (fun a ha => e3 a fun c => ha (.inl c)) (addTy (.node n f) t) rfl rfl rfl rfl rfl rfl
+  exact h.tyo hV hT e1 (fun a ha => e3 a fun c => ha (.inl c)) (addTy (.node n f) t) rfl rfl rfl rfl rfl
     (hR.putN hD h.wf h.idr hn hf ht (h.vlt ht) f2 f3 e2 fun q hq => e3 q hq)
 
-theorem guKey_ne (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {v i : Nat} (hv : VOK fs v) (hi : i + 1 < 2 ^ 32) : guKey I v i ≠ 0 := fun e => by
+theorem guKey_ne (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {v i : Nat} (hv : VOK fs v) (hi : i < 2 ^ 32) : guKey I v i ≠ 0 := fun e => by
   have e := congrArg BitVec.toNat e
   rw [guKey, pair_toNat (h.vlt hv) (by rw [nw_toNat hi]; exact hi), nw_toNat hi, show (0 : W).toNat = 0 from rfl] at e
-  omega
+  exact h.V_ne hv (BitVec.eq_of_toNat_eq (by rw [show (0 : W).toNat = 0 from rfl]; omega))
 
 /-- **The memo of the guard is read.** -/
-theorem gua_get_wp (hT : TyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {v i : Nat} (hv : VOK fs v) (hi : i + 1 < 2 ^ 32) :
+theorem gua_get_wp (hT : TyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {v i : Nat} (hv : VOK fs v) (hi : i < 2 ^ 32) :
     wp (Nm.l_tab_get C 68719481600 (guKey I v i)) (fun x s' => (x = 0 ↔ (v, i) ∉ fs.c.t.guard) ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) X s := by
   have hR := hT.get h.tab
   obtain ⟨F, f1, f2, f3⟩ := hR.gua
@@ -334,12 +330,11 @@ theorem gua_get_wp (hT : TyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T ch) n
   obtain ⟨g1, g2⟩ := hR.gok _ a
   obtain ⟨e1, e2⟩ := pair_inj (h.vlt hv) (by rw [nw_toNat hi]; exact hi) (h.vlt g1) (by rw [nw_toNat g2]; exact g2) a2
   obtain rfl := h.V_inj hv g1 e1
-  have e3 : i + 1 = i' + 1 := nw_inj hi g2 e2
-  obtain rfl : i = i' := by omega
+  obtain rfl : i = i' := nw_inj hi g2 e2
   exact c a
 
 /-- **A guard that has run is stored.** -/
-theorem gua_put_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {v i : Nat} (hv : VOK fs v) (hi : i + 1 < 2 ^ 32)
+theorem gua_put_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C T) (h : EPre (lvlSvc hctx hD hX slot S) (T ch) nn ty b s I fs) {v i : Nat} (hv : VOK fs v) (hi : i < 2 ^ 32)
     {w : W} (hw : lo32 w ≠ 0) : wp (Nm.l_tab_put C 68719481600 (guKey I v i) w) (fun _ s' =>
       EStep (lvlSvc hctx hD hX slot S) (T ch) nn ty b s.mem s.ffi I fs ty s' I (setT (addGu v i) fs)) X s := by
   have hR := hT.get h.tab
@@ -347,7 +342,7 @@ theorem gua_put_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C T) (h : E
   have hd : DropOk s.ffi relName := by obtain ⟨cells, hp, -⟩ := h.far; exact hp.evm.hint
   refine (T64.tab_put_wp (d := nGUARD.d) hX (layGUA hD) f1 (guKey_ne h hv hi) hd).imp ?_ fun _ _ _ x => x
   rintro _ s' ⟨e1, e2, e3⟩
-  exact h.tyo hV hT e1 (fun a ha => e3 a fun c => ha (.inr (.inl c))) (addGu v i) rfl rfl rfl rfl rfl rfl (hR.putG hD hv hi hw f2 f3 e2 fun q hq => e3 q hq)
+  exact h.tyo hV hT e1 (fun a ha => e3 a fun c => ha (.inr (.inl c))) (addGu v i) rfl rfl rfl rfl rfl (hR.putG hD hv hi hw f2 f3 e2 fun q hq => e3 q hq)
 
 theorem gchp_dom {C : Ctx} (hD : DomL C) : C.dom GCHP = true := hD.reg.glob _ (by decide) (by decide) (by decide)
 
@@ -361,7 +356,7 @@ theorem EPre.grade (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C T) (h : E
   have hd : C.dom GCHP = true := gchp_dom hD
   refine ⟨(st64_upd1 C s.mem GCHP ch').trans (ite_eq_left hd), ?_⟩
   have hm : ∀ q, q ≠ GCHP → upd1 s.mem GCHP ch' q = s.mem q := fun q hq => upd1_ne _ _ hq
-  exact h.tyo (s' := { s with mem := upd1 s.mem GCHP ch' }) hV hT (SameF.refl _) (fun a ha => hm a fun c => ha (.inr (.inr c))) id rfl rfl rfl rfl rfl rfl
+  exact h.tyo (s' := { s with mem := upd1 s.mem GCHP ch' }) hV hT (SameF.refl _) (fun a ha => hm a fun c => ha (.inr (.inr c))) id rfl rfl rfl rfl rfl
     ((hT.get h.tab).flip hD hm (by rw [ld64, ite_eq_left hd]; show some (upd1 s.mem GCHP ch' GCHP) = _; rw [upd1_self]))
 end
 end ConPanqueque.Lift.Stores

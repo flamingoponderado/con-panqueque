@@ -17,9 +17,9 @@ variable {σ : Type}
 
 /-! ### The text -/
 
-noncomputable def cpBody (C : Ctx) (kf : W → W) : List W → PM σ SR :=
+noncomputable def cpBody (C : Ctx) (kf : W → W) (i : Nat) : List W → PM σ SR :=
   fun x => PM.ev (fun x_1 => ld32 C x_1.mem (x.getD 1 0 + 8)) fun v => PM.ev (fun s => ld32 C s.mem (x.getD 1 0)) fun v_1 => PM.popS List.tail ((if v_1 ≠ 4294967295
-  then PM.ev (fun s => ld32 C s.mem (x.getD 1 0)) fun y => PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + 4)) fun y_1 => (Nm.l_nf_add C (x.getD 2 0) y (kf y_1) (x.getD 1 0
+  then PM.ev (fun s => ld32 C s.mem (x.getD 1 0)) fun y => PM.ev (fun s => ld32 C s.mem (x.getD 1 0 + 4)) fun y_1 => (Nm.l_nf_add C (x.getD i 0) y (kf y_1) (x.getD 1 0
   + 12) v).call (fun x_1 => PM.pure (SR.norm (v :: x))) PM.throw else PM.pure (SR.norm (v :: x))).seqS fun x => PM.pure (SR.norm (x.set 2 (x.getD 2 0 + 12 + x.getD 0 0
   <<< (2 : Nat)))))
 
@@ -94,12 +94,12 @@ theorem Bld.add (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {nf g : W} {m0 : W → 
 theorem cp_wp (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {nf na : W} {m0 : W → W} {φ0 : HolFfiState σ} {B B' : Nat} {acc ts : List Tm} (hP : Pl C nf)
     (hB : B' < 2 ^ 32) (hna : NfAt C m0 na ts) (hal : na.toNat % 8 = 0) (hlo : POOL ≤ na.toNat) (hb : na.toNat + 4 + 4 * (enc ts).length ≤ nf.toNat)
     (hts : ∀ t ∈ ts, Ok B t) (h : Bld C nf m0 φ0 B' s acc) {kf : W → W} {kk : Nat → Nat} (hk : ∀ k, k ≤ B → kf (nw k) = nw (kk k))
-    (hf : ∀ t, Ok B t → t.a ≠ D → New B' ⟨t.a, kk t.k, t.g⟩) {R : List W} {Q : SR → St σ → Prop}
-    (hQ : ∀ T s', Bld C nf m0 φ0 B' s' (ts.foldl (fun acc t => if t.a = D then acc else add ⟨t.a, kk t.k, t.g⟩ acc) acc) → Q (.norm (pt na ts :: T :: nf :: R)) s') :
-    wp (PM.while (fun x1 _ => some (if x1.getD 1 0 < x1.getD 0 0 then 1 else 0)) (cpBody C kf) (pt na ts :: (na + 4) :: nf :: R)) Q X s := by
+    (hf : ∀ t, Ok B t → t.a ≠ D → New B' ⟨t.a, kk t.k, t.g⟩) {R : List W} {i : Nat} (hi : ∀ a b, (a :: b :: R).getD i 0 = nf) {Q : SR → St σ → Prop}
+    (hQ : ∀ T s', Bld C nf m0 φ0 B' s' (ts.foldl (fun acc t => if t.a = D then acc else add ⟨t.a, kk t.k, t.g⟩ acc) acc) → Q (.norm (pt na ts :: T :: R)) s') :
+    wp (PM.while (fun x1 _ => some (if x1.getD 1 0 < x1.getD 0 0 then 1 else 0)) (cpBody C kf i) (pt na ts :: (na + 4) :: R)) Q X s := by
   have fit := hna.fit
   have e4 := p4 (nf := na) (by omega)
-  refine wp_while (fun vs s' => ∃ l1 l2 acc', ts = l1 ++ l2 ∧ vs = pt na ts :: pt na l1 :: nf :: R ∧ Bld C nf m0 φ0 B' s' acc' ∧
+  refine wp_while (fun vs s' => ∃ l1 l2 acc', ts = l1 ++ l2 ∧ vs = pt na ts :: pt na l1 :: R ∧ Bld C nf m0 φ0 B' s' acc' ∧
     l2.foldl (fun acc t => if t.a = D then acc else add ⟨t.a, kk t.k, t.g⟩ acc) acc' = ts.foldl (fun acc t => if t.a = D then acc else add ⟨t.a, kk t.k, t.g⟩ acc) acc) ?_
     ⟨[], ts, acc, rfl, by rw [pt_nil], h, rfl⟩
   rintro vs s1 ⟨l1, l2, acc', rfl, rfl, hS, he⟩
@@ -114,11 +114,11 @@ theorem cp_wp (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {nf na : W} {m0 : W → W
     refine ⟨1, congrArg some (ite_eq_left c0), fun e => absurd e (by decide), fun _ => ?_⟩
     rw [List.foldl_cons] at he
     refine wp_ev (a := nw t.g.length) (by exact r3) (wp_ev (a := nw t.a) (by exact r1) (wp_popS ?_))
-    refine wp_seqI (fun vs s2 => vs = nw t.g.length :: pt na (l1 ++ t :: l2) :: pt na l1 :: nf :: R ∧
+    refine wp_seqI (fun vs s2 => vs = nw t.g.length :: pt na (l1 ++ t :: l2) :: pt na l1 :: R ∧
       Bld C nf m0 φ0 B' s2 (if t.a = D then acc' else add ⟨t.a, kk t.k, t.g⟩ acc')) ?_ ?_
     case refine_2 =>
       rintro vs s2 ⟨rfl, h2⟩
-      exact wp_pure ⟨l1 ++ [t], l2, _, by simp, congrArg (fun z => pt na (l1 ++ t :: l2) :: z :: nf :: R) r5, h2, he⟩
+      exact wp_pure ⟨l1 ++ [t], l2, _, by simp, congrArg (fun z => pt na (l1 ++ t :: l2) :: z :: R) r5, h2, he⟩
     refine wp_ite (fun cd => ?_) fun cd => ?_
     case refine_2 =>
       rw [ite_eq_left (ht.aD.mp (Decidable.not_not.mp cd))]
@@ -130,8 +130,8 @@ theorem cp_wp (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {nf na : W} {m0 : W → W
     have ea : (pt na l1 + 12).toNat = na.toNat + 4 + 4 * (enc l1).length + 12 := by
       unfold pt; rw [slot4_12, slot4_add, slot4_toNat (n := (enc l1).length + 3) (by omega) (Nat.le_refl _)]; omega
     refine wp_callC (N := s1.dec.clock) (Nat.le_refl _) (fun _ => ?_) fun _ s3 _ h3 => wp_pure ⟨rfl, h3⟩
-    show wp (Nm.l_nf_add C nf (nw t.a) (kf (nw t.k)) (pt na l1 + 12) (nw t.g.length)) _ _ _
-    rw [hk _ ht.k]
+    show wp (Nm.l_nf_add C ((pt na (l1 ++ t :: l2) :: pt na l1 :: R).getD i 0) (nw t.a) (kf (nw t.k)) (pt na l1 + 12) (nw t.g.length)) _ _ _
+    rw [hi, hk _ ht.k]
     exact Bld.add (s := s1.dec.dec) (n := ⟨t.a, kk t.k, t.g⟩) hX hP ⟨hS.at_, hS.ok, hS.fr, hS.ffi⟩ hB (hf t ht hD) r4 (by rw [ea]; show _ + 4 * t.g.length ≤ _; omega)
 
 /-! ### The merge -/

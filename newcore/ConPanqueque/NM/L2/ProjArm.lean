@@ -6,11 +6,8 @@ import ConPanqueque.NM.L2.FrBuild
 
 `infer_proj` (`13_tc.pk:521-542` at nm-pancake 3953d8e) and its two callers on nodes
 (`infer` at `N_PROJ`, `:629-633`) against L1's `inferProjS`/`inferProjIOS` under `nodeStepS`/
-`nodeStepIOS`, for any guard that simulates (its body is `guard2` of `L2/Guard`); its memo
-`T_GUARD` (`:459-462,518` at ab85d44) is here.
-
-* `getGuard2`, `putGuard2`, `guardMemo2`, **`sim_guardMemo`**: the memo around the guard against
-  L1's `guardMemoS`.
+`nodeStepIOS`, for any guard that simulates (its body is `guard2` of `L2/Guard`), under its memo
+(`L2/Memo`).
 
 * `projTailS`: what the two L1 texts share after the subject's type (`inferProjIOS_tail`,
   `inferProjS_tail`).
@@ -68,96 +65,6 @@ theorem inferProjS_tail {σ : Type} (wh : Val → NM.M σ Val) (inf : Val → NM
         match T with
         | .val tp => projTailS env wh guard finVal s i subj tp
         | _ => M.fail := rfl
-
-/-! ## The memo of the guard (`T_GUARD`) -/
-
-/-- `tab_get(T_GUARD, key)` (`13_tc.pk:460-462` at nm-pancake ab85d44): the key is the head
-value of the subject's type and the field. -/
-def getGuard2 (v i : Nat) : K Bool := K.read fun s => decide ((v, i) ∈ s.c.t.guard)
-
-/-- `tab_put(T_GUARD, key, 1 + may)` (`13_tc.pk:518`). -/
-def putGuard2 (v i : Nat) : K Unit := fun s =>
-  .ok () (setT (fun t => { t with guard := (v, i) :: t.guard }) s) [absOrg s]
-
-/-- **`check_proj_guard` around its body**: a hit answers at once; the guard that ran to its
-end is recorded. -/
-def guardMemo2 (v i : Nat) (c : K Bool) : K Bool :=
-  getGuard2 v i >>= fun hit =>
-    match hit with
-    | true => pure true
-    | false => c >>= fun r =>
-      match r with
-      | true => putGuard2 v i >>= fun _ => pure true
-      | false => pure false
-
-theorem guard_mem {s : State} {t : St} (hI : Inv s) (hT : TRel env s t) {v i : Nat} {X : Val}
-    (hp : VR s v X) : decide ((X, i) ∈ t.guard) = decide ((v, i) ∈ s.c.t.guard) := by
-  rw [hT.ty.cv.guard, ← hp.2]
-  refine decide_eq_decide.mpr ⟨fun h => ?_, fun h => List.mem_map.mpr ⟨_, h, rfl⟩⟩
-  obtain ⟨p, hp', he⟩ := List.mem_map.mp h
-  obtain ⟨p1, p2⟩ := p
-  obtain ⟨h1, h2⟩ := Prod.mk.inj he
-  have := (absV_eq_iff hI.wf hI.inj (hI.ty.cv.guard _ hp').2 hp.1.2).mp h1
-  dsimp only at this h2
-  subst this; subst h2
-  exact hp'
-
-theorem sim_putGuard {v i : Nat} {X : Val} :
-    Sim env tr (fun s => VR s v X) (putGuard2 v i) (putGuard (Policy.trace tr) X i)
-      fun _ _ _ => True := by
-  intro s t hI hp hT hag
-  have hag' := agree_one hag
-  rw [← hT.org] at hag'
-  have hle := (setT_spec hI.wf hI.cok fun t => { t with guard := (v, i) :: t.guard }).1
-  have hty : TyInv (setT (fun t => { t with guard := (v, i) :: t.guard }) s) :=
-    hI.ty.setT' _ rfl rfl rfl ⟨hI.ty.cv.pos, hI.ty.cv.neg, hI.ty.cv.sip, hI.ty.cv.prf,
-      fun p hp' => by
-        rcases List.mem_cons.mp hp' with rfl | hp'
-        · exact hp.1
-        · exact hI.ty.cv.guard p hp'⟩
-  refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
-    { t with guard := (X, i) :: t.guard, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
-      ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
-        by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_, ?_⟩, rfl, trivial⟩
-  · show Out.ok () ((Policy.trace tr).f { t with guard := (X, i) :: t.guard }) = _
-    rw [trace_keep (st := { t with guard := (X, i) :: t.guard }) hag']
-  · rw [absPr_setT]; exact hT.ty.cv.pos
-  · rw [absPr_setT]; exact hT.ty.cv.neg
-  · rw [absSp_setT]; exact hT.ty.cv.sip
-  · rw [absPf_setT]; exact hT.ty.cv.prf
-  · rw [absGd_setT]
-    show (X, i) :: t.guard = (absV s v, i) :: s.c.t.guard.map (absGd s)
-    rw [hT.ty.cv.guard, hp.2]
-
-/-- **The memo rule of the guard**, from a fixed state. -/
-theorem sim_guardMemo {s0 : State} {v i : Nat} {X : Val} {c2 : K Bool} {cS : NM.M St Bool}
-    (hv : VR s0 v X) (hc : Sim env tr (fun s => s = s0) c2 cS BR) :
-    Sim env tr (fun s => s = s0) (guardMemo2 v i c2)
-      (guardMemoS (Policy.trace tr) X i cS) BR := by
-  unfold guardMemo2 getGuard2
-  refine Sim.readL fun s1 hI1 hs => ?_
-  subst hs
-  refine Sim.stepS (mS' := match decide ((v, i) ∈ s1.c.t.guard) with
-      | true => pure true
-      | false => cS >>= fun r =>
-        match r with
-        | true => putGuard (Policy.trace tr) X i >>= fun _ => pure true
-        | false => pure false) (fun s t hI hs hT => by
-      subst hs
-      rw [← guard_mem hI hT hv]
-      rfl) ?_
-  cases decide ((v, i) ∈ s1.c.t.guard) with
-  | true => exact Sim.pure fun _ _ _ => rfl
-  | false =>
-    refine Sim.bindF hc fun r r' s2 hI2 hle2 hr => ?_
-    subst hr
-    cases r' with
-    | false => exact Sim.pure fun _ _ _ => rfl
-    | true =>
-      refine Sim.bind (sim_putGuard.pre (by rintro s hI rfl; exact hv.mono hI1.wf hle2))
-        fun _ _ => ?_
-      exact Sim.pure fun _ _ _ => rfl
 
 /-! ## The table tests -/
 

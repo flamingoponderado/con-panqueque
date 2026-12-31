@@ -110,14 +110,14 @@ def WStR (s : State) (S : WSt) (X : TVal × Pend) : Prop :=
   | .tel pn pf P => ∃ Y, X.1 = .val Y ∧ Pnd s pn pf P Y
 
 theorem keep_ty {ty b : Expr} {i : Nat} (h : (nmask ty).keep i = true) : (nmask (.forallE ty b)).keep i = true := by
-  have k : ((nmask ty).or (nmask b).down).keep i = true := by rw [Mask.keep_or, h, Bool.true_or]
+  have k : ((nmask ty).or ((nmask b).down (nfar b))).keep i = true := by rw [Mask.keep_or, h, Bool.true_or]
   cases ho : (nmask ty).ovf with
   | false =>
     have := keep_lt_rng ho h
     exact Mask.keep_clip (by show i < max _ _; omega) k
   | true =>
     have := ovf_rng ho
-    show ((((nmask ty).or (nmask b).down).clip (max (rng ty) (rng b - 1 + rng b / 65535)))).keep i = true
+    show ((((nmask ty).or ((nmask b).down (nfar b))).clip (max (rng ty) (rng b - 1 + rng b / 65535)))).keep i = true
     unfold Mask.clip
     rw [ite_eq_right (by omega)]; exact k
 

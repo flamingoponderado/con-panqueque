@@ -157,8 +157,8 @@ theorem case3_none {c ls : Nat} {k : Nat × Nat → K Bool} (hk : (fs.ct c).kind
 
 theorem runs_never {lps : List ConLeche.Name} {rs ls i l : Nat} {a1 a2 : Atoms} (h1 : io.instMk fs.atoms lps ls = .ok (i, a1)) (h2 : ops.linst a1 rs i = .ok (l, a2)) :
     Runs (fun _ => K.lift (neverAt ops io cmp lps rs ls)) fs (!(cmp.never a2 l)) { fs with atoms := a2 } := by
-  refine ⟨0, [], fun _ _ _ => ?_⟩
-  show K.lift _ _ = _
+  refine (Runs.mk0 (0) [] (fun _ _ _ _ => ?_))
+  show K.lift _ _ _ = _
   unfold K.lift neverAt NM.L2.mbind NM.L2.atomM
   simp only [h1, h2]
 

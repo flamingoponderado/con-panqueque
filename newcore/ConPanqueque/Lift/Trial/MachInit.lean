@@ -56,7 +56,7 @@ theorem Post.mach {C : Ctx} {m0 m : W → W} (h : Post C m0 m) (hC : Dom C) (dv 
     (hT : m TYT = 188175351808) (I : IdMap) (h0 : I.V 0 = 0) (hT0 : ∀ n f, I.T n f = 0) (fs : NM.L2.State) (hvals : fs.vals = #[.none])
     (hframes : fs.frames = #[]) (hev : fs.c.ev = []) (hor : fs.c.org = []) {nn : Nat}
     (hN : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32) (hNi : ∀ n n', n < nn → n' < nn → I.N n = I.N n' → n = n') (hN0 : ∀ n, n < nn → I.N n ≠ 0) :
-    ∃ S F, Mach C m I S F noCells nn fs ⟨fun _ _ => 0, fun _ _ => 0, 0, fun _ => 0, fun _ _ => 0⟩ := by
+    ∃ S F, Mach C m I S F noCells nn fs ⟨fun _ _ => 0, fun _ _ => 0, 0, ⟨fun _ => 0, ⟨fun _ => none, false⟩⟩, fun _ _ => 0⟩ := by
   obtain ⟨bv, nv, x, bf, nf, y, hs, inV, inF⟩ := h.stores dv df I fs hvals hframes hN hNi hT0
   obtain ⟨b, nb, bits, h1, h2, -, h3, h4⟩ := h.ev
   have e0 : pEV.toNat = 186027868160 := rfl

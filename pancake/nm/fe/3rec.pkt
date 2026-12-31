@@ -256,7 +256,11 @@ fun fe_ok_sweep(upto) {
       if (tag == N_APP) | (tag == N_LAM) | (tag == N_PI) {
         zz = zz ^ (ld64 ((w0 & 0xFFFFFFFF) << 4)); zz = zz ^ (ld64 ((w0 >>> 32) << 4));
         if ld8 (FE_OKB0 + (w0 & 0xFFFFFFFF)) { if ld8 (FE_OKB0 + (w0 >>> 32)) { st8 FE_OKB0 + n, 1; } }
-      } else { var r = fe_deps_ok(n); if r { st8 FE_OKB0 + n, 1; } }
+      } else {
+        var c = 0;
+        if tag == N_LET { if ld8 (FE_OKB0 + (w0 & 0xFFFFFFFF)) { if ld8 (FE_OKB0 + (w0 >>> 32)) { c = ld8 (FE_OKB0 + (NC(n))); } } }
+        if c == 0 { c = fe_deps_ok(n); }
+        if c { st8 FE_OKB0 + n, 1; } }
     }
     n = n + 1;
   }
@@ -641,7 +645,7 @@ fun fe_init() {
     if lim >+ FE_NDCAP { lim = FE_NDCAP; }
     if hn == 0x10000000 { lim = FE_NDCAP; }
     st FE_NHLIM, lim; };
-  tab_new(T_FE_NAME, 16, 28, 3); tab_new(T_FE_PS, 10, 17, 3); tab_new(T_FE_BLOB, 10, 27, 3);
+  tab_new(T_FE_NAME, 11, 28, 3); tab_new(T_FE_PS, 10, 17, 3); tab_new(T_FE_BLOB, 10, 27, 3);
   tab_new(T_FE_RW, 6, 26, 4); tab_new(T_XFB, 8, 24, 4);
   // plain name bytes: 0x20 .. 0x7f except the quote and the backslash
   { var c = 32; while c <+ 128 { st8 FE_CLS + c, 1; c = c + 1; } st8 FE_CLS + 34, 0; st8 FE_CLS + 92, 0; };

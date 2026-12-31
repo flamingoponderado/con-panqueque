@@ -46,7 +46,7 @@ theorem wp_full {C : Ctx} {X : MlS → W → St σ → Prop} (hX : ∀ s, X (nm 
   · have hfull : (S.push k sp).n - 2 ^ 27 - 1 ≤ 2 ^ ((S.push k sp).bits - 1) := full_push hs n0
     refine wp_popS (wp_call ((vt_grow_wp (s := St.dec ⟨m9, c0, f0⟩) (r := i) hX hR hfull hf).imp
       ?_ fun _ _ _ hx => wp_throw hx))
-    rintro w ⟨m10, c10, f10⟩ ⟨rfl, hf10, ⟨slots, hR', hS'⟩, hfr⟩
+    rintro w ⟨m10, c10, f10⟩ ⟨rfl, hf10, ⟨B1, slots, -, hR', hS'⟩, hfr⟩
     exact wp_pure (hQ m10 c10 f10 hf10 ⟨_, hR', hS', rfl, rfl, rfl, key_push (sp := sp),
       fun c =>
         Iff.trans (b := IxOwn (S.push k sp) c) (ixOwn_swap rfl rfl rfl) ixOwn_push⟩

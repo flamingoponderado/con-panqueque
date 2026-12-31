@@ -138,7 +138,7 @@ theorem mtc_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hV : EnvN L)
     | true => rw [z] at q1 hP; exact runs_mtc_plan (k := false) hca hP q1
     | false =>
       rw [z] at q1 hP
-      obtain ⟨rfl, rfl⟩ := Runs.uniq (Runs.pure major fs1) q1
+      obtain ⟨rfl, rfl⟩ := Runs.det q1 (Runs0.pure major fs1)
       exact runs_mtc_none hP
   · -- the K rescue
     have hik : (fs1.ct c).isk = true := by

@@ -6,7 +6,7 @@ import ConPanqueque.Lift.Trial.Whnf
 The columns `VUNF` and `VRED`, the evaluation of the stored value and the application to the arguments.  The instance and the
 root frame are contracts (`InstAt`, `RootAt`), and so is the row of a definition (`DefRd`).
 
-**`EPre.setBurn`**: a write of the budget cell (`G_FUEL`) is the model's change of `burn`; `runs_round_*`, `runs_spent`, `runs_withBurn`, `runs_attempt_*` are the model's side.
+**`EPre.fuelW`**: a write of a budget cell changes nothing that the model knows.
 -/
 
 namespace ConPanqueque.Lift.Stores
@@ -43,7 +43,7 @@ theorem EPre.colRd (h : EPre L T nn ty b s I fs) {v : Nat} (hv : VOK fs v) (c : 
 /-- **One word of column `c`** (`red` 4 or `unf` 0) and one entry of its table. -/
 theorem EPre.putC (hV : EnvN L) (h : EPre L T nn ty b s I fs) {c x r : Nat} (hc : c ≤ 5) (hx : VOK fs x) (hr : VOK fs r) (f : NM.L2.Tabs → NM.L2.Tabs)
     (hrt : restT (f fs.c.t) = restT fs.c.t) (gr : GhRest fs ty (ty.put c x (I.V r)))
-    (hcol : ∀ m', m' GFUEL = s.mem GFUEL → Cols C (ty.put c x (I.V r)) m' I (setT f fs)) (e1 : (f fs.c.t).wcc = fs.c.t.wcc) (e2 : (f fs.c.t).w = fs.c.t.w)
+    (hcol : ∀ m', Cols C (ty.put c x (I.V r)) m' I (setT f fs)) (e1 : (f fs.c.t).wcc = fs.c.t.wcc) (e2 : (f fs.c.t).w = fs.c.t.w)
     (hd : ∀ p ∈ (f fs.c.t).dom, p ∈ fs.c.t.dom ∨ NM.L2.DomRow fs p.1 p.2 := by exact fun _ h => .inl h) :
     ∃ m', st32 C s.mem (colA c (I.V x)) (I.V r) = some m' ∧ EStep L T nn ty b s.mem s.ffi I fs (ty.put c x (I.V r)) { s with mem := m' } I (setT f fs) := by
   obtain ⟨cells, hp, hT⟩ := h.far
@@ -52,16 +52,12 @@ theorem EPre.putC (hV : EnvN L) (h : EPre L T nn ty b s I fs) {c x r : Nat} (hc 
   obtain ⟨-, a2, a3, a4⟩ := hMa.st.aux hx.1 hx.2
   have hn := colA_nat (i := I.V x) (by omega) c
   have r3 := align8_toNat (colA c (I.V x))
-  have eF : GFUEL.toNat = 68719477800 := rfl
   have hne : ∀ a, ¬ MemoA a → m' a = s.mem a := fun a ha => u3 a fun q => ha (by rw [q]; unfold MemoA; omega)
   refine ⟨m', u1, h.tabs hV f (fun S F cells q => ?_) hne ⟨rfl, rfl⟩ gr hrt (fun k r q => by rw [e1]; exact q) (fun k r q => by rw [e2]; exact q)
-    (hcol m' (u3 _ (ne_of_toNat (by omega)))) hd⟩
+    (hcol m') hd⟩
   obtain ⟨m2, f1, f2, -⟩ := q.putCol hc hx.1 hx.2 (h.vlt hr)
   obtain rfl := Option.some.inj (f1.symm.trans u1)
   exact f2
-
-theorem fuel_congr {m m' : W → W} {w : W} (e : m' GFUEL = m GFUEL) (h : ld64 C m GFUEL = some w) : ld64 C m' GFUEL = some w := by
-  rw [ld64] at h ⊢; rw [e]; exact h
 
 theorem EPre.putRed (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x r : Nat} (hx : VOK fs x) (hr : VOK fs r) :
     ∃ m', st32 C s.mem (I.V x <<< (4 : Nat) + 12) (I.V r) = some m' ∧
@@ -69,7 +65,7 @@ theorem EPre.putRed (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x r : Nat} (hx 
   have hCo := h.cols
   have oth : ∀ c v, c ≠ 4 → (ty.put 4 x (I.V r)).col c v = ty.col c v := fun c v q => ite_eq_right fun e => q e.1
   refine h.putC hV (c := 4) (by decide) hx hr (fun t => { t with red := (x, r) :: t.red }) rfl
-    ⟨rfl, fun c v _ _ _ q => oth c v q, fun v _ _ _ _ => oth 1 v (by decide), fun v _ _ _ => oth 2 v (by decide)⟩ (fun m' hf => ?_) rfl rfl
+    ⟨rfl, fun c v _ _ _ q => oth c v q, fun v _ _ _ _ => oth 1 v (by decide), fun v _ _ _ => oth 2 v (by decide), rfl⟩ (fun m' => ?_) rfl rfl
   exact { hCo with
     zero := fun c v hv => by
       show (if c = 4 ∧ v = x then _ else _) = _
@@ -89,8 +85,7 @@ theorem EPre.putRed (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x r : Nat} (hx 
       · exact ⟨hx, hr⟩
       · exact hCo.rred p hp
     fixC := fun k y hy => (hCo.fixC k y hy).imp id id
-    fixW := fun k y hy => (hCo.fixW k y hy).imp id id
-    burn := fuel_congr hf hCo.burn }
+    fixW := fun k y hy => (hCo.fixW k y hy).imp id id }
 
 theorem EPre.putUnf (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x r : Nat} (hx : VOK fs x) (hr : VOK fs r) :
     ∃ m', st32 C s.mem (I.V x <<< (5 : Nat) + 16) (I.V r) = some m' ∧
@@ -98,7 +93,7 @@ theorem EPre.putUnf (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x r : Nat} (hx 
   have hCo := h.cols
   have oth : ∀ c v, c ≠ 0 → (ty.put 0 x (I.V r)).col c v = ty.col c v := fun c v q => ite_eq_right fun e => q e.1
   refine h.putC hV (c := 0) (by decide) hx hr (fun t => { t with unf := (x, r) :: t.unf }) rfl
-    ⟨rfl, fun c v q _ _ _ => oth c v q, fun v _ _ _ _ => oth 1 v (by decide), fun v _ _ _ => oth 2 v (by decide)⟩ (fun m' hf => ?_) rfl rfl
+    ⟨rfl, fun c v q _ _ _ => oth c v q, fun v _ _ _ _ => oth 1 v (by decide), fun v _ _ _ => oth 2 v (by decide), rfl⟩ (fun m' => ?_) rfl rfl
   exact { hCo with
     zero := fun c v hv => by
       show (if c = 0 ∧ v = x then _ else _) = _
@@ -118,115 +113,34 @@ theorem EPre.putUnf (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x r : Nat} (hx 
       · exact ⟨hx, hr⟩
       · exact hCo.runf p hp
     fixC := fun k y hy => (hCo.fixC k y hy).imp id id
-    fixW := fun k y hy => (hCo.fixW k y hy).imp id id
-    burn := fuel_congr hf hCo.burn }
+    fixW := fun k y hy => (hCo.fixW k y hy).imp id id }
 
-/-- The empty budget: the program throws, and this must be an allowed end. -/
-def ProbeOk (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (nn : Nat) : Prop :=
-  ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : NM.L2.State), EPre L T nn ty b s I fs → fs.c.t.burn = some 0 →
-    X (nm [69, 114, 114]) 11 s
-
-/-- **The budget cell is written.** -/
-theorem EPre.setBurn (hV : EnvN L) (h : EPre L T nn ty b s I fs) (w : Option Nat) (hw : ∀ k, w = some k → k < 2 ^ 63) :
-    st64 C s.mem GFUEL (burnW w) = some (upd1 s.mem GFUEL (burnW w)) ∧
-      EStep L T nn ty b s.mem s.ffi I fs ty { s with mem := upd1 s.mem GFUEL (burnW w) } I (setT (fun t => { t with burn := w }) fs) := by
+/-- **The budget cells are written**: a step of the engine, in the same state. -/
+theorem EPre.fuelAll (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} (hm : ∀ a, ¬ FuelA a → m' a = s.mem a) :
+    EStep L T nn ty b s.mem s.ffi I fs ty { s with mem := m' } I fs :=
   have hCo := h.cols
-  have hd : C.dom GFUEL = true := by
-    have := hCo.burn; rw [ld64] at this; split at this
-    · assumption
-    · exact nomatch this
-  have eF : GFUEL.toNat = 68719477800 := rfl
-  refine ⟨(st64_upd1 C s.mem GFUEL _).trans (ite_eq_left hd), ?_⟩
-  have hne : ∀ a, a ≠ GFUEL → upd1 s.mem GFUEL (burnW w) a = s.mem a := fun a q => upd1_ne _ _ q
-  refine h.tabs hV (fun t => { t with burn := w }) (fun S F cells hM => ?_) (fun a ha => hne a fun e => ha (.inr (.inr e))) ⟨rfl, rfl⟩ (.refl _ _) rfl
-    (fun _ _ q => q) (fun _ _ q => q) { hCo with
-      fixC := fun k y hy => (hCo.fixC k y hy).imp id id
-      fixW := fun k y hy => (hCo.fixW k y hy).imp id id
-      burn := by
-        show ld64 C (upd1 s.mem GFUEL (burnW w)) GFUEL = some (burnW w)
-        rw [ld64, ite_eq_left hd, upd1_self]
-      burnLt := hw }
-  exact hM.own_same fun a ha => hne a fun e => by
+  h.tabs hV (fun t => t) (fun S F cells hM => hM.own_same fun a ha => hm a fun e => by
     rcases ha with ha | ha
-    · have := ha.cases; rw [e, eF] at this; omega
-    · unfold AreaFC at ha; rw [e, eF] at ha; omega
+    · have := ha.cases; omega
+    · unfold AreaFC at ha; omega) (fun a ha => hm a fun e => ha (.inr (.inr e))) ⟨rfl, rfl⟩ (.refl _ _) rfl (fun _ _ q => q) (fun _ _ q => q) { hCo with }
 
-/-- What the word of a budget says. -/
-theorem burnW_zero {w : Option Nat} (hw : ∀ k, w = some k → k < 2 ^ 63) : burnW w = 0 ↔ w = some 0 := by
-  cases w with
-  | none => exact ⟨fun q => absurd q (by decide), fun q => nomatch q⟩
-  | some k =>
-    have := hw k rfl
-    constructor
-    · intro q
-      have q := congrArg BitVec.toNat (show BitVec.ofNat 64 k = 0 from q)
-      rw [BitVec.toNat_ofNat, show (0 : W).toNat = 0 from rfl] at q
-      rw [show k = 0 by omega]
-    · intro q; cases q; rfl
-theorem burnW_none {w : Option Nat} (hw : ∀ k, w = some k → k < 2 ^ 63) : burnW w = 18446744073709551615 ↔ w = none := by
-  cases w with
-  | none => exact ⟨fun _ => rfl, fun _ => rfl⟩
-  | some k =>
-    have := hw k rfl
-    refine ⟨fun q => ?_, fun q => nomatch q⟩
-    have q := congrArg BitVec.toNat (show BitVec.ofNat 64 k = 18446744073709551615 from q)
-    rw [BitVec.toNat_ofNat, show (18446744073709551615 : W).toNat = 18446744073709551615 from rfl] at q; omega
-theorem burnW_pred {j : Nat} (h : j + 1 < 2 ^ 63) : burnW (some (j + 1)) - 1 = burnW (some j) := BitVec.eq_of_toNat_eq (by
-  show (BitVec.ofNat 64 (j + 1) - 1).toNat = (BitVec.ofNat 64 j).toNat
-  rw [BitVec.toNat_sub, BitVec.toNat_ofNat, BitVec.toNat_ofNat, show (1 : W).toNat = 1 from rfl]; omega)
+/-- A budget cell is read, and written. -/
+theorem fuel_dom (hV : EnvN L) {a : W} (ha : FuelA a) (h8 : a.toNat % 8 = 0) : C.dom a = true := hV.reg.glob _ h8 (by omega) (by omega)
+theorem EPre.fuelRd (hV : EnvN L) {a : W} (ha : FuelA a) (h8 : a.toNat % 8 = 0) (m : W → W) : ld64 C m a = some (m a) := by
+  rw [ld64, ite_eq_left (fuel_dom hV ha h8)]
+theorem EPre.fuelW (hV : EnvN L) (h : EPre L T nn ty b s I fs) {a : W} (ha : FuelA a) (h8 : a.toNat % 8 = 0) (w : W) :
+    st64 C s.mem a w = some (upd1 s.mem a w) ∧ EStep L T nn ty b s.mem s.ffi I fs ty { s with mem := upd1 s.mem a w } I fs :=
+  ⟨(st64_upd1 C s.mem a _).trans (ite_eq_left (fuel_dom hV ha h8)), h.fuelAll hV fun _ q => upd1_ne _ _ fun e => q (e ▸ ha)⟩
 
 end
 
 /-! ### The model's side -/
 
 section
-variable {α : Type} {fs fs' : NM.L2.State} {c : Nat × Nat → K α} {r : α}
-theorem runs_round_none (h : fs.c.t.burn = none) : Runs (fun _ => NM.L2.round2) fs true fs := ⟨0, [], fun _ _ _ => by show NM.L2.round2 fs = _; unfold NM.L2.round2; rw [h]⟩
-theorem runs_round_zero (h : fs.c.t.burn = some 0) : Runs (fun _ => NM.L2.round2) fs false fs := ⟨0, [], fun _ _ _ => by show NM.L2.round2 fs = _; unfold NM.L2.round2; rw [h]⟩
-theorem runs_round_succ {j : Nat} (h : fs.c.t.burn = some (j + 1)) : Runs (fun _ => NM.L2.round2) fs true (setT (fun t => { t with burn := some j }) fs) :=
-  ⟨0, [], fun _ _ _ => by show NM.L2.round2 fs = _; unfold NM.L2.round2; rw [h]⟩
-theorem runs_spent (fs : NM.L2.State) : Runs (fun _ => NM.L2.spent2) fs (decide (fs.c.t.burn = some 0)) fs := ⟨0, [], fun _ _ _ => rfl⟩
-theorem runs_withBurn {w : Option Nat} (h : Runs c (setT (fun t => { t with burn := w }) fs) r fs') :
-    Runs (fun i => NM.L2.withBurn2 w (c i)) fs r (setT (fun t => { t with burn := fs.c.t.burn }) fs') := by
-  obtain ⟨N, seg, h⟩ := h
-  refine ⟨N, seg, fun i h1 h2 => ?_⟩
-  show NM.L2.withBurn2 w (c i) fs = _
-  unfold NM.L2.withBurn2; rw [h i h1 h2]
-theorem runs_attempt_none {c : Nat × Nat → K Bool} {r : Bool} (hb : fs.c.t.burn = none) (h : Runs c (setT (fun t => { t with burn := some NM.attemptRounds }) fs) r fs') :
-    Runs (fun i => NM.L2.attempt2 (c i)) fs r (setT (fun t => { t with burn := none }) fs') := by
-  have q := runs_withBurn h
-  rw [hb] at q
-  exact q.eq fun i => by unfold NM.L2.attempt2; rw [hb]
-theorem runs_attempt_some {c : Nat × Nat → K Bool} {r : Bool} (hb : fs.c.t.burn ≠ none) (h : Runs c fs r fs') : Runs (fun i => NM.L2.attempt2 (c i)) fs r fs' :=
-  h.eq fun i => by
-    unfold NM.L2.attempt2
-    cases e : fs.c.t.burn with
-    | none => exact absurd e hb
-    | some _ => rfl
-theorem runs_outside_none {c : Nat × Nat → K Bool} {r : Bool} (hb : fs.c.t.burn = none) (h : Runs c fs r fs') : Runs (fun i => NM.L2.outside2 (c i)) fs r fs' :=
-  h.eq fun i => by unfold NM.L2.outside2; rw [hb]
-theorem runs_outside_some {c : Nat × Nat → K Bool} (hb : fs.c.t.burn ≠ none) : Runs (fun i => NM.L2.outside2 (c i)) fs false fs := ⟨0, [], fun i _ _ => by
-  show NM.L2.outside2 (c i) fs = _
-  unfold NM.L2.outside2
-  cases e : fs.c.t.burn with
-  | none => exact absurd e hb
-  | some _ => rfl⟩
-/-- An attempt that calls nothing. -/
-theorem runs_attempt_id {c : Nat × Nat → K Bool} {r : Bool} (h : ∀ w, Runs c (setT (fun t => { t with burn := w }) fs) r (setT (fun t => { t with burn := w }) fs)) : Runs (fun i => NM.L2.attempt2 (c i)) fs r fs := by
-  by_cases hb : fs.c.t.burn = none
-  · have q := runs_attempt_none hb (h _)
-    have e : setT (fun t => { t with burn := none }) (setT (fun t => { t with burn := some NM.attemptRounds }) fs) = fs := by
-      show { fs with c := { fs.c with t := { fs.c.t with burn := none } } } = fs
-      rw [← hb]
-    rwa [e] at q
-  · exact runs_attempt_some hb (h fs.c.t.burn)
-end
-
-section
 variable {ops : AtomOps} {io : InstOps} {Sx : Nat → NM.L2.Steps} {fs fs1 fs2 fs3 : NM.L2.State} {v r : Nat}
 
 theorem runs_unf_no (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (h : NM.L2.unfRow fs (rowD fs (NM.L2.headArgs2 fs v).1) = false) : Runs (unfR ops Sx v) fs none fs := by
-  refine ⟨0, [], fun i _ _ => ?_⟩
+  refine (Runs.mk0 (0) [] (fun i _ _ _ => ?_))
   unfold unfR
   rw [hSu]; unfold NM.L2.unf2
   rw [read_bind, h]; rfl
@@ -242,8 +156,8 @@ theorem runs_unf_yes (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (h : NM.L2.unfRow fs
 
 theorem runs_unf_memo (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (h : NM.L2.unfRow fs (rowD fs (NM.L2.headArgs2 fs v).1) = true)
     (ha : NM.assoc v fs.c.t.red = some r) : Runs (unfR ops Sx v) fs (some r) fs := by
-  refine runs_unf_yes hSu h ⟨0, [], fun i _ _ => ?_⟩
-  show NM.L2.memo2 _ _ _ fs = _
+  refine runs_unf_yes hSu h (Runs.mk0 (0) [] (fun i _ _ _ => ?_))
+  show NM.L2.memo2 _ _ _ fs _ = _
   unfold NM.L2.memo2 NM.L2.getRed2
   rw [read_bind, ha]; rfl
 
@@ -252,7 +166,7 @@ theorem runs_unf_new (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (h : NM.L2.unfRow fs
     (h2 : Runs (fun i => (Sx i.1).delta v) fs p fs2) (h3 : Runs (fun i => applyAll2 ops (Sx i.1) i.2 p.1 p.2) fs2 r fs3) :
     Runs (unfR ops Sx v) fs (some r) (setT (fun t => { t with red := (v, r) :: t.red }) fs3) := by
   have q : Runs (fun _ => NM.L2.putRed2 v r >>= fun _ => (Pure.pure r : K Nat)) fs3 r (setT (fun t => { t with red := (v, r) :: t.red }) fs3) :=
-    Runs.bind (a := ()) (g := fun _ _ => (Pure.pure r : K Nat)) ⟨0, [NM.L2.absOrg fs3], fun _ _ _ => rfl⟩ (Runs.pure _ _)
+    Runs.bind (a := ()) (g := fun _ _ => (Pure.pure r : K Nat)) (Runs.mk0 (0) [NM.L2.absOrg fs3] (fun _ _ _ _ => rfl)) (Runs.pure _ _)
   refine runs_unf_yes hSu h (Runs.eq ((h2.bind (g := fun i p => applyAll2 ops (Sx i.1) i.2 p.1 p.2) h3).bind (g := fun _ r => NM.L2.putRed2 v r >>= fun _ => (Pure.pure r : K Nat)) q) fun i => ?_)
   unfold NM.L2.memo2 NM.L2.getRed2
   rw [read_bind, ha]
@@ -271,11 +185,11 @@ theorem runs_delta_new {hd c ls body f : Nat} {as : List Nat} (hh : NM.L2.headAr
   refine Runs.eq (k := fun i => NM.L2.K.lift (NM.L2.rootFrame io (fs.ct c).lps ls) >>= fun fr => NM.L2.K.hook (NM.L2.eval ops true i.1 (fs.ct c).val fr) >>= fun body =>
     NM.L2.putUnf2 hd body >>= fun _ => (Pure.pure (body, as) : K _)) ?_ fun i => ?_
   · refine Runs.bind (a := f) (fs1 := fs1) (g := fun i fr => NM.L2.K.hook (NM.L2.eval ops true i.1 (fs.ct c).val fr) >>= fun body =>
-      NM.L2.putUnf2 hd body >>= fun _ => (Pure.pure (body, as) : K _)) ⟨0, [], fun _ _ _ => ?_⟩ ?_
-    · show NM.L2.K.lift _ _ = _
+      NM.L2.putUnf2 hd body >>= fun _ => (Pure.pure (body, as) : K _)) (Runs.mk0 (0) [] (fun _ _ _ _ => ?_)) ?_
+    · show NM.L2.K.lift _ _ _ = _
       unfold NM.L2.K.lift; rw [h1]
     · refine Runs.bind (g := fun _ body => NM.L2.putUnf2 hd body >>= fun _ => (Pure.pure (body, as) : K _)) (runs_hook (k := fun k => NM.L2.eval ops true k (fs.ct c).val f) h2.choose_spec) ?_
-      exact Runs.bind (a := ()) (g := fun _ _ => (Pure.pure (body, as) : K _)) ⟨0, [], fun _ _ _ => rfl⟩ (Runs.pure _ _)
+      exact Runs.bind (a := ()) (g := fun _ _ => (Pure.pure (body, as) : K _)) (Runs.mk0 (0) [] (fun _ _ _ _ => rfl)) (Runs.pure _ _)
   · unfold NM.L2.delta2
     rw [read_bind]
     simp only [hh, hr, ha]
@@ -392,7 +306,7 @@ set_option maxHeartbeats 2000000 in
 theorem unfold_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hio : io.OK) (hV : EnvN L)
     (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
     (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (hSd : ∀ k, (Sx k).delta = NM.L2.delta2 ops io k)
-    (hB : ProbeOk L T nn) (hCt : CtRd L T nn) (hDf : DefRd L T nn IP) (hIn : InstAt L io IP)
+    (hCt : CtRd L T nn) (hDf : DefRd L T nn IP) (hIn : InstAt L io IP)
     {N : Nat} (hW : WhAt L T Sx nn N) (hN : s.clock ≤ N) (h : EPre L T nn ty b s I fs) {v : Nat} (hv : VOK fs v) :
     wp (Nm.l_unfold C (I.V v)) (OptRes L T nn ty b s I fs (unfR ops Sx v)) X s := by
   obtain ⟨hd, t, hh, hhd, ht, hw⟩ := h.headArgs hv
@@ -504,12 +418,11 @@ theorem unfold_wp (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hio : io.OK)
 theorem unf_at (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (hio : io.OK) (hV : EnvN L)
     (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
     (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (hSd : ∀ k, (Sx k).delta = NM.L2.delta2 ops io k)
-    (hB : ProbeOk L T nn) (hCt : CtRd L T nn) (hDf : DefRd L T nn IP) (hIn : InstAt L io IP) (N : Nat) (hW : WhAt L T Sx nn N) : UnfAt L T Sx nn N :=
-  fun _ _ _ _ _ _ hN h hv => unfold_wp hctx hops hio hV hE hSu hSd hB hCt hDf hIn hW (Nat.le_of_lt hN) h hv.1
+    (hCt : CtRd L T nn) (hDf : DefRd L T nn IP) (hIn : InstAt L io IP) (N : Nat) (hW : WhAt L T Sx nn N) : UnfAt L T Sx nn N :=
+  fun _ _ _ _ _ _ hN h hv => unfold_wp hctx hops hio hV hE hSu hSd hCt hDf hIn hW (Nat.le_of_lt hN) h hv.1
 
 end
 end ConPanqueque.Lift.Stores
-#print axioms ConPanqueque.Lift.Stores.EPre.setBurn
 #print axioms ConPanqueque.Lift.Stores.EPre.putUnf
 #print axioms ConPanqueque.Lift.Stores.EPre.putRed
 #print axioms ConPanqueque.Lift.Stores.inst_eng

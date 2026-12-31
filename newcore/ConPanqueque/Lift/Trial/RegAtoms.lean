@@ -76,7 +76,7 @@ theorem BigC.kept {C : Ctx} {m m' : W → W} {N keep : Nat} {off : Nat → Nat} 
   refine ⟨N', by omega, n2, h1, fun i i1 i2 k x hx => ?_, fun i i1 i2 => h.sz i i1 (by omega), fun i j i1 i2 j1 j2 => h.dis i j i1 (by omega) j1 (by omega)⟩
   obtain ⟨y1, y2⟩ := h.el i i1 (by omega) k x hx
   have hl := (List.getElem?_eq_some_iff.mp hx).1
-  have s1 : off (i + 1) = off i + (L i).length := h1.step i i1 i2
+  have s1 : off (i + 1) = off i + ((L i).length + 1) / 2 * 2 := h1.step i i1 i2
   have s2 := off_mono h1.step (N' - (i + 1)) (i + 1) (by omega) (by omega)
   rw [show i + 1 + (N' - (i + 1)) = N' by omega] at s2
   have hp := h1.pool
@@ -93,9 +93,10 @@ theorem regOwn_num {q : W} (h : Region.RegOwn q) : (68719477760 ≤ q.toNat ∧ 
     (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ (148176371712 ≤ q.toNat ∧ q.toNat < 148178599936) ∨
     (68719481024 ≤ q.toNat ∧ q.toNat < 68719481152) ∨ (68719481216 ≤ q.toNat ∧ q.toNat < 68719481408) ∨ (68719481472 ≤ q.toNat ∧ q.toNat < 68719481984) ∨
     (68719483904 ≤ q.toNat ∧ q.toNat < 68719483968) ∨ (167503724544 ≤ q.toNat ∧ q.toNat < 171798691840) ∨ (181732900864 ≤ q.toNat ∧ q.toNat < 188175351808) ∨
-    (196765286400 ≤ q.toNat ∧ q.toNat < 224145702912) := by
+    (196765286400 ≤ q.toNat ∧ q.toNat < 224145702912) ∨ q.toNat = 68719479296 := by
+  have e8 : Region.MP.toNat = 68719479296 := rfl
   obtain ⟨o1, o2, o3⟩ := Region.own4_lt (a := q)
-  rcases h with h | h | h | h | h | h | h | h
+  rcases h with (h | h | h | h | h | h | h | h) | h
   · unfold Region.isCtr at h; omega
   · subst h; exact .inl (by decide)
   · unfold Region.isRow at h; omega
@@ -104,6 +105,7 @@ theorem regOwn_num {q : W} (h : Region.RegOwn q) : (68719477760 ≤ q.toNat ∧ 
   · have := o2 h; omega
   · have := o3 h; omega
   · have := Region.allTabs_own h; omega
+  · subst h; omega
 
 /-- What the level store and the blobs keep in a reset. -/
 theorem atom_sep {q : W} (h : LvOwn q ∨ LsOwn q ∨ IOwn q ∨ BlOwn q) : ¬ Region.RegOwn q ∧ ¬ BigOwn q := by

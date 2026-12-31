@@ -1,5 +1,6 @@
 import ConPanqueque.NM.S.WhnfSteps
 import ConPanqueque.NM.S.State
+import ConPanqueque.NM.S.Mach
 
 /-!
 # NM/S/Whnf: weak-head reduction of the stateful machine, with its memos
@@ -56,6 +57,39 @@ theorem memo_spec {σ α : Type} {I : σ → Prop} {get : M σ (Option α)} {put
     exact Triple.pure (hrow r (ho r rfl) d hd)
   · refine Triple.bind (Triple.all (hc d hd) hc) fun r hr => ?_
     exact Triple.bind (hput r (hmk r hr.2)) fun _ _ => Triple.pure hr.1
+
+/-- **`memo` with a short cut**: at a miss `mc` is asked first; its answer is stored unless an entry
+was made meanwhile. -/
+def memoM {σ α : Type} (get : M σ (Option α)) (put : α → M σ Unit) (mc : M σ (Option α)) (c : M σ α) : M σ α :=
+  get >>= fun o =>
+    match o with
+    | some r => pure r
+    | none => mc >>= fun o =>
+      match o with
+      | some r => memo get put (pure r)
+      | none => c >>= fun r => put r >>= fun _ => pure r
+
+theorem memoM_spec {σ α : Type} {I : σ → Prop} {get : M σ (Option α)} {put : α → M σ Unit}
+    {mc : M σ (Option α)} {c : M σ α} {Row : α → Prop} {Pd : Nat → Prop} {Q : Nat → α → Prop}
+    (hget : Triple I get fun o => ∀ r, o = some r → Row r)
+    (hput : ∀ r, Row r → Triple I (put r) fun _ => True)
+    (hrow : ∀ r, Row r → ∀ d, Pd d → Q d r)
+    (hmk : ∀ r, (∀ d, Pd d → Q d r) → Row r)
+    (hm : ∀ d, Pd d → Triple I mc fun o => ∀ r, o = some r → Q d r)
+    (hc : ∀ d, Pd d → Triple I c (Q d)) {d : Nat} (hd : Pd d) :
+    Triple I (memoM get put mc c) (Q d) := by
+  unfold memoM
+  refine Triple.bind hget fun o ho => ?_
+  split
+  · rename_i r
+    exact Triple.pure (hrow r (ho r rfl) d hd)
+  · refine Triple.bind (Triple.all (hm d hd) hm) fun o' ho' => ?_
+    split
+    · rename_i r
+      have hr : Row r := hmk r fun d' hd' => ho'.2 d' hd' r rfl
+      exact memo_spec hget hput hrow hmk (fun d' hd' => Triple.pure (hrow r hr d' hd')) hd
+    · refine Triple.bind (Triple.all (hc d hd) hc) fun r hr => ?_
+      exact Triple.bind (hput r (hmk r hr.2)) fun _ _ => Triple.pure hr.1
 
 /-- **`memo` with a second look**: an entry that `c` has stored for the same key stays. -/
 def memoF {σ α : Type} (get : M σ (Option α)) (put : α → M σ Unit) (c : M σ α) : M σ α :=
@@ -147,7 +181,7 @@ def whnfS : Nat → Val → M St Val
   | n + 1, v =>
     if v.whnfTag then pure v
     else
-      memo (getW v) (putW P v)
+      memoM (getW v) (putW P v) (machS P env (whnfS n) v)
         (whnfCoreS n false v >>= fun e1 =>
           if e1 ≠ v then whnfS n e1
           else
@@ -272,10 +306,10 @@ theorem machineS_sound (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
       rw [whnfS]
       split
       · exact Triple.pure ⟨redAt_refl _ _ _, hv⟩
-      refine memo_spec (Row := RedRowS env m.M v) (Pd := fun d => v.GoodAt env d)
+      refine memoM_spec (Row := RedRowS env m.M v) (Pd := fun d => v.GoodAt env d)
         (Q := fun d r => RedAt m.M d v.rb r.rb ∧ r.GoodAt env d) (getW_spec v)
         (fun r hr => putW_spec hr) (fun r hr => (redRow_iff hv).mp hr)
-        (fun r hr => (redRow_iff hv).mpr hr) (fun d hv => ?_) hv
+        (fun r hr => (redRow_iff hv).mpr hr) (fun d hv => machS_sound m hin ihH hv) (fun d hv => ?_) hv
       refine Triple.bind (ihW d false v hv) fun e1 ⟨h1, h2⟩ => ?_
       split
       · exact (ihH d e1 h2).mono fun r ⟨h3, h4⟩ => ⟨h1.trans h3, h4⟩

@@ -123,11 +123,9 @@ theorem EPre.putDomT (hV : EnvN L) (h : EPre L T nn ty b s I fs) {r n f : Nat} (
   obtain ⟨a2, a3, a4, -⟩ := hMa.st.taux h0
   have hn := colA_nat (i := I.T n f) (by omega) 1
   have r3 := align8_toNat (colA 1 (I.T n f))
-  have eF : GFUEL.toNat = 68719477800 := rfl
   have hne : ∀ a, ¬ MemoA a → m' a = s.mem a := fun a ha => u3 a fun q => ha (by rw [q]; unfold MemoA; omega)
-  have hf : m' GFUEL = s.mem GFUEL := u3 _ (ne_of_toNat (by omega))
   refine ⟨m', u1, h.tabs hV (fun t => { t with dom := (.lamTy n f, r) :: t.dom }) (fun S F cells q => ?_) hne ⟨rfl, rfl⟩
-    ⟨rfl, fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ => rfl, fun _ _ _ _ => rfl⟩ rfl (fun _ _ q => q) (fun _ _ q => q) { hCo with
+    ⟨rfl, fun _ _ _ _ _ _ => rfl, fun _ _ _ _ _ => rfl, fun _ _ _ _ => rfl, rfl⟩ rfl (fun _ _ q => q) (fun _ _ q => q) { hCo with
       zero := hCo.zero
       dom := fun v n' f' h1 => by
         show ty.col 1 v = optW I.V (NM.assoc (T2.val v) ((T2.lamTy n f, r) :: fs.c.t.dom))
@@ -147,8 +145,7 @@ theorem EPre.putDomT (hV : EnvN L) (h : EPre L T nn ty b s I fs) {r n f : Nat} (
         · obtain ⟨rfl, rfl⟩ := T2.lamTy.inj e; exact h0
         · exact hCo.rlam p hp n' f' e
       fixC := fun k y hy => (hCo.fixC k y hy).imp id id
-      fixW := fun k y hy => (hCo.fixW k y hy).imp id id
-      burn := fuel_congr hf hCo.burn } ?_⟩
+      fixW := fun k y hy => (hCo.fixW k y hy).imp id id } ?_⟩
   · obtain ⟨m2, f1, f2, -⟩ := q.putColT h0 (h.vlt hr)
     obtain rfl := Option.some.inj (f1.symm.trans u1)
     exact f2

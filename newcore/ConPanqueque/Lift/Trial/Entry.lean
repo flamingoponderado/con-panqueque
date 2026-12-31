@@ -48,24 +48,24 @@ theorem knotP_lvl (j : Nat) {n n' : Nat} (hn : n ≤ n') : (∀ v, towP slot cmp
   exact ⟨q.1, q.2.2⟩
 
 theorem ckInf_up {a : Nat} {fs fs' : State} {t : T2} (h : Runs (fun i => dropP2 (towP slot cmp i) a) fs t fs') : Runs (fun i => ckInf slot cmp i a) fs t fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  refine ⟨N + 1, seg, fun (k, n) hk _ => ?_⟩
+  obtain ⟨N, seg, mh, mhl, h⟩ := h
+  refine ⟨N + 1, seg, mh, mhl, fun (k, n) hk _ t => ?_⟩
   have hk : N + 1 ≤ k := hk
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-  have q := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega)
+  have q := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega) t
   have hw := Mono.kbind_le ((knotP_lvl slot cmp j (Nat.le_refl j)).1 a) fun p : T2 × Pend2 => Mono.Up.refl (Pure.pure p.1 : K T2)
-  rcases hw.at_ fs with e | e
+  rcases hw.at_ fs _ with e | e
   · exact absurd (q.symm.trans e) (by simp)
   · exact e.symm.trans q
 
 theorem ckChk_up {t : T2} {d : Nat} {fs fs' : State} {r : Bool} (h : Runs (fun i => towCk slot cmp i t d) fs r fs') : Runs (fun i => ckChk slot cmp i t d) fs r fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  refine ⟨N + 1, seg, fun (k, n) hk _ => ?_⟩
+  obtain ⟨N, seg, mh, mhl, h⟩ := h
+  refine ⟨N + 1, seg, mh, mhl, fun (k, n) hk _ u => ?_⟩
   have hk : N + 1 ≤ k := hk
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-  have q := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega)
+  have q := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega) u
   have hw := (knotP_lvl slot cmp j (Nat.le_succ j)).2 t d
-  rcases hw.at_ fs with e | e
+  rcases hw.at_ fs _ with e | e
   · exact absurd (q.symm.trans e) (by simp)
   · exact e.symm.trans q
 end
@@ -86,7 +86,7 @@ include H K
 theorem conv_wp (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) ((Tw i ch).withLsp c) nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) :
     wp (Fd C Nm.prog (nm [99, 111, 110, 118]) [I.V u, I.V v]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) ((Tw i ch).withLsp c) nn ty b s.mem s.ffi I fs
       (fun r fs' _ => Runs (fun i => (towO (lvlOps slot) (lvlInst slot) litOps lvlLo cmp i).conv u v) fs r fs' ∧ (x = 0 ↔ r = false)) s') X s := by
-  exact (K.convB H i hN h hu hv).imp (fun _ _ q => ERes.imp q fun _ _ _ ⟨⟨_, a1, e⟩, a2⟩ => ⟨e ▸ towC_up slot cmp a1, a2 ▸ bw_zero⟩) fun _ _ _ e => e
+  exact (K.convB H i hN h hu hv).imp (fun _ _ q => ERes.imp q fun _ _ _ ⟨a1, a2⟩ => ⟨towC_up slot cmp a1, a2 ▸ bw_zero⟩) fun _ _ _ e => e
 
 theorem conv_ty_wp (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) ((Tw i ch).withLsp c) nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) :
     wp (Fd C Nm.prog (nm [99, 111, 110, 118, 95, 116, 121]) [I.V u, I.V v]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) ((Tw i ch).withLsp c) nn ty b s.mem s.ffi I fs
@@ -141,18 +141,19 @@ theorem cvK_all {Tb : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {Tf : List 
     (hR : ∀ l c ch, ch = 0 ∨ ch = 1 → RAt (lvlSvc hctx hD hX slot S) (((Tb ch).withSip l).withLsp c) cmp nn M) (hI : ∀ l c, IAt (lvlSvc hctx hD hX slot S) (((Tb 1).withSip l).withLsp c) cmp nn M) :
     ∀ N, N ≤ M → CvK hctx hD hX slot S cmp (fun l ch => (Tb ch).withSip l) nn N
   | 0, h0 => ⟨fun l c ch h01 => (hR l c ch h01).mono h0, fun l c => (hI l c).mono h0, fun _ => FAt.zero, fun _ _ _ _ _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _),
-      fun _ _ _ _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ => PrfB.zero⟩
+      fun _ _ _ _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ _ _ _ _ _ _ _ hl => absurd hl (Nat.not_lt_zero _), fun _ _ _ _ => PrfB.zero⟩
   | N + 1, hN => by
     have K := cvK_all H hF hG hR hI N (Nat.le_of_succ_le hN)
-    exact ⟨fun l c ch h01 => (hR l c ch h01).mono hN, fun l c => (hI l c).mono hN, fun l => f_succ H K l, fun l c => cv_succ H hF hG K l c, fun l c => cu_succ H K l c, fun l c => lz_succ H K l c,
+    exact ⟨fun l c ch h01 => (hR l c ch h01).mono hN, fun l c => (hI l c).mono hN, fun l => f_succ H K l, fun l c => cv_succ H hF hG K l c, fun l c => cu_succ H K l c, fun l c => lz_succ H K l c, fun l c => pj_succ H K l c,
       fun l c ch h01 => pf_succ H K l c ch h01⟩
 
 /-- **The engine**: reduction, inference, conversion are the model's, at every fuel. -/
 theorem engine {Tb : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {Tf : List (Nat × Nat) → List Ent → RestSvc σ (lvlSvc hctx hD hX slot S).A}
-    (H : CvTabs hctx hD hX slot S Lp Rl cmp Tf (fun l ch => (Tb ch).withSip l) nn) (hF : SipFree (Tb 0)) (hG : ∀ {g m φ I fs}, (Tb 0).J g m φ I fs → ld64 C m 68719477808 = some 0) (N : Nat) :
+    (H : CvTabs hctx hD hX slot S Lp Rl cmp Tf (fun l ch => (Tb ch).withSip l) nn) (hF : SipFree (Tb 0)) (hG : ∀ {g m φ I fs}, (Tb 0).J g m φ I fs → ld64 C m 68719477808 = some 0)
+    (hMw : ∀ l ch c, ch = 0 ∨ ch = 1 → MAt (lvlSvc hctx hD hX slot S) (((Tb ch).withSip l).withLsp c) cmp nn) (N : Nat) :
     CvK hctx hD hX slot S cmp (fun l ch => (Tb ch).withSip l) nn N := by
-  have q := infer_tower (ι := List (Nat × Nat) × Lsp) (Tf := fun i ch => ((Tb ch).withSip i.1).withLsp i.2) H.cmpOK H.err1 H.env (fun i => (H.ty i.1).withLsp) H.domB H.domBl H.domS (fun i ch _ => H.probe i.1 ch i.2)
-    (fun i ch _ => H.ct i.1 ch i.2) (fun i ch _ => H.leq i.1 ch i.2) (fun i ch _ => H.ar i.1 ch i.2) (fun i ch _ => H.cls i.1 ch i.2) (fun i ch _ => H.cfg i.1 ch i.2)
+  have q := infer_tower (ι := List (Nat × Nat) × Lsp) (Tf := fun i ch => ((Tb ch).withSip i.1).withLsp i.2) H.cmpOK H.err1 H.env (fun i => (H.ty i.1).withLsp) H.domB H.domBl H.domS
+    (fun i ch _ => H.ct i.1 ch i.2) (fun i ch _ => H.leq i.1 ch i.2) (fun i ch _ => H.ar i.1 ch i.2) (fun i ch _ => H.cls i.1 ch i.2) (fun i ch _ => H.cfg i.1 ch i.2) (fun i ch h01 => hMw i.1 ch i.2 h01)
     (fun N hR hI i ch h01 => jAt_of H (cvK_all H hF hG (fun l c ch h01 => hR (l, c) ch h01) (fun l c => hI (l, c)) N (Nat.le_refl _)) i.1 i.2 ch h01) N
   exact cvK_all H hF hG (fun l c ch h01 => q.1 (l, c) ch h01) (fun l c => q.2 (l, c)) N (Nat.le_refl _)
 end

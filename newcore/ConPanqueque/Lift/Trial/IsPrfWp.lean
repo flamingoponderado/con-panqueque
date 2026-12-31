@@ -42,8 +42,8 @@ theorem fast_class_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
   refine ((fstAt hctx (lvlOps_ok slot) (lvlInst_ok slot) (lvlOps_stb slot) hcmp hV hcAt_lvl (zclAt_lvl hcmp) (neverAt_lvl hctx hD hX slot S) hT.rd hT.genRd hT.bodRd
     (instAt_lvl hctx hD hX hX1 slot S _) hC (s.clock + 1)).1 ty b s I fs v (Nat.lt_succ_self _) h (hA _ _ _ _ _ h.tab) hv).imp (fun x s' q => ?_) fun _ _ _ q => q
   obtain ⟨r, fs', I', ty', ⟨q1, rfl⟩, q2⟩ := q
-  refine ⟨r, fs', I', ty', ⟨⟨0, [], fun i _ _ => ?_⟩, rfl⟩, q2⟩
-  show K.lift _ fs = _
+  refine ⟨r, fs', I', ty', ⟨(Runs.mk0 (0) [] (fun i _ _ _ => ?_)), rfl⟩, q2⟩
+  show K.lift _ fs _ = _
   unfold NM.L2.K.lift; rw [q1 (v + 1) (Nat.lt_succ_self _)]
 
 /-- What `is_proof` does after the reader. -/

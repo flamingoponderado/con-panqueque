@@ -47,14 +47,13 @@ theorem LspOwn.num {q : W} (h : LspOwn q) : (152471339008 ≤ q.toNat ∧ q.toNa
   · rw [h]; exact .inr rfl
 
 theorem LspOwn.sep {q : W} (h : LspOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) ∧ ¬ AtA q ∧
-    ¬ FcOwn q ∧ q ≠ GFUEL ∧ ¬ AreaCt q ∧ ¬ LeqOwn q ∧ ¬ TyOwn q := by
+    ¬ FcOwn q ∧ ¬ FuelA q ∧ ¬ AreaCt q ∧ ¬ LeqOwn q ∧ ¬ TyOwn q := by
   have n := h.num
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 := GSS_nat; have e6 := GEP_nat
-  refine ⟨?_, fun c => ?_, ?_, fun c => by subst c; omega, fun c => by unfold AreaCt at c; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega⟩
+  refine ⟨?_, fun c => ?_, ?_, fun c => by omega, fun c => by unfold AreaCt at c; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega⟩
   · rintro (c | c | c | c | c | c | c | rfl | rfl)
     · have := c.cases; omega
     · unfold AreaC at c; omega
@@ -71,16 +70,15 @@ theorem LspOwn.sep {q : W} (h : LspOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q 
     · omega
     · unfold T64.Own at c; omega
 
-theorem LspOwn.out {q : W} (h : LspOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL := ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, h.sep.2.2.2.1⟩
+theorem LspOwn.out {q : W} (h : LspOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, h.sep.2.2.2.1⟩
 theorem LspOwn.sub {q : W} (h : LspOwn q) : ¬ SubOwn q := fun c => by have := c.num; have := h.num; omega
 
 theorem _root_.ConPanqueque.Lift.Stores.MemoA.lsp {q : W} (h : MemoA q) (h' : LspOwn q) : False := by
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have := h'.num
   rcases h with h | h | h
   · omega
   · omega
-  · rw [h] at this; omega
+  · omega
 
 theorem LspS.own {c : Lsp} {q : W} (hc : c.n ≤ 33554416) (h1 : 152471339008 ≤ q.toNat) (h2 : q.toNat < 152471339008 + 8 * c.n) : LspOwn q := .inl ⟨h1, by omega⟩
 

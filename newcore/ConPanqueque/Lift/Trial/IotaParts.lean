@@ -228,7 +228,7 @@ theorem fr_build_eng (hV : EnvN L) (h : EPre L T nn ty b s I fs) {i n : Nat} (hi
       · exact (hPv x (List.mem_reverse.mp hx)).2) (NM.L2.trimGoI_noTrail _ _ _) q
     have n3 := NM.L2.internF_c q
     exact ⟨l1, l2, hq.cok.mono hq.wf l1 n3, by rw [n3], _, l3⟩
-  refine (ResG.eng hV.fuel hCo hJ hq.evc hq.top hr ?_).imp ?_
+  refine (ResG.eng hCo hJ hq.evc hq.top hr ?_).imp ?_
   · rintro f fs' I' ⟨q, -⟩
     obtain ⟨c1, c2, c3, c4, -⟩ := facts f fs' q
     exact ⟨c1, c2, c3, c4⟩

@@ -52,7 +52,7 @@ theorem fr_open0_eng (hV : EnvN L) (h : EPre L T nn ty b s I fs) {f n : Nat} {fr
   refine key.imp ?_ fun _ _ _ x => x
   intro x s' hg
   have hP : ∀ x ∈ [0], x < fs.vals.size := fun x hx => by rw [List.mem_singleton.mp hx]; exact NM.L2.lt_of_get hp.wf.v0
-  refine ((EvM.frGot hp.evm hV.sep hp.top hg).eng hV.fuel hCo hJ hp.evc hp.top ?_).imp ?_
+  refine ((EvM.frGot hp.evm hV.sep hp.top hg).eng hCo hJ hp.evc hp.top ?_).imp ?_
   · rintro g fs' I' ⟨q, -⟩
     obtain ⟨c1, c2, -, -, -⟩ := NM.L2.frMake_spec hp.wf he hf hP q
     have c3 := NM.L2.frMake_c q

@@ -83,7 +83,7 @@ theorem wp_msub {s : St σ} {pu pv : W} {N j q : Nat} {O v : List Nat} (hS : Slo
   obtain ⟨t1, t2, t3⟩ := msub_word hc1 hq hxl hyl hb1
   rw [hb]
   obtain ⟨m', g1, g2⟩ := hA.set hS (by rw [ho.len]; exact hN) (j := j + k) (by rw [ho.len]; omega) (nw y - (c + nw q * nw x &&& 4294967295) - b)
-  refine wp_ev (a := nw x) (by exact (hA.out hS hv av).rd hx) (wp_ev (a := nw y) (by rw [off4_add]; exact hA.rd hy) (wp_upd (m := m') (by rw [off4_add]; exact g1)
+  refine wp_ev (a := nw x) (by exact (hA.out hS hv av).rd hx) (wp_ev (a := nw y) (by rw [at_at]; exact hA.rd hy) (wp_upd (m := m') (by rw [at_at]; exact g1)
     (wp_pure ⟨((nw y - (c + nw q * nw x &&& 4294967295) - b) >>> (63 : Nat), (c + nw q * nw x) >>> (32 : Nat)), by rw [off4_succ], e1, t2, t1, _, g2, (ho.mono (Nat.le_succ k)).set (Nat.lt_succ_self k) _, ?_⟩)))
   rw [seg_set (by rw [ho.len]; omega), val_snoc, seg_len (by rw [ho.len]; omega), seg_succ hy0, val_take_succ hx, two_pow32]
   exact msub_step hval t3
@@ -115,7 +115,7 @@ theorem wp_addb {s : St σ} {pu pv : W} {N j : Nat} {O v : List Nat} (hS : Slot 
   have t := add3 (c := c) (by omega) hyl hxl
   rw [hb]
   obtain ⟨m', g1, g2⟩ := hA.set hS (by rw [ho.len]; exact hN) (j := j + k) (by rw [ho.len]; omega) (c + nw y + nw x)
-  refine wp_ev (a := nw y) (by rw [off4_add]; exact hA.rd hy) (wp_ev (a := nw x) (by exact (hA.out hS hv av).rd hx) (wp_upd (m := m') (by rw [off4_add]; exact g1)
+  refine wp_ev (a := nw y) (by rw [at_at]; exact hA.rd hy) (wp_ev (a := nw x) (by exact (hA.out hS hv av).rd hx) (wp_upd (m := m') (by rw [at_at]; exact g1)
     (wp_pure ⟨(c + nw y + nw x) >>> (32 : Nat), by rw [off4_succ], e1, by rw [shr32, t]; omega, _, g2, (ho.mono (Nat.le_succ k)).set (Nat.lt_succ_self k) _, ?_⟩)))
   rw [seg_set (by rw [ho.len]; omega), val_snoc, seg_len (by rw [ho.len]; omega), seg_succ hy0, val_take_succ hx, two_pow32, shr32]
   exact addb_step hval t rfl
@@ -341,7 +341,7 @@ theorem bg_knuth_wp (hC : Region.Dom C) {s : St σ} {pu pv pq : W} {N na n : Nat
   have eTake : val (O.take (j + 1 + v.length)) = val (O.take j) + 2 ^ (32 * j) * w := by
     rw [hw, show j + 1 + v.length = j + (v.length + 1) by omega]; exact take_seg (by omega)
   simp only [T, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, nw_pred', shl_off4]
-  have ad2 : pu + off4 j + off4 v.length = pu + off4 (j + (n + 2)) := by rw [off4_add, hn]
+  have ad2 : pu + off4 j + off4 v.length = pu + off4 (j + (n + 2)) := by rw [at_at, hn]
   have ad1 : pu + off4 j + off4 v.length - 4 = pu + off4 (j + (n + 1)) := by rw [ad2]; exact sub4 _ _
   have ad0 : pu + off4 j + off4 v.length - 8 = pu + off4 (j + n) := by rw [ad2]; exact sub8 _ _
   refine wp_ev (a := nw u2) (by rw [ad2]; exact h.su.rd hu2) (wp_ev (a := nw u1) (by rw [ad1]; exact h.su.rd hu1) (wp_ev (a := nw u0) (by rw [ad0]; exact h.su.rd hu0) (wp_popS ?_)))
@@ -399,7 +399,7 @@ theorem bg_knuth_wp (hC : Region.Dom C) {s : St σ} {pu pv pq : W} {N na n : Nat
   simp only [R, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ, ← ht']
   obtain ⟨m5, g1, g2⟩ := hA1.set hU (by omega) (j := j + v.length) (by omega) t
   have hts : t.toNat % 2 ^ 32 < 2 ^ 32 := Nat.mod_lt _ (by decide)
-  refine wp_upd (m := m5) (by rw [off4_add]; exact g1) (wp_popS ?_)
+  refine wp_upd (m := m5) (by rw [at_at]; exact g1) (wp_popS ?_)
   have seg1 : (seg O1 j v.length).length = v.length := seg_len (by omega)
   have hs1 := val_lt (l := seg O1 j v.length) ((hA1.src.lim.drop _).take _)
   rw [seg1] at hs1
@@ -440,7 +440,7 @@ theorem bg_knuth_wp (hC : Region.Dom C) {s : St σ} {pu pv pq : W} {N na n : Nat
       have hs3 := val_lt (l := seg O3 j v.length) ((hA3.src.lim.drop _).take _)
       rw [seg_len (by omega)] at hs3
       obtain ⟨p, rfl, hW, hR⟩ := digit1 (Nat.le_of_lt hVn) hsub t2 hts eW0 below hs1 hs3 hadd
-      simp only [R, List.getD_cons_zero, List.getD_cons_succ, off4_add]
+      simp only [R, List.getD_cons_zero, List.getD_cons_succ, at_at]
       obtain ⟨y, hy⟩ := get_of (l := O3) (j := j + v.length) (by omega)
       obtain ⟨m8, g3, g4⟩ := hA3.set hU (by omega) (j := j + v.length) (by omega) (nw y + c2)
       refine wp_ev (a := nw y) (by exact hA3.rd hy) (wp_upd (m := m8) (by exact g3) (wp_pure ⟨t, b, c2, r, p, _, by rw [nw_pred'], f4, g4.src, fun a ha => (g4.same a ha.1).trans (K6 a ha),

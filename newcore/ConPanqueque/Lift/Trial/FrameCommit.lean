@@ -59,7 +59,7 @@ theorem wp_fullF {C : Ctx} {X : MlS → W → St σ → Prop} (hX : ∀ s, X (nm
       rw [hids, hbits, List.length_append, List.length_singleton]; omega
     refine wp_popS (wp_call ((ft_grow_wp (s := St.dec ⟨m9, c0, f0⟩) (r := i) hX hR hfull hf).imp
       ?_ fun _ _ _ hx => wp_throw hx))
-    rintro w ⟨m10, c10, f10⟩ ⟨rfl, hf10, ⟨slots, hR', hS'⟩, hfr⟩
+    rintro w ⟨m10, c10, f10⟩ ⟨rfl, hf10, ⟨B1, slots, -, hR', hS'⟩, hfr⟩
     exact wp_pure (hQ m10 c10 f10 hf10 ⟨_, hR', hS', rfl, hids, rfl, hkey, fun c =>
         Iff.trans (b := IxOwnF (S.push k) c) (ixOwnF_swap rfl rfl rfl) ixOwnF_push⟩
       fun c hc => hfr c fun h => hc (ixOwnF_push.mp h)).1

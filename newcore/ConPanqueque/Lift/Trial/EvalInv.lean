@@ -22,7 +22,7 @@ variable {σ : Type}
 /-- The node rows, their mask words and the wide masks. -/
 def AreaN (a : W) : Prop :=
   (2 ^ 35 ≤ a.toNat ∧ a.toNat < 2 ^ 36) ∨ (2 ^ 33 ≤ a.toNat ∧ a.toNat < 2 ^ 34) ∨
-    (140660178944 ≤ a.toNat ∧ a.toNat < 142807662592)
+    (140660178944 ≤ a.toNat ∧ a.toNat < 142807662592) ∨ (264140488704 ≤ a.toNat ∧ a.toNat < 265214230528)
 /-- The leaf cache. -/
 def AreaL (a : W) : Prop := 148176371712 ≤ a.toNat ∧ a.toNat < 148176371712 + 2 ^ 17
 /-- The constant values. -/
@@ -128,7 +128,7 @@ theorem gen_ne {w g : W} (h : w.toNat < g.toNat) (hg : g.toNat % 2 ^ 32 = 0) : (
 
 /-- The word of constant `c`: its value in this generation, or a word of an older one (older, not just other: the next region needs it). -/
 def KvOK (m : W → W) (I : IdMap) (fs : NM.L2.State) : Prop :=
-  ((m GEP).toNat % 2 ^ 32 = 0 ∧ (m GEP).toNat < 2 ^ 63) ∧ ∀ c, c < 2 ^ 27 →
+  ((m GEP).toNat % 2 ^ 32 = 0 ∧ (m GEP).toNat < 2 ^ 63 ∧ m GEP ≠ 0) ∧ ∀ c, c < 2 ^ 27 →
     (NM.assoc c fs.c.cval = none → (m (KVE c)).toNat < (m GEP).toNat) ∧
     ∀ v, NM.assoc c fs.c.cval = some v → v < fs.vals.size ∧ m (KVE c) = I.V v ||| m GEP
 
@@ -210,7 +210,7 @@ theorem NodeRow.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {nn : Nat} {N : 
     · rcases hM with hM | ⟨a1, a2, a3, a4⟩
       · exact .inl hM
       · refine .inr ⟨a1, a2, ?_, a4⟩
-        rw [ld64, hm _ (.inr (.inr ?_))]
+        rw [ld64, hm _ (.inr (.inr (.inl ?_)))]
         · exact a3
         · have e1 : (140660178944 : W).toNat = 140660178944 := rfl
           refine ⟨?_, a4⟩
@@ -219,9 +219,23 @@ theorem NodeRow.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {nn : Nat} {N : 
             rw [this]; exact Nat.and_le_right
           rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, e1]; omega
 
+/-- The cell of a bound. -/
+theorem wmf_ad (w : W) : (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W).toNat % 4 = 0 ∧ 264140488704 ≤ (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W).toNat := by
+  have q1 : (w >>> (1 : Nat) &&& 536870911 : W).toNat ≤ 536870911 := by rw [BitVec.toNat_and]; exact Nat.and_le_right
+  rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show (264140488704 : W).toNat = 264140488704 from rfl]; omega
+
 theorem NodeRep.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {nn : Nat} {nodes : Array NM.L2.NEnt} (h : NodeRep C m I nn nodes)
     (hr : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32) (hI : I'.N = I.N) (hm : ∀ a, AreaN a → m' a = m a) : NodeRep C m' I' nn nodes := by
-  refine ⟨h.sz, h.cap, hI ▸ h.lo, fun n e hn => ?_, fun n e hn => ?_⟩
+  refine ⟨h.sz, h.cap, hI ▸ h.lo, fun n e hn => ?_, fun n e hn => ?_, fun n e hn ho => ?_, fun n hl => ?_⟩
+  rotate_left 3
+  · obtain ⟨w, h1, h2⟩ := h.rng n hl
+    obtain ⟨-, -, eo⟩ := node_addr (h.lo n hl) (hr n hl)
+    have e12 := eo 12 (by decide)
+    have q := align8_toNat (I.N n <<< (4 : Nat) + 12)
+    have c : (12 : W).toNat = 12 := rfl
+    have l1 := h.lo n hl; have l2 := hr n hl
+    refine ⟨w, ?_, h2⟩
+    rw [hI, ← h1]; exact ld32_congr (by omega) (hm _ (.inl ⟨by omega, by omega⟩))
   all_goals have hl : n < nn := h.sz ▸ (Array.getElem?_eq_some_iff.mp hn).1
   · rw [hI]; exact (h.row n e hn).frame (h.lo n hl) (hr n hl) hI hm
   · obtain ⟨w, h1, h2⟩ := h.ovf n e hn
@@ -230,6 +244,15 @@ theorem NodeRep.frame {C : Ctx} {m m' : W → W} {I I' : IdMap} {nn : Nat} {node
     have e1 : (I.N n <<< (2 : Nat)).toNat = 4 * (I.N n).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
     have q := align8_toNat (I.N n <<< (2 : Nat))
     rw [hI, ← h1]; exact ld32_congr (by omega) (hm _ (by unfold AreaN; omega))
+  · obtain ⟨w, h1, h2, h3⟩ := h.far n e hn ho
+    have l1 := h.lo n hl; have l2 := hr n hl
+    have e1 : (I.N n <<< (2 : Nat)).toNat = 4 * (I.N n).toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
+    have q := align8_toNat (I.N n <<< (2 : Nat))
+    obtain ⟨g1, g2⟩ := wmf_ad w
+    refine ⟨w, by rw [hI, ← h1]; exact ld32_congr (by omega) (hm _ (by unfold AreaN; omega)), ?_, h3⟩
+    generalize (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W) = p at *
+    have q := align8_toNat p
+    rw [← h2]; exact ld32_congr g1 (hm _ (by unfold AreaN; omega))
 
 theorem LCE_toNat {j : Nat} (h : j < 2 ^ 13) : (LCE j).toNat = 148176371712 + 16 * j ∧
     (LCE j + 8).toNat = 148176371712 + 16 * j + 8 := by

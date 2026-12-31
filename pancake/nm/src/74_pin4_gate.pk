@@ -98,7 +98,8 @@ fun pg_charcode(c) {
 // the closed term proof is a proof of the closed statement stmt.  Returns 0 if one of them is not a
 // closed term of the environment without level parameters; a proof of something else declines.
 fun pg_check(stmt, proof) {
-  if proof >+ stmt { fe_ok_sweep(proof); } else { fe_ok_sweep(stmt); }
+  // (no fe_ok_sweep: the nodes of later records may have been read already, and the constant that is being
+  // checked is not there yet)
   var r = pk_term_syn(stmt, 0, 0);
   if r { return 0; }
   r = pk_term_syn(proof, 0, 0);
@@ -350,6 +351,8 @@ fun pg_certs(np) {
   }
   return 1;
 }
+// (behind the at most 120 proofs of a set; rt/ffi.c reads it)
+#define G_PN_WANT (PG_PR + 504)
 // one pin set of [checkDivModPinLoop] (mode 0), [checkStrCertLoop] (mode 1), [checkOfListLoop]
 // (mode 2 String.ofList, mode 3 Char.ofNat): the guard (divModPinGuard && divModCertsGuard /
 // strPinGuard / ofListPinGuard), then checkDivModPinAt / checkStrCertsAt / checkOfListCertsAt.
@@ -378,6 +381,8 @@ fun pg_set(t, mode, v) {
   if (mode == 1) | (mode == 2) {
     if (CVAL(ld64 P_UTF8ENC)) != pin { return 0; }
   }
+  // (a set without proofs: it proves nothing, but with them it might; the runtime then takes the file that has them)
+  if np == 0 { st G_PN_WANT, 1; }
   return pg_certs(np);
 }
 // the loop over the pin sets, newest first; slot = the operation's slot.  Returns 1 if a set passes.

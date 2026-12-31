@@ -92,14 +92,14 @@ structure Rdy (C : Ctx) (A : Atoms) (env : Env) (cnt : Nat) (ps : Nat → List W
   ra : ld32 C s2.mem (110595407872 + a <<< (2 : Nat)) = some (nw ib)
 
 /-- After the mask: what is needed for the parameter sets. -/
-theorem Mid.rdy (hA : DomAll C) {s s1 s2 : St σ} (h : NdM C s.mem A env cnt ps n P sl hn) (c27 : cnt < 2 ^ 27) {ky : W × W} {ix i k : Nat} {a b c' fl M : W} {r : Nat} (hm : Mid C s.mem s1.mem sl cnt hn ky ix i k a b c' fl r) (hφ : SameF s.ffi s1.ffi)
-    (hM : MRes C (nw (2 ^ 31 + cnt)) M s1 s2) {F E : Expr} {f e : W} (hF : Den C s.mem A (2 ^ 31 + cnt) f F) (hE : Den C s.mem A (2 ^ 31 + cnt) e E) {k1 k2 i1 i2 : Nat} {l1 l2 M1 M2 c1 c2 : W} (pf : Part C s.mem A env ps n f F k1 l1 M1 i1 c1)
-    (pe : Part C s.mem A env ps n e E k2 l2 M2 i2 c2) : Rdy C A env cnt ps n P f e s s2 i1 i2 := by
+theorem Mid.rdy (hA : DomAll C) {s s1 s2 : St σ} (h : NdM C s.mem A env cnt ps n P sl hn) (c27 : cnt < 2 ^ 27) {ky : W × W} {ix i k : Nat} {a b c' fl M Fr : W} {r : Nat} (hm : Mid C s.mem s1.mem sl cnt hn ky ix i k a b c' fl r) (hφ : SameF s.ffi s1.ffi)
+    (hM : MRes C (nw (2 ^ 31 + cnt)) M Fr s1 s2) {F E : Expr} {f e : W} (hF : Den C s.mem A (2 ^ 31 + cnt) f F) (hE : Den C s.mem A (2 ^ 31 + cnt) e E) {k1 k2 i1 i2 : Nat} {l1 l2 M1 M2 Fr1 Fr2 c1 c2 : W} (pf : Part C s.mem A env ps n f F k1 l1 M1 Fr1 i1 c1)
+    (pe : Part C s.mem A env ps n e E k2 l2 M2 Fr2 i2 c2) : Rdy C A env cnt ps n P f e s s2 i1 i2 := by
   have hNB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
   have mB := mk_ad (N := nw (2 ^ 31 + cnt)) (by omega) (by omega)
   have mal := align8_toNat (nw (2 ^ 31 + cnt) <<< (2 : Nat))
-  have g : ∀ q : W, q.toNat ≠ 4 * (2 ^ 31 + cnt) / 8 * 8 → q.toNat ≠ 68719476840 → ¬ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) → ¬ InT q → q.toNat ≠ 68719476744 → ¬ Prs q → ¬ (16 * (2 ^ 31 + cnt) ≤ q.toNat ∧ q.toNat < 16 * (2 ^ 31 + cnt) + 16) → s2.mem q = s.mem q :=
-    fun q a1 a2 a3 a4 a5 a6 a7 => (hM.fr q (ne_of_toNat (by omega)) (fun x => a2 (by rw [x]; rfl)) fun k' _ k2 x => a3 (by rw [x, wA_nat k2]; omega)).trans (hm.fr q a4 a5 a6 a7)
+  have g : ∀ q : W, q.toNat ≠ 4 * (2 ^ 31 + cnt) / 8 * 8 → q.toNat ≠ 68719476840 → ¬ ((140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528)) → ¬ InT q → q.toNat ≠ 68719476744 → ¬ Prs q → ¬ (16 * (2 ^ 31 + cnt) ≤ q.toNat ∧ q.toNat < 16 * (2 ^ 31 + cnt) + 16) → s2.mem q = s.mem q :=
+    fun q a1 a2 a3 a4 a5 a6 a7 => (hM.fr q (ne_of_toNat (by omega)) (fun x => a2 (by rw [x]; rfl)) fun k' _ k2 => ⟨fun x => a3 (.inl (by rw [x, wA_nat k2]; omega)), fun x => a3 (.inr (by have u1 := fA_nat k2; have u2 := align8_toNat (fA k'); rw [x]; omega))⟩).trans (hm.fr q a4 a5 a6 a7)
   have pu : ∀ q, PuOwn q → s2.mem q = s.mem q := fun q hq => by
     have := hq.num; exact g q (by omega) (by omega) (by omega) (by unfold InT; omega) (by omega) (by unfold Prs; omega) (by omega)
   have col : ∀ {N : W} {t : Expr}, Den C s.mem A (2 ^ 31 + cnt) N t → ld32 C s2.mem (110595407872 + N <<< (2 : Nat)) = ld32 C s.mem (110595407872 + N <<< (2 : Nat)) := fun {N t} hd => by
@@ -110,14 +110,15 @@ theorem Mid.rdy (hA : DomAll C) {s s1 s2 : St σ} (h : NdM C s.mem A env cnt ps 
   exact ⟨hφ.trans (by rw [← hM.ffi]; exact .refl _), h.e.pv.sets.keep hA fun q hq => pu q (.inl hq), h.e.pv.pun.mono (Nat.le_refl _) (fun _ _ => rfl) fun k hk => pu _ (ceA_puown hk).1, pf.il, pe.il, (col hF).trans pf.id, (col hE).trans pe.id⟩
 
 /-- A mask of a part after the words are written. -/
-theorem Mid.msk {s s1 : St σ} (h : NdM C s.mem A env cnt ps n P sl hn) (c27 : cnt < 2 ^ 27) {ky : W × W} {ix i k : Nat} {a b c' fl : W} {r : Nat} (hm : Mid C s.mem s1.mem sl cnt hn ky ix i k a b c' fl r) {N M : W} (n1 : 2 ^ 31 ≤ N.toNat) (n2 : N.toNat < 2 ^ 32)
-    (hh : MW C s.mem N M) : MW C s1.mem N M := by
+theorem Mid.msk {s s1 : St σ} (h : NdM C s.mem A env cnt ps n P sl hn) (c27 : cnt < 2 ^ 27) {ky : W × W} {ix i k : Nat} {a b c' fl : W} {r : Nat} (hm : Mid C s.mem s1.mem sl cnt hn ky ix i k a b c' fl r) {N M Fr : W} (n1 : 2 ^ 31 ≤ N.toNat) (n2 : N.toNat < 2 ^ 32)
+    (hh : MW C s.mem N M Fr) : MW C s1.mem N M Fr := by
   have a5 := mk_ad n1 n2; have a6 := align8_toNat (N <<< (2 : Nat))
   have w := h.e.wm
   refine hh.keep n2 w (hm.fr _ (by unfold InT; omega) (by omega) (by unfold Prs; omega) (by omega)) ?_ fun k' hk' => ?_
   · rw [hm.fr _ (by unfold InT; decide) (by decide) (by unfold Prs; decide) (by rw [show (68719476840 : W).toNat = 68719476840 from rfl]; omega)]; exact Nat.le_refl _
   · unfold WmN at w
-    have := wA_nat (k := k') (by omega); exact hm.fr _ (by unfold InT; omega) (by omega) (by unfold Prs; omega) (by omega)
+    have := wA_nat (k := k') (by omega); have := fA_nat (k := k') (by omega); have := align8_toNat (fA k')
+    constructor <;> exact hm.fr _ (by unfold InT; omega) (by omega) (by unfold Prs; omega) (by omega)
 
 theorem Mid.wm {s s1 : St σ} (h : NdM C s.mem A env cnt ps n P sl hn) (c27 : cnt < 2 ^ 27) {ky : W × W} {ix i k : Nat} {a b c' fl : W} {r : Nat} (hm : Mid C s.mem s1.mem sl cnt hn ky ix i k a b c' fl r) : WmN s1.mem := by
   have w := h.e.wm
@@ -153,8 +154,8 @@ theorem BinS.dec {k : Nat} {f a c' fl : W} {t : Expr} {r ix i : Nat} {s s1 : St 
   ⟨b.h, b.hr, b.k13, b.k9, b.ha, b.hb, b.hc, b.f8, b.hv, b.hch, b.i1, b.i2, b.i3, b.hm, b.hφ⟩
 
 /-- **The end of an inline constructor**: the parameter set is stored, and the next line read. -/
-theorem BinS.fin (hA : DomAll C) {k : Nat} {f a c' fl M : W} {t : Expr} {r ix i : Nat} {s s1 s2 s3 : St σ} (b : BinS C A env cnt ps n P sl hn k f a c' fl t r ix i s s1) (hM : MRes C (nw (2 ^ 31 + cnt)) M s1 s2) {ps' : Nat → List W} {n' P' j : Nat}
-    (hP : PuRes C ps n P s2 s3 ps' n' P') (hj : j < n') (hval : NVal A env (ps' j) t fl r M) {q : W} {Q : W → St σ → Prop} (hK : ∀ s', LnPost C A env cnt ps n P k f a 0 t i s s' → wp (goLine C q) Q X s')
+theorem BinS.fin (hA : DomAll C) {k : Nat} {f a c' fl M Fr : W} {t : Expr} {r ix i : Nat} {s s1 s2 s3 : St σ} (b : BinS C A env cnt ps n P sl hn k f a c' fl t r ix i s s1) (hM : MRes C (nw (2 ^ 31 + cnt)) M Fr s1 s2) {ps' : Nat → List W} {n' P' j : Nat}
+    (hP : PuRes C ps n P s2 s3 ps' n' P') (hj : j < n') (hval : NVal A env (ps' j) t fl r M Fr) {q : W} {Q : W → St σ → Prop} (hK : ∀ s', LnPost C A env cnt ps n P k f a 0 t i s s' → wp (goLine C q) Q X s')
     {κ : PM σ SR} {Q' : SR → St σ → Prop} (hκ : ∀ s4, wp (goLine C q) Q X s4.dec → wp κ Q' X s4) {s3' : St σ} (e : Still s3 s3') : wp (PM.upd (fun m => st32 C m (110595407872 + nw (2 ^ 31 + cnt) <<< (2 : Nat)) (nw j)) κ) Q' X s3' := by
   obtain ⟨m6, e1, e2⟩ := Mid.done hA b.h b.hr b.k13 b.k9 b.ha b.hb (by decide) b.hc b.f8 b.hv b.hch b.i1 b.i2 b.i3 b.hm b.hφ hM hP hj hval
   obtain ⟨m3, f3⟩ := e
@@ -163,19 +164,19 @@ theorem BinS.fin (hA : DomAll C) {k : Nat} {f a c' fl M : W} {t : Expr} {r ix i 
   rw [← f3] at this; exact this
 
 section
-variable {f a c' : W} {F E : Expr} {r ix i : Nat} {s s1 : St σ} {k1 k2 i1 i2 : Nat} {l1 l2 M1 M2 c1 c2 : W}
+variable {f a c' : W} {F E : Expr} {r ix i : Nat} {s s1 : St σ} {k1 k2 i1 i2 : Nat} {l1 l2 M1 M2 Fr1 Fr2 c1 c2 : W}
 
 set_option maxHeartbeats 1600000 in
 /-- **`fe_app_w`**: a part has a wide mask. -/
 theorem fe_app_w_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hf : DropOk s.ffi relName)
     (b : BinS C A env cnt ps n P sl hn 4 f a c' (((l1 ||| l2) &&& 5) ||| (l1 &&& l2 &&& 2)) (.app F E) (max (NM.rng F) (NM.rng E)) ix i s s1) (hF : Den C s.mem A (2 ^ 31 + cnt) f F) (hE : Den C s.mem A (2 ^ 31 + cnt) a E)
-    (pf : Part C s.mem A env ps n f F k1 l1 M1 i1 c1) (pe : Part C s.mem A env ps n a E k2 l2 M2 i2 c2) {q : W} {Q : W → St σ → Prop} (hK : ∀ s', LnPost C A env cnt ps n P 4 f a 0 (.app F E) i s s' → wp (goLine C q) Q X s') :
+    (pf : Part C s.mem A env ps n f F k1 l1 M1 Fr1 i1 c1) (pe : Part C s.mem A env ps n a E k2 l2 M2 Fr2 i2 c2) {q : W} {Q : W → St σ → Prop} (hK : ∀ s', LnPost C A env cnt ps n P 4 f a 0 (.app F E) i s s' → wp (goLine C q) Q X s') :
     wp (Nm.l_fe_app_w C q (nw (2 ^ 31 + cnt)) f a) Q X s1 := by
   have c27 := b.c27
   have hNB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
   dsimp only [Nm.l_fe_app_w, Nm.s_fe_app_w]
   refine wp_retS (wp_seqS (wp_call ((app_wide_wp (s := s1.dec) hA hX (by omega) (by omega) (b.hm.wm b.h c27) (b.hm.msk b.h c27 pf.lo b.ha pf.msk) (b.hm.msk b.h c27 pe.lo b.hb pe.msk)).imp ?_ fun _ _ _ x => wp_throw x)))
-  intro _ s2 hM
+  rintro _ s2 ⟨Fr, hF', hM⟩
   have b' := b.dec
   have R := b'.hm.rdy hA b'.h c27 b'.hφ hM hF hE pf pe
   refine wp_pure ?_
@@ -183,11 +184,11 @@ theorem fe_app_w_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hf
   nrm
   refine wp_ev (a := nw i1) (by exact R.rf) (wp_ev (a := nw i2) (by exact R.ra) (wp_call ((pun_wp (s := s2.dec) hA hX (hf.same R.ffi) R.sets R.pun R.la R.lb).imp ?_ fun _ _ _ x => wp_throw x)))
   rintro w s3 ⟨j, ps', n', P', rfl, j1, hP, u1, u2⟩
-  exact b'.fin hA hM ⟨hP.ffi, hP.fr, hP.nn, hP.pp, hP.ext, hP.sets, hP.pun⟩ j1 (pf.val.app pe.val u1 u2 (app_fit pf.val.mask pe.val.mask)) hK (fun s4 h4 => wp_popS (line_call (Q' := popQ List.tail (retQ Q)) h4 fun _ _ q => q)) ⟨rfl, rfl⟩
+  exact b'.fin hA hM ⟨hP.ffi, hP.fr, hP.nn, hP.pp, hP.ext, hP.sets, hP.pun⟩ j1 (pf.val.app pe.val u1 u2 (app_fit pf.val.mask.1 pe.val.mask.1) hF') hK (fun s4 h4 => wp_popS (line_call (Q' := popQ List.tail (retQ Q)) h4 fun _ _ q => q)) ⟨rfl, rfl⟩
 
 /-- **`fe_fin_pun`**: the parts have different parameter sets. -/
-theorem fe_fin_pun_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hf : DropOk s.ffi relName) {k : Nat} {fl M : W} {t : Expr} {s2 : St σ} (b : BinS C A env cnt ps n P sl hn k f a c' fl t r ix i s s1) (hM : MRes C (nw (2 ^ 31 + cnt)) M s1 s2)
-    (R : Rdy C A env cnt ps n P f a s s2 i1 i2) (h1 : 0 < i1) (h2 : 0 < i2) (hval : ∀ L, SubL (ps i1) L → SubL (ps i2) L → NVal A env L t fl r M) {q : W} {Q : W → St σ → Prop}
+theorem fe_fin_pun_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hf : DropOk s.ffi relName) {k : Nat} {fl M Fr : W} {t : Expr} {s2 : St σ} (b : BinS C A env cnt ps n P sl hn k f a c' fl t r ix i s s1) (hM : MRes C (nw (2 ^ 31 + cnt)) M Fr s1 s2)
+    (R : Rdy C A env cnt ps n P f a s s2 i1 i2) (h1 : 0 < i1) (h2 : 0 < i2) (hval : ∀ L, SubL (ps i1) L → SubL (ps i2) L → NVal A env L t fl r M Fr) {q : W} {Q : W → St σ → Prop}
     (hK : ∀ s', LnPost C A env cnt ps n P k f a 0 t i s s' → wp (goLine C q) Q X s') {s2' : St σ} (e : Still s2 s2') : wp (Nm.l_fe_fin_pun C q (nw (2 ^ 31 + cnt)) (nw i1) (nw i2)) Q X s2' := by
   obtain ⟨m2, f2⟩ := e
   dsimp only [Nm.l_fe_fin_pun, Nm.s_fe_fin_pun]
@@ -301,8 +302,8 @@ theorem fe_app_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s
   have hb := h.t.tab.bound hpos (k := ky) (by omega) i1
   have hj : path ky hn ix < 2 ^ 29 := by omega
   obtain ⟨m3, m4, mA, w1, w2, w3, frA, hmid⟩ := mid_writes hA h.t c27 (ix := ix) hi hj f a
-  obtain ⟨kf, l1, M1, j1, cf, pf⟩ := h.e.part hA hF
-  obtain ⟨ka, l2, M2, j2, ca, pe⟩ := h.e.part hA hE
+  obtain ⟨kf, l1, M1, Fr1, j1, cf, pf⟩ := h.e.part hA hF
+  obtain ⟨ka, l2, M2, Fr2, j2, ca, pe⟩ := h.e.part hA hE
   obtain ⟨b1, o1, rfl⟩ := fl_closed pf.val.fl cF
   obtain ⟨b2, o2, rfl⟩ := fl_closed pe.val.fl cE
   have rw1 : ∀ {N : W} {t : Expr}, Den C s.mem A (2 ^ 31 + cnt) N t → ld64 C mA (N <<< (4 : Nat) + 8) = some (s.mem (w1A N)) := fun {N t} hd => by
@@ -355,7 +356,7 @@ theorem fe_app_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s
   obtain ⟨wf, x1, x2⟩ := mf.two hA wm3
   obtain ⟨wa, y1, y2⟩ := ma.two hA wm3
   refine wp_ev (a := wf) (by exact x1) (wp_ev (a := wa) (by exact y1) ?_)
-  refine wp_seqI (fun vs s4 => vs = [nw (2 ^ 31 + cnt), e, hsh ky >>> (32 : Nat), htg ky, slA (path ky hn ix), f ||| a <<< (32 : Nat), q, f, a, nw i] ∧ MRes C (nw (2 ^ 31 + cnt)) (M1 ||| M2) s3 s4) ?_ ?_
+  refine wp_seqI (fun vs s4 => vs = [nw (2 ^ 31 + cnt), e, hsh ky >>> (32 : Nat), htg ky, slA (path ky hn ix), f ||| a <<< (32 : Nat), q, f, a, nw i] ∧ ∃ Fr, Fcut (M1 ||| M2) Fr (min Fr1.toNat Fr2.toNat) ∧ MRes C (nw (2 ^ 31 + cnt)) (M1 ||| M2) Fr s3 s4) ?_ ?_
   · refine wp_ite (fun g => ?_) fun g => ?_
     · rw [Fd_app_w hctx]
       exact wp_popS (wp_call ((fe_app_w_wp (s1 := s3.dec) (Q := Q) hA hX hf b.dec hF hE pf pe hK).imp (fun w s' q' => wp_pure q') fun _ _ _ x => wp_throw x))
@@ -364,17 +365,17 @@ theorem fe_app_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ s
       obtain ⟨x3, rfl⟩ := x2.resolve_right fun c => by have := c.1; omega
       obtain ⟨y3, rfl⟩ := y2.resolve_right fun c => by have := c.1; omega
       have lt : (wf ||| wa).toNat < 2 ^ 31 := by rw [BitVec.toNat_or]; exact Nat.or_lt_two_pow x3 y3
-      obtain ⟨m', e1, e2⟩ := mst (C := C) (s := s3) (N := nw (2 ^ 31 + cnt)) (w := wf ||| wa) (M := wf ||| wa) hA (by omega) (by omega) (by omega) wm3 (.inl ⟨lt, rfl⟩)
-      exact wp_upd (m := m') e1 (wp_pure ⟨rfl, e2 _⟩)
-  rintro vs s4 ⟨rfl, hM⟩
+      obtain ⟨m', e1, e2⟩ := mst (C := C) (s := s3) (N := nw (2 ^ 31 + cnt)) (w := wf ||| wa) (M := wf ||| wa) (F := 4294967295) hA ⟨fun _ => rfl, by decide⟩ (by omega) (by omega) (by omega) wm3 (.inl ⟨lt, rfl⟩)
+      exact wp_upd (m := m') e1 (wp_pure ⟨rfl, _, ⟨fun q => by omega, fun _ => rfl⟩, e2 _⟩)
+  rintro vs s4 ⟨rfl, Fr, hF', hM⟩
   nrm
   -- the parameter set
   have R := b.hm.rdy hA h c27 b.hφ hM hF hE pf pe
   have rP : PuRes C ps n P s4 s4 ps n P := .refl R.sets R.pun
   have hcp := R.sets.cap
   have sz : ∀ L, SubL (ps 0) L := fun L x hx => by rw [R.sets.z] at hx; cases hx
-  have hval : ∀ L, SubL (ps j1) L → SubL (ps j2) L → NVal A env L (.app F E) (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (max (NM.rng F) (NM.rng E)) (M1 ||| M2) := fun L u1 u2 =>
-    pf.val.app pe.val u1 u2 (app_fit pf.val.mask pe.val.mask)
+  have hval : ∀ L, SubL (ps j1) L → SubL (ps j2) L → NVal A env L (.app F E) (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (max (NM.rng F) (NM.rng E)) (M1 ||| M2) Fr := fun L u1 u2 =>
+    pf.val.app pe.val u1 u2 (app_fit pf.val.mask.1 pe.val.mask.1) hF'
   refine wp_ev (a := nw j1) (by exact R.rf) (wp_ev (a := nw j2) (by exact R.ra) (wp_popS ?_))
   refine wp_seqI (fun vs s5 => ∃ j v, j < n ∧ SubL (ps j1) (ps j) ∧ SubL (ps j2) (ps j) ∧ vs = [v, nw j, nw (2 ^ 31 + cnt), e, hsh ky >>> (32 : Nat), htg ky, slA (path ky hn ix), f ||| a <<< (32 : Nat), q, f, a, nw i] ∧ Still s4 s5) ?_ ?_
   · refine wp_ite (fun g => wp_ite (fun g2 => wp_pure ?_) fun g2 => wp_ite (fun g3 => wp_pure ?_) fun g3 => ?_) fun g => wp_pure ?_

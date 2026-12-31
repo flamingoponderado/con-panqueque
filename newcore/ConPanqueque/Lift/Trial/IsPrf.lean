@@ -29,7 +29,7 @@ theorem runs_pf_miss {c : Nat × Nat → K Bool} (h : NM.assoc v fs.c.t.prf = no
   unfold memo2 getPrf2
   refine runs_rd (g := fun s : State => NM.assoc v s.c.t.prf) ?_
   rw [h]
-  have h2 : Runs (fun _ => putPrf2 v r) fs1 () (setT (setPf ((v, r) :: fs1.c.t.prf)) fs1) := ⟨0, _, fun _ _ _ => rfl⟩
+  have h2 : Runs (fun _ => putPrf2 v r) fs1 () (setT (setPf ((v, r) :: fs1.c.t.prf)) fs1) := (Runs.mk0 (0) _ (fun _ _ _ _ => rfl))
   exact h1.bind (g := fun _ r => putPrf2 v r >>= fun _ => pure r) (h2.bind (Runs.pure _ _))
 
 /-- What follows the cheap filter. -/
@@ -88,36 +88,34 @@ theorem towPf_eq (i : Nat × Nat) (v : Nat) : towPf slot cmp i v = fastRd (lvlOp
 
 /-- An answer at a level is the answer of the oracle one level up. -/
 theorem towPf_up {v : Nat} {fs fs' : State} {r : Bool} (h : Runs (fun i => towPf slot cmp i v) fs r fs') : Runs (fun i => (towO (lvlOps slot) (lvlInst slot) litOps lvlLo cmp i).isProof v) fs r fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  refine ⟨N + 1, seg, fun (k, n) hk _ => ?_⟩
+  obtain ⟨N, seg, mh, mhl, h⟩ := h
+  refine ⟨N + 1, seg, mh, mhl, fun (k, n) hk _ t => ?_⟩
   have hk : N + 1 ≤ k := hk
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-  have q := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega)
+  have q := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega) t
   have ho := Mono.orcAt2_up (lvlOps slot) (lvlInst slot) litOps lvlLo cmp (Nat.le_succ j) j j (Nat.le_refl j)
   have hw := Mono.isProofOf_up (lvlOps slot) (lvlInst slot) litOps lvlLo cmp ho (Nat.le_succ j) (Nat.le_refl j) v
-  rcases hw.at_ fs with e | e
+  rcases hw.at_ fs _ with e | e
   · exact absurd (q.symm.trans e) (by simp)
   · exact e.symm.trans q
 
-/-- An answer of `cv` at no type, without a budget, is the answer of the oracle one level up. -/
-theorem towC_up {u v : Nat} {fs fs' : State} {r : Bool} (h : Runs (fun i => towC slot cmp i u v none) (setT (fun t => { t with burn := none }) fs) r fs') :
-    Runs (fun i => (towO (lvlOps slot) (lvlInst slot) litOps lvlLo cmp i).conv u v) fs r (setT (fun t => { t with burn := fs.c.t.burn }) fs') := by
-  obtain ⟨N, seg, h⟩ := h
-  refine ⟨N + 1, seg, fun (k, n) hk _ => ?_⟩
+/-- An answer of `cv` at no type is the answer of the oracle one level up. -/
+theorem towC_up {u v : Nat} {fs fs' : State} {r : Bool} (h : Runs (fun i => towC slot cmp i u v none) fs r fs') :
+    Runs (fun i => (towO (lvlOps slot) (lvlInst slot) litOps lvlLo cmp i).conv u v) fs r fs' := by
+  obtain ⟨N, seg, mh, mhl, h⟩ := h
+  refine ⟨N + 1, seg, mh, mhl, fun (k, n) hk _ t => ?_⟩
   have hk : N + 1 ≤ k := hk
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-  have q : withBurn2 none (towC slot cmp (j, j) u v none) fs = .ok r (setT (fun t => { t with burn := fs.c.t.burn }) fs') seg := by
-    have e : towC slot cmp (j, j) u v none (setT (fun t => { t with burn := none }) fs) = .ok r fs' seg := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega)
-    unfold withBurn2; rw [e]
+  have q : towC slot cmp (j, j) u v none fs (mh ++ t) = .ok r fs' seg := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega) t
   have hw := (Mono.step2_up (lvlOps slot) (lvlInst slot) litOps lvlLo cmp (Mono.orcAt2_up (lvlOps slot) (lvlInst slot) litOps lvlLo cmp (Nat.le_succ j) j j (Nat.le_refl j)) (Nat.le_succ j) (Nat.le_refl j)).conv u v
-  rcases hw.at_ fs with e | e
+  rcases hw.at_ fs _ with e | e
   · exact absurd (q.symm.trans e) (by simp)
   · exact e.symm.trans q
 
 /-- **The oracle's `cv` inside inference** is that of the level. -/
-theorem towC_cv {u v : Nat} {fs fs' : State} {r : Bool} (h : Runs (fun i => towC slot cmp i u v none) (setT (fun t => { t with burn := none }) fs) r fs') :
-    Runs (fun i => towCv slot cmp i u v) fs r (setT (fun t => { t with burn := fs.c.t.burn }) fs') := by
-  obtain ⟨N, seg, h⟩ := towC_up slot cmp h
-  exact ⟨N, seg, fun i h1 _ => h (i.1, i.1) h1 h1⟩
+theorem towC_cv {u v : Nat} {fs fs' : State} {r : Bool} (h : Runs (fun i => towC slot cmp i u v none) fs r fs') :
+    Runs (fun i => towCv slot cmp i u v) fs r fs' := by
+  obtain ⟨N, seg, mh, mhl, h⟩ := towC_up slot cmp h
+  exact ⟨N, seg, mh, mhl, fun i h1 _ t => h (i.1, i.1) h1 h1 t⟩
 end
 end ConPanqueque.Lift.Stores

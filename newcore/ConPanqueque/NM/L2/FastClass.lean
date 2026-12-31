@@ -1164,9 +1164,9 @@ theorem Sim.liftT {α β : Type} {tr : Nat → Option Snap} {pre : State → Pro
     (h : ∀ s a s', Inv s → pre s → CtOK env s → m s = .ok (a, s') →
       s.Le s' ∧ s'.WF ∧ s'.COK ∧ s'.atoms.Inj ∧ s'.c.t = s.c.t ∧ s'.c.org = s.c.org ∧ RCov s' ∧
         R s' a b) :
-    Sim env tr pre (K.lift m) (Pure.pure b : NM.M St β) R := fun s t hI hp hT =>
+    Sim env tr pre (K.lift m) (Pure.pure b : NM.M St β) R := fun hh s t hI hp hT =>
   Sim.lift (pre := fun s => pre s ∧ CtOK env s)
-    (fun s a s' hI0 hp0 hm => h s a s' hI0 hp0.1 hp0.2 hm) s t hI ⟨hp, hT.ct⟩ hT
+    (fun s a s' hI0 hp0 hm => h s a s' hI0 hp0.1 hp0.2 hm) hh s t hI ⟨hp, hT.ct⟩ hT
 
 /-- **The reader of `is_proof`**: `fast_class` at a value id. -/
 def fastRd (ops : AtomOps) (io : InstOps) (cmp : LvlCmp) (v : Nat) : K (Option Bool) :=

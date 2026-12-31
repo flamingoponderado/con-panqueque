@@ -14,7 +14,7 @@ namespace ConPanqueque.Lift.Stores
 open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact ConPanqueque.Lift
 open ConPanqueque.Lift.Memo (align8_toNat ld32_congr addK slot4 slot4_toNat slot4_succ slot4_shift ne_of_toNat relName lo32_small optW pair pair_toNat)
 open ConPanqueque.Lift.Vals ConPanqueque.Lift.Frames ConPanqueque.Lift.Start ConPanqueque.Lift.Model ConPanqueque.Lift.Lvl
-open NM.L2 (FCell AtomOps State FRec NRec K VOK VRec T2 Pend2 nodeRow telRd evalN ovfN usesVar rowD whnf2 piKids piCod2 domM convArgs2 headArgs2 headOk2 headTy2 LvlCmp SpSt spStop2 spArg2 spTel2 spTy2 spineP2 appRuleP2)
+open NM.L2 (FCell AtomOps State FRec NRec K VOK VRec T2 Pend2 nodeRow telRd evalN ovfN usesVar rowD whnf2 piKids piCod2 domM convArgs2 headArgs2 headOk2 headTy2 LvlCmp SpSt spStop2 spArg2 spTel2 spTy2 spineP2 appRuleP2 first2 pick2)
 
 variable {σ : Type}
 
@@ -769,10 +769,85 @@ def appT (ops : AtomOps) (Cv : Nat × Nat → Nat → Nat → Option Nat → K B
   | some t => spineP2 ops k.1 (Cv k) (Wh k) as bs (.ty t)
   | none => convArgs2 (Cv k) as bs
 
-/-- What follows the test of the heads. -/
-def appH (ops : AtomOps) (Ht : Nat × Nat → Nat → K (Option Nat)) (Cv : Nat × Nat → Nat → Nat → Option Nat → K Bool) (Wh : Nat × Nat → Nat → K Nat) (hu : Nat) (as bs : List Nat) (k : Nat × Nat) : Bool → K Bool
+/-- What follows the pair that is compared first. -/
+def appF (ops : AtomOps) (Ht : Nat × Nat → Nat → K (Option Nat)) (Cv : Nat × Nat → Nat → Nat → Option Nat → K Bool) (Wh : Nat × Nat → Nat → K Nat) (hu : Nat) (as bs : List Nat) (k : Nat × Nat) : Bool → K Bool
   | true => Ht k hu >>= appT ops Cv Wh as bs k
   | false => pure false
+
+/-- What follows the test of the heads. -/
+def appH (ops : AtomOps) (Ht : Nat × Nat → Nat → K (Option Nat)) (Cv : Nat × Nat → Nat → Nat → Option Nat → K Bool) (Wh : Nat × Nat → Nat → K Nat) (hu : Nat) (as bs : List Nat) (k : Nat × Nat) : Bool → K Bool
+  | true => first2 (Cv k) as bs >>= appF ops Ht Cv Wh hu as bs k
+  | false => pure false
+
+theorem runs_first_no {as bs : List Nat} : Runs (fun k => first2 (Cv k) as bs) fs true fs := by
+  unfold first2
+  exact runs_picked (f := fun k c => match c with
+    | 0 => pure true
+    | j + 1 => match as[j]?, bs[j]? with
+      | some p, some q => Cv k p q none
+      | _, _ => pure true) 0 (Runs.pure _ _)
+
+theorem runs_first_at {as bs : List Nat} {j p q : Nat} {r : Bool} (ha : as[j]? = some p) (hb : bs[j]? = some q) (h : Runs (fun k => Cv k p q none) fs r fs') : Runs (fun k => first2 (Cv k) as bs) fs r fs' := by
+  unfold first2
+  refine runs_picked (f := fun k c => match c with
+    | 0 => pure true
+    | j + 1 => match as[j]?, bs[j]? with
+      | some p, some q => Cv k p q none
+      | _, _ => pure true) (j + 1) (h.eq fun k => ?_)
+  dsimp only
+  rw [ha, hb]
+
+/-- The major arguments of two recursor applications, compared first. -/
+noncomputable def apMaj (C : Ctx) (v t : W) (x : List W) : PM σ SR :=
+  if t = 6 then
+    PM.ev (fun s => ld32 C s.mem (v <<< (5 : Nat))) fun v_5 => PM.ev (fun s => ld32 C s.mem (98784247808 + v_5 <<< (2 : Nat))) fun v_6 => PM.ev (fun s => ld8 C s.mem (94489280512 + v_6 <<< (7 : Nat))) fun v_7 =>
+      if v_7 = 6 then
+        PM.ev (fun s => ld32 C s.mem (v <<< (5 : Nat))) fun v_8 => PM.ev (fun s => ld32 C s.mem (98784247808 + v_8 <<< (2 : Nat))) fun v_9 => PM.ev (fun s => ld32 C s.mem (94489280512 + v_9 <<< (7 : Nat) + 48)) fun v_10 =>
+          if v_10 < x.getD 0 0 then
+            PM.ev (fun s => ld32 C s.mem (x.getD 1 0 <<< (5 : Nat))) fun v_11 => PM.ev (fun s => ld32 C s.mem ((v_11 + v_10) <<< (2 : Nat))) fun v_12 =>
+            PM.ev (fun s => ld32 C s.mem (x.getD 2 0 <<< (5 : Nat))) fun v_13 => PM.ev (fun s => ld32 C s.mem ((v_13 + v_10) <<< (2 : Nat))) fun v_14 =>
+              if v_12 ≠ v_14 then
+                PM.popS (fun vs => vs.tail.tail.tail.tail) ((Fd C Nm.prog (nm [99, 118]) [v_12, v_14, 0]).call (fun w => if w = 0 then PM.pure (SR.retv 0) else PM.pure (SR.norm (v_14 :: v_12 :: v_10 :: v :: x))) PM.throw)
+              else PM.pure (SR.norm x)
+          else PM.pure (SR.norm x)
+      else PM.pure (SR.norm x)
+  else PM.pure (SR.norm x)
+
+set_option maxHeartbeats 1000000 in
+/-- **The major arguments first.** -/
+theorem apMaj_wp {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} {Lp : Nat → Nat} {Rl : Nat → W} (hCv : TriAt hctx hD hX slot S T (nm [99, 118]) Cv nn N) (hCt : CtIn hctx hD hX slot S Lp Rl T nn) (hN : s.clock ≤ N)
+    (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {hd : Nat} {rh : VRec} (hu : VOK fs u) (hv : VOK fs v) (hhd : VOK fs hd) (hrh : fs.vals[hd]? = some rh) (hl : (argsD fs u).length = (argsD fs v).length)
+    {Q : SR → St σ → Prop}
+    (hQ : ∀ s' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => first2 (Cv k) (argsD fs u) (argsD fs v)) fs true fs' →
+      Q (.norm [nw (argsD fs u).length, I.V u, I.V v]) s')
+    (hF : ∀ s' fs' I' ty', EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => first2 (Cv k) (argsD fs u) (argsD fs v)) fs false fs' → Q (.retv 0) s') :
+    wp (apMaj C (I.V hd) (tagW rh) [nw (argsD fs u).length, I.V u, I.V v]) Q X s := by
+  have no := hQ s fs I ty hN (.refl h) runs_first_no
+  obtain ⟨-, g1⟩ := h.vtag hhd.1 hrh
+  have hlt := (h.argRd hu).1
+  unfold apMaj
+  refine wp_ite (fun q6 => ?_) fun _ => wp_pure no
+  obtain ⟨c, ls, rfl⟩ := tagW_6 g1 q6
+  obtain ⟨r1, -, -⟩ := h.vrow hhd.1 hrh rfl
+  have r1 : ld32 C s.mem (I.V hd <<< (5 : Nat)) = some (nw c) := r1
+  obtain ⟨w, w1, q'⟩ := hCt _ _ _ _ _ h.tab c g1.1
+  obtain ⟨k1, k2⟩ := q'.kind
+  refine wp_ev (a := nw c) (by exact r1) (wp_ev (a := w) (by exact w1) (wp_ev (a := nw (fs.ct c).kind) (by exact k1) (wp_ite (fun k6 => ?_) fun _ => wp_pure no)))
+  have k6 : (fs.ct c).kind = 6 := (kW k2 (j := 6) (by decide)).mp k6
+  obtain ⟨m1, -, -, m2, -⟩ := q'.recu k6
+  refine wp_ev (a := nw c) (by exact r1) (wp_ev (a := w) (by exact w1) (wp_ev (a := nw (fs.ct c).mi) (by exact m2) (wp_ite (fun ql => ?_) fun _ => wp_pure no)))
+  have ql : (fs.ct c).mi < (argsD fs u).length := (lt_nw m1 (by omega)).mp ql
+  obtain ⟨x, hx⟩ : ∃ x, (argsD fs u)[(fs.ct c).mi]? = some x := ⟨_, List.getElem?_eq_getElem ql⟩
+  obtain ⟨y, hy⟩ : ∃ y, (argsD fs v)[(fs.ct c).mi]? = some y := ⟨_, List.getElem?_eq_getElem (hl ▸ ql)⟩
+  obtain ⟨a0, wa, a1, a2⟩ := (h.argRd hu).2 _ _ hx
+  obtain ⟨c0, wc, c1, c2⟩ := (h.argRd hv).2 _ _ hy
+  refine wp_ev (a := wa) (by exact a1) (wp_ev (a := I.V x) (by exact a2) (wp_ev (a := wc) (by exact c1) (wp_ev (a := I.V y) (by exact c2) (wp_ite (fun _ => wp_popS ?_) fun _ => wp_pure no))))
+  refine wp_callC (N := N) hN (fun hl => hCv ty b s.dec I fs x y none hl h.dec a0 c0 noTy) ?_
+  rintro _ s1 cl ⟨r, fs1, I1, ty1, ⟨a3, rfl⟩, st1⟩
+  have a3 := runs_first_at hx hy a3
+  cases r with
+  | false => exact wp_ite (fun _ => wp_pure (hF s1 fs1 I1 ty1 st1 a3)) fun q => absurd rfl q
+  | true => exact wp_ite (fun q => absurd (show (1 : W) = 0 from q) (by decide)) fun _ => wp_pure (hQ s1 fs1 I1 ty1 cl st1 a3)
 
 /-- The head's type, with what else its inference gives. -/
 theorem infer_full2_wp (hG : ∀ {g m φ I fs}, T.J g m φ I fs → ld64 C m 68719477808 = some 0) (hIn : InVAt (hctx := hctx) (hD := hD) (hX := hX) (slot := slot) (S := S) T InP nn N) (hN : s.clock ≤ N)
@@ -798,15 +873,19 @@ theorem runs_app {r : Bool} {hu hv : Nat} {as bs : List Nat} (h7 : (rowD fs u).k
   refine congrArg (fun z => (Hd k hu hv >>= z) fs) (funext fun ok => ?_)
   cases ok with
   | false => rfl
-  | true => exact congrArg (fun z => Ht k hu >>= z) (funext fun o => by cases o <;> rfl)
+  | true =>
+    refine congrArg (fun z => first2 (Cv k) as bs >>= z) (funext fun ok => ?_)
+    cases ok with
+    | false => rfl
+    | true => exact congrArg (fun z => Ht k hu >>= z) (funext fun o => by cases o <;> rfl)
 
 set_option maxHeartbeats 4000000 in
 /-- **`app_rule`** is the model's `appRuleP2`. -/
-theorem app_rule_wp (H : ApCtx hctx hD hX slot S (T.withLsp c) nn Sx Cv Wh N) (hG : ∀ {g m φ I fs}, T.J g m φ I fs → ld64 C m 68719477808 = some 0) (hIn : InVAt (hctx := hctx) (hD := hD) (hX := hX) (slot := slot) (S := S) T InP nn N)
+theorem app_rule_wp {Lp : Nat → Nat} {Rl : Nat → W} {Pj : Nat × Nat → Nat → Nat → Nat → Nat → K Bool} (hPj : PjAt hctx hD hX slot S (T.withLsp c) Pj nn N) (hCt : CtIn hctx hD hX slot S Lp Rl (T.withLsp c) nn) (H : ApCtx hctx hD hX slot S (T.withLsp c) nn Sx Cv Wh N) (hG : ∀ {g m φ I fs}, T.J g m φ I fs → ld64 C m 68719477808 = some 0) (hIn : InVAt (hctx := hctx) (hD := hD) (hX := hX) (slot := slot) (S := S) T InP nn N)
     (hIo : IoPAt (lvlSvc hctx hD hX slot S) (T.withLsp c) Iv nn N) (hEq : LvsEqAt (lvlSvc hctx hD hX slot S) (T.withLsp c) cmp nn) (hN : s.clock ≤ N)
     (h : EPre (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s I fs) {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) :
     wp (Fd C Nm.prog (nm [97, 112, 112, 95, 114, 117, 108, 101]) [I.V u, I.V v]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs
-      (fun r fs' _ => Runs (fun k => appRuleP2 (lvlOps slot) k.1 (headOk2 cmp (Cv k)) (headTy2 (InP k) (Iv k)) (Cv k) (Wh k) u v) fs r fs' ∧ x = bw r) s') X s := by
+      (fun r fs' _ => Runs (fun k => appRuleP2 (lvlOps slot) k.1 (headOk2 cmp (Pj k)) (headTy2 (InP k) (Iv k)) (Cv k) (Wh k) u v) fs r fs' ∧ x = bw r) s') X s := by
   obtain ⟨hdu, tu, eu, hhu, t1, d1⟩ := h.headArgs hu
   obtain ⟨hdv, tv, ev, hhv, t2, d2⟩ := h.headArgs hv
   obtain ⟨ru, hru⟩ := NM.L2.get_of_lt hu.2
@@ -818,7 +897,7 @@ theorem app_rule_wp (H : ApCtx hctx hD hX slot S (T.withLsp c) nn Sx Cv Wh N) (h
   have k1 : tagW ru = 11 ↔ (rowD fs u).kind = 7 := by rw [NM.L2.rowD_of hru]; exact (tagW_kind g1).2.2.1
   have k2 : tagW rv = 11 ↔ (rowD fs v).kind = 7 := by rw [NM.L2.rowD_of hrv]; exact (tagW_kind g2).2.2.1
   have no : ¬ ((rowD fs u).kind = 7 ∧ (rowD fs v).kind = 7 ∧ (argsD fs u).length = (argsD fs v).length) → ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs
-      (fun r fs' _ => Runs (fun k => appRuleP2 (lvlOps slot) k.1 (headOk2 cmp (Cv k)) (headTy2 (InP k) (Iv k)) (Cv k) (Wh k) u v) fs r fs' ∧ (0 : W) = bw r) s :=
+      (fun r fs' _ => Runs (fun k => appRuleP2 (lvlOps slot) k.1 (headOk2 cmp (Pj k)) (headTy2 (InP k) (Iv k)) (Cv k) (Wh k) u v) fs r fs' ∧ (0 : W) = bw r) s :=
     fun e => ⟨false, fs, _, _, ⟨runs_app_no e (by rw [eu]) (by rw [ev]), rfl⟩, .refl h⟩
   unfold Fd; rw [Nm.F_app_rule hctx]
   show wp (Nm.l_app_rule C _ _) _ _ _
@@ -849,9 +928,9 @@ theorem app_rule_wp (H : ApCtx hctx hD hX slot S (T.withLsp c) nn Sx Cv Wh N) (h
   refine wp_ev (by exact a2) (wp_ev (by exact b2) (wp_ite (fun q => wp_pure (no fun e => q (hle.mpr (by rw [← ea, ← eb]; exact e.2.2)))) fun q => ?_))
   have hl : as.length = bs.length := hle.mp (Decidable.not_not.mp q)
   have en : n1 >>> (16 : Nat) = nw (argsD fs u).length := by rw [a3, ea]; rfl
-  refine wp_ev (by exact dd1) (wp_ev (by exact dd2) (wp_retS (wp_seqI (fun vs s1 => ∃ fs1 I1 ty1, vs = [n1 >>> (16 : Nat), I.V u, I.V v] ∧ s1.clock ≤ N ∧ Runs (fun k => headOk2 cmp (Cv k) hdu hdv) fs true fs1 ∧
+  refine wp_ev (by exact dd1) (wp_ev (by exact dd2) (wp_retS (wp_seqI (fun vs s1 => ∃ fs1 I1 ty1, vs = [n1 >>> (16 : Nat), I.V u, I.V v] ∧ s1.clock ≤ N ∧ Runs (fun k => headOk2 cmp (Pj k) hdu hdv) fs true fs1 ∧
     EStep (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs ty1 s1 I1 fs1) ?_ ?_)))
-  · refine wp_callC (N := N) hN (fun _ => head_ok_wp (s := s.dec) hEq H.cv (Nat.le_trans (Nat.sub_le _ _) hN) h.dec hhu hhv) ?_
+  · refine wp_callC (N := N) hN (fun _ => head_ok_wp (s := s.dec) hEq hPj (Nat.le_trans (Nat.sub_le _ _) hN) h.dec hhu hhv) ?_
     rintro x s1 c1 ⟨r, fs1, I1, ty1, ⟨r1, r2⟩, st1⟩
     have st1 : EStep (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs ty1 s1 I1 fs1 := st1
     refine wp_ite (fun q => wp_pure ?_) fun q => wp_pure ⟨fs1, I1, ty1, rfl, c1, ?_, st1⟩
@@ -860,11 +939,35 @@ theorem app_rule_wp (H : ApCtx hctx hD hX slot S (T.withLsp c) nn Sx Cv Wh N) (h
     · cases r with
       | true => exact r1
       | false => exact absurd (r2.mpr rfl) q
-  rintro _ s1 ⟨fs1, I1, ty1, rfl, c1, r1, st1⟩
+  rintro _ s0 ⟨fs0, I0, ty0, rfl, c0, r1, st0⟩
+  -- the major arguments
+  have hu0 := vokUp st0.le hu; have hv0 := vokUp st0.le hv
+  have hh0 := vokUp st0.le hhu
+  obtain ⟨rh0, hrh0⟩ := NM.L2.get_of_lt hh0.2
+  obtain ⟨t60, -⟩ := st0.pre.vtag hh0.1 hrh0
+  have ea0 := (headArgs_le st0.le hu).2; have eb0 := (headArgs_le st0.le hv).2
+  obtain ⟨hdu0, tu0, eu0, -, t30, d30⟩ := st0.pre.headArgs hu0
+  obtain rfl : hdu0 = hdu := by
+    have := (headArgs_le st0.le hu).1; rw [eu0, eu] at this; exact (Prod.mk.inj this).1
+  have d30 := (d30.resolve_right fun e => by
+    obtain ⟨t5, -⟩ := st0.pre.vtag hu0.1 (st0.le.vals _ _ hru)
+    exact e.1 ((Option.some.inj (t30.symm.trans t5)).trans q1)).2
+  rw [st0.ext.V u hu.2] at d30
+  have maj := apMaj_wp (Q := fun r s1 => (∃ fs1 I1 ty1, r = .norm [n1 >>> (16 : Nat), I.V u, I.V v] ∧ s1.clock ≤ N ∧ Runs (fun k => first2 (Cv k) (argsD fs u) (argsD fs v)) fs0 true fs1 ∧
+      EStep (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs ty1 s1 I1 fs1) ∨ (∃ fs1 I1 ty1, r = .retv 0 ∧ Runs (fun k => first2 (Cv k) (argsD fs u) (argsD fs v)) fs0 false fs1 ∧
+      EStep (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs ty1 s1 I1 fs1)) H.cv hCt c0 st0.pre hu0 hv0 hh0 hrh0 (by rw [ea0, eb0, ea, eb]; exact hl)
+    (fun s' fs' I' ty' cl st r => .inl ⟨fs', I', ty', by rw [ea0, st0.ext.V u hu.2, st0.ext.V v hv.2, en], cl, by rw [← ea0, ← eb0]; exact r, st0.trans st⟩)
+    (fun s' fs' I' ty' st r => .inr ⟨fs', I', ty', rfl, by rw [← ea0, ← eb0]; exact r, st0.trans st⟩)
+  rw [ea0, st0.ext.V u hu.2, st0.ext.V v hv.2, ← en] at maj
+  refine wp_ev (by exact d30) (wp_ev (by exact t60) (wp_seqS (maj.imp ?_ fun _ _ _ x => x)))
+  rintro _ s1 (⟨fs1, I1, ty1, rfl, c1, rf, st1⟩ | ⟨fs1, I1, ty1, rfl, rf, st1⟩)
+  rotate_left
+  · exact ⟨false, fs1, I1, ty1, ⟨runs_app ⟨ku, kv⟩ eu ev (by rw [ea, eb]; exact hl) (r1.bind (g := appH (lvlOps slot) (fun k => headTy2 (InP k) (Iv k)) Cv Wh hdu0 (argsD fs u) (argsD fs v))
+      (rf.bind (g := appF (lvlOps slot) (fun k => headTy2 (InP k) (Iv k)) Cv Wh hdu0 (argsD fs u) (argsD fs v)) (Runs.pure _ _))), rfl⟩, st1⟩
   have hu1 := vokUp st1.le hu; have hv1 := vokUp st1.le hv
   have hh1 := vokUp st1.le hhu
   obtain ⟨hdu2, tu2, eu2, -, t3, d3⟩ := st1.pre.headArgs hu1
-  obtain rfl : hdu2 = hdu := by
+  obtain rfl : hdu2 = hdu0 := by
     have := (headArgs_le st1.le hu).1; rw [eu2, eu] at this; exact (Prod.mk.inj this).1
   have d3 := (d3.resolve_right fun e => ?_).2
   rotate_left
@@ -905,7 +1008,7 @@ theorem app_rule_wp (H : ApCtx hctx hD hX slot S (T.withLsp c) nn Sx Cv Wh N) (h
   have fin : ∀ {typed t : W} {o : Option Nat}, Runs (fun k => headTy2 (InP k) (Iv k) hdu2) fs1 o fs2 →
       ((typed = 1 ∧ ∃ tv, VOK fs2 tv ∧ t = I2.V tv ∧ o = some tv) ∨ (typed = 0 ∧ o = none)) →
       wp (apE C [typed, t, n1 >>> (16 : Nat), I.V u, I.V v]) (retQ fun x s' => ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs
-        (fun r fs' _ => Runs (fun k => appRuleP2 (lvlOps slot) k.1 (headOk2 cmp (Cv k)) (headTy2 (InP k) (Iv k)) (Cv k) (Wh k) u v) fs r fs' ∧ x = bw r) s') X s2 := by
+        (fun r fs' _ => Runs (fun k => appRuleP2 (lvlOps slot) k.1 (headOk2 cmp (Pj k)) (headTy2 (InP k) (Iv k)) (Cv k) (Wh k) u v) fs r fs' ∧ x = bw r) s') X s2 := by
     intro typed t o ro ho
     rw [en, ← eu2, ← st2.ext.V u hu.2, ← st2.ext.V v hv.2]
     refine (apE_wp (whole := fun k => appT (lvlOps slot) Cv Wh (argsD fs2 u) (argsD fs2 v) k o) H st2.pre c2 hu2 hv2 (by rw [eu2, ev2, ea, eb]; exact hl) ?_).imp ?_ fun _ _ _ x => x
@@ -919,7 +1022,8 @@ theorem app_rule_wp (H : ApCtx hctx hD hX slot S (T.withLsp c) nn Sx Cv Wh N) (h
         have st3 : EStep (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty2 b s2.mem s2.ffi I2 fs2 ty3 s3 I3 fs3 := st3
         refine ⟨r, fs3, I3, ty3, ⟨runs_app ⟨ku, kv⟩ eu ev (by rw [ea, eb]; exact hl) ?_, e3⟩, st2.trans st3⟩
         rw [eu2, ev2] at r3
-        exact r1.bind (g := appH (lvlOps slot) (fun k => headTy2 (InP k) (Iv k)) Cv Wh hdu2 (argsD fs u) (argsD fs v)) (ro.bind (g := appT (lvlOps slot) Cv Wh (argsD fs u) (argsD fs v)) r3)
+        exact r1.bind (g := appH (lvlOps slot) (fun k => headTy2 (InP k) (Iv k)) Cv Wh hdu2 (argsD fs u) (argsD fs v))
+          (rf.bind (g := appF (lvlOps slot) (fun k => headTy2 (InP k) (Iv k)) Cv Wh hdu2 (argsD fs u) (argsD fs v)) (ro.bind (g := appT (lvlOps slot) Cv Wh (argsD fs u) (argsD fs v)) r3))
       | _ => exact hx
   cases q with
   | val t =>

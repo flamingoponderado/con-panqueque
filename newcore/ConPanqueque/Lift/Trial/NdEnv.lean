@@ -81,18 +81,20 @@ def psA (N : W) : W := 110595407872 + N <<< (2 : Nat)
 theorem psA_nat {N : W} (h : N.toNat < 2 ^ 32) : (psA N).toNat = 110595407872 + 4 * N.toNat := by
   unfold psA; rw [BitVec.toNat_add, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, show (110595407872 : W).toNat = 110595407872 from rfl]; omega
 
-theorem MW.keep {C : Ctx} {m m' : W → W} {N M : W} (hN : N.toNat < 2 ^ 32) (h : MW C m N M) (hw : WmN m) (e1 : m' (align8 (N <<< (2 : Nat))) = m (align8 (N <<< (2 : Nat))))
-    (e2 : (m 68719476840).toNat ≤ (m' 68719476840).toNat) (e3 : ∀ k, k < (m 68719476840).toNat → m' (wA k) = m (wA k)) : MW C m' N M := by
-  obtain ⟨w, h1, h2⟩ := h
+theorem MW.keep {C : Ctx} {m m' : W → W} {N M F : W} (hN : N.toNat < 2 ^ 32) (h : MW C m N M F) (hw : WmN m) (e1 : m' (align8 (N <<< (2 : Nat))) = m (align8 (N <<< (2 : Nat))))
+    (e2 : (m 68719476840).toNat ≤ (m' 68719476840).toNat) (e3 : ∀ k, k < (m 68719476840).toNat → m' (wA k) = m (wA k) ∧ m' (align8 (fA k)) = m (align8 (fA k))) : MW C m' N M F := by
+  obtain ⟨g1, g2, w, h1, h2⟩ := h
+  unfold WmN at hw
   have : (N <<< (2 : Nat)).toNat = 4 * N.toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-  exact ⟨w, (ld32_congr (by omega) e1).trans h1, h2.imp id fun ⟨a, k, k1, k2, k3⟩ => ⟨a, k, Nat.lt_of_lt_of_le k1 e2, k2, (e3 k k1).trans k3⟩⟩
+  exact ⟨g1, g2, w, (ld32_congr (by omega) e1).trans h1, h2.imp id fun ⟨a, k, k1, k2, k3, k4⟩ => ⟨a, k, Nat.lt_of_lt_of_le k1 e2, k2, (e3 k k1).1.trans k3,
+    (ld32_congr (by have := fA_nat (k := k) (by omega); omega) (e3 k k1).2).trans k4⟩⟩
 
 /-- **The record of a node stays.** -/
 theorem NInf.keep {C : Ctx} {m m' : W → W} {A : Atoms} {env : Env} {ps ps' : Nat → List W} {n n' : Nat} {N : W} {t : Expr} (hN : N.toNat < 2 ^ 32) (h : NInf C m A env ps n N t) (hn : n ≤ n') (hx : ∀ j, j < n → ps' j = ps j)
-    (e1 : m' (w1A N) = m (w1A N)) (e2 : ∀ M, MW C m N M → MW C m' N M) (e3 : ld32 C m' (psA N) = ld32 C m (psA N)) : NInf C m' A env ps' n' N t := by
-  obtain ⟨⟨w, f1, f2⟩, ⟨r, r1, r2⟩, ⟨M, m1, m2⟩, ⟨i, i1, i2, i3⟩⟩ := h
+    (e1 : m' (w1A N) = m (w1A N)) (e2 : ∀ M F, MW C m N M F → MW C m' N M F) (e3 : ld32 C m' (psA N) = ld32 C m (psA N)) : NInf C m' A env ps' n' N t := by
+  obtain ⟨⟨w, f1, f2⟩, ⟨r, r1, r2⟩, ⟨M, F, m1, m2⟩, ⟨i, i1, i2, i3⟩⟩ := h
   have a12 := (node_ad hN).2 12 (by decide); rw [show (12 : W).toNat = 12 from rfl] at a12
-  refine ⟨⟨w, (ld8_congr (by rw [al_w1 hN (by decide) (by decide)]; exact e1)).trans f1, f2⟩, ⟨r, (ld32_congr (by omega) (by rw [al_w1 hN (by decide) (by decide)]; exact e1)).trans r1, r2⟩, ⟨M, e2 M m1, m2⟩,
+  refine ⟨⟨w, (ld8_congr (by rw [al_w1 hN (by decide) (by decide)]; exact e1)).trans f1, f2⟩, ⟨r, (ld32_congr (by omega) (by rw [al_w1 hN (by decide) (by decide)]; exact e1)).trans r1, r2⟩, ⟨M, F, e2 M F m1, m2⟩,
     ⟨i, Nat.lt_of_lt_of_le i1 hn, e3.trans i2, by rw [hx i i1]; exact i3⟩⟩
 
 theorem NdE.ph1 {C : Ctx} (hA : DomAll C) {m m' : W → W} {A : Atoms} {env : Env} {B : Nat} {ps ps' : Nat → List W} {n n' P P' : Nat} (h : NdE C m A env B ps n P) (hB : B ≤ 3221225472)
@@ -105,8 +107,9 @@ theorem NdE.ph1 {C : Ctx} (hA : DomAll C) {m m' : W → W} {A : Atoms} {env : En
     have r1 := r.lo; have r2 := r.hi; have r3 := r.bd
     have a1 := psA_nat r2; have a2 := align8_toNat (psA N); have a3 := w1A_toNat r2; have a4 := align8_toNat (N <<< (2 : Nat))
     have a5 : (N <<< (2 : Nat)).toNat = 4 * N.toNat := by rw [BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]; omega
-    refine (h.all N t (hd.low fun q hq => (low q hq).symm)).keep r2 hn hx (low _ (by omega)) (fun M hM => hM.keep r2 h.wm (low _ (by omega)) (by rw [ew]; exact Nat.le_refl _) fun k hk => ?_) ?_
-    · have := wA_nat (k := k) (by omega); exact e _ fun c => by have := c.num; omega
+    refine (h.all N t (hd.low fun q hq => (low q hq).symm)).keep r2 hn hx (low _ (by omega)) (fun M F hM => hM.keep r2 h.wm (low _ (by omega)) (by rw [ew]; exact Nat.le_refl _) fun k hk => ?_) ?_
+    · have := wA_nat (k := k) (by omega); have := fA_nat (k := k) (by omega); have := align8_toNat (fA k)
+      exact ⟨e _ fun c => by have := c.num; omega, e _ fun c => by have := c.num; omega⟩
     · exact ld32_congr (by omega) (e _ fun c => by have := c.num; omega)
   · exact Reps_keep hA.domL h.rp fun q hq => e q fun c => by have := c.num; have := hq.num; omega
   · exact h.kd.congr fun q q1 q2 => e q fun c => by have := c.num; omega

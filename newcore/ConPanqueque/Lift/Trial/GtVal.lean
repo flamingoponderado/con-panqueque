@@ -153,9 +153,9 @@ theorem pk_gated_wp (hE : ∀ v s, X (nm [69, 114, 114]) v s) (hXp : ∀ s, X (n
     obtain ⟨a1, fs0, fs', I', ty', b', c', a2, ⟨a3, a4, a5, a6⟩, a7, a8, a9, a10, a11, a12, a13, a14⟩ := a
     obtain ⟨o1, o2⟩ := h6.after (fs' := fs0) a3 a4 a5 a6
     rw [decide_eq_false ek3] at a7
-    obtain ⟨N, seg, hr⟩ := a7
+    obtain ⟨N, seg, mh, mhl, hr⟩ := a7
     have r : NM.L2.Rec2G (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs0 fs' ⟨NM.L2.numNm k0, cv.levelParams, cv.type⟩ value false seg :=
-      ⟨hg0, ⟨gv.closed, gv.nofvar, gv.lps, gv.resolve⟩, tn, vn, N, N, N, o1, by rw [hcv]; exact o2 tn ht, by rw [hval]; exact o2 vn hv, hr (N, N) (Nat.le_refl _) (Nat.le_refl _)⟩
+      ⟨hg0, ⟨gv.closed, gv.nofvar, gv.lps, gv.resolve⟩, tn, vn, N, N, N, mh ++ [], o1, by rw [hcv]; exact o2 tn ht, by rw [hval]; exact o2 vn hv, hr (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
     have bg := h.near.bnd a2
     have hc0 : ∃ t, NM.L2.Carry env fs0 t := by
       obtain ⟨t, hc⟩ := h.car

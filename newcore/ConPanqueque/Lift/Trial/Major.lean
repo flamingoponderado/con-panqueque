@@ -110,16 +110,16 @@ theorem apply_const_run {n h ls c : Nat} {as : List Nat} {St : NM.L2.Steps} (hr 
 
 theorem apply_const_eq {h ls c r : Nat} {as : List Nat} {fs' : NM.L2.State} (hr : fs.vals[h]? = some (.const c ls))
     (q : Runs (fun i => applyAll2 ops (Sx i.1) i.2 h as) fs r fs') : mkApp2 h as fs = .ok (r, fs') := by
-  obtain ⟨N, seg, q⟩ := q
-  have q := q (N + 1, N + 1) (Nat.le_succ _) (Nat.le_succ _)
+  obtain ⟨N, seg, mh, mhl, q⟩ := q
+  have q := q (N + 1, N + 1) (Nat.le_succ _) (Nat.le_succ _) []
   cases as with
   | nil =>
-    have q : applyAll2 ops (Sx (N + 1)) (N + 1) h [] fs = .ok r fs' seg := q
+    have q : applyAll2 ops (Sx (N + 1)) (N + 1) h [] fs _ = .ok r fs' seg := q
     rw [applyAll2_nil] at q
     injection q with q1 q2 _
     subst q1 q2; rfl
   | cons a as =>
-    have q : applyAll2 ops (Sx (N + 1)) (N + 1) h (a :: as) fs = .ok r fs' seg := q
+    have q : applyAll2 ops (Sx (N + 1)) (N + 1) h (a :: as) fs _ = .ok r fs' seg := q
     obtain ⟨-, e, -⟩ := apply_const_run (ops := ops) (n := N) (St := Sx (N + 1)) (as := as) hr (a := a)
     rw [e] at q
     unfold NM.L2.K.bind NM.L2.K.snap K.lift at q

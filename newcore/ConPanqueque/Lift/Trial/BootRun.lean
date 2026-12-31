@@ -41,7 +41,7 @@ theorem lvl_num {q : W} (h : LvOwn q ∨ LsOwn q ∨ IOwn q) : (68719476752 ≤ 
   rw [e1, e2, e3, e4, e5, e6] at h; omega
 
 /-- The cells of the engine that `nm_init` leaves. -/
-theorem init_lo {q : W} (h1 : 68719477760 ≤ q.toNat) (h2 : q.toNat < 68719477944) (h3 : ¬ Region.isCtr q) (h4 : q.toNat ≠ 68719477936) (h5 : q.toNat ≠ 68719477800) (h6 : q.toNat ≠ 68719477808) : ¬ InitOwn q := by
+theorem init_lo {q : W} (h1 : 68719477760 ≤ q.toNat) (h2 : q.toNat < 68719477944) (h3 : ¬ Region.isCtr q) (h4 : q.toNat ≠ 68719477936) (h6 : q.toNat ≠ 68719477808) : ¬ InitOwn q := by
   rintro (h | h | h | h | h | h | h)
   · rw [h] at h1; exact absurd h1 (by decide)
   · omega
@@ -85,7 +85,14 @@ theorem boot_wp (hA : DomAll C) (hS : Start.DomS C) (hX : ∀ s, X (nm [69, 114,
     refine (kept_start (m := s2.mem) b1 b2 ?_ b3).frame hC fun a ha => o3 a fun c => ?_
     · exact ((o2 _ (by decide) (by decide) (by decide) (by decide)).trans (o1 _ (by unfold LvlOwn; decide))).trans (z _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
     · have := c.num; have := Big.bigOwn_range ha; omega
-  refine T64.seq_call ((nm_init_wp (s := s3.dec) hC hA.domB hS h3.virgin ⟨_, t1 nLINST (by decide)⟩ ⟨_, t1 nLSINST (by decide)⟩ k3 (hf.same f3) (hst.same f3) (hhu.same f3) hX).imp ?_ fun _ _ _ x => x)
+  have z3 : ∀ q : W, q.toNat % 8 = 0 → ¬ LvlOwn q → ¬ FeW q → 148176371712 ≤ q.toNat → q.toNat < 148178599936 → s3.mem q = 0 := fun q q0 q1 q2 q3 q4 =>
+    (o3 q q2).trans ((o2 q (by omega) (by omega) (by omega) (by omega)).trans ((o1 q q1).trans (z q q0 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega))))
+  have hcach : Region.Cach s3.mem := ⟨fun j hj => by
+      have e := Region.lcb_toNat (j := j) (by omega)
+      exact z3 _ (by omega) (fun c => by unfold LvlOwn at c; omega) (fun c => by have := c.num; omega) (by omega) (by omega), fun j hj => by
+      have e := Region.frcb_toNat (j := 2 * j) (by omega)
+      exact z3 _ (by omega) (fun c => by unfold LvlOwn at c; omega) (fun c => by have := c.num; omega) (by omega) (by omega)⟩
+  refine T64.seq_call ((nm_init_wp (s := s3.dec) hC hA.domB hS h3.virgin hcach ⟨_, t1 nLINST (by decide)⟩ ⟨_, t1 nLSINST (by decide)⟩ k3 (hf.same f3) (hst.same f3) (hhu.same f3) hX).imp ?_ fun _ _ _ x => x)
   rintro _ s4 ⟨f4, h4, k4, o4⟩
   have o4 : ∀ q, ¬ InitOwn q → s4.mem q = s3.mem q := o4
   -- the last tables
@@ -103,7 +110,7 @@ theorem boot_wp (hA : DomAll C) (hS : Start.DomS C) (hX : ∀ s, X (nm [69, 114,
   have o16 : ∀ q, ¬ LatW q → ¬ FeW q → s6.mem q = s1.mem q := fun q q1 q2 => (o26 q q1 q2).trans
     (o2 q (fun c => q1 (by unfold LatW; omega)) (fun c => q1 (by unfold LatW; omega)) (fun c => q1 (by unfold LatW; omega)) fun c => q1 (by unfold LatW; omega))
   have z2 : ∀ q : W, ¬ LbW q → ¬ LatW q → 86973087744 ≤ q.toNat → q.toNat < 335007449088 → q.toNat % 8 = 0 → ¬ (273804165120 ≤ q.toNat ∧ q.toNat < 281320357912) → s2.mem q = 0 := fun q q1 q2 q3 q4 q5 q6 => (o12 q q1 q2).trans (z q q5 (by omega) q4 (by omega) (by omega) (by omega) (by omega) q6)
-  refine ⟨(h3.later hA ?_ ?_ o36).re ((o12 _ (by unfold LbW; decide) (by unfold LatW; decide))) ((o12 _ (by unfold LbW; decide) (by unfold LatW; decide))), fun name hn lit => ?_, k4.frame hC fun q hq => ?_, ?_, ⟨s3.mem, h4.post.quiet hC fun q hq => ?_, ⟨?_, fun c hc => ?_⟩, fun c hc => ?_⟩, h4.tyt.frame (lay16 hC (d := 68719481408) (p := 188175351808) (cap := 28) (by decide)) fun q hq => ?_, (o46 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h4.tyb, ?_, ?_, ?_, fun t ht => ?_, fun t ht => ?_, ?_, ?_, h6.virgin, fun q q1 q2 q3 => ?_, (f3.trans f4).trans (h5.same.trans h6.same)⟩
+  refine ⟨(h3.later hA ?_ ?_ o36).re ((o12 _ (by unfold LbW; decide) (by unfold LatW; decide))) ((o12 _ (by unfold LbW; decide) (by unfold LatW; decide))), fun name hn lit => ?_, k4.frame hC fun q hq => ?_, ?_, ⟨s3.mem, h4.post.quiet hC fun q hq => ?_, ⟨?_, fun c hc => ?_⟩, fun c hc => ?_⟩, h4.tyt.frame (lay16 hC (d := 68719481408) (p := 188175351808) (cap := 28) (by decide)) fun q hq => ?_, (o46 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h4.tyb, ?_, ?_, fun t ht => ?_, fun t ht => ?_, ?_, ?_, h6.virgin, fun q q1 q2 q3 => ?_, (f3.trans f4).trans (h5.same.trans h6.same)⟩
   · exact (o12 _ (by unfold LbW; decide) (by unfold LatW; decide)).trans (z _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
   · exact (o12 _ (by unfold LbW; decide) (by unfold LatW; decide)).trans (z _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))
   · have zz : ∀ a : W, ¬ LvlOwn a → a.toNat % 8 = 0 → 86973087744 ≤ a.toNat → a.toNat < 94489280512 → s1.mem a = 0 := fun a a1 a2 a3 a4 => (o1 a a1).trans (z a a2 (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) (by omega))
@@ -130,7 +137,7 @@ theorem boot_wp (hA : DomAll C) (hS : Start.DomS C) (hX : ∀ s, X (nm [69, 114,
     · have := on a ha; exact (o3 a fun c => by have := c.num; omega).trans (o2 a (by omega) (by omega) (by omega) (by omega))
     · have := on a ha; exact o46 a (by omega) (by omega) (by omega) (by omega) (by omega)
   · have := Big.bigOwn_range hq; exact o46 q (by omega) (by omega) (by omega) (by omega) (by omega)
-  · exact (o46 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((o4 _ (init_lo (by decide) (by decide) (by unfold Region.isCtr; decide) (by decide) (by decide) (by decide))).trans
+  · exact (o46 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((o4 _ (init_lo (by decide) (by decide) (by unfold Region.isCtr; decide) (by decide) (by decide))).trans
       ((o3 _ fun c => absurd c.num (by decide)).trans ((o2 _ (by decide) (by decide) (by decide) (by decide)).trans L1.ss)))
   · have := regOwn_num hq; exact o46 q (by omega) (by omega) (by omega) (by omega) (by omega)
   · have e : s3.mem GEP = 0 := (o3 _ fun c => absurd c.num (by decide)).trans ((o2 _ (by decide) (by decide) (by decide) (by decide)).trans ((o1 _ (by unfold LvlOwn; decide)).trans (z _ (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide) (by decide))))
@@ -143,9 +150,8 @@ theorem boot_wp (hA : DomAll C) (hS : Start.DomS C) (hX : ∀ s, X (nm [69, 114,
   · unfold T64.Own at hq
     rw [show (68719481408 : W).toNat = 68719481408 from rfl, show (188175351808 : W).toNat = 188175351808 from rfl] at hq
     exact o46 q (by omega) (by omega) (by omega) (by omega) (by omega)
-  · exact (o46 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h4.fuel
   · exact (o46 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans h4.cheap
-  · exact (o46 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((o4 _ (init_lo (by decide) (by decide) (by unfold Region.isCtr; decide) (by decide) (by decide) (by decide))).trans
+  · exact (o46 _ (by decide) (by decide) (by decide) (by decide) (by decide)).trans ((o4 _ (init_lo (by decide) (by decide) (by unfold Region.isCtr; decide) (by decide) (by decide))).trans
       ((o3 _ fun c => absurd c.num (by decide)).trans ((o2 _ (by decide) (by decide) (by decide) (by decide)).trans L1.lnfp)))
   · have go : ∀ t ∈ [nLVEQ, nLVNF], t ∈ lvlTabs ∧ t.Good ∧ ((68719481152 ≤ t.d.toNat ∧ t.d.toNat + 64 ≤ 68719481216) ∨ (68719481984 ≤ t.d.toNat ∧ t.d.toNat + 64 ≤ 68719482048)) ∧
         ((165356240896 ≤ t.p.toNat ∧ t.p.toNat + 2 * 2 ^ (t.cap + t.sh) ≤ 167503724544) ∨ (171798691840 ≤ t.p.toNat ∧ t.p.toNat + 2 * 2 ^ (t.cap + t.sh) ≤ 172335562752)) := by decide

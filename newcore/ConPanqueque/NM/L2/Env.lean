@@ -153,7 +153,7 @@ variable {env : Env} {tr : Nat → Option Snap}
 theorem Sim.readT {α β : Type} {pre : State → Prop} {f : State → α} {b : β}
     {R : State → α → β → Prop} (h : ∀ s, Inv s → CtOK env s → pre s → R s (f s) b) :
     Sim env tr pre (K.read f) (Pure.pure b : NM.M St β) R :=
-  fun s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hT.ct hp⟩
+  fun hh s t hI hp hT _ => ⟨hI, .refl _, b, t, rfl, hT, rfl, h s hI hT.ct hp⟩
 
 theorem kindOf_eq_two {o : Option ConstantInfo} :
     kindOf o = 2 ↔ ∃ cv value hint, o = some (.defnInfo cv value hint) := by
@@ -210,9 +210,9 @@ theorem Sim.readLT {α γ δ : Type} {pre : State → Prop} {f : State → α} {
     {mS : NM.M St δ} {Q : State → γ → δ → Prop}
     (h : ∀ s0, Inv s0 → pre s0 → CtOK env s0 → UnfOK env s0 →
       Sim env tr (fun s => s = s0) (f2 (f s0)) mS Q) :
-    Sim env tr pre (K.read f >>= f2) mS Q := fun s t hI hp hT =>
+    Sim env tr pre (K.read f >>= f2) mS Q := fun hh s t hI hp hT =>
   Sim.readL (pre := fun s => pre s ∧ CtOK env s ∧ UnfOK env s)
-    (fun s0 hI0 hp0 => h s0 hI0 hp0.1 hp0.2.1 hp0.2.2) s t hI ⟨hp, hT.ct, hT.unf⟩ hT
+    (fun s0 hI0 hp0 => h s0 hI0 hp0.1 hp0.2.1 hp0.2.2) hh s t hI ⟨hp, hT.ct, hT.unf⟩ hT
 
 theorem M.bind_pure_unit {σ : Type} (m : NM.M σ Unit) :
     m = (m >>= fun _ => (Pure.pure () : NM.M σ Unit)) := by

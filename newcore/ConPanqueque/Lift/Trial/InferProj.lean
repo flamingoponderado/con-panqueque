@@ -286,7 +286,7 @@ theorem infer_proj_wp {Tf : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch :
     rw [hbo]; dsimp only
     exact ite_eq_left ⟨by omega, rfl, hnp, by omega⟩
   have k6 : (rowD fs tp).kind ≠ 6 := fun k6 => by
-    obtain ⟨e1, e2⟩ := Runs.det r1 (runs_wn_val (St := Sx) (ops := lvlOps slot) (v := tp) (fs := fs) (by rw [k6]; rfl))
+    obtain ⟨e1, e2⟩ := Runs.det r1 (runs0_wn_val (St := Sx) (ops := lvlOps slot) (v := tp) (fs := fs) (by rw [k6]; rfl))
     have ha := hha
     have hb := NM.L2.rowD_of hhr
     unfold NM.L2.headArgs2 at ha

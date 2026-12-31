@@ -25,11 +25,11 @@ theorem nmask_fit : ∀ e : Expr, (nmask e).clip (rng e) = nmask e := by
   | sort _ => exact ConPanqueque.Lift.Nd.clip_empty
   | const _ _ => exact ConPanqueque.Lift.Nd.clip_empty
   | lit _ => exact ConPanqueque.Lift.Nd.clip_empty
-  | app f a => simp only [nmask, Mask.clip_clip]
-  | lam ty b => simp only [nmask, Mask.clip_clip]
-  | forallE ty b => simp only [nmask, Mask.clip_clip]
-  | letE ty v b => simp only [nmask, Mask.clip_clip]
-  | proj s i e => simp only [nmask, Mask.clip_clip]
+  | app f a => rw [nmask_app, Mask.clip_clip]
+  | lam ty b => rw [nmask_lam, Mask.clip_clip]
+  | forallE ty b => rw [nmask_pi, Mask.clip_clip]
+  | letE ty v b => rw [nmask_letE, Mask.clip_clip]
+  | proj s i e => rw [nmask_proj, Mask.clip_clip]
 end NM
 
 namespace ConPanqueque.Lift.Nd
@@ -73,11 +73,11 @@ theorem clip_app {f a : Expr} {Mf Ma : W} (hf : ow Mf = NM.nmask f) (ha : ow Ma 
   exact Nat.or_lt_two_pow (Nat.lt_of_lt_of_le (narrow_lt hf f1 (by omega)) (Nat.pow_le_pow_right (by decide) (by omega))) (Nat.lt_of_lt_of_le (narrow_lt ha a1 (by omega)) (Nat.pow_le_pow_right (by decide) (by omega)))
 
 /-- **The mask of a binder with narrow parts.** -/
-theorem clip_bind {t b : Expr} {Mt Mb : W} (ht : ow Mt = NM.nmask t) (hb : ow Mb = NM.nmask b) (t1 : Mt.toNat < 2 ^ 31) (b1 : Mb.toNat < 2 ^ 31) :
-    (Mb >>> (1 : Nat) ||| Mt).toNat < 2 ^ 31 ∧ ow (Mb >>> (1 : Nat)) = (ow Mb).down ∧ ow (Mb >>> (1 : Nat) ||| Mt) = (ow (Mt ||| Mb >>> (1 : Nat))).clip (max (NM.rng t) (dr (NM.rng b))) := by
+theorem clip_bind {t b : Expr} {Mt Mb : W} (ht : ow Mt = NM.nmask t) (hb : ow Mb = NM.nmask b) (t1 : Mt.toNat < 2 ^ 31) (b1 : Mb.toNat < 2 ^ 31) (fr : Nat) :
+    (Mb >>> (1 : Nat) ||| Mt).toNat < 2 ^ 31 ∧ ow (Mb >>> (1 : Nat)) = (ow Mb).down fr ∧ ow (Mb >>> (1 : Nat) ||| Mt) = (ow (Mt ||| Mb >>> (1 : Nat))).clip (max (NM.rng t) (dr (NM.rng b))) := by
   have sb : (Mb >>> (1 : Nat)).toNat = Mb.toNat / 2 := by rw [BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
   have h : (Mb >>> (1 : Nat) ||| Mt).toNat < 2 ^ 31 := by rw [BitVec.toNat_or]; exact Nat.or_lt_two_pow (by omega) t1
-  refine ⟨h, ow_down1 (by omega), ?_⟩
+  refine ⟨h, ow_down1 (by omega) _, ?_⟩
   rw [BitVec.or_comm Mt]
   refine clip_id h fun hr => ?_
   have rb := NM.rng_le b

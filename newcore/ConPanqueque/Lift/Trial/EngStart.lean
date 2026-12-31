@@ -24,7 +24,7 @@ def KvOld (m : W → W) : Prop := ((m GEP).toNat % 2 ^ 32 = 0 ∧ (m GEP).toNat 
 
 /-- **What a region leaves is what the next one needs.** -/
 theorem KvOK.old {m : W → W} {I : IdMap} {fs : NM.L2.State} (h : KvOK m I fs) (hV : ∀ v, v < fs.vals.size → (I.V v).toNat < 2 ^ 32) : KvOld m := by
-  refine ⟨h.1, fun c hc => ?_⟩
+  refine ⟨⟨h.1.1, h.1.2.1⟩, fun c hc => ?_⟩
   cases ha : NM.assoc c fs.c.cval with
   | none => have := (h.2 c hc).1 ha; omega
   | some v =>
@@ -74,11 +74,11 @@ theorem Fresh.cok {fs : NM.L2.State} (h : Fresh fs) : fs.COK := by
   exact .empty h.c
 
 /-- The ghost of a new region. -/
-def gh0 : Gh := ⟨fun _ _ => 0, fun _ _ => 0, 0, fun _ => 0, fun _ _ => 0⟩
+def gh0 : Gh := ⟨fun _ _ => 0, fun _ _ => 0, 0, ⟨fun _ => 0, ⟨fun _ => none, false⟩⟩, fun _ _ => 0⟩
 
 variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSvc σ C ops X} {T : RestSvc σ L.A} {nn : Nat} {I : IdMap} {fs : NM.L2.State}
 
-theorem Fresh.cols (h : Fresh fs) {m : W → W} (hG : ld64 C m GFUEL = some (burnW none)) : Cols C gh0 m I fs where
+theorem Fresh.cols (h : Fresh fs) {m : W → W} : Cols C gh0 m I fs where
   zero := fun _ _ _ => rfl
   wcc := fun v r h0 hv => absurd (h.v1 hv).1 (by omega)
   w := fun v r h0 hv => absurd (h.v1 hv).1 (by omega)
@@ -94,8 +94,6 @@ theorem Fresh.cols (h : Fresh fs) {m : W → W} (hG : ld64 C m GFUEL = some (bur
   rdom := by rw [h.c]; intro p hp; exact nomatch hp
   ldom := fun n f => by rw [h.c]; rfl
   rlam := by rw [h.c]; intro p hp; exact nomatch hp
-  burn := by rw [h.c]; exact hG
-  burnLt := by rw [h.c]; intro k hk; exact nomatch hk
 
 /-- **The engine's invariant after `region_reset`.** -/
 theorem epre_start {m0 : W → W} {s : St σ} {b : W} (h : Region.Post C m0 s.mem) (hC : Region.Dom C) (dv : DomV C) (df : DomF C)
@@ -103,7 +101,7 @@ theorem epre_start {m0 : W → W} {s : St σ} {b : W} (h : Region.Post C m0 s.me
     (hNr : NodeRep C s.mem I nn fs.nodes) (hN : ∀ n, n < nn → (I.N n).toNat < 2 ^ 32)
     (hNi : ∀ n n', n < nn → n' < nn → I.N n = I.N n' → n = n') (hL : L.Rep s.mem fs.atoms)
     (hK0 : KvOld m0) (hK : ∀ c, c < 2 ^ 27 → s.mem (KVE c) = m0 (KVE c)) (hE : EvC L I nn) (hb : TopOK b) (hS : s.mem GSS = b)
-    (hf : DropOk s.ffi relName) (hG : s.mem GFUEL = burnW none) (hJ : T.J gh0 s.mem s.ffi I fs) : EPre L T nn gh0 b s I fs := by
+    (hf : DropOk s.ffi relName) (hJ : T.J gh0 s.mem s.ffi I fs) : EPre L T nn gh0 b s I fs := by
   obtain ⟨S, F, hM⟩ := h.mach hC dv df hT I h0 hT0 fs hF.vals hF.frames (by rw [hF.c]) (by rw [hF.c]) hN hNi fun n hn e => by
     have := hNr.lo n hn
     rw [e] at this; exact absurd this (by decide)
@@ -124,10 +122,10 @@ theorem epre_start {m0 : W → W} {s : St σ} {b : W} (h : Region.Post C m0 s.me
     frc := fun j hj key hk hne => ?_
     nod := hNr
     lc := fun j hj => ⟨fun _ => ?_, by rw [hF.c]; intro i n v hq; exact nomatch hq⟩
-    kv := ⟨⟨by rw [eg2]; have := hK0.1; omega, glt⟩, fun c hc => ⟨fun _ => ?_, by rw [hF.c]; intro v hq; exact nomatch hq⟩⟩
+    kv := ⟨⟨by rw [eg2]; have := hK0.1; omega, glt, fun e => by rw [e] at eg2; have : (0 : W).toNat = 0 := rfl; omega⟩, fun c hc => ⟨fun _ => ?_, by rw [hF.c]; intro v hq; exact nomatch hq⟩⟩
     lvl := hL
     ss := hS
-    hint := hf }, hE, hb, hF.wf ha hn, hF.cok⟩, ?_⟩, hF.cols ?_, hJ⟩
+    hint := hf }, hE, hb, hF.wf ha hn, hF.cok⟩, ?_⟩, hF.cols, hJ⟩
   · have := h.cach.frc j hj
     have e : s16 Region.FRCB (2 * j) = FRC j := by
       apply BitVec.eq_of_toNat_eq
@@ -145,7 +143,6 @@ theorem epre_start {m0 : W → W} {s : St σ} {b : W} (h : Region.Post C m0 s.me
   · rw [hK c hc, eg2]; exact hK0.2 c hc
   · refine ⟨h.ctr.fcn, fun _ => 0, ?_, fun k q => absurd rfl q, fun c x h0 hx => (hc0 h0 hx).elim⟩
     exact (h.tabs Region.tFAR (by decide)).2 (by decide)
-  · rw [ld64, ite_eq_left (hC.glob GFUEL (by decide) (by decide) (by decide)), hG]
 
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.epre_start

@@ -20,6 +20,8 @@ open NM.Blk (Des opTabs opTabs_des opRapp opRapp_des)
 
 variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop}
 
+set_option maxRecDepth 8000
+
 section
 universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X}

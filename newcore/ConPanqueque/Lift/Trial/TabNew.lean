@@ -39,7 +39,7 @@ theorem tab_new_words {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {
     (hG : ∀ a : W, a.toNat % 8 = 0 → 68719476736 ≤ a.toNat → a.toNat < 68719484928 → C.dom a = true)
     (hd : d.toNat % 8 = 0) (d1 : 68719476840 ≤ d.toNat) (d2 : d.toNat + 64 ≤ 68719484928)
     (hV : Virgin s.mem p) (hp : 68719484928 ≤ p.toNat) (hi : 1 ≤ ib) (hic : ib ≤ cap) (hc : cap + sh ≤ 32)
-    (hroom : p.toNat + 2 * 2 ^ (cap + sh) ≤ 273804165120) :
+    (hroom : p.toNat + 2 * 2 ^ (cap + sh) ≤ 264140488704) :
     wp (Nm.l_tab_new C d (BitVec.ofNat 64 ib) (BitVec.ofNat 64 cap) (BitVec.ofNat 64 sh))
       (fun _ s' => s'.ffi = s.ffi ∧ Words s'.mem d p ib cap sh ∧
         Virgin s'.mem (p + BitVec.ofNat 64 (2 * 2 ^ (cap + sh))) ∧
@@ -68,7 +68,7 @@ theorem tab_new_words {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {
   refine (tab_new_wp (hG _ (by decide) (by decide) (by decide)) (fun k hk => ?_) (by rw [k1]; omega) (by rw [k2]; omega)
     (by rw [k3]; omega) ?_).imp ?_ fun _ _ _ x => x
   · have := addK d (8 * k) (by omega); exact hG _ (by omega) (by omega) (by omega)
-  · rw [hV.ptr, k1, hq, BitVec.lt_def, hqn, show (273804165120 : W).toNat = 273804165120 from rfl]; omega
+  · rw [hV.ptr, k1, hq, BitVec.lt_def, hqn, show (264140488704 : W).toNat = 264140488704 from rfl]; omega
   rintro _ _ rfl
   have out : ∀ a, ¬ NewOwn d a → tabMem s.mem d (BitVec.ofNat 64 ib) (BitVec.ofNat 64 cap) (BitVec.ofNat 64 sh) a = s.mem a :=
     fun a ha => by
@@ -128,7 +128,7 @@ theorem fresh_of {C : Ctx} {m : W → W} {d p : W} {ib cap sh : Nat} (hG : Regio
     (hd : d.toNat % 8 = 0) (d1 : 68719476840 ≤ d.toNat) (d2 : d.toNat + 64 ≤ 68719484928)
     (hp : 148176371712 ≤ p.toNat) (hal : p.toNat % 8 = 0)
     (hs : (sh = 2 ∧ ib = 16) ∨ (sh = 3 ∧ 3 ≤ ib) ∨ (sh = 4 ∧ 2 ≤ ib)) (hic : ib ≤ cap) (hc : cap ≤ 28)
-    (hroom : p.toNat + 2 * 2 ^ (cap + sh) ≤ 273804165120)
+    (hroom : p.toNat + 2 * 2 ^ (cap + sh) ≤ 264140488704)
     (hw : Words m d p ib cap sh)
     (hz : ∀ a : W, a.toNat % 8 = 0 → p.toNat ≤ a.toNat → a.toNat < p.toNat + 2 * 2 ^ (cap + sh) → m a = 0) :
     Fresh C m d p cap sh := by
@@ -210,7 +210,7 @@ structure NT where
 def NT.Good (t : NT) : Prop :=
   t.d.toNat % 8 = 0 ∧ 68719476840 ≤ t.d.toNat ∧ t.d.toNat + 64 ≤ 68719484928 ∧ 148176371712 ≤ t.p.toNat ∧
     t.p.toNat % 8 = 0 ∧ (t.sh = 2 ∨ t.sh = 3 ∨ t.sh = 4) ∧ t.cap ≤ 28 ∧
-    t.p.toNat + 2 * 2 ^ (t.cap + t.sh) ≤ 273804165120
+    t.p.toNat + 2 * 2 ^ (t.cap + t.sh) ≤ 264140488704
 
 instance (t : NT) : Decidable t.Good := by unfold NT.Good; infer_instance
 

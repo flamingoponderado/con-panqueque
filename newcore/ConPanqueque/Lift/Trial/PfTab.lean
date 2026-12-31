@@ -119,8 +119,6 @@ theorem EPre.putPf (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : PfIn T) (h : EPr
   obtain ⟨-, -, -, hn, -⟩ := rowW_addr (i := I.V v) (by omega)
   have ha8 := align8_toNat (rowV (I.V v) + 21)
   have hmm : ∀ a, ¬ MemoA a → m' a = s.mem a := fun a ha => hm a fun q => ha (by rw [q]; unfold MemoA; omega)
-  have eF : GFUEL.toNat = 68719477800 := rfl
-  have hfu : m' GFUEL = s.mem GFUEL := hm _ (ne_of_toNat (by omega))
   have hg := hT.get h.tab
   have hle := (NM.L2.setT_spec h.wf h.cok (setPf ((v, r) :: fs.c.t.prf))).1
   have ne : ∀ {c u : Nat}, c < 6 → (ty.putF v (pfPut fl r)).col c u = ty.col c u := fun hc => ite_eq_right (by omega)
@@ -150,8 +148,7 @@ theorem EPre.putPf (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : PfIn T) (h : EPr
       unf := fun u h1 => (ne (by decide)).trans (hCo.unf u h1)
       dom := fun u n f h1 => (ne (by decide)).trans (hCo.dom u n f h1)
       fixC := fun k r hr => (hCo.fixC k r hr).imp id id
-      fixW := fun k r hr => (hCo.fixW k r hr).imp id id
-      burn := (show ld64 C m' GFUEL = ld64 C s.mem GFUEL by simp only [ld64, hfu]).trans hCo.burn }
+      fixW := fun k r hr => (hCo.fixW k r hr).imp id id }
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.EPre.putPf

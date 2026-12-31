@@ -65,13 +65,13 @@ theorem range_one (e : Expr) (d c : Nat) : e.abstractRange d 1 c = e.abstract1 d
 /-- **The bit of the variable 0**: clear only when the variable does not occur. -/
 theorem Kx.nm1 (x : Kx V G g0 s) {N : W} {t : Expr} (hd : x.D N t) : ∃ w, ld32 C s.mem (N <<< (2 : Nat)) = some w ∧ (w &&& 1 = 0 → t.hasLooseBVarB 0 = false) := by
   obtain ⟨_, _, _, _, _, _, q⟩ := x.Q.inv.nd
-  obtain ⟨-, -, ⟨M, ⟨w, w1, w2⟩, hM⟩, -⟩ := q.all N t hd
+  obtain ⟨-, -, ⟨M, F, ⟨-, -, w, w1, w2⟩, hM⟩, -⟩ := q.all N t hd
   refine ⟨w, w1, fun h => ?_⟩
   have key : (ow M).keep 0 = false → t.hasLooseBVarB 0 = false := fun h => by
     rw [Expr.hasLooseBVarB_eq]
     cases e : t.hasLooseBVar 0 with
     | false => rfl
-    | true => have := NM.nmask_sound t 0 e; rw [← hM, h] at this; exact nomatch this
+    | true => have : (NM.nmaskF t).1.keep 0 = true := NM.nmask_sound t 0 e; rw [← hM.1, h] at this; exact nomatch this
   rcases w2 with ⟨-, rfl⟩ | ⟨-, k, hk, rfl, -⟩
   · exact key (bit0.1 h)
   · have : k < 2 ^ 28 := by have := q.wm; unfold WmN at this; omega

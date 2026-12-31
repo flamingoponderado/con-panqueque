@@ -99,8 +99,14 @@ theorem unitFieldsS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {ul
 
 /-! ## `unit_like` -/
 
-/-- **`unit_like`** (`unitLikeM`), stateful, over its own fuel. -/
-def unitLikeS (env : Env) (wh : Val → M σ Val) (inf : Val → M σ TVal) : Nat → Val → M σ Bool
+/-- The claim of a memo of `unit_like` around the fields of a head normal form. -/
+def UmFnS {env : Env} (m : EnvModel V env) (I : σ → Prop) (um : Val → M σ Bool → M σ Bool) :
+    Prop :=
+  ∀ T c, (∀ d, T.GoodAt env d → Triple I c fun r => r = true → ∀ φ, UnitLikeSem m.M φ d T.rb) →
+    ∀ d, T.GoodAt env d → Triple I (um T c) fun r => r = true → ∀ φ, UnitLikeSem m.M φ d T.rb
+
+/-- **`unit_like`** (`unitLikeM`), stateful, over its own fuel; `um` is its memo. -/
+def unitLikeS (um : Val → M σ Bool → M σ Bool) (env : Env) (wh : Val → M σ Val) (inf : Val → M σ TVal) : Nat → Val → M σ Bool
   | 0, _ => pure false
   | f + 1, T =>
     wh T >>= fun w =>
@@ -109,7 +115,7 @@ def unitLikeS (env : Env) (wh : Val → M σ Val) (inf : Val → M σ TVal) : Na
         match eval ty ⟨inst, slots⟩ with
         | some dom =>
           match eval b (trimFor b ⟨inst, fresh (vds slots) dom :: slots⟩) with
-          | some cod => unitLikeS env wh inf f cod
+          | some cod => unitLikeS um env wh inf f cod
           | none => M.fail
         | none => M.fail
       | w =>
@@ -117,20 +123,21 @@ def unitLikeS (env : Env) (wh : Val → M σ Val) (inf : Val → M σ TVal) : Na
         | none => M.fail
         | some none => pure false
         | some (some (tele, n)) =>
-          unitFieldsS (fun dom =>
+          um w (unitFieldsS (fun dom =>
             propTypeS wh inf dom >>= fun r =>
               match r with
               | true => pure true
-              | false => unitLikeS env wh inf f dom) n tele
+              | false => unitLikeS um env wh inf f dom) n tele)
 
-theorem unitLikeS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh : Val → M σ Val}
+theorem unitLikeS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {um : Val → M σ Bool → M σ Bool} (hum : UmFnS m I um) {wh : Val → M σ Val}
     {inf : Val → M σ TVal} (hwh : ∀ d, RedFnS m d I wh) (hinf : ∀ d, InfFnS m d I inf) :
-    ∀ f : Nat, UlFnS m I (unitLikeS env wh inf f)
+    ∀ f : Nat, UlFnS m I (unitLikeS um env wh inf f)
   | 0 => fun _ _ _ => by
     rw [unitLikeS]
     exact Triple.pure fun h => nomatch h
   | f + 1 => by
-    have ih := unitLikeS_sound m hwh hinf f
+    have ih := unitLikeS_sound m hum hwh hinf f
     intro d T hT
     rw [unitLikeS]
     refine Triple.bind (hwh d T hT) fun w ⟨hred, hwG⟩ => ?_
@@ -155,19 +162,20 @@ theorem unitLikeS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {wh :
       · exact Triple.fail
       · exact Triple.pure fun h => nomatch h
       · rename_i tele n hsh
-        obtain ⟨hshape, hteleG⟩ := unitShapeM_sound m hwG hsh
         have hul : UlFnS m I fun dom =>
             propTypeS wh inf dom >>= fun r =>
               match r with
               | true => pure true
-              | false => unitLikeS env wh inf f dom := by
+              | false => unitLikeS um env wh inf f dom := by
           intro d' D hD
           refine Triple.bind (propTypeS_sound m hwh hinf d' D hD) fun r hr => ?_
           split
           · exact Triple.pure fun _ => hr rfl
           · exact ih d' D hD
-        exact Triple.mono (unitFieldsS_sound m hul n d tele hteleG) fun r hr h φ =>
-          UnitLike.struct_sound m (hred φ) hshape (hr h φ)
+        refine Triple.mono (hum w _ (fun d' hwG' => ?_) d hwG) fun r hr h φ => UnitLike.red (hred φ) (hr h φ)
+        obtain ⟨hshape, hteleG⟩ := unitShapeM_sound m hwG' hsh
+        exact Triple.mono (unitFieldsS_sound m hul n d' tele hteleG) fun r hr h φ =>
+          UnitLike.struct_sound m Red.refl_sound hshape (hr h φ)
 
 end NM
 

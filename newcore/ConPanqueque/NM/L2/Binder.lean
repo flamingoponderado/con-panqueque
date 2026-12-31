@@ -93,7 +93,7 @@ theorem putDom_ok {env : Env} {s : State} {t : St} {w : T2} {d : Nat} (hI : Inv 
   have hP := absP_setT (fun t => { t with dom := (w, d) :: t.dom }) s
   exact ⟨⟨hwf, hc, hI.inj, hI.wcc, hI.w, hI.red, hI.unf, hI.ty.setT _ rfl rfl rfl, hI.cov.setT hI.wf _,
     hI.fixC_setT _ rfl, hI.fixW_setT _ rfl⟩, hle,
-    ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w, by rw [hP]; exact hT.red, by rw [absOrg_setT]; exact hT.org, hT.burn,
+    ⟨by rw [hP]; exact hT.wcc, by rw [hP]; exact hT.w, by rw [hP]; exact hT.red, by rw [absOrg_setT]; exact hT.org,
       fun p hp' => by rw [absV_setT]; exact hT.dred p hp', fun p hp' => by rw [absV_setT, absV_setT]; exact hT.unf p hp', hT.ct,
       (hT.ty.setT _ rfl rfl rfl).st rfl rfl rfl⟩⟩
 
@@ -102,7 +102,7 @@ theorem sim_domP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat} {
     {fr : Frame} {X : Val} (hcv : Covers e fr.slots) (hX : NM.eval e fr = some X) :
     Sim env tr (fun s => domKids s w = some (pd, pb, fe) ∧ NR s pd e ∧ FR s fe fr) (K.lift (domM ops k w pd fe))
       (Pure.pure X : NM.M St Val) VR := by
-  intro s t hI hs hT
+  intro hh s t hI hs hT
   obtain ⟨hkd, hn, hf⟩ := hs
   unfold K.lift domM
   cases ha : assoc w s.c.t.dom with
@@ -117,7 +117,7 @@ theorem sim_domP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat} {
     exact ⟨hd, (Option.some.inj h4).symm⟩
   | none =>
     dsimp only
-    have h0 := sim_evalP (env := env) (tr := tr) hops hk (k := k) (n := pd) (fe := fe) hcv hX s t hI ⟨hn, hf⟩ hT
+    have h0 := sim_evalP (env := env) (tr := tr) hops hk (k := k) (n := pd) (fe := fe) hcv hX hh s t hI ⟨hn, hf⟩ hT
     unfold K.lift at h0
     cases hm : eval ops false k pd fe s with
     | error e => trivial

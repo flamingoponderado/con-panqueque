@@ -31,41 +31,28 @@ being read; the theorems cover that. `NM_NOEARLY=1` makes them wait until it has
 
 ## Speed
 
-Against [leap](https://github.com/zksecurity/leap) (`aa3a287`, built with its own `build.sh`), midday of
-2026-12-29, on a Ryzen 9 7950X3D that was busy with other work (load about 10). Alternating runs, medians,
-best run in brackets. Both accept all four inputs.
+Against [doppio](https://github.com/leanprover/doppio) (release of 2026-12-24, `83734e6`, the one on the Lean Kernel
+Arena), on 2026-12-31, on a quiet Ryzen 7 7700 (8 cores) with Debian 13. Both were started with the arena's
+command lines, this program with eight processes; doppio has one thread. The runs alternated. Wall time in
+milliseconds, medians, best run in brackets:
 
-Four processes here, four threads for leap, wall time in seconds:
-
-| input | this program | leap | rounds |
+| input | this program | doppio | rounds |
 |---|---|---|---|
-| init | 1.23 (1.18) | 1.37 (1.31) | 9 |
-| std | 2.11 (1.96) | 2.39 (2.13) | 9 |
-| cslib | 9.00 (8.27) | 10.34 (9.79) | 7 |
-| Mathlib | 22.8 (22.2) | 30.3 (28.7) | 5 |
+| reachability | 404 (398) | 500 (496) | 5 |
+| init | 829 (808) | 1683 (1665) | 5 |
+| std | 1357 (1346) | 2705 (2702) | 5 |
+| con-leche | 2390 (2373) | 2841 (2841) | 5 |
+| cedar (both decline it) | 1624 (1608) | 1947 (1942) | 5 |
+| navier-stokes-euler | 3872 (3855) | 7708 (7658) | 5 |
+| cslib | 6359 (6342) | 12838 (12817) | 5 |
+| Mathlib | 15945 (15831) | 36325 (36295) | 3 |
 
-One process, one thread for leap, processor time in seconds (user and system together, which here is also
-the wall time), and user time alone:
+On the arena's 492 small inputs (7 rounds) it is ahead on every one, by median and by best run. The geometric
+mean of the ratio of the times is 0.66. The closest are `gf3-matrix-product` (0.93) and `nested-name-capture` (0.90).
+Most of the small inputs take 2 to 5 ms, and there the time to start a program counts most.
 
-| input | this program | leap | this program, user | leap, user | rounds |
-|---|---|---|---|---|---|
-| init | 3.61 (3.41) | 4.39 (4.02) | 3.54 (3.34) | 4.29 (3.96) | 9 |
-| std | 6.10 (5.81) | 6.71 (6.50) | 6.01 (5.71) | 6.55 (6.39) | 9 |
-| cslib | 30.0 (25.2) | 33.7 (30.2) | 28.7 (24.2) | 30.9 (25.0) | 11 |
-| Mathlib | 75.1 (72.4) | 85.7 (76.0) | 71.9 (69.1) | 70.3 (63.9) | 8 |
-
-In these series it was ahead on every input, except in user time alone on Mathlib, where leap was ahead by 2 %
-(8 % comparing the best runs).
-
-The result on cslib with one process depends on the state of the machine. leap asks the system for huge
-pages; when the system has free blocks of 2 MB these cost it almost nothing, and in a series of 12 rounds
-in that state, an hour before the one above, leap was ahead: 24.8 against 26.7 s. When there are few free
-blocks, leap spends several seconds in the system. This program (with one process) asks for huge pages only
-while there are free blocks.
-
-Both programs slow down when others load the memory, so single runs vary by 50 % and more on this machine.
-With four processes this program uses more processor time in total than leap on cslib (33 against 27 s) and
-Mathlib (85 against 76 s).
+This is wall time with eight processes against one thread. In processor time the comparison is less favourable:
+the processes together use more of it than one process would.
 
 The program throws away its evaluated values and frames between two declarations once there are more than
 31,250 values or 156,250 words of frames. These limits were chosen by measuring. Compared with limits four
@@ -84,6 +71,7 @@ cycles on cslib and Mathlib). The theorem holds for every choice.
 | `src/00_defs.pk`, `01_tab.pk` | memory layout; hash tables |
 | `src/02_lvl.pk`, `03_big.pk` | universe levels; natural numbers of any size |
 | `src/10_store.pk`, `11_eval.pkt`, `12_red.pk`, `13_tc.pk`, `14_cv.pk` | the core: environments and values, evaluation, reduction, inference, conversion |
+| `src/12_red_m.pk` | the head machine: weak head normal forms without evaluating the arguments |
 | `fe/*.pkt` | the input reader (`make gen` writes `src/50_fe_*.pk` from it), with `src/51_fe_canon.pk` |
 | `src/52_prelude.pk` | the built-in prelude as program text (made by `tools/pregen.py`) |
 | `src/53_basis.pk` | the pinned constants and blocks as program text (made by `tools/gen_pins.py`) |
@@ -93,6 +81,7 @@ cycles on cslib and Mathlib). The theorem holds for every choice.
 | `src/74_pin*.pk` | axioms, quotients, pinned definitions, see `docs/NOTES-pin.md` |
 | `layout.txt` | the layout hints for the compiler |
 | `rt/` | the C runtime: memory, input, processes |
-| `pins/` | the certificates for the operations on numbers, read at start, and the sources of both pin streams |
+| `pins/` | the certificates for the operations on numbers, read at start (`pins.ndjson`; `pins-*.ndjson` are parts of it for small inputs), and the sources of both pin streams |
+| `tools/pins/` | where our shorter certificates of `Nat.div` and `Nat.mod` come from |
 
 `tools/pp.py` expands constants and macros into plain Pancake (`build/nm.pnk`).

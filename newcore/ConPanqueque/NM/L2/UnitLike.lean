@@ -1,6 +1,7 @@
 import ConPanqueque.NM.L2.Seta
 import ConPanqueque.NM.L2.FrBuild
 import ConPanqueque.NM.L2.Tel
+import ConPanqueque.NM.L2.Memo
 
 /-!
 # NM/L2/UnitLike: unit-like η on the flat stores (U6)
@@ -53,20 +54,20 @@ theorem unitFieldsS_other (ul : Val → NM.M σ Bool) (n : Nat) {tele : Val} (h 
   cases tele <;> first | rfl | exact absurd rfl h | simp [unitFieldsS]
 
 /-- `unitLikeS` at a head normal form that is not a `∀`. -/
-def unitLikeTailS (env : Env) (wh : Val → NM.M σ Val) (inf : Val → NM.M σ TVal)
+def unitLikeTailS (um : Val → NM.M σ Bool → NM.M σ Bool) (env : Env) (wh : Val → NM.M σ Val) (inf : Val → NM.M σ TVal)
     (rec : Val → NM.M σ Bool) (w : Val) : NM.M σ Bool :=
   match unitShapeM env w with
   | none => M.fail
   | some none => pure false
   | some (some (tele, n)) =>
-    unitFieldsS (fun dom =>
+    um w (unitFieldsS (fun dom =>
       propTypeS wh inf dom >>= fun r =>
         match r with
         | true => pure true
-        | false => rec dom) n tele
+        | false => rec dom) n tele)
 
 /-- `unitLikeS` at a head normal form. -/
-def unitLikeBodyS (env : Env) (wh : Val → NM.M σ Val) (inf : Val → NM.M σ TVal)
+def unitLikeBodyS (um : Val → NM.M σ Bool → NM.M σ Bool) (env : Env) (wh : Val → NM.M σ Val) (inf : Val → NM.M σ TVal)
     (rec : Val → NM.M σ Bool) : Val → NM.M σ Bool
   | .pi ty b inst slots =>
     match NM.eval ty ⟨inst, slots⟩ with
@@ -75,19 +76,19 @@ def unitLikeBodyS (env : Env) (wh : Val → NM.M σ Val) (inf : Val → NM.M σ 
       | some cod => rec cod
       | none => M.fail
     | none => M.fail
-  | w => unitLikeTailS env wh inf rec w
+  | w => unitLikeTailS um env wh inf rec w
 
-theorem unitLikeS_succ (wh : Val → NM.M σ Val) (inf : Val → NM.M σ TVal) (f : Nat) (T : Val) :
-    unitLikeS env wh inf (f + 1) T =
-      wh T >>= unitLikeBodyS env wh inf (unitLikeS env wh inf f) := by
+theorem unitLikeS_succ (um : Val → NM.M σ Bool → NM.M σ Bool) (wh : Val → NM.M σ Val) (inf : Val → NM.M σ TVal) (f : Nat) (T : Val) :
+    unitLikeS um env wh inf (f + 1) T =
+      wh T >>= unitLikeBodyS um env wh inf (unitLikeS um env wh inf f) := by
   rw [unitLikeS]
   first
     | rfl
     | (congr 1; funext w; cases w <;> rfl)
 
-theorem unitLikeBodyS_other {wh : Val → NM.M σ Val} {inf : Val → NM.M σ TVal}
+theorem unitLikeBodyS_other {um : Val → NM.M σ Bool → NM.M σ Bool} {wh : Val → NM.M σ Val} {inf : Val → NM.M σ TVal}
     {rec : Val → NM.M σ Bool} {w : Val} (h : kindV w ≠ 6) :
-    unitLikeBodyS env wh inf rec w = unitLikeTailS env wh inf rec w := by
+    unitLikeBodyS um env wh inf rec w = unitLikeTailS um env wh inf rec w := by
   cases w <;> first | rfl | exact absurd rfl h
 
 theorem unitShapeM_head {W : Val} (h : kindV W.headArgs.1 ≠ 3) :
@@ -471,14 +472,14 @@ def unitLike2 (io : InstOps) (ops : AtomOps) (cmp : LvlCmp) (k : Nat) (wh2 : Nat
             match h with
             | none => pure false
             | some (body, lps, ls, nf, targs) =>
-              K.lift (atomM fun a => io.instMk a lps ls) >>= fun inst =>
+              unitMemo2 w (K.lift (atomM fun a => io.instMk a lps ls) >>= fun inst =>
               K.lift (frBuild body inst targs) >>= fun fe =>
                 K.lift (eval ops false k body fe) >>= fun tele =>
                   unitFields2 ops k (fun dom =>
                     propType2 cmp wh2 infp2 dom >>= fun r =>
                       match r with
                       | true => pure true
-                      | false => unitLike2 io ops cmp k wh2 infp2 f dom) nf tele
+                      | false => unitLike2 io ops cmp k wh2 infp2 f dom) nf tele)
 
 /-- **`unit_like` is L1's `unitLikeS`**, at every fuel. -/
 theorem sim_unitLike {io : InstOps} {ops : AtomOps} {cmp : LvlCmp} (hops : ops.OK)
@@ -486,7 +487,7 @@ theorem sim_unitLike {io : InstOps} {ops : AtomOps} {cmp : LvlCmp} (hops : ops.O
     {whS : Val → NM.M St Val} (hwh : RedSim env tr wh2 whS) {infp2 : Nat → K (T2 × Pend2)}
     {infpS : Val → NM.M St (TVal × Pend)} (hinf : InfPSim env tr infp2 infpS) :
     ∀ f : Nat, PrfSim env tr (unitLike2 io ops cmp k wh2 infp2 f)
-      (unitLikeS env whS (dropOg infpS) f)
+      (unitLikeS (unitMemoS (Policy.trace tr)) env whS (dropOg infpS) f)
   | 0 => fun t T => by
     rw [unitLike2, unitLikeS]
     exact Sim.pure fun _ _ _ => rfl
@@ -504,8 +505,9 @@ theorem sim_unitLike {io : InstOps} {ops : AtomOps} {cmp : LvlCmp} (hops : ops.O
       obtain ⟨hcd, ⟨dom, hdom⟩, hbody⟩ := pi_evals hI1 hnd hnb hcp
       obtain ⟨hcb, cod, hcod⟩ := hbody (fresh (vds fr.slots) dom) rfl
       have hvd : dom.vd ≤ vds fr.slots := eval_vd hdom
-      have he : unitLikeBodyS env whS (dropOg infpS) (unitLikeS env whS (dropOg infpS) f)
-          (.pi ty b fr.inst fr.slots) = unitLikeS env whS (dropOg infpS) f cod := by
+      have he : unitLikeBodyS (unitMemoS (Policy.trace tr)) env whS (dropOg infpS)
+          (unitLikeS (unitMemoS (Policy.trace tr)) env whS (dropOg infpS) f)
+          (.pi ty b fr.inst fr.slots) = unitLikeS (unitMemoS (Policy.trace tr)) env whS (dropOg infpS) f cod := by
         rw [unitLikeBodyS, show (⟨fr.inst, fr.slots⟩ : Frame) = fr from rfl, hdom]
         dsimp only
         rw [hcod]
@@ -541,12 +543,13 @@ theorem sim_unitLike {io : InstOps} {ops : AtomOps} {cmp : LvlCmp} (hops : ops.O
       have hFv : Body.hasFvar = false := by rw [← hNR.2]; exact absN_noFvar hI1.wf.nodes _
       obtain ⟨Tl, hTl⟩ := eval_total
         (fr := ⟨Inst.mk' lps (s1''.atoms.lvls ls), (targs.map (absV s1'')).reverse⟩) hcov hFv
-      refine Sim.eqS (mS' := unitFieldsS (fun dom =>
+      refine Sim.eqS (mS' := unitMemoS (Policy.trace tr) W (unitFieldsS (fun dom =>
           propTypeS whS (dropOg infpS) dom >>= fun r =>
             match r with
             | true => pure true
-            | false => unitLikeS env whS (dropOg infpS) f dom) nf Tl) (by
+            | false => unitLikeS (unitMemoS (Policy.trace tr)) env whS (dropOg infpS) f dom) nf Tl)) (by
         unfold unitLikeTailS; rw [hS, hTl]; rfl) ?_
+      refine sim_unitMemo hw ?_
       refine Sim.bindLF (b := Inst.mk' lps (s1''.atoms.lvls ls)) (R := fun s i I => i < s.atoms.nin ∧ s.atoms.inst i = I)
         (sim_atom fun s i a' hI hs hm => ?_) fun inst s2 hI2 hle2 hin => ?_
       · subst hs

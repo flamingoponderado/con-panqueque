@@ -160,8 +160,8 @@ structure EnvN {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} (L :
   reg : Region.Dom C
   far : ∀ a : W, a.toNat % 8 = 0 → AreaFC a → C.dom a = true
   sep : FarSep L
-  /-- the probe budget (`G_FUEL`) is not a word of the level store -/
-  fuel : ¬ L.A 68719477800
+  /-- the budget cells are no words of the level store -/
+  fuel : ∀ a : W, 68719479328 ≤ a.toNat ∧ a.toNat < 68719479360 → ¬ L.A a
 
 /-- The words of the pending bindings. -/
 structure PendAt (C : Ctx) (m : W → W) (I : IdMap) (nv : Nat) (pend : W) (P : List Nat) : Prop where
@@ -433,7 +433,7 @@ theorem evalN_lvl {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop} (hctx
     (hf : fs.frames[src]? = some fr) (hP : PendAt C s.mem I fs.vals.size pend P) :
     wp (lEvalN C wr (I.N n) (I.F src) pend (BitVec.ofNat 64 P.length)) (fun x s' => ResG (lvlSvc hctx hD hX slot S) nn ty b s.mem s.ffi I fs
       (fun v fs' I' => EvalsN (lvlOps slot) wr n src P fs v fs' ∧ x = I'.V v) s') X s :=
-  evalN_wp hctx (lvlOps_ok slot) ⟨hD.reg, hF, farSep hctx hD hX slot S, fun q => by have := Or.imp LvA.num Lit.LtA.num q; exact absurd this (by decide)⟩ (fun _ _ N => eval_lvl hctx hD hX slot S N) _ cells s I fs n src fr P pend
+  evalN_wp hctx (lvlOps_ok slot) ⟨hD.reg, hF, farSep hctx hD hX slot S, fun a ha q => by have := (show AtA a from q).imp LvA.num Lit.LtA.num; omega⟩ (fun _ _ N => eval_lvl hctx hD hX slot S N) _ cells s I fs n src fr P pend
     (Nat.lt_succ_self _) h hT hn hf hP
 
 end ConPanqueque.Lift.Lvl

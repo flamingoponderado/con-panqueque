@@ -29,18 +29,44 @@ theorem NRow.tr {N : W} {r : NRec} (h : NRow C m I nn N r) (hnn : nn ≤ nn') (h
   case proj s i x => obtain ⟨a1, a2, a3, a4, b1, b2, b3⟩ := h; rw [hN _ b3]; exact ⟨a1, a2, a3, a4, b1, b2, lt b3⟩
   all_goals exact h
 
+/-- The range of a stored term is the same for all atoms. -/
+theorem rng_absN {ns : Array NEnt} (hk : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → ∀ j ∈ e.row.kids, j < n) (A B : Atoms) : ∀ n, NM.rng (absN A ns n) = NM.rng (absN B ns n) := by
+  intro n
+  induction n using Nat.strongRecOn with
+  | ind n ih =>
+    rcases q : ns[n]? with _ | e
+    · rw [absN, absN]; simp only [q]
+    · rw [NM.L2.absN_eq (hk n e q) q, NM.L2.absN_eq (hk n e q) q]
+      have h := hk n e q
+      cases r : e.row <;> rw [r] at h <;> simp only [NRec.kids, List.mem_cons, List.not_mem_nil, or_false, forall_eq_or_imp, forall_eq] at h <;>
+        simp only [absNRow, NM.rng]
+      case app => rw [ih _ h.1, ih _ h.2]
+      case lam => rw [ih _ h.1, ih _ h.2]
+      case pi => rw [ih _ h.1, ih _ h.2]
+      case letE => rw [ih _ h.1, ih _ h.2.1, ih _ h.2.2]
+      case proj => rw [ih _ h]
+
 /-- **The nodes in memory, from what is stored about their terms.** -/
 theorem nodeRep_of (hA : DomAll C) {B : Nat} {env : Env} {ps : Nat → List W} {n0 : Nat} (hsz : ns.size = nn) (hcap : nn ≤ 2 ^ 32) (hlo : ∀ n, n < nn → 2 ^ 31 ≤ (I.N n).toNat)
     (hr : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → NRow C m I nn (I.N n) e.row) (hd : ∀ n, n < nn → Den C m A B (I.N n) (absN A ns n))
     (hall : NdAll C m A B env ps n0) (hw : WmN m) (hok : NodesOK A ns) : NodeRep C m I nn ns := by
   have lt : ∀ {n e}, ns[n]? = some e → n < nn := fun q => hsz ▸ (Array.getElem?_eq_some_iff.mp q).1
-  refine ⟨hsz, hcap, hlo, fun n e he => ?_, fun n e he => ?_⟩ <;> obtain ⟨⟨w, f1, o, f2, -⟩, -, ⟨M, g1, g2⟩, -⟩ := hall _ _ (hd n (lt he)) <;> have em := (hok.mask n e he).trans g2.symm
+  refine ⟨hsz, hcap, hlo, fun n e he => ?_, fun n e he => ?_, fun n e he ho => ?_, fun n hn => by
+    obtain ⟨-, ⟨w, f1, f2⟩, -, -⟩ := hall _ _ (hd n hn)
+    exact ⟨w, f1, fun A' => by rw [f2, rng_absN (fun n e q => hok.kids n e q) A' A n]⟩⟩ <;> obtain ⟨⟨w, f1, o, f2, -⟩, -, ⟨M, F, g1, g2, g3⟩, -⟩ := hall _ _ (hd n (lt he)) <;>
+    have em : e.mask = ow M := (hok.mask n e he).trans g2.symm
   · refine ⟨hr n e he, ⟨w, f1, ?_⟩, M, g1.at hA hw, fun i => by rw [em]; rfl⟩
     rw [f2, flw_lp, hok.lp n e he]
   · obtain ⟨w', x1, x2, x3⟩ := g1.bits hw
     refine ⟨w', x1, ?_, ?_⟩
     · rw [x2, em]; unfold ow NM.L2.Mask.ofWord; simp
     · rw [x3, em]; unfold ow NM.L2.Mask.ofWord NM.Mask.keep; simp [Nat.testBit_zero]
+  · obtain ⟨w', x1, x2, x3⟩ := g1.farAt hw (ow_ovf.1 (by rw [← em]; exact ho))
+    have ef : F = nw e.far := BitVec.eq_of_toNat_eq (by
+      have := g1.2.1
+      have g : F.toNat = e.far := g3.trans (hok.far n e he).symm
+      rw [← g, nw_toNat (by omega)])
+    exact ⟨w', x1, by rw [← ef]; exact x2, x3⟩
 
 /-- The heads of the spines. -/
 theorem head_at (hok : NodesOK A ns) (hsz : ns.size = nn) (hrow : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → NRow C m I nn (I.N n) e.row) {f : Nat} (hf : f < nn) {c' : W}

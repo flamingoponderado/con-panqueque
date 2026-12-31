@@ -103,7 +103,7 @@ theorem runs_tyf_new {k : TKey} {p q : T2 × Pend2} {c : Nat × Nat → K (T2 ×
   refine Runs.bind (a := q) (fs1 := fs1) (h1.bind (g := fun _ r => getTyf2 k >>= fun o => pure (o.getD r)) ?_) ?_
   · rw [← hq]
     exact Runs.bind (k := fun _ => getTyf2 k) (g := fun _ o => pure (o.getD p)) (Runs.read (fun s => NM.assoc k s.c.t.tyf) fs1) (Runs.pure _ _)
-  exact Runs.bind (a := ()) (g := fun _ _ => pure q) ⟨0, [NM.L2.absOrg fs1], fun _ _ _ => rfl⟩ (Runs.pure _ _)
+  exact Runs.bind (a := ()) (g := fun _ _ => pure q) (Runs.mk0 (0) [NM.L2.absOrg fs1] (fun _ _ _ _ => rfl)) (Runs.pure _ _)
 
 theorem runs_nf_bvar {i : Nat} {p : T2 × Pend2} (h : nodeRow fs n = some (.bvar i)) (h0 : frLookup fs f i ≠ 0) (h1 : Runs (fun k => Ip k (frLookup fs f i)) fs p fs') :
     Runs (fun k => inferNode2 ops (leaf2 ops lo) k.1 (Ip k) (St k) n f) fs p fs' := by

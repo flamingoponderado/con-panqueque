@@ -20,8 +20,8 @@ theorem ty_of_sort {slot : Nat → Nat → Nat} {cmp : LvlCmp} {env : Env} {fs f
     (ht : NR fs tn t) (h : SortRun slot cmp tn (recStart fs) l fs') : ∃ seg, Ty2 (lvlOps slot) (lvlInst slot) litOps lvlLo cmp env fs fs' t seg := by
   obtain ⟨f0, fs1, T, fs2, h1, h2, h3⟩ := h
   have q : Runs (fun i => NM.L2.engineTy2 (towF slot cmp i) (towWh slot cmp i) tn) (recStart fs) l fs' := runs_lf h1 (h2.bind h3)
-  obtain ⟨N, seg, q⟩ := q
-  exact ⟨seg, hg, tn, N, N, N, l, hct, ht, q (N, N) (Nat.le_refl _) (Nat.le_refl _)⟩
+  obtain ⟨N, seg, mh, mhl, q⟩ := q
+  exact ⟨seg, hg, tn, N, N, N, l, mh ++ [], hct, ht, q (N, N) (Nat.le_refl _) (Nat.le_refl _) []⟩
 
 /-- **A judgement continues the chain.** -/
 theorem ty_carry {slot : Nat → Nat → Nat} {cmp : LvlCmp} (hcmp : cmp.OK) {env : Env} {g fs0 fs' : State} {t : Expr} {seg : List Snap}
@@ -36,6 +36,7 @@ section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {hctx : CtxOK C Nm.prog Nm.exns} {hA : DomAll C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {slot : Nat → Nat → Nat} {cmp : LvlCmp} {B nnm : Nat} {env : Env} {S : SPar}
   {Lp : Nat → Nat} {Rl : Nat → W} {nn : Nat} {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs g : State} {l : List (Nat × Nat)} {c : Lsp}
 
+set_option maxRecDepth 4000 in
 theorem sort_step_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s)
     (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {tn : Nat} (ht : tn < nn) (hg : NM.tyB env (absN fs.atoms fs.nodes tn) = true) :
     wp (Fd C Nm.prog (nm [120, 101, 95, 115, 111, 114, 116, 95, 111, 102]) [I.N tn]) (fun _ s' => SameF s.ffi s'.ffi ∧ (∀ q, AreaG q → ¬ XoR q → s'.mem q = s.mem q) ∧

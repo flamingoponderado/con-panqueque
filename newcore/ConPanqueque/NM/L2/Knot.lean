@@ -273,7 +273,7 @@ structure Orc2.OK (o : Orc2) (env : Env) (tr : Nat → Option Snap) (O : OracleS
   wc : ∀ n, RedSimC env tr (o.wc n) (whnfCoreS (Policy.trace tr) O env n true)
 
 /-- The oracle whose reductions are the flat weak-head machine. -/
-def orc2 (ops : AtomOps) (io : InstOps) (li : LitOps) (Sb : Sub) (k : Nat)
+noncomputable def orc2 (ops : AtomOps) (io : InstOps) (li : LitOps) (Sb : Sub) (k : Nat)
     (cv : Nat → Nat → K Bool) : Orc2 where
   cv := cv
   wh := whnf2 ops (steps ops io li Sb k)

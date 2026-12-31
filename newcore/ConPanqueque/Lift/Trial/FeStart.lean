@@ -183,7 +183,7 @@ theorem fe_init_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s :
   -- the tables
   have h0' : Made C m5 s.ffi nNAM.p [] ⟨m5, k2, s.ffi⟩ := ⟨SameF.refl _, hv5, (fun _ h => nomatch h), (fun _ _ _ => rfl), fun _ h => nomatch h⟩
   have hC := DomAll.reg hA
-  refine h0'.new hC nNAM 16 nPSET.p (by decide) fun s1 h1 => ?_
+  refine h0'.new hC nNAM 11 nPSET.p (by decide) fun s1 h1 => ?_
   refine h1.new hC nPSET 10 nBLOB.p (by decide) fun s2 h2 => ?_
   refine h2.new hC nBLOB 10 nRWT.p (by decide) fun s3 h3 => ?_
   refine h3.new hC nRWT 6 nXFT.p (by decide) fun s4 h4 => ?_

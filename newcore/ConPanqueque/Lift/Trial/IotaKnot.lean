@@ -33,15 +33,16 @@ theorem whnf_knot3 {M : Nat} (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX 
     (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (hSd : ∀ k, (Sx k).delta = NM.L2.delta2 (lvlOps slot) (lvlInst slot) k)
     (hSb : ∀ i : Nat × Nat, (Sb i.1).iota (whnfCore2 (lvlOps slot) (Sx i.1) i.2 true) (whnf2 (lvlOps slot) (Sx i.1) i.2) =
       NM.L2.iota2 (lvlOps slot) (lvlInst slot) i.1 (O i) (Pm i) (Ce i))
-    (hB : ProbeOk (lvlSvc hctx hD hX slot S) T nn) (hCt : CtRd (lvlSvc hctx hD hX slot S) T nn) (hDf : DefRd (lvlSvc hctx hD hX slot S) T nn (InstP C))
+    (hCt : CtRd (lvlSvc hctx hD hX slot S) T nn) (hDf : DefRd (lvlSvc hctx hD hX slot S) T nn (InstP C))
     (hRc : RecRd (lvlSvc hctx hD hX slot S) T nn (InstP C)) (hCr : CtorRd (lvlSvc hctx hD hX slot S) T nn) (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T Sb nn)
     (hI : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N →
       PrepAt (lvlSvc hctx hD hX slot S) T Pm nn N ∧ Case3At (lvlSvc hctx hD hX slot S) T O nn N ∧ CertsAt (lvlSvc hctx hD hX slot S) T Ce nn N)
-    (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
+    (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N)
+    (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WfAt (lvlSvc hctx hD hX slot S) T Sx nn N → WgAt (lvlSvc hctx hD hX slot S) T Sx nn N → MwAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WnAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
-  whnf_knot2 hctx (lvlOps_ok slot) (lvlInst_ok slot) hV hE hSx hSp hSu hSd hB hCt hDf (instAt_lvl hctx hD hX hX1 slot S _) hLit
-    (fun N hN h1 h2 => iota_wp hctx (lvlOps_ok slot) (lvlInst_ok slot) hV hE hSb hB hCt hRc hCr (instAt_lvl hctx hD hX hX1 slot S _) (parAt_lvl hctx hD hX slot S)
-      (llAt_lvl hctx hD hX slot S) rfl h1 (hI N hN h1 h2).1 (hI N hN h1 h2).2.1 (hI N hN h1 h2).2.2) hLi
+  whnf_knot2 hctx (lvlOps_ok slot) (lvlInst_ok slot) hV hE hSx hSp hSu hSd hCt hDf (instAt_lvl hctx hD hX hX1 slot S _) hLit
+    (fun N hN h1 h2 => iota_wp hctx (lvlOps_ok slot) (lvlInst_ok slot) hV hE hSb hCt hRc hCr (instAt_lvl hctx hD hX hX1 slot S _) (parAt_lvl hctx hD hX slot S)
+      (llAt_lvl hctx hD hX slot S) rfl h1 (hI N hN h1 h2).1 (hI N hN h1 h2).2.1 (hI N hN h1 h2).2.2) hLi hMw
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.lvlInst_ok

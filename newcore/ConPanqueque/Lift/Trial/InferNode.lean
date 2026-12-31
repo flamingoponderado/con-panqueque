@@ -77,7 +77,7 @@ theorem ensure_sort_wp (hctx : CtxOK C Nm.prog Nm.exns) {N : Nat} (hWn : WnAt L 
     obtain ⟨-, g3⟩ := st1.pre.vtag hw.1 hwr
     have nos : ∀ l, rowD fs t ≠ .sort l := fun l e => q1 (by rw [← hrD, e]; rfl)
     have nop : ∀ l, fs1.vals[w]? = some (.sort l) → ∀ n f, rowD fs t ≠ .pi n f := fun l e n f ep => by
-      obtain ⟨rfl, rfl⟩ := Runs.det r1 (runs_wn_val (St := Sx) (ops := ops) (v := t) (fs := fs) (by rw [ep]; rfl))
+      obtain ⟨rfl, rfl⟩ := Runs.det r1 (runs0_wn_val (St := Sx) (ops := ops) (v := t) (fs := fs) (by rw [ep]; rfl))
       rw [hr] at e
       rw [hrD, Option.some.inj e] at ep; exact nomatch ep
     by_cases e : tagW rw' = 1

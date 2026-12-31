@@ -145,6 +145,27 @@ nothing; `fun _ _ => pure ()` is the machine without origins. -/
 def RecFnS (env : Env) (I : σ → Prop) (rc : Expr → Frame → M σ Unit) : Prop :=
   ∀ d e fr, EvOk env d e fr → Triple I (rc e fr) fun _ => True
 
+/-- A rule that is tried unless a choice `pk` says no (not `0`); then the answer is `false`,
+which is no claim. -/
+def tryS (pk : M σ Nat) (c : M σ Bool) : M σ Bool :=
+  pk >>= fun n => if n = 0 then c else pure false
+
+theorem tryS_spec {I : σ → Prop} {pk : M σ Nat} (hpk : Triple I pk fun _ => True)
+    {c : M σ Bool} {Q : Prop} (h : Triple I c fun r => r = true → Q) :
+    Triple I (tryS pk c) fun r => r = true → Q := by
+  unfold tryS
+  refine Triple.bind hpk fun n _ => ?_
+  split
+  · exact h
+  · exact Triple.pure fun h => nomatch h
+
+/-- The claim of a comparison of the field `i` of two structures of `s`. -/
+def PjFnS {env : Env} (m : EnvModel V env) (d : Nat) (I : σ → Prop)
+    (pj : Name → Nat → Val → Val → M σ Bool) : Prop :=
+  ∀ s i a b, a.GoodAt env d → b.GoodAt env d →
+    Triple I (pj s i a b) fun r => r = true →
+      ConvAt m.M d (Val.proj s i a).rb (Val.proj s i b).rb
+
 /-- The claim of a unit-likeness test, at every depth. -/
 def UlFnS {env : Env} (m : EnvModel V env) (I : σ → Prop) (ul : Val → M σ Bool) : Prop :=
   ∀ d T, T.GoodAt env d → Triple I (ul T) fun r => r = true → ∀ φ, UnitLikeSem m.M φ d T.rb

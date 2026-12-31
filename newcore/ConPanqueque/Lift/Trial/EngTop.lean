@@ -1,5 +1,6 @@
 import ConPanqueque.Lift.Trial.Entry
 import ConPanqueque.Lift.Trial.Tabs
+import ConPanqueque.Lift.Trial.McWhnf
 
 /-!
 # Trial: the engine on its tables
@@ -44,15 +45,34 @@ theorem envN_of (h : DomAll C) : EnvN (lvlSvc hctx h.domL hX slot S) where
     rintro (c | c)
     · subst c; omega
     · unfold T64.Own at c; omega
-  fuel ha := by
-    have := (show AtA (68719477800 : W) from ha).imp LvA.num Lit.LtA.num
-    have e : (68719477800 : W).toNat = 68719477800 := rfl
+  fuel a h ha := by
+    have := (show AtA a from ha).imp LvA.num Lit.LtA.num
     omega
+
+/-- What the machine's proof asks for, on the tables. -/
+theorem mcE_tb (h : DomAll C) (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (l : List (Nat × Nat)) (ch : W) (c : Lsp) :
+    McE C X hctx h.domL hX slot S Lp Rl (((tb C h.domL S Lp Rl nn slot cmp ch []).withSip l).withLsp c) nn :=
+  have H := cvTabs_of (hctx := hctx) (hD := h.domL) (S := S) (Lp := Lp) (Rl := Rl) (nn := nn) hcmp hX1 hX (envN_of (hctx := hctx) (hX := hX) (slot := slot) (S := S) h) h.domB h.domBl h.domS h.ct
+  { dom := h
+    env := envN_of h
+    ma := ((mIn_tb ch []).withSip).withLsp
+    ct := H.ct l ch c
+    cfg := H.cfg l ch c
+    ar := H.ar l ch c
+    dB := h.domB
+    dBl := h.domBl
+    dS := h.domS
+    z0 := fun _ _ _ _ _ q => (H.more l ch c q).zero
+    nd := fun _ _ _ _ _ q => q.1.1.1.1.1.1.1.1.1.2.nhi }
+
+/-- The machine, on its tables. -/
+theorem mAt_tb (h : DomAll C) (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (l : List (Nat × Nat)) (ch : W) (c : Lsp) :
+    MAt (lvlSvc hctx h.domL hX slot S) (((tb C h.domL S Lp Rl nn slot cmp ch []).withSip l).withLsp c) cmp nn := fun _ _ wf wg => mwAt_of (mcE_tb h hcmp hX1 l ch c) wf wg
 
 /-- **The engine**, on its tables. -/
 theorem engine_ok (h : DomAll C) (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s) (N : Nat) :
     CvK hctx h.domL hX slot S cmp (fun l ch => (tb C h.domL S Lp Rl nn slot cmp ch []).withSip l) nn N :=
-  engine (Tb := fun ch => tb C h.domL S Lp Rl nn slot cmp ch []) (cvTabs_of hcmp hX1 hXp (envN_of h) h.domB h.domBl h.domS h.ct) (sipFree_tb 0 []) tb_cheap N
+  engine (Tb := fun ch => tb C h.domL S Lp Rl nn slot cmp ch []) (cvTabs_of hcmp hX1 hXp (envN_of h) h.domB h.domBl h.domS h.ct) (sipFree_tb 0 []) tb_cheap (fun l ch c _ => mAt_tb h hcmp hX1 l ch c) N
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.engine_ok

@@ -11,7 +11,7 @@ open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact ConPanque
 open ConPanqueque.Lift.Memo (relName addK optW)
 open ConPanqueque.Lift.Vals ConPanqueque.Lift.Frames ConPanqueque.Lift.Start ConPanqueque.Lift.Model ConPanqueque.Lift.Lvl ConPanqueque.Lift.Lit
 open NM (rankGt)
-open NM.L2 (VRec State K VOK rowD AtomOps LvlCmp LitOps lazyStep2 lazyRest2 natRule2 natClosed2 deltaPhase2 stuck2 headOk2 more2 orElse2 extMore2 extRule2 lamRule2 convPi2 extGate2 sortEq2 unfHead2 etaK natLit2 isZeroC succArg mkNatM vdOf headQ headArgs2 oneSided2)
+open NM.L2 (VRec State K VOK rowD AtomOps LvlCmp LitOps lazyStep2 lazyRest2 natRule2 natClosed2 deltaPhase2 stuck2 headOk2 more2 orElse2 extMore2 extRule2 lamRule2 convPi2 extGate2 sortEq2 unfHead2 etaK natLit2 isZeroC succArg mkNatM vdOf headQ headArgs2 oneSided2 end2 projRule2)
 
 variable {σ : Type}
 
@@ -30,21 +30,29 @@ structure LzM where
   Se : Bi
   Un : Tr
   Lz : Tr
+  /-- `app_rule`, `cv_proj` and the last rules, from the knot -/
+  At : Bi
+  Pj : Nat × Nat → Nat → Nat → Nat → Nat → K Bool
+  Fi : Tr
+  /-- the field of a structure -/
+  Pr : Nat × Nat → Nat → Nat → Nat → K (Option Nat)
 
 namespace LzM
 variable (M : LzM) (ops : AtomOps) (cmp : LvlCmp)
 def Lam (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := lamRule2 ops k.1 (M.Cv k) (M.Cu k) (M.Wh k) (M.Aa k)
 def Mr (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := more2 (extMore2 ops k.1 (M.Cv k) (M.Cu k) (M.Wh k) (M.Aa k)) (M.Se k) (M.Un k)
-def Sk (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := stuck2 (headOk2 cmp (M.Cv k)) (M.Wf k) (M.Ap k) (M.Lam ops k) (M.Mr ops k) (M.Cv k)
+def Sk (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := stuck2 (headOk2 cmp (M.Pj k)) (M.Wf k) (M.Fi k) (M.Cv k)
+/-- The last rules. -/
+def Fa (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := end2 (M.Ap k) (M.Lam ops k) (M.Mr ops k)
 def Uw (k : Nat × Nat) (v : Nat) : K Nat := M.Um k v >>= M.Wc k
-def Dl (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := deltaPhase2 (M.Sk ops cmp k) (M.Os k) (M.Uw k) (M.Ap k) (M.Lz k)
+def Dl (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := deltaPhase2 (M.Sk cmp k) (M.Os k) (M.Uw k) (M.Wh k) (M.At k) (M.Lz k)
 noncomputable def Nr (k : Nat × Nat) : Nat → Nat → K (Option Bool) := natRule2 litOps (M.Cv k)
 def Nc (k : Nat × Nat) : Nat → Nat → K (Option Nat) := natClosed2 (M.Lt k)
-noncomputable def Re (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := lazyRest2 (M.Nr k) (M.Nc k) (M.Wc k) (M.Lz k) (M.Dl ops cmp k)
+noncomputable def Re (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := lazyRest2 (M.Nr k) (M.Nc k) (M.Wc k) (M.Lz k) (M.Dl cmp k)
 /-- One round. -/
-noncomputable def Arm (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := lazyStep2 cmp (convPi2 ops k.1 (M.Cv k)) (M.Lam ops k) (M.Re ops cmp k)
+noncomputable def Arm (k : Nat × Nat) : Nat → Nat → Option Nat → K Bool := lazyStep2 cmp (convPi2 ops k.1 (M.Cv k)) (M.Lam ops k) (M.Fi k) (M.Re cmp k)
 /-- One round, behind the budget. -/
-noncomputable def Tl (u v : Nat) (A : Option Nat) : Nat × Nat → K Bool := lzT cmp (fun k => convPi2 ops k.1 (M.Cv k)) (fun k => M.Lam ops k) (fun k => M.Re ops cmp k) u v A
+noncomputable def Tl (u v : Nat) (A : Option Nat) : Nat × Nat → K Bool := lzT cmp (fun k => convPi2 ops k.1 (M.Cv k)) (fun k => M.Lam ops k) (fun k => M.Re cmp k) u v A
 end LzM
 
 theorem or4_zero {P Q R S : Prop} [Decidable P] [Decidable Q] [Decidable R] [Decidable S] :
@@ -102,19 +110,23 @@ structure LzCtx (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X (n
   one : ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (v u : Nat), s.clock < N → EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs → VOK fs v → VOK fs u →
     wp (Fd C Nm.prog nOne [I.V v, I.V u]) (OptRes (lvlSvc hctx hD hX slot S) T nn ty b s I fs fun k => M.Os k v u) X s
   hd : ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (u v : Nat), s.clock < N → EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs → VOK fs u → VOK fs v →
-    wp (Fd C Nm.prog nHd [I.V u, I.V v]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r fs' _ => Runs (fun k => headOk2 cmp (M.Cv k) u v) fs r fs' ∧ (x = 0 ↔ r = false)) s') X s
+    wp (Fd C Nm.prog nHd [I.V u, I.V v]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r fs' _ => Runs (fun k => headOk2 cmp (M.Pj k) u v) fs r fs' ∧ (x = 0 ↔ r = false)) s') X s
   seta : BinAt hctx hD hX slot S T nSeta M.Se nn N
   unit : TriAt hctx hD hX slot S T nUnit M.Un nn N
+  prj : ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (sn j v : Nat), EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs → VOK fs v → sn < 2 ^ 27 → j < 2 ^ 32 →
+    wp (Nm.l_reduce_proj_core C (nw sn) (nw j) (I.V v)) (OptRes (lvlSvc hctx hD hX slot S) T nn ty b s I fs fun k => M.Pr k sn j v) X s
+  at_ : ∀ (fs : State) (u v : Nat) (r : Bool) (fs' : State), Runs (fun k => M.Ap k u v) fs r fs' → Runs (fun k => M.At k u v) fs r fs'
+  fi : ∀ (fs : State) (u v : Nat) (A : Option Nat) (r : Bool) (fs' : State), Runs (fun k => M.Fa (lvlOps slot) k u v A) fs r fs' → Runs (fun k => M.Fi k u v A) fs r fs'
   lz : ∀ (fs : State) (u v : Nat) (A : Option Nat) (r : Bool) (fs' : State), Runs (fun k => M.Arm (lvlOps slot) cmp k u v A) fs r fs' → Runs (fun k => M.Lz k u v A) fs r fs'
 
-/-- **How a round ends**, for a state with the pair `u`, `v`: with the verdict of `Re`; with another pair, whose verdict is that of `Re`; or stuck, `n` words above the three of the loop. -/
+/-- **How a round ends**, for a state with the pair `u`, `v`: with the verdict of `Re`; with another pair, whose verdict is that of `Re`; or stuck, `n` words above the five of the loop, whose first is the test for two rigid sides. -/
 structure Out (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (slot : Nat → Nat → Nat) (S : SPar) (T : RestSvc σ (lvlSvc hctx hD hX slot S).A)
     (cmp : LvlCmp) (M : LzM) (nn N : Nat) (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (A : Option Nat) (wt : W) (Re : Nat × Nat → K Bool) (n : Nat) (Q : SR → St σ → Prop) : Prop where
   ret : ∀ s' r fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs Re fs r fs' → Q (.retv (bw r)) s'
   cont : ∀ s' u' v' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → VOK fs' u' → VOK fs' v' →
-    (∀ r fs2, Runs (fun k => M.Lz k u' v' A) fs' r fs2 → Runs Re fs r fs2) → ∀ l : List W, l.drop n = [I'.V u', I'.V v', wt] → Q (.cont l) s' ∧ Q (.norm l) s'
+    (∀ r fs2, Runs (fun k => M.Lz k u' v' A) fs' r fs2 → Runs Re fs r fs2) → ∀ l : List W, l.getD n 1 = 0 → l.drop (n + 2) = [I'.V u', I'.V v', wt] → Q (.cont l) s' ∧ Q (.norm l) s'
   brk : ∀ s' u' v' fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → VOK fs' u' → VOK fs' v' → u' ≠ v' →
-    (∀ r fs2, Runs (fun k => M.Sk (lvlOps slot) cmp k u' v' A) fs' r fs2 → Runs Re fs r fs2) → ∀ l : List W, l.drop n = [I'.V u', I'.V v', wt] → Q (.brk l) s'
+    (∀ r fs2, Runs (fun k => M.Sk cmp k u' v' A) fs' r fs2 → Runs Re fs r fs2) → ∀ l : List W, l.getD n 1 = 0 → l.drop (n + 2) = [I'.V u', I'.V v', wt] → Q (.brk l) s'
 
 variable {A : Option Nat} {wt : W} {Re Re1 : Nat × Nat → K Bool} {n : Nat} {Q : SR → St σ → Prop}
 
@@ -129,15 +141,17 @@ theorem Out.same (o : Out hctx hD hX slot S T cmp M nn N ty b s I fs A wt Re n Q
   cont s' u' v' fs' I' ty' c st' hu hv hr := o.cont s' u' v' fs' I' ty' c st' hu hv fun r fs2 q => h r fs2 (hr r fs2 q)
   brk s' u' v' fs' I' ty' c st' hu hv hne hr := o.brk s' u' v' fs' I' ty' c st' hu hv hne fun r fs2 q => h r fs2 (hr r fs2 q)
 
+theorem getD_tail (l : List W) (n : Nat) : l.tail.getD n 1 = l.getD (n + 1) 1 := by cases l <;> simp
+
 theorem Out.pop (o : Out hctx hD hX slot S T cmp M nn N ty b s I fs A wt Re n Q) : Out hctx hD hX slot S T cmp M nn N ty b s I fs A wt Re (n + 1) (popQ List.tail Q) where
   ret := o.ret
-  cont s' u' v' fs' I' ty' c st' hu hv hr l hl := o.cont s' u' v' fs' I' ty' c st' hu hv hr l.tail (by rw [List.drop_tail]; exact hl)
-  brk s' u' v' fs' I' ty' c st' hu hv hne hr l hl := o.brk s' u' v' fs' I' ty' c st' hu hv hne hr l.tail (by rw [List.drop_tail]; exact hl)
+  cont s' u' v' fs' I' ty' c st' hu hv hr l hz hl := o.cont s' u' v' fs' I' ty' c st' hu hv hr l.tail (by rw [getD_tail]; exact hz) (by rw [List.drop_tail]; exact hl)
+  brk s' u' v' fs' I' ty' c st' hu hv hne hr l hz hl := o.brk s' u' v' fs' I' ty' c st' hu hv hne hr l.tail (by rw [getD_tail]; exact hz) (by rw [List.drop_tail]; exact hl)
 
 theorem Out.pop2 (o : Out hctx hD hX slot S T cmp M nn N ty b s I fs A wt Re n Q) : Out hctx hD hX slot S T cmp M nn N ty b s I fs A wt Re (n + 2) (popQ (fun vs => vs.tail.tail) Q) where
   ret := o.ret
-  cont s' u' v' fs' I' ty' c st' hu hv hr l hl := o.cont s' u' v' fs' I' ty' c st' hu hv hr l.tail.tail (by rw [List.drop_tail, List.drop_tail]; exact hl)
-  brk s' u' v' fs' I' ty' c st' hu hv hne hr l hl := o.brk s' u' v' fs' I' ty' c st' hu hv hne hr l.tail.tail (by rw [List.drop_tail, List.drop_tail]; exact hl)
+  cont s' u' v' fs' I' ty' c st' hu hv hr l hz hl := o.cont s' u' v' fs' I' ty' c st' hu hv hr l.tail.tail (by rw [getD_tail, getD_tail]; exact hz) (by rw [List.drop_tail, List.drop_tail]; exact hl)
+  brk s' u' v' fs' I' ty' c st' hu hv hne hr l hz hl := o.brk s' u' v' fs' I' ty' c st' hu hv hne hr l.tail.tail (by rw [getD_tail, getD_tail]; exact hz) (by rw [List.drop_tail, List.drop_tail]; exact hl)
 
 /-! ### `unfoldable` -/
 
@@ -219,9 +233,9 @@ theorem lit_tag {nv nf : Nat} {r : VRec} (h : Rng nv nf nn r) : (tagW r = 2 ∨ 
 
 set_option maxHeartbeats 4000000 in
 theorem lzNat_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {u v : Nat} {ru rv : VRec} (hu : VOK fs u) (hv : VOK fs v)
-    (hru : fs.vals[u]? = some ru) (hrv : fs.vals[v]? = some rv) (hnl : ¬ (ru.kind = 2 ∧ rv.kind = 2)) {Q : SR → St σ → Prop}
+    (hru : fs.vals[u]? = some ru) (hrv : fs.vals[v]? = some rv) (hnl : ¬ (ru.kind = 2 ∧ rv.kind = 2)) {Q : SR → St σ → Prop} {g x9 : W}
     (hQ : ∀ s' r fs' I' ty', s'.clock ≤ N → EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' → Runs (fun k => M.Nr k u v) fs (some r) fs' → Q (.retv (bw r)) s') :
-    wp (lzNat C [tagW rv, tagW ru, I.V u, I.V v, wt]) (midQ (fun vs s' => ∃ lb la fs' I' ty', vs = [lb, la, tagW rv, tagW ru, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
+    wp (lzNat C [tagW rv, tagW ru, g, x9, I.V u, I.V v, wt]) (midQ (fun vs s' => ∃ lb la fs' I' ty', vs = [lb, la, tagW rv, tagW ru, g, x9, I'.V u, I'.V v, wt] ∧ s'.clock ≤ N ∧
       EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' s' I' fs' ∧ Runs (fun k => M.Nr k u v) fs none fs') Q) X s := by
   obtain ⟨-, gu⟩ := h.vtag hu.1 hru; obtain ⟨-, gv⟩ := h.vtag hv.1 hrv
   obtain ⟨lu, nu⟩ := lit_tag gu; obtain ⟨lv, nv⟩ := lit_tag gv
@@ -272,7 +286,7 @@ theorem lzNat_wp (H : LzCtx hctx hD hX slot S Lp Rl T cmp M nn N) (hN : s.clock 
   refine wp_call ((nat_zero_like_wp (s := s.dec) H.cfg H.mj h.dec hu).imp ?_ fun _ _ _ x => wp_throw x)
   rintro _ _ ⟨rfl, rfl⟩
   have c1 : s.dec.clock ≤ N := Nat.le_trans (Nat.sub_le _ _) hN
-  refine wp_popS (wp_seqI (fun vs s' => ∃ w lb la, vs = [w, lb, la, tagW rv, tagW ru, I.V u, I.V v, wt] ∧ s'.clock ≤ N ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (zeroLike fs u && zeroLike fs v) = false) (wp_ite (fun q => ?_) fun q => ?_) ?_)
+  refine wp_popS (wp_seqI (fun vs s' => ∃ w lb la, vs = [w, lb, la, tagW rv, tagW ru, g, x9, I.V u, I.V v, wt] ∧ s'.clock ≤ N ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ (zeroLike fs u && zeroLike fs v) = false) (wp_ite (fun q => ?_) fun q => ?_) ?_)
   · refine wp_pure ⟨_, _, _, rfl, c1, rfl, rfl, ?_⟩
     cases e : zeroLike fs u with
     | false => rfl

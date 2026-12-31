@@ -27,7 +27,7 @@ def LatW (q : W) : Prop := q.toNat = 68719476832 ∨ (68719477760 ≤ q.toNat �
   (68719481024 ≤ q.toNat ∧ q.toNat < 68719481152) ∨ (68719481216 ≤ q.toNat ∧ q.toNat < 68719481984) ∨ (68719482048 ≤ q.toNat ∧ q.toNat < 68719482112) ∨ (68719482176 ≤ q.toNat ∧ q.toNat < 68719482752) ∨
   (68719483712 ≤ q.toNat ∧ q.toNat < 68719483776) ∨ (68719483904 ≤ q.toNat ∧ q.toNat < 68719483968) ∨ (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨
   (148176371712 ≤ q.toNat ∧ q.toNat < 148178599936) ∨ (167503724544 ≤ q.toNat ∧ q.toNat < 171798691840) ∨ (181732900864 ≤ q.toNat ∧ q.toNat < 188175351808) ∨ (196765286400 ≤ q.toNat ∧ q.toNat < 224145702912) ∨
-  (172335562752 ≤ q.toNat ∧ q.toNat < 172603998208) ∨ (317827579904 ≤ q.toNat ∧ q.toNat < 335007449088) ∨ (138512695296 ≤ q.toNat ∧ q.toNat < 138781130752)
+  (172335562752 ≤ q.toNat ∧ q.toNat < 172603998208) ∨ (317827579904 ≤ q.toNat ∧ q.toNat < 335007449088) ∨ (138512695296 ≤ q.toNat ∧ q.toNat < 138781130752) ∨ q.toNat = 68719479296 ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360)
 
 theorem initOwn_lat {q : W} (h : InitOwn q) : LatW q := by
   unfold LatW
@@ -110,7 +110,6 @@ structure Boot (C : Ctx) (m0 : W → W) (φ : HolFfiState σ) (s : St σ) : Prop
   post : ∃ m1, Region.Post C m1 s.mem ∧ KvOld m1 ∧ ∀ c, c < 2 ^ 27 → s.mem (KVE c) = m1 (KVE c)
   tyt : T64.Map64 C s.mem 68719481408 188175351808 28 fun _ => 0
   tyb : s.mem 68719481408 = 188175351808
-  fuel : s.mem 68719477800 = 18446744073709551615
   cheap : s.mem 68719477808 = 0
   lvnf : s.mem 68719477904 = 149786984456
   lvt : ∀ t ∈ [nLVEQ, nLVNF], Fresh' C s.mem t

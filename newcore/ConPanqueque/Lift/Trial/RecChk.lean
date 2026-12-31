@@ -18,16 +18,29 @@ variable {σ : Type}
 
 /-! ### The model's -/
 
-/-- Equal from some fuel on is enough. -/
-theorem Runs.evEq {α : Type} {k k' : Nat × Nat → K α} {fs fs' : State} {a : α} (h : Runs k fs a fs') (N0 : Nat) (e : ∀ i : Nat × Nat, N0 ≤ i.1 → N0 ≤ i.2 → k' i fs = k i fs) : Runs k' fs a fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  exact ⟨max N N0, seg, fun i h1 h2 => (e i (by omega) (by omega)).trans (h i (by omega) (by omega))⟩
+/-- Equal, once the first part has run, is enough. -/
+theorem Runs.bindEv {α β : Type} {k : Nat × Nat → K α} {g : Nat × Nat → α → K β} {k' : Nat × Nat → K β} {fs fs1 fs2 : State} {a : α} {c : β} (h : Runs k fs a fs1)
+    (h2 : Runs (fun i => g i a) fs1 c fs2) (N0 : Nat) (e : ∀ i : Nat × Nat, N0 ≤ i.1 → N0 ≤ i.2 → ∀ L seg, k i fs L = .ok a fs1 seg → k' i fs L = (k i >>= g i) fs L) :
+    Runs k' fs c fs2 := by
+  obtain ⟨N, seg, l, hl, h⟩ := h
+  obtain ⟨N', seg', l', hl', h2⟩ := h2
+  refine ⟨max N0 (max N N'), seg ++ seg', l ++ l', by rw [List.length_append, hl, hl', NM.L2.mcount_append], fun i h1 h3 t => ?_⟩
+  have q := h i (by omega) (by omega) (l' ++ t)
+  rw [List.append_assoc]
+  refine (e i (by omega) (by omega) _ _ q).trans ?_
+  show NM.L2.K.bind (k i) (g i) fs _ = _
+  unfold NM.L2.K.bind
+  rw [q]
+  dsimp only
+  rw [← hl, List.drop_left]
+  have q : g i a fs1 (l' ++ t) = _ := h2 i (by omega) (by omega) t
+  rw [q]
 
 /-- `ensure_sort`, then the sort's level, is `whnf`, then the row. -/
-theorem ens_wh {wh2 : Nat → K Nat} {t l : Nat} {fs fs' : State} {seg : List NM.L2.Snap} {F : Nat → Atoms → K Bool} (hs : ∀ l, rowD fs t = .sort l → wh2 t fs = .ok t fs [])
-    (h : ensureSort2 wh2 t fs = .ok l fs' seg) :
-    (wh2 t >>= fun w => K.read (fun s => (rowD s w, s.atoms)) >>= fun q => sortSel2 q.1 (fun l => F l q.2) (pure false)) fs =
-      (ensureSort2 wh2 t >>= fun l => K.read (fun s => s.atoms) >>= fun a => F l a) fs := by
+theorem ens_wh {wh2 : Nat → K Nat} {t l : Nat} {fs fs' : State} {seg : List NM.L2.Snap} {L : List NM.L2.Hint} {F : Nat → Atoms → K Bool} (hs : ∀ l, rowD fs t = .sort l → ∀ L, wh2 t fs L = .ok t fs [])
+    (h : ensureSort2 wh2 t fs L = .ok l fs' seg) :
+    (wh2 t >>= fun w => K.read (fun s => (rowD s w, s.atoms)) >>= fun q => sortSel2 q.1 (fun l => F l q.2) (pure false)) fs L =
+      (ensureSort2 wh2 t >>= fun l => K.read (fun s => s.atoms) >>= fun a => F l a) fs L := by
   rw [bind_at (ensureSort2 wh2 t)]
   unfold NM.L2.K.bind
   rw [h]
@@ -36,16 +49,16 @@ theorem ens_wh {wh2 : Nat → K Nat} {t l : Nat} {fs fs' : State} {seg : List NM
   rw [read_bind] at h
   have gen : (wh2 t >>= fun w => K.read (fun s => rowD s w) >>= fun r' => match r' with
       | .sort l => pure l
-      | _ => K.fail .internal) fs = .ok l fs' seg →
-      (wh2 t >>= fun w => K.read (fun s => (rowD s w, s.atoms)) >>= fun q => sortSel2 q.1 (fun l => F l q.2) (pure false)) fs =
-        (match F l fs'.atoms fs' with
+      | _ => K.fail .internal) fs L = .ok l fs' seg →
+      (wh2 t >>= fun w => K.read (fun s => (rowD s w, s.atoms)) >>= fun q => sortSel2 q.1 (fun l => F l q.2) (pure false)) fs L =
+        (match F l fs'.atoms fs' (L.drop (NM.L2.mcount seg)) with
           | .ok b s2 seg2 => .ok b s2 (seg ++ seg2)
           | .out s2 seg2 => .out s2 (seg ++ seg2)
           | .err e => .err e) := by
     intro h
     rw [bind_at] at h ⊢
     unfold NM.L2.K.bind at h ⊢
-    cases hw : wh2 t fs with
+    cases hw : wh2 t fs L with
     | out s1 g1 => rw [hw] at h; exact nomatch h
     | err e => rw [hw] at h; exact nomatch h
     | ok w s1 g1 =>
@@ -59,7 +72,7 @@ theorem ens_wh {wh2 : Nat → K Nat} {t l : Nat} {fs fs' : State} {seg : List NM
         subst e1 e2 e3
         simp only [List.append_nil]
         rw [show sortSel2 (VRec.sort l1) (fun l => F l s1.atoms) (pure false) = F l1 s1.atoms from rfl]
-        cases F l1 s1.atoms s1 <;> rfl
+        cases F l1 s1.atoms s1 (L.drop (NM.L2.mcount g1)) <;> rfl
       | _ => rw [hr] at h; exact nomatch h
   cases hr : rowD fs t with
   | sort l0 =>
@@ -68,11 +81,11 @@ theorem ens_wh {wh2 : Nat → K Nat} {t l : Nat} {fs fs' : State} {seg : List NM
     injection h with e1 e2 e3
     subst e1 e2 e3
     rw [bind_at]; unfold NM.L2.K.bind
-    rw [hs _ hr]
+    rw [hs _ hr L]
     simp only [read_bind, hr]
     rw [show sortSel2 (VRec.sort l0) (fun l => F l fs.atoms) (pure false) = F l0 fs.atoms from rfl]
   | pi _ _ => rw [hr] at h; exact nomatch h
-  | _ => rw [hr] at h; exact (gen h).trans (by cases F l fs'.atoms fs' <;> rfl)
+  | _ => rw [hr] at h; exact (gen h).trans (by cases F l fs'.atoms fs' (L.drop (NM.L2.mcount seg)) <;> rfl)
 
 /-- What comes behind the sort. -/
 def recTail (ops : AtomOps) (cmp : LvlCmp) (inf2 : Nat → Nat → K (T2 × Pend2)) (chk2 : T2 → Nat → K Bool) (k tn vn f0 : Nat) (isThm : Bool) (l : Nat) (a : Atoms) : K Bool :=
@@ -80,7 +93,7 @@ def recTail (ops : AtomOps) (cmp : LvlCmp) (inf2 : Nat → Nat → K (T2 × Pend
   else K.lift (eval ops false k tn f0) >>= fun dt => dropN2 inf2 vn f0 >>= fun Tv => chk2 Tv dt
 
 theorem runs_record {ops : AtomOps} {cmp : LvlCmp} {In : Nat × Nat → Nat → Nat → K (T2 × Pend2)} {Wh : Nat × Nat → Nat → K Nat} {Ck : Nat × Nat → T2 → Nat → K Bool} {tn vn f0 t l d : Nat} {isThm r : Bool}
-    {Tv : T2} {fs fs1 fs2 fs3 fs4 fs5 fs6 : State} (hW0 : ∀ l, rowD fs2 t = .sort l → ∃ N, ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → Wh i t fs2 = .ok t fs2 [])
+    {Tv : T2} {fs fs1 fs2 fs3 fs4 fs5 fs6 : State} (hW0 : ∀ l, rowD fs2 t = .sort l → ∃ N, ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → ∀ L, Wh i t fs2 L = .ok t fs2 [])
     (h1 : rootF0 fs = .ok (f0, fs1)) (h2 : Runs (fun i => dropN2 (In i) tn f0) fs1 (.val t) fs2) (h3 : Runs (fun i => ensureSort2 (Wh i) t) fs2 l fs3)
     (hz : isThm = true → cmp.zero fs3.atoms l = true) (h4 : Evals ops false tn f0 fs3 d fs4) (h5 : Runs (fun i => dropN2 (In i) vn f0) fs4 Tv fs5) (h6 : Runs (fun i => Ck i Tv d) fs5 r fs6) :
     Runs (fun i => engineRecord2 ops cmp i.1 (In i) (Wh i) (Ck i) tn vn isThm) fs r fs6 := by
@@ -93,13 +106,11 @@ theorem runs_record {ops : AtomOps} {cmp : LvlCmp} {In : Nat × Nat → Nat → 
     have hc : ¬ (isThm = true ∧ cmp.zero fs3.atoms l = false) := fun ⟨q1, q2⟩ => by rw [hz q1] at q2; exact nomatch q2
     refine Runs.eq (k := fun i => K.lift (eval ops false i.1 tn f0) >>= fun dt => dropN2 (In i) vn f0 >>= fun Tv => Ck i Tv dt) (runs_ev h4 (h5.bind (g := fun i Tv => Ck i Tv d) h6)) fun i => ?_
     unfold recTail; rw [if_neg hc]
-  have al := h3.bind (g := fun i l => K.read (fun s => s.atoms) >>= fun a => recTail ops cmp (In i) (Ck i) i.1 tn vn f0 isThm l a) tl
-  obtain ⟨N3, seg, h3⟩ := h3
   by_cases hs : ∃ l, rowD fs2 t = .sort l
   · obtain ⟨l0, hs⟩ := hs
     obtain ⟨N4, hw⟩ := hW0 l0 hs
-    exact al.evEq (max N3 N4) fun i i1 i2 => ens_wh (F := fun l a => recTail ops cmp (In i) (Ck i) i.1 tn vn f0 isThm l a) (fun _ _ => hw i (by omega) (by omega)) (h3 i (by omega) (by omega))
-  · exact al.evEq N3 fun i i1 i2 => ens_wh (F := fun l a => recTail ops cmp (In i) (Ck i) i.1 tn vn f0 isThm l a) (fun l q => absurd ⟨l, q⟩ hs) (h3 i i1 i2)
+    exact h3.bindEv (g := fun i l => K.read (fun s => s.atoms) >>= fun a => recTail ops cmp (In i) (Ck i) i.1 tn vn f0 isThm l a) tl N4 fun i i1 i2 L sg q => ens_wh (F := fun l a => recTail ops cmp (In i) (Ck i) i.1 tn vn f0 isThm l a) (fun _ _ => hw i i1 i2) q
+  · exact h3.bindEv (g := fun i l => K.read (fun s => s.atoms) >>= fun a => recTail ops cmp (In i) (Ck i) i.1 tn vn f0 isThm l a) tl 0 fun i i1 i2 L sg q => ens_wh (F := fun l a => recTail ops cmp (In i) (Ck i) i.1 tn vn f0 isThm l a) (fun l q => absurd ⟨l, q⟩ hs) q
 
 section
 variable (slot : Nat → Nat → Nat) (cmp : LvlCmp)
@@ -152,7 +163,7 @@ theorem recBody_wp (H : CvTabs hctx hD hX slot S Lp Rl cmp Tf Tw nn) (K : CvK hc
   obtain ⟨t, rfl⟩ : ∃ v, t = .val v := by
     cases t with
     | val v => exact ⟨v, rfl⟩
-    | lamTy _ _ => obtain ⟨M, _, q⟩ := a3; exact nomatch q (M, M) (Nat.le_refl _) (Nat.le_refl _)
+    | lamTy _ _ => obtain ⟨M, _, _, _, q⟩ := a3; exact nomatch q (M, M) (Nat.le_refl _) (Nat.le_refl _) []
   have st3' := (st1.trans st2).trans st3
   refine wp_popS (wp_seqM (fun vs s4 => ∃ I4 ty4, vs = [nw l, tyW I2 (.val t), I1.F f0, c0, I.N tn, I.N vn, kd] ∧ s4.clock ≤ N ∧ (decide (kd = 3) = true → cmp.zero fs3.atoms l = true) ∧
     EStep (lvlSvc hctx hD hX slot S) ((Tw i 0).withLsp c) nn ty b s.mem s.ffi I fs ty4 s4 I4 fs3 ∧ I4.F f0 = I1.F f0) (wp_ite (fun q => ?_) fun q => ?_) ?_)
@@ -182,11 +193,11 @@ theorem recBody_wp (H : CvTabs hctx hD hX slot S Lp Rl cmp Tf Tw nn) (K : CvK hc
   rintro _ s6 hc6 ⟨Tv, fs6, I6, ty6, ⟨a6, hTv, rfl⟩, st6⟩
   have hd6 : VOK fs6 d := ⟨hd.1, Nat.lt_of_lt_of_le hd.2 st6.grow.vals⟩
   have eD : I6.V d = I5.V d := st6.ext.V d hd.2
-  have hW : ∀ l, rowD fs2 t = .sort l → ∃ N, ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → towWh slot cmp i t fs2 = .ok t fs2 [] := fun l e => by
-    refine ⟨1, fun i _ i2 => ?_⟩
+  have hW : ∀ l, rowD fs2 t = .sort l → ∃ N, ∀ i : Nat × Nat, N ≤ i.1 → N ≤ i.2 → ∀ L, towWh slot cmp i t fs2 L = .ok t fs2 [] := fun l e => by
+    refine ⟨1, fun i _ i2 L => ?_⟩
     obtain ⟨k, n⟩ := i
     obtain ⟨n, rfl⟩ : ∃ j, n = j + 1 := ⟨n - 1, by have : 1 ≤ n := i2; omega⟩
-    show whnf2 _ _ (n + 1) t fs2 = _
+    show whnf2 _ _ (n + 1) t fs2 _ = _
     rw [whnf2, read_bind]
     simp only [e]; rfl
   have fin : ∀ {fs7}, Runs (fun i => towCk slot cmp i Tv d) fs6 true fs7 → Runs (towRec slot cmp tn vn (decide (kd = 3))) fs true fs7 := fun q =>

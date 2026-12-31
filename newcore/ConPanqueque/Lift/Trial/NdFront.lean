@@ -16,15 +16,15 @@ variable {σ : Type}
 /-- The words, but for the nodes themselves. -/
 def NdA (q : W) : Prop := q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨ (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ PsOwn q ∨
   (136365211648 ≤ q.toNat ∧ q.toNat < 136365244416) ∨ (124554051584 ≤ q.toNat ∧ q.toNat < 125896228864) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 119722213376) ∨
-  (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ T64.Own xfD xfP 24 q
+  (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ T64.Own xfD xfP 24 q
 
 theorem NdA.num {q : W} (h : NdA q) : q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ q.toNat = 68719478024 ∨ q.toNat = 68719478144 ∨ (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨
     q.toNat = 68719483208 ∨ q.toNat = 68719483400 ∨ (68719482944 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ (123480309760 ≤ q.toNat ∧ q.toNat < 125896228864) ∨ (176898965504 ≤ q.toNat ∧ q.toNat < 176901062656) ∨
     (136365211648 ≤ q.toNat ∧ q.toNat < 136365244416) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) ∨ (119185342464 ≤ q.toNat ∧ q.toNat < 119722213376) ∨
-    (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (181196029952 ≤ q.toNat ∧ q.toNat < 181732900864) := by
+    (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719482176) ∨ (181196029952 ≤ q.toNat ∧ q.toNat < 181732900864) := by
   have e1 : (68719483208 : W).toNat = 68719483208 := rfl
   have e2 : (68719483400 : W).toNat = 68719483400 := rfl
-  rcases h with h | h | h | h | h | h | h | h | h | h | h | h
+  rcases h with h | h | h | h | h | h | h | h | h | h | h | h | h
   · omega
   · omega
   · omega
@@ -35,6 +35,7 @@ theorem NdA.num {q : W} (h : NdA q) : q.toNat = 68719476744 ∨ q.toNat = 687194
     · omega
     · omega
     · have := ownPS h; omega
+  · omega
   · omega
   · omega
   · omega
@@ -89,14 +90,14 @@ theorem NdF.move {C : Ctx} (hA : DomAll C) {m m' : W → W} {A A' : Atoms} {env 
   · have hd0 := hb N t hd
     obtain ⟨_, _, _, _, r, -⟩ := hd.view
     have r1 := r.lo; have r2 := r.hi; have r3 := r.bd
-    obtain ⟨⟨f, f1, o, f2, f3⟩, ⟨g, g1, g2⟩, ⟨M, m1, m2⟩, ⟨i, i1, i2, i3⟩⟩ := h.all N t hd0
+    obtain ⟨⟨f, f1, o, f2, f3⟩, ⟨g, g1, g2⟩, ⟨M, F, m1, m2⟩, ⟨i, i1, i2, i3⟩⟩ := h.all N t hd0
     have a1 := w1A_toNat (N := N) (by omega)
     have dw := (dom_w1 (C := C) hA r1 r2).1
     obtain ⟨-, u2, -, u4, -⟩ := row_rd (C := C) m r2 dw
     obtain ⟨-, v2, -, v4, -⟩ := row_rd (C := C) m' r2 dw
     obtain rfl := Option.some.inj (f1.symm.trans u2)
     obtain rfl := Option.some.inj (g1.symm.trans u4)
-    refine ⟨⟨_, v2, ?_⟩, ⟨_, v4, ?_⟩, ⟨M, ?_, m2⟩, ⟨i, i1, ?_, by rw [en]; exact i3⟩⟩
+    refine ⟨⟨_, v2, ?_⟩, ⟨_, v4, ?_⟩, ⟨M, F, ?_, m2⟩, ⟨i, i1, ?_, by rw [en]; exact i3⟩⟩
     · rcases ew (w1A N) (by omega) (by omega) with q | ⟨-, q⟩
       · rw [q]; exact ⟨o, f2, fun x => hr _ (f3 x)⟩
       · refine ⟨true, by rw [q]; exact okW f2, fun _ => ho N t hd ?_⟩
@@ -112,8 +113,8 @@ theorem NdF.move {C : Ctx} (hA : DomAll C) {m m' : W → W} {A A' : Atoms} {env 
         rw [BitVec.toNat_ushiftRight, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.shiftRight_eq_div_pow, BitVec.toNat_ofNat, BitVec.toNat_ofNat]; omega
     · have a5 := mk_ad r1 r2; have a6 := align8_toNat (N <<< (2 : Nat))
       refine m1.keep r2 h.wm (e _ (.inr (.inr (.inr (.inr (.inl (by omega))))))) (by rw [wm]; exact Nat.le_refl _) fun k' hk' => ?_
-      have := wA_nat (k := k') (by omega)
-      exact e _ (by unfold NdA; omega)
+      have := wA_nat (k := k') (by omega); have := fA_nat (k := k') (by omega); have := align8_toNat (fA k')
+      exact ⟨e _ (by unfold NdA; omega), e _ (by unfold NdA; omega)⟩
     · have aP := psA_nat (N := N) (by omega); have a6 := align8_toNat (psA N)
       exact (ld32_congr (a := psA N) (by omega) (e _ (by unfold NdA; omega))).trans i2
   · exact h.pv.sets.keep hA fun q hq => e q (by unfold NdA; exact .inr (.inr (.inr (.inr (.inr (.inl hq))))))
@@ -128,7 +129,7 @@ theorem NdF.move {C : Ctx} (hA : DomAll C) {m m' : W → W} {A A' : Atoms} {env 
     refine (h.pv.ls l q v hv).imp id fun ⟨i, i1, i2, i3, i4⟩ => ⟨i, i1, Nat.lt_of_lt_of_le i2 hls.1, i3, by rw [hls.2 l i2]; exact fun x hx => eL (i4 x hx)⟩
   · unfold WmN; rw [wm]; exact h.wm
   · obtain ⟨f, hf⟩ := h.xf
-    exact ⟨f, hf.frame (layXF hA) fun q hq => e q (by unfold NdA; exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hq)))))))))))⟩
+    exact ⟨f, hf.frame (layXF hA) fun q hq => e q (by unfold NdA; exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr (.inr hq))))))))))))⟩
   · have key : ∀ i, i < cnt → keyOf m' i = keyOf m i := fun i hi => by
       have hid := nid_nat (n := i) (by omega)
       have a0 := (node_ad (N := nid i) (by omega)).1; have a1 := w1A_toNat (N := nid i) (by omega)

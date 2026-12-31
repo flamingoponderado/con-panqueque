@@ -21,6 +21,7 @@ section
 universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X} {g0 : State} {s s' : St σ}
 
+set_option maxRecDepth 8000 in
 /-- **A walk is called.** -/
 theorem Kx.walk (y : Kx V G g0 s) {R : ∀ (g : State) (s : St σ), Bst G g s → Prop} (hR : R y.g s.dec y.dec.Q) {F : Nat → Option (Nat → Expr → Expr → Prop)} {op N c : W} {t : Expr} {Φ : Nat → Expr → Expr → Prop}
     (h0 : T64.Map64 C s.mem tXO.d tXO.p tXO.cap fun _ => 0) (hd : y.D N t) (hc : c.toNat < 2 ^ 28) (hgo : GoOk V (TbW tXO) R F y.dec.Q (fun _ => True) op Φ) {α : Type} {κ : W → PM σ α} {Q : α → St σ → Prop}
@@ -42,6 +43,7 @@ theorem Kx.par (y : Kx V G g0 s) (a v : W) (h8 : a.toNat % 8 = 0) (h1 : 68719478
   subst e; unfold Arn at q1; omega
 
 set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 8000 in
 /-- **`xo_lift`** is `liftLooseBVars`. -/
 theorem Kx.xlift (x : Kx V G g0 s) {e a c : W} {t : Expr} (hd : x.D e t) : wp (Nm.l_xo_lift C e a c) (x.Ret NoW (IsN (t.liftLooseBVars a.toNat c.toNat))) X s := by
   dsimp only [Nm.l_xo_lift, Nm.s_xo_lift]
@@ -82,6 +84,7 @@ theorem inst_nil : ∀ (t : Expr) (d : Nat), t.instantiateLift [] d = t := by
   | proj s i e h1 => intro d; rw [Expr.instantiateLift, h1]
 
 set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 8000 in
 /-- **`xo_instl`** is `instantiateLift`. -/
 theorem Kx.instl (x : Kx V G g0 s) {e p : W} {t : Expr} {vs : List Expr} (hd : x.D e t) (hv : x.Ts p vs) (hl : vs.length < 2 ^ 32) : wp (Nm.l_xo_instl C e p (nw vs.length)) (x.Ret NoW (IsN (t.instantiateLift vs))) X s := by
   dsimp only [Nm.l_xo_instl, Nm.s_xo_instl]
@@ -115,6 +118,7 @@ theorem Kx.instl (x : Kx V G g0 s) {e p : W} {t : Expr} {vs : List Expr} (hd : x
 theorem Fd_xo_instl (hctx : CtxOK C Nm.prog Nm.exns) (a b c : W) : Fd (σ := σ) C Nm.prog (nm [120, 111, 95, 105, 110, 115, 116, 108]) [a, b, c] = Nm.l_xo_instl C a b c := by unfold Fd; rw [Nm.F_xo_instl hctx]; rfl
 
 set_option maxHeartbeats 1000000 in
+set_option maxRecDepth 8000 in
 /-- **`xo_inst1`**. -/
 theorem Kx.inst1 (x : Kx V G g0 s) {e v : W} {t a : Expr} (hd : x.D e t) (hv : x.D v a) : wp (Nm.l_xo_inst1 C e v) (x.Ret NoW (IsN (t.instantiateLift [a]))) X s := by
   dsimp only [Nm.l_xo_inst1, Nm.s_xo_inst1]

@@ -23,7 +23,6 @@ theorem PrOwn.sep {q : W} (h : PrOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q �
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 := GSS_nat; have e6 := GEP_nat
   refine ⟨?_, fun c => ?_, ?_, ?_, fun c => by unfold AreaCt at c; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega,
     fun c => by have := c.num; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega⟩
@@ -42,9 +41,9 @@ theorem PrOwn.sep {q : W} (h : PrOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q �
     · unfold AreaFC at c; omega
     · omega
     · unfold T64.Own at c; omega
-  · rintro (c | c | rfl) <;> omega
+  · rintro (c | c | c) <;> omega
 
-theorem PrOwn.out {q : W} (h : PrOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL :=
+theorem PrOwn.out {q : W} (h : PrOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q :=
   ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, fun e => h.sep.2.2.2.1 (.inr (.inr e))⟩
 
 /-- **The pairs stay**, whatever values are made. -/
@@ -96,7 +95,7 @@ theorem pr_put_wp {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → N
   have hJ := hT.put h.tab p1 ⟨hle, ⟨neg, _, rfl⟩, p3⟩ hN
   cases neg <;>
   · have st2 := (st1.pre.tyw (s' := s') (ty' := ty) (T' := T) hV (setPr _ _) (SameF.refl _) (fun _ _ _ q => q) (fun _ _ _ => rfl) ⟨rfl, rfl⟩ rfl rfl rfl
-      (hc.tyw rfl rfl rfl rfl rfl rfl (fun v hv => hc.zero 3 v hv) (fun _ _ _ => rfl) rfl) hJ).2
+      (hc.tyw rfl rfl rfl rfl rfl (fun v hv => hc.zero 3 v hv) (fun _ _ _ => rfl)) hJ).2
     exact st1.trans' st2
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.PrRep.keep

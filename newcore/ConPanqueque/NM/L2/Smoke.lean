@@ -46,6 +46,7 @@ def at0 : Atoms where
   inst _ := Inst.id
   name _ := .anonymous
   lit _ x := .natVal x
+  litR k _ := k = 0
 
 def e0 : Expr := .bvar 0
 def e1 : Expr := .sort .zero
@@ -60,7 +61,7 @@ def exprs : List Expr := [e0, e1, e2, e3, e4, e5, e6]
 def rows : List NRec :=
   [.bvar 0, .sort 0, .const 0 0, .lam 1 0, .app 2 3 2, .app 3 2 3, .app 4 1 2]
 
-def ents : List NEnt := (rows.zip exprs).map fun p => ⟨p.1, nmask p.2, p.2.hasLevelParam⟩
+def ents : List NEnt := (rows.zip exprs).map fun p => ⟨p.1, nmask p.2, nfar p.2, p.2.hasLevelParam⟩
 
 /-- The node store (kept folded in the proofs below). -/
 def nodes0 : Array NEnt := ents.toArray
@@ -71,21 +72,21 @@ def st0 : State where
   vals := #[.none]
   frames := #[⟨0, []⟩]
 
-theorem abs0 : absN at0 nodes0 0 = e0 := absN_eq (e := ⟨.bvar 0, _, _⟩) (by simp [NRec.kids]) rfl
-theorem abs1 : absN at0 nodes0 1 = e1 := absN_eq (e := ⟨.sort 0, _, _⟩) (by simp [NRec.kids]) rfl
+theorem abs0 : absN at0 nodes0 0 = e0 := absN_eq (e := ⟨.bvar 0, _, _, _⟩) (by simp [NRec.kids]) rfl
+theorem abs1 : absN at0 nodes0 1 = e1 := absN_eq (e := ⟨.sort 0, _, _, _⟩) (by simp [NRec.kids]) rfl
 theorem abs2 : absN at0 nodes0 2 = e2 :=
-  absN_eq (e := ⟨.const 0 0, _, _⟩) (by simp [NRec.kids]) rfl
+  absN_eq (e := ⟨.const 0 0, _, _, _⟩) (by simp [NRec.kids]) rfl
 theorem abs3 : absN at0 nodes0 3 = e3 := by
-  rw [absN_eq (e := ⟨.lam 1 0, nmask e3, e3.hasLevelParam⟩) (by simp [NRec.kids]) rfl]
+  rw [absN_eq (e := ⟨.lam 1 0, nmask e3, nfar e3, e3.hasLevelParam⟩) (by simp [NRec.kids]) rfl]
   simp only [absNRow, abs0, abs1]; rfl
 theorem abs4 : absN at0 nodes0 4 = e4 := by
-  rw [absN_eq (e := ⟨.app 2 3 2, nmask e4, e4.hasLevelParam⟩) (by simp [NRec.kids]) rfl]
+  rw [absN_eq (e := ⟨.app 2 3 2, nmask e4, nfar e4, e4.hasLevelParam⟩) (by simp [NRec.kids]) rfl]
   simp only [absNRow, abs2, abs3]; rfl
 theorem abs5 : absN at0 nodes0 5 = e5 := by
-  rw [absN_eq (e := ⟨.app 3 2 3, nmask e5, e5.hasLevelParam⟩) (by simp [NRec.kids]) rfl]
+  rw [absN_eq (e := ⟨.app 3 2 3, nmask e5, nfar e5, e5.hasLevelParam⟩) (by simp [NRec.kids]) rfl]
   simp only [absNRow, abs2, abs3]; rfl
 theorem abs6 : absN at0 nodes0 6 = e6 := by
-  rw [absN_eq (e := ⟨.app 4 1 2, nmask e6, e6.hasLevelParam⟩) (by simp [NRec.kids]) rfl]
+  rw [absN_eq (e := ⟨.app 4 1 2, nmask e6, nfar e6, e6.hasLevelParam⟩) (by simp [NRec.kids]) rfl]
   simp only [absNRow, abs4, abs1]; rfl
 
 theorem rows_nodup : ∀ (n : Nat) (r : NRec), rows.toArray[n]? = some r →
@@ -106,6 +107,10 @@ theorem nodes_ok : NodesOK at0 nodes0 where
     ⟨(congrArg nmask abs0).symm, (congrArg nmask abs1).symm, (congrArg nmask abs2).symm,
       (congrArg nmask abs3).symm, (congrArg nmask abs4).symm, (congrArg nmask abs5).symm,
       (congrArg nmask abs6).symm, trivial⟩
+  far := allIx (l := ents) (P := fun n (e : NEnt) => e.far = nfar (absN at0 nodes0 n))
+    ⟨(congrArg nfar abs0).symm, (congrArg nfar abs1).symm, (congrArg nfar abs2).symm,
+      (congrArg nfar abs3).symm, (congrArg nfar abs4).symm, (congrArg nfar abs5).symm,
+      (congrArg nfar abs6).symm, trivial⟩
   lp := allIx (l := ents) (P := fun n (e : NEnt) => e.lp = (absN at0 nodes0 n).hasLevelParam)
     ⟨(congrArg Expr.hasLevelParam abs0).symm, (congrArg Expr.hasLevelParam abs1).symm,
       (congrArg Expr.hasLevelParam abs2).symm, (congrArg Expr.hasLevelParam abs3).symm,
@@ -156,12 +161,12 @@ theorem ops0_ok : ops0.OK where
   linst a a' l i l' _ _ h := by
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
     refine ⟨⟨Nat.le_succ _, fun j hj => ?_, Nat.le_refl _, fun _ _ => rfl, Nat.le_refl _,
-      fun _ _ => rfl, rfl, rfl⟩, Nat.lt_succ_self _, by simp⟩
+      fun _ _ => rfl, rfl, fun _ _ h => ⟨h, rfl⟩⟩, Nat.lt_succ_self _, by simp⟩
     simp [Nat.ne_of_lt hj]
   lsinst a a' l i l' _ _ h := by
     obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Except.ok.inj h)
     refine ⟨⟨Nat.le_refl _, fun _ _ => rfl, Nat.le_succ _, fun j hj => ?_, Nat.le_refl _,
-      fun _ _ => rfl, rfl, rfl⟩, Nat.lt_succ_self _, by simp⟩
+      fun _ _ => rfl, rfl, fun _ _ h => ⟨h, rfl⟩⟩, Nat.lt_succ_self _, by simp⟩
     simp [Nat.ne_of_lt hj]
 
 /-! ## Runs -/

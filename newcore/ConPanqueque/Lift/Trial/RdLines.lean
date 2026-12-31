@@ -136,12 +136,10 @@ theorem RdI.lets (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q 
   obtain ⟨T, d1, v1, e1⟩ := h.exAt hi vi ht ht'
   obtain ⟨V, d2, v2, e2⟩ := h.exAt hi vi hv hv'
   obtain ⟨E, d3, v3, e3⟩ := h.exAt hi vi hb hb'
-  have hB := h.inv.bnd.2
-  obtain ⟨g1, g2⟩ := den_bd d1 hB
-  obtain ⟨g3, g4⟩ := den_bd d2 hB
-  obtain ⟨g5, g6⟩ := den_bd d3 hB
-  exact h.misc hN hn (m'.trans hm) (f'.trans hf) hl hi vi (k := 7) (t := .letE T V E) (.letE g1 g3 g5 d1 d2 d3) (by decide) ⟨fun q => absurd q (by decide), fun _ q => absurd rfl q⟩ g2 g4 g6 (fun q => absurd q (by decide))
-    (by exo; simp only [e1, e2, e3]; rfl) (by simp only [Expr.hasFvar, v1, v2, v3, Bool.or_self])
+  have h0 := h.at (m'.trans hm) (f'.trans hf)
+  refine let_line h0.inv (by rw [m', hm]; exact d1) (by rw [m', hm]; exact d2) (by rw [m', hm]; exact d3) v1 v2 v3 (by omega) fun s2 hs => ?_
+  obtain ⟨st', l', e, a1, a2⟩ := h0.expr (r := .letE x t v b nd) (by rw [m', hm]; exact hl) (by rw [m', hm]; exact hi) vi (by exo; simp only [e1, e2, e3]; rfl) (by simp only [Expr.hasFvar, v1, v2, v3, Bool.or_self]) hs hn
+  exact hN.go h hn e hl.rc hl.nl a1 a2
 
 /-- `fe_proj`. -/
 theorem RdI.proj (h : RdI R S l st p s slot B P nn ty I fs NE NL) (hN : Nxt R Q l st n) (hn : n ≠ 0) (hm : s0.mem = s.mem) (hf : s0.ffi = s.ffi) {d i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd : d ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d)

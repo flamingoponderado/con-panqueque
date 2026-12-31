@@ -28,24 +28,29 @@ theorem Fd_iota {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 : W) :
 section
 variable {ops : AtomOps} {Sb : Nat → Sub} {Sx : Nat → NM.L2.Steps} {fs fs1 fs2 fs3 : NM.L2.State} {v r : Nat}
 
-theorem runs_snap (fs : NM.L2.State) : Runs (fun _ => NM.L2.K.snap) fs () fs := ⟨0, _, fun _ _ _ => rfl⟩
+theorem runs_snap (fs : NM.L2.State) : Runs (fun _ => NM.L2.K.snap) fs () fs := (Runs.mk0 (0) _ (fun _ _ _ _ => rfl))
+
+theorem bind_assoc' {α β γ : Type} (x : K α) (f : α → K β) (g : β → K γ) (s : NM.L2.State) :
+    NM.L2.K.bind (NM.L2.K.bind x f) g s = NM.L2.K.bind x (fun a => NM.L2.K.bind (f a) g) s := by
+  unfold NM.L2.K.bind
+  funext l
+  cases x s l with
+  | ok a s1 g1 =>
+    dsimp only
+    cases f a s1 (l.drop (NM.L2.mcount g1)) with
+    | ok a2 s2 g2 =>
+      dsimp only
+      rw [List.drop_drop, NM.L2.mcount_append]
+      cases g a2 s2 (l.drop (NM.L2.mcount g1 + NM.L2.mcount g2)) <;> simp only [List.append_assoc]
+    | _ => rfl
+  | _ => rfl
 
 /-- Steps can be grouped either way. -/
 theorem Runs.assoc {α β γ : Type} {k : Nat × Nat → K α} {g : Nat × Nat → α → K β} {j : Nat × Nat → β → K γ} {c : γ}
     (h : Runs (fun i => (k i >>= g i) >>= j i) fs c fs1) : Runs (fun i => k i >>= fun a => g i a >>= j i) fs c fs1 := by
   refine h.eq fun i => ?_
   rw [bind_at, bind_at]
-  show NM.L2.K.bind (k i) (fun a => NM.L2.K.bind (g i a) (j i)) fs = NM.L2.K.bind (NM.L2.K.bind (k i) (g i)) (j i) fs
-  unfold NM.L2.K.bind
-  cases k i fs with
-  | ok a s1 g1 =>
-    dsimp only
-    cases g i a s1 with
-    | ok a2 s2 g2 =>
-      dsimp only
-      cases j i a2 s2 <;> simp only [List.append_assoc]
-    | _ => rfl
-  | _ => rfl
+  exact (bind_assoc' (k i) (g i) (j i) fs).symm
 
 theorem runs_some {k : Nat × Nat → K Nat} (h : Runs k fs r fs1) : Runs (fun i => k i >>= fun r => (Pure.pure (some r) : K (Option Nat))) fs (some r) fs1 :=
   h.bind (g := fun _ r => (Pure.pure (some r) : K (Option Nat))) (Runs.pure _ _)

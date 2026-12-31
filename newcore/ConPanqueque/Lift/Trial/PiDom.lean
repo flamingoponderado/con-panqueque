@@ -20,8 +20,8 @@ variable {σ : Type}
 
 theorem runs_lift {α : Type} {m : Nat → NM.L2.M α} {fs fs1 : NM.L2.State} {a : α} {K0 : Nat} (h : ∀ k, K0 ≤ k → m k fs = .ok (a, fs1)) :
     Runs (fun i => K.lift (m i.1)) fs a fs1 := by
-  refine ⟨K0, [], fun i hi _ => ?_⟩
-  show K.lift _ fs = _
+  refine (Runs.mk0 (K0) [] (fun i hi _ _ => ?_))
+  show K.lift _ fs _ = _
   unfold K.lift
   rw [h i.1 hi]
 
@@ -78,7 +78,7 @@ theorem EPre.putDom (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x r n f : Nat} 
   have oth : ∀ c v, c ≠ 1 → (ty.put 1 x (I.V r)).col c v = ty.col c v := fun c v q => ite_eq_right fun e => q e.1
   have oth' : ∀ v, v ≠ x → (ty.put 1 x (I.V r)).col 1 v = ty.col 1 v := fun v q => ite_eq_right fun e => q e.2
   refine h.putC hV (c := 1) (by decide) hx hr (fun t => { t with dom := (.val x, r) :: t.dom }) rfl
-    ⟨rfl, fun c v _ q _ _ => oth c v q, fun v rr h1 _ h3 => oth' v fun e => ?_, fun v _ _ _ => oth 2 v (by decide)⟩ (fun m' hf => ?_) rfl rfl ?_
+    ⟨rfl, fun c v _ q _ _ => oth c v q, fun v rr h1 _ h3 => oth' v fun e => ?_, fun v _ _ _ => oth 2 v (by decide), rfl⟩ (fun m' => ?_) rfl rfl ?_
   · rw [e, hrow] at h1; obtain rfl := Option.some.inj h1; exact h3 rfl
   · exact { hCo with
       zero := fun c v hv => by
@@ -108,8 +108,7 @@ theorem EPre.putDom (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x r n f : Nat} 
         · exact nomatch e
         · exact hCo.rlam p hp n f e
       fixC := fun k y hy => (hCo.fixC k y hy).imp id id
-      fixW := fun k y hy => (hCo.fixW k y hy).imp id id
-      burn := fuel_congr hf hCo.burn }
+      fixW := fun k y hy => (hCo.fixW k y hy).imp id id }
   · intro p hp
     rcases List.mem_cons.mp hp with rfl | hp
     · exact .inr hd
@@ -225,7 +224,7 @@ theorem fr_open_eng (hV : EnvN L) (h : EPre L T nn ty b s I fs) {f n v : Nat} {f
     (Nat.pos_iff_ne_zero.mp hv.1)).imp ?_ fun _ _ _ x => x
   intro x s' hg
   have hP : ∀ x ∈ [v], x < fs.vals.size := fun x hx => by rw [List.mem_singleton.mp hx]; exact hv.2
-  refine ((EvM.frGot hp.evm hV.sep hp.top hg).eng hV.fuel hCo hJ hp.evc hp.top ?_).imp ?_
+  refine ((EvM.frGot hp.evm hV.sep hp.top hg).eng hCo hJ hp.evc hp.top ?_).imp ?_
   · rintro g fs' I' ⟨q, -⟩
     obtain ⟨c1, c2, -, -, -⟩ := NM.L2.frMake_spec hp.wf he hf hP q
     have c3 := NM.L2.frMake_c q

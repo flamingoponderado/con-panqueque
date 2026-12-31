@@ -294,6 +294,12 @@ structure NodeRep (C : Ctx) (m : W → W) (I : IdMap) (nn : Nat) (nodes : Array 
   /-- the overflow bit of the mask is bit 30 of a wide mask word (`NMOVF`); bit 0 of the mask is bit 0 of the word (`NM1`) -/
   ovf : ∀ (n : Nat) (e : NM.L2.NEnt), nodes[n]? = some e →
     ∃ w, ld32 C m (I.N n <<< (2 : Nat)) = some w ∧ (w >>> (30 : Nat) = 3 ↔ e.mask.ovf = true) ∧ (w &&& 1 = 0 ↔ e.mask.keep 0 = false)
+  /-- with the overflow bit: the lower bound of the indices from 63 on (`NMWF`) -/
+  far : ∀ (n : Nat) (e : NM.L2.NEnt), nodes[n]? = some e → e.mask.ovf = true →
+    ∃ w, ld32 C m (I.N n <<< (2 : Nat)) = some w ∧ ld32 C m (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat)) = some (nw e.far) ∧
+      (264140488704 + (w >>> (1 : Nat) &&& 536870911) <<< (2 : Nat) : W).toNat < 265214230528
+  /-- the range (`NRNG`); it does not depend on the atoms -/
+  rng : ∀ n, n < nn → ∃ w, ld32 C m (I.N n <<< (4 : Nat) + 12) = some w ∧ ∀ A : NM.L2.Atoms, w >>> (16 : Nat) = nw (NM.rng (NM.L2.absN A nodes n))
 
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {I : IdMap} {S : ValSt} {F : FrSt}

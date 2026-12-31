@@ -22,13 +22,6 @@ variable {σ : Type}
 section
 variable {ops : AtomOps} {cmp : LvlCmp} {Wh Iv : Nat × Nat → Nat → K Nat} {fs fs1 fs2 fs3 fs4 : NM.L2.State}
 
-theorem Runs.det {α : Type} {k : Nat × Nat → K α} {a a' : α} (h : Runs k fs a fs1) (h' : Runs k fs a' fs2) : a = a' ∧ fs1 = fs2 := by
-  obtain ⟨N, g, h⟩ := h
-  obtain ⟨N', g', h'⟩ := h'
-  have q := (h (max N N', max N N') (Nat.le_max_left _ _) (Nat.le_max_left _ _)).symm.trans (h' _ (Nat.le_max_right _ _) (Nat.le_max_right _ _))
-  injection q with q1 q2
-  exact ⟨q1, q2⟩
-
 theorem runs_op_zero {i ct : Nat} : Runs (fun k => openParams2 ops k.1 0 i ct) fs ct fs := (Runs.pure ct fs).eq fun _ => by rw [openParams2]
 
 theorem runs_op_succ {n i ct pd pb f d x cod r : Nat} (hk : piKids fs ct = some (pd, pb, f)) (h1 : Runs (fun k => K.lift (domM ops k.1 (.val ct) pd f)) fs d fs1)
@@ -377,7 +370,7 @@ theorem rowsOk_wp (hcmp : cmp.OK) (hV : EnvN (lvlSvc hctx hD hX slot S)) (hL : L
   have hu : u < fs3.atoms.nl := c3.pre.wf.rows w _ hrw
   have hg3 : gs < fs3.atoms.nl := Nat.lt_of_lt_of_le (Nat.lt_of_lt_of_le hg1 b3.le.atoms.nl) c3.le.atoms.nl
   have hk6 : (rowD fs2 t).kind ≠ 6 := fun e => by
-    obtain ⟨rfl, rfl⟩ := Runs.det c1 (runs_wn_val (ops := lvlOps slot) (St := Sx) (by rw [e]; rfl))
+    obtain ⟨rfl, rfl⟩ := Runs.det c1 (runs0_wn_val (ops := lvlOps slot) (St := Sx) (by rw [e]; rfl))
     rw [NM.L2.rowD_of hrw] at e; exact absurd (show (1 : Nat) = 6 from e) (by decide)
   refine wp_ev (a := nw u) (by exact r1) (wp_popS ?_)
   show wp ((Fd C Nm.prog (nm [108, 118, 95, 122, 101, 114, 111, 95, 119, 104, 101, 114, 101, 95, 122, 101, 114, 111]) [nw gs, nw u]).call _ _) _ _ _

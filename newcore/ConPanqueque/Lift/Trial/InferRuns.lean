@@ -64,7 +64,7 @@ theorem runs_ty_miss {k : TKey} {t : Nat} {c : Nat × Nat → K Nat} (h : NM.ass
     Runs (fun i => memo2 (getTyio2 k) (putTyio2 k) (c i)) fs t (setT (addTy k t) fs1) := by
   unfold memo2 getTyio2; refine runs_rd ?_; (try dsimp only); rw [h]
   refine h1.bind ?_
-  exact Runs.bind (a := ()) (g := fun _ _ => pure t) ⟨0, [NM.L2.absOrg fs1], fun _ _ _ => rfl⟩ (Runs.pure _ _)
+  exact Runs.bind (a := ()) (g := fun _ _ => pure t) (Runs.mk0 (0) [NM.L2.absOrg fs1] (fun _ _ _ _ => rfl)) (Runs.pure _ _)
 
 /-! ### A node -/
 

@@ -10,7 +10,7 @@ import ConPanqueque.NM.L2.ConvU
   `CCNF` is L1's `extGate`.
 * `extMore2`, **`sim_extMore`**: the gate, then `lam_rule` at a type that reduces to a `∀`, or
   `conv_u` without a type, against `extMoreS`.
-* `orElse2`, `sim_orElse`; `more2`, **`sim_more`**: the chain, over `seta_rule` and `unit_rule`
+* `more2`, **`sim_more`**: the chain, over `seta_rule` and `unit_rule`
   as parameters.
 -/
 
@@ -159,24 +159,6 @@ theorem sim_extMore {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k n : N
       exact Sim.pure fun _ _ _ => rfl
 
 /-! ## The chain -/
-
-/-- A verdict, then a second test only after `false`. -/
-def orElse2 (r k : K Bool) : K Bool :=
-  r >>= fun x =>
-    match x with
-    | true => pure true
-    | false => k
-
-theorem sim_orElse {pre : State → Prop} (hpre : Mono pre) {r2 k2 : K Bool}
-    {rS kS : NM.M St Bool} (hr : Sim env tr pre r2 rS BR) (hk : Sim env tr pre k2 kS BR) :
-    Sim env tr pre (orElse2 r2 k2) (orElseS rS kS) BR := by
-  unfold orElse2 orElseS
-  refine Sim.fix fun s0 hI0 hp => ?_
-  refine Sim.bindF (hr.pre (by rintro s - rfl; exact hp)) fun x x' s1 hI1 hle1 hx => ?_
-  subst hx
-  cases x' with
-  | true => exact Sim.pure fun _ _ _ => rfl
-  | false => exact hk.pre (by rintro s - rfl; exact hpre s0 s hI0 hle1 hp)
 
 /-- **The rules of `cv_lazy` after λ-η** (`14_cv.pk`): `ext_gate` with `lam_rule`, `seta_rule`
 both ways, `unit_rule`. -/

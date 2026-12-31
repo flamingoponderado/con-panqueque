@@ -167,9 +167,15 @@ def isCache (a : W) : Prop :=
   (148176371712 ≤ a.toNat ∧ a.toNat < 148176371712 + 2 ^ 17) ∨
     (148178468864 ≤ a.toNat ∧ a.toNat < 148178468864 + 2 ^ 17)
 
-/-- The words `region_reset` itself may write. -/
-def RegOwn (a : W) : Prop :=
+/-- The words of the region's stores and tables. -/
+def RegOwn0 (a : W) : Prop :=
   isCtr a ∨ a = EP ∨ isRow a ∨ isCache a ∨ Own4 aVT pVT 28 a ∨ Own4 aFT pFT 28 a ∨ Own4 aEV pEV 28 a ∨ OwnL allTabs a
+
+/-- The next free index of the head machine's objects. -/
+def MP : W := 68719479296
+
+/-- The words `region_reset` itself may write. -/
+def RegOwn (a : W) : Prop := RegOwn0 a ∨ a = MP
 
 /-- What is used of `bg_trim`: it keeps an invariant `BI` of the words `BO`, which are its own. -/
 structure BgSpec (σ : Type) (C : Ctx) (BI : (W → W) → Prop) (BO : W → Prop) : Prop where
@@ -179,6 +185,11 @@ structure BgSpec (σ : Type) (C : Ctx) (BI : (W → W) → Prop) (BO : W → Pro
     DropOk s.ffi relName → BI s.mem →
     wp (Nm.l_bg_trim C) (fun _ s' => SameF s.ffi s'.ffi ∧ BI s'.mem ∧ ∀ a, ¬ BO a → s'.mem a = s.mem a) X s
 
+/-- The caches of a new region. -/
+structure Cach (m : W → W) : Prop where
+  lc : ∀ j, j < 2 ^ 13 → m (s16 LCB j) = 0
+  frc : ∀ j, j < 2 ^ 12 → m (s16 FRCB (2 * j)) = 0
+
 /-- Before: the tables hold anything. -/
 structure Pre (C : Ctx) (m : W → W) (nv nf ne : Nat) : Prop where
   vt : Tab4 C m aVT pVT 28 nv
@@ -187,6 +198,8 @@ structure Pre (C : Ctx) (m : W → W) (nv nf ne : Nat) : Prop where
   tabs : Held C m allTabs []
   vn0 : 2 ^ 27 ≤ (m 68719477768).toNat
   vn1 : (m 68719477768).toNat ≤ 2 ^ 28
+  /-- before the first region the caches are clear -/
+  first : m EP = 0 → Cach m
 
 /-- The counters of a new region. -/
 structure Ctr (m0 m : W → W) : Prop where
@@ -202,11 +215,6 @@ structure Ctr (m0 m : W → W) : Prop where
   subg : m 68719477896 = 0
   epoch : m EP = m0 EP + 4294967296
   epoch_lt : m0 EP + 4294967296 < 9223372032559808512
-
-/-- The caches of a new region. -/
-structure Cach (m : W → W) : Prop where
-  lc : ∀ j, j < 2 ^ 13 → m (s16 LCB j) = 0
-  frc : ∀ j, j < 2 ^ 12 → m (s16 FRCB (2 * j)) = 0
 
 theorem Ctr.frame {m0 m m' : W → W} (h : Ctr m0 m) (e : ∀ a, isCtr a ∨ a = EP → m' a = m a) : Ctr m0 m' := by
   have q : ∀ a, isCtr a → m' a = m a := fun a ha => e a (.inl ha)
@@ -259,7 +267,7 @@ theorem ctrMem_ctr {m0 m : W → W} (h1 : m0 EP + 4294967296 < 92233720325598085
     repeat first | exact upd1_self _ _ _ | refine (upd1_ne _ _ (by decide)).trans ?_
 
 /-- After: a new region. -/
-structure Post (C : Ctx) (m0 m : W → W) : Prop where
+structure Post0 (C : Ctx) (m0 m : W → W) : Prop where
   vt : Tab4 C m aVT pVT 28 0
   ft : Tab4 C m aFT pFT 28 0
   ev : Tab4 C m aEV pEV 28 0
@@ -268,6 +276,10 @@ structure Post (C : Ctx) (m0 m : W → W) : Prop where
   cach : Cach m
   /-- the memos of the levels are as they were, or empty -/
   old : Kept0 C [tLINST, tLSINST] m0 m
+
+/-- After: a new region, and no object of the head machine. -/
+structure Post (C : Ctx) (m0 m : W → W) : Prop extends Post0 C m0 m where
+  mp : m MP = 1073741824
 
 def statName : MlS := nm [115, 116, 97, 116]
 
@@ -319,6 +331,56 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
   have v0 := h.vn0; have v1 := h.vn1
   show wp (Nm.s_region_reset C).1 _ _ _
   dsimp only [Nm.s_region_reset]
+  refine wp_st64 (D _ (by decide) (by decide) (by decide)) ?_
+  have hBa : ∀ a, BO a → ¬ RegOwn0 a := fun a q q' => hB.apart a q (.inl q')
+  have hMP : ∀ a : W, RegOwn0 a → a ≠ MP := fun a ha e => by
+    subst e
+    obtain ⟨q1, q2, q3⟩ := own4_lt (a := MP)
+    have q4 := allTabs_own (a := MP)
+    have e : MP.toNat = 68719479296 := rfl
+    rcases ha with h | h | h | h | h | h | h | h
+    · unfold isCtr at h; omega
+    · exact absurd h (by decide)
+    · unfold isRow at h; omega
+    · unfold isCache at h; omega
+    · have := q1 h; omega
+    · have := q2 h; omega
+    · have := q3 h; omega
+    · have := q4 h; omega
+  generalize hs1 : (⟨upd1 s.mem 68719479296 1073741824, s.clock, s.ffi⟩ : St σ) = s1
+  have e1 : s1.mem MP = 1073741824 := by subst hs1; exact upd1_self s.mem MP _
+  have e2 : ∀ a, a ≠ MP → s1.mem a = s.mem a := fun a ha => by subst hs1; exact upd1_ne _ _ ha
+  have e3 : s1.ffi = s.ffi := by subst hs1; rfl
+  have e4 : ∀ a, RegOwn0 a → s1.mem a = s.mem a := fun a ha => e2 a (hMP a ha)
+  have tE : ∀ a, OwnL allTabs a → s1.mem a = s.mem a := fun a ha => e4 a (.inr (.inr (.inr (.inr (.inr (.inr (.inr ha)))))))
+  have h1 : Pre C s1.mem nv nf ne := {
+    vt := h.vt.frame fun a ha => e4 a (.inr (.inr (.inr (.inr (.inl ha)))))
+    ft := h.ft.frame fun a ha => e4 a (.inr (.inr (.inr (.inr (.inr (.inl ha))))))
+    ev := h.ev.frame fun a ha => e4 a (.inr (.inr (.inr (.inr (.inr (.inr (.inl ha)))))))
+    tabs := h.tabs.frame hG tE
+    vn0 := by rw [e2 _ (by decide)]; exact h.vn0
+    vn1 := by rw [e2 _ (by decide)]; exact h.vn1
+    first := fun q => (h.first (by rw [← e2 EP (by decide)]; exact q)).frame fun a ha => e4 a (.inr (.inr (.inr (.inl ha)))) }
+  have hb1 : BI s1.mem := hB.frame _ _ (fun a ha => e2 a fun e => hB.apart a ha (.inr e)) hb
+  have hEP : s1.mem EP = s.mem EP := e2 _ (by decide)
+  have hold : Kept0 C [tLINST, tLSINST] s.mem s1.mem := (Kept0.of_eq hG tE).sub (by decide)
+  clear hs1
+  suffices H : wp _ (fun _ s' => SameF s1.ffi s'.ffi ∧ Post0 C s1.mem s'.mem ∧ BI s'.mem ∧ ∀ a, ¬ RegOwn0 a → ¬ BO a → s'.mem a = s1.mem a) X s1 by
+    refine H.imp ?_ fun _ _ _ q => q
+    rintro _ s' ⟨r1, r2, r3, r4⟩
+    refine ⟨e3 ▸ r1, ⟨⟨r2.vt, r2.ft, r2.ev, r2.tabs, ?_, r2.cach, hold.trans r2.old⟩, ?_⟩, r3, fun a a1 a2 => ?_⟩
+    · exact { r2.ctr with epoch := by rw [← hEP]; exact r2.ctr.epoch, epoch_lt := by rw [← hEP]; exact r2.ctr.epoch_lt }
+    · exact (r4 MP (fun q => hMP _ q rfl) fun q => hB.apart _ q (.inr rfl)).trans e1
+    · exact (r4 a (fun q => a1 (.inl q)) a2).trans (e2 a fun q => a1 (.inr q))
+  have hf : DropOk s1.ffi relName := by rw [e3]; exact hf
+  have hst : KeepOk s1.ffi statName := by rw [e3]; exact hst
+  clear hold hEP tE e4 e3 e2 e1 hMP h hb
+  have h := h1
+  have hb := hb1
+  clear h1 hb1
+  clear v0 v1
+  generalize s1 = s at *
+  have v0 := h.vn0; have v1 := h.vn1
   refine wp_ev (rd _ _ (by decide) (by decide) (by decide)) ?_
   generalize hvn : s.mem 68719477768 = vn at v0 v1 ⊢
   refine wp_retS (wp_seqM (fun vs s' => vs = [vn] ∧ SameF s.ffi s'.ffi ∧ s'.mem = s.mem) ?_ ?_)
@@ -402,21 +464,27 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
   -- the first cache
   have e1 : (148176371712 : W) + (16 : W) <<< (13 : Nat) = s16 LCB (4 * 2 ^ 11) := by decide
   have e2 : (148178468864 : W) + (32 : W) <<< (12 : Nat) = s16 FRCB (8 * 2 ^ 10) := by decide
-  refine wp_seqM (fun vs s' => vs = [vn] ∧ s'.ffi = f4 ∧ (∀ j, j < 2 ^ 13 → s'.mem (s16 LCB j) = 0) ∧
-    ∀ a, ¬ (148176371712 ≤ a.toNat ∧ a.toNat < 148176371712 + 2 ^ 17) → s'.mem a = m5 a) ?_ ?_
-  · rw [e1]
-    refine wp_popS (wp_clear4 (b := LCB) (N := 2 ^ 11) (fun q => [s16 LCB (4 * 2 ^ 11), q, vn]) (fun _ _ => rfl)
-      (fun _ => rfl) (by decide) (fun j hj => ?_) fun m c hz ho => ⟨rfl, rfl, hz, fun a ha => ho a fun j hj e => ha ?_⟩)
-    · have := lcb_toNat (j := j) (by omega)
-      exact hC.misc _ (by omega) (by omega) (by omega)
-    · have := lcb_toNat (j := j) (by omega)
-      rw [e]; omega
-  rintro _ ⟨m6, c6, f6⟩ ⟨rfl, hf6, z6, o6⟩
-  obtain rfl : f6 = f4 := hf6
-  -- the second cache
-  refine wp_seqM (fun vs s' => vs = [vn] ∧ s'.ffi = f6 ∧ Cach s'.mem ∧
-    ∀ a, ¬ isCache a → s'.mem a = m5 a) ?_ ?_
-  · rw [e2]
+  have hz0 : m5 EP = 4294967296 → s.mem EP = 0 := fun e => by
+    have h1 : s.mem EP + 4294967296 - 4294967296 = 4294967296 - 4294967296 := congrArg (· - (4294967296 : W)) (hct.epoch.symm.trans e)
+    rw [BitVec.add_sub_cancel, BitVec.sub_self] at h1; exact h1
+  have hro5 : ld64 C m5 68719477936 = some (m5 EP) := rd _ _ (by decide) (by decide) (by decide)
+  generalize m5 EP = z at hz0 hro5
+  refine wp_ev (a := z) hro5 ?_
+  refine wp_seqM (fun vs s' => vs = [vn] ∧ s'.ffi = f4 ∧ Cach s'.mem ∧
+    ∀ a, ¬ isCache a → s'.mem a = m5 a) (wp_ite (fun _ => ?_) fun hc => wp_pure ⟨rfl, rfl, ?_, fun _ _ => rfl⟩) ?_
+  · refine wp_seqM (fun vs s' => vs = [vn] ∧ s'.ffi = f4 ∧ (∀ j, j < 2 ^ 13 → s'.mem (s16 LCB j) = 0) ∧
+      ∀ a, ¬ (148176371712 ≤ a.toNat ∧ a.toNat < 148176371712 + 2 ^ 17) → s'.mem a = m5 a) ?_ ?_
+    · rw [e1]
+      refine wp_popS (wp_clear4 (b := LCB) (N := 2 ^ 11) (fun q => [s16 LCB (4 * 2 ^ 11), q, vn]) (fun _ _ => rfl)
+        (fun _ => rfl) (by decide) (fun j hj => ?_) fun m c hz ho => ⟨rfl, rfl, hz, fun a ha => ho a fun j hj e => ha ?_⟩)
+      · have := lcb_toNat (j := j) (by omega)
+        exact hC.misc _ (by omega) (by omega) (by omega)
+      · have := lcb_toNat (j := j) (by omega)
+        rw [e]; omega
+    rintro _ ⟨m6, c6, f6⟩ ⟨rfl, hf6, z6, o6⟩
+    obtain rfl : f6 = f4 := hf6
+    -- the second cache
+    rw [e2]
     refine wp_popS (wp_clear32 (b := FRCB) (N := 2 ^ 10) (fun q => [s16 FRCB (8 * 2 ^ 10), q, vn]) (fun _ _ => rfl)
       (fun _ => rfl) (by decide) (fun j hj => ?_) fun m c hz ho => ⟨rfl, rfl, ⟨fun j hj => ?_, hz⟩, fun a ha => ?_⟩)
     · have := frcb_toNat (j := j) (by omega)
@@ -428,12 +496,14 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
     · refine (ho a fun i hi e => ha ?_).trans (o6 a fun hc => ha (.inl hc))
       have k2 := frcb_toNat (j := 2 * i) (by omega)
       unfold isCache; rw [e]; omega
+  · refine (h.first ?_).frame fun a ha => o5 a (by unfold isCtr; unfold isCache at ha; omega) (fun e => by rw [e] at ha; exact absurd ha (by unfold isCache; decide)) (by unfold isRow; unfold isCache at ha; omega)
+    exact hz0 (Classical.not_not.mp hc)
   rintro _ ⟨m7, c7, f7⟩ ⟨rfl, hf7, hca, o7⟩
-  obtain rfl : f7 = f6 := hf7
+  obtain rfl : f7 = f4 := hf7
   -- the numbers
   have notB : ∀ a, BO a → ¬ isCtr a ∧ a ≠ EP ∧ ¬ isRow a ∧ ¬ isCache a := fun a ha => by
-    have := hB.apart a ha
-    simp only [RegOwn, not_or] at this
+    have := hBa a ha
+    simp only [RegOwn0, not_or] at this
     exact ⟨this.1, this.2.1, this.2.2.1, this.2.2.2.1⟩
   have hb7 : BI m7 := hB.frame _ _ (fun a ha => by
     obtain ⟨n1, n2, n3, n4⟩ := notB a ha
@@ -443,8 +513,8 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
   have hf8 : SameF s.ffi f8 := hf4.trans hf8
   have o8 : ∀ a, ¬ BO a → m8 a = m7 a := o8
   have hct8 : Ctr s.mem m8 := hct.frame fun a ha => by
-    have hr : RegOwn a := ha.elim .inl fun h => .inr (.inl h)
-    refine (o8 a fun hb => hB.apart a hb hr).trans (o7 a fun hc => ?_)
+    have hr : RegOwn0 a := ha.elim .inl fun h => .inr (.inl h)
+    refine (o8 a fun hb => hBa a hb hr).trans (o7 a fun hc => ?_)
     rcases ha with ha | rfl
     · unfold isCtr at ha; unfold isCache at hc; omega
     · unfold isCache at hc; revert hc; decide
@@ -452,7 +522,7 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
   -- the tables are as they were
   have old : ∀ a, (Own4 aVT pVT 28 a ∨ Own4 aFT pFT 28 a ∨ Own4 aEV pEV 28 a ∨ OwnL allTabs a) →
       m8 a = s.mem a ∧ ¬ isCtr a ∧ a ≠ EP ∧ ¬ isCache a ∧ ¬ BO a := fun a ha => by
-    have hnb : ¬ BO a := fun hb => hB.apart a hb (.inr (.inr (.inr (.inr ha))))
+    have hnb : ¬ BO a := fun hb => hBa a hb (.inr (.inr (.inr (.inr ha))))
     have hr : (68719481024 ≤ a.toNat ∧ a.toNat < 68719483968) ∨ (167503724544 ≤ a.toNat ∧ a.toNat < 224145702912) := by
       obtain ⟨q1, q2, q3⟩ := own4_lt (a := a)
       rcases ha with h | h | h | h
@@ -533,7 +603,7 @@ theorem region_reset_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ}
   · obtain ⟨n1, n2⟩ := (sepT a).2.1 ha
     exact (E.out a n2).trans (o11 a n1)
   · exact E.out a ((sepT a).2.2 ha)
-  · simp only [RegOwn, not_or] at a1
+  · simp only [RegOwn0, not_or] at a1
     obtain ⟨n1, n2, n3, n4, n5, n6, n7, n8⟩ := a1
     exact (E.out a n8).trans ((o11' a n5 n6 n7).trans ((o8 a a2).trans ((o7 a n4).trans (o5 a n1 n2 n3))))
 

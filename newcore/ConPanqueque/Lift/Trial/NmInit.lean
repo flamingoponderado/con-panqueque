@@ -33,8 +33,6 @@ def nSUB : NT := ⟨68719481920, 221998219264, 26, 4⟩
 /-- The tables `nm_init` makes, the last first. -/
 def nmTabs : List NT := [nSUB, nFAR, nTYO, nPX, nCHKM, nGUARD, nNEG, nPOS, nTYI, nTYT, nEV, nFT, nVT]
 
-def hugeName : MlS := nm [104, 117, 103, 101]
-
 /-- The rows of the region stores are mapped. -/
 def DomS (C : Ctx) : Prop :=
   ∀ a : W, a.toNat % 8 = 0 → 2 ^ 30 ≤ a.toNat → a.toNat < 2 ^ 35 → C.dom a = true
@@ -112,7 +110,7 @@ theorem reg_mem : ∀ t ∈ regTabs, (⟨t.d, t.p, t.cap, 4⟩ : NT) ∈ nmTabs 
 
 /-- What `nm_init` may write. -/
 def InitOwn (a : W) : Prop :=
-  a = TABP ∨ a.toNat = 68719477800 ∨ a.toNat = 68719477808 ∨
+  a = TABP ∨ (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) ∨ a.toNat = 68719477808 ∨
     (68719481216 ≤ a.toNat ∧ a.toNat < 68719481984) ∨ (68719483904 ≤ a.toNat ∧ a.toNat < 68719483968) ∨
     RegOwn a ∨ Big.BigOwn a
 
@@ -121,14 +119,13 @@ structure Started (C : Ctx) (m0 m : W → W) : Prop where
   post : Post C m0 m
   tyt : T64.Map64 C m 68719481408 188175351808 28 fun _ => 0
   tyb : m 68719481408 = 188175351808
-  fuel : m 68719477800 = 18446744073709551615
   cheap : m 68719477808 = 0
   virgin : Virgin m 224145702912
 
 set_option maxHeartbeats 1000000 in
 /-- **`nm_init` opens the first region.** -/
 theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {keep B : Nat} {off len hs : Nat → Nat}
-    {lim : Nat → Option W} (hC : Region.Dom C) (hB : Big.DomB C) (hS : DomS C) (hv : Virgin s.mem 181732900864)
+    {lim : Nat → Option W} (hC : Region.Dom C) (hB : Big.DomB C) (hS : DomS C) (hv : Virgin s.mem 181732900864) (hc0 : Cach s.mem)
     (h1 : ∃ f, T64.Map64 C s.mem tLINST.d tLINST.p tLINST.cap f)
     (h2 : ∃ f, T64.Map64 C s.mem tLSINST.d tLSINST.p tLSINST.cap f)
     (hb : Big.Kept C off len hs keep B lim s.mem) (hf : DropOk s.ffi relName) (hst : KeepOk s.ffi Region.statName)
@@ -176,17 +173,15 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
   have hfr : ∀ t ∈ nmTabs, Fresh' C m t := hfr
   have hout : ∀ a, a ≠ TABP → (∀ t ∈ nmTabs, ¬ (t.d.toNat ≤ a.toNat ∧ a.toNat < t.d.toNat + 64)) → m a = s.mem a := hout
   dsimp only
-  generalize hM : upd1 (upd1 (upd1 m 68719477800 18446744073709551615) 68719477808 0) 68719477768 (134217728 + 1) = M
-  have M1 : M 68719477800 = 18446744073709551615 := by
-    subst hM; exact (upd1_ne _ _ (by decide)).trans ((upd1_ne _ _ (by decide)).trans (upd1_self _ _ _))
+  generalize hM : upd1 (upd1 (upd1 m 68719479328 18446744073709551615) 68719477808 0) 68719477768 (134217728 + 1) = M
   have M2 : M 68719477808 = 0 := by subst hM; exact (upd1_ne _ _ (by decide)).trans (upd1_self _ _ _)
   have M3 : M 68719477768 = 134217729 := by subst hM; exact upd1_self _ _ _
-  have M4 : ∀ a : W, a.toNat ≠ 68719477800 → a.toNat ≠ 68719477808 → a.toNat ≠ 68719477768 → M a = m a :=
+  have M4 : ∀ a : W, a.toNat ≠ 68719479328 → a.toNat ≠ 68719477808 → a.toNat ≠ 68719477768 → M a = m a :=
     fun a a1 a2 a3 => by
       subst hM
       exact (upd1_ne _ _ (ne_of_toNat a3)).trans ((upd1_ne _ _ (ne_of_toNat a2)).trans (upd1_ne _ _ (ne_of_toNat a1)))
   clear hM
-  have M5 : ∀ a : W, a.toNat ≠ 68719477800 → a.toNat ≠ 68719477808 → a.toNat ≠ 68719477768 → a.toNat ≠ 68719476832 →
+  have M5 : ∀ a : W, a.toNat ≠ 68719479328 → a.toNat ≠ 68719477808 → a.toNat ≠ 68719477768 → a.toNat ≠ 68719476832 →
       ¬ (68719481216 ≤ a.toNat ∧ a.toNat < 68719481984) → ¬ (68719483904 ≤ a.toNat ∧ a.toNat < 68719483968) →
       M a = s.mem a := fun a a1 a2 a3 a4 a5 a6 => (M4 a a1 a2 a3).trans (hout a (ne_of_toNat a4) fun t ht q => by
         have := nmTabs_desc t ht; omega)
@@ -220,7 +215,8 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
       · exact h2.imp fun _ hf => hf.frame (hG.lay _ ht) (old _ (.inr rfl))
       · exact ⟨_, hF _ (reg_mem t ht')⟩
     vn0 := by rw [M3]; decide
-    vn1 := by rw [M3]; decide }
+    vn1 := by rw [M3]; decide
+    first := fun _ => hc0.frame fun a ha => by unfold isCache at ha; exact M5 a (by omega) (by omega) (by omega) (by omega) (by omega) (by omega) }
   have hK : Big.Kept C off len hs keep B lim M := hb.frame hC fun a ha => by
     have := Big.bigOwn_range ha
     exact M5 a (by omega) (by omega) (by omega) (by omega) (by omega) (by omega)
@@ -233,9 +229,9 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
   -- what the region reset leaves alone
   have nr : ∀ a : W, RegOwn a → isCtr a ∨ a.toNat = 68719477936 ∨ isRow a ∨ isCache a ∨
       (68719481216 ≤ a.toNat ∧ a.toNat < 68719481408) ∨ (181732900864 ≤ a.toNat ∧ a.toNat < 188175351808) ∨
-      T64.OwnL allTabs a := fun a ha => by
+      T64.OwnL allTabs a ∨ a.toNat = 68719479296 := fun a ha => by
     have hw := own4_lt (a := a)
-    rcases ha with q | q | q | q | q | q | q | q
+    rcases ha with (q | q | q | q | q | q | q | q) | q
     · exact .inl q
     · exact .inr (.inl (congrArg BitVec.toNat q))
     · exact .inr (.inr (.inl q))
@@ -243,12 +239,13 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
     · have := hw.1 q; omega
     · have := hw.2.1 q; omega
     · have := hw.2.2 q; omega
-    · exact .inr (.inr (.inr (.inr (.inr (.inr q)))))
-  have k4 : ∀ a : W, a.toNat = 68719477800 ∨ a.toNat = 68719477808 ∨ a.toNat = 68719476832 ∨
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inl q))))))
+    · exact .inr (.inr (.inr (.inr (.inr (.inr (.inr (congrArg BitVec.toNat q)))))))
+  have k4 : ∀ a : W, (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) ∨ a.toNat = 68719477808 ∨ a.toNat = 68719476832 ∨
       (68719481408 ≤ a.toNat ∧ a.toNat < 68719481472) ∨ (188175351808 ≤ a.toNat ∧ a.toNat < 196765286400) ∨
       (224145702912 ≤ a.toNat ∧ a.toNat < 273804165120) → m' a = M a := fun a ha => by
     refine r4 a (fun q => ?_) fun q => ?_
-    · rcases nr a q with q | q | q | q | q | q | q
+    · rcases nr a q with q | q | q | q | q | q | q | q
       · unfold isCtr at q; omega
       · omega
       · unfold isRow at q; omega
@@ -256,10 +253,11 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
       · omega
       · omega
       · have := allTabs_own q; omega
+      · omega
     · have := Big.bigOwn_range q; omega
   have eT : TABP.toNat = 68719476832 := rfl
   have hO : T64.Kept0 C [tLINST, tLSINST] s.mem M := fun t ht f hf => .inl (hf.frame ((allTabs_group hC).lay t (by rcases (by simpa using ht : t = tLINST ∨ t = tLSINST) with rfl | rfl <;> decide)) (old t (by simpa using ht)))
-  refine wp_pure ⟨hsf.trans r1, ⟨{ r2 with old := hO.trans r2.old, ctr := { r2.ctr with epoch := ?_, epoch_lt := ?_ } }, ?_, (k4 _ (by decide)).trans ((M4 _ (by decide) (by decide) (by decide)).trans hbs), ?_, ?_, ⟨?_, ?_⟩⟩, r3,
+  refine wp_pure ⟨hsf.trans r1, ⟨{ r2 with old := hO.trans r2.old, ctr := { r2.ctr with epoch := ?_, epoch_lt := ?_ } }, ?_, (k4 _ (by decide)).trans ((M4 _ (by decide) (by decide) (by decide)).trans hbs), ?_, ⟨?_, ?_⟩⟩, r3,
     fun a ha => ?_⟩
   · exact r2.ctr.epoch.trans (congrArg (· + 4294967296)
       (M5 EP (by decide) (by decide) (by decide) (by decide) (by decide) (by decide)))
@@ -272,7 +270,6 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
       rw [e1, e2, e3] at ha
       exact k4 a (by omega)
     exact hT
-  · exact (k4 _ (by decide)).trans M1
   · exact (k4 _ (by decide)).trans M2
   · have : m' TABP = m TABP := (k4 _ (by decide)).trans (M4 _ (by decide) (by decide) (by decide))
     show tabP m' = _
@@ -283,7 +280,7 @@ theorem nm_init_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {kee
     exact ((k4 a (by omega)).trans (M4 a (by omega) (by omega) (by omega))).trans (hvg.zero a a1 (by omega) a3)
   · simp only [InitOwn, not_or] at ha
     obtain ⟨a1, a2, a3, a4, a5, a6, a7⟩ := ha
-    refine (r4 a a6 a7).trans (M5 a a2 a3 (fun q => a6 (.inl (by unfold isCtr; omega))) (fun q => a1 ?_) a4 a5)
+    refine (r4 a a6 a7).trans (M5 a (by omega) a3 (fun q => a6 (.inl (.inl (by unfold isCtr; omega)))) (fun q => a1 ?_) a4 a5)
     exact BitVec.eq_of_toNat_eq (q.trans eT.symm)
 
 end ConPanqueque.Lift.Start

@@ -385,19 +385,23 @@ def appRuleP2 (ops : AtomOps) (k : Nat) (hd2 : Nat → Nat → K Bool) (hty2 : N
         hd2 q.2.2.1.1 q.2.2.2.1 >>= fun ok =>
           match ok with
           | true =>
-            hty2 q.2.2.1.1 >>= fun T =>
-              match T with
-              | some t => spineP2 ops k cv2 wh2 q.2.2.1.2 q.2.2.2.2 (.ty t)
-              | none => convArgs2 cv2 q.2.2.1.2 q.2.2.2.2
+            first2 cv2 q.2.2.1.2 q.2.2.2.2 >>= fun ok =>
+              match ok with
+              | true =>
+                hty2 q.2.2.1.1 >>= fun T =>
+                  match T with
+                  | some t => spineP2 ops k cv2 wh2 q.2.2.1.2 q.2.2.2.2 (.ty t)
+                  | none => convArgs2 cv2 q.2.2.1.2 q.2.2.2.2
+              | false => pure false
           | false => pure false
       else pure false
     else pure false
 
 theorem sim_appRuleP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Nat} {cv2 : Nat → Nat → Option Nat → K Bool} {cvS : CvS St} (hcv : TCvSim env tr cv2 cvS) (hr : CvRefl cvS)
     {wh2 : Nat → K Nat} {whS : Val → NM.M St Val} (hwh : RedSim env tr wh2 whS) (hfix : ∀ X st, X.whnfTag = true → whS X st = .ok X st)
-    {hd2 : Nat → Nat → K Bool} (hhd : CvSim env tr hd2 (headOkS cvS)) {hty2 : Nat → K (Option Nat)} {infS : Val → NM.M St TVal}
+    {hd2 : Nat → Nat → K Bool} {pjS : Name → Nat → Val → Val → NM.M St Bool} (hhd : CvSim env tr hd2 (headOkS pjS)) {hty2 : Nat → K (Option Nat)} {infS : Val → NM.M St TVal}
     (hty : ∀ h H, Sim env tr (fun s => VR s h H) (hty2 h) (infS H) HR) :
-    CvSim env tr (appRuleP2 ops k hd2 hty2 cv2 wh2) (appRuleS (rcS (Policy.trace tr)) cvS whS infS) := by
+    CvSim env tr (appRuleP2 ops k hd2 hty2 cv2 wh2) (appRuleS (pickS (Policy.trace tr)) pjS (rcS (Policy.trace tr)) cvS whS infS) := by
   intro a b X Y
   unfold appRuleP2
   refine Sim.readL fun s0 hI0 ⟨ha, hb⟩ => ?_
@@ -406,7 +410,7 @@ theorem sim_appRuleP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Na
   have hkb := VR.kind hI0 hb
   by_cases h7 : (rowD s0 a).kind = 7 ∧ (rowD s0 b).kind = 7
   case neg =>
-    rw [if_neg h7, appRuleS_other _ _ _ _ (by rw [hka, hkb]; exact h7)]
+    rw [if_neg h7, appRuleS_other _ _ _ _ _ _ (by rw [hka, hkb]; exact h7)]
     exact Sim.pure fun _ _ _ => rfl
   rw [if_pos h7]
   obtain ⟨eX, hhX, hasX⟩ := headArgs2_spec hI0 ha
@@ -440,6 +444,14 @@ theorem sim_appRuleP {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {k : Na
     dsimp only
     have has : VRs s0 as (as.map (absV s0)) := ⟨hasX, rfl⟩
     have hbs : VRs s0 bs (bs.map (absV s0)) := ⟨hasY, rfl⟩
+    refine Sim.bindF ((sim_first hcv as bs _ _).pre (by
+      rintro s - rfl; exact ⟨has.mono hI0.wf hle1, hbs.mono hI0.wf hle1⟩)) fun ok ok' s1' hI1' hle1' hok => ?_
+    subst hok
+    replace hle1 := hle1.trans hle1'
+    cases ok' with
+    | false => exact Sim.pure fun _ _ _ => rfl
+    | true =>
+    dsimp only
     refine Sim.bindF ((hty h _).pre (by
       rintro s - rfl; exact VR.mono hI0.wf hle1 ⟨hhX, rfl⟩))
       fun T TX s2 hI2 hle2 hT => ?_

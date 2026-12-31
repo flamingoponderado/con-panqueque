@@ -20,7 +20,7 @@ variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop}
 /-! ### The comparison of levels -/
 
 theorem Bst.leqIn {G : Gx σ C X} {g : State} {s : St σ} (Q : Bst G g s) : LeqIn C (recSvc G.hctx G.hA (G.hE 11) Q.slot Q.S Q.Lp Q.Rl Q.nn G.cmp Q.l Q.c) :=
-  (leqIn_withLeq (LeqFree.withSub (LeqFree.withCh (LeqFree.withFy (LeqFree.withPr (LeqFree.withPf (leqFree_tyBase G.hA.domL _))))))).withCt.withCfg.withMore.withCls.withSip.withLsp
+  (leqIn_withLeq (LeqFree.withSub (LeqFree.withCh (LeqFree.withFy (LeqFree.withPr (LeqFree.withPf (LeqFree.withMach (leqFree_tyBase G.hA.domL _)))))))).withCt.withCfg.withMore.withCls.withSip.withLsp
 
 /-- **The comparison writes its own store only.** -/
 theorem Bst.leq {G : Gx σ C X} {g : State} {s s' : St σ} (Q : Bst G g s) (hs : LeqSt C Q.fs.atoms s.mem s.ffi s') : ∃ Q' : Bst G g s', Q.Le NoW Q' ∧ Q'.fs = Q.fs := by

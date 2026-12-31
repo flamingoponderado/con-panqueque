@@ -183,26 +183,35 @@ fun nd_mask(n) {
   if m >+ NMWTOP { m = NMWM(m); }
   return m;
 }
-// the mask word of the new node n: the mask itself below 2^31, else a wide entry (the entry of one
+// the lower bound of the indices from 63 on that may occur in n (NOFAR: there are none)
+fun nd_far(n) {
+  if NMOVF(n) { var w = NMW(n); return NMWF(w); }
+  return NOFAR;
+}
+// under a binder every index is one less: the bound fr behind it, with the mask m (which has OVF) of the body.  The
+// mask gets the bit 62 only if the index 63 may occur; the bound stays 63 then (there may be others)
+#macro MSHIFT(m, fr) (((m & LOW63) >>> 1) | OVF | ((fr == 63) << 62))
+#macro FSHIFT(fr) (fr - (fr != 63))
+// the mask word of the new node n (fr = the bound of its far indices): the mask itself below 2^31, else a wide entry (the entry of one
 // of the children x, y, z when it holds the same mask; 0 = no such child)
-fun nd_setmask(n, m, x, y, z) {
+fun nd_setmask(n, m, fr, x, y, z) {
   if m <=+ NMWTOP { st32 (n << 2), m; return 0; }
-  if x { var w = NMW(x); if w >+ NMWTOP { if (NMWM(w)) == m { st32 (n << 2), w; return 0; } } }
-  if y { var w = NMW(y); if w >+ NMWTOP { if (NMWM(w)) == m { st32 (n << 2), w; return 0; } } }
-  if z { var w = NMW(z); if w >+ NMWTOP { if (NMWM(w)) == m { st32 (n << 2), w; return 0; } } }
+  if x { var w = NMW(x); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n << 2), w; return 0; } } } }
+  if y { var w = NMW(y); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n << 2), w; return 0; } } } }
+  if z { var w = NMW(z); if w >+ NMWTOP { if (NMWM(w)) == m { if (NMWF(w)) == fr { st32 (n << 2), w; return 0; } } } }
   var k = ld64 G_WMN;
   if k == 0 { k = 1; }
   if k >=+ 0x0FFFFFF0 { throw Err E_CAP; }
-  st WMB + (k << 3), m; st G_WMN, k + 1;
+  st WMB + (k << 3), m; st32 WMF + (k << 2), fr; st G_WMN, k + 1;
   st32 (n << 2), NMWIDE | ((m >>> 63) << 30) | (k << 1) | (m & 1);
   return 0;
 }
 fun nd_new(tag, a, b, c, s) {
   var n = ld64 G_NDN;
-  var fl = 0; var rng = 0; var mask = 0; var ps = 0; var fvb = 0;
+  var fl = 0; var rng = 0; var mask = 0; var ps = 0; var fvb = 0; var far = NOFAR;
   if tag == N_BVAR {
     fl = NF_OK; rng = a + 1;
-    if a <+ 63 { mask = 1 << a; } else { mask = OVF; }
+    if a <+ 63 { mask = 1 << a; } else { mask = OVF; far = a; if a >+ 0xFFFFFFFE { far = 0xFFFFFFFE; } }
   }
   if tag == N_SORT { ps = fe_lv_pset(a); fl = NF_OK | ((LFLAGS(a)) & LF_PARAM); }
   if tag == N_CONST {
@@ -217,7 +226,7 @@ fun nd_new(tag, a, b, c, s) {
   if tag == N_PROJ {
     fl = (NFLAGS(b)) & (NF_LP | NF_FV);
     if (NFLAGS(b)) & NF_OK { if CKIND(a) { fl = fl | NF_OK; } }
-    rng = NRNG(b); mask = nd_mask(b); ps = FE_PS(b);
+    rng = NRNG(b); mask = nd_mask(b); far = nd_far(b); ps = FE_PS(b);
   }
   // (a node keeps its bignum: 03_big.pk bg_trim)
   if tag == N_BIG { if a >=+ (ld64 G_BGKEEP) { st G_BGKEEP, a + 1; } }
@@ -232,6 +241,7 @@ fun nd_new(tag, a, b, c, s) {
     var fa = NFLAGS(a); var fb = NFLAGS(b);
     var ra = NRNG(a); var rb = NRNG(b);
     var mb = nd_mask(b);
+    far = nd_far(b);
     ps = fe_pun(FE_PS(a), FE_PS(b));
     if tag == N_APP {
       if (NTAG(a)) == N_APP { c = NC(a); } else { c = a; }
@@ -241,29 +251,30 @@ fun nd_new(tag, a, b, c, s) {
         var fc = NFLAGS(c); var rc = NRNG(c); var mc = nd_mask(c);
         ps = fe_pun(ps, FE_PS(c));
         if rc { if rc != 65535 { rc = rc - 1; } }
-        if mc >=+ OVF { mc = (mc >>> 1) | OVF; } else { mc = mc >>> 1; }
+        if mc >=+ OVF { var fr = nd_far(c); mc = MSHIFT(mc, fr); fr = FSHIFT(fr); if fr <+ far { far = fr; } } else { mc = mc >>> 1; }
         fb = ((fb | fc) & (NF_LP | NF_FV)) | (fb & fc & NF_OK);
         if rc >+ rb { rb = rc; }
         mb = mb | mc;
       } else {
         // a type, b body (under the binder)
         if rb { if rb != 65535 { rb = rb - 1; } }
-        if mb >=+ OVF { mb = (mb >>> 1) | OVF; } else { mb = mb >>> 1; }
+        if mb >=+ OVF { mb = MSHIFT(mb, far); far = FSHIFT(far); } else { mb = mb >>> 1; }
       }
     }
     fl = ((fa | fb) & (NF_LP | NF_FV)) | (fa & fb & NF_OK);
     rng = ra; if rb >+ rng { rng = rb; }
-    { var ma = nd_mask(a); mask = ma | mb; };
+    { var ma = nd_mask(a); mask = ma | mb; var fr = nd_far(a); if fr <+ far { far = fr; } };
   } }
   if rng >+ 65535 { rng = 65535; }
   if rng <+ 64 { mask = mask & ((1 << rng) - 1); }
+  if mask <+ OVF { far = NOFAR; }
   st G_NDN, n + 1;
   st (n << 4), a | (b << 32);
   st (n << 4) + 8, c | (tag << 32) | (fl << 40) | (rng << 48);
   { var x = 0; var y = 0; var z = 0;
     if tag >=+ N_APP { if tag <=+ N_LET { x = a; y = b; if tag == N_LET { z = c; } } }
     if tag == N_PROJ { y = b; }
-    nd_setmask(n, mask, x, y, z); };
+    nd_setmask(n, mask, far, x, y, z); };
   st32 FE_NPS0 + (n << 2), ps;
   if fl & NF_FV {
     // FVB: 1 + the largest fvar index outside annotations

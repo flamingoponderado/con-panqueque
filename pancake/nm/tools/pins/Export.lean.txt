@@ -1,0 +1,60 @@
+
+open Lean in
+/-- the helpers of this file replaced by their proofs, arguments that are variables or constants put in -/
+partial def inl (env : Environment) (e : Expr) : Expr :=
+  let rec atom : Expr → Bool | .bvar _ | .const .. | .sort _ | .lit _ => true | .mdata _ e => atom e | _ => false
+  let rec beta (f : Expr) (as : List Expr) : Expr := match f, as with
+    | .lam _ _ b _, a :: as => if atom a || !(b.hasLooseBVar 0) || a.isLambda then beta (b.instantiate1 a) as else mkAppN f (a :: as).toArray
+    | f, as => mkAppN f as.toArray
+  match e with
+  | .mdata _ e => inl env e
+  | .app .. =>
+    let as := e.getAppArgs.map (inl env)
+    let f := e.getAppFn
+    -- (the elaborator's projection of a constructor application)
+    if f.isConstOf (Name.mkStr2 "Decidable" "reflects_decide") && as.size == 2 && as[1]!.isAppOfArity (Name.mkStr2 "Decidable" "intro") 3 then as[1]!.appArg! else
+    let isH := match f with | .const n _ => (`Short).isPrefixOf n | _ => false
+    let f := inl env f
+    if isH || f.isLambda then let r := beta f as.toList; if r == mkAppN f as then r else inl env r else mkAppN f as
+  | .const n ls => if (`Short).isPrefixOf n then
+      match env.find? n with
+      | some c => inl env ((c.value! (allowOpaque := true)).instantiateLevelParams c.levelParams ls)
+      | none => e
+    else e
+  | .lam n t b i => .lam n (inl env t) (inl env b) i
+  | .forallE n t b i => .forallE n (inl env t) (inl env b) i
+  | .letE n t v b d => .letE n (inl env t) (inl env v) (inl env b) d
+  | .proj s i b => .proj s i (inl env b)
+  | e => e
+
+open Lean Meta in
+partial def js (e : Expr) : StateT (Std.HashMap Expr Nat × Array String) IO Nat := do
+  if let some i := (← get).1[e]? then return i
+  let nm (n : Name) : String := toString (toJson (n.components.map toString))
+  let rec lv : Level → String | .zero => "0" | .succ l => s!"[\"s\",{lv l}]" | .max a b => s!"[\"m\",{lv a},{lv b}]" | .imax a b => s!"[\"i\",{lv a},{lv b}]" | .param n => s!"[\"p\",{nm n}]" | .mvar _ => "null"
+  let s ← match e with
+    | .bvar i => pure s!"[\"b\",{i}]"
+    | .sort l => pure s!"[\"s\",{lv l}]"
+    | .const n ls => pure s!"[\"c\",{nm n},[{String.intercalate "," (ls.map lv)}]]"
+    | .app f a => do pure s!"[\"a\",{← js f},{← js a}]"
+    | .lam _ t b _ => do pure s!"[\"l\",{← js t},{← js b}]"
+    | .forallE _ t b _ => do pure s!"[\"p\",{← js t},{← js b}]"
+    | .letE _ t v b _ => do pure s!"[\"e\",{← js t},{← js v},{← js b}]"
+    | .lit (.natVal n) => pure s!"[\"n\",\"{n}\"]"
+    | .proj n i b => do pure s!"[\"j\",{nm n},{i},{← js b}]"
+    | _ => throw (IO.userError "unexpected term")
+  modifyGet fun (m, o) => (o.size, (m.insert e o.size, o.push s))
+
+open Lean Meta Elab Command in
+run_cmd liftTermElabM do
+  let env ← getEnv
+  for n in [``Short.modRecCert, ``Short.divRecCert] do
+    let some c := env.find? n | throwError "no {n}"
+    let v := inl env (c.value! (allowOpaque := true))
+    Lean.Meta.check v
+    unless ← withTransparency .all (isDefEq (← inferType v) c.type) do throwError "type"
+    if v.hasFVar || v.hasMVar || v.hasLevelParam then throwError "open"
+    let (r, _, o) ← (js v).run ({}, #[])
+    let bad := v.getUsedConstants.filter fun c => (`Short).isPrefixOf c
+    logInfo m!"{n}: {o.size} nodes, root {r}, uses {v.getUsedConstants}, left {bad}"
+    IO.FS.writeFile s!"{n}.json" ("[" ++ String.intercalate ",\n" o.toList ++ "]\n")

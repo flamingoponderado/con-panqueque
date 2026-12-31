@@ -35,7 +35,7 @@ def tabMem (m : W → W) (d ib mb sh : W) : W → W :=
 theorem tab_new_wp {C : Ctx} {X : MlS → W → St σ → Prop} {s : St σ} {d ib mb sh : W}
     (hT : C.dom TABP = true) (hd : ∀ k : Nat, k < 8 → C.dom (d + BitVec.ofNat 64 (8 * k)) = true)
     (h1 : (mb + sh).toNat < 64) (h2 : (ib + sh).toNat < 64) (h3 : (ib - 1).toNat < 64)
-    (hroom : ¬ (273804165120 : W) < tabP s.mem + (1 : W) <<< (mb + sh).toNat + (1 : W) <<< (mb + sh).toNat) :
+    (hroom : ¬ (264140488704 : W) < tabP s.mem + (1 : W) <<< (mb + sh).toNat + (1 : W) <<< (mb + sh).toNat) :
     wp (Nm.l_tab_new C d ib mb sh)
       (fun _ s' => s' = { s with mem := tabMem s.mem d ib mb sh }) X s := by
   have d0 : C.dom d = true := by simpa using hd 0 (by decide)

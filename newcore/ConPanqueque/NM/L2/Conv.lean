@@ -182,10 +182,10 @@ def getNeg2 (a b : Nat) : K (List (Option Nat)) := K.read fun s => assoc2All a b
 
 /-- `pair_store(T_POS, …)`: the entry is consed, as L1 does (the cell, the list of types and
 `T_PX` are the Pancake's representation of this list up to `posHit2`). -/
-def putPos2 (a b : Nat) (A : Option Nat) : K Unit := fun s =>
+def putPos2 (a b : Nat) (A : Option Nat) : K Unit := fun s _ =>
   .ok () (setT (fun t => { t with pos := ((a, b), A) :: t.pos }) s) [absOrg s]
 
-def putNeg2 (a b : Nat) (A : Option Nat) : K Unit := fun s =>
+def putNeg2 (a b : Nat) (A : Option Nat) : K Unit := fun s _ =>
   .ok () (setT (fun t => { t with neg := ((a, b), A) :: t.neg }) s) [absOrg s]
 
 theorem pairs_read {s : State} (hI : Inv s) {a b : Nat} {X Y : Val} (ha : VR s a X)
@@ -202,7 +202,7 @@ theorem pairs_read {s : State} (hI : Inv s) {a b : Nat} {X Y : Val} (ha : VR s a
 
 theorem sim_getPos {a b : Nat} {X Y : Val} :
     Sim env tr (fun s => VR s a X ∧ VR s b Y) (getPos2 a b) (getPos X Y) PLR := by
-  intro s t hI hp hT _
+  intro hh s t hI hp hT _
   refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_⟩
   show PLR s _ (assoc2All X Y t.pos)
   rw [hT.ty.cv.pos]
@@ -210,7 +210,7 @@ theorem sim_getPos {a b : Nat} {X Y : Val} :
 
 theorem sim_getNeg {a b : Nat} {X Y : Val} :
     Sim env tr (fun s => VR s a X ∧ VR s b Y) (getNeg2 a b) (getNeg X Y) PLR := by
-  intro s t hI hp hT _
+  intro hh s t hI hp hT _
   refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_⟩
   show PLR s _ (assoc2All X Y t.neg)
   rw [hT.ty.cv.neg]
@@ -219,7 +219,7 @@ theorem sim_getNeg {a b : Nat} {X Y : Val} :
 theorem sim_putPos {a b : Nat} {A : Option Nat} {X Y : Val} {T : Option Val} :
     Sim env tr (CP a b A X Y T) (putPos2 a b A) (putPos (Policy.trace tr) X Y T)
       fun _ _ _ => True := by
-  intro s t hI hp hT hag
+  intro hh s t hI hp hT hag
   have hag' := agree_one hag
   rw [← hT.org] at hag'
   have hle := (setT_spec hI.wf hI.cok fun t => { t with pos := ((a, b), A) :: t.pos }).1
@@ -230,7 +230,7 @@ theorem sim_putPos {a b : Nat} {A : Option Nat} {X Y : Val} {T : Option Val} :
         · exact hI.ty.cv.pos p hp', hI.ty.cv.neg, hI.ty.cv.sip, hI.ty.cv.prf, hI.ty.cv.guard⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with pos := ((X, Y), T) :: t.pos, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
         by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_,
         by rw [absGd_setT]; exact hT.ty.cv.guard⟩, rfl, trivial⟩
@@ -247,7 +247,7 @@ theorem sim_putPos {a b : Nat} {A : Option Nat} {X Y : Val} {T : Option Val} :
 theorem sim_putNeg {a b : Nat} {A : Option Nat} {X Y : Val} {T : Option Val} :
     Sim env tr (CP a b A X Y T) (putNeg2 a b A) (putNeg (Policy.trace tr) X Y T)
       fun _ _ _ => True := by
-  intro s t hI hp hT hag
+  intro hh s t hI hp hT hag
   have hag' := agree_one hag
   rw [← hT.org] at hag'
   have hle := (setT_spec hI.wf hI.cok fun t => { t with neg := ((a, b), A) :: t.neg }).1
@@ -258,7 +258,7 @@ theorem sim_putNeg {a b : Nat} {A : Option Nat} {X Y : Val} {T : Option Val} :
         · exact hI.ty.cv.neg p hp', hI.ty.cv.sip, hI.ty.cv.prf, hI.ty.cv.guard⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with neg := ((X, Y), T) :: t.neg, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
         by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_,
         by rw [absGd_setT]; exact hT.ty.cv.guard⟩, rfl, trivial⟩
@@ -271,6 +271,24 @@ theorem sim_putNeg {a b : Nat} {A : Option Nat} {X Y : Val} {T : Option Val} :
     rw [hT.ty.cv.neg, hp.1.2, hp.2.1.2, hp.2.2.2]
   · rw [absSp_setT]; exact hT.ty.cv.sip
   · rw [absPf_setT]; exact hT.ty.cv.prf
+
+/-- A verdict, then a second test only after `false`. -/
+def orElse2 (r k : K Bool) : K Bool :=
+  r >>= fun x =>
+    match x with
+    | true => pure true
+    | false => k
+
+theorem sim_orElse {pre : State → Prop} (hpre : Mono pre) {r2 k2 : K Bool}
+    {rS kS : NM.M St Bool} (hr : Sim env tr pre r2 rS BR) (hk : Sim env tr pre k2 kS BR) :
+    Sim env tr pre (orElse2 r2 k2) (orElseS rS kS) BR := by
+  unfold orElse2 orElseS
+  refine Sim.fix fun s0 hI0 hp => ?_
+  refine Sim.bindF (hr.pre (by rintro s - rfl; exact hp)) fun x x' s1 hI1 hle1 hx => ?_
+  subst hx
+  cases x' with
+  | true => exact Sim.pure fun _ _ _ => rfl
+  | false => exact hk.pre (by rintro s - rfl; exact hpre s0 s hI0 hle1 hp)
 
 /-! ## `cv`: the shell -/
 
@@ -287,7 +305,7 @@ theorem isSortPi_kind (X : Val) :
 `is_proof` of the left side, `whnf_core` of both sides, `cv_lazy`. -/
 def cvMain2 (same2 : Nat → Nat → K Bool) (isp2 : Nat → K Bool) (wc2 : Nat → K Nat)
     (lz2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
-  outside2 (same2 a b) >>= fun sc =>
+  try2 (same2 a b) >>= fun sc =>
     match sc with
     | true => pure true
     | false =>
@@ -311,15 +329,15 @@ def cvShell (same2 : Nat → Nat → K Bool) (isp2 : Nat → K Bool) (wc2 : Nat 
             cvMain2 same2 isp2 wc2 lz2 a b A >>= fun r =>
               (match r with
                 | true => putPos2 a b A
-                | false => spent2 >>= fun z =>
-                  if z || (A.isNone && !q.isEmpty) then pure () else putNeg2 a b A) >>=
+                | false => pick2 >>= fun z =>
+                  if decide (z ≠ 0) || (A.isNone && !q.isEmpty) then pure () else putNeg2 a b A) >>=
                 fun _ => pure r
 
 /-- L1's `convTS` at fuel `n + 1`, its callees as arguments. -/
-def cvMainS (sameS : Val → Val → NM.M St Bool) (ispS : Val → NM.M St Bool)
+def cvMainS (P : Policy) (sameS : Val → Val → NM.M St Bool) (ispS : Val → NM.M St Bool)
     (wcS : Val → NM.M St Val) (lzS : Val → Val → Option Val → NM.M St Bool) (a b : Val)
     (A : Option Val) : NM.M St Bool :=
-  outsideS (sameS a b) >>= fun sc =>
+  tryS (pickS P) (sameS a b) >>= fun sc =>
     match sc with
     | true => pure true
     | false =>
@@ -339,11 +357,11 @@ def cvShellS (P : Policy) (sameS : Val → Val → NM.M St Bool) (ispS : Val →
         getNeg a b >>= fun q =>
           if negHit q A then pure false
           else
-            cvMainS sameS ispS wcS lzS a b A >>= fun r =>
+            cvMainS P sameS ispS wcS lzS a b A >>= fun r =>
               (match r with
                 | true => putPos P a b A
-                | false => spentS >>= fun z =>
-                  if z || (A.isNone && !q.isEmpty) then pure () else putNeg P a b A) >>=
+                | false => pickS P >>= fun z =>
+                  if decide (z ≠ 0) || (A.isNone && !q.isEmpty) then pure () else putNeg P a b A) >>=
                 fun _ => pure r
 
 theorem convTS_succ (P : Policy) (O : OracleS St) (env : Env) (n : Nat) (a b : Val)
@@ -363,9 +381,9 @@ theorem sim_cvMain (hsame : CvSim env tr same2 sameS) (hisp : PrfSim env tr isp2
     (hwc : RedSim env tr wc2 wcS) (hlz : TCvSim env tr lz2 lzS) (a b : Nat) (A : Option Nat)
     (X Y : Val) (T : Option Val) :
     Sim env tr (CP a b A X Y T) (cvMain2 same2 isp2 wc2 lz2 a b A)
-      (cvMainS sameS ispS wcS lzS X Y T) BR := by
+      (cvMainS (Policy.trace tr) sameS ispS wcS lzS X Y T) BR := by
   unfold cvMain2 cvMainS
-  refine Sim.bindM CP.mono (sim_outside ((hsame a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩)) fun sc sc' =>
+  refine Sim.bindM CP.mono (sim_try ((hsame a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩)) fun sc sc' =>
     Sim.fix fun s1 _ ⟨hsc, hP⟩ => ?_
   subst hsc
   refine Sim.pre (pre' := CP a b A X Y T) ?_ (by rintro s - rfl; exact hP)
@@ -441,10 +459,8 @@ theorem sim_cvShell (hsame : CvSim env tr same2 sameS) (hisp : PrfSim env tr isp
       | true => exact sim_putPos
       | false =>
         dsimp only
-        refine Sim.bindM (R := fun _ a b => b = a) CP.mono sim_spent fun z z' => Sim.fix fun s4 _ ⟨hz, hP4⟩ => ?_
-        subst hz
-        refine Sim.pre (pre' := CP a b A X Y T) ?_ (by rintro s - rfl; exact hP4)
-        cases (z' || (A.isNone && !q.isEmpty)) with
+        refine Sim.pick fun z => ?_
+        cases (decide (z ≠ 0) || (A.isNone && !q.isEmpty)) with
         | false => simp only [Bool.false_eq_true, ↓reduceIte]; exact sim_putNeg
         | true => simp only [↓reduceIte]; exact Sim.pure fun _ _ _ => trivial
 
@@ -461,9 +477,24 @@ structure CvArms where
   same : Nat → (Nat → Nat → K Bool) → Nat → Nat → K Bool
   /-- one round of `cv_lazy` (`14_cv.pk:453-530`) -/
   lazy : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → Option Nat → K Bool) →
-    (Nat → Nat → K Bool) → Nat → Nat → Option Nat → K Bool
+    (Nat → Nat → K Bool) → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → K Bool) →
+    (Nat → Nat → Nat → Nat → K Bool) → Nat → Nat → Option Nat → K Bool
+  /-- the last rules of `cv_lazy` -/
+  fin : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → K Bool) →
+    (Nat → Nat → Nat → Nat → K Bool) → Nat → Nat → Option Nat → K Bool
+  /-- `app_rule` -/
+  app : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → Nat → Nat → K Bool) → Nat → Nat → K Bool
+  /-- `cv_proj` -/
+  proj : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → K Bool) →
+    Nat → Nat → Nat → Nat → K Bool
   /-- `conv_u` (`14_cv.pk:169-195`) -/
   convU : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → K Bool) → Nat → Nat → K Bool
+
+/-- A comparison of a field of two structures simulates L1's. -/
+def PjSim (env : Env) (tr : Nat → Option Snap) (pj2 : Nat → Nat → Nat → Nat → K Bool)
+    (pjS : Name → Nat → Val → Val → NM.M St Bool) : Prop :=
+  ∀ sn i a b N X Y, Sim env tr (fun s => s.atoms.name sn = N ∧ VR s a X ∧ VR s b Y) (pj2 sn i a b)
+    (pjS N i X Y) BR
 
 /-- **The statements of the rules**, against the L1 text at the same fuel, for every callee
 that simulates. -/
@@ -472,10 +503,23 @@ structure CvArms.OK (C : CvArms) (env : Env) (tr : Nat → Option Snap) (O : Ora
   same : ∀ n cu2, CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
     CvSim env tr (C.same n cu2)
       (sameCS (inferS (Policy.trace tr) O env n) O.isProof (convUS (Policy.trace tr) O env n))
-  lazy : ∀ n cv2 lz2 cu2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
+  lazy : ∀ n cv2 lz2 cu2 fin2 app2 pj2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
     TCvSim env tr lz2 (lazyS (Policy.trace tr) O env n) →
     CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
-    TCvSim env tr (C.lazy n cv2 lz2 cu2) (lazyS (Policy.trace tr) O env (n + 1))
+    TCvSim env tr fin2 (finS (Policy.trace tr) O env n) →
+    CvSim env tr app2 (appS (Policy.trace tr) O env n) →
+    PjSim env tr pj2 (projS (Policy.trace tr) O env n) →
+    TCvSim env tr (C.lazy n cv2 lz2 cu2 fin2 app2 pj2) (lazyS (Policy.trace tr) O env (n + 1))
+  fin : ∀ n cv2 cu2 pj2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
+    CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
+    PjSim env tr pj2 (projS (Policy.trace tr) O env n) →
+    TCvSim env tr (C.fin n cv2 cu2 pj2) (finS (Policy.trace tr) O env (n + 1))
+  app : ∀ n cv2 pj2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
+    PjSim env tr pj2 (projS (Policy.trace tr) O env n) →
+    CvSim env tr (C.app n cv2 pj2) (appS (Policy.trace tr) O env (n + 1))
+  proj : ∀ n cv2 app2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
+    CvSim env tr app2 (appS (Policy.trace tr) O env n) →
+    PjSim env tr (C.proj n cv2 app2) (projS (Policy.trace tr) O env (n + 1))
   convU : ∀ n cv2 cu2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
     CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
     CvSim env tr (C.convU n cv2 cu2) (convUS (Policy.trace tr) O env (n + 1))
@@ -491,7 +535,19 @@ def convT2 : Nat → Nat → Nat → Option Nat → K Bool
 /-- **`cv_lazy`**, one round per unit of fuel. -/
 def lazy2 : Nat → Nat → Nat → Option Nat → K Bool
   | 0, _, _, _ => K.fail .fuel
-  | n + 1, a, b, A => C.lazy n (convT2 n) (lazy2 n) (convU2 n) a b A
+  | n + 1, a, b, A => C.lazy n (convT2 n) (lazy2 n) (convU2 n) (finT2 n) (appT2 n) (projT2 n) a b A
+/-- **The last rules of `cv_lazy`**. -/
+def finT2 : Nat → Nat → Nat → Option Nat → K Bool
+  | 0, _, _, _ => K.fail .fuel
+  | n + 1, a, b, A => C.fin n (convT2 n) (convU2 n) (projT2 n) a b A
+/-- **`app_rule`**. -/
+def appT2 : Nat → Nat → Nat → K Bool
+  | 0, _, _ => K.fail .fuel
+  | n + 1, a, b => C.app n (convT2 n) (projT2 n) a b
+/-- **`cv_proj`**. -/
+def projT2 : Nat → Nat → Nat → Nat → Nat → K Bool
+  | 0, _, _, _, _ => K.fail .fuel
+  | n + 1, sn, i, a, b => C.proj n (convT2 n) (appT2 n) sn i a b
 /-- **`conv_u`**. -/
 def convU2 : Nat → Nat → Nat → K Bool
   | 0, _, _ => K.fail .fuel
@@ -509,20 +565,31 @@ theorem knotCv_sim {isp2 : Nat → K Bool} {C : CvArms} {wc2 : Nat → Nat → K
     (hwc : ∀ n, RedSim env tr (wc2 n) (whnfCoreS (Policy.trace tr) O env n true)) (n : Nat) :
     TCvSim env tr (convT2 isp2 C wc2 n) (convTS (Policy.trace tr) O env n) ∧
       TCvSim env tr (lazy2 isp2 C wc2 n) (lazyS (Policy.trace tr) O env n) ∧
-      CvSim env tr (convU2 isp2 C wc2 n) (convUS (Policy.trace tr) O env n) := by
+      CvSim env tr (convU2 isp2 C wc2 n) (convUS (Policy.trace tr) O env n) ∧
+      TCvSim env tr (finT2 isp2 C wc2 n) (finS (Policy.trace tr) O env n) ∧
+      CvSim env tr (appT2 isp2 C wc2 n) (appS (Policy.trace tr) O env n) ∧
+      PjSim env tr (projT2 isp2 C wc2 n) (projS (Policy.trace tr) O env n) := by
   induction n with
   | zero =>
-    refine ⟨fun a b A X Y T => ?_, fun a b A X Y T => ?_, fun a b X Y => ?_⟩
+    refine ⟨fun a b A X Y T => ?_, fun a b A X Y T => ?_, fun a b X Y => ?_,
+      fun a b A X Y T => ?_, fun a b X Y => ?_, fun sn i a b N X Y => ?_⟩
     · rw [convT2]; exact Sim.fail
     · rw [lazy2]; exact Sim.fail
     · rw [convU2]; exact Sim.fail
+    · rw [finT2]; exact Sim.fail
+    · rw [appT2]; exact Sim.fail
+    · rw [projT2]; exact Sim.fail
   | succ n ih =>
-    obtain ⟨ihT, ihL, ihU⟩ := ih
-    refine ⟨fun a b A X Y T => ?_, fun a b A X Y T => ?_, fun a b X Y => ?_⟩
+    obtain ⟨ihT, ihL, ihU, ihF, ihA, ihP⟩ := ih
+    refine ⟨fun a b A X Y T => ?_, fun a b A X Y T => ?_, fun a b X Y => ?_,
+      fun a b A X Y T => ?_, fun a b X Y => ?_, fun sn i a b N X Y => ?_⟩
     · rw [convT2, convTS_succ]
       exact sim_cvShell (hC.same n _ ihU) hisp (hwc n) ihL a b A X Y T
-    · rw [lazy2]; exact hC.lazy n _ _ _ ihT ihL ihU a b A X Y T
+    · rw [lazy2]; exact hC.lazy n _ _ _ _ _ _ ihT ihL ihU ihF ihA ihP a b A X Y T
     · rw [convU2]; exact hC.convU n _ _ ihT ihU a b X Y
+    · rw [finT2]; exact hC.fin n _ _ _ ihT ihU ihP a b A X Y T
+    · rw [appT2]; exact hC.app n _ _ ihT ihP a b X Y
+    · rw [projT2]; exact hC.proj n _ _ ihT ihA sn i a b N X Y
 
 /-! ## The oracle of a level, and the tower -/
 
@@ -604,16 +671,16 @@ variable (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (P : Parts) 
 
 /-- The oracle of inference at a level: the conversion of the level below, the reductions of
 this level. -/
-def orcOf (o : Orc6) : Orc2 := orc2 ops io li (P.sub o) k o.conv
+noncomputable def orcOf (o : Orc6) : Orc2 := orc2 ops io li (P.sub o) k o.conv
 
 /-- **`cv`** of the machine over the oracle `o`, at a fuel. -/
-def convOf (o : Orc6) : Nat → Nat → Nat → Option Nat → K Bool :=
+noncomputable def convOf (o : Orc6) : Nat → Nat → Nat → Option Nat → K Bool :=
   convT2 o.isProof (P.cva o) fun n => whnfCore2 ops (steps ops io li (P.sub o) k) n true
 
 /-- The full-grade check of a value against the domain of a `∀` row `w` (node `pd` under frame
 `pf`): infer, then evaluate the domain, then compare (`checkValS` at the domain's value; the
 order is the program's, `12_red.pk:633-635`: `infer_val_full`, `pi_dom`, `check_ty_o`). -/
-def checkVal2 (o : Orc6) (n a w pd pf : Nat) : K Bool :=
+noncomputable def checkVal2 (o : Orc6) (n a w pd pf : Nat) : K Bool :=
   (inferP2 ops lo (leaf2 ops lo) (orcOf ops io li P k o) (P.arms o) k n a >>= fun p =>
       pure p.1) >>= fun Ta =>
     K.lift (domM ops k (.val w) pd pf) >>= fun A =>
@@ -621,8 +688,8 @@ def checkVal2 (o : Orc6) (n a w pd pf : Nat) : K Bool :=
 
 /-- **The oracle one level up** (`stepOracleS`): every field is a knot of the flat machine over
 the oracle `o`, at fuel `n`. -/
-def step2 (o : Orc6) (n : Nat) : Orc6 where
-  conv := fun a b => withBurn2 none (convOf ops io li P k o n a b none)
+noncomputable def step2 (o : Orc6) (n : Nat) : Orc6 where
+  conv := fun a b => convOf ops io li P k o n a b none
   check := checkVal2 ops io li lo P k o n
   inferIO := inferIO2 ops lo (leaf2 ops lo) (orcOf ops io li P k o) (P.arms o) k n
   isProof := P.isProof o n
@@ -630,7 +697,7 @@ def step2 (o : Orc6) (n : Nat) : Orc6 where
   majorIsProof := P.majorIsProof o n
 
 /-- **The oracle of the flat machine at level `j`** (`machineOracleS`). -/
-def orcAt2 : Nat → Orc6
+noncomputable def orcAt2 : Nat → Orc6
   | 0 => Orc6.none
   | j + 1 => step2 ops io li lo P k (orcAt2 j) j
 
@@ -651,10 +718,9 @@ theorem step2_ok (hops : ops.OK) (hk : ops.KeepsInj) (hio : io.OK) (hli : li.OK)
   have hlf := leaf2_ok (env := env) (tr := tr) hops hk hlo
   refine ⟨fun a b X Y => ?_, fun a w pd pb pf X ty fr dom hcv hdom => ?_, ?_,
     hP.isProof o O ho hSb hA n, hP.case3 o O ho hSb n, hP.majorIsProof o O ho hSb hA n⟩
-  · exact sim_withBurn (fun _ _ h => ⟨⟨h.1.1, by rw [absV_setT]; exact h.1.2⟩, h.2.1, by rw [absV_setT]; exact h.2.2⟩)
-      (fun _ _ _ _ h => h) (((knotCv_sim ho.isProof (hP.cva o O ho hSb hA)
+  · exact ((knotCv_sim ho.isProof (hP.cva o O ho hSb hA)
       (fun m => ((knot_simF' hops hk hio hli hSb k m).2.1 true).red) n).1 a b none X Y none).pre
-        fun s _ h => ⟨h.1, h.2, OTR.none⟩)
+        fun s _ h => ⟨h.1, h.2, OTR.none⟩
   · show Sim env tr _ (checkVal2 ops io li lo P k o n a w pd pf)
       (checkValS (Policy.trace tr) O env n X dom) _
     unfold checkVal2 checkValS inferS dropOg

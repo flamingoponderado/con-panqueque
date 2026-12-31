@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Trial.LnInv
+import ConPanqueque.Lift.Trial.LnLetn
 
 /-!
 # Trial: the other expression lines, after decoding
@@ -184,8 +185,26 @@ theorem bind_line (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs
   · rcases hk with rfl | rfl <;> decide
   · rcases hk with rfl | rfl <;> omega
 
+/-- **The let lines**, for the driver. -/
+theorem let_line (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {t v e : W} {T V E : Expr} (hT : Den C s.mem fs.atoms B t T) (hV : Den C s.mem fs.atoms B v V) (hE : Den C s.mem fs.atoms B e E)
+    (cT : T.hasFvar = false) (cV : V.hasFvar = false) (cE : E.hasFvar = false) {i : Nat} (hi : i < 2 ^ 30) {q : W} {Q : W → St σ → Prop}
+    (hK : ∀ s', LnNew hctx hA hX cmp B nnm env S Lp Rl nn b s I fs g l c (.letE T V E) i s' → wp (goLine C q) Q X s') : wp (Nm.l_fe_letn C q (nw i) t v e) Q X s := by
+  obtain ⟨cnt, ps, n, P, sl, hn, rfl, hM⟩ := h.ndm
+  obtain ⟨_, _, _, _, rt, -⟩ := hT.view
+  obtain ⟨_, _, _, _, rv, -⟩ := hV.view
+  obtain ⟨_, _, _, _, re, -⟩ := hE.view
+  have := h.bnd
+  have eB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
+  have hv : View fs.atoms (Den C s.mem fs.atoms (2 ^ 31 + cnt)) (nw (2 ^ 31 + cnt)) t v e 7 (.letE T V E) := .letE (by rw [eB]; exact rt.bd) (by rw [eB]; exact rv.bd) (by rw [eB]; exact re.bd) hT hV hE
+  have hcn : Canon 7 v e := ⟨fun q => absurd q (by decide), fun _ q => absurd rfl q⟩
+  refine fe_letn_wp hctx hA hX h.drop hM hT hV hE cT cV cE hi (fun s' p => hK s' (lnPost_finv h hM.t.pos hv (by decide) hcn p)) fun s' ⟨m', g'⟩ => ?_
+  have h' := h.step (s' := s') (by rw [g']; exact .refl _) (fun _ _ _ _ => .inl (by rw [m'])) (by rw [m']; exact h.fr)
+  refine fe_misc_wp h' (k := 7) (by rw [m']; exact hv) (by decide) hcn rt.hi rv.hi re.hi (fun q => absurd q (by decide)) hi fun s2 hs => hK s2 ?_
+  unfold LnNew at hs ⊢; rw [m'] at hs; exact hs
+
 end
 end ConPanqueque.Lift.Front
+#print axioms ConPanqueque.Lift.Front.let_line
 #print axioms ConPanqueque.Lift.Front.app_line
 #print axioms ConPanqueque.Lift.Front.bind_line
 #print axioms ConPanqueque.Lift.Front.fe_misc_wp

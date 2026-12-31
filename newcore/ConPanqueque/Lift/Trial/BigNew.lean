@@ -1,4 +1,4 @@
-import ConPanqueque.Lift.Trial.LvlList
+import ConPanqueque.Lift.Trial.Big64
 
 /-!
 # Trial: `bg_intern`
@@ -25,8 +25,38 @@ theorem slot4_BLA {o i : Nat} (h : o + i ≤ 2 ^ 32) : slot4 (BLA o) i = BLA (o 
   have e := BLA_toNat (o := o) (by omega)
   rw [slot4_toNat (n := i) (by omega) (Nat.le_refl _), e, BLA_toNat h]; omega
 
+/-! ### The hash of a number -/
+
+def ch1 (h v : W) : W := ((h <<< (23 : Nat) ||| h >>> (41 : Nat)) ^^^ v) * 14029467366897019727
+def ch2 (g v : W) : W := ((g <<< (29 : Nat) ||| g >>> (35 : Nat)) ^^^ v) * 11400714819323198485
+
+/-- Eight words at a time, in two chains. -/
+def hlong (l : List Nat) (r : W × W) : Nat → W × W
+  | 0 => r
+  | k + 1 => (ch1 (hlong l r k).1 (wd l (8 * k) + wd l (8 * k + 1) + wd l (8 * k + 2) + wd l (8 * k + 3)),
+      ch2 (hlong l r k).2 (wd l (8 * k + 4) + wd l (8 * k + 5) + wd l (8 * k + 6) + wd l (8 * k + 7)))
+
+/-- The words from `i` on. -/
+def htail (l : List Nat) (h : W) (i : Nat) : Nat → W
+  | 0 => h
+  | k + 1 => ch1 (htail l h i k) (wd l (i + k))
+
+def hblk (l : List Nat) (h : W) (b : Nat) : W :=
+  if b = 0 then h else (hlong l (h, 1609587929392839161) b).1 ^^^
+    ((hlong l (h, 1609587929392839161) b).2 ^^^ (hlong l (h, 1609587929392839161) b).2 >>> (31 : Nat)) * 1609587929392839161
+
+/-- The hash before the last mixing. -/
+def hsum (l : List Nat) : W :=
+  let h := htail l (hblk l (nw l.length * 11400714819323198485) (l.length / 2 / 8)) (8 * (l.length / 2 / 8)) (l.length / 2 - 8 * (l.length / 2 / 8))
+  if l.length % 2 = 0 then h else ch1 h (nw (l.getD (l.length - 1) 0))
+
 /-- The hash of a number. -/
-def bhash (l : List Nat) : W := lhash false l
+def bhash (l : List Nat) : W := ((hsum l ^^^ hsum l >>> (29 : Nat)) * 1609587929392839161) >>> (32 : Nat)
+
+theorem bhash_lt (l : List Nat) : (bhash l).toNat < 2 ^ 32 := by
+  rw [bhash, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+  have := ((hsum l ^^^ hsum l >>> (29 : Nat)) * 1609587929392839161).isLt
+  omega
 
 theorem bw_pair {h : W} {i : Nat} (h1 : h.toNat < 2 ^ 32) (h2 : i < 2 ^ 32) : bw h.toNat i = pair h (nw i) := by
   rw [← or_bw h1 h2, BitVec.ofNat_toNat, BitVec.setWidth_eq]; rfl
@@ -67,25 +97,30 @@ theorem BigRep.bnd {C : Ctx} {m : W → W} {N keep : Nat} {off len hs : Nat → 
     off i + len i ≤ off N := by
   have := off_mono h.step (N - (i + 1)) (i + 1) (by omega) (by omega)
   rw [show i + 1 + (N - (i + 1)) = N by omega, h.step i h1 h2] at this
-  exact this
+  omega
+
+/-- Every number starts at a whole word. -/
+theorem BigRep.even {C : Ctx} {m : W → W} {N keep : Nat} {off len hs : Nat → Nat} (h : BigRep C m N off len hs keep) : ∀ {i : Nat}, 1 ≤ i → i ≤ N → off i % 2 = 0
+  | 1, _, _ => by rw [h.off1]
+  | i + 2, _, h2 => by rw [h.step (i + 1) (by omega) (by omega)]; have := h.even (i := i + 1) (by omega) (by omega); omega
 
 /-- What `bg_intern` answers: an old number, or a new one. -/
 def BgPost (C : Ctx) (N : Nat) (off : Nat → Nat) (L : Nat → List Nat) (keep : Nat) (l : List Nat) (s : St σ) (w : W) (s' : St σ) : Prop :=
   SameF s.ffi s'.ffi ∧ (∀ q, ¬ InOwn q → s'.mem q = s.mem q) ∧
     ((∃ j, 1 ≤ j ∧ j < N ∧ L j = l ∧ w = nw j ∧ BigC C s'.mem N off L keep) ∨
       ((∀ j, 1 ≤ j → j < N → L j ≠ l) ∧ w = nw N ∧ N < 2 ^ 24 ∧
-        BigC C s'.mem (N + 1) (fun i => if i = N + 1 then off N + l.length else off i) (fun i => if i = N then l else L i) keep))
+        BigC C s'.mem (N + 1) (fun i => if i = N + 1 then off N + (l.length + 1) / 2 * 2 else off i) (fun i => if i = N then l else L i) keep))
 
 
 theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.Dom C) (hB : DomB C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N : Nat}
     {off : Nat → Nat} {L : Nat → List Nat} {keep : Nat} (hl : BigC C s.mem N off L keep) (hf : DropOk s.ffi relName)
-    {l : List Nat} {p : W} (hp : ArgsAt C s.mem p (l.map nw)) (h2 : 2 ≤ l.length) (hlen : l.length < 2 ^ 32)
-    (h32 : ∀ x ∈ l, x < 2 ^ 32) (htop : l.getLast? ≠ some 0) (hap : 138781130752 ≤ p.toNat ∧ p.toNat + 4 * l.length ≤ 172335562752) :
+    {l : List Nat} {p : W} (hp : Src C s.mem p l) (h2 : 2 ≤ l.length) (hlen : l.length < 2 ^ 32) (htop : l.getLast? ≠ some 0) (hp8 : p.toNat % 8 = 0)
+    (hap : (138781130752 ≤ p.toNat ∧ p.toNat + 4 * l.length ≤ 172335562752) ∨ p = BLA (off N)) :
     wp (Nm.l_bg_intern C p (nw l.length)) (BgPost C N off L keep l s) X s := by
   have hr := hl.rep
   have hN1 := hr.n0; have hN2 := hr.n1; have hPl := hr.pool
   have hL := layB hC
-  have h0 : 0 < l.length := by omega
+  have h32 : ∀ x ∈ l, x < 2 ^ 32 := hp.lim
   unfold Nm.l_bg_intern
   show wp (Nm.s_bg_intern C _ _).1 _ _ _
   dsimp only [Nm.s_bg_intern]
@@ -93,52 +128,82 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
   have h25 : l.length ≤ 2 ^ 25 := by
     have q : ¬ (33554432 : W).toNat < (nw l.length).toNat := q
     rw [nw_toNat hlen, show (33554432 : W).toNat = 33554432 from rfl] at q; omega
+  have hPt := BLA_toNat (o := off N) (by omega)
   -- the hash
-  obtain ⟨z0, hz0⟩ : ∃ z0, z0 = nw l.length * 11400714819323198485 := ⟨_, rfl⟩
-  rw [← hz0]
-  have pn : p + nw l.length <<< (2 : Nat) = slot4 p l.length := by rw [off4_shl (by omega)]; rfl
-  have hpt : ∀ j, j ≤ l.length → (slot4 p j).toNat = p.toNat + 4 * j := fun j hj => hp.toNat (by rw [List.length_map]; exact hj)
-  have pw : ∀ q : W, 138781130752 ≤ q.toNat → q.toNat < 172335562752 → ¬ T8.Own aB pB 24 q := fun q q1 q2 h => by
+  obtain ⟨h0, hh0⟩ : ∃ h0, h0 = nw l.length * 11400714819323198485 := ⟨_, rfl⟩
+  obtain ⟨b8, hb8⟩ : ∃ b8, b8 = l.length / 2 / 8 := ⟨_, rfl⟩
+  rw [half8 hlen, half64 (by omega), ← hh0, ← hb8]
+  obtain ⟨Z, hZ⟩ : ∃ Z, Z = off4 (2 * (l.length / 2)) := ⟨_, rfl⟩
+  rw [← hZ]
+  have hpt : ∀ j, j ≤ l.length → (p + off4 j).toNat = p.toNat + 4 * j := fun j hj => hp.toNat hj
+  have pw : ∀ q : W, 138781130752 ≤ q.toNat ∧ q.toNat < 172335562752 ∨ 317827579904 ≤ q.toNat → ¬ T8.Own aB pB 24 q := fun q q1 h => by
     have := ownB h; omega
-  obtain ⟨z1, hz1⟩ : ∃ z1, z1 = (l.map nw).foldl lstep z0 := ⟨_, rfl⟩
-  have hzh : ((z1 ^^^ z1 >>> (29 : Nat)) * 1609587929392839161) >>> (32 : Nat) = bhash l := by
-    have e : nw l.length ||| bitN false <<< (40 : Nat) = nw l.length := by
-      rw [show bitN false <<< (40 : Nat) = 0 from by decide]; exact BitVec.or_zero
-    rw [hz1, hz0, bhash, lhash, e]
-  refine wp_seqI (fun vs s' => vs = [z1, p, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) (wp_popS ?_) ?_
-  · rw [pn]
-    refine wp_while (fun vs s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ ∃ j, j ≤ l.length ∧
-      vs = [slot4 p l.length, slot4 p j, ((l.take j).map nw).foldl lstep z0, p, nw l.length]) ?_
-      ⟨rfl, rfl, 0, Nat.zero_le _, by
-        have e1 : slot4 p 0 = p := by simp [slot4]
-        rw [e1, List.take_zero, List.map_nil]; rfl⟩
-    rintro vs s1 ⟨e1, e2, j, hj, rfl⟩
-    simp only [List.getD_cons_zero, List.getD_cons_succ]
-    have hlt : (slot4 p j < slot4 p l.length) ↔ j < l.length := by
-      rw [BitVec.lt_def, hpt j hj, hpt _ (Nat.le_refl _)]; omega
-    refine ⟨_, rfl, fun q => ?_, fun q => ?_⟩
-    · have hj' : j = l.length := by
-        by_cases c : j < l.length
-        · rw [ite_eq_left (hlt.mpr c)] at q; exact absurd q (by decide)
-        · omega
-      refine ⟨?_, e1, e2⟩
-      rw [hj', List.take_length, hz1]; rfl
-    have hj' : j < l.length := by
-      by_cases c : j < l.length
-      · exact c
-      · rw [ite_eq_right (fun z => c (hlt.mp z))] at q; exact absurd rfl q
-    obtain ⟨x, hx⟩ : ∃ x, l[j]? = some x := ⟨_, List.getElem?_eq_getElem hj'⟩
-    have m1 : s1.dec.mem = s.mem := e1
-    have tk : l.take (j + 1) = l.take j ++ [x] := by rw [List.take_add_one, hx]; rfl
-    have hrd := hp.rd j (nw x) (by rw [List.getElem?_map, hx]; rfl)
-    have qn : slot4 p j + 4 = slot4 p (j + 1) := by
-      apply BitVec.eq_of_toNat_eq
-      have e4 : (slot4 p j + 4).toNat = (slot4 p j).toNat + 4 := addK (slot4 p j) 4 (by have := hpt j hj; omega)
-      rw [e4, hpt j hj, hpt _ hj']; omega
-    refine wp_ev (a := nw x) (by rw [m1]; exact hrd) (wp_pure ⟨e1, e2, j + 1, hj', ?_⟩)
-    have hh : ((l.take (j + 1)).map nw).foldl lstep z0 = lstep (((l.take j).map nw).foldl lstep z0) (nw x) := by
-      rw [tk, List.map_append, List.foldl_append]; rfl
-    rw [hh, ← qn]; rfl
+  have rdj : ∀ k (j : Nat), k < b8 → j < 8 → ld64 C s.mem (p + off4 (16 * k) + BitVec.ofNat 64 (4 * (2 * j))) = some (wd l (8 * k + j)) := fun k j hk hj => by
+    rw [at_add, show 16 * k + 2 * j = 2 * (8 * k + j) by omega]; exact hp.rd2 hp8 (by omega)
+  obtain ⟨z1, hz1⟩ : ∃ z1, z1 = hsum l := ⟨_, rfl⟩
+  have hzh : ((z1 ^^^ z1 >>> (29 : Nat)) * 1609587929392839161) >>> (32 : Nat) = bhash l := by rw [hz1, bhash]
+  refine wp_seqI (fun vs s' => vs = [Z, z1, p, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) (wp_popS ?_) ?_
+  · refine wp_seqI (fun vs s' => ∃ e, vs = [e, p + off4 (16 * b8), Z, hblk l h0 b8, p, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_
+    · refine wp_ite (fun hq => ?_) fun hq => wp_pure ?_
+      · have hb0 : b8 ≠ 0 := fun e => hq (by rw [e, Nat.mul_zero, at0])
+        refine wp_popS (wp_seqI (fun vs s' => ∃ r, vs = [r.2, p + off4 (16 * b8), p + off4 (16 * b8), Z, r.1, p, nw l.length] ∧ r = hlong l (h0, 1609587929392839161) b8 ∧
+          s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_)
+        · refine wp_it (n := b8) (lo := 0) (fun k (r : W × W) => [r.2, p + off4 (16 * b8), p + off4 (16 * k), Z, r.1, p, nw l.length])
+            (fun k r s' => r = hlong l (h0, 1609587929392839161) k ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) (fun k c s' hk => ⟨_, rfl, c_ne ?_⟩) ?_ ?_ (Nat.zero_le _)
+            (c0 := (h0, 1609587929392839161)) ⟨rfl, rfl, rfl⟩ (by rw [Nat.mul_zero, at0])
+          · show p + off4 (16 * k) = p + off4 (16 * b8) ↔ _
+            rw [at_inj (by omega) (by omega)]; omega
+          · rintro k r s1 hk ⟨hr1, e1, e2⟩
+            have m1 : s1.dec.mem = s.mem := e1
+            simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+            refine wp_ev (a := wd l (8 * k)) (by rw [m1]; have := rdj k 0 hk (by omega); rwa [at_add] at this)
+              (wp_ev (a := wd l (8 * k + 1)) (by rw [m1]; exact rdj k 1 hk (by omega)) (wp_ev (a := wd l (8 * k + 2)) (by rw [m1]; exact rdj k 2 hk (by omega))
+              (wp_ev (a := wd l (8 * k + 3)) (by rw [m1]; exact rdj k 3 hk (by omega)) (wp_ev (a := wd l (8 * k + 4)) (by rw [m1]; exact rdj k 4 hk (by omega))
+              (wp_ev (a := wd l (8 * k + 5)) (by rw [m1]; exact rdj k 5 hk (by omega)) (wp_ev (a := wd l (8 * k + 6)) (by rw [m1]; exact rdj k 6 hk (by omega))
+              (wp_ev (a := wd l (8 * k + 7)) (by rw [m1]; exact rdj k 7 hk (by omega)) (wp_pure ⟨hlong l (h0, 1609587929392839161) (k + 1), ?_, rfl, e1, e2⟩))))))))
+            have e64 : p + off4 (16 * k) + 64 = p + off4 (16 * (k + 1)) := at_add p (16 * k) 16
+            rw [e64, hr1]; rfl
+          · rintro r s1 ⟨hr1, e1, e2⟩
+            exact ⟨r, rfl, hr1, e1, e2⟩
+        · rintro vs s1 ⟨r, rfl, hr1, e1, e2⟩
+          refine wp_pure ⟨p + off4 (16 * b8), ?_, e1, e2⟩
+          simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_succ, List.set_cons_zero, List.tail_cons]
+          rw [hblk, ite_eq_right hb0, hr1]
+      · have hb0 : b8 = 0 := by
+          have := (at_inj (p := p) (i := 0) (j := 16 * b8) (by omega) (by omega)).mp (by rw [at0]; exact Decidable.of_not_not hq)
+          omega
+        refine ⟨p + off4 (16 * b8), ?_, rfl, rfl⟩
+        rw [hblk, ite_eq_left hb0, hb0, Nat.mul_zero, at0]
+    · rintro vs ⟨m1, c1, f1⟩ ⟨e, rfl, e1, e2⟩
+      obtain rfl : m1 = s.mem := e1
+      obtain rfl : f1 = s.ffi := e2
+      simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+      refine wp_seqI (fun vs s' => vs = [p + Z, p + Z, Z, htail l (hblk l h0 b8) (8 * b8) (l.length / 2 - 8 * b8), p, nw l.length] ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_
+      · refine wp_it (s := ⟨s.mem, c1, s.ffi⟩) (n := l.length / 2 - 8 * b8) (lo := 0) (fun k (r : W) => [p + Z, p + off4 (2 * (8 * b8 + k)), Z, r, p, nw l.length])
+            (fun k r s' => r = htail l (hblk l h0 b8) (8 * b8) k ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) ?_ ?_ ?_ (Nat.zero_le _)
+            (c0 := hblk l h0 b8) ⟨rfl, rfl, rfl⟩ (by rw [Nat.add_zero, show 2 * (8 * b8) = 16 * b8 by omega])
+        · intro k c s' hk
+          refine ⟨_, rfl, c_ne ?_⟩
+          show p + off4 (2 * (8 * b8 + k)) = p + Z ↔ _
+          rw [hZ, at_inj (by omega) (by omega)]; omega
+        · rintro k r s1 hk ⟨hr1, e1, e2⟩
+          have m1 : s1.dec.mem = s.mem := e1
+          simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+          refine wp_ev (a := wd l (8 * b8 + k)) (by rw [m1]; exact hp.rd2 hp8 (by omega)) (wp_pure ⟨htail l (hblk l h0 b8) (8 * b8) (k + 1), ?_, rfl, e1, e2⟩)
+          rw [at8, hr1]; rfl
+        · rintro r s1 ⟨hr1, e1, e2⟩
+          refine ⟨?_, e1, e2⟩
+          rw [hr1, hZ, show 2 * (8 * b8 + (l.length / 2 - 8 * b8)) = 2 * (l.length / 2) by omega]
+      · rintro vs s1 ⟨rfl, e1, e2⟩
+        simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+        have hsz : hsum l = if l.length % 2 = 0 then htail l (hblk l h0 b8) (8 * b8) (l.length / 2 - 8 * b8) else
+          ch1 (htail l (hblk l h0 b8) (8 * b8) (l.length / 2 - 8 * b8)) (nw (l.getD (l.length - 1) 0)) := by rw [hh0, hb8]; rfl
+        refine wp_ite (fun q => wp_pure ⟨?_, e1, e2⟩) fun q => ?_
+        · rw [hz1, hsz, ite_eq_left ((odd_iff hlen).mp q)]; rfl
+        · have hod : l.length % 2 ≠ 0 := fun z => q ((odd_iff hlen).mpr z)
+          refine wp_ev (a := nw (l.getD (l.length - 1) 0)) (by
+            rw [show s1.mem = s.mem from e1, hZ, show 2 * (l.length / 2) = l.length - 1 by omega]; exact hp.rd (get_getD (by omega))) (wp_pure ⟨?_, e1, e2⟩)
+          rw [hz1, hsz, ite_eq_right hod]; rfl
   rintro vs ⟨m1, c1, f1⟩ ⟨rfl, e1, e2⟩
   obtain rfl : m1 = s.mem := e1
   obtain rfl : f1 = s.ffi := e2
@@ -151,15 +216,14 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
   have pwb : 2 ^ (bits - 1) ≤ 2 ^ 24 := Nat.pow_le_pow_right (by decide) (by omega)
   refine wp_ev (a := BitVec.ofNat 64 (OA.load slots)) ((hL.rd _ (k := 24) (by decide) (by decide)).trans (congrArg some hR.desc.d3))
     (wp_ev (a := BitVec.ofNat 64 (2 ^ (bits - 1))) ((hL.rd _ (k := 32) (by decide) (by decide)).trans (congrArg some hR.desc.d4)) (wp_popS ?_))
-  refine wp_seqI (fun vs s' => vs = [bhash l, (z1 ^^^ z1 >>> (29 : Nat)) * 1609587929392839161, p, nw l.length] ∧ SameF s.ffi s'.ffi ∧
+  refine wp_seqI (fun vs s' => vs = [bhash l, Z, (z1 ^^^ z1 >>> (29 : Nat)) * 1609587929392839161, p, nw l.length] ∧ SameF s.ffi s'.ffi ∧
     (∀ q, ¬ T8.Own aB pB 24 q → s'.mem q = s.mem q) ∧ ∃ b nb bits slots, T8.Rep C s'.mem aB pB 24 ib b nb bits slots ∧
       OA.load slots < 2 ^ (bits - 1) ∧ N - 1 = OA.load slots ∧
       ∀ x, (∃ i, 1 ≤ i ∧ i < N ∧ x = bw (bhash (L i)).toNat i) ↔ ∃ j : Nat, slots[j]? = some (some x)) ?_ ?_
   · refine wp_ite (fun _ => ?_) fun q => wp_pure ⟨rfl, .refl _, fun _ _ => rfl, b, nb, bits, slots, hR, ?_, hcnt, hA⟩
     · refine wp_call ((T8.itab_grow_wp (s := St.dec ⟨s.mem, c1, s.ffi⟩) hX hL hR hld hf).imp ?_ fun _ _ _ x => wp_throw x)
-      rintro _ s2 ⟨y1, ⟨sl, y2, y3, y4⟩, y5⟩
-      have hb1 : bits + 1 - 1 = bits := by omega
-      exact wp_pure ⟨rfl, y1, y5, nb, b, bits + 1, sl, y2, by rw [hb1, y3]; omega, hcnt.trans y3.symm, fun x => (hA x).trans (y4 x).symm⟩
+      rintro _ s2 ⟨y1, ⟨B, sl, yB, y2, y3, y4⟩, y5⟩
+      exact wp_pure ⟨rfl, y1, y5, nb, b, B, sl, y2, by rw [y3]; omega, hcnt.trans y3.symm, fun x => (hA x).trans (y4 x).symm⟩
     · have q : ¬ (BitVec.ofNat 64 (2 ^ (bits - 1))).toNat ≤ (BitVec.ofNat 64 (OA.load slots)).toNat := q
       rw [BitVec.toNat_ofNat, BitVec.toNat_ofNat] at q; omega
   clear hR hld hcnt hA pw1 pw2 pw3 pwb q26 q3 qi
@@ -193,9 +257,11 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
     have e := BLA_toNat (o := off i + k) (by omega)
     have := hal (BLA (off i + k))
     exact ⟨(ld32_congr (by omega) (o _ (.inr (.inr (by omega))))).trans y1, y2⟩
-  have hp1' : ArgsAt C m1 p (l.map nw) := hp.congr fun q q1 q2 q3 => ld32_congr q1 (hm1 _ (by
-    rw [List.length_map] at q3
-    have := align8_toNat q; exact pw _ (by omega) (by omega)))
+  have hp1' : Src C m1 p l := hp.congr fun q q1 q2 q3 => ld32_congr q1 (hm1 _ (by
+    have := align8_toNat q
+    rcases hap with hap | hap
+    · exact pw _ (.inl (by omega))
+    · have := congrArg BitVec.toNat hap; exact pw _ (.inr (by omega))))
   have hr1 := hl1.rep
   simp only [List.getD_cons_zero, List.getD_cons_succ]
   have hsh : (BitVec.ofNat 64 (64 - bits)).toNat = 64 - bits := by rw [BitVec.toNat_ofNat]; omega
@@ -205,8 +271,8 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
   obtain ⟨h', hh'⟩ : ∃ h', h' = (z1 ^^^ z1 >>> (29 : Nat)) * 1609587929392839161 := ⟨_, rfl⟩
   rw [← hh']
   -- the word of the number, if it were new
-  have hhl : (bhash l).toNat < 2 ^ 32 := lhash_lt false l
-  have hhi : ∀ i, (bhash (L i)).toNat < 2 ^ 32 := fun i => lhash_lt false (L i)
+  have hhl : (bhash l).toNat < 2 ^ 32 := bhash_lt l
+  have hhi : ∀ i, (bhash (L i)).toNat < 2 ^ 32 := fun i => bhash_lt (L i)
   obtain ⟨x0, hx0⟩ : ∃ x0, x0 = pair (bhash l) (nw N) := ⟨_, rfl⟩
   have nwl : ∀ {i}, i < 2 ^ 32 → (nw i).toNat < 2 ^ 32 := fun {i} hi => by rw [nw_toNat hi]; exact hi
   have bp : ∀ i, i < N → bw (bhash (L i)).toNat i = pair (bhash (L i)) (nw i) := fun i hi => bw_pair (hhi i) (by omega)
@@ -236,9 +302,9 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
       rw [hl.dis j j' j0 j1 j0' j1' (h1.trans h1'.symm)]
   refine wp_popS (wp_seqI (fun vs s' => ∃ j, slots[j]? = some none ∧ OA.put id (T8.home8 bits) slots x0 = slots.set j (some x0) ∧
     (∀ i, 1 ≤ i → i < N → L i ≠ l) ∧
-    vs = [T8.s8 b j, bhash l, h', p, nw l.length] ∧ s'.mem = m1 ∧ s'.ffi = f1) ?_ ?_)
+    vs = [T8.s8 b j, bhash l, Z, h', p, nw l.length] ∧ s'.mem = m1 ∧ s'.ffi = f1) ?_ ?_)
   · have hk0 : (open Classical in if E x0 then x0 else x0) = x0 := by split <;> rfl
-    refine wp_probeC hI x0 (fun j => [T8.s8 b j, bhash l, h', p, nw l.length]) (fun s' => s'.mem = m1 ∧ s'.ffi = f1) ?_ ⟨rfl, rfl⟩
+    refine wp_probeC hI x0 (fun j => [T8.s8 b j, bhash l, Z, h', p, nw l.length]) (fun s' => s'.mem = m1 ∧ s'.ffi = f1) ?_ ⟨rfl, rfl⟩
     rintro j o ⟨m2, c3, f2⟩ ⟨e1, e2⟩ ho hprobe
     obtain rfl : m2 = m1 := e1
     obtain rfl : f2 = f1 := e2
@@ -277,7 +343,7 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
       have sw1 : T8.sw (some (pair (bhash (L i)) (nw i))) = pair (bhash (L i)) (nw i) := rfl
       simp only [List.getD_cons_zero, List.getD_cons_succ, sw1]
       show wp (PM.seqS (if pair (bhash (L i)) (nw i) >>> (32 : Nat) = bhash l then _ else _) _) _ _ _
-      refine wp_seqI (fun vs s' => vs = [pair (bhash (L i)) (nw i), T8.s8 b j, bhash l, h', p, nw l.length] ∧ s'.mem = m2 ∧ s'.ffi = f2 ∧
+      refine wp_seqI (fun vs s' => vs = [pair (bhash (L i)) (nw i), T8.s8 b j, bhash l, Z, h', p, nw l.length] ∧ s'.mem = m2 ∧ s'.ffi = f2 ∧
         L i ≠ l) ?_ ?_
       · refine wp_ite (fun _ => ?_) fun q => wp_pure ⟨rfl, rfl, rfl, fun h1 => q (by rw [yhi, h1])⟩
         show wp (PM.ev (fun s => ld32 C s.mem (138512695296 + (pair (bhash (L i)) (nw i) &&& 4294967295) <<< (4 : Nat) + 8)) _) _ _ _
@@ -295,23 +361,49 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
           show ld64 C m2 (rowB i) = _
           rw [ld64, ite_eq_left (hB.rows _ (by omega) (by omega) (by omega)), hr1.r0 i i0 i1]; rfl) (wp_popS ?_)
         have eL := BLA_toNat (o := off i) (by omega)
-        have ha1 : ArgsAt C m2 (BLA (off i)) ((L i).map nw) := by
-          refine ⟨by omega, by rw [List.length_map]; omega, fun k x hx => ?_⟩
-          rw [List.getElem?_map] at hx
-          obtain ⟨y, hy, rfl⟩ := Option.map_eq_some_iff.mp hx
-          have := (List.getElem?_eq_some_iff.mp hy).1
-          rw [slot4_BLA (by omega)]; exact (hl1.el i i0 i1 k y hy).1
-        refine wp_seqI (fun vs s' => ∃ jj f, vs = [f, jj, BLA (off i), rowB i, nw i, pair (bhash (L i)) (nw i), T8.s8 b j, bhash l, h', p, nw l.length] ∧
-          s'.mem = m2 ∧ s'.ffi = f2 ∧ ((f = 1 ∧ L i = l) ∨ (f = 0 ∧ L i ≠ l))) ?_ ?_
-        · have hmm : ∀ {l1 : List Nat}, L i = l1 → (L i).map nw = l1.map nw := fun e => by rw [e]
-          refine wp_cmp' (f0 := 1) ha1 hp1' (by rw [List.length_map, List.length_map, hle])
-            (fun jj f => [f, jj, BLA (off i), rowB i, nw i, pair (bhash (L i)) (nw i), T8.s8 b j, bhash l, h', p, nw l.length]) rfl
-            (fun jj f s => ?_) (fun jj f => rfl) (fun jj f => rfl) (fun e jj c => ⟨jj, 1, rfl, rfl, rfl, .inl ⟨rfl, map_nw_inj (fun x hx => ?_) h32 e⟩⟩)
-            (fun e jj c => ⟨jj, 0, rfl, rfl, rfl, .inr ⟨rfl, fun e2 => e (hmm e2)⟩⟩)
-          · show some (if jj < nw l.length <<< (2 : Nat) then (1 : W) else 0) = _
-            rw [off4_shl (by omega), List.length_map, hle]
+        have ev := hr1.even i0 (Nat.le_of_lt i1)
+        have ha1 : Src C m2 (BLA (off i)) (L i) := by
+          refine ⟨⟨by omega, by rw [List.length_map]; omega, fun k x hx => ?_⟩, fun x hx => ?_⟩
+          · rw [List.getElem?_map] at hx
+            obtain ⟨y, hy, rfl⟩ := Option.map_eq_some_iff.mp hx
+            have := (List.getElem?_eq_some_iff.mp hy).1
+            rw [slot4_BLA (by omega)]; exact (hl1.el i i0 i1 k y hy).1
           · obtain ⟨k, hk⟩ := List.getElem?_of_mem hx
             exact (hl1.el i i0 i1 k x hk).2
+        refine wp_seqI (fun vs s' => ∃ jj f, vs = [f, jj, BLA (off i), rowB i, nw i, pair (bhash (L i)) (nw i), T8.s8 b j, bhash l, Z, h', p, nw l.length] ∧
+          s'.mem = m2 ∧ s'.ffi = f2 ∧ ((f = 1 ∧ ∀ k, k < l.length / 2 → wd (L i) k = wd l k) ∨ (f = 0 ∧ L i ≠ l))) ?_ ?_
+        · refine wp_it (n := l.length / 2) (lo := 0) (fun k (_ : Unit) => [1, off4 (2 * k), BLA (off i), rowB i, nw i, pair (bhash (L i)) (nw i), T8.s8 b j, bhash l, Z, h', p, nw l.length])
+            (fun k _ s' => s'.mem = m2 ∧ s'.ffi = f2 ∧ ∀ k', k' < k → wd (L i) k' = wd l k') (fun k _ s' hk => ⟨_, rfl, c_lt ?_⟩) ?_ ?_ (Nat.zero_le _)
+            (c0 := ()) ⟨rfl, rfl, fun _ h => absurd h (Nat.not_lt_zero _)⟩ rfl
+          · show (off4 (2 * k)).toNat < Z.toNat ↔ _
+            rw [hZ, off4_toNat (by omega), off4_toNat (by omega)]; omega
+          · rintro k _ s1 hk ⟨e1, e2, hw⟩
+            have m1 : s1.dec.mem = m2 := e1
+            simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
+            refine wp_ev (a := wd (L i) k) (by rw [m1]; exact ha1.rd2 (by omega) (by omega)) (wp_ev (a := wd l k) (by rw [m1]; exact hp1'.rd2 hp8 (by omega)) ?_)
+            refine wp_seqS (wp_ite (fun z => wp_pure ?_) fun z => wp_pure ?_)
+            · exact ⟨_, 0, rfl, e1, e2, .inr ⟨rfl, fun h => z (by rw [h])⟩⟩
+            · refine wp_pure ⟨(), by simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ, off8]; rfl, e1, e2, fun k' hk' => ?_⟩
+              by_cases c : k' = k
+              · rw [c]; exact Decidable.of_not_not z
+              · exact hw k' (by omega)
+          · rintro _ s1 ⟨e1, e2, hw⟩
+            exact ⟨_, 1, rfl, e1, e2, .inl ⟨rfl, hw⟩⟩
+        rintro vs s1 ⟨jj, f, rfl, e1, e2, hor⟩
+        simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
+        refine wp_seqI (fun vs s' => ∃ jj f, vs = [f, jj, BLA (off i), rowB i, nw i, pair (bhash (L i)) (nw i), T8.s8 b j, bhash l, Z, h', p, nw l.length] ∧
+          s'.mem = m2 ∧ s'.ffi = f2 ∧ ((f = 1 ∧ L i = l) ∨ (f = 0 ∧ L i ≠ l))) ?_ ?_
+        · refine wp_ite (fun q => wp_pure ⟨jj, f, rfl, e1, e2, hor.imp (fun h => ⟨h.1, ?_⟩) id⟩) fun q => ?_
+          · exact wd_ext ha1.lim h32 hle (fun k hk => h.2 k (by omega)) fun c => absurd ((odd_iff hlen).mp q) (by omega)
+          · have hod : l.length % 2 ≠ 0 := fun z => q ((odd_iff hlen).mpr z)
+            have hz' : Z = off4 (l.length - 1) := by rw [hZ, show 2 * (l.length / 2) = l.length - 1 by omega]
+            have g1 := ha1.rd (get_getD (l := L i) (i := l.length - 1) (by omega))
+            have g2 := hp1'.rd (get_getD (l := l) (i := l.length - 1) (by omega))
+            refine wp_ev (a := nw ((L i).getD (l.length - 1) 0)) (by rw [show s1.mem = m2 from e1, hz']; exact g1)
+              (wp_ev (a := nw (l.getD (l.length - 1) 0)) (by rw [show s1.mem = m2 from e1, hz']; exact g2) ?_)
+            refine wp_ite (fun z => wp_pure ⟨jj, 0, rfl, e1, e2, .inr ⟨rfl, fun h => z (by rw [h])⟩⟩) fun z => wp_pure ⟨jj, f, rfl, e1, e2, hor.imp (fun h => ⟨h.1, ?_⟩) id⟩
+            exact wd_ext ha1.lim h32 hle (fun k hk => h.2 k (by omega)) fun _ => by
+              rw [hle]; exact nw_inj (Lim.getD ha1.lim _) (Lim.getD h32 _) (Decidable.of_not_not z)
         · rintro vs ⟨m3, c4, f3⟩ ⟨jj, f, rfl, e1, e2, hor⟩
           obtain rfl : m3 = m2 := e1
           obtain rfl : f3 = f2 := e2
@@ -329,8 +421,8 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
         obtain ⟨x1, x2⟩ := T8.s8_next (b := b) (bits := bits) (i := j) (by omega) hj
         refine wp_ev ((hL.rd m3 (k := 16) (by decide) (by decide)).trans (congrArg some hR.desc.d2)) ?_
         refine wp_ite (fun hq => wp_ev ((hL.rd0 m3).trans (congrArg some hR.desc.d0)) (wp_pure ?_)) fun hq => wp_pure ?_
-        · exact ⟨by rw [hR.len]; exact congrArg (fun z => [z, bhash l, h', p, nw l.length]) (x1 hq), ⟨rfl, rfl⟩, _, rfl, hkey⟩
-        · exact ⟨by rw [hR.len]; exact congrArg (fun z => [z, bhash l, h', p, nw l.length]) (x2 hq), ⟨rfl, rfl⟩, _, rfl, hkey⟩
+        · exact ⟨by rw [hR.len]; exact congrArg (fun z => [z, bhash l, Z, h', p, nw l.length]) (x1 hq), ⟨rfl, rfl⟩, _, rfl, hkey⟩
+        · exact ⟨by rw [hR.len]; exact congrArg (fun z => [z, bhash l, Z, h', p, nw l.length]) (x2 hq), ⟨rfl, rfl⟩, _, rfl, hkey⟩
   -- a new row
   rintro vs ⟨m2, c3, f2⟩ ⟨j, hj, hput, hmiss, rfl, e1, e2⟩
   obtain rfl : m2 = m1 := e1
@@ -347,47 +439,85 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
   have h24 : N < 2 ^ 24 := by
     have q0 : ¬ (16777216 : W).toNat ≤ (nw N).toNat := q0
     rw [nw_toNat (by omega), show (16777216 : W).toNat = 16777216 from rfl] at q0; omega
-  have hPn : nw P + nw l.length = nw (P + l.length) := by
-    apply BitVec.eq_of_toNat_eq
-    simp only [nw, BitVec.toNat_add, BitVec.toNat_ofNat]; omega
+  have hPn : nw P + nw l.length = nw (P + l.length) := (BitVec.ofNat_add _ _).symm
   rw [hPn]
   refine wp_ite (fun _ => wp_throw (hX _)) fun q => ?_
-  have hroom : P + l.length ≤ 2 ^ 32 := by
-    have q : ¬ (4294967296 : W).toNat < (nw (P + l.length)).toNat := q
+  have hPe : P % 2 = 0 := by rw [hP]; exact hr1.even hN1 (Nat.le_refl _)
+  obtain ⟨n', hn'⟩ : ∃ n', n' = (l.length + 1) / 2 * 2 := ⟨_, rfl⟩
+  have hroom : P + n' ≤ 2 ^ 32 := by
+    have q : ¬ (4294967296 : W).toNat ≤ (nw (P + l.length)).toNat := q
     rw [nw, BitVec.toNat_ofNat, show (4294967296 : W).toNat = 4294967296 from rfl] at q; omega
   have hLE := BLA_toNat (o := P) (by omega)
   have dP : ∀ q : W, 317827579904 ≤ q.toNat → q.toNat < 317827579904 + 2 ^ 34 → C.dom (align8 q) = true := fun q q1 q2 => by
     have := hal q; exact hB.pool _ (by omega) (by omega) (by omega)
   have dR : ∀ q : W, 138512695296 ≤ q.toNat → q.toNat < 138512695296 + 2 ^ 28 → C.dom (align8 q) = true := fun q q1 q2 => by
     have := hal q; exact hB.rows _ (by omega) (by omega) (by omega)
-  have sl4 : ∀ i, i < l.length → (slot4 (BLA P) i).toNat = 317827579904 + 4 * (P + i) := fun i hi => by
-    rw [slot4_BLA (by omega), BLA_toNat (by omega)]
-  refine wp_popS (wp_seqI (fun vs s' => vs = [nw P, nw N, T8.s8 b j, bhash l, h', p, nw l.length] ∧ s'.ffi = f2 ∧
-    ArgsAt C s'.mem (BLA P) (l.map nw) ∧
-    (∀ q : W, q.toNat % 4 = 0 → (q.toNat < 317827579904 + 4 * P ∨ 317827579904 + 4 * (P + l.length) ≤ q.toNat) → ld32 C s'.mem q = ld32 C m2 q) ∧
-    (∀ q : W, ¬ (317827579904 ≤ q.toNat ∧ q.toNat < 317827579904 + 2 ^ 34) → s'.mem q = m2 q)) (wp_popS ?_) ?_)
-  · refine wp_copy (s := ⟨m2, c3, f2⟩) (d := BLA P) hp1' (fun x hx => ?_) (by omega) (by rw [List.length_map]; omega) (fun i hi => ?_)
-      (.inl (by rw [List.length_map]; omega))
-      (fun jj => [jj, BLA P, nw P, nw N, T8.s8 b j, bhash l, h', p, nw l.length]) (fun jj s => ?_) (fun jj => rfl) ?_
-    · obtain ⟨y, hy, rfl⟩ := List.mem_map.mp hx
-      exact lo32_small (nwl (h32 y hy))
-    · rw [List.length_map] at hi
-      have := sl4 i hi
-      exact dP _ (by omega) (by omega)
-    · show some (if jj < nw l.length <<< (2 : Nat) then (1 : W) else 0) = _
-      rw [off4_shl (by omega), List.length_map]
-    · intro m3 c4 g1 g2 g3
-      rw [List.length_map] at g2 g3
-      refine ⟨rfl, rfl, g1, fun q q1 q2 => g2 q q1 (by omega), fun q hq => g3 q fun i hi e => hq ?_⟩
-      have := sl4 i hi
-      rw [e, hal]; omega
-  rintro vs ⟨m3, c4, f3⟩ ⟨rfl, e3, g1, g2, g3⟩
+  have hSl : Slot C (BLA P) n' := ⟨by omega, by omega, fun a a1 a2 => dP a (by omega) (by omega)⟩
+  have eBP : (317827579904 : W) + nw P <<< (2 : Nat) = BLA P := rfl
+  rw [eBP]
+  refine wp_popS (wp_seqI (fun vs s' => vs = [nw P, nw N, T8.s8 b j, bhash l, Z, h', p, nw l.length] ∧ s'.ffi = f2 ∧ Arr C m2 s'.mem (BLA P) n' l) ?_ ?_)
+  · refine wp_ite (fun hne => ?_) fun heq => ?_
+    · have hap' : p.toNat + 4 * l.length ≤ (BLA P).toNat ∨ (BLA P).toNat + 4 * n' ≤ p.toNat := by
+        rcases hap with hap | hap
+        · omega
+        · exact absurd (by rw [hap, hP]) hne
+      refine wp_popS (wp_seqI (fun vs s' => vs = [Z, BLA P, nw P, nw N, T8.s8 b j, bhash l, Z, h', p, nw l.length] ∧ s'.ffi = f2 ∧
+        Tgt C m2 s'.mem (BLA P) (l.take (2 * (l.length / 2)))) ?_ ?_)
+      · refine wp_it (n := l.length / 2) (lo := 0) (fun k (_ : Unit) => [off4 (2 * k), BLA P, nw P, nw N, T8.s8 b j, bhash l, Z, h', p, nw l.length])
+            (fun k _ s' => s'.ffi = f2 ∧ Tgt C m2 s'.mem (BLA P) (l.take (2 * k))) (fun k _ s' hk => ⟨_, rfl, c_lt ?_⟩) ?_ ?_ (Nat.zero_le _)
+            (c0 := ()) ⟨rfl, .start hSl⟩ rfl
+        · show (off4 (2 * k)).toNat < Z.toNat ↔ _
+          rw [hZ, off4_toNat (by omega), off4_toNat (by omega)]; omega
+        · rintro k _ s1 hk ⟨e2, hT⟩
+          have el : (l.take (2 * k)).length = 2 * k := by rw [List.length_take]; omega
+          simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero]
+          refine wp_ev (a := wd l k) (by exact hT.rdo2 (N := n') hp1' hp8 hSl.al (.inl hap') (by omega) (by omega) (by omega)) ?_
+          obtain ⟨m', g1, g2⟩ := hT.push2 hSl (by omega) (by omega) (wd l k)
+          rw [el] at g1
+          refine wp_upd (m := m') (by exact g1) (wp_pure ⟨(), by rw [off8]; rfl, e2, ?_⟩)
+          have hw := wd_toNat h32 k
+          have w1 := Lim.getD h32 (2 * k); have w2 := Lim.getD h32 (2 * k + 1)
+          rw [show (wd l k).toNat % 2 ^ 32 = l.getD (2 * k) 0 by omega, show (wd l k).toNat / 2 ^ 32 = l.getD (2 * k + 1) 0 by omega] at g2
+          rw [show 2 * (k + 1) = 2 * k + 1 + 1 by omega, List.take_add_one, List.take_add_one, get_getD (l := l) (i := 2 * k) (by omega), get_getD (l := l) (i := 2 * k + 1) (by omega),
+            List.append_assoc]
+          exact g2
+        · rintro _ s1 ⟨e2, hT⟩
+          exact ⟨by rw [hZ], e2, hT⟩
+      · rintro vs s1 ⟨rfl, e2, hT⟩
+        have el : (l.take (2 * (l.length / 2))).length = 2 * (l.length / 2) := by rw [List.length_take]; omega
+        simp only [List.getD_cons_zero, List.getD_cons_succ]
+        refine wp_ite (fun q => wp_pure ⟨rfl, e2, ?_⟩) fun q => ?_
+        · have := (odd_iff hlen).mp q
+          rw [List.take_of_length_le (by omega)] at hT
+          exact hT.arr (by omega)
+        · have hod : l.length % 2 ≠ 0 := fun z => q ((odd_iff hlen).mpr z)
+          have hx := get_getD (l := l) (i := 2 * (l.length / 2)) (by omega)
+          refine wp_ev (a := nw (l.getD (2 * (l.length / 2)) 0)) (by rw [hZ]; exact hT.rdo (N := n') hp1' (.inl hap') (by omega) (by omega) hx) ?_
+          obtain ⟨m', g1, g2⟩ := hT.push hSl (by omega) (nw (l.getD (2 * (l.length / 2)) 0))
+          rw [el, ← hZ] at g1
+          refine wp_upd (m := m') (by exact g1) (wp_pure ⟨rfl, e2, ?_⟩)
+          have hxl := Lim.getD h32 (2 * (l.length / 2))
+          rw [nw_toNat hxl, Nat.mod_eq_of_lt hxl] at g2
+          have e3 : l.take (2 * (l.length / 2)) ++ [l.getD (2 * (l.length / 2)) 0] = l := by
+            have := List.take_add_one (l := l) (i := 2 * (l.length / 2))
+            rw [hx, List.take_of_length_le (by omega)] at this; exact this.symm
+          rw [e3] at g2
+          exact g2.arr (by omega)
+    · obtain rfl : BLA P = p := Decidable.of_not_not heq
+      exact wp_pure ⟨rfl, rfl, hp1', fun _ _ => rfl⟩
+  rintro vs ⟨m3, c4, f3⟩ ⟨rfl, e3, g1, g2⟩
   obtain rfl : f3 = f2 := e3
-  have g1 : ArgsAt C m3 (BLA P) (l.map nw) := g1
-  have g2 : ∀ q : W, q.toNat % 4 = 0 → (q.toNat < 317827579904 + 4 * P ∨ 317827579904 + 4 * (P + l.length) ≤ q.toNat) → ld32 C m3 q = ld32 C m2 q := g2
-  have g3 : ∀ q : W, ¬ (317827579904 ≤ q.toNat ∧ q.toNat < 317827579904 + 2 ^ 34) → m3 q = m2 q := g3
+  have g1 : Src C m3 (BLA P) l := g1
+  have g2 : ∀ q : W, (q.toNat < (BLA P).toNat ∨ (BLA P).toNat + 4 * n' ≤ q.toNat) → m3 q = m2 q := g2
+  have g3 : ∀ q : W, ¬ (317827579904 ≤ q.toNat ∧ q.toNat < 317827579904 + 2 ^ 34) → m3 q = m2 q := fun q hq => g2 q (by omega)
   simp only [List.getD_cons_zero, List.getD_cons_succ]
-  rw [hPn, rBs N (by omega)]
+  have hPn2 : nw P + (nw l.length + 1) >>> (1 : Nat) <<< (1 : Nat) = nw (P + n') := by
+    have e1 : nw l.length + 1 = nw (l.length + 1) := (BitVec.ofNat_add _ _).symm
+    have e2 : nw (l.length + 1) >>> (1 : Nat) <<< (1 : Nat) = nw n' := by
+      apply BitVec.eq_of_toNat_eq
+      rw [BitVec.toNat_shiftLeft, BitVec.toNat_ushiftRight, nw_toNat (by omega), nw_toNat (by omega), Nat.shiftLeft_eq, Nat.shiftRight_eq_div_pow]; omega
+    rw [e1, e2]; exact (BitVec.ofNat_add _ _).symm
+  rw [hPn2, rBs N (by omega)]
   -- the row and the counters
   have p0 := rB N (by omega)
   have p8 := rowB_8 (i := N) h24
@@ -399,7 +529,7 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
   obtain ⟨n2, v1, v2, v3, v4⟩ := st32_frame (C := C) (m := n1) (a := rowB N + 8) (nw l.length) (by omega) (dR _ (by omega) (by omega))
   obtain ⟨n3, w1, w2, w3, w4⟩ := st32_frame (C := C) (m := n2) (a := rowB N + 12) (bhash l) (by omega) (dR _ (by omega) (by omega))
   obtain ⟨n4, z1', z2, z3, z4⟩ := st64_frame (C := C) (m := n3) (a := 68719478032) (nw N + 1) cG1
-  obtain ⟨n5, x1, x2, x3, x4⟩ := st64_frame (C := C) (m := n4) (a := 68719478040) (nw (P + l.length)) cG2
+  obtain ⟨n5, x1, x2, x3, x4⟩ := st64_frame (C := C) (m := n4) (a := 68719478040) (nw (P + n')) cG2
   rw [a88] at v4
   rw [a8c] at w4
   refine wp_upd (m := n1) (by exact u1) (wp_upd (m := n2) (by exact v1) (wp_upd (m := n3) (by exact w1) (wp_upd (m := n4) (by exact z1')
@@ -444,7 +574,8 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
   have stl : ∀ o, o < P → ld32 C m9 (BLA o) = ld32 C m2 (BLA o) := fun o ho => by
     have e := BLA_toNat (o := o) (by omega)
     have := hal (BLA o)
-    rw [ld32_congr (by omega) ((no _ (by omega)).trans (o64 _ (by omega) (by omega) (by omega) (by omega))), g2 _ (by omega) (by omega)]
+    rw [ld32_congr (by omega) ((no _ (by omega)).trans (o64 _ (by omega) (by omega) (by omega) (by omega)))]
+    exact ld32_congr (by omega) (g2 _ (.inl (by omega)))
   show BgPost C N off L keep l s (nw N) ⟨upd1 (upd1 n5 (T8.s8 b j) (bhash l <<< (32 : Nat) ||| nw N)) (aB + 24) (BitVec.ofNat 64 (OA.load slots) + 1), _, _⟩
   rw [hld1, show bhash l <<< (32 : Nat) ||| nw N = x0 from hx0.symm, ← hm9]
   refine ⟨hf1, fun q hq => ?_, .inr ⟨hmiss, rfl, h24, ?_⟩⟩
@@ -452,11 +583,11 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
     simp only [not_or] at hq
     obtain ⟨⟨q1, q2, q3, q4⟩, q5⟩ := hq
     exact ((o9 q q3).trans ((o64 q q1 q2 (by omega) (by omega)).trans (g3 q q4))).trans (hm1 q q3)
-  obtain ⟨off', hof⟩ : ∃ off' : Nat → Nat, off' = fun i => if i = N + 1 then off N + l.length else off i := ⟨_, rfl⟩
+  obtain ⟨off', hof⟩ : ∃ off' : Nat → Nat, off' = fun i => if i = N + 1 then off N + (l.length + 1) / 2 * 2 else off i := ⟨_, rfl⟩
   obtain ⟨L', hL'⟩ : ∃ L' : Nat → List Nat, L' = fun i => if i = N then l else L i := ⟨_, rfl⟩
-  show BigC C m9 (N + 1) (fun i => if i = N + 1 then off N + l.length else off i) (fun i => if i = N then l else L i) keep
+  show BigC C m9 (N + 1) (fun i => if i = N + 1 then off N + (l.length + 1) / 2 * 2 else off i) (fun i => if i = N then l else L i) keep
   rw [← hof, ← hL']
-  have ofN : off' (N + 1) = off N + l.length := by rw [hof]; exact ite_eq_left rfl
+  have ofN : off' (N + 1) = off N + (l.length + 1) / 2 * 2 := by rw [hof]; exact ite_eq_left rfl
   have ofo : ∀ i, i ≤ N → off' i = off i := fun i hi => by rw [hof]; exact ite_eq_right (by omega)
   have LN : L' N = l := by rw [hL']; exact ite_eq_left rfl
   have Lo : ∀ i, i ≠ N → L' i = L i := fun i hi => by rw [hL']; exact ite_eq_right hi
@@ -471,12 +602,12 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
     off1 := by rw [ofo 1 hN1]; exact hr1.off1
     step := fun i i1 i2 => ?_
     pool := by rw [ofN]; omega
-    hlt := fun i i1 i2 => ⟨lhash_lt false _, ?_⟩
+    hlt := fun i i1 i2 => ⟨bhash_lt _, ?_⟩
     r0 := fun i i1 i2 => ?_
     r1 := fun i i1 i2 => ?_
     tab := ⟨ib, b, nb, bits, _, hR7, by omega, by show N + 1 - 1 = _; omega, fun x => ?_⟩ }, fun i i1 i2 k x hx => ?_, fun i i1 i2 => ?_, fun i i' i1 i2 i1' i2' e => ?_⟩
   · rw [no _ (.inl (by decide)), x4 _ (by decide), z2]; exact nw_succ (by omega)
-  · rw [no _ (.inl (by decide)), x2, ofN, hP]; rfl
+  · rw [no _ (.inl (by decide)), x2, ofN, hP, hn']; rfl
   · by_cases e : i = N
     · subst e; rw [ofN, ofo i (Nat.le_refl _), LN]
     · rw [ofo i (by omega), ofo (i + 1) (by omega), Lo i e]; exact hr1.step i i1 (hsm i2 e)
@@ -513,7 +644,7 @@ theorem bg_intern_wp {C : Ctx} {X : MlS → W → St σ → Prop} (hC : Region.D
       have := hal (BLA (P + k))
       refine ⟨?_, h32 x (List.mem_of_getElem? hx)⟩
       rw [ld32_congr (by omega) ((no _ (by omega)).trans (o64 _ (by omega) (by omega) (by omega) (by omega))), ← slot4_BLA (by omega)]
-      exact g1.rd k _ (by rw [List.getElem?_map, hx]; rfl)
+      exact g1.rd hx
     · rw [Lo i e] at hx
       have hk := (List.getElem?_eq_some_iff.mp hx).1
       have := hr1.bnd i1 (hsm i2 e)

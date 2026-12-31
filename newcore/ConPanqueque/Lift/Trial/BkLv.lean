@@ -31,6 +31,8 @@ open ConLeche
 open NM.L2 (State Atoms CTab LitCfg LvlCmp NEnt CtOK absN Bnd recStart QP2)
 open NM.Blk (Des opLv opLv_des)
 
+set_option maxRecDepth 8000
+
 variable {σ : Type} {C : Ctx} {X : MlS → W → St σ → Prop}
 
 section

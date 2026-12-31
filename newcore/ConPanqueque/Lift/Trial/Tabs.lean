@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Trial.CvTie
+import ConPanqueque.Lift.Trial.MTab
 
 /-!
 # Trial: the tables of the engine, together
@@ -18,17 +19,17 @@ variable {σ : Type}
 
 /-! ### The words of the tables, as numbers -/
 
-theorem MemoA.nu {q : W} (h : MemoA q) : (2147483648 ≤ q.toNat ∧ q.toNat < 8589934592) ∨ (313532612608 ≤ q.toNat ∧ q.toNat < 314069483520) ∨ q.toNat = 68719477800 := by
+theorem MemoA.nu {q : W} (h : MemoA q) : (2147483648 ≤ q.toNat ∧ q.toNat < 8589934592) ∨ (313532612608 ≤ q.toNat ∧ q.toNat < 314069483520) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := by
   rcases h with h | h | h
   · exact .inl (by omega)
   · exact .inr (.inl (by omega))
-  · exact .inr (.inr (by rw [h]; rfl))
+  · exact .inr (.inr h)
 theorem AreaCt.nu {q : W} (h : AreaCt q) : 94489280512 ≤ q.toNat ∧ q.toNat < 105226698752 := h
 theorem AreaGnu {q : W} (h : AreaG q) : (68719476784 ≤ q.toNat ∧ q.toNat < 68719477760) ∨ (68719476736 ≤ q.toNat ∧ q.toNat < 68719476752) ∨ (68719477944 ≤ q.toNat ∧ q.toNat < 68719478032) ∨
-  q.toNat = 68719478144 ∨ (68719478160 ≤ q.toNat ∧ q.toNat < 68719480832) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ (68719483072 ≤ q.toNat ∧ q.toNat < 68719483232) ∨
+  q.toNat = 68719478144 ∨ (68719478160 ≤ q.toNat ∧ q.toNat < 68719479296) ∨ (68719479448 ≤ q.toNat ∧ q.toNat < 68719480832) ∨ (68719482112 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ (68719483072 ≤ q.toNat ∧ q.toNat < 68719483232) ∨
   (68719483240 ≤ q.toNat ∧ q.toNat < 68719483408) ∨ (68719483416 ≤ q.toNat ∧ q.toNat < 68719483904) ∨ (68719483968 ≤ q.toNat ∧ q.toNat < 68719484928) ∨
   (69793218560 ≤ q.toNat ∧ q.toNat < 86973087744) ∨ (106300440576 ≤ q.toNat ∧ q.toNat < 126701535232) ∨ (132070244352 ≤ q.toNat ∧ q.toNat < 138512695296) ∨
-  (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
+  (172603998208 ≤ q.toNat ∧ q.toNat < 176901062656) ∨ (179048546304 ≤ q.toNat ∧ q.toNat < 181732900864) ∨ (224145702912 ≤ q.toNat ∧ q.toNat < 265214230528) ∨ (273804165120 ≤ q.toNat ∧ q.toNat < 313532612608) ∨
   (314606354432 ≤ q.toNat ∧ q.toNat < 317827579904) ∨
   (8589934592 ≤ q.toNat ∧ q.toNat < 17179869184) ∨ (34359738368 ≤ q.toNat ∧ q.toNat < 68719476736) ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (98784247808 ≤ q.toNat ∧ q.toNat < 99321118720) := h
 theorem LeqOwn.nu {q : W} (h : LeqOwn q) : q.toNat = 68719477904 ∨ (68719481152 ≤ q.toNat ∧ q.toNat < 68719481216) ∨ (68719481984 ≤ q.toNat ∧ q.toNat < 68719482048) ∨
@@ -248,7 +249,10 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- The tables below the classes. -/
 def tb0 (C : Ctx) (hD : DomL C) (S : SPar) (Lp : Nat → Nat) (Rl : Nat → W) (nn : Nat) (ch : W) (e : List Ent) : RestSvc σ AtA :=
-  ((((((((tyBase C hD ch).withPf.withPr C hD).withFy C hD e).withCh C hD).withSub C hD).withLeq C hD).withCt C S Lp Rl nn).withCfg C S.fe).withMore Lp
+  ((((((((((tyBase C hD ch).withMach C).withPf).withPr C hD).withFy C hD e).withCh C hD).withSub C hD).withLeq C hD).withCt C S Lp Rl nn).withCfg C S.fe).withMore Lp
+
+theorem MIn.withMore' {T : RestSvc σ AtA} (h : MIn C T) : MIn C (T.withMore Lp) :=
+  ⟨fun hj => h.get hj.1, fun hj h1 h2 h3 h4 => ⟨h.put hj.1 h1 h2 h3 h4, hj.2⟩⟩
 
 /-- **The tables of the engine** at the grade `ch`, with the entries `e` pending. -/
 noncomputable def tb (C : Ctx) (hD : DomL C) (S : SPar) (Lp : Nat → Nat) (Rl : Nat → W) (nn : Nat) (slot : Nat → Nat → Nat) (cmp : LvlCmp) (ch : W) (e : List Ent) : RestSvc σ AtA :=
@@ -260,10 +264,10 @@ theorem tb_comm (ch : W) (e : List Ent) (l : List (Nat × Nat)) (c : Lsp) : (((t
   RestSvc.ext' fun _ _ _ _ _ => ⟨fun h => ⟨⟨⟨h.1.1.1, h.1.2⟩, h.2⟩, h.1.1.2⟩, fun h => ⟨⟨⟨h.1.1.1, h.2⟩, h.1.1.2⟩, h.1.2⟩⟩
 
 theorem sipFree_tb (ch : W) (e : List Ent) : SipFree (tb (σ := σ) C hD S Lp Rl nn slot cmp ch e) :=
-  (SipFree.withCls (SipFree.withMore (SipFree.withCfg (SipFree.withCt (SipFree.withLeq (SipFree.withSub (SipFree.withCh (SipFree.withFy (SipFree.withPr (SipFree.withPf sipFree_tyBase))))))))))
+  (SipFree.withCls (SipFree.withMore (SipFree.withCfg (SipFree.withCt (SipFree.withLeq (SipFree.withSub (SipFree.withCh (SipFree.withFy (SipFree.withPr (SipFree.withPf (SipFree.withMach sipFree_tyBase)))))))))))
 
 theorem lspFree_tb (ch : W) (e : List Ent) : LspFree (tb (σ := σ) C hD S Lp Rl nn slot cmp ch e) :=
-  (LspFree.withCls (LspFree.withMore (LspFree.withCfg (LspFree.withCt (LspFree.withLeq (LspFree.withSub (LspFree.withCh (LspFree.withFy (LspFree.withPr (LspFree.withPf lspFree_tyBase))))))))))
+  (LspFree.withCls (LspFree.withMore (LspFree.withCfg (LspFree.withCt (LspFree.withLeq (LspFree.withSub (LspFree.withCh (LspFree.withFy (LspFree.withPr (LspFree.withPf (LspFree.withMach lspFree_tyBase)))))))))))
 
 /-- **The tables of the engine are what conversion asks for**; the index is the stack of pairs under comparison. -/
 theorem cvTabs_of (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s) (hV : EnvN (lvlSvc hctx hD hX slot S)) (hDb : Big.DomB C) (hBl : Blob.DomBl C) (hDs : Big.DomS C)
@@ -276,24 +280,27 @@ theorem cvTabs_of (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp 
   domBl := hBl
   domS := hDs
   grade _ := rfl
-  ty _ := (tyIn_tyBase hD).withPf.withPr.withFy.withCh.withSub.withLeq hD |>.withCt.withCfg.withMore.withCls.withSip
-  leq _ _ _ := (leqIn_withLeq (LeqFree.withSub (LeqFree.withCh (LeqFree.withFy (LeqFree.withPr (LeqFree.withPf (leqFree_tyBase hD _))))))).withCt.withCfg.withMore.withCls.withSip.withLsp
+  ty _ := (tyIn_tyBase hD).withMach.withPf.withPr.withFy.withCh.withSub.withLeq hD |>.withCt.withCfg.withMore.withCls.withSip
+  leq _ _ _ := (leqIn_withLeq (LeqFree.withSub (LeqFree.withCh (LeqFree.withFy (LeqFree.withPr (LeqFree.withPf (LeqFree.withMach (leqFree_tyBase hD _)))))))).withCt.withCfg.withMore.withCls.withSip.withLsp
   ct _ _ _ := fun _ _ _ _ _ h => h.1.1.1.1.1.2
   more _ _ _ := fun h => h.1.1.1.2
   cfg _ _ _ := fun h => h.1.1.1.1.2.toCfgTab
-  probe _ _ _ := fun _ _ _ _ _ _ _ => hXp _
   ar _ _ _ := fun _ _ _ _ _ h => h.1.1.2.ar
   cls _ _ _ := by
     rw [tb_comm]
-    exact clsIn_of hV (((((((((((clsFree_tyBase hD hd _).withPf.withPr hd).withFy hd).withCh hd).withSub hd).withLeq hD hd).withCt hd) |> (clsFree_withCfg · hd)).withMore hd).withSip hd).withLsp hd)
-  pf _ _ _ := (pfIn_withPf pfFree_tyBase).withPr.withFy.withCh.withSub.withLeq.withCt.withCfg.withMore.withCls.withSip.withLsp
-  pr _ _ := (prIn_withPr (PrFree.withPf prFree_tyBase)).withFy.withCh.withSub.withLeq.withCt.withCfg.withMore.withCls.withSip.withLsp
-  fy _ := ((((fyIn_withFy (FyFree.withPr (FyFree.withPf (fyFree_tyBase hD 0)))).withCh.withSub hD).withLeq hD).withCt.withCfg.withMore.withCls).withSip
+    exact clsIn_of hV ((((((((((((clsFree_tyBase hD hd _).withMach hd).withPf.withPr hd).withFy hd).withCh hd).withSub hd).withLeq hD hd).withCt hd) |> (clsFree_withCfg · hd)).withMore hd).withSip hd).withLsp hd)
+  pf _ _ _ := (pfIn_withPf (PfFree.withMach pfFree_tyBase)).withPr.withFy.withCh.withSub.withLeq.withCt.withCfg.withMore.withCls.withSip.withLsp
+  pr _ _ := (prIn_withPr (PrFree.withPf (PrFree.withMach prFree_tyBase))).withFy.withCh.withSub.withLeq.withCt.withCfg.withMore.withCls.withSip.withLsp
+  fy _ := ((((fyIn_withFy (FyFree.withPr (FyFree.withPf (FyFree.withMach (fyFree_tyBase hD 0))))).withCh.withSub hD).withLeq hD).withCt.withCfg.withMore.withCls).withSip
   lsp _ _ := LspFree.withSip (lspFree_tb 0 _)
-  sub _ := (subIn_withSub (SubFree.withCh (SubFree.withFy (SubFree.withPr (SubFree.withPf subFree_tyBase))))).withLeq.withCt.withCfg.withMore.withCls.withSip
-  ch _ := (((((chIn_withCh (ChFree.withFy (ChFree.withPr (ChFree.withPf (chFree_tyBase hD 0))))).withSub hD).withLeq hD).withCt).withCfg.withMore.withCls).withSip
+  sub _ := (subIn_withSub (SubFree.withCh (SubFree.withFy (SubFree.withPr (SubFree.withPf (SubFree.withMach subFree_tyBase)))))).withLeq.withCt.withCfg.withMore.withCls.withSip
+  ch _ := (((((chIn_withCh (ChFree.withFy (ChFree.withPr (ChFree.withPf (ChFree.withMach (chFree_tyBase hD 0)))))).withSub hD).withLeq hD).withCt).withCfg.withMore.withCls).withSip
 
-theorem tb_cheap {e : List Ent} {g m φ I fs} (h : (tb (σ := σ) C hD S Lp Rl nn slot cmp 0 e).J g m φ I fs) : ld64 C m 68719477808 = some 0 := h.1.1.1.1.1.1.1.1.1.1.chp
+theorem tb_cheap {e : List Ent} {g m φ I fs} (h : (tb (σ := σ) C hD S Lp Rl nn slot cmp 0 e).J g m φ I fs) : ld64 C m 68719477808 = some 0 := h.1.1.1.1.1.1.1.1.1.1.1.chp
+
+/-- The engine's tables hold the machine's memory. -/
+theorem mIn_tb (ch : W) (e : List Ent) : MIn C (tb (σ := σ) C hD S Lp Rl nn slot cmp ch e) :=
+  ⟨fun h => h.1.1.1.1.1.1.1.1.1.1.2.now, fun h h1 h2 h3 h4 => (MIn.withCls (MIn.withMore' (MIn.withCfg (MIn.withCt (MIn.withLeq (MIn.withSub (MIn.withCh (MIn.withFy (MIn.withPr (MIn.withPf (mIn_withMach mFree_tyBase))))))))))).put h h1 h2 h3 h4⟩
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.cvTabs_of

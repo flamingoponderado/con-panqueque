@@ -2,6 +2,7 @@
    Maps the program's memory at fixed addresses, maps the input file at INB, and provides the FFI:
      @release(0,0,a,n)     hint: the n bytes at a read zero or are dead (see ffirelease)
      @huge(0,0,a,n)        hint: the n bytes at a are a densely used store (see ffihuge)
+     @huge(d,64,0,0)       the same for the area of the hash table with descriptor d, which has just grown
      @stat(c,id,a,n)       print the n/8 words at a to stderr as "STAT id w0 w1 ..."
      @instr(0,0,a,8)       user-mode instructions executed so far (0 if the counter is unavailable)
      @verdict(0,0,a,40)    print the verdict and exit: a[4] = code, 0 accept (a[0] = records), else reject
@@ -139,12 +140,30 @@ static void thp_start(unsigned long input) {
   struct itimerval it = { { 0, THP_TICK * 1000 }, { 0, THP_TICK * 1000 } }; setitimer(ITIMER_REAL, &it, 0);
 }
 static int thp_on = -1;
+/* the huge pages of [lo, hi) now, contents unchanged: a hash table is read before it is written, and a first read maps the
+   shared page of zeros, which some kernels (6.12) replace by small pages at the first write */
+static void thp_touch(uintptr_t lo, uintptr_t hi) { for (; lo < hi; lo += 2UL << 20) __atomic_fetch_or((unsigned char *)lo, 0, __ATOMIC_RELAXED); }
+static unsigned long in_size;   /* the input's bytes */
+#ifndef MADV_COLLAPSE
+#define MADV_COLLAPSE 25
+#endif
 void ffihuge(unsigned char *c, long clen, unsigned char *a, long alen) {
-  (void)c; (void)clen;
+  /* a table that has grown: its area is named by its descriptor (words 0 and 2); 2 MiB at least */
+  if (clen == 64) { uint64_t *d = (uint64_t *)c; a = (unsigned char *)d[0]; alen = (long)((d[2] - d[0]) | 0x200000UL); }
   if (thp_on < 0) { const char *e = getenv("NM_THP"); thp_on = !(e && e[0] == '0' && !e[1]); }
   if (!thp_on || thp_managed) return;
+  /* (a store is named with its whole room before it is used, a hash table with its size when it has grown to 1 MiB) */
+  /* asked for whether or not the system has free 2 MiB blocks at the moment, so that a run does not depend on it */
   uintptr_t lo = ((uintptr_t)a + 0x1FFFFFUL) & ~0x1FFFFFUL, hi = ((uintptr_t)a + (unsigned long)alen) & ~0x1FFFFFUL;
-  if (lo < hi) madvise((void *)lo, hi - lo, MADV_HUGEPAGE);
+  /* a huge page costs as much as about 50 small ones: for an input below 4 MiB the first 2 MiB of a store stay as
+     main (first2) has them */
+  if ((unsigned long)alen >= (64UL << 20) && in_size < (4UL << 20)) lo += 2UL << 20;
+  if (lo >= hi) return;
+  madvise((void *)lo, hi - lo, MADV_HUGEPAGE);
+  /* a table that has grown is filled at once, and an earlier, smaller size of it had its place at the start of the
+     same area: where small pages are mapped already the kernel gives no huge page by itself, but it exchanges them
+     on request.  The contents stay as they are; a kernel before 6.1 refuses, which changes nothing */
+  if ((unsigned long)alen < (64UL << 20)) { thp_touch(lo, hi); int e = errno; madvise((void *)lo, hi - lo, MADV_COLLAPSE); errno = e; }
 }
 /* NM_ACCT=1 (measurement only): the region stores and tables at the region reset with the largest sum,
    and the permanent stores at exit.  Called from region_reset through @stat id 200. */
@@ -185,16 +204,19 @@ static void acct_exit(void) {
   acct_tabs(b, sizeof b, 0); fputs(b, stderr);
   fprintf(stderr, "ACCT flushes %lu, records %lu\n", cell(0x468), cell(0x460));
 }
+/* the statistics on stderr, on request (each line is a system call or more) */
+static int stat_on(void) { static int on = -1; if (on < 0) on = getenv("NM_ISTAT") != NULL || getenv("NM_STAT") != NULL; return on; }
 void fe_pos_write(void);
 void ffistat(unsigned char *c, long id, unsigned char *a, long alen) {
   (void)c;
   if (id == 200) { if (acct_on < 0) acct_on = getenv("NM_ACCT") != NULL; if (acct_on) acct_region(); return; }
+  if (!stat_on()) return;
   fprintf(stderr, "STAT %ld", id);
   for (long i = 0; i + 8 <= alen; i += 8) { uint64_t v; memcpy(&v, a + i, 8); fprintf(stderr, " %lu", v); }
   fprintf(stderr, "\n");
 }
 static void finish(void) {
-  if (fe_exit_hook) fe_exit_hook();
+  if (fe_exit_hook && stat_on()) fe_exit_hook();
 #ifdef PNK_COUNT
   for (int i = 0; i < pnk_nfun; i++) if (pnk_cnt[i]) fprintf(stderr, "CALLS %s %lu\n", pnk_names[i], pnk_cnt[i]);
 #endif
@@ -208,6 +230,7 @@ static void finish(void) {
       if (n >= 256) fprintf(stderr, "MEMMAP GiB %3lu: %5lu MiB\n", g, n / 256);
     }
   }
+  if (!stat_on()) return;
   fprintf(stderr, "MEM release hints: %lu calls, %lu bytes given back\n", z_calls, z_adv);
   FILE *f = fopen("/proc/self/status", "r"); char l[256];
   if (f) { while (fgets(l, sizeof l, f)) if (!strncmp(l, "VmHWM", 5)) fprintf(stderr, "MEM %s", l); fclose(f); }
@@ -262,6 +285,8 @@ static int pool_on(void) {
     const char *e = getenv("NM_JOBS"); pool_jobs = e ? strtol(e, NULL, 10) : 1;
     if (pool_jobs < 1) pool_jobs = 1;
     if (pool_jobs > POOL_MAX / 4) pool_jobs = POOL_MAX / 4;
+    /* a process costs about a millisecond (its page tables, the stores it writes again): one for each MiB of input */
+    if (!getenv("NM_ALLJOBS")) { long most = *(uint64_t *)GLOB >> 20; if (most < 1) most = 1; if (pool_jobs > most) pool_jobs = most; }
     if ((e = getenv("NM_BLOCK")) && strtol(e, NULL, 10) > 0) pool_block = strtoul(e, NULL, 10);
     if ((e = getenv("NM_DIV"))) pool_div = strtoul(e, NULL, 10);
     if ((e = getenv("NM_MIN"))) pool_min = strtoul(e, NULL, 10);
@@ -379,11 +404,134 @@ void fficlaim(unsigned char *c, long clen, unsigned char *a, long alen) {
    run once more, from the start, with G_RESPELL set (src/51_fe_canon.pk re-spells the whole input first). */
 #define G_RESPELL (GLOB + 0x4C8)
 static char **main_argv;
+/* Is there no hope that another spelling helps line k (counted from 1)?  Only what is certain: the line is not
+   UTF-8, it has half a surrogate pair as an escape, or it is a byte array that is not a string of pairs of
+   lower-case hexadecimal digits.  A wrong yes would refuse a file, never accept one. */
+static int hex4(const unsigned char *p, const unsigned char *e) {
+  int x = 0;
+  if (e - p < 4) return -1;
+  for (int i = 0; i < 4; i++) { int c = p[i], d = c >= '0' && c <= '9' ? c - '0' : (c | 32) >= 'a' && (c | 32) <= 'f' ? (c | 32) - 'a' + 10 : -1; if (d < 0) return -1; x = x * 16 + d; }
+  return x;
+}
+/* the byte array whose line starts at p */
+static int bad_bytes(const unsigned char *p, const unsigned char *e) {
+  static const char ba[] = "{\"byteArrayVal\":";
+  if ((size_t)(e - p) > sizeof ba && !memcmp(p, ba, sizeof ba - 1)) {
+    const unsigned char *q = p + sizeof ba - 1;
+    if (*q == '[' || *q == '{') return 1;
+    if (*q == '"') {
+      unsigned long n = 0; q++;
+      while (q < e && ((*q >= '0' && *q <= '9') || (*q >= 'a' && *q <= 'f'))) { q++; n++; }
+      if (q < e && *q != '\\' && (*q != '"' || n % 2)) return 1;
+    }
+  }
+  return 0;
+}
+/* the text from p to e: not UTF-8, or half a surrogate pair */
+static int bad_text(const unsigned char *p, const unsigned char *e) {
+  while (e - p >= 8) {   /* plain text, eight bytes at a time */
+    uint64_t w; memcpy(&w, p, 8);
+    uint64_t y = w ^ 0x5C5C5C5C5C5C5C5CUL;
+    if ((w | ((y - 0x0101010101010101UL) & ~y)) & 0x8080808080808080UL) break;
+    p += 8;
+  }
+  while (p < e) {
+    if (e - p >= 8) {
+      uint64_t w; memcpy(&w, p, 8);
+      uint64_t y = w ^ 0x5C5C5C5C5C5C5C5CUL;
+      if (!((w | ((y - 0x0101010101010101UL) & ~y)) & 0x8080808080808080UL)) { p += 8; continue; }
+    }
+    unsigned c = *p;
+    if (c == '\\') {
+      if (e - p < 2) return 0;
+      if (p[1] != 'u') { p += 2; continue; }
+      int x = hex4(p + 2, e);
+      if (x < 0) return 0;
+      p += 6;
+      if (x >= 0xDC00 && x < 0xE000) return 1;
+      if (x >= 0xD800 && x < 0xDC00) {
+        if (e - p < 6 || p[0] != '\\' || p[1] != 'u') return 1;
+        int y = hex4(p + 2, e);
+        if (y < 0xDC00 || y >= 0xE000) return 1;
+        p += 6;
+      }
+      continue;
+    }
+    if (c < 0x80) { p++; continue; }
+    int n = c >= 0xC2 && c < 0xE0 ? 1 : c >= 0xE0 && c < 0xF0 ? 2 : c >= 0xF0 && c < 0xF5 ? 3 : 0;
+    if (!n || e - p <= n) return 1;
+    for (int i = 1; i <= n; i++) if ((p[i] & 0xC0) != 0x80) return 1;
+    if ((c == 0xE0 && p[1] < 0xA0) || (c == 0xED && p[1] >= 0xA0) || (c == 0xF0 && p[1] < 0x90) || (c == 0xF4 && p[1] >= 0x90)) return 1;
+    p += n + 1;
+  }
+  return 0;
+}
+static int hopeless(unsigned long k) {
+  const unsigned char *p = (const unsigned char *)INB, *end = p + in_size, *e;
+  if (!k) return 0;
+  while (--k) { p = memchr(p, '\n', (size_t)(end - p)); if (!p) return 0; p++; }
+  e = memchr(p, '\n', (size_t)(end - p)); if (!e) e = end;
+  return bad_bytes(p, e) || bad_text(p, e);
+}
+/* the same for a whole small input, before the program is started */
+static int hopeless_input(void) {
+  const unsigned char *b = (const unsigned char *)INB, *end = b + in_size, *p = b;
+  if (in_size > (1UL << 20)) return 0;
+  if (bad_text(b, end)) return 1;
+  static const char t[] = "\n{\"byteArrayVal\":";
+  while ((p = memmem(p, (size_t)(end - p), t, sizeof t - 1))) {
+    const unsigned char *e = memchr(p + 1, '\n', (size_t)(end - p - 1)); if (!e) e = end;
+    if (bad_bytes(p + 1, e)) return 1;
+    p++;
+  }
+  return 0;
+}
+/* is the start of a small input not spelled as lean4export does (sorted keys)?  Then the text is re-spelled in the
+   first run already; a wrong answer costs time only */
+#ifndef RESPELL_ALL
+#define RESPELL_ALL 16384
+#endif
+static int other_spelling(void) {
+  static const char *const w[] = {"{\"inductive\":{\"types\"", "{\"def\":{\"name\"", "{\"thm\":{\"name\"", "{\"axiom\":{\"name\"", "{\"opaque\":{\"name\""};
+  unsigned long n = in_size < 16384 ? in_size : 16384;
+  if (in_size > (1UL << 20)) return 0;
+  if (in_size < RESPELL_ALL) return 1;   /* so short that re-spelling costs less than a second run would */
+  for (size_t i = 0; i < sizeof w / sizeof *w; i++) if (memmem((void *)INB, n, w[i], strlen(w[i]))) return 1;
+  const char *p = (const char *)INB, *end = p + n;
+  while ((p = memmem(p, (size_t)(end - p), "{\"ie\":", 6))) {
+    p += 6; while (p < end && *p >= '0' && *p <= '9') p++;
+    if (end - p > 4 && p[0] == ',' && p[1] == '"' && (p[2] == 'a' || p[2] == 'b' || p[2] == 'c' || p[2] == 'f')) return 1;
+  }
+  return 0;
+}
 static void respell(const uint64_t *v) {
-  if (v[4] != 15 || getenv("NM_RESPELL")) return;
+  if (v[4] != 15 || getenv("NM_RESPELL") || hopeless(v[3])) return;
   setenv("NM_RESPELL", "1", 1);
   execv("/proc/self/exe", main_argv);
   unsetenv("NM_RESPELL");
+}
+/* The pins' text is only used to accept a definition of one of the pinned operations, and the program declines
+   (code 17) when no pin set fits it.  A small input that does not seem to define one is therefore run with
+   PIN_STUB, one empty pin set, and if it is declined it is run once more, from the start, with the pin file. */
+static int pin_part;   /* 1: the program was given PIN_STUB, 2: a part of the pin file (PIN_PARTS), 3: PIN_LIGHT, 0: the whole file */
+#define G_PN_WANT 300648006136UL   /* the program met a set that fits but has no proofs (src/74_pin4_gate.pk) */
+static int pin_has;    /* the operations of pin_w whose pins the program was given */
+static const char *const pin_w[] = {"div", "mod", "gcd", "land", "lor", "xor", "shiftLeft", "shiftRight", "utf8EncodeChar"};
+/* could the text have the name of a pinned operation whose pins were not given, in any spelling? */
+static int pin_named(void) {
+  if (memmem((void *)INB, in_size, "\\u", 2)) return 1;
+  for (size_t i = 0; i < sizeof pin_w / sizeof *pin_w; i++) if (!(pin_has >> i & 1)) {
+    char t[64]; int k = snprintf(t, sizeof t, "\"%s\"", pin_w[i]);
+    if (memmem((void *)INB, in_size, t, (size_t)k)) return 1;
+  }
+  return 0;
+}
+static void repin(const uint64_t *v) {
+  if (v[4] != 17 || !pin_part) return;
+  if (pin_part == 3) { if (!*(volatile uint64_t *)G_PN_WANT) return; }   /* no set would have fit with its proofs either */
+  else if (!pin_named()) return;
+  setenv("NM_FULLPINS", "1", 1);
+  execv("/proc/self/exe", main_argv);
 }
 static int say(const uint64_t *v) {
   long code = (long)v[4]; int r = 1;
@@ -399,8 +547,8 @@ void ffiverdict(unsigned char *c, long clen, unsigned char *a, long alen) {
   uint64_t v[5] = {0, 0, 0, 0, 1}; (void)c; (void)clen;
   if (alen == 40) memcpy(v, a, 40);
   if (getenv("NM_WALK")) { pool_stat("end"); finish(); exit(3); }
-  if (!pool_sh) { respell(v); finish(); exit(say(v)); }
-  if (!pool_me && !pool_spawned) { pool_kill(); respell(v); finish(); exit(say(v)); }   /* the input was not read to its end */
+  if (!pool_sh) { respell(v); repin(v); finish(); exit(say(v)); }
+  if (!pool_me && !pool_spawned) { pool_kill(); respell(v); repin(v); finish(); exit(say(v)); }   /* the input was not read to its end */
   if (v[4] != 0) {   /* note the failure; the position is the one last claimed */
     struct pool_fail *f = &pool_sh->f[pool_me]; unsigned long pos = pool_k ? pool_k - 1 : 0, old = pool_sh->failed;
     f->pos = pos; f->code = v[4]; f->rec = v[0]; f->line = v[3]; __atomic_store_n(&f->set, 1, __ATOMIC_SEQ_CST);
@@ -411,6 +559,7 @@ void ffiverdict(unsigned char *c, long clen, unsigned char *a, long alen) {
   pool_reap(1);
   struct pool_fail *first = NULL;
   for (int j = 0; j < POOL_MAX; j++) { struct pool_fail *f = &pool_sh->f[j]; if (f->set && (!first || f->pos < first->pos)) first = f; }
+  if (first) { uint64_t w[5] = {0, 0, 0, 0, first->code}; if (!pool_bad) repin(w); }
   finish();
   if (first) { v[0] = first->rec; v[3] = first->line; v[4] = first->code; exit(say(v)); }
   if (pool_bad) { printf("nm-pancake: abnormal stop: a worker process ended without a verdict\n"); fflush(stdout); exit(3); }
@@ -459,12 +608,70 @@ static void map_aux(const char *env, const char *name) {
   close(fd);
 }
 
+static const char PIN_STUB[] =
+  "{\"in\":1,\"str\":{\"pre\":0,\"str\":\"tc\"}}\n{\"ie\":0,\"sort\":0}\n"
+  "{\"opaque\":{\"all\":[1],\"isUnsafe\":false,\"levelParams\":[],\"name\":1,\"type\":0,\"value\":0}}\n";
+/* is a constant defined whose name ends in one of the pinned operations' names?  (a wrong no: code 17, then repin) */
+/* which of pin_w are defined, as a mask (0: nothing pinned is; PIN_ALL: not known).
+   One pass over the names, one more for each that matches */
+#define PIN_ALL 0x1FF
+static int pins_needed(unsigned long n) {
+  const char *b = (const char *)INB, *e = b + n; int need = 0;
+  if (n > (4UL << 20) || getenv("NM_FULLPINS")) return PIN_ALL;
+  static const char t[] = "\"str\":\"";
+  for (const char *p = b; (p = memmem(p, (size_t)(e - p), t, sizeof t - 1)); ) {
+    const char *w = p + sizeof t - 1; int i = -1;
+    for (int k = 0; k < (int)(sizeof pin_w / sizeof *pin_w); k++) {
+      size_t m = strlen(pin_w[k]);
+      if (*w == *pin_w[k] && (size_t)(e - w) > m && w[m] == '"' && !memcmp(w, pin_w[k], m)) { i = k; break; }
+    }
+    if (i >= 0) {
+      if (!(need >> i & 1)) {
+        const char *l = p; while (l > b && l[-1] != '\n') l--;
+        if (p - l < 7 || memcmp(l, "{\"in\":", 6)) return PIN_ALL;   /* another spelling */
+        char d[64]; int m = snprintf(d, sizeof d, "\"name\":%lu,\"", strtoul(l + 6, NULL, 10));
+        for (const char *q = p; (q = memmem(q, (size_t)(e - q), d, (size_t)m)); q += m)
+          if (e - q <= m + 2 || memcmp(q + m, "us\"", 3)) { need |= 1 << i; break; }   /* not in {"const":{"name":N,"us":..}} */
+      }
+    }
+    p = w;
+  }
+  return need;
+}
+/* the parts of the pin file (tools/pin_subset.py), beside it, the smallest first: the first one that has all that is
+   needed is taken; one that is missing is not used */
+static const struct { int has; const char *name; } PIN_PARTS[] = {
+  {0x0C0, "-shift"}, {0x004, "-gcd"}, {0x002, "-mod"}, {0x003, "-divmod"}, {0x008, "-land"}, {0x010, "-lor"},
+  {0x020, "-xor"}, {0x103, "-divmodstr"}};
+static int pin_file(const char *part) {
+  char path[4096]; const char *w = getenv("NM_PINS"); size_t n = w ? strlen(w) : 0;
+  if (n < 7 || n > 4000 || strcmp(w + n - 7, ".ndjson")) return 0;
+  snprintf(path, sizeof path, "%.*s%s.ndjson", (int)(n - 7), w, part);
+  int fd = open(path, O_RDONLY); struct stat st;
+  if (fd < 0) return 0;
+  int ok = fstat(fd, &st) == 0 && S_ISREG(st.st_mode) && st.st_size > 0 && (unsigned long)st.st_size + 4096 <= AUXLIM
+    && mmap((void *)AUXT, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0) == (void *)AUXT;
+  close(fd);
+  if (ok) *(uint64_t *)(GLOB + 0x800) = (uint64_t)st.st_size;
+  return ok;
+}
+static int pin_map(int need) {
+  size_t k = 0; while (k < sizeof PIN_PARTS / sizeof *PIN_PARTS && (need & ~PIN_PARTS[k].has)) k++;
+  if (k == sizeof PIN_PARTS / sizeof *PIN_PARTS || !pin_file(PIN_PARTS[k].name)) return 0;
+  pin_has = PIN_PARTS[k].has; return 1;
+}
+/* A small input: every set, but without the proofs (tools/pin_subset.py +SLOTS).  Few small inputs define the operations
+   as the pins do; for one that does (G_PN_WANT) the program is run once more with the proofs */
+#define PIN_LIGHT "-light"
+#define SMALL_IN 65536
+
 int main(int argc, char **argv) {
   main_argv = argv;
   unsigned long end = MEM_END_DEFAULT;
   /* What the compiler's theorem asks for: the program's memory is the heap that is handed to it, and the
      stack follows it.  The first page is for the words that cake_main writes at the start of the heap. */
   unsigned long stack = (getenv("PNK_STACK_MIB") ? strtoul(getenv("PNK_STACK_MIB"), 0, 10) : 4096) << 20, lo0 = MEM_LO - 4096;
+  stack += 256UL << 10;   /* (see the huge pages below) */
   char *m = mmap((void *)lo0, end - lo0 + stack, PROT_READ | PROT_WRITE,
                  MAP_PRIVATE | MAP_ANONYMOUS | MAP_NORESERVE | MAP_FIXED_NOREPLACE, -1, 0);
   if (m != (char *)lo0) {
@@ -486,18 +693,51 @@ int main(int argc, char **argv) {
       unsigned long lo = ((unsigned long)(dlo * 512.0 + 0.999)) << 21, hi = ((unsigned long)(dhi * 512.0)) << 21;
       if (hi > lo && hi <= end) madvise((void *)lo, hi - lo, MADV_HUGEPAGE);
       t = *e == ',' ? e + 1 : 0; } }
-  /* the hash table of the persistent nodes (NHCB, 2 GiB at 99 GiB): filled densely from its start and read at
-     random, like the stores of @huge */
-  { const char *t = getenv("NM_THP"); if (!(t && t[0] == '0' && !t[1]) && !thp_managed) madvise((void *)(99UL << 30), 2UL << 30, MADV_HUGEPAGE); }
   int fd = argc > 1 ? open(argv[1], O_RDONLY) : 0;
   struct stat st;
   if (fd < 0 || fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) { fprintf(stderr, "usage: %s export.ndjson\n", argv[0]); return 3; }
   if ((unsigned long)st.st_size + 4096 > IN_MAX) { fprintf(stderr, "input too large\n"); return 3; }
   thp_start((unsigned long)st.st_size);
+  /* the hash table of the persistent nodes (NHCB, 2 GiB at 99 GiB): filled densely from its start and read at
+     random, like the stores of @huge */
+  { const char *t = getenv("NM_THP"); if (!(t && t[0] == '0' && !t[1]) && !thp_managed) { unsigned long sk = st.st_size < (512L << 10) ? 4UL << 20 : 0;   /* (a small input has few nodes) */
+    madvise((void *)((99UL << 30) + sk), (2UL << 30) - sk, MADV_HUGEPAGE);
+    /* the pool of the large numbers behind its first 4 MiB: few inputs come so far, and those write it from end to end */
+    if (end >= (312UL << 30)) madvise((void *)((296UL << 30) + (4UL << 20)), (16UL << 30) - (4UL << 20), MADV_HUGEPAGE); } }
+  /* the cells of the head machine (4 GiB at 247 GiB, src/12_red_m.pk) are written from the start on and dropped all at
+     once; the stack is used from its end down.  The first 256 KiB of both are on small pages, for the inputs that
+     need no more (the cells begin 256 KiB before the second 2 MiB of their room); the rest on huge ones */
+  { const char *t = getenv("NM_THP");
+    if (!(t && t[0] == '0' && !t[1]) && !thp_managed) {
+      madvise((void *)((247UL << 30) + (2UL << 20)), (4UL << 30) - (2UL << 20), MADV_HUGEPAGE);
+      madvise((void *)(end + (2UL << 20)), (stack & ~0x1FFFFFUL) - (2UL << 20), MADV_HUGEPAGE);   /* (its lowest word is written at the start) */
+      /* the first 2 MiB of these are written by every input with something to check: the rows of the values (4 GiB,
+         2 GiB), the frames' rows (134), the tables of the values, frames and memo rows and these rows (2 GiB apart
+         from 169 GiB on, 258 MiB behind their start) */
+      static const unsigned first2[] = {2 * 512, 4 * 512, 134 * 512, 169 * 512 + 129, 171 * 512 + 129, 173 * 512 + 129, 175 * 512 + 129};
+      for (size_t i = 0; i < sizeof first2 / sizeof *first2; i++) {
+        unsigned long a = (unsigned long)first2[i] << 21;
+        madvise((void *)a, 2UL << 20, MADV_HUGEPAGE);
+        if (i >= 3 && i < 6) thp_touch(a, a + 1);
+      }
+      /* larger inputs: the spines and the nodes' hash table; from 1 MiB on also the rows of the nodes and of the
+         input's numbers for them */
+      static const unsigned char full[] = {32, 99, 131, 133};
+      if (st.st_size >= 65536) for (size_t i = 0; i < (st.st_size >= (1L << 20) ? sizeof full : 2); i++) madvise((void *)((unsigned long)full[i] << 30), 2UL << 20, MADV_HUGEPAGE);
+      /* (one process: 2 MiB of the hash table hold the nodes of about 1 MiB of input; before a fork they would be copied) */
+      if (st.st_size >= (512L << 10) && st.st_size < (2L << 20)) thp_touch(99UL << 30, (99UL << 30) + (st.st_size >= (1L << 20) ? 4UL << 20 : 1));
+    } }
   if (st.st_size > 0 && mmap((void *)INB, (size_t)st.st_size, PROT_READ | PROT_WRITE, MAP_PRIVATE | MAP_FIXED, fd, 0) != (void *)INB) { perror("mmap input"); return 3; }
   *(uint64_t *)GLOB = (uint64_t)st.st_size;
+  in_size = (unsigned long)st.st_size;
+  if (hopeless_input()) { printf("nm-pancake: rejected: the input is not JSON text (UTF-8) with strings of whole characters and lower-case hexadecimal byte arrays\n"); return 1; }
+  if (!getenv("NM_RESPELL") && other_spelling()) setenv("NM_RESPELL", "1", 1);
   *(uint64_t *)G_RESPELL = getenv("NM_RESPELL") != NULL;
-  map_aux("NM_PINS", "pins.ndjson");
+  int need = pins_needed((unsigned long)st.st_size);
+  if (need == 0) { pin_part = 1; memcpy((void *)AUXT, PIN_STUB, sizeof PIN_STUB - 1); *(uint64_t *)(GLOB + 0x800) = sizeof PIN_STUB - 1; }
+  else if (st.st_size < SMALL_IN && !getenv("NM_FULLPINS") && pin_file(PIN_LIGHT)) pin_part = 3;
+  else if (pin_map(need)) pin_part = 2;
+  else map_aux("NM_PINS", "pins.ndjson");
   if (getenv("NM_ISTAT")) perf_init();   /* the instruction split (two reads of the counter per record) only on request */
   pool_stat("start");
   cml_heap = m; cml_stack = (void *)end; cml_stackend = (void *)(end + stack);

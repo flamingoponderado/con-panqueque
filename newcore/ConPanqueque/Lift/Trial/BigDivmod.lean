@@ -212,6 +212,7 @@ structure DHyp (C : Ctx) (m : W → W) (pa pb pq pr : W) (a b : List Nat) (kq kr
   hqr : kq ≠ kr
   eq : pq.toNat = SA kq
   er : pr.toNat = SA kr
+  a8 : pa.toNat % 8 = 0
   hpa : pa.toNat + 4 * a.length ≤ 68719478096 ∨ 68719478128 ≤ pa.toNat
   aa : ∀ k, k = 0 ∨ k = 1 ∨ k = kq ∨ k = kr → Ap k pa a.length
   ab : ∀ k, k = 0 ∨ k = 1 ∨ k = kq ∨ k = kr → Ap k pb b.length
@@ -333,7 +334,7 @@ theorem bg_divmod_raw_wp (hC : Region.Dom C) (hD : DomS C) {s : St σ} {pa pb pq
     rw [← hm6]
     have hP : RemP C a b pr m6 := by rw [hm6, f5]; exact ⟨R, sR.rn (.inr rBig) _, tR, rn_self _ _, lR', vR'⟩
     have ha6 : Src C m6 pa a := by rw [hm6, f5]; exact (hA4.out hrs H.ha ((H.aa kr (by simp)).apt er)).rn H.hpa _
-    refine wp_call ((bg_shr_raw_wp (s := St.dec ⟨m6, _, _⟩) (sh := k) hqs ha6 (by omega) (by omega) (by decide) ((H.aa kq (by simp)).apt eq)).imp ?_ fun _ _ _ x => wp_throw x)
+    refine wp_call ((bg_shr_raw_wp (s := St.dec ⟨m6, _, _⟩) (sh := k) hqs ha6 (by omega) (by omega) (by decide) H.a8 ((H.aa kq (by simp)).apt eq)).imp ?_ fun _ _ _ x => wp_throw x)
     rintro w s7 ⟨d1, out, n, hA7, d2, rfl, d3, d4, d5⟩
     obtain ⟨sq, lq⟩ := hA7.toSrc d3
     refine wp_pure ⟨d1.trans f6, fun q hq => ?_, ⟨out.take n, sq, d5, by rw [lq], by omega, by rw [d4, hbv]⟩, hP.keep hqs hA7.same rqA qBig⟩
@@ -482,7 +483,7 @@ theorem bg_divmod_raw_wp (hC : Region.Dom C) (hD : DomS C) {s : St σ} {pa pb pq
       have lu := h.lu; have lq := h.lq
       rw [lv] at lq
       have ltb : (O'.take b.length).length = b.length := by rw [List.length_take]; omega
-      have sr := bg_shr_raw_wp (X := X) (s := s7.dec) (sh := sh) (pr := pr) hrs (h.su.take b.length) (by omega) (by omega) (by decide) ((Ap.slot (j := 0) (n := (O'.take b.length).length) rfl (by omega) (by omega)).apt er)
+      have sr := bg_shr_raw_wp (X := X) (s := s7.dec) (sh := sh) (pr := pr) hrs (h.su.take b.length) (by omega) (by omega) (by decide) (by decide) ((Ap.slot (j := 0) (n := (O'.take b.length).length) rfl (by omega) (by omega)).apt er)
       rw [ltb] at sr
       refine wp_call (sr.imp ?_ fun _ _ _ x => wp_throw x)
       rintro w s8 ⟨d1, o8, n8, hA8, d2, rfl, d3, d4, d5⟩

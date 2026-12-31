@@ -70,7 +70,15 @@ theorem FInv.installL (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s 
   obtain ⟨r1, z1, z2, z3, z4⟩ := h.rul
   have hc0 : (fs.ct c).kind = 0 := by rw [h.ct.kind c, hcname, hfr]; rfl
   obtain ⟨hk0, hp⟩ := EPre.installedG (envN_of hA) h.pre hφ h.inj.name h.tbl0 h.tok hcn c00 hq hm hcl hrw hE0 (rowOf.lps.trans hlps) hE2 hE3 hE4
-    (fun _ T np nf nl e => z4 T c np nf nl e hc0) hcfg2
+    (fun _ T np nf nl e => z4 T c np nf nl e hc0) hcfg2 fun q => by
+      have q : natLitStored env = true := (CtOK'.natLit h.ct).symm.trans q
+      refine hcfg1.natLit.trans ?_
+      have k : ∀ n, (env.find? n).isSome = true → ((env.consC ci).find? n).isSome = true := fun n hn => by
+        rw [show (env.consC ci).find? n = if ci.name = n then some ci else env.find? n from Env.find?_cons]; split
+        · rfl
+        · exact hn
+      simp only [natLitStored, Bool.and_eq_true] at q ⊢
+      exact ⟨⟨k _ q.1.1, k _ q.1.2⟩, k _ q.2⟩
   refine ⟨S.add pl (xs.map fs.atoms.name) s'.mem, updN Lp c pl, feSt (updN fs.ct c E) cfg' a' fs, ?_, rfl, hq.more.ext.name, fun _ _ x => .inl x, fun j hj => by
     obtain ⟨cells, hp0, -⟩ := h.pre.far
     obtain ⟨e, he⟩ : ∃ e, fs.nodes[j]? = some e := ⟨_, Array.getElem?_eq_getElem (by rw [hp0.evm.nod.sz]; exact hj)⟩

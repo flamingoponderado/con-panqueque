@@ -107,17 +107,14 @@ theorem nm_ctx_wp (hA : DomAll C) (hcmp : cmp.OK) (hz0 : ∀ (a b : Atoms) (l : 
   refine wp_retS (wp_seqS (wp_call ((boundary_wp hA hz0 h.dec hl hinj hst).imp ?_ fun _ _ _ q => wp_throw q)))
   rintro _ s1 ⟨r1, fs0, I0, ty0, r2, r8, r3, r4, r5, r6, r7⟩
   refine wp_pure ?_
-  refine wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide)))
-    (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) ?_))))
-  generalize hm : upd1 (upd1 (upd1 (upd1 (upd1 s1.mem 68719477760 143881404416) 68719477808 0) 68719477800 18446744073709551615) 68719477848 0) 68719477928 0 = m
+  refine wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) ?_)))))))
+  generalize hm : upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 (upd1 s1.mem 68719477760 143881404416) 68719477808 0) 68719479336 65536) 68719479344 0) 68719479352 512) 68719479328 18446744073709551615) 68719477848 0) 68719477928 0 = m
   have hp := r7 ⟨m, s1.clock, s1.ffi⟩ 143881404416 ⟨0, fun _ => 0⟩ ⟨by decide, by decide, by decide⟩ (.refl _) (fun q q1 q2 => by
       show m q = _
-      rw [← hm, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne]
-      · intro x; subst x; exact q1 (.inl rfl)
+      rw [← hm, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne, upd1_ne]
+      · intro x; subst x; exact q1 (by unfold Few; decide)
       · exact q2
-      · intro x; subst x; exact q1 (.inr (.inl rfl))
-      · intro x; subst x; exact q1 (.inr (.inr (.inl rfl)))
-      · intro x; subst x; exact q1 (.inr (.inr (.inr (.inr (.inr rfl)))))) (by rw [← hm]; rfl) (by rw [← hm]; rfl) (by rw [← hm]; rfl) (by rw [← hm]; rfl) (by rw [← hm]; rfl) rfl
+      all_goals intro x; subst x; exact q1 (by unfold Few; decide)) (by rw [← hm]; rfl) (by rw [← hm]; rfl) (by rw [← hm]; rfl) (by rw [← hm]; rfl) rfl
   clear r7
   -- the memory of the front end, between two points of the engine
   have feE : ∀ {S1 : SPar} {c1 c2 : Lsp} {t1 t2 : Gh} {b1 b2 : W} {x1 x2 : St σ} {J1 J2 : IdMap} {g1 g2 : State},

@@ -342,17 +342,17 @@ theorem convUStepS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
 /-! ## Same-head spines -/
 
 /-- **The heads of two spines** (`headOk`). -/
-def headOkS (cv : CvS σ) (h h' : Val) : M σ Bool :=
+def headOkS (pj : Name → Nat → Val → Val → M σ Bool) (h h' : Val) : M σ Bool :=
   if h = h' then pure true
   else
     match h, h' with
     | .const c us, .const c' us' => pure (decide (c = c') && Level.isEquivList us us')
-    | .proj s i x, .proj s' i' x' => if s = s' ∧ i = i' then cv x x' none else pure false
+    | .proj s i x, .proj s' i' x' => if s = s' ∧ i = i' then pj s i x x' else pure false
     | _, _ => pure false
 
-theorem headOkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : CvS σ}
-    (hcv : TCvFnS m d I cv) {h h' : Val} (hh : h.GoodAt env d) (hh' : h'.GoodAt env d) :
-    Triple I (headOkS cv h h') fun r => r = true → ConvAt m.M d h.rb h'.rb := by
+theorem headOkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {pj : Name → Nat → Val → Val → M σ Bool} (hpj : PjFnS m d I pj) {h h' : Val} (hh : h.GoodAt env d) (hh' : h'.GoodAt env d) :
+    Triple I (headOkS pj h h') fun r => r = true → ConvAt m.M d h.rb h'.rb := by
   unfold headOkS
   split
   · rename_i he
@@ -369,10 +369,7 @@ theorem headOkS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {cv : C
       split
       · rename_i hsi
         obtain ⟨rfl, rfl⟩ := hsi
-        refine (hcv.conv (proj_good_inv hh) (proj_good_inv hh')).mono fun r hr hk => ?_
-        have hx := hr hk
-        simp only [Val.rb]
-        exact fun φ => DefEq.proj_sound (hx φ)
+        exact hpj _ _ _ _ (proj_good_inv hh) (proj_good_inv hh')
       · exact Triple.pure fun hk => nomatch hk
     · exact Triple.pure fun hk => nomatch hk
 
@@ -510,35 +507,64 @@ theorem headTyS_fn {env : Env} {m : EnvModel V env} {I : σ → Prop} {inf : Val
       SpSem.baseIO (ht.1 φ) (Val.neutTag_rb (r := .proj s i subj) rfl) hc, ht.2⟩
   · exact hinf.hd h hh
 
+/-- One pair of arguments that is told (`0`: none) is compared before the others: at a recursor
+its major, whose difference decides the rest.  Only the answer `false` has a consequence. -/
+def firstArgS (pk : M σ Nat) (cv : CvS σ) (as bs : List Val) : M σ Bool :=
+  pk >>= fun c =>
+    match c with
+    | 0 => pure true
+    | j + 1 =>
+      match as[j]?, bs[j]? with
+      | some p, some q => cv p q none
+      | _, _ => pure true
+
+theorem firstArgS_spec {env : Env} (m : EnvModel V env) {I : σ → Prop} {pk : M σ Nat}
+    (hpk : Triple I pk fun _ => True) {cv : CvS σ} (hcv : TCvFnS m d I cv) {as bs : List Val}
+    (ha : Goods env d as) (hb : Goods env d bs) :
+    Triple I (firstArgS pk cv as bs) fun r => r = true → True := by
+  unfold firstArgS
+  refine Triple.bind hpk fun c _ => ?_
+  split
+  · exact Triple.pure fun _ => trivial
+  · split
+    · rename_i p q hp hq
+      exact (hcv.conv (ha p (List.mem_of_getElem? hp)) (hb q (List.mem_of_getElem? hq))).mono
+        fun _ _ _ => trivial
+    · exact Triple.pure fun _ => trivial
+
 /-- **`args_conv` on two applications** (`appRule`).  An error of `inf` is an error. -/
-def appRuleS (rc : Expr → Frame → M σ Unit)
+def appRuleS (pk : M σ Nat) (pj : Name → Nat → Val → Val → M σ Bool) (rc : Expr → Frame → M σ Unit)
     (cv : CvS σ) (wh : Val → M σ Val) (inf : Val → M σ TVal) (a b : Val) :
     M σ Bool :=
   match a, b with
   | .app h as, .app h' bs =>
     if as.length = bs.length then
-      andThenS (headOkS cv h h')
-        (do
-          let T ← inf h
-          match T with
-          | .val t => spineTS rc cv wh t as bs
-          | _ => convArgsS cv as bs)
+      andThenS (headOkS pj h h')
+        (andThenS (firstArgS pk cv as bs)
+          (do
+            let T ← inf h
+            match T with
+            | .val t => spineTS rc cv wh t as bs
+            | _ => convArgsS cv as bs))
     else pure false
   | _, _ => pure false
 
 theorem appRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {pk : M σ Nat} (hpk : Triple I pk fun _ => True)
+    {pj : Name → Nat → Val → Val → M σ Bool} (hpj : PjFnS m d I pj)
     {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv : CvS σ}
     {wh : Val → M σ Val} {inf : Val → M σ TVal} (hcv : TCvFnS m d I cv)
     (hwh : RedFnS m d I wh) (hinf : HdFnS m d I inf) {a b : Val} (ha : a.GoodAt env d)
     (hb : b.GoodAt env d) :
-    Triple I (appRuleS rc cv wh inf a b) fun r => r = true → ConvAt m.M d a.rb b.rb := by
+    Triple I (appRuleS pk pj rc cv wh inf a b) fun r => r = true → ConvAt m.M d a.rb b.rb := by
   unfold appRuleS
   split
   · rename_i hd as hd' bs
     obtain ⟨hhd, has⟩ := app_good_inv ha
     obtain ⟨hhd', hbs⟩ := app_good_inv hb
     split
-    · refine andThenS_true (headOkS_sound m hcv hhd hhd') fun hhead => ?_
+    · refine andThenS_true (headOkS_sound m hpj hhd hhd') fun hhead => ?_
+      refine andThenS_true (firstArgS_spec m hpk hcv has hbs) fun _ => ?_
       rw [Val.rb, Val.rb]
       refine Triple.bind (hinf hd hhd) fun T hT => ?_
       split
@@ -549,6 +575,120 @@ theorem appRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
       · exact convArgsS_sound m hcv as bs _ _ has hbs hhead
     · exact Triple.pure fun h => nomatch h
   · exact Triple.pure fun h => nomatch h
+
+/-! ## Two projections of the same field -/
+
+/-- **`cv_proj`** (`14_cv.pk`): the field `i` of the structures `a₀` and `b₀` of `s`.  They are
+reduced, and unfolded in turn as often as is told, the side that is told; they may come out the
+same, or be equal by the rule of applications.  Then the fields themselves are compared, where
+both reduce, and otherwise the two structures as they were. -/
+def projLoopS (pk : M σ Nat) (env : Env) (wc unf : Val → M σ Val) (app : Val → Val → M σ Bool)
+    (cv : CvS σ) (s : Name) (i : Nat) (a₀ b₀ : Val) : Nat → Val → Val → M σ Bool
+  | n, a, b =>
+    wc a >>= fun a₁ => wc b >>= fun b₁ =>
+      if a₁ = b₁ then pure true
+      else
+        match n with
+        | 0 =>
+          match projRed env s i a₁ with
+          | none => cv a₀ b₀ none
+          | some x =>
+            match projRed env s i b₁ with
+            | none => cv a₀ b₀ none
+            | some y => cv x y none
+        | n + 1 =>
+          orElseS (tryS pk (app a₁ b₁))
+            (pk >>= fun c =>
+              (if c = 1 then pure a₁ else unf a₁) >>= fun a₂ =>
+                (if c = 0 then pure b₁ else unf b₁) >>= fun b₂ =>
+                  projLoopS pk env wc unf app cv s i a₀ b₀ n a₂ b₂)
+
+def projRuleS (pk : M σ Nat) (env : Env) (wc unf : Val → M σ Val) (app : Val → Val → M σ Bool)
+    (cv : CvS σ) (s : Name) (i : Nat) (a b : Val) : M σ Bool :=
+  pk >>= fun n => projLoopS pk env wc unf app cv s i a b n a b
+
+theorem projLoopS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+    {I : σ → Prop} {pk : M σ Nat} (hpk : Triple I pk fun _ => True) {wc unf : Val → M σ Val}
+    (hwc : RedFnS m d I wc) (hunf : RedFnS m d I unf) {app : Val → Val → M σ Bool}
+    (happ : ∀ a b, a.GoodAt env d → b.GoodAt env d →
+      Triple I (app a b) fun r => r = true → ConvAt m.M d a.rb b.rb)
+    {cv : CvS σ} (hcv : TCvFnS m d I cv) {s : Name} {i : Nat} {a₀ b₀ : Val}
+    (ha₀ : a₀.GoodAt env d) (hb₀ : b₀.GoodAt env d) :
+    ∀ (n : Nat) (a b : Val), a.GoodAt env d → b.GoodAt env d → RedAt m.M d a₀.rb a.rb →
+      RedAt m.M d b₀.rb b.rb →
+      Triple I (projLoopS pk env wc unf app cv s i a₀ b₀ n a b) fun r => r = true →
+        ConvAt m.M d (Val.proj s i a₀).rb (Val.proj s i b₀).rb := by
+  have last : Triple I (cv a₀ b₀ none) fun r => r = true →
+      ConvAt m.M d (Val.proj s i a₀).rb (Val.proj s i b₀).rb := by
+    refine (hcv.conv ha₀ hb₀).mono fun r hr hk => ?_
+    have hx := hr hk
+    simp only [Val.rb]
+    exact fun φ => DefEq.proj_sound (hx φ)
+  intro n
+  induction n with
+  | zero =>
+    intro a b ha hb hra hrb
+    rw [projLoopS]
+    refine Triple.bind (hwc a ha) fun a₁ ⟨ha1, haG⟩ => ?_
+    refine Triple.bind (hwc b hb) fun b₁ ⟨hb1, hbG⟩ => ?_
+    have ra := (hra.trans ha1).proj s i
+    have rb := (hrb.trans hb1).proj s i
+    split
+    · rename_i he
+      subst he
+      exact Triple.pure fun _ => (TcAt.red ra rb (A := none) fun φ => DefEq.refl_sound : TcAt _ _ _ _ none)
+    · dsimp only
+      cases hx : projRed env s i a₁ with
+      | none => exact last
+      | some x =>
+        cases hy : projRed env s i b₁ with
+        | none => exact last
+        | some y =>
+          obtain ⟨hx1, hxG⟩ := projRed_sound m hin haG hx
+          obtain ⟨hy1, hyG⟩ := projRed_sound m hin hbG hy
+          exact (hcv.conv hxG hyG).mono fun r hr hk =>
+            (TcAt.red (ra.trans hx1) (rb.trans hy1) (A := none) (hr hk) : TcAt _ _ _ _ none)
+  | succ n ih =>
+    intro a b ha hb hra hrb
+    rw [projLoopS]
+    refine Triple.bind (hwc a ha) fun a₁ ⟨ha1, haG⟩ => ?_
+    refine Triple.bind (hwc b hb) fun b₁ ⟨hb1, hbG⟩ => ?_
+    have ra := (hra.trans ha1).proj s i
+    have rb := (hrb.trans hb1).proj s i
+    split
+    · rename_i he
+      subst he
+      exact Triple.pure fun _ => (TcAt.red ra rb (A := none) fun φ => DefEq.refl_sound : TcAt _ _ _ _ none)
+    · refine orElseS_true (tryS_spec hpk ((happ a₁ b₁ haG hbG).mono fun r hr hk => ?_)) ?_
+      · have hx := hr hk
+        refine (TcAt.red ra rb (A := none) ?_ : TcAt _ _ _ _ none)
+        exact fun φ => DefEq.proj_sound (hx φ)
+      · refine Triple.bind hpk fun c _ => ?_
+        have ua : Triple I (if c = 1 then pure a₁ else unf a₁) fun y =>
+            RedAt m.M d a₁.rb y.rb ∧ y.GoodAt env d := by
+          split
+          · exact Triple.pure ⟨redAt_refl _ _ _, haG⟩
+          · exact hunf a₁ haG
+        have ub : Triple I (if c = 0 then pure b₁ else unf b₁) fun y =>
+            RedAt m.M d b₁.rb y.rb ∧ y.GoodAt env d := by
+          split
+          · exact Triple.pure ⟨redAt_refl _ _ _, hbG⟩
+          · exact hunf b₁ hbG
+        refine Triple.bind ua fun a₂ ⟨ha2, haG2⟩ => ?_
+        refine Triple.bind ub fun b₂ ⟨hb2, hbG2⟩ => ?_
+        exact ih a₂ b₂ haG2 hbG2 ((hra.trans ha1).trans ha2) ((hrb.trans hb1).trans hb2)
+
+theorem projRuleS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInputs m φ)
+    {I : σ → Prop} {pk : M σ Nat} (hpk : Triple I pk fun _ => True) {wc unf : Val → M σ Val}
+    (hwc : RedFnS m d I wc) (hunf : RedFnS m d I unf) {app : Val → Val → M σ Bool}
+    (happ : ∀ a b, a.GoodAt env d → b.GoodAt env d →
+      Triple I (app a b) fun r => r = true → ConvAt m.M d a.rb b.rb)
+    {cv : CvS σ} (hcv : TCvFnS m d I cv) :
+    PjFnS m d I (projRuleS pk env wc unf app cv) := by
+  intro s i a b ha hb
+  unfold projRuleS
+  exact Triple.bind hpk fun n _ => projLoopS_sound m hin hpk hwc hunf happ hcv ha hb n a b ha hb
+    (redAt_refl _ _ _) (redAt_refl _ _ _)
 
 /-! ## `Nat` literals against constructor forms (L5) -/
 
@@ -629,6 +769,53 @@ theorem unfoldS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
   refine Triple.bind (hunf v hv) fun r' hr' => ?_
   exact (hwc r' hr'.2).mono fun r hr => ⟨hr'.1.trans hr.1, hr.2⟩
 
+/-- A side is unfolded as many times as is told. -/
+def unfoldNS (uw : Val → M σ Val) : Nat → Val → M σ Val
+  | 0, v => pure v
+  | n + 1, v => uw v >>= unfoldNS uw n
+
+theorem unfoldNS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {uw : Val → M σ Val}
+    (huw : RedFnS m d I uw) : ∀ n, RedFnS m d I (unfoldNS uw n)
+  | 0 => fun v hv => Triple.pure ⟨redAt_refl _ _ _, hv⟩
+  | n + 1 => fun v hv => by
+    rw [unfoldNS]
+    refine Triple.bind (huw v hv) fun r hr => ?_
+    exact (unfoldNS_sound m huw n r hr.2).mono fun r' hr' => ⟨hr.1.trans hr'.1, hr'.2⟩
+
+/-- **Do the two sides meet** after as many unfoldings of each as is told?  (`cv_low`: the lower
+side unfolds to the other one; two applications with a constructor among their arguments: both
+once.) -/
+def meetS (pk : M σ Nat) (uw : Val → M σ Val) (a b : Val) : M σ Bool :=
+  pk >>= fun j => pk >>= fun k =>
+    unfoldNS uw j a >>= fun a' => unfoldNS uw k b >>= fun b' => pure (decide (a' = b'))
+
+theorem meetS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {pk : M σ Nat}
+    (hpk : Triple I pk fun _ => True) {uw : Val → M σ Val} (huw : RedFnS m d I uw) {a b : Val}
+    (ha : a.GoodAt env d) (hb : b.GoodAt env d) (A : Option Expr) :
+    Triple I (meetS pk uw a b) fun r => r = true → TcAt m.M d a.rb b.rb A := by
+  unfold meetS
+  refine Triple.bind hpk fun j _ => Triple.bind hpk fun k _ => ?_
+  refine Triple.bind (unfoldNS_sound m huw j a ha) fun a' ha' => ?_
+  refine Triple.bind (unfoldNS_sound m huw k b hb) fun b' hb' => ?_
+  refine Triple.pure fun h => ?_
+  have h := of_decide_eq_true h
+  subst h
+  exact TcAt.red ha'.1 hb'.1 (ConvAt.tc (fun φ => DefEq.refl_sound) _)
+
+/-- One unfolding, or all the way (`whnf`), as is told. -/
+def goS (pk : M σ Nat) (uw wh : Val → M σ Val) (v : Val) : M σ Val :=
+  pk >>= fun c => if c = 0 then uw v else wh v
+
+theorem goS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop} {pk : M σ Nat}
+    (hpk : Triple I pk fun _ => True) {uw wh : Val → M σ Val} (huw : RedFnS m d I uw)
+    (hwh : RedFnS m d I wh) : RedFnS m d I (goS pk uw wh) := by
+  intro v hv
+  unfold goS
+  refine Triple.bind hpk fun c _ => ?_
+  split
+  · exact huw v hv
+  · exact hwh v hv
+
 /-- **`one_sided`** (`oneSided`).  `none`: nothing changed.  At a string literal the constructor
 form is returned as built (`str_lit_of_list`, `14_cv.pk`: no `whnf_core` of it). -/
 def oneSidedS (env : Env) (wcf : Val → M σ Val) (s u : Val) : M σ (Option Val) :=
@@ -695,134 +882,139 @@ theorem etaRuleS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
   · exact lamRuleS_sound m hrc hcv hcu hwh hap ha hb hA
   · exact Triple.pure fun h => nomatch h
 
-/-- **The stuck phase** (`stuckStep`). -/
-def stuckStepS (rc : Expr → Frame → M σ Unit)
-    (cv : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ) (wh wcf : Val → M σ Val)
+/-- **The last rules**: the arguments of two applications, λ-η by tags, the rest (`moreStepS`). -/
+def endStepS (pk : M σ Nat) (pj : Name → Nat → Val → Val → M σ Bool) (rc : Expr → Frame → M σ Unit)
+    (cv : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ) (wh : Val → M σ Val)
     (ap : Val → List Val → M σ Val) (inf : Val → M σ TVal) (a b : Val)
     (A : Option Val) : M σ Bool :=
-  orElseS (headOkS cv a b)
+  orElseS (appRuleS pk pj rc cv wh inf a b) (orElseS (etaRuleS rc cv cu wh ap a b A) (more a b A))
+
+theorem endStepS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
+    {pk : M σ Nat} (hpk : Triple I pk fun _ => True)
+    {pj : Name → Nat → Val → Val → M σ Bool} (hpj : PjFnS m d I pj)
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv more : CvS σ}
+    {cu : Val → Val → M σ Bool} {wh : Val → M σ Val}
+    {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
+    (hcv : ∀ d, TCvFnS m d I cv) (hcu : UFnS m d I cu) (hmore : TCvFnS m d I more)
+    (hwh : ∀ d, RedFnS m d I wh) (hap : ∀ d, AppFnS m d I ap)
+    (hinf : HdFnS m d I inf) : TCvFnS m d I (endStepS pk pj rc cv cu more wh ap inf) := by
+  intro a b A ha hb hA
+  unfold endStepS
+  refine orElseS_true
+    ((appRuleS_sound m hpk hpj hrc (hcv d) (hwh d) hinf ha hb).mono fun r hr h => (hr h).tc _) ?_
+  exact orElseS_true (etaRuleS_sound m hrc hcv hcu hwh hap a b A ha hb hA)
+    (hmore a b A ha hb hA)
+
+/-- **The stuck phase** (`stuckStep`). -/
+def stuckStepS (pj : Name → Nat → Val → Val → M σ Bool) (cv fin : CvS σ) (wcf : Val → M σ Val)
+    (a b : Val) (A : Option Val) : M σ Bool :=
+  orElseS (headOkS pj a b)
     (do
       let a₂ ← wcf a
       let b₂ ← wcf b
-      if a₂ = a ∧ b₂ = b then
-        orElseS (appRuleS rc cv wh inf a b) (orElseS (etaRuleS rc cv cu wh ap a b A) (more a b A))
+      if a₂ = a ∧ b₂ = b then fin a b A
       else cv a₂ b₂ A)
 
 theorem stuckStepS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
-    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv more : CvS σ}
-    {cu : Val → Val → M σ Bool} {wh wcf : Val → M σ Val}
-    {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
-    (hcv : ∀ d, TCvFnS m d I cv) (hcu : UFnS m d I cu) (hmore : TCvFnS m d I more)
-    (hwh : ∀ d, RedFnS m d I wh) (hwcf : RedFnS m d I wcf) (hap : ∀ d, AppFnS m d I ap)
-    (hinf : HdFnS m d I inf) : TCvFnS m d I (stuckStepS rc cv cu more wh wcf ap inf) := by
+    {pj : Name → Nat → Val → Val → M σ Bool} (hpj : PjFnS m d I pj) {cv fin : CvS σ}
+    {wcf : Val → M σ Val} (hcv : TCvFnS m d I cv) (hfin : TCvFnS m d I fin)
+    (hwcf : RedFnS m d I wcf) : TCvFnS m d I (stuckStepS pj cv fin wcf) := by
   intro a b A ha hb hA
   unfold stuckStepS
-  refine orElseS_true ((headOkS_sound m (hcv d) ha hb).mono fun r hr h => (hr h).tc _) ?_
+  refine orElseS_true ((headOkS_sound m hpj ha hb).mono fun r hr h => (hr h).tc _) ?_
   refine Triple.bind (hwcf a ha) fun a₂ ha₂ => ?_
   obtain ⟨hra, haG⟩ := ha₂
   refine Triple.bind (hwcf b hb) fun b₂ hb₂ => ?_
   obtain ⟨hrb, hbG⟩ := hb₂
   split
-  · refine orElseS_true
-      ((appRuleS_sound m hrc (hcv d) (hwh d) hinf ha hb).mono fun r hr h => (hr h).tc _) ?_
-    exact orElseS_true (etaRuleS_sound m hrc hcv hcu hwh hap a b A ha hb hA)
-      (hmore a b A ha hb hA)
-  · exact (hcv d a₂ b₂ A haG hbG hA).mono fun r hr h => TcAt.red hra hrb (hr h)
+  · exact hfin a b A ha hb hA
+  · exact (hcv a₂ b₂ A haG hbG hA).mono fun r hr h => TcAt.red hra hrb (hr h)
 
 /-! ## Lazy δ -/
 
-/-- **L7** (`deltaPhase`).  At one constant on both sides the same-head attempt runs outright
-when the constant has a regular hint and through `pr` (the knot's budgeted probe) at an
-abbreviation; the memo-free machine has the regular case only. -/
-def deltaPhaseS (rc : Expr → Frame → M σ Unit)
-    (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ)
-    (wh wc wcf unf : Val → M σ Val) (ap : Val → List Val → M σ Val)
-    (inf : Val → M σ TVal) (pr : M σ Bool → M σ Bool) (a b : Val) (A : Option Val) : M σ Bool :=
+/-- **L7** (`deltaPhase`).  Where one side alone unfolds it may be reduced all the way (`goS`);
+where both do, they may meet (`meetS`); at one constant on both sides the arguments are compared
+before the unfolding. -/
+def deltaPhaseS (pk : M σ Nat) (env : Env) (loop stuck : CvS σ) (app : Val → Val → M σ Bool)
+    (wh wc wcf unf : Val → M σ Val) (a b : Val) (A : Option Val) : M σ Bool :=
   match unfoldable env a, unfoldable env b with
-  | none, none => stuckStepS rc cv cu more wh wcf ap inf a b A
+  | none, none => stuck a b A
   | some _, none => do
     let o ← oneSidedS env wcf b a
     match o with
     | some b₂ => loop a b₂ A
     | none => do
-      let a₂ ← unfoldS unf wc a
+      let a₂ ← goS pk (unfoldS unf wc) wh a
       loop a₂ b A
   | none, some _ => do
     let o ← oneSidedS env wcf a b
     match o with
     | some a₂ => loop a₂ b A
     | none => do
-      let b₂ ← unfoldS unf wc b
+      let b₂ ← goS pk (unfoldS unf wc) wh b
       loop a b₂ A
-  | some (ra, reg, ca), some (rb, _, cb) =>
-    if rankGt ra rb then do
-      let a₂ ← unfoldS unf wc a
-      loop a₂ b A
-    else if rankGt rb ra then do
-      let b₂ ← unfoldS unf wc b
-      loop a b₂ A
-    else
-      orElseS
-        (if ca = cb then
-          (if reg = true then appRuleS rc cv wh inf a b else pr (appRuleS rc cv wh inf a b))
-        else pure false)
-        (do
-          let a₂ ← unfoldS unf wc a
-          let b₂ ← unfoldS unf wc b
-          loop a₂ b₂ A)
+  | some (ra, _, ca), some (rb, _, cb) =>
+    orElseS (meetS pk (unfoldS unf wc) a b)
+      (if rankGt ra rb then do
+        let a₂ ← unfoldS unf wc a
+        loop a₂ b A
+      else if rankGt rb ra then do
+        let b₂ ← unfoldS unf wc b
+        loop a b₂ A
+      else
+        orElseS (if ca = cb then app a b else pure false)
+          (do
+            let a₂ ← unfoldS unf wc a
+            let b₂ ← unfoldS unf wc b
+            loop a₂ b₂ A))
 
 theorem deltaPhaseS_sound {env : Env} (m : EnvModel V env) {I : σ → Prop}
-    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc)
-    {cv loop more : CvS σ} {cu : Val → Val → M σ Bool} {wh wc wcf unf : Val → M σ Val}
-    {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
-    (hcv : ∀ d, TCvFnS m d I cv) (hloop : TCvFnS m d I loop) (hcu : UFnS m d I cu)
-    (hmore : TCvFnS m d I more) (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
-    (hwcf : RedFnS m d I wcf) (hunf0 : RedFnS m d I unf) (hap : ∀ d, AppFnS m d I ap)
-    (hinf : HdFnS m d I inf)
-    {pr : M σ Bool → M σ Bool}
-    (hpr : ∀ (c : M σ Bool) (Q : Prop), Triple I c (fun r => r = true → Q) →
-      Triple I (pr c) fun r => r = true → Q) :
-    TCvFnS m d I (deltaPhaseS rc env cv loop cu more wh wc wcf unf ap inf pr) := by
+    {pk : M σ Nat} (hpk : Triple I pk fun _ => True) {loop stuck : CvS σ}
+    {app : Val → Val → M σ Bool} {wh wc wcf unf : Val → M σ Val}
+    (hloop : TCvFnS m d I loop) (hstuck : TCvFnS m d I stuck)
+    (happ : ∀ a b, a.GoodAt env d → b.GoodAt env d →
+      Triple I (app a b) fun r => r = true → ConvAt m.M d a.rb b.rb)
+    (hwh : RedFnS m d I wh) (hwc : RedFnS m d I wc) (hwcf : RedFnS m d I wcf)
+    (hunf0 : RedFnS m d I unf) :
+    TCvFnS m d I (deltaPhaseS pk env loop stuck app wh wc wcf unf) := by
   intro a b A ha hb hA
   have hunf := unfoldS_sound (env := env) m hunf0 hwc
-  have left : Triple I (unfoldS unf wc a >>= fun a₂ => loop a₂ b A) fun r => r = true →
-      TcAt m.M d a.rb b.rb (A.map Val.rb) := by
-    refine Triple.bind (hunf a ha) fun a₂ h₂ => ?_
+  have hgo := goS_sound m hpk hunf hwh
+  have left : ∀ {f : Val → M σ Val}, RedFnS m d I f → Triple I (f a >>= fun a₂ => loop a₂ b A)
+      fun r => r = true → TcAt m.M d a.rb b.rb (A.map Val.rb) := fun hf => by
+    refine Triple.bind (hf a ha) fun a₂ h₂ => ?_
     exact (hloop a₂ b A h₂.2 hb hA).mono fun r hr hl =>
       TcAt.red h₂.1 (redAt_refl _ _ _) (hr hl)
-  have right : Triple I (unfoldS unf wc b >>= fun b₂ => loop a b₂ A) fun r => r = true →
-      TcAt m.M d a.rb b.rb (A.map Val.rb) := by
-    refine Triple.bind (hunf b hb) fun b₂ h₂ => ?_
+  have right : ∀ {f : Val → M σ Val}, RedFnS m d I f → Triple I (f b >>= fun b₂ => loop a b₂ A)
+      fun r => r = true → TcAt m.M d a.rb b.rb (A.map Val.rb) := fun hf => by
+    refine Triple.bind (hf b hb) fun b₂ h₂ => ?_
     exact (hloop a b₂ A ha h₂.2 hA).mono fun r hr hl =>
       TcAt.red (redAt_refl _ _ _) h₂.1 (hr hl)
   unfold deltaPhaseS
   split
-  · exact stuckStepS_sound m hrc hcv hcu hmore hwh hwcf hap hinf a b A ha hb hA
+  · exact hstuck a b A ha hb hA
   · refine Triple.bind (oneSidedS_sound m hwcf hb) fun o ho => ?_
     split
     · rename_i b₂
       obtain ⟨hr, hG⟩ := ho b₂ rfl
       exact (hloop a b₂ A ha hG hA).mono fun r hr' hl =>
         TcAt.red (redAt_refl _ _ _) hr (hr' hl)
-    · exact left
+    · exact left hgo
   · refine Triple.bind (oneSidedS_sound m hwcf ha) fun o ho => ?_
     split
     · rename_i a₂
       obtain ⟨hr, hG⟩ := ho a₂ rfl
       exact (hloop a₂ b A hG hb hA).mono fun r hr' hl =>
         TcAt.red hr (redAt_refl _ _ _) (hr' hl)
-    · exact right
-  · split
-    · exact left
+    · exact right hgo
+  · refine orElseS_true (meetS_sound m hpk hunf ha hb _) ?_
+    split
+    · exact left hunf
     · split
-      · exact right
+      · exact right hunf
       · refine orElseS_true ?_ ?_
-        · have happ := (appRuleS_sound m hrc (hcv d) (hwh d) hinf ha hb).mono
-            fun r hr (h : r = true) => (hr h).tc (A.map Val.rb)
-          split
-          · split
-            · exact happ
-            · exact hpr _ _ happ
+        · split
+          · exact (happ a b ha hb).mono fun r hr (h : r = true) => (hr h).tc (A.map Val.rb)
           · exact Triple.pure fun h => nomatch h
         · refine Triple.bind (hunf a ha) fun a₂ ha₂ => ?_
           refine Triple.bind (hunf b hb) fun b₂ hb₂ => ?_
@@ -844,18 +1036,22 @@ theorem natStepS_sound {env : Env} (m : EnvModel V env) (hin : ∀ φ, RulesInpu
   · exact Triple.pure fun _ h => nomatch h
 
 /-- **One round of `lazy_delta`** (`lazyStep`).  `nat` is the `Nat` literal step of a side
-(`natStepS` on a closed side; the knot adds the budgeted probe on an open side); its second
-argument is the OTHER side (the probe's literal gate reads its tag).  `rnd` is run once per round of two
-different sides; at its `false` (a used-up budget) the round answers `false`. -/
-def lazyStepS (rc : Expr → Frame → M σ Unit)
-    (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (more : CvS σ)
+(`natStepS` on a closed side); its second argument is the OTHER side.  Two choices are asked for
+at the start of a round of two different sides: whether to stop (the answer is `false`: a budget
+is used up), and whether to go to the last rules at once (two applications whose
+heads do not unfold). -/
+def lazyStepS (pk : M σ Nat) (rc : Expr → Frame → M σ Unit)
+    (env : Env) (cv loop : CvS σ) (cu : Val → Val → M σ Bool) (fin stuck : CvS σ)
+    (app : Val → Val → M σ Bool)
     (wh wc wcf unf : Val → M σ Val) (ap : Val → List Val → M σ Val)
-    (inf : Val → M σ TVal) (nat : Val → Val → M σ (Option Val)) (pr : M σ Bool → M σ Bool)
-    (rnd : M σ Bool) (a b : Val) (A : Option Val) : M σ Bool :=
+    (nat : Val → Val → M σ (Option Val)) (a b : Val) (A : Option Val) : M σ Bool :=
   if a = b then pure true
   else
-    rnd >>= fun go =>
-    if go = false then pure false
+    pk >>= fun stop =>
+    if stop ≠ 0 then pure false
+    else
+    pk >>= fun e =>
+    if e ≠ 0 then fin a b A
     else
     match a, b with
     | .sort u, .sort v => pure (Level.isEquiv u v)
@@ -878,34 +1074,35 @@ def lazyStepS (rc : Expr → Frame → M σ Unit)
           | some b₂ => do
             let b₃ ← wc b₂
             loop a b₃ A
-          | none => deltaPhaseS rc env cv loop cu more wh wc wcf unf ap inf pr a b A
+          | none => deltaPhaseS pk env loop stuck app wh wc wcf unf a b A
 
 theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesInputs m φ)
-    {I : σ → Prop}
-    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv loop more : CvS σ}
-    {cu : Val → Val → M σ Bool}
-    {wh wc wcf unf : Val → M σ Val} {ap : Val → List Val → M σ Val} {inf : Val → M σ TVal}
+    {I : σ → Prop} {pk : M σ Nat} (hpk : Triple I pk fun _ => True)
+    {rc : Expr → Frame → M σ Unit} (hrc : RecFnS env I rc) {cv loop fin stuck : CvS σ}
+    {cu : Val → Val → M σ Bool} {app : Val → Val → M σ Bool}
+    {wh wc wcf unf : Val → M σ Val} {ap : Val → List Val → M σ Val}
     (hcv : ∀ d, TCvFnS m d I cv) (hloop : TCvFnS m d I loop) (hcu : UFnS m d I cu)
-    (hmore : TCvFnS m d I more) (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
+    (hfin : TCvFnS m d I fin) (hstuck : TCvFnS m d I stuck)
+    (happ : ∀ a b, a.GoodAt env d → b.GoodAt env d →
+      Triple I (app a b) fun r => r = true → ConvAt m.M d a.rb b.rb)
+    (hwh : ∀ d, RedFnS m d I wh) (hwc : RedFnS m d I wc)
     (hwcf : RedFnS m d I wcf) (hunf : RedFnS m d I unf) (hap : ∀ d, AppFnS m d I ap)
-    (hinf : HdFnS m d I inf)
     {nat : Val → Val → M σ (Option Val)}
     (hnat : ∀ v o, v.GoodAt env d → Triple I (nat v o) fun o => ∀ r, o = some r →
-      RedAt m.M d v.rb r.rb ∧ r.GoodAt env d)
-    {pr : M σ Bool → M σ Bool}
-    (hpr : ∀ (c : M σ Bool) (Q : Prop), Triple I c (fun r => r = true → Q) →
-      Triple I (pr c) fun r => r = true → Q)
-    {rnd : M σ Bool} (hrnd : Triple I rnd fun _ => True) :
-    TCvFnS m d I (lazyStepS rc env cv loop cu more wh wc wcf unf ap inf nat pr rnd) := by
+      RedAt m.M d v.rb r.rb ∧ r.GoodAt env d) :
+    TCvFnS m d I (lazyStepS pk rc env cv loop cu fin stuck app wh wc wcf unf ap nat) := by
   intro a b A ha hb hA
   unfold lazyStepS
   split
   · rename_i he
     subst he
     exact Triple.pure fun _ => ConvAt.tc (fun φ => DefEq.refl_sound) _
-  · refine Triple.bind hrnd fun go _ => ?_
+  · refine Triple.bind hpk fun go _ => ?_
     split
     · exact Triple.pure fun h => nomatch h
+    refine Triple.bind hpk fun e _ => ?_
+    split
+    · exact hfin a b A ha hb hA
     split
     · rename_i u v _
       refine Triple.pure fun hl => ?_
@@ -932,8 +1129,7 @@ theorem lazyStepS_sound {env : Env} (m : EnvModel V env) (_hin : ∀ φ, RulesIn
             refine Triple.bind (hwc b₂ hG1) fun b₃ h₃ => ?_
             exact (hloop a b₃ A ha h₃.2 hA).mono fun r hr h =>
               TcAt.red (redAt_refl _ _ _) (hr1.trans h₃.1) (hr h)
-          · exact deltaPhaseS_sound m hrc hcv hloop hcu hmore hwh hwc hwcf hunf hap hinf hpr a b A ha
-              hb hA
+          · exact deltaPhaseS_sound m hpk hloop hstuck happ (hwh d) hwc hwcf hunf a b A ha hb hA
 
 end NM
 

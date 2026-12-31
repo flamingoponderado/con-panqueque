@@ -137,7 +137,7 @@ theorem bg_shl_raw_wp {s : St σ} {pa pr : W} {N sh : Nat} {a : List Nat} (hS : 
       have hxl := ha.lim.get hx
       simp only [T, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, off4_pred]
       obtain ⟨m', g1, g2⟩ := h2.set hS (by omega) (j := w + k) (by omega) (nw x)
-      refine wp_ev (a := nw x) (by exact (h2.out hS ha aa).rd hx) (wp_upd (m := m') (by rw [off4_add]; exact g1) (wp_pure ⟨0, rfl, e1, _, by rw [List.length_set]; exact h1, g2, ?_⟩))
+      refine wp_ev (a := nw x) (by exact (h2.out hS ha aa).rd hx) (wp_upd (m := m') (by rw [at_at]; exact g1) (wp_pure ⟨0, rfl, e1, _, by rw [List.length_set]; exact h1, g2, ?_⟩))
       rw [drop_set (by omega), nwT hxl, Nat.mod_eq_of_lt hxl, show w + k + 1 = w + (k + 1) by omega, h3]
       obtain ⟨hk', rfl⟩ := List.getElem?_eq_some_iff.mp hx
       exact (List.drop_eq_getElem_cons hk').symm
@@ -167,7 +167,7 @@ theorem bg_shl_raw_wp {s : St σ} {pa pr : W} {N sh : Nat} {a : List Nat} (hS : 
     simp only [T, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ, esb, nwT (show b < 2 ^ 32 by omega), nwT (show 32 - b < 2 ^ 32 by omega)]
     obtain ⟨m', g1, g2⟩ := h2.set hS (by omega) (j := w + k) (by omega) (nw x <<< b ||| c)
     have lk : k < (O.drop w).length := by rw [List.length_drop]; omega
-    refine wp_ev (a := nw x) (by exact (h2.out hS ha aa).rd hx) (wp_ite (fun _ => wp_upd (m := m') (by rw [off4_add]; exact g1) (wp_ite (fun _ => wp_pure ⟨nw x >>> (32 - b), ?_, e1, ?_, _, by rw [List.length_set]; exact h1, g2, ?_⟩)
+    refine wp_ev (a := nw x) (by exact (h2.out hS ha aa).rd hx) (wp_ite (fun _ => wp_upd (m := m') (by rw [at_at]; exact g1) (wp_ite (fun _ => wp_pure ⟨nw x >>> (32 - b), ?_, e1, ?_, _, by rw [List.length_set]; exact h1, g2, ?_⟩)
       fun z => absurd (by omega) z)) fun z => absurd (by omega) z)
     · rw [off4_succ]
     · rw [BitVec.toNat_ushiftRight, nwT hxl, Nat.shiftRight_eq_div_pow]
@@ -188,7 +188,7 @@ theorem bg_shl_raw_wp {s : St σ} {pa pr : W} {N sh : Nat} {a : List Nat} (hS : 
   obtain ⟨D, hD⟩ : ∃ D, D = (O.drop w).take a.length := ⟨_, rfl⟩
   have lD' : D.length = a.length := by rw [hD, List.length_take]; omega
   rw [← hD] at es h3
-  refine wp_upd (m := m') (by rw [off4_add]; exact g1) ?_
+  refine wp_upd (m := m') (by rw [at_at]; exact g1) ?_
   refine wp_seqI (Q := popQ _ (retQ _)) (fun vs s' => vs = off4 w :: c :: off4 a.length :: T ∧ s'.ffi = s1.ffi ∧ Arr C s1.mem s'.mem pr N (List.replicate w 0 ++ (D ++ [c.toNat]))) ?_ ?_
   · exact wp_zero (s := ⟨m', s2.clock, s2.ffi⟩) hS g2 (by rw [List.length_set]; omega) hl (by rw [List.length_set]; omega) (fun q => q :: c :: off4 a.length :: T)
       (fun _ _ => by simp only [T, List.getD_cons_zero, List.getD_cons_succ, shl_off4]) (fun _ => rfl) fun s' q1 q2 => ⟨rfl, q1.trans e1, by rw [← es]; exact q2⟩
@@ -232,8 +232,22 @@ theorem shr_word {b x y : Nat} (hb : b < 32) (hx : x < 2 ^ 32) (hy : y < 2 ^ 32)
     rw [hs, Nat.mul_succ] at this; exact this
   rw [e, Nat.add_right_comm, Nat.add_mul_mod_self_left, Nat.mod_eq_of_lt (by omega), Nat.add_comm]
 
-theorem shr_step {P o K x r y H va d : Nat} (h : K * o + r = va + P * (x % K)) (h1 : H * K = 2 ^ 32) (h2 : d = x / K + H * (y % K)) :
-    K * (o + P * d) + r = (va + P * x) + P * 2 ^ 32 * (y % K) := by
+/-- One word of a shift to the right. -/
+theorem shr_word64 {b : Nat} {x y : W} (hb : b < 32) : (x >>> b ||| y <<< (1 : Nat) <<< (63 - b)).toNat = x.toNat / 2 ^ b + 2 ^ (64 - b) * (y.toNat % 2 ^ b) := by
+  have hs : (2 : Nat) ^ (64 - b) * 2 ^ b = 2 ^ 64 := by rw [← Nat.pow_add]; congr 1; omega
+  have hx := x.isLt
+  have hq : x.toNat / 2 ^ b < 2 ^ (64 - b) := Nat.div_lt_of_lt_mul (by rw [Nat.mul_comm, hs]; exact hx)
+  have e : (y <<< (1 : Nat) <<< (63 - b)).toNat = 2 ^ (64 - b) * (y.toNat % 2 ^ b) := by
+    rw [← BitVec.shiftLeft_add, show 1 + (63 - b) = 64 - b by omega, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq, Nat.mul_comm]
+    conv => lhs; rw [← hs]
+    exact Nat.mul_mod_mul_left _ _ _
+  rw [BitVec.toNat_or, e, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow, Nat.or_comm, ← Nat.two_pow_add_eq_or_of_lt hq, Nat.add_comm]
+
+theorem wd_mod {l : List Nat} (h : Lim l) (i : Nat) {b : Nat} (hb : b < 32) : (wd l i).toNat % 2 ^ b = l.getD (2 * i) 0 % 2 ^ b := by
+  rw [wd_toNat h, ← pow_split (Nat.le_of_lt hb), Nat.mul_comm (2 ^ (32 - b)), Nat.mul_assoc, Nat.add_mul_mod_self_left]
+
+theorem shr_step {P o K x r y H va d M : Nat} (h : K * o + r = va + P * (x % K)) (h1 : H * K = M) (h2 : d = x / K + H * (y % K)) :
+    K * (o + P * d) + r = (va + P * x) + P * M * (y % K) := by
   have := Nat.div_add_mod x K
   have e : P * (K * (x / K) + x % K) = P * x := by rw [this]
   rw [← h1]; grind
@@ -252,7 +266,7 @@ theorem val_shift {a : List Nat} (ha : Lim a) {w : Nat} (hw : w ≤ a.length) (b
 
 /-- **`bg_shr_raw`**: the shift to the right, without zero limbs at the top. -/
 theorem bg_shr_raw_wp {s : St σ} {pa pr : W} {N sh : Nat} {a : List Nat} (hS : Slot C pr N) (ha : Src C s.mem pa a) (hs : sh < 2 ^ 32)
-    (hN : a.length ≤ N) (hl : N < 2 ^ 32) (aa : Apt pa a.length pr N) :
+    (hN : a.length ≤ N) (hl : N < 2 ^ 32) (a8 : pa.toNat % 8 = 0) (aa : Apt pa a.length pr N) :
     wp (Nm.l_bg_shr_raw C pa (nw a.length) (nw sh) pr) (fun w s' => s'.ffi = s.ffi ∧ ∃ out n, Arr C s.mem s'.mem pr N out ∧ out.length ≤ a.length ∧
       w = nw n ∧ n ≤ out.length ∧ val (out.take n) = val a / 2 ^ sh ∧ Top (out.take n)) X s := by
   show wp (Nm.s_bg_shr_raw C _ _ _ _).1 _ _ _
@@ -278,10 +292,11 @@ theorem bg_shr_raw_wp {s : St σ} {pa pr : W} {N sh : Nat} {a : List Nat} (hS : 
   obtain ⟨sr, hsr⟩ : ∃ sr, sr = a.drop w := ⟨_, rfl⟩
   have lsr : sr.length = n + 1 := by rw [hsr, List.length_drop]; omega
   rw [← hsr] at ds
+  have epw := ha.toNat (j := w) (by omega)
   have aps : Apt (pa + off4 w) sr.length pr N := by
-    have := ha.toNat (j := w) (by omega)
+    have := epw
     unfold Apt at aa ⊢; rw [lsr]; omega
-  rw [nwSub (by omega) (by omega), hn, nw_pred', shl_off4]
+  simp only [nwSub (show w ≤ a.length by omega) (show a.length < 2 ^ 64 by omega), hn, nw_pred', shl_off4]
   have hvs : val a / 2 ^ sh = val sr / 2 ^ b := by rw [hsh, hsr]; exact val_shift ha.lim (by omega) b
   let T : List W := [off4 n, pa + off4 w, nw (n + 1), nw b, nw w, pa, nw a.length, nw sh, pr]
   have strip : ∀ (s2 : St σ) (k : W) (out : List Nat), s2.ffi = s.ffi → Arr C s.mem s2.mem pr N out → out.length = n + 1 → val out = val a / 2 ^ sh →
@@ -295,37 +310,78 @@ theorem bg_shr_raw_wp {s : St σ} {pa pr : W} {N sh : Nat} {a : List Nat} (hS : 
       rw [h3, ← lo, List.take_length]
     · rintro vs s3 ⟨e1, e2, j, j1, j2, j3, j4⟩
       exact wp_pure ⟨e2.trans f1, out, j, by rw [e1]; exact hA, by omega, j2, by omega, j4.trans hv, j3⟩
-  refine wp_retS (wp_seqI (Q := retQ _) (fun vs s' => ∃ k out, vs = k :: T ∧ s'.ffi = s.ffi ∧ Arr C s.mem s'.mem pr N out ∧ out.length = n + 1 ∧ val out = val a / 2 ^ sh) ?_ ?_)
+  refine wp_retS (wp_seqI (Q := retQ _) (fun vs s' => ∃ k out r x, vs = off4 k :: T ∧ k ≤ n ∧ s'.ffi = s.ffi ∧ Arr C s.mem s'.mem pr N out ∧ out.length = k ∧ sr[k]? = some x ∧ r < 2 ^ b ∧
+      2 ^ b * val out + r = val (sr.take k) + 2 ^ (32 * k) * (x % 2 ^ b)) ?_ ?_)
+  · obtain ⟨x0, hx0⟩ := get_of (l := sr) (j := 0) (by omega)
+    have none : ∃ k out r x, (0 :: T) = off4 k :: T ∧ k ≤ n ∧ s.ffi = s.ffi ∧ Arr C s.mem s.mem pr N out ∧ out.length = k ∧ sr[k]? = some x ∧ r < 2 ^ b ∧
+      2 ^ b * val out + r = val (sr.take k) + 2 ^ (32 * k) * (x % 2 ^ b) := ⟨0, [], x0 % 2 ^ b, x0, rfl, Nat.zero_le _, rfl, .start hS, rfl, hx0, Nat.mod_lt _ (Nat.two_pow_pos b), by simp [val]⟩
+    refine wp_ite (fun q1 => ?_) fun _ => wp_pure none
+    have w2 := (odd_iff hw32).mp q1
+    refine wp_ite (fun q2 => ?_) fun _ => wp_pure none
+    have q2 : (2 : W).toNat < (nw (n + 1)).toNat := q2
+    rw [nwT (by omega), show (2 : W).toNat = 2 from rfl] at q2
+    have p8 : (pa + off4 w).toNat % 8 = 0 := by omega
+    obtain ⟨J, hJ⟩ : ∃ J, n / 2 = J + 1 := ⟨n / 2 - 1, by omega⟩
+    have e1 : nw n >>> (1 : Nat) <<< (3 : Nat) = off4 (2 * J) + 8 := by rw [half8 (by omega), hJ, off8]; rfl
+    have e2 : pa + off4 w + nw n >>> (1 : Nat) <<< (3 : Nat) - 8 = pa + off4 w + off4 (2 * J) := by rw [e1, ← BitVec.add_assoc, BitVec.add_sub_cancel]
+    have e3 : (63 : W) - nw b = nw (63 - b) := nwSub (a := 63) (by omega) (by decide)
+    rw [e2, e3]
+    have r0 := ds.rd2 p8 (i := 0) (by omega)
+    rw [show 2 * 0 = 0 from rfl, at0] at r0
+    refine wp_ev (a := wd sr 0) (by exact r0) (wp_popS (wp_seqI (Q := popQ _ _) (fun vs s' => ∃ y1 y2 y3 y4, vs = y1 :: y2 :: y3 :: y4 :: (pa + off4 w + off4 (2 * J)) :: 0 :: T ∧ s'.ffi = s.ffi ∧
+      ∃ out, Tgt C s.mem s'.mem pr out ∧ out.length = 2 * J ∧ 2 ^ b * val out + (wd sr 0).toNat % 2 ^ b = val (sr.take (2 * J)) + 2 ^ (32 * (2 * J)) * ((wd sr J).toNat % 2 ^ b)) ?_ ?_))
+    · refine wp_it (n := J) (lo := 0) (fun k (_ : Unit) => (pa + off4 w + off4 (2 * J)) :: nw (63 - b) :: wd sr k :: (pr + off4 (2 * k)) :: (pa + off4 w + off4 (2 * k)) :: 0 :: T)
+        (fun k _ s' => s'.ffi = s.ffi ∧ ∃ out, Tgt C s.mem s'.mem pr out ∧ out.length = 2 * k ∧ 2 ^ b * val out + (wd sr 0).toNat % 2 ^ b = val (sr.take (2 * k)) + 2 ^ (32 * (2 * k)) * ((wd sr k).toNat % 2 ^ b))
+        ?_ ?_ (fun _ s' q => ⟨_, _, _, _, rfl, q⟩) (Nat.zero_le _) (c0 := ()) ⟨rfl, [], .start hS, rfl, by simp [val]⟩ (by rw [Nat.mul_zero, at0, at0])
+      · intro k _ s' hk
+        refine ⟨_, rfl, c_ne ?_⟩
+        show pa + off4 w + off4 (2 * k) = pa + off4 w + off4 (2 * J) ↔ _
+        rw [at_inj (by omega) (by omega)]; omega
+      · rintro k _ s1 hk ⟨f1, out, hT, lo, hv⟩
+        simp only [T, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ, nwT (show b < 2 ^ 32 by omega), nwT (show 63 - b < 2 ^ 32 by omega)]
+        have e4 : pa + off4 w + off4 (2 * k) + 8 = pa + off4 w + off4 (2 * (k + 1)) := by rw [at8]; rfl
+        rw [e4]
+        refine wp_ev (a := wd sr (k + 1)) (by exact ((hT.arr (N := N) (by omega)).out hS ds aps).rd2 p8 (by omega)) ?_
+        obtain ⟨m', g1, g2⟩ := hT.push2 hS (by omega) (by omega) (wd sr k >>> b ||| wd sr (k + 1) <<< (1 : Nat) <<< (63 - b))
+        rw [lo] at g1
+        refine wp_ite (fun _ => wp_ite (fun _ => wp_upd (m := m') (by exact g1) (wp_pure ⟨(), ?_, f1, _, g2, by rw [List.length_append, lo]; rfl, ?_⟩)) fun z => absurd (by omega) z) fun z => absurd (by omega) z
+        · rw [at8 pr]; rfl
+        · rw [val_snoc2, lo, show 2 * (k + 1) = 2 * k + 2 by omega, val_take_w ds.lim, Nat.mul_add 32 (2 * k) 2, Nat.pow_add]
+          exact shr_step hv (by rw [← Nat.pow_add]; congr 1; omega) (shr_word64 hb32)
+    · rintro vs s1 ⟨y1, y2, y3, y4, rfl, f1, out, hT, lo, hv⟩
+      refine wp_pure ⟨2 * J, out, _, _, ?_, by omega, f1, hT.arr (by omega), lo, get_getD (by omega), Nat.mod_lt _ (Nat.two_pow_pos b), by rw [hv, wd_mod ds.lim _ hb32]⟩
+      simp only [T, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ, List.tail_cons]
+      rw [BitVec.add_comm (pa + off4 w), BitVec.add_sub_cancel]
+  rintro vs s0 ⟨k0, out0, r0, xk, rfl, hk0, f0, hA0, lo0, hxk, hr0, hv0⟩
+  refine wp_seqI (Q := retQ _) (fun vs s' => ∃ k out, vs = k :: T ∧ s'.ffi = s.ffi ∧ Arr C s.mem s'.mem pr N out ∧ out.length = n + 1 ∧ val out = val a / 2 ^ sh) ?_ ?_
   · refine wp_ite (fun z => ?_) fun z => ?_
     · obtain rfl : b = 0 := nw_inj (by omega) (by decide) z
-      refine wp_up' (n := n + 1) (lo := 0) (fun k _ => off4 k :: T) (fun k _ s' => s'.ffi = s.ffi ∧ Arr C s.mem s'.mem pr N (sr.take k)) (by omega) (fun k _ s' hk => ?_) ?_
-        (fun _ s' ⟨q1, q2⟩ => ⟨_, _, rfl, q1, q2, by rw [List.length_take]; omega, by rw [List.take_of_length_le (by omega), hvs, Nat.pow_zero, Nat.div_one]⟩) (Nat.zero_le _) (c0 := 0)
-        ⟨rfl, .start hS⟩
+      refine wp_up' (n := n + 1) (lo := k0) (fun k _ => off4 k :: T) (fun k _ s' => s'.ffi = s.ffi ∧ ∃ out, Arr C s.mem s'.mem pr N out ∧ out.length = k ∧ val out = val (sr.take k)) (by omega) (fun k _ s' hk => ?_) ?_
+        (fun _ s' ⟨q1, out, q2, q3, q4⟩ => ⟨_, out, rfl, q1, q2, q3, by rw [q4, List.take_of_length_le (by omega), hvs, Nat.pow_zero, Nat.div_one]⟩) (by omega) (c0 := 0)
+        ⟨f0, out0, hA0, lo0, by
+          rw [Nat.pow_zero] at hv0 hr0
+          rw [Nat.mod_one, Nat.mul_zero] at hv0; omega⟩
       · show some (if off4 k ≤ off4 n then (1 : W) else 0) = _
         have : off4 k ≤ off4 n ↔ off4 k < off4 (n + 1) := by
           rw [BitVec.le_def, BitVec.lt_def, off4_toNat (by omega), off4_toNat (by omega), off4, BitVec.toNat_ofNat]; omega
         by_cases c : off4 k ≤ off4 n
         · rw [ite_eq_left c, ite_eq_left (this.mp c)]
         · rw [ite_eq_right c, ite_eq_right fun q => c (this.mpr q)]
-      rintro k _ s1 hk ⟨e1, hA⟩
-      obtain ⟨x, hx⟩ := get_of (l := sr) (j := k) (by omega)
+      rintro k _ s1 hk ⟨e1, out, hA, rfl, hv⟩
+      obtain ⟨x, hx⟩ := get_of (l := sr) (j := out.length) (by omega)
       have hxl := ds.lim.get hx
-      have lt : (sr.take k).length = k := by rw [List.length_take]; omega
       obtain ⟨m', g1, g2⟩ := hA.push hS (by omega) (nw x)
-      rw [lt] at g1
-      refine wp_ev (a := nw x) (by exact (hA.out hS ds aps).rd hx) (wp_upd (m := m') (by exact g1) (wp_pure ⟨0, ?_, e1, ?_⟩))
-      · show (off4 k + 4) :: T = _
+      refine wp_ev (a := nw x) (by exact (hA.out hS ds aps).rd hx) (wp_upd (m := m') (by exact g1) (wp_pure ⟨0, ?_, e1, _, g2, List.length_append, ?_⟩))
+      · show (off4 out.length + 4) :: T = _
         rw [off4_succ]
-      · rw [List.take_add_one, hx]; rwa [nwT hxl, Nat.mod_eq_of_lt hxl] at g2
-    · obtain ⟨x0, hx0⟩ := get_of (l := sr) (j := 0) (by omega)
-      have r0 := ds.rd hx0
-      rw [off4_zero, show pa + off4 w + 0 = pa + off4 w from BitVec.add_zero _] at r0
+      · rw [val_snoc, nwT hxl, Nat.mod_eq_of_lt hxl, val_take_succ hx, hv]
+    · have rk := (hA0.out hS ds aps).rd hxk
       have esb : (32 : W) - nw b = nw (32 - b) := nwSub (a := 32) (by omega) (by decide)
-      refine wp_ev (a := nw x0) (by exact r0) (wp_popS (wp_seqI (Q := popQ _ _) (fun vs s' => ∃ x out, vs = nw x :: off4 n :: T ∧ s'.ffi = s.ffi ∧ sr[n]? = some x ∧ Arr C s.mem s'.mem pr N out ∧ out.length = n ∧
-        2 ^ b * val out + x0 % 2 ^ b = val (sr.take n) + 2 ^ (32 * n) * (x % 2 ^ b)) ?_ ?_))
-      · refine wp_up (n := n) (lo := 0) (fun k c => c :: off4 k :: T) (fun k c s' => s'.ffi = s.ffi ∧ ∃ x out, c = nw x ∧ sr[k]? = some x ∧ Arr C s.mem s'.mem pr N out ∧ out.length = k ∧
-          2 ^ b * val out + x0 % 2 ^ b = val (sr.take k) + 2 ^ (32 * k) * (x % 2 ^ b)) (by omega) (fun _ _ _ => rfl) ?_
-          (fun c s' ⟨q1, x, out, q2, q3⟩ => ⟨x, out, by rw [q2], q1, q3⟩) (Nat.zero_le _) (c0 := nw x0) ⟨rfl, x0, [], rfl, hx0, .start hS, rfl, by simp [val]⟩
+      refine wp_ev (a := nw xk) (by exact rk) (wp_popS (wp_seqI (Q := popQ _ _) (fun vs s' => ∃ x out, vs = nw x :: off4 n :: T ∧ s'.ffi = s.ffi ∧ sr[n]? = some x ∧ Arr C s.mem s'.mem pr N out ∧ out.length = n ∧
+        2 ^ b * val out + r0 = val (sr.take n) + 2 ^ (32 * n) * (x % 2 ^ b)) ?_ ?_))
+      · refine wp_up (n := n) (lo := k0) (fun k c => c :: off4 k :: T) (fun k c s' => s'.ffi = s.ffi ∧ ∃ x out, c = nw x ∧ sr[k]? = some x ∧ Arr C s.mem s'.mem pr N out ∧ out.length = k ∧
+          2 ^ b * val out + r0 = val (sr.take k) + 2 ^ (32 * k) * (x % 2 ^ b)) (by omega) (fun _ _ _ => rfl) ?_
+          (fun c s' ⟨q1, x, out, q2, q3⟩ => ⟨x, out, by rw [q2], q1, q3⟩) hk0 (c0 := nw xk) ⟨f0, xk, out0, rfl, hxk, hA0, lo0, hv0⟩
         rintro k c s1 hk ⟨e1, x, out, rfl, hx, hA, lo, hv⟩
         subst lo
         obtain ⟨y, hy⟩ := get_of (l := sr) (j := out.length + 1) (by omega)
@@ -346,7 +402,7 @@ theorem bg_shr_raw_wp {s : St σ} {pa pr : W} {N sh : Nat} {a : List Nat} (hS : 
         rw [BitVec.toNat_ushiftRight, nwT hxl, Nat.shiftRight_eq_div_pow, Nat.mod_eq_of_lt hq] at g2
         refine wp_ite (fun _ => wp_upd (m := m') (by exact g1) (wp_pure ⟨_, _, rfl, e1, g2, List.length_append, ?_⟩)) fun z => absurd (by omega) z
         rw [val_snoc, hvs]
-        refine shr_end hv (Nat.mod_lt _ (Nat.two_pow_pos b)) ?_
+        refine shr_end hv hr0 ?_
         rw [← val_take_succ hx, List.take_of_length_le (by omega)]
   · rintro vs s2 ⟨k, out, rfl, e1, hA, lo, hv⟩
     exact strip s2 k out e1 hA lo hv

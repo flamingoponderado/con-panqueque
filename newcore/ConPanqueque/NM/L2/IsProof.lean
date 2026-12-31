@@ -27,12 +27,12 @@ variable {env : Env} {tr : Nat → Option Snap}
 def getPrf2 (v : Nat) : K (Option Bool) := K.read fun s => assoc v s.c.t.prf
 
 /-- The verdict stored (`13_tc.pk:958`). -/
-def putPrf2 (v : Nat) (r : Bool) : K Unit := fun s =>
+def putPrf2 (v : Nat) (r : Bool) : K Unit := fun s _ =>
   .ok () (setT (fun t => { t with prf := (v, r) :: t.prf }) s) [absOrg s]
 
 theorem sim_getPrf {v : Nat} {X : Val} :
     Sim env tr (fun s => VR s v X) (getPrf2 v) (getPrf X) fun _ o o' => o' = o := by
-  intro s t hI hp hT _
+  intro hh s t hI hp hT _
   refine ⟨hI, .refl _, _, t, rfl, hT, rfl, ?_⟩
   show assoc X t.prf = assoc v s.c.t.prf
   rw [hT.ty.cv.prf, ← hp.2]
@@ -45,7 +45,7 @@ theorem sim_getPrf {v : Nat} {X : Val} :
 theorem sim_putPrf {v : Nat} {r : Bool} {X : Val} :
     Sim env tr (fun s => VR s v X) (putPrf2 v r) (putPrf (Policy.trace tr) X r)
       fun _ _ _ => True := by
-  intro s t hI hp hT hag
+  intro hh s t hI hp hT hag
   have hag' := agree_one hag
   rw [← hT.org] at hag'
   have hle := (setT_spec hI.wf hI.cok fun t => { t with prf := (v, r) :: t.prf }).1
@@ -56,7 +56,7 @@ theorem sim_putPrf {v : Nat} {r : Bool} {X : Val} :
         · exact hI.ty.cv.prf p hp', hI.ty.cv.guard⟩
   refine ⟨hI.setTy _ rfl rfl rfl rfl hty, hle, (),
     { t with prf := (X, r) :: t.prf, clk := t.clk + 1 }, ?_,
-    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl rfl rfl
+    hT.setTy _ rfl rfl rfl rfl rfl rfl rfl rfl
       ⟨by rw [absIo_setT]; exact hT.ty.tyio, by rw [absTf_setT]; exact hT.ty.tyf,
         by rw [absCk_setT]; exact hT.ty.chk, ?_, ?_, ?_, hT.ty.cv.sipOn, ?_,
         by rw [absGd_setT]; exact hT.ty.cv.guard⟩, rfl, trivial⟩

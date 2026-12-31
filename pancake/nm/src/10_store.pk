@@ -4,7 +4,6 @@
 #define G_SPP   (GLOB + 0x410)   // next spine-pool id
 #define G_FWP   (GLOB + 0x418)   // next frame id
 #define G_FCN   (GLOB + 0x420)   // next far cell
-#define G_FUEL  (GLOB + 0x428)   // step budget of the attempt in progress (14_cv.pk); NOFUEL = none
 #define G_CHEAP (GLOB + 0x430)   // inside a cheap-grade inference
 // (GLOB + 0x438 was G_CCHIT: a verdict of same_closure is stored at the query's type since M3)
 // (GLOB + 0x440 was G_CUFULL: conv_u is at the full grade always since M3)
@@ -99,11 +98,13 @@ inline fun fr_lookup(f, i) {
 #macro VHASH(tag, a, b, k) (((((a << 32) | b) * GOLD) ^ ((((a << 32) | b) * GOLD) >>> 32) ^ tag ^ (k << 8)) * MIX2)
 // the other area, twice the size, becomes the table; the old one is cleared
 fun rtab_double(d) {
-  var bits = (ld64 (d + 56)) + 1;
+  var bits = ld64 (d + 56);
+  if bits <+ RGROW4 { bits = bits + 2; } else { bits = bits + 1; }
   if bits >+ ((ld64 (d + 48)) >>> 8) { throw Err E_CAP; }
   var ob = ld64 d; var oe = ld64 (d + 16);
   var nb = ld64 (d + 40);
   st d, nb; st d + 40, ob; st d + 8, 64 - bits; st d + 16, nb + (1 << (bits + 2)); st d + 32, 1 << (bits - 1); st d + 56, bits;
+  if bits >=+ 18 { @huge(d, 64, 0, 0); }
   var p = ob;
   while p <+ oe { st p, 0; st p + 8, 0; st p + 16, 0; st p + 24, 0; st p + 32, 0; st p + 40, 0; st p + 48, 0; st p + 56, 0; p = p + 64; }
   if (oe - ob) >=+ 0x100000 { @release(0, 0, ob, oe - ob); }
@@ -607,6 +608,7 @@ fun nargs_of(v) { if (VTAG(v)) == V_APP { return VNARGS(v); } return 0; }
 
 // ---------------------------------------------------------------- region
 fun region_reset() {
+  st G_MP, 0x40000000;
   var vn = ld64 G_VN;
   @stat(GLOB, 200, GLOB, 8);   // measurement hook of the runtime (NM_ACCT); no effect on the program
   if vn >+ (ld64 G_PKVN) { st G_PKVN, vn; }
@@ -623,8 +625,11 @@ fun region_reset() {
   // The per-constant cache CVB is not cleared: its entries carry the region generation G_EPOCH
   // (generation << 32; the first region has generation 1, so untouched memory is never valid).
   { var g = (ld64 G_EPOCH) + 0x100000000; if g >=+ 0x7FFFFFFF00000000 { throw Err E_CAP; } st G_EPOCH, g; };
+  // (in the first region they are clear: memory that was never written is 0)
+  if (ld64 G_EPOCH) != 0x100000000 {
   { var p = LCB; var e = LCB + (16 << LCBITS); while p <+ e { st p, 0; st p + 16, 0; st p + 32, 0; st p + 48, 0; p = p + 64; } };
   { var p = FRCB; var e = FRCB + (32 << FRCBITS); while p <+ e { st p, 0; st p + 32, 0; st p + 64, 0; st p + 96, 0; p = p + 128; } };
+  }
   bg_trim();
   tab_reset(T_VT, 2); tab_reset(T_FT, 2);
   tab_reset(T_EV, 2); tab_reset(T_TYI, 4); tab_reset(T_POS, 4); tab_reset(T_NEG, 4);
@@ -655,6 +660,7 @@ fun nm_init() {
 #define RG_VALS 31250
 #define RG_FRW 156250
 fun nm_boundary() {
+  st G_MD, 0;
   st G_NDECL, (ld64 G_NDECL) + 1;
   var big = 0;
   if ((ld64 G_VN) - V0) >+ RG_VALS { big = 1; }

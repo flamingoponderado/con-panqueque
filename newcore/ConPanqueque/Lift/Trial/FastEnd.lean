@@ -112,13 +112,13 @@ theorem fastAt_of (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV :
     refine ((fstAt hctx (lvlOps_ok slot) (lvlInst_ok slot) ho hcmp hV hcAt_lvl (zclAt_lvl hcmp) (neverAt_lvl hctx hD hX slot S) hT.rd hT.genRd hT.bodRd
       (instAt_lvl hctx hD hX hX1 slot S _) hC N).1 ty b s I fs v hc h (hA _ _ _ _ _ h.tab) hv).imp (fun x s' q => ?_) fun _ _ _ q => q
     obtain ⟨r, fs', I', ty', ⟨q1, rfl⟩, q2⟩ := q
-    have run : ∀ {t t' : State}, fast2 (lvlOps slot) (lvlInst slot) cmp (v + 1) v t = .ok (r, t') → Runs (fun i => towRd (lvlOps slot) (lvlInst slot) cmp i v) t r t' := fun {t t'} e =>
-      ⟨1, [], fun (k, n) hk _ => by
+    have run : ∀ {t t' : State}, fast2 (lvlOps slot) (lvlInst slot) cmp (v + 1) v t = .ok (r, t') → Runs0 (fun i => towRd (lvlOps slot) (lvlInst slot) cmp i v) t r t' := fun {t t'} e =>
+      (⟨1, (fun (k, n) hk _ => by
         obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by have : 1 ≤ k := hk; omega⟩
         show K.lift _ t = _
-        unfold NM.L2.K.lift; rw [e]⟩
+        unfold NM.L2.K.lift; rw [e])⟩)
     have e1 := q1 (v + 1) (Nat.lt_succ_self _)
-    refine ⟨r, fs', I', ty', ⟨run e1, run ((fast2_stb (lvlOps_ok slot) (lvlInst_ok slot) ho hcmp (h.vd hT.genRd) (v + 1) v hv.2 r fs' e1).2 fs' (.refl fs') (hcAt_lvl _ _ q2.pre.lrep)), ?_, ?_⟩, q2⟩
+    refine ⟨r, fs', I', ty', ⟨(run e1).runs, run ((fast2_stb (lvlOps_ok slot) (lvlInst_ok slot) ho hcmp (h.vd hT.genRd) (v + 1) v hv.2 r fs' e1).2 fs' (.refl fs') (hcAt_lvl _ _ q2.pre.lrep)), ?_, ?_⟩, q2⟩
     · rcases r with _ | _ | _ <;> decide
     · rcases r with _ | _ | _ <;> decide
 end

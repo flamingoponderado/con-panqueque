@@ -191,6 +191,7 @@ theorem CfgTab.move {C : Ctx} {m m' : W → W} {φ φ' : HolFfiState σ} {a a' :
   · exact ec (by unfold AreaCf; decide) h.strO
   · exact ec (by unfold AreaCf; decide) h.nat
   · rw [hn]; exact h.strN
+  · rw [hn]; exact h.natN
   · rw [c3, c4, c5]; exact h.ofl
 
 
@@ -265,7 +266,7 @@ theorem EPre.installedG (hV : EnvN (lvlSvc hctx hD hX slot S)) {l : List (Nat ×
     (hm : ∀ q : W, ¬ (94489280512 + 128 * i ≤ q.toNat ∧ q.toNat < 94489280512 + 128 * i + 128) → ¬ (68719476792 ≤ q.toNat ∧ q.toNat < 68719476816) → s'.mem q = m1 q)
     (hcl : ld8 C s'.mem (rowA i + 2) = some 0) (hw : CtW C (S.add pl (xs.map fs.atoms.name) s'.mem) s'.mem I nn a' pl r (nw i) E)
     (hk0 : E.kind ≠ 0) (hE1 : E.lps = xs.map fs.atoms.name) (hE2 : E.arity = k) (hE3 : E.ty = tn) (hE4 : E.tbl = none)
-    (hE5 : E.kind = 5 → ∀ T np nf nl, (fs.ct T).tbl ≠ some (c, np, nf, nl)) (hcfg' : CfgTab C s'.mem s'.ffi a' cfg' (updN fs.ct c E)) :
+    (hE5 : E.kind = 5 → ∀ T np nf nl, (fs.ct T).tbl ≠ some (c, np, nf, nl)) (hcfg' : CfgTab C s'.mem s'.ffi a' cfg' (updN fs.ct c E)) (hnl : fs.cfg.natLit = true → cfg'.natLit = true) :
     (fs.ct c).kind = 0 ∧ EPre (lvlSvc hctx hD hX slot (S.add pl (xs.map fs.atoms.name) s'.mem))
       (((tb C hD (S.add pl (xs.map fs.atoms.name) s'.mem) (updN Lp c pl) (updN Rl c r) nn slot cmp ch e).withSip l).withLsp cl) nn ty b s' I
       (feSt (updN fs.ct c E) cfg' a' fs) := by
@@ -327,7 +328,7 @@ theorem EPre.installedG (hV : EnvN (lvlSvc hctx hD hX slot S)) {l : List (Nat ×
         exact ld32_congr q1 (oc _ (by omega) (by omega) (by omega) (by omega))
       · have := ctA hwt (k := 56) (by decide); have e56 : (56 : W).toNat = 56 := rfl
         exact oc _ (by omega) (by omega) (by omega) (by omega)
-  refine h.front (S' := S.add pl (xs.map fs.atoms.name) s'.mem) hV hφ (fun q q1 q2 q3 => ?_) (hp.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl fun q hq' => ?_) hq.more.ext hR hct' ⟨hcfg', fun _ _ => rfl⟩ ?_ ?_
+  refine h.front (S' := S.add pl (xs.map fs.atoms.name) s'.mem) hV hφ (fun q q1 q2 q3 => ?_) (hp.evm.nod.frame (fun n hn => hM.idr.N_lt n hn) rfl fun q hq' => ?_) hq.more.ext hR hct' ⟨hcfg', fun _ _ => rfl⟩ ?_ ?_ hnl
   · unfold AreaG at q1; unfold AreaCt at q2
     exact o q (by omega) (by omega) (by omega) (by omega) (fun x => q3 (la q x)) (by omega)
   · unfold AreaN at hq'

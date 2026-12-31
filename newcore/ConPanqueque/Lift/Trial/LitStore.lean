@@ -166,7 +166,7 @@ def LtA (q : W) : Prop := BigOwn q ∨ SOwn q ∨ BlOwn q ∨ (149251162112 ≤ 
 theorem LtA.num {q : W} (h : LtA q) : (68719478032 ≤ q.toNat ∧ q.toNat < 68719478160) ∨ (68719482048 ≤ q.toNat ∧ q.toNat < 68719482112) ∨
     (68719483008 ≤ q.toNat ∧ q.toNat < 68719483072) ∨ q.toNat = 68719483232 ∨ q.toNat = 68719483408 ∨ (126701535232 ≤ q.toNat ∧ q.toNat < 132070244352) ∨
     (138512695296 ≤ q.toNat ∧ q.toNat < 139854905344) ∨ (149251162112 ≤ q.toNat ∧ q.toNat < 149253259328) ∨ (149254307840 ≤ q.toNat ∧ q.toNat < 149258502144) ∨
-    (172335562752 ≤ q.toNat ∧ q.toNat < 172603998208) ∨ (176901062656 ≤ q.toNat ∧ q.toNat < 179048546304) ∨ (317827579904 ≤ q.toNat ∧ q.toNat < 317827579904 + 2 ^ 34) := by
+    (172335562752 ≤ q.toNat ∧ q.toNat < 172603998208) ∨ (176901062656 ≤ q.toNat ∧ q.toNat < 179048546304) ∨ (317827579904 ≤ q.toNat ∧ q.toNat < 317827579904 + 2 ^ 34) ∨ (68719479424 ≤ q.toNat ∧ q.toNat < 68719479440) := by
   rcases h with ((h | h | h | h) | h | h) | h | (h | h | h | h) | h | h
   · omega
   · omega

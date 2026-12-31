@@ -334,52 +334,11 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
     rw [nw_succ (by omega), pair_toNat (by rw [nw_toNat (by omega)]; omega) (by rw [nw_toNat (by omega)]; omega), nw_toNat (by omega), nw_toNat (by omega)]
   have k0 : pair (nw i) (nw l + 1) ≠ 0 := fun q => by
     rw [q] at kn; have e : (0 : W).toNat = 0 := rfl; omega
-  refine wp_retS ?_
-  refine wp_callC (Q' := fun w s' => w = f (pair (nw i) (nw l + 1)) ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) hN
-    (fun _ => T64.tab_get_wp (s := s.dec) (layLI hD) m1 k0) ?_
-  rintro w s1 hc1 ⟨rfl, e1, e2⟩
-  refine wp_ite (fun hw => ?_) fun hw => wp_pure ?_
-  case refine_2 =>
-    obtain ⟨i', l', r, g1, g2, g3, g4, g5, g6⟩ := m2 _ hw
-    have hk := congrArg BitVec.toNat g4
-    rw [kn, nw_succ (by omega), pair_toNat (by rw [nw_toNat (by omega)]; omega) (by rw [nw_toNat (by omega)]; omega), nw_toNat (by omega), nw_toNat (by omega)] at hk
-    obtain ⟨rfl, rfl⟩ : i = i' ∧ l = l' := by omega
-    refine ⟨by rw [e2]; exact .refl _, r, a, addLvl_stored _ hok r g3 g6, ?_, by rw [e1]; exact h, fun q _ => by rw [e1]⟩
-    show f _ - 1 = _
-    rw [g5]; exact BitVec.add_sub_cancel _ _
-  refine wp_ev (a := nw t) (by rw [e1]; exact b1) (wp_popS ?_)
-  -- after the two cases: the level is stored, and `r` is its id
-  refine wp_seqI (fun vs s' => s'.clock ≤ N ∧ ∃ j, vs = [nw j, nw t, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw l, nw i] ∧
-    LiPost C a (atI a i (a.lvl l)) s (nw j) s') ?_ ?_
-  case refine_2 =>
-    rintro vs s2 ⟨hc2, j, rfl, hf2, j', a', p1, p2, p3, p4⟩
-    simp only [List.getD_cons_zero, List.getD_cons_succ]
-    have hsp := addLvl_spec (atI a i (a.lvl l)) hok
-    rw [p1] at hsp
-    have q3 := p3.nl.1
-    have hlt : j' < a'.nl := hsp.lt
-    obtain ⟨g, n1, n2⟩ := p3.ml
-    refine wp_seqI (fun vs s' => ∃ j, vs = [nw j, nw t, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw l, nw i] ∧
-      LiPost C a (atI a i (a.lvl l)) s (nw j) s') (wp_call ((T64.tab_put_wp (s := s2.dec) hX (layLI hD) n1 k0
-        (hf.same hf2)).imp ?_ fun _ _ _ x => wp_throw x)) ?_
-    · rintro _ s3 ⟨y1, y2, y3⟩
-      refine wp_pure ⟨j, rfl, hf2.trans y1, j', a', p1, p2, p3.memo hD ⟨_, y2, fun k hk => ?_⟩ y3, fun q hq => ?_⟩
-      · unfold T64.fset at hk ⊢
-        split at hk
-        · rename_i e
-          rw [ite_eq_left e]
-          refine ⟨i, l, j', Nat.lt_of_lt_of_le hi hsp.ext.ext.nin, Nat.lt_of_lt_of_le hl hsp.ext.ext.nl, hlt, e, ?_, ?_⟩
-          · rw [p2, nw_succ (by omega)]
-            exact lo32_small (by rw [nw_toNat (by omega)]; omega)
-          · rw [hsp.eq, hsp.ext.ext.lvl l hl, atI_ext hsp.ext.ext hi]
-        · rename_i e
-          rw [ite_eq_right e]; exact n2 k hk
-      · simp only [LiOwn, not_or] at hq
-        exact (y3 q hq.2).trans (p4 q (by simp only [LiOwn, not_or]; exact hq))
-    · rintro vs s3 ⟨j, rfl, hq⟩
-      exact wp_pure hq
-  refine wp_ite (fun ht => ?_) fun ht => ?_
+  refine wp_ev (a := nw t) (by exact b1) (wp_retS (wp_seqS (wp_ite (fun ht => ?_) fun ht => wp_pure ?_)))
   · -- a parameter
+    have e1 : s.mem = s.mem := rfl
+    have e2 : s.ffi = s.ffi := rfl
+    have hc1 := hN
     obtain rfl : t = 4 := nw_inj (by omega) (by decide) ht
     obtain ⟨rfl, -, hLx⟩ : y = 0 ∧ x < 2 ^ 28 ∧ a.lvl l = .param (a.name x) := by
       rcases hd with h | h | h | h
@@ -399,7 +358,11 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
     have hat : atI a i (a.lvl l) = Level.subst.go ((r p).l.map a.name) ((r u).l.map a.lvl) (a.name x) := by
       unfold atI; rw [g7, hLx, hus.2]; rfl
     refine wp_ev (a := nw p) (by rw [e1]; exact g1) (wp_ev (a := nw u) (by rw [e1]; exact g2) (wp_ev (a := nw (r p).l.length) (by rw [e1]; exact rp.w4)
-      (wp_ev (a := nw x) (by rw [e1]; exact b2) (wp_popS ?_))))
+      (wp_ev (a := nw x) (by rw [e1]; exact b2) (wp_popS (wp_seqI (fun vs s' => ∃ j k, vs = [nw x, nw k, nw (r p).l.length, nw u, nw p, nw j, nw 4, nw l, nw i] ∧
+        LiPost C a (atI a i (a.lvl l)) s (nw j) s') ?_ ?_)))))
+    case refine_2 =>
+      rintro vs s2 ⟨j, k, rfl, hq⟩
+      exact wp_pure hq
     have fin : ∀ (s' : St σ) j, s'.mem = s.mem → s'.ffi = s.ffi → j < a.nl → a.lvl j = atI a i (a.lvl l) → LiPost C a (atI a i (a.lvl l)) s (nw j) s' :=
       fun s' j q1 q2 q3 q4 => ⟨by rw [q2]; exact .refl _, j, a, addLvl_stored _ hok j q3 q4, rfl, by rw [q1]; exact h, fun q _ => by rw [q1]⟩
     have el : ∀ {o k : Nat}, o + k < 2 ^ 28 → 92341796864 + (nw o + nw k) <<< (2 : Nat) = LEA (o + k) := by
@@ -409,7 +372,7 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
         simp only [nw, BitVec.toNat_add, BitVec.toNat_ofNat]; omega
       rw [this]; rfl
     refine wp_while (fun vs s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ N ∧ ∃ k, k ≤ (r p).l.length ∧
-      vs = [nw x, nw k, nw (r p).l.length, nw u, nw p, nw l, nw 4, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw l, nw i] ∧
+      vs = [nw x, nw k, nw (r p).l.length, nw u, nw p, nw l, nw 4, nw l, nw i] ∧
       Level.subst.go ((r p).l.map a.name) ((r u).l.map a.lvl) (a.name x) =
         Level.subst.go (((r p).l.drop k).map a.name) (((r u).l.drop k).map a.lvl) (a.name x)) ?_ ⟨e1, e2, hc1, 0, Nat.zero_le _, rfl, rfl⟩
     rintro vs s2 ⟨q1, q2, q3, k, hk, rfl, hgo⟩
@@ -421,7 +384,7 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
         by_cases c : k < (r p).l.length
         · rw [ite_eq_left (hlt.mpr c)] at q; exact absurd q (by decide)
         · omega
-      refine ⟨q3, l, rfl, fin s2 l q1 q2 hl ?_⟩
+      refine ⟨l, k, rfl, fin s2 l q1 q2 hl ?_⟩
       rw [hat, hgo, hk', List.drop_length, hLx]; rfl
     have hk' : k < (r p).l.length := by
       by_cases c : k < (r p).l.length
@@ -435,7 +398,7 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
     have m2' : s2.dec.mem = s.mem := q1
     refine wp_ev (a := nw (r p).off) (by rw [m2']; exact rp.w0) (wp_ev (a := nw z) (by rw [m2']; rw [el (by omega)]; exact hz2.1) ?_)
     refine wp_seqI (fun vs s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ N ∧ z ≠ x ∧
-      vs = [nw x, nw k, nw (r p).l.length, nw u, nw p, nw l, nw 4, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw l, nw i]) ?_ ?_
+      vs = [nw x, nw k, nw (r p).l.length, nw u, nw p, nw l, nw 4, nw l, nw i]) ?_ ?_
     · have hc3 : s2.dec.clock ≤ N := Nat.le_trans (Nat.sub_le _ _) q3
       refine wp_ite (fun hzx => ?_) fun hzx => wp_pure ⟨q1, q2, hc3, fun c => hzx (by rw [c]), rfl⟩
       obtain rfl : z = x := nw_inj hz2.2 (by omega) hzx
@@ -443,7 +406,7 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
       have hltu : (nw k < nw (r u).l.length) ↔ k < (r u).l.length := by
         rw [BitVec.lt_def, nw_toNat (by omega), nw_toNat (by omega)]
       refine wp_seqI (fun vs s' => s'.mem = s.mem ∧ s'.ffi = s.ffi ∧ s'.clock ≤ N ∧ ∃ j, j < a.nl ∧ a.lvl j = atI a i (a.lvl l) ∧
-        vs = [nw z, nw k, nw (r p).l.length, nw u, nw p, nw j, nw 4, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw l, nw i]) ?_ ?_
+        vs = [nw z, nw k, nw (r p).l.length, nw u, nw p, nw j, nw 4, nw l, nw i]) ?_ ?_
       · refine wp_ite (fun hku => ?_) fun hku => wp_pure ⟨q1, q2, hc3, l, hl, ?_, rfl⟩
         · have hku := hltu.mp hku
           obtain ⟨v, hv⟩ : ∃ v, (r u).l[k]? = some v := ⟨_, List.getElem?_eq_getElem hku⟩
@@ -456,7 +419,7 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
         · have : (r u).l.drop k = [] := List.drop_eq_nil_of_le (Nat.le_of_not_lt fun c => hku (hltu.mpr c))
           rw [hat, hgo, this, List.map_nil, go_nil, hLx]
       · rintro vs s3 ⟨w1, w2, w3, j, w4, w5, rfl⟩
-        exact wp_pure ⟨w3, j, rfl, fin s3 j w1 w2 w4 w5⟩
+        exact wp_pure ⟨j, k, rfl, fin s3 j w1 w2 w4 w5⟩
     · rintro vs s3 ⟨w1, w2, w3, hzx, rfl⟩
       refine wp_pure ⟨w1, w2, w3, k + 1, hk', ?_, ?_⟩
       · simp only [List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ]
@@ -467,8 +430,21 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
         · rw [List.drop_eq_nil_of_le (Nat.le_of_not_lt hku), List.drop_eq_nil_of_le (Nat.le_succ_of_le (Nat.le_of_not_lt hku)), List.map_nil, go_nil, go_nil]
   · -- a level with children
     have ht4 : t ≠ 4 := fun e => ht (by rw [e]; rfl)
+    refine wp_popS ?_
+    refine wp_callC (Q' := fun w s' => w = f (pair (nw i) (nw l + 1)) ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) hN
+      (fun _ => T64.tab_get_wp (s := s.dec) (layLI hD) m1 k0) ?_
+    rintro w s1 hc1 ⟨rfl, e1, e2⟩
+    refine wp_ite (fun hw => ?_) fun hw => wp_pure ?_
+    case refine_2 =>
+      obtain ⟨i', l', r, g1, g2, g3, g4, g5, g6⟩ := m2 _ hw
+      have hk := congrArg BitVec.toNat g4
+      rw [kn, nw_succ (by omega), pair_toNat (by rw [nw_toNat (by omega)]; omega) (by rw [nw_toNat (by omega)]; omega), nw_toNat (by omega), nw_toNat (by omega)] at hk
+      obtain ⟨rfl, rfl⟩ : i = i' ∧ l = l' := by omega
+      refine ⟨by rw [e2]; exact .refl _, r, a, addLvl_stored _ hok r g3 g6, ?_, by rw [e1]; exact h, fun q _ => by rw [e1]⟩
+      show f _ - 1 = _
+      rw [g5]; exact BitVec.add_sub_cancel _ _
     have hxl : x < l := by rcases hd with h | h | h | h <;> omega
-    refine wp_ev (a := nw x) (by rw [e1]; exact b2) ?_
+    refine wp_ev (a := nw x) (by rw [e1]; exact b2) (wp_popS ?_)
     have hs1 : Reps C s1.mem a := by rw [e1]; exact h
     have hf1 : DropOk s1.ffi relName := by rw [e2]; exact hf
     refine wp_callC (Q' := LiPost C a (atI a i (a.lvl x)) s1.dec) hc1 (fun hc => by
@@ -481,6 +457,36 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
     have v1 : a1.lvl j = atI a i (a.lvl x) := sp1.eq
     have p4 : ∀ q, ¬ LiOwn q → s2.mem q = s.mem q := fun q hq => (p4 q hq).trans (by show s1.mem q = _; rw [e1])
     have hf2 : SameF s.ffi s2.ffi := by rw [← e2]; exact hf2
+    refine wp_popS (wp_seqI (fun vs s' => s'.clock ≤ N ∧ ∃ cc j, vs = [cc, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw j, nw t, nw l, nw i] ∧
+      LiPost C a (atI a i (a.lvl l)) s (nw j) s') ?_ ?_)
+    case refine_2 =>
+      clear hf2 p1 p4 p3 sp1 x1 j1 v1 hc2
+      rintro vs s2 ⟨hc2, cc, j, rfl, hf2, j', a', p1, p2, p3, p4⟩
+      simp only [List.getD_cons_zero, List.getD_cons_succ]
+      have hsp := addLvl_spec (atI a i (a.lvl l)) hok
+      rw [p1] at hsp
+      have q3 := p3.nl.1
+      have hlt : j' < a'.nl := hsp.lt
+      obtain ⟨g, n1, n2⟩ := p3.ml
+      refine wp_seqI (fun vs s' => ∃ j, vs = [cc, f (pair (nw i) (nw l + 1)), pair (nw i) (nw l + 1), nw j, nw t, nw l, nw i] ∧
+        LiPost C a (atI a i (a.lvl l)) s (nw j) s') (wp_call ((T64.tab_put_wp (s := s2.dec) hX (layLI hD) n1 k0
+          (hf.same hf2)).imp ?_ fun _ _ _ x => wp_throw x)) ?_
+      · rintro _ s3 ⟨y1, y2, y3⟩
+        refine wp_pure ⟨j, rfl, hf2.trans y1, j', a', p1, p2, p3.memo hD ⟨_, y2, fun k hk => ?_⟩ y3, fun q hq => ?_⟩
+        · unfold T64.fset at hk ⊢
+          split at hk
+          · rename_i e
+            rw [ite_eq_left e]
+            refine ⟨i, l, j', Nat.lt_of_lt_of_le hi hsp.ext.ext.nin, Nat.lt_of_lt_of_le hl hsp.ext.ext.nl, hlt, e, ?_, ?_⟩
+            · rw [p2, nw_succ (by omega)]
+              exact lo32_small (by rw [nw_toNat (by omega)]; omega)
+            · rw [hsp.eq, hsp.ext.ext.lvl l hl, atI_ext hsp.ext.ext hi]
+          · rename_i e
+            rw [ite_eq_right e]; exact n2 k hk
+        · simp only [LiOwn, not_or] at hq
+          exact (y3 q hq.2).trans (p4 q (by simp only [LiOwn, not_or]; exact hq))
+      · rintro vs s3 ⟨j, rfl, hq⟩
+        exact wp_pure hq
     refine wp_ite (fun ht1 => ?_) fun ht1 => ?_
     · obtain rfl : t = 1 := nw_inj (by omega) (by decide) ht1
       obtain ⟨rfl, -, hLx⟩ : y = 0 ∧ x < l ∧ a.lvl l = .succ (a.lvl x) := by
@@ -490,13 +496,13 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
         · exact absurd h.1 (by decide)
         · exact absurd h.1 (by decide)
       have hat : atI a i (a.lvl l) = .succ (atI a i (a.lvl x)) := by unfold atI; rw [hLx]; rfl
-      refine wp_popS (wp_callC (Q' := fun w s' => SameF s2.dec.ffi s'.ffi ∧ ∃ j3 a3, putLvl a1 (.succ (atI a i (a.lvl x))) = (j3, a3) ∧ w = nw j3 ∧ LvRep C s'.mem a3 ∧
+      refine (wp_callC (Q' := fun w s' => SameF s2.dec.ffi s'.ffi ∧ ∃ j3 a3, putLvl a1 (.succ (atI a i (a.lvl x))) = (j3, a3) ∧ w = nw j3 ∧ LvRep C s'.mem a3 ∧
         ∀ q, ¬ LvOwn q → s'.mem q = s2.dec.mem q) hc2 (fun _ => lv_mk_wp (t := 1) (x := j) (y := 0) (s := s2.dec) hD hX p3.lv (hf.same hf2)
           (.inl ⟨rfl, rfl, j1, by rw [v1]⟩)) ?_)
       rintro w s3 hc3 ⟨hf3, j3, a3, r1, rfl, r3, r4⟩
       have sp3 := putLvl_spec sp1.ok (L := .succ (atI a i (a.lvl x))) sp1.st
       rw [r1] at sp3
-      refine wp_pure ⟨hc3, j3, rfl, hf2.trans hf3, j3, a3, ?_, rfl, p3.lvl hD r3 sp3.ext r4, fun q hq => (r4 q fun c => hq (.inl c)).trans (p4 q hq)⟩
+      refine wp_pure ⟨hc3, _, j3, rfl, hf2.trans hf3, j3, a3, ?_, rfl, p3.lvl hD r3 sp3.ext r4, fun q hq => (r4 q fun c => hq (.inl c)).trans (p4 q hq)⟩
       rw [hat, addLvl, p1]; exact r1
     · have ht1 : t ≠ 1 := fun e => ht1 (by rw [e]; rfl)
       have hyl : y < l := by rcases hd with h | h | h | h <;> omega
@@ -506,7 +512,7 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
         obtain ⟨-, -, rfl⟩ := hd'.inj p3.lv.name (fun p q hp hq => p3.lv.ok.inj p q (Nat.lt_of_lt_of_le (Nat.lt_trans hp hl) x1.ext.nl)
           (Nat.lt_of_lt_of_le (Nat.lt_trans hq hl) x1.ext.nl)) (hd.ext (Nat.le_of_lt hl) x1.ext)
         exact b3'
-      refine wp_ev (a := nw y) (by exact y32) (wp_popS ?_)
+      refine wp_ev (a := nw y) (by exact y32) ?_
       refine wp_callC (Q' := LiPost C a1 (atI a1 i (a1.lvl y)) s2.dec) hc2 (fun hc => by
         rw [Fd_linst hctx]; exact IH s2.dec a1 y i p3 (Nat.lt_of_lt_of_le (Nat.lt_trans hyl hl) x1.ext.nl) (Nat.lt_of_lt_of_le hi x1.ext.nin) (hf.same hf2) hc) ?_
       rintro w s3 hc3 ⟨hf3, j3, a3, r1, rfl, r3, r4⟩
@@ -531,7 +537,7 @@ theorem linst_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
       rintro w s4 hc4 ⟨hf4, j4, a4, z1, rfl, z3, z4⟩
       have sp4 := putLvl_spec sp3.ok (hden.kids (Nat.le_refl _))
       rw [z1] at sp4
-      refine wp_pure ⟨hc4, j4, rfl, (hf2.trans hf3).trans hf4, j4, a4, ?_, rfl, r3.lvl hD z3 sp4.ext z4, fun q hq =>
+      refine wp_pure ⟨hc4, _, j4, rfl, (hf2.trans hf3).trans hf4, j4, a4, ?_, rfl, r3.lvl hD z3 sp4.ext z4, fun q hq =>
         ((z4 q fun c => hq (.inl c)).trans (r4 q hq)).trans (p4 q hq)⟩
       rw [← hL', hadd, z1]
 

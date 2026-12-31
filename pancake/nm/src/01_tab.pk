@@ -4,6 +4,8 @@
 // All zeroing is done here, in Pancake: growth clears each old slot as it moves it, a clear loops
 // over the current area.  @release is a hint without meaning for the program (the runtime may give
 // the pages of a range that reads zero back to the system); correctness does not depend on it.
+#define GROW4 15
+#define RGROW4 19
 #define G_SS (GLOB + 0x400)      // scratch stack top (address in SSB ..)
 
 fun die(code) { throw Err code; return 0; }
@@ -49,13 +51,16 @@ inline fun tab_get(d, k) {
 }
 
 fun tab_grow(d) {
-  var bits = (ld64 (d + 56)) + 1;
+  // (a small table grows fourfold: half as much is moved)
+  var bits = ld64 (d + 56);
+  if bits <+ GROW4 { bits = bits + 2; } else { bits = bits + 1; }
   if bits >+ ((ld64 (d + 48)) >>> 8) { throw Err E_CAP; }
   var ob = ld64 d; var oe = ld64 (d + 16);
   var nb = ld64 (d + 40);
   var ne = nb + (1 << (bits + 4));
   var sh = 64 - bits;
   st d, nb; st d + 40, ob; st d + 8, sh; st d + 16, ne; st d + 32, 1 << (bits - 1); st d + 56, bits;
+  if bits >=+ 16 { @huge(d, 64, 0, 0); }
   var q = ob;
   while q <+ oe {
     var k = ld64 q;
@@ -155,13 +160,16 @@ fun tab_reset(d, slotshift) {
 
 // ITab: make room for one more entry (slots are (hash32 << 32) | id; index = slot >> shift)
 fun itab_grow(d) {
-  var bits = (ld64 (d + 56)) + 1;
+  // (a small table grows fourfold: half as much is moved)
+  var bits = ld64 (d + 56);
+  if bits <+ GROW4 { bits = bits + 2; } else { bits = bits + 1; }
   if bits >+ ((ld64 (d + 48)) >>> 8) { throw Err E_CAP; }
   var ob = ld64 d; var oe = ld64 (d + 16);
   var nb = ld64 (d + 40);
   var ne = nb + (1 << (bits + 3));
   var sh = 64 - bits;
   st d, nb; st d + 40, ob; st d + 8, sh; st d + 16, ne; st d + 32, 1 << (bits - 1); st d + 56, bits;
+  if bits >=+ 16 { @huge(d, 64, 0, 0); }
   var q = ob;
   while q <+ oe {
     var x = ld64 q;

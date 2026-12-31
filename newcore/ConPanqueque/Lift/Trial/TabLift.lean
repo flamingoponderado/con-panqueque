@@ -23,7 +23,7 @@ noncomputable def «s_die» (C : Ctx) (a0 : W) :
 noncomputable def «l_die» (C : Ctx) (a0 : W) : PM σ W := («s_die» C a0).1
 theorem «F_die» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) :
     F (σ := σ) C prog (nm [100, 105, 101]) [a0] = some («l_die» C a0) := by
-  rw [F_unfold h, «ar_die»]; exact congrArg some ((«s_die» C a0).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_die»]; exact congrArg some ((«s_die» C a0).2 _ )
 theorem «lifts_die» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [99, 111, 100, 101])] [a0]) s) «b_die»)
       («l_die» C a0 s) :=
@@ -39,7 +39,7 @@ noncomputable def «s_c_row» (C : Ctx) (a0 : W) :
 noncomputable def «l_c_row» (C : Ctx) (a0 : W) : PM σ W := («s_c_row» C a0).1
 theorem «F_c_row» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) :
     F (σ := σ) C prog (nm [99, 95, 114, 111, 119]) [a0] = some («l_c_row» C a0) := by
-  rw [F_unfold h, «ar_c_row»]; exact congrArg some ((«s_c_row» C a0).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_c_row»]; exact congrArg some ((«s_c_row» C a0).2 _ )
 theorem «lifts_c_row» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [99])] [a0]) s) «b_c_row»)
       («l_c_row» C a0 s) :=
@@ -55,7 +55,7 @@ noncomputable def «s_tab_new» (C : Ctx) (a0 a1 a2 a3 : W) :
 noncomputable def «l_tab_new» (C : Ctx) (a0 a1 a2 a3 : W) : PM σ W := («s_tab_new» C a0 a1 a2 a3).1
 theorem «F_tab_new» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 a3 : W) :
     F (σ := σ) C prog (nm [116, 97, 98, 95, 110, 101, 119]) [a0, a1, a2, a3] = some («l_tab_new» C a0 a1 a2 a3) := by
-  rw [F_unfold h, «ar_tab_new»]; exact congrArg some ((«s_tab_new» C a0 a1 a2 a3).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_tab_new»]; exact congrArg some ((«s_tab_new» C a0 a1 a2 a3).2 _ )
 theorem «lifts_tab_new» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 a3 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [105, 110, 105, 116, 98, 105, 116, 115]), (nm [109, 97, 120, 98, 105, 116, 115]), (nm [115, 108, 111, 116, 115, 104, 105, 102, 116])] [a0, a1, a2, a3]) s) «b_tab_new»)
       («l_tab_new» C a0 a1 a2 a3 s) :=
@@ -71,7 +71,7 @@ noncomputable def «s_tab_get» (C : Ctx) (a0 a1 : W) :
 noncomputable def «l_tab_get» (C : Ctx) (a0 a1 : W) : PM σ W := («s_tab_get» C a0 a1).1
 theorem «F_tab_get» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 : W) :
     F (σ := σ) C prog (nm [116, 97, 98, 95, 103, 101, 116]) [a0, a1] = some («l_tab_get» C a0 a1) := by
-  rw [F_unfold h, «ar_tab_get»]; exact congrArg some ((«s_tab_get» C a0 a1).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_tab_get»]; exact congrArg some ((«s_tab_get» C a0 a1).2 _ )
 theorem «lifts_tab_get» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [107])] [a0, a1]) s) «b_tab_get»)
       («l_tab_get» C a0 a1 s) :=
@@ -87,7 +87,7 @@ noncomputable def «s_tab_grow» (C : Ctx) (a0 : W) :
 noncomputable def «l_tab_grow» (C : Ctx) (a0 : W) : PM σ W := («s_tab_grow» C a0).1
 theorem «F_tab_grow» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) :
     F (σ := σ) C prog (nm [116, 97, 98, 95, 103, 114, 111, 119]) [a0] = some («l_tab_grow» C a0) := by
-  rw [F_unfold h, «ar_tab_grow»]; exact congrArg some ((«s_tab_grow» C a0).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_tab_grow»]; exact congrArg some ((«s_tab_grow» C a0).2 _ )
 theorem «lifts_tab_grow» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100])] [a0]) s) «b_tab_grow»)
       («l_tab_grow» C a0 s) :=
@@ -104,7 +104,7 @@ noncomputable def «s_tab_grow_ret» (C : Ctx) (a0 a1 : W) :
 noncomputable def «l_tab_grow_ret» (C : Ctx) (a0 a1 : W) : PM σ W := («s_tab_grow_ret» C a0 a1).1
 theorem «F_tab_grow_ret» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 : W) :
     F (σ := σ) C prog (nm [116, 97, 98, 95, 103, 114, 111, 119, 95, 114, 101, 116]) [a0, a1] = some («l_tab_grow_ret» C a0 a1) := by
-  rw [F_unfold h, «ar_tab_grow_ret»]; exact congrArg some ((«s_tab_grow_ret» C a0 a1).2 _ («F_tab_grow» h))
+  rw [ConPanqueque.Lift.F_unfold h, «ar_tab_grow_ret»]; exact congrArg some ((«s_tab_grow_ret» C a0 a1).2 _ («F_tab_grow» h))
 theorem «lifts_tab_grow_ret» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [114])] [a0, a1]) s) «b_tab_grow_ret»)
       («l_tab_grow_ret» C a0 a1 s) :=
@@ -121,7 +121,7 @@ noncomputable def «s_tab_put_ret» (C : Ctx) (a0 a1 a2 : W) :
 noncomputable def «l_tab_put_ret» (C : Ctx) (a0 a1 a2 : W) : PM σ W := («s_tab_put_ret» C a0 a1 a2).1
 theorem «F_tab_put_ret» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) :
     F (σ := σ) C prog (nm [116, 97, 98, 95, 112, 117, 116, 95, 114, 101, 116]) [a0, a1, a2] = some («l_tab_put_ret» C a0 a1 a2) := by
-  rw [F_unfold h, «ar_tab_put_ret»]; exact congrArg some ((«s_tab_put_ret» C a0 a1 a2).2 _ («F_tab_grow_ret» h))
+  rw [ConPanqueque.Lift.F_unfold h, «ar_tab_put_ret»]; exact congrArg some ((«s_tab_put_ret» C a0 a1 a2).2 _ («F_tab_grow_ret» h))
 theorem «lifts_tab_put_ret» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [107]), (nm [118])] [a0, a1, a2]) s) «b_tab_put_ret»)
       («l_tab_put_ret» C a0 a1 a2 s) :=
@@ -138,7 +138,7 @@ noncomputable def «s_tab_put» (C : Ctx) (a0 a1 a2 : W) :
 noncomputable def «l_tab_put» (C : Ctx) (a0 a1 a2 : W) : PM σ W := («s_tab_put» C a0 a1 a2).1
 theorem «F_tab_put» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) :
     F (σ := σ) C prog (nm [116, 97, 98, 95, 112, 117, 116]) [a0, a1, a2] = some («l_tab_put» C a0 a1 a2) := by
-  rw [F_unfold h, «ar_tab_put»]; exact congrArg some ((«s_tab_put» C a0 a1 a2).2 _ («F_tab_grow» h))
+  rw [ConPanqueque.Lift.F_unfold h, «ar_tab_put»]; exact congrArg some ((«s_tab_put» C a0 a1 a2).2 _ («F_tab_grow» h))
 theorem «lifts_tab_put» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [107]), (nm [118])] [a0, a1, a2]) s) «b_tab_put»)
       («l_tab_put» C a0 a1 a2 s) :=
@@ -154,7 +154,7 @@ noncomputable def «s_tab_clear» (C : Ctx) (a0 a1 a2 : W) :
 noncomputable def «l_tab_clear» (C : Ctx) (a0 a1 a2 : W) : PM σ W := («s_tab_clear» C a0 a1 a2).1
 theorem «F_tab_clear» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) :
     F (σ := σ) C prog (nm [116, 97, 98, 95, 99, 108, 101, 97, 114]) [a0, a1, a2] = some («l_tab_clear» C a0 a1 a2) := by
-  rw [F_unfold h, «ar_tab_clear»]; exact congrArg some ((«s_tab_clear» C a0 a1 a2).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_tab_clear»]; exact congrArg some ((«s_tab_clear» C a0 a1 a2).2 _ )
 theorem «lifts_tab_clear» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 a2 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [107, 101, 101, 112]), (nm [115, 108, 111, 116, 115, 104, 105, 102, 116])] [a0, a1, a2]) s) «b_tab_clear»)
       («l_tab_clear» C a0 a1 a2 s) :=
@@ -170,7 +170,7 @@ noncomputable def «s_tab_reset» (C : Ctx) (a0 a1 : W) :
 noncomputable def «l_tab_reset» (C : Ctx) (a0 a1 : W) : PM σ W := («s_tab_reset» C a0 a1).1
 theorem «F_tab_reset» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 : W) :
     F (σ := σ) C prog (nm [116, 97, 98, 95, 114, 101, 115, 101, 116]) [a0, a1] = some («l_tab_reset» C a0 a1) := by
-  rw [F_unfold h, «ar_tab_reset»]; exact congrArg some ((«s_tab_reset» C a0 a1).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_tab_reset»]; exact congrArg some ((«s_tab_reset» C a0 a1).2 _ )
 theorem «lifts_tab_reset» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [115, 108, 111, 116, 115, 104, 105, 102, 116])] [a0, a1]) s) «b_tab_reset»)
       («l_tab_reset» C a0 a1 s) :=
@@ -186,7 +186,7 @@ noncomputable def «s_itab_grow» (C : Ctx) (a0 : W) :
 noncomputable def «l_itab_grow» (C : Ctx) (a0 : W) : PM σ W := («s_itab_grow» C a0).1
 theorem «F_itab_grow» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) :
     F (σ := σ) C prog (nm [105, 116, 97, 98, 95, 103, 114, 111, 119]) [a0] = some («l_itab_grow» C a0) := by
-  rw [F_unfold h, «ar_itab_grow»]; exact congrArg some ((«s_itab_grow» C a0).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_itab_grow»]; exact congrArg some ((«s_itab_grow» C a0).2 _ )
 theorem «lifts_itab_grow» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100])] [a0]) s) «b_itab_grow»)
       («l_itab_grow» C a0 s) :=
@@ -203,7 +203,7 @@ noncomputable def «s_itab_grow_ret» (C : Ctx) (a0 a1 : W) :
 noncomputable def «l_itab_grow_ret» (C : Ctx) (a0 a1 : W) : PM σ W := («s_itab_grow_ret» C a0 a1).1
 theorem «F_itab_grow_ret» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 : W) :
     F (σ := σ) C prog (nm [105, 116, 97, 98, 95, 103, 114, 111, 119, 95, 114, 101, 116]) [a0, a1] = some («l_itab_grow_ret» C a0 a1) := by
-  rw [F_unfold h, «ar_itab_grow_ret»]; exact congrArg some ((«s_itab_grow_ret» C a0 a1).2 _ («F_itab_grow» h))
+  rw [ConPanqueque.Lift.F_unfold h, «ar_itab_grow_ret»]; exact congrArg some ((«s_itab_grow_ret» C a0 a1).2 _ («F_itab_grow» h))
 theorem «lifts_itab_grow_ret» {C : Ctx} (h : CtxOK C prog exns) (a0 a1 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [100]), (nm [114])] [a0, a1]) s) «b_itab_grow_ret»)
       («l_itab_grow_ret» C a0 a1 s) :=
@@ -219,7 +219,7 @@ noncomputable def «s_bg_len32» (C : Ctx) (a0 : W) :
 noncomputable def «l_bg_len32» (C : Ctx) (a0 : W) : PM σ W := («s_bg_len32» C a0).1
 theorem «F_bg_len32» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) :
     F (σ := σ) C prog (nm [98, 103, 95, 108, 101, 110, 51, 50]) [a0] = some («l_bg_len32» C a0) := by
-  rw [F_unfold h, «ar_bg_len32»]; exact congrArg some ((«s_bg_len32» C a0).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_bg_len32»]; exact congrArg some ((«s_bg_len32» C a0).2 _ )
 theorem «lifts_bg_len32» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [120])] [a0]) s) «b_bg_len32»)
       («l_bg_len32» C a0 s) :=
@@ -235,7 +235,7 @@ noncomputable def «s_bg_nlimbs» (C : Ctx) (a0 : W) :
 noncomputable def «l_bg_nlimbs» (C : Ctx) (a0 : W) : PM σ W := («s_bg_nlimbs» C a0).1
 theorem «F_bg_nlimbs» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) :
     F (σ := σ) C prog (nm [98, 103, 95, 110, 108, 105, 109, 98, 115]) [a0] = some («l_bg_nlimbs» C a0) := by
-  rw [F_unfold h, «ar_bg_nlimbs»]; exact congrArg some ((«s_bg_nlimbs» C a0).2 _ )
+  rw [ConPanqueque.Lift.F_unfold h, «ar_bg_nlimbs»]; exact congrArg some ((«s_bg_nlimbs» C a0).2 _ )
 theorem «lifts_bg_nlimbs» {C : Ctx} (h : CtxOK C prog exns) (a0 : W) (s : St σ) :
     RelF C (evaluateHOLFiniteState (mk C (envOf [(nm [120])] [a0]) s) «b_bg_nlimbs»)
       («l_bg_nlimbs» C a0 s) :=

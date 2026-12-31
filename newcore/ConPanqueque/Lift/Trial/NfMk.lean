@@ -1,4 +1,4 @@
-import ConPanqueque.Lift.Trial.NfLoops
+import ConPanqueque.Lift.Trial.NfCopy
 import ConPanqueque.Lift.Trial.LvlInst
 
 /-!
@@ -126,16 +126,17 @@ theorem rd_succ {a : Atoms} {B : Nat} {ts : List Tm} {L : Level} (h : ∀ t ∈ 
     Rd a (shl ts (add ⟨0, 1, []⟩ [])) (.succ L) := fun φ ψ hs => by rw [(shl_spec ψ h).2, hr φ ψ hs]; rfl
 
 theorem rd_max {a : Atoms} {B : Nat} {ts us : List Tm} {L L' : Level} (h : ∀ t ∈ ts, Ok B t) (h' : ∀ t ∈ us, Ok B t) (hr : Rd a ts L) (hr' : Rd a us L') :
-    Rd a (joinL us (joinL ts [])) (.max L L') := fun φ ψ hs => by
-  obtain ⟨h1, h2⟩ := joinL_spec ψ h (no (B := B))
-  rw [(joinL_spec ψ h' h1).2, h2, hr φ ψ hs, hr' φ ψ hs]
-  simp [den, Level.eval]
+    Rd a (joinL us (live ts)) (.max L L') := fun φ ψ hs => by
+  rw [(joinL_spec ψ h' (live_ok h)).2, den_live_eq, hr φ ψ hs, hr' φ ψ hs]; rfl
+
+theorem rd_max' {a : Atoms} {B : Nat} {ts us : List Tm} {L L' : Level} (h : ∀ t ∈ ts, Ok B t) (h' : ∀ t ∈ us, Ok B t) (hr : Rd a ts L) (hr' : Rd a us L') :
+    Rd a (joinL ts (live us)) (.max L L') := fun φ ψ hs => by
+  rw [(joinL_spec ψ h (live_ok h')).2, den_live_eq, hr φ ψ hs, hr' φ ψ hs]; exact Nat.max_comm _ _
 
 theorem rd_imax {a : Atoms} {B : Nat} {ts us : List Tm} {L L' : Level} (h : ∀ t ∈ ts, Ok B t) (h' : ∀ t ∈ us, Ok B t) (hr : Rd a ts L) (hr' : Rd a us L') :
-    Rd a (imL us ts (joinL us [])) (.imax L L') := fun φ ψ hs => by
-  obtain ⟨h1, h2⟩ := joinL_spec ψ h' (no (B := B))
-  rw [(imL_spec ψ h h' h1).2, h2, hr φ ψ hs, hr' φ ψ hs]
-  simp only [den, Level.eval]
+    Rd a (imL us ts (live us)) (.imax L L') := fun φ ψ hs => by
+  rw [(imL_spec ψ h h' (live_ok h')).2, den_live_eq, hr φ ψ hs, hr' φ ψ hs]
+  simp only [Level.eval]
   split <;> omega
 
 /-! ### The end of `lv_nf` -/
@@ -353,7 +354,6 @@ theorem lv_nf_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
   · -- zero
     refine wp_seqS (wp_ite (fun c => absurd (show nw 0 = 4 from c) (by decide)) fun _ => wp_pure ?_)
     refine wp_seqS (wp_ite (fun c => absurd (show nw 0 = 1 from c) (by decide)) fun _ => wp_pure ?_)
-    refine wp_seqS (wp_ite (fun c => absurd (show nw 0 = 2 from c) (by decide)) fun _ => wp_pure ?_)
     refine wp_seqS (wp_ite (fun _ => wp_pure ?_) fun c => absurd (show ((if nw 0 = 2 then (1 : W) else 0) ||| if nw 0 = 3 then 1 else 0) = 0 by decide) c)
     refine wp_seqS (wp_ite (fun c => absurd (show nw 0 = 3 from c) (by decide)) fun _ => wp_pure ?_)
     exact fin s2 _ hB0 (rd_zero a)
@@ -366,9 +366,8 @@ theorem lv_nf_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
     have hadd := Bld.add (X := X) (s := s2.dec) (g := 0) hX hP ⟨hB0.at_, hB0.ok, hB0.fr, hB0.ffi⟩ (by omega) h1n (arg0 _) (by show 0 + 4 * 0 ≤ _; omega)
     refine wp_seqS (wp_callC (N := s2.clock) (Nat.le_refl _) (fun _ => hadd) fun _ s3 _ h3 => wp_pure ?_)
     refine wp_ev (a := nw (4 * (enc ts).length)) (by exact (n1.keep h3.fr hP.al nal (by omega) n2).len) (wp_popS ?_)
-    refine cp_wp (kf := fun y => y + 1) (kk := fun k => k + 1) (B := k.x) hX hP (by omega) n1 nal (by omega) n2 n3 h3 (fun k _ => nw_succ k)
-      (fun t h hD => ⟨h.srt, h.g, h.a.resolve_left hD, by have := h.k; show t.k + 1 ≤ l; omega⟩) fun T s4 h4 => ?_
-    refine wp_seqS (wp_ite (fun c => absurd (show nw 1 = 2 from c) (by decide)) fun _ => wp_pure ?_)
+    refine cp_wp (kf := fun y => y + 1) (kk := fun k => k + 1) (i := 2) (B := k.x) hX hP (by omega) n1 nal (by omega) n2 n3 h3 (fun k _ => nw_succ k)
+      (fun t h hD => ⟨h.srt, h.g, h.a.resolve_left hD, by have := h.k; show t.k + 1 ≤ l; omega⟩) (fun _ _ => rfl) fun T s4 h4 => ?_
     refine wp_seqS (wp_ite (fun _ => wp_pure ?_) fun c => absurd (show ((if nw 1 = 2 then (1 : W) else 0) ||| if nw 1 = 3 then 1 else 0) = 0 by decide) c)
     refine wp_seqS (wp_ite (fun c => absurd (show nw 1 = 3 from c) (by decide)) fun _ => wp_pure ?_)
     exact fin s4 _ h4 (rd_succ n3 n4)
@@ -379,16 +378,27 @@ theorem lv_nf_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
     have ual := (enb (.inl ht)).al; have ulo := (enb (.inl ht)).lo
     refine wp_seqS (wp_ite (fun c => absurd (show nw 2 = 4 from c) (by decide)) fun _ => wp_pure ?_)
     refine wp_seqS (wp_ite (fun c => absurd (show nw 2 = 1 from c) (by decide)) fun _ => wp_pure ?_)
-    refine wp_seqS (wp_ite (fun _ => ?_) fun c => absurd (show nw 2 = 2 from rfl) c)
-    refine wp_ev (a := nw (4 * (enc ts).length)) (by exact (n1.keep hB0.fr hP.al nal (by omega) n2).len) (wp_popS ?_)
-    refine cp_wp (kf := fun y => y) (kk := fun k => k) (B := l) hX hP (by omega) n1 nal (by omega) n2 n3 hB0 (fun k _ => rfl)
-      (fun t h hD => h.new hD) fun T s4 h4 => ?_
-    refine wp_seqS (wp_ite (fun c => absurd (show ((if nw 2 = 2 then (1 : W) else 0) ||| if nw 2 = 3 then 1 else 0) = 0 from c) (by decide)) fun _ => ?_)
-    refine wp_ev (a := nw (4 * (enc us).length)) (by exact (u1.keep h4.fr hP.al ual (by omega) u2).len) (wp_popS ?_)
-    refine cp_wp (kf := fun y => y) (kk := fun k => k) (B := l) hX hP (by omega) u1 ual (by omega) u2 u3 h4 (fun k _ => rfl)
-      (fun t h hD => h.new hD) fun T s5 h5 => ?_
+    refine wp_seqS (wp_ite (fun c => absurd (show ((if nw 2 = 2 then (1 : W) else 0) ||| if nw 2 = 3 then 1 else 0) = 0 from c) (by decide)) fun _ => wp_popS ?_)
+    have two := hB0.fr
+    refine wp_seqI (fun vs s4 => ∃ o b to tb, vs = [o, b, p, nb, na, nw 2, w0, nw l] ∧ Bld C p s1.mem s1.ffi l s4 [] ∧
+      (NfAt C s1.mem o to ∧ o.toNat % 8 = 0 ∧ POOL + 8 ≤ o.toNat ∧ o.toNat + 4 + 4 * (enc to).length ≤ p.toNat ∧ ∀ t ∈ to, Ok l t) ∧
+      (NfAt C s1.mem b tb ∧ b.toNat % 8 = 0 ∧ POOL + 8 ≤ b.toNat ∧ b.toNat + 4 + 4 * (enc tb).length ≤ p.toNat ∧ ∀ t ∈ tb, Ok l t) ∧
+      Rd a (joinL to (live tb)) (.max (a.lvl k.x) (a.lvl k.y))) ?_ ?_
+    · refine wp_ite (fun _ => ?_) fun c => absurd (show nw 2 = 2 from rfl) c
+      refine wp_ev (a := nw (4 * (enc us).length)) (by exact (u1.keep hB0.fr hP.al ual (by omega) u2).len) ?_
+      refine wp_ev (a := nw (4 * (enc ts).length)) (by exact (n1.keep hB0.fr hP.al nal (by omega) n2).len) ?_
+      exact wp_ite (fun _ => wp_pure ⟨nb, na, us, ts, rfl, hB0, ⟨u1, ual, ulo, u2, u3⟩, ⟨n1, nal, nlo, n2, n3⟩, rd_max n3 u3 n4 u4⟩)
+        fun _ => wp_pure ⟨na, nb, ts, us, rfl, hB0, ⟨n1, nal, nlo, n2, n3⟩, ⟨u1, ual, ulo, u2, u3⟩, rd_max' n3 u3 n4 u4⟩
+    rintro vs s3 ⟨o, b, to, tb, rfl, h3, ⟨o1, o2, o3, o4, o5⟩, ⟨b1, b2, b3, b4, b5⟩, hr⟩
+    have hcp := Bld.copy (X := X) (nf := p) (b := b) (s := s3.dec) hX hP (by omega) ⟨h3.at_, h3.ok, h3.fr, h3.ffi⟩ (by omega) b1 b5 b2 (by omega) b4
+    refine wp_seqS (wp_callC (N := s3.clock) (Nat.le_refl _) (fun _ => hcp)
+      fun _ s4 _ h4 => wp_pure ?_)
+    refine wp_ite (fun c => absurd (show o = 0 from c) (by rintro rfl; exact absurd o3 (by decide))) fun _ => ?_
+    refine wp_ev (a := nw (4 * (enc to).length)) (by exact (o1.keep h4.fr hP.al o2 (by omega) o4).len) (wp_popS ?_)
+    refine cp_wp (kf := fun y => y) (kk := fun k => k) (i := 4) (B := l) hX hP (by omega) o1 o2 (by omega) o4 o5 h4 (fun k _ => rfl)
+      (fun t h hD => h.new hD) (fun _ _ => rfl) fun T s5 h5 => ?_
     refine wp_seqS (wp_ite (fun c => absurd (show nw 2 = 3 from c) (by decide)) fun _ => wp_pure ?_)
-    exact fin s5 _ h5 (rd_max n3 u3 n4 u4)
+    exact fin s5 _ h5 hr
   · -- an imax
     obtain ⟨ts, n1, n2, n3, n4⟩ := (ena (.inr (.inr ht))).mono (B := l) (by omega)
     have nal := (ena (.inr (.inr ht))).al; have nlo := (ena (.inr (.inr ht))).lo
@@ -396,11 +406,12 @@ theorem lv_nf_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
     have ual := (enb (.inr ht)).al; have ulo := (enb (.inr ht)).lo
     refine wp_seqS (wp_ite (fun c => absurd (show nw 3 = 4 from c) (by decide)) fun _ => wp_pure ?_)
     refine wp_seqS (wp_ite (fun c => absurd (show nw 3 = 1 from c) (by decide)) fun _ => wp_pure ?_)
+    refine wp_seqS (wp_ite (fun c => absurd (show ((if nw 3 = 2 then (1 : W) else 0) ||| if nw 3 = 3 then 1 else 0) = 0 from c) (by decide)) fun _ => wp_popS ?_)
     refine wp_seqS (wp_ite (fun c => absurd (show nw 3 = 2 from c) (by decide)) fun _ => wp_pure ?_)
-    refine wp_seqS (wp_ite (fun c => absurd (show ((if nw 3 = 2 then (1 : W) else 0) ||| if nw 3 = 3 then 1 else 0) = 0 from c) (by decide)) fun _ => ?_)
-    refine wp_ev (a := nw (4 * (enc us).length)) (by exact (u1.keep hB0.fr hP.al ual (by omega) u2).len) (wp_popS ?_)
-    refine cp_wp (kf := fun y => y) (kk := fun k => k) (B := l) hX hP (by omega) u1 ual (by omega) u2 u3 hB0 (fun k _ => rfl)
-      (fun t h hD => h.new hD) fun T s4 h4 => ?_
+    have hcp := Bld.copy (X := X) (nf := p) (b := nb) (s := s2.dec) hX hP (by omega) ⟨hB0.at_, hB0.ok, hB0.fr, hB0.ffi⟩ (by omega) u1 u3 ual (by omega) u2
+    refine wp_seqS (wp_callC (N := s2.clock) (Nat.le_refl _) (fun _ => hcp)
+      fun _ s4 _ h4 => wp_pure ?_)
+    refine wp_ite (fun _ => wp_pure ?_) fun c => absurd (show (0 : W) = 0 from rfl) c
     refine wp_seqS (wp_ite (fun _ => ?_) fun c => absurd (show nw 3 = 3 from rfl) c)
     refine wp_ev (a := nw (4 * (enc us).length)) (by exact (u1.keep h4.fr hP.al ual (by omega) u2).len) (wp_popS ?_)
     refine imu_wp hX hdb hP (by omega) n1 nal (by omega) n2 n3 u1 ual (by omega) u2 u3 h4 fun U s5 h5 => ?_
@@ -412,7 +423,6 @@ theorem lv_nf_step (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X
     rw [← nw_succ] at hadd
     refine wp_callC (N := s2.clock) (Nat.le_refl _) (fun _ => hadd) fun _ s3 _ h3 => wp_pure ?_
     refine wp_seqS (wp_ite (fun c => absurd (show nw 4 = 1 from c) (by decide)) fun _ => wp_pure ?_)
-    refine wp_seqS (wp_ite (fun c => absurd (show nw 4 = 2 from c) (by decide)) fun _ => wp_pure ?_)
     refine wp_seqS (wp_ite (fun _ => wp_pure ?_) fun c => absurd (show ((if nw 4 = 2 then (1 : W) else 0) ||| if nw 4 = 3 then 1 else 0) = 0 by decide) c)
     refine wp_seqS (wp_ite (fun c => absurd (show nw 4 = 3 from c) (by decide)) fun _ => wp_pure ?_)
     exact fin s3 _ h3 (rd_param a hx)

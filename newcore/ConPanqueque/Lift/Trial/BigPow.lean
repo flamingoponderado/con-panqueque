@@ -49,11 +49,29 @@ theorem shift_le (y i : Nat) : y >>> i ≤ y := by rw [Nat.shiftRight_eq_div_pow
 theorem and_one (w : W) : w &&& 1 = nw (w.toNat % 2) := BitVec.eq_of_toNat_eq (by
   rw [BitVec.toNat_and, show (1 : W).toNat = 2 ^ 1 - 1 from rfl, Nat.and_two_pow_sub_one_eq_mod, nwT (by omega)])
 
+/-- A product between scratch slots. -/
+theorem mulP (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomS C) {s : St σ} {pa pb pr : W} {kr : Nat} {a b : List Nat} (hk : kr < 7) (er : pr.toNat = SA kr) (ha : Src C s.mem pa a) (hb : Src C s.mem pb b) (a0 : 0 < a.length)
+    (b0 : 0 < b.length) (hl : a.length + b.length ≤ 33555430) (a8 : pa.toNat % 8 = 0) (b8 : pb.toNat % 8 = 0) (aa : Ap kr pa a.length) (ab : Ap kr pb b.length) (a7 : pa.toNat + 4 * a.length ≤ SA 7) (ta : Top a) (tb : Top b) :
+    wp (Nm.l_bg_mul_raw C pa (nw a.length) pb (nw b.length) pr) (fun w s' => s'.ffi = s.ffi ∧ ∃ D, w = nw D.length ∧ Src C s'.mem pr D ∧ Top D ∧ val D = val a * val b ∧
+      (∀ p l, Src C s.mem p l → Ap kr p l.length → p.toNat + 4 * l.length ≤ SA 7 → Src C s'.mem p l) ∧ ∀ q, ¬ SOwn q → s'.mem q = s.mem q) X s := by
+  have t7 : (139720683520 : W).toNat = SA 7 := rfl
+  have e7 : SA 7 = 139720683520 := rfl
+  have hr := slotK hD (show kr < 8 by omega) er
+  have e8 : SA kr % 8 = 0 := by unfold SA; omega
+  have e9 : SA kr + 4 * 33555440 ≤ SA 7 := by unfold SA; omega
+  have e10 : 138781130752 ≤ SA kr := by unfold SA; omega
+  refine (bg_mul_raw_wp hctx hr (slot7 hD) (by decide) ha hb a0 b0 (by omega) (by decide) a8 b8 (aa.apt er).dis (ab.apt er).dis (.inl (by rw [t7]; exact a7)) (.inl (by rw [t7, er]; exact e9))).imp ?_ fun _ _ _ x => x
+  rintro w s' ⟨g1, g2, out, n, h1, h2, rfl, h3, h4, h5, h6⟩
+  refine ⟨g1, out.take n, by rw [List.length_take, Nat.min_eq_left h4], h1.take n, h6 ta tb, h5, fun p l hp h7 h8 => hp.far g2 hr.al (by decide) (by decide) (by decide) (h7.apt er).dis (.inl (by rw [t7]; exact h8)), fun q hq => ?_⟩
+  unfold SOwn at hq
+  exact g2 q (fun z => hq (by unfold InR at z; omega)) (fun z => hq (by unfold InR at z; omega))
+
 /-- **`bg_pow`** -/
-theorem bg_pow_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hR : Ref X) {s : St σ} (h : BigC C s.mem N off L keep)
+theorem bg_pow_wp (hctx : CtxOK C Nm.prog Nm.exns) (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hR : Ref X) {s : St σ} (h : BigC C s.mem N off L keep)
     (hf : DropOk s.ffi relName) {x y : W} {a b : Nat} (hx : NRep N L x a) (hy : NRep N L y b) : wp (Nm.l_bg_pow C x y) (NPost C N off L keep (a ^ b) s) X s := by
   show wp (Nm.s_bg_pow C _ _).1 _ _ _
   dsimp only [Nm.s_bg_pow]
+  simp only [Fd_bg_mul_raw hctx]
   have ly := hy.lt h; have lx := hx.lt h
   refine wp_ite (fun _ => wp_throw (hR _)) fun q0 => ?_
   have hb := ly.1.mp (BitVec.not_le.mp q0)
@@ -181,7 +199,7 @@ theorem bg_pow_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X
   have sa4 : Src C s4.mem pa la := by rw [f1]; exact sa2
   have o4 : ∀ q, ¬ SOwn q → s4.mem q = s.mem q := fun q hq => by rw [f1]; exact o2 q hq
   simp only [K, List.getD_cons_zero, List.getD_cons_succ]
-  refine wp_call ((bg_shr_raw_wp (s := s4.dec) (sh := T) h6 sa4 (by omega) (by omega) (by decide) ((t.pla.ap 6 (by decide)).apt rfl)).imp ?_ fun _ _ _ x => wp_throw x)
+  refine wp_call ((bg_shr_raw_wp (s := s4.dec) (sh := T) h6 sa4 (by omega) (by omega) (by decide) t.a8 ((t.pla.ap 6 (by decide)).apt rfl)).imp ?_ fun _ _ _ x => wp_throw x)
   rintro _ s5 ⟨d1, o5, n5, hA5, d2, rfl, d3, d4, d5⟩
   obtain ⟨sM, lM⟩ := hA5.toSrc d3
   obtain ⟨M, hM⟩ : ∃ M, M = o5.take n5 := ⟨_, rfl⟩
@@ -257,13 +275,12 @@ theorem bg_pow_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X
     have lA := len_two tA tA A0 A0 sqs hE
     let K2 : List W := nw M.length :: K1
     refine wp_seqI (fun vs s' => ∃ B, vs = nw i :: one :: nw B.length :: po :: pr :: K2 ∧ s'.ffi = s.ffi ∧ Src C s'.mem po B ∧ Top B ∧ val B = val A * val A ∧ Src C s'.mem 139586461696 M ∧ ∀ q, ¬ SOwn q → s'.mem q = s.mem q) ?_ ?_
-    · have ap := (Ap.slot (n := A.length) ep p5 (by omega)).apt eo
-      refine wp_call ((bg_mul_raw_wp (s := St.dec s7.dec) hpo sA sA A0 A0 (by omega) (by decide) ap ap).imp ?_ fun _ _ _ x => wp_throw x)
-      rintro _ s8 ⟨x1, o8, n8, hA8, -, rfl, x3, x4, x5⟩
-      obtain ⟨sB, lB⟩ := hA8.toSrc x3
-      refine wp_pure ⟨o8.take n8, ?_, x1.trans w1, sB, x5 tA tA, x4, hA8.out hpo sM7 ((Ap.slot (j := 6) (k := ko) rfl (by omega) (by omega)).apt eo),
-        fun q hq => (hA8.sown (k := ko) (by omega) (by decide) eo hq).trans (w2 q hq)⟩
-      rw [lB, ← nw_pred' i]; rfl
+    · have ap := Ap.slot (n := A.length) ep p5 (by omega)
+      refine wp_call ((mulP hctx hD (s := St.dec s7.dec) (by omega) eo sA sA A0 A0 (by omega) hpr.al hpr.al ap ap (by rw [ep]; unfold SA; omega) tA tA).imp ?_ fun _ _ _ x => wp_throw x)
+      rintro _ s8 ⟨x1, B, rfl, sB, tB, vB, x4, x5⟩
+      refine wp_pure ⟨B, ?_, x1.trans w1, sB, tB, vB, x4 _ _ sM7 (Ap.slot (j := 6) (k := ko) rfl (by omega) (by omega)) (by show SA 6 + _ ≤ _; unfold SA; omega),
+        fun q hq => (x5 q hq).trans (w2 q hq)⟩
+      rw [← nw_pred' i]; rfl
     rintro _ s8 ⟨B, rfl, x1, sB, tB, vB, sM8, x2⟩
     have hi32 : (nw i).toNat = i := nwT (by omega)
     simp only [K2, K1, K, List.getD_cons_zero, List.getD_cons_succ, List.set_cons_zero, List.set_cons_succ, hi32]
@@ -282,11 +299,10 @@ theorem bg_pow_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X
         rw [← vBM, e] at this; simp [val] at this
       have lBM := len_two tB d5 B0 M0 (by rw [vBM]; exact small _ bi) hE
       refine wp_seqI (fun vs s' => ∃ D, vs = nw i :: one :: nw D.length :: pr :: po :: K2 ∧ s'.ffi = s.ffi ∧ Src C s'.mem pr D ∧ Top D ∧ val D = val B * val M ∧ Src C s'.mem 139586461696 M ∧ ∀ q, ¬ SOwn q → s'.mem q = s.mem q) ?_ ?_
-      · refine wp_call ((bg_mul_raw_wp (s := s8.dec) hpr sB sM8 B0 M0 (by omega) (by decide) ((Ap.slot (n := B.length) eo (Ne.symm p5) (by omega)).apt ep) ((Ap.slot (j := 6) (k := kp) rfl (by omega) (by omega)).apt ep)).imp ?_ fun _ _ _ x => wp_throw x)
-        rintro _ s9 ⟨v1, o9, n9, hA9, -, rfl, v3, v4, v5⟩
-        obtain ⟨sD, lD⟩ := hA9.toSrc v3
-        refine wp_pure ⟨o9.take n9, by rw [lD], v1.trans x1, sD, v5 tB d5, v4, hA9.out hpr sM8 ((Ap.slot (j := 6) (k := kp) rfl (by omega) (by omega)).apt ep),
-          fun q hq => (hA9.sown (k := kp) (by omega) (by decide) ep hq).trans (x2 q hq)⟩
+      · refine wp_call ((mulP hctx hD (s := s8.dec) (by omega) ep sB sM8 B0 M0 (by omega) hpo.al (by decide) (Ap.slot (n := B.length) eo (Ne.symm p5) (by omega)) (Ap.slot (j := 6) (k := kp) rfl (by omega) (by omega))
+          (by rw [eo]; unfold SA; omega) tB d5).imp ?_ fun _ _ _ x => wp_throw x)
+        rintro _ s9 ⟨v1, D, rfl, sD, tD, vD, v4, v5⟩
+        exact wp_pure ⟨D, rfl, v1.trans x1, sD, tD, vD, v4 _ _ sM8 (Ap.slot (j := 6) (k := kp) rfl (by omega) (by omega)) (by show SA 6 + _ ≤ _; unfold SA; omega), fun q hq => (v5 q hq).trans (x2 q hq)⟩
       rintro _ s9 ⟨D, rfl, v1, sD, tD, vD, sM9, v2⟩
       exact wp_pure ⟨i, _, rfl, by omega, D, pr, po, kp, ko, rfl, ep, eo, p1, p2, p3, p4, p5, sD, tD, by rw [vD, vBM], sM9, v1, v2⟩
   rintro vs s7 ⟨A, pr, po, kp, ko, hvs, ep, eo, p1, p2, p3, p4, p5, sA, tA, vA, sM7, w1, w2⟩
@@ -307,7 +323,7 @@ theorem bg_pow_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X
   rintro _ s8 ⟨x1, o8, n8, hA8, x2, rfl, x3, -, x4, -⟩
   obtain ⟨sR, lR⟩ := hA8.toSrc x3
   rw [vA, pw] at x4
-  have := mk3 (X := X) (s2 := s8.dec) hC hB hX h hf (x1.trans w1) (fun q hq => (hA8.sown (k := 2) (by decide) (by decide) rfl hq).trans (w2 q hq)) sR
+  have := mk3 (X := X) (s2 := s8.dec) hC hB hX h hf (x1.trans w1) (fun q hq => (hA8.sown (k := 2) (by decide) (by decide) rfl hq).trans (w2 q hq)) sR (by decide)
     (by have t2 : (139049574400 : W).toNat = 139049574400 := rfl; rw [t2, lR]; omega)
   rw [lR, x4] at this
   exact wp_popS (wp_call (this.imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x))

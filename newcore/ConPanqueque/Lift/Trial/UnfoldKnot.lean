@@ -73,10 +73,11 @@ theorem whnf_knot2 {M : Nat} (hctx : CtxOK C Nm.prog Nm.exns) (hops : ops.OK) (h
     (hE : ∀ (wr : Bool) (cells : Array FCell) (ty : Gh) (N : Nat), EvalAt L cells nn ty wr N (lEval C wr))
     (hSx : ∀ k, (Sx k).core = NM.L2.core2 ops (Sb k) k) (hSp : ∀ k, (Sx k).proj = NM.L2.proj2 (Sb k))
     (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (hSd : ∀ k, (Sx k).delta = NM.L2.delta2 ops io k)
-    (hB : ProbeOk L T nn) (hCt : CtRd L T nn) (hDf : DefRd L T nn IP) (hIn : InstAt L io IP) (hLit : ProjLitAt L T Sb nn)
-    (hI : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → IotaAt L T Sx Sb nn N) (hLi : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → LitAt L T Sx nn N) :
+    (hCt : CtRd L T nn) (hDf : DefRd L T nn IP) (hIn : InstAt L io IP) (hLit : ProjLitAt L T Sb nn)
+    (hI : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → IotaAt L T Sx Sb nn N) (hLi : ∀ N, N < M → WhAt L T Sx nn N → WnAt L T Sx nn N → LitAt L T Sx nn N)
+    (hMw : ∀ N, N < M → WhAt L T Sx nn N → WfAt L T Sx nn N → WgAt L T Sx nn N → MwAt L T Sx nn N) :
     ∀ N, N ≤ M → WhAt L T Sx nn N ∧ WnAt L T Sx nn N :=
-  whnf_knot hctx hops hV hE hSx hSp hCt hLit hI hLi fun N _ h _ => unf_at hctx hops hio hV hE hSu hSd hB hCt hDf hIn N h
+  whnf_knot hctx hops hV hE hSx hSp hCt hLit hI hLi (fun N _ h _ => unf_at hctx hops hio hV hE hSu hSd hCt hDf hIn N h) hMw
 end
 
 end ConPanqueque.Lift.Stores

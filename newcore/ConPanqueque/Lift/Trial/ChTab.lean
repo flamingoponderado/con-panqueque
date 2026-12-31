@@ -32,7 +32,6 @@ theorem ChOwn.sep {q : W} (h : ChOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q �
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 := GSS_nat; have e6 := GEP_nat
   refine ⟨?_, fun c => ?_, ?_, ?_, fun c => by unfold AreaCt at c; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega,
     fun c => by have := c.num; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega⟩
@@ -51,9 +50,9 @@ theorem ChOwn.sep {q : W} (h : ChOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q �
     · unfold AreaFC at c; omega
     · omega
     · unfold T64.Own at c; omega
-  · rintro (c | c | rfl) <;> omega
+  · rintro (c | c | c) <;> omega
 
-theorem ChOwn.out {q : W} (h : ChOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL :=
+theorem ChOwn.out {q : W} (h : ChOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q :=
   ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, fun e => h.sep.2.2.2.1 (.inr (.inr e))⟩
 
 theorem layCHKM {C : Ctx} (hD : DomL C) : T64.Lay C nCHKM.d nCHKM.p 26 := lay16 hD.reg (by decide)
@@ -262,7 +261,7 @@ theorem chk_put_wp (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : ChIn C T) (h : E
   have st1 := h.own (T' := svcTrue _) (s' := s') hV p1 (O := ChOwn) (fun q hq => ⟨hq.sep.1, hq.sep.2.1, hq.sep.2.2.1, hq.out.2.2⟩) p3 trivial
   have hc := st1.pre.cols
   have st2 := (st1.pre.tyw (s' := s') (ty' := ty) (T' := T) hV (setCh ((((n, f), w), r) :: fs.c.t.chk)) (SameF.refl _) (fun _ _ _ q => q) (fun _ _ _ => rfl) ⟨rfl, rfl⟩ rfl rfl rfl
-    (hc.tyw rfl rfl rfl rfl rfl rfl (fun v hv => hc.zero 3 v hv) (fun _ _ _ => rfl) rfl) (hT.put h.tab p1 ⟨hle, ⟨_, rfl⟩, p3⟩ hN)).2
+    (hc.tyw rfl rfl rfl rfl rfl (fun v hv => hc.zero 3 v hv) (fun _ _ _ => rfl)) (hT.put h.tab p1 ⟨hle, ⟨_, rfl⟩, p3⟩ hN)).2
   exact st1.trans' st2
 end
 end ConPanqueque.Lift.Stores

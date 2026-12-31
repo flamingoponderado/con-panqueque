@@ -4,7 +4,7 @@ import ConPanqueque.NM.Value
 # NM/Mask: free-index masks, and frame trimming
 
 A node's mask is the prototype's 64-bit word (PROTOTYPE-SPEC Part C §1.4): bit `i ≤ 62` says
-that index `i` may occur loose, bit 63 (`ovf`) that some index `≥ 63` may.  It is an
+that index `i` may occur loose, bit 63 (`ovf`) that some index `≥ 63` may.  With the overflow bit goes a lower bound of those indices (`nfar`).  It is an
 OVER-approximation of `Expr.hasLooseBVar` (`nmask_sound`); nothing else about it is used by the
 soundness proof.  The definition follows the prototype bit for bit, because the mask decides
 which slots a closure keeps, hence the identity of values in the flat layer.
@@ -34,9 +34,15 @@ def bvar (i : Nat) : Mask := if i < 63 then ⟨1 <<< i, false⟩ else ⟨0, true
 
 def or (a b : Mask) : Mask := ⟨a.low ||| b.low, a.ovf || b.ovf⟩
 
-/-- `shift_down`: the mask of a binder body, seen from outside the binder.  With the overflow
-bit, index 63 becomes 62 and others may remain above. -/
-def down (m : Mask) : Mask := ⟨(m.low >>> 1) ||| (if m.ovf then 1 <<< 62 else 0), m.ovf⟩
+/-- `MSHIFT`: the mask of a binder body, seen from outside the binder.  `fr` is a lower bound of the indices
+from 63 on: only if it is 63 can the index 63 occur, which becomes 62; others may remain above. -/
+def down (m : Mask) (fr : Nat) : Mask := ⟨(m.low >>> 1) ||| (if m.ovf && fr == 63 then 1 <<< 62 else 0), m.ovf⟩
+
+/-- `NOFAR`: there is no index from 63 on. -/
+def nofar : Nat := 4294967295
+
+/-- `FSHIFT`: the bound, seen from outside the binder. -/
+def fdown (m : Mask) (fr : Nat) : Nat := if m.ovf then (if fr = 63 then 63 else fr - 1) else nofar
 
 /-- The final cut: a node whose range is at most 63 has an exact mask below its range. -/
 def clip (r : Nat) (m : Mask) : Mask := if r ≤ 63 then ⟨m.low &&& (2 ^ r - 1), false⟩ else m
@@ -52,7 +58,10 @@ theorem keep_bvar (i : Nat) : (bvar i).keep i = true := by
 theorem keep_or (a b : Mask) (i : Nat) : (a.or b).keep i = (a.keep i || b.keep i) := by
   by_cases h : i < 63 <;> simp [keep, Mask.or, h, Nat.testBit_or]
 
-theorem keep_down {m : Mask} {i : Nat} (h : m.keep (i + 1) = true) : m.down.keep i = true := by
+/-- After the cut, the bound counts only with the overflow bit. -/
+def cut (r : Nat) (m : Mask) (fr : Nat) : Mask × Nat := (m.clip r, if (m.clip r).ovf then fr else nofar)
+
+theorem keep_down {m : Mask} {fr i : Nat} (h : m.keep (i + 1) = true) (hf : 63 ≤ i + 1 → fr ≤ i + 1) (h63 : 63 ≤ fr) : (m.down fr).keep i = true := by
   by_cases h1 : i + 1 < 63
   · have h2 : i < 63 := by omega
     simp only [keep, h1, ↓reduceIte] at h
@@ -62,6 +71,7 @@ theorem keep_down {m : Mask} {i : Nat} (h : m.keep (i + 1) = true) : m.down.keep
     by_cases h2 : i < 63
     · have : i = 62 := by omega
       subst this
+      obtain rfl : fr = 63 := by have := hf (by omega); omega
       simp [keep, down, h, Nat.testBit_or]
       exact Or.inr (by decide)
     · simp [keep, down, h2, h]
@@ -104,15 +114,60 @@ theorem rng_le : ∀ e : Expr, rng e ≤ 65535 := by
   | proj _ _ e ih => exact ih
   | _ => simp only [rng]; omega
 
+/-- **A node's mask, and the lower bound of its indices from 63 on** (`nd_new`). -/
+def nmaskF : Expr → Mask × Nat
+  | .bvar i => (Mask.bvar i, if i < 63 then Mask.nofar else min i 4294967294)
+  | .fvar _ _ | .sort _ | .const _ _ | .lit _ => (Mask.empty, Mask.nofar)
+  | .app f a => Mask.cut (rng (.app f a)) ((nmaskF f).1.or (nmaskF a).1) (min (nmaskF f).2 (nmaskF a).2)
+  | .lam ty b => Mask.cut (rng (.lam ty b)) ((nmaskF ty).1.or ((nmaskF b).1.down (nmaskF b).2)) (min (nmaskF ty).2 ((nmaskF b).1.fdown (nmaskF b).2))
+  | .forallE ty b => Mask.cut (rng (.forallE ty b)) ((nmaskF ty).1.or ((nmaskF b).1.down (nmaskF b).2)) (min (nmaskF ty).2 ((nmaskF b).1.fdown (nmaskF b).2))
+  | .letE ty v b => Mask.cut (rng (.letE ty v b)) (((nmaskF ty).1.or (nmaskF v).1).or ((nmaskF b).1.down (nmaskF b).2))
+      (min (min (nmaskF ty).2 (nmaskF v).2) ((nmaskF b).1.fdown (nmaskF b).2))
+  | .proj s i e => Mask.cut (rng (.proj s i e)) (nmaskF e).1 (nmaskF e).2
+
 /-- **A node's mask** (`nmask`). -/
-def nmask : Expr → Mask
-  | .bvar i => Mask.bvar i
-  | .fvar _ _ | .sort _ | .const _ _ | .lit _ => Mask.empty
-  | .app f a => ((nmask f).or (nmask a)).clip (rng (.app f a))
-  | .lam ty b => ((nmask ty).or (nmask b).down).clip (rng (.lam ty b))
-  | .forallE ty b => ((nmask ty).or (nmask b).down).clip (rng (.forallE ty b))
-  | .letE ty v b => (((nmask ty).or (nmask v)).or (nmask b).down).clip (rng (.letE ty v b))
-  | .proj s i e => (nmask e).clip (rng (.proj s i e))
+def nmask (e : Expr) : Mask := (nmaskF e).1
+/-- The lower bound of its indices from 63 on. -/
+def nfar (e : Expr) : Nat := (nmaskF e).2
+
+theorem nmask_bvar (i : Nat) : nmask (.bvar i) = Mask.bvar i := rfl
+theorem nmask_app (f a : Expr) : nmask (.app f a) = ((nmask f).or (nmask a)).clip (rng (.app f a)) := rfl
+theorem nmask_lam (ty b : Expr) : nmask (.lam ty b) = ((nmask ty).or ((nmask b).down (nfar b))).clip (rng (.lam ty b)) := rfl
+theorem nmask_pi (ty b : Expr) : nmask (.forallE ty b) = ((nmask ty).or ((nmask b).down (nfar b))).clip (rng (.forallE ty b)) := rfl
+theorem nmask_letE (ty v b : Expr) : nmask (.letE ty v b) = (((nmask ty).or (nmask v)).or ((nmask b).down (nfar b))).clip (rng (.letE ty v b)) := rfl
+theorem nmask_proj (s : Name) (i : Nat) (e : Expr) : nmask (.proj s i e) = (nmask e).clip (rng (.proj s i e)) := rfl
+
+theorem Mask.cut_ge {r : Nat} {m : Mask} {fr : Nat} (h : 63 ≤ fr ∧ fr ≤ nofar) : 63 ≤ (Mask.cut r m fr).2 ∧ (Mask.cut r m fr).2 ≤ nofar := by
+  unfold Mask.cut nofar at *; dsimp only; split <;> omega
+theorem Mask.fdown_ge {m : Mask} {fr : Nat} (h : 63 ≤ fr ∧ fr ≤ nofar) : 63 ≤ m.fdown fr ∧ m.fdown fr ≤ nofar := by
+  unfold Mask.fdown nofar at *; split
+  · split <;> omega
+  · omega
+
+/-- The bound is one of indices from 63 on. -/
+theorem nfar_ge : ∀ e : Expr, 63 ≤ nfar e ∧ nfar e ≤ Mask.nofar := by
+  intro e
+  induction e with
+  | bvar i => unfold nfar nmaskF Mask.nofar; dsimp only; split <;> omega
+  | app f a ihf iha => unfold nfar at *; exact Mask.cut_ge (by omega)
+  | lam ty b iht ihb => unfold nfar at *; have := Mask.fdown_ge (m := (nmaskF b).1) ihb; exact Mask.cut_ge (by omega)
+  | forallE ty b iht ihb => unfold nfar at *; have := Mask.fdown_ge (m := (nmaskF b).1) ihb; exact Mask.cut_ge (by omega)
+  | letE ty v b iht ihv ihb => unfold nfar at *; have := Mask.fdown_ge (m := (nmaskF b).1) ihb; exact Mask.cut_ge (by omega)
+  | proj _ _ e ih => unfold nfar at *; exact Mask.cut_ge ih
+  | _ => unfold nfar nmaskF Mask.nofar; dsimp only; omega
+
+/-- Without the overflow bit there is no bound. -/
+theorem nfar_no {e : Expr} (h : (nmask e).ovf = false) : nfar e = Mask.nofar := by
+  unfold nmask at h; unfold nfar
+  cases e with
+  | bvar i =>
+    unfold nmaskF Mask.bvar at h ⊢; dsimp only at h ⊢
+    by_cases c : i < 63
+    · rw [ite_eq_left c]
+    · rw [ite_eq_right c] at h; exact nomatch h
+  | app _ _ | lam _ _ | forallE _ _ | letE _ _ _ | proj _ _ _ =>
+    unfold nmaskF Mask.cut at h ⊢; dsimp only at h ⊢; rw [h]; rfl
+  | _ => rfl
 
 /-- A loose index lies below the range, or the range is full. -/
 theorem lt_rng : ∀ (e : Expr) (i : Nat), e.hasLooseBVar i = true → i < rng e ∨ 65535 ≤ rng e := by
@@ -154,45 +209,77 @@ theorem lt_rng : ∀ (e : Expr) (i : Nat), e.hasLooseBVar i = true → i < rng e
     · have := ihb _ h; omega
   | proj _ _ e ih => intro i h; simp only [Expr.hasLooseBVar] at h; exact ih i h
 
-/-- **The mask over-approximates the loose indices.** -/
-theorem nmask_sound : ∀ (e : Expr) (i : Nat), e.hasLooseBVar i = true → (nmask e).keep i = true := by
+/-- The index `i` is allowed by a mask and a bound. -/
+def MaskS (p : Mask × Nat) (i : Nat) : Prop := p.1.keep i = true ∧ (63 ≤ i → p.2 ≤ i)
+
+theorem MaskS.left {p q : Mask × Nat} {i : Nat} (h : MaskS p i) : MaskS (p.1.or q.1, min p.2 q.2) i :=
+  ⟨by rw [Mask.keep_or, h.1, Bool.true_or], fun x => Nat.le_trans (Nat.min_le_left _ _) (h.2 x)⟩
+theorem MaskS.right {p q : Mask × Nat} {i : Nat} (h : MaskS q i) : MaskS (p.1.or q.1, min p.2 q.2) i :=
+  ⟨by rw [Mask.keep_or, h.1, Bool.or_true], fun x => Nat.le_trans (Nat.min_le_right _ _) (h.2 x)⟩
+theorem MaskS.cut {m : Mask} {fr r i : Nat} (hi : i < r ∨ 65535 ≤ r) (h : MaskS (m, fr) i) : MaskS (Mask.cut r m fr) i := by
+  have k := Mask.keep_clip' hi h.1
+  refine ⟨k, fun x => ?_⟩
+  have o : (m.clip r).ovf = true := by rw [Mask.keep, ite_eq_right (by omega)] at k; exact k
+  show (if (m.clip r).ovf = true then fr else _) ≤ i
+  rw [ite_eq_left o]; exact h.2 x
+theorem MaskS.down {p : Mask × Nat} {i : Nat} (h : MaskS p (i + 1)) (h63 : 63 ≤ p.2) : MaskS (p.1.down p.2, p.1.fdown p.2) i := by
+  refine ⟨Mask.keep_down h.1 h.2 h63, fun x => ?_⟩
+  have k := h.1
+  have o : p.1.ovf = true := by rw [Mask.keep, ite_eq_right (by omega)] at k; exact k
+  have := h.2 (by omega)
+  show (if p.1.ovf = true then _ else _) ≤ i
+  rw [ite_eq_left o]; split <;> omega
+
+/-- **The mask and the bound allow every loose index.** -/
+theorem nmaskF_sound : ∀ (e : Expr) (i : Nat), e.hasLooseBVar i = true → MaskS (nmaskF e) i := by
   intro e
   induction e with
   | bvar j =>
-    intro i h; simp [Expr.hasLooseBVar] at h; subst h; exact Mask.keep_bvar _
+    intro i h; simp [Expr.hasLooseBVar] at h; subst h
+    refine ⟨Mask.keep_bvar _, fun x => ?_⟩
+    show (if _ then _ else _) ≤ _
+    rw [ite_eq_right (by omega)]; omega
   | fvar _ _ => intro i h; simp [Expr.hasLooseBVar] at h
   | sort _ => intro i h; simp [Expr.hasLooseBVar] at h
   | const _ _ => intro i h; simp [Expr.hasLooseBVar] at h
   | lit _ => intro i h; simp [Expr.hasLooseBVar] at h
   | app f a ihf iha =>
     intro i h
-    refine Mask.keep_clip' (lt_rng _ i h) ?_
     simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
-    rw [Mask.keep_or, Bool.or_eq_true]
-    exact h.imp (ihf i) (iha i)
+    refine MaskS.cut (lt_rng _ i (by simp only [Expr.hasLooseBVar, Bool.or_eq_true]; exact h)) ?_
+    rcases h with h | h
+    · exact (ihf i h).left (q := nmaskF a)
+    · exact (iha i h).right (p := nmaskF f)
   | lam ty b iht ihb =>
     intro i h
-    refine Mask.keep_clip' (lt_rng _ i h) ?_
     simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
-    rw [Mask.keep_or, Bool.or_eq_true]
-    exact h.imp (iht i) fun hb => Mask.keep_down (ihb _ hb)
+    refine MaskS.cut (lt_rng _ i (by simp only [Expr.hasLooseBVar, Bool.or_eq_true]; exact h)) ?_
+    rcases h with h | h
+    · exact (iht i h).left (q := ((nmaskF b).1.down (nmaskF b).2, (nmaskF b).1.fdown (nmaskF b).2))
+    · exact ((ihb _ h).down (nfar_ge b).1).right (p := nmaskF ty)
   | forallE ty b iht ihb =>
     intro i h
-    refine Mask.keep_clip' (lt_rng _ i h) ?_
     simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
-    rw [Mask.keep_or, Bool.or_eq_true]
-    exact h.imp (iht i) fun hb => Mask.keep_down (ihb _ hb)
+    refine MaskS.cut (lt_rng _ i (by simp only [Expr.hasLooseBVar, Bool.or_eq_true]; exact h)) ?_
+    rcases h with h | h
+    · exact (iht i h).left (q := ((nmaskF b).1.down (nmaskF b).2, (nmaskF b).1.fdown (nmaskF b).2))
+    · exact ((ihb _ h).down (nfar_ge b).1).right (p := nmaskF ty)
   | letE ty v b iht ihv ihb =>
     intro i h
-    refine Mask.keep_clip' (lt_rng _ i h) ?_
     simp only [Expr.hasLooseBVar, Bool.or_eq_true] at h
-    rw [Mask.keep_or, Mask.keep_or, Bool.or_eq_true, Bool.or_eq_true]
-    exact h.imp (fun h => h.imp (iht i) (ihv i)) fun hb => Mask.keep_down (ihb _ hb)
+    refine MaskS.cut (lt_rng _ i (by simp only [Expr.hasLooseBVar, Bool.or_eq_true]; exact h)) ?_
+    rcases h with (h | h) | h
+    · exact ((iht i h).left (q := nmaskF v)).left (q := ((nmaskF b).1.down (nmaskF b).2, (nmaskF b).1.fdown (nmaskF b).2))
+    · exact ((ihv i h).right (p := nmaskF ty)).left (q := ((nmaskF b).1.down (nmaskF b).2, (nmaskF b).1.fdown (nmaskF b).2))
+    · exact ((ihb _ h).down (nfar_ge b).1).right (p := ((nmaskF ty).1.or (nmaskF v).1, min (nmaskF ty).2 (nmaskF v).2))
   | proj _ _ e ih =>
     intro i h
-    refine Mask.keep_clip' (lt_rng _ i h) ?_
+    refine MaskS.cut (lt_rng _ i h) ?_
     simp only [Expr.hasLooseBVar] at h
     exact ih i h
+
+/-- **The mask over-approximates the loose indices.** -/
+theorem nmask_sound (e : Expr) (i : Nat) (h : e.hasLooseBVar i = true) : (nmask e).keep i = true := (nmaskF_sound e i h).1
 
 /-! ## Trimming -/
 

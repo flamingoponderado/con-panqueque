@@ -214,33 +214,31 @@ structure TRelN (env : Env) (s : State) (t : St) : Prop where
   w : t.w = s.c.t.w.map (absP s)
   red : t.red = s.c.t.red.map (absP s)
   org : t.org = absOrg s
-  burn : t.burn = s.c.t.burn
   dred : ∀ p ∈ s.c.t.red, (deltaStep env (absV s p.1)).isSome = true
   unf : ∀ p ∈ s.c.t.unf, ∃ c us, absV s p.1 = .const c us ∧
     deltaBody env c us = some (absV s p.2)
   ty : TyRel s t
 
 theorem TRel.toN {env : Env} {s : State} {t : St} (h : TRel env s t) : TRelN env s t :=
-  ⟨h.wcc, h.w, h.red, h.org, h.burn, h.dred, h.unf, h.ty⟩
+  ⟨h.wcc, h.w, h.red, h.org, h.dred, h.unf, h.ty⟩
 
 theorem TRelN.rel {env : Env} {s : State} {t : St} (h : TRelN env s t) (hct : CtOK env s) :
     TRel env s t :=
-  ⟨h.wcc, h.w, h.red, h.org, h.burn, h.dred, h.unf, hct, h.ty⟩
+  ⟨h.wcc, h.w, h.red, h.org, h.dred, h.unf, hct, h.ty⟩
 
 /-- A state with empty caches is related to the empty L1 tables, at any clock. -/
 theorem TRelN.fresh {env : Env} {s : State} (hc : s.c = {}) (c : Nat) :
     TRelN env s { clk := c } := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, rfl, ?_, ?_⟩⟩⟩ <;>
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, rfl, ?_, ?_⟩⟩⟩ <;>
     simp [hc, absOrg]
 
 theorem TRelN.grow {env : Env} {s s' : State} {t : St} (hI : Inv s) (h : TRelN env s t)
     (hle : s.Le s') (ht : s'.c.t = s.c.t) (ho : s'.c.org = s.c.org) : TRelN env s' t := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, h.ty.grow hI.wf hI.ty hle ht⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, h.ty.grow hI.wf hI.ty hle ht⟩
   · rw [ht, absP_le hI.wf hle hI.wcc]; exact h.wcc
   · rw [ht, absP_le hI.wf hle hI.w]; exact h.w
   · rw [ht, absP_le hI.wf hle hI.red]; exact h.red
   · rw [absOrg_le hI.wf hI.cok hle ho]; exact h.org
-  · rw [ht]; exact h.burn
   · rw [ht]
     intro p hp
     rw [absV_le' hI.wf hle (hI.red p hp).1.2]
@@ -253,7 +251,7 @@ theorem TRelN.grow {env : Env} {s s' : State} {t : St} (hI : Inv s) (h : TRelN e
 theorem TRelN.setCt {env : Env} {s : State} {t : St} (h : TRelN env s t) (ct : CTab)
     (cfg : LitCfg) : TRelN env (L2.setCt ct cfg s) t := by
   have hV : absV (L2.setCt ct cfg s) = absV s := funext (absV_setCt ct cfg s)
-  refine ⟨?_, ?_, ?_, ?_, h.burn, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, h.ty.cv.sipOn, ?_, ?_⟩⟩⟩
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ⟨?_, ?_, ?_, ⟨?_, ?_, ?_, h.ty.cv.sipOn, ?_, ?_⟩⟩⟩
   · rw [absP_setCt]; exact h.wcc
   · rw [absP_setCt]; exact h.w
   · rw [absP_setCt]; exact h.red
@@ -305,7 +303,7 @@ theorem deltaStep_envLe {env env' : Env} (h : EnvLe env env') {v : Val}
 
 theorem TRelN.envLe {env env' : Env} {s : State} {t : St} (h : TRelN env s t)
     (he : EnvLe env env') : TRelN env' s t :=
-  ⟨h.wcc, h.w, h.red, h.org, h.burn, fun p hp => deltaStep_envLe he (h.dred p hp),
+  ⟨h.wcc, h.w, h.red, h.org, fun p hp => deltaStep_envLe he (h.dred p hp),
     fun p hp =>
       let ⟨c, us, h1, h2⟩ := h.unf p hp
       ⟨c, us, h1, deltaBody_envLe he h2⟩, h.ty⟩

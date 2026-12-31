@@ -56,8 +56,8 @@ theorem runs_spine {ops : AtomOps} {cont : Nat × Nat → Nat → List Nat → K
   unfold applyHead2
   refine (Runs.read (fun s => (rowD s f).kind) fs).bind ?_
   refine Runs.eq (k := fun _ => NM.L2.K.snap >>= fun _ => NM.L2.K.lift (mkApp2 f (a :: rest))) ?_ fun n => by rw [ite_eq_right hk]
-  refine Runs.bind (a := ()) (fs1 := fs) ⟨0, _, fun _ _ _ => rfl⟩ ⟨0, [], fun _ _ _ => ?_⟩
-  show NM.L2.K.lift _ _ = _
+  refine Runs.bind (a := ()) (fs1 := fs) (Runs.mk0 (0) _ (fun _ _ _ _ => rfl)) (Runs.mk0 (0) [] (fun _ _ _ _ => ?_))
+  show NM.L2.K.lift _ _ _ = _
   unfold NM.L2.K.lift; rw [h]
 
 /-- One β round: what the program computes is `betaStep2`. -/
@@ -73,12 +73,12 @@ theorem runs_beta {ops : AtomOps} {St : Nat → NM.L2.Steps} {f a n fr r ty bn :
   refine Runs.eq (k := fun i => NM.L2.K.hook (betaStep2 ops i.2 f a rest) >>= fun p => applyAll2 ops (St i.1) i.2 p.1 p.2) ?_ fun n => by rw [ite_eq_left hk]
   refine Runs.bind (a := (v, rest.drop (betaTarget2 fs bn rest.length).1)) (fs1 := fs2) ?_ h3
   obtain ⟨N, h2⟩ := h2
-  refine ⟨N, [NM.L2.absOrg fs2], fun i _ hk' => ?_⟩
+  refine (Runs.mk0 (N) [NM.L2.absOrg fs2] (fun i _ hk' _ => ?_))
   have : betaStep2 ops i.2 f a rest fs = .ok ((v, rest.drop (betaTarget2 fs bn rest.length).1), fs2) := by
     unfold betaStep2
     simp only [hf, hn, hr]
     refine NM.L2.ebind_ok.mpr ⟨_, h1, NM.L2.ebind_ok.mpr ⟨_, h2 i.2 hk', rfl⟩⟩
-  show NM.L2.K.hook _ fs = _
+  show NM.L2.K.hook _ fs _ = _
   unfold NM.L2.K.hook
   rw [this]
 
@@ -180,7 +180,7 @@ theorem beta_body (hops : ops.OK) (hV : EnvN L)
   refine (hE true cells1 ty _ s1' I1 fs1 b n g fr1 (Nat.lt_succ_self _) ⟨b7, h1.evc.ext b4, h1.top, hwf1, hc1⟩ hn hf1).imp ?_ fun _ _ _ x => x
   intro y s' hr
   have hr := ResG.after b1 b4 b5 b6 b9 b10 (Res.far hV.reg hV.sep b7.far b8 hr)
-  refine ResG.eng hV.fuel h3 h4 h1.evc h1.top (hr.imp (P' := fun v fs' I' => (∃ g fs1, frMake f n P fs = .ok (g, fs1) ∧ Evals ops true n g fs1 v fs' ∧ VOK fs' v) ∧ y = I'.V v) ?_) ?_
+  refine ResG.eng h3 h4 h1.evc h1.top (hr.imp (P' := fun v fs' I' => (∃ g fs1, frMake f n P fs = .ok (g, fs1) ∧ Evals ops true n g fs1 v fs' ∧ VOK fs' v) ∧ y = I'.V v) ?_) ?_
   · rintro v fs' I' ⟨q1, q2⟩
     obtain ⟨-, -, -, c4, c5, -⟩ := q1.facts hops hwf1 hc1 hf1
     exact ⟨⟨g, fs1, b2, q1, c4, c5⟩, q2⟩

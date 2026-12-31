@@ -1,4 +1,5 @@
 import ConPanqueque.Lift.Trial.CvApp
+import ConPanqueque.Lift.Trial.ProjGuard
 
 /-!
 # Trial: `unit_like`
@@ -11,7 +12,7 @@ open Flapjack Flapjack.Pancake.PanLang Flapjack.PanSemStateFiniteExact ConPanque
 open ConPanqueque.Lift.Memo (align8_toNat ld32_congr addK slot4 slot4_toNat slot4_succ slot4_shift ne_of_toNat relName lo32_small optW)
 open ConPanqueque.Lift.Vals ConPanqueque.Lift.Frames ConPanqueque.Lift.Start ConPanqueque.Lift.Model ConPanqueque.Lift.Lvl
 open NM.L2 (FCell AtomOps InstOps State FRec NRec K VOK VRec T2 Pend2 nodeRow rowD vdOf whnf2 piKids piCod2 domM fresh2 headArgs2 LvlCmp tyQ dropP2 sortZero propType2 unitFields2 peelN unitHead unitLike2
-  neut2 unitRule2 atomM frBuild)
+  neut2 unitRule2 atomM frBuild setT unitMemo2)
 
 variable {σ : Type}
 
@@ -192,16 +193,29 @@ theorem ulT_eq (k : Nat × Nat) : (fun dom => propType2 cmp (Wh k) (InP k) dom >
 
 theorem runs_ul {body ls nf inst fe tele : Nat} {lps : List ConLeche.Name} {as : List Nat} {a1 : NM.L2.Atoms} (h0 : Runs (fun k => Wh k t) fs w fs1) (hk : piKids fs1 w = none)
     (hh : unitHead fs1 w = some (body, lps, ls, nf, as)) (h1 : io.instMk fs1.atoms lps ls = .ok (inst, a1)) (h2 : frBuild body inst as { fs1 with atoms := a1 } = .ok (fe, fs2))
-    (h3 : Evals ops false body fe fs2 tele fs3) (h4 : Runs (fun k => unitFields2 ops k.1 (ulT io ops cmp Wh InP f k) nf tele) fs3 r fs') :
-    Runs (fun k => unitLike2 io ops cmp k.1 (Wh k) (InP k) (f + 1) t) fs r fs' := by
+    (h3 : Evals ops false body fe fs2 tele fs3) (h4 : Runs (fun k => unitFields2 ops k.1 (ulT io ops cmp Wh InP f k) nf tele) fs3 r fs')
+    (hg : (w, 0) ∉ fs1.c.t.guard) :
+    Runs (fun k => unitLike2 io ops cmp k.1 (Wh k) (InP k) (f + 1) t) fs r (if r = true then setT (addGu w 0) fs' else fs') := by
   simp only [unitLike2]
   refine h0.bind (runs_rd (g := fun s => (piKids s w, vdOf s w)) ?_)
   simp only [hk]
   refine runs_rd (g := fun s => unitHead s w) ?_
   simp only [hh]
   have e1 : atomM (fun a => io.instMk a lps ls) fs1 = .ok (inst, { fs1 with atoms := a1 }) := by unfold atomM; dsimp only; rw [h1]
-  refine runs_lf e1 (runs_lf h2 (runs_ev h3 (h4.eq fun k => ?_)))
+  unfold unitMemo2
+  refine runs_once_miss hg (runs_lf e1 (runs_lf h2 (runs_ev h3 (h4.eq fun k => ?_))))
   exact congrArg (fun z => unitFields2 ops k.1 z nf tele fs3) (ulT_eq k)
+
+/-- The type is known to be unit-like. -/
+theorem runs_ul_hit {body ls nf : Nat} {lps : List ConLeche.Name} {as : List Nat} (h0 : Runs (fun k => Wh k t) fs w fs1) (hk : piKids fs1 w = none)
+    (hh : unitHead fs1 w = some (body, lps, ls, nf, as)) (hg : (w, 0) ∈ fs1.c.t.guard) : Runs (fun k => unitLike2 io ops cmp k.1 (Wh k) (InP k) (f + 1) t) fs true fs1 := by
+  simp only [unitLike2]
+  refine h0.bind (runs_rd (g := fun s => (piKids s w, vdOf s w)) ?_)
+  simp only [hk]
+  refine runs_rd (g := fun s => unitHead s w) ?_
+  simp only [hh]
+  unfold unitMemo2
+  exact runs_once_hit hg
 end
 
 /-! ### The text -/
@@ -236,7 +250,8 @@ noncomputable def ulEnd (C : Ctx) (x : List W) : PM σ SR :=
           PM.ev (fun s => ld32 C s.mem (x.getD 8 0 <<< (5 : Nat) + 4)) fun y_1 => (Nm.l_inst_mk C y y_1).call (fun w => PM.popS List.tail
             ((Nm.l_fr_build C w (x.getD 0 0) (x.getD 4 0) (x.getD 2 0)).call (fun w_1 => PM.upd (fun m => st64 C m 68719477760 (x.getD 0 0)) (PM.popS List.tail
               ((Fd C Nm.prog (nm [101, 118, 97, 108]) [x.getD 2 0, w_1]).call (fun w_2 => PM.popS List.tail
-                ((PM.while (fun x1 _ => some (if x1.getD 4 0 < x1.getD 6 0 then 1 else 0)) (ulField C) (w_2 :: w_1 :: w :: x.set 1 0)).seqS fun _ => PM.pure (SR.retv 1))) PM.throw))) PM.throw)) PM.throw))
+                ((PM.while (fun x1 _ => some (if x1.getD 4 0 < x1.getD 6 0 then 1 else 0)) (ulField C) (w_2 :: w_1 :: w :: x.set 1 0)).seqS fun x =>
+                  ((Nm.l_tab_put C 68719481600 (x.getD 13 0 <<< (32 : Nat)) 1).call (fun _ => PM.pure (SR.norm x)) PM.throw).seqS fun _ => PM.pure (SR.retv 1))) PM.throw))) PM.throw)) PM.throw))
 
 section
 variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSvc σ C ops X} {T : RestSvc σ L.A} {nn : Nat} {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State}
@@ -291,6 +306,22 @@ structure UlCtx (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X (n
   zero : LvZAt (lvlSvc hctx hD hX slot S) (T.withLsp c) cmp nn
   wn : WnAt (lvlSvc hctx hD hX slot S) (T.withLsp c) Sx nn N
   wh : ∀ i v, Wh i v = whnf2 (lvlOps slot) (Sx i.1) i.2 v
+  /-- the types known to be unit-like: the entries 0 of the table of the guards -/
+  gug : ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (w : Nat), EPre (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s I fs → VOK fs w →
+    wp (Nm.l_tab_get C 68719481600 (I.V w <<< (32 : Nat))) (fun x s' => (x = 0 ↔ (w, 0) ∉ fs.c.t.guard) ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) X s
+  gup : ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (w : Nat), EPre (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s I fs → VOK fs w →
+    wp (Nm.l_tab_put C 68719481600 (I.V w <<< (32 : Nat)) 1) (fun _ s' => EStep (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs ty s' I (setT (addGu w 0) fs)) X s
+
+theorem guKey_zero (I : IdMap) (w : Nat) : I.V w <<< (32 : Nat) = guKey I w 0 := by unfold guKey Memo.pair; exact (BitVec.or_zero (x := I.V w <<< (32 : Nat))).symm
+
+/-- The two contracts, for a family of services by the grade. -/
+theorem gug_of {Tf : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch : W} (hT : TyIn C Tf) (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (w : Nat) (h : EPre (lvlSvc hctx hD hX slot S) (Tf ch) nn ty b s I fs) (hw : VOK fs w) :
+    wp (Nm.l_tab_get C 68719481600 (I.V w <<< (32 : Nat))) (fun x s' => (x = 0 ↔ (w, 0) ∉ fs.c.t.guard) ∧ s'.mem = s.mem ∧ s'.ffi = s.ffi) X s := by
+  rw [guKey_zero]; exact gua_get_wp hT h hw (i := 0) (by decide)
+theorem gup_of {Tf : W → RestSvc σ (lvlSvc hctx hD hX slot S).A} {ch : W} (hV : EnvN (lvlSvc hctx hD hX slot S)) (hT : TyIn C Tf) (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (w : Nat)
+    (h : EPre (lvlSvc hctx hD hX slot S) (Tf ch) nn ty b s I fs) (hw : VOK fs w) :
+    wp (Nm.l_tab_put C 68719481600 (I.V w <<< (32 : Nat)) 1) (fun _ s' => EStep (lvlSvc hctx hD hX slot S) (Tf ch) nn ty b s.mem s.ffi I fs ty s' I (setT (addGu w 0) fs)) X s := by
+  rw [guKey_zero]; exact gua_put_wp hV hT h hw (i := 0) (w := 1) (by decide) (by decide)
 
 /-- **`unit_like`** at the fuel `fw`. -/
 def UlAt (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (slot : Nat → Nat → Nat) (S : SPar) (T : RestSvc σ (lvlSvc hctx hD hX slot S).A)
@@ -307,7 +338,7 @@ set_option maxHeartbeats 4000000 in
 theorem ulFields_wp (H : UlCtx hctx hD hX slot S T c nn Sx Wh InP cmp Lp Rl N) {f : Nat} {fw : W}
     (hU : UlAt hctx hD hX slot S (T.withLsp c) (fun k => unitLike2 (lvlInst slot) (lvlOps slot) cmp k.1 (Wh k) (InP k) f) nn N (fw - 1)) (hN : s.clock ≤ N)
     (h : EPre (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s I fs) {t n : Nat} (ht : VOK fs t) (hn : n < 2 ^ 32) {w1 w2 w3 w5 x7 x8 x9 x10 x11 x12 x13 x14 : W} {Q : SR → St σ → Prop}
-    (hQ : ∀ vs s', ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs
+    (hQ : ∀ vs s', vs.getD 13 0 = x13 → ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs
       (fun (_ : Unit) fs' _ => Runs (fun k => unitFields2 (lvlOps slot) k.1 (ulT (lvlInst slot) (lvlOps slot) cmp Wh InP f k) n t) fs true fs') s' → Q (.norm vs) s')
     (hQ0 : ∀ s', ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs
       (fun (_ : Unit) fs' _ => Runs (fun k => unitFields2 (lvlOps slot) k.1 (ulT (lvlInst slot) (lvlOps slot) cmp Wh InP f k) n t) fs false fs') s' → Q (.retv 0) s') :
@@ -322,7 +353,7 @@ theorem ulFields_wp (H : UlCtx hctx hD hX slot S T c nn Sx Wh InP cmp Lp Rl N) {
   refine ⟨if nw j < nw n then 1 else 0, rfl, fun q => ?_, fun q => ?_⟩
   · have : ¬ j < n := fun q' => by rw [ite_eq_left (hc.mpr q')] at q; exact absurd q (by decide)
     obtain rfl : k = 0 := by omega
-    exact hQ _ _ ⟨(), fs1, I1, ty1, go _ _ runs_uf_zero, st1⟩
+    exact hQ _ _ rfl ⟨(), fs1, I1, ty1, go _ _ runs_uf_zero, st1⟩
   have hjn : j < n := Decidable.byContradiction fun q' => q (ite_eq_right fun e => q' (hc.mp e))
   obtain ⟨k, rfl⟩ : ∃ i, k = i + 1 := ⟨k - 1, by omega⟩
   have st1 := st1.at (s' := s1.dec) rfl rfl
@@ -394,8 +425,9 @@ theorem ulEnd_wp (H : UlCtx hctx hD hX slot S T c nn Sx Wh InP cmp Lp Rl N) {f :
     (h : EPre (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s I fs) {body w hd S0 ls tc nf : Nat} {as : List Nat} {x5 x8 x10 : W}
     (hbd : body < nn) (hw : VOK fs w) (hhd : VOK fs hd) (hhr : fs.vals[hd]? = some (.const S0 ls)) (hha : headArgs2 fs w = (hd, as)) (hls : ls < fs.atoms.nls) (htc : tc < 2 ^ 27) (hnf : nf < 2 ^ 32) :
     wp (ulEnd C [nw as.length, I.N body, nw nf, nw as.length, nw tc, x5, nw S0, I.V hd, x8, I.V w, x10, fw]) (retQ fun x s' => ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs
-      (fun r fs' _ => (∃ inst a1 fe fs1 tele fs2, (lvlInst slot).instMk fs.atoms (fs.ct tc).lps ls = .ok (inst, a1) ∧ frBuild body inst as { fs with atoms := a1 } = .ok (fe, fs1) ∧
-        Evals (lvlOps slot) false body fe fs1 tele fs2 ∧ Runs (fun k => unitFields2 (lvlOps slot) k.1 (ulT (lvlInst slot) (lvlOps slot) cmp Wh InP f k) nf tele) fs2 r fs') ∧ x = bw r) s') X s := by
+      (fun r fs' _ => (∃ inst a1 fe fs1 tele fs2 fs3, (lvlInst slot).instMk fs.atoms (fs.ct tc).lps ls = .ok (inst, a1) ∧ frBuild body inst as { fs with atoms := a1 } = .ok (fe, fs1) ∧
+        Evals (lvlOps slot) false body fe fs1 tele fs2 ∧ Runs (fun k => unitFields2 (lvlOps slot) k.1 (ulT (lvlInst slot) (lvlOps slot) cmp Wh InP f k) nf tele) fs2 r fs3 ∧
+        fs' = if r = true then setT (addGu w 0) fs3 else fs3) ∧ x = bw r) s') X s := by
   have hops := lvlOps_ok slot; have hV := H.env; have hE := H.ev
   have hio := lvlInst_ok slot
   have hIn : InstAt (lvlSvc hctx hD hX slot S) (lvlInst slot) (InstP C) := instAt_lvl hctx hD hX H.err1 slot S _
@@ -478,13 +510,19 @@ theorem ulEnd_wp (H : UlCtx hctx hD hX slot S T c nn Sx Wh InP cmp Lp Rl N) {f :
     rw [eNm]; exact eval_eng hops hV hE hp5.pre.dec hbd j2) ?_
   rintro x s6 hc6 ⟨tele, fs6, I6, ty6, ⟨⟨e1, e2⟩, rfl⟩, e3⟩
   have st6 := hp5.trans e3
-  refine wp_popS (wp_seqI (fun _ s' => ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty6 b s6.mem s6.ffi I6 fs6
+  refine wp_popS (wp_seqI (fun vs s' => vs.getD 13 0 = I4.V w ∧ ERes (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty6 b s6.mem s6.ffi I6 fs6
       (fun (_ : Unit) fs' _ => Runs (fun k => unitFields2 (lvlOps slot) k.1 (ulT (lvlInst slot) (lvlOps slot) cmp Wh InP f k) nf tele) fs6 true fs') s') ?_ ?_)
-  · refine ulFields_wp H hU hc6 st6.pre e2 hnf (fun _ _ q => q) ?_
+  · refine ulFields_wp H hU hc6 st6.pre e2 hnf (fun _ _ q0 q => ⟨q0, q⟩) ?_
     rintro s7 ⟨-, fs7, I7, ty7, r7, st7⟩
-    exact ⟨false, fs7, I7, ty7, ⟨⟨inst, at4, fe, fs5, tele, fs6, z3, j1, e1, r7⟩, rfl⟩, st6.trans st7⟩
-  rintro _ s7 ⟨-, fs7, I7, ty7, r7, st7⟩
-  exact wp_pure ⟨true, fs7, I7, ty7, ⟨⟨inst, at4, fe, fs5, tele, fs6, z3, j1, e1, r7⟩, rfl⟩, st6.trans st7⟩
+    exact ⟨false, fs7, I7, ty7, ⟨⟨inst, at4, fe, fs5, tele, fs6, fs7, z3, j1, e1, r7, rfl⟩, rfl⟩, st6.trans st7⟩
+  rintro vs s7 ⟨q0, -, fs7, I7, ty7, r7, st7⟩
+  -- the type is known from now on
+  have st7 := st6.trans st7
+  have hw7 := vokUp st7.le hw
+  rw [q0, ← st7.ext.V w hw.2]
+  refine wp_seqS (wp_call ((H.gup ty7 b s7.dec I7 fs7 w st7.pre.dec hw7).imp ?_ fun _ _ _ x => wp_throw x))
+  intro _ s8 st8
+  exact wp_pure (wp_pure ⟨true, _, I7, ty7, ⟨⟨inst, at4, fe, fs5, tele, fs6, fs7, z3, j1, e1, r7, rfl⟩, rfl⟩, st7.trans st8⟩)
 
 /-! ### The tests of the head -/
 
@@ -633,11 +671,20 @@ theorem unit_like_succ (H : UlCtx hctx hD hX slot S T c nn Sx Wh InP cmp Lp Rl N
     rw [hpe] at heq
     have heq : unitHead fs1 w = some (body, (fs1.ct tc).lps, ls, nf, argsD fs1 w) := heq.trans (by rw [ea]; rfl)
     obtain rfl := hlw
+    -- known already?
+    refine wp_seqI (fun vs s' => vs = [nw (argsD fs1 w).length, I1.N body, nw nf, nw (argsD fs1 w).length, nw tc, fl, nw S0, I1.V (headArgs2 fs1 w).1, tagW r, I1.V w, I.V v, nw (f + 1)] ∧ (w, 0) ∉ fs1.c.t.guard ∧ s'.clock ≤ N ∧
+      EStep (lvlSvc hctx hD hX slot S) (T.withLsp c) nn ty b s.mem s.ffi I fs ty1 s' I1 fs1) ?_ ?_
+    · refine wp_callC (N := N) c4 (fun _ => H.gug ty1 b s4.dec I1 fs1 w st4.pre.dec a2) ?_
+      rintro g s5 c5 ⟨g1, g2, g3⟩
+      have st5 := st4.at (s' := s5) g2 g3
+      refine wp_ite (fun q => wp_pure ⟨rfl, g1.mp q, c5, st5⟩) fun q => wp_pure ?_
+      exact ⟨true, fs1, I1, ty1, ⟨runs_ul_hit a1 hpk heq (Decidable.byContradiction fun e => q (g1.mpr e)), rfl⟩, st5⟩
+    rintro _ s4 ⟨rfl, hgu, c4, st4⟩
     refine (ulEnd_wp (as := argsD fs1 w) (hd := (headArgs2 fs1 w).1) (fw := nw (f + 1)) H (by rw [ef]; exact IH) c4 st4.pre hbd a2 ah hrh (by rw [← ea]) hls b1 b3).imp ?_ fun _ _ _ q => q
     rintro (_ | _ | _ | x) s5 q
     all_goals first | exact q | skip
-    obtain ⟨r5, fs5, I5, ty5, ⟨⟨inst, at1, fe, fs2, tele, fs3, d1, d2, d3, d4⟩, rfl⟩, st5⟩ := q
-    exact ⟨r5, fs5, I5, ty5, ⟨runs_ul a1 hpk heq d1 d2 d3 d4, rfl⟩, st4.trans st5⟩
+    obtain ⟨r5, fs5, I5, ty5, ⟨⟨inst, at1, fe, fs2, tele, fs3, fs4, d1, d2, d3, d4, rfl⟩, rfl⟩, st5⟩ := q
+    exact ⟨r5, _, I5, ty5, ⟨runs_ul a1 hpk heq d1 d2 d3 d4 hgu, rfl⟩, st4.trans st5⟩
 
 /-- **`unit_like`** is the model's `unitLike2`, at every fuel. -/
 theorem unit_like_wp (H : UlCtx hctx hD hX slot S T c nn Sx Wh InP cmp Lp Rl N) (f : Nat) (hf : f < 2 ^ 32) :

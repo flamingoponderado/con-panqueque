@@ -115,8 +115,8 @@ What these theorems assume, beyond the set theory:
   holds for all of them). Both are checked by running Lean code, not by a proof.
 - **Loading.** The code, the memory and the registers are as the compiler's theorem asks when `main`
   starts; the program's memory holds the input, the certificates for operations on numbers (which are
-  checked, not trusted) and otherwise zeros. This is the work of the C runtime in
-  [pancake/nm/rt](pancake/nm/rt), of the assembler and of the linker.
+  checked, not trusted; for many inputs the runtime loads only a part of them) and otherwise zeros. This is the
+  work of the C runtime in [pancake/nm/rt](pancake/nm/rt), of the assembler and of the linker.
 - **The calls to the runtime.** They change nothing but the array they are given, and do with it what
   the theorem says: a release of pages leaves each page as it was or zero, for example.
   With one process and a large input the runtime also has a timer, whose handler decides whether the memory
@@ -163,6 +163,11 @@ makes it fast was learned from other checkers and from the literature. No code w
   redundant. leap is also formally verified, against a typing judgment; its practice of
   proving by induction on finite successful runs, with one contract per cache, shaped how our
   cache invariants are stated.
+- **[doppio](https://github.com/leanprover/doppio)** (Apache-2.0), a checker in verified x86-64 assembly, is the one
+  that versions from 0.2.3 on measure themselves against. Taken from its design: a machine for weak head normal
+  forms whose states are a head and a stack of arguments that are not evaluated; keeping the values of recursors;
+  a memo table over the machine's states; leaving out the zero digits in products of large numbers; and asking
+  the system for large pages.
 - **[con-leche](https://github.com/leanprover/con-leche)** supplies the set-theoretic model,
   the per-rule model lemmas, the pure checker that the record kinds follow, and the idea of
   proving acceptance sound directly against a model. The older checker here is a port

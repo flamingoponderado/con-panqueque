@@ -15,12 +15,12 @@ open NM.L2 (FCell AtomOps State K VOK VRec LvlCmp rowD headOk2 headQ extGate2 he
 variable {σ : Type}
 
 section
-variable {cmp : LvlCmp} {Cv : Nat × Nat → Nat → Nat → Option Nat → K Bool} {u v : Nat} {fs fs' : State}
+variable {cmp : LvlCmp} {Pj : Nat × Nat → Nat → Nat → Nat → Nat → K Bool} {u v : Nat} {fs fs' : State}
 
-theorem runs_hd_yes {r : Bool} (hne : u ≠ v) (h : headQ cmp fs u v = .yes r) : Runs (fun k => headOk2 cmp (Cv k) u v) fs r fs := by
+theorem runs_hd_yes {r : Bool} (hne : u ≠ v) (h : headQ cmp fs u v = .yes r) : Runs (fun k => headOk2 cmp (Pj k) u v) fs r fs := by
   unfold headOk2; simp only [ite_eq_right hne]
   refine runs_rd ?_; rw [h]; exact Runs.pure _ _
-theorem runs_hd_sub {r : Bool} {x x' : Nat} (hne : u ≠ v) (h : headQ cmp fs u v = .sub x x') (h1 : Runs (fun k => Cv k x x' none) fs r fs') : Runs (fun k => headOk2 cmp (Cv k) u v) fs r fs' := by
+theorem runs_hd_sub {r : Bool} {sn i x x' : Nat} (hne : u ≠ v) (h : headQ cmp fs u v = .sub sn i x x') (h1 : Runs (fun k => Pj k sn i x x') fs r fs') : Runs (fun k => headOk2 cmp (Pj k) u v) fs r fs' := by
   unfold headOk2; simp only [ite_eq_right hne]
   refine runs_rd ?_; rw [h]; exact h1
 end
@@ -28,11 +28,11 @@ end
 /-- `headQ` on the two rows. -/
 def hdRow (cmp : LvlCmp) (a : NM.L2.Atoms) : VRec → VRec → NM.L2.HdQ
   | .const c ls, .const c' ls' => .yes (decide (c = c') && cmp.eqs a ls ls')
-  | .proj sn i x, .proj sn' i' x' => if sn = sn' ∧ i = i' then .sub x x' else .yes false
+  | .proj sn i x, .proj sn' i' x' => if sn = sn' ∧ i = i' then .sub sn i x x' else .yes false
   | _, _ => .yes false
 
 theorem headQ_eq {cmp : LvlCmp} {u v : Nat} {fs : State} {r r' : VRec} (h : fs.vals[u]? = some r) (h' : fs.vals[v]? = some r') : headQ cmp fs u v = hdRow cmp fs.atoms r r' := by
-  unfold headQ; rw [NM.L2.rowD_of h, NM.L2.rowD_of h']; cases r <;> cases r' <;> rfl
+  unfold headQ; rw [NM.L2.rowD_of h, NM.L2.rowD_of h']; unfold hdRow; cases r <;> cases r' <;> rfl
 
 theorem tagW_6 {nv nf nn : Nat} {r : VRec} (h : Rng nv nf nn r) (e : tagW r = 6) : ∃ c ls, r = .const c ls := by
   cases r with
@@ -51,14 +51,20 @@ theorem tagW_12 {nv nf nn : Nat} {r : VRec} (h : Rng nv nf nn r) (e : tagW r = 1
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Nat} {S : SPar} {nn : Nat} {Lp : Nat → Nat} {Rl : Nat → W}
   {hctx : CtxOK C Nm.prog Nm.exns} {hD : DomL C} {hX : ∀ s, X (nm [69, 114, 114]) 11 s} {T : RestSvc σ (lvlSvc hctx hD hX slot S).A}
-  {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State} {N : Nat} {cmp : LvlCmp} {Cv : Nat × Nat → Nat → Nat → Option Nat → K Bool}
+  {ty : Gh} {b : W} {s : St σ} {I : IdMap} {fs : State} {N : Nat} {cmp : LvlCmp} {Pj : Nat × Nat → Nat → Nat → Nat → Nat → K Bool}
+
+/-- `cv_proj`: the field `i` of two structures. -/
+def PjAt (hctx : CtxOK C Nm.prog Nm.exns) (hD : DomL C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (slot : Nat → Nat → Nat) (S : SPar) (T : RestSvc σ (lvlSvc hctx hD hX slot S).A)
+    (Pj : Nat × Nat → Nat → Nat → Nat → Nat → K Bool) (nn N : Nat) : Prop :=
+  ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : State) (sn i u v : Nat), s.clock < N → EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs → sn < 2 ^ 27 → i < 2 ^ 32 → VOK fs u → VOK fs v →
+    wp (Fd C Nm.prog (nm [99, 118, 95, 112, 114, 111, 106]) [nw sn, nw i, I.V u, I.V v]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r fs' _ => Runs (fun k => Pj k sn i u v) fs r fs' ∧ x = bw r) s') X s
 
 set_option maxHeartbeats 2000000 in
 /-- **`head_ok`** is the model's `headOk2`. -/
-theorem head_ok_wp (hEq : LvsEqAt (lvlSvc hctx hD hX slot S) T cmp nn) (hCv : TriAt hctx hD hX slot S T (nm [99, 118]) Cv nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs)
+theorem head_ok_wp (hEq : LvsEqAt (lvlSvc hctx hD hX slot S) T cmp nn) (hPj : PjAt hctx hD hX slot S T Pj nn N) (hN : s.clock ≤ N) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs)
     {u v : Nat} (hu : VOK fs u) (hv : VOK fs v) :
     wp (Fd C Nm.prog (nm [104, 101, 97, 100, 95, 111, 107]) [I.V u, I.V v]) (fun x s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs
-      (fun r fs' _ => Runs (fun k => headOk2 cmp (Cv k) u v) fs r fs' ∧ (x = 0 ↔ r = false)) s') X s := by
+      (fun r fs' _ => Runs (fun k => headOk2 cmp (Pj k) u v) fs r fs' ∧ (x = 0 ↔ r = false)) s') X s := by
   obtain ⟨ru, hru⟩ := NM.L2.get_of_lt hu.2
   obtain ⟨rv, hrv⟩ := NM.L2.get_of_lt hv.2
   obtain ⟨t1, g1⟩ := h.vtag hu.1 hru
@@ -70,7 +76,7 @@ theorem head_ok_wp (hEq : LvsEqAt (lvlSvc hctx hD hX slot S) T cmp nn) (hCv : Tr
   · obtain rfl := h.V_inj hu hv q
     exact wp_pure ⟨true, fs, I, ty, ⟨(Runs.pure true fs).eq fun k => by unfold headOk2; rw [ite_eq_left rfl], by decide⟩, .refl h⟩
   have hne : u ≠ v := fun e => q (by rw [e])
-  have no : headQ cmp fs u v = .yes false → ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r fs' _ => Runs (fun k => headOk2 cmp (Cv k) u v) fs r fs' ∧ ((0 : W) = 0 ↔ r = false)) s :=
+  have no : headQ cmp fs u v = .yes false → ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (fun r fs' _ => Runs (fun k => headOk2 cmp (Pj k) u v) fs r fs' ∧ ((0 : W) = 0 ↔ r = false)) s :=
     fun e => ⟨false, fs, I, ty, ⟨runs_hd_yes hne e, by simp⟩, .refl h⟩
   have hq := headQ_eq (cmp := cmp) hru hrv
   refine wp_ev (a := tagW ru) (by exact t1) (wp_ev (a := tagW rv) (by exact t2) (wp_ite (fun q => wp_pure (no ?_)) fun q => ?_))
@@ -108,7 +114,7 @@ theorem head_ok_wp (hEq : LvsEqAt (lvlSvc hctx hD hX slot S) T cmp nn) (hCv : Tr
     · rw [hq]; exact ite_eq_right fun e => q' (by rw [e.1])
     · have e1 : i = i' := nw_inj (by have := g1.2.1; omega) (by have := g2.2.1; omega) (Decidable.not_not.mp q)
       have e2 : sn = sn' := nw_inj (by have := g1.1; omega) (by have := g2.1; omega) (Decidable.not_not.mp q')
-      refine wp_ev (by exact r2) (wp_ev (by exact r4) (wp_callC (N := N) hN (fun hl => hCv ty b s.dec I fs x x' none hl h.dec ⟨g1.2.2.1, g1.2.2.2⟩ ⟨g2.2.2.1, g2.2.2.2⟩ noTy) ?_))
+      refine wp_ev (by exact r1) (wp_ev (by exact r0 rfl) (wp_ev (by exact r2) (wp_ev (by exact r4) (wp_callC (N := N) hN (fun hl => hPj ty b s.dec I fs sn i x x' hl h.dec (by have := g1.1; omega) (by have := g1.2.1; omega) ⟨g1.2.2.1, g1.2.2.2⟩ ⟨g2.2.2.1, g2.2.2.2⟩) ?_))))
       rintro _ s1 _ ⟨r, fs1, I1, ty1, ⟨a1, rfl⟩, st1⟩
       exact wp_pure ⟨r, fs1, I1, ty1, ⟨runs_hd_sub hne (by rw [hq]; exact ite_eq_left ⟨e2, e1⟩) a1, bw_zero⟩, st1⟩
   · rw [hq]

@@ -18,7 +18,8 @@ variable {σ : Type}
 
 theorem regOwn_lo {q : W} (h : Region.RegOwn q) (h1 : 68719477760 ≤ q.toNat) (h2 : q.toNat < 68719477944) : Region.isCtr q ∨ q.toNat = 68719477936 := by
   obtain ⟨o1, o2, o3⟩ := Region.own4_lt (a := q)
-  rcases h with h | h | h | h | h | h | h | h
+  have e8 : Region.MP.toNat = 68719479296 := rfl
+  rcases h with (h | h | h | h | h | h | h | h) | h
   · exact .inl h
   · subst h; exact .inr (by decide)
   · unfold Region.isRow at h; omega
@@ -27,18 +28,20 @@ theorem regOwn_lo {q : W} (h : Region.RegOwn q) (h1 : 68719477760 ≤ q.toNat) (
   · have := o2 h; omega
   · have := o3 h; omega
   · have := Region.allTabs_own h; omega
+  · subst h; omega
 
 /-- A region that has been reset, when none of its words has changed. -/
 theorem _root_.ConPanqueque.Lift.Region.Post.quiet {C : Ctx} (hC : Region.Dom C) {m0 m m' : W → W} (h : Region.Post C m0 m) (e : ∀ q, Region.RegOwn q → m' q = m q) : Region.Post C m0 m' where
-  vt := h.vt.frame fun a ha => e a (.inr (.inr (.inr (.inr (.inl ha)))))
-  ft := h.ft.frame fun a ha => e a (.inr (.inr (.inr (.inr (.inr (.inl ha))))))
-  ev := h.ev.frame fun a ha => e a (.inr (.inr (.inr (.inr (.inr (.inr (.inl ha)))))))
-  tabs := h.tabs.frame (Region.allTabs_group hC) fun a ha => e a (.inr (.inr (.inr (.inr (.inr (.inr (.inr ha)))))))
-  ctr := h.ctr.frame fun a ha => e a (ha.elim .inl fun q => .inr (.inl q))
-  cach := h.cach.frame fun a ha => e a (.inr (.inr (.inr (.inl ha))))
+  vt := h.vt.frame fun a ha => e a (.inl (.inr (.inr (.inr (.inr (.inl ha))))))
+  ft := h.ft.frame fun a ha => e a (.inl (.inr (.inr (.inr (.inr (.inr (.inl ha)))))))
+  ev := h.ev.frame fun a ha => e a (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inl ha))))))))
+  tabs := h.tabs.frame (Region.allTabs_group hC) fun a ha => e a (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr ha))))))))
+  ctr := h.ctr.frame fun a ha => e a (.inl (ha.elim .inl fun q => .inr (.inl q)))
+  cach := h.cach.frame fun a ha => e a (.inl (.inr (.inr (.inr (.inl ha)))))
   old := h.old.trans fun t ht f hf => by
     have ht' : t ∈ Region.allTabs := by rcases (by simpa using ht : t = Region.tLINST ∨ t = Region.tLSINST) with rfl | rfl <;> decide
-    exact .inl (hf.frame ((Region.allTabs_group hC).lay t ht') fun a ha => e a (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨t, ht', ha⟩))))))))
+    exact .inl (hf.frame ((Region.allTabs_group hC).lay t ht') fun a ha => e a (.inl (.inr (.inr (.inr (.inr (.inr (.inr (.inr ⟨t, ht', ha⟩)))))))))
+  mp := (e _ (.inr rfl)).trans h.mp
 
 theorem peelN_nodes {s t : State} (h : t.nodes = s.nodes) : ∀ k n, NM.L2.peelN t k n = NM.L2.peelN s k n
   | 0, _ => rfl
@@ -57,7 +60,7 @@ theorem rec_reset (hA : DomAll C) (hz : ∀ (a b : NM.L2.Atoms) (l : Nat), cmp.z
     (h : EPre (lvlSvc hctx hD hX slot S) (((tb C hD S Lp Rl nn slot cmp ch e).withSip l).withLsp c) nn ty b s I fs) (hl : LitLt fs.nodes S.keep)
     {m0 m2 : W → W} (h0 : ∀ q, ¬ Few q → m0 q = s.mem q) (hP : Region.Post C m0 m2) {N : Nat} (hN : S.keep ≤ N) (hR : RepsN C S m2 (cutN fs.atoms N))
     (hout : ∀ q, ¬ Region.RegOwn q → ¬ BigOwn q → m2 q = m0 q) {b' : W} (hb : TopOK b') (hφ : SameF s.ffi s'.ffi) (hm : ∀ q, ¬ Few q → q ≠ GCHP → s'.mem q = m2 q)
-    (e1 : s'.mem GSS = b') (e2 : s'.mem GFUEL = burnW none) (e3 : s'.mem SIPN = 0) (e4 : s'.mem LSPN = 0) (e5 : s'.mem GCHP = 0) (c0n : c0.n = 0) :
+    (e1 : s'.mem GSS = b') (e3 : s'.mem SIPN = 0) (e4 : s'.mem LSPN = 0) (e5 : s'.mem GCHP = 0) (c0n : c0.n = 0) (e6 : s.mem MDc = 0) :
     EPre (lvlSvc hctx hD hX slot S) (((tb C hD S Lp Rl nn slot cmp 0 []).withSip []).withLsp c0) nn gh0 b' s' (idN I) (regState fs N) := by
   have hJ := h.tab.1.1
   have hf := h.far
@@ -65,7 +68,7 @@ theorem rec_reset (hA : DomAll C) (hz : ∀ (a b : NM.L2.Atoms) (l : Nat), cmp.z
   obtain ⟨cells, hp, -⟩ := hf
   have hv := hp.evm
   obtain ⟨V, F, hM⟩ := hv.mach
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, hpf⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, leq⟩, ct⟩, cfg⟩, more⟩, hcls⟩ := hJ
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, hma⟩, hpf⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, leq⟩, ct⟩, cfg⟩, more⟩, hcls⟩ := hJ
   have n1 : GCHP.toNat = 68719477808 := rfl
   have n2 := GEP_nat
   have nz : fs.nodes.size = nn := hv.nod.sz
@@ -82,6 +85,7 @@ theorem rec_reset (hA : DomAll C) (hz : ∀ (a b : NM.L2.Atoms) (l : Nat), cmp.z
     by_cases a1 : Few q
     · have a2 : q.toNat = 68719477848 ∨ q.toNat = 68719477928 := by
         unfold Few at a1
+        have b1 := regOwn_num hq
         have := regOwn_lo hq (by omega) (by omega)
         unfold Region.isCtr at this; omega
       rcases a2 with a2 | a2
@@ -117,8 +121,18 @@ theorem rec_reset (hA : DomAll C) (hz : ∀ (a b : NM.L2.Atoms) (l : Nat), cmp.z
     ci := hcls'.ci
     ar := fun c hc hk n hn => by obtain ⟨t, ht⟩ := hcls.ar c hc hk n hn; exact ⟨t, (peelN_nodes (s := fs) (t := regState fs N) rfl _ _).trans ht⟩
     nhi := hfy.nhi }
-  have hJ' := tb_start (hD := hD) hA hP' hF hS (by rw [ld64, ite_eq_left (hG.glob GCHP (by decide) (by decide) (by decide)), e5]) c0 c0n
   have hw := hp.wf
+  have ma : MInv C noMS s'.mem (idN I) (regState fs N) := hma.now.reset ⟨rfl, Nat.le_refl _, fun _ _ => rfl, fun n _ => absN_cut fs.atoms N fs.nodes n, fun _ _ q => q, fun _ _ => rfl⟩ hw
+    (fun _ _ => rfl) (fun q hq q1 _ => by
+      have hn := hq.num
+      refine tot q (fun x => by unfold Few at x; omega) (by omega) (fun x => ?_) fun x => ?_
+      · have := regOwn_num x
+        have : q.toNat ≠ 68719479296 := fun x => q1 (BitVec.eq_of_toNat_eq x)
+        omega
+      · have := bigOwn_range x; omega) hP'.mp
+    ((tot MDc (by unfold Few; decide) (by decide) (fun x => by have := regOwn_num x; have e : MDc.toNat = 68719479312 := rfl; omega)
+      fun x => by have := bigOwn_range x; have e : MDc.toNat = 68719479312 := rfl; omega).trans e6)
+  have hJ' := tb_start (hD := hD) hA hP' hF hS (by rw [ld64, ite_eq_left (hG.glob GCHP (by decide) (by decide) (by decide)), e5]) c0 c0n (.of ma (hF.wf ⟨hw.atoms.nin, hw.atoms.inst0, hw.atoms.nls, hw.atoms.lvls0⟩ (nodesOK_cut hw.nodes fun n e x q r => Nat.lt_of_lt_of_le (hl n e x q r) hN)))
   have hK : KvOld m0 := by
     have hK := hv.kv.old fun v hv' => by
       by_cases v0 : v = 0
@@ -130,7 +144,7 @@ theorem rec_reset (hA : DomAll C) (hz : ∀ (a b : NM.L2.Atoms) (l : Nat), cmp.z
     rw [k1, h0 _ (by unfold Few; omega)]; exact hK.2 c hc
   refine epre_start hP' hG hM.st.val.dom hM.st.fra.dom ?_ rfl (fun _ _ => rfl) hF ⟨hw.atoms.nin, hw.atoms.inst0, hw.atoms.nls, hw.atoms.lvls0⟩
     (nodesOK_cut hw.nodes fun n e x q r => Nat.lt_of_lt_of_le (hl n e x q r) hN) ?_ (fun n hn => hM.idr.N_lt n hn) (fun n n' a1 a2 a3 => hM.idr.N_inj n n' a1 a2 a3)
-    ?_ hK (fun c hc => ?_) ⟨hp.evc.hX, hp.evc.dom, hp.evc.slot⟩ hb e1 (hv.hint.same hφ) e2 hJ'
+    ?_ hK (fun c hc => ?_) ⟨hp.evc.hX, hp.evc.dom, hp.evc.slot⟩ hb e1 (hv.hint.same hφ) hJ'
   · obtain ⟨g, ⟨M, nb, cap, r1, -, -, r4, -⟩, -, -⟩ := hM.memo
     refine (tot _ (by unfold Few; decide) (by decide) (fun x => ?_) fun x => ?_).trans ((ld64_some r1.rows).trans r4.win.2.1)
     · have := regOwn_num x; have e : Memo.TYT.toNat = 68719481408 := rfl; omega

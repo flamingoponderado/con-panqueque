@@ -20,17 +20,11 @@ variable {σ : Type}
 def RetOk (f : HolFfiState σ) (name : MlS) : Prop :=
   ∀ st c bs, ∃ nb, f.oracle (.extCall name) st c bs = .ret st nb ∧ nb.length = bs.length
 
-def KeepOk (f : HolFfiState σ) (name : MlS) : Prop :=
-  ∀ st c bs, f.oracle (.extCall name) st c bs = .ret st bs
-
 theorem HintOk.ret {f : HolFfiState σ} {name : MlS} (h : HintOk f name) : RetOk f name :=
-  fun st c bs => let ⟨nb, h1, h2, _⟩ := h st c bs; ⟨nb, h1, h2⟩
+  fun st c bs => let ⟨nb, h1, h2, _⟩ := h.1 st c bs; ⟨nb, h1, h2⟩
 
 theorem RetOk.same {f f' : HolFfiState σ} {name : MlS} (h : RetOk f name) (s : SameF f f') :
     RetOk f' name := by unfold RetOk; rw [s.1]; exact h
-
-theorem KeepOk.same {f f' : HolFfiState σ} {name : MlS} (h : KeepOk f name) (s : SameF f f') :
-    KeepOk f' name := by unfold KeepOk; rw [s.1]; exact h
 
 /-- The `n` bytes at `a` are mapped. -/
 def MapB (C : Ctx) (a : W) (n : Nat) : Prop :=
@@ -182,12 +176,12 @@ theorem DropL.length : ∀ {l l' : List (BitVec 8)}, DropL l l' → l'.length = 
   | [], [], _ => rfl
   | _ :: _, _ :: _, h => by rw [List.length_cons, List.length_cons, h.2.length]
 
-/-- `@release`: pages of the array may be given back, and then read zero. -/
+/-- `@release`: pages of the array may be given back, and then read zero.  (And `@huge` keeps its array.) -/
 def DropOk (f : HolFfiState σ) (name : MlS) : Prop :=
-  ∀ st c bs, ∃ nb, f.oracle (.extCall name) st c bs = .ret st nb ∧ DropL bs nb
+  (∀ st c bs, ∃ nb, f.oracle (.extCall name) st c bs = .ret st nb ∧ DropL bs nb) ∧ KeepOk f hugeName
 
 theorem DropOk.same {f f' : HolFfiState σ} {name : MlS} (h : DropOk f name) (s : SameF f f') :
-    DropOk f' name := by unfold DropOk; rw [s.1]; exact h
+    DropOk f' name := by unfold DropOk; rw [s.1]; exact ⟨h.1, h.2.same s⟩
 
 theorem DropL.zero : ∀ {l l' : List (BitVec 8)}, DropL l l' → (∀ b ∈ l, b = 0) → ∀ b ∈ l', b = 0
   | [], [], _, _, _, hb => nomatch hb
@@ -199,7 +193,7 @@ theorem DropL.zero : ∀ {l l' : List (BitVec 8)}, DropL l l' → (∀ b ∈ l, 
     · exact h.2.zero (fun y hy => hz y (List.mem_cons_of_mem _ hy)) x hx
 
 theorem DropOk.hint {f : HolFfiState σ} {name : MlS} (h : DropOk f name) : HintOk f name :=
-  fun st c bs => let ⟨nb, h1, h2⟩ := h st c bs; ⟨nb, h1, h2.length, h2.zero⟩
+  ⟨fun st c bs => let ⟨nb, h1, h2⟩ := h.1 st c bs; ⟨nb, h1, h2.length, h2.zero⟩, h.2⟩
 
 theorem write_drop {C : Ctx} {m : W → W} : ∀ (bs : List (BitVec 8)) (a : W), MapB C a bs.length →
     DropL (bytesAt m a bs.length) bs →
@@ -241,7 +235,7 @@ theorem wp_call_drop {C : Ctx} {name : MlS} {a l : W} {k : PM σ SR} {Q : SR →
     wp (PM.ffi C name 0 0 a l k) Q X s := by
   have hc : ∃ f' nb, callFFIHOL s.ffi (.extCall name) [] (bytesAt s.mem a l.toNat) = .ret f' nb ∧
       SameF s.ffi f' ∧ DropL (bytesAt s.mem a l.toNat) nb := by
-    obtain ⟨nb, e1, e2⟩ := hf s.ffi.ffiState [] (bytesAt s.mem a l.toNat)
+    obtain ⟨nb, e1, e2⟩ := hf.1 s.ffi.ffiState [] (bytesAt s.mem a l.toNat)
     unfold callFFIHOL
     split
     · exact ⟨_, _, rfl, SameF.refl _, DropL.refl _⟩

@@ -52,7 +52,7 @@ theorem runs_chk_hit {n f w : Nat} {c : Nat × Nat → K Bool} {fs : State} {r :
       cases o <;> rfl
   rw [h]; exact Runs.pure _ _
 
-theorem runs_putChk {n f w : Nat} (r : Bool) (fs : State) : Runs (fun _ => putChk2 n f w r) fs () (setT (setCh ((((n, f), w), r) :: fs.c.t.chk)) fs) := ⟨0, _, fun _ _ _ => rfl⟩
+theorem runs_putChk {n f w : Nat} (r : Bool) (fs : State) : Runs (fun _ => putChk2 n f w r) fs () (setT (setCh ((((n, f), w), r) :: fs.c.t.chk)) fs) := (Runs.mk0 (0) _ (fun _ _ _ _ => rfl))
 
 theorem runs_chk_miss {n f w : Nat} {c : Nat × Nat → K Bool} {fs fs' : State} {r : Bool} (h : NM.assoc ((n, f), w) fs.c.t.chk = none) (hc : Runs c fs r fs') :
     Runs (fun i => memo2 (getChk2 n f w) (putChk2 n f w) (c i)) fs r (setT (setCh ((((n, f), w), r) :: fs'.c.t.chk)) fs') := by
@@ -140,12 +140,12 @@ theorem check_lam_wp (hops : (lvlOps slot).OK) (hV : EnvN (lvlSvc hctx hD hX slo
   have hf0 : f < fs.frames.size := by obtain ⟨fr, q⟩ := (h.lmRd h0 hn).fr; exact (Array.getElem?_eq_some_iff.mp q).1
   -- a value is compared by `cv`
   have ckv : ∀ {fs1 fs2 : State} {ta v : Nat} {r : Bool}, Runs (fun i => Cv i ta v) fs1 r fs2 → Runs (fun i => Ck i (.val ta) v) fs1 r fs2 := by
-    rintro fs1 fs2 ta v r ⟨M, seg, q⟩
-    refine ⟨M + 2, seg, fun (k, j) h1 h2 => ?_⟩
+    rintro fs1 fs2 ta v r ⟨M, seg, mh, mhl, q⟩
+    refine ⟨M + 2, seg, mh, mhl, fun (k, j) h1 h2 t => ?_⟩
     have h1 : M + 2 ≤ k := h1
     have h2 : M + 2 ≤ j := h2
     obtain ⟨j, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
-    exact (congrFun (hCk (k, j) (.val ta) v (by show j ≠ 0; omega)) fs1).trans (q (k, j) (by show M ≤ k; omega) (by show M ≤ j; omega))
+    exact (congrFun (congrFun (hCk (k, j) (.val ta) v (by show j ≠ 0; omega)) fs1) _).trans (q (k, j) (by show M ≤ k; omega) (by show M ≤ j; omega) t)
   -- the model after the reduction of the type
   have top : ∀ {fs1 fs2 : State} {w : Nat} {r : Bool}, Runs (fun i => whnf2 (lvlOps slot) (Sx i.1) i.2 a) fs w fs1 →
       Runs (fun i => memo2 (getChk2 n f w) (putChk2 n f w) (checkLamW2 (lvlOps slot) i.1 (Cv i) (In i) (Ck i) n dn bn f w)) fs1 r fs2 → Runs (fun i => Ck i (.lamTy n f) a) fs r fs2 := by
@@ -157,12 +157,12 @@ theorem check_lam_wp (hops : (lvlOps slot).OK) (hV : EnvN (lvlSvc hctx hD hX slo
         | _ => K.fail .internal) ?_
       rw [hn]
       exact q1.bind (g := fun i w => memo2 (getChk2 n f w) (putChk2 n f w) (checkLamW2 (lvlOps slot) i.1 (Cv i) (In i) (Ck i) n dn bn f w)) q2
-    obtain ⟨M, seg, q⟩ := q
-    refine ⟨M + 2, seg, fun (k, j) h1 h2 => ?_⟩
+    obtain ⟨M, seg, mh, mhl, q⟩ := q
+    refine ⟨M + 2, seg, mh, mhl, fun (k, j) h1 h2 t => ?_⟩
     have h1 : M + 2 ≤ k := h1
     have h2 : M + 2 ≤ j := h2
     obtain ⟨j, rfl⟩ : ∃ i, j = i + 1 := ⟨j - 1, by omega⟩
-    exact (congrFun (hCk (k, j) (.lamTy n f) a (by show j ≠ 0; omega)) fs).trans (q (k, j) (by show M ≤ k; omega) (by show M ≤ j; omega))
+    exact (congrFun (congrFun (hCk (k, j) (.lamTy n f) a (by show j ≠ 0; omega)) fs) _).trans (q (k, j) (by show M ≤ k; omega) (by show M ≤ j; omega) t)
   show wp (Nm.s_check_lam C _ _ _).1 _ _ _
   dsimp only [Nm.s_check_lam]
   have hra := Array.getElem?_eq_getElem ha.2

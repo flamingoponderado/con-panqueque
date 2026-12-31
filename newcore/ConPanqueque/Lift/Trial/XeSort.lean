@@ -154,7 +154,7 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
     · unfold Few at x; omega
     · have := congrArg BitVec.toNat x; have : GCHP.toNat = 68719477808 := rfl; omega
   have chp : s.mem GCHP = 0 := by
-    have q := h.pre.tab.1.1.1.1.1.1.1.1.1.1.1.1.chp
+    have q := h.pre.tab.1.1.1.1.1.1.1.1.1.1.1.1.1.chp
     rw [ld64_dom (gl GCHP (by decide) (by decide) (by decide))] at q
     exact Option.some.inj q
   unfold Fd
@@ -162,12 +162,12 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
   show wp (Nm.s_xe_sort_of C _).1 _ _ _
   dsimp only [Nm.s_xe_sort_of]
   refine wp_retS (wp_seqI (fun vs s1 => vs = [I.N tn] ∧ SameF s.ffi s1.ffi ∧ (∀ q, ¬ XoR q → ¬ Few q → q ≠ GCHP → s1.mem q = s.mem q) ∧ s1.mem 68719478280 = 0 ∧ XoOK C s1.mem ∧
-      s1.mem GSS = 143881404416 ∧ s1.mem GFUEL = 18446744073709551615 ∧ s1.mem SIPN = 0 ∧ s1.mem LSPN = 0 ∧ s1.mem GCHP = 0 ∧ s1.mem 68719477856 = s.mem 68719477856 ∧ s1.mem 68719477864 = s.mem 68719477864) ?_ ?_)
+      s1.mem GSS = 143881404416 ∧ s1.mem SIPN = 0 ∧ s1.mem LSPN = 0 ∧ s1.mem GCHP = 0 ∧ s1.mem 68719477856 = s.mem 68719477856 ∧ s1.mem 68719477864 = s.mem 68719477864) ?_ ?_)
   · -- the context
     unfold Fd
     rw [Nm.F_xe_ctx1 hctx]
     refine wp_call (wp.imp (Q := fun _ s1 => SameF s.ffi s1.ffi ∧ (∀ q, ¬ XoR q → ¬ Few q → q ≠ GCHP → s1.mem q = s.mem q) ∧ s1.mem 68719478280 = 0 ∧ XoOK C s1.mem ∧
-      s1.mem GSS = 143881404416 ∧ s1.mem GFUEL = 18446744073709551615 ∧ s1.mem SIPN = 0 ∧ s1.mem LSPN = 0 ∧ s1.mem GCHP = 0 ∧ s1.mem 68719477856 = s.mem 68719477856 ∧ s1.mem 68719477864 = s.mem 68719477864)
+      s1.mem GSS = 143881404416 ∧ s1.mem SIPN = 0 ∧ s1.mem LSPN = 0 ∧ s1.mem GCHP = 0 ∧ s1.mem 68719477856 = s.mem 68719477856 ∧ s1.mem 68719477864 = s.mem 68719477864)
       ?_ (fun _ _ q => wp_pure ⟨rfl, q⟩) fun _ _ _ x => wp_throw x)
     show wp (Nm.s_xe_ctx1 C _).1 _ _ _
     dsimp only [Nm.s_xe_ctx1]
@@ -185,13 +185,13 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
     refine wp_ev ((ld64_dom (gl _ (by decide) (by decide) (by decide))).trans (congrArg some q.2.2.1)) (wp_retS (wp_seqI (fun _ s2 => s2 = s1.dec.dec)
       (wp_while (fun vs s2 => vs = [0, 0, 0] ∧ s2 = s1.dec.dec) (fun vs s2 ⟨e1, e2⟩ => by subst e1; exact ⟨_, rfl, fun _ => e2, fun x => absurd rfl x⟩) ⟨rfl, rfl⟩) fun vs s2 e => ?_))
     subst e
-    obtain ⟨q1, q2, q3, q4, q5, q6, q7, q8, q9, q10, q11⟩ := q
+    obtain ⟨q1, q2, q3, q4, q5, q7, q8, q9, q10, q11⟩ := q
     refine wp_upd (by exact st64_dom (gl _ (by decide) (by decide) (by decide))) (wp_pure (wp_pure ?_))
-    refine ⟨q1, fun q x y z => ?_, q3, ⟨by show (s1.mem 68719478280).toNat ≤ _; rw [q3]; decide, fun t ht => (q4.tab t ht).imp fun _ y => y.frame (xLay hA t ht) fun a ha => ?_⟩, q5, q6, q7, q8, q9, q10, q11⟩
+    refine ⟨q1, fun q x y z => ?_, q3, ⟨by show (s1.mem 68719478280).toNat ≤ _; rw [q3]; decide, fun t ht => (q4.tab t ht).imp fun _ y => y.frame (xLay hA t ht) fun a ha => ?_⟩, q5, q7, q8, q9, q10, q11⟩
     · exact (upd1_ne _ _ fun e => x (by rw [e]; unfold XoR; decide)).trans (q2 q x y z)
     · have r := xOwnR ht ha
       exact upd1_ne _ _ fun e => by subst e; revert r; decide
-  rintro vs s1 ⟨rfl, a1, a2, a3, a4, a5, a6, a7, a8, a9, a10, a11⟩
+  rintro vs s1 ⟨rfl, a1, a2, a3, a4, a5, a7, a8, a9, a10, a11⟩
   unfold Fd
   rw [Nm.F_xc_abs_go hctx]
   refine wp_call ?_
@@ -216,7 +216,7 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
       · refine Eq.trans ?_ (m1o q x).symm
         by_cases y : q = GCHP
         · rw [y, a9, chp]
-        · exact a2 q x hq y) a5 a6 a7 a8 rfl
+        · exact a2 q x hq y) a5 a7 a8 rfl
   have H := cvTabs_of (Lp := Lp) (Rl := Rl) (cmp := cmp) (nn := nn) hcmp hX1 hXp hV hA.domB hA.domBl hA.domS hA.ct
   refine wp_retS (wp_call ((fr_root_wp (i := 0) hV (hp _) (by decide) (hp 0).wf.atoms.nin).imp ?_ fun _ _ _ x => wp_throw (wp_throw x)))
   rintro _ s2 ⟨f0, fs1, I1, ty1, ⟨b1, rfl, hf1⟩, st1⟩
@@ -233,6 +233,7 @@ theorem xe_sort_of_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (
       st.le.atoms, st.nodes, st.le.ct, st.le.cfg, st.ext.N, h1, rfl, rfl, st.sf, hg, st.pre⟩
   | _ => exact a
 
+set_option maxRecDepth 4000 in
 /-- `xe_sort_of`, then `lv_eq(·, 0)`: defined. (What `pk_value` does before it reports a value that is malformed.) -/
 theorem sort_zero_wp (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hXp : ∀ s, X (nm [69, 114, 114]) 11 s)
     (h : FInv hctx hA hX slot cmp B nnm env S Lp Rl nn ty b s I fs g l c) {tn : Nat} (ht : tn < nn) (hfv : (absN fs.atoms fs.nodes tn).hasFvar = false) :

@@ -18,9 +18,9 @@ theorem NPost.old {s : St σ} (h : BigC C s.mem N off L keep) {n : Nat} {x : W} 
 
 /-- An array in the scratch slots becomes a number. -/
 theorem mk3 (hC : Region.Dom C) (hB : DomB C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s s2 : St σ} (h : BigC C s.mem N off L keep) (hf : DropOk s.ffi relName)
-    (e : s2.ffi = s.ffi) (o : ∀ q, ¬ SOwn q → s2.mem q = s.mem q) {p : W} {l : List Nat} (hp : Src C s2.mem p l) (hap : 138781130752 ≤ p.toNat ∧ p.toNat + 4 * l.length ≤ 139854905344) :
+    (e : s2.ffi = s.ffi) (o : ∀ q, ¬ SOwn q → s2.mem q = s.mem q) {p : W} {l : List Nat} (hp : Src C s2.mem p l) (hp8 : p.toNat % 8 = 0) (hap : 138781130752 ≤ p.toNat ∧ p.toNat + 4 * l.length ≤ 139854905344) :
     wp (Nm.l_bg_mk C p (nw l.length)) (NPost C N off L keep (val l) s) X s2 := by
-  have := bg_mk_wp (X := X) hC hB hX (h.frame hC fun q hq => o q fun c => c.out hq) (by rw [e]; exact hf) hp (Nat.le_refl _) hap
+  have := bg_mk_wp (X := X) hC hB hX (h.frame hC fun q hq => o q fun c => c.out hq) (by rw [e]; exact hf) hp (Nat.le_refl _) (by omega) hp8 (.inl hap)
   rw [List.take_length] at this
   exact this.imp (fun w s' hw => hw.at (by rw [e]; exact .refl _) fun q _ q2 => o q q2) fun _ _ _ x => x
 
@@ -44,7 +44,7 @@ theorem bg_divmod_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s
   refine wp_ev (by exact t.ra) (wp_ev (by exact t.na) (wp_ev (by exact t.rb) (wp_ev (by exact t.nb) ?_)))
   have H : DHyp C s1.mem pa pb 139049574400 139183796224 la lb 2 3 :=
     { ha := t.sa, hb := t.sb, ta := t.ta, tb := t.tb, b0 := lb0, la := by omega, lb := by omega, q1 := by decide, q2 := by decide, r1 := by decide, r2 := by decide, hqr := by decide, eq := rfl, er := rfl
-      hpa := t.pla.lo, aa := fun k hk => t.pla.ap k (by omega), ab := fun k hk => t.plb.ap k (by omega) }
+      a8 := t.a8, hpa := t.pla.lo, aa := fun k hk => t.pla.ap k (by omega), ab := fun k hk => t.plb.ap k (by omega) }
   refine wp_call ((bg_divmod_raw_wp (s := s1.dec) hC hD H).imp ?_ fun _ _ _ x => wp_throw x)
   rintro w s2 ⟨e1, e2, ⟨Q, q1, q2, rfl, q4, q5⟩, R, r1, r2, r3, r4, r5⟩
   have o : ∀ q, ¬ SOwn q → s2.mem q = s.mem q := fun q hq => (e2 q (.of (by decide) (by decide) hq)).trans (t.out hq)
@@ -53,10 +53,10 @@ theorem bg_divmod_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s
   refine wp_ite (fun c => wp_popS ?_) fun c => wp_ev (a := nw R.length) (by show ld64 C s2.mem _ = _; rw [ld64, ite_eq_left (glob_rn hC), r3]) (wp_popS ?_)
   · have c : rem = 0 := c
     rw [ite_eq_left c, ← t.va, ← t.vb, ← q5]
-    exact wp_call ((mk3 (s2 := s2.dec) hC hB hX h hf (e1.trans t.ffi) o q1 (by rw [t2]; omega)).imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x)
+    exact wp_call ((mk3 (s2 := s2.dec) hC hB hX h hf (e1.trans t.ffi) o q1 (by decide) (by rw [t2]; omega)).imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x)
   · have c : ¬ rem = 0 := c
     rw [ite_eq_right c, ← t.va, ← t.vb, ← r5]
-    exact wp_call ((mk3 (s2 := s2.dec) hC hB hX h hf (e1.trans t.ffi) o r1 (by rw [t3]; omega)).imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x)
+    exact wp_call ((mk3 (s2 := s2.dec) hC hB hX h hf (e1.trans t.ffi) o r1 (by decide) (by rw [t3]; omega)).imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x)
 
 theorem Arr.sown {m0 m : W → W} {d : W} {k n : Nat} {l : List Nat} (h : Arr C m0 m d n l) (hk : k < 8) (hn : n ≤ 33555456) (e : d.toNat = SA k) {q : W} (hq : ¬ SOwn q) : m q = m0 q :=
   h.same q (by unfold SOwn at hq; unfold SA at e; omega)
@@ -104,7 +104,7 @@ theorem bg_gcd_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X
       have lb0 : 0 < lb.length := Nat.pos_of_ne_zero fun e => z (by show nw lb.length = 0; rw [e]; rfl)
       have H : DHyp C s4.mem pa pb 139049574400 pt la lb 2 kt :=
         { ha := sa, hb := sb, ta := ta, tb := tb, b0 := lb0, la := l1, lb := l2, q1 := by decide, q2 := by decide, r1 := by omega, r2 := c2, hqr := by omega, eq := rfl, er := et
-          hpa := .inr (by rw [ea]; unfold SA; omega), aa := fun k hk => sl ea (by omega) (by omega), ab := fun k hk => sl eb (by omega) (by omega) }
+          a8 := (by rw [ea]; unfold SA; omega), hpa := .inr (by rw [ea]; unfold SA; omega), aa := fun k hk => sl ea (by omega) (by omega), ab := fun k hk => sl eb (by omega) (by omega) }
       refine wp_seqI (fun vs s' => vs = [pt, nw lb.length, pb, nw la.length, pa, x, y] ∧ ∃ w, DPost C s4.dec.dec la lb 2 kt 139049574400 pt w s') ?_ ?_
       · exact wp_call ((bg_divmod_raw_wp (s := St.dec s4.dec) hC hD H).imp (fun w s5 h => wp_pure ⟨rfl, w, h⟩) fun _ _ _ x => wp_throw x)
       rintro _ s5 ⟨rfl, w, e1, e2, -, R, r1, r2, r3, r4, r5⟩
@@ -120,7 +120,7 @@ theorem bg_gcd_wp (hC : Region.Dom C) (hB : DomB C) (hD : DomS C) (hX : ∀ s, X
           (hA3.sown (k := 5) (by decide) (by decide) rfl hq).trans ((hA2.sown (k := 4) (by decide) (by decide) rfl hq).trans (t.out hq))⟩
   rintro vs s4 ⟨la, k, g1, g2, g3, g4, g5, g6, g7, g8⟩
   rw [g1, ← g6]
-  exact wp_call ((mk3 (s2 := s4.dec) hC hB hX h hf g7 g8 g5 (by rw [g2]; unfold SA; omega)).imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x)
+  exact wp_call ((mk3 (s2 := s4.dec) hC hB hX h hf g7 g8 g5 (by rw [g2]; unfold SA; omega) (by rw [g2]; unfold SA; omega)).imp (fun _ _ q => wp_pure q) fun _ _ _ x => wp_throw x)
 
 end ConPanqueque.Lift.Big
 #print axioms ConPanqueque.Lift.Big.bg_divmod_wp

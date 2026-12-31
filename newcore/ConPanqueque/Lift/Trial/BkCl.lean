@@ -39,6 +39,8 @@ def KpA (q : W) : Prop := AreaG q ∧ ¬ QuW q ∧ ¬ ClW q
 
 theorem KpA.bv {q : W} (h : BvW q) (hx : ¬ TbW tXO q) : KpA q := ⟨h.g, h.nqu, fun x => x.elim hx fun x => x.nbv h⟩
 
+set_option maxRecDepth 8000
+
 section
 universe w
 variable {V : Type w} [ConLeche.SetTheory V] {G : Gx σ C X}

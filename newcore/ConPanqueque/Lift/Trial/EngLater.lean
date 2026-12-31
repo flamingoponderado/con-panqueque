@@ -24,6 +24,7 @@ structure More (fs fs' : State) : Prop where
   atoms : fs.atoms.Ext fs'.atoms
   nodes : ∀ (n : Nat) (e : NEnt), fs.nodes[n]? = some e → fs'.nodes[n]? = some e
   ct : ∀ c, (fs.ct c).kind ≠ 0 ∨ (fs.ct c).tbl ≠ none → fs'.ct c = fs.ct c
+  nat : fs.cfg.natLit = true → fs'.cfg.natLit = true
 
 theorem More.later {fs fs' : State} (h : More fs fs') : Later fs fs' where
   atoms := h.atoms
@@ -33,6 +34,7 @@ theorem More.later {fs fs' : State} (h : More fs fs') : Later fs fs' where
   w k r q := by rw [h.c]; exact q
   nodes := h.nodes
   ct := h.ct
+  nat := h.nat
 
 /-- `fs'` with the constants of `fs`. -/
 def oldCt (fs fs' : State) : State := { fs' with ct := fs.ct, cfg := fs.cfg }
@@ -230,7 +232,7 @@ theorem EntOK.more (hM : More fs fs') {q : NM.L2.TKey × (NM.L2.T2 × NM.L2.Pend
       obtain ⟨h1, h2, h3, h4⟩ := hp
       exact ⟨h1, h2, fun x hx => ⟨(h3 x hx).1, by rw [hM.vals]; exact (h3 x hx).2⟩, ha h4⟩
 
-theorem FyRep.more (h : FyRep C g m I fs []) (hM : More fs fs') (hN : ∀ n, n < fs'.nodes.size → (I.N n).toNat < 2 ^ 32 - 1) : FyRep C (g.cut fs.nodes.size) m I fs' [] where
+theorem FyRep.more (h : FyRep C g m I fs []) (hM : More fs fs') (hN : ∀ n, n < fs'.nodes.size → (I.N n).toNat < 2 ^ 31 + 2 ^ 27) : FyRep C (g.cut fs.nodes.size) m I fs' [] where
   vz v hv := h.vz v (by rw [← hM.vals]; exact hv)
   nz f n hf := by
     show (if n < fs.nodes.size then g.ty f n else 0) = 0
@@ -259,7 +261,7 @@ end
 
 /-- The words that the engine keeps between two declarations. -/
 def EngA (a : W) : Prop :=
-  AreaS a ∨ AreaC a ∨ AreaL a ∨ AreaK a ∨ FcOwn a ∨ TyOwn a ∨ PrOwn a ∨ FyOwn a ∨ ChOwn a ∨ SubOwn a ∨ a = GFUEL ∨ a = GEP
+  AreaS a ∨ AreaC a ∨ AreaL a ∨ AreaK a ∨ FcOwn a ∨ TyOwn a ∨ PrOwn a ∨ FyOwn a ∨ ChOwn a ∨ SubOwn a ∨ a = GEP ∨ AreaMa a
 
 section
 variable {C : Ctx} {ops : NM.L2.AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSvc σ C ops X} {I : IdMap} {fs fs' : State} {nn : Nat} {m : W → W} {φ : HolFfiState σ}
@@ -268,7 +270,7 @@ variable {C : Ctx} {ops : NM.L2.AtomOps} {X : MlS → W → St σ → Prop} {L :
 theorem tb_later {hD : DomL C} {S S' : SPar} {Lp Lp' : Nat → Nat} {Rl Rl' : Nat → W} {slot : Nat → Nat → Nat} {cmp : NM.L2.LvlCmp} {ch : W} {g : Gh} {m' : W → W} {φ' : HolFfiState σ}
     (h : (tb (σ := σ) C hD S Lp Rl nn slot cmp ch []).J g m φ I fs) (hM : More fs fs') (hwf : fs.WF) (hm : ∀ a, EngA a → m' a = m a)
     (hS : Stat C S' Lp' Rl' fs'.nodes.size slot cmp m' φ' I fs') : (tb (σ := σ) C hD S' Lp' Rl' fs'.nodes.size slot cmp ch []).J (g.cut fs.nodes.size) m' φ' I fs' := by
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, hpf⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, -⟩, -⟩, -⟩, -⟩, hcls⟩ := h
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, hma⟩, hpf⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, -⟩, -⟩, -⟩, -⟩, hcls⟩ := h
   have r := IdExt.refl I fs
   have l := State.Le.refl fs
   have hc : (oldCt fs fs').c = fs.c := hM.c
@@ -284,7 +286,8 @@ theorem tb_later {hD : DomL C} {S S' : SPar} {Lp Lp' : Nat → Nat} {Rl Rl' : Na
     have q := hch.keep hD (m' := m') r hM.le (by rw [hc]) fun q hq => hm q (by unfold EngA; simp only [hq, true_or, or_true])
     exact ⟨q.kok, q.map⟩
   have sub1 := hsub.frame hD (m' := m') fun q hq => hm q (by unfold EngA; simp only [hq, true_or, or_true])
-  refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨ty1, pf1⟩, pr1⟩, fy1⟩, ch1⟩, sub1⟩, hS.leq⟩, hS.ct⟩, hS.cfg⟩, hS.more⟩, ⟨fun v hv => hcls.vz v (by rw [← hM.vals]; exact hv), fun v h0 hv => ?_, hS.cls, hS.ci, hS.ar⟩⟩
+  have ma1 : MSnap C g.pool.ms m' I fs' := hma.keep r hM.later fun q hq => hm q (by unfold EngA; simp only [hq, or_true])
+  refine ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨ty1, ma1⟩, pf1⟩, pr1⟩, fy1⟩, ch1⟩, sub1⟩, hS.leq⟩, hS.ct⟩, hS.cfg⟩, hS.more⟩, ⟨fun v hv => hcls.vz v (by rw [← hM.vals]; exact hv), fun v h0 hv => ?_, hS.cls, hS.ci, hS.ar⟩⟩
   rw [hM.vals] at hv
   rcases hcls.v v h0 hv with q | ⟨r, q1, q2⟩
   · exact .inl q
@@ -307,8 +310,8 @@ theorem epre_later {L' : LvlSvc σ C ops X} {T : RestSvc σ L.A} {T' : RestSvc �
     have := hNr.lo n hn
     rw [e] at this; exact absurd this (by decide)
   have hMa1 : Mach C s'.mem I S F cells fs.nodes.size fs ty := hMa.quiet mS fun a ha => mFc a (.inl ha)
-  have hc1 : Cols C ty s'.mem I fs := hC.keep r (State.Le.refl fs) (Nat.le_refl _) rfl (hm _ (by unfold EngA; simp only [true_or, or_true]))
-  have hc2 : Cols C ty s'.mem I (oldCt fs fs') := hc1.keep r hM.le hv (by show fs'.c.t = _; rw [hM.c]) rfl
+  have hc1 : Cols C ty s'.mem I fs := hC.keep r (State.Le.refl fs) (Nat.le_refl _) rfl
+  have hc2 : Cols C ty s'.mem I (oldCt fs fs') := hc1.keep r hM.le hv (by show fs'.c.t = _; rw [hM.c])
   have hCok : fs'.COK := by
     have q : (oldCt fs fs').COK := hP.cok.mono hP.wf hM.le hM.c
     exact q.setCt fs'.ct fs'.cfg
@@ -325,7 +328,7 @@ theorem epre_later {L' : LvlSvc σ C ops X} {T : RestSvc σ L.A} {T' : RestSvc �
   · exact (hP.cok.ev p hp).2.1
   · have q := hP.evm.lc.frame (fs' := fs') r hv (by rw [hM.c]) (m' := s'.mem) (fun a ha => hm a (.inr (.inr (.inl ha)))) j hj
     exact ⟨q.1, fun i n v ha => have ⟨a1, a2, a3⟩ := q.2 i n v ha; ⟨a1, Nat.lt_of_lt_of_le a2 hM.nle, a3⟩⟩
-  · exact ⟨hc2.zero, hc2.wcc, hc2.w, hc2.red, hc2.unf, hc2.rwcc, hc2.rw, hc2.rred, hc2.runf, hc2.fixC, hc2.fixW, hc2.dom, hc2.rdom, hc2.ldom, hc2.rlam, hc2.burn, hc2.burnLt⟩
+  · exact ⟨hc2.zero, hc2.wcc, hc2.w, hc2.red, hc2.unf, hc2.rwcc, hc2.rw, hc2.rred, hc2.runf, hc2.fixC, hc2.fixW, hc2.dom, hc2.rdom, hc2.ldom, hc2.rlam⟩
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.tb_later

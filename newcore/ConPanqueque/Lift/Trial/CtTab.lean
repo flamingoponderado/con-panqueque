@@ -91,18 +91,17 @@ def CtTab (C : Ctx) (S : SPar) (Lp : Nat → Nat) (Rl : Nat → W) (nn : Nat) (m
 /-- Where the table is. -/
 def AreaCt (q : W) : Prop := 94489280512 ≤ q.toNat ∧ q.toNat < 105226698752
 
-theorem AreaCt.sep {q : W} (h : AreaCt q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL := by
+theorem AreaCt.sep {q : W} (h : AreaCt q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := by
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 : GSS.toNat = 68719477760 := rfl
   have e6 : SSBn = 143881404416 := rfl
   have e7 : VN.toNat = 68719477768 := rfl
   have e8 : SPP.toNat = 68719477776 := rfl
   have e9 : FWP.toNat = 68719477784 := rfl
   unfold AreaCt at h
-  refine ⟨?_, ?_, fun q => by subst q; omega⟩
+  refine ⟨?_, ?_, fun q => by omega⟩
   · rintro ((c | c | c) | c | c | c | c | rfl | c)
     · rcases c with c | rfl | rfl | c | c | c <;> omega
     · rcases c with c | rfl | c | c <;> omega
@@ -311,12 +310,13 @@ theorem whnf_knot4 {M : Nat} (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV : EnvN
     (hSu : ∀ k, (Sx k).unf = NM.L2.unf2) (hSd : ∀ k, (Sx k).delta = NM.L2.delta2 (lvlOps slot) (lvlInst slot) k)
     (hSb : ∀ i : Nat × Nat, (Sb i.1).iota (whnfCore2 (lvlOps slot) (Sx i.1) i.2 true) (whnf2 (lvlOps slot) (Sx i.1) i.2) =
       NM.L2.iota2 (lvlOps slot) (lvlInst slot) i.1 (O i) (Pm i) (Ce i))
-    (hB : ProbeOk (lvlSvc hctx hD hX slot S) T nn) (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T Sb nn)
+    (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T Sb nn)
     (hI : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N →
       PrepAt (lvlSvc hctx hD hX slot S) T Pm nn N ∧ Case3At (lvlSvc hctx hD hX slot S) T O nn N ∧ CertsAt (lvlSvc hctx hD hX slot S) T Ce nn N)
-    (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
+    (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WnAt (lvlSvc hctx hD hX slot S) T Sx nn N → LitAt (lvlSvc hctx hD hX slot S) T Sx nn N)
+    (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N → WfAt (lvlSvc hctx hD hX slot S) T Sx nn N → WgAt (lvlSvc hctx hD hX slot S) T Sx nn N → MwAt (lvlSvc hctx hD hX slot S) T Sx nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T Sx nn N ∧ WnAt (lvlSvc hctx hD hX slot S) T Sx nn N :=
-  whnf_knot3 hctx hD hX hX1 hV (fun _ _ _ N => eval_lvl hctx hD hX slot S N) hSx hSp hSu hSd hSb hB hT.rd hT.def hT.recu hT.ctor hLit hI hLi
+  whnf_knot3 hctx hD hX hX1 hV (fun _ _ _ N => eval_lvl hctx hD hX slot S N) hSx hSp hSu hSd hSb hT.rd hT.def hT.recu hT.ctor hLit hI hLi hMw
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.CtIn.recu

@@ -38,24 +38,6 @@ theorem bit2_iff (w : W) : w >>> (2 : Nat) &&& 1 = 0 ↔ w &&& 4 = 0 := by
     · subst q; rw [BitVec.getLsbD_ushiftRight, show w.getLsbD (2 + 0) = false from e]; rfl
     · rw [h1 i hi q, Bool.and_false]
 
-/-- The second half of a run. -/
-theorem Runs.rest {α β : Type} {k : Nat × Nat → K α} {g : Nat × Nat → α → K β} {fs fs1 fs2 : NM.L2.State} {a : α} {c : β} (h : Runs k fs a fs1)
-    (h' : Runs (fun i => k i >>= g i) fs c fs2) : Runs (fun i => g i a) fs1 c fs2 := by
-  obtain ⟨N, seg, h⟩ := h
-  obtain ⟨N', seg', h'⟩ := h'
-  refine ⟨max N N', seg'.drop seg.length, fun i hi hi' => ?_⟩
-  have q : K.bind (k i) (g i) fs = .ok c fs2 seg' := h' i (by omega) (by omega)
-  unfold NM.L2.K.bind at q
-  rw [h i (by omega) (by omega)] at q
-  dsimp only at q
-  split at q
-  · rename_i a' s' sg e
-    injection q with q1 q2 q3
-    show g i a fs1 = _
-    rw [e, q1, q2, ← q3, List.drop_left]
-  · exact nomatch q
-  · exact nomatch q
-
 section
 variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSvc σ C ops X} {T : RestSvc σ L.A}
   {IP : (W → W) → Atoms → Nat → List ConLeche.Name → Nat → Prop}
@@ -68,7 +50,7 @@ def FastAt (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (O : Nat × Nat → Orc6
     (∀ i v, (O i).isProof v = Rd i v >>= fun c => match c with | some r => pure r | none => Ct i v) ∧
     ∀ (ty : Gh) (b : W) (s : St σ) (I : IdMap) (fs : NM.L2.State) (v : Nat), s.clock < N → EPre L T nn ty b s I fs → VOK fs v →
       wp (Fd C Nm.prog (nm [102, 97, 115, 116, 95, 99, 108, 97, 115, 115]) [I.V v]) (fun x s' => ERes L T nn ty b s.mem s.ffi I fs
-        (fun r fs' _ => Runs (fun i => Rd i v) fs r fs' ∧ Runs (fun i => Rd i v) fs' r fs' ∧ (x = 1 ↔ r = some true) ∧ (x = 2 ↔ r = some false)) s') X s
+        (fun r fs' _ => Runs (fun i => Rd i v) fs r fs' ∧ Runs0 (fun i => Rd i v) fs' r fs' ∧ (x = 1 ↔ r = some true) ∧ (x = 2 ↔ r = some false)) s') X s
 
 /-- **`rules_never_zero`** is `neverZero2`. -/
 theorem rules_nz_wp (hCt : CtRd L T nn) (hRc : RecRd L T nn IP) (hCr : CtorRd L T nn) (hId : IndRd L T nn IP) (h : EPre L T nn ty b s I fs) {c : Nat}
@@ -150,7 +132,7 @@ theorem majPrfAt_of (hctx : CtxOK C Nm.prog Nm.exns) (hCt : CtRd L T nn) (hRc : 
   refine wp_callC (N := N) hc2 (fun hlt => hPf ty2 b s2.dec I2 fs2 v hlt a5.pre.dec ⟨hv.1, a5.le.vlt hv.2⟩) ?_
   rintro y s3 hc3 ⟨q, fs3, I3, ty3, ⟨b1, b2⟩, b3⟩
   have b3 : EStep L T nn ty2 b s2.mem s2.ffi I2 fs2 ty3 s3 I3 fs3 := b3
-  exact wp_pure ⟨q, fs3, I3, ty3, ⟨run2 _ _ (a2.rest (g := fun i c => match c with | some r => pure r | none => Ct i v) (b1.eq fun i => by rw [eRd])), b2⟩, a5.trans b3⟩
+  exact wp_pure ⟨q, fs3, I3, ty3, ⟨run2 _ _ (Runs.rest a2 (g := fun i c => match c with | some r => pure r | none => Ct i v) (b1.eq fun i => by rw [eRd])), b2⟩, a5.trans b3⟩
 end
 
 /-! ### The tower -/
@@ -159,33 +141,33 @@ section
 variable (ops : AtomOps) (io : InstOps) (li : LitOps) (lo : LvlOps) (cmp : LvlCmp)
 
 /-- The oracle of the proved machine, one level of the tower for each unit of the first fuel. -/
-def towO (i : Nat × Nat) : Orc6 := orcAt2 ops io li lo (partsOf ops io li lo cmp i.1) i.1 i.1
-def towSb (k : Nat) : NM.L2.Sub := subOf ops io li cmp k (towO ops io li lo cmp (k, 0))
-def towSx (k : Nat) : NM.L2.Steps := steps ops io li (towSb ops io li lo cmp k) k
+noncomputable def towO (i : Nat × Nat) : Orc6 := orcAt2 ops io li lo (partsOf ops io li lo cmp i.1) i.1 i.1
+noncomputable def towSb (k : Nat) : NM.L2.Sub := subOf ops io li cmp k (towO ops io li lo cmp (k, 0))
+noncomputable def towSx (k : Nat) : NM.L2.Steps := steps ops io li (towSb ops io li lo cmp k) k
 
 /-- **More fuel changes no answer**, where the closed recursion uses it: an answer of `iota_case3` over the reducer of a level is the answer of
 the oracle one level up (`Mono.orcAt2_up`). -/
 theorem tower_up (isk : Bool) (c ls : Nat) (fs : NM.L2.State) (r : Bool) (fs' : NM.L2.State)
     (h : Runs (fun i => case3_2 ops io cmp i.1 (whnf2 ops (towSx ops io li lo cmp i.1) i.2) isk c ls) fs r fs') :
     Runs (fun i => (towO ops io li lo cmp i).case3 isk c ls) fs r fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  refine ⟨N + 1, seg, fun (k, n) hk _ => ?_⟩
+  obtain ⟨N, seg, mh, mhl, h⟩ := h
+  refine ⟨N + 1, seg, mh, mhl, fun (k, n) hk _ t => ?_⟩
   have hk : N + 1 ≤ k := hk
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-  have q := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega)
+  have q := h (j, j) (by show N ≤ j; omega) (by show N ≤ j; omega) t
   have ho := Mono.orcAt2_up ops io li lo cmp (Nat.le_succ j) j j (Nat.le_refl j)
   have hw := (Mono.knot_up ops (Mono.steps_up ops io li (Mono.subOf_up ops io li cmp ho (Nat.le_succ j)) (Nat.le_succ j)) j j (Nat.le_refl j)).2.2
-  rcases (Mono.case3_2_up ops io cmp (Nat.le_succ j) hw isk c ls).at_ fs with e | e
+  rcases (Mono.case3_2_up ops io cmp (Nat.le_succ j) hw isk c ls).at_ fs _ with e | e
   · exact absurd (q.symm.trans e) (by simp)
   · exact e.symm.trans q
 
 theorem tow_major (c v : Nat) (fs : NM.L2.State) (r : Bool) (fs' : NM.L2.State) (h : Runs (fun i => majorIsProof2 (towO ops io li lo cmp i).isProof c v) fs r fs') :
     Runs (fun i => (towO ops io li lo cmp i).majorIsProof c v) fs r fs' := by
-  obtain ⟨N, seg, h⟩ := h
-  refine ⟨N + 1, seg, fun (k, n) hk hn => ?_⟩
+  obtain ⟨N, seg, mh, mhl, h⟩ := h
+  refine ⟨N + 1, seg, mh, mhl, fun (k, n) hk hn t => ?_⟩
   have hk : N + 1 ≤ k := hk
   have hn : N + 1 ≤ n := hn
-  have q := h (k, n) (by show N ≤ k; omega) (by show N ≤ n; omega)
+  have q := h (k, n) (by show N ≤ k; omega) (by show N ≤ n; omega) t
   obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
   exact q
 end
@@ -197,7 +179,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 
 /-- **The recursion at the proved machine**: every hypothesis about the model holds by definition, or by `tower_up`. -/
 theorem whnf_tower {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV : EnvN (lvlSvc hctx hD hX slot S))
-    (hB : ProbeOk (lvlSvc hctx hD hX slot S) T nn) (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hSu : SuccRd (lvlSvc hctx hD hX slot S) T nn)
+    (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hSu : SuccRd (lvlSvc hctx hD hX slot S) T nn)
     (hLe : LvsEqAt (lvlSvc hctx hD hX slot S) T cmp nn) (hLc : LitCtorAt (lvlSvc hctx hD hX slot S) T li nn)
     (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T (towSb (lvlOps slot) (lvlInst slot) li lo cmp) nn)
     (hI : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
@@ -207,7 +189,8 @@ theorem whnf_tower {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114])
       CnvAt (lvlSvc hctx hD hX slot S) T (towO (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧ ChkAt (lvlSvc hctx hD hX slot S) T (towO (lvlOps slot) (lvlInst slot) li lo cmp) nn N)
     (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
       WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
-      LitAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N) :
+      LitAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N)
+    (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → MwAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧
       WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N :=
   whnf_knot7 (li := li) (Sb := towSb (lvlOps slot) (lvlInst slot) li lo cmp) (O := towO (lvlOps slot) (lvlInst slot) li lo cmp)
@@ -215,10 +198,10 @@ theorem whnf_tower {M : Nat} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114])
       (whnf2 (lvlOps slot) (towSx (lvlOps slot) (lvlInst slot) li lo cmp i.1) i.2))
     (Ce := fun i => certs2 (lvlOps slot) (lvlInst slot) cmp i.1 (towO (lvlOps slot) (lvlInst slot) li lo cmp i)
       (whnfCore2 (lvlOps slot) (towSx (lvlOps slot) (lvlInst slot) li lo cmp i.1) i.2 true))
-    hcmp hX1 hV (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (tower_up (lvlOps slot) (lvlInst slot) li lo cmp) (fun _ _ _ => rfl) (fun _ _ _ _ _ _ _ _ _ => rfl) hB hT hSu hLe hLc hLit
+    hcmp hX1 hV (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (fun _ => rfl) (tower_up (lvlOps slot) (lvlInst slot) li lo cmp) (fun _ _ _ => rfl) (fun _ _ _ _ _ _ _ _ _ => rfl) hT hSu hLe hLc hLit
     (fun N hN h1 h2 =>
       have ⟨i1, i2, i3, i4, i5, i6⟩ := hI N hN h1 h2
-      ⟨i1, i2, i3, majPrfAt_of hctx hT.rd hT.recu hT.ctor hT.ind (tow_major _ _ _ _ _) i4 i3, i5, i6⟩) hLi
+      ⟨i1, i2, i3, majPrfAt_of hctx hT.rd hT.recu hT.ctor hT.ind (tow_major _ _ _ _ _) i4 i3, i5, i6⟩) hLi hMw
 end
 end ConPanqueque.Lift.Stores
 #print axioms ConPanqueque.Lift.Stores.majPrfAt_of

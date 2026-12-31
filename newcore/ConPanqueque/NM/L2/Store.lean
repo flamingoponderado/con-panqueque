@@ -161,6 +161,8 @@ inductive NRec where
 structure NEnt where
   row : NRec
   mask : Mask
+  /-- the lower bound of the indices from 63 on -/
+  far : Nat
   lp : Bool
 
 /-- The node ids a row refers to. -/
@@ -215,6 +217,7 @@ structure NodesOK (a : Atoms) (ns : Array NEnt) : Prop where
   kids : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → ∀ m ∈ e.row.kids, m < n
   atoms : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → e.row.AtomsOK a
   mask : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → e.mask = nmask (absN a ns n)
+  far : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → e.far = nfar (absN a ns n)
   lp : ∀ (n : Nat) (e : NEnt), ns[n]? = some e → e.lp = (absN a ns n).hasLevelParam
   head : ∀ (n : Nat) (e : NEnt) (f x h : Nat), ns[n]? = some e → e.row = .app f x h →
     h < n ∧ absN a ns h = (absN a ns f).getAppFn
@@ -266,6 +269,7 @@ theorem NodesOK.ext {a a' : Atoms} {ns : Array NEnt} (hok : NodesOK a ns) (hx : 
   kids := hok.kids
   atoms n e h := (hok.atoms n e h).ext hx
   mask n e h := by rw [absN_ext hok hx (fun _ _ h => h) n e h]; exact hok.mask n e h
+  far n e h := by rw [absN_ext hok hx (fun _ _ h => h) n e h]; exact hok.far n e h
   lp n e h := by rw [absN_ext hok hx (fun _ _ h => h) n e h]; exact hok.lp n e h
   head n e f x hd h hr := by
     obtain ⟨h1, h2⟩ := hok.head n e f x hd h hr
@@ -328,7 +332,6 @@ them to an L1 state (`TRel`).
 
 * `wcc`, `w`, `red`: the memo columns of the value rows (`VWCC`, `VW`, `VRED`), as association
   lists in write order (newest first), like L1's.
-* `burn`: the probe budget (`G_FUEL`; `none` = `NOFUEL`).
 * `tyio`, `tyf`, `chk`: the type memos (cheap grade; full grade with the origin of a λ-type;
   the verdicts of `check_lam` keyed by (λ node, its frame, the reduced type)), L1's tables of
   the same names; keys are `TKey`s (`L2/TyKey.lean`).
@@ -343,7 +346,6 @@ structure Tabs where
   wcc : List (Nat × Nat) := []
   w : List (Nat × Nat) := []
   red : List (Nat × Nat) := []
-  burn : Option Nat := none
   unf : List (Nat × Nat) := []
   /-- the domains of `∀` values and of λ-types (`pi_dom`, `13_tc.pk`): in the program the word
   `VWCC` of the row, which `whnf_core` does not use at these rows -/

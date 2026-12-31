@@ -686,29 +686,36 @@ def lazyRestS {σ : Type} (cv loop : CvS σ) (wc : Val → NM.M σ Val)
             | none => dl a b A
 
 /-- **`lazyStepS` by tags.** -/
-theorem lazyStepS_eq {σ : Type} (rc : Expr → Frame → NM.M σ Unit) (cv loop : CvS σ)
-    (cu : Val → Val → NM.M σ Bool) (more : CvS σ) (wh wc wcf unf : Val → NM.M σ Val)
-    (ap : Val → List Val → NM.M σ Val) (inf : Val → NM.M σ TVal)
-    (nat : Val → Val → NM.M σ (Option Val)) (pr : NM.M σ Bool → NM.M σ Bool) (rnd : NM.M σ Bool)
+theorem lazyStepS_eq {σ : Type} (pk : NM.M σ Nat) (rc : Expr → Frame → NM.M σ Unit) (cv loop : CvS σ)
+    (cu : Val → Val → NM.M σ Bool) (fin stuck : CvS σ) (app : Val → Val → NM.M σ Bool)
+    (wh wc wcf unf : Val → NM.M σ Val)
+    (ap : Val → List Val → NM.M σ Val) (nat : Val → Val → NM.M σ (Option Val))
     (a b : Val) (A : Option Val) :
-    lazyStepS rc env cv loop cu more wh wc wcf unf ap inf nat pr rnd a b A =
+    lazyStepS pk rc env cv loop cu fin stuck app wh wc wcf unf ap nat a b A =
       if a = b then pure true
-      else rnd >>= fun go =>
-      if go = false then pure false
+      else pk >>= fun stop =>
+      if stop ≠ 0 then pure false
+      else pk >>= fun e =>
+      if e ≠ 0 then fin a b A
       else if kindV a = 1 ∧ kindV b = 1 then pure (sortEqV a b)
       else if kindV a = 6 ∧ kindV b = 6 then convPiS rc cv a b
       else if kindV a = 5 ∧ kindV b = 5 then lamRuleS rc cv cu wh ap a b A
       else if kindV a = 2 ∧ kindV b = 2 then pure false
       else lazyRestS cv loop wc nat
-        (deltaPhaseS rc env cv loop cu more wh wc wcf unf ap inf pr) a b A := by
+        (deltaPhaseS pk env loop stuck app wh wc wcf unf) a b A := by
   unfold lazyStepS
   by_cases h : a = b
   · rw [if_pos h, if_pos h]
   · rw [if_neg h, if_neg h]
-    congr 1; funext go
-    cases go
-    · rfl
-    · cases a <;> cases b <;> rfl
+    congr 1; funext stop
+    by_cases hg : stop ≠ 0
+    · rw [if_pos hg, if_pos hg]
+    · rw [if_neg hg, if_neg hg]
+      congr 1; funext e
+      by_cases he : e ≠ 0
+      · rw [if_pos he, if_pos he]
+      · rw [if_neg he, if_neg he]
+        cases a <;> cases b <;> rfl
 
 /-- The verdict of two sort rows. -/
 def sortEq2 (cmp : LvlCmp) (s : State) (a b : Nat) : Bool :=
@@ -796,13 +803,16 @@ theorem sim_lazyRest {natRule2 : Nat → Nat → K (Option Bool)}
         dsimp only [Option.map_none]
         exact (hdl a b A X Y T).pre (by rintro s - rfl; exact hP3)
 
-/-- **One round of `cv_lazy`, the quick tests in front** (`14_cv.pk`: identity; the budget; by equal tags:
+/-- **One round of `cv_lazy`, the quick tests in front** (`14_cv.pk`: identity; the choice to
+stop, a budget in the program; the choice to go to the last rules at once, `fin2`; by equal tags:
 two sorts (`lv_eq`), two `∀` (`cv_pi`), two `λ` (`lam_rule`); two literals). -/
 def lazyStep2 (cmp : LvlCmp) (cvPi2 : Nat → Nat → K Bool)
-    (lam2 rest2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
+    (lam2 fin2 rest2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
   if a = b then pure true
-  else round2 >>= fun go =>
-    if go = false then pure false
+  else pick2 >>= fun stop =>
+    if stop ≠ 0 then pure false
+    else pick2 >>= fun e =>
+    if e ≠ 0 then fin2 a b A
     else
     K.read (fun s => ((rowD s a).kind, (rowD s b).kind, sortEq2 cmp s a b)) >>= fun q =>
       if q.1 = 1 ∧ q.2.1 = 1 then pure q.2.2
@@ -813,13 +823,15 @@ def lazyStep2 (cmp : LvlCmp) (cvPi2 : Nat → Nat → K Bool)
 
 /-- **The quick tests are L1's** (`lazyStepS_eq`). -/
 theorem sim_lazyStep {cmp : LvlCmp} (hcmp : cmp.OK) {cvPi2 : Nat → Nat → K Bool}
-    {lam2 rest2 : Nat → Nat → Option Nat → K Bool} {piS : Val → Val → NM.M St Bool}
-    {lamS restS : CvS St} (hpi : CvSim env tr cvPi2 piS) (hlam : TCvSim env tr lam2 lamS)
-    (hrest : TCvSim env tr rest2 restS) :
-    TCvSim env tr (lazyStep2 cmp cvPi2 lam2 rest2) fun X Y T =>
+    {lam2 fin2 rest2 : Nat → Nat → Option Nat → K Bool} {piS : Val → Val → NM.M St Bool}
+    {lamS finS restS : CvS St} (hpi : CvSim env tr cvPi2 piS) (hlam : TCvSim env tr lam2 lamS)
+    (hfin : TCvSim env tr fin2 finS) (hrest : TCvSim env tr rest2 restS) :
+    TCvSim env tr (lazyStep2 cmp cvPi2 lam2 fin2 rest2) fun X Y T =>
       if X = Y then pure true
-      else roundS >>= fun go =>
-      if go = false then pure false
+      else pickS (Policy.trace tr) >>= fun stop =>
+      if stop ≠ 0 then pure false
+      else pickS (Policy.trace tr) >>= fun e =>
+      if e ≠ 0 then finS X Y T
       else if kindV X = 1 ∧ kindV Y = 1 then pure (sortEqV X Y)
       else if kindV X = 6 ∧ kindV Y = 6 then piS X Y
       else if kindV X = 5 ∧ kindV Y = 5 then lamS X Y T
@@ -827,39 +839,39 @@ theorem sim_lazyStep {cmp : LvlCmp} (hcmp : cmp.OK) {cvPi2 : Nat → Nat → K B
       else restS X Y T := by
   intro a b A X Y T
   unfold lazyStep2
-  refine Sim.fix fun s0 hI0 ⟨ha, hb, hA⟩ => ?_
+  refine Sim.fix fun s1 hI1 ⟨ha, hb, hA⟩ => ?_
   have hab : X = Y ↔ a = b := by
-    rw [← ha.2, ← hb.2]; exact absV_eq_iff hI0.wf hI0.inj ha.1.2 hb.1.2
+    rw [← ha.2, ← hb.2]; exact absV_eq_iff hI1.wf hI1.inj ha.1.2 hb.1.2
   dsimp only
   by_cases h : a = b
   · rw [if_pos h, if_pos (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
   rw [if_neg h, if_neg (mt hab.mp h)]
-  refine Sim.bindF sim_round fun go go' s1' hI1' hle' hgo => ?_
-  subst hgo
-  replace ha := ha.mono hI0.wf hle'
-  replace hb := hb.mono hI0.wf hle'
-  replace hA := hA.mono hI0.wf hle'
-  cases go' with
-  | false => exact Sim.pure fun _ _ _ => rfl
-  | true =>
-  rw [if_neg (by decide), if_neg (by decide)]
-  refine Sim.readL fun s1 hI1 hs => ?_
+  refine Sim.pick fun stop => ?_
+  by_cases hg : stop ≠ 0
+  · rw [if_pos hg, if_pos hg]; exact Sim.pure fun _ _ _ => rfl
+  rw [if_neg hg, if_neg hg]
+  refine Sim.pick fun e => ?_
+  by_cases he : e ≠ 0
+  · rw [if_pos he, if_pos he]
+    exact (hfin a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
+  rw [if_neg he, if_neg he]
+  refine Sim.readL fun s1' _ hs => ?_
   subst hs
   dsimp only
   rw [VR.kind hI1 ha, VR.kind hI1 hb]
-  by_cases h1 : (rowD s1 a).kind = 1 ∧ (rowD s1 b).kind = 1
+  by_cases h1 : (rowD s1' a).kind = 1 ∧ (rowD s1' b).kind = 1
   · rw [if_pos h1, if_pos h1, sortEq2_spec hcmp hI1 ha hb h1.1 h1.2]
     exact Sim.pure fun _ _ _ => rfl
   rw [if_neg h1, if_neg h1]
-  by_cases h6 : (rowD s1 a).kind = 6 ∧ (rowD s1 b).kind = 6
+  by_cases h6 : (rowD s1' a).kind = 6 ∧ (rowD s1' b).kind = 6
   · rw [if_pos h6, if_pos h6]
     exact (hpi a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩)
   rw [if_neg h6, if_neg h6]
-  by_cases h5 : (rowD s1 a).kind = 5 ∧ (rowD s1 b).kind = 5
+  by_cases h5 : (rowD s1' a).kind = 5 ∧ (rowD s1' b).kind = 5
   · rw [if_pos h5, if_pos h5]
     exact (hlam a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
   rw [if_neg h5, if_neg h5]
-  by_cases h2 : (rowD s1 a).kind = 2 ∧ (rowD s1 b).kind = 2
+  by_cases h2 : (rowD s1' a).kind = 2 ∧ (rowD s1' b).kind = 2
   · rw [if_pos h2, if_pos h2]; exact Sim.pure fun _ _ _ => rfl
   rw [if_neg h2, if_neg h2]
   exact (hrest a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
@@ -916,7 +928,7 @@ theorem unfHead2_spec {s : State} (hI : Inv s) (hct : CtOK env s) {v : Nat} {X :
 
 /-- **`unfold(v)`** as conversion calls it (`12_red.pk`): the column `red`, else the
 δ step and `apply_all`, and the write of `red`. -/
-def unfoldM2 (ops : AtomOps) (S : Steps) (n v : Nat) : K Nat :=
+noncomputable def unfoldM2 (ops : AtomOps) (S : Steps) (n v : Nat) : K Nat :=
   S.unf v >>= fun u =>
     match u with
     | false => K.fail .internal
@@ -1060,11 +1072,58 @@ theorem sim_oneSided {str : Nat → Nat → K (Option Nat)} {wcf2 : Nat → K Na
     · rw [if_neg h8, if_neg h8]
       exact Sim.pure fun _ _ _ => optR_none
 
+/-- A side unfolded as many times as is told. -/
+def unfoldN2 (uw2 : Nat → K Nat) : Nat → Nat → K Nat
+  | 0, v => pure v
+  | n + 1, v => uw2 v >>= unfoldN2 uw2 n
+
+theorem sim_unfoldN {uw2 : Nat → K Nat} {uwS : Val → NM.M St Val} (h : RedSim env tr uw2 uwS) :
+    ∀ n, RedSim env tr (unfoldN2 uw2 n) (unfoldNS uwS n)
+  | 0 => fun v X => by rw [unfoldN2, unfoldNS]; exact Sim.pure fun _ _ h => h
+  | n + 1 => fun v X => by
+    rw [unfoldN2, unfoldNS]
+    exact Sim.bind (h v X) fun r R => (sim_unfoldN h n r R).pre fun s _ h => h.1
+
+/-- **Do the two sides meet** after as many unfoldings of each as is told?  (`cv_low`,
+`cv_ctorarg` of `14_cv.pk`.) -/
+def meet2 (uw2 : Nat → K Nat) (a b : Nat) : K Bool :=
+  pick2 >>= fun j => pick2 >>= fun k =>
+    unfoldN2 uw2 j a >>= fun a' => unfoldN2 uw2 k b >>= fun b' => pure (decide (a' = b'))
+
+theorem sim_meet {uw2 : Nat → K Nat} {uwS : Val → NM.M St Val} (h : RedSim env tr uw2 uwS) :
+    CvSim env tr (meet2 uw2) (meetS (pickS (Policy.trace tr)) uwS) := by
+  intro a b X Y
+  unfold meet2 meetS
+  refine Sim.pick fun j => Sim.pick fun k => ?_
+  refine Sim.fix fun s0 hI0 ⟨ha, hb⟩ => ?_
+  refine Sim.bindF ((sim_unfoldN h j a X).pre (by rintro s - rfl; exact ha)) fun a' A' s1 hI1 hle1 ha' => ?_
+  refine Sim.bindF ((sim_unfoldN h k b Y).pre (by rintro s - rfl; exact hb.mono hI0.wf hle1))
+    fun b' B' s2 hI2 hle2 hb' => ?_
+  refine Sim.pure fun s _ hs => ?_
+  subst hs
+  have ha2 := ha'.mono hI1.wf hle2
+  refine decide_eq_decide.mpr ?_
+  rw [← ha2.2, ← hb'.2]
+  exact absV_eq_iff hI2.wf hI2.inj ha2.1.2 hb'.1.2
+
+/-- One unfolding, or all the way (`whnf`), as is told. -/
+def go2 (uw2 wh2 : Nat → K Nat) (v : Nat) : K Nat :=
+  pick2 >>= fun c => if c = 0 then uw2 v else wh2 v
+
+theorem sim_go {uw2 wh2 : Nat → K Nat} {uwS whS : Val → NM.M St Val} (h : RedSim env tr uw2 uwS)
+    (hw : RedSim env tr wh2 whS) : RedSim env tr (go2 uw2 wh2) (goS (pickS (Policy.trace tr)) uwS whS) := by
+  intro v X
+  unfold go2 goS
+  refine Sim.pick fun c => ?_
+  by_cases hc : c = 0
+  · rw [if_pos hc, if_pos hc]; exact h v X
+  · rw [if_neg hc, if_neg hc]; exact hw v X
+
 /-- **The δ phase** (`cv_lazy` of `14_cv.pk`, after the literal steps): neither side unfolds:
-the stuck phase; one side: `one_sided` of the other, else `unfold`; both: the higher rank
-first; at equal ranks the same-head comparison (at an abbreviation an attempt under a budget), then both. -/
+the stuck phase; one side: `one_sided` of the other, else `unfold`, or `whnf`; both: the test
+whether they meet, then the higher rank first; at equal ranks the same-head comparison, then both. -/
 def deltaPhase2 (stuck2 : Nat → Nat → Option Nat → K Bool) (os2 : Nat → Nat → K (Option Nat))
-    (unfw2 : Nat → K Nat) (app2 : Nat → Nat → K Bool)
+    (unfw2 wh2 : Nat → K Nat) (app2 : Nat → Nat → K Bool)
     (loop2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
   K.read (fun s => (unfHead2 s a, unfHead2 s b)) >>= fun q =>
     match q.1, q.2 with
@@ -1073,57 +1132,52 @@ def deltaPhase2 (stuck2 : Nat → Nat → Option Nat → K Bool) (os2 : Nat → 
       os2 b a >>= fun o =>
         match o with
         | some b₂ => loop2 a b₂ A
-        | none => unfw2 a >>= fun a₂ => loop2 a₂ b A
+        | none => go2 unfw2 wh2 a >>= fun a₂ => loop2 a₂ b A
     | none, some _ =>
       os2 a b >>= fun o =>
         match o with
         | some a₂ => loop2 a₂ b A
-        | none => unfw2 b >>= fun b₂ => loop2 a b₂ A
-    | some (ra, reg, ca), some (rb, _, cb) =>
-      if rankGt ra rb then unfw2 a >>= fun a₂ => loop2 a₂ b A
-      else if rankGt rb ra then unfw2 b >>= fun b₂ => loop2 a b₂ A
-      else
-        (if ca = cb then (if reg = true then app2 a b else attempt2 (app2 a b))
-          else pure false) >>= fun ok =>
-          match ok with
-          | true => pure true
-          | false => unfw2 a >>= fun a₂ => unfw2 b >>= fun b₂ => loop2 a₂ b₂ A
+        | none => go2 unfw2 wh2 b >>= fun b₂ => loop2 a b₂ A
+    | some (ra, _, ca), some (rb, _, cb) =>
+      orElse2 (meet2 unfw2 a b)
+        (if rankGt ra rb then unfw2 a >>= fun a₂ => loop2 a₂ b A
+        else if rankGt rb ra then unfw2 b >>= fun b₂ => loop2 a b₂ A
+        else
+          orElse2 (if ca = cb then app2 a b else pure false)
+            (unfw2 a >>= fun a₂ => unfw2 b >>= fun b₂ => loop2 a₂ b₂ A))
 
 /-- **The δ phase is L1's `deltaPhaseS`.** -/
 theorem sim_deltaPhase {stuck2 loop2 : Nat → Nat → Option Nat → K Bool}
-    {os2 : Nat → Nat → K (Option Nat)} {unfw2 : Nat → K Nat} {app2 : Nat → Nat → K Bool}
-    {rc : Expr → Frame → NM.M St Unit} {cvS loopS moreS : CvS St}
-    {cuS : Val → Val → NM.M St Bool} {whS wcS wcfS unfS : Val → NM.M St Val}
-    {apS : Val → List Val → NM.M St Val} {infS : Val → NM.M St TVal}
-    (hstuck : TCvSim env tr stuck2 (stuckStepS rc cvS cuS moreS whS wcfS apS infS))
+    {os2 : Nat → Nat → K (Option Nat)} {unfw2 wh2 : Nat → K Nat} {app2 : Nat → Nat → K Bool}
+    {loopS stuckS : CvS St} {appS : Val → Val → NM.M St Bool} {whS wcS wcfS unfS : Val → NM.M St Val}
+    (hstuck : TCvSim env tr stuck2 stuckS)
     (hos : ∀ s u X Y, Sim env tr (fun st => VR st s X ∧ VR st u Y) (os2 s u)
       (oneSidedS env wcfS X Y) OptR)
-    (hunfw : RedSim env tr unfw2 (unfoldS unfS wcS))
-    (happ : CvSim env tr app2 (appRuleS rc cvS whS infS))
+    (hunfw : RedSim env tr unfw2 (unfoldS unfS wcS)) (hwh : RedSim env tr wh2 whS)
+    (happ : CvSim env tr app2 appS)
     (hloop : TCvSim env tr loop2 loopS) :
-    TCvSim env tr (deltaPhase2 stuck2 os2 unfw2 app2 loop2)
-      (deltaPhaseS rc env cvS loopS cuS moreS whS wcS wcfS unfS apS infS
-        attemptS) := by
+    TCvSim env tr (deltaPhase2 stuck2 os2 unfw2 wh2 app2 loop2)
+      (deltaPhaseS (pickS (Policy.trace tr)) env loopS stuckS appS whS wcS wcfS unfS) := by
   intro a b A X Y T
   unfold deltaPhase2 deltaPhaseS
   refine Sim.readLT fun s0 hI0 ⟨ha, hb, hA⟩ hct _ => ?_
   rw [unfHead2_spec hI0 hct ha, unfHead2_spec hI0 hct hb]
-  have left : Sim env tr (fun s => s = s0) (unfw2 a >>= fun a₂ => loop2 a₂ b A)
-      (unfoldS unfS wcS X >>= fun a₂ => loopS a₂ Y T) BR :=
-    Sim.bindF ((hunfw a X).pre (by rintro s - rfl; exact ha)) fun a₂ A₂ s1 hI1 hle1 ha2 =>
-      (hloop a₂ b A A₂ Y T).pre (by
-        rintro s - rfl; exact ⟨ha2, hb.mono hI0.wf hle1, hA.mono hI0.wf hle1⟩)
-  have right : Sim env tr (fun s => s = s0) (unfw2 b >>= fun b₂ => loop2 a b₂ A)
-      (unfoldS unfS wcS Y >>= fun b₂ => loopS X b₂ T) BR :=
-    Sim.bindF ((hunfw b Y).pre (by rintro s - rfl; exact hb)) fun b₂ B₂ s1 hI1 hle1 hb2 =>
-      (hloop a b₂ A X B₂ T).pre (by
-        rintro s - rfl; exact ⟨ha.mono hI0.wf hle1, hb2, hA.mono hI0.wf hle1⟩)
+  have hgo := sim_go hunfw hwh
+  have left : ∀ {f2 : Nat → K Nat} {fS : Val → NM.M St Val}, RedSim env tr f2 fS →
+      Sim env tr (CP a b A X Y T) (f2 a >>= fun a₂ => loop2 a₂ b A) (fS X >>= fun a₂ => loopS a₂ Y T) BR := fun hf =>
+    Sim.bindM CP.mono ((hf a X).pre fun s _ h => h.1) fun a₂ A₂ =>
+      (hloop a₂ b A A₂ Y T).pre fun s _ h => ⟨h.1, h.2.2.1, h.2.2.2⟩
+  have right : ∀ {f2 : Nat → K Nat} {fS : Val → NM.M St Val}, RedSim env tr f2 fS →
+      Sim env tr (CP a b A X Y T) (f2 b >>= fun b₂ => loop2 a b₂ A) (fS Y >>= fun b₂ => loopS X b₂ T) BR := fun hf =>
+    Sim.bindM CP.mono ((hf b Y).pre fun s _ h => h.2.1) fun b₂ B₂ =>
+      (hloop a b₂ A X B₂ T).pre fun s _ h => ⟨h.2.1, h.1, h.2.2.2⟩
+  have hP : CP a b A X Y T s0 := ⟨ha, hb, hA⟩
   cases hua : unfHead2 s0 a with
   | none =>
     cases hub : unfHead2 s0 b with
     | none =>
       dsimp only [Option.map_none]
-      exact (hstuck a b A X Y T).pre (by rintro s - rfl; exact ⟨ha, hb, hA⟩)
+      exact (hstuck a b A X Y T).pre (by rintro s - rfl; exact hP)
     | some pb =>
       dsimp only [Option.map_none, Option.map_some]
       refine Sim.bindF ((hos a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩))
@@ -1137,10 +1191,7 @@ theorem sim_deltaPhase {stuck2 loop2 : Nat → Nat → Option Nat → K Bool}
           exact ⟨⟨hv a₂ rfl, rfl⟩, hb.mono hI0.wf hle1, hA.mono hI0.wf hle1⟩)
       | none =>
         dsimp only [Option.map_none]
-        exact (Sim.bindF ((hunfw b Y).pre (by rintro s - rfl; exact hb.mono hI0.wf hle1))
-          fun b₂ B₂ s2 hI2 hle2 hb2 => (hloop a b₂ A X B₂ T).pre (by
-            rintro s - rfl
-            exact ⟨ha.mono hI0.wf (hle1.trans hle2), hb2, hA.mono hI0.wf (hle1.trans hle2)⟩))
+        exact (right hgo).pre (by rintro s - rfl; exact CP.mono _ _ hI0 hle1 hP)
   | some pa =>
     cases hub : unfHead2 s0 b with
     | none =>
@@ -1156,54 +1207,32 @@ theorem sim_deltaPhase {stuck2 loop2 : Nat → Nat → Option Nat → K Bool}
           exact ⟨ha.mono hI0.wf hle1, ⟨hv b₂ rfl, rfl⟩, hA.mono hI0.wf hle1⟩)
       | none =>
         dsimp only [Option.map_none]
-        exact (Sim.bindF ((hunfw a X).pre (by rintro s - rfl; exact ha.mono hI0.wf hle1))
-          fun a₂ A₂ s2 hI2 hle2 ha2 => (hloop a₂ b A A₂ Y T).pre (by
-            rintro s - rfl
-            exact ⟨ha2, hb.mono hI0.wf (hle1.trans hle2), hA.mono hI0.wf (hle1.trans hle2)⟩))
+        exact (left hgo).pre (by rintro s - rfl; exact CP.mono _ _ hI0 hle1 hP)
     | some pb =>
       obtain ⟨ra, reg, ca⟩ := pa
       obtain ⟨rb, regb, cb⟩ := pb
       dsimp only [Option.map_some]
-      by_cases h1 : rankGt ra rb = true
-      · rw [if_pos h1, if_pos h1]; exact left
-      rw [if_neg h1, if_neg h1]
-      by_cases h2 : rankGt rb ra = true
-      · rw [if_pos h2, if_pos h2]; exact right
-      rw [if_neg h2, if_neg h2]
-      unfold orElseS
       have hcc : s0.atoms.name ca = s0.atoms.name cb ↔ ca = cb :=
         ⟨hI0.inj.name ca cb, fun h => by rw [h]⟩
-      have hmid : Sim env tr (fun s => s = s0)
-          (if ca = cb then (if reg = true then app2 a b else attempt2 (app2 a b))
-            else pure false)
-          (if s0.atoms.name ca = s0.atoms.name cb then
-            (if reg = true then appRuleS rc cvS whS infS X Y
-              else attemptS (appRuleS rc cvS whS infS X Y))
-            else pure false) BR := by
-        by_cases hc : ca = cb
+      refine Sim.pre (pre' := CP a b A X Y T) ?_ (by rintro s - rfl; exact hP)
+      refine sim_orElse CP.mono ((sim_meet hunfw a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩) ?_
+      by_cases h1 : rankGt ra rb = true
+      · rw [if_pos h1, if_pos h1]; exact left hunfw
+      rw [if_neg h1, if_neg h1]
+      by_cases h2 : rankGt rb ra = true
+      · rw [if_pos h2, if_pos h2]; exact right hunfw
+      rw [if_neg h2, if_neg h2]
+      refine sim_orElse CP.mono ?_ ?_
+      · by_cases hc : ca = cb
         · rw [if_pos hc, if_pos (hcc.mpr hc)]
-          by_cases hr : reg = true
-          · rw [if_pos hr, if_pos hr]
-            exact (happ a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩)
-          · rw [if_neg hr, if_neg hr]
-            exact (sim_attempt (fun _ _ h => ⟨h.1.setT _, h.2.setT _⟩) (happ a b X Y)).pre (by
-              rintro s - rfl; exact ⟨ha, hb⟩)
+          exact (happ a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩
         · rw [if_neg hc, if_neg (mt hcc.mp hc)]
           exact Sim.pure fun _ _ _ => rfl
-      refine Sim.bindF hmid fun ok ok' s1 hI1 hle1 hok => ?_
-      subst hok
-      cases ok' with
-      | true => exact Sim.pure fun _ _ _ => rfl
-      | false =>
-        dsimp only
-        refine Sim.bindF ((hunfw a X).pre (by rintro s - rfl; exact ha.mono hI0.wf hle1))
-          fun a₂ A₂ s2 hI2 hle2 ha2 => ?_
-        refine Sim.bindF ((hunfw b Y).pre (by
-          rintro s - rfl; exact hb.mono hI0.wf (hle1.trans hle2)))
-          fun b₂ B₂ s3 hI3 hle3 hb2 => ?_
-        exact (hloop a₂ b₂ A A₂ B₂ T).pre (by
-          rintro s - rfl
-          exact ⟨ha2.mono hI2.wf hle3, hb2, hA.mono hI0.wf ((hle1.trans hle2).trans hle3)⟩)
+      · refine Sim.bindM CP.mono ((hunfw a X).pre fun s _ h => h.1) fun a₂ A₂ => ?_
+        have hm : Mono fun s => VR s a₂ A₂ ∧ CP a b A X Y T s := fun s s' hI hle h =>
+          ⟨h.1.mono hI.wf hle, CP.mono s s' hI hle h.2⟩
+        refine Sim.bindM hm ((hunfw b Y).pre fun s _ h => h.2.2.1) fun b₂ B₂ => ?_
+        exact (hloop a₂ b₂ A A₂ B₂ T).pre fun s _ h => ⟨h.2.1, h.1, h.2.2.2.2⟩
 
 /-! ## The stuck phase -/
 
@@ -1222,9 +1251,9 @@ def etaK (ka kb : Nat) : Bool :=
 theorem row_proj_of_kind {r : VRec} (h : r.kind = 8) : ∃ sn i x, r = .proj sn i x := by
   cases r <;> first | exact ⟨_, _, _, rfl⟩ | exact absurd h (by simp [VRec.kind])
 
-theorem headOkS_other {σ : Type} (cv : CvS σ) {X Y : Val} (hne : X ≠ Y)
+theorem headOkS_other {σ : Type} (pj : Name → Nat → Val → Val → NM.M σ Bool) {X Y : Val} (hne : X ≠ Y)
     (h3 : ¬(kindV X = 3 ∧ kindV Y = 3)) (h8 : ¬(kindV X = 8 ∧ kindV Y = 8)) :
-    headOkS cv X Y = pure false := by
+    headOkS pj X Y = pure false := by
   unfold headOkS
   rw [if_neg hne]
   cases X <;> cases Y <;>
@@ -1233,29 +1262,28 @@ theorem headOkS_other {σ : Type} (cv : CvS σ) {X Y : Val} (hne : X ≠ Y)
 /-- What `head_ok` does at two rows. -/
 inductive HdQ where
   | yes (r : Bool)
-  | sub (x x' : Nat)
+  | sub (sn i x x' : Nat)
 
 def headQ (cmp : LvlCmp) (s : State) (a b : Nat) : HdQ :=
   match rowD s a, rowD s b with
   | .const c ls, .const c' ls' => .yes (decide (c = c') && cmp.eqs s.atoms ls ls')
-  | .proj sn i x, .proj sn' i' x' => if sn = sn' ∧ i = i' then .sub x x' else .yes false
+  | .proj sn i x, .proj sn' i' x' => if sn = sn' ∧ i = i' then .sub sn i x x' else .yes false
   | _, _ => .yes false
 
 /-- **`head_ok`** (`14_cv.pk`): identical ids; two constants with the same name id and
-equivalent level lists (`lvs_eq`); two projections of the same field with convertible
-subjects. -/
-def headOk2 (cmp : LvlCmp) (cv2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) : K Bool :=
+equivalent level lists (`lvs_eq`); two projections of the same field: `cv_proj` (`pj2`). -/
+def headOk2 (cmp : LvlCmp) (pj2 : Nat → Nat → Nat → Nat → K Bool) (a b : Nat) : K Bool :=
   if a = b then pure true
   else
     K.read (fun s => headQ cmp s a b) >>= fun q =>
       match q with
       | .yes r => pure r
-      | .sub x x' => cv2 x x' none
+      | .sub sn i x x' => pj2 sn i x x'
 
 /-- **`head_ok` is L1's `headOkS`.** -/
-theorem sim_headOk {cmp : LvlCmp} (hcmp : cmp.OK) {cv2 : Nat → Nat → Option Nat → K Bool}
-    {cvS : CvS St} (hcv : TCvSim env tr cv2 cvS) :
-    CvSim env tr (headOk2 cmp cv2) (headOkS cvS) := by
+theorem sim_headOk {cmp : LvlCmp} (hcmp : cmp.OK) {pj2 : Nat → Nat → Nat → Nat → K Bool}
+    {pjS : Name → Nat → Val → Val → NM.M St Bool} (hpj : PjSim env tr pj2 pjS) :
+    CvSim env tr (headOk2 cmp pj2) (headOkS pjS) := by
   intro a b X Y
   unfold headOk2
   refine Sim.fix fun s0 hI0 ⟨ha, hb⟩ => ?_
@@ -1309,127 +1337,236 @@ theorem sim_headOk {cmp : LvlCmp} (hcmp : cmp.OK) {cv2 : Nat → Nat → Option 
     by_cases hc : sn = sn' ∧ i = i'
     · rw [if_pos hc, if_pos ⟨by rw [hc.1], hc.2⟩]
       dsimp only
-      exact (hcv x x' none _ _ none).pre (by
+      exact (hpj sn i x x' _ _ _).pre (by
         rintro s - rfl
-        exact ⟨⟨⟨hx.1, Nat.lt_trans hx.2 ha.1.2⟩, rfl⟩,
-          ⟨⟨hx'.1, Nat.lt_trans hx'.2 hb.1.2⟩, rfl⟩, OTR.none⟩)
+        exact ⟨rfl, ⟨⟨hx.1, Nat.lt_trans hx.2 ha.1.2⟩, rfl⟩,
+          ⟨⟨hx'.1, Nat.lt_trans hx'.2 hb.1.2⟩, rfl⟩⟩)
     · rw [if_neg hc, if_neg (fun h => hc ⟨hI1.inj.name _ _ h.1, h.2⟩)]
       exact Sim.pure fun _ _ _ => rfl
-  · rw [headOkS_other cvS hne (by rw [hka, hkb]; exact h3) (by rw [hka, hkb]; exact h8)]
+  · rw [headOkS_other pjS hne (by rw [hka, hkb]; exact h3) (by rw [hka, hkb]; exact h8)]
     cases ra <;> cases rb <;>
       first
         | exact Sim.pure fun _ _ _ => rfl
         | exact absurd ⟨rfl, rfl⟩ h3
         | exact absurd ⟨rfl, rfl⟩ h8
 
+/-- **The last rules** of `cv_lazy` (`14_cv.pk`): `app_rule`; λ-η by tags; the rest (`ext_gate`,
+`seta_rule` both ways, `unit_rule`: `more2`). -/
+def end2 (app2 : Nat → Nat → K Bool) (lam2 more2 : Nat → Nat → Option Nat → K Bool) (a b : Nat)
+    (A : Option Nat) : K Bool :=
+  orElse2 (app2 a b)
+    (orElse2 (K.read (fun s => etaK (rowD s a).kind (rowD s b).kind) >>= fun e =>
+      if e = true then lam2 a b A else pure false) (more2 a b A))
+
+/-- **The last rules are L1's `endStepS`.** -/
+theorem sim_end {app2 : Nat → Nat → K Bool} {lam2 more2 : Nat → Nat → Option Nat → K Bool}
+    {pk : NM.M St Nat} {pjS : Name → Nat → Val → Val → NM.M St Bool}
+    {rc : Expr → Frame → NM.M St Unit} {cvS moreS : CvS St} {cuS : Val → Val → NM.M St Bool}
+    {whS : Val → NM.M St Val} {apS : Val → List Val → NM.M St Val} {infS : Val → NM.M St TVal}
+    (happ : CvSim env tr app2 (appRuleS pk pjS rc cvS whS infS))
+    (hlam : TCvSim env tr lam2 (lamRuleS rc cvS cuS whS apS)) (hmore : TCvSim env tr more2 moreS) :
+    TCvSim env tr (end2 app2 lam2 more2) (endStepS pk pjS rc cvS cuS moreS whS apS infS) := by
+  intro a b A X Y T
+  unfold end2 endStepS
+  refine sim_orElse CP.mono ((happ a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩) ?_
+  refine sim_orElse CP.mono ?_ (hmore a b A X Y T)
+  refine Sim.readL fun s0 hI0 hP => ?_
+  have he : (X.isLam && Y.etaTag || Y.isLam && X.etaTag) =
+      etaK (rowD s0 a).kind (rowD s0 b).kind := by
+    rw [isLam_kind, isLam_kind, etaTag_kind, etaTag_kind, VR.kind hI0 hP.1, VR.kind hI0 hP.2.1]
+    rfl
+  unfold etaRuleS
+  rw [he]
+  by_cases hk : etaK (rowD s0 a).kind (rowD s0 b).kind = true
+  · rw [if_pos hk, if_pos hk]
+    exact (hlam a b A X Y T).pre (by rintro s - rfl; exact hP)
+  · rw [if_neg hk, if_neg hk]
+    exact Sim.pure fun _ _ _ => rfl
+
 /-- **The stuck phase** (`cv_lazy` of `14_cv.pk`, after the loop): `head_ok`; `whnf_core_full`
-of both sides and a restart through `cv` when either moved; `app_rule`; λ-η by tags; the rest
-(`ext_gate`, `seta_rule` both ways, `unit_rule`: `more2`). -/
-def stuck2 (hd2 : Nat → Nat → K Bool) (wcf2 : Nat → K Nat) (app2 : Nat → Nat → K Bool)
-    (lam2 more2 cv2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
-  hd2 a b >>= fun ok =>
-    match ok with
-    | true => pure true
-    | false =>
-      wcf2 a >>= fun a₂ =>
-        wcf2 b >>= fun b₂ =>
-          if a₂ = a ∧ b₂ = b then
-            app2 a b >>= fun ok =>
-              match ok with
-              | true => pure true
-              | false =>
-                K.read (fun s => etaK (rowD s a).kind (rowD s b).kind) >>= fun e =>
-                  (if e = true then lam2 a b A else pure false) >>= fun ok =>
-                    match ok with
-                    | true => pure true
-                    | false => more2 a b A
-          else cv2 a₂ b₂ A
+of both sides and a restart through `cv` when either moved; the last rules (`fin2`). -/
+def stuck2 (hd2 : Nat → Nat → K Bool) (wcf2 : Nat → K Nat)
+    (fin2 cv2 : Nat → Nat → Option Nat → K Bool) (a b : Nat) (A : Option Nat) : K Bool :=
+  orElse2 (hd2 a b)
+    (wcf2 a >>= fun a₂ => wcf2 b >>= fun b₂ =>
+      if a₂ = a ∧ b₂ = b then fin2 a b A else cv2 a₂ b₂ A)
 
 /-- **The stuck phase is L1's `stuckStepS`.** -/
-theorem sim_stuck {hd2 : Nat → Nat → K Bool} {wcf2 : Nat → K Nat} {app2 : Nat → Nat → K Bool}
-    {lam2 more2 cv2 : Nat → Nat → Option Nat → K Bool} {rc : Expr → Frame → NM.M St Unit}
-    {cvS moreS : CvS St} {cuS : Val → Val → NM.M St Bool} {whS wcfS : Val → NM.M St Val}
-    {apS : Val → List Val → NM.M St Val} {infS : Val → NM.M St TVal}
-    (hhd : CvSim env tr hd2 (headOkS cvS)) (hwcf : RedSim env tr wcf2 wcfS)
-    (happ : CvSim env tr app2 (appRuleS rc cvS whS infS))
-    (hlam : TCvSim env tr lam2 (lamRuleS rc cvS cuS whS apS))
-    (hmore : TCvSim env tr more2 moreS) (hcv : TCvSim env tr cv2 cvS) :
-    TCvSim env tr (stuck2 hd2 wcf2 app2 lam2 more2 cv2)
-      (stuckStepS rc cvS cuS moreS whS wcfS apS infS) := by
+theorem sim_stuck {hd2 : Nat → Nat → K Bool} {wcf2 : Nat → K Nat}
+    {fin2 cv2 : Nat → Nat → Option Nat → K Bool} {pjS : Name → Nat → Val → Val → NM.M St Bool}
+    {cvS finS : CvS St} {wcfS : Val → NM.M St Val}
+    (hhd : CvSim env tr hd2 (headOkS pjS)) (hwcf : RedSim env tr wcf2 wcfS)
+    (hfin : TCvSim env tr fin2 finS) (hcv : TCvSim env tr cv2 cvS) :
+    TCvSim env tr (stuck2 hd2 wcf2 fin2 cv2) (stuckStepS pjS cvS finS wcfS) := by
   intro a b A X Y T
-  unfold stuck2 stuckStepS etaRuleS orElseS
-  refine Sim.fix fun s0 hI0 ⟨ha, hb, hA⟩ => ?_
-  refine Sim.bindF ((hhd a b X Y).pre (by rintro s - rfl; exact ⟨ha, hb⟩))
-    fun ok ok' s1 hI1 hle1 hok => ?_
-  subst hok
-  cases ok' with
-  | true => exact Sim.pure fun _ _ _ => rfl
-  | false =>
-    dsimp only
-    refine Sim.bindF ((hwcf a X).pre (by rintro s - rfl; exact ha.mono hI0.wf hle1))
-      fun a₂ A₂ s2 hI2 hle2 ha2 => ?_
-    refine Sim.bindF ((hwcf b Y).pre (by
-      rintro s - rfl; exact hb.mono hI0.wf (hle1.trans hle2))) fun b₂ B₂ s3 hI3 hle3 hb2 => ?_
-    have hle03 := (hle1.trans hle2).trans hle3
-    have ha3 := ha.mono hI0.wf hle03
-    have hb3 := hb.mono hI0.wf hle03
-    have hA3 := hA.mono hI0.wf hle03
-    have ha23 := ha2.mono hI2.wf hle3
-    have e1 : A₂ = X ↔ a₂ = a := by
-      rw [← ha23.2, ← ha3.2]; exact absV_eq_iff hI3.wf hI3.inj ha23.1.2 ha3.1.2
-    have e2 : B₂ = Y ↔ b₂ = b := by
-      rw [← hb2.2, ← hb3.2]; exact absV_eq_iff hI3.wf hI3.inj hb2.1.2 hb3.1.2
-    by_cases hc : a₂ = a ∧ b₂ = b
-    · rw [if_pos hc, if_pos ⟨e1.mpr hc.1, e2.mpr hc.2⟩]
-      refine Sim.bindF ((happ a b X Y).pre (by rintro s - rfl; exact ⟨ha3, hb3⟩))
-        fun ok ok' s4 hI4 hle4 hok => ?_
-      subst hok
-      cases ok' with
-      | true => exact Sim.pure fun _ _ _ => rfl
-      | false =>
-        dsimp only
-        refine Sim.readL fun s4' _ hs => ?_
-        subst hs
-        have ha4 := ha3.mono hI3.wf hle4
-        have hb4 := hb3.mono hI3.wf hle4
-        have hA4 := hA3.mono hI3.wf hle4
-        have he : (X.isLam && Y.etaTag || Y.isLam && X.etaTag) =
-            etaK (rowD s4' a).kind (rowD s4' b).kind := by
-          rw [isLam_kind, isLam_kind, etaTag_kind, etaTag_kind, VR.kind hI4 ha4,
-            VR.kind hI4 hb4]
-          rfl
-        rw [he]
-        have hmid : Sim env tr (fun s => s = s4')
-            (if etaK (rowD s4' a).kind (rowD s4' b).kind = true then lam2 a b A else pure false)
-            (if etaK (rowD s4' a).kind (rowD s4' b).kind = true then
-              lamRuleS rc cvS cuS whS apS X Y T else pure false) BR := by
-          by_cases hk : etaK (rowD s4' a).kind (rowD s4' b).kind = true
-          · rw [if_pos hk, if_pos hk]
-            exact (hlam a b A X Y T).pre (by rintro s - rfl; exact ⟨ha4, hb4, hA4⟩)
-          · rw [if_neg hk, if_neg hk]
-            exact Sim.pure fun _ _ _ => rfl
-        refine Sim.bindF hmid fun ok ok' s5 hI5 hle5 hok => ?_
-        subst hok
-        cases ok' with
-        | true => exact Sim.pure fun _ _ _ => rfl
-        | false =>
-          dsimp only
-          exact (hmore a b A X Y T).pre (by
-            rintro s - rfl
-            exact ⟨ha4.mono hI4.wf hle5, hb4.mono hI4.wf hle5, hA4.mono hI4.wf hle5⟩)
-    · rw [if_neg hc, if_neg (fun h => hc ⟨e1.mp h.1, e2.mp h.2⟩)]
-      exact (hcv a₂ b₂ A A₂ B₂ T).pre (by rintro s - rfl; exact ⟨ha23, hb2, hA3⟩)
+  unfold stuck2 stuckStepS
+  refine sim_orElse CP.mono ((hhd a b X Y).pre fun s _ h => ⟨h.1, h.2.1⟩) ?_
+  refine Sim.fix fun s1 hI1 ⟨ha, hb, hA⟩ => ?_
+  refine Sim.bindF ((hwcf a X).pre (by rintro s - rfl; exact ha)) fun a₂ A₂ s2 hI2 hle2 ha2 => ?_
+  refine Sim.bindF ((hwcf b Y).pre (by rintro s - rfl; exact hb.mono hI1.wf hle2))
+    fun b₂ B₂ s3 hI3 hle3 hb2 => ?_
+  have hle13 := hle2.trans hle3
+  have ha3 := ha.mono hI1.wf hle13
+  have hb3 := hb.mono hI1.wf hle13
+  have hA3 := hA.mono hI1.wf hle13
+  have ha23 := ha2.mono hI2.wf hle3
+  have e1 : A₂ = X ↔ a₂ = a := by
+    rw [← ha23.2, ← ha3.2]; exact absV_eq_iff hI3.wf hI3.inj ha23.1.2 ha3.1.2
+  have e2 : B₂ = Y ↔ b₂ = b := by
+    rw [← hb2.2, ← hb3.2]; exact absV_eq_iff hI3.wf hI3.inj hb2.1.2 hb3.1.2
+  by_cases hc : a₂ = a ∧ b₂ = b
+  · rw [if_pos hc, if_pos ⟨e1.mpr hc.1, e2.mpr hc.2⟩]
+    exact (hfin a b A X Y T).pre (by rintro s - rfl; exact ⟨ha3, hb3, hA3⟩)
+  · rw [if_neg hc, if_neg (fun h => hc ⟨e1.mp h.1, e2.mp h.2⟩)]
+    exact (hcv a₂ b₂ A A₂ B₂ T).pre (by rintro s - rfl; exact ⟨ha23, hb2, hA3⟩)
+
+/-! ## Two projections of the same field -/
+
+/-- **`cv_proj`** (`14_cv.pk`) from the sides `a`, `b`, with `n` rounds of unfolding to go. -/
+def projLoop2 (wc2 unf2 : Nat → K Nat) (app2 : Nat → Nat → K Bool)
+    (pr2 : Nat → Nat → Nat → K (Option Nat)) (cv2 : Nat → Nat → Option Nat → K Bool)
+    (sn i a₀ b₀ : Nat) : Nat → Nat → Nat → K Bool
+  | n, a, b =>
+    wc2 a >>= fun a₁ => wc2 b >>= fun b₁ =>
+      if a₁ = b₁ then pure true
+      else
+        match n with
+        | 0 =>
+          pr2 sn i a₁ >>= fun o =>
+            match o with
+            | none => cv2 a₀ b₀ none
+            | some x =>
+              pr2 sn i b₁ >>= fun o =>
+                match o with
+                | none => cv2 a₀ b₀ none
+                | some y => cv2 x y none
+        | n + 1 =>
+          orElse2 (try2 (app2 a₁ b₁))
+            (pick2 >>= fun c =>
+              (if c = 1 then pure a₁ else unf2 a₁) >>= fun a₂ =>
+                (if c = 0 then pure b₁ else unf2 b₁) >>= fun b₂ =>
+                  projLoop2 wc2 unf2 app2 pr2 cv2 sn i a₀ b₀ n a₂ b₂)
+
+def projRule2 (wc2 unf2 : Nat → K Nat) (app2 : Nat → Nat → K Bool)
+    (pr2 : Nat → Nat → Nat → K (Option Nat)) (cv2 : Nat → Nat → Option Nat → K Bool)
+    (sn i a b : Nat) : K Bool :=
+  pick2 >>= fun n => projLoop2 wc2 unf2 app2 pr2 cv2 sn i a b n a b
+
+/-- The state of the loop: the field, the sides at the start, the sides now. -/
+def PjP (sn a₀ b₀ a b : Nat) (N : Name) (X₀ Y₀ X Y : Val) (s : State) : Prop :=
+  (s.atoms.name sn = N ∧ VR s a₀ X₀ ∧ VR s b₀ Y₀) ∧ VR s a X ∧ VR s b Y
+
+theorem PjP.mono {sn a₀ b₀ a b : Nat} {N : Name} {X₀ Y₀ X Y : Val} :
+    Mono (PjP sn a₀ b₀ a b N X₀ Y₀ X Y) := fun _ _ hI hle h =>
+  ⟨⟨by rw [hle.atoms.name]; exact h.1.1, h.1.2.1.mono hI.wf hle, h.1.2.2.mono hI.wf hle⟩,
+    h.2.1.mono hI.wf hle, h.2.2.mono hI.wf hle⟩
+
+section
+variable {wc2 unf2 : Nat → K Nat} {app2 : Nat → Nat → K Bool}
+  {pr2 : Nat → Nat → Nat → K (Option Nat)} {cv2 : Nat → Nat → Option Nat → K Bool}
+  {wcS unfS : Val → NM.M St Val} {appS : Val → Val → NM.M St Bool} {cvS : CvS St}
+  (hwc : RedSim env tr wc2 wcS) (hunf : RedSim env tr unf2 unfS) (happ : CvSim env tr app2 appS)
+  (hpr : ∀ sn i c N C, Sim env tr (fun s => s.atoms.name sn = N ∧ VR s c C) (pr2 sn i c)
+    (Pure.pure (projRed env N i C) : NM.M St (Option Val)) OptR)
+  (hcv : TCvSim env tr cv2 cvS)
+include hwc hunf happ hpr hcv
+
+theorem sim_projLoop (sn i a₀ b₀ : Nat) (N : Name) (X₀ Y₀ : Val) : ∀ n a b X Y,
+    Sim env tr (PjP sn a₀ b₀ a b N X₀ Y₀ X Y) (projLoop2 wc2 unf2 app2 pr2 cv2 sn i a₀ b₀ n a b)
+      (projLoopS (pickS (Policy.trace tr)) env wcS unfS appS cvS N i X₀ Y₀ n X Y) BR := by
+  have last : ∀ s0 : State, (s0.atoms.name sn = N ∧ VR s0 a₀ X₀ ∧ VR s0 b₀ Y₀) →
+      Sim env tr (fun s => s = s0) (cv2 a₀ b₀ none) (cvS X₀ Y₀ none) BR := fun s0 h =>
+    (hcv a₀ b₀ none X₀ Y₀ none).pre (by rintro s - rfl; exact ⟨h.2.1, h.2.2, OTR.none⟩)
+  intro n
+  induction n with
+  | zero =>
+    intro a b X Y
+    rw [projLoop2, projLoopS]
+    refine Sim.fix fun s0 hI0 h0 => ?_
+    refine Sim.bindF ((hwc a X).pre (by rintro s - rfl; exact h0.2.1)) fun a₁ A₁ s1 hI1 hle1 ha1 => ?_
+    have h1 := PjP.mono _ _ hI0 hle1 h0
+    refine Sim.bindF ((hwc b Y).pre (by rintro s - rfl; exact h1.2.2)) fun b₁ B₁ s2 hI2 hle2 hb1 => ?_
+    have h2 := PjP.mono _ _ hI1 hle2 h1
+    replace ha1 := ha1.mono hI1.wf hle2
+    have hab : A₁ = B₁ ↔ a₁ = b₁ := by
+      rw [← ha1.2, ← hb1.2]; exact absV_eq_iff hI2.wf hI2.inj ha1.1.2 hb1.1.2
+    by_cases h : a₁ = b₁
+    · rw [if_pos h, if_pos (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
+    rw [if_neg h, if_neg (mt hab.mp h)]
+    refine Sim.bindLF ((hpr sn i a₁ N A₁).pre (by rintro s - rfl; exact ⟨h2.1.1, ha1⟩))
+      fun o s3 hI3 hle3 ho => ?_
+    have h3 := PjP.mono _ _ hI2 hle3 h2
+    replace hb1 := hb1.mono hI2.wf hle3
+    rw [ho.1]
+    cases o with
+    | none => exact last _ h3.1
+    | some x =>
+      dsimp only [Option.map_some]
+      refine Sim.bindLF ((hpr sn i b₁ N B₁).pre (by rintro s - rfl; exact ⟨h3.1.1, hb1⟩))
+        fun o' s4 hI4 hle4 ho' => ?_
+      rw [ho'.1]
+      cases o' with
+      | none => exact last _ (PjP.mono _ _ hI3 hle4 h3).1
+      | some y =>
+        dsimp only [Option.map_some]
+        exact (hcv x y none _ _ none).pre (by
+          rintro s - rfl
+          exact ⟨VR.mono hI3.wf hle4 ⟨ho.2 x rfl, rfl⟩, ⟨ho'.2 y rfl, rfl⟩, OTR.none⟩)
+  | succ n ih =>
+    intro a b X Y
+    rw [projLoop2, projLoopS]
+    refine Sim.fix fun s0 hI0 h0 => ?_
+    refine Sim.bindF ((hwc a X).pre (by rintro s - rfl; exact h0.2.1)) fun a₁ A₁ s1 hI1 hle1 ha1 => ?_
+    have h1 := PjP.mono _ _ hI0 hle1 h0
+    refine Sim.bindF ((hwc b Y).pre (by rintro s - rfl; exact h1.2.2)) fun b₁ B₁ s2 hI2 hle2 hb1 => ?_
+    have h2 := PjP.mono _ _ hI1 hle2 h1
+    replace ha1 := ha1.mono hI1.wf hle2
+    have hab : A₁ = B₁ ↔ a₁ = b₁ := by
+      rw [← ha1.2, ← hb1.2]; exact absV_eq_iff hI2.wf hI2.inj ha1.1.2 hb1.1.2
+    by_cases h : a₁ = b₁
+    · rw [if_pos h, if_pos (hab.mpr h)]; exact Sim.pure fun _ _ _ => rfl
+    rw [if_neg h, if_neg (mt hab.mp h)]
+    refine Sim.pre (pre' := PjP sn a₀ b₀ a₁ b₁ N X₀ Y₀ A₁ B₁) ?_
+      (by rintro s - rfl; exact ⟨h2.1, ha1, hb1⟩)
+    refine sim_orElse PjP.mono (sim_try ((happ a₁ b₁ A₁ B₁).pre fun s _ h => h.2)) ?_
+    refine Sim.pick fun c => ?_
+    have ua : Sim env tr (PjP sn a₀ b₀ a₁ b₁ N X₀ Y₀ A₁ B₁) (if c = 1 then pure a₁ else unf2 a₁)
+        (if c = 1 then pure A₁ else unfS A₁) VR := by
+      by_cases hc : c = 1
+      · rw [if_pos hc, if_pos hc]; exact Sim.pure fun s _ h => h.2.1
+      · rw [if_neg hc, if_neg hc]; exact (hunf a₁ A₁).pre fun s _ h => h.2.1
+    refine Sim.bindM PjP.mono ua fun a₂ A₂ => ?_
+    have hm : Mono fun s => VR s a₂ A₂ ∧ PjP sn a₀ b₀ a₁ b₁ N X₀ Y₀ A₁ B₁ s := fun s s' hI hle h =>
+      ⟨h.1.mono hI.wf hle, PjP.mono s s' hI hle h.2⟩
+    have ub : Sim env tr (fun s => VR s a₂ A₂ ∧ PjP sn a₀ b₀ a₁ b₁ N X₀ Y₀ A₁ B₁ s)
+        (if c = 0 then pure b₁ else unf2 b₁) (if c = 0 then pure B₁ else unfS B₁) VR := by
+      by_cases hc : c = 0
+      · rw [if_pos hc, if_pos hc]; exact Sim.pure fun s _ h => h.2.2.2
+      · rw [if_neg hc, if_neg hc]; exact (hunf b₁ B₁).pre fun s _ h => h.2.2.2
+    refine Sim.bindM hm ub fun b₂ B₂ => ?_
+    exact (ih a₂ b₂ A₂ B₂).pre fun s _ h => ⟨h.2.2.1, h.2.1, h.1⟩
+
+/-- **`cv_proj` is L1's `projRuleS`.** -/
+theorem sim_projRule : PjSim env tr (projRule2 wc2 unf2 app2 pr2 cv2)
+    (projRuleS (pickS (Policy.trace tr)) env wcS unfS appS cvS) := by
+  intro sn i a b N X Y
+  unfold projRule2 projRuleS
+  refine Sim.pick fun n => ?_
+  exact (sim_projLoop hwc hunf happ hpr hcv sn i a b N X Y n a b X Y).pre
+    fun s _ h => ⟨h, h.2.1, h.2.2⟩
+end
 
 /-! ## The round assembled -/
 
-/-- **What of one round of `cv_lazy` is not yet flat text**: the last rules of the stuck phase
+/-- **What of one round of `cv_lazy` is not yet flat text**: the last rules
 (`ext_gate`, `seta_rule` both ways, `unit_rule`: L1's `moreStepS`), the same-head spine
 comparison (`app_rule`, which the δ phase also calls), and `one_sided` at a string literal
 (`str_lit_of_list` under the tests of the text). -/
 structure LzArms where
   more : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → K Bool) → Nat → Nat →
     Option Nat → K Bool
-  app : Nat → (Nat → Nat → Option Nat → K Bool) → Nat → Nat → K Bool
+  app : Nat → (Nat → Nat → Option Nat → K Bool) → (Nat → Nat → Nat → Nat → K Bool) →
+    Nat → Nat → K Bool
   str : Nat → Nat → K (Option Nat)
 
 /-- Their statements, against the L1 text at the same fuel. -/
@@ -1438,14 +1575,15 @@ structure LzArms.OK (L : LzArms) (env : Env) (tr : Nat → Option Snap) (O : Ora
   more : ∀ n cv2 cu2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
     CvSim env tr cu2 (convUS (Policy.trace tr) O env n) →
     TCvSim env tr (L.more n cv2 cu2)
-      (moreStepS (rcS (Policy.trace tr)) env (convTS (Policy.trace tr) O env n)
+      (moreStepS (unitMemoS (Policy.trace tr)) (rcS (Policy.trace tr)) env (convTS (Policy.trace tr) O env n)
         (convUS (Policy.trace tr) O env n) (whnfS (Policy.trace tr) O env n)
         (applyAllS (Policy.trace tr) O env n) (inferS (Policy.trace tr) O env n)
         (checkS (Policy.trace tr) O env n) (inferIOS (Policy.trace tr) O env n))
-  app : ∀ n cv2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
-    CvSim env tr (L.app n cv2)
-      (appRuleS (rcS (Policy.trace tr)) (convTS (Policy.trace tr) O env n)
-        (whnfS (Policy.trace tr) O env n)
+  app : ∀ n cv2 pj2, TCvSim env tr cv2 (convTS (Policy.trace tr) O env n) →
+    PjSim env tr pj2 (projS (Policy.trace tr) O env n) →
+    CvSim env tr (L.app n cv2 pj2)
+      (appRuleS (pickS (Policy.trace tr)) (projS (Policy.trace tr) O env n) (rcS (Policy.trace tr))
+        (convTS (Policy.trace tr) O env n) (whnfS (Policy.trace tr) O env n)
         (headTyS (inferS (Policy.trace tr) O env n) (inferIOS (Policy.trace tr) O env n)))
   str : ∀ (wcf : Val → NM.M St Val) s u l Y,
     Sim env tr (fun st => VR st s (.lit (.strVal l)) ∧ VR st u Y) (L.str s u)
@@ -1454,44 +1592,87 @@ structure LzArms.OK (L : LzArms) (env : Env) (tr : Nat → Option Snap) (O : Ora
 /-- **One round of `cv_lazy`** (`14_cv.pk`), in L1's order: the quick tests, the `Nat` rule,
 the literal step of either side, the δ phase, the stuck phase.  It has the type of
 `CvArms.lazy`. -/
-def lazyArm (ops : AtomOps) (S : Steps) (li : LitOps) (cmp : LvlCmp) (k : Nat) (L : LzArms)
-    (n : Nat) (cv2 lz2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool) :
-    Nat → Nat → Option Nat → K Bool :=
+noncomputable def lazyArm (ops : AtomOps) (S : Steps) (li : LitOps) (cmp : LvlCmp) (k : Nat) (L : LzArms)
+    (n : Nat) (cv2 lz2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool)
+    (fin2 : Nat → Nat → Option Nat → K Bool) (app2 : Nat → Nat → K Bool)
+    (pj2 : Nat → Nat → Nat → Nat → K Bool) : Nat → Nat → Option Nat → K Bool :=
   lazyStep2 cmp (convPi2 ops k cv2)
-    (lamRule2 ops k cv2 cu2 (whnf2 ops S n) (applyAll2 ops S n))
+    (lamRule2 ops k cv2 cu2 (whnf2 ops S n) (applyAll2 ops S n)) fin2
     (lazyRest2 (natRule2 li cv2) (natClosed2 (S.lit (whnf2 ops S n))) (whnfCore2 ops S n true)
       lz2
       (deltaPhase2
-        (stuck2 (headOk2 cmp cv2) (whnfCore2 ops S n false) (L.app n cv2)
-          (lamRule2 ops k cv2 cu2 (whnf2 ops S n) (applyAll2 ops S n)) (L.more n cv2 cu2) cv2)
+        (stuck2 (headOk2 cmp pj2) (whnfCore2 ops S n false) fin2 cv2)
         (oneSided2 L.str (whnfCore2 ops S n false))
-        (fun v => unfoldM2 ops S n v >>= whnfCore2 ops S n true) (L.app n cv2) lz2))
+        (fun v => unfoldM2 ops S n v >>= whnfCore2 ops S n true) (whnf2 ops S n) app2 lz2))
+
+/-- **The last rules of `cv_lazy`** at a level. -/
+noncomputable def finArm (ops : AtomOps) (S : Steps) (k : Nat) (L : LzArms) (n : Nat)
+    (cv2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool)
+    (pj2 : Nat → Nat → Nat → Nat → K Bool) : Nat → Nat → Option Nat → K Bool :=
+  end2 (L.app n cv2 pj2) (lamRule2 ops k cv2 cu2 (whnf2 ops S n) (applyAll2 ops S n)) (L.more n cv2 cu2)
+
+/-- **`cv_proj`** at a level. -/
+noncomputable def projArm (ops : AtomOps) (S : Steps) (n : Nat)
+    (cv2 : Nat → Nat → Option Nat → K Bool) (app2 : Nat → Nat → K Bool) :
+    Nat → Nat → Nat → Nat → K Bool :=
+  projRule2 (whnfCore2 ops S n true) (unfoldM2 ops S n) app2 S.proj cv2
+
+section ArmsOK
+variable {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {S : Steps}
+  {O : OracleS St} (hS : S.OK env tr O)
+include hops hk hS
 
 /-- **One round of `cv_lazy` on ids is L1's `lazyS` at fuel `n + 1`**: the statement of
 `CvArms.OK.lazy`, over the steps of the weak-head machine (`Steps.OK`), the numeral and
 level-comparison services, and `LzArms.OK`. -/
-theorem lazyArm_ok {ops : AtomOps} (hops : ops.OK) (hk : ops.KeepsInj) {S : Steps}
-    {O : OracleS St} (hS : S.OK env tr O) {li : LitOps} (hli : li.OK) {cmp : LvlCmp}
+theorem lazyArm_ok {li : LitOps} (hli : li.OK) {cmp : LvlCmp}
     (hcmp : cmp.OK) {L : LzArms} (hL : L.OK env tr O) (k n : Nat)
     (cv2 lz2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool)
+    (fin2 : Nat → Nat → Option Nat → K Bool) (app2 : Nat → Nat → K Bool)
+    (pj2 : Nat → Nat → Nat → Nat → K Bool)
     (hcv : TCvSim env tr cv2 (convTS (Policy.trace tr) O env n))
     (hlz : TCvSim env tr lz2 (lazyS (Policy.trace tr) O env n))
-    (hcu : CvSim env tr cu2 (convUS (Policy.trace tr) O env n)) :
-    TCvSim env tr (lazyArm ops S li cmp k L n cv2 lz2 cu2)
+    (hcu : CvSim env tr cu2 (convUS (Policy.trace tr) O env n))
+    (hfin : TCvSim env tr fin2 (finS (Policy.trace tr) O env n))
+    (happ : CvSim env tr app2 (appS (Policy.trace tr) O env n))
+    (hpj : PjSim env tr pj2 (projS (Policy.trace tr) O env n)) :
+    TCvSim env tr (lazyArm ops S li cmp k L n cv2 lz2 cu2 fin2 app2 pj2)
       (lazyS (Policy.trace tr) O env (n + 1)) := by
   obtain ⟨hap, hwc, hwh⟩ := knot_simF hops hk hS n
   have hwhr := hwh.red
   intro a b A X Y T
   rw [lazyS, lazyStepS_eq]
   exact sim_lazyStep hcmp (fun a b X Y => sim_convPi hops hk hcv a b X Y)
-    (sim_lamRule hops hk hcv hcu hwhr hap)
+    (sim_lamRule hops hk hcv hcu hwhr hap) hfin
     (sim_lazyRest (sim_natRule hli hcv)
       (sim_natClosed (hS.lit _ _ hwhr)) (hwc true).red hlz
       (sim_deltaPhase
-        (sim_stuck (sim_headOk hcmp hcv) (hwc false).red (hL.app n cv2 hcv)
-          (sim_lamRule hops hk hcv hcu hwhr hap) (hL.more n cv2 cu2 hcv hcu) hcv)
+        (sim_stuck (sim_headOk hcmp hpj) (hwc false).red hfin hcv)
         (sim_oneSided (hL.str _) (hwc false).red)
-        (sim_unfw (sim_unfoldM hS hap) (hwc true).red) (hL.app n cv2 hcv) hlz)) a b A X Y T
+        (sim_unfw (sim_unfoldM hS hap) (hwc true).red) hwhr happ hlz)) a b A X Y T
+
+theorem finArm_ok {L : LzArms} (hL : L.OK env tr O) (k n : Nat)
+    (cv2 : Nat → Nat → Option Nat → K Bool) (cu2 : Nat → Nat → K Bool)
+    (pj2 : Nat → Nat → Nat → Nat → K Bool)
+    (hcv : TCvSim env tr cv2 (convTS (Policy.trace tr) O env n))
+    (hcu : CvSim env tr cu2 (convUS (Policy.trace tr) O env n))
+    (hpj : PjSim env tr pj2 (projS (Policy.trace tr) O env n)) :
+    TCvSim env tr (finArm ops S k L n cv2 cu2 pj2) (finS (Policy.trace tr) O env (n + 1)) := by
+  obtain ⟨hap, -, hwh⟩ := knot_simF hops hk hS n
+  intro a b A X Y T
+  rw [finS]
+  exact sim_end (hL.app n cv2 pj2 hcv hpj) (sim_lamRule hops hk hcv hcu hwh.red hap)
+    (hL.more n cv2 cu2 hcv hcu) a b A X Y T
+
+theorem projArm_ok (n : Nat) (cv2 : Nat → Nat → Option Nat → K Bool) (app2 : Nat → Nat → K Bool)
+    (hcv : TCvSim env tr cv2 (convTS (Policy.trace tr) O env n))
+    (happ : CvSim env tr app2 (appS (Policy.trace tr) O env n)) :
+    PjSim env tr (projArm ops S n cv2 app2) (projS (Policy.trace tr) O env (n + 1)) := by
+  obtain ⟨hap, hwc, -⟩ := knot_simF hops hk hS n
+  intro sn i a b N X Y
+  rw [projS]
+  exact sim_projRule (hwc true).red (sim_unfoldM hS hap) happ hS.proj hcv sn i a b N X Y
+end ArmsOK
 
 end
 
@@ -1507,4 +1688,5 @@ end NM.L2
 #print axioms NM.L2.sim_deltaPhase
 #print axioms NM.L2.sim_headOk
 #print axioms NM.L2.sim_stuck
+#print axioms NM.L2.sim_projRule
 #print axioms NM.L2.lazyArm_ok

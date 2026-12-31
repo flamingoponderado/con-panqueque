@@ -261,7 +261,7 @@ variable {C : Ctx} {ops : AtomOps} {X : MlS → W → St σ → Prop} {L : LvlSv
 
 /-- The words of weak-head reduction's tables. -/
 def MemoA (a : W) : Prop :=
-  (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ a = GFUEL
+  (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ FuelA a
 
 /-- **The engine changes tables of weak-head reduction** and nothing else. -/
 theorem EPre.tabs (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {ty' : Gh} (f : NM.L2.Tabs → NM.L2.Tabs)
@@ -275,20 +275,18 @@ theorem EPre.tabs (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {ty
   obtain ⟨S, F, hMa⟩ := hp.evm.mach
   obtain ⟨hle, hwf, hcok⟩ := NM.L2.setT_spec hp.wf hp.cok f h1 h2 hd
   have hg : Grow fs (NM.L2.setT f fs) := ⟨fun _ _ q => q, Nat.le_refl _⟩
-  have eF : GFUEL.toNat = 68719477800 := rfl
   have e1 := GSS_nat; have e2 := GEP_nat
   have o : ∀ a, (AreaC a ∨ AreaN a ∨ AreaFC a ∨ AreaL a ∨ AreaK a ∨ AreaT a ∨ a = GSS ∨ a = GEP) → m' a = s.mem a := fun a ha => hm a fun q => by
-    have q : (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ a.toNat = 68719477800 :=
-      q.imp_right fun q => q.imp_right fun q => by rw [q]; exact eF
+    have q : (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) := q
     unfold AreaC AreaN AreaFC AreaL AreaK AreaT SSBn at ha
     rcases ha with p | p | p | p | p | p | p | p <;> first | omega | (rw [p] at q; omega)
-  have hS : ∀ a, MemoA a → a = GFUEL ∨ AreaS a := fun a q => by
+  have hS : ∀ a, MemoA a → FuelA a ∨ AreaS a := fun a q => by
     rcases q with q | q | q
     · exact .inr (.inl (.inl (by omega)))
     · exact .inr (.inl (.inr (.inr (.inr (.inl (by omega))))))
     · exact .inl q
-  have hL : ∀ a, L.A a → m' a = s.mem a := fun a ha => hm a fun q => (hS a q).elim (fun e => hV.fuel (by rw [e] at ha; exact ha)) fun e => L.sep a ha (.inl e)
-  have hE : ∀ a, ¬ AreaE L.A a → ¬ FcOwn a → a ≠ GFUEL → m' a = s.mem a := fun a a1 _ a3 => hm a fun q => (hS a q).elim a3 fun e => a1 (.inl e)
+  have hL : ∀ a, L.A a → m' a = s.mem a := fun a ha => hm a fun q => (hS a q).elim (fun e => hV.fuel a e ha) fun e => L.sep a ha (.inl e)
+  have hE : ∀ a, ¬ AreaE L.A a → ¬ FcOwn a → ¬ FuelA a → m' a = s.mem a := fun a a1 _ a3 => hm a fun q => (hS a q).elim a3 fun e => a1 (.inl e)
   refine ⟨SameF.refl _, IdExt.refl _ _, rfl, hg, hle, gh, ⟨⟨cells, ⟨⟨⟨S, F, (hM S F cells hMa).setT f⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hp.evm.hint⟩,
     hp.evc, hp.top, hwf, hcok⟩, ?_⟩, hc, T.keep hJ (SameF.refl _) (IdExt.refl _ _) hle rfl hr gr hE⟩, fun a a1 a2 a3 => ?_⟩
   · exact hp.evm.far.frame (fun _ _ => rfl) (Nat.le_refl _) fun a ha => o a (by simp [ha])
@@ -302,8 +300,7 @@ theorem EPre.tabs (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {ty
     have e0 : GFC.toNat = 68719477792 := rfl
     have e3 : nFAR.d.toNat = 68719481856 := rfl
     have e4 : nFAR.p.toNat = 220924477440 := rfl
-    have c : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ q.toNat = 68719477800 :=
-      c.imp_right fun q => q.imp_right fun q => by rw [q]; exact eF
+    have c : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := c
     rcases hq with hq | hq
     · rw [hq] at c; omega
     · unfold T64.Own at hq; omega
@@ -320,7 +317,7 @@ theorem EPre.toWcc (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {t
     (hQ : ∀ x ∈ Q, RedV fs x ∧ VOK fs r ∧ (NM.L2.FixC fs r ∨ r ∈ Q) ∧ (NM.assoc x fs.c.t.wcc = none ∨ NM.assoc x fs.c.t.wcc = some r))
     (hl : ∀ k, NM.assoc k l = if k ∈ Q then some r else NM.assoc k fs.c.t.wcc) (hl2 : ∀ p ∈ l, VOK fs p.1 ∧ VOK fs p.2)
     (hM : ∀ S F cells, Mach C s.mem I S F cells nn fs ty → Mach C m' I S F cells nn fs ty') (hm : ∀ a, ¬ MemoA a → m' a = s.mem a)
-    (hf : m' GFUEL = s.mem GFUEL) (gh : ty'.sp = ty.sp ∧ ty'.pool = ty.pool) (gt : ty'.ty = ty.ty)
+    (gh : ty'.sp = ty.sp ∧ ty'.pool = ty.pool) (gt : ty'.ty = ty.ty)
     (gc : ∀ c v, ty'.col c v = if c = 1 ∧ v ∈ Q then I.V r else ty.col c v) (gl : ty'.lcol = ty.lcol := by rfl) :
     EStep L T nn ty b s.mem s.ffi I fs ty' { s with mem := m' } I (NM.L2.setT (fun t => { t with wcc := l }) fs) := by
   have hCo := h.cols
@@ -333,7 +330,7 @@ theorem EPre.toWcc (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {t
       · rw [← q, e]
     · exact q
   have fx : ∀ x, NM.L2.FixC fs x → NM.L2.FixC (NM.L2.setT (fun t => { t with wcc := l }) fs) x := fun x q => q.imp id (mono x x)
-  refine h.tabs hV (fun t => { t with wcc := l }) hM hm gh ⟨gt, fun c v _ c1 _ _ => ?_, fun v rr h1 h2 _ => ?_, fun v rr _ _ => ?_⟩ rfl mono (fun _ _ q => q)
+  refine h.tabs hV (fun t => { t with wcc := l }) hM hm gh ⟨gt, fun c v _ c1 _ _ => ?_, fun v rr h1 h2 _ => ?_, fun v rr _ _ => ?_, gh.2⟩ rfl mono (fun _ _ q => q)
     { hCo with
       zero := fun c v hv => ?_, wcc := fun v rr v0 h1 h2 => ?_, w := fun v rr v0 h1 h2 => ?_, red := fun v h1 => ?_, unf := fun v h1 => ?_
       dom := fun v n f h1 => by
@@ -342,11 +339,7 @@ theorem EPre.toWcc (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {t
       ldom := fun n f => by rw [gl]; exact hCo.ldom n f
       rwcc := hl2
       fixC := fun k x hx => ?_
-      fixW := fun k x hx => (hCo.fixW k x hx).imp id id
-      burn := by
-        have q := hCo.burn
-        rw [ld64] at q ⊢
-        rw [hf]; exact q }
+      fixW := fun k x hx => (hCo.fixW k x hx).imp id id }
   · rw [gc, ite_eq_right fun q => c1 q.1]
   · rw [gc, ite_eq_right fun q => ?_]
     have := (hQ v q.2).1.2
@@ -412,7 +405,7 @@ theorem EPre.cellWcc (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x : Nat} (hx :
         rw [q] at e
         have hr' : VOK fs r' := (h.cols.rwcc _ (assoc_in q)).2
         rw [hMa.st.vf.ids.V_inj hr'.1 hr'.2 hr.1 hr.2 e]
-    refine ⟨ha, h.toWcc hV (Q := [x]) (r := r) (fun y hy => ?_) (hl r) (hl2 r hr) (fun _ _ _ q => q) (fun _ _ => rfl) rfl ⟨rfl, rfl⟩ rfl fun c v => ?_⟩
+    refine ⟨ha, h.toWcc hV (Q := [x]) (r := r) (fun y hy => ?_) (hl r) (hl2 r hr) (fun _ _ _ q => q) (fun _ _ => rfl) ⟨rfl, rfl⟩ rfl fun c v => ?_⟩
     · obtain rfl := List.mem_singleton.mp hy
       exact ⟨⟨⟨x0, x1⟩, by rw [NM.L2.rowD_of hrow]; exact xk⟩, hr, hfx.imp id fun q => by simp [q], .inr ha⟩
     · split
@@ -433,7 +426,7 @@ theorem EPre.cellWcc (hV : EnvN L) (h : EPre L T nn ty b s I fs) {x : Nat} (hx :
     have r3 := align8_toNat (colA 1 (I.V x))
     have hne : ∀ a, ¬ MemoA a → m' a = s.mem a := fun a ha => e3 a fun q => ha (.inl (by rw [q]; omega))
     refine ⟨m', e1, h.toWcc hV (Q := [x]) (r := r) (fun y hy => ?_) (hl r) (hl2 r hr) (fun S F cells q => ?_) hne
-      (e3 _ (ne_of_toNat (by have : GFUEL.toNat = 68719477800 := rfl; omega))) ⟨rfl, rfl⟩ rfl fun c v => ?_⟩
+      ⟨rfl, rfl⟩ rfl fun c v => ?_⟩
     · obtain rfl := List.mem_singleton.mp hy
       exact ⟨⟨⟨x0, x1⟩, by rw [NM.L2.rowD_of hrow]; exact xk⟩, hr, hfx.imp id fun q => by simp [q], .inl hn⟩
     · obtain ⟨m2, f1, f2, -⟩ := q.putCol (c := 1) (by decide) x0 x1 (hVn r hr).2

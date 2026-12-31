@@ -86,7 +86,7 @@ theorem keep_clip_lt {m : Mask} {r i : Nat} (ho : (m.clip r).ovf = false) (h : (
 theorem keep_lt_rng {e : Expr} {i : Nat} (ho : (nmask e).ovf = false) (h : (nmask e).keep i = true) : i < rng e := by
   cases e with
   | bvar j =>
-    simp only [nmask, Mask.bvar] at h ho
+    simp only [nmask_bvar, Mask.bvar] at h ho
     split at h
     · simp only [Mask.keep] at h
       split at h
@@ -100,10 +100,10 @@ theorem keep_lt_rng {e : Expr} {i : Nat} (ho : (nmask e).ovf = false) (h : (nmas
         show i < min (j + 1) 65535; omega
       · exact nomatch h
     · rename_i hj; rw [ite_eq_right hj] at ho; exact nomatch ho
-  | fvar _ _ => simp [nmask] at h
-  | sort _ => simp [nmask] at h
-  | const _ _ => simp [nmask] at h
-  | lit _ => simp [nmask] at h
+  | fvar _ _ => simp [nmask, nmaskF] at h
+  | sort _ => simp [nmask, nmaskF] at h
+  | const _ _ => simp [nmask, nmaskF] at h
+  | lit _ => simp [nmask, nmaskF] at h
   | app _ _ => exact keep_clip_lt ho h
   | lam _ _ => exact keep_clip_lt ho h
   | forallE _ _ => exact keep_clip_lt ho h
@@ -112,8 +112,12 @@ theorem keep_lt_rng {e : Expr} {i : Nat} (ho : (nmask e).ovf = false) (h : (nmas
 
 theorem keep_pi {ty b : Expr} {i : Nat} (ho : (nmask b).ovf = false) (h : (nmask b).keep (i + 1) = true) : (nmask (.forallE ty b)).keep i = true := by
   have hr := keep_lt_rng ho h
+  have h63 : i + 1 < 63 := by
+    refine Nat.lt_of_not_le fun q => ?_
+    rw [Mask.keep, ite_eq_right (by omega), ho] at h; exact nomatch h
+  rw [nmask_pi]
   refine Mask.keep_clip (by show i < max _ _; omega) ?_
-  rw [Mask.keep_or, Mask.keep_down h, Bool.or_true]
+  rw [Mask.keep_or, Mask.keep_down h (fun q => by omega) (nfar_ge b).1, Bool.or_true]
 
 /-- An overflowing mask belongs to a large range. -/
 theorem ovf_rng {e : Expr} (h : (nmask e).ovf = true) : 63 < rng e := by
@@ -124,7 +128,7 @@ theorem ovf_rng {e : Expr} (h : (nmask e).ovf = true) : 63 < rng e := by
     · omega
   cases e with
   | bvar j =>
-    simp only [nmask, Mask.bvar] at h
+    simp only [nmask_bvar, Mask.bvar] at h
     split at h
     · exact nomatch h
     · show 63 < min (j + 1) 65535; omega

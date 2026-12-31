@@ -13,6 +13,9 @@ open ConLeche.Json
 
 variable {σ : Type}
 
+theorem Fd_letn {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a0 a1 a2 a3 a4 : W) : Fd (σ := σ) C Nm.prog (nm [102, 101, 95, 108, 101, 116, 110]) [a0, a1, a2, a3, a4] = Nm.l_fe_letn C a0 a1 a2 a3 a4 := by
+  unfold Fd; rw [Nm.F_fe_letn h]; rfl
+
 /-- The text of a truth value. -/
 def ndT : Bool → List UInt8
   | false => [102, 97, 108, 115, 101]
@@ -30,7 +33,7 @@ theorem wp_nd {B : Nat → Nat} {p : W} {l : List UInt8} {d : Nat} (_ : At B l d
   h.imp (fun _ _ ⟨e1, nd, q, e, e2, h1, h2, h3⟩ => by subst e1 e2; exact hk nd q e h1 h2 h3) fun _ _ _ x => x
 
 theorem fe_let_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) {d0 i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd0 : d0 ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d0) (hie : s.mem 68719483136 = nw i)
-    (hK : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (nd : Bool) (b x t v : Nat) (yt yv yb : W), LnAt s.mem p l (.expr i (.letE x t v b nd)) → b < i → t < i → v < i → ld32 C s.mem (108447924224 + nw t <<< (2 : Nat)) = some yt → ld32 C s.mem (108447924224 + nw v <<< (2 : Nat)) = some yv → ld32 C s.mem (108447924224 + nw b <<< (2 : Nat)) = some yb → wp (Nm.l_fe_misc C (p + nw (l.length + 1)) (nw i) 7 yt yv yb) Q X s') :
+    (hK : ∀ s' : St σ, s'.mem = s.mem → s'.ffi = s.ffi → ∀ (l : List UInt8) (nd : Bool) (b x t v : Nat) (yt yv yb : W), LnAt s.mem p l (.expr i (.letE x t v b nd)) → b < i → t < i → v < i → ld32 C s.mem (108447924224 + nw t <<< (2 : Nat)) = some yt → ld32 C s.mem (108447924224 + nw v <<< (2 : Nat)) = some yv → ld32 C s.mem (108447924224 + nw b <<< (2 : Nat)) = some yb → wp (Nm.l_fe_letn C (p + nw (l.length + 1)) (nw i) yt yv yb) Q X s') :
     wp (Nm.l_fe_let C p (p + nw d0) (nw i)) Q X s := by
   have hB := Bt_lt s.mem p
   have hq0 : p + nw d0 = p + nw d0 := rfl
@@ -169,7 +172,7 @@ theorem fe_let_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X 
   have ln : LnAt s.mem p _ _ := T24.line t25 (by omega) (by simpa only [List.append_assoc, List.cons_append, List.nil_append] using rec_let nd Ib Ix It Iv Ii)
   have h := hK (St.dec ⟨s.mem, clk7, s.ffi⟩) rfl rfl _ nd b x t v _ _ _ ln lb lt lv ht hv hb
   rw [T24.len] at h
-  rw [Fd_misc hctx, hq26]
+  rw [Fd_letn hctx, hq26]
   exact wp_call (h.imp (fun _ _ h => wp_pure h) fun _ _ _ x => wp_throw x)
 
 theorem fe_proj_wp {C : Ctx} (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) {X : MlS → W → St σ → Prop} (hP : ∀ s, X (nm [69, 114, 114]) 15 s) {p : W} {n : Nat} (hr : RdOk C p n) (hn : 512 ≤ n) {z : Nat} (hzn : z < n) {Q : W → St σ → Prop} {s : St σ} (hz : Bt s.mem p z = 0) {d0 i : Nat} {Yi : List UInt8} (Ii : IntText Yi i) (vi : i < 1000000000) (hd0 : d0 ≤ 20) (T0 : At (Bt s.mem p) ([123, 34, 105, 101, 34, 58] ++ Yi) d0) (hie : s.mem 68719483136 = nw i)

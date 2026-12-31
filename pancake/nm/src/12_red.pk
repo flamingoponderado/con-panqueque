@@ -83,6 +83,23 @@ fun whnf(v0) {
   { var t = VTAG(v0); if t <+ V_APP { if t != V_CONST { return v0; } } };
   var m = VW(v0);
   if m { return m; }
+  var mf = m_fits(v0);
+  if mf {
+    var r = m_whnf(v0);
+    // (an entry that was made meanwhile stays, and an entry's result is its own: both are what a second call reads)
+    { var t = VTAG(r); if (t >=+ V_APP) | (t == V_CONST) { m = VW(r); if m { r = m; } else { st32 (r << 5) + 28, r; } } };
+    m = VW(v0); if m { return m; }
+    st32 (v0 << 5) + 28, r;
+    return r;
+  }
+  var r = whnf_g(v0);
+  return r;
+}
+// the same without the machine at the first step
+fun whnf_g(v0) {
+  { var t = VTAG(v0); if t <+ V_APP { if t != V_CONST { return v0; } } };
+  var m = VW(v0);
+  if m { return m; }
   var cur = v0;
   var b = ld64 G_SS;
   var res = 0;
@@ -108,6 +125,7 @@ fun whnf(v0) {
     if p >+ SSEND { throw Err E_CAP; }
     st32 p, cur; st G_SS, p + 4;
     cur = e1;
+    { var mf = m_fits(cur); if mf { res = whnf(cur); break; } };
   }
   { var t = VTAG(res); var w = 1; if t <+ V_APP { if t != V_CONST { w = 0; } } if w { var c = (res << 5) + 28; var o = ld32 c; if o == 0 { st32 c, res; } else { if o != res { throw Err E_MEMO; } } } };
   var e = ld64 G_SS;
@@ -181,7 +199,9 @@ fun mk_small(n) {
 }
 // x, y < 2^32, y != 0: the quotient; the remainder at BIGP + 32
 fun nat_divmod(x, y) {
-  var q = 0; var r = 0; var i = 32;
+  var q = 0; var r = 0; var i = bg_len32(x);
+  if x <+ y { r = x; i = 0; }
+  if (y & (y - 1)) == 0 { if i { i = 0; r = x & (y - 1); var k = bg_len32(y); q = x >>> (k - 1); } }
   while i {
     i = i - 1;
     r = (r << 1) | ((x >>> i) & 1); q = q << 1;
@@ -273,6 +293,10 @@ fun reduce_nat(e) {
   var wb = whnf(VB(e));
   var y = nat_num(wb);
   if y == NONUM { return 0; }
+  var res = nat_op(op, x, y);
+  return res;
+}
+fun nat_op(op, x, y) {
   if (x | y) <+ BG_BIG {
     // both below 2^32: inline (pow and shiftLeft go on to the bignum module when the result is large)
     if op == 0 { return mk_small(x + y); }
@@ -412,10 +436,11 @@ fun reduce_proj_core(s, i, c) {
   if ((CFLAGS(s)) & CF_TBL) == 0 { return 0; }
   var tc = CTCTOR(s);
   if (VA(h)) != tc { return 0; }
-  var np = CTNP(s);
-  if i >=+ (CTNF(s)) { return 0; }
-  if na != (np + (CTNF(s))) { return 0; }
-  if (LLLEN(VB(h))) != (LLLEN(CTLPS(s))) { return 0; }
+  var np = CTNP(s); var nf = CTNF(s);
+  if i >=+ nf { return 0; }
+  if na != (np + nf) { return 0; }
+  var l1 = VB(h); var l2 = CTLPS(s);
+  if l1 != l2 { if (LLLEN(l1)) != (LLLEN(l2)) { return 0; } }
   if (CKIND(tc)) != K_CTOR { return 0; }
   if (CARITY(tc)) <+ na { return 0; }
   return ld32 (((VA(c)) + np + i) << 2);

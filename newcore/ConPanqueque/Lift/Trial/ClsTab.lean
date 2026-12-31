@@ -154,24 +154,22 @@ theorem EPre.cache (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty ty' : Gh} {b : W} 
     EStep (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs ty' { s with mem := m' } I fs := by
   obtain ⟨⟨cells, hp, hT⟩, -, -⟩ := h
   obtain ⟨Sv, F, hMa⟩ := hp.evm.mach
-  have eF : GFUEL.toNat = 68719477800 := rfl
   have e1 := GSS_nat; have e2 := GEP_nat
-  have hS : ∀ a, MemoA a → a = GFUEL ∨ AreaS a := fun a q => by
+  have hS : ∀ a, MemoA a → FuelA a ∨ AreaS a := fun a q => by
     rcases q with q | q | q
     · exact .inr (.inl (.inl (by omega)))
     · exact .inr (.inl (.inr (.inr (.inr (.inl (by omega))))))
     · exact .inl q
   have o : ∀ a, (AreaC a ∨ AreaN a ∨ AreaFC a ∨ AreaL a ∨ AreaK a ∨ AreaT a ∨ a = GSS ∨ a = GEP) → m' a = s.mem a := fun a ha => by
     refine hm a (fun q => ?_) fun q => ?_
-    · have q : (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ a.toNat = 68719477800 :=
-        q.imp_right fun q => q.imp_right fun q => by rw [q]; exact eF
+    · have q : (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) := q
       unfold AreaC AreaN AreaFC AreaL AreaK AreaT SSBn at ha
       rcases ha with p | p | p | p | p | p | p | p <;> first | omega | (rw [p] at q; omega)
     · unfold AreaCt at q
       unfold AreaC AreaN AreaFC AreaL AreaK AreaT SSBn at ha
       rcases ha with p | p | p | p | p | p | p | p <;> first | omega | (rw [p] at q; omega)
   have hL : ∀ a, AtA a → m' a = s.mem a := fun a ha => hm a
-    (fun q => (hS a q).elim (fun e => hV.fuel (by rw [e] at ha; exact ha)) fun e => (lvlSvc hctx hD hX slot S).sep a ha (.inl e))
+    (fun q => (hS a q).elim (fun e => hV.fuel a e ha) fun e => (lvlSvc hctx hD hX slot S).sep a ha (.inl e))
     fun q => q.sep.1 (.inr (.inr (.inr (.inr (.inr (.inr ha))))))
   refine ⟨SameF.refl _, IdExt.refl _ _, rfl, Grow.refl _, .refl _, gh, ⟨⟨cells, ⟨⟨⟨Sv, F, hM Sv F cells hMa⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hp.evm.hint⟩,
     hp.evc, hp.top, hp.wf, hp.cok⟩, ?_⟩, hc, hJ⟩, fun a a1 a2 a3 => ?_⟩
@@ -186,8 +184,7 @@ theorem EPre.cache (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty ty' : Gh} {b : W} 
     have e0 : GFC.toNat = 68719477792 := rfl
     have e3 : nFAR.d.toNat = 68719481856 := rfl
     have e4 : nFAR.p.toNat = 220924477440 := rfl
-    have c : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ q.toNat = 68719477800 :=
-      c.imp_right fun q => q.imp_right fun q => by rw [q]; exact eF
+    have c : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := c
     rcases hq with hq | hq
     · rw [hq] at c; omega
     · unfold T64.Own at hq; omega
@@ -248,7 +245,7 @@ structure ClsFree (C : Ctx) (T : RestSvc σ AtA) : Prop where
   c : ∀ {g m m' φ I fs} {w x : W}, T.J g m φ I fs → w.toNat < 2 ^ 25 → st8 C m (94489280512 + w <<< (7 : Nat) + 2) x = some m' → T.J g m' φ I fs
 
 theorem MemoA.out {q : W} (h : MemoA q) : ¬ AreaCt q ∧ ¬ Nf.LeqOwn q := by
-  have hS : q = GFUEL ∨ AreaS q := by
+  have hS : FuelA q ∨ AreaS q := by
     rcases h with q | q | q
     · exact .inr (.inl (.inl (by omega)))
     · exact .inr (.inl (.inr (.inr (.inr (.inl (by omega))))))
@@ -349,8 +346,6 @@ theorem clsIn_of (hV : EnvN (lvlSvc hctx hD hX slot S)) {T : RestSvc σ (lvlSvc 
     obtain ⟨-, -, -, hn, -⟩ := rowW_addr (i := I.V v) (by omega)
     have ha8 := align8_toNat (rowV (I.V v) + 21)
     have hmm : ∀ a, ¬ MemoA a → m' a = s.mem a := fun a ha => hm a fun q => ha (by rw [q]; unfold MemoA; omega)
-    have eF : GFUEL.toNat = 68719477800 := rfl
-    have hfu : m' GFUEL = s.mem GFUEL := hm _ (ne_of_toNat (by omega))
     have hK := h.tab.2.keep (g' := ty) (.refl fs) (fun _ => rfl) fun q hq => hmm q fun c => c.out.1 hq
     refine ⟨m', ty.putF v (ty.col 6 v ||| tri r), e, h.cache hV (fun S F cells q => ?_) (fun a ha _ => hmm a ha) ⟨rfl, rfl⟩ ?_ ⟨hF.v h.tab.1 hv.2 (by rcases r with _ | _ | _ <;> decide) hmm, ?_⟩⟩
     · obtain ⟨m2, e2, q2, -⟩ := q.putFlag hv.1 hv.2 h8'
@@ -364,8 +359,7 @@ theorem clsIn_of (hV : EnvN (lvlSvc hctx hD hX slot S)) {T : RestSvc σ (lvlSvc 
         w := fun u r0 h1 h2 h3 => (ne (by decide)).trans (hCo.w u r0 h1 h2 h3)
         red := fun u h1 => (ne (by decide)).trans (hCo.red u h1)
         unf := fun u h1 => (ne (by decide)).trans (hCo.unf u h1)
-        dom := fun u n f h1 => (ne (by decide)).trans (hCo.dom u n f h1)
-        burn := (show ld64 C m' GFUEL = ld64 C s.mem GFUEL by simp only [ld64, hfu]).trans hCo.burn }
+        dom := fun u n f h1 => (ne (by decide)).trans (hCo.dom u n f h1) }
     · refine ⟨fun u hu => (ite_eq_right (by have := hv.2; omega)).trans (hK.vz u hu), fun u u0 u1 => ?_, hK.c, hK.ci, hK.ar⟩
       by_cases e : u = v
       · subst e
@@ -392,7 +386,7 @@ theorem clsIn_of (hV : EnvN (lvlSvc hctx hD hX slot S)) {T : RestSvc σ (lvlSvc 
     have hm : ∀ a, ¬ AreaCt a → m' a = s.mem a := fun a q => h2 a fun e => q (e ▸ ha)
     have hcl := h.tab.2
     refine ⟨m', ty, e, h.cache hV (fun S F cells q => q.own_same fun a q => hm a fun c => q.elim (fun e => c.sep.1 (.inl e)) fun e => c.sep.2.1 (.inl e)) (fun a _ q => hm a q) ⟨rfl, rfl⟩
-      (h.cols.keep (.refl _ _) (.refl _) (Nat.le_refl _) rfl (hm _ fun c => c.sep.2.2 rfl)) ⟨hF.c h.tab.1 a3 e, hcl.vz, hcl.v, fun c' hc' hk' => ?_, fun c1 c2 w1 k1 k2 k3 k4 => ?_, hcl.ar⟩⟩
+      (h.cols.keep (.refl _ _) (.refl _) (Nat.le_refl _) rfl) ⟨hF.c h.tab.1 a3 e, hcl.vz, hcl.v, fun c' hc' hk' => ?_, fun c1 c2 w1 k1 k2 k3 k4 => ?_, hcl.ar⟩⟩
     · obtain ⟨w1, y1, o1, o2, o3, o4, o5⟩ := hcl.c c' hc' hk'
       have i32 : ld32 C m' (98784247808 + nw c' <<< (2 : Nat)) = some w1 := by
         have := cxA hc'; exact (h4 _ (by omega) (by omega)).trans o1
@@ -413,7 +407,7 @@ theorem clsIn_of (hV : EnvN (lvlSvc hctx hD hX slot S)) {T : RestSvc σ (lvlSvc 
 open NM.L2 (LitOps LvlOps) in
 /-- **The recursion at the proved machine**, with the comparison of levels and the reader of proof classes proved. -/
 theorem whnf_tower3 {M : Nat} {li : LitOps} {lo : LvlOps} (hcmp : cmp.OK) (hX1 : ∀ s, X (nm [69, 114, 114]) 1 s) (hV : EnvN (lvlSvc hctx hD hX slot S))
-    {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} (hB : ProbeOk (lvlSvc hctx hD hX slot S) T nn) (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hL : LeqIn C T)
+    {T : RestSvc σ (lvlSvc hctx hD hX slot S).A} (hT : CtIn hctx hD hX slot S Lp Rl T nn) (hL : LeqIn C T)
     (hA : ArIn T) (hC : ClsIn (lvlSvc hctx hD hX slot S) T nn (lvlInst slot) cmp) (hSu : SuccRd (lvlSvc hctx hD hX slot S) T nn)
     (hLc : LitCtorAt (lvlSvc hctx hD hX slot S) T li nn) (hLit : ProjLitAt (lvlSvc hctx hD hX slot S) T (towSb (lvlOps slot) (lvlInst slot) li lo cmp) nn)
     (hI : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
@@ -423,12 +417,13 @@ theorem whnf_tower3 {M : Nat} {li : LitOps} {lo : LvlOps} (hcmp : cmp.OK) (hX1 :
       CnvAt (lvlSvc hctx hD hX slot S) T (towO (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧ ChkAt (lvlSvc hctx hD hX slot S) T (towO (lvlOps slot) (lvlInst slot) li lo cmp) nn N)
     (hLi : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
       WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N →
-      LitAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N) :
+      LitAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N)
+    (hMw : ∀ N, N < M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WfAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → WgAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N → MwAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N) :
     ∀ N, N ≤ M → WhAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N ∧
       WnAt (lvlSvc hctx hD hX slot S) T (towSx (lvlOps slot) (lvlInst slot) li lo cmp) nn N :=
-  whnf_tower2 hcmp hX1 hV hB hT hL hSu hLc hLit (fun N hN h1 h2 => by
+  whnf_tower2 hcmp hX1 hV hT hL hSu hLc hLit (fun N hN h1 h2 => by
     obtain ⟨a1, a2, a3, a4, a5⟩ := hI N hN h1 h2
-    exact ⟨a1, a2, a3, fastAt_of hcmp hX1 hV hT hA hC N, a4, a5⟩) hLi
+    exact ⟨a1, a2, a3, fastAt_of hcmp hX1 hV hT hA hC N, a4, a5⟩) hLi hMw
 
 /-- The tables of the engine so far: the comparison's store, the constants, the classes. -/
 noncomputable def tabs3 (T0 : RestSvc σ AtA) (C : Ctx) (hD : DomL C) (S : SPar) (Lp : Nat → Nat) (Rl : Nat → W) (nn : Nat) (slot : Nat → Nat → Nat) (cmp : LvlCmp) :

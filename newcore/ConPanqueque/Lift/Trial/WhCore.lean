@@ -50,17 +50,17 @@ section
 variable {ops : AtomOps} {St : Nat → NM.L2.Steps} {fs fs1 fs2 : NM.L2.State} {v r nx : Nat}
 
 /-- `whnf_core` of the model. -/
-def whR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K Nat := whnfCore2 ops (St i.1) i.2 true v
+noncomputable def whR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K Nat := whnfCore2 ops (St i.1) i.2 true v
 /-- `core_step` of the model. -/
-def coreR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K (Option Nat) :=
+noncomputable def coreR (ops : AtomOps) (St : Nat → NM.L2.Steps) (v : Nat) (i : Nat × Nat) : K (Option Nat) :=
   (St i.1).core (applyAll2 ops (St i.1) i.2) (whnfCore2 ops (St i.1) i.2 true) (whnf2 ops (St i.1) i.2) v
 
 theorem runs_wh_val (h : NM.L2.redK (rowD fs v).kind = false) : Runs (whR ops St v) fs v fs := by
   refine Runs.succ ((Runs.bind (g := fun _ _ => (Pure.pure v : K Nat)) (Runs.read (fun s => (rowD s v).kind) fs) (Runs.pure v fs)).eq fun i => ?_)
   unfold whR
-  rw [whnfCore2, bind_at, bind_at]
-  unfold NM.L2.K.bind NM.L2.K.read
+  rw [whnfCore2, NM.L2.K.read_bind]
   simp only [h, ite_true]
+  exact (NM.L2.K.read_bind (fun s => (rowD s v).kind) (fun _ => (Pure.pure v : K Nat)) fs).symm
 
 theorem runs_wh_red (h : NM.L2.redK (rowD fs v).kind = true) {k : Nat × Nat → K Nat} (hk : Runs k fs r fs2)
     (e : ∀ i, k i = NM.L2.memo2 (NM.L2.getWcc2 v) (NM.L2.putWcc2 v) (coreR ops St v i >>= fun o =>
@@ -69,20 +69,18 @@ theorem runs_wh_red (h : NM.L2.redK (rowD fs v).kind = true) {k : Nat × Nat →
       | none => Pure.pure v)) : Runs (whR ops St v) fs r fs2 := by
   have q : Runs (fun i => k i >>= fun cur => (Pure.pure cur : K Nat)) fs r fs2 := hk.bind (g := fun _ cur => (Pure.pure cur : K Nat)) (Runs.pure r fs2)
   refine Runs.succ ((Runs.bind (g := fun i _ => k i >>= fun cur => (Pure.pure cur : K Nat)) (Runs.read (fun s => (rowD s v).kind) fs) q).eq fun i => ?_)
+  refine Eq.trans ?_ (NM.L2.K.read_bind (fun s => (rowD s v).kind) (fun _ => k i >>= fun cur => (Pure.pure cur : K Nat)) fs).symm
   rw [e]
   unfold whR coreR
-  rw [whnfCore2, bind_at, bind_at]
-  unfold NM.L2.K.bind NM.L2.K.read
+  rw [whnfCore2, NM.L2.K.read_bind]
   simp only [h, Bool.true_eq_false, ite_false]
   rfl
 
 theorem runs_wh_memo (h : NM.L2.redK (rowD fs v).kind = true) (ha : NM.assoc v fs.c.t.wcc = some r) : Runs (whR ops St v) fs r fs := by
-  refine runs_wh_red h (k := fun i => NM.L2.memo2 (NM.L2.getWcc2 v) (NM.L2.putWcc2 v) _) ⟨0, [], fun i _ _ => ?_⟩ fun _ => rfl
-  dsimp only
-  unfold NM.L2.memo2
-  rw [bind_at]
-  unfold NM.L2.K.bind NM.L2.getWcc2 NM.L2.K.read
-  simp only [ha]; rfl
+  refine runs_wh_red h (k := fun i => NM.L2.memo2 (NM.L2.getWcc2 v) (NM.L2.putWcc2 v) _) (Runs.mk0 (0) [] (fun i _ _ _ => ?_)) fun _ => rfl
+  show NM.L2.memo2 (NM.L2.getWcc2 v) (NM.L2.putWcc2 v) _ fs _ = _
+  unfold NM.L2.memo2 NM.L2.getWcc2
+  rw [NM.L2.K.read_bind, ha]; rfl
 
 /-- A new entry after what the walk gives. -/
 theorem runs_wh_new (h : NM.L2.redK (rowD fs v).kind = true) (ha : NM.assoc v fs.c.t.wcc = none) {o : Option Nat} (h1 : Runs (coreR ops St v) fs o fs1)
@@ -91,20 +89,15 @@ theorem runs_wh_new (h : NM.L2.redK (rowD fs v).kind = true) (ha : NM.assoc v fs
       | none => Pure.pure v) fs1 r fs2) (hf : Free fs2 v r) : Runs (whR ops St v) fs r (setT (putsT [v] r) fs2) := by
   refine runs_wh_red h (k := fun i => NM.L2.memo2 (NM.L2.getWcc2 v) (NM.L2.putWcc2 v) _) ?_ fun _ => rfl
   have p : Runs (fun _ => NM.L2.putWcc2 v r >>= fun _ => (Pure.pure r : K Nat)) fs2 r (setT (putsT [v] r) fs2) := by
-    refine Runs.bind (a := ()) (g := fun _ _ => (Pure.pure r : K Nat)) ⟨0, [NM.L2.absOrg fs2], fun _ _ _ => ?_⟩ (Runs.pure _ _)
-    show NM.L2.putWcc2 v r fs2 = _
+    refine Runs.bind (a := ()) (g := fun _ _ => (Pure.pure r : K Nat)) (Runs.mk0 (0) [NM.L2.absOrg fs2] (fun _ _ _ _ => ?_)) (Runs.pure _ _)
+    show NM.L2.putWcc2 v r fs2 _ = _
     unfold NM.L2.putWcc2
     exact ite_eq_left hf
   refine ((h1.bind (g := fun i o => match o with
       | some nx => whR ops St nx i
       | none => Pure.pure v) h2).bind (g := fun _ r => NM.L2.putWcc2 v r >>= fun _ => (Pure.pure r : K Nat)) p).eq fun i => ?_
-  unfold NM.L2.memo2
-  rw [bind_at]
-  have : NM.L2.getWcc2 v fs = .ok none fs [] := by unfold NM.L2.getWcc2 NM.L2.K.read; dsimp only; rw [ha]
-  rw [NM.L2.K.bind, this]
-  dsimp only
-  generalize ((coreR ops St v i >>= _ : K Nat) >>= _ : K Nat) fs = z
-  cases z <;> rfl
+  unfold NM.L2.memo2 NM.L2.getWcc2
+  rw [NM.L2.K.read_bind, ha]
 end
 
 /-! ### The scratch stack -/
@@ -118,9 +111,8 @@ theorem EPre.scr (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {b' 
     (hg : m' GSS = b') (hb : TopOK b') : EPre L T nn ty b' { s with mem := m' } I fs := by
   obtain ⟨⟨cells, hp, hT⟩, hCo, hJ⟩ := h
   have e1 := GSS_nat
-  have eF : GFUEL.toNat = 68719477800 := rfl
   refine ⟨⟨cells, ⟨hp.evm.scr ho hg, hp.evc, hb, hp.wf, hp.cok⟩, hT.frame hV.reg hp.evm.far (fun _ _ => rfl) fun q hq => ?_⟩,
-    { hCo with burn := ?_ }, T.keep hJ (SameF.refl _) (IdExt.refl _ _) (.refl _) rfl rfl (.refl _ _) fun a a1 _ _ =>
+    { hCo with }, T.keep hJ (SameF.refl _) (IdExt.refl _ _) (.refl _) rfl rfl (.refl _ _) fun a a1 _ _ =>
       ho a (fun q => a1 (by unfold AreaE; simp [q])) fun q => a1 (by unfold AreaE; simp [q])⟩
   · have e0 : GFC.toNat = 68719477792 := rfl
     have e3 : nFAR.d.toNat = 68719481856 := rfl
@@ -131,10 +123,6 @@ theorem EPre.scr (hV : EnvN L) (h : EPre L T nn ty b s I fs) {m' : W → W} {b' 
       · rw [hq]; omega
       · unfold T64.Own at hq; omega
     exact ho q key.1 fun e => key.2 (by rw [e])
-  · have q := hCo.burn
-    rw [ld64] at q ⊢
-    dsimp only
-    rw [show m' GFUEL = s.mem GFUEL from ho _ (by unfold AreaT SSBn; omega) (ne_of_toNat (by omega))]; exact q
 
 /-- **What has been done when the scratch stack is higher**: `EStep` with the top `b1` now. -/
 structure EMid (L : LvlSvc σ C ops X) (T : RestSvc σ L.A) (nn : Nat) (ty : Gh) (b b1 : W) (m : W → W) (φ : HolFfiState σ) (I : IdMap) (fs : NM.L2.State)
@@ -431,7 +419,7 @@ theorem whnf_core_run_wp (hctx : CtxOK C Nm.prog Nm.exns) (hV : EnvN L) {N : Nat
     (fun p hp => hW3.mid.pre.cols.rwcc p (by
       show p ∈ P.reverse.map (fun v => (v, cur)) ++ fs1.c.t.wcc
       rw [List.map_reverse, List.mem_append, List.mem_reverse, ← List.mem_append]; exact hp))
-    (fun _ _ _ q => q) (fun _ _ => rfl) rfl ⟨rfl, rfl⟩ rfl fun c v => by rw [ite_eq_right fun q => nomatch q.2]
+    (fun _ _ _ q => q) (fun _ _ => rfl) ⟨rfl, rfl⟩ rfl fun c v => by rw [ite_eq_right fun q => nomatch q.2]
   exact wp_st64 (by exact hW3.mid.pre.ss.2) (wp_pure ⟨cur, setT (putsT P cur) fs1, I1, ty2, ⟨hg hf, hc, rfl⟩, (hW3.mid.step hex).pop hV h.top⟩)
 
 /-- **`whnf_core`** is the model's, given what `core_step` does. -/

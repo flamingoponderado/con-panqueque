@@ -3,8 +3,7 @@ import ConPanqueque.NM.S.Kit
 /-!
 # NM/S/State: the machine's tables as explicit state, their invariant, retention and flush
 
-`St` is the state of the stateful machine (PROOF-ARCH §15): the memo tables, the pair caches
-and the probe budget, as association lists keyed by VALUES (the flat layer turns a key into a
+`St` is the state of the stateful machine (PROOF-ARCH §15): the memo tables and the pair caches, as association lists keyed by VALUES (the flat layer turns a key into a
 value id; "the id determines the value" is that layer's interning invariant).
 
 | table | key | value | row |
@@ -17,7 +16,6 @@ value id; "the id determines the value" is that layer's interning invariant).
 | `pos` | unordered pair, SEVERAL entries | `none` / a type value | `PosRowS`: `TcAt` at no type / at that type |
 | `neg` | unordered pair, SEVERAL entries | `none` / a type value | nothing (a negative entry is no fact) |
 | `prf` | value | verdict | `true`: `PtAt`; `false`: nothing |
-| `burn` | | budget of an attempt | nothing |
 
 **No depth is stored and none is computed.**  A row says: the key is `Good` (so its readback
 has its support in the environment), and at EVERY depth at which the key is in scope
@@ -137,12 +135,10 @@ structure St where
   chk : List ((Val × Val) × Bool) := []
   /-- origins (`org`): an evaluated application ↦ a node and trimmed frame it is the value of -/
   org : List (Val × (Expr × Inst × List Val)) := []
-  /-- the budget of the attempt that is running, in rounds of `lazy_delta`: `none` outside one -/
-  burn : Option Nat := none
   /-- the pairs whose closure-congruence attempt is running (`sip`; no claim) -/
   sip : List (Val × Val) := []
-  /-- the memo of the projection guard (`T_GUARD`): the structure's constant with its levels,
-  and the field, for which `check_proj_guard` ran to its end -/
+  /-- two memos of one table (`T_GUARD`): at `i + 1` the structure's constant with its levels,
+  for whose field `i` `check_proj_guard` ran to its end; at `0` a type that is unit-like -/
   guard : List (Val × Nat) := []
   /-- the in-progress guard is on (the prototype's `NM_SIP`; `false` only for measurement) -/
   sipOn : Bool := true
@@ -301,13 +297,18 @@ evaluation of the node in the frame is NOT in the row: the reader re-evaluates.)
 def OrgRowS (o : Expr × Inst × List Val) : Prop :=
   (Val.thunk o.1 o.2.1 o.2.2).GoodAt env (vds o.2.2)
 
+/-- A unit-like type. -/
+def UnitRowS (v : Val) : Prop :=
+  v.Good env ∧ ∀ d, v.Below d → ∀ φ, UnitLikeSem M φ d v.rb
+
 /-- **A row of the guard memo** (`T_GUARD`): the guard of field `i` of the structure at these
 levels holds, at every environment that grew from this one (`EnvLeT`) and at every model that
 agrees with this one on the stored names.  The row is closed under both by its form; what it
 costs is paid once, at the write (`guardRow_of_sem`). -/
-def GuardRowS (v : Val) (i : Nat) : Prop :=
-  ∀ s us, v = .const s us → ∀ (env' : Env) (M' : Name → List Nat → V), EnvLeT env env' →
-    AgreeOn env M M' → ∀ entry, env'.findProj? s i = some entry →
+def GuardRowS (v : Val) (j : Nat) : Prop :=
+  (j = 0 → UnitRowS env M v) ∧
+  ∀ i, j = i + 1 → ∀ s us, v = .const s us → ∀ (env' : Env) (M' : Name → List Nat → V),
+    EnvLeT env env' → AgreeOn env M M' → ∀ entry, env'.findProj? s i = some entry →
       ∀ φ, ProjGuardSem env' M' φ entry us
 
 /-- **The state invariant**: every entry of every table satisfies its row. -/
@@ -358,14 +359,36 @@ theorem St.Inv.init (env : Env) (M : Name → List Nat → V) : St.Inv env M {} 
     fun _ h => (nomatch h), fun _ h => (nomatch h), fun _ h => (nomatch h),
     fun _ h => (nomatch h)⟩
 
+/-- A step that the head machine leaves to the general engine: a value that is its own weak head
+normal form is recorded as such, or a value is reduced by `whnf`. -/
+inductive MCmd where
+  | mark (K : Val)
+  | red (X : Val)
+
+/-- What a run of the head machine is told: nothing (the general engine is to do it), or the
+steps that it leaves to the general engine and its result. -/
+abbrev MEv := Option (List MCmd × Val)
+
+/-- A number that the policy tells (`pickS`): a result without steps, a numeral. -/
+def MEv.num : MEv → Nat
+  | some ([], .lit (.natVal n)) => n
+  | _ => 0
+
+/-- An event of a trace: the origins that a table write keeps, or a run of the head machine. -/
+inductive Ev where
+  | org (l : List (Val × (Expr × Inst × List Val)))
+  | mach (e : MEv)
+
 /-- **A flush / eviction policy**: any function that only drops entries.  The machine applies
 it at every table write. -/
 structure Policy where
   f : St → St
   sub : ∀ st, (f st).Sub st
+  /-- what the head machine is told at a clock (`machS`, NM/S/Whnf.lean); sound whatever it is -/
+  ev : Nat → MEv := fun _ => none
 
 /-- The policy that keeps everything. -/
-def Policy.keep : Policy := ⟨id, St.Sub.refl⟩
+def Policy.keep : Policy := { f := id, sub := St.Sub.refl }
 
 /-- **The policy of a trace**: at its `j`-th application the origin table becomes `tr j`,
 provided that only drops entries (`tr j = none`, or a list that is not contained in the table:
@@ -373,13 +396,16 @@ nothing is dropped); every other table is kept.  The policy counts its applicati
 With it, "which of the origins of an evaluation are recorded, and in which order" is a
 parameter of the machine: the origin write appends all of them (`putOrgs`) and the policy
 keeps the ones the trace names. -/
-def Policy.trace (tr : Nat → Option (List (Val × (Expr × Inst × List Val)))) : Policy where
+def Policy.trace (tr : Nat → Option Ev) : Policy where
   f st :=
     { st with
       clk := st.clk + 1
       org := match tr st.clk with
-        | some l => if ∀ p ∈ l, p ∈ st.org then l else st.org
-        | none => st.org }
+        | some (.org l) => if ∀ p ∈ l, p ∈ st.org then l else st.org
+        | _ => st.org }
+  ev c := match tr c with
+    | some (.mach e) => e
+    | _ => none
   sub st :=
     ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
       fun _ h => h, fun _ h => h, fun p hp => by
@@ -499,6 +525,12 @@ theorem PtAt.agree (hM : AgreeOn env M M') {d : Nat} {e : Expr} (he : Supp env e
   rw [← eval_congr_M hM ρ₀ he.1]
   exact h φ hf σ ((fvarsOk_congr hM he).mpr hσ) ((WD_congr_M hM ρ₀ he.1).mpr hw)
 
+theorem UnitLikeSem.agree (hM : AgreeOn env M M') {φ : Name → Nat} {d : Nat} {T : Expr}
+    (hT : Supp env T) (h : UnitLikeSem M φ d T) : UnitLikeSem M' φ d T := by
+  intro hf σ hσ hw x y
+  rw [← eval_congr_M hM ρ₀ hT.1]
+  exact h hf σ ((fvarsOk_congr hM hT).mpr hσ) (wdTy_congr (AgreeOn.symm' hM) hT.1 hw) x y
+
 theorem ChkPAt.agree (hM : AgreeOn env M M') {d : Nat} {e A : Expr} (he : Supp env e)
     (hA : Supp env A) (h : ChkPAt M d e A) : ChkPAt M' d e A := by
   intro φ hf hfA σ hσ hσA hw hwA
@@ -572,8 +604,10 @@ theorem St.Inv.stable {st : St} (hM : AgreeOn env M M') (h : St.Inv env M st) :
   chk p hp := fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
     ⟨g, gA, fun d hb hbA => ChkPAt.agree hM g.supp gA.supp (r d hb hbA)⟩
   org := h.org
-  guard p hp := fun s us hv env' M'' hle hag =>
-    h.guard p hp s us hv env' M'' hle fun n hn => (hM n hn).trans (hag n hn)
+  guard p hp := ⟨fun h0 => let ⟨g, r⟩ := (h.guard p hp).1 h0
+      ⟨g, fun d hb φ => UnitLikeSem.agree hM g.supp (r d hb φ)⟩,
+    fun i hi s us hv env' M'' hle hag =>
+      (h.guard p hp).2 i hi s us hv env' M'' hle fun n hn => (hM n hn).trans (hag n hn)⟩
 
 end Agree
 
@@ -629,8 +663,10 @@ theorem St.Inv.push (hle : EnvLeT env env') {st : St} (h : St.Inv env M st) :
     chk := fun p hp => fun ht => let ⟨g, gA, r⟩ := h.chk p hp ht
       ⟨g.push hf, gA.push hf, r⟩
     org := fun p hp => Val.GoodAt.push hf (h.org p hp)
-    guard := fun p hp => fun s us hv env'' M'' hle' hag =>
-      h.guard p hp s us hv env'' M'' (hle.trans hle') fun n hn => hag n (hf n hn) }
+    guard := fun p hp => ⟨fun h0 => let ⟨g, r⟩ := (h.guard p hp).1 h0
+        ⟨g.push hf, r⟩,
+      fun i hi s us hv env'' M'' hle' hag =>
+        (h.guard p hp).2 i hi s us hv env'' M'' (hle.trans hle') fun n hn => hag n (hf n hn)⟩ }
 
 
 /-- **`Core.mono`**: the invariant survives the push of fresh constants, and of tables at
@@ -682,48 +718,29 @@ def putOrgs (l : List OrgE) : M St Unit :=
 def getPrf (v : Val) : M St (Option Bool) := fun st => .ok (assoc v st.prf) st
 def putPrf (v : Val) (r : Bool) : M St Unit :=
   M.modify fun st => P.f { st with prf := (v, r) :: st.prf }
-/-- **One round of `lazy_delta` under the budget**: `false` where the budget is used up. -/
-def roundS : M St Bool := fun st =>
-  match st.burn with
-  | none => .ok true st
-  | some 0 => .ok false st
-  | some (k + 1) => .ok true { st with burn := some k }
-/-- Is the budget used up? -/
-def spentS : M St Bool := fun st => .ok (decide (st.burn = some 0)) st
-/-- Run `c` under the budget `b`; the caller's budget is put back. -/
-def withBurn {α : Type} (b : Option Nat) (c : M St α) : M St α := fun st =>
-  match c { st with burn := b } with
-  | .ok r st' => .ok r { st' with burn := st.burn }
-  | .out st' => .out { st' with burn := st.burn }
-  | .err => .err
-/-- The rounds of an attempt. -/
-def attemptRounds : Nat := 512
-/-- **An attempt**: under a budget of its own, or under the budget already running. -/
-def attemptS (c : M St Bool) : M St Bool := fun st =>
-  match st.burn with
-  | none => withBurn (some attemptRounds) c st
-  | some _ => c st
-/-- **A rule that is not tried inside an attempt**: there the answer is `false`, which is no claim. -/
-def outsideS (c : M St Bool) : M St Bool := fun st =>
-  match st.burn with
-  | none => c st
-  | some _ => .ok false st
-
-/-- The guard memo read (`tab_get(T_GUARD, key)`, `13_tc.pk:460-462`). -/
-def getGuard (v : Val) (i : Nat) : M St Bool := fun st => .ok (decide ((v, i) ∈ st.guard)) st
-/-- The guard memo written (`tab_put(T_GUARD, key, …)`, `13_tc.pk:518`). -/
-def putGuard (v : Val) (i : Nat) : M St Unit :=
-  M.modify fun st => P.f { st with guard := (v, i) :: st.guard }
-/-- **The memo of `check_proj_guard`**: a hit answers `true` and skips the guard; a guard that
-ran to its end with `true` is recorded. -/
-def guardMemoS (v : Val) (i : Nat) (c : M St Bool) : M St Bool :=
-  getGuard v i >>= fun hit =>
+/-- **A choice**: a number that the policy tells.  Conversion asks it where several ways to go on
+are sound and which one is taken is a matter of speed: how many steps are allowed, whether a rule
+is tried, how far a side is unfolded.  Nothing is claimed of the number; `0` is the plain way. -/
+def pickS : M St Nat := fun st => .ok (P.ev st.clk).num (P.f st)
+/-- The guard memo read (`tab_get(T_GUARD, key)`). -/
+def getGuard (v : Val) (j : Nat) : M St Bool := fun st => .ok (decide ((v, j) ∈ st.guard)) st
+/-- The guard memo written (`tab_put(T_GUARD, key, …)`). -/
+def putGuard (v : Val) (j : Nat) : M St Unit :=
+  M.modify fun st => P.f { st with guard := (v, j) :: st.guard }
+/-- A hit answers `true` and skips the computation; a computation that ran to its end with
+`true` is recorded. -/
+def onceS (v : Val) (j : Nat) (c : M St Bool) : M St Bool :=
+  getGuard v j >>= fun hit =>
     match hit with
     | true => pure true
     | false => c >>= fun r =>
       match r with
-      | true => putGuard P v i >>= fun _ => pure true
+      | true => putGuard P v j >>= fun _ => pure true
       | false => pure false
+/-- **The memo of `check_proj_guard`** at the field `i`. -/
+def guardMemoS (v : Val) (i : Nat) (c : M St Bool) : M St Bool := onceS P v (i + 1) c
+/-- **The memo of `unit_like`** at a head normal form. -/
+def unitMemoS (v : Val) (c : M St Bool) : M St Bool := onceS P v 0 c
 
 def getChk (L A : Val) : M St (Option Bool) := fun st => .ok (assoc (L, A) st.chk) st
 def putChk (L A : Val) (r : Bool) : M St Unit :=
@@ -734,17 +751,10 @@ variable {env : Env} {M : Name → List Nat → V} {P}
 theorem getChk_spec (L A : Val) :
     Triple (St.Inv env M) (getChk L A) fun o => ∀ r, o = some r → ChkRowS env M L A r :=
   fun _ hI => ⟨fun _ h => hI.chk _ (assoc_mem h), hI⟩
-/-! ### The budget of an attempt
+/-! ### Choices -/
 
-`burn = none`: no budget.  `burn = some k`: an attempt is running and `k` rounds of `lazy_delta` are left
-(`roundS`); with none left every comparison inside the attempt answers `false`, and such an answer is not kept
-in the negative pair cache (`spentS`).  A comparison that inference or ι makes runs without a budget
-(`withBurn none`).  The invariant does not mention `burn`, and a `false` carries no claim. -/
-
-theorem St.Inv.burn {st : St} (h : St.Inv env M st) (b : Option Nat) :
-    St.Inv env M { st with burn := b } :=
-  h.weaken ⟨fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h,
-    fun _ h => h, fun _ h => h, fun _ h => h, fun _ h => h⟩
+theorem pickS_spec : Triple (St.Inv env M) (pickS P) fun _ => True :=
+  fun st hI => ⟨trivial, hI.weaken (P.sub st)⟩
 
 /-! ### The in-progress guard of the closure congruence (PROOF-ARCH §21.2)
 
@@ -787,47 +797,6 @@ theorem sipGuard_spec {a b : Val} {c : NM.M St Bool} {Q : Prop}
         rw [he] at h'
         exact St.Inv.sip h' _
       · trivial
-
-theorem roundS_spec : Triple (St.Inv env M) roundS fun _ => True := by
-  intro st hI
-  unfold roundS
-  split
-  · exact ⟨trivial, hI⟩
-  · exact ⟨trivial, hI⟩
-  · exact ⟨trivial, hI.burn _⟩
-
-theorem spentS_spec : Triple (St.Inv env M) spentS fun _ => True := fun _ hI => ⟨trivial, hI⟩
-
-theorem withBurn_spec {α : Type} {b : Option Nat} {c : NM.M St α} {Q : α → Prop}
-    (h : Triple (St.Inv env M) c Q) : Triple (St.Inv env M) (withBurn b c) Q := by
-  intro st hI
-  have h' := h { st with burn := b } (hI.burn _)
-  unfold withBurn
-  split
-  · rename_i r st' he
-    rw [he] at h'
-    exact ⟨h'.1, h'.2.burn _⟩
-  · rename_i st' he
-    rw [he] at h'
-    exact St.Inv.burn h' _
-  · trivial
-
-theorem outsideS_spec {c : NM.M St Bool} {Q : Prop} (h : Triple (St.Inv env M) c fun r => r = true → Q) :
-    Triple (St.Inv env M) (outsideS c) fun r => r = true → Q := by
-  intro st hI
-  unfold outsideS
-  cases st.burn with
-  | none => exact h st hI
-  | some _ => exact ⟨(fun h => nomatch h), hI⟩
-
-theorem attemptS_spec {c : NM.M St Bool} {Q : Prop}
-    (h : Triple (St.Inv env M) c fun r => r = true → Q) :
-    Triple (St.Inv env M) (attemptS c) fun r => r = true → Q := by
-  intro st hI
-  unfold attemptS
-  split
-  · exact withBurn_spec h st hI
-  · exact h st hI
 
 theorem mem_cons_elim {α : Type} {p x : α} {l : List α} {Q : α → Prop} (hx : Q x)
     (hl : ∀ q ∈ l, Q q) (hp : p ∈ x :: l) : Q p := by
@@ -948,8 +917,10 @@ constructor and its structure the same constants, and the claim reads the model 
 types only). -/
 theorem guardRow_of_sem {env : Env} (m : EnvModel V env) {s : Name} {us : List Level} {i : Nat}
     {entry : ProjEntry} (hent : env.findProj? s i = some entry)
-    (h : ∀ φ, ProjGuardSem env m.M φ entry us) : GuardRowS env m.M (.const s us) i := by
-  intro s' us' hv env' M' hle hag entry' hent' φ
+    (h : ∀ φ, ProjGuardSem env m.M φ entry us) : GuardRowS env m.M (.const s us) (i + 1) := by
+  refine ⟨(fun h => nomatch h), ?_⟩
+  intro i' hi' s' us' hv env' M' hle hag entry' hent' φ
+  cases hi'
   cases hv
   have hs : (env.find? s).isSome = true := by
     obtain ⟨tbl, hf', -, -⟩ := Env.findProj?_some hent
@@ -985,18 +956,36 @@ theorem guardMemoS_spec {env : Env} (m : EnvModel V env) {s : Name} {us : List L
     (hc : Triple (St.Inv env m.M) c fun r => r = true → ∀ φ, ProjGuardSem env m.M φ entry us) :
     Triple (St.Inv env m.M) (guardMemoS P (.const s us) i c) fun r => r = true →
       ∀ φ, ProjGuardSem env m.M φ entry us := by
-  unfold guardMemoS
+  unfold guardMemoS onceS
   refine Triple.bind (getGuard_spec _ _) fun hit hhit => ?_
   cases hit with
   | true =>
     exact Triple.pure fun _ φ =>
-      hhit rfl s us rfl env m.M (EnvLeT.refl env) (fun _ _ => rfl) entry hent φ
+      (hhit rfl).2 i rfl s us rfl env m.M (EnvLeT.refl env) (fun _ _ => rfl) entry hent φ
   | false =>
     refine Triple.bind hc fun r hr => ?_
     cases r with
     | true =>
       exact Triple.bind (putGuard_spec (guardRow_of_sem m hent (hr rfl)))
         fun _ _ => Triple.pure fun _ => hr rfl
+    | false => exact Triple.pure fun h => nomatch h
+
+/-- **The memo of `unit_like` is sound.** -/
+theorem unitMemoS_spec {env : Env} (m : EnvModel V env) {T : Val} {c : NM.M St Bool}
+    (hc : ∀ d, T.GoodAt env d →
+      Triple (St.Inv env m.M) c fun r => r = true → ∀ φ, UnitLikeSem m.M φ d T.rb)
+    (d : Nat) (hT : T.GoodAt env d) :
+    Triple (St.Inv env m.M) (unitMemoS P T c) fun r => r = true → ∀ φ, UnitLikeSem m.M φ d T.rb := by
+  unfold unitMemoS onceS
+  refine Triple.bind (getGuard_spec _ _) fun hit hhit => ?_
+  cases hit with
+  | true => exact Triple.pure fun _ => ((hhit rfl).1 rfl).2 d hT.below
+  | false =>
+    refine Triple.bind (Triple.all (hc d hT) hc) fun r hr => ?_
+    cases r with
+    | true =>
+      exact Triple.bind (putGuard_spec ⟨fun _ => ⟨hT.toGood, fun d' hb => hr.2 d' ⟨hT.toGood, hb⟩ rfl⟩,
+        (fun _ h => nomatch h)⟩) fun _ _ => Triple.pure fun _ => hr.1 rfl
     | false => exact Triple.pure fun h => nomatch h
 
 end Ops

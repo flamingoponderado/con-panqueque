@@ -65,7 +65,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 theorem region_pre (h : EPre (lvlSvc hctx hD hX slot S) (tb C hD S Lp Rl nn slot cmp ch e) nn ty b s I fs) :
     ∃ nv nf ne, Region.Pre C s.mem nv nf ne := by
   obtain ⟨⟨cells, hP, hFt⟩, -, hJ⟩ := h
-  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, -⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hJ
+  obtain ⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨⟨hty, -⟩, -⟩, hpr⟩, hfy⟩, hch⟩, hsub⟩, -⟩, -⟩, -⟩, -⟩, -⟩ := hJ
   obtain ⟨V, F, hM⟩ := hP.evm.mach
   have v := hM.st.val
   have f := hM.st.fra
@@ -81,7 +81,8 @@ theorem region_pre (h : EPre (lvlSvc hctx hD hX slot S) (tb C hD S Lp Rl nn slot
     ev := tab4_of r3 r4.win.1 r1.idx (ld64_some r1.cnt) r2 (fun h0 j x q => by have := (r1.ids x).mp ⟨j, q⟩; omega) r4.win.2.2.1 r4.win.2.2.2
     tabs := fun t ht => ⟨?_, fun q => nomatch q⟩
     vn0 := by rw [evn]; omega
-    vn1 := by rw [evn]; omega }⟩
+    vn1 := by rw [evn]; omega
+    first := fun e => absurd e hP.evm.kv.1.2.2 }⟩
   simp only [Region.allTabs, Region.regTabs, List.mem_cons, List.not_mem_nil, or_false] at ht
   rcases ht with rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl | rfl
   · obtain ⟨q, h1, -⟩ := hR.ml; exact ⟨q, h1⟩

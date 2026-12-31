@@ -10,10 +10,10 @@ namespace NM
 open ConLeche
 
 /-- The mask of a binder body that fits, seen from outside. -/
-theorem Mask.fit_down {m : Mask} {r r' : Nat} (h : m.clip r = m) (ho : m.ovf = false) (hl : m.low < 2 ^ 63) (hr : r' = r - 1 ∨ (64 ≤ r ∧ 63 ≤ r')) : m.down.clip r' = m.down := by
+theorem Mask.fit_down {m : Mask} {r r' : Nat} (h : m.clip r = m) (ho : m.ovf = false) (hl : m.low < 2 ^ 63) (hr : r' = r - 1 ∨ (64 ≤ r ∧ 63 ≤ r')) (fr : Nat) : (m.down fr).clip r' = m.down fr := by
   refine Mask.fit_of fun h63 => ?_
-  have e : m.down.low = m.low / 2 := by
-    show m.low >>> 1 ||| (if m.ovf then 1 <<< 62 else 0) = _
+  have e : (m.down fr).low = m.low / 2 := by
+    show m.low >>> 1 ||| (if m.ovf && fr == 63 then 1 <<< 62 else 0) = _
     rw [ho, Nat.shiftRight_eq_div_pow]; simp
   refine ⟨?_, ho⟩
   rw [e]
@@ -67,11 +67,11 @@ def IsB (k : Nat) : Prop := k = 5 ∨ k = 6
 section
 variable {C : Ctx} {X : MlS → W → St σ → Prop} {A : Atoms} {env : Env} {cnt : Nat} {ps : Nat → List W} {n P : Nat} {sl : Nat → W} {hn : Nat}
 
-theorem NVal.bind {L L1 L2 : List W} {a b : Expr} {f1 f2 M1 M2 M2' : W} {r1 r2 k : Nat} (hk : IsB k) (ha : NVal A env L1 a f1 r1 M1) (hb : NVal A env L2 b f2 r2 M2) (h1 : SubL L1 L) (h2 : SubL L2 L) {M : W} (hd : ow M2' = (ow M2).down)
-    (hM : ow M = (ow (M1 ||| M2')).clip (max r1 (dr r2))) : NVal A env L (bdT k a b) (((f1 ||| f2) &&& 5) ||| (f1 &&& f2 &&& 2)) (max r1 (dr r2)) M := by
+theorem NVal.bind {L L1 L2 : List W} {a b : Expr} {f1 f2 M1 M2 M2' F1 F2 F2' : W} {r1 r2 k : Nat} (hk : IsB k) (ha : NVal A env L1 a f1 r1 M1 F1) (hb : NVal A env L2 b f2 r2 M2 F2) (h1 : SubL L1 L) (h2 : SubL L2 L) {M Fr : W} (hd : Cm M2' F2' ((ow M2).down F2.toNat, (ow M2).fdown F2.toNat))
+    (hM : ow M = (ow (M1 ||| M2')).clip (max r1 (dr r2))) (hF : Fcut M Fr (min F1.toNat F2'.toNat)) : NVal A env L (bdT k a b) (((f1 ||| f2) &&& 5) ||| (f1 &&& f2 &&& 2)) (max r1 (dr r2)) M Fr := by
   rcases hk with rfl | rfl
-  · exact ha.lam hb h1 h2 hd hM
-  · exact ha.pi hb h1 h2 hd hM
+  · exact ha.lam hb h1 h2 hd hM hF
+  · exact ha.pi hb h1 h2 hd hM hF
 
 theorem view_bind {D : W → Expr → Prop} {N a b c : W} {F E : Expr} {k : Nat} (hk : IsB k) (h1 : a.toNat < N.toNat) (h2 : b.toNat < N.toNat) (h3 : D a F) (h4 : D b E) : View A D N a b c k (bdT k F E) := by
   rcases hk with rfl | rfl
@@ -87,35 +87,35 @@ theorem bind_word {x y : W} {kf ka rf ra k : Nat} {p o p' o' : Bool} {cf ca : W}
   rw [show (0 : W) ||| nw k <<< (32 : Nat) = nw k <<< (32 : Nat) from BitVec.zero_or, BitVec.or_comm z]
 
 /-- **The mask of a binder that `fe_bind_wide` computes.** -/
-theorem bind_fit {F E : Expr} {M1 M2 : W} (h1 : ow M1 = NM.nmask F) (h2 : ow M2 = NM.nmask E) :
-    (M2.toNat < 2 ^ 63 → ow (M2 >>> (1 : Nat)) = (ow M2).down ∧ ow (M2 >>> (1 : Nat) ||| M1) = (ow (M1 ||| M2 >>> (1 : Nat))).clip (max (NM.rng F) (dr (NM.rng E)))) ∧
-    (2 ^ 63 ≤ M2.toNat → ow (M2 >>> (1 : Nat) ||| 9223372036854775808) = (ow M2).down ∧
-      (max (NM.rng F) (dr (NM.rng E)) < 64 → ow ((M2 >>> (1 : Nat) ||| 9223372036854775808) &&& ((1 : W) <<< max (NM.rng F) (dr (NM.rng E)) - 1) ||| M1) = (ow (M1 ||| (M2 >>> (1 : Nat) ||| 9223372036854775808))).clip (max (NM.rng F) (dr (NM.rng E)))) ∧
-      (¬ max (NM.rng F) (dr (NM.rng E)) < 64 → ow (M2 >>> (1 : Nat) ||| 9223372036854775808 ||| M1) = (ow (M1 ||| (M2 >>> (1 : Nat) ||| 9223372036854775808))).clip (max (NM.rng F) (dr (NM.rng E))))) := by
+theorem bind_fit {F E : Expr} {M1 M2 : W} (h1 : ow M1 = NM.nmask F) (h2 : ow M2 = NM.nmask E) (F2 : W) :
+    (M2.toNat < 2 ^ 63 → ow (M2 >>> (1 : Nat) ||| M1) = (ow (M1 ||| M2 >>> (1 : Nat))).clip (max (NM.rng F) (dr (NM.rng E)))) ∧
+    (2 ^ 63 ≤ M2.toNat →
+      (max (NM.rng F) (dr (NM.rng E)) < 64 → ow (shM M2 F2 &&& ((1 : W) <<< max (NM.rng F) (dr (NM.rng E)) - 1) ||| M1) = (ow (M1 ||| shM M2 F2)).clip (max (NM.rng F) (dr (NM.rng E)))) ∧
+      (¬ max (NM.rng F) (dr (NM.rng E)) < 64 → ow (shM M2 F2 ||| M1) = (ow (M1 ||| shM M2 F2)).clip (max (NM.rng F) (dr (NM.rng E))))) := by
   have f1 : (ow M1).clip (NM.rng F) = ow M1 := by rw [h1]; exact NM.nmask_fit F
   have f2 : (ow M2).clip (NM.rng E) = ow M2 := by rw [h2]; exact NM.nmask_fit E
   have rb := NM.rng_le E
   constructor
   · intro lt
-    have d := ow_down1 lt
-    refine ⟨d, ?_⟩
+    have d := ow_down1 lt 0
     rw [BitVec.or_comm M1, ow_or, d]
-    have fd : (ow M2).down.clip (dr (NM.rng E)) = (ow M2).down := NM.Mask.fit_down f2 (by show decide (2 ^ 63 ≤ M2.toNat) = false; exact decide_eq_false (by omega)) (Nat.mod_lt _ (Nat.two_pow_pos 63)) (by unfold dr; omega)
+    have fd : ((ow M2).down 0).clip (dr (NM.rng E)) = (ow M2).down 0 := NM.Mask.fit_down f2 (by show decide (2 ^ 63 ≤ M2.toNat) = false; exact decide_eq_false (by omega)) (Nat.mod_lt _ (Nat.two_pow_pos 63)) (by unfold dr; omega) 0
     rw [Nat.max_comm]; exact (NM.Mask.fit_or fd f1).symm
   · intro ge
-    have d := ow_down2 ge
-    refine ⟨d, fun lt => ?_, fun nlt => ?_⟩
+    refine ⟨fun lt => ?_, fun nlt => ?_⟩
     · rw [ow_or, ow_clip1 (by omega), ow_or M1]
       exact NM.Mask.clip_half f1 (Nat.le_max_left _ _) (by omega)
     · rw [BitVec.or_comm M1]; exact ow_clip2 (by omega) _
 
 set_option maxHeartbeats 1600000 in
 /-- **`fe_bind_wide`.** -/
-theorem bind_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N f a Mf Ma : W} {F E : Expr} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hw : WmN s.mem) (hf : MW C s.mem f Mf) (ha : MW C s.mem a Ma)
-    (e1 : ow Mf = NM.nmask F) (e2 : ow Ma = NM.nmask E) :
-    wp (Nm.l_fe_bind_wide C N f a (nw (max (NM.rng F) (dr (NM.rng E))))) (fun _ s' => ∃ M M', ow M' = (ow Ma).down ∧ ow M = (ow (Mf ||| M')).clip (max (NM.rng F) (dr (NM.rng E))) ∧ MRes C N M s s') X s := by
+theorem bind_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s : St σ} {N f a Mf Ma Ff Fa : W} {F E : Expr} (h1 : 2 ^ 31 ≤ N.toNat) (h2 : N.toNat < 2 ^ 32) (hw : WmN s.mem) (hf : MW C s.mem f Mf Ff) (ha : MW C s.mem a Ma Fa)
+    (e1 : ow Mf = NM.nmask F) (e2 : Cm Ma Fa (NM.nmaskF E)) :
+    wp (Nm.l_fe_bind_wide C N f a (nw (max (NM.rng F) (dr (NM.rng E))))) (fun _ s' => ∃ M Fr M' F', Cm M' F' ((ow Ma).down Fa.toNat, (ow Ma).fdown Fa.toNat) ∧ ow M = (ow (Mf ||| M')).clip (max (NM.rng F) (dr (NM.rng E))) ∧
+      Fcut M Fr (min Ff.toNat F'.toNat) ∧ MRes C N M Fr s s') X s := by
   have rl : max (NM.rng F) (dr (NM.rng E)) ≤ 65535 := by have := NM.rng_le F; have := dr_le (NM.rng_le E); omega
-  obtain ⟨b1, b2⟩ := bind_fit e1 e2
+  obtain ⟨b1, b2⟩ := bind_fit e1 e2.1 Fa
+  obtain ⟨n1, n2, n3⟩ := e2.no
   generalize max (NM.rng F) (dr (NM.rng E)) = r at rl b1 b2 ⊢
   dsimp only [Nm.l_fe_bind_wide, Nm.s_fe_bind_wide]
   refine wp_retS (wp_call ((nd_mask_wp (s := s.dec) (ha.at hA hw)).imp ?_ fun _ _ _ x => wp_throw x))
@@ -123,38 +123,65 @@ theorem bind_wide_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) {s
   have q1 := q1.symm; subst q1
   have m1 : s1.mem = s.mem := m1
   have g1 : s1.ffi = s.ffi := g1
-  refine wp_popS (wp_seqI (fun vs s2 => ∃ M'' M', ow M' = (ow Ma).down ∧ ow (M'' ||| Mf) = (ow (Mf ||| M')).clip r ∧ vs = [M'', N, f, a, nw r] ∧ Still s s2) ?_ ?_)
+  refine wp_popS (wp_seqI (fun vs s2 => ∃ M'' M' F0 F', Cm M' F' ((ow Ma).down Fa.toNat, (ow Ma).fdown Fa.toNat) ∧ ow (M'' ||| Mf) = (ow (Mf ||| M')).clip r ∧ (2 ^ 63 ≤ (M'' ||| Mf).toNat → F0.toNat = F'.toNat) ∧
+    (M''.toNat < 2 ^ 63 → F0 = 4294967295) ∧ vs = [F0, M'', N, f, a, nw r] ∧ Still s s2) ?_ ?_)
   · refine wp_ite (fun g => ?_) fun g => ?_ <;> rw [BitVec.le_def, show (9223372036854775808 : W).toNat = 2 ^ 63 by decide] at g
-    · obtain ⟨b3, b4, b5⟩ := b2 g
+    · obtain ⟨b4, b5⟩ := b2 g
+      have cm := Cm.down2 (F := Fa) g n2
+      refine wp_seqS (wp_call ((nd_far_wp (s := s1.dec) (M := Ma) (F := Fa) (by show WmN s1.mem; rw [m1]; exact hw) (by show MW C s1.mem _ _ _; rw [m1]; exact ha)).imp ?_ fun _ _ _ x => wp_throw x))
+      rintro _ s2 ⟨q2, m2, g2⟩
+      have q2 := q2.symm; subst q2
+      have m2 : s2.mem = s.mem := m2.trans m1
+      have g2 : s2.ffi = s.ffi := g2.trans g1
+      refine wp_pure ?_
+      show wp _ _ _ _
+      nrm
       refine wp_ite (fun g2 => ?_) fun g2 => ?_ <;> rw [BitVec.lt_def, nw_toNat (by omega), show (64 : W).toNat = 64 from rfl] at g2
       · refine wp_ite (fun g3 => wp_pure ?_) fun g3 => absurd (by rw [nw_toNat (by omega)]; exact g2) g3
-        refine ⟨_, _, b3, ?_, rfl, m1, g1⟩
-        rw [nw_toNat (by omega)]; exact b4 g2
-      · exact wp_pure ⟨_, _, b3, b5 g2, rfl, m1, g1⟩
-    · obtain ⟨b3, b4⟩ := b1 (by omega)
-      exact wp_pure ⟨_, _, b3, b4, rfl, m1, g1⟩
-  rintro vs s2 ⟨M'', M', d1, d2, rfl, m2, g2⟩
+        have b4 := b4 g2
+        refine ⟨shM Ma Fa &&& ((1 : W) <<< r - 1), _, _, _, cm, b4, fun q => ?_, fun _ => rfl, by rw [nw_toNat (by omega)]; rfl, m2, by assumption⟩
+        have := ow_ovf.2 q
+        rw [b4] at this
+        unfold NM.Mask.clip at this
+        rw [ite_eq_left (by omega)] at this
+        exact nomatch this
+      · refine wp_pure ⟨_, _, _, _, cm, b5 g2, fun _ => rfl, fun q => ?_, rfl, m2, by assumption⟩
+        have := shM_nat Ma Fa; omega
+    · exact wp_pure ⟨_, _, _, _, Cm.down1 (by omega), b1 (by omega), fun _ => rfl, fun _ => rfl, rfl, m1, g1⟩
+  rintro vs s2 ⟨M'', M', F0, F', d1, d2, d3, d4, rfl, m2, g2⟩
   nrm
   refine wp_call ((nd_mask_wp (s := s2.dec) (N := f) (M := Mf) (by show MaskAt C s2.mem _ _; rw [m2]; exact hf.at hA hw)).imp ?_ fun _ _ _ x => wp_throw x)
   rintro _ s3 ⟨q1, m3, g3⟩
   have q1 := q1.symm; subst q1
   have m3 : s3.mem = s.mem := m3.trans m2
   have g3 : s3.ffi = s.ffi := g3.trans g2
-  refine wp_popS (wp_call ((nd_setmask_wp (s := s3.dec) hA hX h1 h2 (by show WmN s3.mem; rw [m3]; exact hw) (.inr ⟨Mf, by show MW C s3.mem _ _; rw [m3]; exact hf⟩) (.inr ⟨Ma, by show MW C s3.mem _ _; rw [m3]; exact ha⟩) (.inl rfl)).imp ?_ fun _ _ _ x => wp_throw x))
-  intro _ s5 r'
+  refine wp_popS (wp_call ((nd_far_wp (s := s3.dec) (M := Mf) (F := Ff) (by show WmN s3.mem; rw [m3]; exact hw) (by show MW C s3.mem _ _ _; rw [m3]; exact hf)).imp ?_ fun _ _ _ x => wp_throw x))
+  rintro _ s4 ⟨q4, m4, g4⟩
+  have q4 := q4.symm; subst q4
+  have m4 : s4.mem = s.mem := m4.trans m3
+  have g4 : s4.ffi = s.ffi := g4.trans g3
+  refine wp_popS (wp_seqI (fun vs s5 => ∃ x Fr, vs = [x, Mf, Fr, M'', N, f, a, nw r] ∧ Fr.toNat = min Ff.toNat F0.toNat ∧ Still s s5) ?_ ?_)
+  · refine wp_ite (fun g => wp_pure ⟨_, _, rfl, ?_, m4, g4⟩) fun g => wp_pure ⟨_, _, rfl, ?_, m4, g4⟩ <;> (rw [BitVec.lt_def] at g; omega)
+  rintro vs s5 ⟨x, Fr, rfl, eF, m5, g5⟩
+  nrm
+  have cF : Fcut (M'' ||| Mf) Fr (min Ff.toNat F'.toNat) := by
+    obtain ⟨c1, c2⟩ := fcut_min d4 hf.1 (F := Fr) (by omega)
+    exact ⟨fun q => by rw [eF, d3 q], c2⟩
+  refine wp_call ((nd_setmask_wp (s := s5.dec) hA hX ⟨cF.2, by have := hf.2.1; omega⟩ h1 h2 (by show WmN s5.mem; rw [m5]; exact hw) (.inr ⟨Mf, Ff, by show MW C s5.mem _ _ _; rw [m5]; exact hf⟩) (.inr ⟨Ma, Fa, by show MW C s5.mem _ _ _; rw [m5]; exact ha⟩) (.inl rfl)).imp ?_ fun _ _ _ x => wp_throw x)
+  intro _ s6 r'
   refine wp_pure ?_
-  have m4' : s3.dec.mem = s.mem := m3
-  have g4' : s3.dec.ffi = s.ffi := g3
-  exact ⟨_, M', d1, d2, r'.ffi.trans g4', r'.mw, fun N' M' n1 n2 n3 hh => r'.old N' M' n1 n2 n3 (by rw [m4']; exact hh), by have := r'.fr; rw [m4'] at this; exact this, r'.n⟩
+  have m4' : s5.dec.mem = s.mem := m5
+  have g4' : s5.dec.ffi = s.ffi := g5
+  exact ⟨_, Fr, M', F', d1, d2, cF, r'.ffi.trans g4', r'.mw, fun N' M' F' n1 n2 n3 hh => r'.old N' M' F' n1 n2 n3 (by rw [m4']; exact hh), by have := r'.fr; rw [m4'] at this; exact this, r'.n⟩
 
 section
-variable {f a : W} {F E : Expr} {ix i k : Nat} {s s1 : St σ} {k1 k2 i1 i2 : Nat} {l1 l2 M1 M2 c1 c2 : W}
+variable {f a : W} {F E : Expr} {ix i k : Nat} {s s1 : St σ} {k1 k2 i1 i2 : Nat} {l1 l2 M1 M2 Fr1 Fr2 c1 c2 : W}
 
 set_option maxHeartbeats 1600000 in
 /-- **`fe_bind_w`**: a part has a wide mask. -/
 theorem fe_bind_w_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (hf : DropOk s.ffi relName) (hk : IsB k)
     (b : BinS C A env cnt ps n P sl hn k f a 0 (((l1 ||| l2) &&& 5) ||| (l1 &&& l2 &&& 2)) (bdT k F E) (max (NM.rng F) (dr (NM.rng E))) ix i s s1) (hF : Den C s.mem A (2 ^ 31 + cnt) f F) (hE : Den C s.mem A (2 ^ 31 + cnt) a E)
-    (pf : Part C s.mem A env ps n f F k1 l1 M1 i1 c1) (pe : Part C s.mem A env ps n a E k2 l2 M2 i2 c2) {q : W} {Q : W → St σ → Prop} (hK : ∀ s', LnPost C A env cnt ps n P k f a 0 (bdT k F E) i s s' → wp (goLine C q) Q X s') :
+    (pf : Part C s.mem A env ps n f F k1 l1 M1 Fr1 i1 c1) (pe : Part C s.mem A env ps n a E k2 l2 M2 Fr2 i2 c2) {q : W} {Q : W → St σ → Prop} (hK : ∀ s', LnPost C A env cnt ps n P k f a 0 (bdT k F E) i s s' → wp (goLine C q) Q X s') :
     wp (Nm.l_fe_bind_w C q (nw (2 ^ 31 + cnt)) f a) Q X s1 := by
   have c27 := b.c27
   have hNB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
@@ -163,8 +190,8 @@ theorem fe_bind_w_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (h
   dsimp only [Nm.l_fe_bind_w, Nm.s_fe_bind_w]
   refine wp_ev (a := w) (by exact w1) (wp_retS (wp_seqS ?_))
   rw [w2]
-  refine wp_call ((bind_wide_wp (s := s1.dec) hA hX (by omega) (by omega) (b.hm.wm b.h c27) (b.hm.msk b.h c27 pf.lo b.ha pf.msk) (b.hm.msk b.h c27 pe.lo b.hb pe.msk) pf.val.mask pe.val.mask).imp ?_ fun _ _ _ x => wp_throw x)
-  rintro _ s2 ⟨M, M', d1, d2, hM⟩
+  refine wp_call ((bind_wide_wp (s := s1.dec) hA hX (by omega) (by omega) (b.hm.wm b.h c27) (b.hm.msk b.h c27 pf.lo b.ha pf.msk) (b.hm.msk b.h c27 pe.lo b.hb pe.msk) pf.val.mask.1 pe.val.mask).imp ?_ fun _ _ _ x => wp_throw x)
+  rintro _ s2 ⟨M, Fr, M', F', d1, d2, d3, hM⟩
   have b' := b.dec
   have R := b'.hm.rdy hA b'.h c27 b'.hφ hM hF hE pf pe
   refine wp_pure ?_
@@ -172,7 +199,7 @@ theorem fe_bind_w_wp (hA : DomAll C) (hX : ∀ s, X (nm [69, 114, 114]) 11 s) (h
   nrm
   refine wp_ev (a := nw i1) (by exact R.rf) (wp_ev (a := nw i2) (by exact R.ra) (wp_call ((pun_wp (s := s2.dec) hA hX (hf.same R.ffi) R.sets R.pun R.la R.lb).imp ?_ fun _ _ _ x => wp_throw x)))
   rintro w s3 ⟨j, ps', n', P', rfl, j1, hP, u1, u2⟩
-  exact b'.fin hA hM ⟨hP.ffi, hP.fr, hP.nn, hP.pp, hP.ext, hP.sets, hP.pun⟩ j1 (pf.val.bind hk pe.val u1 u2 d1 d2) hK (fun s4 h4 => wp_popS (line_call (Q' := popQ List.tail (retQ Q)) h4 fun _ _ q => q)) ⟨rfl, rfl⟩
+  exact b'.fin hA hM ⟨hP.ffi, hP.fr, hP.nn, hP.pp, hP.ext, hP.sets, hP.pun⟩ j1 (pf.val.bind hk pe.val u1 u2 d1 d2 d3) hK (fun s4 h4 => wp_popS (line_call (Q' := popQ List.tail (retQ Q)) h4 fun _ _ q => q)) ⟨rfl, rfl⟩
 end
 
 set_option maxRecDepth 8000 in
@@ -280,8 +307,8 @@ theorem fe_bind_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ 
   have hb := h.t.tab.bound hpos (k := ky) (by omega) i1
   have hj : path ky hn ix < 2 ^ 29 := by omega
   obtain ⟨m3, m4, mA, w1, w2, w3, frA, hmid⟩ := mid_writes hA h.t c27 (ix := ix) hi hj f a
-  obtain ⟨kf, l1, M1, j1, cf, pf⟩ := h.e.part hA hF
-  obtain ⟨ka, l2, M2, j2, ca, pe⟩ := h.e.part hA hE
+  obtain ⟨kf, l1, M1, Fr1, j1, cf, pf⟩ := h.e.part hA hF
+  obtain ⟨ka, l2, M2, Fr2, j2, ca, pe⟩ := h.e.part hA hE
   obtain ⟨b1, o1, rfl⟩ := fl_closed pf.val.fl cF
   obtain ⟨b2, o2, rfl⟩ := fl_closed pe.val.fl cE
   have rw1 : ∀ {N : W} {t : Expr}, Den C s.mem A (2 ^ 31 + cnt) N t → ld64 C mA (N <<< (4 : Nat) + 8) = some (s.mem (w1A N)) := fun {N t} hd => by
@@ -300,7 +327,8 @@ theorem fe_bind_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ 
   have hch : Ch C s.mem k f 0 0 := ⟨fun _ => rfl, fun x => absurd x hk4.2.2.2.1⟩
   refine wp_seqI (fun vs s3 => vs = [nw (2 ^ 31 + cnt), e, hsh ky >>> (32 : Nat), htg ky, slA (path ky hn ix), f ||| a <<< (32 : Nat), q, nw k, f, a, nw i] ∧
     ∃ s2', BinS C A env cnt ps n P sl hn k f a 0 (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (bdT k F E) (max (NM.rng F) (dr (NM.rng E))) ix i s s2' ∧
-      ∃ M M', ow M' = (ow M2).down ∧ ow M = (ow (M1 ||| M')).clip (max (NM.rng F) (dr (NM.rng E))) ∧ MRes C (nw (2 ^ 31 + cnt)) M s2' s3) ?_ ?_
+      ∃ M Fr M' F', Cm M' F' ((ow M2).down Fr2.toNat, (ow M2).fdown Fr2.toNat) ∧ ow M = (ow (M1 ||| M')).clip (max (NM.rng F) (dr (NM.rng E))) ∧
+        Fcut M Fr (min Fr1.toNat F'.toNat) ∧ MRes C (nw (2 ^ 31 + cnt)) M Fr s2' s3) ?_ ?_
   · refine wp_popS (wp_seqI (fun vs s3 => vs = [nw (dr (NM.rng E)), ((s.mem (w1A f) ||| s.mem (w1A a)) &&& (1 : W) <<< (40 : Nat)) ||| (s.mem (w1A f) &&& s.mem (w1A a) &&& (2 : W) <<< (40 : Nat)) ||| nw k <<< (32 : Nat), s.mem (w1A a), s.mem (w1A f),
       nw (2 ^ 31 + cnt), e, hsh ky >>> (32 : Nat), htg ky, slA (path ky hn ix), f ||| a <<< (32 : Nat), q, nw k, f, a, nw i] ∧ s3.mem = mA ∧ s3.ffi = s.ffi) ?_ ?_)
     · rw [pe.wo.rg]
@@ -350,18 +378,18 @@ theorem fe_bind_core (hctx : CtxOK C Nm.prog Nm.exns) (hA : DomAll C) (hX : ∀ 
       have o1 := Nat.left_le_or (n := wa.toNat) (m := wf.toNat); have o2 := Nat.right_le_or (n := wa.toNat) (m := wf.toNat)
       obtain ⟨x3, rfl⟩ := x2.resolve_right fun c => by have := c.1; omega
       obtain ⟨y3, rfl⟩ := y2.resolve_right fun c => by have := c.1; omega
-      obtain ⟨d0, d1, d2⟩ := clip_bind pf.val.mask pe.val.mask x3 y3
-      obtain ⟨m', e1, e2⟩ := mst (C := C) (s := s3) (N := nw (2 ^ 31 + cnt)) (w := wa >>> (1 : Nat) ||| wf) (M := wa >>> (1 : Nat) ||| wf) hA (by omega) (by omega) (by omega) wm3 (.inl ⟨d0, rfl⟩)
-      exact wp_upd (m := m') e1 (wp_pure ⟨rfl, s3, b, _, _, d1, d2, e2 _⟩)
-  rintro vs s4 ⟨rfl, s3, b, M, M', d1, d2, hM⟩
+      obtain ⟨d0, d1, d2⟩ := clip_bind pf.val.mask.1 pe.val.mask.1 x3 y3 0
+      obtain ⟨m', e1, e2⟩ := mst (C := C) (s := s3) (N := nw (2 ^ 31 + cnt)) (w := wa >>> (1 : Nat) ||| wf) (M := wa >>> (1 : Nat) ||| wf) (F := 4294967295) hA ⟨fun _ => rfl, by decide⟩ (by omega) (by omega) (by omega) wm3 (.inl ⟨d0, rfl⟩)
+      exact wp_upd (m := m') e1 (wp_pure ⟨rfl, s3, b, _, _, _, _, Cm.down1 (by omega), d2, ⟨fun q => by omega, fun _ => rfl⟩, e2 _⟩)
+  rintro vs s4 ⟨rfl, s3, b, M, Fr, M', F', d1, d2, d3, hM⟩
   nrm
   -- the parameter set
   have R := b.hm.rdy hA h c27 b.hφ hM hF hE pf pe
   have rP : PuRes C ps n P s4 s4 ps n P := .refl R.sets R.pun
   have hcp := R.sets.cap
   have sz : ∀ L, SubL (ps 0) L := fun L x hx => by rw [R.sets.z] at hx; cases hx
-  have hval : ∀ L, SubL (ps j1) L → SubL (ps j2) L → NVal A env L (bdT k F E) (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (max (NM.rng F) (dr (NM.rng E))) M := fun L u1 u2 =>
-    pf.val.bind hk pe.val u1 u2 d1 d2
+  have hval : ∀ L, SubL (ps j1) L → SubL (ps j2) L → NVal A env L (bdT k F E) (((flw b1 o1 false ||| flw b2 o2 false) &&& 5) ||| (flw b1 o1 false &&& flw b2 o2 false &&& 2)) (max (NM.rng F) (dr (NM.rng E))) M Fr := fun L u1 u2 =>
+    pf.val.bind hk pe.val u1 u2 d1 d2 d3
   refine wp_ev (a := nw j1) (by exact R.rf) (wp_ev (a := nw j2) (by exact R.ra) (wp_popS ?_))
   refine wp_seqI (fun vs s5 => ∃ j v, j < n ∧ SubL (ps j1) (ps j) ∧ SubL (ps j2) (ps j) ∧ vs = [v, nw j, nw (2 ^ 31 + cnt), e, hsh ky >>> (32 : Nat), htg ky, slA (path ky hn ix), f ||| a <<< (32 : Nat), q, nw k, f, a, nw i] ∧ Still s4 s5) ?_ ?_
   · refine wp_ite (fun g => wp_ite (fun g2 => wp_pure ?_) fun g2 => wp_ite (fun g3 => wp_pure ?_) fun g3 => ?_) fun g => wp_pure ?_

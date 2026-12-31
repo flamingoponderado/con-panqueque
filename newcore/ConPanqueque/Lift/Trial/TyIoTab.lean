@@ -43,7 +43,6 @@ theorem TyOwn.sep {q : W} (h : TyOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q �
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 := GSS_nat; have e6 := GEP_nat
   refine ⟨?_, fun c => ?_, ?_, ?_, fun c => by unfold AreaCt at c; omega, fun c => by have := c.num; omega⟩
   · rintro (c | c | c | c | c | c | c | rfl | rfl)
@@ -61,9 +60,9 @@ theorem TyOwn.sep {q : W} (h : TyOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q �
     · unfold AreaFC at c; omega
     · omega
     · unfold T64.Own at c; omega
-  · rintro (c | c | rfl) <;> omega
+  · rintro (c | c | c) <;> omega
 
-theorem TyOwn.out {q : W} (h : TyOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL := by
+theorem TyOwn.out {q : W} (h : TyOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := by
   obtain ⟨h1, h2, h3, h4, -⟩ := h.sep
   refine ⟨?_, h3, fun e => h4 (.inr (.inr e))⟩
   rintro (c | c | c | c | c | c | c)
@@ -80,13 +79,13 @@ def KeyOK (fs : State) : TKey → Prop
   | .node n f => n < fs.nodes.size ∧ f < fs.frames.size ∧ (KNode fs n ∨ ∃ v, VOK fs v ∧ fs.vals[v]? = some (.thunk n f))
 
 def tyKey (I : IdMap) (n f : Nat) : W := pair (I.F f) (I.N n)
-def guKey (I : IdMap) (v i : Nat) : W := pair (I.V v) (nw (i + 1))
+def guKey (I : IdMap) (v i : Nat) : W := pair (I.V v) (nw i)
 
 /-- **The memos of cheap inference in memory.** -/
 structure TyRep (C : Ctx) (ch : W) (g : Gh) (m : W → W) (I : IdMap) (fs : State) : Prop where
   vz : ∀ v, fs.vals.size ≤ v → g.col 3 v = 0
   kok : ∀ p ∈ fs.c.t.tyio, VOK fs p.2 ∧ KeyOK fs p.1
-  gok : ∀ p ∈ fs.c.t.guard, VOK fs p.1 ∧ p.2 + 1 < 2 ^ 32
+  gok : ∀ p ∈ fs.c.t.guard, VOK fs p.1 ∧ p.2 < 2 ^ 32
   plain : ∀ v r, 0 < v → fs.vals[v]? = some r → r.isClos = false → g.col 3 v = optW I.V (NM.assoc (.val v) fs.c.t.tyio)
   /-- at a thunk; the premises hold in a well-formed state -/
   thunk : ∀ v n f, fs.vals[v]? = some (.thunk n f) → (∀ u, fs.vals[u]? = some (.thunk n f) → u = v) → ¬ KNode fs n →
@@ -223,6 +222,7 @@ structure TyStep (g g' : Gh) (m m' : W → W) (fs fs' : State) : Prop where
   col : ∀ c v, c ≠ 3 → g'.col c v = g.col c v
   out : ∀ q, ¬ MemoA q → ¬ TyOwn q → m' q = m q
   ty : g'.ty = g.ty
+  pool : g'.pool = g.pool
   /-- the other memos -/
   rest : ({ fs'.c.t with tyio := [], guard := [] } : Tabs) = { fs.c.t with tyio := [], guard := [] }
 
@@ -275,21 +275,19 @@ theorem EPre.tyw (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty ty' : Gh} {b : W} {s
   obtain ⟨Sv, F, hMa⟩ := hp.evm.mach
   obtain ⟨hle, hwf, hcok⟩ := NM.L2.setT_spec hp.wf hp.cok f (fun _ _ q => by rw [h1]; exact q) (fun _ _ q => by rw [h2]; exact q) fun p hp => .inl (h3 ▸ hp)
   have hg : Grow fs (setT f fs) := ⟨fun _ _ q => q, Nat.le_refl _⟩
-  have eF : GFUEL.toNat = 68719477800 := rfl
   have e1 := GSS_nat; have e2 := GEP_nat
-  have hS : ∀ a, MemoA a → a = GFUEL ∨ AreaS a := fun a q => by
+  have hS : ∀ a, MemoA a → FuelA a ∨ AreaS a := fun a q => by
     rcases q with q | q | q
     · exact .inr (.inl (.inl (by omega)))
     · exact .inr (.inl (.inr (.inr (.inr (.inl (by omega))))))
     · exact .inl q
   have o : ∀ a, (AreaC a ∨ AreaN a ∨ AreaFC a ∨ AreaL a ∨ AreaK a ∨ AreaT a ∨ a = GSS ∨ a = GEP) → s'.mem a = s.mem a := fun a ha => by
     refine hm a (fun q => ?_) fun q => q.sep.1 (.inr ha)
-    have q : (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ a.toNat = 68719477800 :=
-      q.imp_right fun q => q.imp_right fun q => by rw [q]; exact eF
+    have q : (2 ^ 31 ≤ a.toNat ∧ a.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ a.toNat ∧ a.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ a.toNat ∧ a.toNat < 68719479360) := q
     unfold AreaC AreaN AreaFC AreaL AreaK AreaT SSBn at ha
     rcases ha with p | p | p | p | p | p | p | p <;> first | omega | (rw [p] at q; omega)
   have hL : ∀ a, AtA a → s'.mem a = s.mem a := fun a ha => hm a
-    (fun q => (hS a q).elim (fun e => hV.fuel (by rw [e] at ha; exact ha)) fun e => (lvlSvc hctx hD hX slot S).sep a ha (.inl e))
+    (fun q => (hS a q).elim (fun e => hV.fuel a e ha) fun e => (lvlSvc hctx hD hX slot S).sep a ha (.inl e))
     fun q => q.sep.2.1 ha
   refine ⟨hφ, hφ, IdExt.refl _ _, rfl, hg, hle, gh, ⟨⟨cells, ⟨⟨⟨Sv, F, (hM Sv F cells hMa).setT f⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hp.evm.hint.same hφ⟩,
     hp.evc, hp.top, hwf, hcok⟩, ?_⟩, hc, hJ⟩, fun a a1 a2 a3 => ?_⟩
@@ -304,8 +302,7 @@ theorem EPre.tyw (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty ty' : Gh} {b : W} {s
     have e0 : GFC.toNat = 68719477792 := rfl
     have e3 : nFAR.d.toNat = 68719481856 := rfl
     have e4 : nFAR.p.toNat = 220924477440 := rfl
-    have c : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ q.toNat = 68719477800 :=
-      c.imp_right fun q => q.imp_right fun q => by rw [q]; exact eF
+    have c : (2 ^ 31 ≤ q.toNat ∧ q.toNat < 2 ^ 33) ∨ (312995741696 + 2 ^ 29 ≤ q.toNat ∧ q.toNat < 312995741696 + 2 ^ 30) ∨ (68719479328 ≤ q.toNat ∧ q.toNat < 68719479360) := c
     rcases hq with hq | hq
     · rw [hq] at c; omega
     · unfold T64.Own at hq; omega

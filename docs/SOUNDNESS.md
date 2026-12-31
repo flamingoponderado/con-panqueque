@@ -209,7 +209,8 @@ When `main` starts:
   - the input's bytes are at 65 GiB, followed by a zero byte, and its length is in the cell at 64 GiB. The
     length is at most 17112759296 bytes;
   - the bytes of the file of number certificates (`pins`) are at 86905978880, followed by a zero byte, and its
-    length, at most 48 MiB, is in its cell. Nothing is assumed about its content: the program checks it;
+    length, at most 48 MiB, is in its cell. Nothing is assumed about its content: the program checks it. So it
+    does not matter which file it is (see "What the runtime decides before and after a run");
   - every other word from 1 GiB to 312 GiB is zero. Four places are exempt, because nothing depends on them:
     the rest of the 16 GiB area of the two texts, the two cells of the lengths, the switch of the re-spelling
     (below), and the work area of the re-spelling.
@@ -286,6 +287,25 @@ the order of the members (`respell_wp` in [`CanLn.lean`](../newcore/ConPanqueque
 that con-leche's reader does not see that order (`lineRecord_jp` in
 [`JsPerm.lean`](../newcore/ConPanqueque/Lift/Trial/JsPerm.lean), `Rsp.parse` in `CanLn.lean`).
 The runtime's decision to start again is not trusted: whatever the switch is, acceptance implies the statement.
+
+### What the runtime decides before and after a run
+
+To start faster on small inputs, the runtime decides some things by looking at the input's text. None of these
+decisions is trusted for "accepted"; a wrong one can only cost a verdict or time.
+
+- **Which certificates the program gets.** The whole file is `pins/pins.ndjson`. An input that seems to define none
+  of the operations gets a text of three lines without certificates; one that defines some of them gets a part of
+  the file (`pins/pins-*.ndjson`); one under 64 KiB gets the statements without the proofs (`pins/pins-light.ndjson`).
+  `Loaded` allows any text here. If such a run ends with "declined" and the certificates could have made a
+  difference, the runtime starts the program again, from the beginning, with the whole file.
+- **The spelling.** An input under 16 KiB that is visibly not spelled as `lean4export` spells it is
+  re-spelled in the first run already.
+- **Rejection without a run.** An input that is no UTF-8 text, or has half a surrogate pair in a string or a byte
+  array that is not made of lower-case hexadecimal digits, is rejected before the program starts. The theorems say
+  nothing about rejections.
+
+Each new start is a new process image (`execv`), so N2 is about each of them alone, and the verdict that is printed
+is the last run's.
 
 ### The reference
 

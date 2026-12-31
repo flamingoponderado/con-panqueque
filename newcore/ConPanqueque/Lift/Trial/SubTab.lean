@@ -40,13 +40,12 @@ def LspA (q : W) : Prop := 152471339008 ≤ q.toNat ∧ q.toNat < 153545080832
 theorem out_num {q : W} (n : (68719481920 ≤ q.toNat ∧ q.toNat < 68719481984) ∨ (221998219264 ≤ q.toNat ∧ q.toNat < 224145702912) ∨
     q.toNat = 68719477896 ∨ (152471339008 ≤ q.toNat ∧ q.toNat < 153545080832)) :
     ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) ∧ ¬ AtA q ∧
-    ¬ FcOwn q ∧ q ≠ GFUEL ∧ ¬ AreaCt q ∧ ¬ LeqOwn q ∧ ¬ TyOwn q := by
+    ¬ FcOwn q ∧ ¬ FuelA q ∧ ¬ AreaCt q ∧ ¬ LeqOwn q ∧ ¬ TyOwn q := by
   have e1 : nFAR.d.toNat = 68719481856 := rfl
   have e2 : nFAR.p.toNat = 220924477440 := rfl
   have e3 : GFC.toNat = 68719477792 := rfl
-  have e4 : GFUEL.toNat = 68719477800 := rfl
   have e5 := GSS_nat; have e6 := GEP_nat
-  refine ⟨?_, fun c => ?_, ?_, fun c => by subst c; omega, fun c => by unfold AreaCt at c; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega⟩
+  refine ⟨?_, fun c => ?_, ?_, fun c => by omega, fun c => by unfold AreaCt at c; omega, fun c => by have := c.num; omega, fun c => by have := c.num; omega⟩
   · rintro (c | c | c | c | c | c | c | rfl | rfl)
     · have := c.cases; omega
     · unfold AreaC at c; omega
@@ -68,11 +67,11 @@ theorem out_E {q : W} (h1 : ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨
   all_goals first | exact h2 c | exact h1 (by simp [c])
 
 theorem SubOwn.sep {q : W} (h : SubOwn q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) ∧ ¬ AtA q ∧
-    ¬ FcOwn q ∧ q ≠ GFUEL ∧ ¬ AreaCt q ∧ ¬ LeqOwn q ∧ ¬ TyOwn q := out_num (by have := h.num; omega)
+    ¬ FcOwn q ∧ ¬ FuelA q ∧ ¬ AreaCt q ∧ ¬ LeqOwn q ∧ ¬ TyOwn q := out_num (by have := h.num; omega)
 theorem LspA.sep {q : W} (h : LspA q) : ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) ∧ ¬ AtA q ∧
-    ¬ FcOwn q ∧ q ≠ GFUEL ∧ ¬ AreaCt q ∧ ¬ LeqOwn q ∧ ¬ TyOwn q := out_num (by unfold LspA at h; omega)
-theorem SubOwn.out {q : W} (h : SubOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL := ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, h.sep.2.2.2.1⟩
-theorem LspA.out {q : W} (h : LspA q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL := ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, h.sep.2.2.2.1⟩
+    ¬ FcOwn q ∧ ¬ FuelA q ∧ ¬ AreaCt q ∧ ¬ LeqOwn q ∧ ¬ TyOwn q := out_num (by unfold LspA at h; omega)
+theorem SubOwn.out {q : W} (h : SubOwn q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, h.sep.2.2.2.1⟩
+theorem LspA.out {q : W} (h : LspA q) : ¬ AreaE AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q := ⟨out_E h.sep.1 h.sep.2.1, h.sep.2.2.1, h.sep.2.2.2.1⟩
 theorem LspA.sub {q : W} (h : LspA q) : ¬ SubOwn q := fun c => by have := c.num; unfold LspA at h; omega
 
 theorem laySUB {C : Ctx} (hD : DomL C) : T64.Lay C nSUB.d nSUB.p 26 := lay16 hD.reg (by decide)
@@ -234,7 +233,7 @@ variable {C : Ctx} {X : MlS → W → St σ → Prop} {slot : Nat → Nat → Na
 /-- **Words outside the engine are written**: the tables `T` become `T'`. -/
 theorem EPre.own (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty : Gh} {b : W} {s s' : St σ} {I : IdMap} {fs : State}
     (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) (hφ : SameF s.ffi s'.ffi) {O : W → Prop}
-    (hO : ∀ q, O q → ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) ∧ ¬ AtA q ∧ ¬ FcOwn q ∧ q ≠ GFUEL)
+    (hO : ∀ q, O q → ¬ (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) ∧ ¬ AtA q ∧ ¬ FcOwn q ∧ ¬ FuelA q)
     (hm : ∀ q, ¬ O q → s'.mem q = s.mem q) (hJ : T'.J ty s'.mem s'.ffi I fs) :
     EStep (lvlSvc hctx hD hX slot S) T' nn ty b s.mem s.ffi I fs ty s' I fs := by
   obtain ⟨⟨cells, hp, hT⟩, hCo, -⟩ := h
@@ -242,7 +241,6 @@ theorem EPre.own (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty : Gh} {b : W} {s s' 
   obtain ⟨Sv, F, hM⟩ := hv.mach
   have o : ∀ q, (AreaS q ∨ AreaC q ∨ AreaN q ∨ AreaFC q ∨ AreaL q ∨ AreaK q ∨ AreaT q ∨ q = GSS ∨ q = GEP) → s'.mem q = s.mem q :=
     fun q hq => hm q fun c => (hO q c).1 hq
-  have hfu : s'.mem GFUEL = s.mem GFUEL := hm _ fun c => (hO _ c).2.2.2 rfl
   have hev : EvM (lvlSvc hctx hD hX slot S) cells nn ty b s'.mem s'.ffi I fs :=
     ⟨⟨Sv, F, hM.own_same fun a ha => o a (ha.elim .inl fun q => by simp [q])⟩,
       hv.far.frame (fun _ _ => rfl) (Nat.le_refl _) fun a ha => o a (by simp [ha]),
@@ -253,7 +251,7 @@ theorem EPre.own (hV : EnvN (lvlSvc hctx hD hX slot S)) {ty : Gh} {b : W} {s s' 
       (lvlSvc hctx hD hX slot S).frame _ _ _ (fun a ha => hm a fun c => (hO a c).2.1 ha) hv.lvl, (o _ (by simp)).trans hv.ss, hv.hint.same hφ⟩
   refine ⟨hφ, IdExt.refl _ _, rfl, Grow.refl _, .refl _, ⟨rfl, rfl⟩, ⟨⟨cells, ⟨hev, hp.evc, hp.top, hp.wf, hp.cok⟩, ?_⟩, ?_, hJ⟩, ?_⟩
   · exact hT.frame hV.reg hv.far (fun _ _ => rfl) fun q hq => hm q fun c => (hO q c).2.2.1 (.inr hq)
-  · exact hCo.keep (IdExt.refl _ _) (.refl _) (Nat.le_refl _) rfl hfu
+  · exact hCo.keep (IdExt.refl _ _) (.refl _) (Nat.le_refl _) rfl
   · exact Keep.of_out (by have := hp.top.hi; have hs2 : SSE = 148176367616 := rfl; omega) fun a ha => o a (by simp [ha])
 
 theorem EPre.V_lt (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {v : Nat} (hv : VOK fs v) : (I.V v).toNat < 2 ^ 32 := by

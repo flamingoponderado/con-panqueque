@@ -250,6 +250,20 @@ theorem set_wp (Y : Gy G) {md v : W} {i k : Nat} (hi : i < 64) (hk : k < 11) [hK
     exact wp_ev c2 (wp_ev x1 (wp_ev x3 (wp_ite (fun _ => wp_pure (weak h)) fun _ => wp_pure ⟨rfl, h⟩)))
   rintro _ s3 ⟨rfl, h⟩
   nrm
+  -- the note that a set without proofs would have fit
+  have en : (300648006136 : W).toNat = 300648006136 := rfl
+  have w1 : ∀ q : W, q = 300648006136 → GtPW q := fun q x => by subst x; unfold GtPW; decide
+  have : Kept (fun q : W => q = 300648006136) R := k2.sub w1
+  have : Kept (fun q : W => q = 300648006136) (FixR (G := G) m0) := (f2 m0).sub w1
+  have : Kept (fun q : W => q = 300648006136) (StaA (G := G) l) := a2.sub w1
+  have : Kept (fun q : W => q = 300648006136) (XoT (G := G)) := x2.sub w1
+  have : Kept (fun q : W => q = 300648006136) (RAr (G := G) 300648005632 prs) :=
+    RAr.keptZ (by decide) (by rw [prA_nat]; omega) (by decide) fun q h1 h2 x => by rw [prA_nat] at h1 h2; rw [x, en] at h2; omega
+  refine wp_seqI (fun vs s4 => vs = [pin, nw nt, nw prs.length, nw (ptB i k), md, v] ∧ Blt V Z (And2 (And2 (And2 (And2 R (FixR m0)) (StaA l)) (RAr 300648005632 prs)) XoT) Q0 P L1 s4)
+    (wp_ite (fun _ => wp_upd (st64_dom (G.hA _ (by decide) (by decide) (by decide))) (wp_pure ⟨rfl, ?_⟩)) fun _ => wp_pure ⟨rfl, h⟩) ?_
+  · exact h.scr (Z' := fun q => q = 300648006136) (fun q x => zP q (w1 q x)) (.refl _) (fun q hq => upd1_ne _ _ hq) fun q x => by subst x; exact .inl (by unfold RkW; decide)
+  rintro _ s3 ⟨rfl, h⟩
+  nrm
   exact callT (certs_wp Y zE h.dec (hD.mono hL) hp n1) fun r s4 h => wp_pure ((h.sub hL).re fun _ _ q => ⟨⟨q.1.1.1.1, q.1.1.2⟩, q.2⟩)
 
 theorem ptW {i k : Nat} (hi : i < 64) (hk : k < 11) : (300648759296 + nw i <<< (16 : Nat) + nw k <<< (12 : Nat) : W) = nw (ptB i k) := by

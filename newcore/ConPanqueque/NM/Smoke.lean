@@ -117,7 +117,7 @@ def refused (k n : Nat) (ds : List Declaration) : List (String × String) :=
     (p.1.pushDelta (declConstants d) (declTables d), acc)) (Env.empty, [])).2.reverse
 
 /-- Replay one fixture and compare with the expectation. -/
-def fixture (name : String) (expect : List (String × String)) (k : Nat := 24) (n : Nat := 300) :
+def fixture (name : String) (expect : List (String × String)) (k : Nat := 48) (n : Nat := 300) :
     IO Unit := do
   let b ← IO.FS.readBinFile ("deps/con-leche/tests/e2e/" ++ name ++ ".ndjson")
   match Frontend.parseBytes b with
@@ -157,7 +157,7 @@ def refusedS (k n : Nat) (ds : List Declaration) (P : Policy := Policy.keep) :
     (p.1.pushDelta (declConstants d) (declTables d), st, acc)) (Env.empty, {}, [])).2.2.reverse
 
 /-- Replay one fixture on the stateful machine and compare with the expectation. -/
-def fixtureS (name : String) (expect : List (String × String)) (k : Nat := 24) (n : Nat := 300) :
+def fixtureS (name : String) (expect : List (String × String)) (k : Nat := 48) (n : Nat := 300) :
     IO Unit := do
   let b ← IO.FS.readBinFile ("deps/con-leche/tests/e2e/" ++ name ++ ".ndjson")
   match Frontend.parseBytes b with
@@ -168,7 +168,7 @@ def fixtureS (name : String) (expect : List (String × String)) (k : Nat := 24) 
       throw (IO.userError s!"{name} (stateful): refused {got}, expected {expect}")
 
 /-- Both machines, the same expectation. -/
-def fixture2 (name : String) (expect : List (String × String)) (k : Nat := 24) (n : Nat := 300) :
+def fixture2 (name : String) (expect : List (String × String)) (k : Nat := 48) (n : Nat := 300) :
     IO Unit := do
   fixture name expect k n
   fixtureS name expect k n
@@ -236,8 +236,8 @@ its inductive block (`declConstants`, con-leche's, in the interpreter). -/
 `both ty value` is the pair of stages (memo-free, stateful) of the theorem record. -/
 
 def both (ty value : Expr) : String × String :=
-  (stage Env.empty 8 200 ⟨nm "t", [], ty⟩ value true,
-    (stageS Env.empty 8 200 {} ⟨nm "t", [], ty⟩ value true).1)
+  (stage Env.empty 16 200 ⟨nm "t", [], ty⟩ value true,
+    (stageS Env.empty 16 200 {} ⟨nm "t", [], ty⟩ value true).1)
 
 /-- `∀ P : Prop, P → P`. -/
 def idPP : Expr := .forallE prop (arrow (.bvar 0) (.bvar 1))
@@ -487,7 +487,7 @@ loop); with a policy that drops the origin table it runs out of fuel on the theo
 
 /-- Replay a stream at a path on the stateful machine under a policy. -/
 def fixtureAtS (path : String) (expect : List (String × String)) (P : Policy := Policy.keep)
-    (k : Nat := 24) (n : Nat := 300) : IO Unit := do
+    (k : Nat := 48) (n : Nat := 300) : IO Unit := do
   let b ← IO.FS.readBinFile path
   match Frontend.parseBytes b with
   | .error _ => throw (IO.userError s!"{path}: parse error")
@@ -497,8 +497,9 @@ def fixtureAtS (path : String) (expect : List (String × String)) (P : Policy :=
       throw (IO.userError s!"{path} (stateful): refused {got}, expected {expect}")
 
 /-- The policy that drops every origin (the machine without the origin table). -/
-def noOrg : Policy := ⟨fun st => { st with org := [] },
-  fun st => { (St.Sub.refl st) with org := fun _ h => nomatch h }⟩
+def noOrg : Policy :=
+  { f := fun st => { st with org := [] }
+    sub := fun st => { (St.Sub.refl st) with org := fun _ h => nomatch h } }
 
 -- oracle level 28: with the node walk of inference (`inferNS`) a value typed through its node
 -- costs one more level than at the value walk, and the theorem needs more than the default 24

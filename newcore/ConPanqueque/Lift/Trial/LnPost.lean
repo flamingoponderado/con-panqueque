@@ -15,7 +15,7 @@ open NM.L2 (Atoms)
 variable {σ : Type}
 
 /-- What an inline constructor writes, for the node `B`. -/
-def LnW (B : Nat) (q : W) : Prop := PuOwn q ∨ InT q ∨ q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ (16 * B ≤ q.toNat ∧ q.toNat < 16 * B + 16) ∨ q.toNat = 4 * B / 8 * 8 ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨
+def LnW (B : Nat) (q : W) : Prop := PuOwn q ∨ InT q ∨ q.toNat = 68719476744 ∨ q.toNat = 68719476840 ∨ (16 * B ≤ q.toNat ∧ q.toNat < 16 * B + 16) ∨ q.toNat = 4 * B / 8 * 8 ∨ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528) ∨
   q.toNat = (110595407872 + 4 * B) / 8 * 8
 
 theorem PuOwn.num {q : W} (h : PuOwn q) : ((68719482944 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ q.toNat = 68719483208 ∨ q.toNat = 68719483216 ∨ q.toNat = 68719483400) ∨ (123480309760 ≤ q.toNat ∧ q.toNat < 125896228864) ∨ (136365211648 ≤ q.toNat ∧ q.toNat < 137438953472) ∨ (176898965504 ≤ q.toNat ∧ q.toNat < 176901062656) := by
@@ -35,7 +35,7 @@ theorem MkPost.late {C : Ctx} (hA : DomAll C) {A : Atoms} {env : Env} {cnt : Nat
     (hsl : ∀ j, j < 2 ^ 29 → ld32 C s6.mem (slA j) = some (if j = path (mkey k a b c) hn i then enc cnt (mkey k a b c) else sl j))
     (hnn : n ≤ n2) (hp : P ≤ P2) (hx : ∀ j, j < n → ps2 j = ps j) (hs : PsC C s6.mem ps2 n2 P2) (hu : PunC s6.mem ps2 n2)
     (hrow : Row C s6.mem (2 ^ 31 + cnt + 1) (nw (2 ^ 31 + cnt)) k a b c') (hch : Ch C s.mem k a c c') (hcnt : s6.mem 68719476744 = nw (2 ^ 31 + cnt + 1))
-    (hmw : ∀ N' M', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N' ≠ nw (2 ^ 31 + cnt) → MW C s.mem N' M' → MW C s6.mem N' M') (hpa : ∀ N' : W, N'.toNat < 2 ^ 31 + cnt → ld32 C s6.mem (psA N') = ld32 C s.mem (psA N'))
+    (hmw : ∀ N' M' F', 2 ^ 31 ≤ N'.toNat → N'.toNat < 2 ^ 32 → N' ≠ nw (2 ^ 31 + cnt) → MW C s.mem N' M' F' → MW C s6.mem N' M' F') (hpa : ∀ N' : W, N'.toNat < 2 ^ 31 + cnt → ld32 C s6.mem (psA N') = ld32 C s.mem (psA N'))
     (hwm : WmN s6.mem) (new : NInf C s6.mem A env ps2 n2 (nw (2 ^ 31 + cnt)) t) : MkPost C A env cnt ps n P k a b c t s (nw (2 ^ 31 + cnt)) s6 := by
   have hc27 : cnt < 2 ^ 27 := by unfold limF at hr; have := h.t.hn28; split at hr <;> omega
   have hNB : (nw (2 ^ 31 + cnt)).toNat = 2 ^ 31 + cnt := nw_toNat (by omega)
@@ -43,8 +43,8 @@ theorem MkPost.late {C : Ctx} (hA : DomAll C) {A : Atoms} {env : Env} {cnt : Nat
   have e31 : 2 ^ 31 + (cnt + 1) = 2 ^ 31 + cnt + 1 := (Nat.add_assoc _ _ _).symm
   have out : ∀ q : W, ¬ (((68719482944 ≤ q.toNat ∧ q.toNat < 68719483008) ∨ q.toNat = 68719483208 ∨ q.toNat = 68719483216 ∨ q.toNat = 68719483400) ∨ (123480309760 ≤ q.toNat ∧ q.toNat < 125896228864) ∨ (136365211648 ≤ q.toNat ∧ q.toNat < 137438953472) ∨ (176898965504 ≤ q.toNat ∧ q.toNat < 176901062656)) →
       ¬ (106300440576 ≤ q.toNat ∧ q.toNat < 108447924224) → q.toNat ≠ 68719476744 → q.toNat ≠ 68719476840 → ¬ (16 * (2 ^ 31 + cnt) ≤ q.toNat ∧ q.toNat < 16 * (2 ^ 31 + cnt) + 16) → q.toNat ≠ 4 * (2 ^ 31 + cnt) / 8 * 8 →
-      ¬ (140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) → q.toNat ≠ (110595407872 + 4 * (2 ^ 31 + cnt)) / 8 * 8 → s6.mem q = s.mem q := fun q a1 a2 a3 a4 a5 a6 a7 a8 => e q fun c => by
-    rcases c with c | c | c | c | c | c | c | c
+      ¬ ((140660178944 ≤ q.toNat ∧ q.toNat < 142807662592) ∨ (264140488704 ≤ q.toNat ∧ q.toNat < 265214230528)) → q.toNat ≠ (110595407872 + 4 * (2 ^ 31 + cnt)) / 8 * 8 → s6.mem q = s.mem q := fun q a1 a2 a3 a4 a5 a6 a7 a8 => e q fun c => by
+    rcases c with c | c | c | c | c | c | c | c | c
     · exact a1 c.num
     · exact a2 (by unfold InT at c; omega)
     all_goals omega

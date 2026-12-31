@@ -133,20 +133,18 @@ fun lv_nf(l) {
       t = t + 12 + (tn << 2);
     }
   }
-  if tg == L_MAX {
-    var t = na + 4; var e = t + (ld32 na);
-    while t <+ e {
-      var tn = ld32 (t + 8);
-      if (ld32 t) != DEADT { nf_add(nf, ld32 t, ld32 (t + 4), t + 12, tn); }
-      t = t + 12 + (tn << 2);
-    }
-  }
   if (tg == L_MAX) | (tg == L_IMAX) {
-    var t = nb + 4; var e = t + (ld32 nb);
-    while t <+ e {
-      var tn = ld32 (t + 8);
-      if (ld32 t) != DEADT { nf_add(nf, ld32 t, ld32 (t + 4), t + 12, tn); }
-      t = t + 12 + (tn << 2);
+    // the live terms of one side as they are (none of them is covered by another); of a maximum the larger side
+    var big = nb; var oth = 0;
+    if tg == L_MAX { oth = na; if (ld32 na) >+ (ld32 nb) { big = na; oth = nb; } }
+    nf_copy(nf, big);
+    if oth {
+      var t = oth + 4; var e = t + (ld32 oth);
+      while t <+ e {
+        var tn = ld32 (t + 8);
+        if (ld32 t) != DEADT { nf_add(nf, ld32 t, ld32 (t + 4), t + 12, tn); }
+        t = t + 12 + (tn << 2);
+      }
     }
   }
   if tg == L_IMAX {
@@ -215,6 +213,21 @@ fun nf_evalmin(b, g, ng) {
     t = t + 12 + (tn << 2);
   }
   return best;
+}
+// the live terms of m into the empty normal form nf
+fun nf_copy(nf, m) {
+  var t = m + 4; var e = t + (ld32 m);
+  var o = nf + 4;
+  if (o + (e - t)) >=+ LNFEND { throw Err E_CAP; }
+  while t <+ e {
+    var z = t + 12 + ((ld32 (t + 8)) << 2);
+    if (ld32 t) != DEADT {
+      while t <+ z { st32 o, ld32 t; o = o + 4; t = t + 4; }
+    }
+    t = z;
+  }
+  st32 nf, o - (nf + 4);
+  return 0;
 }
 fun nf_leq(a, b) {
   var t = a + 4; var e = t + (ld32 a);
@@ -347,11 +360,9 @@ fun inst_mk(lps, us) {
 fun linst(l, inst) {
   if inst == 0 { return l; }
   if ((LFLAGS(l)) & LF_PARAM) == 0 { return l; }
-  var key = (inst << 32) | (l + 1);
-  var m = tab_get(T_LINST, key);
-  if m { return m - 1; }
   var t = LTAG(l);
   var r = l;
+  // a parameter: not kept, the list is short
   if t == L_PARAM {
     var lps = ld32 (INSB + (inst << 3)); var us = ld32 (INSB + (inst << 3) + 4);
     var n = LLLEN(lps); var i = 0; var x = LA(l);
@@ -362,11 +373,14 @@ fun linst(l, inst) {
       }
       i = i + 1;
     }
-  } else {
-    var a = linst(LA(l), inst);
-    if t == L_SUCC { r = lv_mk(L_SUCC, a, 0); }
-    else { var b = linst(LB(l), inst); r = lv_mk(t, a, b); }
+    return r;
   }
+  var key = (inst << 32) | (l + 1);
+  var m = tab_get(T_LINST, key);
+  if m { return m - 1; }
+  var a = linst(LA(l), inst);
+  if t == L_SUCC { r = lv_mk(L_SUCC, a, 0); }
+  else { var b = linst(LB(l), inst); r = lv_mk(t, a, b); }
   tab_put(T_LINST, key, r + 1);
   return r;
 }

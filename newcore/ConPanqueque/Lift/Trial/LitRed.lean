@@ -358,7 +358,10 @@ theorem litAtV_of (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB : 
           rw [e1]
           exact wp_popS (wp_call ((intern_nat_eng (s := s1.dec.dec) hV hst1.pre.dec (n := n + 1) (by omega)).imp
             (fun z s2 hr2 => wp_pure (done (hr2.imp fun r fs' I' ⟨m1, m2, m3⟩ => ⟨runs_mk m1, m2, m3⟩))) fun _ _ _ x => wp_throw x))
-        · exact wp_popS (wp_call ((nat_big_op_eng (s := s1.dec.dec) hV hG hB hS hst1.pre.dec (op := 0) (N := natAddName) rfl x2 hst.pre.one (fun e => absurd e (by decide))).imp
+        · refine wp_popS ?_
+          show wp (PM.call (Fd C Nm.prog (nm [110, 97, 116, 95, 98, 105, 103, 95, 111, 112]) [0, x, 1]) _ _) _ _ _
+          rw [Fd_nat_big_op hctx]
+          exact (wp_call ((nat_big_op_eng (s := s1.dec.dec) hV hG hB hS hst1.pre.dec (op := 0) (N := natAddName) rfl x2 hst.pre.one (fun e => absurd e (by decide))).imp
             (fun z s2 hr2 => wp_pure (done (hr2.imp fun r fs' I' ⟨m1, m2, m3⟩ => ⟨m1, m2, m3⟩))) fun _ _ _ x => wp_throw x))
     · -- `ByteArray.size`
       rintro _ _ ⟨rfl, rfl, hM⟩
@@ -589,12 +592,11 @@ theorem litAtV_of (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB : 
         have := hbo e
         unfold bools2 at this ⊢
         rw [hst4.le.cfg, hst4.le.ct]; exact this
-      refine (smallB_wp (s := s4.dec) hV hG hB hS hst'.pre.dec o2 (x2.mono hst'.le.atoms) x4 hb4).imp ?_ fun _ _ _ q => q
-      rintro (_ | _ | _ | z) s5 hr5
-      · exact hr5.elim
-      · exact hr5.elim
-      · exact hr5.elim
-      · exact yesE hst4 hr5 fun r fs' I' ⟨m1, m2, m3⟩ => ⟨runs_lit_some (((RB fs4).2 n hn run').2 n' r fs' hn' m1), m2, m3⟩
+      show wp (PM.call (Fd C Nm.prog (nm [110, 97, 116, 95, 111, 112]) [nw i, x, x']) _ _) _ _ _
+      rw [Fd_nat_op hctx]
+      refine wp_call ((nat_op_wp (s := s4.dec.dec) hV hG hB hS hst'.pre.dec.dec o2 (x2.mono hst'.le.atoms) x4 hb4).imp ?_ fun _ _ _ q => wp_throw q)
+      intro z s5 hr5
+      exact wp_pure (yesE hst4 hr5 fun r fs' I' ⟨m1, m2, m3⟩ => ⟨runs_lit_some (((RB fs4).2 n hn run').2 n' r fs' hn' m1), m2, m3⟩)
 
 theorem litAt_of (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB : DomB C) (hBl : DomBl C) (hS : Big.DomS C) (hMj : MjRd (lvlSvc hctx hD hX slot S) T nn)
     (hK : CtRd (lvlSvc hctx hD hX slot S) T nn) {ops : NM.L2.AtomOps} {Sx : Nat → NM.L2.Steps} (hSx : ∀ i wh v, (Sx i).lit wh v = lit2 litOps wh v) {N : Nat}

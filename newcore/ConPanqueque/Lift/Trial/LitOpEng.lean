@@ -87,15 +87,17 @@ theorem NPost.post (hC : Region.Dom C) (h : NPost C N off L keep n s w s1) (h1 :
 
 /-- The call that reads the counter writes its cell. -/
 theorem instr_wp {X : MlS → W → St σ → Prop} (hC : Region.Dom C) (hf : RetOk s.ffi instrName) {vs : List W} {Q : SR → St σ → Prop}
-    (h : ∀ s', SameF s.ffi s'.ffi → (∀ q, ¬ SOwn q → s'.mem q = s.mem q) → Q (.norm vs) s') :
+    (h : ∀ s', SameF s.ffi s'.ffi → (∀ q, ¬ SOwn q → s'.mem q = s.mem q) → (∀ j n, j < 2 → RawAt C s.mem j n → RawAt C s'.mem j n) → Q (.norm vs) s') :
     wp (PM.ffi C (nm [105, 110, 115, 116, 114]) 0 0 68719478128 8 (PM.pure (SR.norm vs))) Q X s := by
   have e : (68719478128 : W).toNat = 68719478128 := rfl
   have e8 : (8 : W).toNat = 8 := rfl
-  refine wp_call_half (name := instrName) hf ⟨by omega, fun x x1 x2 => ?_⟩ fun m' f' q1 q2 _ => wp_pure (h _ q1 fun q hq => q2 q fun x x1 x2 e' => hq ?_)
+  refine wp_call_half (name := instrName) hf ⟨by omega, fun x x1 x2 => ?_⟩ fun m' f' q1 q2 _ => wp_pure (h _ q1 (fun q hq => q2 q fun x x1 x2 e' => hq ?_) fun j n hj hr => hr.frame hj fun q hq => q2 q fun x x1 x2 e' => ?_)
   · have := align8_toNat x
     exact hC.glob _ (by omega) (by omega) (by omega)
   · have := align8_toNat x
     rw [← e']; unfold SOwn; omega
+  · have := align8_toNat x
+    rw [← e'] at hq; omega
 end
 
 section
@@ -171,9 +173,16 @@ theorem bool_eng (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (h : EP
   simp only [hp] at this
   exact this
 
-/-- **`nat_big_op`**. -/
-theorem nat_big_op_eng (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB : DomB C) (hS : Big.DomS C) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {op : Nat} {N : Name}
-    (hN : opNs[op]? = some N) {x y : W} {a b' : Nat} (hx : NumL fs.atoms x a) (hy : NumL fs.atoms y b') (hb : op = 4 ∨ op = 5 → bools2 fs = true) :
+theorem Fd_bg_binop {C : Ctx} (h : CtxOK C Nm.prog Nm.exns) (a b c : W) : Fd (σ := σ) C Nm.prog (nm [98, 103, 95, 98, 105, 110, 111, 112]) [a, b, c] = Nm.l_bg_binop C a b c := by
+  unfold Fd; rw [Nm.F_bg_binop h]; rfl
+
+/-- An operand: a number, or, for a linear operation, one of the scratch slots. -/
+def OpW (C : Ctx) (m : W → W) (a : NM.L2.Atoms) (op : Nat) (x : W) (n : Nat) : Prop :=
+  NumL a x n ∨ (LinOp op ∧ ∃ j, j < 2 ∧ x = 1099511627776 ||| nw j ∧ RawAt C m j n)
+
+/-- **`nat_big_op`**, with operands in scratch slots. -/
+theorem nat_big_op_engW (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB : DomB C) (hS : Big.DomS C) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {op : Nat} {N : Name}
+    (hN : opNs[op]? = some N) {x y : W} {a b' : Nat} (hx : OpW C s.mem fs.atoms op x a) (hy : OpW C s.mem fs.atoms op y b') (hb : op = 4 ∨ op = 5 → bools2 fs = true) :
     wp (Nm.l_nat_big_op C (nw op) x y) (fun z s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (OpP fs N a b' z) s') X s := by
   have ho : op < 14 := (List.getElem?_eq_some_iff.mp hN).1
   obtain ⟨hf, hR⟩ : DropOk s.ffi relName ∧ Ref X := by obtain ⟨cells, hp, -⟩ := h.far; exact ⟨hp.evm.hint, hp.evc.hX 20⟩
@@ -182,17 +191,28 @@ theorem nat_big_op_eng (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (
   have eo : ∀ {k : Nat}, k < 14 → (nw op = nw k ↔ op = k) := fun hk => ⟨fun e => nw_inj (by omega) (by omega) e, fun e => by rw [e]⟩
   have hC := hD.reg
   dsimp only [Nm.l_nat_big_op, Nm.s_nat_big_op]
-  refine wp_retS (wp_seqI (fun vs s1 => vs = [nw op, x, y] ∧ SameF s.ffi s1.ffi ∧ ∀ q, ¬ SOwn q → s1.mem q = s.mem q) (instr_wp hC hI fun s1 a1 a2 => ⟨rfl, a1, a2⟩) ?_)
-  rintro _ s1 ⟨rfl, a1, a2⟩
+  refine wp_retS (wp_seqI (fun vs s1 => vs = [nw op, x, y] ∧ SameF s.ffi s1.ffi ∧ (∀ q, ¬ SOwn q → s1.mem q = s.mem q) ∧ ∀ j n, j < 2 → RawAt C s.mem j n → RawAt C s1.mem j n) (instr_wp hC hI fun s1 a1 a2 a3 => ⟨rfl, a1, a2, a3⟩) ?_)
+  rintro _ s1 ⟨rfl, a1, a2, a3⟩
   have hd0 : C.dom 68719478128 = true := hC.glob _ (by decide) (by decide) (by decide)
   have hB1 : BigC C s1.mem N0 off L keep := h1.frame hC fun q hq => a2 q fun c => c.out hq
-  refine wp_ev (a := s1.mem 68719478128) (by show ld64 C _ _ = _; rw [ld64, hd0]; rfl) (wp_popS (wp_call ((bg_binop_wp (s := s1.dec) hC hB hS hX hR hB1 (hf.same a1) ho (h2 _ _ hx) (h2 _ _ hy)).imp ?_
-    fun _ _ _ q => wp_throw q)))
+  refine wp_ev (a := s1.mem 68719478128) (by show ld64 C _ _ = _; rw [ld64, hd0]; rfl) (wp_popS ?_)
+  show wp (PM.call (Fd C Nm.prog (nm [98, 103, 95, 98, 105, 110, 111, 112]) [nw op, x, y]) _ _) _ _ _
+  rw [Fd_bg_binop hctx]
+  have hbin : wp (Nm.l_bg_binop C (nw op) x y) (NPost C N0 off L keep (binF op a b') s1.dec) X s1.dec := by
+    by_cases lo : LinOp op
+    · have go : ∀ {x : W} {n : Nat}, OpW C s.mem fs.atoms op x n → ORep C s1.dec.mem N0 L True x n := fun h => by
+        rcases h with h | ⟨-, j, hj, e, h⟩
+        · exact .inl (h2 _ _ h)
+        · exact .inr ⟨trivial, j, hj, e, a3 j _ hj h⟩
+      exact lin_wp (s := s1.dec) hctx hC hB hS hX hR hB1 (hf.same a1) lo (go hx) (go hy)
+    · exact bg_binop_wp (s := s1.dec) hctx hC hB hS hX hR hB1 (hf.same a1) ho (h2 _ _ (hx.resolve_right fun q => lo q.1)) (h2 _ _ (hy.resolve_right fun q => lo q.1))
+  refine (wp_call (hbin.imp ?_
+    fun _ _ _ q => wp_throw q))
   intro w s2 hp
   have hp : NPost C N0 off L keep (binF op a b') s w s2 := NPost.pre hp a1 a2
   generalize s1.mem 68719478128 = t0
   refine wp_popS (wp_seqI (fun vs s3 => vs = [w, t0, nw op, x, y] ∧ NPost C N0 off L keep (binF op a b') s w s3)
-    (instr_wp (s := s2) hC (hI.same hp.1) fun s3 a1 a2 => ⟨rfl, NPost.post hC hp a1 a2⟩) ?_)
+    (instr_wp (s := s2) hC (hI.same hp.1) fun s3 a1 a2 _ => ⟨rfl, NPost.post hC hp a1 a2⟩) ?_)
   rintro _ s3 ⟨rfl, hp3⟩
   have d1 : C.dom 68719478112 = true := hC.glob _ (by decide) (by decide) (by decide)
   have d2 : C.dom 68719478104 = true := hC.glob _ (by decide) (by decide) (by decide)
@@ -243,6 +263,12 @@ theorem nat_big_op_eng (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (
       · exact hr
       · exact hr
       · exact ERes.after hst hr
+
+/-- **`nat_big_op`**. -/
+theorem nat_big_op_eng (hV : EnvN (lvlSvc hctx hD hX slot S)) (hG : CfgIn C T) (hB : DomB C) (hS : Big.DomS C) (h : EPre (lvlSvc hctx hD hX slot S) T nn ty b s I fs) {op : Nat} {N : Name}
+    (hN : opNs[op]? = some N) {x y : W} {a b' : Nat} (hx : NumL fs.atoms x a) (hy : NumL fs.atoms y b') (hb : op = 4 ∨ op = 5 → bools2 fs = true) :
+    wp (Nm.l_nat_big_op C (nw op) x y) (fun z s' => ERes (lvlSvc hctx hD hX slot S) T nn ty b s.mem s.ffi I fs (OpP fs N a b' z) s') X s :=
+  nat_big_op_engW hV hG hB hS h hN (.inl hx) (.inl hy) hb
 end
 end ConPanqueque.Lift.Lit
 #print axioms ConPanqueque.Lift.Lit.nat_big_op_eng
