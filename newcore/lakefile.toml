@@ -3,7 +3,7 @@
 # originals.  Neither uses the other's modules.
 name = "con-panqueque-newcore"
 version = "0.2.3"
-defaultTargets = ["ConPanqueque"]
+defaultTargets = ["ConPanquequeAll"]
 allowNonModules = true
 
 [[require]]
@@ -14,6 +14,13 @@ path = "deps/con-leche"
 name = "Flapjack"
 path = "deps/flapjack"
 
-# Lift/Trial/Nm.lean and NmLift.lean are generated first: scripts/lift.sh
+# Lift/Trial/Nm.lean and NmLift.lean are generated first; scripts/build.sh does this and then `lake build`.
+# The end theorems and what they need:
 [[lean_lib]]
 name = "ConPanqueque"
+
+# Every module: whatever is in ConPanqueque/, with the tests and the check of the generated files.
+[[lean_lib]]
+name = "ConPanquequeAll"
+roots = ["ConPanqueque"]
+globs = ["ConPanqueque.*"]
